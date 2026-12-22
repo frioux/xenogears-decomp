@@ -179,7 +179,7 @@ void BattleBuildGearActionWork(u8 slot) {
         hyperModeChance++;
     }
     hyperModeChance = hyperModeChance * (pEntry->hyperChanceBonus + 5);
-    if ((g_GameState.unk22B6 & 0x4000) == 0) {
+    if ((g_GameState.progressFlags & 0x4000) == 0) {
         hyperModeChance = 0;
     }
     if (pEntry->level < 50) {
@@ -231,7 +231,7 @@ void BattleBuildGearActionWork(u8 slot) {
         }
     } else {
         pWork->attackLevel = *pAttackLevel;
-        if (*pAttackLevel == 3 && (g_GameState.unk22B6 & 0x4000) != 0) {
+        if (*pAttackLevel == 3 && (g_GameState.progressFlags & 0x4000) != 0) {
             if (rand() % 100 < hyperModeChance) {
                 pState->activeEffectFlags2 |= 0x4000;
                 g_BattleWorkBlock[slot].state.conditionTimers[7] = 3;
@@ -596,72 +596,72 @@ void BattleInitItemInventoryAndConditionMasks(void) {
         g_GameState.itemIDs[i] = i;
         g_GameState.itemQuantities[i] = MAX_ITEM_QUANTITY;
     }
-    g_GameState.conditionRows[0].commandMask = BATTLE_COMMAND_MASK_ALL;
-    *(u16 *)&g_GameState.conditionRows[0].characterConditionMask = 0xFF00;
-    g_GameState.conditionRows[0].gearCommandMask = 0xFFFF;
-    *(u16 *)&g_GameState.conditionRows[0].gearConditionMask = 0xFE00;
-    *(u16 *)&g_GameState.conditionRows[0].statusFlags = 0xF000;
-    g_GameState.conditionRows[0].unk1B = 7;
-    g_GameState.conditionRows[1].commandMask = 0xFFE0;
-    *(u16 *)&g_GameState.conditionRows[1].characterConditionMask = 0xFFF0;
-    g_GameState.conditionRows[1].gearCommandMask = 0xFFFF;
-    *(u16 *)&g_GameState.conditionRows[1].gearConditionMask = 0xFFF0;
-    *(u16 *)&g_GameState.conditionRows[1].statusFlags = 0xC000;
-    g_GameState.conditionRows[1].unk1B = 7;
-    g_GameState.conditionRows[2].commandMask = 0xFFE0;
-    *(u16 *)&g_GameState.conditionRows[2].characterConditionMask = 0xFFE0;
-    g_GameState.conditionRows[2].gearCommandMask = 0xFFFF;
-    *(u16 *)&g_GameState.conditionRows[2].gearConditionMask = 0xFF00;
-    *(u16 *)&g_GameState.conditionRows[2].statusFlags = 0x8000;
-    g_GameState.conditionRows[2].unk1B = 7;
-    g_GameState.conditionRows[3].commandMask = 0xFFE0;
-    *(u16 *)&g_GameState.conditionRows[3].characterConditionMask = 0xFFC0;
-    g_GameState.conditionRows[3].gearCommandMask = 0xFFFF;
-    *(u16 *)&g_GameState.conditionRows[3].gearConditionMask = 0xFF00;
-    *(u16 *)&g_GameState.conditionRows[3].statusFlags = 0xF000;
-    g_GameState.conditionRows[3].unk1B = 7;
-    g_GameState.conditionRows[4].commandMask = 0xFFC0;
-    *(u16 *)&g_GameState.conditionRows[4].characterConditionMask = 0xFFC0;
-    g_GameState.conditionRows[4].gearCommandMask = 0xFFFF;
-    *(u16 *)&g_GameState.conditionRows[4].gearConditionMask = 0xFC00;
-    *(u16 *)&g_GameState.conditionRows[4].statusFlags = 0xE000;
-    g_GameState.conditionRows[4].unk1B = 7;
-    g_GameState.conditionRows[5].commandMask = 0xFFC0;
-    *(u16 *)&g_GameState.conditionRows[5].characterConditionMask = 0xF000;
-    g_GameState.conditionRows[5].gearCommandMask = 0xFFFF;
-    *(u16 *)&g_GameState.conditionRows[5].gearConditionMask = 0xF000;
-    *(u16 *)&g_GameState.conditionRows[5].statusFlags = 0x8000;
-    g_GameState.conditionRows[5].unk1B = 7;
-    g_GameState.conditionRows[6].commandMask = 0xFFC0;
-    *(u16 *)&g_GameState.conditionRows[6].characterConditionMask = 0xFF00;
-    g_GameState.conditionRows[6].gearCommandMask = 0xFFFF;
-    *(u16 *)&g_GameState.conditionRows[6].gearConditionMask = 0xFF00;
-    *(u16 *)&g_GameState.conditionRows[6].statusFlags = 0x8000;
-    g_GameState.conditionRows[6].unk1B = 7;
-    g_GameState.conditionRows[7].commandMask = 0x0000;
-    *(u16 *)&g_GameState.conditionRows[7].characterConditionMask = 0xFF00;
-    g_GameState.conditionRows[7].gearCommandMask = 0x0000;
-    *(u16 *)&g_GameState.conditionRows[7].gearConditionMask = 0xFF00;
-    *(u16 *)&g_GameState.conditionRows[7].statusFlags = 0x0000;
-    g_GameState.conditionRows[7].unk1B = 7;
-    g_GameState.conditionRows[8].commandMask = 0x0000;
-    *(u16 *)&g_GameState.conditionRows[8].characterConditionMask = 0xF800;
-    g_GameState.conditionRows[8].gearCommandMask = 0xFFFF;
-    *(u16 *)&g_GameState.conditionRows[8].gearConditionMask = 0x0000;
-    *(u16 *)&g_GameState.conditionRows[8].statusFlags = 0xE000;
-    g_GameState.conditionRows[8].unk1B = 7;
-    g_GameState.conditionRows[9].commandMask = 0xFFE0;
-    *(u16 *)&g_GameState.conditionRows[9].characterConditionMask = 0xFFE0;
-    g_GameState.conditionRows[9].gearCommandMask = 0xFFFF;
-    *(u16 *)&g_GameState.conditionRows[9].gearConditionMask = 0xFFE0;
-    *(u16 *)&g_GameState.conditionRows[9].statusFlags = 0x8000;
-    g_GameState.conditionRows[9].unk1B = 7;
-    g_GameState.conditionRows[10].commandMask = 0xFFC0;
-    *(u16 *)&g_GameState.conditionRows[10].characterConditionMask = 0xFF00;
-    g_GameState.conditionRows[10].gearCommandMask = 0xFFFF;
-    *(u16 *)&g_GameState.conditionRows[10].gearConditionMask = 0xFF00;
-    *(u16 *)&g_GameState.conditionRows[10].statusFlags = 0xC000;
-    g_GameState.conditionRows[10].unk1B = 7;
+    g_GameState.skillRows[0].commandMask = BATTLE_COMMAND_MASK_ALL;
+    *(u16 *)&g_GameState.skillRows[0].characterEtherMask = 0xFF00;
+    g_GameState.skillRows[0].gearCommandMask = 0xFFFF;
+    *(u16 *)&g_GameState.skillRows[0].gearEtherMask = 0xFE00;
+    *(u16 *)&g_GameState.skillRows[0].statusFlags = 0xF000;
+    g_GameState.skillRows[0].unk1B = 7;
+    g_GameState.skillRows[1].commandMask = 0xFFE0;
+    *(u16 *)&g_GameState.skillRows[1].characterEtherMask = 0xFFF0;
+    g_GameState.skillRows[1].gearCommandMask = 0xFFFF;
+    *(u16 *)&g_GameState.skillRows[1].gearEtherMask = 0xFFF0;
+    *(u16 *)&g_GameState.skillRows[1].statusFlags = 0xC000;
+    g_GameState.skillRows[1].unk1B = 7;
+    g_GameState.skillRows[2].commandMask = 0xFFE0;
+    *(u16 *)&g_GameState.skillRows[2].characterEtherMask = 0xFFE0;
+    g_GameState.skillRows[2].gearCommandMask = 0xFFFF;
+    *(u16 *)&g_GameState.skillRows[2].gearEtherMask = 0xFF00;
+    *(u16 *)&g_GameState.skillRows[2].statusFlags = 0x8000;
+    g_GameState.skillRows[2].unk1B = 7;
+    g_GameState.skillRows[3].commandMask = 0xFFE0;
+    *(u16 *)&g_GameState.skillRows[3].characterEtherMask = 0xFFC0;
+    g_GameState.skillRows[3].gearCommandMask = 0xFFFF;
+    *(u16 *)&g_GameState.skillRows[3].gearEtherMask = 0xFF00;
+    *(u16 *)&g_GameState.skillRows[3].statusFlags = 0xF000;
+    g_GameState.skillRows[3].unk1B = 7;
+    g_GameState.skillRows[4].commandMask = 0xFFC0;
+    *(u16 *)&g_GameState.skillRows[4].characterEtherMask = 0xFFC0;
+    g_GameState.skillRows[4].gearCommandMask = 0xFFFF;
+    *(u16 *)&g_GameState.skillRows[4].gearEtherMask = 0xFC00;
+    *(u16 *)&g_GameState.skillRows[4].statusFlags = 0xE000;
+    g_GameState.skillRows[4].unk1B = 7;
+    g_GameState.skillRows[5].commandMask = 0xFFC0;
+    *(u16 *)&g_GameState.skillRows[5].characterEtherMask = 0xF000;
+    g_GameState.skillRows[5].gearCommandMask = 0xFFFF;
+    *(u16 *)&g_GameState.skillRows[5].gearEtherMask = 0xF000;
+    *(u16 *)&g_GameState.skillRows[5].statusFlags = 0x8000;
+    g_GameState.skillRows[5].unk1B = 7;
+    g_GameState.skillRows[6].commandMask = 0xFFC0;
+    *(u16 *)&g_GameState.skillRows[6].characterEtherMask = 0xFF00;
+    g_GameState.skillRows[6].gearCommandMask = 0xFFFF;
+    *(u16 *)&g_GameState.skillRows[6].gearEtherMask = 0xFF00;
+    *(u16 *)&g_GameState.skillRows[6].statusFlags = 0x8000;
+    g_GameState.skillRows[6].unk1B = 7;
+    g_GameState.skillRows[7].commandMask = 0x0000;
+    *(u16 *)&g_GameState.skillRows[7].characterEtherMask = 0xFF00;
+    g_GameState.skillRows[7].gearCommandMask = 0x0000;
+    *(u16 *)&g_GameState.skillRows[7].gearEtherMask = 0xFF00;
+    *(u16 *)&g_GameState.skillRows[7].statusFlags = 0x0000;
+    g_GameState.skillRows[7].unk1B = 7;
+    g_GameState.skillRows[8].commandMask = 0x0000;
+    *(u16 *)&g_GameState.skillRows[8].characterEtherMask = 0xF800;
+    g_GameState.skillRows[8].gearCommandMask = 0xFFFF;
+    *(u16 *)&g_GameState.skillRows[8].gearEtherMask = 0x0000;
+    *(u16 *)&g_GameState.skillRows[8].statusFlags = 0xE000;
+    g_GameState.skillRows[8].unk1B = 7;
+    g_GameState.skillRows[9].commandMask = 0xFFE0;
+    *(u16 *)&g_GameState.skillRows[9].characterEtherMask = 0xFFE0;
+    g_GameState.skillRows[9].gearCommandMask = 0xFFFF;
+    *(u16 *)&g_GameState.skillRows[9].gearEtherMask = 0xFFE0;
+    *(u16 *)&g_GameState.skillRows[9].statusFlags = 0x8000;
+    g_GameState.skillRows[9].unk1B = 7;
+    g_GameState.skillRows[10].commandMask = 0xFFC0;
+    *(u16 *)&g_GameState.skillRows[10].characterEtherMask = 0xFF00;
+    g_GameState.skillRows[10].gearCommandMask = 0xFFFF;
+    *(u16 *)&g_GameState.skillRows[10].gearEtherMask = 0xFF00;
+    *(u16 *)&g_GameState.skillRows[10].statusFlags = 0xC000;
+    g_GameState.skillRows[10].unk1B = 7;
 }
 
 void BattleBoostAmountByAllyHp(u16* pAmount) {
@@ -894,7 +894,7 @@ void BattleRollAutoCommand(u8 slot, u8* pInfo, s16* pStatus) {
         if (rand() % BATTLE_PERCENT_ROLL_RANGE < 25 && !(pSlot->disabledCommands & 0x20)) {
             *pInfo = 2;
             bit = rand() % count;
-            if (g_GameState.conditionRows[pSlot->characterId].characterConditionMask & ((0x8000 >> bit) & mask)) {
+            if (g_GameState.skillRows[pSlot->characterId].characterEtherMask & ((0x8000 >> bit) & mask)) {
                 pInfo[1] = bit;
                 return;
             }
@@ -954,10 +954,10 @@ void BattleStoreSlotResults(void) {
         if (pChar->mp > pChar->maxMp) {
             pChar->mp = pChar->maxMp;
         }
-        for (j = 0; j < BATTLE_STAT_WEIGHT_COUNT; j++) {
-            pChar->statWeights[j] = p->statWeights[j];
+        for (j = 0; j < BATTLE_ROW_USE_COUNT_ROWS; j++) {
+            pChar->rowUseCounts[j] = p->rowUseCounts[j];
         }
-        pChar->actionCount = p->exactKillCount;
+        pChar->exactKillCount = p->exactKillCount;
         if (p->activeEffectFlags1 & 0xC000) {
             pChar->hp = 1;
         }
@@ -1012,5 +1012,5 @@ u8 BattleGetActorActionConditionMask(u8 slot) {
 void BattleStartSlotHyperMode(u8 slot) {
     g_BattleWorkBlock[slot].state.attackLevel = 4;
     g_BattleWorkBlock[slot].state.conditionTimers[7] = 3;
-    g_GameState.conditionRows[0].statusFlags |= 0x4000;
+    g_GameState.skillRows[0].statusFlags |= 0x4000;
 }

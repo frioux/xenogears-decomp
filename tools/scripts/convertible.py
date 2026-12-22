@@ -50,7 +50,7 @@ def main():
         # The .size for THIS function, not the first .size in the file: a stub that
         # owns rodata has its data (and that data's .size) before the function, which
         # is why an earlier version of this script called every data-owning stub
-        # BLOCKED with "<all its insns> after .size" (field/main/misc2 func_8007520C
+        # BLOCKED with "<all its insns> after .size" (field/main/misc2 FieldRenderGearFrame
         # was one of them and converted to a 100% match in round 165).
         size_at = next((i for i, ln in enumerate(body) if re.match(r"\.size\s+%s\b" % re.escape(name), ln)), None)
         if size_at is None:

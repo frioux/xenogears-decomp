@@ -541,7 +541,7 @@ void FieldScriptVMHandlerChangeToWorldMap(void) {
     g_FieldControl.isPlayerControlLocked = -1;
     g_FieldWorldMapGate = 0;
     g_pGameState->mapNum = FieldScriptArgument1(1, SCRIPT_READ_U8_REL(9));
-    g_pGameState->unk231E = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(9));
+    g_pGameState->worldMapAreaIndex = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(9));
     value = FieldScriptArgument3(5, SCRIPT_READ_U8_REL(9));
     if (((u_short)value == FIELD_ENTRY_ANGLE_NONE) | (value == -1)) {
         g_pGameState->entryAngle = (g_Scene.sceneAngle.vy + FIELD_ANGLE_HALF_TURN) & FIELD_ANGLE_MASK;
@@ -595,8 +595,8 @@ void FieldScriptVMHandlerChangeMap(void) {
 }
 
 extern u8 g_SoundEffectBankIndex;
-extern u8 g_GameSelectedSkinIndex;
-extern u8 g_GameSelectedSkinLoadPending;
+extern u8 g_GameEncounterIndex;
+extern u8 g_GameEncounterLoadPending;
 
 void FieldScriptVMHandlerStartBattleWithResumeMap(void) {
     int mapNum;
@@ -608,8 +608,8 @@ void FieldScriptVMHandlerStartBattleWithResumeMap(void) {
     }
 
     g_SoundEffectBankIndex = g_FieldScriptSoundEffectBank;
-    g_GameSelectedSkinIndex = FieldScriptVMGetArgument(1);
-    g_GameSelectedSkinLoadPending = 0;
+    g_GameEncounterIndex = FieldScriptVMGetArgument(1);
+    g_GameEncounterLoadPending = 0;
     g_FieldBattleGate = 0;
     g_FieldScriptBattleGate = 0;
     g_FieldTransitionBusyFlag = 1;
@@ -633,8 +633,8 @@ void FieldScriptVMHandlerStartBattle(void) {
     }
 
     g_SoundEffectBankIndex = g_FieldScriptSoundEffectBank;
-    g_GameSelectedSkinIndex = FieldScriptVMGetArgument(1);
-    g_GameSelectedSkinLoadPending = 0;
+    g_GameEncounterIndex = FieldScriptVMGetArgument(1);
+    g_GameEncounterLoadPending = 0;
     g_FieldBattleGate = 0;
     g_FieldScriptBattleGate = 0;
     g_FieldTransitionBusyFlag = 1;
@@ -1003,8 +1003,8 @@ void FieldScriptVMHandlerStepActorMoveOff(void) {
 }
 
 void FieldScriptVMHandlerSetTimer(void) {
-    g_FieldScriptWalkFrameCounter = 0;
-    g_FieldScriptWalkFlags = 0xFF;
+    g_FieldScriptTimerFrameCounter = 0;
+    g_FieldScriptTimerFlags = 0xFF;
     FieldScriptMemoryWriteU16(
         0xA, 
         ((FieldScriptVMGetArgument(1) << 8) & 0xFF00) | (FieldScriptVMGetArgument(3) & 0xFF)
@@ -1013,13 +1013,13 @@ void FieldScriptVMHandlerSetTimer(void) {
 }
 
 void FieldScriptVMHandlerSetTimerFlags(void) {
-    g_FieldScriptWalkFlags = SCRIPT_READ_U8_REL(1);
+    g_FieldScriptTimerFlags = SCRIPT_READ_U8_REL(1);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
 }
 
 void FieldScriptVMHandlerStopTimer(void) {
-    g_FieldScriptWalkFrameCounter = 0;
-    g_FieldScriptWalkFlags = 0xFF;
+    g_FieldScriptTimerFrameCounter = 0;
+    g_FieldScriptTimerFlags = 0xFF;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 

@@ -10,7 +10,7 @@
 
 void MenuParseNumberToDigits(u32 number);
 
-void MenuSetWindowScrollBar(u_char index, u_short x, u_short y, u_short width, u_short height);
+void MenuInitializeScrollBar(u_char index, u_short x, u_short y, u_short width, u_short height);
 void MenuInitializeWindowBorderCorners(u_char index, u_short x, u_short y, u_short width, u_short height);
 void MenuSetWindowBorderTop(u_char index, u_short x, u_short y, u_short width);
 void MenuSetWindowBorderBottom(u_char index, u_short x, u_short y, u_short width, u_short height);
@@ -50,12 +50,12 @@ extern s32 g_MenuNameTextureX[];
 extern u8 g_MenuNameTextureY[];
 extern u16 g_SystemPalette1;
 extern u16 g_SystemPalette2;
-void MenuSetFt4QuadVertices(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
+void MenuSetPolyFT4Rect(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
 void MenuInitializePolyFt4(POLY_FT4* pPoly);
 
 void MenuSetQuadVertices(SVECTOR* pVertices, u16 x, u16 y, u16 width, u16 height);
-s32 func_800263E4(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale, s32 mirrorX, s32 mirrorY);
-s32 func_8002675C(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
+s32 MenuResourceBuildMirroredPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale, s32 mirrorX, s32 mirrorY);
+s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
 void MenuSetGearWindowNamePrims(u_char index, u_char isGear);
 void MenuSetCharacterIconPrims(u_char isGear);
 void MenuSetGearWindowHpDigits(u_char index, u_char isGear);
@@ -64,15 +64,15 @@ void MenuSetGearWindowLevelDigits(u_char index, u_char isGear);
 void MenuSetGearWindowWideNumberPrims(u_char index, u_char isGear);
 void MenuSetGearWindowWideNumber2Prims(u_char index, u_char isGear);
 
-void MenuSetWindowScrollBar(u_char index, u_short x, u_short y, u_short width, u_short height) {
+void MenuInitializeScrollBar(u_char index, u_short x, u_short y, u_short width, u_short height) {
     MenuWindow* pWindow = g_Menu->windows[index];
 
-    func_8002675C(g_Menu->resources, MENU_TEX_SCROLL_BAR_ORNAMENT,
+    MenuResourceBuildScaledPolys(g_Menu->resources, MENU_TEX_SCROLL_BAR_ORNAMENT,
                   pWindow->polysScrollBarEnds, g_Menu->renderContext, x, y, 0x1000);
-    func_800263E4(g_Menu->resources, MENU_TEX_SCROLL_BAR_ORNAMENT,
+    MenuResourceBuildMirroredPolys(g_Menu->resources, MENU_TEX_SCROLL_BAR_ORNAMENT,
                   &pWindow->polysScrollBarEnds[2], g_Menu->renderContext,
                   x, y + height - 8, 0x1000, 0, 1);
-    func_8002675C(g_Menu->resources, MENU_TEX_SCROLL_BAR_EMPTY,
+    MenuResourceBuildScaledPolys(g_Menu->resources, MENU_TEX_SCROLL_BAR_EMPTY,
                   pWindow->polysScrollBarEmpty, g_Menu->renderContext, x, y + 8, 0x1000);
     MenuSetQuadVertices(pWindow->vertsScrollBarEnds, x, y, 8, 8);
     MenuSetQuadVertices(&pWindow->vertsScrollBarEnds[4], x, y + height, 8, -8);
@@ -89,19 +89,19 @@ void MenuInitializeWindowBorderCorners(u_char index, u_short x, u_short y, u_sho
     s32 i;
 
     pWindow->borderPrimCount = 0;
-    pWindow->borderPrimCount = func_8002675C(g_Menu->resources, MENU_TEX_WINDOW_BORDER_TOP_LEFT,
+    pWindow->borderPrimCount = MenuResourceBuildScaledPolys(g_Menu->resources, MENU_TEX_WINDOW_BORDER_TOP_LEFT,
                                     pWindow->polysWindowBorderCorners,
                                     g_Menu->renderContext, 0, 0, 0x1000)
                     + pWindow->borderPrimCount;
-    pWindow->borderPrimCount = func_8002675C(g_Menu->resources, MENU_TEX_WINDOW_BORDER_TOP_RIGHT,
+    pWindow->borderPrimCount = MenuResourceBuildScaledPolys(g_Menu->resources, MENU_TEX_WINDOW_BORDER_TOP_RIGHT,
                                     &pWindow->polysWindowBorderCorners[2 * pWindow->borderPrimCount],
                                     g_Menu->renderContext, 0, 0, 0x1000)
                     + pWindow->borderPrimCount;
-    pWindow->borderPrimCount = func_8002675C(g_Menu->resources, MENU_TEX_WINDOW_BORDER_BOTTOM_LEFT,
+    pWindow->borderPrimCount = MenuResourceBuildScaledPolys(g_Menu->resources, MENU_TEX_WINDOW_BORDER_BOTTOM_LEFT,
                                     &pWindow->polysWindowBorderCorners[2 * pWindow->borderPrimCount],
                                     g_Menu->renderContext, 0, 0, 0x1000)
                     + pWindow->borderPrimCount;
-    pWindow->borderPrimCount = func_8002675C(g_Menu->resources, MENU_TEX_WINDOW_BORDER_BOTTOM_RIGHT,
+    pWindow->borderPrimCount = MenuResourceBuildScaledPolys(g_Menu->resources, MENU_TEX_WINDOW_BORDER_BOTTOM_RIGHT,
                                     &pWindow->polysWindowBorderCorners[2 * pWindow->borderPrimCount],
                                     g_Menu->renderContext, 0, 0, 0x1000)
                     + pWindow->borderPrimCount;
@@ -215,7 +215,7 @@ void MenuSetWindow(u_char index, u_short x, u_short y, u_short width, u_short he
     MenuSetWindowBorderLeft(index, x, y, height);
     MenuSetWindowBorderRight(index, x, y, width, height);
     if (hasScrollBar != 0) {
-        MenuSetWindowScrollBar(index, x, y, width, height);
+        MenuInitializeScrollBar(index, x, y, width, height);
     }
     pWindow->hasScrollBar = hasScrollBar;
     pWindow->useDefaultMatrix = useDefaultMatrix;
@@ -234,7 +234,7 @@ void MenuSetCharacterPortraitPrims(u_char index, u_char characterId, s32 x, s32 
     u8* pBase;
     s32 texX;
 
-    func_8002675C(g_Menu->resources, index + MENU_TEX_PORTRAIT_PARTY_MEMBER_1,
+    MenuResourceBuildScaledPolys(g_Menu->resources, index + MENU_TEX_PORTRAIT_PARTY_MEMBER_1,
                   pWindow->polysPortrait, g_Menu->renderContext, x, y, 0x1000);
     MenuInitializePolyFt4(&pWindow->polysName[g_Menu->renderContext]);
     pWindow->polysName[g_Menu->renderContext].tpage = GetTPage(0, 0, 0x180, 0);
@@ -247,7 +247,7 @@ void MenuSetCharacterPortraitPrims(u_char index, u_char characterId, s32 x, s32 
         *(u16*)(pBase + 0x5E) = g_SystemPalette1;
     }
     texX = g_MenuNameTextureX[index];
-    MenuSetFt4QuadVertices(&pWindow->polysName[g_Menu->renderContext], g_MenuCharacterPortraitX + x,
+    MenuSetPolyFT4Rect(&pWindow->polysName[g_Menu->renderContext], g_MenuCharacterPortraitX + x,
                            g_MenuCharacterPortraitY + y, ((texX << 1) << 1) & 0xFC, g_MenuNameTextureY[index * 4],
                            0x48, 0xD);
 }
@@ -258,7 +258,7 @@ void MenuSetCharacterWindowIcons(u_char index, s32 x, s32 y) {
     pWindow->iconsPrimCount = 0;
     for (i = 0; i < MENU_CHARACTER_ICON_COUNT; i++) {
         if (g_MenuCharacterIconTexIds[i] != MENU_RESOURCE_NONE) {
-            pWindow->iconsPrimCount += func_8002675C(
+            pWindow->iconsPrimCount += MenuResourceBuildScaledPolys(
                 g_Menu->resources,
                 g_MenuCharacterIconTexIds[i],
                 &pWindow->polysIcons[pWindow->iconsPrimCount * 2],
@@ -278,7 +278,7 @@ void MenuSetCharacterHpDigits(u_char index, u_char characterId, s32 x, s32 y) {
     pWindow->hpPrimCount = 0;
     for (i = 0; i < MENU_HP_DIGIT_COUNT; i++) {
         if (g_Menu->digits[6 + i] != MENU_DIGIT_NONE) {
-            pWindow->hpPrimCount += func_8002675C(
+            pWindow->hpPrimCount += MenuResourceBuildScaledPolys(
                 g_Menu->resources, g_Menu->digits[6 + i],
                 &pWindow->polysHp[pWindow->hpPrimCount * 2],
                 g_Menu->renderContext, x + g_MenuCharacterHpDigitsX + i * MENU_DIGIT_SPACING,
@@ -293,7 +293,7 @@ void MenuSetCharacterHpDigits(u_char index, u_char characterId, s32 x, s32 y) {
         u8 digit = g_Menu->digits[6 + i++];
 
         if (digit != MENU_DIGIT_NONE) {
-            pWindow->maxHpPrimCount += func_8002675C(
+            pWindow->maxHpPrimCount += MenuResourceBuildScaledPolys(
                 g_Menu->resources, digit,
                 &pWindow->polysMaxHp[pWindow->maxHpPrimCount * 2],
                 g_Menu->renderContext, x + g_MenuCharacterMaxHpDigitsX + n * MENU_DIGIT_SPACING,
@@ -311,7 +311,7 @@ void MenuSetCharacterMpDigits(u_char index, u_char characterId, s32 x, s32 y) {
     pWindow->mpPrimCount = 0;
     for (i = 0; i < MENU_MP_DIGIT_COUNT; i++) {
         if (g_Menu->digits[7 + i] != MENU_DIGIT_NONE) {
-            pWindow->mpPrimCount += func_8002675C(
+            pWindow->mpPrimCount += MenuResourceBuildScaledPolys(
                 g_Menu->resources, g_Menu->digits[7 + i],
                 &pWindow->polysMp[pWindow->mpPrimCount * 2],
                 g_Menu->renderContext, x + g_MenuCharacterMpDigitsX + i * MENU_DIGIT_SPACING,
@@ -326,7 +326,7 @@ void MenuSetCharacterMpDigits(u_char index, u_char characterId, s32 x, s32 y) {
         u8 digit = g_Menu->digits[7 + i++];
 
         if (digit != MENU_DIGIT_NONE) {
-            pWindow->maxMpPrimCount += func_8002675C(
+            pWindow->maxMpPrimCount += MenuResourceBuildScaledPolys(
                 g_Menu->resources, digit,
                 &pWindow->polysMaxMp[pWindow->maxMpPrimCount * 2],
                 g_Menu->renderContext, x + g_MenuCharacterMaxMpDigitsX + n * MENU_DIGIT_SPACING,
@@ -343,7 +343,7 @@ void MenuSetCharacterWideNumberDigits(u_char index, u_char characterId, s32 x, s
     pWindow->wideNumberPrimCount = 0;
     for (i = 0; i < MENU_WIDE_NUMBER_DIGIT_COUNT; i++) {
         if (g_Menu->digits[2 + i] != MENU_DIGIT_NONE) {
-            pWindow->wideNumberPrimCount += func_8002675C(
+            pWindow->wideNumberPrimCount += MenuResourceBuildScaledPolys(
                 g_Menu->resources, g_Menu->digits[2 + i],
                 &pWindow->polysWideNumber[pWindow->wideNumberPrimCount * 2],
                 g_Menu->renderContext, x + g_MenuCharacterWideNumberDigitsX + i * MENU_DIGIT_SPACING,
@@ -354,7 +354,7 @@ void MenuSetCharacterWideNumberDigits(u_char index, u_char characterId, s32 x, s
     pWindow->wideNumber2PrimCount = 0;
     for (i = 0; i < MENU_WIDE_NUMBER_DIGIT_COUNT; i++) {
         if (g_Menu->digits[2 + i] != MENU_DIGIT_NONE) {
-            pWindow->wideNumber2PrimCount += func_8002675C(
+            pWindow->wideNumber2PrimCount += MenuResourceBuildScaledPolys(
                 g_Menu->resources, g_Menu->digits[2 + i],
                 &pWindow->polysWideNumber2[pWindow->wideNumber2PrimCount * 2],
                 g_Menu->renderContext, x + g_MenuCharacterWideNumber2DigitsX + i * MENU_DIGIT_SPACING,
@@ -370,7 +370,7 @@ void MenuSetCharacterLevelDigits(u_char index, u_char characterId, s32 x, s32 y)
     pWindow->levelPrimCount = 0;
     for (i = 0; i < MENU_LEVEL_DIGIT_COUNT; i++) {
         if (g_Menu->digits[6 + i] != MENU_DIGIT_NONE) {
-            pWindow->levelPrimCount += func_8002675C(
+            pWindow->levelPrimCount += MenuResourceBuildScaledPolys(
                 g_Menu->resources, g_Menu->digits[6 + i],
                 &pWindow->polysLevel[pWindow->levelPrimCount * 2],
                 g_Menu->renderContext, x + g_MenuCharacterNumberOrigins + i * MENU_DIGIT_SPACING, y + g_MenuCharacterLevelDigitsY,
@@ -381,7 +381,7 @@ void MenuSetCharacterLevelDigits(u_char index, u_char characterId, s32 x, s32 y)
     pWindow->unk63DigitsPrimCount = 0;
     for (i = 0; i < MENU_LEVEL_DIGIT_COUNT; i++) {
         if (g_Menu->digits[6 + i] != MENU_DIGIT_NONE) {
-            pWindow->unk63DigitsPrimCount += func_8002675C(
+            pWindow->unk63DigitsPrimCount += MenuResourceBuildScaledPolys(
                 g_Menu->resources, g_Menu->digits[6 + i],
                 &pWindow->polysUnk63Digits[pWindow->unk63DigitsPrimCount * 2],
                 g_Menu->renderContext, x + g_MenuCharacterUnk63DigitsX + i * MENU_DIGIT_SPACING, y + g_MenuCharacterUnk63DigitsY,
@@ -449,12 +449,12 @@ void MenuSetGoldDigits(s32 x, s32 y) {
     GOLD_WINDOW->digitPrimCount = 0;
     for (i = 0; i < MENU_MAX_DIGITS; i++) {
         if (g_Menu->digits[i] != MENU_DIGIT_NONE) {
-            GOLD_WINDOW->digitPrimCount += func_8002675C(
+            GOLD_WINDOW->digitPrimCount += MenuResourceBuildScaledPolys(
                 g_Menu->resources, g_Menu->digits[i], &GOLD_WINDOW->digitPrims[GOLD_WINDOW->digitPrimCount * 2],
                 g_Menu->renderContext, x + i * MENU_DIGIT_SPACING, y, 0x1000);
         }
     }
-    func_8002675C(g_Menu->resources, MENU_TEX_GOLD_GLYPH, GOLD_WINDOW->glyphPrims, g_Menu->renderContext, x + 0x50, y,
+    MenuResourceBuildScaledPolys(g_Menu->resources, MENU_TEX_GOLD_GLYPH, GOLD_WINDOW->glyphPrims, g_Menu->renderContext, x + 0x50, y,
                   0x1000);
     g_Menu->pManager->goldDigitsActive = 1;
     GOLD_WINDOW->renderContext = g_Menu->renderContext;
@@ -464,20 +464,20 @@ void MenuSetPlayTimeDigitPrims(s32 x, s32 y) {
 
     // Hours, minutes and seconds, each with its own x spacing.
     for (i = 0; i < MENU_PLAY_TIME_MINUTES_INDEX; i++) {
-        func_8002675C(g_Menu->resources, g_Menu->playTimeDigitIds[i], g_Menu->pPlayTimeDigits->polys[i],
+        MenuResourceBuildScaledPolys(g_Menu->resources, g_Menu->playTimeDigitIds[i], g_Menu->pPlayTimeDigits->polys[i],
                       g_Menu->renderContext, x + i * MENU_DIGIT_SPACING, y, 0x1000);
     }
     for (i = MENU_PLAY_TIME_MINUTES_INDEX; i < MENU_PLAY_TIME_SECONDS_INDEX; i++) {
-        func_8002675C(g_Menu->resources, g_Menu->playTimeDigitIds[i], g_Menu->pPlayTimeDigits->polys[i],
+        MenuResourceBuildScaledPolys(g_Menu->resources, g_Menu->playTimeDigitIds[i], g_Menu->pPlayTimeDigits->polys[i],
                       g_Menu->renderContext, x + i * MENU_DIGIT_SPACING + MENU_DIGIT_SPACING, y, 0x1000);
     }
     for (i = MENU_PLAY_TIME_SECONDS_INDEX; i < (s32)ARRAY_COUNT(g_Menu->playTimeDigitIds); i++) {
-        func_8002675C(g_Menu->resources, g_Menu->playTimeDigitIds[i], g_Menu->pPlayTimeDigits->polys[i],
+        MenuResourceBuildScaledPolys(g_Menu->resources, g_Menu->playTimeDigitIds[i], g_Menu->pPlayTimeDigits->polys[i],
                       g_Menu->renderContext, x + i * MENU_DIGIT_SPACING + MENU_DIGIT_SPACING * 2, y, 0x1000);
     }
-    func_8002675C(g_Menu->resources, MENU_TEX_PLAY_TIME_COLON, g_Menu->pPlayTimeDigits->polys[7],
+    MenuResourceBuildScaledPolys(g_Menu->resources, MENU_TEX_PLAY_TIME_COLON, g_Menu->pPlayTimeDigits->polys[7],
                   g_Menu->renderContext, x + MENU_DIGIT_SPACING * 3, y, 0x1000);
-    func_8002675C(g_Menu->resources, MENU_TEX_PLAY_TIME_COLON, g_Menu->pPlayTimeDigits->polys[9],
+    MenuResourceBuildScaledPolys(g_Menu->resources, MENU_TEX_PLAY_TIME_COLON, g_Menu->pPlayTimeDigits->polys[9],
                   g_Menu->renderContext, x + MENU_DIGIT_SPACING * 6, y, 0x1000);
     g_Menu->pPlayTimeDigits->renderContext = g_Menu->renderContext;
 }
@@ -487,7 +487,7 @@ void MenuSetGearWindowNamePrims(u_char index, u_char isGear) {
     s32 texX;
     u16 width;
 
-    func_8002675C(g_Menu->resources, index + MENU_TEX_PORTRAIT_PARTY_MEMBER_1, GEAR_PRIMS->portraitPrims,
+    MenuResourceBuildScaledPolys(g_Menu->resources, index + MENU_TEX_PORTRAIT_PARTY_MEMBER_1, GEAR_PRIMS->portraitPrims,
                   g_Menu->renderContext, MENU_GEAR_ROW_WIDTH - rowOffset, 0xE, 0x1000);
     MenuSetQuadVertices(GEAR_PRIMS->portraitVerts, GEAR_PRIMS->portraitPrims[g_Menu->renderContext].x0,
                         GEAR_PRIMS->portraitPrims[g_Menu->renderContext].y0, 0x30, 0x30);
@@ -500,7 +500,7 @@ void MenuSetGearWindowNamePrims(u_char index, u_char isGear) {
     }
     width = MENU_GEAR_ROW_WIDTH * isGear + 0x48;
     texX = g_MenuNameTextureX[3 * isGear + index];
-    MenuSetFt4QuadVertices(&GEAR_PRIMS->namePrims[g_Menu->renderContext], 0, 0, (texX << 2) & 0xFC,
+    MenuSetPolyFT4Rect(&GEAR_PRIMS->namePrims[g_Menu->renderContext], 0, 0, (texX << 2) & 0xFC,
                            g_MenuNameTextureY[(3 * isGear + index) * 4], width, FONT_LETTER_HEIGHT);
     MenuSetQuadVertices(GEAR_PRIMS->nameVerts, g_MenuGearWindowNameX - rowOffset, g_MenuGearWindowNameY, width, FONT_LETTER_HEIGHT);
 }
@@ -510,7 +510,7 @@ void MenuSetCharacterIconPrims(u_char isGear) {
     GEAR_PRIMS->iconPrimCount = 0;
     for (i = 0; i < MENU_ICON_TEXTURE_COUNT; i++) {
         if (g_MenuGearWindowIconTexIds[isGear * MENU_ICON_TEXTURE_COUNT + i] != MENU_ICON_NONE) {
-            GEAR_PRIMS->iconPrimCount += func_8002675C(
+            GEAR_PRIMS->iconPrimCount += MenuResourceBuildScaledPolys(
                 g_Menu->resources, g_MenuGearWindowIconTexIds[isGear * MENU_ICON_TEXTURE_COUNT + i],
                 &GEAR_PRIMS->iconPrims[GEAR_PRIMS->iconPrimCount * 2], g_Menu->renderContext,
                 g_MenuGearWindowIconX[isGear * MENU_ICON_TEXTURE_COUNT + i],
@@ -554,7 +554,7 @@ void MenuSetGearWindowHpDigits(u_char index, u_char isGear) {
     GEAR_PRIMS->hpPrimCount = 0;
     for (i = 0; i < count; i++) {
         if (g_Menu->digits[digitOffset + i] != MENU_DIGIT_NONE) {
-            GEAR_PRIMS->hpPrimCount += func_8002675C(
+            GEAR_PRIMS->hpPrimCount += MenuResourceBuildScaledPolys(
                 g_Menu->resources, g_Menu->digits[digitOffset + i],
                 &GEAR_PRIMS->hpPrims[GEAR_PRIMS->hpPrimCount * 2], g_Menu->renderContext,
                 x + i * MENU_DIGIT_SPACING - isGear * MENU_GEAR_ROW_WIDTH, g_MenuGearWindowHpY, 0x1000);
@@ -580,7 +580,7 @@ void MenuSetGearWindowHpDigits(u_char index, u_char isGear) {
     GEAR_PRIMS->maxHpPrimCount = 0;
     for (i = 0; i < count; i++) {
         if (g_Menu->digits[digitOffset + i] != MENU_DIGIT_NONE) {
-            GEAR_PRIMS->maxHpPrimCount += func_8002675C(
+            GEAR_PRIMS->maxHpPrimCount += MenuResourceBuildScaledPolys(
                 g_Menu->resources, g_Menu->digits[digitOffset + i],
                 &GEAR_PRIMS->maxHpPrims[GEAR_PRIMS->maxHpPrimCount * 2], g_Menu->renderContext,
                 x - isGear * MENU_GEAR_ROW_WIDTH, isGear * 8 + g_MenuGearWindowMaxHpY, 0x1000);
@@ -623,7 +623,7 @@ void MenuSetGearWindowMpDigits(u_char index, u_char isGear) {
     GEAR_PRIMS->mpPrimCount = 0;
     for (i = 0; i < count; i++) {
         if (g_Menu->digits[digitOffset + i] != MENU_DIGIT_NONE) {
-            GEAR_PRIMS->mpPrimCount += func_8002675C(
+            GEAR_PRIMS->mpPrimCount += MenuResourceBuildScaledPolys(
                 g_Menu->resources, g_Menu->digits[digitOffset + i],
                 &GEAR_PRIMS->mpPrims[GEAR_PRIMS->mpPrimCount * 2], g_Menu->renderContext,
                 x + i * MENU_DIGIT_SPACING - isGear * MENU_GEAR_ROW_WIDTH, y, 0x1000);
@@ -651,7 +651,7 @@ void MenuSetGearWindowMpDigits(u_char index, u_char isGear) {
     GEAR_PRIMS->maxMpPrimCount = 0;
     for (i = 0; i < count; i++) {
         if (g_Menu->digits[digitOffset + i] != MENU_DIGIT_NONE) {
-            GEAR_PRIMS->maxMpPrimCount += func_8002675C(
+            GEAR_PRIMS->maxMpPrimCount += MenuResourceBuildScaledPolys(
                 g_Menu->resources, g_Menu->digits[digitOffset + i],
                 &GEAR_PRIMS->maxMpPrims[GEAR_PRIMS->maxMpPrimCount * 2], g_Menu->renderContext,
                 x - isGear * MENU_GEAR_ROW_WIDTH, y, 0x1000);
@@ -682,7 +682,7 @@ void MenuSetGearWindowLevelDigits(u_char index, u_char isGear) {
     GEAR_PRIMS->levelPrimCount = 0;
     for (i = 0; i < MENU_LEVEL_DIGIT_COUNT; i++) {
         if (g_Menu->digits[6 + i] != MENU_DIGIT_NONE) {
-            GEAR_PRIMS->levelPrimCount += func_8002675C(
+            GEAR_PRIMS->levelPrimCount += MenuResourceBuildScaledPolys(
                 g_Menu->resources, g_Menu->digits[6 + i],
                 &GEAR_PRIMS->levelPrims[GEAR_PRIMS->levelPrimCount * 2], g_Menu->renderContext,
                 g_MenuGearWindowLevelX + i * MENU_DIGIT_SPACING - isGear * MENU_GEAR_ROW_WIDTH, g_MenuGearWindowLevelY, 0x1000);
@@ -701,7 +701,7 @@ void MenuSetGearWindowLevelDigits(u_char index, u_char isGear) {
     GEAR_PRIMS->unk63PrimCount = 0;
     for (i = 0; i < MENU_LEVEL_DIGIT_COUNT; i++) {
         if (g_Menu->digits[6 + i] != MENU_DIGIT_NONE) {
-            GEAR_PRIMS->unk63PrimCount += func_8002675C(
+            GEAR_PRIMS->unk63PrimCount += MenuResourceBuildScaledPolys(
                 g_Menu->resources, g_Menu->digits[6 + i],
                 &GEAR_PRIMS->unk63Prims[GEAR_PRIMS->unk63PrimCount * 2], g_Menu->renderContext,
                 g_MenuGearWindowUnk63X + i * MENU_DIGIT_SPACING - isGear * MENU_GEAR_ROW_WIDTH, g_MenuGearWindowUnk63Y, 0x1000);
@@ -737,7 +737,7 @@ void MenuSetGearWindowWideNumberPrims(u_char index, u_char isGear) {
     GEAR_PRIMS->wideNumberPrimCount = 0;
     for (i = 0; i < MENU_MAX_DIGITS - 1; i++) {
         if (g_Menu->digits[1 + i] != MENU_DIGIT_NONE) {
-            GEAR_PRIMS->wideNumberPrimCount += func_8002675C(
+            GEAR_PRIMS->wideNumberPrimCount += MenuResourceBuildScaledPolys(
                 g_Menu->resources, g_Menu->digits[1 + i],
                 &GEAR_PRIMS->wideNumberPrims[GEAR_PRIMS->wideNumberPrimCount * 2], g_Menu->renderContext,
                 g_MenuGearWindowWideNumberX + i * MENU_DIGIT_SPACING - offset, g_MenuGearWindowWideNumberY, 0x1000);
@@ -757,7 +757,7 @@ void MenuSetGearWindowWideNumberPrims(u_char index, u_char isGear) {
     GEAR_PRIMS->wideNumber2PrimCount = 0;
     for (i = 0; i < MENU_MAX_DIGITS - 1; i++) {
         if (g_Menu->digits[1 + i] != MENU_DIGIT_NONE) {
-            GEAR_PRIMS->wideNumber2PrimCount += func_8002675C(
+            GEAR_PRIMS->wideNumber2PrimCount += MenuResourceBuildScaledPolys(
                 g_Menu->resources, g_Menu->digits[1 + i],
                 &GEAR_PRIMS->wideNumber2Prims[GEAR_PRIMS->wideNumber2PrimCount * 2], g_Menu->renderContext,
                 g_MenuGearWindowWideNumber2X + i * MENU_DIGIT_SPACING - offset, g_MenuGearWindowWideNumber2Y, 0x1000);
@@ -781,7 +781,7 @@ void MenuSetGearWindowWideNumber2Prims(u_char index, u_char isGear) {
     GEAR_PRIMS->wideNumber3PrimCount = 0;
     for (i = 0; i < MENU_WIDE_NUMBER_DIGIT_COUNT; i++) {
         if (g_Menu->digits[2 + i] != MENU_DIGIT_NONE) {
-            GEAR_PRIMS->wideNumber3PrimCount += func_8002675C(
+            GEAR_PRIMS->wideNumber3PrimCount += MenuResourceBuildScaledPolys(
                 g_Menu->resources, g_Menu->digits[2 + i],
                 &GEAR_PRIMS->wideNumber3Prims[GEAR_PRIMS->wideNumber3PrimCount * 2], g_Menu->renderContext,
                 g_MenuGearWindowWideNumber3X + i * MENU_DIGIT_SPACING - offset, g_MenuGearWindowWideNumber3Y, 0x1000);
@@ -801,7 +801,7 @@ void MenuSetGearWindowWideNumber2Prims(u_char index, u_char isGear) {
     GEAR_PRIMS->wideNumber4PrimCount = 0;
     for (i = 0; i < MENU_WIDE_NUMBER_DIGIT_COUNT; i++) {
         if (g_Menu->digits[2 + i] != MENU_DIGIT_NONE) {
-            GEAR_PRIMS->wideNumber4PrimCount += func_8002675C(
+            GEAR_PRIMS->wideNumber4PrimCount += MenuResourceBuildScaledPolys(
                 g_Menu->resources, g_Menu->digits[2 + i],
                 &GEAR_PRIMS->wideNumber4Prims[GEAR_PRIMS->wideNumber4PrimCount * 2], g_Menu->renderContext,
                 g_MenuGearWindowWideNumber4X + i * MENU_DIGIT_SPACING - offset, g_MenuGearWindowWideNumber4Y, 0x1000);
@@ -859,14 +859,14 @@ void MenuSetGearWindowWeightDigits(u_char index, u_char isGear) {
     for (i = 0; i < count; i++) {
         if (g_Menu->digits[digitOffset + i] != MENU_DIGIT_NONE) {
             GEAR_PRIMS->digitPrimCount +=
-                func_8002675C(g_Menu->resources, g_Menu->digits[digitOffset + i],
+                MenuResourceBuildScaledPolys(g_Menu->resources, g_Menu->digits[digitOffset + i],
                               &GEAR_PRIMS->digitPrims[GEAR_PRIMS->digitPrimCount * 2], g_Menu->renderContext,
                               x + i * MENU_DIGIT_SPACING - isGear * 24, isGear * 8 + g_MenuGearWindowWeightY, 0x1000);
         }
     }
     if (isGear == 0) {
         GEAR_PRIMS->digitPrimCount +=
-            func_8002675C(g_Menu->resources, tensDigit, &GEAR_PRIMS->digitPrims[GEAR_PRIMS->digitPrimCount * 2],
+            MenuResourceBuildScaledPolys(g_Menu->resources, tensDigit, &GEAR_PRIMS->digitPrims[GEAR_PRIMS->digitPrimCount * 2],
                           g_Menu->renderContext, g_MenuGearWindowWeightX + 0x20, g_MenuGearWindowWeightY, 0x1000);
     }
     for (i = 0; i < GEAR_PRIMS->digitPrimCount; i++) {

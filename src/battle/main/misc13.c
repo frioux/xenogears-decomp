@@ -433,7 +433,7 @@ s32 BattleCheckCommandKeyStatusBit(u8 menuEvent, u8 slot) {
         j++;
     case BATTLE_COMMAND_SLOT_COUNT - 1:
         pEntry = g_BattleCommandStatusBytes[g_BattleWorkBlock[slot].characterId];
-        if (BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[slot]].commandMask,
+        if (BattleMaskHasStatusBit(g_GameState.skillRows[g_BattleActorCharIds[slot]].commandMask,
                                         pEntry[0xC - j]) != 0) {
             result = 1;
         }
@@ -571,7 +571,7 @@ void BattleDrawAttackChoices(u8 menuEvent, u8 slot) {
     case 11:
         j++;
     case BATTLE_COMMAND_SLOT_COUNT - 1:
-        if (BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[slot]].commandMask,
+        if (BattleMaskHasStatusBit(g_GameState.skillRows[g_BattleActorCharIds[slot]].commandMask,
                                         g_BattleCommandStatusBytes[g_BattleWorkBlock[slot].characterId][0xC - j]) != 0) {
             if (((BattleQueueView *)g_BattleCommandQueue)->rows[slot].commandDisabled[2] == 0) {
                 if (g_BattleCommandQueue[0x2E4] == 0) {
@@ -616,7 +616,7 @@ void BattleDrawAttackChoices(u8 menuEvent, u8 slot) {
     case 5:
         j++;
     case 8:
-        if (BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[slot]].commandMask,
+        if (BattleMaskHasStatusBit(g_GameState.skillRows[g_BattleActorCharIds[slot]].commandMask,
                                         g_BattleCommandStatusBytes[g_BattleWorkBlock[slot].characterId][0x13 - j]) != 0) {
             if (((BattleQueueView *)g_BattleCommandQueue)->rows[slot].commandDisabled[0] == 0) {
                 if (((BattleQueueView *)g_BattleCommandQueue)->rows[slot].commandDisabled[2] == 0) {
@@ -643,7 +643,7 @@ void BattleDrawAttackChoices(u8 menuEvent, u8 slot) {
     case 1:
         j++;
     case 3:
-        if (BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[slot]].commandMask,
+        if (BattleMaskHasStatusBit(g_GameState.skillRows[g_BattleActorCharIds[slot]].commandMask,
                                         g_BattleCommandStatusBytes[g_BattleWorkBlock[slot].characterId][0x16 - j]) != 0) {
             if (((BattleQueueView *)g_BattleCommandQueue)->rows[slot].commandDisabled[1] == 0) {
                 if (((BattleQueueView *)g_BattleCommandQueue)->rows[slot].commandDisabled[2] == 0) {
@@ -681,7 +681,7 @@ u8 BattleCheckActorCommandAvailable(u8 commandIndex, u8 slot) {
         if (g_BattleGearAttackLevel[0] == 4) {
             idx = commandIndex + 0xC;
         }
-        if (BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[slot]].gearCommandMask,
+        if (BattleMaskHasStatusBit(g_GameState.skillRows[g_BattleActorCharIds[slot]].gearCommandMask,
                                g_BattleCommandStatusMasks[idx]) != 0) {
             if (g_BattleCommandQueue[0x2CC] != BATTLE_COMMAND_NONE && g_BattleGearAttackLevel[0] != 4 && g_BattleGearAttackLevel[0] < g_BattleCommandQueue[0x2CC] + 1) {
                 ok = 0;
@@ -820,7 +820,7 @@ u8 BattleDrawGearAttackChoices(u8 commandIndex, u8 slot) {
             }
         }
         maskIdx = idx;
-        if (BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[slot]].gearCommandMask,
+        if (BattleMaskHasStatusBit(g_GameState.skillRows[g_BattleActorCharIds[slot]].gearCommandMask,
                                         g_BattleCommandStatusMasks[maskIdx]) != 0) {
             if (((BattleQueueView *)g_BattleCommandQueue)->endRequested == 0) {
                 if (((BattleQueueView *)g_BattleCommandQueue)->rows[slot].commandDisabled[0] == 0) {
@@ -860,7 +860,7 @@ u8 BattleDrawGearAttackChoices(u8 commandIndex, u8 slot) {
         } else {
             maskIdx = 0xD;
         }
-        if (BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[slot]].gearCommandMask,
+        if (BattleMaskHasStatusBit(g_GameState.skillRows[g_BattleActorCharIds[slot]].gearCommandMask,
                                         g_BattleCommandStatusMasks[maskIdx]) != 0 &&
             ((BattleQueueView *)g_BattleCommandQueue)->rows[slot].commandDisabled[1] == 0) {
             count = BattleDrawSpritePackage(9,
@@ -876,7 +876,7 @@ u8 BattleDrawGearAttackChoices(u8 commandIndex, u8 slot) {
         } else {
             maskIdx = 0xE;
         }
-        if (BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[slot]].gearCommandMask,
+        if (BattleMaskHasStatusBit(g_GameState.skillRows[g_BattleActorCharIds[slot]].gearCommandMask,
                                         g_BattleCommandStatusMasks[maskIdx]) != 0 &&
             ((BattleQueueView *)g_BattleCommandQueue)->rows[slot].commandDisabled[2] == 0) {
             count = BattleDrawSpritePackage(7,

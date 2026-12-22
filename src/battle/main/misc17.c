@@ -23,12 +23,12 @@
 // would take the counter past it, the increment is undone.
 #define BATTLE_EXACT_KILL_COUNT_MAX 65000
 
-// The stat weights BattleRunCurrentActionRow adds a row's bonuses to: GameCharacter's
-// statWeights has eight, of which the dressing room reads the first seven (main/game.h);
+// The action-row use counts BattleRunCurrentActionRow adds to: GameCharacter's rowUseCounts
+// has eight, of which the command panel reads the first seven (main/game.h);
 // battle/main/misc19 copies the same seven.
 
-// The largest stat weight that loop adds to: a weight already at it is left alone.
-#define BATTLE_STAT_WEIGHT_MAX 64999
+// The largest use count still added to: a count above it is left alone.
+#define BATTLE_ROW_USE_COUNT_MAX 64999
 
 // The row conditionKind BattleRollStripTargetEffects acts on: it zeroes the six effect
 // words whose flag bits the row's conditionFlags carry.
@@ -245,7 +245,7 @@ void BattleBuildAbilityMenu(u8 actorSlot) {
         slotOff = slot * 0x5F0;
         for (; i < BATTLE_STATUS_ROW_COUNT; i++) {
             if (BattleMaskHasStatusBit(
-                    (u16)g_GameState.conditionRows[g_BattleActorCharIds[slot]].characterConditionMask,
+                    (u16)g_GameState.skillRows[g_BattleActorCharIds[slot]].characterEtherMask,
                     i) != 0) {
                 learned[i] = 1;
                 rowOff = (i + BATTLE_STATUS_CHARACTER_ROW_FIRST) * 0x28 + slotOff;
@@ -261,7 +261,7 @@ void BattleBuildAbilityMenu(u8 actorSlot) {
         slotOff = slot * 0x690;
         for (; i < BATTLE_STATUS_ROW_COUNT; i++) {
             if (BattleMaskHasStatusBit(
-                    (u16)g_GameState.conditionRows[g_BattleActorCharIds[slot]].gearConditionMask,
+                    (u16)g_GameState.skillRows[g_BattleActorCharIds[slot]].gearEtherMask,
                     i) != 0) {
                 learned[i] = 1;
                 gearOff = (i + BATTLE_STATUS_GEAR_ROW_FIRST) * 0x28 + slotOff;
@@ -445,10 +445,10 @@ void BattleDrawAbilityDetailIfLearned(u8 slot, u8 column, u8 line) {
 
     if (g_BattleSlotMenuStatus[slot].inGear == 0) {
         learned = BattleMaskHasStatusBit(
-                  (u16)g_GameState.conditionRows[g_BattleActorCharIds[slot]].characterConditionMask,
+                  (u16)g_GameState.skillRows[g_BattleActorCharIds[slot]].characterEtherMask,
                   column + line * BATTLE_STATUS_COLUMN_ENTRY_COUNT) != 0;
     } else if (BattleMaskHasStatusBit(
-                   (u16)g_GameState.conditionRows[g_BattleActorCharIds[slot]].gearConditionMask,
+                   (u16)g_GameState.skillRows[g_BattleActorCharIds[slot]].gearEtherMask,
                    column + line * BATTLE_STATUS_COLUMN_ENTRY_COUNT) != 0) {
         learned = 1;
     }
@@ -835,7 +835,7 @@ void BattleDrawSlotCommandDetail(u8 slot, u8 command) {
     sealMasks[1] = g_BattleCommandBitMasks[14];
     sealMasks[2] = g_BattleCommandBitMasks[15];
     sealMasks[3] = g_BattleCommandBitMasks[3];
-    if (BattleMaskHasStatusBit((u16)g_GameState.conditionRows[g_BattleActorCharIds[slot]].statusFlags,
+    if (BattleMaskHasStatusBit((u16)g_GameState.skillRows[g_BattleActorCharIds[slot]].statusFlags,
                            command)) {
         if ((g_BattleWorkBlock[slot].disabledCommands & sealMasks[command]) == 0) {
             BattleDrawActionRowIcons(slot, command);
@@ -882,8 +882,8 @@ void BattleOpenAmmoWindow(u8 slot) {
                                .extraWeaponIds[0];
             weaponIds[1] = g_GameState.gears[g_GameState.characters[g_BattleActorCharIds[slot]].gearId]
                                .extraWeaponIds[3];
-            counts[0] = ((u8 *)&g_GameState.unk22B6)[weaponIds[0]];
-            counts[1] = ((u8 *)&g_GameState.unk22B6)[weaponIds[1]];
+            counts[0] = ((u8 *)&g_GameState.progressFlags)[weaponIds[0]];
+            counts[1] = ((u8 *)&g_GameState.progressFlags)[weaponIds[1]];
         }
         BattleAllocPacketPrimitives();
         BattleLoadActionRowGraphics();
@@ -1064,10 +1064,10 @@ u8 BattleRunCurrentActionRow(void) {
         BattleSpendAmmo();
     }
     if (g_BattleActingSlotIndex < MAX_PARTY_MEMBERS &&
-        g_BattleCurWorkBlock->rowIndex < BATTLE_STAT_WEIGHT_COUNT) {
-        if (g_BattleActingSlot->statWeights[g_BattleCurWorkBlock->rowIndex] <= BATTLE_STAT_WEIGHT_MAX) {
-            g_BattleActingSlot->statWeights[g_BattleCurWorkBlock->rowIndex] +=
-                g_BattleActingSlot->statWeightBonus + g_BattleActingSlot->accessoryEffectFlags10;
+        g_BattleCurWorkBlock->rowIndex < BATTLE_ROW_USE_COUNT_ROWS) {
+        if (g_BattleActingSlot->rowUseCounts[g_BattleCurWorkBlock->rowIndex] <= BATTLE_ROW_USE_COUNT_MAX) {
+            g_BattleActingSlot->rowUseCounts[g_BattleCurWorkBlock->rowIndex] +=
+                g_BattleActingSlot->rowUseCountBonus + g_BattleActingSlot->accessoryEffectFlags10;
         }
     }
     BattleAccumulateDamageTaken();

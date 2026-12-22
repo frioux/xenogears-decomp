@@ -27,11 +27,11 @@ extern int SystemStringGetRowOffset(void* pString);
 
 // Same SystemString helpers as the group further down; the text box passes
 // its string member.
-extern void SystemStringSetLineOffset(void* pString, int value);
-extern void SystemStringClearLineOffset(void* pString);
+extern void SystemStringSetHighlightRow(void* pString, int value);
+extern void SystemStringClearHighlightRow(void* pString);
 
 // Field's own pad button state, filled by FieldPollControllers.
-extern u_short g_FieldButtonsPressedOnce;
+extern u_short g_FieldP1ButtonsPressRepeat;
 
 // The clip rects of the sixteen draw modes below.
 extern RECT g_FieldDrawModeRects[];
@@ -43,22 +43,22 @@ void FieldTextBoxUpdateCursorInput(int index, u_long* pOt, int ctx) {
     if (g_FieldTextBoxes[index].cursor.visibility == 0) {
         if (g_FieldTextBoxes[index].windowOpenTimer == 0) {
             if (g_FieldTextBoxes[index].order == 0) {
-                if (g_FieldButtonsPressedOnce & CTRL_BTN_DOWN) {
+                if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_DOWN) {
                     g_FieldTextBoxes[index].cursor.curPosition++;
                     if (g_FieldTextBoxes[index].cursor.curPosition > g_FieldTextBoxes[index].cursor.maxPosition - 1) {
                         g_FieldTextBoxes[index].cursor.curPosition = 0;
                     }
                 }
-                if (g_FieldButtonsPressedOnce & CTRL_BTN_UP) {
+                if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_UP) {
                     g_FieldTextBoxes[index].cursor.curPosition--;
                     if (g_FieldTextBoxes[index].cursor.curPosition < 0) {
                         g_FieldTextBoxes[index].cursor.curPosition = g_FieldTextBoxes[index].cursor.maxPosition - 1;
                     }
                 }
-                SystemStringSetLineOffset(&g_FieldTextBoxes[index].string,
+                SystemStringSetHighlightRow(&g_FieldTextBoxes[index].string,
                     g_FieldTextBoxes[index].cursor.curPosition + g_FieldTextBoxes[index].cursor.startPosition);
             } else {
-                SystemStringClearLineOffset(&g_FieldTextBoxes[index].string);
+                SystemStringClearHighlightRow(&g_FieldTextBoxes[index].string);
             }
         }
     }
@@ -296,8 +296,8 @@ void FieldTextBoxDrawWindow(u_long* pOt, int ctx, int index) {
 
 extern u8 g_SystemBackdropColor;
 // The G and B bytes after g_SystemBackdropColor
-extern u8 D_800594D5;
-extern u8 D_800594D6;
+extern u8 g_SystemBackdropColorGreenAlias;
+extern u8 g_SystemBackdropColorBlueAlias;
 void FieldTextBoxInitializePrimitives(int index) {
     RECT rect;
     int i;
@@ -306,7 +306,7 @@ void FieldTextBoxInitializePrimitives(int index) {
     SetDrawMode(&g_FieldTextBoxes[index].window.drawModes[0], NULL, 0, GetTPage(0, 2, 0x280, 0x1F0), NULL);
     SetDrawMode(&g_FieldTextBoxes[index].window.drawModes[1], NULL, 0, GetTPage(0, 2, 0x280, 0x1F0), NULL);
     SetTile(&g_FieldTextBoxes[index].window.tiles[0]);
-    setRGB0(&g_FieldTextBoxes[index].window.tiles[0], g_SystemBackdropColor, D_800594D5, D_800594D6);
+    setRGB0(&g_FieldTextBoxes[index].window.tiles[0], g_SystemBackdropColor, g_SystemBackdropColorGreenAlias, g_SystemBackdropColorBlueAlias);
     SetSemiTrans(&g_FieldTextBoxes[index].window.tiles[0], 1);
     g_FieldTextBoxes[index].window.tiles[1] = g_FieldTextBoxes[index].window.tiles[0];
 
@@ -469,7 +469,7 @@ typedef struct {
 // The VRAM strip each text box uploads its glyph row to: x, y per box
 extern u_short g_FieldTextBoxStringVramPositions[];
 extern s32 g_FieldTextBoxAllocationCursor;
-// FieldDialogs is only ever handed straight back to GetStringEntry here.
+// g_FieldDialogs is only ever handed straight back to GetStringEntry here.
 extern void* g_FieldDialogs;
 extern u_char* GetStringEntry(void* pDialogs, s32 dialogIndex);
 // The string init takes the values unsigned: the VRAM strip and the two extents
@@ -628,15 +628,15 @@ void FieldTextBoxFreeAll(void) {
     }
 }
 
-extern int SystemStringGetUnk6B(FieldTextBoxString* pString);
+extern int SystemStringGetStopCode(FieldTextBoxString* pString);
 extern void SystemStringPushBuffer(FieldTextBoxString* pString, void* pBuffer);
-extern void func_80034888(FieldTextBoxString* pString, u_long* pOt, int ctx);
+extern void SystemStringUpdateAndDraw(FieldTextBoxString* pString, u_long* pOt, int ctx);
 extern void FieldTextBoxDrawWindow(u_long* pOt, int ctx, int index);
 
 // Frames counted by this function; the low two bits clock g_FieldTextBoxFrameIndex.
 extern s32 g_FieldTextBoxAnimationTicks;
 // Field's own pad button state, filled by FieldPollControllers.
-extern u_short g_FieldP1ButtonsReleased;
+extern u_short g_FieldP1ButtonsNewlyPressed;
 
 void FieldTextBoxRender(u_long* pOt, int ctx) {
     s32 order[4];
@@ -671,12 +671,12 @@ void FieldTextBoxRender(u_long* pOt, int ctx) {
             pString = &g_FieldTextBoxes[i].string;
             g_FieldTextBoxes[i].continueArrow.visibility = -1;
             if (g_FieldTextBoxes[i].windowOpenTimer == 0) {
-                if (SystemStringGetUnk6B(pString) != 0) {
+                if (SystemStringGetStopCode(pString) != 0) {
                     if (g_FieldTextBoxes[i].cursor.visibility != 0) {
                         g_FieldTextBoxes[i].continueArrow.visibility = 0;
                     }
                 }
-                if (g_FieldP1ButtonsReleased & CTRL_BTN_CIRCLE) {
+                if (g_FieldP1ButtonsNewlyPressed & CTRL_BTN_CIRCLE) {
                     g_FieldTextBoxes[i].cursor.visibility = -1;
                     g_FieldActors[g_FieldTextBoxes[i].ownerActorID].pActorData->dialogCursorPosition =
                         (u_char)g_FieldTextBoxes[i].cursor.curPosition +
@@ -686,7 +686,7 @@ void FieldTextBoxRender(u_long* pOt, int ctx) {
                 if (pString->unk82 == 0) {
                     SystemStringPushBuffer(pString, g_FieldTextBoxes[i].string.pBuffer);
                 }
-                func_80034888(pString, pOt, ctx);
+                SystemStringUpdateAndDraw(pString, pOt, ctx);
             }
             addPrim(pOt, (u_long*)&g_FieldTextBoxes[i].drawModes[ctx]);
             FieldTextBoxDrawWindow(pOt, ctx, i);
@@ -702,7 +702,7 @@ void FieldTextBoxRender(u_long* pOt, int ctx) {
                     pString = &g_FieldTextBoxes[i].string;
                     g_FieldTextBoxes[i].continueArrow.visibility = -1;
                     if (g_FieldTextBoxes[i].windowOpenTimer == 0) {
-                        if ((g_FieldP1ButtonsReleased & CTRL_BTN_CIRCLE) && g_FieldTextBoxes[i].order == 0) {
+                        if ((g_FieldP1ButtonsNewlyPressed & CTRL_BTN_CIRCLE) && g_FieldTextBoxes[i].order == 0) {
                             g_FieldTextBoxes[i].cursor.visibility = -1;
                             g_FieldActors[g_FieldTextBoxes[i].ownerActorID].pActorData->dialogCursorPosition =
                                 (u_char)g_FieldTextBoxes[i].cursor.curPosition +
@@ -712,8 +712,8 @@ void FieldTextBoxRender(u_long* pOt, int ctx) {
                         if (pString->unk82 == 0) {
                             SystemStringPushBuffer(pString, g_FieldTextBoxes[i].string.pBuffer);
                         }
-                        func_80034888(pString, pOt, ctx);
-                        if (SystemStringGetUnk6B(pString) != 0) {
+                        SystemStringUpdateAndDraw(pString, pOt, ctx);
+                        if (SystemStringGetStopCode(pString) != 0) {
                             if (g_FieldTextBoxes[i].cursor.visibility != 0) {
                                 g_FieldTextBoxes[i].continueArrow.visibility = 0;
                             }

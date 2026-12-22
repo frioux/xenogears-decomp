@@ -647,7 +647,7 @@ extern s32 BattleGetScreenMode(void);
 extern s32 Sprintf(char *, char *, ...);
 extern s32 BattleVectorDistance(u8 *, u8 *);
 extern s32 BattleVectorDistance2D(u8 *, u8 *);
-extern void func_800379C8(char*, ...);
+extern void FontPrintfThunk(char*, ...);
 extern u8 g_BattleActionEntryIndices[];
 extern u8 g_BattleActionEntryCircleIndices[];
 extern s32 g_BattleHitPointX;
@@ -740,7 +740,7 @@ void BattleActorApplyCenterPosition(Actor* p);
 
 /* Hand-written assembly, down to the nop after its return: the shaded grid renderer saves
    registers below $sp without a frame and has unpadded GTE commands and `add`. */
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_80072D18);
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", BattleDrawGridSpans);
 
 /* The depth is consumed out of $a2 by gte_ldir123_dp_a2, so the third
    parameter must stay in place. */
@@ -771,13 +771,13 @@ void BattleScaleStridedSVectorGpf12(SVECTOR *pIn, SVECTOR *pOut, s32 scale) {
     gte_stir123_lh(pOut);
 }
 
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_8007313C);
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", BattleBlurImage);
 
 /* Hand-written assembly: hand-scheduled GTE loads and MVMVAs, temps $t1-$t6 with $v0/$v1 free. */
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_800731F8);
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", BattleScaleMatrixColumns);
 
 /* Hand-written assembly: a leaf whose word-copy loop runs through $t0 with $v0 free. */
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_800732AC);
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", BattleCopyWords);
 
 void BattleEffectInitContext(void) {
     BattleEffect *pEffect = BattleEffectCreateWorkKind(3, 0);
@@ -1965,11 +1965,11 @@ void BattlePrintMessageQueue(Actor* p) {
     s32 idx;
 
     idx = p->messageQueue.readIdx;
-    func_800379C8("%s:");
+    FontPrintfThunk("%s:");
     for (i = 0; i < p->messageQueue.count; i++) {
-        func_800379C8("%d", p->messageQueue.buf[(idx++) & (sizeof(p->messageQueue.buf) - 1)]);
+        FontPrintfThunk("%d", p->messageQueue.buf[(idx++) & (sizeof(p->messageQueue.buf) - 1)]);
     }
-    func_800379C8("\n");
+    FontPrintfThunk("\n");
 }
 
 // The combo of each action index, as the frame HUD prints it.
@@ -2066,7 +2066,7 @@ short BattleActorTryBackstep(Actor* p) {
    short) or swaps the registers of the mask and the loaded word. */
 s32 BattleUpdateActorMoveInput(Actor* p) {
     u16 buttons;
-    u16 released;
+    u16 newPresses;
     u8 stickX;
     u8 stickY;
     s32 isAnalog;
@@ -2086,7 +2086,7 @@ s32 BattleUpdateActorMoveInput(Actor* p) {
     if (p->flags & BATTLE_ACTOR_FLAG_PLAYER2) {
         isAnalog = (u32)(ControllerGetType(1) - CONTROLLER_TYPE_ANALOG_PAD) < 2;
         buttons = g_C2ButtonState;
-        released = g_C2ButtonStateReleased;
+        newPresses = g_C2ButtonStateNewlyPressed;
         if (isAnalog) {
             stickX = g_C2LeftStickXAxis;
             stickY = g_C2LeftStickYAxis;
@@ -2097,7 +2097,7 @@ s32 BattleUpdateActorMoveInput(Actor* p) {
     } else {
         isAnalog = (u32)(ControllerGetType(CONTROLLER_TYPE_NONE) - CONTROLLER_TYPE_ANALOG_PAD) < 2;
         buttons = g_C1ButtonState;
-        released = g_C1ButtonStateReleased;
+        newPresses = g_C1ButtonStateNewlyPressed;
         if (isAnalog) {
             stickX = g_C1LeftStickXAxis;
             stickY = g_C1LeftStickYAxis;
@@ -2123,26 +2123,26 @@ s32 BattleUpdateActorMoveInput(Actor* p) {
         p->angleOffset += BATTLE_ANGLE_HALF_TURN;
         p->flags = spinFlags;
     }
-    if (released & CTRL_BTN_TRIANGLE) {
+    if (newPresses & CTRL_BTN_TRIANGLE) {
         BattleQueueMessage(p, 1);
         p->message12Count++;
     }
-    if (released & CTRL_BTN_CIRCLE) {
+    if (newPresses & CTRL_BTN_CIRCLE) {
         BattleQueueMessage(p, 2);
         p->message12Count++;
     }
-    if (released & CTRL_BTN_R1) {
+    if (newPresses & CTRL_BTN_R1) {
         BattleQueueMessage(p, 3);
         p->message3Count++;
     }
-    if (released & CTRL_BTN_SQUARE) {
+    if (newPresses & CTRL_BTN_SQUARE) {
         BattleResetMessageQueue(p);
         BattleQueueMessage(p, 4);
     }
     if (buttons & CTRL_BTN_CROSS) {
         p->flags |= 0x8000;
     }
-    if (released & CTRL_BTN_CROSS) {
+    if (newPresses & CTRL_BTN_CROSS) {
         BattleResetMessageQueue(p);
     }
     decayStep = p->inputDecayStep;
@@ -3537,11 +3537,11 @@ void BattleUpdateFight(Actor* p1, Actor* p2) {
             ControllerResetState();
         } else {
             while (ControllerPopState() != 0) {
-                if ((((g_C1ButtonStateReleased | g_C2ButtonStateReleased) & CTRL_BTN_START) &&
+                if ((((g_C1ButtonStateNewlyPressed | g_C2ButtonStateNewlyPressed) & CTRL_BTN_START) &&
                      g_BattlePromptTimer < 0x14) ||
                     ControllerGetType(0) == 0 ||
                     (ControllerGetType(1) == 0 && g_BattleMode == 2)) {
-                    if ((g_C1ButtonStateReleased & CTRL_BTN_START) || ControllerGetType(0) == 0) {
+                    if ((g_C1ButtonStateNewlyPressed & CTRL_BTN_START) || ControllerGetType(0) == 0) {
                         g_BattleTextPadIndex = 0;
                     } else if (p2->flags & 0x40) {
                         // Leaves the pad index alone and skips the facing update below.
@@ -3686,12 +3686,12 @@ void BattleUpdateReplay(Actor* p1, Actor* p2) {
 
     ControllerMergeStates();
     if (g_BattleTextPadIndex == 1) {
-        if (g_C2ButtonStateReleased & CTRL_BTN_CIRCLE) {
+        if (g_C2ButtonStateNewlyPressed & CTRL_BTN_CIRCLE) {
             BattleSetScreenMode(8);
         }
         buttons = g_C2ButtonState;
     } else {
-        if (g_C1ButtonStateReleased & CTRL_BTN_CIRCLE) {
+        if (g_C1ButtonStateNewlyPressed & CTRL_BTN_CIRCLE) {
             BattleSetScreenMode(8);
         }
         buttons = g_C1ButtonState;
@@ -3831,10 +3831,10 @@ void BattleUpdateCameraPosition(Actor* p) {
         if (buttons & CTRL_BTN_R2) {
             g_BattleCameraRigRadius += 0x10;
         }
-        func_800379C8("ANG %x\n", g_BattleCameraRigAngleOffset & 0xFFF);
-        func_800379C8("REF %x\n", g_BattleCameraRigTargetYOffset);
-        func_800379C8("CAM %x\n", g_BattleCameraRigYOffset);
-        func_800379C8("LEN %x\n", g_BattleCameraRigRadius);
+        FontPrintfThunk("ANG %x\n", g_BattleCameraRigAngleOffset & 0xFFF);
+        FontPrintfThunk("REF %x\n", g_BattleCameraRigTargetYOffset);
+        FontPrintfThunk("CAM %x\n", g_BattleCameraRigYOffset);
+        FontPrintfThunk("LEN %x\n", g_BattleCameraRigRadius);
     }
 
     pos = p->midPosition;
@@ -3892,9 +3892,9 @@ void BattleUpdateResultScreen(Actor* p1, Actor* p2) {
     g_BattleEffectEntryCount = 0;
     ControllerMergeStates();
     if (g_BattleTextPadIndex == 1) {
-        buttons = g_C2ButtonStateReleased;
+        buttons = g_C2ButtonStateNewlyPressed;
     } else {
-        buttons = g_C1ButtonStateReleased;
+        buttons = g_C1ButtonStateNewlyPressed;
     }
     if (buttons & CTRL_BTN_CIRCLE) {
         BattleSetScreenMode(2);

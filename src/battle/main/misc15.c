@@ -102,7 +102,7 @@ extern u16 g_BattleCommandSlotMasks[];
 extern u8 g_BattleSlotBlockFlags[];
 // The per-slot character id table the main exe holds (one byte per actor slot), which indexes
 // g_GameState's condition rows: the battle overlay's g_BattleActorCharIds is a second copy.
-extern u8 D_80059468[];
+extern u8 g_ComboMenuSlotCharacterIds[];
 typedef struct {
     /* 0x0 */ u16 flags; // & 7 picks the target mode, 0xF and 0x1000/0x4000 pick the drawn icon
     /* 0x2 */ u8 pad2[0xE];
@@ -123,7 +123,7 @@ extern u8 g_BattleCommandCellColumn;
 
 // Partial view of the battle command cell state based at g_BattleRevivedSlotFlags: the command flags
 // word, the per-cell use counters (g_BattleCommandCellUses) and the per-cell command ids
-// (D_800D2CE0, which the rest of the code reaches as g_BattleCommandGridIds), the last
+// (g_BattleCommandGridIds), the last
 // two indexed by the cursor cell.
 typedef struct {
     /* 0x00 */ u16 flags;
@@ -302,13 +302,13 @@ u8 BattleTrySpendSlotMp(u8 actorSlot, u8 column, u8 row) {
         off = (row * 2 + column + 0x16) * sizeof(BattleActionRow) + actorSlot * BATTLE_CELL_ACTION_BLOCK_SIZE;
         targetFlags = ((BattleActionRow *)(g_BattleCharacterActionRows + off))->targetFlags;
         mpCost = g_BattleCharacterRowCosts[off];
-        known = BattleMaskHasStatusBit((u16)g_GameState.conditionRows[g_BattleActorCharIds[actorSlot]].characterConditionMask, bitIndex) != 0;
+        known = BattleMaskHasStatusBit((u16)g_GameState.skillRows[g_BattleActorCharIds[actorSlot]].characterEtherMask, bitIndex) != 0;
     } else {
         bitIndex = column + row * 2;
         off = (row * 2 + column + 0x15) * sizeof(BattleActionRow) + actorSlot * BATTLE_ACTION_BLOCK_SIZE;
         targetFlags = ((BattleActionRow *)(g_BattleGearActionRows + off))->targetFlags;
         mpCost = g_BattleGearRowCosts[off];
-        if (BattleMaskHasStatusBit((u16)g_GameState.conditionRows[g_BattleActorCharIds[actorSlot]].gearConditionMask, bitIndex) != 0) {
+        if (BattleMaskHasStatusBit((u16)g_GameState.skillRows[g_BattleActorCharIds[actorSlot]].gearEtherMask, bitIndex) != 0) {
             known = 1;
         }
     }
@@ -839,7 +839,7 @@ u8 BattleRunComboMenu(u8 actorSlot) {
     }
     cellCount = 0;
     for (i = 0; i < BATTLE_COMBO_STEP_MAX; i++) {
-        if (BattleMaskHasStatusBit(g_GameState.conditionRows[D_80059468[actorSlot]].commandMask, i) != 0) {
+        if (BattleMaskHasStatusBit(g_GameState.skillRows[g_ComboMenuSlotCharacterIds[actorSlot]].commandMask, i) != 0) {
             pCost = &cmdCost[cellCount];
             cmdIdx[cellCount] = i;
             rowOff = (i + BATTLE_COMBO_STEP_MAX) * sizeof(BattleActionRow) + actorSlot * BATTLE_CELL_ACTION_BLOCK_SIZE;

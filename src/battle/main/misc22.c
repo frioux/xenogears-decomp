@@ -13,7 +13,7 @@
 // BattleBlendColorMatrix); the modes below it keep the pixel buffer as the image.
 #define BATTLE_IMAGE_MODE_ROW_BASED 4
 // Top of the interpolation level the BattleOffsetBy* helpers walk and BattleScale/BlendImageRegion
-// scale by: func_80026F44 clamps the level it is handed here.
+// scale by: GfxFadePalette clamps the level it is handed here.
 #define BATTLE_INTERPOLATE_FRAME_MAX 32
 
 typedef struct {
@@ -241,7 +241,7 @@ void BattleRenderTrailQuads(BattleTrailQuadPool *pBuffer, MATRIX *pMatrix, s32 s
         pSpr->blue -= pSpr->blueDelta * step;
     }
 }
-s32 BattleSetupSpriteTrail(BattleTrail *pTrail, void *pPool, s16 spriteIndex, s32 project3D, s16 numFrames,
+s32 BattleInitializeTrail(BattleTrail *pTrail, void *pPool, s16 spriteIndex, s32 project3D, s16 numFrames,
                   u16 lifetime, u8 startRed, u8 startGreen, u8 startBlue, u8 endRed, u8 endGreen, u8 endBlue,
                   s16 startVx, s16 startVy, s16 startVz, s16 endVx, s16 endVy, s16 endVz, u16 semiTrans) {
     if (pTrail != 0) {
@@ -489,8 +489,8 @@ BattleTextureAnimation *BattleInitializeTextureAnimation(BattleTextureAnimation 
     return pImage;
 }
 
-extern void func_80026F44(s32 count, s32 level, u16 *pDst, u16 *pSrc);
-extern void func_80026FE8(s32 count, s32 level, u16* pDst, u16* pSrc, u16* pSrc2);
+extern void GfxFadePalette(s32 count, s32 level, u16 *pDst, u16 *pSrc);
+extern void GfxBlendPalette(s32 count, s32 level, u16* pDst, u16* pSrc, u16* pSrc2);
 
 // Advances an animated image and redraws it when the interpolated frame changed, then copies the
 // part of it that overlaps pTarget into that image's pixels. Returns the frame, -1 when unused.
@@ -523,14 +523,14 @@ s32 BattleUpdateTextureAnimation(BattleTextureAnimation *pImage, s32 frameStep) 
 
         switch (pImage->mode) {
         case 0:
-            func_80026F44(pImage->pixelCount, frame, pImage->pResultPixels, pImage->pPixels);
+            GfxFadePalette(pImage->pixelCount, frame, pImage->pResultPixels, pImage->pPixels);
             if (pImage->pTarget == 0) {
                 LoadImage(&pImage->rect28, pImage->pResultPixels);
             }
             break;
         case 1:
             pixelCount = pImage->pixelCount;
-            func_80026FE8(pixelCount, frame, pImage->pResultPixels, pImage->pStartPixels, pImage->pPixels);
+            GfxBlendPalette(pixelCount, frame, pImage->pResultPixels, pImage->pStartPixels, pImage->pPixels);
             if (pImage->pTarget == 0) {
                 LoadImage(&pImage->rect28, pImage->pResultPixels);
             }
@@ -664,7 +664,7 @@ typedef struct {
 extern BattleLight g_BattleLights[];
 extern u8 g_BattleSlotMaxHpCopy[];
 
-void BattleUpdateLightPositions(BattleActor **ppActors) {
+void BattleTransformLights(BattleActor **ppActors) {
     u16 *pZ;
     u16 *pY;
     u16 *pX;

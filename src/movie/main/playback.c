@@ -64,7 +64,7 @@ void MovieRequestFrame(u16 frameIndex, s32 unused, u16 y);
 static const RECT clearRect = { 0, 0, 0x280, 0x200 };
 
 extern s32 g_MovieStreamArchiveSection;
-extern s32 D_801D68B4;
+extern s32 g_MovieFieldStepMode;
 
 extern MovieDrawBuffer g_MovieDebugDrawBuffers[];
 
@@ -202,7 +202,7 @@ s32 MoviePlayStream(void) {
         g_MovieVerticalOffset = 0;
     }
     func_801D3538(0x140, 0xF0, 0x80, 0x10, 0x20, 0x800, *(u16*)&g_MovieStreamRgb24);
-    D_801D68B4 = 0;
+    g_MovieFieldStepMode = 0;
     if (g_MovieLoopPlayback != 0) {
         func_801D37CC(index, g_MovieStartSector, *(u16*)&g_MovieStartFrame, *(u16*)&g_MovieTotalFrames,
             *(u16*)&g_MovieStreamChannel, mode, 1, 0, *(u16*)&g_MovieVerticalOffset, 0,
@@ -272,7 +272,7 @@ s32 MoviePlayStream(void) {
 
 void MovieRequestFrame(u16 frameIndex, s32 unused, u16 y) {
     g_MovieCurrentFrame = frameIndex;
-    if (D_801D68B4 == 1) {
+    if (g_MovieFieldStepMode == 1) {
         if (y != g_MovieVerticalOffset) {
             g_MovieDrawBufferIndex = 0;
         } else {

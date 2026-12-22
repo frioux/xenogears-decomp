@@ -32,7 +32,7 @@
 #define MENU_CARD_RECORD_COUNT 16 // save records per card; index / this is the card
 // Frames between two polls of the memory card slots (g_Menu->cardCheckTimer's reload).
 #define MENU_CARD_CHECK_INTERVAL_FRAMES 60
-#define MENU_WINDOW_TEXT_NONE 0xFF // MenuLoadWindow2Text's no-second-text argument
+#define MENU_WINDOW_TEXT_NONE 0xFF // MenuConfirmationWindow's no-second-text argument
 #define MENU_CARD_SLOT_STATE_READY 2 // g_Menu->cardSlotState once the slot list is built
 // One card slot's save chunk, the size of MenuCardSaveChunk
 #define MENU_IMAGE_CHUNK_SIZE 0x200
@@ -579,12 +579,12 @@ typedef struct {
 // stat-value bar.
 #define MENU_DRESSING_ROOM_ROW_COUNT 13
 
-// Target values of one character for the dressing room, seven stats per row; 0 marks
-// a stat the row does not have.
+// The use counts (GameCharacter.rowUseCounts) one character needs to learn each command:
+// seven per command; 0 marks a count the command does not ask for.
 typedef struct {
     /* 0x000 */ u16 values[19][7];
     /* 0x10A */ u16 unk10A[3];
-} MenuCharacterStatTable; // Size: 0x110
+} MenuCommandLearnTable; // Size: 0x110
 
 // The 0x25C0-byte block g_Menu->pCommandPanel points at, // one record per dressing-room row (13 of them), each with the MenuString for its
 // number and the digit prims the number is built from, then the per-row state
@@ -595,7 +595,7 @@ typedef struct {
     /* 0x0D00 */ MenuString nameString;
     /* 0x0D80 */ POLY_FT4 digitPrims[MENU_DRESSING_ROOM_ROW_COUNT][5][2]; // per digit: one prim per render context
     /* 0x21D0 */ POLY_G4 bars[MENU_DRESSING_ROOM_ROW_COUNT][2];
-    /* 0x2578 */ MenuCharacterStatTable* pStatTable; // one entry per character, see MenuGetCommandLearnPercent
+    /* 0x2578 */ MenuCommandLearnTable* pStatTable; // one entry per character, see MenuGetCommandLearnPercent
     /* 0x257C */ u8 digitPrimCount[MENU_DRESSING_ROOM_ROW_COUNT]; // digit prims used so far in digitPrims[]
     /* 0x2589 */ u8 rowRenderContext[MENU_DRESSING_ROOM_ROW_COUNT]; // render context the row's digit prims were built with
     /* 0x2596 */ u8 shouldRender[MENU_DRESSING_ROOM_ROW_COUNT];
@@ -612,7 +612,7 @@ typedef struct {
     /* 0x460 */ POLY_FT4 polysPortraitSmall[2];
     /* 0x4B0 */ POLY_FT4 polysName[2];
     /* 0x500 */ POLY_FT4 polysLevelString[6];
-    /* 0x5F0 */ POLY_FT4 polys5F0[6];
+    /* 0x5F0 */ POLY_FT4 polysUnk63Digits[6]; // digits of GameCharacter.unk63
     /* 0x6E0 */ POLY_FT4 polysHpString[6];
     /* 0x7D0 */ u8 unk7D0[0xA0];
     /* 0x870 */ POLY_FT4 polysMaxHpString[6];
@@ -622,7 +622,7 @@ typedef struct {
     /* 0xAF0 */ POLY_FT4 polysMaxMpString[4];
     /* 0xB90 */ u8 unkB90[0x50];
     /* 0xBE0 */ u_char levelStringLength;
-    /* 0xBE1 */ u8 polys5F0PrimCount;
+    /* 0xBE1 */ u8 unk63DigitsPrimCount;
     /* 0xBE2 */ u_char hpStringLength;
     /* 0xBE3 */ u_char maxHpStringLength;
     /* 0xBE4 */ u_char mpStringLength;
@@ -831,8 +831,8 @@ typedef struct {
 } MenuArrowCursor; // Size: 0x78
 
 typedef struct {
-    /* 0x00 */ u8 *pModelSource; // Archive entry loaded next to pModelArchive, handed to func_801E742C as its ModelSource
-    /* 0x04 */ u8 *pModelArchive; // Archive entry loaded next to pModelSource, handed to func_801E742C as its ModelArchive
+    /* 0x00 */ u8 *pModelSource; // Archive entry loaded next to pModelArchive, handed to LibGearCreateModel as its ModelSource
+    /* 0x04 */ u8 *pModelArchive; // Archive entry loaded next to pModelSource, handed to LibGearCreateModel as its ModelArchive
     /* 0x08 */ SVECTOR position; // Becomes the gear model skeleton's translation when the model is created
     /* 0x10 */ u16 unk10;
     /* 0x12 */ s8 isModelCreated; // Set by GearShopMenuCreateGearModel, cleared before LibGearFreeModel
@@ -874,8 +874,8 @@ typedef struct {
     /* 0x220  */ VECTOR cameraPosition;
     /* 0x230  */ MATRIX modelMatrix;
     /* 0x250  */ u8 unk250[0x48];
-    /* 0x298  */ MATRIX viewMatrix; // Gear model view matrix, handed to LibGearRenderFrame beside modelMatrix and used as func_801DCEC8's pViewMatrix
-    /* 0x2B8  */ MATRIX colorMatrix; // Gear model colour matrix, handed to SetColorMatrix through D_801E8644
+    /* 0x298  */ MATRIX viewMatrix; // Gear model view matrix, handed to LibGearRenderFrame beside modelMatrix and used as LibGearRenderModelWithEffects's pViewMatrix
+    /* 0x2B8  */ MATRIX colorMatrix; // Gear model colour matrix, handed to SetColorMatrix through g_LibGearColorMatrix
     /* 0x2D8  */ u32 idleFrameCount;
     /* 0x2DC  */ MenuResourceDirectory *resources;
     /* 0x2E0  */ void* pStringBank; // Decompressed string bank, indexes through GetStringEntry

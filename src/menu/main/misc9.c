@@ -80,14 +80,14 @@ void MenuRenderFrame(void);
 void MenuHidePointerCursors(void);
 void MenuFreeWindow(s32 index);
 void MenuLoadResourceSet(s32 index);
-void MenuFreeScrollHandle(void);
+void MenuFreeScrollBarHandle(void);
 void MenuClearBytes(s32 count, void* pBuffer);
 void MenuLoadStringsFromIds(s32 count, void* pStringList, void* pStringIdList, void* pUnused);
 void MenuSetupPointerCursors(s32 mode);
 void MenuInitializeArrowCursor(s32 index);
 void MenuCreateShoulderButtonUi(s32 position, s32 forGears);
 void MenuCopyGearEquipmentSlots(MenuDressingRoom* pDressingRoom, s32 gearId);
-void MenuCreateWindow(u_char index, u_short x, u_short y, u_short width, u_short height, u_char animateOpen, u_char useDefaultMatrix, s32 zIndex, u_char hasScrollBar);
+void MenuInitializeWindow(u_char index, u_short x, u_short y, u_short width, u_short height, u_char animateOpen, u_char useDefaultMatrix, s32 zIndex, u_char hasScrollBar);
 void MenuSetRowQuadVertices(s32 count, void* pRows, void* pStringIds, void* pXOffsets, void* pFlags, u8 row, u8 col, u8 mode);
 void MenuFillDressingRoomGearStats(MenuDressingRoom* pDressingRoom, s32 gearId);
 void MenuSetPrimShadingMode(POLY_FT4* pPoly, u_char mode);
@@ -108,7 +108,7 @@ void SystemDecodeGlyphCodesN(u16* pInput, u8* pOutput, int count);
 u16 MenuAndBitMaskMsbFirst(u32 mask, u8 index);
 void MenuSetStringTexturePrims(MenuString* pString, u_char index, u_char isGear, u_char row);
 void MenuSetQuadVertices(SVECTOR* pVertices, u16 x, u16 y, u16 width, u16 height);
-void MenuSetFt4QuadVertices(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
+void MenuSetPolyFT4Rect(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
 void MenuBuildEquipmentRows(u8 partySlot, u8 layout, u8 fromPanel, u8 isGear);
 extern u8* GetWeaponName(s32 itemId);
 extern u8* GetAccessoryName(s32 itemId);
@@ -148,7 +148,7 @@ u8 MenuRunItemUseLoop(s32 topRow, s32 column) {
     if (result == 0) {
         return result;
     }
-    MenuCreateWindow(2, 0x10, 0xE, 0x90, 0xB0, 0, 0, 4, 0);
+    MenuInitializeWindow(2, 0x10, 0xE, 0x90, 0xB0, 0, 0, 4, 0);
     while (active) {
         MenuRenderFrame();
         if (refresh) {
@@ -303,8 +303,8 @@ s32 MenuRunItemMenu(void) {
             prevCol = col;
         }
         if (needsOpen) {
-            MenuCreateWindow(3, 0xC, 0xA, 0x124, 0x84, 0, 1, 4, 1);
-            MenuCreateWindow(4, 8, 0x8F, 0x130, 0x22, 0, 1, 4, 0);
+            MenuInitializeWindow(3, 0xC, 0xA, 0x124, 0x84, 0, 1, 4, 1);
+            MenuInitializeWindow(4, 8, 0x8F, 0x130, 0x22, 0, 1, 4, 0);
             MenuStartOpenAnimation();
             needsOpen = 0;
             MenuTweenCharacterWindows(0, 0);
@@ -521,7 +521,7 @@ void MenuBuildAbilityList(u_char partySlot, u_char panelKind) {
         switch (panelKind) {
         case 0:
             if (MenuAndBitMaskMsbFirst(
-                    g_GameState.conditionRows[g_Menu->pManager->currentCharacterIDs[partySlot]].characterConditionMask,
+                    g_GameState.skillRows[g_Menu->pManager->currentCharacterIDs[partySlot]].characterEtherMask,
                     i) != 0 ||
                 i >= MENU_PANEL_MASKED_COLUMN_COUNT) {
                 visible = 1;
@@ -529,7 +529,7 @@ void MenuBuildAbilityList(u_char partySlot, u_char panelKind) {
             break;
         case 1:
             if (MenuAndBitMaskMsbFirst(
-                    g_GameState.conditionRows[g_Menu->pManager->currentCharacterIDs[partySlot]].gearConditionMask, i) != 0 ||
+                    g_GameState.skillRows[g_Menu->pManager->currentCharacterIDs[partySlot]].gearEtherMask, i) != 0 ||
                 i >= MENU_PANEL_MASKED_COLUMN_COUNT) {
                 visible = 1;
             }
@@ -537,7 +537,7 @@ void MenuBuildAbilityList(u_char partySlot, u_char panelKind) {
         case 2:
             if ((i & 1) == 0) {
                 if (MenuAndBitMaskMsbFirst(
-                        g_GameState.conditionRows[g_Menu->pManager->currentCharacterIDs[partySlot]].statusFlags, i / 2) != 0 ||
+                        g_GameState.skillRows[g_Menu->pManager->currentCharacterIDs[partySlot]].statusFlags, i / 2) != 0 ||
                     i >= MENU_PANEL_MASKED_COLUMN_COUNT) {
                     visible = 1;
                 }
@@ -699,13 +699,13 @@ void MenuBuildAbilityDescription(u_char partySlot, s32 column, u_char panelKind)
         LoadImage(&rect, pImage);
         DrawSync(0);
         MenuSetStringPrimitives(&g_Menu->pAbilityPanel->strings[MENU_PANEL_DESCRIPTION_STRING], 0, 0, 0);
-        MenuSetFt4QuadVertices(&g_Menu->pAbilityPanel->strings[MENU_PANEL_DESCRIPTION_STRING].polys[g_Menu->renderContext],
+        MenuSetPolyFT4Rect(&g_Menu->pAbilityPanel->strings[MENU_PANEL_DESCRIPTION_STRING].polys[g_Menu->renderContext],
                                0x1C, 0x9E, 0, 0x4E,
                                g_Menu->pAbilityPanel->strings[MENU_PANEL_DESCRIPTION_STRING].width, 0xD);
         MenuSetQuadVertices(g_Menu->pAbilityPanel->strings[MENU_PANEL_DESCRIPTION_STRING].vertices, 0x1C, 0x9E,
                             g_Menu->pAbilityPanel->strings[MENU_PANEL_DESCRIPTION_STRING].width, 0xD);
         MenuSetStringPrimitives(&g_Menu->pAbilityPanel->strings[MENU_PANEL_DESCRIPTION_STRING + 1], 1, 0, 0);
-        MenuSetFt4QuadVertices(&g_Menu->pAbilityPanel->strings[MENU_PANEL_DESCRIPTION_STRING + 1].polys[g_Menu->renderContext],
+        MenuSetPolyFT4Rect(&g_Menu->pAbilityPanel->strings[MENU_PANEL_DESCRIPTION_STRING + 1].polys[g_Menu->renderContext],
                                0x1C, 0xAE, 0, 0x4E,
                                g_Menu->pAbilityPanel->strings[MENU_PANEL_DESCRIPTION_STRING + 1].width, 0xD);
         MenuSetQuadVertices(g_Menu->pAbilityPanel->strings[MENU_PANEL_DESCRIPTION_STRING + 1].vertices, 0x1C, 0xAE,
@@ -820,7 +820,7 @@ void MenuRunAbilityUseLoop(u_char partySlot, s32 column, u_char panelKind) {
         charSlot = partySlot;
         break;
     }
-    MenuCreateWindow(2, 0x10, 0xE, 0x90 + heightAdd, 0xB0, 0, 0, 4, 0);
+    MenuInitializeWindow(2, 0x10, 0xE, 0x90 + heightAdd, 0xB0, 0, 0, 4, 0);
     flag = pRecord->flags & 1;
     while (mask) {
         MenuRenderFrame();
@@ -966,10 +966,10 @@ void MenuRunAbilityScreen(u_char partySlot, u_char playOpenAnimation, u_short pa
             prevCol = col;
         }
         if (needsOpen) {
-            MenuCreateWindow(6, 0x10, 0xA, g_MenuAbilityListWindowWidth[kind][0], 0x70, 0, 1, 4, 0);
-            MenuCreateWindow(5, 0xC, 0x86, 0xAC, 0x38, 0, 1, 4, 0);
-            MenuCreateWindow(4, g_MenuAbilityTotalWindowX[kind][0], 0xA6, g_MenuAbilityTotalWindowWidth[kind][0], 0x18, 0, 1, 4, 0);
-            MenuCreateWindow(3, 0xC8, 0x86, 0x50, 0x18, 0, 1, 4, 0);
+            MenuInitializeWindow(6, 0x10, 0xA, g_MenuAbilityListWindowWidth[kind][0], 0x70, 0, 1, 4, 0);
+            MenuInitializeWindow(5, 0xC, 0x86, 0xAC, 0x38, 0, 1, 4, 0);
+            MenuInitializeWindow(4, g_MenuAbilityTotalWindowX[kind][0], 0xA6, g_MenuAbilityTotalWindowWidth[kind][0], 0x18, 0, 1, 4, 0);
+            MenuInitializeWindow(3, 0xC8, 0x86, 0x50, 0x18, 0, 1, 4, 0);
             if (playOpenAnimation) {
                 MenuStartOpenAnimation();
                 MenuTweenCharacterWindows(0, 0);
@@ -1056,7 +1056,7 @@ void MenuFreeEquipList(void) {
     MenuClearBytes(MENU_CHARACTER_ROW_STRING_COUNT, &g_Menu->pManager->shouldRenderItemRowStrings[8]);
     MenuLoadResourceSet(7 | MENU_PANEL_FREE_OFFSET);
     HeapFree(g_Menu->pEquipList);
-    MenuFreeScrollHandle();
+    MenuFreeScrollBarHandle();
 }
 
 void MenuFreeEquipMenu(void) {
@@ -1096,7 +1096,7 @@ void MenuCreateListWindow(u_char isExtraGroup, u_char isGear) {
         MenuFreeWindow(4);
     }
 
-    MenuCreateWindow(4, 0x10, 0xC, 0x80, label, 0, 1, 4, 0);
+    MenuInitializeWindow(4, 0x10, 0xC, 0x80, label, 0, 1, 4, 0);
 }
 
 s32 MenuBuildEquipCandidateRows(u_char partySlot, s32 topRow, s32 equipSlot, u_char isExtraGroup, u_char isGear) {
@@ -1820,9 +1820,9 @@ void MenuRunEquipScreen(u_char partySlot, u_char playOpenAnimation, u_char isGea
             prevChar = partySlot;
         }
         if (needsWindow) {
-            MenuCreateWindow(2, 0x94, 0xA, 0x94, 0x74, 0, 1, 4, 1);
-            MenuCreateWindow(3, 0x6C, 0x87, 0xC4, 0x48, 0, 1, 4, 0);
-            MenuCreateWindow(5, 8, 0x8E, 0x60, 0x40, 0, 1, 4, 0);
+            MenuInitializeWindow(2, 0x94, 0xA, 0x94, 0x74, 0, 1, 4, 1);
+            MenuInitializeWindow(3, 0x6C, 0x87, 0xC4, 0x48, 0, 1, 4, 0);
+            MenuInitializeWindow(5, 8, 0x8E, 0x60, 0x40, 0, 1, 4, 0);
             if (playOpenAnimation) {
                 MenuStartOpenAnimation();
                 MenuTweenCharacterWindows(0, 0);

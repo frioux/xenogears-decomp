@@ -169,13 +169,13 @@ void FieldScriptSetCharacterStatusFlags(void) {
     int characterId = FieldScriptVMGetArgument(1);
     int value = FieldScriptVMGetArgument(3);
 
-    g_pGameState->conditionRows[characterId].statusFlags |= value;
+    g_pGameState->skillRows[characterId].statusFlags |= value;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }
 
 extern s32 g_FieldSourcePaletteBuffer;
 extern s32 g_FieldFadedPaletteBuffer;
-extern void func_80026F44(s32 count, s32 level, u16* pDst, u16* pSrc);
+extern void GfxFadePalette(s32 count, s32 level, u16* pDst, u16* pSrc);
 
 void FieldScriptRunPaletteFade(void) {
     u8 command = SCRIPT_READ_U8_REL(1);
@@ -204,7 +204,7 @@ void FieldScriptRunPaletteFade(void) {
         g_FieldScriptMaxInstructionCount += 0x20;
         row = FieldScriptVMGetArgument(2);
         level = FieldScriptVMGetArgument(4);
-        func_80026F44(0x100, level, (u16*)(g_FieldFadedPaletteBuffer + (row << 9)),
+        GfxFadePalette(0x100, level, (u16*)(g_FieldFadedPaletteBuffer + (row << 9)),
                       (u16*)(g_FieldSourcePaletteBuffer + (row << 9)));
         g_FieldScreenRestorePending = 1;
         g_FieldScriptVMCurActor->scriptInstructionPointer += 6;
@@ -263,8 +263,8 @@ void FieldScriptNoOp3(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
-void FieldScriptSetGameStateFlag4000(void) {
-    g_pGameState->unk22B6 |= 0x4000;
+void FieldScriptUnlockHyperMode(void) {
+    g_pGameState->progressFlags |= 0x4000;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 1;
 }
 
@@ -280,14 +280,14 @@ void FieldScriptCopyCharacter(void) {
     int destIndex = FieldScriptVMGetArgument(3);
 
     g_pGameState->characters[destIndex] = g_pGameState->characters[sourceIndex];
-    *(UnkGearState*)&g_pGameState->conditionRows[destIndex].commandMask =
-        *(UnkGearState*)&g_pGameState->conditionRows[sourceIndex].commandMask;
+    *(GameSkillRow*)&g_pGameState->skillRows[destIndex].commandMask =
+        *(GameSkillRow*)&g_pGameState->skillRows[sourceIndex].commandMask;
     pGameState = g_pGameState; // reused for the first flag write only; the second reloads it
     if (destIndex == 9) {
-        pGameState->unk22B6 |= 0x2000;
+        pGameState->progressFlags |= 0x2000;
     }
     if (destIndex == 10) {
-        g_pGameState->unk22B6 |= 0x1000;
+        g_pGameState->progressFlags |= 0x1000;
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }
@@ -306,22 +306,22 @@ extern s32 g_GameWdsBankLoadState;
 extern u8 g_BattleTransitionFlag;
 extern u8 g_BattleRequestedMode;
 // The two entries battling copies to g_BattleStartEntry0/1
-extern u8 D_8005061E;
-extern u8 D_8005061F;
+extern u8 g_BattlingRequestedStartEntry0;
+extern u8 g_BattlingRequestedStartEntry1;
 extern u8 g_BattleRequestedMatchCount;
 extern u8 g_BattleRequestedDifficultyLevel;
-extern void func_800379B4(int);
+extern void BattlingSetMainTaskIndex(int);
 
 void FieldScriptStartBattling(void) {
     if (g_FieldBattleGate == 0 || g_FieldWorldMapGate == 0 || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == -1) {
         g_FieldScriptVMCurActor->scriptInstructionPointer -= 1;
         g_FieldScriptVMStopFlag = 1;
     } else {
-        func_800379B4(0);
+        BattlingSetMainTaskIndex(0);
         g_BattleTransitionFlag = FieldScriptVMGetArgument(1);
         g_BattleRequestedMode = FieldScriptVMGetArgument(3);
-        D_8005061E = FieldScriptVMGetArgument(5);
-        D_8005061F = FieldScriptVMGetArgument(7);
+        g_BattlingRequestedStartEntry0 = FieldScriptVMGetArgument(5);
+        g_BattlingRequestedStartEntry1 = FieldScriptVMGetArgument(7);
         g_BattleRequestedMatchCount = FieldScriptVMGetArgument(9);
         g_BattleRequestedDifficultyLevel = FieldScriptVMGetArgument(0xB);
         g_FieldTransitionBusyFlag = 1;
@@ -330,15 +330,15 @@ void FieldScriptStartBattling(void) {
     }
 }
 
-void FieldScriptWriteWorldMapPlayerPosition(void) {
-    FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(1), g_pGameState->playerMapPosX);
-    FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(2), g_pGameState->playerMapPosZ);
+void FieldScriptWriteWaypointModelPosition(void) {
+    FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(1), g_pGameState->waypointModelX);
+    FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(2), g_pGameState->waypointModelZ);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }
 
-void FieldScriptWriteWorldMapPosition(void) {
-    FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(1), g_pGameState->mapPosX);
-    FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(2), g_pGameState->mapPosZ);
+void FieldScriptWriteDriftModelPosition(void) {
+    FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(1), g_pGameState->driftModelX);
+    FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(2), g_pGameState->driftModelZ);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }
 
@@ -352,11 +352,11 @@ void FieldScriptSetAlternatePadAngles(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
 }
 
-void FieldScriptSetWorldMapPosition(void) {
-    g_pGameState->mapPosX = FieldScriptArgument1(1, SCRIPT_READ_U8_REL(9));
-    g_pGameState->mapPosZ = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(9));
-    g_pGameState->playerPlaced = 0;
-    g_pGameState->mapPosZFraction = 0;
+void FieldScriptSetDriftModelPosition(void) {
+    g_pGameState->driftModelX = FieldScriptArgument1(1, SCRIPT_READ_U8_REL(9));
+    g_pGameState->driftModelZ = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(9));
+    g_pGameState->driftModelPlaced = 0;
+    g_pGameState->driftModelZFraction = 0;
     g_pGameState->unk1856 = 1;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 6;
 }
@@ -570,10 +570,10 @@ void FieldScriptWritePartySpriteAnimSignal(void) {
     if (actorIndex != ACTOR_ID_INVALID) {
         pSpriteData = g_FieldActors[actorIndex].pSpriteData;
         address = FieldScriptVMGetInstructionArgument(1);
-        FieldScriptMemoryWriteU16(address & 0xFFFF, *(u_short*)&((SpriteDataI3*)pSpriteData->field_0x7C)->field_0xC);
+        FieldScriptMemoryWriteU16(address & 0xFFFF, *(u_short*)&((SpriteDataI3*)pSpriteData->pAnimState)->signal);
         FieldScriptMemoryWriteU16(FieldScriptVMGetInstructionArgument(3) & 0xFFFF, actorIndex);
-        if (*(u_short*)&((SpriteDataI3*)pSpriteData->field_0x7C)->field_0xC != 1) {
-            ((SpriteDataI3*)pSpriteData->field_0x7C)->field_0xC = 0;
+        if (*(u_short*)&((SpriteDataI3*)pSpriteData->pAnimState)->signal != 1) {
+            ((SpriteDataI3*)pSpriteData->pAnimState)->signal = 0;
         }
     } else {
         FieldScriptMemoryWriteU16(FieldScriptVMGetInstructionArgument(1) & 0xFFFF, 0);
@@ -675,10 +675,10 @@ void FieldScriptSetActorClut(void) {
     type = FieldScriptVMGetArgument(1) & 0xF;
     value = ((FieldScriptVMGetArgument(1) >> 4) << 8) + FieldScriptVMGetArgument(3);
     SpriteAllocClutRect(pSpriteData, 2, 0);
-    ((u_short*)((SpriteDataI3*)pSpriteData->field_0x7C)->field_0x18)[2] = type << 6;
+    ((u_short*)((SpriteDataI3*)pSpriteData->pAnimState)->field_0x18)[2] = type << 6;
     pCurActor = g_FieldScriptVMCurActor;
     ((ActorClutBitsView*)pCurActor)->clutRow0 = type << 6;
-    ((u_short*)((SpriteDataI3*)pSpriteData->field_0x7C)->field_0x18)[3] = value;
+    ((u_short*)((SpriteDataI3*)pSpriteData->pAnimState)->field_0x18)[3] = value;
     ((ActorClutBitsView*)pCurActor)->clutSource0 = value;
     ((ActorClutBitsView*)pCurActor)->clutRectCount = 1;
     pCurActor->scriptInstructionPointer += 5;
@@ -698,14 +698,14 @@ void FieldScriptSetActorClutPair(void) {
     type2 = FieldScriptVMGetArgument(5) & 0xF;
     value2 = ((FieldScriptVMGetArgument(5) >> 4) << 8) + FieldScriptVMGetArgument(7);
     SpriteAllocClutRect(pSpriteData, 3, 0);
-    ((u_short*)((SpriteDataI3*)pSpriteData->field_0x7C)->field_0x18)[2] = type << 6;
+    ((u_short*)((SpriteDataI3*)pSpriteData->pAnimState)->field_0x18)[2] = type << 6;
     pCurActor = g_FieldScriptVMCurActor;
     ((ActorClutBitsView*)pCurActor)->clutRow0 = type << 6;
-    ((u_short*)((SpriteDataI3*)pSpriteData->field_0x7C)->field_0x18)[3] = value;
+    ((u_short*)((SpriteDataI3*)pSpriteData->pAnimState)->field_0x18)[3] = value;
     ((ActorClutBitsView*)pCurActor)->clutSource0 = value;
-    ((u_short*)((SpriteDataI3*)pSpriteData->field_0x7C)->field_0x18)[4] = type2 << 6;
+    ((u_short*)((SpriteDataI3*)pSpriteData->pAnimState)->field_0x18)[4] = type2 << 6;
     ((ActorClutBitsView*)pCurActor)->clutRow1 = type2 << 6;
-    ((u_short*)((SpriteDataI3*)pSpriteData->field_0x7C)->field_0x18)[5] = value2;
+    ((u_short*)((SpriteDataI3*)pSpriteData->pAnimState)->field_0x18)[5] = value2;
     ((ActorClutBitsView*)pCurActor)->clutSource1 = value2;
     pCurActor->scriptInstructionPointer += 9;
     ((ActorClutBitsView*)pCurActor)->clutRectCount = 2;
@@ -1061,12 +1061,12 @@ void FieldScriptSetCharacterWeight(void) {
     int partyId = FieldPartySlotToCharacter(FieldScriptVMGetArgument(3));
 
     if (partyId != CHARACTER_ID_NONE) {
-        int value = FieldScriptVMGetArgument(1) - g_pGameState->characters[partyId].statBase;
+        int value = FieldScriptVMGetArgument(1) - g_pGameState->characters[partyId].weightBase;
 
         if (value < 0) {
             value = 0;
         }
-        g_pGameState->characters[partyId].statBonus = value;
+        g_pGameState->characters[partyId].weightBonus = value;
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }
@@ -1075,7 +1075,7 @@ void FieldScriptWriteCharacterWeight(void) {
     int partyId = FieldPartySlotToCharacter(FieldScriptVMGetArgument(3));
 
     if (partyId != CHARACTER_ID_NONE) {
-        int value = g_pGameState->characters[partyId].statBase + g_pGameState->characters[partyId].statBonus;
+        int value = g_pGameState->characters[partyId].weightBase + g_pGameState->characters[partyId].weightBonus;
 
         FieldScriptMemoryWriteU16(FieldScriptVMGetInstructionArgument(1) & 0xFFFF, value);
     } else {
@@ -1499,7 +1499,7 @@ void FieldScriptFinishPartyModelLoad(void) {
 }
 
 extern FieldActor* g_FieldScriptVMCurFieldActor;
-extern s32 g_FieldPartyActorIndices[MAX_PARTY_MEMBERS];
+extern s32 g_FieldPartyGearActorIndices[MAX_PARTY_MEMBERS];
 extern s32 FieldScriptGetBytecodeOffset(int scriptIndex, int routineIndex);
 extern int FieldScriptVMRun(int maxInstructionCount);
 
@@ -1551,13 +1551,13 @@ void FieldScriptRunPartyModelRoutine(int characterId) {
                     FieldSnapPartyToPlayer();
                     g_pGameState->characterFlags |= 1 << g_FieldPartyModelLoadCharacter;
                     if ((g_GameSceneMapNum & FIELD_MAP_GEAR_SKINS_MASK) != 0) {
-                        pFieldActor = &g_FieldActors[g_FieldPartyActorIndices[g_FieldPartyModelLoadPartyIndex]];
+                        pFieldActor = &g_FieldActors[g_FieldPartyGearActorIndices[g_FieldPartyModelLoadPartyIndex]];
                         g_FieldScriptVMCurFieldActor = pFieldActor;
                         g_FieldScriptVMCurActor = pFieldActor->pActorData;
-                        FieldResetActor(g_FieldPartyActorIndices[g_FieldPartyModelLoadPartyIndex]);
+                        FieldResetActor(g_FieldPartyGearActorIndices[g_FieldPartyModelLoadPartyIndex]);
                         g_FieldActors[i].pActorData->scriptInstructionPointer = offset;
-                        g_FieldCurActorIndex = g_FieldPartyActorIndices[g_FieldPartyModelLoadPartyIndex];
-                        g_FieldScriptVMCurActor->scriptInstructionPointer = FieldScriptGetBytecodeOffset(g_FieldPartyActorIndices[g_FieldPartyModelLoadPartyIndex], 0);
+                        g_FieldCurActorIndex = g_FieldPartyGearActorIndices[g_FieldPartyModelLoadPartyIndex];
+                        g_FieldScriptVMCurActor->scriptInstructionPointer = FieldScriptGetBytecodeOffset(g_FieldPartyGearActorIndices[g_FieldPartyModelLoadPartyIndex], 0);
                         g_FieldScriptVMScriptEndFlag = 0;
                         FieldScriptVMRun(0xFFFF);
                     }
@@ -1910,11 +1910,11 @@ void FieldScriptFadeAudioVolume(void) {
     g_FieldScriptVMStopFlag = 1;
 }
 
-extern void SoundFadeAudioManagerInterpolator7c(s32, int, int);
+extern void SoundSetAudioManagerNoteOffsetWithFade(s32, int, int);
 
 void FieldScriptFadeAudioNote(void) {
     if (g_GameAudioAndWdsLoaded != 0) {
-        SoundFadeAudioManagerInterpolator7c(g_SoundAudioManager, FieldScriptArgument1(1, SCRIPT_READ_U8_REL(5)),
+        SoundSetAudioManagerNoteOffsetWithFade(g_SoundAudioManager, FieldScriptArgument1(1, SCRIPT_READ_U8_REL(5)),
                       FieldScriptArgument2(3, SCRIPT_READ_U8_REL(5)));
         g_FieldScriptVMCurActor->scriptInstructionPointer += 6;
     } else if (g_GameRequestedWdsBankIndex == CHARACTER_ID_NONE) {
@@ -1927,11 +1927,11 @@ void FieldScriptFadeAudioNote(void) {
     g_FieldScriptVMStopFlag = 1;
 }
 
-extern void SoundSetAudioManagerMasterVolumeWithFade(int, int, int);
+extern void SoundSetAudioManagerTempoScaleWithFade(int, int, int);
 
 void FieldScriptFadeAudioTempoScale(void) {
     if (g_GameAudioAndWdsLoaded != 0) {
-        SoundSetAudioManagerMasterVolumeWithFade(g_SoundAudioManager, FieldScriptVMGetArgument(1), FieldScriptVMGetArgument(3));
+        SoundSetAudioManagerTempoScaleWithFade(g_SoundAudioManager, FieldScriptVMGetArgument(1), FieldScriptVMGetArgument(3));
         g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
     } else if (g_GameRequestedWdsBankIndex == CHARACTER_ID_NONE) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
@@ -1943,11 +1943,11 @@ void FieldScriptFadeAudioTempoScale(void) {
     g_FieldScriptVMStopFlag = 1;
 }
 
-extern void SoundFadeAudioManagerInterpolator88(int, int, int);
+extern void SoundSetAudioManagerPanWithFade(int, int, int);
 
 void FieldScriptFadeAudioPan(void) {
     if (g_GameAudioAndWdsLoaded != 0) {
-        SoundFadeAudioManagerInterpolator88(g_SoundAudioManager, FieldScriptArgument1(1, SCRIPT_READ_U8_REL(5)),
+        SoundSetAudioManagerPanWithFade(g_SoundAudioManager, FieldScriptArgument1(1, SCRIPT_READ_U8_REL(5)),
                       FieldScriptArgument2(3, SCRIPT_READ_U8_REL(5)));
         g_FieldScriptVMCurActor->scriptInstructionPointer += 6;
     } else if (g_GameRequestedWdsBankIndex == CHARACTER_ID_NONE) {
@@ -2098,7 +2098,7 @@ void FieldScriptSetPolarVectorScale(void) {
 }
 
 void FieldScriptSetSpriteMotionScale(void) {
-    ((SpriteData*)g_FieldActors[g_FieldCurActorIndex].pSpriteData)->field_0x82 = FieldScriptVMGetArgument(1) * 2;
+    ((SpriteData*)g_FieldActors[g_FieldCurActorIndex].pSpriteData)->motionScale = FieldScriptVMGetArgument(1) * 2;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 

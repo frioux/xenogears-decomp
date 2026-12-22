@@ -317,7 +317,7 @@ extern s16 g_BattleScriptGaugePoints;
 extern s32 g_BattleActorDistance2D;
 extern s32 g_BattleScriptCameraMode;
 extern s32 g_BattleEventStep;
-extern u16 g_C1ButtonStateReleased;
+extern u16 g_C1ButtonStateNewlyPressed;
 extern s32 g_BattleMessageIndex;
 extern s32 g_BattleWindowTargetX;
 extern s32 g_BattleWindowPosX;
@@ -327,7 +327,7 @@ extern u8 g_BattleWindowPrimsEnabled;
 extern void BattleResetMessageQueue(BattleState* pActor);
 extern void BattleQueueMessage(BattleState* pActor, s32 index);
 extern s32 BattleCheckPositionPastMapCenter(VECTOR* pPos);
-extern s32 SystemStringGetUnk6B(void* pString);
+extern s32 SystemStringGetStopCode(void* pString);
 extern void SystemStringClearStateFlags(void* pString);
 extern void BattleRecenterViewPositions(s32 mode);
 extern s32 BattleRunScriptSubcommand(s32 mode);
@@ -519,25 +519,25 @@ int BattleRunScript(void) {
             g_BattleScriptCursor += 2;
             break;
         case 25:
-            if (SystemStringGetUnk6B(&g_BattleMessageWindow) == 0) {
+            if (SystemStringGetStopCode(&g_BattleMessageWindow) == 0) {
                 return;
             }
-            if ((g_C1ButtonStateReleased & CTRL_BTN_CIRCLE) == 0) {
+            if ((g_C1ButtonStateNewlyPressed & CTRL_BTN_CIRCLE) == 0) {
                 return;
             }
-            if (SystemStringGetUnk6B(&g_BattleMessageWindow) == 1) {
+            if (SystemStringGetStopCode(&g_BattleMessageWindow) == 1) {
                 g_BattleScriptCursor++;
             }
             SystemStringClearStateFlags(&g_BattleMessageWindow);
             break;
         case 26:
-            if (SystemStringGetUnk6B(&g_BattleMessageWindow) == 0) {
+            if (SystemStringGetStopCode(&g_BattleMessageWindow) == 0) {
                 return;
             }
-            if ((g_C1ButtonStateReleased & CTRL_BTN_CIRCLE) == 0) {
+            if ((g_C1ButtonStateNewlyPressed & CTRL_BTN_CIRCLE) == 0) {
                 return;
             }
-            stopCode = SystemStringGetUnk6B(&g_BattleMessageWindow);
+            stopCode = SystemStringGetStopCode(&g_BattleMessageWindow);
             if (stopCode >= 4) {
                 return;
             }
@@ -761,13 +761,13 @@ void BattleInitTutorialMessage(void) {
 extern u8 g_BattleWindowPrimsEnabled;
 extern s32 g_BattleFrameCounter;
 extern u8* g_BattleRootOrderingTable;
-extern u16 g_C1ButtonStatePressedOnce;
-extern u16 g_C1ButtonStateReleased;
+extern u16 g_C1ButtonStatePressRepeat;
+extern u16 g_C1ButtonStateNewlyPressed;
 extern void ControllerMergeStates(void);
 extern void SystemStringSetColor(void* pString, s32 red, s32 green, s32 blue);
-extern void SystemStringSetLineOffset(void* pString, s32 lineOffset);
+extern void SystemStringSetHighlightRow(void* pString, s32 lineOffset);
 extern void SystemStringReset(void* pString);
-extern void func_80034888(void* pString, void* pOt, s32 arg);
+extern void SystemStringUpdateAndDraw(void* pString, void* pOt, s32 arg);
 extern void BattleUpdateFight(void* pActor1, void* pActor0);
 
 // The tutorial text has this many lines; the pad scrolls the window's first line.
@@ -775,7 +775,7 @@ extern void BattleUpdateFight(void* pActor1, void* pActor0);
 
 /* The per-frame tutorial drawing/text step. The line offset is stepped as an
    unsigned byte (lbu/addiu/sb) and read back as a signed one when it is clamped
-   and handed to SystemStringSetLineOffset (lb), so the three casts are what makes
+   and handed to SystemStringSetHighlightRow (lb), so the three casts are what makes
    gcc choose the sign-extending load. g_BattleScriptCursor is held as an s32 by
    BattleStartScript, so the script byte it points at is read through a
    cast rather than through a typed cursor.
@@ -793,11 +793,11 @@ void BattleUpdateTutorialScreen(void) {
     ControllerMergeStates();
     pMsg = &g_BattleMessageWindow;
     if (g_BattleTutorialWindowEnabled != 0) {
-        if (g_C1ButtonStatePressedOnce & CTRL_BTN_UP) {
+        if (g_C1ButtonStatePressRepeat & CTRL_BTN_UP) {
             BattlePlaySoundEffectById(0x1E);
             g_BattleTutorialLineOffset--;
         }
-        if (g_C1ButtonStatePressedOnce & CTRL_BTN_DOWN) {
+        if (g_C1ButtonStatePressRepeat & CTRL_BTN_DOWN) {
             BattlePlaySoundEffectById(0x1E);
             g_BattleTutorialLineOffset++;
         }
@@ -809,8 +809,8 @@ void BattleUpdateTutorialScreen(void) {
         }
         pWindow = (u8*)&g_BattleTutorialWindow;
         SystemStringSetColor(pWindow, (g_BattleFrameCounter * 7) & 0x3F, 0xC0, 0x10);
-        SystemStringSetLineOffset(pWindow, (s8)g_BattleTutorialLineOffset);
-        if (g_C1ButtonStateReleased & CTRL_BTN_CIRCLE) {
+        SystemStringSetHighlightRow(pWindow, (s8)g_BattleTutorialLineOffset);
+        if (g_C1ButtonStateNewlyPressed & CTRL_BTN_CIRCLE) {
             BattlePlaySoundEffectById(0x21);
             BattleSelectTutorialPage((s8)g_BattleTutorialLineOffset + 1);
             SystemStringReset(pMsg);
@@ -824,7 +824,7 @@ void BattleUpdateTutorialScreen(void) {
     g_BattleWindowPosX += BattleRoundDivAwayFromZero(g_BattleWindowTargetX, g_BattleWindowPosX, 4);
     g_BattleWindowPosY += BattleRoundDivAwayFromZero(g_BattleWindowTargetY, g_BattleWindowPosY, 4);
     if (g_BattleTutorialWindowEnabled != 0) {
-        func_80034888(&g_BattleTutorialWindow, g_BattleRootOrderingTable, g_BattleDrawBufferIndex);
+        SystemStringUpdateAndDraw(&g_BattleTutorialWindow, g_BattleRootOrderingTable, g_BattleDrawBufferIndex);
     }
     if (g_BattleMessageIndex != g_BattleMessageShownIndex) {
         pMsg->glyphDelay = 3;
@@ -1172,7 +1172,7 @@ void BattleInitRenderScene(BattleActorView* pActor) {
     g_BattleRenderAngleY = pScript->angleY;
 }
 
-extern void func_8008BC04(void);
+extern void BattleYieldTask(void);
 extern void BattleClearTextSpriteEntries(void);
 extern void func_80030988(s32 a0, s32 a1, s32 a2, s32 a3);
 extern void BattleFreeLightGroup(void* p);
@@ -1185,7 +1185,7 @@ extern void* g_BattleLightGroup;
 extern void* g_BattleNodeTree;
 
 void BattleFreeRenderScene(void) {
-    func_8008BC04();
+    BattleYieldTask();
     BattleClearTextSpriteEntries();
     func_80030988(1, 1, 0x40, 0x40);
     BattleFreeLightGroup(g_BattleLightGroup);
@@ -1308,19 +1308,19 @@ void BattleUpdateWinnerStatsScreen(BattleRenderScene* pScene) {
         g_BattleRenderAngleYStep = 0x80;
     }
     if (g_BattleTextPadIndex == 1) {
-        if (g_C2ButtonStateReleased & CTRL_BTN_CIRCLE) {
+        if (g_C2ButtonStateNewlyPressed & CTRL_BTN_CIRCLE) {
             BattleFreeRenderScene();
             return;
         }
-        if (g_C2ButtonStateReleased & CTRL_BTN_L2) {
+        if (g_C2ButtonStateNewlyPressed & CTRL_BTN_L2) {
             g_BattleRenderToggleCount++;
         }
     } else {
-        if (g_C1ButtonStateReleased & CTRL_BTN_CIRCLE) {
+        if (g_C1ButtonStateNewlyPressed & CTRL_BTN_CIRCLE) {
             BattleFreeRenderScene();
             return;
         }
-        if (g_C1ButtonStateReleased & CTRL_BTN_L2) {
+        if (g_C1ButtonStateNewlyPressed & CTRL_BTN_L2) {
             g_BattleRenderToggleCount++;
         }
     }

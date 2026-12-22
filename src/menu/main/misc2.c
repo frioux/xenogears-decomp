@@ -43,7 +43,7 @@ extern void MenuRunCardSlotOperations(void);
 extern void GameRandomByteRange(s32 arg0, u8 arg1);
 extern void GameCheckAndHandleSoftReset(void);
 extern s32* g_DebuggerState; // -1 when no debugger is attached
-extern int g_SpuChannelMask;
+extern int g_PlayTimeVBlanks;
 extern u8 g_MenuSoftResetEnabled;
 extern s32 ArchiveGetDiscNumber(void);
 extern int ControllerGetType(int controllerIndex);
@@ -113,7 +113,7 @@ void MenuRenderFrame(void) {
     GameRandomByteRange(0, 0xFF);
     MenuUpdateTransitionEffect();
     g_Menu->idleFrameCount++;
-    MenuSetPlayTimeDigits(g_SpuChannelMask);
+    MenuSetPlayTimeDigits(g_PlayTimeVBlanks);
     MenuUpdatePlayTimeDigits();
     MenuAddScreenPrims();
     renderContext = g_Menu->renderContext == 0;
@@ -140,7 +140,7 @@ void MenuPollInput(void) {
             if (wasControllerUnplugged == 0) {
                 wasControllerUnplugged++;
                 SoundMuteAllSpuChannels();
-                savedVolume = g_SpuChannelMask;
+                savedVolume = g_PlayTimeVBlanks;
             }
             continue;
         }
@@ -148,7 +148,7 @@ void MenuPollInput(void) {
         isLooping--;
         if (wasControllerUnplugged) {
             SoundEnableAllSpuChannels();
-            g_SpuChannelMask = savedVolume;
+            g_PlayTimeVBlanks = savedVolume;
         }
     }
 
@@ -157,55 +157,55 @@ void MenuPollInput(void) {
         ControllerResetState();
     } else {
         while (ControllerPopState()) {
-            if (g_C1ButtonStatePressedOnce & CTRL_BTN_RIGHT) {
+            if (g_C1ButtonStatePressRepeat & CTRL_BTN_RIGHT) {
                 input = MENU_INPUT_RIGHT;
                 MenuPlaySoundEffect(MENU_SOUND_CURSOR);
                 break;
             }
-            if (g_C1ButtonStatePressedOnce & CTRL_BTN_DOWN) {
+            if (g_C1ButtonStatePressRepeat & CTRL_BTN_DOWN) {
                 input = MENU_INPUT_DOWN;
                 MenuPlaySoundEffect(MENU_SOUND_CURSOR);
                 break;
             }
-            if (g_C1ButtonStatePressedOnce & CTRL_BTN_LEFT) {
+            if (g_C1ButtonStatePressRepeat & CTRL_BTN_LEFT) {
                 input = MENU_INPUT_LEFT;
                 MenuPlaySoundEffect(MENU_SOUND_CURSOR);
                 break;
             }
-            if (g_C1ButtonStatePressedOnce & CTRL_BTN_UP) {
+            if (g_C1ButtonStatePressRepeat & CTRL_BTN_UP) {
                 input = MENU_INPUT_UP;
                 MenuPlaySoundEffect(MENU_SOUND_CURSOR);
                 break;
             }
-            if (g_C1ButtonStateReleased & CTRL_BTN_CIRCLE) {
+            if (g_C1ButtonStateNewlyPressed & CTRL_BTN_CIRCLE) {
                 input = MENU_INPUT_CONFIRM;
                 MenuPlaySoundEffect(MENU_SOUND_CONFIRM);
                 break;
             }
-            if (g_C1ButtonStateReleased & CTRL_BTN_CROSS) {
+            if (g_C1ButtonStateNewlyPressed & CTRL_BTN_CROSS) {
                 input = MENU_INPUT_BACK;
                 MenuPlaySoundEffect(MENU_SOUND_CANCEL);
                 break;
             }
-            if (g_C1ButtonStateReleased & CTRL_BTN_SQUARE) {
+            if (g_C1ButtonStateNewlyPressed & CTRL_BTN_SQUARE) {
                 input = MENU_INPUT_SQUARE;
                 break;
             }
-            if (g_C1ButtonStateReleased & CTRL_BTN_TRIANGLE) {
+            if (g_C1ButtonStateNewlyPressed & CTRL_BTN_TRIANGLE) {
                 input = MENU_INPUT_TRIANGLE;
                 break;
             }
-            if (g_C1ButtonStatePressedOnce & CTRL_BTN_L1) {
+            if (g_C1ButtonStatePressRepeat & CTRL_BTN_L1) {
                 input = MENU_INPUT_PREV;
                 MenuPlaySoundEffect(MENU_SOUND_CURSOR);
                 break;
             }
-            if (g_C1ButtonStatePressedOnce & CTRL_BTN_R1) {
+            if (g_C1ButtonStatePressRepeat & CTRL_BTN_R1) {
                 input = MENU_INPUT_NEXT;
                 MenuPlaySoundEffect(MENU_SOUND_CURSOR);
                 break;
             }
-            if (g_C1ButtonStateReleased & CTRL_BTN_SELECT) {
+            if (g_C1ButtonStateNewlyPressed & CTRL_BTN_SELECT) {
                 input = MENU_INPUT_SELECT;
                 break;
             }

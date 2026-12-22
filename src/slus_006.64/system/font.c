@@ -300,14 +300,14 @@ void FontDrawLetters(void* ot) {
         while (nNumLetters) {
             pPrim = pPrimBuffer;
             pPrimBuffer += 0x10;
-            func_800317E0(pOtag, pPrim);
+            AddPrimSprt16(pOtag, pPrim);
             nNumLetters--;
         }
 
         AddPrim(pOtag, &pFont->texpageSettings[nContext]);
 
         if (pFont->flags & 0x10) {
-            func_80031804(pOtag, &pFont->bgTiles[nContext]);
+            AddPrimTile(pOtag, &pFont->bgTiles[nContext]);
         }
         
         FontResetLetterRendering();

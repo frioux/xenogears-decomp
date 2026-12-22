@@ -70,7 +70,7 @@ extern int rand(void);
 extern s32 g_BattleElapsedFrames;
 extern void BattleDrawTextLeft(char* p);
 
-// The light payload func_80030A30 normalizes into the light vector table: a
+// The light payload ModelSetDirectionalLight normalizes into the light vector table: a
 // direction and its colour (the same 0x14-byte record as misc13's Misc13Sprite).
 typedef struct {
     /* 0x00 */ s32 dirX;
@@ -139,7 +139,7 @@ extern u8* g_BattleStageLightRow;
 extern POLY_G4 g_BattleBackdropQuads[2];
 
 extern s32 BattleClearOrderingTable();
-extern void func_80030A30(s32 index, Misc9Light* pPoly);
+extern void ModelSetDirectionalLight(s32 index, Misc9Light* pPoly);
 extern void BattleUpdateSpinCamera(s32 isSmooth);
 extern void BattleStartReplay(s32);
 extern void BattleRestoreSavedPositions(void);
@@ -182,7 +182,7 @@ extern void BattleDrawActorShadow(void* pActor, u_long* pOt, MATRIX* pMatrix);
 extern void BattleDrawFrameHud(void* pActor);
 extern void BattleDrawTimedSpritePrims(s32 pOt);
 extern void BattleQueueGaugePrims(void* pA, void* pB);
-extern void func_80031678(void* pOt, void* pPrim);
+extern void AddPrimPolyG4(void* pOt, void* pPrim);
 extern MATRIX g_BattleBaseMatrix;
 
 void BattleDrawHexagonOutline(s32 posX, s32 posZ, s32 heading) {
@@ -523,7 +523,7 @@ extern u16 g_BattleRingClut;
 extern u16 g_BattleRingTpage;
 extern u16 g_BattleRingTexV;
 extern POLY_FT4* g_BattleDrawPrimPool1;
-extern void func_800732AC(void* pDst, void* pSrc, s32 n);
+extern void BattleCopyWords(void* pDst, void* pSrc, s32 n);
 
 void BattleInitViewOriginRing(u8* pArg) {
     TIM_IMAGE tim;
@@ -558,7 +558,7 @@ void BattleInitViewOriginRing(u8* pArg) {
         setUV4(p, 0x3F, g_BattleRingTexV + 0x3F, 0x3F, g_BattleRingTexV, 0, g_BattleRingTexV + 0x3F, 0, g_BattleRingTexV);
         p++;
     }
-    func_800732AC(g_BattleDrawPrimPool1, g_BattleDrawPrimPools[0], 0xA00);
+    BattleCopyWords(g_BattleDrawPrimPool1, g_BattleDrawPrimPools[0], 0xA00);
 }
 
 /* What this body cost to recover, all load-bearing:
@@ -941,7 +941,7 @@ void BattleFadeActorLights(Misc9LightGroup* pGroup, Battler9* pActor, s32 lightI
     pNode->pLight->dirX -= pActor->pTarget->pos[0];
     pNode->pLight->dirY -= pActor->pTarget->pos[1];
     pNode->pLight->dirZ -= pActor->pTarget->pos[2];
-    func_80030A30(lightIndex, pNode->pLight);
+    ModelSetDirectionalLight(lightIndex, pNode->pLight);
     pNode = pGroup->pNodes[2];
     pNode->pLight->r = pNode->pLight->g = pNode->pLight->b = 0;
     pNode->pLight->dirX = pActor->x;
@@ -950,7 +950,7 @@ void BattleFadeActorLights(Misc9LightGroup* pGroup, Battler9* pActor, s32 lightI
     pNode->pLight->dirX -= g_BattleCameraPos.vx;
     pNode->pLight->dirY -= g_BattleCameraPos.vy;
     pNode->pLight->dirZ -= g_BattleCameraPos.vz;
-    func_80030A30(2, pNode->pLight);
+    ModelSetDirectionalLight(2, pNode->pLight);
 }
 
 // The camera/floor phase of the battle frame: the camera matrix and the two HUD
@@ -1003,7 +1003,7 @@ done:
     pLight->b = 0x800;
     pLight->g = 0x800;
     pLight->r = 0x800;
-    func_80030A30(0, pGroup->pNodes[0]->pLight);
+    ModelSetDirectionalLight(0, pGroup->pNodes[0]->pLight);
     gte_SetBackColor(g_BattleBackColorA, g_BattleBackColorG, g_BattleBackColorB);
     BattleFadeActorLights(pGroup, &g_BattleActor1, 1);
     BattleUpdateNodeTree(g_BattleEffectPool);
@@ -1035,7 +1035,7 @@ done:
     BattleRenderShadedSpans(pWork->pOt[g_BattleDrawBufferIndex], g_BattleCameraTarget.vx, g_BattleCameraTarget.vz);
     BattleAttachActorPrims(pWork);
     BattleAddSharedPrim();
-    func_80031678(g_BattleRootOrderingTable, &g_BattleBackdropQuads[g_BattleDrawBufferIndex]);
+    AddPrimPolyG4(g_BattleRootOrderingTable, &g_BattleBackdropQuads[g_BattleDrawBufferIndex]);
     return 0;
 }
 
@@ -1062,7 +1062,7 @@ s32 BattleRenderLightGroupFrame(Misc9LightGroup* pGroup) {
     pLight->b = 0x800;
     pLight->g = 0x800;
     pLight->r = 0x800;
-    func_80030A30(0, pGroup->pNodes[0]->pLight);
+    ModelSetDirectionalLight(0, pGroup->pNodes[0]->pLight);
     gte_SetBackColor(g_BattleBackColorA, g_BattleBackColorG, g_BattleBackColorB);
     BattleFadeActorLights(pGroup, &g_BattleActor1, 1);
     BattleUpdateNodeTree(g_BattleEffectPool);

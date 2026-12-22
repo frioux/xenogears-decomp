@@ -130,7 +130,7 @@ extern void ArchiveReleaseStreamBlock(u32* pStream);
 extern void ArchiveReleaseStreamSection(s32 arg0);
 extern s32 ArchiveDecodeAlignedSize(u32 entryIndex);
 extern int* ArchiveAllocStreamFile(int numEntries, int allocMode);
-extern void func_80029EB0(int, int*, int, int, short, short, short, short, short, short);
+extern void ArchiveStartImageStream(int, int*, int, int, short, short, short, short, short, short);
 extern s32 ArchiveGetDiscNumber(void);
 
 #define MOVIE_DISC_CHANGE_STEPS 9
@@ -751,14 +751,14 @@ void MovieStartStreamCommand(s32 command) {
             if (g_MovieDebugCounters == NULL) {
                 g_MovieDebugCounters = (u32*)ArchiveAllocStreamFile(4, 0);
             }
-            func_80029EB0(1, (int*)g_MovieDebugCounters, 0, 0, 1, 0, 0, 0, 0, 0);
+            ArchiveStartImageStream(1, (int*)g_MovieDebugCounters, 0, 0, 1, 0, 0, 0, 0, 0);
             break;
         case 8:
             g_MovieStreamReadCount[8]++;
             if (g_MovieDebugCounters == NULL) {
                 g_MovieDebugCounters = (u32*)ArchiveAllocStreamFile(4, 0);
             }
-            func_80029EB0(1, (int*)g_MovieDebugCounters, 1, 0, 1, 0, 0, 0, 0, 0);
+            ArchiveStartImageStream(1, (int*)g_MovieDebugCounters, 1, 0, 1, 0, 0, 0, 0, 0);
             break;
         case 11:
             if (g_MovieStreamMode == 2) {

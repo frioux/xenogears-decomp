@@ -80,7 +80,7 @@ extern int *g_BattleStageStreamFile;
 extern int ArchiveReadFileToBuffer(s32 fileIndex, void *pBuffer, u32 arg2, u32 arg3);
 extern int ArchiveDecodeAlignedSize(s32 fileIndex);
 extern int *ArchiveAllocStreamFile(int numEntries, int allocMode);
-extern int func_80029EB0(int index, u32* pStreamFile, int channel, int unused, u16 arg4, u16 arg5, u16 arg6, u16 arg7, u16 arg8, u16 arg9);
+extern int ArchiveStartImageStream(int index, u32* pStreamFile, int channel, int unused, u16 arg4, u16 arg5, u16 arg6, u16 arg7, u16 arg8, u16 arg9);
 
 void BattleLoadStageActorArchive(s32 stage) {
     RECT rect;
@@ -137,7 +137,7 @@ void BattleLoadStageActorArchive(s32 stage) {
     }
     g_BattleStageStreamFile = ArchiveAllocStreamFile(8, 0);
     if (ArchiveDecodeAlignedSize(streamIndex) >= 0x11) {
-        func_80029EB0(streamIndex, g_BattleStageStreamFile, 0, 0, 0, 0, 0, 0, 0, 0);
+        ArchiveStartImageStream(streamIndex, g_BattleStageStreamFile, 0, 0, 0, 0, 0, 0, 0, 0);
     }
     BattleWaitArchiveSync();
     DrawSync(0);
@@ -154,7 +154,7 @@ extern s32 SpriteAnimPackageTestFlag8000(void *pFrames);
 extern void SpriteSetupAnimPackage(SpriteAnimPackage *pAnimPackage, void *pAnimPackageFile, SVEC2 tex, SVEC2 clut,
                                    u32 field_0x3C_1);
 extern void SpriteSetSpecialAnimFile(void *pSprite, void *pAnimFile);
-extern SpriteData *func_80023B84(SpriteData *pSprite, u8 *pAnimation, SpriteAnimPackage *pPackage);
+extern SpriteData *SpriteSpawnChild(SpriteData *pSprite, u8 *pAnimation, SpriteAnimPackage *pPackage);
 extern void TimerWorkListAddTask(void *pData, BattleTimerEntry *pEntry);
 extern void TimerWorkListRemoveTask(BattleTimerEntry *pEntry);
 
@@ -192,7 +192,7 @@ s32 BattleStartStageActorAnimation(void) {
         packageCopy = *(SpriteAnimPackage *)g_BattleActingSprite->pVramData;
         pAnims = pPackage->pAnimations;
         offset = pAnims[g_BattleActorAnimationIndex + 1];
-        pSprite = func_80023B84(g_BattleActingSprite, (u8 *)(offset + (s32)pAnims), pPackage);
+        pSprite = SpriteSpawnChild(g_BattleActingSprite, (u8 *)(offset + (s32)pAnims), pPackage);
     } else {
         result = 1;
         pSprite = g_BattleActingSprite;
@@ -200,8 +200,8 @@ s32 BattleStartStageActorAnimation(void) {
         SpritePlayAnimation(pSprite, -1);
     }
     pSedsFile = BattleLoadArchiveChunks(g_BattleStageActorArchive);
-    pSprite->field_0x50 = pSedsFile;
-    pOldSprite->field_0x50 = pSedsFile;
+    pSprite->pSedsFile = pSedsFile;
+    pOldSprite->pSedsFile = pSedsFile;
     g_BattleSedsLoaded = 1;
     g_BattleAudioFadeStarted = 1;
     SoundSetAudioManagerVolumeWithFade(g_BattleAudioManager, 0x60, 0x78);
@@ -238,7 +238,7 @@ extern u8 func_801E7210(void *pData, void *pFileBuffer, void *pStreamBuffer, voi
                         void *pTileSourceTail, void *pColorSources);
 extern void BattleSetClearColorPointers(void *pColorSources, void *pDestination);
 extern s32 g_SystemStreamedFileData;
-extern void *D_80059520;
+extern void *g_SystemStreamedSecondFileBuffer;
 extern void *g_SystemStreamedFileBuffer;
 extern u8 g_BattleLightMatrix[];
 extern u8 g_BattleDrawEnvColor[];
@@ -279,7 +279,7 @@ void BattleLoadStage(s32 stage) {
     }
     ArchiveCdDataSync(0);
     BattleInitActorSystem();
-    colorFlag = func_801E7210(&g_SystemStreamedFileData, D_80059520, g_SystemStreamedFileBuffer, g_BattleLightMatrix,
+    colorFlag = func_801E7210(&g_SystemStreamedFileData, g_SystemStreamedSecondFileBuffer, g_SystemStreamedFileBuffer, g_BattleLightMatrix,
                               g_BattleLightMatrix + 0x20, g_BattleDrawEnvColor);
     g_BattleStateWork.buffers[0].drawEnv.isbg = colorFlag;
     BattleSetClearColorPointers(g_BattleDrawEnvColor, &g_BattleStateWork.buffers[1].drawEnv.r0);

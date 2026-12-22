@@ -34,8 +34,8 @@ extern u_char g_MovieRequestSection[];
 extern u_char g_MovieRequestFile;
 extern u_char g_MovieReturnGameState;
 extern u_char g_MovieRequestStreamMode;
-extern s16 D_8005A4B8;
-extern u16 D_80062514;
+extern s16 g_ArchiveDebugStreamFrameNumber;
+extern u16 g_MovieRequestTotalFrames;
 extern s32 D_801E89D4;
 extern s32 g_MovieStreamFileIndex;
 extern s32 g_MovieTotalFrames;
@@ -162,7 +162,7 @@ void MovieMain(void) {
         g_MovieStreamArchiveSection = g_MovieRequestSection[0] & 0x7F;
         g_MovieStreamFileIndex = g_MovieRequestFile;
         if (g_MovieRequestSection[0] & 0x80) {
-            g_MovieTotalFrames = D_80062514;
+            g_MovieTotalFrames = g_MovieRequestTotalFrames;
         } else {
             g_MovieTotalFrames = 0xE9;
         }
@@ -195,9 +195,9 @@ void MovieMain(void) {
             FontPrintf("  [ MOVIE PC HDD MODE  DISK %1d ]  \n\n", ArchiveGetDiscNumber());
         }
         FontPrintf("    ERROR %2d Sect %2d:%2d FM%3d\n", g_ArchiveReadRetryCount, g_ArchiveCdHaltCompleteCount,
-                   g_ArchiveCdHaltErrorCount, D_8005A4B8);
+                   g_ArchiveCdHaltErrorCount, g_ArchiveDebugStreamFrameNumber);
         FontPrintf("    LesMem%2d NoMem%2d Skp%3d\n", D_8005A49C, g_ArchiveCdReadRetryExhaustedCount, D_801E89D4,
-                   D_80062514);
+                   g_MovieRequestTotalFrames);
         step = 1;
         direction = MovieUpdatePadCursor(0, MOVIE_MENU_ITEM_COUNT - 1, &action);
         if (g_MoviePadButtons & 0x10) {

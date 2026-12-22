@@ -129,7 +129,7 @@ extern u16 g_SystemNumberGlyphBuffer[];
 
 // One row of a rendered string. SystemStringInit sets the sprites up as free-size
 // textured rects (code 0x64) and the rect up for LoadImage, which uploads the
-// row's glyphs to it; func_80034888 draws one sprite per render context.
+// row's glyphs to it; SystemStringUpdateAndDraw draws one sprite per render context.
 typedef struct {
     /* 0x00 */ SPRT sprt[2][2];  // [render context][first/second half: split at 0x100 VRAM units]
     /* 0x50 */ RECT imageRect;   // VRAM rect the row's glyphs are uploaded to
@@ -580,7 +580,7 @@ int SystemEncodeGlyphCodes(u8* pInput, u16* pOutput) {
     return 0;
 }
 
-int SystemStringGetUnk6B(SystemString* pString) {
+int SystemStringGetStopCode(SystemString* pString) {
     if (pString->flags & SYSTEM_STRING_FLAG_STOPPED) {
         return pString->stopCode;
     }
@@ -1038,11 +1038,11 @@ void SystemStringSetColor(SystemString* pString, u8 red, u8 green, u8 blue) {
     }
 }
 
-void SystemStringSetLineOffset(SystemString* pString, u8 row) {
+void SystemStringSetHighlightRow(SystemString* pString, u8 row) {
     pString->highlightRow = row;
 }
 
-void SystemStringClearLineOffset(SystemString* pString) {
+void SystemStringClearHighlightRow(SystemString* pString) {
     pString->highlightRow = SYSTEM_STRING_HIGHLIGHT_ROW_NONE;
 }
 
@@ -1056,16 +1056,16 @@ void SystemStringClearLineOffset(SystemString* pString) {
 #define SYSTEM_STRING_FLAG_UPLOAD_WAIT 0x10 // an upload is in flight a frame longer
 
 // AddPrim inlined: the backdrop tile goes into the ordering table through the
-// two-word link below, the row sprites through func_80031798 and the draw mode
+// two-word link below, the row sprites through AddPrimSprt and the draw mode
 // through the AddPrim function itself.
 #define SystemLinkPrim(pOt, pPrim)                                                             \
     (*(u_long*)(pPrim) = (*(u_long*)(pPrim) & 0xFF000000) | (*(u_long*)(pOt) & 0xFFFFFF),       \
      *(u_long*)(pOt) = (*(u_long*)(pOt) & 0xFF000000) | ((u_long)(pPrim) & 0xFFFFFF))
 
-extern void func_80031798(void* pOt, void* pPrim);
+extern void AddPrimSprt(void* pOt, void* pPrim);
 
 
-void func_80034888(SystemString* pString, u_long* pOt, int context) {
+void SystemStringUpdateAndDraw(SystemString* pString, u_long* pOt, int context) {
     SystemStringNode* pNode;
     int i;
     int row;
@@ -1135,7 +1135,7 @@ void func_80034888(SystemString* pString, u_long* pOt, int context) {
             pString->pRows[row].sprt[context][1].y0 = pString->y + pString->lineHeight * i;
             pString->pRows[row].sprt[context][1].w =
                 (pString->pRows[row].rowWidth - SYSTEM_STRING_PAGE_SPLIT_WIDTH) * 4;
-            func_80031798(pOt, &pString->pRows[row].sprt[context][1]);
+            AddPrimSprt(pOt, &pString->pRows[row].sprt[context][1]);
         }
         row++;
     }
@@ -1161,7 +1161,7 @@ void func_80034888(SystemString* pString, u_long* pOt, int context) {
             } else {
                 pString->pRows[row].sprt[context][0].w = pString->pRows[row].rowWidth * 4;
             }
-            func_80031798(pOt, &pString->pRows[row].sprt[context][0]);
+            AddPrimSprt(pOt, &pString->pRows[row].sprt[context][0]);
         }
         row++;
     }

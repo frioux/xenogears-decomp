@@ -60,11 +60,12 @@ typedef struct {
 extern u8 g_IsBattle;
 extern u8 g_AnimScriptCommandLengths[];  // per-opcode instruction length, indexed by the opcode byte
 extern s32 g_WorkListCurTimer;
+// battle's BattleRunAnimScript
 extern void func_800C11CC(SpriteData* pSpriteData);
 extern void SpriteAnimFrameListSetFrame(SpriteData* pSpriteData, s32 frame);
 extern void SpriteSetFrameFromAnimIndex(SpriteData* pSpriteData);
 extern void SpritePlayAnimation(SpriteData* pSpriteData, s32 animId);
-extern void func_8001FBE4(SpriteData* pSpriteData, s32 code, u8* pArgs);
+extern void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, s32 code, u8* pArgs);
 extern void* AnimScriptResolveVariablePointer(SpriteData* pSpriteData, u8* pIndex);
 extern void AnimScriptStackPushU24(SpriteData* pSpriteData, s32 value);
 extern s32 AnimScriptStackPopU24(SpriteData* pSpriteData);
@@ -72,7 +73,7 @@ extern s32 AnimScriptStackPopU8(SpriteData* pSpriteData);
 extern void AnimScriptStackPushU8(SpriteData* pSpriteData, u8 value);
 
 // Sprite-script interpreter: a goto dispatch loop over the opcode byte, one arm per
-// opcode. Ported from the func_800C11CC park in src/battle/main/misc35.c (the battle
+// opcode. Ported from the BattleRunAnimScript park in src/battle/main/misc35.c (the battle
 // twin of this interpreter, same arm order) with the field SpriteData spelling of
 // src/slus_006.64/system/temp1.c / animation_scripts.c. Retail's exact 403 insns.
 // Three spellings that are load-bearing: the dispatch must be a goto loop (a switch in
@@ -208,8 +209,8 @@ dispatch:
             break;
         case 0xD4:
             pSpriteData->pSpriteBytecode = (u8*)pSpriteData->pSpriteBytecode + SCRIPT_JUMP_AT(pArgs);
-            if (pSpriteData->field_0x68 != NULL) {
-                ((SpriteScriptCallback)pSpriteData->field_0x68)(pSpriteData);
+            if (pSpriteData->pCallback != NULL) {
+                ((SpriteScriptCallback)pSpriteData->pCallback)(pSpriteData);
             }
             goto dispatch;
         case 0x86:
@@ -227,8 +228,8 @@ dispatch:
         case 0x80:
         animScriptDefaultMode:
             pSpriteData->flags_0xA8 &= ANIM_SCRIPT_MODE_MASK;
-            if (pSpriteData->field_0x68 != NULL) {
-                ((SpriteScriptCallback)pSpriteData->field_0x68)(pSpriteData);
+            if (pSpriteData->pCallback != NULL) {
+                ((SpriteScriptCallback)pSpriteData->pCallback)(pSpriteData);
                 return;
             }
             if ((s8)pSpriteData->flags_0xB0.bytes[0] >= 0) {
@@ -239,12 +240,12 @@ dispatch:
         case 0x98: {
             SpriteData* pLinked;
 
-            pLinked = pSpriteData->field_0x70;
+            pLinked = pSpriteData->pLinkedSprite;
             if (pLinked == NULL) {
                 break;
             }
             pSpriteData->animScriptWaitTimer = 1;
-            if ((s8)pLinked->flags_0xAC.bytes[3] != (s8)pSpriteData->field_0x8D) {
+            if ((s8)pLinked->flags_0xAC.bytes[3] != (s8)pSpriteData->linkedAnimId) {
                 break;
             }
             if ((((u32)pLinked->flags_0xA8 >> 28) & 3) == 2) {
@@ -253,8 +254,8 @@ dispatch:
             break;
         }
         case 0x82:
-            if (pSpriteData->field_0x68 != NULL) {
-                ((SpriteScriptCallback)pSpriteData->field_0x68)(pSpriteData);
+            if (pSpriteData->pCallback != NULL) {
+                ((SpriteScriptCallback)pSpriteData->pCallback)(pSpriteData);
             }
             stepY = pSpriteData->step.y;
             SpritePlayAnimation(pSpriteData, (s8)pSpriteData->flags_0xAC.bytes[3]);
@@ -267,8 +268,8 @@ dispatch:
                 goto animScriptDefaultMode;
             }
             pSpriteData->animScriptWaitTimer = 0;
-            if (pSpriteData->field_0x68 != NULL) {
-                ((SpriteScriptCallback)pSpriteData->field_0x68)(pSpriteData);
+            if (pSpriteData->pCallback != NULL) {
+                ((SpriteScriptCallback)pSpriteData->pCallback)(pSpriteData);
             }
             pSpriteData->flags_0xA8 = (pSpriteData->flags_0xA8 & ANIM_SCRIPT_MODE_MASK) | ANIM_SCRIPT_MODE_SET;
             return;
@@ -306,10 +307,10 @@ dispatch:
             return;
         }
         case 0xC8:
-            func_8001FBE4(pSpriteData, pArgs[0], AnimScriptResolveVariablePointer(pSpriteData, pArgs + 1));
+            SpriteAnimScriptExecCommand(pSpriteData, pArgs[0], AnimScriptResolveVariablePointer(pSpriteData, pArgs + 1));
             break;
         default:
-            func_8001FBE4(pSpriteData, code, pArgs);
+            SpriteAnimScriptExecCommand(pSpriteData, code, pArgs);
             break;
         }
         pSpriteData->pSpriteBytecode = (u8*)pSpriteData->pSpriteBytecode + g_AnimScriptCommandLengths[code];
@@ -390,7 +391,6 @@ void GfxSetBaseMatrix(MATRIX* matrix) {
 // Loops over the linked list given by g_GfxImageList[g_GfxCurContext].
 // LoadImage on entries with an address, ClearImage otherwise.
 // Set the list to NULL afterwards.
-// GfxShapeTransfer
 void GfxFlushImageList(void) {
     Image* pListHead;
     Image* pImage;
@@ -465,7 +465,6 @@ void GfxQueueSpriteTileData(void* pData) {
     }
 }
 
-// GfxQueueShapeTransfer
 // Add Image to current g_GfxImageList[g_GfxCurContext] linked list
 //
 // height is declared s16 so that cdk's gcc loads the incoming stack word
@@ -500,6 +499,7 @@ void SpriteSetTaskHandler(WorkListEntry* pTask, int handlerIndex) {
 }
 
 extern s32 g_GfxOTDepthShift;
+// battle's g_BattleActorSpritesSuspended
 extern u8 D_800C3664;
 extern void SpriteDrawFrameQuads(SpriteData* pSpriteData, void* pArg);
 extern void SpriteDrawFrame(SpriteData* pSpriteData, void* pArg);
@@ -540,7 +540,7 @@ void SpriteDrawProjected(WorkListEntry* pTask) {
     MATRIX* pMatrix;
     s32 nOTOffset;
 
-    pSpriteData = pTask->unk4;
+    pSpriteData = pTask->pData;
     if ((((u32)pSpriteData->flags_0xB0.flags >> 8) & 1) && D_800C3664) {
         return;
     }
@@ -552,11 +552,11 @@ void SpriteDrawProjected(WorkListEntry* pTask) {
     SetRotMatrix(pMatrix);
     SetTransMatrix(pMatrix);
     nOTOffset = (RotTransPers(&vec, &sxy, (u_long*)&sxy, &flag) >> g_GfxOTDepthShift) +
-               pSpriteData->field_0x30;
+               pSpriteData->otDepthOffset;
     if (flag & 0x8000) {
         nOTOffset = 0;
     }
-    pSpriteData->field_0x2e = nOTOffset;
+    pSpriteData->otDepth = nOTOffset;
 
     if (pSpriteData->field_0x3C_2 & 1) {
         SpriteUpdateTransformMatrix(pSpriteData);
@@ -571,14 +571,14 @@ void SpriteDrawProjected(WorkListEntry* pTask) {
         if (((u32)g_SpriteFlags0x3C(pSpriteData).flags >> 25) & 1) {
             nOTOffset = 0xFFF;
         } else {
-            nOTOffset = pSpriteData->field_0x30;
+            nOTOffset = pSpriteData->otDepthOffset;
         }
         if ((u32)(nOTOffset - 1) < 0xFFF) {
             SpriteDrawFrameQuads(pSpriteData, &g_GfxCurOT[nOTOffset]);
         }
     } else {
         if (pSpriteData->field_0x3C_5 & 1) {
-            nOTOffset = ((SpriteData*)pSpriteData->field_0x70)->field_0x2e;
+            nOTOffset = ((SpriteData*)pSpriteData->pLinkedSprite)->otDepth;
         }
         if ((u32)(nOTOffset - 1) < 0xFFF) {
             SpriteDrawFrame(pSpriteData, &g_GfxCurOT[nOTOffset]);
@@ -597,7 +597,7 @@ void SpriteDrawTile(WorkListEntry* pTask) {
     SpriteData* pSpriteData;
     MATRIX* pMatrix;
 
-    pSpriteData = pTask->unk4;
+    pSpriteData = pTask->pData;
     if (((SpriteDataView*)pSpriteData)->curSpriteFrame == 0) {
         pPrim = g_GfxCurWorkBuffer;
         pNewBufferHead = pPrim + 1;
@@ -610,7 +610,7 @@ void SpriteDrawTile(WorkListEntry* pTask) {
             SetRotMatrix(pMatrix);
             SetTransMatrix(pMatrix);
             nOTOffset = RotTransPers(&vec, &pPrim->x0, &nFlag, &nFlag) >> g_GfxOTDepthShift;
-            pSpriteData->field_0x2e = nOTOffset;
+            pSpriteData->otDepth = nOTOffset;
 
             // SetTile1
             setlen(pPrim, 2);
@@ -647,7 +647,7 @@ void SpriteDrawScaledTile(WorkListEntry* pTask) {
     s32 nHalf;
     s32 nOTOffset;
 
-    pSpriteData = pTask->unk4;
+    pSpriteData = pTask->pData;
     if (((SpriteDataView*)pSpriteData)->curSpriteFrame != 0) {
         return;
     }
@@ -668,7 +668,7 @@ void SpriteDrawScaledTile(WorkListEntry* pTask) {
     *(u16*)&vecOffset.vx += nWidth;
     nOTOffset = RotTransPers3(&vec, &vecOffset, &vec, (long*)&pPrim->x0,
                               (long*)&sxy1, &sxy2, &flag, &flag) >> g_GfxOTDepthShift;
-    pSpriteData->field_0x2e = nOTOffset;
+    pSpriteData->otDepth = nOTOffset;
 
     nWidth = sxy1.vx - pPrim->x0;
     if (nWidth == 0) {
@@ -729,7 +729,7 @@ void SpriteDrawModelParts(WorkListEntry* pTask) {
     VECTOR vec;
     SpriteData* pSpriteData;
 
-    pSpriteData = pTask->unk4;
+    pSpriteData = pTask->pData;
     SpriteUpdateTransformMatrix(pSpriteData);
     if (pSpriteData->pBase->pDirTransforms) {
         vec.vx = pSpriteData->position.x >> 16;
@@ -747,6 +747,7 @@ void SpriteDrawModelParts(WorkListEntry* pTask) {
     }
 }
 
+// battle's BattleDrawModelPrims
 extern void func_800B1F6C(void* pDirTransforms, void* pFramesData, u_long* pOT,
                           int flags, s32 arg4, s32 arg5);
 extern MATRIX g_GfxColorMatrix;
@@ -777,7 +778,7 @@ void SpriteDrawLitModelParts(WorkListEntry* pTask) {
     SpriteData* pSpriteData;
     s32 oldShift;
 
-    pSpriteData = pTask->unk4;
+    pSpriteData = pTask->pData;
     SpriteUpdateTransformMatrix(pSpriteData);
     if (pSpriteData->pBase->pDirTransforms) {
         if ((pSpriteData->field_0x40 >> 1) & 1) {
@@ -827,7 +828,7 @@ void SpriteDrawLitModelParts(WorkListEntry* pTask) {
         } else {
             func_800B1F6C(pSpriteData->pBase->pDirTransforms,
                           g_SpriteFramesData(pSpriteData->pBase)[g_GfxCurContext],
-                          g_GfxCurOT, 0, pSpriteData->field_0x30,
+                          g_GfxCurOT, 0, pSpriteData->otDepthOffset,
                           g_SpriteFlags0x3C(pSpriteData).bytes[0] >> 5);
         }
         if (pSpriteData->field_0x3C_4 & 1) {
@@ -845,7 +846,7 @@ void SpriteDrawModelPartsInBaseMatrix(WorkListEntry* pTask) {
     SpriteData* pSpriteData;
     s32 oldShift;
 
-    pSpriteData = pTask->unk4;
+    pSpriteData = pTask->pData;
     SpriteUpdateTransformMatrix(pSpriteData);
     if (pSpriteData->pBase->pDirTransforms) {
         vec.vx = pSpriteData->position.x >> 16;
@@ -868,7 +869,7 @@ void SpriteDrawModelPartsInBaseMatrix(WorkListEntry* pTask) {
         } else {
             func_800B1F6C(pSpriteData->pBase->pDirTransforms,
                           g_SpriteFramesData(pSpriteData->pBase)[g_GfxCurContext],
-                          g_GfxCurOT, 0, pSpriteData->field_0x30,
+                          g_GfxCurOT, 0, pSpriteData->otDepthOffset,
                           g_SpriteFlags0x3C(pSpriteData).bytes[0] >> 5);
         }
     }
@@ -925,7 +926,7 @@ void GfxScaleColorsClamped(s32 count, s32 scale, u16 *pDst, u16 *pSrc) {
 // Shades count 16-bit colours of pSrc into pDst: the source colour is divided down (mode 0
 // keeps it, 1 halves, 2 quarters, 3 averages R/G/B) and biased per channel, then GPF
 // interpolates the difference to pSrc2's colour by depth and the result is added back.
-void func_80025D4C(s32 count, u16* pSrc, u16* pSrc2, u16* pDst,
+void GfxShadeColorsTowards(s32 count, u16* pSrc, u16* pSrc2, u16* pDst,
                        s32 redBias, s32 greenBias, s32 blueBias, s32 mode,
                        s32 depth) {
     long d[3];
@@ -1023,7 +1024,7 @@ extern SVECTOR g_GfxQuadCorners[];
 // for (x, y) for the duration, then writes the uv rectangle. A quad that ends up mirrored
 // loses its first texel column (and row) so the neighbouring texel is not sampled, and a
 // quarter turn loses one column unconditionally.
-s32 func_80025FA8(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
+s32 MenuResourceBuildRotatedPolys(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
                   s32 context, s16 x, s16 y, s16 scaleX, s16 scaleY,
                   s16 angle) {
     MATRIX matrix;
@@ -1165,11 +1166,11 @@ void ResourceHelperGetTexCoords(MenuResourceDirectory *dir, u32 index,
     *outTexPageY = (s16) (data->texPageY & 0xFF00) + data->v;
 }
 
-// func_8002675C with mirroring of the whole image: mirrorX/mirrorY negate the scaled offset
+// MenuResourceBuildScaledPolys with mirroring of the whole image: mirrorX/mirrorY negate the scaled offset
 // and size, and the one-texel step back is taken when the quad ends up reversed on screen.
 // Callers: shop_menu, member_change_menu, gear_shop_menu (mirrorY = 1 for the bottom scroll
 // bar ornament).
-s32 func_800263E4(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
+s32 MenuResourceBuildMirroredPolys(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
                   s32 context, u16 x, u16 y, u16 scale, u8 mirrorX, u8 mirrorY) {
     MenuResourceDirentTextureMetadata* pDirent;
     MenuResourceTextureMetadata* pData;
@@ -1293,7 +1294,7 @@ s32 func_800263E4(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
 // Builds two textured quads' worth of slots per record of the dirent (one per render context),
 // each at (x, y) plus the record's own offset and size scaled by `scale` / 4096; a flipped
 // record swaps its corners and samples one texel earlier. The scaled values must be u16.
-s32 func_8002675C(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
+s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
                   s32 context, u16 x, u16 y, u16 scale) {
     MenuResourceDirentTextureMetadata* pDirent;
     MenuResourceTextureMetadata* pData;

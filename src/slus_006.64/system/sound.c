@@ -1581,7 +1581,7 @@ AudioManager* SoundCreateAudioManagerOnHeap(AudioManager* pManager) {
         SoundCopyPercussionTable(pNew, pSource);
     }
     SoundLoadAudioManagerSequenceHeader(pNew);
-    func_8003B424(pNew);
+    SoundInitSequenceElements(pNew);
     pNew->muteFlags = 0;
     SoundAddAudioManagerToList(pNew);
 
@@ -1609,7 +1609,7 @@ AudioManager* SoundCreateAudioManagerInPlace(AudioManager* pManager, AudioManage
         SoundCopyPercussionTable(pNew, pManager);
     }
     SoundLoadAudioManagerSequenceHeader(pNew);
-    func_8003B424(pNew);
+    SoundInitSequenceElements(pNew);
     pNew->muteFlags = 0;
     SoundAddAudioManagerToList(pNew);
     pNew->flags |= SOUND_MANAGER_FLAG_IN_PLACE;
@@ -1660,7 +1660,7 @@ void SoundPlayAudioManager(AudioManager* pManager, s32 volume, s32 frames) {
 
     DisableEvent(g_SoundTimerEvent);
     SoundLoadAudioManagerSequenceHeader(pManager);
-    func_8003B424(pManager);
+    SoundInitSequenceElements(pManager);
     pManager->volumeInterpolator.currentValue = 0;
     SoundSetAudioManagerVolumeWithFade(pManager, volume, frames);
 
@@ -1773,7 +1773,7 @@ void SoundPlaySoundEffectOnLastPair(s32 soundId) {
 
 //----------------------------------------------------------------------------------------------------------------------
 // Wowoweewa flag central
-void SoundSendCommandConstant(s32 soundId) {
+void SoundPlaySoundEffectOnReservedPair(s32 soundId) {
     if (g_SoundControlFlags & SOUND_CTL_FLAG_SOUND_EFFECT_ENABLED) {
         g_SoundEffectElementPairCount = SOUND_EFFECT_ELEMENT_PAIR_COUNT;
         SoundStartEffectElements((1 << 2) | (1 << 3) | (1 << 13) | (1 << 14), soundId, SOUND_EFFECT_PAIR_VOLUME, SOUND_PAN_CENTER);
@@ -2118,7 +2118,7 @@ s32 SoundAudioManagerIsActive(AudioManager* pManager) {
     return (u16)pManager->flags >> 15;
 }
 
-void SoundSetAudioManagerMasterVolumeWithFade(AudioManager* pManager, s32 scale, s32 frames) {
+void SoundSetAudioManagerTempoScaleWithFade(AudioManager* pManager, s32 scale, s32 frames) {
     s32 delta;
 
     if (scale == 0) {
@@ -2165,7 +2165,7 @@ void SoundSetAudioManagerVolumeWithFade(AudioManager* pManager, s32 volume, s32 
     }
 }
 
-void SoundFadeAudioManagerInterpolator7c(AudioManager* pManager, s16 noteOffset, s32 frames) {
+void SoundSetAudioManagerNoteOffsetWithFade(AudioManager* pManager, s16 noteOffset, s32 frames) {
     s32 delta;
 
     pManager->noteInterpolator.targetValue = noteOffset << 8;
@@ -2183,7 +2183,7 @@ void SoundFadeAudioManagerInterpolator7c(AudioManager* pManager, s16 noteOffset,
     }
 }
 
-void SoundFadeAudioManagerInterpolator88(AudioManager* pManager, s16 pan, s32 frames) {
+void SoundSetAudioManagerPanWithFade(AudioManager* pManager, s16 pan, s32 frames) {
     s32 delta;
 
     pManager->panInterpolator.targetValue = pan << 8;
@@ -2635,9 +2635,9 @@ void SoundInitializeAudioManager(AudioManager* manager) {
 // stores. A do { } while (0) around the flag stores moves the difference to the li of 0x10 and is a
 // probe.
 #ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003B424);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", SoundInitSequenceElements);
 #else
-void func_8003B424(AudioManager* pManager) {
+void SoundInitSequenceElements(AudioManager* pManager) {
     s32 count = pManager->elementCount;
     SoundSeqHeader* pSeq;
     AudioElement* pElement;
@@ -3189,7 +3189,7 @@ s32 SoundTimerInterruptHandler(void) {
 
                     if ((u16)pManager->barCount == pManager->seekBar) {
                         pManager->flags &= ~SOUND_MANAGER_FLAG_SEEKING;
-                        SoundSetAudioManagerMasterVolumeWithFade(pManager, 0, 0);
+                        SoundSetAudioManagerTempoScaleWithFade(pManager, 0, 0);
                         pManager->seekBar = 0;
                     }
                 } else {

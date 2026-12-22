@@ -132,7 +132,7 @@ typedef struct {
     /* 0x0  */ s32 field_0x0;
     /* 0x4  */ s32 field_0x4;
     /* 0x8  */ s32 field_0x8;
-    /* 0xC  */ s16 field_0xC;
+    /* 0xC  */ s16 signal; // set by animation script ops 0xC6/0xC9 and read by field scripts; battle keeps the actor's status effect bits here
     /* 0xE  */ s16 texX;
     /* 0x10 */ s16 texY;
     /* 0x12 */ s16 field_0x12;
@@ -180,12 +180,12 @@ typedef struct {
     /* 0x2A */ u8 blue;
     /* 0x2B */ u8 prim;
     /* 0x2C */ s16 scale;
-    /* 0x2E */ s16 field_0x2e;
-    /* 0x30 */ s16 field_0x30;
+    /* 0x2E */ s16 otDepth; // projected depth, 0 when the projection clips
+    /* 0x30 */ s16 otDepthOffset; // added to that depth
     /* 0x32 */ s16 direction; // Angle
     /* 0x34 */ s16 curSpriteFrame;
-    /* 0x36 */ s16 field_0x36;
-    /* 0x38 */ s16 field_0x38;
+    /* 0x36 */ s16 height; // the frame's fourth byte times the sprite scale
+    /* 0x38 */ s16 halfHeight; // its second byte times the scale; battle sets it to height / 2
     /* 0x3A */ u16 field_0x3A;
     /* 0x3C */ u32 field_0x3C_0: 20;
     /* 0x3C */ u32 field_0x3C_1: 4;
@@ -198,30 +198,30 @@ typedef struct {
     /* 0x44 */ void* pCurAnimFile;
     /* 0x48 */ void* pDefaultAnimFile;
     /* 0x4C */ void* pSpecialAnimFile; // used when animation id is negative
-    /* 0x50 */ u32 field_0x50;
+    /* 0x50 */ u32 pSedsFile; // SEDS sound bank the animation script plays from
     /* 0x54 */ u32 field_0x54;
-    /* 0x58 */ void* pCurAnimation; // Points to animation entry in SpriteAnimPackageAnimationsData
+    /* 0x58 */ void* pCurAnimation; // Points to animation entry in SpriteAnimPackageFileAnimationsData
     /* 0x5C */ u32 field_0x5C;
     /* 0x60 */ u32 field_0x60;
     /* 0x64 */ void* pSpriteBytecode; // IP
-    /* 0x68 */ void* field_0x68; // Callback
-    /* 0x6C */ void* field_0x6C; // Pointer to self?
-    /* 0x70 */ void* field_0x70;
+    /* 0x68 */ void* pCallback; // set by SpriteSetCallback; the animation script calls it when it loops or ends
+    /* 0x6C */ void* pAnimTask; // the AnimTask that owns the sprite
+    /* 0x70 */ void* pLinkedSprite; // the sprite script op 0x98 waits on
     /* 0x74 */ void* pTargetEntitySprite;
-    /* 0x78 */ u32 field_0x78;
-    /* 0x7C */ void* field_0x7C;
-    /* 0x80 */ s16 field_0x80;
-    /* 0x82 */ s16 field_0x82;
+    /* 0x78 */ u32 groundTriangleIndex; // the stage triangle it stands on
+    /* 0x7C */ void* pAnimState; // a SpriteDataI3
+    /* 0x80 */ s16 facingAngle;
+    /* 0x82 */ s16 motionScale; // 4.12 factor of its step speeds
     /* 0x84 */ s16 groundY; // the y the sprite settles/bounces against: position.y is clamped to groundY << 16
     /* 0x86 */ s16 allocatedDataSize;
     /* 0x88 */ void* field_0x88;
     /* 0x8C */ u8 stackIndex;
-    /* 0x8D */ u8 field_0x8D;
+    /* 0x8D */ u8 linkedAnimId; // the animation of pLinkedSprite script op 0x98 waits for
     /* 0x8E */ u8 stack[16];
     /* 0x9E */ s16 animScriptWaitTimer;
-    /* 0xA0 */ s16 field_0xA0;
-    /* 0xA2 */ s16 field_0xA2;
-    /* 0xA4 */ s16 field_0xA4;
+    /* 0xA0 */ s16 targetX;
+    /* 0xA2 */ s16 targetY;
+    /* 0xA4 */ s16 targetZ;
     /* 0xA6 */ s16 field_0xA6;
     /* 0xA8 */ s32 flags_0xA8;
     /* 0xAC */ SpriteFlagWord flags_0xAC;
@@ -264,7 +264,7 @@ typedef struct {
     u32 unkA8_17 : 3;
     u32 unkA8_20 : 2;
     u32 unkA8_22 : 6;
-    u32 unkA8_28 : 2;
+    u32 animScriptState : 2;
     u32 unkA8_30 : 2;
     u32 unkAC_0 : 2;
     u32 unkAC_2 : 1;
@@ -476,7 +476,7 @@ typedef struct {
     /* 0x10 */ undefined8 unk10[0x10];
 } FieldActorModelScript; // Size: 0x20
 
-// Built by func_800303C8, which saves the part's arrays before repacking its
+// Built by ModelPartCreatePose, which saves the part's arrays before repacking its
 // vertices and normals; the field side reads pCallback's return value through
 // ActorData::pScriptWorkWords (FieldPopActorScriptWorkWord).
 typedef struct {

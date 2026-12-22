@@ -7,7 +7,7 @@
 #include "battle/menu.h"
 #include "battle/scene.h"
 
-extern void func_8001F6B0(void *pObj);
+extern void SpriteRefreshFrameColors(void *pObj);
 extern void GfxQueueSpriteTileData(void *pData);
 extern void WorkListsRemoveEntriesForData(void *pTask);
 extern void TimerWorkListRemoveTask(void *pTask);
@@ -98,7 +98,7 @@ void BattleStartSpriteColorPulse(void) {
     if (g_FlagTimerWorkListAdds != 0) {
         g_NumFlaggedTimerWorkListEntries--;
     }
-    pTask->entry.unk14_3 = 0; // clears the flagged bit the work list just set
+    pTask->entry.isCounted = 0; // clears the flagged bit the work list just set
     pSpriteData = pWork->slotSprites[pWork->pulseSlot];
     pTask->pSpriteData = pSpriteData;
     pTask->slot = pWork->pulseSlot;
@@ -172,7 +172,7 @@ void BattleDrawSlotMarker(WorkListEntry *pEntry) {
     s32 depth;
     s32 scale;
 
-    pData = (BattleSlotMarker *)pEntry->unk4;
+    pData = (BattleSlotMarker *)pEntry->pData;
     TransMatrix(&mtx, (VECTOR *)&pData->posX);
     RotMatrix((SVECTOR *)&pData->rotX, &mtx);
     CompMatrix(&g_GfxBaseMatrix, &mtx, &mtx);
@@ -220,7 +220,7 @@ void BattleFreeSlotMarker(BattleSlotMarkerTask *pTask) {
     pData = pTask->pData;
     pSprite = pData->pSprite;
     pSprite->prim |= 1;
-    func_8001F6B0(pSprite);
+    SpriteRefreshFrameColors(pSprite);
     GfxQueueSpriteTileData(pData->pPrimBuffers[0]);
     WorkListsRemoveEntriesForData(pTask);
     TimerWorkListRemoveTask(pTask);
@@ -231,7 +231,7 @@ extern s32 BattleGetPrimitiveBufferSize(void *pFrame);
 extern void BattleExpandModelPrims(void *pFrame, u8 *pDst, s32 mode, u8 shadeTex);
 extern void SpriteSetSVec(SVECTOR *pVector, s16 x, s16 y, s16 z);
 extern void* memcpy(u_char* pDst, u_char* pSrc, int size);
-extern u8 D_8001C76C[];
+extern u8 g_BattleSlotMarkerModel[];
 
 // Starts the colour ramp for one of the battle's slot effects: allocates its data block,
 // points it at the slot's sprite, and builds the double-buffered prim block (one copy of
@@ -250,17 +250,17 @@ void BattleStartSlotMarker(BattleSlotTask *pRecord) {
     if (g_FlagTimerWorkListAdds != 0) {
         g_NumFlaggedTimerWorkListEntries--;
     }
-    pData->timerEntry.unk14_3 = 0; // clears the flagged bit the work list just set
+    pData->timerEntry.isCounted = 0; // clears the flagged bit the work list just set
     SpriteSetSVec((SVECTOR *)&pData->rotX, 0, 0, 0);
-    size = BattleGetPrimitiveBufferSize(BattleGetFrame(D_8001C76C, 0));
+    size = BattleGetPrimitiveBufferSize(BattleGetFrame(g_BattleSlotMarkerModel, 0));
     pBuffer = HeapAlloc(size * 2, 0);
-    BattleExpandModelPrims(BattleGetFrame(D_8001C76C, 0), pBuffer, 0, 1);
+    BattleExpandModelPrims(BattleGetFrame(g_BattleSlotMarkerModel, 0), pBuffer, 0, 1);
     memcpy(pBuffer + size, pBuffer, size);
     pData->pPrimBuffers[0] = pBuffer;
     pData->pPrimBuffers[1] = pBuffer + size;
-    pData->pFrame = BattleGetFrame(D_8001C76C, 0);
+    pData->pFrame = BattleGetFrame(g_BattleSlotMarkerModel, 0);
     pSprite->prim &= 0xFE;
-    func_8001F6B0(pSprite);
+    SpriteRefreshFrameColors(pSprite);
     BattleUpdateSlotMarker((BattleSlotMarkerTask *)pData);
 }
 extern void *g_BattleActingSprite;
@@ -518,7 +518,7 @@ void BattleUnlinkAndFreeTask(void *pEntry) {
 
 // The four sprite corners BattleDrawSpritePartQuad hands RotTransPers4, reused by every sprite of a
 // frame: the entry's rectangle in its own order, top-left, top-right, bottom-right, bottom-left.
-extern SVECTOR g_BattleSpriteQuadCorners[4];
+extern SVECTOR g_SpriteQuadCorners[4];
 
 #define BATTLE_SPRITE_QUAD_TAG_LEN 9 // POLY_FT4's packet length in words, minus the tag's own word
 
@@ -561,17 +561,17 @@ void BattleDrawSpritePartQuad(BattleSpritePart *pPart, u32 color) {
     right = rightEdge;
     bottomEdge = y + height;
     bottom = bottomEdge;
-    g_BattleSpriteQuadCorners[0].vx = x;
-    g_BattleSpriteQuadCorners[0].vy = y;
-    g_BattleSpriteQuadCorners[1].vx = right;
-    g_BattleSpriteQuadCorners[1].vy = y;
-    g_BattleSpriteQuadCorners[2].vx = right;
-    g_BattleSpriteQuadCorners[2].vy = bottom;
-    g_BattleSpriteQuadCorners[3].vx = x;
-    g_BattleSpriteQuadCorners[3].vy = bottom;
+    g_SpriteQuadCorners[0].vx = x;
+    g_SpriteQuadCorners[0].vy = y;
+    g_SpriteQuadCorners[1].vx = right;
+    g_SpriteQuadCorners[1].vy = y;
+    g_SpriteQuadCorners[2].vx = right;
+    g_SpriteQuadCorners[2].vy = bottom;
+    g_SpriteQuadCorners[3].vx = x;
+    g_SpriteQuadCorners[3].vy = bottom;
     // the screen corners go in the prim's vertex order, top-left, top-right, bottom-left,
     // bottom-right, which is how the GPU splits a quad into (0,1,2) and (1,2,3)
-    RotTransPers4(&g_BattleSpriteQuadCorners[0], &g_BattleSpriteQuadCorners[1], &g_BattleSpriteQuadCorners[2], &g_BattleSpriteQuadCorners[3],
+    RotTransPers4(&g_SpriteQuadCorners[0], &g_SpriteQuadCorners[1], &g_SpriteQuadCorners[2], &g_SpriteQuadCorners[3],
                   (long *)&pPoly->x0, (long *)&pPoly->x1, (long *)&pPoly->x3, (long *)&pPoly->x2,
                   &p, &flag);
     u = pPart->u;
@@ -626,7 +626,7 @@ void BattleDrawEffectSpriteTask(WorkListEntry *pEntry) {
     s32 i;
     BattleSpritePart *pPart;
 
-    pTask = (BattleNumberPopup *)pEntry->unk4;
+    pTask = (BattleNumberPopup *)pEntry->pData;
     g_BattleGeomMatrix.geomScreen = ReadGeomScreen();
     vec.vx = pTask->pos.vx >> 16;
     vec.vy = pTask->pos.vy >> 16;
@@ -716,14 +716,14 @@ void BattleNumberSpriteTaskNoOp(void) {
 
 // The battle's static timer task block (g_BattleNumberSpriteTask): the timer entry, the work entry
 // BattleDrawNumberSpriteTask draws, and the number sprite that entry transforms. Its colour word,
-// part count and parts sit 0x10 lower than misc33's BattleSpriteBody because the two
+// part count and parts sit 0x10 lower than misc33's BattleNumberEcho because the two
 // work-list entries come in front of them.
 typedef struct {
     /* 0x00 */ WorkListEntry timerEntry;
     /* 0x1C */ WorkListEntry workEntry;
     /* 0x38 */ SVECTOR rot; // passed to RotMatrix
     /* 0x40 */ VECTOR scale; // and to ScaleMatrix
-    /* 0x50 */ s16 x; // handed to func_80026BA4 as the sprite it draws and its position
+    /* 0x50 */ s16 x; // handed to GfxDrawResourceSprites as the sprite it draws and its position
     /* 0x52 */ s16 y;
     /* 0x54 */ u8 unk54[0xC];
     // Set up one channel at a time by BattleRefreshNumberSprite, drawn as the whole prim colour word.
@@ -743,13 +743,13 @@ typedef struct {
 extern BattleNumberTask g_BattleNumberSpriteTask;
 extern s32 g_BattleNumberSpriteValue;
 
-extern void func_80026BA4(u8 *pArchive, u32 index, s32 x, s32 y, u_long *pOt);
+extern void GfxDrawResourceSprites(u8 *pArchive, u32 index, s32 x, s32 y, u_long *pOt);
 extern void WorkListAddTask(WorkListEntry *pData, WorkListEntry *pEntry);
 extern void WorkListSetTaskCallback(WorkListEntry* pTask, WorkListCallback_t callback);
 extern void WorkListTaskSetOnFreeCallback(WorkListEntry* pTask, WorkListCallback_t callback);
 extern void TimerWorkListAddTask(void *pData, WorkListEntry *pEntry);
 
-// The number sprite's draw callback: draws the sprite body func_80026BA4 hands out at
+// The number sprite's draw callback: draws the sprite body GfxDrawResourceSprites hands out at
 // the centre of the screen, then the same transform block misc33's BattleDrawNumberEcho
 // uses with this task's rotation and scale, and one textured quad per part.
 void BattleDrawNumberSpriteTask(WorkListEntry *pEntry) {
@@ -762,9 +762,9 @@ void BattleDrawNumberSpriteTask(WorkListEntry *pEntry) {
     s32 ofy;
     s32 i;
 
-    pTask = (BattleNumberTask *)pEntry->unk4;
+    pTask = (BattleNumberTask *)pEntry->pData;
     ReadGeomOffset(&ofx, &ofy);
-    func_80026BA4(g_BattleSpriteArchive, 0x81, pTask->x, pTask->y, g_GfxCurOT);
+    GfxDrawResourceSprites(g_BattleSpriteArchive, 0x81, pTask->x, pTask->y, g_GfxCurOT);
     pos[0] = (0xA0 - ofx) * 2;
     pos[1] = (0x46 - ofy) * 2;
     pos[2] = ReadGeomScreen();
@@ -804,8 +804,8 @@ void BattleInitNumberSpriteTask(void) {
     WorkListTaskSetOnFreeCallback(&pTask->timerEntry, BattleFreeNumberSpriteTask);
     pTask->x = 0x90;
     pTask->y = 0x2A;
-    pTask->timerEntry.unk4 = pTask;
-    pTask->workEntry.unk4 = pTask;
+    pTask->timerEntry.pData = pTask;
+    pTask->workEntry.pData = pTask;
     pTask->partCount = 0;
     g_BattleNumberSpriteValue = -1;
 }

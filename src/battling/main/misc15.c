@@ -25,7 +25,7 @@ typedef struct BattleShadowData {
 } BattleShadowData; // Size: 0x10
 
 // One 8-byte vertex run of a packet node: four vertex indices into the model's
-// vertex array (func_8008C4B0/620 scale each by 8). The triangle path reads
+// vertex array (BattleAddShadowTriangles/620 scale each by 8). The triangle path reads
 // v0..v2, the quad path all four.
 typedef struct {
     /* 0x0 */ u16 v0;
@@ -171,22 +171,22 @@ extern u_long* g_BattleCurrentOrderingTable;
 extern void* g_pCurModelPacket;
 extern void* g_pCurModelVertices;
 extern void* g_pCurModelOt;
-extern s32 g_BattleFramePolyCount;
+extern s32 g_ModelPolyCount;
 extern void* g_pCurModelPacketNode;
 extern void BattleSubmitShadowPackets(WorkData* pData, void* pPacket, void* pUnk, void* pVertices);
-extern void func_8008C620(VertexIndexSet* pVerts, s16 n);
-extern void func_800732AC(void* pDst, void* pSrc, s32 n);
-extern void func_8008C4B0(VertexIndexSet* pVerts, s16 n);
-extern void func_800316C0(void* pOT, void* pPrim);
-extern void func_80031750(void* pOT, void* pPrim);
+extern void BattleAddShadowQuads(VertexIndexSet* pVerts, s16 n);
+extern void BattleCopyWords(void* pDst, void* pSrc, s32 n);
+extern void BattleAddShadowTriangles(VertexIndexSet* pVerts, s16 n);
+extern void AddPrimLineF2(void* pOT, void* pPrim);
+extern void AddPrimLineF4(void* pOT, void* pPrim);
 extern VECTOR g_BattleShadowPlaneNormal;
 extern s32 g_BattleShadowPlaneNormalY;
 extern s32 g_BattleShadowPlaneNormalZ;
-extern void func_8008C3A8(SVECTOR* pSrc, SVECTOR* pDst, s32 n);
-extern void func_80031804(void* pOT, void* pPrim);
+extern void BattleProjectVertsToGround(SVECTOR* pSrc, SVECTOR* pDst, s32 n);
+extern void AddPrimTile(void* pOT, void* pPrim);
 extern EffectVert* g_BattleScratchViewOrigin;
 extern SVECTOR* g_BattleTrailVertScratch;
-extern void func_80031708(void* pOT, void* pPrim);
+extern void AddPrimLineF3(void* pOT, void* pPrim);
 // An 8-byte, byte-aligned chunk: assigning one copies 8 bytes with lwl/lwr.
 typedef struct {
     u8 b[8];
@@ -205,7 +205,7 @@ typedef struct {
     s32 w[2];
 } Words2; // Size: 0x8
 
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", func_8008BC04);
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", BattleYieldTask);
 void BattleProjectShadowVerts(RenderRecord* pRecord, u8* pDst) {
     VECTOR vec;
     VECTOR vecUnused;
@@ -217,7 +217,7 @@ void BattleProjectShadowVerts(RenderRecord* pRecord, u8* pDst) {
     g_BattleShadowPlaneNormal.vx <<= 4;
     g_BattleShadowPlaneNormal.vy <<= 4;
     g_BattleShadowPlaneNormal.vz <<= 4;
-    func_8008C3A8(pRecord->pVerts, pDst, pRecord->vertexCount);
+    BattleProjectVertsToGround(pRecord->pVerts, pDst, pRecord->vertexCount);
 }
 
 // Submits every packet run of a model block, leaving the cursor after the last one.
@@ -227,7 +227,7 @@ void BattleSubmitShadowPackets(WorkData* pData, void* pPacket, void* pOt, void* 
 
     i = pData->nodeCount;
     g_pCurModelPacketNode = pData->pNodes;
-    g_BattleFramePolyCount += pData->polyCount;
+    g_ModelPolyCount += pData->polyCount;
     g_pCurModelPacket = pPacket;
     g_pCurModelOt = pOt;
     g_pCurModelVertices = pVertices;
@@ -235,9 +235,9 @@ void BattleSubmitShadowPackets(WorkData* pData, void* pPacket, void* pOt, void* 
         pNode = g_pCurModelPacketNode;
         g_pCurModelPacketNode = pNode->verts;
         if (pNode->flags & 8) {
-            func_8008C620(pNode->verts, pNode->count);
+            BattleAddShadowQuads(pNode->verts, pNode->count);
         } else {
-            func_8008C4B0(pNode->verts, pNode->count);
+            BattleAddShadowTriangles(pNode->verts, pNode->count);
         }
         g_pCurModelPacketNode = (VertexIndexSet*)g_pCurModelPacketNode + pNode->count;
     }
@@ -310,7 +310,7 @@ void BattleInitShadowBuffers(BattleShadowBuffers* pBlock, WorkData* pData) {
         }
         g_pCurModelPacketNode = (VertexIndexSet*)g_pCurModelPacketNode + pNode->count;
     }
-    func_800732AC(pBlock->pPackets1, pBlock->pPackets0, i);
+    BattleCopyWords(pBlock->pPackets1, pBlock->pPackets0, i);
 }
 // pNode is a model node, not shadow data: only its state and payload words are written,
 // which sit at the offsets of `type` and `pOwner`.
@@ -399,10 +399,10 @@ void BattleDrawShadowTree(ObjectNode* pNode) {
 }
 // Projects n vertices along the shadow normal onto the ground plane.
 // Hand-written assembly: a leaf that multiplies and divides in $t0-$t9 with $v0/$v1/$a3 never touched.
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", func_8008C3A8);
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", BattleProjectVertsToGround);
 
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", func_8008C4B0);
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", func_8008C620);
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", BattleAddShadowTriangles);
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", BattleAddShadowQuads);
 void BattleResetQuad4Verts(QuadTrail* pTrail) {
     *(Bytes8*)&pTrail->v3 = *(Bytes8*)&pTrail->v0;
     *(Bytes8*)&pTrail->v2 = *(Bytes8*)&pTrail->v3;
@@ -431,7 +431,7 @@ void BattleAddQuad4Prim(QuadTrail* pTrail, u8* pOT) {
     *(Bytes8*)&pTrail->v3 = *(Bytes8*)&pTrail->v2;
     *(Bytes8*)&pTrail->v2 = *(Bytes8*)&pTrail->v1;
     *(Bytes8*)&pTrail->v1 = *(Bytes8*)&pTrail->v0;
-    func_80031750(pOT + ((otz >> 2) << 2), pPrim);
+    AddPrimLineF4(pOT + ((otz >> 2) << 2), pPrim);
 }
 void BattleResetTri3Verts(TriTrail* pTrail) {
     *(Bytes8*)&pTrail->v2 = *(Bytes8*)&pTrail->v0;
@@ -472,7 +472,7 @@ void BattleAddTri3Prim(TriTrail* pTrail, u8* pOT) {
     pPrim = &pTrail->prim[i];
     gte_stsxy3(&pPrim->x0, &pPrim->x1, &pPrim->x2);
     gte_stszotz(&otz);
-    func_80031708(pOT + ((otz >> 2) << 2), pPrim);
+    AddPrimLineF3(pOT + ((otz >> 2) << 2), pPrim);
 }
 void BattleResetLine2Verts(LineTrail* pTrail) {
     *(Bytes8*)&pTrail->v1 = *(Bytes8*)&pTrail->v0;
@@ -495,7 +495,7 @@ void BattleAddLine2Prim(LineTrail* pTrail, u8* pOT) {
                         (long*)&pPrim->x0, (long*)&pPrim->x1,
                         unused, unused, unused);
     *(Bytes8*)&pTrail->v1 = *(Bytes8*)&pTrail->v0;
-    func_800316C0(pOT + ((otz >> 2) << 2), pPrim);
+    AddPrimLineF2(pOT + ((otz >> 2) << 2), pPrim);
 }
 void BattleNoOpVertexShift(void) {
 }
@@ -529,5 +529,5 @@ void BattleAddSpritePrim(SpriteTrail* pTrail, u8* pOT) {
     gte_stsxy2(&pPrim->x0);
     gte_stszotz(&sz);
     otz = sz;
-    func_80031804(pOT + ((otz >> 2) << 2), pPrim);
+    AddPrimTile(pOT + ((otz >> 2) << 2), pPrim);
 }

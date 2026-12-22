@@ -336,8 +336,8 @@ void FieldEnterScene(void) {
 #define FIELD_ENCOUNTER_COUNT 16
 
 extern u_char g_FieldEncounterWeights[]; // per-formation selection weight
-extern u_char g_GameSelectedSkinIndex;
-extern u_char g_GameSelectedSkinLoadPending;
+extern u_char g_GameEncounterIndex;
+extern u_char g_GameEncounterLoadPending;
 extern void FieldScheduleRandomEncounters(void);
 extern void LoadGameStateOverlay(int);
 extern void func_80281204(int);
@@ -414,8 +414,8 @@ foundSlot:
     if (nSum == 0) {
         return;
     }
-    g_GameSelectedSkinIndex = i;
-    g_GameSelectedSkinLoadPending = 0;
+    g_GameEncounterIndex = i;
+    g_GameEncounterLoadPending = 0;
     g_FieldPendingWdsBankIndex = g_FieldEncounterWdsBankIndices[i];
     if (g_FieldSuppressStateChange == 0) {
         LoadGameStateOverlay(2);
@@ -429,7 +429,7 @@ foundSlot:
 
 extern s16 g_GameWdsEntryReleased;
 extern void FieldFinishWdsFileLoad(void);
-extern void GameStartSelectedSkinLoad(void);
+extern void GameStartEncounterLoad(void);
 extern void ArchiveCdDataSync(int);
 extern void ChangeGameState(int);
 
@@ -484,7 +484,7 @@ void FieldAdvanceGameState(int state) {
             return;
         }
         if (g_FieldNextGameState & 0x80) {
-            GameStartSelectedSkinLoad();
+            GameStartEncounterLoad();
         }
         ChangeGameState(g_FieldNextGameState & 0x7F);
         break;
@@ -520,12 +520,12 @@ void FieldRenderScreenFadeFrame(int color) {
 
 void FieldUpdateGearToggleBlocked(void) {
     if (g_FieldSceneReloadFlags != 0 && (g_FieldActors[g_PlayerActorIndex].pActorData->curWalkmeshTriMaterial & 0xC0) == 0) {
-        g_FieldPlayerWalkmeshMaterial = 0;
+        g_FieldGearToggleBlocked = 0;
     } else {
-        g_FieldPlayerWalkmeshMaterial = 1;
+        g_FieldGearToggleBlocked = 1;
     }
     if (g_FieldGearToggleBlockedOverride != FIELD_GEAR_TOGGLE_OVERRIDE_NONE) {
-        g_FieldPlayerWalkmeshMaterial = g_FieldGearToggleBlockedOverride;
+        g_FieldGearToggleBlocked = g_FieldGearToggleBlockedOverride;
     }
 }
 
@@ -917,11 +917,11 @@ extern SVec4 g_FieldCompassQuadTextureVs[]; // V0 -> V3s
 extern short g_FieldCompassQuadTexParams[];
 // Columns 1-5 of the six-short g_FieldCompassQuadTexParams rows {tp, abr, x, y, clutX, clutY};
 // retail addresses each column on its own.
-extern short D_800ADE02[];
-extern short D_800ADE04[];
-extern short D_800ADE06[];
-extern short D_800ADE08[];
-extern short D_800ADE0A[];
+extern short g_FieldCompassQuadTexAbr[];
+extern short g_FieldCompassQuadTexX[];
+extern short g_FieldCompassQuadTexY[];
+extern short g_FieldCompassQuadClutX[];
+extern short g_FieldCompassQuadClutY[];
 
 // Compass primitive initialization?
 void FieldInitCompassQuad(Quad* pPart, int x, int y, int tex) {
@@ -955,12 +955,12 @@ void FieldInitCompassQuad(Quad* pPart, int x, int y, int tex) {
     
     pPart->polys[0].tpage = GetTPage(
         g_FieldCompassQuadTexParams[nIndexTex], 
-        D_800ADE02[nIndexTex], 
-        D_800ADE04[nIndexTex], 
-        D_800ADE06[nIndexTex]
+        g_FieldCompassQuadTexAbr[nIndexTex], 
+        g_FieldCompassQuadTexX[nIndexTex], 
+        g_FieldCompassQuadTexY[nIndexTex]
     );
     
-    pPart->polys[0].clut = GetClut(D_800ADE08[nIndexTex], D_800ADE0A[nIndexTex]);
+    pPart->polys[0].clut = GetClut(g_FieldCompassQuadClutX[nIndexTex], g_FieldCompassQuadClutY[nIndexTex]);
     
     FieldClampPolyFT4UVs(&pPart->polys[0], 
         g_FieldCompassQuadTextureUs[x].x, g_FieldCompassQuadTextureVs[y].x, 
@@ -1868,8 +1868,8 @@ int FieldCameraFindBoundaryEdge(VECTOR* pPos, SVECTOR* pPoints, SVec4* pOut) {
 
     tx = ((s16*)&pPos->vx)[1];
     tz = ((s16*)&pPos->vz)[1];
-    pTri = g_FieldWalkmesh.pTriangles[g_FieldWalkmesh.triCount - 1];
-    pVerts = g_FieldWalkmesh.pVertices[g_FieldWalkmesh.triCount - 1];
+    pTri = g_FieldWalkmesh.pTriangles[g_FieldWalkmesh.walkmeshCountPlusOne - 1];
+    pVerts = g_FieldWalkmesh.pVertices[g_FieldWalkmesh.walkmeshCountPlusOne - 1];
     nPos = (tx << 16) + tz;
     x = tx;
     z = tz;

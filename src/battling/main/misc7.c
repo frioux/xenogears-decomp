@@ -71,8 +71,8 @@ extern Misc7Actor g_BattleActor1;
 extern s32 g_BattleRoundNumber;
 extern u8* g_BattleAiBehaviorNames[];
 extern u8 g_BattleFrameRateTable[];
-extern s32 g_BattleButtonStatePressedOnce;
-extern s32 g_BattleButtonStateReleased;
+extern s32 g_BattleButtonStatePressRepeat;
+extern s32 g_BattleButtonStateNewlyPressed;
 extern u8* g_BattleSpriteRects;
 extern s32 g_BattleCursorIndex0;
 extern s32 g_BattleCursorIndex1;
@@ -317,9 +317,9 @@ s32 BattleStepOptionValue(s32 value, s32 max, s32 flags) {
     }
     moved = 0;
     if (flags & 2) {
-        buttons = g_BattleButtonStatePressedOnce;
+        buttons = g_BattleButtonStatePressRepeat;
     } else {
-        buttons = g_BattleButtonStateReleased;
+        buttons = g_BattleButtonStateNewlyPressed;
     }
     if (buttons & 0x2000) {
         value += step;
@@ -400,7 +400,7 @@ void BattleHandleSelectionInputPad0(void) {
     s32 wasSame;
 
     if (g_BattleCurrentTextPadIndex == 0) {
-        if (g_C1ButtonStateReleased & 0x40) {
+        if (g_C1ButtonStateNewlyPressed & 0x40) {
             g_BattleSlotConfirmFlags &= -2;
             BattleFreeSlotEntry(0);
             BattlePlaySoundEffectById(0x22);
@@ -412,7 +412,7 @@ void BattleHandleSelectionInputPad0(void) {
             g_BattleCursorIndex0 = BattleStepOptionValue(g_BattleCursorIndex0, g_BattleEntryCount - 1, 3);
         } while (g_BattleCursorIndex0 == g_BattleCursorIndex1 && (g_BattleButtonState & 1) == 0 && !wasSame);
         if (g_BattleCurrentTextPadIndex == 0) {
-            if (g_C1ButtonStateReleased & 0x20) {
+            if (g_C1ButtonStateNewlyPressed & 0x20) {
                 g_BattleSlotConfirmFlags |= 1;
                 BattlePlaySoundEffectById(0x21);
                 BattleLoadSlotEntry(0, *g_BattleEntries[g_BattleCursorIndex0]);
@@ -424,7 +424,7 @@ void BattleHandleSelectionInputPad0(void) {
 void BattleHandleSelectionInputPad1(void) {
     s32 wasSame;
 
-    if (g_BattleButtonStateReleased & 0x40) {
+    if (g_BattleButtonStateNewlyPressed & 0x40) {
         if (g_BattleMode == 2) {
             g_BattleSlotConfirmFlags &= -3;
         } else {
@@ -439,7 +439,7 @@ void BattleHandleSelectionInputPad1(void) {
         do {
             g_BattleCursorIndex1 = BattleStepOptionValue(g_BattleCursorIndex1, g_BattleEntryCount - 1, 3);
         } while (g_BattleCursorIndex0 == g_BattleCursorIndex1 && (g_BattleButtonState & 1) == 0 && !wasSame);
-        if (g_BattleButtonStateReleased & 0x20) {
+        if (g_BattleButtonStateNewlyPressed & 0x20) {
             g_BattleSlotConfirmFlags |= 2;
             BattlePlaySoundEffectById(0x21);
             BattleLoadSlotEntry(1, *g_BattleEntries[g_BattleCursorIndex1]);

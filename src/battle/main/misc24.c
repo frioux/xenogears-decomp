@@ -9,16 +9,16 @@
 #include "battle/scene.h"
 
 extern BattleActor *g_BattleActors[];
-extern Temp8 *g_BattleSoundBankMain;
-extern Temp8 *g_BattleSoundBankSecondary;
+extern LibGearTextureAnimation *g_BattleSoundBankMain;
+extern LibGearTextureAnimation *g_BattleSoundBankSecondary;
 extern u16 g_BattleCurrentActorSlot;
-extern void BattleStartOrQueueActorAction(BattleActor *pActor, BattleActor *pSource, void *pPool, s32 command);
+extern void BattleStartOrQueueAnimation(BattleActor *pActor, BattleActor *pSource, void *pPool, s32 command);
 extern void BattleRunActorScript(BattleActor *pActor, void *pPool, s32 result, s32 frames, s32 steps);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern s32 BattleUpdateJointObjects(u8 *pPool, BattleSprite *pSprites, u32 blockTag, s32 scale);
 extern void BattleRunActorStepScript(BattleActor *pActor, u8 *pPool, u8 *quadIndex);
-extern BattleBlock *BattleAllocBlock(void *pPool);
-extern s32 BattleFreeBlock(void *pPool, BattleBlock *pBlock);
+extern BattleBlock *BattleAllocJointObject(void *pPool);
+extern s32 BattleFreeJointObject(void *pPool, BattleBlock *pBlock);
 
 // One 0x48-byte row of the battle command queue at g_BattleActorCommandIds. A row whose
 // command byte still reads 0xF7 has not been dispatched yet; 0xFF ends the
@@ -34,7 +34,7 @@ typedef struct {
 extern BattleCommandRow g_BattleActorCommandIds[];
 
 // A queued move command: a step count at +0x2, a point count at +0x12 and the
-// point list at the offset in +0x14, which BattleSetupActorStepScript hands to
+// point list at the offset in +0x14, which BattlePlayAnimationScript hands to
 // the actor. 0x18 is a lower bound on its size; only the fields read here are typed.
 typedef struct {
     /* 0x00 */ u16 unk0;
@@ -53,7 +53,7 @@ typedef struct {
     /* 0x4 */ s32 *pTailTable;
 } BattleActorBuffer; // Size: 0x8
 
-// One 0x70-byte entry of the per-actor entry array BattleAllocActorTrails
+// One 0x70-byte entry of the per-actor entry array BattleAllocateTrails
 // allocates; only the sprite index and the word at +8 are initialised here.
 typedef struct {
     /* 0x00 */ s16 spriteIndex; // negative = the entry is idle
@@ -82,7 +82,7 @@ u8 BattleClampScaledByte(s16 factor, s16 value, s32 base) {
     }
     return result;
 }
-void BattleSetCurrentActorAndQueueCommand(u8 *pSource, u16 slot, u16 mask, void *command) {
+void BattleSetActorAnimationFrom(u8 *pSource, u16 slot, u16 mask, void *command) {
     BattleActor *pActor;
 
     pActor = g_BattleActors[slot];
@@ -91,7 +91,7 @@ void BattleSetCurrentActorAndQueueCommand(u8 *pSource, u16 slot, u16 mask, void 
     pActor->isCountdownPending = 0;
     if (g_BattleActors[slot] != 0) {
         if (!(slot == BattleFindFirstActorInMask())) {
-            BattleStartOrQueueActorAction(g_BattleActors[slot], (BattleActor *)pSource, g_BattleBlockPool, command);
+            BattleStartOrQueueAnimation(g_BattleActors[slot], (BattleActor *)pSource, g_BattleBlockPool, command);
         }
     }
 }
@@ -125,7 +125,7 @@ s32 BattleGetActorRadius(s32 slot) {
     }
     return radius;
 }
-void BattleAllocActorTrails(BattleActor *pActor) {
+void BattleAllocateTrails(BattleActor *pActor) {
     BattleTrail *pTrails;
     s32 i;
 
@@ -184,8 +184,8 @@ s16 (*BattleGetInterpolationFunc(s32 interpolation))(s16 angle, s16 divisor, s16
 }
 
 // Resets an actor's script state and points it at its action tables.
-// (lib_gear func_801E3534 is the twin).
-void BattleInitActorScript(BattleActor *pActor, s32 pPool, s32 actionTable, s32 actionTableLow) {
+// (lib_gear LibGearResetModelScriptState is the twin).
+void BattleResetActorScriptState(BattleActor *pActor, s32 pPool, s32 actionTable, s32 actionTableLow) {
     pActor->pScriptTable = actionTable;
     pActor->pBuffer = 0;
     pActor->pScript = 0;
@@ -225,7 +225,7 @@ void BattleInitActorScript(BattleActor *pActor, s32 pPool, s32 actionTable, s32 
 // queue is empty, seeds the actor's current command from the source actor's
 // command tables. The two per-command byte queues sit at 0x2A (command) and
 // 0x2E (argument); 0x2B counts the entries already queued.
-void BattleStartOrQueueActorAction(BattleActor *pActor, BattleActor *pSource, void *pPool, s32 command) {
+void BattleStartOrQueueAnimation(BattleActor *pActor, BattleActor *pSource, void *pPool, s32 command) {
     s32 *pGroupTable;
     u16 mask;
 
@@ -266,9 +266,9 @@ s32 BattleStepActorAnimation(BattleActor *pActor, u8 *pPool, s32 frames, u8 *qua
         if (pActor->doUpdate != 0) {
             BattleSnapActorToGround(pActor);
             if (pActor->useScaledMatrices != 0) {
-                BattleUpdateScaledSpriteTransforms(pActor->pSprites, pActor->scale);
+                BattleComputeScaledJointMatrices(pActor->pSprites, pActor->scale);
             } else {
-                BattleUpdateSpriteTransforms(pActor->pSprites, pActor->scale);
+                BattleComputeJointMatrices(pActor->pSprites, pActor->scale);
             }
             for (i = 0; i < frames; i++) {
                 result |= BattleUpdateJointObjects(pPool, pActor->pSprites, pActor->blockTag, pActor->scale);
@@ -380,43 +380,43 @@ extern SVECTOR g_BattleCameraLookAt;
 extern u8 g_BattleStageLoadQueued;
 extern u8 g_FlagTimerWorkListAdds;
 extern s32 g_NumFlaggedTimerWorkListEntries;
-extern void BattleSetPartTransform(BattleActor *pActor, BattleSprite *pSprite, char flags, s16 x, s16 y, s16 z);
-extern s32 BattleApplySpriteAnimFrame(BattleSprite *pSprites, BattleAnimation *pFrame);
+extern void BattleSetJointTransform(BattleActor *pActor, BattleSprite *pSprite, char flags, s16 x, s16 y, s16 z);
+extern s32 BattleApplyKeyframeFrame(BattleSprite *pSprites, BattleAnimation *pFrame);
 extern s32 BattleFindGroundTriangle(SVECTOR *pPoint, s32 hint, s32 depth);
 extern void BattleFreeActorBuffer(BattleActor *pActor);
-extern void BattleFreeAllSpriteBlocks(void *pPool, BattleSprite *pSprites);
-extern void BattleFreeJointTweens(void *pPool, BattleSprite *pSprites, s32 index, u32 flags);
-extern void BattleFreeSpriteBlocksByTag(void *pPool, BattleSprite *pSprites, u8 tag);
+extern void BattleReleaseSkeletonObjects(void *pPool, BattleSprite *pSprites);
+extern void BattleReleaseJointObjects(void *pPool, BattleSprite *pSprites, s32 index, u32 flags);
+extern void BattleReleaseSkeletonObjectsByType(void *pPool, BattleSprite *pSprites, u8 tag);
 extern BattleAnimation *BattleGetActorActionEntry(BattleActor *pActor, u32 id, s32 *pOut);
-extern void BattleModelQueueTransformCommand(BattleActor *pActor, void *pPool, BattleSprite *pSprite, u8 flags,
+extern void BattleQueueJointTransformCommand(BattleActor *pActor, void *pPool, BattleSprite *pSprite, u8 flags,
                                              u8 command, u8 tag, u8 blockFlags, s16 x, s16 y, s16 z, s16 dx, s16 dy, s16 dz,
                                              s16 duration);
 extern void BattleReleaseCameraTweens(void *pPool);
 extern s32 BattleResolveTargetSlot(BattleActor *pActor, u32 id, s16 *pMask);
 extern void BattleSetCameraTween(void *pPool, s32 index, s32 opcode, s32 tag, s16 x, s16 y, s16 z, s16 dx, s16 dy,
                                       s16 dz, s16 duration);
-extern void BattleSetPartVisibility(BattleActor *pActor, BattleSprite *pSprite, s32 flags);
-extern s32 BattleSetupSpriteKeyframeObjects(void *pPool, BattleSprite *pSprites, BattleAnimation *pFrame, u32 flags,
+extern void BattleSetJointVisibility(BattleActor *pActor, BattleSprite *pSprite, s32 flags);
+extern s32 BattleSetupKeyframeObjects(void *pPool, BattleSprite *pSprites, BattleAnimation *pFrame, u32 flags,
                                             s32 tag);
-extern s32 BattleQueueSpriteKeyframeTweens(void *pPool, BattleSprite *pSprites, BattleAnimation *pFrame, u32 frames, u32 absolute,
+extern s32 BattleSetupPoseTween(void *pPool, BattleSprite *pSprites, BattleAnimation *pFrame, u32 frames, u32 absolute,
                          u32 blockFlags, s32 tagArg);
-extern s32 BattleSetupSpriteKeyframeObjectsKeepPose(void *pPool, BattleSprite *pSprites, BattleAnimation *pFrame, u32 flags, s32 tag);
+extern s32 BattleSetupKeyframeObjectsKeepPose(void *pPool, BattleSprite *pSprites, BattleAnimation *pFrame, u32 flags, s32 tag);
 extern int abs(int value);
 extern int rand(void);
-extern void BattleFreeTextureAnimation(Temp8 *pTexture);
-extern void BattleInitializeTextureAnimation(Temp8 *pTexture, Temp8 *pTarget, u16 mode, u32 effects, MATRIX *pRows, s16 x0, s16 y0,
+extern void BattleFreeTextureAnimation(LibGearTextureAnimation *pTexture);
+extern void BattleInitializeTextureAnimation(LibGearTextureAnimation *pTexture, LibGearTextureAnimation *pTarget, u16 mode, u32 effects, MATRIX *pRows, s16 x0, s16 y0,
                           s16 color0, s16 x1, s16 y1, s16 color1, s16 x, s16 y, u32 width, u32 height,
                           s16 angleStep, s16 divisor, s16 offset, s16 (*pInterpolate)(s16, s16, s16));
 void BattleUpdateActorFollowTarget(BattleActor *pActor);
-void BattleQueueSpriteRotationTween(u8 *pPool, BattleSprite *pSprite, s32 duration, s32 x, s32 y, s32 z);
-void BattleQueueSpriteHomingTween(u8 *pPool, BattleSprite *pSprite, s32 mode, s32 turnRate, s32 turnGain, s32 duration,
+void BattleSetJointRotation(u8 *pPool, BattleSprite *pSprite, s32 duration, s32 x, s32 y, s32 z);
+void BattleTurnJointToPoint(u8 *pPool, BattleSprite *pSprite, s32 mode, s32 turnRate, s32 turnGain, s32 duration,
                                      s32 targetX, s32 targetY, s32 targetZ);
-void BattleSetupActorStepScript(BattleActor *pActor, BattleAnimation *pCommand, s32 useStepCount);
+void BattlePlayAnimationScript(BattleActor *pActor, BattleAnimation *pCommand, s32 useStepCount);
 s32 BattleGetSoundBankId(BattleActor *pActor, s32 bank);
 void BattleStopActorStepScript(BattleActor *pActor);
 s32 BattleGetActorTargetDistance(BattleActor *pActor);
-void BattleTransferPartSubtree(void *pPool, s32 index, BattleSprite *pSprites, BattleSprite *pOther);
-void BattleReturnVisibleParts(BattleSprite *pParts, BattleSprite *pOther);
+void BattleTransferJointSubtree(void *pPool, s32 index, BattleSprite *pSprites, BattleSprite *pOther);
+void BattleTransferJointRenderFlags(BattleSprite *pParts, BattleSprite *pOther);
 
 // The actor script interpreter: runs pActor's bytecode until an opcode waits or ends it.
 // low, high, low2, high2 and even opcode are shared by many cases on purpose: gcc's global
@@ -582,7 +582,7 @@ resume:
                         ResolveArchiveEntryPointers(pFile);
                         pActor->pSoundBank2 = (u8 *)pFile;
                         if (pFile->entries[5] != pFile->entries[4]) {
-                            func_8002DDE4(pFile->entries[4], 1, 0x380, 0x100, 1, 0, 0x1D0);
+                            ModelLoadImageList(pFile->entries[4], 1, 0x380, 0x100, 1, 0, 0x1D0);
                         }
                         if (((BattleActorFile *)pActor->pSoundBank2)->entries[2] !=
                                 ((BattleActorFile *)pActor->pSoundBank2)->entries[1] &&
@@ -630,21 +630,21 @@ resume:
             ArchiveStopTransfer(0);
             break;
         case 0x08:
-            BattleFreeAllSpriteBlocks(pPool, pActor->pSprites);
+            BattleReleaseSkeletonObjects(pPool, pActor->pSprites);
             BattleStopActorStepScript(pActor);
             break;
         case 0x09:
-            BattleFreeSpriteBlocksByTag(pPool, pActor->pSprites, arg);
+            BattleReleaseSkeletonObjectsByType(pPool, pActor->pSprites, arg);
             break;
         case 0x0A:
-            BattleFreeJointTweens(pPool, pActor->pSprites, arg, 7);
+            BattleReleaseJointObjects(pPool, pActor->pSprites, arg, 7);
             break;
         case 0x0B: {
             BattleSprite *pSprite = pActor->pSprites;
             s32 count;
             s32 n;
 
-            BattleFreeAllSpriteBlocks(pPool, pSprite);
+            BattleReleaseSkeletonObjects(pPool, pSprite);
             count = pSprite->count - 1;
             for (n = 0; n < count; n++) {
                 pSprite++;
@@ -674,10 +674,10 @@ resume:
             pActor->posStep[2] = 0;
             break;
         case 0x0D:
-            BattleFreeJointTweens(pPool, pActor->pSprites, arg, 1);
+            BattleReleaseJointObjects(pPool, pActor->pSprites, arg, 1);
             break;
         case 0x0E:
-            BattleFreeJointTweens(pPool, pActor->pSprites, arg, 2);
+            BattleReleaseJointObjects(pPool, pActor->pSprites, arg, 2);
             break;
         case 0x0F:
             BattleFollowSlotsWithCamera();
@@ -687,7 +687,7 @@ resume:
         case 0x10: {
             BattleAnimation *pEntry = BattleGetActorActionEntry(pActor, arg, &i);
 
-            BattleApplySpriteAnimFrame(pActor->pSprites, pEntry);
+            BattleApplyKeyframeFrame(pActor->pSprites, pEntry);
             break;
         }
         case 0x11:
@@ -697,10 +697,10 @@ resume:
                 u8 flags = param >> 8;
 
                 low = (u8)param;
-                BattleSetupSpriteKeyframeObjectsKeepPose(pPool, pActor->pSprites, pEntry, flags, low);
+                BattleSetupKeyframeObjectsKeepPose(pPool, pActor->pSprites, pEntry, flags, low);
                 result = -1;
                 pActor->moveDistance = abs(pEntry->distance * (pActor->scale * pActor->pSprites->scale.vz >> 12) >> 12);
-                BattleSetupActorStepScript(pActor, pEntry, flags);
+                BattlePlayAnimationScript(pActor, pEntry, flags);
             }
             break;
         case 0x12:
@@ -709,7 +709,7 @@ resume:
             if (i == 0) {
                 low = (u8)param;
                 high = param >> 8;
-                BattleSetupSpriteKeyframeObjects(pPool, pActor->pSprites, pEntry, high, low);
+                BattleSetupKeyframeObjects(pPool, pActor->pSprites, pEntry, high, low);
                 result = -1;
                 pActor->moveDistance = abs(pEntry->distance * (pActor->scale * pActor->pSprites->scale.vz >> 12) >> 12);
             }
@@ -721,7 +721,7 @@ resume:
             param = *pScript++;
             low2 = (u8)param;
             high2 = param >> 8;
-            BattleQueueSpriteKeyframeTweens(pPool, pActor->pSprites, BattleGetActorActionEntry(pActor, low, &i), high2, arg, low2, high);
+            BattleSetupPoseTween(pPool, pActor->pSprites, BattleGetActorActionEntry(pActor, low, &i), high2, arg, low2, high);
             result = -1;
             BattleStopActorStepScript(pActor);
             break;
@@ -740,9 +740,9 @@ resume:
             for (i = 0; i < 13; i++) {
                 if ((param >> i) & 1) {
                     if (sourceId == 0xFF) {
-                        BattleStartOrQueueActorAction(g_BattleActors[i], g_BattleActors[i], pPool, high);
+                        BattleStartOrQueueAnimation(g_BattleActors[i], g_BattleActors[i], pPool, high);
                     } else {
-                        BattleStartOrQueueActorAction(g_BattleActors[i], g_BattleActors[high2], pPool, high);
+                        BattleStartOrQueueAnimation(g_BattleActors[i], g_BattleActors[high2], pPool, high);
                     }
                 }
             }
@@ -780,7 +780,7 @@ resume:
             pNew->actorSlot = i;
             pNew->numCloths = 0;
             pNew->numTextures = 0;
-            BattleAllocActorTrails(pNew);
+            BattleAllocateTrails(pNew);
             pNewSprites = HeapAlloc(pActor->pSprites->count * sizeof(BattleSprite), 1);
             pNew->pSprites = pNewSprites;
             for (i = 0; i < pActor->pSprites->count; i++) {
@@ -793,17 +793,17 @@ resume:
                 pNewSprites[i].pRotTween = NULL;
                 pNewSprites[i].pPosTween = NULL;
             }
-            BattleTransferPartSubtree(pPool, param, pActor->pSprites, pNewSprites);
+            BattleTransferJointSubtree(pPool, param, pActor->pSprites, pNewSprites);
             if (arg != 0xFF) {
-                BattleStartOrQueueActorAction(pNew, pNew, pPool, arg);
+                BattleStartOrQueueAnimation(pNew, pNew, pPool, arg);
             }
             break;
         }
         case 0x16:
-            BattleReturnVisibleParts(pActor->pSprites, g_BattleActors[pActor->linkedActorSlot]->pSprites);
+            BattleTransferJointRenderFlags(pActor->pSprites, g_BattleActors[pActor->linkedActorSlot]->pSprites);
             BattleFreeActor(pActor->actorSlot);
             if (arg != 0xFF) {
-                BattleStartOrQueueActorAction(g_BattleActors[pActor->linkedActorSlot],
+                BattleStartOrQueueAnimation(g_BattleActors[pActor->linkedActorSlot],
                                               g_BattleActors[pActor->linkedActorSlot], pPool, arg);
             }
             return;
@@ -813,7 +813,7 @@ resume:
         case 0x18: {
             BattleAnimation *pEntry = BattleGetActorActionEntry(pActor, arg, &i);
 
-            BattleSetupActorStepScript(pActor, pEntry, *pScript++);
+            BattlePlayAnimationScript(pActor, pEntry, *pScript++);
             break;
         }
         case 0x19:
@@ -846,7 +846,7 @@ resume:
         }
         case 0x1B:
             if (arg < pActor->numTextures) {
-                Temp8 *pSource;
+                LibGearTextureAnimation *pSource;
                 MATRIX *pRows;
                 s16 (*pInterpolate)(s16, s16, s16);
                 s16 x0;
@@ -916,7 +916,7 @@ resume:
             low = (u8)param;
             high = param >> 8;
             param = *pScript++;
-            BattleModelQueueTransformCommand(pActor, pPool, &pActor->pSprites[arg], low, high, (u8)param, param >> 8,
+            BattleQueueJointTransformCommand(pActor, pPool, &pActor->pSprites[arg], low, high, (u8)param, param >> 8,
                                              *pScript++, *pScript++, *pScript++, *pScript++, *pScript++, *pScript++,
                                              *pScript++);
             result = -1;
@@ -992,7 +992,7 @@ resume:
             }
             break;
         case 0x23:
-            BattleSetPartVisibility(pActor, &pActor->pSprites[*pScript++], arg);
+            BattleSetJointVisibility(pActor, &pActor->pSprites[*pScript++], arg);
             break;
         case 0x24:
             if (pActor != NULL) {
@@ -1051,11 +1051,11 @@ resume:
                         delta.vy = g_BattleActors[i]->pSprites->pos[1] - pJoint->globalTransform.t[1];
                         delta.vz = g_BattleActors[i]->pSprites->pos[2] - pJoint->globalTransform.t[2];
                         g_BattleActors[i]->attachOffsetX =
-                            BattleComputeLocalAxisCoordinate((s32 *)&delta, &axisY, &axisZ, pActor->scale);
+                            BattleProjectOntoAxis((s32 *)&delta, &axisY, &axisZ, pActor->scale);
                         g_BattleActors[i]->attachOffsetY =
-                            BattleComputeLocalAxisCoordinate((s32 *)&delta, &axisZ, &axisX, pActor->scale);
+                            BattleProjectOntoAxis((s32 *)&delta, &axisZ, &axisX, pActor->scale);
                         g_BattleActors[i]->attachOffsetZ =
-                            BattleComputeLocalAxisCoordinate((s32 *)&delta, &axisX, &axisY, pActor->scale);
+                            BattleProjectOntoAxis((s32 *)&delta, &axisX, &axisY, pActor->scale);
                     } else {
                         g_BattleActors[i]->attachOffsetX = x;
                         g_BattleActors[i]->attachOffsetY = y;
@@ -1075,9 +1075,9 @@ resume:
             break;
         case 0x27:
             if (pActor->useScaledMatrices != 0) {
-                BattleUpdateScaledSpriteTransforms(pActor->pSprites, pActor->scale);
+                BattleComputeScaledJointMatrices(pActor->pSprites, pActor->scale);
             } else {
-                BattleUpdateSpriteTransforms(pActor->pSprites, pActor->scale);
+                BattleComputeJointMatrices(pActor->pSprites, pActor->scale);
             }
             break;
         case 0x28:
@@ -1224,14 +1224,14 @@ resume:
             param = *pScript++;
             low = (u8)param;
             high = param >> 8;
-            BattleQueueSpriteHomingTween(pPool, pActor->pSprites, 0, arg, low, high, pActor->targetX,
+            BattleTurnJointToPoint(pPool, pActor->pSprites, 0, arg, low, high, pActor->targetX,
                                             pActor->targetY, pActor->targetZ);
             break;
         case 0x39:
             param = *pScript++;
             low = (u8)param;
             high = param >> 8;
-            BattleQueueSpriteHomingTween(pPool, pActor->pSprites, 1, arg, low, high, pActor->targetX,
+            BattleTurnJointToPoint(pPool, pActor->pSprites, 1, arg, low, high, pActor->targetX,
                                             pActor->targetY, pActor->targetZ);
             break;
         case 0x3A:
@@ -1303,7 +1303,7 @@ resume:
             s16 y = *pScript++;
             s16 z = *pScript++;
 
-            BattleQueueSpriteRotationTween(pPool, pActor->pSprites, arg, x, y, z);
+            BattleSetJointRotation(pPool, pActor->pSprites, arg, x, y, z);
             result = -1;
             break;
         }
@@ -1312,7 +1312,7 @@ resume:
             s16 y = pActor->pSprites->rot[1] + *pScript++;
             s16 z = pActor->pSprites->rot[2] + *pScript++;
 
-            BattleQueueSpriteRotationTween(pPool, pActor->pSprites, arg, x, y, z);
+            BattleSetJointRotation(pPool, pActor->pSprites, arg, x, y, z);
             result = -1;
             break;
         }
@@ -1334,7 +1334,7 @@ resume:
             yaw = ratan2(-dx, -dz);
             roll = 0;
             if (dx != 0 || dy != 0 || dz != 0) {
-                BattleQueueSpriteRotationTween(pPool, pActor->pSprites, arg, pitch, yaw, roll);
+                BattleSetJointRotation(pPool, pActor->pSprites, arg, pitch, yaw, roll);
                 result = -1;
             }
             break;
@@ -1497,7 +1497,7 @@ resume:
                     pActor->commandCount = 0;
                     if (param >= 2) {
                         for (i = 1; i < param; i++) {
-                            BattleStartOrQueueActorAction(pActor, g_BattleActors[pActor->commands[i + 1]], pPool,
+                            BattleStartOrQueueAnimation(pActor, g_BattleActors[pActor->commands[i + 1]], pPool,
                                                           pActor->commandArgs[i + 1]);
                         }
                         return;
@@ -1537,7 +1537,7 @@ resume:
             }
             break;
         case 0x62:
-            BattleSetPartTransform(pActor, &pActor->pSprites[*pScript++], arg, *pScript++, *pScript++, *pScript++);
+            BattleSetJointTransform(pActor, &pActor->pSprites[*pScript++], arg, *pScript++, *pScript++, *pScript++);
             break;
         case 0x63:
             param = *pScript++;
@@ -1794,7 +1794,7 @@ resume:
         BattleRequestGearCommandRow();
     }
 }
-void BattleQueueSpriteRotationTween(u8 *pPool, BattleSprite *pSprite, s32 duration, s32 x, s32 y, s32 z) {
+void BattleSetJointRotation(u8 *pPool, BattleSprite *pSprite, s32 duration, s32 x, s32 y, s32 z) {
     BattleBlock *pBlock;
 
     if (duration < 2) {
@@ -1805,7 +1805,7 @@ void BattleQueueSpriteRotationTween(u8 *pPool, BattleSprite *pSprite, s32 durati
     } else if (pSprite->rot[0] != x || pSprite->rot[1] != y ||
                pSprite->rot[2] != z) {
         if (pSprite->pRotTween == NULL) {
-            pBlock = BattleAllocBlock(pPool);
+            pBlock = BattleAllocJointObject(pPool);
         } else {
             pBlock = pSprite->pRotTween;
         }
@@ -1838,7 +1838,7 @@ void BattleQueueSpriteRotationTween(u8 *pPool, BattleSprite *pSprite, s32 durati
         }
     }
 }
-void BattleQueueSpriteHomingTween(u8 *pPool, BattleSprite *pSprite, s32 mode, s32 turnRate, s32 turnGain,
+void BattleTurnJointToPoint(u8 *pPool, BattleSprite *pSprite, s32 mode, s32 turnRate, s32 turnGain,
                                      s32 duration, s32 targetX, s32 targetY, s32 targetZ) {
     BattleBlock *pBlock;
     s32 dx;
@@ -1846,7 +1846,7 @@ void BattleQueueSpriteHomingTween(u8 *pPool, BattleSprite *pSprite, s32 mode, s3
     s32 dz;
 
     if (pSprite->pRotTween == NULL) {
-        pBlock = BattleAllocBlock(pPool);
+        pBlock = BattleAllocJointObject(pPool);
     } else {
         pBlock = pSprite->pRotTween;
     }
@@ -1869,7 +1869,7 @@ void BattleQueueSpriteHomingTween(u8 *pPool, BattleSprite *pSprite, s32 mode, s3
         pSprite->pRotTween = pBlock;
     }
 }
-void BattleSetupActorStepScript(BattleActor *pActor, BattleAnimation *pCommand, s32 useStepCount) {
+void BattlePlayAnimationScript(BattleActor *pActor, BattleAnimation *pCommand, s32 useStepCount) {
     if (pCommand->numCommands != 0) {
         pActor->frame = 0;
         if (useStepCount != 0) {
@@ -1886,24 +1886,24 @@ void BattleSetupActorStepScript(BattleActor *pActor, BattleAnimation *pCommand, 
     }
 }
 s32 BattleGetSoundBankId(BattleActor *pActor, s32 bank) {
-    Temp8 *pBank;
+    LibGearTextureAnimation *pBank;
 
     if (bank == 0) {
         return g_BattleSoundBankMain->angle << 16;
     }
     if (bank == 1) {
-        pBank = ((Temp8 *)pActor->pSoundBank1)->pStartPixels;
+        pBank = ((LibGearTextureAnimation *)pActor->pSoundBank1)->pStartPixels;
         return pBank->angle << 16;
     }
     if (bank == 2) {
-        pBank = ((Temp8 *)pActor->pSoundBank2)->pStartPixels;
+        pBank = ((LibGearTextureAnimation *)pActor->pSoundBank2)->pStartPixels;
         return pBank->angle << 16;
     }
     if (bank == 3) {
         return g_BattleSoundBankSecondary->angle << 16;
     }
 }
-// The commands of an actor's step script, the list BattleSetupActorStepScript installs and
+// The commands of an actor's step script, the list BattlePlayAnimationScript installs and
 // BattleRunActorStepScript runs. Every one opens with the step it belongs to and its opcode; the opcode
 // decides the length.
 typedef struct {
@@ -1949,7 +1949,7 @@ typedef struct {
     /* 0x10 */ u16 strength;
 } BattleStepLightCommand; // Size: 0x12
 
-// Opcodes 3 and 4: start a sprite trail (BattleSetupSpriteTrail).
+// Opcodes 3 and 4: start a sprite trail (BattleInitializeTrail).
 typedef struct {
     /* 0x00 */ s16 frame;
     /* 0x02 */ u8 opcode;
@@ -2045,10 +2045,10 @@ typedef struct {
 extern BattleSlotFiles g_BattleSlotFileCount[];
 extern BattleLight g_BattleLights[];
 extern SpriteAnimPackage g_SpriteAnimPackageDirs5;
-extern void BattleCreateModelPartTask(void *pAnimFile, s32 animIndex, void *pOffset, s16 direction, s16 scale,
+extern void BattleCreateJointTask(void *pAnimFile, s32 animIndex, void *pOffset, s16 direction, s16 scale,
                                       BattleStepAnimCommand *pInfo, BattleActor *pModel);
 extern void BattleStopSpriteTrail(); // called without a prototype
-extern s32 BattleSetupSpriteTrail(BattleTrail *pEntry, void *pPool, s16 spriteIndex, s32 project3D, s16 count,
+extern s32 BattleInitializeTrail(BattleTrail *pEntry, void *pPool, s16 spriteIndex, s32 project3D, s16 count,
                                     u16 divisor, u8 a, u8 b, u8 c, u8 d, u8 e, u8 f, s16 x0, s16 y0, s16 z0,
                                     s16 x1, s16 y1, s16 z1, u16 semiTrans);
 extern void SoundPlaySoundEffectOnFreePair(s32 sound);
@@ -2145,7 +2145,7 @@ void BattleRunActorStepScript(BattleActor *pActor, u8 *pPool, u8 *quadIndex) {
                     pPackage = &g_SpriteAnimPackageDirs6;
                 }
                 if (BattleIsActorResultAllowed(BattleFindFirstActorInMask(), pAnim->targetFlags) != 0) {
-                    BattleCreateModelPartTask(pPackage, animIndex, &vec, direction, scale, pAnim, pActor);
+                    BattleCreateJointTask(pPackage, animIndex, &vec, direction, scale, pAnim, pActor);
                 }
             }
             pActor->pScriptCursor += sizeof(BattleStepAnimCommand);
@@ -2183,7 +2183,7 @@ void BattleRunActorStepScript(BattleActor *pActor, u8 *pPool, u8 *quadIndex) {
             BattleStopSpriteTrail(&((BattleTrail *)pActor->pTrails)[pCommand->trail.index], quadIndex);
             if (pCommand->trail.enable != 0) {
                 if (pCommand->trail.index < pActor->numTrails) {
-                    BattleSetupSpriteTrail(&((BattleTrail *)pActor->pTrails)[pCommand->trail.index],
+                    BattleInitializeTrail(&((BattleTrail *)pActor->pTrails)[pCommand->trail.index],
                                              g_BattleTrailQuadPool, pCommand->trail.spriteIndex, pCommand->trail.opcode - 3,
                                              pCommand->trail.count, pCommand->trail.lifetime, pCommand->trail.startColor[0],
                                              pCommand->trail.startColor[1], pCommand->trail.startColor[2], pCommand->trail.endColor[0],
@@ -2207,7 +2207,7 @@ void BattleRunActorStepScript(BattleActor *pActor, u8 *pPool, u8 *quadIndex) {
                 soundOffset = 0;
                 if (pSound->stageMode == 1 && g_BattleStageData->soundMode != 0) {
                     SoundPlaySoundEffectOnFreePair(
-                        (((Temp8 *)((Temp8 *)pActor->pSoundBank1)->pStartPixels)->angle << 16) |
+                        (((LibGearTextureAnimation *)((LibGearTextureAnimation *)pActor->pSoundBank1)->pStartPixels)->angle << 16) |
                         (g_BattleStageData->soundMode + 10));
                 }
                 bankId = BattleGetSoundBankId(pActor, pSound->bank);
@@ -2278,7 +2278,7 @@ void BattleRunActorStepScript(BattleActor *pActor, u8 *pPool, u8 *quadIndex) {
                     }
                     if (g_BattleActors[i] != NULL && action > 0) {
                         if (useActorTable != 0) {
-                            BattleSetCurrentActorAndQueueCommand((u8 *)pActor, i, 1 << savedSlot, (void *)action);
+                            BattleSetActorAnimationFrom((u8 *)pActor, i, 1 << savedSlot, (void *)action);
                         } else {
                             BattleQueueActorCommandPreservingSelection(i, 1 << savedSlot, action);
                         }
@@ -2291,7 +2291,7 @@ void BattleRunActorStepScript(BattleActor *pActor, u8 *pPool, u8 *quadIndex) {
             break;
         }
         case 9: {
-            Temp8 *pSource;
+            LibGearTextureAnimation *pSource;
             MATRIX *pRows;
             s16 (*pInterpolate)(s16, s16, s16);
             s16 x0;
@@ -2427,7 +2427,7 @@ void BattleUpdateActorFollowTarget(BattleActor *pActor) {
         pActor->targetZ = g_BattleSlotPositions[slot].z;
     }
 }
-void BattleTransferPartSubtree(void *pPool, s32 index, BattleSprite *pSprites, BattleSprite *pOther) {
+void BattleTransferJointSubtree(void *pPool, s32 index, BattleSprite *pSprites, BattleSprite *pOther) {
     BattleSprite* pChild;
     s32 numChildren;
     s32 i;
@@ -2436,20 +2436,20 @@ void BattleTransferPartSubtree(void *pPool, s32 index, BattleSprite *pSprites, B
     numChildren = pSprites->count;
     pSprites[index].isVisible = 0;
     pOther[index].isVisible = 1;
-    BattleFreeBlock(pPool, pSprites[index].pRotTween);
+    BattleFreeJointObject(pPool, pSprites[index].pRotTween);
     pSprites[index].pRotTween = NULL;
-    BattleFreeBlock(pPool, pSprites[index].pPosTween);
+    BattleFreeJointObject(pPool, pSprites[index].pPosTween);
     pSprites[index].pPosTween = NULL;
-    BattleFreeBlock(pPool, pSprites[index].pScaleTween);
+    BattleFreeJointObject(pPool, pSprites[index].pScaleTween);
     pSprites[index].pScaleTween = NULL;
     for (i = 1; i < numChildren; i++) {
         pChild++;
         if (pChild->pParent == &pSprites[index]) {
-            BattleTransferPartSubtree(pPool, pChild->count, pSprites, pOther);
+            BattleTransferJointSubtree(pPool, pChild->count, pSprites, pOther);
         }
     }
 }
-void BattleReturnVisibleParts(BattleSprite *pParts, BattleSprite *pOther) {
+void BattleTransferJointRenderFlags(BattleSprite *pParts, BattleSprite *pOther) {
     s32 count;
     s32 i;
     u8 *pVisible;

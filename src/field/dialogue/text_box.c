@@ -51,7 +51,7 @@ void FieldScriptVMHandlerWaitForTextBoxClose(void) {
     g_FieldScriptVMStopFlag = 1;
 }
 
-extern int SystemStringGetUnk6B(FieldTextBoxString* pString);
+extern int SystemStringGetStopCode(FieldTextBoxString* pString);
 extern void SystemStringSetColor(FieldTextBoxString* pString, u8 red, u8 green, u8 blue);
 
 #define TEXT_BOX_STRING(index) (&g_FieldTextBoxes[index].string)
@@ -64,7 +64,7 @@ void FieldScriptVMHandlerSetTextBoxChoiceLines(void) {
     if (FieldTextBoxFindCurrentActorTextBox(&index) == 0) {
         g_FieldScriptMaxInstructionCount += 8;
 
-        if (SystemStringGetUnk6B(TEXT_BOX_STRING(index)) == 1 ||
+        if (SystemStringGetStopCode(TEXT_BOX_STRING(index)) == 1 ||
             (TEXT_BOX_STRING(index)->unk84 != 0 && TEXT_BOX_STRING(index)->unk6C != 0)) {
             g_FieldTextBoxes[index].cursor.visibility = 0;
             g_FieldScriptVMCurActor->dialogCursorPosition = FIELD_DIALOG_CURSOR_NONE;

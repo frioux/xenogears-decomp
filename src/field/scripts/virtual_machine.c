@@ -15,7 +15,7 @@
 #include "field/camera.h"
 #include "field/text_box.h"
 
-extern void func_800379C8(char*, ...);
+extern void FontPrintfThunk(char*, ...);
 extern char g_FieldScriptVMStackErrorFormat[]; // "STACKERR ACT=%d\n"
 
 // Script variable addresses this file writes, named for what the stored value is
@@ -59,7 +59,7 @@ void FieldScriptVMHandlerCallScript(void) {
 
     // Error
     if (g_FieldSystemMode == 0) {
-        func_800379C8(g_FieldScriptVMStackErrorFormat, g_FieldCurActorIndex);
+        FontPrintfThunk(g_FieldScriptVMStackErrorFormat, g_FieldCurActorIndex);
     }
     g_FieldScriptVMStopFlag = 1;
 }
@@ -75,7 +75,7 @@ void FieldScriptVMHandlerCallScriptShort(void) {
     
     // Error
     if (g_FieldSystemMode == 0) {
-        func_800379C8(g_FieldScriptVMStackErrorFormat, g_FieldCurActorIndex);
+        FontPrintfThunk(g_FieldScriptVMStackErrorFormat, g_FieldCurActorIndex);
     }
     g_FieldScriptVMStopFlag = 1;
 }
@@ -85,7 +85,7 @@ void FieldScriptVMHandlerReturn(void) {
     // Error, invalid stack value
     if (!g_FieldScriptVMCurActor->flags12C_0x6) {
         if (g_FieldSystemMode == 0) {
-            func_800379C8(g_FieldScriptVMStackErrorFormat, g_FieldCurActorIndex);
+            FontPrintfThunk(g_FieldScriptVMStackErrorFormat, g_FieldCurActorIndex);
         }
         g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0x12 = 0xFF;
         g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].scriptId = ACTOR_SCRIPT_SCRIPT_ID_NONE;
@@ -254,7 +254,7 @@ int FieldScriptVMRun(int maxInstructionCount) {
     for (nInstructionCount = 0; nInstructionCount < g_FieldScriptMaxInstructionCount; nInstructionCount++) {
         if (nInstructionCount > FIELD_SCRIPT_VM_INSTRUCTION_LIMIT) {
             if (g_FieldSystemMode == SYSTEM_PC_HARDDRIVE) {
-                func_800379C8("EVENTLOOP ERROR ACT=%d\n", g_FieldCurActorIndex); // Error printing
+                FontPrintfThunk("EVENTLOOP ERROR ACT=%d\n", g_FieldCurActorIndex); // Error printing
             }
             return;
         }
@@ -500,10 +500,10 @@ extern void FieldCreateActorSprite(int actorIndex, int spriteId, void* pAnimFile
                           int skipAnimTick);
 extern void SpriteAllocClutRect(SpriteData* pSpriteData, s32 count, u_int allocFlags);
 extern void* g_PartyDataBuffers[];
-extern s32 g_FieldPartyActorIndices[MAX_PARTY_MEMBERS];
+extern s32 g_FieldPartyGearActorIndices[MAX_PARTY_MEMBERS];
 
 #define SPRITE_CLUT(i) \
-    ((u_short*)((SpriteDataI3*)((SpriteData*)g_FieldActors[i].pSpriteData)->field_0x7C)->field_0x18)
+    ((u_short*)((SpriteDataI3*)((SpriteData*)g_FieldActors[i].pSpriteData)->pAnimState)->field_0x18)
 
 // Builds every actor's sprite from the source its script data selected, swaps the party's
 // riders onto their gear's sprites, then (on a fresh entry) runs each actor's script VM.
@@ -557,16 +557,16 @@ void FieldCreateActorSprites(void) {
                     if (g_pGameState->gearRide[i]) {
                         FieldActor* pActors = g_FieldActors;
                         pSwap = pActors[g_FieldPartyActorSlots[i]].pSpriteData;
-                        pSpriteData = pActors[g_FieldPartyActorIndices[i]].pSpriteData;
+                        pSpriteData = pActors[g_FieldPartyGearActorIndices[i]].pSpriteData;
                         pActors[g_FieldPartyActorSlots[i]].pSpriteData = pSpriteData;
-                        g_FieldActors[g_FieldPartyActorIndices[i]].pSpriteData = pSwap;
+                        g_FieldActors[g_FieldPartyGearActorIndices[i]].pSpriteData = pSwap;
 
-                        g_FieldActors[g_FieldPartyActorIndices[i]].pActorData->scriptFlags.flags |= 0x200;
-                        g_FieldActors[g_FieldPartyActorIndices[i]].pActorData->scriptFlags.flags &= ~0x500;
-                        g_FieldActors[g_FieldPartyActorIndices[i]].status |= ACTOR_STATUS_INVISIBLE;
+                        g_FieldActors[g_FieldPartyGearActorIndices[i]].pActorData->scriptFlags.flags |= 0x200;
+                        g_FieldActors[g_FieldPartyGearActorIndices[i]].pActorData->scriptFlags.flags &= ~0x500;
+                        g_FieldActors[g_FieldPartyGearActorIndices[i]].status |= ACTOR_STATUS_INVISIBLE;
                     } else {
-                        g_FieldActors[g_FieldPartyActorIndices[i]].pActorData->scriptFlags.flags |= 0x400;
-                        g_FieldActors[g_FieldPartyActorIndices[i]].pActorData->scriptFlags.flags &= ~0x300;
+                        g_FieldActors[g_FieldPartyGearActorIndices[i]].pActorData->scriptFlags.flags |= 0x400;
+                        g_FieldActors[g_FieldPartyGearActorIndices[i]].pActorData->scriptFlags.flags &= ~0x300;
                     }
                 }
             }
@@ -678,7 +678,7 @@ void FieldScriptSyncMemoryWithGameState(void) {
     }
 }
 
-extern u16 g_FieldP1ButtonsPressed;
+extern u16 g_FieldP1ButtonsHeld;
 extern char g_PlayTimeSeconds;
 extern char g_PlayTimeMinutes;
 extern char g_PlayTimeHours;
@@ -697,14 +697,14 @@ void FieldScriptUpdateMemoryEachFrame(void) {
         return;
     }
 
-    g_FieldScriptButtonsLatched |= g_FieldP1ButtonsPressed;
+    g_FieldScriptButtonsLatched |= g_FieldP1ButtonsHeld;
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         g_pGameState->partyMembers[i] = g_GamePartyMembers[i];
     }
 
     FieldScriptSyncMemoryWithGameState();
     D_8004F2F4 = 0;
-    g_FieldScriptWalkFrameCounter++;
+    g_FieldScriptTimerFrameCounter++;
 
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         if (g_pGameState->gearRide[i] == 1) {
@@ -712,16 +712,16 @@ void FieldScriptUpdateMemoryEachFrame(void) {
         }
     }
 
-    if (g_FieldScriptWalkFrameCounter >= FIELD_SCRIPT_TIMER_FRAMES_PER_STEP) {
-        g_FieldScriptWalkFrameCounter = 0;
+    if (g_FieldScriptTimerFrameCounter >= FIELD_SCRIPT_TIMER_FRAMES_PER_STEP) {
+        g_FieldScriptTimerFrameCounter = 0;
 
         // Count the script timer up, or down when flag 4 is set; flag 0x80 stops it
-        if (!(g_FieldScriptWalkFlags & 0x80)) {
+        if (!(g_FieldScriptTimerFlags & 0x80)) {
             nValue = FieldScriptVMGetVariableValue(0xA);
             nLow = nValue & 0xFF;
             nHigh = (nValue >> 8) & 0xFF;
 
-            if (!(g_FieldScriptWalkFlags & 4)) {
+            if (!(g_FieldScriptTimerFlags & 4)) {
                 if (nLow != 0xFF3B) {
                     nLow++;
                     if (nLow >= 0x3D) {
@@ -929,7 +929,7 @@ void FieldSaveStateToSaveBlock(void) {
     i = (s32)g_WorldMapSaveBlock;
     if (g_FieldSystemMode == 0) {
         nSaveSize -= i;
-        func_800379C8("SAVESIZE=%d %x\n", nSaveSize, nSaveSize);
+        FontPrintfThunk("SAVESIZE=%d %x\n", nSaveSize, nSaveSize);
     }
 }
 

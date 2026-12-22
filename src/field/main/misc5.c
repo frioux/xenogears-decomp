@@ -870,15 +870,15 @@ void FieldFreeScreenTiles(void) {
     HeapFree(g_FieldScreenTiles);
 }
 
-extern int D_801D68B4;
+extern int g_MovieFieldStepMode;
 extern void func_801D3538(int, int, int, int, int, int, u16);
 
 void FieldInitializeStreamPlayer(void) {
     HeapChangeCurrentUser(HEAP_USER_MASA, NULL);
     if (g_FieldMode == FIELD_MODE_STEP) {
-        D_801D68B4 = 1;
+        g_MovieFieldStepMode = 1;
     } else {
-        D_801D68B4 = 0;
+        g_MovieFieldStepMode = 0;
     }
     func_801D3538(SCREEN_WIDTH, SCREEN_HEIGHT, 0x80, 0x10, 0x20, 0x800, g_FieldStream.rgb24);
     g_FieldStreamPlayerInitialized = 0;
@@ -1204,7 +1204,7 @@ extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flag
 extern void ArchiveCdSeekOrPause(s32 sector);
 extern void FieldLoadTIMWithClut(u_long* pTimData, short x, short y, short clutX, short clutY, short clutWidth, short clutHeight);
 
-extern u_short g_FieldButtonsPressedOnce;
+extern u_short g_FieldP1ButtonsPressRepeat;
 extern void LibGearShutdown(void);
 extern void FieldInitTextRender(void);
 extern void FieldRenderFrame(void);
@@ -1311,7 +1311,7 @@ void FieldRunStreamedSequence(void) {
 
         if (g_FieldSystemMode == 0) {
             if (g_FieldMode == FIELD_MODE_STEP) {
-                if (g_FieldButtonsPressedOnce & CTRL_BTN_SQUARE) {
+                if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_SQUARE) {
                     break;
                 }
                 if (g_FieldStreamStepRequests != 0) {
@@ -1319,14 +1319,14 @@ void FieldRunStreamedSequence(void) {
                 }
             } else {
                 FieldPollControllers();
-                if (g_FieldButtonsPressedOnce & CTRL_BTN_CIRCLE) {
+                if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_CIRCLE) {
                     break;
                 }
             }
         } else {
             if (g_FieldStreamFlags & 0x80) {
                 FieldPollControllers();
-                if (g_FieldButtonsPressedOnce & CTRL_BTN_CIRCLE) {
+                if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_CIRCLE) {
                     SoundSetCdVolumeWithFade(0, 10);
                     for (i = 0; i < 5; i++) {
                         Vsync(0);
@@ -1440,9 +1440,9 @@ void FieldFreeSpritePrimitives(void) {
 extern u_short g_FieldSpriteSheetQuads[];
 extern u_short g_FieldSpriteSheetRects[];
 // The y, w and h columns of g_FieldSpriteSheetRects; retail addresses each on its own
-extern u_short D_800AEB6A[];
-extern u_short D_800AEB6C[];
-extern u_short D_800AEB6E[];
+extern u_short g_FieldSpriteSheetRectYs[];
+extern u_short g_FieldSpriteSheetRectWidths[];
+extern u_short g_FieldSpriteSheetRectHeights[];
 
 void FieldSetSpriteUVs(int nQuad, int uOffset, int vOffset) {
     u_long unk[6];
@@ -1458,11 +1458,11 @@ void FieldSetSpriteUVs(int nQuad, int uOffset, int vOffset) {
     int v1;
 
     nRect = g_FieldSpriteSheetQuads[nQuad * 4] * 4;
-    nY = D_800AEB6A[nRect];
-    nW = D_800AEB6C[nRect];
+    nY = g_FieldSpriteSheetRectYs[nRect];
+    nW = g_FieldSpriteSheetRectWidths[nRect];
     nX = g_FieldSpriteSheetRects[nRect];
     pPoly = &g_FieldSpritePolys[g_FieldCurRenderContextIndex][nQuad];
-    nH = D_800AEB6E[nRect];
+    nH = g_FieldSpriteSheetRectHeights[nRect];
     nY += vOffset;
     u0 = nX + uOffset;
     u1 = u0 + nW;

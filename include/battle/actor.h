@@ -29,7 +29,7 @@
 // The actor slots the u16 slot mask walks one bit apiece (BattleCollectMaskedSlotActors;
 // the per-slot byte tables in misc12/misc32 hold this many entries).
 #define BATTLE_ACTOR_SLOT_COUNT 11
-// BattleTestSlotBit range: the 49 slot bits BattleSetFlag10000IfAllSlotBitsSet walks
+// BattleTestSlotBit range: the 49 slot bits BattleEnableExtraEntryIfAllSlotBitsSet walks
 #define BATTLE_SLOT_BIT_COUNT 49
 // byte stride of one slot record in the g_BattleSlotRecordFlags/8 tables
 #define BATTLE_ACTOR_SLOT_STRIDE 0x1C
@@ -118,13 +118,13 @@ extern BattleSlotMenuStatus g_BattleSlotMenuStatus[];
 // slot's ether (or its etherDefense), and the two active slots are left unswapped for it.
 #define BATTLE_ROW_FLAG_ETHER_ACTION 0x100
 
-// A queued movement/rotation command, allocated by BattleAllocBlock and linked
+// A queued movement/rotation command, allocated by BattleAllocJointObject and linked
 // into one of the owning sprite's three tween slots.
 typedef struct {
-    /* 0x0 */ u8 inUse; // BattleAllocBlock hands out blocks with this clear; BattleFreeBlock clears it
+    /* 0x0 */ u8 inUse; // BattleAllocJointObject hands out blocks with this clear; BattleFreeJointObject clears it
     /* 0x1 */ u8 flags;
     /* 0x2 */ u8 opcode; // the command code plus 3
-    /* 0x3 */ u8 tag; // 0xFF = no tag; BattleFreeSpriteBlocksByTag matches it
+    /* 0x3 */ u8 tag; // 0xFF = no tag; BattleReleaseSkeletonObjectsByType matches it
     /* 0x4 */ s16 startX; // the component's value when the command was queued
     /* 0x6 */ s16 startY;
     /* 0x8 */ s16 startZ;
@@ -205,7 +205,7 @@ typedef struct {
     /* 0x4C */ void* pSpecialAnimFile; // used when the animation id is negative
     /* 0x50 */ u32 pSedsFile; // the SEDS bank BattleLoadActorArchiveChunks hands this sprite (src/battle/main/misc30.c)
     /* 0x54 */ u32 unk54;
-    /* 0x58 */ void* pCurAnimation; // the SpriteAnimPackageAnimationsData entry the animation id selected
+    /* 0x58 */ void* pCurAnimation; // the SpriteAnimPackageFileAnimationsData entry the animation id selected
     /* 0x5C */ u32 unk5C;
     /* 0x60 */ u32 unk60;
     /* 0x64 */ void* pSpriteBytecode; // the animation script instruction pointer
@@ -257,7 +257,7 @@ typedef struct {
     /* 0x034 */ u8 doUpdate; // gates the per-frame animation update; inherited from the parent actor
     /* 0x035 */ u8 isCountdownPending; // the actor script waits on the countdown, then clears it
     /* 0x036 */ u8 skipGroundSnap; // non-zero: BattleSnapActorToGround leaves the sprite's y alone
-    /* 0x037 */ u8 useScaledMatrices; // non-zero: the step runs BattleUpdateScaledSpriteTransforms, which folds each part's scale into its parent matrix (libgear's Model.useScaledMatrices)
+    /* 0x037 */ u8 useScaledMatrices; // non-zero: the step runs BattleComputeScaledJointMatrices, which folds each part's scale into its parent matrix (libgear's Model.useScaledMatrices)
     /* 0x038 */ u8 isBusy; // keeps BattleWaitAndFreeActorBuffers and BattleRemoveOtherPartyActors waiting while it is set
     /* 0x039 */ u8 depthShade; // set from the OT depth every frame (BattleDrawActor), and BattleRunActorStepScript scales it into the actor's sound volume
     /* 0x03A */ s16 savedActorMask; // command 0x6F stores g_BattleCommandActorMask here (-1 when its operand is 0); command 0x70 branches only while it still matches
@@ -317,7 +317,7 @@ typedef struct {
     /* 0x10F */ u8 unk10F;
     /* 0x110 */ mem_addr pTrails; // numTrails BattleTrail records
     /* 0x114 */ mem_addr pCloths; // numCloths entries, freed one by one with BattleFreeCloth
-    /* 0x118 */ Temp8* pTextures; // the libgear texture-upload records of the model: freed one by one with BattleFreeTextureAnimation
+    /* 0x118 */ LibGearTextureAnimation* pTextures; // the libgear texture-upload records of the model: freed one by one with BattleFreeTextureAnimation
 } BattleActor; // Size: 0x11C
 
 // The per-slot action state a slot entry carries at +0xA4 (0xCC bytes): the
@@ -331,7 +331,7 @@ typedef struct {
 // it names.
 typedef struct {
     /* 0x00 */ u8 unk00[0x4];
-    /* 0x04 */ u8 extraWeaponIds[4]; // the gearAmmo record equipped in each weapon slot, as in GearState
+    /* 0x04 */ u8 extraWeaponIds[4]; // the gearAmmo record equipped in each weapon slot, as in GameGear
     /* 0x08 */ u8 unk08[0x8];
     /* 0x10 */ GearWeaponData weaponData[3]; // sel == 3 lands in unk28, as in retail
     /* 0x28 */ u8 unk28[0x10];
@@ -436,7 +436,7 @@ typedef struct {
     /* 0x050 */ u16 mp;
     /* 0x052 */ u16 maxMp;
     /* 0x054 */ u8 hyperChanceBonus; // raised by every special gear attack; the hyper mode chance is (tenths of hp lost) * (5 + it) percent
-    /* 0x055 */ u8 statWeightBonus; // added into statWeights[rowIndex] beside accessoryEffectFlags10
+    /* 0x055 */ u8 rowUseCountBonus; // added into rowUseCounts[rowIndex] beside accessoryEffectFlags10
     /* 0x056 */ u8 characterId; // indexes the per-character g_GameState table
     /* 0x057 */ u8 unk57;
     /* 0x058 */ u8 attack;
@@ -471,7 +471,7 @@ typedef struct {
     /* 0x08A */ u16 accessoryEffectFlags4;
     /* 0x08C */ u16 activeEffectFlags7;
     /* 0x08E */ u16 accessoryEffectFlags7;
-    /* 0x090 */ u16 statWeights[8]; // the dressing-room stat weights of GameCharacter, at its offsets; BattleStoreSlotResults copies the first seven over
+    /* 0x090 */ u16 rowUseCounts[8]; // GameCharacter.rowUseCounts, at its offsets; BattleStoreSlotResults copies the first seven back
     /* 0x0A0 */ u8 gearId; // the gear the slot's character has equipped, as in GameCharacter
     /* 0x0A1 */ u8 accessoryEffectFlags10; // as in GameCharacter: the type-10 accessory flag word, summed per accessory
     /* 0x0A2 */ u8 unkA2[0x2];

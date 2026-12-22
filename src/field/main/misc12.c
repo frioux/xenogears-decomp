@@ -55,9 +55,9 @@ extern s32 g_FieldPartyActorSlots[];
 // A do-while(0) around the actor pair gives 99.81%, not a match. Ruled out: 3150 plain spellings of
 // the prologue, the locals and this case.
 #ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc12", func_80099AC0);
+INCLUDE_ASM("asm/field/nonmatchings/main/misc12", FieldScriptVMStepActorWalk);
 #else
-int func_80099AC0(int arg0) {
+int FieldScriptVMStepActorWalk(int arg0) {
     ActorData* pActorData;
     SpriteData* pSpriteData;
     ActorData* pTargetActor;

@@ -14,7 +14,7 @@ extern void MenuHidePointerCursors(void);
 extern void MenuResetSlotSelection(void);
 extern s32 MenuIsSlotUsable(s32 filter);
 extern s32 MenuFindFirstValidSlot(s32 filter);
-extern u_char MenuLoadWindow2Text(u_char textId, u_char secondTextId, u_char waitForChoice);
+extern u_char MenuConfirmationWindow(u_char textId, u_char secondTextId, u_char waitForChoice);
 extern s32 MenuHandleCardSlotInput(s32 filter);
 extern void MenuCreateWindow2Strings(u_char stringIndex);
 extern void MenuFreeWindow2Strings(void);
@@ -65,7 +65,7 @@ u_char MenuEraseCardSaveFile(void) {
             if (slot == MENU_SLOT_NONE) {
                 g_Menu->pCursors->shouldRender[0] = 0;
                 g_Menu->pManager->savePreviewBuilt = 0;
-                MenuLoadWindow2Text(0x62, MENU_WINDOW_TEXT_NONE, 0);
+                MenuConfirmationWindow(0x62, MENU_WINDOW_TEXT_NONE, 0);
                 break;
             }
         }
@@ -74,7 +74,7 @@ u_char MenuEraseCardSaveFile(void) {
             case 1:
                 g_Menu->pCursors->shouldUpdatePosition[0] = 0;
                 g_Menu->pCardData->cardPollMode = 0;
-                if (MenuLoadWindow2Text(0x56, 0x59, 1) != 0) {
+                if (MenuConfirmationWindow(0x56, 0x59, 1) != 0) {
                     MenuCreateWindow2Strings(0x50);
                     g_Menu->pManager->shouldRenderCursors = 0;
                     g_Menu->pManager->savePreviewBuilt = 0;
@@ -91,7 +91,7 @@ u_char MenuEraseCardSaveFile(void) {
                     g_Menu->soundEffectsEnabled = 1;
                     MenuPlaySoundEffect(0x34);
                     g_Menu->soundEffectsEnabled = 0;
-                    MenuLoadWindow2Text(0x5C, MENU_WINDOW_TEXT_NONE, 0);
+                    MenuConfirmationWindow(0x5C, MENU_WINDOW_TEXT_NONE, 0);
                     g_Menu->pCardData->cardPollMode = 2;
                     while (g_Menu->cardCheckTimer != 1) {
                         MenuRenderFrame();
@@ -168,14 +168,14 @@ s32 MenuUpdateSubMenuChoice(u_char saveOnce) {
 #define MENU_TEX_BALL_CURSOR_13_ACTIVE 0x122 // MENU_TEX_BALL_CURSOR_13 in its active form, drawn beside the selected memory card
 
 void MenuParseNumberToDigits(u32 number);
-s32 func_8002675C(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
+s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
 extern s32 g_MenuCharacterLabelGlyphIds[];
 extern s32 g_MenuNameTextureX[];
 extern u8 g_MenuNameTextureY[];
 extern u16 g_SystemPalette1;
 extern u16 g_SystemPalette2;
 void MenuInitializePolyFt4(POLY_FT4* pPoly);
-void MenuSetFt4QuadVertices(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
+void MenuSetPolyFT4Rect(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
 
 // Character info window: the LV/HP/MP label glyphs and the small portrait, then
 // the prim that holds them. isGear picks the glyph/UV row, the prim width and the
@@ -190,7 +190,7 @@ void MenuBuildCharacterLabelsAndPortrait(MenuCharacter* pCharacter, u_char chara
     pCharacter->descriptionStringsLength = 0;
     for (i = 0; i < MENU_LABEL_GLYPH_COUNT; i++) {
         if (g_MenuCharacterLabelGlyphIds[isGear * MENU_LABEL_GLYPH_COUNT + i] != MENU_LABEL_GLYPH_NONE) {
-            pCharacter->descriptionStringsLength += func_8002675C(
+            pCharacter->descriptionStringsLength += MenuResourceBuildScaledPolys(
                 g_Menu->resources, g_MenuCharacterLabelGlyphIds[isGear * MENU_LABEL_GLYPH_COUNT + i],
                 &pCharacter->polysDescriptionStrings[pCharacter->descriptionStringsLength * 2],
                 g_Menu->renderContext,
@@ -199,7 +199,7 @@ void MenuBuildCharacterLabelsAndPortrait(MenuCharacter* pCharacter, u_char chara
                 0x1000);
         }
     }
-    func_8002675C(g_Menu->resources, localIndex + MENU_TEX_PORTRAIT_PARTY_MEMBER_1, pCharacter->polysPortraitSmall,
+    MenuResourceBuildScaledPolys(g_Menu->resources, localIndex + MENU_TEX_PORTRAIT_PARTY_MEMBER_1, pCharacter->polysPortraitSmall,
                   g_Menu->renderContext, pPositionsX[9], localIndex * 0x38 + ((s32*)positionsY)[9], 0x1000);
     MenuInitializePolyFt4(&pCharacter->polysName[g_Menu->renderContext]);
     pCharacter->polysName[g_Menu->renderContext].tpage = GetTPage(0, 0, 0x180, 0);
@@ -212,7 +212,7 @@ void MenuBuildCharacterLabelsAndPortrait(MenuCharacter* pCharacter, u_char chara
     width = isGear * 24 + 0x48;
     textureX = g_MenuNameTextureX[isGear * 3 + localIndex];
     pPoly = &pCharacter->polysName[g_Menu->renderContext];
-    MenuSetFt4QuadVertices(pPoly,
+    MenuSetPolyFT4Rect(pPoly,
                            pPositionsX[16], ((s32*)positionsY)[16] + localIndex * 0x38,
                            (textureX << 2) & 0xFC,
                            g_MenuNameTextureY[(isGear * 3 + localIndex) * 4],
@@ -230,7 +230,7 @@ void MenuBuildCharacterLevelDigits(MenuCharacter* pCharacter, u_char characterIn
     for (i = 0; i < MENU_LEVEL_DIGIT_COUNT; i++) {
         digit = g_Menu->digits[i + 6];
         if (digit != MENU_DIGIT_NONE) {
-            pCharacter->levelStringLength += func_8002675C(
+            pCharacter->levelStringLength += MenuResourceBuildScaledPolys(
                 g_Menu->resources, digit,
                 &pCharacter->polysLevelString[pCharacter->levelStringLength * 2],
                 g_Menu->renderContext,
@@ -240,7 +240,7 @@ void MenuBuildCharacterLevelDigits(MenuCharacter* pCharacter, u_char characterIn
         }
     }
     MenuParseNumberToDigits(g_GameState.characters[characterIndex].unk63);
-    pCharacter->polys5F0PrimCount = 0;
+    pCharacter->unk63DigitsPrimCount = 0;
 }
 
 void MenuBuildCharacterHpMpDigits(MenuCharacter* pCharacter, u_char characterIndex, u_char localIndex, s32 positionsX, s32 positionsY, u_char isGear) {
@@ -264,7 +264,7 @@ void MenuBuildCharacterHpMpDigits(MenuCharacter* pCharacter, u_char characterInd
     for (i = 0; i < glyphCount; i++) {
         digit = g_Menu->digits[glyphBase + i];
         if (digit != MENU_DIGIT_NONE) {
-            pCharacter->hpStringLength += func_8002675C(g_Menu->resources, digit,
+            pCharacter->hpStringLength += MenuResourceBuildScaledPolys(g_Menu->resources, digit,
                 &pCharacter->polysHpString[pCharacter->hpStringLength * 2], g_Menu->renderContext,
                 i * MENU_DIGIT_SPACING + ((s32*)positionsX)[12], localIndex * 0x38 + pY[12], 0x1000);
         }
@@ -278,7 +278,7 @@ void MenuBuildCharacterHpMpDigits(MenuCharacter* pCharacter, u_char characterInd
     for (i = 0, j = 0; i < glyphCount; i++) {
         digit = g_Menu->digits[glyphBase + i];
         if (digit != MENU_DIGIT_NONE) {
-            pCharacter->maxHpStringLength += func_8002675C(g_Menu->resources, digit,
+            pCharacter->maxHpStringLength += MenuResourceBuildScaledPolys(g_Menu->resources, digit,
                 &pCharacter->polysMaxHpString[pCharacter->maxHpStringLength * 2], g_Menu->renderContext,
                 j * MENU_DIGIT_SPACING + ((s32*)positionsX)[13], localIndex * 0x38 + pY[13], 0x1000);
             j++;
@@ -290,7 +290,7 @@ void MenuBuildCharacterHpMpDigits(MenuCharacter* pCharacter, u_char characterInd
         for (i = 0; i < 2; i++) {
             digit = g_Menu->digits[7 + i];
             if (digit != MENU_DIGIT_NONE) {
-                pCharacter->mpStringLength += func_8002675C(g_Menu->resources, digit,
+                pCharacter->mpStringLength += MenuResourceBuildScaledPolys(g_Menu->resources, digit,
                     &pCharacter->polysMpString[pCharacter->mpStringLength * 2], g_Menu->renderContext,
                     i * MENU_DIGIT_SPACING + ((s32*)positionsX)[14], localIndex * 0x38 + pY[14], 0x1000);
             }
@@ -300,7 +300,7 @@ void MenuBuildCharacterHpMpDigits(MenuCharacter* pCharacter, u_char characterInd
         for (i = 0, j = 0; i < 2; i++) {
             digit = g_Menu->digits[7 + i];
             if (digit != MENU_DIGIT_NONE) {
-                pCharacter->maxMpStringLength += func_8002675C(g_Menu->resources, digit,
+                pCharacter->maxMpStringLength += MenuResourceBuildScaledPolys(g_Menu->resources, digit,
                     &pCharacter->polysMaxMpString[pCharacter->maxMpStringLength * 2], g_Menu->renderContext,
                     j * MENU_DIGIT_SPACING + ((s32*)positionsX)[15], localIndex * 0x38 + pY[15], 0x1000);
                 j++;
@@ -336,7 +336,7 @@ void MenuRenderString(int length, POLY_FT4* pPolys, int renderContext) {
         AddPrim(&g_Menu->pGfxEnv->ot[4], &pPolys[2 * i + renderContext]);
     }
 }
-void MenuRenderSelectionCursor(void) {
+void MenuAddPointerCursorPrims(void) {
     AddPrim(&g_Menu->pGfxEnv->ot[4],
             &g_Menu->pCursorPrims->drModes1[g_Menu->pCursorPrims->drawModeRenderContext]);
     if (g_Menu->pManager->shouldRenderPointerCursor) {
@@ -636,13 +636,13 @@ void MenuRenderCardSlotPrims(void) {
                     useAlt = 0;
                 }
                 if (useAlt) {
-                    func_8002675C(g_Menu->resources, MENU_TEX_BALL_CURSOR_13, ((MenuCardPrimBlock*)((u8*)g_Menu->pCardData + base))->cursors,
+                    MenuResourceBuildScaledPolys(g_Menu->resources, MENU_TEX_BALL_CURSOR_13, ((MenuCardPrimBlock*)((u8*)g_Menu->pCardData + base))->cursors,
                                   g_Menu->renderContext, x0, y, scale);
                 } else {
-                    func_8002675C(g_Menu->resources, MENU_TEX_BALL_CURSOR_13_ACTIVE, ((MenuCardPrimBlock*)((u8*)g_Menu->pCardData + base))->cursors,
+                    MenuResourceBuildScaledPolys(g_Menu->resources, MENU_TEX_BALL_CURSOR_13_ACTIVE, ((MenuCardPrimBlock*)((u8*)g_Menu->pCardData + base))->cursors,
                                   g_Menu->renderContext, x0, y, scale);
                 }
-                count = func_8002675C(g_Menu->resources, i + 0x162,
+                count = MenuResourceBuildScaledPolys(g_Menu->resources, i + 0x162,
                                       ((MenuCardPrimBlock*)((u8*)g_Menu->pCardData + base))->glyphs,
                                       g_Menu->renderContext, x1, y, scale);
                 rendered[i] = 1;

@@ -18,9 +18,9 @@ extern s32 g_BattleShadowColorChanged;
 extern u8 *g_BattleRootOrderingTable;
 extern DRAWENV *g_BattleDrawSlot; // misc12's draw buffer record, which starts with its DRAWENV
 
-extern void func_80030A30(s32 index, void *pLight);
+extern void ModelSetDirectionalLight(s32 index, void *pLight);
 extern u32 GetGp(void);
-extern void func_8008BB3C(void *pCtx);
+extern void BattleResumeTask(void *pCtx);
 
 typedef struct {
     /* 0x00 */ u32 unk0;
@@ -155,8 +155,8 @@ extern s32 g_BattleMultiplyNodeMatrices;
 // declares them the same way (one global per word, read through .vx).
 extern VECTOR g_BattleViewOrigin;
 extern VECTOR g_BattleViewOriginY;
-extern void func_80030B14(MATRIX* pMatrix);
-extern void func_800731F8(MATRIX* pMatrix, SVECTOR* pVector);
+extern void ModelSetLightMatrix(MATRIX* pMatrix);
+extern void BattleScaleMatrixColumns(MATRIX* pMatrix, SVECTOR* pVector);
 extern void BattleProjectShadowVerts(void* pSource, u8* pVerts);
 
 void BattleUpdateNodeTree(BattleModelNode* pNode) {
@@ -171,7 +171,7 @@ void BattleUpdateNodeTree(BattleModelNode* pNode) {
         } else {
             pNode->worldMatrix = pNode->localMatrix;
         }
-        func_800731F8(&pNode->localMatrix, (SVECTOR*)((u8*)pNode->pData + 0x10));
+        BattleScaleMatrixColumns(&pNode->localMatrix, (SVECTOR*)((u8*)pNode->pData + 0x10));
         pNode->rotMatrix = pNode->localMatrix;
         pNode->rotMatrix.t[2] = 0;
         pNode->rotMatrix.t[1] = 0;
@@ -194,7 +194,7 @@ void BattleUpdateNodeTree(BattleModelNode* pNode) {
             CompMatrix(&pNode->pParent->localMatrix, &pNode->localMatrix, &pNode->localMatrix);
         }
         if (pNode->state == 1 && (*(u32*)pNode->pData & 1) == 0) {
-            func_80030B14(&pNode->worldMatrix);
+            ModelSetLightMatrix(&pNode->worldMatrix);
             gte_SetRotMatrix_gpr(&pNode->localMatrix);
             BattleRenderActorModel(pNode->pData);
         }
@@ -220,9 +220,9 @@ void BattleUpdateNodeTree(BattleModelNode* pNode) {
 }
 
 void BattleSetModelLights(BattleModelNode **pNodes) {
-    func_80030A30(0, pNodes[0]->pData);
-    func_80030A30(1, pNodes[1]->pData);
-    func_80030A30(2, pNodes[2]->pData);
+    ModelSetDirectionalLight(0, pNodes[0]->pData);
+    ModelSetDirectionalLight(1, pNodes[1]->pData);
+    ModelSetDirectionalLight(2, pNodes[2]->pData);
 }
 
 // The per-frame display work of one battle actor group (the pointer the group
@@ -807,7 +807,7 @@ s32 BattleStepPartAnim(Misc14Anim *pAnim, s32 frames, s32 blendFrames) {
     }
 }
 
-// A swapped-out execution context: the register file func_8008BB3C restores
+// A swapped-out execution context: the register file BattleResumeTask restores
 // (word 0x1C $gp, 0x1D $sp, 0x1E $fp, 0x1F $ra) and the stack it runs on.
 typedef struct {
     /* 0x00 */ u32 regs[0x20];
@@ -831,7 +831,7 @@ BattleTask *BattleCreateTask(u32 entry, u32 arg, u32 stackBase, s32 stackWords) 
     pTask->regs[4] = arg;
     pTask->regs[0x1D] = stackTop;
     pTask->regs[0x1E] = stackTop;
-    func_8008BB3C(pTask);
+    BattleResumeTask(pTask);
     return pTask;
 }
 
@@ -839,10 +839,11 @@ void BattleFreeTask(void *pTask) {
     HeapFree(pTask);
 }
 
-// Handwritten assembly ($t0/$t1 scratch with $v0 free): restores the saved $sp and argument.
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB00);
+// Handwritten assembly ($t0/$t1 scratch with $v0 free): saves the main stack pointer and
+// the current task into pContext.
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", BattleSaveTaskGlobals);
 
-// Handwritten assembly ($t0 scratch with $v0 free): the save half of func_8008BB00.
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB1C);
+// Handwritten assembly ($t0 scratch with $v0 free): writes them back.
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", BattleLoadTaskGlobals);
 
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB3C);
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", BattleResumeTask);

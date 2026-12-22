@@ -28,7 +28,7 @@ typedef struct {
     /* 0x0A4 */ u16 gearEffectFlags1; // BattleSlotState.activeEffectFlags1, 0xC000 as above
     /* 0x0A6 */ u8 unkA6[0x12];
     // The hp pair in 1/256ths that the display value ratios are taken of, as in
-    // misc8.c's BattleSlotEntry.
+    // misc8.c.
     /* 0x0B8 */ s32 scaledHp;
     /* 0x0BC */ s32 scaledMaxHp;
     /* 0x0C0 */ u8 unkC0[0x20];
@@ -126,7 +126,7 @@ extern u16 g_BattleSlotDigitXOffsets[];
 extern u16 g_BattleStatDigitXOffsets[];
 extern s32 BattleDrawSpritePackage(s32, s32, s16, s16);
 extern void *g_BattleSpriteArchive;
-extern s32 func_80025FA8(void *pDir, s32 id, u8 *pPrim, s32 context, u16 x, u16 y, u16 u, u16 v, u16 w);
+extern s32 MenuResourceBuildRotatedPolys(void *pDir, s32 id, u8 *pPrim, s32 context, u16 x, u16 y, u16 u, u16 v, u16 w);
 extern void BattleTintDigitPrims(POLY_FT4 *, s32, s32, s32);
 extern u8 g_BattleCountdownsEnabled;
 extern BattleSlotRow g_BattleSlotEntries[];
@@ -153,8 +153,8 @@ extern s32 *g_SystemStreamedFileData;
 extern u8 *g_BattlePrimPool;
 extern u8 g_SoundBankLoadBuffer[];
 extern u8 g_GameResumeScene;
-extern u8 g_GameSelectedSkinIndex;
-extern u8 g_GameSelectedSkinLoadPending;
+extern u8 g_GameEncounterIndex;
+extern u8 g_GameEncounterLoadPending;
 extern u8 g_GameDiscChangeRequest;
 extern u8 g_SoundEffectBankIndex;
 extern s32 *g_BattleSlotParamTable;
@@ -168,15 +168,15 @@ extern s32 g_BattleNextModeHeapBlock1;
 extern u8 D_800D2D50;
 extern s32 g_BattleNextModeHeapBlock2;
 extern u8 g_BattleTurnLoopDisabled;
-extern u8 g_BattleSelectedSkinRecord[];
+extern u8 g_BattleEncounterRecord[];
 extern u8 D_8006F9DD;
-extern u8 g_GameSkinRecords[];
+extern u8 g_GameEncounterRecords[];
 
 // What the battle reset copies a character's two condition masks into: one 4-byte
 // pair per party slot.
 typedef struct {
     /* 0x0 */ u16 commandMask;
-    /* 0x2 */ u16 characterConditionMask;
+    /* 0x2 */ u16 characterEtherMask;
 } BattleSlotLimits; // Size: 0x4
 
 extern BattleSlotLimits g_BattlePartyConditionMasks[3];
@@ -269,16 +269,16 @@ void BattleRunScene(void) {
     g_BattleAudioManager = pAudioManager;
 
     if (g_GameResumeScene != 0) {
-        g_GameSelectedSkinIndex = g_GameResumeScene - 1;
+        g_GameEncounterIndex = g_GameResumeScene - 1;
         if (g_BattleResumeAudioFadePending != 0) {
             g_BattleResumeAudioFadePending = 0;
             SoundSetAudioManagerVolumeWithFade(pAudioManager, 0x7F, 0x3C);
         }
-        if (g_GameSelectedSkinLoadPending == 0) {
+        if (g_GameEncounterLoadPending == 0) {
             g_GameResumeScene = 0;
         }
     }
-    if (g_GameSelectedSkinLoadPending != 0) {
+    if (g_GameEncounterLoadPending != 0) {
         ArchiveSetIndex(0x10, 2);
         skinBlock1 = BattleAllocHeapBlock(4, 1);
         skinBlock2 = BattleAllocHeapBlock(skinBlock1 + 0x7FE20000, 1);
@@ -289,7 +289,7 @@ void BattleRunScene(void) {
         if (g_GameResumeScene == 0) {
             func_801E0A34();
         } else {
-            g_GameSelectedSkinIndex = g_GameResumeScene - 1;
+            g_GameEncounterIndex = g_GameResumeScene - 1;
             g_GameResumeScene = 0;
         }
     }
@@ -299,7 +299,7 @@ void BattleRunScene(void) {
         ArchiveReadFileToBuffer(6, (void *)0x80280000, 0, 0x80);
         ArchiveCdDataSync(0);
     }
-    memmove(g_BattleSelectedSkinRecord, g_GameSkinRecords + g_GameSelectedSkinIndex * 0x20, 0x20);
+    memmove(g_BattleEncounterRecord, g_GameEncounterRecords + g_GameEncounterIndex * 0x20, 0x20);
     BattleLoadStage(g_SoundEffectBankIndex);
     BattleUpdateLivingSlotMask();
     display = g_BattleStageDisplayId;
@@ -309,7 +309,7 @@ void BattleRunScene(void) {
     if (g_BattleOverlayEnabled == 0) {
         BattleStartScreenFade(0x14, 2, 0, 0, 0);
     }
-    if (g_GameSelectedSkinLoadPending != 0) {
+    if (g_GameEncounterLoadPending != 0) {
         g_BattleAudioManager = SoundCreateAndPlayAudioManager(g_SoundBankLoadBuffer, 0x7F, 0);
     }
     g_BattleSlotParamTable = g_SystemStreamedFileData;
@@ -340,8 +340,8 @@ void BattleRunScene(void) {
 
     for (i = 0; i < 3; i++) {
         if (g_BattleActorCharIds[i] != 0x7F) {
-            g_BattlePartyConditionMasks[i].commandMask = g_GameState.conditionRows[g_BattleActorCharIds[i]].commandMask;
-            g_BattlePartyConditionMasks[i].characterConditionMask = g_GameState.conditionRows[g_BattleActorCharIds[i]].characterConditionMask;
+            g_BattlePartyConditionMasks[i].commandMask = g_GameState.skillRows[g_BattleActorCharIds[i]].commandMask;
+            g_BattlePartyConditionMasks[i].characterEtherMask = g_GameState.skillRows[g_BattleActorCharIds[i]].characterEtherMask;
         }
     }
 
@@ -1084,10 +1084,10 @@ void BattleUpdateSlotPanels(void) {
                 g_BattleDisplayState->panelPending[i] = 1;
                 break;
             case 1:
-                g_BattleDisplayState->scaledPanelPackageCount = func_80025FA8(g_BattleSpriteArchive, 0x52,
+                g_BattleDisplayState->scaledPanelPackageCount = MenuResourceBuildRotatedPolys(g_BattleSpriteArchive, 0x52,
                     (u8 *)((BattlePanelPrims *)g_BattleGraphicsWork)->scaledPanel, g_BattlePrimStartIndex[0], x, y, 0x1000, 0x1000, 0xC00);
                 first = g_BattleDisplayState->scaledPanelPackageCount * 2;
-                g_BattleDisplayState->scaledPanelPackageCount += func_80025FA8(g_BattleSpriteArchive, 0x53,
+                g_BattleDisplayState->scaledPanelPackageCount += MenuResourceBuildRotatedPolys(g_BattleSpriteArchive, 0x53,
                     (u8 *)&((BattlePanelPrims *)g_BattleGraphicsWork)->scaledPanel[g_BattleDisplayState->scaledPanelPackageCount * 2],
                     g_BattlePrimStartIndex[0], x, y, 0x1000, 0x1000, 0xC00);
                 for (; first < g_BattleDisplayState->scaledPanelPackageCount * 2; first += 2) {

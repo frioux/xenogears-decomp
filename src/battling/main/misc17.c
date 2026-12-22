@@ -488,7 +488,7 @@ void BattleReleaseFinishedSoundSlots(void) {
 }
 void BattlePlaySoundEffectById(u8* soundEffect) {
     if (soundEffect != NULL) {
-        BattleAcquireSoundSlot(soundEffect + BATTLE_SPU_ADDR_BASE, 0, NULL, g_SpuChannelMask);
+        BattleAcquireSoundSlot(soundEffect + BATTLE_SPU_ADDR_BASE, 0, NULL, g_PlayTimeVBlanks);
     }
 }
 void BattlePlaySoundEffectByIdx(BattleActor* pActor, s32 soundEffect, u8* pPosition, s32 positionMode) {

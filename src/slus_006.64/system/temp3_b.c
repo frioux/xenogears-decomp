@@ -11,7 +11,7 @@ u8 D_8005946C;
 u32 g_SoundStreamReserveStart;
 u32 g_SoundStreamReserveBlock;
 u8 g_SystemBackdropColor[3];
-u8 g_GameSelectedSkinLoadPending;
+u8 g_GameEncounterLoadPending;
 u8 g_SoundEffectBankIndex;
 s32 g_SystemSemiTransMode;
 void* g_SoundStreamBuffer;
@@ -28,9 +28,9 @@ u8 g_MenuSavedMainMenuChoice;
 // and retail turns the row address into a second induction variable (s1, += 20) where this adds
 // it up twice per row. The 31-row index gives retail's 620 bound and the copy of the row offset.
 #ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp3_b", func_8001B970);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp3_b", GameLoadDefaultState);
 #else
-void func_8001B970(void) {
+void GameLoadDefaultState(void) {
     u8 inBuf[0x14];
     u8 outBuf[0x14];
     int i;
@@ -76,19 +76,19 @@ void func_8001B970(void) {
 
 extern u8 g_SystemStreamedFileIndex;
 extern s32 g_SystemStreamedFileBuffer;
-extern s32 D_80059520;
+extern s32 g_SystemStreamedSecondFileBuffer;
 extern s32 g_SystemStreamedFileData;
 
 extern s32 ArchiveStartStreamedFilePair(s32, s32, s32*, s32*, s32*);
 
 void ArchiveLoadStreamedFilePair(void) {
-    ArchiveStartStreamedFilePair(g_SystemStreamedFileIndex, 0, &g_SystemStreamedFileBuffer, &D_80059520, &g_SystemStreamedFileData);
+    ArchiveStartStreamedFilePair(g_SystemStreamedFileIndex, 0, &g_SystemStreamedFileBuffer, &g_SystemStreamedSecondFileBuffer, &g_SystemStreamedFileData);
 }
 
-void GameStartSelectedSkinLoad(void) {
-    g_GameSelectedSkinLoadPending = 1;
+void GameStartEncounterLoad(void) {
+    g_GameEncounterLoadPending = 1;
     D_8005946C = 0;
-    func_8001B970();
+    GameLoadDefaultState();
     ArchiveCdDataSync(0);
     g_SystemBackdropColor[0] = 0x88;
     g_SystemBackdropColor[1] = 0x76;

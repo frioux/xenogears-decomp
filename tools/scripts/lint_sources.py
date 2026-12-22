@@ -137,7 +137,7 @@ def main():
         # more definitions has swallowed the function that follows it: its callers then
         # link with "undefined reference", and every other check above still passes
         # because strip_comments() blanks the swallowed definition (round 75:
-        # menu/main/misc10's func_801E36D4 park ate MenuComputeCharacterStats).
+        # menu/main/misc10's MenuApplyEquippedItemBonuses park ate MenuComputeCharacterStats).
         for start, end, body in comment_blocks(text, min_size=200):
             defs = DEF_RE.findall(body)
             if len(set(defs)) > 1:   # the same body stored twice is a duplicate, not a swallow

@@ -230,11 +230,11 @@ void BattleInitGraphics(void) {
 
 extern u_long* g_BattleRootOrderingTable;
 extern s32 g_BattlingMainTaskIndex;
-extern s32 g_BattleFramePolyCount;
-extern s32 g_BattleEmittedPacketCount;
+extern s32 g_ModelPolyCount;
+extern s32 g_ModelEmittedPacketCount;
 extern char g_BattleFrameRateFormat[];
 extern void* BattleCreateTask(void* pEntry, u32 arg1, u32 stackTop, s32 size);
-extern void func_8008BB3C(void* pWork);
+extern void BattleResumeTask(void* pWork);
 extern void GameCheckAndHandleSoftReset(void);
 extern void FontDrawLetters(void* pOt);
 extern void FontSetColor(s32 red, s32 green, s32 blue);
@@ -243,7 +243,7 @@ extern void BattleCompactOrderingTable(s32 limit);
 extern void BattleCaptureTimerCount(void);
 
 // The overlay's main loop: swap the draw buffers, run the work's update, print the debug counters
-// and present. g_SpuChannelMask is the tick that ControllerUpdate counts up on every vblank.
+// and present. g_PlayTimeVBlanks is the tick that ControllerUpdate counts up on every vblank.
 void BattleRunMainLoop(void) {
     DISPENV disp;
     void* pWork;
@@ -256,11 +256,11 @@ void BattleRunMainLoop(void) {
 
     BattleInitGraphics();
     pWork = BattleCreateTask(g_BattleTaskEntries[g_BattlingMainTaskIndex], 0, 0x801FE000, 0x400);
-    startTick = g_SpuChannelMask; // never used: prevTick is uninitialised on the first pass
+    startTick = g_PlayTimeVBlanks; // never used: prevTick is uninitialised on the first pass
 loop:
     frameNumber = g_BattleFrameCounter;
-    g_BattleFramePolyCount = 0;
-    g_BattleEmittedPacketCount = 0;
+    g_ModelPolyCount = 0;
+    g_ModelEmittedPacketCount = 0;
     drawIndex = (frameNumber + 1) & 1;
     g_BattleDrawBufferIndex = drawIndex;
     g_BattleDisplaySlot = &g_BattleDrawBuffers[frameNumber & 1];
@@ -274,20 +274,20 @@ loop:
         g_BattleDebugDrawCallback(g_BattleRootOrderingTable);
     }
     FontDrawLetters(g_BattleRootOrderingTable);
-    func_8008BB3C(pWork);
+    BattleResumeTask(pWork);
     BattleReleaseFinishedSoundSlots();
     HeapTickDelayedFree();
     if (g_BattleControlFlags & 1) {
         AddPrim(g_BattleRootOrderingTable, &g_BattleDrawSlot->tile);
     }
     cpuTime = Vsync(1);
-    frameRate = 60 / (g_SpuChannelMask - prevTick);
-    prevTick = g_SpuChannelMask;
+    frameRate = 60 / (g_PlayTimeVBlanks - prevTick);
+    prevTick = g_PlayTimeVBlanks;
     if (g_BattleDebugFlags & 8) {
         BattleDebugScrollHeapDump();
     }
     if (g_BattleDebugFlags & 1) {
-        FontPrintf("POLYGON:%4d/%4d\n", g_BattleEmittedPacketCount, g_BattleFramePolyCount);
+        FontPrintf("POLYGON:%4d/%4d\n", g_ModelEmittedPacketCount, g_ModelPolyCount);
     }
     if (g_BattleDebugFlags & 2) {
         FontPrintf("CPU/GPU:%4d/%3d\n", cpuTime, g_BattleGpuTime);

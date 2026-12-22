@@ -19,9 +19,9 @@ One line per stub that references a `jtbl_` label. Converted functions are liste
 (marked `(converted)`, and not counted): they are known to link, so a verdict flip on
 one of them means the model broke.
 
-    OK       battle/main/misc12  func_80082D4C  jtbl_80070150 +0x60 8 words 8 cases pad +0
-    PAD+4    battle/main/misc11  func_80081318  jtbl_80070030 +0x1B4 8 words 8 cases pad +4
-    PADWORD  battle/main/misc23  func_800A6884  jtbl_80070554 +0x0 6 words 5 cases pad +0 PADWORD
+    OK       battle/main/misc12  BattleAdvanceSlotMenuStateCharge  jtbl_80070150 +0x60 8 words 8 cases pad +0
+    PAD+4    battle/main/misc11  BattleAdvanceSlotMenuStateItem  jtbl_80070030 +0x1B4 8 words 8 cases pad +4
+    PADWORD  battle/main/misc23  BattleApplyColorTint  jtbl_80070554 +0x0 6 words 5 cases pad +0 PADWORD
 
 Two independent checks, both needed:
 
@@ -38,10 +38,10 @@ Either way a C switch over that range emits exactly N words, and retail's extra 
 is a pad.
   PADWORD    retail's table is longer than N words at the END of the range: the pad
              word is retail's, no C emits it, the unit's `.rodata` ends short and the
-             overlay shifts (round 130: menu/misc10 func_801E3ECC, 8 words for
-             `sltiu ...,0x7`; battle/misc23 func_800A6884, 6 words for `sltiu ...,0x5`).
+             overlay shifts (round 130: menu/misc10 MenuCopyGearEquipmentSlots, 8 words for
+             `sltiu ...,0x7`; battle/misc23 BattleApplyColorTint, 6 words for `sltiu ...,0x5`).
              When a jump table follows the pad at the aligned end, that word is cc1's
-             own `.align 3` and the length is fine (world_map/misc11 func_8008A72C:
+             own `.align 3` and the length is fine (world_map/misc11 WorldMapUpdateLeaderActorSlot:
              `sltiu ...,0x41`, 66 words whose last is that padding).
   SHORTWORD  retail's table is SHORTER than N words: the source has cases with no
              body of their own, and the C switch has to be extended with empty
@@ -64,12 +64,12 @@ is a different length for another reason (a default case that is not the last on
 different jump-table alignment inside the table).
 
 The cases that pin the model (re-check after any change to table_pads/dispatch_counts):
-`battle/main/misc11` must be PAD+4 for every table after func_80080160's - round 128
+`battle/main/misc11` must be PAD+4 for every table after BattleRunSlotTurnMenu's - round 128
 built that unit's whole family and its .rodata ended at 0x278 instead of 0x274 - and
 every table in `battle/main/misc12` must be OK (round 64 converted three of them).
-Length: func_801E3ECC and func_800A6884 must be PADWORD; world_map/misc11's
-func_8008A72C (65 and 5 cases) and func_8008BB40 (13) OK; battle/misc18's
-BattleRollSlotConditionAction (6) and BattleSetSlotConditionActionValue (8) OK.
+Length: MenuCopyGearEquipmentSlots and BattleApplyColorTint must be PADWORD; world_map/misc11's
+WorldMapUpdateLeaderActorSlot (65 and 5 cases) and WorldMapModeInitActorSlot2 (13) OK; battle/misc18's
+BattleRollDrainAction (6) and BattleRollFormulaDamage (8) OK.
 """
 import argparse
 import re

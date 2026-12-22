@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Find the matched functions (twins) that an unmatched stub is a copy of.
 
-    tools/scripts/twin_for.py func_8009F1C4              # best twins + stub siblings
-    tools/scripts/twin_for.py func_800822C4 --bin battle # overlays reuse addresses
+    tools/scripts/twin_for.py <Func>                 # best twins + stub siblings
+    tools/scripts/twin_for.py <Func> --bin battle    # overlays reuse addresses
     tools/scripts/twin_for.py --queue [--min 0.8]        # every stub with a twin, TSV
     tools/scripts/twin_for.py --rebuild                  # drop the cache first
 

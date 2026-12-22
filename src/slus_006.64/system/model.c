@@ -25,8 +25,8 @@ extern SVECTOR* g_pCurModelVertices;
 
 extern u8* g_pCurModelPrimData;
 extern s32 g_ModelRenderTestFlags;
-extern s32 g_BattleFramePolyCount;
-extern s32 g_BattleEmittedPacketCount;
+extern s32 g_ModelPolyCount;
+extern s32 g_ModelEmittedPacketCount;
 extern s32 g_GfxOTDepthShift;
 extern u32* g_pCurModelOt;
 extern ModelPacketNode* g_pCurModelPacketNode;
@@ -203,7 +203,7 @@ int ModelRenderPacket(ModelPart* pModelPart, void* pPacket, u32* pOt, u32 render
     g_pCurModelLightData = pModelPart->pLightData;
     g_pCurModelNormals = (SVECTOR*)pModelPart->pNormals;
     g_pCurModelVertices = pModelPart->pVertices;
-    g_BattleFramePolyCount += pModelPart->polyCount;
+    g_ModelPolyCount += pModelPart->polyCount;
 
     while (--i != -1) {
         pNode = g_pCurModelPacketNode;
@@ -294,7 +294,7 @@ void ModelInitializePacket(ModelPart* pModelPart, void* pPacket, int mode) {
     }
 
     numNodes = pModelPart->nodeCount;
-    g_BattleFramePolyCount += pModelPart->polyCount;
+    g_ModelPolyCount += pModelPart->polyCount;
 
     while (--numNodes != -1) {
         pNode = g_pCurModelPacketNode;
@@ -925,7 +925,7 @@ void ModelLoadTextureBlock(ModelTextureBlock* pBlock) {
 
 // Uploads every image of a model's texture list to VRAM. Images of the two
 // relocatable kinds are placed according to their mode.
-int func_8002DDE4(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY) {
+int ModelLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY) {
     RECT rect;
     u8* p;
     int count;
@@ -1137,7 +1137,7 @@ typedef struct {
 
 // Takes private copies of a morphing part's vertex arrays and builds the state
 // ModelUpdatePartPose animates it with.
-ModelPoseState* func_800303C8(ModelPart* pModelPart, int allocFlags) {
+ModelPoseState* ModelPartCreatePose(ModelPart* pModelPart, int allocFlags) {
     ModelPoseState* pPose;
     ModelLodWeight* pWeights;
     u32* pLodData;
@@ -1250,7 +1250,7 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_80030750);
 // the way the original does with $t0, so the instruction sequence cannot be produced.
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_80030988);
 
-void func_80030A30(u16 index, ModelLight* pLight) {
+void ModelSetDirectionalLight(u16 index, ModelLight* pLight) {
     VECTOR direction;
 
     direction.vx = -pLight->x;
@@ -1263,7 +1263,7 @@ void func_80030A30(u16 index, ModelLight* pLight) {
     gte_SetColorMatrixRows_gpr(&g_ModelLightColors);
 }
 
-void func_80030B14(MATRIX* pMatrix) {
+void ModelSetLightMatrix(MATRIX* pMatrix) {
     MATRIX light;
 
     gte_SetRotMatrixRows_gpr(&g_ModelLightDirections);
@@ -1279,7 +1279,7 @@ void func_80030B14(MATRIX* pMatrix) {
     gte_SetLightMatrixRows_gpr(&light);
 }
 
-void func_80030C40(u16 r, u16 g, u16 b) {
+void ModelSetBackColor12(u16 r, u16 g, u16 b) {
     gte_SetBackColor(r >> 4, g >> 4, b >> 4);
 }
 
@@ -1327,7 +1327,7 @@ void ModelDrawFlatQuads(ModelQuadIndices* pQuads, int count) {
                 setPolyF4(pPoly);
                 otz >>= g_GfxOTDepthShift;
                 addPrim(g_pCurModelOt + otz, pPoly);
-                g_BattleEmittedPacketCount++;
+                g_ModelEmittedPacketCount++;
             }
         }
         g_pCurModelPacket += sizeof(POLY_F4);
@@ -1478,45 +1478,46 @@ int ModelPartIsCulled(ModelPart* pModelPart, s32 testFlags) {
     return 1;
 }
 
-// The 21 functions from here to func_80031870 are the same hand-written packet
-// builder with a different command code: both constants are loaded through $at.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_800315A0);
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_800315C4);
+// AddPrim with the packet length passed in: one hand-written function per libgpu primitive,
+// in setlen order, differing only in the length (both constants are loaded through $at).
+// GT4 writes 11 where libgpu's setPolyGT4 writes 12.
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimPolyF3);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimPolyFT3);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_800315E8);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimPolyG3);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_8003160C);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimPolyGT3);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_80031630);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimPolyF4);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_80031654);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimPolyFT4);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_80031678);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimPolyG4);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_8003169C);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimPolyGT4);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_800316C0);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimLineF2);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_800316E4);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimLineG2);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_80031708);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimLineF3);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_8003172C);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimLineG3);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_80031750);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimLineF4);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_80031774);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimLineG4);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_80031798);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimSprt);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_800317BC);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimSprt8);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_800317E0);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimSprt16);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_80031804);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimTile);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_80031828);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimTile1);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_8003184C);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimTile8);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_80031870);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimTile16);

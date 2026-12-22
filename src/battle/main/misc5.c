@@ -12,7 +12,7 @@ extern u8 g_BattleSlotRows[];
 // One 0x60-byte entry of the screen slot table at g_BattleTextSlotRects: the VRAM rect the
 // slot's text texture is loaded into, the buffer that texture is rendered into,
 // the slot's enable flag and the width the rendered string came out at. Only the
-// enable flag, set by BattleSet/ClearSlotFlagB4 and cleared for every slot by
+// enable flag, set by BattleShowTextSlot, cleared by BattleHideTextSlot and for every slot by
 // src/battle/main/misc1.c's BattleHideAllTextSlots, is touched here; the other
 // three are written by misc1.c's BattleRunSlotTurn and misc3.c's BattleQueueCommandFA, which
 // reach them through the g_BattleTextSlotRects (+0x0), g_BattleTextSlotBuffers (+0x8) and g_BattleTextSlotWidths

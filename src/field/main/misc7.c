@@ -263,7 +263,7 @@ void FieldScriptVMHandlerWalkToActor(void) {
     if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 == 0xFFFF) {
         g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 = FieldScriptVMGetArgument(2);
     }
-    if (func_80099AC0(FieldScriptVMGetArgument(2)) == 0) {
+    if (FieldScriptVMStepActorWalk(FieldScriptVMGetArgument(2)) == 0) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 4;
     }
 }
@@ -271,7 +271,7 @@ void FieldScriptVMHandlerWalkToActor(void) {
 void FieldScriptVMHandlerWalkToActorUnbounded(void) {
     g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0x17 = 2;
     g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 = 0xFFFF;
-    if (func_80099AC0(0xFFFF) == 0) {
+    if (FieldScriptVMStepActorWalk(0xFFFF) == 0) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
     }
 }
@@ -286,7 +286,7 @@ void FieldScriptVMHandlerWalkInDirection(void) {
     if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 == 0xFFFF) {
         g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 = FieldScriptVMGetArgument(3);
     }
-    if (func_80099AC0(FieldScriptVMGetArgument(3)) == 0) {
+    if (FieldScriptVMStepActorWalk(FieldScriptVMGetArgument(3)) == 0) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
     }
 }
@@ -301,7 +301,7 @@ void FieldScriptVMHandlerWalkByOffset(void) {
     if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 == 0xFFFF) {
         g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 = FieldScriptVMGetArgument(6);
     }
-    if (func_80099AC0(FieldScriptVMGetArgument(6)) == 0) {
+    if (FieldScriptVMStepActorWalk(FieldScriptVMGetArgument(6)) == 0) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 8;
     }
 }
@@ -314,7 +314,7 @@ void FieldScriptVMHandlerWalkByOffsetUnbounded(void) {
         g_FieldScriptVMCurActor->moveStep.vz = CONV_TO_GTE(g_FieldScriptVMCurActor->position.vz);
     }
     g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 = 0xFFFF;
-    if (func_80099AC0(0xFFFF) == 0) {
+    if (FieldScriptVMStepActorWalk(0xFFFF) == 0) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 6;
     }
 }
@@ -324,7 +324,7 @@ void FieldScriptVMHandlerWalkToPosition(void) {
     if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 == 0xFFFF) {
         g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 = FieldScriptVMGetArgument(6);
     }
-    if (func_80099AC0(FieldScriptVMGetArgument(6)) == 0) {
+    if (FieldScriptVMStepActorWalk(FieldScriptVMGetArgument(6)) == 0) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 8;
     }
 }
@@ -341,7 +341,7 @@ void FieldScriptVMHandlerDebugPrintVariable(void) {
     if (g_FieldSystemMode == 0) {
         int nValue = FieldScriptVMGetVariableValue(FieldScriptVMGetInstructionArgument(1) & 0xFFFF);
 
-        func_800379C8("DEB=%xh %d \n", nValue, nValue);
+        FontPrintfThunk("DEB=%xh %d \n", nValue, nValue);
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
@@ -686,7 +686,7 @@ launch:
 void FieldScriptVMHandlerWalkToPositionUnbounded(void) {
     g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0x17 = 0;
     g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 = 0xFFFF;
-    if (func_80099AC0(0xFFFF) == 0) {
+    if (FieldScriptVMStepActorWalk(0xFFFF) == 0) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 0x6;
     }
 }

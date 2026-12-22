@@ -85,38 +85,38 @@ void MenuProcessControllerInput(void) {
         return;
     }
     while (ControllerPopState()) {
-        if (g_C1ButtonStatePressedOnce & CTRL_BTN_RIGHT) {
+        if (g_C1ButtonStatePressRepeat & CTRL_BTN_RIGHT) {
             input = MENU_INPUT_RIGHT;
             break;
         }
-        if (g_C1ButtonStatePressedOnce & CTRL_BTN_DOWN) {
+        if (g_C1ButtonStatePressRepeat & CTRL_BTN_DOWN) {
             input = MENU_INPUT_DOWN;
             break;
         }
-        if (g_C1ButtonStatePressedOnce & CTRL_BTN_LEFT) {
+        if (g_C1ButtonStatePressRepeat & CTRL_BTN_LEFT) {
             input = MENU_INPUT_LEFT;
             break;
         }
-        if (g_C1ButtonStatePressedOnce & CTRL_BTN_UP) {
+        if (g_C1ButtonStatePressRepeat & CTRL_BTN_UP) {
             input = MENU_INPUT_UP;
             break;
         }
-        if (g_C1ButtonStatePressedOnce & CTRL_BTN_CIRCLE) {
+        if (g_C1ButtonStatePressRepeat & CTRL_BTN_CIRCLE) {
             input = MENU_INPUT_CONFIRM;
             break;
         }
-        if (g_C1ButtonStatePressedOnce & CTRL_BTN_SELECT) {
+        if (g_C1ButtonStatePressRepeat & CTRL_BTN_SELECT) {
             input = 12;
             g_Menu->debuggerEnabled = g_Menu->debuggerEnabled == 0;
             break;
         }
-        if (g_C1ButtonStatePressedOnce & CTRL_BTN_L1) {
+        if (g_C1ButtonStatePressRepeat & CTRL_BTN_L1) {
             if (g_Menu->debuggerPage) {
                 g_Menu->debuggerPage -= 1;
             }
             break;
         }
-        if (g_C1ButtonStatePressedOnce & CTRL_BTN_L2) {
+        if (g_C1ButtonStatePressRepeat & CTRL_BTN_L2) {
             g_Menu->debuggerPage += 1;
             break;
         }
@@ -337,4 +337,4 @@ void MenuMain() {
 // Not a function: the last 368 bytes of this unit's range (0xCF6C-0xD0DC) are
 // data that splat kept in .text, with no call site anywhere in the binary. No C
 // definition can emit bytes there, so this stays asm. See reports/TRACKER.md.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/menu", func_8001C76C);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/menu", g_BattleSlotMarkerModel);

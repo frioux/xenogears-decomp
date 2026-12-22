@@ -76,7 +76,7 @@
 // MenuShopItem.displayFlags: the item is left out of the sell list
 #define MENU_SHOP_ITEM_FLAG_HIDDEN_FROM_SELL 0x10
 
-// Menu screen size, and the offset ShopMenuSetVertices subtracts to make a vertex relative
+// Menu screen size, and the offset ShopMenuSetQuadVertices subtracts to make a vertex relative
 // to the centre of the screen
 #define MENU_SCREEN_WIDTH 320
 #define MENU_SCREEN_HEIGHT 224
@@ -167,7 +167,7 @@ extern int g_BuyMenuExplanationY[]; // Buy menu explanation graphics Y positions
 extern int g_SellMenuExplanationY[]; // Sell menu explanation graphics Y positions
 
 
-void ShopMenuSetPolyFT4Coords(POLY_FT4* pPoly, short x, short y, u_char u, u_char v, short width, short height) {
+void ShopMenuSetPolyFT4Rect(POLY_FT4* pPoly, short x, short y, u_char u, u_char v, short width, short height) {
     setXY4(
         pPoly,
         x,         y,
@@ -193,7 +193,7 @@ u_short ShopMenuGetCharacterBitMask(int maskIndex) {
     return g_CharacterBitMasks[maskIndex & 0xFF];
 }
 
-void ShopMenuParseNumberToString(u_int number) {
+void ShopMenuParseNumberToDigits(u_int number) {
     int i;
     unsigned int curValue;
 
@@ -217,7 +217,7 @@ void ShopMenuParseNumberToString(u_int number) {
     }
 }
 
-void ShopMenuUnk32CManager(u_char isInitialization) {
+void ShopMenuCardDataManager(u_char isInitialization) {
     if (isInitialization) {
         g_Menu->pCardData = HeapAlloc(sizeof(MenuCardData), 0);
         bzero(g_Menu->pCardData, sizeof(MenuCardData));
@@ -226,7 +226,7 @@ void ShopMenuUnk32CManager(u_char isInitialization) {
     HeapFree(g_Menu->pCardData);
 }
 
-void ShopMenuSetManager(u_char isInitialization) {
+void ShopMenuManagerManager(u_char isInitialization) {
     if (isInitialization) {
         g_Menu->pManager = HeapAlloc(sizeof(MenuManager), 0);
         bzero(g_Menu->pManager, sizeof(MenuManager));
@@ -244,7 +244,7 @@ void ShopMenuSelectionMenuManager(u_char isInitialization) {
     HeapFree(g_Menu->pSelectionMenu);
 }
 
-void ShopMenuUnk354Manager(u_char isInitialization) {
+void ShopMenuSubMenuPrimsManager(u_char isInitialization) {
     if (isInitialization) {
         g_Menu->pSubmenuPrims = HeapAlloc(sizeof(MenuSubMenuPrims), 0);
         bzero(g_Menu->pSubmenuPrims, sizeof(MenuSubMenuPrims));
@@ -262,7 +262,7 @@ void ShopMenuDressingRoomManager(u_char isInitialization) {
     HeapFree(g_Menu->pDressingRoom);
 }
 
-void ShopMenuUnk348Manager(u_char isInitialization) {
+void ShopMenuCursorPrimsManager(u_char isInitialization) {
     if (isInitialization) {
         g_Menu->pCursorPrims = HeapAlloc(sizeof(MenuSelectionCursorPrims), 0);
         bzero(g_Menu->pCursorPrims, sizeof(MenuSelectionCursorPrims));
@@ -421,7 +421,7 @@ void ShopMenuResetRenderContext(void) {
     g_Menu->renderContext = 0;
 }
 
-static inline void MenuSetSystemPalette(void* pPrim, u8 flag) {
+static inline void ShopMenuSetSystemPalette(void* pPrim, u8 flag) {
     POLY_FT4* pPoly = pPrim;
     pPoly->clut = flag ? g_SystemPalette2 : g_SystemPalette1;
 }
@@ -480,7 +480,7 @@ void ShopMenuSetStringPrimitives(MenuString* pString, int index, s32 texVOffset,
             #undef texCoordU
         }
 
-        MenuSetSystemPalette(pPoly, pString->palette);
+        ShopMenuSetSystemPalette(pPoly, pString->palette);
     }
 
     pString->hasVertices = 0;
@@ -519,7 +519,7 @@ void ShopMenuRenderStringsToVram(MenuString* pStringList, u8* pStringIdList, s32
     }
 }
 
-void ShopMenuLoadWhiteVramRow(void) {
+void ShopMenuLoadTextPalette(void) {
     RECT rect;
     u_short* pVramData;
     u8 _unused[0x8];
@@ -540,7 +540,7 @@ void ShopMenuInitializeMenuStrings(void) {
     SystemTransferPaletteToVRAM(0, 0x1D1);
     g_Menu->titleStrings[0].pVramBuffer = HeapAlloc(0x38E, 0);
     ShopMenuRenderStringsToVram(g_Menu->titleStrings, g_ShopMenuStringIds, 0, 4);
-    ShopMenuLoadWhiteVramRow();
+    ShopMenuLoadTextPalette();
 }
 
 void ShopMenuInitializeWindowBorders(void) {
@@ -577,7 +577,7 @@ void ShopMenuInitializeWindowBorders(void) {
 }
 
 void ShopMenuMovePointerCursor(int index, u_char drawHighlight) {
-    func_8002675C(
+    MenuResourceBuildScaledPolys(
         g_Menu->resources, MENU_TEX_POINTER_CURSOR,
         &g_Menu->pCursorPrims->polysPointerCursor, g_Menu->renderContext,
         g_ShopPointerCursorX[index], g_ShopPointerCursorY[index],
@@ -621,7 +621,7 @@ void ShopMenuHidePointerCursor(void) {
     g_Menu->pManager->unk3 = 0;
 }
 
-void ShopMenuSetPolyGradientColor(POLY_G4* pPoly, u_char red, u_char green, u_char blue) {
+void ShopMenuSetPolyG4Gradient(POLY_G4* pPoly, u_char red, u_char green, u_char blue) {
     SetPolyG4(pPoly);
     setRGB0(pPoly, red, green, blue);
     setRGB1(pPoly, red, green, blue);
@@ -629,7 +629,7 @@ void ShopMenuSetPolyGradientColor(POLY_G4* pPoly, u_char red, u_char green, u_ch
     setRGB3(pPoly, 0, 0, 0);
 }
 
-void ShopMenuInitializeBackgrounds(void) {
+void ShopMenuInitializeCursorPrims(void) {
     RECT rect;
     int i;
 
@@ -642,7 +642,7 @@ void ShopMenuInitializeBackgrounds(void) {
 
     for (i = 0; i < MENU_RENDER_CONTEXT_COUNT; i++) {
         // Yellow -> Black gradient
-        ShopMenuSetPolyGradientColor(&g_Menu->pCursorPrims->polyG4s[i], 128, 128, 0);
+        ShopMenuSetPolyG4Gradient(&g_Menu->pCursorPrims->polyG4s[i], 128, 128, 0);
         SetSemiTrans(&g_Menu->pCursorPrims->polyG4s[i], 1);
 
         // Green lines
@@ -776,7 +776,7 @@ void ShopMenuInitializeShopData(void) {
 }
 
 // Set vertices relative to center of screen?
-void ShopMenuSetVertices(SVECTOR* pVertices, u_short x, u_short y, u_short width, u_short height) {
+void ShopMenuSetQuadVertices(SVECTOR* pVertices, u_short x, u_short y, u_short width, u_short height) {
     pVertices[0].vx = x - MENU_SCREEN_CENTER_X;
     pVertices[0].vy = y - MENU_SCREEN_CENTER_Y;
     pVertices[0].vz = 0;
@@ -794,7 +794,7 @@ void ShopMenuSetVertices(SVECTOR* pVertices, u_short x, u_short y, u_short width
     pVertices[3].vz = 0;
 }
 
-void ShopMenuSetWindowBorderPrimitive(P_TAG* pPrim) {
+void ShopMenuSetPolySemiTransGrey(P_TAG* pPrim) {
     SetSemiTrans(pPrim, 1);
     SetShadeTex(pPrim, 0);
     setRGB0(pPrim, 128, 128, 128);
@@ -821,12 +821,12 @@ void ShopMenuUpdateScrollBarHandle(int x, int y, int scrollHandleHeight, int num
         yOffset = (yOffset * 4000) / 10000;
     }
 
-    func_8002675C(g_Menu->resources, MENU_TEX_SCROLL_BAR_HANDLE,
+    MenuResourceBuildScaledPolys(g_Menu->resources, MENU_TEX_SCROLL_BAR_HANDLE,
         g_Menu->pScrollHandle->polys, g_Menu->renderContext,
         x, y, 0x1000
     );
 
-    ShopMenuSetVertices(
+    ShopMenuSetQuadVertices(
         g_Menu->pScrollHandle->vertices,
         x, y + yOffset,
         8, scrollHandleHeight
@@ -871,7 +871,7 @@ void ShopMenuUpdateArrowCursor(int selectedIndex, int scrollOffset, u_char disab
     }
 
     if (scrollOffset != 1) {
-        func_8002675C(
+        MenuResourceBuildScaledPolys(
             g_Menu->resources, pArrowCursor->curAnimFrame + MENU_TEX_ARROW_CURSOR,
             pArrowCursor->polys, g_Menu->renderContext,
             0, 0, 0x1000
@@ -879,7 +879,7 @@ void ShopMenuUpdateArrowCursor(int selectedIndex, int scrollOffset, u_char disab
 
         pPoly = &pArrowCursor->polys[g_Menu->renderContext];
 
-        ShopMenuSetVertices(
+        ShopMenuSetQuadVertices(
             pArrowCursor->vertices,
             pPoly->x0 + 28, pPoly->y0 + yOffset,
             pPoly->x1 - pPoly->x0, pPoly->y3 - pPoly->y0
@@ -960,7 +960,7 @@ void ShopMenuInitializeScrollBar(u_char index, u_short x, u_short y, u_short wid
     MenuWindow* pWindow = g_Menu->windows[index];
 
     // Top ornament
-    func_8002675C(
+    MenuResourceBuildScaledPolys(
         g_Menu->resources,
         MENU_TEX_SCROLL_BAR_ORNAMENT,
         pWindow->polysScrollBarEnds,
@@ -969,7 +969,7 @@ void ShopMenuInitializeScrollBar(u_char index, u_short x, u_short y, u_short wid
     );
 
     // Bottom ornament
-    func_800263E4(
+    MenuResourceBuildMirroredPolys(
         g_Menu->resources,
         MENU_TEX_SCROLL_BAR_ORNAMENT,
         &pWindow->polysScrollBarEnds[2],
@@ -979,7 +979,7 @@ void ShopMenuInitializeScrollBar(u_char index, u_short x, u_short y, u_short wid
         0x1000, 0, 1
     );
 
-    func_8002675C(
+    MenuResourceBuildScaledPolys(
         g_Menu->resources,
         MENU_TEX_SCROLL_BAR_EMPTY,
         pWindow->polysScrollBarEmpty,
@@ -989,9 +989,9 @@ void ShopMenuInitializeScrollBar(u_char index, u_short x, u_short y, u_short wid
         0x1000
     );
 
-    ShopMenuSetVertices(pWindow->vertsScrollBarEnds, x, y, 8, 8);
-    ShopMenuSetVertices(&pWindow->vertsScrollBarEnds[4], x, y + height, 8, -8);
-    ShopMenuSetVertices(pWindow->vertsScrollBarEmpty, x, y + 8, 8, height - 8);
+    ShopMenuSetQuadVertices(pWindow->vertsScrollBarEnds, x, y, 8, 8);
+    ShopMenuSetQuadVertices(&pWindow->vertsScrollBarEnds[4], x, y + height, 8, -8);
+    ShopMenuSetQuadVertices(pWindow->vertsScrollBarEmpty, x, y + 8, 8, height - 8);
 }
 
 void ShopMenuInitializeWindowBorderCorners(u_char index, u_short x, u_short y, u_short width, u_short height) {
@@ -1001,28 +1001,28 @@ void ShopMenuInitializeWindowBorderCorners(u_char index, u_short x, u_short y, u
     pWindow = g_Menu->windows[index];
 
     pWindow->borderPrimCount = 0;
-    pWindow->borderPrimCount += func_8002675C(
+    pWindow->borderPrimCount += MenuResourceBuildScaledPolys(
         g_Menu->resources,
         MENU_TEX_WINDOW_BORDER_TOP_LEFT,
         &pWindow->polysWindowBorderCorners,
         g_Menu->renderContext,
         0, 0, 0x1000
     );
-    pWindow->borderPrimCount += func_8002675C(
+    pWindow->borderPrimCount += MenuResourceBuildScaledPolys(
         g_Menu->resources,
         MENU_TEX_WINDOW_BORDER_TOP_RIGHT,
         &pWindow->polysWindowBorderCorners[2 * pWindow->borderPrimCount],
         g_Menu->renderContext,
         0, 0, 0x1000
     );
-    pWindow->borderPrimCount += func_8002675C(
+    pWindow->borderPrimCount += MenuResourceBuildScaledPolys(
         g_Menu->resources,
         MENU_TEX_WINDOW_BORDER_BOTTOM_LEFT,
         &pWindow->polysWindowBorderCorners[2 * pWindow->borderPrimCount],
         g_Menu->renderContext,
         0, 0, 0x1000
     );
-    pWindow->borderPrimCount += func_8002675C(
+    pWindow->borderPrimCount += MenuResourceBuildScaledPolys(
         g_Menu->resources,
         MENU_TEX_WINDOW_BORDER_BOTTOM_RIGHT,
         &pWindow->polysWindowBorderCorners[2 * pWindow->borderPrimCount],
@@ -1030,25 +1030,25 @@ void ShopMenuInitializeWindowBorderCorners(u_char index, u_short x, u_short y, u
         0, 0, 0x1000
     );
 
-    ShopMenuSetVertices(
+    ShopMenuSetQuadVertices(
         pWindow->vertsWindowBorderCorners,
         x - 8,
         y + 8,
         16, -16
     );
-    ShopMenuSetVertices(
+    ShopMenuSetQuadVertices(
         &pWindow->vertsWindowBorderCorners[4],
         x + width + 8,
         y + 8,
         -16, -16
     );
-    ShopMenuSetVertices(
+    ShopMenuSetQuadVertices(
         &pWindow->vertsWindowBorderCorners[8],
         x - 8,
         y + height - 8,
         16, 16
     );
-    ShopMenuSetVertices(
+    ShopMenuSetQuadVertices(
         &pWindow->vertsWindowBorderCorners[0xC],
         x + width + 8,
         y + height - 8,
@@ -1056,7 +1056,7 @@ void ShopMenuInitializeWindowBorderCorners(u_char index, u_short x, u_short y, u
     );
 
     for (i = 0; i < 4; i++) {
-        ShopMenuSetWindowBorderPrimitive(&pWindow->polysWindowBorderCorners[i * 2 + g_Menu->renderContext]);
+        ShopMenuSetPolySemiTransGrey(&pWindow->polysWindowBorderCorners[i * 2 + g_Menu->renderContext]);
     }
 }
 
@@ -1086,7 +1086,7 @@ void ShopMenuSetWindowBorderTop(u_char index, u_short x, u_short y, u_short widt
     innerWidth = width - (MENU_WINDOW_BORDER_SIZE * 2);
     halfInnerWidth = innerWidth / 2;
 
-    ShopMenuSetVertices(
+    ShopMenuSetQuadVertices(
         pWindow->vertsWindowBorderTop1,
         x + MENU_WINDOW_BORDER_SIZE,
         y - MENU_WINDOW_BORDER_SIZE,
@@ -1094,7 +1094,7 @@ void ShopMenuSetWindowBorderTop(u_char index, u_short x, u_short y, u_short widt
         MENU_WINDOW_BORDER_SIZE * 2
     );
 
-    ShopMenuSetVertices(
+    ShopMenuSetQuadVertices(
         pWindow->vertsWindowBorderTop2,
         x + MENU_WINDOW_BORDER_SIZE + halfInnerWidth,
         y - MENU_WINDOW_BORDER_SIZE,
@@ -1103,7 +1103,7 @@ void ShopMenuSetWindowBorderTop(u_char index, u_short x, u_short y, u_short widt
     );
 
     for (i = 0; i < 2; i++) {
-        ShopMenuSetWindowBorderPrimitive(&pWindow->polysWindowBorderTop[i * 2 + g_Menu->renderContext]);
+        ShopMenuSetPolySemiTransGrey(&pWindow->polysWindowBorderTop[i * 2 + g_Menu->renderContext]);
     }
 }
 
@@ -1134,13 +1134,13 @@ void ShopMenuSetWindowBorderBottom(u_char index, u_short x, u_short y, u_short w
     width = innerWidth / 2;
     height = y + height - 8;
 
-    ShopMenuSetVertices(
+    ShopMenuSetQuadVertices(
         pWindow->vertsWindowBorderBottom1,
         x + 8,
         height,
         width, 16
     );
-    ShopMenuSetVertices(
+    ShopMenuSetQuadVertices(
         pWindow->vertsWindowBorderBottom2,
         x + 8 + width,
         height,
@@ -1148,7 +1148,7 @@ void ShopMenuSetWindowBorderBottom(u_char index, u_short x, u_short y, u_short w
     );
 
     for (i = 0; i < 2; i++) {
-        ShopMenuSetWindowBorderPrimitive(&pWindow->polysWindowBorderBottom[i * 2 + g_Menu->renderContext]);
+        ShopMenuSetPolySemiTransGrey(&pWindow->polysWindowBorderBottom[i * 2 + g_Menu->renderContext]);
     }
 }
 
@@ -1179,19 +1179,19 @@ void ShopMenuSetWindowBorderLeft(u_char index, u_short x, u_short y, u_short hei
     innerHeight = height - 16;
     halfInnerHeight = innerHeight / 2;
 
-    ShopMenuSetVertices(
+    ShopMenuSetQuadVertices(
         pWindow->vertsWindowBorderLeft1,
         x - 8, y + 8,
         16, halfInnerHeight
     );
-    ShopMenuSetVertices(
+    ShopMenuSetQuadVertices(
         pWindow->vertsWindowBorderLeft2,
         x - 8, y + 8 + halfInnerHeight,
         16, halfInnerHeight
     );
 
     for (i = 0; i < 2; i++) {
-        ShopMenuSetWindowBorderPrimitive(&pWindow->polysWindowBorderLeft[i * 2 + g_Menu->renderContext]);
+        ShopMenuSetPolySemiTransGrey(&pWindow->polysWindowBorderLeft[i * 2 + g_Menu->renderContext]);
     }
 }
 
@@ -1223,19 +1223,19 @@ void ShopMenuSetWindowBorderRight(u_char index, u_short x, u_short y, u_short wi
     innerHeight = height - 16;
     halfInnerHeight = innerHeight / 2;
 
-    ShopMenuSetVertices(
+    ShopMenuSetQuadVertices(
         pWindow->vertsWindowBorderRight1,
         width, y + 8,
         16, halfInnerHeight
     );
-    ShopMenuSetVertices(
+    ShopMenuSetQuadVertices(
         pWindow->vertsWindowBorderRight2,
         width, y + 8 + halfInnerHeight,
         16, halfInnerHeight
     );
 
     for (i = 0; i < 2; i++) {
-        ShopMenuSetWindowBorderPrimitive(&pWindow->polysWindowBorderRight[i * 2 + g_Menu->renderContext]);
+        ShopMenuSetPolySemiTransGrey(&pWindow->polysWindowBorderRight[i * 2 + g_Menu->renderContext]);
     }
 }
 
@@ -1244,7 +1244,7 @@ void ShopMenuSetWindow(u_char index, u_short x, u_short y, u_short width, u_shor
 
     pWindow = g_Menu->windows[index];
     g_Menu->pManager->shouldRenderWindow[index] = FALSE;
-    ShopMenuSetVertices(pWindow->vertsBackground, x, y, width, height);
+    ShopMenuSetQuadVertices(pWindow->vertsBackground, x, y, width, height);
     ShopMenuInitializeWindowBorderCorners(index, x, y, width, height);
     ShopMenuSetWindowBorderTop(index, x, y, width);
     ShopMenuSetWindowBorderBottom(index, x, y, width, height);
@@ -1297,7 +1297,7 @@ void ShopMenuInitializeWindow(u_char windowIndex, u_short x, u_short y, u_short 
     ShopMenuSetWindow(windowIndex, x, y, width, height, useDefaultMatrix, zIndex, hasScrollBar);
 }
 
-void ShopMenuUpdateWindows(void) {
+void ShopMenuUpdateWindowAnimations(void) {
     u_char flag;
     int i;
     MenuWindowParameters* pWindowInfo;
@@ -1341,7 +1341,7 @@ void ShopMenuUpdateWindows(void) {
 }
 
 // Project and draw polygons
-void ShopMenuRenderPolygons(int numPolygons, SVECTOR* pVertices, POLY_FT4* pPolys, int renderContext) {
+void ShopMenuRenderTransformedQuads(int numPolygons, SVECTOR* pVertices, POLY_FT4* pPolys, int renderContext) {
     long interpolated;
     long flag;
     int i;
@@ -1375,9 +1375,9 @@ void ShopMenuRenderString(int stringLength, POLY_FT4* pPolys, int renderContext)
     }
 }
 
-void ShopMenuRenderScrollBarHandle(void) {
+void ShopMenuAddScrollBarHandlePrims(void) {
     if (g_Menu->pManager->scrollHandleActive) {
-        ShopMenuRenderPolygons(1, g_Menu->pScrollHandle->vertices, g_Menu->pScrollHandle->polys, g_Menu->pScrollHandle->renderContext);
+        ShopMenuRenderTransformedQuads(1, g_Menu->pScrollHandle->vertices, g_Menu->pScrollHandle->polys, g_Menu->pScrollHandle->renderContext);
     }
 }
 
@@ -1748,7 +1748,7 @@ void ShopMenuRenderPointerCursors(void) {
     }
 }
 
-void ShopMenuAddUnk4E0Prims(void) {
+void ShopMenuAddTitleStringPrims(void) {
     int i;
 
     for (i = 0; i < 4; i++) {
@@ -1761,7 +1761,7 @@ void ShopMenuAddUnk4E0Prims(void) {
     }
 }
 
-void ShopMenuAddUnk6E0Prims(void) {
+void ShopMenuAddOptionStringPrims(void) {
     int i;
 
     for (i = 0; i < 8; i++) {
@@ -1774,7 +1774,7 @@ void ShopMenuAddUnk6E0Prims(void) {
     }
 }
 
-void ShopMenuAddUnkAE0Prims(void) {
+void ShopMenuAddSubMenuChoiceStringPrims(void) {
     long interpolated;
     long flag;
     int i;
@@ -1816,7 +1816,7 @@ int ShopMenuDelayLoop6(void) {
 }
 
 // Render confirmation window text?
-void ShopMenuAddUnk1DE0Prims(void) {
+void ShopMenuAddModalStringPrims(void) {
     long interpolated;
     long flag;
     MenuString* pString;
@@ -1848,20 +1848,20 @@ void ShopMenuAddUnk1DE0Prims(void) {
 }
 
 // Draw the black dimming effect
-void ShopMenuRenderBackgroundDim(void) {
+void ShopMenuAddDimEffectPrims(void) {
     AddPrim(&g_Menu->pGfxEnv->ot[8], &g_Menu->pCursorPrims->polysDimEffect[g_Menu->renderContext]);
     AddPrim(&g_Menu->pGfxEnv->ot[8], &g_Menu->pCursorPrims->drawModeDimEffect[g_Menu->renderContext]);
 }
 
 void ShopMenuAddStringGroupPrims(void) {
-    ShopMenuAddUnk4E0Prims();
-    ShopMenuAddUnk6E0Prims();
-    ShopMenuAddUnkAE0Prims();
+    ShopMenuAddTitleStringPrims();
+    ShopMenuAddOptionStringPrims();
+    ShopMenuAddSubMenuChoiceStringPrims();
     ShopMenuDelayLoop6();
-    ShopMenuAddUnk1DE0Prims();
+    ShopMenuAddModalStringPrims();
 }
 
-void ShopMenuRenderSelectionMenu(void) {
+void ShopMenuAddSelectionMenuPrims(void) {
     int i;
 
     if (g_Menu->pManager->shouldRenderSelectionMenu) {
@@ -1908,19 +1908,19 @@ void ShopMenuRenderSelectionMenu(void) {
     }
 }
 
-void ShopMenuAddUnk354Prims(void) {
+void ShopMenuAddSubMenuPrims(void) {
     if (g_Menu->pManager->shouldRenderSubmenuStrings) {
         ShopMenuRenderString(g_Menu->pSubmenuPrims->polys500PrimCount, g_Menu->pSubmenuPrims->polys500, g_Menu->pSubmenuPrims->polys500RenderCtx);
         ShopMenuRenderString(g_Menu->pSubmenuPrims->polys0PrimCount, g_Menu->pSubmenuPrims->polys0, g_Menu->pSubmenuPrims->polys0RenderCtx);
     }
 }
 
-void ShopMenuRenderArrowCursors(void) {
+void ShopMenuAddArrowCursorPrims(void) {
     int i;
 
     for (i = 0; i < MENU_MAX_NUM_ARROW_CURSORS; i++) {
         if (g_Menu->pManager->shouldRenderArrowCursor[i]) {
-            ShopMenuRenderPolygons(1,
+            ShopMenuRenderTransformedQuads(1,
                 g_Menu->arrowCursors[i]->vertices,
                 g_Menu->arrowCursors[i]->polys,
                 g_Menu->arrowCursors[i]->renderContext
@@ -1931,18 +1931,18 @@ void ShopMenuRenderArrowCursors(void) {
 
 void ShopMenuRender(void) {
     if (g_Menu->shouldDrawMenu) {
-        ShopMenuUpdateWindows();
+        ShopMenuUpdateWindowAnimations();
         ShopMenuRenderPointerCursors();
         ShopMenuAddStringGroupPrims();
         ShopMenuAddPointerCursorPrims();
-        ShopMenuRenderArrowCursors();
+        ShopMenuAddArrowCursorPrims();
         ShopMenuAddShopPrims();
-        ShopMenuRenderScrollBarHandle();
-        ShopMenuRenderSelectionMenu();
-        ShopMenuAddUnk354Prims();
+        ShopMenuAddScrollBarHandlePrims();
+        ShopMenuAddSelectionMenuPrims();
+        ShopMenuAddSubMenuPrims();
         ShopMenuRenderWindows();
     }
-    ShopMenuRenderBackgroundDim();
+    ShopMenuAddDimEffectPrims();
 }
 
 void ShopMenuPlaySoundEffect(u_char soundEffectId) {
@@ -1966,7 +1966,7 @@ void ShopMenuPollInput(void) {
             if (wasControllerUnplugged == 0) {
                 wasControllerUnplugged++;
                 SoundMuteAllSpuChannels();
-                savedValue = g_SpuChannelMask;
+                savedValue = g_PlayTimeVBlanks;
             }
             continue;
         }
@@ -1974,7 +1974,7 @@ void ShopMenuPollInput(void) {
         isLooping--;
         if (wasControllerUnplugged) {
             SoundEnableAllSpuChannels();
-            g_SpuChannelMask = savedValue;
+            g_PlayTimeVBlanks = savedValue;
         }
     }
 
@@ -1982,61 +1982,61 @@ void ShopMenuPollInput(void) {
         ControllerResetState();
     } else {
         while (ControllerPopState()) {
-            if (g_C1ButtonStatePressedOnce & CTRL_BTN_RIGHT) {
+            if (g_C1ButtonStatePressRepeat & CTRL_BTN_RIGHT) {
                 input = MENU_INPUT_RIGHT;
                 ShopMenuPlaySoundEffect(MENU_SOUND_CURSOR);
                 break;
             }
-            if (g_C1ButtonStatePressedOnce & CTRL_BTN_DOWN) {
+            if (g_C1ButtonStatePressRepeat & CTRL_BTN_DOWN) {
                 input = MENU_INPUT_DOWN;
                 ShopMenuPlaySoundEffect(MENU_SOUND_CURSOR);
                 break;
             }
-            if (g_C1ButtonStatePressedOnce & CTRL_BTN_LEFT) {
+            if (g_C1ButtonStatePressRepeat & CTRL_BTN_LEFT) {
                 input = MENU_INPUT_LEFT;
                 ShopMenuPlaySoundEffect(MENU_SOUND_CURSOR);
                 break;
             }
-            if (g_C1ButtonStatePressedOnce & CTRL_BTN_UP) {
+            if (g_C1ButtonStatePressRepeat & CTRL_BTN_UP) {
                 input = MENU_INPUT_UP;
                 ShopMenuPlaySoundEffect(MENU_SOUND_CURSOR);
                 break;
             }
-            if (g_C1ButtonStateReleased & CTRL_BTN_CIRCLE) {
+            if (g_C1ButtonStateNewlyPressed & CTRL_BTN_CIRCLE) {
                 input = MENU_INPUT_CONFIRM;
                 break;
             }
-            if (g_C1ButtonStateReleased & CTRL_BTN_CROSS) {
+            if (g_C1ButtonStateNewlyPressed & CTRL_BTN_CROSS) {
                 input = MENU_INPUT_BACK;
                 ShopMenuPlaySoundEffect(MENU_SOUND_CANCEL);
                 break;
             }
-            if (g_C1ButtonStateReleased & CTRL_BTN_SQUARE) {
+            if (g_C1ButtonStateNewlyPressed & CTRL_BTN_SQUARE) {
                 input = MENU_INPUT_SQUARE;
                 break;
             }
-            if (g_C1ButtonStateReleased & CTRL_BTN_TRIANGLE) {
+            if (g_C1ButtonStateNewlyPressed & CTRL_BTN_TRIANGLE) {
                 input = MENU_INPUT_TRIANGLE;
                 break;
             }
-            if (g_C1ButtonStateReleased & CTRL_BTN_L1) {
+            if (g_C1ButtonStateNewlyPressed & CTRL_BTN_L1) {
                 input = MENU_INPUT_PREV;
                 break;
             }
-            if (g_C1ButtonStateReleased & CTRL_BTN_R1) {
+            if (g_C1ButtonStateNewlyPressed & CTRL_BTN_R1) {
                 input = MENU_INPUT_NEXT;
                 break;
             }
-            if (g_C1ButtonStateReleased & CTRL_BTN_START) {
+            if (g_C1ButtonStateNewlyPressed & CTRL_BTN_START) {
                 input = MENU_INPUT_START;
                 break;
             }
-            if (g_C1ButtonStateReleased & CTRL_BTN_SELECT) {
+            if (g_C1ButtonStateNewlyPressed & CTRL_BTN_SELECT) {
                 g_Menu->debuggerEnabled = g_Menu->debuggerEnabled == 0;
                 input = MENU_INPUT_SELECT;
                 break;
             }
-            if (g_C1ButtonStateReleased & CTRL_BTN_L2) {
+            if (g_C1ButtonStateNewlyPressed & CTRL_BTN_L2) {
                 g_Menu->debuggerPage += 1;
                 break;
             }
@@ -2142,7 +2142,7 @@ void ShopMenuInitializePointerCursors(u_char mode) {
             /* fallthrough */
         case 2:
             for (i = 0; i < MENU_MAX_NUM_CURSORS; i++) {
-                func_8002675C(
+                MenuResourceBuildScaledPolys(
                     g_Menu->resources, MENU_TEX_POINTER_CURSOR,
                     &g_Menu->pCursors->polysCursor[i * 2], g_Menu->renderContext,
                     g_PointerCursorInitX[i], g_PointerCursorInitY[i],
@@ -2152,7 +2152,7 @@ void ShopMenuInitializePointerCursors(u_char mode) {
             }
             return;
         case 3:
-            func_8002675C(
+            MenuResourceBuildScaledPolys(
                 g_Menu->resources, MENU_TEX_POINTER_CURSOR,
                 &g_Menu->pCursors->polysCursor[0], g_Menu->renderContext,
                 0, 0,
@@ -2172,7 +2172,7 @@ void ShopMenuFreePointerCursors(void) {
     HeapFree(g_Menu->pCursors);
 }
 
-void ShopMenuStartOpenMenuTransition(void) {
+void ShopMenuStartOpenAnimation(void) {
     g_Menu->transitionEffectState = MENU_OPEN_ANIMATION_START;
     ShopMenuPlaySoundEffect(0x5B);
 }
@@ -2222,7 +2222,7 @@ void ShopMenuConfirmationWindowInitialize(u_char stringIndex) {
             pString->pVramBuffer, 0x36, i % 2
         );
         ShopMenuSetStringPrimitives(pString, i, 0, 0);
-        ShopMenuSetVertices(pString->vertices, xPosition, (i * 16) + 0x50, pString->width, FONT_LETTER_HEIGHT);
+        ShopMenuSetQuadVertices(pString->vertices, xPosition, (i * 16) + 0x50, pString->width, FONT_LETTER_HEIGHT);
         setUV4(
             &pString->polys[g_Menu->renderContext],
             0,                (i / 2) * FONT_LETTER_HEIGHT + 0x4E,
@@ -2345,12 +2345,12 @@ void ShopMenuFree(void) {
     do {
         ShopMenuUpdateAndRender();
     } while (g_Menu->renderContext);
-    ShopMenuUnk32CManager(MENU_DATA_FREE);
-    ShopMenuSetManager(MENU_DATA_FREE);
+    ShopMenuCardDataManager(MENU_DATA_FREE);
+    ShopMenuManagerManager(MENU_DATA_FREE);
     ShopMenuSelectionMenuManager(MENU_DATA_FREE);
-    ShopMenuUnk354Manager(MENU_DATA_FREE);
+    ShopMenuSubMenuPrimsManager(MENU_DATA_FREE);
     ShopMenuDressingRoomManager(MENU_DATA_FREE);
-    ShopMenuUnk348Manager(MENU_DATA_FREE);
+    ShopMenuCursorPrimsManager(MENU_DATA_FREE);
     ShopMenuLoadShopItemsData(SHOP_DATA_FREE);
     ShopMenuShopManager(MENU_DATA_FREE);
     HeapFree(g_Menu->resources);
@@ -2409,7 +2409,7 @@ void ShopMenuPositionSelectedString(u_char numStrings, MenuString* pStrings, u_c
     pShouldRenderFlags[index] = TRUE;
 }
 
-void ShopMenuInitializeShopModeSelectionMenu(int numTextures, int* pTextureIDs) {
+void ShopMenuRevealSelectionMenu(int numTextures, int* pTextureIDs) {
     int i;
     int j;
 
@@ -2428,7 +2428,7 @@ void ShopMenuInitializeShopModeSelectionMenu(int numTextures, int* pTextureIDs) 
         if (i != numTextures) {
             g_Menu->pSelectionMenu->numCursors = 0;
             for (j = 0; j < i; j++) {
-                g_Menu->pSelectionMenu->numCursors += func_8002675C(
+                g_Menu->pSelectionMenu->numCursors += MenuResourceBuildScaledPolys(
                     g_Menu->resources, pTextureIDs[j * 2],
                     &g_Menu->pSelectionMenu->polysCursors[g_Menu->pSelectionMenu->numCursors * 2],
                     g_Menu->renderContext,
@@ -2443,7 +2443,7 @@ void ShopMenuInitializeShopModeSelectionMenu(int numTextures, int* pTextureIDs) 
         g_Menu->pSelectionMenu->numTexts = 0;
         if (i != 1) {
             for (j = 0; j < i - 1; j++) {
-                g_Menu->pSelectionMenu->numTexts += func_8002675C(
+                g_Menu->pSelectionMenu->numTexts += MenuResourceBuildScaledPolys(
                     g_Menu->resources, pTextureIDs[j * 2 + 1],
                     &g_Menu->pSelectionMenu->polysTexts[g_Menu->pSelectionMenu->numTexts * 2],
                     g_Menu->renderContext,
@@ -2460,7 +2460,7 @@ void ShopMenuInitializeShopModeSelectionMenu(int numTextures, int* pTextureIDs) 
     }
 }
 
-void ShopMenuInitializeSubmenu(u_char menuOffset) {
+void ShopMenuRevealSubMenuChoicePrims(u_char menuOffset) {
     int isValid;
     int i;
     int j;
@@ -2478,7 +2478,7 @@ void ShopMenuInitializeSubmenu(u_char menuOffset) {
 
         for (j = 0; j < i; j++) {
             if (g_ShopSubmenuTextureIds[(menuOffset + g_Menu->mainMenuChoice) * 8 + j * 2] != MENU_RESOURCE_NONE) {
-                g_Menu->pSubmenuPrims->polys0PrimCount += func_8002675C(
+                g_Menu->pSubmenuPrims->polys0PrimCount += MenuResourceBuildScaledPolys(
                     g_Menu->resources,
                     g_ShopSubmenuTextureIds[(menuOffset + g_Menu->mainMenuChoice) * 8 + j * 2],
                     &g_Menu->pSubmenuPrims->polys0[g_Menu->pSubmenuPrims->polys0PrimCount * 2],
@@ -2504,7 +2504,7 @@ void ShopMenuInitializeSubmenu(u_char menuOffset) {
 
         for (j = 0; j < i; j++) {
             if (g_ShopSubmenuTextureIds[(menuOffset + g_Menu->mainMenuChoice) * 8 + j * 2] != MENU_RESOURCE_NONE) {
-                g_Menu->pSubmenuPrims->polys500PrimCount += func_8002675C(
+                g_Menu->pSubmenuPrims->polys500PrimCount += MenuResourceBuildScaledPolys(
                     g_Menu->resources,
                     g_ShopSubmenuTextureIds[(menuOffset + g_Menu->mainMenuChoice) * 8 + j * 2 + 1],
                     &g_Menu->pSubmenuPrims->polys500[g_Menu->pSubmenuPrims->polys500PrimCount * 2],
@@ -2525,7 +2525,7 @@ void ShopMenuInitializeSubmenu(u_char menuOffset) {
     }
 }
 
-void ShopMenuUpdateShopModeSelectionMenu(u_char numOptions, u_char selectedIndex, int* pTextureIDs) {
+void ShopMenuSetSelectionMenuPrims(u_char numOptions, u_char selectedIndex, int* pTextureIDs) {
     int cursorTextureID;
     int i;
 
@@ -2541,7 +2541,7 @@ void ShopMenuUpdateShopModeSelectionMenu(u_char numOptions, u_char selectedIndex
             cursorTextureID = pTextureIDs[i * 2];
         }
 
-        g_Menu->pSelectionMenu->numCursors += func_8002675C(
+        g_Menu->pSelectionMenu->numCursors += MenuResourceBuildScaledPolys(
             g_Menu->resources, cursorTextureID,
             &g_Menu->pSelectionMenu->polysCursors[g_Menu->pSelectionMenu->numCursors * 2],
             g_Menu->renderContext,
@@ -2549,7 +2549,7 @@ void ShopMenuUpdateShopModeSelectionMenu(u_char numOptions, u_char selectedIndex
             0x1000
         );
 
-        g_Menu->pSelectionMenu->numTexts += func_8002675C(
+        g_Menu->pSelectionMenu->numTexts += MenuResourceBuildScaledPolys(
             g_Menu->resources, pTextureIDs[i * 2 + 1],
             &g_Menu->pSelectionMenu->polysTexts[g_Menu->pSelectionMenu->numTexts * 2],
             g_Menu->renderContext,
@@ -2566,7 +2566,7 @@ void ShopMenuUpdateShopModeSelectionMenu(u_char numOptions, u_char selectedIndex
     g_Menu->pManager->shouldRenderPointerCursor = TRUE;
 }
 
-void ShopMenuUpdateSubmenuTextures(u_char menuOffset) {
+void ShopMenuSetSubMenuChoicePrims(u_char menuOffset) {
     int i;
     int textureID;
 
@@ -2581,7 +2581,7 @@ void ShopMenuUpdateSubmenuTextures(u_char menuOffset) {
             textureID = g_ShopSubmenuTextureIds[(menuOffset + g_Menu->mainMenuChoice) * 8 + i * 2];
         }
 
-        g_Menu->pSubmenuPrims->polys0PrimCount += func_8002675C(
+        g_Menu->pSubmenuPrims->polys0PrimCount += MenuResourceBuildScaledPolys(
             g_Menu->resources, textureID,
             &g_Menu->pSubmenuPrims->polys0[g_Menu->pSubmenuPrims->polys0PrimCount * 2],
             g_Menu->renderContext,
@@ -2589,7 +2589,7 @@ void ShopMenuUpdateSubmenuTextures(u_char menuOffset) {
             0x1000
         );
 
-        g_Menu->pSubmenuPrims->polys500PrimCount += func_8002675C(
+        g_Menu->pSubmenuPrims->polys500PrimCount += MenuResourceBuildScaledPolys(
             g_Menu->resources, g_ShopSubmenuTextTextureIds[(menuOffset + g_Menu->mainMenuChoice) * 8 + i * 2],
             &g_Menu->pSubmenuPrims->polys500[g_Menu->pSubmenuPrims->polys500PrimCount * 2],
             g_Menu->renderContext,
@@ -2651,7 +2651,7 @@ void ShopMenuShopModeMenuMain(void) {
     isRunning = TRUE;
     g_Menu->mainMenuChoice = MENU_CHOICE_BUY;
 
-    ShopMenuInitializeShopModeSelectionMenu(4, &g_ShopModeSelectionTextureIds);
+    ShopMenuRevealSelectionMenu(4, &g_ShopModeSelectionTextureIds);
 
     ShopMenuSetStringListVisible(1, 4, g_Menu->optionStrings, &g_ShopModeMenuStringIds, g_Menu->pManager->shouldRenderStrings);
 
@@ -2693,7 +2693,7 @@ void ShopMenuShopModeMenuMain(void) {
 
         // Update the selected option to the active one if we need to
         if (g_Menu->mainMenuChoice != g_Menu->mainMenuPrevChoice) {
-            ShopMenuUpdateShopModeSelectionMenu(MENU_SHOP_MODE_COUNT, g_Menu->mainMenuChoice, &g_ShopModeSelectionTextureIds);
+            ShopMenuSetSelectionMenuPrims(MENU_SHOP_MODE_COUNT, g_Menu->mainMenuChoice, &g_ShopModeSelectionTextureIds);
             ShopMenuPositionSelectedString(4, g_Menu->optionStrings, &g_ShopModeMenuStringIds, &g_ShopModeMenuStringOffsets,
                 g_Menu->pManager->shouldRenderStrings, g_Menu->mainMenuChoice, 0, 0
             );
@@ -2703,12 +2703,12 @@ void ShopMenuShopModeMenuMain(void) {
 }
 
 void ShopMenuMain(void) {
-    ShopMenuUnk32CManager(MENU_DATA_INITIALIZE);
-    ShopMenuSetManager(MENU_DATA_INITIALIZE);
+    ShopMenuCardDataManager(MENU_DATA_INITIALIZE);
+    ShopMenuManagerManager(MENU_DATA_INITIALIZE);
     ShopMenuSelectionMenuManager(MENU_DATA_INITIALIZE);
-    ShopMenuUnk354Manager(MENU_DATA_INITIALIZE);
+    ShopMenuSubMenuPrimsManager(MENU_DATA_INITIALIZE);
     ShopMenuDressingRoomManager(MENU_DATA_INITIALIZE);
-    ShopMenuUnk348Manager(MENU_DATA_INITIALIZE);
+    ShopMenuCursorPrimsManager(MENU_DATA_INITIALIZE);
     ShopMenuUnk1E20Manager(MENU_DATA_INITIALIZE);
     ShopMenuShopManager(MENU_DATA_INITIALIZE);
     g_Menu->pSelectionMenu->vramRect.x = MENU_SCREEN_VRAM_X;
@@ -2719,7 +2719,7 @@ void ShopMenuMain(void) {
     ShopMenuInitialize();
     ShopMenuResetRenderContext();
     ShopMenuInitializeMenuStrings();
-    ShopMenuInitializeBackgrounds();
+    ShopMenuInitializeCursorPrims();
     ShopMenuInitializeWindowBorders();
     ShopMenuInitializeShopData();
     g_Menu->shouldDrawMenu = TRUE;
@@ -2794,21 +2794,21 @@ void ShopMenuAddShopPrims(void) {
         ShopMenuRenderString(g_Menu->pShop->numPortraits, g_Menu->pShop->polysCharacterPortraits, g_Menu->pShop->portraitsRenderCtx);
         for (i = 0; i < SHOP_MAX_ITEMS_IN_VIEW; i++) {
             if (g_Menu->pShop->shouldRenderItemRows[i]) {
-                ShopMenuRenderPolygons(1, g_Menu->pShop->strItemNames[i].vertices, g_Menu->pShop->strItemNames[i].polys, g_Menu->pShop->strItemNames[i].renderContext);
-                ShopMenuRenderPolygons(1, g_Menu->pShop->strItemQuantities[i].vertices, g_Menu->pShop->strItemQuantities[i].polys, g_Menu->pShop->strItemQuantities[i].renderContext);
+                ShopMenuRenderTransformedQuads(1, g_Menu->pShop->strItemNames[i].vertices, g_Menu->pShop->strItemNames[i].polys, g_Menu->pShop->strItemNames[i].renderContext);
+                ShopMenuRenderTransformedQuads(1, g_Menu->pShop->strItemQuantities[i].vertices, g_Menu->pShop->strItemQuantities[i].polys, g_Menu->pShop->strItemQuantities[i].renderContext);
             }
         }
 
         if (g_Menu->pShop->shouldRenderItemDesc) {
-            ShopMenuRenderPolygons(1, g_Menu->pShop->strItemDesc.vertices, g_Menu->pShop->strItemDesc.polys, g_Menu->pShop->strItemDesc.renderContext);
+            ShopMenuRenderTransformedQuads(1, g_Menu->pShop->strItemDesc.vertices, g_Menu->pShop->strItemDesc.polys, g_Menu->pShop->strItemDesc.renderContext);
         }
 
         if (g_Menu->pShop->shouldRenderStr44B0) {
-            ShopMenuRenderPolygons(1, g_Menu->pShop->str44B0.vertices, g_Menu->pShop->str44B0.polys, g_Menu->pShop->str44B0.renderContext);
+            ShopMenuRenderTransformedQuads(1, g_Menu->pShop->str44B0.vertices, g_Menu->pShop->str44B0.polys, g_Menu->pShop->str44B0.renderContext);
         }
 
         if (g_Menu->pShop->shouldRenderStr45B0) {
-            ShopMenuRenderPolygons(1, g_Menu->pShop->str45B0.vertices, g_Menu->pShop->str45B0.polys, g_Menu->pShop->str45B0.renderContext);
+            ShopMenuRenderTransformedQuads(1, g_Menu->pShop->str45B0.vertices, g_Menu->pShop->str45B0.polys, g_Menu->pShop->str45B0.renderContext);
         }
 
         if (g_Menu->pShop->shouldRenderPrices) {
@@ -2866,7 +2866,7 @@ void ShopMenuUpdateCharacterPortraits(void) {
         numCharacters = 0;
         for (characterIndex = 0; characterIndex < i; characterIndex++) {
             if (g_Menu->availableCharacters[characterIndex]) {
-                g_Menu->pShop->numPortraits += func_8002675C(
+                g_Menu->pShop->numPortraits += MenuResourceBuildScaledPolys(
                     g_Menu->resources, characterIndex + MENU_TEX_CHARACTER_PORTRAITS_SMALL,
                     &g_Menu->pShop->polysCharacterPortraits[numCharacters * 2],
                     g_Menu->renderContext,
@@ -2883,12 +2883,12 @@ void ShopMenuUpdateCharacterPortraits(void) {
 }
 
 // Explanations are strings such as "Attack", "Defense", the "- <==> +" graphics.
-void ShopMenuUpdateBuyMenuExplanationGraphics(void) {
+void ShopMenuBuildBuyExplanations(void) {
     int i;
 
     g_Menu->pShop->explanationsLen = 0;
     for (i = 0; i < 4; i++) {
-        g_Menu->pShop->explanationsLen += func_8002675C(
+        g_Menu->pShop->explanationsLen += MenuResourceBuildScaledPolys(
             g_Menu->resources, g_BuyMenuExplanationTextureIds[i],
             &g_Menu->pShop->polysExplanations[g_Menu->pShop->explanationsLen * 2],
             g_Menu->renderContext,
@@ -2899,12 +2899,12 @@ void ShopMenuUpdateBuyMenuExplanationGraphics(void) {
     g_Menu->pShop->explanationsRenderCtx = g_Menu->renderContext;
 }
 
-void ShopMenuUpdateSellMenuExplanationGraphics(void) {
+void ShopMenuBuildSellExplanations(void) {
     int i;
 
     g_Menu->pShop->explanationsLen = 0;
     for (i = 0; i < 2; i++) {
-        g_Menu->pShop->explanationsLen += func_8002675C(
+        g_Menu->pShop->explanationsLen += MenuResourceBuildScaledPolys(
             g_Menu->resources, g_SellMenuExplanationTextureIds[i],
             &g_Menu->pShop->polysExplanations[g_Menu->pShop->explanationsLen * 2],
             g_Menu->renderContext,
@@ -2919,12 +2919,12 @@ void ShopMenuUpdateGoldGraphics(u_int goldBefore, u_int totalPrice, u_int goldAf
     int i;
     u_char digit;
 
-    ShopMenuParseNumberToString(goldBefore);
+    ShopMenuParseNumberToDigits(goldBefore);
     g_Menu->pShop->goldBeforeStrLen = 0;
     for (i = 0; i < MENU_MAX_DIGITS; i++) {
         digit = g_Menu->digits[i];
         if (digit != MENU_DIGIT_NONE) {
-            g_Menu->pShop->goldBeforeStrLen += func_8002675C(
+            g_Menu->pShop->goldBeforeStrLen += MenuResourceBuildScaledPolys(
                 g_Menu->resources, digit,
                 &g_Menu->pShop->polysGoldBefore[g_Menu->pShop->goldBeforeStrLen * 2],
                 g_Menu->renderContext,
@@ -2935,12 +2935,12 @@ void ShopMenuUpdateGoldGraphics(u_int goldBefore, u_int totalPrice, u_int goldAf
     }
     g_Menu->pShop->goldBeforeRenderCtx = g_Menu->renderContext;
 
-    ShopMenuParseNumberToString(totalPrice);
+    ShopMenuParseNumberToDigits(totalPrice);
     g_Menu->pShop->totalPriceStrLen = 0;
     for (i = 0; i < MENU_MAX_DIGITS; i++) {
         digit = g_Menu->digits[i];
         if (digit != MENU_DIGIT_NONE) {
-            g_Menu->pShop->totalPriceStrLen += func_8002675C(
+            g_Menu->pShop->totalPriceStrLen += MenuResourceBuildScaledPolys(
                 g_Menu->resources, digit,
                 &g_Menu->pShop->polysTotalPrice[g_Menu->pShop->totalPriceStrLen * 2],
                 g_Menu->renderContext,
@@ -2951,12 +2951,12 @@ void ShopMenuUpdateGoldGraphics(u_int goldBefore, u_int totalPrice, u_int goldAf
     }
     g_Menu->pShop->totalPriceRenderCtx = g_Menu->renderContext;
 
-    ShopMenuParseNumberToString(goldAfter);
+    ShopMenuParseNumberToDigits(goldAfter);
     g_Menu->pShop->goldAfterStrLen = 0;
     for (i = 0; i < MENU_MAX_DIGITS; i++) {
         digit = g_Menu->digits[i];
         if (digit != MENU_DIGIT_NONE) {
-            g_Menu->pShop->goldAfterStrLen += func_8002675C(
+            g_Menu->pShop->goldAfterStrLen += MenuResourceBuildScaledPolys(
                 g_Menu->resources, digit,
                 &g_Menu->pShop->polysGoldAfter[g_Menu->pShop->goldAfterStrLen * 2],
                 g_Menu->renderContext,
@@ -3023,8 +3023,8 @@ u_short ShopMenuGetCharacterEquippedItemFlags(u_char itemID, u_char itemType) {
 }
 
 // Old-style declaration on purpose, as in ShopMenuRenderSellItemRows: retail's call site for
-// ShopMenuSetVertices saw no prototype, so its u_short y argument is passed unmasked.
-extern void ShopMenuSetVertices();
+// ShopMenuSetQuadVertices saw no prototype, so its u_short y argument is passed unmasked.
+extern void ShopMenuSetQuadVertices();
 // The digit codes are written through the rect struct's own expression (`&rect` + the
 // post-loop `k`), as in ShopMenuRenderSellItemRows: a RECT* local for the units digit and the
 // two LoadImage calls costs the `li s2,0x28` hoist and moves i from $s3 to $s2.
@@ -3106,13 +3106,13 @@ void ShopMenuRenderBuyItemRows(s32 scrollOffset, s32 newGoldAmount, u8* pItemAff
             setRECT(&rect, 0x180 + (i & 1) * 0x18, 0x80 + (i / 2) * FONT_LETTER_HEIGHT, 0x28, FONT_LETTER_HEIGHT);
             LoadImage(&rect, pWorkspace);
             ShopMenuSetStringPrimitives(&g_Menu->pShop->strItemNames[i], i, 0x80, pItemAffordable[i] + 1);
-            ShopMenuSetVertices(g_Menu->pShop->strItemNames[i].vertices, 0x24, 0x32 + FONT_LETTER_HEIGHT * i,
+            ShopMenuSetQuadVertices(g_Menu->pShop->strItemNames[i].vertices, 0x24, 0x32 + FONT_LETTER_HEIGHT * i,
                 g_Menu->pShop->strItemNames[i].width, FONT_LETTER_HEIGHT);
             setRECT(&rect, 0x180 + (i & 1) * 0x18, 0x80 + (i / 2) * FONT_LETTER_HEIGHT, 0x28, FONT_LETTER_HEIGHT);
             LoadImage(&rect, pWorkspace);
             DrawSync(0);
             ShopMenuSetStringPrimitives(&g_Menu->pShop->strItemQuantities[i], i, 0x80, pItemAffordable[i] + 2);
-            ShopMenuSetVertices(g_Menu->pShop->strItemQuantities[i].vertices, 0x8C, 0x32 + FONT_LETTER_HEIGHT * i,
+            ShopMenuSetQuadVertices(g_Menu->pShop->strItemQuantities[i].vertices, 0x8C, 0x32 + FONT_LETTER_HEIGHT * i,
                 g_Menu->pShop->strItemQuantities[i].width, FONT_LETTER_HEIGHT);
             g_Menu->pShop->strItemNames[i].renderContext = g_Menu->renderContext;
             g_Menu->pShop->strItemNames[i].renderContext = g_Menu->renderContext;
@@ -3120,20 +3120,20 @@ void ShopMenuRenderBuyItemRows(s32 scrollOffset, s32 newGoldAmount, u8* pItemAff
 
             if (g_Menu->pShop->curItemQuantities[scrollOffset + i]) {
                 polyColor = 0x1000;
-                g_Menu->pShop->inventoryPrimCounts[i] += func_8002675C(
+                g_Menu->pShop->inventoryPrimCounts[i] += MenuResourceBuildScaledPolys(
                     g_Menu->resources, 0xF1, g_Menu->pShop->polysShopInventory[i * 4],
                     g_Menu->renderContext, 0xB4, 0x36 + FONT_LETTER_HEIGHT * i, polyColor);
 
                 tensDigit = g_Menu->pShop->curItemQuantities[scrollOffset + i] / 10;
                 if (tensDigit) {
-                    g_Menu->pShop->inventoryPrimCounts[i] += func_8002675C(
+                    g_Menu->pShop->inventoryPrimCounts[i] += MenuResourceBuildScaledPolys(
                         g_Menu->resources, tensDigit,
                         &g_Menu->pShop->polysShopInventory[i * 4][g_Menu->pShop->inventoryPrimCounts[i] * 2],
                         g_Menu->renderContext, 0xBC, 0x36 + FONT_LETTER_HEIGHT * i, polyColor);
                 }
 
                 onesDigit = g_Menu->pShop->curItemQuantities[scrollOffset + i] % 10;
-                g_Menu->pShop->inventoryPrimCounts[i] += func_8002675C(
+                g_Menu->pShop->inventoryPrimCounts[i] += MenuResourceBuildScaledPolys(
                     g_Menu->resources, onesDigit,
                     &g_Menu->pShop->polysShopInventory[i * 4][g_Menu->pShop->inventoryPrimCounts[i] * 2],
                     g_Menu->renderContext, 0xC4, 0x36 + FONT_LETTER_HEIGHT * i, polyColor);
@@ -3314,7 +3314,7 @@ void ShopMenuSetQuantityHeldGraphics(u_char itemType, u_char itemID) {
     DrawSync(0);
 
     ShopMenuSetStringPrimitives(&g_Menu->pShop->str45B0, 9, 0x80, 0x82);
-    ShopMenuSetVertices(
+    ShopMenuSetQuadVertices(
         g_Menu->pShop->str45B0.vertices,
         0xF8, 0x8E,
         g_Menu->pShop->str45B0.width,
@@ -3380,13 +3380,13 @@ s32 ShopMenuUpdateBuyItemDescriptionGraphics(s32 itemIndex, s32 scrollOffset, u8
     DrawSync(0);
 
     ShopMenuSetStringPrimitives(&g_Menu->pShop->strItemDesc, 0, 0, 0);
-    ShopMenuSetPolyFT4Coords(
+    ShopMenuSetPolyFT4Rect(
         &g_Menu->pShop->strItemDesc.polys[g_Menu->renderContext],
         0x2C, 0x12, 0, 0x4E,
         g_Menu->pShop->strItemDesc.width,
         FONT_LETTER_HEIGHT
     );
-    ShopMenuSetVertices(
+    ShopMenuSetQuadVertices(
         g_Menu->pShop->strItemDesc.vertices,
         0x2C, 0x12,
         g_Menu->pShop->strItemDesc.width,
@@ -3417,7 +3417,7 @@ s32 ShopMenuUpdateBuyItemDescriptionGraphics(s32 itemIndex, s32 scrollOffset, u8
 
         // Portrait marker for the characters that already have the item equipped
         if (ShopMenuIsCharacterFlagSet(equippedFlags, i)) {
-            g_Menu->pShop->equipMarkPrimCount += func_8002675C(
+            g_Menu->pShop->equipMarkPrimCount += MenuResourceBuildScaledPolys(
                 g_Menu->resources, MENU_TEX_EQUIP_MARK,
                 &g_Menu->pShop->polys2D0[g_Menu->pShop->equipMarkPrimCount * 2],
                 g_Menu->renderContext,
@@ -3435,11 +3435,11 @@ s32 ShopMenuUpdateBuyItemDescriptionGraphics(s32 itemIndex, s32 scrollOffset, u8
             ShopMenuComputeStatChange(delta, isImprovement, itemId, itemType, i);
 
             if (delta[0]) {
-                ShopMenuParseNumberToString(delta[0]);
+                ShopMenuParseNumberToDigits(delta[0]);
                 for (k = 0; k < 3; k++) {
                     digit = g_Menu->digits[6 + k];
                     if (digit != MENU_DIGIT_NONE) {
-                        g_Menu->pShop->polys27B0PrimCounts[j] += func_8002675C(
+                        g_Menu->pShop->polys27B0PrimCounts[j] += MenuResourceBuildScaledPolys(
                             g_Menu->resources, digit,
                             &g_Menu->pShop->polys27B0[j][g_Menu->pShop->polys27B0PrimCounts[j] * 2],
                             g_Menu->renderContext,
@@ -3454,11 +3454,11 @@ s32 ShopMenuUpdateBuyItemDescriptionGraphics(s32 itemIndex, s32 scrollOffset, u8
             }
 
             if (delta[1]) {
-                ShopMenuParseNumberToString(delta[1]);
+                ShopMenuParseNumberToDigits(delta[1]);
                 for (k = 0; k < 3; k++) {
                     digit = g_Menu->digits[6 + k];
                     if (digit != MENU_DIGIT_NONE) {
-                        g_Menu->pShop->polys3020PrimCounts[j] += func_8002675C(
+                        g_Menu->pShop->polys3020PrimCounts[j] += MenuResourceBuildScaledPolys(
                             g_Menu->resources, digit,
                             &g_Menu->pShop->polys3020[j][g_Menu->pShop->polys3020PrimCounts[j] * 2],
                             g_Menu->renderContext,
@@ -3585,12 +3585,12 @@ void ShopMenuSetFinalPriceGraphics(unsigned int number) {
     int i;
     u_char digit;
 
-    ShopMenuParseNumberToString(number);
+    ShopMenuParseNumberToDigits(number);
     g_Menu->pShop->finalPriceStrLen = 0;
     for (i = 0; i < MENU_MAX_DIGITS; i++) {
         digit = g_Menu->digits[i];
         if (digit != MENU_DIGIT_NONE) {
-            g_Menu->pShop->finalPriceStrLen += func_8002675C(
+            g_Menu->pShop->finalPriceStrLen += MenuResourceBuildScaledPolys(
                 g_Menu->resources, digit,
                 &g_Menu->pShop->polysFinalPrice[g_Menu->pShop->finalPriceStrLen * 2],
                 g_Menu->renderContext,
@@ -3667,9 +3667,9 @@ u_char ShopMenuBuyMenu(void) {
             ShopMenuInitializeWindow(2, 0xC, 0x2A, 0xC4, 0x74, 0, 1, 4, 1);
             ShopMenuInitializeWindow(3, 0x20, 0xE, 0xFC, 0x14, 0, 1, 4, 0);
             ShopMenuInitializeWindow(5, 0xE0, 0x7A, 0x40, 0x24, 0, 1, 4, 0);
-            ShopMenuStartOpenMenuTransition();
+            ShopMenuStartOpenAnimation();
             ShopMenuUpdateCharacterPortraits();
-            ShopMenuUpdateBuyMenuExplanationGraphics();
+            ShopMenuBuildBuyExplanations();
             shouldInitialize = FALSE;
             while (g_Menu->transitionEffectState != MENU_ANIMATION_DONE) {
                 ShopMenuUpdateAndRender();
@@ -3881,13 +3881,13 @@ s32 ShopMenuUpdateItemDescription(u_char itemId, u_char itemType) {
     ShopMenuSetStringPrimitives(&g_Menu->pShop->str44B0, 0, 0, 0);
 
     g_Menu->pShop->str44B0.polys[g_Menu->renderContext].clut = g_SystemPalette2;
-    ShopMenuSetPolyFT4Coords(&g_Menu->pShop->strItemDesc.polys[g_Menu->renderContext], 0x2C, 0x12, 0, 0x4E,
+    ShopMenuSetPolyFT4Rect(&g_Menu->pShop->strItemDesc.polys[g_Menu->renderContext], 0x2C, 0x12, 0, 0x4E,
         g_Menu->pShop->strItemDesc.width, FONT_LETTER_HEIGHT);
-    ShopMenuSetPolyFT4Coords(&g_Menu->pShop->str44B0.polys[g_Menu->renderContext], 0x98, 0x12, 0, 0x4E,
+    ShopMenuSetPolyFT4Rect(&g_Menu->pShop->str44B0.polys[g_Menu->renderContext], 0x98, 0x12, 0, 0x4E,
         g_Menu->pShop->str44B0.width, FONT_LETTER_HEIGHT);
-    ShopMenuSetVertices(g_Menu->pShop->strItemDesc.vertices, 0x2C, 0x12, g_Menu->pShop->strItemDesc.width,
+    ShopMenuSetQuadVertices(g_Menu->pShop->strItemDesc.vertices, 0x2C, 0x12, g_Menu->pShop->strItemDesc.width,
         FONT_LETTER_HEIGHT);
-    ShopMenuSetVertices(g_Menu->pShop->str44B0.vertices, 0x98, 0x12, g_Menu->pShop->str44B0.width,
+    ShopMenuSetQuadVertices(g_Menu->pShop->str44B0.vertices, 0x98, 0x12, g_Menu->pShop->str44B0.width,
         FONT_LETTER_HEIGHT);
 
     g_Menu->pShop->strItemDesc.renderContext = g_Menu->renderContext;
@@ -3912,7 +3912,7 @@ s32 ShopMenuUpdateItemDescription(u_char itemId, u_char itemType) {
             }
 
             if (ShopMenuIsCharacterFlagSet(equippedFlags, k)) {
-                g_Menu->pShop->equipMarkPrimCount += func_8002675C(g_Menu->resources, MENU_TEX_EQUIP_MARK,
+                g_Menu->pShop->equipMarkPrimCount += MenuResourceBuildScaledPolys(g_Menu->resources, MENU_TEX_EQUIP_MARK,
                     &g_Menu->pShop->polys2D0[g_Menu->pShop->equipMarkPrimCount * 2], g_Menu->renderContext,
                     g_CharacterPortraitX[j] + 0xE, 0xB4, 0x1000);
             }
@@ -3926,10 +3926,10 @@ s32 ShopMenuUpdateItemDescription(u_char itemId, u_char itemType) {
     return sellPrice;
 }
 
-// Old-style declaration on purpose: retail's call site for ShopMenuSetVertices saw no prototype, so
+// Old-style declaration on purpose: retail's call site for ShopMenuSetQuadVertices saw no prototype, so
 // its u_short y argument is passed unmasked. The header's prototype makes cc1 emit `andi a2,a2,0xFFFF`
 // and takes this function from 1628 to 1632 bytes.
-extern void ShopMenuSetVertices();
+extern void ShopMenuSetQuadVertices();
 
 void ShopMenuRenderSellItemRows(s32 scrollOffset, u8* pItemIds, u8* pItemTypes, u8* pItemSellQtys, u8* pItemQtys) {
     RECT rect;
@@ -3995,32 +3995,32 @@ void ShopMenuRenderSellItemRows(s32 scrollOffset, u8* pItemIds, u8* pItemTypes, 
             setRECT(&rect, 0x180 + (i & 1) * 0x18, 0x80 + (i / 2) * FONT_LETTER_HEIGHT, 0x28, FONT_LETTER_HEIGHT);
             LoadImage(&rect, pWorkspace);
             ShopMenuSetStringPrimitives(&g_Menu->pShop->strItemNames[i], i, 0x80, 0x81);
-            ShopMenuSetVertices(g_Menu->pShop->strItemNames[i].vertices, 0x24, 0x32 + FONT_LETTER_HEIGHT * i,
+            ShopMenuSetQuadVertices(g_Menu->pShop->strItemNames[i].vertices, 0x24, 0x32 + FONT_LETTER_HEIGHT * i,
                 g_Menu->pShop->strItemNames[i].width, FONT_LETTER_HEIGHT);
             setRECT(&rect, 0x180 + (i & 1) * 0x18, 0x80 + (i / 2) * FONT_LETTER_HEIGHT, 0x28, FONT_LETTER_HEIGHT);
             LoadImage(&rect, pWorkspace);
             DrawSync(0);
             ShopMenuSetStringPrimitives(&g_Menu->pShop->strItemQuantities[i], i, 0x80, 0x82);
-            ShopMenuSetVertices(g_Menu->pShop->strItemQuantities[i].vertices, 0x8C, 0x32 + FONT_LETTER_HEIGHT * i,
+            ShopMenuSetQuadVertices(g_Menu->pShop->strItemQuantities[i].vertices, 0x8C, 0x32 + FONT_LETTER_HEIGHT * i,
                 g_Menu->pShop->strItemQuantities[i].width, FONT_LETTER_HEIGHT);
             g_Menu->pShop->strItemNames[i].renderContext = g_Menu->renderContext;
             g_Menu->pShop->strItemNames[i].renderContext = g_Menu->renderContext;
             g_Menu->pShop->shouldRenderItemRows[i] = 1;
 
             if (pItemSellQtys[scrollOffset + i]) {
-                g_Menu->pShop->inventoryPrimCounts[i] += func_8002675C(g_Menu->resources, 0xE5,
+                g_Menu->pShop->inventoryPrimCounts[i] += MenuResourceBuildScaledPolys(g_Menu->resources, 0xE5,
                     g_Menu->pShop->polysShopInventory[i * 4], g_Menu->renderContext, 0xB4, 0x36 + FONT_LETTER_HEIGHT * i,
                     0x1000);
 
                 tensDigit = pItemSellQtys[scrollOffset + i] / 10;
                 if (tensDigit) {
-                    g_Menu->pShop->inventoryPrimCounts[i] += func_8002675C(g_Menu->resources, tensDigit,
+                    g_Menu->pShop->inventoryPrimCounts[i] += MenuResourceBuildScaledPolys(g_Menu->resources, tensDigit,
                         &g_Menu->pShop->polysShopInventory[i * 4][g_Menu->pShop->inventoryPrimCounts[i] * 2],
                         g_Menu->renderContext, 0xBC, 0x36 + i * FONT_LETTER_HEIGHT, 0x1000);
                 }
 
                 onesDigit = pItemSellQtys[scrollOffset + i] % 10;
-                g_Menu->pShop->inventoryPrimCounts[i] += func_8002675C(g_Menu->resources, onesDigit,
+                g_Menu->pShop->inventoryPrimCounts[i] += MenuResourceBuildScaledPolys(g_Menu->resources, onesDigit,
                     &g_Menu->pShop->polysShopInventory[i * 4][g_Menu->pShop->inventoryPrimCounts[i] * 2], g_Menu->renderContext,
                     0xC4, 0x36 + FONT_LETTER_HEIGHT * i, 0x1000);
                 g_Menu->pShop->inventoryRenderCtxs[i] = g_Menu->renderContext;
@@ -4179,14 +4179,14 @@ void ShopMenuSellMenu(s32 listLength, u8* pInventoryItemIds, u8* pInventoryQtys,
         if (redrawWindows) {
             ShopMenuInitializeWindow(2, 0xC, 0x2A, 0xC4, 0x74, 0, 1, 4, 1);
             ShopMenuInitializeWindow(3, 0x20, 0xE, 0xFC, 0x14, 0, 1, 4, 0);
-            ShopMenuStartOpenMenuTransition();
+            ShopMenuStartOpenAnimation();
             if (flag1) {
                 ShopMenuUpdateCharacterPortraits();
             }
             while (g_Menu->transitionEffectState != MENU_ANIMATION_DONE) {
                 ShopMenuUpdateAndRender();
             }
-            ShopMenuUpdateSellMenuExplanationGraphics();
+            ShopMenuBuildSellExplanations();
             redrawWindows = FALSE;
         }
 
@@ -4415,7 +4415,7 @@ void ShopMenuSellItemsMenu(void) {
     );
 }
 
-void ShopMenuClearShopGraphics(u_char freeWindows, u_char freeSummaryWindow) {
+void ShopMenuResetShopUi(u_char freeWindows, u_char freeSummaryWindow) {
     int i;
 
     g_Menu->pManager->shouldRenderShop = 0;
@@ -4475,7 +4475,7 @@ void ShopMenuSellModeMenuHandleSelectedOption(void) {
             break;
     }
 
-    ShopMenuClearShopGraphics(freeWindows, 0);
+    ShopMenuResetShopUi(freeWindows, 0);
     g_Menu->pManager->shouldRenderSubmenuStrings = 1;
     g_Menu->pManager->shouldRenderPointerCursor = 1;
     g_Menu->pManager->unk3 = 1;
@@ -4497,14 +4497,14 @@ int ShopMenuSellModeMenu() {
 
         if (shouldInitialize) {
             ShopMenuSetStringListVisible(1, 4, g_Menu->optionStrings, &g_ShopSubmenuStringIds, g_Menu->pManager->shouldRenderStrings);
-            ShopMenuStartOpenMenuTransition();
-            ShopMenuInitializeSubmenu(0);
+            ShopMenuStartOpenAnimation();
+            ShopMenuRevealSubMenuChoicePrims(0);
             shouldInitialize = FALSE;
         }
 
         if (g_Menu->subMenuChoice != g_Menu->subMenuPrevChoice) {
             ShopMenuPositionSelectedString(4, g_Menu->optionStrings, &g_ShopSubmenuStringIds, &g_ShopSubmenuStringOffsets, g_Menu->pManager->shouldRenderStrings, g_Menu->subMenuChoice, 3, 0);
-            ShopMenuUpdateSubmenuTextures(0);
+            ShopMenuSetSubMenuChoicePrims(0);
             g_Menu->subMenuPrevChoice = g_Menu->subMenuChoice;
         }
 
@@ -4547,7 +4547,7 @@ void ShopMenuClearBuyMenuGraphics(void) {
             break;
 
         case MENU_CHOICE_BUY:
-            ShopMenuClearShopGraphics(1, 1);
+            ShopMenuResetShopUi(1, 1);
             break;
     }
 }

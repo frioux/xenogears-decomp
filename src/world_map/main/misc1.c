@@ -95,7 +95,7 @@ typedef struct {
     /* 0x2 */ u8 b;
 } WorldMapColorFactors; // Size: 0x3
 
-extern u8 g_FieldPlayerWalkmeshMaterial;
+extern u8 g_FieldGearToggleBlocked;
 extern u8 g_MenuDebugEnabled;
 extern u_char g_WorldMapCdSyncResult;
 extern u8 g_WorldMapMode4AreaRect[];
@@ -147,7 +147,7 @@ extern s32 g_WorldMapInitModeIndex;
 extern s32 g_WorldMapExitFlag;
 extern s32 g_WorldMapMapIndex;
 extern u8 g_GfxSpritesUseBaseMatrix;
-extern u8 g_GameSelectedSkinLoadPending;
+extern u8 g_GameEncounterLoadPending;
 extern u8 g_SoundBankLoadBuffer[];
 extern void* g_SoundPendingAudioManager;
 extern void* g_SoundAudioManager;
@@ -184,7 +184,7 @@ void WorldMapMain(void) {
     if (g_GameState.nextMapFlags == 0) {
         // a debug start: nothing asked for a map
         g_GameState.mapNum = 0x400;
-        g_GameState.unk231E = 0xFFF;
+        g_GameState.worldMapAreaIndex = 0xFFF;
         g_GameState.entryAngle = 0xC00;
         g_GameState.nextMapFlags = 1;
         g_GameState.worldMapState = 0x4003;
@@ -222,10 +222,10 @@ void WorldMapMain(void) {
         g_GameState.fieldScriptMemory[0x1B] = 0x400;
         g_GameState.fieldScriptMemory[0x1C] = 0x7600;
         g_GameState.fieldScriptMemory[0x1D] = 0x2E58;
-        g_GameState.playerTileIndex = 1;
-        g_GameState.playerMapPosX = g_WorldMapWaypointTileX[g_GameState.playerMapPosZ];
+        g_GameState.waypointModelIndex = 1;
+        g_GameState.waypointModelX = g_WorldMapWaypointTileX[g_GameState.waypointModelZ];
         *(s32*)&g_GameState.fieldScriptMemory[0xFE] = 0x07FFFFFF;
-        g_GameState.playerMapPosZ = g_WorldMapWaypointTileZ[g_GameState.playerMapPosZ];
+        g_GameState.waypointModelZ = g_WorldMapWaypointTileZ[g_GameState.waypointModelZ];
     }
     HeapChangeCurrentUser(3, NULL);
     ArchiveSetIndex(0x24, 0);
@@ -239,7 +239,7 @@ void WorldMapMain(void) {
     }
     g_WorldMapExitFlag = 0;
     g_WorldMapMapIndex = (g_GameState.mapNum & 0x3FFF) - 0x400;
-    g_WorldMapAreaIndex = g_GameState.unk231E;
+    g_WorldMapAreaIndex = g_GameState.worldMapAreaIndex;
     g_WorldMapPlayerRotation = g_GameState.entryAngle;
     g_WorldMapSceneId = g_GameState.nextMapFlags & 0x7FFF;
     g_GameState.nextMapFlags = g_WorldMapSceneId;
@@ -277,7 +277,7 @@ void WorldMapMain(void) {
     case 1:
         LoadGameStateOverlay(2);
         ChangeGameState(2);
-        g_GameSelectedSkinLoadPending = 0;
+        g_GameEncounterLoadPending = 0;
         for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
             g_GameState.savedGearRide[i] = g_GameState.gearRide[i];
         }
@@ -312,19 +312,19 @@ void WorldMapMainLoop(void) {
     g_WorldMapLoopActive = 1;
     do {
         // the pads are rebuilt from the controller states pushed since the last frame
-        g_WorldMapPad2Pressed = 0;
-        g_WorldMapPad2Released = 0;
+        g_WorldMapPad2PressRepeat = 0;
+        g_WorldMapPad2NewlyPressed = 0;
         g_WorldMapPad2Held = 0;
-        g_WorldMapPad1Pressed = 0;
-        g_WorldMapPad1Released = 0;
+        g_WorldMapPad1PressRepeat = 0;
+        g_WorldMapPad1NewlyPressed = 0;
         g_WorldMapPad1Held = 0;
         while (ControllerPopState() != 0) {
             g_WorldMapPad1Held |= g_C1ButtonState;
             g_WorldMapPad2Held |= g_C2ButtonState;
-            g_WorldMapPad1Released |= g_C1ButtonStateReleased;
-            g_WorldMapPad2Released |= g_C2ButtonStateReleased;
-            g_WorldMapPad1Pressed |= g_C1ButtonStatePressedOnce;
-            g_WorldMapPad2Pressed |= g_C2ButtonStatePressedOnce;
+            g_WorldMapPad1NewlyPressed |= g_C1ButtonStateNewlyPressed;
+            g_WorldMapPad2NewlyPressed |= g_C2ButtonStateNewlyPressed;
+            g_WorldMapPad1PressRepeat |= g_C1ButtonStatePressRepeat;
+            g_WorldMapPad2PressRepeat |= g_C2ButtonStatePressRepeat;
         }
         // hold the frame until a load lands
         while (WorldMapUpdateLoadQueue() == WORLD_MAP_LOAD_QUEUE_PENDING) {
@@ -346,7 +346,7 @@ void WorldMapMainLoop(void) {
         GameCheckAndHandleSoftReset();
         PutDispEnv(&g_WorldMapRenderContext->dispEnv);
         PutDrawEnv(&g_WorldMapRenderContext->drawEnv);
-        if (g_FieldPlayerWalkmeshMaterial == 0 && g_WorldMapL2R2PressEdge != 0 && g_WorldMapFadeActive == 0
+        if (g_FieldGearToggleBlocked == 0 && g_WorldMapL2R2PressEdge != 0 && g_WorldMapFadeActive == 0
             && g_WorldMapMode4EntryTriggered == 0 && g_WorldMapAreaId == WORLD_MAP_AREA_NONE
             && g_WorldMapMode4AreaId == g_WorldMapAreaId && g_WorldMapLoopActive != 0
             && g_WorldMapExpiredEncounterTimerCount == 0) {
@@ -379,7 +379,7 @@ void WorldMapMainLoop(void) {
             g_WorldMapL2R2PressEdge = 0;
         }
         if (g_WorldMapFadeActive == 0 && g_WorldMapMode4EntryTriggered == 0 && g_WorldMapLoopActive != 0
-            && g_WorldMapExpiredEncounterTimerCount == 0 && (g_WorldMapPad1Released & CTRL_BTN_START) != 0) {
+            && g_WorldMapExpiredEncounterTimerCount == 0 && (g_WorldMapPad1NewlyPressed & CTRL_BTN_START) != 0) {
             WorldMapPause();
         }
         if (g_WorldMapFadeActive == 0 && g_WorldMapMode4EntryTriggered == 0 && g_WorldMapLoopActive != 0
@@ -400,8 +400,8 @@ void WorldMapMainLoop(void) {
             g_GameState.savedGearRide[2] = g_GameState.gearRide[2];
         }
         g_WorldMapExpiredEncounterTimerCount = 0;
-        if ((g_WorldMapPad1Released & CTRL_BTN_SELECT) != 0) {
-            g_GameState.hideTileLayer ^= 1;
+        if ((g_WorldMapPad1NewlyPressed & CTRL_BTN_SELECT) != 0) {
+            g_GameState.hideMinimap ^= 1;
         }
         if (g_WorldMapFadeActive == 0 && g_WorldMapMode4EntryTriggered != 0 && g_WorldMapLoopActive != 0) {
             if (g_WorldMapMode > 0) {
@@ -485,7 +485,7 @@ s32 WorldMapUpdateRoamingFrame(void) {
     WorldMapDrawSky();
     WorldMapDrawBackdrop();
     WorldMapDrawClouds();
-    if (g_GameState.hideTileLayer == 0) {
+    if (g_GameState.hideMinimap == 0) {
         WorldMapDrawMinimap();
     }
     return 1;
@@ -889,10 +889,10 @@ void WorldMapInitializeRoamingMode(void) {
         }
         break;
     }
-    g_FieldPlayerWalkmeshMaterial = 0;
+    g_FieldGearToggleBlocked = 0;
     if (g_WorldMapLevelIndex == 0) {
         WorldMapInitSpriteGroupSprites(0xE, 0, 0);
-        g_FieldPlayerWalkmeshMaterial = 1;
+        g_FieldGearToggleBlocked = 1;
     }
     WorldMapInitTilePrimBuffers();
     WorldMapInitPrimTemplateBuffers();
@@ -1673,12 +1673,12 @@ void WorldMapDrawMinimap(void) {
                 pTile->y0 = *(u16*)&g_GameState.scriptPosZ / 341 + 0x77;
                 break;
             case 0x19:
-                pTile->x0 = g_GameState.mapPosX / 315 + 0xCF;
-                pTile->y0 = g_GameState.mapPosZ / 341 + 0x77;
+                pTile->x0 = g_GameState.driftModelX / 315 + 0xCF;
+                pTile->y0 = g_GameState.driftModelZ / 341 + 0x77;
                 break;
             case 0x1A:
-                pTile->x0 = g_GameState.playerMapPosX / 315 + 0xCF;
-                pTile->y0 = g_GameState.playerMapPosZ / 341 + 0x77;
+                pTile->x0 = g_GameState.waypointModelX / 315 + 0xCF;
+                pTile->y0 = g_GameState.waypointModelZ / 341 + 0x77;
                 break;
             default:
                 pTile->x0 = ((u16*)g_WorldMapMinimapMarkerPositions)[i * 2] + 0xD0;
@@ -1749,7 +1749,7 @@ void WorldMapAllocShadowBuffers(void) {
     }
     pSrc = (WorldMapChunk*)g_WorldMapShadowPrims[0];
     pDst = (WorldMapChunk*)g_WorldMapShadowPrims[1];
-    // the copy is the whole slot prim buffer, counted in WorldMapChunks
+    // the copy is the whole slot prim buffer, counted in WorldMapChunk units
     pEnd = pSrc + WORLD_MAP_SHADOW_COUNT * sizeof(POLY_FT4) / sizeof(WorldMapChunk);
     do {
         *pDst++ = *pSrc++;

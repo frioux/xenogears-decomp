@@ -102,7 +102,7 @@ extern void BattleDrawItemTitle(u8, u8);
 extern void BattleDrawCommandCellIcons(u8 column, u8 cellRow);
 extern void BattleDrawMenuEntryString(u8, u8);
 extern void *g_BattleSpriteArchive;
-extern s32 func_800263E4(void *, s32, void *, s32, s16, s16, s32, s32, s32);
+extern s32 MenuResourceBuildMirroredPolys(void *, s32, void *, s32, s16, s16, s32, s32, s32);
 // g_BattleSlotDisabledCommands and g_BattleSlotFuels are two bases of the same per-slot table (stride
 // 0x170, actor.h's BattleTableEntry): the status mask sits at +0 of the g_BattleSlotDisabledCommands
 // base and the slot's counter at +0 of the g_BattleSlotFuels base, 0x62 bytes later.
@@ -176,7 +176,7 @@ u8 BattleTryUseSlotCommand(u8 slot, u8 command) {
     fuel = g_BattleSlotFuels[slot].flags;
     rowFlags = *(u16 *)(g_BattleGearActionRows + rowOffset); // row's flags
     if (fuel >= cost &&
-        BattleMaskHasStatusBit((u16)g_GameState.conditionRows[g_BattleActorCharIds[slot]].statusFlags, command) != 0 &&
+        BattleMaskHasStatusBit((u16)g_GameState.skillRows[g_BattleActorCharIds[slot]].statusFlags, command) != 0 &&
         (g_BattleSlotDisabledCommands[slot].flags & statusMasks[command]) == 0) {
         BattleClearPrimFlagsThreeSlots(1);
         g_BattleDisplayState->pulseTriangleActive = 1;
@@ -228,7 +228,7 @@ u8 BattleRunSlotCommandMenu(u8 slot) {
         costs[i] = 0;
     }
     for (i = 0; i < (commandCount = BATTLE_SLOT_COMMAND_COUNT); i++) {
-        if (BattleMaskHasStatusBit((u16)g_GameState.conditionRows[g_BattleActorCharIds[slot]].statusFlags, i) != 0 &&
+        if (BattleMaskHasStatusBit((u16)g_GameState.skillRows[g_BattleActorCharIds[slot]].statusFlags, i) != 0 &&
             (g_BattleSlotDisabledCommands[slot].flags & statusMasks[i]) == 0) {
             codes[i] = g_BattleSlotGearIds[slot * 0x170] * BATTLE_SLOT_COMMAND_COUNT + i;
             firstRow = BATTLE_ACTION_ROW_FIRST;
@@ -707,7 +707,7 @@ void BattleBuildMenuColumnFrame(s32 columnX, s32 topCapY, s32 bottomCapY, s32 bo
     }
     g_BattleDisplayState->menuColumnPackageCount += BattleDrawSpritePackage(0x64,
         (u8 *)g_BattleGraphicsWork + (g_BattleDisplayState->menuColumnPackageCount * 0x50 + 0x1E68), x, topY);
-    g_BattleDisplayState->menuColumnPackageCount += func_800263E4(g_BattleSpriteArchive, 0x64,
+    g_BattleDisplayState->menuColumnPackageCount += MenuResourceBuildMirroredPolys(g_BattleSpriteArchive, 0x64,
         (u8 *)g_BattleGraphicsWork + (g_BattleDisplayState->menuColumnPackageCount * 0x50 + 0x1E68),
         g_BattlePrimStartIndex[0], x, bottomY, 0x1000, 0, 1);
     g_BattleDisplayState->menuColumnPrimStart = g_BattlePrimStartIndex[0];

@@ -2,7 +2,7 @@
 #include "field/actor.h"
 #include "field/script_vm.h"
 
-extern u16 g_FieldP1ButtonsPressed; // Buttons pressed this frame
+extern u16 g_FieldP1ButtonsHeld; // Buttons held this frame
 
 void FieldScriptVMCheckControllerInput(u_short buttonState) {
     u_short nButtonMask;
@@ -27,7 +27,7 @@ void FieldScriptCheckControllerInputExact(u_short buttonState) {
 }
 
 void FieldScriptCheckControllerInputExactPressed(void) {
-    FieldScriptCheckControllerInputExact(g_FieldP1ButtonsPressed);
+    FieldScriptCheckControllerInputExact(g_FieldP1ButtonsHeld);
 }
 
 void FieldScriptCheckControllerInputExactLatched(void) {
@@ -36,7 +36,7 @@ void FieldScriptCheckControllerInputExactLatched(void) {
 
 // Is button pressed handler
 void FieldScriptCheckControllerInputMaskPressed(void) {
-    FieldScriptVMCheckControllerInput(g_FieldP1ButtonsPressed);
+    FieldScriptVMCheckControllerInput(g_FieldP1ButtonsHeld);
 }
 
 void FieldScriptCheckControllerInputMaskLatched(void) {

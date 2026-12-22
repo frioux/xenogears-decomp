@@ -149,7 +149,7 @@ extern void WorldMapBuildTilePlaneNormal(WorldMapPos* p, s32 x, s32 z);
 extern s32 WorldMapInterpolatePlaneHeight(WorldMapPos* p0, WorldMapPos* p1, WorldMapPos* p2);
 extern void SystemStringResetIfIdle(void* pString);
 extern void SystemStringPushBuffer(void* pString, void* pData);
-extern void func_80034888(void* pString, u32 unk, u32 arg);
+extern void SystemStringUpdateAndDraw(void* pString, u32 unk, u32 arg);
 extern u8* GetStringEntry(u8* pData, s32 index);
 extern u8* g_WorldMapSlots;
 extern u8* g_WorldMapStringTable;
@@ -195,7 +195,7 @@ s32 WorldMapUpdateAreaNameString(s32 index) {
         }
         break;
     }
-    func_80034888(g_WorldMapAreaNameString, (u32)g_WorldMapRenderContext->pOt, (u32)g_WorldMapPrimPacketIndex);
+    SystemStringUpdateAndDraw(g_WorldMapAreaNameString, (u32)g_WorldMapRenderContext->pOt, (u32)g_WorldMapPrimPacketIndex);
     return 1;
 }
 
@@ -246,7 +246,7 @@ s32 WorldMapUpdateMode4AreaNameString(s32 index) {
         }
         break;
     }
-    func_80034888(g_WorldMapMode4AreaNameString, (u32)g_WorldMapRenderContext->pOt, (u32)g_WorldMapPrimPacketIndex);
+    SystemStringUpdateAndDraw(g_WorldMapMode4AreaNameString, (u32)g_WorldMapRenderContext->pOt, (u32)g_WorldMapPrimPacketIndex);
     if (pSlot->state == WORLD_MAP_SLOT_STATE_NAMED) {
         addPrim(g_WorldMapRenderContext->pOt, &g_WorldMapAreaNamePanelPrim[g_WorldMapPrimPacketIndex]);
     }

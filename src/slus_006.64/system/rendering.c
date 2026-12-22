@@ -3,7 +3,7 @@
 #include "system/memory.h"
 #include "psyq/libgpu.h"
 
-extern void func_8001E148(SpriteData* pSpriteData);
+extern void SpriteLoadGteTransform(SpriteData* pSpriteData);
 extern void SpriteDrawFrameQuads(SpriteData* pSpriteData, void* pArg);
 extern void SpriteDrawShadow(SpriteData* pSpriteData, u_long* pOt);
 extern void SpriteDrawFrameQuadsTop(SpriteData* pSpriteData, u_long* pOt, s32 depth);
@@ -90,8 +90,8 @@ void SpriteBuildResidentFrame(SpriteData* pSpriteData, s32 frameIndex, SpriteAni
     pEntry = pBlock + (count * 2 + 4);
     pFrameData = pSpriteData->pBase->pCurRenderFramesData;
     pOwner = pSpriteData;
-    pSpriteData->field_0x36 = scaled36 / 0x1000;
-    pSpriteData->field_0x38 = pBlock[1] * pSpriteData->scale / 0x1000;
+    pSpriteData->height = scaled36 / 0x1000;
+    pSpriteData->halfHeight = pBlock[1] * pSpriteData->scale / 0x1000;
     texY = (u8)pAnimPackage->tex.y;
     defaultMode = ((SpriteBitsView*)pSpriteData)->unk3C_5;
     color = *(u32*)&pSpriteData->red;
@@ -165,7 +165,7 @@ void SpriteBuildResidentFrame(SpriteData* pSpriteData, s32 frameIndex, SpriteAni
             pFrameData[i].clutID = GetClut((spriteFlags >> 1) & 0xF0, ((spriteFlags >> 9) & 0xF) + 0x1CC);
         } else {
             if (((SpriteBitsView*)pOwner)->unkA8_0 == 1 &&
-                (pOverride = *(u16**)((u8*)pOwner->field_0x7C + 0x18)) != 0) {
+                (pOverride = *(u16**)((u8*)pOwner->pAnimState + 0x18)) != 0) {
                 pClutPair = (u16*)(((spriteFlags << 1) & 0x1C) + (mem_addr)pOverride);
                 texY = pClutPair[1] & 0xFF;
                 texX = (pClutPair[0] & 0x3F) >> 2;
@@ -258,8 +258,8 @@ void SpriteBuildFrame(SpriteData* pSpriteData, s32 animFrame, SpriteAnimPackage*
         count = *pBlock & 0x3F;
         pDescriptor = (u16*)(pBlock + 6);
         pEntry = pBlock + (count * 4 + 6);
-        pSpriteData->field_0x36 = scaled36 / 0x1000;
-        pSpriteData->field_0x38 = pBlock[1] * pSpriteData->scale / 0x1000;
+        pSpriteData->height = scaled36 / 0x1000;
+        pSpriteData->halfHeight = pBlock[1] * pSpriteData->scale / 0x1000;
         defaultMode = ((SpriteBitsView*)pSpriteData)->unk3C_5;
         texX4 = (tex.x & 0x3F) << 2;
         texX8 = (tex.x & 0x3F) << 1;
@@ -359,7 +359,7 @@ extern MATRIX g_GfxBaseMatrix;
 extern u8 g_IsBattle;
 extern u8 g_GfxSpritesUseBaseMatrix;
 
-void func_8001E148(SpriteData* pSpriteData) {
+void SpriteLoadGteTransform(SpriteData* pSpriteData) {
     SVECTOR position;
     VECTOR vec;
     MATRIX* pMatrix;
@@ -395,7 +395,7 @@ void func_8001E148(SpriteData* pSpriteData) {
 }
 
 void SpriteDrawFrame(SpriteData* pSpriteData, void* pOt) {
-    func_8001E148(pSpriteData);
+    SpriteLoadGteTransform(pSpriteData);
     SpriteDrawFrameQuads(pSpriteData, pOt);
 
     if (((SpriteBitsView*)pSpriteData)->hidden) {
@@ -404,7 +404,7 @@ void SpriteDrawFrame(SpriteData* pSpriteData, void* pOt) {
 }
 
 void SpriteDrawFrameKeepTop(SpriteData* pSpriteData, void* pOt, void* depth) {
-    func_8001E148(pSpriteData);
+    SpriteLoadGteTransform(pSpriteData);
     SpriteDrawFrameQuadsTop(pSpriteData, pOt, depth);
 
     if (((SpriteBitsView*)pSpriteData)->hidden) {
@@ -413,7 +413,7 @@ void SpriteDrawFrameKeepTop(SpriteData* pSpriteData, void* pOt, void* depth) {
 }
 
 void SpriteDrawFrameKeepBottom(SpriteData* pSpriteData, void* pOt, void* depth) {
-    func_8001E148(pSpriteData);
+    SpriteLoadGteTransform(pSpriteData);
     SpriteDrawFrameQuadsBottom(pSpriteData, pOt, depth);
 
     if (((SpriteBitsView*)pSpriteData)->hidden) {
@@ -429,7 +429,7 @@ typedef struct {
 } SpriteQuadCountView;
 
 extern SVECTOR g_SpriteShadowCorners[4];
-extern SVECTOR g_BattleSpriteQuadCorners[4];
+extern SVECTOR g_SpriteQuadCorners[4];
 extern u16 g_SpritePlaneMasks[16];
 extern void* g_GfxCurWorkBuffer;
 extern void* g_GfxCurWorkBufferEnd;
@@ -568,38 +568,38 @@ void SpriteDrawFrameQuads(SpriteData* pSpriteData, void* pOrderingEntry) {
         }
 
         if (!((SpriteFrameFlagsView*)&pFrameData[i])->swapX) {
-            g_BattleSpriteQuadCorners[0].vx = drawTileX;
-            g_BattleSpriteQuadCorners[1].vx = drawTileX + drawWidth;
-            g_BattleSpriteQuadCorners[2].vx = drawTileX + drawWidth;
-            g_BattleSpriteQuadCorners[3].vx = drawTileX;
+            g_SpriteQuadCorners[0].vx = drawTileX;
+            g_SpriteQuadCorners[1].vx = drawTileX + drawWidth;
+            g_SpriteQuadCorners[2].vx = drawTileX + drawWidth;
+            g_SpriteQuadCorners[3].vx = drawTileX;
         } else {
-            g_BattleSpriteQuadCorners[0].vx = drawTileX + drawWidth;
-            g_BattleSpriteQuadCorners[1].vx = drawTileX;
-            g_BattleSpriteQuadCorners[2].vx = drawTileX;
-            g_BattleSpriteQuadCorners[3].vx = drawTileX + drawWidth;
+            g_SpriteQuadCorners[0].vx = drawTileX + drawWidth;
+            g_SpriteQuadCorners[1].vx = drawTileX;
+            g_SpriteQuadCorners[2].vx = drawTileX;
+            g_SpriteQuadCorners[3].vx = drawTileX + drawWidth;
         }
 
         if (!((SpriteFrameFlagsView*)&pFrameData[i])->swapY) {
-            g_BattleSpriteQuadCorners[0].vy = drawTileY;
-            g_BattleSpriteQuadCorners[1].vy = drawTileY;
-            g_BattleSpriteQuadCorners[2].vy = drawTileY + drawHeight;
-            g_BattleSpriteQuadCorners[3].vy = drawTileY + drawHeight;
+            g_SpriteQuadCorners[0].vy = drawTileY;
+            g_SpriteQuadCorners[1].vy = drawTileY;
+            g_SpriteQuadCorners[2].vy = drawTileY + drawHeight;
+            g_SpriteQuadCorners[3].vy = drawTileY + drawHeight;
         } else {
-            g_BattleSpriteQuadCorners[0].vy = drawTileY + drawHeight;
-            g_BattleSpriteQuadCorners[1].vy = drawTileY + drawHeight;
-            g_BattleSpriteQuadCorners[2].vy = drawTileY;
-            g_BattleSpriteQuadCorners[3].vy = drawTileY;
+            g_SpriteQuadCorners[0].vy = drawTileY + drawHeight;
+            g_SpriteQuadCorners[1].vy = drawTileY + drawHeight;
+            g_SpriteQuadCorners[2].vy = drawTileY;
+            g_SpriteQuadCorners[3].vy = drawTileY;
         }
 
-        g_BattleSpriteQuadCorners[0].vy -= offsetY;
-        g_BattleSpriteQuadCorners[1].vy -= offsetY;
-        g_BattleSpriteQuadCorners[2].vy -= offsetY;
-        g_BattleSpriteQuadCorners[3].vy -= offsetY;
-        g_BattleSpriteQuadCorners[0].vx -= offsetX;
-        g_BattleSpriteQuadCorners[1].vx -= offsetX;
-        g_BattleSpriteQuadCorners[2].vx -= offsetX;
-        g_BattleSpriteQuadCorners[3].vx -= offsetX;
-        RotTransPers4(&g_BattleSpriteQuadCorners[0], &g_BattleSpriteQuadCorners[1], &g_BattleSpriteQuadCorners[2], &g_BattleSpriteQuadCorners[3], (long*)&pPrim->x0, (long*)&pPrim->x1,
+        g_SpriteQuadCorners[0].vy -= offsetY;
+        g_SpriteQuadCorners[1].vy -= offsetY;
+        g_SpriteQuadCorners[2].vy -= offsetY;
+        g_SpriteQuadCorners[3].vy -= offsetY;
+        g_SpriteQuadCorners[0].vx -= offsetX;
+        g_SpriteQuadCorners[1].vx -= offsetX;
+        g_SpriteQuadCorners[2].vx -= offsetX;
+        g_SpriteQuadCorners[3].vx -= offsetX;
+        RotTransPers4(&g_SpriteQuadCorners[0], &g_SpriteQuadCorners[1], &g_SpriteQuadCorners[2], &g_SpriteQuadCorners[3], (long*)&pPrim->x0, (long*)&pPrim->x1,
                       (long*)&pPrim->x3, (long*)&pPrim->x2, &depth[1], &flag);
 
         texX = pFrameData[i].texX;
@@ -812,15 +812,15 @@ void SpriteDrawFrameQuadsTop(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
         }
 
         if (!((SpriteFrameFlagsView*)&pFrameData[i])->swapX) {
-            g_BattleSpriteQuadCorners[0].vx = tileX;
-            g_BattleSpriteQuadCorners[1].vx = tileX + width;
-            g_BattleSpriteQuadCorners[2].vx = tileX + width;
-            g_BattleSpriteQuadCorners[3].vx = tileX;
+            g_SpriteQuadCorners[0].vx = tileX;
+            g_SpriteQuadCorners[1].vx = tileX + width;
+            g_SpriteQuadCorners[2].vx = tileX + width;
+            g_SpriteQuadCorners[3].vx = tileX;
         } else {
-            g_BattleSpriteQuadCorners[0].vx = tileX + width;
-            g_BattleSpriteQuadCorners[1].vx = tileX;
-            g_BattleSpriteQuadCorners[2].vx = tileX;
-            g_BattleSpriteQuadCorners[3].vx = tileX + width;
+            g_SpriteQuadCorners[0].vx = tileX + width;
+            g_SpriteQuadCorners[1].vx = tileX;
+            g_SpriteQuadCorners[2].vx = tileX;
+            g_SpriteQuadCorners[3].vx = tileX + width;
         }
 
         if (height > 0) {
@@ -843,19 +843,19 @@ void SpriteDrawFrameQuadsTop(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
         }
 
         if (!((SpriteFrameFlagsView*)&pFrameData[i])->swapY) {
-            g_BattleSpriteQuadCorners[0].vy = tileY;
-            g_BattleSpriteQuadCorners[1].vy = tileY;
-            g_BattleSpriteQuadCorners[2].vy = tileY + height;
-            g_BattleSpriteQuadCorners[3].vy = tileY + height;
+            g_SpriteQuadCorners[0].vy = tileY;
+            g_SpriteQuadCorners[1].vy = tileY;
+            g_SpriteQuadCorners[2].vy = tileY + height;
+            g_SpriteQuadCorners[3].vy = tileY + height;
         } else {
-            g_BattleSpriteQuadCorners[0].vy = tileY + height;
-            g_BattleSpriteQuadCorners[1].vy = tileY + height;
-            g_BattleSpriteQuadCorners[2].vy = tileY;
-            g_BattleSpriteQuadCorners[3].vy = tileY;
+            g_SpriteQuadCorners[0].vy = tileY + height;
+            g_SpriteQuadCorners[1].vy = tileY + height;
+            g_SpriteQuadCorners[2].vy = tileY;
+            g_SpriteQuadCorners[3].vy = tileY;
         }
 
-        RotAverage4(&g_BattleSpriteQuadCorners[0], &g_BattleSpriteQuadCorners[1], &g_BattleSpriteQuadCorners[2],
-            &g_BattleSpriteQuadCorners[3], (long*)&pPrim->x0, (long*)&pPrim->x1, (long*)&pPrim->x3,
+        RotAverage4(&g_SpriteQuadCorners[0], &g_SpriteQuadCorners[1], &g_SpriteQuadCorners[2],
+            &g_SpriteQuadCorners[3], (long*)&pPrim->x0, (long*)&pPrim->x1, (long*)&pPrim->x3,
             (long*)&pPrim->x2, &zDepth, &flag);
 
         clip >>= ((SpriteBitsView*)pSpriteData)->unk40_8;
@@ -936,15 +936,15 @@ void SpriteDrawFrameQuadsBottom(SpriteData* pSpriteData, u_long* pOt, s32 depth)
         }
 
         if (!((SpriteFrameFlagsView*)&pFrameData[i])->swapX) {
-            g_BattleSpriteQuadCorners[0].vx = tileX;
-            g_BattleSpriteQuadCorners[1].vx = tileX + width;
-            g_BattleSpriteQuadCorners[2].vx = tileX + width;
-            g_BattleSpriteQuadCorners[3].vx = tileX;
+            g_SpriteQuadCorners[0].vx = tileX;
+            g_SpriteQuadCorners[1].vx = tileX + width;
+            g_SpriteQuadCorners[2].vx = tileX + width;
+            g_SpriteQuadCorners[3].vx = tileX;
         } else {
-            g_BattleSpriteQuadCorners[0].vx = tileX + width;
-            g_BattleSpriteQuadCorners[1].vx = tileX;
-            g_BattleSpriteQuadCorners[2].vx = tileX;
-            g_BattleSpriteQuadCorners[3].vx = tileX + width;
+            g_SpriteQuadCorners[0].vx = tileX + width;
+            g_SpriteQuadCorners[1].vx = tileX;
+            g_SpriteQuadCorners[2].vx = tileX;
+            g_SpriteQuadCorners[3].vx = tileX + width;
         }
 
         if (height > 0) {
@@ -970,19 +970,19 @@ void SpriteDrawFrameQuadsBottom(SpriteData* pSpriteData, u_long* pOt, s32 depth)
         }
 
         if (!((SpriteFrameFlagsView*)&pFrameData[i])->swapY) {
-            g_BattleSpriteQuadCorners[0].vy = tileY;
-            g_BattleSpriteQuadCorners[1].vy = tileY;
-            g_BattleSpriteQuadCorners[2].vy = tileY + height;
-            g_BattleSpriteQuadCorners[3].vy = tileY + height;
+            g_SpriteQuadCorners[0].vy = tileY;
+            g_SpriteQuadCorners[1].vy = tileY;
+            g_SpriteQuadCorners[2].vy = tileY + height;
+            g_SpriteQuadCorners[3].vy = tileY + height;
         } else {
-            g_BattleSpriteQuadCorners[0].vy = tileY + height;
-            g_BattleSpriteQuadCorners[1].vy = tileY + height;
-            g_BattleSpriteQuadCorners[2].vy = tileY;
-            g_BattleSpriteQuadCorners[3].vy = tileY;
+            g_SpriteQuadCorners[0].vy = tileY + height;
+            g_SpriteQuadCorners[1].vy = tileY + height;
+            g_SpriteQuadCorners[2].vy = tileY;
+            g_SpriteQuadCorners[3].vy = tileY;
         }
 
-        RotAverage4(&g_BattleSpriteQuadCorners[0], &g_BattleSpriteQuadCorners[1], &g_BattleSpriteQuadCorners[2],
-            &g_BattleSpriteQuadCorners[3], (long*)&pPrim->x0, (long*)&pPrim->x1, (long*)&pPrim->x3,
+        RotAverage4(&g_SpriteQuadCorners[0], &g_SpriteQuadCorners[1], &g_SpriteQuadCorners[2],
+            &g_SpriteQuadCorners[3], (long*)&pPrim->x0, (long*)&pPrim->x1, (long*)&pPrim->x3,
             (long*)&pPrim->x2, &zDepth, &flag);
 
         clip >>= ((SpriteBitsView*)pSpriteData)->unk40_8;
@@ -1039,7 +1039,7 @@ static inline u16* SpriteOffsetTableEntry(u16* pTable, s32 index) {
     return (u16*)(pTable[index + 1] + (mem_addr)pTable);
 }
 
-void func_8001F5BC(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, s32* pOutY, s32* pOutZ) {
+void SpriteGetFirstFrameExtents(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, s32* pOutY, s32* pOutZ) {
     SpriteAnimPackage* pPackage;
     u16* pFrames;
     u16* pTable;
@@ -1065,7 +1065,7 @@ void func_8001F5BC(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, s32* pO
     *pOutX = ((u8*)pFrames)[2] * pSpriteData->scale / 0x1000;
 }
 
-void func_8001F6B0(SpriteData* pSpriteData) {
+void SpriteRefreshFrameColors(SpriteData* pSpriteData) {
     SpriteFrameData* pFrameData;
     u32 color;
     s32 texPageBits;

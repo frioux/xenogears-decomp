@@ -100,7 +100,7 @@ typedef struct {
 } Misc13Buffer; // Size: 0x68
 
 // The 0x14-byte light payload allocated by BattleCreateLight: the direction
-// func_80030A30 normalizes into the light vector table, and its colour.
+// ModelSetDirectionalLight normalizes into the light vector table, and its colour.
 typedef struct {
     /* 0x00 */ s32 dirX;
     /* 0x04 */ s32 dirY;
@@ -220,9 +220,9 @@ void BattleFreeModelPart(Misc13ModelPart* pPart) {
 }
 void BattleLoadImageWithTpageClut(void* pImg) {
     if (g_BattleTpageX > 0) {
-        func_8002DDE4(pImg, 1, g_BattleTpageX, g_BattleTpageY, 1, g_BattleClutX, g_BattleClutY);
+        ModelLoadImageList(pImg, 1, g_BattleTpageX, g_BattleTpageY, 1, g_BattleClutX, g_BattleClutY);
     } else {
-        func_8002DDE4(pImg, 0, 0, 0, 0, 0, 0);
+        ModelLoadImageList(pImg, 0, 0, 0, 0, 0, 0);
     }
 }
 
@@ -263,7 +263,7 @@ void BattleClearTpageAndClut(void) {
 }
 void BattleAttachModelPart(Misc13ModelPart* pPart, ModelPart* pModelPart) {
     pPart->pModelPart = pModelPart;
-    pPart->pPoseState = func_800303C8(pModelPart, 1);
+    pPart->pPoseState = ModelPartCreatePose(pModelPart, 1);
     ModelAllocatePackets(pPart->pModelPart, &pPart->pPacketBuffer, &pPart->pCurrentPacket);
     if (g_BattleTpageX >= 0) {
         ModelPacketSetTexPageOverride(GetTPage(0, 1, g_BattleTpageX, g_BattleTpageY) & 0xFFFF);
@@ -272,7 +272,7 @@ void BattleAttachModelPart(Misc13ModelPart* pPart, ModelPart* pModelPart) {
         ModelPacketSetBaseClut(g_BattleClutX, g_BattleClutY);
     }
     ModelInitializePacket(pPart->pModelPart, pPart->pPacketBuffer, 2);
-    func_800732AC(pPart->pCurrentPacket, pPart->pPacketBuffer, pPart->pModelPart->unk20[1].modelPacketSize);
+    BattleCopyWords(pPart->pCurrentPacket, pPart->pPacketBuffer, pPart->pModelPart->unk20[1].modelPacketSize);
     pPart->flags |= 0x2;
 }
 BattleLight* BattleCreateLight(void) {

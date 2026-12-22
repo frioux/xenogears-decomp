@@ -37,7 +37,7 @@ extern void BattleClearTextSpriteEntries(void);
 extern void BattleInitTutorialMessage(void);
 extern void BattleLoadSlotEntry(s32 slot, s32 entryId);
 extern void SoundStopAllElements(void);
-extern void func_8007313C(u16 *pPixels, u16 *pEnd);
+extern void BattleBlurImage(u16 *pPixels, u16 *pEnd);
 extern void BattlePlaySoundEffectById(s32 arg);
 extern void BattleSetScreenMode(s32 mode);
 extern void BattleResetTextListState(void);
@@ -90,8 +90,8 @@ extern BattleTextList *g_BattlePrevTextList;
 extern s32 g_BattleCurrentTextPadIndex;
 extern s32 g_BattleTextEntryCursor;
 extern s32 g_BattleButtonState;
-extern s32 g_BattleButtonStatePressedOnce;
-extern s32 g_BattleButtonStateReleased;
+extern s32 g_BattleButtonStatePressRepeat;
+extern s32 g_BattleButtonStateNewlyPressed;
 extern u8 g_BattleStickPushSoundPlayed;
 extern int ControllerGetType(int controllerIndex);
 
@@ -191,7 +191,7 @@ void BattleRestoreScreenImage(void) {
         // The filter reads one 320-pixel row below each pixel, so it stops at
         // the last of the 218 rows.
         pPixels = (u16 *)g_BattleScreenImageBuffer;
-        func_8007313C(pPixels, pPixels + 217 * 320);
+        BattleBlurImage(pPixels, pPixels + 217 * 320);
         LoadImage(&rect, g_BattleScreenImageBuffer);
     }
 }
@@ -478,15 +478,15 @@ s32 BattleUpdateTextPadInput(BattleTextList *pList, s32 padIndex) {
     padType = 0;
     if (padIndex == 1) {
         g_BattleButtonState = g_C2ButtonState;
-        g_BattleButtonStatePressedOnce = g_C2ButtonStatePressedOnce;
-        g_BattleButtonStateReleased = g_C2ButtonStateReleased;
+        g_BattleButtonStatePressRepeat = g_C2ButtonStatePressRepeat;
+        g_BattleButtonStateNewlyPressed = g_C2ButtonStateNewlyPressed;
         padType = ControllerGetType(1);
         stickY = g_C2LeftStickYAxis - 0x80;
         stickX = g_C2LeftStickXAxis - 0x80;
     } else if (padIndex == 0) {
         g_BattleButtonState = g_C1ButtonState;
-        g_BattleButtonStatePressedOnce = g_C1ButtonStatePressedOnce;
-        g_BattleButtonStateReleased = g_C1ButtonStateReleased;
+        g_BattleButtonStatePressRepeat = g_C1ButtonStatePressRepeat;
+        g_BattleButtonStateNewlyPressed = g_C1ButtonStateNewlyPressed;
         padType = ControllerGetType(0);
         stickY = g_C1LeftStickYAxis - 0x80;
         stickX = g_C1LeftStickXAxis - 0x80;
@@ -500,7 +500,7 @@ s32 BattleUpdateTextPadInput(BattleTextList *pList, s32 padIndex) {
         g_BattleStickPushSoundPlayed = 0;
     }
     pCallback = pEntry->pCallback;
-    if (pCallback != 0 && ((pEntry->flags & 1) || (g_BattleButtonStateReleased & CTRL_BTN_CIRCLE))) {
+    if (pCallback != 0 && ((pEntry->flags & 1) || (g_BattleButtonStateNewlyPressed & CTRL_BTN_CIRCLE))) {
         if ((pEntry->flags & 1) == 0) {
             BattlePlaySoundEffectById(0x21);
         }
@@ -508,7 +508,7 @@ s32 BattleUpdateTextPadInput(BattleTextList *pList, s32 padIndex) {
     }
     pCurrentList = g_BattleCurrentTextList;
     if (pCurrentList != 0) {
-        if (g_BattleButtonStateReleased & CTRL_BTN_CROSS) {
+        if (g_BattleButtonStateNewlyPressed & CTRL_BTN_CROSS) {
             if (padIndex != 1 || pList != &g_BattleTextLists[6]) {
                 if (pCurrentList == &g_BattleTextLists[pList->nextListIndex] && (pList->nextListIndex < 5 || pList->nextListIndex > 6)) {
                     soundId = 0x24;
@@ -519,7 +519,7 @@ s32 BattleUpdateTextPadInput(BattleTextList *pList, s32 padIndex) {
                 BattlePlaySoundEffectById(soundId);
             }
         }
-        if (g_BattleButtonStatePressedOnce & CTRL_BTN_UP) {
+        if (g_BattleButtonStatePressRepeat & CTRL_BTN_UP) {
             BattlePlaySoundEffectById(0x1E);
             pList->row--;
             if (pList->row < 0) {
@@ -529,7 +529,7 @@ s32 BattleUpdateTextPadInput(BattleTextList *pList, s32 padIndex) {
                 pList->row--;
             }
         }
-        if (g_BattleButtonStatePressedOnce & CTRL_BTN_DOWN) {
+        if (g_BattleButtonStatePressRepeat & CTRL_BTN_DOWN) {
             BattlePlaySoundEffectById(0x1E);
             pList->row++;
             if (pList->pEntries[pList->row].flags & 4) {
@@ -665,7 +665,7 @@ void BattleUpdateTextWindow(void) {
         BattleUpdateOptionTextInput();
     } else {
         if (pList != 0) {
-            if (g_C1ButtonStateReleased & 1) {
+            if (g_C1ButtonStateNewlyPressed & 1) {
                 if (g_BattleScreenRestoreCount < 5) {
                     g_BattleScreenRestoreCount++;
                     BattleRestoreScreenImage();
@@ -723,7 +723,7 @@ extern DR_TPAGE g_BattleDimTpagePrims[4];
 extern u8 g_BattleFogColors;
 extern Misc8DimSprites g_BattleDimSprites;
 extern void BattleInitDrawEnvPair(void);
-extern void func_800732AC(void *pDst, void *pSrc, s32 n);
+extern void BattleCopyWords(void *pDst, void *pSrc, s32 n);
 extern void BattleInitSpanBuffers(void);
 
 void BattleInitDrawResources(void) {
@@ -765,7 +765,7 @@ void BattleInitDrawResources(void) {
     setShadeTex(&pDim->sprt, 0);
     setSemiTrans(&pDim->sprt, 1);
 
-    func_800732AC(&pDim->copies[0], &pDim->sprt, sizeof(pDim->copies));
+    BattleCopyWords(&pDim->copies[0], &pDim->sprt, sizeof(pDim->copies));
 
     pDim->copies[1].u0 = pDim->copies[2].u0 = 0x80;
     pDim->copies[1].x0 = pDim->copies[2].x0 = 0x80;

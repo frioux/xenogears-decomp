@@ -4,7 +4,7 @@
 #include "common.h"
 #include "psyq/libgte.h"
 
-// The image and layout arguments of func_8002709C, which builds the panorama's quad banks
+// The image and layout arguments of GfxPanoramaCreate, which builds the panorama's quad banks
 typedef struct {
     /* 0x00 */ s16 imageX; // VRAM position of the panorama image
     /* 0x02 */ s16 imageY;

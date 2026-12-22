@@ -201,7 +201,7 @@ void FieldResetActor(int actorIndex) {
     pActor->walkmeshTriIds[1] = 0;
     pActor->walkmeshTriIds[0] = 0;
 
-    for (i = 0; i < g_FieldWalkmesh.triCount - 1; i++) {
+    for (i = 0; i < g_FieldWalkmesh.walkmeshCountPlusOne - 1; i++) {
         tri = FieldWalkmeshFindTriangle((s16)g_FieldActors[actorIndex].transformMatrix.t[0], (s16)g_FieldActors[actorIndex].transformMatrix.t[2],
                             i, &points[i], &normals[i]);
         pActor->walkmeshTriIds[i] = tri;
@@ -354,7 +354,7 @@ void FieldUpdateActors(void) {
         }
         FieldUpdateActorHeight(i, 0x7FFFFFFF, pFieldActor, pActor, 0);
         pSprite = g_FieldActors[i].pSpriteData;
-        if (*(u_short*)&((SpriteDataI3*)pSprite->field_0x7C)->field_0xC == 1) {
+        if (*(u_short*)&((SpriteDataI3*)pSprite->pAnimState)->signal == 1) {
             pActor->scriptFlags.flags &= ~0x800;
         }
     }
@@ -914,7 +914,7 @@ void FieldUpdateActorExternalMovement(int actorIndex, FieldActor* pFieldActor, A
 
 extern s32 g_FieldUpdatingActorIndex;
 extern s32 g_FieldPartyActorSlots[];
-extern u16 g_FieldP1ButtonsPressed;
+extern u16 g_FieldP1ButtonsHeld;
 int FieldCheckActorAtRest(ActorData* pActor);
 int FieldProbeWalkmeshAtAngle(VECTOR* pVec, ActorData* pActor, SVECTOR* pPoints, s16 angle);
 int FieldProbeWalkmeshSlideAlongWall(VECTOR* pVec, ActorData* pActor, SVECTOR* pPoints, s16 angle);
@@ -950,7 +950,7 @@ void FieldUpdateActorMovement(int actorIndex, FieldActor* pFieldActor, ActorData
         return;
     }
     animationId = 1;
-    if ((pActor->scriptFlags.flags & 0x4000) && (g_FieldP1ButtonsPressed & 0x40) && g_FieldPlayerInputEnabled == 1) {
+    if ((pActor->scriptFlags.flags & 0x4000) && (g_FieldP1ButtonsHeld & 0x40) && g_FieldPlayerInputEnabled == 1) {
         animationId = 2;
     }
     if (pActor->scriptFlags.flags & 0x1800) {
@@ -1048,9 +1048,9 @@ tail:
         if (g_FieldJumpButtonActionMode == 0) {
             if (((s16*)&pSprite->position)[3] != pSprite->groundY) {
                 if (animationId == 2) {
-                    pSprite->moveSpeed = pSprite->field_0x82 * 0x60;
+                    pSprite->moveSpeed = pSprite->motionScale * 0x60;
                 } else {
-                    pSprite->moveSpeed = pSprite->field_0x82 * 0x30;
+                    pSprite->moveSpeed = pSprite->motionScale * 0x30;
                 }
             } else {
                 pSprite->moveSpeed = 0;
@@ -1304,8 +1304,8 @@ s32 FieldGetModelFloorHeight(int actorIndex, FieldActorModelBounds* pBounds, int
 void FieldNoOp(void) {
 }
 
-extern u_short g_FieldP1ButtonsReleased;
-extern s32 D_800ADF64;
+extern u_short g_FieldP1ButtonsNewlyPressed;
+extern s32 g_FieldContactStepCleared;
 extern s32 D_80285988;
 u_short FieldScriptGetBytecodeOffset(int scriptIndex, int routineIndex);
 
@@ -1352,7 +1352,7 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
             otherY = (s16)(pOther->position.vy >> 16) + pOther->positionOffset.vy;
             if (pOther->flags & 0x180) {
                 if (pOther->flags & 0x100) {
-                    if ((g_FieldP1ButtonsReleased & 0x20) && !talkFound && !(pOther->flags & 0x4000000)) {
+                    if ((g_FieldP1ButtonsNewlyPressed & 0x20) && !talkFound && !(pOther->flags & 0x4000000)) {
                         if (!(pOther->scriptFlags.flags & 0x220000) && g_FieldTextBoxInUseMask == 0) {
                             talkFound = 1;
                             routine = 2;
@@ -1369,19 +1369,19 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
                         delta.vz = (s16)(pOther->position.vz >> 16) - myZ + pOther->positionOffset.vz;
                         direction = -(ratan2(delta.vz, delta.vx) >> 9) & 7;
                         pOther->direction = direction;
-                        if (D_800ADF64 == 0 && (pOther->scriptFlags.flags & 0x8000000)) {
-                            D_800ADF64 = 1;
+                        if (g_FieldContactStepCleared == 0 && (pOther->scriptFlags.flags & 0x8000000)) {
+                            g_FieldContactStepCleared = 1;
                             ((SpriteData*)pFieldActor->pSpriteData)->step.y = 0;
                         }
                     }
                 } else {
-                    D_800ADF64 = 0;
+                    g_FieldContactStepCleared = 0;
                 }
             }
             if (pOther->scriptFlags.flags & 0x2000) {
                 if (otherY >= headY && myY >= otherY - pOther->height && i != actorIndex &&
                     FieldCheckPointInExtentZone(myX, myZ, (FieldExtentZone*)pOther, 0x10) == 0) {
-                    if ((g_FieldP1ButtonsReleased & 0x20) && !talkFound && !(pOther->flags & 0x4000000)) {
+                    if ((g_FieldP1ButtonsNewlyPressed & 0x20) && !talkFound && !(pOther->flags & 0x4000000)) {
                         if (!(pOther->scriptFlags.flags & 0x220000) && g_FieldTextBoxInUseMask == 0) {
                             delta.vx = (s16)(pOther->position.vx >> 16) - myX + pOther->positionOffset.vx;
                             delta.vz = (s16)(pOther->position.vz >> 16) - myZ + pOther->positionOffset.vz;
@@ -1428,7 +1428,7 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
                     otherY = deltaSq.vx + deltaSq.vz;
                     radius.vz = farRadius + pOther->solidRange;
                     Square0(&radius, &radiusSq);
-                    if (otherY < radiusSq.vz && (g_FieldP1ButtonsReleased & 0x20) && !talkFound &&
+                    if (otherY < radiusSq.vz && (g_FieldP1ButtonsNewlyPressed & 0x20) && !talkFound &&
                         !(pOther->flags & 0x4000000)) {
                         if (!(pOther->scriptFlags.flags & 0x220000)) {
                             angle = -ratan2(delta.vz, delta.vx);
@@ -1473,7 +1473,7 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
 
 int FieldAllocScratchpad(int size);
 void FieldFreeScratchpad(int size);
-extern void func_800379C8(char* pFormat, ...);
+extern void FontPrintfThunk(char* pFormat, ...);
 extern void ControllerResetState(void);
 s32 FieldGetModelFloorHeight(int actorIndex, FieldActorModelBounds* pBounds, int refX, int refZ, s32* pHeight,
                   VECTOR* pNormal);
@@ -1542,7 +1542,7 @@ void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, Acto
                 continue;
             }
             if (g_FieldSystemMode == 0) {
-                func_800379C8("POLYCHECK %d\n", i);
+                FontPrintfThunk("POLYCHECK %d\n", i);
             }
             pOther->flags |= 0x100;
             otherY = groundY + pOther->height;
@@ -1572,7 +1572,7 @@ void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, Acto
             }
             if (pActor->curWalkmeshTriMaterial & 0x400000) {
                 if (g_FieldSystemMode == 0) {
-                    func_800379C8("HITOFF\n");
+                    FontPrintfThunk("HITOFF\n");
                 }
                 continue;
             }
@@ -1679,7 +1679,7 @@ void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, Acto
         FieldUpdateActorHeight(actorIndex, nearest, pFieldActor, pActor, hitCount);
     }
     pSprite = g_FieldActors[actorIndex].pSpriteData;
-    if (*(u_short*)&((SpriteDataI3*)pSprite->field_0x7C)->field_0xC == 1) {
+    if (*(u_short*)&((SpriteDataI3*)pSprite->pAnimState)->signal == 1) {
         ControllerResetState();
         pActor->scriptFlags.flags &= ~0x800;
     }
@@ -1756,7 +1756,7 @@ s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, Actor
         setHeights[k] = 0x7FFFFFFF;
         setRanges[k] = 0x7FFFFFFF;
     }
-    for (i = 0; i < g_FieldWalkmesh.triCount - 1; i++) {
+    for (i = 0; i < g_FieldWalkmesh.walkmeshCountPlusOne - 1; i++) {
         if (FieldWalkmeshTraceHeight(pActor, i, &setHeights[i], &normals[i], &setIndices[i], &setRanges[i]) != 0) {
             break;
         }
@@ -1789,34 +1789,34 @@ s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, Actor
             }
         }
     }
-    if (i == g_FieldWalkmesh.triCount - 1) {
-        for (k = 0; k < g_FieldWalkmesh.triCount - 1; k++) {
+    if (i == g_FieldWalkmesh.walkmeshCountPlusOne - 1) {
+        for (k = 0; k < g_FieldWalkmesh.walkmeshCountPlusOne - 1; k++) {
             pActor->walkmeshTriIds[k] = setIndices[k];
         }
         temp = ((s16*)&pActor->position)[3];
         if ((temp < floorY) || (pActor->scriptFlags.flags & 0x1800)) {
-            for (k = 0; k < g_FieldWalkmesh.triCount - 1; k++) {
+            for (k = 0; k < g_FieldWalkmesh.walkmeshCountPlusOne - 1; k++) {
                 if (setHeights[k] >= temp) {
                     pActor->walkmeshId = setTris[k];
                     break;
                 }
             }
         } else {
-            for (k = 0; k < g_FieldWalkmesh.triCount - 1; k++) {
+            for (k = 0; k < g_FieldWalkmesh.walkmeshCountPlusOne - 1; k++) {
                 if (pActor->walkmeshId == setTris[k]) {
                     break;
                 }
             }
         }
         if ((FieldActorGetWalkmeshTriMaterial(pActor) & 4) && k != 0 &&
-            pActor->walkmeshId <= g_FieldWalkmesh.triCount - 1) {
+            pActor->walkmeshId <= g_FieldWalkmesh.walkmeshCountPlusOne - 1) {
             k--;
             pActor->walkmeshId = setTris[k];
         }
         material = FieldActorGetWalkmeshTriMaterial(pActor);
         if (pActor->scriptFlags.walkmesh.move & (material >> 5)) {
             if (g_FieldSystemMode == 0) {
-                func_800379C8("ERROR ID1 ACT=%d\n", actorIndex);
+                FontPrintfThunk("ERROR ID1 ACT=%d\n", actorIndex);
             }
             if (actorIndex == g_PlayerActorIndex) {
                 g_FieldButtonPollMask = 0xFFF;
@@ -1826,7 +1826,7 @@ s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, Actor
         }
         if (material & 0x800000) {
             if (g_FieldSystemMode == 0) {
-                func_800379C8(g_StrFieldErrorId0Format, actorIndex);
+                FontPrintfThunk(g_StrFieldErrorId0Format, actorIndex);
             }
             if (actorIndex == g_PlayerActorIndex) {
                 g_FieldButtonPollMask = 0xFFF;
@@ -1836,7 +1836,7 @@ s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, Actor
         }
         pActor->position.vx += pActor->moveModified.vx;
         pActor->position.vz += pActor->moveModified.vz;
-        for (k = 0; k < g_FieldWalkmesh.triCount - 1; k++) {
+        for (k = 0; k < g_FieldWalkmesh.walkmeshCountPlusOne - 1; k++) {
             if (pActor->walkmeshId == setTris[k]) {
                 pSprite->groundY = setHeights[k];
                 break;
@@ -1884,18 +1884,18 @@ s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, Actor
         pActor->position.vy = pSprite->groundY << 16;
     }
     pActor->scriptFlags.flags &= ~0x4000000;
-    for (k = 0; k < g_FieldWalkmesh.triCount - 1; k++) {
+    for (k = 0; k < g_FieldWalkmesh.walkmeshCountPlusOne - 1; k++) {
         if ((setHeights[k] < ((s16*)&pActor->position)[3]) && ((((s16*)&pActor->position)[3] - pActor->height) < setRanges[k])) {
             if (setHeights[k] != setRanges[k]) {
                 break;
             }
         }
     }
-    if (k == g_FieldWalkmesh.triCount - 1) {
+    if (k == g_FieldWalkmesh.walkmeshCountPlusOne - 1) {
         nStep = g_FieldWalkmesh.pTriangles[pActor->walkmeshId][pActor->walkmeshTriIds[pActor->walkmeshId]].stepHeight *
                 4;
     }
-    if (k == g_FieldWalkmesh.triCount - 1 &&
+    if (k == g_FieldWalkmesh.walkmeshCountPlusOne - 1 &&
         (nStep >= 0 || ((s16*)&pActor->position)[3] - pActor->height >= nStep + pSprite->groundY)) {
         pSprite->position.x = pActor->position.vx;
         pSprite->position.y = pActor->position.vy;

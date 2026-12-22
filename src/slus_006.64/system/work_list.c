@@ -3,7 +3,7 @@
 #include "system/animation.h"
 
 // .sdata
-s32 g_WorkListNextTaskId; // Counter the entries' task IDs (unk10) are taken from
+s32 g_WorkListNextTaskId; // Counter the entries' task IDs (taskId) are taken from
 int g_NumTimerWorkListEntries;
 int g_NumWorkListEntries;
 SpriteData* g_SpriteAnimFrameListHead; // Head of the list of sprites with a changed animation frame
@@ -17,8 +17,8 @@ WorkListEntry* g_WorkList;
 // Declared in another TU, so these are not small data
 extern u8 g_FlagTimerWorkListAdds; // Read by TimerWorkListAddTask
 extern int g_WorkListCurTimer;
-extern s32 g_NumFlaggedTimerWorkListEntries; // Number of entries with the unk14_3 flag set
-extern short g_BattleWaitFrameCountdown; // Set to 0 when g_WorkListCurTimer above reaches 0
+extern s32 g_NumFlaggedTimerWorkListEntries; // Number of entries with isCounted set
+extern short g_BattleCatchUpFrames; // Set to 0 when g_WorkListCurTimer above reaches 0
 
 void WorkListAddTask(WorkListEntry* pData, WorkListEntry* pEntry);
 void WorkListRemoveTask(WorkListEntry* pTask);
@@ -59,7 +59,7 @@ void TimerWorkListUpdate(void) {
     if (g_WorkListCurTimer != 0) {
         g_WorkListCurTimer--;
         if (g_WorkListCurTimer == 0) {
-            g_BattleWaitFrameCountdown = 0;
+            g_BattleCatchUpFrames = 0;
         }
 
     // Timer has reached zero, run every timer entry
@@ -94,14 +94,14 @@ void WorkListUpdate(void) {
 }
 
 void WorkListAddTask(WorkListEntry* pData, WorkListEntry* pEntry) {
-    pEntry->unk0 = pData;
+    pEntry->pOwner = pData;
     pEntry->pNext = g_WorkList;
     g_WorkList = pEntry;
-    pEntry->unk14 = pData->unk10;
-    pEntry->unk14_1 = 0;
+    pEntry->ownerTaskId = pData->taskId;
+    pEntry->clearsParentSprite = 0;
     pEntry->keptOnOwnerRemoval = 0;
-    pEntry->unk14_3 = 0;
-    pEntry->unk10 = g_WorkListNextTaskId++;
+    pEntry->isCounted = 0;
+    pEntry->taskId = g_WorkListNextTaskId++;
     pEntry->onTriggerCallback = NULL;
     pEntry->onFreeCallback = WorkListRemoveTask;
     g_NumWorkListEntries++;
@@ -164,21 +164,21 @@ void WorkListDeleteTask(WorkListEntry* pTask) {
 void TimerWorkListAddTask(WorkListEntry* pData, void* pEntry) {
     WorkListEntry* pTask = pEntry;
 
-    pTask->unk0 = pData;
-    pTask->unk14 = pData->unk10;
-    pTask->unk14_1 = 0;
+    pTask->pOwner = pData;
+    pTask->ownerTaskId = pData->taskId;
+    pTask->clearsParentSprite = 0;
     pTask->keptOnOwnerRemoval = 0;
-    pTask->unk14_3 = 0;
+    pTask->isCounted = 0;
     pTask->onTriggerCallback = NULL;
     pTask->onFreeCallback = TimerWorkListRemoveTask;
     pTask->pNext = g_TimerWorkList;
     g_TimerWorkList = pTask;
-    pTask->unk10 = g_WorkListNextTaskId++;
+    pTask->taskId = g_WorkListNextTaskId++;
     if (g_FlagTimerWorkListAdds != 0) {
         g_NumFlaggedTimerWorkListEntries++;
-        pTask->unk14_3 = 1;
+        pTask->isCounted = 1;
     } else {
-        pTask->unk14_3 = 0;
+        pTask->isCounted = 0;
     }
     g_NumTimerWorkListEntries++;
 }
@@ -204,7 +204,7 @@ WorkListEntry* TimerWorkListAllocateTask(void* pData, int dataSize) {
     pEntry = HeapAlloc(dataSize + sizeof(WorkListEntry), g_TaskHeapAllocFlags);
     TimerWorkListAddTask(pData, pEntry);
     pEntry->onFreeCallback = TimerWorkListDeleteTask;
-    pEntry->unk4 = NULL;
+    pEntry->pData = NULL;
     return pEntry;
 }
 
@@ -251,7 +251,7 @@ void TimerWorkListRemoveTask(WorkListEntry* pTargetEntry) {
         pPrevEntry = pCurEntry;
     }
 
-    if (pTargetEntry->unk14_3) {
+    if (pTargetEntry->isCounted) {
         g_NumFlaggedTimerWorkListEntries--;
     }
 
@@ -272,9 +272,9 @@ void WorkListsRemoveEntriesForData(WorkListEntry* pTargetEntry) {
     pPrevEntry = NULL;
     for (pCurEntry = g_WorkList; pCurEntry != NULL; pCurEntry = pCurEntry->pNext) {
         if (
-            pCurEntry->unk0 == pTargetEntry &&
+            pCurEntry->pOwner == pTargetEntry &&
             (pCurEntry->keptOnOwnerRemoval & 1) == 0 &&
-            pCurEntry->unk14 == pTargetEntry->unk10
+            pCurEntry->ownerTaskId == pTargetEntry->taskId
         ) {
             if (pPrevEntry) {
                 pPrevEntry->pNext = pCurEntry->pNext;
@@ -297,9 +297,9 @@ void WorkListsRemoveEntriesForData(WorkListEntry* pTargetEntry) {
     pPrevEntry = NULL;
     for (pCurEntry = g_TimerWorkList; pCurEntry != NULL; pCurEntry = pCurEntry->pNext) {
         if (
-            pCurEntry->unk0 == pTargetEntry &&
+            pCurEntry->pOwner == pTargetEntry &&
             (pCurEntry->keptOnOwnerRemoval & 1) == 0 &&
-            (pCurEntry->unk14 & 0x1FFFFFFF) == pTargetEntry->unk10
+            (pCurEntry->ownerTaskId & 0x1FFFFFFF) == pTargetEntry->taskId
         ) {
             if (pPrevEntry) {
                 pPrevEntry->pNext = pCurEntry->pNext;
@@ -320,14 +320,14 @@ void WorkListsRemoveEntriesForData(WorkListEntry* pTargetEntry) {
     }
 }
 
-// Clear pCurEntry->unk4->field_0x70 of the target entry if its unk14_1 flag is set
+// Clear pLinkedSprite of the sprite each marked (clearsParentSprite) child entry holds
 void TimerWorkListClearParentSprites(WorkListEntry* pTargetEntry) {
     WorkListEntry* pCurEntry;
 
     for (pCurEntry = g_TimerWorkList; pCurEntry != NULL; pCurEntry = pCurEntry->pNext) {
-        if (pCurEntry->unk0 == pTargetEntry) {
-            if (pCurEntry->unk14 == pTargetEntry->unk10 && (pCurEntry->unk14_1 & 1)) {
-                ((SpriteData*)pCurEntry->unk4)->field_0x70 = NULL;
+        if (pCurEntry->pOwner == pTargetEntry) {
+            if (pCurEntry->ownerTaskId == pTargetEntry->taskId && (pCurEntry->clearsParentSprite & 1)) {
+                ((SpriteData*)pCurEntry->pData)->pLinkedSprite = NULL;
             }
         }
     }
@@ -339,8 +339,8 @@ WorkListEntry* TimerWorkListFindEntryForDataAndCallback(WorkListEntry* pTargetEn
 
     for (pCurEntry = g_TimerWorkList; pCurEntry != NULL; pCurEntry = pCurEntry->pNext) {
         if (
-            pCurEntry->unk0 == pTargetEntry &&
-            pCurEntry->unk14 == pTargetEntry->unk10 &&
+            pCurEntry->pOwner == pTargetEntry &&
+            pCurEntry->ownerTaskId == pTargetEntry->taskId &&
             pCurEntry->onTriggerCallback == pCallback
         ) {
             return pCurEntry;
@@ -354,7 +354,7 @@ WorkListEntry* TimerWorkListFindEntryForData(WorkListEntry* pTargetEntry) {
     WorkListEntry* pCurEntry;
 
     for (pCurEntry = g_TimerWorkList; pCurEntry != NULL; pCurEntry = pCurEntry->pNext) {
-        if (pCurEntry->unk0 == pTargetEntry && pCurEntry->unk14 == pTargetEntry->unk10) {
+        if (pCurEntry->pOwner == pTargetEntry && pCurEntry->ownerTaskId == pTargetEntry->taskId) {
             return pCurEntry;
         }
     }
@@ -395,8 +395,8 @@ WorkListEntry* WorkListsAddTasks(u_int allocSize, void* pData, WorkListCallback_
     } else {
         WorkListTaskSetOnFreeCallback(pEntry, WorkListsDeleteTasks);
     }
-    pEntry->unk4 = pEntry;
-    pEntry[1].unk4 = pEntry; // pEntry[1] and not pWorkEntry, to keep pEntry in a register
+    pEntry->pData = pEntry;
+    pEntry[1].pData = pEntry; // pEntry[1] and not pWorkEntry, to keep pEntry in a register
     return pEntry;
 }
 

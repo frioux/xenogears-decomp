@@ -145,7 +145,7 @@ wrote, then adjust for the compiler.
 
 ```sh
 make objdiff-config                                    # once per session, or after make build/check
-tools/scripts/diff_func.sh field/main/misc3 FieldSomething   # rebuilds that unit, side-by-side diff, exit 0 on MATCH
+tools/scripts/diff_func.sh field/main/misc3 <Func>          # rebuilds that unit, side-by-side diff, exit 0 on MATCH
 ```
 
 `<unit>` is the path under `src/` without `.c`. The script rebuilds only that
@@ -290,10 +290,10 @@ typedef struct {
 ```
 
 **Names**: functions are PascalCase with an area prefix (`FieldLoadUITextures`,
-`ShopMenuParseNumberToString`, `HeapGetBlockUser`). Globals are `g_Name`.
+`ShopMenuParseNumberToDigits`, `HeapGetBlockUser`). Globals are `g_Name`.
 Pointer parameters and locals are prefixed `p` (`pHeapBlock`). Unrecovered
 functions stay `func_<addr>`, unrecovered data `D_<addr>`. Both, like `unk<offset>`,
-mean "not understood yet". Matched C that still reads `D_800D2CB0[i]` or
+mean "not understood yet". Matched C that still reads `D_<addr>[i]` or
 `pRow->unk4` is owed a name as soon as the code around it shows what the thing is,
 and never before: a name needs a use in the code as evidence, and a wrong name is
 worse than a placeholder. Fields are lowerCamelCase. A name that restates the type
@@ -365,8 +365,8 @@ Already settled this way, do not redo:
 | `-mcpu=r8000` (which fixed Crash 2's delay-slot scheduling) | **No.** `slus_006.64` and `field` fail `make check`; gcc 2.6.0's `cc1` rejects the flag outright. |
 | gcc 2.8.1 (Psy-Q 4.4, used by Vagrant Story / Chrono Cross / FF8's `snd_*`) | **No.** Switching `Default` to `tools/gcc-2.8.1-psx` fails `make check`; `SoundReset` drops to 96.76%. |
 | gcc 2.7.2-cdk + ASPSX 2.67 (Psy-Q 4.1) | In use: `XenoGraphics`. |
-| gcc 2.6.3 (Psy-Q 3.5) | In use: `XenoLibrary` and every other preset that once used 2.6.0, bar `XenoLibrary260` (`member_change_menu/main/misc`, one function not yet matched plainly under 2.6.3). |
-| gcc 2.6.0 | **No** (one unit left). Reloads a spilled stack argument with `lw` where retail has `lbu`/`lhu`; shapes such as `do {} while (0)` had been added to live code to hide it. |
+| gcc 2.6.3 (Psy-Q 3.5) | In use: `XenoLibrary` and every other preset that once used 2.6.0. |
+| gcc 2.6.0 | **No**, nothing uses it. Reloads a spilled stack argument with `lw` where retail has `lbu`/`lhu`; shapes such as `do {} while (0)` had been added to live code to hide it. |
 
 To re-test 2.8.1 (or add 2.8.0 for Psy-Q 4.3), the prebuilt PS1 compilers are
 release assets of <https://github.com/decompals/old-gcc> (tag `0.17`,
@@ -397,23 +397,22 @@ Only *C-defined* functions constrain the split: an `INCLUDE_ASM` stub is retail 
 and ignores the preset, so it belongs to whichever run is adjacent — put the stubs
 with a known parked body for the candidate compiler on the candidate's side.
 
-**The split** (`battle/main/misc27` is the worked example, `rendering_pause_text` is the
-other):
+**The split** (the overlays no longer need one: each is one configuration, or for battle
+three contiguous ones):
 
-1. `config/<bin>.yaml`: replace `[0x44414, c, main/misc27]` with one `c` range per run
-   of same-preset functions. Ranges start at a function's **file offset**, and the
+1. `config/<bin>.yaml`: replace the unit's `[<offset>, c, <unit>]` range with one `c` range
+   per run of same-preset functions. Ranges start at a function's **file offset**, and the
    function after the last one of the unit starts the next unit's range, so the ranges
    tile the old range exactly.
-2. Create the new files: `main/misc27` keeps the head, `main/misc27_psx` the run that
-   needs the unit's original compiler, `main/misc27_b` a later run that needs the
-   candidate. Each is a full TU: `#include "common.h"`, the `extern`s and the
-   typedefs **that its own functions use** — a typedef declared halfway down the
-   original file has to be repeated in the file that needs it.
+2. Create the new files: the old name keeps the head, and each later run gets its own file.
+   Each is a full TU: `#include "common.h"`, the `extern`s and the typedefs **that its own
+   functions use** — a typedef declared halfway down the original file has to be repeated in
+   the file that needs it.
 3. Splat gives each new file its own asm directory, so the new file's `INCLUDE_ASM`
-   paths name the **run** (`asm/battle/nonmatchings/main/misc27_b`), not the old unit.
+   paths name the **run**, not the old unit.
 4. `gears.toml`: one **per-file** path key per run (never a directory key plus a
-   per-file key for the same tree — see the round-8 `HashMap` bug). The new preset
-   entry goes at the end of the file so it wins over the one listing the old path.
+   per-file key for the same tree). The new preset entry goes at the end of the file so it
+   wins over the one listing the old path.
 5. `make check` before touching any C: the split must be byte-identical. Then un-park.
 
 Parked bodies are usually already written, so the un-park is minutes per unit, not
@@ -426,11 +425,19 @@ gate after un-parking is `make check`.
 |---|---|---|---|
 | Default | 2.7.2-psx | `-O2 -G8`, maspsx `--use-comm-section` | everything not listed below |
 | PSY-Q | 2.7.2-psx | `-O3 -G0`, maspsx `--aspsx-version=2.56 --expand-div` | `slus_006.64/psyq/` |
-| XenoLibrary | 2.6.3-psx | Default flags | `system/libarchive`, `system/sound`, `shop_menu/main/misc`, `lib_gear/main/main`, `gear_shop_menu/main/main`, `gear_shop_menu/main/render` |
-| XenoLibrary260 | 2.6.0-psx | Default flags | `member_change_menu/main/misc` |
-| XenoGraphics | 2.7.2-cdk-psx | maspsx `--aspsx-version=2.67` | `system/animation_scripts`, `system/temp1`, `system/temp2` |
-| XenoMain | 2.7.2-psx | `-G0` | `slus_006.64/main/main_loop` |
-| XenoGraphicsLibrary | 2.6.3-psx | maspsx `--expand-div` | `slus_006.64/graphics/line_scroll` |
+| XenoLibrary | 2.6.3-psx | Default flags | `system/sound`, `shop_menu/main/misc`, `member_change_menu/main/misc`, `gear_shop_menu/main/{main,render}` |
+| XenoArchive | 2.6.3-psx | `-G0` | `system/libarchive`, `system/archive` |
+| XenoGraphics | 2.7.2-cdk-psx | maspsx `--aspsx-version=2.67` | `system/{work_list,rendering,animation_scripts,graphics,temp1,temp2,temp2_b}` |
+| XenoMain | 2.7.2-psx | `-G0` | `main/main_loop`, `system/controller` |
+| XenoLibraryDiv | 2.6.3-psx | maspsx `--expand-div` | `graphics/line_scroll`, `lib_gear/main/main` |
+| XenoWorldMap | 2.7.2-psx | `-G0`, maspsx `--dont-expand-li --expand-div` | `world_map/` |
+| XenoBattling | 2.7.2-psx | `-G0` | `battling/` |
+| XenoBattle | 2.6.3-psx | `-G0` | `battle/main/misc1` .. `misc20` |
+| XenoBattleDiv | 2.6.3-psx | `-G0`, maspsx `--expand-div` | `battle/main/misc21` .. `misc25` |
+| XenoBattleTail | 2.7.2-cdk-psx | `-G0`, maspsx `--dont-expand-li` | `battle/main/misc26` .. `misc35` |
+| XenoMenu260 | 2.6.3-psx | `-G0` | `menu/` |
+| XenoField | 2.7.2-psx | `-G0` | `field/` |
+| XenoMovie | 2.6.3-psx | `-G0`, maspsx `--expand-div` | `movie/` |
 
 Common `cc1` flags: `-mips1 -mcpu=3000 -funsigned-char -fpeephole -ffunction-cse
 -fpcc-struct-return -fcommon -fverbose-asm -msoft-float -mgas -fgnu-linker`.
@@ -468,9 +475,7 @@ commit. Rules that make that work:
   is `.include`d at each function's wrapper in `.text` and its `.section .rodata`
   switches section at that point. So if the original layout is
   `[asm-owned data][C data]`, you cannot reproduce it by defining only the C
-  part: every asm owner in the unit has to move to C in the same change (this is
-  why `field/main/misc2`'s `VECTOR D_8006FB70` cannot be converted until the five
-  stubs that own the strings before it are converted too).
+  part: every asm owner in the unit has to move to C in the same change.
 - **Only `misc2`'s yaml range is a lie.** `linker/<bin>.ld` places
   `build/src/<unit>.c.o(.rodata)` at the unit's rodata address, so converting the
   whole family in address order with the constants as `const` needs no
@@ -497,10 +502,10 @@ does); splat then puts each `jtbl_` into the `.s` of the stub that uses it. Conv
 as usual (`diff_func.sh` shows `jtbl_X` vs `.rodata` operands, expected) and judge with
 `check_bin.sh <bin>`. Tables are emitted after their function in file order, so mixing
 converted and unconverted stubs is safe. Applied to battle (23 units), battling (10),
-world_map (11), menu (5), and the main exe (`slus_006.64/system/controller_c`, round 713:
-`func_80036718`'s table sat in the generic `[0x9358, rodata]` blob); `make check` stays all
+world_map (11), menu (5), and the main exe (`slus_006.64/system/controller`, round 713:
+`SystemVPrintf`'s table sat in the generic `[0x9358, rodata]` blob); `make check` stays all
 OK. Proven: `battle/main/misc12`
-`func_80082F7C` matched with the other 10 stubs still asm. The main exe needs its
+`BattleAdvanceSlotMenuStateGearAbility` matched with the other 10 stubs still asm. The main exe needs its
 segment's file start: a yaml subsegment offset is a FILE offset, so vram `A` is at
 `A - vram_base + 0x800` there (overlays start at 0). Before round 713 the tool wrote
 `A - vram_base`, which cut the range 0x800 early and swallowed the following strings.
@@ -515,8 +520,7 @@ hold everything between its first and last table. A label some stub of the unit 
 travels in that stub's `.s` (`movie/main/misc1`). A label no stub of the unit references
 gets an `INCLUDE_RODATA` line between the two stubs whose tables surround it
 (`battling/main/misc2`). cc1 aligns every table to 8 within its object, so two tables whose
-retail offsets differ by a non-multiple of 8 need two units (`world_map/main/misc8_c`,
-`battle/main/misc29_b`).
+retail offsets differ by a non-multiple of 8 need two units (`battle/main/misc29_b`).
 
 ### The GTE macros had the wrong DMPSX revision, twice (both fixed)
 

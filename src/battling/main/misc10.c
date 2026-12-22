@@ -77,8 +77,8 @@ extern void BattleEffectStepFire(void);
 extern void BattleDrawFighterSelection(void* pOt, s32 arg);
 extern void BattleDrawTextPrims(void* pOt);
 extern void BattleDrawEffectImage(void* pOt, s32 arg1, s32 arg2);
-extern void func_8008BC04(void);
-extern void SoundSetAudioManagerMasterVolumeWithFade(s32 arg0, s32 arg1, s32 arg2);
+extern void BattleYieldTask(void);
+extern void SoundSetAudioManagerTempoScaleWithFade(s32 arg0, s32 arg1, s32 arg2);
 extern void BattleEffectFreeResources(void);
 extern void BattleClearScreen(s32 arg);
 extern void BattleSetScreenMode(s32 arg);
@@ -103,7 +103,7 @@ void BattleAddSharedPrim(void);
 // BattleRelocateBlockPointers has fixed up its +0x30 offset. It is the block the
 // actor's script pointer (+0x8FC) addresses, so the fields the units that read
 // the script name carry their names: src/battling/main/misc2.c's ActorScript (the
-// part indices, the two scales, the facing) and misc1.c's BattleScriptBlock (the
+// part indices, the two scales, the facing) and misc1.c's BattleActorScriptHeader (the
 // render pair).
 typedef struct {
     /* 0x00 */ u8 basePartIndex;
@@ -431,12 +431,12 @@ extern s16 g_BattleCombatant1DownCount;
 extern u8 g_BattleMessageWindow[];
 extern u16 g_C1ButtonState;
 extern u16 g_C2ButtonState;
-extern u16 g_C1ButtonStateReleased;
-extern u16 g_C1ButtonStatePressedOnce;
+extern u16 g_C1ButtonStateNewlyPressed;
+extern u16 g_C1ButtonStatePressRepeat;
 extern s32 g_SoundAudioManager;
 extern u8 g_BattleRequestedMode;
-extern u8 D_8005061E;
-extern u8 D_8005061F;
+extern u8 g_BattlingRequestedStartEntry0;
+extern u8 g_BattlingRequestedStartEntry1;
 extern u8 g_BattleRequestedMatchCount;
 extern u8 g_BattleRequestedDifficultyLevel;
 extern s32 g_BattleStartEntry0;
@@ -489,8 +489,8 @@ extern s32 BattleIsDefaultTextList(void);
 extern void BattleReloadSlotEntries(void);
 extern void BattleUpdateTextWindow(void);
 extern void ControllerMergeStates(void);
-extern void func_8008BC04(void);
-extern void func_80034888(void* pString, void* pOt, s32 arg);
+extern void BattleYieldTask(void);
+extern void SystemStringUpdateAndDraw(void* pString, void* pOt, s32 arg);
 extern void BattleUpdateFight(void* pActor1, void* pActor0);
 extern void BattleOrbitCameraAroundCombatants(void* pActor1, void* pActor0);
 extern void BattleUpdateReplay(void* pActor1, void* pActor0);
@@ -533,7 +533,7 @@ void BattleDrawEffectFrame(void) {
         BattleDrawFighterSelection(g_BattleRootOrderingTable, 0);
         BattleDrawTextPrims(g_BattleRootOrderingTable);
         BattleDrawEffectImage(g_BattleRootOrderingTable, 0xC0, 1);
-        func_8008BC04();
+        BattleYieldTask();
     }
 }
 
@@ -547,7 +547,7 @@ void BattleUpdateEffectTimer(void) {
         if (timer <= 0) {
             g_BattleEffectFrameTimer = 0;
             g_BattleEffectImageActive = 0;
-            SoundSetAudioManagerMasterVolumeWithFade(g_BattlingAudioManager, 0x100, 0);
+            SoundSetAudioManagerTempoScaleWithFade(g_BattlingAudioManager, 0x100, 0);
             g_BattleMotionSpeedScale = 0x100;
             BattleEffectFreeResources();
         } else {
@@ -684,7 +684,7 @@ void BattleInitActor(Misc10Actor* pActor, Misc10Block* pData, s32 side) {
 
 
 void BattleUpdateEffectImage(void) {
-    if (g_BattleEffectImageActive != NULL && (g_SpuChannelMask & 0x1)) {
+    if (g_BattleEffectImageActive != NULL && (g_PlayTimeVBlanks & 0x1)) {
         BattleEffectStepFire();
     }
 }
@@ -810,12 +810,12 @@ s32 BattleMain(void) {
     goto audioManagerReady;
 
 screenRelease:
-    g_C1ButtonStateReleased = 0;
-    g_C1ButtonStatePressedOnce = 0;
+    g_C1ButtonStateNewlyPressed = 0;
+    g_C1ButtonStatePressRepeat = 0;
     BattleSetBothSidesUser();
     g_BattleFrameWaitCount = 0;
     BattleSetScreenTileBlack();
-    func_8008BC04();
+    BattleYieldTask();
     goto reinit;
 
 sharedAudioManager:
@@ -843,7 +843,7 @@ audioManagerReady:
     HeapFree(pArchive);
     BattleInitSpriteRectTable();
     BattleInitMessageWindow();
-    func_8008BC04();
+    BattleYieldTask();
     g_BattleMultiplyNodeMatrices = 0;
 
 reinit:
@@ -875,8 +875,8 @@ reinit:
     g_BattleOptionBytes.matchCount = g_BattleRequestedMatchCount;
     g_BattleTransitionFlag = 0;
     BattleFreeSpriteArchive();
-    g_BattleStartEntry0 = D_8005061E;
-    g_BattleStartEntry1 = D_8005061F;
+    g_BattleStartEntry0 = g_BattlingRequestedStartEntry0;
+    g_BattleStartEntry1 = g_BattlingRequestedStartEntry1;
     g_BattleOptionBytes.player1ComControlled = 0;
     switch (g_BattleRequestedMode) {
     case 0:
@@ -956,7 +956,7 @@ runLoop:
             break;
         }
         BattleQueueActorPrims((Misc10Actor*)pScene);
-        func_8008BC04();
+        BattleYieldTask();
     }
 
 done:
@@ -983,7 +983,7 @@ done:
     BattleSetScreenTileGrey();
     if (g_BattleEffectFrameTimer != 0) {
         g_BattleEffectImageActive = (u8*)1;
-        SoundSetAudioManagerMasterVolumeWithFade(g_BattlingAudioManager, 0x158, 0);
+        SoundSetAudioManagerTempoScaleWithFade(g_BattlingAudioManager, 0x158, 0);
         g_BattleMotionSpeedScale = 0x200;
     }
     g_BattleResultSide = 2;
@@ -1002,7 +1002,7 @@ newRound:
         g_BattleFloorOutlineArc = 0;
         g_BattleSavedScreenMode = g_BattleScreenMode;
         BattleUpdateEffectTimer();
-        func_80034888(g_BattleMessageWindow, g_BattleRootOrderingTable, g_BattleDrawBufferIndex);
+        SystemStringUpdateAndDraw(g_BattleMessageWindow, g_BattleRootOrderingTable, g_BattleDrawBufferIndex);
         switch (g_BattleSavedScreenMode) {
         case 1:
             BattleUpdateFight(&g_BattleActor1, &g_BattleActor0);
@@ -1021,7 +1021,7 @@ newRound:
             BattleRenderCameraFrame(pScene);
             if (g_BattleScreenMode == 3) {
                 g_BattleFrameWaitCount = 0;
-                func_8008BC04();
+                BattleYieldTask();
                 goto case3;
             }
             break;
@@ -1046,7 +1046,7 @@ newRound:
             break;
         case 5:
             ControllerMergeStates();
-            if (g_C1ButtonStateReleased != 0) {
+            if (g_C1ButtonStateNewlyPressed != 0) {
                 goto screenRelease;
             }
             BattleUpdateFight(&g_BattleActor1, &g_BattleActor0);
@@ -1084,7 +1084,7 @@ newRound:
         }
         FontSetPositionsByOffsetClamped(0x9E, 0);
         FontSetColor(0xFF, 0xFF, 0);
-        func_8008BC04();
+        BattleYieldTask();
     }
 
 }
@@ -1260,8 +1260,8 @@ void BattleInitGaugeEnv(Misc10GaugeEnv* pEnv) {
     BattleCopyVertexOffsetFlip(&g_BattleGaugeVertexOffsets[4], &pEnv->barPrim[5].x3);
 
     SetDrawTPage(&pEnv->barTpage, 0, 1, (u16)GetTPage(0, 1, 0, 0));
-    func_800732AC(&pEnv->barFront[0], &pEnv->barPrim[0], 0x90);
-    func_800732AC(&pEnv->barBack[0], &pEnv->barPrim[0], 0x90);
+    BattleCopyWords(&pEnv->barFront[0], &pEnv->barPrim[0], 0x90);
+    BattleCopyWords(&pEnv->barBack[0], &pEnv->barPrim[0], 0x90);
 
     for (i = 0; i < 6; i++) {
         pEnv->barFront[i].len = 5;

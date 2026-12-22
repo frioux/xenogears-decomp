@@ -133,7 +133,7 @@ typedef struct BattleActor {
     /* 0x0B4 */ s16 gaugeValue;
     /* 0x0B6 */ s16 gaugePoints;
     // The gauge as it stood before this frame's update and the level its points
-    // reached: func_80077038 rewrites all three around gaugePoints, and misc2's
+    // reached: BattleUpdateActorStatus rewrites all three around gaugePoints, and misc2's
     // BattleAccumulateGaugePoints raises gaugeLevel.
     /* 0x0B8 */ s16 prevGaugeValue;
     /* 0x0BA */ s16 gaugeLevel;

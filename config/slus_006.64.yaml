@@ -97,7 +97,7 @@ segments:
       - [0xA16C, c, main/main_loop]
       - [0xA9E4, c, system/kernel_menu]
       - [0xADCC, c, system/temp3]
-      # A separate object: it defines g_GameResumeScene and g_GameSelectedSkinLoadPending
+      # A separate object: it defines g_GameResumeScene and g_GameEncounterLoadPending
       # (%gp_rel here), which temp3's GameSetUpDisplayAndChangeState reaches with %hi/%lo.
       - [0xC170, c, system/temp3_b]
       - [0xC5DC, c, system/menu]
@@ -218,7 +218,7 @@ segments:
       - [0x3BF30, c, psyq/libapi_3]
       - [0x3BF40, c, psyq/libetc/intr]
       - [0x3C650, c, psyq/libapi_2]
-      - [0x3C6C8, asm] # func_8004BEC0's tail pad words (2 words)
+      - [0x3C6C8, asm] # CLIPEvbf's tail pad words (2 words)
       - [0x3C6D0, c, psyq/libapi_2_b]
       - [0x3C720, c, psyq/libetc/intr_vsync]
       - [0x3C848, c, psyq/libetc/intr_dma]

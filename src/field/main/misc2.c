@@ -31,7 +31,7 @@
 #define FIELD_CAMERA_STEP_DISTANCE_MIN 8
 
 extern u_char g_FieldDirectionMasks[]; // Bit mask of each of the eight movement directions
-extern u16 g_FieldP1ButtonsPressed; // Buttons pressed this frame (player 1)
+extern u16 g_FieldP1ButtonsHeld; // Buttons held this frame (player 1)
 
 void FieldMatrixResetTranslation(MATRIX *matrix) {
     matrix->t[2] = 0;
@@ -219,7 +219,7 @@ void FieldUpdateSceneAngle(void) {
             }
         }
 
-        if (g_FieldP1ButtonsPressed & CTRL_BTN_L1) {
+        if (g_FieldP1ButtonsHeld & CTRL_BTN_L1) {
             if (!(g_Scene.flags & FIELD_SCENE_ROTATION_LOCKED_FLAG) && g_Scene.sceneAngleFrames == 0) {
                 if (!(g_Scene.blockedDirections & g_FieldDirectionMasks[((g_Scene.sceneAngle.vy - FIELD_ANGLE_DIRECTION_STEP) & FIELD_ANGLE_MASK) >> 9])) {
                     g_Scene.sceneAngleStep = -0x400000;
@@ -229,7 +229,7 @@ void FieldUpdateSceneAngle(void) {
             }
         }
 
-        if (g_FieldP1ButtonsPressed & CTRL_BTN_R1) {
+        if (g_FieldP1ButtonsHeld & CTRL_BTN_R1) {
             if (!(g_Scene.flags & FIELD_SCENE_ROTATION_LOCKED_FLAG) && g_Scene.sceneAngleFrames == 0) {
                 if (!(g_Scene.blockedDirections & g_FieldDirectionMasks[((g_Scene.sceneAngle.vy + FIELD_ANGLE_DIRECTION_STEP) & FIELD_ANGLE_MASK) >> 9])) {
                     g_Scene.sceneAngleStep = 0x400000;
@@ -650,7 +650,7 @@ int FieldMathUpdateAngle(int curAngle, int targetAngle, int delta) {
 extern void FieldUpdateActors(void);
 extern void FieldCameraUpdate(void);
 extern void func_80281B00(const char* pName);
-extern void func_800223B0(SpriteData* pSpriteData, s16 direction);
+extern void SpriteSetFacing(SpriteData* pSpriteData, s16 direction);
 extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
 
 void FieldUpdateCameraAndActorFacing(void) {
@@ -727,7 +727,7 @@ void FieldUpdateCameraAndActorFacing(void) {
 
         if (g_FieldDisableActorRender == 0) {
             if (!(pActorData->flags & 0x1000000)) {
-                func_800223B0((SpriteData*)g_FieldActors[i].pSpriteData,
+                SpriteSetFacing((SpriteData*)g_FieldActors[i].pSpriteData,
                     (s16)(g_CamInterpolation.curAngleY + g_FieldActors[i].pActorData->rotation.vz));
             } else {
                 SpriteSetDirection((SpriteData*)g_FieldActors[i].pSpriteData, g_FieldActors[i].pActorData->rotation.vz);
@@ -956,65 +956,65 @@ int FieldAnyActorUsesOT2(void) {
     return 0;
 }
 
-extern u16 g_FieldP2ButtonsPressed; // Buttons pressed this frame (player 2)
-extern u16 g_FieldP1ButtonsReleased; // Buttons released this frame (player 1)
-extern u16 g_FieldP2ButtonsReleased; // Buttons released this frame (player 2)
-extern u16 g_FieldButtonsPressedOnce; // Buttons pressed this frame, first press only (player 1)
-extern u16 g_FieldP2ButtonsPressedOnce; // Buttons pressed this frame, first press only (player 2)
+extern u16 g_FieldP2ButtonsHeld; // Buttons held this frame (player 2)
+extern u16 g_FieldP1ButtonsNewlyPressed; // Buttons newly pressed this frame (player 1)
+extern u16 g_FieldP2ButtonsNewlyPressed; // Buttons newly pressed this frame (player 2)
+extern u16 g_FieldP1ButtonsPressRepeat; // Buttons newly pressed or auto-repeating this frame (player 1)
+extern u16 g_FieldP2ButtonsPressRepeat; // Buttons newly pressed or auto-repeating this frame (player 2)
 extern int g_FieldMouseState[];
 extern int ControllerPopState(void);
 extern void ControllerResetState(void);
 extern void FieldGetMouseState(int controllerIndex, int* pOut);
 
 void FieldPollControllers(void) {
-    g_FieldP1ButtonsPressed = 0;
-    g_FieldP2ButtonsPressed = 0;
-    g_FieldP1ButtonsReleased = 0;
-    g_FieldP2ButtonsReleased = 0;
-    g_FieldButtonsPressedOnce = 0;
-    g_FieldP2ButtonsPressedOnce = 0;
+    g_FieldP1ButtonsHeld = 0;
+    g_FieldP2ButtonsHeld = 0;
+    g_FieldP1ButtonsNewlyPressed = 0;
+    g_FieldP2ButtonsNewlyPressed = 0;
+    g_FieldP1ButtonsPressRepeat = 0;
+    g_FieldP2ButtonsPressRepeat = 0;
 
     while (ControllerPopState()) {
-        g_FieldP1ButtonsPressed |= g_C1ButtonState & g_FieldControl.controllerBtnMask;
-        g_FieldP2ButtonsPressed |= g_C2ButtonState;
-        g_FieldP1ButtonsReleased |= g_C1ButtonStateReleased & g_FieldControl.controllerBtnMask;
-        g_FieldP2ButtonsReleased |= g_C2ButtonStateReleased;
-        g_FieldButtonsPressedOnce |= g_C1ButtonStatePressedOnce & g_FieldControl.controllerBtnMask;
-        g_FieldP2ButtonsPressedOnce |= g_C2ButtonStatePressedOnce;
+        g_FieldP1ButtonsHeld |= g_C1ButtonState & g_FieldControl.controllerBtnMask;
+        g_FieldP2ButtonsHeld |= g_C2ButtonState;
+        g_FieldP1ButtonsNewlyPressed |= g_C1ButtonStateNewlyPressed & g_FieldControl.controllerBtnMask;
+        g_FieldP2ButtonsNewlyPressed |= g_C2ButtonStateNewlyPressed;
+        g_FieldP1ButtonsPressRepeat |= g_C1ButtonStatePressRepeat & g_FieldControl.controllerBtnMask;
+        g_FieldP2ButtonsPressRepeat |= g_C2ButtonStatePressRepeat;
     }
 
-    g_FieldP1ButtonsPressed &= g_FieldButtonPollMask;
-    g_FieldP1ButtonsReleased &= g_FieldButtonPollMask;
-    g_FieldButtonsPressedOnce &= g_FieldButtonPollMask;
+    g_FieldP1ButtonsHeld &= g_FieldButtonPollMask;
+    g_FieldP1ButtonsNewlyPressed &= g_FieldButtonPollMask;
+    g_FieldP1ButtonsPressRepeat &= g_FieldButtonPollMask;
 
     ControllerResetState();
     FieldGetMouseState(1, g_FieldMouseState);
 
     if (g_FieldSkipCounter != 0) {
-        g_FieldP1ButtonsPressed = 0;
-        g_FieldP2ButtonsPressed = 0;
-        g_FieldP1ButtonsReleased = 0;
-        g_FieldP2ButtonsReleased = 0;
-        g_FieldButtonsPressedOnce = 0;
-        g_FieldP2ButtonsPressedOnce = 0;
+        g_FieldP1ButtonsHeld = 0;
+        g_FieldP2ButtonsHeld = 0;
+        g_FieldP1ButtonsNewlyPressed = 0;
+        g_FieldP2ButtonsNewlyPressed = 0;
+        g_FieldP1ButtonsPressRepeat = 0;
+        g_FieldP2ButtonsPressRepeat = 0;
     }
 
     if (g_FieldBattleGate == 0) {
-        g_FieldP1ButtonsReleased &= ~CTRL_BTN_SQUARE;
+        g_FieldP1ButtonsNewlyPressed &= ~CTRL_BTN_SQUARE;
     }
 }
 
 // Composes every actor's model matrix (and its sprite's parent matrix), then
 // submits the models that are on screen.
-extern s32 g_BattleEmittedPacketCount;
-extern s32 g_BattleFramePolyCount;
+extern s32 g_ModelEmittedPacketCount;
+extern s32 g_ModelPolyCount;
 extern s32 g_ModelRenderTestFlags;
 extern void LibGearGetJointMatrix(MATRIX* pMatrix, MATRIX* pOut, int index, int jointIndex);
 extern void ModelUpdatePartPose(void* pPose);
 extern s32 FieldActorModelIsOnScreen(FieldActorModelData* pModel);
 extern void ModelRenderPacket(void* pPart, void* pPacket, u_long* pOT, int flags);
-extern void func_80030B14(MATRIX* pMatrix);
-extern void func_80030C40(s32 x, s32 y, s32 z);
+extern void ModelSetLightMatrix(MATRIX* pMatrix);
+extern void ModelSetBackColor12(s32 x, s32 y, s32 z);
 
 void FieldRenderModels(void) {
     SVECTOR rotation;
@@ -1028,8 +1028,8 @@ void FieldRenderModels(void) {
     FieldActorModelData* pModel;
     int i;
 
-    g_BattleEmittedPacketCount = 0;
-    g_BattleFramePolyCount = 0;
+    g_ModelEmittedPacketCount = 0;
+    g_ModelPolyCount = 0;
     if (g_FieldFogEnabled != 0) {
         SetNearColor(g_FieldFogNearR, g_FieldFogNearG, g_FieldFogNearB);
         SetFarColor(g_FieldFogFarR, g_FieldFogFarG, g_FieldFogFarB);
@@ -1144,8 +1144,8 @@ void FieldRenderModels(void) {
         if (pModel->renderMode == 1) {
             localMatrix = modelMatrix;
             ScaleMatrix(&localMatrix, &halfScale);
-            func_80030B14(&localMatrix);
-            func_80030C40(g_FieldWorld.ambientR, g_FieldWorld.ambientG, g_FieldWorld.ambientB);
+            ModelSetLightMatrix(&localMatrix);
+            ModelSetBackColor12(g_FieldWorld.ambientR, g_FieldWorld.ambientG, g_FieldWorld.ambientB);
         }
         g_ModelRenderTestFlags = 0;
         if (!(g_FieldActors[i].status & 0x20)) {
@@ -1762,7 +1762,7 @@ void FieldRenderActorShadows(u_long* pOtBase, s32 renderContextIndex) {
 u_int FieldOnActorSpriteAnimationEnd(SpriteData* pSpriteData) {
     ActorData* pActorData;
 
-    pActorData = g_FieldActors[((SpriteDataI3*)pSpriteData->field_0x7C)->entityId].pActorData;
+    pActorData = g_FieldActors[((SpriteDataI3*)pSpriteData->pAnimState)->entityId].pActorData;
     pActorData->flags |= 0x10000;
     return pActorData->flags;
 }
@@ -1784,7 +1784,7 @@ extern SpriteData* SpriteAllocFromAnimFileWithClut(void* pAnimFile, s16 arg1, s1
 extern void SpriteSetCoordShift(SpriteData* pSpriteData, s32 shift);
 extern void SpriteSetCallback(SpriteData* pSpriteData, u_int (*pCallback)(SpriteData*));
 extern void SpriteReallocFramesData(SpriteData* pSpriteData, s32 size);
-extern void func_8001F5BC(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, s32* pOutY, s32* pOutZ);
+extern void SpriteGetFirstFrameExtents(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, s32* pOutY, s32* pOutZ);
 
 void FieldCreateActorSprite(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind, s32 clutIndex, s32 spriteVariant,
                    s32 skipAnimTick) {
@@ -1846,11 +1846,11 @@ void FieldCreateActorSprite(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 m
     }
 
     g_FieldActors[actorIndex].spriteFlags |= 1;
-    func_8001F5BC(pSpriteData, 0, &frameWidth, &frameHeight, &frameDepth);
+    SpriteGetFirstFrameExtents(pSpriteData, 0, &frameWidth, &frameHeight, &frameDepth);
     SpriteSetCoordShift(pSpriteData, 3);
 
     pSpriteData->scale = 0xC00;
-    pSpriteData->field_0x82 = 0x2000;
+    pSpriteData->motionScale = 0x2000;
 
     if (g_GamePartySkinsInitialized == 0) {
         pSpriteData->position.x = g_FieldActors[actorIndex].pActorData->position.vx;
@@ -1877,13 +1877,13 @@ void FieldCreateActorSprite(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 m
     SpriteSetDirection(pSpriteData, 0);
     HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
 
-    ((SpriteDataI3*)pSpriteData->field_0x7C)->entityId = actorIndex;
+    ((SpriteDataI3*)pSpriteData->pAnimState)->entityId = actorIndex;
     SpriteSetCallback(pSpriteData, FieldOnActorSpriteAnimationEnd);
 
     if (skipAnimTick == 0) {
         AnimScriptTick(pSpriteData);
         TimerWorkListUpdate();
-        if (*(u_short*)&((SpriteDataI3*)pSpriteData->field_0x7C)->field_0xC == 0xFF) {
+        if (*(u_short*)&((SpriteDataI3*)pSpriteData->pAnimState)->signal == 0xFF) {
             g_FieldActors[actorIndex].pActorData->animationOverride = 0xFF;
             g_FieldActors[actorIndex].pActorData->flags |= 0x1000000;
             pSpriteData->position.x = g_FieldActors[actorIndex].pActorData->position.vx;

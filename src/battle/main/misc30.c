@@ -116,7 +116,7 @@ typedef struct BattleActorSprite {
     /* 0x74 */ struct BattleActorSprite* pTargetEntitySprite;
     /* 0x78 */ u32 groundTriangleIndex; // the stage triangle it stands on
     /* 0x7C */ SpriteDataI3* pAnimState; // the sprite's animation state record
-    /* 0x80 */ s16 field_0x80;
+    /* 0x80 */ s16 facingAngle;
     /* 0x82 */ s16 motionScale; // 4.12 factor of its step speeds
     /* 0x84 */ s16 groundY;
     /* 0x86 */ u8 unk86[0x2];
@@ -162,7 +162,7 @@ extern BattleSlotRecord* g_BattleActors[];
 
 // Retail's call sites hand this the sprite; the callback body ignores it.
 void BattlePostStateStep(); // BattleRunCommandRow passes it an argument it does not take
-extern void SpriteSetFieldB0(SpriteData* pSprite, u16 value);
+extern void SpriteSetAnimFlags(SpriteData* pSprite, u16 value);
 extern void SpriteSetSpecialAnimFile(SpriteData* pSprite, void* pAnimFile);
 extern s32 SpriteAnimPackageTestFlag8000(void* pFrames);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
@@ -185,7 +185,7 @@ void BattleFreeActorAnimTask(void* pArg);
 extern void SpriteSetDirection(BattleActorSprite* pSprite, s16 direction);
 extern void SpriteApplyVerticalStep(BattleActorSprite* pSprite);
 extern s16 BattleAngleToSprite(BattleActorSprite *p0, BattleActorSprite *p1);
-extern void func_800223B0(BattleActorSprite* pSprite, s16 angle);
+extern void SpriteSetFacing(BattleActorSprite* pSprite, s16 angle);
 extern void BattleFaceActorsTowardEachOther(BattleActorSprite* p0, BattleActorSprite* p1);
 extern void WorkListsRemoveEntriesForData(void* pTask);
 extern void SpriteAnimFrameListRemove(void* pPayload);
@@ -413,7 +413,7 @@ void BattleRunCommandRow(BattleActorSprite* pSprite) {
         case 0xFC:
             g_BattleState->actionDone = 1;
             SpriteSetCallback(pSprite, NULL);
-            SpriteSetFieldB0((SpriteData*)pSprite, g_BattleStateWork.commands[g_BattleCommandRowIndex].param);
+            SpriteSetAnimFlags((SpriteData*)pSprite, g_BattleStateWork.commands[g_BattleCommandRowIndex].param);
             g_BattleCommandRowIndex += 1;
             return;
         case 0xFB:
@@ -423,7 +423,7 @@ void BattleRunCommandRow(BattleActorSprite* pSprite) {
             pSlotSprite = g_BattleStateWork.slotSprites[index];
             pSprite->pVramData = pSlotSprite->pVramData;
             *(SpriteTexCoordPair*)&pSprite->pAnimState->texX =
-                *(SpriteTexCoordPair*)&((SpriteDataI3*)pSlotSprite->field_0x7C)->texX;
+                *(SpriteTexCoordPair*)&((SpriteDataI3*)pSlotSprite->pAnimState)->texX;
             pSprite->flags |= 0x40000000;
             HeapFree(pSprite->pBase->pFramesData);
             pBlock = HeapAlloc(HeapGetNextBlockHeader(pSlotSprite->pBase->pFramesData), 0);
@@ -486,10 +486,10 @@ void BattleFaceActorsTowardEachOther(BattleActorSprite* pFirst, BattleActorSprit
     if (pFirst == pSecond) {
         return;
     }
-    func_800223B0(pFirst, BattleAngleToSprite(pFirst, pSecond));
+    SpriteSetFacing(pFirst, BattleAngleToSprite(pFirst, pSecond));
     SpriteSetDirection(pFirst, BattleAngleToSprite(pFirst, pSecond));
     if (pSecond->flags_0xAC.bytes.animId != 0x15) {
-        func_800223B0(pSecond, BattleAngleToSprite(pSecond, pFirst));
+        SpriteSetFacing(pSecond, BattleAngleToSprite(pSecond, pFirst));
         SpriteSetDirection(pSecond, BattleAngleToSprite(pSecond, pFirst));
     }
 }
@@ -1004,7 +1004,7 @@ void BattleActorSetFacingFromSideFlag(s32 index) {
         return;
     }
     direction = (pWork->slots[index].sideFlag != 0) << 11;
-    func_800223B0(pSprite, direction);
+    SpriteSetFacing(pSprite, direction);
     SpriteSetDirection(pSprite, direction);
 }
 void BattleNoOpCallback(void) {
@@ -1052,7 +1052,7 @@ void BattleFreeModelPartySprites(s32 keepSlot) {
         if (i != keepSlot) {
             pSprite = pWork->slotSprites[i];
             if (pSprite != NULL && pSprite->pDefaultAnimFile == NULL) {
-                pResource = pSprite->field_0x6C;
+                pResource = pSprite->pAnimTask;
                 pResource->pOnFree(pResource);
                 pWork->slotSprites[i] = NULL;
                 pWork->slotTasks[i] = NULL;

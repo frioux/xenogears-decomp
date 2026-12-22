@@ -85,7 +85,7 @@ extern VECTOR g_BattleViewOrigin;
 extern VECTOR g_BattleViewOriginY;
 
 extern s32 rand(void);
-extern void func_80031870(u8* pLink, u32 addr);
+extern void AddPrimTile16(u8* pLink, u32 addr);
 
 BattleEffect* BattleEffectCreateWorkKind(s32 arg0, s32 arg1);
 void BattleEffectUpdateEntries(BattleEffect* pWork, u8* pArg1, MATRIX* pMat);
@@ -127,7 +127,7 @@ void BattleEffectAddDotPrim(u8* pEntry, u8* pOt) {
     pPrim = pEntry + 0x10 + g_BattleDrawBufferIndex * 0xC;
     otz = RotTransPers((SVECTOR*)pEntry, (long*)(pPrim + 8), (long*)unused, (long*)unused);
     otz = otz >> 2;
-    func_80031870(pOt + otz * 4, (u32)pPrim);
+    AddPrimTile16(pOt + otz * 4, (u32)pPrim);
 }
 void BattleEffectComputeCenterPosition(u8* pWork, u8* pEntry) {
     *(SVECTOR*)pEntry = *(SVECTOR*)(pWork + 0x1C);

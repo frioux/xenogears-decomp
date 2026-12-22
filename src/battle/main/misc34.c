@@ -32,7 +32,7 @@ extern void BattleSetActorTargetFromPathPosition(BattleSpriteState *pActor);
 extern void BattleActorSnapToTargetAndFace(SpriteData *pSprite, SpriteData *pTarget);
 extern void BattleStartMoveToTargetPosition(BattleSpriteState *pActor, s32 animId);
 extern u8 *TimerWorkListAllocateTask(void *pList, s32 size);
-extern SpriteData *func_80023B84(SpriteData *pActor, u8 *pEntry, SpriteAnimPackage *pPackage);
+extern SpriteData *SpriteSpawnChild(SpriteData *pActor, u8 *pEntry, SpriteAnimPackage *pPackage);
 extern void TimerWorkListSetTaskCallback(void *pTask, void *pCallback);
 extern u16 g_BattleConditionAnimIds[];
 extern s32 BattleGetActorConditionCode(); // called without a prototype
@@ -68,9 +68,9 @@ typedef struct WorkListEntry {
     /* 0x10 */ u32 unk10_2: 1;
     /* 0x10 */ u32 unk10_3: 1;
     /* 0x14 */ u32 ownerTaskId: 29; // the taskId of the entry this one was added under
-    /* 0x14 */ u32 unk14_1: 1;
-    /* 0x14 */ u32 unk14_2: 1;
-    /* 0x14 */ u32 unk14_3: 1;
+    /* 0x14 */ u32 clearsParentSprite: 1;
+    /* 0x14 */ u32 keptOnOwnerRemoval: 1;
+    /* 0x14 */ u32 isCounted: 1;
     /* 0x18 */ struct WorkListEntry *pNext;
 } WorkListEntry; // Size: 0x1C
 
@@ -195,7 +195,7 @@ void BattleCreateActorDistanceTask(SpriteData *pSpriteData, s32 minDistance,
     BattleDistanceTask *pTask;
 
     pTask = (BattleDistanceTask *)TimerWorkListAllocateTask(
-        pSpriteData->field_0x6C, sizeof(BattleDistanceTask) - sizeof(WorkListEntry));
+        pSpriteData->pAnimTask, sizeof(BattleDistanceTask) - sizeof(WorkListEntry));
     TimerWorkListSetTaskCallback(pTask, BattleUpdateDistanceTask);
     pTask->pOnArrive = pOnArrive;
     pTask->pSpriteData = pSpriteData;
@@ -266,7 +266,7 @@ void BattleTickCountersAndFreeExtraActor(void) {
 }
 extern int ArchiveDecodeAlignedSize(u32 entryIndex);
 extern s32 ArchiveReadFileToBuffer(s32 index, u8* pBuffer, u32 arg2, u32 flags);
-extern int func_8002DDE4(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
+extern int ModelLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
 
 void BattleLoadPendingImage(void) {
     void *pBuffer;
@@ -277,7 +277,7 @@ void BattleLoadPendingImage(void) {
         pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(1), 0);
         ArchiveReadFileToBuffer(1, pBuffer, 0, 0x80);
         BattleWaitArchiveSync();
-        func_8002DDE4(pBuffer, 0, 0, 0, 0, 0, 0);
+        ModelLoadImageList(pBuffer, 0, 0, 0, 0, 0, 0);
         BattleRunFrame();
         HeapFree(pBuffer);
         g_BattleImageLoadPending = 0;
@@ -340,7 +340,7 @@ void BattleLoadSoundWdsFile(void) {
     HeapFree(pWds);
 }
 
-// Finds the timer task of the animation the sprite at pSprite->field_0x6C plays from
+// Finds the timer task of the animation the sprite at pSprite->pAnimTask plays from
 // the fifth animation package. mode 0 only reports it (returns the sprite the task
 // draws, or NULL), mode 1 also runs the task's callback when the animation id matches
 // and mode 2 runs it whatever the animation id is.
@@ -350,12 +350,12 @@ void *BattleFindAnimationTask(SpriteData *pSprite, s32 animId, s32 mode) {
     WorkListEntry *pTask;
     SpriteData *pTaskSprite;
 
-    pOwner = (WorkListEntry *)pSprite->field_0x6C;
+    pOwner = (WorkListEntry *)pSprite->pAnimTask;
     for (pEntry = g_TimerWorkList; pEntry != NULL; pEntry = pEntry->pNext) {
         if (pEntry->pOwner != pOwner) {
             continue;
         }
-        if (pEntry->ownerTaskId != pOwner->taskId || (pEntry->unk14_1 & 1) == 0) {
+        if (pEntry->ownerTaskId != pOwner->taskId || (pEntry->clearsParentSprite & 1) == 0) {
             continue;
         }
         pTaskSprite = (SpriteData *)pEntry->pData;
@@ -370,7 +370,7 @@ void *BattleFindAnimationTask(SpriteData *pSprite, s32 animId, s32 mode) {
                 return pTaskSprite;
             }
         }
-        pTask = (WorkListEntry *)pTaskSprite->field_0x6C;
+        pTask = (WorkListEntry *)pTaskSprite->pAnimTask;
         pTask->onFreeCallback(pTask);
     }
     return NULL;
@@ -405,7 +405,7 @@ void BattleCreateSlotAnimationTask(SpriteData *pActor, s32 animId) {
     pEntry = (u8 *)(offset + (s32)pAnims);
     saved = g_FlagTimerWorkListAdds;
     g_FlagTimerWorkListAdds = 0;
-    pNew = func_80023B84(pActor, pEntry, pPackage);
+    pNew = SpriteSpawnChild(pActor, pEntry, pPackage);
     flags = pNew->flags_0xB0.flags;
     pNew->flags_0xAC.bytes[3] = animId;
     pNew->pTargetEntitySprite = pActor;
@@ -486,8 +486,8 @@ void BattleResetActorSpritesAfterAction(void) {
                     }
                 }
                 newBits = BattleGetActorStatusEffectBits(i);
-                oldBits = ((SpriteDataI3 *)pSprite->field_0x7C)->field_0xC;
-                ((SpriteDataI3 *)pSprite->field_0x7C)->field_0xC = newBits;
+                oldBits = ((SpriteDataI3 *)pSprite->pAnimState)->signal;
+                ((SpriteDataI3 *)pSprite->pAnimState)->signal = newBits;
                 clearedBits = oldBits & ~newBits;
                 addedBits = newBits & ~oldBits;
                 for (bit = 0; bit != 16; bit++, addedBits >>= 1) {

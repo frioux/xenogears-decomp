@@ -19,26 +19,26 @@ void MenuApplyGearAccessories(MenuDressingRoom* pDressingRoom, u8 gearId) {
     pGear = &g_GameState.gears[gearId];
     characterId = g_GearPilotIds[gearId];
 
-    pFlags1 = &g_GameState.conditionRows[characterId].gearCommandMask;
-    pFlags2 = &g_GameState.conditionRows[characterId].statusFlags;
+    pFlags1 = &g_GameState.skillRows[characterId].gearCommandMask;
+    pFlags2 = &g_GameState.skillRows[characterId].statusFlags;
 
     pGear->defenseFromEquipment = 0;
     pGear->etherDefenseFromEquipment = 0;
     pGear->weightFromEquipment = 0;
     pGear->accessoryEffectFlags9 = 0;
-    pGear->unk4C = 0;
-    pGear->responsiveness = 0;
-    pGear->unk4E = 0;
-    pGear->accessoryEffectFlags5 = 0;
+    pGear->guardReductionFromEquipment = 0;
+    pGear->responsivenessFromEquipment = 0;
+    pGear->agilityFromEquipment = 0;
+    pGear->accessoryHealTenths = 0;
     pGear->accessoryEffectFlags4 = 0;
     pGear->etherAmplificationFromEquipment = 0;
 
     for (i = 0; i < 16; i++) {
-        pGear->accessoryEffectAmounts[i] = 0;
+        pGear->accessoryResistances[i] = 0;
     }
 
     for (i = 0; i < 4; i++) {
-        pGear->unk50[i] = 0;
+        pGear->agilityPenaltyOffsets[i] = 0;
     }
 
     for (i = 0; i < 3; i++) {
@@ -57,12 +57,12 @@ void MenuApplyGearAccessories(MenuDressingRoom* pDressingRoom, u8 gearId) {
         pGear->defenseFromEquipment += pAccessory->defense;
         pGear->etherDefenseFromEquipment += pAccessory->etherDefense;
         pGear->weightFromEquipment += pAccessory->weight;
-        pGear->unk4C += pAccessory->unk18;
-        pGear->responsiveness += pAccessory->responsiveness;
+        pGear->guardReductionFromEquipment += pAccessory->unk18;
+        pGear->responsivenessFromEquipment += pAccessory->responsiveness;
         pGear->etherAmplificationFromEquipment += pAccessory->etherAmplification;
 
         for (i = 0; i < 4; i++) {
-            pGear->unk50[i] += pAccessory->unk10[i];
+            pGear->agilityPenaltyOffsets[i] += pAccessory->unk10[i];
         }
 
         switch (pAccessory->effectType) {
@@ -79,12 +79,12 @@ void MenuApplyGearAccessories(MenuDressingRoom* pDressingRoom, u8 gearId) {
                 pGear->accessoryEffectFlags4 |= pAccessory->effectFlags;
                 for (i = 0; i < 16; i++) {
                     if (pAccessory->effectFlags & (0x8000 >> i)) {
-                        pGear->accessoryEffectAmounts[i] += pAccessory->effectAmount;
+                        pGear->accessoryResistances[i] += pAccessory->effectAmount;
                     }
                 }
                 break;
             case 5:
-                pGear->accessoryEffectFlags5 += pAccessory->effectFlags;
+                pGear->accessoryHealTenths += pAccessory->effectFlags;
                 break;
             case 6:
                 if ((*pFlags1 & 0x1000) && (*pFlags1 & 0x800)) {
@@ -113,7 +113,7 @@ void MenuApplyGearAccessories(MenuDressingRoom* pDressingRoom, u8 gearId) {
     }
 
     pGear->weightPenalty = MenuGetGearWeightClassExcess(gearId);
-    if (pGear->accessoryEffectFlags5) {
+    if (pGear->accessoryHealTenths) {
         *pFlags2 |= 0x8000;
     } else if (gearId == g_GameState.characters[g_GearPilotIds[gearId]].gearId) {
         *pFlags2 &= 0x7FFF;
@@ -225,7 +225,7 @@ void MenuSaveSlotWriteGameState(MenuSaveSlot* pSlot) {
         pSaveGear->unk28 = *(u32*)pGear->unk5C;
         pSaveGear->fuel = pGear->fuel;
         pSaveGear->hp = pGear->hp;
-        pSaveGear->unk38 = pGear->unk99;
+        pSaveGear->defensePenaltyPercent = pGear->defensePenaltyPercent;
         pSaveGear->attackPower = pGear->attackPower;
         pSaveGear->baseWeightClass = pGear->baseWeightClass;
     }
@@ -233,7 +233,7 @@ void MenuSaveSlotWriteGameState(MenuSaveSlot* pSlot) {
     pSlot->namesB =
         *(MenuSaveNamesB*)&g_GameState.strings[sizeof(MenuSaveNamesA) / sizeof(StringEntry)];
     pSlot->unk1648 = *(MenuSaveBlob0x78*)g_GameState.unk1648;
-    pSlot->unk16C0 = *(MenuSaveBlob0x160*)&g_GameState.conditionRows[0].commandMask;
+    pSlot->unk16C0 = *(MenuSaveBlob0x160*)&g_GameState.skillRows[0].commandMask;
     pSlot->unk1820 = *(MenuSaveBlob0x100*)&g_GameState.worldMapPosX;
     size = sizeof(pSlot->unk1920);
     memcpy(&pSlot->unk1920, (u8*)&g_GameState + 0x1920, size);
@@ -255,7 +255,7 @@ void MenuSaveSlotReadGameState(MenuSaveSlot* pSlot, MenuDressingRoom* pDressingR
         pSaveCharacter = &pSlot->characters[i];
         *(MenuSaveCharacter*)&g_GameState.characters[i] = *pSaveCharacter;
     }
-    *(MenuSaveBlob0x160*)&g_GameState.conditionRows[0].commandMask = pSlot->unk16C0;
+    *(MenuSaveBlob0x160*)&g_GameState.skillRows[0].commandMask = pSlot->unk16C0;
     for (i = 0; i < MAX_GAME_GEARS; i++) {
         pGear = &g_GameState.gears[i];
         pSaveGear = &pSlot->gears[i];
@@ -268,7 +268,7 @@ void MenuSaveSlotReadGameState(MenuSaveSlot* pSlot, MenuDressingRoom* pDressingR
         MenuApplyGearAccessories(pDressingRoom, i);
         pGear->fuel = pSaveGear->fuel;
         pGear->hp = pSaveGear->hp;
-        pGear->unk99 = pSaveGear->unk38;
+        pGear->defensePenaltyPercent = pSaveGear->defensePenaltyPercent;
         pGear->attackPower = pSaveGear->attackPower;
         pGear->baseWeightClass = pSaveGear->baseWeightClass;
     }
@@ -311,72 +311,72 @@ void MenuFillInventoryTables(void) {
 // (src/battle/main/misc19.c) writes the same rows, with battle's values.
 void MenuResetConditionMasks(void) {
     g_GameState.characterFlags = MENU_CHARACTER_FLAG_MASK;
-    g_GameState.conditionRows[0x00].commandMask = 0xFFF8;
-    g_GameState.conditionRows[0x00].characterConditionMask = 0xFF00;
-    g_GameState.conditionRows[0x00].gearCommandMask = 0xFFF0;
-    g_GameState.conditionRows[0x00].gearConditionMask = 0xFE00;
-    g_GameState.conditionRows[0x00].statusFlags = 0xE000;
-    g_GameState.conditionRows[0x00].unk1B = 7;
-    g_GameState.conditionRows[0x01].commandMask = 0xFFE0;
-    g_GameState.conditionRows[0x01].characterConditionMask = 0xFFF0;
-    g_GameState.conditionRows[0x01].gearCommandMask = 0xFFF0;
-    g_GameState.conditionRows[0x01].gearConditionMask = 0xFFF0;
-    g_GameState.conditionRows[0x01].statusFlags = 0xC000;
-    g_GameState.conditionRows[0x01].unk1B = 7;
-    g_GameState.conditionRows[0x02].commandMask = 0xFFE0;
-    g_GameState.conditionRows[0x02].characterConditionMask = 0xFFE0;
-    g_GameState.conditionRows[0x02].gearCommandMask = 0xFFF0;
-    g_GameState.conditionRows[0x02].gearConditionMask = 0xFF00;
-    g_GameState.conditionRows[0x02].statusFlags = 0x8000;
-    g_GameState.conditionRows[0x02].unk1B = 7;
-    g_GameState.conditionRows[0x03].commandMask = 0xFFE0;
-    g_GameState.conditionRows[0x03].characterConditionMask = 0xFFC0;
-    g_GameState.conditionRows[0x03].gearCommandMask = 0xFFF0;
-    g_GameState.conditionRows[0x03].gearConditionMask = 0xFF00;
-    g_GameState.conditionRows[0x03].statusFlags = 0xF000;
-    g_GameState.conditionRows[0x03].unk1B = 7;
-    g_GameState.conditionRows[0x04].commandMask = 0xFFC0;
-    g_GameState.conditionRows[0x04].characterConditionMask = 0xFFC0;
-    g_GameState.conditionRows[0x04].gearCommandMask = 0xFFF0;
-    g_GameState.conditionRows[0x04].gearConditionMask = 0xFFC0;
-    g_GameState.conditionRows[0x04].statusFlags = 0xE000;
-    g_GameState.conditionRows[0x04].unk1B = 7;
-    g_GameState.conditionRows[0x05].commandMask = 0xFFC0;
-    g_GameState.conditionRows[0x05].characterConditionMask = 0xF000;
-    g_GameState.conditionRows[0x05].gearCommandMask = 0xFFF0;
-    g_GameState.conditionRows[0x05].gearConditionMask = 0xF000;
-    g_GameState.conditionRows[0x05].statusFlags = 0x8000;
-    g_GameState.conditionRows[0x05].unk1B = 7;
-    g_GameState.conditionRows[0x06].commandMask = 0xFFC0;
-    g_GameState.conditionRows[0x06].characterConditionMask = 0xFF00;
-    g_GameState.conditionRows[0x06].gearCommandMask = 0xFFF0;
-    g_GameState.conditionRows[0x06].gearConditionMask = 0xFF00;
-    g_GameState.conditionRows[0x06].statusFlags = 0x8000;
-    g_GameState.conditionRows[0x06].unk1B = 7;
-    g_GameState.conditionRows[0x07].commandMask = 0x0000;
-    g_GameState.conditionRows[0x07].characterConditionMask = 0xFF00;
-    g_GameState.conditionRows[0x07].gearCommandMask = 0x0000;
-    g_GameState.conditionRows[0x07].gearConditionMask = 0xFF00;
-    g_GameState.conditionRows[0x07].statusFlags = 0x0000;
-    g_GameState.conditionRows[0x07].unk1B = 7;
-    g_GameState.conditionRows[0x08].commandMask = 0x0000;
-    g_GameState.conditionRows[0x08].characterConditionMask = 0xF800;
-    g_GameState.conditionRows[0x08].gearCommandMask = 0xFFF0;
-    g_GameState.conditionRows[0x08].gearConditionMask = 0x0000;
-    g_GameState.conditionRows[0x08].statusFlags = 0xE000;
-    g_GameState.conditionRows[0x08].unk1B = 7;
-    g_GameState.conditionRows[0x09].commandMask = 0xFFE0;
-    g_GameState.conditionRows[0x09].characterConditionMask = 0xFFE0;
-    g_GameState.conditionRows[0x09].gearCommandMask = 0xFFF0;
-    g_GameState.conditionRows[0x09].gearConditionMask = 0xFFE0;
-    g_GameState.conditionRows[0x09].statusFlags = 0x8000;
-    g_GameState.conditionRows[0x09].unk1B = 7;
-    g_GameState.conditionRows[0x0A].commandMask = 0xFFC0;
-    g_GameState.conditionRows[0x0A].characterConditionMask = 0xFF00;
-    g_GameState.conditionRows[0x0A].gearCommandMask = 0xFFF0;
-    g_GameState.conditionRows[0x0A].gearConditionMask = 0xFF00;
-    g_GameState.conditionRows[0x0A].statusFlags = 0x8000;
-    g_GameState.conditionRows[0x0A].unk1B = 7;
+    g_GameState.skillRows[0x00].commandMask = 0xFFF8;
+    g_GameState.skillRows[0x00].characterEtherMask = 0xFF00;
+    g_GameState.skillRows[0x00].gearCommandMask = 0xFFF0;
+    g_GameState.skillRows[0x00].gearEtherMask = 0xFE00;
+    g_GameState.skillRows[0x00].statusFlags = 0xE000;
+    g_GameState.skillRows[0x00].unk1B = 7;
+    g_GameState.skillRows[0x01].commandMask = 0xFFE0;
+    g_GameState.skillRows[0x01].characterEtherMask = 0xFFF0;
+    g_GameState.skillRows[0x01].gearCommandMask = 0xFFF0;
+    g_GameState.skillRows[0x01].gearEtherMask = 0xFFF0;
+    g_GameState.skillRows[0x01].statusFlags = 0xC000;
+    g_GameState.skillRows[0x01].unk1B = 7;
+    g_GameState.skillRows[0x02].commandMask = 0xFFE0;
+    g_GameState.skillRows[0x02].characterEtherMask = 0xFFE0;
+    g_GameState.skillRows[0x02].gearCommandMask = 0xFFF0;
+    g_GameState.skillRows[0x02].gearEtherMask = 0xFF00;
+    g_GameState.skillRows[0x02].statusFlags = 0x8000;
+    g_GameState.skillRows[0x02].unk1B = 7;
+    g_GameState.skillRows[0x03].commandMask = 0xFFE0;
+    g_GameState.skillRows[0x03].characterEtherMask = 0xFFC0;
+    g_GameState.skillRows[0x03].gearCommandMask = 0xFFF0;
+    g_GameState.skillRows[0x03].gearEtherMask = 0xFF00;
+    g_GameState.skillRows[0x03].statusFlags = 0xF000;
+    g_GameState.skillRows[0x03].unk1B = 7;
+    g_GameState.skillRows[0x04].commandMask = 0xFFC0;
+    g_GameState.skillRows[0x04].characterEtherMask = 0xFFC0;
+    g_GameState.skillRows[0x04].gearCommandMask = 0xFFF0;
+    g_GameState.skillRows[0x04].gearEtherMask = 0xFFC0;
+    g_GameState.skillRows[0x04].statusFlags = 0xE000;
+    g_GameState.skillRows[0x04].unk1B = 7;
+    g_GameState.skillRows[0x05].commandMask = 0xFFC0;
+    g_GameState.skillRows[0x05].characterEtherMask = 0xF000;
+    g_GameState.skillRows[0x05].gearCommandMask = 0xFFF0;
+    g_GameState.skillRows[0x05].gearEtherMask = 0xF000;
+    g_GameState.skillRows[0x05].statusFlags = 0x8000;
+    g_GameState.skillRows[0x05].unk1B = 7;
+    g_GameState.skillRows[0x06].commandMask = 0xFFC0;
+    g_GameState.skillRows[0x06].characterEtherMask = 0xFF00;
+    g_GameState.skillRows[0x06].gearCommandMask = 0xFFF0;
+    g_GameState.skillRows[0x06].gearEtherMask = 0xFF00;
+    g_GameState.skillRows[0x06].statusFlags = 0x8000;
+    g_GameState.skillRows[0x06].unk1B = 7;
+    g_GameState.skillRows[0x07].commandMask = 0x0000;
+    g_GameState.skillRows[0x07].characterEtherMask = 0xFF00;
+    g_GameState.skillRows[0x07].gearCommandMask = 0x0000;
+    g_GameState.skillRows[0x07].gearEtherMask = 0xFF00;
+    g_GameState.skillRows[0x07].statusFlags = 0x0000;
+    g_GameState.skillRows[0x07].unk1B = 7;
+    g_GameState.skillRows[0x08].commandMask = 0x0000;
+    g_GameState.skillRows[0x08].characterEtherMask = 0xF800;
+    g_GameState.skillRows[0x08].gearCommandMask = 0xFFF0;
+    g_GameState.skillRows[0x08].gearEtherMask = 0x0000;
+    g_GameState.skillRows[0x08].statusFlags = 0xE000;
+    g_GameState.skillRows[0x08].unk1B = 7;
+    g_GameState.skillRows[0x09].commandMask = 0xFFE0;
+    g_GameState.skillRows[0x09].characterEtherMask = 0xFFE0;
+    g_GameState.skillRows[0x09].gearCommandMask = 0xFFF0;
+    g_GameState.skillRows[0x09].gearEtherMask = 0xFFE0;
+    g_GameState.skillRows[0x09].statusFlags = 0x8000;
+    g_GameState.skillRows[0x09].unk1B = 7;
+    g_GameState.skillRows[0x0A].commandMask = 0xFFC0;
+    g_GameState.skillRows[0x0A].characterEtherMask = 0xFF00;
+    g_GameState.skillRows[0x0A].gearCommandMask = 0xFFF0;
+    g_GameState.skillRows[0x0A].gearEtherMask = 0xFF00;
+    g_GameState.skillRows[0x0A].statusFlags = 0x8000;
+    g_GameState.skillRows[0x0A].unk1B = 7;
 }
 // Builds window `windowIndex`'s background quad and its four border strips.  The
 // same body ships as MemberChangeMenuInitializeWindowGraphics.
@@ -625,7 +625,7 @@ extern s32 g_MenuSlotResourceIds[];
 extern u32 g_MenuSlotNameTextureX[];
 extern u8 g_MenuSlotNameTextureY[];
 extern u16 g_SystemPalette1;
-void MenuSetFt4QuadVertices(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
+void MenuSetPolyFT4Rect(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
 
 // Lays out the three party slots' label glyphs, highlight quad and name texture.
 // The (u16)Xs[0] / Ys[0] reads (word arrays, truncated at the call) keep the
@@ -642,7 +642,7 @@ void MenuBuildSlotLabelPrims(void) {
             if (g_MenuSlotResourceIds[i] != 0xFFFF) {
                 count = SLOT.labelGlyphCount;
                 SLOT.labelGlyphCount +=
-                    func_8002675C(g_Menu->resources, g_MenuSlotResourceIds[i],
+                    MenuResourceBuildScaledPolys(g_Menu->resources, g_MenuSlotResourceIds[i],
                                   &SLOT.labelGlyphs[count][0],
                                   g_Menu->renderContext, j * 0x50 + g_MenuSlotResourceXs[i],
                                   g_MenuSlotResourceYs[i], 0x1000);
@@ -653,7 +653,7 @@ void MenuBuildSlotLabelPrims(void) {
         SLOT.highlight[g_Menu->renderContext].tpage = GetTPage(0, 0, 0x180, 0);
         SLOT.highlight[g_Menu->renderContext].clut = g_SystemPalette1;
         textureX = g_MenuSlotNameTextureX[j];
-        MenuSetFt4QuadVertices(&SLOT.highlight[g_Menu->renderContext],
+        MenuSetPolyFT4Rect(&SLOT.highlight[g_Menu->renderContext],
                                (u16)g_MenuSlotResourceXs[0] + j * 0x50,
                                (u16)g_MenuSlotResourceYs[0] + 7, (textureX << 2) & 0xFC,
                                g_MenuSlotNameTextureY[j * 4], 0x48, 0xD);
@@ -788,7 +788,7 @@ void MenuBuildGlyphTexture(s32 index) {
     HeapFree(pBits);
     HeapFree(pTexture);
 }
-s32 func_8002675C(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
+s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
 void MenuSetPlayTimeDigits(u32 value);
 
 extern s32 g_MenuPlayTimeQuadXs[];
@@ -796,22 +796,22 @@ extern s32 g_MenuPlayTimeQuadXs[];
 void MenuBuildPlayTimePrims(MenuSaveSlot* pSave) {
     s32 i;
 
-    func_8002675C(g_Menu->resources, 0xEE, g_Menu->pPrimBuffer->playTimeGlyphs[0],
+    MenuResourceBuildScaledPolys(g_Menu->resources, 0xEE, g_Menu->pPrimBuffer->playTimeGlyphs[0],
                   g_Menu->renderContext, g_MenuPlayTimeQuadXs[0], 0x7A, 0x1000);
-    func_8002675C(g_Menu->resources, 0xEE, g_Menu->pPrimBuffer->playTimeGlyphs[2],
+    MenuResourceBuildScaledPolys(g_Menu->resources, 0xEE, g_Menu->pPrimBuffer->playTimeGlyphs[2],
                   g_Menu->renderContext, g_MenuPlayTimeQuadXs[1], 0x7A, 0x1000);
     MenuSetPlayTimeDigits(*(u32*)pSave);
     for (i = 0; i < (s32)ARRAY_COUNT(g_Menu->playTimeDigitIds); i++) {
-        func_8002675C(g_Menu->resources, g_Menu->playTimeDigitIds[i], g_Menu->pPrimBuffer->playTimeGlyphs[i + 4],
+        MenuResourceBuildScaledPolys(g_Menu->resources, g_Menu->playTimeDigitIds[i], g_Menu->pPrimBuffer->playTimeGlyphs[i + 4],
                       g_Menu->renderContext, g_MenuPlayTimeQuadXs[i + 2], 0x7A, 0x1000);
     }
-    func_8002675C(g_Menu->resources, 0x17, g_Menu->pPrimBuffer->saveNumberPrims[0], g_Menu->renderContext, 0x8,
+    MenuResourceBuildScaledPolys(g_Menu->resources, 0x17, g_Menu->pPrimBuffer->saveNumberPrims[0], g_Menu->renderContext, 0x8,
                   0x66, 0x1000);
-    func_8002675C(g_Menu->resources, 0x32, g_Menu->pPrimBuffer->saveNumberPrims[1], g_Menu->renderContext, 0x10,
+    MenuResourceBuildScaledPolys(g_Menu->resources, 0x32, g_Menu->pPrimBuffer->saveNumberPrims[1], g_Menu->renderContext, 0x10,
                   0x66, 0x1000);
-    func_8002675C(g_Menu->resources, (pSave->index + 1) / 10, g_Menu->pPrimBuffer->saveNumberPrims[2],
+    MenuResourceBuildScaledPolys(g_Menu->resources, (pSave->index + 1) / 10, g_Menu->pPrimBuffer->saveNumberPrims[2],
                   g_Menu->renderContext, 0x10, 0x6E, 0x1000);
-    func_8002675C(g_Menu->resources, (pSave->index + 1) % 10, g_Menu->pPrimBuffer->saveNumberPrims[3],
+    MenuResourceBuildScaledPolys(g_Menu->resources, (pSave->index + 1) % 10, g_Menu->pPrimBuffer->saveNumberPrims[3],
                   g_Menu->renderContext, 0x18, 0x6E, 0x1000);
 }
 
@@ -819,7 +819,7 @@ extern u32 g_MenuSlotSpriteX[];
 extern u32 g_MenuSlotSpriteY[];
 
 void MenuDrawSlotSprite(u8 slot, MenuSaveSlot* pSave) {
-    func_8002675C(g_Menu->resources, pSave->characterIds[slot] + MENU_TEX_CHARACTER_PORTRAITS_SMALL,
+    MenuResourceBuildScaledPolys(g_Menu->resources, pSave->characterIds[slot] + MENU_TEX_CHARACTER_PORTRAITS_SMALL,
                   g_Menu->pPrimBuffer->slots[slot].portrait, g_Menu->renderContext,
                   g_MenuSlotSpriteX[slot], g_MenuSlotSpriteY[slot], 0x1000);
 }
@@ -845,7 +845,7 @@ void MenuDrawSlotResourceSprites(u8 slot, MenuSaveSlot* pSave) {
     SLOT_PRIMS.statCount0 = 0;
     for (i = 0; i < MENU_SLOT_STAT_DIGIT_COUNT; i++) {
         if (g_Menu->digits[MENU_SLOT_STAT_DIGIT_START + i] != MENU_DIGIT_NONE) {
-            SLOT_PRIMS.statCount0 += func_8002675C(
+            SLOT_PRIMS.statCount0 += MenuResourceBuildScaledPolys(
                 g_Menu->resources, g_Menu->digits[MENU_SLOT_STAT_DIGIT_START + i],
                 SLOT_PRIMS.statGlyphs0[SLOT_PRIMS.statCount0],
                 g_Menu->renderContext, slot * 0x50 + g_MenuSlotDigitX + i * MENU_DIGIT_SPACING,

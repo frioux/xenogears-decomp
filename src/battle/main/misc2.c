@@ -19,7 +19,7 @@ typedef union {
     /* 0x0 */ u8 level;
 } BattleColorRamp;
 
-// g_BattlePulseTrianglePrims: the eight POLY_G3 triangles BattleInitPulseTriangles
+// g_BattlePulseTrianglePrims: the eight POLY_G3 triangles BattleInitPulseTrianglePrims
 // builds, then the ramp and flags BattleUpdatePulseTriangles pulses them with.
 typedef struct {
     /* 0x00 */ POLY_G3 prims[8];
@@ -141,10 +141,10 @@ typedef struct {
 // g_BattleSlotActorIds viewed as its 0x1C-byte rows.
 extern u8 g_BattleSlotActorIdRows[][0x1C] __asm__("g_BattleSlotActorIds");
 
-extern s32 func_8002675C(void *pDir, s32 index, void *pPrims, s32 context, s16 x, s16 y, s16 scale);
+extern s32 MenuResourceBuildScaledPolys(void *pDir, s32 index, void *pPrims, s32 context, s16 x, s16 y, s16 scale);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern void BattleAddPrimListToOT(u8 *pDest, s32 packageCount, s32 primStart);
-extern s32 func_80025FA8(void *pDir, s32 id, u8 *pPrim, s32 context, u16 x, u16 y, u16 u, u16 v, u16 w);
+extern s32 MenuResourceBuildRotatedPolys(void *pDir, s32 id, u8 *pPrim, s32 context, u16 x, u16 y, u16 u, u16 v, u16 w);
 
 // Adds every visible part of the battle HUD to the ordering table.
 void BattleAddHudPrimLists(void) {
@@ -498,7 +498,7 @@ void BattleAddPackagePrimAndString(void) {
     }
 
     if (g_BattleDisplayState->stringPending != 0) {
-        func_80034888(g_BattleRenderString, g_BattleCurOT[0] + 4, g_BattlePrimStartIndex[0]);
+        SystemStringUpdateAndDraw(g_BattleRenderString, g_BattleCurOT[0] + 4, g_BattlePrimStartIndex[0]);
     }
 }
 
@@ -739,11 +739,11 @@ void BattleStepPanelMove(s32 slot) {
     g_BattleDisplayState->moveSteps = 0;
 
     g_BattleDisplayState->scaledPanelPackageCount = 0;
-    g_BattleDisplayState->scaledPanelPackageCount = func_80025FA8(g_BattleSpriteArchive, 0x52,
+    g_BattleDisplayState->scaledPanelPackageCount = MenuResourceBuildRotatedPolys(g_BattleSpriteArchive, 0x52,
         HUD_PRIMS->panelLists[3], g_BattlePrimStartIndex[0], x[0], y[0], g_BattleDisplayState->panelScale,
         g_BattleDisplayState->panelScale, g_BattleDisplayState->panelAngle);
     first = g_BattleDisplayState->scaledPanelPackageCount * 2;
-    g_BattleDisplayState->scaledPanelPackageCount += func_80025FA8(g_BattleSpriteArchive, 0x53,
+    g_BattleDisplayState->scaledPanelPackageCount += MenuResourceBuildRotatedPolys(g_BattleSpriteArchive, 0x53,
         HUD_PRIMS->panelLists[3] + g_BattleDisplayState->scaledPanelPackageCount * 0x50, g_BattlePrimStartIndex[0],
         x[0], y[0], g_BattleDisplayState->panelScale, g_BattleDisplayState->panelScale,
         g_BattleDisplayState->panelAngle);
@@ -773,10 +773,10 @@ void BattleLoadImageAndSync(RECT *pRect, u_long *pData) {
 }
 
 s32 BattleDrawSpritePackage(s32 id, s32 pPrims, s16 x, s16 y) {
-    return func_8002675C(g_BattleSpriteArchive, id, pPrims, g_BattlePrimStartIndex[0], x, y, 0x1000);
+    return MenuResourceBuildScaledPolys(g_BattleSpriteArchive, id, pPrims, g_BattlePrimStartIndex[0], x, y, 0x1000);
 }
 
 s32 BattleDrawSpritePackageHalfScale(s32 id, s32 pPrims, s16 x, s16 y) {
-    return func_8002675C(g_BattleSpriteArchive, id, pPrims, g_BattlePrimStartIndex[0], x, y, 0x800);
+    return MenuResourceBuildScaledPolys(g_BattleSpriteArchive, id, pPrims, g_BattlePrimStartIndex[0], x, y, 0x800);
 }
 

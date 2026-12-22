@@ -112,7 +112,7 @@ extern s16 SpriteComputeAngleFromPoints(DVECTOR, DVECTOR);
 extern s32 BattleLoadArchiveChunks(s32);
 extern s32 BattleComputeVectorDistance2D(DVECTOR vec0, DVECTOR vec1);
 extern void SpriteSetDirection(BattleActorSprite *p, s16 direction);
-extern void func_800223B0(SpriteData* pSpriteData, s32 animId);
+extern void SpriteSetFacing(SpriteData* pSpriteData, s32 animId);
 extern void SpritePlayAnimation(BattleActorSprite *p, s32 animId);
 
 // One 0x18-byte part of a battle sprite: the record ResourceHelperGetSpriteList
@@ -424,7 +424,7 @@ extern void WorkListUpdate(void);
 extern void TimerWorkListUpdate(void);
 extern void GfxFlushImageList(void);
 extern s32 ArchiveDataSync(void);
-extern u16 g_BattleWaitFrameCountdown;
+extern u16 g_BattleCatchUpFrames;
 extern int Vsync(s32 mode);
 extern void BattlePollDebugSlowMotion(void);
 
@@ -464,7 +464,7 @@ void BattleRunFrame(void) {
     SpriteAnimFrameListFlush();
     WorkListUpdate();
     TimerWorkListUpdate();
-    i = (s16)g_BattleWaitFrameCountdown;
+    i = (s16)g_BattleCatchUpFrames;
     for (i--; i != -1; i--) {
         BattleUpdateCamera();
         TimerWorkListUpdate();
@@ -472,20 +472,20 @@ void BattleRunFrame(void) {
     ResetTempStack();
     BattleDrawFrameByScreenMode();
     BattleUpdateFrameByScreenMode(0);
-    while ((s16)--g_BattleWaitFrameCountdown != -1) {
+    while ((s16)--g_BattleCatchUpFrames != -1) {
         BattleUpdateFrameByScreenMode(1);
     }
     g_BattleCamera.updateEnd = Vsync(1);
     DrawSync(0);
     g_BattleCamera.drawEnd = Vsync(1);
-    g_BattleWaitFrameCountdown = Vsync(-1) - g_BattleCamera.startVsync - g_AnimScriptExtraTicks;
-    if ((s16)g_BattleWaitFrameCountdown < 0) {
-        g_BattleWaitFrameCountdown = 0;
+    g_BattleCatchUpFrames = Vsync(-1) - g_BattleCamera.startVsync - g_AnimScriptExtraTicks;
+    if ((s16)g_BattleCatchUpFrames < 0) {
+        g_BattleCatchUpFrames = 0;
     }
-    if ((s16)g_BattleWaitFrameCountdown >= 5) {
-        g_BattleWaitFrameCountdown = 4;
+    if ((s16)g_BattleCatchUpFrames >= 5) {
+        g_BattleCatchUpFrames = 4;
     }
-    g_BattleStateWork.waitFrames = (s16)g_BattleWaitFrameCountdown + g_AnimScriptExtraTicks;
+    g_BattleStateWork.waitFrames = (s16)g_BattleCatchUpFrames + g_AnimScriptExtraTicks;
     if (g_AnimScriptExtraTicks != 0) {
         Vsync(g_AnimScriptExtraTicks + 1);
     } else {
@@ -546,7 +546,7 @@ void BattleReloadStageFile(void) {
 extern int ControllerGetButtonState(int controllerIndex);
 extern u16 g_BattleFrameStartVsync;
 
-extern u16 g_BattleWaitFrameCountdown;
+extern u16 g_BattleCatchUpFrames;
 extern int Vsync(s32 mode);
 extern void BattleUpdatePadState(void);
 
@@ -557,7 +557,7 @@ void BattlePollDebugSlowMotion(void) {
     pWork = &g_BattleStateWork;
     if (pWork->padCurrent[0] & PADselect) {
         Vsync(8);
-        g_BattleWaitFrameCountdown = 0;
+        g_BattleCatchUpFrames = 0;
     }
 }
 void BattleUpdatePadState(void) {
@@ -634,7 +634,7 @@ void BattleQueueActorCommandOnTempStack(s32 slot, s32 mask, s32 command) {
 
     pBlock = HeapAlloc(0x1000, 1);
     SetTempStack(pBlock + 0xF9C);
-    BattleQueueActorCommand(slot, mask, (void *)command);
+    BattleSetActorAnimation(slot, mask, (void *)command);
     ResetTempStack();
     HeapFree(pBlock);
 }
@@ -767,7 +767,7 @@ void BattleStartMoveToTargetPosition(BattleActorSprite *pSprite, s32 animId) {
     vec1.vy = toZ;
     g_BattleState->targetDistance = BattleComputeVectorDistance2D(vec0, vec1);
     SpriteSetDirection(pSprite, BattleAngleToTarget(pSprite));
-    func_800223B0(pSprite, BattleAngleToTarget(pSprite));
+    SpriteSetFacing(pSprite, BattleAngleToTarget(pSprite));
     SpritePlayAnimation(pSprite, animId);
     BattleSetStateStep(6);
 }
@@ -816,8 +816,8 @@ void BattleCollectRowActorsAndLinkTarget(BattleActorSprite *pSprite) {
     slot = SPRITE_SLOT(pTarget);
     g_BattleState->pTargetSprite = g_BattleActorList[0];
     g_BattleState->partKey = slot;
-    func_800223B0(pSprite, BattleAngleToSprite(pSprite, pSprite->pTargetSprite));
+    SpriteSetFacing(pSprite, BattleAngleToSprite(pSprite, pSprite->pTargetSprite));
     if (pTarget->flags.sbytes[3] != 0x15) {
-        func_800223B0(pTarget, BattleAngleToSprite(pSprite->pTargetSprite, pSprite));
+        SpriteSetFacing(pTarget, BattleAngleToSprite(pSprite->pTargetSprite, pSprite));
     }
 }

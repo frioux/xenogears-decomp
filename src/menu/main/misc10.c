@@ -38,7 +38,7 @@
 
 extern u8 g_GearPilotIds[];
 extern u8 g_MenuPanelRowXOffsets[];
-extern u8 g_FieldPlayerWalkmeshMaterial;
+extern u8 g_FieldGearToggleBlocked;
 extern u8 g_MenuRowDigitTextureIds[];
 
 void MenuLoadStringsFromIds(u8, void*, u8*, void*);
@@ -61,14 +61,14 @@ void MenuCreateShoulderButtonUi(u8, u8);
 void MenuShutdown(void);
 void MenuClearSubMenuChoiceFlags(void);
 void MenuPlaySoundEffect(u8);
-s32 func_8002675C(MenuResourceDirectory*, u32, POLY_FT4*, s32, s32, s32, s32);
+s32 MenuResourceBuildScaledPolys(MenuResourceDirectory*, u32, POLY_FT4*, s32, s32, s32, s32);
 void SystemDecodeGlyphCodesN(u16*, u8*, int);
 s32 SystemRenderStringEntry(u8*, void*, s32, s32);
 void MenuSetStringPrimitives(MenuString*, s32, s32, s32);
 s32 MenuStepPartySlot(s32, u8, u8);
 void MenuBuildDressingRoomRows(u8);
 void MenuSetRowQuadVertices(s32, void*, void*, void*, void*, u8, u8, u8);
-void MenuCreateWindow(u_char, u_char, u_char, u_char, u16, u_char, u_char, u32, u_char);
+void MenuInitializeWindow(u_char, u_char, u_char, u_char, u16, u_char, u_char, u32, u_char);
 void MenuApplyEquippedItemBonuses(MenuDressingRoom*, u8);
 void MenuComputeCharacterStats(MenuDressingRoom*, u8);
 void MenuSetSubMenuChoiceStringVertices(void);
@@ -76,7 +76,7 @@ void MenuTweenCharacterWindows(s32, s32);
 void MenuBuildEquipmentRows(u8, u8, u8, u8);
 void MenuRevealSubMenuChoicePrims(u8);
 void MenuStartOpenAnimation(void);
-void MenuResetSelectionCursorFlags(void);
+void MenuHidePointerCursor(void);
 void MenuMovePointerCursor(s32, u8);
 void MenuUpdateDressingRoomTotals(u_char);
 void MenuSetGearWindowQuads(s32, u8, u8);
@@ -116,7 +116,7 @@ void MenuInitializeCommandPanel(void) {
     MenuLoadResourceSet(4);
     MenuLoadStringsFromIds(2, g_Menu->commandHeadingStrings, g_MenuCommandHeadingStringIds, g_Menu->pManager->shouldRenderCommandHeadingStrings);
     MenuSetRowQuadVertices(2, g_Menu->commandHeadingStrings, g_MenuCommandHeadingStringIds, g_MenuPanelRowXOffsets, g_Menu->pManager->shouldRenderCommandHeadingStrings, 0, 0, 4);
-    MenuCreateWindow(2, 0x44, 0xA, 0xE4, 0xC4, 0, 1, 4, 0);
+    MenuInitializeWindow(2, 0x44, 0xA, 0xE4, 0xC4, 0, 1, 4, 0);
     g_Menu->pManager->playTimeDigitsActive = 0;
     g_Menu->pManager->shouldRenderWindow[1] = 0;
     pManager = g_Menu->pManager;
@@ -151,8 +151,8 @@ void MenuFreeCommandPanel(void) {
     MenuLoadResourceSet(4 | MENU_PANEL_FREE_OFFSET);
     HeapFree(g_Menu->pCommandPanel);
 }
-// Averages, over the seven stats, how far the character in party slot `slot` is
-// towards the values of row `index` of the stat table, weighted per character.
+// Averages, over the seven use counts, how far the character in party slot `slot` is
+// towards learning command `index` of its MenuCommandLearnTable.
 u32 MenuGetCommandLearnPercent(u8 slot, u8 index) {
     int i;
     u32 total;
@@ -160,17 +160,17 @@ u32 MenuGetCommandLearnPercent(u8 slot, u8 index) {
     u32 pct;
     u32 weight;
     u32 value;
-    MenuCharacterStatTable* pTables;
-    MenuCharacterStatTable* pTable;
+    MenuCommandLearnTable* pTables;
+    MenuCommandLearnTable* pTable;
 
     total = 0;
-    if (index >= 7 && (g_GameState.unk22B6 & 0x4000) == 0) {
+    if (index >= 7 && (g_GameState.progressFlags & 0x4000) == 0) {
         return 0;
     }
     i = 0;
     count = 0;
     for (; i < 7; i++) {
-        weight = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[slot]].statWeights[i];
+        weight = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[slot]].rowUseCounts[i];
         pTables = g_Menu->pCommandPanel->pStatTable;
         pTable = &pTables[g_Menu->pManager->currentCharacterIDs[slot]];
         value = pTable->values[index][i];
@@ -213,7 +213,7 @@ void MenuBuildDressingRoomRowPrims(u8 slot, u8 mode, u8* pWorkspace, u32 value) 
             texId = g_MenuRowDigitTextureIds[slot * MENU_DRESSING_ROOM_DIGIT_COUNT + i];
             if (texId != MENU_DIGIT_NONE) {
                 g_Menu->pCommandPanel->digitPrimCount[slot] +=
-                    func_8002675C(g_Menu->resources, texId,
+                    MenuResourceBuildScaledPolys(g_Menu->resources, texId,
                         &g_Menu->pCommandPanel
                              ->digitPrims[slot][g_Menu->pCommandPanel->digitPrimCount[slot]][0],
                         g_Menu->renderContext, 0xD4 + i * 0x10, slot * FONT_LETTER_HEIGHT + 0x1F, 0x1000);
@@ -296,7 +296,7 @@ void MenuBuildDressingRoomRows(u8 slot) {
         g_Menu->pCommandPanel->hasBar[i] = 0;
         row = i;
         hit = MenuAndBitMaskMsbFirst(
-            g_GameState.conditionRows[g_Menu->pManager->currentCharacterIDs[slot]].commandMask, row);
+            g_GameState.skillRows[g_Menu->pManager->currentCharacterIDs[slot]].commandMask, row);
         if (hit != 0) {
             draw = 1;
             mode = 1;
@@ -465,7 +465,7 @@ u8 MenuRunGearScreen(void) {
         }
         switch (g_Menu->input) {
         case 4:
-            MenuResetSelectionCursorFlags();
+            MenuHidePointerCursor();
             MenuClearBytes(4, (u8*)g_Menu->pManager + 0x54);
             g_Menu->pManager->shouldRenderGearWindow = 0;
             g_Menu->pManager->shouldRenderStatTable = 0;
@@ -505,7 +505,7 @@ u8 MenuRunGearScreen(void) {
                 lastSlot = 0xFF;
                 break;
             case 3:
-                if (g_FieldPlayerWalkmeshMaterial == 0) {
+                if (g_FieldGearToggleBlocked == 0) {
                     if (g_GameState.gearRide[slot] != 0) {
                         g_GameState.gearRide[slot] = 0;
                         stringSet = 0;
@@ -622,7 +622,7 @@ u8 MenuRunCharacterDressingRoomLoop(void) {
         }
         switch (g_Menu->input) {
         case MENU_INPUT_CONFIRM:
-            MenuResetSelectionCursorFlags();
+            MenuHidePointerCursor();
             MenuClearSubMenuChoiceFlags();
             g_Menu->pManager->shouldRenderGearWindow = 0;
             g_Menu->pManager->shouldRenderStatTable = 0;
@@ -797,14 +797,14 @@ s32 MenuUseItemOnCharacter(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 ite
     }
     if (pItem->effectFlags & 2) {
         if (pItem->statFlags & 0x8000) {
-            pChar->statBonus += (u8)pItem->statFlags;
-            if (pChar->statBonus > 200) {
-                pChar->statBonus = 200;
+            pChar->weightBonus += (u8)pItem->statFlags;
+            if (pChar->weightBonus > 200) {
+                pChar->weightBonus = 200;
             }
-        } else if (pChar->statBonus < (pItem->statFlags & 0xFF)) {
-            pChar->statBonus = 0;
+        } else if (pChar->weightBonus < (pItem->statFlags & 0xFF)) {
+            pChar->weightBonus = 0;
         } else {
-            pChar->statBonus -= (u8)pItem->statFlags;
+            pChar->weightBonus -= (u8)pItem->statFlags;
         }
     }
     if (pItem->effectFlags & 1) {
@@ -873,8 +873,8 @@ void MenuApplyEquippedItemBonuses(MenuDressingRoom* pDressingRoom, u8 charIndex)
     pChar->etherDefenseFromEquipment = 0;
     pChar->hitPercentageFromEquipment = 0;
     pChar->evadePercentageFromEquipment = 0;
-    pChar->accessoryEffectFlags8 = 0;
-    pChar->mpPercentFromAccessories = 0;
+    pChar->hpBonusTwentieths = 0;
+    pChar->mpBonusTwentieths = 0;
     pChar->accessoryEffectFlags1 = 0;
     pChar->accessoryEffectFlags2 = 0;
     pChar->accessoryEffectFlags3 = 0;
@@ -909,7 +909,7 @@ void MenuApplyEquippedItemBonuses(MenuDressingRoom* pDressingRoom, u8 charIndex)
             break;
         case 8:
         case 9:
-            pChar->accessoryEffectFlags8 += pAccessory->effectFlags;
+            pChar->hpBonusTwentieths += pAccessory->effectFlags;
             break;
         case 10:
             pChar->accessoryEffectFlags10 += pAccessory->effectFlags;
@@ -1016,7 +1016,7 @@ void MenuFillDressingRoomGearStats(MenuDressingRoom* pDressingRoom, u8 gearIndex
     s32 value;
     u32 pilotId;
 
-    if (g_GameState.unk22B6 & 0x1000) {
+    if (g_GameState.progressFlags & 0x1000) {
         g_GearPilotIds[9] = 10;
     }
     if (gearIndex == 7) {
@@ -1044,11 +1044,11 @@ void MenuFillDressingRoomGearStats(MenuDressingRoom* pDressingRoom, u8 gearIndex
     } else {
         pDressingRoom->totalAttack = pGear->weaponData[0].attack + value;
     }
-    pDressingRoom->totalResponsiveness = pGear->responsivenessFromFrame + pGear->responsiveness;
+    pDressingRoom->totalResponsiveness = pGear->responsivenessFromFrame + pGear->responsivenessFromEquipment;
     pDressingRoom->totalAgility = pGear->agility - pGear->weightPenalty;
     pDressingRoom->totalEtherAmplification = pGear->etherAmplification + pGear->etherAmplificationFromEquipment;
     pDressingRoom->unkB5 = pGear->unk9D;
-    pDressingRoom->unkB6 = pGear->unk9C;
+    pDressingRoom->unkB6 = pGear->guardReduction;
 }
 void MenuCopyGearEquipmentSlots(MenuDressingRoom* pDressingRoom, u8 gearId) {
     u8 i;
@@ -1163,7 +1163,7 @@ void MenuApplyGearEngine(MenuDressingRoom* pDressingRoom, u8 gearIndex) {
     pGear->engineOutput = pEngine->powerOutput;
     pGear->unk3D = pEngine->unkD;
     pGear->unk3E = pEngine->unkE;
-    pGear->unk3F = pEngine->unkE;
+    pGear->attack = pEngine->unkE;
 
     if (pGear->maxFuel < fuel) {
         pGear->fuel = pGear->maxFuel;

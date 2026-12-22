@@ -81,7 +81,7 @@ extern u8 g_MenuDebugEnabled;
 extern u16 g_SystemPalette1;
 extern u16 g_SystemPalette2;
 
-static inline void MenuSetSystemPalette(void* pPrim, u8 flag) {
+static inline void MemberChangeMenuSetSystemPalette(void* pPrim, u8 flag) {
     POLY_FT4* pPoly_ = pPrim;
     pPoly_->clut = flag ? g_SystemPalette2 : g_SystemPalette1;
 }
@@ -90,7 +90,7 @@ u_short MemberChangeMenuIsCharacterFlagSet(u_short flags, u_char characterId) {
     return g_MemberChangeMenuCharacterBitMasks[characterId] & flags;
 }
 
-void MemberChangeMenuSetCardData(u_char isInitialization) {
+void MemberChangeMenuCardDataManager(u_char isInitialization) {
     if (isInitialization) {
         g_Menu->pCardData = HeapAlloc(sizeof(MenuCardData), 0);
         bzero(g_Menu->pCardData, sizeof(MenuCardData));
@@ -100,7 +100,7 @@ void MemberChangeMenuSetCardData(u_char isInitialization) {
 }
 
 // Initialize or free the manager which handles the menu logic
-void MemberChangeMenuSetManager(u_char isInitialization) {
+void MemberChangeMenuManagerManager(u_char isInitialization) {
     if (isInitialization) {
         g_Menu->pManager = HeapAlloc(sizeof(MenuManager), 0);
         bzero(g_Menu->pManager, sizeof(MenuManager));
@@ -109,7 +109,7 @@ void MemberChangeMenuSetManager(u_char isInitialization) {
     HeapFree(g_Menu->pManager);
 }
 
-void MemberChangeMenuSetSelectionMenu(u_char bIsInitialization) {
+void MemberChangeMenuSelectionMenuManager(u_char bIsInitialization) {
     if (bIsInitialization) {
         g_Menu->pSelectionMenu = HeapAlloc(sizeof(MenuSelectionMenu), 0);
         bzero(g_Menu->pSelectionMenu, sizeof(MenuSelectionMenu));
@@ -118,7 +118,7 @@ void MemberChangeMenuSetSelectionMenu(u_char bIsInitialization) {
     HeapFree(g_Menu->pSelectionMenu);
 }
 
-void MemberChangeMenuSetSubmenuPrims(u_char isInitialization) {
+void MemberChangeMenuSubMenuPrimsManager(u_char isInitialization) {
     if (isInitialization) {
         g_Menu->pSubmenuPrims = HeapAlloc(sizeof(MenuSubMenuPrims), 0);
         bzero(g_Menu->pSubmenuPrims, sizeof(MenuSubMenuPrims));
@@ -136,7 +136,7 @@ void MemberChangeMenuDressingRoomManager(u_char isInitialization) {
     HeapFree(g_Menu->pDressingRoom);
 }
 
-void MemberChangeMenuSetCursorPrims(u_char isInitialization) {
+void MemberChangeMenuCursorPrimsManager(u_char isInitialization) {
     if (isInitialization) {
         g_Menu->pCursorPrims = HeapAlloc(sizeof(MenuSelectionCursorPrims), 0);
         bzero(g_Menu->pCursorPrims, sizeof(MenuSelectionCursorPrims));
@@ -270,7 +270,7 @@ void MemberChangeMenuLoadTextPalette(void) {
     HeapFree(pVramData);
 }
 
-void MemberChangeMenuInitializeMenuStringPolys(MenuString* pString, int index, s32 texVOffset, u32 attributes) {
+void MemberChangeMenuSetStringPrimitives(MenuString* pString, int index, s32 texVOffset, u32 attributes) {
     s32 semiTransBits;
     int i;
     POLY_FT4* pPoly;
@@ -324,13 +324,13 @@ void MemberChangeMenuInitializeMenuStringPolys(MenuString* pString, int index, s
             #undef texCoordU
         }
 
-        MenuSetSystemPalette(pPoly, pString->palette);
+        MemberChangeMenuSetSystemPalette(pPoly, pString->palette);
     }
 
     pString->hasVertices = 0;
 }
 
-void MemberChangeMenuRenderMenuStringsToVram(MenuString* pStringList, u_char* pStringIdList, s32 yOffset, s32 count) {
+void MemberChangeMenuRenderStringsToVram(MenuString* pStringList, u_char* pStringIdList, s32 yOffset, s32 count) {
     s32 i;
     RECT *pRect;
     MenuString *pString;
@@ -355,8 +355,8 @@ void MemberChangeMenuRenderMenuStringsToVram(MenuString* pStringList, u_char* pS
         );
         memcpy(&pString[1].vramDest, pRect, sizeof(RECT));
 
-        MemberChangeMenuInitializeMenuStringPolys(&pStringList[i], i, yOffset, 0);
-        MemberChangeMenuInitializeMenuStringPolys(&pStringList[i + 1], i + 1, yOffset, 0);
+        MemberChangeMenuSetStringPrimitives(&pStringList[i], i, yOffset, 0);
+        MemberChangeMenuSetStringPrimitives(&pStringList[i + 1], i + 1, yOffset, 0);
 
         LoadImage(pRect, g_Menu->titleStrings[0].pVramBuffer);
         DrawSync(0);
@@ -366,7 +366,7 @@ void MemberChangeMenuRenderMenuStringsToVram(MenuString* pStringList, u_char* pS
 void MemberChangeMenuInitializeMenuStrings(void) {
     SystemTransferPaletteToVRAM(0, 0x1D1);
     g_Menu->titleStrings[0].pVramBuffer = HeapAlloc(0x38E, 0);
-    MemberChangeMenuRenderMenuStringsToVram(&g_Menu->titleStrings[0], g_MemberChangeMenuStringIds, 0, 4);
+    MemberChangeMenuRenderStringsToVram(&g_Menu->titleStrings[0], g_MemberChangeMenuStringIds, 0, 4);
     MemberChangeMenuLoadTextPalette();
 }
 
@@ -403,13 +403,13 @@ void MemberChangeMenuInitializeWindowBorders(void) {
     );
 }
 
-void MemberChangeMenuResetSelectionCursor(void) {
+void MemberChangeMenuHidePointerCursor(void) {
     g_Menu->pManager->shouldRenderPointerCursor = FALSE;
     g_Menu->pManager->unk3 = FALSE;
 }
 
 // Initialize POLY_G4
-void MemberChangeMenuSetPolyGradientColor(POLY_G4* pPoly, u_char red, u_char green, u_char blue) {
+void MemberChangeMenuSetPolyG4Gradient(POLY_G4* pPoly, u_char red, u_char green, u_char blue) {
     SetPolyG4(pPoly);
     setRGB0(pPoly, red, green, blue);
     setRGB1(pPoly, red, green, blue);
@@ -417,7 +417,7 @@ void MemberChangeMenuSetPolyGradientColor(POLY_G4* pPoly, u_char red, u_char gre
     setRGB3(pPoly, 0, 0, 0);
 }
 
-void MemberChangeMenuInitializeBackground(void) {
+void MemberChangeMenuInitializeCursorPrims(void) {
     RECT rect;
     int i;
 
@@ -426,11 +426,11 @@ void MemberChangeMenuInitializeBackground(void) {
     rect.h = 256;
     rect.w = 256;
 
-    MemberChangeMenuResetSelectionCursor();
+    MemberChangeMenuHidePointerCursor();
 
     for (i = 0; i < MENU_RENDER_CONTEXT_COUNT; i++) {
         // Unknown effect, seems to be unused
-        MemberChangeMenuSetPolyGradientColor(&g_Menu->pCursorPrims->polyG4s[i], 128, 128, 0);
+        MemberChangeMenuSetPolyG4Gradient(&g_Menu->pCursorPrims->polyG4s[i], 128, 128, 0);
         SetSemiTrans(&g_Menu->pCursorPrims->polyG4s[i], 1);
 
         SetLineF3(&g_Menu->pCursorPrims->lines1[i]);
@@ -456,7 +456,7 @@ void MemberChangeMenuInitializeBackground(void) {
 }
 
 // Set vertices relative to center of screen?
-void MemberChangeMenuSetVertices(SVECTOR* pVertices, u_short x, u_short y, u_short width, u_short height) {
+void MemberChangeMenuSetQuadVertices(SVECTOR* pVertices, u_short x, u_short y, u_short width, u_short height) {
     pVertices[0].vx = x - (MENU_SCREEN_WIDTH / 2);
     pVertices[0].vy = y - (MENU_SCREEN_HEIGHT / 2);
     pVertices[0].vz = 0;
@@ -474,7 +474,7 @@ void MemberChangeMenuSetVertices(SVECTOR* pVertices, u_short x, u_short y, u_sho
     pVertices[3].vz = 0;
 }
 
-void MemberChangeMenuSetWindowBorderPrimitive(P_TAG* pPrim) {
+void MemberChangeMenuSetPolySemiTransGrey(P_TAG* pPrim) {
     SetSemiTrans(pPrim, 1);
     SetShadeTex(pPrim, 0);
     setRGB0(pPrim, 128, 128, 128);
@@ -545,7 +545,7 @@ void MemberChangeMenuInitializeScrollBar(unsigned char index, u_short x, u_short
     pWindow = g_Menu->windows[index];
 
     // Top ornament
-    func_8002675C(
+    MenuResourceBuildScaledPolys(
         g_Menu->resources,
         MENU_TEX_SCROLL_BAR_ORNAMENT,
         pWindow->polysScrollBarEnds,
@@ -554,7 +554,7 @@ void MemberChangeMenuInitializeScrollBar(unsigned char index, u_short x, u_short
     );
 
     // Bottom ornament
-    func_800263E4(
+    MenuResourceBuildMirroredPolys(
         g_Menu->resources,
         MENU_TEX_SCROLL_BAR_ORNAMENT,
         &pWindow->polysScrollBarEnds[2],
@@ -564,7 +564,7 @@ void MemberChangeMenuInitializeScrollBar(unsigned char index, u_short x, u_short
         0x1000, 0, 1
     );
 
-    func_8002675C(
+    MenuResourceBuildScaledPolys(
         g_Menu->resources,
         MENU_TEX_SCROLL_BAR_EMPTY,
         pWindow->polysScrollBarEmpty,
@@ -574,9 +574,9 @@ void MemberChangeMenuInitializeScrollBar(unsigned char index, u_short x, u_short
         0x1000
     );
 
-    MemberChangeMenuSetVertices(pWindow->vertsScrollBarEnds, x, y, 8, 8);
-    MemberChangeMenuSetVertices(&pWindow->vertsScrollBarEnds[4], x, y + height, 8, -8);
-    MemberChangeMenuSetVertices(pWindow->vertsScrollBarEmpty, x, y + 8, 8, height - 8);
+    MemberChangeMenuSetQuadVertices(pWindow->vertsScrollBarEnds, x, y, 8, 8);
+    MemberChangeMenuSetQuadVertices(&pWindow->vertsScrollBarEnds[4], x, y + height, 8, -8);
+    MemberChangeMenuSetQuadVertices(pWindow->vertsScrollBarEmpty, x, y + 8, 8, height - 8);
 }
 
 void MemberChangeMenuInitializeWindowBorderCorners(unsigned char index, u_short x, u_short y, u_short width, u_short height) {
@@ -586,28 +586,28 @@ void MemberChangeMenuInitializeWindowBorderCorners(unsigned char index, u_short 
     pWindow = g_Menu->windows[index];
 
     pWindow->borderPrimCount = 0;
-    pWindow->borderPrimCount += func_8002675C(
+    pWindow->borderPrimCount += MenuResourceBuildScaledPolys(
         g_Menu->resources,
         MENU_TEX_WINDOW_BORDER_TOP_LEFT,
         &pWindow->polysWindowBorderCorners,
         g_Menu->renderContext,
         0, 0, 0x1000
     );
-    pWindow->borderPrimCount += func_8002675C(
+    pWindow->borderPrimCount += MenuResourceBuildScaledPolys(
         g_Menu->resources,
         MENU_TEX_WINDOW_BORDER_TOP_RIGHT,
         &pWindow->polysWindowBorderCorners[2 * pWindow->borderPrimCount],
         g_Menu->renderContext,
         0, 0, 0x1000
     );
-    pWindow->borderPrimCount += func_8002675C(
+    pWindow->borderPrimCount += MenuResourceBuildScaledPolys(
         g_Menu->resources,
         MENU_TEX_WINDOW_BORDER_BOTTOM_LEFT,
         &pWindow->polysWindowBorderCorners[2 * pWindow->borderPrimCount],
         g_Menu->renderContext,
         0, 0, 0x1000
     );
-    pWindow->borderPrimCount += func_8002675C(
+    pWindow->borderPrimCount += MenuResourceBuildScaledPolys(
         g_Menu->resources,
         MENU_TEX_WINDOW_BORDER_BOTTOM_RIGHT,
         &pWindow->polysWindowBorderCorners[2 * pWindow->borderPrimCount],
@@ -615,25 +615,25 @@ void MemberChangeMenuInitializeWindowBorderCorners(unsigned char index, u_short 
         0, 0, 0x1000
     );
 
-    MemberChangeMenuSetVertices(
+    MemberChangeMenuSetQuadVertices(
         pWindow->vertsWindowBorderCorners,
         x - 8,
         y + 8,
         16, -16
     );
-    MemberChangeMenuSetVertices(
+    MemberChangeMenuSetQuadVertices(
         &pWindow->vertsWindowBorderCorners[4],
         x + width + 8,
         y + 8,
         -16, -16
     );
-    MemberChangeMenuSetVertices(
+    MemberChangeMenuSetQuadVertices(
         &pWindow->vertsWindowBorderCorners[8],
         x - 8,
         y + height - 8,
         16, 16
     );
-    MemberChangeMenuSetVertices(
+    MemberChangeMenuSetQuadVertices(
         &pWindow->vertsWindowBorderCorners[0xC],
         x + width + 8,
         y + height - 8,
@@ -641,7 +641,7 @@ void MemberChangeMenuInitializeWindowBorderCorners(unsigned char index, u_short 
     );
 
     for (i = 0; i < MENU_WINDOW_BORDER_CORNER_COUNT; i++) {
-        MemberChangeMenuSetWindowBorderPrimitive(&pWindow->polysWindowBorderCorners[i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext]);
+        MemberChangeMenuSetPolySemiTransGrey(&pWindow->polysWindowBorderCorners[i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext]);
     }
 }
 
@@ -671,7 +671,7 @@ void MemberChangeMenuSetWindowBorderTop(unsigned char index, u_short x, u_short 
     innerWidth = width - (MENU_WINDOW_BORDER_SIZE * 2);
     halfInnerWidth = innerWidth / 2;
 
-    MemberChangeMenuSetVertices(
+    MemberChangeMenuSetQuadVertices(
         pWindow->vertsWindowBorderTop1,
         x + MENU_WINDOW_BORDER_SIZE,
         y - MENU_WINDOW_BORDER_SIZE,
@@ -679,7 +679,7 @@ void MemberChangeMenuSetWindowBorderTop(unsigned char index, u_short x, u_short 
         MENU_WINDOW_BORDER_SIZE * 2
     );
 
-    MemberChangeMenuSetVertices(
+    MemberChangeMenuSetQuadVertices(
         pWindow->vertsWindowBorderTop2,
         x + MENU_WINDOW_BORDER_SIZE + halfInnerWidth,
         y - MENU_WINDOW_BORDER_SIZE,
@@ -688,7 +688,7 @@ void MemberChangeMenuSetWindowBorderTop(unsigned char index, u_short x, u_short 
     );
 
     for (i = 0; i < 2; i++) {
-        MemberChangeMenuSetWindowBorderPrimitive(&pWindow->polysWindowBorderTop[i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext]);
+        MemberChangeMenuSetPolySemiTransGrey(&pWindow->polysWindowBorderTop[i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext]);
     }
 }
 
@@ -719,13 +719,13 @@ void MemberChangeMenuSetWindowBorderBottom(u_char index, u_short x, u_short y, u
     width = innerWidth / 2;
     height = y + height - MENU_WINDOW_BORDER_SIZE;
 
-    MemberChangeMenuSetVertices(
+    MemberChangeMenuSetQuadVertices(
         pWindow->vertsWindowBorderBottom1,
         x + MENU_WINDOW_BORDER_SIZE,
         height,
         width, MENU_WINDOW_BORDER_SIZE * 2
     );
-    MemberChangeMenuSetVertices(
+    MemberChangeMenuSetQuadVertices(
         pWindow->vertsWindowBorderBottom2,
         x + MENU_WINDOW_BORDER_SIZE + width,
         height,
@@ -733,7 +733,7 @@ void MemberChangeMenuSetWindowBorderBottom(u_char index, u_short x, u_short y, u
     );
 
     for (i = 0; i < 2; i++) {
-        MemberChangeMenuSetWindowBorderPrimitive(&pWindow->polysWindowBorderBottom[i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext]);
+        MemberChangeMenuSetPolySemiTransGrey(&pWindow->polysWindowBorderBottom[i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext]);
     }
 }
 
@@ -764,19 +764,19 @@ void MemberChangeMenuSetWindowBorderLeft(u_char index, u_short x, u_short y, u_s
     innerHeight = height - (MENU_WINDOW_BORDER_SIZE * 2);
     halfInnerHeight = innerHeight / 2;
 
-    MemberChangeMenuSetVertices(
+    MemberChangeMenuSetQuadVertices(
         pWindow->vertsWindowBorderLeft1,
         x - MENU_WINDOW_BORDER_SIZE, y + MENU_WINDOW_BORDER_SIZE,
         MENU_WINDOW_BORDER_SIZE * 2, halfInnerHeight
     );
-    MemberChangeMenuSetVertices(
+    MemberChangeMenuSetQuadVertices(
         pWindow->vertsWindowBorderLeft2,
         x - MENU_WINDOW_BORDER_SIZE, y + MENU_WINDOW_BORDER_SIZE + halfInnerHeight,
         MENU_WINDOW_BORDER_SIZE * 2, halfInnerHeight
     );
 
     for (i = 0; i < 2; i++) {
-        MemberChangeMenuSetWindowBorderPrimitive(&pWindow->polysWindowBorderLeft[i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext]);
+        MemberChangeMenuSetPolySemiTransGrey(&pWindow->polysWindowBorderLeft[i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext]);
     }
 }
 
@@ -808,19 +808,19 @@ void MemberChangeMenuSetWindowBorderRight(u_char index, u_short x, u_short y, u_
     innerHeight = height - (MENU_WINDOW_BORDER_SIZE * 2);
     halfInnerHeight = innerHeight / 2;
 
-    MemberChangeMenuSetVertices(
+    MemberChangeMenuSetQuadVertices(
         pWindow->vertsWindowBorderRight1,
         width, y + MENU_WINDOW_BORDER_SIZE,
         MENU_WINDOW_BORDER_SIZE * 2, halfInnerHeight
     );
-    MemberChangeMenuSetVertices(
+    MemberChangeMenuSetQuadVertices(
         pWindow->vertsWindowBorderRight2,
         width, y + MENU_WINDOW_BORDER_SIZE + halfInnerHeight,
         MENU_WINDOW_BORDER_SIZE * 2, halfInnerHeight
     );
 
     for (i = 0; i < 2; i++) {
-        MemberChangeMenuSetWindowBorderPrimitive(&pWindow->polysWindowBorderRight[i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext]);
+        MemberChangeMenuSetPolySemiTransGrey(&pWindow->polysWindowBorderRight[i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext]);
     }
 }
 
@@ -829,7 +829,7 @@ void MemberChangeMenuSetWindow(u_char index, u_short x, u_short y, u_short width
 
     pWindow = g_Menu->windows[index];
     g_Menu->pManager->shouldRenderWindow[index] = FALSE;
-    MemberChangeMenuSetVertices(pWindow->vertsBackground, x, y, width, height);
+    MemberChangeMenuSetQuadVertices(pWindow->vertsBackground, x, y, width, height);
     MemberChangeMenuInitializeWindowBorderCorners(index, x, y, width, height);
     MemberChangeMenuSetWindowBorderTop(index, x, y, width);
     MemberChangeMenuSetWindowBorderBottom(index, x, y, width, height);
@@ -882,7 +882,7 @@ void MemberChangeMenuInitializeWindow(u_char windowIndex, u_short x, u_short y, 
     MemberChangeMenuSetWindow(windowIndex, x, y, width, height, useDefaultMatrix, zIndex, hasScrollBar);
 }
 
-void MemberChangeMenuUpdateWindows(void) {
+void MemberChangeMenuUpdateWindowAnimations(void) {
     u_char numDimensionsOpen;
     int i;
     MenuWindowParameters* pWindowInfo;
@@ -925,7 +925,7 @@ void MemberChangeMenuUpdateWindows(void) {
     }
 }
 
-void MemberChangeMenuDrawCursors(void) {
+void MemberChangeMenuRenderPointerCursors(void) {
     int i;
 
     if (g_Menu->pManager->shouldRenderCursors) {
@@ -954,7 +954,7 @@ void MemberChangeMenuDrawCursors(void) {
     }
 }
 
-void MemberChangeMenuRenderTitleStrings(void) {
+void MemberChangeMenuAddTitleStringPrims(void) {
     int i;
 
     for (i = 0; i < 4; i++) {
@@ -964,7 +964,7 @@ void MemberChangeMenuRenderTitleStrings(void) {
     }
 }
 
-void MemberChangeMenuRenderOptionStrings(void) {
+void MemberChangeMenuAddOptionStringPrims(void) {
     int i;
 
     for (i = 0; i < 8; i++) {
@@ -974,7 +974,7 @@ void MemberChangeMenuRenderOptionStrings(void) {
     }
 }
 
-void MemberChangeMenuRenderSubMenuChoiceStrings(void) {
+void MemberChangeMenuAddSubMenuChoiceStringPrims(void) {
     long interpolated;
     long flag;
     int i;
@@ -1010,7 +1010,7 @@ void MemberChangeMenuRenderSubMenuChoiceStrings(void) {
 }
 
 // Draw the black dimming effect
-void MemberChangeMenuRenderBackgroundDim(void) {
+void MemberChangeMenuAddDimEffectPrims(void) {
     AddPrim(&g_Menu->pGfxEnv->ot[8], &g_Menu->pCursorPrims->polysDimEffect[g_Menu->renderContext]);
     AddPrim(&g_Menu->pGfxEnv->ot[8], &g_Menu->pCursorPrims->drawModeDimEffect[g_Menu->renderContext]);
 }
@@ -1090,9 +1090,9 @@ void MemberChangeMenuRenderCharacters(void) {
 }
 
 void MemberChangeMenuRenderStringLayers(void) {
-    MemberChangeMenuRenderTitleStrings();
-    MemberChangeMenuRenderOptionStrings();
-    MemberChangeMenuRenderSubMenuChoiceStrings();
+    MemberChangeMenuAddTitleStringPrims();
+    MemberChangeMenuAddOptionStringPrims();
+    MemberChangeMenuAddSubMenuChoiceStringPrims();
 }
 
 void MemberChangeMenuRenderTopWindowBorder(int index) {
@@ -1423,13 +1423,13 @@ void MemberChangeMenuRenderWindows(void) {
 
 void MemberChangeMenuRender(void) {
     if (g_Menu->shouldDrawMenu) {
-        MemberChangeMenuUpdateWindows();
-        MemberChangeMenuDrawCursors();
+        MemberChangeMenuUpdateWindowAnimations();
+        MemberChangeMenuRenderPointerCursors();
         MemberChangeMenuRenderStringLayers();
         MemberChangeMenuRenderCharacters();
         MemberChangeMenuRenderWindows();
     }
-    MemberChangeMenuRenderBackgroundDim();
+    MemberChangeMenuAddDimEffectPrims();
 }
 
 void MemberChangeMenuPlaySoundEffect(u_char soundEffectId) {
@@ -1451,7 +1451,7 @@ void MemberChangeMenuPollInput(void) {
             if (wasControllerUnplugged == 0) {
                 wasControllerUnplugged++;
                 SoundMuteAllSpuChannels();
-                savedSpuChannelMask = g_SpuChannelMask;
+                savedSpuChannelMask = g_PlayTimeVBlanks;
             }
             continue;
         }
@@ -1459,7 +1459,7 @@ void MemberChangeMenuPollInput(void) {
         isLooping--;
         if (wasControllerUnplugged) {
             SoundEnableAllSpuChannels();
-            g_SpuChannelMask = savedSpuChannelMask;
+            g_PlayTimeVBlanks = savedSpuChannelMask;
         }
     }
 
@@ -1467,56 +1467,56 @@ void MemberChangeMenuPollInput(void) {
         ControllerResetState();
     } else {
         while (ControllerPopState()) {
-            if (g_C1ButtonStatePressedOnce & CTRL_BTN_RIGHT) {
+            if (g_C1ButtonStatePressRepeat & CTRL_BTN_RIGHT) {
                 input = MENU_INPUT_RIGHT;
                 break;
             }
-            if (g_C1ButtonStatePressedOnce & CTRL_BTN_DOWN) {
+            if (g_C1ButtonStatePressRepeat & CTRL_BTN_DOWN) {
                 input = MENU_INPUT_DOWN;
                 break;
             }
-            if (g_C1ButtonStatePressedOnce & CTRL_BTN_LEFT) {
+            if (g_C1ButtonStatePressRepeat & CTRL_BTN_LEFT) {
                 input = MENU_INPUT_LEFT;
                 break;
             }
-            if (g_C1ButtonStatePressedOnce & CTRL_BTN_UP) {
+            if (g_C1ButtonStatePressRepeat & CTRL_BTN_UP) {
                 input = MENU_INPUT_UP;
                 break;
             }
-            if (g_C1ButtonStateReleased & CTRL_BTN_CIRCLE) {
+            if (g_C1ButtonStateNewlyPressed & CTRL_BTN_CIRCLE) {
                 input = MENU_INPUT_CONFIRM;
                 break;
             }
-            if (g_C1ButtonStateReleased & CTRL_BTN_CROSS) {
+            if (g_C1ButtonStateNewlyPressed & CTRL_BTN_CROSS) {
                 input = MENU_INPUT_BACK;
                 break;
             }
-            if (g_C1ButtonStateReleased & CTRL_BTN_SQUARE) {
+            if (g_C1ButtonStateNewlyPressed & CTRL_BTN_SQUARE) {
                 input = MENU_INPUT_SQUARE;
                 break;
             }
-            if (g_C1ButtonStateReleased & CTRL_BTN_TRIANGLE) {
+            if (g_C1ButtonStateNewlyPressed & CTRL_BTN_TRIANGLE) {
                 input = MENU_INPUT_TRIANGLE;
                 break;
             }
-            if (g_C1ButtonStateReleased & CTRL_BTN_L1) {
+            if (g_C1ButtonStateNewlyPressed & CTRL_BTN_L1) {
                 input = MENU_INPUT_PREV;
                 break;
             }
-            if (g_C1ButtonStateReleased & CTRL_BTN_R1) {
+            if (g_C1ButtonStateNewlyPressed & CTRL_BTN_R1) {
                 input = MENU_INPUT_NEXT;
                 break;
             }
-            if (g_C1ButtonStateReleased & CTRL_BTN_START) {
+            if (g_C1ButtonStateNewlyPressed & CTRL_BTN_START) {
                 input = MENU_INPUT_START;
                 break;
             }
-            if (g_C1ButtonStateReleased & CTRL_BTN_SELECT) {
+            if (g_C1ButtonStateNewlyPressed & CTRL_BTN_SELECT) {
                 g_Menu->debuggerEnabled = g_Menu->debuggerEnabled == 0;
                 input = MENU_INPUT_SELECT;
                 break;
             }
-            if (g_C1ButtonStateReleased & CTRL_BTN_L2) {
+            if (g_C1ButtonStateNewlyPressed & CTRL_BTN_L2) {
                 g_Menu->debuggerPage += 1;
                 break;
             }
@@ -1572,7 +1572,7 @@ void MemberChangeMenuLoadCharacterNameTexture(u_char characterIndex, u_char texI
     HeapFree(pBuffer);
 }
 
-void MemberChangeMenuParseNumberToString(unsigned int number) {
+void MemberChangeMenuParseNumberToDigits(unsigned int number) {
     int i;
     unsigned int curValue;
 
@@ -1621,12 +1621,12 @@ void MemberChangeMenuFree(void) {
         MemberChangeMenuUpdateAndRender();
     } while (g_Menu->renderContext != 0);
 
-    MemberChangeMenuSetCardData(MENU_DATA_FREE);
-    MemberChangeMenuSetManager(MENU_DATA_FREE);
-    MemberChangeMenuSetSelectionMenu(MENU_DATA_FREE);
-    MemberChangeMenuSetSubmenuPrims(MENU_DATA_FREE);
+    MemberChangeMenuCardDataManager(MENU_DATA_FREE);
+    MemberChangeMenuManagerManager(MENU_DATA_FREE);
+    MemberChangeMenuSelectionMenuManager(MENU_DATA_FREE);
+    MemberChangeMenuSubMenuPrimsManager(MENU_DATA_FREE);
     MemberChangeMenuDressingRoomManager(MENU_DATA_FREE);
-    MemberChangeMenuSetCursorPrims(MENU_DATA_FREE);
+    MemberChangeMenuCursorPrimsManager(MENU_DATA_FREE);
 
     HeapFree(g_Menu->resources);
     HeapFree(g_Menu->pStringBank);
@@ -1683,7 +1683,7 @@ void MemberChangeMenuBuildCharacterLabelsAndPortrait(MenuCharacter* pCharacter, 
     pCharacter->descriptionStringsLength = 0;
     for (i = 0; i < MENU_STAT_LABEL_GLYPH_COUNT; i++) {
         if (g_MemberChangeMenuStatLabelGlyphIndexes[i] != MENU_RESOURCE_NONE) {
-            pCharacter->descriptionStringsLength += func_8002675C(
+            pCharacter->descriptionStringsLength += MenuResourceBuildScaledPolys(
                 g_Menu->resources, g_MemberChangeMenuStatLabelGlyphIndexes[i],
                 &pCharacter->polysDescriptionStrings[pCharacter->descriptionStringsLength * 2],
                 g_Menu->renderContext,
@@ -1695,7 +1695,7 @@ void MemberChangeMenuBuildCharacterLabelsAndPortrait(MenuCharacter* pCharacter, 
     }
 
     // Small character portraits
-    func_8002675C(
+    MenuResourceBuildScaledPolys(
         g_Menu->resources, characterIndex + MENU_TEX_CHARACTER_PORTRAITS_SMALL,
         &pCharacter->polysPortraitSmall, g_Menu->renderContext,
         pPositionsX[9],
@@ -1737,12 +1737,12 @@ void MemberChangeMenuSetCharacterLevelStrings(MenuCharacter* pCharacter, u_char 
     int j;
     u_char digit;
 
-    MemberChangeMenuParseNumberToString(g_GameState.characters[characterIndex].level);
+    MemberChangeMenuParseNumberToDigits(g_GameState.characters[characterIndex].level);
     pCharacter->levelStringLength = 0;
     for (i = 0; i < MENU_LEVEL_DIGIT_COUNT; i++) {
         digit = g_Menu->digits[i + 6];
         if (digit != MENU_DIGIT_NONE) {
-            pCharacter->levelStringLength += func_8002675C(
+            pCharacter->levelStringLength += MenuResourceBuildScaledPolys(
                 g_Menu->resources, digit,
                 &pCharacter->polysLevelString[pCharacter->levelStringLength * 2], g_Menu->renderContext,
                 pPositionsX[10] + i * MENU_DIGIT_SPACING,
@@ -1752,14 +1752,14 @@ void MemberChangeMenuSetCharacterLevelStrings(MenuCharacter* pCharacter, u_char 
         }
     }
 
-    MemberChangeMenuParseNumberToString(g_GameState.characters[characterIndex].unk63);
-    pCharacter->polys5F0PrimCount = 0;
+    MemberChangeMenuParseNumberToDigits(g_GameState.characters[characterIndex].unk63);
+    pCharacter->unk63DigitsPrimCount = 0;
     for (i = 0, j = 0; i < MENU_LEVEL_DIGIT_COUNT; i++) {
         digit = g_Menu->digits[i + 6];
         if (digit != MENU_DIGIT_NONE) {
-            pCharacter->polys5F0PrimCount += func_8002675C(
+            pCharacter->unk63DigitsPrimCount += MenuResourceBuildScaledPolys(
                 g_Menu->resources, digit,
-                &pCharacter->polys5F0[pCharacter->polys5F0PrimCount * 2], g_Menu->renderContext,
+                &pCharacter->polysUnk63Digits[pCharacter->unk63DigitsPrimCount * 2], g_Menu->renderContext,
                 pPositionsX[11] + j * MENU_DIGIT_SPACING,
                 pPositionsY[11] + verticalSpacing * localIndex,
                 0x1000
@@ -1768,9 +1768,9 @@ void MemberChangeMenuSetCharacterLevelStrings(MenuCharacter* pCharacter, u_char 
         }
     }
 
-    for (i = 0; i < pCharacter->polys5F0PrimCount; i++) {
-        SetShadeTex(&pCharacter->polys5F0[i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext], 0);
-        setRGB0(&pCharacter->polys5F0[i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext], 0, 128, 0);
+    for (i = 0; i < pCharacter->unk63DigitsPrimCount; i++) {
+        SetShadeTex(&pCharacter->polysUnk63Digits[i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext], 0);
+        setRGB0(&pCharacter->polysUnk63Digits[i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext], 0, 128, 0);
     }
 }
 
@@ -1779,12 +1779,12 @@ void MemberChangeMenuSetCharacterHpAndMpStrings(MenuCharacter* pCharacter, u_cha
     int j;
     u_char digit;
 
-    MemberChangeMenuParseNumberToString(g_GameState.characters[characterIndex].hp);
+    MemberChangeMenuParseNumberToDigits(g_GameState.characters[characterIndex].hp);
     pCharacter->hpStringLength = 0;
     for (i = 0; i < MENU_HP_DIGIT_COUNT; i++) {
         digit = g_Menu->digits[i + 6];
         if (digit != MENU_DIGIT_NONE) {
-            pCharacter->hpStringLength += func_8002675C(
+            pCharacter->hpStringLength += MenuResourceBuildScaledPolys(
                 g_Menu->resources, digit,
                 &pCharacter->polysHpString[pCharacter->hpStringLength * 2],
                 g_Menu->renderContext,
@@ -1795,12 +1795,12 @@ void MemberChangeMenuSetCharacterHpAndMpStrings(MenuCharacter* pCharacter, u_cha
         }
     }
 
-    MemberChangeMenuParseNumberToString(g_GameState.characters[characterIndex].maxHp);
+    MemberChangeMenuParseNumberToDigits(g_GameState.characters[characterIndex].maxHp);
     pCharacter->maxHpStringLength = 0;
     for (i = 0, j = 0; i < MENU_HP_DIGIT_COUNT; i++) {
         digit = g_Menu->digits[i + 6];
         if (digit != MENU_DIGIT_NONE) {
-            pCharacter->maxHpStringLength += func_8002675C(
+            pCharacter->maxHpStringLength += MenuResourceBuildScaledPolys(
                 g_Menu->resources, digit,
                 &pCharacter->polysMaxHpString[pCharacter->maxHpStringLength * 2],
                 g_Menu->renderContext,
@@ -1812,12 +1812,12 @@ void MemberChangeMenuSetCharacterHpAndMpStrings(MenuCharacter* pCharacter, u_cha
         }
     }
 
-    MemberChangeMenuParseNumberToString(g_GameState.characters[characterIndex].mp);
+    MemberChangeMenuParseNumberToDigits(g_GameState.characters[characterIndex].mp);
     pCharacter->mpStringLength = 0;
     for (i = 0; i < MENU_MP_DIGIT_COUNT; i++) {
         digit = g_Menu->digits[i + 7];
         if (digit != MENU_DIGIT_NONE) {
-            pCharacter->mpStringLength += func_8002675C(
+            pCharacter->mpStringLength += MenuResourceBuildScaledPolys(
                 g_Menu->resources, digit,
                 &pCharacter->polysMpString[pCharacter->mpStringLength * 2],
                 g_Menu->renderContext,
@@ -1828,12 +1828,12 @@ void MemberChangeMenuSetCharacterHpAndMpStrings(MenuCharacter* pCharacter, u_cha
         }
     }
 
-    MemberChangeMenuParseNumberToString(g_GameState.characters[characterIndex].maxMp);
+    MemberChangeMenuParseNumberToDigits(g_GameState.characters[characterIndex].maxMp);
     pCharacter->maxMpStringLength = 0;
     for (i = 0, j = 0; i < MENU_MP_DIGIT_COUNT; i++) {
         digit = g_Menu->digits[i + 7];
         if (digit != MENU_DIGIT_NONE) {
-            pCharacter->maxMpStringLength += func_8002675C(
+            pCharacter->maxMpStringLength += MenuResourceBuildScaledPolys(
                 g_Menu->resources, digit,
                 &pCharacter->polysMaxMpString[pCharacter->maxMpStringLength * 2],
                 g_Menu->renderContext,
@@ -1916,7 +1916,7 @@ void MemberChangeMenuSetCursorToCharacter(u_char isBenchedCharWindowActive, int 
     offset = -(isBenchedCharWindowActive != 0) & MAX_PARTY_MEMBERS;
 
     if (cursorIndex == 0) {
-        func_8002675C(
+        MenuResourceBuildScaledPolys(
             g_Menu->resources, MENU_TEX_POINTER_CURSOR,
             &g_Menu->pCursors->polysCursor[0], g_Menu->renderContext,
             g_MemberChangeMenuCursorPositionsX[offset + characterIndex],
@@ -1924,7 +1924,7 @@ void MemberChangeMenuSetCursorToCharacter(u_char isBenchedCharWindowActive, int 
             0x800
         );
     } else {
-        func_8002675C(
+        MenuResourceBuildScaledPolys(
             g_Menu->resources, MENU_TEX_POINTER_CURSOR,
             &g_Menu->pCursors->polysCursor[2], g_Menu->renderContext,
             g_MemberChangeMenuCursorPositionsX[offset + characterIndex],
@@ -1938,7 +1938,7 @@ void MemberChangeMenuSetCursorToCharacter(u_char isBenchedCharWindowActive, int 
     g_Menu->pManager->shouldRenderCursors = TRUE;
 }
 
-void MemberChangeMenuInitializeCursors(unsigned char mode) {
+void MemberChangeMenuInitializePointerCursors(unsigned char mode) {
     int i;
 
     g_Menu->pCursors = HeapAlloc(sizeof(MenuPointerCursors), 0);
@@ -1952,7 +1952,7 @@ void MemberChangeMenuInitializeCursors(unsigned char mode) {
             /* fallthrough */
         case 2:
             for (i = 0; i < MENU_MAX_NUM_CURSORS; i++) {
-                func_8002675C(
+                MenuResourceBuildScaledPolys(
                     g_Menu->resources, MENU_TEX_POINTER_CURSOR,
                     &g_Menu->pCursors->polysCursor[i * 2], g_Menu->renderContext,
                     g_MemberChangeMenuPointerCursorInitX[i], g_MemberChangeMenuPointerCursorInitY[i],
@@ -1962,7 +1962,7 @@ void MemberChangeMenuInitializeCursors(unsigned char mode) {
             }
             return;
         case 3:
-            func_8002675C(
+            MenuResourceBuildScaledPolys(
                 g_Menu->resources, MENU_TEX_POINTER_CURSOR,
                 &g_Menu->pCursors->polysCursor[0], g_Menu->renderContext,
                 0, 0,
@@ -1976,7 +1976,7 @@ void MemberChangeMenuInitializeCursors(unsigned char mode) {
     }
 }
 
-void MemberChangeMenuFreeCursors(void) {
+void MemberChangeMenuFreePointerCursors(void) {
     g_Menu->pManager->shouldRenderCursors = FALSE;
     MemberChangeMenuUpdateAndRender();
     HeapFree(g_Menu->pCursors);
@@ -2060,7 +2060,7 @@ void MemberChangeMenuMainLoop(void) {
 
     MemberChangeMenuBuildBenchedCharacterList();
     MemberChangeMenuInitializeWindow(2, 0x78, 6, 0xB8, 0xC8, 1, 0, 4, 0);
-    MemberChangeMenuInitializeCursors(1);
+    MemberChangeMenuInitializePointerCursors(1);
 
     updateCharactersSignal = 0xFF;
     benchedCharWindowActive = FALSE;
@@ -2206,7 +2206,7 @@ void MemberChangeMenuMainLoop(void) {
         }
     }
 
-    MemberChangeMenuFreeCursors();
+    MemberChangeMenuFreePointerCursors();
     MemberChangeMenuFreeWindow(2);
 
     // Update current characters to reflect the ones selected in the menu
@@ -2216,12 +2216,12 @@ void MemberChangeMenuMainLoop(void) {
 }
 
 void MemberChangeMenuMain(void) {
-    MemberChangeMenuSetCardData(MENU_DATA_INITIALIZE);
-    MemberChangeMenuSetManager(MENU_DATA_INITIALIZE);
-    MemberChangeMenuSetSelectionMenu(MENU_DATA_INITIALIZE);
-    MemberChangeMenuSetSubmenuPrims(MENU_DATA_INITIALIZE);
+    MemberChangeMenuCardDataManager(MENU_DATA_INITIALIZE);
+    MemberChangeMenuManagerManager(MENU_DATA_INITIALIZE);
+    MemberChangeMenuSelectionMenuManager(MENU_DATA_INITIALIZE);
+    MemberChangeMenuSubMenuPrimsManager(MENU_DATA_INITIALIZE);
     MemberChangeMenuDressingRoomManager(MENU_DATA_INITIALIZE);
-    MemberChangeMenuSetCursorPrims(MENU_DATA_INITIALIZE);
+    MemberChangeMenuCursorPrimsManager(MENU_DATA_INITIALIZE);
     MemberChangeMenuSetCharacters(MENU_DATA_INITIALIZE);
     g_Menu->pSelectionMenu->vramRect.x = MENU_SCREEN_VRAM_X;
     g_Menu->pSelectionMenu->vramRect.y = MENU_SCREEN_VRAM_Y;
@@ -2231,7 +2231,7 @@ void MemberChangeMenuMain(void) {
     MemberChangeMenuInitialize();
     MemberChangeMenuResetRenderContext();
     MemberChangeMenuInitializeMenuStrings();
-    MemberChangeMenuInitializeBackground();
+    MemberChangeMenuInitializeCursorPrims();
     MemberChangeMenuInitializeWindowBorders();
     g_Menu->shouldDrawMenu = TRUE;
     MemberChangeMenuMainLoop();

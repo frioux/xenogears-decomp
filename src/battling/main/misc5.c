@@ -215,7 +215,7 @@ extern s32 BattleVectorLength(s32 *pVec);
 extern s32 BattleVectorLength2D(s32 *pVec);
 extern void BattleQueueLineQuad(s32 *pPos, s32 *pPos2, u8 *pColor);
 extern void BattleEffectQueueLineQuads(VECTOR *pA, VECTOR *pB, s32 type);
-extern void func_800732AC(void *, void *, s32);
+extern void BattleCopyWords(void *, void *, s32);
 extern void BattleDrawParticleSlots(s32);
 
 void BattleEffectUploadClut(u8 *pColor0, u8 *pColor1) {
@@ -1317,7 +1317,7 @@ void BattleInitSpriteBuffers(void) {
         pSlot->vy = 0;
         pSlot->vx = 0;
     }
-    func_800732AC(g_BattleSpritePrimBufferCopy, g_BattleSpritePrimBuffers, 0x21C0);
+    BattleCopyWords(g_BattleSpritePrimBufferCopy, g_BattleSpritePrimBuffers, 0x21C0);
 }
 
 

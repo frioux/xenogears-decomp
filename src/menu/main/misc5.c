@@ -14,7 +14,7 @@ extern void MenuDelayLoop8(void);
 extern void MenuAddSubMenuStringPrims(void);
 extern void MenuDelayLoop6(void);
 extern void MenuAddSpriteGroupPrims(void);
-extern void MenuRenderSelectionCursor(void);
+extern void MenuAddPointerCursorPrims(void);
 extern void MenuRenderPointerCursors(void);
 extern void MenuAddSelectionMenuPrims(void);
 extern void MenuUpdateWindowAnimations(void);
@@ -220,7 +220,7 @@ void MenuAddCharacterPrims(MenuCharacter* pCharacter, s32 flag) {
     AddPrim(&g_Menu->pGfxEnv->ot[4], &pCharacter->polysName[pCharacter->renderContext]);
     MenuRenderString(pCharacter->descriptionStringsLength, pCharacter, pCharacter->renderContext);
     MenuRenderString(pCharacter->levelStringLength, pCharacter->polysLevelString, pCharacter->renderContext);
-    MenuRenderString(pCharacter->polys5F0PrimCount, pCharacter->polys5F0, pCharacter->renderContext);
+    MenuRenderString(pCharacter->unk63DigitsPrimCount, pCharacter->polysUnk63Digits, pCharacter->renderContext);
     MenuRenderString(pCharacter->hpStringLength, pCharacter->polysHpString, pCharacter->renderContext);
     MenuRenderString(pCharacter->maxHpStringLength, pCharacter->polysMaxHpString, pCharacter->renderContext);
     MenuRenderString(pCharacter->mpStringLength, pCharacter->polysMpString, pCharacter->renderContext);
@@ -239,7 +239,7 @@ void MenuAddCurrentCharacterPrims(void) {
     }
 }
 
-void MenuAddScrollHandlePrims(void) {
+void MenuAddScrollBarHandlePrims(void) {
     if (g_Menu->pManager->scrollHandleActive) {
         MenuRenderTransformedQuads(1, g_Menu->pScrollHandle->vertices, g_Menu->pScrollHandle->polys,
                       g_Menu->pScrollHandle->renderContext);
@@ -364,7 +364,7 @@ void MenuAddScreen0Prims(void) {
     MenuUpdateWindowAnimations();
     MenuAddSpriteGroupPrims();
     MenuRenderPointerCursors();
-    MenuRenderSelectionCursor();
+    MenuAddPointerCursorPrims();
     MenuAddSavePreviewPrims();
     MenuAddCardScreenPrims();
     MenuAddCharacterWindowPrims();
@@ -378,7 +378,7 @@ void MenuAddScreen0Prims(void) {
     MenuAddAbilityPanelPrims();
     MenuAddEquipListPrims();
     MenuAddCommandPanelPrims();
-    MenuAddScrollHandlePrims();
+    MenuAddScrollBarHandlePrims();
     MenuAddShoulderButtonPrims();
     MenuRenderWindows();
     MenuAddSelectionMenuPrims();
@@ -389,7 +389,7 @@ void MenuAddScreen2Prims(void) {
     MenuUpdateWindowAnimations();
     MenuAddSpriteGroupPrims();
     MenuRenderPointerCursors();
-    MenuRenderSelectionCursor();
+    MenuAddPointerCursorPrims();
     MenuAddSavePreviewPrims();
     MenuAddCardScreenPrims();
     MenuAddSelectionMenuPrims();
@@ -401,7 +401,7 @@ void MenuAddScreen6Prims(void) {
     MenuUpdateWindowAnimations();
     MenuRenderPointerCursors();
     MenuAddSpriteGroupPrims();
-    MenuRenderSelectionCursor();
+    MenuAddPointerCursorPrims();
     MenuAddSavePreviewPrims();
     MenuAddCardScreenPrims();
     MenuRenderWindows();

@@ -103,8 +103,8 @@ extern void* g_MenuResourcesFile;
 extern void* g_WorldMapDecompressBuffer;
 extern u_long* g_WorldMapSavedVramTexture;
 extern u_long* g_WorldMapSavedVramStrip;
-extern s32 g_WorldMapSavedModeFlag;
-extern u_char g_FieldPlayerWalkmeshMaterial;
+extern s32 g_WorldMapSavedGearToggleBlocked;
+extern u_char g_FieldGearToggleBlocked;
 
 
 extern void WorldMapWrapDeltaScaled(WorldMapPos* p);
@@ -123,8 +123,8 @@ extern s32 WorldMapGetTileHalfIndex(s32 arg0);
 extern s16 g_WorldMapTileGroupHalf4Remap[];
 extern u16 g_WorldMapEncounterProgressCutoffs[];
 extern u8* g_WorldMapTileGroupData[];
-extern u8 g_GameSkinRecords[];
-extern u8 g_GameSelectedSkinIndex;
+extern u8 g_GameEncounterRecords[];
+extern u8 g_GameEncounterIndex;
 
 extern Vector16* g_WorldMapShadows;
 extern s32 g_WorldMapDecompressedMapData;
@@ -540,9 +540,9 @@ void WorldMapEnterMenuMode(void) {
     for (; i < MAX_PARTY_MEMBERS; i++, pOut++) {
         *pOut = g_GameState.gearRide[i];
     }
-    g_WorldMapSavedModeFlag = g_FieldPlayerWalkmeshMaterial;
+    g_WorldMapSavedGearToggleBlocked = g_FieldGearToggleBlocked;
     if ((s16)WorldMapGetTileHalfIndex((s32)&g_WorldMapScrollTarget) == 4) {
-        g_FieldPlayerWalkmeshMaterial = 1;
+        g_FieldGearToggleBlocked = 1;
     }
     WorldMapWaitForQueuedLoads();
     WorldMapFreeSpritePrimBuffers();
@@ -644,10 +644,10 @@ void WorldMapExitMenuMode(void) {
     SystemTransferPaletteToVRAM(0x130, 0x1E0);
     Vsync(0);
     ControllerResetState();
-    mode = g_WorldMapSavedModeFlag;
+    mode = g_WorldMapSavedGearToggleBlocked;
     g_WorldMapMode4EntryTriggered = 0;
     g_GameState.worldMapMenuActive = 0;
-    g_FieldPlayerWalkmeshMaterial = mode;
+    g_FieldGearToggleBlocked = mode;
     WorldMapSyncGearRideActors();
 }
 
@@ -741,8 +741,8 @@ s32 WorldMapRollEncounter(s32 pPosition, s32 progress) {
     foundTile:
         buf[i] = cell - 1;
     } while (zone > 0);
-    memcpy(g_GameSkinRecords, g_WorldMapTileGroupData[index], WORLD_MAP_TILE_GROUP_SIZE);
-    g_GameSelectedSkinIndex = i;
+    memcpy(g_GameEncounterRecords, g_WorldMapTileGroupData[index], WORLD_MAP_TILE_GROUP_SIZE);
+    g_GameEncounterIndex = i;
     return 1;
 }
 
@@ -798,7 +798,7 @@ void WorldMapDrawLandmarkGear(void) {
         pSz = (s32*)0x1F800028;
         gte_stsz(pSz);
         if (*pSz < 0xD00) {
-            D_801E8644 = (s16*)&g_WorldMapColorMatrix;
+            g_LibGearColorMatrix = (s16*)&g_WorldMapColorMatrix;
             SetBackColor(0x40, 0x40, 0x40);
             LibGearRenderFrame(&g_WorldMapViewMatrix, (s32)&g_WorldMapLightMatrix,
                                g_WorldMapRenderContext->pOt, g_WorldMapPrimPacketIndex, 1);
@@ -815,13 +815,13 @@ void WorldMapFlushDrawAndCache(void) {
     ExitCriticalSection();
 }
 
-extern int g_SpuChannelMask;
+extern int g_PlayTimeVBlanks;
 extern u_short g_C1ButtonState;
-extern u_short g_C1ButtonStatePressedOnce;
-extern u_short g_C1ButtonStateReleased;
+extern u_short g_C1ButtonStatePressRepeat;
+extern u_short g_C1ButtonStateNewlyPressed;
 extern u_short g_C2ButtonState;
-extern u_short g_C2ButtonStatePressedOnce;
-extern u_short g_C2ButtonStateReleased;
+extern u_short g_C2ButtonStatePressRepeat;
+extern u_short g_C2ButtonStateNewlyPressed;
 extern int ControllerPopState(void);
 extern void GraphicsDrawPauseLetters(int x, int y);
 extern void SoundMuteAllSpuChannels(void);
@@ -832,7 +832,7 @@ void WorldMapPause(void) {
     DISPENV* pDispEnv;
     s32 savedValue;
 
-    savedValue = g_SpuChannelMask;
+    savedValue = g_PlayTimeVBlanks;
     DrawSync(0);
     Vsync(0);
     if (g_WorldMapPrimPacketIndex == 0) {
@@ -850,21 +850,21 @@ void WorldMapPause(void) {
         DrawSync(0);
         Vsync(0);
         GraphicsDrawPauseLetters(0x88, 0x64);
-        g_WorldMapPad2Pressed = 0;
-        g_WorldMapPad2Released = 0;
+        g_WorldMapPad2PressRepeat = 0;
+        g_WorldMapPad2NewlyPressed = 0;
         g_WorldMapPad2Held = 0;
-        g_WorldMapPad1Pressed = 0;
-        g_WorldMapPad1Released = 0;
+        g_WorldMapPad1PressRepeat = 0;
+        g_WorldMapPad1NewlyPressed = 0;
         g_WorldMapPad1Held = 0;
         while (ControllerPopState() != 0) {
             g_WorldMapPad1Held |= g_C1ButtonState;
             g_WorldMapPad2Held |= g_C2ButtonState;
-            g_WorldMapPad1Released |= g_C1ButtonStateReleased;
-            g_WorldMapPad2Released |= g_C2ButtonStateReleased;
-            g_WorldMapPad1Pressed |= g_C1ButtonStatePressedOnce;
-            g_WorldMapPad2Pressed |= g_C2ButtonStatePressedOnce;
+            g_WorldMapPad1NewlyPressed |= g_C1ButtonStateNewlyPressed;
+            g_WorldMapPad2NewlyPressed |= g_C2ButtonStateNewlyPressed;
+            g_WorldMapPad1PressRepeat |= g_C1ButtonStatePressRepeat;
+            g_WorldMapPad2PressRepeat |= g_C2ButtonStatePressRepeat;
         }
-    } while ((g_WorldMapPad1Released & 0x800) == 0);
+    } while ((g_WorldMapPad1NewlyPressed & 0x800) == 0);
     SoundEnableAllSpuChannels();
     DrawSync(0);
     Vsync(0);
@@ -875,7 +875,7 @@ void WorldMapPause(void) {
     MoveImage(&rect, 0, 0xD8);
     PutDispEnv(&g_WorldMapGfxEnvs[g_WorldMapPrimPacketIndex].dispEnv);
     PutDrawEnv(&g_WorldMapGfxEnvs[g_WorldMapPrimPacketIndex].drawEnv);
-    g_SpuChannelMask = savedValue;
+    g_PlayTimeVBlanks = savedValue;
 }
 
 extern int ControllerGetType(int controllerIndex);
@@ -885,7 +885,7 @@ void WorldMapWaitForControllerConnected(void) {
     DISPENV* pDispEnv;
     s32 savedValue;
 
-    savedValue = g_SpuChannelMask;
+    savedValue = g_PlayTimeVBlanks;
     DrawSync(0);
     Vsync(0);
     if (g_WorldMapPrimPacketIndex == 0) {
@@ -903,19 +903,19 @@ void WorldMapWaitForControllerConnected(void) {
         DrawSync(0);
         Vsync(0);
         GraphicsDrawPauseLetters(0x88, 0x64);
-        g_WorldMapPad2Pressed = 0;
-        g_WorldMapPad2Released = 0;
+        g_WorldMapPad2PressRepeat = 0;
+        g_WorldMapPad2NewlyPressed = 0;
         g_WorldMapPad2Held = 0;
-        g_WorldMapPad1Pressed = 0;
-        g_WorldMapPad1Released = 0;
+        g_WorldMapPad1PressRepeat = 0;
+        g_WorldMapPad1NewlyPressed = 0;
         g_WorldMapPad1Held = 0;
         while (ControllerPopState() != 0) {
             g_WorldMapPad1Held |= g_C1ButtonState;
             g_WorldMapPad2Held |= g_C2ButtonState;
-            g_WorldMapPad1Released |= g_C1ButtonStateReleased;
-            g_WorldMapPad2Released |= g_C2ButtonStateReleased;
-            g_WorldMapPad1Pressed |= g_C1ButtonStatePressedOnce;
-            g_WorldMapPad2Pressed |= g_C2ButtonStatePressedOnce;
+            g_WorldMapPad1NewlyPressed |= g_C1ButtonStateNewlyPressed;
+            g_WorldMapPad2NewlyPressed |= g_C2ButtonStateNewlyPressed;
+            g_WorldMapPad1PressRepeat |= g_C1ButtonStatePressRepeat;
+            g_WorldMapPad2PressRepeat |= g_C2ButtonStatePressRepeat;
         }
     } while (ControllerGetType(0) == 0);
     SoundEnableAllSpuChannels();
@@ -928,7 +928,7 @@ void WorldMapWaitForControllerConnected(void) {
     MoveImage(&rect, 0, 0xD8);
     PutDispEnv(&g_WorldMapGfxEnvs[g_WorldMapPrimPacketIndex].dispEnv);
     PutDrawEnv(&g_WorldMapGfxEnvs[g_WorldMapPrimPacketIndex].drawEnv);
-    g_SpuChannelMask = savedValue;
+    g_PlayTimeVBlanks = savedValue;
 }
 void WorldMapPlayBgmFromBuffer(u8* pSrc, s32 index) {
     u8* pBuffer;

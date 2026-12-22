@@ -2,7 +2,7 @@
 """Move whole functions of a unit into their own TU so they can carry another preset.
 
     tools/scripts/split_unit.py battle/main/misc17 \\
-        --to 0x8009413C --preset XenoBattleTailCdk --name misc17_psx
+        --to 0x8009413C --preset XenoBattleTail --name misc17_psx
 
 Presets are keyed per file in `gears.toml`, so a unit whose functions need two
 different compilers has to become several files. `--to` names the functions that
@@ -220,7 +220,7 @@ def main():
             # A typedef or #define the header already carries must not be repeated:
             # identical repetition is legal C89 but these units redeclare a struct
             # with a different body, which is `conflicting types` (round 554,
-            # battling/main/misc12_r1).
+            # a split of battling/main/misc12).
             shared = shared_decls(park.strip_parks(src))
             for blk in decl_blocks(header):
                 shared = shared.replace(blk, "", 1)

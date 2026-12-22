@@ -1018,13 +1018,13 @@ void BattleInitPartyStats(void) {
             WORK->gearRows[i][37].fuelCost *= 10;
         }
         pAttackLevel[1] = 0;
-        if (g_GameState.conditionRows[g_BattleActingSlot->characterId].gearCommandMask & 0x1C00) {
+        if (g_GameState.skillRows[g_BattleActingSlot->characterId].gearCommandMask & 0x1C00) {
             pAttackLevel[1] = 1;
         }
-        if (g_GameState.conditionRows[g_BattleActingSlot->characterId].gearCommandMask & 0x380) {
+        if (g_GameState.skillRows[g_BattleActingSlot->characterId].gearCommandMask & 0x380) {
             pAttackLevel[1] = 2;
         }
-        if (g_GameState.conditionRows[g_BattleActingSlot->characterId].gearCommandMask & 0x70) {
+        if (g_GameState.skillRows[g_BattleActingSlot->characterId].gearCommandMask & 0x70) {
             pAttackLevel[1] = 3;
         }
         g_BattleActingSlotState->attack = g_BattleActingSlotState->attackPower;
@@ -1050,7 +1050,7 @@ void BattleInitPartyStats(void) {
             }
         }
         if (g_BattleActingSlot->level >= 50) {
-            g_GameState.conditionRows[g_BattleActingSlot->characterId].gearCommandMask |= 8;
+            g_GameState.skillRows[g_BattleActingSlot->characterId].gearCommandMask |= 8;
         }
         if (g_BattleActingSlot->characterId == 7) {
             g_BattleActingSlotState->hp = g_BattleActingSlot->hp * BATTLE_ACTOR_HP_SCALE;
@@ -1067,14 +1067,14 @@ void BattleInitPartyStats(void) {
             }
         }
         if (g_BattleActingSlot->gearId == 0xF) {
-            g_GameState.conditionRows[g_BattleActingSlot->characterId].statusFlags &= 0x8FFF;
+            g_GameState.skillRows[g_BattleActingSlot->characterId].statusFlags &= 0x8FFF;
         }
         if (g_BattleActingSlot->gearId == 0x12) {
             g_BattleActingSlot->disabledCommands = 0x238;
             g_BattleActingSlotState->fuel = 0x26AC;
             g_BattleActingSlotState->maxFuel = 0x26AC;
             pAttackLevel[1] = 0;
-            g_GameState.conditionRows[3].statusFlags = 0x8000;
+            g_GameState.skillRows[3].statusFlags = 0x8000;
         }
         if (g_GameState.fieldScriptMemory[0] >= 0xE7) {
             if ((((u8 *)&g_GameState)[0x2355] & 0x80) == 0) {
@@ -1124,10 +1124,10 @@ void BattlePatchInitialPartyStats(void) {
         }
     }
 
-    statusFlags = (u16)g_GameState.conditionRows[8].statusFlags;
+    statusFlags = (u16)g_GameState.skillRows[8].statusFlags;
     g_GameState.characters[8].agility = BATTLE_STAT_AGILITY_RESET;
     if (statusFlags & 0x2000) {
-        g_GameState.conditionRows[8].characterConditionMask |= 0x800;
+        g_GameState.skillRows[8].characterEtherMask |= 0x800;
     }
     if (g_GameState.fieldScriptMemory[0] < 187) {
         g_GameState.gears[0].attackPower = 10;
@@ -1397,8 +1397,8 @@ void BattleApplyItemToSlot(u8 slot, u8 row) {
         g_GameState.characters[pSlot->characterId].unk48 = 1;
         break;
     case 15:
-        for (i = 0; i < BATTLE_STAT_WEIGHT_COUNT; i++) {
-            pSlot->statWeights[i] += 10;
+        for (i = 0; i < BATTLE_ROW_USE_COUNT_ROWS; i++) {
+            pSlot->rowUseCounts[i] += 10;
         }
         break;
     }

@@ -30,8 +30,8 @@ extern void GamePartySyncStreamedData(void);
 extern void* g_PartyDataBuffers[];
 // Write-only
 extern s16 D_800AFD20;
-extern u16 g_FieldP1ButtonsPressed;
-extern u16 g_FieldP1ButtonsReleased;
+extern u16 g_FieldP1ButtonsHeld;
+extern u16 g_FieldP1ButtonsNewlyPressed;
 // Write-only: the party trail index when a jump starts
 extern s32 D_800ADB28;
 extern u16 g_FieldPadFacingAngles[]; // Camera-relative facing angle per d-pad direction
@@ -322,7 +322,7 @@ void FieldScriptPlaceActorOnWalkmesh(s32 nX, s32 nZ) {
     int i;
 
     pSprite = g_FieldActors[g_FieldCurActorIndex].pSpriteData;
-    for (i = 0; i < g_FieldWalkmesh.triCount - 1; i++) {
+    for (i = 0; i < g_FieldWalkmesh.walkmeshCountPlusOne - 1; i++) {
         g_FieldScriptVMCurActor->walkmeshTriIds[i] = FieldWalkmeshFindTriangle(nX, nZ, i, &points[i], &normals[i]);
     }
     g_FieldScriptVMCurActor->curWalkmeshTriMaterial = FieldActorGetWalkmeshTriMaterial(g_FieldScriptVMCurActor);
@@ -647,7 +647,7 @@ void FieldScriptVMHandlerUpdatePlayerControl(void) {
         }
         nInputFree = -(nTextBoxIndex == FIELD_TEXTBOX_COUNT);
         if (nInputFree == -1 && g_FieldControl.isPlayerControlLocked == 0) {
-            if ((g_FieldP1ButtonsPressed >> 12) != 0) {
+            if ((g_FieldP1ButtonsHeld >> 12) != 0) {
                 FieldUpdateRandomEncounter();
             }
             g_FieldPlayerInputEnabled = 1;
@@ -662,7 +662,7 @@ void FieldScriptVMHandlerUpdatePlayerControl(void) {
             }
             if (g_FieldJumpStandStillFrames > FIELD_JUMP_STAND_STILL_FRAMES_MAX) {
                 g_FieldJumpStandStillFrames = FIELD_JUMP_STAND_STILL_FRAMES_MAX;
-                if ((g_FieldP1ButtonsPressed & 0x80)
+                if ((g_FieldP1ButtonsHeld & 0x80)
                     && !(g_FieldScriptVMCurActor->scriptFlags.flags & 0x1800)
                     && g_FieldRequestCode == FIELD_REQUEST_CODE_NONE) {
                     goto jump;
@@ -671,7 +671,7 @@ void FieldScriptVMHandlerUpdatePlayerControl(void) {
             if (g_FieldJumpButtonActionMode != 0) {
                 goto action;
             }
-            if (!(g_FieldP1ButtonsReleased & 0x80)
+            if (!(g_FieldP1ButtonsNewlyPressed & 0x80)
                 || (g_FieldScriptVMCurActor->scriptFlags.flags & 0x1800)
                 || (g_FieldScriptVMCurActor->curWalkmeshTriMaterial & 0x400000)
                 || g_FieldRequestCode != FIELD_REQUEST_CODE_NONE) {
@@ -684,7 +684,7 @@ void FieldScriptVMHandlerUpdatePlayerControl(void) {
             }
             goto buttons;
         action:
-            if ((g_FieldP1ButtonsReleased & 0x80) && g_FieldState.jumpButtonCooldownTimer == 0
+            if ((g_FieldP1ButtonsNewlyPressed & 0x80) && g_FieldState.jumpButtonCooldownTimer == 0
                 && g_FieldRequestCode == FIELD_REQUEST_CODE_NONE
                 && !FieldActorTestMaterialScriptMask(g_FieldScriptVMCurActor)) {
                 pActor = g_FieldScriptVMCurActor;
@@ -698,9 +698,9 @@ void FieldScriptVMHandlerUpdatePlayerControl(void) {
             }
         buttons:
             if (g_FieldAlternatePadAngles == 0) {
-                nAngle = g_FieldPadFacingAngles[(g_FieldP1ButtonsPressed >> 12) ^ 0xF];
+                nAngle = g_FieldPadFacingAngles[(g_FieldP1ButtonsHeld >> 12) ^ 0xF];
             } else {
-                nAngle = g_FieldAlternatePadFacingAngles[(g_FieldP1ButtonsPressed >> 12) ^ 0xF];
+                nAngle = g_FieldAlternatePadFacingAngles[(g_FieldP1ButtonsHeld >> 12) ^ 0xF];
             }
             if (!(nAngle & 0x8000)) {
                 s32 nCameraAngle = g_CamInterpolation.targetAngleY;
@@ -781,12 +781,12 @@ void FieldScriptVMHandlerReloadSceneMapData(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
 }
 
-extern s32 g_FieldPartyActorIndices[];
+extern s32 g_FieldPartyGearActorIndices[];
 int FieldGetPartySlotByActorIndex(int actorIndex) {
     int i;
 
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
-        if (g_FieldPartyActorIndices[i] == actorIndex) {
+        if (g_FieldPartyGearActorIndices[i] == actorIndex) {
             return i;
         }
     }
@@ -916,7 +916,7 @@ void FieldScriptReadPartyMemberPosition(s32 partyIndex, s32* pMapData, s32* pX, 
 
 extern int GameCharacterGetGearID(int characterId);
 extern void FieldScriptVMHandlerSetActorModelFromSpriteIndex0(void);
-extern s32 g_FieldPartyActorIndices[3];
+extern s32 g_FieldPartyGearActorIndices[3];
 
 void FieldScriptVMHandlerSetUpPartyGearActor(void) {
     int partyIndex;
@@ -932,7 +932,7 @@ void FieldScriptVMHandlerSetUpPartyGearActor(void) {
     if (partyIndex >= MAX_PARTY_MEMBERS) {
         partyIndex = MAX_PARTY_MEMBERS - 1;
     }
-    g_FieldPartyActorIndices[partyIndex] = g_FieldCurActorIndex;
+    g_FieldPartyGearActorIndices[partyIndex] = g_FieldCurActorIndex;
     nFlag = 1;
     if (g_GamePartyMembers[partyIndex] != CHARACTER_ID_NONE &&
         GameCharacterGetGearID(g_GamePartyMembers[partyIndex]) != CHARACTER_ID_NONE) {
@@ -1031,7 +1031,7 @@ void FieldScriptVMHandlerSetActorModelFromPartyMember(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
-extern s32 g_FieldPartyActorIndices[];
+extern s32 g_FieldPartyGearActorIndices[];
 extern u8 g_FieldCharacterSpriteIndices[];
 extern s32 FieldScriptPlaceActorAtEntrance(s32 nInstructionOffset);
 
@@ -1071,8 +1071,8 @@ void FieldScriptVMHandlerSetActorModelFromPartySlot(void) {
             g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x300;
             if (g_pGameState->gearRide[partyId] != 0) {
                 pOldSprite = g_FieldActors[g_FieldCurActorIndex].pSpriteData;
-                g_FieldActors[g_FieldCurActorIndex].pSpriteData = g_FieldActors[g_FieldPartyActorIndices[partyId]].pSpriteData;
-                g_FieldActors[g_FieldPartyActorIndices[partyId]].pSpriteData = pOldSprite;
+                g_FieldActors[g_FieldCurActorIndex].pSpriteData = g_FieldActors[g_FieldPartyGearActorIndices[partyId]].pSpriteData;
+                g_FieldActors[g_FieldPartyGearActorIndices[partyId]].pSpriteData = pOldSprite;
                 g_FieldScriptVMCurActor->scriptFlags.flags |= 0x200;
                 g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x500;
             }

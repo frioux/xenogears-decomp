@@ -68,7 +68,7 @@ typedef struct {
     /* 0x4 */ BattleScreenShatter *pTable;
 } BattleShatterTask; // Size: 0x8
 
-// What SpriteData.field_0x6C points at: first the sprite's timer entry, then at
+// What SpriteData.pAnimTask points at: first the sprite's timer entry, then at
 // 0x1C the entry the per-frame draw pass hangs its callback on.
 typedef struct {
     /* 0x00 */ u8 timerEntry[0x1C];
@@ -95,7 +95,7 @@ extern void BattleDrawShatter(BattleShatterTask *pTask);
 extern u_long *g_GfxCurOT;
 extern void SpriteDrawModelPartsInBaseMatrix(void *pTask);
 extern long ratan2(long y, long x);
-extern void func_8002DDE4(void *pImg, s32 arg1, s32 arg2, s32 arg3);
+extern void ModelLoadImageList(void *pImg, s32 arg1, s32 arg2, s32 arg3);
 extern s32 WorkListsAddTasks(s32 allocSize, s32 pData, void *pFn1, void *pFn2, void *pFn3);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern void BattleInitScreenShatter(s32 pWork);
@@ -107,7 +107,7 @@ extern s16 SpriteComputeAngleFromPoints(DVECTOR from, DVECTOR to);
 extern s32 SpriteScaleValue(void *pSprite, s32 value);
 extern void func_801FC4C4(void *pArg0, void *pArg1, void *pBase, s32 arg3, s32 arg4, s32 arg5, s32 arg6, s32 arg7);
 extern void SpriteSetDirection(BattleSpriteState *pActor, s16 direction);
-extern void func_800223B0(SpriteData* pSpriteData, s32 animId);
+extern void SpriteSetFacing(SpriteData* pSpriteData, s32 animId);
 extern void SpriteSetSVec(SVECTOR *pVector, s16 x, s16 y, s16 z);
 extern void func_801FC53C(void *pArg, s32 arg1, s32 arg2, s32 arg3, s32 arg4, s32 arg5, s32 arg6);
 void BattleScriptUploadTextures(s32 unused, u8 *pArgs) {
@@ -118,12 +118,12 @@ void BattleScriptUploadTextures(s32 unused, u8 *pArgs) {
     pad[0] = 0;
     pad[1] = 0;
     pad[2] = 0;
-    func_8002DDE4(pData, 0, 0, 0);
+    ModelLoadImageList(pData, 0, 0, 0);
 }
 void BattleSetSpriteModelPartsDraw(SpriteData *pSprite) {
     BattleSpriteTask *pTask;
 
-    pTask = pSprite->field_0x6C;
+    pTask = pSprite->pAnimTask;
     WorkListSetTaskCallback(&pTask->drawEntry, SpriteDrawModelPartsInBaseMatrix);
 }
 void BattleScriptOffsetFrameCluts(BattleSpriteState *pActor, u8 *pArgs) {
@@ -170,7 +170,7 @@ void BattleActorFaceTarget(BattleSpriteState *pActor) {
     target.vy = pActor->targetPosition.z;
     angle = SpriteComputeAngleFromPoints(target, from);
     SpriteSetDirection(pActor, angle);
-    func_800223B0(pActor, angle);
+    SpriteSetFacing(pActor, angle);
 }
 
 void BattleSteerActorStepTowardTarget(BattleSpriteState *pSprite, u8 *pArgs) {
@@ -299,7 +299,7 @@ void BattleScriptAddHalfwords3(u16 *pOut, s8 *pArgs) {
 void BattleActorCopyLinkedStep(SpriteData *pSprite) {
     SpriteData *pSrc;
 
-    pSrc = pSprite->field_0x70;
+    pSrc = pSprite->pLinkedSprite;
     pSprite->step.x = pSrc->step.x;
     pSprite->step.y = pSrc->step.y;
     pSprite->step.z = pSrc->step.z;

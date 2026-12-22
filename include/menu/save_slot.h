@@ -30,8 +30,8 @@ typedef struct {
     /* 0x30 */ u32 unk30;
     /* 0x34 */ u16 fuel;
     /* 0x36 */ u16 unk36;
-    // GameGear.unk99, which no matched code writes or reads.
-    /* 0x38 */ u8 unk38;
+    // GameGear.defensePenaltyPercent.
+    /* 0x38 */ u8 defensePenaltyPercent;
     /* 0x39 */ u8 attackPower;
     /* 0x3A */ u8 baseWeightClass;
     /* 0x3B */ u8 unk3B;
@@ -64,7 +64,7 @@ typedef struct {
 typedef struct {
     // Save header: the per-party-slot summary MenuBuildSaveData fills in (the record
     // src/menu/main/misc3.c declares as MenuSaveSlotHeader).
-    /* 0x0000 */ u32 spuChannelMask; // g_SpuChannelMask, see MenuApplySaveSlot
+    /* 0x0000 */ u32 spuChannelMask; // g_PlayTimeVBlanks, see MenuApplySaveSlot
     /* 0x0004 */ u16 hp[MAX_PARTY_MEMBERS];
     /* 0x000A */ u16 maxHp[MAX_PARTY_MEMBERS];
     /* 0x0010 */ u8 mp[MAX_PARTY_MEMBERS];

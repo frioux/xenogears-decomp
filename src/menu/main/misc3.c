@@ -6,7 +6,7 @@
 
 // The arrays pCardData indexes as card * MENU_CARD_RECORD_COUNT + record hold 16 records
 // per card, so a flat record index divides by it to get the card it is on.
-// MenuLoadWindow2Text's second text id when there is no second text to load.
+// MenuConfirmationWindow's second text id when there is no second text to load.
 // MenuFindFreeChunkIndex's index argument when the caller has none and wants a free one.
 #define MENU_CHUNK_INDEX_NONE 0xFF
 // The frame budget MenuWaitWindowInputOrCardChange spends waiting for a memory card status byte to change.
@@ -16,7 +16,7 @@ extern u8 g_MenuCardChunkInUse[][0x10];
 extern u8* g_MenuCardChunkData;
 extern u16 g_BattleWordTable[0x10];
 extern u16 g_MenuBattleWordTableShadow[0x10];
-extern int g_SpuChannelMask;
+extern int g_PlayTimeVBlanks;
 extern s32 g_MenuCardSlotOrder[];
 extern int MenuSaveSlotReadGameState(u32*, void*);
 extern int MenuCreateWindow2Strings(u_char);
@@ -24,7 +24,7 @@ extern u_char MenuWaitWindowInputOrCardChange(u_char);
 extern int MenuFreeWindow2Strings(void);
 extern int MenuEnumerateCardSaveFiles(u_char);
 extern void MenuRenderFrame(void);
-extern u_char MenuLoadWindow2Text(u_char, u_char, u_char);
+extern u_char MenuConfirmationWindow(u_char, u_char, u_char);
 extern void SystemDecodeGlyphCodesN(u16* pInput, u8* pOutput, int count);
 extern s32 g_MenuCardSlotTotals[];
 
@@ -797,7 +797,7 @@ u_char MenuWaitWindowInputOrCardChange(u_char waitForChoice) {
     g_Menu->pCardData->cardPollMode = 0;
     return result;
 }
-u_char MenuLoadWindow2Text(u_char textId, u_char secondTextId, u_char waitForChoice) {
+u_char MenuConfirmationWindow(u_char textId, u_char secondTextId, u_char waitForChoice) {
     u_char result;
 
     MenuCreateWindow2Strings(textId);
@@ -835,7 +835,7 @@ typedef struct {
     /* 0x7B9 */ u8 unk7B9[3];
 } MenuCardProgressBar; // Size: 0x7BC
 
-extern s32 func_8002675C(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, u16 x, u16 y, u16 scale);
+extern s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, u16 x, u16 y, u16 scale);
 extern void SoundPlaySoundEffectOnFreePair(s32 arg0);
 
 // pCardProgressBar is a void*, so every access reloads and re-casts it: retail reloads it
@@ -855,9 +855,9 @@ void MenuSetCardProgressBarState(u_char mode) {
         bzero(g_Menu->pCardProgressBar, sizeof(MenuCardProgressBar));
         SetPolyF4(&((MenuCardProgressBar*)g_Menu->pCardProgressBar)->quads[g_Menu->renderContext]);
         setRGB0(&((MenuCardProgressBar*)g_Menu->pCardProgressBar)->quads[g_Menu->renderContext], 0xA0, 0xA0, 0);
-        func_8002675C(g_Menu->resources, 0x160, ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->captionGlyphs[0],
+        MenuResourceBuildScaledPolys(g_Menu->resources, 0x160, ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->captionGlyphs[0],
                       g_Menu->renderContext, 0xA0, 0x64, 0x1000);
-        func_8002675C(g_Menu->resources, 0x161, ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->blinkingGlyphs[0],
+        MenuResourceBuildScaledPolys(g_Menu->resources, 0x161, ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->blinkingGlyphs[0],
                       g_Menu->renderContext, 0xA0, 0x64, 0x1000);
         ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->renderContext = *(u_char*)&g_Menu->renderContext;
         g_Menu->pManager->cardProgressBarState = 1;
@@ -910,7 +910,7 @@ void MenuApplySaveSlot(u32* pSrc) {
     int i;
 
     MenuSaveSlotReadGameState(pSrc, g_Menu->pDressingRoom);
-    g_SpuChannelMask = *pSrc;
+    g_PlayTimeVBlanks = *pSrc;
     for (i = 0; i < 0x10; i++) {
         g_BattleWordTable[i] = g_MenuBattleWordTableShadow[i];
     }
@@ -957,7 +957,7 @@ u_char MenuLoadGameFromCard(void) {
                 g_Menu->pManager->savePreviewBuilt = 0;
                 g_Menu->cardSlotState = 1;
                 g_Menu->pManager->savePreviewBuilt = 0;
-                MenuLoadWindow2Text(0x62, MENU_WINDOW_TEXT_NONE, 0);
+                MenuConfirmationWindow(0x62, MENU_WINDOW_TEXT_NONE, 0);
                 result = 0;
                 break;
             }
@@ -975,7 +975,7 @@ u_char MenuLoadGameFromCard(void) {
                 card = 1;
             }
             strcat(path, g_Menu->pCardData->records[g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]]].ids);
-            if (MenuLoadWindow2Text(0x65, MENU_WINDOW_TEXT_NONE, 1) == 0) {
+            if (MenuConfirmationWindow(0x65, MENU_WINDOW_TEXT_NONE, 1) == 0) {
                 g_Menu->pCardData->previousSelectedSlot = MENU_SLOT_NONE;
             } else {
                 MenuCreateWindow2Strings(0x3B);
@@ -1040,9 +1040,9 @@ u_char MenuLoadGameFromCard(void) {
                     g_Menu->soundEffectsEnabled = 1;
                     MenuPlaySoundEffect(0x34);
                     g_Menu->soundEffectsEnabled = 0;
-                    MenuLoadWindow2Text(0x5C, MENU_WINDOW_TEXT_NONE, 0);
+                    MenuConfirmationWindow(0x5C, MENU_WINDOW_TEXT_NONE, 0);
                 } else {
-                    MenuLoadWindow2Text(0x3E, MENU_WINDOW_TEXT_NONE, 0);
+                    MenuConfirmationWindow(0x3E, MENU_WINDOW_TEXT_NONE, 0);
                     g_Menu->pCardData->cardPollMode = 2;
                 }
                 MenuSetCardProgressBarState(0);
@@ -1088,7 +1088,7 @@ u_char MenuWaitForCardStatusChange(u_char card) {
     }
     MenuFreeWindow2Strings();
     if (changed == 0) {
-        result = MenuLoadWindow2Text(0x2F, MENU_WINDOW_TEXT_NONE, 1);
+        result = MenuConfirmationWindow(0x2F, MENU_WINDOW_TEXT_NONE, 1);
     }
     return result;
 }
@@ -1208,7 +1208,7 @@ void MenuBuildSaveData(MenuSaveSlotHeader* pSlot, s32 unused, u8 index) {
             pSlot->characterIds[i] = 0xFF;
         }
     }
-    pSlot->spuChannelMask = g_SpuChannelMask;
+    pSlot->spuChannelMask = g_PlayTimeVBlanks;
     pSlot->unk1F = 0;
     pSlot->index = index;
     pStrings = g_GameState.strings;
@@ -1284,7 +1284,7 @@ u_char MenuSaveGameToCard(u_char saveOnceArg) {
             slot = MenuFindFirstValidSlot(2);
             g_Menu->pCardData->selectedSlot = slot;
             if (slot == MENU_SLOT_NONE) {
-                MenuLoadWindow2Text(0xAC, MENU_WINDOW_TEXT_NONE, 0);
+                MenuConfirmationWindow(0xAC, MENU_WINDOW_TEXT_NONE, 0);
                 break;
             }
         }
@@ -1309,7 +1309,7 @@ u_char MenuSaveGameToCard(u_char saveOnceArg) {
                 MenuCreateWindow2Strings(0x26);
                 if (format((char*)&prefix) != 0) {
                     MenuFreeWindow2Strings();
-                    MenuLoadWindow2Text(0x5C, MENU_WINDOW_TEXT_NONE, 0);
+                    MenuConfirmationWindow(0x5C, MENU_WINDOW_TEXT_NONE, 0);
                 } else {
                     ok = 0;
                     MenuFreeWindow2Strings();
@@ -1320,7 +1320,7 @@ u_char MenuSaveGameToCard(u_char saveOnceArg) {
                 recordIndex = g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot];
                 if (g_Menu->pCardData->slotRecordIndexes[recordIndex] != MENU_SLOT_NONE) {
                     if (g_Menu->pCardData->slotHasGameSave[recordIndex] != 0) {
-                        if (MenuLoadWindow2Text(0x38, MENU_WINDOW_TEXT_NONE, 1)) {
+                        if (MenuConfirmationWindow(0x38, MENU_WINDOW_TEXT_NONE, 1)) {
                             strcpy(path, (char*)&prefix);
                             strcat(path, (char*)g_Menu->pCardData->records[g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]]].ids);
                             erase(path);
@@ -1330,11 +1330,11 @@ u_char MenuSaveGameToCard(u_char saveOnceArg) {
                             g_Menu->pCardData->previousSelectedSlot = MENU_SLOT_NONE;
                         }
                     } else {
-                        MenuLoadWindow2Text(0xC4, MENU_WINDOW_TEXT_NONE, 0);
+                        MenuConfirmationWindow(0xC4, MENU_WINDOW_TEXT_NONE, 0);
                         g_Menu->pCursors->shouldUpdatePosition[0] = 1;
                         break;
                     }
-                } else if (MenuLoadWindow2Text(0x5F, MENU_WINDOW_TEXT_NONE, 1) == 0) {
+                } else if (MenuConfirmationWindow(0x5F, MENU_WINDOW_TEXT_NONE, 1) == 0) {
                     ok = 0;
                     g_Menu->pCardData->previousSelectedSlot = MENU_SLOT_NONE;
                 }
@@ -1488,9 +1488,9 @@ u_char MenuSaveGameToCard(u_char saveOnceArg) {
                 g_Menu->soundEffectsEnabled = 1;
                 MenuPlaySoundEffect(0x34);
                 g_Menu->soundEffectsEnabled = 0;
-                MenuLoadWindow2Text(0x5C, MENU_WINDOW_TEXT_NONE, 0);
+                MenuConfirmationWindow(0x5C, MENU_WINDOW_TEXT_NONE, 0);
             } else {
-                MenuLoadWindow2Text(0x35, MENU_WINDOW_TEXT_NONE, 0);
+                MenuConfirmationWindow(0x35, MENU_WINDOW_TEXT_NONE, 0);
             }
             MenuSetCardProgressBarState(0);
             g_Menu->pCardData->cardPollMode = 2;
@@ -1574,7 +1574,7 @@ u_char MenuCopyCardSaveFile(void) {
             if (slot == MENU_SLOT_NONE) {
                 g_Menu->pCursors->shouldRender[0] = 0;
                 g_Menu->pManager->savePreviewBuilt = 0;
-                MenuLoadWindow2Text(0x62, MENU_WINDOW_TEXT_NONE, 0);
+                MenuConfirmationWindow(0x62, MENU_WINDOW_TEXT_NONE, 0);
                 break;
             }
         }
@@ -1594,7 +1594,7 @@ u_char MenuCopyCardSaveFile(void) {
                 createTextId = 0xBE;
                 dupTextId = 0xC1;
             }
-            if (MenuLoadWindow2Text(textId, MENU_WINDOW_TEXT_NONE, 1) == 0) {
+            if (MenuConfirmationWindow(textId, MENU_WINDOW_TEXT_NONE, 1) == 0) {
                 ok = 0;
                 g_Menu->pCardData->previousSelectedSlot = MENU_SLOT_NONE;
             }
@@ -1614,7 +1614,7 @@ u_char MenuCopyCardSaveFile(void) {
                     if (g_MenuCardSlotTotals[otherCard] >= MENU_CARD_SLOT_COUNT) {
                         g_MenuCardSlotTotals[otherCard] = 0;
                         g_Menu->pManager->shouldRenderCursors = 0;
-                        MenuLoadWindow2Text(0xAC, MENU_WINDOW_TEXT_NONE, 0);
+                        MenuConfirmationWindow(0xAC, MENU_WINDOW_TEXT_NONE, 0);
                         ok = 0;
                         repeat = 0;
                     }
@@ -1636,7 +1636,7 @@ u_char MenuCopyCardSaveFile(void) {
                         MenuCreateWindow2Strings(0x26);
                         if (format((char*)&otherPrefix) != 0) {
                             MenuFreeWindow2Strings();
-                            MenuLoadWindow2Text(0x5C, MENU_WINDOW_TEXT_NONE, 0);
+                            MenuConfirmationWindow(0x5C, MENU_WINDOW_TEXT_NONE, 0);
                         } else {
                             MenuFreeWindow2Strings();
                             ok = 0;
@@ -1655,7 +1655,7 @@ u_char MenuCopyCardSaveFile(void) {
                             }
                     }
                     if (i == MENU_SLOT_NONE) {
-                        MenuLoadWindow2Text(dupTextId, MENU_WINDOW_TEXT_NONE, 0);
+                        MenuConfirmationWindow(dupTextId, MENU_WINDOW_TEXT_NONE, 0);
                         ok = 0;
                     }
                 }
@@ -1839,13 +1839,13 @@ u_char MenuCopyCardSaveFile(void) {
                     g_Menu->soundEffectsEnabled = 1;
                     MenuPlaySoundEffect(0x34);
                     g_Menu->soundEffectsEnabled = 0;
-                    MenuLoadWindow2Text(0x5C, MENU_WINDOW_TEXT_NONE, 0);
+                    MenuConfirmationWindow(0x5C, MENU_WINDOW_TEXT_NONE, 0);
                 } else {
                     textId = 0xAC;
                     if (!chunkMissing) {
                         textId = 0x44;
                     }
-                    MenuLoadWindow2Text(textId, MENU_WINDOW_TEXT_NONE, 0);
+                    MenuConfirmationWindow(textId, MENU_WINDOW_TEXT_NONE, 0);
                 }
                 MenuSetCardProgressBarState(0);
                 g_Menu->pCardData->cardPollMode = 2;
