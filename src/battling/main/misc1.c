@@ -1,6 +1,7 @@
 #include "common.h"
 #include "psyq/libgpu.h"
 #include "system/controller.h"
+#include "psyq/inline_c.h"
 
 // The tutorial message window: the SystemString the tutorial text is pushed into,
 // then the byte BattleInitTutorialMessage seeds at +0x68. 0x90 bytes; the
@@ -1454,12 +1455,172 @@ void BattleComposeCameraMatrix(BattleActorView* p, MATRIX* pIn, MATRIX* pOut) {
     pOut->t[2] = mtx.t[2];
 }
 
-/* PARKED, not attempted: 304 instructions, and splat marks the object "Handwritten
-   function". The tail fuses the GTE rotation and translation matrix loads
-   (lw $t4/$t5/$t6 interleaved with ctc2 $0-$7 off g_BattleNodeTree+0xC) in a shape no
-   macro in include/psyq/inline_c.h emits - gte_SetRotMatrix/gte_SetTransMatrix
-   load through $8-$12 with a different interleave. The rest is a controller
-   state machine (ControllerMergeStates, g_C1ButtonState/g_C2ButtonStateReleased,
-   BattleFreeRenderScene, the Sprintf'd debug overlay) around a 0xC8 frame.
-*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc1", func_80072858);
+// The result screen's strings, in the overlay's shared rodata.
+extern char D_8006FBC8[]; // "WINNER"
+extern char D_8006FBD0[]; // "LEVEL"
+extern char D_8006FBD8[]; // "MATCHES"
+extern char D_8006FBE0[]; // "TIME"
+extern char D_8006FBE8[];
+extern char D_8006FBEC[];
+// The rotation RotMatrix is given for the character on the result screen; its vy
+// is g_BattleRenderAngleY.
+extern SVECTOR D_80092630[];
+extern s32 g_BattleRoundNumber;
+extern u8 g_BattleTextPadIndex;
+extern MATRIX g_BattleScaleMatrix;
+
+// A 0xC-byte record of the table the result screen's name comes from, one per
+// actor type.
+typedef struct {
+    /* 0x0 */ char* pName;
+    /* 0x4 */ s32 unk4;
+    /* 0x8 */ s32 unk8;
+} BattleResultRecord; // Size: 0xC
+
+extern BattleResultRecord g_BattleResultRecords[];
+
+// The model block a node's payload points at; only the colour is written here.
+typedef struct {
+    /* 0x00 */ u8 unk0[0x10];
+    /* 0x10 */ s16 color[3];
+} BattleRenderModel; // Size: unknown
+
+typedef struct {
+    /* 0x00 */ s32 state;
+    /* 0x04 */ BattleRenderModel* pModel;
+    /* 0x08 */ u8 unk8[0x4];
+    /* 0x0C */ MATRIX localMatrix;
+    /* 0x2C */ SVECTOR sourcePos;
+    /* 0x34 */ VECTOR position;
+    /* 0x44 */ SVECTOR rotation;
+} BattleRenderNode; // Size: unknown
+
+// The fields of the actor record the result screen reads.
+typedef struct BattleRenderActor {
+    /* 0x000 */ u8 unk0[0x5C];
+    /* 0x05C */ BattleRenderNode* pPart;
+    /* 0x060 */ BattleRenderNode* pObject;
+    /* 0x064 */ u8 unk64[0x74];
+    /* 0x0D8 */ struct BattleRenderActor* pOpponent;
+    /* 0x0DC */ u8 unkDC[0x16];
+    /* 0x0F2 */ s16 unkF2;
+    /* 0x0F4 */ u8 unkF4[0x815];
+    /* 0x909 */ u8 typeId;
+} BattleRenderActor; // Size: unknown
+
+typedef struct {
+    /* 0x000 */ u8 unk0[0x284];
+    /* 0x284 */ void* pDisplayWork;
+} BattleRenderScene; // Size: unknown
+
+extern s32 Sprintf(char*, char*, ...);
+extern void BattleSetTextCursor(s32 x, s32 y);
+extern void BattleDrawTextLeft(char* pText);
+extern char* BattleGetDifficultyText(void);
+extern void BattleDrawElapsedTime(void);
+extern void BattleDrawTextPrims(u8* pOt);
+extern void BattleClearOrderingTable(void* pWork);
+extern void BattleAttachActorPrims(void* pWork);
+extern void BattleActorInitModelState(BattleRenderActor* p, u8 unk4C);
+extern void BattleUpdateNodeTree(void* pNode);
+extern void BattleQueueNodePrims(void* pNode);
+
+// The frame of screen mode 6: the winner's model turning under the pad, with the
+// match statistics that pad 0x1 toggles and Circle leaves.
+void func_80072858(BattleRenderScene* pScene) {
+    // retail's frame keeps a matrix-sized slot either side of mtx
+    MATRIX unused;
+    MATRIX mtx;
+    MATRIX unused2;
+    char text[0x40];
+    BattleRenderActor* pActor;
+    BattleRenderNode* pNode;
+    BattleRenderModel* pModel;
+    SVECTOR* pRot;
+    u8 y;
+
+    pActor = g_BattleRenderActor;
+    ControllerMergeStates();
+    if (pActor->typeId != 7) {
+        if (g_C1ButtonState & CTRL_BTN_RIGHT) {
+            g_BattleRenderAngleYStep--;
+        }
+        if (g_C1ButtonState & CTRL_BTN_LEFT) {
+            g_BattleRenderAngleYStep++;
+        }
+    }
+    if (g_BattleRenderAngleYStep < -0x80) {
+        g_BattleRenderAngleYStep = -0x80;
+    }
+    if (g_BattleRenderAngleYStep > 0x80) {
+        g_BattleRenderAngleYStep = 0x80;
+    }
+    if (g_BattleTextPadIndex == 1) {
+        if (g_C2ButtonStateReleased & CTRL_BTN_CIRCLE) {
+            BattleFreeRenderScene();
+            return;
+        }
+        if (g_C2ButtonStateReleased & CTRL_BTN_L2) {
+            g_BattleRenderToggleCount++;
+        }
+    } else {
+        if (g_C1ButtonStateReleased & CTRL_BTN_CIRCLE) {
+            BattleFreeRenderScene();
+            return;
+        }
+        if (g_C1ButtonStateReleased & CTRL_BTN_L2) {
+            g_BattleRenderToggleCount++;
+        }
+    }
+    if (g_BattleRenderToggleCount & 1) {
+        y = 0x86;
+        if (g_BattleMode == 2 || g_BattleMode == 3) {
+            y = 0x9A;
+        }
+        BattleSetTextScale(0x1C0);
+        BattleSetTextCursor(0x18, y);
+        BattleDrawTextLeft(D_8006FBC8);
+        if (g_BattleMode != 2 && g_BattleMode != 3) {
+            BattleDrawTextLeft(D_8006FBD0);
+        }
+        BattleDrawTextLeft(D_8006FBD8);
+        BattleDrawTextLeft(D_8006FBE0);
+        BattleSetTextCursor(0xA8, y);
+        BattleDrawTextLeft(g_BattleResultRecords[pActor->typeId].pName);
+        if (g_BattleMode != 2 && g_BattleMode != 3) {
+            Sprintf(text, D_8006FBE8, BattleGetDifficultyText());
+            BattleDrawTextLeft(text);
+        }
+        Sprintf(text, D_8006FBEC, pActor->unkF2, g_BattleRoundNumber,
+                g_BattleResultRecords[pActor->pOpponent->typeId].pName);
+        BattleDrawTextLeft(text);
+        BattleDrawElapsedTime();
+    }
+    BattleDrawTextPrims(g_BattleRootOrderingTable);
+    pRot = D_80092630;
+    pRot->vx = g_BattleRenderAngleX;
+    g_BattleRenderAngleY += g_BattleRenderAngleYStep;
+    D_80092630[0].vz = 0;
+    RotMatrix(pRot, &mtx);
+    MulMatrix2(&g_BattleScaleMatrix, &mtx);
+    mtx.t[0] = 0;
+    mtx.t[1] = g_BattleRenderOffsetY;
+    mtx.t[2] = g_BattleRenderOffsetZ;
+    BattleClearOrderingTable(pScene->pDisplayWork);
+    BattleActorInitModelState(pActor, 0);
+    pActor->pPart->position.vx = pActor->pPart->position.vy = pActor->pPart->position.vz = 0;
+    pActor->pPart->rotation.vy = 0;
+    pModel = pActor->pPart->pModel;
+    pModel->color[0] = pModel->color[1] = pModel->color[2] = g_BattleRenderModelColor;
+    pActor->pObject->localMatrix = mtx;
+    BattleUpdateNodeTree(pActor->pPart);
+    BattleAttachActorPrims(pScene->pDisplayWork);
+    BattleClearOrderingTable(((BattleRenderScene*)g_BattleLightGroup)->pDisplayWork);
+    BattleComposeCameraMatrix((BattleActorView*)pActor->pPart, &mtx, &((BattleRenderNode*)g_BattleNodeTree)->localMatrix);
+    BattleUpdateNodeTree(g_BattleNodeTree);
+    pNode = g_BattleNodeTree;
+    gte_SetRotMatrixRows_gpr(&pNode->localMatrix);
+    gte_SetTransMatrix_gpr(&pNode->localMatrix);
+    BattleQueueNodePrims(pNode);
+    BattleAttachActorPrims(((BattleRenderScene*)g_BattleLightGroup)->pDisplayWork);
+}
