@@ -522,31 +522,6 @@ void LibGearFreeModelMesh(ModelMesh* pMesh, s32 shouldFreeLightData) {
     }
 }
 
-// Model::pTrails entry (0x70 stride). LibGearTrail in libgear/main.h has the
-// same layout under its own field names. This view follows two points of a joint,
-// drives the quad swept between them and keeps their recent projected positions.
-typedef struct {
-    /* 0x00 */ s16 jointIndex; // joint whose transform projects the two sources; negative = free
-    /* 0x02 */ u8 is3D; // non-zero: the sources are projected in 3D and pass through the GTE
-    /* 0x03 */ u8 isSemiTrans; // handed to LibGearAllocTrailQuad
-    /* 0x04 */ LibGearTrailPool* pQuadPool; // buffer the vertex is allocated from
-    /* 0x08 */ LibGearTrailQuad* pQuad; // the quad this entry drives; 0 = none allocated yet
-    /* 0x0C */ SVECTOR sourceA;
-    /* 0x14 */ SVECTOR sourceB;
-    /* 0x1C */ u16 screenA[16]; // projected coordinates, two 0x10 byte slots of 4 quads
-    /* 0x3C */ u16 screenB[16];
-    /* 0x5C */ s16 slot; // the quad the next projection writes; counts down and wraps at 8
-    /* 0x5E */ s16 age; // frames drawn; 0 after the wrap retires the entry
-    /* 0x60 */ s16 numFrames; // age the entry is driven to before the vertex is recycled
-    /* 0x62 */ u16 lifetime; // copied into the vertex below
-    /* 0x64 */ u16 red;
-    /* 0x66 */ u16 green;
-    /* 0x68 */ u16 blue;
-    /* 0x6A */ u16 redDelta;
-    /* 0x6C */ u16 greenDelta;
-    /* 0x6E */ u16 blueDelta;
-} LibGearTrailSlot; // Size: 0x70
-
 extern s32 LibGearUpdateTextureAnimation(LibGearTextureAnimation* pTexture, s32 frameStep);
 extern void LibGearUpdateAndDrawCloth(LibGearCloth* pCloth, SVECTOR* pSway, MATRIX* pViewMatrix, u_long* pOt, s32 packetIndex, s32 scale, s16 ground);
 
@@ -557,7 +532,7 @@ void LibGearRenderModelWithEffects(Model* pModel, MATRIX* pViewMatrix, MATRIX* p
     ModelMesh* pMesh;
     LibGearCloth* pCloth;
     LibGearTextureAnimation* pTexture;
-    LibGearTrailSlot* pTrail;
+    LibGearTrail* pTrail;
     LibGearClothSphere* pSphere;
     u8* pPointA;
     u8* pPointB;
@@ -780,7 +755,7 @@ void LibGearRenderModelWithEffects(Model* pModel, MATRIX* pViewMatrix, MATRIX* p
         LibGearUpdateTextureAnimation(pTexture, frameStep);
     }
 
-    pTrail = (LibGearTrailSlot*)pModel->pTrails;
+    pTrail = pModel->pTrails;
     for (i = 0; i < pModel->numTrails; i++) {
         if (pTrail->jointIndex >= 0) {
             pTrail->slot = (pTrail->slot - 1) & 7;
@@ -2264,7 +2239,7 @@ void LibGearRenderTrailQuads(LibGearTrailPool* pQuadPool, MATRIX* pViewMatrix, s
     }
 }
 
-s32 LibGearInitializeTrail(LibGearTrail* pEntry, u32 pQuadPool, u16 jointIndex, u8 is3D, s16 numFrames, u16 lifetime, u8 red, u8 green, u8 blue, u8 endRed, u8 endGreen, u8 endBlue, u16 sourceAX, u16 sourceAY, u16 sourceAZ, u16 sourceBX, u16 sourceBY, u16 sourceBZ, u16 isSemiTrans) {
+s32 LibGearInitializeTrail(LibGearTrail* pEntry, LibGearTrailPool* pQuadPool, u16 jointIndex, u8 is3D, s16 numFrames, u16 lifetime, u8 red, u8 green, u8 blue, u8 endRed, u8 endGreen, u8 endBlue, u16 sourceAX, u16 sourceAY, u16 sourceAZ, u16 sourceBX, u16 sourceBY, u16 sourceBZ, u16 isSemiTrans) {
     s16 duration;
 
     if (pEntry != NULL) {

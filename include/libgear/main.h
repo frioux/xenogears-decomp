@@ -229,16 +229,16 @@ typedef struct {
     /* 0x0  */ s16 jointIndex; // joint whose matrix projects the two sources; negative = free
     /* 0x2  */ u8 is3D; // non-zero: the sources are projected in 3D and pass through the GTE
     /* 0x3  */ u8 isSemiTrans; // handed to LibGearAllocTrailQuad
-    /* 0x4  */ u32 pQuadPool; // the LibGearTrailPool the quad below is allocated from
-    /* 0x8  */ u32 pQuad; // the LibGearTrailQuad this entry drives; 0 = none allocated yet
+    /* 0x4  */ LibGearTrailPool* pQuadPool; // where the quad below is allocated from
+    /* 0x8  */ LibGearTrailQuad* pQuad; // the quad this entry drives; NULL = none allocated yet
     /* 0xC  */ SVECTOR sourceA; // the two points the joint's matrix projects
     /* 0x14 */ SVECTOR sourceB;
     /* 0x1C */ u16 screenA[16]; // projected x/y, two 0x10-byte slots of four SXY quads
     /* 0x3C */ u16 screenB[16];
     /* 0x5C */ s16 slot; // the quad the next projection writes; counts down and wraps at 8
     /* 0x5E */ s16 age; // frames drawn; 0 after the wrap retires the entry
-    /* 0x60 */ s16 numFrames;
-    /* 0x62 */ s16 lifetime;
+    /* 0x60 */ s16 numFrames; // age the entry is driven to before it takes another quad
+    /* 0x62 */ s16 lifetime; // copied into the quad
     /* 0x64 */ s16 red;
     /* 0x66 */ s16 green;
     /* 0x68 */ s16 blue;
