@@ -231,7 +231,7 @@ void FieldScriptStartCameraMovement(void) {
     VECTOR normalized;
     s16 duration;
     s32 speed;
-    s32 offsetX;
+    s32 distance;
     u8 movementType;
 
     movementType = SCRIPT_READ_U8_REL(1) & FIELD_CAMERA_MOVEMENT_TYPE_MASK;
@@ -272,7 +272,7 @@ void FieldScriptStartCameraMovement(void) {
         direction.vy = CONV_TO_GTE(pFrom->vy - g_CamAtMovementTo.vy);
         direction.vz = CONV_TO_GTE(pFrom->vz - g_CamAtMovementTo.vz);
         VectorNormal(&direction, &normalized);
-        offsetX = FieldGetVec3Magnitude(
+        distance = FieldGetVec3Magnitude(
             CONV_TO_GTE(pFrom->vx - g_CamAtMovementTo.vx),
             CONV_TO_GTE(pFrom->vy - g_CamAtMovementTo.vy),
             CONV_TO_GTE(pFrom->vz - g_CamAtMovementTo.vz));
@@ -285,7 +285,7 @@ void FieldScriptStartCameraMovement(void) {
         g_CamAtMovementDelta.vx = -(normalized.vx * speed) << 4;
         g_CamAtMovementDelta.vy = -(normalized.vy * speed) << 4;
         g_CamAtMovementDelta.vz = -(deltaVz * speed) << 4;
-        g_CamAtMovementDuration = offsetX / speed;
+        g_CamAtMovementDuration = distance / speed;
         if (SCRIPT_READ_U8_REL(1) & FIELD_CAMERA_MOVEMENT_SNAP_BIT) {
             g_CameraAt.vx = pFrom->vx;
             g_CameraAt.vy = pFrom->vy;
@@ -301,7 +301,7 @@ void FieldScriptStartCameraMovement(void) {
         direction.vy = CONV_TO_GTE(pFrom->vy - g_CamEyeMovementTo.vy);
         direction.vz = CONV_TO_GTE(pFrom->vz - g_CamEyeMovementTo.vz);
         VectorNormal(&direction, &normalized);
-        offsetX = FieldGetVec3Magnitude(
+        distance = FieldGetVec3Magnitude(
             CONV_TO_GTE(pFrom->vx - g_CamEyeMovementTo.vx),
             CONV_TO_GTE(pFrom->vy - g_CamEyeMovementTo.vy),
             CONV_TO_GTE(pFrom->vz - g_CamEyeMovementTo.vz));
@@ -314,7 +314,7 @@ void FieldScriptStartCameraMovement(void) {
         g_CamEyeMovementDelta.vx = -(normalized.vx * speed) << 4;
         g_CamEyeMovementDelta.vy = -(normalized.vy * speed) << 4;
         g_CamEyeMovementDelta.vz = -(deltaVz * speed) << 4;
-        g_CamEyeMovementDuration = offsetX / speed;
+        g_CamEyeMovementDuration = distance / speed;
         if (SCRIPT_READ_U8_REL(1) & FIELD_CAMERA_MOVEMENT_SNAP_BIT) {
             g_CameraEye.vx = pFrom->vx;
             g_CameraEye.vy = pFrom->vy;
@@ -477,10 +477,10 @@ void FieldScriptWriteCameraMovementDestAnglesAndDistance(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 7;
 }
 
-void FieldRotateVectorAroundPointY(VECTOR* pTarget, VECTOR* pParameter, s32 angle) {
+void FieldRotateVectorAroundPointY(VECTOR* pPoint, VECTOR* pCenter, s32 angle) {
     MATRIX matrix;
-    VECTOR difference;
-    VECTOR vecResult;
+    VECTOR offset;
+    VECTOR rotated;
     SVECTOR rot;
 
     rot.vx = 0;
@@ -488,100 +488,100 @@ void FieldRotateVectorAroundPointY(VECTOR* pTarget, VECTOR* pParameter, s32 angl
     rot.vz = 0;
     PushMatrix();
     RotMatrix(&rot, &matrix);
-    difference.vx = pParameter->vx - pTarget->vx;
-    difference.vy = pParameter->vy - pTarget->vy;
-    difference.vz = pParameter->vz - pTarget->vz;
-    ApplyMatrixLV(&matrix, &difference, &vecResult);
-    pTarget->vx = vecResult.vx + pParameter->vx;
-    pTarget->vz = vecResult.vz + pParameter->vz;
+    offset.vx = pCenter->vx - pPoint->vx;
+    offset.vy = pCenter->vy - pPoint->vy;
+    offset.vz = pCenter->vz - pPoint->vz;
+    ApplyMatrixLV(&matrix, &offset, &rotated);
+    pPoint->vx = rotated.vx + pCenter->vx;
+    pPoint->vz = rotated.vz + pCenter->vz;
     PopMatrix();
 }
 
 void FieldScriptWriteRotatedCirclePointFromArgs(void) {
-    VECTOR parameter;
-    VECTOR vecResult;
-    s32 angle;
-    s32 temp;
-    s32 factor;
-    s32 yAngle;
+    VECTOR center;
+    VECTOR point;
+    s32 pitchAngle;
+    s32 pitch;
+    s32 radius;
+    s32 yaw;
 
-    parameter.vx = CONV_FROM_GTE(FieldScriptArgument1(1, SCRIPT_READ_U8_REL(0xD)));
-    parameter.vz = CONV_FROM_GTE(FieldScriptArgument2(3, SCRIPT_READ_U8_REL(0xD)));
-    parameter.vy = CONV_FROM_GTE(FieldScriptArgument3(5, SCRIPT_READ_U8_REL(0xD)));
-    yAngle = FieldScriptArgument4(7, SCRIPT_READ_U8_REL(0xD));
-    temp = FieldScriptArgument5(9, SCRIPT_READ_U8_REL(0xD));
-    factor = FieldScriptArgument6(0xB, SCRIPT_READ_U8_REL(0xD));
+    center.vx = CONV_FROM_GTE(FieldScriptArgument1(1, SCRIPT_READ_U8_REL(0xD)));
+    center.vz = CONV_FROM_GTE(FieldScriptArgument2(3, SCRIPT_READ_U8_REL(0xD)));
+    center.vy = CONV_FROM_GTE(FieldScriptArgument3(5, SCRIPT_READ_U8_REL(0xD)));
+    yaw = FieldScriptArgument4(7, SCRIPT_READ_U8_REL(0xD));
+    pitch = FieldScriptArgument5(9, SCRIPT_READ_U8_REL(0xD));
+    radius = FieldScriptArgument6(0xB, SCRIPT_READ_U8_REL(0xD));
 
     // 0xC00 = 270 degrees
-    angle = ((temp * 0xB60) >> 8) + 0xC00;
+    pitchAngle = ((pitch * 0xB60) >> 8) + 0xC00;
 
     // (number << 5) >> 0x10 is division by 0x800 = 180 degrees
-    vecResult.vy = ((-((rsin(angle) * factor) << 5) >> 0x10) * g_FieldScriptedCamera.circleScale * 0x10) + parameter.vy;
-    vecResult.vz = ((((rcos(angle) * factor) << 5) >> 0x10) * g_FieldScriptedCamera.circleScale * 0x10) + parameter.vz;
-    vecResult.vx = parameter.vx;
+    point.vy = ((-((rsin(pitchAngle) * radius) << 5) >> 0x10) * g_FieldScriptedCamera.circleScale * 0x10) + center.vy;
+    point.vz = ((((rcos(pitchAngle) * radius) << 5) >> 0x10) * g_FieldScriptedCamera.circleScale * 0x10) + center.vz;
+    point.vx = center.vx;
 
-    FieldRotateVectorAroundPointY(&vecResult, &parameter, yAngle);
+    FieldRotateVectorAroundPointY(&point, &center, yaw);
 
-    FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG_ALIGNED(7), vecResult.vx >> 0x10);
-    FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG_ALIGNED(8), vecResult.vz >> 0x10);
-    FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG_ALIGNED(9), vecResult.vy >> 0x10);
+    FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG_ALIGNED(7), point.vx >> 0x10);
+    FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG_ALIGNED(8), point.vz >> 0x10);
+    FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG_ALIGNED(9), point.vy >> 0x10);
 
     g_FieldScriptMaxInstructionCount += 1;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 20;
 }
 
 void FieldScriptWriteRotatedCirclePointFromMovement(void) {
-    VECTOR parameter;
-    VECTOR vecResult;
-    s32 angle;
-    s32 temp_s1;
-    s32 factor;
-    s32 yAngle;
-    u8 parameterType;
+    VECTOR center;
+    VECTOR point;
+    s32 pitchAngle;
+    s32 pitch;
+    s32 radius;
+    s32 yaw;
+    u8 centerType;
 
-    parameterType = SCRIPT_READ_U8_REL(1);
-    switch (parameterType) {
+    centerType = SCRIPT_READ_U8_REL(1);
+    switch (centerType) {
     case FIELD_CAMERA_PARAM_AT_FROM:
-        parameter.vx = g_CamAtMovementFrom.vx;
-        parameter.vy = g_CamAtMovementFrom.vy;
-        parameter.vz = g_CamAtMovementFrom.vz;
+        center.vx = g_CamAtMovementFrom.vx;
+        center.vy = g_CamAtMovementFrom.vy;
+        center.vz = g_CamAtMovementFrom.vz;
         break;
     case FIELD_CAMERA_PARAM_AT_TO:
-        parameter.vx = g_CamAtMovementTo.vx;
-        parameter.vy = g_CamAtMovementTo.vy;
-        parameter.vz = g_CamAtMovementTo.vz;
+        center.vx = g_CamAtMovementTo.vx;
+        center.vy = g_CamAtMovementTo.vy;
+        center.vz = g_CamAtMovementTo.vz;
         break;
     case FIELD_CAMERA_PARAM_EYE_FROM:
-        parameter.vx = g_CamEyeMovementFrom.vx;
-        parameter.vy = g_CamEyeMovementFrom.vy;
-        parameter.vz = g_CamEyeMovementFrom.vz;
+        center.vx = g_CamEyeMovementFrom.vx;
+        center.vy = g_CamEyeMovementFrom.vy;
+        center.vz = g_CamEyeMovementFrom.vz;
         break;
     case FIELD_CAMERA_PARAM_EYE_TO:
-        parameter.vx = g_CamEyeMovementTo.vx;
-        parameter.vy = g_CamEyeMovementTo.vy;
-        parameter.vz = g_CamEyeMovementTo.vz;
+        center.vx = g_CamEyeMovementTo.vx;
+        center.vy = g_CamEyeMovementTo.vy;
+        center.vz = g_CamEyeMovementTo.vz;
         break;
     }
     
-    yAngle = FieldScriptArgument1(2, SCRIPT_READ_U8_REL(8));
-    temp_s1 = FieldScriptArgument2(4, SCRIPT_READ_U8_REL(8));
-    factor = FieldScriptArgument3(6, SCRIPT_READ_U8_REL(8));
+    yaw = FieldScriptArgument1(2, SCRIPT_READ_U8_REL(8));
+    pitch = FieldScriptArgument2(4, SCRIPT_READ_U8_REL(8));
+    radius = FieldScriptArgument3(6, SCRIPT_READ_U8_REL(8));
     
     // 0xC00 = 270 degrees
-    angle = ((temp_s1 * 0xB60) >> 8) + 0xC00;
+    pitchAngle = ((pitch * 0xB60) >> 8) + 0xC00;
 
     // (number << 5) >> 0x10 is division by 0x800 = 180 degrees
-    vecResult.vy = ((-((rsin(angle) * factor) << 5) >> 0x10) * g_FieldScriptedCamera.circleScale * 0x10) + parameter.vy;
-    vecResult.vz = ((((rcos(angle) * factor) << 5) >> 0x10) * g_FieldScriptedCamera.circleScale * 0x10) + parameter.vz;
-    vecResult.vx = parameter.vx;
+    point.vy = ((-((rsin(pitchAngle) * radius) << 5) >> 0x10) * g_FieldScriptedCamera.circleScale * 0x10) + center.vy;
+    point.vz = ((((rcos(pitchAngle) * radius) << 5) >> 0x10) * g_FieldScriptedCamera.circleScale * 0x10) + center.vz;
+    point.vx = center.vx;
 
-    // Rotate difference between parameter value and the result vector by Y angle,
-    // then we add it to parameter and set our result vector to it
-    FieldRotateVectorAroundPointY(&vecResult, &parameter, yAngle);
+    // Rotate difference between center value and the result vector by Y pitchAngle,
+    // then we add it to center and set our result vector to it
+    FieldRotateVectorAroundPointY(&point, &center, yaw);
     
-    FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(5), vecResult.vx >> 0x10);
-    FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(6), vecResult.vz >> 0x10);
-    FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(7), vecResult.vy >> 0x10);
+    FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(5), point.vx >> 0x10);
+    FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(6), point.vz >> 0x10);
+    FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(7), point.vy >> 0x10);
     
     g_FieldScriptMaxInstructionCount += 1;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 15;
