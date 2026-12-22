@@ -32,8 +32,6 @@
 // The at/eye step distance an interpolation mode starts with
 #define FIELD_CAMERA_STEP_DISTANCE_DEFAULT 12
 
-
-
 void FieldScriptWaitForCameraMovement(void) {
     int targetFlags;
     int camMovementFlags;
@@ -120,8 +118,6 @@ void FieldScriptUpdateCameraMode(void) {
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
-
-
 
 void FieldScriptSetCameraInterpolationStep(void) {
     g_CamInterpolation.atStepDistance = FieldScriptVMGetArgument(1);
@@ -357,18 +353,6 @@ void FieldScriptStartCameraMovement(void) {
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 4;
 }
-
-
-
-
-
-
-
-
-
-
-
-
 
 // Write the current interpolated value
 void FieldScriptWriteCurCameraTarget(void) {

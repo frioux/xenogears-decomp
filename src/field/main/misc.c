@@ -466,16 +466,6 @@ void FieldScriptSetPlayerActor(void) {
 }
 
 
-// 79.83%: gcc folds the symbol into both accesses (`lui/lhu` then `lui at/sh`),
-// the original materialises &g_FieldWalkAbortCount once in $v1 and uses 0($v1) twice. A
-// local pointer to the global (`p->value++`, also `+= 1`, `volatile` variants)
-// is folded back to the same immediate form. Also 19.92% with a cast pointer
-// (`u16* p = (u16*)&g_FieldWalkAbortCount; (*p)++;`): gcc still folds and allocates worse.
-// The `lui+addiu` form appears where the C uses the symbol's address as a VALUE
-// (cf. FieldClearParticleBankDirections's `$a2 = &g_FieldDefaultParticleBanks`), and a deref of
-// `&sym` never survives fold, so a pointer local is not enough.
-// preset screen: 2.7.2 79.83%, cdk 79.83%, 2.6.0 79.83% - no compiler
-// fixes it.
 void FieldScriptVMHandlerAbortWalk(void) {
     g_FieldWalkAbortCount++;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 1;
@@ -617,26 +607,13 @@ void FieldScriptWritePartySpriteFrame(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 7;
 }
 
-// Zeroes the .z (and .x) of every direction in the script's current bank.
-// The .z store keeps an INDEX-FIRST sum added to a base held as a value: the
-// typed `directions[i].z` spellings commute that sum and fold the 0x30 field
-// offset into `%hi` instead of retail's `%lo` + `sh 0x32`, and measure 38.77%,
-// 80.68% (pointer to the bank) and 82.27% (pointer to the array) against
-// retail's 88 bytes. Retail's own .x store two instructions later is the folded
-// `%hi/%lo(base + 0x30)` form, so the asymmetry is retail's and the .z store
-// stays an integer-offset cast.
-// Both pointer locals live inside the loop: hoisted, the address load comes
-// before `i = 0` and the block is 8 bytes longer.
+// Zeroes the .x and .z of every direction in the script's current bank
 void FieldClearParticleBankDirections(void) {
     int i;
 
     for (i = 0; i < NUM_PARTICLE_BANKS; i++) {
-        int bankIndex = g_FieldParticleScript.bankIndex;
-        ParticleBank* pBanks = g_FieldDefaultParticleBanks;
-
-        *(s16*)((bankIndex * sizeof(ParticleBank) + i * sizeof(ParticleBankAngleOffset)) + (mem_addr)pBanks
-                + offsetof(ParticleBank, directions[0].z)) = 0;
-        g_FieldDefaultParticleBanks[bankIndex].directions[i].x = 0;
+        g_FieldDefaultParticleBanks[g_FieldParticleScript.bankIndex].directions[i].x =
+            g_FieldDefaultParticleBanks[g_FieldParticleScript.bankIndex].directions[i].z = 0;
     }
 }
 
@@ -732,17 +709,6 @@ void func_800888A4(void) {
     pCurActor->scriptInstructionPointer += 5;
 }
 
-
-
-
-
-
-
-
-
-
-
-
 void func_800889BC(void) {
     SpriteData* pSpriteData;
     u16 type;
@@ -769,20 +735,6 @@ void func_800889BC(void) {
     pCurActor->scriptInstructionPointer += 9;
     ((ActorClutBitsView*)pCurActor)->clutRectCount = 2;
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 // Start of particle handlers
 extern s32 g_FieldParticleTargetActor;
@@ -1491,8 +1443,6 @@ void FieldScriptHandleDistortion(void) {
     g_FieldScriptVMStopFlag = 1;
 }
 
-
-
 void FieldScriptSetRotationVector(void) {
     g_FieldRotationVector.vx = FieldScriptArgument1(1, SCRIPT_READ_U8_REL(7));
     g_FieldRotationVector.vz = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(7));
@@ -1598,21 +1548,6 @@ void func_8008B5D4(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 extern void* g_PartyDataBuffers[];
 extern void* g_FieldPartyModelLoadBuffer;
 extern s32 g_FieldPartyModelLoadState;
@@ -1713,8 +1648,6 @@ void func_8008B978(int characterId) {
     }
 }
 
-
-
 extern void FieldPartyLoadMemberSkin(int characterId, int partyIndex);
 
 void FieldScriptAddPartyMember(void) {
@@ -1743,14 +1676,6 @@ void FieldScriptAddPartyMember(void) {
     }
 }
 
-// 94.32%: structure and every store match; only the second SCRIPT_READ_U8_REL(1)
-// expansion is ordered differently (the original loads both globals before the
-// `lhu 0xCC` and the party index before the `addu`; gcc reorders ours the other
-// way and picks $v0/$v1 the opposite way round).
-// preset screen: 2.7.2 94.89%, cdk 84.77%, 2.6.0 94.89%, all with the call below
-// fixed - no compiler fixes it. As parked the body does not compile:
-// FieldPartyLoadMemberSkin() is declared with two params, and passing
-// SCRIPT_READ_U8_REL(1) and partyIndex gives the numbers above.
 void FieldScriptAddPartyMemberShort(void) {
     int partyIndex;
     u8 characterId;
@@ -1834,8 +1759,6 @@ void FieldPartyShiftSlotDown(int partyIndex) {
     g_GamePartyMemberSkins[partyIndex + 1] = ACTOR_ID_INVALID;
     D_8005A448[partyIndex] = ACTOR_ID_INVALID;
 }
-
-
 
 extern FieldActor* g_FieldScriptVMCurFieldActor;
 extern void* g_PartyDataBuffers[];
@@ -2043,13 +1966,6 @@ void FieldScriptRemovePartyMemberSlot(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
 }
 
-
-
-
-
-
-
-
 void FieldScriptFreeActorFile(void) {
     if (g_FieldScriptVMCurActor->flags12C_0xD) {
         HeapFree(g_FieldScriptVMCurActor->pScriptArgs);
@@ -2218,8 +2134,6 @@ typedef struct {
     /* 0x4 */ s16 vz;
 } FieldRotationVector; // Size: 0x6
 
-
-
 void FieldScriptSetRotationVectorPair(void) {
     g_FieldRotationVectorPair[0].x = FieldScriptVMGetInstructionArgument(1);
     g_FieldRotationVectorPair[0].z = FieldScriptVMGetInstructionArgument(3);
@@ -2297,55 +2211,18 @@ int FieldActorsWithinDistance(int dstActorId, int srcActorId) {
     return -(distance >= FIELD_ACTOR_DISTANCE_THRESHOLD);
 }
 
-// Each of these reads g_FieldActors itself rather than taking the array: retail
-// re-reads that base once per copied field, and the one read serves both operands. The field selector is a byte offset because the
-// typed spellings let gcc hoist the `index * sizeof(FieldActor)` multiplies:
-// position.x/y/z as `((SpriteData*)pSpriteData)->position.x` is 93.47%/500,
-// transformMatrix.t[n] typed is 78.56%/492, all seven typed 80.43%/524,
-// against 100.00%/496. The sprite cursor has to be a `u8*` local (99.44% if
-// CopyActorFieldS32 gets the same treatment). The selector is a parameter, so
-// no field type can name it: both stay byte-offset cursors.
-static inline void CopySpriteFieldS32(int dstId, int srcId, u32 byteOffset) {
-    FieldActor* actors = g_FieldActors;
-    u8* dst = (u8*)actors[dstId].pSpriteData;
-    u8* src = (u8*)actors[srcId].pSpriteData;
-
-    *(s32*)(dst + byteOffset) = *(s32*)(src + byteOffset);
-}
-
-// Retail copies this field with `lhu`/`sh`, so it reads unsigned even though
-// SpriteData::groundY is declared s16.
-static inline void CopySpriteField0x84(int dstId, int srcId) {
-    FieldActor* actors = g_FieldActors;
-    SpriteData* dst = actors[dstId].pSpriteData;
-    SpriteData* src = actors[srcId].pSpriteData;
-
-    *(u16*)&dst->groundY = *(u16*)&src->groundY;
-}
-
-// Same runtime-offset cursor as CopySpriteFieldS32 (the offset names a word of
-// the 0xA4-byte FieldActor).
-static inline void CopyActorFieldS32(int dstId, int srcId, u32 byteOffset) {
-    FieldActor* actors = g_FieldActors;
-    *(s32*)((u8*)&actors[dstId] + byteOffset) = *(s32*)((u8*)&actors[srcId] + byteOffset);
-}
-
 void FieldActorCopyPlacement(int dstActorId, int srcActorId) {
-    FieldActor* actors = g_FieldActors;
     ActorData* dstActor;
     ActorData* srcActor;
     int i;
 
-    srcActor = actors[srcActorId].pActorData;
-    dstActor = actors[dstActorId].pActorData;
+    srcActor = g_FieldActors[srcActorId].pActorData;
+    dstActor = g_FieldActors[dstActorId].pActorData;
 
     for (i = 0; i < 4; i++) {
         dstActor->walkmeshTriIds[i] = srcActor->walkmeshTriIds[i];
     }
-    {
-      s16 walkmeshId = srcActor->walkmeshId;
-      dstActor->walkmeshId = walkmeshId;
-    }
+    dstActor->walkmeshId = srcActor->walkmeshId;
     dstActor->curTriNormal.vx = srcActor->curTriNormal.vx;
     dstActor->curTriNormal.vy = srcActor->curTriNormal.vy;
     dstActor->curTriNormal.vz = srcActor->curTriNormal.vz;
@@ -2356,14 +2233,18 @@ void FieldActorCopyPlacement(int dstActorId, int srcActorId) {
     dstActor->curYPos = srcActor->curYPos;
     dstActor->curWalkmeshTriMaterial = srcActor->curWalkmeshTriMaterial;
 
-    CopySpriteField0x84(dstActorId, srcActorId);
-    CopySpriteFieldS32(dstActorId, srcActorId, offsetof(SpriteData, position.x));
-    CopySpriteFieldS32(dstActorId, srcActorId, offsetof(SpriteData, position.y));
-    CopySpriteFieldS32(dstActorId, srcActorId, offsetof(SpriteData, position.z));
+    ((SpriteData*)g_FieldActors[dstActorId].pSpriteData)->groundY =
+        ((SpriteData*)g_FieldActors[srcActorId].pSpriteData)->groundY;
+    ((SpriteData*)g_FieldActors[dstActorId].pSpriteData)->position.x =
+        ((SpriteData*)g_FieldActors[srcActorId].pSpriteData)->position.x;
+    ((SpriteData*)g_FieldActors[dstActorId].pSpriteData)->position.y =
+        ((SpriteData*)g_FieldActors[srcActorId].pSpriteData)->position.y;
+    ((SpriteData*)g_FieldActors[dstActorId].pSpriteData)->position.z =
+        ((SpriteData*)g_FieldActors[srcActorId].pSpriteData)->position.z;
 
-    CopyActorFieldS32(dstActorId, srcActorId, offsetof(FieldActor, transformMatrix.t[0]));
-    CopyActorFieldS32(dstActorId, srcActorId, offsetof(FieldActor, transformMatrix.t[1]));
-    CopyActorFieldS32(dstActorId, srcActorId, offsetof(FieldActor, transformMatrix.t[2]));
+    g_FieldActors[dstActorId].transformMatrix.t[0] = g_FieldActors[srcActorId].transformMatrix.t[0];
+    g_FieldActors[dstActorId].transformMatrix.t[1] = g_FieldActors[srcActorId].transformMatrix.t[1];
+    g_FieldActors[dstActorId].transformMatrix.t[2] = g_FieldActors[srcActorId].transformMatrix.t[2];
 }
 
 
@@ -3149,12 +3030,6 @@ void FieldLoadCharacterWdsBank(void) {
         g_FieldScriptVMStopFlag = stopValue;
     }
 }
-
-
-
-
-
-
 
 void FieldScriptStartCameraShake(void) {
     int x = FieldScriptVMGetArgument(1);

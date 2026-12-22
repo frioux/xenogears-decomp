@@ -11,11 +11,7 @@
 
 extern s32 g_FieldEntryRoutineFinished; // Is current actor a 2D actor (0) maybe?
 extern s32 g_FieldCurActorIndex;
-// An array (or struct) member: the script-pointer store may change it, so retail keeps the two
-// stores in source order.
-extern s32 g_FieldSpriteUpdateIndex;
-extern s32 D_800B2364;
-extern s32 D_800B2368;
+extern s32 g_FieldSpriteUpdateIndex[MAX_PARTY_MEMBERS];
 extern u16 g_FieldCameraRelativeAngleLUT[];
 extern u16 g_FieldFacingAngleLUT[];
 extern s16 g_FieldCameraDirectionDelta[];
@@ -154,8 +150,6 @@ int func_80099AC0(int arg0) {
     return -1;
 }
 #endif
-
-
 
 void FieldScriptVMWriteCurCharacterID(void) {
     FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(1), g_FieldScriptVMCurActor->characterId);
@@ -658,9 +652,9 @@ void FieldScriptVMResetPartyMovement(void) {
 
     g_FieldPlayerWalkForced = 0;
     g_FieldPartyMoveInProgress = 0;
-    D_800B2368 = 0;
-    D_800B2364 = 0;
-    g_FieldSpriteUpdateIndex = 0;
+    g_FieldSpriteUpdateIndex[2] = 0;
+    g_FieldSpriteUpdateIndex[1] = 0;
+    g_FieldSpriteUpdateIndex[0] = 0;
     g_FieldPartyMoveStepRan = 0;
 
     for (i = 0; i < 32; i++) {
@@ -700,9 +694,9 @@ void FieldScriptVMMovePartyToLeader(void) {
 void FieldScriptVMResetActorHistory(void) {
     int i;
 
-    D_800B2368 = 0;
-    D_800B2364 = 0;
-    g_FieldSpriteUpdateIndex = 0;
+    g_FieldSpriteUpdateIndex[2] = 0;
+    g_FieldSpriteUpdateIndex[1] = 0;
+    g_FieldSpriteUpdateIndex[0] = 0;
     g_FieldPartyMoveStepRan = 0;
 
     for (i = 0; i < 32; i++) {

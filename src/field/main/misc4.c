@@ -450,9 +450,6 @@ foundSlot:
     }
 }
 
-
-
-
 extern s32 g_FieldInitialWdsBankIndex;
 extern s32 g_FieldSuppressStateChange;
 extern s16 g_GameWdsEntryReleased;
@@ -887,20 +884,6 @@ void func_800799D4(void) {
     g_FieldPendingRequestCount = 0;
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 // Quad rendering
 // --------------------
 void FieldClampPolyFT4UVs(POLY_FT4* poly, short u0, short v0, short u1, short v1, short u2, short v2, short u3, short v3) {
@@ -1241,9 +1224,6 @@ void FieldGetTrianglePlaneHeight(SVECTOR* pA, SVECTOR* pB, SVECTOR* pC, SVECTOR*
         pOut->vy = pA->vy + (-(pNormal->vx * (pOut->vx - pA->vx)) - pNormal->vz * (pOut->vz - pA->vz)) / pNormal->vy;
     }
 }
-
-
-
 
 // Returns the index of the walkmesh triangle containing (x, z), writing the point on it to pOut
 int func_8007B1C4(int x, int z, int nWalkmesh, SVECTOR* pOut, VECTOR* pNormal) {
@@ -1742,18 +1722,6 @@ int func_8007BEF4(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
     return -1;
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
 int FieldSetRangeByDelta(int* pCur, int* pNext, int n) {
     int value = *pCur;
 
@@ -1916,23 +1884,6 @@ int func_8007C694(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
     }
     return -1;
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 extern int g_FieldScratchpadOffset;
 
@@ -2241,23 +2192,7 @@ s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s1
     return -1;
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
 /* Best: 87.09% / 1092 bytes / 273 insns = retail's exact size and insn count. */
-
-
-
 
 /* Best attempt: 86.66%, 1092 bytes = retail's EXACT size, and every block is in
    retail's order: the three NCLIP tests, the eight-arm switch (each arm's
@@ -2370,7 +2305,4 @@ int FieldGetDominantComponent(int x, int y, int z) {
     }
     return 0;
 }
-
-
-
 

@@ -456,20 +456,6 @@ void func_800ABA98(void) {
     }
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 extern SpriteList3 g_FieldScreenStripSprites;
 
 void FieldInitScreenStripSprites(void) {
@@ -753,20 +739,6 @@ void func_800AC99C(void) {
         }
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 void FieldLoadFontTIMAndClearRect(void) {
     RECT rect;

@@ -74,8 +74,6 @@ void FieldScriptVMHandlerSetFogColor(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 0x11;
 }
 
-
-
 void FieldScriptVMHandlerSetScrollLimits(void) {
     g_Scene.scrollLimits[0] = FieldScriptVMGetInstructionArgumentS16(1);
     g_Scene.scrollLimits[1] = FieldScriptVMGetInstructionArgumentS16(3);
@@ -1578,8 +1576,6 @@ void FieldProjectActorOriginToScreen(int* pScreenX, int* pScreenY) {
     *pScreenY = ((short*)&sxy)[1];
     *pScreenX = ((short*)&sxy)[0];
 }
-
-
 
 extern s32 g_FieldSkipCounter;
 

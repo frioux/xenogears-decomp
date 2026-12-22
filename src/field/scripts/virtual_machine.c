@@ -281,13 +281,9 @@ int FieldScriptVMRun(int maxInstructionCount) {
 
 }
 
-// Two spellings are load-bearing for this match (100.00%, retail's exact 636 bytes / 159 insns):
-// 1. the loop pointer is a `volatile FieldActor*` - retail loads pActorData (0x4C) twice, a dead
-//    temp for the flags guard and a fresh one in the join block, and every non-volatile spelling
-//    lets gcc 2's extended-basic-block cse merge the two (628 bytes, 2 insns short).
-// 2. the "no free script slot" arm reads g_FieldScriptVMCurActor into its own local (pArmActor)
-//    instead of reusing pActor: one variable used on two disjoint paths is one global allocno,
-//    and reusing it kept pActorData in $a1 where retail has it in $a0.
+// Gives every actor a turn: its lowest-priority-number script slot runs until it yields.
+// volatile: retail loads pActorData again after the exit check, and gcc merges the two loads of a
+// plain pointer.
 extern s32 g_FieldMode;
 extern s32 g_FieldActiveActorCount;
 extern s32 g_FieldPlayerInputEnabled;
@@ -376,9 +372,6 @@ void FieldScriptRunActorRoutines(void) {
         ;
     }
 }
-
-
-
 
 // Changes current actor to the top of the field actor array and runs a script routine on it
 extern FieldActor* g_FieldScriptVMCurFieldActor;
@@ -479,20 +472,6 @@ void func_800A24C4(void) {
         }
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 extern s32 g_GamePartySkinsInitialized;
 extern s32 g_FieldActiveActorCount;
@@ -657,21 +636,6 @@ void func_800A28D4(void) {
         }
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 void FieldScriptVMHandlerNop(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer++;

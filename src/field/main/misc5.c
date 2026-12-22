@@ -834,10 +834,6 @@ void FieldAddParticlePrims(void) {
 
 // Fills the 14 x 20 particle grid with 16x16 POLY_GT4 tiles in two copies (the
 // second at +0x38E0, the next frame's) and sets the four u_short attribute arrays.
-// The tpage store below has to go through nU1: that gives the u coordinate and the
-// tpage result one pseudo, which leaves the loop's block for global-alloc, so the
-// block-local pass keeps the u mask in $v0 as retail has it (stored straight into
-// pPoly both are block-local qties and mirror, 99.56%).
 void FieldInitializeParticlePrimitives(void) {
     FieldParticlePrimitiveSet* pPrims;
     POLY_GT4* pPoly;
@@ -900,9 +896,6 @@ void FieldInitializeParticlePrimitives(void) {
         }
     }
 }
-
-
-
 
 void FieldFreeParticlePrimitives(void) {
     HeapFree(g_FieldParticlePrimitives);
@@ -1764,9 +1757,6 @@ void FieldInitializeParticlePrimitive(ParticlePrimitive* pParticle, int nShape, 
 
     *pPolyNext = *pPoly;
 }
-
-
-
 
 extern int g_FieldScreenImageStored;
 extern u_long* g_FieldStoredImageBuffer;

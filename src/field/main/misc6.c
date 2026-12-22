@@ -871,8 +871,6 @@ extern s32 g_FieldPartyActorSlots[];
 // v0,v1,1` into the `beq nActorIndex,0xFF` delay slot instead of a `nop`.
 // position is 16.16 fixed point, so halves 1 and 5 are the integer vx and vz
 // that the script variables hold; no ActorData field names those halfwords.
-// The slot-table pointer local is load-bearing: reading g_FieldPartyActorSlots
-// inline instead is 95.63% at 620 bytes.
 int FieldScriptWritePartyMemberPosition(int partyMemberIndex) {
     s32* pActorSlots;
     s32 nActorIndex;
@@ -1014,8 +1012,6 @@ void func_800A0524(int dstActorIndex, int srcActorIndex) {
     ((SpriteData*)g_FieldActors[dstActorIndex].pSpriteData)->position.y = g_FieldActors[srcActorIndex].pActorData->position.vy;
     ((SpriteData*)g_FieldActors[dstActorIndex].pSpriteData)->position.z = g_FieldActors[srcActorIndex].pActorData->position.vz;
 }
-
-
 
 void FieldScriptVMHandlerSetActorModelFromPartyMember(void) {
     FieldActor* pFieldActor;

@@ -17,8 +17,6 @@ extern s32 g_FieldCurActorIndex;
 // starts at 0x240.
 const char g_StrFieldDebugVariableFormat[0x14] = "DEB=%xh %d \n";
 
-
-
 void FieldScriptVMHandlerStopVM(void) {
     g_FieldScriptVMStopFlag = 1;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
@@ -702,21 +700,6 @@ walk:
     }
     g_FieldScriptVMStopFlag = 1;
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 void FieldScriptVMHandlerWalkToPositionUnbounded(void) {
     g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0x17 = 0;

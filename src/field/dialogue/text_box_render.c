@@ -154,11 +154,6 @@ void FieldTextBoxInitialize(void) {
     }
 }
 
-
-
-
-
-
 // _pad[0x4A] is possibly a RECT?
 void FieldTextBoxSetRect(int index, int arg1, int arg2, int arg3, s32 arg4) {
     g_FieldTextBoxes[index]._pad[0x4A] = arg1;
@@ -355,19 +350,6 @@ void func_8007E1C0(u_long* pOt, int ctx, int index) {
     }
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
 extern u8 g_SystemBackdropColor;
 extern u8 D_800594D5;
 extern u8 D_800594D6;
@@ -454,33 +436,6 @@ void FieldTextBoxInitializePrimitives(int index) {
     g_FieldTextBoxLayouts[index].portraitPolys[0].tpage = GetTPage(1, 0, 0x2C0, 0x100);
     g_FieldTextBoxLayouts[index].portraitPolys[1] = g_FieldTextBoxLayouts[index].portraitPolys[0];
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 // Each portrait is a 0x40 x 0x40 tile of the portrait texture; g_FieldTextBoxPortraitUVs holds
 // the top left U and V of each of the four portraits.
@@ -725,26 +680,6 @@ s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s3
     return 0;
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 void FieldTextBoxFreeAll(void) {
     int i;
 
@@ -868,18 +803,6 @@ void func_8008004C(u_long* pOt, int ctx) {
 
     addPrim(pOt, (u_long*)&D_800B1DF4[g_FieldCurRenderContextIndex][0]);
 }
-
-
-
-
-
-
-
-
-
-
-
-
 
 void FieldTextBoxUpdate(void) {
     int i;

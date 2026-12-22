@@ -90,20 +90,6 @@ void FieldLoadUITextures(void) {
     HeapFree(g_GameUITextureFileBuffer);
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 void FieldWaitForSceneMapFileLoad(void) {
     ArchiveCdDataSync(0);
     while (ArchiveLoadStagedFileIfChanged((g_GameSceneMapNum & 0xFFF) * 2, 0) != 0) {
@@ -181,15 +167,6 @@ void func_80077884(void) {
     ArchiveStartStreamQueue(D_800B2394, 0, 0);
 }
 
-
-
-
-
-
-
-
-
-
 extern s32* D_801E8644;
 extern void* g_FieldActorModelPointers[];
 
@@ -223,14 +200,6 @@ void func_80077AB4(void) {
         HeapChangeCurrentUser(8, NULL);
     }
 }
-
-
-
-
-
-
-
-
 
 void FieldLoadAndCreateObjectModels(void) {
     func_80077884();

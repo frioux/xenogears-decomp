@@ -15,8 +15,6 @@
 
 extern void ArchiveCdDataSync(int mode);
 
-
-
 extern void func_80030A30(int index, FieldLight* pLight);
 extern void func_80030B14(MATRIX* pMatrix);
 
@@ -79,19 +77,6 @@ void func_8006FDEC(s16* pData) {
     SetTransMatrix(&g_Scene.worldToScreenMatrix);
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
 void FieldLZSSDecompress(void* _unused, void* pCompressed, void* pDecompressed) {
     LZSSDecompress(pCompressed, pDecompressed);
 }
@@ -107,8 +92,6 @@ void FieldLZSSDecompress(void* _unused, void* pCompressed, void* pDecompressed) 
 // index-first, as the original's is.
 extern void* g_FieldArchiveQueueBuffer;
 extern void* g_FieldDialogs;
-
-
 
 extern void WorkListsFreeAllEntries(void);
 extern void GfxFlushImageList(void);
@@ -561,9 +544,6 @@ void FieldResetState(void) {
     FieldInitScreenStripSprites();
 }
 
-
-
-
 extern s16 g_FieldPortraitSlots[3][3];
 extern s16 D_800B06A6[3][3];
 extern s32 g_FieldPortraitSlotCursor;
@@ -927,7 +907,4 @@ void FieldLoad(void) {
         }
     }
 }
-
-
-
 

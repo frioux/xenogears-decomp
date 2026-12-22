@@ -268,8 +268,6 @@ void FieldAllocActorData(int actorIndex) {
     }
 }
 
-
-
 // func_8008110C owns this unit's five debug strings in .rodata (EVENT CODE,
 // MOV CHECK0-3); converting it needs them defined here as const char[0xC].
 extern s32 D_800C3910;
@@ -1118,8 +1116,6 @@ tail:
     pActor->move.vz = 0;
 }
 
-
-
 int FieldClampAngleDelta(int angle, int limit) {
     if (angle < 0) {
         angle += 0x4000;
@@ -1728,8 +1724,6 @@ void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, Acto
     }
     FieldFreeScratchpad(sizeof(FieldSquareScratch));
 }
-
-
 
 extern s32 g_FieldActorUpdateComplete;
 
