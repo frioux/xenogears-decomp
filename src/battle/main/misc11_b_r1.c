@@ -30,9 +30,8 @@ extern BattleTargetOrder g_BattleTargetScan;
 extern u8 D_800C204C;
 extern u8 D_800C3202[];
 extern u8 *g_BattleGraphicsWork;
-extern volatile s32 g_BattlePrimStartIndex;
 
-extern s32 BattleAllocHeapBlock(s32, s32);
+extern void *BattleAllocHeapBlock(s32, s32);
 extern void BattleSetArchive20Entry3(void);
 extern void BattleReleaseEffectSlotIfChar4(u8);
 extern void BattleWaitForArchiveSync(void);
@@ -45,14 +44,13 @@ extern u8 g_BattleCommandCharIndex;
 extern u8 BattleFindTargetSlotInDirection(u8 arg0, u8 arg1);
 extern void func_80093B08(u8 arg0);
 extern u16 BattleSlotBitMask(u8 arg0);
-extern void BattleBeginAnimTask(u8 *pEntry);
+extern void BattleBeginAnimTask(s32 slotMask);
 extern void BattleApplySlotMaskToEffects(u16 arg0);
 extern void BattleAllocCharSlot(u8 arg0);
 extern void BattleResetSlotEffectWords(u8 arg0);
 extern void BattleFinishActorAnimationAndReleaseSlot(s32 index);
 extern void BattleReleaseCharSlot(u8 arg0);
 extern u8 g_BattleSlotConditions[];
-extern u8 g_BattleSlotReleasedFlags[];
 extern u8 g_BattleActorCharIds[];
 extern u8 g_FieldPlayerWalkmeshMaterial;
 extern u8 g_BattleCommandSlotMasks[];
@@ -97,7 +95,7 @@ extern void BattleEnsureTargetSlotInCandidateList(u8 arg0);
 extern void BattleInitPulseTrianglePrims(void);
 extern void BattleMarkSlotReleased(u8 arg0); 
 extern u8 BattleRunTwoSlotCommandMenu(u8 arg0);
-extern s32 BattleRunQueuedSlotCommands(u8 arg0);
+extern u8 BattleRunQueuedSlotCommands(u8 arg0);
 extern void BattleActivateSelectedCommand(u8 arg0);
 
 // 0x2F8-byte block of actor slots plus the slot menu state that follows them.

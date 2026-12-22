@@ -18,7 +18,6 @@ extern u8 g_BattleSpritePool[];
 extern u8 g_BattleBlockPool[];
 extern u16 g_BattleCurrentActorSlot;
 extern u16 g_BattleCommandActorMask;
-extern u8 g_BattleColorTintPending;
 extern BattleActor *g_BattleActors[];
 
 extern void BattleFreeBlockPool(u8 *);
@@ -29,12 +28,11 @@ extern s32 BattleFindFirstActorInMask(void);
 extern void BattleFreeImageEntry(void *);
 extern void BattleCopyColorTintToRenderData(void);
 extern void BattleSetCurrentSpriteAndTarget(s32, s32);
-extern void func_800A3640(void *, s32, s32, s16, s32, s16, s16, s32, s32, s32, s32, s16, s16, s16, s16, s32, s32, s32, s32);
+extern void func_800A3640(void *, s32, u16, u32, s32, s16, s16, s16, s16, s16, s16, s16, s16, u32, u32, s16, s16, s16, s32);
 
 extern u8 *g_BattleImageList;
-extern u16 g_BattleImageLoaded;
-extern u_long *g_BattleImageData;
-extern RECT g_BattleImageRect;
+// The stage image the tint is applied to. Its unused byte at +0x11 is the "tint changed" flag.
+extern Temp8 g_BattleImage;
 extern u8 *g_BattleColorTintBase;
 extern void *g_BattleColorTintWork;
 extern u8 g_BattleActorSwitchFlag;
@@ -43,15 +41,16 @@ extern s32 g_NumFlaggedTimerWorkListEntries;
 extern s32 g_BattleCommandRowIndex;
 extern u8 g_BattleActorCommandIds[];
 
-// Per-unit 6-byte state records, unit id 0..3; the original spells each byte
-// as its own symbol (a struct folds the six loads into one base, which retail
-// does not do: it rebuilds the address of every byte from its own %hi).
-extern u8 g_BattleColorTintParams[];
-extern u8 g_BattleColorBlendMode[];
-extern u8 g_BattleColorBlendWeight[];
-extern s8 g_BattleColorTintRed[];
-extern s8 g_BattleColorTintGreen[];
-extern s8 g_BattleColorTintBlue[];
+// One colour tint: the four of them are applied to the stage image and the prim colours in order.
+typedef struct {
+    /* 0x0 */ u8 isActive;
+    /* 0x1 */ u8 mode; // how the source colour enters: whole, halved, quartered, averaged, or not at all
+    /* 0x2 */ u8 weight; // of 32: how much of the source colour is mixed back in
+    /* 0x3 */ s8 red; // added, times 8
+    /* 0x4 */ s8 green;
+    /* 0x5 */ s8 blue;
+} BattleColorTint; // Size: 0x6
+extern BattleColorTint g_BattleColorTintParams[4];
 
 // One 8-byte colour record of the sprite palette stream BattleCopyColorTintToRenderData copies the
 // tint bytes into: the three bytes it writes, then five the stream leaves unused.
@@ -207,7 +206,7 @@ extern void BattleClearBlockSlots(void);
 extern void BattleFreeModelMesh(void *, s32);
 extern void SoundRemoveSedsEntry(void *);
 extern void BattleFreeAllSpriteBlocks(u8 *, void *);
-extern void BattleFreeSpriteBlocksByTag(u8 *, void *, s32);
+extern void BattleFreeSpriteBlocksByTag(u8 *, void *, u8);
 extern void BattleFreeModelSkeleton(void *);
 extern void BattleFreeActorBuffer(void *);
 
@@ -340,8 +339,6 @@ void BattleSetColorSources(s32 arg0, s32 arg1) {
     g_BattleColorSourceB = (u8 *)arg1;
 }
 
-extern u8 g_BattleImage[];
-extern s32 D_800D360C;
 extern s16 D_800D2D2C;
 extern s16 D_800D2D30;
 extern s16 D_800D2D34;
@@ -350,23 +347,22 @@ extern s16 D_800C3EA8;
 void BattleInitColorTintTable(void) {
     Temp8 *pTexture;
     u8 *pDst;
-    s32 offset;
     s32 i;
 
-    for (offset = 0x12; offset >= 0; offset -= 6) {
-        g_BattleColorTintParams[offset] = 0;
+    for (i = 0; i < 4; i++) {
+        g_BattleColorTintParams[i].isActive = 0;
     }
     pTexture = ((BattleActor *)g_BattleImageList)->pTextures;
     for (i = 0; i < ((BattleActor *)g_BattleImageList)->numTextures; i++) {
         if (pTexture->isLoaded != 0) {
             // Through void** so gcc reloads the image-list pointer and its count every iteration, as
             // retail does; a typed store through pSource lets it hoist both (3 instructions short).
-            *(void **)pTexture = g_BattleImage;
+            *(void **)pTexture = &g_BattleImage;
         }
         pTexture++;
     }
-    func_800A3640(g_BattleImage, 0, 1, 0x601, 0, D_800D2D30, D_800D2D34, 0, 0, 0, 0, D_800D2D30, D_800D2D34, D_800D2D2C, D_800C3EA8, 0, 0, 0, 0);
-    D_800D360C = 0;
+    func_800A3640(&g_BattleImage, 0, 1, 0x601, 0, D_800D2D30, D_800D2D34, 0, 0, 0, 0, D_800D2D30, D_800D2D34, D_800D2D2C, D_800C3EA8, 0, 0, 0, 0);
+    g_BattleImage.pResultPixels = NULL;
     g_BattleColorTintBase = HeapAlloc(0x88, 1);
     g_BattleColorTintWork = HeapAlloc(0x88, 1);
     pDst = g_BattleColorTintBase;
@@ -436,15 +432,15 @@ void BattleInitColorTintTable(void) {
 void BattleSetActorRectParams(s32 arg0, s32 arg1, s32 arg2, s32 arg3, s32 arg4, s32 arg5) {
     if (arg0 < 4) {
         if (arg1 >= 0) {
-            g_BattleColorTintPending = 1;
-            g_BattleColorTintParams[arg0 * 6] = 1;
-            g_BattleColorBlendMode[arg0 * 6] = arg1;
-            g_BattleColorBlendWeight[arg0 * 6] = arg2;
-            g_BattleColorTintRed[arg0 * 6] = arg3;
-            g_BattleColorTintGreen[arg0 * 6] = arg4;
-            g_BattleColorTintBlue[arg0 * 6] = arg5;
+            g_BattleImage.unk11 = 1;
+            g_BattleColorTintParams[arg0].isActive = 1;
+            g_BattleColorTintParams[arg0].mode = arg1;
+            g_BattleColorTintParams[arg0].weight = arg2;
+            g_BattleColorTintParams[arg0].red = arg3;
+            g_BattleColorTintParams[arg0].green = arg4;
+            g_BattleColorTintParams[arg0].blue = arg5;
         } else {
-            g_BattleColorTintParams[arg0 * 6] = 0;
+            g_BattleColorTintParams[arg0].isActive = 0;
         }
     }
 }
@@ -524,11 +520,11 @@ void BattleApplyColorTint(u8 *pDst, s32 index, u8 *pSrc) {
     s32 t;
     s32 k;
 
-    r = g_BattleColorTintRed[index * 6] * 8;
-    g = g_BattleColorTintGreen[index * 6] * 8;
-    b = g_BattleColorTintBlue[index * 6] * 8;
-    if (g_BattleColorTintParams[index * 6] != 0) {
-        switch (g_BattleColorBlendMode[index * 6]) {
+    r = g_BattleColorTintParams[index].red * 8;
+    g = g_BattleColorTintParams[index].green * 8;
+    b = g_BattleColorTintParams[index].blue * 8;
+    if (g_BattleColorTintParams[index].isActive != 0) {
+        switch (g_BattleColorTintParams[index].mode) {
         case 0:
             r += pSrc[0];
             g += pSrc[1];
@@ -557,7 +553,7 @@ void BattleApplyColorTint(u8 *pDst, s32 index, u8 *pSrc) {
             break;
         }
     }
-    k = g_BattleColorBlendWeight[index * 6];
+    k = g_BattleColorTintParams[index].weight;
     r += (pSrc[0] - r) * k / 32;
     g += (pSrc[1] - g) * k / 32;
     b += (pSrc[2] - b) * k / 32;
@@ -587,58 +583,39 @@ void BattleApplyColorTint(u8 *pDst, s32 index, u8 *pSrc) {
     pDst[2] = pSrc[2];
 }
 
-extern void *D_800D3608;
-extern void func_80025D4C(s32, void *, void *, void *, s32, s32, s32, s32, s32);
+extern void func_80025D4C(s32, u16 *, u16 *, u16 *, s32, s32, s32, s32, s32);
 extern void func_80026F44(s32, s32, void *, void *);
 
-// Earlier rounds carried this as an 81.43% park whose note blamed the combine_givs
-// induction-variable count; that was wrong, the body had two semantic bugs (see below).
-// The three externs above the stub are needed by the body and make an unpark compile as-is.
-// PARKED 96.68%, 1196 bytes / 299 insns (retail 1200 / 300), gcc 2.6.3 -G0. One difference: the
-// func_80025D4C argument gather. Retail loads D_800D3608, D_800D2D2C, D_800C3EA8, then Red (mult),
-// Green, nop, Blue, nop; ours loads Red first and fills one delay slot, so is one nop short. Ruled
-// out: locals for the count, image and tints; unprototyped or narrow-parameter declarations; a
-// 6-byte typed tint record; gcc 2.7.2 gets the nop but a different load order and breaks matched
-// functions.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A6AE8);
-#else
 void func_800A6AE8(void) {
-    u8 *pFlag;
     u32 *pData;
-    u8 *pRec;
-    u8 *pMode;
     s32 i;
     s32 j;
 
-    pFlag = &g_BattleColorTintPending;
-    if (*pFlag == 0) {
+    if (g_BattleImage.unk11 == 0) {
         return;
     }
-    if (g_BattleImageLoaded == 0) {
+    if (g_BattleImage.isLoaded == 0) {
         return;
     }
-    *pFlag = 0;
-    memcpy(D_800D3608, g_BattleImageData, D_800D2D2C * D_800C3EA8 * 2);
+    g_BattleImage.unk11 = 0;
+    memcpy(g_BattleImage.pStartPixels, g_BattleImage.pPixels, D_800D2D2C * D_800C3EA8 * 2);
     memcpy(g_BattleColorTintWork, g_BattleColorTintBase, 0x88);
-    i = 0;
-    pRec = g_BattleColorBlendWeight;
-    pMode = pRec - 1;
-    for (; i < 4; pRec += 6, pMode += 6, i++) {
-        if (g_BattleColorTintParams[i * 6] == 0) {
+    for (i = 0; i < 4; i++) {
+        if (g_BattleColorTintParams[i].isActive == 0) {
             continue;
         }
-        switch (*pMode) {
+        switch (g_BattleColorTintParams[i].mode) {
         case 0:
         case 1:
         case 2:
         case 3:
-            func_80025D4C(D_800D2D2C * D_800C3EA8, D_800D3608, D_800D3608, D_800D3608,
-                          g_BattleColorTintRed[i * 6], g_BattleColorTintGreen[i * 6], g_BattleColorTintBlue[i * 6],
-                          *pMode, pRec[0]);
+            func_80025D4C(D_800D2D2C * D_800C3EA8, g_BattleImage.pStartPixels, g_BattleImage.pStartPixels,
+                          g_BattleImage.pStartPixels, g_BattleColorTintParams[i].red, g_BattleColorTintParams[i].green,
+                          g_BattleColorTintParams[i].blue, g_BattleColorTintParams[i].mode, g_BattleColorTintParams[i].weight);
             break;
         case 4:
-            func_80026F44(D_800D2D2C * D_800C3EA8, pRec[0], D_800D3608, g_BattleImageData);
+            func_80026F44(D_800D2D2C * D_800C3EA8, g_BattleColorTintParams[i].weight, g_BattleImage.pStartPixels,
+                          g_BattleImage.pPixels);
             break;
         }
         pData = g_BattleColorTintWork;
@@ -671,9 +648,8 @@ void func_800A6AE8(void) {
         BattleApplyColorTint(g_BattleColorSourceA, i, (u8 *)pData++);
         BattleApplyColorTint(g_BattleColorSourceB, i, (u8 *)pData);
     }
-    LoadImage(&g_BattleImageRect, D_800D3608);
+    LoadImage(&g_BattleImage.rect, g_BattleImage.pStartPixels);
 }
-#endif
 
 
 
@@ -688,10 +664,9 @@ void func_800A6AE8(void) {
 
 void BattleUploadAndFreeImageResources(void) {
     Temp8 *pRecord;
-    RECT *pRect;
     s32 i;
 
-    if (g_BattleImageLoaded != 0) {
+    if (g_BattleImage.isLoaded != 0) {
         pRecord = g_BattleActors[31]->pTextures;
         for (i = 0; i < g_BattleActors[31]->numTextures; i++) {
             if (pRecord->isLoaded != 0) {
@@ -699,11 +674,9 @@ void BattleUploadAndFreeImageResources(void) {
             }
             pRecord++;
         }
-        pRect = &g_BattleImageRect;
-        LoadImage(pRect, g_BattleImageData);
+        LoadImage(&g_BattleImage.rect, (u_long *)g_BattleImage.pPixels);
         DrawSync(0);
-        // the rect is the +0x28 member of the image record BattleFreeImageEntry takes
-        BattleFreeImageEntry((u8 *)pRect - 0x28);
+        BattleFreeImageEntry(&g_BattleImage);
     }
     BattleCopyColorTintToRenderData();
     HeapFree(g_BattleColorTintBase);
@@ -1441,14 +1414,6 @@ extern u8 g_BattleSlotTextIndex[];
 extern u8 g_BattleSlotFileCount[];
 extern u8 D_800C3509[];
 
-// PARKED 99.89%, 372 bytes / 93 insns (retail 372 / 93), gcc 2.6.3 -G0. One instruction differs:
-// the second table read is 'addu v0,s1,s0' (index first), retail 'addu v0,s0,s1' (base first). The
-// entry struct is filled through a cursor over 8-byte {fileIndex, pBuffer} rows and fileIndex is
-// reused for the table index, which gives retail's registers. Ruled out: every spelling of the
-// pTable[fileIndex - 1] sum, inline accessor, 2-byte struct / [][2] table views, permuter 5 min.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A9540);
-#else
 // Misc23ArchiveEntry seen as the zero-terminated file list it is filled as.
 typedef struct {
     /* 0x0 */ u16 fileIndex;
@@ -1476,7 +1441,8 @@ void func_800A9540(s32 arg0) {
     }
     g_BattleArchiveEntry = HeapAlloc(0x20, 1);
     pFile = (Misc23ArchiveFile *)g_BattleArchiveEntry;
-    fileIndex = pTable[fileIndex - 1] + 1;
+    pTable--; // from the count byte of a two-byte row back to its first file index
+    fileIndex = pTable[fileIndex] + 1;
     pFile->fileIndex = fileIndex;
     pFile->pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(fileIndex), 1);
     pFile++;
@@ -1495,7 +1461,6 @@ void func_800A9540(s32 arg0) {
     ArchiveStartStreamQueue(g_BattleArchiveEntry, 0, 0);
     ArchiveSetIndex(pos.alignedIndex, pos.remainder);
 }
-#endif
 
 
 
@@ -1537,32 +1502,25 @@ extern void ResolveArchiveEntryPointers(u32 *);
 extern int func_8002DDE4(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
 extern void func_800A8BF0(s32, u16, Misc23PartBuffer *, Misc23ModelBuffer *, s16, s16, s16, s16, s16 *);
 
-// PARKED 95.12%, 692 bytes / 173 insns (retail 692 / 173), gcc 2.6.3 -G0. Retail recomputes 'slot'
-// from i each iteration ('sll s0,s7,1' in the bne slot, addiu, addu) and keeps raw arg4 in fp; cc1
-// turns slot into a giv, so arg4 spills (frame 0x70) and pData/count swap s3/s4.
-// -fno-strength-reduce gives the recompute but not the registers. Ruled out: other spellings of the
-// slot sum, slot shared with the caster or set in the for header.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A979C);
-#else
 void func_800A979C(s32 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4) {
-    u16 *pSrc;
+    s16 *pSrc;
     s32 i;
     Misc23ArchiveData *pData;
-    s32 count;
+    s16 count;
     u8 *pBuf;
     s32 size;
     s32 flags;
     s32 slot;
+    s32 part;
 
     func_800A8BF0(arg0, 0, g_BattleArchiveEntry->pBuffer2, g_BattleArchiveEntry->pBuffer1, arg1, arg2, arg3, arg4, 0);
     g_BattleActors[arg0]->isBusy = 1;
     g_BattleActors[arg0]->unk22 = 1;
-    if (g_BattleArchiveEntry->pBuffer3 != 0) {
-        pData = (Misc23ArchiveData *)g_BattleArchiveEntry->pBuffer3;
+    pData = (Misc23ArchiveData *)g_BattleArchiveEntry->pBuffer3;
+    if (pData != NULL) {
         ResolveArchiveEntryPointers((u32 *)pData);
-        pSrc = (u16 *)pData->pEntries;
-        count = *(s16 *)pSrc;
+        pSrc = (s16 *)pData->pEntries;
+        count = *pSrc;
         if (count != 0) {
             pSrc += 2;
             size = pData->pBlockEnd - pData->pBlockStart;
@@ -1573,7 +1531,8 @@ void func_800A979C(s32 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4) {
                 if (i == count - 1) {
                     flags -= 2;
                 }
-                slot = (arg0 << 1) + (i + 0xD);
+                part = i + 0xD; // two part slots per actor, from slot 13 up
+                slot = arg0 * 2 + part;
                 func_800A8BF0(slot, flags, pBuf, pData->pBlockEnd, arg1, arg2, arg3, arg4, 0);
                 g_BattleActors[slot]->parentJointIndex = *pSrc++;
                 g_BattleActors[slot]->parentActorSlot = arg0;
@@ -1592,7 +1551,6 @@ void func_800A979C(s32 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4) {
     DrawSync(0);
     HeapFree(g_BattleArchiveEntry->pBuffer1);
 }
-#endif
 
 
 

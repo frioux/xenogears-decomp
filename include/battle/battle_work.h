@@ -102,6 +102,32 @@ typedef struct {
     /* 0x14 */ s32 direntCount; // resource directory entry count ResourceHelperGetTexCoords returns for this tile
 } BattleTileTexture; // Size: 0x18
 
+// The pool g_BattleGraphicsWork->pPacketPrims points at (0x670 bytes): the prims of the
+// menu text and cells, a pair per element (one prim for each frame buffer), then the
+// buffer each group was last built for and whether it has prims to add.
+typedef struct {
+    /* 0x000 */ POLY_FT4 textQuads[4][2]; // the name rows' texture in up to four pieces
+    /* 0x140 */ POLY_FT4 titleQuads[2];
+    /* 0x190 */ POLY_FT4 digitQuads[6]; // three pairs, digitCount of them drawn; the menu cell uses the first for its use counts
+    /* 0x280 */ POLY_FT4 lineQuads[2][2]; // the two lines of the description string
+    /* 0x320 */ POLY_FT4 rowIconQuads[2];
+    /* 0x370 */ POLY_FT4 targetIconQuads[2];
+    /* 0x3C0 */ POLY_FT4 cellIconQuads[2];
+    /* 0x410 */ POLY_FT4 cellPanelQuads[2];
+    /* 0x460 */ POLY_FT4 numberQuads[4][2]; // the tens and ones of the slot's two command counts
+    /* 0x5A0 */ POLY_FT4 cellFrameQuads[2]; // the one sprite package of the cell frame
+    /* 0x5F0 */ POLY_G4 gouraudQuads[2]; // the gauge's filled part
+    /* 0x638 */ POLY_F4 flatQuads[2]; // and its empty part
+    /* 0x668 */ u8 textPrimStart; // buffer index textQuads was built at
+    /* 0x669 */ u8 textPending; // while set, textQuads has prims to add
+    /* 0x66A */ u8 cellPrimStart; // buffer index of titleQuads through targetIconQuads
+    /* 0x66B */ u8 cellPending;
+    /* 0x66C */ u8 numberPrimStart; // buffer index of cellIconQuads through flatQuads
+    /* 0x66D */ u8 labelDrawn; // set by the cell that drew its label string
+    /* 0x66E */ u8 digitCount; // digit prims written into digitQuads
+    /* 0x66F */ u8 numberPending;
+} BattlePacketPool; // Size: 0x670
+
 // The battle draw work block (g_BattleGraphicsWork). Only the fields
 // src/battle/main/misc3 touches are named; other units reach past 0xA2C8, so
 // that is a lower bound on the real size.
@@ -114,9 +140,7 @@ typedef struct {
     /* 0x6417 */ u8 unk6417[0x2539];
     /* 0x8950 */ RECT uploadRect[4]; // VRAM destinations of the four sub-image uploads
     /* 0x8970 */ u8 subImages[0x18C0]; // the four sub-images BattleUploadImageFrame streams to VRAM, 0x630 bytes each
-    /* 0xA230 */ u8* pPacketPrims; // 0x670-byte pool of POLY_FT4 pairs
-// Byte size of the packet prim pool pPacketPrims points at (0x670).
-#define BATTLE_PACKET_PRIM_POOL_SIZE 0x670
+    /* 0xA230 */ BattlePacketPool *pPacketPrims;
     /* 0xA234 */ u8 unkA234[0x4];
     /* 0xA238 */ BattleTileTexture tiles[6];
 } BattleGraphicsWork; // Size: 0xA2C8

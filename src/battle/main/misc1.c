@@ -77,7 +77,7 @@ extern u8 *g_BattleCurOT[];
 extern u8 *g_BattleGraphicsWork;
 
 extern void BattleSetArchive20Entry0(void);
-extern s32 BattleAllocHeapBlock(s32, s32);
+extern void *BattleAllocHeapBlock(s32, s32);
 extern void BattleWaitForArchiveSync(void);
 extern void func_801E5160(void);
 extern s32 func_801E563C(void);
@@ -112,7 +112,6 @@ extern u16 BattleMaskHasSlotBit(u16, u8);
 extern u16 BattleSlotBitMask(u8);
 extern u16 BattleSlotBitMaskInverted(u8);
 extern u8 D_800C3EB7[][BATTLE_ACTOR_SLOT_STRIDE];
-extern u8 g_BattleSlotReleasedFlags[][BATTLE_ACTOR_SLOT_STRIDE];
 extern BattleStatusEntry D_800C3D1B[];
 extern u16 g_BattleActorSlotDoneMask;
 extern u16 g_BattlePendingSlotMask;
@@ -121,14 +120,14 @@ extern u8 g_BattleCommandArgs;
 extern u8 g_BattleCommandTiles;
 extern void BattleResetActorStatDisplay(u8);
 extern void func_80071B94(u8);
-extern u16 BattleSelectActionRow(s32, s32);
+extern s32 BattleSelectActionRow(); // called without a prototype, so as returning int
 extern void BattleSetSlotFlagB4(u8 arg0);
 extern void BattleClearSlotFlagB4(u8 arg0);
 extern s32 SystemRenderStringEntry(u8 *, void *, s32, s32);
 extern void BattleLoadImageAndSync(RECT *, u_long *);
 extern void BattleClearSlotCurveState(void);
 extern u16 BattleDecrementSlotConditionTimers(u8 slot);
-extern void BattleScriptResetActorState(u8, u16);
+extern void BattleScriptResetActorState(); // called without a prototype
 extern void BattleApplySlotMaskToEffects(u16);
 extern void BattleRunActiveSlotScripts(void);
 extern void BattleResetActorCountdown(void);
@@ -139,7 +138,7 @@ extern void func_80080160(u8);
 extern void func_80080C94(u8);
 extern void func_800BFE48(void);
 extern u8 BattleBuildTargetCandidateListByRow(u8);
-extern s32 BattleActorPosXGreaterThan(u8, u8);
+extern u32 BattleActorPosXGreaterThan(u8, u8);
 extern s32 BattleFindMinValueOtherSlot(u8);
 extern void BattleLoadActorSlotAnimation(s32);
 extern void BattleBeginActorStatAnimation(u8);
@@ -158,7 +157,7 @@ extern u8 D_800C3EBA[];
 extern u8 D_800D2CA4[];
 extern u16 g_BattleClock;
 extern u8 D_800D36C0;
-extern s32 g_BattlePrimStartIndex;
+extern s32 g_BattlePrimStartIndex[];
 extern u8 g_BattleStatDigitSpriteIds[];
 extern u8 g_BattleSlotDigitSpriteIds[];
 // The scene resource block pointer's word is followed by the scene's three
@@ -198,7 +197,7 @@ extern u16 g_BattleSlotCountdownToggles[];
 extern u8 g_BattleValueDigitSpriteIds[];
 extern u8 g_BattleSlotDisplayValue[];
 extern BattleTableEntry D_800CCDC4[]; // per-slot table family, stride 0x170
-extern void BattleParseNumberToDigits(s32);
+extern void BattleParseNumberToDigits(u32);
 
 // The battle teardown reads the sub-system globals below; none of them has a
 // header of its own.
@@ -255,7 +254,7 @@ extern void BattleInitStageDisplay(s32);
 extern void BattleStartScreenFade(s32 frames, s32 abr, u8 r, u8 g, u8 b);
 extern s32 *SoundCreateAndPlayAudioManager(u8 *, s32, s32);
 extern void func_80077990(void);
-extern void BattleBeginAnimTask(u8 *pEntry);
+extern void BattleBeginAnimTask(s32 slotMask);
 extern void BattleInitTextSlotGraphics(void);
 extern void SoundStopElementsForSoundFile(s32 *);
 extern void SoundRemoveSedsEntry(s32 *);
@@ -645,9 +644,6 @@ typedef struct {
     u8 context;         // 0x6414
     u8 visible;         // 0x6415
 } BattleDrawWorkBlock;  // Size: 0x6418
-// g_BattlePrimStartIndex as an array view: cc1 then re-reads it after every store
-// through the quad pointer, as the original does.
-extern s32 g_BattlePrimStartIndex_words[] __asm__("g_BattlePrimStartIndex");
 
 // Sets up the turn of the queued slot: its stat quad or script state, its action
 // scripts, then the target lists and slot state for the next command.
@@ -702,9 +698,9 @@ void func_80071B94(u8 arg0) {
         for (i = 7; i >= 0; i--) {
             D_800C3D1A[i].unk0 = 0;
         }
-        setXYWH(&((BattleDrawWorkBlock *)g_BattleGraphicsWork)->polys[g_BattlePrimStartIndex_words[0]],
+        setXYWH(&((BattleDrawWorkBlock *)g_BattleGraphicsWork)->polys[g_BattlePrimStartIndex[0]],
             g_BattleCommandQueue->actorIndex * 0x60 + (g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + g_BattleCommandQueue->actorIndex] + 0x10), 8, 0x18, 0x18);
-        ((BattleDrawWorkBlock *)g_BattleGraphicsWork)->context = g_BattlePrimStartIndex_words[0];
+        ((BattleDrawWorkBlock *)g_BattleGraphicsWork)->context = g_BattlePrimStartIndex[0];
         ((BattleDrawWorkBlock *)g_BattleGraphicsWork)->visible = 1;
         if ((g_BattleSlotEntries[g_BattleCommandQueue->actorIndex].flags & 0x2080) == 0 &&
             (g_BattleSlotEntries[g_BattleCommandQueue->actorIndex].unk04 & 0x1000) == 0) {
@@ -782,8 +778,8 @@ void BattleResetActorCommandSlots(void) {
             do {
                 *p++ = 0;
             } while (p < pEnd);
-            for (j = 0x8B8; j >= 0; j -= 0x48) {
-                g_BattleCommandSlotIds[j] = 0xFF;
+            for (j = 0; j < BATTLE_COMMAND_RECORD_COUNT; j++) {
+                g_BattleCommandRecords[j].command = 0xFF;
             }
             g_BattleCommandArgs = 4;
             g_BattleCommandTiles = 0x17;
@@ -793,15 +789,10 @@ void BattleResetActorCommandSlots(void) {
     }
 }
 
-// 93.07% / 320 bytes vs retail 332. Residual: cc1 merges the entry read of g_BattleActorCountdownState with the identical read at the loop foot (3 insns: lui/addu/lbu). Lead (a probe, not source): an empty do-while(0) right after 'count = 0xB;' keeps the constant behind the load, the merge stops and the function matches byte for byte. Wanted: natural source that leaves an insn or a loop note between that read and the goto. Do-while(0) around the whole entry group or around the two-statement read does not do it.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_800723E0);
-#else
 void func_800723E0(void) {
     u8 *pCurrent;
     s32 targetSlot;
     s32 i;
-    u8 state;
     s32 count;
     s32 ready;
 
@@ -813,37 +804,31 @@ void func_800723E0(void) {
             g_BattlePendingCharIndex = 0;
         } else {
             g_BattleCommandQueue->actorIndex = 0;
+            // the first ready slot from where the last scan stopped, going round once
             i = g_BattleTargetScan[0];
             pCurrent = g_BattleTargetScan;
             ready = 1;
-            state = g_BattleActorCountdownState[targetSlot = D_800D2DD8[i]];
             count = 0xB;
-            goto test;
-            for (;;) {
-                i++;
-                if (i == count) {
-                    i = 0;
-                }
-                if (i == *pCurrent) {
-                    break;
-                }
-                state = g_BattleActorCountdownState[targetSlot = D_800D2DD8[i]];
-            test:
-                if (state == ready) {
+            do {
+                targetSlot = D_800D2DD8[i];
+                if (g_BattleActorCountdownState[targetSlot] == ready) {
                     g_BattleCommandQueue->actorIndex = targetSlot + 1;
                     if ((*pCurrent = i + 1) == count) {
                         *pCurrent = 0;
                         break;
                     }
                 }
-            }
+                i++;
+                if (i == count) {
+                    i = 0;
+                }
+            } while (i != *pCurrent);
         }
         func_80071B94(0);
     } else {
         BattleResetActorCommandSlots();
     }
 }
-#endif
 
 // Rebuilds g_BattleStateFlags, the mask of slots still waiting to act, ends the
 // battle when a side has none left and clears one slot's 0x1000 bit otherwise.
@@ -869,7 +854,7 @@ void func_8007252C(void) {
         if (g_BattleSlotEnabledFlags[i] == 0) {
             continue;
         }
-        if (g_BattleSlotReleasedFlags[i][0] == 0) {
+        if (g_BattleSlotRecords[i].isGear == 0) {
             if ((g_BattleSlotEntries[i].flags & 0xC000) != 0) {
                 if (BattleMaskHasSlotBit(g_BattleActorSlotDoneMask, i) != 0) {
                     g_BattleStateFlags |= BattleSlotBitMask(i);
@@ -934,11 +919,11 @@ void func_80072938(POLY_FT4 *pPrim, s32 first, s32 last, s32 mode) {
     s32 i;
 
     for (i = first; i < last; i++) {
-        SetShadeTex(&pPrim[g_BattlePrimStartIndex + i * 2], 0);
+        SetShadeTex(&pPrim[g_BattlePrimStartIndex[0] + i * 2], 0);
         if ((mode & 0xFF) != 1) {
-            setRGB0(&pPrim[g_BattlePrimStartIndex + i * 2], 0x80, 0, 0);
+            setRGB0(&pPrim[g_BattlePrimStartIndex[0] + i * 2], 0x80, 0, 0);
         } else {
-            setRGB0(&pPrim[g_BattlePrimStartIndex + i * 2], 0x80, 0x80, 0);
+            setRGB0(&pPrim[g_BattlePrimStartIndex[0] + i * 2], 0x80, 0x80, 0);
         }
     }
 }
@@ -1128,74 +1113,66 @@ void BattleRenderActorValueDigits(s32 slot) {
                 0x25);
         }
     }
-    g_BattleDisplayState->valueSpritePrimStart[slot] = g_BattlePrimStartIndex;
+    g_BattleDisplayState->valueSpritePrimStart[slot] = g_BattlePrimStartIndex[0];
 }
 
-// PARKED 96.52% (1316 bytes / 329 insns, retail 1312 / 328), gcc 2.6.3. Retail loads 0xC00 once into
-// s0 inside case 1 for both func_80025FA8 calls; ours hoists the constant out of the loop and
-// rebuilds it per call. Lead: with the angle held in 'first' (set again in the same case) the size
-// and s0 become retail's, but the second call then gets count*2, so the real source keeps a variable
-// that is set twice in the loop yet still 0xC00 at both calls. Also the prologue saves s5 before s7.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80073538);
-#else
 // g_BattleSlotActorIds viewed as its 0x1C-byte rows.
 extern u8 g_BattleSlotActorIdRows[][0x1C] __asm__("g_BattleSlotActorIds");
+
+// g_BattleSlotFlags viewed as its 8-byte rows.
+extern u8 g_BattleSlotFlagRows[][8] __asm__("g_BattleSlotFlags");
+
+// The panels' prims in g_BattleGraphicsWork: room for ten packages (a prim per frame buffer) for
+// each slot, and for the one panel drawn scaled.
+typedef struct {
+    /* 0x0000 */ u8 unk0[0x2E08];
+    /* 0x2E08 */ POLY_FT4 panel[3][20];
+    /* 0x3768 */ POLY_FT4 scaledPanel[20];
+} BattlePanelPrims;
 
 void func_80073538(void) {
     s32 first;
     s32 i;
-    s32 off;
-    s32 off2;
-    u8 *pSlotFlags;
-    u16 *pOrigins;
-    s16 scale;
+    s32 x = 0x10;
+    s32 y = 0x98;
 
-    i = 0;
-    pOrigins = g_BattleSlotScreenOrigins;
-    scale = 0x1000;
     g_BattleDisplayState->scaledPanelPackageCount = 0;
-    for (pSlotFlags = g_BattleSlotFlags; i < 3; i++) {
+    for (i = 0; i < 3; i++) {
         if (g_BattleSlotActorIdRows[i][0] != 0x7F) {
             switch (g_BattleDisplayState->panelMode[i]) {
             case 0:
                 g_BattleDisplayState->panelPackageCounts[i] = 0;
                 g_BattleDisplayState->panelPackageCounts[i] += BattleDrawSpritePackage(0x8F,
-                    (s32)(g_BattleGraphicsWork + (i * 0x320 + 0x2E08)) + g_BattleDisplayState->panelPackageCounts[i] * 80,
-                    (s16)(i * 96 + (pOrigins[g_BattleSlotPageIndex * 3 + i] + 0x44)), 0x1F);
+                    (s32)&((BattlePanelPrims *)g_BattleGraphicsWork)->panel[i][g_BattleDisplayState->panelPackageCounts[i] * 2],
+                    (s16)(i * 96 + (g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + i] + 0x44)), 0x1F);
                 g_BattleDisplayState->panelPackageCounts[i] += BattleDrawSpritePackageHalfScale(0x52,
-                    (s32)(g_BattleGraphicsWork + (i * 0x320 + 0x2E08)) + g_BattleDisplayState->panelPackageCounts[i] * 80,
-                    (s16)(i * 96 + (pOrigins[g_BattleSlotPageIndex * 3 + i] + 0x48)), 0x1C);
+                    (s32)&((BattlePanelPrims *)g_BattleGraphicsWork)->panel[i][g_BattleDisplayState->panelPackageCounts[i] * 2],
+                    (s16)(i * 96 + (g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + i] + 0x48)), 0x1C);
                 first = g_BattleDisplayState->panelPackageCounts[i] * 2;
                 g_BattleDisplayState->panelPackageCounts[i] += BattleDrawSpritePackageHalfScale(0x53,
-                    (s32)(g_BattleGraphicsWork + (i * 0x320 + 0x2E08)) + g_BattleDisplayState->panelPackageCounts[i] * 80,
-                    (s16)(i * 96 + (pOrigins[g_BattleSlotPageIndex * 3 + i] + 0x48)), 0x1C);
+                    (s32)&((BattlePanelPrims *)g_BattleGraphicsWork)->panel[i][g_BattleDisplayState->panelPackageCounts[i] * 2],
+                    (s16)(i * 96 + (g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + i] + 0x48)), 0x1C);
                 // Every package of the panel that is not a digit is blended grey.
                 for (; first < g_BattleDisplayState->panelPackageCounts[i] * 2; first += 2) {
-                    BattleSetPrimGrey40BlendSub((POLY_FT4 *)((s32)(g_BattleGraphicsWork + (i * 0x320 + 0x2E08)) +
-                                                             (g_BattlePrimStartIndex_words[0] + first) * 40));
+                    BattleSetPrimGrey40BlendSub(&((BattlePanelPrims *)g_BattleGraphicsWork)->panel[i][g_BattlePrimStartIndex[0] + first]);
                 }
-                g_BattleDisplayState->panelPrimStart[i] = g_BattlePrimStartIndex_words[0];
+                g_BattleDisplayState->panelPrimStart[i] = g_BattlePrimStartIndex[0];
                 g_BattleDisplayState->panelPending[i] = 1;
                 break;
-            case 1: {
-                s32 angle = 0xC00;
+            case 1:
                 g_BattleDisplayState->scaledPanelPackageCount = func_80025FA8(g_BattleSpriteArchive, 0x52,
-                    g_BattleGraphicsWork + 0x3768, g_BattlePrimStartIndex_words[0], 0x10, 0x98, scale, scale, angle);
+                    (u8 *)((BattlePanelPrims *)g_BattleGraphicsWork)->scaledPanel, g_BattlePrimStartIndex[0], x, y, 0x1000, 0x1000, 0xC00);
                 first = g_BattleDisplayState->scaledPanelPackageCount * 2;
-                off = g_BattleDisplayState->scaledPanelPackageCount * 80 + 0x3768;
                 g_BattleDisplayState->scaledPanelPackageCount += func_80025FA8(g_BattleSpriteArchive, 0x53,
-                    (u8 *)(off + (s32)g_BattleGraphicsWork),
-                    g_BattlePrimStartIndex_words[0], 0x10, 0x98, scale, scale, angle);
+                    (u8 *)&((BattlePanelPrims *)g_BattleGraphicsWork)->scaledPanel[g_BattleDisplayState->scaledPanelPackageCount * 2],
+                    g_BattlePrimStartIndex[0], x, y, 0x1000, 0x1000, 0xC00);
                 for (; first < g_BattleDisplayState->scaledPanelPackageCount * 2; first += 2) {
-                    off2 = (first + g_BattlePrimStartIndex_words[0]) * 40 + 0x3768;
-                    BattleSetPrimGrey40BlendSub((POLY_FT4 *)(off2 + (s32)g_BattleGraphicsWork));
+                    BattleSetPrimGrey40BlendSub(&((BattlePanelPrims *)g_BattleGraphicsWork)->scaledPanel[first + g_BattlePrimStartIndex[0]]);
                 }
-                g_BattleDisplayState->scaledPanelPrimStart = g_BattlePrimStartIndex_words[0];
+                g_BattleDisplayState->scaledPanelPrimStart = g_BattlePrimStartIndex[0];
                 break;
-            }
             case 3:
-                if (*pSlotFlags != 0) {
+                if (g_BattleSlotFlagRows[i][0] != 0) {
                     if (g_BattleActorCharIds[i] != 7) {
                         g_BattleDisplayState->panelPending[i] = 0;
                     } else {
@@ -1208,16 +1185,14 @@ void func_80073538(void) {
                 // fall through
             case 2:
                 func_80076710(i);
-                if (*pSlotFlags == 0 || g_BattleActorCharIds[i] == 7) {
+                if (g_BattleSlotFlagRows[i][0] == 0 || g_BattleActorCharIds[i] == 7) {
                     g_BattleDisplayState->panelActive[i] = 0;
                 }
                 break;
             }
         }
-        pSlotFlags += 8;
     }
 }
-#endif
 
 // While the sub-image scroll is running (BattleGraphicsWork.scrollActive), the row the
 // scroll index selects gets its three colour bytes written and the two prims it holds

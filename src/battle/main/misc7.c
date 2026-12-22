@@ -86,8 +86,8 @@ extern u16 BattleRandomRange(u16 arg0, u16 arg1);
 u8 BattleSlotFlagsC002ClearRecordIdle(u8, u8);
 u16 BattleSlotBitMask(u8);
 extern u8 BattleFindFirstFlagTableMatch(u16 arg0);
-extern u8 BattleSlotByteVarGetSet(u8 slot, u8 reg, u8 value, u8 get);
-extern u16 BattleSlotWordVarGetSet(u8 slot, u8 reg, u16 value, u8 get);
+extern s32 BattleSlotByteVarGetSet(u8 slot, u8 reg, u8 value, u8 get);
+extern s32 BattleSlotWordVarGetSet(u8 slot, u8 reg, u16 value, u8 get);
 
 // This unit's preset is gcc 2.6.0: 2.7.2 and 2.7.2-cdk both break matched functions here.
 
@@ -99,7 +99,7 @@ void BattleByteRegSetMatched(BattleCommand **p, u8 index) {
 
     pTable[(*p)->operand1] = result;
 }
-u8 BattleByteRegCopyToMatchedSlot(BattleCommand **p, u8 index, u8 arg2) {
+s32 BattleByteRegCopyToMatchedSlot(BattleCommand **p, u8 index, u8 arg2) {
     u8 ret = arg2;
     u8 value = BattleFindFirstFlagTableMatch(g_BattleSlotRegs[index].wordRegs[(*p)->operand3]);
 
@@ -117,7 +117,7 @@ void BattleWordRegCopyFromMatchedSlot(BattleCommand **p, u8 index) {
 
     pTable[(*p)->operand1] = BattleSlotWordVarGetSet(value, (*p)->operand2, 0, 1);
 }
-u8 BattleWordRegCopyToMatchedSlot(BattleCommand **p, u8 index, u8 arg2) {
+s32 BattleWordRegCopyToMatchedSlot(BattleCommand **p, u8 index, u8 arg2) {
     u16 *pField = g_BattleSlotRegs[index].wordRegs;
     u8 ret = arg2;
     u8 value = BattleFindFirstFlagTableMatch(pField[(*p)->operand3]);
@@ -143,7 +143,7 @@ void BattleDwordRegSetFromSlotArgs(BattleCommand **p, u8 index) {
         break;
     }
 }
-u8 BattleSlotArgsStoreDwordFromReg(BattleCommand **p, u8 index, u8 arg2) {
+s32 BattleSlotArgsStoreDwordFromReg(BattleCommand **p, u8 index, u8 arg2) {
     u8 ret = arg2;
     u8 value = BattleFindFirstFlagTableMatch(g_BattleSlotRegs[index].wordRegs[(*p)->operand3]);
 

@@ -23,7 +23,7 @@ extern u16 D_800C3B9C;
 extern s16 D_800C3BA0;
 extern s16 D_800C3BA4;
 extern u16 D_800C3BA8;
-extern SVECTOR g_BattleSlotVectors;
+extern SVECTOR g_BattleSlotVectors[];
 extern SVECTOR g_BattleSlotVectorsB;
 
 extern u8 g_BattleAnimCommandsSuppressed;
@@ -40,8 +40,8 @@ extern void *g_BattleStageData;
 
 extern u_int HeapFree(void* pMem);
 extern BattleBlock *BattleAllocBlock(u8 *pPool);
-extern void BattleFreeBlock(s32, u8 *);
-extern s32 BattleFindTriangleContainingPoint(s32 arg0);
+extern s32 BattleFreeBlock(s32, u8 *);
+extern s32 BattleFindTriangleContainingPoint(SVECTOR *pPoint);
 extern s32 BattleProjectPointOntoIndexedTriangle(s32 arg0, s32 index, s32 arg2);
 extern s32 BattleFindGroundTriangle(s32 arg0, s32 arg1, s32 arg2);
 extern void SoundRemoveSedsEntry(s32);
@@ -532,7 +532,7 @@ void BattleReleaseBlockSlots(s32 arg0) {
     BattleClearBlockSlots();
 }
 
-void BattleSetBlockSlotCommand(u8 *pPool, s32 index, u8 unk2, u8 unk3, s16 x, s16 y, s16 z, s16 dx,
+void BattleSetBlockSlotCommand(u8 *pPool, s32 index, s32 unk2, s32 unk3, s16 x, s16 y, s16 z, s16 dx,
                    s16 dy, s16 dz, s16 duration) {
     BattleBlock *pBlock;
 
@@ -561,14 +561,6 @@ void BattleSetBlockSlotCommand(u8 *pPool, s32 index, u8 unk2, u8 unk3, s16 x, s1
 // position from its start to its target and publishes the result: slots 0..6 into their
 // own word, 7 and 8 into the two slot vectors. A block whose tag is D_800C3B84 reports
 // to D_800C3B88 - bit 1 while it still runs, bit 2 once it has finished and been freed.
-// PARKED 99.41% (2120 bytes / 528 insns, retail's size), gcc 2.6.3. One residual: the orbitR rsin
-// divide. Retail 'mflo s0 / bgez s0 / addiu s0,s0,0xFFF / sra s0,s0,0xC' (delay slot of jal rcos);
-// ours biases in v0 then 'sra s0,v0,0xC' before the jal: it needs divide operand and target in one
-// register. Measured dead: staged divide, '/=', '/ -4096', negated product, separate product
-// variable, permuter x8. The sibling orbitY divide matches in the fused form.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc25", func_800B026C);
-#else
 void func_800B026C(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
     u16 vec[3];
     s32 i;
@@ -648,10 +640,9 @@ void func_800B026C(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
             if (slot == 8) {
                 orbitY = (D_800C3B98 * rcos(D_800C3B94)) / 4096;
                 orbitR = (D_800C3B98 * rsin(D_800C3B94)) / 4096;
-                orbitR = -orbitR;
-                x += (orbitR * rcos(D_800C3B90)) / 4096;
+                x += (-orbitR * rcos(D_800C3B90)) / 4096;
                 y += -orbitY - D_800C3B9C;
-                z = z + ((orbitR * rsin(D_800C3B90)) / 4096);
+                z += (-orbitR * rsin(D_800C3B90)) / 4096;
                 vec[0] = x;
                 vec[1] = y;
                 vec[2] = z;
@@ -743,22 +734,17 @@ void func_800B026C(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
                 g_BattleSlotVectorsB.vz = outZ;
                 break;
             case 8:
-                g_BattleSlotVectors.vx = outX;
-                g_BattleSlotVectors.vy = outY;
-                g_BattleSlotVectors.vz = outZ;
+                g_BattleSlotVectors[0].vx = outX;
+                g_BattleSlotVectors[0].vy = outY;
+                g_BattleSlotVectors[0].vz = outZ;
                 break;
             }
         }
     }
     D_800C3B8C = 0;
 }
-#endif
 
-
-
-
-
-u16 BattleIsPointWithinBounds(s16 *pPos) {
+s16 BattleIsPointWithinBounds(s16 *pPos) {
     BattleStreamData *pData = g_BattleStageData;
 
     if (pPos[0] > pData->unk34E && pPos[0] < pData->unk34C && pPos[2] > pData->unk350 &&
@@ -770,27 +756,9 @@ u16 BattleIsPointWithinBounds(s16 *pPos) {
 extern s16 D_800C3542;
 extern u16 D_800C3544;
 extern s16 D_800C3546;
-// Unsigned-x / signed-y view of the current slot position vector, so the two
-// halfword reads keep the widths the original loads use.
-typedef struct {
-    /* 0x0 */ u16 vx;
-    /* 0x2 */ s16 vy;
-    /* 0x4 */ u16 vz;
-} BattleSlotVectorWords; // Size: 0x8
-extern BattleSlotVectorWords g_BattleSlotVectorWords[] __asm__("g_BattleSlotVectors");
-extern u16 D_800D3358;
-extern u16 D_800D335C;
-extern s16 D_800D335E;
-extern u16 D_800D3360;
 
-// PARKED 96.47% (612 bytes / 153 insns, retail 604 / 151), gcc 2.6.3. Retail holds
-// &g_BattleSlotVectors in s5 and reads vx, vy as 0(s5), 2(s5); we fold the +2 reads to the symbol.
-// Lead: putting the direction computation in a static inline taking the vector pointer gives
-// retail's 151 insns (93.27%, the pointer is then constant-folded altogether). Also retail tests
-// BattleIsPointWithinBounds with sll 16 (s16 return), this file declares u16.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc25", func_800B0B14);
-#else
+// The ground height 0x200 units ahead of the camera position, on the line to its target; the
+// last triangle found is kept as the next search's start.
 s16 func_800B0B14(s32 index) {
     u8 work[0x10];
     s16 vec[3];
@@ -801,20 +769,18 @@ s16 func_800B0B14(s32 index) {
     s32 sx;
     s32 sy;
     s32 sz;
-    BattleSlotVectorWords *pVectors;
     s32 len;
 
-    pVectors = g_BattleSlotVectorWords;
-    dx = D_800D335C - pVectors->vx;
-    dy = (D_800D335E - pVectors->vy) / 4;
-    dz = D_800D3360 - D_800D3358;
+    dx = g_BattleSlotVectorsB.vx - g_BattleSlotVectors[0].vx;
+    dy = (g_BattleSlotVectorsB.vy - g_BattleSlotVectors[0].vy) / 4;
+    dz = g_BattleSlotVectorsB.vz - g_BattleSlotVectors[0].vz;
     len = SquareRoot0(dx * dx + dy * dy + dz * dz) + 1;
     sx = (dx << 9) / len;
     sy = (dy << 9) / len;
     sz = (dz << 9) / len;
-    vec[0] = pVectors->vx + sx;
-    vec[1] = pVectors->vy + sy;
-    vec[2] = D_800D3358 + sz;
+    vec[0] = g_BattleSlotVectors[0].vx + sx;
+    vec[1] = g_BattleSlotVectors[0].vy + sy;
+    vec[2] = g_BattleSlotVectors[0].vz + sz;
     result = -1;
     if (BattleIsPointWithinBounds(vec) != 0 && index != D_800C3546) {
         D_800C3546 = index;
@@ -834,15 +800,6 @@ s16 func_800B0B14(s32 index) {
     }
     return vec[1];
 }
-#endif
-
-
-
-
-
-
-
-
 
 extern s32 BattleGetActorHeight(s32 index);
 extern s32 BattleGetActorRadius(s32 index);

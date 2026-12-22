@@ -35,7 +35,9 @@
 // mode and whose 0x1000/0x4000 bits pick the icon the menu draws.
 typedef struct {
     /* 0x00 */ u16 flags;
-    /* 0x02 */ u8 unk2[0x26];
+    /* 0x02 */ u8 unk2[0x15];
+    /* 0x17 */ u8 comboCost;
+    /* 0x18 */ u8 unk18[0x10];
 } BattleActionRow; // Size: 0x28
 
 // The word at +0 of one 0x170-byte slot row (D_800CCD1C): bit 0x800 keeps the slot's bit in the
@@ -100,7 +102,7 @@ extern void BattleFreePacketPrimitives(void);
 extern void BattleClearFlagC6(void);
 extern void BattleFreeSlotBuffers(u8 arg0);
 extern u16 BattleSlotBitMask(u8 arg0);
-extern void BattleBeginAnimTask(u8 *pEntry);
+extern void BattleBeginAnimTask(s32 slotMask);
 extern void BattleApplySlotMaskToEffects(u16 arg0);
 extern u16 BattleMaskHasSlotBit(u16 arg0, u8 arg1);
 extern u16 BattleSlotBitMaskInverted(u8 arg0);
@@ -112,9 +114,6 @@ extern u8 g_BattleCommandGridIds[];
 // The per-slot character id table the main exe holds (one byte per actor slot), which indexes
 // g_GameState's condition rows: the battle overlay's g_BattleActorCharIds is a second copy.
 extern u8 D_80059468[];
-// The per-cell action cost byte the four-slot menu reads (0x17 bytes into a 0x28-byte action row
-// of g_BattleCellActionRows at 0x800CDD40, which is the symbol the original object names).
-extern u8 D_800CDD57[];
 // One byte per command slot of the entry the four-slot menu queued (the cell it was picked at).
 extern u8 D_800C3DE0[];
 // One 8-byte row per actor slot: byte 0 is the slot's remaining command budget.
@@ -128,10 +127,10 @@ extern BattleCommandEntry g_BattleCommandEntries[];
 extern u8 g_BattleCommandGridAltUses[];
 extern u8 g_BattleCommandGridAltIds[];
 extern u8 BattleRunTargetSlotSelection(u16 arg0, u8 arg1, u8 arg2);
-extern s32 BattleIsCharacterInParty(s32 arg0);
-extern s32 BattleMaskHasStatusBit(s32 mask, u8 idx);
-extern void BattleFillPartySlotWeaponRecord(u8 arg0);
-extern u16 g_BattleActionSlotMask;
+extern s32 BattleIsCharacterInParty(); // called without a prototype
+extern u16 BattleMaskHasStatusBit(u16 mask, u8 idx);
+extern void BattleFillPartySlotWeaponRecord(); // called without a prototype
+extern u16 g_BattleActionSlotMask[]; // the array view keeps its address in a register, as retail does
 extern u16 g_BattleActionParam;
 extern u8 g_BattleSlotFlags[];
 extern u16 g_BattleTargetSlotMask;
@@ -154,7 +153,7 @@ extern void BattleBeginActorAction(u8 arg0, u16 arg1, u16 arg2);
 extern s32 BattleFindMinValueOtherSlot(u8 arg0);
 extern void BattleInitActorSlotAnimation(s32 arg0, s32 slot, s32 arg2, s32 arg3);
 extern u8 func_8008C81C(u8 arg0);
-extern void BattleNoOpCallback(s32 arg0, s32 arg1);
+extern void BattleNoOpCallback(); // called without a prototype
 extern s32 func_800877E0(u8 from, u8 to);
 extern void func_80087EDC(u8 arg0, u8 arg1);
 extern void BattleSetupActorSlotDisplay(u8 arg0);
@@ -211,13 +210,13 @@ void BattleSetArchive20Entry2(void) {
 void BattleSetArchive20Entry3(void) {
     ArchiveSetIndex(0x20, 3);
 }
-s32 BattleAllocHeapBlock(s32 arg0, s32 arg1) {
+void *BattleAllocHeapBlock(s32 arg0, s32 arg1) {
     HeapChangeCurrentUser(2, 0);
-    return (s32)HeapAlloc(arg0, arg1);
+    return HeapAlloc(arg0, arg1);
 }
-s32 BattleAllocTextBuffer(s32 arg0) {
+void *BattleAllocTextBuffer(s32 arg0) {
     HeapChangeCurrentUser(2, 0);
-    return (s32)HeapAlloc((arg0 + 3) * 26, 0);
+    return HeapAlloc((arg0 + 3) * 26, 0);
 }
 void BattleWaitForArchiveSync(void) {
     while (ArchiveDataSync() != 0) {
@@ -249,29 +248,20 @@ void BattleQueueCommandF3WithSlotMask(u16 slotMask, u8 actorSlot) {
     g_BattleCommandQueue->count = g_BattleCommandQueue->count + 1;
 }
 
-// Fills the four command-record pages with BATTLE_COMMAND_NONE, then queues the
+// Fills the 32 command records with BATTLE_COMMAND_NONE, then queues the
 // command the cursor picked (commandId picks the row, actorSlot the acting actor slot) and
 // spins until the queued command has finished.
-// `fillOff` and `entryOff` are separate from `off` on purpose: one local shared by
-// the fill loop and the two arms couples the arm sums' `addu` destination with the
-// fill loop's constant register pair, and no spelling of the shared form gets both
-// (99.83%); with the three locals split it is 100.00 at retail's 824 bytes.
 void BattleQueueOneActorCommand(u8 actorSlot) {
     s32 off;
     s32 i;
     u16 mask;
     u16 sel;
-    u8 value;
-    u16 *pActionMask;
-    u16 *pMask;
     BattleActionRow *pRow;
-    s32 fillOff;
 
     g_BattleSoundEnabled = 0;
     BattleApplySlotMaskToEffects(0);
-    value = 0xFF;
-    for (fillOff = 0x8B8; fillOff >= 0; fillOff -= 0x48) {
-        g_BattleCommandSlotIds[fillOff] = value;
+    for (i = 0; i < BATTLE_COMMAND_RECORD_COUNT; i++) {
+        g_BattleCommandRecords[i].command = 0xFF;
     }
     if (g_BattleSlotFlags[actorSlot * 8] == 0) {
         g_BattleCommandQueue->unk2DC = g_BattleCommandQueue->commandId + 0x17;
@@ -281,35 +271,28 @@ void BattleQueueOneActorCommand(u8 actorSlot) {
         sel = pRow->flags & BATTLE_COMMAND_TARGET_MODE_MASK;
     } else {
         g_BattleCommandQueue->unk2DC = g_BattleCommandQueue->commandId + 0x16;
-        {
-            s32 entryOff;
-
-            entryOff = (g_BattleCommandQueue->commandId + 0x15) * sizeof(BattleActionRow) +
-                       actorSlot * BATTLE_ACTION_BLOCK_SIZE;
-            pRow = (BattleActionRow *)(g_BattleActionRows + entryOff);
-            sel = pRow->flags & BATTLE_COMMAND_TARGET_MODE_MASK;
-        }
+        off = (g_BattleCommandQueue->commandId + 0x15) * sizeof(BattleActionRow) +
+              actorSlot * BATTLE_ACTION_BLOCK_SIZE;
+        pRow = (BattleActionRow *)(g_BattleActionRows + off);
+        sel = pRow->flags & BATTLE_COMMAND_TARGET_MODE_MASK;
     }
-    pActionMask = &g_BattleActionSlotMask;
     if (sel != 0) {
-        pMask = pActionMask;
         mask = g_BattleTargetSlotMask;
     } else {
         mask = BattleSlotBitMask(g_BattleTargetSlot);
     }
-    pMask = pActionMask;
     BattleQueueCommandF3WithSlotMask(mask, actorSlot);
     BattleClearSlotCurveEntry();
     BattleBeginActorAction(actorSlot, mask, g_BattleCommandQueue->unk2DC - 1);
     BattleApplySlotCurveAndStep(g_BattleCommandQueue->count);
     mask = BattleSlotBitMask(actorSlot);
-    BattleBeginAnimTask(*pMask | mask);
+    BattleBeginAnimTask(g_BattleActionSlotMask[0] | mask);
     BattleInitActorSlotAnimation(1, actorSlot, g_BattleCommandQueue->slots[actorSlot].targetSlot, BattleFindMinValueOtherSlot(actorSlot));
     g_BattleCommandSlotIds[g_BattleCommandQueue->count * sizeof(BattleCommandRecord)] = g_BattleActionParam;
     g_BattleCommandCodes[g_BattleCommandQueue->count * sizeof(BattleCommandRecord)] = actorSlot;
-    g_BattleCommandRecords[g_BattleCommandQueue->count].slotMask = *pMask;
+    g_BattleCommandRecords[g_BattleCommandQueue->count].slotMask = g_BattleActionSlotMask[0];
     for (i = MAX_PARTY_MEMBERS; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
-        if (BattleMaskHasSlotBit(g_BattleActionSlotMask, i) != 0) {
+        if (BattleMaskHasSlotBit(g_BattleActionSlotMask[0], i) != 0) {
             BattleSetSlotRegistersFromActor(actorSlot, i);
         }
     }
@@ -360,13 +343,13 @@ u8 BattleTrySpendSlotActionBudget(u8 arg0, u8 arg1, u8 arg2) {
         off = (arg2 * 2 + arg1 + 0x16) * sizeof(BattleActionRow) + arg0 * BATTLE_CELL_ACTION_BLOCK_SIZE;
         entry = ((BattleActionRow *)(g_BattleCellActionRows + off))->flags;
         count = g_BattleCharacterRowValues[off];
-        inParty = (u16)BattleMaskHasStatusBit((u16)g_GameState.conditionRows[g_BattleActorCharIds[arg0]].characterConditionMask, bitIndex) != 0;
+        inParty = BattleMaskHasStatusBit((u16)g_GameState.conditionRows[g_BattleActorCharIds[arg0]].characterConditionMask, bitIndex) != 0;
     } else {
         bitIndex = arg1 + arg2 * 2;
         off = (arg2 * 2 + arg1 + 0x15) * sizeof(BattleActionRow) + arg0 * BATTLE_ACTION_BLOCK_SIZE;
         entry = ((BattleActionRow *)(g_BattleActionRows + off))->flags;
         count = g_BattleGearRowValues[off];
-        if ((u16)BattleMaskHasStatusBit((u16)g_GameState.conditionRows[g_BattleActorCharIds[arg0]].gearConditionMask, bitIndex) != 0) {
+        if (BattleMaskHasStatusBit((u16)g_GameState.conditionRows[g_BattleActorCharIds[arg0]].gearConditionMask, bitIndex) != 0) {
             inParty = 1;
         }
     }
@@ -398,7 +381,7 @@ extern u8 BattleTrySpendSlotActionBudget(u8 arg0, u8 arg1, u8 arg2);
 extern void BattleInitSlotGraphics(s32 arg0, s32 arg1, s32 arg2, s32 arg3, u16 arg4, u8 arg5, u8 arg6);
 extern void func_80091064(u8 arg0);
 extern void BattleInitPulseTrianglePrims(void);
-extern void BattleDrawCharStatusIfFlagged(u8 arg0, char arg1, u8 arg2);
+extern void BattleDrawCharStatusIfFlagged(u8 arg0, u8 arg1, u8 arg2);
 extern void BattleBuildSpriteColumn8(s32 arg0);
 extern void BattleDrawSlotSpriteQuads(s32 arg0);
 extern void BattleStepAnimatedCursorPrim(s32 arg0, s32 arg1, s32 *pIndex, u8 *pCount);
@@ -537,20 +520,17 @@ u8 BattleRunFourSlotCommandMenu(u8 arg0) {
     return result;
 }
 void BattleActivateSelectedCommand(u8 actorSlot) {
-    s32 off;
     s32 sel;
     u16 mask;
     s32 i;
-    u8 value;
     BattleCommandCellState *pCell;
     u8 *pUses;
     u8 *pIds;
 
     g_BattleSoundEnabled = 0;
     BattleApplySlotMaskToEffects(0);
-    value = BATTLE_COMMAND_NONE;
-    for (off = 0x8B8; off >= 0; off -= 0x48) {
-        g_BattleCommandSlotIds[off] = value;
+    for (i = 0; i < BATTLE_COMMAND_RECORD_COUNT; i++) {
+        g_BattleCommandRecords[i].command = BATTLE_COMMAND_NONE;
     }
     BattleInitActorSlotAnimation(1, actorSlot, g_BattleCommandQueue->slots[actorSlot].targetSlot, BattleFindMinValueOtherSlot(actorSlot));
     sel = g_BattleCommandEntries[g_BattleCommandQueue->commandId].flags & BATTLE_COMMAND_TARGET_MODE_MASK;
@@ -576,9 +556,9 @@ void BattleActivateSelectedCommand(u8 actorSlot) {
     g_BattleCommandSlotIds[g_BattleCommandQueue->count * sizeof(BattleCommandRecord)] = 0xF5;
     g_BattleCommandSlotMasks[g_BattleCommandQueue->count * 36] = g_BattleActionParam;
     g_BattleCommandCodes[g_BattleCommandQueue->count * sizeof(BattleCommandRecord)] = actorSlot;
-    g_BattleCommandRecords[g_BattleCommandQueue->count].slotMask = g_BattleActionSlotMask;
+    g_BattleCommandRecords[g_BattleCommandQueue->count].slotMask = g_BattleActionSlotMask[0];
     for (i = MAX_PARTY_MEMBERS; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
-        if (BattleMaskHasSlotBit(g_BattleActionSlotMask, i) != 0) {
+        if (BattleMaskHasSlotBit(g_BattleActionSlotMask[0], i) != 0) {
             BattleSetSlotRegistersFromActor(actorSlot, i);
         }
     }
@@ -824,7 +804,7 @@ void BattleSetPrimFlagsTwoSlotsMode3(u8 arg0) {
 // player queued (g_BattleCommandQueue->unk2C4) and queues each one as a battle command, then
 // waits for the queue to run dry. Returns 1 while the queued commands are being run, 0 when
 // the menu ended without any.
-s32 BattleRunQueuedSlotCommands(u8 arg0) {
+u8 BattleRunQueuedSlotCommands(u8 arg0) {
     s32 result;
     s32 i;
     s32 off;
@@ -862,7 +842,7 @@ s32 BattleRunQueuedSlotCommands(u8 arg0) {
                 g_BattleCommandSlotIds[off] = g_BattleCommandQueue->unk2DC - 1;
                 off = g_BattleCommandQueue->count * sizeof(BattleCommandRecord);
                 g_BattleCommandCodes[off] = arg0;
-                g_BattleCommandRecords[g_BattleCommandQueue->count].slotMask = g_BattleActionSlotMask;
+                g_BattleCommandRecords[g_BattleCommandQueue->count].slotMask = g_BattleActionSlotMask[0];
                 g_BattleCommandQueue->count = g_BattleCommandQueue->count + 1;
             }
         }
@@ -875,37 +855,24 @@ s32 BattleRunQueuedSlotCommands(u8 arg0) {
     return result;
 }
 
-
-
 // Command-combo menu: draws the slot's commands, lets the player queue them within the cost budget,
-// returns 0/1 for confirmed/cancelled. PARKED 87.21% (1200 bytes = retail's size, 300 insns vs 316),
-// gcc 2.6.3; frame 0x90 matches (retail has an unused 8-byte array at sp+0x38). Residual: in the
-// command-list loop retail recomputes both table addresses each iteration (stride accumulator li
-// 0x118, lui/addu of D_800CDD57) where we hoist them, and the callee-saved hand-out differs from
-// there on. Ruled out: typed [slot][row].commandPointCost views, inline conditionRows read, index-
-// first offsets, for-loop array clear.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc15", func_8008C81C);
-#else
+// returns 0/1 for confirmed/cancelled.
 u8 func_8008C81C(u8 arg0) {
-    u8 cmdIdx[8];
-    u8 cellQueued[8];
-    u8 cmdCost[8];
-    u8 unused[8];
+    u8 cmdIdx[16];
+    u8 cmdCost[16];
     u8 backup[8];
     s32 primIndex;
     u8 primCount;
     u8 dirty;
-    UnkGearState *pCond;
-    s32 slotOff;
+    u8 *pCost;
+    s32 rowOff;
     u8 remaining;
     u8 cursor;
     u8 picked;
     s32 result;
     s32 i;
     s32 k;
-    u8 *pCell;
-    u8 *pCost;
+    u32 cell;
 
     result = 0;
     cursor = 0;
@@ -921,18 +888,17 @@ u8 func_8008C81C(u8 arg0) {
         g_BattleCommandQueue->unk2C4[i] = BATTLE_COMMAND_NONE;
         D_800C3DE0[i] = BATTLE_COMMAND_NONE;
     }
-    // retail clears this array and never reads it again
-    pCell = cellQueued;
-    do {
-        *pCell++ = 0;
-    } while ((s32)pCell < (s32)&cellQueued[BATTLE_COMBO_CELL_COUNT]);
-    pCond = &g_GameState.conditionRows[D_80059468[arg0]];
-    slotOff = arg0 * BATTLE_CELL_ACTION_BLOCK_SIZE;
+    // the menu has 8 cells; the upper half of both tables is spare
+    for (i = BATTLE_COMBO_CELL_COUNT; i < 16; i++) {
+        cmdIdx[i] = 0;
+    }
     k = 0;
     for (i = 0; i < BATTLE_COMBO_STEP_MAX; i++) {
-        if ((u16)BattleMaskHasStatusBit(pCond->commandMask, i) != 0) {
+        if (BattleMaskHasStatusBit(g_GameState.conditionRows[D_80059468[arg0]].commandMask, i) != 0) {
+            pCost = &cmdCost[k];
             cmdIdx[k] = i;
-            cmdCost[k] = D_800CDD57[slotOff + (i + BATTLE_COMBO_STEP_MAX) * sizeof(BattleActionRow)];
+            rowOff = (i + BATTLE_COMBO_STEP_MAX) * sizeof(BattleActionRow) + arg0 * BATTLE_CELL_ACTION_BLOCK_SIZE;
+            *pCost = ((BattleActionRow *)(g_BattleCellActionRows + rowOff))->comboCost;
             k++;
         }
     }
@@ -949,24 +915,27 @@ u8 func_8008C81C(u8 arg0) {
             BattleDrawSpriteColumnBorder(arg0, remaining);
             dirty = 0;
         }
-        BattleStepAnimatedCursorPrim((cursor & 1) * 0x88 + (cursor & 1) * 4 + 0x1E,
-                                     (cursor >> 1) * 16 + 0x64, &primIndex, &primCount);
+        cell = cursor;
+        BattleStepAnimatedCursorPrim((cell & 1) * 0x88 + 0x1E + (cell & 1) * 4,
+                                     (cell >> 1) * 16 + 0x64, &primIndex, &primCount);
         BattleUpdateFrame();
         switch (g_BattleMenuEvent) {
         case 5:
             if (picked != 0) {
                 picked--;
+                remaining += backup[picked];
                 dirty = 1;
                 g_BattleCommandQueue->unk2C4[picked] = BATTLE_COMMAND_NONE;
                 D_800C3DE0[picked] = BATTLE_COMMAND_NONE;
-                remaining += backup[picked];
             } else {
                 result = 2;
             }
             break;
         case 4:
             if (cursor == BATTLE_COMBO_STEP_MAX) {
-                if (g_BattleCommandQueue->unk2C4[0] != BATTLE_COMMAND_NONE) {
+                if (g_BattleCommandQueue->unk2C4[0] == BATTLE_COMMAND_NONE) {
+                    result = 2;
+                } else {
                     BattleFreeSlotPrims(0);
                     g_BattleDisplayState->pulseTriangleActive = 1;
                     if (BattleRunTargetSlotSelection(0x1000, arg0, 1) != 0) {
@@ -976,19 +945,16 @@ u8 func_8008C81C(u8 arg0) {
                         g_BattleDisplayState->pulseTriangleActive = 0;
                         BattleSetPrimFlagsTwoSlotsMode3(arg0);
                     }
-                } else {
-                    result = 2;
                 }
             } else if (picked != BATTLE_COMBO_STEP_MAX) {
                 if (cmdIdx[cursor] != BATTLE_COMMAND_NONE) {
-                    pCost = &cmdCost[cursor];
-                    if (remaining >= *pCost) {
+                    if (remaining >= cmdCost[cursor]) {
                         g_BattleCommandQueue->unk2C4[picked] = cmdIdx[cursor];
                         D_800C3DE0[picked] = cursor;
-                        backup[picked] = *pCost;
+                        remaining -= cmdCost[cursor];
+                        backup[picked] = cmdCost[cursor];
                         picked++;
                         dirty = 1;
-                        remaining -= *pCost;
                     }
                 }
             }
@@ -1024,7 +990,6 @@ u8 func_8008C81C(u8 arg0) {
     }
     return result - 1;
 }
-#endif
 
 
 

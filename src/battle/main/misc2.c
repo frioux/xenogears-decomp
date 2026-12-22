@@ -28,21 +28,6 @@ typedef struct {
     /* 0xE6 */ u8 enabled[4];
 } BattlePulseWork; // Size: 0xEA
 
-// Partial view of the packet prim pool g_BattleGraphicsWork->pPacketPrims points at
-// (BATTLE_PACKET_PRIM_POOL_SIZE bytes): the prim index each list of POLY_FT4s is
-// drawn at, and the flag gating the four blocks at +0x0.
-typedef struct {
-    /* 0x000 */ POLY_FT4 prims[0x29];
-    /* 0x668 */ u8 ft4PrimIndex;  // prim index of the blocks at +0x0/+0x50/+0xA0/+0xF0
-    /* 0x669 */ u8 pending;       // while set, the four blocks at +0x0 have prims to add
-    /* 0x66A */ u8 pairPrimIndex; // prim index of the lists at +0x280/+0x2D0/+0x320/+0x370
-    /* 0x66B */ u8 pairPrimsPending; // while set, the pair lists and the menu cell list are added
-    /* 0x66C */ u8 cellPrimIndex;  // prim index the cell prims were built at
-    /* 0x66D */ u8 labelDrawn;     // set once the cell drew its label string
-    /* 0x66E */ u8 digitCount;     // digits written into that bank
-    /* 0x66F */ u8 numberPrimsPending; // while set, the cell's number prims are added
-} BattlePacketPrims; // Size: 0x670
-
 // Partial view of the sprite column draw buffer g_BattleSpriteColumnWork points at
 // (0x5DA4 bytes, allocated by BattleAllocDrawBuffer). 0x0000-0x5D70 is prim data:
 // one area per prim list, 0x50 bytes per package of that list, in the order the
@@ -91,16 +76,13 @@ typedef struct {
 } BattleSlotDisplayValue; // Size: 0x8
 
 extern u8 g_DebugPageIndex;
-extern u8 *g_BattleGraphicsWork;
+extern BattleGraphicsWork *g_BattleGraphicsWork;
 extern u8 g_BattleDisplayMode;
 extern u8 g_BattleFrameDrawSuppressed;
 extern u8 *g_BattleCurOT[];
 extern s32 g_BattleRenderString;
 extern BattlePrimPool *g_BattlePrimPool;
-extern s32 g_BattlePrimStartIndex;
-// the same object as g_BattlePrimStartIndex, declared as an array: stores through prim
-// pointers may then alias it, so it is re-read after each one.
-extern s32 g_BattlePrimStartIndexTable[] __asm__("g_BattlePrimStartIndex");
+extern s32 g_BattlePrimStartIndex[];
 extern void *g_BattleSpriteArchive;
 extern BattleWork *g_BattleDisplayState;
 extern BattlePulseWork *g_BattlePulseTrianglePrims;
@@ -173,14 +155,14 @@ typedef struct {
     /* 0x835C */ BattleDigitPanel digitPanels[3];
 } BattleHudPrims;
 #define HUD_PRIMS ((BattleHudPrims *)g_BattleGraphicsWork)
-#define TILES ((BattleTilePageCoords *)(g_BattleGraphicsWork + 0xA238))
+#define TILES ((BattleTilePageCoords *)((u8 *)g_BattleGraphicsWork + 0xA238))
 // the four cluts the slot gauge bars are drawn with
-#define GAUGE_CLUTS ((u16 *)(g_BattleGraphicsWork + 0xA2AC))
+#define GAUGE_CLUTS ((u16 *)((u8 *)g_BattleGraphicsWork + 0xA2AC))
 // g_BattleSlotActorIds viewed as its 0x1C-byte rows.
 extern u8 g_BattleSlotActorIdRows[][0x1C] __asm__("g_BattleSlotActorIds");
 
 extern s32 func_8002675C(void *pDir, s32 index, void *pPrims, s32 context, s16 x, s16 y, s16 scale);
-extern void BattleSetPolyFT4RectH13(POLY_FT4 *p, u16 x, s16 y, u8 u, u8 v, u8 dx);
+extern void BattleSetPolyFT4RectH13(POLY_FT4 *p, u16 x, u16 y, u8 u, u8 v, u8 dx);
 extern void BattleAddPrimListToOT(u8 *pDest, s32 packageCount, s32 primStart);
 extern void BattleRenderActorSplitDigitPanel(s32 index, u8 arg1);
 extern void BattleRenderActorStatDigits(s32 index, u8 arg1);
@@ -261,15 +243,15 @@ void BattleAddTwoPrimLists(void) {
 
 void BattleAddThreeFlaggedPrimLists(void) {
     if (g_BattleDisplayState->spriteColumnPending != 0) {
-        BattleAddPrimListToOT(g_BattleGraphicsWork + 0xBA8, g_BattleDisplayState->spriteColumnPackageCount, g_BattleDisplayState->spriteColumnPrimStart);
+        BattleAddPrimListToOT((u8 *)g_BattleGraphicsWork + 0xBA8, g_BattleDisplayState->spriteColumnPackageCount, g_BattleDisplayState->spriteColumnPrimStart);
     }
 
     if (g_BattleDisplayState->cursorPending != 0) {
-        BattleAddPrimListToOT(g_BattleGraphicsWork + 0x27C8, g_BattleDisplayState->cursorPackageCount, g_BattleDisplayState->cursorPrimStart);
+        BattleAddPrimListToOT((u8 *)g_BattleGraphicsWork + 0x27C8, g_BattleDisplayState->cursorPackageCount, g_BattleDisplayState->cursorPrimStart);
     }
 
     if (g_BattleDisplayState->menuColumnPending != 0) {
-        BattleAddPrimListToOT(g_BattleGraphicsWork + 0x1E68, g_BattleDisplayState->menuColumnPackageCount, g_BattleDisplayState->menuColumnPrimStart);
+        BattleAddPrimListToOT((u8 *)g_BattleGraphicsWork + 0x1E68, g_BattleDisplayState->menuColumnPackageCount, g_BattleDisplayState->menuColumnPrimStart);
     }
 }
 
@@ -280,7 +262,7 @@ void BattleAddPanelAndSlotPrimLists(void) {
     u32 slotPrimOfs;
     u32 primOfs2;
 
-    primOfs = g_BattlePrimStartIndex * 12 + 0x8920;
+    primOfs = g_BattlePrimStartIndex[0] * 12 + 0x8920;
     AddPrim(g_BattleCurOT[0] + 4, (u8 *)(primOfs + (u32)g_BattleGraphicsWork));
 
     for (i = 0; i < 4; i++) {
@@ -290,7 +272,7 @@ void BattleAddPanelAndSlotPrimLists(void) {
         }
     }
 
-    primOfs2 = g_BattlePrimStartIndex * 12 + 0x8908;
+    primOfs2 = g_BattlePrimStartIndex[0] * 12 + 0x8908;
     AddPrim(g_BattleCurOT[0] + 4, (u8 *)(primOfs2 + (u32)g_BattleGraphicsWork));
 
     for (i = 0; i < 7; i++) {
@@ -330,115 +312,81 @@ void BattleRenderSlotStatDigits(void) {
                 } else {
                     BattleRenderActorSplitDigitPanel(i, value);
                 }
-                g_BattleDisplayState->statDigitPrimStart[i] = *(u8 *)&g_BattlePrimStartIndex;
+                g_BattleDisplayState->statDigitPrimStart[i] = *(u8 *)&g_BattlePrimStartIndex[0];
                 g_BattleDisplayState->slotMarks[i] = 0;
             }
         }
     }
 }
 void BattleAddFourSlotPrims(void) {
-    BattlePacketPrims *p;
-
-    p = ((BattleGraphicsWork *)g_BattleGraphicsWork)->pPacketPrims;
-    if (p->pending == 0) {
+    if (g_BattleGraphicsWork->pPacketPrims->textPending == 0) {
         return;
     }
 
-    // Each AddPrim re-reads pPacketPrims, as retail does. The integer sum below (not
-    // &p->prims[i + n]) is also retail's: the subscript form puts the base first in the
-    // addu and measures 99.43%.
-
-    AddPrim(g_BattleCurOT[0] + 4, (u8 *)(p->ft4PrimIndex * sizeof(POLY_FT4) + (s32)p));
-    p = ((BattleGraphicsWork *)g_BattleGraphicsWork)->pPacketPrims;
-    AddPrim(g_BattleCurOT[0] + 4, (u8 *)(p->ft4PrimIndex * sizeof(POLY_FT4) + (0x50 + (s32)p)));
-    p = ((BattleGraphicsWork *)g_BattleGraphicsWork)->pPacketPrims;
-    AddPrim(g_BattleCurOT[0] + 4, (u8 *)(p->ft4PrimIndex * sizeof(POLY_FT4) + (0xA0 + (s32)p)));
-    p = ((BattleGraphicsWork *)g_BattleGraphicsWork)->pPacketPrims;
-    AddPrim(g_BattleCurOT[0] + 4, (u8 *)(p->ft4PrimIndex * sizeof(POLY_FT4) + (0xF0 + (s32)p)));
+    AddPrim(g_BattleCurOT[0] + 4, &g_BattleGraphicsWork->pPacketPrims->textQuads[0][g_BattleGraphicsWork->pPacketPrims->textPrimStart]);
+    AddPrim(g_BattleCurOT[0] + 4, &g_BattleGraphicsWork->pPacketPrims->textQuads[1][g_BattleGraphicsWork->pPacketPrims->textPrimStart]);
+    AddPrim(g_BattleCurOT[0] + 4, &g_BattleGraphicsWork->pPacketPrims->textQuads[2][g_BattleGraphicsWork->pPacketPrims->textPrimStart]);
+    AddPrim(g_BattleCurOT[0] + 4, &g_BattleGraphicsWork->pPacketPrims->textQuads[3][g_BattleGraphicsWork->pPacketPrims->textPrimStart]);
 }
 void BattleAddPrimPair320(void) {
-    BattlePacketPrims *p;
-
-    p = ((BattleGraphicsWork *)g_BattleGraphicsWork)->pPacketPrims;
-    AddPrim(g_BattleCurOT[0] + 4, (u8 *)(p->pairPrimIndex * sizeof(POLY_FT4) + (0x320 + (s32)p)));
-    p = ((BattleGraphicsWork *)g_BattleGraphicsWork)->pPacketPrims;
-    AddPrim(g_BattleCurOT[0] + 4, (u8 *)(p->pairPrimIndex * sizeof(POLY_FT4) + (0x370 + (s32)p)));
+    AddPrim(g_BattleCurOT[0] + 4, &g_BattleGraphicsWork->pPacketPrims->rowIconQuads[g_BattleGraphicsWork->pPacketPrims->cellPrimStart]);
+    AddPrim(g_BattleCurOT[0] + 4, &g_BattleGraphicsWork->pPacketPrims->targetIconQuads[g_BattleGraphicsWork->pPacketPrims->cellPrimStart]);
 }
 void BattleAddPrimPair280(void) {
-    BattlePacketPrims *p;
-
-    p = ((BattleGraphicsWork *)g_BattleGraphicsWork)->pPacketPrims;
-    AddPrim(g_BattleCurOT[0] + 4, (u8 *)(p->pairPrimIndex * sizeof(POLY_FT4) + (0x280 + (s32)p)));
-    p = ((BattleGraphicsWork *)g_BattleGraphicsWork)->pPacketPrims;
-    AddPrim(g_BattleCurOT[0] + 4, (u8 *)(p->pairPrimIndex * sizeof(POLY_FT4) + (0x2D0 + (s32)p)));
+    AddPrim(g_BattleCurOT[0] + 4, &g_BattleGraphicsWork->pPacketPrims->lineQuads[0][g_BattleGraphicsWork->pPacketPrims->cellPrimStart]);
+    AddPrim(g_BattleCurOT[0] + 4, &g_BattleGraphicsWork->pPacketPrims->lineQuads[1][g_BattleGraphicsWork->pPacketPrims->cellPrimStart]);
 }
 
 void BattleAddDisplayStatePrims(void) {
-    BattlePacketPrims *p;
-
     switch (g_BattleDisplayState->primState) {
     case 1:
         BattleAddFourSlotPrims();
-        p = ((BattleGraphicsWork *)g_BattleGraphicsWork)->pPacketPrims;
-        if (p->pending != 0) {
-            AddPrim(g_BattleCurOT[0] + 4, (u8 *)(p->cellPrimIndex * sizeof(POLY_FT4) + (0x410 + (s32)p)));
-            p = ((BattleGraphicsWork *)g_BattleGraphicsWork)->pPacketPrims;
-            AddPrim(g_BattleCurOT[0] + 4, (u8 *)(p->cellPrimIndex * sizeof(POLY_FT4) + (0x460 + (s32)p)));
-            p = ((BattleGraphicsWork *)g_BattleGraphicsWork)->pPacketPrims;
-            AddPrim(g_BattleCurOT[0] + 4, (u8 *)(p->cellPrimIndex * sizeof(POLY_FT4) + (0x4B0 + (s32)p)));
-            p = ((BattleGraphicsWork *)g_BattleGraphicsWork)->pPacketPrims;
-            AddPrim(g_BattleCurOT[0] + 4, (u8 *)(p->cellPrimIndex * sizeof(POLY_FT4) + (0x500 + (s32)p)));
-            p = ((BattleGraphicsWork *)g_BattleGraphicsWork)->pPacketPrims;
-            AddPrim(g_BattleCurOT[0] + 4, (u8 *)(p->cellPrimIndex * sizeof(POLY_FT4) + (0x550 + (s32)p)));
-            p = ((BattleGraphicsWork *)g_BattleGraphicsWork)->pPacketPrims;
-            AddPrim(g_BattleCurOT[0] + 4, (u8 *)(p->cellPrimIndex * sizeof(POLY_FT4) + (0x5A0 + (s32)p)));
+        if (g_BattleGraphicsWork->pPacketPrims->textPending != 0) {
+            AddPrim(g_BattleCurOT[0] + 4, &g_BattleGraphicsWork->pPacketPrims->cellPanelQuads[g_BattleGraphicsWork->pPacketPrims->numberPrimStart]);
+            AddPrim(g_BattleCurOT[0] + 4, &g_BattleGraphicsWork->pPacketPrims->numberQuads[0][g_BattleGraphicsWork->pPacketPrims->numberPrimStart]);
+            AddPrim(g_BattleCurOT[0] + 4, &g_BattleGraphicsWork->pPacketPrims->numberQuads[1][g_BattleGraphicsWork->pPacketPrims->numberPrimStart]);
+            AddPrim(g_BattleCurOT[0] + 4, &g_BattleGraphicsWork->pPacketPrims->numberQuads[2][g_BattleGraphicsWork->pPacketPrims->numberPrimStart]);
+            AddPrim(g_BattleCurOT[0] + 4, &g_BattleGraphicsWork->pPacketPrims->numberQuads[3][g_BattleGraphicsWork->pPacketPrims->numberPrimStart]);
+            AddPrim(g_BattleCurOT[0] + 4, &g_BattleGraphicsWork->pPacketPrims->cellFrameQuads[g_BattleGraphicsWork->pPacketPrims->numberPrimStart]);
         }
-        p = ((BattleGraphicsWork *)g_BattleGraphicsWork)->pPacketPrims;
-        if (p->pairPrimsPending != 0) {
-            if (p->digitCount != 0) {
-                AddPrim(g_BattleCurOT[0] + 4, (u8 *)(p->cellPrimIndex * sizeof(POLY_FT4) + (0x3C0 + (s32)p)));
+        if (g_BattleGraphicsWork->pPacketPrims->cellPending != 0) {
+            if (g_BattleGraphicsWork->pPacketPrims->digitCount != 0) {
+                AddPrim(g_BattleCurOT[0] + 4, &g_BattleGraphicsWork->pPacketPrims->cellIconQuads[g_BattleGraphicsWork->pPacketPrims->numberPrimStart]);
             }
-            p = ((BattleGraphicsWork *)g_BattleGraphicsWork)->pPacketPrims;
-            AddPrim(g_BattleCurOT[0] + 4, (u8 *)(p->pairPrimIndex * sizeof(POLY_FT4) + (0x140 + (s32)p)));
+            AddPrim(g_BattleCurOT[0] + 4, &g_BattleGraphicsWork->pPacketPrims->titleQuads[g_BattleGraphicsWork->pPacketPrims->cellPrimStart]);
             BattleAddPrimListToOT(
-                (u8 *)((BattleGraphicsWork *)g_BattleGraphicsWork)->pPacketPrims + 0x190,
-                ((BattlePacketPrims *)((BattleGraphicsWork *)g_BattleGraphicsWork)->pPacketPrims)->digitCount,
-                ((BattlePacketPrims *)((BattleGraphicsWork *)g_BattleGraphicsWork)->pPacketPrims)->pairPrimIndex);
+                g_BattleGraphicsWork->pPacketPrims->digitQuads,
+                g_BattleGraphicsWork->pPacketPrims->digitCount,
+                g_BattleGraphicsWork->pPacketPrims->cellPrimStart);
             BattleAddPrimPair280();
             BattleAddPrimPair320();
         }
         break;
     case 2:
         BattleAddFourSlotPrims();
-        p = ((BattleGraphicsWork *)g_BattleGraphicsWork)->pPacketPrims;
-        if (p->pairPrimsPending != 0) {
-            AddPrim(g_BattleCurOT[0] + 4, (u8 *)(p->pairPrimIndex * sizeof(POLY_FT4) + (0x140 + (s32)p)));
-            p = ((BattleGraphicsWork *)g_BattleGraphicsWork)->pPacketPrims;
-            AddPrim(g_BattleCurOT[0] + 4, (u8 *)(p->pairPrimIndex * sizeof(POLY_FT4) + (0x190 + (s32)p)));
+        if (g_BattleGraphicsWork->pPacketPrims->cellPending != 0) {
+            AddPrim(g_BattleCurOT[0] + 4, &g_BattleGraphicsWork->pPacketPrims->titleQuads[g_BattleGraphicsWork->pPacketPrims->cellPrimStart]);
+            AddPrim(g_BattleCurOT[0] + 4, &g_BattleGraphicsWork->pPacketPrims->digitQuads[g_BattleGraphicsWork->pPacketPrims->cellPrimStart]);
         }
-        if (((BattlePacketPrims *)((BattleGraphicsWork *)g_BattleGraphicsWork)->pPacketPrims)->labelDrawn != 0) {
+        if (g_BattleGraphicsWork->pPacketPrims->labelDrawn != 0) {
             BattleAddPrimPair320();
             BattleAddPrimPair280();
         }
         break;
     case 3:
         BattleAddFourSlotPrims();
-        p = ((BattleGraphicsWork *)g_BattleGraphicsWork)->pPacketPrims;
-        if (p->numberPrimsPending != 0) {
-            AddPrim(g_BattleCurOT[0] + 4, (u8 *)(p->cellPrimIndex * 36 + (0x5F0 + (s32)p)));
-            p = ((BattleGraphicsWork *)g_BattleGraphicsWork)->pPacketPrims;
-            AddPrim(g_BattleCurOT[0] + 4, (u8 *)(p->cellPrimIndex * 24 + (0x638 + (s32)p)));
+        if (g_BattleGraphicsWork->pPacketPrims->numberPending != 0) {
+            AddPrim(g_BattleCurOT[0] + 4, &g_BattleGraphicsWork->pPacketPrims->gouraudQuads[g_BattleGraphicsWork->pPacketPrims->numberPrimStart]);
+            AddPrim(g_BattleCurOT[0] + 4, &g_BattleGraphicsWork->pPacketPrims->flatQuads[g_BattleGraphicsWork->pPacketPrims->numberPrimStart]);
         }
         break;
     case 4:
         BattleAddFourSlotPrims();
-        p = ((BattleGraphicsWork *)g_BattleGraphicsWork)->pPacketPrims;
-        if (p->pairPrimsPending != 0) {
-            if (p->digitCount != 0) {
-                AddPrim(g_BattleCurOT[0] + 4, (u8 *)(p->cellPrimIndex * sizeof(POLY_FT4) + (0x3C0 + (s32)p)));
+        if (g_BattleGraphicsWork->pPacketPrims->cellPending != 0) {
+            if (g_BattleGraphicsWork->pPacketPrims->digitCount != 0) {
+                AddPrim(g_BattleCurOT[0] + 4, &g_BattleGraphicsWork->pPacketPrims->cellIconQuads[g_BattleGraphicsWork->pPacketPrims->numberPrimStart]);
             }
-            p = ((BattleGraphicsWork *)g_BattleGraphicsWork)->pPacketPrims;
-            AddPrim(g_BattleCurOT[0] + 4, (u8 *)(p->pairPrimIndex * sizeof(POLY_FT4) + (0x140 + (s32)p)));
+            AddPrim(g_BattleCurOT[0] + 4, &g_BattleGraphicsWork->pPacketPrims->titleQuads[g_BattleGraphicsWork->pPacketPrims->cellPrimStart]);
             BattleAddPrimPair280();
             BattleAddPrimPair320();
         }
@@ -574,7 +522,7 @@ void BattleAddPrimAndRenderObject(void) {
     }
 
     if (g_BattleDisplayState->objectRenderPending != 0) {
-        func_80034888(g_BattleRenderString, g_BattleCurOT[0] + 4, g_BattlePrimStartIndex);
+        func_80034888(g_BattleRenderString, g_BattleCurOT[0] + 4, g_BattlePrimStartIndex[0]);
     }
 }
 
@@ -614,33 +562,33 @@ void BattleBuildSlotGaugePrims(void) {
         switch (pSlotGraphics[0x853D]) {
         case 1:
             // a value bar: two pixels per unit of the slot's display value, drawn green
-            setXY4(&HUD_PRIMS->gauges[slot * 2 + g_BattlePrimStartIndexTable[0]],
+            setXY4(&HUD_PRIMS->gauges[slot * 2 + g_BattlePrimStartIndex[0]],
                    slot * 0x60 + (g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + slot] + 0x28), 0x22,
                    slot * 0x60 + (g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + slot] + 0x28) + g_BattleSlotDisplayValue[slot].value * 2, 0x22,
                    slot * 0x60 + (g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + slot] + 0x28), 0x26,
                    slot * 0x60 + (g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + slot] + 0x28) + g_BattleSlotDisplayValue[slot].value * 2, 0x26);
-            setRGB0(&HUD_PRIMS->gauges[slot * 2 + g_BattlePrimStartIndexTable[0]], 0, 0xFF, 0);
-            setRGB1(&HUD_PRIMS->gauges[slot * 2 + g_BattlePrimStartIndexTable[0]], 0, 0xFF, 0);
+            setRGB0(&HUD_PRIMS->gauges[slot * 2 + g_BattlePrimStartIndex[0]], 0, 0xFF, 0);
+            setRGB1(&HUD_PRIMS->gauges[slot * 2 + g_BattlePrimStartIndex[0]], 0, 0xFF, 0);
             break;
         case 2:
             value = D_800CCDC4[slot].flags;
             full = D_800CCDC6[slot].flags;
             // the gauge is 56 pixels wide at 100 percent
             width = value * 100 / full * 5600 / 10000;
-            setXY4(&HUD_PRIMS->gauges[slot * 2 + g_BattlePrimStartIndexTable[0]],
+            setXY4(&HUD_PRIMS->gauges[slot * 2 + g_BattlePrimStartIndex[0]],
                    slot * 0x60 + (g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + slot] + 0x28), 0x22,
                    slot * 0x60 + 0x28 + g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + slot] + width, 0x22,
                    slot * 0x60 + (g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + slot] + 0x28), 0x26,
                    slot * 0x60 + 0x28 + g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + slot] + width, 0x26);
             if (value >= full / 4) {
-                setRGB0(&HUD_PRIMS->gauges[slot * 2 + g_BattlePrimStartIndexTable[0]], 0, 0, 0xFF);
-                setRGB1(&HUD_PRIMS->gauges[slot * 2 + g_BattlePrimStartIndexTable[0]], 0, 0, 0xFF);
+                setRGB0(&HUD_PRIMS->gauges[slot * 2 + g_BattlePrimStartIndex[0]], 0, 0, 0xFF);
+                setRGB1(&HUD_PRIMS->gauges[slot * 2 + g_BattlePrimStartIndex[0]], 0, 0, 0xFF);
             } else if (value >= full / 8) {
-                setRGB0(&HUD_PRIMS->gauges[slot * 2 + g_BattlePrimStartIndexTable[0]], 0xFF, 0xFF, 0);
-                setRGB1(&HUD_PRIMS->gauges[slot * 2 + g_BattlePrimStartIndexTable[0]], 0xFF, 0xFF, 0);
+                setRGB0(&HUD_PRIMS->gauges[slot * 2 + g_BattlePrimStartIndex[0]], 0xFF, 0xFF, 0);
+                setRGB1(&HUD_PRIMS->gauges[slot * 2 + g_BattlePrimStartIndex[0]], 0xFF, 0xFF, 0);
             } else {
-                setRGB0(&HUD_PRIMS->gauges[slot * 2 + g_BattlePrimStartIndexTable[0]], 0xFF, 0x7F, 0x7F);
-                setRGB1(&HUD_PRIMS->gauges[slot * 2 + g_BattlePrimStartIndexTable[0]], 0xFF, 0x7F, 0x7F);
+                setRGB0(&HUD_PRIMS->gauges[slot * 2 + g_BattlePrimStartIndex[0]], 0xFF, 0x7F, 0x7F);
+                setRGB1(&HUD_PRIMS->gauges[slot * 2 + g_BattlePrimStartIndex[0]], 0xFF, 0x7F, 0x7F);
             }
             break;
         }
@@ -665,12 +613,12 @@ void func_80075938(void) {
             }
             if (g_BattleDisplayState->panelMode[slot] == 0) {
                 width[slot] = (100 - (g_BattleSlotCountdownTimers[slot] * 100) / g_BattleSlotCountdownTimers[slot - 0xB]) * 5600 / 10000;
-                setXY4(&HUD_PRIMS->gaugeBars[slot * 2 + g_BattlePrimStartIndexTable[0]],
+                setXY4(&HUD_PRIMS->gaugeBars[slot * 2 + g_BattlePrimStartIndex[0]],
                        g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + slot] + slot * 0x60 + 0x2D, 0x1A,
                        slot * 0x60 + (g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + slot] + 0x2C) + ((u16)width[slot] + 1), 0x1A,
                        g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + slot] + slot * 0x60 + 0x2D, 0x1E,
                        slot * 0x60 + (g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + slot] + 0x2C) + ((u16)width[slot] + 1), 0x1E);
-                setUVWH(&HUD_PRIMS->gaugeBars[slot * 2 + g_BattlePrimStartIndexTable[0]],
+                setUVWH(&HUD_PRIMS->gaugeBars[slot * 2 + g_BattlePrimStartIndex[0]],
                         (TILES[0].texPageX & 0x3F) << 1, TILES[0].texPageY, width[slot] * 2, 4);
                 if (((D_800CCD6C[slot * 0xB8] | D_800CCD6E[slot * 0xB8]) & 0x8000) != 0) {
                     clut = GAUGE_CLUTS[3];
@@ -679,18 +627,18 @@ void func_80075938(void) {
                 } else {
                     clut = GAUGE_CLUTS[0];
                 }
-                HUD_PRIMS->gaugeBars[slot * 2 + g_BattlePrimStartIndexTable[0]].clut = clut;
+                HUD_PRIMS->gaugeBars[slot * 2 + g_BattlePrimStartIndex[0]].clut = clut;
                 g_BattleDisplayState->panelActive[slot] = 1;
             } else {
                 width[slot] = (100 - g_BattleSlotCountdownTimers[slot]) * 5600 / 10000;
                 if (g_BattleSlotFlags[flagsOff] != 0 && g_BattleActorCharIds[slot] != 7) {
                     width[slot] = (D_800CCDC4[slot].flags * 100 / D_800CCDC6[slot].flags) * 5600 / 10000;
                 }
-                setXY4(&HUD_PRIMS->gaugeBars[6 + g_BattlePrimStartIndexTable[0]],
+                setXY4(&HUD_PRIMS->gaugeBars[6 + g_BattlePrimStartIndex[0]],
                        0xC, 0xCE, 0xC, 0xCE - width[slot] * 2, 0x14, 0xCE, 0x14, 0xCE - width[slot] * 2);
-                setUVWH(&HUD_PRIMS->gaugeBars[6 + g_BattlePrimStartIndexTable[0]],
+                setUVWH(&HUD_PRIMS->gaugeBars[6 + g_BattlePrimStartIndex[0]],
                         (TILES[0].texPageX & 0x3F) << 1, TILES[0].texPageY, width[slot] * 2, 4);
-                HUD_PRIMS->gaugeBars[6 + g_BattlePrimStartIndexTable[0]].clut = GAUGE_CLUTS[1];
+                HUD_PRIMS->gaugeBars[6 + g_BattlePrimStartIndex[0]].clut = GAUGE_CLUTS[1];
                 if (g_BattleDisplayState->primListsPending != 0) {
                     g_BattleDisplayState->unk82 = 1;
                 }
@@ -799,18 +747,12 @@ void BattleInitPanelMove(s32 slot) {
 }
 
 // Steps the panel move of the slot and draws the panel at its current scale and angle.
-// PARKED 96.40% (728 bytes / 182 insns, retail's size), gcc 2.6.3. Retail loads the first call's
-// package count straight into s0 and shifts it in place; ours loads it into v1. Lead: 'first =
-// count; ... first * 0x50 ...; first *= 2' gives retail's lbu s0 (97.47%) but the shift sinks past
-// the second call into the loop-entry delay slot (724 bytes).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_80076710);
-#else
 void func_80076710(s32 slot) {
     u16 x[4];
     u16 y[4];
     s32 i;
     s32 first;
+    s32 j;
 
     for (i = 0; i < g_BattleDisplayState->moveSteps; i++) {
         g_BattleDisplayState->xOffset -= g_BattleDisplayState->xStep;
@@ -822,18 +764,18 @@ void func_80076710(s32 slot) {
 
     g_BattleDisplayState->scaledPanelPackageCount = 0;
     g_BattleDisplayState->scaledPanelPackageCount = func_80025FA8(g_BattleSpriteArchive, 0x52,
-        HUD_PRIMS->panelLists[3], g_BattlePrimStartIndexTable[0], x[0], y[0], g_BattleDisplayState->panelScale,
+        HUD_PRIMS->panelLists[3], g_BattlePrimStartIndex[0], x[0], y[0], g_BattleDisplayState->panelScale,
         g_BattleDisplayState->panelScale, g_BattleDisplayState->panelAngle);
     first = g_BattleDisplayState->scaledPanelPackageCount * 2;
     g_BattleDisplayState->scaledPanelPackageCount += func_80025FA8(g_BattleSpriteArchive, 0x53,
-        HUD_PRIMS->panelLists[3] + g_BattleDisplayState->scaledPanelPackageCount * 0x50, g_BattlePrimStartIndexTable[0],
+        HUD_PRIMS->panelLists[3] + g_BattleDisplayState->scaledPanelPackageCount * 0x50, g_BattlePrimStartIndex[0],
         x[0], y[0], g_BattleDisplayState->panelScale, g_BattleDisplayState->panelScale,
         g_BattleDisplayState->panelAngle);
     // Every package that is not a digit is drawn semi-transparent.
-    for (; first < g_BattleDisplayState->scaledPanelPackageCount * 2; first += 2) {
-        SetSemiTrans(&((POLY_FT4 *)HUD_PRIMS->panelLists[3])[first + g_BattlePrimStartIndexTable[0]], 1);
+    for (j = first; j < g_BattleDisplayState->scaledPanelPackageCount * 2; j += 2) {
+        SetSemiTrans(&((POLY_FT4 *)HUD_PRIMS->panelLists[3])[j + g_BattlePrimStartIndex[0]], 1);
     }
-    g_BattleDisplayState->scaledPanelPrimStart = g_BattlePrimStartIndexTable[0];
+    g_BattleDisplayState->scaledPanelPrimStart = g_BattlePrimStartIndex[0];
 
     for (i = 0; i < g_BattleDisplayState->sizeSteps; i++) {
         g_BattleDisplayState->panelScale += 0x66;
@@ -848,7 +790,6 @@ void func_80076710(s32 slot) {
         g_BattleDisplayState->panelMode[slot] = 1;
     }
 }
-#endif
 
 void BattleLoadImageAndSync(RECT *pRect, u_long *pData) {
     LoadImage(pRect, pData);
@@ -856,10 +797,10 @@ void BattleLoadImageAndSync(RECT *pRect, u_long *pData) {
 }
 
 s32 BattleDrawSpritePackage(s32 arg0, s32 arg1, s16 arg2, s16 arg3) {
-    return func_8002675C(g_BattleSpriteArchive, arg0, arg1, g_BattlePrimStartIndex, arg2, arg3, 0x1000);
+    return func_8002675C(g_BattleSpriteArchive, arg0, arg1, g_BattlePrimStartIndex[0], arg2, arg3, 0x1000);
 }
 
 s32 BattleDrawSpritePackageHalfScale(s32 arg0, s32 arg1, s16 arg2, s16 arg3) {
-    return func_8002675C(g_BattleSpriteArchive, arg0, arg1, g_BattlePrimStartIndex, arg2, arg3, 0x800);
+    return func_8002675C(g_BattleSpriteArchive, arg0, arg1, g_BattlePrimStartIndex[0], arg2, arg3, 0x800);
 }
 

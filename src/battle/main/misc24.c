@@ -22,7 +22,7 @@ extern void func_800AAD54(BattleActor *pActor, void *pPool, s32 result, s32 fram
 extern void BattleSnapActorToGround(BattleActor *pActor);
 extern s32 BattleUpdateScaledSpriteTransforms(BattleSprite* pSprites, s32 scale);
 extern s32 BattleUpdateSpriteTransforms(BattleSprite* pSprites, s32 scale);
-extern s32 func_800A0838(u8 *arg0, BattleSprite *pSprites, u16 unk3C, s16 unk1C);
+extern s32 func_800A0838(u8 *arg0, BattleSprite *pSprites, u32 unk3C, s32 unk1C);
 extern void func_800AE2A4(BattleActor *pActor, u8 *arg1, u8 *arg2);
 extern BattleBlock *BattleAllocBlock(void *pPool);
 extern s32 BattleFreeBlock(void *pPool, BattleBlock *pBlock);
@@ -145,7 +145,7 @@ void BattleAllocActorEntryArray(BattleActor *pActor) {
         pActor->pEntries = (mem_addr)pEntries;
     }
 }
-void BattleSetActorPrimaryCommand(s32 arg0, u8 arg1) {
+void BattleSetActorPrimaryCommand(s32 arg0, u16 arg1) {
     BattleActor *p;
 
     p = g_BattleActors[arg0];
@@ -408,7 +408,7 @@ extern u8 g_BattleStageIndex;
 extern u8 g_BattleStageLoadQueued;
 extern u8 g_FlagTimerWorkListAdds;
 extern s32 g_NumFlaggedTimerWorkListEntries;
-extern void BattleApplyNodeOffset(BattleActor *pActor, BattleSprite *pSprite, u8 flags, s16 x, s16 y, s16 z);
+extern void BattleApplyNodeOffset(BattleActor *pActor, BattleSprite *pSprite, char flags, s16 x, s16 y, s16 z);
 extern s32 BattleApplySpriteAnimFrame(BattleSprite *pSprites, BattleMoveCommand *pFrame);
 extern s16 BattleComputeScaledSine(s32 *pAxis, VECTOR *pV0, VECTOR *pV1, s32 divisor);
 extern s32 BattleFindGroundTriangle(SVECTOR *pPoint, s32 hint, s32 arg2);
@@ -435,8 +435,8 @@ extern void BattleSetModelNodeFlagRecursive(BattleActor *pActor, BattleSprite *p
 extern s32 BattleSetupSpriteKeyframeObjects(void *pPool, BattleSprite *pSprites, BattleMoveCommand *pFrame, u32 flags,
                                             s32 tag);
 extern void BattleTickCountersAndFreeUnitSlot(void);
-extern s32 func_800A1CF4(void *pPool, BattleSprite *pSprites, BattleMoveCommand *pFrame, u32 frames, s32 arg4,
-                         s32 arg5, s32 arg6);
+extern s32 func_800A1CF4(void *pPool, BattleSprite *pSprites, BattleMoveCommand *pFrame, u32 frames, u32 arg4,
+                         u32 arg5, s32 arg6);
 extern s32 func_800A2434(void *pPool, BattleSprite *pSprites, BattleMoveCommand *pFrame, u32 flags, s32 tag);
 extern void func_800A9FF0(s32 slot);
 extern int abs(int value);
@@ -445,8 +445,8 @@ extern s32 BattleFindTriangleContainingPoint(SVECTOR *pPoint);
 extern s32 BattleProjectPointOntoIndexedTriangle(s32 arg0, s32 index, s32 arg2);
 extern void BattleUpdateActorSlotsIfStateExists(void);
 extern void BattleFreeImageEntry(Temp8 *pTexture);
-extern void func_800A3640(Temp8 *pTexture, Temp8 *pSource, s32 mode, s32 effects, MATRIX *pRows, s16 x0, s16 y0,
-                          s16 color0, s16 x1, s16 y1, s16 color1, s16 x, s16 y, s32 width, s32 height,
+extern void func_800A3640(Temp8 *pTexture, Temp8 *pSource, u16 mode, u32 effects, MATRIX *pRows, s16 x0, s16 y0,
+                          s16 color0, s16 x1, s16 y1, s16 color1, s16 x, s16 y, u32 width, u32 height,
                           s16 angleStep, s16 divisor, s16 offset, s16 (*pInterpolate)(s16, s16, s16));
 void func_800AEF68(BattleActor *pActor);
 void BattleQueueSpriteRotationTween(u8 *pPool, BattleSprite *pSprite, s32 arg2, s32 arg3, s32 arg4, s32 arg5);
@@ -2090,7 +2090,7 @@ extern SpriteAnimPackage g_SpriteAnimPackageDirs5;
 extern s32 BattleTestActorCommandMask(s32 arg0, s32 arg1);
 extern void BattleCreateModelPartTask(void *pAnimFile, s32 animIndex, void *pOffset, s16 direction, s16 scale,
                                       BattleStepAnimCommand *pInfo, BattleActor *pModel);
-extern void BattleStoreMinusOneS16(BattleActorEntry *pEntry, void *arg1);
+extern void BattleStoreMinusOneS16(); // called without a prototype
 extern s32 BattleSetupPositionTween(BattleActorEntry *pEntry, void *pPool, s16 spriteIndex, s32 project3D, s16 count,
                                     u16 divisor, u8 a, u8 b, u8 c, u8 d, u8 e, u8 f, s16 x0, s16 y0, s16 z0,
                                     s16 x1, s16 y1, s16 z1, u16 semiTrans);

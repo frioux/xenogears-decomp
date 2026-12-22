@@ -4,12 +4,9 @@
 #include "battle/actor.h"
 #include "battle/state.h"
 
-// Size of the pool BattleAllocPacketPrimitives hands out (g_BattleGraphicsWork's
-// pPacketPrims): the 0x50-byte POLY_FT4 pairs BattleInitPacketPrimitives fills,
 // Size of the pulse-triangle pool BattleInitPulseTrianglePrims clears: the eight
 // POLY_G3 at +0x0 and the fade ramp and flags that follow them at +0xE0.
 #define BATTLE_PULSE_TRIANGLE_POOL_SIZE 0xEC
-
 
 // Bytes of one slot's text buffer: the size BattleAllocTextBuffer is asked for and
 // the capacity SystemRenderStringEntry renders the slot's string into.
@@ -106,7 +103,7 @@ typedef struct {
 } BattleTilePageCoords; // Size: 0x18
 
 extern u8 *g_BattlePulseTrianglePrims;
-extern u8 g_BattlePrimStartIndex;
+extern s32 g_BattlePrimStartIndex[];
 extern u8 g_BattleActorCharIds[];
 extern u8 D_800D3294;
 extern u8 *g_BattleSpriteArchive;
@@ -125,9 +122,9 @@ extern BattleScreenSlot g_BattleTextSlotRects[];
 extern u16 g_SystemPalette1;
 extern u16 g_SystemPalette2;
 
-extern s32 BattleAllocHeapBlock(s32, s32);
+extern void *BattleAllocHeapBlock(s32, s32);
 extern s32 GetStringEntryFromBank12(s32);
-extern u16 BattleSelectActionRow(s32, s32);
+extern s32 BattleSelectActionRow(); // called without a prototype, so as returning int
 extern void BattleInitPacketPrimitives(void);
 extern u_int HeapFree(void* pMem);
 extern u8 *GetStringEntry(u8 *, s32);
@@ -198,7 +195,7 @@ void BattleSetPrimGrey40BlendSub(POLY_FT4 *p) {
     p->tpage |= BATTLE_PRIM_TPAGE_BLEND_SUB;
 }
 
-void BattleSetPolyFT4RectH13(POLY_FT4 *p, s16 x, s16 y, u8 u, u8 v, u8 dx) {
+void BattleSetPolyFT4RectH13(POLY_FT4 *p, u16 x, u16 y, u8 u, u8 v, u8 dx) {
     p->x0 = x;
     p->y0 = y;
     p->y1 = y;
@@ -314,27 +311,27 @@ void BattleLoadActionRowGraphics(void) {
 }
 
 void BattleInitPacketPrimitives(void) {
-    g_BattleGraphicsWork->pPacketPrims[0x669] = 0;
-    g_BattleGraphicsWork->pPacketPrims[0x66B] = 0;
-    g_BattleGraphicsWork->pPacketPrims[0x66D] = 0;
-    func_80076D58(g_BattleGraphicsWork->pPacketPrims + 0x000, 0, 1);
-    func_80076D58(g_BattleGraphicsWork->pPacketPrims + 0x050, 0, 1);
-    func_80076D58(g_BattleGraphicsWork->pPacketPrims + 0x0A0, 0, 2);
-    func_80076D58(g_BattleGraphicsWork->pPacketPrims + 0x0F0, 0, 2);
-    func_80076D58(g_BattleGraphicsWork->pPacketPrims + 0x140, 0, 1);
-    func_80076D58(g_BattleGraphicsWork->pPacketPrims + 0x190, 0, 2);
-    func_80076D58(g_BattleGraphicsWork->pPacketPrims + 0x1E0, 0, 2);
-    func_80076D58(g_BattleGraphicsWork->pPacketPrims + 0x230, 0, 2);
-    func_80076D58(g_BattleGraphicsWork->pPacketPrims + 0x280, 0, 3);
-    func_80076D58(g_BattleGraphicsWork->pPacketPrims + 0x2D0, 1, 3);
-    func_80076D58(g_BattleGraphicsWork->pPacketPrims + 0x320, 0, 2);
-    func_80076D58(g_BattleGraphicsWork->pPacketPrims + 0x370, 1, 2);
-    func_80076D58(g_BattleGraphicsWork->pPacketPrims + 0x3C0, 0, 2);
-    func_80076D58(g_BattleGraphicsWork->pPacketPrims + 0x410, 0, 2);
-    func_80076D58(g_BattleGraphicsWork->pPacketPrims + 0x460, 0, 2);
-    func_80076D58(g_BattleGraphicsWork->pPacketPrims + 0x4B0, 0, 2);
-    func_80076D58(g_BattleGraphicsWork->pPacketPrims + 0x500, 0, 2);
-    func_80076D58(g_BattleGraphicsWork->pPacketPrims + 0x550, 0, 2);
+    g_BattleGraphicsWork->pPacketPrims->textPending = 0;
+    g_BattleGraphicsWork->pPacketPrims->cellPending = 0;
+    g_BattleGraphicsWork->pPacketPrims->labelDrawn = 0;
+    func_80076D58(g_BattleGraphicsWork->pPacketPrims->textQuads[0], 0, 1);
+    func_80076D58(g_BattleGraphicsWork->pPacketPrims->textQuads[1], 0, 1);
+    func_80076D58(g_BattleGraphicsWork->pPacketPrims->textQuads[2], 0, 2);
+    func_80076D58(g_BattleGraphicsWork->pPacketPrims->textQuads[3], 0, 2);
+    func_80076D58(g_BattleGraphicsWork->pPacketPrims->titleQuads, 0, 1);
+    func_80076D58(g_BattleGraphicsWork->pPacketPrims->digitQuads, 0, 2);
+    func_80076D58(g_BattleGraphicsWork->pPacketPrims->digitQuads + 2, 0, 2);
+    func_80076D58(g_BattleGraphicsWork->pPacketPrims->digitQuads + 4, 0, 2);
+    func_80076D58(g_BattleGraphicsWork->pPacketPrims->lineQuads[0], 0, 3);
+    func_80076D58(g_BattleGraphicsWork->pPacketPrims->lineQuads[1], 1, 3);
+    func_80076D58(g_BattleGraphicsWork->pPacketPrims->rowIconQuads, 0, 2);
+    func_80076D58(g_BattleGraphicsWork->pPacketPrims->targetIconQuads, 1, 2);
+    func_80076D58(g_BattleGraphicsWork->pPacketPrims->cellIconQuads, 0, 2);
+    func_80076D58(g_BattleGraphicsWork->pPacketPrims->cellPanelQuads, 0, 2);
+    func_80076D58(g_BattleGraphicsWork->pPacketPrims->numberQuads[0], 0, 2);
+    func_80076D58(g_BattleGraphicsWork->pPacketPrims->numberQuads[1], 0, 2);
+    func_80076D58(g_BattleGraphicsWork->pPacketPrims->numberQuads[2], 0, 2);
+    func_80076D58(g_BattleGraphicsWork->pPacketPrims->numberQuads[3], 0, 2);
 }
 void BattleInitTilePrims(POLY_FT4 *p, u8 index) {
     s32 i;
@@ -385,10 +382,10 @@ void BattleInitSlotPrims(u8 index) {
 }
 
 void BattleAllocPacketPrimitives(void) {
-    u8 *p = (u8 *)BattleAllocHeapBlock(BATTLE_PACKET_PRIM_POOL_SIZE, 0);
+    BattlePacketPool *p = BattleAllocHeapBlock(sizeof(BattlePacketPool), 0);
 
     g_BattleGraphicsWork->pPacketPrims = p;
-    bzero(p, BATTLE_PACKET_PRIM_POOL_SIZE);
+    bzero((u_char *)p, sizeof(BattlePacketPool));
     BattleInitPacketPrimitives();
 }
 
@@ -454,7 +451,7 @@ void BattleInitPulseTrianglePrims(void) {
     // alike) gcc 2.7.2 sinks it behind the two flag stores and hoists 0xFF late, 97.87%.
     *(s32 *)(g_BattlePulseTrianglePrims + 0xE0) = 0xFF;
     ((BattlePulseWork *)g_BattlePulseTrianglePrims)->fading = 1;
-    ((BattlePulseWork *)g_BattlePulseTrianglePrims)->firstPrim = g_BattlePrimStartIndex;
+    ((BattlePulseWork *)g_BattlePulseTrianglePrims)->firstPrim = g_BattlePrimStartIndex[0];
     g_BattleDisplayState->pulseTriangleActive = 1;
 }
 

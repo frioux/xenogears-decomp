@@ -4,6 +4,7 @@
 #include "battle/battle_work.h"
 #include "psyq/libgpu.h"
 #include "battle/draw.h"
+#include "battle/menu_row.h"
 
 // The sound the battle menu plays when it refuses an input: the branch that found
 // nothing to act on. battle/main/misc12 names the same id for the same call.
@@ -19,7 +20,7 @@
 #define BATTLE_SPRITE_PACKAGE_PRIM_COUNT 2
 
 // The tile prims one tile-row builder fills in a slot's draw block: the two quads at
-// tilePrims[row][g_BattlePrimStartIndex] and [g_BattlePrimStartIndex + 2].
+// tilePrims[row][buffer] and [buffer + 2].
 #define BATTLE_TILE_QUAD_COUNT 2
 
 // Where a tile-row builder takes its texels from: the low byte of the record for the
@@ -80,9 +81,8 @@ extern u8 g_BattleCommandGridIds[];
 extern u8 *D_800D329C;
 extern u8 *g_BattleGraphicsWork;
 extern u8 *g_BattleCommandQueue;
-extern s32 g_BattlePrimStartIndex;
+extern s32 g_BattlePrimStartIndex[];
 
-#define BATTLE_PRIM_CURSOR (((BattlePrimCursor *)&g_BattlePrimStartIndex)->index)
 extern BattleWork *g_BattleDisplayState;
 extern BattleSlotGraphics *g_BattleSlotGraphics[];
 extern BattleSlotRect *g_BattleSlotRects[];
@@ -103,7 +103,7 @@ extern s32 BattleUpdateFrame(void);
 extern u_int HeapFree(void* pMem);
 extern void func_8008FC1C(s32, s32, s32, s32, u8);
 extern s32 BattleDrawSpritePackage(s32, u8 *, s16, s16);
-extern void BattleSetPolyFT4RectH13(POLY_FT4 *p, s16 x, s16 y, u8 u, u8 v, u8 dx);
+extern void BattleSetPolyFT4RectH13(POLY_FT4 *p, u16 x, u16 y, u8 u, u8 v, u8 dx);
 extern void BattleLoadImageAndSync(RECT *pRect, u_long *pData);
 extern void *BattleAllocTextBuffer(s32);
 extern void* bzero(u_char* pDst, int size);
@@ -135,7 +135,7 @@ extern u16 D_800C323A;
 extern BattleTableEntry g_BattleSlotStatusRows[];
 extern BattleTableEntry D_800CCDC4[];
 extern u8 g_BattleActorCharIds[];
-extern s32 BattleMaskHasStatusBit(s32, u8);
+extern u16 BattleMaskHasStatusBit(u16, u8);
 extern u8 BattleRunTargetSlotSelection(u16 arg0, u8 arg1, u8 arg2);
 extern void BattleClearPrimFlagsThreeSlots(u8);
 extern void BattleSetPrimFlagsThreeSlots(u8);
@@ -171,7 +171,7 @@ u8 BattleTryUseSlotCommand(u8 arg0, u8 arg1) {
     cur = D_800CCDC4[arg0].flags;
     dmg = *(u16 *)(g_BattleActionRows + idx); // row's flags
     if (cur >= trigger &&
-        (u16)BattleMaskHasStatusBit((u16)g_GameState.conditionRows[g_BattleActorCharIds[arg0]].statusFlags, arg1) != 0 &&
+        BattleMaskHasStatusBit((u16)g_GameState.conditionRows[g_BattleActorCharIds[arg0]].statusFlags, arg1) != 0 &&
         (g_BattleSlotStatusRows[arg0].flags & statusMasks[arg1]) == 0) {
         BattleClearPrimFlagsThreeSlots(1);
         g_BattleDisplayState->pulseTriangleActive = 1;
@@ -223,7 +223,7 @@ u8 BattleRunSlotCommandMenu(u8 arg0) {
         damage[i] = 0;
     }
     for (i = 0; i < (limit = BATTLE_SLOT_COMMAND_COUNT); i++) {
-        if ((u16)BattleMaskHasStatusBit((u16)g_GameState.conditionRows[g_BattleActorCharIds[arg0]].statusFlags, i) != 0 &&
+        if (BattleMaskHasStatusBit((u16)g_GameState.conditionRows[g_BattleActorCharIds[arg0]].statusFlags, i) != 0 &&
             (g_BattleSlotStatusRows[arg0].flags & statusMasks[i]) == 0) {
             codes[i] = g_BattleSlotTextIndex[arg0 * 0x170] * BATTLE_SLOT_COMMAND_COUNT + i;
             firstRow = BATTLE_ACTION_ROW_FIRST;
@@ -323,121 +323,98 @@ void BattleFadeTilePrimRow(void) {
     }
 }
 
-// One entry of a command's tile list (D_800C2F4C[code]) that this page builder walks:
-// the command to resolve, the sprite the package is drawn at, and the grey level its
-// prims get. 0xFFFF in cmd ends the list.
+// A command's tile list: four halfwords per tile (command, x, y, shade), 0xFFFF in the command
+// ending the list. A command of 0x4000 and above names a byte of the slot's queue row instead of a
+// sprite; the shade is the grey the prims get, 0x2000 and above gating it on a command flag.
+#define BATTLE_TILE_RECORD_SIZE 4
+extern u16 *D_800C2F4C[];
+
+// What a page draws: per prim list, which of the two lists (0xFF for none) and which tile list.
 typedef struct {
-    /* 0x0 */ u16 cmd;   // 0xFFFF ends the list; 0x4000 and above selects one of the slot's 0x2C0 entries
-    /* 0x2 */ s16 x;
-    /* 0x4 */ s16 y;
-    /* 0x6 */ u16 shade; // the level the prims are set to; 0x2000 and above gates it on the slot's command flag
-} BattleTileRecord; // Size: 0x8
+    /* 0x0 */ u8 lists[2];
+    /* 0x2 */ u8 codes[2];
+} BattleTilePage; // Size: 0x4
+extern BattleTilePage *D_800C3000[];
 
-extern BattleTileRecord *D_800C2F4C[];
-extern u8 *D_800C3000[];
+// The command queue as the tile pages read it.
+typedef struct {
+    /* 0x000 */ BattleSlotMenuRow rows[11];
+    /* 0x2C0 */ u8 drawnGlyphs[4]; // the row bytes the last page resolved, by the command's low two bits
+} BattleTileQueue;
 
-// PARKED 95.16% (1692 bytes / 423 insns, retail's size), gcc 2.6.3. Residual is allocation and
-// spill-slot order: the listIndex and codes cursors take swapped saved registers and stack slots
-// (retail 0x30/0x28, ours the reverse) and the rest follows. Ruled out: typed POLY_FT4 [2][100] list
-// view with setRGB0 (12 insns short), declaration order, initialising rowOffset first.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc16", func_8008D598);
-#else
+// The two tile-prim lists as a member of the draw work block.
+typedef struct {
+    /* 0x0000 */ u8 unk0[BATTLE_TILE_PRIM_LIST_BASE];
+    /* 0x641C */ BattleTilePrimList lists[BATTLE_TILE_PRIM_LIST_COUNT];
+} BattleTilePrimWork;
+
+#define BATTLE_TILE_PRIM_LISTS (((BattleTilePrimWork *)g_BattleGraphicsWork)->lists)
+
 s32 func_8008D598(u8 arg0, u8 arg1, u8 arg2) {
     u16 listIndex[2];
     u8 codes[2];
-    s32 rowOffset;
     s32 cmd;
     u32 action;
-    s32 count;
     s32 level;
-    s32 *pPrimStart;
     s32 i;
     s32 r;
+    s32 first;
     s32 j;
-    u8 grey;
 
     if (arg2 != 0) {
         BattleFadeTilePrimRow();
         return g_BattleDisplayState->primStart;
     }
     for (i = 0; i < 2; i++) {
-        listIndex[i] = D_800C3000[arg1][i];
-        codes[i] = D_800C3000[arg1][i + 2];
+        listIndex[i] = D_800C3000[arg1]->lists[i];
+        codes[i] = D_800C3000[arg1]->codes[i];
         g_BattleDisplayState->packageCounts[i] = 0;
     }
-    rowOffset = arg0 << 6;
     for (i = 0; i < 2; i++) {
         if (listIndex[i] == 0xFF) {
             break;
         }
-        for (r = 0; (cmd = D_800C2F4C[codes[i]][r].cmd) != 0xFFFF; r++) {
+        r = 0;
+        while ((cmd = D_800C2F4C[codes[i]][r]) != 0xFFFF) {
             if (cmd >= 0x4000) {
-                (g_BattleCommandQueue + (cmd & 3))[0x2C0] = (g_BattleCommandQueue + rowOffset)[cmd & 0xFF];
-                action = (g_BattleCommandQueue + rowOffset)[cmd & 0xFF];
+                ((BattleTileQueue *)g_BattleCommandQueue)->drawnGlyphs[cmd & 3] = ((BattleTileQueue *)g_BattleCommandQueue)->rows[arg0].glyphs[cmd & 0xFF];
+                action = ((BattleTileQueue *)g_BattleCommandQueue)->rows[arg0].glyphs[cmd & 0xFF];
                 if (action == 0xFF) {
+                    r += BATTLE_TILE_RECORD_SIZE;
                     continue;
                 }
             } else {
                 action = cmd;
             }
-            count = g_BattleDisplayState->packageCounts[listIndex[i]];
-            j = count * 2;
+            first = g_BattleDisplayState->packageCounts[listIndex[i]] * 2;
             g_BattleDisplayState->packageCounts[listIndex[i]] += BattleDrawSpritePackage(
                 action,
-                (u8 *)(listIndex[i] * BATTLE_TILE_PRIM_LIST_STRIDE + BATTLE_TILE_PRIM_LIST_BASE + g_BattleGraphicsWork) +
-                    count * sizeof(BattleSpritePackage),
-                D_800C2F4C[codes[i]][r].x, D_800C2F4C[codes[i]][r].y);
-            level = (D_800C2F4C[codes[i]][r].shade & 0xFF) >> 1;
-            if (D_800C2F4C[codes[i]][r].shade >= 0x2000) {
+                (u8 *)&BATTLE_TILE_PRIM_LISTS[listIndex[i]].prims[g_BattleDisplayState->packageCounts[listIndex[i]] * BATTLE_SPRITE_PACKAGE_PRIM_COUNT],
+                D_800C2F4C[codes[i]][r + 1], D_800C2F4C[codes[i]][r + 2]);
+            level = (D_800C2F4C[codes[i]][r + 3] & 0xFF) >> 1;
+            if (D_800C2F4C[codes[i]][r + 3] >= 0x2000) {
                 level = 0x10;
-                if (((u16 *)(g_BattleCommandQueue + rowOffset + 0x1C))[D_800C2F4C[codes[i]][r].shade & 0xF] == 0) {
-                    level = (D_800C2F4C[codes[i]][r].shade & 0xF0) >> 1;
+                if (((BattleTileQueue *)g_BattleCommandQueue)->rows[arg0].commandFlags[D_800C2F4C[codes[i]][r + 3] & 0xF] == 0) {
+                    level = (D_800C2F4C[codes[i]][r + 3] & 0xF0) >> 1;
                 }
             }
             if (level != 0) {
-                if (j < g_BattleDisplayState->packageCounts[listIndex[i]] * 2) {
-                    pPrimStart = &g_BattlePrimStartIndex;
-                    for (; j < g_BattleDisplayState->packageCounts[listIndex[i]] * 2; j += 2) {
-                        SetSemiTrans((POLY_FT4 *)(listIndex[i] * BATTLE_TILE_PRIM_LIST_STRIDE + BATTLE_TILE_PRIM_LIST_BASE +
-                                                  g_BattleGraphicsWork + (j + *pPrimStart) * sizeof(POLY_FT4)), 1);
-                        SetShadeTex((POLY_FT4 *)(listIndex[i] * BATTLE_TILE_PRIM_LIST_STRIDE + BATTLE_TILE_PRIM_LIST_BASE +
-                                                 g_BattleGraphicsWork + (j + *pPrimStart) * sizeof(POLY_FT4)), 0);
-                        ((POLY_FT4 *)((j + g_BattlePrimStartIndex) * sizeof(POLY_FT4) +
-                                      (listIndex[i] * BATTLE_TILE_PRIM_LIST_STRIDE + BATTLE_TILE_PRIM_LIST_BASE +
-                                       g_BattleGraphicsWork)))->r0 = level;
-                        ((POLY_FT4 *)((j + g_BattlePrimStartIndex) * sizeof(POLY_FT4) +
-                                      (listIndex[i] * BATTLE_TILE_PRIM_LIST_STRIDE + BATTLE_TILE_PRIM_LIST_BASE +
-                                       g_BattleGraphicsWork)))->g0 = level;
-                        ((POLY_FT4 *)((j + g_BattlePrimStartIndex) * sizeof(POLY_FT4) +
-                                      (listIndex[i] * BATTLE_TILE_PRIM_LIST_STRIDE + BATTLE_TILE_PRIM_LIST_BASE +
-                                       g_BattleGraphicsWork)))->b0 = level;
-                        ((POLY_FT4 *)((j + g_BattlePrimStartIndex) * sizeof(POLY_FT4) +
-                                      (listIndex[i] * BATTLE_TILE_PRIM_LIST_STRIDE + BATTLE_TILE_PRIM_LIST_BASE +
-                                       g_BattleGraphicsWork)))->tpage |= 0x20;
-                    }
+                for (j = first; j < g_BattleDisplayState->packageCounts[listIndex[i]] * 2; j += 2) {
+                    SetSemiTrans(&BATTLE_TILE_PRIM_LISTS[listIndex[i]].prims[j + g_BattlePrimStartIndex[0]], 1);
+                    SetShadeTex(&BATTLE_TILE_PRIM_LISTS[listIndex[i]].prims[j + g_BattlePrimStartIndex[0]], 0);
+                    setRGB0(&BATTLE_TILE_PRIM_LISTS[listIndex[i]].prims[j + g_BattlePrimStartIndex[0]], level, level, level);
+                    BATTLE_TILE_PRIM_LISTS[listIndex[i]].prims[j + g_BattlePrimStartIndex[0]].tpage |= 0x20;
                 }
             } else {
-                if (j < g_BattleDisplayState->packageCounts[listIndex[i]] * 2) {
-                    grey = 0x80;
-                    for (; j < g_BattleDisplayState->packageCounts[listIndex[i]] * 2; j += 2) {
-                        ((POLY_FT4 *)((j + g_BattlePrimStartIndex) * sizeof(POLY_FT4) +
-                                      (listIndex[i] * BATTLE_TILE_PRIM_LIST_STRIDE + BATTLE_TILE_PRIM_LIST_BASE +
-                                       g_BattleGraphicsWork)))->r0 = grey;
-                        ((POLY_FT4 *)((j + g_BattlePrimStartIndex) * sizeof(POLY_FT4) +
-                                      (listIndex[i] * BATTLE_TILE_PRIM_LIST_STRIDE + BATTLE_TILE_PRIM_LIST_BASE +
-                                       g_BattleGraphicsWork)))->g0 = grey;
-                        ((POLY_FT4 *)((j + g_BattlePrimStartIndex) * sizeof(POLY_FT4) +
-                                      (listIndex[i] * BATTLE_TILE_PRIM_LIST_STRIDE + BATTLE_TILE_PRIM_LIST_BASE +
-                                       g_BattleGraphicsWork)))->b0 = grey;
-                    }
+                for (j = first; j < g_BattleDisplayState->packageCounts[listIndex[i]] * 2; j += 2) {
+                    setRGB0(&BATTLE_TILE_PRIM_LISTS[listIndex[i]].prims[j + g_BattlePrimStartIndex[0]], 0x80, 0x80, 0x80);
                 }
             }
+            r += BATTLE_TILE_RECORD_SIZE;
         }
     }
-    return g_BattlePrimStartIndex;
+    return g_BattlePrimStartIndex[0];
 }
-#endif
 
 
 
@@ -489,7 +466,7 @@ void BattleDrawSpriteQuad(u8 arg0, s32 arg1, s32 arg2, s32 arg3, u16 arg4) {
     p->packageCount = BattleDrawSpritePackage(codes[3], (u8 *)&pPackage[p->packageCount], dx, dy) + p->packageCount;
     for (i = 0; i < BATTLE_SPRITE_PACKAGE_COUNT; i++) {
         pPrims = (POLY_FT4 *)p->primBuffer;
-        BattleSetPrimGrey80BlendModeFromGlobal(&pPrims[i * BATTLE_SPRITE_PACKAGE_PRIM_COUNT + g_BattlePrimStartIndex]);
+        BattleSetPrimGrey80BlendModeFromGlobal(&pPrims[i * BATTLE_SPRITE_PACKAGE_PRIM_COUNT + g_BattlePrimStartIndex[0]]);
     }
 }
 
@@ -505,22 +482,22 @@ void BattleBuildTileRow0Prims(u8 arg0, s32 arg1, s32 arg2, u16 arg3) {
 
     p = g_BattleSlotGraphics[arg0];
     x = arg1 + 8;
-    setXY4(&p->tilePrims[0][BATTLE_PRIM_CURSOR],
+    setXY4(&p->tilePrims[0][g_BattlePrimStartIndex[0]],
            x, y = arg2 + 0xFFF8,
            mid = x + (arg3 - 16) / 2, y,
            x, arg2 + 8,
            mid, arg2 + 8);
-    setXY4(&p->tilePrims[0][BATTLE_PRIM_CURSOR + 2],
+    setXY4(&p->tilePrims[0][g_BattlePrimStartIndex[0] + 2],
            mid, y,
            mid + (arg3 - 16) / 2, y,
            mid, arg2 + 8,
            mid + (arg3 - 16) / 2, arg2 + 8);
-    setUVWH(&p->tilePrims[0][BATTLE_PRIM_CURSOR], ((g_BattleGraphicsWork[BATTLE_TILE_SOURCE_BASE] & 0x3F) << 1),
+    setUVWH(&p->tilePrims[0][g_BattlePrimStartIndex[0]], ((g_BattleGraphicsWork[BATTLE_TILE_SOURCE_BASE] & 0x3F) << 1),
             g_BattleGraphicsWork[BATTLE_TILE_SOURCE_BASE + BATTLE_TILE_SOURCE_V], 7, 16);
-    setUVWH(&p->tilePrims[0][BATTLE_PRIM_CURSOR + 2], ((g_BattleGraphicsWork[BATTLE_TILE_SOURCE_BASE] & 0x3F) << 1),
+    setUVWH(&p->tilePrims[0][g_BattlePrimStartIndex[0] + 2], ((g_BattleGraphicsWork[BATTLE_TILE_SOURCE_BASE] & 0x3F) << 1),
             g_BattleGraphicsWork[BATTLE_TILE_SOURCE_BASE + BATTLE_TILE_SOURCE_V], 7, 16);
     for (i = 0; i < BATTLE_TILE_QUAD_COUNT; i++) {
-        BattleSetPrimGrey80BlendModeFromGlobal(&p->tilePrims[0][BATTLE_PRIM_CURSOR + i * 2]);
+        BattleSetPrimGrey80BlendModeFromGlobal(&p->tilePrims[0][g_BattlePrimStartIndex[0] + i * 2]);
     }
 }
 
@@ -534,22 +511,22 @@ void BattleBuildTileRow1Prims(u8 arg0, s32 arg1, s32 arg2, u16 arg3, s32 arg4) {
 
     p = g_BattleSlotGraphics[arg0];
     left = arg1 + 8;
-    setXY4(&p->tilePrims[1][BATTLE_PRIM_CURSOR],
+    setXY4(&p->tilePrims[1][g_BattlePrimStartIndex[0]],
            left, bottom = arg2 + arg4 - 8,
            right = left + (arg3 - 16) / 2, bottom,
            left, arg2 + arg4 + 8,
            right, arg2 + arg4 + 8);
-    setXY4(&p->tilePrims[1][BATTLE_PRIM_CURSOR + 2],
+    setXY4(&p->tilePrims[1][g_BattlePrimStartIndex[0] + 2],
            right, bottom,
            right + (arg3 - 16) / 2, bottom,
            right, arg2 + arg4 + 8,
            right + (arg3 - 16) / 2, arg2 + arg4 + 8);
-    setUVWH(&p->tilePrims[1][BATTLE_PRIM_CURSOR], ((g_BattleGraphicsWork[BATTLE_TILE_SOURCE_BASE + BATTLE_TILE_SOURCE_STRIDE] & 0x3F) << 1) - 8,
+    setUVWH(&p->tilePrims[1][g_BattlePrimStartIndex[0]], ((g_BattleGraphicsWork[BATTLE_TILE_SOURCE_BASE + BATTLE_TILE_SOURCE_STRIDE] & 0x3F) << 1) - 8,
             g_BattleGraphicsWork[BATTLE_TILE_SOURCE_BASE + BATTLE_TILE_SOURCE_STRIDE + BATTLE_TILE_SOURCE_V], 7, 16);
-    setUVWH(&p->tilePrims[1][BATTLE_PRIM_CURSOR + 2], ((g_BattleGraphicsWork[BATTLE_TILE_SOURCE_BASE + BATTLE_TILE_SOURCE_STRIDE] & 0x3F) << 1) - 8,
+    setUVWH(&p->tilePrims[1][g_BattlePrimStartIndex[0] + 2], ((g_BattleGraphicsWork[BATTLE_TILE_SOURCE_BASE + BATTLE_TILE_SOURCE_STRIDE] & 0x3F) << 1) - 8,
             g_BattleGraphicsWork[BATTLE_TILE_SOURCE_BASE + BATTLE_TILE_SOURCE_STRIDE + BATTLE_TILE_SOURCE_V], 7, 16);
     for (i = 0; i < BATTLE_TILE_QUAD_COUNT; i++) {
-        BattleSetPrimGrey80BlendModeFromGlobal(&p->tilePrims[1][BATTLE_PRIM_CURSOR + i * 2]);
+        BattleSetPrimGrey80BlendModeFromGlobal(&p->tilePrims[1][g_BattlePrimStartIndex[0] + i * 2]);
     }
 }
 
@@ -561,22 +538,22 @@ void BattleBuildTileRow2Prims(u8 arg0, s32 arg1, s32 arg2, u16 arg3) {
     s32 i;
 
     p = g_BattleSlotGraphics[arg0];
-    setXY4(&p->tilePrims[2][BATTLE_PRIM_CURSOR],
+    setXY4(&p->tilePrims[2][g_BattlePrimStartIndex[0]],
            left = arg1 + 0xFFF8, top = arg2 + 8,
            arg1 + 8, top,
            left, top + (arg3 - 16) / 2,
            arg1 + 8, top + (arg3 - 16) / 2);
-    setXY4(&p->tilePrims[2][BATTLE_PRIM_CURSOR + 2],
+    setXY4(&p->tilePrims[2][g_BattlePrimStartIndex[0] + 2],
            left, top + (arg3 - 16) / 2,
            arg1 + 8, top + (arg3 - 16) / 2,
            left, top + (arg3 - 16) / 2 + (arg3 - 16) / 2,
            arg1 + 8, top + (arg3 - 16) / 2 + (arg3 - 16) / 2);
-    setUVWH(&p->tilePrims[2][BATTLE_PRIM_CURSOR], ((g_BattleGraphicsWork[BATTLE_TILE_SOURCE_BASE + 2 * BATTLE_TILE_SOURCE_STRIDE] & 0x3F) << 1) + 14,
+    setUVWH(&p->tilePrims[2][g_BattlePrimStartIndex[0]], ((g_BattleGraphicsWork[BATTLE_TILE_SOURCE_BASE + 2 * BATTLE_TILE_SOURCE_STRIDE] & 0x3F) << 1) + 14,
             g_BattleGraphicsWork[BATTLE_TILE_SOURCE_BASE + 2 * BATTLE_TILE_SOURCE_STRIDE + BATTLE_TILE_SOURCE_V], 16, 7);
-    setUVWH(&p->tilePrims[2][BATTLE_PRIM_CURSOR + 2], ((g_BattleGraphicsWork[BATTLE_TILE_SOURCE_BASE + 2 * BATTLE_TILE_SOURCE_STRIDE] & 0x3F) << 1) + 14,
+    setUVWH(&p->tilePrims[2][g_BattlePrimStartIndex[0] + 2], ((g_BattleGraphicsWork[BATTLE_TILE_SOURCE_BASE + 2 * BATTLE_TILE_SOURCE_STRIDE] & 0x3F) << 1) + 14,
             g_BattleGraphicsWork[BATTLE_TILE_SOURCE_BASE + 2 * BATTLE_TILE_SOURCE_STRIDE + BATTLE_TILE_SOURCE_V], 16, 7);
     for (i = 0; i < BATTLE_TILE_QUAD_COUNT; i++) {
-        BattleSetPrimGrey80BlendModeFromGlobal(&p->tilePrims[2][BATTLE_PRIM_CURSOR + i * 2]);
+        BattleSetPrimGrey80BlendModeFromGlobal(&p->tilePrims[2][g_BattlePrimStartIndex[0] + i * 2]);
     }
 }
 
@@ -592,22 +569,22 @@ void BattleBuildTileRow3Prims(u8 arg0, s32 arg1, s32 arg2, s32 arg3, u16 arg4) {
 
     p = g_BattleSlotGraphics[arg0];
     centre = arg1 + arg3;
-    setXY4(&p->tilePrims[3][BATTLE_PRIM_CURSOR],
+    setXY4(&p->tilePrims[3][g_BattlePrimStartIndex[0]],
            left = centre - 8, top = arg2 + 8,
            centre + 8, top,
            left, top + (half = (arg4 - 16) / 2),
            centre + 8, top + half);
-    setXY4(&p->tilePrims[3][BATTLE_PRIM_CURSOR + 2],
+    setXY4(&p->tilePrims[3][g_BattlePrimStartIndex[0] + 2],
            left, top + half,
            centre + 8, top + half,
            left, top + half + half,
            centre + 8, top + half + half);
-    setUVWH(&p->tilePrims[3][BATTLE_PRIM_CURSOR], ((g_BattleGraphicsWork[BATTLE_TILE_SOURCE_BASE + 3 * BATTLE_TILE_SOURCE_STRIDE] & 0x3F) << 1) + 14,
+    setUVWH(&p->tilePrims[3][g_BattlePrimStartIndex[0]], ((g_BattleGraphicsWork[BATTLE_TILE_SOURCE_BASE + 3 * BATTLE_TILE_SOURCE_STRIDE] & 0x3F) << 1) + 14,
             g_BattleGraphicsWork[BATTLE_TILE_SOURCE_BASE + 3 * BATTLE_TILE_SOURCE_STRIDE + BATTLE_TILE_SOURCE_V], 16, 7);
-    setUVWH(&p->tilePrims[3][BATTLE_PRIM_CURSOR + 2], ((g_BattleGraphicsWork[BATTLE_TILE_SOURCE_BASE + 3 * BATTLE_TILE_SOURCE_STRIDE] & 0x3F) << 1) + 14,
+    setUVWH(&p->tilePrims[3][g_BattlePrimStartIndex[0] + 2], ((g_BattleGraphicsWork[BATTLE_TILE_SOURCE_BASE + 3 * BATTLE_TILE_SOURCE_STRIDE] & 0x3F) << 1) + 14,
             g_BattleGraphicsWork[BATTLE_TILE_SOURCE_BASE + 3 * BATTLE_TILE_SOURCE_STRIDE + BATTLE_TILE_SOURCE_V], 16, 7);
     for (i = 0; i < BATTLE_TILE_QUAD_COUNT; i++) {
-        BattleSetPrimGrey80BlendModeFromGlobal(&p->tilePrims[3][BATTLE_PRIM_CURSOR + i * 2]);
+        BattleSetPrimGrey80BlendModeFromGlobal(&p->tilePrims[3][g_BattlePrimStartIndex[0] + i * 2]);
     }
 }
 
@@ -619,13 +596,13 @@ void func_8008F6E4(s32 arg0, u16 arg1, u16 arg2, u16 arg3, u16 arg4) {
     index = arg0;
     p = g_BattleSlotGraphics[index];
     g_BattleDisplayState->primFlags[index] = 0;
-    setXYWH(&p->prims[BATTLE_PRIM_CURSOR], arg1, arg2, arg3, arg4);
+    setXYWH(&p->prims[g_BattlePrimStartIndex[0]], arg1, arg2, arg3, arg4);
     BattleDrawSpriteQuad(index, arg1, arg2, arg3, arg4);
     BattleBuildTileRow0Prims(index, arg1, arg2, arg3);
     BattleBuildTileRow1Prims(index, arg1, arg2, arg3, arg4);
     BattleBuildTileRow2Prims(index, arg1, arg2, arg4);
     BattleBuildTileRow3Prims(index, arg1, arg2, arg3, arg4);
-    p->packagePrimStart = *(u8 *)&g_BattlePrimStartIndex;
+    p->packagePrimStart = *(u8 *)&g_BattlePrimStartIndex[0];
     g_BattleDisplayState->primFlags[index] = 1;
 }
 

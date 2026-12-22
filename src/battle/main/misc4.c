@@ -11,8 +11,7 @@
 // The non-party actor slots: slot numbers MAX_PARTY_MEMBERS through BATTLE_ACTOR_SLOT_COUNT - 1,
 // which are the ones the slot register file is indexed from 0 for.
 #define BATTLE_OTHER_SLOT_COUNT (BATTLE_ACTOR_SLOT_COUNT - MAX_PARTY_MEMBERS)
-// The rows of the 0x48-byte command record table, which the clear loops below walk backwards by
-// byte offset from the last row's command byte: (count - 1) * 0x48 is the 0x8B8 they start at.
+// The rows of the 0x48-byte command record table, all of which the clear loops below reset.
 #define BATTLE_COMMAND_RECORD_COUNT 32
 
 // One 8-byte battle command argument record, indexed by actor. Entry 0 sits at
@@ -82,12 +81,7 @@ extern char g_StrActorNoFormat[];
 extern s32 func_800877E0(u8 from, u8 to);
 extern void func_80087EDC(u8 arg0, u8 arg1);
 extern void func_800881B8(u8 arg0, u8 arg1);
-extern void BattleBeginAnimTask(u16 arg0);
-// The clear loops below walk the table backwards by BYTE offset, which is what retail keeps in
-// its induction register (ori $v0,zero,0x8B8 / addiu $v0,$v0,-0x48), so they reach the command
-// byte through the field's own symbol: g_BattleCommandSlotIds is row +0x31. Rewriting such a loop as an
-// index walk over the rows (g_BattleCommandRecords[i].command) costs 8 bytes - 92.94%, 256
-// against retail's 248 - because gcc then synthesises the index times 0x48 in the preheader.
+extern void BattleBeginAnimTask(s32 slotMask);
 extern u8 g_BattleTextSlotCount;
 extern BattleCommandQueue *g_BattleCommandQueue;
 extern u8 g_BattleCommandSlotIds[];
@@ -95,7 +89,7 @@ extern void BattleQueueCommandSlotAndTile(u8 arg0, u8 arg1);
 extern void BattleQueueCommandFA(u8 arg0, u8 arg1);
 extern void BattleQueueCommandF7(u8 arg0, u8 arg1);
 extern void BattleQueueCommandF8(u8 arg0);
-extern s32 BattleSlotWordVarGetSet(u8 arg0, u8 arg1, s32 arg2, s32 arg3);
+extern s32 BattleSlotWordVarGetSet(u8 arg0, u8 arg1, u16 arg2, u8 arg3);
 extern s32 BattleUpdateFrame(void);
 extern void BattleDispatchCommandRecords(u8 arg0);
 extern void BattleQueueCommand1BAndFE(u8 arg0);
@@ -103,7 +97,7 @@ extern void BattleClearSlotCurveState(void);
 extern void BattleClearSlotCurveEntry(void);
 extern s32 BattleFindMinValueOtherSlot(u8 arg0);
 extern void BattleInitActorSlotAnimation(s32 arg0, s32 slot, s32 arg2, s32 arg3);
-extern s32 BattleSlotByteVarGetSet(u8 arg0, u8 arg1, u8 arg2, s32 arg3);
+extern s32 BattleSlotByteVarGetSet(u8 arg0, u8 arg1, u8 arg2, u8 arg3);
 extern u8 D_800D340C[];
 extern BattleTableEntry D_800CCD1C[];
 extern void BattleSetOverlayArg(u8 arg0);
@@ -196,10 +190,7 @@ void BattleQueueCommandF9(u8 arg0, u8 arg1, u8 arg2) {
     g_BattleCommandRecords[g_BattleCommandQueue->count].command = 0xF9;
     BattleQueueCommandSlotAndTile(arg0, arg1);
     g_BattleActorCountdownState[arg0] = 0xFF;
-    // The empty-block wrapper keeps this store ahead of the g_BattleSlotEntries read-modify-write.
-    do {
-        g_BattleSlotScriptFlags[arg0 - MAX_PARTY_MEMBERS].unk3 = 1;
-    } while (0);
+    g_BattleSlotScriptFlags[arg0 - MAX_PARTY_MEMBERS].unk3 = 1;
     g_BattleSlotEntries[arg0].flags &= 0x8000;
 }
 
@@ -266,12 +257,9 @@ void BattlePrintLanguageErrorLoop(u8 arg0, u8 arg1) {
     s32 i;
     s32 j;
     s32 k;
-    s32 off;
-    u8 value;
 
-    value = BATTLE_COMMAND_NONE;
-    for (off = (BATTLE_COMMAND_RECORD_COUNT - 1) * sizeof(BattleCommandRecord); off >= 0; off -= sizeof(BattleCommandRecord)) {
-        g_BattleCommandSlotIds[off] = value;
+    for (i = 0; i < BATTLE_COMMAND_RECORD_COUNT; i++) {
+        g_BattleCommandRecords[i].command = BATTLE_COMMAND_NONE;
     }
     j = 0;
     i = 0;
@@ -443,8 +431,8 @@ void BattleScriptResetActorState(u8 arg0) {
     do {
         *p++ = 0;
     } while (p < pEnd);
-    for (i = (BATTLE_COMMAND_RECORD_COUNT - 1) * sizeof(BattleCommandRecord); i >= 0; i -= sizeof(BattleCommandRecord)) {
-        g_BattleCommandSlotIds[i] = BATTLE_COMMAND_NONE;
+    for (i = 0; i < BATTLE_COMMAND_RECORD_COUNT; i++) {
+        g_BattleCommandRecords[i].command = BATTLE_COMMAND_NONE;
     }
     while (*pCursor != 0xFD) {
         if (*pCursor == 0xFF) {
@@ -552,8 +540,8 @@ void BattleRunActiveSlotScripts(void) {
                 continue;
             }
         }
-        for (j = (BATTLE_COMMAND_RECORD_COUNT - 1) * sizeof(BattleCommandRecord); j >= 0; j -= sizeof(BattleCommandRecord)) {
-            g_BattleCommandSlotIds[j] = endOp;
+        for (j = 0; j < BATTLE_COMMAND_RECORD_COUNT; j++) {
+            g_BattleCommandRecords[j].command = endOp;
         }
         pEnd = p + BATTLE_COMMAND_ARG_COUNT * sizeof(BattleCommandArg);
         do {

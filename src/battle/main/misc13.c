@@ -76,7 +76,7 @@ extern u8 g_BattleSlotFlags[];
 
 extern void BattleApplySlotCurve(u8);
 extern void func_80085618(u8);
-extern void BattleInitActiveSlotActions(u16);
+extern void BattleInitActiveSlotActions(); // called without a prototype
 extern u8 BattleRunCurrentActionRow(void);
 extern u16 BattleSlotBitMask(u8 idx);
 extern void BattleDrawCommandRowSprites(void);
@@ -91,7 +91,7 @@ extern void BattleAttachActorAnimScripts(s32 index, s32 arg1, s32 arg2, s32 arg3
 extern u8 g_BattleActorCommandIds[];
 extern u16 g_BattleCommandRows[];
 extern u8 *g_BattleGraphicsWork;
-extern u8 g_BattlePrimStartIndex[];
+extern s32 g_BattlePrimStartIndex[];
 extern u8 *g_BattleSpriteColumnWork;
 // Partial view of the sprite column draw buffer g_BattleSpriteColumnWork points at:
 // 0x50 bytes of prim per package in each list's area, then the per-list package counts
@@ -118,12 +118,12 @@ extern u8 g_BattleSlotTextIndex[];
 extern u8 g_BattleValueDigitSpriteIds[];
 extern u_long *g_BattleDigitImageBuffers[];
 extern void *GetStringEntryFromBank1C(s32, s32);
-extern void BattleParseNumberToDigits(s32);
+extern void BattleParseNumberToDigits(u32);
 extern void BattleLoadImageAndSync(RECT *, u_long *);
 extern u8 g_BattleCommandCharIndex[];
 extern u8 g_BattleActorCharIds[];
 extern u8 g_BattleCommandStatusMasks[];
-extern s32 BattleMaskHasStatusBit(s32, u8);
+extern u16 BattleMaskHasStatusBit(u16, u8);
 extern s32 g_BattleLerpStartX;
 extern s32 g_BattleLerpStartY;
 extern s32 g_BattleLerpTargetX;
@@ -137,7 +137,7 @@ extern s32 g_BattleLerpFracX;
 extern s32 g_BattleLerpFracY;
 extern u8 g_BattleLerpDone;
 extern u8 GameRandomByteRange(s32, u8);
-extern s32 BattleMaskHasSlotBit(s32, u8);
+extern u16 BattleMaskHasSlotBit(u16, u8);
 extern u8 g_BattleCommandCodes[];
 extern u8 g_BattleCommandSlotIds[];
 extern u8 g_BattleCommandStepTable[][3];
@@ -244,7 +244,7 @@ void func_80085618(u8 row) {
         case 5:
         case 7:
         case 8:
-            if (g_BattleStateWork.slots[i].inUse == 0) {
+            if (g_BattleStateWork.slots[i].isGear == 0) {
                 if ((s16)g_BattleStateWork.entries[i].hp - (s16)g_BattleStateWork.commands[row].amounts[i] > 0) {
                     g_BattleStateWork.entries[i].hp -= g_BattleStateWork.commands[row].amounts[i];
                 } else {
@@ -273,7 +273,7 @@ void func_80085618(u8 row) {
             ((BattleQueueView *)g_BattleCommandQueue)->statChanged[i] = 1;
             break;
         case 2:
-            if (g_BattleStateWork.slots[i].inUse != 0 && g_BattleSlotCurveRunning == 0) {
+            if (g_BattleStateWork.slots[i].isGear != 0 && g_BattleSlotCurveRunning == 0) {
                 if ((g_BattleStateWork.entries[i].state.hp += g_BattleStateWork.commands[row].amounts[i]) > g_BattleStateWork.entries[i].state.maxHp) {
                     g_BattleStateWork.entries[i].state.hp = g_BattleStateWork.entries[i].state.maxHp;
                 }
@@ -293,7 +293,7 @@ void func_80085618(u8 row) {
             }
             break;
         case 3:
-            if (g_BattleStateWork.slots[i].inUse == 0 || g_BattleSlotCurveRunning != 0) {
+            if (g_BattleStateWork.slots[i].isGear == 0 || g_BattleSlotCurveRunning != 0) {
                 if ((g_BattleStateWork.entries[i].mp += g_BattleStateWork.commands[row].amounts[i]) > g_BattleStateWork.entries[i].maxMp) {
                     g_BattleStateWork.entries[i].mp = g_BattleStateWork.entries[i].maxMp;
                 }
@@ -317,7 +317,7 @@ void func_80085618(u8 row) {
     }
 }
 
-void BattleResetActorStatDisplay(s32 arg0) {
+void BattleResetActorStatDisplay(u8 arg0) {
     s32 i = 2;
     BattleSlotEffectFlags *pFlags;
 
@@ -475,7 +475,7 @@ s32 BattleCheckCommandKeyStatusBit(u8 arg0, u8 arg1) {
         j++;
     case BATTLE_COMMAND_SLOT_COUNT - 1:
         pEntry = g_BattleCommandStatusBytes[g_BattleWorkBlock[arg1].characterId];
-        if ((u16)BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[arg1]].commandMask,
+        if (BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[arg1]].commandMask,
                                         pEntry[0xC - j]) != 0) {
             result = 1;
         }
@@ -510,7 +510,7 @@ s32 func_80086028(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u32 **arg4, u8 arg5) {
     yMasked = y & 0xFFFC;
     x = (0xC8 - arg1 * 0x10) & 0xFFF8;
     w = (q * 0x78) & 0xF8;
-    BattleSetPolyFT4RectH13((POLY_FT4 *)(s32)((arg1 * 2 + ((s32 *)g_BattlePrimStartIndex)[0]) * 0x28 + (0x5550 + (s32)g_BattleSpriteColumnWork)),
+    BattleSetPolyFT4RectH13((POLY_FT4 *)(s32)((arg1 * 2 + g_BattlePrimStartIndex[0]) * 0x28 + (0x5550 + (s32)g_BattleSpriteColumnWork)),
                   yMasked,
                   x,
                   w,
@@ -613,7 +613,7 @@ void BattleDrawCommandSlotRows(u8 arg0, u8 arg1) {
     case 11:
         j++;
     case BATTLE_COMMAND_SLOT_COUNT - 1:
-        if ((u16)BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[arg1]].commandMask,
+        if (BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[arg1]].commandMask,
                                         g_BattleCommandStatusBytes[g_BattleWorkBlock[arg1].characterId][0xC - j]) != 0) {
             if (((BattleQueueView *)g_BattleCommandQueue)->rows[arg1].costs[2] == 0) {
                 if (g_BattleCommandQueue[0x2E4] == 0) {
@@ -658,7 +658,7 @@ void BattleDrawCommandSlotRows(u8 arg0, u8 arg1) {
     case 5:
         j++;
     case 8:
-        if ((u16)BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[arg1]].commandMask,
+        if (BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[arg1]].commandMask,
                                         g_BattleCommandStatusBytes[g_BattleWorkBlock[arg1].characterId][0x13 - j]) != 0) {
             if (((BattleQueueView *)g_BattleCommandQueue)->rows[arg1].costs[0] == 0) {
                 if (((BattleQueueView *)g_BattleCommandQueue)->rows[arg1].costs[2] == 0) {
@@ -685,7 +685,7 @@ void BattleDrawCommandSlotRows(u8 arg0, u8 arg1) {
     case 1:
         j++;
     case 3:
-        if ((u16)BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[arg1]].commandMask,
+        if (BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[arg1]].commandMask,
                                         g_BattleCommandStatusBytes[g_BattleWorkBlock[arg1].characterId][0x16 - j]) != 0) {
             if (((BattleQueueView *)g_BattleCommandQueue)->rows[arg1].costs[1] == 0) {
                 if (((BattleQueueView *)g_BattleCommandQueue)->rows[arg1].costs[2] == 0) {
@@ -714,17 +714,17 @@ void BattleDrawCommandSlotRows(u8 arg0, u8 arg1) {
     }
 }
 
-u8 BattleCheckActorCommandAvailable(s32 arg0, u8 arg1) {
-    s32 ok = 1;
-    s32 idx;
+u8 BattleCheckActorCommandAvailable(u8 arg0, u8 arg1) {
+    u8 ok = 1;
+    u8 idx;
 
     idx = arg0 + (g_BattleCommandQueue[0x2CC] + 1) * 3;
     if (g_BattleCommandQueue[0x2D6] != 0) {
         if (g_BattleCommandCharIndex[0] == 4) {
             idx = arg0 + 0xC;
         }
-        if ((u16)BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[arg1]].gearCommandMask,
-                               g_BattleCommandStatusMasks[idx & 0xFF]) != 0) {
+        if (BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[arg1]].gearCommandMask,
+                               g_BattleCommandStatusMasks[idx]) != 0) {
             if (g_BattleCommandQueue[0x2CC] != BATTLE_COMMAND_NONE && g_BattleCommandCharIndex[0] != 4 && g_BattleCommandCharIndex[0] < g_BattleCommandQueue[0x2CC] + 1) {
                 ok = 0;
             }
@@ -772,7 +772,7 @@ s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
     y = y + 0x86;
     yMasked = y & 0xFFFE;
     xArg = (0xC8 - arg1 * 0x10) & 0xFFF8;
-    BattleSetPolyFT4RectH13((POLY_FT4 *)(s32)((arg1 * 2  + ((s32 *)g_BattlePrimStartIndex)[0]) * 0x28 +
+    BattleSetPolyFT4RectH13((POLY_FT4 *)(s32)((arg1 * 2  + g_BattlePrimStartIndex[0]) * 0x28 +
                                               (0x5550 + (s32)g_BattleSpriteColumnWork)),
                             yMasked, xArg, (q * 0x78) & 0xF8, 0x1A, len & 0xFF);
     func_80076D58((u8 *)(s32)(ofs + (0x5C80 + (s32)g_BattleSpriteColumnWork)), 0, 3);
@@ -790,7 +790,7 @@ s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
     y2 = y2 + 0xEA;
     y2Masked = y2 & 0xFFFE;
     xArg2 = (0xC8 - arg1 * 0x10) & 0xFFF8;
-    BattleSetPolyFT4RectH13((POLY_FT4 *)(s32)((arg1 * 2  + ((s32 *)g_BattlePrimStartIndex)[0]) * 0x28 +
+    BattleSetPolyFT4RectH13((POLY_FT4 *)(s32)((arg1 * 2  + g_BattlePrimStartIndex[0]) * 0x28 +
                                               (0x5C80 + (s32)g_BattleSpriteColumnWork)),
                             y2Masked, xArg2, (arg1 * 0x20 + 0x78) & 0xF8, 0, (count * 8) & 0xFF);
     g_BattleSpriteColumnWork[0x5D80]++;
@@ -799,7 +799,7 @@ s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
     return arg1;
 }
 
-s32 func_80086F98(u8 arg0, u8 arg1) {
+u8 func_80086F98(u8 arg0, u8 arg1) {
     s32 i;
     u8 maskIdx;
     u8 spriteId;
@@ -862,7 +862,7 @@ s32 func_80086F98(u8 arg0, u8 arg1) {
             }
         }
         maskIdx = idx;
-        if ((u16)BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[arg1]].gearCommandMask,
+        if (BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[arg1]].gearCommandMask,
                                         g_BattleCommandStatusMasks[maskIdx]) != 0) {
             if (((BattleQueueView *)g_BattleCommandQueue)->isRepeat == 0) {
                 if (((BattleQueueView *)g_BattleCommandQueue)->rows[arg1].costs[0] == 0) {
@@ -902,7 +902,7 @@ s32 func_80086F98(u8 arg0, u8 arg1) {
         } else {
             maskIdx = 0xD;
         }
-        if ((u16)BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[arg1]].gearCommandMask,
+        if (BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[arg1]].gearCommandMask,
                                         g_BattleCommandStatusMasks[maskIdx]) != 0 &&
             ((BattleQueueView *)g_BattleCommandQueue)->rows[arg1].costs[1] == 0) {
             v = BattleDrawSpritePackage(9,
@@ -918,7 +918,7 @@ s32 func_80086F98(u8 arg0, u8 arg1) {
         } else {
             maskIdx = 0xE;
         }
-        if ((u16)BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[arg1]].gearCommandMask,
+        if (BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[arg1]].gearCommandMask,
                                         g_BattleCommandStatusMasks[maskIdx]) != 0 &&
             ((BattleQueueView *)g_BattleCommandQueue)->rows[arg1].costs[2] == 0) {
             v = BattleDrawSpritePackage(7,
@@ -1022,7 +1022,7 @@ s32 BattleAdvanceCommandStep(u8 arg0, u8 arg1) {
             ((BattleQueueView *)g_BattleCommandQueue)->step = g_BattleCommandStepTable[((BattleQueueView *)g_BattleCommandQueue)->step][commandNo];
         } else {
             step = ((BattleQueueView *)g_BattleCommandQueue)->step - BATTLE_COMMAND_STEP_MAX;
-            if ((u16)BattleMaskHasStatusBit(
+            if (BattleMaskHasStatusBit(
                            *(u16 *)((u8 *)&g_GameState + 0x16C0 + g_BattleActorCharIds[arg0] * 0x20),
                            step) != 0) {
                 done = 1;
@@ -1172,19 +1172,16 @@ u8 BattleIsCharSlot18InUse(u8 arg0) {
     return g_BattleCharSlotUsage[(((u8 *)g_BattleSlotRecords)[arg0 * BATTLE_ACTOR_SLOT_STRIDE] + 0x18) << 2];
 }
 // Draws the two sprite-column halves of the slot display: two package draws per half
-// followed by the blend pass over the prims each one appended. pPrimStart keeps the
-// prim counter's address in a register across the middle draw, as retail does.
+// followed by the blend pass over the prims each one appended.
 void BattleDrawSlotSpriteColumns(void) {
     s32 i;
-    u8 *pPrimStart;
 
     for (i = 0; i < 2; i++) {
         g_BattleSpriteColumnWork[0x5D74] += BattleDrawSpritePackage(g_BattleSlotSpriteColumnIds[i], (s32)(g_BattleSpriteColumnWork[0x5D74] * 0x50 + (0x1720 + (s32)g_BattleSpriteColumnWork)), 0xA0, 0x64);
     }
-    pPrimStart = g_BattlePrimStartIndex;
-    g_BattleSpriteColumnWork[0x5D83] = *pPrimStart;
+    g_BattleSpriteColumnWork[0x5D83] = g_BattlePrimStartIndex[0];
     g_BattleSpriteColumnWork[0x5D70] = BattleDrawSpritePackage(0xA8, (s32)(g_BattleSpriteColumnWork[0x5D70] * 0x50 + (s32)g_BattleSpriteColumnWork), 0xA0, 0x64);
-    g_BattleSpriteColumnWork[0x5D92] = *pPrimStart;
+    g_BattleSpriteColumnWork[0x5D92] = g_BattlePrimStartIndex[0];
     for (i = 0; i < g_BattleSpriteColumnWork[0x5D74]; i++) {
         BattleSetPrimGrey80BlendAdd((u8 *)((i * 2 + g_BattleSpriteColumnWork[0x5D83]) * 0x28 + (0x1720 + (s32)g_BattleSpriteColumnWork)));
     }

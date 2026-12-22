@@ -225,7 +225,7 @@ extern void BattlePickSlotByActorTag(u8 **ppCommand, u8 slot);
 extern void BattlePickSlotByFlagTable(u8 **ppCommand, u8 slot);
 extern void BattleResetDisplayValues();
 extern void BattleSetPendingCharIndex(u8 **ppCommand, u8 slot);
-extern void BattleSetSlotRecordByteAndRelease(u8 **ppCommand, u8 slot);
+extern void BattleSetSlotRecordByteAndRelease(u8 **ppCommand, s32 slot);
 extern void BattleSlotSetByteField(u8 **ppCommand, u8 slot);
 extern void BattleSlotSetWordField(u8 **ppCommand, u8 slot);
 extern void BattleSlotStoreDwordFromWordReg(u8 **ppCommand, u8 slot);
@@ -258,7 +258,7 @@ extern void BattleWordRegOrImm(u8 **ppCommand, u8 slot);
 extern void BattleWordRegSetImm(u8 **ppCommand, u8 slot);
 extern void BattleWordRegSetRandomRange(u8 **ppCommand, u8 slot);
 extern void BattleWordRegSetReg(u8 **ppCommand, u8 slot);
-extern void BattleWordRegSetSlotBitMask(u8 **ppCommand, u8 slot);
+extern void BattleWordRegSetSlotBitMask(u8 **ppCommand, s32 slot);
 extern void BattleWordRegSubClamp(u8 **ppCommand, u8 slot);
 extern void BattleWordRegXor(u8 **ppCommand, u8 slot);
 extern void BattleWordRegXorImm(u8 **ppCommand, u8 slot);
@@ -294,15 +294,15 @@ extern void BattleStoreActorSlotMatchedTagMask(u8 **ppCommand, u8 slot);
 extern void BattleDwordRegAdd(u8 **ppCommand, u8 slot);
 extern void BattleDwordRegSub(u8 **ppCommand, u8 slot);
 extern void BattleDwordRegMulImm(u8 **ppCommand, u8 slot);
-extern void BattleSetStatusBitAllSlots(u8 **ppCommand, u8 slot);
+extern void BattleSetStatusBitAllSlots(); // called without a prototype
 
 extern void BattleScriptCursorSkipWord(u8 **ppCommand);
 // Comparison opcodes whose definitions live in misc9_260.c.
 extern s32 BattleSetTextScale(u8 **ppCommand, u8 slot);
-extern s32 BattleWordRegEqImm(u8 **ppCommand, u8 slot);
+extern s32 BattleWordRegEqImm(u8 **ppCommand, s32 slot);
 extern s32 BattleByteRegLeImm(u8 **ppCommand, u8 slot);
 
-s32 BattleExecScriptOpcode(u8 **ppCommand, u8 slot, s32 row) {
+s32 BattleExecScriptOpcode(u8 **ppCommand, u8 slot, u8 row) {
     u8 *pCommand = *ppCommand;
     u8 *pArgs = g_BattleCommandArgs;
 
@@ -657,21 +657,12 @@ s32 BattleExecScriptOpcode(u8 **ppCommand, u8 slot, s32 row) {
     return row & 0xFF;
 }
 
-// PARKED 99.80% (688 bytes, retail's size), gcc 2.7.2. One residual, 3 rows in the loop tail: retail
-// ORs into v1 and copies it twice (or v1,s3,s0; s3=v1; s0=s3; andi v0,s0,0xff), ours ORs into v1 and
-// moves once, sharing the char's zero-extension with the return mask. Ruled out: two returns, s32
-// ret, next/acc/ret orderings, ret = acc |= ret, u16 acc (99.83 with the permuter's spelling), gcc
-// 2.6.3, several permuter rounds.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc10", func_8007F8C0);
-#else
 s32 func_8007F8C0(u8 **pCursor, u8 arg1) {
-    char ret = 0;
-    s32 cont = 0;
-    s32 acc = 0;
-    s32 next;
+    u8 ret = 0;
+    u8 cont = 0;
+    u8 acc = 0;
 
-    do {
+    while (1) {
         switch ((*pCursor)[0]) {
         case 0x80:
         case 0x9A:
@@ -757,19 +748,17 @@ s32 func_8007F8C0(u8 **pCursor, u8 arg1) {
             break;
         }
         BattleScriptCursorSkipWord(pCursor);
-        if (!(cont & 0xFF)) {
-            goto out;
+        if (!cont) {
+            break;
         }
-        next = ret;
-        next = acc | next;
-        acc = next;
-    } while ((*pCursor)[0] >= 0x80);
-
-    ret = next;
-out:
-    return ret & 0xFF;
+        acc |= ret;
+        if ((*pCursor)[0] < 0x80) {
+            ret = acc;
+            break;
+        }
+    }
+    return ret;
 }
-#endif
 
 
 

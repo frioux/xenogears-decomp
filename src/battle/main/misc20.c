@@ -45,7 +45,7 @@ extern s8 BattleTryApplyCondition(u8);
 extern s16 BattleComputeSlotActionAmount(void);
 extern s32 func_8009D3A0(void);
 extern void func_80096494(u16 *, u16 *, u8 *);
-extern void BattleSetSlotEntryFieldsTo2000(u8);
+extern void BattleSetSlotEntryFieldsTo2000(); // called without a prototype
 extern void BattleRollPercentAndSetState38(void);
 
 void BattleSetActorMaskForSlotRecord3(void) {
@@ -373,21 +373,12 @@ void BattleSkipCurrentSlotAction(void) {
         p->slotStates[i] = BATTLE_SLOT_STATE_SKIPPED;
     }
 }
-// PARKED 98.38% (1440 bytes, retail 1448), gcc 2.6.3. 'u16 hit' gives retail's srl-after-bias in
-// both signed /2s and its 'addu a1,v0,a1' (an older note called the srl unreachable). Residuals: (1)
-// retail reads evadeModifier as lbu+sll+sra, plain C folds it to lb: a volatile read restores it
-// (99.10%, 362 insns, probe, not used); (2) hit lands in a0 where retail has a1 (ActingSlot pointer
-// swapped with it); (3) evade += responsiveness emits addu a2,a2,v0, retail addu a2,v0,a2. Ruled
-// out: statement order of hit/isGear/evade, local ActingSlot pointer, s16/u16 evade.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc20", func_8009D3A0);
-#else
 s32 func_8009D3A0(void) {
     s32 penalty = 0;
     s16 limit = 0;
     u16 hit;
-    s32 evade;
-    s32 chance;
+    s16 evade;
+    s16 chance;
     s16 rollC;
     s16 rollD;
     u8 isGear;
@@ -490,7 +481,6 @@ s32 func_8009D3A0(void) {
     }
     return 1;
 }
-#endif
 
 u16 BattleScaleValueByMultiplierByte(void) {
     u16 ret = BattleComputeActionAttackValue();

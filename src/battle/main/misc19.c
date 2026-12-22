@@ -78,7 +78,7 @@ u16 FieldScriptClearAnimationOverrideIfFlag16(u8 arg0) {
 }
 // BattleRow.chanceBonus (+0x14 of the row) plus BattleTableEntry.ether (+0x5B), clamped
 // at 100.
-u8 func_8009A258(u8 arg0, u8 arg1) {
+s32 func_8009A258(u8 arg0, u8 arg1) {
     s32 off = arg0 * 0x5F0 + 0x1058;
     u8* p = (u8*)off + (u32)g_BattleCurWorkBlock;
     u8* q;

@@ -37,7 +37,7 @@ extern u8 D_800C3202[][6];
 extern u8 *g_BattleGraphicsWork;
 extern s32 g_BattlePrimStartIndex[];
 
-extern s32 BattleAllocHeapBlock(s32, s32);
+extern void *BattleAllocHeapBlock(s32, s32);
 extern void BattleSetArchive20Entry3(void);
 extern void BattleReleaseEffectSlotIfChar4(u8);
 extern void BattleWaitForArchiveSync(void);
@@ -50,14 +50,13 @@ extern u8 g_BattleCommandCharIndex;
 extern u8 BattleFindTargetSlotInDirection(u8 arg0, u8 arg1);
 extern void func_80093B08(u8 arg0);
 extern u16 BattleSlotBitMask(u8 arg0);
-extern void BattleBeginAnimTask(u8 *pEntry);
+extern void BattleBeginAnimTask(s32 slotMask);
 extern void BattleApplySlotMaskToEffects(u16 arg0);
 extern void BattleAllocCharSlot(u8 arg0);
 extern void BattleResetSlotEffectWords(u8 arg0);
 extern void BattleFinishActorAnimationAndReleaseSlot(s32 index);
 extern void BattleReleaseCharSlot(u8 arg0);
 extern u8 g_BattleSlotConditions[];
-extern u8 g_BattleSlotReleasedFlags[];
 extern u8 g_BattleActorCharIds[];
 extern u8 g_FieldPlayerWalkmeshMaterial;
 // A u16 field of the 0x48-byte records of queued commands.
@@ -70,7 +69,7 @@ extern void BattleClearFlagC6(void);
 extern void BattleClearSlotFlagsIfChar4(u8 arg0, u8 arg1);
 extern u16 D_800D2C0C[];
 extern void func_8009A2D4(u8 arg0);
-extern void BattleBuildSpritePrimLists(u8 arg0);
+extern void BattleBuildSpritePrimLists(); // called without a prototype
 extern void BattleDrawSlotValueDigitColumns(u8 arg0);
 extern s32 BattleUpdateFrame(void);
 extern u8 BattlePairTargetable(u8 arg0, u8 arg1);
@@ -108,7 +107,7 @@ extern void BattleEnsureTargetSlotInCandidateList(u8 arg0);
 extern void BattleInitPulseTrianglePrims(void);
 extern void BattleMarkSlotReleased(u8 arg0); 
 extern u8 BattleRunTwoSlotCommandMenu(u8 arg0);
-extern s32 BattleRunQueuedSlotCommands(u8 arg0);
+extern u8 BattleRunQueuedSlotCommands(u8 arg0);
 extern void BattleActivateSelectedCommand(u8 arg0);
 extern u8 g_BattleTaskListBusy;
 extern u8 g_BattleMenuEventHistory;
@@ -132,7 +131,7 @@ extern u16 D_800C3234[];
 extern u8 D_800D32A4[];
 extern u8 D_800C4928;
 extern void BattleClearCommandSlots(void);
-extern void BattleNoOpCallback(s32 arg0, s32 arg1);
+extern void BattleNoOpCallback(); // called without a prototype
 extern s32 func_8008D598(u8 arg0, u8 arg1, u8 arg2);
 extern s32 BattleAdvanceSlotMenuStateEventCommand(u32 arg0);
 extern u32 func_80083948(u8 arg0);
@@ -259,8 +258,8 @@ void BattleAllocDrawBuffer(void) {
     pBuffer = (u8 *)BattleAllocHeapBlock(0x5DA4, 0);
     g_BattleSpriteColumnWork = pBuffer;
     bzero(pBuffer, 0x5DA4);
-    *(volatile u16 *)(g_BattleSpriteColumnWork + 0x5D9C) = 0xA0;
-    *(volatile u16 *)(g_BattleSpriteColumnWork + 0x5D9E) = 0x64;
+    *(u16 *)(g_BattleSpriteColumnWork + 0x5D9C) = 0xA0;
+    *(u16 *)(g_BattleSpriteColumnWork + 0x5D9E) = 0x64;
 }
 
 

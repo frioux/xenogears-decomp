@@ -89,8 +89,8 @@ extern void SpriteSetScale(SpriteData *pSprite, s16 scale);
 extern u16 g_GfxWorkListCapacity;
 extern SpriteAnimPackage g_SpriteAnimPackageDirs5;
 extern void func_800A979C(s32 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4);
-extern void func_800A4654(MATRIX *pMatrix, SVECTOR *pA, SVECTOR *pB, s32 depth,
-                          s32 primIndex, SVECTOR *pC, SVECTOR *pD, s32 scale);
+extern void func_800A4654(MATRIX *pMatrix, MATRIX *pLight, s32 arg2, u_long *pOt,
+                          s32 packetIndex, SVECTOR *pFrom, SVECTOR *pTo, s32 otIndex);
 extern SVECTOR g_BattleSlotVectors;
 extern SVECTOR g_BattleSlotVectorsB;
 extern SVECTOR D_800C3730;
@@ -289,7 +289,7 @@ void func_800BB6E0(BattleAnimWorkTask *pTask) {
     }
 }
 
-void BattleQueueActorSlotTask(u8 *pEntry) {
+void BattleQueueActorSlotTask(s32 index) {
     u8 saved;
     BattleAnimWorkTask *pTask;
     s32 pendingCount;
@@ -302,7 +302,7 @@ void BattleQueueActorSlotTask(u8 *pEntry) {
     // the counter is read into a local first: retail puts the payload store in the
     // load-delay slot of that read, which a plain ++ cannot
     pendingCount = g_BattlePendingActorTaskCount;
-    pTask->payload = (u32)pEntry;
+    pTask->payload = index;
     g_TaskHeapAllocFlags = 0;
     g_BattlePendingActorTaskCount = pendingCount + 1;
     g_FlagTimerWorkListAdds = saved;
@@ -359,7 +359,7 @@ void BattleDrawSlotVectors(void) {
     pViewTrans[0xE] += g_BattleDrawScaleX.vy;
     pViewTrans[0xF] += g_BattleDrawScaleX.vz;
     if (g_BattleSlotDrawSuppressed == 0) {
-        func_800A4654(&g_BattleViewMatrix, NULL, NULL, (s32)g_BattleStateWork.pOt, g_BattleStateWork.bufferIndex,
+        func_800A4654(&g_BattleViewMatrix, NULL, 0, g_BattleStateWork.pOt, g_BattleStateWork.bufferIndex,
                       &g_BattleSlotVectors, &g_BattleSlotVectorsB, 0x1000);
     }
 }
@@ -639,10 +639,10 @@ void BattleSetAnimState(s32 state) {
 void BattleSetAnimTaskDoneState(s32 value) {
     g_BattlePendingAnimState = value;
 }
-void BattleBeginAnimTask(u8 *pEntry) {
+void BattleBeginAnimTask(s32 slotMask) {
     if (g_BattleAnimCommandsSuppressed == 0) {
         BattleSetAnimState(1);
-        func_800BC460((s32)pEntry);
+        func_800BC460(slotMask);
     }
     D_80059454 = D_800C3CDC;
 }
@@ -779,7 +779,7 @@ void func_800BC460(u32 actorMask) {
                     distance = radius;
                 }
 
-                if (g_BattleStateWork.slots[i].inUse != 0 && D_800C3688 == 0) {
+                if (g_BattleStateWork.slots[i].isGear != 0 && D_800C3688 == 0) {
                     vertex.vy -= pSprite->field_0x36;
                     RotTransPers(&vertex, (long *)&sxy, &gteOut[0], &gteOut[1]);
                     sxy.vx -= 160;

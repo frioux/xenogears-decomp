@@ -577,7 +577,7 @@ void BattleAdvanceSlotMenuStateSubMode(u8 arg0) {
     }
 }
 extern u8 g_BattleExitState;
-extern s32 BattleResetRowIndexAndMaybeRefreshStats(u8);
+extern s32 BattleResetRowIndexAndMaybeRefreshStats(); // called without a prototype
 void BattleAdvanceSlotMenuStateRandom(u8 arg0) {
     u8 a;
 
@@ -637,7 +637,7 @@ void BattleAdvanceSlotMenuStateRandom(u8 arg0) {
         break;
     }
 }
-extern void BattleLoadStringTable96(u8);
+extern void BattleLoadStringTable96(); // called without a prototype
 extern u8 BattleRunSlotCommandMenu(u8);
 void BattleAdvanceSlotMenuStateText(u8 arg0) {
     u8 a;
@@ -713,26 +713,18 @@ extern void BattleActorInitSpriteFromSlot(void);
 extern void BattleClearFlagC6(void);
 extern void BattleClearSlotFlagsIfChar4(u8, u8);
 extern void BattlePlaySoundWithBaseId(u8);
-extern int func_80086F98(u8, u8);
-extern u32 BattleCheckActorCommandAvailable(u8, u8);
+extern u8 func_80086F98(u8, u8);
+extern u8 BattleCheckActorCommandAvailable(u8, u8);
 extern void BattleAppendCommandRecord(u8);
 extern s32 BattleAdvanceCommandStep(u8 arg0, u8 arg1);
 extern void BattleDrawSlotValueDigitColumns(u8);
-// PARKED 99.76% (1708 bytes / 427 insns, retail's size), gcc 2.6.3. g_BattleCommandCost (0x800D2C0A)
-// and g_BattleCommandCharIndex (+0x2A) are one object: viewing them as one struct gives retail's
-// charIndex-relative cost reads. Residuals: (1) ok/counter in s4/s5 are swapped (retail counter s5,
-// ok s4); (2) 'index + 12' is computed into v1, retail v0. Ruled out: initialiser order, declaration
-// order, counter type, s32 ok, reusing remain for the index, 2D cost array.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc12", func_80083948);
-#else
 typedef struct { u16 cost[0x15]; u8 charIndex; } BattleCostView;
 extern BattleCostView costView __asm__("g_BattleCommandCost");
 u32 func_80083948(u8 arg0) {
     u8 ok;
     u8 first;
     s32 index;
-    s32 remain;
+    s32 row;
     u16 counter;
 
     ok = index = 0;
@@ -836,24 +828,25 @@ u32 func_80083948(u8 arg0) {
             func_80086F98(0xFF, arg0);
             break;
         }
-        if ((u8)BattleCheckActorCommandAvailable(index - 1, arg0) == 0) {
+        if (BattleCheckActorCommandAvailable(index - 1, arg0) == 0) {
             break;
         }
+        // The costs are rows of three: a first command's, one row per command already chosen, and
+        // character 4's own row.
         if (((BattleActorSlots *)g_BattleCommandQueue)->commandKeyLength == 0) {
-            remain = counter - costView.cost[index];
-        } else {
-            s32 slot;
-
-            if (costView.charIndex == 4) {
-                slot = index + 12;
-                remain = counter - costView.cost[slot];
-            } else {
-                slot = ((BattleActorSlots *)g_BattleCommandQueue)->commandKey[0];
-                remain = counter - costView.cost[3 * slot + 3 + index];
+            if (counter - costView.cost[index] >= 0) {
+                ok = 1;
             }
-        }
-        if (remain >= 0) {
-            ok = 1;
+        } else if (costView.charIndex == 4) {
+            row = index + 12;
+            if (counter - costView.cost[row] >= 0) {
+                ok = 1;
+            }
+        } else {
+            row = ((BattleActorSlots *)g_BattleCommandQueue)->commandKey[0] * 3;
+            if (counter - costView.cost[row + index + 3] >= 0) {
+                ok = 1;
+            }
         }
         if (ok != 0) {
             BattlePlaySoundWithBaseId(0x4D);
@@ -871,7 +864,7 @@ u32 func_80083948(u8 arg0) {
                 ((BattleActorSlots *)g_BattleCommandQueue)->lastMenuState = 0x19;
             }
             ((BattleActorSlots *)g_BattleCommandQueue)->unk2E4 =
-                (u8)func_80086F98(index - 1, arg0) == 0;
+                func_80086F98(index - 1, arg0) == 0;
             BattleAdvanceCommandStep(arg0, index);
             g_BattleSlotEntries[arg0].counter =
                 g_BattleSlotEntries[arg0].counter - g_BattleCommandCost[((BattleActorSlots *)g_BattleCommandQueue)->commandCostIndex];
@@ -891,7 +884,6 @@ u32 func_80083948(u8 arg0) {
         break;
     }
 }
-#endif
 
 
 u8 BattlePairTargetable(u8 arg0, u8 arg1) {
@@ -1197,7 +1189,7 @@ void BattleEnsureTargetSlotInCandidateList(u8 arg0) {
         g_BattleCommandQueue[0x2E8] = g_BattleTargetCandidates[0];
     }
 }
-extern void BattleBeginAnimTask(u8 *pEntry);
+extern void BattleBeginAnimTask(s32 slotMask);
 extern void BattleApplySlotMaskToEffects(u16);
 extern s32 BattleUpdateFrame(void);
 extern u8 BattleFindTargetSlotInDirection(u8, u8);

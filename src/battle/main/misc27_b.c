@@ -44,11 +44,6 @@ typedef struct {
     /* 0x5 */ u8 unk5;
 } BattleScriptOp;
 
-typedef struct {
-    /* 0x0 */ u16 x;
-    /* 0x2 */ u16 y;
-} BattlePoint;
-
 // WorkListEntry of include/system/animation.h; an overlay unit cannot include that
 // header (it holds tentative definitions of main-exe globals), so the layout is
 // repeated. unk4 is the SpriteData the entry's callback works on.
@@ -122,57 +117,50 @@ BattleDistanceWaitTask* BattleCreateActorDistanceWaitTask(SpriteData* pSpriteDat
     pSpriteData->flags_0xAC.flags |= 0x20;
     return pTask;
 }
-BattlePoint* BattleGetActorJointOffset(BattlePoint* pOut, SpriteData* pSpriteData, s32 index) {
-    DVECTOR rot;
+// The early returns leave the result unset, as retail does.
+DVECTOR BattleGetActorJointOffset(SpriteData* pSpriteData, s32 index) {
+    DVECTOR offset;
 
     if (pSpriteData->pBase == NULL) {
-        return pOut;
+        return;
     }
     if ((pSpriteData->field_0x3C_0 & 3) != 1) {
-        return pOut;
+        return;
     }
     if (pSpriteData->pBase->pDirTransforms == NULL) {
-        return pOut;
+        return;
     }
-    rot.vy = (s8)(pSpriteData->pBase->pDirTransforms->dirTransforms + index)->translationY;
-    rot.vx = (s8)(pSpriteData->pBase->pDirTransforms->dirTransforms + index)->translationX;
+    offset.vy = (s8)(pSpriteData->pBase->pDirTransforms->dirTransforms + index)->translationY;
+    offset.vx = (s8)(pSpriteData->pBase->pDirTransforms->dirTransforms + index)->translationX;
     if ((((u32)pSpriteData->flags_0xAC.flags) >> 2) & 1) {
-        rot.vx = -rot.vx;
+        offset.vx = -offset.vx;
     }
-    rot.vy = rot.vy * pSpriteData->scale / 4096;
-    rot.vx = rot.vx * pSpriteData->scale / 4096;
-    *(DVECTOR*)pOut = rot;
-    return pOut;
+    offset.vy = offset.vy * pSpriteData->scale / 4096;
+    offset.vx = offset.vx * pSpriteData->scale / 4096;
+    return offset;
 }
-BattlePoint* BattleGetActorJointPoint(BattlePoint* pOut, SpriteData* pSpriteData, s32 index) {
-    BattlePoint point;
-    int ofs;
 
-    // The block is load-bearing: without it gcc hoists the second joint offset above the
-    // first store and this function compiles 8 bytes short of retail.
-    do {
-        BattleGetActorJointOffset(&point, pSpriteData, index);
-        ofs = ((BattleSpriteState*)pSpriteData)->position.xWhole;
-        point.x = point.x + ofs;
-        ofs = ((BattleSpriteState*)pSpriteData)->position.yWhole;
-    } while (0);
-    point.y = point.y + ofs;
-    *pOut = point;
-    return pOut;
+DVECTOR BattleGetActorJointPoint(SpriteData* pSpriteData, s32 index) {
+    DVECTOR point;
+
+    point = BattleGetActorJointOffset(pSpriteData, index);
+    point.vx += pSpriteData->position.x >> 16;
+    point.vy += pSpriteData->position.y >> 16;
+    return point;
 }
 
 void BattleUpdateSpriteFollowTask(BattleSpriteFollowTask* pTask) {
-    BattlePoint a;
-    BattlePoint b;
+    DVECTOR a;
+    DVECTOR b;
     DVECTOR d;
     SpriteData* pSpriteData;
     s32 mode;
 
     pSpriteData = pTask->pSpriteData->pTargetEntitySprite;
-    BattleGetActorJointPoint(&a, pTask->pSpriteData, pTask->sourceJoint);
-    BattleGetActorJointPoint(&b, pSpriteData, pTask->targetJoint);
-    d.vx = a.x - b.x;
-    d.vy = a.y - b.y;
+    a = BattleGetActorJointPoint(pTask->pSpriteData, pTask->sourceJoint);
+    b = BattleGetActorJointPoint(pSpriteData, pTask->targetJoint);
+    d.vx = a.vx - b.vx;
+    d.vy = a.vy - b.vy;
     pSpriteData->position.x += d.vx << 16;
     pSpriteData->position.y += d.vy << 16;
     if (pTask->animId == (s8)pTask->pSpriteData->flags_0xAC.bytes[3]) {

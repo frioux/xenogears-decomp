@@ -199,7 +199,7 @@ extern void SpriteAnimFrameListRemove(void* pPayload);
 extern void WorkListRemoveTask(void* pTask);
 extern void TimerWorkListRemoveTask(void* pTask);
 extern s32 BattleFindGroundTriangle(s16* pVec, s32 arg1, s32 arg2);
-extern s32 BattleFindTriangleContainingPoint(s16* pVec);
+extern s32 BattleFindTriangleContainingPoint(SVECTOR *pPoint);
 extern s32 BattleProjectPointOntoIndexedTriangle(s32 arg0, s32 index, s32 arg2);
 extern void SpriteDrawFrame(BattleActorSprite* pSprite, u_long* pOT);
 extern void* BattleFindAnimationTask(void* pArg0, s32 arg1, s32 arg2);
@@ -218,8 +218,8 @@ extern void func_800B9508(BattleActorSprite* pSprite);
 extern void SpriteSetCallback(BattleActorSprite* pSprite, void* pCallback);
 extern void BattleSetSpriteTemplate(void* pArg);
 extern void BattleActorWaitFramesWithCallback(s32 arg0, BattleActorSprite* pSprite);
-extern void BattleSetPendingCommand(BattleActorSprite* pSprite);
-extern void BattleBeginAnimTask(s32 arg0);
+extern void BattleSetPendingCommand(SpriteData *pSprite);
+extern void BattleBeginAnimTask(s32 slotMask);
 extern void BattleSetSlotFlagB4(u8 arg0);
 extern void BattleClearSlotFlagB4(u8 arg0);
 extern void BattleWaitArchiveSync(void);
@@ -330,7 +330,7 @@ void BattleApplyCommandRowSetup(SpriteData* pSprite, s32 code) {
             g_BattleActorAnimationIndex = (id >> 9) & 0x3F;
             ((BattleActorSprite *)pSprite)->flags_0xAC.bytes.animId = 0x11;
             BattleActorWaitFramesWithCallback(id & 0x1FF, pSprite);
-            BattleSetPendingCommand(pSprite);
+            BattleSetPendingCommand((SpriteData *)pSprite);
             SpritePlayAnimation(pSprite, 0x13);
             D_800C3623 = 1;
             break;
@@ -476,7 +476,7 @@ void func_800B9508(BattleActorSprite* pSprite) {
                         pSprite->flags_0xAC.bytes.animId = 0x11;
                     }
                     BattleActorWaitFramesWithCallback(frames, pSprite);
-                    BattleSetPendingCommand(pSprite);
+                    BattleSetPendingCommand((SpriteData *)pSprite);
                 } else {
                     animId = code;
                     if (g_BattleSedsLoaded == 0) {
@@ -667,7 +667,7 @@ void BattleUpdateStateStep(BattleState* pState) {
 
                 pActor = g_BattleActorList;
                 index = SPRITE_SLOT(pActor);
-                if (index < MAX_PARTY_MEMBERS && g_BattleStateWork.slots[index].inUse == 0 &&
+                if (index < MAX_PARTY_MEMBERS && g_BattleStateWork.slots[index].isGear == 0 &&
                     g_BattleStateWork.commands[rowIndex = g_BattleCommandRowIndex - 1].kinds[index] == 7) {
                     BattleSetSpriteTemplate(pActor);
                     SpritePlayAnimation(pActor, 0x1B);
@@ -779,7 +779,7 @@ void BattleLoadActorSlotAnimation(s32 index) {
     g_FlagTimerWorkListAdds = 0;
     BattleWaitAndFreeActorBuffers();
     pWork = &g_BattleStateWork;
-    if (pWork->slots[index].inUse != 0) {
+    if (pWork->slots[index].isGear != 0) {
         BattleUnloadActorArchive();
         BattleLoadSoundWdsFile();
     } else if (index < MAX_PARTY_MEMBERS) {
@@ -811,7 +811,7 @@ void BattleActorComputeFallDirection(BattleActorSprite* pSprite) {
     SpriteSetSVec(&vec, pSprite->targetPosition.x, pSprite->targetPosition.y, pSprite->targetPosition.z);
     index = BattleFindGroundTriangle((s16*)&vec, pSprite->field_0x78, 4);
     if (index < 0) {
-        index = BattleFindTriangleContainingPoint((s16*)&vec);
+        index = BattleFindTriangleContainingPoint(&vec);
     }
     BattleProjectPointOntoIndexedTriangle((s16*)&vec, index, out);
     if (vec.vy > pSprite->targetPosition.y) {
@@ -855,7 +855,7 @@ void BattleActorUpdateFallMotion(BattleActorSprite* pSprite) {
     SpriteSetSVec(&vec, pSprite->targetPosition.x, pSprite->targetPosition.y, pSprite->targetPosition.z);
     index = BattleFindGroundTriangle((s16*)&vec, pSprite->field_0x78, 4);
     if (index < 0) {
-        index = BattleFindTriangleContainingPoint((s16*)&vec);
+        index = BattleFindTriangleContainingPoint(&vec);
     }
     BattleProjectPointOntoIndexedTriangle((s16*)&vec, index, out);
     if (vec.vy > pSprite->targetPosition.y) {

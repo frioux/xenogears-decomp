@@ -3,6 +3,7 @@
 #include "battle/actor.h"
 #include "psyq/libgpu.h"
 #include "battle/menu_row.h"
+#include "battle/state.h"
 
 // Played when the pressed menu event has no command bound to it.
 #define BATTLE_SOUND_MENU_DENIED 0x4F
@@ -31,9 +32,8 @@ extern BattleTargetOrder g_BattleTargetScan;
 extern u8 D_800C204C;
 extern u8 D_800C3202[];
 extern u8 *g_BattleGraphicsWork;
-extern volatile s32 g_BattlePrimStartIndex;
 
-extern s32 BattleAllocHeapBlock(s32, s32);
+extern void *BattleAllocHeapBlock(s32, s32);
 extern void BattleSetArchive20Entry3(void);
 extern void BattleReleaseEffectSlotIfChar4(u8);
 extern void BattleWaitForArchiveSync(void);
@@ -46,18 +46,16 @@ extern u8 g_BattleCommandCharIndex;
 extern u8 BattleFindTargetSlotInDirection(u8 arg0, u8 arg1);
 extern void func_80093B08(u8 arg0);
 extern u16 BattleSlotBitMask(u8 arg0);
-extern void BattleBeginAnimTask(u8 *pEntry);
+extern void BattleBeginAnimTask(s32 slotMask);
 extern void BattleApplySlotMaskToEffects(u16 arg0);
 extern void BattleAllocCharSlot(u8 arg0);
 extern void BattleResetSlotEffectWords(u8 arg0);
 extern void BattleFinishActorAnimationAndReleaseSlot(s32 index);
 extern void BattleReleaseCharSlot(u8 arg0);
-extern u8 g_BattleSlotConditions[];
-extern u8 g_BattleSlotReleasedFlags[][BATTLE_ACTOR_SLOT_STRIDE];
+extern u8 g_BattleSlotConditions[][0x170];
 extern u8 g_BattleActorCharIds[];
 extern u8 g_FieldPlayerWalkmeshMaterial;
 extern u8 g_BattleCommandSlotMasks[];
-extern u8 g_BattleCommandRecords[];
 extern void BattleClearFlagC6(void);
 extern void BattleClearSlotFlagsIfChar4(u8 arg0, u8 arg1);
 extern u8 D_800D2C0C[];
@@ -348,30 +346,16 @@ void BattleAdvanceSlotMenuStateEventRandom(u8 arg0) {
     }
 }
 
-/* Three spellings in here are load-bearing (each was measured):
-   - the g_BattleSlotConditions read-modify-write must be two differently shaped
-     casts off a named index local, or cse materialises the base once and the
-     block comes out 8 bytes short; the natural `|=` is 332 bytes.
-   - the `if` is wrapped in do/while(0) because sched1 otherwise sinks
-     `g_BattleSlotFlags[arg0 * 8] = 2` below the condition's lbu (96.00 at the
-     same 340 bytes); a bare `do { } while (0);` barrier there fixes the position
-     but copies arg0 into $a0 early and costs 4 bytes (98.35).
-   - the graphics-work store goes through a pointer local for retail's
-     base-first `addu`.
-   Cleared this round: g_BattleSlotReleasedFlags now uses misc1.c's [][BATTLE_ACTOR_SLOT_STRIDE]
-   declaration and the queue flag its charRedrawFlags field; both stay 100.00. */
+/* The `if` is wrapped in do/while(0) because sched1 otherwise sinks `g_BattleSlotFlags[arg0 * 8] = 2`
+   below the condition's lbu (10 differing lines at the same 340 bytes). */
 void BattleMarkSlotReleased(u8 arg0) {
     s32 i;
-    s32 cond;
-    s32 off;
     u8 *pWork;
 
     BattleAllocCharSlot(arg0);
     BattleResetSlotEffectWords(arg0);
     BattleFinishActorAnimationAndReleaseSlot(arg0);
-    off = arg0 * 0x170;
-    cond = *(u8 *)(off + (u32)g_BattleSlotConditions);
-    *(u8 *)((u32)g_BattleSlotConditions + off) = cond | 0x80;
+    g_BattleSlotConditions[arg0][0] |= 0x80;
     BattleReleaseCharSlot(arg0);
     g_BattleSlotFlags[arg0 * 8] = 2;
     i = 0;
@@ -381,7 +365,7 @@ void BattleMarkSlotReleased(u8 arg0) {
             *(u8 *)(pWork + 0x853D) = 2;
         }
     } while (0);
-    g_BattleSlotReleasedFlags[arg0][0] = 1;
+    g_BattleSlotRecords[arg0].isGear = 1;
     ((BattleActorSlots *)g_BattleCommandQueue)->charRedrawFlags[arg0] = 1;
     for (; i < MAX_PARTY_MEMBERS; i++) {
         if (g_GameState.partyMembers[i] == g_BattleActorCharIds[arg0] && g_FieldPlayerWalkmeshMaterial == 0) {

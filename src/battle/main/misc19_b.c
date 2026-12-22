@@ -198,74 +198,65 @@ void BattleInitItemInventoryAndConditionMasks(void) {
     g_GameState.conditionRows[10].unk1B = 7;
 }
 
-// PARKED 97.96% under gcc 2.6.3 (97.74 under 2.7.2), 536 bytes / 134 insns, exact size. Residual:
-// retail keeps arg0 in s2 and limit (0xA/0x3C) in s0; ours is the reverse (s1 = drop matches). The
-// unit's six matched functions are all 100 under 2.6.3, so it looks like a 2.6.3 unit. Ruled out:
-// ternary / if-else assignment of limit, declaration order and scope, dropping the flags local,
-// array indexing for the entry.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc19_b", func_8009B46C);
-#else
 void func_8009B46C(u16* arg0) {
     u8 count = 0;
     u8 i;
+    s32 drop;
+    u16 flags;
+    s32 limit;
 
     for (i = 0; i < 3; i++) {
-        BattleTableEntry* p = (BattleTableEntry*)(i * sizeof(BattleTableEntry) + (u32)g_BattleCurWorkBlock);
+        BattleTableEntry* p = &((BattleTableEntry*)g_BattleCurWorkBlock)[i];
         BattleSlotState* pState = &p->state;
-        u32 max;
-        u32 cur;
 
         if (p->characterId == 0) {
             if (g_BattleSlotConditions[i][0] & BATTLE_SLOT_GEAR_STATUS_FLAG) {
-                max = p->state.maxHp;
-                cur = p->state.hp;
+                if (pState->hp < (pState->maxHp >> 1)) {
+                    count++;
+                }
+                if (pState->hp < (pState->maxHp >> 2)) {
+                    count++;
+                }
             } else {
-                max = p->maxHp;
-                cur = p->hp;
-            }
-            if (cur < (max >> 1)) {
-                count++;
-            }
-            if (cur < (max >> 2)) {
-                count++;
+                if (p->hp < (p->maxHp >> 1)) {
+                    count++;
+                }
+                if (p->hp < (p->maxHp >> 2)) {
+                    count++;
+                }
             }
         }
         if (p->characterId == 3) {
             if (g_BattleSlotConditions[i][0] & BATTLE_SLOT_GEAR_STATUS_FLAG) {
-                max = pState->maxHp;
-                cur = pState->hp;
+                if (pState->hp < (pState->maxHp >> 1)) {
+                    count++;
+                }
+                if (pState->hp < (pState->maxHp >> 2)) {
+                    count++;
+                }
             } else {
-                max = p->maxHp;
-                cur = p->hp;
-            }
-            if (cur < (max >> 1)) {
-                count++;
-            }
-            if (cur < (max >> 2)) {
-                count++;
+                if (p->hp < (p->maxHp >> 1)) {
+                    count++;
+                }
+                if (p->hp < (p->maxHp >> 2)) {
+                    count++;
+                }
             }
         }
     }
-    {
-        s32 drop;
-        u16 flags;
-        s32 limit = 0xA;
-
-        if (count != 0) {
-            *arg0 += count * (*arg0 >> 1);
-        }
-        flags = g_BattleActingSlot->accessoryEffectFlags5;
-        drop = (flags & 0x400) ? 4 : 3;
-        if (flags & 0x200) {
-            limit = 0x3C;
-        }
-        if (rand() % 100 < limit) {
-            *arg0 = (drop * *arg0) >> 1;
-        }
+    if (count != 0) {
+        *arg0 += count * (*arg0 >> 1);
+    }
+    limit = 0xA;
+    flags = g_BattleActingSlot->accessoryEffectFlags5;
+    drop = (flags & 0x400) ? 4 : 3;
+    if (flags & 0x200) {
+        limit = 0x3C;
+    }
+    if (rand() % 100 < limit) {
+        *arg0 = (drop * *arg0) >> 1;
     }
 }
-#endif
 
 
 

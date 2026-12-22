@@ -173,7 +173,7 @@ extern BattleSpriteBody *WorkListsAddTasks(s32 allocSize, void *pData, void *pTi
                                           void *pWorkCallback, void *pOnFreeCallback);
 extern s32 BattleWriteDecimalDigits(s32 value, u8 *pBuf, s32 n, u8 started, s32 base);
 extern s32 ResourceHelperGetSpriteList(u8 *pDir, u32 index, BattleSpritePart *pOut, s16 x, s16 y);
-extern s32 BattleAttachEffectSprite(BattleActorSprite *p, s32 arg1, s32 arg2);
+extern void BattleAttachEffectSprite(BattleActorSprite *p, s32 arg1, s32 arg2);
 extern void BattleFreeTimerTaskIfActive(void);
 extern void func_800BE790(void);
 extern s32 BattleGetAdjustedWaitCountdown(void);
@@ -721,7 +721,7 @@ s16 BattleAngleToTarget(BattleActorSprite *p) {
     vec1.vy = c3;
     return SpriteComputeAngleFromPoints(vec1, vec0);
 }
-void BattleSetCurrentActorSprite(s32 actorIndex) {
+SpriteData *BattleSetCurrentActorSprite(s32 actorIndex) {
     BattleActorSprite *pSprite;
     BattleStateWork *pWork;
 
@@ -733,7 +733,7 @@ void BattleSetCurrentActorSprite(s32 actorIndex) {
     }
     g_BattleState->actorIndex = actorIndex;
     pWork = &g_BattleStateWork;
-    g_BattleState->pCurSprite = (BattleActorSprite *)pWork->slotSprites[actorIndex];
+    return (SpriteData *)(g_BattleState->pCurSprite = (BattleActorSprite *)pWork->slotSprites[actorIndex]);
 }
 
 void BattleSetStateStep(s32 arg0) {
