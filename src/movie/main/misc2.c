@@ -4,6 +4,7 @@
 #include "psyq/libgpu.h"
 #include "system/archive.h"
 #include "system/controller.h"
+#include "movie/movie.h"
 
 // The marker every movie stream file's header starts with (MovieFileHeader.magic).
 #define MOVIE_FILE_HEADER_MAGIC 0x160
@@ -91,8 +92,8 @@ extern s32 g_MovieStreamFileIndex;
 typedef struct {
     /* 0x0 */ u16 magic;
     /* 0x2 */ u16 unk2;
-    /* 0x4 */ u16 unk4;
-    /* 0x6 */ u16 unk6;
+    /* 0x4 */ u16 chunkIndex;
+    /* 0x6 */ u16 chunkCount;
     /* 0x8 */ u32 frameIndex;
 } MovieFileHeader; // Size: 0xC
 
@@ -128,17 +129,6 @@ extern char g_StrMovieMonitorChar[];
 extern char g_StrMovieMonitorSpace[];
 extern char g_StrMovieNewline[];
 extern char g_StrMoviePushCircleToMenu[];
-extern char D_80070450[];
-extern char D_80070464[];
-extern char D_8007046C[];
-extern char D_80070474[];
-extern char D_80070488[];
-extern char D_8007049C[];
-extern char D_800704AC[];
-extern char D_800704BC[];
-extern char D_800704C4[];
-extern char D_800704C8[];
-extern char D_800704D4[];
 
 extern void FontPrintf(char*, ...);
 extern void FontDrawLetters(void* pOt);
@@ -149,7 +139,6 @@ extern s32 g_MovieDebugSector;
 extern s32 g_MovieDebugSectorRow;
 extern s32 g_MovieCursorIndex;
 extern void HeapDebugDump(u_int mode, u_int startBlockIdx, int endBlockIdx, u_int flags);
-extern void func_80072F98(POLY_G4* pPoly0, POLY_G4* pPoly1, s32 x, s32 y, s32 w, s32 h);
 extern void MovieUpdateGlowPoly(POLY_G4* pPoly0, POLY_G4* pPoly1, s32 x, s32 y, s32 w, s32 h);
 
 // The two double-buffered draw environments the debug menu alternates between;
@@ -179,7 +168,7 @@ void MovieClearFrameBuffer(void) {
     DrawSync(0);
 }
 
-s32 func_80074BA4(s32 nFrame) {
+s32 MovieFindFrameSector(s32 nFrame) {
     u8 buffer[0x1000];
     MovieFileHeader* pHeader;
     s32 state;
@@ -230,15 +219,15 @@ s32 func_80074BA4(s32 nFrame) {
         PClseek(nHandle, 0, 0);
         PCread(nHandle, buffer, nHeaderSize);
         pHeader = (MovieFileHeader*)(buffer + nHeaderSkip);
-        nFrameSize = pHeader->unk6;
+        nFrameSize = pHeader->chunkCount;
         nSize = (nFrame - 1) * nFrameSize - (nFrame - 1) / 4;
         PClseek(nHandle, nSize * nSectorSize, 0);
         nRead = PCread(nHandle, buffer, nHeaderSize);
         if (pHeader->frameIndex == nFrame && nRead != 0) {
-            if (pHeader->unk4 == 0) {
+            if (pHeader->chunkIndex == 0) {
                 goto hdd_done;
             }
-            nSize -= pHeader->unk4;
+            nSize -= pHeader->chunkIndex;
             nScan = nSize - 2;
         } else {
             if (pHeader->frameIndex < nFrame && nBest < nSize && nRead != 0) {
@@ -250,10 +239,10 @@ s32 func_80074BA4(s32 nFrame) {
             nRead = PCread(nHandle, buffer, nHeaderSize);
             pHeader = (MovieFileHeader*)(buffer + nHeaderSkip);
             if (pHeader->frameIndex == nFrame && nRead != 0) {
-                if (pHeader->unk4 == 0) {
+                if (pHeader->chunkIndex == 0) {
                     goto hdd_done;
                 }
-                nSize -= pHeader->unk4;
+                nSize -= pHeader->chunkIndex;
                 nScan = nSize - 2;
             } else {
                 if (pHeader->frameIndex < nFrame && nBest < nSize && nRead != 0) {
@@ -271,7 +260,7 @@ s32 func_80074BA4(s32 nFrame) {
             nRead = PCread(nHandle, buffer, nHeaderSize);
             pHeader = (MovieFileHeader*)(buffer + nHeaderSkip);
             if (pHeader->magic == MOVIE_FILE_HEADER_MAGIC) {
-                nScan = nSize + (pHeader->unk6 - pHeader->unk4);
+                nScan = nSize + (pHeader->chunkCount - pHeader->chunkIndex);
             } else {
                 nScan = nSize + 1;
             }
@@ -292,16 +281,16 @@ s32 func_80074BA4(s32 nFrame) {
         ArchiveReadFileFromCdSector(ArchiveDecodeSector(nFileIndex), buffer, 0x800, 0, 0);
         ArchiveCdDataSync(0);
         pHeader = (MovieFileHeader*)buffer;
-        nFrameSize = pHeader->unk6;
+        nFrameSize = pHeader->chunkCount;
         nCount = (ArchiveDecodeAlignedSize(nFileIndex) + nSectorSize - 1) / nSectorSize;
         nSize = (nFrame - 1) * nFrameSize - (nFrame - 1) / 4;
         ArchiveReadFileFromCdSector(ArchiveDecodeSector(nFileIndex) + nSize, buffer, 0x800, 0, 0);
         ArchiveCdDataSync(0);
         if (pHeader->frameIndex == nFrame && nSize < nCount) {
-            if (pHeader->unk4 == 0) {
+            if (pHeader->chunkIndex == 0) {
                 goto cd_done;
             }
-            nSize -= pHeader->unk4;
+            nSize -= pHeader->chunkIndex;
             nScan = nSize - 2;
         } else {
             if (pHeader->frameIndex < nFrame && nBest < nSize && nSize < nCount) {
@@ -312,10 +301,10 @@ s32 func_80074BA4(s32 nFrame) {
             ArchiveReadFileFromCdSector(ArchiveDecodeSector(nFileIndex) + nSize, buffer, 0x800, 0, 0);
             ArchiveCdDataSync(0);
             if (pHeader->frameIndex == nFrame && nSize < nCount) {
-                if (pHeader->unk4 == 0) {
+                if (pHeader->chunkIndex == 0) {
                     goto cd_done;
                 }
-                nSize -= pHeader->unk4;
+                nSize -= pHeader->chunkIndex;
                 nScan = nSize - 2;
             } else {
                 if (pHeader->frameIndex < nFrame && nBest < nSize && nSize < nCount) {
@@ -333,7 +322,7 @@ s32 func_80074BA4(s32 nFrame) {
             ArchiveCdDataSync(0);
             pHeader = (MovieFileHeader*)buffer;
             if (pHeader->magic == MOVIE_FILE_HEADER_MAGIC) {
-                nScan = nSize + (pHeader->unk6 - pHeader->unk4);
+                nScan = nSize + (pHeader->chunkCount - pHeader->chunkIndex);
             } else {
                 nScan = nSize + 1;
             }
@@ -592,7 +581,7 @@ void MovieDebugSectorViewer(void) {
             HeapDebugDump(1, 0, 6, 0x808D);
         }
         FontDrawLetters(g_MovieDebugDrawBuffer->ot);
-        func_80072F98((POLY_G4*)g_MovieDebugDrawBuffer->ot, &g_MovieDebugDrawBuffer->polyG4[0], 8, 0x14,
+        MovieUpdateDarkPoly((POLY_G4*)g_MovieDebugDrawBuffer->ot, &g_MovieDebugDrawBuffer->polyG4[0], 8, 0x14,
                       0x270, 0xA0);
         MovieUpdateGlowPoly((POLY_G4*)g_MovieDebugDrawBuffer->ot, &g_MovieDebugDrawBuffer->polyG4[1], 7,
                             0x13, 0x272, 0xA2);
@@ -635,7 +624,7 @@ typedef struct {
     /* 0x3 */ u8 size[4];
 } ArchiveEntry; // Size: 0x7
 
-int WorldMapSyncGearRideActors(u32 entryIndex) {
+int MovieGetArchiveEntrySize(u32 entryIndex) {
     ArchiveEntry* pEntry;
     u32 nOffset;
     int nFileSize;
@@ -646,7 +635,7 @@ int WorldMapSyncGearRideActors(u32 entryIndex) {
     return nFileSize;
 }
 
-void func_80075D8C(void) {
+void MovieFatCheck(void) {
     s32 alignedIndex;
     s32 remainder;
     s32 action;
@@ -674,8 +663,8 @@ void func_80075D8C(void) {
         g_MovieDebugDrawBuffer = pBuffer;
         g_MovieDebugBufferParity = 1 - g_MovieDebugBufferParity;
         ClearOTagR(pBuffer->ot, 0x20);
-        FontPrintf(D_80070450);
-        FontPrintf(hexMode ? D_80070464 : D_8007046C);
+        FontPrintf(g_StrMovieFatCheckTitle);
+        FontPrintf(hexMode ? g_StrMovieFatCheckHexLabel : g_StrMovieFatCheckDecLabel);
         MovieUpdatePadCursor(0, 0, &action);
         if ((g_MoviePrevPadButtons & 0x1000) == 0 && (g_MoviePadButtons & 0x1000) != 0) {
             if (entry > 0) {
@@ -707,23 +696,23 @@ void func_80075D8C(void) {
         }
         j = entry;
         do {
-            if (WorldMapSyncGearRideActors(j) == 0) {
+            if (MovieGetArchiveEntrySize(j) == 0) {
                 if (hexMode) {
-                    FontPrintf(D_80070474, j);
+                    FontPrintf(g_StrMovieNullFileHex, j);
                     j++;
                 } else {
-                    FontPrintf(D_80070488, j);
+                    FontPrintf(g_StrMovieNullFileDec, j);
                     j++;
                 }
             } else {
                 if (hexMode) {
-                    FontPrintf(D_8007049C, j, ArchiveDecodeSector(j + 1));
+                    FontPrintf(g_StrMovieFileSectorHex, j, ArchiveDecodeSector(j + 1));
                 } else {
-                    FontPrintf(D_800704AC, j, ArchiveDecodeSector(j + 1));
+                    FontPrintf(g_StrMovieFileSectorDec, j, ArchiveDecodeSector(j + 1));
                 }
                 if (showName) {
-                    if (WorldMapSyncGearRideActors(j) < 0) {
-                        FontPrintf(D_800704BC, -WorldMapSyncGearRideActors(j));
+                    if (MovieGetArchiveEntrySize(j) < 0) {
+                        FontPrintf(g_StrMovieDirectoryEntry, -MovieGetArchiveEntrySize(j));
                     } else {
                         pFileName = ArchiveGetFilePath(j + 1);
                         if (pFileName != NULL) {
@@ -734,16 +723,16 @@ void func_80075D8C(void) {
                                 }
                                 pCursor++;
                             }
-                            FontPrintf(D_800704C4, pFileName);
+                            FontPrintf(g_StrMovieFileName, pFileName);
                         } else {
                             FontPrintf(g_StrMovieNewline);
                         }
                     }
                 } else {
                     if (hexMode) {
-                        FontPrintf(D_800704C8, WorldMapSyncGearRideActors(j));
+                        FontPrintf(g_StrMovieFileSizeHex, MovieGetArchiveEntrySize(j));
                     } else {
-                        FontPrintf(D_800704D4, WorldMapSyncGearRideActors(j));
+                        FontPrintf(g_StrMovieFileSizeDec, MovieGetArchiveEntrySize(j));
                     }
                 }
                 j++;
@@ -754,7 +743,7 @@ void func_80075D8C(void) {
             HeapDebugDump(1, 0, 6, 0x808D);
         }
         FontDrawLetters(g_MovieDebugDrawBuffer->ot);
-        func_80072F98((POLY_G4*)g_MovieDebugDrawBuffer->ot, &g_MovieDebugDrawBuffer->polyG4[0], 8, 0x14, 0x130, 0xC0);
+        MovieUpdateDarkPoly((POLY_G4*)g_MovieDebugDrawBuffer->ot, &g_MovieDebugDrawBuffer->polyG4[0], 8, 0x14, 0x130, 0xC0);
         MovieUpdateGlowPoly((POLY_G4*)g_MovieDebugDrawBuffer->ot, &g_MovieDebugDrawBuffer->polyG4[1], 7, 0x13, 0x132, 0xC2);
         DrawSync(0);
         Vsync(0);
@@ -793,7 +782,7 @@ void MovieResetPlaybackAndClearScreen(void) {
         g_MovieDebugDrawBuffers[0].dispEnv.isrgb24 = 1;
         g_MovieDebugDrawBuffers[1].dispEnv.isrgb24 = 1;
     }
-    func_80076488();
+    MoviePlayStream();
     Vsync(0);
     ClearImage(&rect, 0, 0, 0);
     DrawSync(0);
@@ -832,7 +821,7 @@ s32 MovieStartStreamWithMode(u8 mode) {
     g_MovieDebugDrawBuffers[1].drawEnv.isbg = 0;
     g_MovieDebugDrawBuffers[0].dispEnv.isrgb24 = 1;
     g_MovieDebugDrawBuffers[1].dispEnv.isrgb24 = 1;
-    func_80076488();
+    MoviePlayStream();
 }
 
 typedef void (*MovieFrameCallback)(u16 frame, s32 arg1, u16 arg2);
@@ -843,37 +832,31 @@ extern void func_801D3F7C(void);
 extern void func_801D4318(void);
 extern void GameCheckAndHandleSoftReset(void);
 extern s32 D_80077020;
-extern s32 D_80077398;
-extern s32 D_800773A0;
-extern s32 D_800773A4;
-extern s32 D_800773A8;
-extern s32 g_MovieFrameStamps[];
-extern s32 D_800773BC[];
 extern u8 D_8004FE46;
 extern void MovieRequestFrame(u16 arg0, s32 arg1, u16 arg2);
 
 typedef struct {
-    /* 0x0   */ u8 unk0[0x90];
+    /* 0x0   */ u8 pad0[0x90];
     /* 0x90  */ RECT clearRect;
-    /* 0x98  */ u8 unk98[0x200];
+    /* 0x98  */ u8 pad98[0x200];
     /* 0x298 */ RECT moveRect;
-    /* 0x2A0 */ u8 unk2A0[0x8];
+    /* 0x2A0 */ u8 pad2A0[0x8];
 } MovieRenderLocals; // Size: 0x2A8
 
-s32 func_80076488(void) {
+s32 MoviePlayStream(void) {
     MovieRenderLocals locals;
     s32 state;
     s32 index;
     s32 mode;
     s32 i;
     s32 nCounter;
-    s32 nRate;
-    s32 nFrames;
-    s32 nCount;
-    s32 v0;
-    s32 v1;
-    s32* pTimeA;
-    s32* pTimeB;
+    s32 stepTenths;
+    s32 steps;
+    s32 stepCount;
+    s32 startTime;
+    s32 endTime;
+    s32* pStartStamp;
+    s32* pEndStamp;
     MovieDrawBuffer* pDrawBuffer;
 
     state = g_MovieStreamArchiveSection;
@@ -899,52 +882,52 @@ s32 func_80076488(void) {
     g_MovieDrawBufferIndex = 0;
     g_MoviePrevDrawBufferIndex = 0;
     func_801D43B0();
-    if (D_800773A0 > 0) {
-        g_MovieVerticalOffset = (0xF0 - D_800773A0) / 2;
+    if (g_MovieDrawHeight > 0) {
+        g_MovieVerticalOffset = (0xF0 - g_MovieDrawHeight) / 2;
     } else {
         g_MovieVerticalOffset = 0;
     }
     func_801D3538(0x140, 0xF0, 0x80, 0x10, 0x20, 0x800, *(u16*)&g_MovieStreamRgb24);
     D_801D68B4 = 0;
     if (g_MovieLoopPlayback != 0) {
-        func_801D37CC(index, D_800773A8, *(u16*)&D_800773A4, *(u16*)&g_MovieTotalFrames,
-            *(u16*)&D_80077398, mode, 1, 0, *(u16*)&g_MovieVerticalOffset, 0,
-            (u16)(*(u16*)&g_MovieVerticalOffset + 0xF0), *(s16*)&D_800773A0, MovieRequestFrame);
+        func_801D37CC(index, g_MovieStartSector, *(u16*)&g_MovieStartFrame, *(u16*)&g_MovieTotalFrames,
+            *(u16*)&g_MovieStreamChannel, mode, 1, 0, *(u16*)&g_MovieVerticalOffset, 0,
+            (u16)(*(u16*)&g_MovieVerticalOffset + 0xF0), *(s16*)&g_MovieDrawHeight, MovieRequestFrame);
     } else {
-        func_801D37CC(index, D_800773A8, *(u16*)&D_800773A4, *(u16*)&g_MovieTotalFrames,
-            *(u16*)&D_80077398, mode, 0, 0, *(u16*)&g_MovieVerticalOffset, 0,
-            (u16)(*(u16*)&g_MovieVerticalOffset + 0xF0), *(s16*)&D_800773A0, MovieRequestFrame);
+        func_801D37CC(index, g_MovieStartSector, *(u16*)&g_MovieStartFrame, *(u16*)&g_MovieTotalFrames,
+            *(u16*)&g_MovieStreamChannel, mode, 0, 0, *(u16*)&g_MovieVerticalOffset, 0,
+            (u16)(*(u16*)&g_MovieVerticalOffset + 0xF0), *(s16*)&g_MovieDrawHeight, MovieRequestFrame);
     }
-    nRate = 0x1E;
+    stepTenths = 0x1E;
     PutDrawEnv(&g_MovieDebugDrawBuffers[g_MovieDrawBufferIndex].drawEnv);
     pDrawBuffer = g_MovieDebugDrawBuffers;
     PutDispEnv(&g_MovieDebugDrawBuffers[g_MovieDrawBufferIndex].dispEnv);
     SetDispMask(1);
     for (;;) {
         if (D_80077020 == 0) {
-            nFrames = nRate / 10;
+            steps = stepTenths / 10;
             i = 0;
-            if (nFrames > 0) {
-                nCount = nFrames;
-                pTimeB = D_800773BC;
-                pTimeA = g_MovieFrameStamps;
+            if (steps > 0) {
+                stepCount = steps;
+                pEndStamp = g_MovieFrameStampEnds;
+                pStartStamp = g_MovieFrameStamps;
                 nCounter = 1;
                 do {
-                    v0 = Vsync(1);
+                    startTime = Vsync(1);
                     func_801D3F7C();
-                    v1 = Vsync(1);
+                    endTime = Vsync(1);
                     if (nCounter < 0x20) {
-                        *pTimeA = v0;
-                        *pTimeB = v1;
+                        *pStartStamp = startTime;
+                        *pEndStamp = endTime;
                     }
                     nCounter += 2;
-                    pTimeB += 2;
-                    pTimeA += 2;
-                } while (++i < nCount);
+                    pEndStamp += 2;
+                    pStartStamp += 2;
+                } while (++i < stepCount);
             }
-            nRate = nRate % 10;
+            stepTenths = stepTenths % 10;
         }
-        nRate += 0x1E;
+        stepTenths += 0x1E;
         MovieFadeAudioOnPadPress();
         GameCheckAndHandleSoftReset();
         Vsync(0);
@@ -973,22 +956,22 @@ s32 func_80076488(void) {
     return 0;
 }
 
-void MovieRequestFrame(u16 arg0, s32 arg1, u16 arg2) {
-    g_MovieCurrentFrame = arg0;
+void MovieRequestFrame(u16 frameIndex, s32 unused, u16 y) {
+    g_MovieCurrentFrame = frameIndex;
     if (D_801D68B4 == 1) {
-        if (arg2 != g_MovieVerticalOffset) {
+        if (y != g_MovieVerticalOffset) {
             g_MovieDrawBufferIndex = 0;
         } else {
             g_MovieDrawBufferIndex = 1;
         }
-    } else if (arg2 != g_MovieVerticalOffset) {
+    } else if (y != g_MovieVerticalOffset) {
         g_MovieDrawBufferIndex = 0;
         g_MoviePrevDrawBufferIndex = 0;
     } else {
         g_MovieDrawBufferIndex = 1;
         g_MoviePrevDrawBufferIndex = 1;
     }
-    if (arg0 < g_MovieTotalFrames) {
+    if (frameIndex < g_MovieTotalFrames) {
         return;
     }
     if (g_MovieLoopPlayback != 0) {
@@ -1077,7 +1060,7 @@ void MovieInitGteState(void) {
     SetBackColor(0x60, 0x60, 0x60);
 }
 
-void WorldMapScriptOp04SetScratchPosition(void) {
+void MovieApplyViewMatrix(void) {
     long pad[6];
     MATRIX* pMatrix;
 
