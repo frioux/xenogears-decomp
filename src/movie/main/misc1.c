@@ -490,7 +490,135 @@ void MovieReadPcFile(char* pName, char* pBuffer, int len) {
     PCclose(fd);
 }
 
+// The record at the head of a movie disc: the letters "DSn", the disc's number
+// as a digit, then "_XEN".
+typedef struct {
+    /* 0x0 */ char unk0[3];
+    /* 0x3 */ u_char discDigit;
+    /* 0x4 */ u32 magic;
+    /* 0x8 */ u32 unk8[2];
+} MovieDiscHeader; // Size: 0x10
+
+#define MOVIE_DISC_MAGIC 0x4E45585F // "_XEN"
+#define MOVIE_DISC_HEADER_SECTOR 0x17
+#define MOVIE_DISC_TABLE_SECTOR 0x18
+#define MOVIE_DISC_TABLE_SIZE 0x8000
+#define MOVIE_DISC_FILE_ID_SECTOR 0x28
+#define MOVIE_DISC_FILE_ID_SIZE 0x7A
+#define MOVIE_DEBUG_TABLE_SIZE 0x40000
+#define MOVIE_DISC_CHANGE_DONE 9
+#define MOVIE_CD_STATUS_SIZE 0x10
+
+extern u32 g_ArchiveTable;
+extern u32 g_ArchiveHeader;
+extern u32 g_ArchiveDebugTable;
+extern void MovieReadPcFile(char* pName, char* pBuffer, int len);
+
+// Exact under gcc 2.6.0 -G0: movie.bin checks OK with this body. Blocked only by the unit's -G8: cc1 then writes every string and constant ahead of all code (MIPS file switching), so they land before the stubs' asm rodata instead of between the jump tables. Needs movie/main/misc1 on the XenoMovie260G0 preset (branch round-s1-movie-g0).
+#ifndef NON_MATCHING
 INCLUDE_ASM("asm/movie/nonmatchings/main/misc1", func_80072A08);
+#else
+s32 func_80072A08(s32 discNumber, s32 step, s32* pResult, s32* pCdResult) {
+    MovieDiscHeader header = { 0 };
+    CdlLOC loc;
+    s32 cdResult;
+
+    CdIntToPos(0, &loc);
+    cdResult = 1;
+    if (*pResult == 0) {
+        if (ArchiveGetDebugTable() != 0 && step < MOVIE_DISC_CHANGE_DONE) {
+            if (discNumber == 1) {
+                MovieReadPcFile("c:\\work\\cdrom.mdg", (char*)g_ArchiveTable, MOVIE_DISC_TABLE_SIZE);
+                MovieReadPcFile("c:\\work\\cdrom.fid", (char*)g_ArchiveHeader, MOVIE_DISC_FILE_ID_SIZE);
+                MovieReadPcFile("c:\\work\\cdrom.fnd", (char*)g_ArchiveDebugTable, MOVIE_DEBUG_TABLE_SIZE);
+            } else {
+                MovieReadPcFile("c:\\work\\cdrom2.mdg", (char*)g_ArchiveTable, MOVIE_DISC_TABLE_SIZE);
+                MovieReadPcFile("c:\\work\\cdrom2.fid", (char*)g_ArchiveHeader, MOVIE_DISC_FILE_ID_SIZE);
+                MovieReadPcFile("c:\\work\\cdrom2.fnd", (char*)g_ArchiveDebugTable, MOVIE_DEBUG_TABLE_SIZE);
+            }
+            step = MOVIE_DISC_CHANGE_DONE;
+        } else {
+            switch (step) {
+            case 1:
+                cdResult = CdControlB(CdlStop, 0, g_MovieCdControlResult);
+                if (cdResult != 0) {
+                    step++;
+                }
+                break;
+            case 2:
+                CdControlB(CdlNop, 0, g_MovieCdControlResult);
+                if (g_MovieCdControlResult[0] & CdlStatShellOpen) {
+                    step++;
+                }
+                break;
+            case 3:
+                CdControlB(CdlNop, 0, g_MovieCdControlResult);
+                if (!(g_MovieCdControlResult[0] & CdlStatShellOpen)) {
+                    step++;
+                }
+                break;
+            case 4:
+                cdResult = CdControlB(CdlNop, 0, g_MovieCdControlResult);
+                if (g_MovieCdControlResult[0] & CdlStatStandby) {
+                    if (cdResult != 0) {
+                        step++;
+                    }
+                }
+                break;
+            case 5:
+                cdResult = CdControlB(CdlGetTN, 0, g_MovieCdControlResult);
+                if (cdResult != 0) {
+                    step++;
+                }
+                break;
+            case 6:
+                cdResult = CdControlB(CdlSetloc, (u_char*)&loc, g_MovieCdControlResult);
+                if (cdResult != 0) {
+                    step++;
+                }
+                break;
+            case 7:
+                cdResult = CdControlB(CdlSeekL, 0, g_MovieCdControlResult);
+                if ((g_MovieCdControlResult[0] & CdlStatError) && (g_MovieCdControlResult[1] & 0x40) &&
+                    cdResult == 0) {
+                    *pResult = 1;
+                } else if (cdResult != 0) {
+                    step++;
+                }
+                if (cdResult == 0) {
+                    step = 5;
+                }
+                break;
+            case 8:
+                ArchiveCdSetMode(CdlModeSpeed | 0x20);
+                ArchiveCdDataSync(0);
+                Vsync(3);
+                ArchiveReadFileFromCdSector(MOVIE_DISC_HEADER_SECTOR, &header, sizeof(header), 0, 0);
+                ArchiveCdDataSync(0);
+                if (header.magic == MOVIE_DISC_MAGIC) {
+                    if (header.discDigit == discNumber + '0') {
+                        ArchiveReadFileFromCdSector(MOVIE_DISC_TABLE_SECTOR, (void*)g_ArchiveTable,
+                                                    MOVIE_DISC_TABLE_SIZE, 0, 0);
+                        step++;
+                        ArchiveCdDataSync(0);
+                        ArchiveReadFileFromCdSector(MOVIE_DISC_FILE_ID_SECTOR, (void*)g_ArchiveHeader,
+                                                    MOVIE_DISC_FILE_ID_SIZE, 0, 0);
+                        ArchiveCdDataSync(0);
+                        *pResult = 0;
+                    } else {
+                        *pResult = 3;
+                    }
+                } else {
+                    *pResult = 2;
+                }
+                break;
+            }
+        }
+        *pCdResult = cdResult;
+    }
+    return step;
+}
+#endif
 
 void MovieInitDarkPoly(POLY_G4* pPoly0, POLY_G4* pPoly1, s32 x, s32 y, s32 w, s32 h) {
     s32 i;
