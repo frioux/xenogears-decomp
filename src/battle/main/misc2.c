@@ -750,18 +750,12 @@ void BattleInitPanelMove(s32 slot) {
 }
 
 // Steps the panel move of the slot and draws the panel at its current scale and angle.
-// PARKED 96.40% (728 bytes / 182 insns, retail's size), gcc 2.6.3. Retail loads the first call's
-// package count straight into s0 and shifts it in place; ours loads it into v1. Lead: 'first =
-// count; ... first * 0x50 ...; first *= 2' gives retail's lbu s0 (97.47%) but the shift sinks past
-// the second call into the loop-entry delay slot (724 bytes).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_80076710);
-#else
 void func_80076710(s32 slot) {
     u16 x[4];
     u16 y[4];
     s32 i;
     s32 first;
+    s32 j;
 
     for (i = 0; i < g_BattleDisplayState->moveSteps; i++) {
         g_BattleDisplayState->xOffset -= g_BattleDisplayState->xStep;
@@ -781,8 +775,8 @@ void func_80076710(s32 slot) {
         x[0], y[0], g_BattleDisplayState->panelScale, g_BattleDisplayState->panelScale,
         g_BattleDisplayState->panelAngle);
     // Every package that is not a digit is drawn semi-transparent.
-    for (; first < g_BattleDisplayState->scaledPanelPackageCount * 2; first += 2) {
-        SetSemiTrans(&((POLY_FT4 *)HUD_PRIMS->panelLists[3])[first + g_BattlePrimStartIndexTable[0]], 1);
+    for (j = first; j < g_BattleDisplayState->scaledPanelPackageCount * 2; j += 2) {
+        SetSemiTrans(&((POLY_FT4 *)HUD_PRIMS->panelLists[3])[j + g_BattlePrimStartIndexTable[0]], 1);
     }
     g_BattleDisplayState->scaledPanelPrimStart = g_BattlePrimStartIndexTable[0];
 
@@ -799,7 +793,6 @@ void func_80076710(s32 slot) {
         g_BattleDisplayState->panelMode[slot] = 1;
     }
 }
-#endif
 
 void BattleLoadImageAndSync(RECT *pRect, u_long *pData) {
     LoadImage(pRect, pData);
