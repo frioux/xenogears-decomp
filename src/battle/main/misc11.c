@@ -421,77 +421,79 @@ void func_80080160(u8 arg0) {
             g_BattleDisplayState[0xA3] = func_8008D598(arg0, SLOT_MENU->menuState, SLOT_MENU->colorShift);
             g_BattleDisplayState[0xCB] = 1;
         }
-        if (g_BattleMenuEvent != 0xFF) {
-            BattleUpdateFrame();
-            if (SLOT_MENU->commandFinished == 0) {
-                if (SLOT_MENU->colorShift == 0) {
-                    g_BattleSoundEnabled = 1;
-                }
-                switch (SLOT_MENU->menuState) {
-                case 0x1:
-                    BattleAdvanceSlotMenuStateEventDisplay(arg0);
-                    break;
-                case 0x2:
-                    BattleAdvanceSlotMenuStateEventActivate(arg0);
-                    break;
-                case 0x3:
-                    BattleAdvanceSlotMenuStateEventExit(arg0);
-                    break;
-                case 0x4:
-                    BattleAdvanceSlotMenuStateEventFourSlot(arg0);
-                    break;
-                case 0x64:
-                    SLOT_MENU->lastMenuState = 0xFF;
-                    // fallthrough
-                case 0x5:
-                    BattleAdvanceSlotMenuStateEventCommand(arg0);
-                    break;
-                case 0x7:
-                    BattleAdvanceSlotMenuStateEventQueue(arg0);
-                    break;
-                case 0x8:
-                    BattleAdvanceSlotMenuStateEventSubMode(arg0);
-                    break;
-                case 0x9:
-                    BattleAdvanceSlotMenuStateEventRandom(arg0);
-                    break;
-                case 0xA:
-                    BattleAdvanceSlotMenuState(arg0);
-                    break;
-                case 0x10:
-                    BattleSetActorSlotDisplayMode(arg0);
-                    break;
-                case 0x11:
-                    BattleSetActorSlotMenuMode(arg0);
-                    break;
-                case 0x12:
-                    BattleAdvanceSlotMenuStateCounter(arg0);
-                    break;
-                case 0x13:
-                    BattleAdvanceSlotMenuStateAE(arg0);
-                    break;
-                case 0x15:
-                    BattleAdvanceSlotMenuStateSlotFlags(arg0);
-                    break;
-                case 0x16:
-                    BattleAdvanceSlotMenuStateSubMode(arg0);
-                    break;
-                case 0x17:
-                    BattleAdvanceSlotMenuStateRandom(arg0);
-                    break;
-                case 0x18:
-                    BattleAdvanceSlotMenuStateText(arg0);
-                    break;
-                case 0x65:
-                    SLOT_MENU->lastMenuState = 0xFF;
-                    // fallthrough
-                case 0x19:
-                    func_80083948(arg0);
-                    break;
-                default:
-                    break;
-                }
-            }
+        if (g_BattleMenuEvent == 0xFF) {
+            break;
+        }
+        BattleUpdateFrame();
+        if (SLOT_MENU->commandFinished != 0) {
+            break;
+        }
+        if (SLOT_MENU->colorShift == 0) {
+            g_BattleSoundEnabled = 1;
+        }
+        switch (SLOT_MENU->menuState) {
+        case 0x1:
+            BattleAdvanceSlotMenuStateEventDisplay(arg0);
+            break;
+        case 0x2:
+            BattleAdvanceSlotMenuStateEventActivate(arg0);
+            break;
+        case 0x3:
+            BattleAdvanceSlotMenuStateEventExit(arg0);
+            break;
+        case 0x4:
+            BattleAdvanceSlotMenuStateEventFourSlot(arg0);
+            break;
+        case 0x64:
+            SLOT_MENU->lastMenuState = 0xFF;
+            // fallthrough
+        case 0x5:
+            BattleAdvanceSlotMenuStateEventCommand(arg0);
+            break;
+        case 0x7:
+            BattleAdvanceSlotMenuStateEventQueue(arg0);
+            break;
+        case 0x8:
+            BattleAdvanceSlotMenuStateEventSubMode(arg0);
+            break;
+        case 0x9:
+            BattleAdvanceSlotMenuStateEventRandom(arg0);
+            break;
+        case 0xA:
+            BattleAdvanceSlotMenuState(arg0);
+            break;
+        case 0x10:
+            BattleSetActorSlotDisplayMode(arg0);
+            break;
+        case 0x11:
+            BattleSetActorSlotMenuMode(arg0);
+            break;
+        case 0x12:
+            BattleAdvanceSlotMenuStateCounter(arg0);
+            break;
+        case 0x13:
+            BattleAdvanceSlotMenuStateAE(arg0);
+            break;
+        case 0x15:
+            BattleAdvanceSlotMenuStateSlotFlags(arg0);
+            break;
+        case 0x16:
+            BattleAdvanceSlotMenuStateSubMode(arg0);
+            break;
+        case 0x17:
+            BattleAdvanceSlotMenuStateRandom(arg0);
+            break;
+        case 0x18:
+            BattleAdvanceSlotMenuStateText(arg0);
+            break;
+        case 0x65:
+            SLOT_MENU->lastMenuState = 0xFF;
+            // fallthrough
+        case 0x19:
+            func_80083948(arg0);
+            break;
+        default:
+            break;
         }
     }
     g_BattleDisplayState[0xCB] = 0;
