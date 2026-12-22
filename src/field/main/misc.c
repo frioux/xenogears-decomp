@@ -570,10 +570,10 @@ void FieldScriptWritePartySpriteAnimSignal(void) {
     if (actorIndex != ACTOR_ID_INVALID) {
         pSpriteData = g_FieldActors[actorIndex].pSpriteData;
         address = FieldScriptVMGetInstructionArgument(1);
-        FieldScriptMemoryWriteU16(address & 0xFFFF, *(u_short*)&((SpriteDataI3*)pSpriteData->field_0x7C)->field_0xC);
+        FieldScriptMemoryWriteU16(address & 0xFFFF, *(u_short*)&((SpriteDataI3*)pSpriteData->pAnimState)->signal);
         FieldScriptMemoryWriteU16(FieldScriptVMGetInstructionArgument(3) & 0xFFFF, actorIndex);
-        if (*(u_short*)&((SpriteDataI3*)pSpriteData->field_0x7C)->field_0xC != 1) {
-            ((SpriteDataI3*)pSpriteData->field_0x7C)->field_0xC = 0;
+        if (*(u_short*)&((SpriteDataI3*)pSpriteData->pAnimState)->signal != 1) {
+            ((SpriteDataI3*)pSpriteData->pAnimState)->signal = 0;
         }
     } else {
         FieldScriptMemoryWriteU16(FieldScriptVMGetInstructionArgument(1) & 0xFFFF, 0);
@@ -675,10 +675,10 @@ void FieldScriptSetActorClut(void) {
     type = FieldScriptVMGetArgument(1) & 0xF;
     value = ((FieldScriptVMGetArgument(1) >> 4) << 8) + FieldScriptVMGetArgument(3);
     SpriteAllocClutRect(pSpriteData, 2, 0);
-    ((u_short*)((SpriteDataI3*)pSpriteData->field_0x7C)->field_0x18)[2] = type << 6;
+    ((u_short*)((SpriteDataI3*)pSpriteData->pAnimState)->field_0x18)[2] = type << 6;
     pCurActor = g_FieldScriptVMCurActor;
     ((ActorClutBitsView*)pCurActor)->clutRow0 = type << 6;
-    ((u_short*)((SpriteDataI3*)pSpriteData->field_0x7C)->field_0x18)[3] = value;
+    ((u_short*)((SpriteDataI3*)pSpriteData->pAnimState)->field_0x18)[3] = value;
     ((ActorClutBitsView*)pCurActor)->clutSource0 = value;
     ((ActorClutBitsView*)pCurActor)->clutRectCount = 1;
     pCurActor->scriptInstructionPointer += 5;
@@ -698,14 +698,14 @@ void FieldScriptSetActorClutPair(void) {
     type2 = FieldScriptVMGetArgument(5) & 0xF;
     value2 = ((FieldScriptVMGetArgument(5) >> 4) << 8) + FieldScriptVMGetArgument(7);
     SpriteAllocClutRect(pSpriteData, 3, 0);
-    ((u_short*)((SpriteDataI3*)pSpriteData->field_0x7C)->field_0x18)[2] = type << 6;
+    ((u_short*)((SpriteDataI3*)pSpriteData->pAnimState)->field_0x18)[2] = type << 6;
     pCurActor = g_FieldScriptVMCurActor;
     ((ActorClutBitsView*)pCurActor)->clutRow0 = type << 6;
-    ((u_short*)((SpriteDataI3*)pSpriteData->field_0x7C)->field_0x18)[3] = value;
+    ((u_short*)((SpriteDataI3*)pSpriteData->pAnimState)->field_0x18)[3] = value;
     ((ActorClutBitsView*)pCurActor)->clutSource0 = value;
-    ((u_short*)((SpriteDataI3*)pSpriteData->field_0x7C)->field_0x18)[4] = type2 << 6;
+    ((u_short*)((SpriteDataI3*)pSpriteData->pAnimState)->field_0x18)[4] = type2 << 6;
     ((ActorClutBitsView*)pCurActor)->clutRow1 = type2 << 6;
-    ((u_short*)((SpriteDataI3*)pSpriteData->field_0x7C)->field_0x18)[5] = value2;
+    ((u_short*)((SpriteDataI3*)pSpriteData->pAnimState)->field_0x18)[5] = value2;
     ((ActorClutBitsView*)pCurActor)->clutSource1 = value2;
     pCurActor->scriptInstructionPointer += 9;
     ((ActorClutBitsView*)pCurActor)->clutRectCount = 2;
@@ -2098,7 +2098,7 @@ void FieldScriptSetPolarVectorScale(void) {
 }
 
 void FieldScriptSetSpriteMotionScale(void) {
-    ((SpriteData*)g_FieldActors[g_FieldCurActorIndex].pSpriteData)->field_0x82 = FieldScriptVMGetArgument(1) * 2;
+    ((SpriteData*)g_FieldActors[g_FieldCurActorIndex].pSpriteData)->motionScale = FieldScriptVMGetArgument(1) * 2;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 

@@ -90,8 +90,8 @@ void SpriteBuildResidentFrame(SpriteData* pSpriteData, s32 frameIndex, SpriteAni
     pEntry = pBlock + (count * 2 + 4);
     pFrameData = pSpriteData->pBase->pCurRenderFramesData;
     pOwner = pSpriteData;
-    pSpriteData->field_0x36 = scaled36 / 0x1000;
-    pSpriteData->field_0x38 = pBlock[1] * pSpriteData->scale / 0x1000;
+    pSpriteData->height = scaled36 / 0x1000;
+    pSpriteData->halfHeight = pBlock[1] * pSpriteData->scale / 0x1000;
     texY = (u8)pAnimPackage->tex.y;
     defaultMode = ((SpriteBitsView*)pSpriteData)->unk3C_5;
     color = *(u32*)&pSpriteData->red;
@@ -165,7 +165,7 @@ void SpriteBuildResidentFrame(SpriteData* pSpriteData, s32 frameIndex, SpriteAni
             pFrameData[i].clutID = GetClut((spriteFlags >> 1) & 0xF0, ((spriteFlags >> 9) & 0xF) + 0x1CC);
         } else {
             if (((SpriteBitsView*)pOwner)->unkA8_0 == 1 &&
-                (pOverride = *(u16**)((u8*)pOwner->field_0x7C + 0x18)) != 0) {
+                (pOverride = *(u16**)((u8*)pOwner->pAnimState + 0x18)) != 0) {
                 pClutPair = (u16*)(((spriteFlags << 1) & 0x1C) + (mem_addr)pOverride);
                 texY = pClutPair[1] & 0xFF;
                 texX = (pClutPair[0] & 0x3F) >> 2;
@@ -258,8 +258,8 @@ void SpriteBuildFrame(SpriteData* pSpriteData, s32 animFrame, SpriteAnimPackage*
         count = *pBlock & 0x3F;
         pDescriptor = (u16*)(pBlock + 6);
         pEntry = pBlock + (count * 4 + 6);
-        pSpriteData->field_0x36 = scaled36 / 0x1000;
-        pSpriteData->field_0x38 = pBlock[1] * pSpriteData->scale / 0x1000;
+        pSpriteData->height = scaled36 / 0x1000;
+        pSpriteData->halfHeight = pBlock[1] * pSpriteData->scale / 0x1000;
         defaultMode = ((SpriteBitsView*)pSpriteData)->unk3C_5;
         texX4 = (tex.x & 0x3F) << 2;
         texX8 = (tex.x & 0x3F) << 1;

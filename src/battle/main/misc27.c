@@ -229,7 +229,7 @@ extern u_int HeapFree(void* pMem);
 extern s32 g_GfxOTDepthShift;
 extern MATRIX g_GfxBaseMatrix;
 
-// What SpriteData.field_0x6C points at (AnimTask in include/system/animation.h):
+// What SpriteData.pAnimTask points at (AnimTask in include/system/animation.h):
 // the timer entry the motion callbacks hang on and, at 0x1C, the entry the sprite
 // draw pass hangs its callback on.
 typedef struct {
@@ -327,10 +327,10 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
             value = -value;
         }
         targetX = ((BattleSpriteState*)pAnimSprite)->position.xWhole + value;
-        pSpriteData->field_0xA0 = targetX;
+        pSpriteData->targetX = targetX;
         targetZ = ((BattleSpriteState*)pAnimSprite)->position.zWhole;
-        pSpriteData->field_0xA4 = targetZ;
-        pSpriteData->field_0xA2 = 0;
+        pSpriteData->targetZ = targetZ;
+        pSpriteData->targetY = 0;
         BattleActorUpdateFallMotion(pSpriteData);
         break;
     }
@@ -380,19 +380,19 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         func_801FC898();
         break;
     case 79:
-        pBank = (BattleSoundBank*)pSpriteData->field_0x50;
+        pBank = (BattleSoundBank*)pSpriteData->pSedsFile;
         if (pBank != NULL) {
             SoundPlaySoundEffectOnLastPair(pArgs[0] | (pBank->bankId << 16));
         }
         break;
     case 82:
-        pBank = (BattleSoundBank*)pSpriteData->field_0x50;
+        pBank = (BattleSoundBank*)pSpriteData->pSedsFile;
         if (pBank != NULL) {
             SoundPlaySoundEffectOnPair(pArgs[0] | (pBank->bankId << 16), pArgs[1]);
         }
         break;
     case 77:
-        pBank = (BattleSoundBank*)pSpriteData->field_0x50;
+        pBank = (BattleSoundBank*)pSpriteData->pSedsFile;
         if (pBank != NULL) {
             SoundStopElementsById(pArgs[0] | (pBank->bankId << 16));
         }
@@ -476,7 +476,7 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         break;
     case 52:
         stepSpeed = (s8)pArgs[0] * 2;
-        gravityStep = stepSpeed * pSpriteData->field_0x82 / 0x1000;
+        gravityStep = stepSpeed * pSpriteData->motionScale / 0x1000;
         gravityStep <<= 5;
         pSpriteData->gravity = gravityStep;
         pSpriteData->gravity = gravityStep * ((g_AnimScriptExtraTicks + 1) * (g_AnimScriptExtraTicks + 1));
@@ -519,27 +519,27 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         break;
     case 40:
         stepSpeed = (s8)pArgs[0] * 0x10;
-        pSpriteData->step.x = stepSpeed * pSpriteData->field_0x82 / 0x1000 << 8;
+        pSpriteData->step.x = stepSpeed * pSpriteData->motionScale / 0x1000 << 8;
         break;
     case 41:
         stepSpeed = (s8)pArgs[0] * 0x10;
-        pSpriteData->step.x += stepSpeed * pSpriteData->field_0x82 / 0x1000 << 8;
+        pSpriteData->step.x += stepSpeed * pSpriteData->motionScale / 0x1000 << 8;
         break;
     case 33:
         stepSpeed = (s8)pArgs[0] * 0x10;
-        pSpriteData->step.z = stepSpeed * pSpriteData->field_0x82 / 0x1000 << 12;
+        pSpriteData->step.z = stepSpeed * pSpriteData->motionScale / 0x1000 << 12;
         break;
     case 34:
         stepSpeed = (s8)pArgs[0] * 0x10;
-        pSpriteData->step.z += stepSpeed * pSpriteData->field_0x82 / 0x1000 << 8;
+        pSpriteData->step.z += stepSpeed * pSpriteData->motionScale / 0x1000 << 8;
         break;
     case 42:
         stepSpeed = (s8)pArgs[0] * 0x10;
-        pSpriteData->step.y = stepSpeed * pSpriteData->field_0x82 / 0x1000 << 12;
+        pSpriteData->step.y = stepSpeed * pSpriteData->motionScale / 0x1000 << 12;
         break;
     case 43:
         stepSpeed = (s8)pArgs[0] * 0x10;
-        pSpriteData->step.y += stepSpeed * pSpriteData->field_0x82 / 0x1000 << 8;
+        pSpriteData->step.y += stepSpeed * pSpriteData->motionScale / 0x1000 << 8;
         break;
     case 31:
         BATTLE_SCRIPT_FLAGS(pSpriteData) &= ~0x4000000;
@@ -573,13 +573,13 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         BattleActorCopyLinkedStep(pSpriteData, pArgs);
         break;
     case 26:
-        WorkListsRemoveEntriesForData(pSpriteData->field_0x6C);
+        WorkListsRemoveEntriesForData(pSpriteData->pAnimTask);
         break;
     case 45:
         BattleScriptLoadFixed3(pSpriteData, pArgs);
         break;
     case 46:
-        BattleReadScriptHalfwords3(&pSpriteData->field_0xA0, pArgs);
+        BattleReadScriptHalfwords3(&pSpriteData->targetX, pArgs);
         break;
     case 91:
         BattleReadScriptHalfwords3((s16*)((u8*)pSpriteData->pBase + 0x44), pArgs);
@@ -717,7 +717,7 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         func_801FC6FC(pSpriteData, pArgs);
         break;
     case 2:
-        pWork = TimerWorkListFindEntryForDataAndCallback(pSpriteData->field_0x6C, BattleUpdateTrailTask);
+        pWork = TimerWorkListFindEntryForDataAndCallback(pSpriteData->pAnimTask, BattleUpdateTrailTask);
         if (pWork != NULL) {
             pWork->onFreeCallback(pWork);
         }
@@ -1003,7 +1003,7 @@ void BattleUpdateTrailTask(WorkListEntry* pWork) {
     g_BattleTrailArgs = pTask->pArgs;
     radius = pTask->radius;
     // Both halfwords are read unsigned: the struct declares them s16, retail uses `lhu`.
-    otDepth = *(u16*)&pSpriteData->field_0x2e;
+    otDepth = *(u16*)&pSpriteData->otDepth;
     frame = *(u16*)&pSpriteData->curSpriteFrame;
     g_BattleTrailRadius[0] = radius;
     g_BattleTrailSemiTrans[0] = pTask->semiTrans;
@@ -1043,7 +1043,7 @@ void BattleDrawTrailTask(WorkListEntry* pWork) {
 void BattleCreateTrailTask(SpriteData* pSpriteData, u8* pArgs) {
     BattleTrailTask* pTask;
 
-    pTask = WorkListsAddTasks(sizeof(BattleTrailTask), pSpriteData->field_0x6C, BattleUpdateTrailTask,
+    pTask = WorkListsAddTasks(sizeof(BattleTrailTask), pSpriteData->pAnimTask, BattleUpdateTrailTask,
                               BattleDrawTrailTask, NULL);
     pTask->pSpriteData = pSpriteData;
     // Read as unsigned: curSpriteFrame is s16 in the struct but -1 is a valid frame
@@ -1099,7 +1099,7 @@ BattleDistanceWaitTask* BattleCreateActorDistanceWaitTask(SpriteData* pSpriteDat
     BattleDistanceWaitTask* pTask;
 
     pTask = (BattleDistanceWaitTask*)TimerWorkListAllocateTask(
-        pSpriteData->field_0x6C, sizeof(BattleDistanceWaitTask) - sizeof(WorkListEntry));
+        pSpriteData->pAnimTask, sizeof(BattleDistanceWaitTask) - sizeof(WorkListEntry));
     TimerWorkListSetTaskCallback(pTask, BattleUpdateDistanceWaitTask);
     pTask->pSpriteData = pSpriteData;
     pTask->distance = BattleSpriteDistanceToTarget(pSpriteData);
@@ -1170,7 +1170,7 @@ BattleSpriteFollowTask* BattleCreateSpriteFollowTask(SpriteData* pSpriteData, u8
     BattleSpriteFollowTask* pTask;
 
     pTask = (BattleSpriteFollowTask*)TimerWorkListAllocateTask(
-        pSpriteData->field_0x6C, sizeof(BattleSpriteFollowTask) - sizeof(WorkListEntry));
+        pSpriteData->pAnimTask, sizeof(BattleSpriteFollowTask) - sizeof(WorkListEntry));
     TimerWorkListSetTaskCallback(pTask, BattleUpdateSpriteFollowTask);
     pTask->pSpriteData = pSpriteData;
     pTask->pTargetSprite = pSpriteData->pTargetEntitySprite;
@@ -1199,9 +1199,9 @@ void BattleUpdateSpritePolarMotionTask(WorkListEntry* pWork) {
     forward.vz = 0;
     RotMatrix(&angles, &matrix);
     ApplyMatrix(&matrix, &forward, &position);
-    position.vx += pSpriteData->field_0xA0;
-    position.vy += pSpriteData->field_0xA2;
-    position.vz += pSpriteData->field_0xA4;
+    position.vx += pSpriteData->targetX;
+    position.vy += pSpriteData->targetY;
+    position.vz += pSpriteData->targetZ;
     pSpriteData->position.x = position.vx << 16;
     pSpriteData->position.y = position.vy << 16;
     pSpriteData->position.z = position.vz << 16;
@@ -1213,7 +1213,7 @@ void BattleStartSpritePolarMotionTask(SpriteData* pSpriteData) {
     BattleSpriteTask* pTask;
 
     pSpriteData->curSpriteFrame = 1;
-    pTask = pSpriteData->field_0x6C;
+    pTask = pSpriteData->pAnimTask;
     TimerWorkListSetTaskCallback(&pTask->timerEntry, BattleUpdateSpritePolarMotionTask);
 }
 
@@ -1261,8 +1261,8 @@ void BattleDrawActorLinePrim(WorkListEntry* pWork) {
         SetTransMatrix(&g_GfxBaseMatrix);
     }
     otz = RotTransPers(&vec, (s32*)&pLine->x0, &flag, &flag) >> g_GfxOTDepthShift;
-    pSpriteData->field_0x2e = otz;
-    shift = (u16)pSpriteData->field_0x36 + 8;
+    pSpriteData->otDepth = otz;
+    shift = (u16)pSpriteData->height + 8;
     vec.vx -= pSpriteData->step.x >> shift;
     vec.vy -= pSpriteData->step.y >> shift;
     vec.vz -= pSpriteData->step.z >> shift;
@@ -1289,7 +1289,7 @@ void BattleSetSpriteLineDraw(SpriteData* pSpriteData, u8* pArgs) {
     BattleSpriteTask* pTask;
 
     pSpriteData->curSpriteFrame = 1;
-    pTask = pSpriteData->field_0x6C;
+    pTask = pSpriteData->pAnimTask;
     WorkListSetTaskCallback(&pTask->drawEntry, BattleDrawActorLinePrim);
     pSpriteData->prim = 0x40;
 }
@@ -1311,7 +1311,7 @@ void BattleDrawLinkedActorLinePrim(WorkListEntry* pWork) {
         return;
     }
     pLine = (LINE_F2*)g_GfxCurWorkBuffer;
-    pLinked = pSpriteData->field_0x70;
+    pLinked = pSpriteData->pLinkedSprite;
     if ((u8*)(pLine + 1) >= g_GfxCurWorkBufferEnd) {
         return;
     }
@@ -1325,7 +1325,7 @@ void BattleDrawLinkedActorLinePrim(WorkListEntry* pWork) {
     SetRotMatrix(&g_GfxBaseMatrix);
     SetTransMatrix(&g_GfxBaseMatrix);
     otz = RotTransPers(&vec, (s32*)&pLine->x0, &interp, &interp) >> g_GfxOTDepthShift;
-    pSpriteData->field_0x2e = otz;
+    pSpriteData->otDepth = otz;
     // Retail refills the same vertex from the sprite before overwriting it with
     // the linked sprite's, dead stores included. The first read keeps its own
     // local because retail still holds the projected depth in $v0 there.
@@ -1361,7 +1361,7 @@ void BattleSetLinkedSpriteLineDraw(SpriteData* pSpriteData, u8* pArgs) {
     BattleSpriteTask* pTask;
 
     pSpriteData->curSpriteFrame = 1;
-    pTask = pSpriteData->field_0x6C;
+    pTask = pSpriteData->pAnimTask;
     WorkListSetTaskCallback(&pTask->drawEntry, BattleDrawLinkedActorLinePrim);
     pSpriteData->prim = 0x40;
 }

@@ -251,9 +251,9 @@ void SpriteAllocFramesData(SpriteData* pSpriteData, s32 count, u_int allocFlags)
 }
 
 void SpriteAllocClutRect(SpriteData* pSpriteData, s32 count, u_int allocFlags) {
-    ((SpriteDataI3*)pSpriteData->field_0x7C)->field_0x18 = HeapAlloc(count * 4, allocFlags);
-    ((RECT*)((SpriteDataI3*)pSpriteData->field_0x7C)->field_0x18)->y = ((RECT*)pSpriteData->pVramData)->h;
-    ((RECT*)((SpriteDataI3*)pSpriteData->field_0x7C)->field_0x18)->x = ((RECT*)pSpriteData->pVramData)->w;
+    ((SpriteDataI3*)pSpriteData->pAnimState)->field_0x18 = HeapAlloc(count * 4, allocFlags);
+    ((RECT*)((SpriteDataI3*)pSpriteData->pAnimState)->field_0x18)->y = ((RECT*)pSpriteData->pVramData)->h;
+    ((RECT*)((SpriteDataI3*)pSpriteData->pAnimState)->field_0x18)->x = ((RECT*)pSpriteData->pVramData)->w;
 }
 
 extern void SpriteAnimFrameListRemove(SpriteData* pSpriteData);
@@ -261,8 +261,8 @@ extern void SpriteAnimFrameListRemove(SpriteData* pSpriteData);
 void SpriteDestroy(SpriteData* pSpriteData) {
     switch (pSpriteData->flags_0xA8 & 1) {
     case 1:
-        if (((SpriteDataI3*)pSpriteData->field_0x7C)->field_0x18) {
-            HeapFree(((SpriteDataI3*)pSpriteData->field_0x7C)->field_0x18);
+        if (((SpriteDataI3*)pSpriteData->pAnimState)->field_0x18) {
+            HeapFree(((SpriteDataI3*)pSpriteData->pAnimState)->field_0x18);
         }
         break;
     }
@@ -486,7 +486,7 @@ void SpriteSetAnimEntry(SpriteData* pSpriteData, u16* pAnimEntry) {
         speed |= -0x40;
     }
     cycles = g_AnimScriptExtraTicks + 1;
-    total = cycles * cycles * pSpriteData->field_0x82;
+    total = cycles * cycles * pSpriteData->motionScale;
     gravity = speed << 10;
     pSpriteData->gravity = gravity;
     value = total / 4096;
@@ -536,15 +536,15 @@ void SpriteSetAnimEntry(SpriteData* pSpriteData, u16* pAnimEntry) {
     ((SpriteBitsView*)pSpriteData)->unkA8_1 = 0;
     pSpriteData->animScriptWaitTimer = 1;
     ((SpriteBitsView*)pSpriteData)->unkA8_22 = 0;
-    ((SpriteBitsView*)pSpriteData)->unkA8_28 = 2;
+    ((SpriteBitsView*)pSpriteData)->animScriptState = 2;
     ((SpriteBitsView*)pSpriteData)->unkA8_11 = 0x3F;
-    pSpriteData->field_0x30 = 0;
-    if (pSpriteData->field_0x7C != NULL) {
+    pSpriteData->otDepthOffset = 0;
+    if (pSpriteData->pAnimState != NULL) {
         if (((SpriteBitsView*)pSpriteData)->unkA8_0 == 1) {
-            pOpaque = pSpriteData->field_0x7C;
+            pOpaque = pSpriteData->pAnimState;
             pOpaque->field_0x4 = 0;
             pOpaque->field_0x0 = 0;
-            ((SpriteDataI3*)pSpriteData->field_0x7C)->field_0xC = 0;
+            ((SpriteDataI3*)pSpriteData->pAnimState)->signal = 0;
         }
     }
 }
@@ -558,7 +558,7 @@ void SpriteDataInit(SpriteData* pSpriteData) {
     pSpriteData->prim = 0x2D;
     pSpriteData->field_0x40 = 0;
     pSpriteData->field_0x3A = 0;
-    pSpriteData->field_0x30 = 0;
+    pSpriteData->otDepthOffset = 0;
     pSpriteData->direction = 0;
     pSpriteData->curSpriteFrame = 0;
     pSpriteData->flags_0xA8 = 0;
@@ -579,16 +579,16 @@ void SpriteDataInit(SpriteData* pSpriteData) {
     pBits->unkA8_17 = 0;
     pBits->unkAC_7 = 0x100;
     cycles = g_AnimScriptExtraTicks + 1;
-    pSpriteData->gravity = (cycles * 0x4000) * cycles * pSpriteData->field_0x82 / 4096;
+    pSpriteData->gravity = (cycles * 0x4000) * cycles * pSpriteData->motionScale / 4096;
     pSpriteData->pSpriteBytecode = NULL;
-    pSpriteData->field_0x70 = NULL;
+    pSpriteData->pLinkedSprite = NULL;
     pSpriteData->pCurAnimFile = NULL;
-    pSpriteData->field_0x68 = NULL;
-    pSpriteData->field_0x80 = 0;
+    pSpriteData->pCallback = NULL;
+    pSpriteData->facingAngle = 0;
     pSpriteData->stackIndex = 0x10;
     pSpriteData->groundY = 0;
-    pSpriteData->field_0x6C = NULL;
-    pSpriteData->field_0x50 = 0;
+    pSpriteData->pAnimTask = NULL;
+    pSpriteData->pSedsFile = 0;
 }
 
 
@@ -616,7 +616,7 @@ void SpriteInitBaseAndClearInner3(SpriteData* pSpriteData) {
 void SpriteInitBaseWithInternalStorage(SpriteData* pSpriteData) {
     pSpriteData->pBase = &pSpriteData->inner1;
     SpriteResetBase(&pSpriteData->inner1);
-    pSpriteData->field_0x7C = &pSpriteData->inner3;
+    pSpriteData->pAnimState = &pSpriteData->inner3;
     pSpriteData->pBase->pDirTransforms = &pSpriteData->directionTransforms;
     pSpriteData->pVramData = &pSpriteData->i2CurPackage;
     pSpriteData->pBase->pNextSpriteData = NULL;
@@ -666,7 +666,7 @@ AnimTask* AnimTaskCreate(s32 animType, s32 type, void* pAnimPackage, s32 size, v
         break;
     }
     pSpriteData = &pEntry->spriteData;
-    pSpriteData->field_0x6C = pEntry;
+    pSpriteData->pAnimTask = pEntry;
     pSpriteData->allocatedDataSize = dataSize + 0xEC;
     pSpriteData->pVramData = pAnimPackage;
     return pEntry;
@@ -709,7 +709,7 @@ SpriteData* SpriteSpawnChild(SpriteData* pSpriteData, u16* pAnimEntry, void* pAn
         numDirections = pSrc->animType;
     }
     type = SpriteGetTypeForAnimType(numDirections);
-    pAnimTask = AnimTaskCreate(numDirections, type, pAnimPackage, 0, pSpriteData->field_0x6C);
+    pAnimTask = AnimTaskCreate(numDirections, type, pAnimPackage, 0, pSpriteData->pAnimTask);
     pAnimTask->task1.clearsParentSprite = 1;
     pTarget = &pAnimTask->spriteData;
     pDst = (SpriteBitsView*)pTarget;
@@ -742,18 +742,18 @@ SpriteData* SpriteSpawnChild(SpriteData* pSpriteData, u16* pAnimEntry, void* pAn
     pDst->unkAC_2 = pSrc->unkAC_2;
     pDst->unkA8_0 = 0;
     if (!pSrc->unkA8_0) {
-        pTarget->field_0x7C = pSpriteData->field_0x7C;
+        pTarget->pAnimState = pSpriteData->pAnimState;
     } else {
-        pTarget->field_0x7C = NULL;
+        pTarget->pAnimState = NULL;
     }
-    pTarget->field_0x70 = pSpriteData;
+    pTarget->pLinkedSprite = pSpriteData;
     pTarget->pCurAnimFile = pSpriteData->pCurAnimFile;
     pTarget->pDefaultAnimFile = pSpriteData->pDefaultAnimFile;
     pTarget->pTargetEntitySprite = pSpriteData->pTargetEntitySprite;
-    pTarget->field_0x82 = pSpriteData->field_0x82;
-    pTarget->field_0x50 = pSpriteData->field_0x50;
-    pTarget->field_0x8D = pSpriteData->flags_0xAC.bytes[3];
-    pTarget->field_0x78 = pSpriteData->field_0x78;
+    pTarget->motionScale = pSpriteData->motionScale;
+    pTarget->pSedsFile = pSpriteData->pSedsFile;
+    pTarget->linkedAnimId = pSpriteData->flags_0xAC.bytes[3];
+    pTarget->groundTriangleIndex = pSpriteData->groundTriangleIndex;
     pTarget->position.x = pSpriteData->position.x;
     pTarget->position.y = pSpriteData->position.y;
     pTarget->position.z = pSpriteData->position.z;
@@ -792,7 +792,7 @@ AnimTask* AnimTaskSpawnAt(s32 index, void* pAnimFile, ActorRotation* pOffset, s3
     pAnimTask->task1.clearsParentSprite = 1;
     pSpriteData = &pAnimTask->spriteData;
     pAnimFile = pSpriteData->pVramData;
-    pSpriteData->field_0x70 = NULL;
+    pSpriteData->pLinkedSprite = NULL;
     pSpriteData->pTargetEntitySprite = NULL;
     if (g_IsBattle) {
         pTemplate = D_800C3E1C;
@@ -812,10 +812,10 @@ AnimTask* AnimTaskSpawnAt(s32 index, void* pAnimFile, ActorRotation* pOffset, s3
             ((SpriteBitsView*)pSpriteData)->hidden = 0;
             ((SpriteBitsView*)pSpriteData)->unkAC_2 = pSrc->unkAC_2;
             ((SpriteBitsView*)pSpriteData)->unkAC_7 = pSrc->unkAC_7;
-            pSpriteData->field_0x7C = pTemplate->field_0x7C;
-            pSpriteData->field_0x7C = pTemplate->field_0x7C;
+            pSpriteData->pAnimState = pTemplate->pAnimState;
+            pSpriteData->pAnimState = pTemplate->pAnimState;
             SetSpriteBlend((SpriteBitsView*)pSpriteData, GetSpriteBlend(pSrc));
-            pSpriteData->field_0x50 = pTemplate->field_0x50;
+            pSpriteData->pSedsFile = pTemplate->pSedsFile;
             *(u8*)((u8*)pSpriteData + 0x8D) = *(u8*)((u8*)pTemplate + 0xAF);
         }
     }
@@ -825,7 +825,7 @@ AnimTask* AnimTaskSpawnAt(s32 index, void* pAnimFile, ActorRotation* pOffset, s3
     pSpriteData->pVramData = pAnimFile;
     ((SpriteBitsView*)pSpriteData)->animType = numDirections;
     ((SpriteBitsView*)pSpriteData)->type = type;
-    pSpriteData->field_0x82 = *(u16*)&g_GfxWorkListCapacity;
+    pSpriteData->motionScale = *(u16*)&g_GfxWorkListCapacity;
     pSpriteData->position.x = pOffset->vx << 16;
     pSpriteData->position.y = pOffset->vy << 16;
     pSpriteData->position.z = pOffset->vz << 16;
@@ -875,13 +875,13 @@ SpriteData* SpriteInitFromAnimFile(SpriteData* pSpriteData, void* pAnimFile, s16
     ((SpriteBitsView*)pSprite)->type = 1;
     if (isBattle) {
         ((SpriteBitsView*)pSprite)->unkA8_0 = 0;
-        ((SpriteDataI3*)pSprite->field_0x7C)->field_0x8 = 0;
-        ((SpriteDataI3*)pSprite->field_0x7C)->field_0xC = 0;
+        ((SpriteDataI3*)pSprite->pAnimState)->field_0x8 = 0;
+        ((SpriteDataI3*)pSprite->pAnimState)->signal = 0;
     } else {
         ((SpriteBitsView*)pSprite)->unkA8_0 = 1;
-        ((SpriteDataI3*)pSprite->field_0x7C)->field_0x18 = NULL;
+        ((SpriteDataI3*)pSprite->pAnimState)->field_0x18 = NULL;
     }
-    pSprite->field_0x6C = pSprite;
+    pSprite->pAnimTask = pSprite;
     ((SpriteBitsView*)pSprite)->unk3C_20 = g_SpritePendingClut;
     ((SpriteBitsView*)pSprite)->unk3C_16 = g_SpritePendingClut;
     pFramesData =
@@ -939,7 +939,7 @@ void SpritePlayAnimation(SpriteData* pSpriteData, s32 animId) {
         SpriteSetAnimFile(pSpriteData, pSpriteData->pDefaultAnimFile);
         if (g_IsBattle) {
             ((SpriteAnimPackage*)pSpriteData->pVramData)->tex =
-                *(SVEC2*)&((SpriteDataI3*)pSpriteData->field_0x7C)->texX;
+                *(SVEC2*)&((SpriteDataI3*)pSpriteData->pAnimState)->texX;
         }
     }
     pSpriteData->flags_0xAC.bytes[3] = (u8)animId;
@@ -951,7 +951,7 @@ void SpritePlayAnimation(SpriteData* pSpriteData, s32 animId) {
     pSpriteData->field_0x40 |= 0x100000;
     pSpriteData->pCurAnimation = pAnimations + animOffset;
     SpriteSetAnimEntry(pSpriteData, pSpriteData->pCurAnimation);
-    SpriteSetFacing(pSpriteData, pSpriteData->field_0x80);
+    SpriteSetFacing(pSpriteData, pSpriteData->facingAngle);
 }
 
 extern void func_800BC158(AnimTask* pAnimTask);
@@ -1005,7 +1005,7 @@ void AnimTaskSetupForAnimType(AnimTask* pAnimTask) {
         pSpriteData->curSpriteFrame = 1;
         break;
     case 9:
-        pSpriteData->field_0x36 = 3;
+        pSpriteData->height = 3;
         pSpriteData->prim = 0x60;
         pSpriteData->curSpriteFrame = 1;
         break;

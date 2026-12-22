@@ -185,27 +185,27 @@ void BattleCreateModelActorSprite(u32 slot) {
     pTask = WorkListsAddTasks(sizeof(AnimTask), NULL, BattleActorSyncPositionFromModel,
                               BattleUpdateActorSpriteDepth, BattleFreeActorSpriteTask);
     pSprite = &pTask->spriteData;
-    pSprite->field_0x6C = pTask;
+    pSprite->pAnimTask = pTask;
     pTask->task1.pData = pSprite;
     pTask->task2.pData = pSprite;
     SpriteDataInit(pSprite);
     SpriteInitBaseWithInternalStorage(pSprite);
     ((SpriteBitsView *)pSprite)->animType = 4;
     ((SpriteBitsView *)pSprite)->type = 0;
-    pSprite->field_0x6C = pTask;
+    pSprite->pAnimTask = pTask;
     ((SpriteBitsView *)pSprite)->unkA8_0 = 0;
-    ((SpriteDataI3 *)pSprite->field_0x7C)->field_0x8 = 0;
-    ((SpriteDataI3 *)pSprite->field_0x7C)->field_0xC = 0;
+    ((SpriteDataI3 *)pSprite->pAnimState)->field_0x8 = 0;
+    ((SpriteDataI3 *)pSprite->pAnimState)->signal = 0;
     // the original stores the work-list capacity here and overwrites it with the
     // sprite's own scale below; the first store is dead but is in the object
     scale = 0x2000;
-    pSprite->field_0x82 = g_GfxWorkListCapacity;
+    pSprite->motionScale = g_GfxWorkListCapacity;
     pSprite->position.x = pWork->slots[slot].x << 16;
     pSprite->position.z = pWork->slots[slot].z << 16;
     pSprite->position.y = 0;
-    pSprite->field_0x36 = BattleGetActorHeight(slot);
-    pSprite->field_0x38 = (u16)pSprite->field_0x36 / 2;
-    pSprite->field_0x82 = scale;
+    pSprite->height = BattleGetActorHeight(slot);
+    pSprite->halfHeight = (u16)pSprite->height / 2;
+    pSprite->motionScale = scale;
     SpriteSetScale(pSprite, scale);
     pSprite->pVramData = &g_SpriteAnimPackageDirs5;
     pWork->slotSprites[slot] = pSprite;
@@ -766,7 +766,7 @@ void BattleFrameCameraOnSlots(u32 actorMask) {
                 }
 
                 if (g_BattleStateWork.slots[i].isGear != 0 && g_BattleCameraIgnoresGearHeight == 0) {
-                    vertex.vy -= pSprite->field_0x36;
+                    vertex.vy -= pSprite->height;
                     RotTransPers(&vertex, (long *)&sxy, &gteOut[0], &gteOut[1]);
                     sxy.vx -= 160;
                     sxy.vy -= 164;

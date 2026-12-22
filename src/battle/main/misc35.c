@@ -590,7 +590,7 @@ dispatch:
         case 0x8F:
             g_BattleAnimScriptHalted = 1;
             pSpriteData->pSpriteBytecode = NULL;
-            SPRITE_BITS(pSpriteData)->unkA8_28 = 0;
+            SPRITE_BITS(pSpriteData)->animScriptState = 0;
             return;
         case 0xF8: {
             BattleStateWork *pWork;
@@ -744,8 +744,8 @@ dispatch:
             break;
         case 0xD4:
             pSpriteData->pSpriteBytecode = (u8 *)pSpriteData->pSpriteBytecode + SCRIPT_JUMP_AT(pArgs);
-            if (pSpriteData->field_0x68 != NULL) {
-                ((SpriteScriptCallback)pSpriteData->field_0x68)(pSpriteData);
+            if (pSpriteData->pCallback != NULL) {
+                ((SpriteScriptCallback)pSpriteData->pCallback)(pSpriteData);
             }
             goto dispatch;
         case 0x86:
@@ -762,28 +762,28 @@ dispatch:
             break;
         case 0x80:
         animDefaultReset:
-            SPRITE_BITS(pSpriteData)->unkA8_28 = 0;
-            if (pSpriteData->field_0x68 != NULL) {
-                ((SpriteScriptCallback)pSpriteData->field_0x68)(pSpriteData);
+            SPRITE_BITS(pSpriteData)->animScriptState = 0;
+            if (pSpriteData->pCallback != NULL) {
+                ((SpriteScriptCallback)pSpriteData->pCallback)(pSpriteData);
                 return;
             }
             if ((s8)pSpriteData->flags_0xB0.bytes[0] >= 0) {
                 SpritePlayAnimation(pSpriteData, (s8)pSpriteData->flags_0xB0.bytes[0]);
             }
-            SPRITE_BITS(pSpriteData)->unkA8_28 = 0;
+            SPRITE_BITS(pSpriteData)->animScriptState = 0;
             return;
         case 0x98: {
             SpriteData *pLinked;
 
-            pLinked = pSpriteData->field_0x70;
+            pLinked = pSpriteData->pLinkedSprite;
             if (pLinked == NULL) {
                 break;
             }
             pSpriteData->animScriptWaitTimer = 1;
-            if ((s8)pLinked->flags_0xAC.bytes[3] != (s8)pSpriteData->field_0x8D) {
+            if ((s8)pLinked->flags_0xAC.bytes[3] != (s8)pSpriteData->linkedAnimId) {
                 break;
             }
-            if (SPRITE_BITS(pLinked)->unkA8_28 == 2) {
+            if (SPRITE_BITS(pLinked)->animScriptState == 2) {
                 return;
             }
             break;
@@ -791,8 +791,8 @@ dispatch:
         case 0x82: {
             s32 stepY;
 
-            if (pSpriteData->field_0x68 != NULL) {
-                ((SpriteScriptCallback)pSpriteData->field_0x68)(pSpriteData);
+            if (pSpriteData->pCallback != NULL) {
+                ((SpriteScriptCallback)pSpriteData->pCallback)(pSpriteData);
             }
             stepY = ((BattleSpriteState *)pSpriteData)->step.y;
             SpritePlayAnimation(pSpriteData, (s8)pSpriteData->flags_0xAC.bytes[3]);
@@ -806,10 +806,10 @@ dispatch:
                 goto animDefaultReset;
             }
             pSpriteData->animScriptWaitTimer = 0;
-            if (pSpriteData->field_0x68 != NULL) {
-                ((SpriteScriptCallback)pSpriteData->field_0x68)(pSpriteData);
+            if (pSpriteData->pCallback != NULL) {
+                ((SpriteScriptCallback)pSpriteData->pCallback)(pSpriteData);
             }
-            SPRITE_BITS(pSpriteData)->unkA8_28 = 1;
+            SPRITE_BITS(pSpriteData)->animScriptState = 1;
             return;
         case 0xE4: {
             s32 loopCount;

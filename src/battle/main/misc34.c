@@ -195,7 +195,7 @@ void BattleCreateActorDistanceTask(SpriteData *pSpriteData, s32 minDistance,
     BattleDistanceTask *pTask;
 
     pTask = (BattleDistanceTask *)TimerWorkListAllocateTask(
-        pSpriteData->field_0x6C, sizeof(BattleDistanceTask) - sizeof(WorkListEntry));
+        pSpriteData->pAnimTask, sizeof(BattleDistanceTask) - sizeof(WorkListEntry));
     TimerWorkListSetTaskCallback(pTask, BattleUpdateDistanceTask);
     pTask->pOnArrive = pOnArrive;
     pTask->pSpriteData = pSpriteData;
@@ -340,7 +340,7 @@ void BattleLoadSoundWdsFile(void) {
     HeapFree(pWds);
 }
 
-// Finds the timer task of the animation the sprite at pSprite->field_0x6C plays from
+// Finds the timer task of the animation the sprite at pSprite->pAnimTask plays from
 // the fifth animation package. mode 0 only reports it (returns the sprite the task
 // draws, or NULL), mode 1 also runs the task's callback when the animation id matches
 // and mode 2 runs it whatever the animation id is.
@@ -350,7 +350,7 @@ void *BattleFindAnimationTask(SpriteData *pSprite, s32 animId, s32 mode) {
     WorkListEntry *pTask;
     SpriteData *pTaskSprite;
 
-    pOwner = (WorkListEntry *)pSprite->field_0x6C;
+    pOwner = (WorkListEntry *)pSprite->pAnimTask;
     for (pEntry = g_TimerWorkList; pEntry != NULL; pEntry = pEntry->pNext) {
         if (pEntry->pOwner != pOwner) {
             continue;
@@ -370,7 +370,7 @@ void *BattleFindAnimationTask(SpriteData *pSprite, s32 animId, s32 mode) {
                 return pTaskSprite;
             }
         }
-        pTask = (WorkListEntry *)pTaskSprite->field_0x6C;
+        pTask = (WorkListEntry *)pTaskSprite->pAnimTask;
         pTask->onFreeCallback(pTask);
     }
     return NULL;
@@ -486,8 +486,8 @@ void BattleResetActorSpritesAfterAction(void) {
                     }
                 }
                 newBits = BattleGetActorStatusEffectBits(i);
-                oldBits = ((SpriteDataI3 *)pSprite->field_0x7C)->field_0xC;
-                ((SpriteDataI3 *)pSprite->field_0x7C)->field_0xC = newBits;
+                oldBits = ((SpriteDataI3 *)pSprite->pAnimState)->signal;
+                ((SpriteDataI3 *)pSprite->pAnimState)->signal = newBits;
                 clearedBits = oldBits & ~newBits;
                 addedBits = newBits & ~oldBits;
                 for (bit = 0; bit != 16; bit++, addedBits >>= 1) {

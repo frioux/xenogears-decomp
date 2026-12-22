@@ -116,7 +116,7 @@ typedef struct BattleActorSprite {
     /* 0x74 */ struct BattleActorSprite* pTargetEntitySprite;
     /* 0x78 */ u32 groundTriangleIndex; // the stage triangle it stands on
     /* 0x7C */ SpriteDataI3* pAnimState; // the sprite's animation state record
-    /* 0x80 */ s16 field_0x80;
+    /* 0x80 */ s16 facingAngle;
     /* 0x82 */ s16 motionScale; // 4.12 factor of its step speeds
     /* 0x84 */ s16 groundY;
     /* 0x86 */ u8 unk86[0x2];
@@ -423,7 +423,7 @@ void BattleRunCommandRow(BattleActorSprite* pSprite) {
             pSlotSprite = g_BattleStateWork.slotSprites[index];
             pSprite->pVramData = pSlotSprite->pVramData;
             *(SpriteTexCoordPair*)&pSprite->pAnimState->texX =
-                *(SpriteTexCoordPair*)&((SpriteDataI3*)pSlotSprite->field_0x7C)->texX;
+                *(SpriteTexCoordPair*)&((SpriteDataI3*)pSlotSprite->pAnimState)->texX;
             pSprite->flags |= 0x40000000;
             HeapFree(pSprite->pBase->pFramesData);
             pBlock = HeapAlloc(HeapGetNextBlockHeader(pSlotSprite->pBase->pFramesData), 0);
@@ -1052,7 +1052,7 @@ void BattleFreeModelPartySprites(s32 keepSlot) {
         if (i != keepSlot) {
             pSprite = pWork->slotSprites[i];
             if (pSprite != NULL && pSprite->pDefaultAnimFile == NULL) {
-                pResource = pSprite->field_0x6C;
+                pResource = pSprite->pAnimTask;
                 pResource->pOnFree(pResource);
                 pWork->slotSprites[i] = NULL;
                 pWork->slotTasks[i] = NULL;

@@ -208,8 +208,8 @@ dispatch:
             break;
         case 0xD4:
             pSpriteData->pSpriteBytecode = (u8*)pSpriteData->pSpriteBytecode + SCRIPT_JUMP_AT(pArgs);
-            if (pSpriteData->field_0x68 != NULL) {
-                ((SpriteScriptCallback)pSpriteData->field_0x68)(pSpriteData);
+            if (pSpriteData->pCallback != NULL) {
+                ((SpriteScriptCallback)pSpriteData->pCallback)(pSpriteData);
             }
             goto dispatch;
         case 0x86:
@@ -227,8 +227,8 @@ dispatch:
         case 0x80:
         animScriptDefaultMode:
             pSpriteData->flags_0xA8 &= ANIM_SCRIPT_MODE_MASK;
-            if (pSpriteData->field_0x68 != NULL) {
-                ((SpriteScriptCallback)pSpriteData->field_0x68)(pSpriteData);
+            if (pSpriteData->pCallback != NULL) {
+                ((SpriteScriptCallback)pSpriteData->pCallback)(pSpriteData);
                 return;
             }
             if ((s8)pSpriteData->flags_0xB0.bytes[0] >= 0) {
@@ -239,12 +239,12 @@ dispatch:
         case 0x98: {
             SpriteData* pLinked;
 
-            pLinked = pSpriteData->field_0x70;
+            pLinked = pSpriteData->pLinkedSprite;
             if (pLinked == NULL) {
                 break;
             }
             pSpriteData->animScriptWaitTimer = 1;
-            if ((s8)pLinked->flags_0xAC.bytes[3] != (s8)pSpriteData->field_0x8D) {
+            if ((s8)pLinked->flags_0xAC.bytes[3] != (s8)pSpriteData->linkedAnimId) {
                 break;
             }
             if ((((u32)pLinked->flags_0xA8 >> 28) & 3) == 2) {
@@ -253,8 +253,8 @@ dispatch:
             break;
         }
         case 0x82:
-            if (pSpriteData->field_0x68 != NULL) {
-                ((SpriteScriptCallback)pSpriteData->field_0x68)(pSpriteData);
+            if (pSpriteData->pCallback != NULL) {
+                ((SpriteScriptCallback)pSpriteData->pCallback)(pSpriteData);
             }
             stepY = pSpriteData->step.y;
             SpritePlayAnimation(pSpriteData, (s8)pSpriteData->flags_0xAC.bytes[3]);
@@ -267,8 +267,8 @@ dispatch:
                 goto animScriptDefaultMode;
             }
             pSpriteData->animScriptWaitTimer = 0;
-            if (pSpriteData->field_0x68 != NULL) {
-                ((SpriteScriptCallback)pSpriteData->field_0x68)(pSpriteData);
+            if (pSpriteData->pCallback != NULL) {
+                ((SpriteScriptCallback)pSpriteData->pCallback)(pSpriteData);
             }
             pSpriteData->flags_0xA8 = (pSpriteData->flags_0xA8 & ANIM_SCRIPT_MODE_MASK) | ANIM_SCRIPT_MODE_SET;
             return;
@@ -552,11 +552,11 @@ void SpriteDrawProjected(WorkListEntry* pTask) {
     SetRotMatrix(pMatrix);
     SetTransMatrix(pMatrix);
     nOTOffset = (RotTransPers(&vec, &sxy, (u_long*)&sxy, &flag) >> g_GfxOTDepthShift) +
-               pSpriteData->field_0x30;
+               pSpriteData->otDepthOffset;
     if (flag & 0x8000) {
         nOTOffset = 0;
     }
-    pSpriteData->field_0x2e = nOTOffset;
+    pSpriteData->otDepth = nOTOffset;
 
     if (pSpriteData->field_0x3C_2 & 1) {
         SpriteUpdateTransformMatrix(pSpriteData);
@@ -571,14 +571,14 @@ void SpriteDrawProjected(WorkListEntry* pTask) {
         if (((u32)g_SpriteFlags0x3C(pSpriteData).flags >> 25) & 1) {
             nOTOffset = 0xFFF;
         } else {
-            nOTOffset = pSpriteData->field_0x30;
+            nOTOffset = pSpriteData->otDepthOffset;
         }
         if ((u32)(nOTOffset - 1) < 0xFFF) {
             SpriteDrawFrameQuads(pSpriteData, &g_GfxCurOT[nOTOffset]);
         }
     } else {
         if (pSpriteData->field_0x3C_5 & 1) {
-            nOTOffset = ((SpriteData*)pSpriteData->field_0x70)->field_0x2e;
+            nOTOffset = ((SpriteData*)pSpriteData->pLinkedSprite)->otDepth;
         }
         if ((u32)(nOTOffset - 1) < 0xFFF) {
             SpriteDrawFrame(pSpriteData, &g_GfxCurOT[nOTOffset]);
@@ -610,7 +610,7 @@ void SpriteDrawTile(WorkListEntry* pTask) {
             SetRotMatrix(pMatrix);
             SetTransMatrix(pMatrix);
             nOTOffset = RotTransPers(&vec, &pPrim->x0, &nFlag, &nFlag) >> g_GfxOTDepthShift;
-            pSpriteData->field_0x2e = nOTOffset;
+            pSpriteData->otDepth = nOTOffset;
 
             // SetTile1
             setlen(pPrim, 2);
@@ -668,7 +668,7 @@ void SpriteDrawScaledTile(WorkListEntry* pTask) {
     *(u16*)&vecOffset.vx += nWidth;
     nOTOffset = RotTransPers3(&vec, &vecOffset, &vec, (long*)&pPrim->x0,
                               (long*)&sxy1, &sxy2, &flag, &flag) >> g_GfxOTDepthShift;
-    pSpriteData->field_0x2e = nOTOffset;
+    pSpriteData->otDepth = nOTOffset;
 
     nWidth = sxy1.vx - pPrim->x0;
     if (nWidth == 0) {
@@ -827,7 +827,7 @@ void SpriteDrawLitModelParts(WorkListEntry* pTask) {
         } else {
             func_800B1F6C(pSpriteData->pBase->pDirTransforms,
                           g_SpriteFramesData(pSpriteData->pBase)[g_GfxCurContext],
-                          g_GfxCurOT, 0, pSpriteData->field_0x30,
+                          g_GfxCurOT, 0, pSpriteData->otDepthOffset,
                           g_SpriteFlags0x3C(pSpriteData).bytes[0] >> 5);
         }
         if (pSpriteData->field_0x3C_4 & 1) {
@@ -868,7 +868,7 @@ void SpriteDrawModelPartsInBaseMatrix(WorkListEntry* pTask) {
         } else {
             func_800B1F6C(pSpriteData->pBase->pDirTransforms,
                           g_SpriteFramesData(pSpriteData->pBase)[g_GfxCurContext],
-                          g_GfxCurOT, 0, pSpriteData->field_0x30,
+                          g_GfxCurOT, 0, pSpriteData->otDepthOffset,
                           g_SpriteFlags0x3C(pSpriteData).bytes[0] >> 5);
         }
     }

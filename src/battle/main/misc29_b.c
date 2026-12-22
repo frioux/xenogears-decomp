@@ -200,8 +200,8 @@ s32 BattleStartStageActorAnimation(void) {
         SpritePlayAnimation(pSprite, -1);
     }
     pSedsFile = BattleLoadArchiveChunks(g_BattleStageActorArchive);
-    pSprite->field_0x50 = pSedsFile;
-    pOldSprite->field_0x50 = pSedsFile;
+    pSprite->pSedsFile = pSedsFile;
+    pOldSprite->pSedsFile = pSedsFile;
     g_BattleSedsLoaded = 1;
     g_BattleAudioFadeStarted = 1;
     SoundSetAudioManagerVolumeWithFade(g_BattleAudioManager, 0x60, 0x78);

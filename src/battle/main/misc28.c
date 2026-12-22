@@ -68,7 +68,7 @@ typedef struct {
     /* 0x4 */ BattleScreenShatter *pTable;
 } BattleShatterTask; // Size: 0x8
 
-// What SpriteData.field_0x6C points at: first the sprite's timer entry, then at
+// What SpriteData.pAnimTask points at: first the sprite's timer entry, then at
 // 0x1C the entry the per-frame draw pass hangs its callback on.
 typedef struct {
     /* 0x00 */ u8 timerEntry[0x1C];
@@ -123,7 +123,7 @@ void BattleScriptUploadTextures(s32 unused, u8 *pArgs) {
 void BattleSetSpriteModelPartsDraw(SpriteData *pSprite) {
     BattleSpriteTask *pTask;
 
-    pTask = pSprite->field_0x6C;
+    pTask = pSprite->pAnimTask;
     WorkListSetTaskCallback(&pTask->drawEntry, SpriteDrawModelPartsInBaseMatrix);
 }
 void BattleScriptOffsetFrameCluts(BattleSpriteState *pActor, u8 *pArgs) {
@@ -299,7 +299,7 @@ void BattleScriptAddHalfwords3(u16 *pOut, s8 *pArgs) {
 void BattleActorCopyLinkedStep(SpriteData *pSprite) {
     SpriteData *pSrc;
 
-    pSrc = pSprite->field_0x70;
+    pSrc = pSprite->pLinkedSprite;
     pSprite->step.x = pSrc->step.x;
     pSprite->step.y = pSrc->step.y;
     pSprite->step.z = pSrc->step.z;

@@ -354,7 +354,7 @@ void FieldUpdateActors(void) {
         }
         FieldUpdateActorHeight(i, 0x7FFFFFFF, pFieldActor, pActor, 0);
         pSprite = g_FieldActors[i].pSpriteData;
-        if (*(u_short*)&((SpriteDataI3*)pSprite->field_0x7C)->field_0xC == 1) {
+        if (*(u_short*)&((SpriteDataI3*)pSprite->pAnimState)->signal == 1) {
             pActor->scriptFlags.flags &= ~0x800;
         }
     }
@@ -1048,9 +1048,9 @@ tail:
         if (g_FieldJumpButtonActionMode == 0) {
             if (((s16*)&pSprite->position)[3] != pSprite->groundY) {
                 if (animationId == 2) {
-                    pSprite->moveSpeed = pSprite->field_0x82 * 0x60;
+                    pSprite->moveSpeed = pSprite->motionScale * 0x60;
                 } else {
-                    pSprite->moveSpeed = pSprite->field_0x82 * 0x30;
+                    pSprite->moveSpeed = pSprite->motionScale * 0x30;
                 }
             } else {
                 pSprite->moveSpeed = 0;
@@ -1679,7 +1679,7 @@ void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, Acto
         FieldUpdateActorHeight(actorIndex, nearest, pFieldActor, pActor, hitCount);
     }
     pSprite = g_FieldActors[actorIndex].pSpriteData;
-    if (*(u_short*)&((SpriteDataI3*)pSprite->field_0x7C)->field_0xC == 1) {
+    if (*(u_short*)&((SpriteDataI3*)pSprite->pAnimState)->signal == 1) {
         ControllerResetState();
         pActor->scriptFlags.flags &= ~0x800;
     }

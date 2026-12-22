@@ -1762,7 +1762,7 @@ void FieldRenderActorShadows(u_long* pOtBase, s32 renderContextIndex) {
 u_int FieldOnActorSpriteAnimationEnd(SpriteData* pSpriteData) {
     ActorData* pActorData;
 
-    pActorData = g_FieldActors[((SpriteDataI3*)pSpriteData->field_0x7C)->entityId].pActorData;
+    pActorData = g_FieldActors[((SpriteDataI3*)pSpriteData->pAnimState)->entityId].pActorData;
     pActorData->flags |= 0x10000;
     return pActorData->flags;
 }
@@ -1850,7 +1850,7 @@ void FieldCreateActorSprite(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 m
     SpriteSetCoordShift(pSpriteData, 3);
 
     pSpriteData->scale = 0xC00;
-    pSpriteData->field_0x82 = 0x2000;
+    pSpriteData->motionScale = 0x2000;
 
     if (g_GamePartySkinsInitialized == 0) {
         pSpriteData->position.x = g_FieldActors[actorIndex].pActorData->position.vx;
@@ -1877,13 +1877,13 @@ void FieldCreateActorSprite(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 m
     SpriteSetDirection(pSpriteData, 0);
     HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
 
-    ((SpriteDataI3*)pSpriteData->field_0x7C)->entityId = actorIndex;
+    ((SpriteDataI3*)pSpriteData->pAnimState)->entityId = actorIndex;
     SpriteSetCallback(pSpriteData, FieldOnActorSpriteAnimationEnd);
 
     if (skipAnimTick == 0) {
         AnimScriptTick(pSpriteData);
         TimerWorkListUpdate();
-        if (*(u_short*)&((SpriteDataI3*)pSpriteData->field_0x7C)->field_0xC == 0xFF) {
+        if (*(u_short*)&((SpriteDataI3*)pSpriteData->pAnimState)->signal == 0xFF) {
             g_FieldActors[actorIndex].pActorData->animationOverride = 0xFF;
             g_FieldActors[actorIndex].pActorData->flags |= 0x1000000;
             pSpriteData->position.x = g_FieldActors[actorIndex].pActorData->position.vx;

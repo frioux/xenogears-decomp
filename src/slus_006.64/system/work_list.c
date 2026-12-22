@@ -320,14 +320,14 @@ void WorkListsRemoveEntriesForData(WorkListEntry* pTargetEntry) {
     }
 }
 
-// Clear field_0x70 of the sprite each marked (clearsParentSprite) child entry holds
+// Clear pLinkedSprite of the sprite each marked (clearsParentSprite) child entry holds
 void TimerWorkListClearParentSprites(WorkListEntry* pTargetEntry) {
     WorkListEntry* pCurEntry;
 
     for (pCurEntry = g_TimerWorkList; pCurEntry != NULL; pCurEntry = pCurEntry->pNext) {
         if (pCurEntry->pOwner == pTargetEntry) {
             if (pCurEntry->ownerTaskId == pTargetEntry->taskId && (pCurEntry->clearsParentSprite & 1)) {
-                ((SpriteData*)pCurEntry->pData)->field_0x70 = NULL;
+                ((SpriteData*)pCurEntry->pData)->pLinkedSprite = NULL;
             }
         }
     }

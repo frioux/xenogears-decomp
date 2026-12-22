@@ -503,7 +503,7 @@ extern void* g_PartyDataBuffers[];
 extern s32 g_FieldPartyActorIndices[MAX_PARTY_MEMBERS];
 
 #define SPRITE_CLUT(i) \
-    ((u_short*)((SpriteDataI3*)((SpriteData*)g_FieldActors[i].pSpriteData)->field_0x7C)->field_0x18)
+    ((u_short*)((SpriteDataI3*)((SpriteData*)g_FieldActors[i].pSpriteData)->pAnimState)->field_0x18)
 
 // Builds every actor's sprite from the source its script data selected, swaps the party's
 // riders onto their gear's sprites, then (on a fresh entry) runs each actor's script VM.
