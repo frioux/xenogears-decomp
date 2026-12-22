@@ -7,6 +7,33 @@
 #include "battle/state.h"
 #include "battle/sprite.h"
 
+extern void* LZSSHeapDecompress(void* pCompressedData, int flags);
+extern void func_8002DDE4(void* pImg, int arg1, int x, int y, int arg4, int arg5, int arg6);
+extern u8 g_GfxPauseLettersCompressed[];
+// What func_8001FB30 uploads and where; func_8001FBE4 sets them.
+void* D_800592E4;
+s16 D_800592E8;
+s16 D_800592EA;
+
+void GraphicsDrawPauseLetters(int x, int y) {
+    void* pImg;
+
+    pImg = LZSSHeapDecompress(g_GfxPauseLettersCompressed, 0);
+    func_8002DDE4(pImg, 1, x, y, 0, 0, 0);
+    DrawSync(0);
+    HeapFree(pImg);
+}
+
+void func_8001FB30(void) {
+    u8* pBuffer;
+
+    pBuffer = HeapAlloc(0x2000, 1);
+    SetTempStack(pBuffer + 0x1F00);
+    func_8002DDE4(D_800592E4, 1, D_800592E8, D_800592EA, 0, 0, 0);
+    ResetTempStack();
+    HeapFree(pBuffer);
+}
+
 /*
 Matches on GCC 2.7.2-970404, ASPSX 2.67
 Co-Authored-By: eagleflo <eagleflo@users.noreply.github.com>
@@ -80,9 +107,6 @@ extern SpriteData* g_BattleActorList[];
 extern IVEC3 g_BattleAnimPositionGroupA;
 extern IVEC3 g_BattleAnimPositionGroupB;
 extern SpriteAnimPackage g_SpriteAnimPackageDirs5;
-void* D_800592E4;
-s16 D_800592E8;
-s16 D_800592EA;
 
 extern s16 SpriteComputeAngleFromPoints(DVECTOR from, DVECTOR to);
 extern void* memcpy(u_char* pDst, u_char* pSrc, int size);

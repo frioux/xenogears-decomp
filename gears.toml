@@ -115,7 +115,6 @@ build_variables = {
 paths = [
     "{binary}/system/work_list.",
     "{binary}/system/rendering.",
-    "{binary}/system/rendering_pause_text.",
     "{binary}/system/animation_scripts.",
     "{binary}/system/graphics.",
     "{binary}/system/temp1.",
