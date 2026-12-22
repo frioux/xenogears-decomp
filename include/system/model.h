@@ -61,7 +61,7 @@ typedef struct {
 
 typedef struct {
     /* 0x0  */ u_short flags;
-    /* 0x2  */ u8 unk2[0x2];
+    /* 0x2  */ u_short vertexCount;
     /* 0x4  */ u_short polyCount;
     /* 0x6  */ u16 nodeCount;
     /* 0x8  */ SVECTOR* pVertices;

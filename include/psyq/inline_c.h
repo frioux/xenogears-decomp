@@ -536,6 +536,38 @@
 	: "r"( r0 ) \
 	: "$12", "$13", "$14" )
 
+/* gte_SetRotMatrixRows_gpr for the light matrix. */
+#define gte_SetLightMatrixRows_gpr( r0 ) __asm__ volatile ( \
+	"lw\t$12, 0( %0 );" \
+	"lw\t$13, 4( %0 );" \
+	"ctc2\t$12, $8;" \
+	"ctc2\t$13, $9;" \
+	"lw\t$12, 8( %0 );" \
+	"lw\t$13, 12( %0 );" \
+	"lw\t$14, 16( %0 );" \
+	"ctc2\t$12, $10;" \
+	"ctc2\t$13, $11;" \
+	"ctc2\t$14, $12" \
+	: \
+	: "r"( r0 ) \
+	: "$12", "$13", "$14" )
+
+/* gte_SetRotMatrixRows_gpr for the light colour matrix. */
+#define gte_SetColorMatrixRows_gpr( r0 ) __asm__ volatile ( \
+	"lw\t$12, 0( %0 );" \
+	"lw\t$13, 4( %0 );" \
+	"ctc2\t$12, $16;" \
+	"ctc2\t$13, $17;" \
+	"lw\t$12, 8( %0 );" \
+	"lw\t$13, 12( %0 );" \
+	"lw\t$14, 16( %0 );" \
+	"ctc2\t$12, $18;" \
+	"ctc2\t$13, $19;" \
+	"ctc2\t$14, $20" \
+	: \
+	: "r"( r0 ) \
+	: "$12", "$13", "$14" )
+
 /* Rotation rows then translation of a MATRIX, interleaved through $12-$14;
    gte_SetRotMatrix + gte_SetTransVector use $8-$12 and a different interleave. */
 #define gte_SetRotMatrix_gpr( r0 ) __asm__ volatile ( \
