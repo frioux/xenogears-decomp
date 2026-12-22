@@ -23,7 +23,6 @@ extern BattleActor *g_BattleActors[];
 
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern void BattleFreeJointObjectPool(u8 *);
-extern void BattleFreeTrailPool(u8 *);
 extern void BattleStartOrQueueAnimation(void *, void *, void *, void *);
 extern void BattleFreeTextureAnimation(void *);
 extern void BattleRestoreUntintedColors(void);
@@ -195,7 +194,6 @@ extern u16 g_BattleShadeAngle;
 extern u8 g_BattleLightStrengths[];
 extern BattleStageData *g_BattleStageData;
 extern void BattleInitializeJointObjectPool(u8 *, s32);
-extern void BattleInitializeTrailPool(u8 *, s32);
 extern void BattleFreeModelMesh(void *, s32);
 extern void SoundRemoveSedsEntry(void *);
 extern void BattleReleaseSkeletonObjects(u8 *, void *);
@@ -1067,7 +1065,7 @@ void BattleInitActorSystem(void) {
     blockPoolSize = g_BattleStageData->blockPoolSize;
     g_BattleActorDrawEnabled = 1;
     BattleInitializeJointObjectPool(pBuf, blockPoolSize);
-    BattleInitializeTrailPool(g_BattleTrailQuadPool, g_BattleStageData->spritePoolSize);
+    BattleInitializeTrailPool(&g_BattleTrailQuadPool, g_BattleStageData->spritePoolSize);
     BattleClearCameraTweens();
     j = 0x1F;
     // clears the 32 g_BattleActors words, from g_BattleStageActor (the last of them) down
@@ -1511,7 +1509,6 @@ extern u16 g_BattleHighlightedSlotMask;
 extern s32 g_ModelRenderTestFlags;
 extern s32 BattleGetActorRadius(s32);
 extern void BattlePushActorOutOfCircles(s32);
-extern void BattleRenderTrailQuads(u8 *, MATRIX *, s32, u_long *, s32);
 extern void BattleStepCameraTweens(void *, s32, s32, s32);
 extern u16 g_BattleShadeScale;
 
@@ -1628,7 +1625,7 @@ void BattleUpdateAndDrawActors(MATRIX *pViewMatrix, MATRIX *pLightMatrix, u_long
             }
         }
     }
-    BattleRenderTrailQuads(g_BattleTrailQuadPool, pViewMatrix, step, pOt, quadIndex);
+    BattleRenderTrailQuads(&g_BattleTrailQuadPool, pViewMatrix, step, pOt, quadIndex);
 }
 
 void BattleFreeAllActors(void) {
@@ -1638,7 +1635,7 @@ void BattleFreeAllActors(void) {
         BattleFreeActor(i);
     }
     BattleFreeJointObjectPool(g_BattleBlockPool);
-    BattleFreeTrailPool(g_BattleTrailQuadPool);
+    BattleFreeTrailPool(&g_BattleTrailQuadPool);
 }
 
 void BattleFreeActor(s32 actorSlot) {
@@ -1674,7 +1671,7 @@ void BattleFreeActor(s32 actorSlot) {
             HeapFree((*ppSlot)->pSprites);
         }
         if (g_BattleActors[actorSlot]->numTrails != 0) {
-            HeapFree((void *)g_BattleActors[actorSlot]->pTrails);
+            HeapFree(g_BattleActors[actorSlot]->pTrails);
         }
         if (g_BattleActors[actorSlot]->numTextures != 0) {
             for (i = 0; i < g_BattleActors[actorSlot]->numTextures; i++) {

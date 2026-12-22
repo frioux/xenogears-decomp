@@ -228,6 +228,30 @@ typedef struct {
     /* 0xA6 */ u8 unkA6[0x2];
 } BattleSpriteState; // Size: 0xA8
 
+// One queued trail, numTrails of them at BattleActor.pTrails: LibGearTrail with its pool, quad and
+// projected points typed.
+typedef struct {
+    /* 0x00 */ s16 jointIndex; // the joint start and end move with; negative = idle record
+    /* 0x02 */ u8 is3D; // non-zero = start/end are projected to 3D, otherwise to screen
+    /* 0x03 */ u8 isSemiTrans; // second argument of BattleAllocTrailQuad
+    /* 0x04 */ LibGearTrailPool* pQuadPool;
+    /* 0x08 */ LibGearTrailQuad* pQuad; // the quad BattleAllocTrailQuad handed out; NULL until the first step
+    /* 0x0C */ SVECTOR start;
+    /* 0x14 */ SVECTOR end;
+    /* 0x1C */ DVECTOR projectedStart[8]; // where `start` projects at each of the eight step slots
+    /* 0x3C */ DVECTOR projectedEnd[8];   // where `end` projects at each of the eight step slots
+    /* 0x5C */ s16 slot; // which of the eight step slots this record is on
+    /* 0x5E */ s16 age; // advanced per frame, runs to numFrames
+    /* 0x60 */ s16 numFrames; // capped at 7
+    /* 0x62 */ s16 lifetime; // frames a quad lasts; the colour deltas are divided by it
+    /* 0x64 */ s16 red; // start of the interpolation, red component << 6
+    /* 0x66 */ s16 green;
+    /* 0x68 */ s16 blue;
+    /* 0x6A */ s16 redDelta; // per-step change towards the end colour
+    /* 0x6C */ s16 greenDelta;
+    /* 0x6E */ s16 blueDelta;
+} BattleTrail; // Size: 0x70
+
 // A battle participant. g_BattleActors[] holds one pointer per slot. Only the
 // fields read by src/battle/main/misc24 and misc25 are named. The size is the one
 // BattleRunActorScript allocates and copies when it clones an actor. The gear
@@ -315,7 +339,7 @@ typedef struct {
     /* 0x10D */ u8 numCloths; // 0x24-byte records at pCloths
     /* 0x10E */ u8 numTextures; // 0x30-byte upload records at pTextures
     /* 0x10F */ u8 unk10F;
-    /* 0x110 */ mem_addr pTrails; // numTrails BattleTrail records
+    /* 0x110 */ BattleTrail* pTrails; // numTrails of them
     /* 0x114 */ mem_addr pCloths; // numCloths entries, freed one by one with BattleFreeCloth
     /* 0x118 */ LibGearTextureAnimation* pTextures; // the libgear texture-upload records of the model: freed one by one with BattleFreeTextureAnimation
 } BattleActor; // Size: 0x11C

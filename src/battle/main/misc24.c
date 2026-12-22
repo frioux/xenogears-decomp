@@ -42,16 +42,6 @@ typedef struct {
     /* 0x4 */ s32 *pTailTable;
 } BattleActorBuffer; // Size: 0x8
 
-// One 0x70-byte entry of the per-actor entry array BattleAllocateTrails
-// allocates (misc21.c's BattleTrail); only the sprite index and pQuad are initialised
-// here.
-typedef struct {
-    /* 0x00 */ s16 spriteIndex; // negative = the entry is idle
-    /* 0x02 */ u8 unk02[0x6];
-    /* 0x08 */ u32 pQuad;
-    /* 0x0C */ u8 unk0C[0x64];
-} BattleTrail; // Size: 0x70
-
 
 u8 BattleClampScaledByte(s16 factor, s16 value, s32 base) {
     s16 result;
@@ -112,10 +102,10 @@ void BattleAllocateTrails(BattleActor *pActor) {
     if (pActor->numTrails != 0) {
         pTrails = HeapAlloc(pActor->numTrails * sizeof(BattleTrail), 0);
         for (i = 0; i < pActor->numTrails; i++) {
-            pTrails[i].spriteIndex = -1;
+            pTrails[i].jointIndex = -1;
             pTrails[i].pQuad = 0;
         }
-        pActor->pTrails = (mem_addr)pTrails;
+        pActor->pTrails = pTrails;
     }
 }
 void BattleSetActorDefaultAnimation(s32 slot, u16 command) {
@@ -2153,11 +2143,11 @@ void BattleRunActorStepScript(BattleActor *pActor, u8 *pPool, u8 *quadIndex) {
             break;
         case 3:
         case 4: {
-            BattleStopSpriteTrail(&((BattleTrail *)pActor->pTrails)[pCommand->trail.index], quadIndex);
+            BattleStopSpriteTrail(&pActor->pTrails[pCommand->trail.index], quadIndex);
             if (pCommand->trail.enable != 0) {
                 if (pCommand->trail.index < pActor->numTrails) {
-                    BattleInitializeTrail(&((BattleTrail *)pActor->pTrails)[pCommand->trail.index],
-                                             g_BattleTrailQuadPool, pCommand->trail.spriteIndex, pCommand->trail.opcode - 3,
+                    BattleInitializeTrail(&pActor->pTrails[pCommand->trail.index],
+                                             &g_BattleTrailQuadPool, pCommand->trail.spriteIndex, pCommand->trail.opcode - 3,
                                              pCommand->trail.count, pCommand->trail.lifetime, pCommand->trail.startColor[0],
                                              pCommand->trail.startColor[1], pCommand->trail.startColor[2], pCommand->trail.endColor[0],
                                              pCommand->trail.endColor[1], pCommand->trail.endColor[2], pCommand->trail.start[0],

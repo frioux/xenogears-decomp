@@ -28,12 +28,6 @@ typedef struct {
 } BattleBlockPool; // Size: 0x8
 
 typedef struct {
-    /* 0x0 */ LibGearTrailQuad* pBlocks;
-    /* 0x4 */ s16 count;
-    /* 0x6 */ u16 curIndex;
-} BattleTrailQuadPool; // Size: 0x8
-
-typedef struct {
     /* 0x0 */ ModelPart** pParts;
     /* 0x4 */ u32 count;
 } BattleModelPartList; // Size: 0x8
@@ -61,59 +55,6 @@ typedef struct {
     /* 0x06 */ s16 strength;
     /* 0x08 */ u8 unk08[0xC];
 } BattleLight; // Size: 0x14
-
-// One 0x7C slot of the sprite vertices BattleAllocTrailQuad hands out: four
-// corner coordinates, the interpolation step and the two primitives.
-typedef struct {
-    /* 0x00 */ u16 x0;
-    /* 0x02 */ u16 y0;
-    /* 0x04 */ u16 z0;
-    /* 0x06 */ u16 pad06;
-    /* 0x08 */ u16 x1;
-    /* 0x0A */ u16 y1;
-    /* 0x0C */ u16 z1;
-    /* 0x0E */ s16 is3D; // 0 = the four corners are screen coordinates, 1 = they were projected
-    /* 0x10 */ u16 x2;
-    /* 0x12 */ u16 y2;
-    /* 0x14 */ u16 z2;
-    /* 0x16 */ s16 age; // the step the slot is at; 0 = just allocated
-    /* 0x18 */ u16 x3;
-    /* 0x1A */ u16 y3;
-    /* 0x1C */ u16 z3;
-    /* 0x1E */ s16 lifetime;
-    /* 0x20 */ u16 red;
-    /* 0x22 */ u16 green;
-    /* 0x24 */ u16 blue;
-    /* 0x26 */ s16 redDelta;
-    /* 0x28 */ s16 greenDelta;
-    /* 0x2A */ s16 blueDelta;
-    /* 0x2C */ POLY_FT4 polys[2];
-} BattleTrailQuad; // Size: 0x7C
-
-// One queued sprite tween, stride 0x70 of BattleActor.pTrails: the two model
-// positions to interpolate between (start/end), the per-step coordinate history
-// the projection writes, and the colour ramp.
-typedef struct {
-    /* 0x00 */ s16 spriteIndex; // index into pActor->pSprites; negative = idle record
-    /* 0x02 */ u8 project3D; // non-zero = start/end are projected to 3D, otherwise to screen
-    /* 0x03 */ u8 semiTrans;
-    /* 0x04 */ void* pPool; // passed to BattleAllocTrailQuad
-    /* 0x08 */ BattleTrailQuad* pQuad; // the slot BattleAllocTrailQuad handed out
-    /* 0x0C */ SVECTOR start;
-    /* 0x14 */ SVECTOR end;
-    /* 0x1C */ DVECTOR projectedStart[8]; // where `start` projects at each of the eight step slots
-    /* 0x3C */ DVECTOR projectedEnd[8];   // where `end` projects at each of the eight step slots
-    /* 0x5C */ s16 slot; // which of the eight step slots this record is on
-    /* 0x5E */ s16 age; // advanced per frame, runs to stepCount
-    /* 0x60 */ s16 numFrames;
-    /* 0x62 */ u16 lifetime;
-    /* 0x64 */ u16 red;
-    /* 0x66 */ u16 green;
-    /* 0x68 */ u16 blue;
-    /* 0x6A */ s16 redDelta;
-    /* 0x6C */ s16 greenDelta;
-    /* 0x6E */ s16 blueDelta;
-} BattleTrail; // Size: 0x70
 
 // One 0x10-byte point of a model list entry: the source position and where its
 // projection lands in the packet beside it.
@@ -157,7 +98,7 @@ extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
 extern u_int HeapFree(void* pMem);
 extern void HeapChangeCurrentUser(u_int userTag, char** pContentTypes);
 extern void BattleResetJointObjectPool(BattleBlockPool* pPool);
-extern void BattleInitializeTrailQuads(BattleTrailQuadPool* pPool);
+extern void BattleInitializeTrailQuads(LibGearTrailPool* pPool);
 extern s32 BattleFreeJointObject(BattleBlockPool* pPool, BattleBlock* pBlock);
 extern u32 ModelResolvePointers(void* pModel);
 extern void ModelPartFreeLightData(void* pLightData);
@@ -170,7 +111,6 @@ extern void ModelPacketSetBaseClut(s16 x, s16 y);
 extern s32 BattleUpdateTextureAnimation(void* pRecord, s32 frameStep);
 extern void BattleUpdateAndDrawCloth(void* pEntry, SVECTOR* pVec, MATRIX* pMatrix, u_long* pOt, s32 bufferIndex, s32 scale,
                           s16 groundY);
-extern s32 BattleAllocTrailQuad(void* pPool, s16 semiTrans);
 extern BattleLight g_BattleLights[];
 extern s32 g_GfxOTDepthShift;
 
@@ -763,12 +703,12 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pViewMatrix, MATRIX* pLightMat
     for (i = 0; i < pActor->numTextures; i++, pTexture++) {
         BattleUpdateTextureAnimation(pTexture, texParam);
     }
-    pTrail = (BattleTrail*)pActor->pTrails;
+    pTrail = pActor->pTrails;
     for (i = 0; i < pActor->numTrails; i++) {
-        if (pTrail->spriteIndex >= 0) {
+        if (pTrail->jointIndex >= 0) {
             pTrail->slot = (pTrail->slot - 1) & 7;
-            if (pTrail->project3D == 0) {
-                CompMatrix(pTransMatrix, &pSprites[pTrail->spriteIndex].globalTransform, pMatrix);
+            if (pTrail->is3D == 0) {
+                CompMatrix(pTransMatrix, &pSprites[pTrail->jointIndex].globalTransform, pMatrix);
                 SetRotMatrix(pMatrix);
                 SetTransMatrix(pMatrix);
                 gte_ldv0(&pTrail->start);
@@ -788,7 +728,7 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pViewMatrix, MATRIX* pLightMat
                 }
             allocate:
                 pTrail->age = 1;
-                pTrail->pQuad = (BattleTrailQuad*)BattleAllocTrailQuad(pTrail->pPool, pTrail->semiTrans);
+                pTrail->pQuad = (LibGearTrailQuad*)BattleAllocTrailQuad(pTrail->pQuadPool, pTrail->isSemiTrans);
                 pTrail->pQuad->is3D = 0;
                 pTrail->pQuad->age = 0;
                 pTrail->pQuad->lifetime = pTrail->lifetime;
@@ -811,7 +751,7 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pViewMatrix, MATRIX* pLightMat
                 pTrail->pQuad->x3 = (pTrail->slot + pTrail->projectedEnd)->vx;
                 pTrail->pQuad->y3 = (pTrail->slot + pTrail->projectedEnd)->vy;
             } else {
-            CompMatrix(&pSprites->localTransform, &pSprites[pTrail->spriteIndex].globalTransform, pMatrix);
+            CompMatrix(&pSprites->localTransform, &pSprites[pTrail->jointIndex].globalTransform, pMatrix);
             SetRotMatrix(pMatrix);
             SetTransMatrix(pMatrix);
             {
@@ -836,7 +776,7 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pViewMatrix, MATRIX* pLightMat
                 }
             allocate3D:
                 pTrail->age = 1;
-                pTrail->pQuad = (BattleTrailQuad*)BattleAllocTrailQuad(pTrail->pPool, pTrail->semiTrans);
+                pTrail->pQuad = (LibGearTrailQuad*)BattleAllocTrailQuad(pTrail->pQuadPool, pTrail->isSemiTrans);
                 pTrail->pQuad->is3D = 1;
                 pTrail->pQuad->age = 0;
                 pTrail->pQuad->lifetime = pTrail->lifetime;
@@ -2044,34 +1984,34 @@ void BattleReleaseSkeletonObjectsByType(BattleBlockPool* pPool, BattleSprite* pS
         }
     }
 }
-BattleTrailQuadPool* BattleInitializeTrailPool(BattleTrailQuadPool* pPool, s32 count) {
+LibGearTrailPool* BattleInitializeTrailPool(LibGearTrailPool* pPool, s32 count) {
     HeapChangeCurrentUser(HEAP_USER_MASA, NULL);
-    pPool->count = count;
+    pPool->capacity = count;
     pPool->curIndex = 0;
-    pPool->pBlocks = HeapAlloc((count + 1) * sizeof(LibGearTrailQuad), 0);
-    if (pPool->pBlocks != NULL) {
+    pPool->pQuads = HeapAlloc((count + 1) * sizeof(LibGearTrailQuad), 0);
+    if (pPool->pQuads != NULL) {
         BattleInitializeTrailQuads(pPool);
         return pPool;
     }
     return NULL;
 }
-void BattleFreeTrailPool(BattleBlockPool* pPool) {
-    BattleBlock* pBlocks = pPool->pBlocks;
+void BattleFreeTrailPool(LibGearTrailPool* pPool) {
+    LibGearTrailQuad* pQuads = pPool->pQuads;
 
-    pPool->usedCount = 0;
     pPool->capacity = 0;
-    if (pBlocks != NULL) {
-        HeapFree(pBlocks);
+    pPool->curIndex = 0;
+    if (pQuads != NULL) {
+        HeapFree(pQuads);
     }
-    pPool->pBlocks = NULL;
+    pPool->pQuads = NULL;
 }
-void BattleInitializeTrailQuads(BattleTrailQuadPool* pPool) {
+void BattleInitializeTrailQuads(LibGearTrailPool* pPool) {
     int i;
     int j;
     LibGearTrailQuad* pVertex;
 
-    pVertex = pPool->pBlocks;
-    for (i = 0; i < pPool->count + 1; i++) {
+    pVertex = pPool->pQuads;
+    for (i = 0; i < pPool->capacity + 1; i++) {
         pVertex->age = -1;
         pVertex->lifetime = 0;
 

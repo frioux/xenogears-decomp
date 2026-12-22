@@ -17,12 +17,6 @@
 #define BATTLE_INTERPOLATE_FRAME_MAX 32
 
 typedef struct {
-    /* 0x0 */ struct _BattleTrailQuad *pSprites;
-    /* 0x4 */ s16 capacity;
-    /* 0x6 */ s16 curIndex;
-} BattleTrailQuadPool; // Size: 0x8
-
-typedef struct {
     /* 0x0 */ s16 vx;
     /* 0x2 */ s16 vy;
     /* 0x4 */ s16 vz;
@@ -36,35 +30,6 @@ typedef struct {
     /* 0x6 */ s16 h;
 } BattleRect; // Size: 0x8
 
-struct _BattleTrailQuad {
-    // NOTE: These first four blocks are sometimes used as SVECTORs, but they
-    // can't be defined as such since the padding field is actually used.
-    /* 0x00 */ u_short x0;
-    /* 0x02 */ u_short y0;
-    /* 0x04 */ u_short z0;
-    /* 0x06 */ u16 pad6;
-    /* 0x08 */ u_short x1;
-    /* 0x0A */ u_short y1;
-    /* 0x0C */ u_short z1;
-    /* 0x0E */ s16 is3D; // 0 = the triples are screen coordinates, otherwise they are projected
-    /* 0x10 */ u_short x2;
-    /* 0x12 */ u_short y2;
-    /* 0x14 */ u_short z2;
-    /* 0x16 */ s16 age; // advances by the render step; -1 = slot free
-    /* 0x18 */ u_short x3;
-    /* 0x1A */ u_short y3;
-    /* 0x1C */ u_short z3;
-    /* 0x1E */ s16 lifetime; // the slot retires once age reaches it
-    /* 0x20 */ u_short red;
-    /* 0x22 */ u_short green;
-    /* 0x24 */ u_short blue;
-    /* 0x26 */ s16 redDelta;
-    /* 0x28 */ s16 greenDelta;
-    /* 0x2A */ s16 blueDelta;
-    /* 0x2C */ POLY_FT4 polys[2];
-}; // Size: 0x7C
-
-typedef struct _BattleTrailQuad BattleTrailQuad;
 
 typedef struct {
     /* 0x0 */ s16 pixels[3];
@@ -101,32 +66,6 @@ typedef struct {
     /* 0xD */ u8 padD;
 } BattleTriangle; // Size: 0xE
 
-typedef struct {
-    /* 0x00 */ s16 spriteIndex; // negative = idle record; indexes the sprite the start/end are transformed by
-    /* 0x02 */ u8 project3D; // nonzero = the endpoints are projected to 3D, 0 = they are screen coordinates
-    /* 0x03 */ u8 semiTrans; // second argument of BattleAllocTrailQuad
-    /* 0x04 */ void *pPool; // the battle sprite pool the caller passes
-    /* 0x08 */ s32 pQuad; // the slot BattleAllocTrailQuad handed out; 0 until the first step
-    /* 0x0C */ s16 startVx; // the endpoints the interpolation walks between
-    /* 0x0E */ s16 startVy;
-    /* 0x10 */ s16 startVz;
-    /* 0x12 */ s16 pad12;
-    /* 0x14 */ s16 endVx;
-    /* 0x16 */ s16 endVy;
-    /* 0x18 */ s16 endVz;
-    /* 0x1A */ u8 pad1A[0x42];
-    /* 0x5C */ s16 slot; // which of the eight step slots this record is on
-    /* 0x5E */ s16 age;
-    /* 0x60 */ s16 numFrames; // capped at 7
-    /* 0x62 */ u16 lifetime; // frames a quad lasts; the colour deltas are divided by it
-    /* 0x64 */ s16 red; // start of the interpolation, red component << 6
-    /* 0x66 */ s16 green;
-    /* 0x68 */ s16 blue;
-    /* 0x6A */ s16 redDelta; // per-step change towards the end colour
-    /* 0x6C */ s16 greenDelta;
-    /* 0x6E */ s16 blueDelta;
-} BattleTrail; // Size: 0x70
-
 extern BattleSVec *g_BattleTriangleVertices; // vertex table the battle scene sets up
 extern s32 g_GfxOTDepthShift;
 extern BattleTriangle *g_BattleTriangles; // triangle table
@@ -159,17 +98,17 @@ extern void BattleDrawScrollingBackdrop(); // called without a prototype
 extern s32 GfxProjectQuadBanks(void *pBlock, SVECTOR *pEye, SVECTOR *pLookAt, MATRIX *pMatrix,
                                u_long *pOt, s32 band);
 
-s32 BattleAllocTrailQuad(BattleTrailQuadPool *pPool, s16 semiTrans) {
-    BattleTrailQuad *pSpr;
+s32 BattleAllocTrailQuad(LibGearTrailPool *pPool, s16 semiTrans) {
+    LibGearTrailQuad *pSpr;
     s16 index;
 
     index = pPool->curIndex;
     if (index < pPool->capacity) {
-        pSpr = &pPool->pSprites[index];
+        pSpr = &pPool->pQuads[index];
         if (pSpr->age == -1) {
             pPool->curIndex = index + 1;
             while (pPool->curIndex < pPool->capacity) {
-                BattleTrailQuad *pNext = &pPool->pSprites[pPool->curIndex];
+                LibGearTrailQuad *pNext = &pPool->pQuads[pPool->curIndex];
 
                 if (pNext->age == -1) {
                     break;
@@ -181,11 +120,11 @@ s32 BattleAllocTrailQuad(BattleTrailQuadPool *pPool, s16 semiTrans) {
             return (s32)pSpr;
         }
     }
-    return (s32)&pPool->pSprites[pPool->capacity];
+    return (s32)&pPool->pQuads[pPool->capacity];
 }
 
-s32 BattleFreeTrailQuad(BattleTrailQuadPool *pPool, BattleTrailQuad *pEnd) {
-    s32 count = ((mem_addr)pEnd - (mem_addr)pPool->pSprites) / sizeof(BattleTrailQuad);
+s32 BattleFreeTrailQuad(LibGearTrailPool *pPool, LibGearTrailQuad *pEnd) {
+    s32 count = ((mem_addr)pEnd - (mem_addr)pPool->pQuads) / sizeof(LibGearTrailQuad);
 
     if (pPool->curIndex >= count) {
         pPool->curIndex = count;
@@ -194,15 +133,15 @@ s32 BattleFreeTrailQuad(BattleTrailQuadPool *pPool, BattleTrailQuad *pEnd) {
     return count;
 }
 
-void BattleRenderTrailQuads(BattleTrailQuadPool *pBuffer, MATRIX *pMatrix, s32 step, u_long *pOt, s32 packet) {
-    BattleTrailQuad *pSpr;
+void BattleRenderTrailQuads(LibGearTrailPool *pBuffer, MATRIX *pMatrix, s32 step, u_long *pOt, s32 packet) {
+    LibGearTrailQuad *pSpr;
     long otz;
     s32 i;
 
     SetRotMatrix(pMatrix);
     SetTransMatrix(pMatrix);
 
-    pSpr = pBuffer->pSprites;
+    pSpr = pBuffer->pQuads;
     for (i = 0; i < pBuffer->capacity; i++, pSpr++) {
         if (pSpr->age == -1) {
             continue;
@@ -245,17 +184,17 @@ s32 BattleInitializeTrail(BattleTrail *pTrail, void *pPool, s16 spriteIndex, s32
                   u16 lifetime, u8 startRed, u8 startGreen, u8 startBlue, u8 endRed, u8 endGreen, u8 endBlue,
                   s16 startVx, s16 startVy, s16 startVz, s16 endVx, s16 endVy, s16 endVz, u16 semiTrans) {
     if (pTrail != 0) {
-        pTrail->semiTrans = semiTrans;
+        pTrail->isSemiTrans = semiTrans;
         pTrail->age = -1;
-        pTrail->spriteIndex = spriteIndex;
-        pTrail->project3D = project3D;
-        pTrail->pPool = pPool;
-        pTrail->startVx = startVx;
-        pTrail->startVy = startVy;
-        pTrail->startVz = startVz;
-        pTrail->endVx = endVx;
-        pTrail->endVy = endVy;
-        pTrail->endVz = endVz;
+        pTrail->jointIndex = spriteIndex;
+        pTrail->is3D = project3D;
+        pTrail->pQuadPool = pPool;
+        pTrail->start.vx = startVx;
+        pTrail->start.vy = startVy;
+        pTrail->start.vz = startVz;
+        pTrail->end.vx = endVx;
+        pTrail->end.vy = endVy;
+        pTrail->end.vz = endVz;
         pTrail->slot = 0;
         if (numFrames < BATTLE_TWEEN_STEP_MAX) {
             pTrail->numFrames = numFrames;

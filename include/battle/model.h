@@ -8,12 +8,18 @@
 
 // The 3D actors: skeletons, meshes, textures, trails, camera tweens (misc21-25).
 // Declarations two or more units agree on; a unit whose own declaration differs keeps it.
+// The battle overlay carries its own build of lib_gear, so the records only the renderer keeps
+// (trail quads, cloths, lights, meshes, texture animations) are that library's types.
 
 extern s32 BattleComputeJointMatrices(BattleSprite* pSprites, s32 scale);
 extern s32 BattleComputeScaledJointMatrices(BattleSprite* pSprites, s32 scale);
 extern void BattleDrawActor(BattleActor* pActor, MATRIX* pViewMatrix, MATRIX* pLightMatrix, s32 flags,
                             s32 texParam, u_long* pOt, s32 quadIndex);
 
+extern s32 BattleAllocTrailQuad(LibGearTrailPool *pPool, s16 semiTrans);
+extern LibGearTrailPool *BattleInitializeTrailPool(LibGearTrailPool *pPool, s32 count);
+extern void BattleFreeTrailPool(LibGearTrailPool *pPool);
+extern void BattleRenderTrailQuads(LibGearTrailPool *pPool, MATRIX *pMatrix, s32 step, u_long *pOt, s32 packet);
 extern s16 BattleInterpolateSine(s16 angle, s16 divisor, s16 base);
 extern s16 BattleInterpolateRise(s16 angle, s16 divisor, s16 base);
 extern s16 BattleInterpolateFall(s16 angle, s16 divisor, s16 base);
@@ -65,7 +71,7 @@ extern u8 g_BattleCameraTweenSnap;
 extern u16 g_BattleCameraTweenHeight;
 extern u16 g_BattleCameraTweenLookAtHeight;
 extern s32 g_BattlePrimCount;
-extern u8 g_BattleTrailQuadPool[];
+extern LibGearTrailPool g_BattleTrailQuadPool;
 extern u8 g_BattleBlockPool[];
 extern u8 g_BattleActorShadowsEnabled;
 extern u8 g_BattleCameraTweensActive;
