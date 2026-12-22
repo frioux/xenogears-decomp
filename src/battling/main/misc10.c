@@ -382,11 +382,11 @@ typedef struct {
 } Misc10TexRect; // Size: 0x8
 
 typedef struct {
-    /* 0x00 */ u8 unk00[0x04];
+    /* 0x00 */ u8 mode[0x04];
     /* 0x04 */ Misc10Point* crect;
-    /* 0x08 */ u8 unk08[0x04];
+    /* 0x08 */ u8 caddr[0x04];
     /* 0x0C */ Misc10TexRect* prect;
-} Misc10TagSrc; // Size: 0x10
+} Misc10TimRects; // Size: 0x10
 
 // The archive header ResolveArchiveEntryPointers relocates before func_80082C4C
 // and the rest read it: the message strings and the action-row table are the only
@@ -516,7 +516,7 @@ extern void BattleSetScreenTileGrey(void);
 extern void BattleClearAndQueueActorPrims(void* pScene);
 extern char BattleResetForNextRound(void);
 extern void BattleEffectUploadClut(u8* pColor0, u8* pColor1);
-extern void func_80084C88(Misc10Actor* pActor, Misc10Block* pData, s32 arg2);
+extern void func_80084C88(Misc10Actor* pActor, Misc10Block* pData, s32 side);
 
 extern void BattleSetTpageAndClut(s16 x, s16 y, s16 clutX, s16 clutY);
 extern void BattleClearTpageAndClut(void);
@@ -567,21 +567,21 @@ void BattleUpdateEffectTimer(void) {
 
 void BattleActorCreateRotatedPart(Misc10Actor* pActor) {
     void* pPartList;
-    Misc10Draw* pDraw;
-    u8* pBuf;
+    Misc10Draw* pObject;
+    u8* pModelPart;
 
     pPartList = pActor->pModelLink->pModel->pPartData->pPartList;
-    pDraw = BattleCreateObject();
-    pBuf = BattleCreateModelPart();
-    BattleSetNodeModelPart(pDraw, pBuf);
-    BattleAttachModelPart(pBuf, g_BattleRotatedPartModel);
-    BattleAppendListEntry(pPartList, pDraw);
-    pDraw->rotY = BATTLE_ANGLE_THREE_QUARTER_TURN;
-    pDraw->rotX = 0;
-    pDraw->rotZ = BATTLE_ANGLE_QUARTER_TURN;
+    pObject = BattleCreateObject();
+    pModelPart = BattleCreateModelPart();
+    BattleSetNodeModelPart(pObject, pModelPart);
+    BattleAttachModelPart(pModelPart, g_BattleRotatedPartModel);
+    BattleAppendListEntry(pPartList, pObject);
+    pObject->rotY = BATTLE_ANGLE_THREE_QUARTER_TURN;
+    pObject->rotX = 0;
+    pObject->rotZ = BATTLE_ANGLE_QUARTER_TURN;
 }
 
-void func_80084C88(Misc10Actor* pActor, Misc10Block* pData, s32 arg2) {
+void func_80084C88(Misc10Actor* pActor, Misc10Block* pData, s32 side) {
     RECT rect;
     Misc10SpriteHeader* pHeader;
     Misc10ActionSlot* pActions;
@@ -593,8 +593,8 @@ void func_80084C88(Misc10Actor* pActor, Misc10Block* pData, s32 arg2) {
     s32 i;
     u8* pDst;
 
-    ((ActorFlagBits*)&pActor->flags)->side = arg2;
-    if (arg2 != 0) {
+    ((ActorFlagBits*)&pActor->flags)->side = side;
+    if (side != 0) {
         BattleSetTpageAndClut(0x380, 0, 0, 0x1FE);
         pActor->pTarget = (u8*)&g_BattleActor1;
     } else {
@@ -655,15 +655,15 @@ void func_80084C88(Misc10Actor* pActor, Misc10Block* pData, s32 arg2) {
         }
     }
     rect.x = 0;
-    rect.y = arg2 + 0x1F6;
+    rect.y = side + 0x1F6;
     rect.w = 0x100;
     rect.h = 1;
     LoadImage(&rect, (u_long*)pData->pImage);
-    rect.x = arg2 * 0x10 + 0x380;
+    rect.x = side * 0x10 + 0x380;
     rect.y = 0x100;
     rect.w = 0xB;
     rect.h = 0x16;
-    if (arg2 != 0) {
+    if (side != 0) {
         LoadImage(&rect, (u_long*)(pData->pImage + 0x200));
     } else {
         pSrc = pData->pImage + 0x200;
@@ -679,7 +679,7 @@ void func_80084C88(Misc10Actor* pActor, Misc10Block* pData, s32 arg2) {
         HeapDelayedFree(pBuf, 1);
     }
     rect.x = 0x3A0;
-    rect.y = arg2 * 8 + 0x100;
+    rect.y = side * 8 + 0x100;
     rect.w = 0x10;
     rect.h = 8;
     LoadImage(&rect, (u_long*)(pData->pImage + 0x3E4));
@@ -713,26 +713,26 @@ void BattleSetBothSidesUser(void) {
     g_BattleControlFlags = flags | BATTLE_CONTROL_FLAG_USER;
 }
 
-void BattleLoadSlotEntry(s32 index, s32 value) {
-    if (index != 0) {
-        g_BattleSlot1EntryId = value;
+void BattleLoadSlotEntry(s32 slot, s32 entryId) {
+    if (slot != 0) {
+        g_BattleSlot1EntryId = entryId;
     } else {
-        g_BattleSlot0EntryId = value;
+        g_BattleSlot0EntryId = entryId;
     }
-    if (g_BattleSlotEntryBuffers[index] != NULL) {
-        HeapFree(g_BattleSlotEntryBuffers[index]);
-        g_BattleSlotEntryBuffers[index] = NULL;
+    if (g_BattleSlotEntryBuffers[slot] != NULL) {
+        HeapFree(g_BattleSlotEntryBuffers[slot]);
+        g_BattleSlotEntryBuffers[slot] = NULL;
     }
     ArchiveSetIndex(ARCHIVE_DIR_BATTLE_ENTRIES, 1);
-    g_BattleSlotEntryBuffers[index] = BattleLoadArchiveEntry(value + 2);
+    g_BattleSlotEntryBuffers[slot] = BattleLoadArchiveEntry(entryId + 2);
     ArchiveSetIndex(ARCHIVE_DIR_BATTLE_ENTRIES, 0);
 }
 
-void BattleFreeSlotEntry(s32 index) {
+void BattleFreeSlotEntry(s32 slot) {
     ArchiveCdDataSync(0);
-    if (g_BattleSlotEntryBuffers[index] != NULL) {
-        HeapFree(g_BattleSlotEntryBuffers[index]);
-        g_BattleSlotEntryBuffers[index] = NULL;
+    if (g_BattleSlotEntryBuffers[slot] != NULL) {
+        HeapFree(g_BattleSlotEntryBuffers[slot]);
+        g_BattleSlotEntryBuffers[slot] = NULL;
     }
 }
 
@@ -775,7 +775,7 @@ s32 func_800852C4(void) {
     u8* pAudioBlock;
     s32 state;
     s32 idleTimer;
-    s32 idleCount;
+    s32 holdFrames;
     u8 count;
 
     g_BattleDebugFlags = 0;
@@ -923,12 +923,12 @@ runLoop:
             idleTimer = BATTLE_IDLE_TIMEOUT;
         }
         if ((g_C1ButtonState & 1) != 0 && BattleIsDefaultTextList() != 0) {
-            idleCount++;
-            if (idleCount == BATTLE_IDLE_HOLD_COUNT) {
+            holdFrames++;
+            if (holdFrames == BATTLE_IDLE_HOLD_COUNT) {
                 idleTimer = 0;
             }
         } else {
-            idleCount = 0;
+            holdFrames = 0;
         }
         if (idleTimer != 0) {
             idleTimer--;
@@ -1114,16 +1114,16 @@ void BattleCopyVertexOffsetFlip(u16* pSrc, u16* pDst) {
     pDst[0] += 0x4F;
 }
 
-void BattleSetVertexXForFlipped(s32 flag, s16* pDst, s32 value) {
-    if (flag != 0) {
+void BattleSetVertexXForFlipped(s32 isFlipped, s16* pDst, s32 value) {
+    if (isFlipped != 0) {
         *pDst = 0xDA - value;
     } else {
         *pDst = 0x67 + value;
     }
 }
 
-void BattleSetVertexYForFlipped(s32 flag, s16* pDst, s32 value) {
-    if (flag != 0) {
+void BattleSetVertexYForFlipped(s32 isFlipped, s16* pDst, s32 value) {
+    if (isFlipped != 0) {
         *pDst = 0x20 - value;
     } else {
         *pDst = 0x6 + value;
@@ -1344,71 +1344,71 @@ void func_80085EC8(Misc10GaugeEnv* pEnv) {
 
 
 
-void FieldSoundResetActorEffects(Misc10TagSrc* p, s32 x, s32 y, POLY_FT4* pPoly, s32 mode) {
-    s32 scale;
+void FieldSoundResetActorEffects(Misc10TimRects* pTim, s32 x, s32 y, POLY_FT4* pPoly, s32 texDepth) {
+    s32 texelsPerWord;
     s32 right;
 
-    switch (mode) {
+    switch (texDepth) {
     case BATTLE_TEX_DEPTH_4BIT:
-        scale = 4;
+        texelsPerWord = 4;
         break;
     case BATTLE_TEX_DEPTH_8BIT:
-        scale = 2;
+        texelsPerWord = 2;
         break;
     case BATTLE_TEX_DEPTH_16BIT:
-        scale = 1;
+        texelsPerWord = 1;
         break;
     }
 
     setlen(pPoly, 9);
     pPoly->code = 0x2D;
-    pPoly->clut = GetClut(p->crect->x, p->crect->y);
-    pPoly->tpage = GetTPage(mode, 0, p->prect->x, p->prect->y);
+    pPoly->clut = GetClut(pTim->crect->x, pTim->crect->y);
+    pPoly->tpage = GetTPage(texDepth, 0, pTim->prect->x, pTim->prect->y);
     pPoly->x0 = pPoly->x2 = x;
-    right = x + p->prect->w * scale;
-    if (scale == 2) {
+    right = x + pTim->prect->w * texelsPerWord;
+    if (texelsPerWord == 2) {
         pPoly->x3 = right + 1;
     } else {
         pPoly->x3 = right;
     }
     pPoly->y0 = pPoly->y1 = y;
     pPoly->x1 = pPoly->x3 = pPoly->x3;
-    pPoly->y2 = pPoly->y3 = y + p->prect->h;
-    pPoly->u0 = pPoly->u2 = p->prect->x * scale;
-    pPoly->u1 = pPoly->u3 = (p->prect->x + p->prect->w) * scale;
-    pPoly->v0 = pPoly->v1 = p->prect->y;
-    pPoly->v2 = pPoly->v3 = p->prect->y + p->prect->h;
+    pPoly->y2 = pPoly->y3 = y + pTim->prect->h;
+    pPoly->u0 = pPoly->u2 = pTim->prect->x * texelsPerWord;
+    pPoly->u1 = pPoly->u3 = (pTim->prect->x + pTim->prect->w) * texelsPerWord;
+    pPoly->v0 = pPoly->v1 = pTim->prect->y;
+    pPoly->v2 = pPoly->v3 = pTim->prect->y + pTim->prect->h;
     pPoly[1] = pPoly[0];
 }
 
 
-void BattleBuildFlippedTexturedQuad(Misc10TagSrc* p, s32 x, s32 y, POLY_FT4* pPoly, s32 mode) {
-    s32 scale;
+void BattleBuildFlippedTexturedQuad(Misc10TimRects* pTim, s32 x, s32 y, POLY_FT4* pPoly, s32 texDepth) {
+    s32 texelsPerWord;
 
-    switch (mode) {
+    switch (texDepth) {
     case BATTLE_TEX_DEPTH_4BIT:
-        scale = 4;
+        texelsPerWord = 4;
         break;
     case BATTLE_TEX_DEPTH_8BIT:
-        scale = 2;
+        texelsPerWord = 2;
         break;
     case BATTLE_TEX_DEPTH_16BIT:
-        scale = 1;
+        texelsPerWord = 1;
         break;
     }
 
     setlen(pPoly, 9);
     pPoly->code = 0x2D;
-    pPoly->clut = GetClut(p->crect->x, p->crect->y);
-    pPoly->tpage = GetTPage(mode, 0, p->prect->x, p->prect->y);
-    pPoly->x0 = pPoly->x2 = x + p->prect->w * scale;
+    pPoly->clut = GetClut(pTim->crect->x, pTim->crect->y);
+    pPoly->tpage = GetTPage(texDepth, 0, pTim->prect->x, pTim->prect->y);
+    pPoly->x0 = pPoly->x2 = x + pTim->prect->w * texelsPerWord;
     pPoly->x1 = pPoly->x3 = x;
-    pPoly->u0 = pPoly->u2 = p->prect->x * scale - 1;
-    pPoly->u1 = pPoly->u3 = (p->prect->x + p->prect->w) * scale - 1;
+    pPoly->u0 = pPoly->u2 = pTim->prect->x * texelsPerWord - 1;
+    pPoly->u1 = pPoly->u3 = (pTim->prect->x + pTim->prect->w) * texelsPerWord - 1;
     pPoly->y0 = pPoly->y1 = y;
-    pPoly->y2 = pPoly->y3 = y + p->prect->h;
-    pPoly->v0 = pPoly->v1 = p->prect->y;
-    pPoly->v2 = pPoly->v3 = p->prect->y + p->prect->h;
+    pPoly->y2 = pPoly->y3 = y + pTim->prect->h;
+    pPoly->v0 = pPoly->v1 = pTim->prect->y;
+    pPoly->v2 = pPoly->v3 = pTim->prect->y + pTim->prect->h;
     pPoly[1] = pPoly[0];
 }
 
@@ -1431,8 +1431,8 @@ void func_800868E0(Misc10TextureArchive* pArchive) {
     pClut[1] = -0x8000;
     LoadImage(tim.crect, tim.caddr);
     LoadImage(tim.prect, tim.paddr);
-    FieldSoundResetActorEffects((Misc10TagSrc*)&tim, 6, 7, &D_80095698[0], 0);
-    BattleBuildFlippedTexturedQuad((Misc10TagSrc*)&tim, 0x13A - tim.prect->w * 4, 7, &D_80095698[2], 0);
+    FieldSoundResetActorEffects((Misc10TimRects*)&tim, 6, 7, &D_80095698[0], 0);
+    BattleBuildFlippedTexturedQuad((Misc10TimRects*)&tim, 0x13A - tim.prect->w * 4, 7, &D_80095698[2], 0);
     SetDrawTPage(&D_80095918[0], 0, 1, GetTPage(1, 0, 0x380, 0x100));
     D_80095918[1] = D_80095918[0];
     SetDrawTPage(&D_80095918[2], 0, 1, GetTPage(0, 0, 0x380, 0x100));
@@ -1457,8 +1457,8 @@ void func_800868E0(Misc10TextureArchive* pArchive) {
     OpenTIM(pArchive->unk58[1]);
     ReadTIM(&tim);
     LoadImage(tim.prect, tim.paddr);
-    FieldSoundResetActorEffects((Misc10TagSrc*)&tim, 6, 0x20, &D_80095698[12], 0);
-    BattleBuildFlippedTexturedQuad((Misc10TagSrc*)&tim, 0x13A - tim.prect->w * 4, 0x20, &D_80095698[14], 0);
+    FieldSoundResetActorEffects((Misc10TimRects*)&tim, 6, 0x20, &D_80095698[12], 0);
+    BattleBuildFlippedTexturedQuad((Misc10TimRects*)&tim, 0x13A - tim.prect->w * 4, 0x20, &D_80095698[14], 0);
     pPoly = &D_80095698[8];
     setlen(&D_80095698[12], 9);
     Misc10SetRGBC(&D_80095698[12], 0x80, 0, 0, 0x2C);
@@ -1506,46 +1506,46 @@ void BattleAddSharedPrim(void) {
     AddPrim(g_BattleRootOrderingTable, &g_BattleSharedPrimBuffer[g_BattleDrawBufferIndex]);
 }
 
-void BattleQueueGaugeBarPrims(u8* pOt, POLY_F4* pBase, s32 value, s32 flag) {
+void BattleQueueGaugeBarPrims(u8* pOt, POLY_F4* pBase, s32 value, s32 isFlipped) {
     s16* pTaper;
     s32 edge;
 
     if (value >= BATTLE_GAUGE_BAR_SEGMENT1_END) {
-        BattleSetVertexXForFlipped(flag, &pBase[0].x1, BATTLE_GAUGE_BAR_SEGMENT1_END);
-        BattleSetVertexXForFlipped(flag, &pBase[0].x3, BATTLE_GAUGE_BAR_SEGMENT1_END - BATTLE_GAUGE_BAR_SEGMENT1_TAPER);
+        BattleSetVertexXForFlipped(isFlipped, &pBase[0].x1, BATTLE_GAUGE_BAR_SEGMENT1_END);
+        BattleSetVertexXForFlipped(isFlipped, &pBase[0].x3, BATTLE_GAUGE_BAR_SEGMENT1_END - BATTLE_GAUGE_BAR_SEGMENT1_TAPER);
         AddPrim(pOt, pBase);
     } else {
-        BattleSetVertexXForFlipped(flag, &pBase[0].x1, value);
-        BattleSetVertexXForFlipped(flag, &pBase[0].x3, value - BATTLE_GAUGE_BAR_SEGMENT1_TAPER);
+        BattleSetVertexXForFlipped(isFlipped, &pBase[0].x1, value);
+        BattleSetVertexXForFlipped(isFlipped, &pBase[0].x3, value - BATTLE_GAUGE_BAR_SEGMENT1_TAPER);
         AddPrim(pOt, pBase);
         return;
     }
     if (value >= BATTLE_GAUGE_BAR_SEGMENT2_END) {
-        BattleSetVertexXForFlipped(flag, &pBase[1].x1, BATTLE_GAUGE_BAR_SEGMENT2_END);
-        BattleSetVertexXForFlipped(flag, &pBase[1].x3, 0x40);
-        BattleSetVertexYForFlipped(flag, &pBase[1].y3, 0x10);
+        BattleSetVertexXForFlipped(isFlipped, &pBase[1].x1, BATTLE_GAUGE_BAR_SEGMENT2_END);
+        BattleSetVertexXForFlipped(isFlipped, &pBase[1].x3, 0x40);
+        BattleSetVertexYForFlipped(isFlipped, &pBase[1].y3, 0x10);
         AddPrim(pOt, &pBase[1]);
     } else {
-        BattleSetVertexXForFlipped(flag, &pBase[1].x1, value);
+        BattleSetVertexXForFlipped(isFlipped, &pBase[1].x1, value);
         pTaper = &pBase[1].x3;
         edge = value - BATTLE_GAUGE_BAR_SEGMENT1_TAPER;
-        BattleSetVertexXForFlipped(flag, pTaper, edge - (value - BATTLE_GAUGE_BAR_SEGMENT1_END) / 4);
-        BattleSetVertexYForFlipped(flag, &pBase[1].y3, (value - BATTLE_GAUGE_BAR_SEGMENT1_END) / 2 + 8);
+        BattleSetVertexXForFlipped(isFlipped, pTaper, edge - (value - BATTLE_GAUGE_BAR_SEGMENT1_END) / 4);
+        BattleSetVertexYForFlipped(isFlipped, &pBase[1].y3, (value - BATTLE_GAUGE_BAR_SEGMENT1_END) / 2 + 8);
         AddPrim(pOt, &pBase[1]);
         return;
     }
-    BattleSetVertexXForFlipped(flag, &pBase[2].x1, value);
-    BattleSetVertexXForFlipped(flag, &pBase[2].x3, value - BATTLE_GAUGE_BAR_SEGMENT3_TAPER);
+    BattleSetVertexXForFlipped(isFlipped, &pBase[2].x1, value);
+    BattleSetVertexXForFlipped(isFlipped, &pBase[2].x3, value - BATTLE_GAUGE_BAR_SEGMENT3_TAPER);
     AddPrim(pOt, &pBase[2]);
 }
 
-s32 BattleSetGaugeBarPrimColor(s32 arg0, POLY_F4* pPrim) {
+s32 BattleSetGaugeBarPrimColor(s32 actor, POLY_F4* pPrim) {
     u32 color;
 
-    if (BattleCheckActorBelowBreakThreshold(arg0, 0) != 0) {
+    if (BattleCheckActorBelowBreakThreshold(actor, 0) != 0) {
         return 0;
     }
-    if (BattleCheckActorBelowBreakThreshold(arg0, 1) != 0) {
+    if (BattleCheckActorBelowBreakThreshold(actor, 1) != 0) {
         color = BATTLE_GAUGE_METER_COLOR_WHITE;
         setlen(pPrim, 5);
     } else {

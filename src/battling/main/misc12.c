@@ -407,24 +407,24 @@ extern void BattleCaptureTimerCount(void);
 void func_80088E90(void) {
     DISPENV disp;
     void* pWork;
-    s32 drawFlags;
+    s32 frameNumber;
     u32 startTick;
     u32 prevTick;
     u32 frameRate;
-    s32 frameCount;
+    s32 cpuTime;
     u8 drawIndex;
 
     BattleInitGraphics();
     pWork = BattleCreateWorkBlock(func_80088BFC[D_80050618], 0, 0x801FE000, 0x400);
     startTick = g_SpuChannelMask; // never used: prevTick is uninitialised on the first pass
 loop:
-    drawFlags = g_BattleDrawFlags;
+    frameNumber = g_BattleDrawFlags;
     g_BattleFramePolyCount = 0;
     g_BattleEmittedPacketCount = 0;
-    drawIndex = (drawFlags + 1) & 1;
+    drawIndex = (frameNumber + 1) & 1;
     g_BattleDrawBufferIndex = drawIndex;
-    g_BattleDisplaySlot = &g_BattleDrawBuffers[drawFlags & 1];
-    g_BattleDrawFlags = drawFlags + 1;
+    g_BattleDisplaySlot = &g_BattleDrawBuffers[frameNumber & 1];
+    g_BattleDrawFlags = frameNumber + 1;
     g_BattleDrawSlot = &g_BattleDrawBuffers[drawIndex];
     g_BattleRootOrderingTable = &g_BattleDrawSlot->ot;
     disp = g_BattleDrawSlot->dispEnv;
@@ -440,7 +440,7 @@ loop:
     if (g_BattleControlFlags & 1) {
         AddPrim(g_BattleRootOrderingTable, &g_BattleDrawSlot->tile);
     }
-    frameCount = Vsync(1);
+    cpuTime = Vsync(1);
     frameRate = 60 / (g_SpuChannelMask - prevTick);
     prevTick = g_SpuChannelMask;
     if (g_BattleDebugFlags & 8) {
@@ -450,7 +450,7 @@ loop:
         FontPrintf(D_800706AC, g_BattleEmittedPacketCount, g_BattleFramePolyCount);
     }
     if (g_BattleDebugFlags & 2) {
-        FontPrintf(D_800706C0, frameCount, D_800927F0);
+        FontPrintf(D_800706C0, cpuTime, D_800927F0);
     }
     if (g_BattleDebugFlags & 4) {
         FontPrintf(D_800706D4, frameRate);

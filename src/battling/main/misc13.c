@@ -109,7 +109,7 @@ typedef struct {
     /* 0x0E */ s16 g;
     /* 0x10 */ s16 b;
     /* 0x12 */ u16 pad12;
-} Misc13Light; // Size: 0x14
+} BattleLight; // Size: 0x14
 
 extern void HeapSetCurrentContentType(u_short contentTag);
 extern void ModelPartFreeLightData(ModelPart* pModelPart);
@@ -275,11 +275,11 @@ void BattleAttachModelPart(Misc13ModelPart* pPart, ModelPart* pModelPart) {
     func_800732AC(pPart->pCurrentPacket, pPart->pPacketBuffer, pPart->pModelPart->unk20[1].modelPacketSize);
     pPart->flags |= 0x2;
 }
-Misc13Light* BattleCreateLight(void) {
-    Misc13Light* pLight;
+BattleLight* BattleCreateLight(void) {
+    BattleLight* pLight;
 
     HeapSetCurrentContentType(0xB);
-    pLight = HeapAlloc(sizeof(Misc13Light), 0);
+    pLight = HeapAlloc(sizeof(BattleLight), 0);
     pLight->dirZ = 0x10;
     pLight->dirY = 0x10;
     pLight->dirX = 0x10;
@@ -329,17 +329,17 @@ void BattleFreeNodeDelayed(Misc13Node* pNode) {
     HeapFree(pNode);
 }
 
-Misc13Group* BattleCreateLightGroup(Misc13Node* pParent) {
+Misc13Group* BattleCreateLightGroup(Misc13Node* pDisplayWork) {
     Misc13Group* pGroup;
     Misc13Node* pNode0;
     Misc13Node* pNode1;
     Misc13Node* pNode2;
     Misc13Node* pNode3;
-    Misc13Light* pLight;
-    Misc13Light* pLightB;
-    Misc13Node* pA;
-    Misc13Node* pB;
-    Misc13Node* pC;
+    BattleLight* pLight1;
+    BattleLight* pLight2;
+    Misc13Node* pLightNode1;
+    Misc13Node* pLightNode2;
+    Misc13Node* pLightNode3;
 
     HeapSetCurrentContentType(9);
     pGroup = HeapAlloc(sizeof(Misc13Group), 0);
@@ -359,28 +359,28 @@ Misc13Group* BattleCreateLightGroup(Misc13Node* pParent) {
     BattleSetNodeLight(pGroup->pNode1, BattleCreateLight());
     BattleSetNodeLight(pGroup->pNode2, BattleCreateLight());
     BattleSetNodeLight(pGroup->pNode3, BattleCreateLight());
-    pA = pGroup->pNode1;
-    pB = pGroup->pNode2;
-    pC = pGroup->pNode3;
-    pC->positionY = -2;
-    pB->positionY = -2;
-    pA->positionY = -2;
+    pLightNode1 = pGroup->pNode1;
+    pLightNode2 = pGroup->pNode2;
+    pLightNode3 = pGroup->pNode3;
+    pLightNode3->positionY = -2;
+    pLightNode2->positionY = -2;
+    pLightNode1->positionY = -2;
     pGroup->pNode1->positionX = 0;
     pGroup->pNode1->positionZ = 1;
     pGroup->pNode2->positionX = -1;
     pGroup->pNode2->positionZ = -1;
     pGroup->pNode3->positionX = 1;
     pGroup->pNode3->positionZ = -1;
-    pLight = (Misc13Light*)pGroup->pNode1->pData;
-    pLight->b = 0x800;
-    pLight->g = 0x800;
-    pLight->r = 0x800;
-    pLightB = (Misc13Light*)pGroup->pNode2->pData;
-    pLightB->b = 0;
-    pLightB->g = 0;
-    pLightB->r = 0;
-    *(Misc13Light*)pGroup->pNode3->pData = *(Misc13Light*)pGroup->pNode2->pData;
-    pGroup->pParent = pParent;
+    pLight1 = (BattleLight*)pGroup->pNode1->pData;
+    pLight1->b = 0x800;
+    pLight1->g = 0x800;
+    pLight1->r = 0x800;
+    pLight2 = (BattleLight*)pGroup->pNode2->pData;
+    pLight2->b = 0;
+    pLight2->g = 0;
+    pLight2->r = 0;
+    *(BattleLight*)pGroup->pNode3->pData = *(BattleLight*)pGroup->pNode2->pData;
+    pGroup->pParent = pDisplayWork;
     pGroup->b = 0;
     pGroup->g = 0;
     pGroup->r = 0;

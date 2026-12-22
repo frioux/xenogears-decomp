@@ -58,7 +58,7 @@ typedef struct {
     /* 0x00 */ u8 pad00[0x2C];
     // Tested for zero to pick the scratch slot in BattleResetScratchState.
     /* 0x2C */ s16 flags;
-} UnkA884; // Size: unknown
+} BattleActorScriptView; // Size: unknown
 
 extern s32 g_BattleRoundOverFrames;
 extern s32 g_BattleCameraRigAngleOffset;
@@ -70,8 +70,8 @@ extern s32 g_BattleActorDistance2D;
 extern s32 g_BattleResultSide;
 extern s32 g_BattleCameraTarget;
 extern u8* g_BattleEffect;
-extern UnkA884* D_8009790C;
-extern UnkA884* D_80099028;
+extern BattleActorScriptView* D_8009790C;
+extern BattleActorScriptView* D_80099028;
 extern u8 g_BattleScratchVariantTag;
 extern u8 g_BattleScratchVariantValue;
 extern s32 g_BattleSceneOriginYMirror;
@@ -458,9 +458,9 @@ s32 BattlePushActorsApart(Actor* p, Actor* q) {
     s32 dist;
     s32 dist0; // reused: holds the first edge distance, then the push angle
     s32 dist2;
-    s32 lenP;
-    s32 lenQ;
-    s32 lenSum;
+    s32 speedP;
+    s32 speedQ;
+    s32 speedSum;
 
     if (g_BattleActorDistance2D > BATTLE_ACTOR_SEPARATION_RANGE_MAX) {
         return;
@@ -503,20 +503,20 @@ s32 BattlePushActorsApart(Actor* p, Actor* q) {
                 dist = radiusSum - dist;
             }
             dist0 = ratan2(p->prevPosition.x - q->prevPosition.x, p->prevPosition.z - q->prevPosition.z);
-            lenP = BattleVectorLength2D(&p->vx);
-            lenQ = BattleVectorLength2D(&q->vx);
-            lenSum = lenP + lenQ;
-            if (lenSum == 0) {
-                lenQ = 1;
-                lenP = 1;
-                lenSum = 2;
+            speedP = BattleVectorLength2D(&p->vx);
+            speedQ = BattleVectorLength2D(&q->vx);
+            speedSum = speedP + speedQ;
+            if (speedSum == 0) {
+                speedQ = 1;
+                speedP = 1;
+                speedSum = 2;
             }
-            lenP = ((lenP * dist) << 8) / lenSum;
-            lenQ = ((lenQ * dist) << 8) / lenSum;
-            p->x += (rcos(dist0) * lenQ) >> 20;
-            p->z += (rsin(dist0) * lenQ) >> 20;
-            q->x -= (rcos(dist0) * lenP) >> 20;
-            q->z -= (rsin(dist0) * lenP) >> 20;
+            speedP = ((speedP * dist) << 8) / speedSum;
+            speedQ = ((speedQ * dist) << 8) / speedSum;
+            p->x += (rcos(dist0) * speedQ) >> 20;
+            p->z += (rsin(dist0) * speedQ) >> 20;
+            q->x -= (rcos(dist0) * speedP) >> 20;
+            q->z -= (rsin(dist0) * speedP) >> 20;
         }
     }
 }
@@ -586,8 +586,8 @@ void func_80078F00(Actor* p) {
     ActorPart* pPart;
     ActorPartRot* pRot;
     ActorScript* pScript;
-    u16 face;
-    s16 speed;
+    u16 facing;
+    s16 speedScale;
     s32 i;
 
     pPart = p->pPart;
@@ -602,10 +602,10 @@ void func_80078F00(Actor* p) {
     p->pushVy = 0;
     p->pushVx = 0;
     pRot = pPart->pRotation;
-    face = pScript->facing;
-    pRot->rotation.vz = face;
-    pRot->rotation.vy = face;
-    pRot->rotation.vx = face;
+    facing = pScript->facing;
+    pRot->rotation.vz = facing;
+    pRot->rotation.vy = facing;
+    pRot->rotation.vx = facing;
     p->stepForward = 0x10;
     p->stepBack = 0x10;
     p->unkA8 = 0x60;
@@ -648,7 +648,7 @@ void func_80078F00(Actor* p) {
     ((ActorStateBits*)&p->stateFlags)->mode = 0;
     ((ActorFlagBits*)&p->flags)->unk23 = 0;
     p->stepScale = pScript->stepScale;
-    speed = pScript->speedScale;
+    speedScale = pScript->speedScale;
     p->unk15F6 = 0x100;
     p->unk15F8 = 0;
     p->gaugeLevelsMode1 = 0;
@@ -659,8 +659,8 @@ void func_80078F00(Actor* p) {
     ((ActorFlagBits*)&p->flags)->unk2 = 0;
     ((ActorFlagBits*)&p->flags)->unk1 = 0;
     ((ActorFlagBits*)&p->flags)->unk3 = 0;
-    p->baseSpeedScale = speed;
-    p->speedScale = speed;
+    p->baseSpeedScale = speedScale;
+    p->speedScale = speedScale;
     ((ActorStateBits*)&p->stateFlags)->unk4 = 0;
     p->pActionEntry = D_8009264C;
     D_8009264E = 1;
@@ -684,29 +684,29 @@ void func_80078F00(Actor* p) {
 
 void func_8007920C(Actor* p) {
     ActorScript* pScript = p->pScript;
-    s32 pos[3][4];
-    s32 flag;
+    s32 points[3][4];
+    s32 side;
 
-    BattleTransformEntryVertex(p, pScript->partIndex0, pScript->vertexIndex0, pos[0]);
-    BattleTransformEntryVertex(p, pScript->partIndex1, pScript->vertexIndex1, pos[1]);
-    p->edgeMidPos.x = (pos[0][0] + pos[1][0]) / 2;
-    p->edgeMidPos.y = (pos[0][1] + pos[1][1]) / 2;
-    p->edgeMidPos.z = (pos[0][2] + pos[1][2]) / 2;
+    BattleTransformEntryVertex(p, pScript->partIndex0, pScript->vertexIndex0, points[0]);
+    BattleTransformEntryVertex(p, pScript->partIndex1, pScript->vertexIndex1, points[1]);
+    p->edgeMidPos.x = (points[0][0] + points[1][0]) / 2;
+    p->edgeMidPos.y = (points[0][1] + points[1][1]) / 2;
+    p->edgeMidPos.z = (points[0][2] + points[1][2]) / 2;
 
     if ((p->flags & 0x80000) && (p->flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) != 0x20000000 && !(p->typeFlags & 1)) {
-        BattleEffectAddSlotFromVector(pos[0], 9);
-        BattleEffectAddSlotFromVector(pos[1], 9);
+        BattleEffectAddSlotFromVector(points[0], 9);
+        BattleEffectAddSlotFromVector(points[1], 9);
     }
 
     if (p->timer != 0) {
-        if (pos[0][1] + 0x40 > p->floorY - 0x20) {
-            if (p->prevVertex0Y + 6 < pos[0][1]) {
-                BattleSpawnSpriteEntries(pos[0], 0x20);
+        if (points[0][1] + 0x40 > p->floorY - 0x20) {
+            if (p->prevVertex0Y + 6 < points[0][1]) {
+                BattleSpawnSpriteEntries(points[0], 0x20);
             }
         }
-        if (pos[1][1] + 0x40 > p->floorY - 0x20) {
-            if (p->prevVertex1Y + 6 < pos[1][1]) {
-                BattleSpawnSpriteEntries(pos[1], 0x20);
+        if (points[1][1] + 0x40 > p->floorY - 0x20) {
+            if (p->prevVertex1Y + 6 < points[1][1]) {
+                BattleSpawnSpriteEntries(points[1], 0x20);
             }
         }
         p->timer--;
@@ -721,8 +721,8 @@ void func_8007920C(Actor* p) {
         BattlePlaySoundEffectByIdx(p, 0x3A, &p->edgeMidPos, 2);
     }
 
-    p->prevVertex0Y = pos[0][1];
-    p->prevVertex1Y = pos[1][1];
+    p->prevVertex0Y = points[0][1];
+    p->prevVertex1Y = points[1][1];
     BattleTransformEntryVertex(p, pScript->basePartIndex, pScript->baseVertexIndex, &p->baseVertexPos);
 
     p->baseVertexPos.y -= 0x38;
@@ -732,8 +732,8 @@ void func_8007920C(Actor* p) {
 
     if ((p->flags & 0x8000) && p->actionPhase == 0 && (p->state & 1)) {
         BattleEffectSetColor(&p->effectColor);
-        flag = BATTLE_ACTOR_SIDE(p);
-        func_8007CD44(flag, &p->baseVertexPos, &p->edgeMidPos, flag);
+        side = BATTLE_ACTOR_SIDE(p);
+        func_8007CD44(side, &p->baseVertexPos, &p->edgeMidPos, side);
         if (!(p->flags & 0x10000)) {
             func_8008ED6C(p, 8);
             BattlePlayActorSoundPair(p, 8, &p->edgeMidPos, 2);
@@ -960,15 +960,15 @@ void BattleActorSetUnk15CCFlags(Actor* p) {
 }
 
 void BattleActorLoadUnk15CCFlags(Actor* p) {
-    u32 flag;
+    u32 dustBit;
     u32 signBit = 0x80000000; // a literal here gives `sll 17; srl 31`, retail has `sll 17; slti 0`
     u32 masked;
 
     p->flags = (p->flags & ~4) | ((*(u16*)&p->pState->unkA >> 6) & 4);
     p->flags = (p->flags & 0xFFFF7FFF) | ((p->pState->flags << 2) & 0x8000);
     masked = p->flags & 0xFFF7FFFF;
-    flag = ((p->pState->flags << 17) & signBit) != 0;
-    p->flags = masked | (flag << 19);
+    dustBit = ((p->pState->flags << 17) & signBit) != 0;
+    p->flags = masked | (dustBit << 19);
 }
 
 void BattleResetUnk92640(void) {
@@ -1119,10 +1119,10 @@ skipFacing:
     }
 }
 
-void BattleSaveActorVectors(s32 unk0) {
-    if (unk0 < BATTLE_TRANSITION_COUNTDOWN_MAX) {
-        g_BattleTransitionCountdown = unk0 - 2;
-        g_BattleStateSlotIndex -= unk0;
+void BattleSaveActorVectors(s32 frameCount) {
+    if (frameCount < BATTLE_TRANSITION_COUNTDOWN_MAX) {
+        g_BattleTransitionCountdown = frameCount - 2;
+        g_BattleStateSlotIndex -= frameCount;
     } else {
         g_BattleTransitionCountdown = BATTLE_TRANSITION_COUNTDOWN_MAX;
     }
@@ -1261,7 +1261,7 @@ extern Vec4 g_BattleCameraPosVec __asm__("g_BattleCameraPos");
 // Loads the script's camera offsets and puts the camera at a random angle round the actor.
 void func_8007A768(Actor* p) {
     ActorScript* pScript = p->pScript;
-    s32 r;
+    s32 angle;
     s32 y;
 
     g_BattleCameraRigAngleOffset = pScript->cameraAngleOffset;
@@ -1269,15 +1269,15 @@ void func_8007A768(Actor* p) {
     g_BattleCameraRigYOffset = pScript->cameraYOffset;
     g_BattleCameraRigRadius = pScript->cameraRadius;
     SetGeomScreen(0x200);
-    r = rand();
+    angle = rand();
     y = p->y;
     g_BattleCameraTargetVec.y = y;
     g_BattleCameraTargetVec.x = p->x;
     g_BattleCameraTargetVec.z = p->z;
     y -= 0x400;
     g_BattleCameraPosVec.y = y - g_BattleCameraRigYOffset;
-    g_BattleCameraPosVec.x = g_BattleCameraTargetVec.x + (((rcos(r) << 2) * g_BattleCameraRigRadius) >> 12);
-    g_BattleCameraPosVec.z = g_BattleCameraTargetVec.z + (((rsin(r) << 2) * g_BattleCameraRigRadius) >> 12);
+    g_BattleCameraPosVec.x = g_BattleCameraTargetVec.x + (((rcos(angle) << 2) * g_BattleCameraRigRadius) >> 12);
+    g_BattleCameraPosVec.z = g_BattleCameraTargetVec.z + (((rsin(angle) << 2) * g_BattleCameraRigRadius) >> 12);
 }
 
 
@@ -1285,23 +1285,23 @@ void func_8007A768(Actor* p) {
 
 
 void BattleResetScratchState(void) {
-    UnkA884* p;
-    s32 v;
+    BattleActorScriptView* pWinnerScript;
+    s32 variantValue;
 
     BattleClearSpriteTables();
     BattleEffectClearEntrySlots(g_BattleEffect);
     BattleEffectClearSlots();
     BattleClearTextSpriteEntries();
     BattleInitSoundSlots();
-    p = (g_BattleResultSide != 0) ? D_8009790C : D_80099028;
-    if (p->flags != 0) {
+    pWinnerScript = (g_BattleResultSide != 0) ? D_8009790C : D_80099028;
+    if (pWinnerScript->flags != 0) {
         g_BattleScratchVariantTag = 1;
-        v = 0x10;
+        variantValue = 0x10;
     } else {
         g_BattleScratchVariantTag = 2;
-        v = -1;
+        variantValue = -1;
     }
-    g_BattleScratchVariantValue = v;
+    g_BattleScratchVariantValue = variantValue;
     g_BattleSceneOriginYMirror = 0x100;
     g_BattleSceneOriginY = 0x100;
     D_8009879C = 0x100;
@@ -1609,10 +1609,10 @@ void BattleUpdateCombatantPairTransition(Actor* p1, Actor* p2) {
     BattleEffectUpdateSlots();
 }
 
-void BattleActorInitModelState(Actor* p, u8 unk4C) {
+void BattleActorInitModelState(Actor* p, u8 modelIndex) {
     p->pState = (ActorStateSlot*)((u8*)p + 0x9CC);
     p->animSpeed = 0x10;
-    p->modelIndex = unk4C;
+    p->modelIndex = modelIndex;
     p->animSpeedBonus = 0;
     g_BattleMotionSpeedScale = 0x100;
     func_80074BA4(p);

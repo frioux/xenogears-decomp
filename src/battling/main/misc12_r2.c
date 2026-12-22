@@ -215,23 +215,23 @@ void BattleInitDrawEnvs(s32 w, s32 h) {
     SetDrawOffset(&g_BattleDrawBuffers[1].drawOffset, (u_short*)g_BattleDrawBuffers[1].drawEnv.ofs);
 }
 
-void BattleSetViewport(s32 a0, s32 a1) {
-    SetGeomOffset(a0 / 2, a1 / 2);
-    SetGeomScreen((a0 << 8) / a0);
-    ModelSetScreenSize(a0, a1);
-    BattleSetScaleMatrix(a0, a1);
+void BattleSetViewport(s32 w, s32 h) {
+    SetGeomOffset(w / 2, h / 2);
+    SetGeomScreen((w << 8) / w);
+    ModelSetScreenSize(w, h);
+    BattleSetScaleMatrix(w, h);
 }
 
 void BattleRestoreDrawEnvs(void) {
     BattleInitDrawEnvs(g_BattleScreenWidth, g_BattleScreenHeight);
 }
 
-void BattleSetScreenResolution(s32 a0, s32 a1) {
-    BattleConfigureScreenDisplays(a0, a1);
-    BattleInitDrawEnvs(a0, a1);
+void BattleSetScreenResolution(s32 w, s32 h) {
+    BattleConfigureScreenDisplays(w, h);
+    BattleInitDrawEnvs(w, h);
 }
 
-void BattleInitSpritePrims(BattleSprite* p, s32 x, s32 y, s32 w, s32 h, s32 v) {
+void BattleInitSpritePrims(BattleSprite* p, s32 x, s32 y, s32 w, s32 h, s32 bufferOffsetY) {
     RECT rect;
     u_short ofs[2];
 
@@ -240,12 +240,12 @@ void BattleInitSpritePrims(BattleSprite* p, s32 x, s32 y, s32 w, s32 h, s32 v) {
     rect.w = w;
     rect.h = h;
     SetDrawArea(&p->drawArea0, &rect);
-    rect.y = y + v;
+    rect.y = y + bufferOffsetY;
     SetDrawArea(&p->drawArea1, &rect);
     ofs[0] = x;
     ofs[1] = y;
     SetDrawOffset(&p->drawOffset0, ofs);
-    ofs[1] = y + v;
+    ofs[1] = y + bufferOffsetY;
     SetDrawOffset(&p->drawOffset1, ofs);
     p->tile0.len = 3;
     p->tile0.code = 0x60000000;
@@ -257,13 +257,13 @@ void BattleInitSpritePrims(BattleSprite* p, s32 x, s32 y, s32 w, s32 h, s32 v) {
     p->flags |= 0xC;
 }
 
-void BattleBuildScaledMatrixFromVectors(MATRIX* pMat, SVECTOR* pA, SVECTOR* pB, SVECTOR* pC) {
-    g_BattleMatrixWorkVector.vx = pB->vx - pA->vx;
-    g_BattleMatrixWorkVector.vy = pB->vy - pA->vy;
-    g_BattleMatrixWorkVector.vz = pB->vz - pA->vz;
-    g_BattleMatrixAxisY.vx = pC->vx;
-    g_BattleMatrixAxisY.vy = pC->vy;
-    g_BattleMatrixAxisY.vz = pC->vz;
+void BattleBuildScaledMatrixFromVectors(MATRIX* pMat, SVECTOR* pEye, SVECTOR* pTarget, SVECTOR* pUp) {
+    g_BattleMatrixWorkVector.vx = pTarget->vx - pEye->vx;
+    g_BattleMatrixWorkVector.vy = pTarget->vy - pEye->vy;
+    g_BattleMatrixWorkVector.vz = pTarget->vz - pEye->vz;
+    g_BattleMatrixAxisY.vx = pUp->vx;
+    g_BattleMatrixAxisY.vy = pUp->vy;
+    g_BattleMatrixAxisY.vz = pUp->vz;
     VectorNormal(&g_BattleMatrixWorkVector, &g_BattleMatrixAxisZ);
     OuterProduct12(&g_BattleMatrixAxisY, &g_BattleMatrixAxisZ, &g_BattleMatrixWorkVector);
     VectorNormal(&g_BattleMatrixWorkVector, &g_BattleMatrixAxisX);
@@ -278,73 +278,73 @@ void BattleBuildScaledMatrixFromVectors(MATRIX* pMat, SVECTOR* pA, SVECTOR* pB, 
     pMat->m[2][0] = g_BattleMatrixAxisZ.vx;
     pMat->m[2][1] = g_BattleMatrixAxisZ.vy;
     pMat->m[2][2] = g_BattleMatrixAxisZ.vz;
-    ApplyMatrix(pMat, pA, &g_BattleMatrixWorkVector);
+    ApplyMatrix(pMat, pEye, &g_BattleMatrixWorkVector);
     MulMatrix2(&g_BattleScaleMatrix, pMat);
     pMat->t[0] = -g_BattleMatrixWorkVector.vx;
     pMat->t[1] = -g_BattleMatrixWorkVector.vy;
     pMat->t[2] = -g_BattleMatrixWorkVector.vz;
 }
 /*@BattleSetMatrixFromPoints*/
-void BattleSetMatrixFromPoints(BattleMisc12Owner* pOwner, VECTOR* pFrom, VECTOR* pTo) {
-    SVECTOR scale;
-    SVECTOR offset;
-    SVECTOR zero;
+void BattleSetMatrixFromPoints(BattleMisc12Owner* pOwner, VECTOR* pEye, VECTOR* pTarget) {
+    SVECTOR up;
+    SVECTOR eye;
+    SVECTOR target;
 
-    scale.vy = 0x1000;
-    scale.vz = 0;
-    scale.vx = 0;
-    g_BattleViewOrigin = *pTo;
-    offset.vx = pFrom->vx - pTo->vx;
-    offset.vy = pFrom->vy - pTo->vy;
-    offset.vz = pFrom->vz - pTo->vz;
-    zero.vz = 0;
-    zero.vx = 0;
-    zero.vy = 0;
-    BattleBuildScaledMatrixFromVectors(&pOwner->pData->matrix, &offset, &zero, &scale);
+    up.vy = 0x1000;
+    up.vz = 0;
+    up.vx = 0;
+    g_BattleViewOrigin = *pTarget;
+    eye.vx = pEye->vx - pTarget->vx;
+    eye.vy = pEye->vy - pTarget->vy;
+    eye.vz = pEye->vz - pTarget->vz;
+    target.vz = 0;
+    target.vx = 0;
+    target.vy = 0;
+    BattleBuildScaledMatrixFromVectors(&pOwner->pData->matrix, &eye, &target, &up);
 }
 /*@@*/
 
-BattleMisc12Obj* BattleResetObject(BattleMisc12Obj* p) {
-    p->state = 0;
-    p->pList = 0;
-    p->pHead = 0;
-    p->pNext = 0;
-    p->pUpdate = 0;
-    p->pData = 0;
-    p->position.vz = 0;
-    p->position.vy = 0;
-    p->position.vx = 0;
-    p->rotation.vz = 0;
-    p->rotation.vy = 0;
-    p->rotation.vx = 0;
-    p->sourcePos.vz = 0;
-    p->sourcePos.vy = 0;
-    p->sourcePos.vx = 0;
-    p->matrix = g_BattleBaseMatrix;
-    p->rotMatrix = p->matrix;
-    p->localMatrix = p->rotMatrix;
-    return p;
+BattleMisc12Obj* BattleResetObject(BattleMisc12Obj* pObj) {
+    pObj->state = 0;
+    pObj->pList = 0;
+    pObj->pHead = 0;
+    pObj->pNext = 0;
+    pObj->pUpdate = 0;
+    pObj->pData = 0;
+    pObj->position.vz = 0;
+    pObj->position.vy = 0;
+    pObj->position.vx = 0;
+    pObj->rotation.vz = 0;
+    pObj->rotation.vy = 0;
+    pObj->rotation.vx = 0;
+    pObj->sourcePos.vz = 0;
+    pObj->sourcePos.vy = 0;
+    pObj->sourcePos.vx = 0;
+    pObj->matrix = g_BattleBaseMatrix;
+    pObj->rotMatrix = pObj->matrix;
+    pObj->localMatrix = pObj->rotMatrix;
+    return pObj;
 }
 
 void BattleCreateObject(void) {
-    void* p;
+    void* pObj;
 
     HeapSetCurrentContentType(8);
-    p = HeapAlloc(sizeof(BattleMisc12Obj), 0);
-    BattleResetObject(p);
+    pObj = HeapAlloc(sizeof(BattleMisc12Obj), 0);
+    BattleResetObject(pObj);
 }
 
 void BattleAppendListEntry(BattleListNode* pList, BattleListNode* pNode) {
-    BattleListNode* pTail;
+    BattleListNode* pFirst;
     BattleListNode* pCur;
 
     pNode->pList = pList;
-    pTail = pList->pHead;
-    if (pTail == 0) {
+    pFirst = pList->pHead;
+    if (pFirst == 0) {
         pList->pHead = pNode;
         return;
     }
-    pCur = pTail;
+    pCur = pFirst;
     while (pCur->pNext != 0) {
         pCur = pCur->pNext;
     }

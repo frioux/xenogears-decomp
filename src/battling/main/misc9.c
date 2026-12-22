@@ -42,8 +42,8 @@ extern s32* g_BattleGridCells;
 extern u8 g_BattleDrawBufferIndex;
 
 typedef struct {
-    /* 0x0 */ s32 unk0[4];
-} Unk16; // Size: 0x10
+    /* 0x0 */ s32 words[4];
+} BattleVectorBlock; // Size: 0x10
 
 extern SVECTOR g_BattlePlaneNormal;
 extern VECTOR g_BattleViewOrigin;
@@ -81,14 +81,14 @@ typedef struct {
     /* 0x0C */ s16 r;
     /* 0x0E */ s16 g;
     /* 0x10 */ s16 b;
-} Poly9; // Size: unknown
+} Misc9Light; // Size: unknown
 
 // A model node of a light group (src/battling/main/misc13.c's Misc13Node): the
 // state tag, the light payload BattleSetNodeLight gives the lit nodes and the
 // local matrix the group copies into the renderer.
 typedef struct Misc9Node {
     /* 0x00 */ s32 state;
-    /* 0x04 */ Poly9* pLight;
+    /* 0x04 */ Misc9Light* pLight;
     /* 0x08 */ void (*pUpdate)(void);
     /* 0x0C */ MATRIX localMatrix;
 } Misc9Node; // Size: unknown (the whole node is 0x9C)
@@ -141,8 +141,8 @@ extern u8* g_BattleStageLightRow;
 extern POLY_G4 D_80095580[2];
 
 extern s32 BattleClearOrderingTable();
-extern void func_80030A30(s32 index, Poly9* pPoly);
-extern void func_80083310(s32 arg0);
+extern void func_80030A30(s32 index, Misc9Light* pPoly);
+extern void func_80083310(s32 isSmooth);
 extern void BattleSaveActorVectors(s32);
 extern void BattleRestoreSavedPositions(void);
 extern void BattleInitRenderScene(s16* p);
@@ -187,76 +187,76 @@ extern void BattleQueueGaugePrims(void* pA, void* pB);
 extern void func_80031678(void* pOt, void* pPrim);
 extern MATRIX g_BattleBaseMatrix;
 
-void BattleDrawHexagonOutline(s32 arg0, s32 arg1, s32 arg2) {
-    s32 x0;
-    s32 y0;
+void BattleDrawHexagonOutline(s32 posX, s32 posZ, s32 heading) {
+    s32 startX;
+    s32 startY;
     s32 x;
     s32 y;
-    s32 bx;
-    s32 by;
-    s32 ang;
-    s32 px;
-    s32 py;
+    s32 centerX;
+    s32 centerY;
+    s32 angle;
+    s32 nextX;
+    s32 nextY;
     s32 i;
 
-    bx = arg0;
-    bx >>= 8;
-    by = arg1 >> 8;
-    x = bx + ((rcos(arg2 + 0x280) * 10) >> 12);
-    x0 = x;
-    y = by + ((rsin(arg2 + 0x280) * 10) >> 12);
-    y0 = y;
-    ang = arg2 + 0x580;
+    centerX = posX;
+    centerX >>= 8;
+    centerY = posZ >> 8;
+    x = centerX + ((rcos(heading + 0x280) * 10) >> 12);
+    startX = x;
+    y = centerY + ((rsin(heading + 0x280) * 10) >> 12);
+    startY = y;
+    angle = heading + 0x580;
     for (i = 0; i < BATTLE_HEXAGON_SEGMENT_COUNT; i++) {
-        px = bx + ((rcos(ang) * 24) >> 12);
-        py = by + ((rsin(ang) * 24) >> 12);
-        BattleAccumulateSpanColumns(x, y, px, py);
-        x = px;
-        y = py;
-        ang += 0x100;
+        nextX = centerX + ((rcos(angle) * 24) >> 12);
+        nextY = centerY + ((rsin(angle) * 24) >> 12);
+        BattleAccumulateSpanColumns(x, y, nextX, nextY);
+        x = nextX;
+        y = nextY;
+        angle += 0x100;
     }
-    px = bx + ((rcos(arg2 - 0x280) * 10) >> 12);
-    py = by + ((rsin(arg2 - 0x280) * 10) >> 12);
-    BattleAccumulateSpanColumns(x, y, px, py);
-    BattleAccumulateSpanColumns(x0, y0, px, py);
+    nextX = centerX + ((rcos(heading - 0x280) * 10) >> 12);
+    nextY = centerY + ((rsin(heading - 0x280) * 10) >> 12);
+    BattleAccumulateSpanColumns(x, y, nextX, nextY);
+    BattleAccumulateSpanColumns(startX, startY, nextX, nextY);
 }
 
-void BattleDrawArcOutline(s32 arg0, s32 arg1, s32 arg2) {
-    s32 x0;
-    s32 y0;
+void BattleDrawArcOutline(s32 posX, s32 posZ, s32 heading) {
+    s32 startX;
+    s32 startY;
     s32 x;
     s32 y;
-    s32 bx;
-    s32 by;
-    s32 px;
-    s32 py;
-    s32 ang;
+    s32 centerX;
+    s32 centerY;
+    s32 nextX;
+    s32 nextY;
+    s32 angle;
     s32 i;
 
-    bx = arg0 >> 8;
-    by = arg1 >> 8;
-    x = bx + ((rcos(arg2 + 0x100) << 4) >> 12);
-    x0 = x;
-    y = by + ((rsin(arg2 + 0x100) << 4) >> 12);
-    y0 = y;
-    ang = arg2 + 0x78A;
+    centerX = posX >> 8;
+    centerY = posZ >> 8;
+    x = centerX + ((rcos(heading + 0x100) << 4) >> 12);
+    startX = x;
+    y = centerY + ((rsin(heading + 0x100) << 4) >> 12);
+    startY = y;
+    angle = heading + 0x78A;
     for (i = 0; i < BATTLE_ARC_SEGMENT_COUNT; i++) {
-        px = bx + ((rcos(ang) << 5) >> 12);
-        py = by + ((rsin(ang) << 5) >> 12);
-        BattleAccumulateSpanColumns(x, y, px, py);
-        x = px;
-        y = py;
-        ang += 0x75;
+        nextX = centerX + ((rcos(angle) << 5) >> 12);
+        nextY = centerY + ((rsin(angle) << 5) >> 12);
+        BattleAccumulateSpanColumns(x, y, nextX, nextY);
+        x = nextX;
+        y = nextY;
+        angle += 0x75;
     }
-    px = bx + ((rcos(arg2 - 0x100) << 4) >> 12);
-    bx = rsin(arg2 - 0x100);
-    py = by + ((bx << 4) >> 12);
-    BattleAccumulateSpanColumns(x, y, px, py);
-    BattleAccumulateSpanColumns(x0, y0, px, py);
+    nextX = centerX + ((rcos(heading - 0x100) << 4) >> 12);
+    centerX = rsin(heading - 0x100);
+    nextY = centerY + ((centerX << 4) >> 12);
+    BattleAccumulateSpanColumns(x, y, nextX, nextY);
+    BattleAccumulateSpanColumns(startX, startY, nextX, nextY);
 }
 
-void BattleCopyPlaneNormal(SVECTOR* p) {
-    *p = g_BattlePlaneNormal;
+void BattleCopyPlaneNormal(SVECTOR* pNormal) {
+    *pNormal = g_BattlePlaneNormal;
 }
 
 extern void MathTriangleNormal(SVECTOR* pVertex1, SVECTOR* pVertex2, SVECTOR* pVertex3, SVECTOR* pNormal);
@@ -290,32 +290,32 @@ s32 BattleGetFloorHeightAtPosition(VECTOR* pPos, s32 fixHeights) {
     SVECTOR padBottom[1];
     VECTOR* pRef;
     BattleGridVertex* pCell;
-    s32 mx;
-    s32 mz;
+    s32 originX;
+    s32 originZ;
     s32 x;
     s32 z;
     s32 side;
 
     x = pPos->vx;
     z = pPos->vz;
-    mx = x & 0xFFFFFF00;
-    mz = z & 0xFFFFFF00;
+    originX = x & 0xFFFFFF00;
+    originZ = z & 0xFFFFFF00;
     x = x >> 8;
     z = z >> 8;
     pCell = (BattleGridVertex*)((u32)((z << 7) + x) * 4 + (u32)g_BattleGridCells);
 
-    v0.vx = mx;
+    v0.vx = originX;
     v0.vy = pCell[0].height;
-    v0.vz = mz;
-    v1.vx = mx + BATTLE_GRID_SPACING;
+    v0.vz = originZ;
+    v1.vx = originX + BATTLE_GRID_SPACING;
     v1.vy = pCell[0x81].height;
-    v1.vz = mz + BATTLE_GRID_SPACING;
-    v2.vx = mx + BATTLE_GRID_SPACING;
+    v1.vz = originZ + BATTLE_GRID_SPACING;
+    v2.vx = originX + BATTLE_GRID_SPACING;
     v2.vy = pCell[1].height;
-    v2.vz = mz;
-    v3.vx = mx;
+    v2.vz = originZ;
+    v3.vx = originX;
     v3.vy = pCell[0x80].height;
-    v3.vz = mz + BATTLE_GRID_SPACING;
+    v3.vz = originZ + BATTLE_GRID_SPACING;
 
     if (fixHeights) {
         switch (g_BattleGridCells[(z << 7) + x] & BATTLE_GRID_STATE_MASK) {
@@ -383,70 +383,70 @@ typedef struct {
     /* 0x6 */ u16 unk6;
 } BattleGridPosition; // Size: 0x8
 
-s16 BattleGetGridValueAtPosition(BattleGridPosition* p) {
+s16 BattleGetGridValueAtPosition(BattleGridPosition* pPos) {
     s32 tmp[12]; // unused: an aggregate local is what gives the original's 0x30 frame
-    s32 a;
-    s32 b;
+    s32 shiftedX;
+    s32 shiftedZ;
     s32 col;
     s32 row;
 
-    a = p->vx << 16;
-    b = p->vz << 16;
-    col = a >> 24;
-    row = (b >> 24) << 7;
+    shiftedX = pPos->vx << 16;
+    shiftedZ = pPos->vz << 16;
+    col = shiftedX >> 24;
+    row = (shiftedZ >> 24) << 7;
 
     return *(s16*)&g_BattleGridCells[row + col];
 }
 
-u32 BattleGetGridCellAtPosition(s32* p) {
-    s32 a;
-    s32 b;
+u32 BattleGetGridCellAtPosition(s32* pPos) {
+    s32 col;
+    s32 row;
 
-    a = p[0] >> 8;
-    b = p[2] >> 8;
-    return (u32)g_BattleGridCells[(b << 7) + a];
+    col = pPos[0] >> 8;
+    row = pPos[2] >> 8;
+    return (u32)g_BattleGridCells[(row << 7) + col];
 }
 
-void BattleMovePointInsideRadius(VECTOR* p0, VECTOR* p1, s32 radius) {
-    VECTOR v;
-    VECTOR v2;
-    VECTOR vSq;
-    MATRIX m;
-    MATRIX mT;
-    SVECTOR n;
-    s32 r;
-    s32 ofs;
+void BattleMovePointInsideRadius(VECTOR* pPos, VECTOR* pDelta, s32 radius) {
+    VECTOR offset;
+    VECTOR newOffset;
+    VECTOR squared;
+    MATRIX toLocal;
+    MATRIX toWorld;
+    SVECTOR direction;
+    s32 dist;
+    s32 excess;
 
-    v.vx = p0->vx + p1->vx - 0x3F80;
-    v.vz = p0->vz + p1->vz - 0x3F80;
-    Square0(&v, &vSq);
-    if (radius < SquareRoot0(vSq.vx + vSq.vz)) {
-        VectorNormalS(&v, &n);
-        m.m[2][1] = 0;
-        m.m[1][2] = 0;
-        m.m[1][0] = 0;
-        m.m[0][1] = 0;
-        m.m[1][1] = 0x1000;
-        m.m[2][2] = n.vz;
-        m.m[0][0] = n.vz;
-        m.m[0][2] = -n.vx;
-        m.m[2][0] = n.vx;
-        ApplyMatrixLV(&m, p1, &v);
-        TransposeMatrix(&m, &mT);
-        SetRotMatrix(&mT);
-        v.vz = 0;
+    offset.vx = pPos->vx + pDelta->vx - 0x3F80;
+    offset.vz = pPos->vz + pDelta->vz - 0x3F80;
+    Square0(&offset, &squared);
+    if (radius < SquareRoot0(squared.vx + squared.vz)) {
+        VectorNormalS(&offset, &direction);
+        toLocal.m[2][1] = 0;
+        toLocal.m[1][2] = 0;
+        toLocal.m[1][0] = 0;
+        toLocal.m[0][1] = 0;
+        toLocal.m[1][1] = 0x1000;
+        toLocal.m[2][2] = direction.vz;
+        toLocal.m[0][0] = direction.vz;
+        toLocal.m[0][2] = -direction.vx;
+        toLocal.m[2][0] = direction.vx;
+        ApplyMatrixLV(&toLocal, pDelta, &offset);
+        TransposeMatrix(&toLocal, &toWorld);
+        SetRotMatrix(&toWorld);
+        offset.vz = 0;
         while (1) {
-            ApplyRotMatrixLV(&v, p1);
-            v2.vx = p0->vx + p1->vx - 0x3F80;
-            v2.vz = p0->vz + p1->vz - 0x3F80;
-            Square0(&v2, &vSq);
-            r = SquareRoot0(vSq.vx + vSq.vz);
-            if (radius >= r) {
+            ApplyRotMatrixLV(&offset, pDelta);
+            newOffset.vx = pPos->vx + pDelta->vx - 0x3F80;
+            newOffset.vz = pPos->vz + pDelta->vz - 0x3F80;
+            Square0(&newOffset, &squared);
+            dist = SquareRoot0(squared.vx + squared.vz);
+            if (radius >= dist) {
                 break;
             }
-            ofs = r - radius;
-            v.vz += 8;
-            v.vz -= ofs;
+            excess = dist - radius;
+            offset.vz += 8;
+            offset.vz -= excess;
         }
     }
 }
@@ -675,13 +675,13 @@ void BattleDrawViewOriginRing(u_long* pOt, VECTOR* pCam) {
 
 
 void BattleRandomizeCameraPosition(void) {
-    s32 ang;
-    s32 scale;
+    s32 angle;
+    s32 distance;
 
-    scale = (rand() & 0x1FFF) + 0x800;
-    ang = rand() % 0x600 + 0x500;
-    g_BattleCameraPos.vx = ((rcos(ang) * scale) >> 12) + 0x4000;
-    g_BattleCameraPos.vz = ((rsin(ang) * scale) >> 12) + 0x4000;
+    distance = (rand() & 0x1FFF) + 0x800;
+    angle = rand() % 0x600 + 0x500;
+    g_BattleCameraPos.vx = ((rcos(angle) * distance) >> 12) + 0x4000;
+    g_BattleCameraPos.vz = ((rsin(angle) * distance) >> 12) + 0x4000;
     g_BattleCameraPos.vy = -((rand() & 0x7FF) + 0x400);
     g_BattleCameraOrbitRadius = 0x100;
     g_BattleCameraYOffset = 0x40;
@@ -689,12 +689,12 @@ void BattleRandomizeCameraPosition(void) {
     g_BattleCameraAngleStep = BATTLE_ANGLE_QUARTER_TURN;
 }
 
-// flags are the pad buttons held this frame (misc4 hands it g_C1ButtonState)
-void BattleRotateCamera(s32 flags) {
-    if (flags & CTRL_BTN_LEFT) {
+// misc4 hands it g_C1ButtonState
+void BattleRotateCamera(s32 buttons) {
+    if (buttons & CTRL_BTN_LEFT) {
         g_BattleCameraAngle += BATTLE_CAMERA_ROTATE_STEP;
     }
-    if (flags & CTRL_BTN_RIGHT) {
+    if (buttons & CTRL_BTN_RIGHT) {
         g_BattleCameraAngle -= BATTLE_CAMERA_ROTATE_STEP;
     }
 }
@@ -704,23 +704,23 @@ extern s32 g_BattleTransitionCountdown;
 extern Battler9 g_BattleActor0;
 extern Battler9 g_BattleActor1;
 extern s32 BattleGetFloorHeightAtPosition(VECTOR* pPos, s32 fixHeights);
-void func_80083310(s32 arg0) {
+void func_80083310(s32 isSmooth) {
     VECTOR pos;
     VECTOR delta;
-    VECTOR target;
-    Battler9* pA;
-    Battler9* pB;
+    VECTOR focus;
+    Battler9* pFocusActor;
+    Battler9* pOtherActor;
     s32 temp; // the angles, the scale and the floor height share it
     SVECTOR padEnd[3];
 
     if (g_BattleResultSide) {
-        pA = &g_BattleActor0;
-        pB = &g_BattleActor1;
+        pFocusActor = &g_BattleActor0;
+        pOtherActor = &g_BattleActor1;
     } else {
-        pA = &g_BattleActor1;
-        pB = &g_BattleActor0;
+        pFocusActor = &g_BattleActor1;
+        pOtherActor = &g_BattleActor0;
     }
-    temp = ratan2(pA->x - pB->x, pA->z - pB->z);
+    temp = ratan2(pFocusActor->x - pOtherActor->x, pFocusActor->z - pOtherActor->z);
     if (g_BattleTransitionCountdown >= 0xB1) {
         temp = 0x100;
     } else if (g_BattleTransitionCountdown >= 0xA1) {
@@ -728,34 +728,34 @@ void func_80083310(s32 arg0) {
     } else {
         temp = 0;
     }
-    target.vx = pB->x;
-    target.vy = pB->y;
-    target.vz = pB->z;
-    target.vx -= pA->x;
-    target.vy -= pA->y;
-    target.vz -= pA->z;
-    target.vx = target.vx * temp;
-    target.vy = target.vy * temp;
-    target.vz = target.vz * temp;
-    target.vx = target.vx / 256;
-    target.vy = target.vy / 256;
-    target.vz = target.vz / 256;
-    target.vx += pA->x;
-    target.vy += pA->y;
-    target.vz += pA->z;
-    target.vy -= 0xA0;
-    target.vx -= g_BattleCameraTarget.vx;
-    target.vy -= g_BattleCameraTarget.vy;
-    target.vz -= g_BattleCameraTarget.vz;
-    if (arg0) {
-        target.vx /= 3;
-        target.vy /= 3;
-        target.vz /= 3;
+    focus.vx = pOtherActor->x;
+    focus.vy = pOtherActor->y;
+    focus.vz = pOtherActor->z;
+    focus.vx -= pFocusActor->x;
+    focus.vy -= pFocusActor->y;
+    focus.vz -= pFocusActor->z;
+    focus.vx = focus.vx * temp;
+    focus.vy = focus.vy * temp;
+    focus.vz = focus.vz * temp;
+    focus.vx = focus.vx / 256;
+    focus.vy = focus.vy / 256;
+    focus.vz = focus.vz / 256;
+    focus.vx += pFocusActor->x;
+    focus.vy += pFocusActor->y;
+    focus.vz += pFocusActor->z;
+    focus.vy -= 0xA0;
+    focus.vx -= g_BattleCameraTarget.vx;
+    focus.vy -= g_BattleCameraTarget.vy;
+    focus.vz -= g_BattleCameraTarget.vz;
+    if (isSmooth) {
+        focus.vx /= 3;
+        focus.vy /= 3;
+        focus.vz /= 3;
     }
     g_BattleCameraOrbitRadius = 0xC00;
-    g_BattleCameraTarget.vx += target.vx;
-    g_BattleCameraTarget.vy += target.vy;
-    g_BattleCameraTarget.vz += target.vz;
+    g_BattleCameraTarget.vx += focus.vx;
+    g_BattleCameraTarget.vy += focus.vy;
+    g_BattleCameraTarget.vz += focus.vz;
     temp = g_BattleCameraAngle + g_BattleTransitionCountdown * g_BattleCameraSpinStep;
     pos.vx = (rcos(temp) * g_BattleCameraOrbitRadius) >> 12;
     pos.vz = (rsin(temp) * g_BattleCameraOrbitRadius) >> 12;
@@ -858,27 +858,27 @@ void BattleAimCameraAtCombatants(VECTOR* pA, VECTOR* pB) {
     g_BattleCameraPos.vz += pos.vz;
 }
 
-void BattleGetCameraPoints(Unk16* p0, Unk16* p1) {
-    *p0 = *(Unk16*)&g_BattleCameraPos;
-    *p1 = *(Unk16*)&g_BattleCameraTarget;
+void BattleGetCameraPoints(BattleVectorBlock* pPos, BattleVectorBlock* pTarget) {
+    *pPos = *(BattleVectorBlock*)&g_BattleCameraPos;
+    *pTarget = *(BattleVectorBlock*)&g_BattleCameraTarget;
 }
 
-void BattleClearScreen(s32 arg) {
+void BattleClearScreen(s32 isDoubleWidth) {
     RECT rect;
 
     rect.x = 0;
     rect.y = 0;
-    rect.w = arg ? BATTLE_SCREEN_WIDTH_DOUBLED : BATTLE_SCREEN_WIDTH;
+    rect.w = isDoubleWidth ? BATTLE_SCREEN_WIDTH_DOUBLED : BATTLE_SCREEN_WIDTH;
     rect.h = BATTLE_SCREEN_CLEAR_HEIGHT;
     ClearImage(&rect, 0, 0, 0);
     DrawSync(0);
 }
 
 void BattleSetScreenMode(s32 mode) {
-    s16* pA;
-    s16* pB;
-    s16 vA;
-    s16 vB;
+    s16* pCount1;
+    s16* pCount0;
+    s16 count1;
+    s16 count0;
 
     g_BattleScreenMode = mode;
     switch (mode) {
@@ -892,11 +892,11 @@ void BattleSetScreenMode(s32 mode) {
         BattleRestoreSavedPositions();
         break;
     case BATTLE_SCREEN_MODE_INIT_SCENE:
-        pA = &g_BattleCombatant1DownCount;
-        pB = &g_BattleCombatant0DownCount;
-        vA = *pA;
-        vB = *pB;
-        BattleInitRenderScene(vA < vB ? pB - 0x79 : pA - 0x79);
+        pCount1 = &g_BattleCombatant1DownCount;
+        pCount0 = &g_BattleCombatant0DownCount;
+        count1 = *pCount1;
+        count0 = *pCount0;
+        BattleInitRenderScene(count1 < count0 ? pCount0 - 0x79 : pCount1 - 0x79);
         break;
     }
 }
@@ -909,77 +909,77 @@ s32 BattleGetScreenMode(void) {
 // the two remainders are taken off the frame count once each.
 void BattleDrawElapsedTime(void) {
     char buf[0x20];
-    s32 n;
-    s32 rem;
+    s32 frames;
+    s32 minuteFrames;
 
-    n = g_BattleElapsedFrames;
-    rem = n % BATTLE_TIMER_FRAMES_PER_MINUTE;
-    Sprintf(buf, g_StrBattleElapsedTimeFormat, n / BATTLE_TIMER_FRAMES_PER_MINUTE,
-            rem / BATTLE_TIMER_FRAMES_PER_SECOND,
-            (n % BATTLE_TIMER_FRAMES_PER_SECOND) * BATTLE_TIMER_HUNDREDTHS_MAX / BATTLE_TIMER_FRAMES_PER_SECOND);
+    frames = g_BattleElapsedFrames;
+    minuteFrames = frames % BATTLE_TIMER_FRAMES_PER_MINUTE;
+    Sprintf(buf, g_StrBattleElapsedTimeFormat, frames / BATTLE_TIMER_FRAMES_PER_MINUTE,
+            minuteFrames / BATTLE_TIMER_FRAMES_PER_SECOND,
+            (frames % BATTLE_TIMER_FRAMES_PER_SECOND) * BATTLE_TIMER_HUNDREDTHS_MAX / BATTLE_TIMER_FRAMES_PER_SECOND);
     BattleDrawTextLeft(buf);
 }
 
-void BattleFadeActorLights(Misc9LightGroup* pTable, Battler9* pActor, s32 idx) {
-    Misc9Node* pOwner;
+void BattleFadeActorLights(Misc9LightGroup* pGroup, Battler9* pActor, s32 lightIndex) {
+    Misc9Node* pNode;
     u8 alpha;
-    u8 next;
-    s32 a;
+    u8 faded;
+    s32 level;
     s32 tmp[8]; // unused: an aggregate local is what gives the original's frame size
 
     alpha = pActor->lightAlpha;
-    a = alpha;
-    pOwner = pTable->pNodes[idx];
-    if (a != 0) {
-        next = alpha - BATTLE_LIGHT_ALPHA_FADE_STEP;
-        pActor->lightAlpha = next;
-        if (a < next) {
+    level = alpha;
+    pNode = pGroup->pNodes[lightIndex];
+    if (level != 0) {
+        faded = alpha - BATTLE_LIGHT_ALPHA_FADE_STEP;
+        pActor->lightAlpha = faded;
+        if (level < faded) {
             pActor->lightAlpha = 0;
         }
     }
     if (pActor->stateFlags & BATTLE_ACTOR_STATE_EFFECT_COLOR) {
-        pOwner->pLight->r = (pActor->pTarget->effectColorR * a) / 16;
-        pOwner->pLight->g = (pActor->pTarget->effectColorG * a) / 16;
-        pOwner->pLight->b = (pActor->pTarget->effectColorB * a) / 16;
+        pNode->pLight->r = (pActor->pTarget->effectColorR * level) / 16;
+        pNode->pLight->g = (pActor->pTarget->effectColorG * level) / 16;
+        pNode->pLight->b = (pActor->pTarget->effectColorB * level) / 16;
     } else {
-        pOwner->pLight->r = a << 4;
-        pOwner->pLight->g = a << 3;
-        pOwner->pLight->b = 0;
+        pNode->pLight->r = level << 4;
+        pNode->pLight->g = level << 3;
+        pNode->pLight->b = 0;
     }
     if (g_BattleStageLightRow[0x10] != 0) {
-        pOwner->pLight->r /= 2;
-        pOwner->pLight->g /= 2;
-        pOwner->pLight->b /= 2;
+        pNode->pLight->r /= 2;
+        pNode->pLight->g /= 2;
+        pNode->pLight->b /= 2;
     }
-    pOwner->pLight->dirX = pActor->x;
-    pOwner->pLight->dirY = pActor->y;
-    pOwner->pLight->dirZ = pActor->z;
-    pOwner->pLight->dirX -= pActor->pTarget->pos[0];
-    pOwner->pLight->dirY -= pActor->pTarget->pos[1];
-    pOwner->pLight->dirZ -= pActor->pTarget->pos[2];
-    func_80030A30(idx, pOwner->pLight);
-    pOwner = pTable->pNodes[2];
-    pOwner->pLight->r = pOwner->pLight->g = pOwner->pLight->b = 0;
-    pOwner->pLight->dirX = pActor->x;
-    pOwner->pLight->dirY = pActor->y;
-    pOwner->pLight->dirZ = pActor->z;
-    pOwner->pLight->dirX -= g_BattleCameraPos.vx;
-    pOwner->pLight->dirY -= g_BattleCameraPos.vy;
-    pOwner->pLight->dirZ -= g_BattleCameraPos.vz;
-    func_80030A30(2, pOwner->pLight);
+    pNode->pLight->dirX = pActor->x;
+    pNode->pLight->dirY = pActor->y;
+    pNode->pLight->dirZ = pActor->z;
+    pNode->pLight->dirX -= pActor->pTarget->pos[0];
+    pNode->pLight->dirY -= pActor->pTarget->pos[1];
+    pNode->pLight->dirZ -= pActor->pTarget->pos[2];
+    func_80030A30(lightIndex, pNode->pLight);
+    pNode = pGroup->pNodes[2];
+    pNode->pLight->r = pNode->pLight->g = pNode->pLight->b = 0;
+    pNode->pLight->dirX = pActor->x;
+    pNode->pLight->dirY = pActor->y;
+    pNode->pLight->dirZ = pActor->z;
+    pNode->pLight->dirX -= g_BattleCameraPos.vx;
+    pNode->pLight->dirY -= g_BattleCameraPos.vy;
+    pNode->pLight->dirZ -= g_BattleCameraPos.vz;
+    func_80030A30(2, pNode->pLight);
 }
 
 // The camera/floor phase of the battle frame: the camera matrix and the two HUD
 // frames, the light group's node matrices, the reference matrix the shadows and
 // the effect prims are drawn with, the floor outline and the shaded spans.
 s32 BattleRenderCameraFrame(Misc9LightGroup* pGroup) {
-    MATRIX mtx; // the base matrix translated to the view origin
-    MATRIX mat; // the light group's own node matrix
+    MATRIX floorMtx; // the base matrix translated to the view origin
+    MATRIX viewMtx; // the light group's own node matrix
     VECTOR pad; // unused: the original's frame carries this slot after the two matrices
     Misc9DisplayWork* pWork;
     Misc9Node* pNodeA;
     Misc9Node* pNodeB;
-    Poly9* pLight;
+    Misc9Light* pLight;
     VECTOR* pCamPos;
 
     pWork = pGroup->pWork;
@@ -1010,10 +1010,10 @@ drawHud:
 done:
     BattleDrawTimedSpritePrims(g_BattleRootOrderingTable);
     BattleDrawTextPrims(g_BattleRootOrderingTable);
-    mat = pGroup->pNode0->localMatrix;
+    viewMtx = pGroup->pNode0->localMatrix;
     pNodeA = g_BattleActor0Node;
     pNodeB = g_BattleActor1Node;
-    pNodeA->localMatrix = mat;
+    pNodeA->localMatrix = viewMtx;
     pNodeB->localMatrix = pNodeA->localMatrix;
     pLight = pGroup->pNodes[0]->pLight;
     pLight->b = 0x800;
@@ -1025,21 +1025,21 @@ done:
     BattleUpdateNodeTree(g_BattleEffectPool);
     BattleFadeActorLights(pGroup, &g_BattleActor0, 1);
     BattleUpdateNodeTree(g_BattleEffectNode);
-    gte_SetRotTransMatrix_gpr(&mat);
+    gte_SetRotTransMatrix_gpr(&viewMtx);
     BattleUpdateSoundSlotPositions();
-    BattleEffectQueueMatrixPrims(&mat, pWork->pOt[g_BattleDrawBufferIndex]);
-    gte_SetRotTransMatrix_gpr(&mat);
+    BattleEffectQueueMatrixPrims(&viewMtx, pWork->pOt[g_BattleDrawBufferIndex]);
+    gte_SetRotTransMatrix_gpr(&viewMtx);
     BattleEffectSetMatrix(pWork->pOt[g_BattleDrawBufferIndex], &pGroup->pNode0->localMatrix);
-    mtx = g_BattleBaseMatrix;
-    mtx.t[1] = -g_BattleViewOriginY;
-    CompMatrix(&mat, &mtx, &mtx);
-    gte_SetRotTransMatrix_gpr(&mtx);
+    floorMtx = g_BattleBaseMatrix;
+    floorMtx.t[1] = -g_BattleViewOriginY;
+    CompMatrix(&viewMtx, &floorMtx, &floorMtx);
+    gte_SetRotTransMatrix_gpr(&floorMtx);
     BattleSetStageFogColors();
     pCamPos = &g_BattleCameraPos.vx;
     BattleDrawViewOriginRing(pWork->pOt[g_BattleDrawBufferIndex], pCamPos);
-    BattleDrawActorShadow(&g_BattleActor1, pWork->pOt[g_BattleDrawBufferIndex], &mtx);
-    BattleDrawActorShadow(&g_BattleActor0, pWork->pOt[g_BattleDrawBufferIndex], &mtx);
-    gte_SetRotTransMatrix_gpr(&mtx);
+    BattleDrawActorShadow(&g_BattleActor1, pWork->pOt[g_BattleDrawBufferIndex], &floorMtx);
+    BattleDrawActorShadow(&g_BattleActor0, pWork->pOt[g_BattleDrawBufferIndex], &floorMtx);
+    gte_SetRotTransMatrix_gpr(&floorMtx);
     BattleClearSpanTables();
     if (g_BattleFloorOutlineArc != 0) {
         BattleDrawArcOutline(pCamPos->vx, g_BattleCameraPos.vz,
@@ -1058,20 +1058,20 @@ done:
 s32 BattleRenderLightGroupFrame(Misc9LightGroup* pGroup) {
     VECTOR padA[2]; // unused: the original's frame carries this slot before the matrix
     Misc9DisplayWork* pWork;
-    MATRIX mat;
+    MATRIX viewMtx;
     s32 padB[4]; // unused: the original's frame carries this slot after the matrix
     Misc9Node* pNodeA;
     Misc9Node* pNodeB;
-    Poly9* pLight;
+    Misc9Light* pLight;
 
     pWork = pGroup->pWork;
     BattleClearOrderingTable(pWork);
     BattleSetMatrixFromPoints(pGroup, &g_BattleCameraPos, &g_BattleCameraTarget);
     BattleResetTextPrimQueue();
-    mat = pGroup->pNode0->localMatrix;
+    viewMtx = pGroup->pNode0->localMatrix;
     pNodeA = g_BattleActor0Node;
     pNodeB = g_BattleActor1Node;
-    pNodeA->localMatrix = mat;
+    pNodeA->localMatrix = viewMtx;
     pNodeB->localMatrix = pNodeA->localMatrix;
     BattleDisableBackColor();
     pLight = pGroup->pNodes[0]->pLight;
@@ -1084,8 +1084,8 @@ s32 BattleRenderLightGroupFrame(Misc9LightGroup* pGroup) {
     BattleUpdateNodeTree(g_BattleEffectPool);
     BattleFadeActorLights(pGroup, &g_BattleActor0, 1);
     BattleUpdateNodeTree(g_BattleEffectNode);
-    gte_SetRotMatrixRows_gpr(&mat);
-    gte_SetTransMatrix_gpr(&mat);
+    gte_SetRotMatrixRows_gpr(&viewMtx);
+    gte_SetTransMatrix_gpr(&viewMtx);
     BattleEffectSetMatrix(pWork->pOt[g_BattleDrawBufferIndex], &pGroup->pNode0->localMatrix);
     BattleEffectQueuePrims(pWork->pOt[g_BattleDrawBufferIndex]);
     BattleAttachActorPrims(pWork);
@@ -1098,10 +1098,10 @@ s32 BattleRenderLightGroupFrame(Misc9LightGroup* pGroup) {
     return 0;
 }
 
-s32 BattleClearAndQueueActorPrims(Battler9* p) {
+s32 BattleClearAndQueueActorPrims(Battler9* pOwner) {
     Misc9DisplayWork* pWork;
 
-    pWork = p->pDisplayWork;
+    pWork = pOwner->pDisplayWork;
     BattleClearOrderingTable(pWork);
     // the table's first word is its terminator, the prims start after it
     BattleDrawTextPrims(&pWork->pOt[g_BattleDrawBufferIndex][1]);
@@ -1110,6 +1110,6 @@ s32 BattleClearAndQueueActorPrims(Battler9* p) {
     return 0;
 }
 
-s32 func_80084A40(Battler9* p) {
-    return BattleClearOrderingTable(p->pDisplayWork);
+s32 func_80084A40(Battler9* pOwner) {
+    return BattleClearOrderingTable(pOwner->pDisplayWork);
 }

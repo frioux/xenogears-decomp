@@ -188,20 +188,20 @@ extern SVECTOR* g_BattleTrailVertScratch;
 extern void func_80031708(void* pOT, void* pPrim);
 // An 8-byte, byte-aligned chunk: assigning one copies 8 bytes with lwl/lwr.
 typedef struct {
-    u8 unk[8];
+    u8 b[8];
 } Bytes8;
 
 // A word-aligned 16-byte chunk: assigning one copies it with four lw/four sw.
 typedef struct {
-    s32 unk[4];
+    s32 w[4];
 } Words4; // Size: 0x10
 
 typedef struct {
-    s32 unk[3];
+    s32 w[3];
 } Words3; // Size: 0xC
 
 typedef struct {
-    s32 unk[2];
+    s32 w[2];
 } Words2; // Size: 0x8
 
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", func_8008BC04);
@@ -220,7 +220,7 @@ void BattleProjectShadowVerts(RenderRecord* pRecord, u8* pDst) {
 }
 
 // Submits every packet run of a model block, leaving the cursor after the last one.
-void func_8008BD70(WorkData* pData, void* pPacket, void* pUnk, void* pVertices) {
+void func_8008BD70(WorkData* pData, void* pPacket, void* pOt, void* pVertices) {
     s32 i;
     PacketNode* pNode;
 
@@ -228,7 +228,7 @@ void func_8008BD70(WorkData* pData, void* pPacket, void* pUnk, void* pVertices) 
     g_BattlePacketNodeCursor = pData->pNodes;
     g_BattleFramePolyCount += pData->polyCount;
     g_pCurModelPacket = pPacket;
-    g_BattleCurOrderingTableCursor = pUnk;
+    g_BattleCurOrderingTableCursor = pOt;
     g_pCurModelVertices = pVertices;
     while (--i != -1) {
         pNode = g_BattlePacketNodeCursor;
@@ -247,10 +247,10 @@ void BattleInitWorkBlock(WorkBlock* pBlock, WorkData* pData) {
     s32 i;
     s32 j;
     s32 n;
-    s32 sumA;
-    s32 sumB;
-    VertexIndexSet* pMem;
-    u8* pBuf;
+    s32 triCount;
+    s32 quadCount;
+    VertexIndexSet* pShadowVerts;
+    u8* pPacket;
     POLY_F4* pQuad;
     POLY_F3* pTri;
     PacketNode* pNode;
@@ -261,30 +261,30 @@ void BattleInitWorkBlock(WorkBlock* pBlock, WorkData* pData) {
     pBlock->pData = pData;
     g_BattlePacketNodeCursor = pData->pNodes;
     HeapSetCurrentContentType(0x13);
-    pMem = HeapAlloc(pBlock->count * sizeof(VertexIndexSet), 2);
+    pShadowVerts = HeapAlloc(pBlock->count * sizeof(VertexIndexSet), 2);
     i = pBlock->count;
-    pBlock->pMem = pMem;
+    pBlock->pMem = pShadowVerts;
     while (--i != -1) {
-        pMem->v1 = 0;
-        pMem++;
+        pShadowVerts->v1 = 0;
+        pShadowVerts++;
     }
     HeapSetCurrentContentType(5);
-    sumA = 0;
-    sumB = 0;
+    triCount = 0;
+    quadCount = 0;
     i = pData->nodeCount;
     while (--i != -1) {
         pNode = g_BattlePacketNodeCursor;
         g_BattlePacketNodeCursor = pNode->verts;
         if (pNode->flags & 8)
-            sumB += pNode->count;
+            quadCount += pNode->count;
         else
-            sumA += pNode->count;
+            triCount += pNode->count;
         g_BattlePacketNodeCursor = (VertexIndexSet*)g_BattlePacketNodeCursor + pNode->count;
     }
-    i = sumA * sizeof(POLY_F3) + sumB * sizeof(POLY_F4);
-    pBuf = HeapAlloc(i * 2, 2);
-    pBlock->pDelayedMem = pBuf;
-    pBlock->pDelayedMemEnd = pBuf + i;
+    i = triCount * sizeof(POLY_F3) + quadCount * sizeof(POLY_F4);
+    pPacket = HeapAlloc(i * 2, 2);
+    pBlock->pDelayedMem = pPacket;
+    pBlock->pDelayedMemEnd = pPacket + i;
     j = pData->nodeCount;
     g_BattlePacketNodeCursor = pData->pNodes;
     while (--j != -1) {
@@ -293,41 +293,41 @@ void BattleInitWorkBlock(WorkBlock* pBlock, WorkData* pData) {
         if (pNode->flags & 8) {
             n = pNode->count;
             while (--n != -1) {
-                pQuad = (POLY_F4*)pBuf;
-                pBuf[3] = 5;
+                pQuad = (POLY_F4*)pPacket;
+                pPacket[3] = 5;
                 *(u32*)&pQuad->r0 = 0x28403030;
-                pBuf += sizeof(POLY_F4);
+                pPacket += sizeof(POLY_F4);
             }
         } else {
             n = pNode->count;
             while (--n != -1) {
-                pTri = (POLY_F3*)pBuf;
-                pBuf[3] = 4;
+                pTri = (POLY_F3*)pPacket;
+                pPacket[3] = 4;
                 *(u32*)&pTri->r0 = 0x20403030;
-                pBuf += sizeof(POLY_F3);
+                pPacket += sizeof(POLY_F3);
             }
         }
         g_BattlePacketNodeCursor = (VertexIndexSet*)g_BattlePacketNodeCursor + pNode->count;
     }
     func_800732AC(pBlock->pDelayedMemEnd, pBlock->pDelayedMem, i);
 }
-void BattleAttachWorkNode(HeapNode* pNode, void* pOwner) {
+void BattleAttachWorkNode(HeapNode* pNode, void* pData) {
     pNode->type = 5;
-    pNode->pOwner = pOwner;
+    pNode->pOwner = pData;
 }
-HeapNode* BattleCreateWorkNode(ObjectNode* pOwner) {
+HeapNode* BattleCreateWorkNode(ObjectNode* pSourceNode) {
     HeapNode* pNode;
     s32 type;
-    void* pWork;
+    void* pRoot;
 
     HeapSetCurrentContentType(7);
     pNode = HeapAlloc(0x10, 2);
-    type = pOwner->type;
-    pWork = g_BattleObjectTreeRoot;
-    pNode->pOwner = pOwner;
+    type = pSourceNode->type;
+    pRoot = g_BattleObjectTreeRoot;
+    pNode->pOwner = pSourceNode;
     pNode->pBlock = NULL;
     pNode->type = type;
-    pNode->pWork = pWork;
+    pNode->pWork = pRoot;
     return pNode;
 }
 void BattleFreeWorkBlock(HeapNode* pNode) {
@@ -341,52 +341,52 @@ void BattleFreeWorkBlock(HeapNode* pNode) {
         HeapFree(pBlock);
     }
 }
-void* BattleCreateObjectTree(ObjectNode* pNode, void* pArg) {
-    void* pWork;
-    HeapNode* pHeapNode;
+void* BattleCreateObjectTree(ObjectNode* pSourceNode, void* pParent) {
+    void* pShadowNode;
+    HeapNode* pShadow;
     WorkBlock* pBlock;
     WorkData* pData;
     ObjectNode* pChild;
 
     HeapSetCurrentContentType(6);
-    pWork = (void*)BattleCreateObject();
-    pHeapNode = BattleCreateWorkNode(pNode);
-    BattleAttachWorkNode(pWork, pHeapNode);
-    if (pHeapNode->type == 1) {
-        pData = pNode->pModel->pWorkData;
+    pShadowNode = (void*)BattleCreateObject();
+    pShadow = BattleCreateWorkNode(pSourceNode);
+    BattleAttachWorkNode(pShadowNode, pShadow);
+    if (pShadow->type == 1) {
+        pData = pSourceNode->pModel->pWorkData;
         HeapSetCurrentContentType(5);
         pBlock = HeapAlloc(0x18, 2);
-        pHeapNode->pBlock = pBlock;
+        pShadow->pBlock = pBlock;
         BattleInitWorkBlock(pBlock, pData);
     }
-    pChild = pNode->pChild94;
+    pChild = pSourceNode->pChild94;
     g_BattleObjectTreeNodeCount++;
     if (pChild != NULL)
-        BattleAppendListEntry((s32)pWork, BattleCreateObjectTree(pChild, pWork));
-    if (pNode->pChild90 != NULL)
-        BattleAppendListEntry((s32)pArg, BattleCreateObjectTree(pNode->pChild90, pArg));
-    return pWork;
+        BattleAppendListEntry((s32)pShadowNode, BattleCreateObjectTree(pChild, pShadowNode));
+    if (pSourceNode->pChild90 != NULL)
+        BattleAppendListEntry((s32)pParent, BattleCreateObjectTree(pSourceNode->pChild90, pParent));
+    return pShadowNode;
 }
-void BattleResetObjectCountAndCreateTree(void* pWork) {
+void BattleResetObjectCountAndCreateTree(void* pRoot) {
     g_BattleObjectTreeNodeCount = 0;
-    BattleCreateObjectTree(pWork, NULL);
+    BattleCreateObjectTree(pRoot, NULL);
 }
-void BattleInitObjectTree(void* pWork) {
-    g_BattleObjectTreeRoot = pWork;
-    BattleResetObjectCountAndCreateTree(pWork);
+void BattleInitObjectTree(void* pRoot) {
+    g_BattleObjectTreeRoot = pRoot;
+    BattleResetObjectCountAndCreateTree(pRoot);
 }
 void BattleQueueNodePrims(ObjectNode* pNode) {
-    ModelBlock* pModel;
-    ModelPart* pPart;
-    RenderRecord* pRender;
+    ModelBlock* pShadow;
+    ModelPart* pSourceNode;
+    RenderRecord* pBuffers;
 
-    pModel = pNode->pModel;
-    if (pModel->type == 1) {
-        pPart = pModel->pPart;
-        if ((*pPart->pFlags & 1) == 0) {
-            pRender = pModel->pRender;
-            func_8008BD70(pRender->pData, pRender->pPackets[g_BattleDrawBufferIndex],
-                          g_BattleCurrentOrderingTable + 1, pRender->pVerts);
+    pShadow = pNode->pModel;
+    if (pShadow->type == 1) {
+        pSourceNode = pShadow->pPart;
+        if ((*pSourceNode->pFlags & 1) == 0) {
+            pBuffers = pShadow->pRender;
+            func_8008BD70(pBuffers->pData, pBuffers->pPackets[g_BattleDrawBufferIndex],
+                          g_BattleCurrentOrderingTable + 1, pBuffers->pVerts);
         }
     }
     if (pNode->pChild94 != NULL)
@@ -405,26 +405,26 @@ void BattleShiftQuad4Verts(QuadTrail* pTrail) {
     *(Bytes8*)&pTrail->v2 = *(Bytes8*)&pTrail->v3;
     *(Bytes8*)&pTrail->v1 = *(Bytes8*)&pTrail->v2;
 }
-void BattleInitQuad4Prim(QuadTrail* pTrail, EffectSource* pSrc) {
+void BattleInitQuad4Prim(QuadTrail* pTrail, EffectSource* pWork) {
     pTrail->prim[0].code = 0x4C;
     setlen(&pTrail->prim[0], 6);
     pTrail->prim[0].pad = 0x55555555;
     pTrail->prim[0].code |= 2;
-    pTrail->prim[0].r0 = pSrc->r0;
-    pTrail->prim[0].g0 = pSrc->g0;
-    pTrail->prim[0].b0 = pSrc->b0;
+    pTrail->prim[0].r0 = pWork->r0;
+    pTrail->prim[0].g0 = pWork->g0;
+    pTrail->prim[0].b0 = pWork->b0;
     *(Words4*)&pTrail->prim[1].tag = *(Words4*)&pTrail->prim[0].tag;
     *(Words3*)&pTrail->prim[1].x2 = *(Words3*)&pTrail->prim[0].x2;
 }
 void BattleAddQuad4Prim(QuadTrail* pTrail, u8* pOT) {
-    long local[2];
+    long unused[2];
     LINE_F4* pPrim;
     s32 otz;
 
     pPrim = &pTrail->prim[g_BattleDrawBufferIndex];
     otz = RotTransPers4((SVECTOR*)&pTrail->v0, (SVECTOR*)&pTrail->v1, (SVECTOR*)&pTrail->v2,
                         (SVECTOR*)&pTrail->v3, (long*)&pPrim->x0, (long*)&pPrim->x1,
-                        (long*)&pPrim->x2, (long*)&pPrim->x3, local, local);
+                        (long*)&pPrim->x2, (long*)&pPrim->x3, unused, unused);
     *(Bytes8*)&pTrail->v3 = *(Bytes8*)&pTrail->v2;
     *(Bytes8*)&pTrail->v2 = *(Bytes8*)&pTrail->v1;
     *(Bytes8*)&pTrail->v1 = *(Bytes8*)&pTrail->v0;
@@ -434,33 +434,33 @@ void BattleShiftTri3Verts(TriTrail* pTrail) {
     *(Bytes8*)&pTrail->v2 = *(Bytes8*)&pTrail->v0;
     *(Bytes8*)&pTrail->v1 = *(Bytes8*)&pTrail->v2;
 }
-void BattleInitTri3Prim(TriTrail* pTrail, EffectSource* pSrc) {
+void BattleInitTri3Prim(TriTrail* pTrail, EffectSource* pWork) {
     pTrail->prim[0].code = 0x48;
     setlen(&pTrail->prim[0], 5);
     pTrail->prim[0].pad = 0x55555555;
     pTrail->prim[0].code |= 2;
-    pTrail->prim[0].r0 = pSrc->r0;
-    pTrail->prim[0].g0 = pSrc->g0;
-    pTrail->prim[0].b0 = pSrc->b0;
+    pTrail->prim[0].r0 = pWork->r0;
+    pTrail->prim[0].g0 = pWork->g0;
+    pTrail->prim[0].b0 = pWork->b0;
     *(Words4*)&pTrail->prim[1].tag = *(Words4*)&pTrail->prim[0].tag;
     *(Words2*)&pTrail->prim[1].x2 = *(Words2*)&pTrail->prim[0].x2;
 }
 void BattleAddTri3Prim(TriTrail* pTrail, u8* pOT) {
-    EffectVert* pRef;
+    EffectVert* pOrigin;
     LINE_F3* pPrim;
     s32 i;
     long otz;
 
-    pRef = g_BattleScratchViewOrigin;
-    g_BattleTrailVertScratch[0].vx = pTrail->v0.vx - pRef->vx;
-    g_BattleTrailVertScratch[0].vy = pTrail->v0.vy - pRef->vy;
-    g_BattleTrailVertScratch[0].vz = pTrail->v0.vz - pRef->vz;
-    g_BattleTrailVertScratch[1].vx = pTrail->v1.vx - pRef->vx;
-    g_BattleTrailVertScratch[1].vy = pTrail->v1.vy - pRef->vy;
-    g_BattleTrailVertScratch[1].vz = pTrail->v1.vz - pRef->vz;
-    g_BattleTrailVertScratch[2].vx = pTrail->v2.vx - pRef->vx;
-    g_BattleTrailVertScratch[2].vy = pTrail->v2.vy - pRef->vy;
-    g_BattleTrailVertScratch[2].vz = pTrail->v2.vz - pRef->vz;
+    pOrigin = g_BattleScratchViewOrigin;
+    g_BattleTrailVertScratch[0].vx = pTrail->v0.vx - pOrigin->vx;
+    g_BattleTrailVertScratch[0].vy = pTrail->v0.vy - pOrigin->vy;
+    g_BattleTrailVertScratch[0].vz = pTrail->v0.vz - pOrigin->vz;
+    g_BattleTrailVertScratch[1].vx = pTrail->v1.vx - pOrigin->vx;
+    g_BattleTrailVertScratch[1].vy = pTrail->v1.vy - pOrigin->vy;
+    g_BattleTrailVertScratch[1].vz = pTrail->v1.vz - pOrigin->vz;
+    g_BattleTrailVertScratch[2].vx = pTrail->v2.vx - pOrigin->vx;
+    g_BattleTrailVertScratch[2].vy = pTrail->v2.vy - pOrigin->vy;
+    g_BattleTrailVertScratch[2].vz = pTrail->v2.vz - pOrigin->vz;
     gte_ldv3c(g_BattleTrailVertScratch);
     gte_rtpt();
     i = g_BattleDrawBufferIndex;
@@ -474,57 +474,57 @@ void BattleAddTri3Prim(TriTrail* pTrail, u8* pOT) {
 void BattleShiftLine2Verts(LineTrail* pTrail) {
     *(Bytes8*)&pTrail->v1 = *(Bytes8*)&pTrail->v0;
 }
-void BattleInitLine2Prim(LineTrail* pTrail, EffectSource* pSrc) {
+void BattleInitLine2Prim(LineTrail* pTrail, EffectSource* pWork) {
     setlen(&pTrail->prim[0], 3);
     pTrail->prim[0].code = 0x42;
-    pTrail->prim[0].r0 = pSrc->r0;
-    pTrail->prim[0].g0 = pSrc->g0;
-    pTrail->prim[0].b0 = pSrc->b0;
+    pTrail->prim[0].r0 = pWork->r0;
+    pTrail->prim[0].g0 = pWork->g0;
+    pTrail->prim[0].b0 = pWork->b0;
     *(Words4*)&pTrail->prim[1].tag = *(Words4*)&pTrail->prim[0].tag;
 }
 void BattleAddLine2Prim(LineTrail* pTrail, u8* pOT) {
-    long local[2];
+    long unused[2];
     LINE_F2* pPrim;
     s32 otz;
 
     pPrim = &pTrail->prim[g_BattleDrawBufferIndex];
-    otz = RotTransPers3((SVECTOR*)&pTrail->v0, (SVECTOR*)&pTrail->v1, (SVECTOR*)local,
+    otz = RotTransPers3((SVECTOR*)&pTrail->v0, (SVECTOR*)&pTrail->v1, (SVECTOR*)unused,
                         (long*)&pPrim->x0, (long*)&pPrim->x1,
-                        local, local, local);
+                        unused, unused, unused);
     *(Bytes8*)&pTrail->v1 = *(Bytes8*)&pTrail->v0;
     func_800316C0(pOT + ((otz >> 2) << 2), pPrim);
 }
 void BattleNoOpVertexShift(void) {
 }
-void BattleInitSpritePrim(SpriteTrail* pTrail, EffectSource* pSrc) {
-    s16 n;
+void BattleInitSpritePrim(SpriteTrail* pTrail, EffectSource* pWork) {
+    s16 size;
 
     setlen(&pTrail->prim[0], 3);
     pTrail->prim[0].code = 0x62;
-    n = rand() % 2 + 2;
-    pTrail->prim[0].h = n;
-    pTrail->prim[0].w = n * 2;
-    pTrail->prim[0].r0 = pSrc->r0;
-    pTrail->prim[0].g0 = pSrc->g0;
-    pTrail->prim[0].b0 = pSrc->b0;
+    size = rand() % 2 + 2;
+    pTrail->prim[0].h = size;
+    pTrail->prim[0].w = size * 2;
+    pTrail->prim[0].r0 = pWork->r0;
+    pTrail->prim[0].g0 = pWork->g0;
+    pTrail->prim[0].b0 = pWork->b0;
     *(Words4*)&pTrail->prim[1].tag = *(Words4*)&pTrail->prim[0].tag;
 }
 void BattleAddSpritePrim(SpriteTrail* pTrail, u8* pOT) {
     SVECTOR vec;
-    EffectVert* pRef;
+    EffectVert* pOrigin;
     TilePrim* pPrim;
-    long sxy;
+    long sz;
     s32 otz;
 
-    pRef = g_BattleScratchViewOrigin;
-    vec.vx = pTrail->v0.vx - pRef->vx;
-    vec.vy = pTrail->v0.vy - pRef->vy;
-    vec.vz = pTrail->v0.vz - pRef->vz;
+    pOrigin = g_BattleScratchViewOrigin;
+    vec.vx = pTrail->v0.vx - pOrigin->vx;
+    vec.vy = pTrail->v0.vy - pOrigin->vy;
+    vec.vz = pTrail->v0.vz - pOrigin->vz;
     gte_ldv0(&vec);
     gte_rtps();
     pPrim = &pTrail->prim[g_BattleDrawBufferIndex];
     gte_stsxy2(&pPrim->x0);
-    gte_stszotz(&sxy);
-    otz = sxy;
+    gte_stszotz(&sz);
+    otz = sz;
     func_80031804(pOT + ((otz >> 2) << 2), pPrim);
 }

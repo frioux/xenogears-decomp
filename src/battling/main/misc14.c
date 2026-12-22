@@ -74,16 +74,16 @@ void BattleRenderActorModel(Misc14ModelPart *pPart) {
 // of the destination word is the prim code and is written separately.
 typedef struct {
     u8 b[4];
-} Misc14Quad; // Size: 0x4
+} BattleColorWord; // Size: 0x4
 
-void BattleSetColorIfChanged(u8 *pSrc) {
+void BattleSetColorIfChanged(u8 *pColor) {
     u8 *pDst = (u8 *)&g_BattleDrawBufferColor[g_BattleDrawBufferIndex];
 
-    if (pSrc[0] == pDst[0] && pSrc[1] == pDst[1] && pSrc[2] == pDst[2]) {
+    if (pColor[0] == pDst[0] && pColor[1] == pDst[1] && pColor[2] == pDst[2]) {
         g_BattleEntryColorChanged = 0;
     } else {
         g_BattleEntryColorChanged = 1;
-        *(Misc14Quad *)pDst = *(Misc14Quad *)pSrc;
+        *(BattleColorWord *)pDst = *(BattleColorWord *)pColor;
         pDst[3] = 0x20;
     }
 }
@@ -138,15 +138,15 @@ typedef struct {
 } Misc14State5Data; // Size: 0x10
 
 void BattleSetEntryColor(Misc14ModelNode *pNode) {
-    s32 index = g_BattleDrawBufferIndex;
+    s32 bufferIndex = g_BattleDrawBufferIndex;
     Misc14RenderRecord *pRender = ((Misc14State5Data *)pNode->pData)->pRender;
     s32 count = pRender->entryCount;
-    Misc14Entry *pEntry = pRender->pEntries[index];
-    u32 value = g_BattleDrawBufferColor[index];
+    Misc14Entry *pPacket = pRender->pEntries[bufferIndex];
+    u32 color = g_BattleDrawBufferColor[bufferIndex];
 
     while (--count != -1) {
-        pEntry->color = value;
-        pEntry++;
+        pPacket->color = color;
+        pPacket++;
     }
 }
 
@@ -251,8 +251,8 @@ void BattleClearOrderingTable(Misc14DisplayWork *pWork) {
     g_GfxOTDepthShift = pWork->depthShift;
 }
 
-void BattleSetOrderingTableTarget(s32 arg0) {
-    g_BattlePendingDisplayWork = arg0;
+void BattleSetOrderingTableTarget(s32 pWork) {
+    g_BattlePendingDisplayWork = pWork;
 }
 
 void BattleCaptureTimerCount(void) {
@@ -265,13 +265,13 @@ void BattleCaptureTimerCount(void) {
 typedef struct {
     /* 0x0 */ u8 unk0[3];
     /* 0x3 */ u8 code;
-} Misc14PrimCode; // Size: 0x4
+} BattlePrimTag; // Size: 0x4
 
-void BattleCompactOrderingTable(s32 arg0) {
+void BattleCompactOrderingTable(s32 frameWait) {
     Misc14DisplayWork *pWork = (Misc14DisplayWork *)g_BattlePendingDisplayWork;
     s32 timeout;
     s32 start;
-    s32 diff;
+    s32 elapsed;
     s32 i;
     u32 *pPrim;
     u32 *pNext;
@@ -281,8 +281,8 @@ void BattleCompactOrderingTable(s32 arg0) {
     }
     start = g_BattleTimerStartCount;
     g_BattlePendingDisplayWork = 0;
-    if (arg0 != 0) {
-        timeout = ((arg0 << 4) - arg0) << 4;
+    if (frameWait != 0) {
+        timeout = ((frameWait << 4) - frameWait) << 4;
     } else {
         timeout = 0xC0;
     }
@@ -291,23 +291,23 @@ void BattleCompactOrderingTable(s32 arg0) {
         return;
     }
     do {
-        diff = GetRCnt(0xF2000001) - start;
-        if (diff < 0) {
-            diff += 0x10000;
+        elapsed = GetRCnt(0xF2000001) - start;
+        if (elapsed < 0) {
+            elapsed += 0x10000;
         }
-        if (timeout < diff) {
+        if (timeout < elapsed) {
             break;
         }
         pPrim = (u32 *)pWork->pOt[g_BattleDrawBufferIndex][i];
         pNext = (u32 *)((*pPrim & 0xFFFFFF) + 0x80000000);
-        if (((Misc14PrimCode *)pNext)->code == 0) {
+        if (((BattlePrimTag *)pNext)->code == 0) {
             do {
                 if (i < 5) {
                     break;
                 }
                 pNext = (u32 *)((*pNext & 0xFFFFFF) + 0x80000000);
                 i--;
-            } while (((Misc14PrimCode *)pNext)->code == 0);
+            } while (((BattlePrimTag *)pNext)->code == 0);
             *pPrim = (*pPrim & 0xFF000000) | ((u32)pNext & 0xFFFFFF);
         }
         i--;
@@ -384,14 +384,14 @@ void BattleLoadRelocatedArchiveEntry(s32 entryIndex) {
     BattleRelocateBlockPointers(pBuffer);
 }
 
-// One spec in the block that follows a Misc14AnimCfg header: the channel of a
+// One spec in the block that follows a BattleAnimConfig header: the channel of a
 // node a value is driven into (3..5 its rotation x/y/z, 6..8 its source
 // position x/y/z), which node of the entry list it is, and the value.
 typedef struct {
     /* 0x0 */ u8 channel;
     /* 0x1 */ u8 nodeIndex;
     /* 0x2 */ u16 value;
-} Misc14AnimSpec; // Size: 0x4
+} BattleAnimSpec; // Size: 0x4
 
 // The animation a part plays (the record src/battling/main/misc15.c drives with
 // func_8008B730): the per-part channel config, the entry list and the tracks.
@@ -400,14 +400,14 @@ typedef struct {
     /* 0x2 */ s16 unk2;
     /* 0x4 */ s16 entryCount;
     /* 0x6 */ s16 trackCount;
-    /* 0x8 */ Misc14AnimSpec specs[1]; // entryCount entry specs, then trackCount track specs
-} Misc14AnimCfg; // Size: 0xC
+    /* 0x8 */ BattleAnimSpec specs[1]; // entryCount entry specs, then trackCount track specs
+} BattleAnimConfig; // Size: 0xC
 
 typedef struct {
     /* 0x0 */ u16 *pValue;
     /* 0x4 */ u16 target;
     /* 0x6 */ s16 isAngle;
-} Misc14AnimEntry; // Size: 0x8
+} BattleAnimKey; // Size: 0x8
 
 typedef struct {
     /* 0x00 */ u8 *pScriptStart;
@@ -417,19 +417,19 @@ typedef struct {
     /* 0x0E */ u16 value;
     /* 0x10 */ u16 step;
     /* 0x12 */ s16 isAngle;
-} Misc14AnimTrack; // Size: 0x14
+} BattleAnimTrack; // Size: 0x14
 
 typedef struct {
-    /* 0x00 */ Misc14AnimCfg *pConfig;
-    /* 0x04 */ Misc14AnimEntry *pEntries;
-    /* 0x08 */ Misc14AnimTrack *pTracks;
+    /* 0x00 */ BattleAnimConfig *pConfig;
+    /* 0x04 */ BattleAnimKey *pEntries;
+    /* 0x08 */ BattleAnimTrack *pTracks;
     /* 0x0C */ u32 unkC;
     /* 0x10 */ u16 unk10;
     /* 0x12 */ s16 position;
 } Misc14Anim; // Size: 0x14
 
 void BattleResetPartAnim(Misc14Anim *pAnim) {
-    Misc14AnimTrack *pTrack = pAnim->pTracks;
+    BattleAnimTrack *pTrack = pAnim->pTracks;
     s32 i;
 
     pAnim->unk10 = 0;
@@ -451,20 +451,20 @@ typedef struct {
     /* 0x2 */ s16 modelIndex;
     /* 0x4 */ u16 rotation[3];
     /* 0xA */ u16 position[3];
-} Misc14PartDesc; // Size: 0x10
+} BattlePartDesc; // Size: 0x10
 
 // Misc14Reloc::pPartList: a count word and that many part descriptors.
 typedef struct {
     /* 0x0 */ u32 count;
-    /* 0x4 */ Misc14PartDesc descs[1];
-} Misc14PartSet; // Size: 0x14
+    /* 0x4 */ BattlePartDesc descs[1];
+} BattlePartSet; // Size: 0x14
 
 // Misc14Reloc::pPointerList: a count word and that many script pointers, each
 // of which func_8008B13C decodes into one animation entry of the list.
 typedef struct {
     /* 0x0 */ u32 count;
     /* 0x4 */ void *pScripts[1];
-} Misc14ScriptTable; // Size: 0x8
+} BattleScriptTable; // Size: 0x8
 
 // The entry list a model node owns: the node table built from the part
 // descriptors, the animation entries built from the script table, and the
@@ -479,7 +479,7 @@ typedef struct {
     /* 0x12 */ s16 scaleY;
     /* 0x14 */ s16 scaleZ;
     /* 0x16 */ u16 pad16;
-    /* 0x18 */ Misc14PartDesc *pPartDescs;
+    /* 0x18 */ BattlePartDesc *pPartDescs;
 } Misc14EntryList; // Size: 0x1C
 
 // PARKED 97.91%, 592 bytes = retail. Only residual: retail's 'move s1,s0' (the script base loop 2
@@ -491,24 +491,24 @@ typedef struct {
 // and pScript used before it, the copy lands exactly where retail has it (but then pCfg and pScript
 // swap s0/t1). Needed: a use of pScript between the calls that survives cse while pCfg is copied
 // first. Ruled out: 1800 position/source mixes of base, all positions of the pCfg copy, loop notes
-// at every statement, a second config or cursor variable for loop 2, a void* or Misc14AnimCfg*
+// at every statement, a second config or cursor variable for loop 2, a void* or BattleAnimConfig*
 // parameter with its own cursor, chained assignments, and identical if/else arms around every run of
 // statements up to the first loop (5 differing lines at best).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008B13C);
 #else
-void func_8008B13C(Misc14AnimSpec *pScript, Misc14Anim *pAnim, Misc14ModelNode *pNode) {
+void func_8008B13C(BattleAnimSpec *pScript, Misc14Anim *pAnim, Misc14ModelNode *pNode) {
     u32 base = (u32)pScript;
-    Misc14AnimCfg *pCfg = (Misc14AnimCfg *)pScript;
+    BattleAnimConfig *pCfg = (BattleAnimConfig *)pScript;
     Misc14ModelNode **pNodes = ((Misc14EntryList *)pNode->pData)->pNodes;
-    Misc14AnimEntry *pEntry;
-    Misc14AnimTrack *pTrack;
+    BattleAnimKey *pEntry;
+    BattleAnimTrack *pTrack;
     Misc14ModelNode *pPart;
     u32 i;
 
     pAnim->pConfig = pCfg;
     HeapSetCurrentContentType(0x10);
-    pEntry = HeapAlloc(pCfg->entryCount * sizeof(Misc14AnimEntry) + pCfg->trackCount * sizeof(Misc14AnimTrack), 0);
+    pEntry = HeapAlloc(pCfg->entryCount * sizeof(BattleAnimKey) + pCfg->trackCount * sizeof(BattleAnimTrack), 0);
     pAnim->pEntries = pEntry;
     pTrack = pEntry + pCfg->entryCount;
     pAnim->pTracks = pTrack;
@@ -600,15 +600,15 @@ extern void BattleSetNodeEntryList(Misc14ModelNode *pNode, Misc14EntryList *pDat
 extern Misc14EntryList *BattleCreateEntryList(void);
 extern Misc14ModelPart *BattleCreateModelPart(void);
 extern void BattleAttachModelPart(Misc14ModelPart *pPart, ModelPart *pModelPart);
-extern void func_8008B13C(Misc14AnimSpec *pScript, Misc14Anim *pAnim, Misc14ModelNode *pNode);
+extern void func_8008B13C(BattleAnimSpec *pScript, Misc14Anim *pAnim, Misc14ModelNode *pNode);
 
 Misc14ModelNode *func_8008B38C(Misc14Reloc *pBlock) {
-    Misc14ModelNode *pNode;
+    Misc14ModelNode *pRoot;
     void *pData = pBlock->pModelData;
-    Misc14PartSet *pParts = (Misc14PartSet *)pBlock->pPartList;
-    Misc14ScriptTable *pScripts = (Misc14ScriptTable *)pBlock->pPointerList;
+    BattlePartSet *pParts = (BattlePartSet *)pBlock->pPartList;
+    BattleScriptTable *pScripts = (BattleScriptTable *)pBlock->pPointerList;
     u32 count = pParts->count;
-    Misc14PartDesc *pDesc = pParts->descs;
+    BattlePartDesc *pDesc = pParts->descs;
     Misc14EntryList *pList;
     Misc14ModelNode **pNodes;
     Misc14ModelNode *pPart;
@@ -620,8 +620,8 @@ Misc14ModelNode *func_8008B38C(Misc14Reloc *pBlock) {
     HeapSetCurrentContentType(0x12);
     pNodes = HeapAlloc(count * 4, 0);
     pList = BattleCreateEntryList();
-    pNode = BattleCreateObject();
-    BattleSetNodeEntryList(pNode, pList);
+    pRoot = BattleCreateObject();
+    BattleSetNodeEntryList(pRoot, pList);
     pList->pNodes = pNodes;
     pList->nodeCount = count;
     pList->pPartDescs = pDesc;
@@ -634,7 +634,7 @@ Misc14ModelNode *func_8008B38C(Misc14Reloc *pBlock) {
             BattleAttachModelPart(pModelPart, &((ModelFileHeader *)pData)->modelParts[pDesc[i].modelIndex]);
         }
         if (pDesc[i].parent == -1) {
-            BattleAppendListEntry(pNode, pPart);
+            BattleAppendListEntry(pRoot, pPart);
         } else {
             BattleAppendListEntry(pNodes[pDesc[i].parent], pPart);
         }
@@ -649,18 +649,18 @@ Misc14ModelNode *func_8008B38C(Misc14Reloc *pBlock) {
         // pData, the model file above, carries the script table from here on.
         pData = pScripts;
         HeapSetCurrentContentType(0x11);
-        pAnim = HeapAlloc(((Misc14ScriptTable *)pData)->count * sizeof(Misc14Anim), 0);
+        pAnim = HeapAlloc(((BattleScriptTable *)pData)->count * sizeof(Misc14Anim), 0);
         pList->pEntries = pAnim;
-        pList->animCount = ((Misc14ScriptTable *)pData)->count;
-        for (i = 0; i < ((Misc14ScriptTable *)pData)->count; i++) {
-            if (((Misc14ScriptTable *)pData)->pScripts[i] != NULL) {
-                func_8008B13C(((Misc14ScriptTable *)pData)->pScripts[i], &pAnim[i], pNode);
+        pList->animCount = ((BattleScriptTable *)pData)->count;
+        for (i = 0; i < ((BattleScriptTable *)pData)->count; i++) {
+            if (((BattleScriptTable *)pData)->pScripts[i] != NULL) {
+                func_8008B13C(((BattleScriptTable *)pData)->pScripts[i], &pAnim[i], pRoot);
             } else {
                 pAnim[i].pConfig = NULL;
             }
         }
     }
-    return pNode;
+    return pRoot;
 }
 
 
@@ -682,40 +682,40 @@ Misc14ModelNode *func_8008B38C(Misc14Reloc *pBlock) {
 
 extern s32 func_8008B730(Misc14Anim *pAnim, s32 arg1, s32 arg2);
 
-void BattleSetAnimPosition(void *pA, s32 arg1) {
-    func_8008B730(pA, arg1, 1);
+void BattleSetAnimPosition(void *pAnim, s32 frames) {
+    func_8008B730(pAnim, frames, 1);
 }
 
-s16 BattleInterpolateAngle(s32 arg0, s32 arg1, s32 arg2) {
-    s32 value;
+s16 BattleInterpolateAngle(s32 angle, s32 target, s32 frames) {
+    s32 result;
     s32 diff;
 
-    arg0 &= 0xFFF;
-    diff = (arg0 - arg1) & 0xFFF;
+    angle &= 0xFFF;
+    diff = (angle - target) & 0xFFF;
     if (diff != 0) {
         if (diff < 0x800) {
-            value = arg0 - diff / arg2;
+            result = angle - diff / frames;
         } else {
-            value = arg0 + (0x1000 - diff) / arg2;
+            result = angle + (0x1000 - diff) / frames;
         }
     } else {
-        value = arg0;
+        result = angle;
     }
-    return value;
+    return result;
 }
 
-// Steps the 12-bit angle arg0 toward arg1 by arg2, taking the direction from the
+// Steps the 12-bit angle toward target by step, taking the direction from the
 // signed delta and randomising the exact half-turn tie; a step that would pass the
 // target clamps to it. The two step bodies are shared by both dispatches (retail
 // inlines the step compute at all four sites), so the arms are jumped to rather
 // than repeated: gcc 2.7.2 cross-jumps only one of two duplicated arm pairs.
-s16 BattleStepAngleToward(s32 arg0, s32 arg1, s32 arg2) {
+s16 BattleStepAngleToward(s32 angle, s32 target, s32 step) {
     s32 diff;
-    s16 ang = arg1;
-    s16 var;
+    s16 goal = target;
+    s16 result;
 
-    var = arg0;
-    diff = (arg0 - arg1) & 0xFFF;
+    result = angle;
+    diff = (angle - target) & 0xFFF;
     if (diff != 0) {
         if (diff == 0x800) {
             if (rand() & 1) {
@@ -728,19 +728,19 @@ s16 BattleStepAngleToward(s32 arg0, s32 arg1, s32 arg2) {
         }
         goto plus;
     minus:
-        var -= arg2;
-        if (((var - ang) & 0xFFF) > 0x800) {
-            var = ang;
+        result -= step;
+        if (((result - goal) & 0xFFF) > 0x800) {
+            result = goal;
         }
         goto done;
     plus:
-        var += arg2;
-        if (((var - ang) & 0xFFF) < 0x800) {
-            var = ang;
+        result += step;
+        if (((result - goal) & 0xFFF) < 0x800) {
+            result = goal;
         }
     done:;
     }
-    return var;
+    return result;
 }
 
 
@@ -749,30 +749,30 @@ s16 BattleStepAngleToward(s32 arg0, s32 arg1, s32 arg2) {
 
 
 
-s32 func_8008B730(Misc14Anim *pAnim, s32 arg1, s32 arg2) {
-    Misc14AnimEntry *pEntry;
-    Misc14AnimTrack *pTrack;
+s32 func_8008B730(Misc14Anim *pAnim, s32 frames, s32 blendFrames) {
+    BattleAnimKey *pEntry;
+    BattleAnimTrack *pTrack;
     u8 *pScript;
-    s8 c;
+    s8 code;
     s32 i;
     s32 j;
-    s32 pos;
+    s32 position;
 
     if (pAnim->pConfig == NULL) {
         return 1;
     }
-    if (arg1 != 0) {
-        pos = pAnim->position;
-        if (pos + arg1 > pAnim->pConfig->length) {
-            arg1 = pAnim->pConfig->length - pos;
+    if (frames != 0) {
+        position = pAnim->position;
+        if (position + frames > pAnim->pConfig->length) {
+            frames = pAnim->pConfig->length - position;
         }
-        pAnim->position += arg1;
-        arg2 -= arg1;
-        if (arg2 <= 0) {
-            arg2 = 1;
+        pAnim->position += frames;
+        blendFrames -= frames;
+        if (blendFrames <= 0) {
+            blendFrames = 1;
         }
         pEntry = pAnim->pEntries;
-        if (arg2 == 1) {
+        if (blendFrames == 1) {
             i = 0;
             while (i < pAnim->pConfig->entryCount) {
                 *(u16 *)pEntry->pValue = pEntry->target;
@@ -785,9 +785,9 @@ s32 func_8008B730(Misc14Anim *pAnim, s32 arg1, s32 arg2) {
                 u16 value = *pEntry->pValue;
 
                 if (pEntry->isAngle != 0) {
-                    *pEntry->pValue = BattleInterpolateAngle((s16)value, (s16)pEntry->target, arg2);
+                    *pEntry->pValue = BattleInterpolateAngle((s16)value, (s16)pEntry->target, blendFrames);
                 } else {
-                    *pEntry->pValue = value + ((s16)pEntry->target - (s16)value) / arg2;
+                    *pEntry->pValue = value + ((s16)pEntry->target - (s16)value) / blendFrames;
                 }
                 i++;
                 pEntry++;
@@ -796,17 +796,17 @@ s32 func_8008B730(Misc14Anim *pAnim, s32 arg1, s32 arg2) {
         pTrack = pAnim->pTracks;
         i = 0;
         while (i < pAnim->pConfig->trackCount) {
-            for (j = 0; j < arg1; j++) {
+            for (j = 0; j < frames; j++) {
                 if (pTrack->wait != 0) {
                     pTrack->wait--;
                 } else {
                     pScript = pTrack->pScript;
                     pTrack->pScript = pScript + 1;
-                    c = *(s8 *)pScript;
-                    if (c & 0x80) {
-                        s32 bits = c & 0x3F;
+                    code = *(s8 *)pScript;
+                    if (code & 0x80) {
+                        s32 bits = code & 0x3F;
 
-                        if (c & 0x40) {
+                        if (code & 0x40) {
                             pTrack->pScript = pScript + 2;
                             bits |= (s32)((u32)pScript[1] << 24) >> 18;
                             pTrack->step = bits;
@@ -814,26 +814,26 @@ s32 func_8008B730(Misc14Anim *pAnim, s32 arg1, s32 arg2) {
                             pTrack->wait = bits;
                         }
                     } else {
-                        pTrack->step = (s8)(c << 1) >> 1;
+                        pTrack->step = (s8)(code << 1) >> 1;
                     }
                 }
                 pTrack->value += pTrack->step;
             }
-            if (arg2 == 1) {
+            if (blendFrames == 1) {
                 *pTrack->pValue = pTrack->value;
             } else {
                 u16 value = *pTrack->pValue;
 
                 if (pTrack->isAngle != 0) {
-                    *pTrack->pValue = BattleInterpolateAngle((s16)value, (s16)pTrack->value, arg2);
+                    *pTrack->pValue = BattleInterpolateAngle((s16)value, (s16)pTrack->value, blendFrames);
                 } else {
-                    *pTrack->pValue = value + ((s16)pTrack->value - (s16)value) / arg2;
+                    *pTrack->pValue = value + ((s16)pTrack->value - (s16)value) / blendFrames;
                 }
             }
             i++;
             pTrack++;
         }
-        if (pAnim->position == pAnim->pConfig->length && arg2 == 1) {
+        if (pAnim->position == pAnim->pConfig->length && blendFrames == 1) {
             return 1;
         }
         return 0;
@@ -847,31 +847,31 @@ s32 func_8008B730(Misc14Anim *pAnim, s32 arg1, s32 arg2) {
 typedef struct {
     /* 0x00 */ u32 regs[0x20];
     /* 0x80 */ u32 stackBase;
-} Misc14Work; // Size: 0x84
+} BattleTask; // Size: 0x84
 
-Misc14Work *BattleCreateWorkBlock(u32 arg0, u32 arg1, u32 arg2, s32 arg3) {
-    Misc14Work *p;
+BattleTask *BattleCreateWorkBlock(u32 entry, u32 arg, u32 stackBase, s32 stackWords) {
+    BattleTask *pTask;
     s32 i;
-    u32 value;
+    u32 stackTop;
 
     HeapSetCurrentContentType(3);
-    p = HeapAlloc(0x84, 2);
+    pTask = HeapAlloc(0x84, 2);
     for (i = 0x1F; i >= 0; i--) {
-        p->regs[i] = 0;
+        pTask->regs[i] = 0;
     }
-    p->stackBase = arg2;
-    p->regs[0x1C] = GetGp();
-    value = p->stackBase + arg3 * 4;
-    p->regs[0x1F] = arg0;
-    p->regs[4] = arg1;
-    p->regs[0x1D] = value;
-    p->regs[0x1E] = value;
-    func_8008BB3C(p);
-    return p;
+    pTask->stackBase = stackBase;
+    pTask->regs[0x1C] = GetGp();
+    stackTop = pTask->stackBase + stackWords * 4;
+    pTask->regs[0x1F] = entry;
+    pTask->regs[4] = arg;
+    pTask->regs[0x1D] = stackTop;
+    pTask->regs[0x1E] = stackTop;
+    func_8008BB3C(pTask);
+    return pTask;
 }
 
-void BattleFreeWorkBuffer(void *pMem) {
-    HeapFree(pMem);
+void BattleFreeWorkBuffer(void *pTask) {
+    HeapFree(pTask);
 }
 
 // Handwritten assembly ($t0/$t1 scratch with $v0 free): restores the saved $sp and argument.

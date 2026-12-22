@@ -93,9 +93,9 @@ typedef struct {
     /* 0x02 */ s16 vy;
     /* 0x04 */ s16 vz;
     /* 0x06 */ u8 pad6[0x62];
-} BattlingEntry68; // Size: 0x68
+} BattlingCrossCenter; // Size: 0x68
 
-extern BattlingEntry68 D_8009A988[];
+extern BattlingCrossCenter D_8009A988[];
 
 typedef union {
     /* 0x0 */ u32 word;
@@ -172,9 +172,9 @@ typedef struct {
 extern s32 BattleSetGaugeBarPrimColor(BattlingGaugeState *pState, POLY_F4 *pPrim);
 extern void BattleQueueGaugeBarPrims(u8 *pOt, void *pBase, s32 value, s32 flag);
 
-void BattleQueueGaugePrims(BattlingGaugeState *arg0, BattlingGaugeState *arg1) {
+void BattleQueueGaugePrims(BattlingGaugeState *pState0, BattlingGaugeState *pState1) {
     BattlingGaugeEnv *pEnv;
-    POLY_FT4 *pPacket;
+    POLY_FT4 *pBarQuad;
     s32 i;
     s32 fade;
     s32 bright;
@@ -183,7 +183,7 @@ void BattleQueueGaugePrims(BattlingGaugeState *arg0, BattlingGaugeState *arg1) {
 
     pEnv = &g_BattleDrawEnvPair[g_BattleDrawBufferIndex];
 
-    i = arg0->segments;
+    i = pState0->segments;
     if (i > 0) {
         AddPrim(g_BattleRootOrderingTable, &pEnv->gauge[0]);
     }
@@ -194,7 +194,7 @@ void BattleQueueGaugePrims(BattlingGaugeState *arg0, BattlingGaugeState *arg1) {
         AddPrim(g_BattleRootOrderingTable, &pEnv->gauge[2]);
     }
 
-    i = arg1->segments;
+    i = pState1->segments;
     if (i > 0) {
         AddPrim(g_BattleRootOrderingTable, &pEnv->gauge[3]);
     }
@@ -205,10 +205,10 @@ void BattleQueueGaugePrims(BattlingGaugeState *arg0, BattlingGaugeState *arg1) {
         AddPrim(g_BattleRootOrderingTable, &pEnv->gauge[5]);
     }
 
-    if (BattleSetGaugeBarPrimColor(arg0, &pEnv->meter[2]) != 0) {
+    if (BattleSetGaugeBarPrimColor(pState0, &pEnv->meter[2]) != 0) {
         AddPrim(g_BattleRootOrderingTable, &pEnv->meter[2]);
     }
-    if (BattleSetGaugeBarPrimColor(arg1, &pEnv->meter[3]) != 0) {
+    if (BattleSetGaugeBarPrimColor(pState1, &pEnv->meter[3]) != 0) {
         AddPrim(g_BattleRootOrderingTable, &pEnv->meter[3]);
     }
 
@@ -230,22 +230,22 @@ void BattleQueueGaugePrims(BattlingGaugeState *arg0, BattlingGaugeState *arg1) {
     BattleQueueGaugeBarPrims(g_BattleRootOrderingTable, &pEnv->barPrim[0], g_BattleGaugeFill0, 0);
     BattleQueueGaugeBarPrims(g_BattleRootOrderingTable, &pEnv->barPrim[3], g_BattleGaugeFill1, 1);
 
-    i = ((s16)arg0->position) >> 6;
-    pPacket = &D_80095698[g_BattleDrawBufferIndex + 12];
-    pPacket->r0 = (i >= 0x39) ? (g_SpuChannelMask << 3) : 0xFF;
-    pPacket->y0 = pPacket->y1 = 0x60 - i;
-    pPacket->v0 = pPacket->v1 = g_BattleBarTexV - (i - 0x40);
+    i = ((s16)pState0->position) >> 6;
+    pBarQuad = &D_80095698[g_BattleDrawBufferIndex + 12];
+    pBarQuad->r0 = (i >= 0x39) ? (g_SpuChannelMask << 3) : 0xFF;
+    pBarQuad->y0 = pBarQuad->y1 = 0x60 - i;
+    pBarQuad->v0 = pBarQuad->v1 = g_BattleBarTexV - (i - 0x40);
 
-    i = ((s16)arg1->position) >> 6;
-    pPacket = g_BattleGaugeBarPacket1 + g_BattleDrawBufferIndex;
-    pPacket->r0 = (i >= 0x39) ? (g_SpuChannelMask << 3) : 0xFF;
-    pPacket->y0 = pPacket->y1 = 0x60 - i;
-    pPacket->v0 = pPacket->v1 = g_BattleBarTexV - (i - 0x40);
+    i = ((s16)pState1->position) >> 6;
+    pBarQuad = g_BattleGaugeBarPacket1 + g_BattleDrawBufferIndex;
+    pBarQuad->r0 = (i >= 0x39) ? (g_SpuChannelMask << 3) : 0xFF;
+    pBarQuad->y0 = pBarQuad->y1 = 0x60 - i;
+    pBarQuad->v0 = pBarQuad->v1 = g_BattleBarTexV - (i - 0x40);
 
-    if (arg0->fade != 0) {
-        fade = 0x100 - arg0->fade;
+    if (pState0->fade != 0) {
+        fade = 0x100 - pState0->fade;
         for (i = 0; i < 3; i++) {
-            u8 fadeByte = arg0->fade;
+            u8 fadeByte = pState0->fade;
             bright = (fade * 3) >> 3;
             barBright = bright;
             half = fade >> 1;
@@ -253,13 +253,13 @@ void BattleQueueGaugePrims(BattlingGaugeState *arg0, BattlingGaugeState *arg1) {
             pEnv->barBack[i].b0 = half;
             pEnv->barBack[i].r0 = bright + ((fadeByte * 0xFF) >> 8);
         }
-        BattleQueueGaugeBarPrims(g_BattleRootOrderingTable, &pEnv->barBack[0], arg0->barLength, 0);
+        BattleQueueGaugeBarPrims(g_BattleRootOrderingTable, &pEnv->barBack[0], pState0->barLength, 0);
     }
 
-    if (arg1->fade != 0) {
-        fade = 0x100 - arg1->fade;
+    if (pState1->fade != 0) {
+        fade = 0x100 - pState1->fade;
         for (i = 3; i < 6; i++) {
-            u8 fadeByte = arg1->fade;
+            u8 fadeByte = pState1->fade;
             bright = (fade * 3) >> 3;
             barBright = bright;
             half = fade >> 1;
@@ -267,7 +267,7 @@ void BattleQueueGaugePrims(BattlingGaugeState *arg0, BattlingGaugeState *arg1) {
             pEnv->barBack[i].b0 = half;
             pEnv->barBack[i].r0 = bright + ((fadeByte * 0xFF) >> 8);
         }
-        BattleQueueGaugeBarPrims(g_BattleRootOrderingTable, &pEnv->barBack[3], arg1->barLength, 1);
+        BattleQueueGaugeBarPrims(g_BattleRootOrderingTable, &pEnv->barBack[3], pState1->barLength, 1);
     }
 
     for (i = 0; i < 6; i++) {
@@ -344,11 +344,11 @@ void BattleAccumulateSpanColumns(s32 startValue, s32 startIndex, s32 endValue, s
     }
 }
 
-void BattleRenderShadedSpans(s32 arg0, s32 arg1, s32 arg2) {
+void BattleRenderShadedSpans(s32 pOt, s32 x, s32 z) {
     g_NearColor = (g_NearColor & 0xFFFFFF) | 0x24000000;
     gte_ldrgb(&g_NearColor);
     func_800732AC((void *)0x1F800120, &g_BattleSpanRenderParams, 0x30);
-    func_80072D18(arg0, arg1, arg2);
+    func_80072D18(pOt, x, z);
 }
 
 void BattleInitSpanBuffers(void) {
@@ -424,8 +424,8 @@ void BattlingLoadTextureArchive(BattlingTextureArchive *pArchive) {
     }
 }
 
-void BattleInitSemiTransQuadPacket(BattlingPacketOwner *arg0) {
-    BattlingPacket *p = arg0->packet;
+void BattleInitSemiTransQuadPacket(BattlingPacketOwner *pOwner) {
+    BattlingPacket *p = pOwner->packet;
 
     p->color.word = 0x2C101010;
     p->tagLength = 9;
@@ -436,7 +436,7 @@ void BattleInitSemiTransQuadPacket(BattlingPacketOwner *arg0) {
     p->uv1 = (g_BattleQuadTexU + 0x3F) | (g_BattleQuadTexV << 8);
     p->uv2 = g_BattleQuadTexU | ((g_BattleQuadTexV + 0x3F) << 8);
     p->uv3 = (g_BattleQuadTexU + 0x3F) | ((g_BattleQuadTexV + 0x3F) << 8);
-    arg0->packet[1] = arg0->packet[0];
+    pOwner->packet[1] = pOwner->packet[0];
 }
 
 // The ground shadow under one actor: a square on the plane under the pair of
@@ -520,16 +520,16 @@ void BattleDrawActorShadow(BattlingPacketOwner *pOwner, u_long *pOt, MATRIX *pMa
     AddPrim(pOt + otIndex, pPacket);
 }
 
-void BattleAppendEntry(s32 *arg0) {
-    s32 i = g_BattleAppendEntryCount;
+void BattleAppendEntry(s32 *pPos) {
+    s32 count = g_BattleAppendEntryCount;
 
-    if (i < 0x1F) {
-        BattlingEntry68 *pBase = D_8009A988;
-        BattlingEntry68 *p = pBase + i;
-        p->vx = arg0[0];
-        p->vy = arg0[1];
-        p->vz = arg0[2];
-        g_BattleAppendEntryCount = i + 1;
+    if (count < 0x1F) {
+        BattlingCrossCenter *pBase = D_8009A988;
+        BattlingCrossCenter *p = pBase + count;
+        p->vx = pPos[0];
+        p->vy = pPos[1];
+        p->vz = pPos[2];
+        g_BattleAppendEntryCount = count + 1;
     }
 }
 // One flat line of a battle target's cross, colour and code written as the
@@ -616,36 +616,36 @@ void BattleDrawTargetCrosses(u8 *pOt) {
     g_BattleAppendEntryCount = 0;
 }
 
-void *BattleAllocLineSlot(s32 *arg0, s32 *arg1, s32 arg2) {
+void *BattleAllocLineSlot(s32 *pStart, s32 *pEnd, s32 colorMask) {
     s32 i;
 
     for (i = 0; i < 0x64; i++) {
-        BattlingSlot *p = &g_BattleLineSlots[i];
+        BattlingSlot *pSlot = &g_BattleLineSlots[i];
 
-        if (p->count == 0) {
-            p->count = 1;
-            p->pos[0].vx = arg0[0];
-            p->pos[0].vy = arg0[1];
-            p->pos[0].vz = arg0[2];
-            p->pos[1].vx = arg1[0];
-            p->pos[1].vy = arg1[1];
-            p->pos[1].vz = arg1[2];
-            p->prim[0].r0 = (arg2 & 2) * 0x7F;
-            p->prim[0].g0 = (arg2 & 4) * 0x3F;
-            p->prim[0].b0 = (arg2 & 1) * 0xFF;
-            p->prim[1].r0 = (arg2 & 2) * 0x7F;
-            p->prim[1].g0 = (arg2 & 4) * 0x3F;
-            p->prim[1].b0 = (arg2 & 1) * 0xFF;
-            return p;
+        if (pSlot->count == 0) {
+            pSlot->count = 1;
+            pSlot->pos[0].vx = pStart[0];
+            pSlot->pos[0].vy = pStart[1];
+            pSlot->pos[0].vz = pStart[2];
+            pSlot->pos[1].vx = pEnd[0];
+            pSlot->pos[1].vy = pEnd[1];
+            pSlot->pos[1].vz = pEnd[2];
+            pSlot->prim[0].r0 = (colorMask & 2) * 0x7F;
+            pSlot->prim[0].g0 = (colorMask & 4) * 0x3F;
+            pSlot->prim[0].b0 = (colorMask & 1) * 0xFF;
+            pSlot->prim[1].r0 = (colorMask & 2) * 0x7F;
+            pSlot->prim[1].g0 = (colorMask & 4) * 0x3F;
+            pSlot->prim[1].b0 = (colorMask & 1) * 0xFF;
+            return pSlot;
         }
     }
     return NULL;
 }
-void BattleCreateLineSlot(s32 arg0, s32 *arg1, s32 arg2, s16 arg3) {
-    BattlingSlot *pSlot = BattleAllocLineSlot(arg0, arg1, arg2);
+void BattleCreateLineSlot(s32 pStart, s32 *pEnd, s32 colorMask, s16 lifetime) {
+    BattlingSlot *pSlot = BattleAllocLineSlot(pStart, pEnd, colorMask);
 
     if (pSlot != NULL) {
-        pSlot->count = arg3;
+        pSlot->count = lifetime;
     }
 }
 
@@ -658,7 +658,7 @@ void BattleClearLineSlots(void) {
     }
 }
 
-void BattleDrawLineSlots(void *arg0) {
+void BattleDrawLineSlots(void *pOt) {
     SVECTOR pos[2];
     s32 i;
 
@@ -679,130 +679,130 @@ void BattleDrawLineSlots(void *arg0) {
             gte_rtpt();
             gte_stsxy01(&pSlot->prim[g_BattleDrawBufferIndex].x0, &pSlot->prim[g_BattleDrawBufferIndex].x1);
             setLineF2(&pSlot->prim[g_BattleDrawBufferIndex]);
-            func_800316C0(arg0, &pSlot->prim[g_BattleDrawBufferIndex]);
+            func_800316C0(pOt, &pSlot->prim[g_BattleDrawBufferIndex]);
         }
     }
 }
 
-void BattleNormalizeVector(VECTOR *arg0, VECTOR *arg1) {
+void BattleNormalizeVector(VECTOR *pIn, VECTOR *pOut) {
     VECTOR normal;
-    s32 sqrt;
+    s32 divisor;
     s32 largestComponent;
 
-    normal = *arg0;
+    normal = *pIn;
     largestComponent = MathGetLargestVectorComponent(normal.vx, normal.vy, normal.vz);
     if (largestComponent < 0) {
         largestComponent = -largestComponent;
     }
-    sqrt = SquareRoot0(largestComponent);
-    normal.vx = normal.vx / sqrt;
-    normal.vy = normal.vy / sqrt;
-    normal.vz = normal.vz / sqrt;
-    VectorNormal(&normal, arg1);
+    divisor = SquareRoot0(largestComponent);
+    normal.vx = normal.vx / divisor;
+    normal.vy = normal.vy / divisor;
+    normal.vz = normal.vz / divisor;
+    VectorNormal(&normal, pOut);
 }
 
-void BattleNormalizeVectorToShort(VECTOR *arg0, SVECTOR *arg1) {
+void BattleNormalizeVectorToShort(VECTOR *pIn, SVECTOR *pOut) {
     VECTOR normal;
-    s32 sqrt;
+    s32 divisor;
     s32 largestComponent;
 
-    normal = *arg0;
+    normal = *pIn;
     largestComponent = MathGetLargestVectorComponent(normal.vx, normal.vy, normal.vz);
     if (largestComponent < 0) {
         largestComponent = -largestComponent;
     }
-    sqrt = SquareRoot0(largestComponent);
-    normal.vx = normal.vx / sqrt;
-    normal.vy = normal.vy / sqrt;
-    normal.vz = normal.vz / sqrt;
-    VectorNormalS(&normal, arg1);
+    divisor = SquareRoot0(largestComponent);
+    normal.vx = normal.vx / divisor;
+    normal.vy = normal.vy / divisor;
+    normal.vz = normal.vz / divisor;
+    VectorNormalS(&normal, pOut);
 }
 
-void BattleNormalizeShortToShort(SVECTOR *arg0, SVECTOR *arg1) {
+void BattleNormalizeShortToShort(SVECTOR *pIn, SVECTOR *pOut) {
     VECTOR normal;
-    s32 sqrt;
+    s32 divisor;
     s32 largestComponent;
 
-    normal.vx = arg0->vx;
-    normal.vy = arg0->vy;
-    normal.vz = arg0->vz;
+    normal.vx = pIn->vx;
+    normal.vy = pIn->vy;
+    normal.vz = pIn->vz;
     largestComponent = MathGetLargestVectorComponent(normal.vx, normal.vy, normal.vz);
     if (largestComponent < 0) {
         largestComponent = -largestComponent;
     }
-    sqrt = SquareRoot0(largestComponent);
-    normal.vx = normal.vx / sqrt;
-    normal.vy = normal.vy / sqrt;
-    normal.vz = normal.vz / sqrt;
-    VectorNormalS(&normal, arg1);
+    divisor = SquareRoot0(largestComponent);
+    normal.vx = normal.vx / divisor;
+    normal.vy = normal.vy / divisor;
+    normal.vz = normal.vz / divisor;
+    VectorNormalS(&normal, pOut);
 }
 
-s32 BattleVectorLength(s32 *arg0) {
-    long out[3];
+s32 BattleVectorLength(s32 *pVector) {
+    long squared[3];
 
-    gte_ldlvl(arg0);
+    gte_ldlvl(pVector);
     gte_nop();
     gte_nop();
     gte_sqr0_b();
-    gte_stlvnl(out);
-    return SquareRoot0(out[0] + out[1] + out[2]);
+    gte_stlvnl(squared);
+    return SquareRoot0(squared[0] + squared[1] + squared[2]);
 }
 
-s32 BattleVectorLength2D(s32 *arg0) {
-    long out[3];
+s32 BattleVectorLength2D(s32 *pVector) {
+    long squared[3];
 
-    gte_ldlvl(arg0);
+    gte_ldlvl(pVector);
     gte_nop();
     gte_nop();
     gte_sqr0_b();
-    gte_stlvnl(out);
-    return SquareRoot0(out[0] + out[2]);
+    gte_stlvnl(squared);
+    return SquareRoot0(squared[0] + squared[2]);
 }
 
-s32 BattleVectorDistance(s32 *arg0, s32 *arg1) {
-    long out[3];
+s32 BattleVectorDistance(s32 *pFrom, s32 *pTo) {
+    long delta[3];
 
-    out[0] = arg1[0] - arg0[0];
-    out[1] = arg1[1] - arg0[1];
-    out[2] = arg1[2] - arg0[2];
-    gte_ldlvl(out);
+    delta[0] = pTo[0] - pFrom[0];
+    delta[1] = pTo[1] - pFrom[1];
+    delta[2] = pTo[2] - pFrom[2];
+    gte_ldlvl(delta);
     gte_nop();
     gte_nop();
     gte_sqr0_b();
-    gte_stlvnl(out);
-    return SquareRoot0(out[0] + out[1] + out[2]);
+    gte_stlvnl(delta);
+    return SquareRoot0(delta[0] + delta[1] + delta[2]);
 }
 
-s32 BattleVectorDistance2D(s32 *arg0, s32 *arg1) {
-    long out[3];
+s32 BattleVectorDistance2D(s32 *pFrom, s32 *pTo) {
+    long delta[3];
 
-    out[0] = arg1[0] - arg0[0];
-    out[2] = arg1[2] - arg0[2];
-    gte_ldlvl(out);
+    delta[0] = pTo[0] - pFrom[0];
+    delta[2] = pTo[2] - pFrom[2];
+    gte_ldlvl(delta);
     gte_nop();
     gte_nop();
     gte_sqr0_b();
-    gte_stlvnl(out);
-    return SquareRoot0(out[0] + out[2]);
+    gte_stlvnl(delta);
+    return SquareRoot0(delta[0] + delta[2]);
 }
 
-void BattleSetSlotBit(s32 arg0) {
+void BattleSetSlotBit(s32 slot) {
     s32 bit = 1;
 
-    bit <<= arg0 & 7;
-    g_BattleSlotBits[arg0 >> 3] |= bit;
+    bit <<= slot & 7;
+    g_BattleSlotBits[slot >> 3] |= bit;
 }
 
-s32 BattleTestSlotBit(s32 arg0) {
+s32 BattleTestSlotBit(s32 slot) {
     s32 bit = 1;
 
-    bit <<= arg0 & 7;
-    return g_BattleSlotBits[arg0 >> 3] & bit;
+    bit <<= slot & 7;
+    return g_BattleSlotBits[slot >> 3] & bit;
 }
 
-void BattleClearSlotBit(s32 arg0) {
+void BattleClearSlotBit(s32 slot) {
     s32 mask = 1;
 
-    mask <<= arg0 & 7;
-    g_BattleSlotBits[arg0 >> 3] &= ~mask;
+    mask <<= slot & 7;
+    g_BattleSlotBits[slot >> 3] &= ~mask;
 }
