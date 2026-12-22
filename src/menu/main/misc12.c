@@ -322,115 +322,74 @@ void MenuUpdateCharacterWindow(s32 arg0, u_char arg1) {
         g_Menu->pManager->characterWindowBuilt = 1;
     }
 }
-// Parked: 91.06% at retail's EXACT size (904 bytes / 226 insns; the park before it
-// was 88.39 / 900 / 225). Retail's shape, all of which this body already emits: the
-// entry-block hoist s7 = s0 + 2 is the texture RECT's y address (pTextureY), the y
-// store goes through it and LoadImage's RECT argument is derived from it,
-// addiu a0,s7,-2, so the RECT base needs no register inside the loop.
-// THE WHOLE RESIDUAL IS THE CALLEE-SAVED HAND-OUT, at retail's exact size and insn
-// count (212 differing lines, every one a register rename). Retail hands out
-// s0 = pTextureRect (REUSED as uv) s1 = pClut (REUSED as uvBase) s2 = index s3 = i
-// s4 = the 0x80 stride s5 = the chunk base s6 = shouldClear s7 = pTextureY; this
-// body gets uv = s0 index = s1 i = s2 stride = s3 pClut = s4 s5 s6 s7. Read this
-// round off the unit's own cc1 dumps (cpp the .i, then cc1 with -da -dl -dg): the
-// hand-out order is exactly floor_log2(refs)*refs/live - index 30 refs/173 insns =
-// 0.690, i 9/48 = 0.551, pTextureRect 15/89 = 0.500, pClut 7/51 = 0.269, chunk 4/45
-// = 0.174, shouldClear 5/105 = 0.094, pTextureY 5/118 = 0.084 - so the one register
-// that has to move is pClut, from 5th to 2nd, i.e. above index, and at 7 refs that
-// needs a live range under 19 insns. Retail's own la for it sits in the entry block
-// (0x22910) and its last use is LoadImage after memmove, so no statement position
-// retail's stream allows gets there; a 226-instruction body at retail's size has no
-// source handle on this rotation, hence the park.
-// Re-measured this round, so it is not re-tried: one reused RECT* pRect for BOTH
-// rects (it does become a call-crossing allocno, since LoadImage takes it after
-// memmove, and does get a callee-saved register) -> 85.38 / 904 / 226, pRect = s2
-// after index and i, exactly the old park's number.
-// Dead ends carried over, all still true: two RECT pointer locals with
-// LoadImage(pTextureRect) or LoadImage((RECT*)pTextureRect) -> 228 / 912 with a
-// ninth saved register; pClutRect's la left at the top -> 88.98; moving that la
-// below the texture w/h stores (retail's la order) is what took 88.98 to 91.06 and
-// cut differing lines 260 -> 212; the three-part INCOMPLETE ARRAY extern spelling
-// of the 0x801EA8C4 block is required (a struct view folds to one la, 89.73 / 892 /
-// 223); the rect x expression must stay index * 4 + 0x140 - (index / 0x10) * 0x40;
-// the preset is not the cause (2.7.2 80.35, 2.7.2-cdk 79.11); one uv-style local
-// shared by the loop and all six switch arms rotates the whole plan (78.99 / 936).
-// Round 772 (this tree): un-parked, re-measured 91.06% / 904 / 226 again, then read the unit's own
-// cc1 allocator dumps (-da -dl -dg on build/src/menu/main/misc12.c.i with tools/gcc-2.6.0-psx/cc1
-// -O2 -G8). The hand-out is ONE allocno out of place, not a whole-plan rotation: -dg dispositions
-// give s0 = the RECT pointer (pseudo 73, block-local in the entry block, plus 78 = the texture
-// rect, 15 refs/89), s1 = index (71, 30/173), s2 = i (79, 9/54), s3 = the 0x80 stride (363, 7/31),
-// s4 = pClut (77, 7/51), s5 = chunk (128, 4/51), s6 = shouldClear (80, QI 5/105), s7 = pTextureY
-// (76, 5/118); retail is the same list with pClut SECOND (s1) and index/i/stride each one lower.
-// Retail reuses s0 for pTextureRect -> pClutRect -> uv and s1 for pClut -> uvBase, which this body
-// already reproduces (78 and 73 both land in $s0), so the only value that has to move is pClut and
-// the -dg position list is 116 324 74 330 71 78 79 363 319 [77] 84 341 82 128 80 72 76 75 - i.e.
-// it is 10th of 18 and must overtake index (30 refs / 173 insns = 0.694) at its own fixed 51-insn
-// range, which needs ~16 references (7 gives 0.269) against a stream of three uses. Quotient-closed,
-// not spelling-closed: park, do not re-open on a source-shape hunch.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E78C8);
-#else
+
+// A save slot's icon has three 0x20-high frames, at this V offset in the slot's
+// row of the texture page.
+#define SLOT_ICON_V(frame) ((index / 0x10) * 0x10 + 0x80 + (frame) * 0x20)
+
+// The head of one MenuUnk2 record as the icon animation reads it: the V offset
+// of each of its six frames.
+typedef struct {
+    s32 v[0x16];
+    s32 unk58;
+} MenuSlotIconV;
+
+typedef struct {
+    MenuSlotIconV records[0x20];
+} MenuSlotIconVTable;
+
+#define SLOT_ICON_RECORD (((MenuSlotIconVTable*)g_Menu->menuUnk2)->records[index])
+
+// Uploads save slot `index`'s icon CLUT and frames, and lays out its animation
+// from the frame count in the chunk (0x11, 0x12 or 0x13 for 1, 2 or 3 frames).
 void func_801E78C8(s32 index) {
-    RECT* pTextureRect;
-    RECT* pClutRect;
-    SystemMenu* pMenu;
-    u8* pClut;
-    u16* pTextureY;
-    s32 uvBase;
-    s32 uv;
     s32 i;
+    s32 rowV;
     u_char shouldClear;
 
     shouldClear = 1;
-    pTextureRect = D_801EA8E4;
-    pClut = D_801EA8C4;
-    pTextureY = &pTextureRect->y;
-    pTextureRect->x = index * 4 + 0x140 - (index / 0x10) * 0x40;
+    D_801EA8E4[0].x = index * 4 + 0x140 - (index / 0x10) * 0x40;
     D_801EA8E4[0].w = 4;
     D_801EA8E4[0].h = 0x10;
-    pClutRect = D_801EA8EC;
-    pClutRect->x = index * 0x10;
+    D_801EA8EC[0].x = index * 0x10;
     D_801EA8EC[0].y = index / 0x10 + 0x1C1;
     D_801EA8EC[0].w = 0x10;
     D_801EA8EC[0].h = 1;
-    memmove(pClut, &g_Menu->menuUnk2->chunks[index].pad0[0x60], 0x20);
-    LoadImage(pClutRect, (u_long*)pClut);
+    memmove(D_801EA8C4, &g_Menu->menuUnk2->chunks[index].pad0[0x60], 0x20);
+    LoadImage(D_801EA8EC, (u_long*)D_801EA8C4);
     DrawSync(0);
     for (i = 0; i < 3; i++) {
-        uvBase = (index / 0x10) * 0x10;
-        uv = uvBase + 0x80;
-        *pTextureY = i * 0x20 + uv;
-        LoadImage((RECT*)(pTextureY - 1), (u_long*)&g_Menu->menuUnk2->chunks[index].pad0[0x80 + i * 0x80]);
+        D_801EA8E4[0].y = i * 0x20 + (rowV = SLOT_ICON_V(0));
+        LoadImage(D_801EA8E4, (u_long*)&g_Menu->menuUnk2->chunks[index].pad0[0x80 + i * 0x80]);
         DrawSync(0);
     }
-    pMenu = g_Menu;
-    switch (pMenu->menuUnk2->chunks[index].pad0[2]) {
+    switch (g_Menu->menuUnk2->chunks[index].pad0[2]) {
         case 0x11:
-            ((s32*)pMenu->menuUnk2->records[index].unk0)[0] = uv;
-            ((s32*)pMenu->menuUnk2->records[index].unk0)[1] = uv;
-            ((s32*)pMenu->menuUnk2->records[index].unk0)[2] = uv;
-            ((s32*)pMenu->menuUnk2->records[index].unk0)[3] = uv;
-            ((s32*)pMenu->menuUnk2->records[index].unk0)[4] = uv;
+            SLOT_ICON_RECORD.v[0] = SLOT_ICON_V(0);
+            SLOT_ICON_RECORD.v[1] = SLOT_ICON_V(0);
+            SLOT_ICON_RECORD.v[2] = SLOT_ICON_V(0);
+            SLOT_ICON_RECORD.v[3] = SLOT_ICON_V(0);
+            SLOT_ICON_RECORD.v[4] = SLOT_ICON_V(0);
             shouldClear = 0;
-            ((s32*)pMenu->menuUnk2->records[index].unk0)[5] = uv;
+            SLOT_ICON_RECORD.v[5] = SLOT_ICON_V(0);
             break;
         case 0x12:
-            ((s32*)pMenu->menuUnk2->records[index].unk0)[0] = uv;
-            ((s32*)pMenu->menuUnk2->records[index].unk0)[1] = uvBase + 0xA0;
-            ((s32*)pMenu->menuUnk2->records[index].unk0)[2] = uv;
-            ((s32*)pMenu->menuUnk2->records[index].unk0)[3] = uvBase + 0xA0;
-            ((s32*)pMenu->menuUnk2->records[index].unk0)[4] = uv;
+            SLOT_ICON_RECORD.v[0] = SLOT_ICON_V(0);
+            SLOT_ICON_RECORD.v[1] = SLOT_ICON_V(1);
+            SLOT_ICON_RECORD.v[2] = SLOT_ICON_V(0);
+            SLOT_ICON_RECORD.v[3] = SLOT_ICON_V(1);
+            SLOT_ICON_RECORD.v[4] = SLOT_ICON_V(0);
             shouldClear = 0;
-            ((s32*)pMenu->menuUnk2->records[index].unk0)[5] = uvBase + 0xA0;
+            SLOT_ICON_RECORD.v[5] = SLOT_ICON_V(1);
             break;
         case 0x13:
-            ((s32*)pMenu->menuUnk2->records[index].unk0)[0] = uv;
-            ((s32*)pMenu->menuUnk2->records[index].unk0)[1] = uvBase + 0xA0;
-            ((s32*)pMenu->menuUnk2->records[index].unk0)[2] = uvBase + 0xC0;
-            ((s32*)pMenu->menuUnk2->records[index].unk0)[3] = uv;
-            ((s32*)pMenu->menuUnk2->records[index].unk0)[4] = uvBase + 0xA0;
+            SLOT_ICON_RECORD.v[0] = SLOT_ICON_V(0);
+            SLOT_ICON_RECORD.v[1] = SLOT_ICON_V(1);
+            SLOT_ICON_RECORD.v[2] = SLOT_ICON_V(2);
+            SLOT_ICON_RECORD.v[3] = SLOT_ICON_V(0);
+            SLOT_ICON_RECORD.v[4] = SLOT_ICON_V(1);
             shouldClear = 0;
-            ((s32*)pMenu->menuUnk2->records[index].unk0)[5] = uvBase + 0xC0;
+            SLOT_ICON_RECORD.v[5] = SLOT_ICON_V(2);
             break;
     }
     g_MenuCardSlotTotals[index / 0x10] += g_Menu->menuUnk2->chunks[index].pad0[3];
@@ -438,7 +397,6 @@ void func_801E78C8(s32 index) {
         g_Menu->menuUnk2->records[index].unk58 = 0;
     }
 }
-#endif
 
 static inline void MenuSetSystemPalette(void* pPrim, u8 flag) {
     POLY_FT4* pPoly = pPrim;
