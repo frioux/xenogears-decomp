@@ -295,6 +295,7 @@ void FieldTextBoxDrawWindow(u_long* pOt, int ctx, int index) {
 }
 
 extern u8 g_SystemBackdropColor;
+// The G and B bytes after g_SystemBackdropColor
 extern u8 D_800594D5;
 extern u8 D_800594D6;
 void FieldTextBoxInitializePrimitives(int index) {

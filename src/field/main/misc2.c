@@ -1245,6 +1245,7 @@ void FieldRenderPanorama(void) {
         g_FieldCurRenderContextIndex);
 }
 
+// Write-only Vsync(1) samples
 extern s32 D_800ADB9C;
 extern s32 D_800ADBA0;
 extern u_long* g_FieldFadedPaletteBuffer;

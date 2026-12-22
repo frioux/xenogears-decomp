@@ -2,7 +2,8 @@
 #include "field/main.h"
 #include "field/effects.h"
 
-extern int D_800ADC04; // Fade Status?
+// Fades advance only while this is 2, the one value main.c stores
+extern int D_800ADC04;
 
 void FieldFadeInitialize(void) {
     FieldFadeInitializePrimitives(0);

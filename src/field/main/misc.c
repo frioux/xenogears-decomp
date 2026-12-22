@@ -305,6 +305,7 @@ void FieldScriptWriteBattleResultCode(void) {
 extern s32 g_GameWdsBankLoadState;
 extern u8 g_BattleTransitionFlag;
 extern u8 g_BattleRequestedMode;
+// The two entries battling copies to g_BattleStartEntry0/1
 extern u8 D_8005061E;
 extern u8 D_8005061F;
 extern u8 g_BattleRequestedMatchCount;

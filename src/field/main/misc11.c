@@ -347,6 +347,7 @@ void FieldScriptVMHandlerAndWalkmeshMaterialByte(void) {
 }
 
 extern FieldActor* g_FieldScriptVMCurFieldActor;
+// Write-only copy of the next-map flags
 extern s16 D_800C3A6A;
 extern int rcos(int);
 extern int rsin(int);

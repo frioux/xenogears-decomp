@@ -28,9 +28,11 @@ extern void GameWaitForCdData(void);
 extern void GamePartySyncSkinData(void);
 extern void GamePartySyncStreamedData(void);
 extern void* g_PartyDataBuffers[];
+// Write-only
 extern s16 D_800AFD20;
 extern u16 g_FieldP1ButtonsPressed;
 extern u16 g_FieldP1ButtonsReleased;
+// Write-only: the party trail index when a jump starts
 extern s32 D_800ADB28;
 extern u16 g_FieldPadFacingAngles[]; // Camera-relative facing angle per d-pad direction
 extern u16 g_FieldAlternatePadFacingAngles[];

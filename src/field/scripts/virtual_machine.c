@@ -682,6 +682,7 @@ extern u16 g_FieldP1ButtonsPressed;
 extern char g_PlayTimeSeconds;
 extern char g_PlayTimeMinutes;
 extern char g_PlayTimeHours;
+// Only ever zeroed
 extern s32 D_8004F2F4;
 extern void FieldScriptWritePartyMemberPosition(int actorIndex);
 

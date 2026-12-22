@@ -134,6 +134,7 @@ void FieldSetStructWords14To1C(int* pData, int a, int b, int c) {
     pData[7] = c;
 }
 
+// Freed by FieldFreeTwoHeapBuffers (no callers); no writer in C
 extern void* D_800AFE80;
 extern void* D_800B069C;
 

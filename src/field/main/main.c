@@ -41,6 +41,7 @@ void FieldRenderSync(void) {
 
 extern s32 g_GameUITextureFileStaged;
 extern void* g_GameUITextureFileBuffer;
+// Only ever zeroed (with the three below)
 extern s16 D_800C2690;
 extern s16 D_800C2692;
 extern s16 D_800C38FC;

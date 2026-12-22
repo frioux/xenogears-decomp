@@ -260,6 +260,7 @@ extern s16 g_FieldP2ButtonsReleased;
 extern s16 g_FieldButtonsPressedOnce;
 extern s16 g_FieldP2ButtonsPressedOnce;
 extern s32 g_GameAudioManagerVolumeRestorePending;
+// Only ever zeroed
 extern s32 D_800B14A4;
 extern s16 g_FieldScriptMainMenuMode;
 extern s32 g_FieldParticleCurActor;
@@ -485,6 +486,7 @@ void FieldResetState(void) {
 }
 
 extern s16 g_FieldPortraitSlots[3][3];
+// g_FieldPortraitSlots[i].state (0x800B06A4 + 2)
 extern s16 D_800B06A6[3][3];
 
 void FieldResetPortraitSlots(void) {
