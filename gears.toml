@@ -325,16 +325,16 @@ paths = [ "menu/main/misc1.", "menu/main/misc2.", "menu/main/misc3.", "menu/main
     "menu/main/misc10.", "menu/main/misc11.", "menu/main/misc12.",
 ]
 
-# field/main/misc2 is one -G0 unit: FieldCameraInterpolateAndShake, FieldCameraUpdate and
-# FieldRenderGearFrame lose their match under -G8, and no function in it scores higher
-# under -G8 (screened with the parked bodies live).
+# The whole field overlay is Default's gcc 2.7.2 with no small data: every function of every
+# unit is byte-identical at -G0. FieldRenderCompass is not at -G8, and at -G8 cc1 writes a
+# unit's strings ahead of all its jump tables, while scripts/virtual_machine's retail
+# .rodata has its jump table between two of its strings.
 [[build_preset]]
-name = "XenoFieldNoGp"
+name = "XenoField"
 build_variables = {
     gp_flag = "-G0"
 }
-paths = [ "field/main/misc2." ]
-
+paths = [ "field/" ]
 
 # movie/main/misc2 wants plain gcc 2.7.2 with -G0, NOT cdk: round 83 screened
 # func_80076AF0 across every axis and `gcc-2.7.2 -O2 -G0` is the only 100.00
