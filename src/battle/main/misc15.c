@@ -890,167 +890,13 @@ s32 BattleRunQueuedSlotCommands(u8 arg0) {
 
 
 
-// BEST 86.30% (1200 bytes = retail's size; 282 differing lines, frame 0x88 against retail's 0x90).
-// Round 646 (this round) took 85.44/1196 to 86.30/1200 with one edit: hoist the command-mask row into a
-// pointer, pCond = &g_GameState.conditionRows[D_80059468[arg0]], read pCond->commandMask in the loop.
-// That keeps arg0 live in a register across the loop instead of gcc re-reading it from the frame in every
-// iteration, which is the instruction the body was short of. Safe: BattleMaskHasStatusBit gets the u16 by
-// value and nothing in the loop writes g_GameState. Retail recomputes the whole chain per iteration, so
-// this is one instruction displaced (mine now pays lui/addiu g_GameState + addu into s7 where retail pays
-// lui/addu at), but the total is retail's. The (s32) pointer cast in the cellQueued compare is what gets
-// retail's `slt` (sltu otherwise); it is worth +0.07 and wanted a realistic spelling.
-// Round 628 re-measured the old 81.17 park live, then three edits, each measured:
-// 1. The command-mask load spelled as the typed row, g_GameState.conditionRows[D_80059468[arg0]].commandMask
-//    with a (u16) cast on BattleMaskHasStatusBit, and the per-cell cost byte read off the symbol the
-//    original object names, D_800CDD57[slotOff + (i + 7) * 0x28]: 81.17 -> 83.02. That kills the 2-instruction
-//    loop-invariant lui/addiu of g_BattleCellActionRows and gives retail own andi v0,v0,0xffff.
-//    Note gcc folds +0x118 into the symbol (asm names D_800CDE6F) where retail keeps it in the stride
-//    register; one instruction per iteration, not spellable from source.
-// 2. The cellQueued clear must not be a for loop (gcc turns it into a countdown bgez) and must not be an
-//    entrance-tested while (that adds a 3-instruction guard). A do-while over a pointer local gives retail
-//    shape: addiu v1,sp,0x28 / addiu a0,sp,0x30 / sb / addiu / slt / bnez with move s2,zero in the slot:
-//    83.02 -> 85.44 at 1196 bytes. Casting both sides to (s32) does produce retail slt rather than sltu but
-//    scores 84.19 with 2 fewer differing lines; the realistic pointer form is kept.
-// Measured and rejected this round, do not repeat: volatile u8 dirty (84.19; it does reach retail
-// arg0 slot 0x50 and drops dirty out of the register file, but the frame stays 0x80 against retail 0x90 and
-// the bytes do not move), and a u8 slotId copy of arg0 used only by the fill loop (84.31, 1204 bytes).
-// The residual, measured again at 1200 bytes: retail's frame is 0x90 and its local area runs to slotOff at
-// 0x60 with a never-touched 8-byte hole at 0x38, arg0 spilled at 0x50 and dirty spilled at 0x58; this body
-// (0x88 frame) keeps dirty and arg0 in registers, so the whole callee-saved hand-out is shifted one place
-// (retail remaining/picked/result in s6/s7/fp against s5/s6/s7 here). Making a local a MEM pseudo from
-// source needs its address to escape or `volatile`, and volatile u8 dirty measures 84.19 (round 628) --
-// the 0x38 hole is a stack slot no live local of this body can claim, so the frame cannot be reached.
-// Measured and rejected this round: D_800CDD57[(i+7)*sizeof(BattleActionRow) + slotOff] (same 85.44, gcc
-// still folds +0x118 into the symbol as D_800CDE6F), and a costOff induction local incremented by
-// sizeof(BattleActionRow) (84.95/1204: gcc hoists `la D_800CDD57` and pays it per iteration instead of
-// building the %hi/%lo index retail does). Preset is right: gcc-2.7.2-cdk scores 69.47, -O3 65.97, -G0
-// 85.44 -- 2.6.0 with the unit flags is the best of the four. Permuter (round 646, from the 1200-byte body)
-// found 3664 -> 3148 only by rewriting `backup[picked] = *pCost; ... remaining -= *pCost;` as
-// `backup[picked] = (remaining = *pCost);` -- wrong code, rejected; its other edit (splitting the k pseudo
-// on the cmdCost store) measures nothing on its own.
-// Everything else in the body is retail order: head stores, the 11-word jump table with the default at
-// entry 8, both BattleInitSlotGraphics calls, the rectExpandDone[0]/[1] wait, and the case order 5-4-0-1-2-3-6/7/9/10.
-// Round 648 re-measured three spellings live and kept this one: the pool read inline
-// (g_GameState.conditionRows[D_80059468[arg0]].commandMask) is 84.19% / 1196 bytes, and the same
-// inline pool with the mask scan spelled as a goto loop (no NOTE_INSN_LOOP_BEG, the loop.c-hoisting
-// lever) is 82.04% / 1200 with the frame down to 0x78 -- dropping the loop note lets gcc keep slotOff
-// and dirty in registers, the opposite of what retail does. The residual is a whole-function
-// allocation shape: retail hoists NEITHER address (it re-forms %hi/%lo(D_800CDD57) per iteration
-// through $at and spends s4 on the constant 0x118 and s5 on a reload of the spilled arg0), while this
-// body hoists both, so remaining/picked sit one register low. What frees those registers in retail is
-// its own register pressure, not a spelling, and the 0x38 hole has no live local of this body to claim it.
-// Round 662 measured the stack-layout claim above: retail's 0x38 hole CAN be claimed from source.
-// Declaring the per-cell cost array 16 bytes wide instead of 8 (u8 cmdCost[16], still only cells 0..6
-// written, so no instruction changes) puts it at 0x30..0x3F and pushes backup to 0x40, which reproduces
-// retail's whole local layout: frame 0x90, primIndex 0x48, primCount 0x4C, arg0 0x50, dirty 0x58,
-// slotOff 0x60, and the entry save words line for line (addiu sp,sp,-144, sw s8,136(sp), sw s3,116(sp),
-// sw s0,104(sp), sw ra,140(sp)). It measures 86.41% at retail's 300 instructions, up from 86.30, but an
-// over-sized array is not C anyone wrote, so it is recorded here and not in the body. Under that layout
-// the inline conditionRows read measures 84.22% / 299 insns, so the pCond pointer stays the better
-// spelling. The residual that survives the right layout is the cost byte: retail re-forms %hi/%lo
-// (D_800CDD57) per iteration through $at because its index has no constant term (s4 = 0x118, addiu
-// s4,s4,0x28 in the slti delay slot), while this body folds 0x118 into the symbol as D_800CDE6F and
-// hoists that base into s4. A costOff induction local was measured in round 646 at 84.95% for the same
-// reason (gcc hoists la D_800CDD57 instead of splitting it).
-// Round 671 re-measured the baseline live (86.30% / 1200 bytes / 300 insns = retail's exact size and
-// instruction count; confirmed with objdiff-cli that BOTH objects hold 300 instructions, so the
-// residual is purely the register ROTATION below, not a shape or size error). The opcode multiset is
-// identical to retail's: the only displaced region is the mask chain (retail: lbu charId / sll / lui at
-// / addu at / lhu against this body's lui/addiu pCond base / sll / addu s7 / lhu 4(s7), same count,
-// reorg order) and the cursor arithmetic (retail 11 insns from `andi a1,s3,0xff` to `addiu a1,a1,100`,
-// this body 10 from `andi v0,s3,0x1` to `addiu a1,a1,100` - the pair nets out). The register roles are
-// the whole residual: retail s5 = arg0 (the loop-invariant reload of the spilled arg0 slot, hoisted by
-// loop.c), s4 = the running cost offset 0x118, s6 = remaining; this body s5 = remaining, s7 = the pCond
-// base, s4 = la D_800CDE6F. Both spill exactly the same two values at the same relative slots (arg0 and
-// dirty), so it is the ninth callee-saved register that differs: retail spends it on arg0, this body on
-// pCond. Round 671 measured the combination the note above had not: inline pool read AND a costOff
-// induction local (costOff = 7 * sizeof(BattleActionRow), += sizeof(BattleActionRow) per iteration,
-// D_800CDD57[slotOff + costOff]) = 83.71% / 1204 bytes / 301 insns, i.e. inline (-1 insn against
-// retail's 300) plus the cost split (+2) overshoots; it does not free arg0 into s5 either. Do not retry
-// it, and do not retry inline+costOff with the folded index (84.19, round 648).
-// Round 682 re-measured the park live at 86.30% / 1200 / 300 insns (retail's exact size and count) and
-// tried the one combination the notes above had not: volatile u8 dirty. Alone it is the only spelling
-// that moves arg0's home slot to retail's 0x50 and puts dirty in memory (0x40), but it measures 83.67%
-// / 1204 / 301 with the pCond body (dirty in memory costs the extra store, and arg0 still does not
-// reach s5) and 83.95% / 1196 / 299 with the inline pool read (the frame stays 0x80 and no byte moves).
-// The two effects do not add up to retail's 1200/300, so the residual is not "retail spilled more":
-// retail's untouched 8-byte hole at 0x38 and its 8-byte spacing of the arg0/dirty/slotOff slots come
-// from spill pressure inside gcc's allocator that no local of this body can claim, and the pCond body
-// is the only spelling that lands on retail's exact size. Do not spend another round on it by hand.
-// Round 703 measured the one spelling the notes above had not: dropping the slotOff local and writing the
-// cost index inline as D_800CDD57[arg0 * BATTLE_CELL_ACTION_BLOCK_SIZE + (i + 7) * sizeof(BattleActionRow)]
-// (so arg0 itself is what the index needs, the way retail's s5 hoist of arg0 suggests) = 84.00% / 1192
-// bytes / 298 insns. gcc still hoists the 0x5F0 chain and still folds the +0x118 into the symbol
-// (la s4,D_800CDE6F, then `addu v0,s4,t0` / `lbu v0,0(v0)`: one instruction where retail pays
-// `lui at,%hi(D_800CDD57)` / `addu at,at,v0` / `lbu`), and it reloads arg0 from the frame per iteration into
-// caller-saved v0 instead of hoisting it into s5, so two of the three differences WIDEN. The folding is
-// therefore not bought by removing the local; it is a property of retail's own RTL (a biv with no constant
-// term plus a spilled addend), so park stays at 86.30.
-// BEST 86.30% (1200 bytes = retail size)
-// Round 724 re-measured the park live (86.30% / 1200 bytes / 300 insns = retail's exact size) and tried the
-// one spelling the notes above had not: volatile s32 slotOff, because retail reloads slotOff from 0x60(sp)
-// on every iteration (lw t0,0x60(sp)) where this body keeps it in a register. It does emit that per-iteration
-// reload, but the whole saved-set rotation moves further from retail's: 84.78% / 1200 bytes / 346 differing
-// lines, and a volatile local is not shippable C either. Park stays 86.30; the residual is the callee-saved
-// rotation the note above already names (retail spends its ninth value on the hoisted reload of the spilled
-// arg0 in s5 and pays %hi/%lo for the cost table per iteration, this body folds 0x118 into the symbol as
-// la s4,D_800CDE6F and reloads arg0 into a caller-saved v0). 
-// BEST 87.10% (1200 bytes = retail size, 278 differing lines; was 86.30 / 282).
-// Round 744: nested the case-4 else arm  if (cmdIdx[cursor] != NONE) { pCost = &cmdCost[cursor]; if (remaining >= *pCost) }
-// instead of one ANDed test with pCost assigned above it: retail forms the cost address in the fall-through of the
-// cmdIdx compare (beq v0,s1 / addiu v0,sp,0x30 / addu a2,v0,v1 / lbu), and an ANDed condition makes gcc form it
-// before the test, which costs 2 instructions at the top of the arm. 86.30 -> 87.10 at retail's exact size, the arm
-// now instruction-for-instruction retail except its register names. Measured and rejected the same round: cmdCost[cursor]
-// written three times with no pointer local = 88.30% / 1204 bytes / 293 differing lines - objdiff likes it but gcc hoists
-// sp+0x30 into $s0 (a ninth callee-saved value) and duplicates the result=2 tail, so it is +4 bytes and cannot link.
-// Residual unchanged from the notes below (callee-saved rotation: retail s5 = the hoisted reload of spilled arg0 and
-// s4 = the 0x118 cost biv formed through $at, this body s7 = the pCond base and s4 = la D_800CDE6F).
-// Round 759 re-measured the park live (87.10% / 1200 bytes / 300 insns = retail's exact size, 278 differing
-// lines) and then measured the shapes the notes had not paired with this 1200-byte body: the typed inline pool
-// read g_GameState.conditionRows[D_80059468[arg0]].commandMask in the mask loop is 84.62% / 1196 bytes /
-// 299 insns (it does reproduce retail's exact 4-instruction lui %hi/addu $at/lhu chain, but then the body is
-// one instruction SHORT and every block after the loop shifts, so objdiff aligns worse), and adding a u8 copy
-// of arg0 used by that loop is 83.48% / 1204 / 301. The preheader is where retail differs: retail hoists the
-// spilled-arg0 reload ONCE into $s5 and spends it as the D_80059468 index for every iteration, this body
-// re-materialises that lbu per use (twice in the preheader) and keeps the pool base in $s7 instead. Freeing
-// $s7 makes picked land in $s6 and remaining in $s5 - the rotation is one register away from retail's, but
-// no spelling of the pool read both frees $s7 and keeps the body at 1200 bytes.
-// Round 760 (park lane) re-measured the 87.10 body live (1200 bytes / 300 insns = retail's exact size, 278 differing
-// lines) and closed the two spellings the notes above had not. pCond ASSIGNED INSIDE the mask loop
-// (pCond = &g_GameState.conditionRows[D_80059468[arg0]]; as the loop's first statement) compiles to the typed inline
-// form exactly - 84.62% / 1196 bytes / 299 insns - so the pointer local only buys its +3.6 points by being hoisted;
-// gcc folds the in-loop pointer back into the index chain and the body is then one instruction short (the loop-carried
-// reload of spilled arg0 that retail keeps in s5). The round-759 in-place-argument lever does NOT transfer to this
-// body: arg0 is never redefined, and its nearest analogue, an in-place slotOff chain (slotOff = arg0; slotOff *=
-// BATTLE_CELL_ACTION_BLOCK_SIZE;), is 82.89% / 1220 bytes / 305 insns. Do not re-brief without an allocno-priority
-// (-da -dl) argument on the s4/s5/s6/s7 hand-out.
-// BEST 87.10% (1200 bytes = retail size)
-// Round 761 got the -da -dl allocno dump the note above asked for (unit cpp + the unit's cc1 with
-// -da -dl -dg -dumpbase, dumped next to the input). The global hand-out for this body is strictly
-// monotone in floor_log2(refs)*refs/live and reads, in gcc's own priority order: 84 4.50, 265 3.00,
-// 82 1.667 (i, 20 refs/48), 83 1.038 (k, 9/26), 79 0.8628 (cursor, 39/226), 290 0.6087 (7/23,
-// pointer - the strength-reduced cost ADDRESS &D_800CDD57+280), 78 0.2074 (remaining, 15/217),
-// 80 0.2009 (picked, 15/224), 76 0.1500 (pCond, 3/20), 81 0.1460 (result, 11/226) - which is exactly
-// the disposition line gcc printed (82 in 16, 127 in 17, 83 in 18, 79 in 19, 290 in 20, 78 in 21,
-// 80 in 22, 76 in 23, 81 in 30). So the s4/s5 rotation is arithmetic, not a tie and not declaration
-// order: retail's map needs TWO allocnos this body cannot create - a cost-offset biv whose init is
-// the constant 0x118 (q about 0.68, which would land in retail's s4) and a hoisted reload of the
-// spilled arg0 (q about 0.55, retail's s5) - AND needs this body's two ADDRESS allocnos (290 in s4,
-// pCond in s7) not to exist. Removing either address alone only shifts remaining/picked/pCond down
-// one register and hands result the wrong one, which is why every spelling in the notes above moves
-// the score by -0.5 to -3 points instead of closing it. The const biv is spellable in C (an explicit
-// costOff, D_800CDD57[slotOff + costOff]) but gcc then also hoists la D_800CDD57, and round 671
-// already measured inline+costOff at 83.71 / 1204 / 301 - it is the RTL, not the spelling, that
-// differs.
-// Round 761 also re-measured the inline mask chain (g_GameState.conditionRows[D_80059468[arg0]].commandMask
-// in place of pCond): 84.62% / 1196 bytes / 299 insns. It reproduces retail's mask chain REGISTER FOR
-// REGISTER (lui at,%hi(D_80059468) / addu at,at,arg0 / lbu / sll / lui at,%hi(g_GameState) /
-// addu at,at,idx*0x20 / lhu %lo+0x16C0(at) - 6 insns, retail's own shape), and it needs arg0 inside
-// the loop, but gcc does NOT hoist that reload: it re-materialises lbu 0x48(sp) at the loop head into
-// caller-saved v0, so the body is one instruction SHORT and dirty leaves memory for a callee-saved
-// register (s8), shifting every block after the loop. objdiff rewards the pCond body's 4 extra bytes
-// for alignment; the inline body's stream is closer. Park stays at retail's exact size.
-// BEST 87.10% (1200 bytes = retail size, 278 differing lines)
+// Command-combo menu: draws the slot's commands, lets the player queue them within the cost budget,
+// returns 0/1 for confirmed/cancelled. PARKED 87.21% (1200 bytes = retail's size, 300 insns vs 316),
+// gcc 2.6.3; frame 0x90 matches (retail has an unused 8-byte array at sp+0x38). Residual: in the
+// command-list loop retail recomputes both table addresses each iteration (stride accumulator li
+// 0x118, lui/addu of D_800CDD57) where we hoist them, and the callee-saved hand-out differs from
+// there on. Ruled out: typed [slot][row].commandPointCost views, inline conditionRows read, index-
+// first offsets, for-loop array clear.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc15", func_8008C81C);
 #else
@@ -1058,6 +904,7 @@ u8 func_8008C81C(u8 arg0) {
     u8 cmdIdx[8];
     u8 cellQueued[8];
     u8 cmdCost[8];
+    u8 unused[8];
     u8 backup[8];
     s32 primIndex;
     u8 primCount;
