@@ -3350,99 +3350,16 @@ void FieldStreamStartImage(void) {
     }
 }
 
-// 94.74% (480 bytes against retail's 484 - ONE instruction short, so it cannot
-// link yet). Everything matches: the g_FieldMapChangeGate guard, the four
-// FieldScriptVMGetArgument calls, the switch tree (cases 0/1/2, no default), the
-// 0x140/0x100 image rect constants and the trailing globals.
-//   THE SIZE MISS is two register copies around `value` (arg7): retail keeps
-//   `addu v1,v0,zero` for the raw g_FieldStreamType store and the `& 0xC0` flags, computes
-//   `andi v0,v0,0xf` early, and copies again (`addu v1,v0,zero`) for the switch
-//   operand; here gcc masks in place and zero-extends the operand
-//   (`andi v1,v0,0xffff`), which nets one instruction less. Measured identical:
-//   `switch (value & 0xF)` vs an `int type = value & 0xF;` local, and moving that
-//   assignment either side of the g_FieldStreamFlags store.
-//   THE OTHER GAP is the tail: retail reads the instruction pointer
-//   (`lhu v0,0xcc(a0); ori v1,1`) between the g_FieldStreamLoopPlayback and
-//   g_FieldStreamSceneActive stores; here the load is hoisted above LoopPlayback.
-//   The matched-neighbour note on FieldStreamStartImageFromScript records the same hoist.
-// 94.74% (480 bytes, same size): the post-reload scheduler puts our lhu ip
-// + li 1 above the g_FieldStreamLoopPlayback store where retail has them after
-// it; a volatile store on that playbacks field does not move it, and neither does
-// one on the FIRST store of the group (g_FieldStreamId) (round 322: identical
-// 480 bytes; volatile can only pin the load lower by pinning the whole group).
-//   The size miss is the raw-value copy retail keeps (`move v1,v0` before
-//   `andi v0,v0,0xf` / `sh v1` / `andi v1,v1,0xc0`). A volatile store on the raw
-//   g_FieldStreamType store DOES produce the copy, but pins the type mask after it
-//   (89.25% 492 bytes, and 480/91.93% once the masked store is written
-//   `g_FieldStreamType = type;` instead of `&= 0xF`), so the copy and retail's AND order
-//   cannot be had together; a separate `u16 raw` local folds away (476). Statement
-//   order of `type = value & 0xF` against the raw store changes nothing in either
-//   form.
-// Round 323: the loopPlayback volatile was pinning the tail group the wrong way -
-// with a plain `g_FieldStreamLoopPlayback = 0;` retail's `lhu 0xCC(a0)` / `li
-// v1,1` sit after that `sh` and the tail matches. `int value` (476 bytes) and a
-// volatile raw store with `g_FieldStreamType = type` (476) both lose the 4 bytes; the
-// head's three-instruction residual is the copy-and-AND-order trade recorded
-// above and nothing reorders it.
-// Round 420: re-measured 94.74% (480 bytes, retail 484 - still ONE short). Three
-// more spellings tried: (a) flags store before the type mask with `g_FieldStreamType =
-// type;` -> 476/90.16; (b) `u16 type` (assigned either side of the raw store)
-// -> 480/86.97, gcc masks into a fresh register and stores the raw value from v0,
-// so the wasteful `move v1,v0` / `sh v1` / `andi v1,v1,0xc0` triple retail keeps
-// is unreachable: 2.7.2 folds copy+AND whenever the copy has one use; (c) -O3 by
-// try_flags -> 94.74. The 3-line `lhu 0xCC`/`li 1` hoist at the tail is probably
-// downstream of the same missing copy.
-// Round 462: re-measured 94.74% (480 bytes, retail 484). Two more spellings dead:
-// (a) `switch (value & 0xF)` inline with no `type` local and the masked store as
-// `g_FieldStreamType = value & 0xF;` -> identical 480 (gcc CSEs it into the same body);
-// (b) `int value` -> 476/90.16 and it names the second residual's cause: the
-// `andi v1,v0,0xffff` for the switch operand IS the HImode->SImode promotion of
-// `value & 0xF` (with an int `value` it disappears), so retail's `move v1,v0`
-// there means retail's switch operand was SImode while the raw store still forced
-// an in-place `andi v0,v0,0xf`. Net: our build either masks the type late from v0
-// (u16: 480, raw store needs no copy) or masks it into a fresh register (int: 476,
-// no copies at all); retail's "destructive mask BEFORE the raw store" ordering is
-// what no statement order produces. cdk 89.74, 2.6.0 86.97 (preset is right).
-// Round 435: re-measured 94.74% (480 bytes, retail 484 - still one instruction short). One more spelling dead: s32 value with the type mask written BEFORE the raw store (retail's own instruction order) measures 476 bytes, 31 differing lines - gcc folds the copy and puts the store back under the flags mask. cc1_probe.sh on the isolated sequence (call, raw sh, flags mask/sw, type andi, switch chain) gives our $2/$3 shape under three statement orders, so the missing move v1,v0 needs the call-result pseudo to be allocated away from $v0, which no statement order in this block does.
-// Round 617: re-measured the u16 park 94.74 / 480 (retail 484, ONE instruction short) and tried the
-// one order the earlier rounds left open - an SImode value with the raw store LAST, i.e. after BOTH
-// masks, so value's live range spans them. It is 90.16 / 476, the same body as the 'type first'
-// order: cc1 emits the two masks non-destructively into a fresh register ('andi v1,v0,0xc0' /
-// 'andi v1,v0,0xf') and the raw store from the untouched call result, so no copy and one instruction
-// fewer. Retail's 'move v1,v0' + destructive 'andi v0,v0,0xf' + 'andi v1,v1,0xc0' needs cc1 to
-// allocate the mask ON TOP of the call result while the raw store still reads a copy, which it will
-// not do while value is live after the mask - in every placement tried (rounds 322/323/420/435/462
-// and this one) it prefers the non-destructive mask. Preset screened by earlier rounds: 2.6.0 86.97,
-// cdk 89.74, -O3 94.74. Park: u16 body below at 94.74 / 480.
-// Round 640: re-measured the u16 park 94.74 / 480 (retail 484, ONE instruction short) and tried the
-// last spelling the lever left: an explicit copy local ('int value; u16 raw; raw = value;
-// g_FieldStreamType = raw; type = value & 0xF; g_FieldStreamFlags = raw & 0xC0;') 90.16 / 476 -
-// cc1 still masks non-destructively into a fresh register and reorders the raw store to the last
-// store slot, so the 'move v1,v0' before the mask is unreachable this way too. That exhausts the
-// shapes named in levers.md 'cc1-will-not-mask-destructively-on-a-call-result-while-the-value-is-
-// still-live'; presets screened (2.6.0 86.97, cdk 89.74). Park: u16 body at 94.74 / 480.
-// Round 661: re-measured the u16 park 94.74 / 480 (retail 484, ONE instruction short). Two more
-// spellings, both byte-identical to the park: (a) 'type = value & 0xF;' BEFORE the raw store (retail's
-// own instruction order: andi v0,v0,0xf then sh v1) -> identical 480, so the emission order of the
-// store against the destructive type mask is not statement order; (b) an explicit 'u16 raw; raw = value;
-// type = value & 0xF; g_FieldStreamType = raw; g_FieldStreamFlags = raw & 0xC0;' -> cc1 coalesces raw,
-// identical 480. Confirms round 640: the missing instruction is retail's pre-mask copy 'move v1,v0' for
-// the raw store, which needs the mask to be destructive on the call result while the raw value is live.
-// Round 686: re-measured 94.74% / 480 bytes / 120 insns against retail's 484 / 121 - still exactly ONE instruction short, so this body cannot link whatever its score. Re-confirmed the tail residual too: the park's plain g_FieldStreamLoopPlayback = 0 does NOT put retail's lhu 0xCC / li v1,1 after that sh here (they are hoisted above it), so round 323's 'the tail matches' line is stale for this body; it is moot while the head is 4 bytes short anyway. The missing instruction remains retail's pre-mask copy into v1 for the raw g_FieldStreamType store (head shape: copy, destructive andi 0xF on the call result, sh raw from the copy, destructive andi 0xC0 on the copy), which needs the call-result pseudo allocated away from v0 while it is still live - measured dead over rounds 322-661 (SImode/u16/copy local/statement orders) and by cc1_probe.
-// Round 725 re-measured the u16 park live: 94.74% / 480 bytes / 120 insns against retail's 484 / 121, i.e.
-// still exactly ONE instruction short, and the head diff names it precisely: retail opens with the pre-mask
-// copy 'move v1,v0' (value lives in v1, the type mask is destructive on the call result in v0) where this
-// body has no copy at all and instead pays the park's 'andi v1,v0,0xffff' (the HImode->SImode promotion of
-// the cse'd store value, which OCCUPIES the missing instruction's slot at the switch). No new spelling tried
-// beyond the recorded 322-705 set: the copy needs the call-result pseudo allocated away from v0 while still
-// live, which is the wall this park has documented six ways.
-// Round 705 re-measured the u16 park 94.74 / 480 (retail 484, ONE instruction short). One new spelling, reverted: both stores routed through an escaping 'u16 *pType = &g_FieldStreamType' so cse cannot delete the raw one -> 90.16 / 476 / 119 insns. It DOES keep both sh's (raw from v0 early, masked from v1 at retail's site) but gcc still masks non-destructively and sinks the raw store below the flags sw, so it is two instructions short and worse. Confirms the recorded wall: retail's 'move v1,v0' pre-mask copy needs the call-result pseudo tied to the destructive andi while the raw value is live, which 2.7.2 never does.
-// Round 745: NEW BEST body, 95.24% / 480 bytes / 120 insns (retail 484 / 121) - up from 94.74. One edit: the switch reads the global back ('switch (g_FieldStreamType)' after 'g_FieldStreamType &= 0xF;', semantically identical) instead of the 'type' local. That makes cc1 emit retail's SECOND copy ('move v1,v0' for the switch operand, at exactly retail's site) and drops the park's 'andi v1,v0,0xffff' promotion, so the tail's beq/slt shape is retail's; 31 -> 29 differing lines. Still ONE instruction short: retail also copies the call result into v1 ('move v1,v0' in the jal delay slot) and masks v0 destructively ('andi v0,v0,0xf') before the raw 'sh v1', where this body stores the raw value from v0 and masks v0 in place. So the raw-store copy remains the wall (rounds 322-705 list every shape that fails to produce it).
+// 95.24% (480 bytes vs 484). Retail copies the GetArgument(7) result to v1 before masking v0 in
+// place with 0xF, stores raw v1 to g_FieldStreamType, then masks v1 with 0xC0. We store from v0
+// and lose that 'move v1,v0'. Ruled out: int/u16/s16/u32 value and type locals, chained
+// assignment, re-reading the global for the flags, '&=' inside the switch expression; other
+// presets are further off.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_8008EC30);
 #else
 void func_8008EC30(void) {
-    u16 value;
+    int value;
     int type;
 
     if (g_FieldMapChangeGate.value == 0) {
@@ -3454,7 +3371,6 @@ void func_8008EC30(void) {
         g_FieldStreamTotalFrames = FieldScriptVMGetArgument(5);
         value = FieldScriptVMGetArgument(7);
         g_FieldStreamType = value;
-        type = value & 0xF;
         g_FieldStreamFlags = value & 0xC0;
         D_800C3A32 = 0x140;
         D_800C3A34 = 0x100;
