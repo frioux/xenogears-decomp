@@ -440,39 +440,11 @@ next:
    masks on the u arguments (retail's `andi a3,a3,0xf8` / `andi a3,s1,0xd0`; a plain u8
    parameter gives `andi 0xff`).
 */
-/* PARKED 98.70% at retail's exact size (400 bytes / 100 insns) under the unit's gcc-2.6.0.
-   Structure, size, instruction multiset, the u8 masks, the duplicated palette store in both
-   arms and the two inline `(POLY_FT4 *)(*(u8 **)((u8 *)g_BattleGraphicsWork + 0xA230)) +
-   (g_BattlePrimStartIndex[0] + 8 / + 10)` call addresses are all retail's (round 406).
-   Residual, ONE cause: a local-alloc tie inside the palette block. Retail loads prim into $v0
-   and its prim*5 product into $v1, then reuses $v0 for the pool base, so the join reads
-   `sll v1,v1,3`; this build mirrors the pair (prim $v1, product $v0, base $v1). ROUND 419:
-   a 3-minute permuter run from THIS body found nothing (1618 iterations, base=130 best=130),
-   and an initialised `s32 prim = g_BattlePrimStartIndex[0];` declaration at the top of each
-   arm is no change at all. The round-406 dead ends (ofs local for the prim product, POLY_FT4
-   pointer + subscript, a do-while tie mover, statement and declaration order, volatile) stand.
-*/
-/* PARKED 98.70% (400 bytes / 100 insns = retail's exact size), unit gcc-2.6.0 -O2 -G8.
-   Residual is ONE mirrored pair: retail loads prim into v0 and its prim*5 into v1 and then reuses v0
-   for the pool base; this build mirrors them (prim v1, product v0, base v1), so 30 diff lines are
-   register names only. ROUND 432 -dl on the live body: the two qtys are 'Register 89 used 2 times
-   across 3 insns in block 1' and 'Register 90 used 2 times across 3 insns in block 1' (and 99/100 in
-   block 2), i.e. IDENTICAL priority (floor_log2(2)*2/3 both), so local-alloc's hand-out is a genuine
-   tie broken by qty-scan order - neither qty can be given a distinguishing ref/live count without
-   changing retail's instruction stream, which is why the 1618-iteration permuter run (round 419,
-   base=130 best=130) found nothing. Also dead this round: a u16 pal local assigned before the store in
-   each arm (85.09%, 94 insns - the arms stop being cross-jump-mergeable), and a per-arm
-   'ofs = g_BattlePrimStartIndex[0] * 0x28' local (91.35%, 104 insns). Earlier dead ends stand: an ofs
-   local over the whole expression (65.93), POLY_FT4 pointer + subscript, s32 prim = ...[0] initialisers,
-   statement/declaration order, volatile; 2.7.2-cdk compile-fails this body.
-*/
-// ROUND 446 re-measured 98.70% (400 bytes / 100 insns = retail's exact size, unit gcc-2.6.0). Residual unchanged: ONE mirrored caller-saved pair in the palette block (retail prim=$v0, prim*5=$v1, pool base reuses $v0 and the join reads 'sll v1,v1,3'; this build prim=$v1, product=$v0, base $v1). NEW this round, and KEPT because it is the realistic spelling and measures identically: the store is the prim's clut - '((POLY_FT4 *)g_BattleGraphicsWork->pPacketPrims)[g_BattlePrimStartIndex[0] + 8].clut' (the 0x140 folds into the 0x14E displacement exactly as retail's 'sh a0,334(v0)' shows), and both call bases are 'g_BattleGraphicsWork->pPacketPrims' instead of the '(u8 *)g_BattleGraphicsWork + 0xA230' cast. -dl/-da on this body: the palette block's three qtys are 72 (4 refs/6 insns, ->$v0), 80 (4/4, ->$v1), 86 (4/3, ->$v0), so the contested pair is the prim load (80) against the product; local-alloc hands v0 to the product, retail to the prim. Nothing in the C moves it: 3 prior rounds + a 1618-iteration permuter (base=130 best=130) are on the earlier note, and the store's u8*-plus-0x14E spelling (the pre-round-446 body) measures the same 98.70.
-// ROUND 551 re-measure: 98.70%, 400 bytes / 100 insns = retail's exact size. Diff is 30 register-name lines in the palette block only (every instruction, the frame and the saved set are retail's). NEW measured this round: writing the store index base-first ('[8 + g_BattlePrimStartIndex[0]]') is no change at all - same 98.70/30 lines, so qty-scan order is not moved by operand order either. Round 432's -dl reading stands: the two qtys tie on priority (floor_log2(2)*2/3), so the allocation is a qty-scan-order tie; the rotating find_free_reg phase in the block decides it and nothing in the C shifts it (ofs locals, u16 pal locals, POLY_FT4 pointer+subscript, statement/declaration order, volatile, u8*+0x14E spelling, 2.7.2-cdk compile-fails, 1618-iteration permuter base=130 best=130).
-// ROUND 595 re-measure: 98.70% again, 400 bytes / 100 insns = retail's exact size, first run, body unchanged. Diff is 30 register-name lines in the palette block only. The four earlier notes below stand in full; the round-432 -dl reading (qtys 89 and 90 identical priority, qty-scan-order tie) and the round-419 1618-iteration permuter (base=130 best=130) close it.
-// ROUND 658 re-measure: 98.70% again, 400 bytes / 100 insns = retail's EXACT size, unit gcc-2.6.0 -O2 -G8, first run, body unchanged. The residual is still ONE thing: the palette block's {prim, product, work} triple is allocated one register-step over (retail prim=+v0, product=+v1, work=+v0; ours prim=+v1, product=+v0, work=+v1), 30 register-name lines and nothing else.
-// NEW THIS ROUND, the reason no spelling can reach it: the two builds' RTL is IDENTICAL - same insn stream, same size, same frame, same saved set, and both arms/join emit the maspsx macro form (2 insns) rather than an la (3), so the only difference is WHICH of the equal-priority qtys local-alloc processes first, and our cc1 processes the PRODUCT before the prim load while retail's processes the prim first. That order is the qsort tie order over qty_compare_1 (all four block-1 qtys tie on floor_log2(refs)*2/3, quoted from round 432's -dl), i.e. an implementation detail of the sort, not a source shape: the product cannot be created before the value it multiplies, so the one knob the an-exact-refs-and-live-tie lever names is structurally unavailable here.
-// Measured dead across rounds (do not retry): u8*+0x14E spelling (=98.70, pre-446 body), typed [prim+8].clut (=98.70, this body), base-first index '[8 + prim]' (no change), u16 pal local per arm (85.09 / 94 insns, kills the arm merge), per-arm ofs local (91.35 / 104), function-scope prim pointer, POLY_FT4*+subscript, statement/declaration order, volatile store, -O3, -G0, 2.7.2, 2.7.2-cdk (9 callee-saved), 1618-iteration permuter base=130 best=130.
-// ROUND 678 re-measure: 98.70%, 400 bytes / 100 insns = retail's exact size, unit gcc-2.6.0 -O2 -G8, body unchanged, first run. Residual = the palette block's `{prim, product, work}` triple one register-step over (retail prim=$v0 product=$v1 work=$v0, ours prim=$v1 product=$v0 work=$v1), 30 register-name lines and nothing else. NEW THIS ROUND, the preset question closed with numbers: try_flags on this body scores 55.79 under gcc-2.7.2-cdk and 81.95 under gcc-2.7.2 against 98.70 under the unit's 2.6.0, so no compiler in the repo hands the pair out retail's way. Every spelling the earlier notes list stays dead (u8*+0x14E, typed [prim+8].clut, base-first [8+prim], u16 pal per arm, per-arm ofs local, function-scope prim pointer, POLY_FT4*+subscript, statement/declaration order, volatile, -O3, -G0, 1618-iteration permuter base=130 best=130).\n
+// PARKED 98.70% (400 bytes / 100 insns, retail's size), gcc 2.6.3. Register names only, in the
+// palette-store block: retail loads g_BattlePrimStartIndex[0] into v0 and its *5 into v1 then reuses
+// v0 for pPacketPrims; ours mirrors them (equal-priority local-alloc tie). Measured dead:
+// index/pointer spellings of the clut store, pal or offset locals, statement/declaration order, -O3,
+// -G0, 2.7.2, permuter.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc16_r2", func_80090310);
 #else
