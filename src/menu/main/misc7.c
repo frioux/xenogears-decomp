@@ -10,7 +10,7 @@
 
 void MenuParseNumberToDigits(u32 number);
 
-void MenuSetWindowScrollBar(u_char index, u_short x, u_short y, u_short width, u_short height);
+void MenuInitializeScrollBar(u_char index, u_short x, u_short y, u_short width, u_short height);
 void MenuInitializeWindowBorderCorners(u_char index, u_short x, u_short y, u_short width, u_short height);
 void MenuSetWindowBorderTop(u_char index, u_short x, u_short y, u_short width);
 void MenuSetWindowBorderBottom(u_char index, u_short x, u_short y, u_short width, u_short height);
@@ -50,7 +50,7 @@ extern s32 g_MenuNameTextureX[];
 extern u8 g_MenuNameTextureY[];
 extern u16 g_SystemPalette1;
 extern u16 g_SystemPalette2;
-void MenuSetFt4QuadVertices(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
+void MenuSetPolyFT4Rect(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
 void MenuInitializePolyFt4(POLY_FT4* pPoly);
 
 void MenuSetQuadVertices(SVECTOR* pVertices, u16 x, u16 y, u16 width, u16 height);
@@ -64,7 +64,7 @@ void MenuSetGearWindowLevelDigits(u_char index, u_char isGear);
 void MenuSetGearWindowWideNumberPrims(u_char index, u_char isGear);
 void MenuSetGearWindowWideNumber2Prims(u_char index, u_char isGear);
 
-void MenuSetWindowScrollBar(u_char index, u_short x, u_short y, u_short width, u_short height) {
+void MenuInitializeScrollBar(u_char index, u_short x, u_short y, u_short width, u_short height) {
     MenuWindow* pWindow = g_Menu->windows[index];
 
     MenuResourceBuildScaledPolys(g_Menu->resources, MENU_TEX_SCROLL_BAR_ORNAMENT,
@@ -215,7 +215,7 @@ void MenuSetWindow(u_char index, u_short x, u_short y, u_short width, u_short he
     MenuSetWindowBorderLeft(index, x, y, height);
     MenuSetWindowBorderRight(index, x, y, width, height);
     if (hasScrollBar != 0) {
-        MenuSetWindowScrollBar(index, x, y, width, height);
+        MenuInitializeScrollBar(index, x, y, width, height);
     }
     pWindow->hasScrollBar = hasScrollBar;
     pWindow->useDefaultMatrix = useDefaultMatrix;
@@ -247,7 +247,7 @@ void MenuSetCharacterPortraitPrims(u_char index, u_char characterId, s32 x, s32 
         *(u16*)(pBase + 0x5E) = g_SystemPalette1;
     }
     texX = g_MenuNameTextureX[index];
-    MenuSetFt4QuadVertices(&pWindow->polysName[g_Menu->renderContext], g_MenuCharacterPortraitX + x,
+    MenuSetPolyFT4Rect(&pWindow->polysName[g_Menu->renderContext], g_MenuCharacterPortraitX + x,
                            g_MenuCharacterPortraitY + y, ((texX << 1) << 1) & 0xFC, g_MenuNameTextureY[index * 4],
                            0x48, 0xD);
 }
@@ -500,7 +500,7 @@ void MenuSetGearWindowNamePrims(u_char index, u_char isGear) {
     }
     width = MENU_GEAR_ROW_WIDTH * isGear + 0x48;
     texX = g_MenuNameTextureX[3 * isGear + index];
-    MenuSetFt4QuadVertices(&GEAR_PRIMS->namePrims[g_Menu->renderContext], 0, 0, (texX << 2) & 0xFC,
+    MenuSetPolyFT4Rect(&GEAR_PRIMS->namePrims[g_Menu->renderContext], 0, 0, (texX << 2) & 0xFC,
                            g_MenuNameTextureY[(3 * isGear + index) * 4], width, FONT_LETTER_HEIGHT);
     MenuSetQuadVertices(GEAR_PRIMS->nameVerts, g_MenuGearWindowNameX - rowOffset, g_MenuGearWindowNameY, width, FONT_LETTER_HEIGHT);
 }

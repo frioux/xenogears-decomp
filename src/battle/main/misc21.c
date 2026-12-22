@@ -14,7 +14,7 @@
 #define BATTLE_KEYFRAME_NO_ROTATION 0x1
 #define BATTLE_KEYFRAME_NO_TRANSLATION 0x2
 #define BATTLE_KEYFRAME_INDEX_NONE 0xFFFF
-// A BattleBlock whose tag is 0xFF has no tag (BattleFreeSpriteBlocksByTag is handed
+// A BattleBlock whose tag is 0xFF has no tag (BattleReleaseSkeletonObjectsByType is handed
 // the ones that do), and a skeleton entry whose index is 0xFFFF owns no mesh part.
 #define BATTLE_BLOCK_TAG_NONE 0xFF
 #define BATTLE_JOINT_INDEX_NONE 0xFFFF
@@ -156,9 +156,9 @@ typedef struct {
 extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
 extern u_int HeapFree(void* pMem);
 extern void HeapChangeCurrentUser(u_int userTag, char** pContentTypes);
-extern void BattleResetBlockPool(BattleBlockPool* pPool);
-extern void BattleResetTrailQuadPool(BattleTrailQuadPool* pPool);
-extern s32 BattleFreeBlock(BattleBlockPool* pPool, BattleBlock* pBlock);
+extern void BattleResetJointObjectPool(BattleBlockPool* pPool);
+extern void BattleInitializeTrailQuads(BattleTrailQuadPool* pPool);
+extern s32 BattleFreeJointObject(BattleBlockPool* pPool, BattleBlock* pBlock);
 extern u32 ModelResolvePointers(void* pModel);
 extern void ModelPartFreeLightData(void* pLightData);
 extern int ModelRenderPacket(ModelPart* pModelPart, void* pPacket, u32* pOt, u32 renderMode);
@@ -189,7 +189,7 @@ BattleModelPartList* BattleInitializeMesh(u8* pModel, BattleModelPartList* pList
     }
     return pList;
 }
-BattleSprite* BattleCreateModelSkeleton(BattleModelPartList* pMesh, BattleSkeletonEntry* pEntries, s32 packetIndex,
+BattleSprite* BattleInitializeSkeleton(BattleModelPartList* pMesh, BattleSkeletonEntry* pEntries, s32 packetIndex,
                             s32 hasTexture, s16 texX, s16 texY, s16 clutX, s16 clutY) {
     int i;
     int numSprites;
@@ -307,7 +307,7 @@ BattleSprite* BattleCreateModelSkeleton(BattleModelPartList* pMesh, BattleSkelet
 
     return pSprites;
 }
-s32 BattleUpdateSpriteTransforms(BattleSprite* pSprites, s32 scale) {
+s32 BattleComputeJointMatrices(BattleSprite* pSprites, s32 scale) {
     MATRIX* pScaleMatrix;
     BattleSprite* pSprite;
     u32 count;
@@ -368,7 +368,7 @@ s32 BattleUpdateSpriteTransforms(BattleSprite* pSprites, s32 scale) {
     }
     return count;
 }
-s32 BattleUpdateScaledSpriteTransforms(BattleSprite* pSprites, s32 scale) {
+s32 BattleComputeScaledJointMatrices(BattleSprite* pSprites, s32 scale) {
     BattleSprite* pSprite = pSprites;
     MATRIX* pScaleMatrix = (MATRIX*)PSX_SCRATCH;
     u32 i;
@@ -1151,7 +1151,7 @@ s32 BattleUpdateJointObjects(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 
                         result |= LIBGEAR_JOINT_UPDATE_FINISHED;
                     }
                     result |= LIBGEAR_JOINT_UPDATE_FINISHED_ANY;
-                    BattleFreeBlock(pPool, (BattleBlock*)pObject);
+                    BattleFreeJointObject(pPool, (BattleBlock*)pObject);
                     pSkeleton->pRotationObject = NULL;
                 } else {
                     if (pObject->type == objectType) {
@@ -1333,7 +1333,7 @@ s32 BattleUpdateJointObjects(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 
                         result |= LIBGEAR_JOINT_UPDATE_FINISHED;
                     }
                     result |= LIBGEAR_JOINT_UPDATE_FINISHED_ANY;
-                    BattleFreeBlock(pPool, (BattleBlock*)pObject);
+                    BattleFreeJointObject(pPool, (BattleBlock*)pObject);
                     pSkeleton->pTranslationObject = NULL;
                 } else {
                     if (pObject->type == objectType) {
@@ -1425,7 +1425,7 @@ s32 BattleUpdateJointObjects(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 
                         result |= LIBGEAR_JOINT_UPDATE_FINISHED;
                     }
                     result |= LIBGEAR_JOINT_UPDATE_FINISHED_ANY;
-                    BattleFreeBlock(pPool, (BattleBlock*)pObject);
+                    BattleFreeJointObject(pPool, (BattleBlock*)pObject);
                     pSkeleton->pScaleObject = NULL;
                 } else {
                     if (pObject->type == objectType) {
@@ -1458,7 +1458,7 @@ s32 BattleUpdateJointObjects(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 
 // register; the (s16) cast is needed because the field is a u16 field; and the s32 return
 // is what emits the epilogue's `andi v0,t3,0xFFFF`, which reorg pulls into the loop's
 // back-edge delay slot (it is dead on the looping path, so nothing else reproduces it).
-s32 BattleApplySpriteAnimFrame(BattleSprite* pSprites, s16* pFrame) {
+s32 BattleApplyKeyframeFrame(BattleSprite* pSprites, s16* pFrame) {
     BattleSprite* pSprite;
     BattleBlock* pBlock;
     u16 numA;
@@ -1527,7 +1527,7 @@ s32 BattleApplySpriteAnimFrame(BattleSprite* pSprites, s16* pFrame) {
     return numSprites;
 }
 
-s32 BattleQueueSpriteKeyframeTweens(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u32 frames,
+s32 BattleSetupPoseTween(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u32 frames,
                   u32 absolute, u32 blockFlags, s32 tagArg) {
     BattleBlock* pBlock;
     BattleBlock* pStaleBlock;
@@ -1576,7 +1576,7 @@ s32 BattleQueueSpriteKeyframeTweens(BattleBlockPool* pPool, BattleSprite* pSprit
                         goto rotDone;
                     }
                 } else {
-                    pBlock = BattleAllocBlock(pPool);
+                    pBlock = BattleAllocJointObject(pPool);
                 }
                 if (pBlock != NULL) {
                     pBlock->inUse = 1;
@@ -1615,7 +1615,7 @@ s32 BattleQueueSpriteKeyframeTweens(BattleBlockPool* pPool, BattleSprite* pSprit
         }
         pStaleBlock = pSprite->pRotTween;
         if (pStaleBlock != NULL && pStaleBlock->tag != 0xFF) {
-            BattleFreeBlock(pPool, pStaleBlock);
+            BattleFreeJointObject(pPool, pStaleBlock);
             pSprite->pRotTween = NULL;
         }
     rotDone:
@@ -1631,7 +1631,7 @@ s32 BattleQueueSpriteKeyframeTweens(BattleBlockPool* pPool, BattleSprite* pSprit
                         goto posDone;
                     }
                 } else {
-                    pBlock = BattleAllocBlock(pPool);
+                    pBlock = BattleAllocJointObject(pPool);
                 }
                 if (pBlock != NULL) {
                     pBlock->inUse = 1;
@@ -1659,7 +1659,7 @@ s32 BattleQueueSpriteKeyframeTweens(BattleBlockPool* pPool, BattleSprite* pSprit
         }
         pStaleBlock = pSprite->pPosTween;
         if (pStaleBlock != NULL && pStaleBlock->tag != 0xFF) {
-            BattleFreeBlock(pPool, pStaleBlock);
+            BattleFreeJointObject(pPool, pStaleBlock);
             pSprite->pPosTween = NULL;
         }
     posDone:;
@@ -1667,24 +1667,24 @@ s32 BattleQueueSpriteKeyframeTweens(BattleBlockPool* pPool, BattleSprite* pSprit
     return numSprites;
 }
 
-void BattleFreeJointTweens(BattleBlockPool* pPool, BattleSprite* pSprites, s32 index, u32 flags) {
+void BattleReleaseJointObjects(BattleBlockPool* pPool, BattleSprite* pSprites, s32 index, u32 flags) {
     if (index < pSprites->count) {
         pSprites += index;
         if (pSprites->pRotTween != NULL && (flags & 1)) {
-            BattleFreeBlock(pPool, pSprites->pRotTween);
+            BattleFreeJointObject(pPool, pSprites->pRotTween);
             pSprites->pRotTween = NULL;
         }
         if (pSprites->pPosTween != NULL && (flags & 2)) {
-            BattleFreeBlock(pPool, pSprites->pPosTween);
+            BattleFreeJointObject(pPool, pSprites->pPosTween);
             pSprites->pPosTween = NULL;
         }
         if (pSprites->pScaleTween != NULL && (flags & 4)) {
-            BattleFreeBlock(pPool, pSprites->pScaleTween);
+            BattleFreeJointObject(pPool, pSprites->pScaleTween);
             pSprites->pScaleTween = NULL;
         }
     }
 }
-BattleBlockPool* BattleCreateBlockPool(BattleBlockPool* pPool, s32 count) {
+BattleBlockPool* BattleInitializeJointObjectPool(BattleBlockPool* pPool, s32 count) {
     if (count <= 0) {
         return NULL;
     }
@@ -1692,12 +1692,12 @@ BattleBlockPool* BattleCreateBlockPool(BattleBlockPool* pPool, s32 count) {
     HeapChangeCurrentUser(HEAP_USER_MASA, NULL);
     pPool->pBlocks = HeapAlloc(count * sizeof(BattleBlock), 0);
     if (pPool->pBlocks != NULL) {
-        BattleResetBlockPool(pPool);
+        BattleResetJointObjectPool(pPool);
         return pPool;
     }
     return NULL;
 }
-void BattleFreeBlockPool(BattleBlockPool* pPool) {
+void BattleFreeJointObjectPool(BattleBlockPool* pPool) {
     BattleBlock* pBlocks = pPool->pBlocks;
 
     pPool->usedCount = 0;
@@ -1706,7 +1706,7 @@ void BattleFreeBlockPool(BattleBlockPool* pPool) {
     }
     pPool->pBlocks = NULL;
 }
-void BattleResetBlockPool(BattleBlockPool* pPool) {
+void BattleResetJointObjectPool(BattleBlockPool* pPool) {
     BattleBlock* pBlock;
     s32 i;
 
@@ -1719,7 +1719,7 @@ void BattleResetBlockPool(BattleBlockPool* pPool) {
         }
     }
 }
-BattleBlock* BattleAllocBlock(BattleBlockPool* pPool) {
+BattleBlock* BattleAllocJointObject(BattleBlockPool* pPool) {
     BattleBlock* pBlock;
 
     if (pPool->usedCount < pPool->capacity) {
@@ -1735,7 +1735,7 @@ BattleBlock* BattleAllocBlock(BattleBlockPool* pPool) {
     }
     return NULL;
 }
-s32 BattleFreeBlock(BattleBlockPool* pPool, BattleBlock* pBlock) {
+s32 BattleFreeJointObject(BattleBlockPool* pPool, BattleBlock* pBlock) {
     s32 index;
 
     if (pBlock == NULL) {
@@ -1748,7 +1748,7 @@ s32 BattleFreeBlock(BattleBlockPool* pPool, BattleBlock* pBlock) {
     pBlock->inUse = 0;
     return index;
 }
-s32 BattleSetupSpriteKeyframeObjectsKeepPose(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u32 flags, s32 tagArg) {
+s32 BattleSetupKeyframeObjectsKeepPose(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u32 flags, s32 tagArg) {
     BattleBlock* pBlock;
     BattleBlock* pLoaded;
     BattleBlock* pFreed;
@@ -1764,8 +1764,8 @@ s32 BattleSetupSpriteKeyframeObjectsKeepPose(BattleBlockPool* pPool, BattleSprit
     s32 i;
 
     if (((KeyframeBlock*)pFrame)->type != 0) {
-        BattleFreeAllSpriteBlocks(pPool, pSprites);
-        BattleApplySpriteAnimFrame(pSprites, pFrame);
+        BattleReleaseSkeletonObjects(pPool, pSprites);
+        BattleApplyKeyframeFrame(pSprites, pFrame);
         return 1;
     }
     flags &= 1;
@@ -1798,7 +1798,7 @@ s32 BattleSetupSpriteKeyframeObjectsKeepPose(BattleBlockPool* pPool, BattleSprit
                     goto next1;
                 }
             } else {
-                pBlock = BattleAllocBlock(pPool);
+                pBlock = BattleAllocJointObject(pPool);
             }
             if (pBlock != NULL) {
                 pBlock->inUse = 1;
@@ -1815,7 +1815,7 @@ s32 BattleSetupSpriteKeyframeObjectsKeepPose(BattleBlockPool* pPool, BattleSprit
         } else {
             pFreed = pSprites->pRotTween;
             if (pFreed != NULL && i != 0 && pFreed->tag != 0xFF) {
-                BattleFreeBlock(pPool, pFreed);
+                BattleFreeJointObject(pPool, pFreed);
                 pSprites->pRotTween = NULL;
             }
         }
@@ -1829,7 +1829,7 @@ s32 BattleSetupSpriteKeyframeObjectsKeepPose(BattleBlockPool* pPool, BattleSprit
                     goto next2;
                 }
             } else {
-                pBlock = BattleAllocBlock(pPool);
+                pBlock = BattleAllocJointObject(pPool);
             }
             if (pBlock != NULL) {
                 pBlock->inUse = 1;
@@ -1846,7 +1846,7 @@ s32 BattleSetupSpriteKeyframeObjectsKeepPose(BattleBlockPool* pPool, BattleSprit
         } else {
             pFreed = pSprites->pPosTween;
             if (pFreed != NULL && i != 0 && pFreed->tag != 0xFF) {
-                BattleFreeBlock(pPool, pFreed);
+                BattleFreeJointObject(pPool, pFreed);
                 pSprites->pPosTween = NULL;
             }
         }
@@ -1857,7 +1857,7 @@ s32 BattleSetupSpriteKeyframeObjectsKeepPose(BattleBlockPool* pPool, BattleSprit
     return 0;
 }
 
-s32 BattleSetupSpriteKeyframeObjects(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u32 flags,
+s32 BattleSetupKeyframeObjects(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u32 flags,
                   s32 tagArg) {
     u8* pBytes;
     u16 numRotFrames;
@@ -1877,8 +1877,8 @@ s32 BattleSetupSpriteKeyframeObjects(BattleBlockPool* pPool, BattleSprite* pSpri
 
     pKeyframes = (KeyframeBlock*)pFrame;
     if (pKeyframes->type != 0) {
-        BattleFreeAllSpriteBlocks(pPool, pSprites);
-        BattleApplySpriteAnimFrame(pSprites, (s16*)pFrame);
+        BattleReleaseSkeletonObjects(pPool, pSprites);
+        BattleApplyKeyframeFrame(pSprites, (s16*)pFrame);
         return 1;
     }
 
@@ -1917,7 +1917,7 @@ s32 BattleSetupSpriteKeyframeObjects(BattleBlockPool* pPool, BattleSprite* pSpri
                     goto skipRotation;
                 }
             } else {
-                pObject = BattleAllocBlock(pPool);
+                pObject = BattleAllocJointObject(pPool);
             }
             if (!(blockFlags & BATTLE_KEYFRAME_NO_ROTATION) && i != 0 && rotFrame < numRotFrames) {
                 pSprites->rot[0] = *pValues++;
@@ -1956,7 +1956,7 @@ s32 BattleSetupSpriteKeyframeObjects(BattleBlockPool* pPool, BattleSprite* pSpri
                     goto skipTranslation;
                 }
             } else {
-                pObject = BattleAllocBlock(pPool);
+                pObject = BattleAllocJointObject(pPool);
             }
             if (!(blockFlags & BATTLE_KEYFRAME_NO_TRANSLATION) && i != 0 && transFrame < numTransFrames) {
                 pSprites->pos[0] = *(s16*)pValues++;
@@ -1992,7 +1992,7 @@ s32 BattleSetupSpriteKeyframeObjects(BattleBlockPool* pPool, BattleSprite* pSpri
     return 0;
 }
 
-void BattleFreeAllSpriteBlocks(BattleBlockPool* pPool, BattleSprite* pSprites) {
+void BattleReleaseSkeletonObjects(BattleBlockPool* pPool, BattleSprite* pSprites) {
     BattleBlock* pBlock;
     BattleSprite* pSprite;
     s32 i;
@@ -2003,22 +2003,22 @@ void BattleFreeAllSpriteBlocks(BattleBlockPool* pPool, BattleSprite* pSprites) {
     for (i = 0; i < count; i++, pSprite++) {
         pBlock = pSprite->pRotTween;
         if (pBlock != NULL && pBlock->tag != BATTLE_BLOCK_TAG_NONE) {
-            BattleFreeBlock(pPool, pBlock);
+            BattleFreeJointObject(pPool, pBlock);
             pSprite->pRotTween = NULL;
         }
         pBlock = pSprite->pPosTween;
         if (pBlock != NULL && pBlock->tag != BATTLE_BLOCK_TAG_NONE) {
-            BattleFreeBlock(pPool, pBlock);
+            BattleFreeJointObject(pPool, pBlock);
             pSprite->pPosTween = NULL;
         }
         pBlock = pSprite->pScaleTween;
         if (pBlock != NULL && pBlock->tag != BATTLE_BLOCK_TAG_NONE) {
-            BattleFreeBlock(pPool, pBlock);
+            BattleFreeJointObject(pPool, pBlock);
             pSprite->pScaleTween = NULL;
         }
     }
 }
-void BattleFreeSpriteBlocksByTag(BattleBlockPool* pPool, BattleSprite* pSprites, u8 tag) {
+void BattleReleaseSkeletonObjectsByType(BattleBlockPool* pPool, BattleSprite* pSprites, u8 tag) {
     BattleBlock* pBlock;
     BattleSprite* pSprite;
     s32 i;
@@ -2029,33 +2029,33 @@ void BattleFreeSpriteBlocksByTag(BattleBlockPool* pPool, BattleSprite* pSprites,
     for (i = 0; i < count; i++, pSprite++) {
         pBlock = pSprite->pRotTween;
         if (pBlock != NULL && pBlock->tag == tag) {
-            BattleFreeBlock(pPool, pBlock);
+            BattleFreeJointObject(pPool, pBlock);
             pSprite->pRotTween = NULL;
         }
         pBlock = pSprite->pPosTween;
         if (pBlock != NULL && pBlock->tag == tag) {
-            BattleFreeBlock(pPool, pBlock);
+            BattleFreeJointObject(pPool, pBlock);
             pSprite->pPosTween = NULL;
         }
         pBlock = pSprite->pScaleTween;
         if (pBlock != NULL && pBlock->tag == tag) {
-            BattleFreeBlock(pPool, pBlock);
+            BattleFreeJointObject(pPool, pBlock);
             pSprite->pScaleTween = NULL;
         }
     }
 }
-BattleTrailQuadPool* BattleCreateTrailQuadPool(BattleTrailQuadPool* pPool, s32 count) {
+BattleTrailQuadPool* BattleInitializeTrailPool(BattleTrailQuadPool* pPool, s32 count) {
     HeapChangeCurrentUser(HEAP_USER_MASA, NULL);
     pPool->count = count;
     pPool->curIndex = 0;
     pPool->pBlocks = HeapAlloc((count + 1) * sizeof(LibGearTrailQuad), 0);
     if (pPool->pBlocks != NULL) {
-        BattleResetTrailQuadPool(pPool);
+        BattleInitializeTrailQuads(pPool);
         return pPool;
     }
     return NULL;
 }
-void BattleFreeTrailQuadPool(BattleBlockPool* pPool) {
+void BattleFreeTrailPool(BattleBlockPool* pPool) {
     BattleBlock* pBlocks = pPool->pBlocks;
 
     pPool->usedCount = 0;
@@ -2065,7 +2065,7 @@ void BattleFreeTrailQuadPool(BattleBlockPool* pPool) {
     }
     pPool->pBlocks = NULL;
 }
-void BattleResetTrailQuadPool(BattleTrailQuadPool* pPool) {
+void BattleInitializeTrailQuads(BattleTrailQuadPool* pPool) {
     int i;
     int j;
     LibGearTrailQuad* pVertex;

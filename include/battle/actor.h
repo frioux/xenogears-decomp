@@ -118,13 +118,13 @@ extern BattleSlotMenuStatus g_BattleSlotMenuStatus[];
 // slot's ether (or its etherDefense), and the two active slots are left unswapped for it.
 #define BATTLE_ROW_FLAG_ETHER_ACTION 0x100
 
-// A queued movement/rotation command, allocated by BattleAllocBlock and linked
+// A queued movement/rotation command, allocated by BattleAllocJointObject and linked
 // into one of the owning sprite's three tween slots.
 typedef struct {
-    /* 0x0 */ u8 inUse; // BattleAllocBlock hands out blocks with this clear; BattleFreeBlock clears it
+    /* 0x0 */ u8 inUse; // BattleAllocJointObject hands out blocks with this clear; BattleFreeJointObject clears it
     /* 0x1 */ u8 flags;
     /* 0x2 */ u8 opcode; // the command code plus 3
-    /* 0x3 */ u8 tag; // 0xFF = no tag; BattleFreeSpriteBlocksByTag matches it
+    /* 0x3 */ u8 tag; // 0xFF = no tag; BattleReleaseSkeletonObjectsByType matches it
     /* 0x4 */ s16 startX; // the component's value when the command was queued
     /* 0x6 */ s16 startY;
     /* 0x8 */ s16 startZ;
@@ -257,7 +257,7 @@ typedef struct {
     /* 0x034 */ u8 doUpdate; // gates the per-frame animation update; inherited from the parent actor
     /* 0x035 */ u8 isCountdownPending; // the actor script waits on the countdown, then clears it
     /* 0x036 */ u8 skipGroundSnap; // non-zero: BattleSnapActorToGround leaves the sprite's y alone
-    /* 0x037 */ u8 useScaledMatrices; // non-zero: the step runs BattleUpdateScaledSpriteTransforms, which folds each part's scale into its parent matrix (libgear's Model.useScaledMatrices)
+    /* 0x037 */ u8 useScaledMatrices; // non-zero: the step runs BattleComputeScaledJointMatrices, which folds each part's scale into its parent matrix (libgear's Model.useScaledMatrices)
     /* 0x038 */ u8 isBusy; // keeps BattleWaitAndFreeActorBuffers and BattleRemoveOtherPartyActors waiting while it is set
     /* 0x039 */ u8 depthShade; // set from the OT depth every frame (BattleDrawActor), and BattleRunActorStepScript scales it into the actor's sound volume
     /* 0x03A */ s16 savedActorMask; // command 0x6F stores g_BattleCommandActorMask here (-1 when its operand is 0); command 0x70 branches only while it still matches

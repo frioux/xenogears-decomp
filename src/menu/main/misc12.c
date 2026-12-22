@@ -64,7 +64,7 @@ void MenuSetStringPrimitives(MenuString* pStringList, s32 index, s32 yOffset, s3
 extern void* GetStringEntry(void* pStringData, u32 index);
 extern u16 g_SystemPalette1;
 extern u16 g_SystemPalette2;
-void MenuUploadStringTextures(MenuString* pStringList, u_char* pStringIdList, s32 yOffset, s32 count);
+void MenuRenderStringsToVram(MenuString* pStringList, u_char* pStringIdList, s32 yOffset, s32 count);
 void MenuBuildPlayTimePrims(MenuSaveSlot* pSave);
 void MenuDrawSlotSprite(u8 index, MenuSaveSlot* pSave);
 void MenuDrawSlotResourceSprites(u8 index, MenuSaveSlot* pSave);
@@ -382,7 +382,7 @@ void MenuSetStringPrimitives(MenuString* pStringList, s32 index, s32 yOffset, s3
     }
     pStringList->hasVertices = 0;
 }
-void MenuUploadStringTextures(MenuString* pStringList, u_char* pStringIdList, s32 yOffset, s32 count) {
+void MenuRenderStringsToVram(MenuString* pStringList, u_char* pStringIdList, s32 yOffset, s32 count) {
     RECT* pRect;
     s32 i;
     s32 index;
@@ -406,7 +406,7 @@ void MenuUploadStringTextures(MenuString* pStringList, u_char* pStringIdList, s3
     }
 }
 void MenuLoadStringsFromIds(u_char count, MenuString* pStringList, u_char* pStringIdList, void* pUnused) {
-    MenuUploadStringTextures(pStringList, pStringIdList, 4, count);
+    MenuRenderStringsToVram(pStringList, pStringIdList, 4, count);
 }
 
 void MenuClearBytes(u_char count, u_char* pBuffer) {
@@ -691,7 +691,7 @@ void MenuSetPolySemiTransGrey(P_TAG* pTag) {
     SetShadeTex(pTag, 0);
     setRGB0(pTag, 128, 128, 128);
 }
-void MenuSetFt4QuadVertices(POLY_FT4* pPoly, short x, short y, u_char u, u_char v, s32 width, s32 height) {
+void MenuSetPolyFT4Rect(POLY_FT4* pPoly, short x, short y, u_char u, u_char v, s32 width, s32 height) {
     pPoly->x0 = x;
     pPoly->y0 = y;
     pPoly->y1 = y;

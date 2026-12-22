@@ -14,7 +14,7 @@ extern void MenuHidePointerCursors(void);
 extern void MenuResetSlotSelection(void);
 extern s32 MenuIsSlotUsable(s32 filter);
 extern s32 MenuFindFirstValidSlot(s32 filter);
-extern u_char MenuLoadWindow2Text(u_char textId, u_char secondTextId, u_char waitForChoice);
+extern u_char MenuConfirmationWindow(u_char textId, u_char secondTextId, u_char waitForChoice);
 extern s32 MenuHandleCardSlotInput(s32 filter);
 extern void MenuCreateWindow2Strings(u_char stringIndex);
 extern void MenuFreeWindow2Strings(void);
@@ -65,7 +65,7 @@ u_char MenuEraseCardSaveFile(void) {
             if (slot == MENU_SLOT_NONE) {
                 g_Menu->pCursors->shouldRender[0] = 0;
                 g_Menu->pManager->savePreviewBuilt = 0;
-                MenuLoadWindow2Text(0x62, MENU_WINDOW_TEXT_NONE, 0);
+                MenuConfirmationWindow(0x62, MENU_WINDOW_TEXT_NONE, 0);
                 break;
             }
         }
@@ -74,7 +74,7 @@ u_char MenuEraseCardSaveFile(void) {
             case 1:
                 g_Menu->pCursors->shouldUpdatePosition[0] = 0;
                 g_Menu->pCardData->cardPollMode = 0;
-                if (MenuLoadWindow2Text(0x56, 0x59, 1) != 0) {
+                if (MenuConfirmationWindow(0x56, 0x59, 1) != 0) {
                     MenuCreateWindow2Strings(0x50);
                     g_Menu->pManager->shouldRenderCursors = 0;
                     g_Menu->pManager->savePreviewBuilt = 0;
@@ -91,7 +91,7 @@ u_char MenuEraseCardSaveFile(void) {
                     g_Menu->soundEffectsEnabled = 1;
                     MenuPlaySoundEffect(0x34);
                     g_Menu->soundEffectsEnabled = 0;
-                    MenuLoadWindow2Text(0x5C, MENU_WINDOW_TEXT_NONE, 0);
+                    MenuConfirmationWindow(0x5C, MENU_WINDOW_TEXT_NONE, 0);
                     g_Menu->pCardData->cardPollMode = 2;
                     while (g_Menu->cardCheckTimer != 1) {
                         MenuRenderFrame();
@@ -175,7 +175,7 @@ extern u8 g_MenuNameTextureY[];
 extern u16 g_SystemPalette1;
 extern u16 g_SystemPalette2;
 void MenuInitializePolyFt4(POLY_FT4* pPoly);
-void MenuSetFt4QuadVertices(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
+void MenuSetPolyFT4Rect(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
 
 // Character info window: the LV/HP/MP label glyphs and the small portrait, then
 // the prim that holds them. isGear picks the glyph/UV row, the prim width and the
@@ -212,7 +212,7 @@ void MenuBuildCharacterLabelsAndPortrait(MenuCharacter* pCharacter, u_char chara
     width = isGear * 24 + 0x48;
     textureX = g_MenuNameTextureX[isGear * 3 + localIndex];
     pPoly = &pCharacter->polysName[g_Menu->renderContext];
-    MenuSetFt4QuadVertices(pPoly,
+    MenuSetPolyFT4Rect(pPoly,
                            pPositionsX[16], ((s32*)positionsY)[16] + localIndex * 0x38,
                            (textureX << 2) & 0xFC,
                            g_MenuNameTextureY[(isGear * 3 + localIndex) * 4],
@@ -336,7 +336,7 @@ void MenuRenderString(int length, POLY_FT4* pPolys, int renderContext) {
         AddPrim(&g_Menu->pGfxEnv->ot[4], &pPolys[2 * i + renderContext]);
     }
 }
-void MenuRenderSelectionCursor(void) {
+void MenuAddPointerCursorPrims(void) {
     AddPrim(&g_Menu->pGfxEnv->ot[4],
             &g_Menu->pCursorPrims->drModes1[g_Menu->pCursorPrims->drawModeRenderContext]);
     if (g_Menu->pManager->shouldRenderPointerCursor) {

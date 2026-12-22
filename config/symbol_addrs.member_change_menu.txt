@@ -1,7 +1,7 @@
 
 MemberChangeMenuIsCharacterFlagSet = 0x801C5018;
-MemberChangeMenuSetManager = 0x801C5098;
-MemberChangeMenuSetSelectionMenu = 0x801C50FC;
+MemberChangeMenuManagerManager = 0x801C5098;
+MemberChangeMenuSelectionMenuManager = 0x801C50FC;
 
 MemberChangeMenuSetCharacters = 0x801C528C;
 MemberChangeMenuLoadResources = 0x801C5390;
@@ -10,9 +10,9 @@ MemberChangeMenuResetRenderContext = 0x801C5714;
 
 MemberChangeMenuInitializeWindowBorders = 0x801C5BEC;
 
-MemberChangeMenuInitializeBackground = 0x801C5DA0;
-MemberChangeMenuSetVertices = 0x801C60EC;
-MemberChangeMenuSetWindowBorderPrimitive = 0x801C6144;
+MemberChangeMenuInitializeCursorPrims = 0x801C5DA0;
+MemberChangeMenuSetQuadVertices = 0x801C60EC;
+MemberChangeMenuSetPolySemiTransGrey = 0x801C6144;
 
 MemberChangeMenuInitializeWindowGraphics = 0x801C618C;
 MemberChangeMenuInitializeScrollBar = 0x801C64A8;
@@ -24,10 +24,10 @@ MemberChangeMenuSetWindowBorderRight = 0x801C722C;
 MemberChangeMenuSetWindow = 0x801C7578;
 MemberChangeMenuFreeWindow = 0x801C76FC;
 MemberChangeMenuInitializeWindow = 0x801C7788;
-MemberChangeMenuUpdateWindows = 0x801C790C;
-MemberChangeMenuDrawCursors = 0x801C7A58;
+MemberChangeMenuUpdateWindowAnimations = 0x801C790C;
+MemberChangeMenuRenderPointerCursors = 0x801C7A58;
 
-MemberChangeMenuRenderBackgroundDim = 0x801C8040;
+MemberChangeMenuAddDimEffectPrims = 0x801C8040;
 MemberChangeMenuRenderCharacter = 0x801C80BC;
 MemberChangeMenuRenderCharacters = 0x801C83D0;
 
@@ -44,7 +44,7 @@ MemberChangeMenuPlaySoundEffect = 0x801C9270;
 MemberChangeMenuPollInput = 0x801C92AC;
 MemberChangeMenuUpdateAndRender = 0x801C94A0;
 
-MemberChangeMenuParseNumberToString = 0x801C969C;
+MemberChangeMenuParseNumberToDigits = 0x801C969C;
 
 MemberChangeMenuFree = 0x801C9748;
 
@@ -53,8 +53,8 @@ MemberChangeMenuSetCharacterHpAndMpStrings = 0x801CA24C;
 MemberChangeMenuUpdateCharacter = 0x801CA5C0;
 MemberChangeMenuUpdateCharacters = 0x801CA690;
 MemberChangeMenuSetCursorToCharacter = 0x801CA810;
-MemberChangeMenuInitializeCursors = 0x801CA944;
-MemberChangeMenuFreeCursors = 0x801CAB04;
+MemberChangeMenuInitializePointerCursors = 0x801CA944;
+MemberChangeMenuFreePointerCursors = 0x801CAB04;
 MemberChangeMenuSwapCharacters = 0x801CAB48;
 MemberChangeMenuMainLoop = 0x801CAD14;
 MemberChangeMenuMain = 0x801CB0A8;
@@ -69,19 +69,19 @@ g_MemberChangeMenuCurCharPositionsX = 0x801CB22C;
 g_MemberChangeMenuCurCharPositionsY = 0x801CB2B8;
 g_MemberChangeMenuCharTexcoordsU = 0x801CB344;
 g_MemberChangeMenuCharTexcoordsV = 0x801CB390;
-MemberChangeMenuSetCardData = 0x801C5034;
-MemberChangeMenuSetSubmenuPrims = 0x801C5160;
+MemberChangeMenuCardDataManager = 0x801C5034;
+MemberChangeMenuSubMenuPrimsManager = 0x801C5160;
 MemberChangeMenuDressingRoomManager = 0x801C51C4;
-MemberChangeMenuSetCursorPrims = 0x801C5228;
+MemberChangeMenuCursorPrimsManager = 0x801C5228;
 MemberChangeMenuLoadTextPalette = 0x801C5724;
-MemberChangeMenuInitializeMenuStringPolys = 0x801C57A0;
-MemberChangeMenuRenderMenuStringsToVram = 0x801C59E0;
+MemberChangeMenuSetStringPrimitives = 0x801C57A0;
+MemberChangeMenuRenderStringsToVram = 0x801C59E0;
 MemberChangeMenuInitializeMenuStrings = 0x801C5B90;
-MemberChangeMenuResetSelectionCursor = 0x801C5CF4;
-MemberChangeMenuSetPolyGradientColor = 0x801C5D24;
-MemberChangeMenuRenderTitleStrings = 0x801C7DA8;
-MemberChangeMenuRenderOptionStrings = 0x801C7E38;
-MemberChangeMenuRenderSubMenuChoiceStrings = 0x801C7EC8;
+MemberChangeMenuHidePointerCursor = 0x801C5CF4;
+MemberChangeMenuSetPolyG4Gradient = 0x801C5D24;
+MemberChangeMenuAddTitleStringPrims = 0x801C7DA8;
+MemberChangeMenuAddOptionStringPrims = 0x801C7E38;
+MemberChangeMenuAddSubMenuChoiceStringPrims = 0x801C7EC8;
 MemberChangeMenuRenderStringLayers = 0x801C846C;
 MemberChangeMenuLoadCharacterNameTexture = 0x801C95A0;
 MemberChangeMenuBuildBenchedCharacterList = 0x801C9908;

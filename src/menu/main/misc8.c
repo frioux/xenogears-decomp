@@ -64,7 +64,7 @@ typedef struct {
 } MenuEquipmentPanel; // Size: 0x2AC
 
 void MenuSetupPointerCursors(s32 mode);
-void MenuFreeScrollHandle(void);
+void MenuFreeScrollBarHandle(void);
 void MenuFreeWindow(s32 index);
 void MenuLoadResourceSet(s32 index);
 void MenuSetStatRowLabelQuads(s32 x, s32 y, u_char statGroup);
@@ -669,7 +669,7 @@ extern s32 g_MenuCharacterLabelYPositions[]; // Y positions of the label glyphs 
 extern s32 g_MenuGearCharacterLabelYPositions[]; // Y positions of the label glyphs of the second row
 
 void MenuBuildCharacterPrims(MenuCharacter* pCharacter, u_char characterId, u_char localIndex, s32 positionsX, s32 positionsY, u_char isGear);
-void MenuSetFt4QuadVertices(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
+void MenuSetPolyFT4Rect(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
 void MenuSetRowQuadVertices(s32 count, void* pStrings, void* pStringIds, void* pXOffsets, void* pShouldRender,
                             u8 row, u8 col, u8 mode);
 void MenuAllocatePrimBuffer(void);
@@ -677,7 +677,7 @@ void MenuCreateCellPrimBlocks(void);
 void MenuStartOpenAnimation(void);
 void MenuTweenCharacterWindows(u_char isCreate, u_char isSubmenuOpening);
 s32 MenuBeginCardOperation(void);
-void MenuResetSelectionCursorFlags(void);
+void MenuHidePointerCursor(void);
 s32 MenuUpdateSubMenuChoice(u_char saveOnce);
 extern u8 g_MenuCardSaveListStale;
 extern u8 g_MenuSoftResetEnabled;
@@ -797,7 +797,7 @@ s32 MenuRunSubMenuChoiceLoop(u8 cancelFails, u8 saveOnce) {
         }
         switch (g_Menu->input) {
         case MENU_INPUT_CONFIRM:
-            MenuResetSelectionCursorFlags();
+            MenuHidePointerCursor();
             MenuClearBytes(6, g_Menu->pManager->shouldRenderChoiceStrings);
             active = MenuUpdateSubMenuChoice(saveOnce);
             g_Menu->subMenuPrevChoice = 0xFF;
@@ -851,7 +851,7 @@ void MenuInitializeItemPanel(void) {
 }
 
 void MenuFreeItemPanel(void) {
-    MenuFreeScrollHandle();
+    MenuFreeScrollBarHandle();
     MenuFreeWindow(3);
     MenuFreeWindow(4);
     g_Menu->pManager->shouldRenderItemPanel = 0;
@@ -957,7 +957,7 @@ void MenuBuildItemPrims(s32 column, s32 topRow) {
         LoadImage(&rect, pImage);
         DrawSync(0);
         MenuSetStringPrimitives(&g_Menu->pItemRows->primGroupStrings[2], 0, 0, 0);
-        MenuSetFt4QuadVertices(&g_Menu->pItemRows->primGroupStrings[2].polys[g_Menu->renderContext], 0x1C, 0xA1, 0, 0x4E,
+        MenuSetPolyFT4Rect(&g_Menu->pItemRows->primGroupStrings[2].polys[g_Menu->renderContext], 0x1C, 0xA1, 0, 0x4E,
                                g_Menu->pItemRows->primGroupStrings[2].width, FONT_LETTER_HEIGHT);
         MenuSetQuadVertices(g_Menu->pItemRows->primGroupStrings[2].vertices, 0x1C, 0xA1,
                             g_Menu->pItemRows->primGroupStrings[2].width, FONT_LETTER_HEIGHT);

@@ -290,7 +290,7 @@ typedef struct {
 ```
 
 **Names**: functions are PascalCase with an area prefix (`FieldLoadUITextures`,
-`ShopMenuParseNumberToString`, `HeapGetBlockUser`). Globals are `g_Name`.
+`ShopMenuParseNumberToDigits`, `HeapGetBlockUser`). Globals are `g_Name`.
 Pointer parameters and locals are prefixed `p` (`pHeapBlock`). Unrecovered
 functions stay `func_<addr>`, unrecovered data `D_<addr>`. Both, like `unk<offset>`,
 mean "not understood yet". Matched C that still reads `D_<addr>[i]` or

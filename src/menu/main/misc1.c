@@ -11,12 +11,12 @@
 extern u8 g_MenuOverlayIndex; // Index of the menu overlay the menu was entered with
 extern u_char g_MenuMainTitleStringIds[]; // String IDs of the menu strings
 
-void MenuUploadStringTextures(MenuString* pStringList, u_char* pStringIdList, s32 yOffset, s32 count);
+void MenuRenderStringsToVram(MenuString* pStringList, u_char* pStringIdList, s32 yOffset, s32 count);
 
 u_char MenuRunSelectedChoice(u_char choiceBase);
 void MenuRenderFrame(void);
 void MenuPlaySoundEffect(u_char soundEffectId);
-void MenuResetSelectionCursorFlags(void);
+void MenuHidePointerCursor(void);
 void MenuClearBytes(s32 count, void* pBuffer);
 void MenuSetRowQuadVertices(s32 count, void* pRows, void* pStringIds, void* pXOffsets, void* pFlags, u_char row,
     u_char col, u_char mode);
@@ -25,7 +25,7 @@ void MenuLoadStringsFromIds(s32 count, void* pStringList, void* pStringIdList, v
 void MenuRevealSelectionMenu(s32 count, void* pEntries);
 extern int ArchiveGetDiscNumber(void);
 void MenuWaitForDiscChange(u_char index);
-s32 MenuLoadWindow2Text(u_char textId, u_char secondTextId, u_char waitForChoice);
+s32 MenuConfirmationWindow(u_char textId, u_char secondTextId, u_char waitForChoice);
 void MenuStartOpenAnimation(void);
 void MenuSetupPointerCursors(s32 mode);
 
@@ -141,7 +141,7 @@ void MenuNormalMenuMain(void) {
                 }
                 if (isHandled) {
                     g_Menu->pSelectionMenu->isDisabled = 1;
-                    MenuResetSelectionCursorFlags();
+                    MenuHidePointerCursor();
                     MenuClearBytes(8, g_Menu->pManager->shouldRenderStrings);
                     shouldContinue = MenuRunSelectedChoice(0);
                 }
@@ -181,8 +181,8 @@ void MenuCdChangeMain(void) {
         MenuRenderFrame();
     }
     MenuSetupPointerCursors(0);
-    if ((u_char)MenuLoadWindow2Text(0x7D, 0xFF, 1) != 0 || g_MenuWindowTextBackPressed != 0) {
-        if (MenuLoadWindow2Text(0x80, 0xFF, 1) != 0) {
+    if ((u_char)MenuConfirmationWindow(0x7D, 0xFF, 1) != 0 || g_MenuWindowTextBackPressed != 0) {
+        if (MenuConfirmationWindow(0x80, 0xFF, 1) != 0) {
             shouldReset = 0;
         }
     }
@@ -211,7 +211,7 @@ void MenuLoadGameMain(void) {
         switch (g_Menu->input) {
             case MENU_INPUT_CONFIRM:
                 g_Menu->pSelectionMenu->isDisabled = 1;
-                MenuResetSelectionCursorFlags();
+                MenuHidePointerCursor();
                 MenuClearBytes(8, g_Menu->pManager->shouldRenderStrings);
                 g_Menu->pCursorPrims->shadeWidth = MENU_CURSOR_SHADE_WIDTH;
                 shouldContinue = MenuRunSelectedChoice(7);
@@ -256,7 +256,7 @@ void MenuCardDataManager(u_char isInitialization) {
     HeapFree(g_Menu->pCardData);
 }
 
-void MenuMenuManagerManager(u_char isInitialization) {
+void MenuManagerManager(u_char isInitialization) {
     if (isInitialization) {
         g_Menu->pManager = HeapAlloc(sizeof(MenuManager), 0);
         bzero(g_Menu->pManager, sizeof(MenuManager));
@@ -310,7 +310,7 @@ void MenuPlayTimeDigitsManager(u_char isInitialization) {
     HeapFree(g_Menu->pPlayTimeDigits);
 }
 
-void MenuSelectionCursorPrimsManager(u_char isInitialization) {
+void MenuCursorPrimsManager(u_char isInitialization) {
     if (isInitialization) {
         g_Menu->pCursorPrims = HeapAlloc(sizeof(MenuSelectionCursorPrims), 0);
         bzero(g_Menu->pCursorPrims, sizeof(MenuSelectionCursorPrims));
@@ -335,11 +335,11 @@ void MenuCharacterWindowsManager(u_char isInitialization) {
 }
 
 void MenuInitializeMenuData(void) {
-    MenuMenuManagerManager(1);
+    MenuManagerManager(1);
     MenuSelectionMenuManager(1);
     MenuSubMenuPrimsManager(1);
     MenuDressingRoomManager(1);
-    MenuSelectionCursorPrimsManager(1);
+    MenuCursorPrimsManager(1);
     g_Menu->pCursors = HeapAlloc(sizeof(MenuPointerCursors), 0);
     bzero(g_Menu->pCursors, sizeof(MenuPointerCursors));
     switch (g_MenuOverlayIndex) {
@@ -358,7 +358,7 @@ void MenuInitializeMenuData(void) {
 void MenuFinalizeMenuData(void) {
     switch (g_MenuOverlayIndex) {
         case 0:
-            MenuResetSelectionCursorFlags();
+            MenuHidePointerCursor();
             MenuTweenCharacterWindows(0, 0);
             g_Menu->pManager->playTimeDigitsActive = 0;
             g_Menu->pManager->goldDigitsActive = 0;
@@ -377,11 +377,11 @@ void MenuFinalizeMenuData(void) {
     do {
         MenuRenderFrame();
     } while (g_Menu->renderContext != 0);
-    MenuMenuManagerManager(MENU_DATA_FREE);
+    MenuManagerManager(MENU_DATA_FREE);
     MenuSelectionMenuManager(MENU_DATA_FREE);
     MenuSubMenuPrimsManager(MENU_DATA_FREE);
     MenuDressingRoomManager(MENU_DATA_FREE);
-    MenuSelectionCursorPrimsManager(MENU_DATA_FREE);
+    MenuCursorPrimsManager(MENU_DATA_FREE);
     HeapFree(g_Menu->pCursors);
     HeapFree(g_Menu->resources);
     HeapFree(g_Menu->pStringBank);
@@ -645,7 +645,7 @@ void MenuResetAnimationCounters(void) {
     g_Menu->characterCellShade = 0;
 }
 
-void MenuFillVramRectWhite(void) {
+void MenuLoadTextPalette(void) {
     RECT rect;
     u_short* pVramData;
     u8 _unused[0x8];
@@ -665,8 +665,8 @@ void MenuFillVramRectWhite(void) {
 void MenuInitializeMenuStrings(void) {
     SystemTransferPaletteToVRAM(0, 0x1D1);
     g_Menu->titleStrings[0].pVramBuffer = HeapAlloc(0x38E, 0);
-    MenuUploadStringTextures(g_Menu->titleStrings, g_MenuMainTitleStringIds, 0, 4);
-    MenuFillVramRectWhite();
+    MenuRenderStringsToVram(g_Menu->titleStrings, g_MenuMainTitleStringIds, 0, 4);
+    MenuLoadTextPalette();
 }
 void MenuInitializeWindowBorders(void) {
     POLY_FT4 _unusued;
@@ -714,7 +714,7 @@ void MenuInitializeCursorPrims(void) {
     rect.x = 0;
     rect.h = 0x100;
     rect.w = 0x100;
-    MenuResetSelectionCursorFlags();
+    MenuHidePointerCursor();
     for (i = 0; i < 2; i++) {
         MenuSetPolyG4Gradient(&g_Menu->pCursorPrims->polyG4s[i], 0x80, 0x80, 0);
         SetSemiTrans(&g_Menu->pCursorPrims->polyG4s[i], 1);

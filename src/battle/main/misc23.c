@@ -21,9 +21,9 @@ extern u16 g_BattleCurrentActorSlot;
 extern BattleActor *g_BattleActors[];
 
 // Some declarations here name an object by this unit's own view type, where the definition has another.
-extern void BattleFreeBlockPool(u8 *);
-extern void BattleFreeTrailQuadPool(u8 *);
-extern void BattleStartOrQueueActorAction(void *, void *, void *, void *);
+extern void BattleFreeJointObjectPool(u8 *);
+extern void BattleFreeTrailPool(u8 *);
+extern void BattleStartOrQueueAnimation(void *, void *, void *, void *);
 extern void BattleFreeTextureAnimation(void *);
 extern void BattleRestoreUntintedColors(void);
 extern void BattleInitializeTextureAnimation(void *, s32, u16, u32, s32, s16, s16, s16, s16, s16, s16, s16, s16, u32, u32, s16, s16, s16, s32);
@@ -161,8 +161,8 @@ typedef struct {
     /* 0x000 */ u8 unk0[0x344];
     /* 0x344 */ s16 modelScale; // scaled into an actor's scale when its caller passes no skeleton entries
     /* 0x346 */ u8 unk346[0x2];
-    /* 0x348 */ s16 blockPoolSize;  // size passed to BattleCreateBlockPool
-    /* 0x34A */ s16 spritePoolSize; // size passed to BattleCreateTrailQuadPool
+    /* 0x348 */ s16 blockPoolSize;  // size passed to BattleInitializeJointObjectPool
+    /* 0x34A */ s16 spritePoolSize; // size passed to BattleInitializeTrailPool
     /* 0x34C */ s16 maxX;
     /* 0x34E */ s16 minX;
     /* 0x350 */ s16 minZ;
@@ -194,12 +194,12 @@ extern u16 g_BattleClothSwayPhase;
 extern u16 g_BattleShadeAngle;
 extern u8 g_BattleLightStrengths[];
 extern BattleStageData *g_BattleStageData;
-extern void BattleCreateBlockPool(u8 *, s32);
-extern void BattleCreateTrailQuadPool(u8 *, s32);
+extern void BattleInitializeJointObjectPool(u8 *, s32);
+extern void BattleInitializeTrailPool(u8 *, s32);
 extern void BattleFreeModelMesh(void *, s32);
 extern void SoundRemoveSedsEntry(void *);
-extern void BattleFreeAllSpriteBlocks(u8 *, void *);
-extern void BattleFreeSpriteBlocksByTag(u8 *, void *, u8);
+extern void BattleReleaseSkeletonObjects(u8 *, void *);
+extern void BattleReleaseSkeletonObjectsByType(u8 *, void *, u8);
 extern void BattleFreeModelSkeleton(void *);
 extern void BattleFreeActorBuffer(void *);
 
@@ -1066,8 +1066,8 @@ void BattleInitActorSystem(void) {
     g_BattleShadeAngle = 0;
     blockPoolSize = g_BattleStageData->blockPoolSize;
     g_BattleActorDrawEnabled = 1;
-    BattleCreateBlockPool(pBuf, blockPoolSize);
-    BattleCreateTrailQuadPool(g_BattleTrailQuadPool, g_BattleStageData->spritePoolSize);
+    BattleInitializeJointObjectPool(pBuf, blockPoolSize);
+    BattleInitializeTrailPool(g_BattleTrailQuadPool, g_BattleStageData->spritePoolSize);
     BattleClearCameraTweens();
     j = 0x1F;
     // clears the 32 g_BattleActors words, from g_BattleStageActor (the last of them) down
@@ -1089,7 +1089,7 @@ void BattleInitActorSystem(void) {
 // the blocks those words point at.
 typedef struct {
     /* 0x0 */ u32 pointerCount;
-    /* 0x4 */ void **ppParts; // [1] is the part block BattleInitActorScript takes, [2] its address
+    /* 0x4 */ void **ppParts; // [1] is the part block BattleResetActorScriptState takes, [2] its address
     /* 0x8 */ LibGearTextureAnimation *pSoundBank; // whose +8 SEDS entry becomes the actor's sound bank 1
 } BattleActorScriptFile;
 
@@ -1097,7 +1097,7 @@ typedef struct {
     /* 0x0  */ u32 pointerCount;
     /* 0x4  */ u8 *pImage; // the model image ModelLoadImageList is given
     /* 0x8  */ u8 *pFile; // the model file the actor keeps its own copy of
-    /* 0xC  */ u8 *pFileEnd; // its end, and the entries BattleCreateModelSkeleton walks
+    /* 0xC  */ u8 *pFileEnd; // its end, and the entries BattleInitializeSkeleton walks
     /* 0x10 */ void **ppBlocks; // [1] the model header, [2...] one block per cloth
 } BattleModelFiles;
 
@@ -1131,9 +1131,9 @@ extern void func_80030988(s16, s16, s32, s32);
 extern int ModelLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
 extern void BattleInitializeCloth(BattleCloth *, u16 *, s32, s32, s16, s16, s16, s32, s16, s16, s16, s16, s16, s16, u8,
                           u8, u8, u8, u8, u8);
-extern void BattleInitActorScript(BattleActor *, u8 *, void *, void *);
+extern void BattleResetActorScriptState(BattleActor *, u8 *, void *, void *);
 extern BattleModelPartList *BattleInitializeMesh(u8 *, BattleModelPartList *);
-extern BattleSprite *BattleCreateModelSkeleton(void *, void *, s32, s32, s16, s16, s16, s16);
+extern BattleSprite *BattleInitializeSkeleton(void *, void *, s32, s32, s16, s16, s16, s16);
 extern s32 ModelFileTrimHeapBlock(void *);
 extern s32 ModelUnresolvePointers(void *);
 extern s32 SoundFindSedsEntry(void *, s16);
@@ -1221,12 +1221,12 @@ void BattleCreateActor(s32 slot, u16 flags, BattleActorScriptFile *pPartBuffer, 
     pActor->pMesh = &g_BattleMeshSlots[g_BattleMeshSlotIndex];
     if ((flags & 0x40) == 0) {
         if (pActor->flags4A & 0x4) {
-            pActor->pSprites = BattleCreateModelSkeleton(pActor->pMesh, pFileEnd, 2, 0, 0, 0, 0, 0);
+            pActor->pSprites = BattleInitializeSkeleton(pActor->pMesh, pFileEnd, 2, 0, 0, 0, 0, 0);
         } else {
-            pActor->pSprites = BattleCreateModelSkeleton(pActor->pMesh, pFileEnd, 2, 1, textureX, textureY, clutX, clutY);
+            pActor->pSprites = BattleInitializeSkeleton(pActor->pMesh, pFileEnd, 2, 1, textureX, textureY, clutX, clutY);
         }
     } else {
-        pActor->pSprites = BattleCreateModelSkeleton(pActor->pMesh, pFileEnd, 0, 0, 0, 0, 0, 0);
+        pActor->pSprites = BattleInitializeSkeleton(pActor->pMesh, pFileEnd, 0, 0, 0, 0, 0, 0);
     }
     if (pSpawnPos != NULL) {
         pActor->pSprites->pos[0] = pSpawnPos[0];
@@ -1269,7 +1269,7 @@ void BattleCreateActor(s32 slot, u16 flags, BattleActorScriptFile *pPartBuffer, 
         pActor->scale = ((BattleModelHeader *)pData)->scale;
     }
     pActor->numTrails = ((BattleModelHeader *)pData)->numTrails;
-    BattleAllocActorTrails(pActor);
+    BattleAllocateTrails(pActor);
     pActor->numTextures = ((BattleModelHeader *)pData)->numTextures;
     if (pActor->numTextures != 0) {
         pActor->pTextures = HeapAlloc(pActor->numTextures * sizeof(LibGearTextureAnimation), 0);
@@ -1318,8 +1318,8 @@ void BattleCreateActor(s32 slot, u16 flags, BattleActorScriptFile *pPartBuffer, 
     if ((flags & 0x40) == 0) {
         ppParts = pPartBuffer->ppParts;
         pActor->pSoundBank1 = (u8 *)pPartBuffer->pSoundBank;
-        BattleInitActorScript(pActor, g_BattleBlockPool, &ppParts[2], ppParts[1]);
-        BattleStartOrQueueActorAction(pActor, pActor, g_BattleBlockPool, NULL);
+        BattleResetActorScriptState(pActor, g_BattleBlockPool, &ppParts[2], ppParts[1]);
+        BattleStartOrQueueAnimation(pActor, pActor, g_BattleBlockPool, NULL);
         BattleSnapActorToGround(pActor);
     }
     if ((flags & 0x2) == 0) {
@@ -1609,7 +1609,7 @@ void BattleUpdateAndDrawActors(MATRIX *pViewMatrix, MATRIX *pLightMatrix, u_long
             }
         }
     }
-    BattleUpdateLightPositions(g_BattleActors);
+    BattleTransformLights(g_BattleActors);
     SetColorMatrix(g_BattleColorMatrix);
     if (g_BattleActorDrawEnabled != 0) {
         for (i = 0; i < 0x1F; i++) {
@@ -1639,8 +1639,8 @@ void BattleFreeAllActors(void) {
     for (i = 0; i < 0x1F; i++) {
         BattleFreeActor(i);
     }
-    BattleFreeBlockPool(g_BattleBlockPool);
-    BattleFreeTrailQuadPool(g_BattleTrailQuadPool);
+    BattleFreeJointObjectPool(g_BattleBlockPool);
+    BattleFreeTrailPool(g_BattleTrailQuadPool);
 }
 
 void BattleFreeActor(s32 actorSlot) {
@@ -1663,16 +1663,16 @@ void BattleFreeActor(s32 actorSlot) {
         }
         if ((u32)(actorSlot - 0x13) >= 0xC) {
             if ((*ppSlot)->pSprites != NULL) {
-                BattleFreeAllSpriteBlocks(g_BattleBlockPool, (*ppSlot)->pSprites);
-                BattleFreeSpriteBlocksByTag(g_BattleBlockPool, (*ppSlot)->pSprites, 0xFF);
+                BattleReleaseSkeletonObjects(g_BattleBlockPool, (*ppSlot)->pSprites);
+                BattleReleaseSkeletonObjectsByType(g_BattleBlockPool, (*ppSlot)->pSprites, 0xFF);
                 BattleFreeModelSkeleton((*ppSlot)->pSprites);
                 (*ppSlot)->pMesh = NULL;
                 (*ppSlot)->pSprites = NULL;
             }
             BattleFreeActorBuffer(*ppSlot);
         } else if ((*ppSlot)->pSprites != NULL) {
-            BattleFreeAllSpriteBlocks(g_BattleBlockPool, (*ppSlot)->pSprites);
-            BattleFreeSpriteBlocksByTag(g_BattleBlockPool, (*ppSlot)->pSprites, 0xFF);
+            BattleReleaseSkeletonObjects(g_BattleBlockPool, (*ppSlot)->pSprites);
+            BattleReleaseSkeletonObjectsByType(g_BattleBlockPool, (*ppSlot)->pSprites, 0xFF);
             HeapFree((*ppSlot)->pSprites);
         }
         if (g_BattleActors[actorSlot]->numTrails != 0) {
@@ -1699,12 +1699,12 @@ void BattleFreeActor(s32 actorSlot) {
     }
 }
 
-void BattleQueueActorCommand(u16 actorSlot, u16 actorMask, void *command) {
+void BattleSetActorAnimation(u16 actorSlot, u16 actorMask, void *command) {
     g_BattleCurrentActorSlot = actorSlot;
     g_BattleCommandActorMask = actorMask;
     ((u8 *)g_BattleActors[actorSlot])[0x35] = 0;
     if (g_BattleActors[actorSlot] != NULL) {
-        BattleStartOrQueueActorAction(g_BattleActors[actorSlot], g_BattleActors[actorSlot], g_BattleBlockPool, command);
+        BattleStartOrQueueAnimation(g_BattleActors[actorSlot], g_BattleActors[actorSlot], g_BattleBlockPool, command);
     }
 }
 
@@ -1719,7 +1719,7 @@ void BattleQueueTrackedActorCommand(u16 actorSlot, u16 actorMask, void *command)
     g_BattleCommandRowIndex = 1;
     g_BattleActorCommandIds[BattleFindFirstActorInMask()] = 0;
     if (g_BattleActors[actorSlot] != NULL) {
-        BattleStartOrQueueActorAction(g_BattleActors[actorSlot], g_BattleActors[actorSlot], g_BattleBlockPool, command);
+        BattleStartOrQueueAnimation(g_BattleActors[actorSlot], g_BattleActors[actorSlot], g_BattleBlockPool, command);
     }
 }
 void BattleQueueActorCommandPreservingSelection(u16 actorSlot, u16 actorMask, void *command) {
@@ -1733,7 +1733,7 @@ void BattleQueueActorCommandPreservingSelection(u16 actorSlot, u16 actorMask, vo
     ((u8 *)g_BattleActors[actorSlot])[0x35] = 0;
     if (g_BattleActors[actorSlot] != NULL) {
         if ((s32)actorSlot != BattleFindFirstActorInMask()) {
-            BattleStartOrQueueActorAction(g_BattleActors[actorSlot], g_BattleActors[actorSlot], g_BattleBlockPool, command);
+            BattleStartOrQueueAnimation(g_BattleActors[actorSlot], g_BattleActors[actorSlot], g_BattleBlockPool, command);
         }
     }
     g_BattleCurrentActorSlot = savedSlot;

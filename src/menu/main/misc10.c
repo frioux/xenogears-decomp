@@ -68,7 +68,7 @@ void MenuSetStringPrimitives(MenuString*, s32, s32, s32);
 s32 MenuStepPartySlot(s32, u8, u8);
 void MenuBuildDressingRoomRows(u8);
 void MenuSetRowQuadVertices(s32, void*, void*, void*, void*, u8, u8, u8);
-void MenuCreateWindow(u_char, u_char, u_char, u_char, u16, u_char, u_char, u32, u_char);
+void MenuInitializeWindow(u_char, u_char, u_char, u_char, u16, u_char, u_char, u32, u_char);
 void MenuApplyEquippedItemBonuses(MenuDressingRoom*, u8);
 void MenuComputeCharacterStats(MenuDressingRoom*, u8);
 void MenuSetSubMenuChoiceStringVertices(void);
@@ -76,7 +76,7 @@ void MenuTweenCharacterWindows(s32, s32);
 void MenuBuildEquipmentRows(u8, u8, u8, u8);
 void MenuRevealSubMenuChoicePrims(u8);
 void MenuStartOpenAnimation(void);
-void MenuResetSelectionCursorFlags(void);
+void MenuHidePointerCursor(void);
 void MenuMovePointerCursor(s32, u8);
 void MenuUpdateDressingRoomTotals(u_char);
 void MenuSetGearWindowQuads(s32, u8, u8);
@@ -116,7 +116,7 @@ void MenuInitializeCommandPanel(void) {
     MenuLoadResourceSet(4);
     MenuLoadStringsFromIds(2, g_Menu->commandHeadingStrings, g_MenuCommandHeadingStringIds, g_Menu->pManager->shouldRenderCommandHeadingStrings);
     MenuSetRowQuadVertices(2, g_Menu->commandHeadingStrings, g_MenuCommandHeadingStringIds, g_MenuPanelRowXOffsets, g_Menu->pManager->shouldRenderCommandHeadingStrings, 0, 0, 4);
-    MenuCreateWindow(2, 0x44, 0xA, 0xE4, 0xC4, 0, 1, 4, 0);
+    MenuInitializeWindow(2, 0x44, 0xA, 0xE4, 0xC4, 0, 1, 4, 0);
     g_Menu->pManager->playTimeDigitsActive = 0;
     g_Menu->pManager->shouldRenderWindow[1] = 0;
     pManager = g_Menu->pManager;
@@ -465,7 +465,7 @@ u8 MenuRunGearScreen(void) {
         }
         switch (g_Menu->input) {
         case 4:
-            MenuResetSelectionCursorFlags();
+            MenuHidePointerCursor();
             MenuClearBytes(4, (u8*)g_Menu->pManager + 0x54);
             g_Menu->pManager->shouldRenderGearWindow = 0;
             g_Menu->pManager->shouldRenderStatTable = 0;
@@ -622,7 +622,7 @@ u8 MenuRunCharacterDressingRoomLoop(void) {
         }
         switch (g_Menu->input) {
         case MENU_INPUT_CONFIRM:
-            MenuResetSelectionCursorFlags();
+            MenuHidePointerCursor();
             MenuClearSubMenuChoiceFlags();
             g_Menu->pManager->shouldRenderGearWindow = 0;
             g_Menu->pManager->shouldRenderStatTable = 0;

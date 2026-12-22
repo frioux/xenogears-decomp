@@ -198,7 +198,7 @@ typedef struct {
     /* 0x44 */ u16 weightFromEquipment;
     /* 0x46 */ u16 unk46;
     /* 0x48 */ u16 accessoryEffectFlags9; // the type-9 accessory flag word, see GearShopMenuRecalculateGearStats
-    /* 0x4A */ u8 weightPenalty; // subtracted from agility, see GearShopMenuComputeEquipWeightPenalty
+    /* 0x4A */ u8 weightPenalty; // subtracted from agility, see GearShopMenuGetGearWeightClassExcess
     /* 0x4B */ u8 unk4B;
     // Both ApplyGearAccessories functions clear the four bytes below and agilityPenaltyOffsets[]
     // and sum the three equipped accessories into them (GearAccessory.unk18, .responsiveness

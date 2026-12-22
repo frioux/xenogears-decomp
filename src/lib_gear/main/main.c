@@ -55,7 +55,7 @@
 #define LIBGEAR_KEYFRAME_NO_ROTATION 0x1
 #define LIBGEAR_KEYFRAME_NO_TRANSLATION 0x2
 
-// LibGearSetJointTransform / LibGearSetJointFlag flags
+// LibGearSetJointTransform / LibGearSetJointVisibility flags
 
 // Which of the joint's vectors LibGearSetJointTransform drives; anything else is the scale
 #define LIBGEAR_JOINT_CHANNEL_MASK 0x7
@@ -918,7 +918,7 @@ typedef struct {
 
 // Steps every joint's queued rotation, translation and scale object by one frame. Returns the
 // LIBGEAR_JOINT_UPDATE_* bits: the low byte for objects of type objectType, the next for any.
-s32 LibGearStepJointObjects(LibGearJointObjectPool* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale) {
+s32 LibGearUpdateJointObjects(LibGearJointObjectPool* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale) {
     s32 result;
     JointObject* pObject;
     LibGearJointObject* pTween; // pObject seen as an interpolation
@@ -1447,7 +1447,7 @@ s32 LibGearStepJointObjects(LibGearJointObjectPool* pList, ModelJoint* pSkeleton
 
 
 // Applies one keyframe-block frame to every joint but the root. Same function as
-// battle/main/misc21's BattleApplySpriteAnimFrame: the s32 return and the
+// battle/main/misc21's BattleApplyKeyframeFrame: the s32 return and the
 // single `i` carrying the block's type test are what make retail's epilogue
 // (`andi v0,count,0xFFFF` in the loop's back-edge delay slot) come out.
 s32 LibGearApplyKeyframeFrame(ModelJoint* pSkeleton, s16* pFrame) {
@@ -2534,7 +2534,7 @@ s32 LibGearUpdateTextureAnimation(LibGearTextureAnimation* pTexture, s32 frameSt
     pTexture->angle += pTexture->angleStep * (frameStep + 1);
     frame = pTexture->pInterpolate(pTexture->angle, pTexture->divisor, pTexture->offset);
     if (frame < 0) {
-        LibGearFlushTexture(pTexture);
+        LibGearFreeTextureAnimation(pTexture);
         return frame;
     }
 
@@ -2633,7 +2633,7 @@ s32 LibGearUpdateTextureAnimation(LibGearTextureAnimation* pTexture, s32 frameSt
 
 
 
-void LibGearFlushTexture(LibGearTextureAnimation* pTexture) {
+void LibGearFreeTextureAnimation(LibGearTextureAnimation* pTexture) {
     if (pTexture->isLoaded != 0) {
         if (pTexture->pPixels != NULL) {
             if (pTexture->mode < 4) {
@@ -3126,7 +3126,7 @@ s16 (*LibGearGetInterpolationFunc(s32 type))(s16, s16, s16) {
 }
 
 // Resets a model's script state and points it at its animation tables.
-// (battle/misc24 BattleInitActorScript is the twin).
+// (battle/misc24 BattleResetActorScriptState is the twin).
 void LibGearResetModelScriptState(Model* pModel, s32 pPool, u32 pScriptTable, u32 pAnimations) {
     pModel->pScriptTable = (u32*)pScriptTable;
     pModel->pSecondaryWad = 0;
@@ -3171,7 +3171,7 @@ void LibGearResetModelScriptState(Model* pModel, s32 pPool, u32 pScriptTable, u3
 
 
 
-void LibGearSetAnimation(Model* pModel, Model* pSource, s32 pPool, s32 animId) {
+void LibGearStartOrQueueAnimation(Model* pModel, Model* pSource, s32 pPool, s32 animId) {
     if ((pModel != NULL) && (pSource != NULL)) {
         if (pModel->commandCount != 0) {
             if (pModel->commandCount < LIBGEAR_MODEL_COMMAND_QUEUE_MAX) {
@@ -3216,7 +3216,7 @@ s32 LibGearStepModelAnimation(Model* pModel, s32 pPool, s32 numFrames, s32 packe
             }
 
             for (i = 0; i < numFrames; i++) {
-                result |= LibGearStepJointObjects(pPool, pModel->pSkeleton, pModel->objectType, pModel->scale);
+                result |= LibGearUpdateJointObjects(pPool, pModel->pSkeleton, pModel->objectType, pModel->scale);
                 LibGearStepAnimationCommands(pModel, pPool, packetIndex);
             }
         }
@@ -3294,12 +3294,12 @@ void LibGearFreeModel(s32 modelIndex);
 void LibGearQueueJointTransformCommand(Model* pModel, LibGearJointObjectPool* pList, ModelJoint* pJoint, u8 flags,
                    u8 mode, u8 objectType, u8 loops, s16 startX, s16 startY, s16 startZ,
                    s16 endX, s16 endY, s16 endZ, s16 numFrames);
-void LibGearSetJointFlag(Model* pModel, ModelJoint* pJoint, s32 flags);
+void LibGearSetJointVisibility(Model* pModel, ModelJoint* pJoint, s32 flags);
 s16 LibGearProjectOntoAxis(VECTOR* pDelta, VECTOR* pAxisA, VECTOR* pAxisB, s32 scale);
 void LibGearTurnJointToPoint(LibGearJointObjectPool* pList, ModelJoint* pJoint, s32 yawOnly, s32 minTurn, s32 turnGain, s32 turnGainStep, s32 x, s32 y, s32 z);
 s32 LibGearGetSoundBankId(Model* pModel, s32 type);
 void LibGearSetJointRotation(LibGearJointObjectPool* pList, ModelJoint* pJoint, s32 numFrames, s32 x, s32 y, s32 z);
-int LibGearGetModelWidth(int modelIndex);
+int LibGearGetModelRadius(int modelIndex);
 void LibGearSetJointTransform(Model* pModel, ModelJoint* pJoint, u8 flags, s16 x, s16 y, s16 z);
 
 s32 LibGearSetupPoseTween(LibGearJointObjectPool* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s32 numFrames,
@@ -3528,9 +3528,9 @@ resume:
             for (i = 0; i < 8; i++) {
                 if ((param >> i) & 1) {
                     if (sourceId == 0xFF) {
-                        LibGearSetAnimation(g_LibGearModels[i], g_LibGearModels[i], pPool, high);
+                        LibGearStartOrQueueAnimation(g_LibGearModels[i], g_LibGearModels[i], pPool, high);
                     } else {
-                        LibGearSetAnimation(g_LibGearModels[i], g_LibGearModels[high2], pPool, high);
+                        LibGearStartOrQueueAnimation(g_LibGearModels[i], g_LibGearModels[high2], pPool, high);
                     }
                 }
             }
@@ -3583,7 +3583,7 @@ resume:
             }
             LibGearTransferJointSubtree(pPool, param, pModel->pSkeleton, pNewSkeleton);
             if (arg != 0xFF) {
-                LibGearSetAnimation(pNew, pNew, pPool, arg);
+                LibGearStartOrQueueAnimation(pNew, pNew, pPool, arg);
             }
             break;
         }
@@ -3591,7 +3591,7 @@ resume:
             LibGearTransferJointRenderFlags(pModel->pSkeleton, g_LibGearModels[pModel->linkedModelSlot]->pSkeleton);
             LibGearFreeModel(pModel->modelSlot);
             if (arg != 0xFF) {
-                LibGearSetAnimation(g_LibGearModels[pModel->linkedModelSlot],
+                LibGearStartOrQueueAnimation(g_LibGearModels[pModel->linkedModelSlot],
                                     g_LibGearModels[pModel->linkedModelSlot], pPool, arg);
             }
             return;
@@ -3716,7 +3716,7 @@ resume:
             }
             break;
         case 0x23:
-            LibGearSetJointFlag(pModel, &pModel->pSkeleton[*pScript++], arg);
+            LibGearSetJointVisibility(pModel, &pModel->pSkeleton[*pScript++], arg);
             break;
         case 0x24:
             if (pModel != NULL) {
@@ -4089,7 +4089,7 @@ resume:
             break;
         case 0x57:
             i = (u8)LibGearResolveModelSlot(pModel, arg, &param);
-            pModel->moveDistance += LibGearGetModelWidth(i);
+            pModel->moveDistance += LibGearGetModelRadius(i);
             break;
         case 0x58:
         case 0x59:
@@ -4104,7 +4104,7 @@ resume:
                     pModel->commandCount = 0;
                     if (param >= 2) {
                         for (i = 1; i < param; i++) {
-                            LibGearSetAnimation(pModel, g_LibGearModels[pModel->commands[i + 1]], pPool,
+                            LibGearStartOrQueueAnimation(pModel, g_LibGearModels[pModel->commands[i + 1]], pPool,
                                                 pModel->commandArgs[i + 1]);
                         }
                         return;
@@ -4508,7 +4508,7 @@ void LibGearStepAnimationCommands(Model* pModel, s32 pPool, s32 packetIndex) {
                     }
                     pModel->pScriptCursor += 0x1C;
                 } else {
-                    LibGearFlushTexture(&pModel->pTextures[pCmd->index]);
+                    LibGearFreeTextureAnimation(&pModel->pTextures[pCmd->index]);
                     pModel->pScriptCursor += 6;
                 }
                 break;
@@ -4847,7 +4847,7 @@ void LibGearQueueJointTransformCommand(Model* pModel, LibGearJointObjectPool* pL
     }
 }
 
-void LibGearSetJointFlag(Model* pModel, ModelJoint* pJoint, s32 flags) {
+void LibGearSetJointVisibility(Model* pModel, ModelJoint* pJoint, s32 flags) {
     ModelJoint* pChild;
     int i;
 
@@ -4858,7 +4858,7 @@ void LibGearSetJointFlag(Model* pModel, ModelJoint* pJoint, s32 flags) {
         for (i = 1; i < pModel->pSkeleton->jointCountOrIndex; i++) {
             pChild++;
             if (pChild->pParent == pJoint) {
-                LibGearSetJointFlag(pModel, pChild, flags);
+                LibGearSetJointVisibility(pModel, pChild, flags);
             }
         }
     }
@@ -4868,7 +4868,7 @@ void LibGearSetJointFlag(Model* pModel, ModelJoint* pJoint, s32 flags) {
 // is the s16 at 0xBE of the task (spriteData.allocatedDataSize).
 typedef struct {
     /* 0x0  */ u8 unk0[0x4];
-    /* 0x4  */ WorkListCallback_t pChainCallback; // replaced by LibGearJointTaskCallback
+    /* 0x4  */ WorkListCallback_t pChainCallback; // replaced by LibGearSpriteFollowJointTask
     /* 0x8  */ Model* pModel;
     /* 0xC  */ s16 jointIndex;
     /* 0xE  */ s16 useGroundY; // non-zero: the model's ground replaces the rotated offset's y
@@ -4884,7 +4884,7 @@ typedef struct {
     /* 0xA  */ u16 offsetZ;
     /* 0xC  */ u8 useGroundY;
     /* 0xD  */ u8 padD[0x6];
-    /* 0x13 */ u8 followJoint; // non-zero: LibGearJointTaskCallback drives the sprite position
+    /* 0x13 */ u8 followJoint; // non-zero: LibGearSpriteFollowJointTask drives the sprite position
 } LibGearJointInfo; // Size: 0x14
 
 // Allocates a work list task plus a LibGearJointTask; returns the task
@@ -4894,7 +4894,7 @@ extern void SpriteSetFacing(SpriteData* pSpriteData, s16 direction);
 extern void SpriteSetScale(SpriteData* pSpriteData, s16 scale);
 extern WorkListCallback_t WorkListTaskGetTaskCallback(WorkListEntry* pTask);
 extern void TimerWorkListSetTaskCallback(WorkListEntry* pTask, WorkListCallback_t callback);
-extern void LibGearJointTaskCallback(void* pTask);
+extern void LibGearSpriteFollowJointTask(void* pTask);
 
 void LibGearCreateJointTask(void* pAnimFile, s32 animIndex, s32 pOffset, s16 direction, s16 scale, LibGearJointInfo* pInfo, Model* pModel) {
     AnimTask* pTask;
@@ -4913,7 +4913,7 @@ void LibGearCreateJointTask(void* pAnimFile, s32 animIndex, s32 pOffset, s16 dir
 
     if (pInfo->followJoint != 0) {
         pJointTask->pChainCallback = WorkListTaskGetTaskCallback(&pTask->task1);
-        TimerWorkListSetTaskCallback(&pTask->task1, &LibGearJointTaskCallback);
+        TimerWorkListSetTaskCallback(&pTask->task1, &LibGearSpriteFollowJointTask);
         pJointTask->offset.vx = pInfo->offsetX;
         pJointTask->offset.vy = pInfo->offsetY;
         pJointTask->offset.vz = pInfo->offsetZ;
@@ -4921,7 +4921,7 @@ void LibGearCreateJointTask(void* pAnimFile, s32 animIndex, s32 pOffset, s16 dir
     }
 }
 
-void LibGearJointTaskCallback(void* pTaskRaw) {
+void LibGearSpriteFollowJointTask(void* pTaskRaw) {
     AnimTask* pTask = pTaskRaw;
     LibGearJointTask* pJointTask;
     LVEC3 position;
@@ -5332,7 +5332,7 @@ void LibGearCreateModel(s32 modelSlot, u16 flags, ModelSource* pSource, ModelArc
         pAnimTables = pSource->pAnimTables;
         pModel->pSoundBank1 = pSource->pSoundBank;
         LibGearResetModelScriptState(pModel, pPool, (u32)&pAnimTables[2], pAnimTables[1]);
-        LibGearSetAnimation(pModel, pModel, pPool, 0);
+        LibGearStartOrQueueAnimation(pModel, pModel, pPool, 0);
     }
 
     if (!(flags & 2)) {
@@ -5478,7 +5478,7 @@ void LibGearFreeModel(s32 modelIndex) {
 
     if (g_LibGearModels[modelIndex]->numTextures != 0) {
         for (i = 0; i < g_LibGearModels[modelIndex]->numTextures; i++) {
-            LibGearFlushTexture(&g_LibGearModels[modelIndex]->pTextures[i]);
+            LibGearFreeTextureAnimation(&g_LibGearModels[modelIndex]->pTextures[i]);
         }
         HeapFree(g_LibGearModels[modelIndex]->pTextures);
     }
@@ -5502,7 +5502,7 @@ void LibGearSetModelAnimation(u16 modelIndex, u16 bits, s32 animId) {
     pModel->unk35 = 0;
 
     if (g_LibGearModels[modelIndex] != NULL) {
-        LibGearSetAnimation(g_LibGearModels[modelIndex], g_LibGearModels[modelIndex], &g_LibGearJointObjectPool, animId);
+        LibGearStartOrQueueAnimation(g_LibGearModels[modelIndex], g_LibGearModels[modelIndex], &g_LibGearJointObjectPool, animId);
     }
 }
 
@@ -5513,7 +5513,7 @@ void LibGearSetModelAnimationFrom(s32 pSource, u16 modelSlot, u16 bits, s32 anim
 
     if (g_LibGearModels[modelSlot] != NULL) {
         if (modelSlot != LibGearGetFirstModelIndex()) {
-            LibGearSetAnimation(g_LibGearModels[modelSlot], pSource, &g_LibGearJointObjectPool, animId);
+            LibGearStartOrQueueAnimation(g_LibGearModels[modelSlot], pSource, &g_LibGearJointObjectPool, animId);
         }
     }
 }
@@ -5529,7 +5529,7 @@ int LibGearGetModelHeight(int modelIndex) {
     return result;
 }
 
-int LibGearGetModelWidth(int modelIndex) {
+int LibGearGetModelRadius(int modelIndex) {
     int size;
     int jointScale;
     int result = 0;

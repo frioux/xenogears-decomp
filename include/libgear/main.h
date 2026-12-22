@@ -13,7 +13,7 @@
 // LibGearJointObject::opcode, the value LibGearSetJointRotation / LibGearTurnJointToPoint queue
 #define LIBGEAR_JOINT_OPCODE_INTERPOLATE 3
 #define LIBGEAR_JOINT_OPCODE_MOVE_BASE 7
-// ModelJoint::doRender / LibGearSetJointFlag's other bits
+// ModelJoint::doRender / LibGearSetJointVisibility's other bits
 #define LIBGEAR_JOINT_FLAG_RENDER 0x1
 #define LIBGEAR_JOINT_FLAG_ADD 0x20    // add to the joint's value instead of setting it
 #define LIBGEAR_JOINT_FLAG_RECURSE 0x80 // apply to the joint's children too
@@ -29,7 +29,7 @@ struct _ModelJoint {
     /* 0x04 */ u_char doTransform;
     /* 0x05 */ u_char doRotate;
     /* 0x06 */ u_char useRotOrderYXZ;
-    /* 0x07 */ u_char doRender; // non-zero: the joint's packets are drawn (LibGearSetJointFlag's bit 0)
+    /* 0x07 */ u_char doRender; // non-zero: the joint's packets are drawn (LibGearSetJointVisibility's bit 0)
     /* 0x08 */ u_short partIndex;
     /* 0x0A */ u_short jointCountOrIndex; // the root holds the joint count, every other joint its own index
     /* 0x0c */ MATRIX localTransform;
@@ -161,7 +161,7 @@ typedef struct _LibGearTextureAnimation {
     /* 0x14 */ u16 angle; // advanced by angleStep per frame, first argument of pInterpolate; a sound-bank record read through this type keeps its base id here
     /* 0x16 */ u16 angleStep;
     /* 0x18 */ u16 prevFrame; // the interpolated frame last applied; the same value again skips the upload
-    /* 0x1A */ u16 isLoaded; // buffers below are held; cleared by LibGearFlushTexture
+    /* 0x1A */ u16 isLoaded; // buffers below are held; cleared by LibGearFreeTextureAnimation
     /* 0x1C */ s16* pRows; // region rows of 3 pixels, indexed by rect.y + row
     /* 0x20 */ s16 divisor; // second argument of pInterpolate
     /* 0x22 */ s16 offset; // third argument of pInterpolate
@@ -271,7 +271,7 @@ typedef struct {
     /* 0x20  */ u8 modelSlot; // this model's index in g_LibGearModels
     /* 0x21  */ u8 linkedModelSlot; // the g_LibGearModels slot targetModelSlot 0xFC resolves to
     /* 0x22  */ u8 unk22[0x1];
-    /* 0x23  */ u8 isModelLoading; // non-zero while the model file's archive load is in flight; LibGearSetAnimation clears it
+    /* 0x23  */ u8 isModelLoading; // non-zero while the model file's archive load is in flight; LibGearStartOrQueueAnimation clears it
     /* 0x24  */ s16 height;
     /* 0x26  */ s16 width;
     /* 0x28  */ s16 depth;

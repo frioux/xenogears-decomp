@@ -625,7 +625,7 @@ extern s32 g_MenuSlotResourceIds[];
 extern u32 g_MenuSlotNameTextureX[];
 extern u8 g_MenuSlotNameTextureY[];
 extern u16 g_SystemPalette1;
-void MenuSetFt4QuadVertices(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
+void MenuSetPolyFT4Rect(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
 
 // Lays out the three party slots' label glyphs, highlight quad and name texture.
 // The (u16)Xs[0] / Ys[0] reads (word arrays, truncated at the call) keep the
@@ -653,7 +653,7 @@ void MenuBuildSlotLabelPrims(void) {
         SLOT.highlight[g_Menu->renderContext].tpage = GetTPage(0, 0, 0x180, 0);
         SLOT.highlight[g_Menu->renderContext].clut = g_SystemPalette1;
         textureX = g_MenuSlotNameTextureX[j];
-        MenuSetFt4QuadVertices(&SLOT.highlight[g_Menu->renderContext],
+        MenuSetPolyFT4Rect(&SLOT.highlight[g_Menu->renderContext],
                                (u16)g_MenuSlotResourceXs[0] + j * 0x50,
                                (u16)g_MenuSlotResourceYs[0] + 7, (textureX << 2) & 0xFC,
                                g_MenuSlotNameTextureY[j * 4], 0x48, 0xD);

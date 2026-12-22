@@ -241,7 +241,7 @@ void BattleRenderTrailQuads(BattleTrailQuadPool *pBuffer, MATRIX *pMatrix, s32 s
         pSpr->blue -= pSpr->blueDelta * step;
     }
 }
-s32 BattleSetupSpriteTrail(BattleTrail *pTrail, void *pPool, s16 spriteIndex, s32 project3D, s16 numFrames,
+s32 BattleInitializeTrail(BattleTrail *pTrail, void *pPool, s16 spriteIndex, s32 project3D, s16 numFrames,
                   u16 lifetime, u8 startRed, u8 startGreen, u8 startBlue, u8 endRed, u8 endGreen, u8 endBlue,
                   s16 startVx, s16 startVy, s16 startVz, s16 endVx, s16 endVy, s16 endVz, u16 semiTrans) {
     if (pTrail != 0) {
@@ -664,7 +664,7 @@ typedef struct {
 extern BattleLight g_BattleLights[];
 extern u8 g_BattleSlotMaxHpCopy[];
 
-void BattleUpdateLightPositions(BattleActor **ppActors) {
+void BattleTransformLights(BattleActor **ppActors) {
     u16 *pZ;
     u16 *pY;
     u16 *pX;
