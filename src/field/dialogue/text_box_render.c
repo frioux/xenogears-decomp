@@ -129,147 +129,13 @@ void FieldTextBoxSetPortraitQuad(POLY_FT4* pPoly, int x, int y, int width, int h
     pPoly->y3 = y + height;
 }
 
-// PARKED 68.38% (re-measured): 3228 bytes against retail's 3148, 807
-// instructions against 787. The structural pass is right -- every call,
-// branch, store and reloc, and the whole open animation, frame, portrait,
-// cursor and tile pass come out instruction-identical; the diff is a register
-// cascade. Two residuals, both measured:
-//  1. The box stride `index * 0x498` is computed into $t0 here and into $a2 in
-//     retail at the same site (instruction 11, retail's dead incoming index
-//     register), and retail rematerialises it at the top of every region: 15
-//     chain sites against this body's 14. Same local-alloc contest for a dead
-//     caller-saved register.
-//  2. The frame is 0x78 against retail's 0xA8. Every used local already sits at
-//     retail's offsets (rect 0x18, ctx 0x20, x 0x28, y 0x30, w 0x38, h 0x40);
-//     retail's extra 56 bytes are DEAD slots at 0x48..0x7F, i.e. ABOVE the used
-//     locals, and the stub has no `$sp` reference above 0x43 at all. They are
-//     reload spill slots -- an expand-time slot moves them all up by its size,
-//     which is what the dead-local experiments below show -- so they come from
-//     pseudos retail spilled and then rematerialised, consistent with residual
-//     1. Not reachable from source; see tools/rounds/levers.md
-//     [j-an-expand-time-slot-is-always-the-lowest].
-// Measured and dead: a dead `u_long scratch[12]` declared first gives retail's
-// exact 0xA8 frame and save offsets but pushes ctx to 0x50 and every used local
-// up by 0x30 (68.34%, 750 differing rows); declared last it lays out the same
-// way; `scratch[14]` first overshoots to 0xB0. The frame is worth 2 rows, the
-// register cascade is the rest of the diff.
-// From earlier rounds, still valid: the preset is right (2.7.2 -O2 -G8 68.3,
-// 2.6.0 67.4, -O3 63.2, -O1 35.7, cdk 54.4); s16 locals for x/y/w/h are worse
-// (61.04%, re-narrowed with lhu + sll/sra at every use, which also settles that
-// they are s32); the sprite stores match, so no store order is left to fix.
-// The frame sprites and their draw modes are two render contexts laid out one
-// after the other in FieldTextBoxBorders, so piece n of a context is
-// sprites1[ctx * 10 + n] / drawModes1[ctx * 10 + n].
-// g_FieldCursorFrameRects, g_FieldContinueArrowFrameRects and
-// g_FieldTextBoxFrameIndex live inside g_FieldTableQuadTexParams and are
-// declared as externs at the top of this file.
-// PARKED 81.03% (round 462): 3236 bytes against retail 3148, 809 instructions against 787.
-// Two source-order fixes bought +12.6 points from the round-458 park (68.38) with no
-// structural change, both found by reading the ORIGINAL's store/branch order, not the
-// disassembler's:
-//  1. The eight frame sprites are stored VALUE-GROUPED, not piece-grouped. The original
-//     writes x-8 to pieces 0,4,3, then x+w-8 to 2,6,1 (with 3.x0 = x-8 in between), then
-//     y+h-9 to 4,6, y+9 to 3,1, then pieceHeight to 3,1, then y-7/x+8 to 5,7 and finally
-//     w-0x10 to 5,7. pieceHeight is computed at the TOP of the block and clamped just
-//     before its two h stores; pieceWidth is not a local at all (w-0x10 is written twice
-//     and cse folds it). 68.38 -> 79.49.
-//  2. The continue-arrow timer test is written as if (timer == 0) { draw } else { timer--; }
-//     (the original's bnez jumps to an out-of-line decrement and the draw falls through).
-//     Same semantics, 79.49 -> 81.03.
-// Residual, unchanged and measured again today: the box stride index*0x498 is computed
-// into $t0 here and $a2 in the original at the same site, and every temp below shifts by
-// one register because of it (ours t7/t8/t1 where retail has t8/t9/t0); the frame is 0x78
-// against retail's 0xA8 with retail's 56 bytes at 0x48..0x7F untouched by any instruction
-// (no sp reference above 0x43), while every used local is already at retail's offset
-// (rect 0x18, ctx 0x20, x 0x28, y 0x30, w 0x38, h 0x40) - so the hole is above the spills
-// and no dead local reaches it (levers.md j-an-expand-time-slot-is-always-the-lowest and
-// j-the-frame-and-the-slot-offsets both record this function).
-// Also ruled out today: m2c_draft.sh emits the same statement order as this body (so no
-// block is missing), and deleting the now-unused pieceWidth local changes nothing.
-// PARKED 81.03% (re-measured round 536, unchanged from round 462): 3236 bytes / 809 insns against retail 3148 / 787.
-// Round 536 re-measured the park (clean 3236 / 809, no UB and no stale object) and
-// located the 22 surplus instructions: they are all MULTIPLY DISTRIBUTION in the
-// borders sprite block. Retail computes ctx times 0xC8 once (.L8007E668: sll/addu/
-// sll/addu/sll into $t2), index times 0x498 into $a2, sums them into $a1, and then
-// writes all eighteen sprite fields as lui $at,%hi(g_FieldTextBoxes + 0x1F4 + n*0x14)
-// / addu $at,$at,$a1 / sh %lo(...)($at) - the piece offset is an IMMEDIATE. This body
-// instead re-forms 20*(ctx*10+n) per piece (seven-instruction sll/addu chain, e.g. at
-// 0x7a8 for i=2 and 0x7c0 for i=4) and stores at a fixed 0x1F4 with the piece folded
-// into the base register, which is the 14-instruction insertion in the diff plus the
-// cascade of temp registers ($t0 vs retail $a2 for the box stride). Untried spelling
-// that should give retail's shape: one pointer to the piece array,
-// 'SPRT *pSprites = g_FieldTextBoxes[index].borders.sprites1 + ctx * 10;' and then
-// pSprites[n].x0, so gcc folds n*0x14 into the store's immediate.
-// Presets screened today on the live body: gcc-2.7.2-cdk 60.7, gcc-2.6.0 79.79,
-// -G0 compile-failed (mixed declarations) - Default stays the unit's compiler.
-// PARKED round 634: 81.17%, 2988 bytes (retail 3148), 747 insns (retail 787), frame 0x78
-// (retail 0xA8, vars 56 against 104). NEW BEST shape this round, and it is the borders block.
-// The eight frame sprites live in the flattened context arrays, and the one-dimensional spelling
-// g_FieldTextBoxes[index].borders.sprites1[ctx * 10 + n] makes gcc re-expand MULT 20*(ctx*10+n)
-// per piece (a six-instruction sll/addu chain, seven at some pieces): 81.03, 3236 bytes, 809 insns,
-// 752 differing lines. Addressing the same bytes through a two-dimensional view,
-// g_FieldTextBoxes[index].borders.sprites[ctx][n], makes the multiply distributable
-// into 200*ctx plus an immediate 20*n: 81.17, 2988 bytes, 747 insns, 628 differing lines (best).
-// The cast has to stay INLINE: hoisting it into a local pointer, e.g.
-// SPRT *pSprites = g_FieldTextBoxes[index].borders.sprites1 + ctx * 10, is byte-identical whether
-// the local is a plain SPRT* or a SPRT(*)[10], and both fold the symbol and the index into one
-// register: 79.91, 2936 bytes, 734 insns.
-// NAMED RESIDUAL: retail's eighteen sprite stores are symbol-immediate and three instructions each,
-// lui at,%hi(g_FieldTextBoxes + 0x1F4 + n*0x14) / addu at,at,base / sh %lo(g_FieldTextBoxes + ...)(at),
-// with base (a1) = ctx*200 (t2, computed once) + index*0x498 (a2) and NO symbol in any register.
-// This body keeps sym+0xFC+index*0x498 in a register and adds ctx*200+0xF0 to a second, so every
-// store is two instructions off(reg) and the symbol never re-forms: 18 instructions lost, which
-// plus the 22 the piece chains added is the whole deficit. Retail's flags load uses the pure
-// index register (lhu g_FieldTextBoxes+0x40C(a2)), which this body now also does.
-// Unchanged from earlier rounds: the box stride index*0x498 is computed into $t0 here and $a2 in
-// retail at instruction 11 (retail's dead incoming index register) and every later temp shifts by
-// one name; the frame is 0x78 against retail's 0xA8 with retail's 48 extra bytes at 0x48..0x7F
-// above every used local (rect 0x18, ctx 0x20, x 0x28, y 0x30, w 0x38, h 0x40), i.e. spill slots
-// from pseudos retail spilled and rematerialised (levers.md j-an-expand-time-slot-is-always-the-lowest
-// and j-the-frame-and-the-slot-offsets). Preset is right: 2.6.0 79.79, cdk 60.7, -O3 63.2, -O1 35.7.
-// Dead spellings, all measured: one-dimensional flattened index 81.03 / 3236 / 809; local 2-D pointer
-// 79.91 / 2936 / 734; per-sub-struct pointer locals 56.13; walking pointers for the four border arrays
-// 61.54; a dead u_long scratch[12] for the frame 68.34; s16 x/y/w/h 61.04.
-// PARKED 87.98% (round 662): 3096 bytes (retail 3148), 774 insns (787). NEW BEST, and the
-// mechanism is the DECLARATION, not the store statements: the border pieces have to be ONE
-// two-dimensional member, include/field/text_box.h `SPRT sprites[2][0xA]` (it was the
-// sprites1[0xA]/sprites2[0xA] split; nothing else in the tree names either field, and the layout
-// is unchanged). With the split, ((SPRT(*)[10])borders.sprites1)[ctx][n] makes the cast decay to
-// a pointer VALUE (sym+0x1EC) whose eighteen uses cse turns into a register, so every store is
-// 8(t3+a3): 81.17 / 2988 / 747. As a plain member subscript `borders.sprites[ctx][n]` the same
-// addresses are sym+const+reg per store and cc1 keeps them folded, giving retail verbatim:
-// lui $at,%hi(g_FieldTextBoxes+0x1F4+n*0x14) / addu $at,$at,$a1 / sh %lo(...)($at).
-// The store ORDER is the scheduler s2, not the source: this body keeps retail exact source
-// sequence and cc1 still schedules 500,580,502,542,560,540,620,520 out of it, so do not chase
-// order by rewriting statements.
-// NAMED RESIDUAL: retail holds one more callee-saved value set and spills twelve extra slots
-// (frame 0xA8, vars 104, against 0x78 / 56 here), reloading x/y/w/h (lw t8,48(sp)) between store
-// groups; every remaining row is that register-pressure class plus the head keeping index*0x498
-// in $t0 where retail has its dying incoming $a2. The addPrim loop, both SetDrawMode/GetTPage
-// pairs, the clamps and the 8-piece layout are already retail exact.
-// ROUND 671 re-measure: 87.98%, 3096 bytes, 774 insns (retail 3148 / 787) - the round-662 body below is still the best, unchanged.
-// Axis closed this round: retail's dead var area 0x44..0x7F (a $sp census of the stub shows no access above 0x43) is a spill-era phantom, and levers.md j-an-expand-time-slot-is-always-the-lowest measured the dead-local route on THIS function (dead scratch[12] grows the frame to 0xA8 but pushes every used local up by 0x30: 68.34), so the frame cannot be closed from source.
-// Residual, named: retail SPILLS its four window locals and reloads them (x 0x28: 3 sw / 6 lw, y 0x30: 3 / 5, w 0x38: 1 / 3, h 0x40: 1 / 3) because its nine callee-saved registers hold table-slice constants (sym+0x18 in s4, sym+0x1EC in s0, sym+0xFC in s1) plus index*0x498 in s6; this body keeps x/y/w/h in callee-saved registers instead. That is the whole 787-vs-774 instruction delta and most of the ~520 differing rows, and it is the allocator's register priority, not a statement or declaration shape: the head, the scaling block, the borders sprite block (symbol+immediate stores through $at, retail exact), both SetDrawMode/GetTPage pairs, the clamps and the addPrim loop all agree modulo which temp holds the piece height.
-// ROUND 692 re-measure, and a CORRECTION of the named residual above: the four window locals DO spill in
-// this body, at retail's exact slots (ctx 0x20, x 0x28, y 0x30, w 0x38, h 0x40) and at retail's own word
-// counts (13/12/12/8/8 stores+loads against retail's 12/12/7/8), so "this body keeps x/y/w/h in
-// callee-saved registers instead" is wrong. The delta is exactly two things: the frame (0x78 against
-// 0xA8; retail's extra 0x44..0x7F sits between its last local and its save area) and 13 instructions,
-// which are retail's SECOND address walker in the borders addPrim loop - retail strength-reduces BOTH
-// `sprites[ctx][i]` (addiu t1,t1,0x14) and `drawModes1[ctx*10+i]` (addiu t0,t0,0xC, with ctx*120
-// re-formed per iteration and that one address produced twice, once off the sym+0xAC base and once off
-// sym+0xFC), while this body reduces the sprite walker only and recomputes (ctx*10+i)*12 from the live
-// counter each iteration. Forcing the second walker from the source (`DR_MODE* pDrawMode =
-// &borders.drawModes1[ctx*10];` then `&pDrawMode[i]`) loses it instead: 86.99 / 3076 bytes / 769 insns,
-// one walker short of retail's per-iteration base add, so the second reduction is loop.c's call on
-// retail's own expression pair and not a spelling available from here.
-// ROUND 711 re-measure: un-parked and re-scored, 87.98% / 3096 bytes / 774 insns against retail 3148 / 787 - byte-identical to the round-692 body below, no drift.
-// Round 711 narrowed the 13-instruction deficit to WHY the loop is two givs short (round 692 named the region only): retail materialises each addPrim operand TWICE from two DIFFERENT symbolic anchors, as four loop.c givs - the sprite lvalue from sym+0x1EC (s0) plus i*0x14 (t1), the sprite ADDRESS VALUE from sym+0xAC (t6) plus 0x140 plus the same i*0x14 (t2, incremented in the branch delay slot); the drawModes lvalue from sym+0xFC (s1) plus i*0xC (t0), and the drawModes address value from the sym+0xAC anchor plus 0x50 plus the same i*0xC. A C body cannot ask for that: cc1's CSE constant-folds sym+0xAC+0x140 to sym+0x1EC and sym+0xAC+0x50 to sym+0xFC, so one anchor and one giv per array is all an addPrim expansion can produce, and the two extra addiu walkers are unmet at every spelling (measured dead: DR_MODE* pDrawMode = &borders.drawModes1[ctx*10] then &pDrawMode[i] 86.99; walking pointers for all four border arrays 61.54; two-dimensional SPRT(*)[10] 81.17).
-// Round 711 frame census, which closes the 0x30 of missing vars rather than re-opening it: the full sp histogram of the two objects is identical - args 0x10/0x14, RECT at 0x18, then 0x20 ctx, 0x28 x, 0x30 y, 0x38 w, 0x40 h at the same access counts (body 11/13/12/8/8, retail 12/13/12/8/8) and the same ten saves - so retail's vars=104 against the body's 56 is a gap ABOVE the last referenced slot (0x44..0x7F, 0x3C bytes, nothing touches it), and levers.md j-a-dead-aggregate-never-pads-the-top-of-the-frame says such a gap can only be a late RTL temp, not a declaration: a dead array takes the first free expand-time offset and pushes the spills up (the round-671 dead scratch[12] route, 68.34).
-// PARKED 87.98% (round 731 re-measure: 3096 bytes / 774 insns against retail 3148 / 787 - unchanged from rounds 662/692/711, the body below is still the best).
-// ROUND 731 CORRECTION OF THE NAMED RESIDUAL - the 13 missing instructions are NOT in the borders addPrim loop. A call-delimited census of both objects (jal boundaries, cumulative) splits the function into eight regions and compares them: prologue..SetDrawMode all exact in count; the borders stores + addPrim loop take 269 in retail and 271 here (this body is TWO LONG there, the loop already has retail's four givs worth of adds); the deficit is the CURSOR block, 144 against 131 (-13 split as -8 in the cursorSprite x0/y0 stores, -1 in the portrait addPrim pair, -4 in the shouldRenderPortrait/flags test chain that retail re-loads from the symbol).
-// The -8, exactly: retail computes the offset ctx*20 + index*0x498 for cursor.sprites[ctx].x0 AND AGAIN for .y0, and the second time it even recomputes index*0x498 into s0 (7 fresh instructions at 0x8007EB1C) although s0 already held it two instructions earlier. At 0x8007EB10 the x0 store is shared by both arms of the portrait-side test but the OFFSET is materialised inside each arm (the 0x5A arm reuses s4 = ctx*5 and s0 and needs only sll+addu; the 0x16 arm rebuilds the whole 0x498 chain), i.e. v0 is a two-way merge of two separately computed addresses. No single C lvalue can produce that: cc1 CSEs one g_FieldTextBoxes[index].cursor.sprites[ctx] address and emits one chain (this body), and writing the store in both arms puts the sh in both arms instead of at the join.
-// Dead this round, measured: nothing new was written (the four earlier rounds already measured the flattened index 81.03, the 2-D SPRT(*)[10] pointer 81.17, per-sub-struct pointers 56.13, walking pointers 61.54, dead u_long scratch[12] 68.34, s16 locals 61.04, DR_MODE* walker 86.99). Preset re-confirmed right: 2.6.0 79.79, cdk 60.7, -O3 63.2.
+// 90.96%: 786 instructions / 3144 bytes against retail 787 / 3148.
+// Takes three arguments (a fourth was assumed before). Instruction stream matches retail
+// apart from register names and the store order of the eight border sprites (statement
+// reordering reaches 91.56% with no order a programmer would write).
+// Residual: frame 0x78 against 0xA8; retail's extra 0x30 lies above the last used slot (spill
+// slots nothing reads, as in func_8007F8DC), so it cannot be a declared array, which would
+// move rect and the spills. index * 0x498 is in t0 here, a2 in retail.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", func_8007E1C0);
 #else
@@ -284,7 +150,6 @@ void func_8007E1C0(u_long* pOt, int ctx, int index) {
     s32 portraitX;
     s32 portraitWidth;
     s32 portraitHeight;
-    s32 cursorX;
     s32 colOffset;
     s32 rowOffset;
     RECT rect;
@@ -354,8 +219,7 @@ void func_8007E1C0(u_long* pOt, int ctx, int index) {
     // stretched between them.
     pieceHeight = h - 0x12;
 
-    // Stores are grouped by value, not by piece: the original computes each
-    // edge coordinate once and writes every piece that shares it.
+    // Grouped by value, not by piece.
     g_FieldTextBoxes[index].borders.sprites[ctx][0].x0 = x - 8;
     g_FieldTextBoxes[index].borders.sprites[ctx][0].y0 = y - 7;
     g_FieldTextBoxes[index].borders.sprites[ctx][2].y0 = y - 7;
@@ -414,11 +278,10 @@ void func_8007E1C0(u_long* pOt, int ctx, int index) {
         g_FieldTextBoxes[index].windowOpenTimer == 0) {
         if (g_FieldTextBoxes[index].portrait.shouldRenderPortrait == 1 &&
             !(g_FieldTextBoxes[index].flags & 0x20)) {
-            cursorX = x + 0x5A;
+            g_FieldTextBoxes[index].cursor.sprites[ctx].x0 = x + 0x5A;
         } else {
-            cursorX = x + 0x16;
+            g_FieldTextBoxes[index].cursor.sprites[ctx].x0 = x + 0x16;
         }
-        g_FieldTextBoxes[index].cursor.sprites[ctx].x0 = cursorX;
         g_FieldTextBoxes[index].cursor.sprites[ctx].y0 =
             (g_FieldTextBoxes[index].cursor.curPosition +
              g_FieldTextBoxes[index].cursor.startPosition) * 14 + y + 8;
