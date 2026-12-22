@@ -1471,7 +1471,7 @@ void BattleApplyImageTaskTint(WorkListEntry *pEntry) {
 
 // Starts the image task's ease toward `end` over length frames, creating the task
 // (and the colour tint table it applies) if none is running.
-void func_800B3CD4(s32 end, s32 length, s32 blendMode, s16 r, u16 g, u16 b) {
+void func_800B3CD4(s32 end, s32 length, s32 blendMode, s16 r, s16 g, s16 b) {
     BattleImageTask *pTask;
     u8 *pBlock;
 

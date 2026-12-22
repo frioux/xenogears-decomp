@@ -189,7 +189,6 @@ build_variables = {
     maspsx_flags = "--dont-expand-li --use-comm-section --run-assembler"
 }
 paths = [
-    "battle/main/misc27_psx."
 ]
 
 # battling/main/misc12 is a -G0 unit, proven the way section 5 asks for:
@@ -391,6 +390,7 @@ build_variables = {
 }
 paths = [
     "battle/main/misc26.",
+    "battle/main/misc27.",
     "battle/main/misc28.",
     "battle/main/misc29.",
     "battle/main/misc29_b.",
@@ -446,7 +446,7 @@ build_variables = {
     gp_flag = "-G0",
     maspsx_flags = "--dont-expand-li --use-comm-section --run-assembler"
 }
-paths = [ "battle/main/misc27_b.", "battle/main/misc27.", "battle/main/misc25_cdk0." ]
+paths = [ "battle/main/misc25_cdk0." ]
 
 # field/main/misc2 is one -G0 unit: FieldCameraInterpolateAndShake, FieldCameraUpdate and
 # FieldRenderGearFrame lose their match under -G8, and no function in it scores higher
