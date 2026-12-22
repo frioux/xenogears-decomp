@@ -1196,16 +1196,9 @@ s32 func_801DE5CC(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
     GearWeapon* pSlotGearWeapon;
     u16 slotGroup;
     u16 groupMask;
-    MenuDressingRoom* pDressingRoom;
     GearAccessory* pGearAccessory;
     u8* pWorkspace;
-    u8* pPanelIds;
-    u8* pIds;
-    u8* pQuantities;
-    u8* pName;
     u8 flag;
-    u8 itemId;
-    u32 quantity;
     u8 tens;
     s32 i;
     s32 j;
@@ -1227,13 +1220,11 @@ s32 func_801DE5CC(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
         if (arg2 != 0) {
             page = 5;
             limit = MAX_INVENTORY_ACCESSORIES;
-            pDressingRoom = g_Menu->pDressingRoom;
-            pPanelIds = (u8*)g_Menu->pEquipmentPanel;
-            pAccessory = &pDressingRoom->pAccessoriesData[(pPanelIds + arg2)[MENU_PANEL_ACCESSORY_IDS - 1]];
+            pAccessory = &g_Menu->pDressingRoom->pAccessoriesData[((u8*)g_Menu->pEquipmentPanel + arg2)[MENU_PANEL_ACCESSORY_IDS - 1]];
             slotGroup = pAccessory->equipGroup;
             groupMask = 0;
-            for (j = 0; j < MENU_ACCESSORY_SLOT_COUNT; j++) {
-                pAccessory = &pDressingRoom->pAccessoriesData[(pPanelIds + j)[MENU_PANEL_ACCESSORY_IDS]];
+            for (i = 0; i < MENU_ACCESSORY_SLOT_COUNT; i++) {
+                pAccessory = &g_Menu->pDressingRoom->pAccessoriesData[((u8*)g_Menu->pEquipmentPanel + i)[MENU_PANEL_ACCESSORY_IDS]];
                 groupMask |= pAccessory->equipGroup;
             }
         } else {
@@ -1244,13 +1235,11 @@ s32 func_801DE5CC(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
         if (arg2 != 0) {
             page = 5;
             limit = MAX_INVENTORY_ITEMS;
-            pDressingRoom = g_Menu->pDressingRoom;
-            pPanelIds = (u8*)g_Menu->pEquipmentPanel;
-            pGearAccessory = &pDressingRoom->pGearAccessories[(pPanelIds + arg2)[MENU_PANEL_ACCESSORY_IDS - 1]];
+            pGearAccessory = &g_Menu->pDressingRoom->pGearAccessories[((u8*)g_Menu->pEquipmentPanel + arg2)[MENU_PANEL_ACCESSORY_IDS - 1]];
             slotGroup = pGearAccessory->equipGroup;
             groupMask = 0;
-            for (j = 0; j < MENU_ACCESSORY_SLOT_COUNT; j++) {
-                pGearAccessory = &pDressingRoom->pGearAccessories[(pPanelIds + j)[MENU_PANEL_ACCESSORY_IDS]];
+            for (i = 0; i < MENU_ACCESSORY_SLOT_COUNT; i++) {
+                pGearAccessory = &g_Menu->pDressingRoom->pGearAccessories[((u8*)g_Menu->pEquipmentPanel + i)[MENU_PANEL_ACCESSORY_IDS]];
                 groupMask |= pGearAccessory->equipGroup;
             }
         } else {
@@ -1267,9 +1256,6 @@ s32 func_801DE5CC(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
     i = 0;
     count = page == 5;
     if (limit != 0) {
-        pQuantities = &g_DressingRoomItemQuantities[count];
-        pIds = &g_DressingRoomItemIds[count];
-        i = 0;
         do {
             if (arg4 == 0) {
                 pAccessory = &g_Menu->pDressingRoom->pAccessoriesData[g_GameState.accessoryIDs[i]];
@@ -1298,9 +1284,11 @@ s32 func_801DE5CC(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
                     break;
                 case 5:
                     if (MenuAndBitMaskLsbFirst(pAccessory->equipFlags, g_Menu->pManager->currentCharacterIDs[arg0]) != 0) {
-                        if (pAccessory->equipGroup == 0
-                            || (slotGroup & pAccessory->equipGroup) != 0
-                            || (groupMask & pAccessory->equipGroup) == 0) {
+                        if (pAccessory->equipGroup == 0) {
+                            flag = 1;
+                        } else if (slotGroup & pAccessory->equipGroup) {
+                            flag = 1;
+                        } else if ((groupMask & pAccessory->equipGroup) == 0) {
                             flag = 1;
                         }
                     }
@@ -1325,9 +1313,11 @@ s32 func_801DE5CC(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
                     break;
                 case 5:
                     if (MenuAndBitMaskLsbFirst32(pGearAccessory->equipFlags, g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].gearId) != 0) {
-                        if (pGearAccessory->equipGroup == 0
-                            || (slotGroup & pGearAccessory->equipGroup) != 0
-                            || (groupMask & pGearAccessory->equipGroup) == 0) {
+                        if (pGearAccessory->equipGroup == 0) {
+                            flag = 1;
+                        } else if (slotGroup & pGearAccessory->equipGroup) {
+                            flag = 1;
+                        } else if ((groupMask & pGearAccessory->equipGroup) == 0) {
                             flag = 1;
                         }
                     }
@@ -1338,21 +1328,21 @@ s32 func_801DE5CC(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
             if (flag != 0) {
                 if (arg4 == 0) {
                     if (page != 5) {
-                        *pIds = g_GameState.weaponIDs[i];
-                        *pQuantities = g_GameState.weaponQuantities[i];
+                        g_DressingRoomItemIds[count] = g_GameState.weaponIDs[i];
+                        g_DressingRoomItemQuantities[count] = g_GameState.weaponQuantities[i];
                     } else {
-                        *pIds = g_GameState.accessoryIDs[i];
-                        *pQuantities = g_GameState.accessoryQuantities[i];
+                        g_DressingRoomItemIds[count] = g_GameState.accessoryIDs[i];
+                        g_DressingRoomItemQuantities[count] = g_GameState.accessoryQuantities[i];
                     }
-                } else if (page != 5) {
-                    *pIds = g_GameState.gearWeaponsIds[i];
-                    *pQuantities = g_GameState.gearWeaponsQty[i];
                 } else {
-                    *pIds = g_GameState.gearPartsIds[i];
-                    *pQuantities = g_GameState.gearPartsQty[i];
+                    if (page != 5) {
+                        g_DressingRoomItemIds[count] = g_GameState.gearWeaponsIds[i];
+                        g_DressingRoomItemQuantities[count] = g_GameState.gearWeaponsQty[i];
+                    } else {
+                        g_DressingRoomItemIds[count] = g_GameState.gearPartsIds[i];
+                        g_DressingRoomItemQuantities[count] = g_GameState.gearPartsQty[i];
+                    }
                 }
-                pQuantities++;
-                pIds++;
                 count++;
             }
             i++;
@@ -1361,22 +1351,25 @@ s32 func_801DE5CC(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
 
     pWorkspace = HeapAlloc(0x3F6, 0);
     for (i = 0, j = arg1; i < 8; i++, j++) {
-        itemId = g_DressingRoomItemIds[j];
-        if (itemId != 0) {
+        if (g_DressingRoomItemIds[j] != 0) {
             if (arg4 == 0) {
                 if (page != 5) {
-                    pName = GetWeaponName(itemId);
+                    g_Menu->pCharacterSpriteRecords->unk0[i].width = SystemRenderStringEntry(GetWeaponName(g_DressingRoomItemIds[j]), pWorkspace, 0x24, 0);
                 } else {
-                    pName = GetAccessoryName(itemId);
+                    g_Menu->pCharacterSpriteRecords->unk0[i].width = SystemRenderStringEntry(GetAccessoryName(g_DressingRoomItemIds[j]), pWorkspace, 0x24, 0);
                 }
-            } else if (page != 5) {
-                pName = GetGearWeaponName(itemId);
             } else {
-                pName = GetGearAccessoryName(itemId);
+                if (page != 5) {
+                    g_Menu->pCharacterSpriteRecords->unk0[i].width = SystemRenderStringEntry(GetGearWeaponName(g_DressingRoomItemIds[j]), pWorkspace, 0x24, 0);
+                } else {
+                    g_Menu->pCharacterSpriteRecords->unk0[i].width = SystemRenderStringEntry(GetGearAccessoryName(g_DressingRoomItemIds[j]), pWorkspace, 0x24, 0);
+                }
             }
-            g_Menu->pCharacterSpriteRecords->unk0[i].width = SystemRenderStringEntry(pName, pWorkspace, 0x24, 0);
-            tens = g_DressingRoomItemQuantities[j] / 10;
-            digitCodes[0] = (tens != 0) ? tens + 0x10 : 0xC3;
+            if (g_DressingRoomItemQuantities[j] / 10 != 0) {
+                digitCodes[0] = g_DressingRoomItemQuantities[j] / 10 + 0x10;
+            } else {
+                digitCodes[0] = 0xC3;
+            }
             digitCodes[2] = g_DressingRoomItemQuantities[j] % 10 + 0x10;
             SystemDecodeGlyphCodesN((u16*)digitCodes, text, 2);
             g_Menu->pCharacterSpriteRecords->unk400[i].width = SystemRenderStringEntry(text, pWorkspace, 0x24, 1);
