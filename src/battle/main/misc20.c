@@ -373,41 +373,19 @@ void BattleSkipCurrentSlotAction(void) {
         p->slotStates[i] = BATTLE_SLOT_STATE_SKIPPED;
     }
 }
-// best 99.61%: 362 insns / 1448 bytes, EXACTLY retail's size; 4 differing
-// instructions (8 diff lines) in 3 places. All three residuals were re-measured and
-// closed this round, none is a spelling away:
-//  1. `evade += g_BattleTargetSlotState->responsiveness` gives `addu a2,a2,v0`, retail
-//     has `addu a2,v0,a2` (field first). A plain variable + loaded-field add has no
-//     operand-order spelling: `+=`, `evade = field + evade` (byte-identical, measured
-//     again here), the embedded assignment and the double negation all emit a2-first,
-//     and the address-order levers (cast sum, pointer local, negated offset) do not
-//     transfer to an arithmetic add.
-//  2. the same mirror inside `hit = g_BattleCurSlotState->responsiveness / 2 + hit`,
-//     where retail has `addu a1,v0,a1`; `hit += field / 2` is byte-identical, and the
-//     two /2 sites that DO match retail (`hit += (s16)hit / 2`) keep `addu a1,a1,v1`,
-//     so the order is not one per expression shape.
-//  3. the LAST shift of both signed /2s: retail `srl` after its `srl 31 / addu` bias,
-//     this cc1 emits `sra`. 24 shapes probed with cc1_probe.sh (s16 local dividend,
-//     (s16)/(u16)/(u32) casts, unsigned divisor `2u`, u16/u8/u32 destinations, an s16
-//     variable re-assigned to itself, the negated quotient): every spelling that keeps
-//     the bias ends in `sra`, every spelling whose last shift is `srl` drops the bias
-//     entirely (lbu + srl, 2 insns / 8 bytes shorter). Identical under gcc-2.7.2. So
-//     retail's bias + `srl` pair is not a /2 expansion in either compiler - a compiler
-//     or assembler difference, not reachable from C.
-// Presets screened this round: unit flags 99.61, -O3 99.61, -G0 99.61, gcc-2.7.2 97.53,
-// gcc-2.7.2-cdk 89.66. The unit preset is right; do not re-brief the preset leg.
-// Permuter: round 504 found only a wrong-code `chance` retype; a 3-minute 2-job run
-// from this body (1196 iterations) gave RESULT PERMUTER_NONE base=420 best=420, and a
-// later 4-minute 2-job run (1308 iterations) the same base=420 best=420. Three runs on
-// this body, no find: the residual is the srl/sra pair and one add operand order, both
-// of which the permuter cannot reach because no live local selects them.
+// PARKED 98.38% (1440 bytes, retail 1448), gcc 2.6.3. 'u16 hit' gives retail's srl-after-bias in
+// both signed /2s and its 'addu a1,v0,a1' (an older note called the srl unreachable). Residuals: (1)
+// retail reads evadeModifier as lbu+sll+sra, plain C folds it to lb: a volatile read restores it
+// (99.10%, 362 insns, probe, not used); (2) hit lands in a0 where retail has a1 (ActingSlot pointer
+// swapped with it); (3) evade += responsiveness emits addu a2,a2,v0, retail addu a2,v0,a2. Ruled
+// out: statement order of hit/isGear/evade, local ActingSlot pointer, s16/u16 evade.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc20", func_8009D3A0);
 #else
 s32 func_8009D3A0(void) {
     s32 penalty = 0;
     s16 limit = 0;
-    s32 hit;
+    u16 hit;
     s32 evade;
     s32 chance;
     s16 rollC;
@@ -487,9 +465,7 @@ s32 func_8009D3A0(void) {
         }
         return 1;
     }
-    // The volatile read is what keeps cc1 from folding the sign extension into the load: the byte
-    // must come out lbu + sll 24 + sra 24, as retail has it.
-    chance = evade + (s8)(*(volatile u8 *)&g_BattleCurrentRow->evadeModifier) - hit;
+    chance = evade + (s8)g_BattleCurrentRow->evadeModifier - hit;
     if ((g_BattleTargetSlotEntry->activeEffectFlags3 | g_BattleTargetSlotEntry->accessoryEffectFlags3) & 0x20) {
         if ((s16)(rand() % 100 - chance) >= 50) {
             return 3;

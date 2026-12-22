@@ -190,11 +190,12 @@ s16 (*BattleGetAngleOffsetFunction(s32 arg0))(s16 angle, s16 divisor, s16 base) 
     return BattleOffsetBySin;
 }
 // Resets an actor's script state and points it at its action tables.
-// 74.36%, retail's size (39 insns). Only residual: retail has `li v1,-1` (negOne) as the first instruction,
-// ours is scheduled down to before its first store. Probe that matches: a dead
-// `if (arg1 == 0) { arg1 = (s32)g_BattleBlockPool; }` ahead of the stores (its branch puts negOne in a
-// basic block of its own until after sched1). Lead: something in the original ended a basic block there.
-// Ruled out: s32 negOne, assigning negOne late, literal -1, chained zero stores.
+// PARKED 74.36% (156 bytes, retail's size), gcc 2.6.3. Only residual: retail has 'li v1,-1' (negOne)
+// as the first instruction, ours is scheduled down to before its first store. Lead: wrapping every
+// store in a do { } while (0) multi-statement macro (a reset-actor macro taking negOne) matches
+// 100%; not used because the stores occur nowhere else, so the macro would exist only to make that
+// block boundary. Ruled out: static inline reset function, s32 negOne, assigning negOne late,
+// literal -1, chained zero stores.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc24", func_800AA898);
 #else

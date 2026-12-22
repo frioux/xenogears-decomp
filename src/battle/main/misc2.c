@@ -893,13 +893,10 @@ void BattleInitPanelMove(s32 slot) {
 }
 
 // Steps the panel move of the slot and draws the panel at its current scale and angle.
-// 96.40%, 728 bytes / 182 insns = retail's size. Residual: only the second func_80025FA8
-// setup. Retail loads the package count straight into s0 (lbu s0,0x77(v1)), forms a2 =
-// s0*80, and doubles s0 in place late in the argument setup (sll s0,s0,1 before lw
-// g_BattleGraphicsWork); ours loads it into v1 and emits sll s0,v1,1 first, so the state
-// pointer moves to t0. Ruled out: count*2 as statement/for-init/comma/inside do-while, count
-// in its own s32/u8 local, the call result in a temp, POLY_FT4 indexing for arg 3
-// (first*40); doubling after the call sinks into the entry-test delay slot (181 insns).
+// PARKED 96.40% (728 bytes / 182 insns, retail's size), gcc 2.6.3. Retail loads the first call's
+// package count straight into s0 and shifts it in place; ours loads it into v1. Lead: 'first =
+// count; ... first * 0x50 ...; first *= 2' gives retail's lbu s0 (97.47%) but the shift sinks past
+// the second call into the loop-entry delay slot (724 bytes).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_80076710);
 #else

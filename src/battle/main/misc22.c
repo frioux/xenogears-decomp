@@ -319,14 +319,6 @@ extern void HeapChangeCurrentUser(u_int userTag, char **pContentTypes);
 
 // Sets up an animated image: picks which of the three pixel buffers it needs from flags, fills them
 // from VRAM, from pRows or with a flat colour, and stores the interpolation parameters.
-// PARKED 93.57% (ours 2168 bytes / 542 insns, retail 2136 / 534). Same body and same residual as
-// lib_gear/main/main func_801E0A00: retail copies flags, argWidth and argHeight to their u16 locals
-// with `lhu` from the spill slot (`lhu s5,0x28(sp)`, `lhu s3,0x78(sp)`, `lhu s2,0x80(sp)`) and stores
-// mode with `lbu`; gcc 2.6.0 reloads each whole word (`lw`) and moves it (mode: `lhu`), and the extra
-// instructions reorder the prologue. Nothing else differs outside those spill slots and branch offsets.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc22", func_800A3640);
-#else
 BattleMisc22Image *func_800A3640(BattleMisc22Image *pArg, void *pSource, u16 mode, u32 flags,
                                  BattleMisc22ImageRow *pRows, s16 x0, s16 y0, s16 colour0,
                                  s16 x1, s16 y1, s16 colour1, s16 x, s16 y, u32 argWidth,
@@ -350,8 +342,8 @@ BattleMisc22Image *func_800A3640(BattleMisc22Image *pArg, void *pSource, u16 mod
     HeapChangeCurrentUser(4, 0);
 
     pArg->isLoaded = 1;
-    pArg->unk11 = 0;
     pArg->mode = modeSel;
+    pArg->unk11 = 0;
     pArg->pSource = pSource;
     pArg->angle = 0;
     pArg->prevFrame = 0xFFFF;
@@ -501,7 +493,6 @@ BattleMisc22Image *func_800A3640(BattleMisc22Image *pArg, void *pSource, u16 mod
 
     return pArg;
 }
-#endif
 
 
 
@@ -956,11 +947,11 @@ typedef struct {
     /* 0x173C */ POLY_G4 gradQuads[4];
 } BattleMisc22RenderData; // Size: 0x17CC
 
-// PARKED 90.76% (2492 bytes / 617 insns, retail 2500 / 619). Frame matches (0xE8). Residual: one
-// callee-saved pair, retail pArg in $s3 and the addPrim 0xFF000000 mask in $s2, this body the
-// reverse; the mask then takes $a2 and the gradQuads[index] arm loads cornerSxy once less (the two
-// missing instructions). Ruled out: presets (2.7.2 89.50, cdk 90.44), do/while barriers, a local
-// copy of pArg or pOt, chained y0/y1 and y2/y3 stores (87.74).
+// PARKED 91.10% (2492 bytes / 617 insns, retail 2500 / 619), gcc 2.6.3. Frame matches (0xE8).
+// Product-first 'normal * scale / .. + pTo' sums are retail's order. Residual: retail holds pArg in
+// s3 and the addPrim 0xFF000000 mask in s2, ours the reverse; the mask then takes a2 and the
+// gradQuads[index] arm loads cornerSxy once less (the two missing insns). Ruled out: presets (2.7.2
+// 89.50, cdk 90.44), do/while barriers, a local copy of pArg or pOt, chained y0/y1 and y2/y3 stores.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc22", func_800A4DB8);
 #else
@@ -1002,9 +993,9 @@ void func_800A4DB8(BattleMisc22RenderData *pArg, SVECTOR *pFrom, SVECTOR *pTo, M
     dir.vz = pTo->vz - pFrom->vz;
     VectorNormalS(&dir, &normal);
 
-    corner.vx = pTo->vx + normal.vx * pArg->faceScale / 0x1000;
+    corner.vx = normal.vx * pArg->faceScale / 0x1000 + pTo->vx;
     corner.vy = pArg->topY;
-    corner.vz = pTo->vz + normal.vz * pArg->faceScale / 0x1000;
+    corner.vz = normal.vz * pArg->faceScale / 0x1000 + pTo->vz;
     SetRotMatrix(pMatrix);
     SetTransMatrix(pMatrix);
     gte_ldv0(&corner);
@@ -1015,9 +1006,9 @@ void func_800A4DB8(BattleMisc22RenderData *pArg, SVECTOR *pFrom, SVECTOR *pTo, M
         cornerSxy.y = 0xF0;
     }
 
-    corner.vx = pTo->vx + (normal.vx * pArg->faceScale / 0x1000) * pArg->nearScale / 256;
+    corner.vx = (normal.vx * pArg->faceScale / 0x1000) * pArg->nearScale / 256 + pTo->vx;
     corner.vy = pArg->topY * pArg->nearScale / 256;
-    corner.vz = pTo->vz + (normal.vz * pArg->faceScale / 0x1000) * pArg->nearScale / 256;
+    corner.vz = (normal.vz * pArg->faceScale / 0x1000) * pArg->nearScale / 256 + pTo->vz;
     gte_ldv0(&corner);
     gte_rtps();
     gte_stsxy(&faceSxy);
@@ -1039,9 +1030,9 @@ void func_800A4DB8(BattleMisc22RenderData *pArg, SVECTOR *pFrom, SVECTOR *pTo, M
         addPrim(pOt, &pArg->flatQuads[index + 2]);
     }
 
-    corner.vx = pTo->vx + (normal.vx * pArg->faceScale / 0x1000) * pArg->farScale / 256;
+    corner.vx = (normal.vx * pArg->faceScale / 0x1000) * pArg->farScale / 256 + pTo->vx;
     corner.vy = pArg->topY * pArg->farScale / 256;
-    corner.vz = pTo->vz + (normal.vz * pArg->faceScale / 0x1000) * pArg->farScale / 256;
+    corner.vz = (normal.vz * pArg->faceScale / 0x1000) * pArg->farScale / 256 + pTo->vz;
     gte_ldv0(&corner);
     gte_rtps();
     gte_stsxy(&faceSxy);

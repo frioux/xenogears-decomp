@@ -310,6 +310,12 @@ void BattleFadeOutAudioIfOverlayIdle(void) {
     }
 }
 
+// The prim pool's per-party-slot copy of the slot entries' 0x8000 flag.
+typedef struct {
+    /* 0x000 */ u8 unk0[0x3B4];
+    /* 0x3B4 */ u16 flags[3];
+} BattlePoolDeadFlags;
+
 void BattleRunScene(void) {
     s32 skinBlock1;
     s32 skinBlock2;
@@ -324,7 +330,6 @@ void BattleRunScene(void) {
     u8 *pMenuEvent;
     u16 *pPrimPool;
     u8 overlayFlags;
-    u16 *pPoolFlags;
     u8 mode;
     u8 savedFlags;
     s32 offset;
@@ -455,7 +460,6 @@ void BattleRunScene(void) {
             if (overlayFlags != 0 || D_800D2FC4 == 0) {
                 i = 0;
                 *(u8 *)((u8 *)pPrimPool + 0x800) = 0;
-                pPoolFlags = (u16 *)g_BattlePrimPool;
                 pMenuEvent = g_BattleExitState_bytes;
                 savedFlags = *pMenuEvent;
                 offset = 0;
@@ -463,12 +467,9 @@ void BattleRunScene(void) {
                 do {
                     value = *(u16 *)((u8 *)g_BattleSlotEntries + offset);
                     value &= 0x8000;
-                    // volatile: keeps cc1 from folding the 0x3B4 displacement into a
-                    // second induction register, which is one instruction too many.
-                    *(volatile u16 *)(pPoolFlags + 0x1DA) = value;
+                    ((BattlePoolDeadFlags *)g_BattlePrimPool)->flags[i] = value;
                     value |= *(u16 *)((u8 *)D_800CCE08 + offset) & 0x8000;
-                    *(volatile u16 *)(pPoolFlags + 0x1DA) = value;
-                    pPoolFlags++;
+                    ((BattlePoolDeadFlags *)g_BattlePrimPool)->flags[i] = value;
                     offset += 0x170;
                     i++;
                 } while (i < 3);
@@ -1151,7 +1152,11 @@ void BattleRenderActorValueDigits(s32 slot) {
     g_BattleDisplayState->valueSpritePrimStart[slot] = g_BattlePrimStartIndex;
 }
 
-// 96.52% / 1316 bytes vs retail 1312 (329 vs 328 insns). Residual: (1) retail loads 0xC00 once into s0 for both func_80025FA8 calls in case 1; ours rebuilds li t1,0xc00 per call, because loop.c hoists the constant out of the loop and it then gets no register (cc1 -dg: insn in the preheader, 'Spilling'). Wanted: natural source that keeps the set inside case 1 (e.g. the variable also being set elsewhere in the loop). (2) the prologue saves s5 before s7. Everything else is retail's.
+// PARKED 96.52% (1316 bytes / 329 insns, retail 1312 / 328), gcc 2.6.3. Retail loads 0xC00 once into
+// s0 inside case 1 for both func_80025FA8 calls; ours hoists the constant out of the loop and
+// rebuilds it per call. Lead: with the angle held in 'first' (set again in the same case) the size
+// and s0 become retail's, but the second call then gets count*2, so the real source keeps a variable
+// that is set twice in the loop yet still 0xC00 at both calls. Also the prologue saves s5 before s7.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80073538);
 #else

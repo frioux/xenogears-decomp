@@ -735,73 +735,16 @@ extern u32 BattleCheckActorCommandAvailable(u8, u8);
 extern void BattleAppendCommandRecord(u8);
 extern void BattleAdvanceCommandStep(u8, u8);
 extern void BattleDrawSlotValueDigitColumns(u8);
-// 97.53% (1708 bytes = retail's; 427 insns = retail's 427). Residual: the saved-register
-// hand-out is a permutation of retail's, plus one base register in the cost read.
-// WHAT CLOSED THE GAP FROM 87.90 (the number this park carried for several rounds): the
-// THIRD switch's `default:` arm has to be written FIRST in the source. With the arm last,
-// cc1 2.6.0 puts its body after the case bodies (at the end of the function) and merges
-// case 4/7/6's three `index++` into one block; that is the whole 3-instruction and
-// block-layout gap. Written first, retail's layout falls out: dispatch, default body,
-// case-4 inc, case-7 inc, case-6 body with its increment in the bne delay slot.
-// Measured in order: default arm last 87.90 (1696 bytes / 424); `void` return, arm last
-// 87.65 (1692/423); arm first + `u32` 97.53 (1708/427); arm first + `void` 97.30
-// (1704/426); arm first + the three cost reads spelled g_BattleCommandCost[i] directly
-// instead of through a u8* pCost base 97.06 (1708 bytes, 104 differing lines - the
-// CharIndex load then gets its own lui where retail reuses one base). So both `u32` and
-// the pCost base are crutches and both earn their keep; `void` is what retail sets (no
-// v0 on any path) but it loses a reorg nop.
-// RESIDUAL 1, two adjacent saved-register pairs are swapped: ours s0=first s1=the
-// arg0&0xff temp, retail s0=temp s1=first; ours s4=counter s5=ok, retail s4=ok
-// s5=counter. index->s2 and arg0->s3 are already retail's. cc1 -dl stats: 71 arg0
-// 11 refs/300 insns, 75 index 13/241, 73 ok 3/205, 77 counter 4/202, 78 temp 9/39,
-// 74 first 4/11; global alloc's quotient is floor_log2(refs)*insns/size, so both pairs
-// are near-ties (29 vs 22 and 205 vs 202) and our assignment puts the LARGER quotient in
-// the HIGHER register (index 723 -> s2, below arg0 900 -> s3). Retail needs the opposite
-// order in both pairs, and no spelling tried moves either pseudo's refs/insns enough: ok
-// would have to lose 4 instructions of live range to fall under counter's quotient, and
-// the temp would have to fall under first's 22. Declaration and init order are
-// byte-identical (see the old note, still true).
-// RESIDUAL 2, the cost read's base: retail keeps ONE base, a1 = &g_BattleCommandCharIndex,
-// reads both cost entries at -0x2A and -0x24 from it (g_BattleCommandCost is 0x800D2C0A
-// and g_BattleCommandCharIndex is 0x800D2C34 = cost + 0x2A), and computes
-// addiu v0,s2,12 before scaling; our body materialises the cost base itself and folds
-// 12+index into the lhu displacement - same instruction count, 4 differing lines. The
-// only C that shares that base is a struct view whose u16 array is followed by the char
-// byte at +0x2A; untried, since it needs a second symbol at 0x800D2C0A (this unit
-// declares g_BattleCommandCost as a flat u16 array elsewhere).
-// lhu/sh 96(at) with %lo(g_BattleSlotEntries) against retail's lhu/sh 0(at) with
-// %lo(D_800CCDC4) is the typed-access relocation exception: g_BattleSlotEntries is
-// 0x800CCD64 = D_800CCDC4 - 0x60, so the linked bytes are identical.
-// best 99.10% (1708 bytes = retail's; 427 insns = retail's 427), 64 differing lines.
-// Landed this round: merging the two init statements into one (`ok = index = 0;` ABOVE the
-// commandQueued early return) took 97.53 -> 98.00 and the 3-minute permuter run on top of
-// that (same merge, kept) 98.00 -> 99.10 with 96 -> 64 differing lines. Two separate
-// statements (`ok = 0; index = 0;`) and the reverse chain (`index = ok = 0;`) both measure
-// 99.07, so keep the chain with ok outermost. The case-5 `first` flag body beats an
-// if/else there (96.13, 1688 bytes, 422 insns) and the third switch's `default:` arm still
-// has to be written FIRST (that is where 87.90 came from).
-// RESIDUAL 1 = two ADJACENT pairs swapped in the -dg processing order. Dispositions on this
-// body: 78(first) in $s0, 74 in $s1, 75(index) in $s2, 71(arg0) in $s3, 77(counter) in $s4,
-// 73(ok) in $s5; retail wants temp $s0, first $s1, ok $s4, counter $s5. Registers are handed
-// out in ASCENDING order along the processed list `... 78 74 ... 77 73`, so both swaps are
-// one position of that list - a near-tie, not a 10x gap (-dl: arg0 11 refs/300 insns 1 byte,
-// ok 3/215 1 byte, index 13/253, 74 4/11 1 byte). Dead ends measured: ALL declaration orders
-// (byte-identical at 99.10), `u32 ok` + (u8) at the test 98.84, the -dl/-dg reading itself.
-// RESIDUAL 2 = the cost read's base register, and it is now PROVEN to cost 4 bytes: naming
-// the index constant (`s32 firstCostIndex = 12;` at the top, used as
-// [firstCostIndex + index]`) makes cc1 emit retail's `addiu v0,s2,12 / sll / addu / lhu`
-// shape and scores 99.34%, but the base it materialises is g_BattleCommandCost (0x800D2C0A)
-// so g_BattleCommandCharIndex needs its own lui: 428 insns / 1712 bytes, +4 on retail. Retail
-// anchors BOTH on a1 = 0x800D2C34 (the char byte) and reads the cost words at -0x2A / -0x24,
-// which no C spelling of a cost-base access produces; the only shape that shares the base is
-// a struct whose u16 array sits at a NEGATIVE offset from the char byte, i.e. not expressible.
-// So this one line is closed unless someone finds the original's aliasing trick.
-// lhu/sh 96(at) with %lo(g_BattleSlotEntries) against retail's lhu/sh 0(at) with
-// %lo(D_800CCDC4) is the typed-access relocation exception: g_BattleSlotEntries is
-// 0x800CCD64 = D_800CCDC4 - 0x60, so the linked bytes are identical.
+// PARKED 99.76% (1708 bytes / 427 insns, retail's size), gcc 2.6.3. g_BattleCommandCost (0x800D2C0A)
+// and g_BattleCommandCharIndex (+0x2A) are one object: viewing them as one struct gives retail's
+// charIndex-relative cost reads. Residuals: (1) ok/counter in s4/s5 are swapped (retail counter s5,
+// ok s4); (2) 'index + 12' is computed into v1, retail v0. Ruled out: initialiser order, declaration
+// order, counter type, s32 ok, reusing remain for the index, 2D cost array.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc12", func_80083948);
 #else
+typedef struct { u16 cost[0x15]; u8 charIndex; } BattleCostView;
+extern BattleCostView costView __asm__("g_BattleCommandCost");
 u32 func_80083948(u8 arg0) {
     u8 ok;
     u8 first;
@@ -914,16 +857,16 @@ u32 func_80083948(u8 arg0) {
             break;
         }
         if (((BattleActorSlots *)g_BattleCommandQueue)->commandKeyLength == 0) {
-            remain = counter - g_BattleCommandCost[index];
+            remain = counter - costView.cost[index];
         } else {
-            u8 *pCost;
+            s32 slot;
 
-            pCost = (u8 *)g_BattleCommandCost;
-            if (g_BattleCommandCharIndex == 4) {
-                remain = counter - ((u16 *)pCost)[12 + index];
+            if (costView.charIndex == 4) {
+                slot = index + 12;
+                remain = counter - costView.cost[slot];
             } else {
-                remain = counter - ((u16 *)pCost)[
-                                     3 * ((BattleActorSlots *)g_BattleCommandQueue)->commandKey[0] + 3 + index];
+                slot = ((BattleActorSlots *)g_BattleCommandQueue)->commandKey[0];
+                remain = counter - costView.cost[3 * slot + 3 + index];
             }
         }
         if (remain >= 0) {
