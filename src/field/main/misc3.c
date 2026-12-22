@@ -7,7 +7,7 @@
 #include "field/camera.h"
 #include "field/effects.h"
 #include "field/stream.h"
-#include "field/screen_effect.h"
+#include "field/panorama.h"
 #include "main/game.h"
 #include "psyq/libgpu.h"
 #include "psyq/libgte.h"
@@ -21,7 +21,7 @@ extern void func_80030B14(MATRIX* pMatrix);
 
 // Aims the camera and loads the map's three lights and ambient colour from pData.
 // The camera vectors g_CameraEye, g_CameraAt and g_CameraUp sit just below the scene.
-void func_8006FDEC(s16* pData) {
+void FieldInitCameraAndLights(s16* pData) {
     long flag;
 
     FieldMatrixLookAt(
@@ -152,8 +152,8 @@ void FieldFree(void) {
     HeapFree(g_FieldModelFile);
     HeapFree(g_FieldSpriteData);
 
-    if (g_FieldScreenEffect.isEnabled != 0) {
-        HeapFreeIfNotNull(g_FieldScreenEffect.pQuadBanks);
+    if (g_FieldPanorama.isEnabled != 0) {
+        HeapFreeIfNotNull(g_FieldPanorama.pQuadBanks);
     }
 
     for (i = 0; i < g_FieldLineScrolls.numLineScrolls; i++) {
@@ -278,8 +278,8 @@ extern s32 g_FieldTransitionBusyFlag;
 extern s32 g_FieldCameraAtYLatched;
 extern s32 g_FieldNextGameState;
 extern s32 g_FieldMapNumChanged;
-extern s32 g_FieldScreenEffectSuppressed;
-extern s32 g_FieldScriptSuppressScreenEffect;
+extern s32 g_FieldPanoramaSuppressed;
+extern s32 g_FieldScriptSuppressPanorama;
 extern s32 g_FieldActive;
 extern u8 g_FieldScriptMemoryUpdateLocked;
 extern s32 g_GameAudioManagerVolumeRestorePending;
@@ -312,7 +312,7 @@ extern s32 g_GfxOTDepthShift;
 extern MATRIX g_FieldPreviousViewMatrix;
 extern MATRIX g_FieldModelScreenMatrix;
 extern void func_8028125C(void);
-extern void func_8007254C(void);
+extern void FieldResetCamera(void);
 extern void FieldClearActorSoundSlots(void);
 extern void FieldInitializeParticles(void);
 extern void FieldSetClipDimensions(short x, short y, short w, short h);
@@ -358,15 +358,15 @@ void FieldResetState(void) {
     g_FieldActorModelSlotCount = 0;
     g_FieldSoundSlotId = 0;
     g_FieldCompassDisabled = 0;
-    g_FieldRandomEncounterFlag = 0;
-    g_FieldEffects.distortion.v6 = 0;
-    g_FieldEffects.distortion.v5 = 0;
-    g_FieldEffects.distortion.v4 = 0;
-    g_FieldEffects.distortion.v3 = 0;
-    g_FieldEffects.distortion.v2 = 0;
-    g_FieldEffects.distortion.v1 = 0;
-    g_FieldEffects.distortion.unk3C = 0;
-    g_FieldEffects.distortion.unk38 = 0;
+    g_FieldMenuDisabled = 0;
+    g_FieldEffects.distortion.rowPhaseSpeed = 0;
+    g_FieldEffects.distortion.columnPhaseSpeed = 0;
+    g_FieldEffects.distortion.rowPhaseStep = 0;
+    g_FieldEffects.distortion.columnPhaseStep = 0;
+    g_FieldEffects.distortion.amplitudeY = 0;
+    g_FieldEffects.distortion.amplitudeX = 0;
+    g_FieldEffects.distortion.rowPhase = 0;
+    g_FieldEffects.distortion.columnPhase = 0;
     g_FieldSceneReloadFlags = 0;
     g_FieldPartyMoveStepRan = 0;
     g_FieldState.screenShakeStepZ = 0;
@@ -394,8 +394,8 @@ void FieldResetState(void) {
     g_FieldCameraAtYLatched = 0;
     g_FieldNextGameState = 0;
     g_FieldMapNumChanged = 0;
-    g_FieldScreenEffectSuppressed = 0;
-    g_FieldScriptSuppressScreenEffect = 0;
+    g_FieldPanoramaSuppressed = 0;
+    g_FieldScriptSuppressPanorama = 0;
     g_FieldActive = 0;
     g_FieldScriptMemoryUpdateLocked = 0;
     g_GameAudioManagerVolumeRestorePending = 0;
@@ -459,7 +459,7 @@ void FieldResetState(void) {
     g_FieldStreamPlayerInitialized = -1;
 
     for (i = 0; i < 16; i++) {
-        g_FieldSkinWdsBankIndices[i] = 0x1D;
+        g_FieldEncounterWdsBankIndices[i] = 0x1D;
     }
 
     g_FieldPendingWdsBankIndex = 0x1D;
@@ -480,7 +480,7 @@ void FieldResetState(void) {
     g_PlayerActorIndex = 0;
     g_FieldControl.angle = 0;
     g_FieldTextBoxInUseMask = 0;
-    g_FieldControl.isRandomEncountersEnabled = 0;
+    g_FieldControl.isPlayerControlLocked = 0;
     g_FieldActorAllocCount = 0;
     g_FieldFrameDelay = 0;
     g_FieldFogEnabled = 0;
@@ -493,12 +493,12 @@ void FieldResetState(void) {
         }
     }
 
-    for (i = 0; i < FIELD_SKIN_SLOT_COUNT; i++) {
-        g_FieldState.skinSlots[i] = 0xFFFF;
+    for (i = 0; i < FIELD_ENCOUNTER_SLOT_COUNT; i++) {
+        g_FieldState.encounterSlots[i] = 0xFFFF;
     }
 
-    g_FieldState.skinSlotCount = 0;
-    g_FieldRandomSkinSlotPeriod = 0;
+    g_FieldState.encounterSlotCount = 0;
+    g_FieldEncounterSlotPeriod = 0;
     g_GfxOTDepthShift = 2;
 
     for (i = 0; i < 0x200; i++) {
@@ -523,7 +523,7 @@ void FieldResetState(void) {
     RotMatrix(&g_Scene.worldRotation, &g_Scene.worldToScreenMatrix);
     g_FieldCurRenderContext = g_FieldRenderContexts;
 
-    func_8007254C();
+    FieldResetCamera();
     FieldResetPortraitSlots();
     FieldClearActorSoundSlots();
     FieldInitializeParticles();
@@ -558,11 +558,11 @@ extern void* g_FieldDialogs;
 extern u8 g_GameSkinRecords[];
 
 extern void FieldResetState(void);
-extern void func_8007A5C4(void);
-extern void func_8006FDEC(s16* pData);
+extern void FieldInitCompassShadowQuads(void);
+extern void FieldInitCameraAndLights(s16* pData);
 extern void FieldAllocActorData(int actorIndex);
 extern void FieldSnapPartyToPlayer(void);
-extern void func_800A28D4(void);
+extern void FieldCreateActorSprites(void);
 extern void func_802812A4(void);
 extern void FieldLoadTIM(u_long* pTimData);
 extern void FieldInitTableQuad(Quad* pPart, int x, int y, int tex);
@@ -615,13 +615,13 @@ typedef struct {
     /* 0x0 */ u8 unk0[0x70];
 } FieldTableQuad; // Size: 0x70
 
-extern FieldTableQuad D_800B06BC[];
-extern FieldTableQuad D_800B0DBC[];
+extern FieldTableQuad g_FieldCompassQuads[];
+extern FieldTableQuad g_FieldCompassMarkerQuads[];
 
 // The header pointers the renderer reads (field/main/misc4.c uses the same names)
-extern s32 D_800AFD10;
+extern s32 g_FieldWalkmeshMaterialCount;
 
-extern MATRIX D_800AFC30;
+extern MATRIX g_FieldModelRotationMatrix;
 
 
 #define STAGED_FILE ((ActorFile*)((u8*)g_GameStagedFileBuffer + 0x10C))
@@ -668,15 +668,15 @@ void FieldLoad(void) {
 
     for (i = 0; i < 4; i++) {
         for (j = 0; j < 4; j++) {
-            FieldInitTableQuad((Quad*)&D_800B06BC[i * 4 + j], j, i, 0);
+            FieldInitTableQuad((Quad*)&g_FieldCompassQuads[i * 4 + j], j, i, 0);
         }
     }
-    FieldInitTableQuad((Quad*)&D_800B0DBC[0], 4, 4, 1);
-    FieldInitTableQuad((Quad*)&D_800B0DBC[1], 5, 5, 1);
-    FieldInitTableQuad((Quad*)&D_800B0DBC[2], 6, 6, 1);
-    FieldInitTableQuad((Quad*)&D_800B0DBC[3], 7, 7, 1);
-    FieldInitTableQuad((Quad*)&D_800B0DBC[4], 8, 8, 1);
-    func_8007A5C4();
+    FieldInitTableQuad((Quad*)&g_FieldCompassMarkerQuads[0], 4, 4, 1);
+    FieldInitTableQuad((Quad*)&g_FieldCompassMarkerQuads[1], 5, 5, 1);
+    FieldInitTableQuad((Quad*)&g_FieldCompassMarkerQuads[2], 6, 6, 1);
+    FieldInitTableQuad((Quad*)&g_FieldCompassMarkerQuads[3], 7, 7, 1);
+    FieldInitTableQuad((Quad*)&g_FieldCompassMarkerQuads[4], 8, 8, 1);
+    FieldInitCompassShadowQuads();
 
     size = STAGED_SIZE(SCENE_SECTION_TIM_PACKAGE) + 0x10;
     pFile = HeapAlloc(size, 1);
@@ -753,7 +753,7 @@ void FieldLoad(void) {
         g_FieldWalkmesh.pTriangles[i] = (FieldWalkmeshTriangle*)(*pFile++ + (s32)g_FieldWalkmesh.pFile);
         g_FieldWalkmesh.pVertices[i] = (SVECTOR*)(*pFile++ + (s32)g_FieldWalkmesh.pFile);
     }
-    D_800AFD10 = (u32*)g_FieldWalkmesh.pTriangles[0] - g_FieldWalkmesh.pMaterialFlags;
+    g_FieldWalkmeshMaterialCount = (u32*)g_FieldWalkmesh.pTriangles[0] - g_FieldWalkmesh.pMaterialFlags;
 
     size = STAGED_SIZE(SCENE_SECTION_SPRITES) + 0x10;
     g_FieldSpriteData = HeapAlloc(size, 0);
@@ -763,7 +763,7 @@ void FieldLoad(void) {
     g_Scene.scrollLimits[1] = 1;
     g_Scene.scrollLimits[2] = 1;
     g_Scene.scrollLimits[3] = 1;
-    func_8006FDEC((s16*)&STAGED_FILE->lightData);
+    FieldInitCameraAndLights((s16*)&STAGED_FILE->lightData);
 
     count = STAGED_FILE->numEntitites;
     pSpawn = STAGED_FILE->actorData;
@@ -825,40 +825,40 @@ void FieldLoad(void) {
     GfxAllocateWorkBuffers(0x3C00, 0);
     WorkListsReset();
     HeapChangeCurrentUser(8, 0);
-    FieldSetMatrix(g_FieldMotionSlotSteps, 0x800, 0, 0, 0x800, 0, 0, 0x800, 0, 0);
-    FieldSetMatrix((s16*)g_FieldState.unkA8, 0x1F8, -0xFC1, -0x1F8, 0, 0, 0, 0, 0, 0);
+    FieldSetMatrix(g_FieldLightColorMatrix, 0x800, 0, 0, 0x800, 0, 0, 0x800, 0, 0);
+    FieldSetMatrix((s16*)g_FieldState.lightMatrix, 0x1F8, -0xFC1, -0x1F8, 0, 0, 0, 0, 0, 0);
 
     g_FieldBackgroundR = g_FieldBackgroundG = g_FieldBackgroundB = 0x1E;
-    g_FieldScreenEffect.config.unk4 = 0x140;
-    g_FieldScreenEffect.config.unk10.vx = g_FieldScreenEffect.params.unk0 =
-        g_FieldScreenEffect.params.unk1 = g_FieldScreenEffect.params.unk2 =
-        g_FieldScreenEffect.params.unk4 = g_FieldScreenEffect.params.unk5 =
-        g_FieldScreenEffect.params.unk6 = g_FieldScreenEffect.params.unk8 =
-        g_FieldScreenEffect.params.unk9 = g_FieldScreenEffect.config.unkE = 0;
-    g_FieldScreenEffect.config.unk10.vz = 0x1000;
-    g_FieldScreenEffect.config.width = g_FieldScreenEffect.config.height =
-        g_FieldScreenEffect.config.unk6 = g_FieldScreenEffect.config.clutX =
-        g_FieldScreenEffect.config.clutY = g_FieldScreenEffect.config.unkC =
-        g_FieldScreenEffect.params.unkC = g_FieldScreenEffect.params.unkE =
-        g_FieldScreenEffect.params.unk10 = 0;
-    g_FieldScreenEffect.isEnabled = 0;
-    g_FieldScreenEffect.config.unk10.vy = 0;
-    g_FieldScreenEffect.params.unkA = 0x20;
+    g_FieldPanorama.config.panoramaWidth = 0x140;
+    g_FieldPanorama.config.horizon.vx = g_FieldPanorama.params.skyR =
+        g_FieldPanorama.params.skyG = g_FieldPanorama.params.skyB =
+        g_FieldPanorama.params.horizonR = g_FieldPanorama.params.horizonG =
+        g_FieldPanorama.params.horizonB = g_FieldPanorama.params.groundR =
+        g_FieldPanorama.params.groundG = g_FieldPanorama.config.repeatsPerTurn = 0;
+    g_FieldPanorama.config.horizon.vz = 0x1000;
+    g_FieldPanorama.config.imageX = g_FieldPanorama.config.imageY =
+        g_FieldPanorama.config.panoramaHeight = g_FieldPanorama.config.clutX =
+        g_FieldPanorama.config.clutY = g_FieldPanorama.config.colorMode =
+        g_FieldPanorama.params.gradientScale = g_FieldPanorama.params.zoomStepDistance =
+        g_FieldPanorama.params.zoomStartDistance = 0;
+    g_FieldPanorama.isEnabled = 0;
+    g_FieldPanorama.config.horizon.vy = 0;
+    g_FieldPanorama.params.groundB = 0x20;
     g_FieldEntryRoutineFinished = 0;
 
-    func_800A28D4();
+    FieldCreateActorSprites();
     g_FieldEntryRoutineFinished = 1;
-    RotMatrix(&g_FieldRotationVector, &D_800AFC30);
-    D_800AFC30.t[0] = D_800AFC30.t[1] = D_800AFC30.t[2] = 0;
-    if (g_FieldScreenEffect.isEnabled != 0) {
-        g_FieldScreenEffect.pQuadBanks = func_8002709C(
-            g_FieldScreenEffect.config.width, g_FieldScreenEffect.config.height,
-            g_FieldScreenEffect.config.unk4, g_FieldScreenEffect.config.unk6,
-            g_FieldScreenEffect.config.clutX, g_FieldScreenEffect.config.clutY,
-            g_FieldScreenEffect.config.unkC, g_FieldScreenEffect.config.unkE,
-            &g_FieldScreenEffect.config.unk10, &g_FieldScreenEffect.params,
-            g_FieldScreenEffect.params.unkC, g_FieldScreenEffect.params.unkE,
-            g_FieldScreenEffect.params.unk10);
+    RotMatrix(&g_FieldRotationVector, &g_FieldModelRotationMatrix);
+    g_FieldModelRotationMatrix.t[0] = g_FieldModelRotationMatrix.t[1] = g_FieldModelRotationMatrix.t[2] = 0;
+    if (g_FieldPanorama.isEnabled != 0) {
+        g_FieldPanorama.pQuadBanks = func_8002709C(
+            g_FieldPanorama.config.imageX, g_FieldPanorama.config.imageY,
+            g_FieldPanorama.config.panoramaWidth, g_FieldPanorama.config.panoramaHeight,
+            g_FieldPanorama.config.clutX, g_FieldPanorama.config.clutY,
+            g_FieldPanorama.config.colorMode, g_FieldPanorama.config.repeatsPerTurn,
+            &g_FieldPanorama.config.horizon, &g_FieldPanorama.params,
+            g_FieldPanorama.params.gradientScale, g_FieldPanorama.params.zoomStepDistance,
+            g_FieldPanorama.params.zoomStartDistance);
     }
     HeapChangeCurrentUser(8, 0);
 
@@ -876,7 +876,7 @@ void FieldLoad(void) {
     g_GameStagedFileIndex = -1;
     FieldUpdateActorRenderModes();
     FieldSnapPartyToPlayer();
-    if (g_FieldScreenEffect.isEnabled != 0) {
+    if (g_FieldPanorama.isEnabled != 0) {
         g_FieldRenderContextUseOT2 = 1;
     } else {
         g_FieldRenderContextUseOT2 = FieldAnyActorHasFlag8000();

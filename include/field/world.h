@@ -55,7 +55,7 @@ typedef struct {
     u32 modelKind : 2;
     u32 unk130_30 : 2;
     u32 clutIndex : 4;
-    u32 unk134_4 : 1;
+    u32 skipAnimTick : 1;
 } ActorSpriteBitsView;
 
 #define ACTOR_BITS(p) ((ActorSpriteBitsView*)(p))

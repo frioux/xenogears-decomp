@@ -15,9 +15,9 @@
 
 // FieldScene.flags
 #define FIELD_SCENE_INTERPOLATING_SCREEN_Z 0x10
-// Bits of FieldScene.flags: an encounter is pending / a random encounter is armed
-#define FIELD_SCENE_ENCOUNTER_FLAG 0x8000
-#define FIELD_SCENE_RANDOM_ENCOUNTER_FLAGS 0xC000
+// Bits of FieldScene.flags that stop the camera being rotated with L1/R1
+#define FIELD_SCENE_ROTATION_LOCKED_FLAG 0x8000
+#define FIELD_SCENE_CAMERA_LOCK_FLAGS 0xC000
 
 typedef struct {
     // There could potentially be more fields to the struct here
@@ -128,7 +128,7 @@ typedef struct {
 
 // Random assortment of control-related things
 typedef struct {
-    short isRandomEncountersEnabled;
+    short isPlayerControlLocked;
     short angle; // Script control angle, added to a walkmesh material angle
     u_short controllerBtnMask;
 } FieldControl;

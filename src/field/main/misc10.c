@@ -33,14 +33,14 @@ void FieldScriptJumpIfInventoryHasItem(void) {
 }
 
 void FieldScriptAddInventoryItem(void) {
-    func_8009635C(FieldScriptVMGetArgument(1));
+    FieldInventoryAddItem(FieldScriptVMGetArgument(1));
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
 
 // Add one of an item to the inventory: bump its stack, or take a new slot
 // holding a single one.
-int func_8009635C(u_int nItemId) {
+int FieldInventoryAddItem(u_int nItemId) {
     u_int nIndex;
     u_char* pQuantities;
     u_char* pIds;

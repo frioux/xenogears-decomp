@@ -86,7 +86,7 @@ typedef struct {
     /* 0x2A  */ u_short flags;
     /* 0x2C  */ ParticlePrimitive* pPrimitives;
     /* 0x30  */ ParticleBankAngleOffset directions[8];
-    /* 0x50  */ s16 unk50;
+    /* 0x50  */ s16 worldScale; // 4.12: the actor's scaleX for type 3 banks, else 0x1000
     /* 0x52  */ short targetActorID;
     /* 0x54  */ short shape;
     /* 0x56  */ u_short pswait;
@@ -95,8 +95,8 @@ typedef struct {
     /* 0x62  */ SVECTOR scaleDelta;
     /* 0x6A  */ CVECTOR color;
     /* 0x6E  */ ParticleColorDelta colorDelta;
-    /* 0x72  */ s16 unk72;
-    /* 0x74  */ s16 unk74;
+    /* 0x72  */ s16 modelIndex; // LibGear model and joint that type 1 banks emit from
+    /* 0x74  */ s16 jointIndex;
     /* 0x76  */ short rotAngle;
 } ParticleBank; // Size: 0x78
 
@@ -118,8 +118,8 @@ extern ParticleBank* g_FieldParticleBanks[NUM_PARTICLES];
 typedef struct {
     /* 0x00 */ s32 targetActor;
     /* 0x04 */ s32 modeBits;
-    /* 0x08 */ s32 unk72; // ParticleBank::unk72
-    /* 0x0C */ s32 unk74; // ParticleBank::unk74
+    /* 0x08 */ s32 modelIndex; // ParticleBank::modelIndex
+    /* 0x0C */ s32 jointIndex; // ParticleBank::jointIndex
     /* 0x10 */ s32 bankIndex;
     /* 0x14 */ undefined8 unk14[0xC];
 } FieldParticleScript; // Size: 0x20

@@ -105,12 +105,12 @@ u_int FieldPopActorScriptWorkWord(void) {
 }
 
 
-extern int func_8007B1C4(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pNormal);
+extern int FieldWalkmeshFindTriangle(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pNormal);
 extern int rand(void);
 
 
 // Resets an actor's runtime state and drops it on the walkmesh
-void func_80080A74(int actorIndex) {
+void FieldResetActor(int actorIndex) {
     ActorData* pActor;
     VECTOR normals[4];
     SVECTOR points[4];
@@ -210,7 +210,7 @@ void func_80080A74(int actorIndex) {
     pActor->walkmeshTriIds[0] = 0;
 
     for (i = 0; i < g_FieldWalkmesh.triCount - 1; i++) {
-        tri = func_8007B1C4((s16)g_FieldActors[actorIndex].transformMatrix.t[0], (s16)g_FieldActors[actorIndex].transformMatrix.t[2],
+        tri = FieldWalkmeshFindTriangle((s16)g_FieldActors[actorIndex].transformMatrix.t[0], (s16)g_FieldActors[actorIndex].transformMatrix.t[2],
                             i, &points[i], &normals[i]);
         pActor->walkmeshTriIds[i] = tri;
         if (tri != -1 && (u32)tri >= g_FieldWalkmesh.numTriangles[i]) {
@@ -262,37 +262,34 @@ void FieldAllocActorData(int actorIndex) {
                 }
             }
         }
-        func_80080A74(actorIndex);
+        FieldResetActor(actorIndex);
         g_FieldActors[actorIndex].pShadow = HeapAlloc(0x70, 0);
         FieldInitShadowQuad((Quad*)g_FieldActors[actorIndex].pShadow);
     }
 }
 
-// func_8008110C owns this unit's five debug strings in .rodata (EVENT CODE,
-// MOV CHECK0-3); converting it needs them defined here as const char[0xC].
-extern s32 D_800C3910;
+// -1 when the leader left no trail entry this frame.
+extern s32 g_FieldLeaderTrailStalled;
 extern s32 g_FieldActorModelPointerIndex;
 extern s32 g_FieldActorUpdateComplete;
 void FieldScriptRunActorRoutines(void);
 void func_80281B00(const char* pName);
-// the five strings this stub owns in .rodata (0x11C, misc8's range); the body
-// below needs them declared, and converting the stub means defining them here
-// as const char[0xC] or the unit's .rodata range comes up 0x54 bytes short.
-extern const char D_8006FC0C[];
-extern const char D_8006FC18[];
-extern const char D_8006FC24[];
-extern const char D_8006FC30[];
-extern const char D_8006FC3C[];
-void func_80082620(int actorIndex, FieldActor* pFieldActor, ActorData* pActor);
+// Profiler tags that are still defined by the unit's .rodata (0x11C).
+extern const char g_StrFieldEventCodeTag[];
+extern const char g_StrFieldMoveCheck0Tag[];
+extern const char g_StrFieldMoveCheck1Tag[];
+extern const char g_StrFieldMoveCheck2Tag[];
+extern const char g_StrFieldMoveCheck3Tag[];
+void FieldUpdateActorExternalMovement(int actorIndex, FieldActor* pFieldActor, ActorData* pActor);
 void FieldUpdateActorMovement(int actorIndex, FieldActor* pFieldActor, ActorData* pActor);
 void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, ActorData* pActor);
-s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pActor, int arg4);
-void func_8008399C(int actorIndex, FieldActor* pFieldActor, ActorData* pActor);
-void func_800815F0(void);
-void FieldSetGearModelAnimationForActor(int arg0, int actorId, FieldActor* pActor);
+s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pActor, int hitCount);
+void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, ActorData* pActor);
+void FieldUpdatePartyFollowers(void);
+void FieldSetGearModelAnimationForActor(int pSprite, int animationId, FieldActor* pFieldActor);
 void SpritePlayAnimation(int, int);
 
-void func_8008110C(void) {
+void FieldUpdateActors(void) {
     FieldActor* pFieldActor;
     ActorData* pActor;
     ActorData* pGearData;
@@ -300,7 +297,7 @@ void func_8008110C(void) {
     int fieldActorCount;
     int i;
 
-    D_800C3910 = -1;
+    g_FieldLeaderTrailStalled = -1;
     FieldScriptRunActorRoutines();
     fieldActorCount = g_FieldActiveActorCount;
     for (i = 0; i < fieldActorCount; i++) {
@@ -309,7 +306,7 @@ void func_8008110C(void) {
         g_FieldActors[i].pActorData->prevPosition.z = CONV_TO_GTE(g_FieldActors[i].pActorData->position.vz);
     }
     if (g_FieldSystemMode == 0) {
-        func_80281B00(D_8006FC0C);
+        func_80281B00(g_StrFieldEventCodeTag);
     }
     g_FieldActorModelPointerIndex = 0;
     for (i = 0; i < g_FieldActiveActorCount; i++) {
@@ -321,7 +318,7 @@ void func_8008110C(void) {
         if (!(pActor->scriptFlags.flags & 0x10001)) {
             if ((pActor->flags & 0x600) != 0x200) {
                 pActor->curWalkmeshTriMaterial = FieldActorGetWalkmeshTriMaterial(pActor);
-                func_80082620(i, pFieldActor, pActor);
+                FieldUpdateActorExternalMovement(i, pFieldActor, pActor);
                 FieldUpdateActorMovement(i, pFieldActor, pActor);
             }
             continue;
@@ -346,12 +343,12 @@ void func_8008110C(void) {
         }
     }
     if (g_FieldSystemMode == 0) {
-        func_80281B00(D_8006FC18);
+        func_80281B00(g_StrFieldMoveCheck0Tag);
     }
     pFieldActor = &g_FieldActors[g_PlayerActorIndex];
     FieldUpdatePlayerActorContact(g_PlayerActorIndex, pFieldActor, pFieldActor->pActorData);
     if (g_FieldSystemMode == 0) {
-        func_80281B00(D_8006FC24);
+        func_80281B00(g_StrFieldMoveCheck1Tag);
     }
     for (i = 0; i < g_FieldActiveActorCount; i++) {
         if (!(g_FieldActors[i].status & 0xF00)) {
@@ -371,25 +368,25 @@ void func_8008110C(void) {
         if (i == g_PlayerActorIndex) {
             continue;
         }
-        func_80084A40(i, 0x7FFFFFFF, pFieldActor, pActor, 0);
+        FieldUpdateActorHeight(i, 0x7FFFFFFF, pFieldActor, pActor, 0);
         pSprite = g_FieldActors[i].pSpriteData;
         if (*(u_short*)&((SpriteDataI3*)pSprite->field_0x7C)->field_0xC == 1) {
             pActor->scriptFlags.flags &= ~0x800;
         }
     }
     if (g_FieldSystemMode == 0) {
-        func_80281B00(D_8006FC30);
+        func_80281B00(g_StrFieldMoveCheck2Tag);
     }
-    if (g_FieldControl.isRandomEncountersEnabled == 0) {
+    if (g_FieldControl.isPlayerControlLocked == 0) {
         if (g_FieldPartyMoveInProgress == 0) {
-            func_8008399C(g_PlayerActorIndex, &g_FieldActors[g_PlayerActorIndex],
+            FieldCheckPlayerActorInteractions(g_PlayerActorIndex, &g_FieldActors[g_PlayerActorIndex],
                 g_FieldActors[g_PlayerActorIndex].pActorData);
         }
     }
     g_FieldActorUpdateComplete = 1;
-    func_800815F0();
+    FieldUpdatePartyFollowers();
     if (g_FieldSystemMode == 0) {
-        func_80281B00(D_8006FC3C);
+        func_80281B00(g_StrFieldMoveCheck3Tag);
     }
 }
 
@@ -401,7 +398,7 @@ typedef struct {
     /* 0x0A */ s16 positionY;
     /* 0x0C */ s16 positionZ;
     /* 0x0E */ s16 unk0E;
-    /* 0x10 */ u_short spriteField84;
+    /* 0x10 */ u_short groundY;
     /* 0x12 */ s16 animationId;
     /* 0x14 */ s16 rotation;
     /* 0x16 */ u_short walkmeshTriIds[4];
@@ -411,17 +408,17 @@ typedef struct {
     /* 0x40 */ u_int walkmeshTriMaterial;
     /* 0x44 */ u8 walkmeshId;
     /* 0x45 */ undefined8 pad45[3];
-} FieldActorRenderPacket; // Size: 0x48
+} FieldPartyTrailEntry; // Size: 0x48
 
-extern FieldActorRenderPacket g_FieldSpriteUpdateRing[];
-extern s32 g_FieldSpriteUpdateIndex[];
-extern s32 D_800C3910;
+extern FieldPartyTrailEntry g_FieldPartyTrail[];
+extern s32 g_FieldPartyTrailIndices[];
+extern s32 g_FieldLeaderTrailStalled;
 int FieldCharacterIdToPartyId(int characterId);
 void FieldSetSpriteStepFromAngle(SpriteData*, s16, FieldActor*);
 
 // This unit only tests the party slot against zero, and the original loads it signed.
 
-void func_800815F0(void) {
+void FieldUpdatePartyFollowers(void) {
     FieldActor* pFieldActor;
     ActorData* pActorData;
     SpriteData* pSpriteData;
@@ -471,16 +468,16 @@ void func_800815F0(void) {
             if (partyId == -1) {
                 continue;
             }
-            FieldSetSpriteStepFromAngle(pSpriteData, g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[partyId]].rotation, pFieldActor);
-            ringFlags = g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[partyId]].scriptFlags;
+            FieldSetSpriteStepFromAngle(pSpriteData, g_FieldPartyTrail[g_FieldPartyTrailIndices[partyId]].rotation, pFieldActor);
+            ringFlags = g_FieldPartyTrail[g_FieldPartyTrailIndices[partyId]].scriptFlags;
             walkmeshTriMaterial = pActorData->curWalkmeshTriMaterial;
             if (g_FieldPlayerWalkForced == 1) {
-                g_FieldSpriteUpdateIndex[partyId] = (g_FieldSpriteUpdateIndex[0] + 1) & 0x1F;
+                g_FieldPartyTrailIndices[partyId] = (g_FieldPartyTrailIndices[0] + 1) & 0x1F;
             } else {
                 if (!(ringFlags & 0x800)) {
                     pActorData->flags &= ~0x1000;
                     if (!(walkmeshTriMaterial & 0x420000)) {
-                        if (D_800C3910 == -1) {
+                        if (g_FieldLeaderTrailStalled == -1) {
                             if (pSpriteData->groundY == ((s16*)&pActorData->position)[3]) {
                                 if (pActorData->curAnimationId != 6) {
                                     if (pActorData->curAnimationId != pActorData->defaultAnimationId) {
@@ -504,14 +501,14 @@ void func_800815F0(void) {
                             } else {
                                 offset = 20;
                             }
-                            if (((g_FieldSpriteUpdateIndex[0] + offset) & 0x1F) !=
-                                g_FieldSpriteUpdateIndex[partyId]) {
+                            if (((g_FieldPartyTrailIndices[0] + offset) & 0x1F) !=
+                                g_FieldPartyTrailIndices[partyId]) {
                                 continue;
                             }
                         }
                     }
                 }
-                if (g_FieldSpriteUpdateIndex[partyId] == g_FieldSpriteUpdateIndex[0]) {
+                if (g_FieldPartyTrailIndices[partyId] == g_FieldPartyTrailIndices[0]) {
                     pActorData->scriptFlags.flags &= ~0x800;
                     pActorData->curAnimationId = pActorData->defaultAnimationId;
                     if (pActorData->curAnimationId < 0) {
@@ -526,33 +523,33 @@ void func_800815F0(void) {
             } else {
                 pActorData->scriptFlags.flags &= ~0x800;
             }
-            if (pActorData->curAnimationId != g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[partyId]].animationId) {
-                pActorData->curAnimationId = g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[partyId]].animationId;
+            if (pActorData->curAnimationId != g_FieldPartyTrail[g_FieldPartyTrailIndices[partyId]].animationId) {
+                pActorData->curAnimationId = g_FieldPartyTrail[g_FieldPartyTrailIndices[partyId]].animationId;
                 if (pActorData->curAnimationId < 0) {
                     pActorData->curAnimationId = 0;
                 }
                 FieldSetGearModelAnimationForActor(pSpriteData, pActorData->curAnimationId, pFieldActor);
             }
             for (j = 0; j < 4; j++) {
-                pActorData->walkmeshTriIds[j] = g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[partyId]].walkmeshTriIds[j];
+                pActorData->walkmeshTriIds[j] = g_FieldPartyTrail[g_FieldPartyTrailIndices[partyId]].walkmeshTriIds[j];
             }
-            pActorData->walkmeshId = g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[partyId]].walkmeshId;
-            copyVector(&pActorData->curTriNormal, &g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[partyId]].normal);
-            copyVector((VECTOR*)&pSpriteData->step, &g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[partyId]].step);
-            pFieldActor->transformMatrix.t[0] = g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[partyId]].positionX;
-            pFieldActor->transformMatrix.t[1] = g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[partyId]].positionY;
-            pFieldActor->transformMatrix.t[2] = g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[partyId]].positionZ;
+            pActorData->walkmeshId = g_FieldPartyTrail[g_FieldPartyTrailIndices[partyId]].walkmeshId;
+            copyVector(&pActorData->curTriNormal, &g_FieldPartyTrail[g_FieldPartyTrailIndices[partyId]].normal);
+            copyVector((VECTOR*)&pSpriteData->step, &g_FieldPartyTrail[g_FieldPartyTrailIndices[partyId]].step);
+            pFieldActor->transformMatrix.t[0] = g_FieldPartyTrail[g_FieldPartyTrailIndices[partyId]].positionX;
+            pFieldActor->transformMatrix.t[1] = g_FieldPartyTrail[g_FieldPartyTrailIndices[partyId]].positionY;
+            pFieldActor->transformMatrix.t[2] = g_FieldPartyTrail[g_FieldPartyTrailIndices[partyId]].positionZ;
             pActorData->position.vx = pSpriteData->position.x = pFieldActor->transformMatrix.t[0] << 16;
             pActorData->position.vy = pSpriteData->position.y = pFieldActor->transformMatrix.t[1] << 16;
             pActorData->position.vz = pSpriteData->position.z = pFieldActor->transformMatrix.t[2] << 16;
-            pSpriteData->groundY = g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[partyId]].spriteField84;
-            pActorData->rotation.vx = pActorData->rotation.vy = g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[partyId]].rotation;
-            g_FieldSpriteUpdateIndex[partyId] = (g_FieldSpriteUpdateIndex[partyId] - 1) & 0x1F;
+            pSpriteData->groundY = g_FieldPartyTrail[g_FieldPartyTrailIndices[partyId]].groundY;
+            pActorData->rotation.vx = pActorData->rotation.vy = g_FieldPartyTrail[g_FieldPartyTrailIndices[partyId]].rotation;
+            g_FieldPartyTrailIndices[partyId] = (g_FieldPartyTrailIndices[partyId] - 1) & 0x1F;
         }
     }
 }
 
-void func_80081C54(int actorIndex) {
+void FieldRecordLeaderTrail(int actorIndex) {
     FieldActor* pFieldActor = &g_FieldActors[actorIndex];
     ActorData* pActor = pFieldActor->pActorData;
     SpriteData* pSprite = pFieldActor->pSpriteData;
@@ -564,23 +561,23 @@ void func_80081C54(int actorIndex) {
     if (g_FieldPartyMoveInProgress != 0) {
         return;
     }
-    copyVector(&g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[0]].step, (VECTOR*)&pSprite->step);
-    copyVector(&g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[0]].normal, &pActor->curTriNormal);
-    g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[0]].rotation = pActor->rotation.vy & 0xFFF;
-    g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[0]].spriteField84 = pSprite->groundY;
-    g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[0]].positionX = pActor->position.vx >> 16;
-    g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[0]].positionY = pActor->position.vy >> 16;
-    g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[0]].positionZ = pActor->position.vz >> 16;
-    g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[0]].animationId = pActor->curAnimationId;
-    g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[0]].walkmeshTriMaterial = pActor->curWalkmeshTriMaterial;
-    g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[0]].scriptFlags = pActor->scriptFlags.flags;
-    g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[0]].flags = pActor->flags;
+    copyVector(&g_FieldPartyTrail[g_FieldPartyTrailIndices[0]].step, (VECTOR*)&pSprite->step);
+    copyVector(&g_FieldPartyTrail[g_FieldPartyTrailIndices[0]].normal, &pActor->curTriNormal);
+    g_FieldPartyTrail[g_FieldPartyTrailIndices[0]].rotation = pActor->rotation.vy & 0xFFF;
+    g_FieldPartyTrail[g_FieldPartyTrailIndices[0]].groundY = pSprite->groundY;
+    g_FieldPartyTrail[g_FieldPartyTrailIndices[0]].positionX = pActor->position.vx >> 16;
+    g_FieldPartyTrail[g_FieldPartyTrailIndices[0]].positionY = pActor->position.vy >> 16;
+    g_FieldPartyTrail[g_FieldPartyTrailIndices[0]].positionZ = pActor->position.vz >> 16;
+    g_FieldPartyTrail[g_FieldPartyTrailIndices[0]].animationId = pActor->curAnimationId;
+    g_FieldPartyTrail[g_FieldPartyTrailIndices[0]].walkmeshTriMaterial = pActor->curWalkmeshTriMaterial;
+    g_FieldPartyTrail[g_FieldPartyTrailIndices[0]].scriptFlags = pActor->scriptFlags.flags;
+    g_FieldPartyTrail[g_FieldPartyTrailIndices[0]].flags = pActor->flags;
     for (i = 0; i < 4; i++) {
-        g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[0]].walkmeshTriIds[i] = pActor->walkmeshTriIds[i];
+        g_FieldPartyTrail[g_FieldPartyTrailIndices[0]].walkmeshTriIds[i] = pActor->walkmeshTriIds[i];
     }
-    g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[0]].walkmeshId = pActor->walkmeshId;
-    D_800C3910 = 0;
-    g_FieldSpriteUpdateIndex[0] = (g_FieldSpriteUpdateIndex[0] - 1) & 0x1F;
+    g_FieldPartyTrail[g_FieldPartyTrailIndices[0]].walkmeshId = pActor->walkmeshId;
+    g_FieldLeaderTrailStalled = 0;
+    g_FieldPartyTrailIndices[0] = (g_FieldPartyTrailIndices[0] - 1) & 0x1F;
 }
 
 int FieldActorTestMaterialScriptMask(ActorData* pActor) {
@@ -657,33 +654,33 @@ typedef struct {
     /* 0x12C */ u_int flags12C;
 } ActorFlags12CView; // Size: 0x130
 
-void FieldSetGearModelAnimationForActor(int arg0, int actorId, FieldActor* pActor) {
-    if (!(pActor->status & 0x40)) {
+void FieldSetGearModelAnimationForActor(int pSprite, int animationId, FieldActor* pFieldActor) {
+    if (!(pFieldActor->status & 0x40)) {
         return;
     }
-    if (actorId != 3 && g_Unknown_800B2344 == 0) {
-        pActor->pActorData->scriptFlags.flags &= ~0x800;
+    if (animationId != 3 && g_Unknown_800B2344 == 0) {
+        pFieldActor->pActorData->scriptFlags.flags &= ~0x800;
     }
-    if (actorId == ACTOR_ID_INVALID) {
-        actorId = 0;
+    if (animationId == ACTOR_ID_INVALID) {
+        animationId = 0;
     }
-    if (actorId != g_FieldCurrentModelAnimationId) {
-        pActor->pActorData->scriptFlags.flags &= ~0x800;
+    if (animationId != g_FieldCurrentModelAnimationId) {
+        pFieldActor->pActorData->scriptFlags.flags &= ~0x800;
     }
-    if (!(pActor->pActorData->flags & 0x2000)) {
-        if (pActor->pActorData->flags & 0x1000000) {
+    if (!(pFieldActor->pActorData->flags & 0x2000)) {
+        if (pFieldActor->pActorData->flags & 0x1000000) {
             return;
         }
-        SpritePlayAnimation(arg0, actorId);
+        SpritePlayAnimation(pSprite, animationId);
         return;
     }
-    if (actorId < FIELD_GEAR_ANIMATION_ID_BASE) {
-        LibGearSetModelAnimation(pActor->pActorData->flags12C_0xE, 0, g_FieldModelAnimationIdsByActor[actorId]);
-        g_FieldModelAnimationIds[pActor->pActorData->flags12C_0xE] = g_FieldModelAnimationIdsByActor[actorId];
+    if (animationId < FIELD_GEAR_ANIMATION_ID_BASE) {
+        LibGearSetModelAnimation(pFieldActor->pActorData->flags12C_0xE, 0, g_FieldModelAnimationIdsByActor[animationId]);
+        g_FieldModelAnimationIds[pFieldActor->pActorData->flags12C_0xE] = g_FieldModelAnimationIdsByActor[animationId];
     } else {
-        actorId -= FIELD_GEAR_ANIMATION_ID_BASE;
-        LibGearSetModelAnimation(pActor->pActorData->flags12C_0xE, 0, actorId);
-        g_FieldModelAnimationIds[pActor->pActorData->flags12C_0xE] = actorId;
+        animationId -= FIELD_GEAR_ANIMATION_ID_BASE;
+        LibGearSetModelAnimation(pFieldActor->pActorData->flags12C_0xE, 0, animationId);
+        g_FieldModelAnimationIds[pFieldActor->pActorData->flags12C_0xE] = animationId;
     }
 }
 
@@ -786,7 +783,7 @@ int FieldGetActorDistance2D(int actorIndexA, int actorIndexB) {
 }
 
 extern u_short g_FieldMaterialAngles[];
-extern s16 D_800ADFC4[];
+extern s16 g_FieldMaterialSpeeds[];
 extern s32 g_FieldActorModelPointerIndex;
 
 // This unit writes one word at SpriteData+0x10, which include/field/actor.h
@@ -809,7 +806,7 @@ typedef struct {
     /* 0xA */ u_short unkA;
 } FieldActorTargetTrack; // Size: 0xC
 
-void func_80082620(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
+void FieldUpdateActorExternalMovement(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
     IVEC3 moveVec;
     VECTOR normal;
     VECTOR unitNormal;
@@ -836,7 +833,7 @@ void func_80082620(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
         }
     }
     pSprite = (SpritePhysicsView*)pFieldActor->pSpriteData;
-    FieldGetVec2FromPolar(&moveVec, D_800ADFC4[(triMaterial >> 9) & 3],
+    FieldGetVec2FromPolar(&moveVec, g_FieldMaterialSpeeds[(triMaterial >> 9) & 3],
         (g_FieldMaterialAngles[(triMaterial >> 11) & 7] + (u_short)g_FieldControl.angle) & 0xFFF);
     if (!(pActor->scriptFlags.flags & 0x41800)) {
         s32 height = pActor->fallSpeed;
@@ -944,7 +941,7 @@ extern s32 g_FieldPlayerInputEnabled;
 extern s32 g_FieldWalkOverrideActive;
 extern s32 g_FieldPartyActorSlots[];
 extern u16 g_FieldP1ButtonsPressed;
-int func_8008492C(ActorData* pActor);
+int FieldCheckActorAtRest(ActorData* pActor);
 int FieldProbeWalkmeshAtAngle(VECTOR* pVec, ActorData* pActor, SVECTOR* pPoints, s16 angle);
 int FieldProbeWalkmeshSlideAlongWall(VECTOR* pVec, ActorData* pActor, SVECTOR* pPoints, s16 angle);
 
@@ -998,7 +995,7 @@ void FieldUpdateActorMovement(int actorIndex, FieldActor* pFieldActor, ActorData
         pActor->hitTimer--;
     }
     moving = pActor->move.vx | pActor->move.vy | pActor->move.vz;
-    if (func_8008492C(pActor) == -1) {
+    if (FieldCheckActorAtRest(pActor) == -1) {
         moving = 1;
     }
     index = actorIndex;
@@ -1148,7 +1145,7 @@ void SpriteSetDirection(SpriteData*, s16);
 
 void FieldSetSpriteStepFromAngle(SpriteData*, s16, FieldActor*);
 
-void func_800831F4(SpriteData* pSprite, ActorData* pActorData, FieldActor* pActor, int direction) {
+void FieldSetActorSidestep(SpriteData* pSprite, ActorData* pActorData, FieldActor* pActor, int direction) {
 
     if (pActorData->moveModified.vx != 0 || pActorData->moveModified.vz != 0) {
         if (!(pActorData->rotation.vy & 0x8000)) {
@@ -1197,10 +1194,10 @@ typedef struct {
     /* 0xB0 */ SVECTOR rotation;
 } FieldPolyCheckScratch; // Size: 0xB8
 
-extern MATRIX D_800AFC30;
+extern MATRIX g_FieldModelRotationMatrix;
 
 // Highest floor height of the actor's model polygons under (refX, refZ); -1 if none is there
-s32 func_80083288(int actorIndex, FieldActorModelBounds* pBounds, int refX, int refZ, s32* pHeight, VECTOR* pNormal) {
+s32 FieldGetModelFloorHeight(int actorIndex, FieldActorModelBounds* pBounds, int refX, int refZ, s32* pHeight, VECTOR* pNormal) {
     FieldPolyCheckScratch* pScratch;
     FieldModelCommandWord* pCmd;
     ActorData* pActorData;
@@ -1246,12 +1243,12 @@ s32 func_80083288(int actorIndex, FieldActorModelBounds* pBounds, int refX, int 
         pScratch->parentMatrix.t[1] = 0;
         pScratch->parentMatrix.t[0] = 0;
         if (g_FieldActors[actorIndex].pActorData->parentActorId != ACTOR_ID_INVALID) {
-            CompMatrix(&g_Scene.worldRotationMatrix, &D_800AFC30, &pScratch->parentMatrix);
+            CompMatrix(&g_Scene.worldRotationMatrix, &g_FieldModelRotationMatrix, &pScratch->parentMatrix);
             CompMatrix(&pScratch->parentMatrix,
                 &g_FieldActors[g_FieldActors[actorIndex].pActorData->parentActorId].childMatrix, &pScratch->workMatrix);
             CompMatrix(&pScratch->workMatrix, &g_FieldActors[actorIndex].transformMatrix, &pScratch->screenMatrix);
         } else {
-            CompMatrix(&g_Scene.worldRotationMatrix, &D_800AFC30, &pScratch->parentMatrix);
+            CompMatrix(&g_Scene.worldRotationMatrix, &g_FieldModelRotationMatrix, &pScratch->parentMatrix);
             CompMatrix(&pScratch->parentMatrix, &g_FieldActors[actorIndex].transformMatrix, &pScratch->screenMatrix);
         }
         break;
@@ -1346,7 +1343,7 @@ u_short FieldScriptGetBytecodeOffset(int scriptIndex, int routineIndex);
 
 // Looks for another actor the player is touching or facing and, if it has a free script
 // slot, starts its talk (2) or touch (3) routine.
-void func_8008399C(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
+void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
     VECTOR delta;
     VECTOR deltaSq;
     VECTOR radius;
@@ -1509,12 +1506,12 @@ void func_8008399C(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
 int FieldAllocScratchpad(int size);
 void FieldFreeScratchpad(int size);
 extern void func_800379C8(char* pFormat, ...);
-extern const char D_8006FC48[]; // "POLYCHECK %d\n"
-extern const char D_8006FC58[]; // "HITOFF\n"
+extern const char g_StrFieldPolyCheckFormat[]; // "POLYCHECK %d\n"
+extern const char g_StrFieldHitOff[]; // "HITOFF\n"
 extern s32 g_FieldWalkOverrideY;
 extern s32 g_FieldWalkOverrideActive;
 extern void ControllerResetState(void);
-s32 func_80083288(int actorIndex, FieldActorModelBounds* pBounds, int refX, int refZ, s32* pHeight,
+s32 FieldGetModelFloorHeight(int actorIndex, FieldActorModelBounds* pBounds, int refX, int refZ, s32* pHeight,
                   VECTOR* pNormal);
 
 // The 0x20 bytes this function asks FieldAllocScratchpad for: the vector GTE
@@ -1576,12 +1573,12 @@ void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, Acto
         pOther->flags &= ~0xC100;
         if (pOther->flags & 0x80) {
             pModelData = g_FieldActors[i].pModelData;
-            if (func_80083288(i, pModelData->pBounds, refX, refZ, &groundY, &normal) != 0) {
+            if (FieldGetModelFloorHeight(i, pModelData->pBounds, refX, refZ, &groundY, &normal) != 0) {
                 pOther->flags &= ~0xC00000;
                 continue;
             }
             if (g_FieldSystemMode == 0) {
-                func_800379C8(D_8006FC48, i);
+                func_800379C8(g_StrFieldPolyCheckFormat, i);
             }
             pOther->flags |= 0x100;
             otherY = groundY + pOther->height;
@@ -1611,7 +1608,7 @@ void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, Acto
             }
             if (pActor->curWalkmeshTriMaterial & 0x400000) {
                 if (g_FieldSystemMode == 0) {
-                    func_800379C8(D_8006FC58);
+                    func_800379C8(g_StrFieldHitOff);
                 }
                 continue;
             }
@@ -1715,7 +1712,7 @@ void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, Acto
         }
     }
     if (!(pActor->scriptFlags.flags & 0x10000) && !(pActor->flags & 0x200000)) {
-        func_80084A40(actorIndex, nearest, pFieldActor, pActor, hitCount);
+        FieldUpdateActorHeight(actorIndex, nearest, pFieldActor, pActor, hitCount);
     }
     pSprite = g_FieldActors[actorIndex].pSpriteData;
     if (*(u_short*)&((SpriteDataI3*)pSprite->field_0x7C)->field_0xC == 1) {
@@ -1727,7 +1724,7 @@ void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, Acto
 
 extern s32 g_FieldActorUpdateComplete;
 
-int func_8008492C(ActorData* pActor) {
+int FieldCheckActorAtRest(ActorData* pActor) {
     if (!(pActor->curWalkmeshTriMaterial & 0x420000) && g_FieldWalkOverrideActive == 0 &&
         pActor->moveModified.vx == 0 && pActor->moveModified.vy == 0 && pActor->moveModified.vz == 0 &&
         g_FieldActorUpdateComplete == 1 && pActor->canInteract == 0xFF &&
@@ -1750,14 +1747,14 @@ int func_8008492C(ActorData* pActor) {
 extern s32 g_FieldWalkOverrideActive;
 extern u16 g_FieldButtonPollMask;
 extern void func_800379C8(char* pFormat, ...);
-extern s32 func_8008492C(ActorData* pActor);
-extern s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s16* pTriIndex,
+extern s32 FieldCheckActorAtRest(ActorData* pActor);
+extern s32 FieldWalkmeshTraceHeight(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s16* pTriIndex,
                          s32* pYMax);
-extern void func_80081C54(int actorIndex);
-extern const char D_8006FC60[]; // "ERROR ID1 ACT=%d\n"
-extern const char D_8006FC74[]; // "ERROR ID0 ACT=%d\n"
+extern void FieldRecordLeaderTrail(int actorIndex);
+extern const char g_StrFieldErrorId1Format[]; // "ERROR ID1 ACT=%d\n"
+extern const char g_StrFieldErrorId0Format[]; // "ERROR ID0 ACT=%d\n"
 
-s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pActor, s32 arg4) {
+s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pActor, s32 hitCount) {
     SpriteData* pSprite;
     s32 setHeights[4];
     s32 setRanges[4];
@@ -1789,7 +1786,7 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
         return -1;
     }
     if (!(actorIndex == g_PlayerActorIndex && g_FieldPlayerWalkForced == 1) && pSprite->step.y == 0 &&
-        func_8008492C(pActor) == 0 && pSprite->groundY == ((s16*)&pActor->position)[3]) {
+        FieldCheckActorAtRest(pActor) == 0 && pSprite->groundY == ((s16*)&pActor->position)[3]) {
         return -1;
     }
     savedPos[0] = pActor->position.vx;
@@ -1805,7 +1802,7 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
         setRanges[k] = 0x7FFFFFFF;
     }
     for (i = 0; i < g_FieldWalkmesh.triCount - 1; i++) {
-        if (func_8007D3D4(pActor, i, &setHeights[i], &normals[i], &setIndices[i], &setRanges[i]) != 0) {
+        if (FieldWalkmeshTraceHeight(pActor, i, &setHeights[i], &normals[i], &setIndices[i], &setRanges[i]) != 0) {
             break;
         }
     }
@@ -1864,7 +1861,7 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
         material = FieldActorGetWalkmeshTriMaterial(pActor);
         if (pActor->scriptFlags.walkmesh.move & (material >> 5)) {
             if (g_FieldSystemMode == 0) {
-                func_800379C8(D_8006FC60, actorIndex);
+                func_800379C8(g_StrFieldErrorId1Format, actorIndex);
             }
             if (actorIndex == g_PlayerActorIndex) {
                 g_FieldButtonPollMask = 0xFFF;
@@ -1874,7 +1871,7 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
         }
         if (material & 0x800000) {
             if (g_FieldSystemMode == 0) {
-                func_800379C8(D_8006FC74, actorIndex);
+                func_800379C8(g_StrFieldErrorId0Format, actorIndex);
             }
             if (actorIndex == g_PlayerActorIndex) {
                 g_FieldButtonPollMask = 0xFFF;
@@ -1895,10 +1892,10 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
         pActor->fallSpeed = 0;
     }
     if (g_FieldWalkOverrideActive != 0) {
-        if ((u32)arg4 < 2) {
+        if ((u32)hitCount < 2) {
             pSprite->groundY = y;
         }
-    } else if (arg4 != 0) {
+    } else if (hitCount != 0) {
         if (pSprite->groundY < y + 0xA) {
             pActor->canInteract = 0xFF;
         }
@@ -1972,7 +1969,7 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
         pSprite->position.z = pActor->position.vz;
         g_FieldActors[actorIndex].transformMatrix.t[1] = ((s16*)&pActor->position)[3];
     }
-    func_80081C54(actorIndex);
+    FieldRecordLeaderTrail(actorIndex);
     return 0;
 
 finishWalk:
@@ -1998,7 +1995,7 @@ finishWalk:
     pSprite->position.y = pActor->position.vy;
     pSprite->position.z = pActor->position.vz;
     g_FieldActors[actorIndex].transformMatrix.t[1] = ((s16*)&pActor->position)[3];
-    func_80081C54(actorIndex);
+    FieldRecordLeaderTrail(actorIndex);
     return 0;
 }
 
@@ -2043,26 +2040,26 @@ void FieldStartArchiveStream(int archiveIndex, int allocMode, void* pCallback) {
 void SoundStopElementsByIndex(int);
 void SoundPlaySoundEffectOnPairWithLevels(void*, int, int, int);
 
-void FieldPlaySoundElementPair(int arg0, int arg1, int arg2, int arg3) {
+void FieldPlaySoundElementPair(int soundId, int volume, int pan, int pairIndex) {
     int slot;
-    int temp;
+    int value;
 
-    temp = (u32)arg3 & 7;
-    SoundStopElementsByIndex(temp * 2);
-    slot = arg3 & 7;
-    temp = (s16)arg1;
-    SoundPlaySoundEffectOnPairWithLevels(arg0, slot * 2, temp, (s16)arg2);
+    value = (u32)pairIndex & 7;
+    SoundStopElementsByIndex(value * 2);
+    slot = pairIndex & 7;
+    value = (s16)volume;
+    SoundPlaySoundEffectOnPairWithLevels(soundId, slot * 2, value, (s16)pan);
 }
 
 
-void FieldSetSoundSlotElement(int arg0, int arg1) {
-    int offset = arg1 & 7;
+void FieldSetSoundSlotElement(int soundId, int pairIndex) {
+    int offset = pairIndex & 7;
 
-    if (arg0 == 0) {
+    if (soundId == 0) {
         SoundStopElementsByIndex(offset * 2);
     } else {
-        g_FieldSoundSlotId = arg0;
-        FieldPlaySoundElementPair(arg0, 0x7F, 0x40, offset);
+        g_FieldSoundSlotId = soundId;
+        FieldPlaySoundElementPair(soundId, 0x7F, 0x40, offset);
     }
 }
 
@@ -2074,9 +2071,9 @@ void SoundPlaySoundEffectOnPair(s32 arg0, s32 arg1);
 typedef struct {
     /* 0x0 */ u_short frameOffset;
     /* 0x2 */ u_short soundEffect;
-} FieldUnk800AE060; // Size: 0x4
+} FieldSedsSequenceEntry; // Size: 0x4
 
-extern FieldUnk800AE060 g_FieldSedsEntries[];
+extern FieldSedsSequenceEntry g_FieldSedsEntries[];
 
 // Archive file id of stream 0's SEDS file; stream N's file is this + N.
 #define FIELD_STREAM_SEDS_FILE_ID 0x115
@@ -2117,8 +2114,8 @@ void FieldLoadStreamSeds(void) {
     s32 count;
     s32 i;
     s32 sentinel;
-    FieldUnk800AE060* pEntry;
-    FieldUnk800AE060* pTable;
+    FieldSedsSequenceEntry* pEntry;
+    FieldSedsSequenceEntry* pTable;
     SoundFile* pSoundFile;
 
     streamId = g_FieldStream.id;
@@ -2142,7 +2139,7 @@ void FieldLoadStreamSeds(void) {
         pTable = g_FieldSedsEntries;
         sentinel = FIELD_SEDS_TABLE_END;
     scan:
-        pEntry = (FieldUnk800AE060*)(i * sizeof(FieldUnk800AE060) + (u32)pTable);
+        pEntry = (FieldSedsSequenceEntry*)(i * sizeof(FieldSedsSequenceEntry) + (u32)pTable);
         while (1) {
             if (pEntry->frameOffset == sentinel) {
                 break;
@@ -2239,21 +2236,21 @@ void FieldWdsStreamCallback(FieldWdsBlock* pBlock) {
     }
 }
 
-void FieldStartWdsBankLoad(int arg0) {
+void FieldStartWdsBankLoad(int bankIndex) {
     u_short streamId;
     int index;
 
     ArchiveCdDataSync(0);
     SoundFreeLoadedWdsAndAudioManager();
-    if (arg0 == 0xFF) {
+    if (bankIndex == 0xFF) {
         g_GameWdsBankLoadState = 0;
         return;
     }
     ArchiveSetIndex(ARCHIVE_DIR_FIELD_WDS, 0);
-    if (D_800ADFCD[arg0 * 2] == 1) {
+    if (D_800ADFCD[bankIndex * 2] == 1) {
         FieldReleaseWdsEntry();
     }
-    streamId = D_800ADFCD[arg0 * 2 - 1];
+    streamId = D_800ADFCD[bankIndex * 2 - 1];
     if (streamId != FIELD_STREAM_ID_NONE) {
         index = streamId * 2 + 0x13;
         if (g_GameLoadedWdsStreamId != streamId) {
@@ -2300,7 +2297,7 @@ void SoundPlayAudioManager(AudioManager* pManager, s32 arg1, s32 arg2);
 void SoundSetAudioManagerVolumeWithFade(AudioManager* pManager, s32 arg1, s32 arg2);
 void SoundReloadAudioManagerSamples(AudioManager* pManager, s32 arg1, s32 arg2);
 
-int FieldUpdateWdsAndAudioLoad(s32 arg0) {
+int FieldUpdateWdsAndAudioLoad(s32 bankIndex) {
     s32 state = g_GameWdsStreamInProgress;
 
     if (state == 1) {
@@ -2311,9 +2308,9 @@ int FieldUpdateWdsAndAudioLoad(s32 arg0) {
         HeapFree(g_FieldWdsBlocks);
         g_GameWdsStreamInProgress = 0;
         g_GameHasLoadedWDS = state;
-        g_GameLoadedWdsStreamId = g_FieldWdsBankEntries[arg0 * 2];
+        g_GameLoadedWdsStreamId = g_FieldWdsBankEntries[bankIndex * 2];
     }
-    if (D_800ADFCD[arg0 * 2] == 0) {
+    if (D_800ADFCD[bankIndex * 2] == 0) {
         if (g_GameWdsFileLoadState == 0) {
             FieldBeginWdsFileLoad();
             return -1;
@@ -2325,9 +2322,9 @@ int FieldUpdateWdsAndAudioLoad(s32 arg0) {
         }
     }
     if (g_FieldWdsBankLoadQueued == 1) {
-        if (g_GameLoadedWdsBankIndex != arg0) {
+        if (g_GameLoadedWdsBankIndex != bankIndex) {
             ArchiveSetIndex(ARCHIVE_DIR_FIELD_WDS, 0);
-            ArchiveReadFileToBuffer(arg0 * 2 + 0x14, g_SoundBankLoadBuffer, 0, 0x80);
+            ArchiveReadFileToBuffer(bankIndex * 2 + 0x14, g_SoundBankLoadBuffer, 0, 0x80);
             g_GameWdsBankHeaderReadPending = 1;
             ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
         }
@@ -2354,7 +2351,7 @@ int FieldUpdateWdsAndAudioLoad(s32 arg0) {
         }
         g_GameWdsBankHeaderReadPending = 0;
         g_GameAudioManagerRunning = 1;
-        g_GameLoadedWdsBankIndex = arg0;
+        g_GameLoadedWdsBankIndex = bankIndex;
     }
     g_GameAudioFadeInPending = -1;
     g_GameAudioAndWdsLoaded = 1;
@@ -2420,31 +2417,31 @@ typedef struct {
     /* 0x0 */ u_short actorIndex;
     /* 0x2 */ u_short soundElement;
     /* 0x4 */ u_short unk4;
-} FieldUnk800AFE88; // Size: 0x6
+} FieldActorSoundSlot; // Size: 0x6
 
-extern FieldUnk800AFE88 g_FieldActorSoundSlots[FIELD_SOUND_SLOT_COUNT];
+extern FieldActorSoundSlot g_FieldActorSoundSlots[FIELD_SOUND_SLOT_COUNT];
 
 
-void FieldGetDistanceScaledValue(int arg0, int* pOut, int arg2) {
+void FieldGetDistanceScaledValue(int distance, int* pOut, int volume) {
     int limit = g_FieldSoundMaxDistance;
     int factor;
     u_int diff;
     int scaled;
 
-    if (limit < arg0) {
-        arg0 = limit;
+    if (limit < distance) {
+        distance = limit;
     }
-    factor = (0x7F0000 / limit * arg0) >> 16;
+    factor = (0x7F0000 / limit * distance) >> 16;
     diff = (0x80 - factor) << 16;
     scaled = diff / 127;
-    *pOut = (u_int)(scaled * arg2) >> 16;
+    *pOut = (u_int)(scaled * volume) >> 16;
 }
 
 extern void SoundSetElementVolumeByIndex(int, int);
 extern void SoundSetElementPanByIndex(int, int);
 void FieldActorWorldToScreenPosition(int, int*, int*);
 
-void FieldUpdateActorSoundSlot(int arg0, int arg1, int arg2, int arg3, int actorIndex) {
+void FieldUpdateActorSoundSlot(int soundId, int volume, int deltaX, int distance, int actorIndex) {
     int i;
     int value;
     int screenX;
@@ -2453,7 +2450,7 @@ void FieldUpdateActorSoundSlot(int arg0, int arg1, int arg2, int arg3, int actor
 
     for (i = 0; i < FIELD_SOUND_SLOT_COUNT; i++) {
         if (g_FieldActorSoundSlots[i].actorIndex == actorIndex) {
-            FieldGetDistanceScaledValue(arg3, &value, arg1);
+            FieldGetDistanceScaledValue(distance, &value, volume);
             FieldActorWorldToScreenPosition(actorIndex, &screenX, &screenY);
             if (screenX >= 0x141) {
                 screenX = 0x13F;
@@ -2489,7 +2486,7 @@ void FieldActorWorldToScreenPosition(int actorIndex, int* pScreenX, int* pScreen
     *pScreenX = ((short*)&sxy)[0];
 }
 
-void FieldAssignActorSoundSlot(int arg0, int arg1, int arg2, int arg3, int actorIndex) {
+void FieldAssignActorSoundSlot(int soundId, int volume, int deltaX, int distance, int actorIndex) {
     short value;
     int screenX;
     int screenY;
@@ -2498,9 +2495,9 @@ void FieldAssignActorSoundSlot(int arg0, int arg1, int arg2, int arg3, int actor
 
     for (i = 0; i < FIELD_SOUND_SLOT_COUNT; i++) {
         if (g_FieldActorSoundSlots[i].soundElement == FIELD_SOUND_SLOT_EMPTY) {
-            g_FieldActorSoundSlots[i].soundElement = arg0;
+            g_FieldActorSoundSlots[i].soundElement = soundId;
             g_FieldActorSoundSlots[i].actorIndex = actorIndex;
-            FieldGetDistanceScaledValue(arg3, (int*)&value, arg1);
+            FieldGetDistanceScaledValue(distance, (int*)&value, volume);
             FieldActorWorldToScreenPosition(actorIndex, &screenX, &screenY);
             if (screenX >= 0x141) {
                 screenX = 0x13F;
@@ -2510,17 +2507,17 @@ void FieldAssignActorSoundSlot(int arg0, int arg1, int arg2, int arg3, int actor
             }
             scaled = screenX * 0x6666 >> 16;
             SoundStopElementsByIndex(i * 2);
-            SoundPlaySoundEffectOnPairWithLevels((void*)arg0, (short)(i * 2), value, scaled);
+            SoundPlaySoundEffectOnPairWithLevels((void*)soundId, (short)(i * 2), value, scaled);
             break;
         }
     }
 }
 
-void FieldReleaseActorSoundSlot(u_int arg0) {
+void FieldReleaseActorSoundSlot(u_int actorIndex) {
     int i;
 
     for (i = 0; i < FIELD_SOUND_SLOT_COUNT; i++) {
-        if (g_FieldActorSoundSlots[i].actorIndex == arg0) {
+        if (g_FieldActorSoundSlots[i].actorIndex == actorIndex) {
             SoundStopElementsByIndex(i * 2);
             g_FieldActorSoundSlots[i].soundElement = FIELD_SOUND_SLOT_EMPTY;
             g_FieldActorSoundSlots[i].actorIndex = FIELD_SOUND_SLOT_EMPTY;
@@ -2529,14 +2526,14 @@ void FieldReleaseActorSoundSlot(u_int arg0) {
     }
 }
 
-int FieldFindActorSoundSlot(int arg0, u_int arg1) {
+int FieldFindActorSoundSlot(int soundId, u_int actorIndex) {
     int i;
 
-    if (arg0 == -1) {
+    if (soundId == -1) {
         return -1;
     }
     for (i = 0; i < FIELD_SOUND_SLOT_COUNT; i++) {
-        if (g_FieldActorSoundSlots[i].actorIndex == arg1) {
+        if (g_FieldActorSoundSlots[i].actorIndex == actorIndex) {
             return i;
         }
     }
@@ -2734,25 +2731,25 @@ void FieldInitializeDefaultParticleBanks(int targetActorID);
 int FieldInitializeParticleBanks(int actorIndex);
 
 void FieldScriptConfigureDefaultParticleBank(void) {
-    int arg0;
-    int arg1;
-    int arg2;
+    int unused0;
+    int jointArgument;
+    int unused1;
 
     switch (SCRIPT_READ_U8_REL(1)) {
         case 0:
             g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
             break;
         case 1:
-            arg0 = FieldScriptVMGetArgument(2);
-            arg1 = FieldScriptVMGetArgument(4);
-            arg2 = FieldScriptVMGetArgument(6);
+            unused0 = FieldScriptVMGetArgument(2);
+            jointArgument = FieldScriptVMGetArgument(4);
+            unused1 = FieldScriptVMGetArgument(6);
             FieldInitializeDefaultParticleBanks(g_FieldCurActorIndex);
             g_FieldDefaultParticleBanks[0].flags = 0x14;
             g_FieldDefaultParticleBanks[0].unk0 = 0x1;
             g_FieldDefaultParticleBanks[0].max = 0x10;
-            g_FieldDefaultParticleBanks[0].unk72 = 0x0;
-            g_FieldDefaultParticleBanks[0].unk74 = arg1;
-            g_FieldDefaultParticleBanks[0].unk74 = (arg1 == 0x27) ? 0x20 : 0x22;
+            g_FieldDefaultParticleBanks[0].modelIndex = 0x0;
+            g_FieldDefaultParticleBanks[0].jointIndex = jointArgument;
+            g_FieldDefaultParticleBanks[0].jointIndex = (jointArgument == 0x27) ? 0x20 : 0x22;
             g_FieldDefaultParticleBanks[0].ewait = 0x1000;
             FieldInitializeParticleBanks(g_FieldCurActorIndex);
             g_FieldScriptVMCurActor->scriptInstructionPointer += 8;

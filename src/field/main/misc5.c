@@ -249,7 +249,7 @@ extern void FieldRenderSync(void);
 extern void FieldFadeToBlack(int duration);
 extern void FieldFadeToWhite(int duration);
 extern void FieldUpdateFrame(void);
-extern void func_8007554C(void);
+extern void FieldRenderWorldFrame(void);
 extern void FieldTickSkipCounter(void);
 extern void FieldLoadFont(void);
 extern void FieldInitializeParticlePrimitives(void);
@@ -290,7 +290,7 @@ dispatch:
         for (i = 0; i < g_FieldScriptFadeDuration; i++) {
             FieldUpdateFrame();
             FieldAddParticlePrims();
-            func_8007554C();
+            FieldRenderWorldFrame();
             FieldTickSkipCounter();
             g_FieldParticleFadeDistance += FIELD_PARTICLE_FADE_DISTANCE_STEP;
         }
@@ -306,7 +306,7 @@ dispatch:
         for (i = 0; i < g_FieldScriptFadeDuration; i++) {
             FieldUpdateFrame();
             FieldZoomFadeEffectUpdate();
-            func_8007554C();
+            FieldRenderWorldFrame();
             FieldTickSkipCounter();
             FieldZoomFadeEffectSetPolygonColor(nColor >> 16);
             nColor -= FIELD_FADE_COLOR_MAX / g_FieldScriptFadeDuration;
@@ -327,7 +327,7 @@ dispatch:
         for (i = 0; i < g_FieldScriptFadeDuration; i++) {
             FieldUpdateFrame();
             FieldZoomFadeEffectUpdate();
-            func_8007554C();
+            FieldRenderWorldFrame();
             FieldTickSkipCounter();
             FieldZoomFadeEffectSetPolygonColor(nColor >> 16);
             nColor += FIELD_FADE_COLOR_MAX / g_FieldScriptFadeDuration;
@@ -343,7 +343,7 @@ dispatch:
         }
         FieldUpdateFrame();
         FieldZoomFadeEffectUpdate();
-        func_8007554C();
+        FieldRenderWorldFrame();
         FieldTickSkipCounter();
     }
     goto dispatch;
@@ -527,7 +527,7 @@ void FieldUnloadSceneAndFade(void) {
         for (i = 0; i < g_FieldFadeDuration; i++) {
             FieldUpdateFrame();
             FieldZoomFadeEffectUpdate();
-            func_8007554C();
+            FieldRenderWorldFrame();
             FieldTickSkipCounter();
             FieldZoomFadeEffectSetPolygonColor(nColor >> 16);
             nColor -= FIELD_FADE_COLOR_MAX / g_FieldFadeDuration;
@@ -560,7 +560,7 @@ void FieldUnloadSceneAndFade(void) {
         for (i = 0; i < 4; i++) {
             FieldUpdateFrame();
             FieldZoomFadeEffectUpdate();
-            func_8007554C();
+            FieldRenderWorldFrame();
             FieldTickSkipCounter();
         }
         break;
@@ -590,7 +590,7 @@ void FieldUnloadSceneAndFade(void) {
         for (i = 0; i < 4; i++) {
             FieldUpdateFrame();
             FieldZoomFadeEffectUpdate();
-            func_8007554C();
+            FieldRenderWorldFrame();
             FieldTickSkipCounter();
         }
         break;
@@ -925,10 +925,10 @@ extern s32 g_FieldStreamFramePosition;
 
 typedef void (*FieldRenderContextCallback)(u_short, int, u_short);
 
-void FieldSelectStreamRenderContext(u_short arg0, int arg1, u_short arg2) {
-    g_FieldStreamFramePosition = arg0;
+void FieldSelectStreamRenderContext(u_short frame, int unused, u_short page) {
+    g_FieldStreamFramePosition = frame;
     g_FieldStreamFramePending = 0;
-    if (arg2 == 0) {
+    if (page == 0) {
         g_FieldFrameBufferIndex = 1;
     } else {
         g_FieldFrameBufferIndex = 0;
@@ -957,7 +957,7 @@ void FieldPlayStreamedSequence(void) {
         if (g_FieldStream.id != FIELD_STREAM_ID_NONE || (g_FieldStreamFlags & 0x40)) {
             nMode = 3;
         }
-        func_801D37CC(g_FieldStream.fileIndex + 2, g_FieldStream.unkA, g_FieldStream.frameBase, g_FieldStream.totalFrames, 1, nMode,
+        func_801D37CC(g_FieldStream.fileIndex + 2, g_FieldStream.startSector, g_FieldStream.frameBase, g_FieldStream.totalFrames, 1, nMode,
             g_FieldStream.loopPlayback, g_FieldStream.imageX1, g_FieldStream.imageY1, g_FieldStream.imageX2, g_FieldStream.imageY2, SCREEN_HEIGHT, FieldSelectStreamRenderContext);
         ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
     }
@@ -981,13 +981,13 @@ void FieldStepStreamPlayback(int nFrames) {
 }
 
 extern void FieldUpdateFrame(void);
-extern void func_8007554C(void);
+extern void FieldRenderWorldFrame(void);
 extern int ArchiveDataSync(void);
 
 void FieldWaitForArchiveAndFrameSync(void) {
     do {
         FieldUpdateFrame();
-        func_8007554C();
+        FieldRenderWorldFrame();
     } while (ArchiveDataSync() != 0 || g_FieldCurRenderContextIndex != 0);
     CdDataSync(0);
 }
@@ -1170,12 +1170,12 @@ extern s32 g_FieldTextRenderEnabled;
 extern s32 D_801E89E0;
 extern void GameCheckAndHandleSoftReset(void);
 extern void FieldClearAndSwapOTagInternal(void);
-extern void func_800AC99C(void);
+extern void FieldDrawTextCrawl(void);
 extern void FieldLoadFontTIMAndClearRect(void);
 extern void FieldFreeTextRender(void);
 extern void FieldUpdateTextRender(void);
 
-s32 func_800A7948(void) {
+s32 FieldRunStreamTextSegment(void) {
     RECT rect;
 
     if (!g_FieldTextRenderEnabled) {
@@ -1218,7 +1218,7 @@ s32 func_800A7948(void) {
         GameCheckAndHandleSoftReset();
         FieldClearAndSwapOTagInternal();
         if (g_FieldStreamFramePosition < FIELD_TEXT_SEGMENT_DRAW_END_FRAME) {
-            func_800AC99C();
+            FieldDrawTextCrawl();
         }
         DrawSync(0);
         Vsync(2);
@@ -1254,14 +1254,14 @@ extern void FieldLoadTIMWithClut(u_long* pTimData, short x, short y, short clutX
 extern s32 g_FieldScriptCounter;
 extern s32 g_FieldStreamReadyFlag;
 extern s32 g_FieldSuppressStateChange;
-extern s32 g_FieldScreenEffectSuppressed;
+extern s32 g_FieldPanoramaSuppressed;
 extern s32 g_FieldScriptFadeDuration;
 extern s32 g_FieldScriptFadeMode;
 extern u_short g_FieldButtonsPressedOnce;
 extern void* g_FieldArchiveQueueBuffer;
 extern s32 g_FieldStreamDataSize;
 extern s32 g_FieldScriptDataStreamActive;
-extern s32 g_FieldScriptSuppressScreenEffect;
+extern s32 g_FieldScriptSuppressPanorama;
 extern void LibGearShutdown(void);
 extern void FieldRenderSyncAndFlush(void);
 extern void FieldParticlesFreeAll(void);
@@ -1273,8 +1273,8 @@ extern void FieldFreeScriptDataStream(void);
 extern void FieldStopSedsPlayback(void);
 extern void SoundSetCdVolumeWithFade(s32 targetVolume, s32 fadeFrames);
 extern void func_801D43B0(void);
-extern void func_80077AB4(void);
-extern void func_80077884(void);
+extern void FieldCreateStreamedObjectModels(void);
+extern void FieldStartObjectModelStream(void);
 extern void FieldLoadStreamSeds(void);
 
 void FieldRunStreamedSequence(void) {
@@ -1364,11 +1364,11 @@ void FieldRunStreamedSequence(void) {
                 PutDispEnv(&g_FieldCurRenderContext->dispEnv);
                 PutDrawEnv(g_FieldCurRenderContext);
                 FieldStepStreamPlayback(3);
-                func_800A7948();
+                FieldRunStreamTextSegment();
                 break;
             case FIELD_MODE_STEP:
                 FieldUpdateFrame();
-                func_8007554C();
+                FieldRenderWorldFrame();
                 FieldStepStreamPlayback(9);
                 break;
         }
@@ -1419,7 +1419,7 @@ void FieldRunStreamedSequence(void) {
     HeapFree(pStreamData);
     HeapConsolidate();
     FieldSaveFramebuffers();
-    func_80077884();
+    FieldStartObjectModelStream();
 
     rect.x = 0;
     rect.y = g_FieldFrameBufferIndex << 8;
@@ -1453,12 +1453,12 @@ void FieldRunStreamedSequence(void) {
     PutDispEnv(&pRenderContext->dispEnv);
     PutDrawEnv(g_FieldCurRenderContext);
 
-    if (g_FieldScriptSuppressScreenEffect != 0) {
-        g_FieldScreenEffectSuppressed = 1;
+    if (g_FieldScriptSuppressPanorama != 0) {
+        g_FieldPanoramaSuppressed = 1;
     } else {
-        g_FieldScreenEffectSuppressed = 0;
+        g_FieldPanoramaSuppressed = 0;
     }
-    func_80077AB4();
+    FieldCreateStreamedObjectModels();
 
     if (g_FieldMode != FIELD_MODE_STEP) {
         ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
@@ -1507,7 +1507,7 @@ extern u_short D_800AEB6A[];
 extern u_short D_800AEB6C[];
 extern u_short D_800AEB6E[];
 
-void FieldSetSpriteUVs(int nQuad, int x, int y) {
+void FieldSetSpriteUVs(int nQuad, int uOffset, int vOffset) {
     u_long unk[6];
     POLY_FT4* pPoly;
     int nRect;
@@ -1526,8 +1526,8 @@ void FieldSetSpriteUVs(int nQuad, int x, int y) {
     nX = g_FieldSpriteSheetRects[nRect];
     pPoly = &g_FieldSpritePolys[g_FieldCurRenderContextIndex][nQuad];
     nH = D_800AEB6E[nRect];
-    nY += y;
-    u0 = nX + x;
+    nY += vOffset;
+    u0 = nX + uOffset;
     u1 = u0 + nW;
     v1 = nY + nH - 1;
     v0 = nY - 1;
@@ -1713,7 +1713,7 @@ void func_800A8BA4(void) {
 }
 #endif
 
-extern ParticleShape D_800AF27C[];
+extern ParticleShape g_FieldParticleShapes[];
 
 void FieldInitializeParticlePrimitive(ParticlePrimitive* pParticle, int nShape, int nTextureMode) {
     POLY_FT4* pPoly;
@@ -1728,10 +1728,10 @@ void FieldInitializeParticlePrimitive(ParticlePrimitive* pParticle, int nShape, 
     pPolyNext = &pParticle->poly[1];
     SetPolyFT4(pPoly);
 
-    halfWidth = D_800AF27C[nShape].halfWidth;
-    halfHeight = D_800AF27C[nShape].halfHeight;
-    centerX = D_800AF27C[nShape].centerX;
-    centerY = D_800AF27C[nShape].centerY;
+    halfWidth = g_FieldParticleShapes[nShape].halfWidth;
+    halfHeight = g_FieldParticleShapes[nShape].halfHeight;
+    centerX = g_FieldParticleShapes[nShape].centerX;
+    centerY = g_FieldParticleShapes[nShape].centerY;
 
     pParticle->vertices[0].vz = 0;
     pParticle->vertices[1].vz = 0;
@@ -1751,10 +1751,10 @@ void FieldInitializeParticlePrimitive(ParticlePrimitive* pParticle, int nShape, 
     pParticle->vertices[3].vy = (halfHeight << 4) + (centerY << 4);
 
     FieldClampPolyFT4UVs(pPoly,
-        D_800AF27C[nShape].u0, D_800AF27C[nShape].v0 + 0x40,
-        D_800AF27C[nShape].u1 - 1, D_800AF27C[nShape].v1 + 0x40,
-        D_800AF27C[nShape].u2, D_800AF27C[nShape].v2 + 0x3F,
-        D_800AF27C[nShape].u3 - 1, D_800AF27C[nShape].v3 + 0x3F);
+        g_FieldParticleShapes[nShape].u0, g_FieldParticleShapes[nShape].v0 + 0x40,
+        g_FieldParticleShapes[nShape].u1 - 1, g_FieldParticleShapes[nShape].v1 + 0x40,
+        g_FieldParticleShapes[nShape].u2, g_FieldParticleShapes[nShape].v2 + 0x3F,
+        g_FieldParticleShapes[nShape].u3 - 1, g_FieldParticleShapes[nShape].v3 + 0x3F);
 
     SetSemiTrans(pPoly, 0x1);
     pPoly->tpage = GetTPage(0x0, nTextureMode, 0x3C0, 0x140);

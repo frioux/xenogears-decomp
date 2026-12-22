@@ -11,7 +11,7 @@
 #include "psyq/libcd.h"
 #include "field/world.h"
 #include "field/state.h"
-#include "field/screen_effect.h"
+#include "field/panorama.h"
 
 extern s32 g_FieldScriptVMScriptEndFlag;
 extern s32 g_FieldCurActorIndex; // Current actor index
@@ -269,7 +269,7 @@ int FieldScriptVMRun(int maxInstructionCount) {
         }
 
         // Various exit checks
-        if ((g_FieldEntryRoutineFinished != 0 && (g_FieldMapChangeRequestGate == 0 ||  g_FieldEntryStateGate == 0 ||  g_FieldMapTransitionGate == 0))) {
+        if ((g_FieldEntryRoutineFinished != 0 && (g_FieldScriptBattleGate == 0 ||  g_FieldEntryStateGate == 0 ||  g_FieldMapTransitionGate == 0))) {
             return;
         }
 
@@ -314,7 +314,7 @@ void FieldScriptRunActorRoutines(void) {
             continue;
         }
 
-        if (g_FieldEntryRoutineFinished != 0 && (g_FieldMapChangeRequestGate == 0 || g_FieldEntryStateGate == 0 || g_FieldMapTransitionGate == 0)) {
+        if (g_FieldEntryRoutineFinished != 0 && (g_FieldScriptBattleGate == 0 || g_FieldEntryStateGate == 0 || g_FieldMapTransitionGate == 0)) {
             return;
         }
 
@@ -404,24 +404,24 @@ void FieldScriptRunFirstActorRoutine(int scriptRoutineIndex) {
 
 
 extern s32 g_FieldScriptRoutineRunning;
-extern void func_800ACE24();
+extern void FieldPartyApplyGearRideChanges();
 void FieldScriptRunFirstActorRoutine3(void) {
     g_FieldScriptRoutineRunning = 1;
     FieldScriptRunFirstActorRoutine(3);
-    func_800ACE24();
+    FieldPartyApplyGearRideChanges();
     g_FieldScriptRoutineRunning = 0;
 }
 
 extern s32 g_GamePartySkinsInitialized;
 extern s32 g_FieldActiveActorCount;
-extern void func_800AD898(void);
+extern void FieldPartyRestoreGearFlags(void);
 extern void LibGearSetModelAnimation(u16 modelIndex, u16 bits, s32 arg2);
 
 #define FIELD_SCREEN_SHAKE_MODE_MASK 0x7F
 
 // Restore the models' animations on return to the field, then apply the screen
 // shake to the actors the scripts are not moving
-void func_800A24C4(void) {
+void FieldRestoreActorsOnReturn(void) {
     int i;
     ActorData* pActorData;
     VECTOR unused; // the original frame has 16 bytes nothing touches
@@ -431,7 +431,7 @@ void func_800A24C4(void) {
     }
 
     FieldScriptRunFirstActorRoutine(2);
-    func_800AD898();
+    FieldPartyRestoreGearFlags();
 
     for (i = 0; i < g_FieldActorModelSlotCount; i++) {
         LibGearSetModelAnimation(i, 0, g_FieldModelAnimationIds[i]);
@@ -493,7 +493,7 @@ void FieldLoadActorAnimationFiles(void) {
             }
         }
         
-        func_800A3C8C();
+        FieldRestoreActorAnimStates();
         
         if (g_FieldEffects.distortion.isActive) {
             FieldDistortionInitialize(1);
@@ -510,7 +510,7 @@ void FieldLoadActorAnimationFiles(void) {
 }
 
 extern void FieldRestoreStateFromSaveBlock(void);
-extern void func_80076AC0(int actorIndex, int spriteId, void* pAnimFile, int modelKind, int clutIndex, int spriteVariant,
+extern void FieldCreateActorSprite(int actorIndex, int spriteId, void* pAnimFile, int modelKind, int clutIndex, int spriteVariant,
                           int skipAnimTick);
 extern void SpriteAllocClutRect(SpriteData* pSpriteData, s32 count, u_int allocFlags);
 extern void* g_PartyDataBuffers[];
@@ -524,7 +524,7 @@ extern s32 g_FieldScriptSpritesBuilt;
 
 // Builds every actor's sprite from the source its script data selected, swaps the party's
 // riders onto their gear's sprites, then (on a fresh entry) runs each actor's script VM.
-void func_800A28D4(void) {
+void FieldCreateActorSprites(void) {
     ActorData* pActor;
     FieldSpriteDataBlob* pSpriteDataBlob;
     void* pSwap;
@@ -538,16 +538,16 @@ void func_800A28D4(void) {
         for (i = 0; i < g_FieldActiveActorCount; i++) {
             pActor = g_FieldActors[i].pActorData;
             if (!(pActor->spriteSource & 0x80)) {
-                func_80076AC0(i, pActor->spriteId, g_PartyDataBuffers[pActor->spriteSource],
+                FieldCreateActorSprite(i, pActor->spriteId, g_PartyDataBuffers[pActor->spriteSource],
                               ACTOR_BITS(pActor)->modelKind, ACTOR_BITS(pActor)->clutIndex,
                               g_FieldActors[i].pActorData->spriteSource,
-                              ACTOR_BITS(g_FieldActors[i].pActorData)->unk134_4);
+                              ACTOR_BITS(g_FieldActors[i].pActorData)->skipAnimTick);
             } else {
-                func_80076AC0(i, pActor->spriteId,
+                FieldCreateActorSprite(i, pActor->spriteId,
                               (void*)(((FieldSpriteDataBlob*)g_FieldSpriteData)->offsets[pActor->spriteSource & 0x7F] + (s32)g_FieldSpriteData),
                               ACTOR_BITS(pActor)->modelKind, ACTOR_BITS(pActor)->clutIndex,
                               g_FieldActors[i].pActorData->spriteSource,
-                              ACTOR_BITS(g_FieldActors[i].pActorData)->unk134_4);
+                              ACTOR_BITS(g_FieldActors[i].pActorData)->skipAnimTick);
 
             switch (g_FieldActors[i].pActorData->flags12C_0x10) {
             case 1:
@@ -619,7 +619,7 @@ void func_800A28D4(void) {
             // The script chose no sprite of its own, so the actor takes the blob's first one.
             if (g_FieldScriptSpritesBuilt == 0) {
                 pSpriteDataBlob = g_FieldSpriteData;
-                func_80076AC0(i, 0, (void*)(pSpriteDataBlob->offsets[0] + (s32)pSpriteDataBlob), 0, 0, 0x80, 0);
+                FieldCreateActorSprite(i, 0, (void*)(pSpriteDataBlob->offsets[0] + (s32)pSpriteDataBlob), 0, 0, 0x80, 0);
                 g_FieldScriptVMCurActor->flags |= 0x800;
             }
         }
@@ -778,10 +778,10 @@ extern u8 g_WorldMapSaveBlock[];
 extern u8* g_WorldMapSaveCursor;
 extern s32 g_FieldActiveActorCount;
 extern s32 g_SavedGearRide[3];
-extern char D_8006FD9C[]; // "SAVESIZE=%d %x\n"
+extern char g_FieldSaveSizeFormat[]; // "SAVESIZE=%d %x\n"
 extern void SpriteSaveAnimState(SpriteData* pSpriteData, void* pState);
 
-// Pulls the field state that func_800A3F4C pushed into the save block back out, one memcpy per block,
+// Pulls the field state that FieldSaveStateToSaveBlock pushed into the save block back out, one memcpy per block,
 // then each actor's rotation/status/ActorData and the script memory.
 void FieldRestoreStateFromSaveBlock(void) {
     int i;
@@ -793,7 +793,7 @@ void FieldRestoreStateFromSaveBlock(void) {
     g_WorldMapSaveCursor = g_WorldMapSaveBlock;
     g_FieldNumActors = g_WorldMapSaveBlock[0];
     g_WorldMapSaveCursor += 4;
-    memcpy(&g_FieldScreenEffect, g_WorldMapSaveCursor, sizeof(FieldScreenEffect));
+    memcpy(&g_FieldPanorama, g_WorldMapSaveCursor, sizeof(FieldPanorama));
 
     g_WorldMapSaveCursor += 0x38;
     memcpy((u8*)&g_Scene + 0xC4, g_WorldMapSaveCursor, 0x74);
@@ -839,8 +839,8 @@ void FieldRestoreStateFromSaveBlock(void) {
     g_WorldMapSaveCursor += 0x800;
 }
 
-// Pull back the field state func_800A3F4C pushed into the world map save block.
-void func_800A3C8C(void) {
+// Pull back the field state FieldSaveStateToSaveBlock pushed into the world map save block.
+void FieldRestoreActorAnimStates(void) {
     int i;
     int nDiff;
     u8* pData;
@@ -887,9 +887,9 @@ void func_800A3C8C(void) {
 }
 
 // Push the field state the world map overwrites into the save block, one memcpy per
-// block, then the actors' animation state and the script memory. func_800A3C8C
+// block, then the actors' animation state and the script memory. FieldRestoreActorAnimStates
 // pulls it back.
-void func_800A3F4C(void) {
+void FieldSaveStateToSaveBlock(void) {
     ActorData* pActorData;
     u8* pDst;
     SVECTOR* pRot;
@@ -900,7 +900,7 @@ void func_800A3F4C(void) {
     g_WorldMapSaveCursor = g_WorldMapSaveBlock;
     g_WorldMapSaveBlock[0] = g_FieldNumActors;
     g_WorldMapSaveCursor += 4;
-    memcpy(g_WorldMapSaveCursor, &g_FieldScreenEffect, sizeof(FieldScreenEffect));
+    memcpy(g_WorldMapSaveCursor, &g_FieldPanorama, sizeof(FieldPanorama));
 
     g_WorldMapSaveCursor += 0x38;
     memcpy(g_WorldMapSaveCursor, (u8*)&g_Scene + 0xC4, 0x74);
@@ -953,7 +953,7 @@ void func_800A3F4C(void) {
     i = (s32)g_WorldMapSaveBlock;
     if (g_FieldSystemMode == 0) {
         nSaveSize -= i;
-        func_800379C8(D_8006FD9C, nSaveSize, nSaveSize);
+        func_800379C8(g_FieldSaveSizeFormat, nSaveSize, nSaveSize);
     }
 }
 

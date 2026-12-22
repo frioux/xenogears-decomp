@@ -142,7 +142,7 @@ void FieldScriptVMHandlerContinueMovementUnbounded(void) {
     }
 }
 
-int FieldScriptVMStepActorMove(int arg0) {
+int FieldScriptVMStepActorMove(int frameLimit) {
     FieldActor* pFieldActor;
     ActorData* pActorData;
     ActorData* pTargetActor;
@@ -236,7 +236,7 @@ int FieldScriptVMStepActorMove(int arg0) {
     if (pTailActor->scripts[pTailActor->curScriptIndex].flags_0 == 0
         || magnitude + radius >= distance) {
         if (state == -1) {
-            if (arg0 != 0) {
+            if (frameLimit != 0) {
                 if (!(pTailActor->scriptFlags.flags & 0x8000)) {
                     pTailActor->rotation.vy = pTailActor->rotation.vx = (u_short)pTailActor->rotation.vy | 0x8000;
                 } else {
@@ -336,7 +336,7 @@ void FieldScriptVMHandlerWalkToPosition(void) {
     }
 }
 
-void func_800984EC(void) {
+void FieldScriptVMHandlerSetScreenShakeSteps(void) {
     g_FieldState.screenShakeStepX = FieldScriptArgument1(1, SCRIPT_READ_U8_REL(7));
     g_FieldState.screenShakeStepZ = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(7));
     g_FieldState.screenShakeStepY = FieldScriptArgument3(5, SCRIPT_READ_U8_REL(7));
@@ -456,13 +456,13 @@ void FieldScriptVMHandlerMoveActorAtSpeedWithFrameCount(void) {
 extern s32 g_FieldCurActorIndex;
 extern s32 g_FieldScriptVMStopFlag;
 
-void FieldScriptVMHandlerMoveActorAtSpeed(s32 arg0) {
+void FieldScriptVMHandlerMoveActorAtSpeed(s32 hasFrameCount) {
     IVEC3 prevPosition;
     s16 rotation;
     s32 animationId;
-    s32 scriptArg2;
-    s32 scriptArg1;
-    s32 scriptArg3;
+    s32 targetZ;
+    s32 targetX;
+    s32 targetY;
     s32 speed;
     SpriteData* pSprite;
     FieldActor* pFieldActor;
@@ -483,24 +483,24 @@ void FieldScriptVMHandlerMoveActorAtSpeed(s32 arg0) {
     animationId = 1;
     g_FieldScriptVMCurActor->scriptFlags.fields.scriptFlags_0xX = 1;
     if (SCRIPT_READ_U8_REL(1) == 0) {
-        scriptArg1 = CONV_FROM_GTE(FieldScriptArgument1(2, SCRIPT_READ_U8_REL(0x8)));
-        scriptArg2 = CONV_FROM_GTE(FieldScriptArgument2(4, SCRIPT_READ_U8_REL(0x8)));
-        scriptArg3 = CONV_FROM_GTE(FieldScriptArgument3(6, SCRIPT_READ_U8_REL(0x8)));
+        targetX = CONV_FROM_GTE(FieldScriptArgument1(2, SCRIPT_READ_U8_REL(0x8)));
+        targetZ = CONV_FROM_GTE(FieldScriptArgument2(4, SCRIPT_READ_U8_REL(0x8)));
+        targetY = CONV_FROM_GTE(FieldScriptArgument3(6, SCRIPT_READ_U8_REL(0x8)));
         g_FieldScriptVMCurActor->frameCounter = FieldGetVec3Magnitude(
-            CONV_TO_GTE(scriptArg1 - g_FieldScriptVMCurActor->position.vx), 
-            CONV_TO_GTE(scriptArg3 - g_FieldScriptVMCurActor->position.vy), 
-            CONV_TO_GTE(scriptArg2 - g_FieldScriptVMCurActor->position.vz)
+            CONV_TO_GTE(targetX - g_FieldScriptVMCurActor->position.vx), 
+            CONV_TO_GTE(targetY - g_FieldScriptVMCurActor->position.vy), 
+            CONV_TO_GTE(targetZ - g_FieldScriptVMCurActor->position.vz)
         ) / speed;
 
         if (CONV_FROM_GTE(g_FieldScriptVMCurActor->frameCounter) == 0) {
             g_FieldScriptVMCurActor->frameCounter++;
         }
         
-        g_FieldScriptVMCurActor->moveStep.vx = (scriptArg1 - g_FieldScriptVMCurActor->position.vx) / g_FieldScriptVMCurActor->frameCounter;
-        g_FieldScriptVMCurActor->moveStep.vy = (scriptArg3 - g_FieldScriptVMCurActor->position.vy) / g_FieldScriptVMCurActor->frameCounter;
-        g_FieldScriptVMCurActor->moveStep.vz = (scriptArg2 - g_FieldScriptVMCurActor->position.vz) / g_FieldScriptVMCurActor->frameCounter;
-        if (CONV_TO_GTE(scriptArg1) != CONV_TO_GTE(g_FieldScriptVMCurActor->position.vx) || 
-            CONV_TO_GTE(scriptArg2) != CONV_TO_GTE(g_FieldScriptVMCurActor->position.vz)
+        g_FieldScriptVMCurActor->moveStep.vx = (targetX - g_FieldScriptVMCurActor->position.vx) / g_FieldScriptVMCurActor->frameCounter;
+        g_FieldScriptVMCurActor->moveStep.vy = (targetY - g_FieldScriptVMCurActor->position.vy) / g_FieldScriptVMCurActor->frameCounter;
+        g_FieldScriptVMCurActor->moveStep.vz = (targetZ - g_FieldScriptVMCurActor->position.vz) / g_FieldScriptVMCurActor->frameCounter;
+        if (CONV_TO_GTE(targetX) != CONV_TO_GTE(g_FieldScriptVMCurActor->position.vx) || 
+            CONV_TO_GTE(targetZ) != CONV_TO_GTE(g_FieldScriptVMCurActor->position.vz)
         ) {
             rotation = -ratan2(
                 CONV_TO_GTE(g_FieldScriptVMCurActor->moveStep.vz), 
@@ -525,7 +525,7 @@ void FieldScriptVMHandlerMoveActorAtSpeed(s32 arg0) {
                 g_FieldScriptVMCurActor->moveModified.vz = g_FieldScriptVMCurActor->position.vz - prevPosition.z;
             }
             animationId = g_FieldScriptVMCurActor->defaultAnimationId;
-            if (arg0 == 0) {
+            if (hasFrameCount == 0) {
                 g_FieldScriptVMCurActor->scriptInstructionPointer += 0xB;
             } else {
                 g_FieldScriptVMCurActor->scriptInstructionPointer += 0xD;
@@ -565,25 +565,25 @@ void FieldScriptVMHandlerMoveActorAtSpeed(s32 arg0) {
 
 
 // Fills walkmeshTriIds[0..g_FieldWalkmeshTriCount-2] with the walkmesh triangle the actor stands on
-extern int func_8007B1C4(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pNormal);
+extern int FieldWalkmeshFindTriangle(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pNormal);
 extern int FieldGetVec2Angle(IVEC3* pVec);
 extern long FieldGetVec2Magnitude(long, long);
 
 // Jumps the script actor to a target over a number of frames: the first byte's
 // low two bits pick how the duration is given, and case 3 steps the jump
-void func_80099214(void) {
+void FieldScriptVMHandlerJumpActor(void) {
     VECTOR normals[4];
     SVECTOR points[4];
     VECTOR normal;
     VECTOR point;
     SpriteData* pSprite;
-    s32 speed;
+    s32 doubleNegativeHeight;
     s32 frameCount;
-    s32 arg1;
-    s32 arg2;
-    s32 arg3;
+    s32 targetX;
+    s32 targetZ;
+    s32 targetY;
     s32 walkmesh;
-    s32 value;
+    s32 negativeHeight;
     s32 angle;
     s32 stepX;
     s32 stepZ;
@@ -593,24 +593,24 @@ void func_80099214(void) {
     switch (SCRIPT_READ_U8_REL(1) & 3) {
     case 0:
         frameCount = FieldScriptArgument4(8, SCRIPT_READ_U8_REL(0xA));
-walk:
+launch:
         if (frameCount == 0) {
             frameCount = 1;
         }
-        arg1 = FieldScriptArgument1(2, SCRIPT_READ_U8_REL(0xA));
-        arg2 = FieldScriptArgument2(4, SCRIPT_READ_U8_REL(0xA));
+        targetX = FieldScriptArgument1(2, SCRIPT_READ_U8_REL(0xA));
+        targetZ = FieldScriptArgument2(4, SCRIPT_READ_U8_REL(0xA));
         if ((SCRIPT_READ_U8_REL(1) & 0x80) == 0) {
-            arg3 = FieldScriptArgument3(6, SCRIPT_READ_U8_REL(0xA));
+            targetY = FieldScriptArgument3(6, SCRIPT_READ_U8_REL(0xA));
         } else {
             walkmesh = FieldScriptArgument3(6, SCRIPT_READ_U8_REL(0xA));
-            func_8007B1C4(arg1, arg2, walkmesh, &points[walkmesh], &normals[walkmesh]);
-            arg3 = points[walkmesh].vy;
+            FieldWalkmeshFindTriangle(targetX, targetZ, walkmesh, &points[walkmesh], &normals[walkmesh]);
+            targetY = points[walkmesh].vy;
             g_FieldScriptVMCurActor->walkmeshId = walkmesh;
         }
         pSprite->step.y = -((s32)pSprite->gravity * frameCount / 2);
-        pSprite->step.y += ((arg3 << 16) - g_FieldScriptVMCurActor->position.vy) / frameCount;
-        stepX = ((arg1 << 16) - g_FieldScriptVMCurActor->position.vx) / (frameCount + 1);
-        stepZ = ((arg2 << 16) - g_FieldScriptVMCurActor->position.vz) / (frameCount + 1);
+        pSprite->step.y += ((targetY << 16) - g_FieldScriptVMCurActor->position.vy) / frameCount;
+        stepX = ((targetX << 16) - g_FieldScriptVMCurActor->position.vx) / (frameCount + 1);
+        stepZ = ((targetZ << 16) - g_FieldScriptVMCurActor->position.vz) / (frameCount + 1);
         g_FieldScriptVMCurActor->moveStep.vy = 0;
         g_FieldScriptVMCurActor->moveFrameTotal = frameCount;
         g_FieldScriptVMCurActor->frameCounter = 0;
@@ -619,31 +619,31 @@ walk:
         g_FieldScriptVMCurActor->moveStep.vz = stepZ;
         break;
     case 1:
-        arg1 = FieldScriptArgument1(2, SCRIPT_READ_U8_REL(0xA));
-        arg2 = FieldScriptArgument2(4, SCRIPT_READ_U8_REL(0xA));
-        arg1 = (arg1 << 16) - g_FieldScriptVMCurActor->position.vx;
-        arg2 = (arg2 << 16) - g_FieldScriptVMCurActor->position.vz;
+        targetX = FieldScriptArgument1(2, SCRIPT_READ_U8_REL(0xA));
+        targetZ = FieldScriptArgument2(4, SCRIPT_READ_U8_REL(0xA));
+        targetX = (targetX << 16) - g_FieldScriptVMCurActor->position.vx;
+        targetZ = (targetZ << 16) - g_FieldScriptVMCurActor->position.vz;
         frameCount = FieldScriptArgument4(8, SCRIPT_READ_U8_REL(0xA));
-        frameCount = FieldGetVec2Magnitude(arg1 >> 16, arg2 >> 16) / frameCount;
-        goto walk;
+        frameCount = FieldGetVec2Magnitude(targetX >> 16, targetZ >> 16) / frameCount;
+        goto launch;
     case 2:
         FieldScriptArgument1(2, SCRIPT_READ_U8_REL(0xA));
         FieldScriptArgument2(4, SCRIPT_READ_U8_REL(0xA));
-        arg3 = FieldScriptArgument3(6, SCRIPT_READ_U8_REL(0xA));
-        value = -FieldScriptArgument4(8, SCRIPT_READ_U8_REL(0xA));
-        speed = value * 2;
-        arg3 = (arg3 << 16) - g_FieldScriptVMCurActor->position.vy;
-        pSprite->step.y = -CONV_FROM_GTE(SquareRoot0(((s16*)&pSprite->gravity)[1] * speed));
-        SquareRoot0(value);
-        frameCount = SquareRoot0((angle = value - (arg3 >> 16)) >= 0 ? angle : -angle);
+        targetY = FieldScriptArgument3(6, SCRIPT_READ_U8_REL(0xA));
+        negativeHeight = -FieldScriptArgument4(8, SCRIPT_READ_U8_REL(0xA));
+        doubleNegativeHeight = negativeHeight * 2;
+        targetY = (targetY << 16) - g_FieldScriptVMCurActor->position.vy;
+        pSprite->step.y = -CONV_FROM_GTE(SquareRoot0(((s16*)&pSprite->gravity)[1] * doubleNegativeHeight));
+        SquareRoot0(negativeHeight);
+        frameCount = SquareRoot0((angle = negativeHeight - (targetY >> 16)) >= 0 ? angle : -angle);
         if (frameCount < 0) {
             frameCount = -frameCount;
         }
-        goto walk;
+        goto launch;
     case 3:
         if (SCRIPT_READ_U8_REL(1) == 0xF) {
             for (walkmesh = 0; walkmesh < g_FieldWalkmeshTriCount - 1; walkmesh++) {
-                g_FieldScriptVMCurActor->walkmeshTriIds[walkmesh] = func_8007B1C4(
+                g_FieldScriptVMCurActor->walkmeshTriIds[walkmesh] = FieldWalkmeshFindTriangle(
                     ((s16*)&g_FieldScriptVMCurActor->position)[1],
                     ((s16*)&g_FieldScriptVMCurActor->position)[5],
                     walkmesh, &points[walkmesh], &normals[walkmesh]);
@@ -667,20 +667,20 @@ walk:
             }
         } else {
             g_FieldScriptVMCurActor->scriptInstructionPointer -= 0xB;
-            arg1 = FieldScriptArgument1(2, SCRIPT_READ_U8_REL(0xA));
-            arg2 = FieldScriptArgument2(4, SCRIPT_READ_U8_REL(0xA));
+            targetX = FieldScriptArgument1(2, SCRIPT_READ_U8_REL(0xA));
+            targetZ = FieldScriptArgument2(4, SCRIPT_READ_U8_REL(0xA));
             if ((SCRIPT_READ_U8_REL(1) & 0x80) != 0) {
                 walkmesh = FieldScriptArgument3(6, SCRIPT_READ_U8_REL(0xA));
                 g_FieldScriptVMCurActor->walkmeshTriIds[walkmesh] =
-                    func_8007B1C4(arg1, arg2, walkmesh, &points[walkmesh], &normals[walkmesh]);
-                arg3 = points[walkmesh].vy;
+                    FieldWalkmeshFindTriangle(targetX, targetZ, walkmesh, &points[walkmesh], &normals[walkmesh]);
+                targetY = points[walkmesh].vy;
             } else {
-                arg3 = FieldScriptArgument3(6, SCRIPT_READ_U8_REL(0xA));
+                targetY = FieldScriptArgument3(6, SCRIPT_READ_U8_REL(0xA));
             }
             pSprite->step.y = 0;
-            g_FieldScriptVMCurActor->position.vx = arg1 << 16;
-            g_FieldScriptVMCurActor->position.vy = arg3 << 16;
-            g_FieldScriptVMCurActor->position.vz = arg2 << 16;
+            g_FieldScriptVMCurActor->position.vx = targetX << 16;
+            g_FieldScriptVMCurActor->position.vy = targetY << 16;
+            g_FieldScriptVMCurActor->position.vz = targetZ << 16;
             g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x10000;
             g_FieldScriptVMCurActor->flags &= ~0x200000;
             g_FieldScriptVMCurActor->scriptInstructionPointer += 0xD;

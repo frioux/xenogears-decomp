@@ -11,7 +11,7 @@
 
 extern s32 g_FieldEntryRoutineFinished; // Is current actor a 2D actor (0) maybe?
 extern s32 g_FieldCurActorIndex;
-extern s32 g_FieldSpriteUpdateIndex[MAX_PARTY_MEMBERS];
+extern s32 g_FieldPartyTrailIndices[MAX_PARTY_MEMBERS];
 extern u16 g_FieldCameraRelativeAngleLUT[];
 extern u16 g_FieldFacingAngleLUT[];
 extern s16 g_FieldCameraDirectionDelta[];
@@ -548,7 +548,7 @@ void FieldSceneStartScreenZInterpolation(s32 start, s32 duration) {
 long FieldGetVec1Magnitude(long);
 long FieldGetVec2Magnitude(long, long);
 int FieldGetVec2Angle(IVEC3*);
-void func_8009E574(int, int);
+void FieldScriptPlaceActorOnWalkmesh(int, int);
 extern s32 g_FieldCurActorIndex;
 
 int FieldWalkPartyActorToPoint(int actorSlotId, int x, int z, int direction) {
@@ -619,7 +619,7 @@ arrived:
         prevActorIndex = g_FieldCurActorIndex;
         g_FieldScriptVMCurActor = pActor;
         g_FieldCurActorIndex = g_FieldPartyActorSlots[actorSlotId];
-        func_8009E574(x, z);
+        FieldScriptPlaceActorOnWalkmesh(x, z);
         g_FieldScriptVMCurActor = pCurActor;
         g_FieldCurActorIndex = prevActorIndex;
         goto arrived;
@@ -627,7 +627,7 @@ arrived:
     return -1;
 }
 
-void FieldScriptVMSetFlag21CF(void) {
+void FieldScriptVMForcePlayerWalk(void) {
     g_FieldPlayerWalkForced = 1;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
@@ -637,13 +637,13 @@ void FieldScriptVMResetPartyMovement(void) {
 
     g_FieldPlayerWalkForced = 0;
     g_FieldPartyMoveInProgress = 0;
-    g_FieldSpriteUpdateIndex[2] = 0;
-    g_FieldSpriteUpdateIndex[1] = 0;
-    g_FieldSpriteUpdateIndex[0] = 0;
+    g_FieldPartyTrailIndices[2] = 0;
+    g_FieldPartyTrailIndices[1] = 0;
+    g_FieldPartyTrailIndices[0] = 0;
     g_FieldPartyMoveStepRan = 0;
 
     for (i = 0; i < 32; i++) {
-        func_80081C54(g_PlayerActorIndex);
+        FieldRecordLeaderTrail(g_PlayerActorIndex);
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
@@ -679,13 +679,13 @@ void FieldScriptVMMovePartyToLeader(void) {
 void FieldScriptVMResetActorHistory(void) {
     int i;
 
-    g_FieldSpriteUpdateIndex[2] = 0;
-    g_FieldSpriteUpdateIndex[1] = 0;
-    g_FieldSpriteUpdateIndex[0] = 0;
+    g_FieldPartyTrailIndices[2] = 0;
+    g_FieldPartyTrailIndices[1] = 0;
+    g_FieldPartyTrailIndices[0] = 0;
     g_FieldPartyMoveStepRan = 0;
 
     for (i = 0; i < 32; i++) {
-        func_80081C54(g_PlayerActorIndex);
+        FieldRecordLeaderTrail(g_PlayerActorIndex);
     }
 }
 
@@ -749,10 +749,10 @@ void FieldScriptWriteSceneScreenZ(void) {
 }
 
 void FieldScriptSetSceneScreenZInterpolation(void) {
-    int arg1 = FieldScriptVMGetArgument(1);
-    int arg3 = FieldScriptVMGetArgument(3);
+    int screenZ = FieldScriptVMGetArgument(1);
+    int duration = FieldScriptVMGetArgument(3);
 
-    FieldSceneStartScreenZInterpolation(arg1, arg3);
+    FieldSceneStartScreenZInterpolation(screenZ, duration);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }
 

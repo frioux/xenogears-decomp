@@ -322,7 +322,7 @@ extern s16 g_FieldSpriteSlotRects[];
 #define SPRITE_SLOT_SHEET_PITCH 80
 
 // Load the sprite slot sheet and copy each slot without its flag set into VRAM.
-void func_800AB808(void) {
+void FieldLoadAreaMapPieces(void) {
     TIM_IMAGE tim;
     u_long* pFile;
     u_long* pImage;
@@ -379,10 +379,10 @@ extern s32 g_FieldMapSpriteTable[];
 
 extern s32 g_GameSceneMapNum;
 extern u16 g_FieldButtonsPressedOnce;
-extern void func_800AB808();
+extern void FieldLoadAreaMapPieces();
 
 // Show the current map's full-screen picture until the button is pressed.
-void func_800ABA98(void) {
+void FieldShowAreaMap(void) {
     RECT rect;
     void* pImage;
     void* pFile;
@@ -424,7 +424,7 @@ void func_800ABA98(void) {
         HeapFree(pFile);
 
         if (MAP_SPRITE(index, HAS_EXTRA_STEP) == 1) {
-            func_800AB808();
+            FieldLoadAreaMapPieces();
         }
         FieldInitScreenOverlayPrims();
 
@@ -637,7 +637,7 @@ extern FieldTextRowPrims* g_FieldTextRenderPrimBlocks;
 // and fill the 16 rows of primitives
 // Build the text crawl's primitives: the two gradient quads, fading the top and
 // bottom of the screen to black, and one row of sprites and draw modes per line.
-void func_800AC3AC(void) {
+void FieldInitTextCrawlPrims(void) {
     FieldTextRowPrims* pRow;
     SPRT* pSprite;
     s32 i;
@@ -715,7 +715,7 @@ void func_800AC3AC(void) {
 // Queue this frame's text crawl: the two gradient quads, then every row's sprites
 // and draw modes, carrying each row's y over from the other buffer one line higher.
 // The top and bottom quads are one [2][2] array: [0] is the top pair.
-void func_800AC99C(void) {
+void FieldDrawTextCrawl(void) {
     int buffer;
     int i;
     int j;
@@ -766,14 +766,14 @@ void FieldLoadFontTIMAndClearRect(void) {
 }
 
 extern void FieldLoadTextRenderFiles();
-extern void func_800AC3AC();
+extern void FieldInitTextCrawlPrims();
 
 void FieldInitTextRender(void) {
     RECT rect; // unused, but the original frame has this 8-byte slot
 
     if (g_FieldTextRenderEnabled) {
         FieldLoadTextRenderFiles();
-        func_800AC3AC();
+        FieldInitTextCrawlPrims();
         g_FieldTextRenderFrameCounter = 0;
         g_FieldTextRenderRow = 0xF;
         g_FieldTextRenderCursor = g_FieldTextRenderData;
