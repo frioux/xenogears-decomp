@@ -1334,17 +1334,6 @@ extern s32 MovieUpdatePadCursor(s32 arg0, s32 arg1, s32* pOut);
 
 // The movie overlay's entry point: plays the movie the main executable asked
 // for, or runs the movie debug menu.
-// 99.17% under gcc 2.6.0 -G0, retail's exact 4032 bytes (1008 insns), same instructions.
-// Residual: one scheduling slot. In the initialisation block retail loads the constant
-// 1 (li v1,1) after the SetDefDrawEnv arguments (li a3,0x140) and before the
-// D_80077450 store; ours loads it just after li s0,0xF0, before lui s1.
-// Tried: literal 1s / chained assignment (99.08), the assignment moved between the
-// stores (99.17), a user pointer for the draw buffers (99.13), do-while barriers,
-// permuter 8 min (no gain). Holding the 1 in frame is what gives 99.17.
-// Needs movie/main/misc1 on -G0 for its string literals.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/movie/nonmatchings/main/misc1", func_800737EC);
-#else
 void func_800737EC(void) {
     char name[8] = "trouble";
     MovieDrawBuffer* pNext;
@@ -1370,16 +1359,15 @@ void func_800737EC(void) {
     ArchiveCdDataSync(0);
     func_801D3538(0x140, 0x100, 0x80, 0x10, 0x20, 0x800, 3);
     D_80077450 = ArchiveGetDebugTable();
-    D_800773A0 = -1;
-    g_MovieTotalFrames = 0xC80;
     g_MovieHeapDebugEnabled = 0;
     g_MoviePadToggleFlag = 0;
-    frame = 1;
-    g_MovieStreamRgb24 = frame;
-    g_MovieStreamArchiveSection = frame;
+    g_MovieStreamRgb24 = 1;
+    D_800773A0 = -1;
+    g_MovieStreamArchiveSection = 1;
     g_MovieStreamFileIndex = 0;
-    D_800773A4 = frame;
-    D_80077398 = frame;
+    D_800773A4 = 1;
+    g_MovieTotalFrames = 0xC80;
+    D_80077398 = 1;
     D_80077444 = 2;
     D_8007743C = 0;
     D_800773A8 = 0;
@@ -1693,7 +1681,6 @@ void func_800737EC(void) {
         GameCheckAndHandleSoftReset();
     }
 }
-#endif
 
 extern int ControllerGetButtonState(int controllerIndex);
 extern s32 g_MovieCursorIndex;
