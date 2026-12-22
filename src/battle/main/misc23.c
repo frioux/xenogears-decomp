@@ -750,183 +750,17 @@ void BattleUploadAndFreeImageResources(void) {
     HeapFree(g_BattleColorTintBase);
     HeapFree(g_BattleColorTintWork);
 }
-// Parked, re-measured this round: 567 of retail's 569 instructions, 2268 bytes against
-// 2276, frame 0x140 against retail's 0x130; objdiff 72.07%, which is an alignment artifact
-// on a body this size - judge by instruction count, byte count and frame size.
-// THE BODY IS lib_gear/main/main func_801E1A14's (twin_for 1.000: same 569 instructions,
-// that unit has the same park).
-// NEW THIS ROUND and kept, because it is the closer of the two: numSections declared s16
-// instead of s32 (565 to 567 instructions, 2260 to 2268 bytes, frame 0x138 to 0x140,
-// objdiff 71.13 to 72.07). The retail evidence for s16 is the tail, where numSections is
-// read twice out of its home slot: lhu 0x18(sp) then sh for pEntry->numSections, and
-// lw 0x18(sp) then sll/sra 16 for the blez count test - an HImode value in a word slot.
-// That home slot is there with either declaration (0x20 here, 0x18 in retail), so the s16
-// change does not move WHICH value is spilled, it only lowers the instruction count.
-// REMAINING residual is allocation. Retail keeps pCur/pData/pIndex/&pPoints[i]/scale/
-// rowBase/pSegments/pPointData in s0-s7+fp across the trail loop and spills only
-// numSections; ours spills rowBase as well (home 0x18, nine lw per j iteration plus the
-// two extra lw in the vx preheader) and keeps one more value live across SetPolyGT3 (11
-// sw/lw pairs around each of the four calls against retail's 8). Both sides save the same
-// ten registers (ra,fp,s0-s7), and the two accumulators in this body are exactly the
-// nRow-in-memory-plus-a-walker shape retail compiles, so this is not a missing local.
-// Dead ends already measured on this body, do not redo: s32 numSections (565/2260, frame
-// 0x138); s16 parameter widths for texX/texY/texZ (s32 with the (s16) narrowing inline is
-// required; the s16 version is 543 insns and a 0x138 frame); s16 locals texX16/texY16/
-// texZ16 assigned once before the vx/vy loop; the ternary min for nSegs; hoisted nV0/nV1
-// texture-row locals (collapses six mults per j to two); nRow = uRow + j instead of a
-// separate accumulator; reading pEntry->pVectors[i] per j; rowStep = vSpan / (s16)nSegs.
-// ROUND 638 (redo): un-parked and re-measured, so the numbers above are current - 72.07% /
-// 2268 bytes / 567 insns / frame 0x140 against retail's 2276 / 569 / 0x130. Two facts this
-// round that the note above lacked, both read off the two instruction streams:
-// (1) THE MISSING CALLEE-SAVED REGISTERS ARE DECIDED AT THE TOP OF THE FUNCTION, and they are
-//     texX/texY/texZ, not rowBase. Retail loads all three out of their incoming slots at ENTRY
-//     (0x70BC/0x70C0/0x70C4, before the jal HeapChangeCurrentUser) so its vector-loop narrowing
-//     at 0x7188 is sll/sra of live $s0/$s2/$s3 held across both calls. Ours hoists texZ only
-//     ($16, `lw $16,344(sp)` in the entry block) and reloads texX/texY from the incoming slots in
-//     the preheader, and it is on the other side of that trade that rowBase loses $s6 and homes at
-//     0x18(sp): `lw $15,24(sp)` inside every point-loop iteration where retail has `addu v0,v0,s6`.
-//     So the rowBase spill is the same trade, not an independent leak: the note's 'one more value
-//     live' is texX+texY, spent to keep rowBase out of $s6.
-// (2) THE LIVE COUNT ACROSS SetPolyGT3 IS 17 IN RETAIL AND 19 IN OURS. Retail keeps 9 saved
-//     registers live there (j, $s1 poly, k, texY+rowStep*j in $s3, k*0x28, &unk4, nRow, pSeg,
-//     texX+uStart in $fp) and spills 8 (rowStep*j, texY, nSegs, i, pCount, texX, uEnd, clut); ours
-//     keeps 8 ($16-$23) and spills 11 ($3,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14). The extra spilled
-//     pseudos are precomputed texture coordinates and nRow+1: retail recomputes nRow+1 with a
-//     fresh `addiu v1,s6,1` in EACH of the two segment bodies (0x7618 and 0x76E4) where ours keeps
-//     it in a spilled register across both k loops (`sh $3,2($19)` twice, $3 saved at both calls),
-//     and it forms texX+uEnd inside the k loop from the reloaded texX (addu v1,t2,t3) where ours
-//     keeps it live. That is the count the earlier note could only describe qualitatively.
-// Not attempted this round: a narrowing-at-the-top spelling (s16 locals assigned before
-// HeapChangeCurrentUser) would move the sll/sra out of retail's preheader, so it cannot be retail's
-// source even if it relieves the pressure; the leak is that no spelling measured so far makes gcc
-// hoist the texX/texY LOADS past the two calls at all.
-// ROUND 660 (redo): un-parked and re-measured under the unit preset - 72.07% / 2268 bytes / 567 insns /
-// frame 0x140 against retail 2276 / 569 / 0x130, so the body below is the best measured one. Three axes
-// closed this round, one compile each:
-//   s32 numSections (retail homes it with a word copy, lw 0x14C / sw 0x18): 565 / 2260 / 71.13, WORSE,
-//     and byte-identical to the lib_gear/main/main func_801E1A14 park - that twin IS the s32 spelling of
-//     this body, so the two parks are one attempt, not two. s16 numSections (567) is the closer of them.
-//   u16 nRaw (retail lhu 0x7254, and the only route to the andi 0xFFFF at 0x72B4): NEUTRAL, 567 / 2268 /
-//     72.07 unchanged - confirms the lib_gear note that the mask is not reachable through the local type.
-//   do { } while (0); between HeapChangeCurrentUser and the first HeapAlloc (block-boundary lever):
-//     NEUTRAL, no instruction moved.
-// The residual is one allocator decision, not a statement shape: ours keeps pCur, scale and texZ in
-// callee-saved registers and homes rowBase (0x18) and numSections (0x20); retail keeps pCur, scale, texX,
-// texY, texZ and rowBase in s1/s5/s0/s2/s3/s6 and homes only pEntry (0x10) and numSections (0x18).
-// Retail loads texX/texY/texZ in the ENTRY block (0x70BC-0x70C4) but narrows them in the loop preheader
-// (0x7188), so those loads are not a loop.c hoist and no spelling tried so far reaches them.
-// ROUND 680 (redo): the body below is still the best-measured (72.07% / 2268 / 567 / frame 0x140), but
-// the round found the frame and the stack map retail uses, which every earlier round missed. Three
-// variants, one compile each, all from the parked body:
-// 1. PARKED BODY: 72.07 / 2268 / 567 / frame 0x140.
-// 2. numSections as s32 plus an s16 truncation local (`nSections = numSections;` used by the
-//    `if (nSections > 0)` and the HeapAlloc size): 72.02 / 2268 / 567 / frame 0x138. The EVIDENCE for
-//    s32 is retail's tail, all three uses truncating a WORD home to 16 bits: `lhu 0x18(sp); sh 0xA`
-//    for the field store, `lw 0x18(sp); sll16; sra16; blez` for the test, and `sll $a0,$v0,4` reusing
-//    that truncated value as the allocation size. That is why s16-in-the-signature reads 2 insns long
-//    on the tail: gcc CSEs `numSections > 0` with the just-stored field and drops the truncation.
-// 3. (2) + the point loop naming the vector with `pVector = &pEntry->pVectors[i];` per i instead of
-//    the live `pVectors` local: 71.45 / 2268 / 567 / FRAME 0x130 AND RETAIL'S PARAM LAYOUT. The
-//    evidence is retail's i loop, which loads `lw $a3,0x14(pEntry)` once per i (0x731C) and walks it
-//    with two pointers at +0/+4 under the j loop, so pVectors is NOT live past the vx loop; our
-//    `pVectors` local is the extra callee-saved pseudo that costs the frame slot and the rowBase
-//    spill. With (2)+(3) the frame is retail's 0x130 and every stack slot lands where retail's does
-//    except that numSections takes a register instead of retail's 0x18 word home, shifting the 12
-//    param homes to 0x18..0x70. The score is 0.6 lower only because the remaining ~820 differing
-//    lines are REGISTER RENAMES: retail's entry block is `lw s0,0x140 / lw s2,0x144 / lw s3,0x148`
-//    (texX/texY/texZ into saved regs) + `move s6,a2` rowBase + `move s5,a3` scale, while ours assigns
-//    s0=texZ, s1=pData, s2=pCur, s3=pPoints, s4=scale, s5=rowBase, s6=pPointData, fp=pCount. Same ten
-//    saved registers, different assignment; (2)+(3) is the better base to continue from even though
-//    its fuzzy number is 0.6 lower (objdiff's percentage is not monotone in the delta - judge by the
-//    stack map). Both variants are 2 instructions short of retail's 569, in the tail.
-// Also measured and WORSE: `pEntry->pVectors[i].vx` written inline in the j loop with no per-i local
-// (62.47 / 2284 / 571) - loop.c does not hoist the field read, so it becomes three loads per j.
-// ROUND 703 (redo, this tree). The parked body below is NEW and is the best base measured, even though
-// objdiff reads LOWER than the old 72.07 park: judge by frame, byte count and differing-line count.
-// Two changes against the old body (which was 567 insns / 2268 bytes / FRAME 0x140 / vars 256):
-// (1) numSections is a 32-BIT parameter (retail homes it with a WORD copy at entry, lw 0x14C(sp) then
-//     sw 0x18(sp)) and the tail tests and allocates from the FIELD, not the parameter,
-//     "if (pEntry->numSections > 0) ... HeapAlloc(pEntry->numSections * sizeof(Misc23PartEntry), 0)":
-//     that is what reproduces retail tail lw 0x18(sp) / sll 16 / sra 16 / blez / sll a0,v0,4.
-// (2) the point loop names the vector with a per-i "pVector = &pEntry->pVectors[i]" local instead of the
-//     live pVectors local, so pVectors dies at the end of the vector loop as retail pVectors must
-//     (retail reloads it once, lw a3,0x14(pEntry), in the point-loop preheader and walks a3/a3+4 per i).
-// MEASURED: 567 insns / 2268 bytes / objdiff 71.57 / 802 differing lines / FRAME 0x130 == retail and
-// vars=248 == retail (.frame $sp,304,$31 # vars= 248, regs= 10/0, args= 16). The old body was 818
-// differing lines at frame 0x140. So this body matches retail frame and stack size exactly.
-// REMAINING RESIDUAL, one allocator decision: at entry retail loads texX/texY/texZ into s0/s2/s3 and
-// keeps pCur s1, scale s5, rowBase s6; this body keeps texZ only ($16) and re-loads texX (lw 0x140) and
-// texY (lw 0x144) from their incoming slots in the vector-loop preheader, with scale s4, rowBase s5,
-// pCur s2. Retail then reuses s0/s2/s3 for nRaw/pData/pIndex, which is only possible because the three
-// tex parameters die at the end of the vector loop.
-// MEASURED THIS ROUND (the one spelling that reaches retail tex hand-out, and why it is not the source):
-// splitting the reassigned offsets out of the parameters ("s32 texU, texV; texU = (tileX - pageX) * 4;"
-// with the segment loop using texU/texV) ends the parameters live ranges at the vector loop, and the
-// compile then loads lw s0,0x140 / lw s1,0x144 / lw s3,0x148 at entry - retail assignment (s1 where
-// retail has s2 is the pCur shift). But it costs 8 frame bytes AND one instruction:
-// 566 insns / 2264 bytes / FRAME 0x138 / vars 256 / objdiff 70.64. Retail stack map has no slot for
-// those two values (every offset it touches is 0x10, 0x18, 0x20-0x78, 0x80, 0x88, 0x90, 0xA0, 0xA8,
-// 0xE0, 0xE8-0x104, and vars is 248), so retail source reassigned the two parameters in place.
-// So the residual is one sentence: gcc 2.6.0 hands this body ONE of the three tex parameters a
-// callee-saved register instead of three, and the two missing instructions live in that prologue (plus
-// the tail sll16/sra16 pair), not in the loops - the five HeapAllocs and sizes, the four failure tails,
-// both div expansions, the sltu nSegs pick, both k-loop store orders and the eight section clears all
-// agree instruction for instruction.
-// ROUND 723 (redo): re-measured the parked body un-parked under the unit preset - 71.57 / 2268 bytes /
-// 567 of retail's 569 insns / frame 0x130 / 802 differing lines, unchanged from round 703, so it is
-// still the best base (same instruction and byte count, retail frame and vars). Three more spellings
-// measured, none better. Its mult count is 5 against retail's 8 (retail recomputes rowStep*(j+1) after
-// each SetPolyGT3 in the first k loop and both products in the second; loop.c turns ours into two
-// strength-reduced givs, the two extra addu rowStep in the j-loop latch).
-//   volatile u16 rowStep: 14.47 / 2320 / 580 and 11 mults. It does break the givs, but it re-loads
-//     rowStep at every use, so the reloads cost far more than the three mults buy. That is not the route
-//     to the missing products.
-//   register s32 texX, register s32 texY, register s32 texZ on the parameters: 71.57 / 2268 / 567,
-//     byte-identical to the parked body - gcc 2.6.0 ignores REG_USERVAR when it allocates here.
-//   copies at entry (s32 texU/texV/texW assigned from texX/texY/texZ before HeapChangeCurrentUser, the
-//     vector loop narrowing and using the copies): 71.57 / 2268 / 567, also byte-identical - gcc
-//     coalesces the copies straight back into the parameters, so retail's entry loads at
-//     0x70BC-0x70C4 remain unreachable from source.
-// The twin lib_gear/main/main func_801E1A14 park (the s32-numSections spelling of this body, 565 / 2260
-// / frame 0x138) reached the same wall from the other side. Residual unchanged: one allocator decision
-// at entry.
-// ROUND 762 (redo lane): body re-measured un-parked under XenoBattle260Div0 - 71.57 / 2268 bytes / 567 of
-// retail's 569 / frame 0x130 / vars 248 / 802 differing lines, unchanged from rounds 703 and 723, so the
-// note above is still accurate. Two measurements added:
-//  - The residual is NOT allocation alone, it is the same loop.c mult-giv reduction as the lib_gear twin:
-//    retail emits EIGHT mult/mflo pairs (three vector loop, one point loop, and four in the two segment
-//    k loops - `mult a1,s0` rowStep*j and `mult a1,v0` rowStep*(j+1) recomputed after every SetPolyGT3),
-//    this body emits FOUR. Its j-latch carries the two `addu <acc>,rowStep` givs instead. That accounts
-//    for the 2-instruction size hole and for retail's ten-used-up saved registers, and it is why this
-//    body's entry allocation cannot reach retail's (texX/texY/texZ in s0/s2/s3): the registers retail
-//    frees by recomputing the products are the ones those parameters get.
-//  - `s16 numSections` (instead of s32) DOES create retail's 0x18 home and puts tileX..clutY at retail's
-//    0x20..0x48 and the six colours at 0x50..0x78 - but the home copy comes out as `lhu/sh` where retail
-//    has `lw/sw`, the tail's two reads of the home CSE into one `lhu` where retail loads it twice
-//    (lhu for the s16 field store, lw + sll16/sra16 for the test), and the frame goes 304 -> 312
-//    (vars 248 -> 256): 70.69, 844 differing lines. Worse, so not the source.
-//  - `(s16)` casts on the s32 parameter (field store, test and the HeapAlloc multiply) are collapsed by
-//    gcc and measure byte-identical to the body: 71.57 / 2268 / 567. The s32 parameter is never homed, so
-//    retail's `lw 0x14C(sp) / sw 0x18(sp)` pair stays unreachable from this spelling.
-// UNTESTED LEAD (levers.md spill-a-word-store-read-back-with-lhu-is-one-spilled-si-pseudo, round 489):
-// retail's `lw 0x14C(sp) / sw 0x18(sp)` pair is not an arg home and not reachable from the parameter -
-// that lever's measured shape is `s32 copy = <the value>;` declared and initialised at the TOP of the
-// function, whose spilled slot then reads back `lhu` where the use is a u16 rvalue (the s16 field store)
-// and `lw` + `sll16`/`sra16` where the use is a narrowed s16 rvalue (the test and the HeapAlloc size).
-// That is exactly retail's trio at 0x7860/0x786C, and declaring `s32 sections = numSections;` at the top
-// with the tail reading `sections` is the one spelling this body has never been given. It will cost 8
-// frame bytes on this body as it stands (the parked body's vars 248 already ends at 0x104 + tileX at
-// 0x18, so the copy shifts tileX..clutY to retail's 0x20..0x48 and the colours to 0x50..0x78 and needs
-// retail to be spending 8 bytes less somewhere else), so measure the tail and the frame together.
-// Lead for the mult giv: break it with source, not with allocation - retail's four segment
-// products are the *un-reduced* form, so any spelling that stops loop.c combining them (without either
-// hoisting them out of the k loop or bringing back -fno-strength-reduce, both measured dead in the twin)
-// should also hand texX/texY/texZ their registers.
-// ROUND 772 (redo lane, this tree): NEW best base, measured LIVE. 71.27% / 2272 bytes / 568 of retail's 569 insns / FRAME 0x130 == retail / 801 differing lines, against the previous best 71.57 / 2268 / 567 / 0x130 / 802. objdiff reads 0.3 lower on register renames only; judge by size and structure. TWO structural facts found this round, both from retail's tail at 0x7860, and both now in the body:
-// (1) the 0x18 slot is a SImode COPY OF THE PARAMETER: retail writes it with a WORD copy at entry (lw 0x14C(sp) / sw 0x18(sp)) and reads it back NARROW TWICE (lhu 0x18 for the u16 field store, lw 0x18 + sll16 + sra16 for the signed compare and the HeapAlloc size). That is lever round 489 spill-a-word-store-read-back-with-lhu-is-one-spilled-si-pseudo, the spelling this park note had carried as UNTESTED since round 723. Declaring 's32 sections;' + 'sections = numSections;' as the FIRST statement and using 'sections' for the field store makes the tail's third test and the alloc size land exactly as retail's. Measured derivations of it, all byte-identical or worse: 'u32 sections;' BYTE-IDENTICAL to s32 (71.27 / 2272 / 568), so the store's reload width is not the local's signedness.
-// (2) the tail's pSections store belongs OUTSIDE the second test: retail has 'blez v0,.L800A7914' with 'sw a0,0x18(t6)' in the DELAY SLOT, i.e. the source stores pEntry->pSections = pSection right after the NULL check and then tests the field again. Moving the store out of the second if (it was inside) plus a do-while clear loop (retail's clear loop is a bottom-tested do-while: its guard 'lh v0,0xA' appears once at the top and once at the bottom) removed a DUPLICATED top test the old body had (569 -> the old for-loop spelling of the same body measured 569 / 2276 but with two top tests and the frame at 0x138).
-// REMAINING RESIDUAL, all of it one item: the store's reload width (ours 'lw t7,152(sp); sh', retail 'lhu t5,24(sp); sh') plus the register assignment it then cascades into. That is the ONLY instruction the body is short. Everything else in the tail now agrees: the bnez/NULL path, 'sh zero,10', the do-while with addiu 0x10, both 'lh v0,10' guards, the .L800A7908 pSections = NULL arm and the whole epilogue.
-// The body's slot for the copy is still 0x98, not retail's 0x18 (retail's 0x18 is the assign_parms home of the parameter, first in arg order, so retail's compiler homed numSections while ours homes only the 12 narrow params). The entry block therefore differs by that one slot and by the still-unclosed register wall the older notes describe at length (texX/texY reloaded in the preheader instead of held in s0/s2, pCur spilled around HeapAlloc/GetTPage, and the four missing segment mults). None of those were re-attacked this round. Note 's32 sections' at the top costs 8 frame bytes ONLY in the for-loop spelling; with the do-while tail the frame is retail's 0x130.
+// 73.72%, 570 instructions / 2280 bytes (retail 569 / 2276), all eight mults present.
+// Naming the polygon as pSeg->polys[k] (no pPoly local) is what stops loop.c strength-reducing
+// the rowStep products out of the segment loop. The vector walk (pVector++) is retail's.
+// Residual: the entry allocation (retail holds texX/texY/texZ in s0/s2/s3, ours only texZ),
+// and retail keeps a word copy of numSections in its home at 0x18.
+// Other measurements on top of this body:
+//  - `s32 rowStep`: 569 / 2276, frame 0x130, 66 differing lines with registers ignored, but
+//    objdiff reads 17.8%.
+//  - also splitting the offsets into texU/texV and dropping `sections`: frame 0x130, 49
+//    differing lines with registers ignored, entry loads s0/s1/s3, 565 instructions.
+// lib_gear/main/main func_801E1A14 is the same body.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A7064);
 #else
@@ -941,7 +775,6 @@ void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s32 t
     Misc23TrailSegment *pSegments;
     Misc23TrailSegment *pSeg;
     Misc23PartEntry *pSection;
-    POLY_GT3 *pPoly;
     u16 *pCount;
     u16 *pData;
     u8 *pIndex;
@@ -1001,9 +834,9 @@ void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s32 t
 
     pPoint = pPointData;
     pCount = pCur;
-    for (i = 0; i < pEntry->numVectors; i++) {
+    pVector = pEntry->pVectors;
+    for (i = 0; i < pEntry->numVectors; i++, pVector++) {
         pPoints[i] = pPoint;
-        pVector = &pEntry->pVectors[i];
         for (j = 0; j < *pCount; j++) {
             pPoint->unk0 = *pData++ * scale / 4096;
             pPoint->unk2 = *pIndex++ + rowBase;
@@ -1056,32 +889,30 @@ void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s32 t
             pSeg->unk4 = nRow + 1;
             pSeg->unk2 = nRow + *pCount + 1;
             for (k = 0; k < 2; k++) {
-                pPoly = &pSeg->polys[k];
-                SetPolyGT3(pPoly);
-                pPoly->tpage = tpage;
-                pPoly->u0 = texX + uStart;
-                pPoly->v0 = texY + rowStep * j;
-                pPoly->clut = clut;
-                pPoly->v1 = texY + rowStep * j;
-                pPoly->u2 = texX + uStart;
-                pPoly->u1 = texX + uEnd;
-                pPoly->v2 = texY + rowStep * (j + 1);
+                SetPolyGT3(&pSeg->polys[k]);
+                pSeg->polys[k].tpage = tpage;
+                pSeg->polys[k].u0 = texX + uStart;
+                pSeg->polys[k].v0 = texY + rowStep * j;
+                pSeg->polys[k].clut = clut;
+                pSeg->polys[k].v1 = texY + rowStep * j;
+                pSeg->polys[k].u2 = texX + uStart;
+                pSeg->polys[k].u1 = texX + uEnd;
+                pSeg->polys[k].v2 = texY + rowStep * (j + 1);
             }
             pSeg++;
             pSeg->unk0 = nRow + *pCount + 1;
             pSeg->unk4 = nRow + 1;
             pSeg->unk2 = nRow + *pCount + 2;
             for (k = 0; k < 2; k++) {
-                pPoly = &pSeg->polys[k];
-                SetPolyGT3(pPoly);
-                pPoly->tpage = tpage;
-                pPoly->u0 = texX + uEnd;
-                pPoly->u1 = texX + uEnd;
-                pPoly->clut = clut;
-                pPoly->u2 = texX + uStart;
-                pPoly->v0 = texY + rowStep * j;
-                pPoly->v1 = texY + rowStep * (j + 1);
-                pPoly->v2 = texY + rowStep * (j + 1);
+                SetPolyGT3(&pSeg->polys[k]);
+                pSeg->polys[k].tpage = tpage;
+                pSeg->polys[k].u0 = texX + uEnd;
+                pSeg->polys[k].u1 = texX + uEnd;
+                pSeg->polys[k].clut = clut;
+                pSeg->polys[k].u2 = texX + uStart;
+                pSeg->polys[k].v0 = texY + rowStep * j;
+                pSeg->polys[k].v1 = texY + rowStep * (j + 1);
+                pSeg->polys[k].v2 = texY + rowStep * (j + 1);
             }
             pSeg++;
             nRow++;
