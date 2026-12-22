@@ -1871,52 +1871,12 @@ void func_800A8BA4(void) {
 extern ParticleShape D_800AF27C[];
 
 
-// PARKED 96.58% - 512 bytes / 128 insns against retail's 520 / 130 (0x800A8EAC - 0x800A90B4).
-// Round 466: un-parked and re-measured live, identical (96.58 / 512 / 128, the two missing insns are
-// the x0s and y0s recomputes). lever a-retail-recomputes-a-shift-the-sum-also-needs is this exact
-// function and says not to spend a lane on spellings, so no new spelling was tried. One new reading
-// of the frame, for whoever tries again: the 0x5C of untouched local storage at 0x24..0x80 (the
-// saves start at 0x80) is real - nothing in the body references it, so the pad below is the only
-// honest spelling of the frame and the original's dead local says nothing about the sll shape.
-// Round 453: re-measured live, unchanged, and the four-vs-six sll residual is now CLOSED as a
-// cc1 cse gap rather than a source shape. Retail's eight vertex stores need four values (vx0 =
-// x1s-x0s, vy0 = y1s-y0s, vx1 = x0s+x1s, vy1 = y0s+y1s, where xs = x<<4) and retail computes SIX
-// sll for them: `sll a3,a3,4` (x1s) and `sll a1,a1,4` (y1s) are shared between the difference and
-// the sum, but `sll a0,a1,4`/`sll v0,a2,4` (x0s, y0s) are recomputed later as `sll a1,a1,4`/
-// `sll a2,a2,4` - in each `subu a0,a3,a0` the result takes the register of the SECOND operand, so
-// that cse entry dies and the sum re-forms it. Every source spelling gives 4 sll instead, because
-// our allocator puts the subu result in a third register and keeps x0s/y0s alive for the sum.
-// Ten spellings measured with cc1_probe.sh (one run each, this unit's real cc1): the four int
-// locals with the eight stores below, `u_short` locals, the four vx values then the four vy
-// values, the shifted extremes in their own locals (sx0 = x0 << 4, ...), a `SVECTOR*` vertex
-// pointer local, a `ParticleShape* pShape` local with inline field reads, no locals at all with the
-// table read inline at all 16 sites, `x0 * 16 + x1 * 16` for the sums, and `(x0 << 4) - -(x1 << 4)`
-// for the sums - all 4 sll, except the pointer-local form (sll after the subu) and the inline-read
-// forms (16 lhu, the stores invalidate the load entries). A second tell that retail had one more
-// live pseudo at the loads: its four lhu start at a1 with a0 left free, every spelling here starts
-// at a0. -O1 73.08, -O3 also 4 sll, gcc-2.7.2-cdk 71.36, gcc-2.6.0 96.58 (identical to Default),
-// so no preset recovers it either. Precedent: the companion fact of lever
-// c-a-minus-chain-reassociates-the-subtract - an "extra instructions retail has" gap of one
-// recompute per axis is a cse difference to park. Below 99% there is no permuter run.
-// Frame: retail's 0x98 is 0x24 of o32 stack args plus ~0x5C of local storage nobody has explained;
-// the `_pad[0x58]` below reproduces it, so the prologue and every stack offset match. No dlabel
-// data in the stub (convertible.py: linkable), and nothing in this body depends on the pad.
-// Round 571 (fresh clone, re-measured live): still 96.58 / 512 bytes / 128 insns against retail 520 / 130. Nothing new tried on purpose: lever a-retail-recomputes-a-shift-the-sum-also-needs is this very function and closes it as a cc1 cse quantity gap (retail's subu ties the result to the SECOND operand's register so the shifted x0/y0 dies there and the sum re-forms it; one source occurrence per axis can never produce that). Preset -O1 61.76 (measured again this round).
-// Round 580 (fresh clone, un-parked and re-measured live, then re-parked): 96.58 / 512 bytes /
-// 128 insns against retail 520 / 130 - unchanged, and the residual is exactly the two missing
-// x0s/y0s recomputes: ours does sll a0,a0,0x4 (in place on the dying raw x0) plus one addu in
-// place, retail does sll a0,a1,0x4 into a FRESH register for the subu and a later sll a1,a1,0x4
-// for the sum. Everything else - the frame, the four lhu in a1..t0, the clamp argument list, the
-// two POLY_FT4 copies - is already retail instruction for instruction (34 differing lines, all
-// register names plus those 2 insns and the copy-loop bne target).
-// One sharpening of the round-466 quantity proof, which is what makes it terminal: reading the
-// registers off both bodies says retail has raw x0/y0 with TWO uses (its first shift writes a
-// fresh register, so the raw value stays live for the second shift and dies there in place) while
-// ours has raw x0/y0 with ONE use and the SHIFTED value as the 2-use qty. Six sll therefore needs
-// two source occurrences of x0 << 4 that cse must not merge, and cse merges identical trees inside
-// one basic block; no call, label or aliasing store sits between them in retail. lever
-// a-retail-recomputes-a-shift-the-sum-also-needs is this function and says not to probe spellings,
-// so none were probed this round either. Below 99% there is no permuter run.
+// 98.15%, 520 bytes = retail (130 instructions). Retail computes x0 << 4 twice: the difference must
+// overwrite the variable holding the first shift (w = x0 << 4; w = (x1 << 4) - w). Left: x0 lands
+// in a0 where retail has it in a1, and retail shifts x1 before x0.
+// 'w = x0 << 4; w = -w; w += x1 << 4;' gets every register right with two shifts swapped on each
+// axis. Tried ~300 spellings of the eight stores with tools/scripts/variants.py. The 0x58 of unused
+// locals reproduces retail's frame.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc5", FieldInitializeParticlePrimitive);
 #else
@@ -1927,6 +1887,8 @@ void FieldInitializeParticlePrimitive(ParticlePrimitive* pParticle, int nShape, 
     int y0;
     int x1;
     int y1;
+    int w;
+    int h;
     char _pad[0x58]; // unused, reproduces the original 0x98 frame
 
     pPoly = &pParticle->poly[0];
@@ -1945,11 +1907,15 @@ void FieldInitializeParticlePrimitive(ParticlePrimitive* pParticle, int nShape, 
 
     setRGB0(pPoly, 0x80, 0x80, 0x80);
 
-    pParticle->vertices[0].vx = (x1 << 4) - (x0 << 4);
-    pParticle->vertices[0].vy = (y1 << 4) - (y0 << 4);
+    w = x0 << 4;
+    w = (x1 << 4) - w;
+    h = y0 << 4;
+    h = (y1 << 4) - h;
+    pParticle->vertices[0].vx = w;
+    pParticle->vertices[0].vy = h;
     pParticle->vertices[1].vx = (x0 << 4) + (x1 << 4);
-    pParticle->vertices[1].vy = (y1 << 4) - (y0 << 4);
-    pParticle->vertices[2].vx = (x1 << 4) - (x0 << 4);
+    pParticle->vertices[1].vy = h;
+    pParticle->vertices[2].vx = w;
     pParticle->vertices[2].vy = (y0 << 4) + (y1 << 4);
     pParticle->vertices[3].vx = (x0 << 4) + (x1 << 4);
     pParticle->vertices[3].vy = (y0 << 4) + (y1 << 4);

@@ -242,13 +242,7 @@ void FieldScriptVMHandlerExtendInstructionLimit(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
-// 99.28%, exact size: only the loop's closing branch differs (retail leaves a nop in its delay slot
-// and branches one instruction earlier). It matched only with an empty asm("") at the top of the
-// loop body. Lead: the original had something there that stopped loop.c, e.g. a debug-build macro.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", FieldScriptVMRun);
-#else
-void FieldScriptVMRun(int maxInstructionCount) {
+int FieldScriptVMRun(int maxInstructionCount) {
     int nInstructionCount;
     u_short nInstructionPointer;
     u_char nHandlerIndex;
@@ -283,7 +277,6 @@ void FieldScriptVMRun(int maxInstructionCount) {
     }
 
 }
-#endif
 
 // Two spellings are load-bearing for this match (100.00%, retail's exact 636 bytes / 159 insns):
 // 1. the loop pointer is a `volatile FieldActor*` - retail loads pActorData (0x4C) twice, a dead
@@ -950,17 +943,10 @@ void FieldRestoreStateFromSaveBlock(void) {
 extern s32 g_FieldNumActorsWords[] __asm__("g_FieldNumActors");
 
 // Pull back the field state func_800A3F4C pushed into the world map save block.
-// Parked at 99.77% with retail's 704 bytes: in the SpriteRestoreAnimState block
-// retail keeps the element in a0 and its pActorData in a1, cc1 the other way round.
-// Ruled out: a second ActorData or element local, g_FieldActors + i, an inline
-// element getter, no pActorData local, declaration order, permuter (4 min).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", func_800A3C8C);
-#else
 void func_800A3C8C(void) {
     int i;
     int nDiff;
-    u8* pCursor;
+    u8* pData;
     FieldActor* pFieldActor;
     ActorData* pActorData;
     int* pNumActors;
@@ -981,16 +967,16 @@ void func_800A3C8C(void) {
 
     for (i = 0; i < g_FieldActiveActorCount; i++) {
         pActorData = g_FieldActors[i].pActorData;
-        pCursor = g_WorldMapSaveCursor;
+        pData = g_WorldMapSaveCursor;
         g_WorldMapSaveCursor += 0xC;
         if (pActorData->specialAnimArchiveIndex != -1 && pActorData->animationOverride != 0xFF) {
-            *(u_short*)(pCursor + 0x20) = pActorData->animationOverride;
+            *(u_short*)(pData + 0x20) = pActorData->animationOverride;
         }
 
-        pFieldActor = &g_FieldActors[i];
-        pActorData = pFieldActor->pActorData;
-        if (!(pActorData->flags & 0x1000000) &&
-            (g_FieldSceneReloadFlags == 0 || !(pActorData->scriptFlags.flags & 0x600) || nDiff == 0)) {
+        pFieldActor = (FieldActor*)(i * sizeof(FieldActor) + (s32)g_FieldActors);
+        pData = (u8*)pFieldActor->pActorData;
+        if (!(((ActorData*)pData)->flags & 0x1000000) &&
+            (g_FieldSceneReloadFlags == 0 || !(((ActorData*)pData)->scriptFlags.flags & 0x600) || nDiff == 0)) {
             SpriteRestoreAnimState(pFieldActor->pSpriteData, g_WorldMapSaveCursor);
         }
 
@@ -1003,21 +989,10 @@ void func_800A3C8C(void) {
         }
     }
 }
-#endif
 
 // Push the field state the world map overwrites into the save block, one memcpy per
 // block, then the actors' animation state and the script memory. func_800A3C8C
 // pulls it back.
-// Parked at 99.65% (2048 bytes, retail 2044): retail keeps &g_WorldMapSaveBlock in
-// s1 for the size subtraction and passes one result to both printf arguments; cc1
-// puts the address in a temporary and uses one more instruction.
-// Lead: computing nSaveSize and then writing the expression out again in both
-// arguments (nSaveSize unread) gives 99.96% at 2044 bytes, leaving only s1; a dead
-// store, so something else must read the size. Permuter's only gain is a probe
-// (identical if/else around the call).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", func_800A3F4C);
-#else
 extern u8 g_FieldScriptMemoryBytes[0x800] __asm__("g_FieldScriptMemory");
 
 void func_800A3F4C(void) {
@@ -1080,12 +1055,13 @@ void func_800A3F4C(void) {
         g_SavedGearRide[i] = g_pGameState->gearRide[i];
     }
 
-    nSaveSize = g_WorldMapSaveCursor - g_WorldMapSaveBlock;
+    nSaveSize = (s32)g_WorldMapSaveCursor;
+    i = (s32)g_WorldMapSaveBlock;
     if (g_FieldSystemMode == 0) {
+        nSaveSize -= i;
         func_800379C8(D_8006FD9C, nSaveSize, nSaveSize);
     }
 }
-#endif
 
 void FieldCopyScreenToFadeTexture(void) {
     FieldCopyScreenToVram(0x2c0,0x100);

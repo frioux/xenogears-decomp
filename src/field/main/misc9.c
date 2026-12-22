@@ -414,6 +414,9 @@ extern void func_800AB808();
 // Ruled out: the search and body inside the loop, for(;;) with break, an inline
 // element getter, the bare global, a volatile element pointer, every compiler in
 // tools/ and ~/xw/gcc-extra.
+// Lead: passing the five entry fields as arguments to an inline "show the picture" helper gives
+// retail's shape of loading all of them before the first store (-1 instruction with a while search),
+// but cc1 still folds base + index * 0x20 into one register.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800ABA98);
 #else
