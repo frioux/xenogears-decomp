@@ -433,176 +433,22 @@ void MenuDrawStatTable(s32 arg0, u_char arg1, s32 arg2, s32 arg3) {
     g_Menu->unk35C->renderContext = *(u_char*)&g_Menu->renderContext;
 }
 
-// Draws the name rows of the equipment panel: one row per equipped weapon or
-// accessory, its name rendered into the row's MenuString and the row's quad set
-// from that width. arg0 is the party slot whose ids are shown, arg1 picks the row
-// group (0 the character's own equipment, 1 and 2 the two gear panels), arg2 reads
-// the ids the panel itself holds instead of the live records, and arg3 takes the
-// names from the character's gear rather than the character.
-// PARK 94.61% / 2160 bytes / 540 insns (retail 2144 / 536), 218 differing lines, under
-// XenoMenu260 (gcc 2.6.0). Body below = the row dispatch spelled as a SWITCH over `i`
-// with cases 0 and 1..4 (this round's find). That spelling reproduces retail's ENTIRE
-// dispatch verbatim: the `bltz`/`slti 5`/`beqz` signed range check, `j <the i==4 test>`
-// with `li v0,4` in the slot, `beqz s0 -> case 0` with `li v0,2` in the slot, and
-// `beq s7,v0` for the case-4 guard. No if/else chain emits the range check: that body
-// is 93.56% / 2140 / 535, ONE instruction short of retail and therefore unlinkable.
-// 2.6.0 picks a decision tree over a jump table for these five values (no `jr`, no
-// .rodata), which is why menu/main/misc8 needs no own_rodata.py. The odd-looking
-// `if (i != 4 || arg3 != 0)` is what makes case 4 share cases 1-3's body in ONE block,
-// which is retail's shape: i==4 falls into the same .L801D91C8 arm when arg3 != 0 and
-// skips the render otherwise. (An earlier, different switch spelling - case 0 plus a
-// `default:` shared arm - measured 64.99% at 2144/536; do not conflate the two.)
-// REMAINING residuals, all measured:
-// - +4 instructions/16 bytes over retail, and the i==4 arm is where they are: retail
-//   re-forms `a0 = s1 + panel` (index-first `addu a0,s1,a0`) and then `v0 = ctx*0x28 + a0`
-//   once per store group; ours builds `ctx*0x28 + s1` first and adds the panel base last,
-//   so the arm carries an extra `lw v0,776(a1)` reload and a `nop` (about 14 lines).
-// - the callee-saved ROTATION, the largest remaining block (~40 lines): retail TextureX
-//   base=$s6, Glyph base=$s5, arg1&0xff=$s7, pExtraId cursor=$s4; ours $s5/$s4/$s6/$s7 -
-//   the set is rotated by one and the cursor sits LAST. Retail's cursor reuses the
-//   register arg1's raw value vacates (`andi s7,s4,0xff` kills arg1 before retail's
-//   `lw s4,0x40(sp)`); ours loads it into $s7 in the `beqz` delay slot BEFORE the two
-//   table bases, so the two live ranges overlap and the reuse is impossible. First
-//   -da -dl -dg read (cc1 2.6.0 -O2 -G8 on build/src/menu/main/misc8.c.i):
-//   `26 regs to allocate: 360 89 87 638 640 132 86 217 71 90 461 439 137 215 85 84 82
-//   77 83 88 73 75 81 79 393 80`, dispositions `89 in 16` (i, 72 refs / 366 insns),
-//   `86 in 18` (pHeap, 24 / 371), `71 in 17`, `137 in 19` + `217 in 19`, `73 in 20`,
-//   `439 in 21`, `215 in 22`, and NOTHING in 23: the cursor is a block-local qty
-//   local-alloc hands $s7, where retail's came out of global-alloc in $s4.
-//   Unresolved: how to make the cursor's def land after arg1's last use.
-// - rowX (u16, 0x28(sp)): retail stores it with `sw` and reads it back with `lhu`;
-//   `u16` gives `sh` (2 rows) and `u32` gives `lw` + `andi` at 2152 / 538 (93.10% on the
-//   if-chain body). No spelling found for sw-store + lhu-load.
-// - `sw s1,0x50(sp)` (the masked arg0 the i==4 arm re-reads) and `lw s4,0x40(sp)` (the
-//   cursor) sit after the two table bases in retail and before/among them here.
-// Measured dead before this round (do not re-try): `u_char rowGroup = arg1;` everywhere
-// (byte identical), `s32 arg0` (90.50), -O1 63.48, -O3 90.50, gcc 2.7.2 90.35,
-// 2.7.2-cdk 80.65, and a 4-minute permuter run (base 5420 -> best 4965) whose only find
-// was the u_char arg0 parameter. All of those were measured on the if-chain body.
-// Ghidra/asm facts worth keeping: pEquipmentPanel is a 0x2AC buffer of 5 MenuString plus
-// its own id copies; g_MenuNameTextureX is s32[] (lw, stride 4); g_MenuGlyphSjisTable is
-// read as u8 with stride 4; D_801E9D88 is u16[][2] with stride 4; rect.x = 0x140 +
-// ((i / 2) & 1) * 0x20 and rect.y = 0x27 + (i / 4) * FONT_LETTER_HEIGHT; the polys of one
-// MenuString start at 0x200 and are 0x28 bytes each (u0 0xC, u1 0x14, u2 0x1C, u3 0x24,
-// clut 0xE, tpage 0x16). The masked arg3 lives in $s3 in both, pHeap in $s2, i in $s0.
-// PARK 98.93% / 2140 bytes / 535 insns (retail 2144 / 536), 111 differing lines, under
-// XenoMenu260 (gcc 2.6.0). Round 602 redo: 94.61 -> 98.93 with THREE finds, all measured.
-// (1) THE PALETTE `?:` (94.61 -> 97.45, -35 differing lines, -8 insns): retail computes the
-// clut store's ADDRESS BEFORE the palette branch and puts `addu v1,v1,a0` in the `beqz`
-// delay slot, which only a conditional expression on the RIGHT of the assignment does -
-// `p->clut = ((cond) ? g_SystemPalette2 : g_SystemPalette1);`. The `if/else` + separate
-// store body leaves the whole address (lui/lw/spill reload, 12 insns) in the fall-through
-// block after the branch.
-// (2) THE TWO POLY INDEX SUMS ARE TWO DIFFERENT SPELLINGS (97.45 -> 97.99 -> 98.93). Retail
-// sums the ROW first (`addu a0,s1,a0` = i*0x80 + panel, then `addu v0,v0,a0` for
-// renderContext*0x28) for the eight u/v stores, and the typed `strings[i].polys[rc].X`
-// subscript sums the two scaled indices first (`addu v0,v0,s1 / addu a0,a0,v0`). The
-// offset-term-first cast sum (lever c-cast-sum-with-the-offset-term-first, measure
-// `(POLY_FT4*)(renderContext*sizeof(POLY_FT4) + (u32)(panel->strings + i)))->X`) gives
-// retail's pair at all eight. tpage and clut must KEEP the typed subscript: their index is
-// the constant 0x200 (gcc folds i*128 for the known i==4), and there fold reassociates to
-// retail's base-last `addu a0,a0,v1` instead - the cast sum costs those two stores.
-// (3) D_801EA584, NOT g_MenuNameTextureX: retail's relocation names 0x801EA584, the 3-word
-// name-strip texture-X table after g_MenuNameTextureX (asm/menu/data agree; misc6.c already
-// declares `extern s32 D_801EA584[]`). The u0..u3 sources are D_801EA584[arg0]*4.
-// REMAINING, one residual: the callee-saved ROTATION plus the instruction it costs. Retail
-// preheader emits `[nop][beqz][move s2,v0][andi s7,s4,0xff][andi s1,s1,0xff][base s6][base
-// s5][sw s1,0x50(sp)][move s1,zero][lw s4,0x40(sp)]` - the cursor's load is LAST and takes
-// the register arg1's raw value vacated. Ours emits `[lw s7,64(sp)][beqz]...[andi s6]...
-// [addu s4][move s1,zero]`: the cursor's def is hoisted into the load-delay slot of
-// `lw t0,32(sp)` (filling retail's `nop`, hence 535 vs 536), so it takes $s7 and every other
-// hand-out rotates down one ($s4/s5 vs retail's $s5/$s6). Measured dead on this round:
-// `for (i = 0, pExtraId = pExtraIds; ...)` (byte-identical - the front end hoists the
-// init), and the older `u_char rowGroup = arg1;`, `s32 arg0`, -O1/-O3, 2.7.2, 2.7.2-cdk.
-// Also still open: rowX is `u16` so the two stores are `sh` where retail has `sw`, while the
-// call reads it with retail's `lhu`; `s32 rowX` gives `sw` + `lw`/`andi` (+3 insns, 94.16%),
-// and `u32 rowX` + `(u16)rowX` at the call buys retail's two `sw` stores but turns the read into
-// `lw t0,40(sp)` + `andi` (538 / 98.48%): the store width and the load width cannot be fixed
-// independently, so the u16 body stays. Round 611 also measured, for the cursor's block:
-// `if (rowCount > 0) { pExtraId = pExtraIds; for (i = 0; ...) }` puts the init after a guard but
-// gcc keeps its own as well (537 insns, 98.26%).
-// Round 653 redo, re-scored first: the stored body is still 98.93% / 2140 / 535, and the diff is
-// ONE named thing - retail's `sw s1,80(sp)` (the masked arg0's spill) sits AFTER the two table
-// bases, right before `move s1,zero`, where ours emits it BEFORE them, and the cursor's `lw` is
-// therefore the first insn of the loop preheader in ours, so reorg fills retail's `nop` with it
-// and it takes $s7 (retail's $s4, the register arg1's raw value vacated) - every other callee-saved
-// name rotates and the function is 1 insn short. So the whole residual is WHERE the two table
-// bases are emitted relative to the front-end code, which needs the bases to be source statements.
-// Measured this round, both against 98.93 / 2140 / 535:
-//  + the bases as source locals `pNameTextureX = &D_801EA584[arg0]; pGlyphIds =
-//    &g_MenuGlyphSjisTable[arg0 * 4];` before the loop (`*pNameTextureX * 4`, `*pGlyphIds` in the
-//    eight u/v stores) -> 95.80% / 2148 / 537: they do move ahead of the spill, but the two extra
-//    instructions and 185 differing lines say the pointer locals cost more than the ordering buys.
-//  + `i = 0; do { } while (0); pExtraId = pExtraIds; for (; i < rowCount; i++)` (split init plus a
-//    block-boundary barrier) -> byte-identical to the stored body, so the empty do-while does not
-//    split a 2.6.0 preheader here (same as the two sound func_8003E04C-family measurements).
-// Round 654 redo, re-scored first: 98.93% / 2140 / 535, same single preheader residual. The second
-// residual is the u16 rowX's two `sh` stores where retail has `sw` (0xD0 and 0x28 to the same slot)
-// against an `lhu` read at the MenuSetQuadVertices call - a WORD store read as a HALFWORD, so retail's
-// local was word-typed and its call argument reached reload as a HImode subreg of a spilled pseudo,
-// which alter_subreg folds to `lhu`. Both word spellings give the stores and lose the read:
-//  + `s32 rowX` -> `sw`/`sw` exact, but the argument becomes `lw 40(sp)` + `andi 0xffff` (+2 insns),
-//    98.48% / 2152 / 538.  + `u32 rowX` -> same stores, same 98.48 / 2152 / 538. So the fold is not
-// reachable from a word-typed local here and the u16 body (which owns the `lhu`) stays.
-//  + `pExtraId = pExtraIds;` as a statement before the loop instead of in the for-init ->
-//    byte-identical to the stored body (98.93 / 2140 / 535).
-// ROUND 674 (re-measured un-parked: 98.93% / 2140 bytes / 535 insns against retail 2144 / 536, 111 differing lines)
-// NORMALIZED-DIFF PROOF that this park has exactly two residuals and no third: read the whole diff and canonicalise
-// every s-register/argument register name, and of the 111 differing lines only these are real - (a) the two rowX
-// stores `sw t0,0x28(sp)` vs `sh` (0xD0 and 0x28, and retail's call reads the same slot with `lhu a1,0x28(sp)` at
-// 14648), and (b) ONE preheader window: retail emits `lw t0,32(sp) / nop / beqz / move s2,v0 / andi s7,s4,0xff /
-// andi s1,s1,0xff / [texX base s6] / [glyph base s5] / sw s1,80(sp) / move s1,zero / lw s4,64(sp)`, ours emits
-// `lw t0,32(sp) / lw s7,64(sp) / beqz / move s2,v0 / andi s6,s4,0xff / andi s1,s1,0xff / sw s1,80(sp) /
-// [texX base s5] / [glyph base s4] / move s1,zero`. Every other differing line is a branch-target offset shifted
-// by the one missing instruction (all `+0x...` operands read 4 lower on ours) - there is NO other structural
-// difference, so the function is one preheader order away plus the rowX pair, and the two are independent.
-// The rotation is therefore ONE fact: among {cursor, texX base, glyph base, arg1&0xff} retail hands out s4/s5/s6/s7
-// and ours s7 for the cursor and s4/s5/s6 for the other three, i.e. exactly retail's list rotated by one with the
-// cursor last. Both allocator-placed insns (the cursor's `lw 64(sp)` and the masked-arg0 spill `sw s1,80(sp)`)
-// sit EARLY in ours and LATE in retail, which says retail's preheader RTL is [hoisted invariants][loop init] and
-// ours has the cursor's definition ahead of the invariant motion - the note's open question stands.
-// New this round, measured dead: `for (i = 0, pExtraId = pExtraIds; i < rowCount; i++, pExtraId++)` (the cursor
-// increment moved into the for-clause, i.e. the spelling that could make it a loop.c biv init) -> 111 differing
-// lines, 2140 / 535, byte-identical to the stored body.
-// Do not re-try (all measured on this body or the earlier if-chain body): u16->s32/u32 rowX (98.48 / 2152 / 538 and
-// 93.10), `pExtraId = pExtraIds;` hoisted out of the for-init (identical), the `if (rowCount > 0)` guard (537),
-// a do-while barrier between the split init and the loop (identical), the two table bases as source pointer locals
-// (95.80 / 2148 / 537), u_char rowGroup (identical), -O1/-O3, 2.7.2, 2.7.2-cdk, and a 4-minute permuter run.
-// Below 99% there is no permuter run, so the next lane should re-measure once, read this note, and leave.
-// ROUND 697: re-measured un-parked as stored -> 98.93% / 2140 / 535 (retail 2144 / 536), 111 differing lines, so the
-// note above is current. The one-instruction deficit and the register rotation are now NAMED from the retail stream at
-// 0x14040: retail's preheader emits NO invariant before the loop-entry test - the stream is `lw t0,0x20(sp)` (rowCount),
-// then a load-delay `nop`, then `beqz t0` with the HeapAlloc result `addu s2,v0,zero` in the branch's delay slot, and the
-// WHOLE invariant group follows the branch (andi s7,s4,0xff / andi s1,s1,0xff / the two table bases / `sw s1,0x50(sp)` /
-// `addu s1,zero,zero` for i / `lw s4,0x40(sp)` for the cursor). Ours lands the cursor's `lw s7,0x40(sp)` before the test,
-// reorg pushes the beqz past it to fill the load-delay slot, and that is exactly the missing nop; every other insn of the
-// 535 is retail's. Slot 0x40(sp) is pExtraIds (stored at 0x13F40 from the character pointer and at 0x14030 from the
-// panel's), so the early load is `pExtraId = pExtraIds`, nothing else. Consequence for the rotation: retail's cursor takes
-// $s4 - arg1's ENTRY register, free exactly because `andi s7,s4,0xff` moved the mask to $s7 - and only gets its load at
-// the end of the preheader, whereas ours allocates the cursor LAST ($s7) and the other three $s6/$s5/$s4. So the five
-// s-registers are NOT an independent puzzle: both residuals are one fact, the position of the cursor's init relative to
-// the loop-entry branch, i.e. the cursor's allocno priority/live range, and a body cannot reach it while the guard is a
-// plain `i < rowCount` test - the invariant group has to belong to the loop-head block. Next lane: attack that, not the
-// register names (all the register-name spellings above were measured dead).
-// AND the rowX residual has a measured answer this note does not use: lever
-// `spill-a-word-store-read-back-with-lhu-is-one-spilled-si-pseudo` (round 489, same 2.6.0 compiler) says a `sw` slot read
-// back with `lhu` in the SAME slot is ONE spilled SImode local used as a u16 rvalue - so retail's rowX IS word-typed and the
-// u16 body above is the wrong direction (its `sh`/`sh` cannot be retail). The s32 body's +2 instructions are therefore the
-// real residual to attack: with a word local the value gets HOISTED into a register and truncated per iteration
-// (`lw 0x28(sp)` + `andi 0xffff`) where retail reloads it with `lhu`; the fix is to keep that value in memory, i.e. raise
-// loop register pressure elsewhere, not to go back to u16.
+// 99.78%, exact size (2144 b). Only residual: retail stores rowX with sw (0x28(sp) slot) and
+// loads it with lhu at the MenuSetQuadVertices call; as s16 ours stores it with sh. As s32 the call
+// gets lw + andi (539 insns, 99.33); a local s16-x prototype gives lw (2 lines) but breaks
+// func_801D8644. Union/struct/array/volatile spellings of rowX are all worse.
+// The pExtraIds[i] subscript (not a walking pointer) is what gives retail's registers.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc8", func_801D8EA4);
 #else
 void func_801D8EA4(u_char arg0, u_char arg1, u_char arg2, u_char arg3) {
     s32 rowCount;
-    u16 rowX;
+    s16 rowX;
     s32 rowTableOfs;
     RECT rect;
     u8* pWeaponIds;
     u8* pExtraIds;
     u8* pAccessoryIds;
-    u8* pExtraId;
     u8* pHeap;
     u16 palette;
     u_char loadImage;
@@ -634,7 +480,7 @@ void func_801D8EA4(u_char arg0, u_char arg1, u_char arg2, u_char arg3) {
         pAccessoryIds = ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->accessoryIds;
     }
     pHeap = HeapAlloc(0x3F6, 0);
-    for (i = 0, pExtraId = pExtraIds; i < rowCount; i++) {
+    for (i = 0; i < rowCount; i++) {
         switch (i) {
         case 0:
             if (arg1 != 2) {
@@ -668,9 +514,9 @@ void func_801D8EA4(u_char arg0, u_char arg1, u_char arg2, u_char arg3) {
                     ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].width = SystemRenderStringEntry(GetGearAccessoryName(pAccessoryIds[i - 1]), pHeap, 0x24, i % 2);
                 }
             } else if (arg3 == 0) {
-                ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].width = SystemRenderStringEntry(GetWeaponName(*pExtraId), pHeap, 0x24, i % 2);
+                ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].width = SystemRenderStringEntry(GetWeaponName(pExtraIds[i]), pHeap, 0x24, i % 2);
             } else {
-                ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].width = SystemRenderStringEntry(GetGearWeaponName(*pExtraId), pHeap, 0x24, i % 2);
+                ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].width = SystemRenderStringEntry(GetGearWeaponName(pExtraIds[i]), pHeap, 0x24, i % 2);
             }
         }
         }
@@ -707,7 +553,6 @@ void func_801D8EA4(u_char arg0, u_char arg1, u_char arg2, u_char arg3) {
         MenuSetQuadVertices(((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].vertices, rowX,
                             D_801E9D88[i + rowTableOfs][0],
                             ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].width, FONT_LETTER_HEIGHT);
-        pExtraId++;
         ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->builtRows[i] = 1;
     }
     ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->renderContext = g_Menu->renderContext;
