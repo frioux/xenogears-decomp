@@ -34,9 +34,8 @@ build_variables = {
 paths = [ "{binary}/psyq" ]
 
 # The old compiler of this game is gcc 2.6.3 (Psy-Q 3.5), not 2.6.0. Every preset that
-# used to name 2.6.0 names 2.6.3, bar the one unit under XenoLibrary260 below. 2.6.3
-# narrows a reload of a spilled stack argument to `lbu`/`lhu` where 2.6.0 emits `lw`, which
-# was the whole residual of eight parks in lib_gear and battle. Already-matched functions
+# used to name 2.6.0 names 2.6.3, which narrows a reload of a spilled stack argument to
+# `lbu`/`lhu` where 2.6.0 emits `lw`: that was the whole residual of eight parks in lib_gear and battle. Already-matched functions
 # that only held under 2.6.0 had source steered to it (`do {} while (0)`), and match 2.6.3
 # once written plainly. 2.7.x loses hundreds of these units' functions. Preset names ending
 # in "260", and "2.6.0" in the notes below and in source comments, predate this.
@@ -54,7 +53,7 @@ build_variables = {
 paths = [
     "{binary}/system/sound.",
     "shop_menu/main/misc.",
-    "lib_gear/main/main.",
+    "member_change_menu/main/misc.",
     "gear_shop_menu/main/main.",
     "gear_shop_menu/main/render.",
 ]
@@ -71,16 +70,6 @@ paths = [
     "{binary}/system/libarchive.",
     "{binary}/system/archive."
 ]
-
-# The one unit still on 2.6.0: MemberChangeMenuSwapCharacters matches there only with its
-# priority-steering do/while(0) blocks, and no plain spelling found so far matches under
-# 2.6.3 (best 98.83, s0/s1 and s3/s4 exchanged). Move this path to XenoLibrary once one does.
-[[build_preset]]
-name = "XenoLibrary260"
-build_variables = {
-    gcc = "gcc-2.6.0-psx"
-}
-paths = [ "member_change_menu/main/misc." ]
 
 # The sprite and graphics library, one run of files from 0xD0DC to 0x1789C: cdk compiler,
 # and an ASPSX new enough to turn `li` into addiu. Div expansion must stay off:
@@ -109,26 +98,15 @@ build_variables = {
 # system/controller: its short format strings are in .rodata, which -G8 moves to .sdata.
 paths = [ "{binary}/main/main_loop.", "{binary}/system/controller." ]
 
-[[build_preset]]
-name = "XenoGraphicsLibrary"
-build_variables = {
-    gcc = "gcc-2.6.3-psx",
-    maspsx_flags = "--expand-div --use-comm-section --run-assembler",
-}
-paths = [
-    "{binary}/graphics/line_scroll.",
-]
-
-# lib_gear/main/main was built with div expansion (the original object is full of
-# 'break' sequences around its divisions). Must stay after XenoLibrary: presets
-# later in the file overwrite an earlier preset that lists the same path.
+# XenoLibrary with the division trap: lib_gear is full of `break` sequences around its
+# divisions, and 11 of its 81 functions miss without them.
 [[build_preset]]
 name = "XenoLibraryDiv"
 build_variables = {
     gcc = "gcc-2.6.3-psx",
     maspsx_flags = "--expand-div --use-comm-section --run-assembler"
 }
-paths = [ "lib_gear/main/main." ]
+paths = [ "{binary}/graphics/line_scroll.", "lib_gear/main/main." ]
 
 # world_map's original object is addiu-dominant (2483 `addiu $r,$zero,imm` vs 23
 # `ori`), so ASPSX >= 2.50 left `li` to the assembler: maspsx must not expand it.
@@ -290,32 +268,14 @@ build_variables = {
 }
 paths = [ "field/" ]
 
-# movie/main/misc2 wants plain gcc 2.7.2 with -G0, NOT cdk: round 83 screened
-# func_80076AF0 across every axis and `gcc-2.7.2 -O2 -G0` is the only 100.00
-# (cdk -G0 is 80.36 - the cdk theory was wrong for this unit). The function keeps
-# &D_80077070 in $a0 for a zero-offset store; -G8 makes gcc emit the symbol form
-# through $at. Every already-matched function in the unit scores identically
-# under -G8 and -G0, so this is a straight switch, not a split.
+# The whole movie overlay: gcc 2.6.3, no small data, with the division trap. Without the trap
+# four functions miss, at -G8 MoviePlayStream and MovieBuildViewMatrix do, and under gcc 2.7.2
+# eleven. -G0 also leaves string literals between the jump tables, where retail has them.
 [[build_preset]]
-name = "XenoMovieG0"
-build_variables = {
-    gp_flag = "-G0",
-    maspsx_flags = "--expand-div --use-comm-section --run-assembler"
-}
-paths = [ "movie/main/misc2." ]
-
-# movie/main/misc1 needs -G0 as well: with -G8, cc1 writes every string literal ahead
-# of all code (MIPS file switching), so they cannot sit between the jump tables as
-# retail has them. All its already-matched functions score the same under -G0.
-# movie/main/misc2 also wants gcc 2.6.x (2.6.3 like the other former 2.6.0 units): every live C function scores
-# identically under 2.6.x and 2.7.2 at -O2 -G0, but the unit's park func_80076CA4 comes
-# out instruction-identical to retail under 2.6.x (its `mflo` lands in $v0; 2.7.2 puts
-# it in $v1 and no source shape moves it). Same flags, different cc1 - last entry wins.
-[[build_preset]]
-name = "XenoMovie260G0"
+name = "XenoMovie"
 build_variables = {
     gcc = "gcc-2.6.3-psx",
     gp_flag = "-G0",
     maspsx_flags = "--expand-div --use-comm-section --run-assembler"
 }
-paths = [ "movie/main/misc2.", "movie/main/misc1." ]
+paths = [ "movie/" ]
