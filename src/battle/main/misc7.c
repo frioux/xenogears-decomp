@@ -13,11 +13,6 @@
 // the same arguments in 32-, 16- and 8-bit form. g_BattleSlotRows, g_BattleSlotWordRegs,
 // g_BattleSlotByteRegs and D_800D343F are its +0x10, +0x20, +0x30 and +0x3F, and the two
 // cursors at +0x00/+0x08 are those include/battle/actor.h's BattleSlotRegs names.
-// Accessing a bank as g_BattleSlotRegs[index].wordRegs is the same code as the old
-// untyped `(u16 *)(g_BattleSlotWordRegs + index * 0x40)`, and it is what retail's
-// register shapes want: the base stays g_BattleSlotWordRegs and only the HI16/LO16
-// addend folds, so diff_func.sh prints 99.x for the bank accesses that are
-// byte-identical (check_bin.sh battle: OK).
 typedef struct {
     /* 0x00 */ u8 *pScriptCursor;
     /* 0x04 */ u8 unk04[0x4];
@@ -29,7 +24,6 @@ typedef struct {
 } BattleOpRegs; // Size: 0x40
 
 extern BattleOpRegs g_BattleSlotRegs[];
-extern u8 g_BattleSlotWordRegs[];
 extern u16 g_BattleWordTable[];
 
 // One of the 8-byte per-slot "can be picked" records at g_BattleSlotFlags; only
@@ -88,8 +82,6 @@ u16 BattleSlotBitMask(u8);
 extern u8 BattleFindFirstFlagTableMatch(u16 arg0);
 extern s32 BattleSlotByteVarGetSet(u8 slot, u8 reg, u8 value, u8 get);
 extern s32 BattleSlotWordVarGetSet(u8 slot, u8 reg, u16 value, u8 get);
-
-// This unit's preset is gcc 2.6.0: 2.7.2 and 2.7.2-cdk both break matched functions here.
 
 void BattleByteRegSetMatched(BattleCommand **p, u8 index) {
     u16 *pField = g_BattleSlotRegs[index].wordRegs;
@@ -175,16 +167,9 @@ void BattleByteRegSetReg(BattleCommand **p, u8 index) {
     pTable[pCmd->operand2] = pTable[pCmd->operand1];
 }
 void BattleWordRegSetReg(BattleCommand **p, u8 index) {
-    // The dead pField is load-bearing: its initializer makes gcc emit the
-    // index*0x40 shift before the base lui/addiu, as retail does, and the base
-    // has to stay an untyped byte pointer for the two stores to share it
-    // (the typed g_BattleSlotRegs[index].wordRegs spelling is 84.00%).
-    u16 *pField = (u16 *)(g_BattleSlotWordRegs + index * 0x40);
     BattleCommand *pCmd = *p;
-    u8 *base;
 
-    base = g_BattleSlotWordRegs;
-    ((u16 *)(base + index * 0x40))[pCmd->operand2] = ((u16 *)(base + index * 0x40))[pCmd->operand1];
+    g_BattleSlotRegs[index].wordRegs[pCmd->operand2] = g_BattleSlotRegs[index].wordRegs[pCmd->operand1];
 }
 void BattleDwordRegSetReg(BattleCommand **p, u8 index) {
     BattleCommand *pCmd = *p;
@@ -197,28 +182,22 @@ void BattleWordRegSetFromByteReg(BattleCommand **p, u8 index) {
     g_BattleSlotRegs[index].wordRegs[pCmd->operand2] = g_BattleSlotRegs[index].byteRegs[pCmd->operand1];
 }
 void BattleSlotStoreDwordFromWordReg(BattleCommand **p, u8 index) {
-    u32 *pField32 = g_BattleSlotRegs[index].dwordRegs;
-    u16 *pWordRegs;
     BattleCommand *pCmd = *p;
 
-    // the assignment inside the subscript is load-bearing: with a plain local
-    // gcc picks v1 for the stored halfword instead of retail's a0 (95.29%).
-    pField32[pCmd->operand2] = (pWordRegs = g_BattleSlotRegs[index].wordRegs)[pCmd->operand1];
+    g_BattleSlotRegs[index].dwordRegs[pCmd->operand2] = g_BattleSlotRegs[index].wordRegs[pCmd->operand1];
 }
 void BattleClearByteRegs(u8 index) {
-    s32 i = 0xF;
-    u8 *p = &g_BattleSlotRegs[index].byteRegs[0xF];
+    s32 i;
 
-    for (; i >= 0; i--) {
-        *p-- = 0;
+    for (i = 15; i >= 0; i--) {
+        g_BattleSlotRegs[index].byteRegs[i] = 0;
     }
 }
 void BattleClearWordRegs(u8 index) {
-    s32 i = 0x7;
-    u16 *p = &g_BattleSlotRegs[index].wordRegs[0x7];
+    s32 i;
 
-    for (; i >= 0; i--) {
-        *p-- = 0;
+    for (i = 7; i >= 0; i--) {
+        g_BattleSlotRegs[index].wordRegs[i] = 0;
     }
 }
 void BattleSlotStoreWord0(BattleCommand **p, u8 index) {
@@ -247,9 +226,9 @@ void BattleSlotStoreWordLowBytes(BattleCommand **p, u8 index) {
     g_BattleSlotFileCount[slot].unk52 = (*p)->operand2;
     g_BattleSlotFileCount[slot].unk50 = (*p)->operand3;
 }
-void BattleStoreCommandBytes(BattleCommand **p, BattleCommandArg *pArgs, u8 count) {
-    ((u8 *)pArgs)[count * sizeof(BattleCommandArg) + (*p)->operand1] = (*p)->operand2;
-    (count * sizeof(BattleCommandArg) + (*p)->operand1 + (u8 *)pArgs)[1] = (*p)->operand3;
+void BattleStoreCommandBytes(BattleCommand **p, u8 *pArgs, u8 row) {
+    (pArgs + (row * sizeof(BattleCommandArg) + (*p)->operand1))[0] = (*p)->operand2;
+    (pArgs + (row * sizeof(BattleCommandArg) + (*p)->operand1))[1] = (*p)->operand3;
 }
 void BattleByteRegSetRandom(BattleCommand **p, u8 index) {
     u8 value = GameRandomByteRange(0, (*p)->operand2);
@@ -263,76 +242,56 @@ void BattleWordRegSetRandomRange(BattleCommand **p, u8 index) {
 
     pField[(*p)->operand1] = value;
 }
-// The two pointers are deliberately the untyped word bank: the typed
-// g_BattleSlotRegs[index].wordRegs spelling folds the +0x20 into the symbol
-// and names g_BattleSlotRegs instead of g_BattleSlotWordRegs in the relocation.
-// The second copy of the row pointer is load-bearing (retail re-forms it in
-// the store path; one variable leaves it in a1 and costs the frame).
 void BattlePickRandomFreeCharSlot(BattleCommand **p, u8 index) {
-    u8 buf[MAX_PARTY_MEMBERS];
-    u16 *pField = (u16 *)(g_BattleSlotWordRegs + index * 0x40);
+    u8 tried[MAX_PARTY_MEMBERS];
 
-    buf[0] = buf[1] = buf[2] = 0;
-    pField[(*p)->operand1] = 0;
-    while ((buf[0] & buf[1] & buf[2]) == 0) {
-        s32 slot = GameRandomByteRange(0, MAX_PARTY_MEMBERS - 1);
-        u8 idx = slot;
-        u8 tried = buf[idx];
-        u16 *pLoopField = (u16 *)(g_BattleSlotWordRegs + index * 0x40);
+    tried[0] = tried[1] = tried[2] = 0;
+    g_BattleSlotRegs[index].wordRegs[(*p)->operand1] = 0;
+    while ((tried[0] & tried[1] & tried[2]) == 0) {
+        u8 slot = GameRandomByteRange(0, MAX_PARTY_MEMBERS - 1);
 
-        if (tried == 0) {
-            if (BattleSlotFlagsC002ClearRecordIdle(idx, (*p)->operand2) != 0 && g_BattleSlotFlags[idx].inUse == 0) {
-                pLoopField[(*p)->operand1] = BattleSlotBitMask(idx);
+        if (tried[slot] == 0) {
+            if (BattleSlotFlagsC002ClearRecordIdle(slot, (*p)->operand2) != 0 && g_BattleSlotFlags[slot].inUse == 0) {
+                g_BattleSlotRegs[index].wordRegs[(*p)->operand1] = BattleSlotBitMask(slot);
                 break;
             }
-            buf[idx] = 1;
+            tried[slot] = 1;
         }
     }
 }
 void BattlePickFreeCharSlotWithSameTag(BattleCommand **p, u8 index) {
-    u8 buf[MAX_PARTY_MEMBERS];
+    u8 tried[MAX_PARTY_MEMBERS];
 
-    buf[0] = buf[1] = buf[2] = 0;
+    tried[0] = tried[1] = tried[2] = 0;
     g_BattleSlotRegs[index].wordRegs[(*p)->operand1] = 0;
-    while ((buf[0] & buf[1] & buf[2]) == 0) {
-        s32 slot = GameRandomByteRange(0, MAX_PARTY_MEMBERS - 1);
-        u8 idx = slot;
+    while ((tried[0] & tried[1] & tried[2]) == 0) {
+        u8 slot = GameRandomByteRange(0, MAX_PARTY_MEMBERS - 1);
 
-        if (buf[idx] == 0) {
-            if (BattleSlotFlagsC002ClearRecordIdle(idx, (*p)->operand2) != 0
-                && g_BattleSlotRecords[index + MAX_PARTY_MEMBERS].tag == g_BattleSlotRecords[idx].tag
-                && g_BattleSlotFlags[idx].inUse == 0) {
-                g_BattleSlotRegs[index].wordRegs[(*p)->operand1] = BattleSlotBitMask(idx);
+        if (tried[slot] == 0) {
+            if (BattleSlotFlagsC002ClearRecordIdle(slot, (*p)->operand2) != 0
+                && g_BattleSlotRecords[index + MAX_PARTY_MEMBERS].tag == g_BattleSlotRecords[slot].tag
+                && g_BattleSlotFlags[slot].inUse == 0) {
+                g_BattleSlotRegs[index].wordRegs[(*p)->operand1] = BattleSlotBitMask(slot);
                 break;
             }
-            buf[idx] = 1;
+            tried[slot] = 1;
         }
     }
 }
 void BattlePickFreeActorSlotWithSameTag(BattleCommand **p, u8 index) {
-    u8 buf[8];
+    u8 candidates[BATTLE_ACTOR_SLOT_COUNT - MAX_PARTY_MEMBERS];
     s32 i = MAX_PARTY_MEMBERS;
     s32 count = 0;
-    s32 lastIndex;
-    u16 *pField = g_BattleSlotRegs[index].wordRegs;
 
-    pField[(*p)->operand1] = 0;
+    g_BattleSlotRegs[index].wordRegs[(*p)->operand1] = 0;
     for (; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
-        u8 idx = i;
-
-        if (BattleSlotFlagsC002ClearRecordIdle(idx, (*p)->operand2) != 0
+        if (BattleSlotFlagsC002ClearRecordIdle(i, (*p)->operand2) != 0
             && g_BattleSlotRecords[index + MAX_PARTY_MEMBERS].tag == g_BattleSlotRecords[i].tag
             && g_BattleSlotFlags[i].inUse == 0) {
-            buf[count++] = idx;
+            candidates[count++] = i;
         }
     }
-    // retail forms the bound before the empty check, so it is a statement here
-    lastIndex = count - 1;
     if (count != 0) {
-        u16 result = BattleSlotBitMask(buf[GameRandomByteRange(0, lastIndex)]);
-        s32 slot = (*p)->operand1;
-        u16 *pRow = g_BattleSlotRegs[index].wordRegs;
-
-        pRow[slot] = result;
+        g_BattleSlotRegs[index].wordRegs[(*p)->operand1] = BattleSlotBitMask(candidates[GameRandomByteRange(0, count - 1)]);
     }
 }
