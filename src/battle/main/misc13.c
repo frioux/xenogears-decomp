@@ -209,397 +209,8 @@ extern s32 func_80086C88(u8, s32, s32, u8, u_long **);
 extern void HeapFree(void *);
 extern s32 BattleUpdateFrame(void);
 
-/* PARKNOTE 60.72%, 1172 bytes (retail 1196 = 299 insns, 6 short): every arm's shape,
-   load widths, call sites and the two queue-store groupings below are retail's; the
-   residual is the loop's INDUCTION VARIABLES. Retail keeps six (s0 = i*0x170 as a byte
-   offset for the gp-relative per-slot symbols, s2 = i, s3 = g_BattleCommandRows +
-   arg0*0x48 + i*2 as a u16 pointer with displacement 0, s4 = g_BattleCommandRows -
-   0x138, s5 = g_BattleCommandRows - 0x130 + i*0x1C for the 0x1C-byte per-slot record,
-   s6 = D_800CCDC4 + i*0x170 for the +0x90 word); this body gets four. Evidence that
-   retail had ONE SYMBOL PER PER-SLOT FIELD, not one struct: the original object relocs
-   D_800CCD36 (+2), D_800CCD38/3A (+4/+6), D_800CCDC4/C6 (+0x90/+0x92), D_800CCDEC
-   (+0xB8), D_800CCDF0 (+0xBC), D_800CCE08 (+0xD4) with zero addend, plus
-   g_BattleSlotEntries for the +0x30 word. Trying `extern u16 D_800CCDC4[]` +
-   `D_800CCDC4[i * 0xB8]` is the untried lever: that strength-reduces to retail's s6
-   pointer, while `g_BattleSlotEntriesBase[i].unk90` (this body) does not.
-   Two other things retail shows that this body cannot spell from one struct:
-   - the +0 and +4 words are read SIGNED (lh) in arms 0/5/7/8 and 1/9 but UNSIGNED
-     (lhu) in cases 2, 3, 10 and 11, and the duration word likewise - the original
-     must have had two typed aliases of each address; here that is the (s16 *) casts
-     at the signed sites, and those casts are not the source's shape either.
-   - the four stores at +0/+4/+0x90/+0xB8 go through s4 = g_BattleCommandRows - 0x138
-     as `lui at,1 / addu at,s4,at / sh -0x71xx(at)` (base + 0x8E84..0x8F3C). That is
-     gcc forming the address from an already-live nearby symbol; no plain
-     `g_BattleSlotEntriesBase[i].field` reproduces it, so those 12 instructions differ
-     however the fields are spelled.
-   Verified while decoding, do not re-derive: cases 1/9 only decrement and do NOT store
-   to the queue; case 3 only clamps and does NOT store to the queue (its two exits jump
-   past .L80085A5C to the loop tail); cases 2/10/11 and both halves of 0/5/7/8 do;
-   the 0x8000 test and the enabled test both continue without touching anything.
-   Best body (60.72%); the arms' arm-order/queue-store split is right, so a rewrite only
-   needs to change how the per-slot words are named and how the duration row is indexed. */
-/* PARKNOTE 64.20%, 1140 bytes (retail 1196 = 299 insns; this body is 14 insns SHORT).
-   Round 428 measured, from the 60.72% body below: hoisting the duration-row read into a
-   walked pointer (`u16 *pRows = &g_BattleCommandRows[arg0 * 0x24]`, read pRows[i] /
-   ((s16 *)pRows)[i]) took it to 63.97% / 1156 bytes, and hoisting the command id the same
-   way (`u8 *pCmd = &g_BattleActorCommandIds[arg0 * 0x48]`, switch (pCmd[i])) to 64.20% /
-   1140. That is retail own shape: s3 = rows + arg0*0x48 walked by 2 with `lh/lhu 0(s3)`,
-   and fp = arg0*0x48 hoisted for the id read - without the pointer gcc re-forms the whole
-   `(u8)arg0 * 0x48` per iteration (5 insns) and the row address per arm site (2 insns).
-   The remaining 14 insns are three spelling problems, none of them tried:
-   1. WIDTHS. This body still reads the two hp words as the struct u16 field and converts
-      (lhu + sll 0x10 + sra 0x10, 4 extra insns at the arm 0 and arm 1 sites); retail has
-      `lh` there and `lhu` in cases 2/3/10/11 - the same word. The fix is to declare
-      BattleSlotStatEntry.hp and .unk4 as `s16` (arm 0/1 then load lh directly) and read
-      them as `*(u16 *)&...hp` at the unsigned sites (a cast lvalue loads lhu with no
-      conversion). Not done: it also feeds the matched BattleResetActorStatDisplay, so it
-      needs a check_bin after the change.
-   2. The unk90 word still gets a `la g_BattleSlotEntriesBase+144` base pointer in a saved
-      register (retail reads it through s6 = D_800CCDC4 + i*0x170, a walked pointer, and
-      STORES it through the s0 byte offset, i.e. two different bases for one address).
-   3. retail derives the record byte and the three far stores from ONE base s4 = rows -
-      0x138 (stepped by 0x170), with the record at 8(s4) stepped by 0x1C; this body uses a
-      second `la g_BattleSlotRecords+4` pointer and %hi/%lo for the far stores.
-   Everything else in the arms (queue-store split, case 1/9 and case 3 not storing, the
-   two ori 0x8000 chains in retail order, both BattleReleaseCharSlot paths) is retail. */
-/* PARKED 65.63%, 1140 bytes / 285 insns (retail 1196 / 299; 14 insns short).
-//    Round 441 redo: un-parked and re-measured the 64.20% body, then took it to 65.63 in two
-//    measured steps, both now in the body below.
-//    1. 64.20 -> 65.51: the row base and the command-id read as byte arithmetic off the
-//       symbol - `s32 ofs = arg0 * 0x48; pRows = (u16 *)((u8 *)g_BattleCommandRows + ofs);`
-//       and `switch (*(u8 *)((u8 *)g_BattleActorCommandIds + ofs + i))`. That is retail's own
-//       shape: fp/s8 holds arg0*0x48, s3 = ofs + rows, and the id read re-forms
-//       lui/addiu of the symbol every iteration and then emits `addu v0,fp,v0; addu v0,v0,s2`
-//       (tree sym+ofs then +i). A plain `arr[ofs + i]` emits the two addus the other way
-//       round and through $at.
-//    2. 65.51 -> 65.63: the two flag-word updates in the arm 0/5/7/8 sub-branches written as
-//       `*(u16 *)((u8 *)g_BattleCommandRows + 0x900) |= BattleSlotBitMask(i)`. That IS retail:
-//       the object has `lhu v1,0x900(s7); or; sh v1,0x900(s7)` there with NO relocation, while
-//       the 0x8000 test above it reads the same word through a proper %hi/%lo reloc of
-//       g_BattleSlotFlag8000Mask. One word, two spellings in one function.
-//    NEW EVIDENCE, read off the OBJECT this round (objdump -dr expected/asm/battle/main/misc13.s.o,
-//    not the .s): retail's four far stores carry NO relocation either, so no symbol spelling
-//    can reproduce them - `lui at,0x1; addu at,s4,at; sh/sw -0x717C/-0x7178/-0x70EC/-0x70C4(at)`
-//    are the hp/unk4/unk90/unkB8 stores at +0x8E84/+0x8E88/+0x8F14/+0x8F3C off s4, and
-//    0x10000-0x70C4 is gcc's %hi/%lo split of a CONSTANT, i.e. the 1998 source added
-//    compile-time offsets to a pointer it had derived from g_BattleCommandRows. s4 itself is
-//    g_BattleCommandRows - 0x138 and s5 is - 0x130, i.e. -0x9C and -0x98 in u16 units: three
-//    negative-index/offset spellings off that one anchor. 12 instructions are unreachable
-//    with any symbol spelling and the frame/saved set follows from the rest.
-//    Still unexplained, and the only path to 100: retail keeps the rows base in s7 across the
-//    whole loop (frame 0x58, 10 saved registers) and forms every per-slot address from it,
-//    where this body saves 8 (frame 0x48 today, 0x40 before step 2) and forms the flag word's
-//    address once in the prologue (`addiu s6,v1,0x900`) instead of as a 0x900 displacement.
-//    A spelling that keeps s7 live as the base (rather than a constant pointer) is what would
-//    re-rank the allocator; nothing shippable found for it this round.
-//    Also re-decoded, unchanged: the widths (hp/unk4 read `lh` in arms 0/5/7/8 and 1/9 and
-//    `lhu` in 2/3/10/11 - the same words, so the original had two typed aliases), the
-//    per-slot fields as separate %hi(sym)+s0 accesses with s0 = i*0x170 walked, and
-//    `((u8 *)g_BattleSlotRecords + 4)[i * 0x1C]` scoring identical (1136 bytes, 65.51) to
-//    `g_BattleSlotRecords[i * 0x1C + 4]`, which is kept because gcc already walks that
-//    pointer by 0x1C. */
-// PARKED 66.44% (1136 bytes / 284 insns; retail 1196 / 299, 15 short). Round 551 redo:
-//    un-parked, re-measured 65.63, then 65.63 -> 66.44 by reaching the record byte off the
-//    rows symbol: `u8 *pRec = (u8 *)g_BattleCommandRows - 0x130; ... pRec[i * 0x1C]`
-//    (g_BattleSlotRecords = rows - 0x134). That now emits retail's own `addu $19,$3,-304`,
-//    so retail's s5 IS source-reachable; the base still lands in v1 (call-clobbered,
-//    rematerialised after every jal) instead of retail's s7.
-//    CORRECTION to the 60.72 note above: "one symbol per per-slot field" is WRONG, it is a
-//    splat naming artifact - expected/asm/battle/main/misc13.s.o is splat's reassembly of the
-//    linked overlay, so every referenced address gets its own name (R_MIPS_HI16 D_800CCD36 is
-//    the same bytes as g_BattleSlotEntriesBase+2). The "12 unreachable instructions / no
-//    symbol spelling reproduces them" conclusion is therefore invalid.
-//    Addresses (symbol_addrs): rows 0x800C3FE8, records 0x800C3EB4, flag mask 0x800C48E8 =
-//    rows+0x900, entries base 0x800CCD34 (+0x30 = g_BattleSlotEntries), D_800CCDC4 =
-//    base+0x90. Retail keeps s7 = rows and addresses ALL of these relative to it: s5 =
-//    s7-0x130, s4 = s7-0x138, `0x900(s7)`, and the four far stores at s4+0x8E84/+0x8E88/
-//    +0x8F14/+0x8F3C (= base+0, +4, +0x90, +0xB8 of slot i). gcc cannot fold two distinct
-//    symbols into one base+constant, so the 1998 source reached rows, the record table AND
-//    the flag mask through ONE object - a single battle-state struct. NEXT ROUND: declare
-//    that struct (rows member at 0x800C3FE8, records at -0x134, flag mask at +0x900, slot
-//    entries at +0x8E84) and spell the four stores off the base pointer; that is the only
-//    route to retail's `lui at,0x1 / addu at,s4,at / sh -0x717C(at)` and to the 10-register
-//    frame.
-//    Measured and rejected this round: hp/maxHp/unk4/unk6 declared s16 with plain reads at the
-//    lh sites and u16 casts at the lhu sites = 59.33% / 1184 bytes / 296 insns (bigger code,
-//    lower score). The u16 struct with the s16 pointer casts stays.
-// ROUND 588: re-measured this body at 71.61 / 1164 bytes / 291 insns (retail 313 insns as disassembled,
-// .size 0x4AC). No new best; the note's two residuals stand and one of them is now smaller than it
-// looked: MOST of the 459 differing lines are RELOC NAMES, not instructions - retail names
-// g_BattleSlotEntries / D_800CCDC4 / D_800CCDEC / D_800CCDF0 / D_800CCD36 per word where this body
-// spells them g_BattleSlotEntriesBase + 0/48/184/188/212/2304, the same bytes under the overlay's
-// absolute undefined_syms (SECOND-EXCEPTION class, so those sites cost zero instructions).
-// The real instruction deficit is the arm bodies, not the addressing: every s16 site costs 2 extra
-// instructions because the field is u16 here and the s16 view folds to 'lhu + sll 0x10 + sra 0x10'
-// where retail has a bare 'lh' (case 0/5/7/8 alone: 5 insns here against retail's 3).
-// THE li-s7-0x1 HOIST IS A CROSS-JUMP QUESTION, NOT A LOOP.C ONE: retail's five
-// 'g_BattleCommandQueue[i + 0x2EB] = 1;' tails are merged by jump.c into ONE block at the loop bottom
-// (.L80085A5C: lw queue / ori v1,zero,0x1 / addu / sb), which is why the constant is re-formed there
-// and costs no saved register. This body keeps the five stores separate, so loop.c hoists the 1 into
-// $s7 (li s7,0x1 in the prologue) and the frame is 0x48 with 9 saved words against retail's 0x58 with
-// 10 - both facts are downstream of the missing cross-jump. Next lane: spell the arms so the stores
-// are jump.c-identical (they already are textually, so try 'continue'-free single-store shapes), or
-// take the s16-field question and this one together, since the arm bodies are what differ.
-// PARKED 74.97%, 1192 bytes / 298 insns (retail 1196 / 299: ONE instruction short). Frame is
-// 0x58 with 10 saved words, i.e. retail's exactly. Round 630 redo, measured steps from the
-// 71.61 body:
-// 1. 71.61 -> 70.73 (rejected): moving the row load inside each pRec branch alone.
-// 2. 71.61 -> 73.42: declaring BattleSlotStatEntry.hp and .unk4 as s16 (retail reads exactly
-//    those two words with 'lh' in arms 0/5/7/8 and 1/9 and 'lhu' in cases 2/3/10/11, so the
-//    unsigned sites now cast: *(u16 *)&entry.hp) AND moving the row load into each pRec
-//    branch (retail's arm A loads lh v1,0(s3) and its arm B re-loads lhu v1,0(s3)). The frame
-//    goes from 0x48/9 saved to retail's 0x58/10. Round 551's rejection of s16 was because it
-//    also made maxHp and unk6 signed; only hp and unk4 are signed in retail.
-// 3. 73.42 -> 74.97: the difference into a s32 temp, 'c = a - d; if (c > 0) field = c;' instead
-//    of 'if (a - d > 0) field = a - d;'. THIS IS THE LEVER, and it is gcc 2.7.2 behaviour, not
-//    the allocator: for a TRUNCATING store gcc replaces the operands of the stored expression
-//    with ZERO-EXTENDED HImode views, so the direct spelling emits FOUR loads in each signed
-//    arm (lhu+lh of the field, lh+lhu of the row = 2 extra symbol-relative loads, 6 insns at 3
-//    each) where retail keeps the sign-extended values in registers ('move a1,v0 / move a0,v1 /
-//    subu v0,a1,a0'). The SImode temp forces one subu of the sign-extended values and drops
-//    1220 -> 1192 bytes.
-// Residual (1 instruction, and ~45 reloc names): retail's arm bodies are 3 insns bigger than
-// this one (it re-materialises the address for the store and recomputes the difference), so the
-// deficit lives in the tail (retail re-forms 'ori v1,zero,1' inside the merged queue store,
-// this body hoists it as 'li $23,1'). Closing the 45 reloc-name sites needs the per-word
-// symbol spelling (objdump names them D_800CCD36/D_800CCD38/D_800CCDEC/D_800CCDF0/D_800CCE08,
-// one addend each) - NOT attempted, but with the size now within 4 bytes it no longer needs any
-// instruction change, so it is the cheapest remaining route to a MATCH.
-// Verified while decoding, do not re-derive: the four 'far stores' at pSlot + i*0x170 + 0x8E84 /
-// +0x8E88 / +0x8F14 / +0x8F3C ARE entriesBase[i].hp / .unk4 / .unk90 / .unkB8 (pSlot =
-// g_BattleCommandRows - 0x138, and rows + 0x8D4C is entriesBase), so those stores carry no
-// relocation in retail's object and are already reproduced.
-// PARKED 86.42% (1192 bytes / 298 insns; retail 1196 / 299, ONE instruction short). Round 640
-// redo, measured from the 74.97 body:
-// 1. 74.97 -> 85.20: the SWITCH BODY ORDER. The park had the arms in case-value order
-//    (0/5/7/8, 1/9, 2, 3, 10, 11); retail emits them in the order 0/5/7/8, 2, 1/9, 3, 10, 11
-//    (.L8008570C, .L8008583C, .L80085908, .L80085954, .L800859CC, .L80085A18, i.e. not value
-//    order), and cc1 lays case bodies out in SOURCE order while the jump table stays in value
-//    order. Reordering the case labels in the C reproduced retail's block order exactly and
-//    +10.23 points; the jump table is unchanged (built from the sorted case vector), so this
-//    cannot shift the overlay. This run also carried change 2, so the reorder's own share is
-//    not separately measured - it is the change that took the diff from "every branch target
-//    wrong" to "every branch target right", which no allocator edit can do.
-// 2. (in the same run) the two SIGNED arms' store spelling. With
-//    "c = a - d; if (c > 0) hp = c;" (a, d s16) and the direct "if (a - d > 0) hp = a - d;"
-//    gcc emits FOUR loads per arm (lhu+lh of the field and lhu+lh of the row, because the
-//    HImode store expression re-loads its operands zero-extended) and re-forms the %hi/%lo
-//    address twice, at retail's frame 0x58 with 10 saved words: 1220 bytes / 305 insns.
-// 3. back to s32 locals for those two arms (74.97's types, direct spelling kept): 86.42% /
-//    1192 bytes / 298 insns and the frame back to 0x38 with 9 saved - so the frame follows
-//    the arm bodies, not the case reorder.
-// RESIDUAL, named: retail recomputes the difference for the STORE as a separate HImode
-//    expression while the test uses the SImode one, so each of arms 0/5/7/8 (hp), 1/9 (unk4)
-//    and 10 (unk90) carries one extra "subu" and, in the two signed arms, two "move"s that
-//    copy the sign-extended operands to caller-saved regs before the test destroys them
-//    (retail: lh, lh, move a1, subu, blez, move a0, subu, sh - this body: lh, lh, subu, blez,
-//    sh). Arm 10 shows the other face of the same thing: retail re-loads pRow with lhu for
-//    the store and keeps pMeter in v1, where this body reuses the test result. Any spelling
-//    whose store operand is the same SImode expression as the test CSEs into one subu (s32
-//    locals), and any spelling with s16 locals makes both operands re-load (4 loads), so the
-//    HImode-minus form in between is not reachable from C by any of: direct memory operands,
-//    s32 locals, s16 locals, a u16/s16 temp for the value, or the (u16) casts the unsigned
-//    arms use. One instruction short + the ~45 splat reloc names (SECOND-EXCEPTION class:
-//    this body spells the per-word addresses g_BattleSlotEntriesBase + 0/2/4/6/0x90/0x92/
-//    0xB8/0xBC/0xD4 with an addend where the reassembled original names D_800CCD36 and
-//    friends) are what stand between this and a MATCH.
-// Not measured this round: the case reorder on its own (74.97's arm bodies) - runs 2 and 3 are
-//    the only scored bodies after the re-measure, so neither note above is a single-variable
-//    experiment.
-// PARKED 88.58%, 1192 bytes / 298 insns (retail 1196 / 299, ONE insn short). Round 665 redo
-//    from the 86.42 body: THE ROW READ IS VOLATILE. objdiff 86.42 -> 88.58 with the row pointer
-//    declared 'volatile u16 *' (signed sites read through (volatile s16 *)), no other change.
-//    Case 10 is now INSTRUCTION-IDENTICAL to retail, and it is the proof: the source writes the
-//    difference TWICE ('if (meter - row > 0) meter = meter - row;'), and with a plain row gcc CSEs
-//    the second read away (one lhu + one subu) where retail has lhu, lhu, subu, blez, lhu, subu
-//    (meter reloaded? no - meter stays in v1, the ROW reloads). Only a volatile/opaque row read
-//    reproduces that, so the 1998 row pointer was volatile (or equivalent). Isolated measurement:
-//    with the row volatile at case 10 ONLY, 1204 bytes / 301 insns, case 10 exact.
-//    Remaining, in order of size:
-//    1. arm 0/5/7/8's hp path: retail lh, lh, move a1, subu, blez, move a0, subu, sh = 8 insns (it
-//       RECOMPUTES the difference for a truncating HImode store, keeping the sign-extended operands
-//       in a1/a0; the blez delay slot is filled with 'move a0,v1'); this body has lh, lh, subu, blez
-//       = 6 with nop delay slots. The copies are gcc 2.7.2's HImode-store expansion, not reachable
-//       from any s32 spelling tried; with the row now volatile the same 2-load shape exists, so the
-//       next spelling to try is 'hp = <HImode lvalue> - row' with an s16 temp (NOT the s16 struct
-//       field - that was 1220/305, measured round 640).
-//    2. arm 0/5/7/8's unkB8 store and case 2's unkB8 clamp: retail jump.c-threads them into ONE
-//       shared 'sw v0,D_800CCDEC' block (case 0 does 'bgtz v0,.L800858A0', the delay slot holding
-//       'andi s1,s2,0xff'); this body has two inline 3-insn stores (+3 insns).
-//    3. the command-id read: retail forms 'la v0,sym' then 'addu v0,s8,v0; addu v0,v0,s2; lbu'
-//       (sym+ofs then +i, 5 insns); this body gets 'addu v0,i,ofs' in the beqz delay slot then
-//       'lui at; addu at,at,v0; lbu' (4 insns) - the tree is reassociated to (sym + (ofs+i)).
-//    4. frame: retail 0x58 / 10 saved (s1 = (u8)i is kept across both calls, s7 = rows); this body
-//       saves 9 (its s7 holds the 'li 1' that retail re-forms inside the merged queue store).
-//    ~40 sites still differ only in reloc NAME (retail's expected object names D_800CCD38 /
-//    D_800CCDC4 / D_800CCDEC / D_800CCE08 per word, this body names g_BattleSlotEntriesBase +
-//    addend). Those are splat artifacts of the linked overlay (round 551's correction), so they cost
-//    objdiff points but never bytes; the byte count above is the real gap.
-//    2.6.0 scores this function 89.34 and drops the unit's matched functions below 100
-//    (BattleResetActorStatDisplay 99.19), so the unit is not a 2.6.0 unit; cdk 58.11. Not a preset
-//    question.
-//    Verified while decoding, do not re-derive: cases 1/9 only decrement, case 3 only clamps (both
-//    jump past the queue store); the arm order in the C must stay 0/5/7/8, 2, 1/9, 3, 10, 11.
-// PARKED 91.40% (1180 bytes / 295 insns; retail 1196 / 299 - 4 SHORT). Round 685.
-//    Measured, from the round-665 88.58 body (four scoring runs, each a new best):
-//    1. THE SIGNED ARMS ARE DIRECT HImode LVALUES, not s32 locals. `hp - pRow[i] > 0` and
-//       `hp = hp - pRow[i]` (pRow an s16 pointer) reproduces retail byte for byte -
-//       `lh,lh,move a1,subu,blez,move a0,subu,sh` - because gcc re-materialises a TRUNCATING
-//       store's operands. The 88.58 body loaded both into s32 locals, which CSEs the two
-//       subtractions into one. Same for case 1/9 (unk4). Unsigned sites read `*(u16 *)&pRow[i]`.
-//       This alone fixed arms 0/5/7/8 AND 1/9 (previously 2 insns short each).
-//    2. THE QUEUE STORE IS REACHED THROUGH ONE LABEL (`goto slotQueued;`), which is what kills
-//       loop.c's `li s7,1` hoist: with the store written in each of the four arms, loop.c keeps
-//       the constant in a saved register and the whole allocation shifts one place. With one
-//       store, `1` is re-formed in the store block exactly as retail does (round 590 measured
-//       the same effect at 71.01; combined with (1) it pays).
-//    3. A `u8 slot; slot = i;` local passed to BattleSlotBitMask/BattleReleaseCharSlot gives gcc
-//       retail's spare saved register (`andi s1,s2,0xff` once per arm, then `move a0,s1`),
-//       and (4) `u = pRow[i] + unkB8` (row first) fixes the addu operand order in case 2.
-//    With those four, the frame (0x58), the saved set and EVERY register role are retail's:
-//    s0 = i*0x170, s1 = slot, s2 = i, s3 = row, s4 = rows-0x138, s5 = rows-0x130, s6 = +0x90
-//    word, s7 = g_BattleCommandRows, fp = arg0*0x48. Arms 0/5/7/8, 1/9, 2 and 3 are now
-//    instruction-identical (including the andi in the bgtz delay slot).
-//    WHERE THE 4 MISSING INSTRUCTIONS ARE: retail leaves `nop` in three delay slots this body
-//    fills (case 2's two pRec/curve tests and case 3) and its tail is TWO blocks,
-//    `.L80085A70: addiu s3,s3,2` then the increments, which cases 1/9 enter PAST with their own
-//    addiu in the jump delay slot; this body has one shared increment block. The id read is one
-//    insn cheaper here too (retail: la v0,ids / addu v0,fp,v0 / addu v0,v0,s2 / lbu; this body
-//    folds i+ofs into the beqz slot and loads through $at). Tried and identical: `ofs + i` vs
-//    `((u8 *)ids + ofs)[i]` vs `g_BattleActorCommandIds[ofs + i]` (all 91.40 / 1180).
-//    ~40 sites still differ only in relocation name (this body spells the per-word addresses
-//    g_BattleSlotEntriesBase + 0/2/4/6/0x90/0x92/0xB8/0xBC/0xD4, retail's reassembled object
-//    names D_800CCD36, D_800CCD38, D_800CCDC4, D_800CCDEC, D_800CCDF0, D_800CCE08 - splat
-//    artifacts, zero bytes). gcc still uses `lui at` for the g_BattleSlotFlag8000Mask
-//    read-modify-write where retail keeps the address in a0 (same insn count).
-//    Not a preset question (2.6.0: 89.34 and it breaks the unit's matched functions; cdk: 58.11).
-// PARKED 91.98% (1180 bytes / 295 insns; retail 1196 / 299 - 4 SHORT). Round 694.
-//    Round-685 91.40 body -> 91.98 in one scored change: THE CONTROL FLOW WAS WRONG CODE. Cases 1/9 and
-//    3 ended in 'break;' with the single queue store written AFTER the switch, so they fell into
-//    'g_BattleCommandQueue[i + 0x2EB] = 1'. Retail jumps PAST it (j .L80085A70+0x4). The honest shape
-//    is 'continue;' for cases 1/9 and 3 and 'default: continue;', with the one queue store reached by
-//    'break' from the four queueing arms (0/5/7/8, 2, 10, 11) and by fallthrough from case 11. That
-//    reproduces retail's branch targets and its delay-slot filling: the four 'j' now land on the latch
-//    with an increment hoisted in (mine 'addiu s4,s4,368', retail 'addiu s3,s3,2' - only the LATCH
-//    INCREMENT ORDER differs there).
-//    THE FOUR MISSING INSTRUCTIONS, both named and both re-derived this round by an opcode-by-opcode
-//    count against retail (299 vs 295):
-//    1. CASE 10 IS 3 SHORT. Retail: lhu v1,0(s6)[meter] / lhu v0,0(s3)[row] / subu v0,v1,v0 / blez /
-//       lhu v0,0(s3) / nop / subu v0,v1,v0 / sh - it RE-LOADS THE ROW for the store and keeps meter in
-//       v1. This body keeps the row in v1 across the test (lhu a0,0(s6) / lhu v1,0(s3) / subu v0,a0,v1)
-//       so gcc reuses it. The source already writes the difference twice.
-//       MEASURED, and this is the useful part for the next round: the reload IS reachable. Spelling the
-//       store through the walking row pointer as
-//       '*(u16 *)(pSlot + i * 0x170 + 0x8F14) = pMeter[i * 0xB8] - *(u16 *)&pRow[i];'
-//       makes gcc treat the store as possibly-aliasing the row, reload it, and lands the body at
-//       EXACTLY retail's 1196 bytes / 299 insns - but that store's ADDRESS then costs 6 instructions
-//       (lui a2 / addiu a2,-312 / addu v1,s0,a2 / lui at,1 / addu at,v1,at / sh) where retail has 3
-//       (lui at,1 / addu at,s4,at / sh), so it scores 91.54%: net zero on count, and a lower fuzzy
-//       score. Spelling the same store as '*(u16 *)((u8 *)g_BattleSlotEntriesBase + i * 0x170 + 0x90)'
-//       folds straight back to the struct access (no reload, 1180 / 295 / 91.98). So case 10 is a pure
-//       allocator tie: the +3 reload and the -3 address cannot both be had.
-//    2. THE 0x8000 EARLY-OUT MASK RMW IS 1 SHORT. Retail: lui a0,%hi / addiu a0,%lo / lhu v1,0(a0) /
-//       or / j / sh v1,0(a0) - it CSEs the symbol address into a0 across the call. This body gets
-//       lui v1 + lhu v1,0(v1) and lui at + sh v1,0(at) (assembler-macro form). The inner arms' spelling
-//       (*(u16 *)((u8 *)pRows + 0x900) |= mask) already reproduces retail's lhu v1,2304(s7) /
-//       sh v1,2304(s7) and is NOT the same shape, so the two sites cannot share one spelling.
-//    Also measured and rejected this round: 'volatile s16 *pRow' plus volatile u16 row reads on top of
-//    the direct-HImode signed arms = 85.14% / 1252 bytes (it makes the signed arms reload the row
-//    instead of copying it into a1/a0, which is retail's shape there).
-//    ~40 sites still differ only by reloc name (this body spells g_BattleSlotEntriesBase + 0/2/4/6/
-//    0x90/0x92/0xB8/0xBC/0xD4/0x30 where the reassembled object names D_800CCD36 / D_800CCD38 /
-//    D_800CCDC4 / D_800CCDEC / D_800CCDF0 / D_800CCE08). Zero bytes, objdiff-only (SECOND EXCEPTION).
-//    Not a preset question: 2.6.0 = 89.34 and it breaks the unit's matched functions; cdk = 58.11.
-//    Verified while decoding, do not re-derive: cases 1/9 only decrement, case 3 only clamps (both jump
-//    past the queue store); the arm order in the C must stay 0/5/7/8, 2, 1/9, 3, 10, 11; the four far
-//    stores at pSlot + i*0x170 + 0x8E84 / +0x8E88 / +0x8F14 / +0x8F3C ARE entriesBase[i].hp / .unk4 /
-//    .unk90 / .unkB8 (pSlot = g_BattleCommandRows - 0x138, rows + 0x8D4C = entriesBase), so pSlot must
-//    keep walking: 'pSlot + K' without the i*0x170 term would be loop-invariant and wrong.
-// PARKED 91.98% (1180 bytes / 295 insns; retail 1196 / 299 - 4 SHORT). Round 705 redo lane: un-parked, re-measured
-//   the round-694 body at 91.98 / 1180 / 295, unchanged - the note's number is live, not stale.
-//   RE-DERIVED this round from the .s rather than trusting the note, and the note's own insn count is right
-//   (the file's 311 instruction lines minus the 12 jtbl .word entries = retail's 299; .text 0x15B28..0x15FD4).
-//   THE FOUR MISSING INSTRUCTIONS, confirmed as the note states, both pure CSE/allocation facts:
-//   1. CASE 10 (.L800859CC) IS 3 SHORT: retail does lhu v1,0(s6)[+0x90] / lhu v0,0(s3)[row] / subu / blez /
-//      lhu v0,0(s3) RELOAD / nop / subu / sh - the row load is repeated after the branch, and the first copy is
-//      destroyed by the in-place subu. This body keeps the row in one register (lhu a0,0(s6) / lhu v1,0(s3)), so
-//      gcc never re-issues it. NOT reachable by respelling the store: the note's pSlot spelling buys the reload
-//      but the store address then costs 3 insns more than retail's 'lui at,1 / addu at,s4,at / sh' (s4 = the
-//      walking pRec+i*0x170, which the four far stores share) - net zero and a lower fuzzy score (91.54).
-//   2. THE 0x8000 EARLY-OUT RMW IS 1 SHORT: retail 'la a0,<flag>' then lhu/or/j/sh through a0; this body gets
-//      lui v1 + lhu v1,0(v1) and lui at + sh v1,0(at) (assembler-macro form, same count as retail's la pair but
-//      one extra lhu/sh base). The inner arms' '*((u16 *)((u8 *)pRows + 0x900)) |= mask' already reproduces
-//      retail's lhu v1,2304(s7) / sh v1,2304(s7), so the two sites provably cannot share one spelling.
-//   So the function has no linkable body: every spelling measured lands at 295 (4 short) or at 299 with the
-//   store address +3/-3 netting zero. ~40 sites still differ only by reloc name (g_BattleSlotEntriesBase+K vs
-//   D_800CCD36/38/C4/EC/F0/08 - splat artifacts, zero bytes, SECOND EXCEPTION). Not a preset question (2.6.0
-//   89.34 and it breaks the unit's matched functions; cdk 58.11). The round-694 findings all stand (the arm
-//   order 0/5/7/8, 2, 1/9, 3, 10, 11; 'continue' for 1/9/3/default; pSlot must keep walking).
-// PARKED 92.69% (1192 bytes / 298 insns; retail 1196 / 299 - ONE SHORT). Round 722 redo: NEW BEST, from
-//   the round-694 91.98 / 1180 / 295 body, by ONE edit - THE CASE-10 STORE'S ROW READ IS VOLATILE:
-//   'g_BattleSlotEntriesBase[i].unk90 = pMeter[i * 0xB8] - *(volatile u16 *)&pRow[i];' while the TEST above it
-//   keeps the plain read. That buys the row RELOAD and its load-delay nop retail has (lhu v1,0(s6) / lhu v0,0(s3) /
-//   subu / blez / lhu v0,0(s3) / nop / subu / sh) for retail's OWN store address (s4 = pRec + i*0x170 + 0x90), so
-//   the round-694 claim that the reload 'cannot be had without a 6-insn store address' is WRONG: 295 -> 298 insns
-//   at +12 bytes, and the case-10 arm is now instruction-identical. The volatile also rotated the callee-saved map
-//   (i is now $s3 and pRow $s2, retail has i $s2 / pRow $s3), which is why the differing-line count rose to 323.
-//   THE ONE MISSING INSTRUCTION, re-derived: the switch selector. Retail builds 'lui v0,%hi / addiu v0,%lo /
-//   addu v0,s8,v0 [base+ofs] / addu v0,v0,s2 [+i] / lbu v1,0(v0)' and leaves the early-out beqz's delay slot a
-//   'nop'; this body instead computes the index sum 'addu v0,s8,s3' IN that delay slot and then adds the base in
-//   one 'addu at,at,v0', so the read is 4 insns against retail's 5 + its nop. Measured identical (298 / 1192 /
-//   92.69, byte for byte) this round: '(g_BattleActorCommandIds + ofs)[i]' for the subscript, and a 'u8 cmd;'
-//   local read before the switch - both fold to the same tree. So the last instruction is a reorg fact (the
-//   index sum is ready before the branch and fills the slot), not a source one.
-//   Everything in the round-685/694/705 notes stands (arm order 0/5/7/8, 2, 1/9, 3, 10, 11; 'continue' for
-//   1/9/3/default; the 0x8000 RMW's lui a0/addiu a0 split; ~40 reloc-name-only rows; not a preset question).
-// PARKED 94.96% (1196 bytes / 299 insns = retail's EXACT size and count). Round 731 lane, from the round-722 92.69/1192/298 body, TWO measured edits:
-//   1. the switch selector: 'pIds = g_BattleActorCommandIds + ofs;' assigned INSIDE the loop right before the
-//      switch, switch on 'pIds[i]' -> buys retail's 5-insn selector exactly (lui v0 / addiu v0 / addu v0,s8,v0 /
-//      addu v0,v0,i / lbu v1,0(v0) / nop) where the old 'g_BattleActorCommandIds[ofs + i]' folded the index sum
-//      into the early-out beqz delay slot (4 insns). 92.69/1192/298 -> 93.70/1200/300 (now ONE OVER).
-//   2. the 0x8000 early-out RMW through an array extern with an asm label, declared beside the scalar:
-//      extern u16 g_BattleSlotFlag8000MaskWord[] __asm__("g_BattleSlotFlag8000Mask");
-//      ... g_BattleSlotFlag8000MaskWord[0] |= BattleSlotBitMask(i);
-//      That keeps the address pseudo alive so gcc materialises it ONCE in a0 and reuses it: lui a0 / addiu a0 /
-//      lhu v1,0(a0) / or / j / sh v1,0(a0) - retail's exact shape, with the sh in the j delay slot - where the
-//      scalar spelling gave the two-macro form (lui v1+lhu v1 then lui at+sh) and an extra instruction.
-//      -1 -> 94.96 / 1196 / 299. Both spellings were required; either alone is one insn the wrong side.
-//   Measured DEAD on this body (byte-identical to the macro form): 'u16 *pMask = &g_BattleSlotFlag8000Mask;' with
-//   '*pMask |= BattleSlotBitMask(i)', and the two-statement form 'v = BattleSlotBitMask(i); pMask = &...;
-//   *pMask = *pMask | v;' (gcc rematerialises a scalar's address per use); swapping the declaration order of the
-//   's32 i' / 's16 *pRow' locals.
-//   REMAINING RESIDUAL: (a) the callee-saved MIRROR i<->pRow (retail i=$s2, pRow=$s3, this body the other way,
-//   so every use, the prologue save order and the latch increment order differ: retail 'addiu s3,s3,2 /
-//   addiu s6,s6,368 / addiu s4,s4,368 / addiu s0,s0,368 / addiu s2,s2,1', ours 's4 first'); same ref set on both
-//   sides, so it is the local_alloc tie the levers describe - no spelling found this round; (b) ~40 reloc-name
-//   rows (jtbl_80070250 vs .rodata, g_BattleSlotEntriesBase vs D_800CCD36/38/C4/EC/F0/08 - zero bytes, SECOND
-//   EXCEPTION). Every arm is now instruction-identical to retail's.
-//   Everything in the round-685/694/705/722 notes stands except their 'the reload cannot be had' and 'the selector
-//   is a reorg fact' claims, which the two edits above falsify.
-// PARKED 94.96% (1196 bytes / 299 insns = retail's exact size and count). Round 740 redo: un-parked and re-measured
-//   the round-731 body (94.96 / 1196 / 299, live number, every arm instruction-identical to retail); the whole
-//   residual is the callee-saved MIRROR of the two loop values - retail i=$s2 and the row walker $s3, this body
-//   the other way round (so its prologue save order, every ($sN) operand and the latch increment order differ),
-//   plus ~40 relocation-name rows (jtbl_80070250 vs .rodata, g_BattleSlotEntriesBase+K vs D_800CCD36/38/C4/EC/
-//   F0/08 - zero bytes, SECOND EXCEPTION).
-//   MEASURED THE TIE this round instead of estimating it: cc1 -da -dl -dg -dumpbase dump of the unit (the
-//   unit's own $gcc/$cc_flags out of build.ninja) gives ';; 26 regs to allocate: ... 681 74 680 688 682 78
-//   83' with '681 in 18' and '74 in 19' - the row walker and i are ADJACENT ranks (20 and 21 of 26), i.e. a
-//   near tie a spelling can still move, and the walker sits above i only because of the extra reference the
-//   case-10 volatile read adds to it: without that read the mirror is retail's own (round 722's 92.69 / 1192 /
-//   298 body). So the remaining job is to buy the reload WITHOUT a walker ref, not to find another spelling of
-//   the reload.
-//   Newly measured dead on this body: the case-10 store's row read spelled through the rows base instead of the
-//   walker, '*(volatile u16 *)((u8 *)pRows + ofs + i * 2)' = 92.92% / 1228 bytes / 307 insns (the address costs
-//   3 insns and the walker keeps its rank). Argued, not yet measured: a 'volatile u16 *pVol = &pRow[i];' copy
-//   in the arm should leave the walker's ref count unchanged (one use for the address plus two for pVol's
-//   loads), so it is not the spelling to try first.
-//   Everything in the round-685/694/705/722/731 notes stands (arm order 0/5/7/8, 2, 1/9, 3, 10, 11; 'continue'
-//   for 1/9/3/default; the 0x8000 RMW through the g_BattleSlotFlag8000Mask asm-label array; not a preset
-//   question: 2.6.0 89.34 and it breaks the unit's matched functions, cdk 58.11).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80085618);
-#else
+// The do/while (0) around the character-hp knock-out stores is what gives `i` and
+// `pRow` their registers (it raises the loop depth of the references inside).
 void func_80085618(u8 arg0) {
     s32 i;
     s16 *pRow;
@@ -613,13 +224,14 @@ void func_80085618(u8 arg0) {
     s32 ofs;
     u8 *pIds;
 
+    i = 0;
     ofs = arg0 * 0x48;
     pRows = g_BattleCommandRows;
     pRow = (s16 *)((u8 *)pRows + ofs);
     pMeter = &g_BattleSlotEntriesBase[0].unk90;
     pRec = (u8 *)pRows - 0x130;
     pSlot = (u8 *)pRows - 0x138;
-    for (i = 0; i < BATTLE_ACTIVE_SLOT_COUNT; i++) {
+    for (; i < BATTLE_ACTIVE_SLOT_COUNT; pRow++, pMeter += 0xB8, i++) {
         if (g_BattleSlotEnabledFlags[i] == 0) {
             continue;
         }
@@ -634,20 +246,22 @@ void func_80085618(u8 arg0) {
         case 7:
         case 8:
             if (pRec[i * 0x1C] == 0) {
-                if (g_BattleSlotEntriesBase[i].hp - pRow[i] > 0) {
-                    g_BattleSlotEntriesBase[i].hp = g_BattleSlotEntriesBase[i].hp - pRow[i];
+                if (g_BattleSlotEntriesBase[i].hp - *pRow > 0) {
+                    g_BattleSlotEntriesBase[i].hp = g_BattleSlotEntriesBase[i].hp - *pRow;
                 } else {
+                    do {
                     g_BattleSlotEntriesBase[i].hp = 0;
                     slot = i;
                     *(u16 *)((u8 *)pRows + 0x900) |= BattleSlotBitMask(slot);
+                    } while (0);
                     g_BattleSlotEntriesBase[i].activeEffects[0].active |= 0x8000;
                     if (i >= BATTLE_CHAR_SLOT_COUNT) {
                         BattleReleaseCharSlot(slot);
                     }
                 }
             } else {
-                if (g_BattleSlotEntriesBase[i].unkB8 - *(u16 *)&pRow[i] > 0) {
-                    g_BattleSlotEntriesBase[i].unkB8 = g_BattleSlotEntriesBase[i].unkB8 - *(u16 *)&pRow[i];
+                if (g_BattleSlotEntriesBase[i].unkB8 - *(u16 *)pRow > 0) {
+                    g_BattleSlotEntriesBase[i].unkB8 = g_BattleSlotEntriesBase[i].unkB8 - *(u16 *)pRow;
                 } else {
                     g_BattleSlotEntriesBase[i].unkB8 = 0;
                     slot = i;
@@ -662,14 +276,13 @@ void func_80085618(u8 arg0) {
             break;
         case 2:
             if ((pRec[i * 0x1C] != 0) && (g_BattleSlotCurveRunning == 0)) {
-                u = *(u16 *)&pRow[i] + g_BattleSlotEntriesBase[i].unkB8;
+                u = *(u16 *)pRow + g_BattleSlotEntriesBase[i].unkB8;
                 *(u32 *)(pSlot + i * 0x170 + 0x8F3C) = u;
                 if ((u32)g_BattleSlotEntriesBase[i].unkBC < u) {
                     g_BattleSlotEntriesBase[i].unkB8 = g_BattleSlotEntriesBase[i].unkBC;
                 }
             } else {
-                v = *(u16 *)&g_BattleSlotEntriesBase[i].hp + *(u16 *)&pRow[i];
-                *(u16 *)(pSlot + i * 0x170 + 0x8E84) = v;
+                v = *(u16 *)(pSlot + i * 0x170 + 0x8E84) = *(u16 *)&g_BattleSlotEntriesBase[i].hp + *(u16 *)pRow;
                 if (g_BattleSlotEntriesBase[i].maxHp < v) {
                     g_BattleSlotEntriesBase[i].hp = g_BattleSlotEntriesBase[i].maxHp;
                 }
@@ -677,31 +290,29 @@ void func_80085618(u8 arg0) {
             break;
         case 1:
         case 9:
-            if (g_BattleSlotEntriesBase[i].unk4 - pRow[i] > 0) {
-                g_BattleSlotEntriesBase[i].unk4 = g_BattleSlotEntriesBase[i].unk4 - pRow[i];
+            if (g_BattleSlotEntriesBase[i].unk4 - *pRow > 0) {
+                g_BattleSlotEntriesBase[i].unk4 = g_BattleSlotEntriesBase[i].unk4 - *pRow;
             } else {
                 g_BattleSlotEntriesBase[i].unk4 = 0;
             }
             continue;
         case 3:
             if ((pRec[i * 0x1C] == 0) || (g_BattleSlotCurveRunning != 0)) {
-                v = *(u16 *)&g_BattleSlotEntriesBase[i].unk4 + *(u16 *)&pRow[i];
-                *(u16 *)(pSlot + i * 0x170 + 0x8E88) = v;
+                v = *(u16 *)(pSlot + i * 0x170 + 0x8E88) = *(u16 *)&g_BattleSlotEntriesBase[i].unk4 + *(u16 *)pRow;
                 if (g_BattleSlotEntriesBase[i].unk6 < v) {
                     g_BattleSlotEntriesBase[i].unk4 = g_BattleSlotEntriesBase[i].unk6;
                 }
             }
             continue;
         case 10:
-            if (pMeter[i * 0xB8] - *(u16 *)&pRow[i] > 0) {
-                g_BattleSlotEntriesBase[i].unk90 = pMeter[i * 0xB8] - *(volatile u16 *)&pRow[i];
+            if (*pMeter - *(u16 *)pRow > 0) {
+                g_BattleSlotEntriesBase[i].unk90 = *pMeter - *(volatile u16 *)pRow;
             } else {
                 g_BattleSlotEntriesBase[i].unk90 = 0;
             }
             break;
         case 11:
-            v = pMeter[i * 0xB8] + *(u16 *)&pRow[i];
-            *(u16 *)(pSlot + i * 0x170 + 0x8F14) = v;
+            v = *(u16 *)(pSlot + i * 0x170 + 0x8F14) = *pMeter + *(u16 *)pRow;
             if (g_BattleSlotEntriesBase[i].unk92 < v) {
                 g_BattleSlotEntriesBase[i].unk90 = g_BattleSlotEntriesBase[i].unk92;
             }
@@ -709,69 +320,9 @@ void func_80085618(u8 arg0) {
         default:
             continue;
         }
-        g_BattleCommandQueue[i + 0x2EB] = 1;
+        (g_BattleCommandQueue + i)[0x2EB] = 1;
     }
 }
-#endif
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// PARKED 71.61% (1164 bytes / 291 insns; retail 1196 / 299, 8 short). Round 561: un-parked the
-//    66.44 body, re-measured it, then took it to 71.61 in one measured step. The four arithmetic
-//    stores (case 2 hp and unkB8, case 3 unk4, case 11 unk90) and the 0x8000 flag word are now
-//    reached OFF THE ROWS POINTER rather than through the g_BattleCommandRows /
-//    g_BattleSlotEntriesBase symbols: pRows = g_BattleCommandRows, pSlot = (u8 *)pRows - 0x138,
-//    store at (pSlot + i * 0x170 + 0x8E84) (+0x8E88, +0x8F14, +0x8F3C for the other three),
-//    flag word at *(u16 *)((u8 *)pRows + 0x900). That reproduces retail's
-//    `lui at,0x1 / addu at,s4,at / sh -0x717C(at)` and its `lhu v1,0x900(s7)` exactly, leaving
-//    only the s-register name different. pMeter = &g_BattleSlotEntriesBase[0].unk90 read as
-//    pMeter[i * 0xB8] reproduces retail's `lui s6,%hi(D_800CCDC4)` pointer walked by 0x170.
-//    Residuals, largest first:
-//    1. Frame 0x48 with 9 saved registers against retail's 0x58 with 10. This body spends a saved
-//       register on `li s7,0x1` (the queue store's value, hoisted by loop.c) where retail re-forms
-//       `ori v1,zero,0x1` in the tail; rewriting the store as *(g_BattleCommandQueue + i + 0x2EB)
-//       measured 71.62 / 1164 bytes, i.e. the hoist is gcc's and the spelling does not move it.
-//    2. hp and unk4 are read `lh` in arms 0/5/7/8 and 1/9 but `lhu` in cases 2/3/10/11: the source
-//       had two typed aliases of the same word. `*(s16 *)&entry.hp` folds back to
-//       `lhu + sll 0x10 + sra 0x10`, so those sites cost 2 instructions each; declaring the
-//       fields s16 outright was measured at 59.33 / 1184 (bigger code, lower score).
-//    3. About 50 sites differ only by reloc name (g_BattleSlotEntriesBase + 2 against D_800CCD36).
-//       The linked bytes are identical, but objdiff scores the relocation, so 100.00 per cent here
-//       needs the per-word symbol spelling, and the 8 missing instructions are separate from that.
-//    Verified on the way (do not re-derive): the .rodata jump table is the unit's own, at the very
-//    start of its rodata range (config/battle.yaml [0x760, .rodata, main/misc13]), so a converted
-//    switch would emit it at +0 as well; the arm/queue-store split and the two ori 0x8000 chains
-//    are retail's.
-// ROUND 590 (measured, both rejected): (1) the briefed cross-jump lever, the five
-//    `g_BattleCommandQueue[i + 0x2EB] = 1;` sites rewritten as `goto slotQueued;` with ONE store at
-//    a label at the loop bottom, DOES land retail's single merged store block and drops the
-//    `li s7,0x1` hoist (frame still 0x48, 9 saved), but measures 71.01 / 1152 bytes / 288 insns -
-//    three instructions FURTHER from retail's 1196/299 than this body, so the duplicated stores
-//    were not the deficit. (2) the signed arm loads spelled as a genuine s16 lvalue,
-//    `((s16 *)g_BattleSlotEntriesBase)[i * 0xB8]` (+ `[... + 2]` for unk4), compiles to
-//    BYTE-IDENTICAL code to the `*(s16 *)&entry.hp` casts: 71.01 / 1152, no measurement
-//    change. gcc folds the s16 view back into a `lhu` of the u16 struct field plus an
-//    `sll 0x10 / sra 0x10` pair, so the 2-instruction surcharge per signed site is not reachable
-//    from the C side without declaring the field s16 outright (measured 59.33 in round 551).
-
-
-
 
 void BattleResetActorStatDisplay(s32 arg0) {
     s32 i = 2;
@@ -1521,7 +1072,8 @@ digit:
                             y2Masked, xArg2, (arg1 * 0x20 + 0x78) & 0xF8, 0, (count * 8) & 0xFF);
     g_BattleSpriteColumnWork[0x5D80]++;
     g_BattleSpriteColumnWork[0x5D82]++;
-    return arg1 + 1;
+    arg1++;
+    return arg1;
 }
 #endif
 
@@ -1839,10 +1391,11 @@ s32 func_80086F98(u8 arg0, u8 arg1) {
         for (o = 0; o < 12; o += 4) {
             HeapFree(*(u_long **)((u8 *)g_BattleSlotTextBuffers + o));
         }
-        return result;
+    } else {
+        g_BattleCommandQueue[0x2DC] = arg0;
+        result = 1;
     }
-    g_BattleCommandQueue[0x2DC] = arg0;
-    return 1;
+    return result;
 }
 #endif
 
