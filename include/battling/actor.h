@@ -17,17 +17,17 @@
 // and sets it again when the floor stops the fall; the walk velocity and its push damping
 // only apply while it is set, and message 5 needs both actors on the ground.
 #define BATTLE_ACTOR_FLAG_GROUNDED 0x40000
-// flags bits 20-22: the vertical direction of the step the actor is taking. It is
-// cleared and re-set to one of the two directions when BattleUpdateActorMovement
-// picks the step model for the goal it walks to, and cleared on the frame after.
-#define BATTLE_ACTOR_MOVE_DIR_MASK 0x700000
-#define BATTLE_ACTOR_MOVE_DIR_DOWN 0x100000
-#define BATTLE_ACTOR_MOVE_DIR_UP 0x200000
-// Both direction bits at once: what BattleUpdateActorStatus leaves in the field when the step's
-// move timer runs out, the stop animation.
-#define BATTLE_ACTOR_MOVE_DIR_STOP 0x300000
+// flags bits 20-22: the direction of the actor's hit reaction. BattleActorUpdateHitReaction
+// sets DOWN or UP as it picks the reaction model for the height of hitPosition, and clears the
+// field instead when that direction is already set, so repeated hits alternate two models.
+#define BATTLE_ACTOR_HIT_DIR_MASK 0x700000
+#define BATTLE_ACTOR_HIT_DIR_DOWN 0x100000
+#define BATTLE_ACTOR_HIT_DIR_UP 0x200000
+// Both direction bits at once: what BattleUpdateActorStatus leaves in the field once
+// hitReactionTimer has run out.
+#define BATTLE_ACTOR_HIT_DIR_STOP 0x300000
 // flags bit 24: BattleUpdateActorMoveInput keeps it set while the input direction points into
-// the half-turn window behind the actor's facing; BattleTryQueueMessage5 refuses
+// the half-turn window behind the actor's facing; BattleActorTryBackstep refuses
 // while it is set.
 #define BATTLE_ACTOR_FLAG_FACING_AWAY 0x1000000
 // flags bit 27: the actor is on the second player's side, so it drives gauge record 1,
@@ -40,26 +40,26 @@
 #define BATTLE_ACTOR_FLAGS_GRID_CELL_MASK 0x60000000
 
 typedef struct {
-    u32 unk0 : 1;
-    u32 unk1 : 1;
-    u32 unk2 : 1;
-    u32 unk3 : 3;
+    u32 actionStarted : 1;
+    u32 guardInput : 1;
+    u32 guarding : 1;
+    u32 guardFrames : 3;
     u32 comControlled : 1;
     u32 : 3;
-    u32 unk10 : 1;
-    u32 unk11 : 1;
+    u32 releaseAnim : 1;
+    u32 animFinished : 1;
     u32 modelChange : 1;
     u32 : 2;
-    u32 unk15 : 1;
-    u32 prevUnk15 : 1; // unk15 as of the previous frame
+    u32 dashing : 1;
+    u32 prevDashing : 1; // dashing as of the previous frame
     u32 spinDir : 1;
     u32 grounded : 1;
-    u32 unk19 : 1;
-    u32 moveDir : 3;
-    u32 unk23 : 1;
+    u32 spawningVertexEffects : 1;
+    u32 hitDir : 3;
+    u32 knockedOut : 1;
     u32 facingAway : 1;
-    u32 unk25 : 1;
-    u32 unk26 : 1;
+    u32 snapNextAnim : 1;
+    u32 attackActive : 1;
     u32 side : 1;
     u32 : 1;
     u32 gridCell : 2;
@@ -68,9 +68,9 @@ typedef struct {
 typedef struct {
     u32 mode : 2;
     u32 prevMode : 2; // mode as of the previous frame; a change restarts the mode's effects and sound
-    u32 unk4 : 1;
-    u32 unk5 : 1;
-    u32 unk6 : 1;
+    u32 knockbackLanded : 1;
+    u32 litByAttacker : 1;
+    u32 dashExhausted : 1;
 } ActorStateBits;
 
 #endif

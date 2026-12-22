@@ -42,12 +42,12 @@ typedef union {
     /* 0x0 */ struct {
         /* 0x0 */ u32 random : 8;
         /* 0x0 */ u32 unk2C_8 : 1;
-        // The outcome of the rand() 0xFF roll FieldLoadCharacterWdsBank takes against each
+        // The outcome of the rand() 0xFF roll BattleRollWorkActionFlags takes against each
         // of the work's action chances.
         /* 0x0 */ u32 actionChance0Roll : 1;
         /* 0x0 */ u32 actionChance1Roll : 1;
         /* 0x0 */ u32 actionChance2Roll : 1;
-        // The rand() & 1 coin flip FieldLoadCharacterWdsBank takes: BattleUpdateWorkState0 sends the
+        // The rand() & 1 coin flip BattleRollWorkActionFlags takes: BattleUpdateWorkState0 sends the
         // actor into state 1 (approach and queue messages) when it reads set and
         // into state 2 when it reads clear.
         /* 0x0 */ u32 attackRoll : 1;
@@ -57,7 +57,7 @@ typedef union {
     } bits;
     /* 0x0 */ struct {
         /* 0x0 */ u16 pad2C;
-        /* 0x2 */ u8 unk2E;
+        /* 0x2 */ u8 effectReactCount;
         /* 0x3 */ u8 pad2F;
     } bytes;
 } BattleWorkFlags; // Size: 0x4
@@ -85,9 +85,9 @@ typedef struct {
     // (rand() % 1536 + 0x100 at state entry, compared with g_BattleActorDistance2D).
     /* 0x28 */ s32 actionDistance;
     /* 0x2C */ BattleWorkFlags flags;
-    // The owner's moveCount as of the last FieldLoadCharacterWdsBank, which the state-0
+    // The owner's hitsTaken as of the last BattleRollWorkActionFlags, which the state-0
     // handler compares with the live one.
-    /* 0x30 */ s16 savedMoveCount;
+    /* 0x30 */ s16 savedHitsTaken;
     /* 0x32 */ u16 pad32;
 } BattleWork; // Size: 0x34
 
@@ -111,7 +111,7 @@ typedef struct {
 } BattleActionSlot; // Size: 0x4
 
 // The effect record pNearestEffect points at: one of the 0x44-byte slots the actor
-// keeps at +0x64C, whose nearest active one func_80073644 records at +0x8F8. Only
+// keeps at +0x64C, whose nearest active one BattleActorUpdateEffectSlots records at +0x8F8. Only
 // the mode byte is read here; misc2/misc3/misc10 declare the same slot.
 typedef struct {
     /* 0x00 */ u8 unk0[0x33];
@@ -137,7 +137,7 @@ typedef struct BattleActor {
     // BattleAccumulateGaugePoints raises gaugeLevel.
     /* 0x0B8 */ s16 prevGaugeValue;
     /* 0x0BA */ s16 gaugeLevel;
-    // The gauge's full value: BattleCheckValueAboveScaledMax scales it (misc17) and
+    // The gauge's full value: BattleIsGaugeAboveFraction scales it (misc17) and
     // misc2's BattleSetResultCode compares gaugeLevelsMode1/2 with fractions of it.
     /* 0x0BC */ s16 gaugeMax;
     /* 0x0BE */ s16 breakThresholdOffset;
@@ -151,12 +151,11 @@ typedef struct BattleActor {
     /* 0x0C4 */ u8 state;
     /* 0x0C5 */ u8 actionPhase;
     // The state byte as the previous frame left it (misc4 copies it here), then the
-    // frames left in the current step and in the move as a whole (misc4's reset
-    // clears both).
+    // frames of hit reaction and of knockback left (misc4's reset clears both).
     /* 0x0C6 */ u8 prevState;
     /* 0x0C7 */ u8 padC7;
-    /* 0x0C8 */ s16 moveEndTimer;
-    /* 0x0CA */ s16 moveTimer;
+    /* 0x0C8 */ s16 hitReactionTimer;
+    /* 0x0CA */ s16 knockbackTimer;
     // The 12-bit facing this actor's side starts from (the round reset stores 0x400
     // for one side and -0x400 for the other) and the offset every facing it computes
     // takes from it: BattleUpdateActorMoveInput reads one and writes the other.
@@ -170,7 +169,7 @@ typedef struct BattleActor {
     /* 0x0D8 */ struct BattleActor* pTarget;
     /* 0x0DC */ u8 unkDC[0x818];
     // The distance from the actor to the nearest active effect slot and that slot,
-    // recorded every frame by func_80073644 (0x10000 when none is active); the
+    // recorded every frame by BattleActorUpdateEffectSlots (0x10000 when none is active); the
     // state handlers here read the target's distance to tell whether it stands in
     // an effect.
     /* 0x8F4 */ u32 nearestEffectDistance;
@@ -192,17 +191,17 @@ typedef struct BattleActor {
     // The actor type's sound table, installed by BattleSetActorSoundTable and indexed
     // by sound id (misc17).
     /* 0x1664 */ u8* pSoundTable;
-    // Bumped by BattleCommitActorMoveStep each time it starts a move for the actor; the round
+    // Bumped by BattleActorResolveHits each time a hit lands on the actor; the round
     // reset clears it.
-    /* 0x1668 */ s16 moveCount;
+    /* 0x1668 */ s16 hitsTaken;
 } BattleActor; // Size: 0x166A
 
-extern s32 func_80073DE4(BattleActor* p, s32 arg1);
-extern void BattleTryQueueMessage5(BattleActor* p);
+extern s32 BattleActorCanAddGaugePoints(BattleActor* p, s32 arg1);
+extern void BattleActorTryBackstep(BattleActor* p);
 extern void BattleQueueMessage(BattleActor* p, s32 arg1);
-extern u8 g_BattleOptionOn;
+extern u8 g_BattleRubberBandEnabled;
 extern u32 BattleGetGridCellAtPosition(Vec4* p);
-extern void FieldLoadCharacterWdsBank(BattleWork* pWork);
+extern void BattleRollWorkActionFlags(BattleWork* pWork);
 extern s32 BattleRollActorFlag8000(BattleActor* pActor, s32 arg1);
 extern s32 g_BattleActorDistance2D;
 extern s32 BattleTryUpdateFacingFromPosition(BattleActor* pActor, BattleWork* pWork);
@@ -210,21 +209,21 @@ extern s32 BattleQueueActionMessages(BattleActor* pActor, BattleWork* pWork);
 extern void BattleResetMessageQueue(BattleActor* p);
 extern u8 g_BattleDifficultyLevel;
 extern BattleWork g_BattleWorkSlots;
-extern BattleWork D_80096F64;
+extern BattleWork g_BattleWorkSlotPlayer2;
 extern BattleActionMessages g_BattleActionMessages[];
-extern u8 g_BattleFacingUpdateEnabled;
+extern u8 g_BattleIsEventBattle;
 extern void BattleUpdateWorkState0(BattleActor* pActor, BattleWork* pWork);
 extern void BattleUpdateWorkState1(BattleActor* pActor, BattleWork* pWork);
 extern void BattleUpdateWorkState3(BattleActor* pActor, BattleWork* pWork);
 extern void BattleUpdateWorkState2(BattleActor* pActor, BattleWork* pWork);
 extern void BattleUpdateActorApproach(BattleActor* p, s32 arg1, s32 arg2);
-extern s32 BattleCheckValueAboveScaledMax(BattleActor* p, s32 arg1);
+extern s32 BattleIsGaugeAboveFraction(BattleActor* p, s32 arg1);
 extern s32 g_BattleAiTargetDistance;
 
 
-s32 BattleCheckActorBelowBreakThreshold(BattleActor* pActor, s32 arg1) {
-    if (arg1 != 0) {
-        return func_80073DE4(pActor, pActor->breakThresholdOffset);
+s32 BattleCheckActorBelowBreakThreshold(BattleActor* pActor, s32 checkGaugeLimit) {
+    if (checkGaugeLimit != 0) {
+        return BattleActorCanAddGaugePoints(pActor, pActor->breakThresholdOffset);
     }
     return pActor->gaugePoints < BATTLE_GAUGE_FULL - pActor->breakThresholdOffset;
 }
@@ -234,16 +233,16 @@ s32 BattleGetActorBreakThreshold(BattleActor* pActor, BattleWork* pWork) {
 }
 
 s32 BattleGetActorBreakProximity(BattleActor* pActor) {
-    s32 v1;
-    s32 v0;
+    s32 points;
+    s32 threshold;
 
-    v1 = pActor->gaugePoints;
-    v0 = pActor->pWork->breakThreshold;
-    return (v0 - BATTLE_BREAK_PROXIMITY_RANGE < v1) ? !(v0 < v1) : 2;
+    points = pActor->gaugePoints;
+    threshold = pActor->pWork->breakThreshold;
+    return (threshold - BATTLE_BREAK_PROXIMITY_RANGE < points) ? !(threshold < points) : 2;
 }
 
 // retail spells each limit as (x * k) << 6 >> 4; folding it to x * (4 * k) is 2 insns shorter
-s32 BattleRollActorActionChance(BattleActor* pActor, s32 arg1) {
+s32 BattleRollActorActionChance(BattleActor* pActor, s32 unused) {
     BattleWork* pWork;
 
     pWork = pActor->pWork;
@@ -251,13 +250,13 @@ s32 BattleRollActorActionChance(BattleActor* pActor, s32 arg1) {
         if (BattleCheckActorBelowBreakThreshold(pActor, 0) != 0) {
             goto tail;
         }
-        if (BattleCheckValueAboveScaledMax(pActor, 0xC0) != 0) {
+        if (BattleIsGaugeAboveFraction(pActor, 0xC0) != 0) {
             goto tail;
         }
         if ((rand() & 0xFF) < ((pWork->actionChance3 * 3) << 6) >> 4) {
             goto tail;
         }
-        if (BattleCheckValueAboveScaledMax(pActor, 0x80) == 0) {
+        if (BattleIsGaugeAboveFraction(pActor, 0x80) == 0) {
             return 0;
         }
         if (pActor->pTarget->gaugeValue < pActor->gaugeValue) {
@@ -273,7 +272,7 @@ tail:
         if (pActor->pTarget->state == 4) {
             return 0;
         }
-        if (BattleCheckValueAboveScaledMax(pActor->pTarget, 0x20) != 0) {
+        if (BattleIsGaugeAboveFraction(pActor->pTarget, 0x20) != 0) {
             return 1;
         }
         if (pActor->pTarget->gaugeValue < pActor->gaugeValue) {
@@ -282,11 +281,11 @@ tail:
     }
     return 1;
 }
-s32 BattleRollActorFlag8000(BattleActor* pActor, s32 arg1) {
+s32 BattleRollActorFlag8000(BattleActor* pActor, s32 checkDistance) {
     BattleWork* pWork;
 
     pWork = pActor->pWork;
-    if (arg1 != 0) {
+    if (checkDistance != 0) {
         if ((rand() & 0xFF) < pWork->actionChance0) {
             if (g_BattleActorDistance2D < 0x600) {
                 return 0;
@@ -297,14 +296,16 @@ s32 BattleRollActorFlag8000(BattleActor* pActor, s32 arg1) {
         return 1;
     }
     return ((rand() & 0xFF) < pWork->actionChance3);
-}void FieldLoadCharacterWdsBank(BattleWork* pWork) {
+}
+
+void BattleRollWorkActionFlags(BattleWork* pWork) {
     pWork->flags.bits.actionChance0Roll = (rand() & 0xFF) < pWork->actionChance0;
     pWork->flags.bits.actionChance1Roll = (rand() & 0xFF) < pWork->actionChance1;
     pWork->flags.bits.attackRoll = rand() & 1;
     pWork->flags.bits.actionChance2Roll = (rand() & 0xFF) < pWork->actionChance2;
     pWork->flags.bits.unk2C_8 = ((rand() & 0xFF) < pWork->actionChance0) && ((rand() % 10) < 3);
     pWork->flags.bits.random = rand();
-    pWork->savedMoveCount = pWork->pOwner->moveCount;
+    pWork->savedHitsTaken = pWork->pOwner->hitsTaken;
 }
 void BattleQueueMessages4Then3(BattleActor* pActor) {
     if ((pActor->pTarget->flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) == 0x20000000) {
@@ -312,8 +313,8 @@ void BattleQueueMessages4Then3(BattleActor* pActor) {
             return;
         }
     }
-    if (g_BattleOptionOn != 0) {
-        BattleTryQueueMessage5(pActor);
+    if (g_BattleRubberBandEnabled != 0) {
+        BattleActorTryBackstep(pActor);
         BattleQueueMessage(pActor, 4);
         BattleQueueMessage(pActor, 3);
         return;
@@ -339,16 +340,16 @@ extern s32 g_BattleFacingAngle;
 
 s32 BattleSetFacingFromPosition(Vec4* pPos, BattleWork* pWork) {
     Vec4 pos;
-    s32 r;
+    s32 angle;
     s16 d;
     u8 ticks;
 
     pos = *pPos;
     pos.x -= BATTLE_SCENE_ORIGIN_OFFSET;
     pos.z -= BATTLE_SCENE_ORIGIN_OFFSET;
-    r = ratan2(pos.x, pos.z);
+    angle = ratan2(pos.x, pos.z);
     pWork->targetAngle =
-        (((r & 0xFFF) >= 0x201) ? BATTLE_ANGLE_HALF_TURN : BATTLE_ANGLE_THREE_QUARTER_TURN) - g_BattleFacingAngle;
+        (((angle & 0xFFF) >= 0x201) ? BATTLE_ANGLE_HALF_TURN : BATTLE_ANGLE_THREE_QUARTER_TURN) - g_BattleFacingAngle;
     pWork->maxDistance = 0xFF;
     return 0;
 }
@@ -357,9 +358,9 @@ s32 BattleSetFacingFromPosition(Vec4* pPos, BattleWork* pWork) {
 // does not have. The body runs to the end of the if, so its false path falls into
 // the epilogue with $v0 still holding the callee's 0.
 s32 BattleTryUpdateFacingFromPosition(BattleActor* pActor, BattleWork* pWork) {
-    s32 v;
+    s32 distance;
 
-    if (g_BattleFacingUpdateEnabled == 0) {
+    if (g_BattleIsEventBattle == 0) {
         return 0;
     }
     if ((pActor->flags & BATTLE_ACTOR_FLAG_PLAYER2) == 0) {
@@ -370,8 +371,8 @@ s32 BattleTryUpdateFacingFromPosition(BattleActor* pActor, BattleWork* pWork) {
         return 1;
     }
     if (BattleCheckPositionPastMapCenter(&pActor->pTarget->position) != 0) {
-        v = pActor->pTarget->nearestEffectDistance;
-        if (v < 0x800) {
+        distance = pActor->pTarget->nearestEffectDistance;
+        if (distance < 0x800) {
             pActor->flags |= 0x8000;
             pWork->setFlag8000 = 1;
             pWork->maxDistance = 0xFF;
@@ -379,7 +380,7 @@ s32 BattleTryUpdateFacingFromPosition(BattleActor* pActor, BattleWork* pWork) {
             pActor->angle = BATTLE_ANGLE_HALF_TURN;
             return 1;
         }
-        if (v < 0x1001) {
+        if (distance < 0x1001) {
             return;
         }
         pActor->flags &= 0xFFFF7FFF;
@@ -391,15 +392,15 @@ s32 BattleTryUpdateFacingFromPosition(BattleActor* pActor, BattleWork* pWork) {
 }
 
 void BattleSetActorFlag2AndClearQueue(BattleActor* pActor, BattleWork* pWork) {
-    u8 v;
+    u8 difficulty;
 
-    v = pWork->difficulty;
-    if (v >= 2) {
+    difficulty = pWork->difficulty;
+    if (difficulty >= 2) {
         pActor->flags |= 2;
         BattleResetMessageQueue(pActor);
         return;
     }
-    if (v != 0) {
+    if (difficulty != 0) {
         if (!(pWork->flags.bits.random & 1)) {
             return;
         }
@@ -417,7 +418,7 @@ void BattleEnterWorkState0(BattleActor* pActor) {
     pWork->phase = 0;
     pWork->state = 0;
     pWork->delay = (2 - pWork->difficulty) * 30 + 0x5A;
-    FieldLoadCharacterWdsBank(pWork);
+    BattleRollWorkActionFlags(pWork);
 }
 void BattleUpdateWorkState0(BattleActor* pActor, BattleWork* pWork) {
     s32 distance;
@@ -437,7 +438,7 @@ void BattleUpdateWorkState0(BattleActor* pActor, BattleWork* pWork) {
         if (pActor->pTarget->actionPhase == 2) {
             BattleSetActorFlag2AndClearQueue(pActor, pWork);
         }
-        if (pActor->moveCount + 2 < pWork->savedMoveCount) {
+        if (pActor->hitsTaken + 2 < pWork->savedHitsTaken) {
             BattleEnterWorkState1(pActor);
         }
     }
@@ -469,18 +470,18 @@ void BattleUpdateWorkState0(BattleActor* pActor, BattleWork* pWork) {
     }
 }
 void BattleQueueRandomMessages(BattleActor* pActor) {
-    s32 n;
-    s32 v;
+    s32 count;
+    s32 roll;
 
-    v = rand() % 10;
-    n = 1;
-    if (v >= 2) {
-        n = 2;
+    roll = rand() % 10;
+    count = 1;
+    if (roll >= 2) {
+        count = 2;
     }
-    if (v >= 5) {
-        n++;
+    if (roll >= 5) {
+        count++;
     }
-    for (; n != 0; n--) {
+    for (; count != 0; count--) {
         BattleQueueMessage(pActor, (rand() & 1) + 1);
     }
 }
@@ -498,18 +499,18 @@ void BattleQueueMessagesAndSetScaledDelay(BattleActor* pActor, BattleWork* pWork
         BattleQueueRandomMessages(pActor);
         pWork->delay = (2 - pWork->difficulty) * 20 + (rand() % 20 + one);
     }
-    FieldLoadCharacterWdsBank(pWork);
+    BattleRollWorkActionFlags(pWork);
 }
 s32 BattleQueueActionMessages(BattleActor* pActor, BattleWork* pWork) {
-    s32 n;
+    s32 choice;
     s32 i;
     s32 one;
 
-    n = pActor->actionCount;
-    if (n == 0) {
+    choice = pActor->actionCount;
+    if (choice == 0) {
         return 1;
     }
-    n = rand() % n;
+    choice = rand() % choice;
     for (i = 0; i < BATTLE_ACTION_SLOT_COUNT; i++) {
         if (pActor->pActionData->actionEnabled[i] == 0) {
             continue;
@@ -517,7 +518,7 @@ s32 BattleQueueActionMessages(BattleActor* pActor, BattleWork* pWork) {
         if (pActor->pActionSlots[i].flags == 0) {
             continue;
         }
-        if (n == 0) {
+        if (choice == 0) {
             if (g_BattleActionMessages[i].messages[0] != 0) {
                 BattleQueueMessage(pActor, g_BattleActionMessages[i].messages[0]);
             }
@@ -529,32 +530,32 @@ s32 BattleQueueActionMessages(BattleActor* pActor, BattleWork* pWork) {
             }
             break;
         }
-        n--;
+        choice--;
     }
     one = 1;
     pWork->delay = (2 - pWork->difficulty) * 20 + (rand() % 20 + one);
-    FieldLoadCharacterWdsBank(pWork);
+    BattleRollWorkActionFlags(pWork);
     return 0;
 }
 
 void BattleEnterWorkState1(BattleActor* pActor) {
     BattleWork* pWork;
-    u8 v;
+    u8 difficulty;
 
     pWork = pActor->pWork;
     pWork->state = 1;
     BattleQueueMessagesAndSetScaledDelay(pActor, pWork);
-    v = pWork->difficulty;
-    if (v >= 2) {
+    difficulty = pWork->difficulty;
+    if (difficulty >= 2) {
         pWork->ticks = rand() % 8 + 1;
-    } else if (v != 0) {
+    } else if (difficulty != 0) {
         pWork->ticks = rand() % 6 + 1;
     } else {
         pWork->ticks = rand() % 4 + 1;
     }
     pWork->maxDistance = 0;
     pWork->setFlag8000 = 0;
-    FieldLoadCharacterWdsBank(pWork);
+    BattleRollWorkActionFlags(pWork);
 }
 
 s32 BattleDecideActorAction(BattleActor* pActor, BattleWork* pWork) {
@@ -579,7 +580,7 @@ s32 BattleDecideActorAction(BattleActor* pActor, BattleWork* pWork) {
     return 1;
 }
 void BattleUpdateWorkState1(BattleActor* pActor, BattleWork* pWork) {
-    u8 v;
+    u8 ticks;
 
     if (BattleTryUpdateFacingFromPosition(pActor, pWork) != 0) {
         return;
@@ -625,28 +626,28 @@ void BattleUpdateWorkState1(BattleActor* pActor, BattleWork* pWork) {
             break;
         }
     }
-    v = pWork->ticks;
-    pWork->ticks = v + 0xFF;
-    if (v != 0) {
+    ticks = pWork->ticks;
+    pWork->ticks = ticks + 0xFF;
+    if (ticks != 0) {
         BattleQueueMessagesAndSetScaledDelay(pActor, pWork);
     } else {
         BattleEnterWorkState2(pActor, rand() & 1);
     }
 }
-void BattleEnterWorkState3(BattleActor* pActor, s32 arg1) {
+void BattleEnterWorkState3(BattleActor* pActor, s32 unused) {
     BattleWork* pWork;
-    s32 r;
+    s32 roll;
     s16 d;
     u8 ticks;
 
     pWork = pActor->pWork;
     pWork->state = 3;
-    r = rand();
-    pWork->ticks = r % 4 + 1;
+    roll = rand();
+    pWork->ticks = roll % 4 + 1;
     pWork->delay = 0;
-    FieldLoadCharacterWdsBank(pWork);
+    BattleRollWorkActionFlags(pWork);
     pWork->setFlag8000 = BattleRollActorFlag8000(pActor, 1);
-    pWork->flags.bytes.unk2E = 0;
+    pWork->flags.bytes.effectReactCount = 0;
 }
 void BattleUpdateWorkState3(BattleActor* pActor, BattleWork* pWork) {
     s16 angle;
@@ -655,7 +656,7 @@ void BattleUpdateWorkState3(BattleActor* pActor, BattleWork* pWork) {
     s16 delay;
     u8 ticks;
 
-    if (BattleCheckPositionPastMapCenter(&pActor->pTarget->position) != 0 && g_BattleFacingUpdateEnabled != 0 &&
+    if (BattleCheckPositionPastMapCenter(&pActor->pTarget->position) != 0 && g_BattleIsEventBattle != 0 &&
         (pActor->flags & BATTLE_ACTOR_FLAG_PLAYER2) != 0) {
         BattleEnterWorkState0(pActor);
         return;
@@ -675,9 +676,9 @@ void BattleUpdateWorkState3(BattleActor* pActor, BattleWork* pWork) {
                     BattleQueueMessage(pActor, 4);
                 }
                 BattleQueueMessages4Then3(pActor);
-                pWork->flags.bytes.unk2E = 0;
+                pWork->flags.bytes.effectReactCount = 0;
             }
-            pWork->flags.bytes.unk2E++;
+            pWork->flags.bytes.effectReactCount++;
         }
     }
     if (g_BattleActorDistance2D < 0x180) {
@@ -714,20 +715,20 @@ void BattleUpdateWorkState3(BattleActor* pActor, BattleWork* pWork) {
     }
     pWork->delay--;
 }
-void BattleEnterWorkState2(BattleActor* pActor, s32 arg1) {
+void BattleEnterWorkState2(BattleActor* pActor, s32 unused) {
     BattleWork* pWork;
 
     pWork = pActor->pWork;
     pWork->state = 2;
     if (rand() % 3 == 0) {
-        BattleTryQueueMessage5(pActor);
+        BattleActorTryBackstep(pActor);
     }
     pWork->actionDistance = rand() % 1536 + 0x100;
     pWork->delay = 0;
     pWork->ticks = rand() % 5 + 3;
-    FieldLoadCharacterWdsBank(pWork);
+    BattleRollWorkActionFlags(pWork);
     pWork->setFlag8000 = BattleRollActorFlag8000(pActor, 0);
-    pWork->flags.bytes.unk2E = 0;
+    pWork->flags.bytes.effectReactCount = 0;
 }
 void BattleUpdateWorkState2(BattleActor* pActor, BattleWork* pWork) {
     s16 angle;
@@ -754,17 +755,17 @@ void BattleUpdateWorkState2(BattleActor* pActor, BattleWork* pWork) {
                     BattleQueueMessage(pActor, 4);
                 }
                 BattleQueueMessages4Then3(pActor);
-                pWork->flags.bytes.unk2E = 0;
+                pWork->flags.bytes.effectReactCount = 0;
             }
-            pWork->flags.bytes.unk2E++;
+            pWork->flags.bytes.effectReactCount++;
         }
     }
     if (BattleGetActorBreakProximity(pActor) == 0) {
         pWork->setFlag8000 = 0;
     }
     if (g_BattleActorDistance2D > pWork->actionDistance ||
-        (g_BattleOptionOn != 0 && g_BattleAiTargetDistance >= BATTLE_AI_TARGET_DISTANCE_MIN)) {
-        if (g_BattleOptionOn != 0) {
+        (g_BattleRubberBandEnabled != 0 && g_BattleAiTargetDistance >= BATTLE_AI_TARGET_DISTANCE_MIN)) {
+        if (g_BattleRubberBandEnabled != 0) {
             BattleQueueMessage(pActor, 4);
         }
         BattleQueueActionMessages(pActor, pWork);
@@ -812,7 +813,7 @@ void BattleInitActorWork(BattleActor* pActor) {
 
     pWork = &g_BattleWorkSlots;
     if ((pActor->flags & BATTLE_ACTOR_FLAG_PLAYER2) != 0) {
-        pWork = &D_80096F64;
+        pWork = &g_BattleWorkSlotPlayer2;
     }
     pActor->pWork = pWork;
     pWork->unk6 = 0x10;

@@ -545,7 +545,7 @@ void GearShopMenuCreateGearModel(u8 modelIndex, u8 gearId) {
     s32 model = modelIndex;
     model &= 0xFF;
 
-    func_801E742C(
+    LibGearCreateModel(
         modelIndex,
         0,
         g_Menu->pGearModelArchiveData[modelIndex]->pModelSource,

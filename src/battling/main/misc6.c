@@ -53,30 +53,30 @@ extern s32 g_BattleTextEntryCursor;
 extern s32 g_BattleTextScale;
 extern s16 g_BattleTextCursorX;
 extern s16 g_BattleTextCursorY;
-extern u8 D_8009791B;
-extern u8 D_80099037;
-extern u8 D_800954E0[];
-extern s32 g_BattleDrawFlags;
+extern u8 g_BattleActor0DustStepTimer;
+extern u8 g_BattleActor1DustStepTimer;
+extern u8 g_BattleTextSprite0Prim[];
+extern s32 g_BattleFrameCounter;
 
 u32 BattleDrawTextGlyph(s32 c);
 u8* BattleGetFontGlyph(s32 c);
 s32 BattleGetTextWidth(u8* pText);
 extern s32 g_BattleTextPrimCount;
 
-void BattlePlaySoundEffectById(s32 arg);
+void BattlePlaySoundEffectById(s32 soundId);
 void BattleAppendExtraQueueEntry(void);
 
 extern POLY_FT4* g_BattleTextPrimBuffers[];
 extern u16 g_BattleTextTpage;
 extern u16 g_BattleTextClut;
 
-// Battle setup state; 0x3C and 0x64 point at the two TIM archives loaded here.
+// The battle's TIM archive header, as far as the text loader reads it.
 typedef struct {
     /* 0x00 */ u8 unk0[0x3C];
-    /* 0x3C */ u_long* unk3C;
+    /* 0x3C */ u_long* fontTim;
     /* 0x40 */ u8 unk40[0x24];
-    /* 0x64 */ u_long* unk64;
-} BattleTimState;
+    /* 0x64 */ u_long* timedSpriteTim;
+} BattleTextArchive;
 
 // 0x1C-byte draw record: a DR_TPAGE followed by the SPRT BattleDrawTimedSpritePrims queues.
 typedef struct {
@@ -86,25 +86,25 @@ typedef struct {
 
 extern BattleDrawRecord g_BattleTextSpriteRecords[];
 
-// 0x20-byte entry of the D_80092874 table; func_8007EEE8 reads only the s16 at 0x4.
+// 0x20-byte entry of the g_BattleFighterActionRows table; BattleBuildFighterList reads only the s16 at 0x4.
 typedef struct {
     /* 0x00 */ u8 unk0[4];
     /* 0x04 */ s16 requiredProgress; // entry is queued once g_GameState.fieldScriptMemory[0] reaches it
     /* 0x06 */ u8 unk6[0x1A];
 } BattleFilterEntry; // Size: 0x20
 
-// 0xC-byte record whose address func_8007EEE8 queues into g_BattleEntries.
+// 0xC-byte record of one fighter; BattleBuildFighterList queues their addresses into g_BattleEntries.
 typedef struct {
     /* 0x00 */ u8 unk0[0xC];
-} BattleQueueRecord; // Size: 0xC
+} BattleFighterRecord; // Size: 0xC
 
-extern BattleFilterEntry* D_80092874;
-extern BattleQueueRecord g_BattleQueueRecords[];
+extern BattleFilterEntry* g_BattleFighterActionRows;
+extern BattleFighterRecord g_BattleFighterRecords[];
 extern s32** g_BattleEntries;
 extern s32 g_BattleEntryCount;
 
 // 0xC-byte entry of the slot table BattleInitSpriteBuffers (main/misc5) allocates
-// at g_BattleSpriteSlots; this file only clears the head of an entry.
+// at g_BattleParticleSlots; this file only clears the head of an entry.
 typedef struct {
     /* 0x0 */ u16 x;
     /* 0x2 */ s16 y; // clamped with a signed compare by the particle drawer
@@ -125,7 +125,7 @@ typedef struct {
     /* 0x8 */ u16 groundY; // the y the entry falls back to
 } BattleSpriteEntry; // Size: 0xA
 
-extern BattleSpriteSlot* g_BattleSpriteSlots;
+extern BattleSpriteSlot* g_BattleParticleSlots;
 extern BattleSpriteEntry* g_BattleSpriteEntries;
 
 // The first 0x10 bytes are a flat-shaded LINE_F2: the tag word (its low 24 bits
@@ -147,7 +147,7 @@ typedef struct {
 
 // An 8-byte, byte-aligned chunk: assigning one copies 8 bytes with lwl/lwr.
 typedef struct {
-    u8 unk[8];
+    u8 bytes[8];
 } Bytes8;
 
 extern BattleQuad g_BattleLineQuads[BATTLE_LINE_QUAD_MAX];
@@ -184,7 +184,7 @@ typedef struct {
 
 // GTE scratch block at 0x1F800000: the three g_BattleViewOrigin words every
 // drawer subtracts, the pair BattleDrawLineQuads stages for its RTPT, and the SZ
-// read-back slot func_8007E020 reads at 0xB0.
+// read-back slot BattleDrawParticleSlots reads at 0xB0.
 typedef struct {
     /* 0x00 */ s32 viewX;
     /* 0x04 */ s32 viewY;
@@ -201,9 +201,9 @@ typedef struct {
 // tag word and the projected XY at 0x8 are written here.
 typedef struct {
     u32 tag; // 0x0
-    u32 unk4; // 0x4
+    u32 colorCode; // 0x4
     u32 xy; // 0x8
-    u32 unkC; // 0xC
+    u32 wh; // 0xC
 } BattleParticleQuad; // Size: 0x10
 
 extern BattleParticleQuad* g_BattleSpritePrimBuffers[];
@@ -211,7 +211,7 @@ extern BattleParticleQuad* g_BattleSpritePrimBuffers[];
 
 // Projects the live particles three at a time with RTPT and links one screen
 // prim per particle into the OT by its projected Z.
-void func_8007E020(u32* pOt) {
+void BattleDrawParticleSlots(u32* pOt) {
     BattleGteScratch* pScratch;
     BattleParticleQuad* pQuad;
     s32* pOtz;
@@ -219,39 +219,39 @@ void func_8007E020(u32* pOt) {
     u32* pLink;
     u32 link;
     u32 value;
-    s32 dx;
-    s32 dy;
-    s32 dz;
-    s32 stage;
+    s32 viewX;
+    s32 viewY;
+    s32 viewZ;
+    s32 loadedCount;
     s32 i;
 
     pScratch = (BattleGteScratch*)0x1F800000;
-    dx = pScratch->viewX;
-    dy = pScratch->viewY;
-    dz = pScratch->viewZ;
-    pParticle = g_BattleSpriteSlots;
+    viewX = pScratch->viewX;
+    viewY = pScratch->viewY;
+    viewZ = pScratch->viewZ;
+    pParticle = g_BattleParticleSlots;
     pQuad = (BattleParticleQuad*)g_BattleSpritePrimBuffers[g_BattleDrawBufferIndex];
-    stage = 0;
+    loadedCount = 0;
     for (i = 0; i < 0x218; i++, pParticle++) {
         if (pParticle->life == 0) {
             continue;
         }
         pParticle->x += pParticle->vx;
         pParticle->z += pParticle->vz;
-        pScratch->vec.vx = pParticle->x - dx;
-        pScratch->vec.vy = pParticle->y - dy;
-        pScratch->vec.vz = pParticle->z - dz;
-        if (stage == 0) {
+        pScratch->vec.vx = pParticle->x - viewX;
+        pScratch->vec.vy = pParticle->y - viewY;
+        pScratch->vec.vz = pParticle->z - viewZ;
+        if (loadedCount == 0) {
             gte_ldv0(&pScratch->vec);
-            stage = 1;
-        } else if (stage == 1) {
+            loadedCount = 1;
+        } else if (loadedCount == 1) {
             gte_ldv1(&pScratch->vec);
-            stage = 2;
+            loadedCount = 2;
         } else {
             pOtz = (s32*)0x1F8000B0;
             gte_ldv2(&pScratch->vec);
             gte_rtpt();
-            stage = 0;
+            loadedCount = 0;
             gte_stsxy3(&pQuad[0].xy, &pQuad[1].xy, &pQuad[2].xy);
             gte_stsz1(pOtz);
             pLink = (u32*)(((pScratch->otz >> 4) << 2) + (u32)pOt);
@@ -293,13 +293,13 @@ void BattleClearSpriteTables(void) {
     s32 i;
 
     for (i = 0; i < BATTLE_SPRITE_SLOT_MAX; i++) {
-        g_BattleSpriteSlots[i].life = 0;
-        g_BattleSpriteSlots[i].z = 0;
-        g_BattleSpriteSlots[i].y = 0;
-        g_BattleSpriteSlots[i].x = 0;
+        g_BattleParticleSlots[i].life = 0;
+        g_BattleParticleSlots[i].z = 0;
+        g_BattleParticleSlots[i].y = 0;
+        g_BattleParticleSlots[i].x = 0;
     }
-    D_8009791B = 0;
-    D_80099037 = 0;
+    g_BattleActor0DustStepTimer = 0;
+    g_BattleActor1DustStepTimer = 0;
     for (i = 0; i < BATTLE_SPRITE_ENTRY_MAX; i++) {
         g_BattleSpriteEntries[i].life = 0;
         g_BattleSpriteEntries[i].z = 0;
@@ -344,27 +344,27 @@ void BattleDrawLineQuads(u32* pOt) {
     u32* pLink;
     u32* pTag;
     u32 link;
-    u32 dx;
-    u32 dy;
-    u32 dz;
+    u32 viewX;
+    u32 viewY;
+    u32 viewZ;
     s32 sz;
     s32 i;
 
     pScratch = (BattleGteScratch*)0x1F800000;
     pQuad = g_BattleLineQuads;
-    dx = pScratch->viewX;
-    dy = pScratch->viewY;
-    dz = pScratch->viewZ;
+    viewX = pScratch->viewX;
+    viewY = pScratch->viewY;
+    viewZ = pScratch->viewZ;
     i = 0;
     while (i < g_BattleLineQuadDrawCount) {
         *(Bytes8*)&pScratch->v0 = *(Bytes8*)&pQuad->v0;
         *(Bytes8*)&pScratch->v1 = *(Bytes8*)&pQuad->v1;
-        pScratch->v0.vx -= dx;
-        pScratch->v0.vy -= dy;
-        pScratch->v0.vz -= dz;
-        pScratch->v1.vx -= dx;
-        pScratch->v1.vy -= dy;
-        pScratch->v1.vz -= dz;
+        pScratch->v0.vx -= viewX;
+        pScratch->v0.vy -= viewY;
+        pScratch->v0.vz -= viewZ;
+        pScratch->v1.vx -= viewX;
+        pScratch->v1.vy -= viewY;
+        pScratch->v1.vz -= viewZ;
         gte_ldv01(&pScratch->v0, &pScratch->v1);
         gte_rtpt();
         gte_stsxy01(&pQuad->x, &pQuad->y);
@@ -379,18 +379,18 @@ void BattleDrawLineQuads(u32* pOt) {
     }
 }
 
-void BattleSetSpriteTimer(s32 mode) {
-    if (g_BattleSpriteTimer == 0 && mode == 0xA) {
+void BattleSetSpriteTimer(s32 frames) {
+    if (g_BattleSpriteTimer == 0 && frames == 0xA) {
         BattlePlaySoundEffectById(0x24);
     }
-    g_BattleSpriteTimer = mode;
+    g_BattleSpriteTimer = frames;
 }
 
 void BattleDrawTimedSpritePrims(void* pOt) {
     if (g_BattleSpriteTimer != 0) {
-        if (g_BattleDrawFlags & 2) {
-            AddPrim(pOt, &D_800954E0[g_BattleDrawBufferIndex * 0x1C]);
-            AddPrim(pOt, &D_800954E0[g_BattleDrawBufferIndex * 0x1C - 8]);
+        if (g_BattleFrameCounter & 2) {
+            AddPrim(pOt, &g_BattleTextSprite0Prim[g_BattleDrawBufferIndex * 0x1C]);
+            AddPrim(pOt, &g_BattleTextSprite0Prim[g_BattleDrawBufferIndex * 0x1C - 8]);
         }
         g_BattleSpriteTimer--;
     }
@@ -400,12 +400,12 @@ s32 BattleGetTextPrimCount(void) {
     return g_BattleTextPrimCount;
 }
 
-void BattleLoadTextTimImages(BattleTimState* pState) {
+void BattleLoadTextTimImages(BattleTextArchive* pArchive) {
     TIM_IMAGE tim;
     RECT pad; // unused: reproduces the original's 8-byte frame slot
     BattleDrawRecord* pRec;
     s16* pClut;
-    s32 w;
+    s32 texX;
     s32 i;
 
     g_BattleTextPrimBuffers[0] = HeapAlloc(0xFA0, 0);
@@ -414,7 +414,7 @@ void BattleLoadTextTimImages(BattleTimState* pState) {
         setlen(&g_BattleTextPrimBuffers[0][i], 0);
         setlen(&g_BattleTextPrimBuffers[1][i], 0);
     }
-    OpenTIM(pState->unk3C);
+    OpenTIM(pArchive->fontTim);
     ReadTIM(&tim);
     pClut = (s16*)tim.caddr;
     pClut[2] = -0x6F9D;
@@ -425,7 +425,7 @@ void BattleLoadTextTimImages(BattleTimState* pState) {
     g_BattleTextClut = GetClut(tim.crect->x, tim.crect->y);
     g_BattleTextTpage = GetTPage(0, 1, tim.prect->x, tim.prect->y);
     g_BattleTextPrimCount = 0;
-    OpenTIM(pState->unk64);
+    OpenTIM(pArchive->timedSpriteTim);
     ReadTIM(&tim);
     pClut = (s16*)tim.caddr;
     pClut[0] = 0;
@@ -440,16 +440,16 @@ void BattleLoadTextTimImages(BattleTimState* pState) {
     pRec->sprt.y0 = 0xBE;
     pRec->sprt.w = 0xC4;
     pRec->sprt.h = 0xD;
-    w = tim.prect->x;
-    pRec->sprt.u0 = w << 2;
+    texX = tim.prect->x;
+    pRec->sprt.u0 = texX << 2;
     pRec->sprt.v0 = tim.prect->y;
     g_BattleTextSpriteRecords[1] = *pRec;
 }
 
 
-void BattleSetTextCursor(s16 a, s16 b) {
-    g_BattleTextCursorX = a;
-    g_BattleTextCursorY = b;
+void BattleSetTextCursor(s16 x, s16 y) {
+    g_BattleTextCursorX = x;
+    g_BattleTextCursorY = y;
 }
 
 // 4-byte entry of the g_BattleFontGlyphs font table: the glyph's texel origin and the
@@ -501,8 +501,8 @@ u8* BattleGetFontGlyph(s32 c) {
     return (u8*)&g_BattleFontGlyphs[c];
 }
 
-void BattleSetTextScale(s32 value) {
-    g_BattleTextScale = value;
+void BattleSetTextScale(s32 scale) {
+    g_BattleTextScale = scale;
 }
 
 // No path returns a value, but the original's return type is not void: with a
@@ -514,7 +514,7 @@ u32 BattleDrawTextGlyph(s32 c) {
     u8* pGlyph;
     s16 x;
     s16 y;
-    s32 dx;
+    s32 scaledWidth;
 
     if (count >= 101) {
         return;
@@ -530,10 +530,10 @@ u32 BattleDrawTextGlyph(s32 c) {
         y = g_BattleTextCursorY;
         x = g_BattleTextCursorX;
         Misc6SetXY0(pPkt, x, y);
-        dx = (c * g_BattleTextScale) >> 8;
-        Misc6SetXY1(pPkt, x + dx, y);
+        scaledWidth = (c * g_BattleTextScale) >> 8;
+        Misc6SetXY1(pPkt, x + scaledWidth, y);
         Misc6SetXY2(pPkt, x, y + pGlyph[3]);
-        Misc6SetXY3(pPkt, x + dx, y + pGlyph[3]);
+        Misc6SetXY3(pPkt, x + scaledWidth, y + pGlyph[3]);
         Misc6SetUV0(pPkt, pGlyph[0], pGlyph[1]);
         Misc6SetUV1(pPkt, pGlyph[0] + c, pGlyph[1]);
         Misc6SetUV2(pPkt, pGlyph[0], pGlyph[1] + (pGlyph[3] + 1));
@@ -564,57 +564,57 @@ s32 BattleGetTextWidth(u8* pText) {
 }
 
 void BattleDrawTextLeft(u8* pText) {
-    s32 y = g_BattleTextCursorX;
+    s32 startX = g_BattleTextCursorX;
 
     while (*pText != 0) {
         BattleDrawTextGlyph(*pText);
         pText++;
     }
-    g_BattleTextCursorX = y;
+    g_BattleTextCursorX = startX;
     g_BattleTextCursorY += BATTLE_TEXT_LINE_HEIGHT;
 }
 
-void BattleByteRegTestReg(u8* pText) {
-    s32 y = g_BattleTextCursorX;
+void BattleDrawTextCentered(u8* pText) {
+    s32 startX = g_BattleTextCursorX;
 
     g_BattleTextCursorX -= BattleGetTextWidth(pText) / 2;
     while (*pText != 0) {
         BattleDrawTextGlyph(*pText);
         pText++;
     }
-    g_BattleTextCursorX = y;
+    g_BattleTextCursorX = startX;
     g_BattleTextCursorY += BATTLE_TEXT_LINE_HEIGHT;
 }
 
 void BattleDrawTextRight(u8* pText) {
-    s32 y = g_BattleTextCursorX;
+    s32 startX = g_BattleTextCursorX;
 
     g_BattleTextCursorX -= BattleGetTextWidth(pText);
     while (*pText != 0) {
         BattleDrawTextGlyph(*pText);
         pText++;
     }
-    g_BattleTextCursorX = y;
+    g_BattleTextCursorX = startX;
     g_BattleTextCursorY += BATTLE_TEXT_LINE_HEIGHT;
 }
 
-void BattleDrawTextRightOffset(u8* pText, s32 dy) {
+void BattleDrawTextRightOffset(u8* pText, s32 offsetX) {
     s32 tmp[2]; // unused: reproduces the original's 8-byte frame slot
-    s32 y = g_BattleTextCursorX;
+    s32 startX = g_BattleTextCursorX;
 
-    g_BattleTextCursorX = y - dy;
+    g_BattleTextCursorX = startX - offsetX;
     while (*pText != 0) {
         BattleDrawTextGlyph(*pText);
         pText++;
     }
-    g_BattleTextCursorX = y;
+    g_BattleTextCursorX = startX;
     g_BattleTextCursorY += BATTLE_TEXT_LINE_HEIGHT;
 }
 
-void BattleSetTextColor(s32 arg) {
+void BattleSetTextColor(s32 highlighted) {
     s32 white = BATTLE_TEXT_COLOR_MAX;
 
-    if (arg != 0) {
+    if (highlighted != 0) {
         g_BattleTextGreen = BATTLE_TEXT_COLOR_MAX;
         g_BattleTextBlue = 0;
         g_BattleTextRed = g_SpuChannelMask * 20;
@@ -723,13 +723,13 @@ void BattleSetTextColor(s32 arg) {
 //    it for both paths.  So the 3-li arrangement appears in our cc1 exactly when the else path is broken; the honest
 //    bodies are all 2-li and 124 bytes.  Do not port a permuter candidate here without disassembling the else block.
 //    Also measured this round, reverted: literals in the else arm (its own QI 0xFF object) = 93.59 / 128 / 32, the
-//    mirrored li placement the round-662 note predicts; arms INVERTED (`if (arg == 0)` with the literal arm as the
+//    mirrored li placement the round-662 note predicts; arms INVERTED (`if (highlighted == 0)` with the literal arm as the
 //    then block) = 14.53 / 128 / 32, branch polarity and both blocks swap; `(u8)white` for the blue store = 96.88 /
 //    124 / 31, cse folds the cast back to the SI constant.
-void func_8007EE68(s32 arg) {
+void BattleSetMarkedTextColor(s32 highlighted) {
     s32 white = BATTLE_TEXT_COLOR_MAX;
 
-    if (arg != 0) {
+    if (highlighted != 0) {
         u_short blue;
 
         blue = BATTLE_TEXT_COLOR_MAX;
@@ -743,22 +743,22 @@ void func_8007EE68(s32 arg) {
     }
 }
 
-// Builds the queue of records the current story progress allows; arg 0 takes them all.
-void func_8007EEE8(s32 arg) {
+// Builds the queue of records the current story progress allows; filterByProgress 0 takes them all.
+void BattleBuildFighterList(s32 filterByProgress) {
     s32 i;
-    s32 limit;
-    BattleQueueRecord* pRecord;
+    s32 progress;
+    BattleFighterRecord* pRecord;
 
-    limit = g_GameState.fieldScriptMemory[0];
+    progress = g_GameState.fieldScriptMemory[0];
     g_BattleEntries = HeapAlloc(0xC4, 1);
     g_BattleEntryCount = 0;
     for (i = 0; i < 0x31; i++) {
-        pRecord = &g_BattleQueueRecords[i];
-        if (arg == 0 || D_80092874[i].requiredProgress <= limit) {
+        pRecord = &g_BattleFighterRecords[i];
+        if (filterByProgress == 0 || g_BattleFighterActionRows[i].requiredProgress <= progress) {
             g_BattleEntries[g_BattleEntryCount++] = (s32*)pRecord;
         }
     }
-    if (arg != 0) {
+    if (filterByProgress != 0) {
         BattleAppendExtraQueueEntry();
     }
 }
@@ -766,25 +766,25 @@ void func_8007EEE8(s32 arg) {
 void BattleInitSpriteRectTable(void) {
     s32 tmp[12]; // unused: reproduces the original's 0x48 frame
     BattleSprite* pSprite;
-    s32 count;
+    s32 clutY;
     s32 row;
     s32 col;
-    s16 y;
-    s16 x;
+    s16 texX;
+    s16 texY;
 
     g_BattleSpriteRects = HeapAlloc(0x3D4, 0);
     pSprite = g_BattleSpriteRects;
-    count = 0x1FF;
+    clutY = 0x1FF;
     for (row = 0; row < BATTLE_SPRITE_RECT_GRID; row++) {
-        y = 0x1A0 + row * 0x20;
+        texX = 0x1A0 + row * 0x20;
         for (col = 0; col < BATTLE_SPRITE_RECT_GRID; col++) {
-            x = col * 0x40;
+            texY = col * 0x40;
             pSprite->clutX = 0x200;
-            pSprite->clutY = count--;
+            pSprite->clutY = clutY--;
             pSprite->clutW = 0x80;
             pSprite->clutH = 1;
-            pSprite->texX = y;
-            pSprite->texY = x;
+            pSprite->texX = texX;
+            pSprite->texY = texY;
             pSprite->texW = 0x1E;
             pSprite->texH = 0x40;
             pSprite++;
@@ -792,32 +792,32 @@ void BattleInitSpriteRectTable(void) {
     }
 }
 
-void BattleDrawEntrySpriteQuad(s32 idx, POLY_FT4* pPkt, s32 flag, s32 x, s32 shade) {
+void BattleDrawEntrySpriteQuad(s32 entryIndex, POLY_FT4* pPkt, s32 side, s32 x, s32 shade) {
     BattleSprite* pSprite;
     s32 grow;
     s32 xRight;
     s32 yBottom;
-    s32 n;
+    s32 entryCount;
     s32 u;
     s32 x0;
     s32 y0;
     s32 x1;
     s32 y1;
 
-    if (flag != 0) {
+    if (side != 0) {
         x = x + 0xD3;
     } else {
         x = x + 0x33;
     }
-    n = g_BattleEntryCount;
-    if (idx > n - 1) {
-        idx -= n;
+    entryCount = g_BattleEntryCount;
+    if (entryIndex > entryCount - 1) {
+        entryIndex -= entryCount;
     }
-    if (idx < 0) {
-        idx += n;
+    if (entryIndex < 0) {
+        entryIndex += entryCount;
     }
-    idx = *g_BattleEntries[idx];
-    pSprite = &g_BattleSpriteRects[idx];
+    entryIndex = *g_BattleEntries[entryIndex];
+    pSprite = &g_BattleSpriteRects[entryIndex];
     if (shade == 0x40) {
         setlen(pPkt, 9);
         pPkt->code = 0x2D;
@@ -870,8 +870,8 @@ typedef struct {
 } BattleCursorOffset; // Size: 0x8
 
 extern BattleCursorOffset g_BattleCursorArrowOffsets[];
-extern POLY_FT4 D_80099DA8[];
-extern u8 D_8006FE88[];
+extern POLY_FT4 g_BattleFighterSelectPrims[];
+extern u8 g_StrBattleVersus[];
 extern s32 g_BattleCursorIndex0;
 extern s32 g_BattleCursorIndex1;
 extern s32 g_BattleSlotConfirmFlags;
@@ -884,18 +884,18 @@ extern s32 g_BattleCursor1Offset;
 extern s32 g_BattleSlot0TextColor;
 extern s32 g_BattleSlot1TextColor;
 
-void BattleDrawEntrySpriteQuad(s32 idx, POLY_FT4* pPkt, s32 flag, s32 x, s32 shade);
+void BattleDrawEntrySpriteQuad(s32 entryIndex, POLY_FT4* pPkt, s32 side, s32 x, s32 shade);
 s32 BattleTestSlotBit(s32 slot);
 
 // Slides the two cursors (36 pixels, decaying to 0) after an index change, then draws each
 // cursor's entry sprite, its arrow parts and the two entries' names.
-void func_8007F258(void) {
+void BattleDrawFighterSelection(void) {
     POLY_FT4* pPkt;
     s32 tmp[8]; // unused: reproduces the original's 0x20 of stack locals
     s32 delta;
-    s32 sign;
+    s32 stepSign;
 
-    pPkt = &D_80099DA8[g_BattleDrawBufferIndex * 10];
+    pPkt = &g_BattleFighterSelectPrims[g_BattleDrawBufferIndex * 10];
 
     delta = g_BattlePrevCursorIndex0 - g_BattleCursorIndex0;
     if (delta != 0) {
@@ -951,47 +951,47 @@ void func_8007F258(void) {
         }
     }
 
-    sign = g_BattleCursor0Step >= 0;
+    stepSign = g_BattleCursor0Step >= 0;
     g_BattlePrevCursorIndex0 = g_BattleCursorIndex0;
     g_BattlePrevCursorIndex1 = g_BattleCursorIndex1;
     BattleDrawEntrySpriteQuad(g_BattleCursorIndex0, pPkt++, 0,
                               g_BattleCursor0Offset, (0x24 - __builtin_abs(g_BattleCursor0Offset)) * 64 / 0x24);
     if ((g_BattleSlotConfirmFlags & 1) == 0) {
-        BattleDrawEntrySpriteQuad(g_BattleCursorIndex0 + g_BattleCursorArrowOffsets[sign].indexDelta0, pPkt++, 0,
-                                  g_BattleCursorArrowOffsets[sign].xOffset + g_BattleCursor0Step, __builtin_abs(g_BattleCursor0Step) * 64 / 0x24);
-        BattleDrawEntrySpriteQuad(g_BattleCursorIndex0 + g_BattleCursorArrowOffsets[sign].indexDelta1, pPkt++, 0,
+        BattleDrawEntrySpriteQuad(g_BattleCursorIndex0 + g_BattleCursorArrowOffsets[stepSign].indexDelta0, pPkt++, 0,
+                                  g_BattleCursorArrowOffsets[stepSign].xOffset + g_BattleCursor0Step, __builtin_abs(g_BattleCursor0Step) * 64 / 0x24);
+        BattleDrawEntrySpriteQuad(g_BattleCursorIndex0 + g_BattleCursorArrowOffsets[stepSign].indexDelta1, pPkt++, 0,
                                   -0x24, 0);
-        BattleDrawEntrySpriteQuad(g_BattleCursorIndex0 + g_BattleCursorArrowOffsets[sign].indexDelta2, pPkt++, 0,
+        BattleDrawEntrySpriteQuad(g_BattleCursorIndex0 + g_BattleCursorArrowOffsets[stepSign].indexDelta2, pPkt++, 0,
                                   0x24, 0);
     }
 
-    sign = g_BattleCursor1Step >= 0;
+    stepSign = g_BattleCursor1Step >= 0;
     BattleDrawEntrySpriteQuad(g_BattleCursorIndex1, pPkt++, 1,
                               g_BattleCursor1Offset, (0x24 - __builtin_abs(g_BattleCursor1Offset)) * 64 / 0x24);
     if ((g_BattleSlotConfirmFlags & 2) == 0) {
-        BattleDrawEntrySpriteQuad(g_BattleCursorIndex1 + g_BattleCursorArrowOffsets[sign].indexDelta0, pPkt++, 1,
-                                  g_BattleCursorArrowOffsets[sign].xOffset + g_BattleCursor1Step, __builtin_abs(g_BattleCursor1Step) * 64 / 0x24);
-        BattleDrawEntrySpriteQuad(g_BattleCursorIndex1 + g_BattleCursorArrowOffsets[sign].indexDelta1, pPkt++, 1,
+        BattleDrawEntrySpriteQuad(g_BattleCursorIndex1 + g_BattleCursorArrowOffsets[stepSign].indexDelta0, pPkt++, 1,
+                                  g_BattleCursorArrowOffsets[stepSign].xOffset + g_BattleCursor1Step, __builtin_abs(g_BattleCursor1Step) * 64 / 0x24);
+        BattleDrawEntrySpriteQuad(g_BattleCursorIndex1 + g_BattleCursorArrowOffsets[stepSign].indexDelta1, pPkt++, 1,
                                   -0x24, 0);
-        BattleDrawEntrySpriteQuad(g_BattleCursorIndex1 + g_BattleCursorArrowOffsets[sign].indexDelta2, pPkt, 1, 0x24, 0);
+        BattleDrawEntrySpriteQuad(g_BattleCursorIndex1 + g_BattleCursorArrowOffsets[stepSign].indexDelta2, pPkt, 1, 0x24, 0);
     }
 
     BattleSetTextCursor(0xA0, 0x78);
-    BattleByteRegTestReg(D_8006FE88);
+    BattleDrawTextCentered(g_StrBattleVersus);
     BattleSetTextCursor(0x50, 0x78);
     if (BattleTestSlotBit(g_BattleEntries[g_BattleCursorIndex0][0]) != 0) {
-        func_8007EE68(g_BattleSlot0TextColor);
+        BattleSetMarkedTextColor(g_BattleSlot0TextColor);
     } else {
         BattleSetTextColor(g_BattleSlot0TextColor);
     }
-    BattleByteRegTestReg((u8*)g_BattleEntries[g_BattleCursorIndex0][2]);
+    BattleDrawTextCentered((u8*)g_BattleEntries[g_BattleCursorIndex0][2]);
     BattleSetTextCursor(0xF0, 0x78);
     if (BattleTestSlotBit(g_BattleEntries[g_BattleCursorIndex1][0]) != 0) {
-        func_8007EE68(g_BattleSlot1TextColor);
+        BattleSetMarkedTextColor(g_BattleSlot1TextColor);
     } else {
         BattleSetTextColor(g_BattleSlot1TextColor);
     }
-    BattleByteRegTestReg((u8*)g_BattleEntries[g_BattleCursorIndex1][2]);
+    BattleDrawTextCentered((u8*)g_BattleEntries[g_BattleCursorIndex1][2]);
     BattleSetTextColor(0);
 }
 

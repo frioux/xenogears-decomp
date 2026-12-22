@@ -10,7 +10,7 @@ extern s16 g_BattleClutY;
 
 // A model node: a state tag plus a payload whose type depends on the state,
 // the matrices it is placed with, and two child nodes of the same type.
-typedef struct Misc13Node {
+typedef struct BattleModelNode {
     /* 0x00 */ s32 state;
     /* 0x04 */ void* pData;
     /* 0x08 */ void (*pUpdate)(void);
@@ -23,11 +23,11 @@ typedef struct Misc13Node {
     /* 0x44 */ SVECTOR rotation;
     /* 0x4C */ MATRIX rotMatrix;
     /* 0x6C */ MATRIX worldMatrix;
-    /* 0x8C */ void* pMatrices;
-    /* 0x90 */ struct Misc13Node* pChildA;
-    /* 0x94 */ struct Misc13Node* pChildB;
+    /* 0x8C */ void* pParent;
+    /* 0x90 */ struct BattleModelNode* pNextSibling;
+    /* 0x94 */ struct BattleModelNode* pFirstChild;
     /* 0x98 */ u32 pad98;
-} Misc13Node; // Size: 0x9C
+} BattleModelNode; // Size: 0x9C
 
 // The payload used by state 1: one model part and the packets allocated for it.
 typedef struct {
@@ -35,7 +35,7 @@ typedef struct {
     /* 0x04 */ s32 renderMode;
     /* 0x08 */ void* pPacketBuffer;
     /* 0x0C */ void* pCurrentPacket;
-    /* 0x10 */ s32 unk10;
+    /* 0x10 */ s32 pPoseState;
     /* 0x14 */ ModelPart* pModelPart;
     /* 0x18 */ u8 r;
     /* 0x19 */ u8 g;
@@ -73,12 +73,12 @@ typedef struct {
 // at the head of the block, plus the parent node it was built for.
 typedef struct {
     /* 0x000 */ s32 unk000;
-    /* 0x004 */ Misc13Node* pNode0;
-    /* 0x008 */ Misc13Node* pNode1;
-    /* 0x00C */ Misc13Node* pNode2;
-    /* 0x010 */ Misc13Node* pNode3;
-    /* 0x014 */ Misc13Node nodes[4];
-    /* 0x284 */ Misc13Node* pParent;
+    /* 0x004 */ BattleModelNode* pCameraNode;
+    /* 0x008 */ BattleModelNode* pNode1;
+    /* 0x00C */ BattleModelNode* pNode2;
+    /* 0x010 */ BattleModelNode* pNode3;
+    /* 0x014 */ BattleModelNode nodes[4];
+    /* 0x284 */ BattleModelNode* pOrderingTables;
     /* 0x288 */ u8 r;
     /* 0x289 */ u8 g;
     /* 0x28A */ u8 b;
@@ -89,10 +89,10 @@ typedef struct {
 // carved out of one block, plus pointers to their last elements.
 typedef struct {
     /* 0x00 */ s32 unk00;
-    /* 0x04 */ u32* pArrayA;
-    /* 0x08 */ u32* pArrayB;
-    /* 0x0C */ u32* pLastA;
-    /* 0x10 */ u32* pLastB;
+    /* 0x04 */ u32* pOt0;
+    /* 0x08 */ u32* pOt1;
+    /* 0x0C */ u32* pOtLast0;
+    /* 0x10 */ u32* pOtLast1;
     /* 0x14 */ u16 count;
     /* 0x16 */ u8 flags;
     /* 0x17 */ u8 depthShift;
@@ -109,18 +109,18 @@ typedef struct {
     /* 0x0E */ s16 g;
     /* 0x10 */ s16 b;
     /* 0x12 */ u16 pad12;
-} Misc13Light; // Size: 0x14
+} BattleLight; // Size: 0x14
 
 extern void HeapSetCurrentContentType(u_short contentTag);
 extern void ModelPartFreeLightData(ModelPart* pModelPart);
 extern void HeapDelayedFree(void* pMem, u_int delay);
 
-void BattleFreeNodeTree(Misc13Node* pNode) {
+void BattleFreeNodeTree(BattleModelNode* pNode) {
     if (pNode == NULL) {
         return;
     }
-    BattleFreeNodeTree(pNode->pChildB);
-    BattleFreeNodeTree(pNode->pChildA);
+    BattleFreeNodeTree(pNode->pFirstChild);
+    BattleFreeNodeTree(pNode->pNextSibling);
     switch (pNode->state) {
     case 1:
         BattleFreeModelPart(pNode->pData);
@@ -129,7 +129,7 @@ void BattleFreeNodeTree(Misc13Node* pNode) {
         BattleFreeEntryList(pNode->pData);
         break;
     case 5:
-        BattleFreeWorkBlock(pNode->pData);
+        BattleFreeShadowBuffers(pNode->pData);
         break;
     }
     if (pNode->pData != NULL) {
@@ -138,25 +138,25 @@ void BattleFreeNodeTree(Misc13Node* pNode) {
     HeapFree(pNode);
 }
 
-void BattleSetNodeModelPart(Misc13Node* pNode, void* pData) {
+void BattleSetNodeModelPart(BattleModelNode* pNode, void* pData) {
     pNode->pData = pData;
     pNode->state = 1;
 }
 
-void BattleSetNodeState3(Misc13Node* pNode) {
+void BattleSetNodeState3(BattleModelNode* pNode) {
     pNode->state = 3;
 }
 
-void BattleSetNodeState4(Misc13Node* pNode) {
+void BattleSetNodeState4(BattleModelNode* pNode) {
     pNode->state = 4;
 }
 
-void BattleSetNodeEntryList(Misc13Node* pNode, void* pData) {
+void BattleSetNodeEntryList(BattleModelNode* pNode, void* pData) {
     pNode->pData = pData;
     pNode->state = 2;
 }
 
-void BattleSetNodeLight(Misc13Node* pNode, void* pData) {
+void BattleSetNodeLight(BattleModelNode* pNode, void* pData) {
     pNode->pData = pData;
     pNode->state = 6;
 }
@@ -198,7 +198,7 @@ Misc13ModelPart* BattleInitModelPart(Misc13ModelPart* pPart) {
     pPart->flags = 0;
     pPart->pPacketBuffer = NULL;
     pPart->pCurrentPacket = NULL;
-    pPart->unk10 = 0;
+    pPart->pPoseState = 0;
     pPart->pModelPart = NULL;
     pPart->unk1C = 0;
     pPart->b = 0x40;
@@ -226,7 +226,7 @@ void BattleLoadImageWithTpageClut(void* pImg) {
     }
 }
 
-void BattleSetNodeColor(Misc13Node* pNode, s32 r, s32 g, s32 b) {
+void BattleSetNodeColor(BattleModelNode* pNode, s32 r, s32 g, s32 b) {
     // the original reloads pData for each store, so the cast stays at every use
     ((Misc13ModelPart*)pNode->pData)->r = r;
     ((Misc13ModelPart*)pNode->pData)->g = g;
@@ -234,7 +234,7 @@ void BattleSetNodeColor(Misc13Node* pNode, s32 r, s32 g, s32 b) {
     ((Misc13ModelPart*)pNode->pData)->flags |= 0x10;
 }
 
-void BattleClearNodeColor(Misc13Node* pNode) {
+void BattleClearNodeColor(BattleModelNode* pNode) {
     Misc13ModelPart* pPart = pNode->pData;
 
     pPart->flags &= ~0x10;
@@ -263,7 +263,7 @@ void BattleClearTpageAndClut(void) {
 }
 void BattleAttachModelPart(Misc13ModelPart* pPart, ModelPart* pModelPart) {
     pPart->pModelPart = pModelPart;
-    pPart->unk10 = func_800303C8(pModelPart, 1);
+    pPart->pPoseState = func_800303C8(pModelPart, 1);
     ModelAllocatePackets(pPart->pModelPart, &pPart->pPacketBuffer, &pPart->pCurrentPacket);
     if (g_BattleTpageX >= 0) {
         ModelPacketSetTexPageOverride(GetTPage(0, 1, g_BattleTpageX, g_BattleTpageY) & 0xFFFF);
@@ -275,11 +275,11 @@ void BattleAttachModelPart(Misc13ModelPart* pPart, ModelPart* pModelPart) {
     func_800732AC(pPart->pCurrentPacket, pPart->pPacketBuffer, pPart->pModelPart->unk20[1].modelPacketSize);
     pPart->flags |= 0x2;
 }
-Misc13Light* BattleCreateLight(void) {
-    Misc13Light* pLight;
+BattleLight* BattleCreateLight(void) {
+    BattleLight* pLight;
 
     HeapSetCurrentContentType(0xB);
-    pLight = HeapAlloc(sizeof(Misc13Light), 0);
+    pLight = HeapAlloc(sizeof(BattleLight), 0);
     pLight->dirZ = 0x10;
     pLight->dirY = 0x10;
     pLight->dirX = 0x10;
@@ -299,14 +299,14 @@ Misc13Buffer* BattleCreateOrderingTablePair(u16 count) {
     HeapSetCurrentContentType(0xC);
     pBuffer = HeapAlloc(sizeof(Misc13Buffer), 0);
     HeapSetCurrentContentType(0xC);
-    pBuffer->pArrayA = HeapAlloc(count * 2 * sizeof(u32), 0);
-    pBuffer->pArrayB = pBuffer->pArrayA + count;
+    pBuffer->pOt0 = HeapAlloc(count * 2 * sizeof(u32), 0);
+    pBuffer->pOt1 = pBuffer->pOt0 + count;
     pBuffer->flags = 1;
     pBuffer->depthShift = 0xE;
     pBuffer->unk00 = 0;
     pBuffer->count = count;
-    pBuffer->pLastA = &pBuffer->pArrayA[count - 1];
-    pBuffer->pLastB = &pBuffer->pArrayB[count - 1];
+    pBuffer->pOtLast0 = &pBuffer->pOt0[count - 1];
+    pBuffer->pOtLast1 = &pBuffer->pOt1[count - 1];
     i = 1;
     if (count != i) {
         while (i != count) {
@@ -324,22 +324,22 @@ Misc13Buffer* BattleCreateOrderingTablePair(u16 count) {
 void BattlingNoOp(void) {
 }
 
-void BattleFreeNodeDelayed(Misc13Node* pNode) {
+void BattleFreeOrderingTablePair(BattleModelNode* pNode) {
     HeapDelayedFree(pNode->pData, 3);
     HeapFree(pNode);
 }
 
-Misc13Group* BattleCreateLightGroup(Misc13Node* pParent) {
+Misc13Group* BattleCreateLightGroup(BattleModelNode* pDisplayWork) {
     Misc13Group* pGroup;
-    Misc13Node* pNode0;
-    Misc13Node* pNode1;
-    Misc13Node* pNode2;
-    Misc13Node* pNode3;
-    Misc13Light* pLight;
-    Misc13Light* pLightB;
-    Misc13Node* pA;
-    Misc13Node* pB;
-    Misc13Node* pC;
+    BattleModelNode* pNode0;
+    BattleModelNode* pNode1;
+    BattleModelNode* pNode2;
+    BattleModelNode* pNode3;
+    BattleLight* pLight1;
+    BattleLight* pLight2;
+    BattleModelNode* pLightNode1;
+    BattleModelNode* pLightNode2;
+    BattleModelNode* pLightNode3;
 
     HeapSetCurrentContentType(9);
     pGroup = HeapAlloc(sizeof(Misc13Group), 0);
@@ -348,7 +348,7 @@ Misc13Group* BattleCreateLightGroup(Misc13Node* pParent) {
     pNode2 = &pGroup->nodes[2];
     pNode3 = &pGroup->nodes[3];
     pGroup->unk000 = 0;
-    pGroup->pNode0 = pNode0;
+    pGroup->pCameraNode = pNode0;
     pGroup->pNode1 = pNode1;
     pGroup->pNode2 = pNode2;
     pGroup->pNode3 = pNode3;
@@ -359,28 +359,28 @@ Misc13Group* BattleCreateLightGroup(Misc13Node* pParent) {
     BattleSetNodeLight(pGroup->pNode1, BattleCreateLight());
     BattleSetNodeLight(pGroup->pNode2, BattleCreateLight());
     BattleSetNodeLight(pGroup->pNode3, BattleCreateLight());
-    pA = pGroup->pNode1;
-    pB = pGroup->pNode2;
-    pC = pGroup->pNode3;
-    pC->positionY = -2;
-    pB->positionY = -2;
-    pA->positionY = -2;
+    pLightNode1 = pGroup->pNode1;
+    pLightNode2 = pGroup->pNode2;
+    pLightNode3 = pGroup->pNode3;
+    pLightNode3->positionY = -2;
+    pLightNode2->positionY = -2;
+    pLightNode1->positionY = -2;
     pGroup->pNode1->positionX = 0;
     pGroup->pNode1->positionZ = 1;
     pGroup->pNode2->positionX = -1;
     pGroup->pNode2->positionZ = -1;
     pGroup->pNode3->positionX = 1;
     pGroup->pNode3->positionZ = -1;
-    pLight = (Misc13Light*)pGroup->pNode1->pData;
-    pLight->b = 0x800;
-    pLight->g = 0x800;
-    pLight->r = 0x800;
-    pLightB = (Misc13Light*)pGroup->pNode2->pData;
-    pLightB->b = 0;
-    pLightB->g = 0;
-    pLightB->r = 0;
-    *(Misc13Light*)pGroup->pNode3->pData = *(Misc13Light*)pGroup->pNode2->pData;
-    pGroup->pParent = pParent;
+    pLight1 = (BattleLight*)pGroup->pNode1->pData;
+    pLight1->b = 0x800;
+    pLight1->g = 0x800;
+    pLight1->r = 0x800;
+    pLight2 = (BattleLight*)pGroup->pNode2->pData;
+    pLight2->b = 0;
+    pLight2->g = 0;
+    pLight2->r = 0;
+    *(BattleLight*)pGroup->pNode3->pData = *(BattleLight*)pGroup->pNode2->pData;
+    pGroup->pOrderingTables = pDisplayWork;
     pGroup->b = 0;
     pGroup->g = 0;
     pGroup->r = 0;
@@ -395,6 +395,6 @@ void BattleFreeLightGroup(Misc13Group* pGroup) {
     HeapFree(pGroup->nodes[1].pData);
     HeapFree(pGroup->nodes[2].pData);
     HeapFree(pGroup->nodes[3].pData);
-    BattleFreeNodeDelayed(pGroup->pParent);
+    BattleFreeOrderingTablePair(pGroup->pOrderingTables);
     HeapFree(pGroup);
 }
