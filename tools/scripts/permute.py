@@ -298,7 +298,7 @@ def main():
     cmd = [sys.executable, "-u", os.path.abspath(__file__), "--permuter-main", d, "-j", str(a.j),
            "--stop-on-zero", "--best-only", "--algorithm", "difflib",
            # Branch targets count: a back edge that lands one nop off is a real mismatch
-           # (archive_b func_80037878), and the permuter ignores targets by default.
+           # (archive_b SystemSelectionSort), and the permuter ignores targets by default.
            "--no-ignore-branch-targets"] + extra
     start = time.time()
     with open(log, "w") as out:

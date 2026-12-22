@@ -17,7 +17,7 @@ EVIDENCE RULE (AGENTS.md section 4): a name needs a use in the code as evidence,
 - **Name only functions that have a C DEFINITION here.** A jal in a matched .s, or an extern plus a call site, is not a definition. If there is none, write NAME_UNKNOWN and say where the body is.
 - Overlays load at overlapping addresses: func_800XXXXX or D_800XXXXX in another binary's src/ is usually something else. Take evidence only from your file's binary and the main exe. The names are applied with \`tools/scripts/rename_sym.py --bin <your binary, the directory under src/>\`, so a same-address twin elsewhere does not stop a proposal.
 - PascalCase with the area prefix the already-named functions of this file and its directory use.
-- Name what the code demonstrably DOES (FieldLoadUITextures, ShopMenuParseNumberToString, HeapGetBlockUser), not a guess at what the game uses it for.
+- Name what the code demonstrably DOES (FieldLoadUITextures, ShopMenuParseNumberToDigits, HeapGetBlockUser), not a guess at what the game uses it for.
 - If the purpose is opaque, name the mechanism (BattleCopyWords, BattleClearSlotBit) rather than leaving func_.
 - Names must be unique: check each with grep -rnw '<NewName>' src include config | head -1, and do not hand two functions the same name.
 - Under psyq/ only a real SDK name counts (tools/scripts/psyq_names.py); otherwise write NAME_UNKNOWN.
