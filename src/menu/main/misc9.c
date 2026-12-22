@@ -340,10 +340,6 @@ void MenuFitInventoryWindowToItems(void) {
     }
 }
 
-// 98.06%, 888 bytes vs retail 896. Not matched with plausible source. Matches with 'needsOpen = 0' in two nested do-while(0) (needsOpen needs more references than active) plus an empty do-while(0) after the case 5 if/else (keeps retail's extra j). Tried: macro blocks around the window setup or case 5, while/for on needsOpen, early-break shapes of case 5, wider flag types.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DBE54);
-#else
 s32 func_801DBE54(void) {
     u8 active;
     u8 needsOpen;
@@ -364,7 +360,7 @@ s32 func_801DBE54(void) {
     MenuFitInventoryWindowToItems();
     MenuInitializeArrowCursor(0);
     MenuInitializeArrowCursor(1);
-    do {
+    while (active) {
         MenuRenderFrame();
         if (row != prevRow) {
             func_801DA5BC(row);
@@ -388,16 +384,17 @@ s32 func_801DBE54(void) {
         case 4:
             if (selectedSlot == 0xFF) {
                 selectedSlot = row * 2 + col;
-            } else if (row * 2 + col == selectedSlot) {
-                if (func_801DB920(row, col) != 0) {
+            } else {
+                if (row * 2 + col == selectedSlot) {
+                    if (func_801DB920(row, col) != 0) {
+                        prevRow = 0xFF;
+                        prevCol = 0xFF;
+                    }
+                } else {
+                    MenuSwapInventoryItems(row * 2 + col, selectedSlot);
                     prevRow = 0xFF;
                     prevCol = 0xFF;
                 }
-                selectedSlot = 0xFF;
-            } else {
-                MenuSwapInventoryItems(row * 2 + col, selectedSlot);
-                prevRow = 0xFF;
-                prevCol = 0xFF;
                 selectedSlot = 0xFF;
             }
             break;
@@ -471,14 +468,13 @@ s32 func_801DBE54(void) {
             prevCol = 0xFF;
             break;
         }
-    } while (active);
+    }
     MenuHidePointerCursors();
     MenuFreeArrowCursor(0);
     MenuFreeArrowCursor(1);
     MenuClearBytes(8, g_Menu->pManager->shouldRenderStrings10E0);
     return 1;
 }
-#endif
 
 
 
@@ -1057,7 +1053,7 @@ void func_801DDF24(u_char arg0, u_char arg1, u_short arg2) {
     kind = arg2;
     MenuCreateUnk430Panel(kind);
     MenuInitializeArrowCursor(0);
-    do {
+    while (active) {
         MenuRenderFrame();
         if (slot != prevSlot) {
             MenuBuildUnk430PanelColumns(slot, arg2);
@@ -1128,7 +1124,7 @@ void func_801DDF24(u_char arg0, u_char arg1, u_short arg2) {
             slot = MenuStepPartySlot(slot, 1, arg2);
             break;
         }
-    } while (active);
+    }
     MenuClearBytes(8, g_Menu->pManager->shouldRenderStrings10E0);
     MenuFreeArrowCursor(0);
 }
