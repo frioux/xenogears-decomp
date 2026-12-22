@@ -1066,62 +1066,6 @@ int WorldMapInitGroup1Actor(int index) {
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
-// 99.47% objdiff (2676 bytes vs retail 2680, 669 vs 670 insns), round 461.
-// Retail func_8007EE34 is 0xa78 = 2680 bytes / 670 instructions. Structure is complete
-// (all three jump tables, both call families, every constant); the three jtbl_ vs
-// .rodata table operands are expected in this unit and link identically.
-// What moved the number this round (98.42 -> 99.47, 2684 -> 2676 bytes):
-//  - the g_WorldMapPlayerPosition read in case 3/23 is a plain `*(u32 *)` again: a
-//    volatile lvalue makes cc1 form the address with `la` (lui + addiu + lw = 3 insns)
-//    where retail has the 2-insn `lw $a0,%lo(sym)($a0)` macro shape.
-//  - an empty `do { } while (0);` after the command/state stores in case 3 and 23 is the
-//    block boundary that keeps that load inside the merged tail instead of letting
-//    sched2 hoist it into both case blocks (retail's exact 2680 bytes at that point).
-//  - case 16's `pPos` declaration moved inside the `if`, and case 2's pPos inlined as
-//    `((SVECTOR *)(pScratch + 0xA0))` (permuter find), removed the state-16 load-delay
-//    nop: 2680 -> 2676.
-// Residual = ONE missing instruction plus moves/swaps. Retail loads dirX (0x38) in EACH
-// of the case 3 / case 23 blocks, ahead of the state constant, so cross-jump's common
-// suffix starts at `sh zero,0x4` and the position load is shared; our compile leaves the
-// dirX load in the merged tail after the two stores, i.e. our common suffix starts one
-// block earlier. Everything else is 1-for-1: state 0 loads z (0x30) before pStateIds
-// (0x54) in retail; `addiu s0,s4,0xA0` is materialised after the second test in retail's
-// states 2/16 (ours steals it into the first bnez delay slot); the third switch's case
-// 2/3 arm stores pVec1->vy (0x14) last, in the OuterProduct12 jal delay slot.
-// Measured non-fixes this round: `s32 nDirX = pActor->dirX;` hoisted above the stores,
-// with the do-while (2720) and without it (2696 - the whole chain is then in both case
-// blocks); the position load left non-volatile with no do-while (2692: sched2 hoists
-// BOTH loads into each case block); the volatile position load (2684). Two permuter runs
-// from this body: base 280 -> 220 (the case-2 inline-cast find) then PERMUTER_NONE.
-// Preset ruled out earlier: 2.7.2-cdk gives 83.56 on this body.
-
-// objdiff 99.36% (2680 bytes / 670 insns = retail's exact size), round 474.
-// Structure is complete: all three jump tables, both call families, every constant.
-// What closed the last 4 bytes this round (2676 -> 2680):
-//  - a dirX local assigned at the TOP of the case 3 and case 23 arms (nDirX = pActor->dirX)
-//    is the extra load retail keeps in EACH arm (lw v1,0x38(s3) before the two stores);
-//    reading pActor->dirX inline in the x expression lets cross-jump sink one load into
-//    the merged tail and the function loses that instruction. The do-while stays: without
-//    it sched2 hoists BOTH loads into both arms (2688/2692).
-//  - the case 0 test spelled pActor->z > (s32)pActor->pStateIds (not pStateIds < z) gives
-//    retail's load order: lw v1,0x30(s3) before lw v0,0x54(s3).
-//  - the third switch's case 2/3 arm stores pVec1 vz, vx, vy in that order (retail: sw
-//    zero,0x18, sw zero,0x10, then the jal delay slot sw 0x14).
-// Residual = ONE displaced pair. Retail loads the case 3/23 tail's g_WorldMapPlayerPosition
-// (lui a0 + lw a0,0) directly after the two sh stores and BEFORE the dirX*13952 chain; our
-// compile schedules the same pair six instructions later. Registers already match (pos in
-// a0, dirX in v1). Measured this round, all 2680 bytes: a separate position-load local in
-// the tail puts the load first but then swaps the two temporaries (pos v1, dirX a0, plus a
-// second dirX load) = 99.10; that local plus a second do-while = 99.10; volatile position
-// load = 2684/99.65; do-while above the stores = 2684/98.90; no do-while at all =
-// 2688/99.06; indexing the array as a byte (lbu, wrong width) lands the load first and
-// scores 99.87 with that one instruction as the only difference, so the displacement is
-// sched2's SI-mode vs QI-mode priority, not source order. Permuter (3 min, -j 2):
-// PERMUTER_NONE base 120 best 120. Preset ruled out earlier: 2.7.2-cdk gives 83.56.
-// ROUND 547 AUDIT: re-measured 99.36% / 2680 bytes (retail's exact size), 670 = retail's insn count; residual unchanged (the displaced g_WorldMapPlayerPosition load pair in the shared case 3/23 tail). NEW THIS ROUND - the displacement is NOT sched2 and NOT statement order: compiling this unit's own .i with the unit cc1 plus -fno-schedule-insns2, and separately -fno-schedule-insns, leaves the load in the SAME late slot (after the six dirX*13952 insns), so the late position is the RTL emission order of the subtraction: for A - B*C gcc emits the multiply's insn sequence before the leaf load. Retail keeps a separate source statement for the position read, which is why a 's32 nPosX' local read after the two stores fixes the ORDER (the load lands in retail's slot, the rest of the tail identical) - but it costs a two-way register rotation: pos takes v1 and dirX a0 where retail has pos a0 and dirX v1, each arm reloading dirX (v2 form). Measured this round, all 2680 bytes: pos local after the stores 99.10 (207 differing lines, the rotation only); pos local declared before nDirX 99.10 (byte-identical to it); s32 load cast 99.10 (identical); pos local plus inline pActor->dirX twice in the x expression 98.38 / 2676 (loses the per-arm dirX load); pos local read BEFORE the two stores 98.26 / 2688. So the two residuals are mutually exclusive as in the lever a-loads-source-position-switches-the-whole-allocation-family: order (99.10, rotation) vs registers (99.36, displaced load). No -da/-dl/-dg dump is available in tools/gcc-2.7.2-psx/cc1 (all dump flags produce no file and empty stderr), so the rotation cannot be checked with the floor_log2(refs)*refs/live arithmetic on this toolchain.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc6", func_8007EE34);
-#else
 int func_8007EE34(int index) {
     WorldMapActor *pActor = &g_WorldMapSlots[index];
     WorldMapGroup *pGroup = &g_WorldMapGroups->groups[1];
@@ -1129,7 +1073,6 @@ int func_8007EE34(int index) {
     s16 nCommand;
     s32 nResult;
     s32 nIndex;
-    s32 nDirX;
 
     nResult = 1;
     if (pActor->command != 0) {
@@ -1143,60 +1086,56 @@ int func_8007EE34(int index) {
     nCommand = *(u16 *)&pActor->command - 1;
     switch (nCommand) {
     case 0:
-        *(volatile s16 *)&pActor->command = 0;
-        *(volatile s16 *)&pActor->state = 0;
-        *(volatile s32 *)&pActor->x = g_WorldMapPlayerPosition.vx - pActor->dirX * WORLD_MAP_SLOT_SPAWN_OFFSET;
-        *(volatile s32 *)&pActor->y = g_WorldMapPlayerPosition.vy;
+        pActor->command = 0;
+        pActor->state = 0;
+        pActor->x = g_WorldMapPlayerPosition.vx - pActor->dirX * WORLD_MAP_SLOT_SPAWN_OFFSET;
+        pActor->y = g_WorldMapPlayerPosition.vy;
         pActor->z = g_WorldMapPlayerPosition.vz - pActor->dirZ * WORLD_MAP_SLOT_SPAWN_OFFSET;
         break;
     case 1:
-        *(volatile s16 *)&pActor->command = 0;
-        *(volatile s16 *)&pActor->state = 0;
-        *(volatile s32 *)&pActor->x = g_WorldMapPlayerPosition.vx - pActor->dirX * WORLD_MAP_SLOT_SPAWN_OFFSET
+        pActor->command = 0;
+        pActor->state = 0;
+        pActor->x = g_WorldMapPlayerPosition.vx - pActor->dirX * WORLD_MAP_SLOT_SPAWN_OFFSET
                     + pActor->dirX * 0x2D00;
         pActor->z = g_WorldMapPlayerPosition.vz - pActor->dirZ * WORLD_MAP_SLOT_SPAWN_OFFSET
                     + pActor->dirZ * 0x2D00;
         break;
     case 2:
-        *(volatile s16 *)&pActor->command = 0;
-        *(volatile s16 *)&pActor->state = 0;
-        *(volatile s32 *)&pActor->x = g_WorldMapPlayerPosition.vx - pActor->dirX * WORLD_MAP_SLOT_SPAWN_OFFSET
+        pActor->command = 0;
+        pActor->state = 0;
+        pActor->x = g_WorldMapPlayerPosition.vx - pActor->dirX * WORLD_MAP_SLOT_SPAWN_OFFSET
                     + pActor->dirX * 0x1E00;
         pActor->z = g_WorldMapPlayerPosition.vz - pActor->dirZ * WORLD_MAP_SLOT_SPAWN_OFFSET
                     + pActor->dirZ * 0x1E00;
         break;
     case 3:
-        nDirX = pActor->dirX;
         pActor->command = 0;
         pActor->state = 1;
-        do { } while (0);
-        pActor->x = g_WorldMapPlayerPosition.vx - nDirX * WORLD_MAP_SLOT_SPAWN_OFFSET
-                    + nDirX * 0x3300;
+        pActor->x = g_WorldMapPlayerPosition.vx - pActor->dirX * WORLD_MAP_SLOT_SPAWN_OFFSET
+                    + pActor->dirX * 0x3300;
         pActor->z = g_WorldMapPlayerPosition.vz - pActor->dirZ * WORLD_MAP_SLOT_SPAWN_OFFSET
                     + pActor->dirZ * 0x3300;
         break;
     case 4:
         pActor->state = 2;
-        *(volatile s32 *)&pActor->dirX = -0x988;
-        *(volatile s32 *)&pActor->dirY = 0x227;
+        pActor->dirX = -0x988;
+        pActor->dirY = 0x227;
         pActor->command = 0;
-        *(volatile s32 *)&pActor->dirZ = -0xCAB;
-        *(volatile s32 *)&pActor->x = 0x1F9E000;
+        pActor->dirZ = -0xCAB;
+        pActor->x = 0x1F9E000;
         pActor->z = 0x5998000;
         break;
     case 15:
         pActor->command = 0;
         pActor->state = 0x10;
-        *(volatile s32 *)&pActor->x = pActor->dirX * 0x3300 + 0x56F2000;
+        pActor->x = pActor->dirX * 0x3300 + 0x56F2000;
         pActor->z = pActor->dirZ * 0x3300 + 0x7F2C000;
         break;
     case 23:
-        nDirX = pActor->dirX;
         pActor->command = 0;
         pActor->state = 0x18;
-        do { } while (0);
-        pActor->x = g_WorldMapPlayerPosition.vx - nDirX * WORLD_MAP_SLOT_SPAWN_OFFSET
-                    + nDirX * 0x3300;
+        pActor->x = g_WorldMapPlayerPosition.vx - pActor->dirX * WORLD_MAP_SLOT_SPAWN_OFFSET
+                    + pActor->dirX * 0x3300;
         pActor->z = g_WorldMapPlayerPosition.vz - pActor->dirZ * WORLD_MAP_SLOT_SPAWN_OFFSET
                     + pActor->dirZ * 0x3300;
         break;
@@ -1312,7 +1251,7 @@ int func_8007EE34(int index) {
     case 0:
     case 1:
     case 16:
-    case 25: {
+    case 24: {
         MATRIX *pRotMat = (MATRIX *)(pScratch + 0xF0);
         MATRIX *pTmp = (MATRIX *)(pScratch + 0x110);
         VECTOR *pScale = (VECTOR *)pScratch;
@@ -1395,7 +1334,6 @@ int func_8007EE34(int index) {
     }
     return nResult;
 }
-#endif
 
 
 
