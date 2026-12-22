@@ -1254,17 +1254,13 @@ void BattleActorSetModelIndex9(Actor* p) {
     p->flags |= 0x2000400;
 }
 
-// Retail's size. Only residual: in the camera target block p->z loads into $a0 where retail uses $a1.
-// Probe that matches: `do { y = p->y; ...; g_BattleCameraTarget = *pX; } while (0);` around the five
-// statements up to the x store (it is not a macro body: it splits the target's x/y/z). Lead: the
-// original copies p's x/y/z to the camera target through one macro or inline, or a block ends after
-// the x store. Ruled out: no pX/y locals, reading g_BattleCameraTargetY back, Vec4 and s32[] views.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc4", func_8007A768);
-#else
+// The camera target and position as whole vectors.
+extern Vec4 g_BattleCameraTargetVec __asm__("g_BattleCameraTarget");
+extern Vec4 g_BattleCameraPosVec __asm__("g_BattleCameraPos");
+
+// Loads the script's camera offsets and puts the camera at a random angle round the actor.
 void func_8007A768(Actor* p) {
     ActorScript* pScript = p->pScript;
-    s32* pX;
     s32 r;
     s32 y;
 
@@ -1275,16 +1271,14 @@ void func_8007A768(Actor* p) {
     SetGeomScreen(0x200);
     r = rand();
     y = p->y;
-    g_BattleCameraTargetY = y;
-    pX = &p->x;
+    g_BattleCameraTargetVec.y = y;
+    g_BattleCameraTargetVec.x = p->x;
+    g_BattleCameraTargetVec.z = p->z;
     y -= 0x400;
-    g_BattleCameraTarget = *pX;
-    g_BattleCameraPosY = y - g_BattleCameraRigYOffset;
-    g_BattleCameraTargetZ = p->z;
-    g_BattleCameraPos = g_BattleCameraTarget + (((rcos(r) << 2) * g_BattleCameraRigRadius) >> 12);
-    g_BattleCameraPosZ = g_BattleCameraTargetZ + (((rsin(r) << 2) * g_BattleCameraRigRadius) >> 12);
+    g_BattleCameraPosVec.y = y - g_BattleCameraRigYOffset;
+    g_BattleCameraPosVec.x = g_BattleCameraTargetVec.x + (((rcos(r) << 2) * g_BattleCameraRigRadius) >> 12);
+    g_BattleCameraPosVec.z = g_BattleCameraTargetVec.z + (((rsin(r) << 2) * g_BattleCameraRigRadius) >> 12);
 }
-#endif
 
 
 
