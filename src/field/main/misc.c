@@ -1731,7 +1731,7 @@ extern FieldActor* g_FieldScriptVMCurFieldActor;
 extern s32 g_FieldPartyActorIndices[MAX_PARTY_MEMBERS];
 extern s32 g_FieldScriptVMScriptEndFlag;
 extern s32 FieldScriptGetBytecodeOffset(int scriptIndex, int routineIndex);
-extern void FieldScriptVMRun(int maxInstructionCount);
+extern int FieldScriptVMRun(int maxInstructionCount);
 extern void FieldSnapPartyToPlayer(void);
 
 // Bytecode opcode a party member's actor runs once its model file has loaded; its

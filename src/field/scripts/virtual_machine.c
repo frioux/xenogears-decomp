@@ -242,13 +242,7 @@ void FieldScriptVMHandlerExtendInstructionLimit(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
-// 99.28%, exact size: only the loop's closing branch differs (retail leaves a nop in its delay slot
-// and branches one instruction earlier). It matched only with an empty asm("") at the top of the
-// loop body. Lead: the original had something there that stopped loop.c, e.g. a debug-build macro.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", FieldScriptVMRun);
-#else
-void FieldScriptVMRun(int maxInstructionCount) {
+int FieldScriptVMRun(int maxInstructionCount) {
     int nInstructionCount;
     u_short nInstructionPointer;
     u_char nHandlerIndex;
@@ -283,7 +277,6 @@ void FieldScriptVMRun(int maxInstructionCount) {
     }
 
 }
-#endif
 
 // Two spellings are load-bearing for this match (100.00%, retail's exact 636 bytes / 159 insns):
 // 1. the loop pointer is a `volatile FieldActor*` - retail loads pActorData (0x4C) twice, a dead
