@@ -38,7 +38,6 @@ field/main/misc	-	volatile-decl	1
 field/main/misc	FieldScriptRemovePartyMemberSlot	volatile-cast	1
 field/main/misc	FieldScriptVMAdvanceInstruction	volatile-cast	1
 field/main/misc	FieldStreamStartImage	single-stmt-do-while	5
-field/main/misc2	-	volatile-decl	2
 field/main/misc6	-	volatile-decl	1
 field/main/misc6	FieldScriptVMHandlerReloadSceneMapData	single-stmt-do-while	1
 field/main/misc6	FieldScriptVMHandlerSwitchPartyLeader	single-stmt-do-while	1
