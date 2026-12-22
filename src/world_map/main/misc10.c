@@ -1101,15 +1101,10 @@ void func_80089C78(void) {
 // 100.00% (612 bytes, retail 612). The head's register contest (retail's `sll a2` /
 // base `v1` against the scalar spelling's `sll v0` / base `v0`) is decided by reading the
 // anim file as an ARRAY ELEMENT - see g_WorldMapPartyActorAnimFileSets' comment above.
-// Two volatile casts are load-bearing: the s16 store of `angle` makes gcc re-read it with
-// `lh` for drawAngle, and the s32 store of x in case 1-3 stops gcc sinking it below the
-// g_WorldMapPlayerPositionZ load.
 s32 WorldMapInitPartyActorSlotTrail(s32 index) {
     WorldMapPlayer* pActor;
     WorldMapTrail* pTrail;
     s32 i;
-    s32 mode;
-    s32 angle;
 
     pActor = &g_WorldMapSlots[index];
     pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFileSets[0], WORLD_MAP_PLAYER_SPRITE_CLUT_X,
@@ -1122,21 +1117,16 @@ s32 WorldMapInitPartyActorSlotTrail(s32 index) {
     pActor->x = g_GameState.fieldScriptMemory[0] << 12;
     pActor->z = g_GameState.fieldScriptMemory[1] << 12;
     pActor->y = WorldMapGetTilePlaneHeight(pActor->x, pActor->z);
-    angle = g_WorldMapPlayerRotation;
-    mode = g_WorldMapMode;
-    pActor->dirZ = 0;
-    pActor->dirY = 0;
-    pActor->dirX = 0;
+    pActor->dirX = pActor->dirY = pActor->dirZ = 0;
+    pActor->angle = g_WorldMapPlayerRotation;
     pActor->moveSpeed = WORLD_MAP_PLAYER_MOVE_SPEED;
-    // volatile: without it gcc folds the drawAngle re-read into the angle shift
-    *(volatile s16*)&pActor->angle = angle;
     pActor->drawAngle = pActor->angle;
-    switch (mode) {
+    switch (g_WorldMapMode) {
     case 1:
     case 2:
     case 3:
         if (g_GameState.gearRide[0] == 0) {
-            *(volatile s32*)&pActor->x = g_WorldMapPlayerPosition.vx;
+            pActor->x = g_WorldMapPlayerPosition.vx;
             pActor->z = g_WorldMapPlayerPosition.vz;
             pActor->y = WorldMapGetTilePlaneHeight(pActor->x, pActor->z);
             pActor->angle = g_WorldMapPlayerRotation;
