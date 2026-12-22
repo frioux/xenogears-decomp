@@ -360,24 +360,6 @@ extern void TimerWorkListSetTaskCallback(void *pTask, void *pCallback);
 extern void BattleAttachEffectSprite(Misc32ActorSprite *pSprite, s32 value, s32 kind);
 extern void BattleAttachCommandRowEffect(s32 slot);
 
-// Parked at 92.59%, one instruction SHORT (228 bytes vs retail's 232), so it cannot
-// link: retail loads the slot's sprite into $t0 and copies it into $a0 in the jal's
-// delay slot (`move a0,t0`), while gcc here allocates the sprite straight to $a0,
-// deletes the copy and puts the g_BattleColorMode store in the slot instead. Every
-// other instruction is retail's, including the two differing addu operand orders
-// (`addu a3,slot*2,row` for the u16 arrays, `addu a1,row,slot` for the u8 ones) that
-// the typed row access reproduces and the raw pointer spelling does not: that older
-// form measured 91.07% and 236 bytes, one instruction LONG. The row is
-// g_BattleStateWork + (g_BattleCommandRowIndex - 1) * 0x48, re-derived after the call
-// because retail reloads the global there; its four per-slot arrays are the block
-// misc12 reaches as g_BattleCommandRows[], so the view below starts at
-// g_BattleStateWork and carries the 0x138 offset the arguments need.
-// Tried: one pointer reused for both index sums, (u32) casts of the sums, the row
-// base split over two statements, the `kind` local vs. the direct argument, both
-// store orders, and direct (u8 *) pointer arithmetic. Shapes that do force a real
-// argument copy need a second saved register (frame 0x28 instead of 0x20).
-// The battle work block as the command-row code sees it: this unit only reaches one
-// row's four 11-entry per-slot arrays.
 typedef struct {
     u8 unk0[0x138];        // 0x000
     u16 commandValues[11]; // 0x138 the value the slot's effect sprite draws
@@ -432,36 +414,34 @@ void BattleAttachCommandRowEffect(s32 slot) {
     pRow->commandValues[slot] = 0xFFFF;
 }
 
-void BattleUpdateCommandRows(void) {
-    u8 *pSlot;
-    u8 *pBase;
-    void **pEntry;
-    u8 flag;
-    mem_addr rowAddr;
-    s32 i;
+// The command rows again, as an array stepped from the first row's commandKinds. How
+// many there are is a guess: nothing this unit reads depends on it.
+typedef struct {
+    /* 0x00 */ u8 commandKinds[11];
+    /* 0x0B */ u8 unkB[0x3D];
+} BattleCommandRow; // Size: 0x48
 
-    flag = 0;
-    i = 0;
-    pSlot = g_BattleStateWork;
-    pBase = pSlot;
-    while (i != 0xB) {
-        rowAddr = (g_BattleCommandRowIndex - 1) * 0x48 + (mem_addr)pBase + i + 0x150;
-        if (*(u8 *)rowAddr == 7) {
-            flag = 1;
+// g_BattleStateWork, as far as the command rows and the slots' sprites go.
+typedef struct {
+    /* 0x0000 */ u8 unk0[0x150];
+    /* 0x0150 */ BattleCommandRow rows[9];
+    /* 0x03D8 */ u8 unk3D8[0x88B4];
+    /* 0x8C8C */ void *sprites[11];
+} BattleCommandWork; // Size: 0x8CB8
+
+void BattleUpdateCommandRows(void) {
+    s32 i;
+    u8 found;
+
+    found = 0;
+    for (i = 0; i != 11; i++) {
+        if (((BattleCommandWork *)g_BattleStateWork)->rows[g_BattleCommandRowIndex - 1].commandKinds[i] == 7) {
+            found = 1;
         }
-        pEntry = (void **)(pSlot + 0x8C8C);
-        if (*pEntry != NULL && (D_800C3E1C != *pEntry || !flag)) {
-            // Two copies of the call: loop.c counts the extra branch before jump
-            // opt merges them, which is what keeps the g_BattleCommandRowIndex address from
-            // being hoisted out of the loop.
-            if (flag) {
-                BattleAttachCommandRowEffect(i);
-            } else {
-                BattleAttachCommandRowEffect(i);
-            }
+        if (((BattleCommandWork *)g_BattleStateWork)->sprites[i] != NULL &&
+            (D_800C3E1C != ((BattleCommandWork *)g_BattleStateWork)->sprites[i] || !found)) {
+            BattleAttachCommandRowEffect(i);
         }
-        pSlot += 4;
-        i++;
     }
 }
 // Spawns the sprite-list effect that draws <value> next to <pSprite>. <kind> selects
@@ -728,12 +708,12 @@ void func_800BDA1C(WorkListEntry *pEntry) {
     }
 }// Declared after the struct: the timer update takes the task. It reads none of
 // the argument's fields, it works off g_BattleTimerTask.
-extern void BattleRefreshNumberSprite(Misc32Task *pTask);
+extern void BattleRefreshNumberSprite(void);
 
 void BattleStepEffectColorFade(Misc32Task *pTask) {
     WorkListCallback_t pCallback;
 
-    BattleRefreshNumberSprite(pTask);
+    BattleRefreshNumberSprite();
     pTask->color.channels.red -= 2;
     pTask->color.channels.green -= 2;
     pTask->color.channels.blue -= 2;
@@ -743,125 +723,46 @@ void BattleStepEffectColorFade(Misc32Task *pTask) {
     }
 }
 
-extern u8 SpriteColorAddClamp(u8 arg0, s16 arg1);
+extern s32 SpriteColorAddClamp(s32 color, s32 value);
 
-// The effect task, reached through its own alias: retail keeps a second copy of the
-// task pointer in $s1 (0x20 frame) and makes the callback through it, so the fade
-// stores and the timer update must not share one variable. The two volatile
-// re-reads are required too: without them cse forwards call 1's stored result into
-// call 2's argument (86.00 instead of 100.00).
 void BattleStepEffectColorFadeFromBase(Misc32Task *pTask) {
-    Misc32Task *pEffect;
-    WorkListCallback_t pCallback;
+    WorkListEntry *pEntry = &pTask->timerEntry;
 
-    pEffect = pTask;
-    BattleRefreshNumberSprite(pTask);
-    // the volatile re-reads are required: without them cse forwards the previous
-    // call's stored result into the next call's argument
-    pEffect->color.channels.red = SpriteColorAddClamp(pEffect->color.channels.red, -8);
-    pEffect->color.channels.green = SpriteColorAddClamp(*(volatile u8 *)&pTask->color.channels.red, -8);
-    pEffect->color.channels.blue = SpriteColorAddClamp(*(volatile u8 *)&pEffect->color.channels.red, -8);
-    if (--pTask->timer < 0 || (pTask->color.channels.red | pTask->color.channels.green | pEffect->color.channels.blue) == 0) {
-        pCallback = pTask->timerEntry.onFreeCallback;
-        pCallback(pEffect);
+    BattleRefreshNumberSprite();
+    // green and blue are both derived from red: the effect fades as a grey
+    pTask->color.channels.red = SpriteColorAddClamp(pTask->color.channels.red, -8);
+    pTask->color.channels.green = SpriteColorAddClamp(pTask->color.channels.red, -8);
+    pTask->color.channels.blue = SpriteColorAddClamp(pTask->color.channels.red, -8);
+    if (--pTask->timer < 0 ||
+        (pTask->color.channels.red | pTask->color.channels.green | pTask->color.channels.blue) == 0) {
+        pEntry->onFreeCallback(pEntry);
     }
 }
 
 extern void TimerWorkListSetTaskCallback(void *pTask, void *pCallback);
 extern void BattleStepEffectColorFadeFromBase(Misc32Task *pTask);
 
-// 91.60% / 100 bytes / 25 insns = retail's exact size (re-measured round 617). Named residual (one
-// local-alloc choice, not a schedule): retail is 'bgez / sw v0,136(s0)' then 'li v1,16 / lui a1 /
-// addu a0,s0 / lbu v0,131(s0) / addiu a1 / sw v1,136(s0) / ori / andi / jal / sb v0,131(s0)', so both
-// arm stores are based on the parameter's own $s0 and the argument copy is 3rd; this body puts the
-// 'move a0,s0' 1st and bases both stores on $a0. Cause: pTask's last use in the arm block IS the
-// argument copy (the store addresses are separate pseudo<t>+const quantities), so local-alloc's
-// combine_regs ties the parameter to $a0 and rewrites the block. Full history: levers.md
-// a-displaced-argument-copy-is-a-combine_regs-symptom-not-a-scheduling-knob, plus rounds 115, 116,
-// 422, 437, 477, 490, 504, 516.
-// The expression is certainly the original: ori 0x2 followed by andi 0xFE can only come from
-// '(flags | 2) & 0xFE' (a bitfield write would clear with 0xFD, and '& 0xFE | 2' emits the andi first).
-// Tried, one line each, all <= 91.60 at retail's byte count or worse: literal 0x10 in the arm (91.40,
-// folds the colour lbu into a0 too); arm statements swapped (byte-identical); u8 flags temp / both
-// store orders / offset casts / indexed forms / pointer locals for either store (fold back, 91.60);
-// callback local (91.60); do-while around the whole block (55.56), the call alone (67.40), the timer
-// store alone (49.16), the flags store before the call (75.60) - each yields $s0 bases but loses the
-// jal delay slot's sb or the addiu a1 pairing; flags store after the call with the byte in a local
-// (70.36: the byte crosses the call and needs a second saved register); pEffect / void* pArg aliases
-// for the call argument (cse folds, byte-identical); dead store after the call (deleted before
-// local-alloc). Presets: -O3 91.60, -O1 66.52, gcc-2.6.0 76.76, plain gcc-2.7.2 76.76 (round 617),
-// so it is not a preset question. Permuter twice (rounds 516, 490-era): base=70 best=70 PERMUTER_NONE.
-// The one spelling that reaches 97.60 - reading the pointer back out of pTask->timerEntry.unk4 as the
-// call argument - is NOT the original code (retail has 'move a0,s0', not a load).
-// round 643: un-parked and re-measured on XenoBattleTailCdk0: 91.60% / 100 bytes / 25 insns, unchanged
-// from the note below; the arm's stores still land on $a0. One further spelling measured this round:
-// initialising the constant at its declaration ('s32 nextTimer = 0x10;' before the call) - 91.60,
-// byte-identical, so it stays assigned after the call.
-// round 664: re-measured 91.60 / 100 bytes / 25 insns, and the lever above has no knob for it. Two
-// further spellings: 's16 nextTimer' - 91.40, byte count still 100, and it folds the colour lbu onto
-// $a0 as well (same shape as the in-arm literal); the arm rewritten as an early return
-// ('if (--pTask->timer >= 0) return;' then three flat statements) - 91.60, the exact same six-line
-// residual, so the residual does not depend on the arm being a block. Below 99% there is no permuter
-// run (two already found nothing). Parked again.
-// round 684: re-measured 91.60 / 100 bytes / 25 insns on XenoBattleTailCdk0 and the residual is
-// exactly one allocation plus the schedule the allocation implies: the colour `lbu` stays on $s0
-// while BOTH store bases land on $a0, i.e. the arm's two store-address quantities took the call's
-// argument copy ($a0 = $s0), which is also why the copy has two successors and schedules first.
-// Three further spellings, all byte-identical at 91.60: the argument written `&pTask->timerEntry`
-// (offset 0, folds to the same copy); a `WorkListEntry *pTimerEntry = &pTask->timerEntry;` local
-// assigned before the `if` and passed instead (cse still forwards $s0). Nothing left to spell: the
-// store bases and the copy position are one decision, and it is inside local-alloc.
-// round 718: un-parked, re-measured at 91.60% / 100 bytes / 25 insns on XenoBattleTailCdk0 (the
-// same residual) and re-parked. The lever [a-store-base-merges-with-the-argument-copy] records this
-// exact function and residual as ONE local-alloc choice with no source handle (the arm's two store
-// address pseudos take the call's argument copy, which is why 'move a0,s0' sits one slot early),
-// and its verdict is not to re-brief it; the barrier spellings that do reach $s0 bases (rounds 477,
-// 504) cost retail's schedule (67.40 / 75.60). Nothing new left to spell.
-// round 740: un-parked, re-measured 91.60% / 100 bytes / 25 insns on XenoBattleTailCdk0 (identical
-// six-line residual) and re-parked. One further spelling measured byte-identical: a
-// `register Misc32Task *pTask` parameter (REG_USERVAR_P is not in this allocator's priority either).
-// The matched twin right below (BattleStepEffectPosition) has the SAME arm shape minus the flags
-// RMW and only needs a `do { } while (0)` around its timer reset, i.e. what this body cannot get is
-// a copy slot at retail's position 2 (after `lui a1`) with a second byte store still in the jal's
-// block: one block, one combine decision, both already measured.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc32", func_800BDC14);
-#else
 void func_800BDC14(Misc32Task *pTask) {
-    s32 nextTimer;
-
-    BattleRefreshNumberSprite(pTask);
-    nextTimer = 0x10;
+    BattleRefreshNumberSprite();
     if (--pTask->timer < 0) {
-        pTask->timer = nextTimer;
-        pTask->color.channels.flags = (pTask->color.channels.flags | 2) & 0xFE;
+        pTask->timer = 0x10;
+        pTask->color.channels.flags |= 2;
+        pTask->color.channels.flags &= 0xFE;
         TimerWorkListSetTaskCallback(pTask, BattleStepEffectColorFadeFromBase);
     }
 }
-#endif
-
-
-
-
-
-
-
-
-
 
 extern void func_800BDC14(Misc32Task *pTask);
 
 void BattleStepEffectPosition(Misc32Task *pTask) {
-    BattleRefreshNumberSprite(pTask);
+    BattleRefreshNumberSprite();
     if (pTask->mirrored != 0) {
         pTask->pos.vx += 0xC0000;
     } else {
         pTask->pos.vx -= 0xC0000;
     }
     if (--pTask->timer < 0) {
-        do { /* the do-while stops reorg hoisting the call's move a0,s0 */
-            pTask->timer = 0x10;
-        } while (0);
+        pTask->timer = 0x10;
         TimerWorkListSetTaskCallback(pTask, func_800BDC14);
     }
 }
@@ -977,7 +878,7 @@ extern void BattleCreateNumberSpriteTask(s32 value);
 // Refills the static number sprite whenever the battle's effect timer changes: hands the new
 // value to the sprite body, colours it the way the battle's colour mode asks and rebuilds its
 // part list from the digits of the value.
-void BattleRefreshNumberSprite(Misc32Task *pTask) {
+void BattleRefreshNumberSprite(void) {
     BattleNumberTask *pNumber;
     u8 digits[6];
     s32 value;

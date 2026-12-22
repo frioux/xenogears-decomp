@@ -14,8 +14,6 @@
 // the capacity SystemRenderStringEntry renders the slot's string into.
 #define BATTLE_TEXT_SLOT_BUFFER_SIZE 0x39
 
-
-
 // The action-row graphics BattleLoadActionRowGraphics builds: one text buffer per
 // row, each rendered with room for this many characters.
 #define BATTLE_ACTION_ROW_COUNT 11
@@ -249,78 +247,31 @@ void BattleSetPolyFT4Rect(POLY_FT4 *p, s16 x, s16 y, u8 u, u8 v, s16 dx, s16 dy)
     p->u3 = u + dx;
     p->v3 = v + dy;
 }
-/* Park: 93.89% (344 bytes / 86 insns against retail's 332 / 83, XenoBattle260 = gcc-2.6.0).
-   Retail keeps p in ONE callee-saved register (s0) for every address, for the SetPolyFT4/
-   SetSemiTrans/SetShadeTex argument AND for the loop test, five saves and a 0x28 frame, and its
-   one instruction more than a giv-free body is the per-iteration 'addu v1,s0,zero' in the beqz
-   delay slot that both palette arms store through (sh v0,14(v1)). The body below reproduces that
-   copy and the two arm stores - the single ternary clut store is what buys them, the identical
-   if/else arms make loop.c turn the repeated store address into a giv and lose it (92.31) - but
-   loop.c also keeps a SECOND cursor here: s1 = the biv p (loop test, 'addiu s1,s1,40') and
-   s0 = a giv copy of p for the byte and tpage stores ('move s0,s1' in the preheader,
-   'addiu s0,s0,40' in the latch), which costs 2 insns plus a 6th save (s5 holds flag instead of
-   s4) and a 0x30 frame.
-   The residual is the PASS, not the source: the same text under -fno-strength-reduce is 82 insns /
-   328 bytes / retail's frame and 'sh 2,14(16)' with the giv gone - retail minus the copy, because
-   with no giv the copy coalesces into the biv register - so the flag reaches 82 and never 83.
-   Measured this round (no new best): typed POLY_FT4 *p with ->r0/->tpage/->clut 91.65 (and the
-   pointer compare makes the test sltu where retail has slt), pPrim assigned at the TOP of the loop
-   with ->tpage in all four arms 92.31, loop bound hoisted to 's32 pEnd = (s32)pInfo + 0x50' 92.81 /
-   340 (the giv survives, the in-loop 'addiu v0,sX,80' retail has is gone).
-   Measured earlier, do not repeat: typed p->clut 91.65; 'u16 *pClut' + pClut[7] 92.31; block-scoped
-   pClut in EACH arm is byte-identical to this body (cse folds it); a second lockstep walker
-   (pClut++) 87.47 / 360 / 90 (loop.c gives BOTH address sums their own giv and combine_givs does
-   not merge them); 'for (i = 0; i < 2; i++, p++)' 91.52 (slti plus an index register); '*(volatile
-   u16 *)&pPrim->clut' kills the giv but spills, 87.94 / 89; the goto back edge removes the giv and
-   the copy with it, 82 / 328 / 90.98; try_flags 2.7.2 92.31, cdk compile-failed, -O1 82.36,
-   -O3 compile-failed. The typed spelling is 91.65, so the raw u8* cursor (as retail's own
-   register map implies) stays. */
-// ROUND 730: re-measured 93.89% / 344 bytes / 86 insns (retail 332 / 83) - unchanged, still the best.
-// Also measured this round: typed walker POLY_FT4 *pPrim (all r0/g0/b0/tpage/clut through it) with the test kept SIGNED (end = (s32)pInfo + 0x50; (s32)pPrim < end) = 85.55% / 348 / 87. The signed test does give retail's slt, but cc1 then forms the address giv at +14 ('addiu s0,s1,14', byte stores as 'sb s4,-10(s0)'), adds a for-loop pre-test retail does not have, and still keeps both cursors.
-// MECHANISM, now named: retail's stream is a biv ELIMINATION - one register holds the pointer with increment 40, the call args AND all four memory refs read it, and the only extra is the per-iteration 'addu v1,s0,zero' copy for the offset-14 clut store (a derived giv/cse'd cast). Our compile loses maybe_eliminate_biv because the call arguments use the biv as a VALUE while the address giv is DEST_ADDR-only, so both the biv and the address giv survive: two increments, a preheader copy and a 6th save. That is a loop.c decision, and no spelling in two rounds (raw cursor, typed cursor, signed and pointer tests, cast hoisted to the loop top, hoisted bound) moves it; the -fno-strength-reduce probe (82 / 328, retail's frame, copy coalesced) says the unit was not built with the flag either.
-// ROUND 740: re-measured 93.89% / 344 / 86 - unchanged, still the best. New measurement: the goto back edge
-// PLUS two if/else arms each spelling its own '(POLY_FT4 *)p' cast (the hypothesis that retail's 'addu v1,s0,zero'
-// is cse hoisting a shared cast out of the two arms) is 90.98% / 328 / 82 - the same goto number as before, and it
-// proves the copy is NOT a source-level cast: with no giv, cse leaves 'sh v0,14(s0)' in both arms and a nop in the
-// beqz slot. The same body also loses the 'li s3,0x80' hoist (the byte stores become an in-loop 'li v0,0x80'), so
-// retail really does have a loop note and the giv/copy pair is loop.c's; 5 saves / 0x28 frame (retail 6 / 0x28).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc3", func_80076D58);
-#else
-void func_80076D58(u8 *pInfo, u8 flag, u8 mode) {
-    POLY_FT4 *pPrim;
-    u8 *p;
+void func_80076D58(POLY_FT4 *p, u8 flag, u8 mode) {
+    s32 i;
 
-    p = pInfo;
-    do {
-        SetPolyFT4(p);
-        p[4] = 0x80;
-        p[5] = 0x80;
-        p[6] = 0x80;
-        SetSemiTrans(p, 0);
-        SetShadeTex(p, 1);
+    for (i = 0; i < 2; i++) {
+        SetPolyFT4(&p[i]);
+        setRGB0(&p[i], 0x80, 0x80, 0x80);
+        SetSemiTrans(&p[i], 0);
+        SetShadeTex(&p[i], 1);
         switch (mode) {
         case 0:
-            ((POLY_FT4 *)p)->tpage = GetTPage(0, 0, 0x380, 0);
+            p[i].tpage = GetTPage(0, 0, 0x380, 0);
             break;
         case 1:
-            ((POLY_FT4 *)p)->tpage = GetTPage(0, 0, 0x380, 0x100);
+            p[i].tpage = GetTPage(0, 0, 0x380, 0x100);
             break;
         case 2:
-            ((POLY_FT4 *)p)->tpage = GetTPage(0, 0, 0x3C0, 0x100);
+            p[i].tpage = GetTPage(0, 0, 0x3C0, 0x100);
             break;
         case 3:
-            ((POLY_FT4 *)p)->tpage = GetTPage(0, 0, 0x3C0, 0);
+            p[i].tpage = GetTPage(0, 0, 0x3C0, 0);
             break;
         }
-        pPrim = (POLY_FT4 *)p;
-        pPrim->clut = (flag != 0) ? g_SystemPalette2 : g_SystemPalette1;
-        p += 0x28;
-    } while ((s32)p < (s32)pInfo + 0x50);
+        p[i].clut = flag ? g_SystemPalette2 : g_SystemPalette1;
+    }
 }
-#endif
-
-
 
 void BattleLoadActionRowGraphics(void) {
     u8 *pBuf[BATTLE_ACTION_ROW_COUNT];
@@ -656,61 +607,29 @@ void func_80077990(void) {
                 g_BattleDisplayState->texWindowRects);
 }
 
-
-
-
-
-/* Prior findings for BattleInitTextSlotPrims (now MATCHED at 100.00%): retail walks two
-   0x28-byte packets from pInfo to pInfo+0x50 and finishes with pInfo[0x5D] = 0.
-   Retail facts that the matched body below reproduces:
-   1. loop compare is `slt` (signed) vs a bound re-formed inside the loop
-      (addiu v0,s1,0x50; slt; bnez) with NO pre-loop guard: a do-while whose
-      cursor is a POLY_FT4 derived from an index i, compared as (s32).
-   2. retail stores the flag and RE-READS it (andi v0,s3,1; sb v0,0x5C(s1);
-      lbu v0,0x5C(s1); beqz): the flag field is volatile in the struct.
-   3. retail keeps the (slot/2)*13 multiply chain INSIDE the loop: the in-loop
-      `slot = arg;` copy is the invariant gcc hoists instead of the multiply. */
 /* Two POLY_FT4 packets plus the head of the next g_BattleTextSlotRects row:
    what BattleInitTextSlotPrims walks. Callers hand it a row's polys at +0x10 (0x50 back
    into the row above), so its palette/enabled land on the NEXT row's +0xC/+0xD
-   bytes (misc5.c's BattleScreenSlot view names them). palette is volatile
-   because the function stores it and re-reads it. */
+   bytes (misc5.c's BattleScreenSlot view names them). */
 typedef struct {
     /* 0x00 */ POLY_FT4 prims[2];
     /* 0x50 */ u8 unk50[0xC];
-    /* 0x5C */ volatile u8 palette;
+    /* 0x5C */ u8 palette;
     /* 0x5D */ u8 enabled;
 } BattleSlotPrimBlock; // Size: 0x5E
 
-void BattleInitTextSlotPrims(BattleSlotPrimBlock *pInfo, s32 arg) {
-    POLY_FT4 *p;
-    u16 clut;
+void BattleInitTextSlotPrims(BattleSlotPrimBlock *pInfo, s32 slot) {
     s32 i;
-    s32 slot;
 
-    i = 0;
-    do {
-        p = &pInfo->prims[i];
-        SetPolyFT4(p);
-        p->r0 = 0x80;
-        p->g0 = 0x80;
-        p->b0 = 0x80;
-        SetSemiTrans(p, 0);
-        SetShadeTex(p, 1);
-        pInfo->palette = arg & 1;
-        // loop-local copy of the slot number: gcc hoists this invariant
-        // instead of the row multiply, which retail keeps inside the loop
-        slot = arg;
-        if (pInfo->palette != 0) {
-            clut = g_SystemPalette2;
-        } else {
-            clut = g_SystemPalette1;
-        }
-        p->clut = clut;
-        p->tpage = GetTPage(0, 0, BATTLE_TEXT_TEX_PAGE_X, (slot / 2) * BATTLE_TEXT_ROW_HEIGHT);
-        i++;
-    } while ((s32)&pInfo->prims[i] <
-             (s32)&pInfo->prims[2]);
+    for (i = 0; i < 2; i++) {
+        SetPolyFT4(&pInfo->prims[i]);
+        setRGB0(&pInfo->prims[i], 0x80, 0x80, 0x80);
+        SetSemiTrans(&pInfo->prims[i], 0);
+        SetShadeTex(&pInfo->prims[i], 1);
+        pInfo->palette = slot & 1;
+        pInfo->prims[i].clut = pInfo->palette ? g_SystemPalette2 : g_SystemPalette1;
+        pInfo->prims[i].tpage = GetTPage(0, 0, BATTLE_TEXT_TEX_PAGE_X, (slot / 2) * BATTLE_TEXT_ROW_HEIGHT);
+    }
     pInfo->enabled = 0;
 }
 

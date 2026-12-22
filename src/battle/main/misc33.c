@@ -7,6 +7,7 @@
 #include "psyq/libgte.h"
 #include "field/actor.h"
 #include "psyq/libetc.h"
+#include "psyq/libsn.h"
 #include "system/temp_stack.h"
 
 extern void BattleQueueActorCommand(u16 arg0, u16 arg1, void *arg2);
@@ -115,7 +116,7 @@ typedef struct {
     /* 0x10 */ u16 z;
     /* 0x12 */ u8 unk12[0xA];
 } BattleSpriteSensorRow; // Size: 0x1C
-extern BattleActorSprite *g_BattleActorList;
+extern BattleActorSprite *g_BattleActorList[];
 extern u8 g_BattleBlockingEffectActive;
 extern s16 g_BattleDigitTextureIds[];
 extern s32 g_BattleColorMode;
@@ -460,16 +461,17 @@ typedef struct {
     /* 0x5C */ DISPENV dispEnv;
     /* 0x70 */ u_long ot[0x1000];
 } BattleFrameBuffer; // Size: 0x4070
-// The double-buffered frame state at g_BattleStateWork + 0x8000; the two buffers
-// it flips between sit at g_BattleStateWork + 0xB70.
+// The double-buffered frame state inside g_BattleStateWork: the two buffers the frame
+// loop flips between and what it draws the current one with.
 typedef struct {
-    /* 0x000 */ u8 unk0[0xC50];
-    /* 0xC50 */ BattleFrameBuffer *pBuffer;
-    /* 0xC54 */ u_long *pOt;
-    /* 0xC58 */ u8 unkC58[0x2C];
-    /* 0xC84 */ s32 bufferIndex;
-    /* 0xC88 */ u8 unkC88[0x124];
-    /* 0xDAC */ s32 elapsedFrames;
+    /* 0x0000 */ u8 unk0[0xB70];
+    /* 0x0B70 */ BattleFrameBuffer buffers[2];
+    /* 0x8C50 */ BattleFrameBuffer *pBuffer; // the one being drawn into
+    /* 0x8C54 */ u_long *pOt;
+    /* 0x8C58 */ u8 unk8C58[0x2C];
+    /* 0x8C84 */ s32 bufferIndex;
+    /* 0x8C88 */ u8 unk8C88[0x124];
+    /* 0x8DAC */ s32 elapsedFrames;
 } BattleFrameState;
 extern BattleFrameTiming g_BattleAnimFrame;
 extern s32 D_800C37D0;
@@ -502,32 +504,19 @@ extern int Vsync(s32 mode);
 extern void BattleReloadStageFile(void);
 extern void BattlePollPadAndSkipWaitOnStart(void);
 
-// best 94.88%, 892 bytes against retail's 884 (223 / 221 insns). The scratchpad stack
-// switch comes out as retail's words through SetTempStack.
-// Open: retail keeps g_BattleStateWork in a1 and forms +0xB70 before +0x8000, and
-// recomputes the +0x8000 base after the g_AnimScriptExtraTicks Vsync; this body folds
-// the first and either merges the second with the elapsedFrames pointer or (the if/else
-// below) adds two insns there.
-// The debug block's trap is the word 0x0001000D ("break 1"): maspsx turns asm("break 1")
-// into "break 0,1", a different word, and no header macro in the tree emits retail's one.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc33", func_800BE790);
-#else
 void func_800BE790(void) {
-    u8 *pStateBase;
-    BattleFrameState *pWork;
     BattleFrameBuffer *pBuffer;
+    BattleFrameState *pWork;
     s32 i;
     s32 index;
 
     D_800C37D0++;
     GameCheckAndHandleSoftReset();
     g_BattleAnimFrame.startVsync = Vsync(-1);
-    pBuffer = (BattleFrameBuffer *)(g_BattleStateWork + 0xB70);
-    pStateBase = g_BattleStateWork;
-    pWork = (BattleFrameState *)(pStateBase + 0x8000);
+    pWork = (BattleFrameState *)g_BattleStateWork;
+    pBuffer = &pWork->buffers[0];
     if (pWork->pBuffer == pBuffer) {
-        pBuffer = (BattleFrameBuffer *)(pStateBase + 0x4BE0);
+        pBuffer = &pWork->buffers[1];
     }
     pWork->pBuffer = pBuffer;
     pWork->pOt = pBuffer->ot;
@@ -535,7 +524,7 @@ void func_800BE790(void) {
     pWork->bufferIndex = 1 - pWork->bufferIndex;
     if (g_DebugTable != -1) {
         BattlePollPadAndSkipWaitOnStart();
-        asm("break 1");
+        pollhost();
         func_80280A9C();
     }
     GfxSetRenderContext(pWork->bufferIndex);
@@ -572,19 +561,16 @@ void func_800BE790(void) {
     if ((s16)g_BattleWaitFrameCountdown >= 5) {
         g_BattleWaitFrameCountdown = 4;
     }
-    pStateBase = g_BattleStateWork;
-    ((BattleFrameState *)(pStateBase + 0x8000))->elapsedFrames = (s16)g_BattleWaitFrameCountdown + g_AnimScriptExtraTicks;
+    ((BattleFrameState *)g_BattleStateWork)->elapsedFrames = (s16)g_BattleWaitFrameCountdown + g_AnimScriptExtraTicks;
     if (g_AnimScriptExtraTicks != 0) {
         Vsync(g_AnimScriptExtraTicks + 1);
     } else {
         Vsync(0);
     }
-    pStateBase = g_BattleStateWork;
-    pWork = (BattleFrameState *)(pStateBase + 0x8000);
-    PutDispEnv(&pWork->pBuffer->dispEnv);
-    PutDrawEnv(&pWork->pBuffer->drawEnv);
+    PutDispEnv(&((BattleFrameState *)g_BattleStateWork)->pBuffer->dispEnv);
+    PutDrawEnv(&((BattleFrameState *)g_BattleStateWork)->pBuffer->drawEnv);
     GfxFlushImageList();
-    DrawOTag(&pWork->pBuffer->ot[0xFFF]);
+    DrawOTag(&((BattleFrameState *)g_BattleStateWork)->pBuffer->ot[0xFFF]);
     BattleReloadStageFile();
     if (D_800C37D0 == 1) {
         if (g_BattleState != NULL) {
@@ -602,7 +588,6 @@ void func_800BE790(void) {
     }
     D_800C37D0--;
 }
-#endif
 extern u8 g_BattleStageFileLoadDone;
 extern u8 g_BattleLoadedStageFileId;
 extern u8 g_BattleRequestedStageFileId;
@@ -812,15 +797,24 @@ s16 BattleAngleToTarget(BattleActorSprite *p) {
     vec1.vy = c3;
     return SpriteComputeAngleFromPoints(vec1, vec0);
 }
+// The actor slot of a battle sprite is one 4-bit field that straddles the flag words at
+// 0xA8 and 0xAC.
+typedef struct {
+    /* 0x00 */ u32 unk0[0x2A];
+    /* 0xA8 */ u32 unkA8_0 : 30;
+    /* 0xAB */ u32 slot : 4 __attribute__((packed));
+    /* 0xAC */ u32 unkAC_2 : 30;
+} SpriteSlotView; // Size: 0xB0
+
+#define SPRITE_SLOT(pSprite) (((SpriteSlotView *)(pSprite))->slot)
+
 void BattleSetCurrentActorSprite(s32 actorIndex) {
     BattleActorSprite *pSprite;
     u8 *pBase;
-    u32 part;
 
     pSprite = g_BattleState->pCurSprite;
     if (pSprite != NULL && g_BattleState->actorIndex != actorIndex) {
-        part = pSprite->flags_0xA8 >> 30;
-        if (((BattleSpriteSensorRow *)g_BattleStateWork)[((g_BattleState->pCurSprite->flags.word & 3) << 2) | part].flags == 0) {
+        if (((BattleSpriteSensorRow *)g_BattleStateWork)[SPRITE_SLOT(pSprite)].flags == 0) {
             SpritePlayAnimation(g_BattleState->pCurSprite, g_BattleState->pCurSprite->animId);
         }
     }
@@ -907,7 +901,6 @@ void BattleFaceTargetAndMeasureDistance(BattleActorSprite *p, s32 arg1) {
 void BattleLoadActorArchiveFile(BattleActorSprite *pSprite) {
     s32 entry;
     void *pBuffer;
-    u32 part;
 
     BattleUnloadActorArchive();
     ArchiveSetIndex(0x2C, 1);
@@ -915,8 +908,7 @@ void BattleLoadActorArchiveFile(BattleActorSprite *pSprite) {
     pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(entry), 1);
     ArchiveReadFileToBuffer(entry, pBuffer, 0, 0x80);
     g_BattleActorArchiveBuffer = pBuffer;
-    part = pSprite->flags_0xA8 >> 30;
-    g_BattleActorArchivePartKey = ((pSprite->flags.word & 3) << 2) | part;
+    g_BattleActorArchivePartKey = SPRITE_SLOT(pSprite);
 }
 s32 BattleLoadSoundSeds(void) {
     s32 ret;
@@ -935,36 +927,24 @@ void BattleFreeSoundSeds(void) {
 }
 
 void BattleCollectRowActorsAndLinkTarget(BattleActorSprite *p) {
-    BattleActorSprite *pLast;
-    BattleActorSprite *pFirst;
-    BattleMisc33State *pState;
+    BattleActorSprite *pTarget;
     u8 *pBase;
-    s16 count;
-    u32 dir;
-    u32 partKey;
+    s32 slot;
 
     pBase = g_BattleStateWork;
     g_BattleActorSlotMask = ((BattleCommandQueueRow *)(pBase + g_BattleCommandRowIndex * 0x48))->slotMask;
-    count = BattleCollectMaskedSlotActors(((BattleCommandQueueRow *)(pBase + g_BattleCommandRowIndex * 0x48))->slotMask, (void **)&g_BattleActorList, (s32)p);
-    g_BattleActorListCount = count;
-    if (count == 0) {
-        g_BattleActorList = p;
+    g_BattleActorListCount = BattleCollectMaskedSlotActors(((BattleCommandQueueRow *)(pBase + g_BattleCommandRowIndex * 0x48))->slotMask, (void **)g_BattleActorList, (s32)p);
+    if (g_BattleActorListCount == 0) {
+        g_BattleActorList[0] = p;
     }
-    pLast = g_BattleActorList;
-    pState = g_BattleState;
-    p->pTargetSprite = pLast;
-    pLast->pTargetSprite = p;
-    do { } while (0);
-    pFirst = *(BattleActorSprite *volatile *)&g_BattleActorList;
-    dir = pLast->flags_0xA8 >> 30;
-    partKey = ((pLast->flags.word & 3) << 2) | dir;
-    do { } while (0);
-    pState->pTargetSprite = pFirst;
-    pState->partKey = partKey;
+    pTarget = g_BattleActorList[0];
+    p->pTargetSprite = pTarget;
+    pTarget->pTargetSprite = p;
+    slot = SPRITE_SLOT(pTarget);
+    g_BattleState->pTargetSprite = g_BattleActorList[0];
+    g_BattleState->partKey = slot;
     func_800223B0(p, BattleAngleToPoint(p, p->pTargetSprite));
-    if (pLast->flags.sbytes[3] != 0x15) {
-        func_800223B0(pLast, BattleAngleToPoint(p->pTargetSprite, p));
+    if (pTarget->flags.sbytes[3] != 0x15) {
+        func_800223B0(pTarget, BattleAngleToPoint(p->pTargetSprite, p));
     }
 }
-
-
