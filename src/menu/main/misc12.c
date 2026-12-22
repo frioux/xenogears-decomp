@@ -730,42 +730,40 @@ void MenuSetPrimShadingMode(POLY_FT4* pPoly, u_char mode) {
     }
 }
 
-// Parked: 99.61%, 612 bytes = retail's size. One instruction: the trailing call passes mode as 'move a1,s1' where retail has 'andi a1,s1,0xFF' (the six in-loop calls do mask). No change: any integer type for mode, ternary / if / mode++, do-while(0) or switch wrappers around the call, a dead label-making if, an explicit '& 0xFF'; a one-iteration loop around it adds a counter.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E8F60);
-#else
 void func_801E8F60(u8 arg0, u8 arg1) {
-    s32 mode;
     s32 i;
 
-    mode = arg1 ? 3 : 2;
-    for (i = 0; i < 4; i++) {
-        MenuSetPrimShadingMode(
-            &g_Menu->windows[arg0]->polysWindowBorderCorners[i * 2 + g_Menu->windows[arg0]->renderContext], mode);
+    if (arg1) {
+        arg1 = 3;
+    } else {
+        arg1 = 2;
     }
     for (i = 0; i < 4; i++) {
         MenuSetPrimShadingMode(
-            &g_Menu->windows[arg0]->polysWindowBorderTop[i * 2 + g_Menu->windows[arg0]->renderContext], mode);
+            &g_Menu->windows[arg0]->polysWindowBorderCorners[i * 2 + g_Menu->windows[arg0]->renderContext], arg1);
     }
     for (i = 0; i < 4; i++) {
         MenuSetPrimShadingMode(
-            &g_Menu->windows[arg0]->polysWindowBorderBottom[i * 2 + g_Menu->windows[arg0]->renderContext], mode);
+            &g_Menu->windows[arg0]->polysWindowBorderTop[i * 2 + g_Menu->windows[arg0]->renderContext], arg1);
     }
     for (i = 0; i < 4; i++) {
         MenuSetPrimShadingMode(
-            &g_Menu->windows[arg0]->polysWindowBorderLeft[i * 2 + g_Menu->windows[arg0]->renderContext], mode);
+            &g_Menu->windows[arg0]->polysWindowBorderBottom[i * 2 + g_Menu->windows[arg0]->renderContext], arg1);
     }
     for (i = 0; i < 4; i++) {
         MenuSetPrimShadingMode(
-            &g_Menu->windows[arg0]->polysWindowBorderRight[i * 2 + g_Menu->windows[arg0]->renderContext], mode);
+            &g_Menu->windows[arg0]->polysWindowBorderLeft[i * 2 + g_Menu->windows[arg0]->renderContext], arg1);
+    }
+    for (i = 0; i < 4; i++) {
+        MenuSetPrimShadingMode(
+            &g_Menu->windows[arg0]->polysWindowBorderRight[i * 2 + g_Menu->windows[arg0]->renderContext], arg1);
     }
     for (i = 0; i < 2; i++) {
         MenuSetPrimShadingMode(
-            &g_Menu->windows[arg0]->polysScrollBarEnds[i * 2 + g_Menu->windows[arg0]->renderContext], mode);
+            &g_Menu->windows[arg0]->polysScrollBarEnds[i * 2 + g_Menu->windows[arg0]->renderContext], arg1);
     }
-    MenuSetPrimShadingMode(&g_Menu->windows[arg0]->polysScrollBarEmpty[g_Menu->windows[arg0]->renderContext], mode);
+    MenuSetPrimShadingMode(&g_Menu->windows[arg0]->polysScrollBarEmpty[g_Menu->windows[arg0]->renderContext], arg1);
 }
-#endif
 void MenuSetPolySemiTransGrey(P_TAG* pTag) {
     SetSemiTrans(pTag, 1);
     SetShadeTex(pTag, 0);
