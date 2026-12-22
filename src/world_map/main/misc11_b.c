@@ -1,6 +1,7 @@
 #include "common.h"
 #include "main/game.h"
 #include "psyq/libgte.h"
+#include "world_map/world_map.h"
 
 // Tail of world_map/main/misc11, split into its own unit (config/world_map.yaml) because this
 // object's .rodata range starts at file 0xDE4 (4 mod 8) while misc11's starts at 0xA28 (0 mod 8):
@@ -81,8 +82,6 @@ extern WorldMapActor *g_WorldMapSlots;
 extern s32 g_WorldMapMode;
 extern WorldMapTrail g_WorldMapTrail[];
 extern s16 g_WorldMapTrailCursor;
-extern s32 g_WorldMapPlayerPosition;
-extern s32 g_WorldMapPlayerPositionZ;
 extern s32 g_WorldMapPlayerRotation;
 extern void *D_8009BE00[];
 
@@ -331,8 +330,8 @@ int WorldMapInitPartyActor2(int index) {
                 // volatile: keeps this above the position loads, as retail has it
                 *(volatile s16 *)&pActor->state = 1;
                 // volatile: keeps the g_WorldMapPlayerPositionZ load below this store, as retail has it
-                *(volatile s32 *)&pActor->x = g_WorldMapPlayerPosition;
-                pActor->z = g_WorldMapPlayerPositionZ;
+                *(volatile s32 *)&pActor->x = g_WorldMapPlayerPosition.vx;
+                pActor->z = g_WorldMapPlayerPosition.vz;
                 pActor->y = WorldMapGetTilePlaneHeight(pActor->x, pActor->z);
                 pActor->angle = g_WorldMapPlayerRotation;
             }

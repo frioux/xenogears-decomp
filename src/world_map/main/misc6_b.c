@@ -1,5 +1,6 @@
 #include "common.h"
 #include "psyq/libgte.h"
+#include "world_map/world_map.h"
 
 typedef struct {
     /* 0x00 */ undefined32 unk00;
@@ -43,14 +44,8 @@ extern s32 g_WorldMapAreaMode;
 extern void WorldMapStartSlot(s32, s32);
 extern void SoundPlaySoundEffectOnFreePair(s32);
 extern u32 g_WorldMapRotationMatrixValid;
-// x/y/z vectors; the camera rotation is the pitch/yaw/roll triple at 0x8009BD38
-extern VECTOR g_WorldMapPlayerPosition;
-extern VECTOR g_WorldMapCameraTarget;
-extern VECTOR g_WorldMapScrollTarget __asm__("g_WorldMapScrollTargetX");
 extern u32 g_WorldMapFadeLevel;
-extern SVECTOR g_WorldMapCameraRot[];
 extern s32 g_WorldMapCameraHeight;
-extern SVECTOR g_WorldMapPathFrame[];
 extern int rand(void);
 extern void WorldMapBuildPathFrame(void *, void *, s32, void *);
 
@@ -169,7 +164,7 @@ int WorldMapUpdateCameraSlot(int index) {
         break;
     }
     if (g_WorldMapRotationMatrixValid == 0) {
-        WorldMapBuildPathFrame(g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, g_WorldMapCameraRot);
+        WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, g_WorldMapCameraRot);
     }
     switch (pActor->state) {
     case 1:
@@ -216,7 +211,7 @@ int WorldMapUpdateCameraSlot(int index) {
     nRand = rand() % (pActor->unk7C >> 12);
     nRand -= pActor->unk7C >> 13;
     *(s16 *)(0xA2 + pScratch) = (s16)nRand;
-    g_WorldMapPathFrame[0].vy += nRand;
-    g_WorldMapPathFrame[1].vy += *(u16 *)(0xA2 + pScratch);
+    g_WorldMapPathFrame.eye.vy += nRand;
+    g_WorldMapPathFrame.at.vy += *(u16 *)(0xA2 + pScratch);
     return 1;
 }

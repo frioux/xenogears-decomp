@@ -5,6 +5,7 @@
 #include "psyq/libgte.h"
 #include "psyq/inline_c.h"
 #include "system/model.h"
+#include "world_map/world_map.h"
 
 // the map display buffer copied into VRAM when the scene initialises, and the
 // VRAM position it is copied to
@@ -179,7 +180,6 @@ typedef struct {
 } WorldMapSpriteSetTable; // Size: 0x2
 
 extern u8 D_8009AC60[];
-extern s32 g_WorldMapPlayerPosition[]; // x then the two words below it; the y/z names are separate symbols
 extern ModelFileHeader *g_WorldMapModelData;
 extern WorldMapSpriteSetTable *g_WorldMapSpriteSetTable;
 extern s32 *g_WorldMapModelRelocs;
@@ -198,17 +198,6 @@ extern void WorldMapSetGridPosition(void *p);
 extern s32 WorldMapGetQueuedLoadCount(void);
 extern s32 func_80084DB8(WorldMapPos *pPos, s32 setIndex);
 extern void WorldMapBuildSpritePrims(WorldMapEntry *pEntry, POLY_FT3 *pPrim, s32 count, s32 abr);
-extern s32 g_WorldMapPlayerPositionY;
-extern s32 g_WorldMapPlayerPositionZ;
-extern s32 g_WorldMapCameraTarget;
-extern s32 g_WorldMapCameraTargetY;
-extern s32 g_WorldMapCameraTargetZ;
-extern s32 g_WorldMapScrollTargetX;
-extern s32 g_WorldMapScrollTargetY;
-extern s32 g_WorldMapScrollTargetZ;
-extern s16 g_WorldMapCameraRot;
-extern u16 g_WorldMapViewRotationY;
-extern s16 g_WorldMapViewRotationZ;
 extern s32 g_WorldMapRotationMatrixValid;
 extern s32 g_WorldMapCameraHeight;
 extern s32 g_WorldMapFadeLevel;
@@ -280,12 +269,6 @@ extern s32 WorldMapSetActorParams(s32);
 extern s32 func_8008390C(s32);
 extern s32 WorldMapInterpolatePlaneHeight(WorldMapPos *p0, WorldMapPos *p1, WorldMapPos *p2);
 extern s32 func_80083A00(s32);
-extern s16 g_WorldMapPathFrame;
-extern s32 g_WorldMapScrollX;
-extern s32 g_WorldMapScrollZ;
-extern u16 D_8009BD42;
-extern u16 D_8009BD42Words[] __asm__("D_8009BD42");
-extern u16 D_8009BD4A;
 extern void WorldMapBuildPathFrame(s16 *pOut, s32 *pSrc, s32 nHeight, u16 *pAngles);
 extern void WorldMapApproachViewRotation(WorldMapActor *pActor, void *pScratch);
 extern void WorldMapApproachHeight(WorldMapActor *pActor, void *pScratch);
@@ -301,8 +284,6 @@ extern void WorldMapWrapDelta(void *pDelta);
 extern void WorldMapWrapDeltaScaled(WorldMapPos *pDelta);
 extern void ModelRenderPacket(ModelPart *pPart, void *pPacket, u_long *pOt, s32 mode);
 extern s16 D_8009AD2C[];
-extern s32 g_WorldMapCameraTarget;
-extern s32 g_WorldMapCameraTargetZ;
 extern s32 g_ModelRenderTestFlags;
 extern s32 g_BattleFramePolyCount;
 extern s32 g_BattleEmittedPacketCount;
@@ -443,7 +424,7 @@ s32 WorldMapWaitForQueueDrain(s32 arg0) {
         DrawSync(0);
         Vsync(0);
         WorldMapFreeGridImages();
-        WorldMapSetGridPosition(g_WorldMapPlayerPosition);
+        WorldMapSetGridPosition(&g_WorldMapPlayerPosition);
         do {
             WorldMapUpdateLoadQueue();
             Vsync(0);
@@ -453,7 +434,7 @@ s32 WorldMapWaitForQueueDrain(s32 arg0) {
 }
 void WorldMapInitializeScene(void) {
     RECT rect;
-    s32 *pVec;
+    VECTOR *pVec;
 
     WorldMapInitGfxEnv();
     rect.x = 0;
@@ -476,10 +457,10 @@ void WorldMapInitializeScene(void) {
     WorldMapComputeClipPlaneVectors();
     ArchiveCdDataSync(0);
     WorldMapLoadSedsBank();
-    pVec = g_WorldMapPlayerPosition;
-    *pVec = 0x1800000;
-    g_WorldMapPlayerPositionY = 0xFFF00000;
-    g_WorldMapPlayerPositionZ = 0x1A00000;
+    pVec = &g_WorldMapPlayerPosition;
+    pVec->vx = 0x1800000;
+    g_WorldMapPlayerPosition.vy = 0xFFF00000;
+    g_WorldMapPlayerPosition.vz = 0x1A00000;
     WorldMapInitSpriteSets();
     WorldMapLoadTextureClut();
     WorldMapLoadClutAndTpageIds();
@@ -527,7 +508,7 @@ s32 WorldMapShutdownScene(void) {
     HeapFree(g_WorldMapTilePrimBufferCopy);
     HeapFree(g_WorldMapDecompressedMapData);
     WorldMapFreeSlotPool();
-    v = g_WorldMapViewRotationY;
+    v = g_WorldMapCameraRot->vy;
     g_NextMapId = 0x269;
     g_NextMapFlags = 4;
     g_WorldMapExitFlag = 1;

@@ -3,6 +3,7 @@
 #include "psyq/libgpu.h"
 #include "system/controller.h"
 #include "system/sound.h"
+#include "world_map/world_map.h"
 
 // the map display buffer copied into VRAM when a mode initialises, and the VRAM
 // position it is copied to (same defines as misc4.c)
@@ -97,18 +98,12 @@ extern void WorldMapInitSpriteGroupSprites(s32 arg0, void* arg1, s32 arg2);
 extern void SoundPlaySoundEffectOnFreePair(s32 arg0);
 extern void SoundFadeElementVolumeById(s32 arg0, s32 arg1, s32 arg2);
 
-extern u8 g_WorldMapPlayerPosition[];
-extern s32 g_WorldMapPlayerPositionY;
-extern s32 g_WorldMapPlayerPositionZ;
 extern s32 g_WorldMapCameraHeight;
 extern SoundFile* g_MenuSedsFile;
 
 extern WorldMapScriptSlot* g_WorldMapSlots;
 extern s32 g_WorldMapRotationMatrixValid;
-extern s32 g_WorldMapPathFrame;
 extern s16 g_WorldMapSlotUpdateFlags;
-extern s32 g_WorldMapScrollX;
-extern s32 g_WorldMapCameraTarget;
 extern WorldMapRenderContext* g_WorldMapRenderContext;
 extern s32 g_WorldMapGridAngle;
 extern s32 g_WorldMapWorkBuffer1;
@@ -116,7 +111,6 @@ extern s32 g_WorldMapWorkBuffer2;
 extern s32 g_WorldMapTilePrimBuffer;
 extern s32 g_WorldMapTilePrimBufferCopy;
 extern s32 g_WorldMapDecompressedMapData;
-extern s16 g_WorldMapViewRotationY;
 extern s16 g_NextMapId;
 extern s16 g_NextMapRotationY;
 extern s16 g_NextMapFlags;
@@ -202,29 +196,6 @@ typedef struct {
 extern void WorldMapWrapDelta(WorldMapScrollDelta* pDelta);
 extern void WorldMapBuildPathFrame(s16* pOut, s32* pSrc, s32 nHeight, u16* pAngles);
 extern s32 g_WorldMapFadeLevel;
-extern s32 g_WorldMapPathFrameCopy;
-extern s32 g_WorldMapCameraTargetY;
-extern s32 g_WorldMapCameraTargetZ;
-extern s32 g_WorldMapScrollTargetX;
-// volatile: retail re-reads Y and Z in the delta block; without it cc1 reuses the values
-// it loaded for the compare and the body comes out four instructions short.
-extern volatile s32 g_WorldMapScrollTargetY;
-extern volatile s32 g_WorldMapScrollTargetZ;
-extern s32 g_WorldMapScrollZ;
-extern s16 g_WorldMapCameraRot;
-// Second declarations with an asm label: an address taken from a scalar global is a
-// rematerialisable constant, so cc1 re-forms lui/addiu at each use; the array form makes
-// it a value that survives a call in a saved register, and gives a store's base a register
-// instead of the $at macro form.
-extern s32 g_WorldMapScrollXTable[] __asm__("g_WorldMapScrollX");
-extern s32 g_WorldMapScrollZTable[] __asm__("g_WorldMapScrollZ");
-extern s32 g_WorldMapScrollTargetXTable[] __asm__("g_WorldMapScrollTargetX");
-extern s16 g_WorldMapCameraRotTable[] __asm__("g_WorldMapCameraRot");
-extern s16 g_WorldMapViewRotationYTable[] __asm__("g_WorldMapViewRotationY");
-extern s32 g_WorldMapPathFrameTable[] __asm__("g_WorldMapPathFrame");
-extern s32 g_WorldMapCameraTargetTable[] __asm__("g_WorldMapCameraTarget");
-extern s16 g_WorldMapViewRotationY;
-extern s16 g_WorldMapViewRotationZ;
 
 s32 WorldMapUpdateFrame(void) {
     s32* pState;
@@ -238,7 +209,7 @@ s32 WorldMapUpdateFrame(void) {
     func_80089C78();
     WorldMapDrawGridTiles();
     WorldMapDrawSpriteSets();
-    WorldMapUpdateSlotGridOrigin(&g_WorldMapScrollX);
+    WorldMapUpdateSlotGridOrigin(&g_WorldMapScroll);
     if (g_WorldMapSlotUpdateFlags != 0) {
         WorldMapBuildTileIdGrid(&g_WorldMapCameraTarget);
         WorldMapWaitForLoadSlotFree();
@@ -293,9 +264,9 @@ s32 WorldMapScriptOp02StartSlot(s32 arg0, s32 arg1, s32 arg2) {
 }
 
 s32 WorldMapScriptOp03SetPosition(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
-    *(s32*)g_WorldMapPlayerPosition = arg1 << 12;
-    g_WorldMapPlayerPositionY = arg2 << 12;
-    g_WorldMapPlayerPositionZ = arg3 << 12;
+    g_WorldMapPlayerPosition.vx = arg1 << 12;
+    g_WorldMapPlayerPosition.vy = arg2 << 12;
+    g_WorldMapPlayerPosition.vz = arg3 << 12;
     return WORLD_MAP_SCRIPT_CMD_STEP_LONG;
 }
 
@@ -372,11 +343,11 @@ void WorldMapApproachViewRotation(WorldMapPlayer* pPlayer, WorldMapScrollDelta* 
             pPlayer->rotZ += pDelta->stepZ;
         }
     }
-    g_WorldMapCameraRot = pPlayer->rotX >> 12;
+    g_WorldMapCameraRot->vx = pPlayer->rotX >> 12;
     // shortcut: the do/while block isolates this store so cc1 schedules it as a
     // unit; without it gcc hoists the next load one slot early and is 3 insns short
-    do { g_WorldMapViewRotationY = pPlayer->rotY >> 12; } while (0);
-    g_WorldMapViewRotationZ = pPlayer->rotZ >> 12;
+    do { g_WorldMapCameraRot->vy = pPlayer->rotY >> 12; } while (0);
+    g_WorldMapCameraRot->vz = pPlayer->rotZ >> 12;
 
 }
 
@@ -395,36 +366,36 @@ void WorldMapApproachHeight(WorldMapPlayer* pPlayer) {
     }
 }
 void WorldMapApproachScrollTarget(WorldMapPlayer* pPlayer, WorldMapScrollDelta* pDelta) {
-    if ((pPlayer->x != g_WorldMapScrollTargetXTable[0]) | (pPlayer->y != g_WorldMapScrollTargetY) |
-        (pPlayer->z != g_WorldMapScrollTargetZ)) {
-        pDelta->x = g_WorldMapScrollTargetXTable[0] - pPlayer->x;
-        pDelta->y = g_WorldMapScrollTargetY - pPlayer->y;
-        pDelta->z = g_WorldMapScrollTargetZ - pPlayer->z;
+    if ((pPlayer->x != g_WorldMapScrollTarget.vx) | (pPlayer->y != g_WorldMapScrollTarget.vy) |
+        (pPlayer->z != g_WorldMapScrollTarget.vz)) {
+        pDelta->x = g_WorldMapScrollTarget.vx - pPlayer->x;
+        pDelta->y = g_WorldMapScrollTarget.vy - pPlayer->y;
+        pDelta->z = g_WorldMapScrollTarget.vz - pPlayer->z;
         WorldMapWrapDelta(pDelta);
         pDelta->stepX = pDelta->x >> 3;
         pDelta->stepY = pDelta->y >> 3;
         pDelta->stepZ = pDelta->z >> 3;
         if ((pDelta->stepX < 0 ? -pDelta->stepX : pDelta->stepX) < WORLD_MAP_STEP_SNAP_MAX) {
-            g_WorldMapScrollXTable[0] += pDelta->x;
-            pPlayer->x = g_WorldMapScrollTargetXTable[0];
+            g_WorldMapScroll.vx += pDelta->x;
+            pPlayer->x = g_WorldMapScrollTarget.vx;
         } else {
-            g_WorldMapScrollXTable[0] += pDelta->stepX;
+            g_WorldMapScroll.vx += pDelta->stepX;
             pPlayer->x += pDelta->stepX;
         }
         if ((pDelta->stepY < 0 ? -pDelta->stepY : pDelta->stepY) < WORLD_MAP_STEP_SNAP_MAX) {
-            pPlayer->y = g_WorldMapScrollTargetY;
+            pPlayer->y = g_WorldMapScrollTarget.vy;
         } else {
             pPlayer->y += pDelta->stepY;
         }
         if ((pDelta->stepZ < 0 ? -pDelta->stepZ : pDelta->stepZ) < WORLD_MAP_STEP_SNAP_MAX) {
-            g_WorldMapScrollZTable[0] += pDelta->z;
-            pPlayer->z = g_WorldMapScrollTargetZ;
+            g_WorldMapScroll.vz += pDelta->z;
+            pPlayer->z = g_WorldMapScrollTarget.vz;
         } else {
-            g_WorldMapScrollZTable[0] += pDelta->stepZ;
+            g_WorldMapScroll.vz += pDelta->stepZ;
             pPlayer->z += pDelta->stepZ;
         }
     }
-    *(WorldMapPos4*)&g_WorldMapCameraTarget = *(WorldMapPos4*)&pPlayer->x;
+    g_WorldMapCameraTarget = *(VECTOR *)&pPlayer->x;
 }
 s32 WorldMapApproachValue(s32 arg0, s32 arg1, s32 arg2) {
     s32 delta;
@@ -504,7 +475,7 @@ extern s32 WorldMapUpdateFrameWithScrollInput(s32 arg0);
 
 void WorldMapInitializeMode(void) {
     RECT rect;
-    s32* pPos;
+    VECTOR* pPos;
 
     WorldMapInitGfxEnv();
     rect.x = 0;
@@ -527,10 +498,10 @@ void WorldMapInitializeMode(void) {
     g_WorldMapWrapPositionsCallback = WorldMapWrapTileVertexPositions;
     WorldMapComputeClipPlaneVectors();
     ArchiveCdDataSync(0);
-    pPos = (s32*)g_WorldMapPlayerPosition;
-    *pPos = 0x7702000;
-    g_WorldMapPlayerPositionY = 0xFFD00000;
-    g_WorldMapPlayerPositionZ = 0x27C0000;
+    pPos = &g_WorldMapPlayerPosition;
+    pPos->vx = 0x7702000;
+    g_WorldMapPlayerPosition.vy = 0xFFD00000;
+    g_WorldMapPlayerPosition.vz = 0x27C0000;
     WorldMapInitSpriteSets();
     WorldMapLoadTextureClut();
     WorldMapLoadClutAndTpageIds();
@@ -577,7 +548,7 @@ s32 WorldMapExitMode(void) {
     HeapFree(g_WorldMapTilePrimBufferCopy);
     HeapFree(g_WorldMapDecompressedMapData);
     WorldMapFreeSlotPool();
-    v = *(u16*)&g_WorldMapViewRotationY;
+    v = *(u16*)&g_WorldMapCameraRot->vy;
     g_NextMapId = 0x11;
     g_NextMapFlags = 7;
     g_WorldMapExitFlag = 1;
@@ -700,25 +671,25 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc3", func_8007756C);
 #else
 s32 func_8007756C(s32 arg0) {
     u8 *pSlot = (u8 *)g_WorldMapSlots + (arg0 << 7);
-    s16 *pRot = g_WorldMapCameraRotTable;
-    u8 *pName = (u8 *)g_WorldMapPathFrameTable;
+    s16 *pRot = &g_WorldMapCameraRot->vx;
+    u8 *pName = (u8 *)&g_WorldMapPathFrame;
 
     *pRot = -0x80;
-    g_WorldMapViewRotationY = 0x200;
+    g_WorldMapCameraRot->vy = 0x200;
     g_WorldMapCameraHeight = 0x400000;
-    g_WorldMapViewRotationZ = 0;
+    g_WorldMapCameraRot->vz = 0;
     *(s32 *)(pSlot + 0x28) = -0x80000;                                // 0x28 x = -0x80000
     g_WorldMapFadeLevel = 0x78;
-    *(s32 *)(pSlot + 0x2C) = g_WorldMapViewRotationYTable[0] << 12;   // 0x2C y
+    *(s32 *)(pSlot + 0x2C) = g_WorldMapCameraRot->vy << 12;   // 0x2C y
     *(WorldMapPos4 *)(pSlot + 0x38) = *(WorldMapPos4 *)(pSlot + 0x28);  // 0x38 rot <- 0x28
     g_WorldMapRotationMatrixValid = 0;
-    *g_WorldMapCameraTargetTable = *(s32 *)g_WorldMapPlayerPosition;
-    g_WorldMapCameraTargetY = g_WorldMapPlayerPositionY;
-    g_WorldMapCameraTargetZ = g_WorldMapPlayerPositionZ;
-    WorldMapBuildPathFrame((s16 *)pName, g_WorldMapCameraTargetTable, g_WorldMapCameraHeight, (u16 *)pRot);
+    g_WorldMapCameraTarget.vx = g_WorldMapPlayerPosition.vx;
+    g_WorldMapCameraTarget.vy = g_WorldMapPlayerPosition.vy;
+    g_WorldMapCameraTarget.vz = g_WorldMapPlayerPosition.vz;
+    WorldMapBuildPathFrame((s16 *)pName, (s32 *)&g_WorldMapCameraTarget, g_WorldMapCameraHeight, (u16 *)pRot);
     *(WorldMapName8 *)0x1F8000A0 = *(WorldMapName8 *)pName;
-    *(WorldMapName8 *)pName = *(WorldMapName8 *)&g_WorldMapPathFrameCopy;
-    *(WorldMapName8 *)&g_WorldMapPathFrameCopy = *(WorldMapName8 *)0x1F8000A0;
+    *(WorldMapName8 *)pName = *(WorldMapName8 *)&g_WorldMapPathFrame.at;
+    *(WorldMapName8 *)&g_WorldMapPathFrame.at = *(WorldMapName8 *)0x1F8000A0;
     return 1;
 }
 #endif
@@ -734,14 +705,13 @@ s32 func_8007756C(s32 arg0) {
 extern u16 g_WorldMapPad1Released;
 extern u16 g_WorldMapPad1Held;
 extern s32 g_WorldMapProjectionDistance;
-extern s32 g_WorldMapPathFrameCopy;
 
 // Best attempt: 97.71%, 158 instructions / 632 bytes; retail is 157 / 628. ONE instruction left.
 //    What moved it here from the old 94.04% park: the ASM-LABEL ARRAY spellings
 //    `pRot = g_WorldMapCameraRotTable;` and `pName = (WorldMapName8*)g_WorldMapPathFrameTable;`
-//    assigned together mid-block (the scalar `&g_WorldMapCameraRot` / `&g_WorldMapPathFrame`
+//    assigned together mid-block (the scalar `g_WorldMapCameraRot` / `&g_WorldMapPathFrame`
 //    forms rematerialise the address at every use). That bought retail's a3 hold of
-//    &g_WorldMapCameraRot (`sh v0,0(a3)`, not `lui at`), retail's s0 hold of &g_WorldMapPathFrame
+//    g_WorldMapCameraRot (`sh v0,0(a3)`, not `lui at`), retail's s0 hold of &g_WorldMapPathFrame
 //    across the jal (`move a0,s0` in the slot instead of three lui/addiu pairs) and retail's
 //    s1 = 0x1F800000 for the scratchpad, i.e. the whole rotation the old note called
 //    unreachable, plus the frame (retail's -0x20 with s0/s1/ra).
@@ -794,15 +764,15 @@ s32 WorldMapUpdateFrameWithScrollInput(s32 arg0) {
         *(s32*)(pSlot + 0x38) += *(s32*)pScratch >> 3;
         *(s32*)(pSlot + 0x3C) += *(s32*)(pScratch + 4) >> 3;
     }
-    pName = (WorldMapName8*)g_WorldMapPathFrameTable;
-    pTarget = g_WorldMapCameraTargetTable;
-    *g_WorldMapCameraRotTable = *(s32*)(pSlot + 0x38) >> 12;
-    g_WorldMapViewRotationY = *(s32*)(pSlot + 0x3C) >> 12;
-    WorldMapBuildPathFrame(pName, pTarget, g_WorldMapCameraHeight, (u16*)g_WorldMapCameraRotTable);
+    pName = (WorldMapName8*)&g_WorldMapPathFrame;
+    pTarget = &g_WorldMapCameraTarget;
+    g_WorldMapCameraRot->vx = *(s32*)(pSlot + 0x38) >> 12;
+    g_WorldMapCameraRot->vy = *(s32*)(pSlot + 0x3C) >> 12;
+    WorldMapBuildPathFrame(pName, pTarget, g_WorldMapCameraHeight, (u16*)g_WorldMapCameraRot);
     *(WorldMapName8*)(pScratch + 0xA0) = *pName;
-    *pName = *(WorldMapName8*)&g_WorldMapPathFrameCopy;
-    *(WorldMapName8*)&g_WorldMapPathFrameCopy = *(WorldMapName8*)(pScratch + 0xA0);
-    g_WorldMapViewRotationY = (g_WorldMapViewRotationY + WORLD_MAP_ANGLE_HALF_TURN) & WORLD_MAP_ANGLE_MASK;
+    *pName = *(WorldMapName8*)&g_WorldMapPathFrame.at;
+    *(WorldMapName8*)&g_WorldMapPathFrame.at = *(WorldMapName8*)(pScratch + 0xA0);
+    g_WorldMapCameraRot->vy = (g_WorldMapCameraRot->vy + WORLD_MAP_ANGLE_HALF_TURN) & WORLD_MAP_ANGLE_MASK;
     SetGeomScreen(g_WorldMapProjectionDistance);
     return 1;
 }
@@ -823,7 +793,7 @@ s32 WorldMapUpdateFrameWithoutEffects(void) {
     }
     WorldMapDrawGridTiles();
     WorldMapDrawSpriteSets();
-    WorldMapUpdateSlotGridOrigin(&g_WorldMapScrollX);
+    WorldMapUpdateSlotGridOrigin(&g_WorldMapScroll);
     if (g_WorldMapSlotUpdateFlags != 0) {
         WorldMapBuildTileIdGrid(&g_WorldMapCameraTarget);
         WorldMapWaitForLoadSlotFree();
@@ -840,7 +810,7 @@ s32 WorldMapUpdateFrameWithoutEffects(void) {
 }
 void WorldMapInitializeModeWithSound(void) {
     RECT rect;
-    s32* pPos;
+    VECTOR* pPos;
 
     WorldMapInitGfxEnv();
     rect.x = 0;
@@ -864,10 +834,10 @@ void WorldMapInitializeModeWithSound(void) {
     WorldMapComputeClipPlaneVectors();
     ArchiveCdDataSync(0);
     WorldMapLoadSedsBank();
-    pPos = (s32*)g_WorldMapPlayerPosition;
-    *pPos = 0x2000000;
-    g_WorldMapPlayerPositionY = 0xFFE00000;
-    g_WorldMapPlayerPositionZ = 0x2000000;
+    pPos = &g_WorldMapPlayerPosition;
+    pPos->vx = 0x2000000;
+    g_WorldMapPlayerPosition.vy = 0xFFE00000;
+    g_WorldMapPlayerPosition.vz = 0x2000000;
     WorldMapInitSpriteSets();
     WorldMapLoadTextureClut();
     WorldMapLoadClutAndTpageIds();

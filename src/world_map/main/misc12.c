@@ -3,6 +3,7 @@
 #include "psyq/libgpu.h"
 #include "psyq/libgte.h"
 #include "system/controller.h"
+#include "world_map/world_map.h"
 
 // an angle is a 4096-step turn counter. Owned by misc8_b.c (identical value); this unit does
 // not include it. WorldMapFindStepDirection walks the whole turn in these steps looking for a
@@ -25,11 +26,6 @@
 
 extern s32 func_80095414(s32 *pPos, s32 *pRot, s32 *pOut, s32 nSpeed, s32 nMode);
 extern void WorldMapSetSpriteSetParent(int, int);
-extern s16 g_WorldMapPathFrame;
-extern s16 D_8009BD44;
-extern s32 g_WorldMapCameraTarget;
-extern s32 g_WorldMapCameraTargetZ;
-extern s32 g_WorldMapScrollTargetY;
 extern s32 g_WorldMapProjectionDistance;
 extern s32 g_WorldMapPathPointHeights[];
 extern u16 D_1F8000A8;
@@ -41,7 +37,6 @@ extern s32 g_WorldMapMode4EntryTriggered;
 extern u8 *WorldMapGetTileEntry(s32 x, s32 z);
 extern u8 g_WorldMapZoneId;
 extern s16 g_WorldMapAreaId;
-extern u16 g_WorldMapViewRotationY[];
 extern u8 g_WorldMapZoneProximity;
 extern void *g_WorldMapAreaRect;
 extern u32 g_WorldMapZoneAreaRects[3];
@@ -55,23 +50,15 @@ extern s32 g_WorldMapL2R2PressEdge;
 extern s32 g_WorldMapFadeLevel;
 extern s32 g_WorldMapMode;
 extern s32 D_8009C5A8;
-// the saved player position, one vector (its y and z words are also named
-// g_WorldMapPlayerPositionY/Z in the symbol map)
-extern VECTOR g_WorldMapPlayerPosition;
 extern s32 g_WorldMapPlayerRotation;
 extern s32 g_WorldMapQueuedCharacterCount;
 extern s32 WorldMapGetTilePlaneHeight(s32 x, s32 z);
 extern s32 g_WorldMapCameraHeight;
-extern s16 g_WorldMapCameraRot;
-extern s16 g_WorldMapViewRotationZ[];
 extern s16 g_WorldMapPlayerAngle;
-extern u32 g_WorldMapScrollTargetX[];
 extern s16 g_WorldMapCameraPathAnglesModes1To5[];
 extern s16 g_WorldMapCameraPathAnglesMode7[];
 extern s16 g_WorldMapCameraPathHeightsModes1To5[];
 extern s16 g_WorldMapCameraPathHeightsMode7[];
-extern s32 g_WorldMapCameraTargetY;
-extern SVECTOR g_WorldMapPathFrameCopy;
 extern s32 g_WorldMapRotationMatrixValid;
 extern s32 func_80091FF8(s32 nLimit, u16 *pIn, s16 *pOfs);
 
@@ -241,7 +228,7 @@ s32 func_8008E190(s32 idx) {
         pPlayer->y = WorldMapGetTilePlaneHeight(pPlayer->x, pPlayer->z) + 0xFFFC0000;
         pPlayer->angle = g_WorldMapPlayerRotation;
         pPlayer->unk74 = g_WorldMapQueuedCharacterCount;
-        *(Quad *)g_WorldMapScrollTargetX = *(Quad *)&pPlayer->x;
+        g_WorldMapScrollTarget = *(VECTOR *)&pPlayer->x;
         nAngle = pPlayer->angle;
         g_WorldMapGroups->entry[3].hidden = 1;
         g_WorldMapGroups->entry[2].hidden = 1;
@@ -258,7 +245,7 @@ s32 func_8008E190(s32 idx) {
         pPlayer->angle = nRotation;
         pPlayer->unk74 = nQueued;
         pPlayer->y = nY;
-        *(Quad *)g_WorldMapScrollTargetX = *(Quad *)&pPlayer->x;
+        g_WorldMapScrollTarget = *(VECTOR *)&pPlayer->x;
         g_WorldMapPlayerAngle = pPlayer->angle;
         break;
     }
@@ -266,7 +253,7 @@ s32 func_8008E190(s32 idx) {
     g_WorldMapGroups->entry[0].hidden = pPlayer->hidden;
     pScratchPos[0x50] = -(pPlayer->unk70 >> 12);
     pScratchPos[0x51] = pPlayer->angle;
-    pScratchPos[0x52] = g_WorldMapViewRotationZ[0];
+    pScratchPos[0x52] = g_WorldMapCameraRot->vz;
     RotMatrixYXZ((SVECTOR *)&pScratchPos[0x50], &g_WorldMapGroups->entry[0].matrix);
     RotMatrixYXZ((SVECTOR *)&pScratchPos[0x50], &g_WorldMapGroups->entry[1].matrix);
     WorldMapSetGameStatePosition(&pPlayer->x);
@@ -335,7 +322,7 @@ s32 WorldMapModeInitGroupRotations(s32 idx) {
     }
     pScratchPos[0x50] = -(pPlayer->unk70 >> 12);
     pScratchPos[0x51] = pPlayer->angle;
-    pScratchPos[0x52] = g_WorldMapViewRotationZ[0];
+    pScratchPos[0x52] = g_WorldMapCameraRot->vz;
     RotMatrixYXZ((SVECTOR *)&pScratchPos[0x50], &g_WorldMapGroups->entry[0].matrix);
     RotMatrixYXZ((SVECTOR *)&pScratchPos[0x50], &g_WorldMapGroups->entry[1].matrix);
     return nRet;
@@ -361,7 +348,7 @@ s32 WorldMapInitActorAtGameStatePosition(s32 idx) {
     pPlayer->unk6C = 0;
     pPlayer->state = 8;
     pPlayer->angle = nAngle;
-    *(Quad *)g_WorldMapScrollTargetX = *(Quad *)&pPlayer->x;
+    g_WorldMapScrollTarget = *(VECTOR *)&pPlayer->x;
     g_WorldMapPlayerAngle = pPlayer->angle;
     *(Quad *)g_WorldMapGroups->entry[0].pos = *(Quad *)&pPlayer->x;
     return 1;
@@ -514,7 +501,7 @@ s32 func_8008E76C(s32 idx) {
         pPlayer->unk74++;
         if (g_WorldMapQueuedCharacterCount == pPlayer->unk74) {
             WorldMapStartSlot(8, 9);
-            *(Quad *)g_WorldMapScrollTargetX = *(Quad *)&pPlayer->x;
+            g_WorldMapScrollTarget = *(VECTOR *)&pPlayer->x;
             nFlags = g_GameState.worldMapState;
             nAngle = pPlayer->angle;
             nFlags |= 0x4000;
@@ -527,7 +514,7 @@ s32 func_8008E76C(s32 idx) {
                 g_WorldMapMode = nCommand;
                 pPlayer->pCameraPathHeights = WorldMapGetTilePlaneHeight(pPlayer->x, pPlayer->z) + 0x18000;
                 pScratch->rot.vx = -(pPlayer->unk70 >> 0xC);
-                pScratch->rot.vz = g_WorldMapViewRotationZ[0];
+                pScratch->rot.vz = g_WorldMapCameraRot->vz;
                 pScratch->rot.vy = pPlayer->angle;
                 pScratch->sprite.vx = pPlayer->x >> 0xC;
                 pScratch->sprite.vy = pPlayer->y >> 0xC;
@@ -540,7 +527,7 @@ s32 func_8008E76C(s32 idx) {
                 g_WorldMapMode = 5;
                 pPlayer->pCameraPathHeights = WorldMapGetTilePlaneHeight(pPlayer->x, pPlayer->z) + 0x18000;
                 pScratch->rot.vx = -(pPlayer->unk70 >> 0xC);
-                pScratch->rot.vz = g_WorldMapViewRotationZ[0];
+                pScratch->rot.vz = g_WorldMapCameraRot->vz;
                 pScratch->rot.vy = pPlayer->angle;
                 pScratch->sprite.vx = pPlayer->x >> 0xC;
                 pScratch->sprite.vy = pPlayer->y >> 0xC;
@@ -628,12 +615,12 @@ s32 func_8008E76C(s32 idx) {
                         pPlayer->unk60 = 0;
                     }
                 }
-                *(Quad *)g_WorldMapScrollTargetX = *(Quad *)&pPlayer->x;
+                g_WorldMapScrollTarget = *(VECTOR *)&pPlayer->x;
                 g_WorldMapPlayerAngle = pPlayer->angle;
                 WorldMapSelectAreaAtPosition(&pPlayer->x, 2);
                 WorldMapSelectAreaRectByState();
                 pScratch->rot.vx = -(pPlayer->unk70 >> 0xC);
-                pScratch->rot.vz = g_WorldMapViewRotationZ[0];
+                pScratch->rot.vz = g_WorldMapCameraRot->vz;
                 pScratch->rot.vy = pPlayer->angle;
                 RotMatrixYXZ(&pScratch->rot, &g_WorldMapGroups->entry[0].matrix);
                 RotMatrixYXZ(&pScratch->rot, &g_WorldMapGroups->entry[1].matrix);
@@ -695,7 +682,7 @@ s32 func_8008E76C(s32 idx) {
                 pPlayer->targetAngle = nTmp4;
                 pPlayer->pCameraPathHeights = WorldMapGetTilePlaneHeight(pPlayer->x, pPlayer->z);
                 pScratch->rot.vx = -(pPlayer->unk70 >> 0xC);
-                pScratch->rot.vz = g_WorldMapViewRotationZ[0];
+                pScratch->rot.vz = g_WorldMapCameraRot->vz;
                 pScratch->rot.vy = pPlayer->angle;
                 pScratch->sprite.vx = pPlayer->x >> 0xC;
                 pScratch->sprite.vy = pPlayer->y >> 0xC;
@@ -757,11 +744,11 @@ s32 func_8008E76C(s32 idx) {
                     pPlayer->unk60 = 0;
                 }
             }
-            *(Quad *)g_WorldMapScrollTargetX = *(Quad *)&pPlayer->x;
+            g_WorldMapScrollTarget = *(VECTOR *)&pPlayer->x;
             g_WorldMapPlayerAngle = pPlayer->angle;
             WorldMapSelectAreaAtPosition(&pPlayer->x, 2);
             pScratch->rot.vx = -(pPlayer->unk70 >> 0xC);
-            pScratch->rot.vz = g_WorldMapViewRotationZ[0];
+            pScratch->rot.vz = g_WorldMapCameraRot->vz;
             pScratch->rot.vy = pPlayer->angle;
             RotMatrixYXZ(&pScratch->rot, &g_WorldMapGroups->entry[0].matrix);
             RotMatrixYXZ(&pScratch->rot, &g_WorldMapGroups->entry[1].matrix);
@@ -847,12 +834,12 @@ s32 func_8008E76C(s32 idx) {
         } else {
             pPlayer->y = func_80093A5C(pPlayer->x, pPlayer->z) + 0x18000;
         }
-        *(Quad *)g_WorldMapScrollTargetX = *(Quad *)&pPlayer->x;
+        g_WorldMapScrollTarget = *(VECTOR *)&pPlayer->x;
         g_WorldMapPlayerAngle = pPlayer->angle;
         WorldMapSelectAreaAtPosition(&pPlayer->x, 2);
         WorldMapSelectAreaRectByState();
         pScratch->rot.vx = -(pPlayer->unk70 >> 0xC);
-        pScratch->rot.vz = g_WorldMapViewRotationZ[0];
+        pScratch->rot.vz = g_WorldMapCameraRot->vz;
         pScratch->rot.vy = pPlayer->angle;
         RotMatrixYXZ(&pScratch->rot, &g_WorldMapGroups->entry[0].matrix);
         RotMatrixYXZ(&pScratch->rot, &g_WorldMapGroups->entry[1].matrix);
@@ -899,7 +886,7 @@ s32 func_8008E76C(s32 idx) {
             }
         }
     storeScroll:
-        *(Quad *)g_WorldMapScrollTargetX = *(Quad *)&pPlayer->x;
+        g_WorldMapScrollTarget = *(VECTOR *)&pPlayer->x;
         g_WorldMapPlayerAngle = pPlayer->angle;
         break;
     case 0xC:
@@ -959,7 +946,7 @@ s32 func_8008E76C(s32 idx) {
             WorldMapInitSpriteGroupSprites(nTmp8, &pScratch->rot, NULL);
         }
     storeScrollY:
-        g_WorldMapScrollTargetY = pPlayer->y;
+        g_WorldMapScrollTarget.vy = pPlayer->y;
         break;
     case 0x14:
         pHeight9 = pPlayer->pCameraPathHeights;
@@ -1031,14 +1018,14 @@ s32 func_8008E76C(s32 idx) {
         WorldMapBuildDirectionFromPositions(&pPlayer->x, (s32 *)&pScratch->pos, &pPlayer->dirX, &pPlayer->angle);
         pPlayer->unk50 = pScratch->pos.vx >> 0xC;
         pPlayer->unk54 = pScratch->pos.vz >> 0xC;
-        *(Quad *)g_WorldMapScrollTargetX = *(Quad *)&pPlayer->x;
+        g_WorldMapScrollTarget = *(VECTOR *)&pPlayer->x;
         g_WorldMapGroups->entry[3].hidden = 1;
         g_WorldMapGroups->entry[2].hidden = 1;
         g_WorldMapGroups->entry[1].hidden = 1;
         g_WorldMapGroups->entry[0].hidden = 1;
         pScratch->rot.vx = -(pPlayer->unk70 >> 0xC);
         g_WorldMapPlayerAngle = pPlayer->angle;
-        pScratch->rot.vz = g_WorldMapViewRotationZ[0];
+        pScratch->rot.vz = g_WorldMapCameraRot->vz;
         pScratch->rot.vy = pPlayer->angle;
         RotMatrixYXZ(&pScratch->rot, &g_WorldMapGroups->entry[0].matrix);
         RotMatrixYXZ(&pScratch->rot, &g_WorldMapGroups->entry[1].matrix);
@@ -1121,13 +1108,13 @@ s32 func_8008E76C(s32 idx) {
         pPlayer->angle &= 0xFFF;
         pScratch->rot.vx = -(pPlayer->unk70 >> 0xC);
         pScratch->rot.vy = pPlayer->angle;
-        pScratch->rot.vz = g_WorldMapViewRotationZ[0];
+        pScratch->rot.vz = g_WorldMapCameraRot->vz;
         pScratch->sprite.vx = pPlayer->x >> 0xC;
         pScratch->sprite.vy = pPlayer->y >> 0xC;
         pScratch->sprite.vz = pPlayer->z >> 0xC;
         WorldMapInitSpriteGroupSprites(1, &pScratch->sprite, &pScratch->rot);
         pScratch->rot.vx = -(pPlayer->unk70 >> 0xC);
-        pScratch->rot.vz = g_WorldMapViewRotationZ[0];
+        pScratch->rot.vz = g_WorldMapCameraRot->vz;
         pScratch->rot.vy = pPlayer->angle;
         RotMatrixYXZ(&pScratch->rot, &g_WorldMapGroups->entry[0].matrix);
         RotMatrixYXZ(&pScratch->rot, &g_WorldMapGroups->entry[1].matrix);
@@ -1141,7 +1128,7 @@ s32 func_8008E76C(s32 idx) {
             g_WorldMapLoopActive = 0;
             g_WorldMapAreaMode = 0;
             g_WorldMapExitFlag = 1;
-            g_NextMapRotationY = g_WorldMapViewRotationY[0];
+            g_NextMapRotationY = g_WorldMapCameraRot->vy;
         }
         goto turnToTarget;
     case 0x30:
@@ -1198,14 +1185,14 @@ s32 func_8008E76C(s32 idx) {
         pPlayer->angle &= 0xFFF;
         pPlayer->y = func_80093A5C(pPlayer->x, pPlayer->z) + 0x18000;
         pScratch->rot.vx = -(pPlayer->unk70 >> 0xC);
-        pScratch->rot.vz = g_WorldMapViewRotationZ[0];
+        pScratch->rot.vz = g_WorldMapCameraRot->vz;
         pScratch->rot.vy = pPlayer->angle;
         pScratch->sprite.vx = pPlayer->x >> 0xC;
         pScratch->sprite.vy = pPlayer->y >> 0xC;
         pScratch->sprite.vz = pPlayer->z >> 0xC;
         WorldMapInitSpriteGroupSprites(4, &pScratch->sprite, &pScratch->rot);
         pScratch->rot.vx = -(pPlayer->unk70 >> 0xC);
-        pScratch->rot.vz = g_WorldMapViewRotationZ[0];
+        pScratch->rot.vz = g_WorldMapCameraRot->vz;
         pScratch->rot.vy = pPlayer->angle;
         RotMatrixYXZ(&pScratch->rot, &g_WorldMapGroups->entry[0].matrix);
         RotMatrixYXZ(&pScratch->rot, &g_WorldMapGroups->entry[1].matrix);
@@ -1219,7 +1206,7 @@ s32 func_8008E76C(s32 idx) {
             g_WorldMapLoopActive = 0;
             g_WorldMapAreaMode = 0;
             g_WorldMapExitFlag = 1;
-            g_NextMapRotationY = g_WorldMapViewRotationY[0];
+            g_NextMapRotationY = g_WorldMapCameraRot->vy;
         }
         goto case31Tail;
     case 0x34:
@@ -1232,7 +1219,7 @@ s32 func_8008E76C(s32 idx) {
         pPlayer->stateTimer = 0x5A;
         pPlayer->targetAngle = 0;
         pScratch->rot.vx = -(pPlayer->unk70 >> 0xC);
-        pScratch->rot.vz = g_WorldMapViewRotationZ[0];
+        pScratch->rot.vz = g_WorldMapCameraRot->vz;
         pScratch->rot.vy = pPlayer->angle;
         RotMatrixYXZ(&pScratch->rot, &g_WorldMapGroups->entry[0].matrix);
         RotMatrixYXZ(&pScratch->rot, &g_WorldMapGroups->entry[1].matrix);
@@ -1253,7 +1240,7 @@ s32 func_8008E76C(s32 idx) {
         pPlayer->y = nTmp23;
         if (nTmp23 >= -1 && nTmp23 <= 0x1FFFD) {
             pScratch->rot.vx = -(pPlayer->unk70 >> 0xC);
-            pScratch->rot.vz = g_WorldMapViewRotationZ[0];
+            pScratch->rot.vz = g_WorldMapCameraRot->vz;
             pScratch->rot.vy = pPlayer->angle;
             pScratch->sprite.vx = pPlayer->x >> 0xC;
             pScratch->sprite.vy = pPlayer->y >> 0xC;
@@ -1288,7 +1275,7 @@ s32 func_8008E76C(s32 idx) {
             WorldMapDeactivateSpriteGroup(0x2B);
         } else {
             pScratch->rot.vx = -(pPlayer->unk70 >> 0xC);
-            pScratch->rot.vz = g_WorldMapViewRotationZ[0];
+            pScratch->rot.vz = g_WorldMapCameraRot->vz;
             pScratch->rot.vy = pPlayer->angle;
             pScratch->sprite.vy = 0;
             pScratch->sprite.vx = pPlayer->x >> 0xC;
@@ -1319,7 +1306,7 @@ s32 func_8008E76C(s32 idx) {
             g_WorldMapAreaMode = 0;
             g_NextMapFlags = 0;
             g_WorldMapExitFlag = 1;
-            g_NextMapRotationY = g_WorldMapViewRotationY[0];
+            g_NextMapRotationY = g_WorldMapCameraRot->vy;
         }
         goto move;
     case 0x40:

@@ -2,6 +2,7 @@
 #include "system/memory.h"
 #include "psyq/libgte.h"
 #include "psyq/inline_c.h"
+#include "world_map/world_map.h"
 
 #define WORLD_MAP_GRID_CELL_COUNT 81
 #define WORLD_MAP_GRID_WIDTH 9
@@ -44,9 +45,6 @@ typedef struct {
 } WorldMapMisc16Struct; // Size: 0xC
 
 extern u16 g_WorldMapSlotUpdateFlags;
-// the tile column (vx) and row (vz) of the grid's first cell; vz is also named
-// g_WorldMapGridTileRowOrigin in the symbol map
-extern SVECTOR g_WorldMapGridOrigin;
 
 typedef struct {
     /* 0x0 */ s16 sin;

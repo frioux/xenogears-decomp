@@ -3,6 +3,7 @@
 #include "psyq/libgpu.h"
 #include "psyq/libgte.h"
 #include "psyq/inline_c.h"
+#include "world_map/world_map.h"
 
 extern s32 g_WorldMapLevelIndex;
 extern u16 g_WorldMapLevelSpriteSetIdsHeightOffset[];
@@ -239,13 +240,10 @@ typedef struct WorldMapSceneLayer {
 
 extern WorldMapSpriteGroup* g_WorldMapSpriteGroups;
 extern s32 g_WorldMapMode;
-extern s32 g_WorldMapPlayerPosition;
-extern s32 g_WorldMapPlayerPositionZ;
 extern s32 g_WorldMapPlayerRotation;
 extern WorldMapTrailEntry* g_WorldMapTrailEntries;
 extern WorldMapPlayer* g_WorldMapSlots;
 extern WorldMapSceneLayer* g_WorldMapGroups;
-extern WorldMapVec g_WorldMapScrollTargetX;
 extern WorldMapTrail g_WorldMapTrail[];
 extern u16 g_WorldMapPlayerAngle;
 extern u16 g_WorldMapTrailCursor;
@@ -969,8 +967,6 @@ typedef struct {
 
 extern MATRIX g_WorldMapViewMatrix;
 extern MATRIX g_WorldMapIdentityMatrix;
-extern s32 g_WorldMapCameraTarget;
-extern s32 g_WorldMapCameraTargetZ;
 extern s32 g_WorldMapPrimPacketIndex;
 extern WorldMapTrailEntry* g_WorldMapTrailEntries;
 extern WorldMapRenderEnv* g_WorldMapRenderContext;
@@ -1026,8 +1022,8 @@ void func_80089C78(void) {
     *(MATRIX*)0x1F800028 = g_WorldMapViewMatrix;
     *(MATRIX*)0x1F800068 = g_WorldMapIdentityMatrix;
     i = 0;
-    camX = g_WorldMapCameraTarget >> 12;
-    camZ = g_WorldMapCameraTargetZ >> 12;
+    camX = g_WorldMapCameraTarget.vx >> 12;
+    camZ = g_WorldMapCameraTarget.vz >> 12;
     pWrap = (s32*)0x1F800088;
     pPrim = (POLY_FT4*)g_WorldMapPrimTemplateBuffer[g_WorldMapPrimPacketIndex];
     for (pEntry = g_WorldMapTrailEntries; i < WORLD_MAP_TRAIL_ENTRY_COUNT; i++, pEntry++) {
@@ -1140,11 +1136,11 @@ s32 WorldMapInitPartyActorSlotTrail(s32 index) {
     case 2:
     case 3:
         if (g_GameState.gearRide[0] == 0) {
-            *(volatile s32*)&pActor->x = g_WorldMapPlayerPosition;
-            pActor->z = g_WorldMapPlayerPositionZ;
+            *(volatile s32*)&pActor->x = g_WorldMapPlayerPosition.vx;
+            pActor->z = g_WorldMapPlayerPosition.vz;
             pActor->y = WorldMapGetTilePlaneHeight(pActor->x, pActor->z);
             pActor->angle = g_WorldMapPlayerRotation;
-            g_WorldMapScrollTargetX = *(WorldMapVec*)&pActor->x;
+            g_WorldMapScrollTarget = *(VECTOR *)&pActor->x;
             g_WorldMapPlayerAngle = pActor->angle;
         } else {
             pActor->state = WORLD_MAP_SLOT_STATE_UPDATE;
@@ -1245,7 +1241,7 @@ s32 WorldMapInitPartyActorSlotFromSavedState(s32 arg0) {
         pTrail->vec = *(WorldMapVec*)&pActor->x;
         pTrail->angle = pActor->angle;
     }
-    g_WorldMapScrollTargetX = *(WorldMapVec*)&pActor->x;
+    g_WorldMapScrollTarget = *(VECTOR *)&pActor->x;
     g_WorldMapPlayerAngle = pActor->angle;
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }

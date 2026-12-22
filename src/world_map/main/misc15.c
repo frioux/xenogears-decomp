@@ -4,6 +4,7 @@
 #include "psyq/libgte.h"
 #include "psyq/libcd.h"
 #include "psyq/libgpu.h"
+#include "world_map/world_map.h"
 
 #define WORLD_MAP_TILE_PRIM_BUFFER_SIZE 0x10000
 #define WORLD_MAP_TILE_PRIM_STRIDE 0x20
@@ -137,12 +138,6 @@ extern u8 *g_WorldMapCdSectorRemainder;
 extern u32 ArchiveGetDebugTable(void);
 extern s32 WorldMapStepCdReadState(void);
 extern void WorldMapReadFileEntries(void *p);
-extern s32 g_WorldMapScrollX;
-extern s32 g_WorldMapScrollY;
-extern s32 g_WorldMapScrollZ;
-extern s16 g_WorldMapGridOrigin;
-extern s16 D_8009C83A;
-extern s16 g_WorldMapGridTileRowOrigin;
 
 s32 WorldMapUpdateLoadQueue(void) {
     s32 result = 0;
@@ -410,9 +405,6 @@ void WorldMapExtractRotationFromMatrix(MATRIX *pMtx, Misc15Rot *pRot) {
 }
 
 
-extern s16 g_WorldMapCameraRot;
-extern s16 g_WorldMapViewRotationY;
-extern s16 g_WorldMapViewRotationZ;
 extern MATRIX g_WorldMapViewMatrix;
 extern s16 D_8009C80A;
 extern s16 D_8009C80C;
@@ -584,9 +576,9 @@ void WorldMapBuildRotationMatrix(Misc15Rot *p) {
     *pMtx = g_WorldMapIdentityMatrix;
     *(MATRIX *)0x1F800110 = *pMtx;
     *(MATRIX *)0x1F800130 = *pMtx;
-    RotMatrixX(-g_WorldMapCameraRot, pMtx);
-    RotMatrixY(-g_WorldMapViewRotationY, (MATRIX *)0x1F800110);
-    RotMatrixZ(-g_WorldMapViewRotationZ, (MATRIX *)0x1F800130);
+    RotMatrixX(-g_WorldMapCameraRot->vx, pMtx);
+    RotMatrixY(-g_WorldMapCameraRot->vy, (MATRIX *)0x1F800110);
+    RotMatrixZ(-g_WorldMapCameraRot->vz, (MATRIX *)0x1F800130);
     MulMatrix0(pMtx, (MATRIX *)0x1F800110, (MATRIX *)0x1F800150);
     MulMatrix0((MATRIX *)0x1F800130, (MATRIX *)0x1F800150, &g_WorldMapViewMatrix);
     ((SVECTOR *)0x1F8000A0)->vx = -(u16)p->rotX;
@@ -809,16 +801,9 @@ void WorldMapLoadClutAndTpageIds(void) {
 }
 
 
-// The volatile stores pin the statement order. Any plain spelling lets sched2
-// hoist the C838/C83C/0x400 stores above the two loads and split the 0x7FFFFF
-// mask into a lui at the top plus an ori 8 insns later (63.31%); the volatile
-// read of p[2] is what keeps that load out of the sh group, where a plain load
-// is hoisted a block early and needs a nop (91.77%).
-void WorldMapSetGridPosition(s32 *p) {
+void WorldMapSetGridPosition(VECTOR *p) {
     u32 *pEnd;
     s32 i;
-    s32 x;
-    s32 z;
 
     g_WorldMapGridMatrix = g_WorldMapIdentityMatrix;
     i = 0xFF;
@@ -826,16 +811,14 @@ void WorldMapSetGridPosition(s32 *p) {
     for (; i >= 0; i--) {
         *pEnd-- = 0;
     }
-    x = p[0];
-    *(volatile s32 *)&g_WorldMapScrollY = 0;
-    *(volatile s32 *)&g_WorldMapGridAngle = 0;
-    *(volatile s32 *)&g_WorldMapGridShadePhase = 0x400;
-    *(volatile s32 *)&g_WorldMapScrollX = x & WORLD_MAP_COORD_MASK;
-    z = *(volatile s32 *)&p[2];
-    *(volatile s16 *)&g_WorldMapGridOrigin = 2;
-    *(volatile s16 *)&D_8009C83A = 0;
-    *(volatile s16 *)&g_WorldMapGridTileRowOrigin = 2;
-    g_WorldMapScrollZ = z & WORLD_MAP_COORD_MASK;
+    g_WorldMapScroll.vx = p->vx & WORLD_MAP_COORD_MASK;
+    g_WorldMapScroll.vy = 0;
+    g_WorldMapScroll.vz = p->vz & WORLD_MAP_COORD_MASK;
+    g_WorldMapGridAngle = 0;
+    g_WorldMapGridShadePhase = 0x400;
+    g_WorldMapGridOrigin.vx = 2;
+    g_WorldMapGridOrigin.vy = 0;
+    g_WorldMapGridOrigin.vz = 2;
     WorldMapBuildTileIdGrid((s32)p);
     WorldMapSubmitGridImageLoads();
 }

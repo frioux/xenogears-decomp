@@ -5,6 +5,7 @@
 #include "psyq/libgte.h"
 #include "psyq/inline_c.h"
 #include "system/model.h"
+#include "world_map/world_map.h"
 
 // the map display buffer copied into VRAM when the scene initialises, and the
 // VRAM position it is copied to
@@ -298,7 +299,6 @@ typedef struct {
 } WorldMapSpriteSetTable; // Size: 0x2
 
 extern u8 D_8009AC60[];
-extern s32 g_WorldMapPlayerPosition[]; // x then the two words below it; the y/z names are separate symbols
 extern ModelFileHeader *g_WorldMapModelData;
 extern WorldMapSpriteSetTable *g_WorldMapSpriteSetTable;
 extern s32 *g_WorldMapModelRelocs;
@@ -317,17 +317,6 @@ extern void WorldMapSetGridPosition(void *p);
 extern s32 WorldMapGetQueuedLoadCount(void);
 extern s32 func_80084DB8(WorldMapPos *pPos, s32 setIndex);
 extern void WorldMapBuildSpritePrims(WorldMapEntry *pEntry, POLY_FT3 *pPrim, s32 count, s32 abr);
-extern s32 g_WorldMapPlayerPositionY;
-extern s32 g_WorldMapPlayerPositionZ;
-extern s32 g_WorldMapCameraTarget;
-extern s32 g_WorldMapCameraTargetY;
-extern s32 g_WorldMapCameraTargetZ;
-extern s32 g_WorldMapScrollTargetX;
-extern s32 g_WorldMapScrollTargetY;
-extern s32 g_WorldMapScrollTargetZ;
-extern s16 g_WorldMapCameraRot;
-extern u16 g_WorldMapViewRotationY;
-extern s16 g_WorldMapViewRotationZ;
 extern s32 g_WorldMapRotationMatrixValid;
 extern s32 g_WorldMapCameraHeight;
 extern s32 g_WorldMapFadeLevel;
@@ -417,8 +406,6 @@ extern void WorldMapWrapDelta(void *pDelta);
 extern void WorldMapWrapDeltaScaled(WorldMapPos *pDelta);
 extern void ModelRenderPacket(ModelPart *pPart, void *pPacket, u_long *pOt, s32 mode);
 extern s16 D_8009AD2C[];
-extern s32 g_WorldMapCameraTarget;
-extern s32 g_WorldMapCameraTargetZ;
 extern s32 g_ModelRenderTestFlags;
 extern s32 g_BattleFramePolyCount;
 extern s32 g_BattleEmittedPacketCount;
@@ -648,8 +635,8 @@ void WorldMapDrawSpriteSets(void) {
     *(s16 *)0x1F8000A4 = 0;
     *(s16 *)0x1F8000A2 = 0;
     *(s16 *)0x1F8000A0 = 0;
-    camX = g_WorldMapCameraTarget >> 12;
-    camZ = g_WorldMapCameraTargetZ >> 12;
+    camX = g_WorldMapCameraTarget.vx >> 12;
+    camZ = g_WorldMapCameraTarget.vz >> 12;
     for (i = 0; i < g_WorldMapSpriteSetCount; i++) {
         if (g_WorldMapGroups[i].hidden != 0) {
             continue;
@@ -1186,7 +1173,7 @@ void WorldMapDrawSlotSprites(void) {
                     pActor->redStep = d;
                 }
             }
-            func_800223B0(pActor->pSprite, (d - *(u16 *)&g_WorldMapViewRotationY - WORLD_MAP_ANGLE_QUARTER_TURN) & WORLD_MAP_ANGLE_MASK);
+            func_800223B0(pActor->pSprite, (d - *(u16 *)&g_WorldMapCameraRot->vy - WORLD_MAP_ANGLE_QUARTER_TURN) & WORLD_MAP_ANGLE_MASK);
             AnimScriptTick(pActor->pSprite);
         }
     }
