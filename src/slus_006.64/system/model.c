@@ -925,14 +925,6 @@ void ModelLoadTextureBlock(ModelTextureBlock* pBlock) {
 
 // Uploads every image of a model's texture list to VRAM. Images of the two
 // relocatable kinds are placed according to their mode.
-// Retail's size. Only residual: our scheduler moves the loop's `i++` into the multiply latency
-// (between `mult` and `mflo`); retail leaves it after. Probe that matches:
-// `do { p += rect.w * rect.h * 2; } while (0);`. Lead: the advance ends a block of its own, e.g. a
-// macro or inline "skip the image". Ruled out: static inline helper, size local, u16 pointer
-// arithmetic, while loop, i++ moved in the body.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_8002DDE4);
-#else
 int func_8002DDE4(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY) {
     RECT rect;
     u8* p;
@@ -979,17 +971,19 @@ int func_8002DDE4(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s
                     break;
             }
         }
-        p += 8;
-        rect.w = *(u16*)p;
-        p += 2;
-        rect.h = *(u16*)p;
-        p += 2;
-        LoadImage(&rect, (u_long*)p);
-        p += rect.w * rect.h * 2;
+        // Loads the image block and steps over it.
+        do {
+            p += 8;
+            rect.w = *(u16*)p;
+            p += 2;
+            rect.h = *(u16*)p;
+            p += 2;
+            LoadImage(&rect, (u_long*)p);
+            p += rect.w * rect.h * 2;
+        } while (0);
     }
     return 0;
 }
-#endif
 
 void* ModelGetHeapStart(void) {
     return &D_8006FAF0;
