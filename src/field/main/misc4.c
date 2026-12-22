@@ -3067,6 +3067,9 @@ int func_8007CD80(VECTOR* pPos, SVECTOR* pPoints, SVec4* pOut) {
 // phantom slot is strictly above the last reload spill and below the saves, i.e. a 7th reload spill slot the C cannot ask for.
 // TWO MORE SPELLINGS MEASURED BYTE-IDENTICAL this lane (do not retry): a 's32* pYOut = pY;' alias used for both the final store and the FieldSetRangeByDelta argument, and the moveModified test as a ternary ('? out.vy : (s16)pActor->curYPos'). Both are 93.12% / 1092 / 146.
 // (exact size; note below says 92.07)
+// Lane s3-f4: 94.58% / 1092 bytes = retail's size (was 93.15). 'goto returnMinusOne' on the entry nTri check only, with the label on a final
+// 'return -1', shares retail's exit block. Residual: frame 0x78 vs 0x80 (the unreferenced 8-byte slot above the reload spills, as in this unit's other walkmesh
+// walkers), the a1 spill is before the saves, the 0x7FFFFFFF constant sits in v1 and v0 = 0 precedes the second store, and nY is in a0 where retail keeps nY in v0 and pY in a0.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007D3D4);
 #else
@@ -3095,7 +3098,7 @@ s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s1
     pTri = g_FieldWalkmeshTriangles[nSetIndex];
     pVerts = g_FieldWalkmeshVertices[nSetIndex];
     if (nTri == -1) {
-        return -1;
+        goto returnMinusOne;
     }
 
     posX = pActor->position.vx;
@@ -3197,6 +3200,8 @@ s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s1
     *pY = nY;
     FieldSetRangeByDelta(pY, pYMax, nStep);
     return 0;
+returnMinusOne:
+    return -1;
 }
 #endif
 
