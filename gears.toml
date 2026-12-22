@@ -57,6 +57,7 @@ build_variables = {
 }
 paths = [
     "{binary}/system/libarchive.",
+    "{binary}/system/archive.",
     "{binary}/system/sound.",
     "shop_menu/main/misc.",
     "lib_gear/main/main.",
@@ -154,6 +155,7 @@ paths = [ "lib_gear/main/main." ]
 [[build_preset]]
 name = "XenoGraphics"
 build_variables = {
+    gcc = "gcc-2.7.2-cdk-psx",
     maspsx_flags = "--dont-expand-li --use-comm-section --run-assembler"
 }
 paths = [ "{binary}/system/graphics." ]
