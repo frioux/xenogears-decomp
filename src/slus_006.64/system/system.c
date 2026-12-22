@@ -205,9 +205,6 @@ typedef struct {
 // (SystemStringInit allocates one instead; this path must not).
 extern SystemString g_SystemString;
 extern SystemStringRow g_SystemStringRow;
-// g_SystemString.pRows, named separately because the typed store comes out 0x28(a0)
-// off the live base pointer, 4 bytes short of retail (232 vs 236).
-extern void* g_SystemStringRowsAlias;
 
 void SystemStringInit(SystemString* pString, s16 vramX, s16 vramY, s16 x, s16 y, s16 maxWidth, s16 maxRows) {
     int i;
@@ -1210,36 +1207,29 @@ void SystemStringUpdateAndDraw(SystemString* pString, u_long* pOt, int context) 
 // Render string entry to a buffer
 int SystemRenderStringEntry(void* pCur, void* pCharBuffer, int maxWidth, int plane) {
     SystemString* pString = &g_SystemString;
-    int glyphBudget;
 
-    g_SystemString.maxWidth = maxWidth;
-    g_SystemString.maxRows = 1;
-    g_SystemString.maxWidth = maxWidth | 1;
-    g_SystemString.spriteWidth = (s16)(maxWidth | 1) * SYSTEM_STRING_VRAM_UNITS_PER_WIDTH;
-    glyphBudget = SYSTEM_STRING_ENTRY_GLYPH_BUDGET;
-    g_SystemString.pCur = pCur;
-    g_SystemString.imageWidth = (maxWidth | 1) + SYSTEM_STRING_IMAGE_PAD_WIDTH;
-    g_SystemString.glyphsPerStep = 1;
-    do {
-        g_SystemString.waitFrames = 0;
-        g_SystemString.endPending = 0;
-        g_SystemString.savedGlyphsPerStep = 0;
-        g_SystemString.pCharBuffer = pCharBuffer;
-        g_SystemString.flags = 0;
-        g_SystemString.curRow = 0;
-        g_SystemString.lineWidth = 0;
-        g_SystemString.glyphBudget = glyphBudget;
-    } while (0);
-    g_SystemStringRowsAlias = &g_SystemStringRow;
-    g_SystemStringRow.rowWidth = 0;
-    g_SystemStringRow.paletteIndex = plane & 1;
+    pString->maxWidth = maxWidth;
+    pString->maxRows = 1;
+    pString->maxWidth |= 1;
+    pString->spriteWidth = pString->maxWidth * SYSTEM_STRING_VRAM_UNITS_PER_WIDTH;
+    pString->imageWidth = pString->maxWidth + SYSTEM_STRING_IMAGE_PAD_WIDTH;
+    pString->pCur = pCur;
+    pString->glyphsPerStep = 1;
+    pString->waitFrames = 0;
+    pString->endPending = 0;
+    pString->savedGlyphsPerStep = 0;
+    pString->pCharBuffer = pCharBuffer;
+    pString->flags = 0;
+    pString->curRow = 0;
+    pString->lineWidth = 0;
+    pString->glyphBudget = SYSTEM_STRING_ENTRY_GLYPH_BUDGET;
+    pString->pRows = &g_SystemStringRow;
+    pString->pRows[0].rowWidth = 0;
+    pString->pRows[0].paletteIndex = plane & 1;
 
-    // The do/while block above and the two hoisted locals are load-bearing:
-    // without them gcc hoists the constant stores above the group (28.31%), and
-    // pString is what puts the group's lui/addiu for $a0 at its head.
     SystemStringTypeText(pString);
 
-    return g_SystemString.pRows->rowWidth * SYSTEM_STRING_VRAM_UNITS_PER_WIDTH;
+    return pString->pRows[0].rowWidth * SYSTEM_STRING_VRAM_UNITS_PER_WIDTH;
 }
 
 

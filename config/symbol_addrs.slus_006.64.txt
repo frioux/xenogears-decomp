@@ -1809,7 +1809,6 @@ g_StrKernelMenuTitle = 0x800182C0;
 g_StrKernelMenuPcHdd = 0x800182E8;
 g_StrKernelMenuCdEmu = 0x800182F0;
 g_StrKernelMenuChoices = 0x800182F8;
-g_SystemStringRowsAlias = 0x8005A000;
 SystemStringTypeText = 0x80033DF0;
 SystemFontDrawGlyph = 0x80034FFC;
 GfxDrawPanoramaStrips = 0x800278F8;
