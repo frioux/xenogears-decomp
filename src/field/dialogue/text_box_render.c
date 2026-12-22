@@ -552,18 +552,6 @@ typedef struct {
 // The text box keeps its string at _pad[0], which is box + 0x18.
 #define TEXT_BOX_STRING(index) ((FieldTextBoxString*)g_FieldTextBoxes[index]._pad)
 
-// Where the window ends up: the projected actor point, or the point the mode's
-// arithmetic produces.
-typedef struct {
-    /* 0x0 */ s32 x;
-    /* 0x4 */ s32 y;
-} FieldTextBoxAnchor;
-
-// The VRAM strip each text box uploads its glyph row to: one (x, y) pair per box.
-typedef struct {
-    /* 0x0 */ u_short vramX;
-    /* 0x2 */ u_short vramY;
-} FieldTextBoxGlyphStrip;
 
 // The portrait index sits in bits 1-3 of ActorData's script flag word at 0x12C,
 // which the header declares only as bitfields (a bitfield read narrows the load).
@@ -572,7 +560,8 @@ typedef struct {
     /* 0x12C */ u_int scriptFlags;
 } ActorScriptFlagWord;
 
-extern FieldTextBoxGlyphStrip D_800ADF54[];
+// The VRAM strip each text box uploads its glyph row to: x, y per box
+extern u_short D_800ADF54[];
 extern s32 D_800ADE90;
 extern s16 g_FieldTextScaleDivisor;
 // FieldDialogs is only ever handed straight back to GetStringEntry here.
@@ -603,20 +592,10 @@ typedef struct {
 extern FieldTextBoxWithString g_FieldTextBoxStrings[] __asm__("g_FieldTextBoxes");
 extern s16 g_FieldTextScaleDivisorView[] __asm__("g_FieldTextScaleDivisor");
 
-// 98.05%, 1804 bytes = retail. Two residuals. (1) Retail's frame is 0x70, ours 0x68: an unused
-// 8-byte reload
-// slot above the spills, the same shape as field/main/misc4 func_8007C694. (2) Retail computes
-// height * 7 + 8 right after width * 2 + 8, before the positionOffsetX subtraction; ours sinks it
-// below.
-// Tried for (2): halfW/halfH locals, a RECT-like local, reusing value/slot, anchor.x - (x + width),
-// '*=' then '+=',
-// height first.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", func_8007F8DC);
-#else
 s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s32 height,
                   s32 curActorIndex, s32 actorIndex, s32 mode, u32 flags, u32 faceFlags) {
-    FieldTextBoxAnchor anchor;
+    s32 anchorX;
+    s32 anchorY;
     u32 dialogFlags;
     u32 upperFlags;
     u32 boxFlags;
@@ -656,17 +635,17 @@ s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s3
 
     switch (mode) {
     case 2:
-        anchor.x = FIELD_TEXT_BOX_CENTER_X;
-        anchor.y = y + 0x20;
+        anchorX = FIELD_TEXT_BOX_CENTER_X;
+        anchorY = y + 0x20;
         break;
     case 3:
-        anchor.x = x + FIELD_TEXT_BOX_BORDER_WIDTH;
-        anchor.x += width * 2;
-        anchor.y = y + FIELD_TEXT_BOX_BORDER_WIDTH;
-        anchor.y += height * 7;
+        anchorX = x + FIELD_TEXT_BOX_BORDER_WIDTH;
+        anchorX += width * 2;
+        anchorY = y + FIELD_TEXT_BOX_BORDER_WIDTH;
+        anchorY += height * 7;
         break;
     default:
-        FieldProjectActorPointToScreen(actorIndex, &anchor.x, &anchor.y, -0x40);
+        FieldProjectActorPointToScreen(actorIndex, &anchorX, &anchorY, -0x40);
         break;
     }
 
@@ -695,8 +674,8 @@ s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s3
     if (g_FieldActors[curActorIndex].pActorData->faceId != 0xFF) {
         inset = (boxFlags & 0x402) == 0 ? FIELD_TEXT_BOX_PORTRAIT_INDENT : 0;
     }
-    SystemStringInit(TEXT_BOX_STRING(textBoxIndex), D_800ADF54[slot].vramX,
-                     D_800ADF54[slot].vramY, x + FIELD_TEXT_BOX_BORDER_WIDTH + inset,
+    SystemStringInit(TEXT_BOX_STRING(textBoxIndex), D_800ADF54[slot * 2],
+                     D_800ADF54[slot * 2 + 1], x + FIELD_TEXT_BOX_BORDER_WIDTH + inset,
                      y + FIELD_TEXT_BOX_BORDER_WIDTH, width, height);
 
     if (boxFlags & 0x400) {
@@ -721,8 +700,8 @@ s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s3
 
     width = width * 2 + FIELD_TEXT_BOX_BORDER_WIDTH;
     height = height * 7 + FIELD_TEXT_BOX_BORDER_WIDTH;
-    g_FieldTextBoxes[textBoxIndex].positionOffsetX = (anchor.x - width - x) << 16;
-    g_FieldTextBoxes[textBoxIndex].positionOffsetY = (anchor.y - height - y) << 16;
+    g_FieldTextBoxes[textBoxIndex].positionOffsetX = (anchorX - width - x) << 16;
+    g_FieldTextBoxes[textBoxIndex].positionOffsetY = (anchorY - height - y) << 16;
 
     if (!(boxFlags & 0x100)) {
         g_FieldTextBoxes[textBoxIndex].positionOffsetDeltaX =
@@ -743,7 +722,6 @@ s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s3
     }
     return 0;
 }
-#endif
 
 
 
