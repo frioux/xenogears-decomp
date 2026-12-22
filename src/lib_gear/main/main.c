@@ -4341,11 +4341,11 @@ typedef struct {
     /* 0x2  */ u8 type;
     /* 0x3  */ u8 index;
     /* 0x4  */ u8 enable; // type 7: the joint index
-    /* 0x5  */ u8 unk5; // type 2: detached, 7: render bit, 8: animation id, 9: source texture
+    /* 0x5  */ u8 operand; // type 2: detached, 7: render bit, 8: animation id, 9: source texture
     /* 0x6  */ u8 flags; // type 2: joint index, 9: texture mode
-    /* 0x7  */ u8 unk7; // type 2: light red, 9: interpolation type
+    /* 0x7  */ u8 redOrInterpolation; // type 2: light red, 9: interpolation type
     union {
-        // type 2: the rest of the light colour that follows unk7
+        // type 2: the rest of the light colour that follows redOrInterpolation
         struct {
             /* 0x8 */ u8 green;
             /* 0x9 */ u8 blue;
@@ -4353,14 +4353,14 @@ typedef struct {
         // type 9: x0 of the texture blend, over green and blue
         /* 0x8 */ u16 x0;
     } payload;
-    /* 0xA  */ u16 unkA; // type 2: light x, 9: y0
-    /* 0xC  */ u16 unkC; // type 2: light y, 9: x1
-    /* 0xE  */ u16 unkE; // type 2: light z, 9: y1
-    /* 0x10 */ u16 unk10; // type 2: light strength, 9: colour1
+    /* 0xA  */ u16 lightXOrY0; // type 2: light x, 9: y0
+    /* 0xC  */ u16 lightYOrX1; // type 2: light y, 9: x1
+    /* 0xE  */ u16 lightZOrY1; // type 2: light z, 9: y1
+    /* 0x10 */ u16 lightStrengthOrColour1; // type 2: light strength, 9: colour1
     /* 0x12 */ u8 effects;
     /* 0x13 */ u8 width;
     /* 0x14 */ u8 height;
-    /* 0x15 */ u8 unk15;
+    /* 0x15 */ u8 pad15;
     /* 0x16 */ s16 angleStep;
     /* 0x18 */ s16 divisor;
     /* 0x1A */ s16 offset;
@@ -4403,19 +4403,19 @@ void LibGearStepAnimationCommands(Model* pModel, s32 pPool, s32 packetIndex) {
                     u32 index = pCmd->index;
                     if (index < 2) {
                         pLightCommand = pCmd;
-                        if (pCmd->unk5 != 0) {
+                        if (pCmd->operand != 0) {
                             g_LibGearLights[index].modelSlot = -1;
                         } else {
                             g_LibGearLights[index].modelSlot = pModel->modelSlot;
                         }
                         g_LibGearLights[pLightCommand->index].jointIndex = pLightCommand->flags;
-                        ((MATRIX*)g_LibGearColorMatrix)->m[0][pLightCommand->index + 1] = pLightCommand->unk7 * 16;
+                        ((MATRIX*)g_LibGearColorMatrix)->m[0][pLightCommand->index + 1] = pLightCommand->redOrInterpolation * 16;
                         ((MATRIX*)g_LibGearColorMatrix)->m[1][pLightCommand->index + 1] = pLightCommand->payload.light.green * 16;
                         ((MATRIX*)g_LibGearColorMatrix)->m[2][pLightCommand->index + 1] = pLightCommand->payload.light.blue * 16;
-                        g_LibGearLights[pLightCommand->index].offsetX = pLightCommand->unkA;
-                        g_LibGearLights[pLightCommand->index].offsetY = pLightCommand->unkC;
-                        g_LibGearLights[pLightCommand->index].offsetZ = pLightCommand->unkE;
-                        g_LibGearLights[pLightCommand->index].inUse = pLightCommand->unk10;
+                        g_LibGearLights[pLightCommand->index].offsetX = pLightCommand->lightXOrY0;
+                        g_LibGearLights[pLightCommand->index].offsetY = pLightCommand->lightYOrX1;
+                        g_LibGearLights[pLightCommand->index].offsetZ = pLightCommand->lightZOrY1;
+                        g_LibGearLights[pLightCommand->index].inUse = pLightCommand->lightStrengthOrColour1;
                     }
                     pModel->pScriptCursor += 0x12;
                 } else {
@@ -4439,7 +4439,7 @@ void LibGearStepAnimationCommands(Model* pModel, s32 pPool, s32 packetIndex) {
                 pModel->pScriptCursor += 4;
                 break;
             case 7:
-                pModel->pSkeleton[pCmd->enable].doRender = pCmd->unk5 & 1;
+                pModel->pSkeleton[pCmd->enable].doRender = pCmd->operand & 1;
                 pModel->pScriptCursor += 6;
                 break;
             case 8: {
@@ -4457,7 +4457,7 @@ void LibGearStepAnimationCommands(Model* pModel, s32 pPool, s32 packetIndex) {
                 pCommand = pCmd;
                 for (i = 0; i < 8; i++) {
                     if ((pModel->modelBitMask >> i) & 1) {
-                        count = pCommand->unk5;
+                        count = pCommand->operand;
                         if (g_LibGearModels[i] != NULL && count > 0) {
                             if (isFrom != 0) {
                                 LibGearSetModelAnimationFrom(pModel, (u16)i, (u16)modelBit, count);
@@ -4475,8 +4475,8 @@ void LibGearStepAnimationCommands(Model* pModel, s32 pPool, s32 packetIndex) {
             case 9:
                 if (pCmd->enable != 0) {
                     if (pCmd->index < pModel->numTextures) {
-                        if (pCmd->unk5 != 0xFF && pCmd->unk5 < pModel->numTextures) {
-                            pTarget = &pModel->pTextures[pCmd->unk5];
+                        if (pCmd->operand != 0xFF && pCmd->operand < pModel->numTextures) {
+                            pTarget = &pModel->pTextures[pCmd->operand];
                         } else {
                             pTarget = NULL;
                         }
@@ -4484,12 +4484,12 @@ void LibGearStepAnimationCommands(Model* pModel, s32 pPool, s32 packetIndex) {
                         if ((pCmd->flags & 0x7F) >= 4) {
                             pColorMatrix = g_LibGearColorMatrix;
                         }
-                        pInterpolate = LibGearGetInterpolationFunc(pCmd->unk7);
+                        pInterpolate = LibGearGetInterpolationFunc(pCmd->redOrInterpolation);
                         x0 = pCmd->payload.x0;
-                        y0 = pCmd->unkA;
-                        x1 = pCmd->unkC;
-                        y1 = pCmd->unkE;
-                        colour1 = pCmd->unk10;
+                        y0 = pCmd->lightXOrY0;
+                        x1 = pCmd->lightYOrX1;
+                        y1 = pCmd->lightZOrY1;
+                        colour1 = pCmd->lightStrengthOrColour1;
                         if (pCmd->flags & 0x80) {
                             if (pModel->textureOffsetX < 0) {
                                 break;
@@ -4867,7 +4867,7 @@ void LibGearSetJointVisibility(Model* pModel, ModelJoint* pJoint, s32 flags) {
 // Appended block of the per-joint task AnimTaskSpawnAt allocates. Its byte offset
 // is the s16 at 0xBE of the task (spriteData.allocatedDataSize).
 typedef struct {
-    /* 0x0  */ u8 unk0[0x4];
+    /* 0x0  */ u8 pad0[0x4];
     /* 0x4  */ WorkListCallback_t pChainCallback; // replaced by LibGearSpriteFollowJointTask
     /* 0x8  */ Model* pModel;
     /* 0xC  */ s16 jointIndex;
@@ -4877,7 +4877,7 @@ typedef struct {
 
 // Per-joint data LibGearCreateJointTask copies into the LibGearJointTask
 typedef struct {
-    /* 0x0  */ u8 unk0[0x5];
+    /* 0x0  */ u8 pad0[0x5];
     /* 0x5  */ u8 jointIndex;
     /* 0x6  */ u16 offsetX;
     /* 0x8  */ u16 offsetY;
@@ -5069,32 +5069,32 @@ void LibGearInitialize(int capacity) {
 // A gear model's resource record: a 0x14 byte header that describes the model,
 // followed by numCloths 0x24 byte material records.
 typedef struct {
-    u16 unk0; // 0x00
+    u16 pad0; // 0x00
     u16 height; // 0x02
     u16 width; // 0x04
     u16 depth; // 0x06
     u16 scale; // 0x08
     u8 command; // 0x0A
-    u8 unkB; // 0x0B
+    u8 padB; // 0x0B
     u16 flags; // 0x0C
     u8 numTrails; // 0x0E
-    u8 unkF; // 0x0F
+    u8 padF; // 0x0F
     u8 numTextures; // 0x10
-    u8 unk11; // 0x11
+    u8 pad11; // 0x11
     u8 numCloths; // 0x12
-    u8 unk13; // 0x13
+    u8 pad13; // 0x13
 } ModelResource; // Size: 0x14
 
 // The animation tables and the sound bank record a gear model is built against
 typedef struct {
-    u32 unk0; // 0x0
+    u32 pad0; // 0x0
     u32* pAnimTables; // pAnimTables[1] is the entry table, pAnimTables[2] the first wad // 0x4
     LibGearTextureAnimation* pSoundBank; // 0x8
 } ModelSource; // Size: 0xC
 
 // The archive entry a gear model is built from
 typedef struct {
-    u32 unk0; // 0x0
+    u32 pad0; // 0x0
     void* pImageData; // 0x4
     ModelFileHeader* pModelFile; // 0x8
     ModelJointEntry* pJointEntries; // 0xC
