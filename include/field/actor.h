@@ -399,7 +399,7 @@ typedef struct {
     /* 0xF4  */ u_short scaleX;
     /* 0xF6  */ u_short scaleY;
     /* 0xF8  */ u_short scaleZ;
-    /* 0xFA  */ short unkFA;
+    /* 0xFA  */ short padFA;
     /* 0xFC  */ u_char red;
     /* 0xFD  */ u_char green;
     /* 0xFE  */ u_char blue;
@@ -421,7 +421,7 @@ typedef struct {
     /* 0x126 */ u_char spriteSource; // Bit 0x80: index into g_FieldSpriteData, else a party index into g_PartyDataBuffers
     /* 0x127 */ u_char spriteId;
     /* 0x128 */ u_short attachedGearJoint; // Model slot << 12 | animation id, 0xFFFF = none
-    /* 0x12A */ u_short unk12A;
+    /* 0x12A */ u_short pad12A;
 
 
     // 0x1C0 => Stack index, bit 0x100 is not used since there's only four elements in the stack
