@@ -79,7 +79,6 @@ s32 GearShopMenuGetGearEquipFlags(u8);
 void GearShopMenuComputeTransitionSteps();
 void GearShopMenuUpdateAndRender();
 
-// TODO: remove once matched
 s32 func_801D2B74(s32, s32, u8*);
 
 u8 GameRandomByteRange(int, u8);
@@ -1518,264 +1517,8 @@ void GearShopMenuBuildGearPartNameGraphics(u8 itemType) {
     g_Menu->pShop->shouldRenderStr4530 = 1;
     HeapFree(pWorkspace);
 }
+
 // https://decomp.me/scratch/5HauM
-// PARKED: 96.75%, 2508 bytes (the ROUND 456 body at the end of this note is better:
-// 97.64%, 2528 bytes - read that first). Retail is 2532 = 633 insns; 110 of 112 instruction
-// segments are exact. The two that differ are ONE root cause: retail emits the per-case
-// `equipFlags` load / `price = value` copy / spill suffix TWICE (once shared by the ARMOR
-// and FRAME cases -- armor ends `j` into the frame block, delay slot `nop` -- and once
-// inline for the ENGINE case) where gcc 2.6.0 merges all three into one copy (-6 insns).
-// Retail's ENGINE copy exists only because its element address lands in $v1
-// (`sll v0,v0,4; addu v1,v0,v1; lhu s3,10(v1); lw v1,0(v1)`) while ARMOR/FRAME use $a0
-// (`addu a0,v0,v1`); we get $v0 at every site, so the three blocks compare equal after
-// reload and gcc keeps one. The remaining 1-insn difference is the `places[]` base:
-// retail `lw t1,120(sp); addiu a1,t1,16`, ours `addiu a1,sp,48`.
-// Fixed here, do not undo: `equipFlags` MUST be declared before `sellPrice` (that is what
-// puts equipFlags at 0x68 and sellPrice at 0x70); the case-block order, the jtbl
-// (5 words + 4-byte pad at 0x801C5068), the prologue and every other reloc are exact.
-// Proved dead ends (each re-diffed; all stay 2508 bytes with ONE merged copy): element
-// pointer locals in all four indexed-vs-pointer combinations across the three cases
-// (gcc folds them back to $v0); every statement order of `value`/`price`/`equipFlags`
-// in the engine case, including equipFlags first and a `do { } while (0)` cluster; an
-// extra s32/u32 temp for the price or for the flags; the pointer assignment moved above
-// sellPrice; gcc 2.7.2-psx (96.4%) and gcc-2.7.2-cdk-psx (83.59%) - the unit's 2.6.0
-// is right; three permuter runs (best candidates were variable-reuse games: pFrame holding
-// &rect, equipFlags read through the u8 itemType; the third ran 1300 iterations and never
-// beat the base score).
-// Round 101 also re-proved, all still 2508 bytes: the embedded-assignment form
-// (`value = (pEngine = &...)->price;`) in the engine case AND in the frame case; the engine
-// case with no pointer local at all (plain double indexing); a do { } while (0) around just
-// the engine case's value/price/equipFlags cluster. The unmerge needs the element address
-// in a register other than $v0 at the ENGINE site, and no source shape moves it.
-// The known-cheating `value = equipFlags; equipFlags = value;` in the engine case does
-// unmerge 4 of those 6 insns (97.37%, 2524 bytes) but swaps what the digit loop renders
-// for engines, so it is not shippable.
-// Round 171 measured the mechanism, which is a register-allocation tie and nothing else.
-// The `addu` that forms the element address (`addu dest, index, tableBase`) appears 18
-// times in the original; retail's dest is $v0 at 16 of them, $a0 at the four ARMOR/FRAME
-// ones (sellPrice AND tail, both) and $v1 at the two ENGINE ones. Rule in retail: a site
-// whose address has one use (WEAPON/ACCESSORY tail, every gearId->gear index product) keeps
-// $v0, a site whose address feeds both `lhu price` and `lw equipFlags` does not. Ours puts
-// dest in $v0 at all 18, so the three two-use sites become RTL-identical after reload and
-// cross_jumping keeps one copy of `lw/move/j/sw` plus the frame's address `addu` (-6 insns,
-// 2508 vs 2532). Nothing else in the function differs: 110 of 112 segments are exact and
-// the only other residual is the `places[]` biv, which retail re-bases onto the spilled
-// pRect (`lw t1,0x78(sp); lw a0,0x78(sp); addiu a1,t1,16`) where ours uses `sp+48`.
-// Pre-reload the three tails are the same RTL statement-by-statement, so the difference is
-// purely which of the two dying operands the sum's destination coalesces with; that is
-// global-alloc state in a 633-insn function, i.e. not addressable from this block's C. Do
-// not re-derive: what would move it is any source change that shifts allocation for the
-// whole function, and three permuter runs over this body found nothing.
-// Round 443 re-measured (96.75%, 2508 bytes, retail 2532 / 633 insns) and closed the last
-// plausible non-allocator story. The round-421/432 lever (a tail shared by two switch arms
-// is SOURCE-level: write it once at a `goto` label between the arms) does NOT apply here,
-// measured: with the armor/frame tail written once after the FRAME arm (`pFrame =
-// (GearFrame*)pArmor; goto equipGearPart;` / `equipGearPart: equipFlags =
-// pFrame->equipFlags; price = value;`) the body is still 2508 bytes, because post-reload
-// the labeled block is register-identical to the ENGINE arm's copy (`lw $2,0($2); move
-// $fp,$19; j; sw $2,0x68(sp)`) and cross_jump merges it into the last copy, as before.
-// Also measured: our merge set is one block LARGER than retail's - the FRAME and ENGINE
-// arms share their value load too (`addu $2,$2,$3; lhu $19,0xA($2)`; both prices sit at
-// 0xA), so the 6 missing insns are 4 (one tail copy: lw/move/j/sw) + 2 (that shared value
-// load). Retail keeps frame's `lhu` inline because its element address lands in $a0 there
-// and in $v1 at the engine site, while ours lands in $v0 at both - the same tie.
-// Spelling the engine arm through the frame view (`pFrame =
-// (GearFrame*)&g_Menu->pDressingRoom->pGearEngines[id];` - legal, both structs have
-// equipFlags at 0 and price at 0xA) is also 2508, and presets are unaffected: -O3 96.75,
-// -G0 96.75 on top of the 2.7.2 (96.4) and cdk (83.59) screens above.
-// ROUND 456: 97.64%, 2528 bytes / 632 insns against retail's 2532 / 633. The ENGINE
-// arm CAN be unmerged from the armor/frame tail - one edit, and it is the double
-// negation from the round-405/427 lever: `pEngine = (GearEngine*)((u8*)g_Menu->
-// pDressingRoom->pGearEngines - -(g_Menu->shopItemIDs[scrollOffset + i] *
-// sizeof(GearEngine)));` makes the element address BASE-FIRST with the base in the
-// addu destination (`addu v1,v1,v0`), where the subscript and `pGearEngines + id`
-// both coalesce into the index (`addu v0,v0,v1`) and cross_jump then keeps ONE copy
-// of all three tails (that is the 2508 body below this one). Two residuals remain,
-// both encoding-level: (a) retail's engine sites are INDEX-first with the base as
-// destination (`addu v1,v0,v1`) and its armor/frame sites want a THIRD register
-// (`addu a0,v0,v1`, at the sellPrice element and at the shared tail) - a destination
-// that coalesces with neither dying operand, which is the round-171 allocator tie
-// this note calls closed, now with the engine arm proved movable; (b) retail's
-// `places[]` base is rebased onto the spilled pRect (`lw t1,0x78(sp); addiu a1,t1,
-// 0x10`) where ours is `addiu a1,sp,48` - one instruction, and exactly the last 4
-// bytes. Measured dead ends this round: pRect for setRECT/LoadImage/DecodeGlyph (the
-// shape retail's `lw a0,0x78(sp)` shows) 88.86% / 2516 / 629, whole-function
-// allocation churn; `goto equipGearPart` after the frame arm plus engine double
-// subscripting 95.77% / 2496 / 624 (merges MORE, not fewer); one
-// GearShopItemRowWork struct (rect + digits + decoded + places) 88.24% / 2524 / 631;
-// the divisor written through pRect (`((s32*)((u8*)pRect + 0x28))[j]`) 96.22% /
-// 2544 / 636, the +0x28 is materialised per use; `pGearEngines + id` 96.75% / 2508,
-// identical to the subscript. Twin: ShopMenuRenderBuyItemRows
-// (src/shop_menu/main/misc.c, loose 0.812) - same digit loop and rect-through-pointer
-// idiom, but three item cases and no shared gear tail, so it does not carry the answer.
-// The stub is convertible (`convertible.py` OK; the unit owns jtbl_801C5068), so a future
-// fix has to be proved with check_bin.sh gear_shop_menu, not diff_func.sh alone.
-// ROUND 469: 98.91%, 2528 bytes / 632 insns against retail's 2532 / 633. Improvement this
-// round: LoadImage now takes the pRect pointer variable at BOTH call sites (retail reloads
-// it: 'lw a0,0x78(sp)' before each jal; with '&rect' cc1 folds an 'addiu a0,sp,0x20'
-// instead), 97.64 -> 98.91 and 109 -> 101 differing lines. NOT setRECT: retail writes the
-// four RECT halves straight to the stack ('sh s1,0x20(sp)'), which is the '&rect' form, and
-// the matched neighbour GearShopMenuRenderSellItemRows (this file, 100.00) is spelled exactly
-// this way - setRECT(&sp20) + LoadImage(pRect). Also measured this round, all dead:
-// pRect for every rect use at once (98.56% but the extra pseudo grows the frame to 0xE0 /
-// 635 insns), one GearShopItemRowWork struct over rect+digitCodes+decodedCodes+places with
-// the member form for setRECT/DecodeGlyph and the pointer form for the digit stores,
-// LoadImage and places (97.50 / 2544 / 636), and two permuter runs (881 iters base 921 best
-// 775 = the LoadImage edit above; 1199 iters base 401 best 357 = a no-op if/else around the
-// 0x80 store, not shippable).
-// THE THREE RESIDUALS LEFT, in order of how much they cost:
-// (a) THE SIX SWITCH ARMS mirror one register. Retail puts the gear-table element address in
-// a THIRD register that coalesces with neither dying operand ('addu a0,v0,v1' at the armor
-// and frame sellPrice sites, 'addu v1,v0,v1' at the engine one - base in the destination,
-// index first) and then keeps the price in v1 and pShop in v0; ours lands the element in the
-// index register ('addu v0,v0,v1') and mirrors the pair ('lhu v0,4(v0)' / 'lw v1,0x450(a2)').
-// Only a global-alloc outcome; the source shape (pointer local used for price then
-// equipFlags) is confirmed by retail's one addu plus two loads at each of the three sites.
-// (b) ONE INSTRUCTION, and it is the same rebasing the matched neighbour shows: retail's
-// places base is 'lw t1,0x78(sp)' + 'addiu a1,t1,0x10', i.e. 'places[j]' reached off the
-// spilled pRect with the 0x10 being the giv's 4*j at j=4 and 0x28 the displacement -
-// GearShopMenuRenderSellItemRows has exactly that ('addiu a1,fp,0x10' / 'lw v0,0x28(a1)')
-// with pRect held in a callee-saved register instead of spilled. Ours folds the base to 'addiu a1,sp,0x30' because
-// pRect is not yet reloaded at that point, which is one instruction cheaper and unfixable
-// from the source ('((s32*)((u8*)pRect + 0x28))[j]' materialises the 0x28 per use, 2544).
-// (c) 'move s4,zero' sits one slot later than retail's inside the preheader init group
-// (scheduler noise, same instruction count).
-// ROUND 482: re-measured the body below at 98.91% / 2528 bytes / 632 insns against retail's
-// 2532 / 633 - it still compiles and is still the best, and (b) is still the only size residual.
-// The proof that (b) is reachable at all: writing BOTH digit-loop uses of the divisor through the
-// pRect-derived cast - '((s32*)((u8*)pRect + 0x28))[j]' in the division AND in 'value -= quotient
-// * ...' - reproduces retail's anchor instruction for instruction ('lw t1,0x78(sp)' / 'addiu
-// a1,t1,0x10' / two 'lw v0,0x28(a1)', CSE'd to one anchor), i.e. the exact 2532 bytes, but it
-// measures 97.50% / 2544 / 636: the one extra live reload takes a callee-saved register away, so
-// the three 'func_8002675C(..., 0x1000)' calls in the inventory block emit 'li t1,0x1000' x3 where
-// retail has ONE 'li s2,0x1000' and three 'sw s2,24(sp)'. A 'u32 polyColor' local holding 0x1000
-// (assigned inside or outside the outer loop, used by one or by all three calls) does not change
-// it - gcc rematerialises a known constant, which is exactly what the matched neighbour does
-// ('ori t2,0x1000' x3) - so (b) and that hoisted constant are the same allocator budget: this body
-// wins it, the pRect-anchored one loses it. Casting only the divisor, or a 's32* pPlaces =
-// (s32*)((u8*)pRect + 0x28)' local, measures 2540 / 635 with TWO anchors ('addiu a2,sp,0x30' folded
-// plus the pRect one) - the same trade, one instruction cheaper.
-// ROUND 550: re-measured this body unchanged - 98.91% / 2528 bytes / 632 insns against retail's
-// 2532 / 633 (object .text 0x87a8 vs expected 0x87ac), so the whole unit is 4 bytes short when
-// converted and cannot link; it stays a stub.
-// The missing instruction is NOT a source shape. Retail forms the division giv base off the spilled
-// &rect ('lw t1,0x78(sp)' + 'addiu a1,t1,0x10'), ours folds the SAME address straight from sp
-// ('addiu a1,sp,0x30'), and both then 'lw v0,0x28(a1)' = sp+0x58 = places[4] (places at sp+0x48,
-// &rect at sp+0x20, so pRect+0x10 == sp+0x30). Two equivalent bases for one address, and retail even
-// reloads 0x78(sp) twice in that preheader instead of reusing the a0 it loads right there, so no
-// spelling of 'places[j]' can prefer one base over the other: it is the same size-vs-allocation
-// trade lever.py records as j-a-constant-address-pseudo-cannot-be-made-to-spill, and the pRect-cast
-// spelling that does buy the 2532 bytes pays 12 for it (97.50, above).
-// ROUND 591: re-measured the body below unchanged - 98.91% / 2528 bytes / 632 insns
-// against retail's 2532 / 633 (object .text 0x87a8 vs expected 0x87ac), so conversion is
-// still 4 bytes short and cannot link; it stays a stub. Checked the one thing the earlier
-// rounds had no measurement for: the MATCHED neighbour GearShopMenuRenderSellItemRows (this
-// file) is the same original shape (pRect + places[] + the same digit loop) and it also
-// folds the divisor base straight from sp ('addu $5,$sp,0x30'), so being a 100.00 twin of
-// the loop does not carry retail's 'lw t1,0x78(sp); addiu a1,t1,0x10' anchor. Its one other
-// difference from this park, 'pRect = &sp20' assigned INSIDE the row loop, leaves pRect a
-// rematerialised 'addu sp,0x20' there because that body has no pressure; this one spills it,
-// so it is not portable. levers.md already carries the counter-example
-// (j-a-second-source-pseudo-of-a-parameter-buys, round 550) naming this function: a stack
-// address the allocator is free to fold needs the pRect-anchored cast, which trades the
-// size for the 0x1000 hoist. No new measurement from this lane.
-// ROUND 592: re-measured this body unchanged - 98.91% / 2528 / 632 against retail's 2532 / 633, so
-// the digit-loop anchor is still the whole size residual. Two new measurements, and they close it:
-// (i) WHY THE TWIN DOES NOT TRANSFER: the matched neighbour GearShopMenuRenderSellItemRows keeps
-// &sp20 in a callee-saved register ('addiu $fp,$sp,0x20' at entry, then 'addiu $a1,$fp,0x10'), so a
-// pRect-derived giv base is free there; here pRect is spilled, so the same base must be loaded.
-// (ii) THE CAST BODY'S LOSS IS NOT REGISTER PRESSURE: the pRect-cast divisor is instruction-exact at
-// the anchor and loses only the constant, 'ori t1,0x1000' x3 where retail has one 'ori s2,0x1000' and
-// three 'sw s2,0x18(sp)' (97.50 / 2544 / 636). $s2 is DEAD from the second setRECT onward in that body
-// ('$18' holds only 0x28), and hoisting a 'u32 polyColor = 0x1000' local outside the outer loop still
-// rematerialises ('li t1,0x1000' x3) - so it is gcse refusing the merge, not an allocator shortage.
-// The two bodies are two independent allocator outcomes (-2 insns anchor vs +2 insns constant) and no
-// spelling of the loop reaches 633, so this stays a stub. Do not re-derive; the remaining (a) tie is
-// the five 'addu a0,v0,v1' sites, unchanged and equally unreachable from this loop's C.
-// ROUND 593: THE SIZE RESIDUAL IS CLOSED. The brief's idea works, but not by passing the colour to a
-// call (no call at those sites takes it): give the 0x1000 a DEFINITION inside the block it is used in -
-// 'u32 polyColor;' with the other locals, 'polyColor = 0x1000;' as the first statement of the
-// 'if (curItemQuantities[...])' block (the matched twin GearShopMenuRenderSellItemRows spells the same
-// local the same way, only assigning it before its 'if'), used by all three func_8002675C calls -
-// TOGETHER WITH the pRect-cast divisor. That body measures
-// 99.41% / 2532 bytes / 633 insns = retail's exact size (object .text 34732 = expected), against the
-// plain body's 98.91 / 2528 / 632 and the cast body's 97.50 / 2544 / 636. Why: the cast body's ONLY
-// count loss was the three 'ori t1,0x1000' (indices 487/522/557) where retail has one
-// 'ori s2,0x1000' (484) and three 'sw s2,0x18(sp)' (488/525/561); a block-local definition makes gcc
-// keep that one pseudo live across the three calls (s2), so the anchor and the shared constant now
-// coexist. Dropping the 'U' suffix changes nothing (2544 / 97.50 in the cast body), and it is NOT a
-// register shortage: the cast body's inventory block has an identical register census to retail and a
-// spare callee-saved register (fp dead there).
-// WHAT IS LEFT is allocation only, and it is small. check_bin.sh gear_shop_menu now reports the
-// overlay at its EXACT retail size (83968 bytes) with 36 differing bytes, ALL inside this function
-// (0xDBE4..0xDEF6) - every other byte of the overlay links identical, so the rodata/jtbl layout of
-// the converted unit is right. The residual is (a) the five 'addu a0,v0,v1' element-address sites
-// (ours 'addu v0,v0,v1' + the mirrored pair 'lw v1,0x450(a2)' / 'lhu v0,4(v0)'), and (b) at 0xDBE4
-// 'move s4,zero' one slot later than retail's inside the preheader init group. Re-measure with
-// 'tools/scripts/check_bin.sh gear_shop_menu', not diff_func.sh: objdiff reads 99.41 because the
-// switch operand names '.rodata' where retail names 'jtbl_801C5068' (same address).
-// ROUND 594: 99.76% / 2532 bytes / 633 insns (retail's exact size), 88 differing instruction rows.
-// TWO source edits this round:
-// (i) THE PREHEADER 'move s4,zero' SLOT IS CLOSED by moving the loop counter's initialiser to its
-// own statement BETWEEN the HeapAlloc and 'pRect = &rect;' - 'i = 0;' there, then 'for (; i < 8; i++)'.
-// The in-clause form emits it one slot late ('move s7,v0' / 'addiu t1,sp,0x20' / 'move s4,zero'),
-// the between-statements form gives retail's 'move s7,v0' / 'move s4,zero' / 'addiu t1,sp,0x20'.
-// That edit alone took 99.45 -> 99.76. (It is NOT the preheader being source-ordered in general: the
-// 'places[]'/'sp28' init group below it is sched2's.)
-// (ii) The ARMOR sellPrice site gets the element-pointer local ('pArmor = &...pGearArmor[armorId];
-// sellPrice = pArmor->price >> 1;', reusing the local the arm already has for the shop item): that
-// site's five-row residual collapses to TWO rows, 99.41 -> 99.45. See below for why it stops there.
-// WHAT IS LEFT is 5 'addu a0,v0,v1' element-address destinations plus ONE operand order, all
-// allocator. RETAIL'S DESTINATION IS A FRESH REGISTER 'a0' ('addu a0,v0,v1' / 'lhu v1,4(a0)' /
-// 'lw a0,0x4648(v0)' - a0 is reused 2 instructions later), i.e. the sum coalesces with NEITHER
-// operand. The pointer-local lever (b-element-pointer-local-lever) flips the destination from the
-// index pseudo (our 'addu v0,v0,v1') to the base pseudo (our 'addu v1,v0,v1'), not to a fresh one, so
-// it cannot reach a0 in this body - that is the whole residual, 5 sites x 2 rows + the accessory
-// value site's order ('addu v1,v0,v1' retail against our 'addu v1,v1,v0').
-// Measured DEAD this round, each byte-identical at 2532 / 633 unless noted: a dedicated local
-// ('GearFrame* pEquippedFrame') for the frame sellPrice site (byte-identical - the local POPULATION is
-// not the knob, only its reuse pattern); naming the equipped id in a 'u8' local before the pointer
-// (byte-identical); the double-negated accessory address ('(GearAccessory*)((u8*)pGearAccessories -
-// -(id * sizeof(GearAccessory)))', the c-a-double-negated-offset form: 99.38 / 100 rows);
-// 'i = 0;' BEFORE 'pWorkspace = HeapAlloc(...)' (99.45, the slot comes back).
-// A 4-minute permuter run from the 99.45 body: PERMUTER_BETTER base=195 best=180, and the candidate is
-// WRONG CODE - it drops pEquippedFrame and reuses the 'GearAccessory *pAccessory' local for the
-// GearFrame address, so 'pAccessory->price' reads offset 4 where retail reads 0xA (the score ignores
-// the immediate). Rejected. A second, 3-minute run from the 99.76 body: PERMUTER_NONE base=135
-// best=135 (1025 iters).
-// ROUND 598 re-measure (park lane): 99.76% / 2532 bytes = retail's exact size, 15 diff hunks of which
-// 6 carry registers (the other 9 are branch labels and the jtbl operand). PRESET CONFIRMED, do not
-// re-screen: try_flags.sh gives gcc-2.7.2-cdk 93.32 and gcc-2.7.2 97.38 against the unit's gcc-2.6.0
-// 99.76, so this is a 2.6.0 body and XenoLibrary is right for the file.
-// THE RESIDUAL IS ONE REGISTER PER POINTER LOCAL, not six independent ties. Retail's destination is
-// consistent per arm (pArmor -> a0 at BOTH armor sites, pFrame -> a0 at BOTH frame sites, pEngine -> v1
-// at BOTH engine sites) and so is ours (pArmor -> v1 both, pFrame -> v0 both); at the armor/frame sites
-// retail's a0 is the register the just-died gearId (sellPrice site) or pDressingRoom (value site) pseudo
-// held, i.e. local-alloc reused a THIRD dying register where ours reuses the base operand. The operand
-// order is already retail's at 5 of the 6.
-// MEASURED THIS ROUND: the ENGINE value site is the one mirrored order (retail index-first
-// addu v1,v0,v1, ours base-first addu v1,v1,v0) and its double-negation spelling is load-bearing for the
-// byte count - 'pEngine = &g_Menu->pDressingRoom->pGearEngines[itemId]' is 98.51% / 2520 bytes, 12 bytes
-// SHORT (it changes 3 more instructions, not just the operand), so the subscript form that gives the
-// neighbouring arms index-first cannot be used here.
-// SO: re-spelling an address expression trades the operand order against instruction count; only a
-// hand-out change can close the four armor/frame sites, and every spelling that changes the local
-// population measured byte-identical (see the round-594 dead list). Two permuter runs (4 min and 3 min)
-// found nothing, so treat this as a closed park unless a probe shows how to keep a site's sum from
-// coalescing with its base operand.
-// ROUND 599 (park lane): re-measured unchanged - 99.76% / 2532 bytes / 633 insns = retail's exact size,
-// 88 differing rows, so nothing here moved and the park stands. The permuter's third run from this body
-// is PERMUTER_NONE base=135 best=135 (970 iters). TWO new spellings measured dead, and they are one
-// finding: the value-site pointer local's IDENTITY across the two sites of an arm is load-bearing.
-// Inlining the armor/frame value+equipFlags reads as double subscripts (no local) and giving the value
-// site its own block-scoped local ('GearArmor* pItem' per arm, the lever
-// a-local-shared-by-two-blocks-is-one-global-allocno fix) both measure 99.72 / 2532 / 96 rows - i.e.
-// the shared pArmor/pFrame local is worth 8 rows (0.04), and the split does NOT reach retail's fresh
-// 'addu a0'. Residual unchanged: 5 'addu a0,v0,v1' destinations (ours coalesced with an operand) plus
-// the engine value site's operand order.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/gear_shop_menu/nonmatchings/main/render", func_801D2B74);
-#else
 s32 func_801D2B74(s32 scrollOffset, s32 funds, u8* pItemAffordable) {
     RECT rect;
     u8 sp28[0xE];
@@ -1828,7 +1571,8 @@ s32 func_801D2B74(s32 scrollOffset, s32 funds, u8* pItemAffordable) {
                     equipFlags = pArmor->equipFlags;
                     break;
                 case ITEM_TYPE_GEAR_FRAME:
-                    sellPrice = g_Menu->pDressingRoom->pGearFrames[g_GameState.gears[g_gearShopCurrentGearId].frameId].price >> 1;
+                    pFrame = &g_Menu->pDressingRoom->pGearFrames[g_GameState.gears[g_gearShopCurrentGearId].frameId];
+                    sellPrice = pFrame->price >> 1;
                     g_Menu->pShop->strItemNames[i].width = SystemRenderStringEntry(GetStringEntry(g_Menu->pShop->pGearFrameNames, g_Menu->shopItemIDs[scrollOffset + i]), pWorkspace, 0x24, 0);
                     pFrame = &g_Menu->pDressingRoom->pGearFrames[g_Menu->shopItemIDs[scrollOffset + i]];
                     value = pFrame->price;
@@ -1836,9 +1580,10 @@ s32 func_801D2B74(s32 scrollOffset, s32 funds, u8* pItemAffordable) {
                     equipFlags = pFrame->equipFlags;
                     break;
                 case ITEM_TYPE_GEAR_ENGINE:
-                    sellPrice = g_Menu->pDressingRoom->pGearEngines[g_GameState.gears[g_gearShopCurrentGearId].engineId].price >> 1;
+                    pEngine = &g_Menu->pDressingRoom->pGearEngines[g_GameState.gears[g_gearShopCurrentGearId].engineId];
+                    sellPrice = pEngine->price >> 1;
                     g_Menu->pShop->strItemNames[i].width = SystemRenderStringEntry(GetStringEntry(g_Menu->pShop->pGearEngineNames, g_Menu->shopItemIDs[scrollOffset + i]), pWorkspace, 0x24, 0);
-                    pEngine = (GearEngine*)((u8*)g_Menu->pDressingRoom->pGearEngines - -(g_Menu->shopItemIDs[scrollOffset + i] * sizeof(GearEngine)));
+                    pEngine = &g_Menu->pDressingRoom->pGearEngines[g_Menu->shopItemIDs[scrollOffset + i]];
                     value = pEngine->price;
                     price = value;
                     equipFlags = pEngine->equipFlags;
@@ -1907,7 +1652,6 @@ s32 func_801D2B74(s32 scrollOffset, s32 funds, u8* pItemAffordable) {
     HeapFree(pWorkspace);
     return sellPrice;
 }
-#endif
 
 
 void GearShopMenuComputeEquipStatDelta(s32* pDelta, s8* pIsImprovement, u8 itemId, u8 itemType, u8 characterId) {
