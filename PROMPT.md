@@ -139,6 +139,10 @@ One worker = one clone = **one `.c` file**. A round is one long rolling launch.
   jump tables in units that do not own them, 12-round cooldown, three strikes per class).
   If you believe it picked wrongly, fix `next_round.py` and say so in the tracker row;
   do not hand-edit one round's list.
+- The `probe` class is matched functions that only match with a probe
+  (`reports/probes.tsv`; `tools/scripts/probes.py` rewrites it, so run it and commit the file
+  after a merge). The job is to find the natural source that gives the compiler the same
+  thing, or leave it listed. A new match that needs a probe is parked, not committed.
 - **Generate the plan once and create the clones from that same output.** `next_round.py`
   marks its picks ineligible as it emits them, so a `--dry-run` plan followed by a recorded
   run names different tags; `clone.sh new` on the dry-run's tags leaves queue entries
