@@ -269,62 +269,11 @@ extern u16 g_MenuCellPrimXs[];
 extern u16 g_MenuCellPrimYs[];
 extern s32 g_MenuCardSlotOrder[];
 
-// Best attempt: 95.78% (2092 bytes / 523 insns against retail's 2084 / 521). This note
-// supersedes the 95.74 one: its "one j and its delay slot" is wrong, see THE +8 below.
-// REACHED IN ROUND 467 (95.74 -> 95.78, 118 -> 112 differing lines, same 2092 bytes): the
-// Vsync countdown is its OWN local (`frames`), not `i`. Retail's `li s0,0x3B` /
-// `addiu s0,s0,-1` / `bnez s0` runs in $s0 while `i` (the record index) is $s1; reusing `i`
-// put the countdown in $s1 and made three rows differ.
-// THE +8 BYTES: the instruction COUNT is level - retail's six-instruction
-// break2/break1/shared-tail block exists on both sides (this body splits it into the break2
-// pair and the break1+tail quad, a block-order difference that only relabels branch
-// targets). The +2 instructions are two `nop`s in the FIRST of the eight cursor-prim store
-// groups: retail's group is lw a1 / lw v0 / lbu a0 / lw v0 / sll / addu (6), this body's is
-// lw a1 / nop / lbu v0 / lw a0 / sll / addu / lw v0 / nop (8). That group is the one the
-// shared HImode -6 constant disturbs: the body materialises `ori a2,zero,0xfffa` in the
-// `beqz` delay slot that retail fills with the return copy `addu v0,s4,zero`, then loads
-// menuUnk2 late and needs both nops. So residual (b) and the size are ONE cause.
-// REMAINING: (a) g_Menu lands in $a3 for the eight store groups where retail has $a2 (which
-// is why the -6 constant gets $a2 at all); (b) that -6 CSE; (c) the entry
-// `move s4,zero` / `move s6,s4` swap, plus `move s6,s4` in the joined block's delay slot
-// where retail has `andi v0,s3,0xff` (round-454 lever: the join copy in the entry slot is
-// not source-reachable - the entry spelling folds to 0 and deletes the store block, 94.27%;
-// reading `waited` directly there is 95.40% at retail's exact 2084 bytes); (d) the two
-// path-prefix rows are RELOCATION-ONLY: retail names D_801C50AC / D_801C50B4, we reach
-// g_MenuCardPathPrefix0/1 + 4, same linked bytes.
-// Preset screens on the old body: gcc-2.7.2 96.70, 2.7.2-cdk 89.02, unit preset 2.6.0
-// 95.74 (no 100 anywhere, so no switch).
-// Learned earlier, still true: the two 0xFF byte pairs (previousCardSlotCounts[1]/[0]
-// and previousCardStatus[1]/[0]) each come from ONE `MenuUnk2* pMenu = g_Menu->menuUnk2;`
-// load - two `g_Menu->menuUnk2->...` assignments cost 9 instructions because a `sb`
-// kills the reload of the g_Menu pointer; the saved card status must be a local ARRAY
-// (u8 savedCardStatus[2]) or gcc keeps it in registers instead of retail's sp+0x50/0x51
-// bytes; the 8 cursor prim stores need 8 full expressions with the index-first
-// `(ctx * sizeof(POLY_FT4) + (mem_addr)pCursors)` address (a pPrim local or a
-// base-first subscript loses 1.8%). Tried and rejected: `continue` vs `if (enumerated
-// == 0) break` (same beqz), `status = 0` initialised (costs retail's missing `move
-// s3,zero`; retail reads `status` uninitialised on the card-wait path, a latent bug in
-// the original), and no permuter run - the residual is a register hand-out plus one CSE
-// constant, which it cannot move.
-// best 99.70% at retail's EXACT 2084 bytes / 521 insns (up from 95.78). Residual is TWO things only: (1) retail's `addu s6,s4,zero` copy sits in the ENTRY block (right after move s4,zero, before the first bnez) and ours lands in the 0x45A8 bnez delay slot, which pushes retail's `andi v0,s3,0xff` out of that slot (offsets ripple ~4 bytes); (2) the typed-reloc spellings retail names D_801C50AC / D_801C50B4 and we reach g_MenuCardPathPrefix0/1 + 4 (identical linked bytes, SECOND EXCEPTION class).
-//    MEASURED DEAD on (1): `waited = 0; rebuildWindow = waited;` or `rebuildWindow = 0;` at the top DOES move the copy into the entry block but lets cprop prove rebuildWindow==0, so the whole `if (rebuildWindow != 0) pManager->characterWindowBuilt = 1` block is folded away: 514 insns / 2056 bytes, 94.31%. Retail keeps that block ALIVE with s6 set once from the (zero) s4, so its source related the two locals in a way gcc 2.6.0 cannot constant-fold; not found. The late placement is the closest reachable body (it also differs semantically: ours can pass 1).
-//    TWO FIXES THAT WERE WORTH 2 POINTS EACH, keep them: (a) `(s16)g_MenuCellPrimYs[...] - 6` - WITHOUT the cast gcc hoists -6 into a register (li a2,0xfffa) in the shouldUpdatePosition branch's delay slot, which steals a2 so g_Menu moves to a3 and every one of the eight cursor stores reloads through the wrong base (112 -> 50 differing lines at identical size); with it retail's per-site addiu v0,v0,-6 and a2 as the g_Menu base come back. (b) the card-sample loop must be the POSITIVE conjunction `if (cardStatus[card] != 0 && saved0 == cardStatus[0] && saved1 == cardStatus[1]) { load...; if (cardEnumerated[card] != 0) continue; status = card + 1; } else { status = 2; } card = MENU_CARD_COUNT; waited = 0; break;` - the negative form and the two-separate-breaks form both make gcc invert the third test and add a `j` (98.80 and 97.15).
-// Re-measured round 493 (XenoMenu260): best 99.70% / 2084 bytes / 521 insns = retail's EXACT size.
-// Residual is still exactly two things. (1) Retail's `addu s4,zero,zero` sits in the 0x43F8
-// `lw v0,0x32C(v0)` delay slot (before the lhu) with `addu s6,s4,zero` in the 0x4408 bnez slot; this
-// body has `nop` there, `addu s4,zero,zero` in that bnez slot, and `addu s6,s4,zero` in the 0x45A8
-// slot where retail has `andi v0,s3,0xff` - the same five instructions in another order, sched2/reorg's
-// pick, not the C: both bodies' join copy is in the same basic block (lever
-// a-copy-of-a-local-in-an-entry-delay-slot-is-a-join-copy already established that the entry-position
-// copy IS the join copy, so the source placement of `rebuildWindow = waited;` is right).
-// (2) relocation only: D_801C50AC / D_801C50B4 vs g_MenuCardPathPrefix0/1 + 4 (SECOND EXCEPTION).
-// Measured dead this round: `waited = 0; rebuildWindow = waited;` as the first two statements, and the
-// chained `rebuildWindow = waited = 0;` - both 98.22% / 2048 bytes / 512 insns, retail's entry slot
-// reproduced but as `move s6,zero`, so cprop folds the `if (rebuildWindow != 0)` block away (7 insns).
-// `waited = 0` written as a statement immediately before the first `if` (retail's position) instead of
-// as the declaration initialiser is BYTE-IDENTICAL to the body below (the sink pass moves it anyway).
-// permute.sh cannot score this body: the base fails to compile in the permuter (8x 'conversion to
-// non-scalar type requested', 'Unable to compile base.c'), so it has no permuter number.
+// PARKED 99.70%, 2084 bytes = retail's size. Residual: retail has 'move s6,s4' (rebuildWindow
+// = waited, still unfolded) in the first branch's delay slot; here the copy stays below the
+// first if block. Writing the copy before that if folds rebuildWindow to zero (98.22%), also
+// with s32 types or do-while(0) barriers. The permuter cannot compile this body (POLY_FT4
+// cast). The two lh offset lines are relocation names only.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801C93A8);
 #else
