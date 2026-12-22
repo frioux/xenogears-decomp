@@ -591,75 +591,16 @@ extern void WorldMapStartSlot(s32, s32);
 
 #define WORLD_MAP_SCROLL_SNAP_STEP 64
 
-// best: 99.66% (objdiff), 1668 bytes / 417 insns = retail's exact size (nm -S on both
-// objects: 0x684). Both switches, both ramp blocks, both walk tails and every position
-// store are retail's; the ONE residual is a single opcode in each of the two later ramp
-// blocks, the view-yaw shift: retail `sra v0,v0,0xc`, ours `srl v0,v0,0xc`. The value is
-// masked to 24 bits, so the two are bit-identical; the two `lw %lo(jtbl)` operands differ
-// as usual (this unit owns its tables, so diff_func prints MATCH and only objdiff stays
-// under 100).
-// Why retail's sra is not reachable from here: the sum's in-place tie and the yaw's
-// arithmetic shift come from two different spellings. Storing the masked sum straight
-// into the field (`pPlayer->unk58 = (...) & 0xFFFFFF;`) ties the whole chain in place
-// (`sll v1,v1,0xc / lw v0,88(s0) / sra v1,v1,0x3 / addu v0,v0,v1 / and v0,v0,a0` - retail),
-// but the yaw read back through that store carries the mask's range note, so combine
-// folds `(and x 0xffffff) >> 12` into a LOGICAL shift. Naming the masked value in a local
-// keeps retail's sra and instead hands the sum's `sll` a fresh v0 (the older 99.76 tie).
-// Measured this round, 1668 bytes unless noted: field-direct store with no yaw local at
-// all (`g_...[0] = pPlayer->unk58 >> 12;` then `nYaw = pPlayer->unk58 >> 12;`) does give
-// retail's exact `sra v0,v0,0xc / sh v0` but reloads the second read as `lb` (1676,
-// 99.47); `pPlayer->unk58 = nYaw = (...) & 0xFFFFFF;` -> sra in place with the sum's sll
-// fresh (99.76); `nYaw = pPlayer->unk58 >> 12;` -> sra but in a fresh v1 and the xor's
-// operands flipped (99.83); permuter 3 + 1 min from the field-direct body ->
-// PERMUTER_NONE base=400 best=400 (it only proposed renaming nYaw to nRotY).
-// The `do { } while (0);` below is load-bearing: without it sched2 hoists the yaw shift
-// above `sw v0,88(s0)` and it takes a second register; with it the shift stays after the
-// store, in place.
-// The unit split that used to block this body is DONE (this file is misc12_b, its own
-// [0x1064, .rodata] range), so check_bin no longer reports the +4 pad.
-
-// Facts a later agent should not re-derive:
-// - The two walk tails were 2 insns short (1656, 96.66%) because cc1 hoists the final
-//   `pPlayer->z = g_WorldMapScrollTargetZ` statement to the top of the arm (its load fills
-//   the `lw v1,16(sp)` slot) while retail keeps `lui/lw/nop/sw` at the end. An empty
-//   `do { } while (0);` between the `pPlayer->x = ...` store and that z store pins it in
-//   both walk arms -> retail's exact 1668 bytes. (Being precise about which of the two is
-//   barriered matters: a barrier after the scrollZ store instead batches the loads and
-//   measures 95.98%.)
-// - The two ramp arms' subtraction wants TWO statements, not one:
-//   `nDelta = g_WorldMapViewRotationYAngle[0]; nDelta = pPlayer->unk50 - nDelta;` -> 99.76
-//   (found by a 3-minute permuter run, base 140 -> 110). The one-line form is 99.62.
-// - Rejected this round: `nDelta = (nDelta << 12) >> 3; nYaw = (pPlayer->unk58 + nDelta) &
-//   0xFFFFFF;` to get retail's in-place `sll v1,v1,0xc` — costs an instruction (1672, 97.90).
-// - `__builtin_abs` on the STRUCT FIELD (not on a local, not the in-place `if (x<0) x=-x`)
-//   is what reproduces retail's `bgez / move / negu` in both ramp blocks, one abs local per
-//   block (a shared local mirrors the two blocks' registers).
-// - `extern s32 g_WorldMapScrollX[];` + `g_WorldMapScrollX[0] += ...` is retail's
-//   base-register form at all three walk sites; a scalar extern gives the `lui at` macro.
-//   Z (and the target Y/Z) really are scalars in retail's code.
-// - Both switches must list EVERY case or gcc emits a decision tree: `command - 9` cases
-//   0..8 (2-5 empty) and `state` cases 0..0x10 (3-0xF empty), with `s16 nCommand;
-//   nCommand = pPlayer->command - 9;` giving retail's lhu + sll/sra pair. States 0 and 1
-//   share ONE copy of the ramp via the `ramp:` label + `goto ramp;` (gcc 2.7.2 has no
-//   cross-jumping). The position walk covers states 0,1,2,0x10; state 3 has its own y-only
-//   walk. The view yaw is s16 at 0x48 (rcos/rsin read it with lh) and must be indexed
-//   ([0]) through the u16 array extern at the top of the file — the bare name truncates.
-// - The WorldMapScrollDelta typedef, the s16 alias for g_WorldMapViewRotationY and the
-//   externs above this stub exist so the parked body below still compiles.
-// ROUND 542 (this round) moved the tie: the field-direct store below replaced
-// `nYaw = (...) & 0xFFFFFF; pPlayer->unk58 = nYaw;`, which is what made the two later ramp
-// blocks' `sll/addu/and` chain tie in place; the residual is now the yaw shift's opcode
-// alone (see above). Older measurements kept for the record: the in-place form
-// `nDelta = (nDelta << 12) >> 3; pPlayer->unk58 = (pPlayer->unk58 + nDelta) & 0xFFFFFF;`
-// -> 1672 / 97.81 (nDelta lands in a1, +1 insn); the swapped sum
-// `(((nDelta << 12) >> 3) + pPlayer->unk58)` -> 1672 / 99.21; the pre-cdr body scored
-// 99.76 with five instructions per ramp block (sll v0 fresh, load in v1).
-// The +4 rodata pad that used to block this body is gone: config/world_map.yaml now has
-// the [0x1064, .rodata, main/misc12_b] range this file was split into (misc12.c.o's rodata
-// tiles to 0x15C, so this range starts at parity 4 and its five tables land at retail's
-// 0x1064/0x1094/0x10C4/0x10F4/0x111C with no pad).
-// PARKED 99.66%: 1668 bytes = retail's 0x684, 417 insns. Residual: one opcode per later
-// ramp block - `srl` where retail has `sra` on the view yaw (bit-identical value).
+// Camera follow for the map view: the command picks a yaw ramp state (10, 11, 15-17) and the
+// switches ramp the view yaw toward unk50, then walk the slot toward the scroll target.
+// PARKED at 96.71% (objdiff), 1656 bytes vs retail 1668, XenoWorldMap. Best plausible body.
+// Residual: (1) the two walk arms load g_WorldMapScrollTargetZ early, retail 'sw x / lui / lw / nop
+// / sw z'; (2) both state-2 and state-0x10 yaw ramps fold differently and retail shifts with sra
+// where this emits srl. Lead (probes, not used): an empty do{}while(0) between the x and z stores
+// in both walk arms and one before each 'nYaw = pPlayer->unk58' gives 99.66% / 1668 bytes, leaving
+// only the srl; a one-statement do-while macro around the unk58 ramp turns the srl into sra (at a
+// different size). So retail's source has a block or loop boundary there, e.g. a multi-statement
+// macro not yet found. A VECTOR view of the scroll target does not supply (1).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12_b", func_800914D0);
 #else
@@ -772,8 +713,6 @@ s32 func_800914D0(s32 idx) {
             }
         }
         pPlayer->unk58 = (pPlayer->unk58 + ((nDelta << 12) >> 3)) & 0xFFFFFF;
-        do {
-        } while (0);
         nYaw = pPlayer->unk58;
         g_WorldMapViewRotationYAngle[0] = nYaw >> 12;
         if (((nYaw >> 12) == pPlayer->unk50) & (pPlayer->unk60 == 0)) {
@@ -815,8 +754,6 @@ s32 func_800914D0(s32 idx) {
             }
         }
         pPlayer->unk58 = (pPlayer->unk58 + ((nDelta << 12) >> 5)) & 0xFFFFFF;
-        do {
-        } while (0);
         nYaw = pPlayer->unk58;
         g_WorldMapViewRotationYAngle[0] = nYaw >> 12;
         if (((nYaw >> 12) == pPlayer->unk50) & (pPlayer->unk60 == 0)) {
@@ -843,8 +780,6 @@ s32 func_800914D0(s32 idx) {
                 g_WorldMapScrollX[0] += delta.x;
                 g_WorldMapScrollZ += delta.z;
                 pPlayer->x = (s32)g_WorldMapScrollTargetX[0];
-                do {
-                } while (0);
                 pPlayer->z = g_WorldMapScrollTargetZ;
             } else {
                 pPlayer->unk60 = 1;
@@ -867,8 +802,6 @@ s32 func_800914D0(s32 idx) {
             g_WorldMapScrollX[0] += delta.x;
             g_WorldMapScrollZ += delta.z;
             pPlayer->x = (s32)g_WorldMapScrollTargetX[0];
-            do {
-            } while (0);
             pPlayer->z = g_WorldMapScrollTargetZ;
         }
         break;
