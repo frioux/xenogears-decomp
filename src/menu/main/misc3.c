@@ -207,6 +207,10 @@ extern s32 g_MenuCellPrimYs[];
 // Lead: 'rebuildWindow = 1' after g_MenuCardEventsOpen = 1 is 2 lines off (it fills a nop that
 // retail leaves), so retail's source may have lost that assignment. In matched code cc1 2.6.3 keeps
 // 'sB = sA' with sA zero only below a label (a loop top or a join); retail has none left here.
+// A leftover user label is not it: jump1 turns an unused 'again:' (or one whose goto is unreachable
+// or folded) into a note before cse, and a one-case switch goes the same way. A real
+// 'goto again' retry on the failure exits keeps 'move s6,s4' but also its branch, and puts
+// waited = 0 in the prologue, where retail has it between the pCardData and cardStatus loads.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", MenuReadCardSaves);
 #else
