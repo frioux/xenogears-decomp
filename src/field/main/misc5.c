@@ -957,7 +957,7 @@ void FieldPlayStreamedSequence(void) {
         if (g_FieldStream.id != FIELD_STREAM_ID_NONE || (g_FieldStreamFlags & 0x40)) {
             nMode = 3;
         }
-        func_801D37CC(g_FieldStream.fileIndex + 2, g_FieldStream.unkA, g_FieldStream.frameBase, g_FieldStream.totalFrames, 1, nMode,
+        func_801D37CC(g_FieldStream.fileIndex + 2, g_FieldStream.startSector, g_FieldStream.frameBase, g_FieldStream.totalFrames, 1, nMode,
             g_FieldStream.loopPlayback, g_FieldStream.imageX1, g_FieldStream.imageY1, g_FieldStream.imageX2, g_FieldStream.imageY2, SCREEN_HEIGHT, FieldSelectStreamRenderContext);
         ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
     }
@@ -1254,14 +1254,14 @@ extern void FieldLoadTIMWithClut(u_long* pTimData, short x, short y, short clutX
 extern s32 g_FieldScriptCounter;
 extern s32 g_FieldStreamReadyFlag;
 extern s32 g_FieldSuppressStateChange;
-extern s32 g_FieldScreenEffectSuppressed;
+extern s32 g_FieldPanoramaSuppressed;
 extern s32 g_FieldScriptFadeDuration;
 extern s32 g_FieldScriptFadeMode;
 extern u_short g_FieldButtonsPressedOnce;
 extern void* g_FieldArchiveQueueBuffer;
 extern s32 g_FieldStreamDataSize;
 extern s32 g_FieldScriptDataStreamActive;
-extern s32 g_FieldScriptSuppressScreenEffect;
+extern s32 g_FieldScriptSuppressPanorama;
 extern void LibGearShutdown(void);
 extern void FieldRenderSyncAndFlush(void);
 extern void FieldParticlesFreeAll(void);
@@ -1453,10 +1453,10 @@ void FieldRunStreamedSequence(void) {
     PutDispEnv(&pRenderContext->dispEnv);
     PutDrawEnv(g_FieldCurRenderContext);
 
-    if (g_FieldScriptSuppressScreenEffect != 0) {
-        g_FieldScreenEffectSuppressed = 1;
+    if (g_FieldScriptSuppressPanorama != 0) {
+        g_FieldPanoramaSuppressed = 1;
     } else {
-        g_FieldScreenEffectSuppressed = 0;
+        g_FieldPanoramaSuppressed = 0;
     }
     FieldCreateStreamedObjectModels();
 

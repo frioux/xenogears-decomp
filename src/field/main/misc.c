@@ -13,7 +13,7 @@
 #include "field/stream.h"
 #include "field/world.h"
 #include "field/state.h"
-#include "field/screen_effect.h"
+#include "field/panorama.h"
 
 // The field's display window: 10 lines in from the top of the 320x224
 // framebuffer, and narrower than it.
@@ -933,54 +933,54 @@ void FieldScriptSetByte21D2(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
-extern s32 g_FieldScriptSuppressScreenEffect;
+extern s32 g_FieldScriptSuppressPanorama;
 
 void FieldScriptSetByteAFE84(void) {
-    g_FieldScriptSuppressScreenEffect = SCRIPT_READ_U8_REL(1);
+    g_FieldScriptSuppressPanorama = SCRIPT_READ_U8_REL(1);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
 }
 
-void FieldScriptSetParams80(void) {
+void FieldScriptSetPanoramaImage(void) {
     int value;
 
-    g_FieldScreenEffect.config.width = FieldScriptVMGetInstructionArgument(1);
-    g_FieldScreenEffect.config.height = FieldScriptVMGetInstructionArgument(3);
+    g_FieldPanorama.config.imageX = FieldScriptVMGetInstructionArgument(1);
+    g_FieldPanorama.config.imageY = FieldScriptVMGetInstructionArgument(3);
     value = FieldScriptVMGetInstructionArgument(5);
-    g_FieldScreenEffect.config.unk4 = value;
+    g_FieldPanorama.config.panoramaWidth = value;
     if ((short)value == 0) {
-        g_FieldScreenEffect.config.unk4 = value + 1;
+        g_FieldPanorama.config.panoramaWidth = value + 1;
     }
-    g_FieldScreenEffect.config.unk6 = FieldScriptVMGetInstructionArgument(7);
-    g_FieldScreenEffect.config.clutX = 0;
-    g_FieldScreenEffect.config.clutY = FieldScriptVMGetInstructionArgument(9);
-    g_FieldScreenEffect.config.unkC = FieldScriptVMGetInstructionArgument(0xB);
-    g_FieldScreenEffect.config.unkE = FieldScriptVMGetInstructionArgument(0xD);
+    g_FieldPanorama.config.panoramaHeight = FieldScriptVMGetInstructionArgument(7);
+    g_FieldPanorama.config.clutX = 0;
+    g_FieldPanorama.config.clutY = FieldScriptVMGetInstructionArgument(9);
+    g_FieldPanorama.config.colorMode = FieldScriptVMGetInstructionArgument(0xB);
+    g_FieldPanorama.config.repeatsPerTurn = FieldScriptVMGetInstructionArgument(0xD);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 0xF;
 }
 
-void FieldScriptSetParams90(void) {
-    g_FieldScreenEffect.config.unk10.vx = FieldScriptArgument1(1, SCRIPT_READ_U8_REL(7));
-    g_FieldScreenEffect.config.unk10.vz = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(7));
-    g_FieldScreenEffect.config.unk10.vy = FieldScriptArgument3(5, SCRIPT_READ_U8_REL(7));
+void FieldScriptSetPanoramaHorizon(void) {
+    g_FieldPanorama.config.horizon.vx = FieldScriptArgument1(1, SCRIPT_READ_U8_REL(7));
+    g_FieldPanorama.config.horizon.vz = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(7));
+    g_FieldPanorama.config.horizon.vy = FieldScriptArgument3(5, SCRIPT_READ_U8_REL(7));
     g_FieldScriptVMCurActor->scriptInstructionPointer += 8;
 }
 
 
-void FieldScriptSetParamsA0(void) {
-    g_FieldScreenEffect.params.unk0 = FieldScriptVMGetArgument(1);
-    g_FieldScreenEffect.params.unk1 = FieldScriptVMGetArgument(3);
-    g_FieldScreenEffect.params.unk2 = FieldScriptVMGetArgument(5);
-    g_FieldScreenEffect.params.unk4 = FieldScriptVMGetArgument(7);
-    g_FieldScreenEffect.params.unk5 = FieldScriptVMGetArgument(9);
-    g_FieldScreenEffect.params.unk6 = FieldScriptVMGetArgument(0xB);
-    g_FieldScreenEffect.params.unk8 = FieldScriptVMGetArgument(0xD);
-    g_FieldScreenEffect.params.unk9 = FieldScriptVMGetArgument(0xF);
-    g_FieldScreenEffect.params.unkA = FieldScriptVMGetArgument(0x11);
-    g_FieldScreenEffect.params.unkC = FieldScriptVMGetArgument(0x13);
-    g_FieldScreenEffect.params.unkE = FieldScriptVMGetArgument(0x15);
-    g_FieldScreenEffect.params.unk10 = FieldScriptVMGetArgument(0x17);
+void FieldScriptSetPanoramaColors(void) {
+    g_FieldPanorama.params.skyR = FieldScriptVMGetArgument(1);
+    g_FieldPanorama.params.skyG = FieldScriptVMGetArgument(3);
+    g_FieldPanorama.params.skyB = FieldScriptVMGetArgument(5);
+    g_FieldPanorama.params.horizonR = FieldScriptVMGetArgument(7);
+    g_FieldPanorama.params.horizonG = FieldScriptVMGetArgument(9);
+    g_FieldPanorama.params.horizonB = FieldScriptVMGetArgument(0xB);
+    g_FieldPanorama.params.groundR = FieldScriptVMGetArgument(0xD);
+    g_FieldPanorama.params.groundG = FieldScriptVMGetArgument(0xF);
+    g_FieldPanorama.params.groundB = FieldScriptVMGetArgument(0x11);
+    g_FieldPanorama.params.gradientScale = FieldScriptVMGetArgument(0x13);
+    g_FieldPanorama.params.zoomStepDistance = FieldScriptVMGetArgument(0x15);
+    g_FieldPanorama.params.zoomStartDistance = FieldScriptVMGetArgument(0x17);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 0x19;
-    g_FieldScreenEffect.isEnabled = 1;
+    g_FieldPanorama.isEnabled = 1;
 }
 
 extern s32 g_FieldTransitionBusyFlag;
@@ -1231,7 +1231,7 @@ extern s32 g_FieldWdsLoadSlotIndex;
 
 extern void* g_GameWdsEntries[];
 
-extern s32 D_80062524;
+extern s32 g_FieldSavedWdsEntrySlot3;
 
 extern s32 g_GameWdsEntrySlot3;
 
@@ -1257,7 +1257,7 @@ void FieldScriptLoadWdsSoundFile(void) {
             SoundGetPendingSpuCommandType(SOUND_CTL_FLAG_TRANSFER_BUSY);
             HeapFree(g_FieldWdsLoadBuffer);
             if (g_FieldWdsLoadSlotIndex == 3) {
-                g_GameWdsEntrySlot3 = D_80062524;
+                g_GameWdsEntrySlot3 = g_FieldSavedWdsEntrySlot3;
             }
             g_FieldScriptVMStopFlag = 1;
             g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
@@ -1746,7 +1746,7 @@ void FieldPartyShiftSlotDown(int partyIndex) {
                       (void*)(pSpriteDataBlob->offsets[pActor->spriteSource & 0x7F] + (s32)pSpriteDataBlob),
                       ACTOR_BITS(pActor)->modelKind, ACTOR_BITS(pActor)->clutIndex,
                       g_FieldActors[characterId].pActorData->spriteSource,
-                      ACTOR_BITS(g_FieldActors[characterId].pActorData)->unk134_4);
+                      ACTOR_BITS(g_FieldActors[characterId].pActorData)->skipAnimTick);
     }
 
     g_GamePartyMembers[partyIndex + 1] = ACTOR_ID_INVALID;
@@ -2696,7 +2696,7 @@ void FieldStreamStartImage(void) {
         g_FieldScriptVMCurActor->scriptInstructionPointer -= 1;
     } else {
         g_FieldStream.fileIndex = FieldScriptArgument1(1, SCRIPT_READ_U8_REL(0xB));
-        g_FieldStream.unkA = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(0xB));
+        g_FieldStream.startSector = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(0xB));
         g_FieldStream.frameBase = FieldScriptArgument3(5, SCRIPT_READ_U8_REL(0xB));
         g_FieldStream.totalFrames = FieldScriptArgument4(7, SCRIPT_READ_U8_REL(0xB));
         g_FieldStream.id = FieldScriptArgument5(9, SCRIPT_READ_U8_REL(0xB));
@@ -2725,7 +2725,7 @@ void FieldScriptStartStream(void) {
         g_FieldScriptVMCurActor->scriptInstructionPointer -= 1;
     } else {
         g_FieldStream.fileIndex = FieldScriptVMGetArgument(1);
-        g_FieldStream.unkA = FieldScriptVMGetArgument(3);
+        g_FieldStream.startSector = FieldScriptVMGetArgument(3);
         g_FieldStream.totalFrames = FieldScriptVMGetArgument(5);
         value = g_FieldStream.type = FieldScriptVMGetArgument(7);
         g_FieldStream.unk12 = 0x140;
@@ -2775,7 +2775,7 @@ void FieldStreamStartImageFromScript(void) {
     u16 *pIp;
 
     g_FieldStream.fileIndex = FieldScriptVMGetArgument(1);
-    g_FieldStream.unkA = FieldScriptVMGetArgument(3);
+    g_FieldStream.startSector = FieldScriptVMGetArgument(3);
     g_FieldStream.frameBase = FieldScriptVMGetArgument(5);
     g_FieldStream.totalFrames = FieldScriptVMGetArgument(7);
     value = FieldScriptVMGetArgument(9);

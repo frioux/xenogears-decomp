@@ -10,7 +10,7 @@ typedef struct {
     /* 0x04 */ u16 imageY1;
     /* 0x06 */ u16 imageX2;
     /* 0x08 */ u16 imageY2;
-    /* 0x0A */ u16 unkA;
+    /* 0x0A */ u16 startSector; // Disc sector the movie starts at
     /* 0x0C */ u16 frameBase;
     /* 0x0E */ u16 totalFrames;
     /* 0x10 */ u16 type;

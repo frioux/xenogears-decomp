@@ -258,7 +258,7 @@ extern s32 g_DebugTable;
 extern s32 g_FieldWdsFileEntry;
 extern s32 g_SoundWdsEntryFile3;
 extern s32 g_GameWdsEntrySlot3;
-extern s32 D_80062524;
+extern s32 g_FieldSavedWdsEntrySlot3;
 extern s32 g_GamePartySkinsInitialized;
 extern s32 g_GamePartyMemberSkins[3];
 extern s32 g_FieldStagedFileSyncHold;
@@ -366,7 +366,7 @@ void FieldMain(void) {
         DrawSyncCallback(FieldUpdateDeltaTime);
     }
     g_FieldWdsFileEntry = g_SoundWdsEntryFile3;
-    D_80062524 = g_GameWdsEntrySlot3;
+    g_FieldSavedWdsEntrySlot3 = g_GameWdsEntrySlot3;
     HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD && g_FieldSuppressStateChange == 0) {
         ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);

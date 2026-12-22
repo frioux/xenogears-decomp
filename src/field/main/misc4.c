@@ -600,8 +600,8 @@ extern u_char g_MenuOverlayIndex;
 extern s32 g_GfxOTDepthShift;
 extern s32 g_GameSceneMapNum;
 extern u_char g_FieldScriptMemoryUpdateLocked;
-extern s32 g_FieldScriptSuppressScreenEffect;
-extern s32 g_FieldScreenEffectSuppressed;
+extern s32 g_FieldScriptSuppressPanorama;
+extern s32 g_FieldPanoramaSuppressed;
 extern s32 g_FieldPendingRequestCount;
 extern s32 g_GamePartyMemberSkins[MAX_PARTY_MEMBERS];
 extern s32 g_GamePartyUsesGearSkins;
@@ -801,17 +801,17 @@ void FieldRunMenu(void) {
     HeapChangeCurrentUser(8, NULL);
     g_FieldScriptDataStreamActive = 0;
     FieldStartScriptDataStream();
-    if (g_FieldScriptSuppressScreenEffect != 0) {
+    if (g_FieldScriptSuppressPanorama != 0) {
         for (i = 0x20; i < 0x3F; i++) {
             FieldRenderColorFill(i);
         }
-        g_FieldScreenEffectSuppressed = 1;
+        g_FieldPanoramaSuppressed = 1;
     } else {
         for (i = 0x1F; i >= 0; i--) {
             FieldRenderColorFill(i);
         }
         FieldRenderColorFill(0);
-        g_FieldScreenEffectSuppressed = 0;
+        g_FieldPanoramaSuppressed = 0;
     }
     FieldFreeScriptDataStream();
     FieldRenderSync();

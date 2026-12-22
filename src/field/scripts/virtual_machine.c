@@ -11,7 +11,7 @@
 #include "psyq/libcd.h"
 #include "field/world.h"
 #include "field/state.h"
-#include "field/screen_effect.h"
+#include "field/panorama.h"
 
 extern s32 g_FieldScriptVMScriptEndFlag;
 extern s32 g_FieldCurActorIndex; // Current actor index
@@ -541,13 +541,13 @@ void FieldCreateActorSprites(void) {
                 FieldCreateActorSprite(i, pActor->spriteId, g_PartyDataBuffers[pActor->spriteSource],
                               ACTOR_BITS(pActor)->modelKind, ACTOR_BITS(pActor)->clutIndex,
                               g_FieldActors[i].pActorData->spriteSource,
-                              ACTOR_BITS(g_FieldActors[i].pActorData)->unk134_4);
+                              ACTOR_BITS(g_FieldActors[i].pActorData)->skipAnimTick);
             } else {
                 FieldCreateActorSprite(i, pActor->spriteId,
                               (void*)(((FieldSpriteDataBlob*)g_FieldSpriteData)->offsets[pActor->spriteSource & 0x7F] + (s32)g_FieldSpriteData),
                               ACTOR_BITS(pActor)->modelKind, ACTOR_BITS(pActor)->clutIndex,
                               g_FieldActors[i].pActorData->spriteSource,
-                              ACTOR_BITS(g_FieldActors[i].pActorData)->unk134_4);
+                              ACTOR_BITS(g_FieldActors[i].pActorData)->skipAnimTick);
 
             switch (g_FieldActors[i].pActorData->flags12C_0x10) {
             case 1:
@@ -793,7 +793,7 @@ void FieldRestoreStateFromSaveBlock(void) {
     g_WorldMapSaveCursor = g_WorldMapSaveBlock;
     g_FieldNumActors = g_WorldMapSaveBlock[0];
     g_WorldMapSaveCursor += 4;
-    memcpy(&g_FieldScreenEffect, g_WorldMapSaveCursor, sizeof(FieldScreenEffect));
+    memcpy(&g_FieldPanorama, g_WorldMapSaveCursor, sizeof(FieldPanorama));
 
     g_WorldMapSaveCursor += 0x38;
     memcpy((u8*)&g_Scene + 0xC4, g_WorldMapSaveCursor, 0x74);
@@ -900,7 +900,7 @@ void FieldSaveStateToSaveBlock(void) {
     g_WorldMapSaveCursor = g_WorldMapSaveBlock;
     g_WorldMapSaveBlock[0] = g_FieldNumActors;
     g_WorldMapSaveCursor += 4;
-    memcpy(g_WorldMapSaveCursor, &g_FieldScreenEffect, sizeof(FieldScreenEffect));
+    memcpy(g_WorldMapSaveCursor, &g_FieldPanorama, sizeof(FieldPanorama));
 
     g_WorldMapSaveCursor += 0x38;
     memcpy(g_WorldMapSaveCursor, (u8*)&g_Scene + 0xC4, 0x74);

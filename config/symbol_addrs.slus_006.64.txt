@@ -1801,3 +1801,4 @@ g_BattleWordTable = 0x8005A3A0;
 g_MenuBattleWordTableShadow = 0x8006F958;
 D_80056978 = 0x80056978;
 g_FieldPartyGearRideSnapshot = 0x8006BE2C;
+g_FieldSavedWdsEntrySlot3 = 0x80062524;

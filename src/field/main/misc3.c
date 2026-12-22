@@ -7,7 +7,7 @@
 #include "field/camera.h"
 #include "field/effects.h"
 #include "field/stream.h"
-#include "field/screen_effect.h"
+#include "field/panorama.h"
 #include "main/game.h"
 #include "psyq/libgpu.h"
 #include "psyq/libgte.h"
@@ -152,8 +152,8 @@ void FieldFree(void) {
     HeapFree(g_FieldModelFile);
     HeapFree(g_FieldSpriteData);
 
-    if (g_FieldScreenEffect.isEnabled != 0) {
-        HeapFreeIfNotNull(g_FieldScreenEffect.pQuadBanks);
+    if (g_FieldPanorama.isEnabled != 0) {
+        HeapFreeIfNotNull(g_FieldPanorama.pQuadBanks);
     }
 
     for (i = 0; i < g_FieldLineScrolls.numLineScrolls; i++) {
@@ -278,8 +278,8 @@ extern s32 g_FieldTransitionBusyFlag;
 extern s32 g_FieldCameraAtYLatched;
 extern s32 g_FieldNextGameState;
 extern s32 g_FieldMapNumChanged;
-extern s32 g_FieldScreenEffectSuppressed;
-extern s32 g_FieldScriptSuppressScreenEffect;
+extern s32 g_FieldPanoramaSuppressed;
+extern s32 g_FieldScriptSuppressPanorama;
 extern s32 g_FieldActive;
 extern u8 g_FieldScriptMemoryUpdateLocked;
 extern s32 g_GameAudioManagerVolumeRestorePending;
@@ -394,8 +394,8 @@ void FieldResetState(void) {
     g_FieldCameraAtYLatched = 0;
     g_FieldNextGameState = 0;
     g_FieldMapNumChanged = 0;
-    g_FieldScreenEffectSuppressed = 0;
-    g_FieldScriptSuppressScreenEffect = 0;
+    g_FieldPanoramaSuppressed = 0;
+    g_FieldScriptSuppressPanorama = 0;
     g_FieldActive = 0;
     g_FieldScriptMemoryUpdateLocked = 0;
     g_GameAudioManagerVolumeRestorePending = 0;
@@ -829,36 +829,36 @@ void FieldLoad(void) {
     FieldSetMatrix((s16*)g_FieldState.lightMatrix, 0x1F8, -0xFC1, -0x1F8, 0, 0, 0, 0, 0, 0);
 
     g_FieldBackgroundR = g_FieldBackgroundG = g_FieldBackgroundB = 0x1E;
-    g_FieldScreenEffect.config.unk4 = 0x140;
-    g_FieldScreenEffect.config.unk10.vx = g_FieldScreenEffect.params.unk0 =
-        g_FieldScreenEffect.params.unk1 = g_FieldScreenEffect.params.unk2 =
-        g_FieldScreenEffect.params.unk4 = g_FieldScreenEffect.params.unk5 =
-        g_FieldScreenEffect.params.unk6 = g_FieldScreenEffect.params.unk8 =
-        g_FieldScreenEffect.params.unk9 = g_FieldScreenEffect.config.unkE = 0;
-    g_FieldScreenEffect.config.unk10.vz = 0x1000;
-    g_FieldScreenEffect.config.width = g_FieldScreenEffect.config.height =
-        g_FieldScreenEffect.config.unk6 = g_FieldScreenEffect.config.clutX =
-        g_FieldScreenEffect.config.clutY = g_FieldScreenEffect.config.unkC =
-        g_FieldScreenEffect.params.unkC = g_FieldScreenEffect.params.unkE =
-        g_FieldScreenEffect.params.unk10 = 0;
-    g_FieldScreenEffect.isEnabled = 0;
-    g_FieldScreenEffect.config.unk10.vy = 0;
-    g_FieldScreenEffect.params.unkA = 0x20;
+    g_FieldPanorama.config.panoramaWidth = 0x140;
+    g_FieldPanorama.config.horizon.vx = g_FieldPanorama.params.skyR =
+        g_FieldPanorama.params.skyG = g_FieldPanorama.params.skyB =
+        g_FieldPanorama.params.horizonR = g_FieldPanorama.params.horizonG =
+        g_FieldPanorama.params.horizonB = g_FieldPanorama.params.groundR =
+        g_FieldPanorama.params.groundG = g_FieldPanorama.config.repeatsPerTurn = 0;
+    g_FieldPanorama.config.horizon.vz = 0x1000;
+    g_FieldPanorama.config.imageX = g_FieldPanorama.config.imageY =
+        g_FieldPanorama.config.panoramaHeight = g_FieldPanorama.config.clutX =
+        g_FieldPanorama.config.clutY = g_FieldPanorama.config.colorMode =
+        g_FieldPanorama.params.gradientScale = g_FieldPanorama.params.zoomStepDistance =
+        g_FieldPanorama.params.zoomStartDistance = 0;
+    g_FieldPanorama.isEnabled = 0;
+    g_FieldPanorama.config.horizon.vy = 0;
+    g_FieldPanorama.params.groundB = 0x20;
     g_FieldEntryRoutineFinished = 0;
 
     FieldCreateActorSprites();
     g_FieldEntryRoutineFinished = 1;
     RotMatrix(&g_FieldRotationVector, &g_FieldModelRotationMatrix);
     g_FieldModelRotationMatrix.t[0] = g_FieldModelRotationMatrix.t[1] = g_FieldModelRotationMatrix.t[2] = 0;
-    if (g_FieldScreenEffect.isEnabled != 0) {
-        g_FieldScreenEffect.pQuadBanks = func_8002709C(
-            g_FieldScreenEffect.config.width, g_FieldScreenEffect.config.height,
-            g_FieldScreenEffect.config.unk4, g_FieldScreenEffect.config.unk6,
-            g_FieldScreenEffect.config.clutX, g_FieldScreenEffect.config.clutY,
-            g_FieldScreenEffect.config.unkC, g_FieldScreenEffect.config.unkE,
-            &g_FieldScreenEffect.config.unk10, &g_FieldScreenEffect.params,
-            g_FieldScreenEffect.params.unkC, g_FieldScreenEffect.params.unkE,
-            g_FieldScreenEffect.params.unk10);
+    if (g_FieldPanorama.isEnabled != 0) {
+        g_FieldPanorama.pQuadBanks = func_8002709C(
+            g_FieldPanorama.config.imageX, g_FieldPanorama.config.imageY,
+            g_FieldPanorama.config.panoramaWidth, g_FieldPanorama.config.panoramaHeight,
+            g_FieldPanorama.config.clutX, g_FieldPanorama.config.clutY,
+            g_FieldPanorama.config.colorMode, g_FieldPanorama.config.repeatsPerTurn,
+            &g_FieldPanorama.config.horizon, &g_FieldPanorama.params,
+            g_FieldPanorama.params.gradientScale, g_FieldPanorama.params.zoomStepDistance,
+            g_FieldPanorama.params.zoomStartDistance);
     }
     HeapChangeCurrentUser(8, 0);
 
@@ -876,7 +876,7 @@ void FieldLoad(void) {
     g_GameStagedFileIndex = -1;
     FieldUpdateActorRenderModes();
     FieldSnapPartyToPlayer();
-    if (g_FieldScreenEffect.isEnabled != 0) {
+    if (g_FieldPanorama.isEnabled != 0) {
         g_FieldRenderContextUseOT2 = 1;
     } else {
         g_FieldRenderContextUseOT2 = FieldAnyActorHasFlag8000();

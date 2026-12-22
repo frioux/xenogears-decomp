@@ -5,7 +5,7 @@
 #include "field/world.h"
 #include "field/state.h"
 #include "field/camera.h"
-#include "field/screen_effect.h"
+#include "field/panorama.h"
 #include "system/math.h"
 #include "system/controller.h"
 #include "system/memory.h"
@@ -1266,16 +1266,16 @@ void FieldAddPrimitives(u_long* ot, u_long* pPrimList, int size) {
     AddPrims(ot, pPrimList + size, pPrimList);
 }
 
-extern s32 g_FieldScreenEffectSuppressed;
+extern s32 g_FieldPanoramaSuppressed;
 
-void FieldRenderScreenEffect(void) {
+void FieldRenderPanorama(void) {
     SVec4 eye;
     SVec4 at;
 
-    if (g_FieldScreenEffect.isEnabled == 0) {
+    if (g_FieldPanorama.isEnabled == 0) {
         return;
     }
-    if (g_FieldScreenEffectSuppressed != 0) {
+    if (g_FieldPanoramaSuppressed != 0) {
         return;
     }
 
@@ -1286,13 +1286,13 @@ void FieldRenderScreenEffect(void) {
     at.y = CONV_TO_GTE(g_CameraAt.vy);
     at.z = CONV_TO_GTE(g_CameraAt.vz);
 
-    GfxProjectQuadBanks(g_FieldScreenEffect.pQuadBanks, &eye, &at, &g_Scene.worldToScreenMatrix,
+    GfxProjectQuadBanks(g_FieldPanorama.pQuadBanks, &eye, &at, &g_Scene.worldToScreenMatrix,
         (int*)(g_FieldScriptRenderContextIndex * 4 + (int)g_FieldCurRenderContext + 0x40CC),
         g_FieldCurRenderContextIndex);
 }
 
 // .rodata: the HDD frame profiler tags of FieldRenderWorldFrame.
-const char g_StrFieldScreenEffectFrameTag[0xC] = "SEFFECT   ";
+const char g_StrFieldPanoramaFrameTag[0xC] = "SEFFECT   ";
 const char g_StrFieldMessageFrameTag[0xC] = "MESSAGE   ";
 const char g_StrFieldFntPrintFrameTag[0xC] = "FntPrint  ";
 const char g_StrFieldShapeTransFrameTag[0xC] = "ShapeTrans";
@@ -1330,7 +1330,7 @@ void FieldRenderWorldFrame(void) {
     FieldUpdateCameraAndActorFacing();
     FieldUpdateProximitySoundSlots();
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
-        func_80281B00(g_StrFieldScreenEffectFrameTag);
+        func_80281B00(g_StrFieldPanoramaFrameTag);
     }
     FieldFadeUpdateAndDraw(g_FieldCurRenderContext->ot3, g_FieldCurRenderContextIndex);
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
@@ -1347,7 +1347,7 @@ void FieldRenderWorldFrame(void) {
     FieldDistortionDraw();
     ResetTempStack();
     FieldUpdateSpriteSheetPrims();
-    FieldRenderScreenEffect();
+    FieldRenderPanorama();
     FieldRenderGearFrame();
     FieldDrawScreenStripSprites();
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
