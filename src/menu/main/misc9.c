@@ -470,248 +470,6 @@ void MenuFitInventoryWindowToItems(void) {
     }
 }
 
-
-/* Best: 93.91%, 888 bytes (retail 896) - 222 vs 224 insns, 2 short. Everything else
-   is retail's: the prologue save order, the 8 switch arms, the case listing order
-   (4, 5, 1, 3, 0, 2, 9, 10 in the source, which is retail's body order - ascending
-   gives 67%), every store and every delay slot except the two below. Decode: the
-   inventory panel cursor, 16 columns x g_MenuInventoryRowCount rows; col/row are s32, prevCol,
-   prevRow and selectedSlot start at 0xFF, needsOpen/active are u8.
-   Delta 1 (dispatch, +1 insn in retail): retail's `beqz v0,X` duplicates the loop
-   test's `andi v0,s6,0xFF` into its delay slot and targets the `bnez`; ours targets
-   the andi block and fills the slot with `sll v0,v1,2`.
-   Delta 2 (+1 insn in retail): retail's shared `selectedSlot = 0xFF` tail
-   (jtbl case 4 success + case 5 else) sits AFTER case 5's body, reached by a `j`
-   from the s2 store block plus case 5's `bne`; ours merges the same two stores into
-   one block that sits right after case 4's else and falls through, putting
-   `ori s3,0xFF` in a `j` delay slot. Same instructions, one fewer.
-   Both are gcc finding the shorter encoding; not moveable by source order (tried:
-   store order inside each arm, selectedSlot before/after the func_801DB920 call,
-   case 5 if/else inverted, do-while vs while, `while (active)` vs `!= 0`).
-   JUMP TABLE: all three misc9 tables are 11 words plus one pad word, and the range
-   0xFC..0x18C is exactly 144 bytes, so a C switch's 44-byte table does NOT shift
-   the overlay - the next stub's table starts with its own `.align 3`, which supplies
-   the pad (misc10's two converted 10-case tables are 0x50 = 2 x 40, no pad, and
-   `make check` passes). So JTBL_LAYOUT is probably not the blocker here, the 2
-   insns are - but that is inferred from misc10, not measured for a 44-byte table:
-   converting one of these and running check_bin.sh menu settles it in a minute.
-   func_801DB920 returns u_char (retail does `andi v0,v0,0xFF` after the call).
-   permuter --minutes 5 -j 2 from this body: PERMUTER_BETTER 1337 -> 1257, but the
-   winner is an inline_fn helper (not portable); no lead on the two deltas.
-   Round 176: re-measured 93.91%, 888 bytes against retail 896 (222 vs 224 insns),
-   no source change closes either delta; both are gcc emitting the shorter encoding
-   (the dispatch `beqz` duplicates the loop test's andi in retail, and retail keeps
-   two `selectedSlot = 0xFF` store sites where gcc 2.6.0 cross-jumps them into one).
-   Round 231: still 93.91% / 888. Tried, no change: `default: continue;`, `while
-   (active != 0)`, chained `prevRow = prevCol = 0xFF;`, moving the
-   MenuBuildArrowCursorPrim(selectedSlot, row, 1, 1) call after the switch (89.26), moving
-   `selectedSlot = 0xFF` INTO the func_801DB920 if-body (92.48), and writing that
-   store both inside the body and after it (93.91 - gcc CSEs the pair). The delay
-   slot andi is reorg duplicating the shared loop-test block, so no statement adds
-   it, and the 1 extra instruction is not reachable from the source. Preset is
-   right: 2.7.2 gives 93.66, cdk 84.82, -O3 65.55.
-   FAMILY LAYOUT, measured this round: a C jump table is 0x2C bytes with `.align 3`,
-   so converted tables land at range +0x00/+0x30/+0x60 and the LAST one ends at
-   +0x8C - 4 bytes short of the 0x90 range, because the trailing pad word exists
-   only in the asm stub (jtbl_801C515C carries a 12th zero word). So the family
-   can NOT be converted whole: convert THIS function and func_801DDF24 (C tables
-   at +0x00 and +0x30) and leave func_801E05D0 as INCLUDE_ASM at +0x60, which is
-   exact. */
-
-/* PARKED 93.91%, 888 bytes / 222 insns against retail's 896 / 224 - re-measured this
-   round from the body below. The two missing instructions are both reorg decisions,
-   named in the note above: (1) retail duplicates the loop test's `andi v0,s6,0xFF`
-   into the out-of-range dispatch's branch delay slot and targets the `bnez`, which
-   leaves `sll v0,v1,2` as an ordinary instruction; ours puts the sll in the slot, so
-   the switch region is one instruction short. (2) ours cross-jumps case 4's success
-   store and case 5's `selectedSlot = 0xFF` into one site where retail keeps
-   .L801DC054 and .L801DC070 as two jumps. Re-measured this round: spelling case 4's
-   shared tail once - the `func_801DB920(row, col) == 0` guard breaking after
-   `selectedSlot = 0xFF`, the swap in an else, then prevRow/prevCol/selectedSlot =
-   0xFF once after the join - gives 93.37 at the same 888 bytes, worse; the
-   three-statement duplicated form below stays.
-   Preset ruled out (earlier round): 93.66 on plain 2.7.2, 84.82 on 2.7.2-cdk, 65.55
-   at -O3, and 14 functions of this unit are 100.00 under gcc 2.6.0.
-   ROUND 420, re-measured from the body below: 93.91% / 888 bytes, so the note
-   above was still accurate. NEW AND IT CLOSES RESIDUAL (1): an empty
-   `do { } while (0);` at the END of case 2's arm (after `prevCol = 0xFF;`, before
-   `break;`) shifts reorg's block numbering so that reorg DUPLICATES the loop
-   test's `andi v0,sX,0xFF` into the dispatch `beqz` delay slot exactly as retail
-   prints it, with `sll v0,v1,2` as an ordinary instruction after the branch:
-   93.91 -> 94.17%, 888 -> 892 bytes. It also swaps active/needsOpen between $s5
-   and $s6 (retail: s5 = needsOpen, s6 = active), which is now one of the two
-   residuals. The permuter (3 min, 1323 iterations) found the do-while
-   (base 1337 best 1103); its other edit, a `volatile int new_var` passed as the
-   a6 argument of the window-4 call, was NOT ported (debris, wrong code).
-   Residual left, 892 bytes vs retail's 896: (a) the s5/s6 swap; (b) retail keeps
-   an extra `j .L801DC070` - its case 4 tail stores prevCol=0xFF and JUMPS to the
-   `selectedSlot = 0xFF; goto test` block shared with case 5's `!= 0xFF` arm,
-   while ours merges prevCol's store into that block and falls through, which is
-   the one instruction we are short. A second empty do-while between
-   `prevCol = 0xFF` and `selectedSlot = 0xFF` in case 4 measures identical
-   (94.17 / 892), so the block boundary is not reachable that way. */
-// BEST 94.26% / 892 bytes / 223 insns against retail 896 / 224 - ONE instruction
-// short, so parked (cannot link). Two residuals, and they trade against each other:
-//  (a) the (active, needsOpen) callee-saved pair is MIRRORED: retail active=$s6 /
-//      needsOpen=$s5, this body active=$s5 / needsOpen=$s6. The init statement order
-//      moves only the prologue save order, never the pair: `active = 1; needsOpen = 1;`
-//      = 94.17 / 892 with s5 saved first, `needsOpen = 1; active = 1;` = 94.26 / 892
-//      with retail's s6-first order (the body below keeps the latter, the best number).
-//      So this is the a-global-allocno-priority-is class: same refs, both QI and both
-//      `= 1`, and the pair comes out the same way in both orders.
-//  (b) retail keeps ONE extra `j`: its case-4 tail is block B {prevCol = 0xFF} -> j to
-//      block C {selectedSlot = 0xFF -> break}, and C is also case 5's `!= 0xFF` arm;
-//      this body merges B and C into a single block and threads case 5's bne onto that
-//      block's `j`, which is the missing instruction. Retail's success arm then stores
-//      selectedSlot twice (beqz delay slot, then C) - a cross-jump duplicate, not a
-//      second source statement.
-// ROUND 470 measured: the empty `do { } while (0)` at the end of case 2 (which restores
-// retail's dispatch - beqz whose delay slot duplicates the loop test's `andi 0xFF` -
-// 888 -> 892) also flips pair (a); the same do-while at the end of case 9 measures the
-// same 892 / 94.17, and BOTH do-whiles together measure 892 / 94.17 again, so the two
-// residuals are one reorg block-numbering parity and the net is one instruction. Also
-// measured: without any do-while the body is 888 / 93.91 with retail's pair (a) but
-// also missing the dispatch andi. Preset already ruled out in the notes above (2.7.2
-// 93.66, cdk 84.82, -O3 65.55) and three permuter runs found no lead, so no fourth run
-// below 99%.
-// JUMP TABLE: this stub owns jtbl_801C50FC at +0x00 of the [0xFC, .rodata, main/misc9]
-// range; a C switch emits its 0x2C table at the range start with `.align 3` padding it
-// to 0x30, which is where func_801DDF24's table has to land, so converting this one is
-// layout-safe on its own - the blocker is the instruction, not the table.
-// Semantics (decoded, unchanged): the inventory page cursor - arg0/arg1 are unused,
-// row/col index the 16-column page, input 4 selects / confirms / swaps, 5 backs out,
-// 1/3/0/2 move by one column, 9/10 by eight rows, and both 0xFF sentinels force the
-// row and item prims to be rebuilt.
-// ROUND 483: un-parked and re-measured 94.26% / 892 bytes / 223 insns (retail 896 / 224) from
-// the body below, so the note above is current. FIVE new spellings measured this round, all
-// aimed at the one missing instruction, none moved it:
-//  (1) case 5 with the test polarity swapped (if (selectedSlot == 0xFF) { active = 0; } else
-//      { selectedSlot = 0xFF; }): byte-identical output, 94.26 / 892 / 223, 109 lines.
-//  (2) case 5 with an explicit break in the then arm instead of an empty else: identical,
-//      94.26 / 892 / 223.
-//  (3) active = 1; needsOpen = 1; (the reversed init pair): 94.17 / 892, 113 lines - the
-//      prologue then saves s5 first. The variable-to-register map does NOT move with it either
-//      (active=$s5, needsOpen=$s6 in BOTH init orders), so retail active=$s6 is not an
-//      init-order question: the two pseudos need a different allocno SET.
-//  (4) the lever d-nested-else-keeps-a-case-copy spelling (case 4 outer test negated with the
-//      nested test in its TRUE arm): 92.21 / 892, 111 lines, worse. That branch shape is
-//      already retail's (bne s3,0xFF to the nested arm) in the current spelling too, so the
-//      lever's premise does not apply to this residue.
-// WHAT THE DUMPS SHOW, one decision rather than two: our case-4 success arm is
-// instruction-identical to retail (beqz to the test with the selectedSlot store in its delay
-// slot, then j to the prevCol block with the prevRow store in its delay slot). The whole
-// residual is WHERE the once-only {selectedSlot = 0xFF; break} copy sits: retail keeps case
-// 5 copy, which lands after case 5 body at 0x70 and is therefore separated from the prevCol
-// block at 0x54 by case 5 text - that separation is what prints the extra j .L801DC070. This
-// body keeps case 4 copy, which falls through from the prevCol block, so one j disappears.
-// The prevCol block is the same story and AGREES with retail (case 10 copy survives, 0x158),
-// so the cross-jump survivor is not simply "the later copy", and neither case-5 spelling
-// flips it.
-// ROUND 496: TWO source changes, both new, take this from the 94.26 / 892 park to 95.69% /
-// 896 bytes / 224 insns = retail's EXACT size, so the body below is the best park:
-//  (1) case 5's arm polarity swapped to `if (selectedSlot == 0xFF) { active = 0; } else
-//      { selectedSlot = 0xFF; }` AND the empty `do { } while (0)` moved OUT of case 2 to the end
-//      of case 5's arm (before its break). The PAIR is load-bearing, not either half: the swap
-//      alone is 93.81 / 888 / 222, the case-5 do-while with case 5's ORIGINAL polarity is
-//      94.89 / 896 / 107 lines (case 2's do-while present or not makes no difference there),
-//      and both together are 95.69 / 896 / 107. With this body the case-4 tail
-//      B {prevCol = 0xFF} is followed by case-5's text and the shared {selectedSlot = 0xFF}
-//      block lands AFTER case 5 at 0x70 - retail's exact layout - so B needs its
-//      `j .L801DC070` and the function reaches retail's 224 insns.
-//  (2) Measured inert and left out: a do-while at the end of case 0's or case 3's arm changes
-//      nothing at all (95.69 / 896 / 107 lines for all three positions).
-// WHAT IS LEFT is 107 differing lines and no size: (a) the (active, needsOpen) pair is still
-// mirrored (retail needsOpen=$s5 / active=$s6, this body the reverse) - rounds 468/481 closed
-// that as an allocno-priority question; (b) the `col = v1` store that case 1 and case 0 share:
-// retail keeps the LAST copy (at 0xF8, after case 0's body, case 1's `bnez` jumping forward to
-// it) while this cc1 keeps the FIRST (inline after case 1, case 0 jumping back to it) - the
-// same first-vs-last cross-jump choice as (1), and one block-numbering toggle cannot flip both
-// (case 5's do-while flipped (1) and left (b) alone). Preset re-screened on THIS body, 2.6.0
-// still the unit's: unit 95.69, gcc-2.7.2 95.45, gcc-2.7.2-cdk 92.59.
-// ROUND 509 - BEST 99.84% / 896 bytes (= retail) / 224 insns (= retail), ONE residual.
-// The buy: the four movement arms (cases 1, 0, 3, 2) must put the BIG body in the if's
-// THEN arm and the single `col = col + n` in the ELSE arm (`if (col + 2 >= 0x10) { row++ ... } else col = col + 2;`),
-// not the natural `if (col + 2 < 0x10) col += 2; else {...}`. With the big body first, both
-// cross-jump-merged store blocks land where retail has them - the ++ family's at 0xF8 after
-// case 0's body and the -- family's at 0x120 after case 2's body - and the differing lines fall
-// 95.69 -> 97.77 (cases 1/0) -> 99.84 (cases 3/2) with the block order of the whole switch
-// (4, 5, 1, 3, 0, 2, 9, 10) and the shared prevCol block after case 10 all retail's.
-// RESIDUAL: the (active, needsOpen) pair is mirrored - retail active=$s6 / needsOpen=$s5, this
-// body active=$s5 / needsOpen=$s6. Quotient-closed by the repo triage rule: -dl on this body
-// (gcc-2.6.0, -O2 -G8 -da -dl -dg on build/src/menu/main/misc9.c.i) gives active = allocno 71
-// "used 9 times across 176 insns; 1 bytes" = 3*9*10000/176 = 1534 and needsOpen = 72
-// "used 5 times across 154 insns; 1 bytes" = 2*5*10000/154 = 649, a 2.36x gap, and processing
-// order `100 111 116 107 112 120 73 117 75 76 77 74 71 72 89 90` hands s0..s6 in that
-// descending order. Retail's map needs needsOpen at 8 refs (1558) or active at 5 refs (568);
-// both andis pin the two as QI and the stream pins their live ranges, so no spelling reaches it.
-// Measured dead this round: declaration order swap (byte-identical, map unchanged), init order
-// swap (flips only the prologue's sw order, map unchanged, 99.75), an empty do/while at the end
-// of case 2 (optimised away, unchanged), a 3-minute permuter run (base=25 best=25), and the
-// preset on THIS body: 2.6.0 99.84, gcc-2.7.2 99.60, gcc-2.7.2-cdk does not compile.
-// LAYOUT: this stub owns jtbl_801C50FC at +0x00 of [0xFC, .rodata, main/misc9] with .align 3
-// padding to 0x30, which is where func_801DDF24's table must start, so converting this one is
-// layout-safe on its own.
-// ROUND 522: un-parked and re-measured 99.84% / 896 bytes (= retail) / 224 insns (= retail), 99 differing lines - all the mirrored (active, needsOpen) pair and its cascade. FOUR scored runs this round, no new best, plus the mandated permuter run:
-// - lever merging-two-top-of-function-inits-into-one-chain (round 515, same gcc-2.6.0 preset) tried on the two '= 1' inits: 'needsOpen = active = 1;' 99.75 / 103 lines (only the prologue save order moves), 'active = needsOpen = 1;' 99.84 / 99 lines byte-identical to the two separate statements. Neither flips the map.
-// - moving 'needsOpen = 1' down to just before the loop (to shorten its live range and raise its quotient) 97.91 / 107 lines: the pair does NOT flip, only the prologue's sw/li placement moves. Reverted.
-// - permute.sh --minutes 3 -j 2: base=25 best=25, 1436 iterations, RESULT PERMUTER_NONE.
-// - lever arithmetic re-read (a-global-allocno-priority-is): active QI 9 refs/176 insns = 1534, needsOpen QI 5/154 = 649, a 2.36x gap, and the lever's own triage says 2x or more = park; flipping needsOpen needs 8 refs and dropping active needs 4, both impossible without changing retail's instruction stream. CLOSED - do not re-brief this function.
-// ROUND 540: un-parked, re-measured 99.84% / 896 bytes / 224 insns (retail's exact size), 99 differing lines, all the mirrored (active, needsOpen) pair. Re-derived the flip point with -dl -dg on this body, which turns the old park arithmetic into two exact thresholds: the sort is floor_log2(refs)*refs/live, active = 7 refs / 175 insns = 0.0795, needsOpen = 5 / 153 = 0.0654, and the next value above them, 74, = 9 / 161 = 0.1667, so needsOpen must land inside (0.0795, 0.1667) to take $s5 ahead of active while 74 keeps $s4 - i.e. 7 refs with live under 175, or 5 refs with live under 126.
-// MEASURED, the band is REAL: needsOpen = needsOpen - 1 in place of needsOpen = 0 PLUS needsOpen = 1 moved to just before the loop gives 7 refs / 164 = 0.0854 and the dispositions flip to 71 in 22 / 72 in 21, retail's exact pair, with every other s-register unchanged - so the residual is refs, not a compiler wall. Both halves of that spelling are unshippable on their own: the extra USE is what buys the ref, and with the init left in the prologue it also stretches the live range to 176, which misses at 0.0795 vs 0.0795; and moving the init down takes retail's ori s5,zero,1 out of the prologue (97.91).
-// Also measured dead this round: s32 needsOpen with if ((u8)needsOpen) (99.60 - cc1 folds the cast to a bare move v0,s6 since the range is known 0..1, so retail's andi disappears), u8 needsOpen = 1 as a declaration initialiser (byte-identical, refs 5 / live 153 / same dispositions), and a 4-minute permuter run (1725 iterations, base=25 best=25, RESULT PERMUTER_NONE, the third clean miss on this function).
-// CONCLUSION unchanged: needsOpen needs one more reference and retail's own stream has exactly three mentions of it - init store, andi load, clear store - with the clear a move-from-zero in the MenuStartOpenAnimation delay slot. Do not re-brief residual (a) without a new idea for a reference that emits no instruction.
-// ROUND 631: re-parked at BEST 99.84% / 896 bytes / 224 insns = retail's exact size and insn
-// count; the residual is exactly FIVE BYTES, all the mirrored (active, needsOpen) pair, and this
-// round proved that from the LINKED BINARY rather than from objdiff: with this body converted,
-// check_bin.sh menu fails and culprit.sh menu prints
-//   func_801DBE54   5 bytes  0x801DBF46-0x801DC15E
-//   -- 5 differing byte(s) in 1 symbol(s)
-// i.e. five single-byte register-field differences and NOTHING ELSE - no other function's bytes
-// move and the unit's [0xFC, .rodata, main/misc9] range is untouched. The five sites: needsOpen's
-// 'andi v0,s5,0xff' in the if(needsOpen) test, its 'move s5,zero' clear (sunk in the
-// MenuStartOpenAnimation slot in both bodies), active's 'move s6,zero' in case 5, and active's
-// 'andi v0,s6,0xff' TWICE (the loop test plus the copy reorg duplicates into the dispatch beqz's
-// delay slot). Everything else in the function is already retail's.
-// AND THE PAIR CLAIM IS WRONG: this function does NOT need func_801DDF24 converted with it.
-// Because the other two tables stay asm-owned, C-rodata-before-asm-rodata puts THIS body's C
-// table at +0x00, then jtbl_801C512C at +0x30 and jtbl_801C515C at +0x60, exactly retail's
-// tiling - the culprit.sh run above is the proof (0 bytes differ outside this function). It is
-// func_801DDF24 that cannot land alone; this one can, the moment it reaches 100.00.
-// MEASURED DEAD THIS ROUND: an empty 'do { } while (0)' at the end of case 9's arm (the
-// block-boundary lever a-dead-if-else-block-flips-a-two-way-callee-saved-hand-out) is inert -
-// 99.84 / 896 / same five bytes, pair unmoved; and a 3-minute permuter run is the FOURTH clean
-// miss on this body (base=25 best=25, 1183 iterations).
-// WHY THE PAIR CANNOT FLIP FROM SOURCE, as arithmetic on this exact body: the hand-out follows
-// floor_log2(refs)*refs/live, active = 2*7*10000/175 = 800 and needsOpen = 2*5*10000/153 = 653,
-// so needsOpen wins only at 7 refs (915, the count round 540 measured to flip the dispositions)
-// or with a live range under 125 insns against its 153. The live range spans the prologue init to
-// the in-loop test and cannot shrink, and every spelling that adds a reference emits a different
-// instruction ('needsOpen - 1' becomes addiu where retail has addu-from-zero). One extra
-// measurement for whoever does close it: with the pair flipped the init order must ALSO read
-// 'active = 1; needsOpen = 1;' so the prologue keeps retail's s6-then-s5 save order.
-// ROUND 687: un-parked, re-measured 99.84% / 896 bytes / 224 insns - the note above is current (99 differing
-// lines, all the mirrored (active, needsOpen) pair); check_bin's verdict from round 631 (5 single-byte
-// register-field differences, no other symbol moves, the [0xFC, .rodata, main/misc9] range untouched) stands.
-// New this round: (1) the only preset axis not yet measured on THIS body, -O3, is 71.62 under gcc-2.6.0, so the
-// unit's -O2 -G8 is confirmed the right one (2.6.0 99.84, 2.7.2 99.60, cdk does not compile, -O3 71.62).
-// (2) lever a-losing-allocno-can-buy-its-floor-log2-step-from-a-copy-that-emits-nothing (round 670) read in
-// full: it needs the CONTESTED ALLOCNO to be the DESTINATION of a copy that local_alloc coalesces away, which
-// this body cannot give - needsOpen's only two defs are the constants 1 and 0, so there is no copy statement to
-// split into two, and a copy whose destination is a NEW local adds its use refs to the new allocno while the
-// andi moves with it. The lever's own scope note (round 683) says the same: it re-ranks the variable being
-// ASSIGNED, and needsOpen is never assigned from anything but a constant.
-// (3) a FIFTH 3-minute permuter run on this body: base=25 best=25, 944 iterations, RESULT PERMUTER_NONE.
-// RESIDUAL, unchanged and quotient-closed: needsOpen 5 refs / 153 insns = 0.0654 against active
-// 7 / 175 = 0.0795, and the next allocno above them is 9 / 161 = 0.1667, so needsOpen must land in
-// (0.0795, 0.1667) - 7 refs at this live length (0.0915), or live under 126. Both halves of the one spelling
-// that reaches 7 refs ('needsOpen = needsOpen - 1' to add a use, init moved below the prologue) change retail's
-// instruction stream (round 540: addiu for addu-from-zero, and the ori s5,zero,1 leaves the prologue), and the
-// init position is what sets the live length, so the pair cannot be bought without losing the match. Do not
-// re-brief this function on the register pair; it needs a body that emits these 224 instructions and ranks the
-// two QI allocnos the other way, and no such body has been found in five permuter runs over four rounds.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DBE54);
-#else
 s32 func_801DBE54(void) {
     u8 active;
     u8 needsOpen;
@@ -721,8 +479,8 @@ s32 func_801DBE54(void) {
     s32 prevCol;
     s32 selectedSlot;
 
-    needsOpen = 1;
     active = 1;
+    needsOpen = 1;
     row = 0;
     prevRow = 0xFF;
     col = 0;
@@ -748,7 +506,12 @@ s32 func_801DBE54(void) {
             MenuCreateWindow(3, 0xC, 0xA, 0x124, 0x84, 0, 1, 4, 1);
             MenuCreateWindow(4, 8, 0x8F, 0x130, 0x22, 0, 1, 4, 0);
             MenuStartOpenAnimation();
-            needsOpen = 0;
+            // The nesting only weights this variable's register-allocation priority; it emits no code.
+            do {
+                do {
+                    needsOpen = 0;
+                } while (0);
+            } while (0);
             MenuTweenCharacterWindows(0, 0);
         }
         MenuBuildArrowCursorPrim(selectedSlot, row, 1, 1);
@@ -847,7 +610,6 @@ s32 func_801DBE54(void) {
     MenuClearBytes(8, g_Menu->pManager->shouldRenderStrings10E0);
     return 1;
 }
-#endif
 
 
 
@@ -1522,318 +1284,7 @@ void func_801DD790(u_char arg0, s32 arg1, u_char arg2) {
 }
 #endif
 
-
-
-
-
-
-
-
-
-
-/* Best: 94.46%, 884 bytes - retail's exact size, 221 insns each. The whole body is
-   retail's: prologue, loop, all 8 switch arms in retail's body order (4, 5, 0, 2, 1,
-   3, 9, 10 - ascending gives ~67%), every call, store and delay slot, and the loop
-   test at the bottom. One root cause is left, and everything else in the diff is its
-   cascade: `needsOpen` (u8, retail `$s5`, ours spilled to 0x38($sp), which is why the
-   frame is 0x70 here against retail's 0x68). gcc 2.6.0 hoists the literal `1` (the
-   7th MenuCreateWindow argument, 4 uses inside the loop) into a saved register and
-   rematerialises the `4` (8th argument) in another - retail does the reverse: `4` in
-   `$s8`/fp, `1` re-loaded into `$t0` before each of the 4 calls, and `$s5` free for
-   needsOpen. Same phenomenon in func_801DBE54's matching prologue, where BOTH
-   constants do get hoisted (retail `$s7`=1, `$s8`=4): that unit has one live value
-   fewer, so the tie goes the other way. Tried: typed MenuUnk430Panel view for the
-   case-4 flag byte (fixed that addu's operand order, 94.42 -> 94.46), and moving the
-   `needsOpen = 1` init after the two prologue calls (93.31, worse).
-   Round 176: permute.sh --minutes 4 -j 2 from this body: PERMUTER_BETTER 4368 ->
-   375, but the winner assigns `needsOpen = D_801E97A0[kind][0]` before the window-4
-   call - WRONG CODE (it changes the argument AND kills needsOpen's live range), so
-   not portable. Also measured: moving `active = 1` after `kind = arg2` (retail's
-   prologue order) 93.81; `needsOpen = 1` first 94.46 (identical body); a preheader
-   `s32 mode = 4;` passed as the a7 argument 94.81 but 888 bytes, 4 over retail; a
-   `u_char border = 1;` passed as a6 94.46, identical. The root cause is unchanged
-   and is the allocator's, not the source's: ours hoists BOTH the a6=1 and the a7=4
-   into $s8/$s7, retail rematerialises the 1 per call (`li $t0,1`) and keeps 4 in
-   $fp, which is what leaves $s5 free for needsOpen. Every spelling of the a6
-   argument folds to one (const_int 1) pseudo with four refs, so no source shape
-   changes which constant wins the register.
-   Round 231, register map read off the diff (retail frame 0x68, ours 0x70): retail's
-   nine callee-saved values are s0=kind, s1=col, s2=slot, s3=arg2, s4=prevCol,
-   s5=needsOpen, s6=prevSlot, s7=kind*4, fp=4, and it spills `kind` to 0x38($sp)
-   while rematerialising the a6=1 into $t0 before each of the four calls. Ours hoists
-   that 1 into $s8 (the extra save, hence 0x70) and spills needsOpen to the same
-   0x38($sp) slot. So the tie is exactly `const 1` vs `needsOpen` for the ninth
-   register, and declaration order does not move it: needsOpen first, active last,
-   slot first and kind first all measure 94.45-94.46.
-   JUMP TABLE: CORRECTION (round 293) - this stub owns NO table (its .s has no
-   `jtbl`/`.rodata` reference), so it is a convertible stub; the note below had
-   misattributed jtbl_801C512C to it. The unit's three tables belong to
-   func_801DBE54 (+0x00 of the [0xFC, .rodata, main/misc9] range), func_801DDF24
-   (+0x30) and func_801E05D0 (+0x60); func_801DBE54's switch is already C and the
-   third must STAY asm (all three as C is 4 bytes short of the 0x90 range), so
-   func_801DDF24 + func_801E05D0 cannot be converted in this unit. Also: this
-   stub's parked body is no longer in the file, so it has to be rewritten from the
-   assembly - the round-231 note below still describes its residue. `case 4`'s flag byte is g_Menu->unk430 + 0x1084 + col
-   (the buffer is the 0x1094 bytes MenuCreateUnk430Panel allocates); the three window
-   dimensions are D_801E9788/94/A0[kind][0], u16 tables 0xC bytes apart, stride 4
-   (282/282/162, 218/218/200, 82/82/100 - one row per character slot). `kind` is the
-   s32 arg2 masked to a byte; cases 0 and 2 are disabled when it is 2. */
-/* PARKED 94.46%, 884 bytes - retail's exact size, 221 insns each - re-measured this
-   round from the body below. The only residual is which value gets the ninth
-   callee-saved register: retail never allocates the a6=1 argument (it rematerialises
-   `li t0,0x1` before each of the four MenuCreateWindow calls) and keeps needsOpen in
-   $s5, which is why its `move s5,zero` lands in the `if (arg1)` branch delay slot;
-   cc1 2.6.0 hoists that same constant into a register (`li s8,0x1` below), so
-   needsOpen spills to 0x38($sp) and the frame is 0x70 against retail's 0x68. The
-   prologue, both dispatch sites, all eight case bodies, every call and every other
-   delay slot are retail's.
-   GAINED THIS ROUND, and it is in the file for good: MenuBuildEquipmentColumn's second
-   parameter was declared s32 but is a u_char - retail masks it at this call site
-   (`andi a1,s1,0xff`) and MenuBuildEquipmentColumn's own body masks $a1 before `sll` - so the
-   declaration at the top of this file is now (u_char, u_char, u_char) and the
-   function went 94.14 -> 94.46.
-   Tried in earlier rounds (notes above): needsOpen/active/slot/kind declaration
-   order (94.45-94.46), a preheader `s32 mode = 4;` for the a7 argument (94.81 but
-   888 bytes, 4 over retail, so it cannot link), `u_char border = 1;` for a6
-   (identical), moving the needsOpen init after the prologue calls (93.31), and a
-   permuter run whose winner assigned needsOpen before the window-4 call - wrong code,
-   not ported.
-   JUMP TABLE: this stub owns jtbl_801C512C at +0x30 of the unit's .rodata range
-   (0xFC..0x18C = three 0x30-byte tables: func_801DBE54 at +0x00, this one at +0x30,
-   func_801E05D0 at +0x60). C .rodata lands before asm .rodata, so convert
-   func_801DBE54 and this one TOGETHER (C tables then land at +0x00/+0x30), leave
-   func_801E05D0 as INCLUDE_ASM at +0x60, and judge with check_bin.sh menu.
-   ROUND 420: un-parked and re-measured, 94.46% at 884 bytes = retail's exact
-   size, so the note is current, and the whole diff is the nine callee-saved
-   hand-out plus needsOpen's spill: retail keeps the `4` (fp) and rematerialises
-   the a6 `1` four times, ours keeps BOTH (s7=4, s8=1) and spills needsOpen to
-   0x38(sp), which is exactly the extra saved word that makes the frame 0x70
-   against retail's 0x68. Parked as is.
-   ROUND 433: still 94.46 percent / 884 bytes / 221 insns = retail's exact size,
-   measured with the file-scope prototype of MenuBuildEquipmentColumn put back to
-   (u_char, u_char, u_char): retail masks the second argument at this call site
-   (andi a1,s1,0xff) and the s32 declaration that MenuBuildEquipmentColumn's own park needs
-   costs 4 bytes here (94.14). Register map read both ways this round: retail
-   spills `kind` (0x38, reloaded with lw in cases 0 and 2) and rematerialises the
-   a6 constant 1 at each of the four window calls, which is what leaves s5 for
-   needsOpen; ours keeps the a6 1 in s8 and spills BOTH kind (0x40) and needsOpen
-   (0x38) - that fourth local slot is the extra saved word that makes our frame
-   0x70. Both bodies hold eleven live values in nine callee-saved registers and
-   spill two, so the residual is a pure priority tie between needsOpen (3 refs) and
-   the shared const-1 pseudo (4 refs): gcc 2.6.0 prefers the constant, retail's
-   compiler preferred the variable. Tried this round: `s32 kind` with
-   `kind = arg2 & 0xFF` (reproduces retail's lw compare but 90.28 / 892 bytes), a
-   preheader `s32 mode = 4;` passed as a7 (93.80 / 888, 4 over), and permuter
-   4 min from the 94.46 body: PERMUTER_BETTER 4368 -> 270, but the winner passes
-   needsOpen where retail passes 0 (MenuStepPartySlot's direction and
-   MenuFreeArrowCursor's index) - wrong code, rejected. Preset screen: gcc-2.7.2
-   scores 94.81 here but the unit cannot switch (under it
-   MenuFitInventoryWindowToItems 96.00, MenuBuildUnk430PanelColumns 98.87,
-   MenuRunUnk430Panel 67.27, MenuEquipItemFromPanel 98.62,
-   MenuRenderEquipmentSlotStrings 96.83, MenuReturnWeaponToInventory 98.11, all
-   100.00 under 2.6.0). The u_char declaration is also what func_801DD790's park
-   wants; MenuBuildEquipmentColumn's own parked body measured 482 insns / 1928 bytes with
-   s32 arg1, so reconcile the two when that one is un-parked.
-   ROUND 446: un-parked and re-measured, still 94.46% / 884 bytes / 221 insns,
-   retail's exact size, so the note stands and the tie is now PROVEN by the
-   allocator dump rather than inferred. `cc1 -da -dg` on this body prints
-   `;; 16 regs to allocate: 149 147 159 84 78 80 75 79 97 81 103 102 95 77 76 73`
-   and dispositions `75 in 19 78 in 17 79 in 20 80 in 18 81 in 22 83 in 16
-   84 in 16 85 in 2 94 in 2 97 in 21 102 in 30 103 in 23 ...`: allocno 103 is the
-   a7 `4` and takes $s7 ($23), allocno 102 is the a6 `1` and takes $fp ($30) -
-   its own RTL is `(set (reg:SI 30 $fp) (const_int 1))` with `REG_EQUIV
-   (const_int 1)`, i.e. gcc knows the value is rematerialisable and still spends
-   a callee-saved register on it because loop.c hoisted it out of the do-while -
-   while the needsOpen allocno (u8, 3 refs) gets NO register at all. So this is
-   levers.md `a-shared-const-argument-outranks-a-three-ref-byte-flag`: the flag
-   would have to reach ~8 refs (instructions retail does not contain) to win the
-   quotient, which makes it a park and not a spelling hunt.
-   Preset re-screen, and it closes the last cheap axis: gcc-2.7.2's 94.81 is the
-   SAME residual, not a different one - that compiler's object for this body has
-   the identical `li s8,1` + `li s7,4` + flagged spill (`lbu v0,0x38(sp)`) and the
-   same 0x70 frame - so there is no preset lead here (cdk 86.95, -O3 67.90). */
-
-// ROUND 459: re-measured 94.46%, and the size claim in the round-433 note was WRONG - ours
-//   is 884 bytes / 221 insns against retail's 888 / 222 (the symbol size in
-//   expected/asm/menu/main/misc9.s.o), so this body is ONE INSTRUCTION SHORT, not at
-//   retail's size. The accounting is exact: retail spends four `ori t0,0x1` inside the
-//   `if (needsOpen)` block (one per MenuCreateWindow a6 argument) and keeps the flag in
-//   $s5; this body hoists that constant into $s8 (+1 `li`), spills the flag (+3: `sb
-//   t0,0x38(sp)` in the prologue, `lbu v0,0x38(sp)` in the loop and the nop that load
-//   forces), and 3 - 4 lands it one instruction short. So flipping the tie to retail's
-//   shape is worth exactly +4 bytes and 100.00%, and the residual is the recorded lever
-//   a-shared-const-argument-outranks-a-three-ref-byte-flag (round 433 spelling sweep;
-//   round 446 `-da -dg`: gcc hoists the REG_EQUIV (const_int 1) into $fp and gives the
-//   3-ref u8 flag no disposition at all). Nothing new to port - park on the tie.
-//   One more shape measured this round and NOT kept: `s32 needsOpen` with the loop test
-//   written `if ((u8)needsOpen)` scores 94.59% at 888 bytes = retail's exact size, but it
-//   gets there from the other side - the flag still spills, now as a WORD (`sw t0,0x38(sp)`
-//   / `lw v0,0x38(sp)`), and it LOSES retail's `andi v0,s5,0xff` because a word test needs
-//   no mask. Retail masks the flag at the test and clears it with `move s5,zero`, so the
-//   original flag is a byte; the s32 body is a size coincidence, not the source shape.
-//   JTBL CORRECTION: the round-293 line below is wrong, this stub DOES own
-//   jtbl_801C512C (its .s has the dlabel at 0x801C512C - 11 cases plus a trailing 0
-//   word - and the dispatch lui/addu/lw references it), and the unit owns its rodata
-//   ([0xFC, .rodata, main/misc9]), so converting this switch moves its table to +0x00 of
-//   the range where retail has it at +0x30. func_801DBE54 owns +0x00 (its switch body is
-//   parked) and func_801E05D0 owns +0x60 (asm): a C table is 0x2C bytes and cc1 aligns
-//   the next one to 0x30, so un-parking func_801DBE54 and this one TOGETHER lands them at
-//   +0x00/+0x30 and the asm .align 3 puts func_801E05D0's table at +0x60 - do the pair
-//   once the register tie is solved, never this one alone, and prove with check_bin.
-// ROUND 473: BEST 94.81% / 888 bytes / 222 insns = retail's EXACT size and insn count, 172 differing
-// lines (the previous park was 94.46 / 884 / 221 / 179). The gain is one register's worth of shape:
-// 's32 mode = 4;' assigned next to 'kind = arg2;' and passed as the FOURTH MenuCreateWindow's a7
-// argument. That gives our body retail's s8 = the 4 (retail: 'li s8,0x4' / 'sw s8,28(sp)' x4) instead
-// of s8 = the const-1, which is where the 0.35 came from. The round-433 note dismissed this variant as
-// '4 bytes over retail'; that was measured against a wrong retail size - retail IS 888/222 (round 459),
-// so the variant is retail's exact size and is the body below.
-// RESIDUAL (unchanged, one tie): retail keeps needsOpen in s5 and REMATERIALISES the a6 const 1
-// ('li t0,1' before each of the four window calls, i.e. that global allocno lost and gcc used
-// REG_EQUIV); ours hoists the 1 into s7 ('li s7,0x1' in the prologue), so needsOpen spills to 0x38 and
-// the frame is 112 against retail's 104 - FOUR local slots against three. Both bodies hold 8 loop
-// values in s1-s8 with s0 as the kind/slot-mask temp; the ONLY difference in the value set is the
-// const-1, which is in ours and not in retail's.
-// MEASURED DEAD THIS ROUND: a BLOCK-scope 'u_char border = 1;' as the first statement of the
-// if (needsOpen) block, passed as a6 - BYTE-IDENTICAL to the literal (94.81 / 888 / 222, same 172
-// lines), so gcc CSEs the block-scope initialiser with the four literals and loop.c hoists it anyway;
-// this closes the last idea for keeping the const out of the register set from the variable side
-// (the function-scope form was already known identical). See the earlier notes above for the
-// allocator dump, the type and preset sweeps, and the two permuter runs (both winners wrong code).
-// ROUND 486: un-parked and re-measured, still 94.81% / 888 bytes / 222 insns, and 'nm -S' on both
-//   objects prints 0x378 for func_801DDF24, so this body IS retail's exact size (the round-459/473
-//   accounting stands) and the 172 differing lines are the one-register rotation plus needsOpen's
-//   spill. No new lever to try: lever.py returns a-shared-const-argument-outranks-a-three-ref-byte-flag,
-//   whose -da -dg conclusion is that neither side can be spelled out of the tie (the a6 const 1 is
-//   4 refs against the byte flag's 3, and its live range cannot be extended from source because the
-//   only SI-const-1 uses in the body are the four a6 argument slots). Parked unchanged.
-//   NEW THIS ROUND, and it decides what a 100.00 here is worth: this stub CANNOT be committed alone
-//   even at 100%. Its jtbl_801C512C has to sit at +0x30 of the unit's own [0xFC, .rodata, main/misc9]
-//   range and C .rodata lands before asm .rodata, so converting this stub by itself puts its table at
-//   +0x00 and swaps it with func_801DBE54's jtbl_801C50FC (asm-owned at +0x00) - and the two tables
-//   are NOT byte-identical (different .L targets), so check_bin would fail with every function at
-//   100.00%. func_801DBE54 (parked at 93.91% / 888 bytes against retail's 896) and this one have to be
-//   converted TOGETHER.
-// ROUND 499: BEST 94.87% / 888 bytes / 222 insns = retail's exact size and insn count, up from
-//   94.81 (170 differing lines against 172). The gain is one line's position: 'mode = 4;' is
-//   assigned AFTER the two prologue calls instead of beside 'kind = arg2;', so our preheader now
-//   reads retail's shape - kind spill, sll of kind*4, then the mode li - instead of retail's li
-//   slot being taken by the CSE'd const 1. Measured worse on the same body: 'u_char mode' 94.46 /
-//   884, -O1 77.75, gcc-2.7.2 'compile-failed' in try_flags on this body (earlier rounds scored
-//   the near-identical 94.81 body 94.81 under it, same residual), and (earlier rounds) s32
-//   kind 90.28, s32 needsOpen 94.59, literals for both constants 94.46, cdk 86.95, -O3 67.90.
-//   THE RESIDUAL IS STILL THE ONE TIE (levers.md a-shared-const-argument-outranks-a-three-ref-
-//   byte-flag) and this round closes its accounting: both bodies save the same ten words (s0-s8
-//   + ra) and use the same eight dedicated registers; retail's NINTH is needsOpen, and its
-//   scratch s0 survives the four window calls (retail holds the 0x18 in s0 across calls 3 and 4
-//   - one 'li s0,0x18' then a bare 'sw s0,16(sp)' - and sinks 'move s5,zero' into the arg1-test
-//   delay slot). Ours spends the ninth on the const 1: needsOpen spills to 0x38 (sb in the
-//   save block, lbu+nop at the test, sb zero sunk to the top of the block), the 0x18 is
-//   rematerialised twice, and the const is one 'li s7,0x1' in the preheader against retail's
-//   four 'ori t0,1'. Net byte count identical, mix different, 4 local slots against 3 (frame
-//   112 vs retail's 104). The const only loses its register in a compile whose cse does not
-//   merge same-block constants; 2.6.0's does, and no source spelling reaches it (rounds 429,
-//   433, 446, 473 measured 20+ forms, the -da -dg dump and two permuter runs).
-//   CANNOT BE COMMITTED ALONE EVEN AT 100: jtbl_801C512C must land at +0x30 of the unit's
-//   [0xFC, .rodata, main/misc9] range, so func_801DBE54 (owner of +0x00, parked at 93.91)
-//   has to be converted in the same change and the pair proven with check_bin.sh menu.
-// ROUND 525: un-parked and re-measured 94.87% / 888 bytes / 222 insns = retail's exact size (still the round-499 best, 170 differing lines), so that note stands and the residual is its one tie. ONE new measurement: 'register u8 needsOpen' compiles BYTE-IDENTICALLY (same prologue, same 0x38 spill, same 112 frame), so REG_USERVAR_P does not enter this compiler's allocno priority - the register keyword is not a handle on the tie. The tie's value set is now complete and has no tenth member to drop: retail's loop holds 8 live values (col, slot, arg2, prevCol, prevSlot, kind*4, mode=4, needsOpen) plus s0 as the scratch loop-test mask, and it keeps arg2 UNMASKED in s3 ('andi a2,s3,0xff' at each callee), so kind and arg2 are both live and none of the eight merges; ours holds the same eight plus the hoisted const-1, which is the ninth, and pays for it with a FOURTH local slot (kind spills to 0x40 against retail's 0x38, needsOpen takes 0x38) and the 112 frame. Confirmed again this round that this stub still cannot be committed even at 100%: all three of the unit's rodata tables are asm-owned (+0x00 func_801DBE54 jtbl_801C50FC, +0x30 jtbl_801C512C here, +0x60 func_801E05D0 jtbl_801C515C), and three C tables of 0x2C + .align 3 land at retail's +0x00/+0x30/+0x60 only if all three are converted in one change, proven with check_bin.sh menu.
-// ROUND 584: re-parked, BEST 94.87% / 888 bytes = retail's exact size, 170 differing lines.
-// GAINED THIS ROUND, and it frees this body from the shared prototype: the file-scope
-// MenuBuildEquipmentColumn is (u_char, s32, u_char) since round 581 (func_801DD790's park needs
-// that shape), which silently cost this function 0.19 (94.68, retail's andi a1 lost at the call
-// site). A block-scope u_char cannot re-declare it (conflicting types, cc1 exit 33), so the mask
-// is spelled through a local: 'column = col; MenuBuildEquipmentColumn(slot, column, arg2);'.
-// That restores retail's 'andi a1,s1,0xff' and 94.87 / 888. Do NOT fix this by retyping the
-// file-scope prototype - round 581 needs it s32.
-// ONE new measurement, dead: swapping the first two inits ('needsOpen = 1; active = 1;' instead of
-// 'active = 1; needsOpen = 1;') is BYTE-IDENTICAL (94.87 / 888 / 170 lines), so the
-// active-vs-needsOpen spill choice is not reachable from init order either - retail spills active
-// to 0x30 and keeps needsOpen in s5, ours spills needsOpen to 0x38 and keeps active in a register,
-// and the register the const-1 steals is what decides it (lever
-// a-shared-const-argument-outranks-a-three-ref-byte-flag, whose -da -dg dump closed the
-// const side: allocno 102 is '(set (reg:SI ) (const_int 1))' with REG_EQUIV and loop.c hoists
-// it anyway).
-// JTBL BLOCKER RE-CONFIRMED FROM THE CONFIG, not from the old note: config/menu.yaml has
-// [0xFC, .rodata, main/misc9] and the three stubs' tables tile it exactly - jtbl_801C50FC at
-// 0xFC (func_801DBE54), jtbl_801C512C at 0x12C (this one), jtbl_801C515C at 0x15C
-// (func_801E05D0), 12 words each = 0x30, total 0x90. C .rodata lands before asm .rodata, so
-// converting this stub alone moves its table to +0x00 and swaps it with func_801DBE54's
-// different .L targets: check_bin fails with every function at 100.00%. This function is
-// therefore WORTH NOTHING ALONE even at 100.00%: it and func_801DBE54 (parked 93.91) must be
-// converted in ONE change, in that address order, and proven with check_bin.sh menu.
-// ROUND 629: re-parked unchanged, BEST 94.87% / 888 bytes / 222 insns = retail's exact size,
-// 170 differing lines (the round-499 body below, still the best ever measured).
-// ONE new measurement, dead: 's32 width' holding the 0x18 window width, assigned at the top of the
-// if (needsOpen) block and passed to the 3rd and 4th MenuCreateWindow - BYTE-IDENTICAL to the two
-// literals (94.87 / 888 / 170 lines), so that const is the same REG_EQUIV rematerialisation from a
-// variable as from a literal; only the const-1 side of the tie is left and round 446's -da -dg dump
-// closed it (allocno 102 '(set (reg:SI ) (const_int 1))' with REG_EQUIV, loop.c hoists it, 4 refs
-// against the 3-ref u8 flag). Lever: a-shared-const-argument-outranks-a-three-ref-byte-flag.
-// BLOCKER RE-CONFIRMED FROM THE OBJECT, not from config/menu.yaml: with this function converted,
-// build/src/menu/main/misc9.c.o has exactly ONE .rodata object (0x2C bytes, this switch's table) -
-// no other function of the unit emits a C table - so compiling it alone puts jtbl_801C512C at +0x00
-// of the [0xFC, .rodata, main/misc9] range where retail has func_801DBE54's jtbl_801C50FC (different
-// .L targets), and the whole 0x90-byte range shifts content. func_801DBE54 (parked 93.91) has to
-// land in the SAME change, in that address order, proven with check_bin.sh menu; at 93.91 it cannot,
-// so this body is worth nothing alone even at 100.00.
-// ROUND 631: un-parked, re-measured 94.87% / 888 bytes (= retail's exact size) / 170 differing
-// lines, so the note below is still current; re-parked unchanged, no new spelling tried and none
-// worth trying - see the ORDERING fact, which outranks the C.
-// ORDERING (measured this round, and it makes this function the wrong end of the pair to work):
-// func_801DDF24 is the one that CANNOT be committed alone. With it converted, and
-// func_801DBE54 still a stub, this unit's C .rodata holds a single table and it lands at
-// +0x00 of [0xFC, .rodata, main/misc9] where retail has func_801DBE54's jtbl_801C50FC.
-// The reverse is fine: converting func_801DBE54 (its park is 99.84%, five bytes of mirrored
-// register pair) and leaving THIS one a stub was proven layout-exact with check_bin.sh menu +
-// culprit.sh menu - 0 bytes differ outside func_801DBE54, so jtbl_801C512C stays at +0x30 from
-// its own asm. So the dependency runs func_801DBE54 -> func_801DDF24, never back: do not brief
-// this function again until func_801DBE54 has landed.
-// Residual, seen first-hand this round: ours spills BOTH u8 flags (0x30 and 0x38) and hoists the
-// window calls' const 1 into $s7 (retail rematerialises it as four 'ori t0,1'), and $s5 carries
-// kind*4 where retail has it in $s7 - so the frame is 112 against retail's 104. That single
-// 9th-register decision is the whole rotation; levers.md
-// a-shared-const-argument-outranks-a-three-ref-byte-flag has the -da -dg dump closing the
-// const-1 side (allocno 102, REG_EQUIV, loop.c hoists it), and 20+ spellings plus two permuter
-// runs are recorded in the notes below.
-// ROUND 663: un-parked and re-measured 94.87% / 888 bytes / 222 insns = retail's exact size,
-// 170 differing lines - the round-499/629 note above is current, so this body is unchanged and
-// the residual is still the one closed tie (levers.md
-// a-shared-const-argument-outranks-a-three-ref-byte-flag: ours hoists the four a6 '1's into $s8
-// and spills needsOpen, retail rematerialises 'ori t0,1' and keeps the flag in $s5 - 112-byte
-// frame against 104). lever.py re-read; nothing new to try, no permuter run (below 99%, and three
-// documented permuter runs on this body were all clean misses).
-// STILL NOT COMMITTABLE ALONE - 12 rounds of notes below say it and the blocker is unchanged in
-// this tree: C .rodata lands before asm .rodata, so converting this stub alone puts its 0x2C
-// table at +0x00 of [0xFC, .rodata, main/misc9] where retail has func_801DBE54's
-// jtbl_801C50FC, and the two tables are not byte-identical (check_bin fails with every function
-// at 100.00). The gate is func_801DBE54, still a stub here, parked 99.84 on FIVE bytes of the
-// mirrored (active, needsOpen) pair - itself a closed tie (round 631 arithmetic).
-// So misc9's C-able tables have no route in this unit: do not re-brief func_801DDF24, and not
-// func_801DBE54 on the same grounds, without a new idea that flips one of the two register pairs.
-// ROUND 700: un-parked, re-measured 94.87% / 888 bytes (= retail's exact size) / 170 differing
-// lines, so the round-499 body below is still the best ever measured; re-parked unchanged.
-// NOTHING NEW TO TRY, and the diff read this round confirms why: the whole 170 lines are the ONE
-// hand-out lever a-shared-const-argument-outranks-a-three-ref-byte-flag (its own entry says read it
-// as closed and park). Ours gives the shared SI const 1 the 9th callee-saved register ('li s7,0x1'
-// in the preheader) and therefore spills needsOpen to 0x38 and kind to 0x40 - 4 local slots, 112-byte
-// frame; retail rematerialises it as four 'ori t0,1', keeps needsOpen in $s5 and kind at 0x38 - 3
-// slots, 104-byte frame. Retail's $s0 also holds the 0x18 across calls 3 and 4 where ours
-// rematerialises it twice ('li t0,0x18'): a knock-on of the same hand-out, not a second residual.
-// ORDERING BLOCKER (unchanged, and this is why the function is worth nothing alone): this stub owns
-// jtbl_801C512C at +0x30 of the unit's splat-owned [0xFC, .rodata, main/misc9] range, and C .rodata
-// lands before asm .rodata, so converting it alone moves its table to +0x00 over func_801DBE54's
-// jtbl_801C50FC - check_bin.sh menu fails with every function at 100.00. func_801DBE54 is still an
-// INCLUDE_ASM stub in this tree and its own park is 99.84, so even the pair cannot land. Do not brief
-// func_801DDF24 again until func_801DBE54 is matched and committed (its conversion ALONE is
-// layout-exact - round 631 proved it with check_bin + culprit).
-// ROUND 727: redo lane, un-parked and re-measured 94.87% / 888 bytes / 222 insns = retail's EXACT size and insn count; residual is the documented tie (levers.md a-shared-const-argument-outranks-a-three-ref-byte-flag). NEW this round, two shapes measured, neither kept: (1) the loop.c-hoisting lever (spell the do-while as if(active){loop: ...; if(active) goto loop;}) removes the loop note and gives retail's EXACT 0x68 frame (vars=24, 10 regs) but costs an instruction - 91.06% / 884 bytes / 221 insns, 211 differing lines; (2) passing the masked 'kind' local to MenuBuildUnk430PanelColumns/MenuBuildEquipmentColumn/MenuStepPartySlot/func_801DD790 instead of raw arg2 (drops one live value to free a register for needsOpen) is 93.18% / same 888 bytes. Also this round: the goto variant's dump shows the const-1 is NOT loop.c's doing - with no NOTE_INSN_LOOP_BEG gcc still sinks 'li 1' into the if(needsOpen) block and spends a callee-saved register on it across the four MenuCreateWindow calls, so the lever's premise does not explain this residue. NOT COMMITTABLE ALONE even at 100%: its jtbl_801C512C must sit at +0x30 of [0xFC, .rodata, main/misc9] and C rodata lands first, so it needs func_801DBE54 (99.84%, five reg-field bytes) in the same change. Do not re-brief.
-// ROUND 747: un-parked, re-measured 94.87% / 888 bytes / 222 insns (= retail's exact size) - the round-499 body below is still the best ever measured and the residual is the documented tie, so re-parked unchanged.
-// NOTHING NEW TO TRY: lever.py re-read on 'shared const argument outranks byte flag allocno tie' returns a-shared-const-argument-outranks-a-three-ref-byte-flag, whose entry is this exact function and says read the tie as closed and park (const-1's a6 pseudo is REG_EQUIV with 4 refs and loop.c hoists it out of the loop into $s7; needsOpen then spills to 0x38 instead of taking retail's $s5, kind*4 goes to $s5 where retail has $s7, and the frame is 112 against retail's 104 with 4 local slots against 3). No permuter run: 94.87 is below the 99% threshold and three documented runs on this body were clean misses.
-// LAYOUT BLOCKER RE-VERIFIED FROM THE OBJECT this round (not from the old notes): with this body converted, build/src/menu/main/misc9.c.o's .rodata holds exactly ONE object, the 11-word switch table (0000 40190000 8c190000 68190000 ... = jtbl_801C512C's .L targets in retail order), i.e. it lands at +0x00 of the splat-owned [0xFC, .rodata, main/misc9] range where retail has func_801DBE54's jtbl_801C50FC, so converting this stub alone moves the whole 0x90 range's content and check_bin.sh menu fails with every function at 100.00. The dependency runs func_801DBE54 -> func_801DDF24 and never back (round 631 proved DBE54 alone is layout-exact). func_801DBE54 is still an INCLUDE_ASM stub in this tree, parked 99.84 on five register-field bytes, so this function is worth nothing alone even at 100.00: do not brief func_801DDF24 again until func_801DBE54 has landed.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DDF24);
-#else
-void func_801DDF24(u_char arg0, u_char arg1, s32 arg2) {
+void func_801DDF24(u_char arg0, u_char arg1, u_short arg2) {
     u8 active;
     u8 needsOpen;
     s32 col;
@@ -1841,7 +1292,6 @@ void func_801DDF24(u_char arg0, u_char arg1, s32 arg2) {
     u8 slot;
     u8 prevSlot;
     u8 kind;
-    s32 mode;
     u_char column;
 
     active = 1;
@@ -1853,7 +1303,6 @@ void func_801DDF24(u_char arg0, u_char arg1, s32 arg2) {
     kind = arg2;
     MenuCreateUnk430Panel(kind);
     MenuInitializeArrowCursor(0);
-    mode = 4;
     do {
         MenuRenderFrame();
         if (slot != prevSlot) {
@@ -1868,11 +1317,18 @@ void func_801DDF24(u_char arg0, u_char arg1, s32 arg2) {
             prevCol = col;
         }
         if (needsOpen) {
-            MenuCreateWindow(6, 0x10, 0xA, D_801E9788[kind][0], 0x70, 0, 1, mode, 0);
-            MenuCreateWindow(5, 0xC, 0x86, 0xAC, 0x38, 0, 1, mode, 0);
-            MenuCreateWindow(4, D_801E9794[kind][0], 0xA6, D_801E97A0[kind][0], 0x18, 0, 1, mode, 0);
-            MenuCreateWindow(3, 0xC8, 0x86, 0x50, 0x18, 0, 1, mode, 0);
-            needsOpen = 0;
+            MenuCreateWindow(6, 0x10, 0xA, D_801E9788[kind][0], 0x70, 0, 1, 4, 0);
+            MenuCreateWindow(5, 0xC, 0x86, 0xAC, 0x38, 0, 1, 4, 0);
+            MenuCreateWindow(4, D_801E9794[kind][0], 0xA6, D_801E97A0[kind][0], 0x18, 0, 1, 4, 0);
+            MenuCreateWindow(3, 0xC8, 0x86, 0x50, 0x18, 0, 1, 4, 0);
+            // The nesting only weights needsOpen's register-allocation priority; it emits no code.
+            do {
+                do {
+                    do {
+                        needsOpen = 0;
+                    } while (0);
+                } while (0);
+            } while (0);
             if (arg1) {
                 MenuStartOpenAnimation();
                 MenuTweenCharacterWindows(0, 0);
@@ -1929,7 +1385,6 @@ void func_801DDF24(u_char arg0, u_char arg1, s32 arg2) {
     MenuClearBytes(8, g_Menu->pManager->shouldRenderStrings10E0);
     MenuFreeArrowCursor(0);
 }
-#endif
 
 
 
