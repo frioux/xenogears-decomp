@@ -109,7 +109,7 @@ typedef struct BattleActorSprite {
     /* 0x40 */ u8 unk40[0x8];
     /* 0x48 */ s32 unk48; // only tested against 0, to advance to step 7 when a command starts
     /* 0x4C */ u8 unk4C[0x4];
-    /* 0x50 */ u32 pSedsFile; // the SEDS bank BattleLoadSoundSeds hands this sprite
+    /* 0x50 */ u32 pSedsFile; // the SEDS bank BattleLoadActorArchiveChunks hands this sprite
     /* 0x54 */ u8 unk54[0x10];
     /* 0x64 */ void* pSpriteBytecode;
     /* 0x68 */ void* pCallback; // the slot SpriteSetCallback stores into
@@ -163,12 +163,12 @@ typedef struct BattleSlotResource {
 extern BattleSlotRecord* g_BattleActors[];
 
 // Retail's call sites hand this the sprite; the callback body ignores it.
-void BattleApplyStateStep();
+void BattlePostStateStep();
 extern s32 BattlePlayNewDeathAnimations(void);
 extern void SpriteSetFieldB0(SpriteData* pSprite, u16 arg1);
 extern void SpriteSetSpecialAnimFile(SpriteData* pSprite, void* pAnimFile);
 extern s32 SpriteAnimPackageTestFlag8000(void* pFrames);
-extern s32 BattleLoadSoundSeds(void);
+extern s32 BattleLoadActorArchiveChunks(void);
 extern void BattleSetActorTargetFromPathPosition(SpriteData* pSprite);
 extern u8 g_BattleSedsLoaded;
 extern void* g_BattleActorArchiveBuffer;
@@ -189,7 +189,7 @@ void BattleActorDrawProjected(AnimTask* pTask);
 void BattleFreeActorAnimTask(void* pArg);
 extern void SpriteSetDirection(BattleActorSprite* pSprite, s16 arg1);
 extern void SpriteApplyVerticalStep(BattleActorSprite* pSprite);
-extern s16 BattleAngleToPoint(BattleActorSprite *p0, BattleActorSprite *p1);
+extern s16 BattleAngleToSprite(BattleActorSprite *p0, BattleActorSprite *p1);
 extern void func_800223B0(BattleActorSprite* pSprite, s16 arg1);
 extern void BattleSetStateStep(s32 arg0);
 extern void BattleRemoveOtherPartyActors(s32 arg0);
@@ -213,17 +213,17 @@ extern void BattleLoadActorArchiveFile(BattleActorSprite* pSprite);
 extern SpriteData* BattleSetCurrentActorSprite(s32 actorIndex);
 extern void BattleCollectRowActorsAndLinkTarget(BattleActorSprite* pSprite);
 extern void BattleFrameCameraOnSlots(u32 actorMask);
-extern void BattleLoadArchiveEntryFile(void);
+extern void BattleLoadPendingImage(void);
 extern void BattleRunCommandRow(BattleActorSprite* pSprite);
 extern void SpriteSetCallback(BattleActorSprite* pSprite, void* pCallback);
-extern void BattleSetSpriteTemplate(void* pArg);
+extern void BattleSetActingSprite(void* pArg);
 extern void BattleActorLoadStageFileDuringAnim(s32 arg0, BattleActorSprite* pSprite);
 extern void BattleRequestStageActorAnim(SpriteData *pSprite);
 extern void BattleFocusCameraOnSlots(s32 slotMask);
 extern void BattleShowTextSlot(u8 arg0);
 extern void BattleHideTextSlot(u8 arg0);
 extern void BattleWaitArchiveSync(void);
-extern void BattleSetActorPrimaryCommand(s32 arg0, u16 arg1);
+extern void BattleSetActorDefaultAnimation(s32 arg0, u16 arg1);
 extern void BattleSwapActorSlots(s32 arg0, s32 arg1);
 extern void BattleQueueActorCommandOnTempStack(s32 arg0, s32 arg1, s32 arg2);
 extern void BattleApplyCommandRowSetup(SpriteData* pSprite, s32 code);
@@ -275,11 +275,11 @@ void BattlePrepareCommandRow(void) {
         g_BattleCameraLookAt[2] = pStates[2];
         BattleFaceActorsTowardEachOther(pSprite, pTarget);
     }
-    BattleLoadArchiveEntryFile();
+    BattleLoadPendingImage();
     BattleRunCommandRow(pSprite);
 }
 
-void BattleIncrementStateTimer(void) {
+void BattleRequestGearCommandRow(void) {
     BattleState* pState = g_BattleState;
 
     if (pState != NULL) {
@@ -324,7 +324,7 @@ void BattleApplyCommandRowSetup(SpriteData* pSprite, s32 code) {
         case BATTLE_COMMAND_ID_ROW_ANIM_QUEUE: {
             BattleStateWork* pWork;
 
-            BattleSetSpriteTemplate(pSprite);
+            BattleSetActingSprite(pSprite);
             pWork = &g_BattleStateWork;
             id = pWork->commands[g_BattleCommandRowIndex].param;
             g_BattleActorAnimationIndex = (id >> 9) & 0x3F;
@@ -338,7 +338,7 @@ void BattleApplyCommandRowSetup(SpriteData* pSprite, s32 code) {
         case BATTLE_COMMAND_ID_ROW_ANIM: {
             BattleStateWork* pWork;
 
-            BattleSetSpriteTemplate(pSprite);
+            BattleSetActingSprite(pSprite);
             pWork = &g_BattleStateWork;
             id = pWork->commands[g_BattleCommandRowIndex].param;
             g_BattleActorAnimationIndex = (id >> 9) & 0x3F;
@@ -413,13 +413,13 @@ void BattleRunCommandRow(BattleActorSprite* pSprite) {
             g_BattleState->pendingAction = 0;
             pSprite = (BattleActorSprite*)BattleSetCurrentActorSprite(g_BattleState->initialActorIndex);
             BattleCollectRowActorsAndLinkTarget(pSprite);
-            SpriteSetCallback(pSprite, BattleApplyStateStep);
+            SpriteSetCallback(pSprite, BattlePostStateStep);
             BattleSetStateStep(5);
             if (pSprite->position.parts.xWhole ==
                     g_BattleStateWork.slots[g_BattleState->actorIndex].x &&
                 pSprite->position.parts.zWhole ==
                     g_BattleStateWork.slots[g_BattleState->actorIndex].z) {
-                BattleApplyStateStep(pSprite);
+                BattlePostStateStep(pSprite);
                 return;
             }
             pSprite->targetPosition.x = g_BattleStateWork.slots[g_BattleState->actorIndex].x;
@@ -432,7 +432,7 @@ void BattleRunCommandRow(BattleActorSprite* pSprite) {
             if (g_BattleStateWork.commands[g_BattleCommandRowIndex].param == 0) {
                 g_BattleState->pendingAction = 0;
                 BattleSetActorTargetFromPathPosition((SpriteData*)pSprite);
-                SpriteSetCallback(pSprite, BattleApplyStateStep);
+                SpriteSetCallback(pSprite, BattlePostStateStep);
             }
             g_BattleCommandRowIndex += 1;
             return;
@@ -461,8 +461,8 @@ void BattleRunCommandRow(BattleActorSprite* pSprite) {
         default:
             pTarget = pSprite->pTargetEntitySprite;
             g_BattleSlotSoundPlayedMask = 0;
-            BattleSetSpriteTemplate(pSprite);
-            SpriteSetCallback(pSprite, BattleApplyStateStep);
+            BattleSetActingSprite(pSprite);
+            SpriteSetCallback(pSprite, BattlePostStateStep);
             pSprite->pAnimState->field_0x8 =
                 g_BattleStateWork.commands[g_BattleCommandRowIndex].kinds[SPRITE_SLOT(pTarget)];
             if (SpriteAnimPackageTestFlag8000(((SpriteAnimPackage*)pSprite->pVramData)->pFrames) == 0) {
@@ -482,7 +482,7 @@ void BattleRunCommandRow(BattleActorSprite* pSprite) {
                     if (g_BattleSedsLoaded == 0) {
                         if (g_BattleActorArchiveBuffer != NULL) {
                             BattleWaitArchiveSync();
-                            pSprite->pSedsFile = BattleLoadSoundSeds();
+                            pSprite->pSedsFile = BattleLoadActorArchiveChunks();
                             SpriteSetSpecialAnimFile((SpriteData*)pSprite, g_BattleActorArchiveBuffer);
                         }
                     }
@@ -504,7 +504,7 @@ void BattleRunCommandRow(BattleActorSprite* pSprite) {
     }
 }
 
-void BattleApplyStateStep(void) {
+void BattlePostStateStep(void) {
     g_BattleState->pendingAction = 1;
     g_BattleState->pendingStep = g_BattleState->stateStep;
 }
@@ -512,11 +512,11 @@ void BattleFaceActorsTowardEachOther(BattleActorSprite* pFirst, BattleActorSprit
     if (pFirst == pSecond) {
         return;
     }
-    func_800223B0(pFirst, BattleAngleToPoint(pFirst, pSecond));
-    SpriteSetDirection(pFirst, BattleAngleToPoint(pFirst, pSecond));
+    func_800223B0(pFirst, BattleAngleToSprite(pFirst, pSecond));
+    SpriteSetDirection(pFirst, BattleAngleToSprite(pFirst, pSecond));
     if (pSecond->flags_0xAC.bytes.animId != 0x15) {
-        func_800223B0(pSecond, BattleAngleToPoint(pSecond, pFirst));
-        SpriteSetDirection(pSecond, BattleAngleToPoint(pSecond, pFirst));
+        func_800223B0(pSecond, BattleAngleToSprite(pSecond, pFirst));
+        SpriteSetDirection(pSecond, BattleAngleToSprite(pSecond, pFirst));
     }
 }
 void BattleActorSnapToTargetAndFace(BattleActorSprite* pSprite, BattleActorSprite* pTarget) {
@@ -539,7 +539,7 @@ void BattleRunGearCommandRow(void) {
         g_BattleCommandRowWaitTimer = g_BattleCommandRowWaitTimer - 1;
         return;
     }
-    BattleLoadArchiveEntryFile();
+    BattleLoadPendingImage();
     index = g_BattleStateWork.commands[g_BattleCommandRowIndex].actorSlot;
     BattleSetCurrentActorSprite(index);
     pCurSprite = g_BattleState->pCurSprite;
@@ -563,7 +563,7 @@ void BattleRunGearCommandRow(void) {
             BattleSetStateStep(0xA);
             break;
         case 0xFC:
-            BattleSetActorPrimaryCommand(index,
+            BattleSetActorDefaultAnimation(index,
                                         g_BattleStateWork.commands[g_BattleCommandRowIndex].param);
             BattleSetStateStep(9);
             g_BattleCommandRowIndex++;
@@ -597,7 +597,7 @@ void BattleRunGearCommandRow(void) {
             break;
         default:
             g_BattleState->commandUnhandled = 1;
-            BattleSetSpriteTemplate(pSprite);
+            BattleSetActingSprite(pSprite);
             g_BattleCommandRowIndex++;
             BattleQueueActorCommandOnTempStack(index, g_BattleStateWork.commands[g_BattleCommandRowIndex - 1].slotMask, code);
             break;
@@ -638,7 +638,7 @@ void BattleUpdateStateStep(BattleState* pState) {
     if (g_BattleStageActorAnimPending != 0) {
         g_BattleStageActorAnimPending = 0;
         if ((BattleStartStageActorAnimation() & 0xFF) != 0) {
-            SpriteSetCallback(pSprite, BattleApplyStateStep);
+            SpriteSetCallback(pSprite, BattlePostStateStep);
         } else {
             s32 index;
 
@@ -669,7 +669,7 @@ void BattleUpdateStateStep(BattleState* pState) {
                 index = SPRITE_SLOT(pActor);
                 if (index < MAX_PARTY_MEMBERS && g_BattleStateWork.slots[index].isGear == 0 &&
                     g_BattleStateWork.commands[rowIndex = g_BattleCommandRowIndex - 1].kinds[index] == 7) {
-                    BattleSetSpriteTemplate(pActor);
+                    BattleSetActingSprite(pActor);
                     SpritePlayAnimation(pActor, 0x1B);
                     while (pActor->flags_0xAC.bytes.animId == 0x1B) {
                         BattleRunFrame();
@@ -702,7 +702,7 @@ void BattleUpdateStateStep(BattleState* pState) {
             if (g_NumFlaggedTimerWorkListEntries == BattleIsNumberSpriteTaskActive()) {
                 BattleSetStateStep(4);
                 g_BattleState->pendingAction = 1;
-                BattleLoadArchiveEntryFile();
+                BattleLoadPendingImage();
             }
             break;
         case 10:
@@ -1048,9 +1048,9 @@ void BattleNoOpCallback(void) {
 extern s32 g_NumTimerWorkListEntries;
 extern s32 g_BattlePendingActorTaskCount;
 extern void BattleRunFrame(void);
-extern void BattleQueueActorSlotTask(s32 index);
+extern void BattleQueueActorSlotLoad(s32 index);
 
-void BattleFinishActorAnimationAndReleaseSlot(s32 index) {
+void BattleReloadActorSlot(s32 index) {
     s32 count;
     BattleStateWork* pWork;
     BattleActorSprite* pSprite;
@@ -1074,12 +1074,12 @@ void BattleFinishActorAnimationAndReleaseSlot(s32 index) {
     BattleReleaseActorSlot(index);
     BattleRunFrame();
     BattleRunFrame();
-    BattleQueueActorSlotTask(index);
+    BattleQueueActorSlotLoad(index);
     while (g_BattlePendingActorTaskCount != 0) {
         BattleRunFrame();
     }
 }
-void BattleFreeModelActorSprites(s32 keepSlot) {
+void BattleFreeModelPartySprites(s32 keepSlot) {
     BattleStateWork* pWork;
     s32 i;
     SpriteData* pSprite;

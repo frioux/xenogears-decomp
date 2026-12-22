@@ -41,7 +41,7 @@ typedef struct {
     /* 0x2E3 */ u8 gaugeSpent; // set when a confirmed command spent gauge; BattleRunSlotTurnMenu then folds the leftover reading into the slot display value
     /* 0x2E4 */ u8 endRequested; // non-zero queues the end-of-input command
     /* 0x2E5 */ u8 chainFinished; // the command step is done; queues the end-of-input command
-    /* 0x2E6 */ u8 commandId; // the picked command: indexes the 0x10-byte g_BattleCommandEntries rows and is BattleBeginAction's third argument
+    /* 0x2E6 */ u8 commandId; // the picked command: indexes the 0x10-byte g_BattleCommandEntries rows and is BattleBeginItemAction's third argument
     /* 0x2E7 */ u8 attackCount;   // gear attack inputs accepted so far
     /* 0x2E8 */ u8 targetSlot; // the slot being selected, the menu's copy of slot[].targetSlot
     /* 0x2E9 */ u8 commandAppended; // set once BattleAppendCommandRecord has run; both append paths return at once

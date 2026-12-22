@@ -90,7 +90,7 @@ extern void SetRotMatrix(MATRIX *m);
 extern void SetTransMatrix(MATRIX *m);
 extern long RotTransPers3(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, long *sxy0, long *sxy1, long *sxy2, long *p, long *flag);
 extern void AddPrim(void *ot, void *p);
-extern void BattleDrawEffectTable(BattleEffectTask *pTask);
+extern void BattleDrawShatter(BattleEffectTask *pTask);
 extern u_long *g_GfxCurOT;
 extern u_long *g_BattleSavedGfxOT;
 extern void SpriteDrawModelPartsInBaseMatrix(void *pTask);
@@ -99,9 +99,9 @@ extern void func_8002DDE4(void *pImg, s32 arg1, s32 arg2, s32 arg3);
 extern s32 WorkListsAddTasks(s32 arg0, s32 arg1, void *pFn1, void *pFn2, void *pFn3);
 extern void BattleInitScreenShatter(s32 arg0);
 extern void BattleCreateShatterTask(void);
-extern void BattleUpdateEffectTable(BattleEffectTask *pTask);
-extern void BattleStoreGfxOrderingTable(BattleEffectTask *pTask);
-extern void BattleDestroyWorkTask(u8 *pTask);
+extern void BattleUpdateShatter(BattleEffectTask *pTask);
+extern void BattleDrawShatterTask(BattleEffectTask *pTask);
+extern void BattleDestroyShatterTask(u8 *pTask);
 extern s16 SpriteComputeAngleFromPoints(DVECTOR from, DVECTOR to);
 extern s32 SpriteScaleValue(void *pSprite, s32 arg1);
 extern void func_801FC4C4(void *pArg0, void *pArg1, void *pBase, s32 arg3, s32 arg4, s32 arg5, s32 arg6, s32 arg7);
@@ -109,7 +109,7 @@ extern void SpriteSetDirection(BattleSpriteState *pActor, s16 direction);
 extern void func_800223B0(SpriteData* pSpriteData, s32 animId);
 extern void SpriteSetSVec(SVECTOR *pVector, s16 x, s16 y, s16 z);
 extern void func_801FC53C(void *pArg, s32 arg1, s32 arg2, s32 arg3, s32 arg4, s32 arg5, s32 arg6);
-void BattleScriptLoadDataAtWordOffset(s32 unused, u8 *pArgs) {
+void BattleScriptUploadTextures(s32 unused, u8 *pArgs) {
     s32 pad[3];
     u8 *pData;
 
@@ -119,7 +119,7 @@ void BattleScriptLoadDataAtWordOffset(s32 unused, u8 *pArgs) {
     pad[2] = 0;
     func_8002DDE4(pData, 0, 0, 0);
 }
-void BattleSetTaskCallback(SpriteData *pSprite) {
+void BattleSetSpriteModelPartsDraw(SpriteData *pSprite) {
     BattleSpriteTask *pTask;
 
     pTask = pSprite->field_0x6C;
@@ -247,7 +247,7 @@ void BattleSteerActorStepTowardTarget(BattleSpriteState *pSprite, u8 *pArgs) {
 
 
 
-void BattleActorSetDirectionTowardPosition(BattleSpriteState *pSprite) {
+void BattleActorSetStepTowardTarget(BattleSpriteState *pSprite) {
     SVECTOR rot;
     VECTOR diff;
     VECTOR sq;
@@ -304,7 +304,7 @@ void BattleScriptAddHalfwords3(u16 *pOut, s8 *pArgs) {
     value = (pArgs[5] << 8) | (u8)pArgs[4];
     pOut[2] += value;
 }
-void BattleActorCopyVectorFromSource(SpriteData *pSprite) {
+void BattleActorCopyLinkedStep(SpriteData *pSprite) {
     SpriteData *pSrc;
 
     pSrc = pSprite->field_0x70;
@@ -393,7 +393,7 @@ void BattleClearSpriteDirectionTransforms(SpriteData *pSprite) {
     pSprite->pBase->offsetX = 0;
     pSprite->pBase->offsetY = 0;
 }
-void BattleActorRotateVectorZ(BattleSpriteState *pSprite, s8 *pArgs) {
+void BattleActorRotateStepZ(BattleSpriteState *pSprite, s8 *pArgs) {
     SVECTOR rotation;
     MATRIX mtx;
     VECTOR vec;
@@ -418,7 +418,7 @@ void BattleActorRotateVectorZ(BattleSpriteState *pSprite, s8 *pArgs) {
 // pRows is re-derived inside the middle loop because retail re-reads the spilled
 // table pointer once per row set; hoisting it to the outer loop keeps the table
 // in a register and loses retail's extra frame slot, reload and biv chain.
-void BattleUpdateEffectTable(BattleEffectTask *pTask) {
+void BattleUpdateShatter(BattleEffectTask *pTask) {
     BattleEffectTable *pTable;
     BattleEffectRow *pRows;
     BattleEffect *pEntry;
@@ -470,9 +470,9 @@ void BattleUpdateEffectTable(BattleEffectTask *pTask) {
     }
 }
 
-void BattleStoreGfxOrderingTable(BattleEffectTask *pTask) {
+void BattleDrawShatterTask(BattleEffectTask *pTask) {
     g_BattleSavedGfxOT = g_GfxCurOT;
-    BattleDrawEffectTable(pTask);
+    BattleDrawShatter(pTask);
 }
 /* Draws every live record of the effect table under its own 160/112/512 GTE
    setup: each record's rotation and position are transformed, and its
@@ -483,7 +483,7 @@ void BattleStoreGfxOrderingTable(BattleEffectTask *pTask) {
    set g_BattleShatterUpperVertices or g_BattleShatterLowerVertices.
    otIndex keeps the >> 6 ahead of the ordering-table load. */
 
-void BattleDrawEffectTable(BattleEffectTask *pTask) {
+void BattleDrawShatter(BattleEffectTask *pTask) {
     long geomOffset[2];
     MATRIX mtx;
     long depth;
@@ -536,11 +536,11 @@ void BattleDrawSyncAndFree(void *p) {
     DrawSync(0);
     HeapFree(p);
 }
-void BattleDestroyWorkTask(u8 *pTask) {
+void BattleDestroyShatterTask(u8 *pTask) {
     WorkListRemoveTask(pTask + 0x1C);
     TimerWorkListRemoveTask(pTask);
     GfxQueueSpriteTileData(pTask);
 }
 void BattleCreateShatterTask(void) {
-    BattleInitScreenShatter(WorkListsAddTasks(0x10F7C, 0, BattleUpdateEffectTable, BattleStoreGfxOrderingTable, BattleDestroyWorkTask));
+    BattleInitScreenShatter(WorkListsAddTasks(0x10F7C, 0, BattleUpdateShatter, BattleDrawShatterTask, BattleDestroyShatterTask));
 }

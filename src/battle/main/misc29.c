@@ -84,7 +84,7 @@ typedef struct {
     /* 0x0003C */ BattleEffectSprite effects[2][BATTLE_EFFECT_ROWS][BATTLE_EFFECT_COLS];
 } BattleWorkBuffer; // Size: 0x10F7C
 
-void BattleAllocWorkBuffer(void) {
+void BattleAllocScreenShatter(void) {
     BattleWorkBuffer *pWork = HeapAlloc(sizeof(BattleWorkBuffer), 1);
 
     pWork->timerEntry.unk4 = pWork;
@@ -225,7 +225,7 @@ void BattleRunScreenShatterTransition(void) {
     g_BattleStateWork.buffers[1].drawEnv.g0 = 0xFF;
     g_BattleStateWork.buffers[0].drawEnv.b0 = 0xFF;
     g_BattleStateWork.buffers[1].drawEnv.b0 = 0xFF;
-    pWork = ((BattleWorkBuffer *(*)(void))BattleAllocWorkBuffer)();
+    pWork = ((BattleWorkBuffer *(*)(void))BattleAllocScreenShatter)();
 
     while (minFrames != 0 || loadStep != 5) {
         if (minFrames > 0) {
@@ -253,8 +253,8 @@ void BattleRunScreenShatterTransition(void) {
         }
         GameCheckAndHandleSoftReset();
         SetTempStack(SCRATCH_STACK_TOP);
-        BattleUpdateEffectTable(pWork);
-        BattleDrawEffectTable(pWork);
+        BattleUpdateShatter(pWork);
+        BattleDrawShatter(pWork);
         ResetTempStack();
         DrawSync(0);
         Vsync(2);

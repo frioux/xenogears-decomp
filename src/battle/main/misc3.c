@@ -32,9 +32,9 @@
 #define BATTLE_PRIM_TPAGE_BLEND_ADD 0x20
 #define BATTLE_PRIM_TPAGE_BLEND_SUB 0x40
 
-// What g_BattleSlotDisplayValues holds for a slot whose flag is clear:
-// BattleResetSlotDisplayValues writes it to both of the slot's values.
-#define BATTLE_SLOT_DISPLAY_VALUE_EMPTY 0xFF
+// What g_BattleSlotCountdownStarts holds for a slot whose flag is clear:
+// BattleResetSlotCountdowns writes it to both of the slot's values.
+#define BATTLE_SLOT_COUNTDOWN_NONE 0xFF
 
 // The pulse-triangle pool g_BattlePulseTrianglePrims points at: the eight POLY_G3
 // triangles this unit's BattleInitPulseTrianglePrims builds, then the ramp and the
@@ -44,7 +44,8 @@ typedef struct {
     /* 0xE0 */ s32 fade;     // ramp word: seeded to 0xFF here, stepped by 4 in misc2
     /* 0xE4 */ u8 firstPrim; // index of the first triangle drawn this frame
     /* 0xE5 */ u8 fading;    // 1 while fading down, 0 while fading up
-    /* 0xE6 */ u8 unkE6[6];
+    /* 0xE6 */ u8 enabled[4];
+    /* 0xEA */ u8 padEA[2];
 } BattlePulseWork; // Size: 0xEC
 
 // One 0x60-byte row of the screen slot table at g_BattleTextSlotRects: the VRAM rect
@@ -62,8 +63,8 @@ typedef struct {
 // by command: BattleCommitQueuedCommand reads its two bytes as the 16-bit tile it stores in the
 // command record's param.
 typedef struct {
-    /* 0x00 */ u8 tileLo;
-    /* 0x01 */ u8 tileHi;
+    /* 0x00 */ u8 valueLo;
+    /* 0x01 */ u8 valueHi;
     /* 0x02 */ u8 unk2[6];
 } BattleCommandTile; // Size: 0x8
 
@@ -83,23 +84,19 @@ typedef struct {
 // texel rects take its low six bits, doubled to a halfword offset.
 #define BATTLE_TEX_PAGE_COORD_MASK 0x3F
 
-// The four DR_MODE packets of g_BattleGraphicsWork, each 0xC bytes, sitting in
-// the gap between its scroll state and its upload rects.
-#define BATTLE_DRAW_MODES_OFFSET 0x8908
-
 // The tile records (BattleTileTexture) as the display state's rect table takes
 // them: the page coordinates it copies out are 16-bit values, the low halfword
 // of the record's s32 coordinate fields.
 typedef struct {
-    /* 0x00 */ s32 tp;
-    /* 0x04 */ s32 clutX;
-    /* 0x08 */ u16 clutY;
-    /* 0x0A */ u16 padA;
-    /* 0x0C */ u16 texPageX;
+    /* 0x00 */ s32 direntCount;
+    /* 0x04 */ s32 tp;
+    /* 0x08 */ s32 clutX;
+    /* 0x0C */ u16 clutY;
     /* 0x0E */ u16 padE;
-    /* 0x10 */ u16 texPageY;
+    /* 0x10 */ u16 texPageX;
     /* 0x12 */ u16 pad12;
-    /* 0x14 */ s32 direntCount; // as BattleTileTexture.direntCount
+    /* 0x14 */ u16 texPageY;
+    /* 0x16 */ u16 pad16;
 } BattleTilePageCoords; // Size: 0x18
 
 extern u8 *g_BattlePulseTrianglePrims;
@@ -114,7 +111,7 @@ extern BattleCommandTile g_BattleCommandArgValues[];
 extern s32 g_SystemSemiTransMode;
 extern u8 g_BattleSlotEnabledFlags[];
 extern u8 g_BattleActorCountdownState[];
-extern u16 g_BattleSlotDisplayValues[];
+extern u16 g_BattleSlotCountdownStarts[];
 extern u8 g_BattleTextSlotCount;
 extern u8 *g_BattleTextStringBank;
 extern u8 g_BattleCommandArgMessageIds[];
@@ -457,8 +454,7 @@ void BattleHidePulseTriangles(void) {
 // Stages the battle's tile atlas: the four sub-images of g_BattleGraphicsWork are
 // stored into the four VRAM rows they are drawn from, the sprite archive is asked for
 // the texel parameters of the four tile textures, and the display state's six RECTs
-// and four draw modes are pointed at them. The four DR_MODE packets sit at gfx +
-// 0x8908, 0xC apart, inside what battle_work.h still calls unk6417.
+// and four draw modes are pointed at them.
 void BattleInitTileTextures(void) {
     BattleGraphicsWork *pGfx;
     RECT *pRects;
@@ -511,22 +507,21 @@ void BattleInitTileTextures(void) {
     StoreImage(&g_BattleGraphicsWork->uploadRect[2], (u_long *)(pImage2 + BATTLE_SUB_IMAGE_ROW_BYTES * 3));
     StoreImage(&g_BattleGraphicsWork->uploadRect[3], (u_long *)(pImage3 + BATTLE_SUB_IMAGE_ROW_BYTES * 3));
 
-    // the texel parameters of the four tile textures: the count word that closes
-    // tiles[n] and the five texture fields of tiles[n + 1]
+    // the texel parameters of the four tile textures
     ResourceHelperGetTexCoords(g_BattleSpriteArchive, 0x4B,
-                               &g_BattleGraphicsWork->tiles[0].direntCount, &g_BattleGraphicsWork->tiles[1].tp,
+                               &g_BattleGraphicsWork->tiles[1].direntCount, &g_BattleGraphicsWork->tiles[1].tp,
                                &g_BattleGraphicsWork->tiles[1].clutX, &g_BattleGraphicsWork->tiles[1].clutY,
                                &g_BattleGraphicsWork->tiles[1].texPageX, &g_BattleGraphicsWork->tiles[1].texPageY);
     ResourceHelperGetTexCoords(g_BattleSpriteArchive, 0x50,
-                               &g_BattleGraphicsWork->tiles[1].direntCount, &g_BattleGraphicsWork->tiles[2].tp,
+                               &g_BattleGraphicsWork->tiles[2].direntCount, &g_BattleGraphicsWork->tiles[2].tp,
                                &g_BattleGraphicsWork->tiles[2].clutX, &g_BattleGraphicsWork->tiles[2].clutY,
                                &g_BattleGraphicsWork->tiles[2].texPageX, &g_BattleGraphicsWork->tiles[2].texPageY);
     ResourceHelperGetTexCoords(g_BattleSpriteArchive, 0x4D,
-                               &g_BattleGraphicsWork->tiles[2].direntCount, &g_BattleGraphicsWork->tiles[3].tp,
+                               &g_BattleGraphicsWork->tiles[3].direntCount, &g_BattleGraphicsWork->tiles[3].tp,
                                &g_BattleGraphicsWork->tiles[3].clutX, &g_BattleGraphicsWork->tiles[3].clutY,
                                &g_BattleGraphicsWork->tiles[3].texPageX, &g_BattleGraphicsWork->tiles[3].texPageY);
     ResourceHelperGetTexCoords(g_BattleSpriteArchive, 0x4E,
-                               &g_BattleGraphicsWork->tiles[3].direntCount, &g_BattleGraphicsWork->tiles[4].tp,
+                               &g_BattleGraphicsWork->tiles[4].direntCount, &g_BattleGraphicsWork->tiles[4].tp,
                                &g_BattleGraphicsWork->tiles[4].clutX, &g_BattleGraphicsWork->tiles[4].clutY,
                                &g_BattleGraphicsWork->tiles[4].texPageX, &g_BattleGraphicsWork->tiles[4].texPageY);
 
@@ -564,22 +559,22 @@ void BattleInitTileTextures(void) {
     pRects[5].w = 0x10;
     pRects[5].h = 8;
 
-    SetDrawMode((DR_MODE *)((u8 *)g_BattleGraphicsWork + BATTLE_DRAW_MODES_OFFSET), 0, 0,
+    SetDrawMode(&g_BattleGraphicsWork->drawModes[0], 0, 0,
                 GetTPage(g_BattleGraphicsWork->tiles[0].tp, 0,
                          g_BattleGraphicsWork->tiles[0].texPageX,
                          g_BattleGraphicsWork->tiles[0].texPageY),
                 &g_BattleDisplayState->texWindowRects[1]);
-    SetDrawMode((DR_MODE *)((u8 *)g_BattleGraphicsWork + BATTLE_DRAW_MODES_OFFSET + sizeof(DR_MODE)), 0, 0,
+    SetDrawMode(&g_BattleGraphicsWork->drawModes[1], 0, 0,
                 GetTPage(g_BattleGraphicsWork->tiles[0].tp, 0,
                          g_BattleGraphicsWork->tiles[0].texPageX,
                          g_BattleGraphicsWork->tiles[0].texPageY),
                 &g_BattleDisplayState->texWindowRects[1]);
-    SetDrawMode((DR_MODE *)((u8 *)g_BattleGraphicsWork + BATTLE_DRAW_MODES_OFFSET + sizeof(DR_MODE) * 2), 0, 0,
+    SetDrawMode(&g_BattleGraphicsWork->drawModes[2], 0, 0,
                 GetTPage(g_BattleGraphicsWork->tiles[0].tp, 0,
                          g_BattleGraphicsWork->tiles[0].texPageX,
                          g_BattleGraphicsWork->tiles[0].texPageY),
                 g_BattleDisplayState->texWindowRects);
-    SetDrawMode((DR_MODE *)((u8 *)g_BattleGraphicsWork + BATTLE_DRAW_MODES_OFFSET + sizeof(DR_MODE) * 3), 0, 0,
+    SetDrawMode(&g_BattleGraphicsWork->drawModes[3], 0, 0,
                 GetTPage(g_BattleGraphicsWork->tiles[0].tp, 0,
                          g_BattleGraphicsWork->tiles[0].texPageX,
                          g_BattleGraphicsWork->tiles[0].texPageY),
@@ -706,7 +701,7 @@ void BattleLoadPartyMemberTextures(u8 *pTimData, u8 firstSpriteId) {
         texPageXOffset += BATTLE_TEX_PAGE_STEP;
     }
 }
-void BattleResetSlotDisplayValues(u8 *pOutFlags) {
+void BattleResetSlotCountdowns(u8 *pOutFlags) {
     s32 i;
     u16 emptyValue;
     u8 *pFlags;
@@ -716,10 +711,10 @@ void BattleResetSlotDisplayValues(u8 *pOutFlags) {
     u16 *pCountdown;
 
     i = 0;
-    emptyValue = BATTLE_SLOT_DISPLAY_VALUE_EMPTY;
+    emptyValue = BATTLE_SLOT_COUNTDOWN_NONE;
     pFlags = pOutFlags;
-    // g_BattleSlotDisplayValues is three banks of one u16 per slot
-    pBase = g_BattleSlotDisplayValues;
+    // g_BattleSlotCountdownStarts is three banks of one u16 per slot
+    pBase = g_BattleSlotCountdownStarts;
     pToggle = pBase + BATTLE_ACTOR_SLOT_COUNT * 2;
     pValue = pBase;
     pCountdown = pValue + BATTLE_ACTOR_SLOT_COUNT;
@@ -746,7 +741,7 @@ void BattleCommitQueuedCommand(u8 actorSlotId, u8 argIndex) {
     u8 *pQueue;
     u16 param;
 
-    param = (g_BattleCommandArgValues[argIndex].tileHi << 8) | g_BattleCommandArgValues[argIndex].tileLo;
+    param = (g_BattleCommandArgValues[argIndex].valueHi << 8) | g_BattleCommandArgValues[argIndex].valueLo;
     g_BattleCommandRecords[g_BattleCommandQueue[0x2DA]].actorSlot = actorSlotId;
     pQueue = g_BattleCommandQueue;
     g_BattleCommandRecords[pQueue[0x2DA]].param = param;

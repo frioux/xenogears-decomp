@@ -44,9 +44,9 @@ typedef struct {
     /* 0x16 */ u16 slotMask; // the slots it acts on; the start-anim-task command keeps its task id here
     /* 0x18 */ u8 kinds[BATTLE_ACTOR_SLOT_COUNT]; // per slot: the kind of the amount, or the animation id / code of the command
     /* 0x23 */ u8 actorSlot; // the slot that acts
-    /* 0x24 */ u16 numberValues[BATTLE_ACTOR_SLOT_COUNT]; // published as g_BattleEffectNumber
+    /* 0x24 */ u16 numberValues[BATTLE_ACTOR_SLOT_COUNT]; // published as g_BattleHudNumberValue
     /* 0x3A */ u16 param;    // the command's argument word
-    /* 0x3C */ u8 colorModes[BATTLE_ACTOR_SLOT_COUNT];    // published as g_BattleColorMode
+    /* 0x3C */ u8 colorModes[BATTLE_ACTOR_SLOT_COUNT];    // published as g_BattleNumberColorMode
     /* 0x47 */ u8 command;   // the command code; BATTLE_COMMAND_NONE-style 0xFF when empty
 } BattleQueuedCommand; // Size: 0x48
 

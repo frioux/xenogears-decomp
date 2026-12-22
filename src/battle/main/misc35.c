@@ -331,19 +331,19 @@ extern void SpritePlayAnimation(SpriteData *pSpriteData, s32 animId);
 extern void BattleRunSpriteScriptOp(SpriteData *pSpriteData, s32 arg1, void *pValue);
 extern s32 BattleGetScreenFadeAbr(void);
 extern void BattleStartScreenFade(s32 frames, s32 abr, u8 r, u8 g, u8 b);
-extern void BattleCreateTimedShakeTask(SVECTOR *pTarget, s32 frames);
+extern void BattleEaseShakeTo(SVECTOR *pTarget, s32 frames);
 extern void func_80023538(SpriteData *pSpriteData, u8 *pScript);
 extern void BattleCreateActorDistanceWaitTask(SpriteData *pSpriteData, s32 minDistance, void *pCallback);
 extern void BattleActorUpdateFallMotion(SpriteData *pSpriteData);
 extern void BattleActorStartJumpToTarget(SpriteData *pSpriteData);
 extern s32 ArchiveDataSync(void);
-extern void BattleUpdateCommandRows(void);
+extern void BattleShowCommandResults(void);
 extern s32 BattleFindTargetIndex(SpriteData *pSpriteData);
 extern void BattleAdvanceToNextTarget(SpriteData *pSpriteData);
 extern void GfxQueueSpriteTileData(void *pData);
 extern u8 *BattleGetFrame(u8 *pBase, s32 n);
 extern s32 BattleGetPrimitiveBufferSize(void *pFrame);
-extern void BattleModelScaleParts(void *pFrame, s32 shift);
+extern void BattleModelScaleVertices(void *pFrame, s32 shift);
 extern void BattleExpandModelPrims(void *pFrame, u8 *pDst, s32 mode, u8 shadeTex);
 extern void BattleQueueActorCommandPreservingSelection(u16 arg0, u16 arg1, void *arg2);
 extern void *AnimScriptResolveVariablePointer(SpriteData *pSpriteData, u8 *pIndex);
@@ -441,7 +441,7 @@ dispatch:
 
             pParams = (u8 *)(pArgs + SCRIPT_WORD_AT(pArgs));
             SpriteSetSVec(&vec, pParams[0], pParams[1], pParams[2]);
-            BattleCreateTimedShakeTask(&vec, pParams[3]);
+            BattleEaseShakeTo(&vec, pParams[3]);
             break;
         }
         case 0xE3: {
@@ -676,7 +676,7 @@ dispatch:
                 size = BattleGetPrimitiveBufferSize(BattleGetFrame(pFrames, 0));
                 pBuffer = HeapAlloc(size * 2, 0);
                 if (pSpriteData->field_0x3A != 0) {
-                    BattleModelScaleParts(BattleGetFrame(pFrames, 0), 3);
+                    BattleModelScaleVertices(BattleGetFrame(pFrames, 0), 3);
                 }
                 BattleExpandModelPrims(BattleGetFrame(pFrames, 0), pBuffer,
                                        SPRITE_BITS(pSpriteData)->unk3C_5, pSpriteData->prim & 1);
@@ -691,7 +691,7 @@ dispatch:
             break;
         }
         case 0x8B:
-            BattleUpdateCommandRows();
+            BattleShowCommandResults();
             break;
         case 0xBE: {
             s32 value;

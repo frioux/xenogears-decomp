@@ -75,13 +75,13 @@ typedef struct {
     /* 0x4 */ u32 chunkOffset;
 } BattleActorArchiveFile;
 
-extern BattleActorSlotPos g_BattleActorSlotSpawnPos[3];
+extern BattleActorSlotPos g_BattleActorSlotTexturePos[3];
 extern u16 g_BattleActorSlotUsedMask;
 extern u8 g_BattleActorSlotMode;
 extern u8 g_BattleActorArchiveLoading;
 extern BattleActorArchiveFile *g_BattleStageActorArchive;
 extern int *g_BattleStageStreamFile;
-extern void BattleFreeModelActorSprites(s32 arg0);
+extern void BattleFreeModelPartySprites(s32 arg0);
 extern int ArchiveReadFileToBuffer(s32 fileIndex, void *pBuffer, u32 arg2, u32 arg3);
 extern int ArchiveDecodeAlignedSize(s32 fileIndex);
 extern void BattleUnloadActorArchive(void);
@@ -99,7 +99,7 @@ void BattleLoadStageActorArchive(s32 stage) {
     s32 streamIndex;
 
     if (stage == 0xE3) {
-        pSpawnPos = g_BattleActorSlotSpawnPos;
+        pSpawnPos = g_BattleActorSlotTexturePos;
         rect.x = pSpawnPos[0].x;
         rect.y = pSpawnPos[0].y;
         rect.w = 0x40;
@@ -134,11 +134,11 @@ void BattleLoadStageActorArchive(s32 stage) {
         g_BattleActorSlotMode = mode;
         BattleFocusCameraOnSlots(0);
         if (mode == 1) {
-            BattleFreeModelActorSprites(-1);
+            BattleFreeModelPartySprites(-1);
             g_BattleActorSlotUsedMask = 0;
         } else {
             g_BattleActorSlotUsedMask &= ~(1 << SPRITE_SLOT(pSprite));
-            BattleFreeModelActorSprites(SPRITE_SLOT(pSprite));
+            BattleFreeModelPartySprites(SPRITE_SLOT(pSprite));
         }
     }
     g_BattleStageStreamFile = ArchiveAllocStreamFile(8, 0);
@@ -218,7 +218,7 @@ s32 BattleStartStageActorAnimation(void) {
     TimerWorkListRemoveTask(&timerEntry);
     return result;
 }
-void BattleSetSpriteTemplate(void *pSprite) {
+void BattleSetActingSprite(void *pSprite) {
     g_BattleActingSprite = pSprite;
 }
 void BattleRequestStageLoad(s16 stage) {
@@ -245,10 +245,10 @@ extern void func_801E8588(void);
 extern void func_801E91E8(void);
 extern void func_801E9594(void);
 extern void func_801E893C(void);
-extern void BattleInitializeStage(void);
+extern void BattleInitActorSystem(void);
 extern u8 func_801E7210(void *pData, void *pFileBuffer, void *pStreamBuffer, void *pTileSource,
                         void *pTileSourceTail, void *pColorSources);
-extern void BattleSetColorSources(void *pColorSources, void *pDestination);
+extern void BattleSetClearColorPointers(void *pColorSources, void *pDestination);
 extern u8 g_BattleStageIndex;
 extern s32 g_SystemStreamedFileData;
 extern void *D_80059520;
@@ -291,11 +291,11 @@ void BattleLoadStage(s32 stage) {
         break;
     }
     ArchiveCdDataSync(0);
-    BattleInitializeStage();
+    BattleInitActorSystem();
     colorFlag = func_801E7210(&g_SystemStreamedFileData, D_80059520, g_SystemStreamedFileBuffer, D_800CCB94,
                               D_800CCB94 + 0x20, g_BattleDrawEnvColor);
     g_BattleStateWork.buffers[0].drawEnv.isbg = colorFlag;
-    BattleSetColorSources(g_BattleDrawEnvColor, &g_BattleStateWork.buffers[1].drawEnv.r0);
+    BattleSetClearColorPointers(g_BattleDrawEnvColor, &g_BattleStateWork.buffers[1].drawEnv.r0);
 }
 
 
@@ -463,7 +463,7 @@ extern void BattleFreeActor(s32 arg0);
 extern void *BattleFindAnimationTask(SpriteData *pSprite, s32 arg1, s32 mode);
 extern void *D_800D39C8;
 
-void BattleStopSpritesAndReleaseActors(s32 mode) {
+void BattleRunExitSequence(s32 mode) {
     SpriteData *pFadeSprite;
     SpriteData *pSprite;
     void *pBuffer;
@@ -545,7 +545,7 @@ typedef struct {
     /* 0x04 */ SpriteData *pSprite;
     /* 0x08 */ void (*pUpdate)(); // the state machine's body; the frame loop calls through it
     /* 0x0C */ u8 unkC[0x10];
-    /* 0x1C */ s32 stateStep; // the step BattleApplyStateStep copies into pendingStep
+    /* 0x1C */ s32 stateStep; // the step BattlePostStateStep copies into pendingStep
     /* 0x20 */ s32 initialActorIndex; // the actor index the init hands to BattleSetCurrentActorSprite
     /* 0x24 */ s32 actorIndex;
     /* 0x28 */ u32 partKey; // the actor's slot key: SPRITE_SLOT of the sprite
@@ -568,7 +568,7 @@ extern void BattleResetNumberSpriteTaskGlobals(void);
 extern void WorkListsReset(void);
 extern void BattleResetCameraState(void);
 extern void GfxAllocateWorkBuffers(s32 workBufferSize, s32 allocFlag);
-extern void BattleClearActorMask(void);
+extern void BattleClearHighlightedSlotMask(void);
 extern void BattleEmptyHook(void);
 
 void BattleInitStateWorkBuffers(void) {
@@ -581,13 +581,13 @@ void BattleInitStateWorkBuffers(void) {
     WorkListsReset();
     BattleResetCameraState();
     GfxAllocateWorkBuffers(0x5000, 0);
-    BattleClearActorMask();
+    BattleClearHighlightedSlotMask();
     BattleClearFlagD2FDC();
     BattleEmptyHook();
     g_ModelRenderTestFlags = 0;
 }
 
-extern s32 g_BattleLiveSlotCount;
+extern s32 g_BattleNonPartyGearCount;
 extern s32 g_AnimScriptExtraTicks;
 extern s32 g_GfxOTDepthShift;
 
@@ -598,13 +598,13 @@ void BattleInitFrameRenderState(void) {
     s32 extraTicks;
     s32 i = BATTLE_FIRST_ACTOR_SLOT;
 
-    g_BattleLiveSlotCount = 0;
+    g_BattleNonPartyGearCount = 0;
     for (; i != BATTLE_ACTOR_SLOT_COUNT; i++) {
         if (g_BattleStateWork.slots[i].actorId < 0x11 && g_BattleStateWork.slots[i].isGear != 0) {
-            g_BattleLiveSlotCount++;
+            g_BattleNonPartyGearCount++;
         }
     }
-    g_AnimScriptExtraTicks = g_BattleLiveSlotCount / 2 - 1;
+    g_AnimScriptExtraTicks = g_BattleNonPartyGearCount / 2 - 1;
     if (g_AnimScriptExtraTicks < 0) {
         g_AnimScriptExtraTicks = 0;
     }
@@ -641,14 +641,14 @@ extern u16 g_BattleActorSlotDoneMask; // one bit per actor slot, cleared for the
 extern s32 g_BattleCommandRowIndex;
 extern void BattleLoadSoundWdsFile(void);
 extern void BattleSetStateStep(s32 arg0);
-extern void BattleApplyStateStep(void);
+extern void BattlePostStateStep(void);
 extern void BattleSetActorTargetFromPathPosition(SpriteData *pSprite);
 extern void BattleLoadActorArchiveFile(SpriteData *pSprite);
 extern void BattleCollectRowActorsAndLinkTarget(SpriteData *pSprite);
 extern BattleUnitState *BattleCreateState(void);
 extern SpriteData *BattleSetCurrentActorSprite(s32 actorIndex);
 
-void BattleInitActorSlotAnimation(s32 startIdle, s32 slot, s32 slotMask, s32 returnSlot) {
+void BattleStartActorAction(s32 startIdle, s32 slot, s32 slotMask, s32 returnSlot) {
     BattleUnitState *pState;
     SpriteData *pSprite;
     void *pBuffer;
@@ -711,7 +711,7 @@ done:
         if (g_BattleStateWork.slots[slot].isGear != 0) {
             BattleQueueActorCommandOnTempStack(slot, g_BattleStateWork.commands[g_BattleCommandRowIndex].slotMask, 2);
         } else {
-            SpriteSetCallback(pSprite, BattleApplyStateStep);
+            SpriteSetCallback(pSprite, BattlePostStateStep);
             BattleSetActorTargetFromPathPosition(pSprite);
         }
     } else {
@@ -724,7 +724,7 @@ done:
 }
 void BattleFreeActorArchiveAndSoundSeds(void) {
     BattleWaitArchiveSync();
-    BattleLoadArchiveEntryFile();
+    BattleLoadPendingImage();
     while (g_NumFlaggedTimerWorkListEntries != BattleIsNumberSpriteTaskActive()) {
         BattleRunFrame();
     }
@@ -806,7 +806,7 @@ void BattleTearDownState(void) {
     BattleUnloadActorArchive();
     BattleSetPendingCameraMode(1);
     BattleFreeNumberSpriteTaskIfActive();
-    BattleLoadArchiveEntryFile();
+    BattleLoadPendingImage();
     BattleReloadGearActorSlots();
     g_BattleCameraIgnoresGearHeight = 0;
     BattleSetCameraPitch(0xC0);

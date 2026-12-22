@@ -14,7 +14,7 @@
 #define BATTLE_ANIM_RADIUS_MAX 120
 
 
-// The 0x20-byte timer work-list task BattleQueueActorSlotTask and BattleAnimTaskAllocArchiveEntry
+// The 0x20-byte timer work-list task BattleQueueActorSlotLoad and BattleStartActorSlotLoad
 // queue (TimerWorkListAllocateTask payload 4): a work-list entry followed by the
 // 4-byte payload they carry - a pointer for one, an archive index for the other.
 typedef struct {
@@ -33,7 +33,7 @@ typedef struct {
 
 extern s32 g_BattlePendingCameraMode;
 extern s16 g_BattleCameraAngles;
-extern u8 g_BattleAnimCommandsSuppressed;
+extern u8 g_BattleCameraScriptSuppressed;
 extern u8 g_BattleCameraIgnoresGearHeight;
 
 extern void BattleSetCameraMode(s32);
@@ -56,10 +56,10 @@ extern u8 *TimerWorkListAllocateTask(void *pData, s32 dataSize);
 extern u8 g_FlagTimerWorkListAdds;
 extern u8 g_TaskHeapAllocFlags;
 extern s32 g_BattlePendingActorTaskCount;
-extern u8 g_BattleAnimTaskAllocCount;
+extern u8 g_BattleSlotLoadsInFlight;
 extern u32 g_BattleCameraEaseFactor;
 extern s32 g_BattleCameraSlotMask;
-extern u8 g_BattleActiveAnimTaskCount;
+extern u8 g_BattleCameraTaskCount;
 extern s32 g_BattleCameraSmoothing;
 extern BattleSpriteColorTask *g_BattleSpriteColorTask;
 // The anim tasks the two owner groups run; AnimTask (system/animation.h) is the
@@ -95,8 +95,8 @@ extern SVECTOR g_BattleCameraEye;
 extern SVECTOR g_BattleCameraLookAt;
 extern SVECTOR g_BattleCameraUp;
 // the X, Y and Z offsets (misc26 names each), read here as one vector
-extern SVECTOR g_BattleCameraShakeOffsetX;
-extern u8 g_BattleSlotDrawSuppressed;
+extern SVECTOR g_BattleCameraShakeOffset;
+extern u8 g_BattleStageDrawSuppressed;
 
 extern IVEC3 *g_BattleCameraSweepCenter;
 extern s32 g_BattleCameraSweepRadius;
@@ -122,7 +122,7 @@ typedef struct {
     /* 0x2 */ s16 y;
 } BattleActorSlotPos; // Size: 0x4
 
-extern BattleActorSlotPos g_BattleActorSlotSpawnPos[3];
+extern BattleActorSlotPos g_BattleActorSlotTexturePos[3];
 extern u16 g_BattleActorSlotUsedMask;
 extern u8 g_BattleAllActorTasksDone;
 
@@ -245,14 +245,14 @@ void BattleSpawnActorSlot(BattleAnimWorkTask *pTask) {
     }
     // the base and the sum live in two variables: retail forms the table address
     // before it scales the index
-    pSlotPosTable = g_BattleActorSlotSpawnPos;
+    pSlotPosTable = g_BattleActorSlotTexturePos;
     pSlotPos = pSlotPosTable + i;
     // the payload is a word for the slot's owner and a halfword for its target angle
     BattleCreateActorFromArchive(pTask->payload, pSlotPos->x, pSlotPos->y, 0,
                   (s16)(*(u16 *)&pTask->payload + 0x1C0));
     // read before the decrement so the count store fills the call's delay slot
     payload = pTask->payload;
-    g_BattleAnimTaskAllocCount--;
+    g_BattleSlotLoadsInFlight--;
     BattleCreateModelActorSprite(payload);
     pTask->entry.onFreeCallback(pTask);
     g_BattlePendingActorTaskCount--;
@@ -272,24 +272,24 @@ void BattleSpawnActorSlotWhenLoaded(BattleAnimWorkTask *pTask) {
     }
 }
 
-void BattleAnimTaskAllocArchiveEntry(BattleAnimWorkTask *pTask) {
+void BattleStartActorSlotLoad(BattleAnimWorkTask *pTask) {
     BattleLoadActorFiles(pTask->payload);
-    g_BattleAnimTaskAllocCount++;
+    g_BattleSlotLoadsInFlight++;
     TimerWorkListSetTaskCallback(pTask, BattleSpawnActorSlotWhenLoaded);
 }
 void BattleLoadActorSlotWhenIdle(BattleAnimWorkTask *pTask) {
     u8 *pBlock;
 
-    if (ArchiveDataSync() == 0 && g_BattleAnimTaskAllocCount == 0) {
+    if (ArchiveDataSync() == 0 && g_BattleSlotLoadsInFlight == 0) {
         pBlock = HeapAlloc(0x1000, 1);
         SetTempStack(pBlock + 0xF00);
-        BattleAnimTaskAllocArchiveEntry(pTask);
+        BattleStartActorSlotLoad(pTask);
         ResetTempStack();
         HeapFree(pBlock);
     }
 }
 
-void BattleQueueActorSlotTask(s32 index) {
+void BattleQueueActorSlotLoad(s32 index) {
     u8 savedFlagAdds;
     BattleAnimWorkTask *pTask;
     s32 pendingCount;
@@ -310,11 +310,11 @@ void BattleQueueActorSlotTask(s32 index) {
 void BattleResetCameraState(void) {
     g_BattleCameraEaseFactor = 0x200;
     g_BattleCameraSlotMask = -1;
-    g_BattleActiveAnimTaskCount = 0;
+    g_BattleCameraTaskCount = 0;
     g_BattleCameraSmoothing = 1;
     BattleSetCameraMode(0);
 }
-void BattleBuildMatrixFromThreeVectors(MATRIX *pMatrix, SVECTOR *pEye, SVECTOR *pTarget, SVECTOR *pUp) {
+void BattleBuildLookAtMatrix(MATRIX *pMatrix, SVECTOR *pEye, SVECTOR *pTarget, SVECTOR *pUp) {
     VECTOR vTmp;
     VECTOR forward;
     VECTOR right;
@@ -350,15 +350,15 @@ void BattleBuildMatrixFromThreeVectors(MATRIX *pMatrix, SVECTOR *pEye, SVECTOR *
 void BattleUpdateViewAndDrawScene(void) {
     s32 *pViewTrans;
 
-    BattleBuildMatrixFromThreeVectors(&g_BattleViewMatrix, &g_BattleCameraEye, &g_BattleCameraLookAt,
+    BattleBuildLookAtMatrix(&g_BattleViewMatrix, &g_BattleCameraEye, &g_BattleCameraLookAt,
                                       &g_BattleCameraUp);
     // retail reaches the matrix translation from a base 0x20 below the matrix (that addend is
     // retail's own; the plain g_BattleViewMatrix.t[i] spelling is 224 bytes, one insn short)
     pViewTrans = (s32 *)((u8 *)&g_BattleViewMatrix - 0x20);
-    pViewTrans[0xD] += g_BattleCameraShakeOffsetX.vx;
-    pViewTrans[0xE] += g_BattleCameraShakeOffsetX.vy;
-    pViewTrans[0xF] += g_BattleCameraShakeOffsetX.vz;
-    if (g_BattleSlotDrawSuppressed == 0) {
+    pViewTrans[0xD] += g_BattleCameraShakeOffset.vx;
+    pViewTrans[0xE] += g_BattleCameraShakeOffset.vy;
+    pViewTrans[0xF] += g_BattleCameraShakeOffset.vz;
+    if (g_BattleStageDrawSuppressed == 0) {
         BattleDrawScene(&g_BattleViewMatrix, NULL, 0, g_BattleStateWork.pOt, g_BattleStateWork.bufferIndex,
                       &g_BattleCameraEye, &g_BattleCameraLookAt, 0x1000);
     }
@@ -491,7 +491,7 @@ void BattleFreeCameraTask(AnimTask *pTask) {
     if ((pSprite->field_0x40 >> 13 & 0xF) == 0xA) {
         if (g_BattleCameraEyeTask == pTask) {
             g_BattleCameraEyeTask = NULL;
-            if (g_BattleAnimCommandsSuppressed == 0) {
+            if (g_BattleCameraScriptSuppressed == 0) {
                 g_BattleCameraWantedEye[0] = g_BattleCameraSavedEye[0];
                 g_BattleCameraWantedEye[1] = g_BattleCameraSavedEye[1];
                 g_BattleCameraWantedEye[2] = g_BattleCameraSavedEye[2];
@@ -499,7 +499,7 @@ void BattleFreeCameraTask(AnimTask *pTask) {
         }
     } else if (g_BattleCameraLookAtTask == pTask) {
         g_BattleCameraLookAtTask = NULL;
-        if (g_BattleAnimCommandsSuppressed == 0) {
+        if (g_BattleCameraScriptSuppressed == 0) {
             g_BattleCameraWantedLookAt[0] = g_BattleCameraSavedLookAt[0];
             g_BattleCameraWantedLookAt[1] = g_BattleCameraSavedLookAt[1];
             g_BattleCameraWantedLookAt[2] = g_BattleCameraSavedLookAt[2];
@@ -511,8 +511,8 @@ void BattleFreeCameraTask(AnimTask *pTask) {
     TimerWorkListRemoveTask(pTask);
     WorkListRemoveTask(&pTask->task2);
     HeapFree(pTask);
-    g_BattleActiveAnimTaskCount--;
-    if (g_BattleActiveAnimTaskCount == 0) {
+    g_BattleCameraTaskCount--;
+    if (g_BattleCameraTaskCount == 0) {
         BattleSetCameraMode(g_BattlePendingCameraMode);
     }
 }
@@ -591,7 +591,7 @@ void BattleInitCameraTask(AnimTask *pTask) {
             g_BattleCameraSavedLookAt[2] = g_BattleCameraWantedLookAt[2];
         }
     }
-    g_BattleActiveAnimTaskCount++;
+    g_BattleCameraTaskCount++;
     if (((u32)pSprite->flags_0xAC.flags >> 2) & 1) {
         pSprite->direction = 0x800;
     } else {
@@ -640,7 +640,7 @@ void BattleSetPendingCameraMode(s32 value) {
     g_BattlePendingCameraMode = value;
 }
 void BattleFocusCameraOnSlots(s32 slotMask) {
-    if (g_BattleAnimCommandsSuppressed == 0) {
+    if (g_BattleCameraScriptSuppressed == 0) {
         BattleSetCameraMode(1);
         BattleFrameCameraOnSlots(slotMask);
     }
@@ -758,7 +758,7 @@ void BattleFrameCameraOnSlots(u32 actorMask) {
     eye.vx -= projected.vx;
     eye.vy += projected.vy;
     eye.vz -= projected.vz;
-    BattleBuildMatrixFromThreeVectors(&frameMatrix, &eye, &target, &g_BattleCameraUp);
+    BattleBuildLookAtMatrix(&frameMatrix, &eye, &target, &g_BattleCameraUp);
     SetRotMatrix(&frameMatrix);
     SetTransMatrix(&frameMatrix);
     for (i = 0, bit = actorMask; i != BATTLE_ACTOR_SLOT_COUNT; i++, bit >>= 1) {
@@ -841,13 +841,13 @@ void BattleFrameCameraOnSlots(u32 actorMask) {
 }
 
 void BattleHoldCamera(void) {
-    if (g_BattleAnimCommandsSuppressed == 0) {
+    if (g_BattleCameraScriptSuppressed == 0) {
         BattleSetCameraMode(4);
     }
 }
 
 void BattleFollowSlotsWithCamera(void) {
-    if (g_BattleAnimCommandsSuppressed == 0) {
+    if (g_BattleCameraScriptSuppressed == 0) {
         BattleSetCameraMode(1);
     }
 }

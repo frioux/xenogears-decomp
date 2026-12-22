@@ -106,14 +106,14 @@ typedef struct {
 
 extern BattleScreenFadeTask *g_BattleScreenFadeTask;
 extern BattleShakeTask *g_BattleShakeTask;
-extern u8 g_BattleScreenFadeOwnBuffer;
+extern u8 g_BattleUseOwnedScreenFade;
 extern BattleImageTask *g_BattleImageTask; // the image task, while one is running
 // the two statically allocated fades: one the overlay owns, one shared
 extern BattleScreenFadeTask g_BattleOwnedScreenFadeTask;
 extern BattleScreenFadeTask g_BattleStaticScreenFadeTask;
 extern BattleScreenFadeTask *g_BattleOwnedScreenFade; // the owned one, once it is set up
 // the camera shake offset, its sign flipped every two frames
-extern s16 g_BattleCameraShakeOffsetX;
+extern s16 g_BattleCameraShakeOffset;
 extern s16 g_BattleCameraShakeOffsetY;
 extern s16 g_BattleCameraShakeOffsetZ;
 extern u8 g_BattleScreenFadeBlocked; // set while a fade is already being driven outside the battle
@@ -131,23 +131,23 @@ extern void BattleSetColorTint(s32, s32, s32, s32, s32, s32);
 extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
 extern BattleImageTask *WorkListsAddTasks(s32 allocSize, void *pData, void *pTimerCallback,
                                           void *pDrawCallback, void *pFreeCallback);
-extern void BattleStepImageTaskValue(void *pArg);
-extern void BattleFreeImageTask(BattleImageTask *pTask);
-extern void BattleApplyImageTaskTint(WorkListEntry *pEntry);
+extern void BattleStepColorTintFade(void *pArg);
+extern void BattleFreeColorTintFade(BattleImageTask *pTask);
+extern void BattleApplyColorTintFade(WorkListEntry *pEntry);
 extern void BattleInitColorTintTable(void);
 // VRAM positions of the three actor-slot spawn areas.
 typedef struct {
     s16 x;
     s16 y;
 } BattleActorSlotPos;
-extern BattleActorSlotPos g_BattleActorSlotSpawnPos[3];
+extern BattleActorSlotPos g_BattleActorSlotTexturePos[3];
 extern RECT g_BattleVramCopyRect;
 extern void WorkListRemoveTask(void *pEntry);
 extern void TimerWorkListRemoveTask(void *pEntry);
 extern void WorkListAddTask(WorkListEntry *pData, WorkListEntry *pEntry);
 extern void TimerWorkListAddTask(WorkListEntry *pData, WorkListEntry *pEntry);
 extern void WorkListSetTaskCallback(WorkListEntry *pTask, void *pCallback);
-extern void BattleUploadAndFreeImageResources(void);
+extern void BattleFreeColorTint(void);
 extern WorkListEntry* TimerWorkListAllocateTask(void* pData, int dataSize);
 extern void TimerWorkListSetTaskCallback();
 extern void WorkListTaskSetOnFreeCallback();
@@ -539,7 +539,7 @@ void BattleExpandModelPrims(BattleModelFrame *pFrame, u8 *pDst, s32 mode, u8 sha
     }
 }
 
-void BattleModelScaleParts(BattleModelFrame *pFrame, s32 shift) {
+void BattleModelScaleVertices(BattleModelFrame *pFrame, s32 shift) {
     SVECTOR *pPart;
     s32 n;
     s32 i;
@@ -1257,9 +1257,9 @@ void BattleStepShakeTask(BattleShakeTask *pTask) {
     }
     pTask->frame++;
     if (pTask->frame & 2) {
-        g_BattleCameraShakeOffsetX = -pTask->current.vx;
+        g_BattleCameraShakeOffset = -pTask->current.vx;
     } else {
-        g_BattleCameraShakeOffsetX = pTask->current.vx;
+        g_BattleCameraShakeOffset = pTask->current.vx;
     }
     if (pTask->frame & 2) {
         g_BattleCameraShakeOffsetY = -pTask->current.vy;
@@ -1305,7 +1305,7 @@ BattleShakeTask *BattleGetShakeTask(void) {
     return pTask;
 }
 
-void BattleCreateTimedShakeTask(BattleShakeVector *pTarget, s32 frames) {
+void BattleEaseShakeTo(BattleShakeVector *pTarget, s32 frames) {
     BattleShakeTask *pTask = BattleGetShakeTask();
 
     pTask->target.vx = pTarget->vx;
@@ -1386,10 +1386,10 @@ void BattleDrawScreenFade(WorkListEntry *pEntry) {
     AddPrim(g_GfxCurOT + 2, pMode);
 }
 
-void BattleStartScreenFadeOwnBuffer(s32 frames, s32 abr, u8 r, u8 g, u8 b) {
-    g_BattleScreenFadeOwnBuffer = 1;
+void BattleStartOwnedScreenFade(s32 frames, s32 abr, u8 r, u8 g, u8 b) {
+    g_BattleUseOwnedScreenFade = 1;
     BattleStartScreenFade(frames, abr, r, g, b);
-    g_BattleScreenFadeOwnBuffer = 0;
+    g_BattleUseOwnedScreenFade = 0;
 }
 
 // Starts a screen fade: on the first call the work-list task is set up and the
@@ -1405,7 +1405,7 @@ void BattleStartScreenFade(s32 frames, s32 abr, u8 r, u8 g, u8 b) {
         return;
     }
     frames *= BATTLE_TIMER_STEPS_PER_FRAME;
-    if (g_BattleScreenFadeOwnBuffer != 0) {
+    if (g_BattleUseOwnedScreenFade != 0) {
         if (g_BattleScreenFadeTask == NULL) {
             pTask = &g_BattleOwnedScreenFadeTask;
             g_BattleOwnedScreenFade = pTask;
@@ -1459,7 +1459,7 @@ s32 BattleGetScreenFadeAbr(void) {
     return 1;
 }
 
-void BattleStepImageTaskValue(void *pArg) {
+void BattleStepColorTintFade(void *pArg) {
     BattleImageTask *pTask = pArg;
     void (*pOnFree)(void *);
     s32 timer;
@@ -1486,17 +1486,17 @@ void BattleStepImageTaskValue(void *pArg) {
         pOnFree(pTask);
     }
 }
-void BattleFreeImageTask(BattleImageTask *pTask) {
+void BattleFreeColorTintFade(BattleImageTask *pTask) {
     WorkListRemoveTask(&pTask->drawEntry);
     TimerWorkListRemoveTask(&pTask->timerEntry);
     HeapFree(pTask);
     g_BattleImageTask = 0;
-    BattleUploadAndFreeImageResources();
+    BattleFreeColorTint();
 }
 
 // Re-applies the colour tint the image task eases whenever its value has moved
 // since the last application.
-void BattleApplyImageTaskTint(WorkListEntry *pEntry) {
+void BattleApplyColorTintFade(WorkListEntry *pEntry) {
     BattleImageTask *pTask = pEntry->unk4;
 
     if (pTask->applied != pTask->current) {
@@ -1514,8 +1514,8 @@ void BattleStartColorTintFade(s32 end, s32 length, s32 blendMode, s16 r, s16 g, 
     u8 *pBlock;
 
     if (g_BattleImageTask == NULL) {
-        pTask = WorkListsAddTasks(sizeof(BattleImageTask), NULL, BattleStepImageTaskValue,
-                                  BattleApplyImageTaskTint, BattleFreeImageTask);
+        pTask = WorkListsAddTasks(sizeof(BattleImageTask), NULL, BattleStepColorTintFade,
+                                  BattleApplyColorTintFade, BattleFreeColorTintFade);
         g_BattleImageTask = pTask;
         pBlock = HeapAlloc(0x1000, 1);
         SetTempStack(pBlock + 0xC00);
@@ -1536,7 +1536,7 @@ void BattleStartColorTintFade(s32 end, s32 length, s32 blendMode, s16 r, s16 g, 
     pTask->g = g;
     pTask->b = b;
     pTask->blendMode = blendMode;
-    BattleStepImageTaskValue(pTask);
+    BattleStepColorTintFade(pTask);
 }
 // Copies the 64x256 VRAM areas at x = 0x280, 0x240 and 0x200, y = 0x100, to the three
 // actor-slot spawn positions.
@@ -1549,17 +1549,17 @@ void BattleCopyTexturePagesToActorSlotAreas(void) {
     g_BattleVramCopyRect.y = 0x100;
     g_BattleVramCopyRect.w = 0x40;
     g_BattleVramCopyRect.h = 0x100;
-    MoveImage(&g_BattleVramCopyRect, g_BattleActorSlotSpawnPos[0].x, g_BattleActorSlotSpawnPos[0].y);
+    MoveImage(&g_BattleVramCopyRect, g_BattleActorSlotTexturePos[0].x, g_BattleActorSlotTexturePos[0].y);
     g_BattleVramCopyRect.x = 0x240;
     g_BattleVramCopyRect.y = 0x100;
     g_BattleVramCopyRect.w = 0x40;
     g_BattleVramCopyRect.h = 0x100;
-    MoveImage(&g_BattleVramCopyRect, g_BattleActorSlotSpawnPos[1].x, g_BattleActorSlotSpawnPos[1].y);
+    MoveImage(&g_BattleVramCopyRect, g_BattleActorSlotTexturePos[1].x, g_BattleActorSlotTexturePos[1].y);
     g_BattleVramCopyRect.x = 0x200;
     g_BattleVramCopyRect.y = 0x100;
     g_BattleVramCopyRect.w = 0x40;
     g_BattleVramCopyRect.h = 0x100;
-    MoveImage(&g_BattleVramCopyRect, g_BattleActorSlotSpawnPos[2].x, g_BattleActorSlotSpawnPos[2].y);
+    MoveImage(&g_BattleVramCopyRect, g_BattleActorSlotTexturePos[2].x, g_BattleActorSlotTexturePos[2].y);
     ResetTempStack();
     HeapFree(pBlock);
 }

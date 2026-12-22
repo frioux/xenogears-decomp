@@ -10,12 +10,12 @@
 #define BATTLE_NODE_OFFSET_ADD_CURRENT 0x20
 #define BATTLE_NODE_OFFSET_ADD_TARGET 0x40
 #define BATTLE_NODE_RECURSIVE 0x80
-// g_BattleBlockSlots holds the blocks BattleAllocBlock hands out, one per camera value.
+// g_BattleCameraTweens holds the blocks BattleAllocBlock hands out, one per camera value.
 #define BATTLE_BLOCK_SLOT_COUNT 9
 
 extern u8 g_BattleCameraTweenTag;
 extern u8 g_BattleCameraTweenStatus;
-extern u8 g_BattleCameraTweenFromNow;
+extern u8 g_BattleCameraTweenSnap;
 extern s16 g_BattleCameraTweenYaw;
 extern s16 g_BattleCameraTweenPitch;
 extern s16 g_BattleCameraTweenDistance;
@@ -26,11 +26,11 @@ extern u16 g_BattleCameraTweenLookAtHeight;
 extern SVECTOR g_BattleCameraEye[];
 extern SVECTOR g_BattleCameraLookAt;
 
-extern u8 g_BattleAnimCommandsSuppressed;
+extern u8 g_BattleCameraScriptSuppressed;
 extern u16 g_BattleCommandActorMask;
 extern u8 g_BattleCurrentActorSlot;
-extern u8 g_BattleExtraMatrixFlag;
-extern BattleBlock *g_BattleBlockSlots[];
+extern u8 g_BattleActorShadowsEnabled;
+extern BattleBlock *g_BattleCameraTweens[];
 extern s32 g_BattlePrimCursor;
 extern s32 g_BattlePrimCount;
 extern s32 g_BattleCommandRowIndex;
@@ -44,11 +44,11 @@ extern s32 BattleFindTriangleContainingPoint(SVECTOR *pPoint);
 extern s32 BattleProjectPointOntoIndexedTriangle(s32 arg0, s32 index, s32 arg2);
 extern s32 BattleFindGroundTriangle(s32 arg0, s32 arg1, s32 arg2);
 extern void SoundRemoveSedsEntry(s32);
-extern void BattleClearBlockSlots(void);
+extern void BattleClearCameraTweens(void);
 extern u8 g_BattleBlockPool[];
 extern BattleActor *g_BattleActors[];
 extern void BattleFreeActor(s32);
-extern void BattleAppendActorCommandBytes(void *, void *, void *, void *);
+extern void BattleStartOrQueueActorAction(void *, void *, void *, void *);
 extern void BattleRunFrame(void);
 typedef struct {
     /* 0x0 */ u16 x;
@@ -341,7 +341,7 @@ typedef void (*BattleWorkCallback)(void *pTask);
 // which is the sprite's allocatedDataSize.
 typedef struct {
     /* 0x0  */ u8 unk0[0x4];
-    /* 0x4  */ BattleWorkCallback pChainCallback; // the callback BattlePartMatrixTask chains to
+    /* 0x4  */ BattleWorkCallback pChainCallback; // the callback BattleSpriteFollowPartTask chains to
     /* 0x8  */ BattleModel *pModel;
     /* 0xC  */ s16 partIndex;
     /* 0xE  */ s16 useGroundY; // non-zero: the model's ground replaces the offset's y
@@ -357,7 +357,7 @@ typedef struct {
     /* 0xA  */ u16 offsetZ;
     /* 0xC  */ u8 useGroundY;
     /* 0xD  */ u8 padD[0x6];
-    /* 0x13 */ u8 followPart; // non-zero: installs BattlePartMatrixTask as the task callback
+    /* 0x13 */ u8 followPart; // non-zero: installs BattleSpriteFollowPartTask as the task callback
 } BattlePartInfo; // Size: 0x14
 
 // Task func_80023FD8 allocates for one part: a SpriteData at +0x38 and, at the
@@ -374,7 +374,7 @@ extern void func_800223B0(SpriteData* pSpriteData, s32 animId);
 extern void SpriteSetScale(SpriteData *pSprite, s16 scale);
 extern BattleWorkCallback WorkListTaskGetTaskCallback(void *pTask);
 extern void TimerWorkListSetTaskCallback(void *pTask, BattleWorkCallback pCallback);
-extern void BattlePartMatrixTask(void *pTask);
+extern void BattleSpriteFollowPartTask(void *pTask);
 
 void BattleCreateModelPartTask(void *pAnimFile, s32 animIndex, void *pOffset, s16 direction, s16 scale,
                                BattlePartInfo *pInfo, BattleModel *pModel) {
@@ -392,7 +392,7 @@ void BattleCreateModelPartTask(void *pAnimFile, s32 animIndex, void *pOffset, s1
     pNode->partIndex = pInfo->partIndex;
     if (pInfo->followPart != 0) {
         pNode->pChainCallback = WorkListTaskGetTaskCallback(pTask);
-        TimerWorkListSetTaskCallback(pTask, BattlePartMatrixTask);
+        TimerWorkListSetTaskCallback(pTask, BattleSpriteFollowPartTask);
         pNode->offset.vx = pInfo->offsetX;
         pNode->offset.vy = pInfo->offsetY;
         pNode->offset.vz = pInfo->offsetZ;
@@ -400,7 +400,7 @@ void BattleCreateModelPartTask(void *pAnimFile, s32 animIndex, void *pOffset, s1
     }
 }
 
-void BattlePartMatrixTask(void *pTaskRaw) {
+void BattleSpriteFollowPartTask(void *pTaskRaw) {
     BattlePartTask *pTask;
     BattlePartNode *pNode;
     MATRIX *pMatrix;
@@ -430,7 +430,7 @@ void BattlePartMatrixTask(void *pTaskRaw) {
 }
 
 
-void BattleApplyNodeOffset(BattleModel *pModel, BattleModelNode *pNode, char flags, s16 x, s16 y, s16 z) {
+void BattleSetPartTransform(BattleModel *pModel, BattleModelNode *pNode, char flags, s16 x, s16 y, s16 z) {
     BattleModelNode *pChild;
     s32 component;
     s32 i;
@@ -472,7 +472,7 @@ void BattleApplyNodeOffset(BattleModel *pModel, BattleModelNode *pNode, char fla
         for (i = 1; i < pModel->pNodes->count; i++) {
             pChild++;
             if (pChild->pParent == pNode) {
-                BattleApplyNodeOffset(pModel, pChild, flags, x, y, z);
+                BattleSetPartTransform(pModel, pChild, flags, x, y, z);
             }
         }
     }
@@ -511,35 +511,35 @@ void BattleFreeActorBuffer(BattleActor *pActor) {
     }
 }
 
-void BattleClearBlockSlots(void) {
+void BattleClearCameraTweens(void) {
     s32 i = BATTLE_BLOCK_SLOT_COUNT - 1;
-    s32 *pSlot = (s32 *)&g_BattleBlockSlots[8];
+    s32 *pSlot = (s32 *)&g_BattleCameraTweens[8];
 
     for (; i >= 0; i--) {
         *pSlot-- = 0;
     }
 }
 
-void BattleReleaseBlockSlots(s32 pPool) {
+void BattleReleaseCameraTweens(s32 pPool) {
     s32 i;
 
     for (i = 0; i < BATTLE_BLOCK_SLOT_COUNT; i++) {
-        if (g_BattleBlockSlots[i] != NULL) {
-            BattleFreeBlock(pPool, g_BattleBlockSlots[i]);
+        if (g_BattleCameraTweens[i] != NULL) {
+            BattleFreeBlock(pPool, g_BattleCameraTweens[i]);
         }
     }
-    BattleClearBlockSlots();
+    BattleClearCameraTweens();
 }
 
-void BattleSetBlockSlotCommand(u8 *pPool, s32 index, s32 opcode, s32 tag, s16 x, s16 y, s16 z, s16 dx,
+void BattleSetCameraTween(u8 *pPool, s32 index, s32 opcode, s32 tag, s16 x, s16 y, s16 z, s16 dx,
                    s16 dy, s16 dz, s16 duration) {
     BattleBlock *pBlock;
 
-    if (g_BattleAnimCommandsSuppressed == 0) {
-        if (g_BattleBlockSlots[index] == NULL) {
-            g_BattleBlockSlots[index] = BattleAllocBlock(pPool);
+    if (g_BattleCameraScriptSuppressed == 0) {
+        if (g_BattleCameraTweens[index] == NULL) {
+            g_BattleCameraTweens[index] = BattleAllocBlock(pPool);
         }
-        pBlock = g_BattleBlockSlots[index];
+        pBlock = g_BattleCameraTweens[index];
         if (pBlock != NULL) {
             pBlock->inUse = 1;
             pBlock->flags = 0;
@@ -592,7 +592,7 @@ void BattleStepCameraTweens(s32 pPool, s32 frames, s32 unused, s32 quadIndex) {
     g_BattleCameraTweenStatus = 0;
     for (i = 0; i < frames; i++) {
         for (slot = 0; slot < 9; slot++) {
-            pSlotBlock = g_BattleBlockSlots[slot];
+            pSlotBlock = g_BattleCameraTweens[slot];
             if (pSlotBlock == NULL) {
                 continue;
             }
@@ -654,7 +654,7 @@ void BattleStepCameraTweens(s32 pPool, s32 frames, s32 unused, s32 quadIndex) {
                     y = height;
                 }
             }
-            if (g_BattleCameraTweenFromNow != 0 && slot >= 7) {
+            if (g_BattleCameraTweenSnap != 0 && slot >= 7) {
                 pTween->startX = x;
                 pTween->startY = y;
                 pTween->startZ = z;
@@ -698,7 +698,7 @@ void BattleStepCameraTweens(s32 pPool, s32 frames, s32 unused, s32 quadIndex) {
                         g_BattleCameraTweenStatus |= 2;
                     }
                     BattleFreeBlock(pPool, (u8 *)pBlock);
-                    g_BattleBlockSlots[slot] = NULL;
+                    g_BattleCameraTweens[slot] = NULL;
                 }
             } else {
                 if (pBlock->tag == g_BattleCameraTweenTag) {
@@ -740,7 +740,7 @@ void BattleStepCameraTweens(s32 pPool, s32 frames, s32 unused, s32 quadIndex) {
             }
         }
     }
-    g_BattleCameraTweenFromNow = 0;
+    g_BattleCameraTweenSnap = 0;
 }
 
 s16 BattleIsPointWithinBounds(s16 *pPos) {
@@ -900,7 +900,7 @@ void BattlePushActorOutOfCircle(s32 index, s32 x, s32 z, s32 dist) {
     (*pp)->pSprites->pos[0] = x - dx * dist / len - rcos(angle) * rem / 4096;
     (*pp)->pSprites->pos[2] = z - dz * dist / len - rsin(angle) * rem / 4096;
 }
-s32 BattleTestActorCommandMask(s32 slot, s32 mask) {
+s32 BattleIsActorResultAllowed(s32 slot, s32 mask) {
     s32 result = 0;
     s32 matched;
     u8 *pKinds = &g_BattleActorCommandIds[(g_BattleCommandRowIndex - 1) * 0x48];
@@ -988,8 +988,8 @@ void BattleWaitAndFreeActorBuffers(void) {
         BattleRunFrame();
     }
 }
-void BattleSetExtraMatrixFlag(void) {
-    g_BattleExtraMatrixFlag = 1;
+void BattleEnableActorShadows(void) {
+    g_BattleActorShadowsEnabled = 1;
 }
 void BattleRemoveOtherPartyActors(s32 slot) {
     s32 i;
@@ -998,7 +998,7 @@ void BattleRemoveOtherPartyActors(s32 slot) {
 
     for (i = 0; i < 3; i++) {
         if (i != slot) {
-            BattleAppendActorCommandBytes(g_BattleActors[i], g_BattleActors[i], g_BattleBlockPool, 5);
+            BattleStartOrQueueActorAction(g_BattleActors[i], g_BattleActors[i], g_BattleBlockPool, 5);
         }
     }
     do {

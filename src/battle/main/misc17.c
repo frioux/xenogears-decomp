@@ -129,7 +129,7 @@ extern u8 g_BattleSlotStates[];
 extern u16 g_BattleRevivedSlotFlags;
 extern BattleTableEntry *g_BattleActingSlot;
 // g_BattleSlotMenuStatus[0].inGear, for code that steps a byte offset
-extern u8 g_BattleSlotFlags[];
+extern u8 g_BattleSlotInGear[];
 extern u8 g_BattleValueDigits[];
 extern u16 g_SystemPalette1;
 extern u16 g_SystemPalette2;
@@ -139,7 +139,7 @@ extern u8 g_BattleActionRowIconSprites[];
 extern u8 g_BattleActionRowIconAltPalettes[];
 extern u8 g_BattleActionRowIconUs[];
 extern u8 g_BattleActionRowIconVs[];
-extern u8 g_BattleSlotFlags[];
+extern u8 g_BattleSlotInGear[];
 extern void *g_BattleSlotStringTable;
 extern u8 g_BattleComboMenuSpriteIds[];  // 16 sprite ids, one per battle party column
 extern s16 g_BattleComboSpriteXs[][2];
@@ -202,7 +202,7 @@ void BattleStoreLastActionInfo(void);
 void BattleRollStripTargetEffects(void);
 void BattleResolveSlotActionState(void);
 extern void BattleBuildMenuColumnFrame(s32, s32, s32, s32, u8);
-extern void BattleDrawCommandCellFrames(u8);
+extern void BattleDrawMpPanel(u8);
 extern s32 BattleUpdateFrame(void);
 extern void *GetStringEntryFromBank14(s32);
 extern void *GetWeaponName(s32);
@@ -357,7 +357,7 @@ void BattleBuildAbilityMenu(u8 actorSlot) {
             BattleLoadImageAndSync(&onesRect, g_BattleTextWorkspace);
         }
     }
-    BattleDrawCommandCellFrames(actorSlot);
+    BattleDrawMpPanel(actorSlot);
     for (i = 0; i < BATTLE_STATUS_ROW_COUNT; i++) {
         HeapFree(bufs[i].pImage);
     }

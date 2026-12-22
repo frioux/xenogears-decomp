@@ -24,7 +24,7 @@
 #define BATTLE_TILE_QUAD_COUNT 2
 
 // Where a tile-row builder takes its texels from: the low byte of the record for the
-// row's texture (g_BattleGraphicsWork).tiles[row + 1] (stride 0x18 from 0xA238,
+// row's texture (g_BattleGraphicsWork).tiles[row + 1] (stride 0x18 from 0xA234,
 // battle_work.h), texPageX for u and texPageY 4 bytes later for v. Read as bytes, as
 // the original does, because the u coordinate is the page byte's low six bits.
 #define BATTLE_TILE_SOURCE_BASE 0xA25C
@@ -318,7 +318,7 @@ u8 BattleRunSlotCommandMenu(u8 slot) {
 }
 
 
-// Fades the prims BattleAddTwoPrimLists later combines: sets the transparency and
+// Fades the prims BattleAddTilePrimLists later combines: sets the transparency and
 // shading bits on each prim of both tile-prim lists, then subtracts the packet's colour
 // shift (0x2E0 of the command queue; battle/misc11 names it colorShift) from its
 // r0/g0/b0. packageCounts[j] * 2 prims of a row are walked from primStart.
@@ -1040,7 +1040,7 @@ void BattleDrawSlotMpDigits(u8 slot) {
                             0x124, 0xC6, (u16)((g_BattleSlotBlockFlags[slot].maxMp % 10) * BATTLE_STATUS_DIGIT_WIDTH + 0x78) & 0xF8, 0, BATTLE_STATUS_DIGIT_WIDTH);
 }
 
-void BattleDrawCommandCellFrames(u8 slot) {
+void BattleDrawMpPanel(u8 slot) {
 
     BattleSetPolyFT4RectH13(&g_BattleGraphicsWork->pPacketPrims->cellIconQuads[g_BattlePrimStartIndex[0]],
                             0xA8, 0xA6, g_BattleActionRowIconSprites[0x1A], g_BattleActionRowIconSprites[0x1B], g_BattleActionRowIconSprites[0x18]);

@@ -74,7 +74,7 @@ typedef struct {
 // type is BattleWork in include/battle/battle_work.h.
 typedef struct {
     /* 0x000 */ u8 unk0[0x7C];
-    /* 0x07C */ u8 slotMarks[3]; // raised for each slot the action's target mask covers
+    /* 0x07C */ u8 statRedrawPending[3]; // raised for each slot the action's target mask covers
     /* 0x07F */ u8 unk7F[0x1D];
     /* 0x09C */ u8 spriteColumnPending;
     /* 0x09D */ u8 menuColumnPending;
@@ -103,7 +103,7 @@ extern void BattleHidePulseTriangles(void);
 extern void BattleFreeSlotBuffers(u8 arg0);
 extern u16 BattleSlotBitMask(u8 arg0);
 extern void BattleFocusCameraOnSlots(s32 slotMask);
-extern void BattleApplySlotMaskToEffects(u16 arg0);
+extern void BattleSetHighlightedSlots(u16 arg0);
 extern u16 BattleMaskHasSlotBit(u16 arg0, u8 arg1);
 extern u16 BattleSlotBitMaskInverted(u8 arg0);
 extern u8 g_BattleCommandCodes[];
@@ -131,7 +131,7 @@ extern void BattleLoadAmmo(); // called without a prototype
 extern u16 g_BattleActionSlotMask[]; // the array view keeps its address in a register, as retail does
 extern u16 g_BattleActionParam;
 // g_BattleSlotMenuStatus[0].inGear, for code that steps a byte offset
-extern u8 g_BattleSlotFlags[];
+extern u8 g_BattleSlotInGear[];
 extern u16 g_BattleTargetSlotMask;
 extern u8 g_BattleTargetSlot;
 extern u8 g_BattleCharacterActionRows[];
@@ -150,7 +150,7 @@ extern void BattleQueueCommandFE(u8 arg0);
 extern void BattleResolveQueuedCommand(u8 arg0);
 extern void BattleBeginActorAction(u8 arg0, u16 arg1, u16 arg2);
 extern s32 BattleFindLowestCountdownOtherSlot(u8 arg0);
-extern void BattleInitActorSlotAnimation(s32 arg0, s32 slot, s32 arg2, s32 arg3);
+extern void BattleStartActorAction(s32 arg0, s32 slot, s32 arg2, s32 arg3);
 extern u8 BattleRunComboMenu(u8 arg0);
 extern void BattleNoOpCallback(); // called without a prototype
 extern s32 BattleBuildPathToSlotArea(u8 from, u8 to);
@@ -258,7 +258,7 @@ void BattleQueueOneActorCommand(u8 actorSlot) {
     BattleActionRow *pRow;
 
     g_BattleSoundEnabled = 0;
-    BattleApplySlotMaskToEffects(0);
+    BattleSetHighlightedSlots(0);
     for (i = 0; i < BATTLE_COMMAND_RECORD_COUNT; i++) {
         g_BattleCommandRecords[i].command = 0xFF;
     }
@@ -286,7 +286,7 @@ void BattleQueueOneActorCommand(u8 actorSlot) {
     BattleResolveQueuedCommand(g_BattleCommandQueue->count);
     mask = BattleSlotBitMask(actorSlot);
     BattleFocusCameraOnSlots(g_BattleActionSlotMask[0] | mask);
-    BattleInitActorSlotAnimation(1, actorSlot, g_BattleCommandQueue->slots[actorSlot].targetSlot, BattleFindLowestCountdownOtherSlot(actorSlot));
+    BattleStartActorAction(1, actorSlot, g_BattleCommandQueue->slots[actorSlot].targetSlot, BattleFindLowestCountdownOtherSlot(actorSlot));
     g_BattleCommandSlotIds[g_BattleCommandQueue->count * sizeof(BattleCommandRecord)] = g_BattleActionParam;
     g_BattleCommandCodes[g_BattleCommandQueue->count * sizeof(BattleCommandRecord)] = actorSlot;
     g_BattleCommandRecords[g_BattleCommandQueue->count].slotMask = g_BattleActionSlotMask[0];
@@ -318,7 +318,7 @@ void BattleSetPrimFlagsFourSlots(u8 actorSlot) {
     g_BattleDisplayState->primState = 1;
     slotMask = BattleSlotBitMask(actorSlot) | BattleSlotBitMask(g_BattleCommandQueue->slots[actorSlot].targetSlot);
     BattleFocusCameraOnSlots(slotMask);
-    BattleApplySlotMaskToEffects(BattleSlotBitMask(g_BattleCommandQueue->slots[actorSlot].targetSlot));
+    BattleSetHighlightedSlots(BattleSlotBitMask(g_BattleCommandQueue->slots[actorSlot].targetSlot));
 }
 // Charges actorSlot's action budget (a u16 per slot) for the cell at (column, row): the row
 // comes from the party action table or, for a slot whose flags are set, the gear one, and it
@@ -385,7 +385,7 @@ extern void BattleBuildSpriteColumn8(s32 arg0);
 extern void BattleDrawAbilityListText(s32 arg0);
 extern void BattleStepAnimatedCursorPrim(s32 arg0, s32 arg1, s32 *pIndex, u8 *pCount);
 
-u8 BattleRunFourSlotCommandMenu(u8 actorSlot) {
+u8 BattleRunAbilityMenu(u8 actorSlot) {
     u8 i;
     u8 j;
     u8 result;
@@ -527,11 +527,11 @@ void BattleActivateSelectedCommand(u8 actorSlot) {
     u8 *pIds;
 
     g_BattleSoundEnabled = 0;
-    BattleApplySlotMaskToEffects(0);
+    BattleSetHighlightedSlots(0);
     for (i = 0; i < BATTLE_COMMAND_RECORD_COUNT; i++) {
         g_BattleCommandRecords[i].command = BATTLE_COMMAND_NONE;
     }
-    BattleInitActorSlotAnimation(1, actorSlot, g_BattleCommandQueue->slots[actorSlot].targetSlot, BattleFindLowestCountdownOtherSlot(actorSlot));
+    BattleStartActorAction(1, actorSlot, g_BattleCommandQueue->slots[actorSlot].targetSlot, BattleFindLowestCountdownOtherSlot(actorSlot));
     targetMode = g_BattleCommandEntries[g_BattleCommandQueue->commandId].flags & BATTLE_COMMAND_TARGET_MODE_MASK;
     if (targetMode != 0) {
         mask = g_BattleTargetSlotMask;
@@ -540,7 +540,7 @@ void BattleActivateSelectedCommand(u8 actorSlot) {
     }
     BattleQueueCommandF3WithSlotMask(mask, actorSlot);
     BattleClearQueuedCommandAmounts();
-    BattleBeginAction(actorSlot, mask, g_BattleCommandQueue->commandId);
+    BattleBeginItemAction(actorSlot, mask, g_BattleCommandQueue->commandId);
     pCell = &g_BattleRevivedSlotFlags;
     if ((pCell->flags & 0x8000) == 0) {
         pUses = pCell->uses;
@@ -568,7 +568,7 @@ void BattleActivateSelectedCommand(u8 actorSlot) {
     }
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         if (BattleMaskHasSlotBit(mask, i) != 0) {
-            g_BattleDisplayState->slotMarks[i] = 1;
+            g_BattleDisplayState->statRedrawPending[i] = 1;
         }
     }
 }
@@ -588,9 +588,9 @@ void BattleSetPrimFlagsTwoSlots(u8 actorSlot) {
     g_BattleDisplayState->primState = 2;
     slotMask = BattleSlotBitMask(actorSlot) | BattleSlotBitMask(g_BattleCommandQueue->slots[actorSlot].targetSlot);
     BattleFocusCameraOnSlots(slotMask);
-    BattleApplySlotMaskToEffects(BattleSlotBitMask(g_BattleCommandQueue->slots[actorSlot].targetSlot));
+    BattleSetHighlightedSlots(BattleSlotBitMask(g_BattleCommandQueue->slots[actorSlot].targetSlot));
 }
-s32 BattleActivateTwoSlotCommand(u8 actorSlot, u8 column, u8 row, u8 page) {
+s32 BattleChooseItem(u8 actorSlot, u8 column, u8 row, u8 page) {
     u8 commandId;
     u16 targetFlags;
     s32 result;
@@ -631,7 +631,7 @@ extern void BattleDrawMenuCell(u8 arg0, u8 arg1, u8 arg2);
 extern void BattleDrawColumnSpriteCells(s32 arg0);
 extern void BattleDrawItemListText(s32 arg0);
 
-u8 BattleRunTwoSlotCommandMenu(u8 actorSlot) {
+u8 BattleRunItemMenu(u8 actorSlot) {
     u8 i;
     u8 j;
     u8 prevI;
@@ -691,7 +691,7 @@ u8 BattleRunTwoSlotCommandMenu(u8 actorSlot) {
             result = 0;
             break;
         case 4:
-            activation = BattleActivateTwoSlotCommand(actorSlot, i, j, page);
+            activation = BattleChooseItem(actorSlot, i, j, page);
             switch (activation) {
             case 1:
                 g_BattleCommandQueue->commandId = g_BattleCommandGridIds[j * 2 + i];
@@ -796,7 +796,7 @@ void BattleSetPrimFlagsTwoSlotsMode3(u8 actorSlot) {
     g_BattleDisplayState->primFlags[0] = g_BattleDisplayState->primFlags[1] = 1;
     slotMask = BattleSlotBitMask(actorSlot) | BattleSlotBitMask(g_BattleCommandQueue->slots[actorSlot].targetSlot);
     BattleFocusCameraOnSlots(slotMask);
-    BattleApplySlotMaskToEffects(BattleSlotBitMask(g_BattleCommandQueue->slots[actorSlot].targetSlot));
+    BattleSetHighlightedSlots(BattleSlotBitMask(g_BattleCommandQueue->slots[actorSlot].targetSlot));
 }
 // The four-slot command menu's exit phase: BattleRunComboMenu's return value picks the branch -- a
 // cancelled or confirmed menu just clears the display, otherwise this walks the commands the
@@ -819,7 +819,7 @@ u8 BattleRunQueuedSlotCommands(u8 actorSlot) {
         g_BattleDisplayState->actorSpriteActive = 0;
         BattleFreeSlotPrims(1);
         g_BattleSoundEnabled = 0;
-        BattleApplySlotMaskToEffects(0);
+        BattleSetHighlightedSlots(0);
         g_BattleCommandQueue->slots[actorSlot].targetSlot = g_BattleTargetSlot;
         BattleBuildPathToSlotArea(actorSlot, g_BattleCommandQueue->slots[actorSlot].targetSlot);
         g_BattleQueuedCommandsRunning = result;
@@ -1024,6 +1024,6 @@ void BattleSetPrimFlagsThreeSlots(u8 actorSlot) {
     g_BattleDisplayState->primState = 4;
     slotMask = BattleSlotBitMask(actorSlot) | BattleSlotBitMask(g_BattleCommandQueue->slots[actorSlot].targetSlot);
     BattleFocusCameraOnSlots(slotMask);
-    BattleApplySlotMaskToEffects(BattleSlotBitMask(g_BattleCommandQueue->slots[actorSlot].targetSlot));
+    BattleSetHighlightedSlots(BattleSlotBitMask(g_BattleCommandQueue->slots[actorSlot].targetSlot));
 }
 

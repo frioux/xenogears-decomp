@@ -13,26 +13,26 @@
 
 extern void BattleQueueActorCommand(u16 arg0, u16 arg1, void *arg2);
 
-// The number sprite BattleCreateNumberSpriteTask builds: how many frames it lives.
+// The number sprite BattleSpawnNumberEcho builds: how many frames it lives.
 #define BATTLE_NUMBER_SPRITE_LIFETIME 32
 // Per-frame step SpriteColorAddClamp is handed while a sprite fades out.
 #define BATTLE_SPRITE_FADE_COLOR_STEP (-4)
 // One bit per actor slot in the slot mask, matching the 11-entry per-slot tables.
 
-// One battle sprite: the transform steps at 0x40..0x48 that BattleStepActorFadeOut
+// One battle sprite: the transform steps at 0x40..0x48 that BattleStepNumberEcho
 // advances, the clip colour at 0x68..0x6A, the model parts at 0x74/0x7C and the
 // direction/target pair at 0xA0..0xA4 that BattleAngleToTarget measures. Every
 // function in this unit drives one of these.
 typedef struct {
     /* 0x00 */ u8 unk0[0x2];
-    /* 0x02 */ s16 x; // the point BattleAngleToPoint/SpriteComputeAngleFromPoints measures from
+    /* 0x02 */ s16 x; // the point BattleAngleToSprite/SpriteComputeAngleFromPoints measures from
     /* 0x04 */ u8 unk4[0x6];
     /* 0x0A */ s16 z;
     /* 0x0C */ void (*pCallback)(); // called with this record when countdown reaches 0
     /* 0x10 */ u8 unk10[0x2C];
     /* 0x3C */ u16 rotZ; // z angle RotMatrix is given; rotZStep is added to it every frame
     /* 0x3E */ u8 unk3E[0x2];
-    /* 0x40 */ s32 scaleX; // the vector BattleRenderSpriteBody passes to ScaleMatrix
+    /* 0x40 */ s32 scaleX; // the vector BattleDrawNumberEcho passes to ScaleMatrix
     /* 0x44 */ s32 scaleY;
     /* 0x48 */ s32 scaleZ;
     /* 0x4C */ u8 unk4C[0x14];
@@ -73,12 +73,12 @@ typedef struct {
     /* 0x28 */ u32 partKey;
     /* 0x2C */ s32 pathIndex; // cursor into the target-position list at g_BattleStateWork + 0xA3C
     /* 0x30 */ s32 unk30;
-    /* 0x34 */ s32 timer; // BattleIncrementStateTimer raises it, BattleUpdateStateStep counts it down once a frame
+    /* 0x34 */ s32 timer; // BattleRequestGearCommandRow raises it, BattleUpdateStateStep counts it down once a frame
     /* 0x38 */ u8 unk38[0x8];
     /* 0x40 */ s32 savedActorSlot; // the slot BattleLoadActorSlotAnimation reloads when the battle ends
-    /* 0x44 */ s32 targetDistance; // measured by BattleFaceTargetAndMeasureDistance
+    /* 0x44 */ s32 targetDistance; // measured by BattleStartMoveToTargetPosition
     /* 0x48 */ u8 actionDone; // set when the current step's action has finished; state 4 waits on it
-    /* 0x49 */ u8 pendingStep; // stateStep copied by BattleApplyStateStep, run once and cleared
+    /* 0x49 */ u8 pendingStep; // stateStep copied by BattlePostStateStep, run once and cleared
     /* 0x4A */ u8 commandUnhandled; // set by BattleRunGearCommandRow's unknown-command arm, read and cleared by its next dispatch; the init clears it
     /* 0x4B */ u8 pad4B;
     /* 0x4C */ BattleActorSprite *pTargetSprite; // the actor BattleActorSnapToTargetAndFace is aimed at
@@ -97,16 +97,16 @@ typedef struct {
 } BattleActorRow; // Size: 0x48
 
 extern BattleActorSprite *g_BattleActorList[];
-extern u8 g_BattleBlockingEffectActive;
+extern u8 g_BattleHudNumberSuppressed;
 extern s16 g_BattleDigitTextureIds[];
-extern s32 g_BattleColorMode;
+extern s32 g_BattleNumberColorMode;
 extern u8 *g_BattleSpriteArchive;
 extern s16 g_BattleActorSlotMask;
 extern s16 g_BattleActorListCount;
 extern s32 BattleCollectMaskedSlotActors(u16 mask, void **pOut, s32 arg2);
 extern void BattleUpdateStateStep();
 extern s32 D_800C3E20;
-extern u16 g_BattleSlotBitMask;
+extern u16 g_BattleDeathPlayedSlotMask;
 extern u8 g_BattleSedsLoaded;
 extern u8 g_BattleHexDigitTable[];
 extern u32 g_BattleDecimalDivisors[];
@@ -137,8 +137,8 @@ typedef struct {
 } BattleSpritePart; // Size: 0x18
 
 // What WorkListsAddTasks allocates for the fade-out task (0x130 bytes) and what
-// BattleRenderSpriteBody draws: a rotation at 0x38, the scale steps at 0x40 that
-// BattleStepActorFadeOut advances, the clip colour at 0x68, and the part list at
+// BattleDrawNumberEcho draws: a rotation at 0x38, the scale steps at 0x40 that
+// BattleStepNumberEcho advances, the clip colour at 0x68, and the part list at
 // 0x70 whose count is at 0x6C.
 typedef struct {
     /* 0x00 */ u8 unk0[0x38];
@@ -172,7 +172,7 @@ extern BattleSpriteBody *WorkListsAddTasks(s32 allocSize, void *pData, void *pTi
                                           void *pWorkCallback, void *pOnFreeCallback);
 extern s32 BattleWriteDecimalDigits(s32 value, u8 *pBuf, s32 n, u8 started, s32 base);
 extern s32 ResourceHelperGetSpriteList(u8 *pDir, u32 index, BattleSpritePart *pOut, s16 x, s16 y);
-extern void BattleAttachEffectSprite(BattleActorSprite *p, s32 arg1, s32 arg2);
+extern void BattleSpawnNumberPopup(BattleActorSprite *p, s32 arg1, s32 arg2);
 extern void BattleFreeNumberSpriteTaskIfActive(void);
 extern void BattleRunFrame(void);
 extern s32 BattleGetPendingTaskCount(void);
@@ -184,7 +184,7 @@ extern s32 ArchiveReadFileToBuffer(s32 index, u8* pBuffer, u32 arg2, u32 flags);
 extern void *g_BattleActorArchiveBuffer;
 extern u32 g_BattleActorArchivePartKey;
 
-void BattleStepActorFadeOut(BattleActorSprite *pTask) {
+void BattleStepNumberEcho(BattleActorSprite *pTask) {
     pTask->rotZ = pTask->rotZ + pTask->rotZStep;
     pTask->scaleX += 0x330;
     pTask->scaleY += 0x330;
@@ -207,7 +207,7 @@ typedef struct {
 extern BattleGeomMatrix g_BattleGeomMatrix;
 extern void BattleDrawSpritePartQuad(BattleSpritePart *pPart, u32 color);
 
-void BattleRenderSpriteBody(BattleSpriteBodyTask *pTask) {
+void BattleDrawNumberEcho(BattleSpriteBodyTask *pTask) {
     BattleSpriteBody *pBody;
     BattleSpritePart *pPart;
     MATRIX mtx;
@@ -250,7 +250,7 @@ void BattleRenderSpriteBody(BattleSpriteBodyTask *pTask) {
         scale.vz -= 0x330;
     }
 }
-void BattleCreateNumberSpriteTask(s32 value) {
+void BattleSpawnNumberEcho(s32 value) {
     BattleSpriteBody *pBody;
     u8 digits[6];
     s32 i;
@@ -258,7 +258,7 @@ void BattleCreateNumberSpriteTask(s32 value) {
     s32 step;
     s32 tex;
 
-    pBody = WorkListsAddTasks(sizeof(BattleSpriteBody), NULL, BattleStepActorFadeOut, BattleRenderSpriteBody, NULL);
+    pBody = WorkListsAddTasks(sizeof(BattleSpriteBody), NULL, BattleStepNumberEcho, BattleDrawNumberEcho, NULL);
     step = ((rand() & 3) - 2) * 8;
     pBody->rotZStep = -step;
     if (pBody->rotZStep == 0) {
@@ -269,7 +269,7 @@ void BattleCreateNumberSpriteTask(s32 value) {
     pBody->scale.vx = 0x2000;
     pBody->scale.vy = 0x2000;
     pBody->scale.vz = 0x2000;
-    mode = g_BattleColorMode;
+    mode = g_BattleNumberColorMode;
     pBody->partCount = 0;
     pBody->rot.vx = 0;
     pBody->rot.vy = 0;
@@ -323,20 +323,20 @@ void BattleShowActorAmounts(s32 index, s32 amount0, s32 amount1, s32 amount2) {
     g_FlagTimerWorkListAdds = 1;
     pWork = &g_BattleStateWork;
     pSprite = (BattleActorSprite *)pWork->slotSprites[index];
-    g_BattleBlockingEffectActive = 1;
+    g_BattleHudNumberSuppressed = 1;
     if (pSprite != NULL) {
         savedAnimId = pSprite->flags.sbytes[3];
         SpritePlayAnimation(pSprite, 0xA);
         pState = g_BattleState;
         g_BattleState = (BattleMisc33State *)1;
         if (amount0 != 0) {
-            BattleAttachEffectSprite(pSprite, amount0, 0);
+            BattleSpawnNumberPopup(pSprite, amount0, 0);
         }
         if (amount1 != 0) {
-            BattleAttachEffectSprite(pSprite, amount1, 1);
+            BattleSpawnNumberPopup(pSprite, amount1, 1);
         }
         if (amount2 != 0) {
-            BattleAttachEffectSprite(pSprite, amount2, 0xA);
+            BattleSpawnNumberPopup(pSprite, amount2, 0xA);
         }
         g_BattleState = pState;
         while (BattleGetPendingTaskCount() != 0) {
@@ -349,7 +349,7 @@ void BattleShowActorAmounts(s32 index, s32 amount0, s32 amount1, s32 amount2) {
         }
         SpritePlayAnimation(pSprite, savedAnimId);
     }
-    g_BattleBlockingEffectActive = 0;
+    g_BattleHudNumberSuppressed = 0;
     BattleFreeNumberSpriteTaskIfActive();
     g_NumFlaggedTimerWorkListEntries = 0;
     g_FlagTimerWorkListAdds = 0;
@@ -617,7 +617,7 @@ void BattleUpdatePadState(void) {
 void BattleResetStateGlobals(void) {
     D_800C3E20 = 0;
     g_BattleState = NULL;
-    g_BattleSlotBitMask = 0;
+    g_BattleDeathPlayedSlotMask = 0;
 }
 BattleMisc33State *BattleCreateState(void) {
     // retail re-reads g_BattleState once per group of stores; one local for the
@@ -684,7 +684,7 @@ s32 BattleCollectMaskedSlotActors(u16 mask, void **pOut, s32 pTarget) {
     pOut[count] = NULL;
     return count;
 }
-s16 BattleAngleToPoint(BattleActorSprite *pFrom, BattleActorSprite *pTo) {
+s16 BattleAngleToSprite(BattleActorSprite *pFrom, BattleActorSprite *pTo) {
     DVECTOR vec0;
     DVECTOR vec1;
     s32 fromX;
@@ -767,11 +767,11 @@ void BattleSetActorTargetFromPathPosition(BattleActorSprite *pSprite) {
         if (g_BattleStateWork.path[g_BattleState->pathIndex].isLast != 0) {
             animId = 3;
         }
-        BattleFaceTargetAndMeasureDistance(pSprite, animId);
+        BattleStartMoveToTargetPosition(pSprite, animId);
         g_BattleState->pathIndex++;
     }
 }
-void BattleFaceTargetAndMeasureDistance(BattleActorSprite *pSprite, s32 animId) {
+void BattleStartMoveToTargetPosition(BattleActorSprite *pSprite, s32 animId) {
     DVECTOR vec0;
     DVECTOR vec1;
     s32 fromX;
@@ -805,7 +805,7 @@ void BattleLoadActorArchiveFile(BattleActorSprite *pSprite) {
     g_BattleActorArchiveBuffer = pBuffer;
     g_BattleActorArchivePartKey = SPRITE_SLOT(pSprite);
 }
-s32 BattleLoadSoundSeds(void) {
+s32 BattleLoadActorArchiveChunks(void) {
     s32 seds;
 
     if (g_BattleSedsLoaded == 0) {
@@ -838,8 +838,8 @@ void BattleCollectRowActorsAndLinkTarget(BattleActorSprite *pSprite) {
     slot = SPRITE_SLOT(pTarget);
     g_BattleState->pTargetSprite = g_BattleActorList[0];
     g_BattleState->partKey = slot;
-    func_800223B0(pSprite, BattleAngleToPoint(pSprite, pSprite->pTargetSprite));
+    func_800223B0(pSprite, BattleAngleToSprite(pSprite, pSprite->pTargetSprite));
     if (pTarget->flags.sbytes[3] != 0x15) {
-        func_800223B0(pTarget, BattleAngleToPoint(pSprite->pTargetSprite, pSprite));
+        func_800223B0(pTarget, BattleAngleToSprite(pSprite->pTargetSprite, pSprite));
     }
 }

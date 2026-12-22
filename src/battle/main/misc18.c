@@ -1252,7 +1252,7 @@ void BattleRunItemAction(u8 row) {
     }
 }
 // One 0x10-byte entry of the per-row action table the battle block keeps at +0x5518, indexed
-// by the row BattleBeginAction runs: `power` scales every amount the row deals, `flags` says
+// by the row BattleBeginItemAction runs: `power` scales every amount the row deals, `flags` says
 // which effects it applies and `conditionFlags` is the effect bit word each of those effects
 // hands to its condition timer.
 typedef struct {

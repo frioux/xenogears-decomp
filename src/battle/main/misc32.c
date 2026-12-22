@@ -25,7 +25,7 @@ typedef struct {
     /* 0x0A */ s16 z;
     /* 0x0C */ u8 unkC[0x1C];
     /* 0x28 */ u8 colors[0x3]; // written by BattleSetSpriteColorFromAngle
-    /* 0x2B */ u8 prim; // bit 0 cleared on spawn (BattleStartEffectColorRamp), set on free
+    /* 0x2B */ u8 prim; // bit 0 cleared on spawn (BattleStartSlotMarker), set on free
     /* 0x2C */ u8 unk2C[0xA];
     /* 0x36 */ u16 yOffset; // the sprite's own vertical, taken once when the ramp starts
 } BattleEffectSprite; // Size: 0x38
@@ -36,11 +36,11 @@ typedef struct {
     /* 0x00 */ WorkListEntry timerEntry;
     /* 0x1C */ WorkListEntry workEntry;
     /* 0x38 */ BattleEffectSprite *pSprite;
-    /* 0x3C */ s32 posX; // the VECTOR BattleDrawEffectColorRamp hands TransMatrix
+    /* 0x3C */ s32 posX; // the VECTOR BattleDrawSlotMarker hands TransMatrix
     /* 0x40 */ s32 posY;
     /* 0x44 */ s32 posZ;
     /* 0x48 */ u8 pad48[0x4]; // the unused 4th word of the VECTOR posX..posZ
-    /* 0x4C */ u16 rotX; // the SVECTOR BattleDrawEffectColorRamp hands RotMatrix
+    /* 0x4C */ u16 rotX; // the SVECTOR BattleDrawSlotMarker hands RotMatrix
     /* 0x4E */ u16 rotY; // advanced 0x10 per step
     /* 0x50 */ u16 rotZ;
     /* 0x52 */ u16 pad52;
@@ -57,7 +57,7 @@ typedef struct {
 
 // The sprite colour pulse task g_BattleSpriteColorTask holds (misc31 owns the type and
 // its tick): the work-list entry, the sprite it tints and the battle slot it was
-// created for, which g_BattleSpriteColorTaskSlot retires.
+// created for, which g_BattlePulseSlot retires.
 typedef struct {
     /* 0x00 */ WorkListEntry entry;
     /* 0x1C */ SpriteData *pSpriteData;
@@ -66,7 +66,7 @@ typedef struct {
 } BattleSpriteColorTask; // Size: 0x28
 
 extern BattleSpriteColorTask *g_BattleSpriteColorTask;
-extern u8 g_BattleSpriteColorTaskSlot;
+extern u8 g_BattlePulseSlot;
 extern u8 g_FlagTimerWorkListAdds;
 extern s32 g_NumFlaggedTimerWorkListEntries;
 extern void BattleFreeSpriteColorTask();
@@ -82,7 +82,7 @@ void BattleStartSpriteColorPulse(void) {
     BattleStateWork *pWork;
 
     if (g_BattleSpriteColorTask != NULL) {
-        if (g_BattleSpriteColorTask->slot == g_BattleSpriteColorTaskSlot) {
+        if (g_BattleSpriteColorTask->slot == g_BattlePulseSlot) {
             return;
         }
         BattleFreeSpriteColorTask(0);
@@ -104,10 +104,10 @@ void BattleStartSpriteColorPulse(void) {
     pTask->slot = pWork->pulseSlot;
     pSpriteData->prim &= 0xFE;
 }
-extern s16 g_BattleActorMask;
+extern s16 g_BattleHighlightedSlotMask;
 
-void BattleClearActorMask(void) {
-    g_BattleActorMask = 0;
+void BattleClearHighlightedSlotMask(void) {
+    g_BattleHighlightedSlotMask = 0;
 }
 // The per-slot effect record the ramp's timer entries are keyed by: the second of the two
 // pointer tables the battle state work block ends with, holding the sprite each slot's
@@ -118,21 +118,21 @@ typedef struct {
 } BattleEffectSlotRecord; // Size: 0x8
 
 extern WorkListEntry* TimerWorkListFindEntryForDataAndCallback(WorkListEntry* pTargetEntry, WorkListCallback_t pCallback);
-extern void BattleStartEffectColorRamp(BattleEffectSlotRecord *pRecord);
-extern void BattleApplyEffectSpriteColorRamp(BattleEffectTask *pTask);
+extern void BattleStartSlotMarker(BattleEffectSlotRecord *pRecord);
+extern void BattleUpdateSlotMarker(BattleEffectTask *pTask);
 
 // Applies the battle's slot mask to the per-slot effects: turns the sprite colour pulse on
 // when any slot is masked in and off when none is, then walks the slot records in mask
 // order, starting the ramp of a masked-in slot that has no timer entry yet and running the
 // entry's on-free callback for a masked-out one. The records come from the tail of the work
 // block, whose 0x8CB8 offset is what makes gcc split the address the way retail does.
-void BattleApplySlotMaskToEffects(u16 mask) {
+void BattleSetHighlightedSlots(u16 mask) {
     BattleStateWork *pWork;
     BattleEffectSlotRecord *pRecord;
     WorkListEntry *pEntry;
     s32 i;
 
-    g_BattleActorMask = mask;
+    g_BattleHighlightedSlotMask = mask;
     if (mask != 0) {
         BattleStartSpriteColorPulse();
     } else {
@@ -143,13 +143,13 @@ void BattleApplySlotMaskToEffects(u16 mask) {
         if (mask & 1) {
             pRecord = pWork->slotEffects[i];
             if (pRecord != NULL
-                && TimerWorkListFindEntryForDataAndCallback(pRecord, BattleApplyEffectSpriteColorRamp) == NULL) {
-                BattleStartEffectColorRamp(pRecord);
+                && TimerWorkListFindEntryForDataAndCallback(pRecord, BattleUpdateSlotMarker) == NULL) {
+                BattleStartSlotMarker(pRecord);
             }
         } else {
             pRecord = pWork->slotEffects[i];
             if (pRecord != NULL) {
-                pEntry = TimerWorkListFindEntryForDataAndCallback(pRecord, BattleApplyEffectSpriteColorRamp);
+                pEntry = TimerWorkListFindEntryForDataAndCallback(pRecord, BattleUpdateSlotMarker);
                 if (pEntry != NULL) {
                     pEntry->onFreeCallback(pEntry);
                 }
@@ -164,7 +164,7 @@ extern void BattleDrawModelPrims(void *pFrame, void *pPrimBuffer, u_long *pOt, s
 // Draws one step of a colour-ramp effect: the block's position and rotation go through the
 // sprite base matrix, the perspective scale comes from the transformed depth, and the model
 // frame's primitives are handed to BattleDrawModelPrims out of the buffer the render context picks.
-void BattleDrawEffectColorRamp(WorkListEntry *pEntry) {
+void BattleDrawSlotMarker(WorkListEntry *pEntry) {
     BattleEffectColorRampData *pData;
     MATRIX mtx;
     IVEC3 vec;
@@ -190,7 +190,7 @@ void BattleDrawEffectColorRamp(WorkListEntry *pEntry) {
                   g_GfxCurOT, 0, 0, 0);
 }
 
-void BattleApplyEffectSpriteColorRamp(BattleEffectTask *pTask) {
+void BattleUpdateSlotMarker(BattleEffectTask *pTask) {
     BattleEffectColorRampData *pData;
     BattleEffectSprite *pSprite;
     s32 timer;
@@ -212,7 +212,7 @@ void BattleApplyEffectSpriteColorRamp(BattleEffectTask *pTask) {
     pData->rotY += 0x10;
 }
 
-void BattleFreeEffectSpriteTask(BattleEffectTask *pTask) {
+void BattleFreeSlotMarker(BattleEffectTask *pTask) {
     BattleEffectColorRampData *pData;
     BattleEffectSprite *pSprite;
 
@@ -236,15 +236,15 @@ extern u8 D_8001C76C[];
 // Starts the colour ramp for one of the battle's slot effects: allocates its data block,
 // points it at the slot's sprite, and builds the double-buffered prim block (one copy of
 // the model frame's packets per render context) the draw callback hands to BattleDrawModelPrims.
-void BattleStartEffectColorRamp(BattleEffectSlotRecord *pRecord) {
+void BattleStartSlotMarker(BattleEffectSlotRecord *pRecord) {
     BattleEffectColorRampData *pData;
     BattleEffectSprite *pSprite;
     u8 *pBuffer;
     s32 size;
 
     pSprite = pRecord->pSprite;
-    pData = (BattleEffectColorRampData *)WorkListsAddTasks(0x68, pRecord, BattleApplyEffectSpriteColorRamp,
-                                                           BattleDrawEffectColorRamp, BattleFreeEffectSpriteTask);
+    pData = (BattleEffectColorRampData *)WorkListsAddTasks(0x68, pRecord, BattleUpdateSlotMarker,
+                                                           BattleDrawSlotMarker, BattleFreeSlotMarker);
     pData->pSprite = pSprite;
     pData->yOffset = pSprite->yOffset;
     if (g_FlagTimerWorkListAdds != 0) {
@@ -261,14 +261,14 @@ void BattleStartEffectColorRamp(BattleEffectSlotRecord *pRecord) {
     pData->pFrame = BattleGetFrame(D_8001C76C, 0);
     pSprite->prim &= 0xFE;
     func_8001F6B0(pSprite);
-    BattleApplyEffectSpriteColorRamp((BattleEffectTask *)pData);
+    BattleUpdateSlotMarker((BattleEffectTask *)pData);
 }
 extern s32 g_BattleCommandRowIndex;
 extern void *g_BattleActingSprite;
-extern s32 g_BattleEffectNumber;
-extern s32 g_BattleColorMode;
+extern s32 g_BattleHudNumberValue;
+extern s32 g_BattleNumberColorMode;
 
-// The battle actor sprite BattleAttachEffectSprite spawns an effect for: this unit reads only
+// The battle actor sprite BattleSpawnNumberPopup spawns an effect for: this unit reads only
 // its fixed-point position and bit 2 of its flags word. misc33 declares the whole
 // record as BattleActorSprite.
 typedef struct {
@@ -293,7 +293,7 @@ typedef struct {
     /* 0x0E */ u8 unkE[0xA];
 } Misc32SpritePart; // Size: 0x18
 
-// The effect task WorkListsAddTasks allocates for BattleAttachEffectSprite (0x1B0 bytes): the
+// The effect task WorkListsAddTasks allocates for BattleSpawnNumberPopup (0x1B0 bytes): the
 // two work-list entries, the render transform BattleDrawEffectSpriteTask walks (the rotation at
 // 0x40, the fixed-point position the step callbacks advance at 0x48, the scale at
 // 0x58) and the sprite list at 0x90 whose count is at 0x8C. Every function in this
@@ -301,7 +301,7 @@ typedef struct {
 typedef struct Misc32Task {
     /* 0x00 */ WorkListEntry timerEntry;
     /* 0x1C */ WorkListEntry workEntry;
-    /* 0x38 */ struct Misc32Task *pNext; // link in g_BattleTaskUnlinkList
+    /* 0x38 */ struct Misc32Task *pNext; // link in g_BattleNumberPopupList
     /* 0x3C */ s32 unk3C;
     /* 0x40 */ SVECTOR rot;
     /* 0x48 */ VECTOR pos; // 16.16; the step callbacks advance vx
@@ -327,7 +327,7 @@ typedef struct Misc32Task {
     /* 0x90 */ Misc32SpritePart parts[12];
 } Misc32Task; // Size: 0x1B0
 
-extern Misc32Task *g_BattleTaskUnlinkList;
+extern Misc32Task *g_BattleNumberPopupList;
 extern void *g_BattleState;
 extern u8 *g_BattleSpriteArchive;
 extern s16 g_BattleDigitTextureIds[];
@@ -342,14 +342,14 @@ extern void BattleStepEffectColorFade(Misc32Task *pTask);
 extern void BattleStepEffectPosition(Misc32Task *pTask);
 extern void TimerWorkListSetTaskCallback(WorkListEntry* pTask, WorkListCallback_t callback);
 
-extern void BattleAttachEffectSprite(Misc32ActorSprite *pSprite, s32 value, s32 kind);
-extern void BattleAttachCommandRowEffect(s32 slot);
+extern void BattleSpawnNumberPopup(Misc32ActorSprite *pSprite, s32 value, s32 kind);
+extern void BattleShowSlotCommandResult(s32 slot);
 
 
 // Skips a slot whose row has no command, no command value or no sprite, and hands the
-// row's kind and the sprite to BattleAttachEffectSprite after publishing the row's timer and
+// row's kind and the sprite to BattleSpawnNumberPopup after publishing the row's timer and
 // colour mode.
-void BattleAttachCommandRowEffect(s32 slot) {
+void BattleShowSlotCommandResult(s32 slot) {
     BattleStateWork *pWork = &g_BattleStateWork;
     s32 nextTimer;
     u8 colorMode;
@@ -369,13 +369,13 @@ void BattleAttachCommandRowEffect(s32 slot) {
     kind = pWork->commands[g_BattleCommandRowIndex - 1].kinds[slot];
     nextTimer = pWork->commands[g_BattleCommandRowIndex - 1].numberValues[slot];
     colorMode = pWork->commands[g_BattleCommandRowIndex - 1].colorModes[slot];
-    g_BattleEffectNumber = nextTimer;
-    g_BattleColorMode = colorMode;
-    BattleAttachEffectSprite(pSprite, pWork->commands[g_BattleCommandRowIndex - 1].amounts[slot], kind);
+    g_BattleHudNumberValue = nextTimer;
+    g_BattleNumberColorMode = colorMode;
+    BattleSpawnNumberPopup(pSprite, pWork->commands[g_BattleCommandRowIndex - 1].amounts[slot], kind);
     pWork->commands[g_BattleCommandRowIndex - 1].amounts[slot] = 0xFFFF;
 }
 
-void BattleUpdateCommandRows(void) {
+void BattleShowCommandResults(void) {
     s32 i;
     u8 found;
 
@@ -386,14 +386,14 @@ void BattleUpdateCommandRows(void) {
         }
         if (g_BattleStateWork.slotSprites[i] != NULL &&
             (g_BattleActingSprite != g_BattleStateWork.slotSprites[i] || !found)) {
-            BattleAttachCommandRowEffect(i);
+            BattleShowSlotCommandResult(i);
         }
     }
 }
 // Spawns the sprite-list effect that draws <value> next to <pSprite>. <kind> selects
 // the frame the effect is in: 4 is the spawn frame, before the number's digits are
 // added to the sprite list; the other kinds pick the number's colour channels.
-void BattleAttachEffectSprite(Misc32ActorSprite *pSprite, s32 value, s32 kind) {
+void BattleSpawnNumberPopup(Misc32ActorSprite *pSprite, s32 value, s32 kind) {
     Misc32Task *pTask;
     Misc32Task *pCur;
     WorkListCallback_t pCallback;
@@ -406,7 +406,7 @@ void BattleAttachEffectSprite(Misc32ActorSprite *pSprite, s32 value, s32 kind) {
         return;
     }
     BattleInitNumberSpriteTask();
-    pCur = g_BattleTaskUnlinkList;
+    pCur = g_BattleNumberPopupList;
     g_BattleTaskListBusy = 0;
     while (pCur != NULL) {
         if (pCur->pSprite == pSprite) {
@@ -418,9 +418,9 @@ void BattleAttachEffectSprite(Misc32ActorSprite *pSprite, s32 value, s32 kind) {
     pTask = WorkListsAddTasks(0x1B0, NULL, BattleStepEffectPosition, BattleDrawEffectSpriteTask, BattleUnlinkAndFreeTask);
     pTask->pSprite = pSprite;
     pTask->timer = 8;
-    pTask->pNext = g_BattleTaskUnlinkList;
+    pTask->pNext = g_BattleNumberPopupList;
     pTask->pos.vx = pSprite->position.x;
-    g_BattleTaskUnlinkList = pTask;
+    g_BattleNumberPopupList = pTask;
     pTask->pos.vy = pSprite->position.y;
     pTask->pos.vz = pSprite->position.z;
     pTask->scale.vx = 0x2000;
@@ -499,13 +499,13 @@ void BattleAttachEffectSprite(Misc32ActorSprite *pSprite, s32 value, s32 kind) {
 
 extern void WorkListsDeleteTasks(WorkListEntry *pTasks);
 
-// The g_BattleTaskUnlinkList list's on-free callback: unlink the entry, then free it.
+// The g_BattleNumberPopupList list's on-free callback: unlink the entry, then free it.
 void BattleUnlinkAndFreeTask(void *pEntry) {
     Misc32Task *pCur;
     Misc32Task *pPrev;
     Misc32Task *pTarget;
 
-    pCur = g_BattleTaskUnlinkList;
+    pCur = g_BattleNumberPopupList;
     pPrev = NULL;
     pTarget = pEntry;
     while (pCur != NULL) {
@@ -513,7 +513,7 @@ void BattleUnlinkAndFreeTask(void *pEntry) {
             if (pPrev != NULL) {
                 pPrev->pNext = pCur->pNext;
             } else {
-                g_BattleTaskUnlinkList = pCur->pNext;
+                g_BattleNumberPopupList = pCur->pNext;
             }
             break;
         }
@@ -670,7 +670,7 @@ void BattleStepEffectColorFade(Misc32Task *pTask) {
 }
 
 
-void BattleStepEffectColorFadeFromBase(Misc32Task *pTask) {
+void BattleStepEffectGreyFade(Misc32Task *pTask) {
     WorkListEntry *pEntry = &pTask->timerEntry;
 
     BattleRefreshNumberSprite();
@@ -685,7 +685,7 @@ void BattleStepEffectColorFadeFromBase(Misc32Task *pTask) {
 }
 
 extern void TimerWorkListSetTaskCallback(WorkListEntry* pTask, WorkListCallback_t callback);
-extern void BattleStepEffectColorFadeFromBase(Misc32Task *pTask);
+extern void BattleStepEffectGreyFade(Misc32Task *pTask);
 
 void BattleStepEffectColorHold(Misc32Task *pTask) {
     BattleRefreshNumberSprite();
@@ -693,7 +693,7 @@ void BattleStepEffectColorHold(Misc32Task *pTask) {
         pTask->timer = 0x10;
         pTask->color.channels.flags |= 2;
         pTask->color.channels.flags &= 0xFE;
-        TimerWorkListSetTaskCallback(pTask, BattleStepEffectColorFadeFromBase);
+        TimerWorkListSetTaskCallback(pTask, BattleStepEffectGreyFade);
     }
 }
 
@@ -750,7 +750,7 @@ typedef struct {
 
 extern BattleNumberTask g_BattleNumberSpriteTask;
 extern s32 g_BattleNumberSpriteValue;
-extern u8 g_BattleBlockingEffectActive;
+extern u8 g_BattleHudNumberSuppressed;
 
 extern void func_80026BA4(u8 *pArchive, u32 index, s32 x, s32 y, u_long *pOt);
 extern void WorkListAddTask(WorkListEntry *pData, WorkListEntry *pEntry);
@@ -759,7 +759,7 @@ extern void WorkListTaskSetOnFreeCallback(WorkListEntry* pTask, WorkListCallback
 extern void TimerWorkListAddTask(void *pData, WorkListEntry *pEntry);
 
 // The number sprite's draw callback: draws the sprite body func_80026BA4 hands out at
-// the centre of the screen, then the same transform block misc33's BattleRenderSpriteBody
+// the centre of the screen, then the same transform block misc33's BattleDrawNumberEcho
 // uses with this task's rotation and scale, and one textured quad per part.
 void BattleDrawNumberSpriteTask(WorkListEntry *pEntry) {
     BattleNumberTask *pTask;
@@ -801,7 +801,7 @@ void BattleInitNumberSpriteTask(void) {
     if (g_BattleNumberSpriteTaskPtr != NULL) {
         return;
     }
-    if (g_BattleBlockingEffectActive != 0) {
+    if (g_BattleHudNumberSuppressed != 0) {
         return;
     }
     pTask = &g_BattleNumberSpriteTask;
@@ -818,7 +818,7 @@ void BattleInitNumberSpriteTask(void) {
     pTask->partCount = 0;
     g_BattleNumberSpriteValue = -1;
 }
-extern void BattleCreateNumberSpriteTask(s32 value);
+extern void BattleSpawnNumberEcho(s32 value);
 
 // Refills the static number sprite whenever the battle's effect timer changes: hands the new
 // value to the sprite body, colours it the way the battle's colour mode asks and rebuilds its
@@ -831,11 +831,11 @@ void BattleRefreshNumberSprite(void) {
     s32 i;
     s32 tex;
 
-    value = g_BattleEffectNumber;
+    value = g_BattleHudNumberValue;
     if (g_BattleNumberSpriteTaskPtr == NULL) {
         return;
     }
-    if (g_BattleBlockingEffectActive != 0) {
+    if (g_BattleHudNumberSuppressed != 0) {
         return;
     }
     pNumber = (BattleNumberTask *)g_BattleNumberSpriteTaskPtr;
@@ -843,13 +843,13 @@ void BattleRefreshNumberSprite(void) {
         return;
     }
     g_BattleNumberSpriteValue = value;
-    BattleCreateNumberSpriteTask(value);
+    BattleSpawnNumberEcho(value);
     pNumber->color.channels.code = 0x2D;
     pNumber->scale.vx = 0x2000;
     pNumber->scale.vy = 0x2000;
     pNumber->scale.vz = 0x2000;
     pNumber->color.channels.code &= 0xFE;
-    mode = g_BattleColorMode;
+    mode = g_BattleNumberColorMode;
     pNumber->rot.vx = 0;
     pNumber->rot.vy = 0;
     pNumber->rot.vz = 0;

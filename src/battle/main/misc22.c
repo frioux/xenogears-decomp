@@ -8,8 +8,8 @@
 
 #define BATTLE_TWEEN_STEP_MAX 7
 #define BATTLE_PART_NO_JOINT 0xFFFF
-// From this mode on the region is rendered through its rows (BattleScaleImageRegion and
-// BattleBlendImageRegion); the modes below it keep the pixel buffer as the image.
+// From this mode on the region is rendered through its rows (BattleFadeColorMatrix and
+// BattleBlendColorMatrix); the modes below it keep the pixel buffer as the image.
 #define BATTLE_IMAGE_MODE_ROW_BASED 4
 // Top of the interpolation level the BattleOffsetBy* helpers walk and BattleScale/BlendImageRegion
 // scale by: func_80026F44 clamps the level it is handed here.
@@ -70,7 +70,7 @@ typedef struct {
 } BattleMisc22ImageRow; // Size: 0x6
 
 // The texture animation record the script commands of BattleRunActorStepScript fill in through
-// BattleInitImageEntry: the region's pixel buffers, the fade mode and the angle that walks the
+// BattleInitializeTextureAnimation: the region's pixel buffers, the fade mode and the angle that walks the
 // blend value. Every entry allocated keeps its own copies, all pixelCount pixels wide.
 typedef struct {
     /* 0x0 */ void *pSource; // the record this one was set up from; when set, the upload is left to it
@@ -103,9 +103,9 @@ typedef struct {
 typedef struct {
     /* 0x00 */ s16 spriteIndex; // negative = idle record; indexes the sprite the start/end are transformed by
     /* 0x02 */ u8 project3D; // nonzero = the endpoints are projected to 3D, 0 = they are screen coordinates
-    /* 0x03 */ u8 semiTrans; // second argument of BattleAllocSpriteSlot
+    /* 0x03 */ u8 semiTrans; // second argument of BattleAllocTrailQuad
     /* 0x04 */ void *pPool; // the battle sprite pool the caller passes
-    /* 0x08 */ s32 pSlot; // the slot BattleAllocSpriteSlot handed out; 0 until the first step
+    /* 0x08 */ s32 pSlot; // the slot BattleAllocTrailQuad handed out; 0 until the first step
     /* 0x0C */ s16 startVx; // the endpoints the interpolation walks between
     /* 0x0E */ s16 startVy;
     /* 0x10 */ s16 startVz;
@@ -134,11 +134,11 @@ extern s32 BattleTestPointInTriangle(SVECTOR *pBase, SVECTOR *pA, SVECTOR *pB, S
 extern void BattleProjectPointOntoTriangle(void *, void *, void *, s32, s32);
 extern s16 g_BattleCircleCount;
 extern u16 *g_BattleCircles;
-extern s32 g_BattleSceneSpriteList;
+extern s32 g_BattleStageSkeleton;
 extern int ModelRenderPacket(ModelPart* pModelPart, void* pPacket, u32* pOt, u32 renderMode);
 extern void *g_BattleStageData;
-extern void *g_BattlePartPrimBuffers[2];
-extern void *g_BattleSpriteRenderData;
+extern void *g_BattleStageQuadBanks[2];
+extern void *g_BattleBackdropData;
 extern LineScroll g_BattleLineScrolls[];
 extern s32 BattleGetActorRadius(void *pArg);
 extern void BattleFreeActor(s32 arg0);
@@ -154,7 +154,7 @@ typedef struct {
     /* 0x10F */ u8 unk10F[0x9];
     /* 0x118 */ BattleMisc22Image *pImages;
 } BattleMisc22ImageList;
-extern BattleMisc22ImageList *g_BattleImageList;
+extern BattleMisc22ImageList *g_BattleStageActor;
 extern s32 g_BattleActorStepIncrement;
 extern void *g_BattleStageMesh; // the stage mesh BattleDrawStageModel draws
 extern void BattleApplyStageColorTints(void);
@@ -163,7 +163,7 @@ extern void BattleDrawScrollingBackdrop();
 extern s32 GfxProjectQuadBanks(void *pBlock, SVECTOR *pFrom, SVECTOR *pTo, MATRIX *pMatrix,
                                u_long *pOt, s32 band);
 
-s32 BattleAllocSpriteSlot(BattleSpriteSlotPool *pPool, s16 semiTrans) {
+s32 BattleAllocTrailQuad(BattleSpriteSlotPool *pPool, s16 semiTrans) {
     BattleMisc22Spr *pSpr;
     s16 index;
 
@@ -188,7 +188,7 @@ s32 BattleAllocSpriteSlot(BattleSpriteSlotPool *pPool, s16 semiTrans) {
     return (s32)&pPool->pSprites[pPool->capacity];
 }
 
-s32 BattleEndSpriteSlotList(BattleSpriteSlotPool *pPool, BattleMisc22Spr *pEnd) {
+s32 BattleFreeTrailQuad(BattleSpriteSlotPool *pPool, BattleMisc22Spr *pEnd) {
     s32 count = ((mem_addr)pEnd - (mem_addr)pPool->pSprites) / sizeof(BattleMisc22Spr);
 
     if (pPool->curIndex >= count) {
@@ -198,7 +198,7 @@ s32 BattleEndSpriteSlotList(BattleSpriteSlotPool *pPool, BattleMisc22Spr *pEnd) 
     return count;
 }
 
-void BattleRenderSpriteSlots(BattleSpriteSlotPool *pBuffer, MATRIX *pMatrix, s32 step, u_long *pOt, s32 packet) {
+void BattleRenderTrailQuads(BattleSpriteSlotPool *pBuffer, MATRIX *pMatrix, s32 step, u_long *pOt, s32 packet) {
     BattleMisc22Spr *pSpr;
     long otz;
     s32 i;
@@ -212,7 +212,7 @@ void BattleRenderSpriteSlots(BattleSpriteSlotPool *pBuffer, MATRIX *pMatrix, s32
             continue;
         }
         if (pSpr->age >= pSpr->lifetime) {
-            BattleEndSpriteSlotList(pBuffer, pSpr);
+            BattleFreeTrailQuad(pBuffer, pSpr);
             continue;
         }
 
@@ -280,10 +280,10 @@ s32 BattleSetupSpriteTrail(BattleMisc22Cmd *pCmd, void *pData, s16 spriteIndex, 
 void BattleStopSpriteTrail(s16 *pSpriteIndex) {
     *pSpriteIndex = -1;
 }
-s16 BattleOffsetBySin(s16 angle, s16 divisor, s16 base) {
+s16 BattleInterpolateSine(s16 angle, s16 divisor, s16 base) {
     return base + (rsin(angle) + 0x1000) / divisor;
 }
-s16 BattleOffsetByAngleClamped(s16 angle, s16 divisor, s16 base) {
+s16 BattleInterpolateRise(s16 angle, s16 divisor, s16 base) {
     s16 value = base + angle / divisor;
 
     if (value > BATTLE_INTERPOLATE_FRAME_MAX) {
@@ -293,7 +293,7 @@ s16 BattleOffsetByAngleClamped(s16 angle, s16 divisor, s16 base) {
 }
 /* byte-exact under maspsx --expand-div; the Default preset does not pass it, so
    the div-by-zero trap sequence is missing from our object (99.41% otherwise).
-s16 BattleOffsetByAngleClamped(s16 angle, s16 divisor, s16 base) {
+s16 BattleInterpolateRise(s16 angle, s16 divisor, s16 base) {
     s16 result = base + angle / divisor;
 
     if (result >= 0x21) {
@@ -302,10 +302,10 @@ s16 BattleOffsetByAngleClamped(s16 angle, s16 divisor, s16 base) {
     return result;
 }
 */
-s16 BattleOffsetByNegatedAngle(s16 angle, s16 divisor, s16 base) {
+s16 BattleInterpolateFall(s16 angle, s16 divisor, s16 base) {
     return base - angle / divisor;
 }
-s16 BattleCountdownOffsetByAngle(s16 angle, s16 divisor, s16 base) {
+s16 BattleInterpolateFallClamped(s16 angle, s16 divisor, s16 base) {
     s16 value = BATTLE_INTERPOLATE_FRAME_MAX - angle / divisor;
 
     if (value < base) {
@@ -318,7 +318,7 @@ extern void HeapChangeCurrentUser(u_int userTag, char **pContentTypes);
 
 // Sets up an animated image: picks which of the three pixel buffers it needs from flags, fills them
 // from VRAM, from pRows or with a flat colour, and stores the interpolation parameters.
-BattleMisc22Image *BattleInitImageEntry(BattleMisc22Image *pImage, void *pSource, u16 mode, u32 flags,
+BattleMisc22Image *BattleInitializeTextureAnimation(BattleMisc22Image *pImage, void *pSource, u16 mode, u32 flags,
                                  BattleMisc22ImageRow *pRows, s16 x0, s16 y0, s16 colour0,
                                  s16 x1, s16 y1, s16 colour1, s16 x, s16 y, u32 requestedWidth,
                                  u32 requestedHeight, s16 angleStep, s16 divisor, s16 offset,
@@ -505,7 +505,7 @@ extern void func_80026FE8(s32 count, s32 level, u16* pDst, u16* pSrc, u16* pSrc2
 
 // Advances an animated image and redraws it when the interpolated frame changed, then copies the
 // part of it that overlaps pSource into that image's pixels. Returns the frame, -1 when unused.
-s32 BattleUpdateImageEntry(BattleMisc22Image *pImage, s32 frameStep) {
+s32 BattleUpdateTextureAnimation(BattleMisc22Image *pImage, s32 frameStep) {
     BattleMisc22Image *pSource;
     BattleMisc22Rect srcRect;
     BattleMisc22Rect dstRect;
@@ -524,7 +524,7 @@ s32 BattleUpdateImageEntry(BattleMisc22Image *pImage, s32 frameStep) {
     pImage->angle += pImage->angleStep * (frameStep + 1);
     frame = pImage->pInterpolate(pImage->angle, pImage->divisor, pImage->offset);
     if (frame < 0) {
-        BattleFreeImageEntry(pImage);
+        BattleFreeTextureAnimation(pImage);
         return frame;
     }
 
@@ -547,10 +547,10 @@ s32 BattleUpdateImageEntry(BattleMisc22Image *pImage, s32 frameStep) {
             }
             break;
         case 4:
-            BattleScaleImageRegion(pImage, frame);
+            BattleFadeColorMatrix(pImage, frame);
             break;
         case 5:
-            BattleBlendImageRegion(pImage, frame);
+            BattleBlendColorMatrix(pImage, frame);
             break;
         }
 
@@ -618,7 +618,7 @@ s32 BattleUpdateImageEntry(BattleMisc22Image *pImage, s32 frameStep) {
 
 
 
-void BattleFreeImageEntry(BattleMisc22Image *pImage) {
+void BattleFreeTextureAnimation(BattleMisc22Image *pImage) {
     if (pImage->isLoaded != 0) {
         if (pImage->pPixels != 0) {
             if (pImage->mode < BATTLE_IMAGE_MODE_ROW_BASED) {
@@ -638,7 +638,7 @@ void BattleFreeImageEntry(BattleMisc22Image *pImage) {
         pImage->isLoaded = 0;
     }
 }
-void BattleScaleImageRegion(BattleMisc22Image *pImage, s16 scale) {
+void BattleFadeColorMatrix(BattleMisc22Image *pImage, s16 scale) {
     s32 i;
     s32 j;
     u16 *pSrc = pImage->pPixels;
@@ -652,7 +652,7 @@ void BattleScaleImageRegion(BattleMisc22Image *pImage, s16 scale) {
         }
     }
 }
-void BattleBlendImageRegion(BattleMisc22Image *pImage, s16 scale) {
+void BattleBlendColorMatrix(BattleMisc22Image *pImage, s16 scale) {
     s32 i;
     s32 j;
     u16 *pSrc1 = pImage->pPixels;
@@ -738,10 +738,10 @@ void BattleDrawScene(MATRIX *pMatrix, MATRIX *pLight, s32 unused, u_long *pOt, s
     if (pLight != NULL) {
         SetLightMatrix(pLight);
     }
-    pList = g_BattleImageList;
+    pList = g_BattleStageActor;
     pImage = pList->pImages;
-    for (i = 0; i < g_BattleImageList->numImages; i++, pImage++) {
-        BattleUpdateImageEntry(pImage, g_BattleActorStepIncrement);
+    for (i = 0; i < g_BattleStageActor->numImages; i++, pImage++) {
+        BattleUpdateTextureAnimation(pImage, g_BattleActorStepIncrement);
     }
     SetTempStack(SCRATCH_STACK_TOP);
     BattleApplyStageColorTints();
@@ -749,37 +749,37 @@ void BattleDrawScene(MATRIX *pMatrix, MATRIX *pLight, s32 unused, u_long *pOt, s
     for (i = 0; i < 2; i++) {
         GfxLineScrollUpdate(&g_BattleLineScrolls[i]);
     }
-    if (g_BattleSceneSpriteList != 0) {
-        BattleDrawStageModel(g_BattleStageMesh, g_BattleSceneSpriteList, pMatrix,
+    if (g_BattleStageSkeleton != 0) {
+        BattleDrawStageModel(g_BattleStageMesh, g_BattleStageSkeleton, pMatrix,
                       pLight, unused, pOt, packetIndex, otIndex);
     }
     for (i = 0; i < 2; i++) {
-        GfxProjectQuadBanks(g_BattlePartPrimBuffers[i], pFrom, pTo, pMatrix, pOt + otIndex - 1,
+        GfxProjectQuadBanks(g_BattleStageQuadBanks[i], pFrom, pTo, pMatrix, pOt + otIndex - 1,
                             packetIndex);
     }
-    BattleDrawScrollingBackdrop(g_BattleSpriteRenderData, pFrom, pTo, pMatrix, pOt + otIndex - 1, packetIndex);
+    BattleDrawScrollingBackdrop(g_BattleBackdropData, pFrom, pTo, pMatrix, pOt + otIndex - 1, packetIndex);
 }
 void BattleFreeSceneResources(void) {
     s32 i;
 
     BattleFreeActor(31); // the g_BattleActors slot it frees
-    g_BattleSceneSpriteList = 0;
+    g_BattleStageSkeleton = 0;
     i = 0;
     if (g_BattleStageData != 0) {
         HeapFree(g_BattleStageData);
     }
     g_BattleStageData = 0;
     for (; i < 2;) {
-        if (g_BattlePartPrimBuffers[i] != 0) {
-            HeapFreeIfNotNull(g_BattlePartPrimBuffers[i]);
+        if (g_BattleStageQuadBanks[i] != 0) {
+            HeapFreeIfNotNull(g_BattleStageQuadBanks[i]);
         }
-        g_BattlePartPrimBuffers[i++] = 0;
+        g_BattleStageQuadBanks[i++] = 0;
     }
     i = 0;
-    if (g_BattleSpriteRenderData != 0) {
-        HeapFree(g_BattleSpriteRenderData);
+    if (g_BattleBackdropData != 0) {
+        HeapFree(g_BattleBackdropData);
     }
-    g_BattleSpriteRenderData = 0;
+    g_BattleBackdropData = 0;
     for (; i < 2; i++) {
         GfxLineScrollFree(&g_BattleLineScrolls[i]);
     }

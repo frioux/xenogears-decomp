@@ -31,7 +31,7 @@ extern u8 g_BattleCommandCodes[];
 extern u8 g_BattleCommandSlotIds[];
 extern u8 g_BattleSoundEnabled;
 // g_BattleSlotMenuStatus[0].inGear, for code that steps a byte offset
-extern u8 g_BattleSlotFlags[];
+extern u8 g_BattleSlotInGear[];
 extern BattleTargetOrder g_BattleTurnScan;
 extern u8 g_BattleAutoCommandRunning;
 extern u8 g_BattleGaugeMarkYOffsets[][6];
@@ -52,10 +52,10 @@ extern u8 BattleFindTargetSlotInDirection(u8 arg0, u8 arg1);
 extern void BattleOpenAmmoWindow(u8 arg0);
 extern u16 BattleSlotBitMask(u8 arg0);
 extern void BattleFocusCameraOnSlots(s32 slotMask);
-extern void BattleApplySlotMaskToEffects(u16 arg0);
+extern void BattleSetHighlightedSlots(u16 arg0);
 extern void BattleClaimPartyGearArea(u8 arg0);
 extern void BattleResetSlotEffectWords(u8 arg0);
-extern void BattleFinishActorAnimationAndReleaseSlot(s32 index);
+extern void BattleReloadActorSlot(s32 index);
 extern void BattleLeaveSlotArea(u8 arg0);
 extern u8 g_BattleSlotStateFlags[];
 extern u8 g_BattleActorCharIds[];
@@ -79,12 +79,12 @@ extern void BattleRollAutoCommand(u8 arg0, u8 *pInfo, u8 *pField);
 extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
 extern void BattleResetCommandRecords(s32 arg0, s32 arg1);
 extern s32 BattleBuildPathToSlotArea(u8 from, u8 to);
-extern void BattleInitActorSlotAnimation(s32 arg0, s32 arg1, s32 arg2, s32 arg3);
+extern void BattleStartActorAction(s32 arg0, s32 arg1, s32 arg2, s32 arg3);
 extern s32 BattleAdvanceCommandStep(u8 arg0, u8 arg1);
 extern void BattlePlaySoundWithBaseId(u8 arg0);
 extern void BattleCancelActorAction(void);
 extern void BattleDrawGaugeCount(void);
-extern void BattleDrawCommandSlotRows(u8 arg0, u8 arg1);
+extern void BattleDrawAttackChoices(u8 arg0, u8 arg1);
 extern s32 BattleCheckCommandKeyStatusBit(u8 arg0, u8 arg1);
 extern u8 g_BattleGaugeCountdownTable[][8];
 extern void BattleQueueOneActorCommand(u8 arg0);
@@ -101,13 +101,13 @@ extern BattleSlotPoints g_BattleSlotMps[];
 extern u8 g_BattleCharacterRowCosts[];
 extern u8 g_BattleMenuEvent;
 extern u8 g_BattleLastMenuEvent;
-extern u8 BattleRunFourSlotCommandMenu(u8 arg0);
+extern u8 BattleRunAbilityMenu(u8 arg0);
 extern void BattlePlaySoundIfEnabled(u8 arg0);
 extern void BattleBeginSlotApproach(u8 arg0);
 extern void BattleEnsureTargetSlotInCandidateList(u8 arg0);
 extern void BattleInitPulseTrianglePrims(void);
 extern void BattleCallInGear(u8 arg0); 
-extern u8 BattleRunTwoSlotCommandMenu(u8 arg0);
+extern u8 BattleRunItemMenu(u8 arg0);
 extern u8 BattleRunQueuedSlotCommands(u8 arg0);
 extern void BattleActivateSelectedCommand(u8 arg0);
 extern u8 g_BattleTaskListBusy;
@@ -121,30 +121,30 @@ extern BattleSlotStatusRow g_BattleSlotDisabledCommands[];
 extern u16 g_BattleSlotEntries[];
 // Two rows of one u16 per slot: the display values, then the countdown timers
 // (g_BattleSlotCountdownTimers, row 1).
-extern u16 g_BattleSlotDisplayValues[][11];
+extern u16 g_BattleSlotCountdownStarts[][11];
 extern u16 g_BattleCommandBitMasks[];
 extern u8 g_BattleQueuedCommandsRunning;
 extern void BattleClearCommandKey(void);
 extern void BattleNoOpCallback(); // called without a prototype
 extern s32 BattleBuildMenuPagePrims(u8 arg0, u8 arg1, u8 arg2);
-extern s32 BattleAdvanceSlotMenuStateEventCommand(u32 arg0);
+extern s32 BattleHandleAttackInput(u32 arg0);
 extern u32 BattleHandleGearAttackInput(u8 arg0);
-extern void BattleAdvanceSlotMenuStateEventDisplay(u8 arg0);
-extern void BattleAdvanceSlotMenuStateEventActivate(u8 arg0);
-extern void BattleAdvanceSlotMenuStateEventExit(u8 arg0);
-extern void BattleAdvanceSlotMenuStateEventFourSlot(u8 arg0);
-extern void BattleAdvanceSlotMenuStateEventQueue(u8 arg0);
-extern void BattleAdvanceSlotMenuStateEventSubMode(u8 arg0);
-extern void BattleAdvanceSlotMenuStateEventEscape(u8 arg0);
-extern void BattleAdvanceSlotMenuState(u8 arg0);
+extern void BattleAdvanceSlotMenuStateAttack(u8 arg0);
+extern void BattleAdvanceSlotMenuStateItem(u8 arg0);
+extern void BattleAdvanceSlotMenuStateGuard(u8 arg0);
+extern void BattleAdvanceSlotMenuStateAbility(u8 arg0);
+extern void BattleAdvanceSlotMenuStateCombo(u8 arg0);
+extern void BattleAdvanceSlotMenuStateSecondItem(u8 arg0);
+extern void BattleAdvanceSlotMenuStateEscape(u8 arg0);
+extern void BattleAdvanceSlotMenuStateCallGear(u8 arg0);
 extern void BattleAdvanceSlotMenuStateGearAttack(u8 arg0);
-extern void BattleAdvanceSlotMenuStateCommandGrid(u8 arg0);
+extern void BattleAdvanceSlotMenuStateGearItem(u8 arg0);
 extern void BattleAdvanceSlotMenuStateCharge(u8 arg0);
-extern void BattleAdvanceSlotMenuStateAE(u8 arg0);
-extern void BattleAdvanceSlotMenuStateSlotFlags(u8 arg0);
-extern void BattleAdvanceSlotMenuStateSubMode(u8 arg0);
+extern void BattleAdvanceSlotMenuStateGearAbility(u8 arg0);
+extern void BattleAdvanceSlotMenuStateGearBooster(u8 arg0);
+extern void BattleAdvanceSlotMenuStateGearSecondItem(u8 arg0);
 extern void BattleAdvanceSlotMenuStateGearEscape(u8 arg0);
-extern void BattleAdvanceSlotMenuStateText(u8 arg0);
+extern void BattleAdvanceSlotMenuStateGearCommand(u8 arg0);
 
 
 #define SLOT_MENU ((BattleActorSlots *)g_BattleCommandQueue)
@@ -267,15 +267,15 @@ void BattleSetupGearCommandPanel(u8 slot) {
 
 
 
-void BattleResetActorDrawState(u8 slot) {
+void BattleReleaseSpriteColumnWork(u8 slot) {
     s32 index;
 
     g_BattleDisplayState[0xAD] = 0;
     g_BattleDisplayState[0xC7] = 0;
     g_BattleDisplayState[0xA8] = 0;
     index = slot * 8;
-    if (g_BattleSlotFlags[index] == 2) {
-        g_BattleSlotFlags[index] = 1;
+    if (g_BattleSlotInGear[index] == 2) {
+        g_BattleSlotInGear[index] = 1;
     }
     HeapFree(g_BattleSpriteColumnWork);
 }
@@ -360,7 +360,7 @@ void BattleRunSlotTurnMenu(u8 slot) {
     if (SLOT_MENU->slot[slot].targetSlot == 0xFF) {
         target = 0;
     }
-    BattleApplySlotMaskToEffects(BattleSlotBitMask(target));
+    BattleSetHighlightedSlots(BattleSlotBitMask(target));
     while (SLOT_MENU->eventHandled == 0 && g_BattleExitState == 0 && SLOT_MENU->commandFinished == 0) {
         if (g_BattleSlotMenuStatus[slot].inGear == 0) {
             BattleUpdateGaugeMarks(SLOT_MENU->gaugeMax, SLOT_MENU->gaugeValue);
@@ -384,58 +384,58 @@ void BattleRunSlotTurnMenu(u8 slot) {
         }
         switch (SLOT_MENU->menuState) {
         case 0x1:
-            BattleAdvanceSlotMenuStateEventDisplay(slot);
+            BattleAdvanceSlotMenuStateAttack(slot);
             break;
         case 0x2:
-            BattleAdvanceSlotMenuStateEventActivate(slot);
+            BattleAdvanceSlotMenuStateItem(slot);
             break;
         case 0x3:
-            BattleAdvanceSlotMenuStateEventExit(slot);
+            BattleAdvanceSlotMenuStateGuard(slot);
             break;
         case 0x4:
-            BattleAdvanceSlotMenuStateEventFourSlot(slot);
+            BattleAdvanceSlotMenuStateAbility(slot);
             break;
         case 0x64:
             SLOT_MENU->lastMenuState = 0xFF;
             // fallthrough
         case 0x5:
-            BattleAdvanceSlotMenuStateEventCommand(slot);
+            BattleHandleAttackInput(slot);
             break;
         case 0x7:
-            BattleAdvanceSlotMenuStateEventQueue(slot);
+            BattleAdvanceSlotMenuStateCombo(slot);
             break;
         case 0x8:
-            BattleAdvanceSlotMenuStateEventSubMode(slot);
+            BattleAdvanceSlotMenuStateSecondItem(slot);
             break;
         case 0x9:
-            BattleAdvanceSlotMenuStateEventEscape(slot);
+            BattleAdvanceSlotMenuStateEscape(slot);
             break;
         case 0xA:
-            BattleAdvanceSlotMenuState(slot);
+            BattleAdvanceSlotMenuStateCallGear(slot);
             break;
         case 0x10:
             BattleAdvanceSlotMenuStateGearAttack(slot);
             break;
         case 0x11:
-            BattleAdvanceSlotMenuStateCommandGrid(slot);
+            BattleAdvanceSlotMenuStateGearItem(slot);
             break;
         case 0x12:
             BattleAdvanceSlotMenuStateCharge(slot);
             break;
         case 0x13:
-            BattleAdvanceSlotMenuStateAE(slot);
+            BattleAdvanceSlotMenuStateGearAbility(slot);
             break;
         case 0x15:
-            BattleAdvanceSlotMenuStateSlotFlags(slot);
+            BattleAdvanceSlotMenuStateGearBooster(slot);
             break;
         case 0x16:
-            BattleAdvanceSlotMenuStateSubMode(slot);
+            BattleAdvanceSlotMenuStateGearSecondItem(slot);
             break;
         case 0x17:
             BattleAdvanceSlotMenuStateGearEscape(slot);
             break;
         case 0x18:
-            BattleAdvanceSlotMenuStateText(slot);
+            BattleAdvanceSlotMenuStateGearCommand(slot);
             break;
         case 0x65:
             SLOT_MENU->lastMenuState = 0xFF;
@@ -462,11 +462,11 @@ void BattleRunSlotTurnMenu(u8 slot) {
     if (SLOT_MENU->eventHandled != 0 || g_BattleExitState != 0) {
         BattleFreeSlotStringTable();
         BattleFreeEntry3StringTable();
-        BattleResetActorDrawState(slot);
+        BattleReleaseSpriteColumnWork(slot);
         BattleReleaseEffectSlotIfChar4(slot);
     }
-    g_BattleSlotDisplayValues[1][slot] = g_BattleSlotDisplayValues[0][slot];
-    ((BattleWork *)g_BattleDisplayState)->slotMarks[slot] = 1;
+    g_BattleSlotCountdownStarts[1][slot] = g_BattleSlotCountdownStarts[0][slot];
+    ((BattleWork *)g_BattleDisplayState)->statRedrawPending[slot] = 1;
     g_BattleQueuedCommandsRunning = 0;
 }
 
@@ -504,7 +504,7 @@ void BattleFinishCommandAndFreeMenuAssets(void) {
     if (g_BattleCommandQueue[0x2D3] < 3 && g_BattleAutoCommandRunning == 0) {
         BattleFreeSlotStringTable();
         BattleFreeEntry3StringTable();
-        BattleResetActorDrawState(g_BattleCommandQueue[0x2D3]);
+        BattleReleaseSpriteColumnWork(g_BattleCommandQueue[0x2D3]);
         BattleReleaseEffectSlotIfChar4(g_BattleCommandQueue[0x2D3]);
     }
 }
@@ -568,7 +568,7 @@ void BattleRunAutoSlotCommand(u8 slot) {
         }
         result = BattleBuildPathToSlotArea(slot, SLOT_MENU->slot[slot].targetSlot);
         isDeclined = 0;
-        BattleInitActorSlotAnimation(result, slot, SLOT_MENU->slot[slot].targetSlot, BattleFindLowestCountdownOtherSlot(slot));
+        BattleStartActorAction(result, slot, SLOT_MENU->slot[slot].targetSlot, BattleFindLowestCountdownOtherSlot(slot));
         BattleAdvanceCommandStep(slot, action[1] + 1);
         BattleQueueCommandFE(slot);
         break;

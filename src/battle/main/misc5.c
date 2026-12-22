@@ -367,7 +367,7 @@ u8 BattleSlotFlagsC002Clear(u8 slot, u8 ignoreFlag20) {
     }
     return result;
 }
-u8 BattleSlotFlagsC000Clear(u8 slot) {
+u8 BattleSlotFlagsC000ClearRecordIdle(u8 slot) {
     u8 result = 0;
 
     if (g_BattleSlotEnabledFlags[slot] != 0 && g_BattleSlotRecordsBefore[slot].flags == 0) {

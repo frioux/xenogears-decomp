@@ -203,7 +203,7 @@ typedef struct {
     /* 0x44 */ void* pCurAnimFile; // the animation package being played, at the offset SpriteData keeps the field of this name at
     /* 0x48 */ void* pDefaultAnimFile;
     /* 0x4C */ void* pSpecialAnimFile; // used when the animation id is negative
-    /* 0x50 */ u32 pSedsFile; // the SEDS bank BattleLoadSoundSeds hands this sprite (src/battle/main/misc30.c)
+    /* 0x50 */ u32 pSedsFile; // the SEDS bank BattleLoadActorArchiveChunks hands this sprite (src/battle/main/misc30.c)
     /* 0x54 */ u32 unk54;
     /* 0x58 */ void* pCurAnimation; // the SpriteAnimPackageAnimationsData entry the animation id selected
     /* 0x5C */ u32 unk5C;
@@ -267,7 +267,7 @@ typedef struct {
     /* 0x042 */ u16 repeatCount; // the repeat opcode's counter: incremented per re-entry and reset when it reaches the operand
     /* 0x044 */ u16 waitTimer; // frames elapsed of the wait that resumes at pWaitScript
     /* 0x046 */ u16 waitFrames; // that wait's length: pWaitScript resumes once waitTimer reaches it
-    /* 0x048 */ s16 arrivalDistance; // command 0x2E copies moveDistance here; pArrivalScript resumes once BattleGetActorSpriteDistance is within it
+    /* 0x048 */ s16 arrivalDistance; // command 0x2E copies moveDistance here; pArrivalScript resumes once BattleGetActorTargetDistance is within it
     /* 0x04A */ u16 flags4A;
     /* 0x04C */ s32 pArrivalScript; // script offset resumed when the actor is within arrivalDistance
     /* 0x050 */ s32 pWaitScript; // script offset resumed when waitTimer reaches waitFrames
@@ -316,8 +316,8 @@ typedef struct {
     /* 0x10E */ u8 numTextures; // 0x30-byte upload records at pTextures
     /* 0x10F */ u8 unk10F;
     /* 0x110 */ mem_addr pEntries; // numEntries BattleActorEntry records
-    /* 0x114 */ mem_addr pModelListEntries; // freed one by one with BattleFreeModelListEntryBuffers
-    /* 0x118 */ Temp8* pTextures; // the libgear texture-upload records of the model: freed one by one with BattleFreeImageEntry
+    /* 0x114 */ mem_addr pModelListEntries; // freed one by one with BattleFreeCloth
+    /* 0x118 */ Temp8* pTextures; // the libgear texture-upload records of the model: freed one by one with BattleFreeTextureAnimation
 } BattleActor; // Size: 0x11C
 
 // The per-slot action state a slot entry carries at +0xA4 (0xCC bytes): the
