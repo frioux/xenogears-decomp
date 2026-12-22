@@ -840,7 +840,7 @@ void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, u8 code, u8* pArgs) {
         ModelAllocatePackets(pPart, &pSpriteData->pBase->pFramesData, &pSpriteData->pBase->pCurRenderFramesData);
         ModelInitializePacket(pPart, pSpriteData->pBase->pFramesData, 0);
         memcpy(pSpriteData->pBase->pCurRenderFramesData, pSpriteData->pBase->pFramesData,
-               pPart->unk20[1].modelPacketSize);
+               pPart->modelPacketSize);
         pSpriteData->pBase->pDirTransforms = (SpriteDirectionTransforms*)pPart;
         break;
     }
@@ -858,7 +858,7 @@ void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, u8 code, u8* pArgs) {
         ModelAllocatePackets(pPart, &pSpriteData->pBase->pFramesData, &pSpriteData->pBase->pCurRenderFramesData);
         ModelInitializePacket(pPart, pSpriteData->pBase->pFramesData, 0);
         memcpy(pSpriteData->pBase->pCurRenderFramesData, pSpriteData->pBase->pFramesData,
-               pPart->unk20[1].modelPacketSize);
+               pPart->modelPacketSize);
         pSpriteData->pBase->pDirTransforms = (SpriteDirectionTransforms*)pPart;
         break;
     }
@@ -876,7 +876,7 @@ void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, u8 code, u8* pArgs) {
         ModelAllocatePackets(pPart, &pSpriteData->pBase->pFramesData, &pSpriteData->pBase->pCurRenderFramesData);
         ModelInitializePacket(pPart, pSpriteData->pBase->pFramesData, 0);
         memcpy(pSpriteData->pBase->pCurRenderFramesData, pSpriteData->pBase->pFramesData,
-               pPart->unk20[1].modelPacketSize);
+               pPart->modelPacketSize);
         (*(s32**)((u8*)pUnset + 0x10))[1] = 0;
         pSpriteData->pBase->pDirTransforms = (SpriteDirectionTransforms*)pPart;
         break;

@@ -246,9 +246,9 @@ void FieldAllocActorData(int actorIndex) {
         if (g_FieldActors[actorIndex].status & 0x2000) {
             pModelData = g_FieldActors[actorIndex].pModelData;
             pActor->pScriptWorkWords = HeapAlloc(0x80, 0);
-            if (pModelData->pScripts != NULL) {
-                for (i = 0; i < pModelData->pScripts->numScripts; i++) {
-                    pModelData->pScripts->pScripts[i].pCallback = FieldPopActorScriptWorkWord;
+            if (pModelData->pPose != NULL) {
+                for (i = 0; i < pModelData->pPose->numLods; i++) {
+                    pModelData->pPose->pLodWeights[i].pGetWeight = (s32 (*)(ModelLodWeight*))FieldPopActorScriptWorkWord;
                     ((u_int*)pActor->pScriptWorkWords)[i] = 0;
                 }
             }
@@ -1138,7 +1138,7 @@ void FieldGetTrianglePlaneHeight(SVECTOR* pA, SVECTOR* pB, SVECTOR* pC, SVECTOR*
 // Command bit that says the primitive has four vertices instead of three
 #define FIELD_POLY_COMMAND_QUAD 0x8
 
-// One word of the command stream pBounds->pCommands points at: either the command
+// One word of the command stream ModelPart.pNodes points at: either the command
 // word itself (primitiveCount << 16 | opcode) or a pair of vertex indices.
 typedef union {
     /* 0x0 */ u32 command;
@@ -1165,7 +1165,7 @@ typedef struct {
 } FieldPolyCheckScratch; // Size: 0xB8
 
 // Highest floor height of the actor's model polygons under (refX, refZ); -1 if none is there
-s32 FieldGetModelFloorHeight(int actorIndex, FieldActorModelBounds* pBounds, int refX, int refZ, s32* pHeight, VECTOR* pNormal) {
+s32 FieldGetModelFloorHeight(int actorIndex, ModelPart* pModelPart, int refX, int refZ, s32* pHeight, VECTOR* pNormal) {
     FieldPolyCheckScratch* pScratch;
     FieldModelCommandWord* pCmd;
     ActorData* pActorData;
@@ -1175,8 +1175,8 @@ s32 FieldGetModelFloorHeight(int actorIndex, FieldActorModelBounds* pBounds, int
     int j;
 
     pScratch = (FieldPolyCheckScratch*)FieldAllocScratchpad(sizeof(FieldPolyCheckScratch));
-    pCmd = (FieldModelCommandWord*)pBounds->pCommands;
-    pScratch->pVertices = pBounds->pVertices;
+    pCmd = (FieldModelCommandWord*)pModelPart->pNodes;
+    pScratch->pVertices = pModelPart->pVertices;
     pScratch->sxyRef = (refX << 16) + refZ;
     pScratch->minHeight = FIELD_POLY_HEIGHT_NONE;
     pActorData = g_FieldActors[actorIndex].pActorData;
@@ -1224,7 +1224,7 @@ s32 FieldGetModelFloorHeight(int actorIndex, FieldActorModelBounds* pBounds, int
     SetRotMatrix(&pScratch->screenMatrix);
     SetTransMatrix(&pScratch->screenMatrix);
 
-    for (i = pBounds->numCommands; i > 0; i--) {
+    for (i = pModelPart->nodeCount; i > 0; i--) {
         command = pCmd->command;
         pScratch->command = command & 0xFF;
         numPrimitives = command >> 16;
@@ -1474,7 +1474,7 @@ int FieldAllocScratchpad(int size);
 void FieldFreeScratchpad(int size);
 extern void FontPrintfThunk(char* pFormat, ...);
 extern void ControllerResetState(void);
-s32 FieldGetModelFloorHeight(int actorIndex, FieldActorModelBounds* pBounds, int refX, int refZ, s32* pHeight,
+s32 FieldGetModelFloorHeight(int actorIndex, ModelPart* pModelPart, int refX, int refZ, s32* pHeight,
                   VECTOR* pNormal);
 
 // The 0x20 bytes this function asks FieldAllocScratchpad for: the vector GTE
@@ -1536,7 +1536,7 @@ void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, Acto
         pOther->flags &= ~0xC100;
         if (pOther->flags & 0x80) {
             pModelData = g_FieldActors[i].pModelData;
-            if (FieldGetModelFloorHeight(i, pModelData->pBounds, refX, refZ, &groundY, &normal) != 0) {
+            if (FieldGetModelFloorHeight(i, pModelData->pModelPart, refX, refZ, &groundY, &normal) != 0) {
                 pOther->flags &= ~0xC00000;
                 continue;
             }

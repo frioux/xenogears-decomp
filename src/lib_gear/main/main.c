@@ -247,7 +247,7 @@ ModelJoint* LibGearInitializeSkeleton(ModelMesh* pMesh, ModelJointEntry* pJointE
     
             // Initialize model packets
             ModelInitializePacket(pMesh->pParts[jointIndex], pCurJoint->pModelPacketBuffer, packetMode);
-            memcpy(pCurJoint->pCurModelPacket, pCurJoint->pModelPacketBuffer, pMesh->pParts[jointIndex]->unk20[1].modelPacketSize);
+            memcpy(pCurJoint->pCurModelPacket, pCurJoint->pModelPacketBuffer, pMesh->pParts[jointIndex]->modelPacketSize);
         } else {
             pCurJoint->pModelPacketBuffer = NULL;
             pCurJoint->pCurModelPacket = NULL;

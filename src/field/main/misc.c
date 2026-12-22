@@ -1391,7 +1391,7 @@ void FieldScriptSetCameraRotation(void) {
 
 void FieldScriptScrollModelTextureUVs(void) {
     FieldActorModelData* pModel;
-    FieldActorModelBounds* pBounds;
+    ModelPart* pModelPart;
     u32* pData;
     u8* pCur;
     u8* pPrev;
@@ -1409,14 +1409,14 @@ void FieldScriptScrollModelTextureUVs(void) {
     u32 w;
 
     pModel = g_FieldActors[g_FieldCurActorIndex].pModelData;
-    pBounds = pModel->pBounds;
+    pModelPart = pModel->pModelPart;
     ctx = g_FieldCurRenderContextIndex;
     pCur = pModel->pPrimitiveBuffers[ctx];
     pPrev = pModel->pPrimitiveBuffers[(ctx + 1) & 1];
-    pData = pBounds->pCommands;
+    pData = (u32*)pModelPart->pNodes;
         du = FieldScriptVMGetInstructionArgumentS16(1);
         dv = FieldScriptVMGetInstructionArgumentS16(3);
-    for (i = pBounds->numCommands; i > 0; i--) {
+    for (i = pModelPart->nodeCount; i > 0; i--) {
         w = *pData;
         code = w & 0xFF;
         n = w >> 16;

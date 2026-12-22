@@ -92,8 +92,8 @@ extern void GfxFlushImageList(void);
 extern void GfxSetRenderContext(int context);
 extern void GfxFreeWorkBuffers(void);
 extern void FieldFreeActorData(int actorIndex);
-extern void ModelRestorePartVertices(void* pBackup);
-extern void ModelPartFreeLightData(void* pModelPart);
+extern void ModelRestorePartVertices(ModelPoseState* pPose);
+extern void ModelPartFreeLightData(ModelPart* pModelPart);
 extern void GfxLineScrollFree(void* pLineScroll);
 extern void FontFree(void);
 extern void LibGearShutdown(void);
@@ -135,9 +135,9 @@ void FieldFree(void) {
         if (!(g_FieldActors[i].status & 0x40)) {
             pModelData = g_FieldActors[i].pModelData;
             if (g_FieldActors[i].status & 0x2000) {
-                ModelRestorePartVertices(pModelData->pScripts);
+                ModelRestorePartVertices(pModelData->pPose);
             }
-            ModelPartFreeLightData(pModelData->pBounds);
+            ModelPartFreeLightData(pModelData->pModelPart);
             HeapFree(pModelData->pPrimitiveBuffers[0]);
             HeapFree(g_FieldActors[i].pModelData);
         }
@@ -531,7 +531,7 @@ extern void ModelResolvePointers(ModelFileHeader* pModelFile);
 extern void ModelAllocatePackets(ModelPart* pModelPart, void** pPacket1, void** pPacket2);
 extern void ModelInitializePacket(ModelPart* pPart, void* pPacket, s32 packetIndex);
 extern int ModelFileTrimHeapBlock(ModelFileHeader* pModelFile);
-extern void* ModelPartCreatePose(ModelPart* pModelPart, s32 arg1);
+extern ModelPoseState* ModelPartCreatePose(ModelPart* pModelPart, s32 allocFlags);
 
 typedef struct {
     /* 0x0 */ s32 vx;
@@ -736,19 +736,20 @@ void FieldLoad(void) {
             g_FieldActors[i].pModelData = pModel;
             pOffsets = (s32*)(*pSpawn * 4 + (s32)g_FieldModelFile);
             pModelFile = (u8*)(pOffsets[1] + (s32)g_FieldModelFile);
-            pModel->pBounds = (FieldActorModelBounds*)(pModelFile + 0x10);
-            ModelAllocatePackets((ModelPart*)pModel->pBounds, (void**)&pModel->pPrimitiveBuffers[0],
+            pModel->pModelPart = (ModelPart*)(pModelFile + 0x10);
+            ModelAllocatePackets(pModel->pModelPart, (void**)&pModel->pPrimitiveBuffers[0],
                                  (void**)&pModel->pPrimitiveBuffers[1]);
-            ModelInitializePacket((ModelPart*)pModel->pBounds, pModel->pPrimitiveBuffers[0],
+            ModelInitializePacket(pModel->pModelPart, pModel->pPrimitiveBuffers[0],
                                   (g_FieldActors[i].status & 0xC) >> 2);
             memcpy(pModel->pPrimitiveBuffers[1], pModel->pPrimitiveBuffers[0],
-                   ((ModelPart*)pModel->pBounds)->unk20[1].modelPacketSize);
+                   pModel->pModelPart->modelPacketSize);
             if (g_FieldActors[i].status & 0x2000) {
                 HeapChangeCurrentUser(3, 0);
-                pModel->pScripts = ModelPartCreatePose((ModelPart*)pModel->pBounds, 0);
+                pModel->pPose = ModelPartCreatePose(pModel->pModelPart, 0);
                 HeapChangeCurrentUser(8, 0);
             }
-            ModelFileTrimHeapBlock((ModelFileHeader*)pModel->pBounds);
+            // Passes the part, not the file header 0x10 bytes before it that the callee expects.
+            ModelFileTrimHeapBlock((ModelFileHeader*)pModel->pModelPart);
             FieldAllocActorData(i);
         } else {
             g_FieldActors[i].status |= ACTOR_STATUS_INVISIBLE;

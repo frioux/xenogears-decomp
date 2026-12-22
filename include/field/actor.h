@@ -454,48 +454,14 @@ typedef struct {
     /* 0x5A */ u_short spriteFlags; // Bit 0: a sprite model is attached and must be destroyed first
 } FieldActor;
 
-// Model space bounding box the actor's model data keeps a pointer to; the same
-// block holds the model's render command list below offset 0x20
-typedef struct {
-    /* 0x00 */ undefined8 unk0[0x6];
-    /* 0x06 */ u16 numCommands;
-    /* 0x08 */ SVECTOR* pVertices;
-    /* 0x0C */ u32 pNormals;
-    /* 0x10 */ u32* pCommands; // each word is (primitiveCount << 16 | opcode), then 2 words per primitive
-    /* 0x14 */ undefined8 unk14[0xC];
-    /* 0x20 */ SVECTOR min;
-    /* 0x28 */ SVECTOR max;
-} FieldActorModelBounds; // Size: 0x30
-
-// One entry of FieldActorModelScriptTable: the callback plus the value it ramps.
-// ModelStepRampValue moves value toward target by step, clamped to target.
-typedef struct {
-    /* 0x0  */ u_int (*pCallback)(void);
-    /* 0x4  */ s32 target;
-    /* 0x8  */ s32 value;
-    /* 0xC  */ s32 step;
-    /* 0x10 */ undefined8 pad10[0x10];
-} FieldActorModelScript; // Size: 0x20
-
-// Built by ModelPartCreatePose, which saves the part's arrays before repacking its
-// vertices and normals; the field side reads pCallback's return value through
-// ActorData::pScriptWorkWords (FieldPopActorScriptWorkWord).
-typedef struct {
-    /* 0x0  */ ModelPart* pModelPart; // the part the table was built from
-    /* 0x4  */ SVECTOR* pVertices; // the part's vertex array, repacked
-    /* 0x8  */ SVECTOR* pNormals; // the part's normal array, repacked
-    /* 0xC  */ s32 numScripts;
-    /* 0x10 */ FieldActorModelScript* pScripts;
-} FieldActorModelScriptTable;
-
 // FieldActor::pModelData
 typedef struct {
     /* 0x00 */ undefined8 pad0[0x4];
-    /* 0x04 */ FieldActorModelBounds* pBounds;
+    /* 0x04 */ ModelPart* pModelPart; // the first part of the model file
     /* 0x08 */ u8* pPrimitiveBuffers[2]; // one built-primitive buffer per g_FieldCurRenderContextIndex
     /* 0x10 */ undefined8 pad10[2];
     /* 0x12 */ s16 renderMode; // Passed to ModelRenderPacket as its 4th argument
-    /* 0x14 */ FieldActorModelScriptTable* pScripts;
+    /* 0x14 */ ModelPoseState* pPose; // built by ModelPartCreatePose for an actor whose model morphs, else unset or NULL
     /* 0x18 */ s16 centerX;
     /* 0x1A */ s16 centerY;
     /* 0x1C */ s16 centerZ;
