@@ -1246,8 +1246,8 @@ void FieldRenderPanorama(void) {
 }
 
 // Write-only Vsync(1) samples
-extern s32 D_800ADB9C;
-extern s32 D_800ADBA0;
+extern s32 g_FieldProfileStartTime;
+extern s32 g_FieldProfileRenderedTime;
 extern u_long* g_FieldFadedPaletteBuffer;
 extern void FieldUpdateProximitySoundSlots(void);
 extern void FieldFadeUpdateAndDraw(u_long* ot, s32 contextIndex);
@@ -1270,7 +1270,7 @@ void FieldRenderWorldFrame(void) {
     s32 now;
     s32 wait;
 
-    D_800ADB9C = Vsync(1);
+    g_FieldProfileStartTime = Vsync(1);
     vsync = Vsync(-1);
     FieldUpdateCameraAndActorFacing();
     FieldUpdateProximitySoundSlots();
@@ -1299,7 +1299,7 @@ void FieldRenderWorldFrame(void) {
         func_80281400();
         func_80281B00("FntPrint  ");
     }
-    D_800ADBA0 = Vsync(1);
+    g_FieldProfileRenderedTime = Vsync(1);
     DrawSync(0);
     FieldTextBoxUpdate();
     FieldTextBoxRender(g_FieldCurRenderContext->ot3, g_FieldCurRenderContextIndex);
@@ -1320,7 +1320,7 @@ void FieldRenderWorldFrame(void) {
     PutDispEnv(&g_FieldCurRenderContext->dispEnv);
     PutDrawEnv(g_FieldCurRenderContext->drawEnvs);
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
-        D_800ADB9C = Vsync(1);
+        g_FieldProfileStartTime = Vsync(1);
     }
     GfxFlushImageList();
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {

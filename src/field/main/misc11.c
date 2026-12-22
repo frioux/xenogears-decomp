@@ -348,7 +348,7 @@ void FieldScriptVMHandlerAndWalkmeshMaterialByte(void) {
 
 extern FieldActor* g_FieldScriptVMCurFieldActor;
 // Write-only copy of the next-map flags
-extern s16 D_800C3A6A;
+extern s16 g_FieldScriptEntryValue;
 extern int rcos(int);
 extern int rsin(int);
 
@@ -719,7 +719,7 @@ void FieldScriptVMHandlerRequestMemberChange(void) {
     pActor = g_FieldScriptVMCurActor;
     *(s16*)&g_pGameState->unk1928[0xA] = value;
     g_pGameState->nextMapFlags = value;
-    D_800C3A6A = value;
+    g_FieldScriptEntryValue = value;
     g_FieldPendingRequestCount++;
     pActor->scriptInstructionPointer += 3;
 }

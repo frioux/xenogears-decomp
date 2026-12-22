@@ -33,7 +33,7 @@ extern s16 D_800AFD20;
 extern u16 g_FieldP1ButtonsHeld;
 extern u16 g_FieldP1ButtonsNewlyPressed;
 // Write-only: the party trail index when a jump starts
-extern s32 D_800ADB28;
+extern s32 g_FieldJumpStartTrailIndex;
 extern u16 g_FieldPadFacingAngles[]; // Camera-relative facing angle per d-pad direction
 extern u16 g_FieldAlternatePadFacingAngles[];
 // The four shorts at 0x800B2340 are one object (see field/party/stats.c).
@@ -680,7 +680,7 @@ void FieldScriptVMHandlerUpdatePlayerControl(void) {
         jump:
             if (!FieldActorTestMaterialScriptMask(g_FieldScriptVMCurActor)) {
                 g_FieldScriptVMCurActor->scriptFlags.flags |= 0x800;
-                D_800ADB28 = g_FieldPartyTrailIndices[0];
+                g_FieldJumpStartTrailIndex = g_FieldPartyTrailIndices[0];
             }
             goto buttons;
         action:
@@ -689,7 +689,7 @@ void FieldScriptVMHandlerUpdatePlayerControl(void) {
                 && !FieldActorTestMaterialScriptMask(g_FieldScriptVMCurActor)) {
                 pActor = g_FieldScriptVMCurActor;
                 pActor->scriptFlags.flags |= 0x800;
-                D_800ADB28 = g_FieldPartyTrailIndices[0];
+                g_FieldJumpStartTrailIndex = g_FieldPartyTrailIndices[0];
                 pActor->curAnimationId = 0xFF;
                 g_FieldState.jumpButtonCooldownTimer = g_FieldState.jumpButtonCooldownFrames;
             }
