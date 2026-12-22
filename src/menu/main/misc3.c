@@ -1082,13 +1082,6 @@ void MenuApplySaveSlot(u32* pSrc) {
     func_801CB184();
 }
 
-// PARKED 99.31%, 1448 bytes / 362 insns = retail's size. Residual: retry and the hoisted -1
-// (noFd) swap $s0 / $s1 (retail retry $s1, -1 $s0), and 'offset = 0' lands before the fd test
-// instead of just before HeapAlloc's jal. Ruled out: no noFd local, separate counters per
-// retry loop, while(1) loop shapes, statement order around the open loop, permuter 4 min.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CB304);
-#else
 u_char func_801CB304(void) {
     char path[0x40];
     s32 ready;
@@ -1147,88 +1140,82 @@ u_char func_801CB304(void) {
                 card = 1;
             }
             strcat(path, g_Menu->menuUnk2->records[g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]]].ids);
-            if (MenuLoadWindow2Text(0x65, MENU_WINDOW_TEXT_NONE, 1) != 0) {
-                goto cardRead;
-            }
-            g_Menu->menuUnk2->previousSelectedSlot = MENU_SLOT_NONE;
-            goto updateCursor;
-        cardReadFailed:
-            close(fileFd);
-            goto freeBuffer;
-        cardChecksumOk:
-            MenuLoadResourceSet(1);
-            MenuApplySaveSlot((u32*)pData);
-            MenuLoadResourceSet(0x11);
-            goto freeBuffer;
-        cardRead:
-            MenuCreateWindow2Strings(0x3B);
-            retry = 5;
-            g_Menu->soundEffectsEnabled = 0;
-            fd = -1;
-            noFd = -1;
-            do {
-                fd = open(path, 1);
-                if (fd == noFd) {
-                    fd = 0;
-                    MenuWaitCardOperationFrames(card);
-                }
-                fileFd = fd;
-            } while (fd == 0 && --retry != 0);
-            offset = 0;
-            if (fd != 0) {
-                g_Menu->pManager->shouldRenderCursors = 0;
-                pBuffer = HeapAlloc(0x2100, 1);
-                pData = pBuffer;
-                g_Menu->pManager->characterWindowBuilt = 0;
-                MenuSetCellGridPanelState(1);
-                do {
-                    MenuRenderFrame();
-                    retry = 5;
-                    do {
-                        if (read(fd, pData, 0x100) != 0x100) {
-                            fd = 0;
-                            MenuWaitCardOperationFrames(card);
-                        }
-                    } while (fd == 0 && --retry != 0);
-                    if (fd == 0) {
-                        goto cardReadFailed;
-                    }
-                    offset += 0x100;
-                    pData += 0x100;
-                } while (offset < (g_Menu->menuUnk2->saveBlockCount << 13));
-                close(fd);
-                pData = pBuffer + 0x100;
-                sum = 0;
-                count = 0x1EFE;
-                do {
-                    sum += *pData++;
-                } while (--count >= 0);
-                if (sum == *pData) {
-                    pData = pBuffer + 0x100;
-                    goto cardChecksumOk;
-                }
-                fd = 0;
-            freeBuffer:
-                HeapFree(pBuffer);
-            }
-            MenuSetCellGridPanelState(2);
-            MenuFreeWindow2Strings();
-            if (fd != 0) {
-                repeat = 0;
-                g_Menu->soundEffectsEnabled = 1;
-                MenuPlaySoundEffect(0x34);
-                g_Menu->soundEffectsEnabled = 0;
-                MenuLoadWindow2Text(0x5C, MENU_WINDOW_TEXT_NONE, 0);
+            if (MenuLoadWindow2Text(0x65, MENU_WINDOW_TEXT_NONE, 1) == 0) {
+                g_Menu->menuUnk2->previousSelectedSlot = MENU_SLOT_NONE;
             } else {
-                MenuLoadWindow2Text(0x3E, MENU_WINDOW_TEXT_NONE, 0);
-                g_Menu->menuUnk2->cardPollMode = 2;
+                MenuCreateWindow2Strings(0x3B);
+                retry = 5;
+                g_Menu->soundEffectsEnabled = 0;
+                noFd = -1;
+                do {
+                    fd = open(path, 1);
+                    if (fd == noFd) {
+                        fd = 0;
+                        MenuWaitCardOperationFrames(card);
+                    }
+                } while (fd == 0 && --retry != 0);
+                fileFd = fd;
+                if (fd != 0) {
+                    g_Menu->pManager->shouldRenderCursors = 0;
+                    pBuffer = HeapAlloc(0x2100, 1);
+                    offset = 0;
+                    pData = pBuffer;
+                    g_Menu->pManager->characterWindowBuilt = 0;
+                    MenuSetCellGridPanelState(1);
+                    do {
+                        MenuRenderFrame();
+                        retry = 5;
+                        do {
+                            if (read(fd, pData, 0x100) != 0x100) {
+                                fd = 0;
+                                MenuWaitCardOperationFrames(card);
+                            }
+                        } while (fd == 0 && --retry != 0);
+                        if (fd == 0) {
+                            close(fileFd);
+                            goto freeBuffer;
+                        }
+                        offset += 0x100;
+                        pData += 0x100;
+                    } while (offset < (g_Menu->menuUnk2->saveBlockCount << 13));
+                    close(fd);
+                    // The file's second 0x100 block starts the save; its last byte is the checksum.
+                    do {
+                        pData = pBuffer + 0x100;
+                        sum = 0;
+                        for (count = 0; count < 0x1EFF; count++) {
+                            sum += *pData++;
+                        }
+                        if (sum == *pData) {
+                            pData = pBuffer + 0x100;
+                            MenuLoadResourceSet(1);
+                            MenuApplySaveSlot((u32*)pData);
+                            MenuLoadResourceSet(0x11);
+                            break;
+                        }
+                        fd = 0;
+                    } while (0);
+                freeBuffer:
+                    HeapFree(pBuffer);
+                }
+                MenuSetCellGridPanelState(2);
+                MenuFreeWindow2Strings();
+                if (fd != 0) {
+                    repeat = 0;
+                    g_Menu->soundEffectsEnabled = 1;
+                    MenuPlaySoundEffect(0x34);
+                    g_Menu->soundEffectsEnabled = 0;
+                    MenuLoadWindow2Text(0x5C, MENU_WINDOW_TEXT_NONE, 0);
+                } else {
+                    MenuLoadWindow2Text(0x3E, MENU_WINDOW_TEXT_NONE, 0);
+                    g_Menu->menuUnk2->cardPollMode = 2;
+                }
+                MenuSetCellGridPanelState(0);
+                g_Menu->menuUnk2->cardEnumerated[0] = 0;
+                g_Menu->menuUnk2->cardEnumerated[1] = 0;
+                g_Menu->menuUnk2->previousCardSlotCounts[0] = MENU_SLOT_NONE;
+                g_Menu->menuUnk2->previousCardSlotCounts[1] = MENU_SLOT_NONE;
             }
-            MenuSetCellGridPanelState(0);
-            g_Menu->menuUnk2->cardEnumerated[0] = 0;
-            g_Menu->menuUnk2->cardEnumerated[1] = 0;
-            g_Menu->menuUnk2->previousCardSlotCounts[0] = MENU_SLOT_NONE;
-            g_Menu->menuUnk2->previousCardSlotCounts[1] = MENU_SLOT_NONE;
-        updateCursor:
             g_Menu->pCursors->shouldUpdatePosition[0] = 1;
             break;
         case 2:
@@ -1242,7 +1229,6 @@ u_char func_801CB304(void) {
     g_Menu->unk334 = 1;
     return result;
 }
-#endif
 
 
 
