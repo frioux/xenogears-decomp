@@ -269,11 +269,13 @@ extern u16 g_MenuCellPrimXs[];
 extern u16 g_MenuCellPrimYs[];
 extern s32 g_MenuCardSlotOrder[];
 
-// PARKED 99.70%, 2084 bytes = retail's size. Residual: retail has 'move s6,s4' (rebuildWindow
-// = waited, still unfolded) in the first branch's delay slot; here the copy stays below the
-// first if block. Writing the copy before that if folds rebuildWindow to zero (98.22%), also
-// with s32 types or do-while(0) barriers. The permuter cannot compile this body (POLY_FT4
-// cast). The two lh offset lines are relocation names only.
+// 99.70%, 2084 bytes = retail's size, 3 lines. Retail copies rebuildWindow = waited (move s6,s4)
+// before the first cardStatus test, in its delay slot, and still tests rebuildWindow at the end;
+// here the copy stays below that if block. Written before the test, cse folds the copy to 0 and
+// drops the later test (98.22). Ruled out: chained and separate assignments with all integer types
+// of both, != 0 / ?: / cast forms, assigning in the condition, copy in an else arm (folded too) or
+// in both arms, do-while(0) barriers. Lead: something hid waited == 0 from both cse passes, i.e. a
+// label between the two assignments that is gone in the output.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801C93A8);
 #else
@@ -1011,44 +1013,38 @@ void MenuSetCellGridPanelState(u_char mode) {
     }
 }
 
-// PARKED 98.76%, 264 bytes / 66 insns = retail's size. Residual: inBuf and outBuf sit in each
-// other's frame slots (retail inBuf sp+0x10) and pEntry / offset swap $s0 / $s1. The body
-// declares outBuf first because with retail's order gcc also saves &outBuf (272 bytes). Ruled
-// out: merged / padded buffer arrays or structs, pointer-local, for / do / while / goto row
-// loops, walking pEntry from a base pointer plus index (the lever that matched func_801CBA4C).
+// 90.38%, 272 bytes vs retail 264 (68 vs 66 insns). The natural nested loops give retail's
+// registers, frame and row loop; the whole residual is that loop.c hoists &g_GameState + 1
+// (retail's $t0) out of the row loop as well as the inner one, which costs an extra saved register.
+// Lead: with 8 more insns in the row loop at loop time (measured with 8 dummy stores) the hoist is
+// refused and everything else is byte-exact, so the original has about 8 loop insns that vanish
+// later, or one more twice-hoisted constant ahead of it. Ruled out: 1500 combinations of
+// pointer/index spelling for the five accesses, index types, separate counters. A goto row loop
+// scores 98.76 but mirrors $s0/$s1 and the buffers.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CB184);
 #else
 void func_801CB184(void) {
-    u8 outBuf[0x14];
     u8 inBuf[0x14];
-    u8* pIn;
-    u8* pInOdd;
-    StringEntry* pEntry;
-    s32 offset;
+    u8 outBuf[0x14];
+    u8* pText;
+    StringEntry* pStrings;
+    s32 i;
     s32 j;
 
-    pIn = inBuf;
-    pInOdd = inBuf + 1;
-    pEntry = g_GameState.strings;
-    offset = 0;
-    if (offset < 0x26C) {
-    row:
+    pStrings = g_GameState.strings;
+    for (i = 0; i < 0x1F; i++) {
+        pText = (u8*)&pStrings[i];
         for (j = 0; j < 0x14; j += 2) {
-            pIn[j] = ((u8*)pEntry)[j];
-            pInOdd[j] = ((u8*)&g_GameState)[offset + j + 1];
-            if (((u8*)pEntry)[j] == 0 && ((u8*)&g_GameState)[offset + j + 1] == 0) {
+            inBuf[j] = pText[j];
+            inBuf[j + 1] = ((u8*)&g_GameState)[i * 0x14 + j + 1];
+            if (pText[j] == 0 && ((u8*)&g_GameState)[i * 0x14 + j + 1] == 0) {
                 break;
             }
         }
         SystemDecodeGlyphCodesN((u16*)inBuf, outBuf, j / 2);
         for (j = 0; j < 0x14; j++) {
-            ((u8*)pEntry)[j] = outBuf[j];
-        }
-        pEntry++;
-        offset += 0x14;
-        if (offset < 0x26C) {
-            goto row;
+            ((u8*)&pStrings[i])[j] = outBuf[j];
         }
     }
 }
