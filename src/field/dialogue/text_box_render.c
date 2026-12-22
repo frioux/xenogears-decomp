@@ -592,7 +592,7 @@ typedef struct {
     RECT cursor[5];
     RECT arrow[5];
 } FieldTextBoxRects;
-extern FieldTextBoxRects g_Rects __asm__("D_800ADE9C");
+extern FieldTextBoxRects g_FieldTextBoxRects __asm__("D_800ADE9C");
 
 // 69.33%: 464 instructions / 1856 bytes against retail 488 / 1952, frame 0x78 against 0x70.
 // Plain longhand source. Older bodies scored up to 80.3% only with five __asm__ aliases of
@@ -620,10 +620,10 @@ void FieldTextBoxInitializePrimitives(int index) {
     g_FieldTextBoxes[index].background.tiles[1] = g_FieldTextBoxes[index].background.tiles[0];
 
     // Continue arrow
-    rect.x = g_Rects.arrow[0].x;
-    rect.y = g_Rects.arrow[0].y;
-    rect.w = g_Rects.arrow[0].w;
-    rect.h = g_Rects.arrow[0].h;
+    rect.x = g_FieldTextBoxRects.arrow[0].x;
+    rect.y = g_FieldTextBoxRects.arrow[0].y;
+    rect.w = g_FieldTextBoxRects.arrow[0].w;
+    rect.h = g_FieldTextBoxRects.arrow[0].h;
     SetDrawMode(&g_FieldTextBoxes[index].continueArrow.drawModes[0], NULL, 0, GetTPage(0, 0, 0x298, 0x1C0), &rect);
     SetDrawMode(&g_FieldTextBoxes[index].continueArrow.drawModes[1], NULL, 0, GetTPage(0, 0, 0x298, 0x1C0), &rect);
     SetSprt(&g_FieldTextBoxes[index].continueArrow.sprites[0]);
@@ -638,10 +638,10 @@ void FieldTextBoxInitializePrimitives(int index) {
     g_FieldTextBoxes[index].continueArrow.sprites[1] = g_FieldTextBoxes[index].continueArrow.sprites[0];
 
     // Cursor
-    rect.x = g_Rects.cursor[0].x;
-    rect.y = g_Rects.cursor[0].y;
-    rect.w = g_Rects.cursor[0].w;
-    rect.h = g_Rects.cursor[0].h;
+    rect.x = g_FieldTextBoxRects.cursor[0].x;
+    rect.y = g_FieldTextBoxRects.cursor[0].y;
+    rect.w = g_FieldTextBoxRects.cursor[0].w;
+    rect.h = g_FieldTextBoxRects.cursor[0].h;
     SetDrawMode(&g_FieldTextBoxes[index].cursor.drawModes[0], NULL, 0, GetTPage(0, 0, 0x288, 0x1C0), &rect);
     SetDrawMode(&g_FieldTextBoxes[index].cursor.drawModes[1], NULL, 0, GetTPage(0, 0, 0x288, 0x1C0), &rect);
     SetSprt(&g_FieldTextBoxes[index].cursor.sprites[0]);
@@ -658,10 +658,10 @@ void FieldTextBoxInitializePrimitives(int index) {
 
     // Borders
     for (i = 0; i < 8; i++) {
-        rect.x = g_Rects.border[i].x;
-        rect.y = g_Rects.border[i].y;
-        rect.w = g_Rects.border[i].w;
-        rect.h = g_Rects.border[i].h;
+        rect.x = g_FieldTextBoxRects.border[i].x;
+        rect.y = g_FieldTextBoxRects.border[i].y;
+        rect.w = g_FieldTextBoxRects.border[i].w;
+        rect.h = g_FieldTextBoxRects.border[i].h;
         SetDrawMode(&g_FieldTextBoxes[index].borders.drawModes1[i], NULL, 0, GetTPage(0, 2, 0x280, 0x1F0), &rect);
         SetDrawMode(&g_FieldTextBoxes[index].borders.drawModes2[i], NULL, 0, GetTPage(0, 2, 0x280, 0x1F0), &rect);
         SetSprt(&g_FieldTextBoxes[index].borders.sprites[0][i]);
@@ -670,10 +670,10 @@ void FieldTextBoxInitializePrimitives(int index) {
         SetSemiTrans(&g_FieldTextBoxes[index].borders.sprites[0][i], 1);
         g_FieldTextBoxes[index].borders.sprites[0][i].u0 = 0x80;
         g_FieldTextBoxes[index].borders.sprites[0][i].v0 = 0xC0;
-        g_FieldTextBoxes[index].borders.sprites[0][i].w = g_Rects.border[i].w;
+        g_FieldTextBoxes[index].borders.sprites[0][i].w = g_FieldTextBoxRects.border[i].w;
         g_FieldTextBoxes[index].borders.sprites[0][i].x0 = 0x0;
         g_FieldTextBoxes[index].borders.sprites[0][i].y0 = 0x0;
-        g_FieldTextBoxes[index].borders.sprites[0][i].h = g_Rects.border[i].h;
+        g_FieldTextBoxes[index].borders.sprites[0][i].h = g_FieldTextBoxRects.border[i].h;
         g_FieldTextBoxes[index].borders.sprites[1][i] = g_FieldTextBoxes[index].borders.sprites[0][i];
     }
 
