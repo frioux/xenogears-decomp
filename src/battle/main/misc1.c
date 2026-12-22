@@ -1363,94 +1363,14 @@ void BattleRenderActorStatDigits(s32 slot, u8 arg1) {
                       g_BattleDisplayState->statSpriteCount[slot], arg1);
     }
 }
-// 86.50% under 2.6.0 (1036 bytes / 259 insns against retail's 1096 / 274).
-//
-// ROUND 634: the parked body below is ROW-major (per quantity: hp /100 then
-// /10, maxHp /100 then /10, then scaled /10000,/1000,/100,/10), and that is right:
-// it reproduces retail's eight mults in retail's order and puts `result` in t9
-// like retail. The old COLUMN-major body (matching, maxHp, scaled per column) is
-// what retail's *stores* look like, and it is why the note below was stuck at 80:
-// column-major emits the mults as hp/100, maxHp/100, scaled/10000, hp/10, ... which
-// never matches retail.
-//
-// THE RESIDUAL IS STORE DELETION, and it is not a spellable difference yet:
-// retail keeps EIGHT mid-chain stores (sh D_800D2D38 x2 = hp%100 and hp units,
-// sh D_800D2FE0 x2, sw D_800D3018 x4), while 2.6.0's cse deletes every store to a
-// global that is followed by another store to the same global with no load between:
-// row-major leaves 3 of the 8 (12 bytes), column-major leaves 7 of 8 but breaks the
-// mult order. Measurements: row-major 259 insns / 1036 bytes, 86.50%; column-major
-// 271 / 1084, 80.04%; all three globals declared volatile keeps the stores (268
-// insns) but drops the frame to 0 and every callee-saved register, 70.64%.
-//
-// Also open: retail holds 0x51EB851F in s0 and 0x66666667 in s1 (formed on both
-// edges before the first /100, live to the last division) and 0xFF in s2, a 0x10
-// frame saving three registers; row-major gets 0x51EB851F into t7 and 0x66666667
-// into s0, a 0x8 frame saving one. The remaining ~10 instructions of the 15-insn
-// gap are the sll/sra sign-extension pairs retail re-forms around each digit before
-// the sb block.
-//
-// Preset re-screened this round and confirmed: gcc-2.7.2-cdk gives 50.30 for this
-// function and drops already-matched neighbours (BattleRunScene 91.56,
-// BattleRenderActorStatDigits 74.90), so the unit stays 2.6.0.
-//
-// ROUND 667 re-measured 86.50% / 1036 bytes / 259 insns on the row-major body and
-// priced the whole 15-insn gap: retail keeps 8 mid-chain digit stores (2 to
-// D_800D2D38, 2 to D_800D2FE0, 4 to D_800D3018) where this body keeps 3, and each
-// store is 2 insns (lui $at + sh/sw), so 5 x 2 = 10; the other 4 are the s1/s2
-// save/restore pair retail holds the two division magics in, plus one. Tried and
-// measured DEAD this round: reading the global back for the second digit's
-// division and remainder (`hpDigit1 = (s16)D_800D2D38 / 10;`) is BYTE-IDENTICAL
-// (259 insns / 1036 bytes), so store-to-load forwarding folds the read and cse
-// still removes the earlier store - the residual is not the read-back shape.
-//
-// OLD NOTE (80.04% column-major body): retail saves THREE callee-saved registers
-// (s0 = 0x51EB851F, s1 = 0x66666667, s2 = 0xFF, each formed once and live to the
-// end). The 7 stores at the top, the 11 digit-array stores, the five-step scale
-// division, both ratio ladders (one shared result = 2 arm) and the three
-// zero-suppression loops are exact. Two measured constraints on the digit chains:
-// hp/maxHp are s16 (a signed /100 and /10 with sll/sra pairs), the scaled value is
-// s32; the remainder must be written as value = value - digit * 10, with % gcc
-// keeps the untruncated quotient and drops the sll/sra pair. Tried: pointer-biv
-// loops, a do-while over pointers, chains one after another (1028 bytes),
-// column-major vs row-major, volatile globals, the mid-chain [2]/[3] stores moved
-// into the final sb block.
-//
-// ROUND 676: 90.49% / 1100 bytes / 275 insns against retail's 1096 / 274 (best ever for this function; the old row-major park was 86.50 / 1036 / 259).
-// THE STORE DELETION IS CLOSED: declaring the FIRST store of each digit pair as a VOLATILE CAST lvalue ('*(volatile u16 *)&D_800D2D38 = value;', the LAST store of each group plain, per the round-676 volatile-store lever) keeps ALL EIGHT mid-chain stores (sh 2D38 x2, sh 2FE0 x2, sw 3018 x4 - grep the .s; cse deletes 5 of them without it, which is what the 86.50 body lost). cc1_probe on a stripped chain proved the mechanism: plain pair = 1 store, volatile-cast pair = 2 stores with no reload, read-back pair = 2 stores PLUS 2 reloads (retail has none), pointer store = 1, __asm__ alias = 2.
-// Measured this round and DEAD: all EIGHT stores volatile-cast (keeps the stores but 77.24% / 1068 / 267, frame 0, no callee-saved at all - the volatile lvalues wreck the allocator, which is why the 'last store plain' half of the lever matters).
-// THE RESIDUAL NOW: +1 instruction / +4 bytes. Retail holds 0x51EB851F in s0, 0x66666667 in s1 and 0xFF in s2 (a 0x10 frame saving three), formed on both edges of the ratio ladder's branches; this body keeps them in caller-saved t-registers and the frame stays smaller. Also open: retail re-forms the sll/sra sign-extension pair around each digit before the sb block.
-// Preset re-screened: cdk 50.30, 2.7.2 drops matched neighbours, so the unit stays 2.6.0.
-// ROUND 696: 91.62% / 1104 bytes / 276 insns against retail 1096 / 274 (+2 = the two copy moves). Best body.
-// The 0xFF of the three zero-suppression loops must be a LITERAL in each loop (no 'u8 blank' local): that alone took it from 90.49 / 1100 / 275 to 91.62, because cse then hoists ONE copy into s2 for the first loop and re-forms 0xFF in a1 for the other two, exactly as retail does.
-// Measured dead on the same body: 'u8 blank = 0xFF' assigned before the sb block = 90.49 / 1100 / 275; assigned at the top = 89.55 / 1100 / 275 (materialisation moves to the prologue).
-// RESIDUAL: retail keeps 0x51EB851F in s0, 0x66666667 in s1, 0xFF in s2 and the shade mode in t9; this body keeps the mode in s1, so local_alloc only has s0 for the 0x66666667 magic and 0x51EB851F falls to t7 (re-formed twice, plus one 'move'). Read off a -da -dl -dg dump of this cc1 (build/src/battle/main/misc1.c.i.lreg/.greg): the mode is global allocno 89, 6 refs over 209 insns = 0.057, 21st of 22 in the hand-out and the 0xFF allocno 22nd, yet the mode still takes s1; the two magics are block-17 locals (172: 4 refs / 98 insns) that get s0/s1 only when global_alloc leaves them free. Demoting the mode below the 0xFF allocno needs its quotient at ~3 refs (0.014) or a live range it does not have, and both are pinned by retail's own stream. Preset re-screened earlier: cdk 50.30, 2.7.2 drops matched neighbours, so the unit stays 2.6.0.
-// ROUND 710: writing the two volatile mid-chain stores as EMBEDDED ASSIGNMENTS
-// ('*(volatile u16 *)&D_800D2D38 = value = value - hpDigit0 * 100;', likewise D_800D2FE0) is BYTE-IDENTICAL
-// to the body below (91.62% / 1104 / 276) - the two 'move t8' copies that make the body 2 insns long survive
-// it, so they are not a statement-shape question.
-// ROUND 719 (redo lane): the body below re-measured at 91.62% / 1104 bytes / 276 insns against retail 1096 / 274, so the round-696 number is live, not stale, and the volatile-cast store spelling is still the best one.
-// NEW MEASURED FACTS: both compiles emit the EIGHT mid-chain stores in almost retail order - 2D38, 2FE0, then retail has 2D38, 3018, 3018, 3018, 2FE0, 3018 while this body has 3018, 3018, 2D38, 3018, 2FE0, 3018; only the SECOND 2D38 store floated three slots late, so the residual is placement plus the two copies, not a missing store.
-// THE TWO EXTRA INSTRUCTIONS: all FOUR s16 remainders (2D38 x2, 2FE0 x2) share ONE register here (t8, and both lhu loads land in t8 too), so each chain needs a copy into it - that is the move t8,a1 and move t8,a2. Retail keeps the chains in two registers (a0 for 2D38, t2 for 2FE0) whose live ranges overlap because retail hoists the second lhu above the first chain's last store. Getting two registers means making the two chains live at once, which the allocator refuses at this density.
-// DEAD THIS ROUND: a scheduling barrier (empty do-while) after each of the three chains - byte-identical, 91.62 / 1104 / 276.
-// Read off -da -dl -dg in round 696: the mode is global allocno 89 with the lowest density in the function, the two magic constants are block-17 locals that only get s0/s1 when global_alloc leaves them free, and this body's mode takes s1 anyway, which is what pushes 0x51EB851F into t7.
-// ROUND 728 (redo lane): re-measured live at 91.62% / 1104 bytes / 276 insns against retail 1096 / 274; the round-696 number is current.
-// NEW MECHANISM, proven in isolation with cc1_probe.sh on this unit's own cc1: the +2 instructions are the price of volatile, not an allocator tie. The intermediate store to each s16 display global is DEAD with this compiler and no non-volatile spelling keeps it - a plain pair ('D_A = v; ... D_A = v2;'), the same pair through a pointer local, and the read-back pair all compile to ONE store (probe: 'subu $4,$4,$3 / sh $4,D_A' only). A volatile HImode store DOES keep both, but expand/store forces the value into a fresh HImode pseudo, so each volatile store of a still-live s16 emits an extra 'move' - that is exactly our 'move $24,$5 / sh $24,D_800D2D38' and 'move $24,$6 / sh $24,D_800D2FE0'. Both remaining differences therefore come from the same cause: retail has 8 stores and ZERO copies, i.e. retail's mid-chain stores were not deletable at all, which no source shape reproduces here. The u16 vs s16 cast of the volatile store is BYTE-IDENTICAL (measured this round), so the cast is not a knob.
-// MEASURED DEAD THIS ROUND: 'D_... = v; do { } while (0);' (a block barrier in place of volatile) is 87.03% / 1040 bytes / 260 insns - it loses sixteen instructions (the deleted stores plus the two remaining groups), so the barrier is not an alternative to volatile.
-// ROUND 749 (redo lane): re-measured live at 91.62% / 1104 bytes / 276 insns against retail 1096 / 274 - the round-696 number is current and the volatile-cast store spelling is still the best one.
-// NEW MEASURED THIS ROUND (both worse, both useful): giving each s16 chain its OWN remainder variable ('s16 hpRem; hpRem = value - hpDigit0 * 100; *(volatile s16 *)&D_800D2D38 = hpRem; hpDigit1 = hpRem / 10; hpRem = hpRem - hpDigit1 * 10;') moves the shade mode out of s1 into RETAIL'S t9 and drops the frame from 0x10/3 saved to 0x8/2 saved, so the body comes out at retail's EXACT 274 insns / 1096 bytes - but 87.08% / 318 differing lines, because only two callee-saved registers are handed out and 0x51EB851F stays in t7. Doing it for the hp chain ONLY is 91.16% / 1104 / 276 (the copies survive and the mode stays in s1). So the two +1 copies and the s1/t9 role of the mode are ONE trade: every body that removes the copies loses a saved register, and vice versa.
-// THE MODE-VS-MAGIC TIE IS NOW NAMED EXACTLY: retail = {s0 0x51EB851F, s1 0x66666667, s2 0xFF, t9 mode}; the best body = {s0 0x66666667, s1 mode, s2 0xFF, t7 0x51EB851F}; the remainder-variable body = {s0 0x66666667, s1 0xFF, t7 0x51EB851F, t9 mode}. Both constants are li'd at the same two sites as retail's, so the def positions already agree and the difference is pure density ranking - read the -dl/-dg numbers (round 696's dump: mode = global allocno 89, 6 refs / 209 insns = 0.057, 21st of 22) before spelling at it again.
-// ROUND 769 (park lane): re-measured live at 91.62% / 1104 bytes / 276 insns (retail 1096 / 274); the volatile body below is still the best. NEW MEASURED, and it closes the store-spelling axis for good: the volatile casts are not the only way to keep all 8 mid-chain stores - routing every write through its own distinct C object at the same address ('extern u16 D_800D2D38A __asm__("D_800D2D38")', B and C likewise, reads left on the scalar) keeps all 8 stores with ZERO copies at retail's exact 274 insns / 1096 bytes, but the allocator re-rotates the whole body and it scores 69.94% / 346 differing lines. So the two volatile copies and retail's callee-saved map are one deal (the 749 note's trade), and no store spelling splits them; do not retry the alias.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80072F38);
-#else
+
+// Splits the slot's hp, max hp and scaled hp into digit sprite ids and returns
+// the shade mode to draw them in.
 s32 func_80072F38(s32 slot, u8 arg1) {
     s16 hp;
     s16 maxHp;
     s32 scaledHp;
     s32 scaledMaxHp;
-    s16 value;
-    s16 maxValue;
-    s32 scaledValue;
     s16 hpDigit0;
     s16 hpDigit1;
     s16 maxHpDigit0;
@@ -1490,46 +1410,37 @@ s32 func_80072F38(s32 slot, u8 arg1) {
         result = 1;
     }
 
-    value = D_800D2D38;
-    hpDigit0 = value / 100;
-    value = value - hpDigit0 * 100;
-    *(volatile s16 *)&D_800D2D38 = value;
-    hpDigit1 = value / 10;
-    value = value - hpDigit1 * 10;
-    D_800D2D38 = value;
-
-    maxValue = D_800D2FE0;
-    maxHpDigit0 = maxValue / 100;
-    maxValue = maxValue - maxHpDigit0 * 100;
-    *(volatile s16 *)&D_800D2FE0 = maxValue;
-    maxHpDigit1 = maxValue / 10;
-    maxValue = maxValue - maxHpDigit1 * 10;
-    D_800D2FE0 = maxValue;
-
-    scaledValue = D_800D3018;
-    scaledDigit0 = scaledValue / 10000;
-    scaledValue = scaledValue - scaledDigit0 * 10000;
-    *(volatile s32 *)&D_800D3018 = scaledValue;
-    scaledDigit1 = scaledValue / 1000;
-    scaledValue = scaledValue - scaledDigit1 * 1000;
-    *(volatile s32 *)&D_800D3018 = scaledValue;
-    scaledDigit2 = scaledValue / 100;
-    scaledValue = scaledValue - scaledDigit2 * 100;
-    *(volatile s32 *)&D_800D3018 = scaledValue;
-    scaledDigit3 = scaledValue / 10;
-    scaledValue = scaledValue - scaledDigit3 * 10;
-    D_800D3018 = scaledValue;
-
+    // Split each value into its digits, leaving the remainder in the global.
+    // The store of each digit between the writes to a global is what keeps cc1
+    // from dropping the earlier ones.
+    hpDigit0 = (s16)D_800D2D38 / 100;
+    D_800D2D38 = D_800D2D38 - hpDigit0 * 100;
     g_BattleSlotDigitSpriteIds[0] = hpDigit0;
+    hpDigit1 = (s16)D_800D2D38 / 10;
+    D_800D2D38 = D_800D2D38 - hpDigit1 * 10;
     g_BattleSlotDigitSpriteIds[1] = hpDigit1;
-    g_BattleSceneResources[4] = maxHpDigit0;
-    g_BattleSceneResources[5] = maxHpDigit1;
-    g_BattleStatDigitSpriteIds[0] = scaledDigit0;
-    g_BattleStatDigitSpriteIds[1] = scaledDigit1;
-    g_BattleStatDigitSpriteIds[2] = scaledDigit2;
-    g_BattleStatDigitSpriteIds[3] = scaledDigit3;
     g_BattleSlotDigitSpriteIds[2] = *(u8 *)&D_800D2D38;
+
+    maxHpDigit0 = (s16)D_800D2FE0 / 100;
+    D_800D2FE0 = D_800D2FE0 - maxHpDigit0 * 100;
+    g_BattleSceneResources[4] = maxHpDigit0;
+    maxHpDigit1 = (s16)D_800D2FE0 / 10;
+    D_800D2FE0 = D_800D2FE0 - maxHpDigit1 * 10;
+    g_BattleSceneResources[5] = maxHpDigit1;
     g_BattleSceneResources[6] = *(u8 *)&D_800D2FE0;
+
+    scaledDigit0 = D_800D3018 / 10000;
+    D_800D3018 = D_800D3018 - scaledDigit0 * 10000;
+    g_BattleStatDigitSpriteIds[0] = scaledDigit0;
+    scaledDigit1 = D_800D3018 / 1000;
+    D_800D3018 = D_800D3018 - scaledDigit1 * 1000;
+    g_BattleStatDigitSpriteIds[1] = scaledDigit1;
+    scaledDigit2 = D_800D3018 / 100;
+    D_800D3018 = D_800D3018 - scaledDigit2 * 100;
+    g_BattleStatDigitSpriteIds[2] = scaledDigit2;
+    scaledDigit3 = D_800D3018 / 10;
+    D_800D3018 = D_800D3018 - scaledDigit3 * 10;
+    g_BattleStatDigitSpriteIds[3] = scaledDigit3;
     g_BattleStatDigitSpriteIds[4] = *(u8 *)&D_800D3018;
 
     // Blank the leading zeros of each group; the units digit is never blanked.
@@ -1554,7 +1465,6 @@ s32 func_80072F38(s32 slot, u8 arg1) {
 
     return result;
 }
-#endif
 
 
 
