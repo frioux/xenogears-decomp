@@ -36,16 +36,24 @@ extern s32 g_FieldPartyActorSlots[];
 #define FIELD_WALK_DIRECTION_NONE 0xFF
 
 
-// 99.81%, 1080 bytes = retail: every instruction is retail's; four differ in one register. In case
-// 2 the g_FieldActors value is a0 in retail (v0 here) and the current actor a1 (a2 here). Retail's
-// nop after 'lw s0,0x4C(v1)' is a scheduling barrier between the two assignments and the call,
-// which one do-while(0) around the pair gives. Lead: 'n = index; pFieldActor = g_FieldActors;
-// pTargetActor = pFieldActor[n].pActorData; pActorData = g_FieldScriptVMCurActor;' gives a0 and a1,
-// but only while both locals are also assigned elsewhere (sched1 sinks a load whose register is set
-// once to just before its use, past the point where v0 is free), and assigning them in the prologue
-// changes the prologue. Ruled out: the index in a local or in any of the existing ones, inline
-// accessors for the actor, the current actor or the radius, an actor-entry pointer shared with the
-// prologue. The permuter found nothing.
+// PARKED 99.39%, 1076 bytes against retail's 1080. Only case 2 differs: retail keeps g_FieldActors
+// in a0 (v0 here) and the current actor in a1 (a2 here), and has a nop after 'lw s0,0x4C(v1)'.
+// LEAD: it matches exactly when the radius line is written in both arms of a test of a bit in one of
+// the current actor's flag words, with no other change:
+//     pTargetActor = g_FieldActors[FieldScriptVMGetActorIndex(1)].pActorData;
+//     if (g_FieldScriptVMCurActor->flags & 0x2000) {
+//         radius = FieldGetVec1Magnitude(pTargetActor->solidRange + g_FieldScriptVMCurActor->solidRange);
+//     } else {
+//         the same line
+//     }
+// gcc merges the arms after register allocation and deletes the test, which leaves the nop and the
+// registers. So retail probably had such a test with arms that compile alike. What the arms said is
+// not in the bytes; the bit is one of the low 16 (a mask that needs lui does not match), and flags
+// and scriptFlags.flags fit equally well. Testing the target actor, arg0, either solidRange or the
+// sign of flags does not match. Identical arms are a probe, so it stays parked until two different
+// arms are found (FieldScriptMemoryWriteU16 was such a case: a signed and an unsigned store).
+// A do-while(0) around the actor pair gives 99.81%, not a match. Ruled out: 3150 plain spellings of
+// the prologue, the locals and this case.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc12", func_80099AC0);
 #else
@@ -86,10 +94,8 @@ int func_80099AC0(int arg0) {
         if (FieldScriptVMGetActorIndex(1) == ACTOR_ID_INVALID) {
             return 0;
         }
-        do {
-            pTargetActor = g_FieldActors[FieldScriptVMGetActorIndex(1)].pActorData;
-            pTailActor = g_FieldScriptVMCurActor;
-        } while (0);
+        pTargetActor = g_FieldActors[FieldScriptVMGetActorIndex(1)].pActorData;
+        pTailActor = g_FieldScriptVMCurActor;
         radius = FieldGetVec1Magnitude(pTargetActor->solidRange + pTailActor->solidRange);
         x = CONV_TO_GTE(pTargetActor->position.vx);
         z = CONV_TO_GTE(pTargetActor->position.vz);
