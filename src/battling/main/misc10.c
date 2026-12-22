@@ -578,197 +578,33 @@ void BattleActorCreateRotatedPart(Misc10Actor* pActor) {
     pDraw->rotZ = BATTLE_ANGLE_QUARTER_TURN;
 }
 
-// 97.37% objdiff, retail's exact 840 bytes / 210 insns. The body is
-// instruction-identical except one callee-saved pair, one addu operand order and
-// one caller-saved rotation in the copy loop:
-//   1. pActor is in $s1 and pNode in $s0 where retail has pActor $s0 / pNode $s1;
-//      every $s0/$s1 store then differs, the loop's action-row temp is $a1 where
-//      retail has $a0, the 0x100 rect width reuses the node register and the
-//      prologue save order moves. The swap is LOCAL-ALLOC's, not global-alloc's: the
-//      -dl dump has pNode (register 77, "used 3 times across 10 insns, crosses 2
-//      calls") take $16 in block 3 before global-alloc reaches pActor (register 72,
-//      41 refs, processed 4th), so only a competing block-3 quantity that crosses a
-//      call could move it, and neither body has one. The one shape that adds it
-//      (pObj live across the append) measures 95.10% / 852 bytes because it moves
-//      the pObject store out of the jal delay slot. An empty do-while around the
-//      whole body: 96.42%. Preset screen cdk 94.04, 2.6.0 96.13, Default 97.37.
-//   2. One addu operand order: retail addu v0,v0,v1 (destination = the
-//      visiblePartIndicesOffset temp) where this body emits addu v0,v1,v0
-//      (pHeader + offset). SEVEN spellings now measure identical under 2.7.2: the
-//      plain sum, the offset written first, an s32 cast, the subscript form
-//      &((u8*)pHeader)[off], a named s32 offset declared before and after pHeader,
-//      and the double-negated offset pHeader - -(offset). gcc 2.7.2 canonicalises a
-//      commutative PLUS by PSEUDO NUMBER (pHeader's is the older one), so no C
-//      reaches retail's order here.
-//   3. In the 0x16 x 0x16 byte-flip loop retail keeps dst $a2 / read $v1 / col $a0
-//      and this body keeps dst $a1 / read $a0 / col $v1 (a 3-cycle of caller-saved
-//      temps; pSrc $s0 and pBuf $s1 are retail's already). Not attacked yet.
-// CASE VALUES FIXED THIS PASS - the old body had "case 35: case 36:" for the |=1
-// arm, so the emitted 40-word table sent idx32 to the |=1 arm and idx34 to the
-// default where retail (jtbl_800701C0) has typeId 35 in the |=4 group and 36/37 in
-// |=1. objdiff diffs only the function's text, so it scored 97.37 either way while
-// check_bin would have failed on .rodata. Correct groups: |=1 = 36, 37 (falling
-// through to |=2); |=2 = 38; |=4 = 3, 14, 27, 34, 35, 39, 41, 42; rotated part = 13.
-// MEASURED, same size 840 with the earlier bodies: 88.91 = |=1/|=2 duplicated, |=3
-// fused, pVisiblePartIndices re-read from pActor->pScript; 94.57 = the |=1 arm
-// falling through into case 38 (one shared |=2 body); 95.02 = the old store order
-// (pModelLink stored after the switch, 12 insns later) - that DOES give pActor $s0 /
-// pNode $s1 but costs the store position; 95.78 = pModelLink store moved to its
-// retail position (before typeFlags = 0); 97.37 = pActions read into a local before
-// the pModelScriptOffsets store (permuter find), which makes the pPartTimings
-// load/store adjacent as retail has it.
-// ROUND 583 (redo lane, no C change): re-measured 97.37% / retail's exact 840 bytes
-// with the body live, then ran THIS body's -dl/-dg dump (gcc-2.7.2-psx cc1 on
-// build/src/battling/main/misc10.c.i, unit flags -O2 -G8) and it closes the one
-// question the note above left open, WHY pNode takes $s0: local-alloc decides it, and
-// its live length cannot be moved.
-//   lreg:  "Register 77 used 3 times across 10 insns in block 3; crosses 2 calls"
-//          (77 = pNode; 72 = pActor, 41 refs/107 insns/9 calls; 73 = pData, 10/168/14;
-//          74 = arg2, 7/161/14).
-//   greg:  "12 regs to allocate: 85 83 82 72 86 84 81 109 80 73 76 74", dispositions
-//          "72 in 17  73 in 18  74 in 19 ... 77 in 16" - i.e. 77 already holds $s0
-//          before global-alloc starts, so pActor (72) is pushed to $s1 and pData to
-//          $s2 (retail: pActor $s0, pNode $s1, pData $s2). Every $s0/$s1 line in the
-//          diff and the prologue save order follow from this single hand-out.
-//   Why a GLOBAL pNode would be retail's map: at 3 refs / 10 insns global-alloc would
-//   process it well before 73 (7142) and 74 (3478) and hand it the first callee-saved
-//   register free after pActor's, i.e. $s1 - exactly retail. So the whole function
-//   reduces to "make pNode cross a basic block", and the only reference that can move
-//   is the 0x5C store (the note above already measured that at 95.02 / 852 bytes, 12
-//   bytes too big, so it is not the answer either).
-//   MEASURED THIS LANE: moving `pActor->pModelLink = pNode;` from after the append to
-//   after `pActor->typeFlags = 0;` (the end of block 3) grows the quantity to
-//   "3 times across 11 insns in block 3" and it STAYS local-alloc'd (77 still in $16),
-//   so live-length growth is not the lever either - local-alloc hands a hard register
-//   to essentially every in-block quantity that crosses calls here (block 3's 2-ref
-//   quantities 96/98/99/100/108/110 all get one too). Also measured: the
-//   pModelLink store moved to the end of block 3 (this lane) is the only shape that
-//   changes 77's live length, and it changes the percentage for the worse.
-//   THE REMAINING THREE RESIDUALS ARE ALL THE SAME CLASS, one allocno pair each, and
-//   all are downstream of the same hand-out: (a) the loop's pRow/i (a0/a1 ours, a1/a0
-//   retail), (b) the 0x16x0x16 copy loop's pDst/row and pRead/col (a1/a2 and a0/v1
-//   ours, a2/a1 and v1/a0 retail - four quantities that all tie at 3 refs, so their
-//   order is qty NUMBER, i.e. the original's declaration order), (c) the
-//   pVisiblePartIndices `addu v0,v1,v0` vs retail's `addu v0,v0,v1` (pseudo-number
-//   canonicalisation of a PLUS; seven spellings measured dead in an earlier round).
-//   Nothing here is a spelling gap on this body; do not re-measure the four items
-//   above.
-// ROUND 624 (redo lane): re-measured the live body at 97.37% / 840 bytes (retail's exact
-// size) and CLOSED TWO HYPOTHESES THE NOTE ABOVE LEFT OPEN:
-//  1. Item (b)/(3), the 0x16x0x16 copy loop temps, is NOT declaration order. Declaring the
-//     four quantities as col, row, pRead, pDst (the order retail's registers would imply)
-//     compiles to the IDENTICAL 97.37% / 840 bytes with the same a1/a2/a0/v1 hand-out, so
-//     qty number does not drive this block's caller-saved mapping either. Do not re-try
-//     declaration permutations there.
-//  2. Preset screen (the note never ran one): gcc-2.6.0 -O2 -G8 scores 96.13, gcc-2.7.2-cdk
-//     94.04, Default 97.37 - so this is not a PRESET_* unit candidate for this function.
-//  3. The levers.md DO-WHILE BARRIER (rounds 564/604: an empty `do { } while (0);` makes a
-//     block boundary and re-ranks allocation at no byte cost) does NOT carry here, because
-//     it cannot sit between a call and that call's own argument setup. Three placements
-//     measured: directly after the func_8008B38C call (pNode's birth) = 97.37 / 840, byte
-//     and register identical to the body below (jump_optimize deletes the boundary);
-//     between the BattleAppendListEntry call and the pModelLink store = 96.47 / 840, which
-//     also drags that store into the call's delay slot; between the pObject store and the
-//     call = 95.49 / 840, which breaks the pObject delay slot. pNode stays in $s0 in all
-//     three, so the only way left to move it off local-alloc is a live range crossing a
-//     block without touching that call pair, which this instruction stream does not have.
-// Verified .rodata: the C switch now emits exactly retail's jtbl_800701C0 (40 words, same
-// per-index bodies, 0xA0 bytes, at the unit range start 0x6D0 with func_800852C4's
-// jtbl_80070260 following it in asm), so the case grouping fixed in round 583 is correct
-// and the ONLY residual class left is the register hand-out: pActor/pNode s0<->s1
-// (downstream: the action loop's a0/a1, the copy loop's four temps, and the
-// pVisiblePartIndices addu operand order).
-// ROUND 645 (park lane): un-parked and re-measured LIVE at 97.37% / retail's exact 840 bytes / 157 differing
-// lines, first diff read whole; the body is unchanged and the notes above still stand. Three barrier shapes
-// measured, all reproducing recorded dead ends of levers.md's
-// a-do-while-barrier-cannot-sit-between-a-call-and-its-argument-setup (which is THIS function, round 624), so the
-// residual is still the local-alloc hand-out pNode $s0 / pActor $s1 and its cascade:
-//  - do-while(0) around 'pObj = BattleCreateObject(); pActor->pObject = pObj; BattleAppendListEntry(pObj,pNode);'
-//    with the pModelLink store OUTSIDE the loop: 96.47 / 840, the same score as round 624's barrier between the
-//    append and the store. gcc sinks pNode's register copy (move $16,$2) into BattleCreateObject's delay slot,
-//    which is now INSIDE the new block, so the quantity stays block-local and only the store moved.
-//  - do-while(0) around the func_8008B38C call itself, to put the def at a block's end: 97.37 / 840, byte and
-//    register identical to the barrier-free body (jump_optimize deletes the boundary - round 624's first row).
-//  - a barrier just after the BattleCreateObject call is round 624's 95.49 (it breaks the pObject delay slot), so
-//    every position around this call pair is now measured on more than one body.
-// MECHANISM, so it is not re-derived: the copy 'pNode = (Misc10ModelNode*)func_8008B38C((u8*)pData);' is a
-// block-local qty and gcc always sinks it to just after BattleCreateObject's call, which is retail's own position
-// (in that jal's delay slot). pActor is live from entry, so any hard register local-alloc hands pNode is
-// unavailable to global-alloc for pActor: $s0 on pNode forces pActor to $s1 and drags the action loop's a0/a1 and
-// the copy loop's four temps with it. Making pNode non-local means moving one of those two instructions across a
-// block boundary and both positions are retail's, i.e. this is one closed fact, not four independent residuals.
-// No permuter run this lane: the 3-minute run is for 99%+ parks, and the round 583/624 -dl/-dg work already shows
-// there is no source-side knob left (local-alloc runs before global-alloc, so only the block structure decides).
-// 98.49% objdiff (was 97.37), retail's exact 840 bytes / 210 insns, 145 differing lines.
-// ROUND 666 (park lane) NEW BEST: the 0x16 x 0x16 byte-flip loop's STATEMENT ORDER was wrong, not the
-// allocator. Retail emits 'move a0,zero' (col = 0) and only then 'addiu v1,s0,21' (pRead = pSrc + 0x15),
-// i.e. the inner init is a plain statement in the outer body:
-//     for (row = 0; row < 0x16; row++) { col = 0; pRead = pSrc + 0x15; for (; col < 0x16; col++) ...
-// The old body had 'pRead = ...' first and 'for (col = 0; ...)' second (addiu before move): 97.37 / 157
-// lines. That single edit is 98.49 / 145 lines at the same 840 bytes, and it also put col in retail's
-// $a0 and pRead in retail's $v1, leaving only pDst/row mirrored there. So rounds 583/624/645 were wrong
-// to read every residual as downstream of pNode's local-alloc $s0: this loop's pair was EMISSION ORDER.
-// Check statement order against the original before spending a -dl/-dg argument on this function.
-// MEASURED DEAD THIS LANE on the 98.49 body: pulling the action loop's init out of the for clause
-// ('i = 0; for (; i < 0xE; i++)') is byte-identical (98.49 / 840 / 145), so that loop's a0/a1 mirror is
-// not an order question either.
-// REMAINING RESIDUALS, all pure register names on an otherwise instruction-identical body:
-//  1. pActor $s1 / pNode $s0 against retail's pActor $s0 / pNode $s1, plus the prologue save order.
-//     pNode is a block-3 qty ('used 3 times across 10 insns, crosses 2 calls') that LOCAL-ALLOC puts in
-//     $16 before global-alloc hands pActor $s1 (round 583 -dl/-dg dump). Retiring it needs one of the two
-//     instructions (the func_8008B38C copy in BattleCreateObject's jal slot, the 0x5C store after the
-//     append) across a block boundary and both positions are retail's own: the store moved to after the
-//     switch is 95.02 / 852 (12 bytes too big); three do-while barrier placements are 97.37 / 96.47 /
-//     95.49 (rounds 624/645).
-//  2. The action loop's pRow/i pair: retail pRow $a0 / i $a1, ours $a1 / $a0, with the latch
-//     'addu v0,a0,a1' against 'addu v0,a1,a0'. Retail's own stream pins the ref counts (i: init, two
-//     index uses, inc, cmp, latch recompute = 6; pRow: def + 2 uses = 3), so floor_log2(refs)*refs/live
-//     ranks i first in BOTH compiles and the hand-out is local-alloc's per-block scan, not the quotient.
-//  3. The copy loop's pDst/row pair ($a1/$a2 ours, $a2/$a1 retail): round 624 measured declaration
-//     permutations of all four copy-loop temps byte-identical, so this is the same scan.
-//  4. pActor->pVisiblePartIndices: retail 'addu v0,v0,v1' (offset + pHeader), ours 'addu v0,v1,v0'.
-//     Seven spellings dead under 2.7.2 (plain sum, offset first, s32 cast, subscript, named offset
-//     declared before and after pHeader, double negation).
-// CASE GROUPS correct and verified: |=1 = 36, 37 (falling into |=2), |=2 = 38, |=4 = 3, 14, 27, 34, 35,
-// 39, 41, 42, rotated part = 13; the emitted table is retail's 40-word jtbl_800701C0 at the unit rodata
-// start 0x6D0, so a switch in this unit can never print MATCH (.rodata vs jtbl_) - judge with
-// check_bin.sh. Preset screened: Default 98.49, 2.6.0 96.13, cdk 94.04 - not a PRESET_* candidate.
-// No permuter run: the 3-minute run is for 99%+ parks.
-// ROUND 675 (park lane): un-parked and re-measured LIVE at 98.49% / retail's exact 840 bytes / 210 insns
-// (145 differing lines, every one a register NAME: the pActor $s0 / pNode $s1 mirror, the action loop's
-// a0/a1 pair, the copy loop's four temps and the pVisiblePartIndices addu operand order - no instruction
-// differs). One new shape measured dead: the action loop written as 'if (pRow->slotFlags[i] == 0) continue;'
-// plus a flat body is BYTE-IDENTICAL to the nested-if body below (98.49 / 840 / 145), so the early-exit form
-// is not a re-ranking knob here. Root cause unchanged: pNode is a block-3 quantity that local-alloc puts in
-// $s0 before global-alloc hands pActor a register (levers.md, local-alloc-before-global-alloc), so the whole
-// cascade is one closed hand-out, and the only shape that makes pNode global (its store moved past the
-// switch) is 95.02 / 852. No permuter run: 98.49 is below the 99% gate.
-// ROUND 748 (park lane): un-parked, re-measured LIVE at 98.49% / retail's exact 840 bytes (145 differing lines, all register names), then
-// ran lever.py 'regalloc callee-saved swapped tie' and tested the one axis the notes had left open on the CALLER-SAVED side:
-// moving the copy loop's 'row = 0;' before 'pDst = pBuf;' ('for (; row < 0x16; row++)') does NOT flip pDst/row's a1/a2
-// hand-out (98.42 / 840 / 145 lines, same a1=pDst a2=row), so the caller-saved assignment is not driven by def/emission
-// order either - it is the same closed allocator fact rounds 624/645/666 already mapped, and the four residuals stand
-// unchanged (pActor $s0 / pNode $s1 mirror, action loop a0/a1, copy loop a1/a2, pVisiblePartIndices addu operand order).
-// No permuter run: 98.49 is below the 99% gate.
+// Parked: 99.55%, 840 / 840 bytes. Residual is one hand-out: the action loop and the flip loop have
+// retail's counter in $a1 with the pointer in $a0 / $a2, ours swaps them (retail pRow $a0, i $a1,
+// pDst $a2; ours pRow $a1 or i $a2, pDst $a1). What closed the rest: one local for the model node
+// and later the flip buffer (that puts pActor in $s0), and the offset-first pVisiblePartIndices sum.
+// Tried: 24 spellings of the flip loop, the action loop through pActor->pActionRow, declaration order.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_80084C88);
 #else
+typedef struct {
+    u32 : 27;
+    u32 side : 1;
+} Misc10ActorFlagBits;
+
 void func_80084C88(Misc10Actor* pActor, Misc10Block* pData, s32 arg2) {
     RECT rect;
     Misc10SpriteHeader* pHeader;
     Misc10ActionRow* pRow;
-    Misc10ModelNode* pNode;
     Misc10ActionSlot* pActions;
     u8* pObj;
     u8* pBuf;
     u8* pSrc;
     u8* pDst;
     u8* pRead;
-    s32 row;
     s32 col;
     s32 i;
 
-    pActor->flags = (pActor->flags & 0xF7FFFFFF) | ((arg2 & 1) << 27);
+    ((Misc10ActorFlagBits*)&pActor->flags)->side = arg2;
     if (arg2 != 0) {
         BattleSetTpageAndClut(0x380, 0, 0, 0x1FE);
         pActor->pTarget = (u8*)&g_BattleActor1;
@@ -777,11 +613,11 @@ void func_80084C88(Misc10Actor* pActor, Misc10Block* pData, s32 arg2) {
         pActor->pTarget = (u8*)&g_BattleActor0;
     }
     BattleRelocateBlockPointers(pData);
-    pNode = (Misc10ModelNode*)func_8008B38C((u8*)pData);
+    pBuf = (u8*)func_8008B38C((u8*)pData);
     pObj = (u8*)BattleCreateObject();
     pActor->pObject = pObj;
-    BattleAppendListEntry(pObj, pNode);
-    pActor->pModelLink = pNode;
+    BattleAppendListEntry(pObj, pBuf);
+    pActor->pModelLink = (Misc10ModelNode*)pBuf;
     pActor->pActionRow = &D_80092874[pActor->typeId];
     pActor->typeFlags = 0;
     switch (pActor->typeId) {
@@ -813,7 +649,7 @@ void func_80084C88(Misc10Actor* pActor, Misc10Block* pData, s32 arg2) {
     pActions = pData->pActions;
     pActor->pModelScriptOffsets = (s16*)&pHeader[1];
     pActor->pActions = pActions;
-    pActor->pVisiblePartIndices = (u8*)pHeader + pHeader->visiblePartIndicesOffset;
+    pActor->pVisiblePartIndices = pHeader->visiblePartIndicesOffset + (u8*)pHeader;
     pActor->visiblePartCount = pHeader->visiblePartCount;
     pActor->effectColorR = pHeader->effectColorR;
     pActor->effectColorG = pHeader->effectColorG;
@@ -845,11 +681,9 @@ void func_80084C88(Misc10Actor* pActor, Misc10Block* pData, s32 arg2) {
         pSrc = pData->pImage + 0x200;
         pBuf = (u8*)HeapAlloc(0x1E4, 0);
         pDst = pBuf;
-        for (row = 0; row < 0x16; row++) {
-            col = 0;
-            pRead = pSrc + 0x15;
-            for (; col < 0x16; col++) {
-                *pDst++ = *pRead--;
+        for (i = 0; i < 0x16; i++) {
+            for (col = 0; col < 0x16; col++) {
+                *pDst++ = pSrc[0x15 - col];
             }
             pSrc += 0x16;
         }
