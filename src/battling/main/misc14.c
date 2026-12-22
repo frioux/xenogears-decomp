@@ -746,121 +746,6 @@ s16 BattleStepAngleToward(s32 arg0, s32 arg1, s32 arg2) {
 
 
 
-// Best attempt: objdiff 93.45%, 764 bytes / 191 insns = the original's EXACT size, 24 differing lines in 4 residual groups. Round 469 raised this from the old 92.55 / 756 (which was one instruction SHORT, not retail's size as the old note claimed) with three measured spellings, keep them:
-//    - the opcode local must be a byte: 's8 c;' assigned 'c = *(s8 *)pScript;' (92.55 -> 93.04). That is what produces retail's 'move v1,v0': a QImode pseudo promoted to int, so the 0x3F/0x40/seven-bit paths read the copy and only the 0x80 test reads the load. It also costs 8 bytes of frame, so the unused-local array must shrink from 's32 pad[2]' to 's32 pad[1]' to keep retail's 0x60 frame (pad[2] with the s8 gives 0x68).
-//    - the 0x40 arm must OR IN PLACE, 'bits |= ...; pTrack->step = bits;' and not 'pTrack->step = bits | ...;' (93.13 -> 94.16). With a fresh result register gcc's cross-jumping merges the arm's 'sh step' with the else arm's 'sh step' into one shared block and the function loses an instruction; in place, the store's source is the bits pseudo and retail's 'or a0,a0,v0 / j / sh a0,2(s0)' plus its separate 'j / sh a0,-2(s0)' fall out exactly, and the mask lands in a0 as retail has it.
-//    - the shifted second byte wants the cast AROUND the shift, 'bits |= (s8)(pScript[1] << 6);' - that spelling keeps retail's 'lbu' load and reaches retail's 191 instructions / 764 bytes. 'bits |= (s8)pScript[1] << 6;' folds the sign extension into a signed 'lb' + 'sll 6' (190 insns, 760 bytes, 94.16%), and routing the byte through a u8 local does the same fold.
-//    Residual groups, all still open:
-//    1. (2 differing lines) our shifts are 'sll 0x1e / sra 0x18' where retail has 'sll 0x18 / sra 0x12': gcc extends the ALREADY SHIFTED value, retail extends the byte first and then shifts. 's8 next = pScript[1];' and 'bits |= (s8)pScript[1] << 6;' both fold to 'lb / sll 6', so the extend-then-shift order is not reachable from these three spellings.
-//    2. (all three loop tails, 9 differing lines) retail emits the counter increment BEFORE the count reload ('lw pConfig / addiu i,1 / lh count / nop / slt') where we always get 'lw pConfig / nop / lh count / addiu i,1 / slt'; loop 2 additionally has the pointer increment between them in retail. Measured identical this round: the for form, the while form with 'i++' as the last body statement, and an explicit 'if (count > 0) do {... i++;} while (i < count)' wrapper (that one does reproduce the tail order but drops the frame to 0x50 and breaks the prologue). So the increment-before-reload order is not reachable from the loop construct.
-//    3. (2 differing lines) the closing compare picks $v1 for position and $v0 for length where retail uses $a0/$v1.
-//    Bodies tried and dead (round 469): bits as a fresh temp (94.16 but one instruction short), the u8 'next' local, the three loop forms above. Two of the three residuals are allocator ties with everything else byte-exact, so this is a permuter-from-this-body job rather than a hand job.
-// Best attempt: objdiff 93.45%, 764 bytes / 191 insns = retail's EXACT size, 24 differing lines in the 4 residual groups listed below (round 469's spellings, keep them). NOTE the 94.16% in the older text belongs to the 760-byte 'bits |= (s8)pScript[1] << 6;' body, which is one instruction SHORT and can never link; 93.45 / 764 is the honest park.
-// Round 482 closed the remaining axes; do not spend another lane on this function:
-//    - GROUP 2 (the three loop tails: retail puts 'addiu i,1' BEFORE the count reload, we put it after) is sched2's, not the source's: compiling this unit's own .i with the unit cc1 plus '-fno-schedule-insns -fno-schedule-insns2' gives 88.33% / 808 bytes, i.e. retail's order is not the RTL order either, and three loop forms were already measured identical in round 469.
-//    - GROUP 1 (retail 'lbu / sll 0x18 / sra 0x12' = extend-the-byte-then-shift-6, ours 'sll 0x1e / sra 0x18') is closed by a cc1_probe sweep: ONLY the parked 'bits |= (s8)(pScript[1] << 6);' keeps retail's lbu (with sll30/sra24); '(s8)pScript[1] << 6', 'u8 b' local, 's8 n' assigned in a later statement, 's32 e = (s8)pScript[1]' as its own statement, a 'u16 op' local and an s8-pointing script pointer ALL fold to 'lb + sll 6' (190 insns / 760 bytes). Retail's lbu therefore needs gcc's combine to skip the extend-into-load fold, which no spelling reaches.
-//    - GROUP 3 (the closing compare: retail position->$a0 / length->$v1, ours $v1/$v0 with the load reusing the dying base) is a local-alloc tie on the block's two QTYs, pre-sched2 and so not a scheduling artifact - no source shape was found for it in rounds 469/482.
-//    - A 4-minute permuter run from this exact body (round 482): base=545 best=545, 1309 iterations, NONE.
-//    - Presets re-measured this round on a decl-at-top copy of the same body: gcc-2.6.0 91.77, gcc-2.7.2-cdk 91.79, -G0 93.45, -O3 compile-failed. The unit's Default preset is right; nothing here says split the unit.
-// Round 560: un-parked and re-measured 93.45 / 764 bytes / 191 insns, byte-identical diff to
-// round 495's (24 lines, same 4 groups); the lever lookup for GROUP 1 returns
-// e-only-a-cast-around-the-shift-keeps-the-lbu, i.e. the axis is already recorded as closed.
-// Round 495: un-parked and re-measured 93.45 / 764 bytes / 191 insns, same 24 differing lines in the same 4 groups, so the round-482 note stands. One new datapoint for GROUP 3: writing the compare operand-swapped ('if (pAnim->config->length != pAnim->position)') DOES give retail's length-in-v1 (pConfig v0, length v1) but then position reuses the dead v0, so the sequence grows a nop and reads 92.86 / 192 insns. Retail's position-in-a0 therefore needs v0 to still be live at the position load, i.e. retail's RTL had the length read first AND pConfig live across it - a swap alone cannot get there, and 2.7.2 will not keep an absolute value live without a use.
-// Round 614: re-measured 93.45 / 764 bytes / 191 insns, byte-identical diff to rounds 482/495/560 (24 lines, same 4 groups).
-// New dead spelling this round, the round-604 block barrier: the first entry loop written as 'for (;;) { body; i++; do { } while (0); if (i >= count) break; }' measures 90.53 / 744 / 186 - the bottom-only test deletes retail's entry 'blez count' guard and the frame drops 0x60 -> 0x50, the same trap round 469 recorded for the explicit guard+do-while wrapper, so the barrier cannot be used on these three loops.
-/* Parked round 639: this body was committed by a lane that timed out, and it is ONE
-   instruction from matching (culprit.sh names 0x8008B9EA-0x8008B9F6, 3 bytes of
-   register field only). Reverted to the stub so make check stays green; the body is
-   below for the next lane. */
-// Round 658 redo: un-parked and re-measured 99.90% / 764 bytes / 191 insns - the ORIGINAL's exact size,
-// 6 differing lines, ONE residual: the closing compare's register hand-out. Retail `lw v0,0(s4)` (pConfig)
-// / `lh a0,18(s4)` (position) / `lh v1,0(v0)` (length) / `bne a0,v1`; ours `lh v1,18(s4)` / `lh v0,0(v0)` /
-// `bne v1,v0`. Instruction sequence, both field displacements and the fall-through identical, so only the
-// three register fields differ (culprit 0x8008B9E8-0x8008B9F4) and it cannot link.
-// NOTE the 93.45% / 24-line readings in the notes above are STALE for this body: groups 1 and 2 (the
-// lbu/sll/sra chain and the three loop tails) are already closed in it, and it is 99.90 with groups 1/2/3
-// reduced to the single compare below. Do not re-measure the old 93.45 claims.
-// Mechanism (cc1's own -dl/-dg dumps; recipe: cp build/src/battling/main/misc14.c.i /tmp/s.i; cd /tmp;
-// cc1 <unit flags> -dl -dg -o s.s s.i; read s.i.lreg / s.i.greg): the tail block holds exactly three
-// block-local qty - pConfig, position, length - and local-alloc hands the FIRST-allocated of position/length
-// $v1 and the second $v0, because pConfig's $v0 dies at the length load (both end in $v0 in the dump).
-// Retail's $a0 for position needs BOTH $v0 and $v1 live across position's load, and retail's own 3-instruction
-// stream has no value for $v1 to hold: pConfig's only use is the length load (so $v0 cannot outlive it) and the
-// length def sits after position's load in the block. Five spellings measured this round:
-//  1. `pAnim->pConfig->length != pAnim->position` (operand swap): length -> $v1 (retail's) but position reuses the
-//     dead $v0 and the length load cannot then move above it, so +1 nop: 768 bytes / 192 insns, 99.31.
-//  2. reusing `pos` (the top-of-function local) at the tail: ONE allocno spanning both sites, both loads become
-//     $v1 and the TOP block loses retail's $a1: 20 differing lines, 99.66.
-//  3. `len = pAnim->pConfig->length; endPos = pAnim->position; if (endPos != len)` (creation order length-first):
-//     length -> $v1, but the position load stays after it so endPos takes $v0 and +1 nop: 768 / 192, 99.34.
-//  4. the same with `i` in place of a fresh local: position lands in $s2 (i is a multi-block allocno), 99.71.
-//  5. `endPos = pAnim->position; do { } while (0); len = pAnim->pConfig->length;` - the barrier DOES split the
-//     block in 2.7.2, but endPos then becomes a global allocno in $v0 and pConfig/length both go to $v1: 99.08.
-// A 3-minute permuter run from this body: base=20 best=20, 1151 iterations, PERMUTER_NONE.
-// Do not re-brief unless a spelling puts a SECOND value in $v1 across position's load; presets, the loop forms,
-// the barrier on the loops and the cast sum are all already measured dead in the notes above.
-// Round 668 redo: un-parked and re-measured 99.90 / 764 bytes / 191 insns (retail size) - 6 differing
-// lines, ONE residual, the tail compare hand-out: retail lw v0,0(s4) pConfig / lh a0,18(s4) position /
-// lh v1,0(v0) length / bne a0,v1; ours keeps pConfig in $v0, position $v1, length $v0 (reused).
-// MECHANISM, from this body own-cc1 dump (cc1 -dl, .lreg): the whole residual is block 34, whose only
-// three qty are pointer 198 pConfig (2 refs, 3 insns), 201 position (2 refs, 3 insns), 203 length
-// (2 refs, 2 insns); allocated in qty order -> 198 in $2, 201 in $3, 203 in $2. Retail needs length in $3
-// and position in $4, i.e. (a) length must NOT be able to reuse pConfig $2 (pConfig live range has to
-// REACH length def) and (b) $3 must be taken when position is allocated. Both follow from one fact:
-// retail pConfig qty must still be live AT the length load, which needs a use of pConfig after it. The
-// block is a 4-instruction compare and retail 191-insn stream is byte-identical to this body, so there is
-// no such use - the hand-out is not reachable from any spelling that keeps the stream. Everything this
-// block reads is block-local, so no statement elsewhere in the function can move it.
-// NEW this round: the single-return form `return pAnim->position == pAnim->pConfig->length && arg2 == 1;`
-// measures 99.29 / 768 bytes / 192 insns - gcc computes the false arm into $a0 and appends move v0,a0
-// (15 differing lines), i.e. the && shape is wrong and the two-statement early-return above is retail.
-// A second 3-minute permuter run from this body: base=20 best=20, 1264 iterations, PERMUTER_NONE
-// (independent of round 639 1151-iteration run). All of the round-658 five spellings plus presets, loop
-// forms and the block barrier stand. Park 99.90 is the ceiling for this function.
-// Round 678 redo: un-parked and re-measured 99.90 / 764 bytes / 191 insns (retail 764 / 191) - the same
-// 6 differing lines, the tail compare hand-out only. The own-cc1 dumps settle it with the allocator's own
-// numbers instead of a third theory of the source: -dl shows block 34 (the whole residual) as exactly three
-// block-LOCAL qtys - 198 pConfig (mem/s:SI, 2 refs, live 3 insns), 201 position (2 refs, live 3), 203 length
-// (2 refs, live 2) - in RTL order 477 lw pConfig / 483 lh position / 485 lh length / 487 bne, and the
-// post-allocation listing prints 'Register 198 in 2 / 201 in 3 / 203 in 2'; retail needs 198 in 2 / 203 in 3 /
-// 201 in 4, i.e. ONLY the order of 201 and 203 inverted. local-alloc hands the block's caller-saved registers
-// out along its qty order keyed on n_refs/live_length, and the emitted load order (position before length)
-// makes position's live range one insn LONGER than length's, so the pair ranks the same way under every
-// spelling that keeps retail's instruction order; spelling 3 (length qty created first) does invert the pair
-// and is the 99.34 body, paying a nop for it. That is round 668's mechanism read off the dump: no shape in
-// this block is free, and everything else in the function is already byte-identical.
-// Dump recipe (needs report mode; one container run, no make): copy build/src/<unit>.c.i into build/.dumpX and
-// run tools/gcc-2.7.2-psx/cc1 with the unit's cc_flags from build.ninja plus -O2 -G8 -da -dl -dg; the .greg
-// file holds the global hand-out and .lreg the per-block/local one.
-// A third 3-minute permuter run from this body: base=20 best=20, 1676 iterations, PERMUTER_NONE.
-// Round 697 redo: re-measured 99.90 / 764 bytes / 191 insns (retail 764 / 191), the same 6 differing lines, and the
-// tail compare hand-out is closed: lever.py on 'qty order local-alloc block register tie' returns
-// an-exact-refs-and-live-tie-makes-the-hand-out-pure-qty-order (its advice on an exact-tie park is to quote the tie and
-// park), a FOURTH 3-minute permuter run from this body is base=20 best=20, 1357 iterations, PERMUTER_NONE, and the
-// single-return ternary 'return (position == length) ? (arg2 == 1) : 0;' is 98.30 / 768 / 192 (an extra jal + slot).
-// Round 717 redo: un-parked and re-measured 99.90 / 764 bytes / 191 insns (retail 764 / 191) - the same 6
-// differing lines, tail compare hand-out only: retail 'lh a0,18(s4)' position + 'lh v1,0(v0)' length + 'bne a0,v1',
-// ours position in $v1 and length reusing $v0, i.e. retail keeps THREE registers ($2 cfg, $3 length, $4 position)
-// where ours reuses $2 for length - so retail's local-alloc processed length before position while the RTL order
-// (lw cfg, lh position, lh length) is the same in both bodies. Newly measured dead this round: the reversed
-// comparison 'if (pAnim->pConfig->length != pAnim->position)' 99.31 / 768 / 192 (a nop, it is round 668's
-// spelling 3 again), and 'pos = pAnim->position; do { } while (0); if (pos != pAnim->pConfig->length)' 98.85 /
-// 768 / 192 (the named local becomes a global allocno and rotates the arg1-branch pair a1/v1 as well). Presets on
-// this body: -O3 68.97, -G0 does not compile it. FIFTH 3-minute permuter run: base=20 best=20, 1179 iterations,
-// PERMUTER_NONE. Park 99.90 stands; the residual needs a compiler whose allocator differs, not a spelling.
-// Lane redo: re-measured 99.90 / 764 / 191 (retail 764 / 191), same 6 lines (tail compare hand-out). Three more shapes byte-identical 99.90: a block-scoped 'Misc14AnimCfg *pCfg' feeding the compare, a named 's16 endPos' for position, and the plain body. SIXTH 3-minute permuter run base=20 best=20, 1061 iters NONE. Park stands: retail needs position in $a0 with $v0/$v1 both busy, i.e. a local-alloc qty-order flip no spelling reaches.
-// Round 770 redo: un-parked and re-measured 99.90 / 764 / 191 (retail 764 / 191), the same 6 lines. The one escape the
-// notes left open - retail's third register coming from post-reload SCHEDULING reordering the two loads (its 'lh a0,18(s4)'
-// position load sits before 'lh v1,0(v0)' although length's qty must be created first to get $v1) - is now measured dead:
-// forcing -fschedule-insns and/or -fschedule-insns2 (EXTRA flags through try_flags' compile line) on the length-first bodies
-// changes neither the stream nor the score, and those bodies keep emitting length's load first with a nop after 'lw v0'. Scores
-// re-measured this round: swapped operands 'pAnim->pConfig->length != pAnim->position' 99.31 / 768 / 192; the two-local
-// length-then-position form is byte-identical to the park with s16 locals (99.90 / 764 / 191) and 99.34 / 768 / 192 with s32,
-// i.e. the s16 pair still allocates position's load first; under -fschedule-insns2, -fschedule-insns and both the swapped body is
-// 99.31 again, while -O3 through the same path reads 68.41, so the flag plumbing is live. Park stands; do not re-brief.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008B730);
-#else
 s32 func_8008B730(Misc14Anim *pAnim, s32 arg1, s32 arg2) {
     Misc14AnimEntry *pEntry;
     Misc14AnimTrack *pTrack;
@@ -869,7 +754,6 @@ s32 func_8008B730(Misc14Anim *pAnim, s32 arg1, s32 arg2) {
     s32 i;
     s32 j;
     s32 pos;
-    s32 pad[1];
 
     if (pAnim->pConfig == NULL) {
         return 1;
@@ -946,13 +830,12 @@ s32 func_8008B730(Misc14Anim *pAnim, s32 arg1, s32 arg2) {
             i++;
             pTrack++;
         }
-        if (pAnim->position != pAnim->pConfig->length) {
-            return 0;
+        if (pAnim->position == pAnim->pConfig->length && arg2 == 1) {
+            return 1;
         }
-        return arg2 == 1;
+        return 0;
     }
 }
-#endif
 
 
 
