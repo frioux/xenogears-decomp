@@ -16,8 +16,8 @@ typedef struct {
 
 // The occupancy a slot must have for BattleStoreCharSlotFlagMask to set its bit; any other
 // operand byte sets the bit for every slot.
-#define BATTLE_SLOT_TEST_IN_USE 1
-#define BATTLE_SLOT_TEST_NOT_IN_USE 2
+#define BATTLE_SLOT_TEST_IN_GEAR 1
+#define BATTLE_SLOT_TEST_ON_FOOT 2
 
 // Capacity of the candidate buffer the pick handlers below fill with slot indexes: one byte
 // per non-party actor slot, which is what the loops that start at MAX_PARTY_MEMBERS walk.
@@ -173,12 +173,12 @@ void BattleStoreCharSlotFlagMask(BattleCommand **ppCmd, u8 slot) {
     for (i = MAX_PARTY_MEMBERS - 1; i >= 0; i--) {
         if (BattleSlotFlagsC000Clear(i)) {
             switch ((*ppCmd)->operand2) {
-            case BATTLE_SLOT_TEST_IN_USE:
+            case BATTLE_SLOT_TEST_IN_GEAR:
                 if (g_BattleSlotMenuStatus[i].inGear != 0) {
                     mask |= 1;
                 }
                 break;
-            case BATTLE_SLOT_TEST_NOT_IN_USE:
+            case BATTLE_SLOT_TEST_ON_FOOT:
                 if (g_BattleSlotMenuStatus[i].inGear == 0) {
                     mask |= 1;
                 }
@@ -200,12 +200,12 @@ void BattleStoreActorSlotFlagMask(BattleCommand **ppCmd, u8 slot) {
     for (i = BATTLE_ACTOR_SLOT_COUNT - 1; i >= MAX_PARTY_MEMBERS; i--) {
         if (BattleSlotFlagsC000Clear(i)) {
             switch ((*ppCmd)->operand2) {
-            case BATTLE_SLOT_TEST_IN_USE:
+            case BATTLE_SLOT_TEST_IN_GEAR:
                 if (g_BattleSlotMenuStatus[i].inGear != 0) {
                     mask |= 1;
                 }
                 break;
-            case BATTLE_SLOT_TEST_NOT_IN_USE:
+            case BATTLE_SLOT_TEST_ON_FOOT:
                 if (g_BattleSlotMenuStatus[i].inGear == 0) {
                     mask |= 1;
                 }

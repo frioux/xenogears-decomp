@@ -1262,17 +1262,17 @@ typedef struct {
 } BattleActionEntry; // Size: 0x10
 
 // One slot's half of BattleRunItemAction: applies the row the action runs to `slot` -
-// the amount and curve target a damage row sets, the effect words each of its flag bits adds,
-// and the slot's own curve mode. A row that set a curve target needs nothing more from this
+// the amount a damage row sets, the effect words each of its flag bits adds,
+// and the slot's own state. A row that set an amount needs nothing more from this
 // function, so the rest runs only for the rows that did not.
 void BattleApplyItemToSlot(u8 slot, u8 row) {
     BattleTableEntry *pSlot = &g_BattleWorkBlock[slot];
     BattleActionEntry *pAction = (BattleActionEntry *)((u8 *)g_BattleWorkBlock + 0x5518) + row;
     BattleSlotState *pState = &g_BattleWorkBlock[slot].state;
     BattleWorkBlock *pBase = (BattleWorkBlock *)g_BattleWorkBlock;
-    u8 curveCount = 0;
+    u8 amountCount = 0;
     u8 amountScale = 50;
-    u8 curveScale = 10;
+    u8 mpScale = 10;
     u8 i;
 
     if (pAction->flags & 0x8000) {
@@ -1287,14 +1287,14 @@ void BattleApplyItemToSlot(u8 slot, u8 row) {
         if (pSlot->affinityFlags & 0x8000) {
             g_BattleSlotStates[slot] = 0;
         }
-        curveCount = 1;
+        amountCount = 1;
     }
     if (pAction->flags & 0x4000) {
-        curveCount++;
-        g_BattleSlotAmounts[slot] = pAction->power * curveScale;
+        amountCount++;
+        g_BattleSlotAmounts[slot] = pAction->power * mpScale;
         g_BattleSlotStates[slot] = 3;
     }
-    if (curveCount != 0) {
+    if (amountCount != 0) {
         return;
     }
     if ((g_BattleSlotStateFlags[slot][0] & 0x80) && pAction->flags != 1) {

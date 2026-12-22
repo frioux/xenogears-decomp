@@ -827,7 +827,7 @@ void BattleRunNextReadyTurn(void) {
     }
 }
 
-// Rebuilds g_BattleLivingSlotMask, the mask of slots still waiting to act, ends the
+// Rebuilds g_BattleLivingSlotMask, the mask of slots still in the fight, ends the
 // battle when a side has none left and clears one slot's 0x1000 bit otherwise.
 void BattleUpdateLivingSlotMask(void) {
     s32 i;

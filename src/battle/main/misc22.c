@@ -118,12 +118,12 @@ typedef struct {
     /* 0x5E */ s16 step;
     /* 0x60 */ s16 count; // steps the interpolation runs, capped at 7
     /* 0x62 */ u16 divisor; // count the start-to-end distance is divided into per step
-    /* 0x64 */ s16 startX; // start of the interpolation, 8-bit coordinate << 6
-    /* 0x66 */ s16 startY;
-    /* 0x68 */ s16 startZ;
-    /* 0x6A */ s16 deltaX; // per-step change from start towards the end position
-    /* 0x6C */ s16 deltaY;
-    /* 0x6E */ s16 deltaZ;
+    /* 0x64 */ s16 red; // start of the interpolation, red component << 6
+    /* 0x66 */ s16 green;
+    /* 0x68 */ s16 blue;
+    /* 0x6A */ s16 redDelta; // per-step change towards the end colour
+    /* 0x6C */ s16 greenDelta;
+    /* 0x6E */ s16 blueDelta;
 } BattleMisc22Cmd; // Size: 0x70
 
 extern BattleMisc22SVec *g_BattleTriangleVertices; // vertex table the battle scene sets up
@@ -266,12 +266,12 @@ s32 BattleSetupSpriteTrail(BattleMisc22Cmd *pCmd, void *pData, s16 spriteIndex, 
         } else {
             pCmd->count = BATTLE_TWEEN_STEP_MAX;
         }
-        pCmd->startX = startRed * 64;
-        pCmd->startY = startGreen * 64;
-        pCmd->startZ = startBlue * 64;
-        pCmd->deltaX = (pCmd->startX - endRed * 64) / (s16)divisor;
-        pCmd->deltaY = (pCmd->startY - endGreen * 64) / (s16)divisor;
-        pCmd->deltaZ = (pCmd->startZ - endBlue * 64) / (s16)divisor;
+        pCmd->red = startRed * 64;
+        pCmd->green = startGreen * 64;
+        pCmd->blue = startBlue * 64;
+        pCmd->redDelta = (pCmd->red - endRed * 64) / (s16)divisor;
+        pCmd->greenDelta = (pCmd->green - endGreen * 64) / (s16)divisor;
+        pCmd->blueDelta = (pCmd->blue - endBlue * 64) / (s16)divisor;
         pCmd->divisor = divisor;
         pCmd->pSlot = 0;
         return 0;
@@ -668,20 +668,20 @@ void BattleBlendImageRegion(BattleMisc22Image *pImage, s16 scale) {
         }
     }
 }
-// One entry per part the battle scene lays out: the position the part ends up at
+// One entry per light of the battle scene: the position the part ends up at
 // (x/y/z, written by this function) and, for the parts that are driven by an
 // actor's joint, the actor to follow plus the source position to transform.
 typedef struct {
     /* 0x00 */ u16 x;
     /* 0x02 */ u16 y;
     /* 0x04 */ u16 z;
-    /* 0x06 */ s16 inUse; // zero = the part is not laid out from a joint this frame
+    /* 0x06 */ s16 strength; // zero = the part is not laid out from a joint this frame
     /* 0x08 */ SVECTOR sourcePos;
     /* 0x10 */ s16 actorIndex;
     /* 0x12 */ s16 jointIndex;
-} BattleMisc22PartSlot; // Size: 0x14
+} BattleLight; // Size: 0x14
 
-extern BattleMisc22PartSlot g_BattleLights[];
+extern BattleLight g_BattleLights[];
 extern u8 g_BattleSlotDigitsMaxHp[];
 
 void BattleUpdateLightPositions(BattleActor **ppActors) {
@@ -697,7 +697,7 @@ void BattleUpdateLightPositions(BattleActor **ppActors) {
     pX = pZ - 2;
     k = 0;
     do {
-        if (g_BattleLights[k].inUse != 0) {
+        if (g_BattleLights[k].strength != 0) {
             s16 index = g_BattleLights[k].actorIndex;
             BattleActor *pActor;
 

@@ -52,15 +52,14 @@ typedef struct {
     /* 0x10 */ u8 unk10[0x8];
 } BattleAnimData; // Size: 0x18
 
-// One entry of the battle part-slot table (stride 0x14): the position the
-// battle scene lays a part out at, and the divisor its scale is spread over.
+// One light of the battle scene: its position and strength.
 typedef struct {
     /* 0x00 */ u16 x;
     /* 0x02 */ u16 y;
     /* 0x04 */ u16 z;
-    /* 0x06 */ s16 inUse;
+    /* 0x06 */ s16 strength;
     /* 0x08 */ u8 unk08[0xC];
-} BattlePartSlot; // Size: 0x14
+} BattleLight; // Size: 0x14
 
 // One 0x7C slot of the sprite vertices BattleAllocSpriteSlot hands out: four
 // corner coordinates, the interpolation step and the two primitives.
@@ -170,7 +169,7 @@ extern s32 BattleUpdateImageEntry(void* pRecord, s32 arg1);
 extern void BattleUpdateAndDrawModelListEntry(void* pEntry, SVECTOR* pVec, MATRIX* pMatrix, u_long* pOt, s32 arg4, s32 arg5,
                           s16 arg6);
 extern s32 BattleAllocSpriteSlot(void* pPool, s16 arg1);
-extern BattlePartSlot g_BattleLights[];
+extern BattleLight g_BattleLights[];
 extern u8 g_BattleExtraMatrixFlag;
 extern s32 g_GfxOTDepthShift;
 extern s16 g_BattleTweenVectorScale;
@@ -475,8 +474,8 @@ s32 BattleUpdateScaledSpriteTransforms(BattleSprite* pSprites, s32 scale) {
 }
 void BattleNoOp(void) {
 }
-void BattleRenderModel(BattleModelPartList* pMesh, BattleSprite* pSkeleton, MATRIX* pLightMatrix,
-                   MATRIX* pViewMatrix, s32 renderMode, s32 otAddress, s32 packetIndex) {
+void BattleRenderModel(BattleModelPartList* pMesh, BattleSprite* pSkeleton, MATRIX* pViewMatrix,
+                   MATRIX* pLightMatrix, s32 renderMode, s32 otAddress, s32 packetIndex) {
     BattleScratchMatrices* pScratch = (BattleScratchMatrices*)PSX_SCRATCH;
     MATRIX* pRotMatrix = &pScratch->rot;
     MATRIX* pTransMatrix = &pScratch->trans;
@@ -484,8 +483,8 @@ void BattleRenderModel(BattleModelPartList* pMesh, BattleSprite* pSkeleton, MATR
     u_int numChildren;
     u_int i;
 
-    MulMatrix0(pViewMatrix, &pSkeleton->globalTransform, pRotMatrix);
-    CompMatrix(pLightMatrix, &pSkeleton->localTransform, pTransMatrix);
+    MulMatrix0(pLightMatrix, &pSkeleton->globalTransform, pRotMatrix);
+    CompMatrix(pViewMatrix, &pSkeleton->localTransform, pTransMatrix);
 
     numChildren = pSkeleton->count;
     pSkeleton++;
@@ -551,13 +550,13 @@ void BattleFreeModelMesh(BattleModelPartList* pList, s32 freeLight) {
    pSprite and pSprites are two live copies (walker at sp+0x90, root at sp+0x98)
    and the sprite loop bumps the walker in memory; `(k + pTween->projectedStart)`
    is the only spelling that gives retail's index-first addu.
-   Residual: the slot scale is read through BattlePartSlot
+   Residual: the slot scale is read through BattleLight
    (g_BattleLights[i].x), where retail's object names the field addresses
    D_800D3306/3308/330A (g_BattleLights is 0x800D3304, so those are its +2/+4/+6
    fields), so objdiff reads 99.97%; the linked bytes are identical
    (tools/scripts/check_bin.sh battle: OK). The actor scale is read as `*(u16*)&`
    because actor.h types it `s16` and retail loads it `lhu`. */
-void BattleDrawActor(BattleActor* pActor, MATRIX* pLightMatrix, MATRIX* pViewMatrix, s32 flags,
+void BattleDrawActor(BattleActor* pActor, MATRIX* pViewMatrix, MATRIX* pLightMatrix, s32 flags,
                    s32 texParam, u_long* pOt, s32 quadIndex) {
     u32 count;
     s32 i;
@@ -593,26 +592,26 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pLightMatrix, MATRIX* pViewMat
     pSprites = pSprite;
     count = pSprites->count;
     for (i = 0; i < BATTLE_PART_SLOT_COUNT; i++) {
-        if (g_BattleLights[i].inUse != 0) {
+        if (g_BattleLights[i].strength != 0) {
             s16 dx = g_BattleLights[i].x - (u16)pSprite->pos[0];
             s16 dy = g_BattleLights[i].y -
                      ((pSprite->pos[1] - pActor->height * (scale * pSprite->scale.vy >> 12)) >> 13);
             s16 dz = g_BattleLights[i].z - (u16)pSprite->pos[2];
             s32 denominator = SquareRoot0(dx * dx + dy * dy + dz * dz) + 1;
 
-            pViewMatrix->m[i + 1][0] =
-                (dx << 12) / denominator * g_BattleLights[i].inUse / (g_BattleLights[i].inUse + denominator);
-            pViewMatrix->m[i + 1][1] =
-                (dy << 12) / denominator * g_BattleLights[i].inUse / (g_BattleLights[i].inUse + denominator);
-            pViewMatrix->m[i + 1][2] =
-                (dz << 12) / denominator * g_BattleLights[i].inUse / (g_BattleLights[i].inUse + denominator);
+            pLightMatrix->m[i + 1][0] =
+                (dx << 12) / denominator * g_BattleLights[i].strength / (g_BattleLights[i].strength + denominator);
+            pLightMatrix->m[i + 1][1] =
+                (dy << 12) / denominator * g_BattleLights[i].strength / (g_BattleLights[i].strength + denominator);
+            pLightMatrix->m[i + 1][2] =
+                (dz << 12) / denominator * g_BattleLights[i].strength / (g_BattleLights[i].strength + denominator);
         } else {
-            pViewMatrix->m[i + 1][0] = 0;
-            pViewMatrix->m[i + 1][1] = 0;
-            pViewMatrix->m[i + 1][2] = 0;
+            pLightMatrix->m[i + 1][0] = 0;
+            pLightMatrix->m[i + 1][1] = 0;
+            pLightMatrix->m[i + 1][2] = 0;
         }
     }
-    CompMatrix(pLightMatrix, &pSprite->localTransform, pTransMatrix);
+    CompMatrix(pViewMatrix, &pSprite->localTransform, pTransMatrix);
     if ((pActor->flags4A & 1) == 0 && g_BattleExtraMatrixFlag != 0) {
         CompMatrix(&pSprite->localTransform, &pActor->pSprites[1].globalTransform, pMatrix);
         SetRotMatrix(pMatrix);
@@ -636,7 +635,7 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pLightMatrix, MATRIX* pViewMat
         pRotMatrix->t[0] = macEnd[0];
         pRotMatrix->t[1] = pActor->groundY;
         pRotMatrix->t[2] = macEnd[2];
-        CompMatrix(pLightMatrix, pRotMatrix, pRotMatrix);
+        CompMatrix(pViewMatrix, pRotMatrix, pRotMatrix);
         shade = pActor->scale - (pActor->groundY - pActor->pSprites->pos[1]) / 4;
         if (shade < 0) {
             shade = 0;
@@ -692,7 +691,7 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pLightMatrix, MATRIX* pViewMat
         }
         pActor->depthShade = BATTLE_ACTOR_SHADE_MAX - depth / 8;
     }
-    MulMatrix0(pViewMatrix, &pSprite->globalTransform, pRotMatrix);
+    MulMatrix0(pLightMatrix, &pSprite->globalTransform, pRotMatrix);
     pSprite++;
     for (i = 1; i < count; i++, pSprite++) {
         if (pSprite->jointIndex != BATTLE_JOINT_INDEX_NONE && pSprite->isVisible != 0) {
@@ -757,7 +756,7 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pLightMatrix, MATRIX* pViewMat
                 pPoint->y = (u16)macPoint[1];
                 pPoint->z = (u16)macPoint[2];
             }
-            BattleUpdateAndDrawModelListEntry(pModelList, &tweenVec, pLightMatrix, pOt, quadIndex, scale16, pActor->groundY);
+            BattleUpdateAndDrawModelListEntry(pModelList, &tweenVec, pViewMatrix, pOt, quadIndex, scale16, pActor->groundY);
         }
     }
     pTexture = pActor->pTextures;

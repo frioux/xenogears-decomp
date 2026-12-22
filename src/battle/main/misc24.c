@@ -2059,22 +2059,22 @@ typedef struct {
     /* 0x001 */ u8 animIndexBase[0x16F]; // 1-based animation index of each of the slot's files
 } BattleSlotFiles; // Size: 0x170
 
-// One entry of the battle part-slot table: misc21's BattlePartSlot with the part it hangs off.
+// One entry of the battle light table: misc21's BattleLight with the part it hangs off.
 typedef struct {
     /* 0x00 */ u16 x;
     /* 0x02 */ u16 y;
     /* 0x04 */ u16 z;
-    /* 0x06 */ s16 inUse;
+    /* 0x06 */ s16 strength;
     /* 0x08 */ u16 offsetX;
     /* 0x0A */ u16 offsetY;
     /* 0x0C */ u16 offsetZ;
     /* 0x0E */ u16 unk0E;
     /* 0x10 */ s16 actorSlot;
     /* 0x12 */ s16 jointIndex;
-} BattlePartSlot; // Size: 0x14
+} BattleLight; // Size: 0x14
 
 extern BattleSlotFiles g_BattleSlotFileCount[];
-extern BattlePartSlot g_BattleLights[];
+extern BattleLight g_BattleLights[];
 extern u8 g_BattleSpritePool[];
 extern SpriteAnimPackage g_SpriteAnimPackageDirs5;
 extern s32 BattleTestActorCommandMask(s32 arg0, s32 arg1);
@@ -2203,11 +2203,11 @@ void BattleRunActorStepScript(BattleActor *pActor, u8 *pPool, u8 *quadIndex) {
                     g_BattleLights[pLight->index].offsetX = pLight->x;
                     g_BattleLights[pLight->index].offsetY = pLight->y;
                     g_BattleLights[pLight->index].offsetZ = pLight->z;
-                    g_BattleLights[pLight->index].inUse = pLight->strength;
+                    g_BattleLights[pLight->index].strength = pLight->strength;
                 }
                 pActor->pPointCursor += sizeof(BattleStepLightCommand);
             } else {
-                g_BattleLights[pCommand->header.index].inUse = 0;
+                g_BattleLights[pCommand->header.index].strength = 0;
                 pActor->pPointCursor += sizeof(BattleStepHeader);
             }
             break;

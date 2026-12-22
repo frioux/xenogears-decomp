@@ -44,7 +44,7 @@ extern u16 g_BattleCommandRowWaitTimer;
 extern u16 g_BattleActorAnimationIndex;
 extern u8 g_BattleCommandQueuedAfterStageAnim;
 
-// The per-slot vectors retail copies from 0x800D30A0 to 0x800D3354.
+// The camera: the wanted eye and look-at, and the current ones they are copied to.
 extern u16 g_BattleCameraWantedEye[];
 extern u16 g_BattleCameraEye[];
 extern u16 g_BattleCameraLookAt[];

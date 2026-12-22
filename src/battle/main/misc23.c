@@ -1589,7 +1589,7 @@ extern u16 g_BattleShadeScale;
    delay slot. Folded back (timer + 1 + incr, for (step = 0; ...), for (j = 0;
    ...)) the body comes out 2 instructions short and four callee-saved registers
    rotate. */
-void BattleUpdateAndDrawActors(MATRIX *pLightMatrix, MATRIX *pViewMatrix, u_long *pOt, s32 quadIndex) {
+void BattleUpdateAndDrawActors(MATRIX *pViewMatrix, MATRIX *pLightMatrix, u_long *pOt, s32 quadIndex) {
     BattleActor **ppActors;
     BattleActor **ppSlot;
     BattleSprite *pSprites;
@@ -1691,12 +1691,12 @@ void BattleUpdateAndDrawActors(MATRIX *pLightMatrix, MATRIX *pViewMatrix, u_long
                 } else {
                     g_ModelRenderTestFlags = 1;
                 }
-                BattleDrawActor(g_BattleActors[i], pLightMatrix, pViewMatrix, 1, g_BattleActorStepIncrement, pOt, quadIndex);
+                BattleDrawActor(g_BattleActors[i], pViewMatrix, pLightMatrix, 1, g_BattleActorStepIncrement, pOt, quadIndex);
                 g_ModelRenderTestFlags = 0;
             }
         }
     }
-    BattleRenderSpriteSlots(g_BattleSpritePool, pLightMatrix, step, pOt, quadIndex);
+    BattleRenderSpriteSlots(g_BattleSpritePool, pViewMatrix, step, pOt, quadIndex);
 }
 
 void BattleFreeAllActors(void) {

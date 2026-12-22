@@ -43,26 +43,26 @@ typedef struct {
     /* 0x18 */ u32 flags; // BATTLE_MODEL_FLAG_PARTS_SCALED once the scales are applied
 } BattleModelFrame; // Size: 0x1C
 
-// A three-component scale as the timed scale task keeps it: signed, because the
-// scale it eases to can be negative and the step subtracts one from the other.
+// A three-component offset as the timed shake task keeps it: signed, because the
+// offset it eases to can be negative and the step subtracts one from the other.
 typedef struct {
     /* 0x0 */ s16 vx;
     /* 0x2 */ s16 vy;
     /* 0x4 */ s16 vz;
     /* 0x6 */ s16 pad6;
-} BattleScaleVector; // Size: 0x8
+} BattleShakeVector; // Size: 0x8
 
 // The scale-easing timer task: a timer work-list entry, then the scale it eases
 // and the countdown driving the ease.
 typedef struct {
     /* 0x00 */ WorkListEntry entry;
-    /* 0x1C */ BattleScaleVector current; // scale the task is at right now
-    /* 0x24 */ BattleScaleVector start; // scale the ease started from
-    /* 0x2C */ BattleScaleVector target; // scale the ease ends at
+    /* 0x1C */ BattleShakeVector current; // offset the task is at right now
+    /* 0x24 */ BattleShakeVector start; // offset the ease started from
+    /* 0x2C */ BattleShakeVector target; // offset the ease ends at
     /* 0x34 */ s32 frame; // frames elapsed
     /* 0x38 */ s32 framesLeft; // frames left in the ease
     /* 0x3C */ s32 halfLength; // half the ease length, the divisor for each step
-} BattleScaleTask; // Size: 0x40
+} BattleShakeTask; // Size: 0x40
 
 // The screen fade drawn over the battle: a timer entry (0x00) that steps the
 // colour and a draw entry (0x1C) that emits the quad, then the two ends of the
@@ -105,15 +105,14 @@ typedef struct {
 } BattleImageTask; // Size: 0x50
 
 extern BattleScreenFadeTask *g_BattleScreenFadeTask;
-extern BattleScaleTask *g_BattleShakeTask;
+extern BattleShakeTask *g_BattleShakeTask;
 extern u8 g_BattleScreenFadeOwnBuffer;
 extern BattleImageTask *g_BattleImageTask; // the image task, while one is running
 // the two statically allocated fades: one the overlay owns, one shared
 extern BattleScreenFadeTask g_BattleOwnedScreenFadeTask;
 extern BattleScreenFadeTask g_BattleStaticScreenFadeTask;
 extern BattleScreenFadeTask *g_BattleOwnedScreenFade; // the owned one, once it is set up
-// the scale the frame being drawn is drawn at, mirrored to the other field of
-// the interlaced pair on every other frame
+// the camera shake offset, its sign flipped every two frames
 extern s16 g_BattleCameraShakeOffsetX;
 extern s16 g_BattleCameraShakeOffsetY;
 extern s16 g_BattleCameraShakeOffsetZ;
@@ -125,8 +124,8 @@ extern u8 *g_GfxCurWorkBuffer;
 extern u8 *g_GfxCurWorkBufferEnd;
 extern u_long *g_GfxCurOT;
 
-extern BattleScaleTask *BattleGetShakeTask();
-extern void BattleStepShakeTask(BattleScaleTask *pTask);
+extern BattleShakeTask *BattleGetShakeTask();
+extern void BattleStepShakeTask(BattleShakeTask *pTask);
 extern void BattleStartScreenFade(s32 frames, s32 abr, u8 r, u8 g, u8 b);
 extern void BattleSetColorTint(s32, s32, s32, s32, s32, s32);
 extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
@@ -1228,12 +1227,12 @@ void BattleNoOp2(void) {
 void BattleNoOp3(void) {
 }
 
-// One step of the scale ease: while the countdown runs, move the scale from
+// One step of the shake ease: while the countdown runs, move the offset from
 // where it started toward the target by an equal slice a frame, taking the slice
-// out of the countdown left; once it is spent settle on the target. The scale is
-// then published, negated on every other frame for the interlaced draw, and the
-// task releases itself once it has settled at a zero scale with nothing left.
-void BattleStepShakeTask(BattleScaleTask *pTask) {
+// out of the countdown left; once it is spent settle on the target. The offset is
+// then published, its sign flipped every two frames, and the
+// task releases itself once it has settled at a zero offset with nothing left.
+void BattleStepShakeTask(BattleShakeTask *pTask) {
     s32 step[3];
 
     if (pTask->framesLeft == 0) {
@@ -1283,14 +1282,14 @@ void BattleFreeShakeTask(void *pEntry) {
     g_BattleShakeTask = NULL;
 }
 
-// Returns the one scale task, allocating it on first use and restarting the
+// Returns the one shake task, allocating it on first use and restarting the
 // ease from wherever the scale currently sits on every later call.
-BattleScaleTask *BattleGetShakeTask(void) {
-    BattleScaleTask *pTask;
+BattleShakeTask *BattleGetShakeTask(void) {
+    BattleShakeTask *pTask;
 
     if (g_BattleShakeTask == NULL) {
-        pTask = (BattleScaleTask *)TimerWorkListAllocateTask(NULL,
-                    sizeof(BattleScaleTask) - sizeof(WorkListEntry));
+        pTask = (BattleShakeTask *)TimerWorkListAllocateTask(NULL,
+                    sizeof(BattleShakeTask) - sizeof(WorkListEntry));
         TimerWorkListSetTaskCallback(pTask, BattleStepShakeTask);
         WorkListTaskSetOnFreeCallback(pTask, BattleFreeShakeTask);
         pTask->start.vx = 0;
@@ -1306,8 +1305,8 @@ BattleScaleTask *BattleGetShakeTask(void) {
     return pTask;
 }
 
-void BattleCreateTimedShakeTask(BattleScaleVector *pTarget, s32 frames) {
-    BattleScaleTask *pTask = BattleGetShakeTask();
+void BattleCreateTimedShakeTask(BattleShakeVector *pTarget, s32 frames) {
+    BattleShakeTask *pTask = BattleGetShakeTask();
 
     pTask->target.vx = pTarget->vx;
     pTask->target.vy = pTarget->vy;

@@ -8,7 +8,7 @@
 #define BATTLE_SOUND_MENU_DENIED 0x4F
 
 // The battle actor slots: the slot[] and charRedrawFlags[] arrays of
-// BattleActorSlots and every loop that walks the per-slot g_BattleCurve* tables or
+// BattleActorSlots and every loop that walks the per-slot amount, state and total tables or
 // g_BattleSlotEntries. Same value as include/battle/actor.h's
 // BATTLE_ACTOR_SLOT_COUNT; duplicated here because this unit does not include that
 // header.

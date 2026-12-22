@@ -1452,7 +1452,7 @@ void BattleComputeEtherHealAmount(void) {
 void BattleComputeReviveAmount(void) {
     s32 slot;
     BattleTableEntry *pTarget;
-    s32 *pCurveTarget;
+    s32 *pAmount;
     s32 maxHp;
 
     if (g_BattleWorkBlock[g_BattleCurSlotIndex].characterId == 2) {
@@ -1472,8 +1472,8 @@ void BattleComputeReviveAmount(void) {
     slot = g_BattleCurSlotIndex;
     // A pointer, not g_BattleSlotAmounts[slot]: the indexed form schedules `1 << slot` into the
     // load's delay slot, which drops retail's nop (4 bytes short).
-    pCurveTarget = g_BattleSlotAmounts + slot;
-    *pCurveTarget = maxHp / 10;
+    pAmount = g_BattleSlotAmounts + slot;
+    *pAmount = maxHp / 10;
     g_BattleCommandCellFlags |= 1 << slot;
 }
 void BattleClearStatusWordsOnAction6E(void) {

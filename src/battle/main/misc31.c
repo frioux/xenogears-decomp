@@ -101,19 +101,18 @@ extern IVEC3 *g_BattleCameraSweepCenter;
 extern s32 g_BattleCameraSweepRadius;
 extern s16 g_BattleCameraSweepAngle;
 
-// The battle animation frame: the two group reference vectors the slot vectors are
-// cued towards (g_BattleCameraWantedEye is that pair), the rotation built from their
-// difference and the distance between them.
+// The battle camera: the eye and look-at point g_BattleCameraEye and g_BattleCameraLookAt are
+// eased towards, the rotation built from their difference and the distance between them.
 typedef struct {
     /* 0x00 */ s32 unk0;
-    /* 0x04 */ SVECTOR eye;
-    /* 0x0C */ SVECTOR target;
+    /* 0x04 */ SVECTOR wantedEye;
+    /* 0x0C */ SVECTOR wantedLookAt;
     /* 0x14 */ SVEC rotation;
     /* 0x1A */ u16 unk1A;
     /* 0x1C */ s32 distance;
-} BattleAnimFrame; // Size: 0x20
+} BattleCamera; // Size: 0x20
 
-extern BattleAnimFrame g_BattleCamera;
+extern BattleCamera g_BattleCamera;
 
 
 // The three actor-slot spawn positions the slot allocator hands out, one pair each.
@@ -345,8 +344,8 @@ void BattleBuildMatrixFromThreeVectors(MATRIX *pMatrix, SVECTOR *pEye, SVECTOR *
     pMatrix->t[2] = -vTmp.vz;
     PopMatrix();
 }
-// Rebuilds the battle view matrix from the three slot vectors, nudges its translation by the
-// draw scale, then hands it to the slot draw with the state block's ordering table and buffer.
+// Rebuilds the battle view matrix from the camera eye, look-at and up vectors, adds the shake
+// offset to its translation, then draws the scene with the state block's ordering table and buffer.
 void BattleUpdateViewMatrix(void) {
     s32 *pViewTrans;
 
@@ -364,8 +363,8 @@ void BattleUpdateViewMatrix(void) {
     }
 }
 
-// The animation-task tick's state half: the switch fills the two group positions for
-// the current state, the depth-cued block nudges the slot vectors along the gap, and the
+// The camera update's mode half: the switch fills the wanted eye and look-at for
+// the current mode, the depth-cued block eases the camera along the gap, and the
 // tail derives the frame's rotation and distance from that gap. Three things here are
 // load-bearing rather than stylistic: `case 0: break;` because that case count is what
 // makes cc1 emit retail's beq/slti chain instead of a pivot-2 tree, the IVEC3 word reads
@@ -412,8 +411,8 @@ void BattleUpdateCamera(void) {
             // the angle sweeps the second vector off the first along the y/z plane
             eye.vz = target.vz - rsin(g_BattleCameraSweepAngle) * g_BattleCameraSweepRadius / 4096;
             eye.vy = target.vy - rcos(g_BattleCameraSweepAngle) * g_BattleCameraSweepRadius / 4096;
-            g_BattleCamera.eye = eye;
-            g_BattleCamera.target = target;
+            g_BattleCamera.wantedEye = eye;
+            g_BattleCamera.wantedLookAt = target;
         }
         break;
     }
@@ -423,9 +422,9 @@ void BattleUpdateCamera(void) {
 
         // the depth cue value scales the gap, so a small gap does not move the slot
         gte_lddp(g_BattleCameraEaseFactor);
-        gap[0] = g_BattleCamera.eye.vx - g_BattleCameraEye.vx;
-        gap[1] = g_BattleCamera.eye.vy - g_BattleCameraEye.vy;
-        gap[2] = g_BattleCamera.eye.vz - g_BattleCameraEye.vz;
+        gap[0] = g_BattleCamera.wantedEye.vx - g_BattleCameraEye.vx;
+        gap[1] = g_BattleCamera.wantedEye.vy - g_BattleCameraEye.vy;
+        gap[2] = g_BattleCamera.wantedEye.vz - g_BattleCameraEye.vz;
         gte_ldlvl(gap);
         gte_gpf12();
         gte_stlvl(gap);
@@ -438,14 +437,14 @@ void BattleUpdateCamera(void) {
             // the subobject address rather than on the frame's base register
             SVECTOR *pEye;
 
-            pEye = &g_BattleCamera.eye;
+            pEye = &g_BattleCamera.wantedEye;
             g_BattleCameraEye.vx = pEye->vx;
             g_BattleCameraEye.vy = pEye->vy;
             g_BattleCameraEye.vz = pEye->vz;
         }
-        gap[0] = g_BattleCamera.target.vx - g_BattleCameraLookAt.vx;
-        gap[1] = g_BattleCamera.target.vy - g_BattleCameraLookAt.vy;
-        gap[2] = g_BattleCamera.target.vz - g_BattleCameraLookAt.vz;
+        gap[0] = g_BattleCamera.wantedLookAt.vx - g_BattleCameraLookAt.vx;
+        gap[1] = g_BattleCamera.wantedLookAt.vy - g_BattleCameraLookAt.vy;
+        gap[2] = g_BattleCamera.wantedLookAt.vz - g_BattleCameraLookAt.vz;
         gte_ldlvl(gap);
         gte_gpf12();
         gte_stlvl(gap);
@@ -456,7 +455,7 @@ void BattleUpdateCamera(void) {
         } else {
             SVECTOR *pTarget;
 
-            pTarget = &g_BattleCamera.target;
+            pTarget = &g_BattleCamera.wantedLookAt;
             g_BattleCameraLookAt.vx = pTarget->vx;
             g_BattleCameraLookAt.vy = pTarget->vy;
             g_BattleCameraLookAt.vz = pTarget->vz;
@@ -471,7 +470,7 @@ void BattleUpdateCamera(void) {
         VECTOR spareC;
         VECTOR square;
 
-        // the frame's rotation and distance are built from the slot vectors' gap
+        // the camera's rotation and distance are built from the eye to look-at gap
         delta.vx = g_BattleCameraLookAt.vx - g_BattleCameraEye.vx;
         delta.vy = g_BattleCameraLookAt.vy - g_BattleCameraEye.vy;
         delta.vz = g_BattleCameraLookAt.vz - g_BattleCameraEye.vz;
@@ -813,8 +812,8 @@ void BattleFrameCameraOnSlots(u32 actorMask) {
         eye.vx -= ((VECTOR *)&vertex)->vx;
         eye.vy += ((VECTOR *)&vertex)->vy;
         eye.vz -= ((VECTOR *)&vertex)->vz;
-        BattleCopyVector(&g_BattleCamera.eye, &eye);
-        BattleCopyVector(&g_BattleCamera.target, &target);
+        BattleCopyVector(&g_BattleCamera.wantedEye, &eye);
+        BattleCopyVector(&g_BattleCamera.wantedLookAt, &target);
     } else {
         scale = distance * 0x4000 / BATTLE_ANIM_RADIUS_MAX;
         scale *= 2;
@@ -835,8 +834,8 @@ void BattleFrameCameraOnSlots(u32 actorMask) {
         eye.vx -= nearScreen.vx;
         eye.vy += nearScreen.vy;
         eye.vz -= nearScreen.vz;
-        BattleCopyVector(&g_BattleCamera.eye, &eye);
-        BattleCopyVector(&g_BattleCamera.target, &target);
+        BattleCopyVector(&g_BattleCamera.wantedEye, &eye);
+        BattleCopyVector(&g_BattleCamera.wantedLookAt, &target);
     }
 }
 

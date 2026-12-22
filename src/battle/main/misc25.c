@@ -10,7 +10,7 @@
 #define BATTLE_NODE_OFFSET_ADD_CURRENT 0x20
 #define BATTLE_NODE_OFFSET_ADD_TARGET 0x40
 #define BATTLE_NODE_RECURSIVE 0x80
-// g_BattleBlockSlots holds the blocks BattleAllocBlock hands out, one per battle slot.
+// g_BattleBlockSlots holds the blocks BattleAllocBlock hands out, one per camera value.
 #define BATTLE_BLOCK_SLOT_COUNT 9
 
 extern u8 g_BattleCameraTweenTag;
@@ -558,7 +558,7 @@ void BattleSetBlockSlotCommand(u8 *pPool, s32 index, s32 opcode, s32 tag, s16 x,
 }
 // Runs every queued movement command for `frames` frames. A block interpolates its sprite
 // position from its start to its target and publishes the result: slots 0..6 into their
-// own word, 7 and 8 into the two slot vectors. A block whose tag is g_BattleCameraTweenTag reports
+// own word, 7 and 8 into the camera eye and look-at vectors. A block whose tag is g_BattleCameraTweenTag reports
 // to g_BattleCameraTweenStatus - bit 1 while it still runs, bit 2 once it has finished and been freed.
 void BattleStepCameraTweens(s32 pPool, s32 frames, s32 unused, s32 quadIndex) {
     u16 eye[3];
