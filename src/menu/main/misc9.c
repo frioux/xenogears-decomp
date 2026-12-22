@@ -152,27 +152,16 @@ void MenuDrawStatTable(u8 arg0, u8 arg1, u8 arg2, u8 arg3);
 void MenuApplyEquippedItemBonuses(MenuDressingRoom* pDressingRoom, u8 characterId);
 void MenuComputeCharacterStats(MenuDressingRoom* pDressingRoom, u8 characterId);
 
-// 99.14%, 1068 bytes (retail's size). Not matched with plausible source. Matches with two priority probes: 'refresh |= 1' in two nested do-while(0) and 'active = 0' (case 5) in one, so refresh and active each need more references or a deeper loop; the itemIDs clear then also needs '*(u8*)(idx + (s32)(pQuantities + idOffset)) = 0' for retail's addu order. Tried: no pItemId local, a macro block around case 4 or the apply loop, wider flag types, do-while outer loop.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DB920);
-#else
 u8 func_801DB920(s32 arg0, s32 arg1) {
     MenuShopItem* pItem;
     MenuPointerCursors* pCursors;
-    s32 idx;
     s32 i;
     u16 result;
     u32 paged;
-    u16 mask;
-    u8* pQuantity;
-    u8* pQuantities;
     u8 refresh;
     u8 flags;
     s32 slot;
     u8 active;
-    u8 quantity;
-    s32 idOffset;
-    u8* pItemId;
 
     slot = g_Menu->characterSlot;
     g_MenuCharactersAllocated = 0;
@@ -193,9 +182,6 @@ u8 func_801DB920(s32 arg0, s32 arg1) {
     }
     MenuCreateWindow(2, 0x10, 0xE, 0x90, 0xB0, 0, 0, 4, 0);
     while (active) {
-        pQuantities = g_GameState.itemQuantities;
-        idx = arg0 * 2 + arg1;
-        pQuantity = &pQuantities[idx];
         MenuRenderFrame();
         if (refresh) {
             refresh = 0;
@@ -208,7 +194,6 @@ u8 func_801DB920(s32 arg0, s32 arg1) {
         pCursors->shouldRender[2] = 0;
         pCursors->shouldRender[1] = 0;
         pCursors->shouldRender[0] = 0;
-        idOffset = MAX_INVENTORY_ITEMS;
         result = 0;
         if (paged) {
             i = 0;
@@ -227,37 +212,33 @@ u8 func_801DB920(s32 arg0, s32 arg1) {
             g_Menu->pCursors->shouldRender[slot] = 1;
         }
         g_Menu->pManager->shouldRenderCursors = 1;
-        if (*pQuantity == 0) {
+        if (g_GameState.itemQuantities[arg0 * 2 + arg1] == 0) {
             active = 0;
         }
-        if (active == 0) {
+        if (!active) {
             break;
         }
         switch (g_Menu->input) {
         case 4:
             refresh = 0;
-            i = 0;
-            pItemId = &g_GameState.itemIDs[idx];
-            for (; i < 3; i++) {
-                mask = MenuAndBitMaskLsbFirst(result, i);
-                if (mask != 0) {
+            for (i = 0; i < 3; i++) {
+                if (MenuAndBitMaskLsbFirst(result, i) != 0) {
                     if (func_801E31C0(g_Menu->pDressingRoom, g_Menu->pManager->currentCharacterIDs[i],
-                                      *pItemId) == 0) {
+                                      g_GameState.itemIDs[arg0 * 2 + arg1]) == 0) {
                         refresh |= 1;
                     }
                 }
             }
             if (refresh) {
                 MenuPlaySoundEffect(0x37);
-                quantity = *pQuantity - 1;
-                *pQuantity = quantity;
-                if (quantity == 0) {
-                    (pQuantities + idOffset)[idx] = 0;
+                if (--g_GameState.itemQuantities[arg0 * 2 + arg1] == 0) {
+                    g_GameState.itemIDs[arg0 * 2 + arg1] = 0;
                 }
+                refresh = 1;
             } else {
                 MenuPlaySoundEffect(4);
+                refresh = 1;
             }
-            refresh = 1;
             break;
         case 5:
             active = 0;
@@ -285,7 +266,6 @@ u8 func_801DB920(s32 arg0, s32 arg1) {
     MenuFreeWindow(2);
     return result;
 }
-#endif
 
 
 
