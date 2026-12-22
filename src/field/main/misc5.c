@@ -609,8 +609,6 @@ void FieldRunMapTransition(void) {
 }
 
 extern SVECTOR g_FieldZoomFadeRotation;
-extern u_short D_800B00BA;
-extern u_short D_800B00BC;
 extern int g_FieldZoomFadeScale;
 
 void FieldZoomFadeEffectUpdate(void) {
@@ -658,8 +656,8 @@ void FieldZoomFadeEffectInitialize(int nSemiTrans, int nABR) {
 
     g_FieldZoomFadeScale = FIELD_ZOOM_FADE_SCALE_UNITY;
     g_FieldZoomFadeRotation.vx = 0;
-    D_800B00BA = 0;
-    D_800B00BC = 0;
+    g_FieldZoomFadeRotation.vy = 0;
+    g_FieldZoomFadeRotation.vz = 0;
 
     for (i = 0; i < FIELD_ZOOM_FADE_TILE_COUNT; i++) {
         pPoly = &g_FieldZoomFadeEffect.polygons[i * 2];
@@ -809,7 +807,7 @@ typedef struct {
     /* 0x7850 */ u_short cornerColor3[280];
 } FieldScreenTileSet; // Size: 0x7A80
 
-extern u_char D_800B1E24[];
+extern DR_MODE g_FieldDrawModes[2][0x10];
 
 void FieldAddScreenTilePrims(void) {
     POLY_GT4* pPoly;
@@ -828,7 +826,7 @@ void FieldAddScreenTilePrims(void) {
         }
     }
     addPrim(&g_FieldCurRenderContext->ot3[0],
-        &D_800B1E24[g_FieldCurRenderContextIndex * 0xC0]);
+        &g_FieldDrawModes[g_FieldCurRenderContextIndex][4]);
 }
 
 
@@ -1503,6 +1501,7 @@ void FieldFreeSpritePrimitives(void) {
 
 extern u_short g_FieldSpriteSheetQuads[];
 extern u_short g_FieldSpriteSheetRects[];
+// The y, w and h columns of g_FieldSpriteSheetRects; retail addresses each on its own
 extern u_short D_800AEB6A[];
 extern u_short D_800AEB6C[];
 extern u_short D_800AEB6E[];

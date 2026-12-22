@@ -1694,7 +1694,7 @@ void FieldScriptAddPartyMemberShort(void) {
 
 extern void* g_FieldSavedFramebuffers[];
 extern void* g_FieldSavedFramebuffer1;
-extern s32 D_8005A448[];
+extern s32 g_FieldPartyActorSlots[];
 extern int g_GamePartyMemberSkins[MAX_PARTY_MEMBERS];
 extern void FieldCreateActorSprite(s32, s32, void*, s32, s32, s32, s32);
 
@@ -1712,14 +1712,14 @@ void FieldPartyShiftSlotDown(int partyIndex) {
     PartyDataChunk* pDst;
     u8 unused[8]; // original has unused stack slots; reproduces the frame
 
-    characterId = D_8005A448[partyIndex];
+    characterId = g_FieldPartyActorSlots[partyIndex + 1];
     if (characterId == ACTOR_ID_INVALID) {
         g_GamePartyMemberSkins[partyIndex] = g_GamePartyMemberSkins[partyIndex + 1];
         g_GamePartyMembers[partyIndex] = g_GamePartyMembers[partyIndex + 1];
-        D_8005A448[partyIndex - 1] = D_8005A448[partyIndex];
+        g_FieldPartyActorSlots[partyIndex] = g_FieldPartyActorSlots[partyIndex + 1];
         g_GamePartyMembers[partyIndex + 1] = characterId;
         g_GamePartyMemberSkins[partyIndex + 1] = characterId;
-        D_8005A448[partyIndex] = characterId;
+        g_FieldPartyActorSlots[partyIndex + 1] = characterId;
         return;
     }
 
@@ -1751,7 +1751,7 @@ void FieldPartyShiftSlotDown(int partyIndex) {
 
     g_GamePartyMembers[partyIndex + 1] = ACTOR_ID_INVALID;
     g_GamePartyMemberSkins[partyIndex + 1] = ACTOR_ID_INVALID;
-    D_8005A448[partyIndex] = ACTOR_ID_INVALID;
+    g_FieldPartyActorSlots[partyIndex + 1] = ACTOR_ID_INVALID;
 }
 
 extern FieldActor* g_FieldScriptVMCurFieldActor;

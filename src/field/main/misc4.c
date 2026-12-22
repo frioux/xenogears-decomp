@@ -956,6 +956,8 @@ extern SVec4 g_FieldCompassQuadTextureVs[]; // V0 -> V3s
 
 // Texture / Clut stuff
 extern short g_FieldCompassQuadTexParams[];
+// Columns 1-5 of the six-short g_FieldCompassQuadTexParams rows {tp, abr, x, y, clutX, clutY};
+// retail addresses each column on its own.
 extern short D_800ADE02[];
 extern short D_800ADE04[];
 extern short D_800ADE06[];

@@ -2194,7 +2194,7 @@ extern s32 g_GameWdsBankLoadState;
 extern s32 g_GameLoadedWdsStreamId;
 extern s32 g_GameWdsStreamInProgress;
 extern s32 g_FieldWdsBankLoadQueued;
-extern u8 D_800ADFCD[];
+extern u8 g_FieldWdsBankEntries[];
 extern void ArchiveCdDataSync(int mode);
 extern void SoundFreeLoadedWdsAndAudioManager(void);
 void ArchiveReleaseStreamBlock(void* pData);
@@ -2238,10 +2238,10 @@ void FieldStartWdsBankLoad(int bankIndex) {
         return;
     }
     ArchiveSetIndex(ARCHIVE_DIR_FIELD_WDS, 0);
-    if (D_800ADFCD[bankIndex * 2] == 1) {
+    if (g_FieldWdsBankEntries[bankIndex * 2 + 1] == 1) {
         FieldReleaseWdsEntry();
     }
-    streamId = D_800ADFCD[bankIndex * 2 - 1];
+    streamId = g_FieldWdsBankEntries[bankIndex * 2];
     if (streamId != FIELD_STREAM_ID_NONE) {
         index = streamId * 2 + 0x13;
         if (g_GameLoadedWdsStreamId != streamId) {
@@ -2301,7 +2301,7 @@ int FieldUpdateWdsAndAudioLoad(s32 bankIndex) {
         g_GameHasLoadedWDS = state;
         g_GameLoadedWdsStreamId = g_FieldWdsBankEntries[bankIndex * 2];
     }
-    if (D_800ADFCD[bankIndex * 2] == 0) {
+    if (g_FieldWdsBankEntries[bankIndex * 2 + 1] == 0) {
         if (g_GameWdsFileLoadState == 0) {
             FieldBeginWdsFileLoad();
             return -1;

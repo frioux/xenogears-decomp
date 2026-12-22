@@ -840,13 +840,12 @@ extern u16 g_FieldCompassClut[]; // CLUT copied once per direction into g_FieldC
 extern u16 g_FieldCompassDirectionCluts[]; // One CLUT per direction, black for a blocked one
 extern RECT g_FieldCompassClutRect[]; // LoadImage rect of those CLUTs
 extern Quad g_FieldCompassQuads[]; // The compass plate (0x0-0xF), its four markers, the needle (0x14), then the shadows
-extern u8 D_800B1E00[];
+extern DR_MODE g_FieldDrawModes[2][0x10];
 
 #define FIELD_COMPASS_CLUT_COUNT 8
 #define FIELD_COMPASS_CLUT_SIZE 16
 #define FIELD_COMPASS_CLUT_ENTRIES 0x80
 #define FIELD_COMPASS_PROJECTION_DISTANCE 0x80
-#define FIELD_OVERLAY_PRIM_SIZE 0xC0
 
 // Builds the direction CLUTs, then draws the compass plate, its markers and needle and the
 // shadows under them.
@@ -960,7 +959,7 @@ void FieldRenderCompass(void) {
         }
     }
 
-    addPrim(g_FieldCurRenderContext->ot3, D_800B1E00 + g_FieldCurRenderContextIndex * FIELD_OVERLAY_PRIM_SIZE);
+    addPrim(g_FieldCurRenderContext->ot3, &g_FieldDrawModes[g_FieldCurRenderContextIndex][1]);
 
     SetGeomOffset(0xA0, 0x70);
     SetGeomScreen(g_Scene.sceneScrZ);

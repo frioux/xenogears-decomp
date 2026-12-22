@@ -15,8 +15,7 @@
 #define FIELD_DIALOG_CURSOR_NONE 0xFF
 
 extern s32 g_FieldPartyActorSlots[MAX_PARTY_MEMBERS];
-extern s32 D_8005A448[];
-extern s32 D_8005A44C;
+extern s32 g_FieldPartyActorSlots[];
 extern s32 g_FieldCurActorIndex;
 
 void FieldScriptVMHandlerWaitForTextBoxClose(void) {
@@ -571,9 +570,9 @@ u32 FieldScriptVMGetActorIndex(int bytecodeOffset) {
     if (actorID == ACTOR_ID_INVALID) {
         actorID = g_FieldPartyActorSlots[0];  
     } else if (actorID == 0xFE) {
-        actorID = D_8005A448[0];
+        actorID = g_FieldPartyActorSlots[1];
     } else if (actorID == 0xFD) {
-        actorID = D_8005A44C;
+        actorID = g_FieldPartyActorSlots[2];
     } else if (actorID == 0xFB) {
         actorID = g_FieldCurActorIndex;
     }
