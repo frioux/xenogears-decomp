@@ -663,7 +663,143 @@ void BattleEffectAddSlot(SVector *pVec, s32 action) {
     pSlot->packets[1] = *pMotion;
 }
 
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc5", func_8007C280);
+// Draws the line quad (type 1) slots: a strip from the previous slot's far corners to this
+// slot, or a stand-alone cross-section when there is no partner. `value` is the on-screen
+// length, then the grey level, then the masked packet address: one variable, because
+// separate ones change the register set. The rotation and translation loads are two
+// macros inside the loop so that pMatrix stays in a register across SquareRoot0.
+void func_8007C280(MATRIX *pMatrix, MATRIX *pRotMatrix, u32 *pOt) {
+    u8 *pScratch = (u8 *)0x1F800000;
+    BattleSlot *pSlot;
+    BattleSlot *pPartner;
+    SlotMotion *pPacket;
+    s16 *pCorner;
+    u32 *pLink;
+    u32 link;
+    s32 value;
+    s32 i;
+    s32 dx;
+    s32 dy;
+    s32 offsetX;
+    s32 offsetY;
+    s32 a;
+    s32 b;
+    SVECTOR *pV0;
+
+    *(s16 *)0x1F800018 = 0;
+    *(s16 *)0x1F80001C = 0;
+    gte_SetRotMatrix_gpr(pMatrix);
+
+    pSlot = g_BattleEffectSlots;
+    for (i = 0, pV0 = (SVECTOR *)0x1F800010; i < 0x3C; i++, pSlot++) {
+        if (pSlot->active == 0 || pSlot->type != 1) {
+            continue;
+        }
+        ((SVECTOR *)(pScratch + 0x10))->vx = pSlot->x - *(s32 *)(pScratch + 0x00);
+        ((SVECTOR *)(pScratch + 0x10))->vy = pSlot->y - *(s32 *)(pScratch + 0x04);
+        ((SVECTOR *)(pScratch + 0x10))->vz = pSlot->z - *(s32 *)(pScratch + 0x08);
+        pPacket = &pSlot->packets[g_BattleDrawBufferIndex];
+        *(SVECTOR *)(pScratch + 0x20) = *(SVECTOR *)(pScratch + 0x10);
+        gte_ldv0(pV0);
+        gte_rtps();
+        gte_stsxy(&pPacket->x0);
+
+        pSlot->unk68 = pPacket->x0;
+        pSlot->unk6A = pPacket->y0;
+        pPartner = (BattleSlot *)pSlot->unk6C;
+        if (pPartner != 0) {
+            dx = (s16)pSlot->unk68 - (s16)pPartner->unk68;
+            dy = (s16)pSlot->unk6A - (s16)pPartner->unk6A;
+            pCorner = (s16 *)&pPartner->unk60;
+            value = SquareRoot0(dx * dx + dy * dy);
+            offsetX = dx * pSlot->halfWidth / value;
+            offsetY = dy * pSlot->halfWidth / value;
+
+            ((SVECTOR *)(pScratch + 0x10))->vz = 0;
+            ((SVECTOR *)(pScratch + 0x10))->vy = -offsetX;
+            ((SVECTOR *)(pScratch + 0x10))->vx = offsetY;
+            gte_SetRotMatrixRows_gpr(pRotMatrix);
+            gte_ldv0(pV0);
+            gte_mvmva(1, 0, 0, 3, 0);
+            gte_stlvnl(pScratch + 0x50);
+
+            ((SVECTOR *)(pScratch + 0x10))->vy = offsetX;
+            ((SVECTOR *)(pScratch + 0x10))->vx = -offsetY;
+            gte_ldv0(pV0);
+            gte_mvmva(1, 0, 0, 3, 0);
+            gte_stlvnl(pScratch + 0x60);
+
+            ((SVECTOR *)(pScratch + 0x10))->vx = pSlot->x - *(s32 *)(pScratch + 0x00);
+            ((SVECTOR *)(pScratch + 0x10))->vy = pSlot->y - *(s32 *)(pScratch + 0x04);
+            ((SVECTOR *)(pScratch + 0x10))->vz = pSlot->z - *(s32 *)(pScratch + 0x08);
+            *(SVECTOR *)(pScratch + 0x20) = *(SVECTOR *)(pScratch + 0x10);
+        } else {
+            gte_SetRotMatrixRows_gpr(pRotMatrix);
+            ((SVECTOR *)(pScratch + 0x18))->vy = -pSlot->halfWidth;
+            gte_ldv0((SVECTOR *)(pScratch + 0x18));
+            gte_mvmva(1, 0, 0, 3, 0);
+            gte_stlvnl(pScratch + 0x50);
+
+            ((SVECTOR *)(pScratch + 0x18))->vy = pSlot->halfWidth;
+            gte_ldv0((SVECTOR *)(pScratch + 0x18));
+            gte_mvmva(1, 0, 0, 3, 0);
+            gte_stlvnl(pScratch + 0x60);
+        }
+
+        *(u16 *)(pScratch + 0x10) += *(s32 *)(pScratch + 0x50);
+        *(u16 *)(pScratch + 0x12) += *(s32 *)(pScratch + 0x54);
+        *(u16 *)(pScratch + 0x14) += *(s32 *)(pScratch + 0x58);
+        *(u16 *)(pScratch + 0x20) += *(s32 *)(pScratch + 0x60);
+        *(u16 *)(pScratch + 0x22) += *(s32 *)(pScratch + 0x64);
+        *(u16 *)(pScratch + 0x24) += *(s32 *)(pScratch + 0x68);
+
+        gte_SetRotMatrixRows_gpr(pMatrix);
+        gte_SetTransMatrix_gpr(pMatrix);
+        gte_ldv01(pV0, (SVECTOR *)(pScratch + 0x20));
+        gte_rtpt();
+        gte_stsxy01(&pPacket->x0, &pPacket->x1);
+        gte_stsz2(pScratch + 0xB0);
+
+        ((s16 *)&pSlot->unk60)[0] = pPacket->x0;
+        ((s16 *)&pSlot->unk60)[1] = pPacket->y0;
+        pSlot->unk64 = pPacket->x1;
+        pSlot->vy = pPacket->y1;
+        if (pSlot->unk6C == 0) {
+            continue;
+        }
+
+        // Which side of the line through both ends this end's first corner is on decides
+        // the winding of the partner's two corners.
+        a = ((pCorner[5] - (s16)pSlot->unk6A) * ((s16 *)&pSlot->unk60)[0]) +
+            (((s16)pSlot->unk68 - pCorner[4]) * ((s16 *)&pSlot->unk60)[1]) +
+            pCorner[4] * (s16)pSlot->unk6A - (s16)pSlot->unk68 * pCorner[5];
+        b = ((pCorner[5] - (s16)pSlot->unk6A) * pCorner[0]) +
+            (((s16)pSlot->unk68 - pCorner[4]) * pCorner[1]) +
+            pCorner[4] * (s16)pSlot->unk6A - (s16)pSlot->unk68 * pCorner[5];
+        if (a * b > 0) {
+            pPacket->x2 = pCorner[0];
+            pPacket->y2 = pCorner[1];
+            pPacket->x3 = pCorner[2];
+            pPacket->y3 = pCorner[3];
+        } else {
+            pPacket->x3 = pCorner[0];
+            pPacket->y3 = pCorner[1];
+            pPacket->x2 = pCorner[2];
+            pPacket->y2 = pCorner[3];
+        }
+
+        value = 0x40 - pSlot->frame * 8;
+        pPacket->r = value;
+        pPacket->g = value;
+        pPacket->b = value;
+
+        pLink = (u32 *)((*(s32 *)(pScratch + 0xB0) >> 4) * 4 + (s32)pOt);
+        link = *pLink;
+        value = (u32)pPacket & 0xFFFFFF;
+        *pLink = value;
+        *(u32 *)value = link | 0x09000000;
+    }
+}
 
 // The type-1 (line quad) slot's creation: retail materialises the 1 for `active` through a
 // local of its own (a plain `pSlot->active = 1;` re-ranks the whole tail's caller-saved
