@@ -578,55 +578,12 @@ void BattleActorResetUnk15D8(UnkStruct1* p) {
     p->unkC = 0x30;
 }
 
-// ROUND 487: un-parked and re-measured 84.48% / 764 bytes / 191 insns (retail 780 / 195); 0x80078F00..0x800790C8 is still instruction-identical. THREE REAL SOURCE BUGS FOUND AND MEASURED - the retail body has 4 instructions this park does not, and three of them are statements the park is missing:
-//    1. retail stores zero to 0x4C (p->modelIndex) and 0xC3 (u8 actionPhaseTimer) in this block; the park has neither statement. Add p->modelIndex = 0; and p->actionPhaseTimer = 0;
-//    2. retail materialises the flags update as TWO ors (lui a0,0x2 / or for 0x20000 and lui v1,0x200 / or for 0x2000000) with ONE load and ONE store. (x|C1)|C2 folds for every single-expression spelling, so split it into two statements: p->flags = (p->flags & ~0x1000) | 0x2000000;  then  p->flags |= 0x20000;  ADJACENT - cse then merges the two RMWs into retail's single lw/sw pair.
-//    3. retail loads pScript->speedScale (0xC) ONCE and stores it to both 0x15F4 and 0x15F2; the park's two pScript->speedScale statements give two lbu because the intervening stores may alias. Store the field and copy it back: p->baseSpeedScale = pScript->speedScale; p->speedScale = p->baseSpeedScale;  (or a s16 local) - measured, one lhu + two sh, retail's shape.
-//    Also: the two p->stateFlags &= statements must be ADJACENT in the source (stateFlags &= ~0xC; then &= ~3;). Separated by the flags/facing statements gcc emits two lw/and/sw groups; adjacent, cse merges them into retail's single lw + two ands + single sw.
-//    With all four spellings in place the body measures 83.69% / 768 bytes / 192 insns: the instruction MULTISET then matches retail's exactly except that retail pays a load-delay nop after lbu 0xF(s1) (its sh to 0x15F0 stays adjacent) where ours sinks that store past the 0x1654 zero-stores, i.e. the residual is sched2's placement of one store, not a missing statement. The percentage DROPS because objdiff scores per position; take the statement fixes anyway, they are what retail actually is.
-// ROUND 500: SHIPPABLE-BASE BODY, retail's EXACT 780 bytes / 195 insns (was 191). Instruction multiset now matches retail except TWO load-delay nops and one pair of split RMWs; 100 differing lines are register names + statement positions only.
-//    NEW FACTS this round, measured:
-//    1. pScript->speedScale must be read through a LOCAL (s16 speed = pScript->speedScale; right after p->stepScale) - gcc cannot hoist the lhu past the stores to p, so the two-statement 'p->baseSpeedScale = pScript->speedScale; p->speedScale = p->baseSpeedScale;' form loads it LATE. The local brings retail's early lhu AND restores the load-delay nop after 'lbu 0xF(s1)' (193 -> 195 insns).
-//    2. The gauge stores' source order is value, prevValue(0x8), percent(0x4), frameStart, frameCurrent - NOT struct order. Retail really does store 0x8 before 0x4 (asm 0x80079148 sw then 0x80079170 sb). Do not 'fix' it to struct order.
-//    3. Do NOT merge the two stateFlags statements into one expression ((p->stateFlags & ~0xC) & ~3 measured 191/764, worse).
-//    RESIDUAL, one construct: retail has ONE 'lw a1,0xD4' / 'and ~0xC' ... / 'and ~3' / ONE 'sw a1,0xD4' with the second and and the store placed AFTER the flags block, i.e. the stateFlags pseudo is live across the flags RMWs in $a1. Every spelling tried either merges into a compact group (adjacent statements: 1 lw + 2 and + 1 sw but stored early, 193/772) or emits two load/store pairs (separated statements: 195/780, this body, 80.76%). Getting retail needs the merge AND the late store, which only sched2 can do once the register pressure puts the value in a1. Related: retail's 0xFF7FFFFF mask is in $a2 and its speed in $a0; this body has the mask in $a1.
-//    Everything else measured this round: split flags into two statements (required, retail has two ors with lui 0x2/lui 0x200) - correct; modelIndex/actionPhaseTimer zeros present - correct.
-// ROUND 525: 81.43% / 780 / 195, the same size, from TWO source changes measured
-// together: a 'u32 stateFlags' local carrying 'stateFlags = p->stateFlags & ~0xC;'
-// ... 'stateFlags &= ~3;' ... 'p->stateFlags = stateFlags;', and
-// 'p->facingOffset = p->sideBaseAngle + 0x800;' moved BETWEEN the two flags
-// statements (flags = (flags & ~0x1000) | 0x2000000;  facingOffset;  flags |= 0x20000;).
-// That is the trade the round-500 note called unreachable: the local merges the two
-// stateFlags statements into retail's single lw + two ands + single sw (written late,
-// after the sh to 0xCE), and moving facingOffset splits the flags pair into two
-// lw/sw RMWs, which retail also has. RESIDUAL now: retail issues both of the first
-// flags RMW's ors
-// before its store and keeps the 0xFF7FFFFF mask in a2 from the top of the block;
-// ours stores after the 0x2000000 or and re-forms lui 0x2 for the second or - one
-// moved store, same instruction multiset. Measured and rejected this round:
-//   do{...}while(0) around the zero-init block through D_8009264E = 1 (91.14% but
-//   197 insns / 788 bytes - two insns over retail, cannot link);
-//   a u32 stateFlags local for the two RMWs (83.12 / 772 - store early, two short);
-//   flags statements separated with facingOffset AND the local (195/780, 81.43).
-//   permute.sh 4 min: base=2205 best=1720, and the best candidate was the do/while.
-// ROUND 618: re-measured the round-525 body unchanged at 81.43% / 780 bytes / 195 insns = retail's EXACT size. One more shape measured: moving 'p->facingOffset = p->sideBaseAngle + 0x800;' AFTER the two flags statements (so cse merges them into retail's single lw/2 or/single sw pair, which the .s at 0x902C-0x9050 really is - round 525's note claiming retail has two RMWs there is WRONG) measures 83.12% / 772 bytes / 193 insns: 2 insns SHORT of retail, so it can never link and round 500's 772 entry is confirmed from the other side. The 2 missing insns are the load-delay nops retail pays after 'lw v1,0xD0' in the five gauge-slot stores, which this unit's sched2 fills by sinking the 0x1654 zero-store block and the D_8009264E sb into them. So the size and the stream are the same knob: with the flags statements adjacent the body is 2 short, with facingOffset between them it is exactly 195 but pays a second lw/sw for the flags word. Do not re-measure either without a scheduling probe.
-// ROUND 638 re-park: 95.12% / 780 bytes / 195 insns = retail's EXACT size, INSTRUCTION MULTISET IDENTICAL to retail except the five gauge stores' relocation spelling (below). Closed two things this round, both measured:
-//   (1) the two missing instructions were the load-delay nops after two of the five 'lw flags' gauge reads: an EMPTY do { } while (0); BETWEEN 'D_8009264E = 1;' and the first gauge statement (lever a-barrier-after-the-first-store-group-restores-a-far-loads-delay-nop) stops sched2 sinking that 3-insn store into a later load slot. 83.12% / 772 / 193 -> 95.12% / 780 / 195 in one edit. Refines lever z-: ONE barrier at the store group is the knob, not per-statement wraps.
-//   (2) the flags statements must be ADJACENT with facingOffset AFTER them (p->flags = (p->flags & ~0x1000) | 0x2000000; then p->flags |= 0x20000; then facingOffset; then stateFlags &= ~3; then store; then flags &= 0xFF7FFFFF;) - round 525's facingOffset-between ordering is wrong and is what made the old parks 2 insns short.
-//   RESIDUAL, placement only: (a) retail merges the two flag ORs into ONE RMW (and/lui/or/lhu/or/sw) and reloads flags for the 0xFF7FFFFF mask, while this body stores after the first OR and does the second OR as its own RMW - same multiset, different split; (b) stateFlags: retail loads into a1 and keeps it live across the flags block (li v1,-4/and a1 late, ONE sw), this body merges both ands adjacent in a0 and stores early; the 0xFF7FFFFF mask consequently lives in a1 instead of retail's a2. Both are the same scheduler/allocator tie across one block.
-//   The five gauge stores use g_BattleSlotGauges[(p->flags >> 27) & 1].field (typed, preferred) where retail names D_80096FB8/FC0/FBC/FC4/FC8; the overlay links them as absolute addresses so the bytes are identical - this is the SECOND-EXCEPTION spelling, diff_func cannot fold it.
-//   PERMUTER (3 min, -j 2) on this body: base=1515 best=647, and its single winning edit was an 'Actor* pActor = p;' alias used ONLY for 'pActor->facingOffset = p->sideBaseAngle + 0x800;'. Ported and measured: 96.09% but 792 bytes / 198 insns - THREE INSTRUCTIONS OVER retail, so it cannot link (the alias gets its own callee-saved liveness). Its 1515 -> 647 metric is positional noise on an unlinkable body; do not port it again.
-// ROUND 663 re-park: 98.71% / 780 bytes / 195 insns = retail's EXACT size and instruction multiset (was 95.12). TWO edits closed 20 of the 24 flag-block rows:
-//    (1) a named mask local: 'u32 clearMask;' declared with the other locals and 'clearMask = 0xFF7FFFFF;' assigned right after 'stateFlags = p->stateFlags & ~0xC;' - the constant then materialises at the REGION TOP in retail's $a2 instead of inline in the mask statement, which was the whole first hunk. A local that is a bare single-use constant is normally copy-propagated away, so this only works because its use is in a DIFFERENT block (below the barrier); it also keeps retail's 'and a1,a1,v1 / and v0,v0,a2' adjacency, which no barrier-free spelling gives.
-//    (2) the statement order in the post-barrier block is 'p->flags &= clearMask; stateFlags &= ~3; p->stateFlags = stateFlags;' with ONE 'do { } while (0);' between 'p->facingOffset = p->sideBaseAngle + 0x800;' and that block. With the barrier before 'stateFlags &= ~3;' instead, the second and stays up in block A (95.62); with no barrier the whole stateFlags cluster hoists to the top and its store sinks early (95.12); mask statement first in block A is 93.99; barrier right after 'stateFlags = p->stateFlags & ~0xC;' is 93.56.
-//    RESIDUAL, 3 rows, pure sched2 placement in that block: (a) retail pulls the mask RMW's 'lw v0,208' up to right after the first flags store ('sw v0,208'), ours leaves it two slots later after 'addiu/sh'; (b) consequently our store pair is 'sw v0,208; sw a1,212' where retail has 'sw a1,212; sw v0,208'. Every statement-order variant that fixes (b) breaks (a) or the and-adjacency: 'stateFlags &= ~3; p->stateFlags = stateFlags; p->flags &= clearMask;' is 97.74 (mask and moves after the store), and 'stateFlags &= ~3; p->flags &= clearMask; p->stateFlags = stateFlags;' is the same 97.74. No permuter run: the body is below the 99% gate.
-//    The five gauge stores still use the typed g_BattleSlotGauges[(p->flags >> 27) & 1].field where retail's object names D_80096FC0/FBC/FC4/FC8 (SECOND EXCEPTION - the overlay links both as absolute addresses, so a byte-identical body would still read ~99.x here; check_bin is the only judge).
-// ROUND 672 re-measure and four more shapes, all on the SAME 780-byte / 195-insn body: baseline (the round-663/638 body) 98.71% / 780 / 195, three differing rows; every variant below keeps 780 / 195 unless noted, so none of them is a size problem, all are sched2 placement in ONE block:
-//   (1) "p->stateFlags = stateFlags & ~3;" merged (no local update) 98.64 -> worse: clearMask is allocated to a1 instead of a2 and the early stateFlags and moves to the block bottom.
-//   (2) barrier moved to BEFORE "p->facingOffset" instead of after it: store pair order becomes retail's (sw a1,212 then sw v0,208) but clearMask lands in a1 and the lhu/and reorder - worse.
-//   (3) "stateFlags &= ~3; p->stateFlags = stateFlags; p->flags &= clearMask;" (store pair in retail order): the flags AND sinks AFTER the a1 store, 4 rows.
-//   (4) a named "u32 flagsCleared; flagsCleared = p->flags & clearMask; ... p->flags = flagsCleared;" spanning the stateFlags store: THE STORE PAIR AND THE AND/AND ADJACENCY BECOME EXACTLY RETAIL'S (and a1; and; sw a1,212; sw v0,208) and 98.64% is all that is left because the flags value then gets $v1 and the -4 mask $v0, the mirror of retail (retail: flags $v0 from the hoisted "lw v0,208", -4 in $v1).
-//   So the whole residual is ONE artifact: retail's "lw v0,208" (the flags reload) is the FIRST instruction of the block after the store in every variant measured here, ours always lands after "addiu/sh" (three slots later), and the $v0/$v1 assignment follows that. Getting that load hoisted is the remaining handle and it has resisted all four spellings above plus the round-638 permuter run; do not re-try (1)-(4).
+// Parked at 98.71% (780 bytes, 195 insns, both retail's). Residual: retail reloads flags for the
+// 0xFF7FFFFF mask right after the first flags store ('lw v0,208' before 'addiu/sh') and stores
+// stateFlags before flags; ours does the reload three instructions later and swaps the stores.
+// The gauge stores differ from retail only in relocation names. No match from statement order,
+// or from mixing bitfield and mask spellings of the flag updates (the bitfields that matched
+// func_8007920C).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc4", func_80078F00);
 #else
@@ -742,61 +699,25 @@ void func_80078F00(Actor* p) {
 
 
 
-/* Best attempt: 98.96% at retail's EXACT 1196 bytes / 299 insns.  The whole body is
-   instruction-identical except the REGISTER NAMES of three adjacent blocks, all from
-   one allocator decision: retail puts p->stateFlags in v1 and p->flags in v0 in the
-   actionPhase/state block, this body mirrors them, and the tail then follows (retail
-   keeps the 0xFFFEFFFF mask in a0 and p->state in a1, ours v1 and a0).  Retail's
-   choice is the LOWER priority pick, so its stateFlags pseudo was allocated after the
-   flags one, which no spelling of these statements reproduces here.
-   Already measured, do not repeat: a 4-minute permuter run (1832 candidates, base
-   score 175, best 175, no lead), and a 'u32 flags' copy local for the tail block,
-   which coalesces away and changes nothing.
-   ROUND 408: re-measured 98.96% / 1196 bytes, both objects' symbol size 0x4AC. Per the
-   m-a-park-s-wrong-field lever the residual was re-checked field by field: BOTH bodies
-   read 0xD0 (flags), 0xD4 (stateFlags), 0xC4 (state), 0xC5 (actionPhase), 0xC6
-   (prevState) and compare the same registers, so this is not a hidden wrong field -
-   instructions 1..224 are identical and only the three tail hunks differ by register
-   name. The -da dump (build/src/.../misc4.c.i compiled with the unit's cc_flags plus
-   -da) gives the tail block as "Basic block 42: first insn 490, last 547" with
-   dispositions 76/80/85/93/95/100/137/138/141 in $3 and 77/78/79/81/82/86/94/etc in
-   $2, and lreg prints no per-qty ref counts for that block, so the margin between the
-   two mirrored quartets was not quantified - what IS known is that the pair is a
-   block-local allocator priority order and four spellings plus a permuter run have
-   not moved it.
-   ROUND 424: the diff isolates the ONE decision, and it is not stateFlags but the
-   0xFFFEFFFF MASK: cc1 materialises it as 'lui'+'ori' in the join block and reorg
-   sinks the lui into the res/sound arms' delay slots; retail gets $a0, this body $v1.
-   Everything else follows with no freedom - retail a0=mask, a1=p->state, v0=flags,
-   v1=stateFlags read/RMW result and the tail's li -13 also $v1 after the mask dies,
-   so retail can emit 'li v1,-13' BEFORE 'sw a0,208' while this body must store the
-   mask value first because v1 is still live in it.  i.e. the mask constant's pseudo
-   is allocated BEFORE the state lbu there and AFTER it here.  A 'u32 mask' local
-   assigned 'mask = 0xFFFEFFFF;' just above the statement re-measured at exactly
-   98.96 / 34 differing lines again (the local coalesces into the constant, as the
-   'u32 flags' copy local did), so a named mask is not the lever and the const has no
-   second use to raise its ref count.  Do not spend another permuter run: this body
-   already had one (base=175 best=175) and the residual is a reload/reg-order pick.
-*/
-// ROUND 548 audit re-measure: 98.96% / 1196 bytes = retail's EXACT size, 299 vs 299 insns, 34 differing lines. Instructions 1..224 identical; only the tail's register NAMES differ.
-//    NEW THIS ROUND (the audit's requested tie proof): the residual is NOT the scheduler. Compiling the unit .i with the unit's own cc1 plus -fno-schedule-insns gives the mask 0xFFFEFFFF in $v1 (0x3) and p->state in $v0, and -fno-delayed-branch leaves both the same - so neither sched1 nor reorg decides it; it is which registers are OCCUPIED when the join block is allocated, exactly as a-split-constant-in-a-join-block-is-a-reload-pick says. Retail: mask $a0, state $a1, flags $v0, stateFlags/-13 $v1; this body: mask $v1, state $a0 (one register lower for both, i.e. retail's $v1 was still busy at the mask's allocation there).
-//    NEW, measured and reverted: (1) a 'u32 clearMask; clearMask = 0xFFFEFFFF;' assigned just ABOVE the switch and used in the tail (the round-541 live-across-a-call constant nudge) is 96.90% / 1192 bytes / 298 insns - one insn SHORT, because the constant no longer rematerialises into both arm delay slots; (2) the round-391 declaration-with-initialiser probe around the state byte ('{ u8 curState = p->state; p->prevState = curState; }') is byte-identical, 98.96 / 1196 / 34 lines.
-//    THIRD permuter run on this body (--minutes 4 -j 2): PERMUTER_NONE base=175 best=175, 1711 iterations - the same base as the 1832-iteration run the park already recorded.
-//    Do not re-brief: both halves of the residual are documented closed (lever a-split-constant-in-a-join-block-is-a-reload-pick; round 424 listed the 'u32 mask' local at exactly 98.96 and the 'u32 flags' copy local as coalescing away).
-// ROUND 550 re-measure, from the live un-park: 98.96% / 1196 bytes = retail's EXACT size, 299 vs 299 insns, 34 differing lines, in THREE hunks that are two allocation picks: (1) the 'state != 1' arm, where retail has stateFlags $v1 / flags $v0 and this body the mirrored pair (everything else in that arm, including 'li a0,-4', agrees); (2) + (3) the tail, where retail keeps the 0xFFFEFFFF mask in $a0 and p->state in $a1, this body $v1 and $a0 - the store order then follows, because retail can emit 'li v1,-13' before 'sw a0,208' while this body's v1 still holds the result. Note hunk (3)'s flags value IS $v0 in both, so the tail's leftover is one decision (the mask), not three.
-//    NEW this round, all byte-identical 98.96 / 1196 / 34 (gcc coalesced every one): an initialised-declaration 's32 flagTest = p->flags;' above the stateFlags assignment in the arm (lever a-declaration-with-initialiser shape); a 'u32 sf = (p->stateFlags & ~3) | 1; p->stateFlags = sf;' rooted value reused by the second RMW as '(sf & ~3) | 2' (which is retail's own dataflow - its second 'and v0,v1,a0' reads the stored value). Preset screen measured on this body: gcc-2.7.2-cdk 97.30, gcc-2.6.0 does not compile the unit at all - the Default preset is right, so do not re-run try_flags.
-//    The one handle lever a-mask-result-named-into-a-later-redefined-local-moves-the-mask-constant offers - a sink for the AND result that is LIVE past the block - does not exist here: the flags store is the last-but-two statement of the function, so there is no later use to lengthen the pseudo's live range with.
-// ROUND 641: re-un-parked and re-measured: 98.96% / 1196 bytes / 299 insns = retail's EXACT size and insn count, 34 differing lines in the SAME three hunks as round 550 (this body is the best of the parks; the 96.90% / 1192 note in the brief is the 'clearMask above the switch' variant, one insn short).
-// ROUND 661: re-un-parked and re-measured from the live body: 98.96% / 1196 bytes / 299 insns = retail's EXACT size and insn count, 34 differing lines in the same three hunks (nothing new: the 'clearMask above the switch' variant in the brief is the 96.90 / 1192 one-insn-short body). Third permuter run already measured at base=175 best=175; the residual is two local-alloc register picks (the 0xFFFEFFFF mask lands in $a0 in retail, which then pushes the p->state byte load to $a1; and the stateFlags/flags pair in the actionPhase arm), so no new shape was attempted.
-// ROUND 683: re-un-parked and re-measured 98.96% / 1196 bytes / 299 insns = retail's EXACT size and insn count, the same 34 differing lines in the same three hunks (register names only). ONE new measured fact: the two constants written as bit clears - '(p->flags & ~0x10000)' and '(p->stateFlags & ~0xC)' - are BYTE-IDENTICAL to the 0xFFFEFFFF / 0xFFFFFFF3 hex literals (98.96 / 1196 / 34), so the realistic spelling is kept and the hex form is the same allocator decision, not a different one. Nothing else new: retail's mask lands in $a0 (ours $v1) because the lui is sunk into a switch case block (.L80079650 in the .s, the constant is materialised twice), and the stateFlags/flags pair in the state==1 arm is a block-local local-alloc priority tie - both documented closed by rounds 408/424/550/641/661, and the permuter has run NONE three times (base=175). Do not re-brief without a -dl lreg dump quantifying the two mirrored quartets.\n
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc4", func_8007920C);
-#else
+// Bitfield views of Actor's flags and stateFlags words. The copies of one field into another
+// below only compile to retail's code when written as bitfield assignments.
+typedef struct {
+    u32 : 15;
+    u32 bit15 : 1;
+    // bit15 as of the previous frame.
+    u32 prevBit15 : 1;
+} ActorFlagBits;
+
+typedef struct {
+    u32 mode : 2;
+    // mode as of the previous frame; a change restarts the mode's effects and sound.
+    u32 prevMode : 2;
+} ActorStateBits;
+
 void func_8007920C(Actor* p) {
     ActorScript* pScript = p->pScript;
     s32 pos[3][4];
     s32 flag;
-    s32 state;
 
     BattleTransformEntryVertex(p, pScript->partIndex0, pScript->vertexIndex0, pos[0]);
     BattleTransformEntryVertex(p, pScript->partIndex1, pScript->vertexIndex1, pos[1]);
@@ -853,21 +774,20 @@ void func_8007920C(Actor* p) {
 
     if (p->actionPhase != 4) {
         if (p->state != 1) {
-            p->stateFlags &= ~3;
+            ((ActorStateBits*)&p->stateFlags)->mode = 0;
         } else {
-            p->stateFlags = (p->stateFlags & ~3) | 1;
+            ((ActorStateBits*)&p->stateFlags)->mode = 1;
             if (p->flags & 0x8000) {
-                p->stateFlags = (p->stateFlags & ~3) | 2;
+                ((ActorStateBits*)&p->stateFlags)->mode = 2;
             }
         }
         if (p->actionPhase == 2) {
-            p->stateFlags |= 3;
+            ((ActorStateBits*)&p->stateFlags)->mode = 3;
         }
     }
 
-    state = p->stateFlags & 3;
-    if (state != ((p->stateFlags >> 2) & 3)) {
-        switch (state) {
+    if (((ActorStateBits*)&p->stateFlags)->mode != ((ActorStateBits*)&p->stateFlags)->prevMode) {
+        switch (((ActorStateBits*)&p->stateFlags)->mode) {
         case 0:
         case 3:
             func_8008ED6C(p, 7);
@@ -884,11 +804,10 @@ void func_8007920C(Actor* p) {
         }
     }
 
-    p->flags = (p->flags & ~0x10000) | (((p->flags >> 15) & 1) << 16);
+    ((ActorFlagBits*)&p->flags)->prevBit15 = ((ActorFlagBits*)&p->flags)->bit15;
     p->prevState = p->state;
-    p->stateFlags = (p->stateFlags & ~0xC) | ((p->stateFlags & 3) << 2);
+    ((ActorStateBits*)&p->stateFlags)->prevMode = ((ActorStateBits*)&p->stateFlags)->mode;
 }
-#endif
 
 
 
@@ -1119,97 +1038,13 @@ extern void BattleRandomizeCameraSpin(void);
 extern void BattleCommitActorMoveStep(Actor*);
 extern void func_8007920C(Actor*);
 
-// Best attempt: 99.96% at retail's EXACT 1068 bytes (0x42c), 267 vs 267 instructions,
-// same frame and same saved set.  ONE residual: the register the p1->flags word is
-// written through.  Retail does it in place on the register the flags load went to
-// (lw v1,0xD0(s1) / and v1,v1,a1 / or v1,v1,v0 / sw v1,0xD0(s1)); this body keeps the
-// load and the `and` in v1 (both match) but leaves the `or` in a2 (or a2,v1,v0 /
-// sw a2,0xD0(s1)), because the expression is assigned to the scratch local and that
-// local's allocno is the frame-rate one, which is in a2.
+// The battle's frame update for the combatant pair: frame skipping, the state-slot pair, the
+// gauge/animation refresh, the input pass and the ground, edge and effect updates.
 //
-// The scratch-local reuse IS load bearing: with the direct form
-//   p1->flags = (p1->flags & ~0x40) | ((g_BattlePlayer1ComControlled & 1) << 6);
-// the frame-rate pseudo has one use, sched1 sinks its lbu to the countdown store and
-// the whole state-slot block is re-allocated (v0/v1 swap for the pState stores, an
-// extra move a0,s1 late instead of early): 96.31%, 268 insns, 1072 bytes.
-//
-// Measured in round 404, all 1068 bytes / 267 insns unless noted, none better:
-//  - in-place compound chain on the same local (value = p1->flags; value &= ~0x40;
-//    value |= ...; p1->flags = value;) -> ONE pseudo for the whole chain, so the load
-//    and the and land in a2 too: 99.89.  This shape can never match: retail uses TWO
-//    registers (a2 for the frame rate, v1 for the chain), so the chain must be split.
-//  - own local for the chain, in place (flags = p1->flags; flags &= ~0x40; ...) -> the
-//    chain is v1/v1/v1 as in retail, but the frame-rate load sinks again: 96.31%,
-//    268 insns (the `flags` local also costs the `move a0,s1` postion).
-//  - value = p1->flags; p1->flags = (value & ~0x40) | (...);  -> complementary 99.96:
-//    the `or` is v1 (retail's) but the load and the and are a2 (lw a2,208(s1) /
-//    and v1,a2,a1).  Same 4 differing lines.
-//  - u8 scratch local instead of s32: identical to the direct form (96.31%).
-//  - the embedded assignment p1->flags = (value = ...) is identical to this body.
-//  - permuter 3-minute run from this body: RESULT PERMUTER_NONE, base 10 best 10,
-//    1311 iterations (an earlier 4-minute run from the same body: 1975, also none).
-//  - preset screen: the same body is 99.96 under gcc-2.7.2-cdk-psx and 99.96 under
-//    gcc-2.6.0-psx as well, so the residual is not a compiler-version question.
-// The remaining difference is one local-alloc coalesce decision: retail's chain is a
-// single fresh pseudo (load/and/or all in v1) while its frame rate lives in a2; both
-// halves are reachable separately (above) and the two together need the frame-rate
-// pseudo pinned early, which every spelling that pins it does by making the chain
-// reuse that same pseudo.  Parked as a tie, not a spelling.
-//
-// Round 417, all 1068 bytes / 267 insns unless noted:
-//  - the residual is NOT the chain.  Per-combatant chain locals (flags1 = p1->flags;
-//    flags1 &= ~0x40; flags1 |= ...; and flags2 for p2) give retail's chain EXACTLY for
-//    both words (lw v1,0xD0 / and v1,v1,a1 / or v1,v1,v0 / sw v1, the ~0x40 in a1), but
-//    with the chain off `value` the frame-rate local has one reference, its lbu is
-//    deferred to the countdown store, lands in v0 (which the slot-address math also
-//    wants) and the state-slot block re-allocates: 96.31%, 268 insns.  96.31/268 also
-//    with the countdown store moved after the chains, with `u8 value`, and with a
-//    `(u8)` cast at the store, so the sink does not depend on statement order.
-//  - it is the frame-rate pseudo's register: retail has it in a2 with the lbu at the
-//    top, which only happens when `value` has a second reference, and the only second
-//    reference this body offers is the chain - which drags the chain back to a2.
-//  - third 3-minute permuter run from the 99.96 body: PERMUTER_NONE, base 10 best 10,
-//    776 iterations.
-//  - sched1 IS ACTIVE here (Default -O2, gcc-2.7.2-psx; it is a MIPS cc1 default, not
-//    a preset flag): compiling this unit's .i with and without -fno-schedule-insns
-//    gives different code for this function.  Without it the lbu does stay at the top,
-//    but the slot-index/frame-rate/arg-copy registers all shift down one, so that is
-//    not a match either.  The tie is a pre-register-allocation priority contest.
-// Round 540 (audit re-measure, best 99.96% / 1068 bytes = retail's exact size, 4
-// differing lines: retail `or v1,v1,v0 / sw v1,208(s1)` against `or a2,v1,v0 /
-// sw a2,208(s1)`):
-//  - ONE chain local shared by BOTH words (`flags = p1->flags; flags &= ~0x40;
-//    flags |= ...; p1->flags = flags;` then the same again for p2) - a shape the
-//    per-combatant-pair experiment above did not cover - gives both chains retail's
-//    shape but sinks the frame-rate lbu exactly as flags1/flags2 do: 96.04%, 268
-//    insns / 1072 bytes.
-//  - fourth 4-minute permuter run (1684 iterations): PERMUTER_NONE, base 10 best 10.
-//    With the three earlier runs and try_flags (cdk 99.96, 2.6.0 99.96) this class is
-//    closed; the residual is sched1 sinking the one-use frame-rate load whenever the
-//    scratch pseudo is not the chain.
-// Round 563 (permuter lane; re-measured 99.96% / 1068 bytes / 267 insns, the same 4
-// differing lines):
-//  - fifth permuter run from this exact body (6 minute, 2305 iterations):
-//    PERMUTER_NONE, base 10 best 10.
-//  - a FRESH in-place chain local (`flags = p1->flags & ~0x40; flags |= (g & 1) << 6;
-//    p1->flags = flags;`) does give the p1 chain retail's EXACT stream (lw v1,208(s1)
-//    / and v1,v1,a1 / or v1,v1,v0 / sw v1,208(s1)), so the chain half is reachable -
-//    but it sinks the frame-rate lbu down to just before the slot-index increment
-//    (into v0, and the early `move a0,s1` slides with it): 96.31%, 268 insns / 1072
-//    bytes.  Identical result when the slot index and the frame rate are read into
-//    `u8 slot` / `u8 rate` locals first and the same chain local is used, so the sink
-//    is not a statement-order or a use-count effect.
-//  - in-place `or` ON the shared local (`value = p1->flags & ~0x40; value |= ...;`)
-//    keeps the lbu at the top but coalesces the whole chain into the frame rate's a2
-//    (and, or and sw all a2): 99.93 / 1068 / 267, 6 differing lines.
-//  - conclusion: the pin and the chain register are the SAME knob.  The second def of
-//    `value` is the only spelling that keeps sched1 from sinking the load, and it is
-//    also what hands the chain a2.  lever.py's reused-scratch-merge lever is already
-//    what this body does; nothing in the regalloc/tie family applies beyond that.
-// The battle's frame update for the combatant pair: frame skipping, the state-slot
-// pair, the gauge/animation refresh, the input pass (one controller-pop state per
-// loop, which is where the pad whose START prompt is up is chosen) and the ground,
-// edge and effect updates.
+// Parked at 99.96% (1068 bytes, 267 insns, both retail's). Residual: p1's flags chain ends
+// 'or a2,v1,v0 / sw a2,208(s1)' where retail has v1. Any spelling that gives the chain v1 (fresh
+// local, bitfield, inline helper) lets the g_BattleFrameRateLevel load sink: 96.31%, 1072 bytes,
+// wherever the g_BattleFrameSkipCountdown store sits. do-while(0) spans reach 98.80% at best.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc4", func_80079DF0);
 #else
