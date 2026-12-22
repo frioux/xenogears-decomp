@@ -757,219 +757,8 @@ void func_801CA1D4(s32 a0, s32 a1) {
 }
 #endif
 
-
-
-
-
-
-
-
-
-
-
-
-// Best attempt: 95.71% (368 bytes = retail's exact size, 92 = 92 insns; 48 differing
-// lines). 86.47 -> 95.71 this round.
-//
-// THE LEVER THAT CLOSED 5.2%: THE STORE BLOCK MUST SIT INSIDE THE LOOP'S LINEAR
-// INSTRUCTION RANGE. gcc 2.6 has no alias analysis, so a store *physically* between
-// the loop top and its back edge makes the loop-invariant "lw 0x32C(g_Menu)"
-// non-hoistable (loop.c move_movables), which is what retail's case 1 shows: its hit
-// block at 0x5578 sits between the continue block 0x5570 and the test 0x5580. Writing
-// case 1 as an inverted fail path whose arm is "i++; continue;" and keeping the
-// store/break AFTER it puts the store block in range: 86.47 -> 91.68 at 88 insns (the
-// store still cross-jumped to case 2's). Spelling the index as retail's own raw
-// "i = a1" with "i + 1" as the tested and stored value (instead of "i = a1 + 1" with
-// "i < 0x1E") then reproduces retail's loop-inversion copy register a0 = v1, the
-// separate a0 induction and retail's exact instruction count: 91.68 -> 95.71.
-//
-// Measured dead this round, all under 2.6.0 -O2: "i = a1 + 1" with the non-inverted
-// && (85.82), the same with the inverted || (91.68), for (i = a1 + 1; i < 0x1E; i++)
-// with a bare continue in the || arm (85.82), an if (i < 0x1E) do {} while (i < 0x1E)
-// guard (identical to its while form), declaring pMenu after i/j (byte-identical), a
-// case-1-only second pointer pSlotMenu (92.59 / 356 / 89), reading g_Menu->menuUnk2
-// inline at all three sites (92.59 / 356 / 89), and j-before-pMenu in the loop body
-// (95.58). Keep the shared pMenu local: it is the whole difference at case 1.
-//
-// NAMED RESIDUAL: one register pair swapped. Retail keeps pMenu in a1 and the table
-// biv in a2; this build mirrors them, and since the same pseudo is shared by cases 0
-// and 2 their rotation follows (case 0 retail: value a2 / const a3 / pMenu a0; here
-// value a3 / const t0 / pMenu a2). pMenu's local-alloc priority is what disagrees;
-// neither the declaration order nor a second variable moves it. The parked note that
-// used to sit here blamed a loop.c savings threshold - that reading was wrong, the
-// hoist is alias-driven and the source fixes it.
-//
-// MEASURED (round 539), the per-case-variable lever from levers.md
-// (a-local-shared-by-two-blocks-is-one-global-allocno): retail's pMenu really is ONE
-// VARIABLE PER CASE - it sits in a0 in case 0, a1 in case 1 and v1 in case 2, which one
-// pseudo cannot produce. Giving each case its own block-scoped `MenuUnk2*` does land
-// retail's hand-out at cases 0 and 2 exactly (case 0's store `sw a2,20348(a0)` and
-// case 2's `sw a2,20348(a0)` become instruction-identical, and case 0's dispatch
-// delay slot gains retail's `addiu a2,a1,1` and its `li a3,0xff`) but case 1 drops to
-// 93.02% / 356 bytes / 89 insns: with the pseudo split, case 1's store block is no
-// longer cross-jumpable with case 0's, so it leaves the loop's linear instruction
-// range, the `lw 0x32C` hoist comes back and the continue arm loses retail's
-// `j test / addiu value,value,1` pair. So the 95.71 body is the best trade: it buys
-// case 1's shape with the shared pseudo and pays for it with the a1/a2 mirror. Also
-// measured on the split body: case 1 as a non-inverted `!= 0xFF && hasGameSave != 0`
-// is 85.27% / 364 bytes / 91 insns, worse.
-
-// Best attempt: 95.76% (368 bytes = retail's exact size, 92 = 92 insns), up from 95.71:
-// the TYPED subscript pMenu->cardStatus[i / MENU_CARD_SLOT_COUNT] (was a (u8*)&...cast)
-// emits retail's base-FIRST addu v0,a2,v0 in case 2 - same lever as func_801CA5F0 (round 582).
-// NAMED RESIDUAL: one register rotation, and it is a single root: the ONE shared pMenu pseudo
-// spans all three cases, so global-alloc gives it a2 everywhere, while retail's per-case values
-// sit in a0 (case 0, loaded in place over the dead g_Menu reg), a1 (case 1) and v1 (case 2, also
-// in place). Cases 0 and 2 want a BLOCK-LOCAL pointer each; case 1 wants a loop-live one - which
-// is exactly the per-case split, so retail's source IS the split.
-// MEASURED THIS ROUND: the per-case split (pMenuFirst/pMenuLast) puts cases 0 and 2
-// INSTRUCTION-IDENTICAL (incl. the store sw a2,20348(a0) / sw a1,20348(v1)) but case 1 drops to
-// 3 insns short at 356 bytes / 89 insns / 93.13%: with its own allocno gcc emits the D_801E9820
-// load BEFORE the in-loop 'lw 812(a3)', and lays the loop's bottom test inline in the continue arm
-// (addiu val,val,1 / slti / beqz / j top) instead of retail's separate 'j test; addiu val,val,1' +
-// hit block + test block. So the split body is 3 insns short but only ONE layout decision away.
-// Also measured on the split body: case 1 as an explicit 'if (i+1 < 0x1E) do {...} while (i+1<0x1E)'
-// is BYTE-IDENTICAL to the while form (89/356/93.13), so the rotation is not source-order reachable.
-// Levers left for a later round: get case 1's own-allocno body to emit the pMenu load first (a
-// sched2 swap) - the load order is the only instruction-order difference and it is what the loop
-// layout follows.
-// ROUND 588 re-measured all of the above from source and they hold: the shared-pseudo body is
-// 95.76 / 368 / 92, the per-case split 93.13 / 356 / 89. Two cheap splits of the split body's
-// case-1 residual, both dead:
-//   * `for (i = a1; i + 1 < 0x1E; i++) { ... if (two-test) continue; ... }` = 85.38 / 364 / 91:
-//     the for-increment gives the loop a second `addiu value,value,1` chain (3 copies of it) and
-//     rotates pMenu to a3, so the while form is load-bearing.
-//   * an empty `do { } while (0);` between `i++;` and `continue;` (the levers.md block-boundary
-//     barrier, h-an-empty-do-while-is-a-load-hoist-barrier) is BYTE-IDENTICAL to the barrierless
-//     split body, 93.13 / 356 / 89 / 49 lines: the hit/test merge is not a block-boundary question,
-//     so the 3 missing insns are not reachable with that lever.
-// Also dead on the 95.76 body, and worth knowing because its FUZZY SCORE RISES: case 2 with no `i`
-// local (`cardStatus[(a1 + 1) / MENU_CARD_SLOT_COUNT]`, which is the spelling retail's own block
-// order suggests - retail's case-2 block starts with the `lui v0,0x8888` of the divide) measures
-// 96.25 / 376 / 94 / 82 differing lines: 4 instructions OVER retail, because the inline index is
-// recomputed at each of the three uses (`addiu v0,a3,1` three times). Judge it dead by the size.
-// ROUND 589: shared-pseudo body re-measured 95.76 / 368 / 92 (48 lines) and the per-case split
-// 93.13 / 356 / 89 (49 lines); both notes hold. The split's 3-insn gap now has a NAMED cause and
-// it is NOT the load order the note above proposed: with the split, case 0 and case 1 STILL get
-// the same pair (pMenu a0, value a2), so their two hit blocks cross-jump into ONE tail block
-// ('j end / sw a2,20348(a0)' targeted by both `bne`s); case 1's store leaves the loop, its continue
-// arm folds into the loop's bottom test and retail's `j test` / `addiu value,value,1` + separate
-// test block disappear. Retail's case 1 is {value a0, pMenu a1, biv a2} and this build's is
-// {pMenu a0, biv a1, value a2}, so only a DIFFERENT hand-out for case 1 can stop the merge.
-// Measured dead this round on the split body: putting `j = D_801E9820[i];` BEFORE the pMenu load in
-// case 1's body is BYTE-IDENTICAL (356 / 89 / 93.13) - sched2 picks the loop's two-load order, so
-// the brief's "the load order is the whole job" reading is not reachable from source order; an
-// explicit `s32 next = i + 1; while (next < 0x1E) { ... i++; next++; ... }` = 91.99 / 352 / 88
-// (value is still a2, and the loop loses one more insn); two separate `continue` arms (one per
-// test) = 80.22 / 376 / 94.
-// Best attempt: 96.30% (368 bytes = retail's exact size, 92 = 92 insns; 30 differing lines), up from 95.76.
-// THE FIND THIS ROUND: case 0 must NOT share the pointer local with cases 1 and 2. Taking case 0 off the shared
-// 'MenuUnk2* pMenu' (either as its own block-scoped pointer, or - byte-identical - as an inline
-// g_Menu->menuUnk2 read at its two uses) makes case 0 INSTRUCTION-IDENTICAL: retail's dispatch-slot
-// 'addiu a2,a1,1', its in-place 'lw a0,812(a0)', 'li a3,0xff' and 'sw a2,20348(a0)' all come back. One pMenu
-// across all three cases is 95.76; this body is 96.30. So retail's per-case registers are at least partly the
-// split, as the round-539 note said - but only case 0's half of it.
-// Also measured (all XenoMenu260 = 2.6.0 -O2):
-//   * case 2 with NO pointer local (g_Menu->menuUnk2 inline at both uses) = 93.13 / 356 bytes / 89 insns: case 2
-//     becomes instruction-identical (lw v1,812(v1) in place over the dead g_Menu reg, sign in a0,
-//     sw a1,20348(v1)) but case 1's store then merges with case 0's (both sw value a2,20348(pMenu a0)), the hit
-//     block leaves the loop and 'j test / addiu value,value,1' disappear - the round-589 cross-jump exactly.
-//     That is why case 2 must keep the shared pointer in this body.
-//   * case 1 with its own pointer pseudo AND its own 'value' counter (value = a1 + 1; while (value < 0x1E)) =
-//     91.99 / 352 / 88: the counter loses retail's loop-inversion 'move a0,v1' copy and the arm folds. So case
-//     1's a0 value induction comes from the 'i + 1' spelling, not from a counter local.
-//   * presets on this body: 2.7.2 94.39, 2.7.2-cdk 93.36, 2.6.0 -O3 96.30 (identical to -O2). No switch.
-// NAMED RESIDUAL: (1) case 1's pMenu/biv pair is swapped - retail {value a0, pMenu a1, biv a2}, this build
-// {value a0, pMenu a2, biv a1}; the a0 value induction is retail's and only the pMenu<->biv contest remains,
-// not reachable by statement order (byte-identical) or a second pseudo (measured dead rounds 588/589 and above).
-// (2) case 2's dispatch delay slot holds 'addiu a1,a1,1' here against retail's 'lui v0,0x8888' (this build's
-// case-2 block is [addiu, lui, ori, mult], retail's [lui, ori, addiu, mult]) and its pMenu sits in a2 against
-// retail's v1 - both are the shared-pseudo hand-out, and the one spelling that fixes them (inline case 2) breaks
-// case 1, so 96.30 is the best trade found.
-// ROUND 591 re-measured 96.30 / 368 / 92 from source (30 differing lines; the note above holds).
-// The named next step (split case 2 too) was measured and it goes the WRONG WAY alone: with its own
-// block-scoped pointer case 2 becomes instruction-identical (lw v1,812(v1) in place, sign in a0,
-// sw a1,20348(v1)) but case 1's store cross-jumps with case 0's exactly as predicted - 93.13 / 356 / 89,
-// 49 differing lines: the block leaves the loop and retail's separate 'j test' + 'addiu value,value,1' go.
-// NEW FIND worth a later round: giving case 1 its OWN counter variable (block-scoped 's32 value = a1 + 1;',
-// the value retail's hit store writes, distinct from case 0's 'i') instead of the shared 'i' DOES put that
-// counter in retail's a0 and the table biv in retail's a2, so the per-case registers are real - but the
-// body is 91 insns: retail's loop-inversion copy 'addiu v1,a1,1' + 'move a0,v1' is gone and the biv init
-// uses the counter where retail uses the raw parameter (sll v0,a0,2 against retail's sll v0,a1,2), while
-// pMenu lands in a2 against retail's a1. With case 2 split that body is 95.25 / 364 / 91; with the counter
-// shared with case 0's 'i' it is also 95.25 / 364 / 91 but with the other pair right (counter a1, pMenu a0,
-// biv a2). Block-scoping pMenu inside the while body is BYTE-IDENTICAL to the case-scoped form.
-// So of retail's case-1 triple (value a0, pMenu a1, biv a2) the best body here holds two of the three, and
-// which two depends on whether case 1's counter is shared with case 0; the missing instruction is loop.c's
-// inversion copy, which no spelling tried so far re-creates.
-// Best attempt: 99.13% (368 bytes = retail's EXACT size, 92 = 92 insns; 26 differing lines), up from
-// 96.30 and 96.25. THE FIND (round 599): case 2 must be the NESTED-IF form with the +1 inline in the
-// divide's index and the counter assigned as the FIRST statement of the if body -
-//     if (pMenu->cardStatus[(a1 + 1) / MENU_CARD_SLOT_COUNT] != 0) { i = a1 + 1; if (i < 0x1E) {...} }
-// - which is the same lever that closed the sibling func_801C9EF4's case 2: with the index expression
-// computing the increment, the 0x88888889 'lui'/'ori' pair is the case-2 block's first insn, so reorg
-// pulls the *lui* into the case-2 dispatch delay slot exactly as retail has it, and the single
-// 'i = a1 + 1' keeps the one addiu retail has. (The bare-inline spelling with NO counter - the index
-// recomputed at all three uses - is still dead at 376 bytes / 94 insns.) That one line of the block
-// order was 4 of the 30 differing lines and 2.83 points.
-// MEASURED DEAD THIS ROUND, on the 99.13 body (all XenoMenu260 = gcc-2.6.0 -O2, retail 368/92):
-//   * THE NAMED UNTRIED SPLIT (case 1 given its own block-scoped pointer, case 2 keeping the local) =
-//     93.13 / 356 / 89, 49 lines: EXACTLY the round-589/591 prediction - with its own allocno case 1
-//     lands pMenu a0 like case 0's, the two hit stores become identical 'sw value,20348(pMenu)', they
-//     cross-jump into one tail block outside the loop and retail's separate 'j test' /
-//     'addiu value,value,1' disappear. The shared pseudo is load-bearing for case 1's shape.
-//   * an empty 'do { } while (0);' between the in-loop 'pMenu = ...' and 'j = D_801E9820[i];' (the
-//     block-boundary scheduling barrier) = BYTE-IDENTICAL, 92/368/96.30; sched2 owns that pair.
-//   * pMenu shared by cases 0 AND 1 with case 2 inline = 99.08 / 368 / 92 / 30 lines: case 0 loses
-//     retail's a2 dispatch copy (a3) and gains a t0 0xFF, case 2 does not improve. Worse.
-//   * permuter, 3 min / 1249 iterations: PERMUTER_NONE base=80 best=80.
-// NAMED RESIDUAL, 26 lines, no missing instruction and no size difference: (1) 21 of them are case 1's
-// pMenu<->biv pair swapped - retail {value a0, pMenu a1, biv a2}, this build {value a0, pMenu a2,
-// biv a1}; (2) 5 are case 2's register hand-out downstream of the same pseudo (g_Menu in v0 against
-// retail's v1 which menuUnk2 then takes in place, sign in v1 against a0, store base a2 against v1).
-// Both are one root: the single pMenu pseudo spans cases 1 and 2, and stretching it across case 2 is
-// what makes it lose a1 to the loop's biv (levers.md: a pointer reused later in a function makes the
-// pseudo span it and lose the ranking) - yet shortening it hands it a0 and destroys case 1. A per-case
-// variable set is what retail's registers say, and it is 3 insns short; the shared pseudo is the best
-// trade. Everything earlier in this note still holds.
-// ROUND 609: re-measured 99.13 / 368 bytes / 92 insns (retail's exact size and count; 26 differing lines). The note above holds.
-// NEW EVIDENCE, from the cc1 dumps (-dl and -dg on build/.dump.i, the recipe in levers.md): the whole residual is the
-// contest between allocno 73 and allocno 74, and it is a 9 percent margin, not a fixed tie. 73 is pMenu, 'used 9 times
-// across 21 insns; dies in 2 places; pointer'; 74 is loop.c's strength-reduced table biv, 'used 15 times across 32
-// insns'. The -dg processing order is '75 101 132 71 74 73 ...', i.e. 71 (the i+1 counter) takes a0, 74 takes a1 and 73
-// takes a2 - monotone in floor_log2(refs)*refs/live: 73 = 3*9/21 = 1.29 against 74 = 3*15/32 = 1.41. The flip needs one
-// of: 73 at 10 refs (3*10/21 = 1.43), 73 live in 19 insns or fewer (27/19 = 1.42), or 74 at 7 refs or 36 insns live -
-// every one of those four numbers is pinned by retail's own instruction stream, which this body already reproduces
-// exactly, so the pair is unreachable from source while the byte count stays 368.
-// MEASURED DEAD THIS ROUND, on the 99.13 body:
-//   * swapping the loop body's two loads ('j = D_801E9820[i];' before 'pMenu = g_Menu->menuUnk2;') = 99.00 / 368 / 92,
-//     and it DOES reorder the stream ('lw v0,0(a1)' before 'lw a2,812(a3)'), so the statement order is source-visible
-//     here - the earlier 'sched2 owns that pair' reading came from a do-while barrier test and does not survive a plain
-//     statement swap. Retail has the pMenu load first, so keep pMenu first.
-//   * a hand-written table walk instead of the SR biv ('s32* pSlotIndex = D_801E9820 + a1;' then 'j = *pSlotIndex;' and
-//     'pSlotIndex++;' in the continue arm) = 89.12 / 368 / 92 / 52 lines: it does give the biv a3 (fewer refs, as the
-//     quotient wanted) but gcc hoists the whole address computation ABOVE the 'slti 0x1E' guard and the counter loses
-//     retail's loop-inversion 'addiu v1,a1,1' + 'move a0,v1' copy, so it is not one whole instruction away.
-//   * permuter, 3 min / 1592 iterations: PERMUTER_NONE base=80 best=80 (the second run on this body, both flat).
-// ROUND 618: re-measured 99.13 / 368 bytes / 92 insns (retail's exact size and count, 26 differing
-// lines) - the note above holds unchanged and the body is clean C (every local initialised on the path
-// that reads it). THIRD 3-minute permuter run on this body: PERMUTER_NONE base=80 best=80, 1338
-// iterations; three flat runs now, so the permuter is exhausted here.
-// Both halves of the residual are the pair the round-609 cc1 dump pins (see levers.md
-// an-exact-refs-and-live-tie / a-three-way-rotation): case 1's pMenu (allocno 73, 9 refs / 21 insns,
-// quotient 1.29) against loop.c's strength-reduced table biv (74, 15 / 32, 1.41), and case 2's
-// hand-out downstream of that same pseudo. The one spelling that fixes case 2 (inline
-// g_Menu->menuUnk2 in both uses) shortens pMenu to case 1 alone, which hands it a0 - case 0's
-// register - so the two hit stores cross-jump; measured 93.13 / 356 / 89.
-// MEASURED THIS ROUND on the 99.13 body: case 2 with the increment hoisted above the pointer load
-// (i = a1 + 1; pMenu = g_Menu->menuUnk2; if (pMenu->cardStatus[i / MENU_CARD_SLOT_COUNT] != 0)) =
-// 96.30 / 368 / 92 / 30 lines: it pulls retail's lui v0,0x8888 out of the case-2 dispatch delay slot
-// and leaves addiu a1,a1,1 after the mult, so the inline-index form is load-bearing. Nothing else in
-// the note above changed.
-// ROUND 627 (redo lane): un-parked, re-measured from source 99.13% / 368 bytes / 92 insns = retail's EXACT size and count, 26 differing lines - the allocno 73/74 pair described above, unchanged. lever.py a-global-allocno-priority-is settles it: 73 (pMenu, 3*9/21 = 1.29) needs 10 refs or live <= 19 insns and 74 (SR table biv, 3*15/32 = 1.41) needs 7 refs or live >= 36, and every one of those numbers is a function of the emitted code, which this body already matches instruction for instruction - so no spelling that keeps 368 bytes moves the pair. No fourth permuter run (three flat: 1249 / 1592 / 1338 iterations, all base=80 best=80).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA480);
-#else
+// Moves the card-slot cursor down one slot. Cases 0 and 2 index the table and g_Menu->menuUnk2
+// inline: a local there rotates the case 1 registers.
 void func_801CA480(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
     s32 i;
@@ -978,8 +767,7 @@ void func_801CA480(s32 a0, s32 a1) {
     switch (a0) {
     case 0:
         for (i = a1; i + 1 < 0x1E; i++) {
-            j = D_801E9820[i];
-            if (g_Menu->menuUnk2->slotRecordIndexes[j] != MENU_SLOT_NONE) {
+            if (g_Menu->menuUnk2->slotRecordIndexes[D_801E9820[i]] != MENU_SLOT_NONE) {
                 g_Menu->menuUnk2->selectedSlot = i + 1;
                 break;
             }
@@ -999,17 +787,15 @@ void func_801CA480(s32 a0, s32 a1) {
         }
         break;
     case 2:
-        pMenu = g_Menu->menuUnk2;
-        if (pMenu->cardStatus[(a1 + 1) / MENU_CARD_SLOT_COUNT] != 0) {
+        if (g_Menu->menuUnk2->cardStatus[(a1 + 1) / MENU_CARD_SLOT_COUNT] != 0) {
             i = a1 + 1;
             if (i < 0x1E) {
-                pMenu->selectedSlot = i;
+                g_Menu->menuUnk2->selectedSlot = i;
             }
         }
         break;
     }
 }
-#endif
 
 
 
