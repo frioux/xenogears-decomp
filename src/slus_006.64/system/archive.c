@@ -1,10 +1,3 @@
-/*
- * Archive code is split into two C files due to a compiler mismatch.
- * libarchive.c contains two functions which seemingly only compiles on GCC 2.6.X.
- * Meanwhile, ArchiveReadFile only seemingly compiles on GCC 2.7.2.
- * This suggests that archive.c is compiled on its own, maybe as a library.
-*/
-
 #include "common.h"
 #include "system/archive.h"
 #include "psyq/pc.h"
@@ -21,6 +14,13 @@ extern s8* g_ArchiveStreamWritePointer;
 extern StreamDataQueueEntry* g_ArchiveStreamQueue;
 extern s32 g_ArchiveStreamQueueCount;
 extern s32 g_ArchiveStreamQueueIndex;
+// Stream file: the section count, then a section table of `sectionCount` entries (libarchive.c has
+// its own copy of this type).
+typedef struct {
+    /* 0x0 */ s32 sectionCount;
+    /* 0x4 */ ArchiveStreamFileSectionHeader sections[1];
+} ArchiveStreamFileHeader;
+
 extern s16 g_ArchiveStreamReadSectionId;
 extern u16 g_ArchiveStreamNextSectionId;
 extern u16 g_ArchiveStreamCurSectionId;
@@ -68,15 +68,14 @@ extern s16 D_80059F30;
 extern u16 D_80059F34;
 extern u16 D_80059F38;
 
-// Only matches on GCC 2.7.2
 int ArchiveReadFile(u32 dbgEntryIndex, u8* pDestBuffer, s32 arg2, s32 flags) {
     void* pReadyCallback;
+    ArchiveStreamFileHeader* pStreamFile;
     int nStreamSectors;
-    int nStreamSectors2; // The same as nStreamSectors, doesn't match unless it's two variables
     s32 hFile;
     int i;
     char* pFilePath;
-    char* pFilePath2; // The same as nStreamSectors, doesn't match unless it's two variables
+    char* pFilePath2;
     u8* pCdMode;
     u32* pData;
     CdlLOC* pLoc;
@@ -97,9 +96,10 @@ int ArchiveReadFile(u32 dbgEntryIndex, u8* pDestBuffer, s32 arg2, s32 flags) {
     
     if (flags & CdlModeStream) {
         ArchiveChangeStreamingFile(pDestBuffer);
-        nStreamSectors = *(u32*)g_ArchiveCurStreamFile;
+        pStreamFile = g_ArchiveCurStreamFile;
+        nStreamSectors = pStreamFile->sectionCount;
         if (nStreamSectors) {
-            g_ArchiveStreamWritePointer = g_ArchiveCurStreamFile + nStreamSectors * sizeof(ArchiveStreamFileSectionHeader) + STREAM_FILE_HEADER_SIZE;
+            g_ArchiveStreamWritePointer = (u_char*)pStreamFile + nStreamSectors * sizeof(ArchiveStreamFileSectionHeader) + STREAM_FILE_HEADER_SIZE;
             g_ArchiveStreamSections = g_ArchiveCurStreamFile + 4;
             g_ArchiveStreamSectionCount = nStreamSectors;
             g_ArchiveStreamNextSectionId = 0;
@@ -135,11 +135,12 @@ int ArchiveReadFile(u32 dbgEntryIndex, u8* pDestBuffer, s32 arg2, s32 flags) {
     
     if (flags & 0x200) {
         ArchiveChangeStreamingFile(pDestBuffer);
-        nStreamSectors2 = *(u32*)g_ArchiveCurStreamFile;
-        if (nStreamSectors2) {
-            g_ArchiveStreamWritePointer = g_ArchiveCurStreamFile + (nStreamSectors2 * sizeof(ArchiveStreamFileSectionHeader)) + STREAM_FILE_HEADER_SIZE;
+        pStreamFile = g_ArchiveCurStreamFile;
+        nStreamSectors = pStreamFile->sectionCount;
+        if (nStreamSectors) {
+            g_ArchiveStreamWritePointer = (u_char*)pStreamFile + nStreamSectors * sizeof(ArchiveStreamFileSectionHeader) + STREAM_FILE_HEADER_SIZE;
             g_ArchiveStreamSections = g_ArchiveCurStreamFile + 4;
-            g_ArchiveStreamSectionCount = nStreamSectors2;
+            g_ArchiveStreamSectionCount = nStreamSectors;
             g_ArchiveDebugStreamSectionCount = 0;
             g_ArchiveStreamNextSectionId = 0;
             g_ArchiveStreamCurSectionId = 0;
@@ -257,8 +258,7 @@ int ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, s32 channel) {
         for (j = i + 1; j < nCount; j++) {
             if (pQueue[j].archiveIndex < nEntryIndex) {
                 nMinIndex = j;
-                /* volatile: the original reloads the field instead of reusing the tested value */
-                nEntryIndex = *(volatile u16*)&pQueue[nMinIndex].archiveIndex;
+                nEntryIndex = pQueue[nMinIndex].archiveIndex;
             }
         }
         nEntryIndex = pQueue[i].archiveIndex;
@@ -348,19 +348,11 @@ int ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, s32 channel) {
 }
 
 
-// PARKED 97.00 (944 bytes, retail's size). Residual: register assignment (retail keeps index in s2
-// without the copy's s4, channel in s4, the constant 1 in s5) and the addiu of the sections pointer
-// one slot early. Storing D_80059F30/34 after D_80059F2C, with no do-while wrappers, beat the
-// three-wrapper body. Without the nIndex copy the body is 2 insns short.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive", func_80029EB0);
-#else
 int func_80029EB0(int index, u32* pStreamFile, int channel, int unused, u16 arg4, u16 arg5, u16 arg6, u16 arg7, u16 arg8, u16 arg9) {
     s16 i;
     s16 nClose;
     char* pFilePath;
     u32 nSections;
-    s32 nIndex;
     CdlLOC* pLoc;
 
     if (pStreamFile == NULL) {
@@ -383,20 +375,19 @@ int func_80029EB0(int index, u32* pStreamFile, int channel, int unused, u16 arg4
 
     ArchiveCdDataSync(0);
     g_ArchiveHeaderOffsetBase = g_CurArchiveOffset;
-    nIndex = index;
     for (i = 0; i < 3; i++) {
         ((s32*)&g_ArchiveSectorLocation)[i] = 0;
     }
 
     ArchiveChangeStreamingFile(pStreamFile);
     g_ArchiveCurEntryIndex = index;
-    g_ArchiveCurFileSector = ArchiveDecodeSector(nIndex);
+    g_ArchiveCurFileSector = ArchiveDecodeSector(index);
     g_ArchiveCurFileSize = ArchiveDecodeAlignedSize(index);
+    g_ArchivePendingReadCount = 1;
 
     g_ArchiveStreamWritePointer = (s8*)((u8*)pStreamFile + (nSections * sizeof(ArchiveStreamFileSectionHeader)) + STREAM_FILE_HEADER_SIZE);
     g_ArchiveStreamSections = (ArchiveStreamFileSectionHeader*)(pStreamFile + 1);
-    g_ArchivePendingReadCount = 1;
-    g_ArchiveCdChannel = channel;
+    g_ArchiveCdChannel = channel & 0xFFFF;
     g_ArchiveStreamQueueIndex = 0;
     g_ArchiveStreamSectionCount = nSections;
     g_ArchiveStreamNextSectionId = 0;
@@ -461,7 +452,6 @@ int func_80029EB0(int index, u32* pStreamFile, int channel, int unused, u16 arg4
     CdControlF(CdlSetloc, (void*)pLoc);
     return 0;
 }
-#endif
 
 
 
@@ -1003,522 +993,183 @@ error:
     CdControlF(CdlNop, NULL);
 }
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive", func_8002B2F0);
+void func_8002B2F0(u_char status) {
+    int entryIndex;
+    u16* pSection; // an ArchiveStreamFileSectionHeader: [0] state, [1] id
+    CdlLOC* pLoc;
+    int i;
+    int j;
+    int k;
 
-/* Parked: objdiff 97.47%, 736 bytes (retail's exact size), 184 vs 184 insns,
- * identical instruction multiset, 8 differing lines in 3 rows, all of them
- * sched2/reorg's choice. func_8002B5D0 is instruction-identical (twin_for 1.000),
- * so this one body parks both; the park below that stub carries the round 418/431
- * permuter history (its best find, 98.28%, needs 185 insns).
- *
- * Residual rows, named:
- *  1. scan-loop head. Retail `move s2,v0` then `addiu v1,s2,1`; this build
- *     `addiu v1,v0,1` then `move s2,v0`. Retail's add READS the copy, so retail's
- *     RTL had the add after the copy - only a two-statement queue index produces
- *     that, and every two-statement form loses the copy entirely (local_alloc loads
- *     straight into the callee-saved register): 183 insns / 732 bytes, cannot link.
- *     With the copy present (the `g_ArchiveStreamQueueIndex++` spelling) the add's
- *     two in-block dependents (the `sw` and the `slt` that feeds the branch) outrank
- *     the copy, which has none, so sched2 emits the add first.
- *  2. the `beq` after CdPosToInt. Retail's slot holds `li v0,1` (the state store's
- *     value); ours `li a1,0x200` (CdGetSector's size argument). levers.md
- *     c-a-call-argument-constant-beats: reorg fills the slot from the target block's
- *     first scheduled insn, and the jal's argument constant is on that block's
- *     critical path while the state constant only feeds a `sh`. No statement order,
- *     volatile store or argument local moves it.
- *  3. consequence of 2: `sll a0,s2,0xb` lands after the write-pointer `lw` instead
- *     of right after `lhu a2` (and this build does not pay the maspsx load-delay
- *     `nop` that row 3 of the round-403 note described, so the size is still retail's).
- *
- * Re-measured this round, all against retail 736 bytes / 184 insns unless stated:
- *   the body below                                            97.47 / 736 / 184  <- parked
- *   `entryIndex = g_ArchiveStreamQueueIndex; g_ArchiveStreamQueueIndex =
- *    entryIndex + 1;`                                         97.93 / 732 / 183
- *   the same with the pCurrent sum between the two statements  97.93 / 732 / 183
- *   one cleanup tail (`CdReadyCallback(NULL); g_ArchiveCurFileSize = 0;`) instead
- *    of the duplicated `if (pCurrent) {...} else {...}`        96.38 / 728 / 182
- *     -> the duplication is load-bearing: it is what makes gcc cross-jump the two
- *        arms into retail's single `.L8002B4C0` block.
- * Verdict: rows 1 and 2 are the two scheduler ceilings levers.md already names
- * (local_alloc tie; call-argument constant beating a store-only constant). Do not
- * re-hunt them; a different loop SHAPE is the only untried direction on row 1.
- *
- * Round 591 tried the one spelling whose increment would READ the copy, the
- * embedded assignment `g_ArchiveStreamQueueIndex = (entryIndex =
- * g_ArchiveStreamQueueIndex) + 1;`: 97.93 / 732 bytes / 183 insns. The front end
- * does make the add read `entryIndex`, but the copy's source then has that one use
- * and local_alloc coalesces the load straight into `$s2` (`lw s2,%lo(q)`), i.e. it
- * lands on the two-statement form and not on retail's third combination. Row 1 is
- * closed in all three configurations reachable from C.
- *
- * Round 592 added two negative results, both at 736 bytes / 184 insns:
- *  - CSE'ing the load into the `pCurrent` base instead of reading `entryIndex`
- *    (`pCurrent = (ArchiveStreamFileSectionHeader*)(g_ArchiveStreamQueueIndex *
- *    sizeof(...) + base); g_ArchiveStreamQueueIndex = entryIndex + 1;`) gives the
- *    load temp a second use and still coalesces: 97.93 / 732 / 183. It is not the
- *    missing second use.
- *  - Row 2: a source local holding the state value (`u16 nLoadedState = 1;` before
- *    `pLoc = ...`) DOES put the right instruction in the delay slot, `li s0,0x1`
- *    (retail: `li v0,0x1`), but the local then crosses the CdGetSector/CdPosToInt
- *    calls so it costs a callee-saved register and the state store moves after the
- *    write-pointer load: 96.71. Born inside the found block instead, cc1 folds it
- *    back to the literal and the body is byte-identical to the park's 97.47. So the
- *    slot's content is decided by where the constant is *materialised*, and no
- *    placement is both in the slot and out of a callee-saved register.
- *
- * ROUND 632 re-measured the parked body (97.47 / 736 / 184, unchanged) and closed
- * three more spellings, all correct code:
- *  - `entryIndex = g_ArchiveStreamQueueIndex;` + `if (++g_ArchiveStreamQueueIndex
- *    >= count)` (the load, then the pCurrent sum, then a pre-increment of the
- *    GLOBAL): 97.93 / 732 / 183 - cse folds the pre-increment's read back onto the
- *    load pseudo, so it degenerates to the no-copy shape, not to retail's third
- *    combination.
- *  - ArchiveStreamLoadSection's own matched found-block spelling (volatile state
- *    store + `u16 nSectionId` local + `pCurrent->id = nSectionId;` +
- *    `g_ArchiveStreamNextSectionId = nSectionId + 1;`): 94.50 / 732 / 183. The
- *    volatile store blocks the second `lhu` that retail re-reads, so a shared scan
- *    loop does NOT imply a shared found-block: these two bodies need the plain
- *    state store plus the two volatile id reads.
- *  - preset screen `try_flags.sh ... func_8002B2F0 --gp -G0`: 94.29, so this unit's
- *    -G8 is right.
- *
- * ROUND 664 (family-leader lane, this clone) re-measured the body below unchanged at
- * 97.47 / 736 / 184 and closed the last untried direction, the loop SHAPE: a
- * `while (i < count) { ...; i++; }` spelling emits byte-identical output (97.47 / 736
- * / 184), so the loop head is not reachable from C either. The then-block was also
- * re-read against retail memory-op by memory-op and it already agrees (id read,
- * state store, id read, write-pointer load, id store, next-id store), which leaves
- * exactly three deltas in the whole function: the loop head's `addiu`/`move` order,
- * which `li` fills the `beq` slot, and where the sector-offset `sll` lands. All three
- * are sched2/reorg decisions on identical RTL, so the C is final: func_8002B2F0 and
- * func_8002B5D0 (instruction-identical, twin_for 1.000) are both closed by the two
- * ceilings below. Do not spend another lane on this family's source.
- *
- * void func_8002B2F0(u_char status) {
- *     int entryIndex;
- *     ArchiveStreamFileSectionHeader* pCurrent;
- *     CdlLOC* pLoc;
- *     u8* pBuf;
- *     int i;
- *     int k;
- *     int l;
- *
- *     if (status != CdlDataReady)
- *         goto error;
- *
- *     if (g_ArchiveStreamStopFlag > 0) {
- *         CdReadyCallback(NULL);
- *         CdDataCallback(NULL);
- *         g_ArchiveCurFileSize = 0;
- *         ArchiveCdSeekToFile(g_ArchiveCdChannel);
- *         g_ArchivePendingReadCount = 0;
- *         return;
- *     }
- *
- *     if (g_ArchiveCurFileSize > 0) {
- *         for (i = 0; i < g_ArchiveStreamSectionCount; i++) {
- *             entryIndex = g_ArchiveStreamQueueIndex++;
- *             pCurrent = (ArchiveStreamFileSectionHeader*)(entryIndex * sizeof(ArchiveStreamFileSectionHeader) + (mem_addr)g_ArchiveStreamSections);
- *             if (g_ArchiveStreamQueueIndex >= g_ArchiveStreamSectionCount)
- *                 g_ArchiveStreamQueueIndex = 0;
- *             if (pCurrent->state == ARCHIVE_STREAM_FILE_NOT_LOADED)
- *                 break;
- *         }
- *
- *         if (pCurrent->state != ARCHIVE_STREAM_FILE_NOT_LOADED)
- *             goto errorNoInc;
- *
- *         pLoc = &g_ArchiveSectorLocation;
- *         CdGetSector(pLoc, 3);
- *         if (CdPosToInt(pLoc) == g_ArchiveCurFileSector) {
- *             pCurrent->state = 1;
- *             pCurrent->id = *(volatile u16*)&g_ArchiveStreamNextSectionId;
- *             g_ArchiveStreamNextSectionId = *(volatile u16*)&g_ArchiveStreamNextSectionId + 1;
- *             CdGetSector((u8*)(entryIndex * CD_SECTOR_SIZE - (-(mem_addr)*(s8* volatile*)&g_ArchiveStreamWritePointer)), CD_SECTOR_SIZE / 4);
- *             g_ArchiveCurFileSize -= CD_SECTOR_SIZE;
- *             g_ArchiveCurFileSector += 1;
- *             if (g_ArchiveCurFileSize > 0)
- *                 return;
- *         } else {
- *             g_ArchiveStreamSectionPositionErrors += 1;
- *             pBuf = g_ArchiveSectorScratch;
- *             CdGetSector(pBuf, CD_SECTOR_SIZE / 4);
- *             goto error;
- *         }
- *     }
- *
- *     if (pCurrent) {
- *         CdReadyCallback(NULL);
- *         g_ArchiveCurFileSize = 0;
- *         return;
- *     } else {
- *         CdReadyCallback(NULL);
- *         g_ArchiveCurFileSize = 0;
- *         return;
- *     }
- *
- * error:
- *     g_ArchiveReadRetryCount += 1;
- * errorNoInc:
- *     g_ArchiveSavedReadyCallback = CdReadyCallback(NULL);
- *     CdIntToPos(g_ArchiveCurFileSector, &g_ArchiveCdCurLocation);
- *     if (g_ArchiveReadRetryCount < 3) {
- *         g_ArchiveCdDriveError = ARCHIVE_CD_DRIVE_ERR_READ;
- *     } else {
- *         for (k = 9999; k >= 0; k--) {
- *             for (l = 1999; l >= 0; l--) {
- *             }
- *         }
- *         g_ArchiveReadRetryCount = 0;
- *         g_ArchiveCdDriveError = ARCHIVE_CD_DRIVE_ERR_HALT;
- *         g_ArchiveCdReadRetryExhaustedCount += 1;
- *     }
- *     g_ArchiveCdDriveState = ARCHIVE_CD_DRIVE_ERROR;
- *     CdSyncCallback(&ArchiveCdDriveCommandHandler);
- *     CdControlF(CdlNop, NULL);
- * }
- *
- *
- * ROUND 678 (family-leader lane) re-measured the body below LIVE (un-parked, so the
- * number is not a stale object): 97.47 / 736 bytes / 184 insns, the same three rows,
- * nothing else - the park is accurate.
- * One new negative result, the only untried lever this family had left: the rounds
- * 660/663/666 `do { ... } while (0)` GROUP BARRIER, which re-ranks allocnos and
- * re-blocks a body from source alone. Wrapping the found-block's state store
- * (`do { pCurrent->state = 1; } while (0);` as the then-arm's first statement) to try
- * to make `li v0,1` the target block's first scheduled insn - and so retail's beq
- * delay-slot fill - compiles BYTE-IDENTICALLY to the un-barriered body: 97.47 / 736
- * / 184, the same 8 differing lines. cc1 drops the one-iteration loop before sched2
- * here, so the barrier does not reach intra-block order (it only moves a
- * callee-saved HAND-OUT, and this body's hand-out is already retail's). The family
- * stays closed: both residual rows are reorg/sched2 on identical RTL.
- *
- * ROUND 698 re-measured the body LIVE again: 97.47 / 736 / 184, the same three
- * rows. Preset screen re-run on this exact body: gcc-2.7.2-cdk-psx 95.67,
- * `--opt -O3` 82.52 (2.6.0-psx does not compile this unit). No new direction
- * found; the family stays closed.
- *
- * ROUND 718 (family-leader lane, this clone) re-measured the body below LIVE:
- * 97.47 / 736 bytes / 184 insns, the same eight differing lines in the same three
- * rows, so the park is accurate and not a stale object. Two new negative results:
- *  - the found-block's size constant shared with the else arm (a `u32 nSectorWords =
- *    CD_SECTOR_SIZE / 4;` set before `pLoc = &g_ArchiveSectorLocation;` and passed to
- *    both CdGetSector calls) compiles BYTE-IDENTICALLY: 97.47 / 736 / 184. gcc
- *    rematerialises the constant per use, so `li a1,0x200` stays in the found block
- *    and still wins the beq slot - row 2 is not reachable by sharing the constant.
- *  - a cleaner spelling of the double negation, `u32 nWritePointer;
- *    nWritePointer = *(volatile u32*)&g_ArchiveStreamWritePointer;` followed by
- *    `CdGetSector((u8*)(entryIndex * CD_SECTOR_SIZE + nWritePointer), CD_SECTOR_SIZE
- *    / 4)` measures the same 97.47 / 736 / 184, so it is a drop-in for the body below
- *    whenever this is un-parked again (the plain non-volatile read without it is the
- *    already-recorded 96.81 / 740 / 185 row); permute.sh still refuses the body
- *    ('conversion to non-scalar type requested'), so the family cannot be permuted.
- * Rows 1 and 2 remain the two scheduler ceilings named above: FAMILY STAYS CLOSED.
- *
- * ROUND 740 (family-leader lane, this clone) un-parked the body below and measured it
- * LIVE: 97.47 / 736 bytes / 184 insns, the same eight differing lines in the same
- * three rows - the park is accurate and func_8002B2F0 is still the instruction-for-
- * instruction twin of func_8002B5D0.
- * One new negative result, on the one lever every earlier round recorded as untried:
- * "permute.sh cannot run this body, so a parsability re-spelling is a prerequisite".
- * The round-702 spelling (id locals instead of the two volatile casts, plain
- * `entryIndex * CD_SECTOR_SIZE + (mem_addr)g_ArchiveStreamWritePointer` instead of
- * the double negation) was written live and measured 97.46 / 728 bytes / 182 insns,
- * and permute.sh on it dies with the SAME 'conversion to non-scalar type requested',
- * reported against the preprocessed text rather than the extracted body. So the
- * refusal is not the volatile read or the double negation, and re-spelling the body
- * does not open the permuter here: the permuter path is closed for the family, not
- * merely blocked on this body.
- *
- * ROUND 769 (family-leader lane, this clone) re-measured the body below LIVE:
- * 97.47 / 736 bytes / 184 insns, the same eight differing lines in the same three
- * rows, so the park is accurate. One new negative result, the one re-blocking tool
- * not recorded here: the GOTO BACK EDGE on the scan loop (`i = 0; if (i < count) {
- * scanLoop: ...; if (pCurrent->state != ARCHIVE_STREAM_FILE_NOT_LOADED) { i++;
- * if (i < count) goto scanLoop; } }`), which removes the loop note and so the
- * loop.c giv/hoist treatment. It is 95.59 / 732 bytes / 183 insns: the `move s2,v0`
- * copy and the maspsx load-delay `nop` are both gone (the load coalesces into the
- * callee-saved register, as in the round-551 two-statement row) and the whole
- * register map mirrors - the `i` counter takes `$a1` where retail has `$a0`, the
- * section count `$a2` where retail has `$a1`, so every downstream `slt`/`sw` operand
- * swaps. Four bytes short, unlinkable. Rows 1 and 2 are unchanged: FAMILY CLOSED.
- */
+    if (status != CdlDataReady)
+        goto error;
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive", func_8002B5D0);
-
-/* Parked: objdiff 97.47%, 736 bytes (retail's exact size), instruction multiset
- * identical, 184 vs 184 insns. Three delta rows: one in the scan loop and two in
- * the found-block after CdPosToInt, all of them sched2/local_alloc's choice.
- * func_8002B2F0 is instruction-identical to this function, so one body closes both.
- *
- *  1. The beq on the CdPosToInt result: retail puts `li v0,0x1` (the state value)
- *     in the delay slot, we put `li a1,0x200` (the CdGetSector size). The then-block
- *     is the branch target's only predecessor, so reorg fills eagerly from its first
- *     scheduled insn - and ours is the call-argument constant, because it feeds the
- *     jal which sits on the block's critical path while the state constant only feeds
- *     a store. rank_for_schedule compares priority first, so source order does not
- *     reach this one: the dependency graph has to change.
- *  2. Consequence: `sll a0,s2,0xb` (entryIndex * CD_SECTOR_SIZE) lands in the
- *     `lw g_ArchiveStreamWritePointer` load slot instead of in `lhu a2`'s.
- *  3. Loop head: retail `move s2,v0` then `addiu v1,s2,1`, ours `addiu v1,v0,1`
- *     then the copy (local_alloc coalesced the add with the load temp).
- *
- * Measured this round, all at 736 bytes unless stated: volatile state store
- * (`*(volatile u16*)&pCurrent->state = 1;`, the spelling ArchiveStreamLoadSection
- * needs) 96.67; a `s8* volatile* pWritePointer` local holding the write pointer's
- * address 97.47, same rows, and it does NOT make the body permuter-parsable; a u16
- * id local between the two counter reads 97.47, same rows.
- * Earlier rounds: `entryIndex = g_ArchiveStreamQueueIndex++;` is what makes the copy
- * to $s2 exist (two statements: 97.47); both id reads must be volatile or cse merges
- * them (both plain 96.40 / 732 bytes); the write pointer read must be volatile
- * (plain 96.81 / 740 bytes - sched2 hoists the load above the state store and maspsx
- * then inserts a load-delay nop); `pCurrent = &g_ArchiveStreamSections[entryIndex]`
- * 97.00 (base-first addu); `pCurrent = NULL;` before the scan 93.83; sector-offset
- * and destination-pointer locals 96.48-96.67 (gcc folds them back); gcc-2.7.2-cdk
- * 95.67, -O3 82.52, gcc-2.6.0 -O2 -G8 identical 97.47.
- *
- * permute.sh cannot run this body: the permuter's C parser rejects it ('conversion
- * to non-scalar type requested' on the preprocessed body), so a re-spelled write
- * pointer / id read is a prerequisite for any permuter attempt.
- *
- * The `if (pCurrent) {...} else {...}` tail duplicates the cleanup arm and reads
- * pCurrent uninitialised when the scan loop never runs - retail's asm does the same
- * (it loads 0($s1) with $s1 never set at .L8002B6C4), so the original source had
- * that bug too. This shape is worth 93.83 -> 97.47 through register allocation
- * alone; prefer an initialised spelling if one ever measures the same.
- *
- * void func_8002B5D0(u_char status) {
- *     int entryIndex;
- *     ArchiveStreamFileSectionHeader* pCurrent;
- *     CdlLOC* pLoc;
- *     u8* pBuf;
- *     int i;
- *     int k;
- *     int l;
- *
- *     if (status != CdlDataReady)
- *         goto error;
- *
- *     if (g_ArchiveStreamStopFlag > 0) {
- *         CdReadyCallback(NULL);
- *         CdDataCallback(NULL);
- *         g_ArchiveCurFileSize = 0;
- *         ArchiveCdSeekToFile(g_ArchiveCdChannel);
- *         g_ArchivePendingReadCount = 0;
- *         return;
- *     }
- *
- *     if (g_ArchiveCurFileSize > 0) {
- *         for (i = 0; i < g_ArchiveStreamSectionCount; i++) {
- *             entryIndex = g_ArchiveStreamQueueIndex++;
- *             pCurrent = (ArchiveStreamFileSectionHeader*)(entryIndex * sizeof(ArchiveStreamFileSectionHeader) + (mem_addr)g_ArchiveStreamSections);
- *             if (g_ArchiveStreamQueueIndex >= g_ArchiveStreamSectionCount)
- *                 g_ArchiveStreamQueueIndex = 0;
- *             if (pCurrent->state == 0)
- *                 break;
- *         }
- *
- *         if (pCurrent->state != 0)
- *             goto errorNoInc;
- *
- *         pLoc = &g_ArchiveSectorLocation;
- *         CdGetSector(pLoc, 3);
- *         if (CdPosToInt(pLoc) == g_ArchiveCurFileSector) {
- *             pCurrent->state = 1;
- *             pCurrent->id = *(volatile u16*)&g_ArchiveStreamNextSectionId;
- *             g_ArchiveStreamNextSectionId = *(volatile u16*)&g_ArchiveStreamNextSectionId + 1;
- *             CdGetSector((u8*)(entryIndex * CD_SECTOR_SIZE - (-(mem_addr)*(s8* volatile*)&g_ArchiveStreamWritePointer)), CD_SECTOR_SIZE / 4);
- *             g_ArchiveCurFileSize -= CD_SECTOR_SIZE;
- *             g_ArchiveCurFileSector += 1;
- *             if (g_ArchiveCurFileSize > 0)
- *                 return;
- *         } else {
- *             g_ArchiveStreamSectionPositionErrors += 1;
- *             pBuf = g_ArchiveSectorScratch;
- *             CdGetSector(pBuf, CD_SECTOR_SIZE / 4);
- *             goto error;
- *         }
- *     }
- *
- *     if (pCurrent) {
- *         CdReadyCallback(NULL);
- *         g_ArchiveCurFileSize = 0;
- *         return;
- *     } else {
- *         CdReadyCallback(NULL);
- *         g_ArchiveCurFileSize = 0;
- *         return;
- *     }
- *
- * error:
- *     g_ArchiveReadRetryCount += 1;
- * errorNoInc:
- *     g_ArchiveSavedReadyCallback = CdReadyCallback(NULL);
- *     CdIntToPos(g_ArchiveCurFileSector, &g_ArchiveCdCurLocation);
- *     if (g_ArchiveReadRetryCount < 3) {
- *         g_ArchiveCdDriveError = ARCHIVE_CD_DRIVE_ERR_READ;
- *     } else {
- *         for (k = 9999; k >= 0; k--) {
- *             for (l = 1999; l >= 0; l--) {
- *             }
- *         }
- *         g_ArchiveReadRetryCount = 0;
- *         g_ArchiveCdDriveError = ARCHIVE_CD_DRIVE_ERR_HALT;
- *         g_ArchiveCdReadRetryExhaustedCount += 1;
- *     }
- *     g_ArchiveCdDriveState = ARCHIVE_CD_DRIVE_ERROR;
- *     CdSyncCallback(&ArchiveCdDriveCommandHandler);
- *     CdControlF(CdlNop, NULL);
- * }
- *
- * ROUND 418 (measurements on the body below, all with the permuter's
- * `entryIndex * 8` substitution in place - it scores the same 97.47 and is what
- * makes the body parsable, so the sizeof spelling is not the blocker):
- *  - permuter ran (4 min, -j 2, 1667 iterations, base=335 best=197). Its best
- *    edit is a real find but cannot link: `nOffset = entryIndex * 8 + base;
- *    pCurrent = (ArchiveStreamFileSectionHeader*)nOffset;` plus `pIdHeader =
- *    pCurrent; pIdHeader->id = ...;` with the tail test moved to `if (pIdHeader)`
- *    scores 98.28% and fixes the `sll a0,s2,0xb` slot (row 2's cascade), but it
- *    needs one extra `move s0,s1` - 740 bytes / 185 insns against retail's 184,
- *    so it can never link. The copy is the price of two live pseudos for one
- *    pointer (pIdHeader must survive to the tail test).
- *  - with the tail test back on `pCurrent` (pIdHeader only around the id store)
- *    gcc coalesces it away: 97.47 / 736 bytes, the same 8 lines as below, i.e.
- *    the nOffset split also folds back.
- *  - the ArchiveStreamLoadSection live-in trick does fix row 1 but mirrors the
- *    pair: `void func_8002B5D0(u_char status, s32 entryIndex)` gives retail's
- *    `move s1,v0 / addiu v1,s1,1` and then the header pointer takes $s2 instead
- *    of $s1 and the prologue grows a `sw s1,28(sp)` - 96.71 / 740 bytes / 185
- *    insns. Rejected.
- * Verdict unchanged: row 1 needs the index to be a live-in in $s2 (unreachable:
- * the entry parameter lands in $s1), and row 2 is the c-a-call-argument-constant
- * reorg ceiling. Park.
- *
- * ROUND 431 re-measured the body above (all with the sizeof spelling, live, in
- * this unit):
- *  - the DOUBLE NEGATION on the destination sum is the best spelling found so
- *    far and is what the body above now carries: `entryIndex * CD_SECTOR_SIZE -
- *    (-(mem_addr)*(s8* volatile*)&g_ArchiveStreamWritePointer)` (levers.md
- *    c-double-negation-works-on-a-mem-field-base) lands the shift in $a0 exactly
- *    as retail does and removes the maspsx load-delay nop, so the residual is
- *    now a PURE REORDER: identical instruction multiset, identical registers,
- *    184 insns / 736 bytes, 8 differing lines in 4 moved positions. Retail's
- *    block order is [slot li v0,1][li a1,0x200][lhu a2][sll a0][sh v0,0(s1)]
- *    [lhu v0][lw v1][addiu][sh a2,2(s1)][sw v0][jal][addu a0,a0,v1]; ours is
- *    [slot li a1,0x200][lhu a2][li v0,1][sh v0,0(s1)][lhu v0][lw v1][sll a0]
- *    [addiu][sh a2,2(s1)][sw v0][jal][addu a0,a0,v1]. Only the positions of
- *    li v0,1 and sll a0 differ; the score is still 97.47.
- *  - both id reads plain (no volatile cast) CSE to ONE lhu: 96.40 / 732 bytes /
- *    183 insns, so the volatile read is load-bearing.
- *  - hoisting the first id read into a `u16 nSectionId` local and moving the
- *    state store after it compiles BYTE-IDENTICALLY to the body above: the four
- *    found-block statements can be permuted in source with no effect, i.e. these
- *    rows are the scheduler's and not the C's.
- *  - gcc-2.7.2-cdk -O2 -G8: 95.67 (worse, as in round 403).
- * Verdict: park. The two remaining rows are one sched2 ordering decision and one
- * reorg priority decision; nothing in the C reaches them.
- *
- * ROUND 551 measured the last untried direction on row 1 - a different loop SHAPE:
- * the same scan written `i = 0; while (i < count) { entryIndex = qindex; qindex =
- * entryIndex + 1; pCurrent = ...; if (qindex >= count) qindex = 0; if
- * (pCurrent->state == 0) break; i++; }` is 97.93 / 732 bytes / 183 insns - the
- * higher score, but four bytes short so it cannot link: the two-statement index
- * lets the load coalesce straight into $s2 (`lw s2,%lo(qindex)`), so the copy is
- * gone. That leaves row 1 exactly two reachable RTLs (copy with the add reading
- * the load temp at 97.47 / 736, or no copy with the add reading $s2 at 97.93 /
- * 732); retail's third combination, copy present AND the add reading it, needs the
- * load temp live past the copy while the increment reads the copy, and no
- * statement supplies a post-copy use of the load whose instructions retail lacks.
- *
- * ROUND 633 closed the last structural variant of row 1, TWO DISTINCT pseudos for
- * the index (`nIndex = g_ArchiveStreamQueueIndex; entryIndex = nIndex;` then the
- * `pCurrent` sum off `entryIndex` and `g_ArchiveStreamQueueIndex = entryIndex + 1;`).
- * The middle copy is what would hand the value from a caller-saved temp to the
- * callee-saved register, so this was the one shape whose RTL has retail's
- * [copy][add reading the copy] pair - and gcc deletes the copy anyway: global
- * alloc propagates the load straight into `$s2` (`lui s2 / lw s2,%lo(q)`, no
- * `move s2,v0`), 97.93 / 732 bytes / 183 insns, the same body the one-variable
- * two-statement spelling produces. Together with rounds 403/551/591/592 this is
- * six spellings reaching only two RTLs, so row 1 stays closed: the copy survives
- * only when the load temp keeps a second use, and that second use is always the add.
- * Rows 2 and 3 were not re-attacked: round 592 closed both placements of the state
- * constant, and they are the c-a-call-argument-constant reorg fill.
- *
- * ROUND 665 (family-leader lane) re-measured the body above live, with
- * ARCHIVE_READ_RETRY_MAX in place of the literal 3: unchanged at 97.47 / 736 bytes
- * / 184 insns, the same three rows and nothing else. Family stays closed; no lane.
- *
- * ROUND 682 (family-leader lane) re-measured the body below LIVE once more:
- * 97.47 / 736 bytes / 184 insns, the same eight differing lines in the same three
- * rows, so the park is accurate and not a stale object. No new spelling was
- * measured because the one class of spelling left for row 1 is ruled out by the
- * evidence already here: retail's `move s2,v0` survives only while the LOAD temp
- * keeps a use besides the copy, every instruction of retail's loop head is already
- * accounted for, and a copy with the add reading the copy is the serialized shape
- * the two-statement spelling produces - at 183 insns / 732 bytes, four bytes short.
- * Rows 2 and 3 stay the c-a-call-argument-constant reorg fill. FAMILY CLOSED:
- * func_8002B2F0 and func_8002B5D0 need no further lane.
- *
- * ROUND 702 (family-leader lane, this clone) re-measured the body below LIVE:
- * 97.47 / 736 bytes / 184 insns, the same eight lines in the same three rows, so the
- * park is accurate. One new negative result, the twin's found-block ORDER taken
- * whole: ArchiveStreamLoadSection (matched, 400 bytes, asm
- * sh state / lhu nextId / sll / addiu / sh id / sh nextId) reads the id into a
- * `u16 nSectionId` local, stores the state in between, then reads the counter a
- * second time into `u16 nNextSectionId` - the intervening store blocks the CSE, so
- * the two volatile casts are not needed. Written that way here
- * (`nSectionId = g_ArchiveStreamNextSectionId; pCurrent->state = 1;
- * nNextSectionId = g_ArchiveStreamNextSectionId + 1; pCurrent->id = nSectionId;
- * g_ArchiveStreamNextSectionId = nNextSectionId;`) the memory order of the then-block
- * is retail's and the body is permuter-parsable, but gcc coalesces both locals into
- * the read temps: 97.46 / 728 bytes / 182 insns, eight bytes short, so it cannot
- * link. No new best; the three rows are unchanged and stay the two named ceilings.
- *
- * ROUND 722 (family-leader lane, this clone) confirmed the twinship and re-measured
- * the body below LIVE against THIS stub (previously every number above was taken on
- * func_8002B2F0): 97.47 / 736 bytes / 184 insns, and after stripping the address
- * column the two stubs' .s differ only in glabel/.size and the branch targets, so
- * twin_for's 1.000 is exact. The three rows are the same three (loop head
- * `addiu v1,v0,1` before the `move s2,v0`; `li a1,0x200` instead of `li v0,0x1` in
- * the beq slot; `sll a0,s2,0xb` after the write-pointer load instead of after
- * `lhu a2`). No new spelling was measured: rounds 403/418/431/551/591/592/633/702
- * already took six spelling families to only two reachable RTLs, and the copy's
- * existence is explained by the index being live in $s2 across the CdGetSector and
- * CdPosToInt calls while local_alloc will not load straight into it here. The park
- * is accurate for both stubs; the family stays closed.
- */
-
-
-// param0 is unused by the body. The scan's index variable IS the second parameter:
-// retail keeps its value live into the loop in $a1, which a local born inside the
-// loop cannot reproduce (it folds into the load temp), and an initialised local
-// costs the `li` retail does not have.
-void ArchiveStreamLoadSection(s32 unused, s32 nQueueIndex) {
-    s16 i;
-    s32 nSectorOffset;
-    u16 nSectionId;
-    u16 nNextSectionId;
-    ArchiveStreamFileSectionHeader* pHeader;
+    if (g_ArchiveStreamStopFlag > 0) {
+        CdReadyCallback(NULL);
+        CdDataCallback(NULL);
+        g_ArchiveCurFileSize = 0;
+        ArchiveCdSeekToFile(g_ArchiveCdChannel);
+        g_ArchivePendingReadCount = 0;
+        return;
+    }
 
     if (g_ArchiveCurFileSize > 0) {
         for (i = 0; i < g_ArchiveStreamSectionCount; i++) {
-            nQueueIndex = g_ArchiveStreamQueueIndex++;
-            pHeader = (ArchiveStreamFileSectionHeader*)(nQueueIndex * sizeof(ArchiveStreamFileSectionHeader) + (mem_addr)g_ArchiveStreamSections);
+            pSection = (u16*)&g_ArchiveStreamSections[g_ArchiveStreamQueueIndex];
+            entryIndex = g_ArchiveStreamQueueIndex;
+            g_ArchiveStreamQueueIndex++;
             if (g_ArchiveStreamQueueIndex >= g_ArchiveStreamSectionCount)
                 g_ArchiveStreamQueueIndex = 0;
-            if (pHeader->state == ARCHIVE_STREAM_FILE_NOT_LOADED)
+            if (pSection[0] == ARCHIVE_STREAM_FILE_NOT_LOADED)
                 break;
         }
 
-        if (pHeader->state == ARCHIVE_STREAM_FILE_NOT_LOADED) {
+        if (pSection[0] != ARCHIVE_STREAM_FILE_NOT_LOADED)
+            goto errorNoInc;
+
+        pLoc = &g_ArchiveSectorLocation;
+        CdGetSector(pLoc, 3);
+        if (CdPosToInt(pLoc) == g_ArchiveCurFileSector) {
+            pSection[1] = g_ArchiveStreamNextSectionId;
+            pSection[0] = 1;
+            g_ArchiveStreamNextSectionId++;
+            CdGetSector(g_ArchiveStreamWritePointer + entryIndex * CD_SECTOR_SIZE, CD_SECTOR_SIZE / 4);
+            g_ArchiveCurFileSize -= CD_SECTOR_SIZE;
+            g_ArchiveCurFileSector += 1;
+            if (g_ArchiveCurFileSize > 0)
+                return;
+        } else {
+            g_ArchiveStreamSectionPositionErrors += 1;
+            CdGetSector(g_ArchiveSectorScratch, CD_SECTOR_SIZE / 4);
+            goto error;
+        }
+    }
+
+    CdReadyCallback(NULL);
+    g_ArchiveCurFileSize = 0;
+    return;
+
+error:
+    g_ArchiveReadRetryCount += 1;
+errorNoInc:
+    g_ArchiveSavedReadyCallback = CdReadyCallback(NULL);
+    CdIntToPos(g_ArchiveCurFileSector, &g_ArchiveCdCurLocation);
+    if (g_ArchiveReadRetryCount < ARCHIVE_READ_RETRY_MAX) {
+        g_ArchiveCdDriveError = ARCHIVE_CD_DRIVE_ERR_READ;
+    } else {
+        for (j = 9999; j >= 0; j--) {
+            for (k = 1999; k >= 0; k--) {
+            }
+        }
+        g_ArchiveReadRetryCount = 0;
+        g_ArchiveCdDriveError = ARCHIVE_CD_DRIVE_ERR_HALT;
+        g_ArchiveCdReadRetryExhaustedCount += 1;
+    }
+    g_ArchiveCdDriveState = ARCHIVE_CD_DRIVE_ERROR;
+    CdSyncCallback(&ArchiveCdDriveCommandHandler);
+    CdControlF(CdlNop, NULL);
+}
+
+void func_8002B5D0(u_char status) {
+    int entryIndex;
+    u16* pSection; // an ArchiveStreamFileSectionHeader: [0] state, [1] id
+    CdlLOC* pLoc;
+    int i;
+    int j;
+    int k;
+
+    if (status != CdlDataReady)
+        goto error;
+
+    if (g_ArchiveStreamStopFlag > 0) {
+        CdReadyCallback(NULL);
+        CdDataCallback(NULL);
+        g_ArchiveCurFileSize = 0;
+        ArchiveCdSeekToFile(g_ArchiveCdChannel);
+        g_ArchivePendingReadCount = 0;
+        return;
+    }
+
+    if (g_ArchiveCurFileSize > 0) {
+        for (i = 0; i < g_ArchiveStreamSectionCount; i++) {
+            pSection = (u16*)&g_ArchiveStreamSections[g_ArchiveStreamQueueIndex];
+            entryIndex = g_ArchiveStreamQueueIndex;
+            g_ArchiveStreamQueueIndex++;
+            if (g_ArchiveStreamQueueIndex >= g_ArchiveStreamSectionCount)
+                g_ArchiveStreamQueueIndex = 0;
+            if (pSection[0] == ARCHIVE_STREAM_FILE_NOT_LOADED)
+                break;
+        }
+
+        if (pSection[0] != ARCHIVE_STREAM_FILE_NOT_LOADED)
+            goto errorNoInc;
+
+        pLoc = &g_ArchiveSectorLocation;
+        CdGetSector(pLoc, 3);
+        if (CdPosToInt(pLoc) == g_ArchiveCurFileSector) {
+            pSection[1] = g_ArchiveStreamNextSectionId;
+            pSection[0] = 1;
+            g_ArchiveStreamNextSectionId++;
+            CdGetSector(g_ArchiveStreamWritePointer + entryIndex * CD_SECTOR_SIZE, CD_SECTOR_SIZE / 4);
+            g_ArchiveCurFileSize -= CD_SECTOR_SIZE;
+            g_ArchiveCurFileSector += 1;
+            if (g_ArchiveCurFileSize > 0)
+                return;
+        } else {
+            g_ArchiveStreamSectionPositionErrors += 1;
+            CdGetSector(g_ArchiveSectorScratch, CD_SECTOR_SIZE / 4);
+            goto error;
+        }
+    }
+
+    CdReadyCallback(NULL);
+    g_ArchiveCurFileSize = 0;
+    return;
+
+error:
+    g_ArchiveReadRetryCount += 1;
+errorNoInc:
+    g_ArchiveSavedReadyCallback = CdReadyCallback(NULL);
+    CdIntToPos(g_ArchiveCurFileSector, &g_ArchiveCdCurLocation);
+    if (g_ArchiveReadRetryCount < ARCHIVE_READ_RETRY_MAX) {
+        g_ArchiveCdDriveError = ARCHIVE_CD_DRIVE_ERR_READ;
+    } else {
+        for (j = 9999; j >= 0; j--) {
+            for (k = 1999; k >= 0; k--) {
+            }
+        }
+        g_ArchiveReadRetryCount = 0;
+        g_ArchiveCdDriveError = ARCHIVE_CD_DRIVE_ERR_HALT;
+        g_ArchiveCdReadRetryExhaustedCount += 1;
+    }
+    g_ArchiveCdDriveState = ARCHIVE_CD_DRIVE_ERROR;
+    CdSyncCallback(&ArchiveCdDriveCommandHandler);
+    CdControlF(CdlNop, NULL);
+}
+
+void ArchiveStreamLoadSection(s32 unused0, s32 unused1) {
+    s16 i;
+    s32 nEntryIndex;
+    s32 nSectorOffset;
+    u16* pSection; // an ArchiveStreamFileSectionHeader: [0] state, [1] id
+
+    if (g_ArchiveCurFileSize > 0) {
+        for (i = 0; i < g_ArchiveStreamSectionCount; i++) {
+            pSection = (u16*)&g_ArchiveStreamSections[g_ArchiveStreamQueueIndex];
+            nEntryIndex = g_ArchiveStreamQueueIndex;
+            g_ArchiveStreamQueueIndex++;
+            if (g_ArchiveStreamQueueIndex >= g_ArchiveStreamSectionCount)
+                g_ArchiveStreamQueueIndex = 0;
+            if (pSection[0] == ARCHIVE_STREAM_FILE_NOT_LOADED)
+                break;
+        }
+
+        if (pSection[0] == ARCHIVE_STREAM_FILE_NOT_LOADED) {
             i = 0;
-            // volatile: retail stores the state before it reloads the id counter
-            *(volatile u16*)&pHeader->state = 1;
-            nSectionId = g_ArchiveStreamNextSectionId;
-            nNextSectionId = nSectionId + 1;
-            pHeader->id = nSectionId;
-            g_ArchiveStreamNextSectionId = nNextSectionId;
-            nSectorOffset = nQueueIndex * CD_SECTOR_SIZE;
+            pSection[0] = 1;
+            pSection[1] = g_ArchiveStreamNextSectionId;
+            g_ArchiveStreamNextSectionId++;
+            nSectorOffset = nEntryIndex * CD_SECTOR_SIZE;
             for (; i < RETRY_COUNT; i++) {
                 if (PCread(g_ArchiveStreamFileHandle, (u8*)(nSectorOffset + (mem_addr)g_ArchiveStreamWritePointer), CD_SECTOR_SIZE) != 0)
                     break;
@@ -1529,31 +1180,12 @@ void ArchiveStreamLoadSection(s32 unused, s32 nQueueIndex) {
         } else {
             g_ArchiveCurFileSize = 0;
         }
+        if (g_ArchiveCurFileSize > 0)
+            return;
     }
 
-    if (g_ArchiveCurFileSize <= 0)
-        g_ArchiveCurFileSize = 0;
+    g_ArchiveCurFileSize = 0;
 }
-/* The queue-index copy in this body (round 334 posed it as a live-range question;
- * round 335 closed it). Retail's loop head is
- *     lw v0,q / addu a1,v0,zero / addiu v1,a1,1 / sll v0,a1,3 / sw v1,q
- * The copy only comes out FIRST when the index variable is already live at the load.
- * A local born inside the loop is coalesced into the load temp, and the copy then
- * lands after the addiu with the add reading the temp (that is the 400-byte
- * measurement with a wrong order); an initialised local gives retail's loop byte
- * for byte but costs a `li a1,-1` retail has no room for (404 bytes). The live-in
- * has to come from an instruction that already exists, and it does: the function's
- * SECOND PARAMETER, which the caller (func_80029EB0) clears in the jal delay slot -
- * so the scan's index variable IS that parameter and its initial value is free.
- * 400 bytes / 100.00%; param0 is unused, which is why the caller passes two zeros.
- * `*(volatile u16*)&pHeader->state = 1;` is load-bearing (93.90% without it): retail
- * stores the state before reloading the id counter and the volatile blocks the CSE
- * that would otherwise sink the store.
- * func_8002B2F0 / func_8002B5D0 hold the same loop, but there the copy goes to $s2
- * (the index lives across the CdGetSector call, so it is callee-saved and cannot be
- * coalesced anyway) - the live-in question does not arise, and their residual is the
- * sched2 delay-slot tie documented above func_8002B5D0.
- */
 
 void ArchiveRestorePendingCount(void) {
     g_ArchivePendingReadCount = g_ArchiveStreamQueueCount;

@@ -31,17 +31,14 @@ void GfxLoadClutsAccelerated(u8* pData, int x, u16 y) {
     count = *pOffset++;
     offset = 0;
     rect.y = y;
-    // Load-bearing block: without it gcc puts pData in $s3 and &rect in $s4.
-    do {
-        while (count-- > 0) {
-            pClut = (u16*)(*pOffset++ + (mem_addr)pData);
-            rect.w = *pClut++;
-            rect.h = *pClut++;
-            rect.x = x + offset;
-            offset += 0x40;
-            g_GfxLoadImageRect = &rect;
-            g_GfxLoadImageData = (u_long*)pClut;
-            GfxLoadImageAccelerated();
-        }
-    } while (0);
+    while (count-- > 0) {
+        pClut = (u16*)(*pOffset++ + (mem_addr)pData);
+        rect.w = *pClut++;
+        rect.h = *pClut++;
+        rect.x = x + offset;
+        offset += 0x40;
+        g_GfxLoadImageRect = &rect;
+        g_GfxLoadImageData = (u_long*)pClut;
+        GfxLoadImageAccelerated();
+    }
 }

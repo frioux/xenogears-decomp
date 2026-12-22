@@ -100,9 +100,6 @@ extern void func_800BA8F4(SpriteData* pSpriteData);
 //    Read this as the local_alloc tie class (levers: a-two-use-sum-does-not-tie, b-swapping-a-compare-...) and
 //    park it: the remaining difference is which of two equally-dying inputs the compare result reuses.
 void SpriteApplyVerticalStep(SpriteData* pSpriteData) {
-    s32 gravity;
-    s32 bounce;
-
     if (((g_SpriteFlags0x3C(pSpriteData).flags >> 26) & 1) == 0) {
         func_800BA8F4(pSpriteData);
         if (pSpriteData->step.y > 0 && (s32)pSpriteData->gravity > 0) {
@@ -113,21 +110,10 @@ void SpriteApplyVerticalStep(SpriteData* pSpriteData) {
                     return;
                 }
                 pSpriteData->position.y = pSpriteData->groundY << 16;
-                bounce = pSpriteData->step.y;
-                bounce = -bounce * (s32)(((u32)pSpriteData->flags_0xA8 >> 1) & 0x3FF) / 256;
-                *(volatile s32*)&pSpriteData->step.y = bounce;
-                gravity = (s32)pSpriteData->gravity;
-                if (bounce < 0) {
-                    bounce = -bounce;
-                }
-                if (gravity < 0) {
-                    gravity = -gravity;
-                }
-                bounce = bounce < gravity;
-                if (bounce) {
+                pSpriteData->step.y = -pSpriteData->step.y * ((SpriteBitsView*)pSpriteData)->unkA8_1 / 256;
+                if (abs(pSpriteData->step.y) < abs(pSpriteData->gravity)) {
                     pSpriteData->step.y = 0;
                 }
-                return;
             }
             return;
         }
@@ -973,26 +959,17 @@ extern void SpriteSetTaskHandler(WorkListEntry* pTask, s32 handlerIndex);
 extern IVEC3 g_BattleAnimPositionGroupA;
 extern IVEC3 g_BattleAnimPositionGroupB;
 
-// PARKED 92.33 (400 bytes, retail 420). Residual: retail copies the parameter to a2 at entry and
-// passes it to the four func_800BC158 calls while the address computations keep a0; ours keeps a0
-// throughout. An AnimTask* owner copy (any position or type) gets the registers the wrong way
-// round.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80024730);
-#else
 void func_80024730(AnimTask* pAnimTask) {
+    WorkListEntry* pTimerTask = &pAnimTask->task1;
     SpriteData* pSpriteData = &pAnimTask->spriteData;
     WorkListEntry* pTask = &pAnimTask->task2;
     s32 animType;
-    s32 newType;
 
     animType = ((SpriteBitsView*)pSpriteData)->animType;
     switch (animType) {
     case 12:
         pSpriteData->curSpriteFrame = 1;
-        newType = (((SpriteBitsView*)pSpriteData)->animType - 2) & 0xF;
-        ((SpriteBitsView*)pSpriteData)->animType = newType;
-        animType = newType;
+        animType = ((SpriteBitsView*)pSpriteData)->animType = ((SpriteBitsView*)pSpriteData)->animType - 2;
         func_800BC158(pAnimTask);
         pSpriteData->position.x = g_BattleAnimPositionGroupA.x;
         pSpriteData->position.y = g_BattleAnimPositionGroupA.y;
@@ -1006,10 +983,8 @@ void func_80024730(AnimTask* pAnimTask) {
         pSpriteData->position.z = g_BattleAnimPositionGroupA.z;
         break;
     case 13:
-        newType = (((SpriteBitsView*)pSpriteData)->animType - 2) & 0xF;
-        animType = newType;
         pSpriteData->curSpriteFrame = 1;
-        ((SpriteBitsView*)pSpriteData)->animType = newType;
+        animType = ((SpriteBitsView*)pSpriteData)->animType = ((SpriteBitsView*)pSpriteData)->animType - 2;
         func_800BC158(pAnimTask);
         pSpriteData->position.x = g_BattleAnimPositionGroupA.x;
         pSpriteData->position.y = g_BattleAnimPositionGroupA.y;
@@ -1023,7 +998,7 @@ void func_80024730(AnimTask* pAnimTask) {
         pSpriteData->position.z = g_BattleAnimPositionGroupB.z;
         break;
     case 7:
-        TimerWorkListSetTaskCallback(pAnimTask, &AnimTaskCountedTimerTick);
+        TimerWorkListSetTaskCallback(pTimerTask, &AnimTaskCountedTimerTick);
         break;
     case 8:
         pSpriteData->prim = 0x68;
@@ -1046,4 +1021,3 @@ void func_80024730(AnimTask* pAnimTask) {
     }
     SpriteSetTaskHandler(pTask, animType);
 }
-#endif

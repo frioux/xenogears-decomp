@@ -890,20 +890,8 @@ typedef struct {
     /* 0x14 */ GfxGpfResult result; // GPF output
 } GfxBlendWork; // Size: 0x20
 
-// Parked at 89.07% (312 bytes, retail 328). splat marks this "Handwritten", but it is plain
-// GTE code with psyq/inline_c.h macros (80026F44 / 80026FE8 really are handwritten).
-// Residual: retail re-reads the accumulator from the scratchpad after each store (lhu 0(t0)
-// in all four channel arms, four `sh`) where cc1 forwards the value in a register under all
-// three compilers. Lead: `volatile u16 color` in GfxBlendWork gives 93.90% (332 bytes: a
-// jump delay slot then cannot take the volatile store); not kept, it is a probe. Also no
-// help: a 5:5:5 bitfield view of the accumulator, a u16* or literal-address accumulator
-// (87.43).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_80025C04);
-#else
 void func_80025C04(s32 count, s32 intensity, u16 *pDst, u16 *pSrc) {
     GfxBlendWork *pWork = (GfxBlendWork *)PSX_SCRATCH;
-    u16 value;
 
     gte_lddp(intensity << 7);
     while (--count != -1) {
@@ -913,7 +901,11 @@ void func_80025C04(s32 count, s32 intensity, u16 *pDst, u16 *pSrc) {
         gte_ldlvl(pWork->src);
         gte_gpf12();
         gte_stlvl(pWork->result.w);
-        pWork->color = (pWork->result.w[0] < 0x20) ? (pWork->result.h[0] & 0x1F) : 0x1F;
+        if (pWork->result.w[0] >= 0x20) {
+            pWork->color = 0x1F;
+        } else {
+            pWork->color = pWork->result.h[0] & 0x1F;
+        }
         if (pWork->result.w[1] >= 0x3E1) {
             pWork->color |= 0x3E0;
         } else {
@@ -924,27 +916,15 @@ void func_80025C04(s32 count, s32 intensity, u16 *pDst, u16 *pSrc) {
         } else {
             pWork->color |= pWork->result.h[4] & 0x7C00;
         }
-        value = pWork->color | (*pSrc++ & 0x8000);
-        pWork->color = value;
-        *pDst++ = value;
+        pWork->color |= *pSrc++ & 0x8000;
+        *pDst++ = pWork->color;
     }
 }
-#endif
 
 
 // Shades count 16-bit colours of pSrc into pDst: the source colour is divided down (mode 0
 // keeps it, 1 halves, 2 quarters, 3 averages R/G/B) and biased per channel, then GPF
 // interpolates the difference to pSrc2's colour by depth and the result is added back.
-// Parked at 90.44% (604 bytes, 150/150 insns = retail). Residual: retail saves only s0/s1
-// (frame 0x18; redBias in s0, mfhi in s1, green/blue bias in t9/t8) and keeps red/blue in
-// a0/a1, moving count and pSrc to t5/t7; this saves s0-s2 and pSrc stays in a1. Building the
-// output in an int in three statements is what gives retail's `ori 0x8000` and load order.
-// Closer on percentage but wrong size: `redIn = greenIn = blueIn = average expr` (+1 insn),
-// `(u32)0x8000` in one expression (91.72, -2 insns). No effect: decl order, for-loop form,
-// local copies of count/pSrc, clamp spelling, s16 bias parameter.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_80025D4C);
-#else
 void func_80025D4C(s32 count, u16* pSrc, u16* pSrc2, u16* pDst,
                        s32 redBias, s32 greenBias, s32 blueBias, s32 mode,
                        s32 depth) {
@@ -952,19 +932,18 @@ void func_80025D4C(s32 count, u16* pSrc, u16* pSrc2, u16* pDst,
     s16 red;
     s16 green;
     s16 blue;
-    s32 redIn;
-    s32 greenIn;
-    s32 blueIn;
+    s16 redIn;
+    s16 greenIn;
+    s16 blueIn;
     s32 average;
     u16 color;
-    u32 out;
 
     if (depth >= 0x21) {
         depth = 0x20;
     }
     gte_lddp(depth << 7);
-    greenBias <<= 5;
     blueBias <<= 10;
+    greenBias <<= 5;
     while (--count != -1) {
         color = *pSrc;
         switch (mode) {
@@ -984,8 +963,10 @@ void func_80025D4C(s32 count, u16* pSrc, u16* pSrc2, u16* pDst,
             blueIn = (color & 0x7000) >> 2;
             break;
         case 3:
-            average = ((color & 0x1F) + ((color & 0x3E0) >> 5) +
-                       ((color & 0x7C00) >> 10)) / 3;
+            red = color & 0x1F;
+            green = color & 0x3E0;
+            blue = color & 0x7C00;
+            average = (red + (green >> 5) + (blue >> 10)) / 3;
             redIn = average;
             greenIn = average << 5;
             blueIn = average << 10;
@@ -1019,17 +1000,17 @@ void func_80025D4C(s32 count, u16* pSrc, u16* pSrc2, u16* pDst,
         gte_gpf12();
         gte_stlvl_gpr(d);
         if (color != 0) {
-            out = (red + (((u16*)d)[0] & 0x1F)) | 0x8000;
-            out |= green + (((u16*)d)[2] & 0x3E0);
-            out |= blue + (((u16*)d)[4] & 0x7C00);
-            *pDst = out;
+            color = red + (((u16*)d)[0] & 0x1F);
+            color |= 0x8000;
+            color |= green + (((u16*)d)[2] & 0x3E0);
+            color |= blue + (((u16*)d)[4] & 0x7C00);
+            *pDst = color;
         }
         pSrc++;
         pSrc2++;
         pDst++;
     }
 }
-#endif
 
 // The identity scale MATRIX the rotated quad helper starts from and the four
 // corner SVECTORs it projects (their z stays at the 0x1000 (1.0) the table is

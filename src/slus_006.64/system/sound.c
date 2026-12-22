@@ -6,6 +6,7 @@
 s32 SoundCalculateEnvelopeDelta(s32 value, s16 divisor, s16 mode);
 s32 SoundEnvelopeStepTriangle(AudioEnvelope* pEnvelope);
 s32 SoundEnvelopeStepTriangleHalfRate(AudioEnvelope* pEnvelope);
+void SoundResetEnvelope(AudioEnvelope* pEnvelope);
 //----------------------------------------------------------------------------------------------------------------------
 // SOUND SYSTEM LIMITS, IDS AND FLAGS
 //----------------------------------------------------------------------------------------------------------------------
@@ -2629,28 +2630,26 @@ void SoundInitializeAudioManager(AudioManager* manager) {
     manager->tickAccumulator = 0x00010000;
 }
 
-// PARKED 98.53 (544 bytes, retail's size). One instruction: retail has 'li v0,0x10' before the
-// soundId load, ours after. Fixed: the flags/status stores as one do { } while (0) group and
-// &pSeqData[scriptOffset] with a u32 scriptOffset. Ruled out: statement order of the init block,
-// soundId without its local.
+// PARKED: same size, one store out of place: retail keeps sh zero (rampFlags) up at the head of the
+// init block, here sched1 sinks it to the next zero stores. Ruled out: all 720 orders of the first
+// six statements, header fields through a struct or plain pointer, u8 i, loop forms, chained IP
+// stores. A do { } while (0) around the flag stores moves the difference to the li of 0x10 and is a
+// probe.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003B424);
 #else
 void func_8003B424(AudioManager* pManager) {
     s32 count = pManager->elementCount;
-    u8* pSeqData;
+    SoundSeqHeader* pSeq;
     AudioElement* pElement;
     u16* pScriptOffset;
     SoundWDSEntry* pWds;
-    u16 soundId;
-    u32 scriptOffset;
     u32 ip;
     u32 aliveBits;
     s32 bit;
     s32 i;
     s32 voice;
     s32 j;
-    u32 mute;
 
     if (count == 0) {
         return;
@@ -2660,8 +2659,8 @@ void func_8003B424(AudioManager* pManager) {
     i = 0;
     voice = -1;
     aliveBits = 0;
-    pSeqData = (u8*)pManager->pSeqHeader;
-    pScriptOffset = (u16*)(pSeqData + 0x22);
+    pSeq = (SoundSeqHeader*)pManager->pSeqHeader;
+    pScriptOffset = (u16*)((u8*)pSeq + 0x22);
     pWds = SoundFindWdsEntry(pManager->sndId);
     if (pWds == NULL) {
         pWds = g_SoundWdsLinkedList;
@@ -2669,28 +2668,25 @@ void func_8003B424(AudioManager* pManager) {
 
     do {
         if (*pScriptOffset != 0) {
-            mute = pManager->muteFlags;
             bit = 1 << i;
             aliveBits |= bit;
-            do {
-                pElement->active_flag = (bit & mute) ? 0x421 : 0x401;
-                if (pManager->flags & 4) {
-                    pElement->active_flag |= 4;
-                }
-
-                pElement->status_flags = 0x170;
-                pElement->rampFlags = 0;
-            } while (0);
-            soundId = *(u16*)(pSeqData + 0x10);
+            if (pManager->muteFlags & bit) {
+                pElement->active_flag = 0x421;
+            } else {
+                pElement->active_flag = 0x401;
+            }
+            if (pManager->flags & 4) {
+                pElement->active_flag |= 4;
+            }
+            pElement->status_flags = 0x170;
+            pElement->soundId = pSeq->unk10;
             pElement->requestFlags = 0x10;
             pElement->elementIndex = i;
-            pElement->soundId = soundId;
-            scriptOffset = *pScriptOffset;
+            ip = (u32)pSeq + *pScriptOffset;
+            pElement->rampFlags = 0;
             pElement->octave = 0x3C;
             pElement->gateRatio = 0xF;
             pElement->loopIndex = 0xFFFF;
-            pElement->volume = 0x6000;
-            pElement->elementVolume = 0x7F000000;
             pElement->savedScriptIP = NULL;
             pElement->unk_0x1C = 0;
             pElement->loopCount = 0;
@@ -2699,6 +2695,8 @@ void func_8003B424(AudioManager* pManager) {
             pElement->durationBias = 0;
             pElement->detune = 0;
             pElement->currentNote = 0;
+            pElement->volume = 0x6000;
+            pElement->elementVolume = 0x7F000000;
             pElement->pan = 0x4000;
             pElement->slideFrames = 0;
             pElement->noteOffset = 0;
@@ -2707,7 +2705,6 @@ void func_8003B424(AudioManager* pManager) {
             pElement->voice_data.unkC = 0;
             pElement->voice_data.unkE = 0;
             pElement->activeEnvelopeMask = 0;
-            ip = (u32)&pSeqData[scriptOffset];
             pElement->scriptStartIP = ip;
             pElement->pScriptIP = ip;
 
@@ -2715,7 +2712,7 @@ void func_8003B424(AudioManager* pManager) {
                 pElement->envelopes[j].flags = 0;
             }
 
-            pElement->sndId = (u8)pManager->sndId;
+            pElement->sndId = pManager->sndId;
             pElement->pWds = (u32)pWds;
             if (pWds != NULL) {
                 SoundApplyToneToElement(0, pElement);
@@ -2737,13 +2734,8 @@ void func_8003B424(AudioManager* pManager) {
     pManager->activeElementMask = aliveBits;
 }
 #endif
-// PARKED, one instruction: the volume clamp's sign test shifts the pre->>7 product (srl v0,v0,0x16)
-// where retail shifts the stored volume (srl v0,s8,0xf). Store order of pan after elementVolume
-// closed the rest.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003B644);
-#else
-void func_8003B644(s16 element, s32 soundId, s32 level, s16 pan) {
+
+void func_8003B644(s16 element, s32 soundId, u16 volume, s16 pan) {
     SoundFile* pSoundFile = g_SoundSedsLinkedList;
     AudioManager* pManager = g_SoundEffectAudioManager;
     AudioElement* pElement;
@@ -2754,7 +2746,7 @@ void func_8003B644(s16 element, s32 soundId, s32 level, s16 pan) {
     u32 value;
     s32 count;
     s32 i;
-    u32 volume = level;
+    u8* pVolumes;
 
     while (pSoundFile->sedId != sedId) {
         pSoundFile = pSoundFile->pNext;
@@ -2768,9 +2760,10 @@ void func_8003B644(s16 element, s32 soundId, s32 level, s16 pan) {
         pWds = g_SoundWdsLinkedList;
     }
 
-    volume = (u32)((s16)volume * *(u8*)((u8*)pSoundFile - (-pSoundFile->volumeTableOffset) + (soundId & 0xFFFF))) >> 7;
-    if ((volume >> 15) & 1) {
-        volume = 0x7FFF;
+    pVolumes = (u8*)pSoundFile + pSoundFile->volumeTableOffset;
+    volume = ((s16)volume * pVolumes[soundId & 0xFFFF]) >> 7;
+    if (volume > SOUND_VOLUME_MAX) {
+        volume = SOUND_VOLUME_MAX;
     }
 
     elementFlags = element >> 8;
@@ -2844,7 +2837,6 @@ void func_8003B644(s16 element, s32 soundId, s32 level, s16 pan) {
     pManager->flags |= 0x8000;
     EnableEvent(g_unk_SoundEvent);
 }
-#endif
 void SoundFreeAudioManagerBackups(AudioManager* pManager) {
     AudioManager* pEntry = pManager->pBackup;
 
@@ -3341,21 +3333,15 @@ void SoundTickTempoAndElementRamps(AudioManager* pManager, AudioElement* pElemen
 }
 
 // Per-element note step, run from the timer interrupt: reads the script of each element whose note
-// has ended, then sets up the next note's length, gate, slide and envelopes. PARKED 98.11%, 1436
-// bytes / 359 insns, retail's size; residual is a callee-saved register rotation and the block that
-// follows from it. The body MATCHES with two probes instead of the plain spellings here: (1)
-// `noteStarted = 0; continue;` in the stopped-element test (a dead store: the guard has to survive
-// the first jump pass so that the loop-exit blocks land before the chain loop; a meaningful `else`
-// form gets 99.19%, 1440 bytes), and (2) `bias` and `duration` read identically in both arms of the
-// `cmd < 0x80` if/else (retail has `lbu; sll; sra`, which combine folds to `lb` when the read is in
-// the same block). Tried without effect: do-while(0) around the block, switch, plain else, field
-// and local type changes. Unprototyped call from SoundTimerInterruptHandler: keep it that way, a
-// prototype with s16 count adds an andi there.
-// PARKED 98.60 (1440 bytes, retail 1436). Per-element note step, run from the timer interrupt.
-// Residual: callee-saved register rotation. A probe body matched (dead noteStarted = 0 before the
-// stopped-element continue; bias and duration read identically in both arms of the cmd < 0x80
-// if/else), so look for what those stand in for. Unprototyped call from SoundTimerInterruptHandler:
-// keep it so.
+// has ended, then sets up the next note's length, gate, slide and envelopes. Its call in
+// SoundTimerInterruptHandler is unprototyped: a prototype with s16 count adds an andi there.
+// PARKED: two leftovers. (1) After the script loop retail's stopped-element test is a bnez over a j
+// to the end of the outer loop, with the inner loops' exit blocks parked behind that j. A plain
+// continue is inverted by the first jump pass and loses the j; the else form here keeps it but also
+// keeps noteStarted = 0 (+1 insn, and that rotates s3/s4/s5). Any insn in the guard that flow
+// deletes gives retail's code (noteStarted = 0; continue; leaves only the next point), so look for
+// what stood there. (2) Retail stores active_flag before the lbu of durationBias, here after it;
+// the store has to follow the read in the source, or combine folds lbu/sll/sra to lb.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003C6E8);
 #else
@@ -3370,6 +3356,8 @@ void func_8003C6E8(AudioManager* pManager, AudioElement* pElements, s16 count) {
     s32 note;
     u16 envelopeFlags;
     s32 ticks;
+    u8 bias;
+    u16 newFlags;
     s32 delta;
     s16 length;
     u16 gateTicks;
@@ -3472,16 +3460,17 @@ void func_8003C6E8(AudioManager* pManager, AudioElement* pElements, s16 count) {
                         }
                     }
                     if (cmd < 0x80) {
-                        pElement->active_flag |= 0x1000;
+                        newFlags = pElement->active_flag | 0x1000;
                     } else {
-                        pElement->active_flag &= ~0x1000;
+                        newFlags = pElement->active_flag & ~0x1000;
                     }
-
-                    ticks = (s8)pElement->durationBias + pElement->fermataDuration;
+                    bias = pElement->durationBias;
+                    pElement->active_flag = newFlags;
+                    ticks = (s8)bias + pElement->fermataDuration;
                     length = ticks;
-                    if ((s16)ticks <= 0) {
+                    if (length <= 0) {
                         length = pElement->fermataDuration + ticks;
-                        pElement->durationBias += pElement->fermataDuration;
+                        pElement->durationBias = bias + pElement->fermataDuration;
                     }
 
                     if (pElement->active_flag & 0x600) {
@@ -3934,19 +3923,9 @@ u8* SoundScriptSetReverb(u8* pScript, AudioManager* pAudioManager, AudioElement*
 }
 
 u8* SoundScriptSetVoiceFlags4000AndMode(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
-    if (pAudioManager->flags & 0x6) {
-        if ((g_SoundControlFlags & 0x2000) == 0) {
-            return pScript;
-        }
-        if (pAudioElements->active_flag & 0x2) {
-            // redundant test: the two returns are what puts the return value in this branch's delay slot
-            if (pAudioManager != NULL) {
-                return pScript;
-            }
-            return pScript;
-        }
+    if ((pAudioManager->flags & 0x6) && (!(g_SoundControlFlags & 0x2000) || (pAudioElements->active_flag & 0x2))) {
+        return pScript;
     }
-
     pAudioElements->voice_data.flags |= 0x4000;
     pAudioElements->voice_data.modeFlags |= SOUND_VOICE_MODE_REVERB;
     return pScript;
@@ -4547,43 +4526,16 @@ u8* SoundScriptNop5(u8* pScript, AudioManager* pAudioManager, AudioElement* pAud
     return pScript;
 }
 
-// Round 437 re-measure: 95.31% (124 bytes = the original's size, but MINE IS 31 INSN AND RETAIL 32 - one short, so this body cannot link yet). Everything in the old note still holds: prologue, s-register block (pScript s1, pAudioElements s2, envelope s0, index s3) and statement order are retail's. The residual is exactly retail's addiu s1,s1,1 (in place, scheduled in the 0x1E load-delay slot) followed by addu v0,s1,zero against mine's single addiu v0,s1,1; the flags temp roles (retail v0, mine v1) are downstream of that missing copy. Measured dead this round, all 95.31% / 31 insns, i.e. flow copy-propagates every one of them: bare pScript++; return pScript; (in and out of the do-while wrapper), return ++pScript;, pScript += 1; return pScript;, return pScript += 1;. The one spelling that DOES keep two instructions is moving the increment up so its OLD value is needed - index = *pScript++;, the trick SoundScriptSetVolume in this file uses for the same tail - but here it then lives across the SoundResetEnvelope call and costs 33 insns / 132 bytes / 84.16%, rotating the whole s-block (envelope s3, elements s2). So the open question is a use of pScript's pre-increment value that costs nothing; retail's 32 instructions contain none. Structurally stuck: two permuter runs already found nothing (best 150), do not re-permute.
-/* Round 450: 95.31%, 31 insns vs retail 32 (124 bytes, so it cannot link).
-   Residual is one shape only: retail keeps the increment in place (addiu s1,s1,1,
-   reorg'd into the lhu delay slot) and copies it out at the end (move v0,s1);
-   every spelling here gives a single addiu v0,s1,1 and the flags temp moves to
-   v1.  New this round: the increment statement placed between the flags write and
-   the mask (pScript += 1; mask = ...; return pScript;) is 31 insns, same 95.31.
-   Round 437 already measured dead: pScript++/return pScript (bare and in a
-   do-while), return ++pScript, pScript += 1; return pScript, return pScript += 1,
-   and index = *pScript++ (33 insns, rotates the s-block).  Two permuter runs
-   found nothing; the source shape is not reachable with 2.6.0 here.
-   Round 463 new axes, all dead: a distinct local returned at the end
-   (pReturn = pScript + 1; ... return pReturn;) is 93.38% / 31 insns - gcc folds the
-   local into v0 as well - and presets are ruled out too (2.7.2 94.84, cdk 94.84,
-   2.6.0 -O3 rejects the file).  Cause named: with one use of the incremented
-   pointer, 2.6.0's allocator always coalesces the add into $v0. */
-// PARKED 95.31%, 124 bytes against retail's 128. Retail bumps the script cursor in place after
-// the call (`addiu s1,s1,1` in the lhu load slot, `move v0,s1` later); every spelling here
-// combines the two into `addiu v0,s1,1`, which also moves the flags/mask temps to v1/a0.
-// No effect: `return ++pScript`, `*pScript++` before the call, s32 index/mask, do-while(0)
-// around the increment or the mask store, two permuter runs (best score 150).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003E360);
-#else
 u8* func_8003E360(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     u8 index = *pScript;
     AudioEnvelope* pEnvelope = &pAudioElements->envelopes[index];
-    u16 mask;
 
+    pScript++;
     SoundResetEnvelope(pEnvelope);
     pEnvelope->flags |= 0x1;
-    pScript++;
-    mask = 1 << index;
-    pAudioElements->activeEnvelopeMask |= mask;
+    pAudioElements->activeEnvelopeMask |= 1 << index;
     return pScript;
 }
-#endif
 
 
 

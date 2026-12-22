@@ -1282,87 +1282,61 @@ int SystemGetGlyphWidth(u16 first, u16 second) {
 // Dummy glyph bitmap the renderer draws for the dummy code (0x16 bytes)
 extern u16 g_SystemFontDummyGlyph[];
 
+// The pixels PIXELS of a destination word when the glyph row in `word` has BIT set
+#define SYSTEM_FONT_PIXEL(BIT, PIXELS) ((word & (BIT)) ? (PIXELS) : 0)
+
 // One glyph set's copy of the row loop: SHIFT is the set's bit offset inside a
 // 4bpp pixel of the destination row and CLEAR_PIXELS the other set's pair, which
-// every word the glyph is drawn into is cleared with first.
-#define SYSTEM_FONT_DRAW_GLYPH_SET(SHIFT, CLEAR_PIXELS)                              \
-    pDest[0] &= CLEAR_PIXELS;                                                        \
-    pDest[1] &= CLEAR_PIXELS;                                                        \
-    pDest[2] &= CLEAR_PIXELS;                                                        \
-    pDest += rowStride;                                                              \
-    pDest[0] &= CLEAR_PIXELS;                                                        \
-    pDest[1] &= CLEAR_PIXELS;                                                        \
-    pDest[2] &= CLEAR_PIXELS;                                                        \
-    for (i = 0; i < SYSTEM_FONT_GLYPH_ROW_COUNT;                                     \
-         i++, pDest += rowStride) {                                                 \
-        (pDest + rowStride)[0] &= CLEAR_PIXELS;                                      \
-        (pDest + rowStride)[1] &= CLEAR_PIXELS;                                      \
-        (pDest + rowStride)[2] &= CLEAR_PIXELS;                                      \
-        word = *pGlyph++;                                                            \
-        mask = (word & 0x80) ? (0x222 << SHIFT) : 0;                                 \
-        if (word & 0x40) mask |= (0x2220 << SHIFT);                                  \
-        if (word & 0x20) mask |= (0x2200 << SHIFT);                                  \
-        bits = (word & 0x10) ? (mask | (0x2000 << SHIFT)) : mask;                    \
-        (pDest - rowStride)[0] |= bits;                                              \
-        (pDest + rowStride)[0] |= bits;                                              \
-        bitsW = word;                                                                \
-        mask = (bitsW & 0x80) ? (0x212 << SHIFT) : 0;                                 \
-        if (bitsW & 0x40) mask |= (0x2120 << SHIFT);                                  \
-        if (bitsW & 0x20) mask |= (0x1200 << SHIFT);                                  \
-        pDest[0] |= ((bitsW & 0x10) ? (0x2000 << SHIFT) : 0) | mask;                                                            \
-        mask = (word & 0x08) ? (0x222 << SHIFT)                                      \
-                             : ((word & 0x10) ? (0x22 << SHIFT)                      \
-                                              : ((word >> (4 - SHIFT)) & (2 << SHIFT))); \
-        if (word & 0x04) mask |= (0x2220 << SHIFT);                                  \
-        if (word & 0x02) mask |= (0x2200 << SHIFT);                                  \
-        bits = (word & 0x01) ? (mask | (0x2000 << SHIFT)) : mask;                    \
-        (pDest - rowStride)[1] |= bits;                                              \
-        (pDest + rowStride)[1] |= bits;                                              \
-        mask = (bitsW >> (4 - SHIFT)) & (2 << SHIFT);                                 \
-        if (bitsW & 0x10) mask |= (0x21 << SHIFT);                                    \
-        if (bitsW & 0x08) mask |= (0x212 << SHIFT);                                   \
-        if (bitsW & 0x04) mask |= (0x2120 << SHIFT);                                  \
-        if (bitsW & 0x02) mask |= (0x1200 << SHIFT);                                  \
-        pDest[1] |= ((bitsW & 0x01) ? (0x2000 << SHIFT) : 0) | mask;                                                            \
-        mask = (word & 0x8000) ? (0x222 << SHIFT)                                    \
-                               : ((word & 0x01) ? (0x22 << SHIFT)                    \
-                                                : ((word << SHIFT) & (2 << SHIFT))); \
-        if (word & 0x4000) mask |= (0x2220 << SHIFT);                                \
-        if (word & 0x2000) mask |= (0x2200 << SHIFT);                                \
-        bits = (word & 0x1000) ? (mask | (0x2000 << SHIFT)) : mask;                  \
-        (pDest - rowStride)[2] |= bits;                                              \
-        (pDest + rowStride)[2] |= bits;                                              \
-        mask = (bitsW << SHIFT) & (2 << SHIFT);                                       \
-        if (bitsW & 0x01) mask |= (0x21 << SHIFT);                                    \
-        if (bitsW & 0x8000) mask |= (0x212 << SHIFT);                                 \
-        if (bitsW & 0x4000) mask |= (0x2120 << SHIFT);                                \
-        if (bitsW & 0x2000) mask |= (0x1200 << SHIFT);                                \
-        pDest[2] |= ((bitsW & 0x1000) ? (0x2000 << SHIFT) : 0) | mask;                                                            \
+// every word the glyph is drawn into is cleared with first. A set bit draws its
+// own pixel in color 1 and an outline in color 2 around it: the rows above and
+// below get the same `bits`, the glyph's own row the pixel between two outline pixels.
+#define SYSTEM_FONT_DRAW_GLYPH_SET(SHIFT, CLEAR_PIXELS)                                                      \
+    pDest[0] &= CLEAR_PIXELS;                                                                                \
+    pDest[1] &= CLEAR_PIXELS;                                                                                \
+    pDest[2] &= CLEAR_PIXELS;                                                                                \
+    pDest += rowStride;                                                                                      \
+    pDest[0] &= CLEAR_PIXELS;                                                                                \
+    pDest[1] &= CLEAR_PIXELS;                                                                                \
+    pDest[2] &= CLEAR_PIXELS;                                                                                \
+    for (i = 0; i < SYSTEM_FONT_GLYPH_ROW_COUNT; pDest += rowStride, i++) {                                  \
+        pDest[rowStride] &= CLEAR_PIXELS;                                                                    \
+        pDest[rowStride + 1] &= CLEAR_PIXELS;                                                                \
+        pDest[rowStride + 2] &= CLEAR_PIXELS;                                                                \
+        word = *pGlyph++;                                                                                    \
+        bits = SYSTEM_FONT_PIXEL(0x80, 0x222 << SHIFT) | SYSTEM_FONT_PIXEL(0x40, 0x2220 << SHIFT) |          \
+               SYSTEM_FONT_PIXEL(0x20, 0x2200 << SHIFT) | SYSTEM_FONT_PIXEL(0x10, 0x2000 << SHIFT);          \
+        pDest[-rowStride] |= bits;                                                                           \
+        pDest[rowStride] |= bits;                                                                            \
+        pDest[0] |= SYSTEM_FONT_PIXEL(0x80, 0x212 << SHIFT) | SYSTEM_FONT_PIXEL(0x40, 0x2120 << SHIFT) |     \
+                    SYSTEM_FONT_PIXEL(0x20, 0x1200 << SHIFT) | SYSTEM_FONT_PIXEL(0x10, 0x2000 << SHIFT);     \
+        bits = SYSTEM_FONT_PIXEL(0x20, 0x2 << SHIFT) | SYSTEM_FONT_PIXEL(0x10, 0x22 << SHIFT) |              \
+               SYSTEM_FONT_PIXEL(0x8, 0x222 << SHIFT) | SYSTEM_FONT_PIXEL(0x4, 0x2220 << SHIFT) |            \
+               SYSTEM_FONT_PIXEL(0x2, 0x2200 << SHIFT) | SYSTEM_FONT_PIXEL(0x1, 0x2000 << SHIFT);            \
+        pDest[-rowStride + 1] |= bits;                                                                       \
+        pDest[rowStride + 1] |= bits;                                                                        \
+        pDest[1] |= SYSTEM_FONT_PIXEL(0x20, 0x2 << SHIFT) | SYSTEM_FONT_PIXEL(0x10, 0x21 << SHIFT) |         \
+                    SYSTEM_FONT_PIXEL(0x8, 0x212 << SHIFT) | SYSTEM_FONT_PIXEL(0x4, 0x2120 << SHIFT) |       \
+                    SYSTEM_FONT_PIXEL(0x2, 0x1200 << SHIFT) | SYSTEM_FONT_PIXEL(0x1, 0x2000 << SHIFT);       \
+        bits = SYSTEM_FONT_PIXEL(0x2, 0x2 << SHIFT) | SYSTEM_FONT_PIXEL(0x1, 0x22 << SHIFT) |                \
+               SYSTEM_FONT_PIXEL(0x8000, 0x222 << SHIFT) | SYSTEM_FONT_PIXEL(0x4000, 0x2220 << SHIFT) |      \
+               SYSTEM_FONT_PIXEL(0x2000, 0x2200 << SHIFT) | SYSTEM_FONT_PIXEL(0x1000, 0x2000 << SHIFT);      \
+        pDest[-rowStride + 2] |= bits;                                                                       \
+        pDest[rowStride + 2] |= bits;                                                                        \
+        pDest[2] |= SYSTEM_FONT_PIXEL(0x2, 0x2 << SHIFT) | SYSTEM_FONT_PIXEL(0x1, 0x21 << SHIFT) |           \
+                    SYSTEM_FONT_PIXEL(0x8000, 0x212 << SHIFT) | SYSTEM_FONT_PIXEL(0x4000, 0x2120 << SHIFT) | \
+                    SYSTEM_FONT_PIXEL(0x2000, 0x1200 << SHIFT) | SYSTEM_FONT_PIXEL(0x1000, 0x2000 << SHIFT); \
     }
 
 // Draw one glyph bitmap into a rendered row's pixel buffer, spreading each
 // bitmap row over the row above and the row below it. pDest points one row into
 // the buffer, rowStride is the buffer's row width in pixels and plane picks
 // which of the two glyph sets of the page the pixels belong to.
-// PARKED 82.73% (ours 1676 bytes / 419 insns, retail 1696 / 424).
-// Residual: retail recomputes every glyph bit test in both mask groups from the
-// one lhu'd word in $t0, with no zero-extension. A plain body lets cse merge the
-// two groups; the u32 copy bitsW below stops that but costs an andi per
-// iteration and $t1, so the four row pointers sit one register high.
-// Ruled out: -O1/-O2 under every cc1 from 2.6.0 to 2.8.0 and the Psy-Q 4.x ones
-// (best 82.73, the unit's own 2.7.2), per-group copies (cse merges them), negated
-// stride and pointer-variable shapes. Lead: -fno-cse-skip-blocks restores the
-// recomputation but reaches only 83.2.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/system", func_80034FFC);
-#else
 void func_80034FFC(u16 firstByte, u16 secondByte, u16* pDest, s16 rowStride, int plane) {
     u16* pGlyph;
     u16 word;
-    u32 bitsW;
-    int mask;
-    int bits;
+    u16 bits;
     int i;
+    int glyphSet = plane;
 
     if (firstByte == 0) {
         pGlyph = (u16*)((u8*)g_SystemFontGlyphData +
@@ -1375,13 +1349,12 @@ void func_80034FFC(u16 firstByte, u16 secondByte, u16* pDest, s16 rowStride, int
                         (firstByte - g_SystemFontLeadByte) * SYSTEM_FONT_LEAD_BYTE_STRIDE);
     }
 
-    if (plane == 0) {
+    if (glyphSet == 0) {
         SYSTEM_FONT_DRAW_GLYPH_SET(0, SYSTEM_FONT_PLANE0_CLEAR)
     } else {
         SYSTEM_FONT_DRAW_GLYPH_SET(2, SYSTEM_FONT_PLANE1_CLEAR)
     }
 }
-#endif
 
 
 
