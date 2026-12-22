@@ -2618,209 +2618,17 @@ s16 LibGearInterpolateFallClamped(s16 a, s16 b, s16 c) {
     return result;
 }
 
-// objdiff 87.43%, 2120 bytes / 530 insns against retail's 2136 (0x858) / 534. Every
-// block below is decoded from the .s and reproduced; the whole residual is register
-// pressure plus the frame, and the frame is now pinned to ONE cause.
-// THE FRAME, measured (round 493): retail is 0x108 (vars 0xD0), this body 0xF8
-// (vars 0xC0), and the 16 bytes are EXACTLY the WIDTH and HEIGHT word spills. Both
-// sides spill the same low area at the same offsets - 0x10 RECT, 0x18 pSource,
-// 0x20 mode (sh), 0x28 flags, 0x30 pRows, 0x38..0x70 the eight u16 area args, then
-// retail's pInterpolate at 0x88; this body has pInterpolate at 0x78 because retail
-// puts `sw 0x78(sp)` = width and `sw 0x80(sp)` = height in front of it (0x84 unused).
-// So no dummy local can close it: everything below 0x78 already matches offset for
-// offset, and adding 16 bytes of dead locals at the top only pushes the spills.
-// WHY RETAIL SPILLS THEM AND WE DO NOT (the actual blocker): the wide width/height
-// have exactly ONE wide use each - the `== 0` default tests, which retail does with
-// `lw 0x78(sp)` + `sll 16` + `bnez` (a NARROW test of the word) - and every other use
-// is narrow, so gcc 2.6 has a free choice: retail kept the NARROW values in $s3/$s2
-// and left the words in memory, this body keeps the WIDE values in $s2/$s3 and
-// re-forms the narrow with `sll 16`/`sra 16` at every use. That is the entire 534 vs
-// 530 delta and most of the 394 differing rows: retail's `mult s3,s2` and its three
-// HeapAlloc size multiplications have no sll/sra pair, ours all do.
-// Also allocation-only, not structure: retail reads the mask narrow in its prologue
-// (`sw a3,0x28(sp)` + `lhu s5,0x28(sp)`) and stores `pTexture->mode` with
-// `lbu 0x20(sp)`, where this body does `lw 0x28(sp)` + `move s5,t6` and
-// `lhu 0x20(sp)`+`sb` (2 instructions); retail keeps the flat fill colour in $a0
-// while this body keeps it in $s1 ($s1 holds the DITHER colour in retail too, so the
-// flat colour there is a block-local that dies with the loop); in both copy loops
-// retail re-loads pRows from 0x30(sp) inside the row prologue (`lw t6,0x30(sp)` then
-// `addu t0,v0,t6` last) where this body hoists it into $t3 and adds it early.
-// Measured this round, all worse or byte-identical: `if ((u16)width == 0)` for the
-// two default tests (87.23, 2120); a block-local `u16 flat` inside each flat-fill
-// case instead of the function-scope `colour` (BYTE-IDENTICAL - the colour stays in
-// $s1, so it is not the live range that puts it there); gcc 2.7.2 (84.42) and
-// 2.7.2-cdk (80.00) via try_flags.sh. Not tried, and the next thing worth a lane:
-// explicit narrow locals (`s16 w = width; h = height;` refreshed after
-// `width = half * 2`) so the VALUES IN $s2/$s3 are narrow the way retail's are and
-// the wide ones are left live only to the two tests, which is the shape that makes
-// gcc spill them (lever j-a-spilled-scalar-slot-width-names-its-type, inverse).
-// WHAT THE CODE DOES (for the next round): fills a Temp8's three buffers from the
-// flags mask - 0x100 allocates pResultPixels, 0x200 pStartPixels, 0x400 pPixels, each
-// (memoWidth * memoHeight * 2) bytes - then per 4-bit op nibble either uploads the
-// buffer with StoreImage at the triple's (x,y) or fills it (flat 15-bit colour, or
-// a 3-colour stripe picked by `(y + row) % 3`), or copies rows out of pRows.
-// Mode 0/1 rounds the width up to even ((width + 1) / 2 * 2); mode 4/5 uses it raw
-// and also handles the second buffer.
-// SOLVED, DO NOT RE-DERIVE:
-// - the mode dispatch: a `switch (mode)` with `case 0: case 1:` and
-//   `case 4: case 5:` grouped plus `default: return pTexture;` and a trailing
-//   `return pTexture;` reproduces retail's `bltz / slti 2 / slti 6 / slti 4` tree
-//   AND its two separate routes to the epilogue (an empty case group for 2/3 does
-//   not).
-// - the mask adjustments are `if ((mode & 1) == 0) mask &= 0xFD0F;` but
-//   `if (mode & 4) mask &= 0xFEFF;` - the second one's polarity is retail's
-//   (the AND is in the fall-through).
-// - the flat colour is `(((b & 0x3F) << 10) + ((g & 0x1F) << 5)) | (r & 0x1F)`:
-//   `+` for the first two fields then `|` (all `|` gives or/or, all `+` differs).
-// - `half` must be an int: `half = ((s16)width + 1) / 2;` gives retail's real
-//   signed /2 (srl 31 / addu / sra 1); an `s16 half` gives sll 15 / sra 16.
-// - the copy loop index needs the cast: `pPixels[row * (s16)width + col]` keeps the
-//   `sra / mult / mflo` inside the inner loop as retail has it, while
-//   `row * width + col` makes gcc hoist the product into the row preheader.
-// - pRows is read as `pRows[3 * ((s16)y0 + row) + (s16)x0 + col]` (the casts are
-//   hoisted to one sra each, retail's t4/t2), and the pattern fill is
-//   `switch (((s16)y + row) % 3)` with the modulo hoisted once per row (retail's
-//   `lui/ori 0x55555556` magic-multiply).
-// - each buffer's three parameters serve as its region (x, y), its StoreImage rect
-//   origin AND its 15-bit fill colour (r = x, g = y, b = the third) - that is what
-//   retail does, not a transcription slip.
-// - the prototype is 19 parameters (the caller pushes 15 words at 0x10..0x48) and
-//   width/height are the two 32-bit stack args at words 9/10: retail reads them with
-//   `lw`, so they are NOT u16 parameters.
-// Tried and worse: `s16` loop counters (sign-extends every iteration), an
-// `int count` local for the fill loops (the permuter's 4-minute run, base 6619 ->
-// 6159, found ONLY that the product belongs inline in the loop condition, which is
-// in the body below).
-// objdiff 87.62%, 2120 bytes / 530 insns against retail's 2136 (0x858) / 534. Round 525
-// (redo lane) re-derived the body from scratch as the wide/narrow split the round-493 note asked
-// for and MEASURED the shape: 'u16 w = width; u16 h = height;' declarations (narrow working
-// copies of the two u32 stack args) with every narrow use going through w/h is the ONLY body that
-// ever reproduced retail's narrow-value structure - it lands on retail's EXACT 534 insns / 2136
-// bytes with w in $s3 and h in $s2 as retail has them. Instruction-diff count (registers
-// normalised) 129 differing of 534, against 160 for the previous park. WHAT IS STILL MISSING and
-// why: retail keeps the WIDE width/height live to the two '== 0' default tests, which is what
-// spills them (sw/lw 0x78, 0x80) and gives retail its 0x108 frame and its 'lw t6,0x78 / sll 16 /
-// bnez' 16-bit test; our body narrows them at entry and tests the narrow copy ('andi s3,0xffff /
-// bne'), so it has no 0x78/0x80 home, a 0xF8 frame and 4 insns less. Measured dead this round:
-// 'if (width == 0) w = 0x100;' (the wide tested, the narrow set - the realistic spelling of that
-// shape) 546 / 2184; 'u32 w/h then w = width; h = height;' after the tests 535 / 2140 (width
-// lands in $s5); 'half = ((s16)width + 1) / 2;' with the narrow copies kept 536 / 2144; inlining
-// the flat 15-bit colour at the store instead of the shared 'colour' local (retail builds it in
-// $a0 while $s1 holds the pattern-fill colour) 528 / 2112 - it costs the 'i' loop bound's
-// product. KEPT IMPROVEMENT: 'pixel += (s16)w;' / 'pixelB += (s16)w;' (retail's row advance is
-// the SAME (s16)w expression as the inner loop bound, so gcc CSEs the sign-extended value and
-// stores it in the 'bnez' delay slot: 'addu a1,a1,t0' where 'pixel += w' gave 'andi 0xffff /
-// addu'), 87.43 -> 87.62 and it is what flips w/h onto retail's $s3/$s2. Remaining after that:
-// the two pattern-fill loop prologues interleave their (s16)y/(s16)w sign-extends one slot
-// differently, and the flat-fill colour sits in $s1 where retail has $a0. All earlier
-// findings (mode dispatch, mask polarities, colour construction, half as int, the (s16) casts in
-// the copy loops) are still solved and are in the body below.
-// Round 535 (park lane): re-measured the parked body unchanged at 87.62% / 2120 bytes / 530 insns
-// against retail's 2136 (0x858) / 534 - the note below is current.
-// Measured this round on this body, both worse: 'if ((u16)width == 0) { w = 0x100; }' /
-// 'if ((u16)height == 0)' is BYTE-IDENTICAL to the parked 'if (w == 0)' (87.62 / 2120 / 530, same
-// 348 differing lines) because gcc CSEs the narrow test onto the w/h register copies.
-// 'if (width == 0) { w = 0x100; }' / 'if (height == 0)' DOES buy retail's width/height spill
-// (frame 0x108 = retail's, 'sw 0x78/0x80' homes, the 'lw 0x78 / sll 16 / bnez' narrow test) but
-// at 542 insns / 2168 bytes / 86.83%, 292 differing lines - gcc promotes w/h to the wide word
-// ('lw t6,0x78 / move s3,t6'), so the narrow copies are lost and +8 instructions appear. That
-// pair is the shape to attack next: the spill and the narrow copy are reachable separately, never
-// together, from the two tests.
-// Round 634 (park lane): un-parked, whole first diff read, re-measured 87.62% / 2120 bytes / 530 insns (retail 2136 / 534). Five shapes scored this round, none a new best.
-// 1. no width/height locals at all (u16 w = argWidth; u16 h = argHeight;) with 'if ((u16)argWidth == 0) { w = 0x100; }' - BYTE-IDENTICAL to the parked body (87.62 / 2120 / 530, same 348 differing lines): gcc folds the narrow test onto the register copy again.
-// 2. narrow test on the wide local with the narrow copies AFTER the tests - 87.34% / 2124 / 531.
-// 3. wide test with the narrow copies after - 87.54% / 2124 / 531.
-// 4. NEW, worth a lane: 'if ((u16)width == 0) { w = 0x100; } else { w = width; }' (same for h, narrow copies not initialised at the top) is the ONLY spelling measured in ANY round that lands on retail's EXACT 534 instructions / 2136 bytes - at 87.53%, 351 differing lines. It does NOT create the 0x78/0x80 word homes (frame still 0xF8 = 248, not retail's 0x108), so the round-493 claim that the 16-byte frame gap IS exactly the two width/height word spills is WRONG: there gcc reloads the wide values straight from the incoming arg slots (lw 300 / 304(sp) with retail's own sll 16 / bnez narrow test) instead of giving the locals a home. Size is reachable without the frame, so the two residuals are independent; that body is 0 instructions from retail and is the one to give a permuter or a lane.
-// LEVER CHECKED (lever.py): j-a-word-spilled-narrow-used-local-is-the-frame-and-the-narrow-value-choice and e-a-narrow-copy-of-a-wide-parameter-needs-its-initialiser-at-the-top. The second lever's rule - a narrow copy live across the first call gets a stack home - is already satisfied by the parked body (retail's lhu of w and h IS in the prologue, before the HeapChangeCurrentUser call), so retail's homes come from the WIDE value being live across that call, and no spelling tested makes gcc keep the wide word in memory AND the narrow copy in s3/s2.
-// Round 669 (park lane): ported the battle/main/misc22 func_800A3640 sibling body (identical retail .s,
-// instruction for instruction - diff of the two .s files is empty bar the glabel/.size): its 90.22% does
-// NOT transfer, because the modeSel-first / narrow-direct ('u16 w = argWidth') declarations measure
-// BYTE-IDENTICAL here to the round-634 body (87.62 / 2120 / 530). One real find this round, kept below:
-// the copy loops' source row must be its own typed pointer local ('s16* pSrcRow = pRows + 3 * ((s16)y0 + row);'
-// then 'pSrcRow[(s16)x0 + col]'), which reproduces retail's per-row 'lw t6,0x30(sp)' + 'addu t0,v0,t6' base and
-// takes the body to retail's EXACT 534 insns / 2136 bytes (86.40%, 310 differing lines, down from 348).
-// The percentage fell while the structure got closer: objdiff's fuzzy number is not monotone, judge by size+diff.
-// Re-measured on the NEW loops (all three lose the new best):
-// - 'u16 mask = flags;' initialised at the top - 86.74 / 2140 / 535 / 353 lines. No 'lhu': gcc keeps the word
-//   and emits 'lw 0x28(sp)' + 'move s5', so the round-618 modeSel trick does not transfer to mask.
-// - wide locals + 'if ((s16)width == 0) { w = 0x100; }' - 85.97 / 2192 / 548 / 294 lines: frame 0x108 = retail's
-//   and the 0x78/0x80 word homes appear, but the narrow copies widen to 'lw 0x78 / move s3', +14 insns.
-// - wide locals + plain word test - 85.61 / 2184 / 546 / 296. Same trade, so frame-vs-narrow-copy remains
-//   mutually exclusive exactly as rounds 634/665 found; nothing new is reachable by sourcing the clamps.
-// Still open, named: (i) the flat-fill 'colour' lives in s1 where retail has a0 (both fill arms);
-// (ii) the case-2/5 arms materialise '(s16)w' twice (preheader t1 + in-loop t0) where retail hoists once;
-// (iii) the prologue's 8 'lhu arg / sh home' pairs each carry a 'nop' mine that retail fills.
-// Round 680 (park lane, un-parked, whole first diff read, re-measured): 86.40% / 2136 bytes / 534 insns
-// against retail's 2136 (0x858) / 534, 310 differing instruction lines. THIS is the best body this unit
-// has: the previously recorded 87.62% body is 2120 bytes / 530 insns (four instructions SHORT, so it can
-// never link) with 348 differing lines, and the round-634 'else { w = width; }' body (exact 534 / 2136)
-// had 351. So keep measuring by (size, differing lines), not by objdiff's fuzzy number.
-// Three shapes scored this round, none a new best:
-// 1. wide locals + separate narrow copies ('u32 width = argWidth; u32 height = argHeight; u16 w = width;
-//    u16 h = height;' with the two '== 0' clamps testing width/height) IS the shape rounds 634/669 said
-//    was unreachable - and it still is: gcc does not home the wide word, it WIDENS the narrow copies
-//    instead ('lw t6,0x78(sp)' + 'move s3,t6'), 85.61% / 2184 / 546, though only 296 differing lines
-//    (the lowest count measured) - the extra 12 instructions are the widening.
-// 2. 'u16 mask = flags;' at the top (retail narrows flags in the prologue, 'sw a3,40(sp)' then
-//    'lhu s5,40(sp)'): 86.74% but 535 / 2140 / 353 lines - re-confirms round 634's number on this body.
-// 3. the parked body itself, un-parked and re-measured: 86.40 / 2136 / 534 / 310 lines, so the note is
-//    live, not stale.
-// WHAT IS LEFT, and why it is not source-reachable: the residual is now ~all caller-saved rotation in the
-// two copy loops (retail t1 = w<<16, t2 = (s16)x0, t4 = (s16)y0, t5 = (s16)w, t0 = pRows+6*(y0+row);
-// this body t0 = w<<16, t2 = (s16)x0, t5 = (s16)y0, t4 = (s16)w, t1 = pRows+6*(y0+row)) plus the two
-// invariant hoists coming out in the other order ('sll t3,s3,16' before 'lhu 64(sp)' in retail). Both
-// loops are the SAME 25-instruction multiset as retail; only the hand-out differs, and the hand-out is
-// what drags 'mflo' and the two address chains with it. Frame gap 0xF8 vs retail 0x108 is the two wide
-// width/height homes (0x78/0x80), which shape 1 above shows gcc will only produce by widening the
-// narrow copies - the spill and the narrow copy stay mutually exclusive. No lever.py entry covers a
-// multiset-identical caller-saved rotation; a permuter run was already spent (round 508 note) and found
-// nothing but a semantics change. New lead worth a lane: shape 1's 296 differing lines is the lowest
-// measured, so if the widening can be blocked (an explicit '(u16)' on the narrow copy read from the
-// wide local) the 534-instruction body might come in under 310.
-// Round 698 (park lane): re-measured the body unchanged at 86.40% / 2136 bytes / 534 insns (retail's exact
-// size), 310 differing lines - the note is live, and the lead at the end of it is now CLOSED:
-// 'u32 width = argWidth; u32 height = argHeight; u16 w = width; u16 h = height;' with the clamps written
-// 'if ((u16)width == 0)' is BYTE-IDENTICAL to the parked body (86.40 / 2136 / 534 / 310), because gcc
-// proves (u16)width == w and folds the wide local, its 0x78/0x80 home and the word test away together, so
-// the explicit cast cannot block the widening. Round 634's exact-size shape 4 ('if ((u16)width == 0) {
-// w = 0x100; } else { w = width; }', narrow copies not initialised at the top) also does NOT transfer to
-// the pSrcRow loops round 669 added: 84.29 / 2168 / 542 / 473 lines. So the residual stays the two copy
-// loops' caller-saved rotation - in the case-2 arms it is a 3-way (retail magic 0x5556 $t1 / (s16)w $t0 /
-// (s16)y $t2, this body $t2 / $t1 / $t3) and retail keeps 'w<<16' live in $t3 across the pattern-fill loop
-// where this body re-forms 'sll v0,s3,16' in-loop - i.e. the 2.6.0 allocno order of
-// a-whole-caller-saved-rotation-in-a-counting-loop, not a spelling. 86% is below the permuter's 99% gate.
-// Round 718 (park lane): re-measured live at 86.40% / 2136 bytes / 534 insns = retail's EXACT size, 310
-// differing instructions - the round-680 body, note still current. Three shapes scored, none a new best:
-// 1. the unit's own offset-first addu lever (func_801E1258's 'dstX*2 + (u32)base') applied to the copy
-//    loops' row source, 'pSrcRow = (s16*)(3 * ((s16)y0 + row) * 2 + (u32)pRows);' DOES print retail's
-//    offset-first 'addu v0,t6' (dest register only differs), but it is 86.44 / 2136 / 534 with the SAME
-//    310 differing lines: the 'lw t6,48(sp)' hoist above the 'sll' and the inner-entry 'blez' sinking
-//    below the row base in that block are unchanged, so the percentage move is fuzzy noise. Reverted.
-// 2. hoisting the pattern-fill bound into one shared 's16 cols' ('cols = w;' per arm, used by both the
-//    inner 'col < cols' and 'pixel += cols') does NOT unify retail's single hoisted (s16)w with the
-//    in-loop test: 85.59 / 2144 / 536 / 356 lines - two instructions MORE, not four fewer. Reverted.
-// 3. preset screen: gcc-2.7.2 is 81.95 for this function AND breaks already-matched neighbours in the
-//    unit (LibGearComputeJointMatrices 99.81, LibGearRenderModel 97.62, LibGearAllocJointObject 70.74),
-//    so the unit's 2.6.0 XenoLibraryDiv preset is right and a switch is not available.
-// Round 739 (park lane): un-parked, whole first diff read, re-measured LIVE at 86.40% / 2136 bytes /
-// 534 insns = retail's EXACT size (retail 0x858 / 534), 310 differing instruction lines. The round-680
-// body below is still the best; every lever note above stands (the residual is the caller-saved hand-out
-// of the two copy loops and the two pattern-fill loops, a multiset-identical rotation).
-// NEW observation this round, from the copy loop's outer head, worth recording because it names a
-// residual the notes above describe only as 'rotation': retail's COL-LOOP ENTRY GUARD PRECEDES the row
-// base chain ('blez t5,<inner exit>' with 'move t1,t3' in its delay slot, THEN 'addu v1,t4,a3' / 'sll' /
-// 'addu' / 'lw t6,0x30(sp)' / 'addu t0,v0,t6'), while this body computes the whole chain first and sinks
-// the guard below it ('addu v1,t5,a3' ... 'lw t6,48(sp)' / 'move t0,t3' / 'blez t4,<inner exit>' before
-// 'addu t1,t6,v0'). Both are 2 instructions for the w<<16 copy plus the (s16)w extension; only the block
-// order differs, so this is sched2 inside the outer head block, not a spelling: a do{ }while(0) barrier
-// can only PIN the chain where it already is, so it cannot produce retail's guard-first order.
-// Not attempted further (function is at 86%, far below the 99% permuter gate); re-parked.
-// ROUND 757 (redo lane): un-parked the round-680 body, read the whole first diff, re-measured LIVE at 86.40% / 2136 bytes / 534 insns = retail's EXACT size, 310 differing instruction lines - the note above is still current, not stale. No new shape attempted (the lane spent its budget closing func_801E1258's loop 1; see that function's ROUND 757 note for the one lever that worked there: a SINGLE shared 's32 x2 = x * 2;' local consumed by both address chains, which stops cc1 reassociating x*2 away and lets it fill the load-delay slot). That is the first thing to try on this body's two copy loops (.L801E0EEC / .L801E1098): retail keeps 'sll t3,s3,0x10' (w<<16) live ACROSS the pattern-fill loop and hands the two (s16) narrow copies t5/t4 out of the same 3-way rotation this note calls unreachable, i.e. the same 'one pseudo needed by two chains' shape. Everything else in the round-739 note stands: the residual is the caller-saved hand-out of the two copy loops and the two pattern-fill loops, a multiset-identical rotation at retail's exact byte count, and the unit's 2.6.0 XenoLibraryDiv preset is right (2.7.2 breaks already-matched neighbours).
-// ROUND 769 (park lane): un-parked, read the whole first diff, re-measured LIVE at 86.40% / 2136 bytes / 534 insns = retail's EXACT size, 310 differing instruction lines. The round-680/739 body below is still the best this unit has and every note above stands.
-// Two shapes measured this round, neither a new best:
-// 1. a shared narrow loop bound ('s16 cols; cols = w;' consumed by BOTH the inner test and 'row * cols' in the two case-4/5 copy loops - the round-757 'one pseudo needed by two chains' lever from func_801E1258) is BYTE-IDENTICAL to the parked body (86.40 / 2136 / 534 / 310): cc1 folds '(s16)w' back into both chains, so the in-loop 'sll/sra' re-form is not a sharing problem. (Round 718 shape 2 measured the same fold on the pattern-fill arms, where it cost 2 insns.)
-// 2. splitting the flat-fill colour into its own 'u16 fillColour' local (retail keeps the packed value in $a0 in both FLAT-fill arms and in $s1 only in the case-4/5 PATTERN arms, which reads as two source variables) is WORSE: 86.36 / 2136 / 534 / 314 lines - the extra pseudo loses the a0 hand-out instead of winning it.
-// WHY THIS IS A WALL, stated precisely: retail's frame is 0x108 and holds FOUR word homes (width 0x78, height 0x80, pRows 0x30, pInterpolate 0x88). The frame size is emitted bytes ('addiu sp,sp,-264'), so a match REQUIRES the 0x108 frame, i.e. requires the SImode width/height pseudos that only appear when the clamps test the WIDE parameter ('if ((s16)argWidth == 0)', round 680 shape 1) - and that same shape widens the narrow copies to 'lw home' + 'move' (2168 / 542). Every shape that keeps retail's 'lhu' narrow copies reads them straight from the CALLER's arg slot and leaves the frame 16 bytes short (0xF8 against 0x108). So the frame and a 534-instruction body are mutually exclusive from source under cc1 2.6.0; this is below the permuter's 99% gate and was permuted once already (round 508, found only a semantics change). Re-parked under the STOP RULE.
+// One row of an animated texture's region
+typedef struct {
+    u16 pixels[3];
+} TextureRow; // Size: 0x6
+
+// Sets up an animated texture: picks which of the three pixel buffers it needs from flags, fills
+// them from VRAM, from pRows or with a flat colour, and stores the interpolation parameters.
+// PARKED 93.57% (retail 2136 bytes, ours 8 instructions over). Every instruction outside five spilled
+// words matches: retail copies flags, argWidth and argHeight to their u16 locals with `lhu` from the
+// spill slot and stores mode with `lbu`, gcc 2.6.0 reloads the whole word and copies. Same compiler
+// gap as func_801E742C, nothing left to do in the source.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E0A00);
 #else
@@ -2832,13 +2640,11 @@ Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* 
     u16 w = argWidth;
     u16 h = argHeight;
     u16 colour;
-    u16 mask;
+    u16 fill;
+    u16 mask = flags;
     int half;
     int row;
     int col;
-    int pixel;
-    int pixelB;
-    int i;
 
     if (pTexture->isLoaded != 0) {
         return NULL;
@@ -2858,17 +2664,16 @@ Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* 
     pTexture->pInterpolate = pInterpolate;
     pTexture->pRows = pRows;
 
-    mask = flags;
     if ((mode & 1) == 0) {
-        mask &= 0xFD0F;
+        mask = flags & 0xFD0F;
     }
     if (mode & 4) {
         mask &= 0xFEFF;
     }
-    if (w == 0) {
+    if ((s16)argWidth == 0) {
         w = 0x100;
     }
-    if (h == 0) {
+    if ((s16)argHeight == 0) {
         h = 0x100;
     }
 
@@ -2901,9 +2706,9 @@ Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* 
                     DrawSync(0);
                     break;
                 case 2:
-                    colour = (((colour0 & 0x3F) << 10) + ((y0 & 0x1F) << 5)) | (x0 & 0x1F);
-                    for (i = 0; i < (s16)w * (s16)h; i++) {
-                        pTexture->pPixels[i] = colour;
+                    fill = (((colour0 & 0x3F) << 10) + ((y0 & 0x1F) << 5)) | (x0 & 0x1F);
+                    for (row = 0; row < (s16)w * (s16)h; row++) {
+                        pTexture->pPixels[row] = fill;
                     }
                     break;
             }
@@ -2917,9 +2722,9 @@ Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* 
                     DrawSync(0);
                     break;
                 case 2:
-                    colour = (((colour1 & 0x3F) << 10) + ((y1 & 0x1F) << 5)) | (x1 & 0x1F);
-                    for (i = 0; i < (s16)w * (s16)h; i++) {
-                        ((u16*)pTexture->pStartPixels)[i] = colour;
+                    fill = (((colour1 & 0x3F) << 10) + ((y1 & 0x1F) << 5)) | (x1 & 0x1F);
+                    for (row = 0; row < (s16)w * (s16)h; row++) {
+                        ((u16*)pTexture->pStartPixels)[row] = fill;
                     }
                     break;
             }
@@ -2943,14 +2748,12 @@ Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* 
             switch (mask & 0xF) {
                 case 1:
                     for (row = 0; row < (s16)h; row++) {
-                        s16* pSrcRow = pRows + 3 * ((s16)y0 + row);
                         for (col = 0; col < (s16)w; col++) {
-                            pTexture->pPixels[row * (s16)w + col] = pSrcRow[(s16)x0 + col];
+                            pTexture->pPixels[row * (s16)w + col] = ((TextureRow*)pRows)[(s16)y0 + row].pixels[(s16)x0 + col];
                         }
                     }
                     break;
                 case 2:
-                    pixel = 0;
                     for (row = 0; row < (s16)h; row++) {
                         for (col = 0; col < (s16)w; col++) {
                             switch (((s16)y + row) % 3) {
@@ -2964,23 +2767,20 @@ Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* 
                                     colour = colour0;
                                     break;
                             }
-                            pTexture->pPixels[pixel + col] = colour;
+                            pTexture->pPixels[row * (s16)w + col] = colour;
                         }
-                        pixel += (s16)w;
                     }
                     break;
             }
             switch ((mask >> 4) & 0xF) {
                 case 1:
                     for (row = 0; row < (s16)h; row++) {
-                        s16* pSrcRow = pRows + 3 * ((s16)y1 + row);
                         for (col = 0; col < (s16)w; col++) {
-                            ((u16*)pTexture->pStartPixels)[row * (s16)w + col] = pSrcRow[(s16)x1 + col];
+                            ((u16*)pTexture->pStartPixels)[row * (s16)w + col] = ((TextureRow*)pRows)[(s16)y1 + row].pixels[(s16)x1 + col];
                         }
                     }
                     break;
                 case 2:
-                    pixelB = 0;
                     for (row = 0; row < (s16)h; row++) {
                         for (col = 0; col < (s16)w; col++) {
                             switch (((s16)y + row) % 3) {
@@ -2994,9 +2794,8 @@ Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* 
                                     colour = colour1;
                                     break;
                             }
-                            ((u16*)pTexture->pStartPixels)[pixelB + col] = colour;
+                            ((u16*)pTexture->pStartPixels)[row * (s16)w + col] = colour;
                         }
-                        pixelB += (s16)w;
                     }
                     break;
             }
@@ -3006,11 +2805,6 @@ Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* 
     return pTexture;
 }
 #endif
-
-// One row of an animated texture's region
-typedef struct {
-    u16 pixels[3];
-} TextureRow; // Size: 0x6
 
 // Advances an animated texture and redraws it when the interpolated frame changed, then copies the
 // part of it that overlaps pSource into that texture's pixels. Returns the frame, -1 when unused.
