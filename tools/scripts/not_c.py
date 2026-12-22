@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""List the functions of the retail binaries that are not C, in config/not_c.tsv.
+
+    tools/scripts/not_c.py            # rewrite config/not_c.tsv from asm/
+    tools/scripts/not_c.py --check    # fail if it is not current (part of `make check`)
+
+The list depends only on the retail instructions and the splat configs, never on
+what has been decompiled, so matching a function cannot change it. The planner
+(tools/rounds/next_round.py) and the progress site (tools/progress/render.py)
+both read it. Needs splat output in asm/, i.e. any build.
+
+Reasons:
+  handwritten  an instruction no compiler here emits, or a `hasm` splat segment
+  sdk          the same, in a Psy-Q library unit (slus_006.64/psyq/)
+  padding      nothing but nops
+  data         a data table that splat disassembled as a function
+
+splat's "Handwritten function" comment is NOT evidence: it fires on any GTE
+instruction, which C emits through the gte_* macros. When in doubt a function is
+left off the list, so it stays in the decompilable denominator.
+"""
+import glob
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+OUT = os.path.join(ROOT, "config", "not_c.tsv")
+
+INSN = re.compile(r"^\s+/\*\s*[0-9A-Fa-f]+\s+[0-9A-Fa-f]{8}\s+[0-9A-Fa-f]{8}\s*\*/\s*(\S+)[ \t]*(.*)")
+
+
+def signals(ops):
+    """The hand-written-assembly evidence in a list of (mnemonic, operands)."""
+    out, bios = set(), False
+    for op, args in ops:
+        args = re.sub(r"/\*.*?\*/", "", args).strip()
+        regs = re.findall(r"\$(\w+)", args)
+        if op in ("addi", "add", "sub"):  # cc1 only emits the non-trapping forms
+            out.add(op)
+        if op in ("mfc0", "mtc0", "rfe", "syscall"):  # cop0 and kernel traps
+            out.add(op)
+        if "k0" in regs or "k1" in regs:  # reserved for the kernel
+            out.add("k0/k1")
+        if "gp" in regs and "%gp_rel" not in args:  # $gp saved, set or read as a value
+            out.add("gp")
+        # $at belongs to the assembler; no macro expansion feeds it to these as a mask
+        if op in ("and", "or") and len(regs) == 3 and regs[0] != "at" and "at" in regs[1:]:
+            out.add("at-operand")
+        if op in ("addu", "or") and len(regs) == 3 and regs[1:] == ["ra", "zero"]:
+            out.add("move-from-ra")
+        if op == "sw" and re.search(r",\s*-(0x)?[0-9A-Fa-f]+\(\$sp\)", args):  # below the stack pointer
+            out.add("negative-sp")
+        if re.match(r"\$t2, \$zero, 0x[ABC]0$", args):
+            bios = True
+        elif bios and op in ("jr", "jalr") and regs == ["t2"]:
+            out.add("bios-call")
+    return out
+
+
+def hasm_units():
+    out = set()
+    for cfg in glob.glob(os.path.join(ROOT, "config", "*.yaml")):
+        binary = os.path.basename(cfg)[:-5]
+        for m in re.finditer(r"^\s*-\s*\[\s*0x([0-9A-Fa-f]+)\s*,\s*hasm\s*(?:,\s*([\w./]+))?", open(cfg).read(), re.M):
+            out.add("%s/%s" % (binary, m.group(2) or m.group(1).upper()))
+    return out
+
+
+def functions():
+    """{(unit, name): [(mnemonic, operands)]} over every .s splat wrote."""
+    out = {}
+    base = os.path.join(ROOT, "asm")
+    for path in sorted(glob.glob(os.path.join(base, "**", "*.s"), recursive=True)):
+        parts = os.path.relpath(path, base)[:-2].split(os.sep)
+        if "data" in parts or parts[-1] == "header":
+            continue
+        for kind in ("matchings", "nonmatchings"):  # asm/<bin>/<kind>/<unit>/<Func>.s
+            if kind in parts:
+                parts.remove(kind)
+                parts.pop()
+                break
+        unit = "/".join(parts)
+        name = None
+        for line in open(path, errors="replace"):
+            label = line.split()
+            # a D_ label after a function's .size is padding with no .size of its own
+            if label[:1] == ["glabel"] and (name is None or name.startswith("D_")):
+                if name:
+                    out[(unit, name)] = ops
+                name, ops = label[1], []
+            elif name and line.startswith(".size %s," % name):
+                out[(unit, name)] = ops
+                name = None
+            elif name:
+                m = INSN.match(line)
+                if m:
+                    ops.append((m.group(1), m.group(2)))
+        if name:
+            out[(unit, name)] = ops
+    return out
+
+
+def classify():
+    funcs = functions()
+    if not funcs:
+        sys.exit("not_c: no splat output under asm/; build first")
+    hasm = hasm_units()
+    rows = []
+    for (unit, name), ops in sorted(funcs.items()):
+        evidence = signals(ops)
+        if unit in hasm:
+            evidence.add("hasm-segment")
+        if ops and all(op == "nop" for op, _ in ops):
+            reason, evidence = "padding", {"nops"}
+        elif name.startswith(("g_", "D_")) and not os.path.exists(os.path.join(ROOT, "src", unit + ".c")):
+            reason, evidence = "data", {"data-symbol"}
+        elif evidence:
+            reason = "sdk" if unit.startswith("slus_006.64/psyq/") else "handwritten"
+        else:
+            continue
+        rows.append((unit, name, reason, ",".join(sorted(evidence))))
+    return rows
+
+
+def load(path=OUT):
+    """{(unit, func): reason} from the committed list."""
+    with open(path) as fh:
+        rows = [line.rstrip("\n").split("\t") for line in fh if not line.startswith("#")]
+    return {(r[0], r[1]): r[2] for r in rows}
+
+
+def main():
+    text = "# unit\tfunction\treason\tevidence  (generated by tools/scripts/not_c.py; do not edit)\n"
+    text += "".join("\t".join(r) + "\n" for r in classify())
+    old = open(OUT).read() if os.path.exists(OUT) else ""
+    if "--check" in sys.argv[1:]:
+        if old != text:
+            diff = set(old.splitlines()) ^ set(text.splitlines())
+            sys.exit("not_c: config/not_c.tsv is stale (%d lines differ, e.g. %r); run tools/scripts/not_c.py"
+                     % (len(diff), sorted(diff)[:2]))
+        return
+    with open(OUT, "w") as fh:
+        fh.write(text)
+    print("wrote %s: %d functions" % (os.path.relpath(OUT, ROOT), text.count("\n") - 1))
+
+
+if __name__ == "__main__":
+    main()

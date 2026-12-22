@@ -107,12 +107,15 @@ objdiff-config:
 	mv build/asm $(EXPECTED_DIR)/asm; \
 	$(PYTHON) $(OBJDIFF_DIR)/objdiff_generate.py $(OBJDIFF_DIR)/config.yaml
 
-report: objdiff-config
+# check first: verified.py may only credit live C in binaries whose checksum passed
+report: check objdiff-config
 	@$(OBJDIFF) report generate > $(BUILD_DIR)/progress.json
+	$(PYTHON) tools/progress/verified.py $(BUILD_DIR)/progress.json
 endif
 
 check: clean build
 	@$(SHA256SUM) --check $(CONFIG_DIR)/checksum.sha
+	@$(PYTHON) tools/scripts/not_c.py --check
 
 # Static progress site (build/progress-site/index.html) from the objdiff report.
 progress: report

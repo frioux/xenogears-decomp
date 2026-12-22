@@ -819,3 +819,4 @@ g_BattleTexturePrimCopy = 0x8009A244;
 g_BattleDebugSavedSp = 0x80096D88;
 g_BattleDebugSavedArg = 0x80096D8C;
 g_BattleEffectTpage = 0x80092694;
+g_BattleEffectFrameV = 0x800947F4;

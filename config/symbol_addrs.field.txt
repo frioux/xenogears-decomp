@@ -1172,3 +1172,4 @@ FieldRestoreStateFromSaveBlock = 0x800A3474;
 FieldScriptInitializeCameraFromScene = 0x8008FB28;
 FieldTextBoxUpdateCursorInput = 0x8007DCF8;
 g_FieldTextBoxOpenCount = 0x800C4268;
+g_FieldSpriteUpdateRing = 0x800B14F0;

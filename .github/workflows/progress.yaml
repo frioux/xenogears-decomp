@@ -12,6 +12,8 @@ on:
     paths:
       - reports/progress.json
       - tools/progress/**
+      - tools/scripts/not_c.py
+      - config/not_c.tsv
       - .github/workflows/progress.yaml
   workflow_dispatch:
 
