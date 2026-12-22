@@ -312,9 +312,9 @@ extern SVECTOR g_BattleCameraEye;
 extern SVECTOR g_BattleCameraLookAt;
 extern SVEC g_BattleCameraRotation;
 extern u16 g_BattleCameraDistance;
-extern s16 D_80059454;
-extern IVEC3 g_BattleAnimPositionGroupA;
-extern IVEC3 g_BattleAnimPositionGroupB;
+extern s16 g_BattleCameraFocusDistance;
+extern IVEC3 g_BattleCameraScriptEye;
+extern IVEC3 g_BattleCameraScriptLookAt;
 
 extern void SpriteAnimFrameListSetFrame(SpriteData *pSpriteData, s32 frame);
 extern void SpriteSetFrameFromAnimIndex(SpriteData *pSpriteData);
@@ -481,35 +481,35 @@ dispatch:
             RotMatrix((SVECTOR *)&pBase->rotation, &mtx);
             ApplyMatrix(&mtx, &vec, &out);
             if (SPRITE_BITS(pSpriteData)->animType == BATTLE_ANIM_GROUP_A) {
-                pSpriteData->position.x = g_BattleAnimPositionGroupB.x - (out.vx << 16);
-                pSpriteData->position.y = g_BattleAnimPositionGroupB.y - (out.vy << 16);
-                pSpriteData->position.z = g_BattleAnimPositionGroupB.z - (out.vz << 16);
+                pSpriteData->position.x = g_BattleCameraScriptLookAt.x - (out.vx << 16);
+                pSpriteData->position.y = g_BattleCameraScriptLookAt.y - (out.vy << 16);
+                pSpriteData->position.z = g_BattleCameraScriptLookAt.z - (out.vz << 16);
             }
             if (SPRITE_BITS(pSpriteData)->animType == BATTLE_ANIM_GROUP_B) {
-                pSpriteData->position.x = g_BattleAnimPositionGroupA.x + (out.vx << 16);
-                pSpriteData->position.y = g_BattleAnimPositionGroupA.y + (out.vy << 16);
-                pSpriteData->position.z = g_BattleAnimPositionGroupA.z + (out.vz << 16);
+                pSpriteData->position.x = g_BattleCameraScriptEye.x + (out.vx << 16);
+                pSpriteData->position.y = g_BattleCameraScriptEye.y + (out.vy << 16);
+                pSpriteData->position.z = g_BattleCameraScriptEye.z + (out.vz << 16);
             }
             break;
         }
         case 0x9B:
-            pSpriteData->scale = (D_80059454 << 12) / *(s32 *)&g_BattleCameraDistance;
+            pSpriteData->scale = (g_BattleCameraFocusDistance << 12) / *(s32 *)&g_BattleCameraDistance;
             break;
         case 0x9C:
-            vec.vx = (D_80059454 << 12) / pSpriteData->scale;
+            vec.vx = (g_BattleCameraFocusDistance << 12) / pSpriteData->scale;
             vec.vy = 0;
             vec.vz = 0;
             RotMatrix((SVECTOR *)&g_BattleCameraRotation, &mtx);
             ApplyMatrix(&mtx, &vec, &out);
             if (SPRITE_BITS(pSpriteData)->animType == BATTLE_ANIM_GROUP_A) {
-                pSpriteData->position.x = g_BattleAnimPositionGroupB.x - (out.vx << 16);
-                pSpriteData->position.y = g_BattleAnimPositionGroupB.y - (out.vy << 16);
-                pSpriteData->position.z = g_BattleAnimPositionGroupB.z - (out.vz << 16);
+                pSpriteData->position.x = g_BattleCameraScriptLookAt.x - (out.vx << 16);
+                pSpriteData->position.y = g_BattleCameraScriptLookAt.y - (out.vy << 16);
+                pSpriteData->position.z = g_BattleCameraScriptLookAt.z - (out.vz << 16);
             }
             if (SPRITE_BITS(pSpriteData)->animType == BATTLE_ANIM_GROUP_B) {
-                pSpriteData->position.x = g_BattleAnimPositionGroupA.x + (out.vx << 16);
-                pSpriteData->position.y = g_BattleAnimPositionGroupA.y + (out.vy << 16);
-                pSpriteData->position.z = g_BattleAnimPositionGroupA.z + (out.vz << 16);
+                pSpriteData->position.x = g_BattleCameraScriptEye.x + (out.vx << 16);
+                pSpriteData->position.y = g_BattleCameraScriptEye.y + (out.vy << 16);
+                pSpriteData->position.z = g_BattleCameraScriptEye.z + (out.vz << 16);
             }
             break;
         case 0xC2: {

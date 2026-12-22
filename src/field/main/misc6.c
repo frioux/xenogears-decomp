@@ -781,12 +781,12 @@ void FieldScriptVMHandlerReloadSceneMapData(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
 }
 
-extern s32 g_FieldPartyActorIndices[];
+extern s32 g_FieldPartyGearActorIndices[];
 int FieldGetPartySlotByActorIndex(int actorIndex) {
     int i;
 
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
-        if (g_FieldPartyActorIndices[i] == actorIndex) {
+        if (g_FieldPartyGearActorIndices[i] == actorIndex) {
             return i;
         }
     }
@@ -916,7 +916,7 @@ void FieldScriptReadPartyMemberPosition(s32 partyIndex, s32* pMapData, s32* pX, 
 
 extern int GameCharacterGetGearID(int characterId);
 extern void FieldScriptVMHandlerSetActorModelFromSpriteIndex0(void);
-extern s32 g_FieldPartyActorIndices[3];
+extern s32 g_FieldPartyGearActorIndices[3];
 
 void FieldScriptVMHandlerSetUpPartyGearActor(void) {
     int partyIndex;
@@ -932,7 +932,7 @@ void FieldScriptVMHandlerSetUpPartyGearActor(void) {
     if (partyIndex >= MAX_PARTY_MEMBERS) {
         partyIndex = MAX_PARTY_MEMBERS - 1;
     }
-    g_FieldPartyActorIndices[partyIndex] = g_FieldCurActorIndex;
+    g_FieldPartyGearActorIndices[partyIndex] = g_FieldCurActorIndex;
     nFlag = 1;
     if (g_GamePartyMembers[partyIndex] != CHARACTER_ID_NONE &&
         GameCharacterGetGearID(g_GamePartyMembers[partyIndex]) != CHARACTER_ID_NONE) {
@@ -1031,7 +1031,7 @@ void FieldScriptVMHandlerSetActorModelFromPartyMember(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
-extern s32 g_FieldPartyActorIndices[];
+extern s32 g_FieldPartyGearActorIndices[];
 extern u8 g_FieldCharacterSpriteIndices[];
 extern s32 FieldScriptPlaceActorAtEntrance(s32 nInstructionOffset);
 
@@ -1071,8 +1071,8 @@ void FieldScriptVMHandlerSetActorModelFromPartySlot(void) {
             g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x300;
             if (g_pGameState->gearRide[partyId] != 0) {
                 pOldSprite = g_FieldActors[g_FieldCurActorIndex].pSpriteData;
-                g_FieldActors[g_FieldCurActorIndex].pSpriteData = g_FieldActors[g_FieldPartyActorIndices[partyId]].pSpriteData;
-                g_FieldActors[g_FieldPartyActorIndices[partyId]].pSpriteData = pOldSprite;
+                g_FieldActors[g_FieldCurActorIndex].pSpriteData = g_FieldActors[g_FieldPartyGearActorIndices[partyId]].pSpriteData;
+                g_FieldActors[g_FieldPartyGearActorIndices[partyId]].pSpriteData = pOldSprite;
                 g_FieldScriptVMCurActor->scriptFlags.flags |= 0x200;
                 g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x500;
             }

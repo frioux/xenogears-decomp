@@ -102,7 +102,7 @@ extern u16 g_BattleCommandSlotMasks[];
 extern u8 g_BattleSlotBlockFlags[];
 // The per-slot character id table the main exe holds (one byte per actor slot), which indexes
 // g_GameState's condition rows: the battle overlay's g_BattleActorCharIds is a second copy.
-extern u8 D_80059468[];
+extern u8 g_ComboMenuSlotCharacterIds[];
 typedef struct {
     /* 0x0 */ u16 flags; // & 7 picks the target mode, 0xF and 0x1000/0x4000 pick the drawn icon
     /* 0x2 */ u8 pad2[0xE];
@@ -839,7 +839,7 @@ u8 BattleRunComboMenu(u8 actorSlot) {
     }
     cellCount = 0;
     for (i = 0; i < BATTLE_COMBO_STEP_MAX; i++) {
-        if (BattleMaskHasStatusBit(g_GameState.skillRows[D_80059468[actorSlot]].commandMask, i) != 0) {
+        if (BattleMaskHasStatusBit(g_GameState.skillRows[g_ComboMenuSlotCharacterIds[actorSlot]].commandMask, i) != 0) {
             pCost = &cmdCost[cellCount];
             cmdIdx[cellCount] = i;
             rowOff = (i + BATTLE_COMBO_STEP_MAX) * sizeof(BattleActionRow) + actorSlot * BATTLE_CELL_ACTION_BLOCK_SIZE;

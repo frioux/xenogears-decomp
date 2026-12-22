@@ -95,7 +95,7 @@ typedef struct {
     /* 0x2 */ u8 b;
 } WorldMapColorFactors; // Size: 0x3
 
-extern u8 g_FieldPlayerWalkmeshMaterial;
+extern u8 g_FieldGearToggleBlocked;
 extern u8 g_MenuDebugEnabled;
 extern u_char g_WorldMapCdSyncResult;
 extern u8 g_WorldMapMode4AreaRect[];
@@ -346,7 +346,7 @@ void WorldMapMainLoop(void) {
         GameCheckAndHandleSoftReset();
         PutDispEnv(&g_WorldMapRenderContext->dispEnv);
         PutDrawEnv(&g_WorldMapRenderContext->drawEnv);
-        if (g_FieldPlayerWalkmeshMaterial == 0 && g_WorldMapL2R2PressEdge != 0 && g_WorldMapFadeActive == 0
+        if (g_FieldGearToggleBlocked == 0 && g_WorldMapL2R2PressEdge != 0 && g_WorldMapFadeActive == 0
             && g_WorldMapMode4EntryTriggered == 0 && g_WorldMapAreaId == WORLD_MAP_AREA_NONE
             && g_WorldMapMode4AreaId == g_WorldMapAreaId && g_WorldMapLoopActive != 0
             && g_WorldMapExpiredEncounterTimerCount == 0) {
@@ -889,10 +889,10 @@ void WorldMapInitializeRoamingMode(void) {
         }
         break;
     }
-    g_FieldPlayerWalkmeshMaterial = 0;
+    g_FieldGearToggleBlocked = 0;
     if (g_WorldMapLevelIndex == 0) {
         WorldMapInitSpriteGroupSprites(0xE, 0, 0);
-        g_FieldPlayerWalkmeshMaterial = 1;
+        g_FieldGearToggleBlocked = 1;
     }
     WorldMapInitTilePrimBuffers();
     WorldMapInitPrimTemplateBuffers();

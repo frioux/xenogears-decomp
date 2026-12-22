@@ -49,7 +49,7 @@ extern s32 g_FieldScriptRoutineRunning;
 extern s32 g_FieldScriptSpritesBuilt;
 extern s32 g_FieldScriptSuppressPanorama;
 extern s32 g_FieldScriptVMScriptEndFlag;
-extern s32 g_FieldScriptWalkFlags;
-extern s32 g_FieldScriptWalkFrameCounter;
+extern s32 g_FieldScriptTimerFlags;
+extern s32 g_FieldScriptTimerFrameCounter;
 
 #endif

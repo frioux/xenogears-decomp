@@ -224,7 +224,7 @@ extern s32 g_FieldP2RenderToggle;
 extern s32 g_FieldPartyModelLoadState;
 extern s32 g_FieldPendingRequestCount;
 extern s32 g_FieldPlayerInputEnabled;
-extern u8 g_FieldPlayerWalkmeshMaterial;
+extern u8 g_FieldGearToggleBlocked;
 extern s32 g_FieldPortraitSlotCursor; // which portrait slot the next allocation starts from
 extern MATRIX g_FieldPreviousViewMatrix;
 extern s32 g_FieldRequestCode;

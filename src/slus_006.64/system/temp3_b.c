@@ -85,7 +85,7 @@ void ArchiveLoadStreamedFilePair(void) {
     ArchiveStartStreamedFilePair(g_SystemStreamedFileIndex, 0, &g_SystemStreamedFileBuffer, &D_80059520, &g_SystemStreamedFileData);
 }
 
-void GameStartSelectedSkinLoad(void) {
+void GameStartEncounterLoad(void) {
     g_GameEncounterLoadPending = 1;
     D_8005946C = 0;
     func_8001B970();

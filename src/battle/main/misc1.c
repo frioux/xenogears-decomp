@@ -168,7 +168,7 @@ extern s32 g_BattleNextModeHeapBlock1;
 extern u8 D_800D2D50;
 extern s32 g_BattleNextModeHeapBlock2;
 extern u8 g_BattleTurnLoopDisabled;
-extern u8 g_BattleSelectedSkinRecord[];
+extern u8 g_BattleEncounterRecord[];
 extern u8 D_8006F9DD;
 extern u8 g_GameEncounterRecords[];
 
@@ -299,7 +299,7 @@ void BattleRunScene(void) {
         ArchiveReadFileToBuffer(6, (void *)0x80280000, 0, 0x80);
         ArchiveCdDataSync(0);
     }
-    memmove(g_BattleSelectedSkinRecord, g_GameEncounterRecords + g_GameEncounterIndex * 0x20, 0x20);
+    memmove(g_BattleEncounterRecord, g_GameEncounterRecords + g_GameEncounterIndex * 0x20, 0x20);
     BattleLoadStage(g_SoundEffectBankIndex);
     BattleUpdateLivingSlotMask();
     display = g_BattleStageDisplayId;

@@ -266,7 +266,7 @@ extern s16 g_FieldScriptMainMenuMode;
 extern s32 g_FieldParticleCurActor;
 extern s32 g_GamePartySkinsInitialized;
 extern s32 g_FieldPartyActorSlots[];
-extern s32 g_FieldPartyActorIndices[];
+extern s32 g_FieldPartyGearActorIndices[];
 extern s32 g_GfxOTDepthShift;
 extern void func_8028125C(void);
 extern void FieldResetCamera(void);
@@ -444,7 +444,7 @@ void FieldResetState(void) {
     if (g_GamePartySkinsInitialized == 0) {
         for (i = 0; i < 3; i++) {
             g_FieldPartyActorSlots[i] = 0xFF;
-            g_FieldPartyActorIndices[i] = 0xFF;
+            g_FieldPartyGearActorIndices[i] = 0xFF;
         }
     }
 

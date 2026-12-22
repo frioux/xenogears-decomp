@@ -129,7 +129,7 @@ extern SpriteData* g_BattleActingSprite;
 extern u8 g_BattleSavedDrawEnvIsbg;
 extern u8 g_BattleSavedDrawEnvColor[3];
 extern u16 g_BattleSlotSoundPlayedMask;
-extern u16 D_80059454;
+extern u16 g_BattleCameraFocusDistance;
 extern BattleSoundBank* g_BattleSoundBankMain;
 extern SVECTOR g_BattleCameraEye;
 extern SVECTOR g_BattleCameraLookAt;
@@ -298,8 +298,8 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     case 100:
         pSpriteData->flags_0xB0.flags |= 0x200;
     case 99:
-        if ((s16)D_80059454 > 0x200) {
-            pSpriteData->field_0x3A = D_80059454;
+        if ((s16)g_BattleCameraFocusDistance > 0x200) {
+            pSpriteData->field_0x3A = g_BattleCameraFocusDistance;
             pSpriteData->field_0x40 = (pSpriteData->field_0x40 & 0xFFFFE0FF) | 0x300;
             BATTLE_SCRIPT_FLAGS(pSpriteData) |= 0x10000000;
         }

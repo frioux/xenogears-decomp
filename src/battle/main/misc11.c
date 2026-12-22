@@ -42,7 +42,7 @@ extern void* bzero(u_char* pDst, int size);
 extern u8 *g_BattlePulseTrianglePrims;
 extern u8 g_BattleGearAttackLevel;
 extern u8 g_BattleSlotStateFlags[];
-extern u8 g_FieldPlayerWalkmeshMaterial;
+extern u8 g_FieldGearToggleBlocked;
 // A u16 field of the 0x48-byte records of queued commands.
 typedef struct {
     /* 0x0 */ u16 mask;

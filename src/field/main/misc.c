@@ -1499,7 +1499,7 @@ void FieldScriptFinishPartyModelLoad(void) {
 }
 
 extern FieldActor* g_FieldScriptVMCurFieldActor;
-extern s32 g_FieldPartyActorIndices[MAX_PARTY_MEMBERS];
+extern s32 g_FieldPartyGearActorIndices[MAX_PARTY_MEMBERS];
 extern s32 FieldScriptGetBytecodeOffset(int scriptIndex, int routineIndex);
 extern int FieldScriptVMRun(int maxInstructionCount);
 
@@ -1551,13 +1551,13 @@ void FieldScriptRunPartyModelRoutine(int characterId) {
                     FieldSnapPartyToPlayer();
                     g_pGameState->characterFlags |= 1 << g_FieldPartyModelLoadCharacter;
                     if ((g_GameSceneMapNum & FIELD_MAP_GEAR_SKINS_MASK) != 0) {
-                        pFieldActor = &g_FieldActors[g_FieldPartyActorIndices[g_FieldPartyModelLoadPartyIndex]];
+                        pFieldActor = &g_FieldActors[g_FieldPartyGearActorIndices[g_FieldPartyModelLoadPartyIndex]];
                         g_FieldScriptVMCurFieldActor = pFieldActor;
                         g_FieldScriptVMCurActor = pFieldActor->pActorData;
-                        FieldResetActor(g_FieldPartyActorIndices[g_FieldPartyModelLoadPartyIndex]);
+                        FieldResetActor(g_FieldPartyGearActorIndices[g_FieldPartyModelLoadPartyIndex]);
                         g_FieldActors[i].pActorData->scriptInstructionPointer = offset;
-                        g_FieldCurActorIndex = g_FieldPartyActorIndices[g_FieldPartyModelLoadPartyIndex];
-                        g_FieldScriptVMCurActor->scriptInstructionPointer = FieldScriptGetBytecodeOffset(g_FieldPartyActorIndices[g_FieldPartyModelLoadPartyIndex], 0);
+                        g_FieldCurActorIndex = g_FieldPartyGearActorIndices[g_FieldPartyModelLoadPartyIndex];
+                        g_FieldScriptVMCurActor->scriptInstructionPointer = FieldScriptGetBytecodeOffset(g_FieldPartyGearActorIndices[g_FieldPartyModelLoadPartyIndex], 0);
                         g_FieldScriptVMScriptEndFlag = 0;
                         FieldScriptVMRun(0xFFFF);
                     }

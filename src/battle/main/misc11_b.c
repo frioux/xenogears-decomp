@@ -27,7 +27,7 @@ typedef struct {
 extern BattleSlotPanelWork *g_BattleGraphicsWork;
 extern u8 *g_BattlePulseTrianglePrims;
 extern u8 g_BattleGearAttackLevel;
-extern u8 g_FieldPlayerWalkmeshMaterial;
+extern u8 g_FieldGearToggleBlocked;
 // A u16 field of the 0x48-byte records of queued commands.
 typedef struct {
     /* 0x0 */ u16 mask;
@@ -632,7 +632,7 @@ void BattleCallInGear(u8 slot) {
     g_BattleSlotRecords[slot].isGear = 1;
     g_BattleCommandQueue->charRedrawFlags[slot] = 1;
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
-        if (g_GameState.partyMembers[i] == g_BattleActorCharIds[slot] && g_FieldPlayerWalkmeshMaterial == 0) {
+        if (g_GameState.partyMembers[i] == g_BattleActorCharIds[slot] && g_FieldGearToggleBlocked == 0) {
             g_GameState.gearRide[i] = 1;
         }
     }

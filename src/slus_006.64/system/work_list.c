@@ -18,7 +18,7 @@ WorkListEntry* g_WorkList;
 extern u8 g_FlagTimerWorkListAdds; // Read by TimerWorkListAddTask
 extern int g_WorkListCurTimer;
 extern s32 g_NumFlaggedTimerWorkListEntries; // Number of entries with isCounted set
-extern short g_BattleWaitFrameCountdown; // Set to 0 when g_WorkListCurTimer above reaches 0
+extern short g_BattleCatchUpFrames; // Set to 0 when g_WorkListCurTimer above reaches 0
 
 void WorkListAddTask(WorkListEntry* pData, WorkListEntry* pEntry);
 void WorkListRemoveTask(WorkListEntry* pTask);
@@ -59,7 +59,7 @@ void TimerWorkListUpdate(void) {
     if (g_WorkListCurTimer != 0) {
         g_WorkListCurTimer--;
         if (g_WorkListCurTimer == 0) {
-            g_BattleWaitFrameCountdown = 0;
+            g_BattleCatchUpFrames = 0;
         }
 
     // Timer has reached zero, run every timer entry

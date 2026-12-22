@@ -531,7 +531,7 @@ void FieldMain(void) {
                 FieldUpdateGearToggleBlocked();
                 if (g_FieldRequestCode == 0xFF &&
                     !(g_FieldActors[g_PlayerActorIndex].pActorData->scriptFlags.flags & 0x1800) &&
-                    g_FieldPlayerWalkmeshMaterial == 0) {
+                    g_FieldGearToggleBlocked == 0) {
                     FieldPartyToggleGears();
                 }
             }

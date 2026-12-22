@@ -162,7 +162,7 @@ extern s32 g_GameWdsFileLoadState;
 extern s32 g_GameAudioAndWdsLoaded;
 extern s32 g_GameLoadedWdsStreamId;
 extern s32 g_GameLoadedWdsBankIndex;
-extern s32 g_FieldScriptWalkFlags;
+extern s32 g_FieldScriptTimerFlags;
 extern s32 g_GameRequestedWdsBankIndex;
 extern s32 g_SoundPendingAudioManager;
 extern s32 g_FieldScreenSetupDone;
@@ -185,10 +185,10 @@ extern s32 g_FieldDisableCompassRender;
 extern u8 g_FieldDiscChangeFade;
 extern u8 g_GameDiscChangeRequest;
 extern s16 g_GameWdsEntryReleased;
-extern s32 g_FieldScriptWalkFrameCounter;
+extern s32 g_FieldScriptTimerFrameCounter;
 extern s32 g_GameAudioFadeInPending;
 extern s32 g_GameWdsBankLoadState;
-extern s32 g_FieldPartyActorIndices[3];
+extern s32 g_FieldPartyGearActorIndices[3];
 extern s32 g_FieldPartyActorSlots[3];
 extern void* g_GameWdsEntries[];
 
@@ -196,7 +196,7 @@ void SystemResetGlobalState(void) {
     int i;
 
     g_GameWdsFileLoadState = 1;
-    g_FieldScriptWalkFlags = 0xFF;
+    g_FieldScriptTimerFlags = 0xFF;
     g_GameRequestedWdsBankIndex = 0xFF;
     g_SoundPendingAudioManager = 0;
     g_GameAudioAndWdsLoaded = 0;
@@ -225,7 +225,7 @@ void SystemResetGlobalState(void) {
     g_FieldDiscChangeFade = 0;
     g_GameDiscChangeRequest = 0;
     g_GameWdsEntryReleased = 0;
-    g_FieldScriptWalkFrameCounter = 0;
+    g_FieldScriptTimerFrameCounter = 0;
     g_GameStagedFileTag = -1;
     g_GameSceneMapNum = -1;
     g_GameLoadedWdsStreamId = -1;
@@ -237,7 +237,7 @@ void SystemResetGlobalState(void) {
 
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         g_GamePartyMemberSkins[i] = 0;
-        g_FieldPartyActorIndices[i] = 0;
+        g_FieldPartyGearActorIndices[i] = 0;
         g_FieldPartyActorSlots[i] = 0;
         g_GamePartyMembers[i] = 0;
     }

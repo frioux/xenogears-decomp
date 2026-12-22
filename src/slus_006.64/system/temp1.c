@@ -956,8 +956,8 @@ void SpritePlayAnimation(SpriteData* pSpriteData, s32 animId) {
 
 extern void func_800BC158(AnimTask* pAnimTask);
 extern void SpriteSetTaskHandler(WorkListEntry* pTask, s32 handlerIndex);
-extern IVEC3 g_BattleAnimPositionGroupA;
-extern IVEC3 g_BattleAnimPositionGroupB;
+extern IVEC3 g_BattleCameraScriptEye;
+extern IVEC3 g_BattleCameraScriptLookAt;
 
 void AnimTaskSetupForAnimType(AnimTask* pAnimTask) {
     WorkListEntry* pTimerTask = &pAnimTask->task1;
@@ -971,31 +971,31 @@ void AnimTaskSetupForAnimType(AnimTask* pAnimTask) {
         pSpriteData->curSpriteFrame = 1;
         animType = ((SpriteBitsView*)pSpriteData)->animType = ((SpriteBitsView*)pSpriteData)->animType - 2;
         func_800BC158(pAnimTask);
-        pSpriteData->position.x = g_BattleAnimPositionGroupA.x;
-        pSpriteData->position.y = g_BattleAnimPositionGroupA.y;
-        pSpriteData->position.z = g_BattleAnimPositionGroupA.z;
+        pSpriteData->position.x = g_BattleCameraScriptEye.x;
+        pSpriteData->position.y = g_BattleCameraScriptEye.y;
+        pSpriteData->position.z = g_BattleCameraScriptEye.z;
         break;
     case 10:
         pSpriteData->curSpriteFrame = 0;
         func_800BC158(pAnimTask);
-        pSpriteData->position.x = g_BattleAnimPositionGroupA.x;
-        pSpriteData->position.y = g_BattleAnimPositionGroupA.y;
-        pSpriteData->position.z = g_BattleAnimPositionGroupA.z;
+        pSpriteData->position.x = g_BattleCameraScriptEye.x;
+        pSpriteData->position.y = g_BattleCameraScriptEye.y;
+        pSpriteData->position.z = g_BattleCameraScriptEye.z;
         break;
     case 13:
         pSpriteData->curSpriteFrame = 1;
         animType = ((SpriteBitsView*)pSpriteData)->animType = ((SpriteBitsView*)pSpriteData)->animType - 2;
         func_800BC158(pAnimTask);
-        pSpriteData->position.x = g_BattleAnimPositionGroupA.x;
-        pSpriteData->position.y = g_BattleAnimPositionGroupA.y;
-        pSpriteData->position.z = g_BattleAnimPositionGroupA.z;
+        pSpriteData->position.x = g_BattleCameraScriptEye.x;
+        pSpriteData->position.y = g_BattleCameraScriptEye.y;
+        pSpriteData->position.z = g_BattleCameraScriptEye.z;
         break;
     case 11:
         pSpriteData->curSpriteFrame = 0;
         func_800BC158(pAnimTask);
-        pSpriteData->position.x = g_BattleAnimPositionGroupB.x;
-        pSpriteData->position.y = g_BattleAnimPositionGroupB.y;
-        pSpriteData->position.z = g_BattleAnimPositionGroupB.z;
+        pSpriteData->position.x = g_BattleCameraScriptLookAt.x;
+        pSpriteData->position.y = g_BattleCameraScriptLookAt.y;
+        pSpriteData->position.z = g_BattleCameraScriptLookAt.z;
         break;
     case 7:
         TimerWorkListSetTaskCallback(pTimerTask, &AnimTaskCountedTimerTick);

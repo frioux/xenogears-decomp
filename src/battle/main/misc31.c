@@ -70,9 +70,9 @@ extern void AnimScriptTick(SpriteData *pSprite);
 extern void SpriteApplyMovementStep(SpriteData *pSprite);
 extern void WorkListTaskSetOnFreeCallback(WorkListEntry* pTask, WorkListCallback_t callback);
 extern u16 g_BattleCameraFramedDistance;
-extern u16 D_80059454;
-extern IVEC3 g_BattleAnimPositionGroupA;
-extern IVEC3 g_BattleAnimPositionGroupB;
+extern u16 g_BattleCameraFocusDistance;
+extern IVEC3 g_BattleCameraScriptEye;
+extern IVEC3 g_BattleCameraScriptLookAt;
 extern s32 g_BattleCameraMode;
 extern void BattleCreateModelActorSprite(u32 slot);
 extern void BattleActorSyncPositionFromModel(AnimTask *pTask);
@@ -377,13 +377,13 @@ void BattleUpdateCamera(void) {
         BattleFrameCameraOnSlots(g_BattleCameraSlotMask);
         break;
     case 2:
-        g_BattleCameraWantedEye[0] = g_BattleAnimPositionGroupA.x >> 16;
-        g_BattleCameraWantedEye[1] = g_BattleAnimPositionGroupA.y >> 16;
-        g_BattleCameraWantedEye[2] = g_BattleAnimPositionGroupA.z >> 16;
-        g_BattleCameraWantedEye[4] = g_BattleAnimPositionGroupB.x >> 16;
+        g_BattleCameraWantedEye[0] = g_BattleCameraScriptEye.x >> 16;
+        g_BattleCameraWantedEye[1] = g_BattleCameraScriptEye.y >> 16;
+        g_BattleCameraWantedEye[2] = g_BattleCameraScriptEye.z >> 16;
+        g_BattleCameraWantedEye[4] = g_BattleCameraScriptLookAt.x >> 16;
         pStates = g_BattleCameraWantedEye + 4;
-        pStates[1] = g_BattleAnimPositionGroupB.y >> 16;
-        pStates[2] = g_BattleAnimPositionGroupB.z >> 16;
+        pStates[1] = g_BattleCameraScriptLookAt.y >> 16;
+        pStates[2] = g_BattleCameraScriptLookAt.z >> 16;
         break;
     case 3:
         {
@@ -509,13 +509,13 @@ void BattleCameraTaskTick(AnimTask *pTask) {
     AnimScriptTick(pSprite);
     SpriteApplyMovementStep(pSprite);
     if ((pSprite->field_0x40 >> 13 & 0xF) == 0xA) {
-        g_BattleAnimPositionGroupA.x = pSprite->position.x;
-        g_BattleAnimPositionGroupA.y = pSprite->position.y;
-        g_BattleAnimPositionGroupA.z = pSprite->position.z;
+        g_BattleCameraScriptEye.x = pSprite->position.x;
+        g_BattleCameraScriptEye.y = pSprite->position.y;
+        g_BattleCameraScriptEye.z = pSprite->position.z;
     } else {
-        g_BattleAnimPositionGroupB.x = pSprite->position.x;
-        g_BattleAnimPositionGroupB.y = pSprite->position.y;
-        g_BattleAnimPositionGroupB.z = pSprite->position.z;
+        g_BattleCameraScriptLookAt.x = pSprite->position.x;
+        g_BattleCameraScriptLookAt.y = pSprite->position.y;
+        g_BattleCameraScriptLookAt.z = pSprite->position.z;
     }
     if (pSprite->pSpriteBytecode == NULL) {
         pTask->task1.onFreeCallback(pTask);
@@ -527,13 +527,13 @@ void BattleCameraTaskTick(AnimTask *pTask) {
     AnimScriptTick(pSprite);
     SpriteApplyMovementStep(pSprite);
     if ((pSprite->field_0x40 >> 13 & 0xF) == 0xA) {
-        g_BattleAnimPositionGroupA.x = pSprite->position.x;
-        g_BattleAnimPositionGroupA.y = pSprite->position.y;
-        g_BattleAnimPositionGroupA.z = pSprite->position.z;
+        g_BattleCameraScriptEye.x = pSprite->position.x;
+        g_BattleCameraScriptEye.y = pSprite->position.y;
+        g_BattleCameraScriptEye.z = pSprite->position.z;
     } else {
-        g_BattleAnimPositionGroupB.x = pSprite->position.x;
-        g_BattleAnimPositionGroupB.y = pSprite->position.y;
-        g_BattleAnimPositionGroupB.z = pSprite->position.z;
+        g_BattleCameraScriptLookAt.x = pSprite->position.x;
+        g_BattleCameraScriptLookAt.y = pSprite->position.y;
+        g_BattleCameraScriptLookAt.z = pSprite->position.z;
     }
     if (pSprite->pSpriteBytecode == NULL) {
         pTask->task1.onFreeCallback(pTask);
@@ -590,7 +590,7 @@ void BattleInitCameraTask(AnimTask *pTask) {
 // case 4 before case 2: this gcc emits switch bodies in source order.
 
 void BattleSetCameraMode(s32 state) {
-    s16 *pGroupBStates;
+    s16 *pLookAt;
 
     g_BattleCameraMode = state;
     g_BattleCameraSmoothing = 1;
@@ -599,15 +599,15 @@ void BattleSetCameraMode(s32 state) {
         g_BattleCameraSmoothing = 5;
         break;
     case 2:
-        g_BattleAnimPositionGroupA.x = g_BattleCameraWantedEye[0] << 16;
-        g_BattleAnimPositionGroupA.y = g_BattleCameraWantedEye[1] << 16;
-        g_BattleAnimPositionGroupA.z = g_BattleCameraWantedEye[2] << 16;
-        // the original walks a pointer for the second group: retail adds 8 to the
+        g_BattleCameraScriptEye.x = g_BattleCameraWantedEye[0] << 16;
+        g_BattleCameraScriptEye.y = g_BattleCameraWantedEye[1] << 16;
+        g_BattleCameraScriptEye.z = g_BattleCameraWantedEye[2] << 16;
+        // the original walks a pointer for the look-at vector: retail adds 8 to the
         // table base and reads the following angles off the new address
-        pGroupBStates = g_BattleCameraWantedEye + 4;
-        g_BattleAnimPositionGroupB.x = pGroupBStates[0] << 16;
-        g_BattleAnimPositionGroupB.y = pGroupBStates[1] << 16;
-        g_BattleAnimPositionGroupB.z = pGroupBStates[2] << 16;
+        pLookAt = g_BattleCameraWantedEye + 4;
+        g_BattleCameraScriptLookAt.x = pLookAt[0] << 16;
+        g_BattleCameraScriptLookAt.y = pLookAt[1] << 16;
+        g_BattleCameraScriptLookAt.z = pLookAt[2] << 16;
         break;
     default:
         if (g_BattleCameraEyeTask != NULL) {
@@ -630,7 +630,7 @@ void BattleFocusCameraOnSlots(s32 slotMask) {
         BattleSetCameraMode(1);
         BattleFrameCameraOnSlots(slotMask);
     }
-    D_80059454 = g_BattleCameraFramedDistance;
+    g_BattleCameraFocusDistance = g_BattleCameraFramedDistance;
 }
 void BattleSetCameraPitch(s16 pitch) {
     g_BattleCameraAngles = pitch;

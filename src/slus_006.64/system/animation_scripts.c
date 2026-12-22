@@ -104,8 +104,8 @@ extern BattleSoundBank* g_BattleSoundBankMain;
 extern MATRIX g_GfxBaseMatrix;
 extern SpriteData* D_800C3E1C;
 extern SpriteData* g_BattleActorList[];
-extern IVEC3 g_BattleAnimPositionGroupA;
-extern IVEC3 g_BattleAnimPositionGroupB;
+extern IVEC3 g_BattleCameraScriptEye;
+extern IVEC3 g_BattleCameraScriptLookAt;
 extern SpriteAnimPackage g_SpriteAnimPackageDirs5;
 
 extern s16 SpriteComputeAngleFromPoints(DVECTOR from, DVECTOR to);
@@ -460,14 +460,14 @@ void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, u8 code, u8* pArgs) {
                 vec.vy -= pOther->halfHeight - (u16)pOther->halfHeight / 2;
                 break;
             case 0x06:
-                vec.vx = g_BattleAnimPositionGroupA.x >> 16;
-                vec.vy = g_BattleAnimPositionGroupA.y >> 16;
-                vec.vz = g_BattleAnimPositionGroupA.z >> 16;
+                vec.vx = g_BattleCameraScriptEye.x >> 16;
+                vec.vy = g_BattleCameraScriptEye.y >> 16;
+                vec.vz = g_BattleCameraScriptEye.z >> 16;
                 break;
             case 0x07:
-                vec.vx = g_BattleAnimPositionGroupB.x >> 16;
-                vec.vy = g_BattleAnimPositionGroupB.y >> 16;
-                vec.vz = g_BattleAnimPositionGroupB.z >> 16;
+                vec.vx = g_BattleCameraScriptLookAt.x >> 16;
+                vec.vy = g_BattleCameraScriptLookAt.y >> 16;
+                vec.vz = g_BattleCameraScriptLookAt.z >> 16;
                 break;
             case 0x01:
                 pOther = D_800C3E1C;

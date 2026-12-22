@@ -1003,8 +1003,8 @@ void FieldScriptVMHandlerStepActorMoveOff(void) {
 }
 
 void FieldScriptVMHandlerSetTimer(void) {
-    g_FieldScriptWalkFrameCounter = 0;
-    g_FieldScriptWalkFlags = 0xFF;
+    g_FieldScriptTimerFrameCounter = 0;
+    g_FieldScriptTimerFlags = 0xFF;
     FieldScriptMemoryWriteU16(
         0xA, 
         ((FieldScriptVMGetArgument(1) << 8) & 0xFF00) | (FieldScriptVMGetArgument(3) & 0xFF)
@@ -1013,13 +1013,13 @@ void FieldScriptVMHandlerSetTimer(void) {
 }
 
 void FieldScriptVMHandlerSetTimerFlags(void) {
-    g_FieldScriptWalkFlags = SCRIPT_READ_U8_REL(1);
+    g_FieldScriptTimerFlags = SCRIPT_READ_U8_REL(1);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
 }
 
 void FieldScriptVMHandlerStopTimer(void) {
-    g_FieldScriptWalkFrameCounter = 0;
-    g_FieldScriptWalkFlags = 0xFF;
+    g_FieldScriptTimerFrameCounter = 0;
+    g_FieldScriptTimerFlags = 0xFF;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 

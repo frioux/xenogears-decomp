@@ -38,7 +38,7 @@
 
 extern u8 g_GearPilotIds[];
 extern u8 g_MenuPanelRowXOffsets[];
-extern u8 g_FieldPlayerWalkmeshMaterial;
+extern u8 g_FieldGearToggleBlocked;
 extern u8 g_MenuRowDigitTextureIds[];
 
 void MenuLoadStringsFromIds(u8, void*, u8*, void*);
@@ -505,7 +505,7 @@ u8 MenuRunGearScreen(void) {
                 lastSlot = 0xFF;
                 break;
             case 3:
-                if (g_FieldPlayerWalkmeshMaterial == 0) {
+                if (g_FieldGearToggleBlocked == 0) {
                     if (g_GameState.gearRide[slot] != 0) {
                         g_GameState.gearRide[slot] = 0;
                         stringSet = 0;

@@ -103,8 +103,8 @@ extern void* g_MenuResourcesFile;
 extern void* g_WorldMapDecompressBuffer;
 extern u_long* g_WorldMapSavedVramTexture;
 extern u_long* g_WorldMapSavedVramStrip;
-extern s32 g_WorldMapSavedModeFlag;
-extern u_char g_FieldPlayerWalkmeshMaterial;
+extern s32 g_WorldMapSavedGearToggleBlocked;
+extern u_char g_FieldGearToggleBlocked;
 
 
 extern void WorldMapWrapDeltaScaled(WorldMapPos* p);
@@ -540,9 +540,9 @@ void WorldMapEnterMenuMode(void) {
     for (; i < MAX_PARTY_MEMBERS; i++, pOut++) {
         *pOut = g_GameState.gearRide[i];
     }
-    g_WorldMapSavedModeFlag = g_FieldPlayerWalkmeshMaterial;
+    g_WorldMapSavedGearToggleBlocked = g_FieldGearToggleBlocked;
     if ((s16)WorldMapGetTileHalfIndex((s32)&g_WorldMapScrollTarget) == 4) {
-        g_FieldPlayerWalkmeshMaterial = 1;
+        g_FieldGearToggleBlocked = 1;
     }
     WorldMapWaitForQueuedLoads();
     WorldMapFreeSpritePrimBuffers();
@@ -644,10 +644,10 @@ void WorldMapExitMenuMode(void) {
     SystemTransferPaletteToVRAM(0x130, 0x1E0);
     Vsync(0);
     ControllerResetState();
-    mode = g_WorldMapSavedModeFlag;
+    mode = g_WorldMapSavedGearToggleBlocked;
     g_WorldMapMode4EntryTriggered = 0;
     g_GameState.worldMapMenuActive = 0;
-    g_FieldPlayerWalkmeshMaterial = mode;
+    g_FieldGearToggleBlocked = mode;
     WorldMapSyncGearRideActors();
 }
 

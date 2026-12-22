@@ -429,7 +429,7 @@ foundSlot:
 
 extern s16 g_GameWdsEntryReleased;
 extern void FieldFinishWdsFileLoad(void);
-extern void GameStartSelectedSkinLoad(void);
+extern void GameStartEncounterLoad(void);
 extern void ArchiveCdDataSync(int);
 extern void ChangeGameState(int);
 
@@ -484,7 +484,7 @@ void FieldAdvanceGameState(int state) {
             return;
         }
         if (g_FieldNextGameState & 0x80) {
-            GameStartSelectedSkinLoad();
+            GameStartEncounterLoad();
         }
         ChangeGameState(g_FieldNextGameState & 0x7F);
         break;
@@ -520,12 +520,12 @@ void FieldRenderScreenFadeFrame(int color) {
 
 void FieldUpdateGearToggleBlocked(void) {
     if (g_FieldSceneReloadFlags != 0 && (g_FieldActors[g_PlayerActorIndex].pActorData->curWalkmeshTriMaterial & 0xC0) == 0) {
-        g_FieldPlayerWalkmeshMaterial = 0;
+        g_FieldGearToggleBlocked = 0;
     } else {
-        g_FieldPlayerWalkmeshMaterial = 1;
+        g_FieldGearToggleBlocked = 1;
     }
     if (g_FieldGearToggleBlockedOverride != FIELD_GEAR_TOGGLE_OVERRIDE_NONE) {
-        g_FieldPlayerWalkmeshMaterial = g_FieldGearToggleBlockedOverride;
+        g_FieldGearToggleBlocked = g_FieldGearToggleBlockedOverride;
     }
 }
 

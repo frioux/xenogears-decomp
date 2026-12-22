@@ -500,7 +500,7 @@ extern void FieldCreateActorSprite(int actorIndex, int spriteId, void* pAnimFile
                           int skipAnimTick);
 extern void SpriteAllocClutRect(SpriteData* pSpriteData, s32 count, u_int allocFlags);
 extern void* g_PartyDataBuffers[];
-extern s32 g_FieldPartyActorIndices[MAX_PARTY_MEMBERS];
+extern s32 g_FieldPartyGearActorIndices[MAX_PARTY_MEMBERS];
 
 #define SPRITE_CLUT(i) \
     ((u_short*)((SpriteDataI3*)((SpriteData*)g_FieldActors[i].pSpriteData)->pAnimState)->field_0x18)
@@ -557,16 +557,16 @@ void FieldCreateActorSprites(void) {
                     if (g_pGameState->gearRide[i]) {
                         FieldActor* pActors = g_FieldActors;
                         pSwap = pActors[g_FieldPartyActorSlots[i]].pSpriteData;
-                        pSpriteData = pActors[g_FieldPartyActorIndices[i]].pSpriteData;
+                        pSpriteData = pActors[g_FieldPartyGearActorIndices[i]].pSpriteData;
                         pActors[g_FieldPartyActorSlots[i]].pSpriteData = pSpriteData;
-                        g_FieldActors[g_FieldPartyActorIndices[i]].pSpriteData = pSwap;
+                        g_FieldActors[g_FieldPartyGearActorIndices[i]].pSpriteData = pSwap;
 
-                        g_FieldActors[g_FieldPartyActorIndices[i]].pActorData->scriptFlags.flags |= 0x200;
-                        g_FieldActors[g_FieldPartyActorIndices[i]].pActorData->scriptFlags.flags &= ~0x500;
-                        g_FieldActors[g_FieldPartyActorIndices[i]].status |= ACTOR_STATUS_INVISIBLE;
+                        g_FieldActors[g_FieldPartyGearActorIndices[i]].pActorData->scriptFlags.flags |= 0x200;
+                        g_FieldActors[g_FieldPartyGearActorIndices[i]].pActorData->scriptFlags.flags &= ~0x500;
+                        g_FieldActors[g_FieldPartyGearActorIndices[i]].status |= ACTOR_STATUS_INVISIBLE;
                     } else {
-                        g_FieldActors[g_FieldPartyActorIndices[i]].pActorData->scriptFlags.flags |= 0x400;
-                        g_FieldActors[g_FieldPartyActorIndices[i]].pActorData->scriptFlags.flags &= ~0x300;
+                        g_FieldActors[g_FieldPartyGearActorIndices[i]].pActorData->scriptFlags.flags |= 0x400;
+                        g_FieldActors[g_FieldPartyGearActorIndices[i]].pActorData->scriptFlags.flags &= ~0x300;
                     }
                 }
             }
@@ -704,7 +704,7 @@ void FieldScriptUpdateMemoryEachFrame(void) {
 
     FieldScriptSyncMemoryWithGameState();
     D_8004F2F4 = 0;
-    g_FieldScriptWalkFrameCounter++;
+    g_FieldScriptTimerFrameCounter++;
 
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         if (g_pGameState->gearRide[i] == 1) {
@@ -712,16 +712,16 @@ void FieldScriptUpdateMemoryEachFrame(void) {
         }
     }
 
-    if (g_FieldScriptWalkFrameCounter >= FIELD_SCRIPT_TIMER_FRAMES_PER_STEP) {
-        g_FieldScriptWalkFrameCounter = 0;
+    if (g_FieldScriptTimerFrameCounter >= FIELD_SCRIPT_TIMER_FRAMES_PER_STEP) {
+        g_FieldScriptTimerFrameCounter = 0;
 
         // Count the script timer up, or down when flag 4 is set; flag 0x80 stops it
-        if (!(g_FieldScriptWalkFlags & 0x80)) {
+        if (!(g_FieldScriptTimerFlags & 0x80)) {
             nValue = FieldScriptVMGetVariableValue(0xA);
             nLow = nValue & 0xFF;
             nHigh = (nValue >> 8) & 0xFF;
 
-            if (!(g_FieldScriptWalkFlags & 4)) {
+            if (!(g_FieldScriptTimerFlags & 4)) {
                 if (nLow != 0xFF3B) {
                     nLow++;
                     if (nLow >= 0x3D) {
