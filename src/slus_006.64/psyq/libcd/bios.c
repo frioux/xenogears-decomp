@@ -309,7 +309,7 @@ static int getintr(void) {
     }
 }
 
-int CD_sync(int arg0, char* arg1) {
+int CD_sync(int mode, char* result) {
     int status;
     set_alarm(&g_CdSyncAlarmName);
 
@@ -326,11 +326,11 @@ int CD_sync(int arg0, char* arg1) {
 
         if (status == 2 || status == 5) {
             Intr.sync = 2;
-            rescpy(arg1, &Result, sizeof(Result[0]));
+            rescpy(result, &Result, sizeof(Result[0]));
             return status;
         }
 
-        if (arg0 != 0) {
+        if (mode != 0) {
             break;
         }
     }
@@ -338,7 +338,7 @@ int CD_sync(int arg0, char* arg1) {
     return 0;
 }
 
-int CD_ready(int arg0, char* arg1) {
+int CD_ready(int mode, char* result) {
     int status;
     set_alarm(/*name=*/&g_CdReadyAlarmName);
 
@@ -355,7 +355,7 @@ int CD_ready(int arg0, char* arg1) {
 
         if (status != 0) {
             Intr.c = 0;
-            rescpy(arg1, &Result[2], sizeof(Result[0]));
+            rescpy(result, &Result[2], sizeof(Result[0]));
             return status;
         }
 
@@ -363,11 +363,11 @@ int CD_ready(int arg0, char* arg1) {
 
         if (status != 0) {
             Intr.ready = 0;
-            rescpy(arg1, &Result[1], sizeof(Result[0]));
+            rescpy(result, &Result[1], sizeof(Result[0]));
             return status;
         }
 
-        if (arg0 != 0) {
+        if (mode != 0) {
             break;
         }
     }
@@ -375,45 +375,45 @@ int CD_ready(int arg0, char* arg1) {
     return 0;
 }
 
-int CD_cw(u8 arg0, u8* arg1, u8* arg2, int arg3) {
+int CD_cw(u8 com, u8* param, u8* result, int noWait) {
     int i;
 
     if (!(CD_debug < 2)) {
-        printf((char*)&CD_str2, CD_comstr[arg0]);
+        printf((char*)&CD_str2, CD_comstr[com]);
     }
 
-    if ((ComAttr[0x40 + arg0] != 0) && (arg1 == 0)) {
+    if ((ComAttr[0x40 + com] != 0) && (param == 0)) {
         if (CD_debug > 0) {
-            printf((char*)&CD_str3, CD_comstr[arg0]);
+            printf((char*)&CD_str3, CD_comstr[com]);
         }
         return -2;
     }
 
     CD_sync(0, 0);
 
-    if (arg0 == CdlSetloc) {
+    if (com == CdlSetloc) {
         for (i = 0; i < 0x4; ++i) {
-            *(u8*)((u32)&CD_pos + i) = arg1[i];
+            *(u8*)((u32)&CD_pos + i) = param[i];
         }
     }
 
-    if (arg0 == CdlSetmode) {
-        CD_mode = *arg1;
+    if (com == CdlSetmode) {
+        CD_mode = *param;
     }
 
     Intr.sync = 0;
-    if (ComAttr[arg0] != 0) {
+    if (ComAttr[com] != 0) {
         Intr.ready = 0;
     }
 
     *reg0 = 0;
-    for (i = 0; i < ComAttr[0x40 + arg0]; ++i) {
-        *reg2 = arg1[i];
+    for (i = 0; i < ComAttr[0x40 + com]; ++i) {
+        *reg2 = param[i];
     }
-    CD_com = arg0;
+    CD_com = com;
     *reg1 = CD_com;
 
-    if (arg3 != 0)
+    if (noWait != 0)
         return 0;
 
     set_alarm(/*name=*/&CD_str4);
@@ -428,7 +428,7 @@ int CD_cw(u8 arg0, u8* arg1, u8* arg2, int arg3) {
         }
     }
 
-    rescpy(arg2, &Result, sizeof(Result[0]));
+    rescpy(result, &Result, sizeof(Result[0]));
     return -!(Intr.sync ^ 0x5);
 }
 
@@ -524,14 +524,14 @@ int CD_init(void) {
     return 0;
 }
 
-int CD_datasync(int arg0) {
+int CD_datasync(int mode) {
     set_alarm(/*name=*/&g_CdDatasyncAlarmName);
     while (true) {
         if (get_alarm() != 0) {
             return -1;
         }
         if (*d3_chcr & 0x1000000) {
-            if (arg0 != 0) {
+            if (mode != 0) {
                 return 1;
             }
         } else {
@@ -578,6 +578,6 @@ int CD_getsector2(void* madr, size_t size) {
     return 0;
 }
 
-void CD_set_test_parmnum(int arg0) {
-    ComAttr[0x59] = arg0;
+void CD_set_test_parmnum(int parmnum) {
+    ComAttr[0x59] = parmnum;
 }

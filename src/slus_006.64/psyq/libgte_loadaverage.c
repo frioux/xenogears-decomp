@@ -9,65 +9,65 @@
 // config/slus_006.64.yaml and this file starts at 0x3977C; LoadAverageCol's own
 // pad at 0x39A08 ends it and starts psyq/libgte_mulmatrix0.
 
-void LoadAverage12(VECTOR *v0, VECTOR *v1, long p0, long p1, VECTOR *v2) {
+void LoadAverage12(VECTOR *pVector0, VECTOR *pVector1, long p0, long p1, VECTOR *pOut) {
     long flg;
 
     gte_lddp(p0);
-    gte_ldlvl(v0);
+    gte_ldlvl(pVector0);
     gte_nop();
     gte_gpf12_b();
     gte_stflg_val_gpr(flg);
     gte_lddp(p1);
-    gte_ldlvl(v1);
+    gte_ldlvl(pVector1);
     gte_nop();
     gte_gpl12_b();
-    gte_stlvl_gpr_stack(v2);
+    gte_stlvl_gpr_stack(pOut);
 }
 
-void LoadAverage0(VECTOR *v0, VECTOR *v1, long p0, long p1, VECTOR *v2) {
+void LoadAverage0(VECTOR *pVector0, VECTOR *pVector1, long p0, long p1, VECTOR *pOut) {
     long flg;
 
     gte_lddp(p0);
-    gte_ldlvl(v0);
+    gte_ldlvl(pVector0);
     gte_nop();
     gte_gpf0_b();
     gte_stflg_val_gpr(flg);
     gte_lddp(p1);
-    gte_ldlvl(v1);
+    gte_ldlvl(pVector1);
     gte_nop();
     gte_gpl0_b();
-    gte_stlvl_gpr_stack(v2);
+    gte_stlvl_gpr_stack(pOut);
 }
 
-void LoadAverageShort12(SVECTOR *v0, SVECTOR *v1, long p0, long p1, SVECTOR *v2) {
+void LoadAverageShort12(SVECTOR *pVector0, SVECTOR *pVector1, long p0, long p1, SVECTOR *pOut) {
     long flg;
 
-    gte_ldv3_gpr(v0);
+    gte_ldv3_gpr(pVector0);
     gte_lddp_v3_gpr(p0);
     gte_nop();
     gte_gpf12_b();
-    gte_ldv3_gpr(v1);
+    gte_ldv3_gpr(pVector1);
     gte_stflg_val_gpr(flg);
     gte_lddp_v3_gpr(p1);
     gte_nop();
     gte_gpl12_b();
-    gte_stsv_gpr_stack(v2);
+    gte_stsv_gpr_stack(pOut);
 }
 
 
-void LoadAverageShort0(SVECTOR *v0, SVECTOR *v1, long p0, long p1, SVECTOR *v2) {
+void LoadAverageShort0(SVECTOR *pVector0, SVECTOR *pVector1, long p0, long p1, SVECTOR *pOut) {
     long flg;
 
-    gte_ldv3_gpr(v0);
+    gte_ldv3_gpr(pVector0);
     gte_lddp_v3_gpr(p0);
     gte_nop();
     gte_gpf0_b();
-    gte_ldv3_gpr(v1);
+    gte_ldv3_gpr(pVector1);
     gte_stflg_val_gpr(flg);
     gte_lddp_v3_gpr(p1);
     gte_nop();
     gte_gpl0_b();
-    gte_stsv_gpr_stack(v2);
+    gte_stsv_gpr_stack(pOut);
 }
 
 
