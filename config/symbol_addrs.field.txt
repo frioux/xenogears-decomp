@@ -1136,3 +1136,5 @@ FieldScriptPlaceActorAtEntrance = 0x8009FA54;
 FieldActorCopyTransform = 0x800A0524;
 g_FieldPadFacingAngles = 0x800ADF68;
 g_FieldAlternatePadFacingAngles = 0x800ADF88;
+FieldScriptVMHandlerSetScreenShakeSteps = 0x800984EC;
+FieldScriptVMHandlerJumpActor = 0x80099214;
