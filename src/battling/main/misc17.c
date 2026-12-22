@@ -143,28 +143,28 @@ typedef struct {
 // in src/battling/main/misc18.c; the fields this unit does not read stay
 // opaque.
 typedef struct BattleActor {
-    /* 0x000 */ u8 unk0[0x48];
+    /* 0x000 */ u8 pad0[0x48];
     /* 0x048 */ s32 distance;
-    /* 0x04C */ u8 unk4C[0xC];
+    /* 0x04C */ u8 pad4C[0xC];
     /* 0x058 */ s32 angle;
-    /* 0x05C */ u8 unk5C[0x3C];
+    /* 0x05C */ u8 pad5C[0x3C];
     /* 0x098 */ s32 stepForward;
     /* 0x09C */ s32 stepBack;
-    /* 0x0A0 */ u8 unkA0[0x14];
+    /* 0x0A0 */ u8 padA0[0x14];
     /* 0x0B4 */ s16 gaugeValue;
     /* 0x0B6 */ s16 gaugePoints;
-    /* 0x0B8 */ u8 unkB8[0x4];
+    /* 0x0B8 */ u8 padB8[0x4];
     /* 0x0BC */ s16 gaugeMax;
     /* 0x0BE */ s16 breakThresholdOffset;
-    /* 0x0C0 */ u8 unkC0[0xC];
+    /* 0x0C0 */ u8 padC0[0xC];
     /* 0x0CC */ u16 sideBaseAngle;
     /* 0x0CE */ s16 facingOffset;
     /* 0x0D0 */ u32 flags;
-    /* 0x0D4 */ u8 unkD4[0x835];
+    /* 0x0D4 */ u8 padD4[0x835];
     /* 0x909 */ u8 typeId;
-    /* 0x90A */ u8 unk90A[0xCF2];
+    /* 0x90A */ u8 pad90A[0xCF2];
     /* 0x15FC */ BattleWork* pWork;
-    /* 0x1600 */ u8 unk1600[0x64];
+    /* 0x1600 */ u8 pad1600[0x64];
     /* 0x1664 */ u8* pSoundTable;
     /* 0x1668 */ u16 hitsTaken;
 } BattleActor; // Size: 0x166A

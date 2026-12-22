@@ -372,9 +372,9 @@ s32 BattleGetFloorHeightAtPosition(VECTOR* pPos, s32 fixHeights) {
 // shifts a 32-bit position the same way).
 typedef struct {
     /* 0x0 */ u16 vx;
-    /* 0x2 */ u16 unk2;
+    /* 0x2 */ u16 vy;
     /* 0x4 */ u16 vz;
-    /* 0x6 */ u16 unk6;
+    /* 0x6 */ u16 pad6;
 } BattleGridPosition; // Size: 0x8
 
 s16 BattleGetGridHeightAtPosition(BattleGridPosition* pPos) {
