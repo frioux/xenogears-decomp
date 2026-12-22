@@ -1,6 +1,7 @@
 #include "common.h"
 #include "system/memory.h"
 #include "psyq/libgte.h"
+#include "psyq/inline_c.h"
 
 #define WORLD_MAP_GRID_CELL_COUNT 81
 #define WORLD_MAP_GRID_WIDTH 9
@@ -10,6 +11,20 @@
 #define WORLD_MAP_SLOT_WRAP_Z_HIGH 2
 #define WORLD_MAP_SLOT_WRAP_X_LOW 4
 #define WORLD_MAP_SLOT_WRAP_X_HIGH 8
+
+// Distance of the four view-space corners from a plane through the eye.
+#define WORLD_MAP_PLANE_DISTANCES(plane, axis)                                                  \
+    d0 = (pView[0].axis * plane.axis + pView[0].vz * plane.vz) >> 12; \
+    d1 = (pView[1].axis * plane.axis + pView[1].vz * plane.vz) >> 12; \
+    d2 = (pView[2].axis * plane.axis + pView[2].vz * plane.vz) >> 12; \
+    d3 = (pView[3].axis * plane.axis + pView[3].vz * plane.vz) >> 12
+
+#define WORLD_MAP_COUNT_OUTSIDE_EDGES(n) \
+    n = 0;                               \
+    if (d0 < 0 && d1 < 0) n++;           \
+    if (d1 < 0 && d3 < 0) n++;           \
+    if (d3 < 0 && d2 < 0) n++;           \
+    if (d2 < 0 && d0 < 0) n++
 
 extern VECTOR g_WorldMapClipPlaneAxisY;
 extern VECTOR g_WorldMapClipPlaneAxisX;
@@ -182,7 +197,7 @@ extern s32 func_800987AC(WorldMapMisc16Point* p0, WorldMapMisc16Point* p1, World
    same for z goes to 0x1F800048 and its negation to 0x1F8000A4. Nine 8-byte points
    (vx, vy, vz: an SVECTOR layout) live at 0x1F8000A0 + 8*k, k = 0..8, a 3x3 grid: the vy
    of each is cleared first, in the descending order 0xE2, 0xDA ... 0xA2. Per cell: the
-   four grid corners (0xA0/0xA8/0xB0/0xB8) go to func_800987AC (the handwritten GTE clip
+   four grid corners (0xA0/0xA8/0xB0/0xB8) go to func_800987AC (the GTE clip
    test, 4 points -> -1/0/1) and, only when the first test returns 0, the five inner
    points 0xC0/0xC8/0xD0/0xD8/0xE0 are built and handed to four more tests, always in the
    order (top-left, top-right, bottom-left, bottom-right). The first result goes to
@@ -563,7 +578,57 @@ void func_800983A0(WorldMapMisc16Struct* p) {
 
 
 
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_800987AC);
+// Frustum test of the quad p0..p3 against the four side planes of the view: -1 when
+// one plane has all four edges outside, 1 when no edge is outside any plane, else 0.
+s32 func_800987AC(WorldMapMisc16Point* p0, WorldMapMisc16Point* p1, WorldMapMisc16Point* p2,
+                  WorldMapMisc16Point* p3) {
+    s32 d0;
+    s32 d1;
+    s32 d2;
+    s32 d3;
+    s16 nXZ0;
+    s16 nXZ1;
+    s16 nYZ0;
+    s16 nYZ1;
+    VECTOR* pView;
+
+    pView = (VECTOR*)0x1F800000;
+    gte_ldv0(p0);
+    gte_mvmva(1, 0, 0, 0, 0);
+    gte_stlvnl(&pView[0]);
+    gte_ldv0(p1);
+    gte_mvmva(1, 0, 0, 0, 0);
+    gte_stlvnl(&pView[1]);
+    gte_ldv0(p2);
+    gte_mvmva(1, 0, 0, 0, 0);
+    gte_stlvnl(&pView[2]);
+    gte_ldv0(p3);
+    gte_mvmva(1, 0, 0, 0, 0);
+    gte_stlvnl(&pView[3]);
+
+    WORLD_MAP_PLANE_DISTANCES(g_WorldMapClipPlaneXZ0, vx);
+    WORLD_MAP_COUNT_OUTSIDE_EDGES(nXZ0);
+    if (nXZ0 == 4) {
+        goto outside;
+    }
+    WORLD_MAP_PLANE_DISTANCES(g_WorldMapClipPlaneXZ1, vx);
+    WORLD_MAP_COUNT_OUTSIDE_EDGES(nXZ1);
+    if (nXZ1 == 4) {
+        goto outside;
+    }
+    WORLD_MAP_PLANE_DISTANCES(g_WorldMapClipPlaneYZ0, vy);
+    WORLD_MAP_COUNT_OUTSIDE_EDGES(nYZ0);
+    if (nYZ0 == 4) {
+        goto outside;
+    }
+    WORLD_MAP_PLANE_DISTANCES(g_WorldMapClipPlaneYZ1, vy);
+    WORLD_MAP_COUNT_OUTSIDE_EDGES(nYZ1);
+    if (nYZ1 == 4) {
+    outside:
+        return -1;
+    }
+    return (s16)(nXZ1 | nXZ0 | nYZ0 | nYZ1) == 0;
+}
 extern s32 g_WorldMapGridImageFileIndex;
 extern s32 g_WorldMapGridColumnImageFileIndex;
 extern s16 g_WorldMapGridCornerTileIndices[];
@@ -1166,4 +1231,6 @@ void func_80099708(u32* pSrc, u8* p1, u8* p2, WorldMapMisc16Rect* pRect) {
 
 
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_8009980C);
+// Hand-written assembly, not C: it saves $s0/$s1 at 4($sp)/8($sp) of an 8-byte frame,
+// the second of which is in the caller's frame.
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_80099BFC);
