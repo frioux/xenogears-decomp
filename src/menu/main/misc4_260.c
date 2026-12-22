@@ -93,33 +93,6 @@ void MenuBuildCharacterLevelDigits(MenuCharacter* pCharacter, u_char characterIn
     pCharacter->polys5F0PrimCount = 0;
 }
 
-/* 99.29% (1120 bytes = retail's exact size, 280 insns; round 423). ONE residual left, and
-   it is cc1's PRE-RELOAD scheduler, not the C: the else arm's `li s6,4` (glyphBase)
-   is hoisted to the block top where retail emits it right after the value `lw`
-   (levers.md c-two-loads-hoist-the, which names this park).
-   ROUND 423 CLOSED THE OTHER RESIDUAL: the prologue parameter copies used to come
-   out in parm order (a1 then a3) where retail has a3 then a1; DROPPING the
-   `s32* pX = (s32*)arg3;` local and spelling the x arguments `((s32*)arg3)[12]` in
-   place fixed it (99.17 -> 99.29, 2 differing lines). So the a3/a1 pair order WAS
-   source-reachable after all, through the pseudo structure rather than statement
-   order. Measured on the remaining `li`: (value,base,count) 99.29 [this body],
-   (value,count,base) 99.26, (count,base,value) 99.26, (count,value,base) 99.26,
-   and a `u_char gearId` local first 99.29 (2 lines, same residual); permute.sh
-   4 min from this body: base=60 best=60, 1715 iterations.
-   Structure worth keeping: `value` is assigned in each arm and parsed once (retail
-   has one jal MenuParseNumberToDigits per block); each block re-reads
-   `g_Menu->digits[...]` in its loop test; blocks 2 and 4 carry a separate
-   placed-glyph counter for the x argument while blocks 1 and 3 use the digit
-   index; blocks 3 and 4 only run for the character arm (arg5 == 0).
-   Round 436 re-measured 99.29 (1120 bytes = retail's size, 280 insns) and added two dead
-   spellings: an empty `do { } while (0)` between the value load and the base assignment is
-   byte-identical 99.29 (the round-433 barrier that pins a `li` below a STORE does not work
-   across a load), and the else arm written as its own `gearId` statement, then glyphCount,
-   then value, then glyphBase - retail's exact stream order with scheduling off - is 99.26 with
-   FOUR differing lines, because sched1 hoists the FIRST `li` (count) to the block top and drops
-   the second (base) into the `lbu` delay slot.  So the statement order really is irrelevant here
-   and only `-fno-schedule-insns` reproduces retail (-O1, which turns sched1 off, is 69.74).  */
-
 // 99.29%, exact size (280 insns). Only residual: in the gear arm retail puts 'li s6,4' (glyphBase)
 // in the delay slot of the hp 'lw a0', ours schedules it first in the arm. Assignment orders,
 // a u32 type, per-arm MenuParseNumberToDigits calls and a 5 minute permuter run do not move it.
