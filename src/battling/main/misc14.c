@@ -14,8 +14,6 @@ extern u32 g_BattleCurrentOrderingTable;
 extern s32 g_GfxOTDepthShift;
 extern s32 g_ModelRenderTestFlags;
 extern s32 g_BattlePendingDisplayWork;
-extern s32 g_BattleDebugSavedSp;
-extern s32 g_BattleDebugSavedArg;
 extern s32 g_BattleEntryColorChanged;
 extern u8 *g_BattleRootOrderingTable;
 extern RECT *g_BattleDrawSlot;
@@ -871,58 +869,10 @@ void BattleFreeWorkBuffer(void *pMem) {
     HeapFree(pMem);
 }
 
-// Parked: 94.29%, 28 / 28 bytes. Handwritten assembly, not cc1 output: retail loads each global with
-// $t0/$t1 as both address and value (lui $t0 / lw $t0,%lo($t0)) and keeps $v0/$v1 free in a
-// four-load leaf; it is half of the register save/restore pair around func_8008BB3C (handwritten).
-#ifndef NON_MATCHING
+// Handwritten assembly ($t0/$t1 scratch with $v0 free): restores the saved $sp and argument.
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB00);
-#else
-void func_8008BB00(Misc14Entry *pDst) {
-    pDst->unk0 = g_BattleDebugSavedSp;
-    pDst->color = g_BattleDebugSavedArg;
-}
-#endif
 
-
-
-
-
-
-
-
-
-
-
-
-
-// Parked: 97.50%, 32 / 32 bytes. Handwritten assembly like func_8008BB00: the only residual is retail's
-// $t0 where cc1 takes $v0, and it sits between func_8008BB00 and the handwritten func_8008BB3C.
-#ifndef NON_MATCHING
+// Handwritten assembly ($t0 scratch with $v0 free): the save half of func_8008BB00.
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB1C);
-#else
-void func_8008BB1C(Misc14Entry *pSrc) {
-    u32 value;
-
-    value = pSrc->unk0;
-    g_BattleDebugSavedSp = value;
-    value = pSrc->color;
-    g_BattleDebugSavedArg = value;
-}
-#endif
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB3C);

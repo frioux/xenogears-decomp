@@ -218,160 +218,29 @@ void BattleProjectShadowVerts(RenderRecord* pRecord, u8* pDst) {
     g_BattleShadowPlaneNormal.vz <<= 4;
     func_8008C3A8(pRecord->pVerts, pDst, pRecord->count);
 }
-// PARKED 93.67% (228 bytes vs retail's 220, 57 vs 55 insns, frame 40 with vars=8 against retail's 32/0).
-// The residual is the loop ENTRY shape only. Retail computes i = count - 1 in the
-// preheader and js straight to the single bottom test, sharing one
-// sw g_BattlePacketNodeCursor between the preheader and the latch; cc1 duplicates the
-// loop exit test instead, so the preheader gets its own test plus its own cursor store. That is
-// the g-rotated-entry-j-to-bottom-test lever (round 398: unreachable from while, for,
-// do-while, guarded do-while and goto-check shapes under 2.6.0, 2.7.2 and 2.7.2-cdk), so
-// park on this shape and report ROTATED_ENTRY.
-// Measured equal to this body (93.67): i-- inside both arms, one i-- after the if/else,
-// for (; i != -1; i--) - reorg copies a single decrement into BOTH jal delay slots, so the
-// two-arm spelling is not load-bearing. Lower: plain do-while 89.73 (224 bytes, no entry
-// test), i-- before the if/else 90.40, cdk 93.82, -O3 93.67.
-// Round 485 re-measures, all with retail's 55-insn body shape and this prototype:
-//  - g-unrotated-top-tested-loop's `while (1) { if (--i == -1) break; }` (i = nodeCount)
-//    DOES stop the duplicate: frame is retail's 32/0 and the size is retail's exact 232,
-//    but the source-order test at the body top costs 3 insns -> 81.64% / 58 insns.
-//  - `i = nodeCount; while (--i != -1)` also reaches frame 32/0 and the neighbour
-//    BattleInitWorkBlock's shape, but adds `li -1 / beq / nop` at the entry: 87.64% / 236.
-//  - moving the `g_BattlePacketNodeCursor = pData->pNodes` store to the last preheader
-//    statement (retail stores it inside the shared block) costs the frameless prologue
-//    back: 91.13% / 228 / frame 40. Original statement order is the best of the three.
-// So retail's single bottom test is reached by refusal of the entry duplication, which no
-// source shape reaches while keeping the fold of `count - 1 == -1` into `beqz count`
-// (the fold is what keeps this body down to one extra test instead of three insns).
-// Round 583: the whole preheader can be brought to retail's order - `i = *(u16*)(pData + 6);`
-// first, then a `pNode = *(u8**)(pData + 0x10);` local, the other stores, and `i--` as the
-// last statement before the loop - and that DOES give retail's frame 32/0 (the 8 dead local
-// bytes go away), but the entry then becomes copy_loop_headers' full `li -1 / sw cursor / beq`
-// copy of the header: 88.55% / 236 / 59 insns. Dropping the `pNode` local from that shape
-// re-measures the note's 91.13 case exactly. So retail's frame and its folded two-insn entry
-// are mutually exclusive from C, which is the same threading pass as the bottom test: the
-// frame is a consequence of the duplication, not a separate residual. (4 runs, no new best.)
-// Round 634: base re-measured 93.67% / 228 / 57 / frame 40 (two runs). A 16-bit counter
-// (`u16 i = *(u16*)(pData + 6) - 1; while (i != 0xFFFF)`) does reach retail's frame 32/0 -
-// so the frame is NOT purely a consequence of the entry duplication - but the compare then
-// cannot fold: `andi s1,0xffff / li v0,0xffff / bne` at both tests: 83.00% / 244 / 61 insns.
-// The first parameter is u8* on purpose: written as WorkData* pData with
-// pData->nodeCount / pNodes / polyCount the same body measures 90.49 at the same 228
-// bytes, because the typed load changes the preheader DAG. BattleQueueNodePrims (the
-// caller) still reads 100.00% with this prototype.
-// Round 663: base re-measured 93.67% / 228 bytes / 57 insns / frame 40 (retail is
-// 220 bytes / 55 insns / frame 32, ra,s1,s0 at 0x18/0x14/0x10).
-// NEW, best structural lead: a GOTO-TEST loop that keeps BOTH source cursor stores
-// (preheader `g_BattlePacketNodeCursor = pNodes;` plus the latch store, with
-// `goto test;` / `test: if (i != -1) goto body;`) reaches retail's EXACT frame 32/0,
-// retail's entry (`j` with `addiu s1,s1,-1` in the slot) AND keeps the body's
-// `lui/lw/nop/addiu` reload of the cursor: 91.36% / 228 / 57, only 2 insns over.
-// Those 2 insns are the preheader store: retail shares ONE store between the entry
-// edge and the latch (a jump-level dedup of two identical `sw $v1,global`), and its
-// preheader load is `lw v1,16(a0)` while every spelling measured here puts pNodes in
-// `$v0` and the latch value in `$v1`, so the two stores are never the same
-// instruction. Moving that store to the last preheader statement re-schedules the
-// load instead: 88.64 / 228 / 57.
-// A phi spelling (loop-carried `u8* pNext`, one store in the shared block) also gives
-// frame 32/0 and retail's entry, but cse forwards pNext into the body's reload and
-// drops retail's 4 reload instructions: 81.80 / 204 / 51.
-// Four runs, no new best; the residual is the shared store, i.e. ROTATED_ENTRY.
-// Round 682 CLOSED the structural residual: combining the goto-test shape above with the
-// loop-carried pNext store (one variable assigned in the preheader AND at the latch, so
-// jump.c cross-jumps the two `sw` into retail's single shared store) reaches retail's
-// 55 insns / 220 bytes / frame 32 exactly, with retail's entry, its shared store and its
-// body reload. 95.82%. What is left is register choice only: pNext is allocated $t0 where
-// retail uses $v1, so the latch is `addu t0,v1,v0` + `sw t0` + `li v0,-1` after the store
-// instead of retail's `addu v1,v1,v0` + `li v0,-1` + `sw v1`, and the preheader load is
-// `lw t0,16(a0)` / `lhu v1,4(a0)` where retail has `lw v1,16(a0)` / `lhu a0,4(a0)`.
-// (Swapping the two locals' declaration order measures identically.) One `v1` assignment
-// would fix both halves at once; nothing written so far moves it off $t0.
-// Typed with WorkData* the same body measures 95.82 too (no change), so the park below is
-// in the realistic form; the caller BattleQueueNodePrims stays 100.00 either way.
-// Round 702 re-measured 95.82 / 220 bytes / 55 insns twice and put `-dl -dg` on the body,
-// which names the residual: local-alloc assigns the `lhu` polyCount value $v1 in the
-// preheader and holds it, so the cross-jumped cursor allocno cannot take $v1 and
-// global-alloc walks on to $t0 (its recorded preference is $a0, which the body's
-// `pNode + 4` store owns). Retail's polyCount is $a0 - `lhu a0,4(a0)`, the dying base - and
-// its cursor $v1. No source spelling selects that pair: the qty order and the
-// REG_ALLOC_ORDER walk do, and $a0 only reaches the `zero_extend` when $v1 is already taken.
-// Measured this round, all at 12 differing lines: giving the preheader its own cursor
-// variable (both values block-local qty) DOES hand it the dying $a0, but the two `sw` then
-// stop cross-jumping - 88.82 / 228 / 57. Moving the polyCount add, the pNodes assignment and
-// its store to any other preheader position is byte-identical at 95.82, so post-reload
-// scheduling owns that order. Five runs, no new best; report REGALLOC_TIE_VCURSOR.
-// PARKED 95.82% (220 bytes = retail's exact size, 55 insns, frame 32, ra/s1/s0 at
-// 0x18/0x14/0x10). The residual is ONE register plus the sw/li order it implies:
-// retail's cursor pseudo is $v1 (`lw v1,16(a0)` in the preheader, `addu v1,v1,v0` +
-// `li v0,-1` + `sw v1` in the shared test block) and its polyCount lhu takes the dying
-// base, `lhu a0,4(a0)` + `addu v0,v0,a0`; our compile puts the cursor in $t0 and the
-// lhu in $v1 (`lw t0,16(a0)` / `lhu v1,4(a0)` / `addu t0,v1,v0` / `sw t0` / `li v0,-1`).
-// Round 722 read the cc1 -dl/-dg dumps for this body: the preheader is block 0 and its
-// only block-local quantities are reg81 = the polyCount lhu (allocated $v1) and reg82/83
-// = the g_BattleFramePolyCount load + its sum, coalesced onto $v0; reg78 (the loop-carried
-// cursor, live from block 0 into the test block) is a global allocno, so local_alloc has
-// already taken $v1 by the time global_alloc walks, and its recorded preference $a0 is
-// held by the body's `addiu a0,s0,4` / `sw a0`. So the polyCount lhu must leave $v1.
-// That register comes from local_alloc's FREE-REGISTER WALK, which the dying-base reuse
-// only replaces as a later tier: dropping the loop-carried pNext for a direct
-// `g_BattlePacketNodeCursor = ...` store at the latch (below) puts the pNodes load in $a0
-// (`lw a0,16(a0)`, the reused dying base) and the lhu in $v1 - but then the two source
-// cursor stores no longer cross-jump, 88.82% / 228 / 57. Reaching retail's pair needs the
-// walk to exhaust $v0 AND $v1 before the lhu, i.e. a third preheader temp retail's 55
-// instructions do not contain.
-// Round 722 also re-measured, all at 12 differing lines / 220 / 55 unless noted:
-//   - in-place latch (`pNext = (u8*)g_BattlePacketNodeCursor; pNext = (u8*)pNext + (count<<3);`)
-//     gives retail's `addu v1,v1,v0` shape in $t0: 95.45 / 220 / 55 / 16 lines.
-//   - an explicit `s32 polyCount;` local for the lhu: byte-identical at 95.82.
-//   - `&pNode->verts[pNode->count]` instead of re-reading the global: 88.82 / 220 / 55 /
-//     22 lines - cse forwards the body's own `pNodes` store into the latch, so retail
-//     really does reload g_BattlePacketNodeCursor (keep the reload).
-// This body is the typed form (`PacketNode*` / `VertexIndexSet*`, no casts, no `<< 3`) and
-// measures the same 95.82 as the old u8* park. Caller BattleQueueNodePrims stays 100.00.
-// Report REGALLOC_TIE_VCURSOR.
-// Round 733 (un-parked and re-measured): base 95.82% / 220 bytes / 55 insns / frame 32,
-// the same 12 rows. Presets closed on this body: cdk 95.82, 2.6.0 95.36, -G0 95.82, so it
-// is not a compiler question. The one unmeasured axis was local-alloc's qty order, and it
-// does not reach retail either: naming the global load ahead of the polyCount read
-// (`framePolys = g_BattleFramePolyCount; g_BattleFramePolyCount = framePolys +
-// pData->polyCount;`) does move the `lhu` AFTER the `lui/lw` - so the qty order really is
-// source-schedulable - but the `lhu` still takes $v1 and the cursor still $t0 (92.27% / 220 /
-// 55, the moved `lhu` itself costing the rest). That is the mechanism: local_alloc skips a
-// register that is live AT the insn, and $a0 is the `lhu`'s own base, so retail's
-// dying-base `lhu a0,4(a0)` sits below the free-register walk from either qty order; the
-// walk goes $v0 (global sum) -> $v1 (lhu) -> $t0 (cursor) unless the lhu leaves $v1, and
-// nothing in C takes it out. Parked; report REGALLOC_TIE_VCURSOR.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", func_8008BD70);
-#else
+
+// Submits every packet run of a model block, leaving the cursor after the last one.
 void func_8008BD70(WorkData* pData, void* pPacket, void* pUnk, void* pVertices) {
     s32 i;
     PacketNode* pNode;
-    VertexIndexSet* pNext;
 
     i = pData->nodeCount;
-    pNext = (VertexIndexSet*)pData->pNodes;
+    g_BattlePacketNodeCursor = pData->pNodes;
     g_BattleFramePolyCount += pData->polyCount;
     g_pCurModelPacket = pPacket;
     g_BattleCurOrderingTableCursor = pUnk;
     g_pCurModelVertices = pVertices;
-    g_BattlePacketNodeCursor = pNext;
-    i--;
-    goto test;
-body:
-    pNode = g_BattlePacketNodeCursor;
-    g_BattlePacketNodeCursor = pNode->verts;
-    if (pNode->flags & 8)
-        func_8008C620(pNode->verts, pNode->count);
-    else
-        func_8008C4B0(pNode->verts, pNode->count);
-    i--;
-    pNext = (VertexIndexSet*)g_BattlePacketNodeCursor + pNode->count;
-    g_BattlePacketNodeCursor = pNext;
-test:
-    if (i != -1)
-        goto body;
+    while (--i != -1) {
+        pNode = g_BattlePacketNodeCursor;
+        g_BattlePacketNodeCursor = pNode->verts;
+        if (pNode->flags & 8) {
+            func_8008C620(pNode->verts, pNode->count);
+        } else {
+            func_8008C4B0(pNode->verts, pNode->count);
+        }
+        g_BattlePacketNodeCursor = (VertexIndexSet*)g_BattlePacketNodeCursor + pNode->count;
+    }
 }
-#endif
 
 
 void BattleInitWorkBlock(WorkBlock* pBlock, WorkData* pData) {

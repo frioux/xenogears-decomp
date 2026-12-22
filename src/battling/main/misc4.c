@@ -55,7 +55,7 @@ extern s16 g_BattleCombatant1DownCount;
 extern s16 g_BattleCombatant0DownCount;
 extern s16 g_BattleMotionSpeedScaleOption;
 extern u8 g_BattleTextPadIndex;
-extern u8 g_BattleFrameRateLevel;
+extern u8 g_BattleFrameRateLevel[];
 extern u8 g_BattlePlayer1ComControlled;
 extern u8 g_BattlePlayer2ComControlled;
 extern u8 g_BattleMotionSpeedLevel;
@@ -578,23 +578,52 @@ void BattleActorResetUnk15D8(UnkStruct1* p) {
     p->unkC = 0x30;
 }
 
-// Parked at 98.71% (780 bytes, 195 insns, both retail's). Residual: retail reloads flags for the
-// 0xFF7FFFFF mask right after the first flags store ('lw v0,208' before 'addiu/sh') and stores
-// stateFlags before flags; ours does the reload three instructions later and swaps the stores.
-// The gauge stores differ from retail only in relocation names. No match from statement order,
-// or from mixing bitfield and mask spellings of the flag updates (the bitfields that matched
-// func_8007920C).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc4", func_80078F00);
-#else
+// Bitfield views of Actor's flags and stateFlags words. The copies and single-field updates
+// below only compile to retail's code when written as bitfield assignments.
+typedef struct {
+    u32 : 1;
+    u32 unk1 : 1;
+    u32 unk2 : 1;
+    u32 unk3 : 3;
+    u32 comControlled : 1;
+    u32 : 5;
+    u32 unk12 : 1;
+    u32 : 2;
+    u32 bit15 : 1;
+    // bit15 as of the previous frame.
+    u32 prevBit15 : 1;
+    u32 unk17 : 1;
+    u32 : 5;
+    u32 unk23 : 1;
+    u32 : 1;
+    u32 unk25 : 1;
+} ActorFlagBits;
+
+typedef struct {
+    u32 mode : 2;
+    // mode as of the previous frame; a change restarts the mode's effects and sound.
+    u32 prevMode : 2;
+    u32 unk4 : 1;
+    u32 : 1;
+    u32 unk6 : 1;
+} ActorStateBits;
+
+// Empties one side's gauge display.
+#define RESET_SLOT_GAUGE(side)                                \
+    do {                                                      \
+        g_BattleSlotGauges[side].value = (u32)D_8006FC74;     \
+        g_BattleSlotGauges[side].prevValue = 0;               \
+        g_BattleSlotGauges[side].percent = 0;                 \
+        g_BattleSlotGauges[side].frameStart = 0;              \
+        g_BattleSlotGauges[side].frameCurrent = 0;            \
+    } while (0)
+
 void func_80078F00(Actor* p) {
     ActorPart* pPart;
     ActorPartRot* pRot;
     ActorScript* pScript;
     u16 face;
     s16 speed;
-    u32 stateFlags;
-    u32 clearMask;
     s32 i;
 
     pPart = p->pPart;
@@ -645,18 +674,15 @@ void func_80078F00(Actor* p) {
     p->unkF4 = 1;
     BattleResetMessageQueue(p);
     p->prevPartIndex = 0xFF;
-    stateFlags = p->stateFlags & ~0xC;
-    clearMask = 0xFF7FFFFF;
+    ((ActorFlagBits*)&p->flags)->unk12 = 0;
+    ((ActorFlagBits*)&p->flags)->unk25 = 1;
+    ((ActorFlagBits*)&p->flags)->unk17 = 1;
     p->modelIndex = 0;
     p->actionPhaseTimer = 0;
-    p->flags = (p->flags & ~0x1000) | 0x2000000;
-    p->flags |= 0x20000;
     p->facingOffset = p->sideBaseAngle + 0x800;
-    do {
-    } while (0);
-    p->flags &= clearMask;
-    stateFlags &= ~3;
-    p->stateFlags = stateFlags;
+    ((ActorStateBits*)&p->stateFlags)->prevMode = 0;
+    ((ActorStateBits*)&p->stateFlags)->mode = 0;
+    ((ActorFlagBits*)&p->flags)->unk23 = 0;
     p->stepScale = pScript->stepScale;
     speed = pScript->speedScale;
     p->unk15F6 = 0x100;
@@ -666,29 +692,22 @@ void func_80078F00(Actor* p) {
     p->message3Count = 0;
     p->message12Count = 0;
     p->timer = 0;
-    p->flags &= ~4;
-    p->flags &= ~2;
-    p->flags &= ~0x38;
+    ((ActorFlagBits*)&p->flags)->unk2 = 0;
+    ((ActorFlagBits*)&p->flags)->unk1 = 0;
+    ((ActorFlagBits*)&p->flags)->unk3 = 0;
     p->baseSpeedScale = speed;
     p->speedScale = speed;
-    p->stateFlags &= ~0x10;
+    ((ActorStateBits*)&p->stateFlags)->unk4 = 0;
     p->pActionEntry = D_8009264C;
     D_8009264E = 1;
-    do {
-    } while (0);
-    g_BattleSlotGauges[(p->flags >> 27) & 1].value = (u32)D_8006FC74;
-    g_BattleSlotGauges[(p->flags >> 27) & 1].prevValue = 0;
-    g_BattleSlotGauges[(p->flags >> 27) & 1].percent = 0;
-    g_BattleSlotGauges[(p->flags >> 27) & 1].frameStart = 0;
-    g_BattleSlotGauges[(p->flags >> 27) & 1].frameCurrent = 0;
+    RESET_SLOT_GAUGE((p->flags >> 27) & 1);
     BattleInitActorWork(p);
     BattleActorResetUnk15D8(&p->unk15D8);
     BattleInitSemiTransQuadPacket(p);
     p->actionWaitTimer = 0;
     p->moveCount = 0;
-    p->stateFlags &= ~0x40;
+    ((ActorStateBits*)&p->stateFlags)->unk6 = 0;
 }
-#endif
 
 
 
@@ -698,21 +717,6 @@ void func_80078F00(Actor* p) {
 
 
 
-
-// Bitfield views of Actor's flags and stateFlags words. The copies of one field into another
-// below only compile to retail's code when written as bitfield assignments.
-typedef struct {
-    u32 : 15;
-    u32 bit15 : 1;
-    // bit15 as of the previous frame.
-    u32 prevBit15 : 1;
-} ActorFlagBits;
-
-typedef struct {
-    u32 mode : 2;
-    // mode as of the previous frame; a change restarts the mode's effects and sound.
-    u32 prevMode : 2;
-} ActorStateBits;
 
 void func_8007920C(Actor* p) {
     ActorScript* pScript = p->pScript;
@@ -922,7 +926,7 @@ void BattleInitOptionDefaults(void) {
     g_BattleMotionSpeedLevel = 3;
     g_BattleMotionSpeedScale = 0x100;
     g_BattlePlayer2ComControlled = 0;
-    g_BattleFrameRateLevel = 0;
+    g_BattleFrameRateLevel[0] = 0;
     g_BattleAiBehaviorLevel = 0;
     g_BattleMotionSpeedScaleOption = 0x100;
 }
@@ -969,7 +973,7 @@ char BattleResetForNextRound(void) {    g_BattleActor1.sideBaseAngle = BATTLE_AN
     g_BattleFrameSkipCountdown = 0;
     g_BattleRoundNumber++;
     SystemStringReset(g_BattleMessageWindow);
-    g_BattleFrameRateLevel = 0;
+    g_BattleFrameRateLevel[0] = 0;
     if (g_BattleTransitionFlag != 0) {
         switch ((g_BattleRoundNumber - 1) % BATTLE_STAGE_LIGHT_ROUND_CYCLE) {
         case 3:
@@ -1040,35 +1044,20 @@ extern void func_8007920C(Actor*);
 
 // The battle's frame update for the combatant pair: frame skipping, the state-slot pair, the
 // gauge/animation refresh, the input pass and the ground, edge and effect updates.
-//
-// Parked at 99.96% (1068 bytes, 267 insns, both retail's). Residual: p1's flags chain ends
-// 'or a2,v1,v0 / sw a2,208(s1)' where retail has v1. Any spelling that gives the chain v1 (fresh
-// local, bitfield, inline helper) lets the g_BattleFrameRateLevel load sink: 96.31%, 1072 bytes,
-// wherever the g_BattleFrameSkipCountdown store sits. do-while(0) spans reach 98.80% at best.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc4", func_80079DF0);
-#else
 void func_80079DF0(Actor* p1, Actor* p2) {
-    s32 value;
-
     if (g_BattleFrameSkipCountdown != 0) {
         g_BattleFrameSkipCountdown--;
         return;
     }
 
-    value = g_BattleFrameRateLevel;
+    g_BattleFrameSkipCountdown = g_BattleFrameRateLevel[0];
     p1->pState = &p1->stateSlots[g_BattleStateSlotIndex];
     p2->pState = &p2->stateSlots[g_BattleStateSlotIndex];
     p1->pNextState = p1->pState;
     g_BattleStateSlotIndex++;
     p2->pNextState = p2->pState;
-    g_BattleFrameSkipCountdown = value;
-
-    // The same scratch local holds both words: retail keeps the flags word in the
-    // register the frame rate was loaded into.
-    value = (p1->flags & ~0x40) | ((g_BattlePlayer1ComControlled & 1) << 6);
-    p1->flags = value;
-    p2->flags = (p2->flags & ~0x40) | ((g_BattlePlayer2ComControlled & 1) << 6);
+    ((ActorFlagBits*)&p1->flags)->comControlled = g_BattlePlayer1ComControlled;
+    ((ActorFlagBits*)&p2->flags)->comControlled = g_BattlePlayer2ComControlled;
 
     func_80073644(p1);
     func_80073644(p2);
@@ -1165,7 +1154,6 @@ skipFacing:
         BattleEffectQueueLineByType(&p1->midPosition, &p2->midPosition, 0x13);
     }
 }
-#endif
 
 void BattleSaveActorVectors(s32 unk0) {
     if (unk0 < BATTLE_TRANSITION_COUNTDOWN_MAX) {

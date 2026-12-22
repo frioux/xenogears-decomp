@@ -457,20 +457,7 @@ void BattleEffectClearSlots(void) {
     } while (i >= 0);
 }
 
-
-// Best 99.04% (objdiff against the stubbed object), 1376 bytes = retail's size, 331 = 331 instructions. Apart from
-// relocation names on scratch addresses, two residuals:
-// (a) the first block's x store: retail 'lui at,0x1f80 / sh v0,0x10(at)', ours 'sh v0,0(v1)'
-// (v1 = 0x1F800010 either way; no literal spelling of the store kept it literal beside pVec).
-// (b) the u1 write: retail loads uSize after 'sb v1,21(a2)' into v1 (with a nop), ours loads it
-// into a0 before 'lbu v1,13(a2)'. Operand order and statement order did not move it.
-// Load-bearing: y halves written as ((SVECTOR *)0x1F800010)->vy and x as pVec->vx after
-// block 1; scratch vertex halves in the loop as SVECTOR members; 'value' for the masked address.
-// BattleAction: 0x0/0x4 per-frame u/v offset tables, 0x8/0x9 quad texel size, 0xB size select,
-// clut at 0xC is tested with lh (s16).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc5", func_8007BBA0);
-#else
+// Draws every type 0 effect slot as a screen-aligned textured quad of one of three sizes.
 void func_8007BBA0(MATRIX *pMatrix, MATRIX *pRotMatrix, u32 *pOt) {
     u8 *pScratch = (u8 *)0x1F800000;
     SVECTOR *pVec;
@@ -486,7 +473,7 @@ void func_8007BBA0(MATRIX *pMatrix, MATRIX *pRotMatrix, u32 *pOt) {
     *(s16 *)0x1F800014 = 0;
     gte_SetRotMatrixRows_gpr(pRotMatrix);
 
-    pVec = (SVECTOR *)0x1F800010; ((SVECTOR *)0x1F800010)->vy = -0x60; *(s16 *)0x1F800010 = -0x60; gte_ldv0(pVec);
+    ((SVECTOR *)(pScratch + 0x10))->vy = -0x60; ((SVECTOR *)(pScratch + 0x10))->vx = -0x60; pVec = (SVECTOR *)0x1F800010; gte_ldv0(pVec);
     gte_mvmva(1, 0, 0, 3, 0);
     gte_stlvnl((void *)0x1F800030);
 
@@ -579,13 +566,12 @@ void func_8007BBA0(MATRIX *pMatrix, MATRIX *pRotMatrix, u32 *pOt) {
 
         pPacket->u0 = pAction->pFrameU[pSlot->frame - 1];
         pPacket->v0 = pAction->pFrameV[pSlot->frame - 1];
-        pPacket->u2 = pPacket->u0;
-        pPacket->v1 = pPacket->v0;
         pPacket->u1 = pPacket->u0 + pAction->uSize;
+        pPacket->v1 = pPacket->v0;
+        pPacket->u2 = pPacket->u0;
         pPacket->v2 = pPacket->v0 + pAction->vSize;
         pPacket->u3 = pPacket->u0 + pAction->uSize;
         pPacket->v3 = pPacket->v0 + pAction->vSize;
-
         if (pAction->clut == 0) {
             pPacket->clut = g_BattleEffectFrameCluts[pSlot->frame];
         }
@@ -600,7 +586,6 @@ void func_8007BBA0(MATRIX *pMatrix, MATRIX *pRotMatrix, u32 *pOt) {
         *(u32 *)value = link | 0x09000000;
     }
 }
-#endif
 
 void BattleEffectSetColor(Color4 *pColor) {
     g_BattleEffectColor = *pColor;
@@ -1250,67 +1235,10 @@ void BattleSpawnSpriteEntries(VECTOR *pSrc, s32 count) {
     }
 }
 
-// PARK 92.53% at retail's exact size (528 bytes, 131 instructions). NOTE FIX: the
-// previous park was measured on a body with stride 0xA per iteration where retail's
-// loop advances the entry pointer 0x14 (= two 0xA entries, counter steps 2), so the
-// old note's body visited half the array it should; the parked body below is
-// semantically right and scores the same 92.53%. The prologue, the giv anchor
-// (entry+7), the multiply chain, the three-vertex RTPT block and the OT link are
-// INSTRUCTION-IDENTICAL to retail; the whole residual is one permutation of five
-// caller-saved registers holding the loop longs:
-//   retail  regular entry=$t1 anchor=$a1 prim=$a2 n=$a3 i=$t0
-//   ours    entry=$a0 anchor=$a2 prim=$a3 n=$t0 i=$t1
-// i.e. ours is retail shifted one register towards caller-saved, and the cause is
-// visible in the prologue: retail emits 'addu $t1,$a0,$v0' (the loaded
-// g_BattleSpriteEntries pointer dies and the entry base takes a NEW register) while
-// every spelling we have tried emits 'addu $a0,$a0,$v0' (the base coalesces into
-// the pointer's $a0, so the four remaining longs each take one register lower).
-// Tried this round with no effect on that coalesce or the score: pEntry += 2 to fix
-// the stride (92.53), '&((BattleSpriteEntry *)g_BattleSpriteEntries)[buffer * 2]'
-// (92.49), an explicit 'u8 *pEntries = g_BattleSpriteEntries;' local (92.49 - gcc
-// optimises the local away and still coalesces). Previously tried (round 312):
-// eight declaration permutations, 'i = buffer' hoisted before the loop init
-// (92.78 but 524 bytes, one instruction short), s32/u32 camera reads, u32
-// state/counter; preset screen 2.6.0 93.42, 2.7.2-cdk 82.89, -O3 92.52, -G0 92.52.
-// The permuter cannot run on this body (the inline-asm GTE macros fail its parser),
-// so this one needs either a source shape that stops the coalesce or an allocator
-// build with different REG_ALLOC_ORDER. Facts: g_BattleSpritePrimTemplates is an ARRAY of
-// prim-template pointers indexed by g_BattleDrawBufferIndex (D_800926C4 is element
-// 1); BattleSpriteEntry is 0xA bytes, groundY is s16 read with lh and the gravity
-// tail compares a s16 copy of y; the function needs 'extern void
-// func_8007D918(u32 *pOt);' in scope for BattleEffectQueueMatrixPrims, which calls
-// it.
-// PARK 98.71% at retail's exact size (528 bytes, 131 instructions). The prologue,
-// the multiply chain, the GTE load/rtpt block, both loop shapes and the gravity tail
-// are now instruction-identical; the old 92.53% note was stale on two points.
-// Two fixes this round, both real: 'n = 0' belongs AFTER gte_rtpt() (retail's
-// 'move a3,zero' is the instruction after RTPT, not before it) - that alone removed
-// the whole five-register shift the old note blamed on the a0 coalesce (92.53 ->
-// 98.48) - and the OT bucket address wants the offset-first cast sum
-// '(u32 *)((sz >> 4) * 4 + (u32)pOt)' for retail's index-first 'addu v0,v0,t6'
-// (98.48 -> 98.71); the three gte_stsxy0/1/2 addresses written as three pointer
-// locals reproduce retail's three 'addiu a0/a1/v0' before the three swc2.
-// REMAINING (register naming only, 24 differing lines): retail's 'or a0,a0,t7;
-// sw a0,0(v1)' reuses the loaded link register as the OR destination where ours
-// allocates the dead v0 ('or v0,a0,t7'), at all three sites; and in the third block
-// the scheduler puts 'addiu a2,a2,36' (pTemplate += 3) where retail has
-// 'and v1,v1,t3'. Measured dead: 'link |= 0x02000000;' (the in-place form grows
-// the frame, 134 insns / 540 bytes / 92.45%), routing the second store through a
-// reassigned pLink (byte-identical to the cast form, 98.71), and preset screens
-// gcc-2.6.0 98.14 / gcc-2.7.2-cdk fails to compile. The permuter cannot parse this
-// body (inline-asm GTE macros).
-// Round 501 re-measure: 98.71% / 528 bytes / 131 insns, unchanged - the body below is
-// still the best. lever.py l-a-gte-body-s-statement-order already records this
-// function's residual as terminal: retail's 'or a0,a0,t7' reuses the loaded link
-// register as the OR destination (an in-place update) where the compile allocates
-// the dead $v0, at all three sites, plus one scheduler-placed pair (the third
-// block's 'addiu a2,a2,36' vs retail's 'and v1,v1,t3'). The in-place form
-// 'link |= 0x02000000;' grows the frame (134 insns / 540 bytes / 92.45), measured
-// in a previous round. Instruction multiset, call set, both loop shapes and the
-// gravity tail are retail's.
-// Round 551: un-parked, re-measured 98.71% / 528 bytes / 131 insns (retail's exact size); park note above is accurate. Tried this round and left in: the masked-address store written as a DIRECT cast deref '*(u32 *)((u32)(pTemplate + k) & 0xFFFFFF) = link | 0x02000000;' instead of a reassigned pLink pointer local - byte-identical to the park's form (same 98.71, same 24 lines), kept because it is the plainer source. Also measured: reversing the pXy0/pXy2 declaration order - no change. All 24 differing lines are ONE register pair flip (retail puts the +8 stsxy address and the 'or 0x02000000' result in a0; this body puts both in v0, and correspondingly puts the +32 stsxy address in a0 where retail has v0), plus one scheduler-placed pair in the third block (retail: 'and v1,v1,t3' before 'addiu a2,a2,36'; here the reverse). Not a source shape: a0 is dead at every one of those insns in this body too, so it is local-alloc's pick of the dying register, not a statement order. The permuter cannot parse the inline-asm GTE macros.
-// PARK 98.71% HELD (round 650 redo lane): un-parked, whole first output read, re-measured 98.71% / 528 bytes / 131 insns = retail EXACT size, 24 differing lines: the pXy triple (retail addiu a0,+8 / v1,+20 / v0,+32, ours v0 / v1 / a0), the three "or a0,a0,t7 / sw a0,0(v1)" (ours "or v0,a0,t7 / sw v0,0(v1)"), and one sched2 pair in the third block. Round 650 measured dead: (1) "link |= 0x02000000;" plus a separate store = 93.32% / 536 bytes / 133 insns with a NEW saved s1 - the shared link allocno then spans the OR; (2) a shared u32 "tag" local for the OR result = 92.22% / 540 / 134, same cascade; (3) a typed u32 pointer local used as BOTH the masked value and the store base is BYTE-IDENTICAL to the raw double cast (98.71, same 24 lines), so the cast is not the residual; (4) PER-SITE link variables - the one spelling that DOES coalesce the OR in place at all three sites, giving retail exact "lw v0,0(a0) / or v0,v0,t7" - measures 96.78% / 532 / 132 because the bucket address and the load then swap ("addu a0,v0,t6 / lw v0,0(a0)" where retail has "addu v0,v0,t6 / lw a0,0(v0)"). So the load register and the OR destination are ONE hand-out: only the shared link reproduces retail load, and only a single-range link coalesces the OR (mirror of lever a-named-local-for-the-merged-flag-index-cannot-coalesce-onto-a-dying-operand). Permuter still cannot parse the inline-asm GTE macros (round 648 PERMUTER_NONE base=70).
-// ROUND 670 (park HELD at 98.71% / 528 bytes / 131 insns; 5 scored runs, no new best). THE MECHANISM IS NOW NAMED, and it is local-alloc's regs_set rule, not a scheduler or statement-order question: a qty that is SET MORE THAN ONCE in the block lands in regs_set, so combine_regs refuses to pair the 'or' result with it - which is exactly why the shared 'u32 link' (n_times_set 3) can never take a0 for the OR while a per-site link (n_times_set 1) does. Measured this round, all real code at retail's exact size unless stated: (1) ANONYMOUS DYING LOAD, 'link = *pLink | 0x02000000;' with the shared link (i.e. the OR's source is an unnamed qty that dies at the OR) = 95.33% / 532 / 132 - the OR does coalesce in place, but onto the dying BUCKET register ('addu a0,v0,t6 / lw v1,0(a0) / sw v0,0(a0) / or a0,v1,t7') and the bucket sum loses its in-place addu, so the anonymous load is strictly worse. (2) PER-SITE POINTERS PLUS PER-SITE LINK (pLink0/1/2 and link0/1/2, both single-def, '|' or '|=' identical) = 98.41% / 528 / 131, THE FIRST SPELLING TO GET RETAIL'S IN-PLACE addu AND RETAIL'S IN-PLACE or AT THE SAME TIME: 'addu v0,v0,t6' is retail's, and site 2's whole link block comes out instruction-for-instruction retail ('lw a0,0(v0) / addiu v1,a2,12 / and v1,v1,t3 / sw v1,0(v0) / or a0,a0,t7 / sw a0,0(v1)'). (3) Per-site link with the SHARED pLink reproduces the old 96.78% / 532 / 132 exactly, so the per-site POINTER is what buys the bucket addu and the second point. WHAT IS LEFT IN (2), 32 differing lines: sites 1 and 3 SWAP the load and the mask ('lw v1,0(v0) / and a0,a2,t3 / sw a0,0(v0) / or v1,v1,t7 / sw v1,0(a0)' against retail's a0 load and v1 mask), plus the unchanged pXy triple (retail addiu a0,+8 / v1,+20 / v0,+32) and the third block's sched2 pair. Site 2 is the exception because its mask address 'addiu v1,a2,12' is hoisted into the group before, so that mask already owns v1 and the load takes a0 - i.e. the remaining tie is QTY PRIORITY, mask (n_refs 2: store value and store base) over load (n_refs 1), and the mask then gets the first free register a0. Not closable by spelling: the mask has to be the store base too (retail's sw v1,0(v1) shape), any fresh copy of '(u32)(pTemplate + k) & 0xFFFFFF' is CSEd into one qty, and giving the mask a named local only makes its range longer. Next agent: rebuild that 98.41 body as four lines per site - pLinkK = (u32 *)((*(s32 *)(pScratch + 0xB0) >> 4) * 4 + (u32)pOt); linkK = *pLinkK; *pLinkK = (u32)(pTemplate + K) & 0xFFFFFF; *(u32 *)((u32)(pTemplate + K) & 0xFFFFFF) = linkK | 0x02000000; - with pLink0/1/2 and link0/1/2 declared at the top, and re-measure it before trying anything else; the missing piece is one register hand-out at two of three sites.
+// Parked: 98.71%, 528 / 528 bytes. Same OT-link residual as func_8007E020 (misc6): the OR result
+// takes $v0 instead of updating the loaded link, which also rotates the three gte_stsxy address
+// registers. A static inline link helper with 'link |= 0x02000000' gets the in-place OR (middle
+// group exact) but swaps link/address in groups 1 and 3.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc5", func_8007D918);
 #else

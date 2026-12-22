@@ -211,82 +211,10 @@ extern BattleParticleQuad* g_BattleSpritePrimBuffers[];
 
 // Projects the live particles three at a time with RTPT and links one screen
 // prim per particle into the OT by its projected Z.
-// Best 99.78% (556 bytes = retail's exact size, 138 insns, 6 differing
-// instructions). Re-measured round 403 by un-parking; the number stands.
-// The ONLY residual is the OR that fills each prim's OT tag word, three times:
-//     retail: lw a0,0(v0) ; and v1,a2,t2 ; sw v1,0(v0) ; or a0,a0,t7 ; sw a0,0(v1)
-//     ours:   lw a0,0(v0) ; and v1,a2,t2 ; sw v1,0(v0) ; or v0,a0,t7 ; sw v0,0(v1)
-// Every other instruction is retail's, including the 8-byte frame (s0 only) and
-// the whole t-register map: t1 = 0x1F800000, t2 = mask, t3 = 0x1F8000B0,
-// t4 = vec, t5 = i, t6 = pOt, t7 = 0x3000000, t8 = viewZ, t9 = viewY,
-// s0 = viewX, and a1/a2/a3 = pParticle+6 / pQuad / pParticle. All 9 t regs are
-// live through the loop, so this is a global_alloc tie: the OR's result pseudo
-// and the loaded link pseudo are simultaneously live at the `or`, so gcc gives
-// the result a fresh $v0 instead of the dying link's $a0.
-// MEASURED THIS ROUND (all from this exact body):
-//  - shared `link |= 0x3000000; *pTag = link;` in all three groups = 93.51%,
-//    568 bytes: the OR DOES land in place in $a0 as retail has it, but the
-//    whole prologue rotates by one t register (code -> t8, pLink's address
-//    -> a1 instead of v0) and viewX/viewY both spill to s1+s0 (+12 bytes).
-//    A dead `masked = link;`/`link ^ 0` copy does not prevent it.
-//  - per-group variables (pLink0..2, pTag0..2, link0..2; plain OR and the
-//    in-place OR compile identically) = 98.63%, 556 bytes: group 2 becomes
-//    EXACT (lw a0 / and v1 / sw v1 / or a0,a0,t7 / sw a0,0(v1)) and groups 1
-//    and 3 have the pair swapped (link $v1, masked $a0). Explicit per-group
-//    `masked0..2` variables holding `&pQuad[n] & 0xFFFFFF`, used for both the
-//    pLink store and the tag pointer, change nothing (still 98.63 / 556).
-//  - shared pLink/pTag with only `link` split per group = 97.95%, 560 bytes,
-//    139 insns.
-//  - the dead store `masked = (u32)&pQuad[1] & 0xFFFFFF` in group 2 IS
-//    LOAD-BEARING: delete it and its declaration and the body measures 93.19%,
-//    568 bytes (a callee-saved s1 appears). It is not dead code to be cleaned.
-//  - preset screen: gcc-2.7.2-cdk 94.48, gcc-2.6.0 99.50, Default 99.78.
-//  - round 406: -dg/-da on this body lists the loop's 17 allocnos in the order
-//    `77 78 79 158 74 76 84 73 125 75 115 85 72 127 83 82 81` and hands out
-//    77 (the OR result) -> $v0, 78 (masked) -> $v1, 79 (the loaded link) -> $a0.
-//    Retail has NO pseudo for the OR result, i.e. its C updated the loaded word
-//    in place (the 93.51 / 98.63 family above), and a `=d` 3-operand `ior` can
-//    never tie to its input, so 77 always takes a fresh caller-saved register.
-//  - round 406 2.6.0 unit screen: this function is 99.50 under 2.6.0 but the
-//    unit cannot switch preset - BattleQueueLineQuad 91.82, BattleDrawLineQuads
-//    97.64, BattleGetTextWidth 88.28, BattleDrawTextLeft 95.69, BattleDrawTextRight
-//    96.62, BattleDrawTextRightOffset 96.21, BattleByteRegTestReg 96.79,
-//    BattleLoadTextTimImages 98.82, BattleGetFontGlyph 99.76. 2.6.0's residual on
-//    THIS body is gp-relative global loads and swapped addu operands, not the OR.
-//  - permuter, third run from this body: 1352 iterations, base 30 best 30,
-//    PERMUTER_NONE (earlier runs: 4335 and 1990 iterations, both base 30
-//    best 30). Do not spend another run on it.
-// WHAT MADE IT 99.78%: the pOtz pointer local must be ASSIGNED INSIDE THE LOOP
-// (just before gte_ldv2), not in the prologue: loop-invariant hoisting then
-// emits the two constant pairs in body use order (&vec 0x1F800010 into t4, then
-// the 0x1F8000B0 slot into t3), which is what fixes the whole t map. Prologue
-// assignment is 96.29%; the 0x1F8000B0 literal inline at each gte_stsz is
-// 95.55%. Also measured dead in earlier rounds: named `tag`/`code`/`masked`
-// written three times, pVec/pScratch->vec pointer locals, indexed
-// `&pOt[sz >> 4]`, base-first `pOt + sz`, a `masked` shared by more than one
-// group (94.48 / 92.43, 568 bytes - the pseudo then lives across groups and
-// costs a callee-saved save).
-// round 546: the in-place OR IS reachable by source, but not in-situ.
-// cc1_probe of the insertion alone (Default flags): one group = in-place
-// (`lw $5 / or $5,$5,$2 / sw $5,0($3)`); three groups sharing one `link` =
-// NO tie (`or $2,$7,$4`, the group-3 result even reuses the dying constant's
-// $4); three groups with per-group variables = in-place in all three AND
-// retail's exact map ($2 pLink / $4 link / $3 masked). So the tie is decided
-// by what else is live: in the loop all nine t registers plus a2/a3 are held,
-// and the per-group body re-measured here at 98.63 (556 bytes, 24 differing
-// lines) with group 2's a0/v1 the retail way and groups 1 and 3 swapped -
-// i.e. a symmetric {link, masked} = {a0, v1} allocator choice, not a shape.
-// Also re-measured dead: `0x03000000 | link` (identical 99.78 / 556) and the
-// shared `link |= 0x03000000; *pTag = link;` (93.51 / 568, one live variable).
-// NEXT LEAD: none left in the allocator-nudge family. If this is picked up
-// again, start from the -dg/-dl dumps of the two bodies (build/src/<unit>.c.i
-// .greg/.lreg) and compare the OR-result allocno's refs and live length rather
-// than trying more spellings; and check the per-group (98.63) split again, where
-// one of the three groups already produces retail's in-place OR.
-// The one-table view is exact: this walks the same 0xC g_BattleSpriteSlots
-// table BattleClearSpriteTables clears (x/y/z = s16, life, vx/vz/vy), and y is
-// signed because the clamp compares it with lh/slti. The OT stores use the pTag
-// pointer form that the matched neighbour BattleDrawLineQuads uses.
+// Parked: 99.78%, 556 / 556 bytes. Residual: in all three OT links the OR result goes to $v0 where
+// retail updates the loaded link in place ('or a0,a0,t7; sw a0,0(v1)'). A static inline link helper
+// (ot, otz, prim; 'link |= 0x03000000' inside) gets the in-place OR and group 2 exact, but swaps
+// link/address ($v1/$a0) in groups 1 and 3; 300+ helper spellings, none exact.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007E020);
 #else
@@ -819,168 +747,25 @@ void func_8007EE68(s32 arg) {
     }
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-// best 90.10% (204 bytes = retail's exact size), re-measured this round after 4 spellings.
-//    THE RESIDUAL IS ONE EMISSION-ORDER FACT, and the register hand-out follows it:
-//    our cc1 ALWAYS emits `la $5,g_BattleQueueRecords` before `lw $4,D_80092874`, and the
-//    pseudo created first takes a1 (=$5), the second a0 (=$4). Retail emits the
-//    FILTER load first (lui a1 / lw a1) and the record address second (lui a0 /
-//    addiu a0), i.e. the exact mirror, and its `move a3,v0` for pQueue sits right
-//    after the jal instead of after the two address computations - the same
-//    hoisting of the constant. Insensitive to everything source-shaped (all 90.10,
-//    204 bytes, 51 insns, identical stream): filter-init first vs record-init first,
-//    the record init moved below the two global stores, `g_BattleEntries = pQueue =
-//    HeapAlloc(0xC4, 1)` as one chained statement, and declaration order. NOT free:
-//    `i = 0;` above the HeapAlloc call makes i live across the call and it takes a
-//    callee-saved register (77.63%, 212 bytes), so i must be initialised after it.
-//    Everything else is retail: the 0x31 bound, `slt` on the lhu limit against the
-//    s16 entry field, the count store, the 0xC/0x20 increments with the record's
-//    addiu in the bnez delay slot, and the trailing guarded call.
-// re-measured 90.10% (204 bytes = retail's exact size, 51 insns) after un-parking; the lever 'an symbol address is always hoisted above the load in the preheader' (round 480) names this exact function and is still the cause, so no new spelling was spent on the la/lw order.
-// re-measured 90.45% / 204 bytes = retail's exact size / 51 insns (round 506: two new spellings, both dead ends).
-//    NAMED RESIDUAL: the hoisted record base `la` is inserted ABOVE the source-position filter load, so the entry
-//    block comes out `la a1,g_BattleQueueRecords / lw a0,D_80092874 / move a3,v0` where retail has `move a3,v0 / lui a1+lw a1 /
-//    lui a0+addiu a0` - three rows, one cause (lever an-symbol-address-is-always-hoisted-above-the-load-in-the-preheader,
-//    round 480, this function).
-//    New this round: (1) the record address taken as `&g_BattleQueueRecords[i]` off a typed `extern BattleQueueRecord g_BattleQueueRecords[]`
-//    (LSR walks it by 0xC so retail's `addiu a0,a0,12` stays in the bnez slot) and (2) BOTH tables indexed, no pointer
-//    locals at all (`D_80092874[i].requiredProgress`, `&g_BattleQueueRecords[i]`) - one and the same 51-insn stream, the la still
-//    hoisted first; the 90.10 -> 90.45 is the reloc rows only. gcc-2.6.0 gives the identical 90.45, cdk 77.49, -G0
-//    does not compile. The indexed body is kept because it is the realistic form (two typed tables, no casts).
-// re-measured 90.45% (204 bytes, 51 insns) this round; four runs, no new best. The explicit pointer-walk body
-//    (`pFilter = D_80092874; pRecord = g_BattleQueueRecords;` before the loop, `pFilter++`/`pRecord++` in the body) does move the
-//    la OFF the front of the entry block but rotates the hand-out instead - record la first, then `move i,zero`, the
-//    filter `lw`, then `move a3,v0`, with a0/a1/a2 = filter/i/record: 89.71%. The comma-init form
-//    (`for (i = 0, pFilter = D_80092874, pRecord = g_BattleQueueRecords; i < 0x31; i++, pFilter++, pRecord++)`, the round-453
-//    preheader lever) gives back the indexed body's stream exactly at 89.86%. So the source order of the initialisers
-//    does not decide the la/lw pair (round 480's finding), and the parked indexed body stays the best at 90.45%.
-// best 90.45% / 204 bytes = retail's EXACT size / 51 insns (re-measured this round from the indexed body).
-//    NAMED RESIDUAL: ONE cause behind all 18 differing rows - the loop's two cursors have their $a0/$a1 ROLES
-//    SWAPPED. Retail keeps the FILTER cursor in $a1 (`lh v0,4(a1)`, walked by `addiu a1,a1,32`) and the record
-//    base in $a0 (`sw a0,0(v0)`, walked by `addiu a0,a0,12`); ours is the exact mirror (`lh v0,4(a0)`,
-//    `addiu a0,a0,32`, `sw a1,0(v0)`, `addiu a1,a1,12`), and the entry block follows the same swap: ours emits
-//    `lui/addiu a1` (the `la` of the record base) before `lui/lw a0` (the filter pointer load) and puts
-//    `move a3,v0` after both address computations where retail has it right after the jal.
-//    This is lever an-symbol-address-is-always-hoisted-above-the-load-in-the-preheader (round 480, this exact
-//    function): cc1 ALWAYS emits the `la` of a symbol address first and hands the first-created pseudo $a1, so
-//    retail's reverse pair cannot be typed from C. Measured dead on this body in earlier rounds (all 90.10-90.45
-//    at 204 / 51 with the identical stream): which initialiser is written first, either declaration order, the
-//    address initialiser moved below the two global stores, `g_BattleEntries = pQueue = HeapAlloc(...)` as one
-//    chained statement, and the explicit pointer-walk body (89.71 - the `la` does leave the front of the block,
-//    but the hand-out rotates the other way: record la, then `move i,zero`, then the filter `lw`). A comma-init
-//    `for` preheader (round 453 lever) gives 89.86. gcc-2.6.0 is the identical 90.45, cdk 77.49, -G0 does not
-//    compile. The indexed body is kept because it is the realistic form (two typed tables, no casts).
-//    Free knob worth keeping: `i = 0;` above the HeapAlloc call makes the counter live across the call and costs
-//    a callee-saved register (77.63 / 212 / 52), so the counter is initialised after the call.
-// round 654 (redo lane): un-parked, re-measured 90.45% / 204 bytes = retail's size / 51 insns, 18 rows, and four
-//    more bodies scored with no new best. The order is NOT source-controlled at all, which the earlier rounds could
-//    only infer: with both pointer inits written INSIDE the loop body (`pFilter = D_80092874; pRecord = g_BattleQueueRecords;`
-//    as the body's first two statements, the round-418/436 "move the invariants into the loop, in source order"
-//    trick) the stream is IDENTICAL to the parked body - `move a2,zero / la a1,g_BattleQueueRecords / lw a0,D_80092874 /
-//    move a3,v0` - so loop.c emits the symbol `la` first regardless of where the statement sits, and the 90.45.
-//    Also measured: filter as a source pointer local with the record indexed, 85.55% / 208 bytes / 52 insns (the
-//    `la` still first, the filter load then takes $v1, one register short); record as a pointer local with the
-//    filter indexed, 90.45% / 204 / 51 (identical stream); the `do { } while (i < 0x31)` pointer-walk on both
-//    cursors with the filter init written first, 90.10% / 204 / 51 (order unchanged, the latch walks lose their
-//    retail pairing: filter/i/record against ours record/i/filter). Nothing left on this axis: park stays closed.
-// round 674 (redo lane): re-measured 90.45% / 204 bytes / 51 insns (retail's exact size and count) on the indexed
-//    body; four more bodies scored, no new best. The entry-block ORDER is not source-controlled at all, and not
-//    because of loop.c:
-//    (a) the two global stores written BELOW both pointer inits (`pFilter = D_80092874; pRecord = g_BattleQueueRecords;`
-//        then `g_BattleEntries = pQueue; g_BattleEntryCount = 0;`) -> byte-identical stream, 90.10 / 204 / 51;
-//    (b) the same as a GOTO loop (`loop:` label, `pFilter++ / i++ / pRecord++`, `if (i < 0x31) goto loop;`, so
-//        there is no NOTE_INSN_LOOP_BEG and loop.c never runs) -> the same 18 rows, 90.10 / 204 / 51, i.e. the
-//        `la`-before-`lw` order and the a0/a1 cursor roles come from cc1's block emission itself, not from
-//        loop.c, so the round-480 lever's mechanism is upstream of every loop pass;
-//    (c) no `pQueue` local at all (`g_BattleEntries = HeapAlloc(0xC4, 1);` and `g_BattleEntries[...]` in the
-//        body) -> identical stream again, 90.10.
-//    Every spelling emits `move i,zero / la a1,g_BattleQueueRecords / lw a0,D_80092874 / move a3,v0`, where retail has
-//    `move i,zero / move a3,v0 / lui+lw a1,D_80092874 / lui+addiu a0,g_BattleQueueRecords`: same 51 insns, permuted, and
-//    the permutation ignores statement order, the loop form and the presence of the pQueue pseudo.
-//    try_flags --opt '-O2 -fno-schedule-insns2' COMPILE-FAILS under 2.7.2, so sched2 could not be isolated as
-//    the reordering pass; that is the one experiment left on this function (cc1_probe a two-statement preheader
-//    snippet in both source orders first - if the snippet preserves order, the reorder is function-specific).
-// round 694 (redo lane): re-measured 90.45% / 204 bytes = retail's exact size / 51 insns; no new best, and the
-//    last open experiment above is now CLOSED: cc1_probe.sh on a two-statement preheader snippet with the global load
-//    written FIRST still prints `move $6,$0 / la $5,g_Records / lw $4,g_Filter / lw $8,g_Limit` (same la-first pair,
-//    same $a1/$a0 hand-out as this function), so the order is cc1's block emission, not a function-specific shape.
-//    try_flags on this body: -O3 90.45, -O1 51.25, so no -O level reaches it either. Lever
-//    an-symbol-address-is-always-hoisted-above-the-load-in-the-preheader carries the measurement.
-// round 715 (redo lane): re-measured 90.45% / 204 bytes = retail's size / 51 insns, 20 differing rows - unchanged.
-//    ONE spelling the six earlier rounds never measured is now closed: the fully typed POINTER WALK with the RECORD
-//    initialiser written FIRST (`pRecord = g_BattleQueueRecords; pFilter = D_80092874;` above the loop, then
-//    `pRecord++; pFilter++;` at the tail) is byte-for-byte the same 90.45 / 204 / 51, with the `la a1` still ahead of
-//    `lw a0` and the a0/a1 roles still mirrored - only the two LSR latch walks follow the roles into the other slot
-//    (`addiu a1,a1,12` in the body, `addiu a0,a0,32` in the bnez slot). So the `la`-before-`lw` pair is dead from
-//    both initialiser orders in both the indexed and the walked form; the park stays closed at 90.45.
-// round 736 (park lane): re-measured 90.45% / 204 bytes = retail's exact size / 51 insns, 20 differing rows, no new best.
-//    One spelling not in the earlier notes is now closed too: the inverted guard with an explicit continue
-//    ('if (arg != 0 && limit < D_80092874[i].requiredProgress) continue;' + an unguarded store) is the same
-//    90.45 / 204 / 51 stream, so the || and the early-continue forms are one shape to cc1.
-//    Everything on the entry-block/cursor axis is measured dead: the retail loop keeps the FILTER cursor in $a1
-//    and the record base in $a0 while cc1 hands the address of g_BattleQueueRecords $a1 and the hoisted D_80092874
-//    load $a0; both pointer walks exist in retail, so they come from loop.c's strength reduction and the
-//    preheader emission order is not source-controlled (see rounds 480/654/674/694/715).
-// round 772 (park lane): re-measured 90.45% / 204 bytes = retail's exact size / 51 insns, 20 rows; the named
-//    cause is unchanged and the lever an-symbol-address-is-always-hoisted-above-the-load-in-the-preheader (480/694,
-//    this function) closes it: the filter load and the record base are mirrored in $a0/$a1 and this lane's stream is
-//    exactly `move a2,zero / la a1,g_BattleQueueRecords / lw a0,D_80092874 / move a3,v0`. The one creation-order
-//    spelling the earlier rounds had not tried is now closed too: the RECORD ADDRESS AS ITS OWN STATEMENT FIRST INSIDE
-//    THE LOOP BODY (pRecord = (s32*)&g_BattleQueueRecords[i] as the body's first line, pFilter = D_80092874 above the
-//    loop, pFilter++ at the tail) is 90.10 / 204 / 51 with the la still first and the same a0/a1 mirror - it only
-//    moves the two latch walks into the other slots. Rounds 736 and earlier tried filter-first inside the body, so both
-//    orders are dead and no source shape reaches this pair.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007EEE8);
-#else
+// Builds the queue of records the current story progress allows; arg 0 takes them all.
 void func_8007EEE8(s32 arg) {
     s32 i;
     s32 limit;
-    s32** pQueue;
+    BattleQueueRecord* pRecord;
 
     limit = g_GameState.fieldScriptMemory[0];
-    pQueue = HeapAlloc(0xC4, 1);
-    i = 0;
-    g_BattleEntries = pQueue;
+    g_BattleEntries = HeapAlloc(0xC4, 1);
     g_BattleEntryCount = 0;
-    for (; i < 0x31; i++) {
+    for (i = 0; i < 0x31; i++) {
+        pRecord = &g_BattleQueueRecords[i];
         if (arg == 0 || D_80092874[i].requiredProgress <= limit) {
-            pQueue[g_BattleEntryCount++] = (s32*)&g_BattleQueueRecords[i];
+            g_BattleEntries[g_BattleEntryCount++] = (s32*)pRecord;
         }
     }
     if (arg != 0) {
         BattleAppendExtraQueueEntry();
     }
 }
-#endif
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 void BattleInitSpriteRectTable(void) {
     s32 tmp[12]; // unused: reproduces the original's 0x48 frame

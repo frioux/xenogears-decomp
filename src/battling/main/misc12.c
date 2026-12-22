@@ -133,10 +133,10 @@ extern MATRIX g_BattleBaseMatrixCopy;
 extern u32 g_BattleOptionFlags;
 extern VECTOR g_BattleViewOrigin;
 extern u8 g_BattleTransitionFlag;
-extern u8 g_BattleDifficultyLevel;
-extern u8 g_BattlePlayer1Vibration;
-extern u8 g_BattlePlayer2Vibration;
-extern u8 g_BattleMatchCount;
+extern u8 g_BattleDifficultyLevel[];
+extern u8 g_BattlePlayer1Vibration[];
+extern u8 g_BattlePlayer2Vibration[];
+extern u8 g_BattleMatchCount[];
 extern s16 g_BattleScreenWidth;
 extern s16 g_BattleScreenHeight;
 extern u8 g_BattleExtraEntries[];
@@ -222,86 +222,20 @@ s32 BattleSetFlag10000IfAllSlotBitsSet(void) {
     return 0;
 }
 
-
-
-/* PARK 86.96% at retail's exact 184 bytes / 46 insns (retail: 184 / 46). Every
-   instruction is retail's except the POSITION of three of the four dead stores:
-   retail parks `sw a2 / sw a1 / sw a0` together after `and t0,v1,t0`, just before
-   the difficulty field's `andi/sll/or`; ours puts each `sw` right after the next
-   field's `and` (sw a2 after `and a1,a2,a1`, and so on). `sw v1` and `sw t0` match.
-   Mechanism (round 492/660): cc1's RTL for this body is ONE lw plus all FIVE stores
-   at the block end (that is what -fno-schedule-insns2 prints, 73.78%), so sched2 is
-   what lifts each store forward into the next field's chain gap. Retail's sched2 left
-   the four dead stores after the last load instead. The store placement therefore has
-   no source handle, and no available compiler reproduces it.
-   Spellings measured AT 86.96 (store layout identical to each other): this bitfield
-   body; g_BattleOptionFlags declared BattleOptionBits and assigned directly;
-   per-statement casts; the five assignments as one comma expression; two locals (a
-   u32* then the cast); an empty do { } while (0); between the matchCount and
-   difficultyLevel assignments; gcc-2.6.0 -O2 -G0; and a 3-minute permuter run (its
-   only winning edit was a constant-1 local, score unchanged).
-   WORSE: each assignment in its own do { } while (0); 51.80 / 188 / 47 (the region
-   boundary makes cc1 copy the chain value into $a0); five u32 temps then five stores
-   73.13 / 168 / 42 (gcc deletes four dead stores); volatile u32* 64.43; the m2c
-   spelling (four chain temps storing at the end, masks on the symbol) 62.39 / 176 /
-   44; -O1 37.78; gcc-2.7.2-cdk -G0 84.13.
-   ROUND 676, two new negatives, and together they show the trade is exactly between
-   retail's registers and retail's store position:
-   - `volatile BattleOptionBits*` for the first four assignments with a plain cast for
-     the last: 61.72 / 200 / 50. A volatile bitfield store re-reads the word, so cse
-     cannot merge the loads and four extra lw appear. Retail has ONE lw, so its fields
-     cannot be volatile.
-   - reading g_BattleDifficultyLevel into a u32 local at the top and storing
-     `level & 7`: 84.35 / 180 / 45. This one DOES put all five stores at the block end,
-     retail's position, but the extra live-across-the-stores pseudo makes gcc coalesce
-     the whole chain into $v1 and then drop the fifth store as redundant - 45 insns, so
-     it can never link.
-   ROUND 697, the store cluster IS reachable, and its price is four instructions:
-   - reading the four globals as `*(volatile u8*)&g_BattleX & mask`: 90.87 / 200 / 50.
-     This reproduces retail's cluster exactly (sw a2 / sw a1 / sw a0 / sw v1 all between
-     `and t0,v1,t0` and `andi v0,7`) but cc1 keeps the volatile read in a register, so
-     each load becomes lui+addiu+lbu instead of retail's lui+lbu: four `addiu`, 200
-     bytes, unlinkable. `*(u8*)&g_BattleX` (no volatile) is folded back to the symbol
-     load by cse and measures 46 insns / 86.96, byte-identical to this body.
-   - `extern volatile u8` for the four globals: byte-identical to this body at 86.96.
-     A volatile DECLARATION folds to the same `lbu %lo(sym)`, so volatility is not the
-     sched2 dependence retail's schedule saw; the cluster only appears when the load
-     acquires a register base, and that base is what costs the four `addiu`.
-   So the 184-byte body with retail's store positions does not exist: the cluster and
-   retail's two-insn symbol loads are mutually exclusive. Best stays the body below,
-   with retail's five distinct value registers ($a2,$a1,$a0,$v1,$t0).
-   ROUND 717, three more negatives: hoisting all four u8 globals into u32 locals, then
-   the five field assignments, is 73.13 / 168 / 42 (the hoist deletes the loads that sit
-   between the stores, so cse drops four of the five as redundant); hoisting only
-   g_BattleDifficultyLevel, as a u8, is 84.35 / 180 / 45 (the stores land in retail's
-   cluster but sw v1 is deleted); -fschedule-insns (pre-RA scheduler on top of -O2) is
-   86.96, the same schedule. The `sw a2/sw a1/sw a0` cluster needs a memory load between
-   every adjacent pair of stores, and with 2-insn symbol loads sched2 spends those gaps on
-   the stores instead.
-   ROUND 745 (redo lane) un-parked and re-measured 86.96 / 184 / 46 - the identical diff
-   (sw a2/sw a1/sw a0 one chain step early, sw v1 and sw t0 in place) - and re-measured
-   the m2c draft fresh at 62.39 / 176 / 44, so this body stays the best. Two spellings
-   this round confirms are NOT the handle: the -fno-schedule-insns2 RTL keeps all five
-   adjacent stores at the same 184 bytes (73.78%), so gcc does not delete them there and
-   the cluster is pure sched2 placement; and the chain values must be five distinct
-   pseudos, so any raw-mask `u32*` spelling collapses to one register rather than moving
-   the stores. Best remains the body below. */
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc12", func_80088A40);
-#else
+// Packs the current settings back into g_BattleOptionFlags (the reverse of BattleApplyOptionWord).
 void func_80088A40(void) {
     BattleOptionBits* pFlags;
+
     if (g_BattleTransitionFlag == 0) {
         return;
     }
     pFlags = (BattleOptionBits*)&g_BattleOptionFlags;
     pFlags->mode = 1;
-    pFlags->player1Vibration = g_BattlePlayer1Vibration & 1;
-    pFlags->player2Vibration = g_BattlePlayer2Vibration & 1;
-    pFlags->matchCount = g_BattleMatchCount & 0x7F;
-    pFlags->difficultyLevel = g_BattleDifficultyLevel & 7;
+    pFlags->player1Vibration = g_BattlePlayer1Vibration[0];
+    pFlags->player2Vibration = g_BattlePlayer2Vibration[0];
+    pFlags->matchCount = g_BattleMatchCount[0];
+    pFlags->difficultyLevel = g_BattleDifficultyLevel[0];
 }
-#endif
 
 
 
@@ -326,10 +260,10 @@ void BattleApplyOptionWord(void) {
     flags = *pFlags;
     g_BattleExtraEntryQueued = 0;
     if ((flags & 0xF) == 1) {
-        g_BattlePlayer1Vibration = (flags >> 4) & 1;
-        g_BattlePlayer2Vibration = (flags >> 5) & 1;
-        g_BattleMatchCount = (flags >> 6) & 0x7F;
-        g_BattleDifficultyLevel = (flags >> 13) & 7;
+        g_BattlePlayer1Vibration[0] = (flags >> 4) & 1;
+        g_BattlePlayer2Vibration[0] = (flags >> 5) & 1;
+        g_BattleMatchCount[0] = (flags >> 6) & 0x7F;
+        g_BattleDifficultyLevel[0] = (flags >> 13) & 7;
         if (flags & BATTLE_OPTION_EXTRA_ENTRY) {
             i = 7;
             // g_BattleSlotBits is the eight-byte slot-bit array that starts just
@@ -340,10 +274,10 @@ void BattleApplyOptionWord(void) {
             }
         }
     } else {
-        g_BattlePlayer1Vibration = 0;
-        g_BattlePlayer2Vibration = 0;
-        g_BattleMatchCount = 2;
-        g_BattleDifficultyLevel = 0;
+        g_BattlePlayer1Vibration[0] = 0;
+        g_BattlePlayer2Vibration[0] = 0;
+        g_BattleMatchCount[0] = 2;
+        g_BattleDifficultyLevel[0] = 0;
         func_80088A40();
     }
 }
