@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Run decomp-permuter on one function, parked or live. Runs INSIDE the build container;
-tools/scripts/permute.sh is the host wrapper and the thing to call.
+tools/scripts/permute.sh is the host wrapper and the thing to call. On an arm64 host that
+container is the native one (tools/permuter-native/): its cc1 builds under /opt/cc1 are used
+instead of tools/gcc-*, whose x86 binaries cost ~0.2 s a candidate under Rosetta. Both emit
+the same assembly (tools/scripts/cc1_equiv.sh); diff_func.sh and make check, on the x86
+compilers, remain the judge of a match.
 
     tools/scripts/permute.sh <unit> <Func> [--minutes N] [-j N] [--keep N]
     tools/scripts/permute.sh battle/main/misc8 func_8007CDD0 --minutes 10
@@ -75,6 +79,12 @@ def ninja_flags(unit):
     return f
 
 
+def cc1_path(gcc):
+    """The native build of this compiler if the container has one, else the reference binary."""
+    native = os.path.join("/opt/cc1", gcc, "cc1")
+    return native if os.path.exists(native) else os.path.join("tools", gcc, "cc1")
+
+
 def function_source(unit, func):
     """The unit's source with `func` defined as live C, and the path of its original .s."""
     sys.path.insert(0, os.path.join(ROOT, "tools", "scripts"))
@@ -137,11 +147,11 @@ def setup(unit, func):
 # maspsx reads stdin to EOF; without </dev/null it hangs whenever the caller's stdin is an open pipe.
 set -e
 cd %(root)s
-tools/%(gcc)s/cc1 %(opt)s %(gp)s %(cc)s -quiet -o "$3.s" "$1"
+%(cc1)s %(opt)s %(gp)s %(cc)s -quiet -o "$3.s" "$1"
 python3 tools/maspsx/maspsx.py %(msx)s %(endian)s -Iinclude -I build %(opt)s %(gp)s \\
     -march=r3000 -mtune=r3000 -no-pad-sections -o "$3" "$3.s" </dev/null 2>/dev/null
 rm -f "$3.s"
-""" % dict(f, root=ROOT))
+""" % dict(f, root=ROOT, cc1=cc1_path(f["gcc"])))
     os.chmod(compile_sh, 0o755)
 
     wrap = os.path.join(d, "target.s")
@@ -187,10 +197,12 @@ def patch_scoring():
 def patch_compiler(d):
     """Compile candidates without a shell or a second Python per candidate.
 
-    compile.sh costs ~0.55 s a candidate, of which ~0.25 s is bash plus maspsx's
-    interpreter start-up. Running cc1 directly and maspsx's own main() in this process
-    gives the same object (the matched-function check in AGENTS.md is the proof) at
-    roughly twice the candidates per second. compile.sh stays as the readable reference.
+    compile.sh starts bash and a fresh interpreter for maspsx each time. Running cc1
+    directly and maspsx's own main() in this process gives the same object and skips
+    both. compile.sh stays as the readable reference.
+
+    PERMUTE_DUMP=<dir> also saves every candidate compiled, which is how cc1_equiv.sh
+    gets mutated sources to compare the two compiler builds on.
     """
     import importlib.util
     import io
@@ -203,7 +215,8 @@ def patch_compiler(d):
     spec = importlib.util.spec_from_file_location("maspsx_cli", os.path.join(ROOT, "tools", "maspsx", "maspsx.py"))
     cli = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(cli)
-    cc1 = [os.path.join("tools", f["gcc"], "cc1")] + f["opt"].split() + f["gp"].split() + f["cc"].split() + ["-quiet"]
+    dump = os.environ.get("PERMUTE_DUMP")
+    cc1 = [cc1_path(f["gcc"])] + f["opt"].split() + f["gp"].split() + f["cc"].split() + ["-quiet"]
     msx = (["maspsx.py"] + f["msx"].split() + [f["endian"], "-Iinclude", "-I", "build"] + f["opt"].split()
            + f["gp"].split() + ["-march=r3000", "-mtune=r3000", "-no-pad-sections"])
 
@@ -211,6 +224,8 @@ def patch_compiler(d):
         show = show_errors or self.show_errors or self.debug_mode
         with tempfile.NamedTemporaryFile(prefix="permuter", suffix=".c", mode="w", delete=False) as c:
             c.write(source)
+        if dump:
+            shutil.copy(c.name, os.path.join(dump, os.path.basename(c.name)))
         s_name, o_name = c.name[:-2] + ".s", c.name[:-2] + ".o"
         saved = sys.argv, sys.stdin, sys.stderr
         try:
@@ -268,7 +283,7 @@ def main():
     ap.add_argument("unit", help="path under src/ without .c, e.g. battle/main/misc8")
     ap.add_argument("function")
     ap.add_argument("--minutes", type=float, default=5, help="search time; 0 = only score the body as written")
-    ap.add_argument("-j", type=int, default=4, help="parallel compiles (the build VM has 6 cores)")
+    ap.add_argument("-j", type=int, default=os.cpu_count(), help="parallel compiles (default: every core of the build VM)")
     ap.add_argument("--keep", type=int, default=3, help="how many of the best output dirs to keep")
     a = ap.parse_args()
 

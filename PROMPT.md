@@ -363,8 +363,12 @@ a field of a shared header. Expect to bisect by reverting one worker's file at a
   instead of 6x30, and expect little else from the round. Do not diagnose it again.
 - A worker's thinking level is set by a suffix on `model` (`...-background:medium`); the
   default is high. Leave it unless a tracker row gives a measured reason.
-- The permuter sweep (`tools/rounds/permute_sweep.py`) was measured dry twice; do not
-  restart it as a match source. Workers still have `permute.sh` for one function.
+- The permuter sweep (`tools/rounds/permute_sweep.py`) is worth running again. Its earlier
+  runs were shallow: 565 bodies, 2.5M iterations in all (the first sweep about 3,500 a body
+  and 78 ZERO; the three later ones 36 bodies, 0.66M iterations, 1 ZERO). The permuter now
+  runs native compilers, 7-20x faster. Re-run with long `--minutes` and `--retry` (without
+  it, bodies already tried are skipped):
+  `nohup tools/rounds/permute_sweep.py --retry --minutes 20 >> ~/xw/permute-sweep.log 2>&1 &`.
 - Never brief: `slus_006.64/system/model`, `psyq/{libgte,libgte_b,libapi,libapi_2,
   libapi_3,libcard,libcard_b}`, `system/menu func_8001C76C` (not a function). The
   planner knows.
