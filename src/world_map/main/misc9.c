@@ -153,6 +153,7 @@ typedef struct {
 
 extern s32 WorldMapGetTilePlaneHeight(s32 x, s32 z);
 extern void WorldMapWrapDeltaScaled(WorldMapPos* p);
+s32 WorldMapSetSceneSpriteSetParents(s32 index);
 extern s32 WorldMapGetTileDistance(WorldMapPos* p0, WorldMapPos* p1);
 
 void WorldMapSetSlotTPages(WorldMapSceneLayer* pLayer, u8* pSrc, s32 count, s32 abr);
@@ -862,160 +863,17 @@ void WorldMapBuildBasisMatrix(VECTOR* pVec, VECTOR* pWork, MATRIX* pMat) {
     pMat->m[2][2] = pVec->vz;
     TransposeMatrix(pMat, pMat);
 }
-// Best: 97.30% (756 bytes = retail's exact size; the ONLY remaining delta is a
-// register assignment: gcc gives pPos $s3 and the g_WorldMapWaypointTileZ base $s2 where retail
-// has pPos $s2 and the AF90 base $s3 - same instruction multiset, same operands;
-// permuter 365 iterations from this body (base=200 best=200) and every declaration
-// order tried do not move it).
-// What closed the round-117 residuals, in case a neighbour needs the trick:
-//  (a) prologue order (retail: addiu sp / sw s0 BEFORE the g_WorldMapLevelIndex load, then
-//      ra,s3,s2,s1) is NOT controllable on its own - it falls out of the same block
-//      boundary as (b) and is correct here.
-//  (b) the stolen load-delay nop after the unk2C store needs the `do { } while (0)`
-//      below to include the WorldMapGetTileDistance CALL as well as the two scratchpad stores.
-// Measured alternatives at 756 bytes: do/while over the two stores only = 92.72
-// (hoists the g_WorldMapWaypointTileX/g_WorldMapWaypointTileZ base-register formations above the call, which
-// pushes pPos out of s2); do/while starting at the unk2C store = 89.16 (760 bytes);
-// do/while over the post-call pPos->x/tileZ/pPos->z group = 88.62.
-// Round 405: re-measured 97.30 (756 bytes, identical instruction multiset). The mirror is two
-// pseudos: retail wants pPos (0x1F800000) in s2 and the g_WorldMapWaypointTileZ base in s3. The -da
-// global-alloc dump proves it is an allocno ORDER question and nothing else: the callee-saved
-// hand-out is 73 in 16 s0, 139 in 17 s1 (g_WorldMapWaypointTileX base), 147 in 18 s2 (g_WorldMapWaypointTileZ base),
-// 75 in 19 s3 (pPos), i.e. pPos is processed LAST of the four although it has the most refs,
-// because its live range spans the whole else branch. A retry would have to shorten pPos's
-// range without moving its lui s3,0x1f80 (retail has that instruction in the same slot),
-// which no declaration or assignment move can do. Dump recipe: cc1 -O2 -G8 -da on
-// build/src/world_map/main/misc9.c.i; 2.7.2 has no -dl, so the ref counts stay unread.
-// Round 429 (re-measured 97.30 / 756 bytes, 189/189 insns, the same 34-line s2/s3 swap): the
-// other two axes measured and closed. Preset: gcc-2.6.0 94.81, -O3 97.30, gcc-2.7.2-cdk
-// compile-failed (cc1 rejects the mixed declarations in this unit), so the unit's
-// XenoWorldMap preset is right for this function. Spelling: a bare `{ }` block in place of the
-// load-bearing do/while(0) measures 96.77 at 752 bytes (it loses retail's load-delay nop), and
-// moving `pPos = (WorldMapPos*)0x1F800000;` into the else branch measures 92.09 at 772 (the lui
-// leaves retail's slot right after the first call). Reordering the locals (pPos declared first)
-// and replacing the `pCount` local with direct g_GameState accesses both measure 97.30 / 756 with
-// the identical 34-line swap, which is the lever a-lreg-dump prediction: the hand-out is not
-// sensitive to pseudo numbering here.
-// Best: 97.30% (756 bytes = retail's exact size, 189/189 insns, identical multiset). The only
-// residual is the s2/s3 mirror: retail keeps pPos (0x1F800000) in s2 and the
-// g_WorldMapWaypointTileZ base in s3, this body the reverse (plus the two prologue lines that
-// swap with it: retail emits addiu sp/sw s0 before the first lui). Earlier rounds closed the
-// other axes: gcc-2.6.0 94.81, -O3 97.30, cdk compile-fails, a bare {} block for the
-// do/while(0) 96.77/752, pPos assigned inside the else 92.09/772, every local reorder 97.30.
-// Round 442 quantified the -da dump it is an allocno ORDER question: the four callee-saved
-// candidates are processed 73 (34 refs / 114 insns = 5.96) -> s0, 139 = X base (5 / 13 = 3.08)
-// -> s1, 147 = Z base (5 / 20 = 2.00) -> s2, 75 = pPos (17 / 182 = 1.49) -> s3, i.e. by
-// floor_log2(refs)*refs/live*size. pPos's live range is the whole function (its lui is in the
-// entry block, where retail has it too), so overtaking the Z base needs live <= 136 or the Z
-// base live >= 27 - neither is a spelling: every one of these 189 instructions is already
-// retail's. Dump recipe: cc1 -O2 -G8 -da -dg on build/src/world_map/main/misc9.c.i, then
-// m.i.cse2 for the pseudo ids (139/147 are the two symbol_refs, 75 is the scratchpad).
-// Round 560: re-measured 97.30 / 756 / 189. The pPos DECLARATION-INITIALISER form (instead of the
-// assignment statement after pSlot) is byte-identical. Split of the 52 differing lines: about ten
-// are splat's addend spelling for g_WorldMapPlayerTrail (it names D_8009CD6C / D_8009CD70 where this
-// body says base+4 / base+8, the same linked bytes), the rest are the s2/s3 mirror plus the entry
-// block's prologue order (retail: addiu sp, sw s0 BEFORE the g_WorldMapLevelIndex load; ours after).
-// Round 607 re-measured: 97.30 / 756 bytes / 189 insns, unchanged - the residual is the ADJACENT
-// allocno pair (retail pPos s2 + g_WorldMapWaypointTileZ base s3, this body the mirror) plus about six
-// rows of splat naming that link identically (the two trail reads: retail names D_8009CD70 /
-// D_8009CD6C, i.e. trailbase+8 and trailbase+4+k*8, where this body spells
-// g_WorldMapPlayerTrail[1].x / [k].z - the same object bytes). One more axis measured dead this round:
-// wrapping the three post-dist statements (pPos->x / tileZ / pPos->z) in do { } while (0) for a block
-// boundary is 93.20 / 752 and loses an instruction, so the pair does not answer the round-487
-// block-boundary lever either. The -dl terms are pinned by retail's own stream (pPos 17 refs / 182
-// insns = 1.49 against the Z base 5 / 20 = 2.00), so park.
-// Round 641: re-measured 97.30 / 756 / 189 unchanged. The 52 differing rows are the documented s2/s3 mirror,
-// the entry block's order (retail emits addiu sp,sp,-56 and sw s0,32(sp) BEFORE the g_WorldMapLevelIndex
-// load, this body after - same instruction multiset, sched2 hoisted the load), and the six trail relocations
-// (retail names D_8009CD6C / D_8009CD70, i.e. g_WorldMapPlayerTrail+4 and +8+k*8, which link identically).
-// No new axis: both bodies emit all 189 instructions, so pPos's 17 refs / 182 live and the Z base's 5 / 20
-// are pinned and the pair is the inverted one - unreachable by spelling.
-// Round 659 (redo lane, unparked and re-measured cold): 97.30 / 756 bytes / 189 insns, unchanged from
-// round 641. The 52 differing rows are exactly the documented three groups: the s2/s3 mirror (34), the
-// entry-block hoist (sched2 puts this body's g_WorldMapLevelIndex lui/lw ahead of retail's addiu sp /
-// sw s0), and the six trail rows where retail names D_8009CD6C / D_8009CD70 (trail+4 and trail+8+k*8,
-// the same linked bytes). Checked this round and still closed: the two base formations already sit at
-// retail's own positions (lui X at +0x1d4, lui Z at +0x1dc), so the pair is the register hand-out, not
-// an ordering this source can move. Park kept.
-// Round 668 (redo lane, re-measured 97.30 / 756 / 189, then the round-668 store-group lever):
-// moving the pPos init to the very FIRST statement is byte-identical (97.30), which retires the
-// allocno-NUMBERING theory: gcc creates the 0x1F800000 pseudo in cse1 from insn UIDs, not at the
-// declaration, so pseudo order is already retail's. Moving the pPos->y store ahead of the pPos->z
-// statement measures 96.27 (retail emits sw zero,4(s2) between the pSlot->z load and the sra, i.e.
-// the parked order is right); dropping the tileZ local for a direct g_WorldMapWaypointTileZ[...]
-// expression is byte-identical (97.30). The hand-out is now read off cc1's own -da -dl -dg dump
-// (the greg recipe from the round-663 lever) instead of estimated: build/misc9d.greg prints
-// "11 regs to allocate: 150 79 142 78 73 108 139 147 80 75 74" with dispositions
-// "73 in 16  139 in 17  147 in 18  75 in 19", i.e. the saved-register order is pSlot, X base,
-// Z base, pPos and only the last two are mirrored against retail (target: 75 in 18, 147 in 19).
-// That order is strictly descending floor_log2(refs)*refs/live_length over the RTL ref stream,
-// which is already retail's (all 189 insns, same multiset), so the swap needs the Z base to gain
-// 3 instructions of live range (24 -> 27, i.e. its lui 3 insns earlier - it has one use and
-// already sits at retail's own +0x2CC) or pPos to lose 7 (143 -> 136, i.e. its def later - round
-// 429 measured that move at 92.09 / 772 because the lui leaves retail's slot). Both lengths are
-// pinned by the identical stream, so the pair stays. Park kept.
-// Round 677 (redo lane, unparked cold then re-parked): 97.30 / 756 bytes / 189 insns, the same 52 rows,
-// so the park reproduces on a fresh measure. Two levers measured and closed this round, both on the
-// residual path only: respelling the `pPos->y = 0` store as a distinct constant store
-// `*(s32*)0x1F800004 = 0` (splitting the scratchpad pseudo, the round-677 "split a base" lever) measures
-// 93.70 / 756, which proves retail CSEs 0x1F800000/4/8 into ONE allocno; and a `volatile` s16 store on the
-// first trail-table store (the round-677 volatile-fence lever) is byte-identical at 97.30 / 756 with the
-// identical 52 rows, so the trail loop is off the residual path. Re-derived the hand-out from the greg
-// priority 4*refs*floor_log2(refs)/live: pPos 272/182 = 1.49 against the Z base 40/20 = 2.00, and overtaking
-// needs pPos at 24+ RTL refs (189 insns are fixed) or the Z base live >= 27 - the two unreachable terms
-// rounds 442/668 pinned. Park kept, unchanged body.
-// Round 697 (redo lane): unparked cold and re-measured 97.30 / 756 bytes / 189 insns, the same 52 rows -
-// s2/s3 mirror (34), the entry-block prologue order (2) and the six trail relocations (retail names
-// D_8009CD6C / D_8009CD70, aliases of g_WorldMapPlayerTrail+4 / +8+k*8). lever.py returns
-// a-constant-address-pseudos-number-and-position-are-not-source-movable for this exact residual, and the
-// hand-out is pinned by retail's own stream: pPos 17 refs / 182 live against the Z base 5 / 20, so pPos
-// needs 23 refs or a live range under 136 and the Z base a live range over 26 - all four terms are fixed by
-// the 189 instructions, and this round confirmed the Z base's def sits AFTER the last call before its use
-// (lui s3 at 0x80087E48, use at 0x80087EA8, next jal at 0x80087EC4), so it does not cross a call and could
-// only have left the saved set by a different pre-allocation RTL. No new spelling tried: the barrier, split-
-// base, tileZ-drop, statement-order, 2.6.0/-O3/cdk axes are all on record above. Park kept, body unchanged.
-// Round 717 (redo lane): unparked cold and re-measured 97.30 / 756 bytes / 189 insns, the same 52 rows. One new axis measured dead: a POINTER-LOCAL spelling of the Z base (`u16* pTileZ = g_WorldMapWaypointTileZ;` assigned at the block head after the do/while(0) and used for the post-dist read, `tileZ` local dropped) is BYTE-IDENTICAL - 189/189 insns, 756 bytes, the identical 52 rows - which confirms the round-668 greg reading that the allocno and its ref count are properties of the emitted stream rather than of the source: cse builds the same symbol pseudo either way. Park kept, body unchanged.
-// Round 737 (redo lane): unparked cold and re-measured 97.30 / 756 bytes / 189 insns - the same 52 rows
-// (s2/s3 mirror 34, entry-block prologue/load order 2, six trail relocations that link identically).
-// Two new measurements this round, both dead. (1) a do { } while (0) barrier immediately AFTER the first
-// statement is 97.14 / 756 / 189: it moves sw s0,32(sp) down to join the other saves, so the entry-block
-// rows are sched2's slot choice for the lui/lw pair (retail slot 3, this body slot 1) and not source order.
-// (2) try_flags --gcc gcc-2.7.2-cdk-psx scores 71.8, so the mirror is not a compiler question either.
-// One correction to the earlier reasoning worth a future round: allocno live lengths are computed on the
-// pre-sched2 RTL, so an identical FINAL 189-instruction stream does not strictly pin pPos's 182 / the Z
-// base's 20 - but no spelling can move the Z base's formation earlier without turning retail's $at reads
-// at 0x7E04 / 0x7E2C into base-register reads, so the pair stays inverted. Park kept, body unchanged.
-// Round 758 (redo lane): unparked cold, re-measured 97.30 / 756 bytes / 189 insns, the same 52 rows
-// (s2/s3 mirror 34, entry-block hoist 2, the six trail relocations that link identically). Two new
-// axes measured dead this round: permute.sh --minutes 4 -j 2 ran 1433 iterations and returned
-// PERMUTER_NONE base=230 best=230, so the register pair does not answer a local source edit either;
-// and try_flags --gcc gcc-2.7.2-cdk-psx --gp -G0 scores 70.79 (plain cdk was already 71.8/compile-fail).
-// twin_for.py reports no twin for this stub. Park kept, body unchanged.
-// Round 770 (redo lane): unparked cold, re-measured 97.30 / 756 bytes / 189 insns (retail's exact size and
-// count), the same 52 rows: s2/s3 allocno mirror 34, entry-block sched hoist 2, six trail relocations that
-// link identically. No new spelling measured this round - instead the residual was closed by ARITHMETIC off
-// the round-668 greg dump using the no-size key floor_log2(refs)*refs/live: pPos 4*17/182 = 0.374 against the
-// g_WorldMapWaypointTileZ base 2*5/20 = 0.50, so the pair inverts only if pPos reaches 23 refs (has 17, and
-// the 189-instruction stream is retail's) or a live range under 136, or the Z base's live reaches 27, i.e. its
-// lui/addiu 7 instructions earlier than the stream puts them (they already sit at retail's own +0x1DC, right
-// beside the X base's at +0x1D4). All four terms are pinned, and convertibility is fine (convertible.py: no
-// dlabel, nothing after .size). Park kept, body unchanged.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc9", func_80087C6C);
-#else
+
 s32 func_80087C6C(s32 index) {
     WorldMapPlayer* pSlot;
     WorldMapSceneLayer* pLayer;
     WorldMapPos* pPos;
-    u16* pCount;
     s32 tileIndex;
     s32 dist;
     s32 i;
-    s32 z;
-    u16 tileZ;
 
     tileIndex = g_WorldMapLevelGroupIds[g_WorldMapLevelIndex];
-    WorldMapSetSceneSpriteSetParents();
+    WorldMapSetSceneSpriteSetParents(index);
     pSlot = &g_WorldMapSlots[index];
     pPos = (WorldMapPos*)0x1F800000;
     pSlot->moveSpeed = 0x4000;
@@ -1027,39 +885,32 @@ s32 func_80087C6C(s32 index) {
         pLayer->mat = g_WorldMapIdentityMatrix;
         pSlot->y = WorldMapGetTilePlaneHeight(pSlot->x, pSlot->z);
     } else {
-        pCount = &g_GameState.playerSlotInitCount;
-        if (*pCount == 0) {
-            (*pCount)++;
+        if (g_GameState.playerSlotInitCount == 0) {
+            g_GameState.playerSlotInitCount++;
             pSlot->unk50 = 0;
             pSlot->x = g_WorldMapWaypointTileX[pSlot->unk50] << 12;
-            z = g_WorldMapWaypointTileZ[pSlot->unk50];
+            pSlot->z = g_WorldMapWaypointTileZ[pSlot->unk50] << 12;
+            pSlot->y = WorldMapGetTilePlaneHeight(pSlot->x, pSlot->z);
         } else {
             pSlot->unk50 = g_GameState.playerTileIndex;
             pSlot->x = g_GameState.playerMapPosX << 12;
-            z = g_GameState.playerMapPosZ;
+            pSlot->z = g_GameState.playerMapPosZ << 12;
+            pSlot->y = WorldMapGetTilePlaneHeight(pSlot->x, pSlot->z);
         }
-        pSlot->z = z << 12;
-        pSlot->y = WorldMapGetTilePlaneHeight(pSlot->x, pSlot->z);
-        do {
-            pPos->x = g_WorldMapWaypointTileX[pSlot->unk50] << 12;
-            pPos->z = g_WorldMapWaypointTileZ[pSlot->unk50] << 12;
-            dist = WorldMapGetTileDistance(&pSlot->x, pPos);
-        } while (0);
-        if (dist < 0) {
-            dist = -dist;
-        }
+        pPos->x = g_WorldMapWaypointTileX[pSlot->unk50] << 12;
+        pPos->z = g_WorldMapWaypointTileZ[pSlot->unk50] << 12;
+        dist = abs(WorldMapGetTileDistance(&pSlot->x, pPos));
         if (dist < 8) {
             pSlot->unk50 = (pSlot->unk50 + 1) & 7;
         }
         pPos->x = g_WorldMapWaypointTileX[pSlot->unk50] - (pSlot->x >> 12);
-        tileZ = g_WorldMapWaypointTileZ[pSlot->unk50];
-        pPos->z = tileZ - (pSlot->z >> 12);
+        pPos->z = g_WorldMapWaypointTileZ[pSlot->unk50] - (pSlot->z >> 12);
         pPos->y = 0;
         WorldMapWrapDeltaScaled(pPos);
         VectorNormal((VECTOR*)pPos, (VECTOR*)pPos);
-        for (i = 0; i < 0x100; i += 8) {
-            ((WorldMapPathEntry*)((u8*)g_WorldMapPlayerTrail + i))->x = pPos->x;
-            ((WorldMapPathEntry*)((u8*)g_WorldMapPlayerTrail + i))->z = pPos->z;
+        for (i = 0; i < 32; i++) {
+            g_WorldMapPlayerTrail[i].x = pPos->x;
+            g_WorldMapPlayerTrail[i].z = pPos->z;
         }
         pSlot->unk58 = 1;
         pSlot->unk54 = 0;
@@ -1069,19 +920,8 @@ s32 func_80087C6C(s32 index) {
     }
     return 1;
 }
-#endif
 
-
-
-
-
-
-
-
-
-
-
-s32 WorldMapSetSceneSpriteSetParents(void) {
+s32 WorldMapSetSceneSpriteSetParents(s32 index) {
     s32 value = g_WorldMapLevelGroupIds[g_WorldMapLevelIndex];
 
     WorldMapSetSpriteSetParent(value, value - 4);
