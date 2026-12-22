@@ -119,7 +119,8 @@ extern void WorldMapSubmitGridImageLoads(void);
 
 extern void WorldMapClearSlotPool(void);
 extern CdlLOC g_WorldMapCdReadLocation;
-extern u8 *g_WorldMapCdRequestCursor;
+// Advanced by the CD ready callback, so volatile.
+extern u8 *volatile g_WorldMapCdRequestCursor;
 extern s32 g_WorldMapCdExpectedSector;
 extern s32 g_WorldMapCdCurrentSector;
 extern s32 g_WorldMapCdReadSectorsLeft;
@@ -191,8 +192,7 @@ void WorldMapStartCdRead(Misc15CdRequest *p) {
     lba = p->sector;
     g_WorldMapCdReadState = 1;
     pLoc = &g_WorldMapCdReadLocation;
-    /* retail keeps this dead store: the volatile store blocks gcc's elimination */
-    *(u8 *volatile *)&g_WorldMapCdRequestCursor = (u8 *)p;
+    g_WorldMapCdRequestCursor = (u8 *)p;
     g_WorldMapCdRequestCursor = p->payload;
     size = p->size;
     D_8009BE48 = 0;
