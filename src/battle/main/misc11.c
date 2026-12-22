@@ -80,7 +80,6 @@ extern void BattleActorInitSpriteFromSlot(void);
 extern void BattleDrawCommandRowSprites(void);
 extern void BattleDrawCommandSlotRows(u8 arg0, u8 arg1);
 extern s32 BattleCheckCommandKeyStatusBit(u8 arg0, u8 arg1);
-extern u16 g_BattleSlotCountdownTimers[];
 extern u8 g_BattleGaugeCountdownTable[][8];
 extern void BattleQueueOneActorCommand(u8 arg0);
 extern void BattleSetSlotFlag15A1(u8 arg0);
@@ -105,13 +104,22 @@ extern u8 BattleRunQueuedSlotCommands(u8 arg0);
 extern void BattleActivateSelectedCommand(u8 arg0);
 extern u8 g_BattleTaskListBusy;
 extern u8 g_BattleMenuEventHistory;
-extern u8 g_BattleSlotDisplayValue[];
-// Second name for the same bytes: the tail block's test re-reads the value it just
-// stored, which cse forwards unless the load names a different object.
-extern u8 g_BattleSlotDisplayValueRead[] __asm__("g_BattleSlotDisplayValue");
-extern u8 g_BattleSlotStatusRows[];
+// The 8-byte per-slot records at g_BattleSlotDisplayValue; only the value is named here.
+typedef struct {
+    /* 0x0 */ u8 value;
+    /* 0x1 */ u8 unk1[7];
+} BattleSlotDisplayValue; // Size: 0x8
+extern BattleSlotDisplayValue g_BattleSlotDisplayValue[];
+// The 0x170-byte per-slot rows whose first halfword is the status mask.
+typedef struct {
+    /* 0x0 */ u16 status;
+    /* 0x2 */ u8 unk2[0x16E];
+} BattleSlotStatusRow; // Size: 0x170
+extern BattleSlotStatusRow g_BattleSlotStatusRows[];
 extern u16 g_BattleSlotEntries[];
-extern u16 g_BattleSlotDisplayValues[];
+// Two rows of one u16 per slot: the display values, then the countdown timers
+// (g_BattleSlotCountdownTimers, row 1).
+extern u16 g_BattleSlotDisplayValues[][11];
 extern u16 D_800C3234[];
 extern u8 D_800D32A4[];
 extern u8 D_800C4928;
@@ -312,331 +320,22 @@ void BattleResetActorDrawState(u8 arg0) {
     HeapFree(g_BattleSpriteColumnWork);
 }
 
-// PARKED 95.01% (2424 bytes / 606 insns against retail's 2436 / 609): the whole
-// 610-instruction body, three instructions SHORT of retail. Round 475 moved it from
-// 92.56 to 95.01 with four measured edits:
-//   (a) the per-slot row is now a typed struct access -
-//       `((BattleCommandRow *)(g_BattleCommandQueue - -(arg0 * 0x40)))->statusWords[K]`
-//       (double negation, lever c-double-negation-on-a-slot-stride-from-a-pointer-global)
-//       - which gives retail's base-first `addu v1,v1,v0` at the 0x1C/0x20/0x24/0x2E
-//       stores; the plain row subscript is index-first there. It does NOT flip the two
-//       0x3C (`targetSlotId`) sites, which stay mirrored (`addu v1,s1,v1` against
-//       retail's `addu v1,v1,s1`), and the negation there costs a `negu` + `subu`,
-//       so those two keep the raw `((u8 *)(g_BattleCommandQueue + arg0 * 0x40))[0x3C]`.
-//   (b) `((BattleWork *)g_BattleDisplayState)->panelMode[arg0]` / ->panelActive[arg0] /
-//       ->slotMarks[arg0] instead of `*(u8 *)(state + (arg0 + 0x90))`: the struct
-//       displacement gives retail's base-first `addu v0,v0,a1`. Same lever, three sites
-//       plus the loop guard.
-//   (c) the status-row loop reads `*(u16 *)(g_BattleSlotStatusRows + rowOffset)` with
-//       rowOffset (`arg0 * 0x170`) a hoisted local - the typed
-//       `g_BattleWorkBlock[arg0].conditionFlags` re-forms the base per iteration the way
-//       retail does but leaves the 0x7A in the `lhu` displacement, which is a different
-//       instruction word. Keeping the symbol's own address is the only matchable spelling.
-//   (d) a `u8 *pQueue = g_BattleCommandQueue` local assigned BEFORE the gauge read makes
-//       retail's single load feed both 0x2D5/0x2D4 stores (the two subscripts reload), and
-//       `i = 0; rowOffset = ...; for (; i < 0x10; i++)` puts retail's `move a2,zero` in
-//       its preheader slot.
-// Open residuals, 264 side-by-side lines of which only ~30 are not branch-target
-// cascades: (i) the two targetSlotId `addu` mirrors; (ii) retail's single row pointer
-// shared by the 0x36/0x24 stores in the char-7 arm (a pointer local there took the body
-// to 93.97 and then lost instructions elsewhere); (iii) mine re-truncates arg0
-// (`andi v0,s2,0xff` + `sll v0,v0,0x6`) where retail does `sll v0,a1,0x6`, and an
-// `andi a1,s2,0xff` sits two instructions late; (iv) g_BattleSlotFlags' base is hoisted
-// into $s3 across the tail loop where retail re-forms it through $at. The body is now
-// THREE instructions shorter than retail, so the next step is finding which of retail's
-// three extra instructions (`andi`s and the row pointer) the spellings dropped.
-// Tried and no help: typed BattleWorkBlock tables (disp), plain row subscript, cast-first
-// sum, pQueue per statement.
-// Round 488 re-parked at the same 95.01 / 2424 / 606 after measuring:
-//   (preset leg, closed) try_flags --all: gcc-2.6.0 gives 96.34 for this function but
-//       drops two already-matched neighbours (BattleFindMinValueOtherSlot 99.69,
-//       BattleSetActorFlag34 97.00), and gcc-2.7.2-cdk gives 85.02 and breaks four
-//       (BattleLoadStringTableAE 92.78, BattleResetActorDrawState 88.67,
-//       BattleFindMinValueOtherSlot 79.22, BattleQueueCommandFE 73.89). The unit stays
-//       Default. -G0 is byte-identical (95.01), -O1 is 82.54, -O3 will not compile it.
-//   (targetSlotId typed, NEUTRAL) `((BattleCommandRow *)(g_BattleCommandQueue +
-//       arg0 * 0x40))->targetSlotId` at the two 0x3C sites (the struct-member-displacement
-//       route of lever c-struct-member-displacement-flips-a-reloaded-global-base) is
-//       byte-identical to the raw `[0x3C]` form: the `addu` stays index-first. Kept
-//       because it is the readable spelling at the same 95.01 / 2424 / 606.
-//   (the tail is the 7-instruction hole) retail's `if (q[0x2E3])` block is 23 insns
-//       against this body's 16, and the difference is BOTH a redundant reload and a
-//       per-access address form: retail forms `lui $at,%hi` + `addu $at,$at,a0` +
-//       `lbu/sb %lo($at)` for each of its four refs to g_BattleSlotDisplayValue (a0 =
-//       arg0 * 8) while every plain spelling here hoists ONE `lui/addiu` base + `addu`
-//       into a register and reuses it. Probed with cc1_probe on this unit: `+=`,
-//       `A[i] = A[i] + x`, four refs and two refs all give the hoisted `la` + `andi
-//       0xff`; `extern volatile u8` gives retail's extra reload but STILL hoists the
-//       `la`. No probed spelling gives both, so the hole is a named blocker, not an
-//       untried spelling. Also evidence against retyping 0x800D32A0 as one 8-byte-row
-//       struct: g_BattleSlotDisplayValue/Flags/gauge are bytes 0/1/4 of one 8-byte
-//       row, yet retail addresses each through its own symbol with its own $at.
-// PARKED 96.45% (2424 bytes / 606 insns against retail 2432 / 608). Round 513 took it
-// from 95.01 to 96.45 with one edit: the final countdown store now reads its source
-// through the timers symbol own base, `g_BattleSlotCountdownTimers[arg0 - 0xB]`
-// (g_BattleSlotDisplayValues is exactly 0x16 before it, the idiom misc1.c already
-// uses), so retail one `lui a1/addiu a1` base plus the -0x16 displacement appears
-// instead of two $at formations.
-// Residual, in address order, all measured on this body:
-//   (a) the `andi a1,s2,0xff` that retail puts in the first `bne` delay slot is
-//       rematerialised three instructions later here (and the char-4 arm then needs
-//       one extra `andi v0,s2,0xff` before its `sll`): 1 insn of the 2-insn gap.
-//   (b) the loop re-forms nothing: retail does `lui at %hi(g_BattleSlotFlags)` +
-//       `addu at,at,v0` + `lbu %lo(at)` on every iteration, this body hoists the
-//       address once into s3 before the loop (the known unsolved "gcc keeps a
-//       symbol address in a callee-saved register across calls" lever).
-//   (c) the tail `if (g_BattleCommandQueue[0x2E3])` block: retail forms
-//       `lui at %hi(g_BattleSlotDisplayValue)` + `addu at,at,a0` FOUR times (23
-//       insns), this body hoists one `la` and reuses it (16). The park note of
-//       round 488 probed every spelling here and recorded it as a blocker; the one
-//       new datum is that gcc-2.6.0 hoists it too, so it is not a 2.6.0 body either.
-//   (d) two `addu` operand orders stay mirrored (`addu v1,s1,v1` for retail
-//       `addu v1,v1,s1`) at the targetSlotId sites, and `andi v1,s2,0xff` vs
-//       `andi a0,s2,0xff` at the panelMode clear.
-// Preset legs re-measured this round on this body: unit flags 96.45, gcc-2.6.0
-// 97.76 (it closes (a) and (b) but not (c), and it drops two already-matched
-// neighbours of this unit), cdk 85.02 per round 488. -G0 was byte-identical.
-// PARKED 96.61% (2420 bytes / 605 insns against retail 2432 / 608). Round 526 took it
-// from 96.45 with one edit: the targetSlotId local is `s32 v` and not `u8 v` - a u8
-// local re-truncates the loaded byte (`andi v1,a0,0xff`) for the 0xFF test, while the
-// s32 copy compares the lbu'd value directly, retail's shape (the cross-mode-tie
-// lever, same unit: func_80080C94's round-490 note). 2424 -> 2420 bytes, 606 -> 605.
-// Residuals, all re-measured on this body this round:
-//   (a) tail `if (q[0x2E3])` block (the biggest hole, 23 retail insns vs 16): written
-//       this round as `A[i] = A[i] + q[0x2D4]; if (A[i] > 0x1C) A[i] = 0x1C;` which
-//       DOES produce retail's reload shape (`lbu` again for the sltiu) - but gcc
-//       forwards the store instead, keeps `andi v0,v0,0xff`, and still hoists ONE
-//       `lui/addiu` base into $v1 where retail re-forms `lui at` + `addu at,at,a0`
-//       four times. Why retail cannot hoist: its index byte is live in $v1 there
-//       (`andi v1,s2,0xff` at the panelMode clear) while this body's copy is in $a0
-//       and $v1 is free - an upstream allocator hand-out, not a spelling.
-//   (b) the tail loop re-forms nothing: retail does `lui at %hi(g_BattleSlotFlags)` +
-//       `addu at,at,v0` per iteration, this body hoists the base into $s3. Same cause
-//       as (a): retail has no free callee-saved register, this body has one.
-//   (c) the two `targetSlotId` `addu`s stay index-first (`addu v1,s1,v1`) where retail
-//       is base-first. Closed this round as a spelling question: the offset-term-first
-//       form `arg0 * 0x40 + g_BattleCommandQueue` and the `[arg0]` pointer-subscript
-//       form are both byte-identical to the base-first sum (the address legitimiser
-//       canonicalises index-first, lever a-addu-index-first-is-the-legitimiser), and
-//       the `- -(arg0 * 0x40)` negation that works at the 0x1C/0x20/0x24/0x36 stores
-//       emits `sll s1` + `negu s1,s1` + `subu` here because the scaled index is shared
-//       by both sites (2424 bytes / 96.17). Do not retry (c).
-//   (d) retail loads `targetSlotId` TWICE at the 0xFF test (`lbu a0` for the call,
-//       `lbu v1` for the compare); every spelling here cse's them into one lbu.
-// Naming the mask table by the separate labels the original object uses
-// (`D_800C3238`, `D_800C323C`, `D_800C324E` instead of `D_800C3234[4]/[13]`) matches
-// those three relocations but rotates the $a0/$a1 hand-out before them and measures
-// 95.89; the array form stays.
-// PARKED 96.61% (2420 bytes / 605 insns against retail 2432 / 608). Round 526 took it
-// from 96.45 with one edit: the targetSlotId local is `s32 v` and not `u8 v` - a u8
-// local re-truncates the loaded byte (`andi v1,a0,0xff`) for the 0xFF test, while the
-// s32 copy compares the lbu'd value directly, retail's shape (the cross-mode-tie
-// lever, same unit: func_80080C94's round-490 note). 2424 -> 2420 bytes, 606 -> 605.
-// Residuals, all re-measured on this body this round:
-//   (a) tail `if (q[0x2E3])` block (the biggest hole, 23 retail insns vs 16): written
-//       this round as `A[i] = A[i] + q[0x2D4]; if (A[i] > 0x1C) A[i] = 0x1C;` which
-//       DOES produce retail's reload shape (`lbu` again for the sltiu) - but gcc
-//       forwards the store instead, keeps `andi v0,v0,0xff`, and still hoists ONE
-//       `lui/addiu` base into $v1 where retail re-forms `lui at` + `addu at,at,a0`
-//       four times. Why retail cannot hoist: its index byte is live in $v1 there
-//       (`andi v1,s2,0xff` at the panelMode clear) while this body's copy is in $a0
-//       and $v1 is free - an upstream allocator hand-out, not a spelling.
-//   (b) the tail loop re-forms nothing: retail does `lui at %hi(g_BattleSlotFlags)` +
-//       `addu at,at,v0` per iteration, this body hoists the base into $s3. Same cause
-//       as (a): retail has no free callee-saved register, this body has one.
-//   (c) the two `targetSlotId` `addu`s stay index-first (`addu v1,s1,v1`) where retail
-//       is base-first. Closed this round as a spelling question: the offset-term-first
-//       form `arg0 * 0x40 + g_BattleCommandQueue` and the `[arg0]` pointer-subscript
-//       form are both byte-identical to the base-first sum (the address legitimiser
-//       canonicalises index-first, lever a-addu-index-first-is-the-legitimiser), and
-//       the `- -(arg0 * 0x40)` negation that works at the 0x1C/0x20/0x24/0x36 stores
-//       emits `sll s1` + `negu s1,s1` + `subu` here because the scaled index is shared
-//       by both sites (2424 bytes / 96.17). Do not retry (c).
-//   (d) retail loads `targetSlotId` TWICE at the 0xFF test (`lbu a0` for the call,
-//       `lbu v1` for the compare); every spelling here cse's them into one lbu.
-// Naming the mask table by the separate labels the original object uses
-// (`D_800C3238`, `D_800C323C`, `D_800C324E` instead of `D_800C3234[4]/[13]`) matches
-// those three relocations but rotates the $a0/$a1 hand-out before them and measures
-// 95.89; the array form stays.
-// PARKED 96.61% (2420 bytes / 605 insns against retail 2432 / 608). Round 535 re-measured the round-526 body unchanged.
-// LAYOUT CHECKED AND NOT THE BLOCKER: the table is jtbl_8006FE7C, i.e. +0x0 of
-// misc11's .rodata range [0x38C, c] (absolute 0x8006FE7C, parity 4), and cc1's
-// .align 3 at internal offset +0 emits no pad, so the C table would land on retail's
-// bytes - the parity-4 split case of levers g-parity-4-split-is-the-route-for-a-4-mod-8-tail-table
-// (world_map misc11_c, round 452, check_bin OK). The +4 class in this range was the
-// seven 8-word tables at +0x194+n*0x20, and those now live in main/misc11_b. So this
-// park is body-only: 3 instructions short of retail's 608.
-// Residuals, all re-measured:
-//   (a) tail if (q[0x2E3]) block (23 retail insns vs 16): needs a redundant RELOAD
-//       AND a per-access lui at,%hi + addu at,at,idx address, which no volatile-free
-//       spelling gives (levers: a-retail-recompile-instruction-count-hole, round 488).
-//   (b) the tail loop re-forms nothing here: retail does lui at + addu at,at,v0 per
-//       iteration, this body hoists the base into $s3 - retail has no free
-//       callee-saved register there, an upstream allocator hand-out.
-//   (c) the two targetSlotId addus stay index-first; closed as a spelling question
-//       (levers b-the-double-negation...-shared-index, round 526 + companion).
-//   (d) retail loads targetSlotId twice (lbu a0 for the call, lbu v1 for the
-//       compare); the s32 v local is the closest reachable shape (round 526).
-// Preset leg closed: gcc-2.6.0 scores 96.34 here but drops BattleFindMinValueOtherSlot
-// to 99.69 and BattleSetActorFlag34 to 97.00; cdk 85.02 and breaks four. Stays Default.
-// PARKED 97.40% (2432 bytes = retail's EXACT size, 608 insns) - round 575.
-// NEW: the tail if (q[0x2E3]) block's three g_BattleSlotDisplayValue sites written
-// through a NAMED byte offset (i = arg0 * 8; then *(u8 *)(g_BattleSlotDisplayValue + i))
-// stop cc1 folding the sum into one hoisted base and emit retail's per-site
-// lui at,%hi / addu at,at,i / lbu|sb %lo(at) shape: 96.61 -> 97.40, 2420 -> 2432
-// bytes (retail's exact .size), 234 differing lines. That closed old residual (a)'s
-// address form; what the block still lacks is retail's FOURTH address form (its
-// sltiu reads memory again) - this body forwards the sb and emits andi v0,v0,0xff.
-// The same named-offset spelling on the tail LOOP's g_BattleSlotFlags read is
-// BYTE-IDENTICAL to the array form, so that loop still hoists &g_BattleSlotFlags[arg0*8]
-// into $s3 where retail re-forms it with $at (no free callee-saved register there).
-// Still open: the double lbu 0x3C of targetSlotId, the index-first addu v1,s1,v1,
-// and andi v0,s2,0xff + sll v0,v0,0x6 where retail reuses the masked $a1.
-// PARKED 97.99% (2444 bytes / 611 insns against retail 0x984 = 2436 / 609). Round 615.
-// TWO FACTS THE EARLIER NOTES GOT WRONG, both re-measured this round:
-//   (1) retail is NOT 0x980: 'mips-linux-gnu-nm -S expected/asm/battle/main/misc11.s.o'
-//       prints '00000580 00000984 T func_80080160'. The round-575 body was 0x980,
-//       i.e. 4 bytes / one instruction SHORT, so no spelling of it could ever link.
-//   (2) the tail 'if (q[0x2E3])' block is no longer a hole: it is now instruction-
-//       identical to retail (0x874..0x8c8 here against retail's 0xdf4..0xe40,
-//       including the third $at formation and the re-read after the store).
-// THE MISSING INSTRUCTION WAS A RELOAD, AND 'volatile' ON THE CLAMP'S LOAD PRODUCES
-// IT IN RETAIL'S ORDER: 'if (*(volatile u8 *)(g_BattleSlotDisplayValue + i) > 0x1C)'.
-// 97.40 -> 97.99, 2432 -> 2444 bytes. A plain read is forwarded by cse to the stored
-// value + 'andi 0xff' (that shape is 4 bytes short); an __asm__-labelled alias array
-// read (the g_BattleTargetSlotRead lever) does re-read but lets gcc HOIST the load
-// ABOVE the store, because two distinct objects may not alias - 2436 bytes, retail's
-// exact size, 96.53% and WRONG semantics (it compares the pre-store value); a pointer
-// local for the store plus a symbol read of the compare gives retail's compare block
-// but one 'lui/addiu' too many - 2440 bytes / 610 insns / 97.41. Measured and
-// rejected: 'A[i] += q[0x2D4]' is byte-identical to 'A[i] = A[i] + q[0x2D4]'.
-// STILL OPEN, 2 instructions over: (a) the tail block's masked arg0 is computed TWICE
-// ('andi s0,s2,0xff' in the bnez delay slot + again after it) where retail fills the
-// EARLIER 'beqz' delay slot with the same andi and reuses $s0 for both calls - a
-// reorg slot-filling hand-out (mine fills that slot with 'sll a1,v1,0x3'); (b) the
-// g_BattleSlotFlags base is still hoisted into $s3 across the tail loop where retail
-// re-forms it through $at, and both bodies have exactly the same callee-saved set
-// (s0..s3) live there, so it is not the register-pressure story the older notes tell.
-// Unchanged residuals from round 575: the double lbu of targetSlotId, and
-// 'andi v0,s2,0xff + sll v0,v0,0x6' where retail reuses the value masked into $a1.
-// PARKED 98.10% (2444 bytes / 611 insns against retail 0x984 = 2436 / 609). Round 624.
-// NEW BEST, and it names where the surplus lives: the three tail calls take a MASKED
-// s32 local ('s32 slot;' assigned 'slot = arg0;' between the panelActive store and the
-// 'if (q[0x2E3])' test) instead of arg0. 97.99 -> 98.10 with the same 2444 bytes, and it
-// REMOVED the round-615 duplicate 'andi s0,s2,0xff' (levers a-merged-tail-duplicated-
-// into-the-previous-unconditional-jumps-slot: reorg copied the merge block's first insn
-// into the bnez clamp's delay slot, so that park could never reach 2436). Measured on the
-// way: 'u8 slot' (not s32) is 98.05 / 2448, because the u8 local makes gcc copy arg0 into
-// a temporary ('addu a0,s2,zero' in the beqz slot) and then MASK TWICE from it; an s32
-// local holding the already-masked value is the shape that keeps retail's single extension.
-// 'slot = arg0 & 0xFF' and 'slot = arg0;' are byte-identical, so the plain assignment stays.
-// A named u16 pointer local for the mask table ('pMask = D_800C3234;' before the loop,
-// '& pMask[i]') is BYTE-IDENTICAL to the array form - gcc folds it back, so the loop's
-// a1/a2 swap (retail a1 = table, a2 = i; this body the mirror) is not reachable that way.
-// Remaining surplus, now exactly TWO instructions, each named:
-//   (a) +1: the charId == 4 block still recomputes the extension ('andi v0,s2,0xff' before
-//       'sll v0,v0,6') where retail reuses the a1 it masked in the charId == 7 bne delay
-//       slot ('sll v0,a1,6'). Buying it needs the masked value live in a caller-saved
-//       register across both blocks; 'slot' is callee-saved and is assigned after them, so
-//       the only C route is a second local assigned before the charId == 7 test - MEASURED
-//       DEAD in round 633: 'u8 slotIndex' used for block 2's charIds+flags is 97.64 /
-//       2460 / 615 (gcc re-truncates the u8 local: 'andi $4,$5,0xff'), and an
-//       's32 sel = arg0 & 0xFF;' local at the same spot is 97.78 / 2456 / 614 (gcc
-//       drops sel and re-masks arg0 twice in block 2). Both keep the +1 anyway.
-//   (b) +1 net: the tail loop still hoists '&g_BattleSlotFlags[arg0 * 8]' into $s3
-//       ('lui s3 / addiu s3', 2 insns) where retail re-forms it through $at per access
-//       (1 insn); the named-byte-offset spelling is byte-identical (round 575), so this is
-//       an allocator hand-out: the body has $s3 free there, retail does not.
-//   Offset with the opposite sign and unchanged: retail's double 'lbu 0x3c' of targetSlotId
-//   (this body hands it to one lbu via the s32 v local).
-// Left a stub: 2 instructions over retail's .size, so no spelling of this body can link.
-// Round 633 re-measured the round-624 body unchanged: un-parked, diff_func prints
-// MATCH: for the labels only and 98.10% / 2444 bytes / 611 insns, i.e. the note is not
-// stale. Preset Default confirmed by the earlier 2.6.0 (96.34) and cdk (85.02) screens.
-// Round 659 re-measured the round-624 body unchanged (98.10% / 2444 bytes / 611 insns), so the
-// note above is live. NEW MEASUREMENT: the tail loop's INDEX SPELLING decides the size.
-// 'g_BattleSlotFlags[slot * 8]' in the while body's first test (the s32 masked local 'slot'
-// instead of 'arg0') measures 97.61% / 2436 bytes / 609 insns = retail's EXACT .size, because it
-// puts 'sll v0,s3,3' in the loop-exit 'bnez' delay slot (retail's own slot) where the 'arg0 * 8'
-// form hoists the shift into the preheader - that shift, not the round-624 'slot' local, is where
-// the last two surplus instructions live. It loses overall (245 differing lines against 231)
-// because the base then takes a callee-saved register ('lui s1 / addiu s1', absorbing retail's
-// 'move s1,s3' copy) where retail re-forms 'lui at,%hi + addu at,at,v0' per iteration - i.e. it
-// pays for the size with a worse hand-out in the tail loop. The 98.10 body stays the park (higher
-// percentage, same two named residuals); what would close this is keeping the delay-slot 'sll'
-// AND making gcc re-form the base through $at, which needs a body the tail loop's $s1/$s3 pair
-// gives up (measured: named byte-offset form byte-identical, round 575).
-// Round 681: re-measured the round-624 body unchanged: 98.10% / 2444 bytes / 611 insns
-// against retail's 0x984 = 2436 / 609, so the note above is live. NEW AND EXACT: the surplus
-// is accounted per OPCODE, not only per site. Counting instruction lines against the original
-// object gives, mine/retail: addiu 9/8, andi 36/35, move 14/12, lbu 45/46, nop 100/101,
-// i.e. mine is +1 addiu, +1 andi, +2 move, -1 lbu, -1 nop = exactly the +2. The sites:
-//   +1 addiu: the tail loop's base hoist ('lui s3' + 'addiu s3' is the la) where retail
-//             re-forms 'lui at,%hi / addu at,at,v0 / lbu %lo(at)' per access; $s3 is free in
-//             this body because arg0 lives only in $s2 and $s1 there.
-//   +1 andi: the charId == 4 block's third store, 'andi v0,s2,0xff / sll v0,v0,0x6' where
-//            retail reuses the $a1 it masked in the charId == 7 bne delay slot.
-//   +2 move, +1 andi, -1 nop: the post-loop tail. Mine forms the panelMode/panelActive index
-//            in $v1 ('andi v1,s2,0xff'), COPIES it ('move s0,v1'), truncates the s32 'slot'
-//            local a second time at the u8 parameter ('andi s0,s0,0xff'), and fills the clamp
-//            bnez delay slot with 'move a0,s0'; retail masks arg0 a second time instead
-//            ('andi s0,s2,0xff', in the beqz delay slot), leaves a nop in the bnez slot and
-//            puts its 'move a0,s0' after it. So the s32 'slot' local that bought round 624's
-//            win is what costs a truncation here - a u8 parameter mask retail does per use.
-//   -1 lbu: the only place retail has MORE instructions is the targetSlotId pair ('lbu
-//           a0,0x3c' + 'lbu v1,0x3c'); the s32 'v' local gives one load.
-// Left a stub: 2 instructions over retail's .size, so no spelling of this body can link.
-// Not re-run this round, all measured dead earlier: 2.6.0 (96.34) and cdk (85.02) screens,
-// and the permuter (four runs, best base 245 -> 40).
-// Round 741 re-measured the round-624 body unchanged (98.10% / 2444 bytes / 611 insns), so the
-// note is live. NEW MEASUREMENT - the post-loop tail IS barrier-reachable, and a barrier there is
-// the only shape measured that gets the body to +1 instruction (retail 2436/609):
-//   one EMPTY 'do { } while (0);' between 'panelActive[arg0] = 0;' and 'slot = arg0;' gives
-//   97.84% / 2440 bytes / 610 insns / 226 differing lines. It moves the 'move $16,$3' copy OUT of
-//   the 0x2E3-beqz delay slot (gcc then fills that slot with retail's own instruction,
-//   'sll $5,$16,3', and emits the copy one statement earlier), so the tail's surplus drops from
-//   two instructions to one: the surviving one is 'andi $16,$16,0xff' in the
-//   BattleFreeStringTableAE jal delay slot where retail has a nop. That andi is the s32 'slot'
-//   local's u8 truncation at the call boundary, and retail pays for the same mask EARLIER
-//   ('andi s0,s2,0xff' as s0's definition, so nothing is truncated at the calls).
-//   'slot = arg0 & 0xFF' is byte-identical to 'slot = arg0' even with the barrier (the front end
-//   folds the AND: arg0 is already u8), and 'u8 slot' with the barrier is 98.05 / 2448 / 612 -
-//   i.e. the last instruction needs gcc to know s0's range, which the local's type does not give it.
-//   Parked at 98.10 because the higher percentage is this body's; the +1-insn body is one edit away
-//   (insert the barrier below 'panelActive[arg0] = 0;') if a later round wants the smaller size.
-// Round 764 un-parked and re-measured the round-624 body unchanged - MATCH: for the jtbl label plus
-// 98.10% / 2444 bytes / 611 insns - so the note is live, and no new body shape was tried (every
-// named residual above already has a measured-dead spelling). Preset leg closed again, with the
-// numbers this time: gcc-2.6.0 scores 99.08 here but the same screen drops the unit's matched
-// BattleFindMinValueOtherSlot to 99.69 and BattleSetActorFlag34 to 97.00, so the file cannot switch
-// preset (PRESET_NONE); cdk was measured at 85.02 in an earlier round.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc11", func_80080160);
-#else
 void func_80080160(u8 arg0) {
-    u8 gauge;
-    u8 hasWeapon;
     s32 i;
-    s32 rowOffset;
-    u8 *pQueue;
-    s32 slot;
-    s32 v;
+    u8 target;
 
-    g_BattleCommandQueue[0x2EA] = 1;
-    g_BattleCommandQueue[0x2E9] = 0;
-    g_BattleCommandQueue[0x2DE] = 0;
-    g_BattleCommandQueue[0x2E0] = 0;
-    g_BattleCommandQueue[0x2E1] = 0;
-    g_BattleCommandQueue[0x2E2] = 0xFF;
-    g_BattleCommandQueue[0x2E3] = 0;
-    g_BattleCommandQueue[0x2E4] = 0;
-    g_BattleCommandQueue[0x2DC] = 0;
-    pQueue = g_BattleCommandQueue;
-    gauge = D_800D32A4[arg0 * 8];
-    pQueue[0x2D5] = gauge;
-    pQueue[0x2D4] = gauge;
+    ((BattleActorSlots *)g_BattleCommandQueue)->menuRunning = 1;
+    ((BattleActorSlots *)g_BattleCommandQueue)->commandAppended = 0;
+    ((BattleActorSlots *)g_BattleCommandQueue)->eventHandled = 0;
+    ((BattleActorSlots *)g_BattleCommandQueue)->colorShift = 0;
+    ((BattleActorSlots *)g_BattleCommandQueue)->commandQueued = 0;
+    ((BattleActorSlots *)g_BattleCommandQueue)->lastMenuState = 0xFF;
+    ((BattleActorSlots *)g_BattleCommandQueue)->gaugeSpent = 0;
+    ((BattleActorSlots *)g_BattleCommandQueue)->unk2E4 = 0;
+    ((BattleActorSlots *)g_BattleCommandQueue)->unk2DC = 0;
+    ((BattleActorSlots *)g_BattleCommandQueue)->gaugeValue = ((BattleActorSlots *)g_BattleCommandQueue)->gaugeMax = D_800D32A4[arg0 * 8];
     ((BattleWork *)g_BattleDisplayState)->panelMode[arg0] = 3;
-    g_BattleCommandQueue[0x2E7] = 0;
+    ((BattleActorSlots *)g_BattleCommandQueue)->unk2E7 = 0;
     g_BattleLastMenuEvent = 0xFF;
     g_BattleTaskListBusy = 0;
     while (((BattleWork *)g_BattleDisplayState)->panelMode[arg0] != 1) {
@@ -645,56 +344,50 @@ void func_80080160(u8 arg0) {
     g_BattleSoundEnabled = 1;
     BattlePlaySoundIfEnabled(0x5A);
     g_BattleSoundEnabled = 0;
-    i = 0;
-    rowOffset = arg0 * 0x170;
-    for (; i < 0x10; i++) {
-        ((BattleCommandRow *)(g_BattleCommandQueue - -(arg0 * 0x40)))->statusWords[i] =
-            *(u16 *)(g_BattleSlotStatusRows + rowOffset) & D_800C3234[i];
+    for (i = 0; i < 0x10; i++) {
+        ((BattleActorSlots *)g_BattleCommandQueue)->slot[arg0].commandFlags[i] =
+            g_BattleSlotStatusRows[arg0].status & D_800C3234[i];
     }
     if (g_BattleActorCharIds[arg0] == 7 && g_BattleSlotFlags[arg0 * 8] != 0) {
-        ((BattleCommandRow *)(g_BattleCommandQueue - -(arg0 * 0x40)))->statusWords[0xD] = D_800C3234[13];
-        ((BattleCommandRow *)(g_BattleCommandQueue - -(arg0 * 0x40)))->statusWords[4] = D_800C3234[4];
+        ((BattleActorSlots *)g_BattleCommandQueue)->slot[arg0].commandFlags[13] = D_800C3234[13];
+        ((BattleActorSlots *)g_BattleCommandQueue)->slot[arg0].commandFlags[4] = D_800C3234[4];
     }
     if (g_BattleActorCharIds[arg0] == 4) {
         if (g_BattleSlotFlags[arg0 * 8] == 0) {
-            if (*(u8 *)((u8 *)&g_GameState + 0x2286 +
-                    g_GameState.characters[4].extraWeaponIds[0]) == 0) {
-                ((BattleCommandRow *)(g_BattleCommandQueue - -(arg0 * 0x40)))->statusWords[0] = D_800C3234[0];
+            if (((u8 *)&g_GameState + 0x2286)[g_GameState.characters[4].extraWeaponIds[0]] == 0) {
+                ((BattleActorSlots *)g_BattleCommandQueue)->slot[arg0].commandFlags[0] = D_800C3234[0];
             }
-            hasWeapon = *(u8 *)((u8 *)&g_GameState + 0x2286 +
-                g_GameState.characters[4].extraWeaponIds[3]);
+            if (((u8 *)&g_GameState + 0x2286)[g_GameState.characters[4].extraWeaponIds[3]] == 0) {
+                ((BattleActorSlots *)g_BattleCommandQueue)->slot[arg0].commandFlags[2] = D_800C3234[2];
+            }
         } else {
-            if (*(u8 *)((u8 *)&g_GameState + 0x22B6 +
-                    g_GameState.gears[g_GameState.characters[4].gearId].extraWeaponIds[0]) == 0) {
-                ((BattleCommandRow *)(g_BattleCommandQueue - -(arg0 * 0x40)))->statusWords[0] = D_800C3234[0];
+            if (((u8 *)&g_GameState + 0x22B6)[g_GameState.gears[g_GameState.characters[4].gearId].extraWeaponIds[0]] == 0) {
+                ((BattleActorSlots *)g_BattleCommandQueue)->slot[arg0].commandFlags[0] = D_800C3234[0];
             }
-            hasWeapon = *(u8 *)((u8 *)&g_GameState + 0x22B6 +
-                g_GameState.gears[g_GameState.characters[g_BattleActorCharIds[arg0]].gearId]
-                    .extraWeaponIds[3]);
-        }
-        if (hasWeapon == 0) {
-            ((BattleCommandRow *)(g_BattleCommandQueue - -(arg0 * 0x40)))->statusWords[2] = D_800C3234[2];
+            if (((u8 *)&g_GameState + 0x22B6)[g_GameState.gears[g_GameState.characters[g_BattleActorCharIds[arg0]].gearId].extraWeaponIds[3]] == 0) {
+                ((BattleActorSlots *)g_BattleCommandQueue)->slot[arg0].commandFlags[2] = D_800C3234[2];
+            }
         }
     }
     if (g_BattleSlotFlags[arg0 * 8] == 0) {
-        if (((BattleCommandRow *)(g_BattleCommandQueue - -(arg0 * 0x40)))->statusWords[9] == 0) {
-            g_BattleCommandQueue[0x2DD] = 1;
+        if (((BattleActorSlots *)g_BattleCommandQueue)->slot[arg0].commandFlags[9] == 0) {
+            ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 1;
             g_BattleMenuEventHistory = 0;
         } else {
-            g_BattleCommandQueue[0x2DD] = 4;
+            ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 4;
             g_BattleMenuEventHistory = 3;
         }
         if (g_BattleSlotEntries[arg0 * 0xB8] & 2) {
-            g_BattleCommandQueue[0x2DD] = 2;
+            ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 2;
             g_BattleMenuEventHistory = 1;
         }
         BattleAllocDrawBuffer();
     } else {
-        if (((BattleCommandRow *)(g_BattleCommandQueue - -(arg0 * 0x40)))->statusWords[9] == 0) {
-            g_BattleCommandQueue[0x2DD] = 0x10;
+        if (((BattleActorSlots *)g_BattleCommandQueue)->slot[arg0].commandFlags[9] == 0) {
+            ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x10;
             g_BattleMenuEventHistory = 0;
         } else {
-            g_BattleCommandQueue[0x2DD] = 0x13;
+            ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x13;
             g_BattleMenuEventHistory = 3;
         }
         func_8007FF14(arg0);
@@ -702,32 +395,30 @@ void func_80080160(u8 arg0) {
     BattleClearCommandSlots();
     BattleClearSlotFlag15A1(arg0);
     BattleBeginAnimTask(BattleSlotBitMask(arg0) |
-        BattleSlotBitMask(((BattleCommandRow *)(g_BattleCommandQueue + arg0 * 0x40))->targetSlotId));
-    v = ((BattleCommandRow *)(g_BattleCommandQueue + arg0 * 0x40))->targetSlotId;
-    if (((BattleCommandRow *)(g_BattleCommandQueue + arg0 * 0x40))->targetSlotId == 0xFF) {
-        v = 0;
+        BattleSlotBitMask(((BattleActorSlots *)g_BattleCommandQueue)->slot[arg0].targetSlot));
+    target = ((BattleActorSlots *)g_BattleCommandQueue)->slot[arg0].targetSlot;
+    if (((BattleActorSlots *)g_BattleCommandQueue)->slot[arg0].targetSlot == 0xFF) {
+        target = 0;
     }
-    BattleApplySlotMaskToEffects(BattleSlotBitMask(v));
-    while (g_BattleCommandQueue[0x2DE] == 0 && g_BattleExitState == 0 &&
-           g_BattleCommandQueue[0x2DB] == 0) {
+    BattleApplySlotMaskToEffects(BattleSlotBitMask(target));
+    while (((BattleActorSlots *)g_BattleCommandQueue)->eventHandled == 0 && g_BattleExitState == 0 && ((BattleActorSlots *)g_BattleCommandQueue)->commandFinished == 0) {
         if (g_BattleSlotFlags[arg0 * 8] == 0) {
-            func_8007FBE0(g_BattleCommandQueue[0x2D5], g_BattleCommandQueue[0x2D4]);
+            func_8007FBE0(((BattleActorSlots *)g_BattleCommandQueue)->gaugeMax, ((BattleActorSlots *)g_BattleCommandQueue)->gaugeValue);
         }
-        if (g_BattleCommandQueue[0x2E2] != g_BattleCommandQueue[0x2DD]) {
-            g_BattleCommandQueue[0x2F6] = 0;
-            g_BattleCommandQueue[0x2E2] = g_BattleCommandQueue[0x2DD];
+        if (((BattleActorSlots *)g_BattleCommandQueue)->lastMenuState != ((BattleActorSlots *)g_BattleCommandQueue)->menuState) {
+            ((BattleActorSlots *)g_BattleCommandQueue)->repeatPending = 0;
+            ((BattleActorSlots *)g_BattleCommandQueue)->lastMenuState = ((BattleActorSlots *)g_BattleCommandQueue)->menuState;
             g_BattleDisplayState[0xCB] = 0;
-            g_BattleDisplayState[0xA3] = func_8008D598(arg0,
-                g_BattleCommandQueue[0x2DD], g_BattleCommandQueue[0x2E0]);
+            g_BattleDisplayState[0xA3] = func_8008D598(arg0, ((BattleActorSlots *)g_BattleCommandQueue)->menuState, ((BattleActorSlots *)g_BattleCommandQueue)->colorShift);
             g_BattleDisplayState[0xCB] = 1;
         }
         if (g_BattleMenuEvent != 0xFF) {
             BattleUpdateFrame();
-            if (g_BattleCommandQueue[0x2DB] == 0) {
-                if (g_BattleCommandQueue[0x2E0] == 0) {
+            if (((BattleActorSlots *)g_BattleCommandQueue)->commandFinished == 0) {
+                if (((BattleActorSlots *)g_BattleCommandQueue)->colorShift == 0) {
                     g_BattleSoundEnabled = 1;
                 }
-                switch (g_BattleCommandQueue[0x2DD]) {
+                switch (((BattleActorSlots *)g_BattleCommandQueue)->menuState) {
                 case 0x1:
                     BattleAdvanceSlotMenuStateEventDisplay(arg0);
                     break;
@@ -741,7 +432,7 @@ void func_80080160(u8 arg0) {
                     BattleAdvanceSlotMenuStateEventFourSlot(arg0);
                     break;
                 case 0x64:
-                    g_BattleCommandQueue[0x2E2] = 0xFF;
+                    ((BattleActorSlots *)g_BattleCommandQueue)->lastMenuState = 0xFF;
                     // fallthrough
                 case 0x5:
                     BattleAdvanceSlotMenuStateEventCommand(arg0);
@@ -783,7 +474,7 @@ void func_80080160(u8 arg0) {
                     BattleAdvanceSlotMenuStateText(arg0);
                     break;
                 case 0x65:
-                    g_BattleCommandQueue[0x2E2] = 0xFF;
+                    ((BattleActorSlots *)g_BattleCommandQueue)->lastMenuState = 0xFF;
                     // fallthrough
                 case 0x19:
                     func_80083948(arg0);
@@ -798,39 +489,24 @@ void func_80080160(u8 arg0) {
     g_BattleDisplayState[0xAF] = 0;
     ((BattleWork *)g_BattleDisplayState)->panelMode[arg0] = 0;
     ((BattleWork *)g_BattleDisplayState)->panelActive[arg0] = 0;
-    slot = arg0;
-    if (g_BattleCommandQueue[0x2E3] != 0) {
-        i = arg0 * 8;
-        g_BattleSlotDisplayValue[i] += g_BattleCommandQueue[0x2D4];
-        if (*(volatile u8 *)(g_BattleSlotDisplayValue + i) > 0x1C) {
-            g_BattleSlotDisplayValue[i] = 0x1C;
+    if (((BattleActorSlots *)g_BattleCommandQueue)->gaugeSpent != 0) {
+        g_BattleSlotDisplayValue[arg0].value += ((BattleActorSlots *)g_BattleCommandQueue)->gaugeValue;
+        if (g_BattleSlotDisplayValue[arg0].value > 0x1C) {
+            g_BattleSlotDisplayValue[arg0].value = 0x1C;
         }
     }
     g_BattleSoundEnabled = 0;
-    BattleNoOpCallback(slot, 0x100);
-    if (g_BattleCommandQueue[0x2DE] != 0 || g_BattleExitState != 0) {
+    BattleNoOpCallback(arg0, 0x100);
+    if (((BattleActorSlots *)g_BattleCommandQueue)->eventHandled != 0 || g_BattleExitState != 0) {
         BattleFreeStringTableAE();
         BattleFreeStringTable96();
-        BattleResetActorDrawState(slot);
-        BattleReleaseEffectSlotIfChar4(slot);
+        BattleResetActorDrawState(arg0);
+        BattleReleaseEffectSlotIfChar4(arg0);
     }
-    // g_BattleSlotDisplayValues is the 11 u16 before the countdown timers; retail
-    // forms one base off the timers symbol (read at -0x16) rather than two.
-    g_BattleSlotCountdownTimers[arg0] = g_BattleSlotCountdownTimers[arg0 - 0xB];
+    g_BattleSlotDisplayValues[1][arg0] = g_BattleSlotDisplayValues[0][arg0];
     ((BattleWork *)g_BattleDisplayState)->slotMarks[arg0] = 1;
     D_800C4928 = 0;
 }
-#endif
-
-
-
-
-
-
-
-
-
-
 
 s32 BattleFindMinValueOtherSlot(u8 arg0) {
     s32 best = 0xFF;
