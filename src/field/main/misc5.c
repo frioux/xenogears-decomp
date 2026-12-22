@@ -1871,15 +1871,6 @@ void func_800A8BA4(void) {
 extern ParticleShape D_800AF27C[];
 
 
-// 98.15%, 520 bytes = retail (130 instructions). Retail computes x0 << 4 twice: the difference must
-// overwrite the variable holding the first shift (w = x0 << 4; w = (x1 << 4) - w). Left: x0 lands
-// in a0 where retail has it in a1, and retail shifts x1 before x0.
-// 'w = x0 << 4; w = -w; w += x1 << 4;' gets every register right with two shifts swapped on each
-// axis. Tried ~300 spellings of the eight stores with tools/scripts/variants.py. The 0x58 of unused
-// locals reproduces retail's frame.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc5", FieldInitializeParticlePrimitive);
-#else
 void FieldInitializeParticlePrimitive(ParticlePrimitive* pParticle, int nShape, int nTextureMode) {
     POLY_FT4* pPoly;
     POLY_FT4* pPolyNext;
@@ -1907,18 +1898,27 @@ void FieldInitializeParticlePrimitive(ParticlePrimitive* pParticle, int nShape, 
 
     setRGB0(pPoly, 0x80, 0x80, 0x80);
 
+    // Difference and sum of the two corners, in 1/16 units
+    x1 <<= 4;
     w = x0 << 4;
-    w = (x1 << 4) - w;
+    w = -w;
+    w += x1;
+    y1 <<= 4;
     h = y0 << 4;
-    h = (y1 << 4) - h;
+    h = -h;
+    h += y1;
+    x0 <<= 4;
+    x0 += x1;
+    y0 <<= 4;
+    y0 += y1;
     pParticle->vertices[0].vx = w;
     pParticle->vertices[0].vy = h;
-    pParticle->vertices[1].vx = (x0 << 4) + (x1 << 4);
+    pParticle->vertices[1].vx = x0;
     pParticle->vertices[1].vy = h;
     pParticle->vertices[2].vx = w;
-    pParticle->vertices[2].vy = (y0 << 4) + (y1 << 4);
-    pParticle->vertices[3].vx = (x0 << 4) + (x1 << 4);
-    pParticle->vertices[3].vy = (y0 << 4) + (y1 << 4);
+    pParticle->vertices[2].vy = y0;
+    pParticle->vertices[3].vx = x0;
+    pParticle->vertices[3].vy = y0;
 
     FieldClampPolyFT4UVs(pPoly,
         D_800AF27C[nShape].u0, D_800AF27C[nShape].v0 + 0x40,
@@ -1932,7 +1932,6 @@ void FieldInitializeParticlePrimitive(ParticlePrimitive* pParticle, int nShape, 
 
     *pPolyNext = *pPoly;
 }
-#endif
 
 
 
