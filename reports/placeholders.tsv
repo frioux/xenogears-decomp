@@ -40,8 +40,6 @@ src/lib_gear	unk_fields	25
 src/menu	unk_fields	30	
 src/movie	unk_fields	4	
 src/slus_006.64	unk_fields	154	
-src/world_map	unk_fields	284	
-world_map	func_matched	47	
+src/world_map	unk_fields	43	
 world_map	func_stub	3	
-world_map	data	60	
-world_map	locals	34	
+world_map	data	7	
