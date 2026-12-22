@@ -46,13 +46,10 @@ trampolines, which is why two of the stubs look like nonsense as code:
 - func_8004EA20 copies its own inline data -- D_8004EA88, the two zero words that
   end the unit's range -- into the B0-0x56 struct at +0x6C.
 - func_8004E9FC is the delay loop _patch_card2 installs, 0x31FFFF iterations. It
-  is the one stub here that does not touch $ra, and it looks like C -- `bnez`
-  with the decrement in its delay slot is what gcc writes for `do {} while
-  (--i)` -- but the counter load is gas's hand-written `li $t6,0x31FFFF`
-  (lui 0x3200, addiu -1). gcc splits that constant its own way whatever the
-  spelling (measured for `for`, `do`/`while` and `while`, `int` and `long`):
-  `lui 0x31; ori 0xffff; addiu -1` in $v0, plus `addiu $v0,$v0,1` in the return
-  delay slot -- 8 words against retail's 6.
+  is the one stub here that does not touch $ra, and it looks like C: `i = 0x320000;
+  do {} while (--i);` under gcc 2.8.0 -O1 gives retail's six instructions with the
+  counter in $v0. Retail counts in $t6 with every lower register free, which no
+  local cc1 (gcc 2.6.0 to 2.8.0, -O0 to -O3) does.
 
 On top of that, tools/scripts/convertible.py marks func_8004E9FC (instructions
 after .size) and func_8004EA20 (owns D_8004EA88) BLOCKED. Each of those two owns
