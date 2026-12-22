@@ -16,7 +16,10 @@ or a dead conditional assignment is not found:
   single-stmt-do-while  do { one assignment; } while (0), written outside a macro
   identical-arms        if (c) S; else S;
   volatile-cast         *(volatile T*)x, except a hardware register address
-  double-negate         -(-x)
+  double-negate         -(-x), - -x, and subtraction of a negation such as p - (-(i * 4))
+  volatile-decl-read    a variable declared volatile, read as a statement: x; or (void)x;
+  volatile-decl         a volatile RAM symbol declared in a .c file (not a pointer to volatile);
+                        outside a function the row's function is "-", which the planner skips
 """
 import collections
 import glob
@@ -123,22 +126,65 @@ def is_assignment(body):
 
 
 def double_negation(toks, i):
-    """toks[i:] is `-(-x)` with x one operand: a name with members and subscripts."""
-    if toks[i:i + 3] != ["-", "(", "-"] or (i and (toks[i - 1] in (")", "]") or re.match(r"\w", toks[i - 1]))):
+    """toks[i] is a minus applied to a negation: `- -x`, or `-(-x)` with x one operand (a name
+    with members and subscripts, or a bracketed expression)."""
+    if toks[i + 1:i + 2] == ["-"]:
+        return True
+    if toks[i + 1:i + 3] != ["(", "-"]:
         return False
     end = match(toks, i + 1)
     j = i + 3
     if j < end and toks[j] == "(":
         return match(toks, j) == end - 1
+    return operand_end(toks, j) == end
+
+
+def operand_end(toks, j):
+    """Index just past the name at toks[j] and its members and subscripts."""
     j += 1
-    while j < end:
+    while j < len(toks):
         if toks[j] in (".", "->"):
             j += 2
         elif toks[j] == "[":
             j = match(toks, j) + 1
         else:
-            return False
-    return True
+            break
+    return j
+
+
+def volatile_decls(toks, top):
+    """[(name, is a RAM symbol)] of the variables `toks` declares volatile. `top` says the
+    tokens are file scope; in a function only extern and static declarations are symbols."""
+    out, braces, start, parens = [], [], 0, 0
+    for i, t in enumerate(toks):
+        parens += (t == "(") - (t == ")")
+        if t == "{":
+            braces.append(bool({"struct", "union"} & set(toks[max(i - 2, 0):i])))
+        elif t == "}" and braces:
+            braces.pop()
+        if t in ("{", "}", ";"):
+            start = i + 1
+        if t != "volatile" or parens or any(braces) or "typedef" in toks[start:i]:
+            continue
+        j = i + 1
+        while j < len(toks) and toks[j] not in ("[", "(", "=", ";", ",", "__asm__"):
+            j += 1
+        if "*" in toks[i + 1:j] or toks[j:j + 1] == ["("]:  # pointer to volatile, or a function
+            continue
+        out.append((toks[j - 1], top or bool({"extern", "static"} & set(toks[start:i]))))
+    return out
+
+
+def discarded_reads(toks, names):
+    """How many statements of `toks` do nothing but read one of `names`."""
+    count = 0
+    for i, t in enumerate(toks):
+        if t not in names:
+            continue
+        start = i - 3 if toks[max(i - 3, 0):i] == ["(", "void", ")"] else i
+        if (start == 0 or toks[start - 1] in (";", "{", "}", ")")) and toks[operand_end(toks, i):][:1] == [";"]:
+            count += 1
+    return count
 
 
 def volatile_cast(toks, i):
@@ -181,7 +227,7 @@ def probes(toks):
                     found.append("identical-arms")
         elif t == "(" and volatile_cast(toks, i):
             found.append("volatile-cast")
-        elif t == "-" and double_negation(toks, i):
+        elif t in ("-", "-=") and double_negation(toks, i):
             found.append("double-negate")
     return found
 
@@ -223,7 +269,8 @@ def expand(toks, macros, active=()):
 
 
 def functions(text):
-    """[(name, body tokens)] of the live function definitions in one file's text."""
+    """[(name, body tokens)] of the live function definitions in one file's text, and the
+    tokens outside them."""
     text = clean(text)
     macros = {}
     for name, params, body in DEFINE.findall(text):
@@ -231,9 +278,10 @@ def functions(text):
             params = re.findall(r"\w+", params)
         macros[name] = (params or None, TOKEN.findall(body))
     toks = TOKEN.findall(DIRECTIVE.sub("", text))
-    out, i = [], 0
+    out, top, i = [], [], 0
     while i < len(toks):
         if toks[i] != "{":
+            top.append(toks[i])
             i += 1
             continue
         end = match(toks, i)
@@ -245,8 +293,11 @@ def functions(text):
                     break
                 j -= 1
             out.append((toks[j - 1], expand(toks[i + 1:end], macros)))
+            top.append(";")
+        else:  # an initialiser or a type's members
+            top += toks[i:end + 1]
         i = end + 1
-    return out
+    return out, top
 
 
 def scan():
@@ -255,8 +306,17 @@ def scan():
     base = os.path.join(ROOT, "src")
     for path in glob.glob(os.path.join(base, "**", "*.c"), recursive=True):
         unit = os.path.relpath(path, base)[:-2]
-        for name, body in functions(open(path, errors="replace").read()):
+        bodies, top = functions(open(path, errors="replace").read())
+        file_decls = volatile_decls(top, True)
+        names = {name for name, _ in file_decls}
+        symbols = sum(symbol for _, symbol in file_decls)
+        if symbols:
+            rows.append((unit, "-", collections.Counter({"volatile-decl": symbols})))
+        for name, body in bodies:
+            decls = volatile_decls(body, False)
             found = probes(body)
+            found += ["volatile-decl"] * sum(symbol for _, symbol in decls)
+            found += ["volatile-decl-read"] * discarded_reads(body, names | {n for n, _ in decls})
             if found:
                 rows.append((unit, name, collections.Counter(found)))
     return sorted(rows, key=lambda r: r[:2])
@@ -278,7 +338,7 @@ def main():
                     for unit, name, kinds in rows)
     total = sum((kinds for _, _, kinds in rows), collections.Counter())
     summary = "probes: %d functions, %d sites (%s)" % (
-        len(rows), sum(total.values()), ", ".join("%s %d" % kv for kv in sorted(total.items())) or "none")
+        sum(name != "-" for _, name, _ in rows), sum(total.values()), ", ".join("%s %d" % kv for kv in sorted(total.items())) or "none")
     if "--check" in sys.argv[1:]:
         if not os.path.exists(OUT) or open(OUT).read() != text:
             sys.exit("probes: reports/probes.tsv is stale; run tools/scripts/probes.py")
