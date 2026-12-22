@@ -1465,11 +1465,10 @@ int WorldMapUpdateSlotActor(int index) {
     }
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
-// 98.90%, 164 bytes = retail. Residual: retail loads the return value (li v0,3) right after the two
-// lui/ori pairs, so x/y/pStateIds/pStateFrames go through v1 and z through a0; ours loads 0x80
-// first and the 3 later, in v0. Statement order swept (159 of 5040 orders, best kept here; natural
-// struct order is worse), permuter 4 min NONE. The sibling misc7 func_80080A28 (same store group,
-// return 3) matched by store order alone.
+// PARKED at 98.90%, 164 bytes = retail. Retail loads the return value (li v0,3) before the stores,
+// so x/y/84/88 go through v1 and z through a0; ours loads 0x80 into v0 first and 3 last. All 5040
+// store orders, x/z in locals, a return variable and one do-while block give nothing closer than 11
+// lines. Permuter 4 min: none.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc6", func_8007FC8C);
 #else

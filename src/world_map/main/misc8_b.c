@@ -750,56 +750,6 @@ s32 WorldMapFindSpriteSet(void *pArg, s16 *pOut) {
     return 0;
 }
 
-// Best: 98.53% at retail's exact 924 bytes (231 instructions); 12 assembly
-// differences, down from 13 on the 98.62 body this note used to hold (objdiff's
-// percentage is not monotone in the diff, judge by the diff lines). The body IS
-// compiler output despite splat's "Handwritten function" marker: every call,
-// GTE encoding, the 0x50 frame, the loop body and the epilogue are exact.
-// What the distance-test block needed:
-// - `dx = dx >= 0x800;` and later `dz = dz >= 0x800;` - REASSIGN each distance
-//   to its own comparison result and accumulate with `dx |= dz` - is the only
-//   spelling that gives retail's in-place `slti/slti;xori;xori` pairs (the
-//   compare written into the distance's own register) and its in-place
-//   `or a1,a1,v0`. `far = dx >= 0x800; far |= dz >= 0x800;` splits the compare
-//   through v0 and costs 4 instructions. This is the "redefine a value into a
-//   dead local" lever.
-// - `dx` has to be built in three statements (`dx = pPos->x; dx = dx >> 12;
-//   dx = dx - pEntry->x;`); as one expression gcc loads pPos->x into v0 after
-//   the `addu s1,v1,v0` and the whole dx block moves (permuter find).
-// - The distance test must be an `if/else` (body in the else) AND the `if` block
-//   must end with an empty `do { } while (0);` AFTER the return - together they
-//   are the only spelling that gives retail's block layout: `beq a1,<body>`
-//   with the ret0 block inline (`j <epilogue>; move v0,zero`) instead of gcc
-//   threading `bne -> epilogue`.
-// - `pVerts = pMesh->pVerts;` must be assigned BEFORE `pWork->clip[2]` and
-//   `pTri = pMesh->tris;`: it decides where `count`'s load and its spill to
-//   0x18(sp) land.
-// Residue, three independent allocator ties (permuter run 4 - base 345, 1872
-// iterations, 5 min - on THIS body found nothing; four runs total):
-// (a) 5 instructions: dx is allocated a2 here and a1 in retail. Everything else
-//     in the block follows from that one choice (retail's `slti a1,a1,2048` and
-//     `xori a1,a1,1` are in-place because old dx, the slt temp and the flag all
-//     landed in a1). Twelve declaration orders of the locals were measured: dx
-//     is a2 in every one, so local declaration order is not the lever here.
-// (b) 4 instructions: the dz block's two temporaries are swapped - retail
-//     coalesces pEntry->z's load with the result (`lw v1,8(a0); lw v0,16(s1);
-//     sra v1; subu v0,v0,v1`), this body coalesces the sra'd pPos->z with it
-//     (`lw v0,8(a0); lw v1,16(s1); sra v0; subu v0,v1,v0`). Writing the block as
-//     two statements (`dz = pEntry->z; dz -= pPos->z >> 12;`) scores 98.08.
-// (c) 2 instructions: the scratchpad base load (`li $16,0x1F800000`, the
-//     loop-invariant constant loop.c hoists) is stolen into the dx `bgez` delay
-//     slot where retail has a `nop`, so `i = 0` (`move $18,zero`) fills the
-//     far-test `beqz` slot where retail has the hoisted `lui $s0,0x1F80` and
-//     puts `i = 0` inside the body block. Assigning pWork inside the body block
-//     is worse (95.88 / 928 bytes), and an empty `do { } while (0);` at the top
-//     of the else block changes nothing.
-// (d) two operands differ by relocation only (`addiu v0,s0,%lo(D_1F800010)` and
-//     `%lo(D_1F800020)` in retail vs the folded `addiu v0,s0,16` / `32` here) -
-//     splat named those two addresses, the linked bytes are identical, so
-//     diff_func can never print MATCH; judge this function with check_bin.sh.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8_b", func_80084DB8);
-#else
 s32 func_80084DB8(WorldMapPos *pPos, s32 setIndex) {
     WorldMapEntry *pEntry = &g_WorldMapGroups[setIndex];
     MATRIX *pMat;
@@ -814,82 +764,64 @@ s32 func_80084DB8(WorldMapPos *pPos, s32 setIndex) {
     s32 n;
     long flag;
 
-    dx = pPos->x;
-    dx = dx >> 12;
-    dx = dx - pEntry->x;
+    dx = (pPos->x >> 12) - pEntry->x;
     pWork->delta.vx = dx;
-    if (dx < 0) {
-        dx = -dx;
-    }
-    dx = dx >= 0x800;
     dz = pEntry->z - (pPos->z >> 12);
     pWork->delta.vz = dz;
-    if (dz < 0) {
-        do {
-            dz = -dz;
-        } while (0);
-    }
-    dz = dz >= 0x800;
-    dx |= dz;
-    if (dx) {
+    if ((__builtin_abs(dx) >= 0x800) | (__builtin_abs(dz) >= 0x800)) {
         return 0;
-        do {
-        } while (0);
-    } else {
-        pMat = (MATRIX *)0x1F8000F0;
-        *pMat = pEntry->mat;
-        i = 0;
-        n = 0;
-        pMat->t[2] = 0;
-        pMat->t[0] = 0;
-        *(s32 *)0x1F800008 = 0x800;
-        *(s32 *)0x1F800004 = 0x800;
-        pMat->t[1] = pEntry->y;
-        *(s32 *)0x1F800000 = 0x800;
-        ScaleMatrix(pMat, (VECTOR *)0x1F800000);
-        SetRotMatrix(pMat);
-        SetTransMatrix(pMat);
-        pMesh = pEntry->pMesh;
-        count = pMesh->unk0;
-        pVerts = pMesh->pVerts;
-        pWork->clip[2] = (pWork->delta.vz << 16) | ((u16 *)&pWork->delta)[0];
-        pTri = pMesh->tris;
-        for (; i < count; i++, pTri++) {
-            gte_ldv0(&pVerts[pTri->vert[0]]);
-            gte_mvmva(1, 0, 0, 0, 0);
-            gte_stlvnl(&pWork->vert0);
-            gte_stflg(&flag);
-            gte_ldv0(&pVerts[pTri->vert[1]]);
-            gte_mvmva(1, 0, 0, 0, 0);
-            gte_stlvnl(&pWork->vert1);
-            gte_stflg(&flag);
-            gte_ldv0(&pVerts[pTri->vert[2]]);
-            gte_mvmva(1, 0, 0, 0, 0);
-            gte_stlvnl(&pWork->vert2);
-            gte_stflg(&flag);
-            pWork->clip[0] = (pWork->vert0.vz << 16) | ((u16 *)&pWork->vert0)[0];
-            pWork->clip[1] = (pWork->vert1.vz << 16) | (pWork->vert1.vx & 0xFFFF);
-            if (NormalClip(pWork->clip[0], pWork->clip[1], pWork->clip[2]) > 0) {
-                continue;
-            }
-            pWork->clip[0] = (pWork->vert1.vz << 16) | (pWork->vert1.vx & 0xFFFF);
-            pWork->clip[1] = (pWork->vert2.vz << 16) | (pWork->vert2.vx & 0xFFFF);
-            if (NormalClip(pWork->clip[0], pWork->clip[1], pWork->clip[2]) > 0) {
-                continue;
-            }
-            pWork->clip[0] = (pWork->vert2.vz << 16) | (pWork->vert2.vx & 0xFFFF);
-            pWork->clip[1] = (pWork->vert0.vz << 16) | ((u16 *)&pWork->vert0)[0];
-            if (NormalClip(pWork->clip[0], pWork->clip[1], pWork->clip[2]) > 0) {
-                continue;
-            }
-            D_8009D718[n] = i;
-            D_8009D718[n + 1] = pTri->kind;
-            n = n + 2;
-        }
-        return n;
     }
+    n = 0;
+    pMat = (MATRIX *)0x1F8000F0;
+    *pMat = pEntry->mat;
+    pMat->t[2] = 0;
+    pMat->t[0] = 0;
+    *(s32 *)0x1F800008 = 0x800;
+    *(s32 *)0x1F800004 = 0x800;
+    pMat->t[1] = pEntry->y;
+    *(s32 *)0x1F800000 = 0x800;
+    ScaleMatrix(pMat, (VECTOR *)0x1F800000);
+    SetRotMatrix(pMat);
+    SetTransMatrix(pMat);
+    pMesh = pEntry->pMesh;
+    count = pMesh->unk0;
+    pVerts = pMesh->pVerts;
+    pWork->clip[2] = (pWork->delta.vz << 16) | ((u16 *)&pWork->delta)[0];
+    pTri = pMesh->tris;
+    for (i = 0; i < count; i++, pTri++) {
+        gte_ldv0(&pVerts[pTri->vert[0]]);
+        gte_mvmva(1, 0, 0, 0, 0);
+        gte_stlvnl(&pWork->vert0);
+        gte_stflg(&flag);
+        gte_ldv0(&pVerts[pTri->vert[1]]);
+        gte_mvmva(1, 0, 0, 0, 0);
+        gte_stlvnl(&pWork->vert1);
+        gte_stflg(&flag);
+        gte_ldv0(&pVerts[pTri->vert[2]]);
+        gte_mvmva(1, 0, 0, 0, 0);
+        gte_stlvnl(&pWork->vert2);
+        gte_stflg(&flag);
+        pWork->clip[0] = (pWork->vert0.vz << 16) | ((u16 *)&pWork->vert0)[0];
+        pWork->clip[1] = (pWork->vert1.vz << 16) | (pWork->vert1.vx & 0xFFFF);
+        if (NormalClip(pWork->clip[0], pWork->clip[1], pWork->clip[2]) > 0) {
+            continue;
+        }
+        pWork->clip[0] = (pWork->vert1.vz << 16) | (pWork->vert1.vx & 0xFFFF);
+        pWork->clip[1] = (pWork->vert2.vz << 16) | (pWork->vert2.vx & 0xFFFF);
+        if (NormalClip(pWork->clip[0], pWork->clip[1], pWork->clip[2]) > 0) {
+            continue;
+        }
+        pWork->clip[0] = (pWork->vert2.vz << 16) | (pWork->vert2.vx & 0xFFFF);
+        pWork->clip[1] = (pWork->vert0.vz << 16) | ((u16 *)&pWork->vert0)[0];
+        if (NormalClip(pWork->clip[0], pWork->clip[1], pWork->clip[2]) > 0) {
+            continue;
+        }
+        D_8009D718[n] = i;
+        D_8009D718[n + 1] = pTri->kind;
+        n = n + 2;
+    }
+    return n;
 }
-#endif
 
 
 void WorldMapProjectTriangleNormal(WorldMapPos *pPos, WorldMapPos *pOut, WorldMapPos *pNormal, u16 setIndex,

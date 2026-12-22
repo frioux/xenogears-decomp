@@ -241,86 +241,20 @@ s32 WorldMapProbeCellEdgeZFromPosition(SVec* pPos, SVec* pAim, WorldMapProbe* pP
 #define WORLD_MAP_CELL_MASK 0xFFF80000
 #define WORLD_MAP_CELL_SHIFT 19
 
-// best: 98.62% (1868 bytes = retail's EXACT size, 467 insns). One scheduler position,
-// 5 instructions, no size effect.
-// ROUND 562: 95.13 -> 98.62 from ONE source find: the case ORDER of the switch. gcc lays
-// the case bodies out in SOURCE order, and retail's body order in memory is the jump
-// table's 1, 4, 8, 5, 6, 9, 10 (.L80094B90, .L80094BB0, .L80094BD0, .L80094BF0,
-// .L80094D4C, .L80094E84, .L80094FD8) - i.e. X_POS, Z_POS, Z_NEG, then the four corners.
-// So 'case WORLD_MAP_EDGE_Z_NEG' is written directly after 'case WORLD_MAP_EDGE_Z_POS',
-// NOT after the two Z-positive corners: with it last-but-one the corner region came out
-// 20 instructions apart (95.13, 1868 bytes). The case VALUES in the source therefore read
-// 0, 1, 2, 4, 8, 5, 6, 9, 10; only the order differs, the table is still indexed by mask.
-// Second find, worth 0.04: spell the Z cell compare with '>' and cell[0] first -
-// 'if (cell[0].vz > cell[1].vz) Z_NEG else if (cell[1].vz > cell[0].vz) Z_POS' - which is
-// the only form that loads cell[0].vz (0xA4) before cell[1].vz (0xAC) AND tests
-// 'slt v1,a0' first, as retail does; the '<' form is 98.58 and differs in only those four.
-// WHAT IS LEFT, one sched2 decision: retail's cell[0].vx block
-// 'lw a1,0(s0) / nop / sra a1,0x13 / lui at / sh a1,0xA0(at)' + 'lw v0,8(s0)' sits BEFORE
-// the cell[1] stores; this body sinks those five after 'sh v1,0xAC(at)'. Measured NO
-// CHANGE (all 98.62 / 1868 bytes): the embedded assignment 'xFrom = (cell[0].vx = ...)'
-// against two statements, the cell fill reordered so cell[0].vx comes first in source, an
-// empty 'do{}while(0)' barrier after it (1872 bytes, worse), and a 4-minute permuter run on
-// this exact body (PERMUTER_NONE, base 305 best 305, 1002 iterations). It is sched2's rank
-// for that store's short dependency chain, not source order, so retail's order is not
-// askable for.
-// The other ~118 differing lines are label/reloc spellings and are LINK-IDENTICAL:
-// 'jtbl_80070C50' vs '.rodata', 'j .L80095124' vs 'j func_80094A5C+0x6c8' for the shared
-// tail, and retail's 'addiu s0,s1,%lo(D_1F800010)' for '&pProbe->target' against this
-// body's 'addiu s0,s1,16' (a base+offset WITH a symbol reloc is not spellable in C; see
-// func_80095CD4's note for the same residual).
-// KEPT FROM EARLIER ROUNDS, all still true and all load-bearing for the byte count: an
-// explicit 'case 0' (otherwise cc1 biases the table by -1, emits 40 bytes instead of 44
-// and moves jtbl_80070C80 from 0x1190, shifting the whole overlay); every corner arm ends
-// its two-call sequence with the explicit early return 'if (state != 0) return state;'
-// (the if-form pays a 'move v0,a2' at all eight sites); each arm's clip statements run
-// near.x, near.z, far.x, far.z, clip[1]; the cell fill order is xTo, zTo, cell[0].vx,
-// cell[1].vx, cell[1].vz, cell[0].vz with cell[0].vz reading pPos->z inline. The
-// WorldMapProbe clip/cell fields and the WORLD_MAP_EDGE / WORLD_MAP_CELL defines above
-// belong to this body. Presets re-screened many rounds: gcc-2.7.2-cdk 78.07, gcc-2.6.0
-// will not compile, -G0 82.51 - XenoWorldMapDiv is right.
-// best 99.81% (1868 bytes = retail's exact size, 467 insns). Residual: ONE caller-saved swap - retail keeps xTo (target.x >> 19) in a0 and xFrom (pPos->x >> 19) in a1, this body mirrors them; every instruction, its order, the store stream and the frame are retail's. ROUND 570 found the cell fill ORDER - cell[0].vx, cell[0].vz, cell[1].vx, cell[1].vz, i.e. each cell's vx/vz paired - which took 98.62 to 99.81; cell[1].vx before cell[0].vz is 98.62. Measured dead on this body at 1868 bytes: declaration order of xFrom/xTo; the read-back of cell[0].vx placed right after its store vs after all four stores (byte-identical); zTo/xTo assignment order swapped; computing xFrom from pPos->x directly (99.48 / 1876); no xFrom local, the shift inlined into both compares (98.15 / 1876); and a 4-minute permuter run (PERMUTER_NONE, base 80 best 80, 1368 iterations). A no-schedule RTL dump shows xTo's shift emitted before xFrom's with xTo in a0 there, so the pair is find_free_reg lookahead, not source order. The rest of the diff is label/reloc spelling and LINK-IDENTICAL: jtbl_80070C50 vs .rodata, j .L80095124 vs j func_80094A5C+0x6c8, retail's addiu s0,s1,%lo(D_1F800010) vs addiu s0,s1,16.
-// ROUND 611 re-measured this body; the a0/a1 pair is LOCAL-ALLOC's block-0 order, not
-// global-alloc. '-dg' on this body reads '21 regs to allocate: 83 81 77 78 82 108 72
-// 79 85 ...' with '78 in 4' (preferences: 4) and '79 in 5' (preferences: 5): both
-// allocnos got exactly the register local-alloc suggested, i.e. local-alloc handed
-// xFrom a0 first here and retail handed xTo a0 first. The only handle found that flips
-// it is xFrom's LIVE RANGE, and it overshoots: defining xFrom before its store
-// ('xFrom = pPos->x >> 19; pProbe->cell[0].vx = xFrom;' in place of the read-back) puts
-// xTo in retail's a0 but rotates the other two, edges to a1 and xFrom down to t0 -
-// 99.48% / 1868 bytes / 181 differing lines, dispositions 79 in 4 pref 4, 81 in 5,
-// 78 in 8. Measured dead on this body too: named xTarget/zTarget locals for the two
-// scratchpad sums (re-orders the mult/mflo stream, mflo moved before the second mult),
-// the embedded 'xTo = (pProbe->target.x = sum) >> 19' form and the embedded
-// 'xFrom = (pProbe->cell[0].vx = ...)' form (both byte-identical to this body), and a
-// fresh 3-minute permuter run (PERMUTER_NONE base=80 best=80, 987 iterations - the
-// second run after round 570's 1368).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc14", func_80094A5C);
-#else
+// The cells are compared through the scratchpad members they were just stored to.
 s32 func_80094A5C(SVec* pPos, SVec* pDir, s32 scale, s16 kind) {
     WorldMapProbe* pProbe = (WorldMapProbe*)0x1F800000;
-    s32 xFrom;
-    s32 xTo;
-    s32 zTo;
     s32 state = 0;
     s32 edges = 0;
     s32 nClip;
 
     pProbe->target.x = pPos->x + ((pDir->x * scale) >> 12);
     pProbe->target.z = pPos->z + ((pDir->z * scale) >> 12);
-    xTo = pProbe->target.x >> WORLD_MAP_CELL_SHIFT;
-    zTo = pProbe->target.z >> WORLD_MAP_CELL_SHIFT;
-    pProbe->cell[0].vx = pPos->x >> WORLD_MAP_CELL_SHIFT;
-    pProbe->cell[0].vz = pPos->z >> WORLD_MAP_CELL_SHIFT;
-    pProbe->cell[1].vx = xTo;
-    pProbe->cell[1].vz = zTo;
-    xFrom = pProbe->cell[0].vx;
-    if (xTo < xFrom) {
-        edges = WORLD_MAP_EDGE_X_NEG;
-    } else if (xFrom < xTo) {
-        edges = WORLD_MAP_EDGE_X_POS;
-    }
+pProbe->cell[0].vx = pPos->x >> WORLD_MAP_CELL_SHIFT;
+pProbe->cell[0].vz = pPos->z >> WORLD_MAP_CELL_SHIFT;
+pProbe->cell[1].vx = pProbe->target.x >> WORLD_MAP_CELL_SHIFT;
+pProbe->cell[1].vz = pProbe->target.z >> WORLD_MAP_CELL_SHIFT;
+if (pProbe->cell[1].vx < pProbe->cell[0].vx) { edges = WORLD_MAP_EDGE_X_NEG; } else if (pProbe->cell[0].vx < pProbe->cell[1].vx) { edges = WORLD_MAP_EDGE_X_POS; }
     if (pProbe->cell[0].vz > pProbe->cell[1].vz) {
         edges |= WORLD_MAP_EDGE_Z_NEG;
     } else if (pProbe->cell[1].vz > pProbe->cell[0].vz) {
@@ -460,7 +394,6 @@ s32 func_80094A5C(SVec* pPos, SVec* pDir, s32 scale, s16 kind) {
     pProbe->v = pProbe->target;
     return 1;
 }
-#endif
 
 
 
@@ -1246,92 +1179,48 @@ s32 func_80095414(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 kind) {
 
 extern void WorldMapProjectTriangleNormal(SVec* pPos, SVec* pOut, SVec* pNormal, u16 setIndex,
                                           u16 triIndex);
-extern SVec g_WorldMapStepProbePos; // candidate world position in the 0x1F800000 scratchpad
-// best: 99.93% (676 bytes = retail's exact size, 169 instructions = retail's count),
-// re-measured this round from the unparked body with the K&R extern in place.
-// TWO residuals, both measured, neither reachable from source:
-// 1. RELOC ONLY, links identical: the probe-X store is spelled through the symbol
-//    (g_WorldMapStepProbePos.x = ...) where retail shows the literal lui at,0x1F80
-//    plus sw v0,0x60(at); the linker resolves the symbol to the same address. The
-//    all-literal spelling is not usable: with all three 0x1F800060 uses literal, cse
-//    holds that address in a callee-saved register ($s0) across the calls and the
-//    body drops to 97.50% at the same 676 bytes - the mixed spelling is load-bearing
-//    for the frame's register set.
-// 2. THE ONE BYTE DIFFERENCE: inside the search loop retail forms the address as
-//    lui $t0,%hi(sym) then addiu $a0,$t0,%lo(sym) - the high half in a scratch
-//    pseudo - while every spelling here gives maspsx's TIED la expansion
-//    (lui $a0 / addiu $a0,a0). That split is a COMPILER-VERSION signature: cc1_probe.sh
-//    on this unit prints one la $4,sym for gcc-2.7.2-psx and gcc-2.6.0-psx in every
-//    context (bare extern, symbol plus field offset, unbounded array extern,
-//    (SVec*)(u8Ptr + 0x60), store-then-take) and the split for gcc-2.7.2-cdk-psx.
-//    cdk cannot take this body: 89.1% at 644 bytes (32 short), 67.8% at 676 with
-//    -fno-schedule-insns/-insns2; and the unit cannot switch to cdk (its ten matched
-//    functions drop to 75-97), so this is a MIXED unit - one function whose TU was
-//    built with the splitting cc1 - and neither a preset switch nor a unit split
-//    buys it. Parked; levers.md o-untied-hi-lo-split-is records it as settled.
-// How the 8-byte argument narrowing was removed, the find worth keeping: the
-// caller's kind stays s32 and the CALLEE keeps its s16 signature, but the call is
-// made through a K&R declaration, which makes the 5th argument a raw word copy
-// (lw t0,0x60(sp) then sw t0,0x10(sp)) exactly as retail does. The prototyped
-// declaration forces sll/sra on kind (684 bytes, 98.72%), and widening the callee to
-// s32 does the same while breaking the callee's own lh load. Retail's two TUs simply
-// disagreed about the prototype. The K&R declaration sits INSIDE this block, just
-// above the body: park.py's unpark extracts only the definition, so re-add the extern
-// line by hand after un-parking or the 8 bytes come back.
-// MEASURED AND DEAD, so a later lane does not repeat them: a literal probe-X store
-// (97.50%); gcc-2.7.2 at -G0 (identical 99.93), -O1 71.22, -O3/-Os rejected by cc1;
-// a pointer local before the loop, a per-iteration assignment, an inline cast, an
-// unbounded-array extern, and the probe_example.c store-then-take shape; three
-// permuter runs from this body (1337+1273+1424 iterations, base=20 best=20 each).
-// The unit preset is right: 99.93 against cdk's 89.1.
-// Round 563 re-checks, all from the unparked body: 99.93% / 676 bytes / 169 insns, the
-// same single differing instruction (lui dest plus its addiu source); gcc-2.7.2-cdk -O2
-// 89.1 and -O3 58.61, so the cdk number above is not stale. THE ASSEMBLER IS RULED OUT
-// as the cause of the untied pair: tools/maspsx/aspsx/test_la.py records that every ASPSX
-// from 1.07 to 2.86 expands 'la $4,sym' TIED (lui $a0 / addiu $a0,$a0) and only 2.81+
-// turns it into a gp addiu, so the split had to come from cc1 and not from which
-// assembler ran. No fourth permuter run: levers.md o-untied-hi-lo-split-is says no source
-// shape exists for this residual, so a run can only repeat base=20 best=20.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc14", func_80095CD4);
-#else
+
+// Unprototyped, so kind is passed on as the raw word.
 extern s32 WorldMapResolveStepAgainstTerrain();
+// The third probe call reaches `probe` through the scratch pointer: no saved
+// register is left for it, so the base is rebuilt at the use.
 s32 func_80095CD4(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 kind) {
     s32 height;
+    WorldMapStepScratch* pStep = WORLD_MAP_STEP_SCRATCH;
     s32 count;
     s32 i;
     s32 found;
     s32 ret;
     u16 spriteIndex;
 
-    g_WorldMapStepProbePos.x = pBase->x + ((pDelta->x * scale) >> 12);
-    ((SVec*)0x1F800060)->y = pBase->y + ((pDelta->y * scale) >> 12);
-    ((SVec*)0x1F800060)->z = pBase->z + ((pDelta->z * scale) >> 12);
-    WorldMapWrapPosition((SVec*)0x1F800060);
+    pStep->probe.x = pBase->x + ((pDelta->x * scale) >> 12);
+    pStep->probe.y = pBase->y + ((pDelta->y * scale) >> 12);
+    pStep->probe.z = pBase->z + ((pDelta->z * scale) >> 12);
+    WorldMapWrapPosition(&pStep->probe);
 
     pOut->x = pBase->x + ((pDelta->x * scale) >> 12);
     pOut->y = pBase->y + ((pDelta->y * scale) >> 12);
     pOut->z = pBase->z + ((pDelta->z * scale) >> 12);
     WorldMapWrapPosition(pOut);
 
-    height = WorldMapGetTilePlaneHeight(((SVec*)0x1F800060)->x, ((SVec*)0x1F800060)->z) - 0x20000;
+    height = WorldMapGetTilePlaneHeight(pStep->probe.x, pStep->probe.z) - 0x20000;
     if (height > 0x20000) {
         height = 0x20000;
     }
-    if ((height < ((SVec*)0x1F800060)->y) | (height < -0x280000)) {
-        ((SVec*)0x1F800060)->y = height;
+    if ((height < pStep->probe.y) | (height < -0x280000)) {
+        pStep->probe.y = height;
         pOut->y = height;
     }
-    if ((height > -0x280000) & (((SVec*)0x1F800060)->y < -0x280000)) {
-        ((SVec*)0x1F800060)->y = -0x280000;
+    if ((height > -0x280000) & (pStep->probe.y < -0x280000)) {
+        pStep->probe.y = -0x280000;
         pOut->y = -0x280000;
     }
 
-    count = WorldMapFindSpriteSet((SVec*)0x1F800060, (s16*)&spriteIndex);
+    count = WorldMapFindSpriteSet(&pStep->probe, (s16*)&spriteIndex);
     if (count != 0) {
         found = 0;
         for (i = 0; i < count; i += 2) {
-            if (WorldMapCheckTriangleEdgeSide((SVec*)&g_WorldMapStepProbePos, 0x70, spriteIndex, D_8009D718[i]) == 0) {
+            if (WorldMapCheckTriangleEdgeSide(&pStep->probe, 0x70, spriteIndex, D_8009D718[i]) == 0) {
                 D_8009D718[i] = -1;
                 found += 2;
             }
@@ -1348,7 +1237,6 @@ s32 func_80095CD4(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 kind) {
 done:
     return ret;
 }
-#endif
 
 extern void* D_8009D7C4;
 extern void* D_8009C660;

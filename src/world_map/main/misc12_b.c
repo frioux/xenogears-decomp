@@ -486,14 +486,10 @@ extern void WorldMapStartSlot(s32, s32);
 
 // Camera follow for the map view: the command picks a yaw ramp state (10, 11, 15-17) and the
 // switches ramp the view yaw toward unk50, then walk the slot toward the scroll target.
-// PARKED: Camera follow for the map view: the command picks a yaw ramp state (10, 11, 15-17) and
-// the
-// switches ramp the view yaw toward unk50, then walk the slot toward the scroll target.
-// PARKED at 99.47% (objdiff), 1668 bytes = retail's size. TWO words differ: in the state 2 and
-// state 0x10 yaw ramps retail shifts the masked unk58 with sra, this emits srl. Ruled out: /4096,
-// casts on the shift or on unk58, a u32 nYaw, a mask held in a local. Lead: a block boundary
-// between the masked store and the shift (a do{}while(0) around the unk58 statement) gives sra
-// but moves registers (30 words), so retail may have a multi-statement ramp macro.
+// PARKED at 99.28%, 1668 bytes = retail's size. Residual: in the state 2 and 0x10 yaw ramps retail
+// shifts the just-stored masked unk58 with sra, this emits srl (relocation names aside). Ruled out:
+// /4096, casts, u32 nYaw, a mask local, split `+=`/`&=`, the value kept in nDelta/nAbs/nYaw.
+// Probe lead only: a do-while(0) around the unk58 statement gives sra but moves registers.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12_b", func_800914D0);
 #else

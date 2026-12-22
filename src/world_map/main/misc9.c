@@ -1200,9 +1200,6 @@ s32 WorldMapUpdatePlayerSlot(s32 index) {
 }
 s32 WorldMapInitializePlayerSlot(s32 index) {
     WorldMapPlayer* pSlot;
-    u16* pCount;
-    s32 posZ;
-    s32 posX;
 
     WorldMapSetLevelSpriteSetParents();
     pSlot = &g_WorldMapSlots[index];
@@ -1211,34 +1208,24 @@ s32 WorldMapInitializePlayerSlot(s32 index) {
     pSlot->unk50 = 0;
     pSlot->unk58 = 0;
     pSlot->unk5C = 0xC;
-    pCount = &g_GameState.playerPlaced;
-    if (*pCount == 0) {
-        do {
-            (*pCount)++;
-        } while (0);
-        // posZ carries the y constant first: sharing one variable stops gcc
-        // hoisting the 0x4800000 lui above the y store.
-        posZ = 0xFFD80000;
-        pSlot->y = posZ;
+    if (g_GameState.playerPlaced == 0) {
+        g_GameState.playerPlaced++;
         pSlot->x = 0;
-        posZ = 0x4800000;
+        pSlot->y = 0xFFD80000;
+        pSlot->z = 0x4800000;
     } else {
         s32 mapX = *(s16*)&g_GameState.mapPosX;
         u32 fracX = g_GameState.mapPosXFraction;
 
         pSlot->y = 0xFFD80000;
         pSlot->x = mapX * 0x1000 + fracX;
-        posZ = *(s16*)&g_GameState.mapPosZ * 0x1000 + g_GameState.mapPosZFraction;
+        pSlot->z = *(s16*)&g_GameState.mapPosZ * 0x1000 + g_GameState.mapPosZFraction;
     }
-    pSlot->z = posZ;
-    do {
-    } while (0); // keeps the x load below the z store
-    posX = pSlot->x;
     pSlot->dirZ = 0xB50;
     pSlot->dirX = 0xB50;
     pSlot->dirY = 0;
     pSlot->moveSpeed = 1;
-    g_GameState.mapPosXFraction = posX;
+    g_GameState.mapPosXFraction = pSlot->x;
     g_GameState.mapPosX = pSlot->x >> 12;
     g_GameState.mapPosZFraction = pSlot->z;
     g_GameState.mapPosZ = pSlot->z >> 12;

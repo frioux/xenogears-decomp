@@ -22,9 +22,7 @@ typedef struct {
     /* 0x0 */ u8 kind[16];
 } WorldMapTileKindRow; // Size: 0x10
 
-// One 0x28-byte world map primitive packet at g_WorldMapAreaNamePanelPrim. The first word is the
-// display-list tag (its top byte is the packet length, set by the assembler's
-// setlen); the rest is written field by field through the g_WorldMapAreaNamePanelPrim+ offsets.
+// A display-list tag word followed by the rest of a 0x28-byte packet.
 typedef struct {
     /* 0x00 */ u32 tag;
     /* 0x04 */ u8 unk4[0x24];
@@ -171,31 +169,8 @@ extern WorldMapRenderContext* g_WorldMapRenderContext;
 extern u8* g_WorldMapStringTable;
 extern s32 g_WorldMapPrimPacketIndex;
 extern s16 g_WorldMapMode4AreaId;
-extern WorldMapPrim g_WorldMapAreaNamePanelPrim[];
+extern POLY_FT4 g_WorldMapAreaNamePanelPrim[];
 extern u8 D_8009BDCC;
-extern u16 D_8009D2C0;
-extern u16 D_8009D2C2;
-extern u16 D_8009D2C8;
-extern u16 D_8009D2CA;
-extern u16 D_8009D2D0;
-extern u16 D_8009D2D2;
-extern u16 D_8009D2D8;
-extern u16 D_8009D2DA;
-extern u8 D_8009D2BB;
-extern u8 D_8009D2BC;
-extern u8 D_8009D2BD;
-extern u8 D_8009D2BE;
-extern u8 D_8009D2BF;
-extern u8 D_8009D2C4;
-extern u8 D_8009D2C5;
-extern u8 D_8009D2CC;
-extern u8 D_8009D2CD;
-extern u8 D_8009D2D4;
-extern u8 D_8009D2D5;
-extern u8 D_8009D2DC;
-extern u8 D_8009D2DD;
-extern u16 D_8009D2C6;
-extern u16 D_8009D2CE;
 extern u16 GetTPage(int tp, int abr, int x, int y);
 extern u16 GetClut(int x, int y);
 extern void SetSemiTrans(void* p, int abe);
@@ -245,132 +220,8 @@ void WorldMapFreeAreaNameString(void) {
     SystemStringFree(g_WorldMapAreaNameString);
 }
 
-// best 97.97% (480 bytes = retail 480, 120 insns both), and only reachable with the alias below.
-// The body reads and writes the panel flags through an ARRAY-typed alias (block-scope
-// 'extern u16 g_WorldMapMode4AreaNamePanelFlags[];' plus [0] accesses): register
-// g_WorldMapMode4AreaNamePanelFlags = 0x8009D4A8 in config/symbol_addrs.world_map.txt
-// before un-parking, and note the relocation name then differs from retail's, so objdiff
-// can never read 100.00 here (2 of the 20 differing rows ARE that name). An array type is
-// per DECLARATION, so flipping this unit's own 'extern u16 g_WorldMapAreaNamePanelFlags;'
-// (line 145) instead takes the already-matched WorldMapInitAreaNameString from 100.00 to
-// 86.14 - that one's retail really does re-form the address twice (lui v0 + lhu
-// v0,%lo(v0), then lui at + sh), which is why 92DF8 needs its own name for the address.
-// Residual with the alias body is two SCHEDULER slots, not a spelling: retail's li
-// t0,0x98 sits five insns above its first store and our li v1,0x98 two, retail's li
-// v0,0xB4 sits above the 0x128 pair and ours below it, and retail's three constants take
-// v0/v1/t0 while ours reuses v0. The store order is retail's in both.
-// Statement orders measured this round (the 0x98 store hoisted above the 0x70 pair's
-// second store is what makes cc1 reorder the stores at all, as retail's stream needs):
-// C2,C0,CA,C8,D8,D0 = 97.97 (the body below); C0,C2,CA,C8,D8,D0 = 97.93;
-// C2,CA,C0,C8,D8,D0 = 96.26; C2,C0,D0,CA,C8,D8 = 97.58; 0xB4 pair moved up beside C0 =
-// 97.64; the whole 0x98 pair before the 0x70 pair (exactly retail's li ORDER) = 95.76,
-// because cc1 then emits the stores in source order without reordering.
-// With the scalar declaration (the body as parked before round 433) the same statements
-// measure 91.17, same 480 bytes. A plain 'u16* pFlags = &g_WorldMapAreaNamePanelFlags;'
-// local is folded straight back to the scalar form (91.17), so the base-register shape is
-// only reachable through the declaration (levers.md k-unbounded-array-extern-global).
-// Presets: 2.6.0 91.17 (and five matched functions drop to 99.4-99.9), 2.7.2-cdk 91.17
-// (most matched functions 84-100), -fschedule-insns on the unit .i leaves the li order
-// unchanged. The tail is a 0x28-byte struct copy (g_WorldMapAreaNamePanelPrim[1] = g_WorldMapAreaNamePanelPrim[0];) and the
-// 21 scalar stores really are through the absolute D_8009D2Bx symbols (retail uses lui at
-// + store per site, never a base register), so a typed WorldMapPrim field spelling of them
-// would change the code - leave them as symbols.
-// best 98.05% (480 bytes = retail 480, 120 insns both). The alias below is an
-// ARRAY-typed declaration carrying retail s own symbol name:
-//   extern u16 g_WorldMapMode4AreaNamePanelFlags[] __asm__("g_WorldMapAreaNamePanelFlags");
-// That single line replaces the old plan (a second symbol_addrs name for 0x8009D4A8, which
-// left 2 relocation-name rows that objdiff could never match): the array type per
-// DECLARATION still gives the base-register shape retail has (lui v0 + lhu v0,%lo(v0))
-// while the relocation says g_WorldMapAreaNamePanelFlags, so at 98.05 the 16 differing
-// rows are ALL li placement and none are a name. Do not flip this unit s own scalar
-// declaration (line 145) instead: that takes matched WorldMapInitAreaNameString from
-// 100.00 to 86.14, because that function s retail really re-forms the address twice.
-// Residual: retail hoists each constant exactly ONE STORE PAIR early (li t0,0x98 five
-// insns above its stores, li v1,0x128 above the 0x70 pair, li v0,0xB4 above the 0x128
-// pair, li v1,0x80 above the 0x98 pair, li t0,0xFF above the 0xB4 pair) and so needs
-// v0/v1/t0 where we reuse v0/v1/v2. Our store order already IS retail s. That is a
-// scheduling shape, not a spelling: every statement order that puts the li s in retail s
-// order also emits the stores in source order (whole 0x98 pair before the 0x70 pair =
-// 95.76), so the li order and the store order cannot both be expressed from source.
-// Measured statement orders, all 480 bytes / 120 insns: C2,C0,CA,C8,D8,D0 (below) 98.05
-// with the alias; C0,C2,CA,C8,D8,D0 97.93; C2,CA,C0,C8,D8,D0 96.26; C2,C0,D0,CA,C8,D8
-// 97.58; 0xB4 pair moved up beside C0 97.64; scalar declaration 91.17 for the same
-// statements. Presets: 2.6.0 91.17 (five matched functions in the unit drop to
-// 99.4-99.9), 2.7.2-cdk 91.17, -fschedule-insns on the unit .i leaves the li order
-// unchanged. The 21 scalar stores really are through the absolute D_8009D2Bx symbols
-// (lui at + store per site, never a base register), so a typed WorldMapPrim field
-// spelling of them would change the code - leave them as symbols. The tail is a
-// 0x28-byte struct copy (g_WorldMapAreaNamePanelPrim[1] = g_WorldMapAreaNamePanelPrim[0];).
-// Round 601 re-measured: 98.05 (480 bytes = retail 480, 120 insns both), 16 differing
-// rows, ALL of them li placement - the store order, the constant registers' roles and
-// the tail copy are retail's. What the sequence says: retail's source store order IS the
-// store order (no store reordering), but each li is issued before the PREVIOUS group's
-// stores (0x98 in t0 ten insns before its first store), i.e. retail's cc1 hoisted the
-// loads and this one emits each li immediately before its own store. Nothing reachable
-// from statement order: the li order and the store order are the same permutation, so any
-// source that hoists a li also moves its store. Scheduling is the only pass that
-// separates them, and both -fschedule-insns and -fschedule-insns2 (measured this round
-// with the unit's own cc1 on the unit .i, raw cc1 stream, no maspsx) leave the li/store
-// order byte-for-byte unchanged, so no flag on this compiler separates them either.
-// The 21 absolute stores are ONE POLY_FT4 at g_WorldMapAreaNamePanelPrim (r,g,b at 0xBC-0xBE, code by
-// SetSemiTrans, x0/y0 0xC0/0xC2, u0/v0 0xC4/0xC5, clut 0xC6, x1/y1 0xC8/0xCA, u1/v1
-// 0xCC/0xCD, tpage 0xCE, x2/y2 0xD0/0xD2, u2/v2 0xD4/0xD5, x3/y3 0xD8/0xDA, u3/v3
-// 0xDC/0xDD) with the quad (0x98,0x70) (0x128,0x70) (0x98,0xB4) (0x128,0xB4) and uv
-// (0x80,0) (0xFF,0) (0x80,0x3F) (0xFF,0x3F), then copied over packet [1] for double
-// buffering. Field names are not in the object; a name round can use that layout.
-// Round 610 re-measured: 98.05% (480 bytes = retail's 480, 120 insns both), 16 differing
-// rows, ALL of them li placement - retail hoists the 0x98 li five insns above its first
-// store (li t0,0x98 sits before the 0x2C store) and we hoist it four (li v1,0x98 right
-// after the li v0,0x70), which then rotates the three constants through t0/v0/v1. The
-// emitted STORE order is retail's in both, so nothing below the li's is in question.
-// Measured this round, all rejected:
-//  - permuter run 1 (4 min / 1772 iters): base=240 best=225 by moving 'D_8009D2C2 = 0x70;'
-//    above the 0x2C store -> 97.96% / 480 / 120, 12 differing rows, but sched2 then emits
-//    the 0x128 store PAIR BEFORE the 0x70 pair (retail has 0x70, 0x128), i.e. it trades a
-//    li row for retail's store order and is worse. Run 2 from that body: PERMUTER_NONE
-//    (2178 iterations, base=225 best=225). So the permuter's local optimum is off-retail.
-//  - a 'u16 x0 = 0x98;' local used at BOTH 0x98 stores (defined after the 0x2C store, the
-//    position retail's li occupies): byte-identical to the body above, 98.05 / 480 / 120.
-//    gcc folds a constant local back into each store, so a named local cannot move a li.
-//  - writing the 0x98 pair (C0, D0) AFTER the 0x128 pair, i.e. retail's EMITTED store
-//    order as the source order: 93.34% / 484 bytes / 121 insns, and the 0x98 value goes
-//    callee-saved (sw s1,36(sp), frame 0x30) because its two uses are then far apart. So
-//    retail's source order is the one below, not the emitted order.
-// Conclusion: the residual is ONE sched2 hoist position (the 0x98 li landing before vs
-// after the previous store's lui/sb pair) with an identical instruction stream otherwise;
-// no source order, constant local, or permuter edit reaches it. Park.
-// Round 643 re-measured: 98.05% again (480 bytes = retail 480, 120 insns both), 16 differing rows, all li placement / constant-register roles - retail spreads 0x98/0x70/0x128 over t0/v0/v1 because its li for the NEXT group is hoisted above the current group's stores, ours reuses v0 for all three. New spelling measured this round: a chained assignment giving one pseudo per twice-used constant (D_8009D2CA = D_8009D2C2 = 0x70; etc.) is byte-identical, 98.05 / 480 / 120 - cse already merges the two literals, so the pseudo structure is not the handle. No other lead: statement order (7 orders), constant locals, the array-typed alias, 2.6.0/cdk and the li order all measured in the note below. Park.
-// Round 660 (redo lane) re-measured the park as-is (98.05 / 480 bytes / 120 insns, 16 differing
-// rows) and tried the two orders that move ONE coordinate's first store up by one group, which is
-// the shape retail's li placement implies:
-//  - 0x98's first store (0x2C0) above the 0x70 pair: 98.02 / 480 / 120, still 16 rows. It DOES put
-//    retail's 152 li in retail's POSITION (right after the li 44, before the 0x2BF store) and keeps
-//    retail's store order, but the constant lands in v1 where retail has t0 and 112/296 keep our
-//    v0/v0 roles, so that pair is swapped.
-//  - that plus 0x128's first store (0x2C8) above the 0x70's second store (0x2CA): 97.96 / 480 / 120
-//    with only 12 differing rows - li t0,152 is retail's instruction AND register in retail's slot -
-//    but the emitted store order then flips to the 296 pair before the 112 pair. Matching a li
-//    position costs the store order, which is the round-643 conclusion seen from the other side.
-// Both are 480 bytes / 120 insns, so neither is a size question. Park at 98.05, the body below.
-// Round 681 re-measured the park (98.05 / 480 / 120, 16 rows) and measured the one statement order the
-// note above never lists: the 21 stores in ADDRESS order (C0, C2, C4, C5, C8, CA, CC, CD, D0, D2, D4,
-// D5, D8, DA, DC, DD, then BC-BE, then the two calls) = 92.28 / 480 / 120, 46 rows. So the store order
-// retail emits really is the source order: cc1 does not reorder these stores, it only hoists each li
-// above the previous group's pair, which is the round-601/643 conclusion from one more direction. Park.
-// Round 700 re-measured live: 98.05% / 480 bytes / 120 insns, 16 differing rows; the only residual is retail's li t0,0x98 sitting ONE instruction above the 0x2BF store (ours sits one below, in v1), which rotates 0x98/0x128 through v1/v0. Store order, tail struct copy and every other row are retail's. See the note above for the 7 statement orders, chained assignments, constant locals and presets already measured; do not redo them.
-// Round 742 re-measured live at 98.05% / 480 / 120 / 16 rows and closed the two axes the notes above never
-// measured: (a) the one-iteration `do { } while (0);` BARRIER (levers.md round 583/564) between the 0x2C store
-// and the 0x70 pair is 93.00% / 480 / 120 / 22 rows - it cannot help, because the residual wants a li EARLIER
-// (before the 0x2BF store) and a block boundary only lets an li sink; (b) both 0x98 stores written before the
-// 0x2BF store (a permutation no note lists) is 91.42% / 480 / 120 / 26 rows. cc1's own stream for the shipped
-// body (build/src/world_map/main/misc13.c.s) confirms the mechanism: it emits `li 44 / sb 2BF / li 112 / li 152
-// / sh 2C2 / sh 2CA / li 296 ...` where retail has `li 44 / li 152 / sb 2BF / li 112 / li 296 / sh 2C2 / sh 2CA`,
-// i.e. retail hoisted EVERY li above the previous group's stores, which is why its 112 and 296 overlap and take
-// v0/v1 while ours reuse v0 throughout. Park at 98.05.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_80092DF8);
-#else
 s32 func_80092DF8(void) {
+    // The array-typed alias keeps one address register across the read-modify-write.
     extern u16 g_WorldMapMode4AreaNamePanelFlags[] __asm__("g_WorldMapAreaNamePanelFlags");
     u16 flags;
 
@@ -380,34 +231,16 @@ s32 func_80092DF8(void) {
     D_8009BDCC = 8;
     g_WorldMapMode4AreaNamePanelFlags[0] = flags | 2;
     SystemStringResetIfIdle(g_WorldMapMode4AreaNameString);
-    D_8009D2BB = 9;
-    D_8009D2BF = 0x2C;
-    D_8009D2C2 = 0x70;
-    D_8009D2C0 = 0x98;
-    D_8009D2CA = 0x70;
-    D_8009D2C8 = 0x128;
-    D_8009D2D8 = 0x128;
-    D_8009D2D0 = 0x98;
-    D_8009D2D2 = 0xB4;
-    D_8009D2DA = 0xB4;
-    D_8009D2C4 = 0x80;
-    D_8009D2C5 = 0;
-    D_8009D2CC = 0xFF;
-    D_8009D2CD = 0;
-    D_8009D2D4 = 0x80;
-    D_8009D2D5 = 0x3F;
-    D_8009D2DC = 0xFF;
-    D_8009D2DD = 0x3F;
-    D_8009D2BC = 0x80;
-    D_8009D2BD = 0x80;
-    D_8009D2BE = 0x80;
-    D_8009D2CE = GetTPage(0, 0, 0x380, 0x100);
-    D_8009D2C6 = GetClut(0x130, 0x1E4);
+setPolyFT4(g_WorldMapAreaNamePanelPrim);
+setXYWH(g_WorldMapAreaNamePanelPrim, 0x98, 0x70, 0x90, 0x44);
+setUVWH(g_WorldMapAreaNamePanelPrim, 0x80, 0, 0x7F, 0x3F);
+setRGB0(g_WorldMapAreaNamePanelPrim, 0x80, 0x80, 0x80);
+g_WorldMapAreaNamePanelPrim->tpage = GetTPage(0, 0, 0x380, 0x100);
+g_WorldMapAreaNamePanelPrim->clut = GetClut(0x130, 0x1E4);
     SetSemiTrans(g_WorldMapAreaNamePanelPrim, 1);
     g_WorldMapAreaNamePanelPrim[1] = g_WorldMapAreaNamePanelPrim[0];
     return 1;
 }
-#endif
 
 // Twin of WorldMapUpdateAreaNameString above, over the Mode 4 area-name string and
 // slot id, plus the addPrim that links the name panel into the ordering table.
@@ -765,224 +598,11 @@ s32 WorldMapGetTilePlaneHeight(s32 x, s32 z) {
     WorldMapInterpolatePlaneHeight(&a, &b, &c);
     return a.y << 3;
 }
-// Round 721: re-measured the body below at 96.73% / 1076 bytes / 269 insns (34 differing lines) and read
-// cc1's OWN stream (build/src/world_map/main/misc13.c.s) at the tail branch. It corrects the round-686
-// residual 1 reading: our else block head IS the constant (`lhu $2,170($17) / li $3,0x80 / sw $3,32($17)`
-// under `$L108:`), but the beqz delay slot is taken by the FALL-THROUGH steal of the then arm's volatile
-// `lhu $2,162($17)` (`beq $2,$0,$L108` + that lhu), so reorg never considers the target block. Retail's
-// slot holds the TARGET's `addiu v1,zero,0x80` and its then arm keeps a bare `lhu` - i.e. the residual is
-// reorg's CHOICE OF SLOT SOURCE (fall-through steal vs target thread), not the arm's block head and not
-// the arm's statement order (both measured byte-identical in rounds 665/686). For retail's shape the
-// fall-through steal has to FAIL while the else block's first scheduled insn is the li; nothing in the
-// body below suppresses that steal (a do-while around the then arm leaves the same next-insn stream).
-/* ROUND 686 (this lane): ENTERED AT 94.51% (1076 / 269) and the quotient-locals change below
-   took it to 96.73% / 1076 bytes / 269 insns against retail's 1072 / 268, 108 -> 34 differing
-   lines. Everything in this note stack older than this paragraph describes bodies that scored
-   71-94%; the numbers in them are history, the tried-shape lists are still valid.
-   WHAT CLOSED IT (kept in the body below): the two sub-cell quotients get their OWN locals
-   (`subX = (u16)(x / 8); subZ = (u16)(z / 8);`) instead of being written back into xa/za.
-   That does two things at once, both of which retail shows: the quotients land in a0/a1
-   (retail's `sra v0,a0,3 / andi a0,v0,0xffff`, `andi a1,v1,0xffff`, dead across the arms only),
-   and xa/za now DIE at the last quad arm instead of being resurrected mid-function, which is
-   what flips the whole callee-saved hand-out into retail's order - compare the `-dg` reading
-   in levers.md (a-global-allocno-priority-is: priority is floor_log2(refs)*refs/live, so a
-   name reused at the tail stretches the live range of the value that owns it).
-   NAMED RESIDUALS, all that is left (34 lines):
-   1. ONE instruction (269 vs 268, the reason it cannot link): retail hoists the else arm's
-      `li v1,0x80` into the `beqz` delay slot, this body leaves a nop and materialises the
-      constant inside the arm. Measured: the two statements of the else arm in EITHER order
-      (`height = ...; x = 0x80;` and `x = 0x80; height = ...;`) are BYTE-IDENTICAL, so the
-      arm's source order is not the knob - reorg does not steal the constant from a block
-      whose head is the lhu. The same one-instruction shortfall was reported by round 656.
-   2. The tail join's block order: retail `sw z / sll 16 / sra 16 / sw y / ori a0 / ori a1 /
-      jal + move a2`, this body `sll / sra / ori a0 / ori a1 / move a2 / sw z / jal + sw y` -
-      reorg sinks our two stores into the call's delay region and puts the third argument
-      copy before it instead. Not a statement-order question (measured).
-   3. `sll s3,s1,0x9` (x0) sits two instructions later in this body than in retail. The def
-      order of the two pairs was re-measured here: grouping (xa,za then x0,z0) and
-      interleaving (xa,x0 then za,z0) are BYTE-IDENTICAL, i.e. sched2 decides it, confirming
-      the round-674 note.
-   NOT residuals, relocation-only (levers.md SECOND-EXCEPTION class, identical linked bytes):
-   `g_WorldMapTileDiagonalAxes+0x10/+0x18/+0x8` against retail's D_8009B254 / D_8009B25C /
-   D_8009B24C, and `addiu s0,s1,32` against retail's `%lo(D_1F800020)`.
-   Try next: a `-da -dl -dg` read of this body is the only lever left for residual 3, and
-   residual 1 needs a body whose else-block head IS the constant load.
-*/
-/* Round 597 re-measured this body un-parked: 71.71%, 1080 bytes / 270 insns against
-   retail's 1072 / 268 - the round-427 numbers still stand, no shape below improved them.
-   best: 71.71% (RE-MEASURED round 427 from this exact text: 1080 bytes vs retail 1072
-   = 268 insns; ours 270). Structure is right: same 8 rcos calls in the same order,
-   same multiply/shift chain, same four scratch stores at 0xA2/0xAA/0xB2/0xBA, same
-   four sum arms, same GTE pair, same interpolate call. The earlier 71.82 note could
-   not be reproduced because its parked text did not compile (it used s32 bases
-   D_8009B254/D_8009B25C/D_8009B24C); the body below compiles and spells those as
-   g_WorldMapTileDiagonalAxes[1].x, [1].z and [0].z. Residual facts, all measured:
-   - Retail keeps BOTH parameters in callee-saved registers (s7 = x, s8 = z); this
-     body spills z to 16(sp) and reloads it twice, and its frame is 64 against
-     retail's 56. The quad block needs 9 live values (x, z, pTile, xa, x0, za, z0,
-     angle, phase) and retail fits exactly that in s7,fp,s6,s1,s3,s0,s2,s5,s4.
-   - Retail does NOT keep the four corner heights in registers: it stores each to
-     scratch and re-reads them with lh in the arms, keeping only the last corner's
-     height (h11) in a2. This body keeps h00/h01/h10/h11 in registers and emits no lh
-     at all - that is the 4-ish instruction difference plus most of the pressure.
-   - Retail builds the scratch base ONCE (lui s1,0x1F80 in the delay slot of the
-     first bgez) and then stores sw v0,0(s1), calling OuterProduct0 with move a1,s1 /
-     ori a0,s1,0x10 / addiu s0,s1,D_1F800020; this body re-forms every scratch address
-     with a fresh lui/at (about 10 instructions).
-     Round 551 read the whole .s: that is only true for the 0x0 word of each arm and
-     the OuterProduct0 arguments. Every OTHER scratch site in retail is the same
-     lui at,0x1F80 + sw/sh/lh at-displacement pair this body emits, including the four
-     height stores (0xA2/0xAA/0xB2/0xBA) and the height read-backs in the arms, so a
-     s32* pScratch pointer local is NOT what retail had - do not spend a body on it.
-     Retail's 9 live values really are x in s7, z in fp, pTile s6, xa/x1 s1, x0 s3,
-     za/z1 s0, z0 s2, angle s5, phase s4, with 16 bytes of frame left over; the four
-     heights are never locals.
-   Tried and worse: heights read back from scratch in the arms 63.88 (gcc then keeps
-   the 0xA2 address in a saved register instead of retail's fresh lui), a single
-   shared height variable 66.24, s16 heights 67.35, the quads as a 2x2 loop 46.68
-   (gcc 2.7.2 does not unroll it), x1/z1 inlined into the angle sums 71.71
-   (identical). A permuter run from this body found nothing usable (its best
-   candidates changed the stored values). 268 insns of this size is not a hand-edit
-   job: park.
-   ROUND 638 (redo lane) rebuilt this body and re-measured: 91.65% (1092 bytes / 273
-   insns against retail's 1072 / 268; 164 differing rows, was 71.71). What closed it,
-   all kept in the body below:
-   - the tile entry is a WorldMapTileZoneCell*, so the four corner terms are
-     pCell[0/1/9/10].height and retail's plain `lb`; the old u8* pTile with an (s8)
-     cast gave lbu+sll24+sra21. `height * 8` (not `<< 3`) is the spelling that also
-     gives retail's `sll v0,v0,3` - cc1 probe: `int h = p[0]; h << 3` does too,
-     `p[0] << 3` never does.
-   - pScratch/pEdge is the two-variable idiom of the matched neighbour
-     WorldMapBuildTilePlaneNormal, with the arm constants left as literal casts
-     (retail: `sw v0,0(s1)` for the zero-offset word, a fresh lui for the other five).
-   - the corners are written to the scratchpad SVECTORs at 0x1F8000A0 and read back in
-     the arms through the WORLD_MAP_TILE_POS macro, which is what makes gcc emit
-     retail's per-site `lui a0,0x1f80 / lh a0,162(a0)`; a pointer local puts the base
-     in a saved register instead (63.88).
-   - xa = (xa + 1) << 9 and za = (za + 1) << 9 reuse the nibble variables, retail's
-     `addiu s1,s1,1 / sll s1,s1,0x9`.
-   Residual is ONE allocator hand-out (5 extra insns): retail homes
-   xa,x0,za,z0,angle,phase in s1,s3,s0,s2,s5,s4, this body in s5,s1,s4,s0,s3,s2, and
-   both (xa+1)<<9 pairs come out through a temp where retail is in place; every other
-   row is the same instruction with the mirrored register. Measured on this body: the
-   quotients written back into the parameters (`x = (u16)(x / 8);`, the neighbour's
-   spelling) 91.23 / 200 rows, the quotients then going to s6/s7 instead of retail's
-   a0/a1. The older dead shapes above still hold.
-   Not a hand job at 268 insns: levers.md regalloc tie / qty_compare. */
-/* ROUND 656 (redo lane) re-measured this body and improved it: best 93.41%
-   (1080 bytes / 270 insns against retail's 1072 / 268). What closed it, all
-   kept in the body below:
-   - the interpolate call's arguments and the pos/base field offsets need NO
-     pPos/pBase locals: writing them as ((WorldMapPos*)&pEdge[1])->x etc. at each
-     site makes gcc emit retail's ori a0,s1,0x10 / ori a1,s1,0x20 with the stores
-     at 16/24/32/36/40(s1). The two locals cost 2 insns (addiu s1,s2,16 +
-     move a0,s1).
-   - the tail corner read is lhu 162(s1) + sll 16 + sra 16, i.e. a VOLATILE
-     unsigned-16 read: cc1 probe, plain u16 and (s16) of a u16 lvalue and a
-     s16:16 bitfield ALL fold to lh; only (s16)*(volatile u16*) emits
-     lhu+sll+sra. The arms' reads stay plain lh through the SVECTOR macro, so the
-     original had both spellings of the same 16-bit word.
-   - that read is base-relative (162(s1), not a fresh lui), so the corner heights
-     have to be reached from the SAME scratch structure as the edge vectors: a
-     member at 0xA0 of one WorldMapTileGridScratch whose pointer is the unit's
-     only scratch base is what gives retail's single s1. A second pointer local
-     to 0x1F800000 makes gcc keep a second base in s2 and costs 2 insns.
-   Residual, 270 vs 268: retail hoists li v1,128 into the beqz delay slot of the
-   flags test where this body leaves a nop (the volatile load cannot fill it), and
-   retail stores pBase->z / pBase->y before the call's ori pair, this body after
-   it. Everything else is the round-638 allocator hand-out: xa,x0,za,z0,angle,
-   phase in s5,s1,s4,s0,s3,s2 against retail's s1,s3,s0,s2,s5,s4, plus both
-   (xa+1)<<9 pairs coming out through a temp. */
-// ROUND 665 re-measured two bodies to close the aliasing row: with a SINGLE scratch variable
-// (pScratch->edges everywhere, no pEdge local) the arms' j delay slots carry retail's exact
-// 'ori a0,s1,0x10' and the base stays in s1 for the whole function - 94.04% / 1084 bytes /
-// 271 insns against retail's 1072 / 268, the best score measured on this function. It is
-// +12 bytes because the single variable costs the 8-byte vars area (.frame vars=8, frame 64
-// against retail's 56): the quotients land in s4/s5 instead of retail's a0/a1, one live
-// value too many. The two-variable body below measures 93.41% / 1080 bytes / 270 insns -
-// frame 56, retail's prologue and saved set exactly - and its only structural defect is the
-// 'move s1,s0' aliasing pEdge=pScratch->edges once per arm jump, which is the 2 insns that
-// version is over. So: single variable fixes the tail and spills one value; two variables
-// give retail's frame and add two moves. Neither reaches 1072/268.
-// Also measured: else-arm statement order (x=0x80 before the cornerHeight read) is
-// byte-identical to the read-first order - gcc does not tie the 0x20 store's position to it.
-// Do NOT retry the aliasing row with a third spelling; the two ends are measured.
-// ROUND 665 (redo lane): 94.37% / 1076 bytes / 269 insns against retail's 1072 / 268 - the
-// best body measured on this function, and the first with retail's frame (.frame 56, vars=0,
-// 10 saved, retail's prologue). What closed it, all kept in the body below:
-// - the pEdge alias is GONE. Retail has ONE scratch base (lui s1,0x1F800000 in the beqz delay
-//   slot of the /8 block) live to the end, with s1 recycled from xa; the two-variable
-//   pScratch/pEdge idiom made gcc keep the base in s0 through the arms and emit 'move s1,s0'
-//   in each arm's j delay slot where retail has 'ori a0,s1,0x10'. Writing every tail use as
-//   pScratch->edges[N] removes those two moves and the alias, and (measured, do not skip this)
-//   the same edit also drops the 8-byte vars area the pEdge declaration cost: the two-variable
-//   body was .frame 64 / vars=8, 270 insns / 1080 bytes / 93.41%.
-// - the tail return had to follow the same edit: '((WorldMapPos*)&pScratch->edges[1])->y << 12'
-//   (with the pEdge declaration dropped, leaving it in the return would have read an
-//   uninitialised local - round-274 trap).
-// Residual, 269 vs 268 - ONE instruction, the nop in the beqz delay slot of the tail corner
-// test. Retail hoists the else arm's 'li v1,0x80' into that slot (reorg's eager fill of the
-// branch target); our compile leaves the nop there and materialises the constant inside the
-// arm. Tried and byte-identical: the else arm's statements in the other order (x=0x80 before
-// the cornerHeight read), so the slot is not a statement-order question (levers.md
-// c-a-call-argument-constant-beats: the fill takes the target block's first SCHEDULED insn and
-// sched2 ranks the lhu chain above the store-only constant). The rest of the 116 differing rows
-// are the allocator hand-out: retail homes xa,x0,za,z0,angle,phase in s1,s3,s0,s2,s5,s4 and the
-// quotients in a0/a1, this body in s5,s1,s4,s0,s3,s2 with the quotients in s4/s5 (no vars, so
-// nothing spilled), plus both (xa+1)<<9 pairs coming out through a temp, and the tail's three
-// stores landing after 'move a2,s1' instead of before the ori pair. The four g_WorldMapTileDiagonalAxes
-// reads and 'addiu s0,s1,32' against retail's %lo(D_1F800020) are the same addresses (+8/+0x10/+0x18
-// of 0x8009B244) so those rows are equivalent.
-// Earlier attempts on this function, all re-measured and still worse: heights read back from
-// scratch in the arms 63.88, one shared height variable 66.24, s16 heights 67.35, 2x2 loop 46.68,
-// x1/z1 inlined into the angle sums 71.71, quotients written back into the parameters 91.23,
-// pEdge as a VECTOR* alias 93.41 (see above).
-// ROUND 674 (best: objdiff 94.51% / 1076 bytes / 269 insns against retail's 1072 / 268; 108 differing lines, down from 116 at 94.37).
-// Two levers from levers.md's in-place family closed the instruction-SHAPE residuals (both kept in the body below):
-// we-a-two-statement-in-place-mask-raises-a-pseudos-refs-across-the-floor_log2-step: 'xa = ((u32)x >> 19) & 7;'
-// in one expression makes cc1 shift into a scratch ('srl v1 / andi s5'); writing 'xa = (u32)x >> 19; xa &= 7;' emits
-// retail's in-place 'srl sN,sN,0x13 / andi sN,sN,0x7' (94.37 -> 94.37 alone, but it is what the allocator rows below are
-// relative to).
-// we-an-in-place-division-pulls-a-whole-callee-saved-pair-into-retails-order (same axis, shift instead of div):
-// 'xa = (xa + 1) << 9;' emits 'addiu v0,s5,1 / sll s5,v0,0x9' through a temp, retail has both in place; writing
-// 'xa = xa + 1; xa <<= 9;' gives 'addiu sN,sN,1 / sll sN,sN,0x9' and 94.37 -> 94.51 (116 -> 108 differing lines).
-// NAMED RESIDUAL, 269 vs 268 and all but a few rows: the callee-saved hand-out of the six grid locals. Retail homes
-// za,xa,z0,x0,phase,angle in s0,s1,s2,s3,s4,s5; this body homes z0,x0,phase,za,xa,angle in s0,s1,s2,s3,s4,s5 - i.e.
-// retail is the same priority list rotated so that za/xa come FIRST and phase drops to fifth. The relative order inside
-// each pair (za above xa, z0 above x0) and angle's s5 already agree, so only the group order differs. Measured dead on
-// this body: the def order of the pairs (xa/za defined before x0/z0 or interleaved) is BYTE-IDENTICAL, matching the
-// levers' register-choice entries that say statement and declaration order do not move a hand-out whose allocnos are
-// created in the same instruction stream. Next lane: read the -dg hand-out list (';; N regs to allocate: ...' plus
-// 'Register dispositions') before spelling again; per a-pair-flip-needs-two-more-refs-on-the-losing-side the quotient is
-// floor_log2(refs)*refs/live, and za/xa now have retail's own in-place ref counts, so the flip has to come from live
-// length, not from more references.
-// The one INSTRUCTION shortfall is still the tail's 'beqz' delay-slot nop: retail hoists the else arm's 'li v1,0x80'
-// into it, this body materialises it inside the arm; the else arm's two statements in either order is byte-identical
-// (sched2 ranks the lhu chain first), so that slot is not a statement-order question.
-// Everything else in the body is unchanged from ROUND 665 (see the note above the stub, which lists the nine earlier
-// spellings and their percentages).
-// ROUND 741: 97.35% / 1072 bytes / 268 insns = retail's size and insn count exactly (was 94.51 / 1076 / 269). The permuter found the last instruction: a named constant local 'new_var = 0x80' assigned before the tail flags test and used BOTH as the mask and as the else arm's stored x - that keeps 0x80 live across the branch in a register, so reorg fills the beqz delay slot with retail's 'li v1,128' instead of a nop, and the 4 bytes come back. Semantically identical to the literal (0x80 & flags, store 0x80). Rename new_var to a real constant name when the field round lands.
-// Residual, 29 differing lines, all but two families equivalent-or-scheduling: (1) the three g_WorldMapTileDiagonalAxes reads print 'lw v0,16/24/8(v0)' where retail names the absolute D_8009B254/B25C/B24C (same addresses, +0x10/+0x18/+0x8 of 0x8009B244 - typed-form/second-exception rows); (2) 'addiu s0,s1,32' against retail's 'addiu s0,s1,%lo(D_1F800020)' (same address); (3) retail emits 'sll s3,s1,0x9' (x0) before the z pair, this body after it - sched2, and the source order already matches retail's; (4) THE ONLY REAL ONE, the tail's three stores: retail keeps 'sw zero,40(s1)' and 'sw v0,36(s1)' before the ori a0/a1 pair and leaves 'move a2,s1' in the jal delay slot, this body sinks both stores past the arg setup and reorg then steals the slot for 'sw v0,36'. Measured this round and byte-identical in score: the two tail stores in either order (z,y and y,z both 97.35 / 268). No hand shape left that moves the store/arg-setup boundary.
-// Preset screened: gcc-2.7.2-cdk-psx is far worse (63.10 on this function; every already-matched function in the unit stays 100.00 under it), so the unit is not a cdk unit. Permuter this round: base=585 best=275 (823 iterations, 241 s) - the constant local above; run it again from this body before trying anything else.
-// best 98.30% (1072 bytes = retail 1072, 268 insns both; 25 differing rows, of which 21 are relocation-equivalent). NEW this round: wrapping the two tail edges[2] stores in do { ... } while (0) splits the tail block and keeps them BEFORE the call's ori pair (97.35 -> 98.30, 29 -> 25 rows); a second barrier between the two stores changes nothing (do-while around a lone store is folded). Remaining real residual, all scheduler position with an identical instruction multiset: (a) the tail's 'sw zero,40(s1)' (edges[2].z = 0) sits after the height sll/sra here and before them in retail, (b) sched2 sinks both prologue folds: retail 'srl/andi/sll/srl/andi/sll', ours 'srl/andi/srl/andi/sll/sll'. Both are rank_for_schedule (INSN_PRIORITY) decisions, the class levers.md c-a-call-argument-constant-beats/round-431 calls 'statement order is not the lever'; every statement order measured in the notes above stands. NOTE the do-while is a probe (emits nothing), not shippable C.
-// ROUND 766 re-measured: 98.30% / 1072 bytes / 268 insns = retail's exact size and instruction count, 25 differing rows (21 relocation-equivalent).
-// Two shapes measured this round on the fold-order residual, both dead:
-// (1) an empty do { } while (0); between 'x0 = xa << 9;' and the z pair DOES produce retail's fold order
-//     ('sll s3,s1,0x9' immediately after 'andi s1,s1,0x7') - the round-604 barrier-pin lever works here - but the
-//     region split spills the z PARAMETER: prologue becomes 'sw a1,16(sp)' with an 'lw a3,16(sp)' reload at each
-//     later use, 94.28% / 1092 bytes / 273 insns. Moving 'za = (u32)z >> 19; za &= 7;' to the near side of the
-//     barrier (only 'z0 = za << 9;' beyond it) is the same 94.28 with the same spill, so the cost is the barrier
-//     itself, not which quotient is split.
-// (2) computing 'angle' above the z pair (lazy z0) is BYTE-IDENTICAL to the body below: 98.30 / 1072 / 268, same
-//     two residuals - sched2 restores the source order, as every earlier prologue-order measurement found.
-// So the fold order IS reachable but no body pays for it without the parameter spill; the barrier axis is spent.
-// The two do-while blocks around the tail edges[2] stores are load-bearing for the 98.30 (plain stores = 97.35).
-// ROUND 767: re-measured 98.30% / 1072 bytes / 268 insns = retail's exact size and instruction count, 25 differing rows (21 relocation-equivalent; only the two sched2 placements below are real).
-// Ruled out this round: (a) the two masks from one expression (xa = ((u32)x >> 19) & 7, za likewise, slls on their own lines) is BYTE-IDENTICAL to the two-statement in-place form - 98.30 / 1072 / 268, same two rows - so the delayed x0 sll is a scheduler decision on an identical RTL, not a source-order one;
-// (b) a barrier around the y store only (plain z store, do-while on y) also lands 98.30 and the z store still sinks after the height sll/sra, so the block boundary is not what places it.
-// Permuter re-run from this body: base=155 best=155, 1221 iterations, 181 s, PERMUTER_NONE (the round-741 constant local is already in).
-// Preset screens: gcc-2.6.0-psx 92.39 (and it would drop the preset's --dont-expand-li), gcc-2.7.2-cdk-psx 63.10 - not a preset question.
-// NAMED RESIDUAL: sched2 placement only - retail 'sll s3,s1,0x9' (x0) sits immediately after its andi, ours after both z-pair folds; retail 'sw zero,40(s1)' (edges[2].z = 0) sits before the height sll/sra, ours after. Identical instruction multiset, identical registers, nothing spilled (frame 56, vars=0), so this is rank_for_schedule alone.
+// PARKED at 98.15%, 1072 bytes and 268 insns = retail. Residual (relocation names aside): retail
+// stores edges[2].z = 0 before the sll/sra that sign-extends the corner height, this body after it
+// (two words, plus the call setup's order around them). Ruled out: statement orders, an s16/u16/s32
+// height, x in a variable, setVector, the stores in both arms. A single do-while(0) block does not
+// move it; two of them do (probe, not used).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_80093A5C);
 #else
@@ -1003,11 +623,9 @@ s32 func_80093A5C(s32 x, s32 z) {
 
     pCell = (WorldMapTileZoneCell*)WorldMapGetTileEntry(x, z);
     pScratch = (WorldMapTileGridScratch*)0x1F800000;
-    xa = (u32)x >> 19;
-    xa &= 7;
+    xa = ((u32)x >> 19) % 8;
     x0 = xa << 9;
-    za = (u32)z >> 19;
-    za &= 7;
+    za = ((u32)z >> 19) % 8;
     z0 = za << 9;
 
     angle = g_WorldMapGridAngle + x0;
@@ -1079,12 +697,8 @@ s32 func_80093A5C(s32 x, s32 z) {
         height = (s16)pScratch->cornerHeight[5];
         ((WorldMapPos*)&pScratch->edges[2])->x = new_var;
     }
-    do {
-        ((WorldMapPos*)&pScratch->edges[2])->z = 0;
-    } while (0);
-    do {
-        ((WorldMapPos*)&pScratch->edges[2])->y = height;
-    } while (0);
+    ((WorldMapPos*)&pScratch->edges[2])->z = 0;
+    ((WorldMapPos*)&pScratch->edges[2])->y = height;
     WorldMapInterpolatePlaneHeight((WorldMapPos*)&pScratch->edges[1], (WorldMapPos*)&pScratch->edges[2], (WorldMapPos*)pScratch->edges);
     return ((WorldMapPos*)&pScratch->edges[1])->y << 12;
 }
