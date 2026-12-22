@@ -9,7 +9,8 @@ extern void (*g_DrawSyncCallbackFn)();
 extern int (*g_GpuPrintf)(char*, ...);
 
 extern DRAWENV g_GpuDrawEnv;
-extern DISPENV g_GpuDispEnv;
+// the env PutDispEnv last sent; volatile is why retail reads it back with lhu
+extern volatile DISPENV g_GpuDispEnv;
 
 // GPU driver vtable, selected by the video mode
 // (0x80056888, one entry per function; entries 3/6/7/8 hold addresses)
@@ -588,10 +589,6 @@ DRAWENV* GetDrawEnv(DRAWENV* env) {
     return env;
 }
 
-// The saved env's halfword compares are the only spelling that reproduces retail's
-// "lhu + sll 16 + sra 16": a plain short field load folds to "lh" (36 bytes short),
-// and a non-volatile unsigned read folds the same way. The first compare is the one
-// retail materialises the address for, which the volatile read gives for free.
 DISPENV* PutDispEnv(DISPENV *env) {
     u_long hw = 0x08000000;
     s32 x0;
@@ -609,10 +606,10 @@ DISPENV* PutDispEnv(DISPENV *env) {
         nCmd = ((env->disp.y & 0x3FF) << 10) | (env->disp.x & 0x3FF) | 0x05000000;
     g_GpuSysFuncs->unk10(nCmd);
 
-    if ((s16)(*(volatile u_short*)&g_GpuDispEnv.screen.x) != env->screen.x ||
-        (s16)(*(volatile u_short*)&g_GpuDispEnv.screen.y) != env->screen.y ||
-        (s16)(*(volatile u_short*)&g_GpuDispEnv.screen.w) != env->screen.w ||
-        (s16)(*(volatile u_short*)&g_GpuDispEnv.screen.h) != env->screen.h) {
+    if (g_GpuDispEnv.screen.x != env->screen.x ||
+        g_GpuDispEnv.screen.y != env->screen.y ||
+        g_GpuDispEnv.screen.w != env->screen.w ||
+        g_GpuDispEnv.screen.h != env->screen.h) {
         env->pad0 = GetVideoMode();
         x0 = env->screen.x * 10 + 0x260;
         y0 = env->screen.y + (env->pad0 ? 0x13 : 0x10);
@@ -627,8 +624,8 @@ DISPENV* PutDispEnv(DISPENV *env) {
     }
 
     if (*(u_long*)&g_GpuDispEnv.isinter != *(u_long*)&env->isinter ||
-        (s16)(*(volatile u_short*)&g_GpuDispEnv.disp.x) != env->disp.x || (s16)(*(volatile u_short*)&g_GpuDispEnv.disp.y) != env->disp.y ||
-        (s16)(*(volatile u_short*)&g_GpuDispEnv.disp.w) != env->disp.w || (s16)(*(volatile u_short*)&g_GpuDispEnv.disp.h) != env->disp.h) {
+        g_GpuDispEnv.disp.x != env->disp.x || g_GpuDispEnv.disp.y != env->disp.y ||
+        g_GpuDispEnv.disp.w != env->disp.w || g_GpuDispEnv.disp.h != env->disp.h) {
         env->pad0 = GetVideoMode();
         if (env->pad0 == 1)
             hw |= 0x08;
