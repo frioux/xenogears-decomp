@@ -2,6 +2,7 @@
 #include "system/menu.h"
 #include "system/animation.h"
 #include "psyq/inline_c.h"
+#include "psyq/abs.h"
 
 typedef void (*SpriteScriptCallback)(SpriteData* pSpriteData);
 
@@ -630,214 +631,21 @@ void SpriteDrawTile(WorkListEntry* pTask) {
     }
 }
 
-/*
-Un-park screen: cdk 89.57%, gcc-2.6.0 88.37%, gcc-2.7.2 88.24% - the park
-stays, and cdk is still the closest of the three.
-Best 89.57% (464 bytes against 460). cdk is the right compiler here: the same C
-scores 87.24% under gcc-2.7.2-psx, so this one is source-level. Two gaps: gcc
-sinks the `lhu` of pPrim->x0 - and the `lhu` of xOffset, which the original
-issues before the g_GfxCurWorkBuffer load - so the original fills a load-frames
-slot that gcc leaves as a nop, and xOffset/prim end up in s3/s1 instead of
-s1/s3. Ruled out (all produced byte-identical output, so neither statement
-order nor copies are the lever): assigning prim before xOffset, a pNext local
-with a nested if, a second TILE pointer for the tail, aliasing the tail through
-a u16 pointer, and folding nHalf into the field updates. gcc coalesces every
-copy; the s1/s3 swap and the missing move-a1-tail copy must come from elsewhere
-in the source (prim is the higher-priority pseudo here, lower there). Both x0 reads (signed for the width, unsigned for the centre) have to
-stay in the source.
-Also tried and byte-identical: a u32 pNewBufferHead local with the neighbour's
-`pNewBufferHead < g_GfxCurWorkBufferEnd` idiom, and reading x0 (u16) before
-nWidth. The reorder is gcc moving the xOffset lhu two insns down, after the two
-gp loads; that reorder is what puts pPrim in s1 instead of s3.
-*/
-// Best 89.78% (464 bytes against retail's 460, 116 insns against 115, 69 differing lines).
-// Round 499: a one-iteration do while around the tail (the x0/y0 stores through AddPrim) splits the
-// trailing block and moves the y0 load to retail's place: 89.57 -> 89.78. That is the parked body; the
-// same body without it is 89.57. A u16 y0 local read before the x0 store instead is byte-identical at 89.57.
-// Read as arithmetic before spending another lane: pPrim is SI with ~8 refs and xOffset HI with 2, so the
-// allocno quotient ranks pPrim ~24x above xOffset and no spelling flips the mirror.
-// The older note below still holds for everything else.
-// Best 89.57% (464 bytes against retail's 460, 116 insns against 115). Two residuals, both allocation order:
-// - the callee-saved pair is swapped: retail s1 = xOffset, s3 = pPrim; ours s1 = pPrim, s3 = xOffset, so gcc loads the gp globals before the lhu of xOffset (retail loads xOffset first) and makes its copy of pPrim to a1 late (retail's 'addu a1,s3,zero' sits right after the negu).
-// - the x0 reads: retail emits lh v0,8(s3) then lhu a0,8(s3) then subu, so the load-delay slot is filled; ours emits lh, nop, subu, lhu - the extra nop is the whole 1-instruction/4-byte gap.
-// Tried this round, all byte-identical at 89.57: x0 read before vs after nWidth; xOffset declared first in the list; 'pPrim->y0 - nHalf' without the u16* cast; x0 = pPrim->x0 (implicit s16->u16) instead of *(u16*)&pPrim->x0. Typed the read as SpriteDataView->xOffset (new field at 0x36, unk38[0x4] after it) with no byte change, so the body is realistic now.
-// Round 486 re-measured the parked body unchanged: 89.57% / 464 bytes / 116 insns, same 71 diff lines,
-// so the note is current. Also measured: 's32 xOffset' instead of u16 - byte-identical (the load is still
-// lhu and xOffset still takes s3), so the callee-saved swap is not reachable from the type either.
-// Round 530 re-measured the parked body: 89.78% / 464 bytes / 116 insns, 69 differing lines - the note is current. No new spelling tried: the residual is the documented pPrim/xOffset callee-saved mirror (SI pseudo with ~8 refs outranks the HI 2-ref xOffset, so retail's s1=xOffset/s3=pPrim is against the allocno quotient) plus the second residual that rides on it (ours emits lh, nop, subu, lhu where retail emits lh, lhu, subu, because the lhu of pPrim->x0 is the only load without an in-block consumer). Per levers.md the allocno quotient ranks the two ~15x apart and both live ranges are pinned by retail's own stream, so no body emitting these instructions ranks them retail's way. Preset screen (cdk 89.57, 2.6.0 88.37, 2.7.2 88.24) already done; kept cdk.
-// Round 650: PARK BODY IS NOW 91.00% / 460 bytes / 115 insns = retail's exact size (was 89.78 / 464 / 116,
-// 69 differing lines; now 62). The whole gain is ONE spelling, found by a 3-minute permuter run and verified
-// alone: the second packet's size constant goes through the DEAD x0 local (`x0 = 1; pPrimTPage + x0`) instead
-// of the literal 1. That fills the second x0 load's delay slot (retail's adjacent `lh v0,8(sN)` / `lhu a3,8(sN)`
-// instead of `lh`/nop/`subu`/`lhu`), so the body gains the instruction it was one short of. Removing just that
-// edit and keeping the rest (pTile, pNext, pSxy2 locals) measures byte-identical to the old park, so the other
-// three locals are noise to be dropped; the parked body keeps them only because it is the measured-best text.
-// Also measured this round, all byte-identical at 89.78 / 464 / 116: a tail-only copy `pTile = pPrim;` carrying
-// every tail store INCLUDING the AddPrim argument (gcc coalesces the two pseudos, `move a1,s1` stays late and
-// retail's early `addu a1,s3,zero` is still unreachable).
-// What is left is the documented allocator inversion and its satellites: retail s1=xOffset / s3=pPrim, ours
-// s1=pPrim / s3=xOffset (xOffset is a 1-ref HI allocno, ~15x below pPrim's quotient - see the round-557 note),
-// which in turn mirrors nWidth ($s1 vs $a2), nHalf ($v0 vs $a0), the srav result ($a2 vs $t0) and the second
-// packet's `li v0,1` vs `li a3,1`.
-// Round 557 note follows, still the read on the callee-saved pair:
-// Round 557: re-measured 89.78% / 464 bytes / 116 insns (retail 460 / 115), 69 differing lines. The residual is ONE allocator inversion, now read off cc1 -da/-dl/-dg on this exact body (gcc-2.7.2-cdk, -O2 -G8): the four callee-saved hand-out is 134 -> $s0 (pMatrix, 3 refs / 14 insns), 83 -> $s1 (pPrim, 14 refs / 60 insns, crosses 3 calls), 81 -> $s2 (pSpriteData, 10 / 81, crosses 4 calls), 87 -> $s3 (xOffset, 2 refs / 22 insns, 2 bytes), i.e. retail's order 134, 87, 81, 83 needs xOffset (priority 1*2*2/22 = 0.18, or 1*2/22 = 0.09 on the no-size key) to overtake BOTH pPrim (3*14*4/60 = 2.80) and pSpriteData (3*10*4/81 = 1.48) - a 7.7x-15x gap on terms retail's own stream pins (xOffset is one def + one use, pPrim's 14 refs are the lw/addiu/a3 base and the tail's tail-through-a1). The one difference in retail's RTL that could shrink pPrim's ref count is the tail running through a1: retail has 'addu a1,s3,zero' at 0x10C and does every tail store through a1, ours copies late ('move a1,s1' just before 'sw v0,4(a1)'), so retail's pPrim allocno may be lighter - but the copy is gcc's own copy-propagation of the AddPrim argument, not a source construct, and no spelling of the tail reaches it. The second residual (ours lh,nop,subu,lhu where retail emits lh,lhu,subu) is sched2 riding on that same map. Preset screen already done (2.6.0 88.37, 2.7.2 88.24, cdk 89.78).
-// Round 651: PARK BODY IS NOW 91.43% / 460 bytes / 115 insns = retail's exact size, 62 differing lines.
-// The gain over round 650's 91.00 is ONE source line: the tail reads y0 into a local BEFORE the x0 store
-// (`y0 = pTile->y0; pTile->x0 = x0 - nHalf; pTile->y0 = y0 - nHalf;`), which is retail's load order -
-// retail emits `lhu v1,10(a1)` before `subu a0,a0,v0`, the body without the local emits it after.
-// RE-MEASURE NOTE: this unit runs with -fschedule-insns AND -fschedule-insns2 (cc1's own 'options enabled'
-// header on build/src/slus_006.64/system/temp2.c.s), so statement order maps to instruction order only
-// indirectly - read every remaining 'order' row as the scheduler's, and a local added or removed is the knob.
-// Measured this round and worse: a `do { AddPrim(...); } while (0);` barrier on the tail call alone (86.95%).
-// What is left after the two closed rows is the documented callee-saved inversion (retail s1=xOffset /
-// s3=pPrim, ours s1=pPrim / s3=xOffset) with its satellites - nWidth s1 vs a2, nHalf v0 vs a0, the srav
-// result a2 vs t0, the second packet's li v0,1 vs li a3,1, and retail's early `addu a1,s3,zero` (the tail
-// runs through a1, i.e. retail's pPrim allocno DIES at that copy, which is what leaves xOffset enough
-// priority to take s1). Every attempt to give the tail its own pointer has been coalesced by flow
-// (byte-identical), and round 557's -da/-dl/-dg read puts the two quotients 7.7x-15x apart on refs retail's
-// own stream pins, so this needs a pseudo-set difference, not a spelling.
-// Round 670: re-parked at 93.30% / 460 bytes / 115 insns = retail's exact size (was 91.43, 62
-// differing lines; now 54). The gain is ONE line, from the round-670 hint (a) 'move the store group':
-// the colour word goes into a u32 local BEFORE setlen, so the emission reads lw/li+sb/sw in retail's
-// order AND the copy of the prim pointer to $a1 moves up to cover the two x0/y0 stores - the two
-// 'sh ...,8/10(a1)' rows are retail's now instead of 'sh ...,8/10(s1)'.
-// Also measured this round, worse: a u32 nTPageSize local replacing the dead-x0 trick that fills the
-// load delay slot (90.21% / 464 bytes / 116 insns, one instruction over - confirms round 650's x0 = 1
-// is worth keeping; it is only a slot filler, not the allocator lever).
-// What is left is the documented allocator inversion and its satellites: retail $s1 = xOffset then
-// nWidth, $s3 = pPrim, retail's copy to $a1 sits 4 insns earlier (before the srl/addu/sra) and pairs
-// each subu with its store; ours interleaves the two subus. Both ride on the same hand-out.
-// Round 683: re-measured the round-670 body unchanged at 93.30% / 460 bytes / 115 insns =
-// retail's exact size, 54 differing lines, so that note is current and this is the best body.
-// Two NEW shapes measured this round, both worse, both reverted:
-// (1) a one-iteration `do { vecOffset = vec; *(u16*)&vecOffset.vx += xOffset; } while (0)` barrier
-// around the xOffset consumer (the levers block-barrier route to re-ranking a saved pair): 85.88% /
-// 464 bytes / 116 insns / 83 differing lines. It does add a block boundary on the xOffset side, but
-// sched2 then hoists `addiu v1,sp,56` into the RotTransPers3 argument setup and rotates the whole arg
-// order, and the s1/s3 pair does not move - the barrier is not this pair's lever.
-// (2) dropping the top-of-function local and reading the field at its use
-// (`*(u16*)&vecOffset.vx += ((SpriteDataView*)pSpriteData)->xOffset;`): 91.21% / 452 bytes / 113 insns /
-// 74 differing lines. gcc does NOT hoist it - the lhu is emitted after SetTransMatrix at the use point,
-// and xOffset then needs no callee-saved register at all (frame 88 -> 80, pPrim alone in s1), which pins
-// retail's `lhu s1,54(s2)` at 0x4C as a genuine top-of-function read and kills the "retail's xOffset is
-// a late read that sched1 hoisted into the entry block" hypothesis.
-// That settles the pseudo for the quotient: 2 refs over ~22 insns, 8-15x below pPrim, i.e. the pair is
-// QUOTIENT-CLOSED per levers a-global-allocno-priority-is (2x-or-more parks). What is left is the
-// documented inversion and its satellites (retail s1 = xOffset then nWidth, s3 = pPrim; ours mirrored,
-// plus nWidth a2, nHalf a0, the srav result t0, li a3,1 and the late move a1) - see round 670.
-// Round 723: re-measured unchanged at 93.30% / 460 bytes / 115 insns = retail's exact size, 54 differing
-// lines. This is a DEAD END, not a lane: the round-557 -dl dump puts xOffset at 0.18, pSpriteData 1.48
-// and pPrim 2.80, and retail's required hand-out (134 s0, 87 s1, 81 s2, 83 s3) needs xOffset above BOTH
-// pointers, i.e. 12+ refs or a 2-insn live range where retail's own stream has one def and one use.
-// Do not re-brief; the eight spellings on record are closed (statement/declaration order, barriers,
-// use-site read, s32 type, tail pointer, nTPageSize) and the three presets are screened.
-// Round 744: the round-724 lever (two locals with disjoint live ranges are ONE source variable) is the
-// missing piece of the round-723 note's xOffset hand-out. Assigning the s32 nWidth the xOffset at
-// the top and then reusing it for the width makes those two values ONE allocno: 14 refs / 45 insns
-// = 0.933, first in the -dg list, so it takes retail's $s1 and everything below shifts down one.
-// 93.30 -> 95.17% / 460 bytes / 115 insns (retail's exact size), 52 differing lines.
-// What is left is ONE pair, the pPrim/pSpriteData mirror, and the gap is 25%, not the 1.9x the
-// round-723 note quotes. -dg processing order for this body (refs/live from -dl):
-//   93 nWidth+xOffset 14/45 = 0.933 -> s1   (retail s1)  OK
-//   135 pMatrix        5/15 = 0.667 -> s0   (retail s0)  OK
-//   90  x0             6/20 = 0.600 -> a2
-//   141 pSxy2          3/5  = 0.600 -> v1
-//   83  pPrim          8/52 = 0.462 -> s2   (retail s3)  <-- mirrored
-//   87  pTile          3/7  = 0.429 -> a1   (retail a1)  OK
-//   81  pSpriteData   10/81 = 0.370 -> s3   (retail s2)  <-- mirrored
-//   96  flag           3/13 = 0.231 -> v1
-//   95  pPrimTPage     4/27 = 0.148 -> a3
-// pPrim has to fall to 6 refs (0.231) or its live window has to exceed 65 insns (it is 52) for the
-// pair to exchange. Retail's own stream mentions $s3 six times; ours has eight, and the extra is
-// the y0 read -- retail emits 'lhu v1,10(a1)' (through the pTile copy, which is emitted BEFORE it)
-// where ours emits 'lhu v1,10(s2)' and puts 'move a1,s2' four insns later. So get the pTile copy
-// above the nHalf divide (source order does not do it; the scheduler places it) and the pair
-// should flip, taking the srav result (a3 vs retail a2), nHalf (a0 vs v0), the li 1 and the
-// interleaved subu/sh pair with it.
-// Closed before this round: statement and declaration order, do-while barriers at both sites,
-// use-site field read, s32 xOffset, tail pointer, nTPageSize, presets 2.7.2 / 2.6.0 / cdk.
-// Round 759: re-measured unchanged at 95.17% / 460 bytes / 115 insns = retail's exact size, 52 differing lines.
-// New shape measured and reverted: the pTile copy moved above the divide (pTile = pPrim right before
-// nHalf = nWidth / 2, x0 read through pPrim) is BYTE-IDENTICAL to the parked body, which proves the
-// 'move a1,s3' position is regmove's copy placement inside the do-block, not sched1 copy sinking -
-// no source position for the copy can move it. The round-744 read stands: pPrim (7 emitted mentions,
-// -dg 8 refs / 52 insns) needs to fall to 6 refs or past 65 insns to drop under pSpriteData (0.370);
-// the only removable mention is the y0 load (retail reads lhu v1,10(a1) through the copy, ours
-// lhu v1,10(s2) because regmove retargets a load whose copy has no earlier use), i.e. the pair is a
-// fixed point: the copy cannot come earlier until the pair flips, and the pair cannot flip until it does.
-// Round 760: THE pPrim/pSpriteData MIRROR IS REACHABLE - the earlier notes called it a quotient
-// fixed point and they were wrong, because the gate is the a1 COPY POSITION and the block it lands in.
-// Best body re-measures 115 insns / 460 bytes = retail EXACT size, 28 differing rows (was 52 rows at
-// 95.17), objdiff 95.17 (the fuzzy number is NOT informative here: the 4-byte-short sibling body below
-// reads 97.74 with 37 rows, so judge by rows and by the byte count).
-// The change that flips it: `y0 = pTile->y0;` OUT of the one-iteration do-block, so the do-block starts
-// at the divide (`nHalf = nWidth / 2;`) and the y0 read is the head of the block before it. regmove then
-// inserts the `addu a1,s3,zero` copy at THAT block head - after the negu and with the following block not
-// fillable - which is retail exactly, AND the copy now exists early enough that pSpriteData keeps $s2 and
-// pPrim takes $s3 (retail map) instead of the mirror.
-// Related measurements that same lever produced, all on this body:
-// - divide INSIDE the tail do-block, y0 read left inside it: 114 insns / 456 bytes / 37 rows (97.74). The
-//   mirror is also retail here, but the copy then sits at the head of the NEGU block and reorg fills the
-//   bgez delay slot with it, so retail nop is lost and the body is 4 bytes short.
-// - divide in its own do-block + y0 in the next: 115 / 460 / 58 rows (94.47), copy lands late (4 rows of
-//   y0 additive), mirror back.
-// - a do-block around the `if (nWidth < 0)` arm: byte-identical to the 114 body.
-// - `pTile = pPrim;` written explicitly as the do-block head: byte-identical (coalesced), so an explicit
-//   copy cannot place it.
-// Residual now, and it is ONE cluster in the tail: retail reads y0 late and through the copy
-// (`lhu v1,10(a1)`) where this body reads it early and through pPrim (`lhu a0,10(s3)`), and the whole
-// caller-saved rotation rides on that (retail x0 in $a0, nHalf chain in $v0; here x0 in $a2, chain in $v1,
-// y0 in $a0), plus retail interleaves subu/store/subu/store where sched2 emits subu/subu/store/store.
-// Getting the y0 read back behind the divide chain without moving the copy back into the negu block is the
-// next knob, and it is a block-structure question, not a spelling one.
-// PARKED 98.61% / 456 bytes / 114 insns (retail 460 / 115), 9 differing rows. The body below is
-// ONE DEFECT away: cc1's dbr fills the bgez delay slot with the tail's 'move a1,s3' where retail
-// keeps a nop and puts the copy after the negu. cc1's own .s shows it inside .set noreorder
-// ('bgez $17,$L120 / move $5,$19'), so the fill is dbr's, not the scheduler's, and the sole
-// remaining consequence row is the two branch offsets (0x1a8 vs 0x1ac). With the copy in the slot
-// the body is exactly 4 bytes short, which is why it cannot be converted.
-// WHAT GOT HERE (all re-measured this round, cdk preset): dropping the round-760 one-iteration
-// do-while around the tail and using a PLAIN block instead is the whole gain, 95.17 (28 rows) ->
-// 98.52 (13 rows) - the do-while's loop block is what mirrored the caller-saved rotation
-// (x0/nHalf/y0/OT in a2/v1/a0/a3 instead of retail's a0/v0/v1/a2). Keeping y0's read as a local
-// before the block, or writing 'pTile->y0 -= nHalf', or moving the read inside the block are all
-// BYTE-IDENTICAL to the body below. Using the literal 1 for the second packet (instead of the
-// round-650 'x0 = 1' reuse) is what turned the tail's 'li a0,1 / sb a0,3(a1)' into retail's
-// 'li v0,1 / sb v0,3(a1)', so the dead-x0 trick is no longer needed; the first packet's two x0
-// loads stay adjacent without it. Empty '/ do{}while(0) /' barriers between statements and inside
-// the if arm are dropped by cc1 (byte-identical), and '0 - nWidth' / an else-arm abs is
-// byte-identical too. A 4-minute permuter run (base 163 best 120) found nothing beyond the int
-// return below. Preset screen: gcc-2.7.2 95.90, gcc-2.6.0 95.72 (cdk is right).
-// THE ONE LEAD LEFT, and it is not shippable as-is: declaring the function 'int' instead of void
-// gives 460 bytes / 115 insns = retail's EXACT size in 4 rows, but the nop then appears in the
-// SECOND branch's delay slot (retail fills that one with 'li v0,1') while the bgez still takes the
-// copy - i.e. the same dbr fill decision, displaced. This callback's signature is void in
-// g_SpriteTaskHandlers, so it must not be parked as int; it is recorded here because it proves the
-// fill is sensitive to the function's return type, which a later round may exploit with a legal
-// spelling (worth one probe: does a 'return 0;'-less int body ever fill retail's way, or an
-// extern-visible prototype of another type?).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_80025544);
-#else
+// Draws a sprite whose current frame is 0 as a square tile: its size is the screen-space
+// length of the sprite's horizontal offset, centred on the projected position.
 void func_80025544(WorkListEntry* pTask) {
     SpriteData* pSpriteData;
-    MATRIX* pMatrix;
     TILE* pPrim;
-    TILE* pTile;
-    TILE* pNext;
-    long* pSxy2;
     DR_TPAGE* pPrimTPage;
     SVECTOR vec;
     SVECTOR vecOffset;
     SVECTOR sxy1;
     long sxy2;
     long flag;
-    u16 x0;
     u32 color;
     s32 nWidth;
     s32 nHalf;
     s32 nOTOffset;
-    u32 pNewBufferHead;
 
     pSpriteData = pTask->unk4;
     if (((SpriteDataView*)pSpriteData)->curSpriteFrame != 0) {
@@ -845,48 +653,38 @@ void func_80025544(WorkListEntry* pTask) {
     }
     nWidth = ((SpriteDataView*)pSpriteData)->xOffset;
     pPrim = g_GfxCurWorkBuffer;
-    pNewBufferHead = pPrim + 1;
-    if (!(pNewBufferHead < g_GfxCurWorkBufferEnd)) {
+    if (!((u8*)(pPrim + 1) < (u8*)g_GfxCurWorkBufferEnd)) {
         return;
     }
 
     vec.vx = pSpriteData->position.x >> 16;
     vec.vy = pSpriteData->position.y >> 16;
     vec.vz = pSpriteData->position.z >> 16;
-    pSxy2 = &sxy2;
-    pMatrix = &g_GfxBaseMatrix;
-    pNext = pPrim + 1;
-    g_GfxCurWorkBuffer = pNext;
-    SetRotMatrix(pMatrix);
-    SetTransMatrix(pMatrix);
+    g_GfxCurWorkBuffer = pPrim + 1;
+    SetRotMatrix(&g_GfxBaseMatrix);
+    SetTransMatrix(&g_GfxBaseMatrix);
 
     vecOffset = vec;
     *(u16*)&vecOffset.vx += nWidth;
     nOTOffset = RotTransPers3(&vec, &vecOffset, &vec, (long*)&pPrim->x0,
-                              (long*)&sxy1, pSxy2, &flag, &flag) >> g_GfxOTDepthShift;
-    pTile = pPrim;
+                              (long*)&sxy1, &sxy2, &flag, &flag) >> g_GfxOTDepthShift;
     pSpriteData->field_0x2e = nOTOffset;
 
-    x0 = pTile->x0;
     nWidth = sxy1.vx - pPrim->x0;
     if (nWidth == 0) {
         nWidth = 1;
     }
-    if (nWidth < 0) {
-        nWidth = -nWidth;
-    }
-    {
-        nHalf = nWidth / 2;
-        pTile->x0 = x0 - nHalf;
-        pTile->y0 -= nHalf;
+    nWidth = abs(nWidth);
+    nHalf = nWidth / 2;
+    pPrim->x0 -= nHalf;
+    pPrim->y0 -= nHalf;
 
-        color = *((u32*)&pSpriteData->red);
-        setlen(pPrim, 3);
-        *((u32*)&pTile->r0) = color;
-        pPrim->h = nWidth;
-        pTile->w = nWidth;
-        AddPrim(&g_GfxCurOT[nOTOffset], pPrim);
-    }
+    color = *((u32*)&pSpriteData->red);
+    setlen(pPrim, 3);
+    *((u32*)&pPrim->r0) = color;
+    pPrim->h = nWidth;
+    pPrim->w = nWidth;
+    AddPrim(&g_GfxCurOT[nOTOffset], pPrim);
 
     pPrimTPage = g_GfxCurWorkBuffer;
     if (!((u8*)(pPrimTPage + 1) < (u8*)g_GfxCurWorkBufferEnd)) {
@@ -896,7 +694,6 @@ void func_80025544(WorkListEntry* pTask) {
     setDrawTPage(pPrimTPage, 0, 0, pSpriteData->field_0x3C_0 & 0x60);
     AddPrim(&g_GfxCurOT[nOTOffset], pPrimTPage);
 }
-#endif
 
 
 
