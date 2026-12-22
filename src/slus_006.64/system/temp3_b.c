@@ -20,13 +20,22 @@ SoundFile* g_SoundSedsBank;
 u8 g_GameResumeScene;
 u8 g_MenuSavedMainMenuChoice;
 
-// The names at the head of the game state, 20 bytes each, as the bytes this converts in place.
-#define GAME_NAME(i) (((u8 (*)[20])&g_GameState)[i])
+// The names at the head of the game state (GameState.strings), as the bytes this converts in place:
+// up to ten glyph codes on disc, a 0x000F code ending the name early.
+typedef struct {
+    u8 codes[20];
+} GameNameBytes;
 
-// PARKED: loop-pass decisions only; the body of every loop is retail's. gcc 2.7.2 hoists
-// &g_GameState + 1 out of the row loop (one saved register too many), retail reloads it per row,
-// and retail turns the row address into a second induction variable (s1, += 20) where this adds
-// it up twice per row. The 31-row index gives retail's 620 bound and the copy of the row offset.
+#define GAME_NAMES ((GameNameBytes*)&g_GameState)
+
+// PARKED: one instruction moved. Retail steps the even-byte pointer (a0 += 2) before the 0xF test,
+// in its delay slot, with the other pointers stepped after the test; one index steps them all after
+// it. A second index for the even byte (c = codes[k]; k += 2; then test c) gives retail's code
+// except that the pointer set-up reads a2, a1, a0 for retail's a0, a2, a1: loop.c emits the index
+// found last first, so the even byte's index would have to be found after j yet step before it.
+// Ruled out: every loop form, index type and init order, pointer walks (a pointer set per row is no
+// induction variable of the row loop: one saved register more), byte-pair and 2D views, inline
+// accessors, a do-while (0) macro, ten minutes of permuter.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp3_b", func_8001B970);
 #else
@@ -36,9 +45,6 @@ void func_8001B970(void) {
     int i;
     int j;
     void* pBuffer;
-    u8* pRow;
-    int k;
-    u8 c;
 
     ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
     HeapChangeCurrentUser(HEAP_USER_HIG, 0);
@@ -49,21 +55,16 @@ void func_8001B970(void) {
     HeapFree(pBuffer);
 
     for (i = 0; i < 31; i++) {
-        pRow = GAME_NAME(i);
-        k = 0;
         for (j = 0; j < 20; j += 2) {
-            inBuf[j] = pRow[k];
-            inBuf[j + 1] = GAME_NAME(i)[j + 1];
-            c = pRow[k];
-            k += 2;
-            if (c == 0xF && GAME_NAME(i)[j + 1] == 0) {
+            inBuf[j] = GAME_NAMES[i].codes[j];
+            inBuf[j + 1] = ((u8*)&g_GameState)[i * 20 + j + 1];
+            if (GAME_NAMES[i].codes[j] == 0xF && ((u8*)&g_GameState)[i * 20 + j + 1] == 0) {
                 break;
             }
         }
         SystemDecodeGlyphCodesN((u16*)inBuf, outBuf, j / 2);
-        pRow = GAME_NAME(i);
         for (j = 0; j < 20; j++) {
-            pRow[j] = outBuf[j];
+            GAME_NAMES[i].codes[j] = outBuf[j];
         }
     }
     for (j = 0; j < 20; j++) {
