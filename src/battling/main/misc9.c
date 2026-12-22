@@ -679,7 +679,7 @@ void BattleRandomizeCameraPosition(void) {
     g_BattleCameraAngleStep = BATTLE_ANGLE_QUARTER_TURN;
 }
 
-// misc4 hands it g_C1ButtonState
+// misc2 hands it g_C1ButtonState
 void BattleRotateCamera(s32 buttons) {
     if (buttons & CTRL_BTN_LEFT) {
         g_BattleCameraAngle += BATTLE_CAMERA_ROTATE_STEP;

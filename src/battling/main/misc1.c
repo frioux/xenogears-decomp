@@ -69,7 +69,7 @@ void BattleMoveCameraPosTowardVector(VECTOR* pVec, s32 step) {
 
 // The battling overlay's battle state (g_BattleActor0/g_BattleActor1): the anchor
 // position every effect vector is placed against, the model index and gauge words
-// at +0x4C..+0xB6 (the same record src/battling/main/misc3 and misc4 name), and
+// at +0x4C..+0xB6 (the same record src/battling/main/misc2 names), and
 // the frame flags the effect cells below are switched on through. Its position is
 // a VECTOR: three sites copy 16 bytes out of it, and the two actors are the
 // VECTORs the camera is aimed between.
@@ -1255,7 +1255,7 @@ typedef struct BattleRenderActor {
     /* 0x064 */ u8 unk64[0x74];
     /* 0x0D8 */ struct BattleRenderActor* pOpponent;
     /* 0x0DC */ u8 unkDC[0x16];
-    /* 0x0F2 */ s16 unkF2;
+    /* 0x0F2 */ s16 downCount;
     /* 0x0F4 */ u8 unkF4[0x815];
     /* 0x909 */ u8 typeId;
 } BattleRenderActor; // Size: unknown
@@ -1343,7 +1343,7 @@ void BattleUpdateWinnerStatsScreen(BattleRenderScene* pScene) {
             Sprintf(text, "%s", BattleGetDifficultyText());
             BattleDrawTextLeft(text);
         }
-        Sprintf(text, "%d/%d VS %s", pActor->unkF2, g_BattleRoundNumber,
+        Sprintf(text, "%d/%d VS %s", pActor->downCount, g_BattleRoundNumber,
                 g_BattleResultRecords[pActor->pOpponent->typeId].pName);
         BattleDrawTextLeft(text);
         BattleDrawElapsedTime();

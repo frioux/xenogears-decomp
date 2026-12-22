@@ -57,8 +57,8 @@ segments:
       # each jump table to 8 within its object (with a zero pad word), and the bytes after an
       # object's last string are linker garbage. So:
       #   main/misc1: tables at 4 mod 8.
-      #   main/misc2 .. main/misc4: one object, tables at 0 mod 8, garbage at 0x2F6. misc2 and
-      #     misc4 also use one copy each of "DRAW GAME" and "".
+      #   main/misc2: tables at 0 mod 8, garbage at 0x2F6. One file by its strings too: its first
+      #     and last functions, and an array in .data, use one copy of "".
       #   main/misc5: tables at 0 mod 8, but no pad before main/misc6's at 0x32C.
       #   main/misc6 .. main/misc8: tables at 4 mod 8.
       #   main/misc9 .. : tables at 0 mod 8 (misc10's is the last), garbage at 0xB07.
@@ -68,9 +68,7 @@ segments:
       - [0x0, rodata]
       - [0x4, .rodata, main/misc1]
       - [0x108, .rodata, main/misc2]
-      - [0x140, rodata]
-      - [0x230, .rodata, main/misc3]
-      - [0x25C, rodata]
+      - [0x2E8, rodata] # misc2's last string: linker garbage follows its terminator
       - [0x2F8, .rodata, main/misc5]
       - [0x32C, .rodata, main/misc6]
       - [0x39C, rodata]
@@ -87,8 +85,6 @@ segments:
       - [0xC90, .rodata, main/misc18]
       - [0xCB8, c, main/misc1]
       - [0x3228, c, main/misc2]
-      - [0x5C48, c, main/misc3]
-      - [0x8E30, c, main/misc4]
       - [0xB780, c, main/misc5]
       - [0xE530, c, main/misc6]
       - [0xFD64, c, main/misc7]
@@ -107,5 +103,7 @@ segments:
       - [0x1FA40, c, main/misc18]
       - [0x21448, asm]
       - [0x21654, data]
+      - [0x216A8, .data, main/misc2]
+      - [0x216E4, data]
   - [0x22E68, databin]
   - [0x22E69]

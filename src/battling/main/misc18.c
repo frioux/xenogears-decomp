@@ -112,14 +112,14 @@ typedef struct {
 
 // The effect record pNearestEffect points at: one of the 0x44-byte slots the actor
 // keeps at +0x64C, whose nearest active one BattleActorUpdateEffectSlots records at +0x8F8. Only
-// the mode byte is read here; misc2/misc3/misc10 declare the same slot.
+// the mode byte is read here; misc2/misc10 declare the same slot.
 typedef struct {
     /* 0x00 */ u8 unk0[0x33];
     /* 0x33 */ u8 mode;
 } BattleEffect; // Size: 0x34
 
 // A battle participant as this unit drives it: the fields this unit touches plus the
-// offsets the sibling battle units name around them (misc2, misc3, misc4, misc17).
+// offsets the sibling battle units name around them (misc2, misc17).
 // 0x1668 is the last one, so 0x166A is a lower bound on the real size.
 typedef struct BattleActor {
     /* 0x000 */ Vec4 position;
@@ -142,7 +142,7 @@ typedef struct BattleActor {
     /* 0x0BC */ s16 gaugeMax;
     /* 0x0BE */ s16 breakThresholdOffset;
     // The gauge bar as it is drawn: its width, the width of the frame before, the
-    // frames of hit flash left and the timer of the phase the bar animates (misc4's
+    // frames of hit flash left and the timer of the phase the bar animates (misc2's
     // round reset stores 0x7F and 0xF0 into the first and the third).
     /* 0x0C0 */ u8 gaugeWidth;
     /* 0x0C1 */ u8 prevGaugeWidth;
@@ -150,8 +150,8 @@ typedef struct BattleActor {
     /* 0x0C3 */ u8 actionPhaseTimer;
     /* 0x0C4 */ u8 state;
     /* 0x0C5 */ u8 actionPhase;
-    // The state byte as the previous frame left it (misc4 copies it here), then the
-    // frames of hit reaction and of knockback left (misc4's reset clears both).
+    // The state byte as the previous frame left it (misc2 copies it here), then the
+    // frames of hit reaction and of knockback left (misc2's reset clears both).
     /* 0x0C6 */ u8 prevState;
     /* 0x0C7 */ u8 padC7;
     /* 0x0C8 */ s16 hitReactionTimer;
@@ -164,7 +164,7 @@ typedef struct BattleActor {
     /* 0x0D0 */ u32 flags;
     // The movement state in bits 0-1 and the state of the frame before in bits 2-3;
     // the movement code shifts one into the other, and the round reset clears bits 4
-    // and 6 (misc4).
+    // and 6 (misc2).
     /* 0x0D4 */ u32 stateFlags;
     /* 0x0D8 */ struct BattleActor* pTarget;
     /* 0x0DC */ u8 unkDC[0x818];
@@ -185,7 +185,7 @@ typedef struct BattleActor {
     /* 0x1654 */ s32 gaugeLevelsMode1;
     /* 0x1658 */ s32 gaugeLevelsMode2;
     // Counters the input handler bumps as it queues messages: message12Count for each
-    // message 1 or 2, message3Count for each message 3 (misc3).
+    // message 1 or 2, message3Count for each message 3 (misc2).
     /* 0x165C */ s32 message3Count;
     /* 0x1660 */ s32 message12Count;
     // The actor type's sound table, installed by BattleSetActorSoundTable and indexed
