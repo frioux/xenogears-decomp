@@ -1578,125 +1578,16 @@ extern void ResolveArchiveEntryPointers(u32 *);
 extern void func_8002DDE4(void *, s16, s16, s16, s16, s16, s16);
 extern void func_800A8BF0(s32, u16, Misc23PartBuffer *, Misc23ModelBuffer *, s16, s16, s16, s16, s16 *);
 
-// ROUND 628 (redo): re-measured LIVE at 93.58% / 688 / 172 - the note is current and
-// the body compiles. Two more blockers measured dead this round, both aimed at the biv:
-// - the goto-loop form (the loop.c lever: 'i = 0; if (i < count) { scan: ...; i++; if (i
-//   < count) goto scan; }' so no NOTE_INSN_LOOP_BEG exists and loop.c cannot hoist or
-//   strength-reduce) loses the loop ROTATION as well: 85.91% / 712 / 178, test at both
-//   ends, arg2/arg3 halfword spills and the whole register map reshuffled.
-// - 'do { slotIndex = (arg0 << 1) + (i + 0xD); slot = slotIndex; } while (0);' (the
-//   per-statement barrier) compiles BYTE-IDENTICALLY to the un-barriered body.
-// The size gap is the biv on 'slot' ('addiu s0,s0,1' per iteration where retail re-forms
-// it), which needs the recompute AND this body's register hand-out at once.
-// 93.58% at 688 bytes / 172 insns against retail's 692 / 173 (unit preset gcc 2.6.0).
-// 4 BYTES SHORT - not shippable as it stands, but the body below is one instruction
-// from retail and its register map is retail's except pData/count, which are swapped
-// (ours pData s3 / count s4, retail pData s4 / count s3): pSrc s1, i s2, arg1 s5,
-// pBuf s6, arg0 s7, arg4-raw $30, slot s0, frame 0x68 with retail's two halfword
-// spills (arg2 0x28, arg3 0x30) and no third one.
-// WHAT CLOSED 82.05 -> 92.48 this round (round 534), both are keepers:
-// 1. 'HeapFree(pData)'. Retail frees the pointer it already holds ('jal HeapFree /
-//    move a0,s4'); spelling it 'HeapFree((void *)g_BattleArchiveEntry->pBuffer3)'
-//    makes cc1 re-read the global and its field: +5 instructions / +20 bytes.
-// 2. a 's32 slot' local used at BOTH the func_800A8BF0 call and the seven stores, so
-//    the index is one pseudo. The old inline expression is 82.05%.
-// 3. the permuter (4 min, -j 2) then found the last 1.1%: a SECOND local
-//    'slotIndex = (arg0 << 1) + (i + 0xD); slot = slotIndex;', which is what hands
-//    pData/count their retail registers. That is why the body below is 93.58%.
-// THE CATCH: with that copy in place loop.c turns 'slot' into a self-incrementing biv
-// ('addiu s0,s0,1' per iteration) where retail recomputes it from i every time
-// ('sll s0,s7,1' in the bne delay slot, 'addiu v0,s2,13', 'addu s0,s0,v0'), so the
-// function comes out exactly one instruction short. THE BLOCKER IS THE BIV, not the
-// allocator: a spelling that keeps this register map AND recomputes slot from i
-// matches. Measured, all worse:
-// - without the copy local (correct size, 692 bytes): 92.48%, pData spills to 0x38,
-//   frame 0x70, and the register it frees goes to a biv '(arg0<<1)+13' in $30.
-// - call arg = slotIndex, stores = slot: byte-identical 93.58 / 688 (the copy coalesces).
-// - stores re-spelled as the inline '(arg0 << 1) + (i + 0xD)': 86.27 / 688.
-// - '(arg0 << 1) + i + 0xD' without the inner parens: 90.09 / 692.
-// The old register complaints are gone; the 0x5E-scaled-by-sizeof(BattleActor) bug the
-// previous note describes was already fixed by the BattleActor fields
-// parentJointIndex / parentActorSlot / isAttached / skipGroundSnap / attachOffsetX/Y/Z.
-// 93.58% at 688 bytes / 172 insns against retail's 692 / 173 (unit preset gcc 2.6.0).
-// 4 BYTES SHORT - not shippable, but it holds retail's register map exactly.
-// 93.58% at 688 bytes / 172 insns against retail's 692 / 173 (unit preset gcc 2.6.0).
-// ROUND 543 re-unparked and re-measured: 93.58 / 688 / 172, the note is not stale and
-// the body still compiles. ONE new measurement on the biv blocker, with a throwaway
-// 'optimization_flag = -O2 -fno-strength-reduce' on the misc23 cc edge in build.ninja:
-// the same text then emits retail's exact recompute (sll s0,s7,0x1 in the bne slot,
-// addiu v0,s2,0xD, addu s0,s0,v0) at retail's exact 173 insns / 692 bytes, but scores
-// 92.48% with 120 differing lines - the frame grows to 0x70 with a THIRD halfword
-// spill (arg3 to 0x38, reloaded in the loop) and pData/count swap to s3/s4. Identical
-// 92.48 with and without the slotIndex copy, so the flag is not a preset answer and the
-// loop shape is only half the residual: retail wants the recompute AND this body's
-// hand-out, and no source measured here gives both. Preset screen on the live body:
-// 2.6.0 93.58, 2.7.2 87.73, 2.7.2-cdk 75.62 - the unit's compiler is right.
-// ROUND 644: the loop.c biv CAN be avoided from the source - the goto-loop lever
-// (a label plus `if (cond) goto label`, so cc1 emits no LOOP_BEG note and loop.c
-// does nothing) puts retail's exact recompute back:
-//   sll s0,s7,1 / addiu v0,s2,13 / addu s0,s0,v0 / move a0,s0
-// at 91.83 / 712 bytes / 178 insns, frame 0x70. Retail's loop head comes out
-// instruction-for-instruction after the flags statements are moved BEFORE the slot
-// expression in the source (86.75 -> 91.83 on that reorder alone). What the goto
-// form costs - and why it is not shippable either - is ONE rematerialised argument:
-// retail refreshes two halfword spills per iteration (0x28/0x30 = arg2/arg3, the
-// (s16)arg1 stays in $s5 for the whole function), while the goto body refreshes
-// three (0x28/0x30/0x38 = arg1/arg2/arg3) and its (s16)arg1 is reloaded, which is
-// +4 instructions in the loop plus an 8-byte frame. Both bodies hold 8 long-lived values across the loop and have a free
-// callee-saved register, so this is reload's remat-vs-register choice for the
-// (s16)parameter, not pressure: a spelling that keeps the for-loop hand-out AND
-// recomputes the slot has not been found (26 shapes measured over rounds 507-644).
-// ROUND 664: unparked and re-measured 93.58% / 688 / 172 - the old note was current.
-// NEW BEST 94.73% / 692 bytes / 173 insns = retail's exact size, from two changes:
-// (a) THE FLAGS STATEMENTS MOVED BEFORE THE SLOT EXPRESSION in the loop body. That reorder
-//     alone is the whole gain and it also fixes the size (688 -> 692 = retail's).
-// (b) with that reorder the `slotIndex` copy local the round-534 permuter found is no longer
-//     needed: `slot = (arg0 << 1) + (i + 0xD)` at both the func_800A8BF0 argument and the seven
-//     stores is BYTE-IDENTICAL to keeping the copy (94.73 / 692), so the park keeps one local.
-// WHAT IS LEFT:
-// (1) THE BIV. Ours: preheader `sll v0,s7,1` / `addiu s8,v0,13`, then `addu s0,s8,s2` per
-//     iteration. Retail RECOMPUTES inside the loop: `sll s0,s7,1` in the `bne i,count-1` delay
-//     slot, `addiu v0,s2,13`, `addu s0,s0,v0`. Because ours needs $30 for the biv base it spills
-//     raw arg4 to 0x38 and the frame is 0x70 against retail's 0x68; retail keeps raw arg4 in
-//     $30 ($fp) from the entry block.
-// (2) pData/count SWAPPED: ours pData s3 / count s4, retail pData s4 / count s3; everything
-//     else identical (pSrc s1, i s2, arg1 s5, pBuf s6, arg0 s7, slot s0, arg4-raw $30). Both
-//     pseudos have the same ref counts in both bodies (pData 10, one of them in the loop; count
-//     4, two in the loop), so this is global-alloc's refs/live-length priority, not a spelling.
-// Measured this round, none better: `(arg0 << 1) + i + 0xD` without the inner parens 92.70 /
-// 688; `arg0 * 2 + (i + 0xD)` byte-identical to the park; `s16 count` 89.86 / 708 (re-loads and
-// sign-extends count every iteration). Round 543's -fno-strength-reduce probe is still the only
-// thing that produces retail's recompute (92.48, third halfword spill), so the biv is not the
-// whole residual either: retail wants the recompute AND this body's register hand-out.
-// ROUND 673: unparked, re-measured 94.73 / 692 / 173 (the round-664 note was current), then a
-// source-shape finding took it to 95.12: the flags ternary must be written with the OTHER
-// polarity, 'flags = (i == 0) ? 2 : 7;' (94.73 -> 95.12, 100 -> 98 differing lines). That is
-// retail's own layout - 'bnez s2,L / li a1,7 in the delay slot / li a1,2 fall-through' - and
-// with it the whole flags block is instruction-identical. 'flags = (i != 0) ? 7 : 2;' emits
-// 'beqz' with 'li a1,2' in the slot and is 0.39 worse, so the polarity is not cosmetic.
-// Also measured, both no better: an explicit pre-loop 'slotBase = arg0 << 1;' local with
-// 'slot = slotBase + (i + 0xD)' in the loop = 87.25 / 692 (the local pins a register, frame
-// 0x78, and rotates s5/s7); swapping the 'count' / 'pData' declaration order = BYTE-IDENTICAL
-// to the park, so the (2) swap is not a declaration-order tie.
-// ROUND 675: unparked and re-measured 95.12 / 692 / 173, so the round-673 note is current.
-// Re-tried the goto back edge (the only source shape that stops loop.c deriving the biv)
-// WITH the round-673 flags polarity: 92.19 / 712 / 178, slightly better than round 644's
-// 91.83 for the same shape but the same trade - the recompute frees $30, raw arg4 lands in
-// it exactly as retail's, and the spill moves to the (s16)arg1 home at 0x38, reloaded and
-// re-narrowed every iteration (+3 insns there), while (s16)arg2 sits in $s7. The goto body
-// holds 10 values across the loop where retail holds 9, so recompute and hand-out are still
-// ONE trade and neither spelling gives both. Second goto-only datum: its sum associates as
-// ((arg0 << 1) + 13) + i where retail has (arg0 << 1) + (i + 13), i.e. the reassociation is
-// the goto form's, not the park's.
-// PARKED 95.12 percent / 692 bytes / 173 insns (retail 692 / 173). Residual: loop biv vs retail recompute and pData/count swapped in s3/s4 - see the notes above; the goto back edge buys the recompute but spills (s16)arg1 (92.19).
-// ROUND 702 (redo lane, this tree): un-parked and re-measured LIVE at 95.12 percent / 692 / 173 against retail's 692 / 173, so the round-675 note is current and the body below is still the best measured. The residual is exactly the two halves above and they are ONE trade: the derived biv (preheader `sll v0,s7,1` + `addiu s8,v0,13`, loop `addu s0,s8,s2`) where retail recomputes (`sll s0,s7,1` in the bne slot, `addiu v0,s2,13`, `addu`), and because ours spends $30 on the biv base raw arg4 spills to 0x38 (retail keeps it in $30) so the frame is 0x70 against 0x68; plus pData/count swapped in $s3/$s4. TWO NEW SHAPES measured this round, neither better: block-scoping the slot local at the top of the loop body (92.49 / 692 / 173, 118 differing lines - the flags statements have to follow it and the whole hand-out rotates), and a `BattleActor *pActorSlot = &g_BattleActors[slot];` pointer for the seven stores with `slot` left for the call argument (79.29 / 664 / 166: the pointer local replaces retail's per-store `lw v0,0(s0)` address CSE and drops 7 instructions). levers.md entry c-a-derived-giv-biv-that-decline-does-not-buy-the-match names this park, and its round-675 addendum is the goto-back-edge trade (92.19 / 712 / 178), so this is NOT one edit from matching. TWO PERMUTER RUNS on this body (4 min base=978 best=808, 3 min best=803) found only WRONG CODE: both 'improve' by merging the entry cursor pSrc with the pBuf scratch pointer, so the loop reads its offsets out of the copied block instead of the entry list (the second also adds a dead pData reload after the HeapFree block) - the score gain is the two pointers sharing one register, which is exactly the live-range half of the residual, so no candidate is portable.
-// ROUND 722 (redo lane, this tree): un-parked and re-measured LIVE at 95.12 percent / 692 bytes / 173 insns against retail's 692 / 173, i.e. retail's exact SIZE, 98 differing lines - the round-675 note is current and the body below is still the best measured. Everything in the diff follows from ONE loop.c decision: ours derives 'slot' as a biv (preheader 'sll v0,s7,1' in the blez delay slot + 'addu fp,v0,13', loop 'addu s0,fp,i'), so $fp is spent on the biv base and raw arg4 spills to 0x38 (frame 0x70); retail recomputes ('sll s0,s7,1' in the bne delay slot, 'addiu v0,i,0xD', 'addu s0,s0,v0') and keeps raw arg4 in $fp (frame 0x68), which also rotates pData/count into s4/s3 - the entire 98 lines are that one trade. Three new shapes measured this round, all from this body: a 'do { } while (0);' barrier BETWEEN the 'flags -= 2' block and the slot statement is BYTE-IDENTICAL (95.12 / 692 / 173, block-boundary lever: loop.c's biv is not a block-structure question); reversing the addu spelling to 'slot = (i + 0xD) + (arg0 << 1);' is BYTE-IDENTICAL (the giv machinery canonicalises the operand order, and it does NOT stop the biv); flat left-assoc 'slot = i + ((arg0 << 1) + 0xD);' is WORSE (92.29 / 688 / 172, diffs 125). Combined with rounds 507-702 (26 shapes, 5 permuter runs that only won by wrong code, the goto back edge at 92.19 / 712 / 178 that buys retail's recompute but spills (s16)arg1, presets screened: 2.7.2 87.73, 2.7.2-cdk 75.62, and 2.7.2 breaks eight matched functions in this unit), no source spelling measured reaches retail's recompute together with this body's register hand-out. levers.md entry c-a-derived-giv-biv-that-decline-does-not-buy-the-match names this park.
-// ROUND 743 (redo lane, this tree): un-parked and re-measured LIVE at 95.12 percent / 692 bytes / 173 insns against retail's 692 / 173 (the round-722 note is current, 98 differing lines). Two NEW shapes measured this round, neither better: 'u32 slot' is BYTE-IDENTICAL (95.12 / 692 / 173 - an unsigned index does not change loop.c's combine_givs decision), and inlining the index expression '(arg0 << 1) + (i + 0xD)' at all eight sites with the 'slot' local removed is WORSE (86.65 / 688 / 172: cse re-forms one pseudo anyway, the preheader hoist moves and the whole hand-out rotates). So rounds 507-743 = 28 shapes plus 5 permuter runs, and the derived biv and the pData/count hand-out stay ONE trade: PARK.
+// PARKED 95.12%, 692 bytes / 173 insns (retail 692 / 173), gcc 2.6.3 -G0. Retail recomputes 'slot'
+// from i each iteration ('sll s0,s7,1' in the bne slot, addiu, addu) and keeps raw arg4 in fp; cc1
+// turns slot into a giv, so arg4 spills (frame 0x70) and pData/count swap s3/s4.
+// -fno-strength-reduce gives the recompute but not the registers. Ruled out: other spellings of the
+// slot sum, slot shared with the caster or set in the for header.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A979C);
 #else
 void func_800A979C(s32 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4) {
-    u8 *pSrc;
+    u16 *pSrc;
     s32 i;
     Misc23ArchiveData *pData;
     s32 count;
@@ -1711,10 +1602,10 @@ void func_800A979C(s32 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4) {
     if (g_BattleArchiveEntry->pBuffer3 != 0) {
         pData = (Misc23ArchiveData *)g_BattleArchiveEntry->pBuffer3;
         ResolveArchiveEntryPointers((u32 *)pData);
-        pSrc = pData->pEntries;
+        pSrc = (u16 *)pData->pEntries;
         count = *(s16 *)pSrc;
         if (count != 0) {
-            pSrc += 4;
+            pSrc += 2;
             size = pData->pBlockEnd - pData->pBlockStart;
             pBuf = HeapAlloc(size, 0);
             memcpy(pBuf, pData->pBlockStart, size);
@@ -1725,17 +1616,13 @@ void func_800A979C(s32 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4) {
                 }
                 slot = (arg0 << 1) + (i + 0xD);
                 func_800A8BF0(slot, flags, pBuf, pData->pBlockEnd, arg1, arg2, arg3, arg4, 0);
-                g_BattleActors[slot]->parentJointIndex = *(u16 *)pSrc;
+                g_BattleActors[slot]->parentJointIndex = *pSrc++;
                 g_BattleActors[slot]->parentActorSlot = arg0;
                 g_BattleActors[slot]->isAttached = 2;
                 g_BattleActors[slot]->skipGroundSnap = 1;
-                pSrc += 2;
-                g_BattleActors[slot]->attachOffsetX = *(u16 *)pSrc;
-                pSrc += 2;
-                g_BattleActors[slot]->attachOffsetY = *(u16 *)pSrc;
-                pSrc += 2;
-                g_BattleActors[slot]->attachOffsetZ = *(u16 *)pSrc;
-                pSrc += 2;
+                g_BattleActors[slot]->attachOffsetX = *pSrc++;
+                g_BattleActors[slot]->attachOffsetY = *pSrc++;
+                g_BattleActors[slot]->attachOffsetZ = *pSrc++;
             }
         } else {
             func_8002DDE4(pData->pBlockStart, 1, arg1, arg2, 1, arg3, arg4);
