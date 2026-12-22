@@ -531,11 +531,13 @@ typedef struct {
 
 // The battle work block (g_BattleCurWorkBlock): the three slot entries, the per-actor
 // action-row tables, and the per-slot action state the battle main loop runs
-// on. Only the tail read by src/battle/main/misc18 is named; the row tables at
-// +0x1058/+0x2228 and the scratch row at +0x35D8 are still reached by offset.
+// on. The scratch row at +0x35D8 is still reached by offset.
 typedef struct {
     /* 0x0000 */ BattleTableEntry slots[3];
-    /* 0x0450 */ u8 unk450[0x5300];
+    /* 0x0450 */ u8 unk450[0xC08];
+    /* 0x1058 */ BattleRow actorRows[3][0x26];
+    /* 0x2228 */ BattleRow gearRows[3][0x2A];
+    /* 0x35D8 */ u8 unk35D8[0x2178];
     /* 0x5750 */ BattleGearWeaponRecord gearWeapons[50];
     /* 0x5B38 */ BattleGearWeaponRecord gearWeaponIds[50];
     /* 0x5F20 */ u8 unk5F20[0x34];

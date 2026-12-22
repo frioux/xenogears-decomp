@@ -23,10 +23,6 @@ build_variables = {
     gp_flag = "-G8",
     endianness = "-EL"
 }
-# Per-file keys may sit on Default as well.
-# battle/main/misc19_c is the Default tail of misc19; everything before it
-# (main/misc19, misc19_r2, misc19_r3, misc19_b) is XenoLibrary.
-paths = [ "battle/main/misc19_c." ]
 
 [[build_preset]]
 name = "PSY-Q"
@@ -63,23 +59,6 @@ paths = [
     "lib_gear/main/main.",
     "gear_shop_menu/main/main.",
     "gear_shop_menu/main/render.",
-    "battle/main/misc19_b.",
-    # battle/main/misc19 is mixed: func_8009BAC4 (and func_8009BD94, see its park) is
-    # byte-identical only under 2.6.0 while eleven head functions drop as low as 95.71
-    # under it, so config/battle.yaml splits that run out as main/misc19_r1.
-    "battle/main/misc19.",
-    "battle/main/misc19_r1.",
-    # func_8009ADA0 of the same unit is byte-identical only under 2.6.0 (88.68 under 2.7.2,
-    # whose expand_divmod shapes all four `/20`,`/50` divisions wrong), so the one function
-    # is carved out as main/misc19_r2 and everything after it stays on Default.
-    "battle/main/misc19_r2.",
-    # func_8009A9D0 of the same unit is 2.6.0-only for one register: 2.7.2's signed
-    # `/100` yields `mfhi a1 / sra a0,a1,5` where retail has `mfhi a0 / sra a0,a0,5`
-    # (99.66), so it is carved out as main/misc19_r3 and the run after it (the four
-    # slot-flag functions) stays on Default as main/misc19_c.
-    "battle/main/misc19_r3.",
-    # cc_sweep measured this whole unit: every already-matched function stays 100.00
-    # under 2.6.0 and a park closes (battle/misc2 func_80073FB8 99.9 -> 100.00).
 ]
 
 # The one unit still on 2.6.0: MemberChangeMenuSwapCharacters matches there only with its
@@ -384,6 +363,7 @@ paths = [
     "battle/main/misc16.",
     "battle/main/misc17.",
     "battle/main/misc18.",
+    "battle/main/misc19.",
     "battle/main/misc20.",
 ]
 
