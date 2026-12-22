@@ -1246,92 +1246,48 @@ s32 func_80095414(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 kind) {
 
 extern void WorldMapProjectTriangleNormal(SVec* pPos, SVec* pOut, SVec* pNormal, u16 setIndex,
                                           u16 triIndex);
-extern SVec g_WorldMapStepProbePos; // candidate world position in the 0x1F800000 scratchpad
-// best: 99.93% (676 bytes = retail's exact size, 169 instructions = retail's count),
-// re-measured this round from the unparked body with the K&R extern in place.
-// TWO residuals, both measured, neither reachable from source:
-// 1. RELOC ONLY, links identical: the probe-X store is spelled through the symbol
-//    (g_WorldMapStepProbePos.x = ...) where retail shows the literal lui at,0x1F80
-//    plus sw v0,0x60(at); the linker resolves the symbol to the same address. The
-//    all-literal spelling is not usable: with all three 0x1F800060 uses literal, cse
-//    holds that address in a callee-saved register ($s0) across the calls and the
-//    body drops to 97.50% at the same 676 bytes - the mixed spelling is load-bearing
-//    for the frame's register set.
-// 2. THE ONE BYTE DIFFERENCE: inside the search loop retail forms the address as
-//    lui $t0,%hi(sym) then addiu $a0,$t0,%lo(sym) - the high half in a scratch
-//    pseudo - while every spelling here gives maspsx's TIED la expansion
-//    (lui $a0 / addiu $a0,a0). That split is a COMPILER-VERSION signature: cc1_probe.sh
-//    on this unit prints one la $4,sym for gcc-2.7.2-psx and gcc-2.6.0-psx in every
-//    context (bare extern, symbol plus field offset, unbounded array extern,
-//    (SVec*)(u8Ptr + 0x60), store-then-take) and the split for gcc-2.7.2-cdk-psx.
-//    cdk cannot take this body: 89.1% at 644 bytes (32 short), 67.8% at 676 with
-//    -fno-schedule-insns/-insns2; and the unit cannot switch to cdk (its ten matched
-//    functions drop to 75-97), so this is a MIXED unit - one function whose TU was
-//    built with the splitting cc1 - and neither a preset switch nor a unit split
-//    buys it. Parked; levers.md o-untied-hi-lo-split-is records it as settled.
-// How the 8-byte argument narrowing was removed, the find worth keeping: the
-// caller's kind stays s32 and the CALLEE keeps its s16 signature, but the call is
-// made through a K&R declaration, which makes the 5th argument a raw word copy
-// (lw t0,0x60(sp) then sw t0,0x10(sp)) exactly as retail does. The prototyped
-// declaration forces sll/sra on kind (684 bytes, 98.72%), and widening the callee to
-// s32 does the same while breaking the callee's own lh load. Retail's two TUs simply
-// disagreed about the prototype. The K&R declaration sits INSIDE this block, just
-// above the body: park.py's unpark extracts only the definition, so re-add the extern
-// line by hand after un-parking or the 8 bytes come back.
-// MEASURED AND DEAD, so a later lane does not repeat them: a literal probe-X store
-// (97.50%); gcc-2.7.2 at -G0 (identical 99.93), -O1 71.22, -O3/-Os rejected by cc1;
-// a pointer local before the loop, a per-iteration assignment, an inline cast, an
-// unbounded-array extern, and the probe_example.c store-then-take shape; three
-// permuter runs from this body (1337+1273+1424 iterations, base=20 best=20 each).
-// The unit preset is right: 99.93 against cdk's 89.1.
-// Round 563 re-checks, all from the unparked body: 99.93% / 676 bytes / 169 insns, the
-// same single differing instruction (lui dest plus its addiu source); gcc-2.7.2-cdk -O2
-// 89.1 and -O3 58.61, so the cdk number above is not stale. THE ASSEMBLER IS RULED OUT
-// as the cause of the untied pair: tools/maspsx/aspsx/test_la.py records that every ASPSX
-// from 1.07 to 2.86 expands 'la $4,sym' TIED (lui $a0 / addiu $a0,$a0) and only 2.81+
-// turns it into a gp addiu, so the split had to come from cc1 and not from which
-// assembler ran. No fourth permuter run: levers.md o-untied-hi-lo-split-is says no source
-// shape exists for this residual, so a run can only repeat base=20 best=20.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc14", func_80095CD4);
-#else
+
+// Unprototyped, so kind is passed on as the raw word.
 extern s32 WorldMapResolveStepAgainstTerrain();
+// The third probe call reaches `probe` through the scratch pointer: no saved
+// register is left for it, so the base is rebuilt at the use.
 s32 func_80095CD4(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 kind) {
     s32 height;
+    WorldMapStepScratch* pStep = WORLD_MAP_STEP_SCRATCH;
     s32 count;
     s32 i;
     s32 found;
     s32 ret;
     u16 spriteIndex;
 
-    g_WorldMapStepProbePos.x = pBase->x + ((pDelta->x * scale) >> 12);
-    ((SVec*)0x1F800060)->y = pBase->y + ((pDelta->y * scale) >> 12);
-    ((SVec*)0x1F800060)->z = pBase->z + ((pDelta->z * scale) >> 12);
-    WorldMapWrapPosition((SVec*)0x1F800060);
+    pStep->probe.x = pBase->x + ((pDelta->x * scale) >> 12);
+    pStep->probe.y = pBase->y + ((pDelta->y * scale) >> 12);
+    pStep->probe.z = pBase->z + ((pDelta->z * scale) >> 12);
+    WorldMapWrapPosition(&pStep->probe);
 
     pOut->x = pBase->x + ((pDelta->x * scale) >> 12);
     pOut->y = pBase->y + ((pDelta->y * scale) >> 12);
     pOut->z = pBase->z + ((pDelta->z * scale) >> 12);
     WorldMapWrapPosition(pOut);
 
-    height = WorldMapGetTilePlaneHeight(((SVec*)0x1F800060)->x, ((SVec*)0x1F800060)->z) - 0x20000;
+    height = WorldMapGetTilePlaneHeight(pStep->probe.x, pStep->probe.z) - 0x20000;
     if (height > 0x20000) {
         height = 0x20000;
     }
-    if ((height < ((SVec*)0x1F800060)->y) | (height < -0x280000)) {
-        ((SVec*)0x1F800060)->y = height;
+    if ((height < pStep->probe.y) | (height < -0x280000)) {
+        pStep->probe.y = height;
         pOut->y = height;
     }
-    if ((height > -0x280000) & (((SVec*)0x1F800060)->y < -0x280000)) {
-        ((SVec*)0x1F800060)->y = -0x280000;
+    if ((height > -0x280000) & (pStep->probe.y < -0x280000)) {
+        pStep->probe.y = -0x280000;
         pOut->y = -0x280000;
     }
 
-    count = WorldMapFindSpriteSet((SVec*)0x1F800060, (s16*)&spriteIndex);
+    count = WorldMapFindSpriteSet(&pStep->probe, (s16*)&spriteIndex);
     if (count != 0) {
         found = 0;
         for (i = 0; i < count; i += 2) {
-            if (WorldMapCheckTriangleEdgeSide((SVec*)&g_WorldMapStepProbePos, 0x70, spriteIndex, D_8009D718[i]) == 0) {
+            if (WorldMapCheckTriangleEdgeSide(&pStep->probe, 0x70, spriteIndex, D_8009D718[i]) == 0) {
                 D_8009D718[i] = -1;
                 found += 2;
             }
@@ -1348,7 +1304,6 @@ s32 func_80095CD4(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 kind) {
 done:
     return ret;
 }
-#endif
 
 extern void* D_8009D7C4;
 extern void* D_8009C660;
