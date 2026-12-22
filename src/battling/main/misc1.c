@@ -663,7 +663,7 @@ extern void SystemStringSetColor(void* pString, s32 red, s32 green, s32 blue);
 extern void SystemStringSetHighlightRow(void* pString, s32 lineOffset);
 extern void SystemStringReset(void* pString);
 extern void SystemStringUpdateAndDraw(void* pString, void* pOt, s32 arg);
-extern void BattleUpdateFight(void* pActor1, void* pActor0);
+extern void BattleUpdateFight(BattleActor* pActor1, BattleActor* pActor0);
 
 // The tutorial text has this many lines; the pad scrolls the window's first line.
 #define BATTLE_TUTORIAL_LINE_COUNT 8
@@ -815,7 +815,7 @@ s32 BattleRunScriptSubcommand(s32 mode) {
         SoundStopAllElements();
         break;
     case 1:
-        BattleActorWalkDownGrid((u8*)&g_BattleActor1);
+        BattleActorWalkDownGrid(&g_BattleActor1);
         if (g_BattleActor1.gaugeValue * 0x100 / g_BattleActor1.gaugeMax > g_BattleActor0.gaugeValue * 0x100 / g_BattleActor0.gaugeMax) {
             g_BattleMessageIndex = 0x43;
         } else {
@@ -823,7 +823,7 @@ s32 BattleRunScriptSubcommand(s32 mode) {
         }
         break;
     case 2:
-        BattleActorWalkDownGrid((u8*)&g_BattleActor0);
+        BattleActorWalkDownGrid(&g_BattleActor0);
         break;
     case 3:
         g_BattleCameraPos.vy = -g_BattleActorDistance2D;
@@ -1036,7 +1036,7 @@ extern void BattleYieldTask(void);
 extern void BattleClearTextSpriteEntries(void);
 extern void ModelSetEnvMapUvTransform(s32 a0, s32 a1, s32 a2, s32 a3);
 extern void BattleFreeLightGroup(void* p);
-extern void BattleFreeNodeTree(void* p);
+extern void BattleFreeNodeTree(BattleModelNode* pNode);
 extern void BattleSetScreenResolution(s32 a0, s32 a1);
 extern void BattleSetScreenMode(s32 mode);
 extern void BattleSetTextScale(s32 value);

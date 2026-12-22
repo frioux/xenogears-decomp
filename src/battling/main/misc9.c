@@ -117,7 +117,7 @@ extern void BattleSetStageFogColors(void);
 extern void BattleClearSpanTables(void);
 extern void BattleRenderShadedSpans(s32 pOt, s32 x, s32 z);
 extern void BattleDrawActorShadow(void* pActor, u_long* pOt, MATRIX* pMatrix);
-extern void BattleDrawFrameHud(void* pActor);
+extern void BattleDrawFrameHud(BattleActor* pActor);
 extern void BattleDrawTimedSpritePrims(s32 pOt);
 extern void BattleQueueGaugePrims(void* pA, void* pB);
 extern void AddPrimPolyG4(void* pOt, void* pPrim);

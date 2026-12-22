@@ -134,14 +134,14 @@ extern void BattleEffectQueueLineQuads(VECTOR *pA, VECTOR *pB, s32 type);
 extern void BattleCopyWords(void *, void *, s32);
 extern void BattleDrawParticleSlots(s32);
 
-void BattleEffectUploadClut(u8 *pColor0, u8 *pColor1) {
+void BattleEffectUploadClut(CVECTOR *pColor0, CVECTOR *pColor1) {
     s32 r;
     s32 b;
     s32 g;
 
-    r = pColor0[0] - 0x80;
-    g = pColor0[1] - 0x80;
-    b = pColor0[2] - 0x80;
+    r = pColor0->r - 0x80;
+    g = pColor0->g - 0x80;
+    b = pColor0->b - 0x80;
     if (r < 0) {
         r = 0;
     }
@@ -153,9 +153,9 @@ void BattleEffectUploadClut(u8 *pColor0, u8 *pColor1) {
     }
     g_BattleEffectClutPalette[0] = ((r >> 2) & 0x1F) + ((g << 3) & 0x3E0) + ((b << 8) & 0x7C00) | -0x8000;
 
-    r = pColor1[0] - 0x80;
-    g = pColor1[1] - 0x80;
-    b = pColor1[2] - 0x80;
+    r = pColor1->r - 0x80;
+    g = pColor1->g - 0x80;
+    b = pColor1->b - 0x80;
     if (r < 0) {
         r = 0;
     }

@@ -73,12 +73,6 @@ extern POLY_FT4 g_BattleEffectPolys[2];
 extern TILE g_BattleEffectTiles[2];
 extern DR_MODE g_BattleEffectDrawModes[2];
 
-// The four-word sound data block a slot owns (a position, per
-// BattleUpdateSoundSlotPositions) and that BattleAcquireSoundSlot copies in.
-typedef struct {
-    /* 0x0 */ u32 w[4];
-} BattleSoundPosition; // Size: 0x10
-
 typedef struct {
     /* 0x00 */ u8 positionMode;
     /* 0x01 */ u8 active;
@@ -88,8 +82,8 @@ typedef struct {
     /* 0x06 */ u16 pad6;
     /* 0x08 */ u32 soundEffect;
     /* 0x0C */ u32 elementMask;
-    /* 0x10 */ BattleSoundPosition position;
-    /* 0x20 */ u32* pPosition;
+    /* 0x10 */ VECTOR position;
+    /* 0x20 */ VECTOR* pPosition;
 } BattleSoundSlot; // Size: 0x24
 
 extern BattleSoundSlot g_BattleSoundSlots[];
@@ -108,7 +102,7 @@ extern u8 g_BattleSoundTableType9[];
 
 extern void BattleQueueMessage(BattleActor*, s32);
 extern void BattleActorTryBackstep(BattleActor*, BattleWork*);
-extern void BattleAcquireSoundSlot(u8*, u32, u8*, u32);
+extern void BattleAcquireSoundSlot(u8*, u32, VECTOR*, u32);
 extern s32 BattleStepAngleToward(s32, s16, s16);
 extern void SoundStopAllElements(void);
 extern u32 SoundGetActiveElementMask(u32);
@@ -299,7 +293,7 @@ u8* BattleSetActorSoundTable(BattleActor* pActor) {
     pActor->pSoundTable = pTable;
     return pTable;
 }
-void BattleAcquireSoundSlot(u8* soundEffect, u32 positionMode, u8* pPosition, u32 key) {
+void BattleAcquireSoundSlot(u8* soundEffect, u32 positionMode, VECTOR* pPosition, u32 key) {
     BattleSoundSlot* pSlot;
     BattleSoundSlot* pPick;
     s32 oldestTimer;
@@ -329,9 +323,9 @@ void BattleAcquireSoundSlot(u8* soundEffect, u32 positionMode, u8* pPosition, u3
     pSlot->soundEffect = (u32)soundEffect;
     pSlot->active = 1;
     pSlot->key = key;
-    pSlot->pPosition = (u32*)pPosition;
-    if (pPosition != 0) {
-        pSlot->position = *(BattleSoundPosition*)pPosition;
+    pSlot->pPosition = pPosition;
+    if (pPosition != NULL) {
+        pSlot->position = *pPosition;
     }
     pSlot->timer = 0;
     if (positionMode == 0) {
@@ -357,13 +351,13 @@ void BattleUpdateSoundSlotPositions(void) {
             continue;
         }
         if (pSlot->positionMode == 1) {
-            pos.vx = pSlot->position.w[0];
-            pos.vy = pSlot->position.w[1];
-            pos.vz = pSlot->position.w[2];
+            pos.vx = pSlot->position.vx;
+            pos.vy = pSlot->position.vy;
+            pos.vz = pSlot->position.vz;
         } else {
-            pos.vx = pSlot->pPosition[0];
-            pos.vy = pSlot->pPosition[1];
-            pos.vz = pSlot->pPosition[2];
+            pos.vx = pSlot->pPosition->vx;
+            pos.vy = pSlot->pPosition->vy;
+            pos.vz = pSlot->pPosition->vz;
         }
         pos.vx -= g_BattleViewOrigin.vx;
         pos.vy -= g_BattleViewOrigin.vy;
@@ -414,13 +408,13 @@ void BattlePlaySoundEffectById(u8* soundEffect) {
         BattleAcquireSoundSlot(soundEffect + BATTLE_SPU_ADDR_BASE, 0, NULL, g_PlayTimeVBlanks);
     }
 }
-void BattlePlaySoundEffectByIdx(BattleActor* pActor, s32 soundEffect, u8* pPosition, s32 positionMode) {
+void BattlePlaySoundEffectByIdx(BattleActor* pActor, s32 soundEffect, VECTOR* pPosition, s32 positionMode) {
     if (soundEffect != 0) {
         BattleAcquireSoundSlot((u8*)(soundEffect + BATTLE_SPU_ADDR_BASE), positionMode, pPosition,
                       (soundEffect & 0x7F) | ((pActor->flags >> 20) & 0x80));
     }
 }
-void BattlePlayActorSoundPair(BattleActor* pActor, s32 sound, u8* pPosition, s32 positionMode) {
+void BattlePlayActorSoundPair(BattleActor* pActor, s32 sound, VECTOR* pPosition, s32 positionMode) {
     s32 soundId;
 
     if (sound == 0) {

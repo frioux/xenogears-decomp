@@ -431,11 +431,10 @@ typedef struct BattleActor {
     /* 0x09A0 */ BattleMessageQueue messageQueue;
     /* 0x09C3 */ u8 actionIndex;
     /* 0x09C4 */ u8 pad9C4[0x8];
-    // One record per state the actor can be put in; g_BattleStateSlotIndex walks it
-    // a record at a time as the battle advances.
+    // The last 256 frames of the actor, a ring g_BattleStateSlotIndex walks.
     /* 0x09CC */ BattleReplayFrame stateSlots[256];
     /* 0x15CC */ BattleReplayFrame* pState;
-    // The record after pState's, the one BattleUpdateReplay sets up for the next state.
+    // The record after pState's.
     /* 0x15D0 */ BattleReplayFrame* pNextState;
     // The effect tint, copied from the script block's +0x10..+0x12 by BattleInitActor
     // (handed to BattleEffectSetColor).

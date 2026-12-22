@@ -95,7 +95,7 @@ extern void BattleAttachModelPart(void* pA, void* pB);
 extern void BattleAppendListEntry(void* pList, void* pNode);
 extern void* BattleLoadArchiveEntry(s32 arg);
 extern void BattleAttachActorPrims(void* pData);
-extern s32 BattleCheckActorBelowBreakThreshold(s32 arg0, s32 arg1);
+extern s32 BattleCheckActorBelowBreakThreshold(BattleActor* pActor, s32 checkGaugeLimit);
 void BattleAddSharedPrim(void);
 
 
@@ -178,7 +178,7 @@ extern void BattleInitHudQuads(BattleTextureArchive* pArchive);
 extern void BattleLoadTextureTimAndPrims(BattleTextureArchive* pArchive);
 extern void BattleInitSpriteRectTable(void);
 extern void BattleInitMessageWindow(void);
-extern void BattleFreeNodeTree(void* pNode);
+extern void BattleFreeNodeTree(BattleModelNode* pNode);
 extern void BattleInitTextWindow(void);
 extern void BattleEffectInitResources(void);
 extern void BattleResetState(void);
@@ -1189,13 +1189,13 @@ void BattleQueueGaugeBarPrims(u8* pOt, POLY_F4* pBase, s32 value, s32 isFlipped)
     AddPrim(pOt, &pBase[2]);
 }
 
-s32 BattleSetGaugeBarPrimColor(s32 actor, POLY_F4* pPrim) {
+s32 BattleSetGaugeBarPrimColor(BattleActor* pActor, POLY_F4* pPrim) {
     u32 color;
 
-    if (BattleCheckActorBelowBreakThreshold(actor, 0) != 0) {
+    if (BattleCheckActorBelowBreakThreshold(pActor, 0) != 0) {
         return 0;
     }
-    if (BattleCheckActorBelowBreakThreshold(actor, 1) != 0) {
+    if (BattleCheckActorBelowBreakThreshold(pActor, 1) != 0) {
         color = BATTLE_GAUGE_METER_COLOR_WHITE;
         setlen(pPrim, 5);
     } else {

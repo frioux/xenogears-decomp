@@ -153,10 +153,10 @@ extern void BattleEffectSpawnEntries(BattleEffect *, MATRIX *, s32);
 extern void BattleEffectUpdateEntries(BattleEffect *, u8 *, MATRIX *);
 extern BattleEffectTemplate g_BattleEffectTemplateTable[];
 extern void BattleNormalizeVectorToShort(VECTOR *, SVECTOR *);
-extern void BattlePlayActorSoundPair(u8 *, s32, void *, s32);
+extern void BattlePlayActorSoundPair(BattleActor *, s32, VECTOR *, s32);
 extern s32 g_BattleFrameCounter;
 extern void BattleEffectAddLineSlot(s32, void *, s32, s32);
-extern void BattleEffectSetColor(u8 *);
+extern void BattleEffectSetColor(CVECTOR *);
 extern s32 BattleGetFloorHeightAtPosition(VECTOR *, s32);
 extern s32 BattleVectorLength(VECTOR *);
 extern void BattleQueueLineQuad(VECTOR *, VECTOR *, CVECTOR *);
@@ -167,7 +167,7 @@ extern s32 g_BattleGaugeHighlightValue;
 extern s32 BattleEffectPackKey(s32, u8, s16, s32);
 extern void BattleEffectAddBeamSlot(s32, void *, void *, s32);
 extern void BattleEffectQueueLineByType(VECTOR *, VECTOR *, s32);
-extern void BattlePlaySoundEffectByIdx(BattleActor *, s32, u8 *, s32);
+extern void BattlePlaySoundEffectByIdx(BattleActor *, s32, VECTOR *, s32);
 extern void BattleResetPartAnim(BattleAnim *);
 extern s32 BattleStepPartAnim(BattleAnim *, s32, s32);
 extern BattlePartMode g_BattlePartModeTable[];
@@ -212,7 +212,7 @@ extern s32 ControllerGetType(s32 controllerIndex);
 extern u8 ControllerStickToAnalogX(s32 buttonState);
 extern u8 ControllerStickToAnalogY(s32 buttonState);
 extern s32 BattleEffectAddSlotFromVector(VECTOR* pVec, s32 action);
-extern s32 BattleActorStopSound(u8* p, s32 idx);
+extern s32 BattleActorStopSound(BattleActor* p, s32 idx);
 extern s32 BattleStepAngleToward(s32 value, s32 max, s32 step);
 extern u8 g_BattleCameraLerpFrames;
 extern s32 g_BattleElapsedFrames;
@@ -399,7 +399,7 @@ void BattleSpawnEffectSlot(VECTOR *pPos, VECTOR *pPrevPos, BattleActor *pActor, 
     pSlot->key = key;
     pSlot->percent = percent;
     if (pEntry->soundId != 0) {
-        BattlePlayActorSoundPair(pActor, pEntry->soundId, pSlot, 2);
+        BattlePlayActorSoundPair(pActor, pEntry->soundId, &pSlot->pos, 2);
     }
     BattleScaleSVectorGpf12(&pSlot->direction, &pSlot->velocity, pSlot->scale);
     pSlot->pos = *pPos;
@@ -800,9 +800,9 @@ void BattleActorRunModelScript(BattleActor *pActor, s16 frame, s16 count) {
                             break;
                         case BATTLE_SCRIPT_SOUNDS:
                             if (!soundsPlayed) {
-                                BattlePlaySoundEffectByIdx(pActor, pEntry->partIndex0, (u8 *)pActor, 2);
+                                BattlePlaySoundEffectByIdx(pActor, pEntry->partIndex0, &pActor->position, 2);
                                 soundsPlayed = 1;
-                                BattlePlaySoundEffectByIdx(pActor, pEntry->partIndex1, (u8 *)pActor, 2);
+                                BattlePlaySoundEffectByIdx(pActor, pEntry->partIndex1, &pActor->position, 2);
                             }
                             break;
                         case BATTLE_SCRIPT_EFFECT:
@@ -1376,16 +1376,16 @@ s32 BattleActorResolveHits(BattleActor* pActor) {
         hitAngle = (ratan2(pShot->velocity.vx, pShot->velocity.vz) - pActor->angle) & 0xFFF;
         if ((u32)(hitAngle - 0x601) >= 0x3FF) {
             if (pActor->flags & 4) {
-                BattlePlayActorSoundPair((u8*)pActor, 0xF, &hitPos, 1);
+                BattlePlayActorSoundPair(pActor, 0xF, &hitPos, 1);
                 amount = amount / 2;
                 pActor->lightAlpha = 0x80;
             } else {
-                BattlePlayActorSoundPair((u8*)pActor, 0xC, &hitPos, 1);
+                BattlePlayActorSoundPair(pActor, 0xC, &hitPos, 1);
             }
         } else {
             amount = amount * 2;
             hitType = 3;
-            BattlePlayActorSoundPair((u8*)pActor, 0xC, &hitPos, 1);
+            BattlePlayActorSoundPair(pActor, 0xC, &hitPos, 1);
         }
         stateTimer = pActor->stateTimer;
         reentryTimer = pActor->knockbackReentryTimer;
@@ -1437,14 +1437,14 @@ s32 BattleActorResolveHits(BattleActor* pActor) {
         hitPos.vx = g_BattleHitPointX;
         hitPos.vz = g_BattleHitPointZ;
         if (pActor->flags & 4) {
-            BattlePlayActorSoundPair((u8*)pActor, 0xF, &hitPos, 1);
+            BattlePlayActorSoundPair(pActor, 0xF, &hitPos, 1);
             amount = pHitSlot->slotFlags.byte.gaugePercent >> 1;
             g_BattleEffectPos = hitPos;
             g_BattleEffectEntryCount = 4;
             pActor->lightAlpha = 0xC0;
             pActor->stateFlags |= 0x20;
         } else {
-            BattlePlayActorSoundPair((u8*)pActor, pHitSlot->soundId, &hitPos, 1);
+            BattlePlayActorSoundPair(pActor, pHitSlot->soundId, &hitPos, 1);
             BattleEffectAddSlotFromVector(&hitPos, 0);
             g_BattleEffectPos = hitPos;
             g_BattleEffectEntryCount = 0x10;
@@ -2242,15 +2242,15 @@ void BattleUpdateActorState(BattleActor* p) {
                 BattleEffectAddSlotFromVector(&p->edgeMidPos, 9);
                 p->vy -= 0x8C;
                 p->state |= 2;
-                BattleActorStopSound((u8*)p, 0xA);
-                BattlePlayActorSoundPair((u8*)p, 0xA, &p->edgeMidPos, 2);
+                BattleActorStopSound(p, 0xA);
+                BattlePlayActorSoundPair(p, 0xA, &p->edgeMidPos, 2);
             }
             break;
         case 5:
             p->modelIndex = 0xF;
             p->prevPartIndex = BATTLE_PART_INDEX_NONE;
             ((ActorFlagBits*)&p->flags)->modelChange = 1;
-            BattlePlayActorSoundPair((u8*)p, 0xE, p, 2);
+            BattlePlayActorSoundPair(p, 0xE, &p->position, 2);
             p->actionPhaseTimer = 6;
             p->actionPhase = 4;
             break;
@@ -2646,7 +2646,7 @@ void BattleActorUpdateGroundMovement(BattleActor* p) {
         p->flags |= BATTLE_ACTOR_FLAG_GROUNDED;
         if (p->state == 4) {
             if (!(p->stateFlags & 0x10)) {
-                BattlePlayActorSoundPair(p, 0xD, p, 2);
+                BattlePlayActorSoundPair(p, 0xD, &p->position, 2);
                 BattleUpdateControllerActuator(p, 6);
             }
             p->stateFlags |= 0x10;
@@ -2863,7 +2863,7 @@ void BattleActorUpdateVertexPositionsAndEffects(BattleActor* p) {
             BattleActorStopSound(p, 9);
             break;
         case 1:
-            BattlePlayActorSoundPair(p, 7, p, 2);
+            BattlePlayActorSoundPair(p, 7, &p->position, 2);
             BattleActorStopSound(p, 9);
             break;
         case 2:
