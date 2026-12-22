@@ -193,16 +193,14 @@ extern u8 g_MenuCardCheckInterval;
 extern u16 g_MenuCellPrimXs[];
 extern u16 g_MenuCellPrimYs[];
 
-// 99.70%, 2084 bytes = retail's size, 3 lines. Retail copies rebuildWindow = waited (move s6,s4)
-// in the delay slot of the FIRST cardStatus test, right after waited = 0, and never sets s6
-// again: rebuildWindow is always 0 in retail and the savePreviewBuilt store at the end is
-// dead code. This body keeps the copy below that if block, which is not what retail does.
-// Written where retail has it, cse1 folds the copy to 'move s6,zero' and combine then drops the
-// final test (its nonzero bits are 0): 9 insns short. So cse must not know waited == 0 at the
-// copy, i.e. a label or a barrier sat between them and left no code. Ruled out: chained/separate
-// assignments in every integer type, assignment in the condition, the copy in an else arm of ==,
-// !=, &&, ||, nested ifs, switch or goto (all fold, or load the two status bytes separately), an
-// enclosing while (1) with break or return, a one-pass for, a do-while on the flag.
+// Parked: 99.70%, 2084 bytes = retail's size. Retail copies rebuildWindow = waited (move s6,s4)
+// just after waited = 0, before the first cardStatus test, and never sets s6 again; this body
+// copies after that if block. With the copy in retail's place cse folds it to 0 and combine drops
+// the last test (9 insns short), so waited's 0 is not a constant to cse: it is an expression that
+// only combine proves zero. Probe that matches: 'waited = <u8 field> >> 8; rebuildWindow = waited;'
+// before the test, waited u_char (also '*(u16*)cardStatus >> 16'); the load is deleted, so retail
+// does not show the operand. s8/u16 waited, '& 0x100', '<< 8', '/ 0x100' and '> 0xFF' miss. Also
+// ruled out: constants in any type, an else arm, switch, enclosing loops.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", MenuReadCardSaves);
 #else
@@ -999,7 +997,7 @@ u_char MenuLoadGameFromCard(void) {
                     pData = pBuffer;
                     g_Menu->pManager->savePreviewBuilt = 0;
                     MenuSetCardProgressBarState(1);
-                    do {
+                    while (1) {
                         MenuRenderFrame();
                         retry = 5;
                         do {
@@ -1010,29 +1008,29 @@ u_char MenuLoadGameFromCard(void) {
                         } while (fd == 0 && --retry != 0);
                         if (fd == 0) {
                             close(fileFd);
-                            goto freeBuffer;
+                            break;
                         }
                         offset += 0x100;
                         pData += 0x100;
-                    } while (offset < (g_Menu->pCardData->saveBlockCount << 13));
-                    close(fd);
-                    // The file's second 0x100 block starts the save; its last byte is the checksum.
-                    do {
-                        pData = pBuffer + 0x100;
-                        sum = 0;
-                        for (count = 0; count < 0x1EFF; count++) {
-                            sum += *pData++;
-                        }
-                        if (sum == *pData) {
+                        if (offset >= (g_Menu->pCardData->saveBlockCount << 13)) {
+                            close(fd);
+                            // The file's second 0x100 block starts the save; its last byte is the checksum.
                             pData = pBuffer + 0x100;
-                            MenuLoadResourceSet(1);
-                            MenuApplySaveSlot((u32*)pData);
-                            MenuLoadResourceSet(0x11);
+                            sum = 0;
+                            for (count = 0; count < 0x1EFF; count++) {
+                                sum += *pData++;
+                            }
+                            if (sum == *pData) {
+                                pData = pBuffer + 0x100;
+                                MenuLoadResourceSet(1);
+                                MenuApplySaveSlot((u32*)pData);
+                                MenuLoadResourceSet(0x11);
+                            } else {
+                                fd = 0;
+                            }
                             break;
                         }
-                        fd = 0;
-                    } while (0);
-                freeBuffer:
+                    }
                     HeapFree(pBuffer);
                 }
                 MenuSetCardProgressBarState(2);
