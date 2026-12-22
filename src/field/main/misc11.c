@@ -4,6 +4,7 @@
 #include "field/main.h"
 #include "field/camera.h"
 #include "field/actor.h"
+#include "field/world.h"
 #include "field/script_vm.h"
 #include "field/text_box.h"
 #include "field/particles.h"
@@ -289,7 +290,6 @@ int FieldScriptVMAdvanceIpReturnAlt(void) {
     return ip;
 }
 
-extern u_int* g_FieldWalkmeshMaterialFlags;
 
 void FieldScriptSetRecordByte(int index, int byteIndex, u_int value);
 void FieldResetCurrentActorMovement(void);
@@ -1633,26 +1633,14 @@ void FieldScriptCheckTriggerZone(void) {
     g_FieldScriptMaxInstructionCount += 1;
 }
 
-// MATCH (192 bytes / 48 insns, retail's exact size; check_bin OK). objdiff reads 99.79 because
-// the one %hi/%lo pair is `g_Scene + 0x180` here and `g_FieldActors` in splat's expected asm:
-// both name 0x800AFB10, so the linked bytes are identical. The base has to survive copy
-// propagation for retail's shape (`la base` / `addiu a0,base,-0xAC` / `lw a1,0(base)`): a bare
-// symbol base (`&g_FieldActors`) always folds the -0xAC into one %lo, and a struct-typed
-// pointer variable folds into two independent pairs - only a struct-member address reached
-// through a (u8*) cast stays in a register. misc8's FieldActorWorldToScreenPosition (parked
-// 95.25) is the same function and should take this same spelling; untested there.
 void FieldProjectActorOriginToScreen(int* pScreenX, int* pScreenY) {
     SVECTOR origin;
     MATRIX transformMatrix;
     long sxy;
     long p;
     long flag;
-    FieldActor** pActorList;
 
-    // The actor list pointer sits 0xAC bytes after g_Scene.worldToScreenMatrix
-    // (0x800AFB10 = the g_FieldActors symbol); retail anchors both on that one base.
-    pActorList = (FieldActor**)((u8*)&g_Scene.worldToScreenMatrix + 0xAC);
-    CompMatrix((MATRIX*)((u8*)pActorList - 0xAC), &(*pActorList)[FieldScriptVMGetActorIndexOrDefault(1)].childMatrix, &transformMatrix);
+    CompMatrix(&g_Scene.worldToScreenMatrix, &g_FieldActors[FieldScriptVMGetActorIndexOrDefault(1)].childMatrix, &transformMatrix);
     origin.vx = 0;
     origin.vy = 0;
     origin.vz = 0;
@@ -1724,13 +1712,7 @@ void FieldScriptCheckActorWalkmeshId(void) {
 
 
 
-typedef struct {
-    /* 0x0 */ undefined8 unk0[0xC];
-    /* 0xC */ u8 material;
-    /* 0xD */ undefined8 padD;
-} FieldWalkmeshTriangle; // Size: 0xE
 
-extern FieldWalkmeshTriangle* g_FieldWalkmeshTriangles[];
 
 void FieldScriptCheckActorWalkmeshMaterial(void) {
     ActorData* pActor;

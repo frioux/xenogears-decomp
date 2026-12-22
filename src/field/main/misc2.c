@@ -2,6 +2,7 @@
 #include "psyq/libsn.h"
 #include "field/main.h"
 #include "field/actor.h"
+#include "field/world.h"
 #include "field/camera.h"
 #include "system/math.h"
 #include "system/controller.h"
@@ -173,7 +174,6 @@ void FieldMathIntersectLines(SVec4* pA, SVec4* pB, SVec4* pOut) {
     pOut->y = pB->y + ((t * nB.vz) >> 12);
 }
 
-extern VECTOR g_CameraEye;
 
 // 91.81% with the launder below (408 bytes, retail 412): retail keeps &g_CamInterpolation in $s0
 // across FieldMatrixSetIdentity (the argument is $s0+0x2C = g_Scene.camRotationMatrix) and reaches
@@ -331,8 +331,6 @@ void FieldUpdateSceneDollyAngle(void) {
 }
 extern int func_8007CD80(VECTOR* pPos, SVECTOR* pPoints, SVec4* pOut);
 extern void FieldRotateEyeAboutAt(VECTOR* pEye, VECTOR* pAt);
-extern VECTOR g_CameraEye2;
-extern VECTOR g_CameraAt2;
 extern int g_FieldCameraAtYLatched;
 extern u_char g_FieldCameraAtFollowTargetY;
 
@@ -414,20 +412,12 @@ int FieldCameraUpdateFromTarget(VECTOR* pPos, int param) {
 }
 
 
-extern VECTOR g_CameraEye;
-extern VECTOR g_CameraEye2;
-extern VECTOR g_CameraAt;
-extern VECTOR g_CameraAt2;
-extern s32 g_FieldCameraShakeOffset;
-extern s32 g_FieldCameraShakeOffsetY;
-extern s32 g_FieldCameraShakeOffsetZ;
 extern s32 g_FieldCameraSnapFrames;
 extern int rand(void);
 // Retail reads and writes the first word of g_CameraEye with a bare symbolic
 // `lui`/`lw` plus `lui $at`/`sw` pair, which cc1 emits only for a SCALAR symbol; the
 // VECTOR spelling makes cse keep the address in a register and costs the match. Same
 // reason as the g_CamAtMovementCurrent scalars further down.
-extern long g_CameraEyeVx __asm__("g_CameraEye");
 
 // A camera coordinate only takes a step when the step cannot overshoot it.
 // The difference is spelled out instead of held in a local: retail computes the
@@ -472,7 +462,7 @@ void FieldCameraInterpolateAndShake(void) {
     atStepSq = g_CamInterpolation.atStepDistance * g_CamInterpolation.atStepDistance;
     eyeStepSq = g_CamInterpolation.eyeStepDistance * g_CamInterpolation.eyeStepDistance;
 
-    FIELD_CAMERA_STEP(g_CameraEyeVx, g_CameraEye2.vx, g_CamInterpolation.eyeStepDistance, eyeStepSq);
+    FIELD_CAMERA_STEP(g_CameraEye.vx, g_CameraEye2.vx, g_CamInterpolation.eyeStepDistance, eyeStepSq);
     FIELD_CAMERA_STEP(g_CameraEye.vz, g_CameraEye2.vz, g_CamInterpolation.eyeStepDistance, eyeStepSq);
     FIELD_CAMERA_STEP(g_CameraEye.vy, g_CameraEye2.vy, g_CamInterpolation.eyeStepDistance, eyeStepSq);
     FIELD_CAMERA_STEP(g_CameraAt.vx, g_CameraAt2.vx, g_CamInterpolation.atStepDistance, atStepSq);
@@ -521,28 +511,12 @@ void FieldCameraInterpolateAndShake(void) {
 }
 
 
-extern s16 g_FieldCameraMode;
-extern u16 g_CamMovementFlags;
-extern s16 g_CamAtMovementDuration;
-extern s16 g_CamEyeMovementDuration;
-extern VECTOR g_CamAtMovementCurrent;
-extern VECTOR g_CamAtMovementDelta;
-extern VECTOR g_CamEyeMovementCurrent;
-extern VECTOR g_CamEyeMovementDelta;
 // Scalar spellings of existing storage: the words of the four movement vectors and the first
 // word of g_CamInterpolation, reached by FieldCameraUpdate below. cc1 emits retail's bare
 // `lui %hi`/`lw %lo(reg)` + `lui at`/`sw %lo(at)` pair only for a SCALAR symbol; every
 // aggregate spelling (`g_V.vx`, `*(s32*)&g_V`, `((s32*)&g_V)[0]`, a pointer local)
 // materialises the address instead, and the body then loses the match (90.85%).
-extern long g_CamAtMovementCurrentVx __asm__("g_CamAtMovementCurrent");
-extern long g_CamAtMovementCurrentVy __asm__("g_CamAtMovementCurrent+4");
-extern long g_CamAtMovementCurrentVz __asm__("g_CamAtMovementCurrent+8");
-extern long g_CamEyeMovementCurrentVx __asm__("g_CamEyeMovementCurrent");
-extern long g_CamEyeMovementCurrentVy __asm__("g_CamEyeMovementCurrent+4");
-extern long g_CamEyeMovementCurrentVz __asm__("g_CamEyeMovementCurrent+8");
-extern long g_CamInterpolationAtStep __asm__("g_CamInterpolation");
 extern u16 g_FieldPlayerActorIndex16;
-extern s16 g_FieldWalkmeshTriCount;
 extern s32 g_FieldCameraStepDecayCounter;
 extern s32 g_FieldCameraDollyFrameCounter;
 extern int func_8007B1C4(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pNormal);
@@ -578,10 +552,10 @@ void FieldCameraUpdate(void) {
     case 0:
         g_FieldCameraDollyFrameCounter = 0;
         if ((g_FieldCameraStepDecayCounter & 3) == 0) {
-            if (g_CamInterpolationAtStep < 9) {
-                g_CamInterpolationAtStep = FIELD_CAMERA_STEP_DISTANCE_MIN;
+            if (g_CamInterpolation.atStepDistance < 9) {
+                g_CamInterpolation.atStepDistance = FIELD_CAMERA_STEP_DISTANCE_MIN;
             } else {
-                g_CamInterpolationAtStep -= 2;
+                g_CamInterpolation.atStepDistance -= 2;
             }
             if (g_CamInterpolation.eyeStepDistance < 9) {
                 g_CamInterpolation.eyeStepDistance = FIELD_CAMERA_STEP_DISTANCE_MIN;
@@ -623,9 +597,9 @@ void FieldCameraUpdate(void) {
         if (flags & FIELD_CAMERA_AT_MOVEMENT_ACTIVE) {
             duration = g_CamAtMovementDuration;
             if (duration != 0) {
-                g_CamAtMovementCurrentVx += g_CamAtMovementDelta.vx;
-                g_CamAtMovementCurrentVy += g_CamAtMovementDelta.vy;
-                g_CamAtMovementCurrentVz += g_CamAtMovementDelta.vz;
+                g_CamAtMovementCurrent.vx += g_CamAtMovementDelta.vx;
+                g_CamAtMovementCurrent.vy += g_CamAtMovementDelta.vy;
+                g_CamAtMovementCurrent.vz += g_CamAtMovementDelta.vz;
             }
             duration--;
             g_CamAtMovementDuration = duration;
@@ -641,9 +615,9 @@ void FieldCameraUpdate(void) {
         if (flags & FIELD_CAMERA_EYE_MOVEMENT_ACTIVE) {
             duration = g_CamEyeMovementDuration;
             if (duration != 0) {
-                g_CamEyeMovementCurrentVx += g_CamEyeMovementDelta.vx;
-                g_CamEyeMovementCurrentVy += g_CamEyeMovementDelta.vy;
-                g_CamEyeMovementCurrentVz += g_CamEyeMovementDelta.vz;
+                g_CamEyeMovementCurrent.vx += g_CamEyeMovementDelta.vx;
+                g_CamEyeMovementCurrent.vy += g_CamEyeMovementDelta.vy;
+                g_CamEyeMovementCurrent.vz += g_CamEyeMovementDelta.vz;
             }
             duration--;
             g_CamEyeMovementDuration = duration;
@@ -788,15 +762,7 @@ int FieldMathUpdateAngle(int curAngle, int targetAngle, int delta) {
 
 extern MATRIX D_800AFC30;
 extern MATRIX g_FieldPreviousViewMatrix;
-extern s32 g_FieldCameraShakeOffset;
-extern s32 g_FieldCameraShakeOffsetY;
-extern s32 g_FieldCameraShakeOffsetZ;
 extern SVECTOR g_FieldRotationVector;
-extern VECTOR g_CameraEye;
-extern VECTOR g_CameraAt;
-extern VECTOR g_CameraUp;
-extern VECTOR g_CameraAt2;
-extern VECTOR g_CameraEye2;
 extern s32 D_800B00B4;
 extern s16 g_FieldActorUpdateAngle;
 extern u_char g_FieldDisableActorRender;
@@ -808,19 +774,6 @@ extern void func_80281B00(const char* pName);
 extern void func_800223B0(SpriteData* pSpriteData, s16 direction);
 extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
 extern long FieldGetVec2Magnitude(long x, long z);
-
-// The camera vectors and the scene's view matrix as one block: retail reaches g_CameraEye,
-// g_CameraUp and g_Scene.viewMatrix off a single base register.
-typedef struct {
-    /* 0x000 */ VECTOR eye; // g_CameraEye
-    /* 0x010 */ VECTOR at; // g_CameraAt
-    /* 0x020 */ VECTOR up; // g_CameraUp
-    /* 0x030 */ VECTOR eye2; // g_CameraEye2
-    /* 0x040 */ VECTOR at2; // g_CameraAt2
-    /* 0x050 */ u8 unk50[0xC0];
-    /* 0x110 */ MATRIX viewMatrix; // g_Scene.viewMatrix
-} FieldCameraBlock; // Size: 0x130
-extern FieldCameraBlock g_Cam __asm__("g_CameraEye");
 
 void func_800739C0(void) {
     VECTOR eye;
@@ -834,37 +787,37 @@ void func_800739C0(void) {
     RotMatrix(&g_FieldRotationVector, &D_800AFC30);
     D_800AFC30.t[0] = D_800AFC30.t[1] = D_800AFC30.t[2] = 0;
 
-    g_CamInterpolation.curAngleY = ratan2(g_Cam.at.vz - g_Cam.eye.vz,
-        g_Cam.at.vx - g_Cam.eye.vx) - 0x400;
-    g_CamInterpolation.targetAngleY = ratan2(g_Cam.at2.vz - g_Cam.eye2.vz,
-        g_Cam.at2.vx - g_Cam.eye2.vx) - 0x400;
-    D_800B00B4 = ratan2(FieldGetVec2Magnitude((g_Cam.at.vx - g_Cam.eye.vx) >> 16,
-            (g_Cam.at.vz - g_Cam.eye.vz) >> 16),
-        (g_Cam.at.vy - g_Cam.eye.vy) >> 16);
+    g_CamInterpolation.curAngleY = ratan2(g_CameraAt.vz - g_CameraEye.vz,
+        g_CameraAt.vx - g_CameraEye.vx) - 0x400;
+    g_CamInterpolation.targetAngleY = ratan2(g_CameraAt2.vz - g_CameraEye2.vz,
+        g_CameraAt2.vx - g_CameraEye2.vx) - 0x400;
+    D_800B00B4 = ratan2(FieldGetVec2Magnitude((g_CameraAt.vx - g_CameraEye.vx) >> 16,
+            (g_CameraAt.vz - g_CameraEye.vz) >> 16),
+        (g_CameraAt.vy - g_CameraEye.vy) >> 16);
 
     SetTempStack(SCRATCH_STACK_TOP);
     FieldCameraUpdate();
     ResetTempStack();
 
-    eye.vx = g_Cam.eye.vx;
-    eye.vy = g_Cam.eye.vy;
-    eye.vz = g_Cam.eye.vz;
+    eye.vx = g_CameraEye.vx;
+    eye.vy = g_CameraEye.vy;
+    eye.vz = g_CameraEye.vz;
     eye.vx += g_FieldCameraShakeOffset;
     eye.vy += g_FieldCameraShakeOffsetY;
     eye.vz += g_FieldCameraShakeOffsetZ;
-    at.vx = g_Cam.at.vx;
-    at.vy = g_Cam.at.vy;
-    at.vz = g_Cam.at.vz;
+    at.vx = g_CameraAt.vx;
+    at.vy = g_CameraAt.vy;
+    at.vz = g_CameraAt.vz;
     at.vx += g_FieldCameraShakeOffset;
     at.vy += g_FieldCameraShakeOffsetY;
     at.vz += g_FieldCameraShakeOffsetZ;
 
     if (g_FieldSkipCounter != 0) {
-        FieldMatrixLookAt(&g_Cam.viewMatrix, &eye, &at, &g_Cam.up);
-        g_FieldPreviousViewMatrix = g_Cam.viewMatrix;
+        FieldMatrixLookAt(&g_Scene.viewMatrix, &eye, &at, &g_CameraUp);
+        g_FieldPreviousViewMatrix = g_Scene.viewMatrix;
     } else {
-        g_Cam.viewMatrix = g_FieldPreviousViewMatrix;
-        FieldMatrixLookAt(&g_FieldPreviousViewMatrix, &eye, &at, &g_Cam.up);
+        g_Scene.viewMatrix = g_FieldPreviousViewMatrix;
+        FieldMatrixLookAt(&g_FieldPreviousViewMatrix, &eye, &at, &g_CameraUp);
     }
 
     SetTempStack(SCRATCH_STACK_TOP);
@@ -1024,7 +977,6 @@ void func_80074108(void) {
     SVECTOR vecRot; // 0xB0
     VECTOR vecEye; // 0xB8
     VECTOR vecAt; // 0xC8
-    FieldCameraVectors* pCamera;
     FieldActor* pActor;
     s16 nTargetAngle;
     u8 nDollyStop;
@@ -1051,16 +1003,15 @@ void func_80074108(void) {
     SetGeomScreen(FIELD_SPRITE_SHEET_WIDTH);
     SetGeomOffset(0x10A, 0xA6);
 
-    pCamera = (FieldCameraVectors*)&g_CameraEye.vy;
     vecAt.vx = 0;
     vecAt.vy = 0;
     vecAt.vz = 0;
     vecEye.vx = 0;
-    vecEye.vy = pCamera->eyeY - g_CameraAt.vy;
+    vecEye.vy = g_CameraEye.vy - g_CameraAt.vy;
     nMagnitude = FieldGetVec2Magnitude((g_CameraEye.vx - g_CameraAt.vx) >> 16,
         (g_CameraEye.vz - g_CameraAt.vz) >> 16);
     vecEye.vz = -nMagnitude << 16;
-    FieldMatrixLookAt(&matView, &vecEye, &vecAt, &pCamera->up);
+    FieldMatrixLookAt(&matView, &vecEye, &vecAt, &g_CameraUp);
 
     FieldMatrixSetIdentity(&matProj);
     matProj.t[2] = FIELD_SPRITE_SHEET_WIDTH;
@@ -1150,12 +1101,9 @@ void func_80074108(void) {
 // Returns 1 if an actor wants its position reported to the script VM
 int FieldAnyActorHasFlag8000(void) {
     int i;
-    FieldActor* pActors;
 
     for (i = 0; i < g_FieldNumActors; i++) {
-        // The actor array is read once, not per iteration
-        pActors = *(FieldActor**)&g_FieldActors;
-        if (!(pActors[i].status & 0x40) && (pActors[i].status & 0x8000)) {
+        if (!(g_FieldActors[i].status & 0x40) && (g_FieldActors[i].status & 0x8000)) {
             return 1;
         }
     }
@@ -1262,9 +1210,6 @@ extern s32 g_FieldScreenShakeOffsetY;
 extern s32 g_FieldScreenShakeOffsetZ;
 extern s32 g_FieldActiveActorCount;
 extern MATRIX D_800AFC30;
-extern s16 D_800AFB04;
-extern s16 D_800AFB06;
-extern s16 D_800AFB08;
 extern s32 g_FieldModelScriptActorIndex;
 extern s32 g_FieldModelScriptWordIndex;
 extern void LibGearGetJointMatrix(MATRIX* pMatrix, MATRIX* pOut, int index, int jointIndex);
@@ -1436,7 +1381,7 @@ void FieldRenderModels(void) {
             localMatrix = modelMatrix;
             ScaleMatrix(&localMatrix, &halfScale);
             func_80030B14(&localMatrix);
-            func_80030C40(D_800AFB04, D_800AFB06, D_800AFB08);
+            func_80030C40(g_FieldWorld.ambientR, g_FieldWorld.ambientG, g_FieldWorld.ambientB);
         }
         g_ModelRenderTestFlags = 0;
         if (!(g_FieldActors[i].status & 0x20)) {
@@ -1552,8 +1497,6 @@ void FieldAddPrimitives(u_long* ot, u_long* pPrimList, int size) {
     AddPrims(ot, pPrimList + size, pPrimList);
 }
 
-extern VECTOR g_CameraEye;
-extern VECTOR g_CameraAt;
 extern s16 g_FieldScreenEffectEnabled;
 extern s32 g_FieldScreenEffectSuppressed;
 extern s32 g_FieldScreenEffectData;
@@ -1801,7 +1744,6 @@ extern s32 g_GfxOTDepthShift;
 // The actor array pointer viewed as a lone global rather than as the FieldActorTable member:
 // through the member cc1 keeps the table's address in a register across the loop, which
 // retail does not do here.
-extern FieldActor* g_FieldActorArray __asm__("g_FieldActors");
 
 // Draws every field actor's sprite, or places its gear model.
 void func_80075B44(u_long* pOt, s32 renderContextIndex) {
@@ -1844,7 +1786,7 @@ void func_80075B44(u_long* pOt, s32 renderContextIndex) {
 
     gearIndex = 0;
     for (i = 0; i < g_FieldActiveActorCount; i++) {
-        pActor = (FieldActor*)(i * sizeof(FieldActor) + (mem_addr)g_FieldActorArray);
+        pActor = (FieldActor*)(i * sizeof(FieldActor) + (mem_addr)g_FieldActors);
         status = pActor->status;
         if (!(status & 0x40)) {
             continue;
@@ -1855,17 +1797,17 @@ void func_80075B44(u_long* pOt, s32 renderContextIndex) {
         pActor->childMatrix = pActor->transformMatrix;
         if (!(flags & 0x2000)) {
             gte_SetRotMatrixRows_gpr(&g_Scene.worldToScreenMatrix);
-            gte_ldclmv(&g_FieldActorArray[i].transformMatrix.m[0][0]);
+            gte_ldclmv(&g_FieldActors[i].transformMatrix.m[0][0]);
             gte_mvmva(1, 0, 3, 3, 0);
             gte_stclmv(&screenMatrix.m[0][0]);
-            gte_ldclmv(&g_FieldActorArray[i].transformMatrix.m[0][1]);
+            gte_ldclmv(&g_FieldActors[i].transformMatrix.m[0][1]);
             gte_mvmva(1, 0, 3, 3, 0);
             gte_stclmv(&screenMatrix.m[0][1]);
-            gte_ldclmv(&g_FieldActorArray[i].transformMatrix.m[0][2]);
+            gte_ldclmv(&g_FieldActors[i].transformMatrix.m[0][2]);
             gte_mvmva(1, 0, 3, 3, 0);
             gte_stclmv(&screenMatrix.m[0][2]);
             gte_SetTransMatrix_gpr(&g_Scene.worldToScreenMatrix);
-            gte_ldlv0(&g_FieldActorArray[i].transformMatrix.t[0]);
+            gte_ldlv0(&g_FieldActors[i].transformMatrix.t[0]);
             gte_mvmva(1, 0, 0, 0, 0);
             gte_stlvnl(&screenMatrix.t[0]);
             gte_SetRotMatrixRows_gpr(&screenMatrix);
@@ -1905,7 +1847,7 @@ void func_80075B44(u_long* pOt, s32 renderContextIndex) {
             }
             pSprite->pBase->transformMatrix = cameraMatrix;
             ScaleMatrix(&pSprite->pBase->transformMatrix, &scale);
-            material = g_FieldActorArray[i].pActorData->curWalkmeshTriMaterial;
+            material = g_FieldActors[i].pActorData->curWalkmeshTriMaterial;
             if (material & 0x200000) {
                 dir = (cameraDirection - (((material >> 11) - 2) & 7)) & 7;
                 if (dir != 0) {
@@ -1928,7 +1870,7 @@ void func_80075B44(u_long* pOt, s32 renderContextIndex) {
                 gte_ldrgb(&g_NearColor);
                 gte_dpcs();
                 gte_strgb(&color);
-                SpriteSetColor(g_FieldActorArray[i].pSpriteData, color.r, color.g, color.b);
+                SpriteSetColor(g_FieldActors[i].pSpriteData, color.r, color.g, color.b);
             }
             otz >>= g_GfxOTDepthShift;
             if (otz >= 2) {

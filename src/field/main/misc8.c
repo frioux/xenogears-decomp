@@ -1,5 +1,6 @@
 #include "common.h"
 #include "field/actor.h"
+#include "field/world.h"
 #include "field/main.h"
 #include "field/text_box.h"
 #include "field/effects.h"
@@ -68,22 +69,8 @@ void FieldFreeActorData(int actorIndex) {
     }
 }
 
-typedef struct {
-    /* 0x0 */ undefined8 unk0[0xC];
-    /* 0xC */ u8 material;
-    /* 0xD */ s8 stepHeight;
-} FieldWalkmeshTriangle; // Size: 0xE
 
-typedef struct {
-    /* 0x00 */ undefined8 unk0[0xC];
-    /* 0x0C */ FieldWalkmeshTriangle* triTables[4];
-    /* 0x1C */ undefined8 unk1C[0x20];
-    /* 0x3C */ s16 triCount;
-} FieldWalkmesh; // Size: 0x3E
 
-extern FieldWalkmesh g_FieldWalkmesh;
-extern FieldWalkmeshTriangle* g_FieldWalkmeshTriangles[];
-extern u_int* g_FieldWalkmeshMaterialFlags;
 
 u_int FieldActorGetWalkmeshTriMaterial(ActorData* pActor) {
     if ((pActor->flags >> (pActor->walkmeshId + 3)) & 1) {
@@ -120,8 +107,6 @@ u_int FieldPopActorScriptWorkWord(void) {
 }
 
 
-extern s16 g_FieldWalkmeshTriCount;
-extern s32 D_800AFB44[];
 extern int func_8007B1C4(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pNormal);
 extern int rand(void);
 
@@ -233,8 +218,8 @@ void func_80080A74(int actorIndex) {
         tri = func_8007B1C4((s16)g_FieldActors[actorIndex].transformMatrix.t[0], (s16)g_FieldActors[actorIndex].transformMatrix.t[2],
                             i, &points[i], &normals[i]);
         pActor->walkmeshTriIds[i] = tri;
-        if (tri != -1 && (u32)tri >= D_800AFB44[i]) {
-            D_800AFB44[i] = 0;
+        if (tri != -1 && (u32)tri >= g_FieldWalkmesh.numTriangles[i]) {
+            g_FieldWalkmesh.numTriangles[i] = 0;
             setVector(&normals[i], 0, 0, 0);
             setVector(&points[i], 0, 0, 0);
         }
@@ -1495,7 +1480,6 @@ extern MATRIX D_800AFC30;
 s32 func_80083288(int actorIndex, FieldActorModelBounds* pBounds, int refX, int refZ, s32* pHeight, VECTOR* pNormal) {
     FieldPolyCheckScratch* pScratch;
     FieldModelCommandWord* pCmd;
-    FieldActor** ppActorSlots;
     ActorData* pActorData;
     MATRIX* pSourceMatrix;
     FieldActor* pSlot;
@@ -1534,10 +1518,7 @@ s32 func_80083288(int actorIndex, FieldActorModelBounds* pBounds, int refX, int 
     }
 rotate:
     RotMatrix(&pScratch->rotation, &pScratch->workMatrix);
-    // g_Scene + 0x180 is g_FieldActors; retail keeps that address in a register, as in
-    // FieldProjectActorOriginToScreen
-    ppActorSlots = (FieldActor**)((u8*)&g_Scene + 0x180);
-    MulMatrix2(&(*ppActorSlots)[actorIndex].transformMatrix, &pScratch->workMatrix);
+    MulMatrix2(&g_FieldActors[actorIndex].transformMatrix, &pScratch->workMatrix);
     pScratch->workMatrix.t[0] = g_FieldActors[actorIndex].transformMatrix.t[0];
     pScratch->workMatrix.t[1] = g_FieldActors[actorIndex].transformMatrix.t[1];
     pScratch->workMatrix.t[2] = g_FieldActors[actorIndex].transformMatrix.t[2];
@@ -2333,7 +2314,7 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
     }
     nStep = 0;
     if (k == g_FieldWalkmesh.triCount - 1) {
-        nStep = g_FieldWalkmesh.triTables[pActor->walkmeshId][pActor->walkmeshTriIds[pActor->walkmeshId]].stepHeight *
+        nStep = g_FieldWalkmesh.pTriangles[pActor->walkmeshId][pActor->walkmeshTriIds[pActor->walkmeshId]].stepHeight *
                 4;
         if ((nStep < 0) &&
             ((((s16*)&pActor->position)[3] - pActor->height) < (pSprite->groundY + nStep))) {
@@ -2893,13 +2874,9 @@ void FieldActorWorldToScreenPosition(int actorIndex, int* pScreenX, int* pScreen
     long sxy;
     long p;
     long flag;
-    FieldActor* volatile* pActorList;
 
     FieldScriptVMGetActorIndex(1);
-    // The actor list pointer sits 0xAC bytes after g_Scene.worldToScreenMatrix
-    // (0x800AFB10 = the g_FieldActors symbol); retail anchors both on that one base.
-    pActorList = (FieldActor* volatile*)((u8*)&g_Scene.worldToScreenMatrix + 0xAC);
-    CompMatrix((MATRIX*)((u8*)pActorList - 0xAC), &(*pActorList)[actorIndex].transformMatrix, &transformMatrix);
+    CompMatrix(&g_Scene.worldToScreenMatrix, &g_FieldActors[actorIndex].transformMatrix, &transformMatrix);
     vertex.vx = 0;
     vertex.vy = 0;
     vertex.vz = 0;
@@ -3102,8 +3079,6 @@ void FieldUpdateNearestActorSounds(VECTOR* pPosition) {
 
 
 
-extern VECTOR g_CameraEye;
-extern VECTOR g_CameraAt;
 extern s16 g_FieldSoundProximitySource;
 extern s32 g_PlayerActorIndex;
 

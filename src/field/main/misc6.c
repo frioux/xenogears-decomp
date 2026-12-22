@@ -5,6 +5,7 @@
 #include "system/memory.h"
 #include "field/script_vm.h"
 #include "field/actor.h"
+#include "field/world.h"
 #include "field/text_box.h"
 #include "field/main.h"
 #include "field/camera.h"
@@ -324,7 +325,6 @@ void FieldScriptVMHandlerMoveActorToIndirectPosition(void) {
 }
 
 
-extern s16 g_FieldWalkmeshTriCount;
 extern int func_8007B1C4(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pNormal);
 extern u_int FieldActorGetWalkmeshTriMaterial(ActorData* pActor);
 
@@ -342,7 +342,7 @@ void func_8009E574(s32 nX, s32 nY) {
     int i;
 
     pSprite = g_FieldActors[g_FieldCurActorIndex].pSpriteData;
-    for (i = 0; i < g_WalkmeshState.triCount - 1; i++) {
+    for (i = 0; i < g_FieldWalkmesh.triCount - 1; i++) {
         g_FieldScriptVMCurActor->walkmeshTriIds[i] = func_8007B1C4(nX, nY, i, &points[i], &normals[i]);
     }
     g_FieldScriptVMCurActor->curWalkmeshTriMaterial = FieldActorGetWalkmeshTriMaterial(g_FieldScriptVMCurActor);
@@ -953,7 +953,6 @@ void FieldScriptReadPartyMemberPosition(s32 arg0, s32* arg1, s32* arg2, s32* arg
 extern int GameCharacterGetGearID(int characterId);
 extern void FieldScriptVMHandlerSetActorModelFromSpriteIndex0(void);
 extern s32 g_FieldPartyActorIndices[3];
-extern s16 g_FieldWalkmeshTriCount;
 
 void FieldScriptVMHandlerSwitchPartyLeader(void) {
     int partyIndex;
