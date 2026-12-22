@@ -3184,7 +3184,7 @@ void LibGearRotateModelOffsets(Model** pModels) {
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E1A14);
 #else
-void func_801E1A14(Temp9* pEntry, u16* pCur, s32 rowBase, s32 scale, s32 texX, s32 texY, s32 texZ,
+void func_801E1A14(Temp9* pEntry, u16* pCur, s32 rowBase, s32 scale, s16 texX, s16 texY, s16 texZ,
                    s32 numSections, s16 tileX, s16 tileY, s16 uSpan, s16 vSpan, s16 clutX, s16 clutY, u8 red0,
                    u8 green0, u8 blue0, u8 red1, u8 green1, u8 blue1) {
     SVECTOR* pVector;
@@ -3200,13 +3200,13 @@ void func_801E1A14(Temp9* pEntry, u16* pCur, s32 rowBase, s32 scale, s32 texX, s
     s16 pageY;
     s16 texU;
     s16 texV;
+    s32 row;
     u16 tpage;
     u16 clut;
-    u16 rowStep;
+    s16 rowStep;
     s16 uStep;
     u16 numExtra;
     s32 numRows;
-    s32 row;
     s32 i;
     s32 j;
     s32 k;
@@ -3222,9 +3222,9 @@ void func_801E1A14(Temp9* pEntry, u16* pCur, s32 rowBase, s32 scale, s32 texX, s
     }
     pEntry->pVectors = pVector;
     for (i = 0; i < pEntry->numVectors; i++) {
-        pVector->vx = (*pCur++ + (s16)texX) * scale / 4096;
-        pVector->vy = (*pCur++ + (s16)texY) * scale / 4096;
-        pVector->vz = (*pCur++ + (s16)texZ) * scale / 4096;
+        pVector->vx = (*pCur++ + texX) * scale / 4096;
+        pVector->vy = (*pCur++ + texY) * scale / 4096;
+        pVector->vz = (*pCur++ + texZ) * scale / 4096;
         pVector++;
     }
 
@@ -5590,7 +5590,7 @@ typedef struct {
 void LibGearAllocateColorEntries(Model* pModel);
 void func_8002DDE4(void* pMeshSource, s16 a1, s16 a2, s16 a3, s16 a4, s16 a5, s16 a6);
 void func_80030988(s16 a0, s16 a1, s32 a2, s32 a3);
-void func_801E1A14(Temp9* pEntry, u16* pCur, s32 rowBase, s32 scale, s32 texX, s32 texY, s32 texZ, s32 numSections, s16 tileX, s16 tileY, s16 uSpan, s16 vSpan, s16 clutX, s16 clutY, u8 red0, u8 green0, u8 blue0, u8 red1, u8 green1, u8 blue1);
+void func_801E1A14(Temp9* pEntry, u16* pCur, s32 rowBase, s32 scale, s16 texX, s16 texY, s16 texZ, s32 numSections, s16 tileX, s16 tileY, s16 uSpan, s16 vSpan, s16 clutX, s16 clutY, u8 red0, u8 green0, u8 blue0, u8 red1, u8 green1, u8 blue1);
 void ResolveArchiveEntryPointers(void* pTable);
 s32 SoundFindSedsEntry(void* pEntry, s16 bank);
 void SoundAddSedsEntry(void* pEntry);
