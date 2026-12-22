@@ -11,6 +11,7 @@
 #include "psyq/libetc.h"
 #include "psyq/libcd.h"
 #include "field/particles.h"
+#include "psyq/inline_c.h"
 
 // Field-archive file ids this unit streams from: the WDS file it hands to SoundLoadWdsFile
 // and the menu SEDS file it stages in g_MenuSedsFile.
@@ -76,7 +77,7 @@ typedef struct {
 typedef struct {
     /* 0x00 */ undefined8 unk0[0xC];
     /* 0x0C */ FieldWalkmeshTriangle* triTables[4];
-    /* 0x1C */ undefined8 unk1C[0x10];
+    /* 0x1C */ undefined8 unk1C[0x20];
     /* 0x3C */ s16 triCount;
 } FieldWalkmesh; // Size: 0x3E
 
@@ -124,156 +125,15 @@ extern s32 D_800AFB44[];
 extern int func_8007B1C4(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pNormal);
 extern int rand(void);
 
-// ROUND 633 park lane (from the round-552 body that carried 84.01%).
-// PARKED BEST 85.56% - 307 insns / 1228 bytes against retail's 308 / 1232, 173
-// differing lines. Three new measurements, all starting from the round-552 body:
-// (1) THE ROUND-428 DO-WHILE RECIPE DOES TRANSFER TO THE curTriNormal TRIPLE, but
-// only when applied to ONE statement: wrapping just the .vz read takes
-// 84.01 -> 85.49 (1216 -> 1228 bytes, 304 -> 307 insns) and is the first body that
-// gives retail's TWO load-delay nops at the triple (after "lh v0,16(s0)" and after
-// "lw v0,8(v0)"). Wrapping all three (round 441) or .vy alone (83.38 / 1236 / 309)
-// is worse.
-// (2) The .vy and .vz reads in ONE do-while block is the FIRST body ever measured
-// at retail's EXACT size, 1232 bytes / 308 insns (83.95%, 174 lines): the byte
-// count IS reachable, and what is left there is instruction order and register
-// numbering only. Not parked because the redo rule takes the highest score; a lane
-// that wants the size instead should start from that pair-block body.
-// (3) The offset-first cast for BOTH "pFieldActor = &g_FieldActors[actorIndex]"
-// sites (the spelling FieldAllocActorData's comment records as load-bearing) gives
-// retail's "addu v1,a0,v1" in the status / transformMatrix.t[1] block:
-// 85.49 -> 85.56, same size. Measured dead: flags order A (0x10, three ANDs, 0x12)
-// with the .vz wrap = 84.87 / 1236 / 309, but only 135 differing lines - the fewest
-// lines of any body measured here.
-// REMAINING RESIDUAL, unchanged in kind from round 552 and all named: exactly ONE
-// instruction short, split as walkmesh loop 1 short (retail keeps s2 = sp+24 with
-// points at offsets 64..72 off it and a separate s1 walking +16; ours reuses one
-// base) and the material / triple segment 1 short, against 1 EXTRA in the tail. The
-// mask constants still land mirrored (retail a2 = 0xFFFCFFFF, a1 = 0xF007FFFF,
-// t6 = 0xFF, t7 = 0x3C0000); retail splits the 0x12C read-modify-write into two
-// load/store pairs where we do one; and our .vy store is scheduled before the .vz
-// address derivation where retail puts it after it. The same source order produces
-// both shapes, so these are allocator / sched2 numbering, not statement order.
-// No permuter run this round: the lane rule allows one only at 99% or better.
-// ROUND 653 redo lane: the parked body re-measures 85.56 / 1228 / 307 / 173, so the
-// note is not stale. Three new measurements:
-// (1) the .vy+.vz PAIR block reproduces at 83.95 / 1232 / 308 / 174 - retail's EXACT
-// size, so the byte count is reachable, but its .vx chain gains load-delay nops
-// retail does not have (the block stops the pipelining the plain triple gets).
-// (2) flags order A (0x10, three ANDs, 0x12) is the FIRST body that materialises the
-// prologue masks in retail's order - 0xFFFCFFFF, 0xF007FFFF, 0xFFF801FF, 0xF003FFFF -
-// with no per-pair register swap, and it has the fewest differing lines of any body
-// measured (152) at 83.44 / 1224 / 306. Its 2-instruction deficit is now located
-// exactly: ONE is retail's SECOND `lw a0,300` for the 0x12 clear (ours forwards the
-// value already live from the 0x12C_0 clear and stores once), ONE is the loop
-// preheader `move s1,s2` - retail's two bivs share the base sp+0x18 (normals +16 off
-// it, points +8 off it with 0x40 added at the store), while ours bases the points
-// biv at sp+0x58, so gcc never forms the second biv.
-// (3) the obvious way to force that second biv, a walking `VECTOR* pNormal` local in
-// the loop (arg and normal zero-stores through it, points still indexed), costs 3 and
-// is dead: 84.05 / 1240 / 310 / 212.
-// R667 redo lane: the round-552 body re-measures 85.56% / 1228 bytes / 307 insns (retail 1232 / 308), so the note is not stale.
-// Three scored bodies this round:
-// (1) a local struct FieldWalkmeshVertices { VECTOR normals[4]; SVECTOR points[4]; } meant to give
-// both arrays ONE base pseudo (retail's two bivs share sp+0x18: normals walk +16 at disp 0 while
-// points walk +8 at disp 0x40, preheader 'addiu s2,sp,24' + 'move s1,s2'): 82.02% / 1252 bytes /
-// 313 insns, frame grew 0xA0 -> 0xA8. The single base pseudo is the right idea but the grouped
-// local costs a spill and two extra insns, so it is dead as written.
-// (2) instruction-level alignment of the 85.56 body (difflib over the mnemonic stream) shows the
-// whole 1-instruction deficit is scheduler/allocator coupling, not statement order: retail's
-// prologue masks land in a2/a1/a3/t0 where ours land a1/a2/a3/t0, and because gcc hoists the
-// flags12C_0x5 mask (li v1,-33) into the FUNCTION prologue where retail materialises it in the
-// script loop's preheader, v1 is taken early and retail's 'li v1,0x10 / sh 24 / sh 28 / li v1,0xff /
-// sb 116 / sb 117' block comes out with v0. Every other deficit line is a paired reorder (the two
-// 0x12C read-modify-writes merge, the rotation/position zero stores move, the walkmesh loop swaps
-// one per-iteration 'sll+addu' for retail's 'move+addiu').
-// (3) not retried: the flags statement orders (A/B/C/D) and both curTriNormal spellings are in the
-// two notes below, all measured 82.4-84.0 against this body's 85.56.
-// Permuter not run: the lane rule allows one only at 99% or better.
-// R68x lane: the 85.56 body re-measures 85.56 / 1228 / 307 (retail 1232 / 308), note not stale.
-// Preset settled again on the live body: Default -G0 85.56 (byte-identical score, gp irrelevant), cdk -G0 71.54.
-// Location of the deficit, read off the instruction diff: the curTriNormal triple is +1 (ours stores .vy
-// straight after its lw and needs a nop; retail keeps it in v1 and stores it after the .vz address
-// re-derivation, 6 insns to our 7), the walkmesh-loop preheader is -1 (retail's move s1,s2), and one more
-// -1 elsewhere. Not a source-order question any more: the mask constants' caller-saved hand-out and the
-// biv choice are the two remaining axes and both were measured in the notes below.
-// PARKED 85.56% / 1228 bytes / 307 insns against retail 1232 / 308, 173 differing
-//    lines (re-measured this round; the round-552 body, unpark/re-measure reproduces it).
-//    NEW THIS ROUND - the round-552 claim "order A = 83.44 / 1224 / 306" is STALE. Order A
-//    (flags12C_0x10 = 0; then the three flags130 ANDs then flags12C_0x12 = 0;) re-measures
-//    84.94% / 1236 bytes / 309 insns / 135 differing lines - the fewest differing lines of any
-//    body ever measured here, and the only one with BOTH of retail's flag shapes at once:
-//    (i) the 0x12C RMW SPLIT as retail has it (lw 300 / and / sw 300 / lw 300 / and / sw 300,
-//        11 instructions for the 12C+130 group, retail 11), which B trades away by writing the
-//        two bitfield clears adjacently (one load/store pair, 9), and
-//    (ii) the four prologue mask constants materialised in retail's order 0xFFFCFFFF,
-//         0xF007FFFF, 0xFFF801FF, 0xF003FFFF (B emits FFFCFFFF, F003FFFF, F007FFFF, FFF801FF).
-//    B parks only because the redo rule takes the highest percentage; a lane that wants
-//    retail's structure should start from A.
-//    MEASURED DEAD (this round): an empty do-while after flags12C_0x10 = 0; in order A, to
-//    force the split out of B's adjacency - 75.18% / 1236 / 309. The barrier stops sched1
-//    hoisting the four mask constants to the prologue, so they re-materialise in the second
-//    block; the split and the mask order are only reachable together through the plain
-//    statement order A. The two halves of this residual are one lever, not two.
-//    REMAINING RESIDUALS on A (allocator/scheduler, named from the instruction diff):
-//    (1) walkmesh-loop preheader -1: retail shares one base (addiu s2,sp,24 + move s1,s2,
-//        points at 64/66/68(s2), normals walked addiu s1,s1,16); ours bases points at sp+0x58
-//        (addiu s2,sp,88) and recomputes sp+0x18 + i*16 inside the loop
-//        (sll v1,s3,4 / addu s1,v0,v1), which is +1 in the body and -1 in the preheader.
-//    (2) curTriNormal triple +1: ours stores .vy in the load-delay slot (lw v0,4(v0) / nop /
-//        sw v0,84) where retail keeps it in v1 across the .vz address re-derivation and stores
-//        it after (lw v1,4(v0) / lh v0,16(s0) / nop / sll / addu / sw v1,84) - a store that has
-//        to move LATER, which the barrier levers cannot do.
-//    (3) the prologue masks still land a1/a2 mirrored against retail (a2/a1), and the loop
-//        entry swaps retail's lw g_FieldWalkmeshTriCount with move s3,zero (reorg puts our
-//        sw a0,300 in the blez slot).
-//    Not a preset question (round 441/552: cdk 69.55, 2.6.0 70.98, -O3 75.58, -G0 identical).
-//    No permuter run: the lane rule allows one only at 99% or better.
-// ROUND 716 park lane: the 85.56 body re-measures 85.56 / 1228 / 307 / 173.
-// NEW BEST 87.10% - 307 insns / 1228 bytes against retail 308 / 1232, 155 differing
-// lines (the body below). ONE edit from the 85.56 body: a function-scope pointer local
-// for the walkmesh loop's normal array - 'VECTOR* pNormals = normals;' before the loop,
-// used as '&pNormals[i]' in the func_8007B1C4 argument and as 'pNormals[i].vx/.vy/.vz'
-// in the zero group. That is the FIRST body in which gcc walks BOTH arrays instead of
-// re-deriving normals per iteration: the loop now has retail's 'addiu s1,s1,16' walker
-// for normals (the arg is 'sw s1,16(sp)') plus a second walker 'addiu s2,s2,8' for
-// points, where retail re-derives the points address per iteration
-// ('sll a3,s3,3 / addiu v0,sp,88 / addu a3,v0,a3'). The remaining ONE-instruction
-// deficit is the shared preheader: retail seeds BOTH bivs from one base
-// ('addiu s2,sp,24' = normals base, 'move s1,s2') and reaches points at disp 0x40 off
-// it, while our two bivs have separate inits ('addiu s2,sp,88' + 'addiu v1,sp,24' plus
-// 'move s1,v1').
-// Measured this round, all dead against 87.10:
-// (1) a single local struct 'wm' holding normals[4] then points[4] (the one-base-pseudo
-//     idea) plus pNormals: 81.55 / 1256 / 314, frame grows to 0xA8 - dead as in R667.
-// (2) flags order A (0x10, three flags130 ANDs, 0x12) plus pNormals: 86.48 / 1236 / 309
-//     with 117 differing lines - the FEWEST lines ever measured here, and the only body
-//     with BOTH retail's 0x12C load/and/store/RELOAD/and/store split AND retail's mask
-//     creation order (0xFFFCFFFF, 0xF007FFFF, 0xFFF801FF, 0xF003FFFF). Order A is the
-//     structure body if a lane wants line count; order B (parked) scores higher.
-// (3) the curTriNormal triple respelled as 'pNormals[pActor->walkmeshId].vx/.vy/.vz'
-//     (subscript instead of the offset-first cast): 84.40 / 1232 / 308 - retail's EXACT
-//     size and count for the first time with pNormals in place, but 202 differing lines;
-//     the cast spelling keeps retail's 'addu v1,v1,a0' operand order.
-// Still allocator/sched, not statement order: the hoisted mask constants land a1/a2
-// mirrored (retail a2 = 0xFFFCFFFF then a1 = 0xF007FFFF), the 0x12C RMW merges to one
-// load/store pair, and 'move t1,s0' is stolen into the script-loop block.
-// Preset settled again last round (Default -G0 85.56, cdk -G0 71.54). No permuter run:
-// the lane rule allows one only at 99% or better.
-// R725 redo lane: the 87.10 body re-measures 87.10 / 1228 / 307 (retail 1232 / 308), note not stale. Only
-// residual is still the one-instruction walkmesh-loop preheader deficit (ours: addiu s2,sp,88 for the
-// points iv plus addiu v1,sp,24 + move s1,v1 for normals; retail: addiu s2,sp,24 + move s1,s2, points at
-// 0x40(s2)). Three NEW spellings of the points z-group measured this round, all dead against 87.10:
-// (1) a pPoints local = (SVECTOR*)&normals[4] used only in the z-group, arg still &points[i]:
-//     83.86 / 1252 / 313.
-// (2) inline ((SVECTOR*)(normals + 4))[i].vx/vy/vz: 85.99 / 1236 / 309 but 153 differing lines - the
-//     FEWEST ever measured here and the only body that reproduces retail's 0x40-displacement z-group
-//     accesses; gcc still makes the loop index an i*8 value and re-adds sp+0x18 per iteration
-//     (addiu v0,sp,24 / addu v0,s2,v0) instead of walking one pointer by 8.
-// (3) inline ((SVECTOR*)(pNormals + 4))[i]: 84.25 / 1248 / 312.
-// Conclusion: retail's z-group base (sp+0x18, disp 0x40, walked +8) and its arg (re-derived as
-// sp+0x58 + i*8) cannot both fall out of two separate local arrays; only one aggregate local gives the
-// shared base, and that is measured dead twice (81.55 / 1256 / 314). Body (2) is the shape to restart
-// from if a lane wants differing-line count; this 87.10 body is the highest score.
+// PARKED (89.61%, retail size 308 insns). Resets an actor's runtime state and drops it on
+// the walkmesh. What moved it from 87.1: the triangle count is read as
+// g_FieldWalkmesh.triCount, waitTimer is cleared before currentIP, positionOffset.z and
+// rotation.vy are written first, and pNormals is set behind a do-while.
+// Left: retail seeds both walkmesh induction variables from sp+0x18 (points at offset
+// 0x40) where ours walks points from sp+0x58; the four flags12C/flags130 masks land in
+// other registers, and retail splits the flags12C clears into two load/store pairs (the
+// order flags12C_0x10, flags130 x3, flags12C_0x12 splits them but is two insns long); the
+// curTriNormal.vy store sits one slot early.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80080A74);
 #else
@@ -302,9 +162,9 @@ void func_80080A74(int actorIndex) {
     pActor->moveModified.vx = 0;
     pActor->moveModified.vy = 0;
     pActor->moveModified.vz = 0;
+    pActor->positionOffset.vz = 0;
     pActor->positionOffset.vx = 0;
     pActor->positionOffset.vy = 0;
-    pActor->positionOffset.vz = 0;
     pActor->moveStep.vx = 0;
     pActor->moveStep.vy = 0;
     pActor->moveStep.vz = 0;
@@ -333,8 +193,8 @@ void func_80080A74(int actorIndex) {
     pActor->flags130 &= ~0x7FE00;
 
     for (i = 0; i < ACTOR_MAX_NUM_SCRIPTS; i++) {
-        pActor->scripts[i].currentIP = 0xFFFF;
         pActor->scripts[i].waitTimer = 0;
+        pActor->scripts[i].currentIP = 0xFFFF;
         pActor->scripts[i].scriptId = 0xFF;
         pActor->scripts[i].state = 0;
         pActor->scripts[i].isInUse = 0;
@@ -368,8 +228,8 @@ void func_80080A74(int actorIndex) {
     pActor->scaleZ = 0x1000;
     pActor->soundState = 0xFF;
     pActor->faceId = 0xFF;
-    pActor->rotation.vx = -0x8000;
     pActor->rotation.vy = -0x8000;
+    pActor->rotation.vx = -0x8000;
     pActor->rotation.vz = -0x8000;
     pActor->specialAnimArchiveIndex = -1;
     pActor->flags12C_0x2 = 0;
@@ -379,8 +239,10 @@ void func_80080A74(int actorIndex) {
     pActor->walkmeshTriIds[1] = 0;
     pActor->walkmeshTriIds[0] = 0;
 
+    do {
+    } while (0);
     pNormals = normals;
-    for (i = 0; i < g_FieldWalkmeshTriCount - 1; i++) {
+    for (i = 0; i < g_FieldWalkmesh.triCount - 1; i++) {
         pFieldActor = (FieldActor*)(actorIndex * sizeof(FieldActor) + (u32)g_FieldActors);
         tri = func_8007B1C4((s16)pFieldActor->transformMatrix.t[0], (s16)pFieldActor->transformMatrix.t[2],
                             i, &points[i], &pNormals[i]);
@@ -933,117 +795,12 @@ void FieldSetSpriteStepFromAngle(SpriteData*, s16, FieldActor*);
 // This unit only tests the party slot against zero, and the original loads it signed.
 extern s16 g_FieldPlayerActorPartySlot;
 
-/* R542 88.19% (1664 bytes / 416 insns; retail 1636 / 409). The parked body did
-//    NOT COMPILE as stored (every ring decl - FieldActorRenderPacket, g_FieldSpriteUpdateRing,
-//    g_FieldSpriteUpdateIndex, FieldPlayerActorPartySlotView - sat BELOW the stub,
-//    between it and func_80081C54's park); they are now moved above the stub, no
-//    other change, and the honest re-measure is the 80.80 the R430 note claimed.
-//    TWO EDITS SINCE, both kept:
-//    (1) 80.80 -> 84.68: drop the 'volatile s32* pUpdateIndex' local and write
-//        g_FieldSpriteUpdateIndex[partyId] inline at all 18 ring sites, as the R430
-//        note recommended. Retail re-forms the 3-insn index address per access.
-//    (2) 84.68 -> 88.19: the second animation sync loads the ring animationId ONCE
-//        into a block-local ('{ s16 animId = g_FieldSpriteUpdateRing[...].animationId; if (animId
-//        != pActorData->curAnimationId) ... }'). The old form re-read the ring inside
-//        the arm, and since the index is volatile that second read could not be CSE'd:
-//        +7 insns and a whole extra address form. This is retail's a0 (load) / v1
-//        (copy for the sh) / bgez a0 shape.
-//    RESIDUAL NOW: exactly 7 instructions, and SIX of them are the step+normal group
-//    (the only remaining 'lui at,%hi(D_800B1520) / addu at,at,v0 / lw %lo(at)' sites,
-//    6 accesses = +6). Retail la's D_800B1520 into fp at the loop preheader and
-//    D_800B1510 into t1 at first use, then 'addu v0,v0,<base>' + 'lw 0/4/8(v0)'; this
-//    body gets the  macro form per access, i.e. it is the loop.c GIV REDUCTION of
-//    lever a-loop-hoists-a-symbolic-table-base-but-straight-line-code-does-not, not a
-//    spelling of the load: both are the same address, and the reason this build
-//    declines the hoist is that it spends the register on the constant 1 for
-//    'g_FieldPartyMoveInProgress == 1' ('li s8,0x1' + 'bne v1,s8' where retail has
-//    'ori t1,zero,0x1' inline). Round 471's alias trick (two __asm__ aliases of the
-//    same symbol to bend the per-decl use count) is the next probe; the ring would
-//    need aliases for BOTH the 0x20 and 0x30 offsets.
-//    Also still differing, all register/order and none of them bytes: retail copies
-//    the loop's pFieldActor into s4 and pActorData into s0 in the guards' delay slots
-//    ('move s4,a2' / 'move s0,a0') where this body colours them s1/s0 from birth;
-//    retail loads pActorData->curWalkmeshTriMaterial (0x14) before the
-//    moveInProgress test, ours after it; retail's frame is 0x60, ours 0x58; and the
-//    'curAnimationId == 6' arm is a 'beq' to a block retail placed after the other arm
-//    where ours is a 'bne' over it (retail's block order, not a different test).
-//    Preset screens carried over from R432 and unchanged: whole unit Default is best
-//    (this function alone -O3 90.1, -G0 no change, 2.7.2-cdk 93.99, 2.6.0 93.29) and
-//    2.6.0 drops seven already-matched unit functions, so no preset lead. */
-/* R542b 89.40% (1644 bytes / 411 insns; retail 1636 / 409) - supersedes the
-//    R542 note below, which measured 88.19 with the same body minus the last edit.
-//    (3) 88.19 -> 89.40: the step+normal group (the last six 'lui at,%hi(D_800B1520)
-//    / addu at,at,v0 / lw %lo(at)' sites, +6 insns) now goes through a pointer local
-//    'FieldActorRenderPacket* pRing = g_FieldSpriteUpdateRing;' assigned once before the loop,
-//    which makes cc1 keep the table base in a callee-saved register and emit retail's
-//    5-insn 'sll/addu/sll/addu reg,reg,base/lw reg,<disp>' sequence. The only form
-//    difference left there is the displacement split: retail la's the ADDRESS
-//    D_800B1520 (= g_FieldSpriteUpdateRing+0x30) and stores at 0/4/8, this body holds the table
-//    base and loads at 0x30/0x34/0x38 - same effective address, different immediate,
-//    so objdiff can never read 100 on those six even when everything else matches.
-//    Remaining: exactly 2 excess instructions, plus register/ordering diffs (retail
-//    pFieldActor in s4 / pActorData in s0 copied in the guards' delay slots; retail's
-//    curWalkmeshTriMaterial (0x14) load sits before the moveInProgress test; frame 0x60
-//    vs 0x58; the 'curAnimationId == 6' arm is a 'beq' to a block retail placed after
-//    the other arm where ours is a 'bne' over it; retail compares
-//    g_FieldPartyMoveInProgress against an inline 'ori t1,zero,0x1' where ours spends
-//    a callee-saved s8 on the constant). Preset screens unchanged from R432 (Default
-//    is the unit's preset; 2.6.0 drops seven matched neighbours). */
-// R549 91.60% (1608 bytes / 402 insns; retail 1636 / 409). NEW since R542b: the position block was +6 insns, not a register tie - retail calls each 't[i] << 16' ONCE into a temp and stores the product twice ('lw v0,t[0] / sll / sw v0,sprite.x / sw v0,actor.vx'), while the field-expression form reloads t[0] after the sprite store because pSpriteData->position may alias pFieldActor->transformMatrix. Three s32 temps (positionX/Y/Z) closed 6 insns and +2.20 points. Parked body is that one.
-//    The 6 step+normal sites are now the ONLY size residual and they are two different shapes: RETAIL HOISTS the normal base (preheader 'lui/addiu s8,D_800B1520' = &g_FieldSpriteUpdateRing[0].normal, then 'addu v0,v0,s8 / lw 0/4/8(v0)') and FORMS the step base inline once per iteration ('lui t1,%hi(D_800B1510); addiu' after the first index load, then 'addu v0,v0,t1 / lw 0/4/8'), because s8 is the last free callee-saved register. The parked 'FieldActorRenderPacket* pRing' local reproduces the hoisted 2-insn form but with base g_FieldSpriteUpdateRing and displacements 0x30/0x34/0x38 for the normals and 0x20/0x24/0x28 for the steps, which never links.
-//    MEASURED this round on that body: (a) 'u8* pRingNormal = (u8*)g_FieldSpriteUpdateRing + 0x30;' + '*(s32*)(pRingNormal + idx*sizeof(...))' gives retail's EXACT normal group ('addu v0,v0,s8 / lw 0x0/0x4/0x8(v0)', reloc g_FieldSpriteUpdateRing+0x30) but costs the pRingSteps; (b) the step group as 'IVEC3* p = &g_FieldSpriteUpdateRing[idx].step' reads the volatile index ONCE and shares the whole element address (392 insns, 88.27); (c) the step group as three plain 'g_FieldSpriteUpdateRing[idx].step.x/y/z' re-reads the index per access (retail's) but cc1 emits the $at form per access ('lui at,%hi(g_FieldSpriteUpdateRing+0x20); addu at,at,v0; lw %lo(at)') instead of hoisting the symbol part into t1 - 405 insns / 1620 bytes / 90.85, so the combined body (a)+(c) measures 90.85 and the pRing body 91.60 stays the best.
-//    Still unexplained vs retail: retail loads ringFlags ('lw a2,%lo(g_FieldSpriteUpdateRing)(at)') BEFORE the g_FieldPartyMoveInProgress lbu and hoists curWalkmeshTriMaterial (0x14) above the test; the parked body has those two in the other order. Preset screens re-run this round: Default 91.60 is best, cdk drops ~30 already-matched unit functions (FieldFreeActorData 98.65, FieldActorGetWalkmeshTriMaterial 65.77, FieldUpdateActorMovement 94.67...), so no unit switch.
-// R632 park lane, NEW BEST 93.59% (1616 bytes / 404 insns; retail 1636 / 409). Two edits over R549's 91.60 bought 1.99 points:
-//    (1) THE PARK WAS READING THE WRONG GLOBAL: retail tests g_FieldPlayerWalkForced (0x800B21CF, lbu) where the old body read g_FieldPartyMoveInProgress (0x800B21CC) - two different bytes. Fixed, and its extern (u8) is now declared above the stub.
-//    (2) retail loads pActorData->curWalkmeshTriMaterial (lw a0,0x14(s0)) BETWEEN the moveForced lbu and the bne, i.e. before the branch: hoisting it into a local ('walkmeshTriMaterial = pActorData->curWalkmeshTriMaterial;' right after the ringFlags read) reproduces that and 91.60 -> 93.52 on its own. Those two edits also cut the differing lines 243 -> 223.
-//    (3) 93.52 -> 93.59 (1616 bytes, +8 over the typed form, 205 lines): the step group spelled as an ADDRESS-OF ('*(s32*)&g_FieldSpriteUpdateRing[idx].step.x/.y/.z') makes cc1 compute the address instead of folding the displacement, so it emits retail's inline 'lui t1,%hi(D_800B1510); addiu t1' form - but ONCE PER ACCESS (addends 0x20/0x24/0x28 are three different constant expressions) where retail CSEs ONE la of sym+0x20 and uses lw 0/4/8, so it is still 5 insns short and the allocator moves pFieldActor from s1 to s4.
-//    MEASURED this round and worse: the same address-of idea with ONE shared constant base ('((IVEC3*)((u8*)&g_FieldSpriteUpdateRing[0].step + idx*0x48))->x/y/z' three times, 405 insns) 92.71 / 264 lines; a 'u8* pStep = (u8*)&g_FieldSpriteUpdateRing[0].step;' local + word stores 90.51 (gcc hoists the la and the reversed store order kills it); the typed 'pRing[idx].step.x' form (realistic C, 1608 bytes) 93.52.
-//    WHAT REMAINS is one unresolved shape plus allocation: retail's normal group is 2 insns/access off a PREHEADER la of sym+0x30 in fp (this body: 2 insns/access off s7 = g_FieldSpriteUpdateRing with disp 0x30/0x34/0x38, so equivalent) but its step group is 2 insns/access off ONE per-iteration la of sym+0x20 in t1, and no spelling found yet produces one shared constant base with per-access index re-evaluation. The buddy function func_80081C54 (same ring, write direction) has the mirror-image park at 93.17.
-// R665 93.59% (1616 bytes / 404 insns; retail 1636 / 409) - unchanged from R632 after unpark+re-measure. The whole 5-insn deficit is now located exactly, and it is two retail-only address forms, not a spelling of a load: (a) +3 in the prologue block - retail emits 'addiu sp,sp,-96 / lui v1 / addiu v1,%lo(g_FieldPlayerActorPartySlot) / <10 saves> / lh v0,0(v1) / nop / beqz / nop', i.e. a real la into a register plus both delay-slot nops, while this body gets the maspsx macro form 'lui v0 / lh v0,0(v0)' scheduled ABOVE the frame adjust with the saves filling both slots; measured this round: taking the address into a source pointer ('FieldPlayerActorPartySlotView* pPartySlot = &g_FieldPlayerActorPartySlot; if (pPartySlot->value != 0)') is BYTE-IDENTICAL to the field form (cc1 folds it back to the symbolic MEM), 93.59 / 404 / 1616; (b) +2 in the step group - retail la's D_800B1510 (ring+0x20) into t1 ONCE per iteration because fp is its last callee-saved register and holds ring+0x30 (the normal base), while this body holds the whole table base in s8 so both groups are 2 insns/access off displacements. Getting (b) needs TWO base registers to be live so one is rematerialised, which no measured spelling does (R632: address-of forms 90.85-93.52, shared-constant-base 92.71).
-// R674 94.02% (1612 bytes / 403 insns; retail 1636 / 409) - NEW BEST, +0.43 over the R665 93.59. TWO edits:
-//    (1) A SECOND ring base pointer split the two IVEC3 groups so each gets the address form retail uses: 'u8* pRingNormal = (u8*)&g_FieldSpriteUpdateRing[0].normal;' before the loop and 'u8* pRingStep = (u8*)&g_FieldSpriteUpdateRing[0].step;' + '*(s32*)(pRingStep + g_FieldSpriteUpdateIndex[partyId] * sizeof(FieldActorRenderPacket) + 0/4/8)' for the steps, with the 'pRing' whole-table local deleted so only one base competes for a callee-saved slot. Both groups are now INSTRUCTION-IDENTICAL to retail: preheader 'lui/addiu s8,%hi(g_FieldSpriteUpdateRing)+48' + 'addu v0,v0,s8' + 'lw 0/4/8' for the normals, and ONE in-loop 'lui/addiu t1,%hi(g_FieldSpriteUpdateRing)+32' reused by all three step accesses (retail's t1 = D_800B1510). The only residue there is the symbol spelling (retail names D_800B15xx, this body says base+disp), which diff_func folds.
-//    (2) SEMANTIC FIX: the forced-walk arm stores to g_FieldSpriteUpdateIndex[PARTYID], not [0] - retail loads index[0] ('lw v0,0x0(s6)') and stores through s1, which is &g_FieldSpriteUpdateIndex[partyId] (formed at the 'addu s1,v0,s6' after FieldCharacterIdToPartyId and unchanged until then), i.e. 'index[partyId] = (index[0] + 1) & 0x1F;'. The old body was wrong code.
-//    WHAT REMAINS, all compiler-side, 6 insns: (a) +3 prologue - retail emits a real 'la v1,%hi/%lo(g_FieldPlayerActorPartySlot)' (lui+addiu) then 'lh v0,0(v1) / nop / beqz / nop', this body gets the maspsx macro form 'lui v0 / lh v0,%lo(v0)' scheduled above the frame adjust with the saves filling both delay slots; re-measured this round: the (s16*)&global pointer spelling is folded back to the macro form (byte-identical), and a 'FieldPlayerActorPartySlotView*' pointer was already measured identical in R665, so no source spelling takes the address. (b) +2 - retail spends 'move s4,a2' (first loop) and 'move s4,a2' + 'lw s3,4(s4)' (second loop) because one value gets two pseudos; this body folds pFieldActor straight into the register it keeps, one insn shorter per loop. Both are allocator/scheduler outcomes, not spellings.
-//    Also still differing and NOT size: the 'curAnimationId == 6 arm' layout (retail 'beq' to a block placed after the other arm, this body 'bne' over an inlined arm - same 4 insns, R542 measured it as block order) and pFieldActor/pSpriteData colouring (retail s4/s3, this body s1/s4).
-// PARKED R685 94.02% (1612 bytes / 403 insns; retail 1636 / 409). SEMANTIC FIX this round, score unchanged: the arm-2 == test does NOT run on the forced-walk path. Retail's walkForced==1 arm is 'lw index0 / addiu / andi 0x1F / j .L8008191C / sw v0,0(s1)' - it jumps straight to the ringFlags&0x800 set/clear arm ('.L8008191C: andi v0,a2,0x800'), SKIPPING 'if (index[partyId] == index[0]) { ...; continue; }'. The R674 body had that arm falling into the == test (its j went to .L800818C8-equivalent) and cc1 then reused the delay-slot 'andi v0,a2,0x800' at the bne for the tail test, so the object carried ONE andi where retail has two. Spelling the walkForced arm as if/else with the whole 'if (!(ringFlags & 0x800)) {...}' block AND the == test nested inside the else is retail's CFG exactly, and the object now has retail's two andi (the second lands in the j delay slot where retail puts the 'sw', so the count is unchanged: 403 / 1612).
-// R726 94.74% (1620 bytes / 405 insns; retail 1636 / 409) - NEW BEST, +0.72 over the R674/R685
-//    94.02, differing lines 250 -> 160, and the register allocation now matches retail exactly
-//    (a2 = the guard address temp, s4 = the walker, s0 = pActorData, s3 = pSpriteData).
-//    THE TWO MISSING COPIES WERE A TWO-VARIABLE SOURCE: retail copies the iteration address into
-//    the callee-saved walker with a real insn (loop 1: move s4,a2 after the bnez; loop 2:
-//    move s4,a2 IN the bnez delay slot) because its guards read the actor through one pseudo and
-//    the body carries another one across the calls. Spelling loop 1/2 with a guard-only local
-//    (pLoopActor = (FieldActor*)(i * sizeof(FieldActor) + (int)g_FieldActors); for the three
-//    continue guards, then pFieldActor = pLoopActor; before pActorData/pSpriteData) gives both
-//    moves: 94.02 -> 94.74, 1612 -> 1620 bytes, +2 insns. Every earlier single-variable form
-//    folded the pair into one pseudo and was one insn short per loop. pLoopActor is multi-def
-//    (both loops define it), which is why copy propagation keeps the assignment.
-//    RESIDUAL, 4 insns, both reorg/address-form, both re-measured this round:
-//    (a) +3 prologue: retail emits a real la (lui v1 / addiu v1,%lo(g_FieldPlayerActorPartySlot))
-//        then lh v0,0(v1) / nop / beqz / nop AFTER the ten saves, while this body gets the maspsx
-//        folded form lui v0 / lh v0,%lo(v0) scheduled ABOVE the frame adjust with the saves
-//        filling both slots. MEASURED DEAD this round: an unbounded array extern
-//        (extern s16 g_FieldPlayerActorPartySlot[]; then g_FieldPlayerActorPartySlot[0]) is
-//        BYTE-IDENTICAL - a single-use read folds through an array decl too, the
-//        k-unbounded-array-extern lever needs the address to be a VALUE, not one load - and
-//        a volatile s16 deref of the symbol also folds AND reads lhu where retail is lh (wrong).
-//    (b) +1 second-loop preheader: retail has lw v0,g_FieldActiveActorCount / nop / blez with
-//        its la of the normal base (s8) after the blez; this body fills that load-delay slot
-//        with the la, one insn shorter. MEASURED: assigning pRingNormal at its first use INSIDE
-//        the loop is 93.40 / 1628 bytes / 407 insns (gcse does not hoist it to retail's place and
-//        the extra live value rotates the s-block), so the la placement is not a source handle either.
-//    Also differing, no size: the three D_800B15xx ring relocations are spelled
-//    g_FieldSpriteUpdateRing+disp (diff_func folds them, objdiff cannot - see R652 (C)), and the
-//    curAnimationId == 6 arm is a beq to a block retail placed after the other arm where this
-//    body is a bne over an inlined arm (block order, same insns). The function CANNOT link:
-//    1620 bytes against retail 1636, all four missing insns in reorg slots.
-// R736 94.74% (1620 bytes / 405 insns; retail 1636 / 409) - re-measured from the R726 body, unchanged. Six rounds (R632/R665/R674/R685/R726/R736) have measured this residual; it is compiler-side. Do not re-brief without a new mechanism.
-//    WHAT REMAINS, 4 insns: (a) +3 prologue - retail is 'addiu sp,-96 / lui v1,%hi(partySlot) / addiu v1,v1,%lo / 10 saves / lh v0,0(v1) / nop / beqz / nop', i.e. cc1 materialised the ADDRESS into a register; this body gets the folded macro form 'lui v0,%hi / lh v0,%lo(v0)' emitted FIRST (before the frame adjust) with the saves filling both delay slots. (b) +1 second-loop preheader - retail reloads g_FieldActiveActorCount and puts the normal-base la after the blez, this body fills that load-delay slot with it.
-//    R736 EVIDENCE THAT (a) IS UPSTREAM OF THE SOURCE SPELLING: build/src/field/main/misc8.c.s (cc1's own output) has 'lh $2,g_FieldPlayerActorPartySlot' as the FIRST instruction of the body, i.e. cc1 emits the bare macro load and maspsx expands it into the 2-instruction folded form; retail's object instead carries a cc1-emitted la pair plus a register-indirect lh. tools/scripts/cc1_probe.sh on this unit's real flags gives the same bare macro for 'if (g != 0)', 's16* p = &g; if (*p != 0)' and 's16 v = g; if (v != 0)', identical under -G8 and -G0, so every source spelling of a HImode global read folds.
-//    R736 NEW SPELLING MEASURED DEAD: the round-474 array-decay alias (extern s16 g_FieldPartySlotAlias[] __asm__("g_FieldPlayerActorPartySlot"); then 'pPartySlot = g_FieldPartySlotAlias; if (*pPartySlot != 0)') is BYTE-IDENTICAL at 94.74 / 1620 / 405 - a single deref copy-propagates back into the symbolic MEM, so the alias lever needs two accesses (it worked on a read-modify-write, not on one load).
-//    R736 PRESET SCREEN, all at or below the current 94.74: gcc-2.7.2-cdk 86.19, gcc-2.6.0 94.72, -O3 94.74, -G0 94.74. try_flags with a --maspsx variant (--expand-li, --aspsx-version=2.56 or 2.67, --dont-force-G0) fails to assemble, so the macro expansion cannot be re-shaped from the assembler flags either.
-//    Also differing, no size: the three D_800B15xx ring relocations are spelled g_FieldSpriteUpdateRing+disp (diff_func folds them, objdiff cannot - R652 (C)), and the curAnimationId == 6 arm is a beq to a block retail placed after the other arm where this body is a bne over an inlined arm.
-//    The function CANNOT LINK at 1620 against retail's 1636: all four missing insns sit in reorg slots.
+// PARKED (95.75%, 407 insns against retail 409). Replays the leader's recorded frames for
+// the other party actors. The do-while after pSlot keeps the guard block apart from the
+// prologue. Left: retail forms g_FieldPlayerActorPartySlot's address with la and reads it
+// through the register (ours reads the symbol directly), keeps one more copy of the actor
+// pointer in the second loop, and holds only the normal base (ring+0x30) in a saved
+// register while re-forming the step base (ring+0x20) each iteration (ours the reverse).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_800815F0);
 #else
@@ -1062,8 +819,12 @@ void func_800815F0(void) {
     s32 positionX;
     s32 positionY;
     s32 positionZ;
+    s16* pSlot;
 
-    if (g_FieldPlayerActorPartySlot != 0) {
+    pSlot = &g_FieldPlayerActorPartySlot;
+    do {
+    } while (0);
+    if (*pSlot != 0) {
         for (i = 0; i < g_FieldActiveActorCount; i++) {
             pLoopActor = (FieldActor*)(i * sizeof(FieldActor) + (int)g_FieldActors);
             if (!(pLoopActor->pActorData->scriptFlags.flags & 0x1000000)) {
@@ -2353,196 +2114,13 @@ typedef struct {
 
 extern MATRIX D_800AFC30;
 
-// Returns 0 and the height of the lowest polygon under (refX, refZ) in *pHeight,
-// -1 when the actor's model has no polygon there.
-/* PARKED 90.12% (454 insns / 1816 bytes vs retail 451 / 1804, i.e. 3 over).
-   The register permutation is retail's (s3 scratch, s4 pCmd, s5 actorIndex,
-   s6 pBounds, s2 base) and the prologue, the switch dispatch, the rotate block
-   and the parent block are retail's apart from scheduling.
-   What got here, in order of what each bought (all measured):
-   83.18 base (see the older history below).
-   85.30 the 0x6C gap in the parent/rotate block was ONE base register: retail
-   loads `lui/addiu &g_FieldActors` into s2 and reaches &g_Scene.worldRotationMatrix
-   as `addiu a0,s2,-0x6C` (0x800AFB10-0x6C = 0x800AFAA4 = g_Scene+0x114), and that
-   long-lived base is what pushes scratch/pCmd/actorIndex/pBounds from s2..s5 to
-   s3..s6. Reached with `ppActorSlots = (FieldActor**)((u8*)&g_Scene + 0x180)`
-   (g_FieldActors IS g_Scene+0x180) plus plain `&g_Scene.worldRotationMatrix`; gcc
-   then shares the high half and emits the relative addiu itself. Writing
-   `&g_FieldActors` and `(MATRIX*)((u8*)&g_FieldActors - 0x6C)` does NOT work:
-   gcc folds both to `la` and emits two independent lui/addiu pairs (83.18).
-   This is the misc3.c mechanism (casts off &g_Scene buy the relative addiu).
-   88.49 the first CompMatrix of the parent block must be written in BOTH arms of
-   the parentActorId test, not once before it; that is what puts retail's second
-   `lui/addiu g_Scene+0x114 / lui/addiu D_800AFC30` pair inside the else arm and
-   keeps the argument setup out of the shared tail.
-   89.25 (454, 1816) gives case 1 a pActorData local: the switch test reads
-   `pActorData->flags12C_0` and case 1 reads `pActorData->hideModeParam`, so gcc
-   reuses the dispatch's loaded pointer for case 1 the way retail does
-   (`lhu v0,112(a1)`), -5 insns. Cases 2 and 3 keep `g_FieldActors[...].pActorData`
-   spelled out, which is what makes retail re-form the whole chain there too.
-   90.12 (same size) case 1's arms are assigned vx (the value read) FIRST, then
-   vy, then vz: retail's block is lhu / sh vy / sh vz / j / sh vx.
-   Region accounting of the remaining 3 insns, measured from the diff:
-   (a) rotate block is 4 SHORT: retail re-loads `g_FieldActors` (`lui`/`lw`/`nop`)
-   for EACH of the three `workMatrix.t[k] = g_FieldActors[actorIndex]
-   .transformMatrix.t[k]` copies; this body lets gcc merge two of the three
-   loads, which is also what loses retail's two load-delay nops there.
-   (b) parent tail is 5 OVER: retail keeps the scaled actor offset in s1 across
-   the parentActorId test and the CompMatrix calls and ends `addu a1,a1,s1`, this
-   body rematerialises `sll/addu/sll/subu/sll` from actorIndex at the join (the
-   same offset IS in s1, live and untouched; gcc just chooses remat there).
-   (c) the dispatch is 1 OVER: gcc copies the switch value into a1 for the case-3
-   test (`move a1,v1` in the first beq's delay slot) where retail tests v1.
-   (a) and (b) are the same CSE/remat coin flip in opposite directions, so a
-   match needs all three at once; neither `FieldActor* pActor` nor a `MATRIX*
-   pTransform` local hoisted before the test reproduces (b) - the hoisted pointer
-   spelling loses retail's `lui`/`lw g_FieldActors` reload and measures 88.99 at
-   449 insns, 8 bytes SHORT - and no plain spelling makes gcc keep the offset.
-   Also tried and rejected: u16 refX/refZ (74.01), duplicating the rotate tail per
-   case (66.81), `(MATRIX*)((u8*)ppActorSlots - 0x6C)` from a &g_FieldActors base
-   (83.18, folds to la). Older history, still valid: 62 -> 75.91 the min-height
-   tail must be `if (minHeight == NONE) { free; return -1; }` then
-   store/free/return 0; 75.91 -> 78.75 refX/refZ are int, not u16; 78.75 -> 83.18
-   the parent block must be emitted AFTER the rotate block (so the switch is
-   `switch (flags12C_0 & 3)` with cases 1,2,3 and `default: goto parent`). */
-/* R567 95.35% (451 insns / 1804 bytes = retail's EXACT size, 60 differing
-   lines; the park was 90.12 / 1816 / 454). FOUR edits, each measured, each
-   load-bearing:
-   (1) 90.12 -> 91.98 and the rotate block becomes retail's instruction stream:
-   `do { } while (0);` after each of the three `workMatrix.t[k] =
-   g_FieldActors[actorIndex].transformMatrix.t[k]` copies. This is lever
-   h-a-barrier-per-volatile-reload-puts-the-load-delay-nops-back: g_FieldActors
-   is `FieldActor* volatile`, so each read reloads, and without the blocks cc1
-   fills each reload's delay slot with the NEXT statement's `lui`/`lw` of the
-   same global - retail's three base-load `nop`s only exist because its
-   statements could not cross. Cost: +4 insns elsewhere (the parent tail then
-   rematerialised the slot offset).
-   (2) the parent tail's offset remat (retail `addu a1,a1,s1` against this body's
-   five-instruction `sll/addu/sll/subu/sll` recompute from actorIndex) is NOT
-   cse-across-a-join to be fixable by spelling: the join block has two
-   predecessors, so cse1 flushes its table. It is a LOCAL: `s32 slotOffset =
-   actorIndex * sizeof(FieldActor);` assigned at the head of the parent block and
-   used at both later sites keeps the value in $s1 across the join exactly as
-   retail does (91.98 -> 92.24, 454 -> 450).
-   (3) 92.24 -> 93.91 and retail's exact size: retail reads the g_FieldActors
-   base ONCE per parent arm and uses it for both `g_FieldActors[actorIndex]` and
-   `g_FieldActors[parentActorId]` (`addu v0,s1,a1` then `addu a1,a1,v0`), so the
-   if-arm needs one volatile read, not two. A local `FieldActor* pSlots =
-   g_FieldActors;` inside the arm, indexed `&pSlots[pSlots[actorIndex]
-   .pActorData->parentActorId].childMatrix`, gives that (the first spelling tried
-   here, `pSlot[pSlot->...]`, is WRONG CODE - it indexes off the actor slot
-   instead of the array base and only ties because the base is reused).
-   (4) 93.91 -> 95.35 and the dispatch becomes retail's: the switch index is the
-   2-bit bitfield `pActorData->flags12C_0`, so `switch (pActorData->flags12C_0)`
-   is the source; the redundant `& 3` makes cc1 copy the index for the case-3
-   test (`move a1,v1` in the first beq's delay slot) and that copy then steals
-   $a1 for the whole function (pActorData lands in a2, the parent head's addu
-   mirrors). Removing it fixed the dispatch AND case 2's value register.
-   Plus one barrier in case 3 only: `do { } while (0);` after `rotation.vy = 0;`
-   restores the base-load `nop` there (without it the body is 1 insn short at
-   450; with the same barrier in case 2 it is 1 insn over at 452).
-   RESIDUAL (60 lines, 20 of them branch offsets, all register/order):
-   (a) case 2's `sh zero,0xb4` is emitted with the other zero store instead of
-   after the pActorData load (retail: sh 0xb0 / chain / sh 0xb4 / j / sh vy).
-   Case 3 is exact, so this is case 2's own schedule; a barrier after
-   `rotation.vx = 0` is the one untried position.
-   (b) the rotate block's `addiu a0,s2,-0x6c` (CompMatrix's g_Scene argument)
-   sits 3 slots late, after the t[2] base load instead of in the t[1] load slot.
-   (c) the parent head's base `lui/lw g_FieldActors` + `sll s1,v0,2` are hoisted
-   above the six zero stores; a barrier after the six measured 92.90 (worse).
-   (d) the parent if-arm builds `addiu s0,s3,0x60` / `addiu a0,s3,0x80` where
-   retail reuses $s0 for 0x80 then 0x60 (`addu a0,s0,zero`), so ours spends $s1.
-   (e) the parent tail's addu is offset-first here and base-first in retail; the
-   `(u8*)g_FieldActors + slotOffset` spelling flips it (62 lines, same size).
-   Measured dead this round: `switch` on an int local (93.70 / 450), no `& 3`
-   plus no case-2 barrier and no case-3 barrier (94.54 / 450 / 127). Presets were
-   screened in R441/R432: cdk 69.55, gcc 2.6.0 70.98, -O3 75.58, Default -O2 is
-   right, and 2.6.0 drops seven already-matched unit functions.
-   R568, four more variants measured on the 95.35 body, all dead:
-   (f) `ppActorSlots = &g_FieldActors;` - retail's own base symbol for $s2 - is
-   92.79 / 451 / 330 lines: the `%hi(g_FieldActors)` form appears, but then
-   `g_Scene+0x114` can no longer be derived as s2-0x6C and the whole hand-out
-   rotates. So the residual `lui s2,%hi(g_Scene) / addiu s2,s2,384` against
-   retail's `%hi(g_FieldActors)` is a RELOCATION SPELLING difference, not code:
-   g_FieldActors sits at g_Scene+0x180, both name 0x800AFB10 and link to the same
-   bytes. Do not chase it.
-   (g) an empty do-while after case 2's `rotation.vx = 0` (and, measured
-   separately, after `rotation.vz = 0`) is 95.71 / 452 / 113: the score rises but
-   the body is one instruction over retail and the registers rotate - unlinkable.
-   (h) `(FieldActor*)((u32)g_FieldActors + slotOffset)` (base-first) at the parent
-   TAIL gives retail's `addu a1,a1,s1` and costs two lines elsewhere (95.34 / 62);
-   at the parent HEAD it changes no instruction shape (95.33 / 60).
-   (i) PARKED BODY IS NOW 95.42 / 451 / 1804 / 60 lines: `pScratch->minHeight`
-   moved in front of `pCmd` (sibling of the misc7 lever: a constant's register and
-   materialisation point follow the position of its FIRST use in the source), worth
-   +0.07 and no instruction. Measured beside it on the same body and worse:
-   `minHeight` then `pVertices` then `pCmd` = 95.10 / 452 / 127 lines. The
-   constant still lands in `$v1` where retail has `$a0`, and the three
-   pBounds/refX/refZ loads interleave differently, so the head row is not closed.
-   What is left is 60 lines, 20 of them branch offsets; each survivor is a
-   register number or a two-slot schedule (retail's `addiu a0,s2,-0x6C` fills the
-   `lw v0,36(v0)` load slot where this body has a nop and the addiu later).
-*/
-// R607 park: 96.22% / 1808 bytes / 452 insns = retail 1804/451 PLUS ONE (unlinkable until the nop below is filled).
-//    NEW LEVER, measured this round: case 2's arm is now INSTRUCTION-EXACT
-//    (sh vx / lui+lw g_FieldActors / nop / addu / lw / nop / lhu / sh vz / j / sh vy).
-//    What produced it: retail's global reload sits BETWEEN the two zero stores, which
-//    no straight-line statement order emits because cc1 emits the whole vy chain before
-//    the stores. An empty do-while between `rotation.vx = 0` and the vy statement is a
-//    block boundary that keeps the reload from being hoisted above the vx store:
-//    `vx = 0; do { } while (0); vy = g_FieldActors[...].hideModeParam; vz = 0;`.
-//    (Source order vx,vz,vy scores 95.87/1804/451 - retail's exact size - with case 2's
-//    two zero stores in the wrong place; vx,vy,vz WITHOUT the barrier is 95.42/1804/451.
-//    So the barrier is the load-barrier lever h-an-empty-do-while applied to a GLOBAL
-//    RELOAD, not to a following test.)
-//    THE ONE SURVIVING INSTRUCTION: the rotate block. Retail's t[1] group is
-//    `lw v0,36(v0) / addiu a0,s2,-0x6C / sw v0,120(s3)` - the CompMatrix a0 (=
-//    &g_Scene.worldRotationMatrix, derived as s2-0x6C off &g_FieldActors) fills that
-//    load-delay slot. Our body puts the same addiu in the t[2] base-load slot instead
-//    and leaves a nop after the t[1] value load => 452. Everything else in the rotate
-//    block, the head, the two loops and the tail is unchanged from 95.87.
-//    Measured dead this round (all on the body above): pSourceMatrix = &g_Scene.worldRotationMatrix
-//    as its own statement before the t[1] store is copy-propagated (byte-identical);
-//    the same with a barrier after it; dropping the barrier between t[1] and t[2] is
-//    94.54/1800/450 (one SHORT); an s16 temp local for the case-2 hideModeParam is
-//    byte-identical to the inline expression.
-//    Head is still a pure reorder (lui v1,0x7fff/ori adjacent and the minHeight store
-//    first, where retail splits lui a0 off right after the jal, stores minHeight after
-//    the pVertices load in $a0); (a) of the older note is closed.
-// R616 re-park: same body, 96.22% / 1808 bytes / 452 insns against retail 1804/451; the one extra
-// instruction is the same rotate-block nop R607 left. WHY it cannot fill (measured from
-// build/src/field/main/misc8.c.s this round): retail's CompMatrix a0 setup fills the slot after the t1
-// value load, and reorg cannot pull it up from the call setup because the t2 statement's 'lw
-// $2,g_FieldActors' DEFINES $2 and stops the forward scan. So the a0 setup must be emitted between the t1
-// store and the t2 base load, i.e. from a statement there that cc1 will not copy-propagate. Measured this
-// round on this body: (1) 'pSourceMatrix = &g_Scene.worldRotationMatrix;' between the t1 barrier and the t2
-// statement = 96.22 / 452 / 111 lines, copy-propagated, byte-identical; (2) the same statement with the t1
-// barrier removed = 94.54 / 1800 / 123 (it also hoists the t2 base load into $3); (3)
-// CompMatrix((MATRIX*)((u8*)ppActorSlots - 0x6C), ...) in the rotate block = 96.22 / 452 / 111,
-// instruction-identical, and it is unreal C so it was dropped. Do not re-run these three.
-// R643 re-measure: body is 96.22 / 1808 / 452 against retail 1804 / 451; the one extra
-// instruction is still the rotate block's nop. Dropping the t1-to-t2 barrier again
-// localises the mirror case: 94.54 / 1800 / 450, and the instruction that goes missing
-// there is retail's load-delay nop after 'lw v0,%lo(g_FieldActors)' in the t1 group,
-// because the t2 base pair (lui v1 / lw v1) moves up into that slot. So the barrier buys
-// exactly that nop and costs retail's in-slot 'addiu a0,s2,-0x6C': with the barrier the
-// addiu lands after the t2 base load, where reorg cannot pull it back because the t2
-// 'lw v1,g_FieldActors' defines the register the delay slot would need. One instruction
-// either side of retail, no spelling found this round.
-// R664 re-park: 96.29% / 1808 bytes / 452 insns = retail 1804/451 plus the SAME rotate-block nop R607/R616/R643 left (unlinkable until it fills). NEW LEVER, +0.07 and 4 fewer differing lines: `pScratch->minHeight = FIELD_POLY_HEIGHT_NONE;` written LAST (after pCmd/pVertices/sxyRef) instead of first puts the 0x7fffffff constant in $a0 (retail's register) and retail's ori/ sw a0,160(s3) pair; minHeight-first gives $v1 (96.22 / 452 / 111 lines) and, placed after pCmd only, 96.15 / 452 / 111 lines - so the statement belongs at the END of the four. Remaining head rows are then a pure reorder inside one block: retail's `lui a0,0x7fff` is its 2nd insn (before move s3) and ours lands 6 slots later, retail's g_FieldActors pActorData load is after the sll/addu s5 chain and ours is 5 slots early. Re-measured with the new head: dropping the t1-to-t2 barrier is 94.61 / 1800 / 450 (still one SHORT, retail's t1 load-delay nop is what goes missing) - the barrier still buys exactly that nop and still costs the in-slot addiu a0,s2,-0x6C.
-// R690 re-park: 96.29% / 1808 bytes / 452 insns against retail 1804 / 451; unchanged from R664. NEW measurement on the one open seam: an s32 temp for the t[2] copy (the t[2] group's base load defining $v0 is what stops reorg's forward scan from reaching the a0 LEA) is byte-identical to the inline expression - 452 / 96.29 - so the t[2] base register is not reachable from C either. Do not re-run that one. The remaining seam is still the single rotate-block nop behind the t[1] value load, with retail's addiu a0,s2,-108 in that slot.
-// R699 re-park: 97.05% / 1808 bytes / 452 insns against retail 1804 / 451 - a NEW BEST over R664/R690's 96.29, from the HEAD's actor lookup: 'pSlot = (FieldActor*)(actorIndex * sizeof(FieldActor) + (u32)g_FieldActors); pActorData = pSlot->pActorData;' (the cast-sum spelling the parent path already uses) instead of the indexed 'g_FieldActors[actorIndex].pActorData'. It moves BOTH register ties in the first four stores onto retail's side (the 0x7fffffff constant and the pBounds->unk8 value swap / no more) and leaves exactly two head rows: the 'lui/lw g_FieldActors' base load sits 6 insns early (retail has it after the sll/subu index chain) and the sum's destination is $a1 (retail reuses the dying $v1). The rotate-block seam is unchanged: 452/1808 is retail plus the ONE load-delay nop behind the t[1] value load where retail has 'addiu a0,s2,-0x6C'. MEASURED this round and dead: the same two statements placed ABOVE the scratch stores gives retail's EXACT 451 / 1804 but 93.22 - the whole actor lookup then schedules to the top of the block, before the jal's delay slot, so the correct size is reachable and the head is what pays for it; minHeight written FIRST in this head is 95.79 / 1816 / 454. Preset screen this round: gcc-2.6.0 91.27, gcc-2.7.2-cdk 93.04 (and cdk drops the already-matched FieldActorGetWalkmeshTriMaterial to 65.77, so no unit switch).
-// R733 re-park: 97.05% / 1808 bytes / 452 insns against retail 1804 / 451 -- unchanged from R699,
-// still unlinkable by the SAME single rotate-block nop (retail's 'addiu a0,s2,-0x6C' fills the slot
-// behind the t1 value load; ours emits a nop there and the addiu after the t2 base load).
-// MEASURED this round on the R699 head (the one with the cast-sum actor lookup) and dead -- the R664
-// head lever does NOT transfer to it: 'minHeight' moved 3rd (between pVertices and sxyRef) is
-// 95.71 / 452 / 125, and sxyRef before pVertices is 96.37 / 452 / 117. Under this head the 0x7fffffff
-// constant lands in $v1 and the pBounds->unk8 value in $a0 (retail: $a0 constant, $v1 value) in BOTH
-// the 'minHeight last' and 'minHeight 3rd' positions, so the head row is a real allocator tie, not the
-// statement position R664 found. R699's own numbers stand: minHeight FIRST under this head is
-// 95.79 / 1816 / 454. Head residual is then: the g_FieldActors base load sits 6 insns early and the
-// index sum's destination is $a1 where retail reuses the dying $v1.
+// PARKED (98.37%, retail size 451 insns). Highest floor height of the actor's model polygons
+// under (refX, refZ). Left: in the rotated case cc1 loads g_FieldActors for t[2] before
+// storing t[1] (retail pads the load slot with a nop and puts the 'addiu a0' of the
+// CompMatrix call after it); the parent case's g_FieldActors load lands in v0 with the
+// 'sll s1' ahead of the zero stores; two register picks (a1 for v1 at entry, v0 for a1
+// before the last CompMatrix). A do-while around the t[2] read reaches 99.09 but is two
+// instructions long.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80083288);
 #else
@@ -2555,6 +2133,7 @@ s32 func_80083288(int actorIndex, FieldActorModelBounds* pBounds, int refX, int 
     FieldActor* pSlot;
     FieldActor* pSlots;
     s32 slotOffset;
+    MATRIX* pMatrix;
     u32 command;
     int numPrimitives;
     int i;
@@ -2565,6 +2144,8 @@ s32 func_80083288(int actorIndex, FieldActorModelBounds* pBounds, int refX, int 
     pScratch->pVertices = ((SVECTOR**)pBounds->unk8)[0];
     pScratch->sxyRef = (refX << 16) + refZ;
     pScratch->minHeight = FIELD_POLY_HEIGHT_NONE;
+    do {
+    } while (0);
     pSlot = (FieldActor*)(actorIndex * sizeof(FieldActor) + (u32)g_FieldActors);
     pActorData = pSlot->pActorData;
     switch (pActorData->flags12C_0) {
@@ -2598,8 +2179,6 @@ rotate:
     do {
     } while (0);
     pScratch->workMatrix.t[1] = g_FieldActors[actorIndex].transformMatrix.t[1];
-    do {
-    } while (0);
     pScratch->workMatrix.t[2] = g_FieldActors[actorIndex].transformMatrix.t[2];
     CompMatrix(&g_Scene.worldRotationMatrix, &pScratch->workMatrix, &pScratch->screenMatrix);
     goto setMatrices;
@@ -2611,13 +2190,16 @@ parent:
     pScratch->parentMatrix.t[1] = 0;
     pScratch->parentMatrix.t[0] = 0;
     slotOffset = actorIndex * sizeof(FieldActor);
+    do {
+    } while (0);
     pSlot = (FieldActor*)(slotOffset + (u32)g_FieldActors);
     pSourceMatrix = &pScratch->parentMatrix;
     if (pSlot->pActorData->parentActorId != ACTOR_ID_INVALID) {
         CompMatrix(&g_Scene.worldRotationMatrix, &D_800AFC30, pSourceMatrix);
-        pSourceMatrix = &pScratch->workMatrix;
         pSlots = g_FieldActors;
-        CompMatrix(&pScratch->parentMatrix,
+        pMatrix = pSourceMatrix;
+        pSourceMatrix = &pScratch->workMatrix;
+        CompMatrix(pMatrix,
             &pSlots[pSlots[actorIndex].pActorData->parentActorId].childMatrix, pSourceMatrix);
     } else {
         CompMatrix(&g_Scene.worldRotationMatrix, &D_800AFC30, pSourceMatrix);
@@ -2718,7 +2300,173 @@ setMatrices:
 void FieldNoOp(void) {
 }
 
-INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_8008399C);
+extern u_short g_FieldP1ButtonsReleased;
+extern s16 g_FieldTextBoxInUseMask;
+extern s32 D_800ADF64;
+extern s32 D_80285988;
+u_short FieldScriptGetBytecodeOffset(int scriptIndex, int routineIndex);
+
+// Looks for another actor the player is touching or facing and, if it has a free script
+// slot, starts its talk (2) or touch (3) routine.
+void func_8008399C(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
+    VECTOR delta;
+    VECTOR deltaSq;
+    VECTOR radius;
+    VECTOR radiusSq;
+    ActorData* pOther;
+    s32 talkFound;
+    s32 priority;
+    s32 routine;
+    s32 nearRadius;
+    s32 farRadius;
+    s32 myY;
+    s32 headY;
+    s32 myX;
+    s32 myZ;
+    s32 rotY;
+    s32 myRotY;
+    s32 otherY;
+    s32 angle;
+    s32 direction;
+    int i;
+    int j;
+
+    talkFound = 0;
+    priority = 7;
+    myY = (s16)(pActor->position.vy >> 16);
+    headY = myY - pActor->height;
+    nearRadius = pActor->solidRange + 8;
+    farRadius = pActor->solidRange + 0x20;
+    myX = pActor->position.vx >> 16;
+    myZ = pActor->position.vz >> 16;
+    rotY = pActor->rotation.vy & 0xFFF;
+    for (i = 0; i < g_FieldActiveActorCount; i++) {
+        pOther = g_FieldActors[i].pActorData;
+        routine = 0xFF;
+        // A second local: retail computes rotY before the loop and copies it inside.
+        myRotY = rotY;
+        if (!(pOther->scriptFlags.flags & 1) && pActor->canInteract != i) {
+            otherY = (s16)(pOther->position.vy >> 16) + pOther->positionOffset.vy;
+            if (pOther->flags & 0x180) {
+                if (pOther->flags & 0x100) {
+                    if ((g_FieldP1ButtonsReleased & 0x20) && !talkFound && !(pOther->flags & 0x4000000)) {
+                        if (!(pOther->scriptFlags.flags & 0x220000) && g_FieldTextBoxInUseMask == 0) {
+                            talkFound = 1;
+                            routine = 2;
+                            priority = 3;
+                            delta.vx = (s16)(pOther->position.vx >> 16) - myX + pOther->positionOffset.vx;
+                            delta.vz = (s16)(pOther->position.vz >> 16) - myZ + pOther->positionOffset.vz;
+                            angle = -ratan2(delta.vz, delta.vx);
+                            pOther->direction = angle >> 9;
+                        }
+                    } else if (!(pOther->scriptFlags.flags & 0xA20000)) {
+                        routine = 3;
+                        priority = 4;
+                        delta.vx = (s16)(pOther->position.vx >> 16) - myX + pOther->positionOffset.vx;
+                        delta.vz = (s16)(pOther->position.vz >> 16) - myZ + pOther->positionOffset.vz;
+                        direction = -(ratan2(delta.vz, delta.vx) >> 9) & 7;
+                        pOther->direction = direction;
+                        if (D_800ADF64 == 0 && (pOther->scriptFlags.flags & 0x8000000)) {
+                            D_800ADF64 = 1;
+                            ((SpriteData*)pFieldActor->pSpriteData)->step.y = 0;
+                        }
+                    }
+                } else {
+                    D_800ADF64 = 0;
+                }
+            }
+            if (pOther->scriptFlags.flags & 0x2000) {
+                if (otherY >= headY && myY >= otherY - pOther->height && i != actorIndex &&
+                    FieldCheckPointInExtentZone(myX, myZ, (FieldExtentZone*)pOther, 0x10) == 0) {
+                    if ((g_FieldP1ButtonsReleased & 0x20) && !talkFound && !(pOther->flags & 0x4000000)) {
+                        if (!(pOther->scriptFlags.flags & 0x220000) && g_FieldTextBoxInUseMask == 0) {
+                            delta.vx = (s16)(pOther->position.vx >> 16) - myX + pOther->positionOffset.vx;
+                            delta.vz = (s16)(pOther->position.vz >> 16) - myZ + pOther->positionOffset.vz;
+                            angle = -ratan2(delta.vz, delta.vx);
+                            direction = (angle >> 9) & 7;
+                            angle = (myRotY - (angle & 0xFFF)) & 0xFFF;
+                            if (!(pOther->flags & 0x40000) || (u32)(angle - 0x2BC) >= 0xA89) {
+                                talkFound = 1;
+                                routine = 2;
+                                priority = 3;
+                                pOther->direction = direction;
+                                if (g_FieldSystemMode == 0) {
+                                    D_80285988 = 1;
+                                }
+                            }
+                        }
+                    } else if (!(pOther->scriptFlags.flags & 0xA20000)) {
+                        routine = 3;
+                        priority = 4;
+                        delta.vx = (s16)(pOther->position.vx >> 16) - myX + pOther->positionOffset.vx;
+                        delta.vz = (s16)(pOther->position.vz >> 16) - myZ + pOther->positionOffset.vz;
+                        direction = -(ratan2(delta.vz, delta.vx) >> 9) & 7;
+                        pOther->direction = direction;
+                        if (g_FieldSystemMode == 0) {
+                            D_80285988 = 1;
+                        }
+                    }
+                }
+            } else {
+                delta.vx = (s16)(pOther->position.vx >> 16) - myX + pOther->positionOffset.vx;
+                delta.vz = (s16)(pOther->position.vz >> 16) - myZ + pOther->positionOffset.vz;
+                delta.vy = farRadius + pOther->solidRange;
+                gte_ldlvl(&delta);
+                gte_nop();
+                gte_nop();
+                gte_sqr0_b();
+                gte_stlvnl(&deltaSq);
+                if (deltaSq.vx + deltaSq.vz < deltaSq.vy && otherY >= headY &&
+                    myY >= otherY - pOther->height && i != actorIndex) {
+                    delta.vx = (s16)(pOther->position.vx >> 16) - myX + pOther->positionOffset.vx;
+                    delta.vz = (s16)(pOther->position.vz >> 16) - myZ + pOther->positionOffset.vz;
+                    Square0(&delta, &deltaSq);
+                    radius.vx = nearRadius + pOther->solidRange;
+                    otherY = deltaSq.vx + deltaSq.vz;
+                    radius.vz = farRadius + pOther->solidRange;
+                    Square0(&radius, &radiusSq);
+                    if (otherY < radiusSq.vz && (g_FieldP1ButtonsReleased & 0x20) && !talkFound &&
+                        !(pOther->flags & 0x4000000)) {
+                        if (!(pOther->scriptFlags.flags & 0x220000)) {
+                            angle = -ratan2(delta.vz, delta.vx);
+                            direction = (angle >> 9) & 7;
+                            angle = (myRotY - (angle & 0xFFF)) & 0xFFF;
+                            if ((u32)(angle - 0x2BC) >= 0xA89 && g_FieldTextBoxInUseMask == 0) {
+                                talkFound = 1;
+                                routine = 2;
+                                priority = 3;
+                                pOther->direction = direction;
+                            }
+                        }
+                    } else if (!(pOther->scriptFlags.flags & 0xA20000) && otherY < radiusSq.vx) {
+                        routine = 3;
+                        priority = 4;
+                        direction = -(ratan2(delta.vz, delta.vx) >> 9) & 7;
+                        pOther->direction = direction;
+                    }
+                }
+            }
+        }
+        if (routine != 0xFF) {
+            for (j = 0; j < ACTOR_MAX_NUM_SCRIPTS; j++) {
+                if (pOther->scripts[j].scriptId == (u8)routine) {
+                    break;
+                }
+            }
+            if (j == ACTOR_MAX_NUM_SCRIPTS) {
+                for (j = 0; j < ACTOR_MAX_NUM_SCRIPTS; j++) {
+                    if (pOther->scripts[j].flags_0x12 == 0xF && !pOther->scripts[j].isInUse) {
+                        pOther->scripts[j].currentIP = FieldScriptGetBytecodeOffset(i, routine);
+                        pOther->scripts[j].scriptId = routine;
+                        pOther->scripts[j].flags_0x12 = priority;
+                        pOther->rotation.vx = pOther->rotation.vy |= 0x8000;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+}
 
 int FieldAllocScratchpad(int size);
 void FieldFreeScratchpad(int size);
@@ -3087,172 +2835,16 @@ extern void func_80081C54(int actorIndex);
 extern const char D_8006FC60[]; // "ERROR ID1 ACT=%d\n"
 extern const char D_8006FC74[]; // "ERROR ID0 ACT=%d\n"
 
-/* PARKED R528 86.05%, 2592 bytes against retail's 2700 (648 insns against 676),
-   measured live this round. R528 added ONE thing to the R497 body: the third
-   loop's posY is read once into an s16 local before the loop (retail has
-   'lh a2,0x26(s1)' in that preheader); the loop body then uses it twice.
-   That is 85.77 -> 86.05 and +1 insn / +8 bytes, kept because it is also the
-   realistic spelling. Measured and rejected this round: the same hoist with an
-   s32 local (85.95 / 646 - cc1 drops the local again), and reading posY as
-   '*(s16*)((u8*)&position + 6)' (identical output to the array form). Retail's
-   single 'lh' cannot be had: any assignment to a local turns it into
-   'lhu' + 'sll 16' + 'sra 16', 2 instructions more, which is residual 5 below.
-   R497 SOLVED the local-layout problem every earlier round left open, and the
-   frame is now retail's exactly: .frame $sp,256 vars=192 args=24, saves at
-   0xD8-0xFC, arg4 read at 0x110(sp). Two changes did it, both measured:
-   (1) the three saved position words must be one array (s32 savedPos[3]);
-       three separate s32 locals each take an 8-byte slot here (0x98/0xA0/0xA8),
-       which pushed the frame to 0x108 and scored 84.61.
-   (2) the declaration order is retail's bottom-up order, i.e. first declared =
-       LOWEST offset: setHeights[4] 0x18, setRanges[4] 0x28, setTris[4] 0x38,
-       setIndices[4] (s16) 0x48, normals[4] (VECTOR) 0x50-0x8F, savedPos[3]
-       0x90/0x94/0x98, savedTriIds[4] (s16) 0xA0 (reached as 0x88(sp+0x18)).
-       Any other order gives 78-84% and shifts every array base.
-   It also fixed a semantic error an earlier round left in: the finishWalk body
-   uses pSprite->step.y (0x10), NOT moveSpeed (0x18) - retail's three uses at
-   0x853D8/0x853F8/0x85420 are all 0x10(s5).
-   REMAINING, in size order (all measured this round):
-   (1) 22 instructions: retail keeps TWO copies of the tail (pSprite->position
-       x/y/z, transformMatrix.t[1], jal func_80081C54, return 0) - one in the
-       restore path at 0x85344, one in the finishWalk path at 0x85444. Our two
-       copies are textually identical, so cc1 redirects the restore path into the
-       finishWalk copy ('j <+0x990>' straight out of the 'if (step.y < 0)' block)
-       and 22 instructions vanish. Retail's copies differ only in registers
-       (restore: sll v0,s6,1; finishWalk: move a0,s6 hoisted, sll v0,a0,1), so
-       the original source must have spelled the two blocks differently; the
-       difference was not found (tried: order of the step.y block, position
-       writes before/after, savedPos vs pActor fields).
-   (2) the g_FieldPlayerWalkForced guard: retail is 'bne v1,v0,skip / nop / j ret / li v0,-1'
-       (branch over an unconditional jump to the -1 return); ours is
-       'beq v1,v0,ret / li v0,-1'. 2 instructions.
-   (3) the two debug-goto paths share one jal (a0 = D_8006FC60 or
-       D_8006FC74), which both compiles do; but retail then runs the
-       g_PlayerActorIndex mask store and 'position.vy += step.y' BEFORE the
-       finishWalk label, while ours runs them inside finishWalk.
-   (4) third loop (CLOSED in R528, see the R528 header): the hoist is now
-       there; what remains is that retail's preheader is one 'lh a2,0x26(s1)'
-       where any assignment to a local costs 'lhu' + 'sll 16' + 'sra 16'
-       (residual 5).
-   (5) allocator tie: retail puts actorIndex/y/pActor/pSprite in s6/s7/s1/s5,
-       ours in s6/s7/s2/s5; that tie drives most of the remaining offset hunks.
-   R528 note on (1), now measured: the two copies ARE instruction-identical
-   (positions x/y/z from pActor+s1 to pSprite+s5, then the 92*index chain for
-   transformMatrix.t[1]), so cc1 would have to keep two rtx-identical suffixes -
-   it does not, and the first copy is deleted, which is the whole 22-instruction
-   gap. Retail's two copies differ only in POST-RELOAD register choice (restore
-   uses s6 in the sll chain and puts 'addu a0,s6' in the j slot; finishWalk
-   copies a0 early and chains on it), so the difference is not source-visible
-   from the instruction list and no spelling of two identical blocks survives.
-   The one neighbourhood fact that is real: retail's restore copy falls out of
-   the 'if (step.y < 0)' block into its own positions while its finishWalk copy
-   is entered by a jump - but every block order tried here re-merges.
-   Preset was screened in R432 (whole unit --all): Default is right (every other
-   C function 100.00); gcc-2.6.0 93.29 and seven matched functions drop,
-   2.7.2-cdk 93.99, -O3 90.1. No preset lead. (The '98.13' figures elsewhere in
-   this unit belong to func_8008110C, not to this function.)
-   NOTE for the next agent: the extern for this function must be 's32', not
-   'void' - a void extern plus an s32 definition is a conflicting-type error and
-   cc1 exits 33 with no score (that is what "not rebuilt" looks like). */
-/* PARKED R569 88.91% (2600 bytes / 650 insns against retail 2700 / 676). R569
-   closed four residuals of the R528 body, all measured, and fixed one semantic
-   error in it:
-   (1) THE GUARD WAS INVERTED. Retail BRANCHES TO THE RETURN -1 BLOCK WHEN
-       pActor->scriptFlags.flags & 0x10000 IS SET (bnez v0 at 0x80084AE4 to
-       .L80084B3C, which is j .L8008549C plus addiu v0,zero,-1). R528 had
-       'if (!(flags & 0x10000)) { ... return -1; }', i.e. the opposite. Written
-       as a separate early 'if (flags & 0x10000) return -1;' the region becomes
-       instruction-for-instruction retail's - this was R528 residual (2), which
-       was really this inversion. 86.05 -> 86.21, 648 -> 650 insns.
-   (2) THE TRIPLE SWAP IS A TWO-TEMP SWAP THAT STORES [k+1] FIRST. Retail loads
-       setHeights[k] then [k+1], and in the swap block stores the OLD [k] to
-       [k+1] before the OLD [k+1] to [k], with the next array's [k] loaded in
-       between. 'tmp = a[k]; a[k] = a[k+1]; a[k+1] = tmp;' stores the other way
-       round; 'tmp = a[k]; tmp2 = a[k+1]; a[k+1] = tmp; a[k] = tmp2;' is exactly
-       retail for all three arrays. 86.21 -> 87.04.
-   (3) THE finishWalk PROLOGUE BELONGS AT THE DEBUG-GOTO JOIN, NOT AT THE LABEL.
-       Retail puts 'if (actorIndex == g_PlayerActorIndex) g_FieldButtonPollMask
-       = 0xFFF;' and 'pActor->position.vy += pSprite->step.y;' at
-       0x80084F0C-0x80084F38, i.e. after the single shared func_800379C8 call
-       that both debug branches jump to (they select a0 = D_8006FC60 or
-       D_8006FC74 and share one jal), and that block ends with j .L80085398.
-       Spelling those two statements in BOTH debug branches before the goto
-       reproduces it; the finishWalk label then starts at the savedPos restore.
-       87.04 -> 88.46.
-   (4) position.vx/vz += moveModified.vx/vz: retail loads all four words, then
-       does both addus, then both stores. Reading the two addends into locals
-       first (tmp = pActor->moveModified.vx; tmp2 = ...vz; then +=) reproduces
-       it; the inline form interleaves load/add/store per statement.
-       88.46 -> 88.91.
-   REMAINING (26 insns, and 23 of them are ONE block): retail keeps TWO copies
-   of the last 10-instruction tail (pSprite->position x/y/z, the 92*actorIndex
-   chain, the transformMatrix t[1] store): the restore copy at
-   0x80084B08-0x80084B50 with the chain on s6, 'lh a0,0x26(s1)' and
-   'j .L80085454' with 'move a0,s6' in the delay slot, and the finishWalk copy
-   at 0x80084C08-0x80084C50 with 'move a0,s6' hoisted to 0x80084C24, the chain
-   on a0, 'lh a1,0x26(s1)' and a fall-through into the shared jal. The two are
-   rtx-identical EXCEPT in register assignment, which is what stops gcc from
-   cross-jumping them; ours has one merged copy (retail's finishWalk shape), so
-   the restore path jumps into it and its 23 instructions vanish. Reproducing
-   it needs a0 in one copy and s6 in the other, which is a regalloc side effect
-   of a0 already holding actorIndex for the jal in the finishWalk path; no
-   source spelling tried (block order, savedPos vs fields, posY vs a reload,
-   both statements in each branch, permuter) produces it.
-   Smaller residuals: the prologue 'addu s1,a3' sits in the delay slot of the
-   g_PlayerActorIndex compare in retail while ours copies pActor earlier and
-   lands it in s2 (a 1-instruction, whole-file register tie); the second loop's
-   'addiu'/'lh' order; one 'move' before the third loop; the posY preheader,
-   which retail reads with a single 'lh' where any assignment to a local costs
-   'lhu' + 'sll 16' + 'sra 16'; and g_FieldWalkmeshTriangles, which retail
-   reaches as 'lw v1,-0x30(v1)' off the g_FieldWalkmeshTriCount base while ours
-   re-forms the address through $at.
-   Preset screened in R432 (whole unit): Default is right (every other C
-   function 100.00); gcc-2.6.0 93.29, 2.7.2-cdk 93.99, -O3 90.1.
-   NOTE for the next agent: the extern for this function must be s32, not void
-   - a void extern plus an s32 definition is a conflicting-type error and cc1
-   exits 33 with no score (that is what "not rebuilt" looks like). */
-// PARKED R570 91.69% (2676 bytes / 669 insns against retail 2700 / 676). Two mechanisms closed this round, both measured:
-// (1) 88.91 -> 90.95: retail keeps TWO copies of the last ->16-instruction tail (pSprite->position x/y/z, the 92*actorIndex chain, the transformMatrix.t[1] store): the restorePosition copy at 0x80085344 (chain on s6, j .L80085490 with move a0,s6 in the slot) and the finishWalk copy at 0x80085444 (falls through, chain on a0, lh a1). The R569 body had ONE, because gcc cross-jumped them. BREAK THE CROSS-JUMP BY MAKING THE RESTORE COPY'S LAST STORE GO THROUGH A POINTER LOCAL ('FieldActor* pRestoreActor = &g_FieldActors[actorIndex]; pRestoreActor->transformMatrix.t[1] = ...;') while finishWalk keeps the plain subscript; that alone splits the block and the second copy reappears. Statements, position stores and call unchanged.
-// (2) 90.95 -> 91.69: the two 4-iteration loops (savedTriIds copy, setTris/setHeights/setRanges init) must NOT share 'i' with the g_FieldWalkmeshTriCount-1 loop. Retail's tri-loop counter is s4 and its 4-iteration counters are s0 (the same register its later walkmesh loops use); with one shared 'i' the two 4-loops took s1 and pushed pActor to s2, which rotated the ENTIRE function. Counting the 4-loops with 'k' freed s1 for pActor (retail's home, 'move s1,a3') and took differing lines from 561 to 373.
-// REMAINING (7 insns), in diff order:
-// (a) TRI-LOOP THREE-WAY ROTATION: ours i=/s2, setIndices base=/s4, setRanges base=/s3; retail i=/s4, setIndices=/s3, setRanges=/s2 (setHeights=/s0 in BOTH). A pure cycle among three adjacent callee-saved allocnos (all live across the func_8007D3D4 call), so per lever a-three-way-rotation-is-closed this is a quotient question, not a spelling one - the bases are 2-ref loop-invariants outranking a loop counter in retail, which a body emitting these instructions cannot reproduce.
-// (b) our prologue copies pActor at the top ('sw/move s1,a3' as insns 5-6) where retail puts 'move s1,a3' in the beqz/bne delay slot at 0x80084AB4 - 0 net bytes.
-// (c) the 'if (i > 0) {}' / 'for (k < count-1)' pair: we test the same count-1 value twice and emit a second 'blez', retail reloads g_FieldWalkmeshTriCount between them (0x80084DA4) - +1 insn for us.
-// (d) setTris[k-1] path: retail writes 'addiu s0,s0,-1; sll; addu; lw 56(v0)' (4), we write 'sll; addu; lw 52(v0)' (3) - retail keeps the decremented k.
-// (e) caller-saved naming only, no size: the bubble-sort swap body (retail loads heights[k] then [k+1] into a0/a1 and uses a2/a3 for the ranges/tris bivs; ours loads [k+1] first and uses a3/t0), the walkmesh search loops' a0/a1 pair, and 'andi v0,v0,0x7' vs 'andi v1,v1,0x7' at the material test.
-// Preset: unchanged from R432/R553 - Default is the unit's preset (every other C function 100.00); this function alone gcc-2.6.0 93.29, 2.7.2-cdk 93.99, -O3 90.1, and 2.6.0 drops seven already-matched unit functions, so no unit switch. Do not re-park without un-parking first (this body measured 91.69 live in R570, 91.84 in R571).
-// PARKED R571 91.84% (2680 bytes / 670 insns against retail 2700 / 676), was 91.69. (d) CLOSED: the setTris[k-1] path - writing 'k--; pActor->walkmeshId = setTris[k];' (not 'setTris[k - 1]') makes retail's 'addiu s0,s0,-1; sll; addu; lw 0x38' reappear instead of our folded 'sll; addu; lw 52' (91.69 -> 91.84, differing lines 373 -> 350). k is dead there (both later loops reassign it). Measured dead this round: the ids-copy loop bound as a narrow s16 local ('posY = g_FieldWalkmeshTriCount - 1; for (k = 0; k < posY; k++)') = 91.72 / 673 - it forces 'sll 16 / sra 16' and does NOT remove the duplicate blez; the duplicate blez survives every spelling because cc1 fills the 'bne i,count-1' slot with a COPY of the following 'blez i', and the bound is cprop'd to i so the in-loop 'lh g_FieldWalkmeshTriCount' retail has cannot be spelled. Remaining residuals (a)-(c),(e) of the R570 note are unchanged: the tri-loop three-way rotation (ours i=s2 bases s4/s3 vs retail i=s4 bases s3/s2 - both compiles make i the highest-priority allocno and they disagree on the register scan direction, so no source change moves it), the prologue 'move s1,a3' slot, and the duplicate blez.
-// PARKED R666 92.77% (2692 bytes / 673 insns against retail 2700 / 676), was 91.84. (c) CLOSED for the copy loop by a POINTER LOCAL TO THE COUNT: retail's .L80084D54 reloads 'lh v0,0(a1)' every iteration off an address it materialised once ('lui a1,%hi / addiu a1,%hi' at .L80084D28), which a direct 'g_FieldWalkmeshTriCount' spelling never produces - gcc hoists the plain MEM out of the loop and compares against a register. Naming the address ('s16* pTriCount;' declared in the declaration block, 'pTriCount = &g_FieldWalkmeshTriCount;' immediately before the 'if (i == count-1)' test, and reading the test and the copy loop's bound as '*pTriCount - 1') makes cc1 keep the address in a register and RELOAD the value in the latch: the copy loop is now instruction-for-instruction retail's ('lh $2,0($5) / #nop / addu -1 / slt / bnez / addu $3,$3,2'). Probe that proved the mechanism (cc1_probe on a standalone replica, 91.84 -> 92.77 in place): the same loop with the global spelled directly hoists, with a pointer local it reloads. NOT volatile - a volatile spelling emits '#.set volatile' plus a sll16/sra16 pair, retail has neither. Measured worse: the pointer as a declaration-with-initialiser at the top of the declaration block, because the address then stays live across the whole body: 91.61% / 2712 / 678.
-// R630 note (kept for the decoded mechanism and the measurements it records):
-// R630 re-measured live, unchanged at 91.84% (2680 bytes / 670 insns vs retail 2700 / 676, 350 differing lines). No new shape tried; residual (c) decoded from the retail .s instead, and residual (1) re-verified as still closed:
-// (c) DECODED, and it is not the cprop artifact the R570 note assumed. At 0x80084D28 retail takes the ADDRESS of g_FieldWalkmeshTriCount ('lui a1,%hi' + 'addiu a1,a1,%lo' = the la form, two insns more than a direct 'lh %lo(sym)'), tests 'lh v0,0(a1)' / 'addiu v0,v0,-1' / 'bne s4,v0' (i != count-1) through it, and then the copy loop at 0x80084D54 RELOADS 'lh v0,0(a1)' EVERY ITERATION ('addiu -1; slt v0,s0,v0; bnez') with the address kept in a1 across the loop. So retail's loop bound really is the global expression evaluated per iteration: the loop body stores 'sh v0,0x8(v1)' into pActor, which is what pins the load. Our body hoists a single 'lh' above the loop and compares against a register copy of count-1 (the 0x80084DA4 site: retail 'lui v0; lh v0; addiu -1; blez; move s0,zero; addu a2,v0,zero' then 'slt v0,s0,a2' in the latch), i.e. our compile treats the bound as invariant DESPITE that store. So the knob is the store inside the loop's linear range (the reverse of lever a-an-inverted-fail-path-puts-the-store-block-inside-the-loop-and-stops-the-hoist, which needed the store inside to STOP a hoist): the store that matters is 'pActor->walkmeshTriIds[k] = ...', and it only blocks the hoist if it is written there rather than through a pointer local hoisted out of the loop.
-// (c2) 0x80084DC4 search loop, 2 of the 6 missing insns: retail copies the array pointer into v1 each iteration ('addu v1,a1,zero' at the head, latch 'addiu a1,v1,4') and compares against a SEPARATE copy of count-1 ('addu a2,v0,zero' before the loop, 'slt v0,s0,a2'); ours walks a1 directly and compares against the count-1 register itself.
-// (1) still closed, do not redo it: our object DOES carry both copies of the last 16-insn tail. Restore copy computes its own '92*actorIndex' chain and its own 'lui/lw g_FieldActors' and jumps to the jal with 'addu a0,s6,zero' in the slot; finishWalk copy falls through to it. What is left in the tail is only load placement (retail forms the chain first and loads g_FieldActors after it, ours hoists the 'lui/lw' to the top of the block) plus retail computing the finishWalk chain on a0 after an early 'addu a0,s6,zero' in the third 'lw' delay slot.
-// R571 note kept below for the mechanisms it closed. No permuter run: the body is below 99%.
-// R686 92.88% (2684 bytes / 671 insns against retail 2700 / 676), was 92.77 - two mechanisms:
-// (1) 92.77 -> 92.80 BUBBLE-SORT COUNTER IDENTITY: retail's OUTER 0..1 counter is the function-wide 'k' allocno (s0, the register the 4-iteration loops before it use) and its INNER counter is a short-lived fresh local (t0). This body had them the other way round (outer 'j', inner 'k'), so the fresh variable took s0 and the whole-file 'k' landed in t1 AFTER the pointers. Writing the outer loop on 'k' and the inner loop (and its indices) on 'j' gives retail's 'addiu s0,s0,1 / slti / bnez' outer latch. Semantics-free: both loops run 0..1 and only the inner index is used.
-// (2) 92.80 -> 92.88 REDUNDANT GUARD: 'if (i > 0) { for (k = 0; k < *pTriCount - 1; k++) ... }' becomes a SECOND identical 'blez s4' because cc1 cprops the loop bound to i. Retail has ONE 'blez s4' with 'move s0,zero' in its slot and is entered directly, and the guard is dead: in that block i == *pTriCount - 1, so i == 0 implies the loop bound is 0. Deleting the guard is -2 insns and retail's block exactly.
-// REMAINING, in diff order:
-// (a) bubble sort: one caller-saved step. Retail inner counter=t0, heights base=t1, setTris base+1=t2->a3, setRanges base+1=t3->a2, nStep=t4; ours inner=t1, t0/a3/t3 for the same values. Also retail keeps setRanges/setTris as separate +1 bivs walking per iteration where ours reads them as 0x10/0x20 displacements off the heights biv.
-// (b) g_FieldWalkmeshTriCount at 0x80084D28: retail forms the ADDRESS once ('lui a1,%hi' + 'addiu a1' + 'lh v0,0(a1)' + nop) and tests/reloads through it; our compile folds the test's read to the direct symbol load ('lui v0,%hi' + 'lh v0,%lo') and forms the address only for the copy loop, +1 insn at that site. (The pointer local pTriCount is what keeps the loop reloading; spelled without it, cc1 hoists.)
-// (c) the positionY value lands in v1 (retail a0) in the 'position[3] < nStep || flags & 0x1800' test, which is what forces our extra 'move a2,v1' at the first walkmesh search loop's head; nStep lands in t3 against retail's t4.
-// (d) prologue: our 'move s1,a3' is at entry, retail's is in the 'bne s6,a1' delay slot at 0x80084AB4 (0 net bytes).
-// Preset unchanged (screened R432/R553, re-checked: Default is the unit's; this function alone 2.6.0 93.29, cdk 93.99, -O3 90.1, and 2.6.0 drops seven matched unit functions). No permuter run: below 99%. Residuals (1)/(d) of the R570/R630 notes stay closed - do not redo them.
-// R695 re-measured live: 92.88% (2684 bytes / 671 insns vs retail 2700 / 676, 333 differing lines, was 335). One REAL fix landed: the finishWalk copy's mask was ~0x40001000, retail is 0xFFBFEFFF = ~0x401000 (same mask as the other copy at the top of the function); that line now matches. Remaining residual is NOT missing code - an opcode census of the two objects shows ours spends +2 insns on the posY load (retail lh a2,0x38(s1); ours lhu + sll + sra) and +2 lui on g_FieldWalkmesh* addresses, and is 7 nops short (retail pads load-delay slots we fill), which is where the whole -5 comes from. Residuals unchanged from R686: (a) bubble-sort caller-saved registers, (b) the g_FieldWalkmeshTriCount la-form at 0x80084D28/0x8008..., (d) prologue move s1,a3 placement. No permuter run: below 99%. Preset screened R432/R553, this function alone 2.6.0 93.29, cdk 93.99.
-// PARKED R721 92.88% (2684 bytes / 671 insns vs retail 2700 / 676, 333 differing lines) - unchanged after unpark+re-measure, so the R695 note is accurate.
-// NEW THIS ROUND, and it corrects a claim three older notes repeat: the posY preheader is NOT unreachable-with-a-local. Declaring 'posY' as 's32' (not 's16') makes cc1 emit retail's single 'lh $7,0x26($17)' instead of 'lhu + sll 16 + sra 16', i.e. -2 insns exactly as R695 predicted, 671 -> 669. It scores 92.78 / 2676 though, LOWER than 92.88 / 2684: the byte deficit against retail grows from -16 to -24 because the two removed insns were improving the alignment elsewhere, and the remaining gap is nop counts, not code. The s16 form is parked because it measures higher; if a later agent closes the nop gap (retail pads 7 load-delay slots this compile fills) the s32 form is the honest spelling and should be re-tested with it.
-// So the old 'any assignment to a local costs lhu+sll+sra' line is only true for an s16 destination: the 16-bit local is loaded in HImode (lhu) and sign-extended at each use; an s32 destination lets the extendhisi2 pattern become 'lh'. Measured, one run each.
-// Residuals otherwise unchanged from R686/R695: (a) bubble-sort caller-saved registers; (b) the g_FieldWalkmeshTriCount la-form; (d) prologue 'move s1,a3' placement; and the deficit is 7 nops retail has that this compile fills with useful instructions. No permuter run (below 99%). Preset screened R432/R553: Default is the unit's; this function alone 2.6.0 93.29, cdk 93.99, -O3 90.1, -G0 no change.
-// PARKED R741 93.21% (2684 bytes / 671 insns against retail 2700 / 676, 329 differing lines), was 92.88 / 333 lines.
-// NEW MECHANISM, one edit (cost 2 min, +0.33): THE TAIL'S TWO g_FieldWalkmesh GLOBALS ARE FIELDS OF ONE STRUCT. Retail reaches 'g_FieldWalkmeshTriangles[id]' as 'lw v1,-0x30(v1)' OFF the 'g_FieldWalkmeshTriCount' base it just formed for the loop test (0x800AFB24 = 0x800AFB54 - 0x30), i.e. ONE address materialisation for both, while the bare 'extern FieldWalkmeshTriangle* g_FieldWalkmeshTriangles[]' spelling costs a second 'lui at,%hi(triangles)' + 'addu at,at,v1' at 0x8008521C. Declaring 'typedef struct { u8 unk0[0xC]; FieldWalkmeshTriangle* triTables[4]; u8 unk1C[0x10]; s16 triCount; } FieldWalkmesh' (base 0x800AFB18 = the existing 'g_FieldWalkmesh' symbol; triTables at +0xC, triCount at +0x3C, size 0x3E) and writing 'pWalkmesh = &g_FieldWalkmesh; if (k == pWalkmesh->triCount - 1) { nStep = pWalkmesh->triTables[id][triId].stepHeight * 4; }' deletes the $at chain: differing lines 333 -> 329, same 2684 bytes. STILL SHORT ONE: ours emits the test's count as a DIRECT 'lui v0,%hi(g_FieldWalkmesh)' + 'lh v0,60(v0)' and forms the base only for the indexed table, retail forms the la ONCE and loads 'lh v0,0(a1)' through it - only reachable if the C's base is the ZERO-offset symbol, which would need the count declared before the tables (negative offsets), so not spellable with a sane struct. Parked at the higher number.
-// Everything else in the R721 note still stands unchanged: (a) bubble-sort caller-saved registers, (b) the first-site la form, (c) posY s32 = 92.78 / 2676 (lower), (d) prologue 'move s1,a3' slot; deficit is nop counts, not missing code. Preset screened again R432/R553/R721: Default is the unit's; 2.6.0 93.29 and cdk 93.99 for this function alone, both of which break already-matched unit functions. No permuter run: below 99%.
-// PARKED R759 93.46% (2688 bytes / 672 insns against retail 2700 / 676, 328 differing lines), was 93.21 / 2684 / 671 / 329.
-// CLOSED THIS ROUND, and it was a REAL SEMANTIC BUG in this body, not just a branch shape: the step-height guard at 0x80085224 came out of the park with an inverted test. Retail is 'bgez a1,.L80085248' (nStep >= 0 -> success) then v0 = ((posY - height) < (groundY + nStep)) and 'bnez v0,.L800852C0' (= restorePosition), so the source reads 'if (nStep < 0 && ((posY - height) < (groundY + nStep))) goto restorePosition;'. The park had an extra '!' in front of the second term, i.e. it went to restore on the OPPOSITE condition. Deleting the '!' reproduces retail's bgez/bnez pair exactly and puts retail's 'move s0,zero' (k = 0) in the bnez delay slot where ours had 'move a0,s1': 93.21 -> 93.46, +1 insn, -1 differing line.
-// MEASURED AND REJECTED AGAIN: 's32 posY'. With it the register-folded opcode census equals retail's multiset EXACTLY except +2 lui and -8 nop (retail's single 'lh a2,0x38(s1)' instead of lhu/sll16/sra16, 672 -> 670 insns), but it scores 92.92 / 2680 and produces the same 33 folded hunks. s16 is kept for the higher number; re-test s32 once the nop gap below is understood.
-// REMAINING RESIDUAL, decoded this round with a register-folded instruction diff (every $reg replaced by R, branch targets folded): 33 hunks, and the census says ours is retail's instruction multiset plus 2 extra 'lui %hi(g_FieldWalkmesh)' and minus 8 nops. No missing code is left.
-//  - the 2 lui: retail reaches 'triTables[id]' as 'lw v1,-0x30(v1)' off the g_FieldWalkmeshTriCount address it had already formed for the loop test, while our FieldWalkmesh struct base (the R741 lever) needs its own 'lui %hi(g_FieldWalkmesh)'. Retail's spelling needs the count at offset 0 of the ADDRESSED object with the tables at a negative offset, which no sane struct reproduces (unchanged from R741).
-//  - the 8 nops are instruction PLACEMENT, not missing code: our reorg pulls the 'lui/lw g_FieldActors' pair ~14 instructions early into a load-delay slot where retail leaves 'nop' (retail forms it after the 92*index chain), and the prologue 'move s1,a3' lands at entry instead of in the first 'bne s6,a1' slot (residual d). reorg's choice did not follow any source spelling tried across R570-R759. STOP rule fired: 3 scored runs this round, no new best beyond the polarity fix.
-// PRESET re-screened with the corrected body and Default confirmed: gcc-2.6.0 86.99, gcc-2.7.2-cdk 89.80 for this function alone (the older notes' 93.29/93.99 were measured on the inverted body, so they are stale - do not switch this unit).
-// Older notes below stay valid for the mechanisms they record: (a) bubble-sort caller-saved rotation, (c) the posY/height register pair, the la-form at 0x80084D28/0x800851C4.
+// PARKED (97.89%, retail size 676 insns). Falls under gravity, steps over the walkmesh
+// and commits the new position. What moved it from 93.4: the triangle count is read as
+// g_FieldWalkmesh.triCount (struct refs keep cc1 from hoisting it over the position
+// stores; FieldWalkmesh.unk1C is 0x20 bytes, the old 0x10 read the wrong address),
+// the current Y is an s32 (curY) or inline, the bubble sort compares [j] > [j+1], and a
+// do-while around the restore path's matrix store stops the two tails merging.
+// Left: 'move s1,a3' sits one slot early in the prologue; retail keeps posY in a0 (ours a1);
+// '(flags >> 8 & 7) & (material >> 5)' evaluates its operands in the other order; the
+// success path carries its own 'move a0,s6'; and in both restore paths g_FieldActors is
+// loaded before the pSprite->position stores where retail loads it after the index math.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80084A40);
 #else
@@ -3267,15 +2859,15 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
     s16 savedTriIds[4];
     u16 savedWalkmeshId;
     s32 nStep;
+    s32 floorY;
+    s32 curY;
     u_int material;
     s32 tmp;
     s32 tmp2;
     s32 i;
     s32 j;
     s32 k;
-    s16 posY;
     s16* pTriCount;
-    FieldWalkmesh* pWalkmesh;
 
     pSprite = g_FieldActors[actorIndex].pSpriteData;
     if (actorIndex == g_PlayerActorIndex) {
@@ -3306,7 +2898,7 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
         setHeights[k] = 0x7FFFFFFF;
         setRanges[k] = 0x7FFFFFFF;
     }
-    for (i = 0; i < g_FieldWalkmeshTriCount - 1; i++) {
+    for (i = 0; i < g_FieldWalkmesh.triCount - 1; i++) {
         if (func_8007D3D4(pActor, i, &setHeights[i], &normals[i], &setIndices[i], &setRanges[i]) != 0) {
             break;
         }
@@ -3323,46 +2915,48 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
         setHeights[2] = 0x7FFFFFFF;
         setRanges[2] = 0x7FFFFFFF;
     }
-    nStep = setHeights[pActor->walkmeshId];
+    floorY = setHeights[pActor->walkmeshId];
     for (k = 0; k < 2; k++) {
         for (j = 0; j < 2; j++) {
-            if (setHeights[j + 1] < setHeights[j]) {
-                tmp = setHeights[j];
-                tmp2 = setHeights[j + 1];
+            s32 c;
+            tmp = setHeights[j];
+            tmp2 = setHeights[j + 1];
+            if (tmp > tmp2) {
                 setHeights[j + 1] = tmp;
                 setHeights[j] = tmp2;
-                tmp = setRanges[j];
-                tmp2 = setRanges[j + 1];
-                setRanges[j + 1] = tmp;
-                setRanges[j] = tmp2;
-                tmp = setTris[j];
-                tmp2 = setTris[j + 1];
-                setTris[j + 1] = tmp;
-                setTris[j] = tmp2;
+                c = setRanges[j];
+                tmp = setRanges[j + 1];
+                setRanges[j + 1] = c;
+                setRanges[j] = tmp;
+                c = setTris[j];
+                tmp = setTris[j + 1];
+                setTris[j + 1] = c;
+                setTris[j] = tmp;
             }
         }
     }
-    pTriCount = &g_FieldWalkmeshTriCount;
+    pTriCount = &g_FieldWalkmesh.triCount;
     if (i == *pTriCount - 1) {
         for (k = 0; k < *pTriCount - 1; k++) {
             pActor->walkmeshTriIds[k] = setIndices[k];
         }
-        if ((((s16*)&pActor->position)[3] < nStep) || (pActor->scriptFlags.flags & 0x1800)) {
-            for (k = 0; k < g_FieldWalkmeshTriCount - 1; k++) {
-                if (!(setHeights[k] < ((s16*)&pActor->position)[3])) {
+        curY = ((s16*)&pActor->position)[3];
+        if ((curY < floorY) || (pActor->scriptFlags.flags & 0x1800)) {
+            for (k = 0; k < g_FieldWalkmesh.triCount - 1; k++) {
+                if (!(setHeights[k] < curY)) {
                     pActor->walkmeshId = setTris[k];
                     break;
                 }
             }
         } else {
-            for (k = 0; k < g_FieldWalkmeshTriCount - 1; k++) {
+            for (k = 0; k < g_FieldWalkmesh.triCount - 1; k++) {
                 if (pActor->walkmeshId == setTris[k]) {
                     break;
                 }
             }
         }
         if ((FieldActorGetWalkmeshTriMaterial(pActor) & 4) && k != 0 &&
-            pActor->walkmeshId <= g_FieldWalkmeshTriCount - 1) {
+            pActor->walkmeshId <= g_FieldWalkmesh.triCount - 1) {
             k--;
             pActor->walkmeshId = setTris[k];
         }
@@ -3387,11 +2981,9 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
             pActor->position.vy += pSprite->step.y;
             goto finishWalk;
         }
-        tmp = pActor->moveModified.vx;
-        tmp2 = pActor->moveModified.vz;
-        pActor->position.vx += tmp;
-        pActor->position.vz += tmp2;
-        for (k = 0; k < g_FieldWalkmeshTriCount - 1; k++) {
+        pActor->position.vx += pActor->moveModified.vx;
+        pActor->position.vz += pActor->moveModified.vz;
+        for (k = 0; k < g_FieldWalkmesh.triCount - 1; k++) {
             if (pActor->walkmeshId == setTris[k]) {
                 pSprite->groundY = setHeights[k];
                 break;
@@ -3439,18 +3031,17 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
         pActor->position.vy = pSprite->groundY << 16;
     }
     pActor->scriptFlags.flags &= ~0x4000000;
-    posY = ((s16*)&pActor->position)[3];
-    for (k = 0; k < g_FieldWalkmeshTriCount - 1; k++) {
-        if ((setHeights[k] < posY) && ((posY - pActor->height) < setRanges[k])) {
+    for (k = 0; k < g_FieldWalkmesh.triCount - 1; k++) {
+        if ((setHeights[k] < ((s16*)&pActor->position)[3]) && ((((s16*)&pActor->position)[3] - pActor->height) < setRanges[k])) {
             if (setHeights[k] != setRanges[k]) {
                 break;
             }
         }
     }
     nStep = 0;
-    pWalkmesh = &g_FieldWalkmesh;
-    if (k == pWalkmesh->triCount - 1) {
-        nStep = pWalkmesh->triTables[pActor->walkmeshId]
+    pTriCount = &g_FieldWalkmesh.triCount;
+    if (k == *pTriCount - 1) {
+        nStep = ((FieldWalkmesh*)((u8*)pTriCount - 0x3C))->triTables[pActor->walkmeshId]
                     [pActor->walkmeshTriIds[pActor->walkmeshId]]
                         .stepHeight *
                 4;
@@ -3486,10 +3077,9 @@ restorePosition:
     pSprite->position.x = pActor->position.vx;
     pSprite->position.y = pActor->position.vy;
     pSprite->position.z = pActor->position.vz;
-    {
-        FieldActor* pRestoreActor = &g_FieldActors[actorIndex];
-        pRestoreActor->transformMatrix.t[1] = ((s16*)&pActor->position)[3];
-    }
+    do {
+        g_FieldActors[actorIndex].transformMatrix.t[1] = ((s16*)&pActor->position)[3];
+    } while (0);
     func_80081C54(actorIndex);
     return 0;
 
@@ -3501,7 +3091,7 @@ finishWalk:
     for (k = 0; k < 4; k++) {
         pActor->walkmeshTriIds[k] = savedTriIds[k];
     }
-    if (((s16*)&pActor->position)[3] < pSprite->groundY) {
+    if (pSprite->groundY > ((s16*)&pActor->position)[3]) {
         if (pSprite->groundY != ((s16*)&pActor->position)[3]) {
             pSprite->step.y += pSprite->gravity;
         }
