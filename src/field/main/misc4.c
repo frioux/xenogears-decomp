@@ -2239,177 +2239,29 @@ int FieldSetRangeByDelta(int* pCur, int* pNext, int n) {
     return value;
 }
 
-// Best attempt: 91.87% (1684 bytes; the original is 1704, five instructions short, 421 vs 426).
-//    The frame now matches retail exactly: 0x80 with pActor 0x28, nSavedTri 0x30,
-//    nFlagMask 0x38, nPos 0x40, i 0x48 and the working slot s? 0x50, so all twenty
-//    save/restore offsets, the prologue and the epilogue agree. That came from
-//    declaring the locals in retail's slot order (nSavedTri, nFlagMask, nPos, i) and
-//    from one extra spilled local (nWalkmeshId at 0x50) - retail's frame is 8 bytes
-//    bigger than its five visible spilled locals need, so some sixth value was
-//    spilled there and never read. The earlier note's 0x78 frame and its 'i stays in
-//    a register' claim were both stale.
-//    Case 6 is now the right way round (NormalClip < 0 takes n1/nMask 2 and falls
-//    through, else n2/nMask 4 - retail bgez's to the n2 arm) and the prologue has
-//    retail's instruction set including the two reloads of pPos->vz/pVec->vz for the
-//    pRef->vz store. What is left, all measured:
-//    1. prologue order: retail loads pPos->vx, pVec->vx, pPos->vz, pVec->vz, then
-//       pRef, then forms nRef from those registers and computes nPos from the SAME
-//       live words (sra a1,a1,16 / sll a1,a1,16) where this body emits lh 2(pPos)
-//       because gcc rematerialises the narrowed load. This body computes both sums
-//       before the stores and interleaves them.
-//    2. the two nFlags/scriptFlags tests: retail keeps the constant on the
-//       scriptFlags side (srl v0,a1,9 / andi v0,v0,3 / and v0,v0,v1); gcc here
-//       reassociates so the mask lands on the nFlags side. Swapping the C operands
-//       only moves the mask to the other side (155 differing lines, 91.81).
-//    3. the loop break: retail's flag tests jump to a shared block that sets
-//       nTri = -1 and falls into the i == 0x20 test, while gcc here merges every
-//       exit into one block at the end and beq's to it.
-//    4. retail's stack scratch is t2 (dead pRef); here it is t1 (dead pVec), so every
-//       spill reload picks a different register (8 lines).
-//    Tried and measured: nX/nZ locals so pRef->vx is not reloaded as lh (92.34%,
-//    1664 bytes, but the pRef->vz reload disappears and the frame has to come from
-//    nWalkmeshId alone); case 6 swapped the other way (n1 arm first: bltz, ~1% worse);
-//    nPos moved above the pRef->vy store (no change to the lh narrowing).
-//    Direct indexing with no pointer locals, as before: a pCurTri/pVert pointer pair
-//    costs ~30%.
-// Best attempt: 92.61% (1696 bytes; retail is 1704 = two instructions more, 424 vs 426).
-//    This is the HONEST spelling of the body: the 91.87% note above got its frame from an
-//    uninitialised local (nWalkmeshId read in the 0x800000 test), which is UB. With
-//    pActor->walkmeshId in that test the body scores 92.00, and with the nMode tail
-//    written as two returns (retail has TWO copies of 'j epilogue / move v0,zero')
-//    it reaches 92.61 - so the phantom slot was worth nothing. Everything the note
-//    above lists as 'fixed' still holds; the loop body, the switch table use, the
-//    plane-height call and the crossed-edge copies are instruction-identical.
-//    WHAT IS LEFT, measured on this body:
-//    1. THE FRAME, and it is arithmetic, not guesswork: vars = frame(0x80) - args(0x18)
-//       - saves(0x28) = 0x40 = VECTOR normal (0x10) + SIX 8-byte reload spill slots
-//       (retail spills at 0x28,0x30,0x38,0x40,0x48 plus an unread 0x50). This body has
-//       FIVE (vars = 0x38, frame 0x78, saves at 0x50..0x74), so every save offset, both
-//       incoming-stack-arg reads (0x90/0x94 vs 0x88/0x8C) and the prologue/epilogue
-//       differ. An EXPAND-era dead array cannot fill that slot: expand-era slots are
-//       handed out BELOW every reload spill, so a dead u_long[2] lands at 0x20 and
-//       pushes the five spills +8 (86.66, measured last round). A sixth RELOAD spill
-//       would need a store+load pair, and 'grep -o '[0-9A-F]*(sp)' of retail's .s shows
-//       nothing at all at 0x50. Treat this as unrequestable from source.
-//    2. two instructions: retail's early exit is 'bne s0,-1,body' plus an out-of-line
-//       'j epilogue / li v0,-1', cc1 emits 'beq s0,-1,<epilogue>'; and in the flag test
-//       retail's 'beqz v0,fail' reuses the 'li v0,-1' in its delay slot for the
-//       following 'beq s0,v0', where this body re-loads it.
-//    3. nPos: retail narrows neither half (full-word 'sra 16 / sll 16' off the loads
-//       taken before the pRef stores); this body reloads 'lh 2(pPos) / lh 10(pPos)'
-//       because the pRef->vx store kills the loaded words.
-//    4. the '& 3' / '& 7' mask sits on the scriptFlags side in retail and on the
-//       nFlags side here (same instruction count, 2 lines).
-//    Keep: case 6 must be written '< 0 -> n1 else n2' (retail's bgez) and the nMode
-//    tail as 'if (nMode == -1) return 0; ... return 0;'.
-//
-// Best attempt: 93.64% (1692 bytes; retail is 1704, three instructions more, 423 vs 426 insns).
-//    The prologue is now retail's shape: four word loads (pPos->vx, pVec->vx, pPos->vz, pVec->vz) before any store, nRef formed from them, and a fresh reload of the vz pair for pRef->vz. What bought it, measured in order on this body: reading pPos->vx and pPos->vz into the posX/posZ locals BEFORE the pRef stores (92.61 -> 93.64) removes cc1's lh 2(pPos) / lh 10(pPos) narrowing of the nPos halves, because the two uses no longer share one load; writing the nPos statement first without the locals is 92.73.
-//    KEEP: case 6 as NormalClip(vC,nRef,nPos) < 0 -> n1 else n2 (retail bgez's to the n2 arm), the nMode tail as if (nMode == -1) return 0; ... return 0;.
-//    WHAT IS LEFT, all allocator or scheduler:
-//    1. frame 0x78 against retail's 0x80, and it is the whole save block plus both incoming stack-arg reads. Retail's var area is 0x18 normal + SIX slots 8 apart (0x28..0x50) and NOTHING in the .s reads or writes 0x50, so the sixth is a phantom reload slot. Decl locals cannot reach it: they pack below the reload spills (a dead u_long[2] measured 86.66 in an earlier round), so treat the frame as unrequestable from source.
-//    2. sched2 (on in this preset, see levers h-sched2) places the pRef->vy store and the vz reload pair differently from retail inside the same statement list, so the prologue order is the scheduler's choice, not the source's.
-//    3. the flag test: retail masks the FLAGS side (srl a1,9 / andi 3 / and with nFlags>>3); cc1 folds the mask onto the nFlags side (same instruction count, 4 lines). Swapping the C operands only mirrors it (91.81 on the older body).
-//    4. the fail path: retail beqz's to the shared .L8007C710 block (j .L8007CA30 / addiu s0,-1, placed near the top of the function); cc1 emits bnez past it plus an inline j / li s0,-1 copy.
-//    5. the early exit: retail is bne s0,-1 over an out-of-line j epilogue / li v0,-1; cc1 threads the branch straight to the tail's li v0,-1.
-//    Measured dead in earlier rounds on the same body: nX/nZ locals instead of posX/posZ (92.34), case 6 swapped (bltz, about 1% worse), nPos moved above the pRef->vy store, direct indexing with no pointer locals for pTri/pVerts (about 30% worse), a dead array for the phantom frame slot (86.66), the uninitialised-local frame trick (91.87, and it is UB - do not ship it).
-// Best attempt: 93.65% (1692 bytes / 423 insns; retail 1704 / 426). 218 differing lines.
-// 
-//     FRAME CLOSED, SPILL SLOTS OFF BY ONE SLOT. Retail's frame is 0x80 with its ten saves at 0x58..0x7C and both incoming stack args at 0x90/0x94; without a dead local this body was 0x78 with saves at 0x50..0x74 (250 differing lines). Declaring 'u_long unusedFrame[2]' directly AFTER 'VECTOR normal' closes all of that: frame 0x80, saves 0x58..0x7C, args 0x90/0x94 (218 lines, 93.64 -> 93.65). Retail's layout is [normal 0x18][five reload spills 0x28..0x4F][8 unread bytes 0x50..0x57]; the dead array takes the slot ABOVE 'normal' (0x28) because an expand-time slot is always the LOWEST free one, so the v1 - v5 spills land at 0x30..0x50 instead of 0x28..0x48. The phantom therefore has to be a reload-era slot ABOVE the five spills, which no source shape reaches: that is the whole residual's cause, and it is worth -8 on each of the 5 spill offsets (12 accesses) and nothing else.
-//     Not tried before and measured this round: 's32 flagsA/flagsB' temps for the material-flag test (retail puts the 'andi' on the scriptFlags side) - 93.57 / 226 lines, worse; revert. Same residual as before: gcc folds the mask onto the nFlags operand (4 lines).
-//     WHAT IS STILL MISSING besides the spills: (a) the early exit - retail is 'bne s0,-1,body' over an out-of-line 'j epilogue / li v0,-1', cc1 cross-jumps the branch straight to the tail's 'li v0,-1' (-2 insns); (b) the fail path - retail keeps 'j .L8007CA30 / addiu s0,-1' as a block placed BEFORE the loop body, cc1 emits the same two instructions inline after the flag tests; (c) the prologue register scratch - retail copies both pointers ('move t1,a0 / move t0,a1') and later reloads pPos->vz/pVec->vz while this body keeps pPos live in a1; (d) the mask side of the material-flag test.
-//     KEEP: case 6 as NormalClip(vC,nRef,nPos) < 0 -> n1 else n2 (retail bgez's to the n2 arm); the nMode tail as 'if (nMode == -1) return 0; ... return 0;'; posX/posZ locals read BEFORE the pRef stores (that is what removes cc1's lh 2(pPos)/lh 10(pPos) narrowing of the nPos halves).
-// Round 616 un-parked this body (it needs 's32 posX; s32 posZ;' restored - the stored text did not declare them) and re-measured 93.65% / 1692 bytes / 423 insns / 218 differing lines, i.e. the note's own number, so nothing above is stale.
-// Two probes measured this round, both dead:
-//   (a) moving the dead 'u_long unusedFrame[2]' from after 'VECTOR normal' to LAST in the declaration list is byte-identical (93.65 / 1692 / 423 / 218) - the expand-time object takes 0x28 from any position, as levers.md j-an-expand-time-slot-is-always-the-lowest says.
-//   (b) one MORE value live across the three NormalClip calls (a live copy of the 5th parameter: SVECTOR* pOut = pRef;, used for the three pRef stores, the nRef expression and the FieldGetTrianglePlaneHeight argument) does NOT create the sixth spill slot: 92.59 / 1696 bytes / 424 insns / 265 lines. So the phantom at 0x50 is not simply 'retail has one more live value'.
-// CORRECTION to the note above: the uniform -8 slot shift is NOT the whole residual. Without the dead local the same body is 250 differing lines at frame 0x78, so the shift is worth ~32 lines and the remaining ~186 are the branch/register/scheduler items (early exit, fail block placement, mask side of the material test, prologue scratch) that no frame fix touches. Closing the phantom alone would not close this function.
-// Round 653 redo re-measured: 93.65% / 1692 bytes / 423 insns; every number in the notes above is current. NEW this round: the full sp-operand histogram of retail against this body is retail 0x10:1 0x28:4 0x30:4 0x38:3 0x40:4 0x48:5 with the hole at 0x50..0x57, and this body carries the SAME five values with the SAME access counts shifted +8, so no value is missing - the frame is a pure slot-origin difference and lever j/k's pad can only take the lowest expand slot in Default (re-measured last round: byte-identical when declared last). Retail's callee set is NormalClip x6 plus FieldGetTrianglePlaneHeight x1, both scalar returns, so the 0x50 hole is not a -fpcc-struct-return buffer either. Do not spend another round on the frame: the cross-jump shape (early exit block, fail block before the loop) has to close first for the frame to pay, and the notes above record every spelling tried for it.
-// Round 674 re-measured the park exactly: 93.65% / 1692 bytes / 423 insns / 218 differing
-// lines, frame 0x80 with the ten saves at 0x58..0x7C and both incoming stack args at
-// 0x90/0x94 - so the frame SIZE is right and the whole frame residual is the pad at 0x28
-// against retail's hole at 0x50. Two facts this round adds, so the next lane need not
-// re-derive them: (1) the PROLOGUE is already at retail's load count - the .s has four
-// vz loads in both objects (retail 'lw a3,8(t0) / lw a0,8(t1)' before the pRef->vx store
-// and 'lw v0,8(t0) / lw a2,8(t1)' after it; this body the same four), so the 'prologue
-// register scratch' item is register choice and instruction order, not a missing or extra
-// memory access; (2) the CONVERSION is not blocked by data: 'convertible.py field/main/misc4'
-// reports 7 convertible of 7 stubs (none BLOCKED) and config/field.yaml gives misc4 its own
-// '[0x9C, .rodata, main/misc4]', so the jtbl_8006FBAC switch is the unit's own table and a
-// C switch is layout-safe here - the blocker is this body, not the data.
-// Round 723 (park lane) re-measured this body: 93.65% / 1692 bytes / 423 insns / 218 differing
-// lines, i.e. the park's own number, so nothing above is stale. THE FRAME IS NOT THE RESIDUAL:
-// cc1's own .frame line for this body reads 'vars= 64, regs= 10/0, args= 24', the ten saves sit
-// at 0x58..0x7C and both incoming stack args read at 0x90/0x94, all retail's. The only frame
-// difference is the 5 reload spills at 0x30..0x50 against retail's 0x28..0x48, plus retail's
-// unread 0x50 slot against this body's dead array at 0x28 - a uniform +8 over 12 accesses that
-// closes nothing by itself (see the round-616 correction below).
-// MEASURED AND CLOSED THIS ROUND: the sibling func_8007BEF4's round-586 lever - the early exit
-// written as 'if (nTri == -1) goto returnMinusOne;' with the label on the final 'return -1;' -
-// compiles BYTE-IDENTICALLY here (1692 / 423 / 218), because cc1 already cross-jumps this early
-// exit to the tail's 'addiu v0,zero,-1'. Do not spend a lane porting that lever to this function
-// or to func_8007BEF4's other neighbours.
-// THE RESIDUAL IS EXACTLY 3 INSTRUCTIONS (retail 1704 / 426) and each is named:
-//  (1)+(2) retail's early exit is 'bne s0,-1,body' over an out-of-line 'j epilogue / li v0,-1';
-//    cc1 emits 'beq s0,-1,<tail li v0,-1>' instead.
-//  (3) retail copies BOTH pointers at entry ('move t1,a0 / move t0,a1', so pPos is in t0 and its
-//    first load target is a1, which retail reuses as scratch from its second instruction). This
-//    body's pPos stays in its home $5 because its third use - the pRef->vz reload - is the last
-//    pPos touch; posX holds $6 here against retail's a1. One register and one move, an
-//    allocator tie on the same 5-slot spill set.
-// Round 724 (park lane): unparked and re-measured exactly - 93.65% / 1692 bytes / 423 insns /
-// 218 differing lines, frame 0x80, saves 0x58..0x7C, args 0x90/0x94. Nothing above is stale.
-// LEVER LOOKUP RE-RUN THIS ROUND (lever.py "frame stack prologue spill unreferenced hole"):
-// returns k-an-unused-aggregate-local-fills-retail-s-unreferenced-frame-hole, whose round-693
-// negative IS this unit - on Default a dead aggregate lands BELOW the reload spills whatever its
-// declaration position (measured byte-identical last round), so retail hole 0x50..0x57 is still
-// unrequestable. Verified again from the .s sp histogram this round: retail references
-// 0x10:1 0x28:4 0x30:4 0x38:3 0x40:4 0x48:5 with 0x50 absent, and gcc allocates expand-era slots
-// ascending BEFORE reload-era ones, so the only object that can sit at 0x50 is one allocated after
-// reload - nothing in source asks for that. FRAME AXIS CLOSED, do not re-measure it.
-// Also re-confirmed this round: no twin (twin_for.py), 7 stubs in the unit, and retail 442 lines
-// against this body 423 - the 3-insn residual (early-exit cross-jump, inline fail block, the
-// pPos/t0+posX/a1 register tie) is unchanged from the round-723 note below.
-// Round 724 (park lane): NEW BEST 95.77% / 1700 bytes / 425 insns / 213 differing lines (retail 1704 / 426) -
-// up from 93.65 / 1692 / 423 / 218. Everything the old note called unreachable still is (the +8 spill
-// shift, the second prologue move, the early-exit cross-jump); what closed 2.12 points is the MATERIAL-FLAG
-// TEST written as THREE SEPARATE ifs, each with its own "nTri = -1; break;", instead of the single negated
-// "||" chain of "!= 0" tests.
-// WHY IT WORKS: a bitwise "&" expression cannot short-circuit, so each condition is evaluated whole and
-// branched on once - which is exactly retail - whereas the "||"-of-"!= 0" form made cc1 short-circuit inside
-// the condition. This also brought retail back the out-of-line cold-block placement for free: the early exit
-// is now retail obeys-shape "bne s0,v1,body / j epilogue / li v0,-1" and the shared fail block sits at +0x78
-// (retail .L8007C710) instead of inline, so the 3-instruction residual the old note chased dropped to ONE:
-// retail 426 vs this body 425, and the missing instruction is the second entry copy (retail "move t1,a0 /
-// move t0,a1", this body "move t0,a0" only - pPos stays in its home a1).
-// MEASURED THIS ROUND AND REJECTED, all on the new body: (a) the pad deleted entirely - 95.76% / 1700 /
-// 245 lines, i.e. same bytes and 32 MORE differing lines, so the dead 8-byte pad still pays (keep it);
-// (b) the two bit tests with the operands swapped ("(nFlags >> 3) & ((flags >> 9) & 3)") - 95.27% / 1692 /
-// 423 insns / 211 lines, two instructions LOST: worse, do not swap.
-// RESIDUAL, all allocator/scheduler: (1) the one missing entry copy above; (2) the "andi 3" / "andi 7" mask
-// lands on the nFlags side here and on the scriptFlags side in retail (same instruction count, 2 lines, both
-// operand orders measured - not source-controllable); (3) the five reload-spill slots sit at 0x30..0x50
-// against retail 0x28..0x48 (uniform +8, 12 accesses) with the frame itself, all ten saves at 0x58..0x7C and
-// both stack-arg reads at 0x90/0x94 already retail-exact. lever.py "frame stack prologue spill unreferenced
-// hole" re-run this round and its round-693 negative IS this unit, so the 0x50 hole stays unrequestable.
-// Lane r-r733-f4: NEW BEST 97.54% (1700 bytes / 425 insns; retail 1704 / 426 = ONE insn short), 209 differing lines - up from 95.77 / 213. The lever was the SIBLING func_8007CD80's proven four-local prologue group, applied here: read ALL FOUR halves (posX/movX/posZ/movZ) into locals before the first pRef store, not just the two pPos halves. That reproduces retail's contiguous 'lw a1,0(t0) / lw v1,0(t1) / lw a3,8(t0) / lw a0,8(t1)' and its position-first 'addu v1,a1,v1', and it cost nothing (same 1700 bytes). Keep the pRef->vz sum reading pPos->vz + pVec->vz INLINE: that is what keeps retail's two post-store reloads.
-// RESIDUAL (unchanged in kind, and all allocator): (1) the ONE missing instruction is retail's second entry copy 'move t1,a0' - retail copies BOTH params (t1 = pVec, t0 = pPos) so a0/a1 are free for load targets; here cc1 copies pPos only and keeps pVec in its home a0, so the four load targets are a2,v1,a3,a1 against retail's a1,v1,a3,a0 and the scratch register is t1 against retail's t2. (2) the five spill slots sit at 0x30..0x50 against retail 0x28..0x48: retail's reload-slot allocation starts at the TOP of the var area and its FIRST slot (0x50) is the unread hole, i.e. retail has one more reload-spill pseudo than this body, not one more live value (round 616 measured that). (3) the andi 3 / andi 7 mask lands on the nFlags side here and the flags side in retail - same instruction count, 4 lines, not source-controllable (both operand orders measured).
-// MEASURED AND DEAD THIS LANE on the 97.54 body, all byte-identical or worse: the dead 'u_long unusedFrame[2]' deleted (97.52 / 239 lines) or moved to LAST in the declaration list (byte-identical); 'nFlagMask = 0;' moved before 'pRef->vy = 0;' (byte-identical - the scheduler decides); the four prologue locals declared FIRST (byte-identical).
-// 
-// Lane r-r742-f4 (park lane): un-parked and re-measured as-is - 97.54% / 1700 bytes / 425 insns / 209 differing lines (retail 1704 / 426), so the number above is current. No twin (twin_for.py). Three further spellings measured BYTE-IDENTICAL this lane, all rejected: the four prologue halves read through explicit pointer locals (pMove/pPosition - folded back by copy propagation), the reads in movX/posX/movZ/posZ order (load order moved, registers and bytes did not), and the four locals declared in reverse order. So the prologue tie is not reachable from declaration order or from naming the params, and the residual set is unchanged: retail's second entry copy (which additionally gives it the t2 loop scratch and frees a0/a1 as the four load targets), the +8 shift of the five spill slots with retail's 0x50 hole, and the andi 3 / andi 7 operand side.
-// - FOUR bytes SHORT, cannot link. NOTE: the round-653 text below says retail is 1692/423, that is wrong by 12 bytes / 3 insns; this body is 8 bytes longer than the 93.65 one it describes and is the better base.
-// Lane s3-f4: 98.87% / 1704 bytes = retail's exact size (was 97.54 / 1700). Writing 'pRef->vz = ...' BEFORE 'pRef->vy = 0' fixes the whole
-// prologue register assignment and the missing insn. Residual is only the frame: retail keeps an unreferenced 8-byte slot above the six reload
-// spills (0x50); the dead array here reproduces the 0x80 frame but sits below them, so every spill offset is +8 (0x30.. vs 0x28..). Without the array:
-// 98.86%, frame 0x78.
+// 99.92%, 1704 bytes = retail. Only the frame differs: retail's is 0x80 and ours 0x78, with the
+// saves at 0x58 instead of 0x50 and every spill slot at retail's offset, i.e. retail has one more
+// 8-byte slot above the spills that nothing reads or writes (a local array lands below the spills,
+// so it is not one). The layer / movement masks are bitfields of scriptFlags (FieldWalkFlagsView).
+// Tried without effect on the slot: nMask initialised, nFlagMask as if or ternary, a triangle
+// pointer local, walkmeshId in a local.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007C694);
 #else
+typedef union {
+    struct {
+        u_int : 9;
+        u_int layer : 2;
+    } a;
+    struct {
+        u_int : 8;
+        u_int move : 3;
+    } b;
+} FieldWalkFlagsView;
 int func_8007C694(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoints, SVECTOR* pRef, int nMode) {
     FieldWalkmeshTriangleRecord* pTri;
     FieldWalkmeshVertexRecord* pVerts;
     VECTOR normal;
-    u_long unusedFrame[2];  // dead: stands in for retail's unread 0x50 var slot
     s32 posX;
     s32 movX;
     s32 posZ;
@@ -2507,11 +2359,11 @@ int func_8007C694(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
         }
 
         nFlags = g_FieldWalkmeshMaterialFlags[pTri[nTri].material] & nFlagMask;
-        if (((pActor->scriptFlags.flags >> 9) & 3) & (nFlags >> 3)) {
+        if (((FieldWalkFlagsView*)&pActor->scriptFlags)->a.layer & (nFlags >> 3)) {
             nTri = -1;
             break;
         }
-        if (((pActor->scriptFlags.flags >> 8) & 7) & (nFlags >> 5)) {
+        if (((FieldWalkFlagsView*)&pActor->scriptFlags)->b.move & (nFlags >> 5)) {
             nTri = -1;
             break;
         }
