@@ -39,15 +39,6 @@
 #define BATTLE_TILE_PRIM_LIST_STRIDE 0xFA0
 #define BATTLE_TILE_PRIM_LIST_COUNT 2
 
-// One actor's block of the per-actor action-row table g_BattleGearActionRows: 42 rows per
-// actor (BattleRow, 0x28 bytes, actor.h), of which this unit reads flags (+0x0) and
-// fuelCost (+0x24) of the four rows at +0x25. The offset stays an integer:
-// indexing a BattleRow array makes gcc form the actor term (slot * 0x690) before the
-// row term and reach both fields off one base register (464 bytes against retail's
-// 468, 87.56%), where retail forms the row term first and re-forms the symbol for
-// each read.
-extern u8 g_BattleGearRowFuelCosts[];
-
 // One sprite package of the per-slot draw block: the two POLY_FT4
 // BattleDrawSpritePackage writes, i.e. the 0x50-byte stride the block's package
 // counter advances by.
@@ -102,11 +93,9 @@ extern void BattleDrawCommandCellIcons(u8 column, u8 cellRow);
 extern void BattleDrawMenuEntryString(u8, u8);
 extern void *g_BattleSpriteArchive;
 extern s32 MenuResourceBuildMirroredPolys(void *, s32, void *, s32, s16, s16, s32, s32, s32);
-// g_BattleSlotDisabledCommands and g_BattleSlotFuels are two bases of the same per-slot table (stride
-// 0x170, actor.h's BattleTableEntry): the status mask sits at +0 of the g_BattleSlotDisabledCommands
-// base and the slot's counter at +0 of the g_BattleSlotFuels base, 0x62 bytes later.
-extern BattleTableEntry g_BattleSlotDisabledCommands[];
-extern BattleTableEntry g_BattleSlotFuels[];
+// The slot entries' gearId as a byte array: indexing the entries for it in BattleRunSlotCommandMenu
+// makes gcc share the slot's index arithmetic with the row table's and drops retail's registers.
+extern u8 g_BattleSlotGearIds[];
 
 // Owned by include/system/menu.h, which this unit does not include.
 #define MENU_ITEM_DESC_IMAGE_BUFFER_SIZE 0x618
@@ -128,29 +117,11 @@ extern BattleTableEntry g_BattleSlotFuels[];
 
 #define BATTLE_CURSOR_STEP_FRAMES 3
 #define BATTLE_CURSOR_FRAME_MAX 4
-extern u8 g_BattleCommandCellUsesSecondHalf[]; // the second 16-entry half of g_BattleCommandCellUses
 extern u_long *g_BattleDigitImageBuffers[];
 // a second name for the buffers: with one, the digit loads do not match
 extern u_long *g_BattleDigitImageBuffersAlt[] __asm__("g_BattleDigitImageBuffers");
 extern void *GetItemName(s32);
 
-// One 0x170-byte battle slot row (g_BattleSlotBlockFlags): the mp and maxMp the menu draws
-// as digit pairs. battle/main/misc15 declares the same 0x170-byte row.
-typedef struct {
-    /* 0x000 */ u8 unk0[0x1C];
-    /* 0x01C */ u16 mp;
-    /* 0x01E */ u16 maxMp;
-    /* 0x020 */ u8 unk20[0x150];
-} BattleSlotCommandRow; // Size: 0x170
-extern BattleSlotCommandRow g_BattleSlotBlockFlags[];
-
-// One row of the command table g_BattleCommandEntries; the flags word picks the icon
-// the cell draws (battle/main/misc15 declares the same 0x10-byte row).
-typedef struct {
-    /* 0x0 */ u16 flags;
-    /* 0x2 */ u8 pad2[0xE];
-} BattleCommandEntry; // Size: 0x10
-extern BattleCommandEntry g_BattleCommandEntries[];
 
 // The commands a slot can be given, one per status condition BattleTryUseSlotCommand
 // gates on it: statusMasks, codes and costs hold one entry each, the menu's cursor
@@ -171,16 +142,16 @@ u8 BattleTryUseSlotCommand(u8 slot, u8 command) {
     used = 0;
     denied = 1;
     rowOffset = (command + BATTLE_ACTION_ROW_FIRST) * sizeof(BattleRow) + slot * BATTLE_GEAR_ROW_STRIDE;
-    cost = *(u16 *)(g_BattleGearActionRows + rowOffset + 0x24); // row's fuelCost
-    fuel = g_BattleSlotFuels[slot].flags;
-    rowFlags = *(u16 *)(g_BattleGearActionRows + rowOffset); // row's flags
+    cost = g_BattleWorkBlock.gearRows[slot][command + BATTLE_ACTION_ROW_FIRST].fuelCost;
+    fuel = g_BattleWorkBlock.slots[slot].state.fuel;
+    rowFlags = g_BattleWorkBlock.gearRows[slot][command + BATTLE_ACTION_ROW_FIRST].targetFlags;
     if (fuel >= cost &&
-        BattleMaskHasStatusBit((u16)g_GameState.skillRows[g_BattleActorCharIds[slot]].statusFlags, command) != 0 &&
-        (g_BattleSlotDisabledCommands[slot].flags & statusMasks[command]) == 0) {
+        BattleMaskHasStatusBit((u16)g_GameState.skillRows[g_BattleWorkBlock.characterIds[slot]].statusFlags, command) != 0 &&
+        (g_BattleWorkBlock.slots[slot].disabledCommands & statusMasks[command]) == 0) {
         BattleClearPrimFlagsThreeSlots(1);
         g_BattleDisplayState->pulseTriangleActive = 1;
         if (BattleRunTargetSlotSelection(rowFlags, slot, 0) != 0) {
-            g_BattleSlotFuels[slot].flags -= cost;
+            g_BattleWorkBlock.slots[slot].state.fuel -= cost;
             used = 1;
         } else {
             g_BattleDisplayState->pulseTriangleActive = 0;
@@ -197,7 +168,7 @@ u8 BattleTryUseSlotCommand(u8 slot, u8 command) {
 // slot's status, builds the four status rows, then loops on g_BattleMenuEvent until
 // the player confirms or cancels, moving the cursor and starting the chosen command.
 // Load-bearing spellings (each measured): `firstRow` is a local so the row biv starts
-// at retail's 0x5C8 and the read is based on g_BattleGearRowFuelCosts (g_BattleGearActionRows + 0x24);
+// at retail's 0x5C8 and the read is based on row 0's fuelCost;
 // the step call is a plain statement, not a do/while(0), which is what puts `cursor`
 // in $s3 and the codes walk in $s2.
 u8 BattleRunSlotCommandMenu(u8 slot) {
@@ -227,11 +198,11 @@ u8 BattleRunSlotCommandMenu(u8 slot) {
         costs[i] = 0;
     }
     for (i = 0; i < (commandCount = BATTLE_SLOT_COMMAND_COUNT); i++) {
-        if (BattleMaskHasStatusBit((u16)g_GameState.skillRows[g_BattleActorCharIds[slot]].statusFlags, i) != 0 &&
-            (g_BattleSlotDisabledCommands[slot].flags & statusMasks[i]) == 0) {
-            codes[i] = g_BattleSlotGearIds[slot * 0x170] * BATTLE_SLOT_COMMAND_COUNT + i;
+        if (BattleMaskHasStatusBit((u16)g_GameState.skillRows[g_BattleWorkBlock.characterIds[slot]].statusFlags, i) != 0 &&
+            (g_BattleWorkBlock.slots[slot].disabledCommands & statusMasks[i]) == 0) {
+            codes[i] = g_BattleSlotGearIds[slot * sizeof(BattleTableEntry)] * BATTLE_SLOT_COMMAND_COUNT + i;
             firstRow = BATTLE_ACTION_ROW_FIRST;
-            costs[i] = *(u16 *)((u8 *)g_BattleGearRowFuelCosts + (firstRow + i) * sizeof(BattleRow) + slot * BATTLE_GEAR_ROW_STRIDE);
+            costs[i] = g_BattleWorkBlock.gearRows[slot][firstRow + i].fuelCost;
         }
     }
     g_BattleDisplayState->primListsPending = 0;
@@ -745,8 +716,8 @@ void BattleBuildCommandGridText(u8 slot, u8 page, u8 loadGraphics) {
     blankRect.h = BATTLE_TEXT_ROW_HEIGHT;
     BattleLoadImageAndSync(&blankRect, g_BattleTextWorkspace);
     for (i = 0; i < BATTLE_COMMAND_CELL_COUNT; i++) {
-        cellIds[i] = g_BattleCommandGridIds[i];
-        cellUses[i] = g_BattleCommandCellUses[i];
+        cellIds[i] = g_BattleWorkBlock.commandGridIds[i];
+        cellUses[i] = g_BattleWorkBlock.commandCellUses[i];
     }
     for (i = 0; i < BATTLE_COMMAND_ROW_COUNT; i++) {
         pBuf = BattleAllocTextBuffer(BATTLE_COMMAND_ROW_NAME_BUFFER_SIZE);
@@ -792,7 +763,7 @@ void BattleBuildCommandGridText(u8 slot, u8 page, u8 loadGraphics) {
         } else {
             BattleLoadImageAndSync(&onesRect, g_BattleTextWorkspace);
         }
-        if (g_BattleCommandCellUsesSecondHalf[i] / 10 != 0) {
+        if (g_BattleWorkBlock.commandCellUses[i + BATTLE_COMMAND_CELL_ROW_STEP] / 10 != 0) {
             BattleLoadImageAndSync(&tens2Rect, g_BattleDigitImageBuffersAlt[cellUses[i + BATTLE_COMMAND_CELL_ROW_STEP] / 10]);
         } else {
             BattleLoadImageAndSync(&tens2Rect, g_BattleTextWorkspace);
@@ -865,7 +836,7 @@ void BattleDrawCommandCellIcons(u8 column, u8 cellRow) {
     s32 row;
     u8 col;
 
-    flags = g_BattleCommandEntries[g_BattleCommandGridIds[cellRow * 2 + column]].flags;
+    flags = g_BattleWorkBlock.items[g_BattleWorkBlock.commandGridIds[cellRow * 2 + column]].targetFlags;
     if (flags & 0x4000) {
         row = 9;
     } else if (flags & 0x1000) {
@@ -902,7 +873,7 @@ void BattleDrawMenuEntryString(u8 column, u8 row) {
     s32 itemId;
     s32 width;
 
-    itemId = g_BattleCommandGridIds[row * 2 + column];
+    itemId = g_BattleWorkBlock.commandGridIds[row * 2 + column];
     pBuf = (u8 *)BattleAllocTextBuffer(BATTLE_MENU_NAME_BUFFER_SIZE);
     bzero(pBuf, MENU_ITEM_DESC_IMAGE_BUFFER_SIZE);
     width = SystemRenderStringEntry(GetStringEntry(g_BattleItemDescStringTable, itemId), pBuf, BATTLE_MENU_NAME_BUFFER_SIZE, 0);
@@ -919,7 +890,7 @@ void BattleDrawMenuCell(u8 column, u8 row, u8 page) {
     u8 itemId;
 
     if (page == 0) {
-        itemId = g_BattleCommandGridIds[row * 2 + column];
+        itemId = g_BattleWorkBlock.commandGridIds[row * 2 + column];
     } else {
         itemId = g_BattleCommandGridAltIds[row * 2 + column];
     }
@@ -977,21 +948,21 @@ void BattleDrawSlotMpDigits(u8 slot) {
     u16 glyphU;
     u16 digit;
 
-    digit = g_BattleSlotBlockFlags[slot].mp / 10;
+    digit = g_BattleWorkBlock.slots[slot].mp / 10;
     if (digit != 0) {
         BattleSetPolyFT4RectH13(&g_BattleGraphicsWork->pPacketPrims->numberQuads[0][g_BattlePrimStartIndex[0]],
                                 0x104, 0xC6, (digit * BATTLE_STATUS_DIGIT_WIDTH + 0x78) & 0xF8, 0, BATTLE_STATUS_DIGIT_WIDTH);
     }
     BattleSetPolyFT4RectH13(&g_BattleGraphicsWork->pPacketPrims->numberQuads[1][g_BattlePrimStartIndex[0]],
-                            0x10C, 0xC6, (u16)((g_BattleSlotBlockFlags[slot].mp % 10) * BATTLE_STATUS_DIGIT_WIDTH + 0x78) & 0xF8, 0, BATTLE_STATUS_DIGIT_WIDTH);
-    digit = g_BattleSlotBlockFlags[slot].maxMp / 10;
+                            0x10C, 0xC6, (u16)((g_BattleWorkBlock.slots[slot].mp % 10) * BATTLE_STATUS_DIGIT_WIDTH + 0x78) & 0xF8, 0, BATTLE_STATUS_DIGIT_WIDTH);
+    digit = g_BattleWorkBlock.slots[slot].maxMp / 10;
     if (digit != 0) {
         glyphU = (u16)(digit * BATTLE_STATUS_DIGIT_WIDTH + 0x78);
         BattleSetPolyFT4RectH13(&g_BattleGraphicsWork->pPacketPrims->numberQuads[2][g_BattlePrimStartIndex[0]],
                                 0x11C, 0xC6, glyphU & 0xF8, 0, BATTLE_STATUS_DIGIT_WIDTH);
     }
     BattleSetPolyFT4RectH13(&g_BattleGraphicsWork->pPacketPrims->numberQuads[3][g_BattlePrimStartIndex[0]],
-                            0x124, 0xC6, (u16)((g_BattleSlotBlockFlags[slot].maxMp % 10) * BATTLE_STATUS_DIGIT_WIDTH + 0x78) & 0xF8, 0, BATTLE_STATUS_DIGIT_WIDTH);
+                            0x124, 0xC6, (u16)((g_BattleWorkBlock.slots[slot].maxMp % 10) * BATTLE_STATUS_DIGIT_WIDTH + 0x78) & 0xF8, 0, BATTLE_STATUS_DIGIT_WIDTH);
 }
 
 void BattleDrawMpPanel(u8 slot) {

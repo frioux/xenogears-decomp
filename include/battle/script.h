@@ -34,6 +34,5 @@ extern void BattleClearSlotAmountSetState4(u8 slot);
 extern s32 BattleExecScriptOpcode(u8 **ppCommand, u8 slot, u8 row);
 extern s32 BattleScriptEvalCondition(u8 **pCursor, u8 slot);
 
-extern u8 g_BattleNonPartySlotStates[];
 
 #endif

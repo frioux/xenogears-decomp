@@ -647,7 +647,7 @@ void BattleInitTextSlotGraphics(void) {
 #define BATTLE_TEX_PAGE_Y(_i) ((_i) * BATTLE_TEX_METADATA_FIELDS) + 5
 // Bytes of one party member's sprite TIM block in the archive pTimData points at.
 #define BATTLE_CHAR_TIM_BYTES 0x460
-// An empty party slot in g_BattleActorCharIds.
+// An empty party slot in the work block's characterIds.
 #define BATTLE_CHAR_ID_EMPTY 0x7F
 // The character sprite every party member but the first is drawn with while
 // g_BattleAllySpriteOverride (the character override) is set.
@@ -665,8 +665,8 @@ void BattleLoadPartyMemberTextures(u8 *pTimData, u8 firstSpriteId) {
 
     texPageXOffset = 0;
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
-        if (g_BattleActorCharIds[i] != BATTLE_CHAR_ID_EMPTY) {
-            charId = g_BattleActorCharIds[i];
+        if (g_BattleWorkBlock.characterIds[i] != BATTLE_CHAR_ID_EMPTY) {
+            charId = g_BattleWorkBlock.characterIds[i];
             if (g_BattleAllySpriteOverride != 0 && i > 0 && i < MAX_PARTY_MEMBERS) {
                 charId = BATTLE_OVERRIDE_CHAR_ID;
             }

@@ -190,19 +190,8 @@ extern u8 g_BattleTaskListBusy;
 extern u8 g_BattleFrameDrawSuppressed;
 extern u8 *g_BattleCurOT[];
 extern u8 g_BattleSceneRunning;
-extern u16 g_BattleSlotActiveEffectFlags3[];
-extern u16 g_BattleSlotAccessoryEffectFlags3[];
 extern u8 g_BattleSlotGearIds[];
-extern u8 g_BattleCharacterActionRows[];
-extern u8 g_BattleCharacterRowCosts[]; // the cost byte, +0x13 of each row of g_BattleCharacterActionRows
-extern u8 g_BattleGearActionRows[];
-extern u8 g_BattleGearRowCosts[];
 extern u8 g_BattleSlotStates[];
-extern u16 g_BattleActionParam;
-extern u8 g_BattleActionMessageId; // g_BattleCommandCellUses follows it
-extern u8 g_BattleCommandCellUses[];
-extern u8 g_BattleCommandGridIds[];
-extern u8 g_BattleActorCharIds[];
 extern u8 g_BattleSlotTotalKinds[];
 extern u16 g_BattleSlotTotals[];
 extern u_long *g_BattleTextWorkspace;

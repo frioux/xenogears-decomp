@@ -2024,11 +2024,6 @@ typedef union {
     BattleStepTextureCommand texture;
 } BattleStepCommand;
 
-typedef struct {
-    /* 0x000 */ u8 fileCount;
-    /* 0x001 */ u8 animIndexBase[0x16F]; // 1-based animation index of each of the slot's files
-} BattleSlotFiles; // Size: 0x170
-
 // One entry of the battle light table: misc21's BattleLight with the part it hangs off.
 typedef struct {
     /* 0x00 */ u16 x;
@@ -2043,7 +2038,6 @@ typedef struct {
     /* 0x12 */ s16 jointIndex;
 } BattleLight; // Size: 0x14
 
-extern BattleSlotFiles g_BattleSlotFileCount[];
 extern BattleLight g_BattleLights[];
 extern SpriteAnimPackage g_SpriteAnimPackageDirs5;
 extern void BattleCreateJointTask(void *pAnimFile, s32 animIndex, void *pOffset, s16 direction, s16 scale,
@@ -2083,7 +2077,7 @@ void BattleRunActorStepScript(BattleActor *pActor, u8 *pPool, u8 *quadIndex) {
             SpriteAnimPackage *pPackage;
 
             if (pAnim->targetFlags & 0x80) {
-                s16 base = g_BattleSlotFileCount[pActor->actorSlot].animIndexBase[pAnim->animIndex] - 1;
+                s16 base = g_BattleWorkBlock.slots[pActor->actorSlot].state.weaponAnimIndexBase[pAnim->animIndex] - 1;
 
                 animIndex = pAnim->animIndex + base;
             } else {

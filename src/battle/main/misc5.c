@@ -27,105 +27,6 @@ typedef struct {
     /* 0x10 */ POLY_FT4 polys[2]; // the slot's text quads, both set from the pointer misc3.c's BattleInitTextSlotPrims walks
 } BattleScreenSlot; // Size: 0x60
 
-// One 0x170-byte entry of the slot table at g_BattleSlotEntries: the flag words the
-// slot state tests read. The table starts 0x7C into the slot entry, so this view's
-// 0x0 and 0x8 are include/battle/actor.h's BattleTableEntry flag words at 0x7C
-// (activeEffectFlags1) and 0x84 (activeEffectFlags3); the three words in between are
-// the same grid's accessoryEffectFlags1/activeEffectFlags2/accessoryEffectFlags2.
-typedef struct {
-    /* 0x000 */ u16 flags; // tested against 0xC000 and 0xC002
-    /* 0x002 */ u16 accessoryEffectFlags1;
-    /* 0x004 */ u16 activeEffectFlags2;
-    /* 0x006 */ u16 accessoryEffectFlags2;
-    /* 0x008 */ u16 activeEffectFlags3; // tested against 0x20
-    /* 0x00A */ u8 unkA[0x166];
-} BattleSlotFlagEntry; // Size: 0x170
-
-// A second view of the 0x170-byte battle slot entry at g_BattleWorkBlock, covering the
-// two variable-register files the script VM's byte/word register accessors below
-// index by register number: 24 byte variables and 24 word variables. Each
-// register number is a distinct field of the entry; include/battle/actor.h's
-// BattleTableEntry keeps these offsets inside its opaque arrays, and only the
-// registers these two accessors reach are split out here, plus the few entries
-// BattleTableEntry names that fall between them.
-typedef struct {
-    /* 0x000 */ u16 flags; // as BattleTableEntry.flags
-    /* 0x002 */ u8 chance; // as BattleTableEntry.chance
-    /* 0x003 */ u8 conditionKind; // as BattleTableEntry.conditionKind
-    /* 0x004 */ u8 byteVar0;
-    /* 0x005 */ u8 unk005[0x28];
-    /* 0x02D */ u8 byteVar7;
-    /* 0x02E */ u8 unk02E[0x4];
-    /* 0x032 */ u16 accessoryEffectFlags5; // as BattleTableEntry.accessoryEffectFlags5
-    /* 0x034 */ u16 wordVar21;
-    /* 0x036 */ u16 wordVar22;
-    /* 0x038 */ u16 wordVar23;
-    /* 0x03A */ u8 unk03A[0x12];
-    /* 0x04C */ u16 hp; // word variable 1
-    /* 0x04E */ u16 maxHp; // word variable 0
-    /* 0x050 */ u16 mp; // as BattleTableEntry.mp, neither word register
-    /* 0x052 */ u16 maxMp; // as BattleTableEntry.maxMp
-    /* 0x054 */ u8 unk054[0x2];
-    /* 0x056 */ u8 byteVar1;
-    /* 0x057 */ u8 unk057;
-    /* 0x058 */ u8 byteVar4;
-    /* 0x059 */ u8 byteVar5;
-    /* 0x05A */ u8 byteVar6;
-    /* 0x05B */ u8 byteVar9;
-    /* 0x05C */ u8 byteVar10;
-    /* 0x05D */ u8 byteVar8;
-    /* 0x05E */ u8 byteVar11;
-    /* 0x05F */ u8 byteVar12;
-    /* 0x060 */ u8 byteVar13;
-    /* 0x061 */ u8 byteVar14;
-    /* 0x062 */ u8 unk062[0x2];
-    /* 0x064 */ u8 byteVar15;
-    /* 0x065 */ u8 byteVar16;
-    /* 0x066 */ u8 byteVar17;
-    /* 0x067 */ u8 byteVar18;
-    /* 0x068 */ u8 unk068[0x12];
-    /* 0x07A */ u16 disabledCommands; // as BattleTableEntry.disabledCommands
-    /* 0x07C */ u16 wordVar2;
-    /* 0x07E */ u16 wordVar3;
-    /* 0x080 */ u16 wordVar4;
-    /* 0x082 */ u16 wordVar5;
-    /* 0x084 */ u16 wordVar6;
-    /* 0x086 */ u16 wordVar7;
-    /* 0x088 */ u16 wordVar8;
-    /* 0x08A */ u16 wordVar9;
-    /* 0x08C */ u16 wordVar10;
-    /* 0x08E */ u16 wordVar11;
-    /* 0x090 */ u8 unk090[0x10];
-    /* 0x0A0 */ u8 gearId; // as BattleTableEntry.gearId
-    /* 0x0A1 */ u8 unk0A1[0x15];
-    /* 0x0B6 */ u8 byteVar20;
-    /* 0x0B7 */ u8 unk0B7[0x29];
-    /* 0x0E0 */ u8 byteVar2;
-    /* 0x0E1 */ u8 unk0E1[0x2];
-    /* 0x0E3 */ u8 byteVar3;
-    /* 0x0E4 */ u8 unk0E4[0x2C];
-    /* 0x110 */ u16 wordVar12;
-    /* 0x112 */ u16 unk112;
-    /* 0x114 */ u16 wordVar13;
-    /* 0x116 */ u16 wordVar14;
-    /* 0x118 */ u8 unk118[0x8];
-    /* 0x120 */ u16 wordVar15;
-    /* 0x122 */ u16 wordVar16;
-    /* 0x124 */ u16 wordVar17;
-    /* 0x126 */ u16 wordVar18;
-    /* 0x128 */ u16 wordVar19;
-    /* 0x12A */ u16 wordVar20;
-    /* 0x12C */ u8 accessoryResistances[0x10]; // as BattleSlotState.accessoryResistances
-    /* 0x13C */ u8 byteVar19;
-    /* 0x13D */ u8 defensePenaltyPercent; // as BattleSlotState.defensePenaltyPercent
-    /* 0x13E */ u8 unk13E[0x2];
-    /* 0x140 */ u8 byteVar21;
-    /* 0x141 */ u8 byteVar22;
-    /* 0x142 */ u8 byteVar23;
-    /* 0x143 */ s8 responsiveness; // as BattleSlotState.responsiveness
-    /* 0x144 */ u8 unk144[0x2C];
-} BattleSlotVarEntry; // Size: 0x170
-
 // The 0x1C-byte slot records seen from 0x18 before them (the address misc27 keeps
 // g_BattleTrailRadius at); only the byte at 0x1B, which is BattleSlotPlace.flags, is read here.
 typedef struct {
@@ -136,10 +37,8 @@ typedef struct {
 } BattleSlotRecord; // Size: 0x1C
 
 extern BattleScreenSlot g_BattleTextSlotRects[];
-extern BattleSlotFlagEntry g_BattleSlotEntries[];
 extern BattleSlotRecord g_BattleSlotRecordsBefore[] __asm__("g_BattleTrailRadius");
 extern BattleSlotRegs g_BattleSlotRegs[];
-extern BattleSlotVarEntry g_BattleWorkBlock[];
 
 void BattleShowTextSlot(u8 slot) {
     g_BattleDisplayState[0xB4] = 1;
@@ -169,76 +68,76 @@ s32 BattleSlotByteVarGetSet(u8 slot, u8 reg, u8 value, u8 get) {
 
     switch (reg) {
     case 0:
-        p = &g_BattleWorkBlock[slot].byteVar0;
+        p = &g_BattleWorkBlock.slots[slot].weaponSlot0Attack;
         break;
     case 1:
-        p = &g_BattleWorkBlock[slot].byteVar1;
+        p = &g_BattleWorkBlock.slots[slot].characterId;
         break;
     case 2:
-        p = &g_BattleWorkBlock[slot].byteVar2;
+        p = &g_BattleWorkBlock.slots[slot].state.engineOutput;
         break;
     case 3:
-        p = &g_BattleWorkBlock[slot].byteVar3;
+        p = &g_BattleWorkBlock.slots[slot].state.attack;
         break;
     case 4:
-        p = &g_BattleWorkBlock[slot].byteVar4;
+        p = &g_BattleWorkBlock.slots[slot].attack;
         break;
     case 5:
-        p = &g_BattleWorkBlock[slot].byteVar5;
+        p = &g_BattleWorkBlock.slots[slot].defense;
         break;
     case 6:
-        p = &g_BattleWorkBlock[slot].byteVar6;
+        p = &g_BattleWorkBlock.slots[slot].agility;
         break;
     case 7:
-        p = &g_BattleWorkBlock[slot].byteVar7;
+        p = &g_BattleWorkBlock.slots[slot].defenseFromAccessories;
         break;
     case 8:
-        p = &g_BattleWorkBlock[slot].byteVar8;
+        p = &g_BattleWorkBlock.slots[slot].unk5D;
         break;
     case 9:
-        p = &g_BattleWorkBlock[slot].byteVar9;
+        p = &g_BattleWorkBlock.slots[slot].ether;
         break;
     case 10:
-        p = &g_BattleWorkBlock[slot].byteVar10;
+        p = &g_BattleWorkBlock.slots[slot].etherDefense;
         break;
     case 11:
-        p = &g_BattleWorkBlock[slot].byteVar11;
+        p = &g_BattleWorkBlock.slots[slot].hit;
         break;
     case 12:
-        p = &g_BattleWorkBlock[slot].byteVar12;
+        p = &g_BattleWorkBlock.slots[slot].evade;
         break;
     case 13:
-        p = &g_BattleWorkBlock[slot].byteVar13;
+        p = &g_BattleWorkBlock.slots[slot].conditionChance;
         break;
     case 14:
-        p = &g_BattleWorkBlock[slot].byteVar14;
+        p = &g_BattleWorkBlock.slots[slot].unk61;
         break;
     case 15:
-        p = &g_BattleWorkBlock[slot].byteVar15;
+        p = &g_BattleWorkBlock.slots[slot].scriptVars[0];
         break;
     case 16:
-        p = &g_BattleWorkBlock[slot].byteVar16;
+        p = &g_BattleWorkBlock.slots[slot].scriptVars[1];
         break;
     case 17:
-        p = &g_BattleWorkBlock[slot].byteVar17;
+        p = &g_BattleWorkBlock.slots[slot].scriptVars[2];
         break;
     case 18:
-        p = &g_BattleWorkBlock[slot].byteVar18;
+        p = &g_BattleWorkBlock.slots[slot].scriptVars[3];
         break;
     case 19:
-        p = &g_BattleWorkBlock[slot].byteVar19;
+        p = &g_BattleWorkBlock.slots[slot].state.agility;
         break;
     case 20:
-        p = &g_BattleWorkBlock[slot].byteVar20;
+        p = &g_BattleWorkBlock.slots[slot].state.weaponData[0].attack;
         break;
     case 21:
-        p = &g_BattleWorkBlock[slot].byteVar21;
+        p = &g_BattleWorkBlock.slots[slot].state.guardReduction;
         break;
     case 22:
-        p = &g_BattleWorkBlock[slot].byteVar22;
+        p = &g_BattleWorkBlock.slots[slot].state.unk9D;
         break;
     case 23:
-        p = &g_BattleWorkBlock[slot].byteVar23;
+        p = &g_BattleWorkBlock.slots[slot].state.etherAmplification;
         break;
     }
     if (get == 0) {
@@ -257,76 +156,76 @@ s32 BattleSlotWordVarGetSet(u8 slot, u8 reg, u16 value, u8 get) {
 
     switch (reg) {
     case 0:
-        p = &g_BattleWorkBlock[slot].maxHp;
+        p = &g_BattleWorkBlock.slots[slot].maxHp;
         break;
     case 1:
-        p = &g_BattleWorkBlock[slot].hp;
+        p = &g_BattleWorkBlock.slots[slot].hp;
         break;
     case 2:
-        p = &g_BattleWorkBlock[slot].wordVar2;
+        p = &g_BattleWorkBlock.slots[slot].activeEffectFlags1;
         break;
     case 3:
-        p = &g_BattleWorkBlock[slot].wordVar3;
+        p = &g_BattleWorkBlock.slots[slot].accessoryEffectFlags1;
         break;
     case 4:
-        p = &g_BattleWorkBlock[slot].wordVar4;
+        p = &g_BattleWorkBlock.slots[slot].activeEffectFlags2;
         break;
     case 5:
-        p = &g_BattleWorkBlock[slot].wordVar5;
+        p = &g_BattleWorkBlock.slots[slot].accessoryEffectFlags2;
         break;
     case 6:
-        p = &g_BattleWorkBlock[slot].wordVar6;
+        p = &g_BattleWorkBlock.slots[slot].activeEffectFlags3;
         break;
     case 7:
-        p = &g_BattleWorkBlock[slot].wordVar7;
+        p = &g_BattleWorkBlock.slots[slot].accessoryEffectFlags3;
         break;
     case 8:
-        p = &g_BattleWorkBlock[slot].wordVar8;
+        p = &g_BattleWorkBlock.slots[slot].activeEffectFlags4;
         break;
     case 9:
-        p = &g_BattleWorkBlock[slot].wordVar9;
+        p = &g_BattleWorkBlock.slots[slot].accessoryEffectFlags4;
         break;
     case 10:
-        p = &g_BattleWorkBlock[slot].wordVar10;
+        p = &g_BattleWorkBlock.slots[slot].activeEffectFlags7;
         break;
     case 11:
-        p = &g_BattleWorkBlock[slot].wordVar11;
+        p = &g_BattleWorkBlock.slots[slot].accessoryEffectFlags7;
         break;
     case 12:
-        p = &g_BattleWorkBlock[slot].wordVar12;
+        p = &g_BattleWorkBlock.slots[slot].state.unk6C;
         break;
     case 13:
-        p = &g_BattleWorkBlock[slot].wordVar13;
+        p = &g_BattleWorkBlock.slots[slot].state.baseDefense;
         break;
     case 14:
-        p = &g_BattleWorkBlock[slot].wordVar14;
+        p = &g_BattleWorkBlock.slots[slot].state.baseEtherDefense;
         break;
     case 15:
-        p = &g_BattleWorkBlock[slot].wordVar15;
+        p = &g_BattleWorkBlock.slots[slot].state.activeEffectFlags1;
         break;
     case 16:
-        p = &g_BattleWorkBlock[slot].wordVar16;
+        p = &g_BattleWorkBlock.slots[slot].state.accessoryEffectFlags1;
         break;
     case 17:
-        p = &g_BattleWorkBlock[slot].wordVar17;
+        p = &g_BattleWorkBlock.slots[slot].state.activeEffectFlags2;
         break;
     case 18:
-        p = &g_BattleWorkBlock[slot].wordVar18;
+        p = &g_BattleWorkBlock.slots[slot].state.accessoryEffectFlags2;
         break;
     case 19:
-        p = &g_BattleWorkBlock[slot].wordVar19;
+        p = &g_BattleWorkBlock.slots[slot].state.activeEffectFlags3;
         break;
     case 20:
-        p = &g_BattleWorkBlock[slot].wordVar20;
+        p = &g_BattleWorkBlock.slots[slot].state.accessoryEffectFlags3;
         break;
     case 21:
-        p = &g_BattleWorkBlock[slot].wordVar21;
+        p = &g_BattleWorkBlock.slots[slot].blockFlags;
         break;
     case 22:
-        p = &g_BattleWorkBlock[slot].wordVar22;
+        p = &g_BattleWorkBlock.slots[slot].affinityFlags;
         break;
     case 23:
-        p = &g_BattleWorkBlock[slot].wordVar23;
+        p = &g_BattleWorkBlock.slots[slot].element;
         break;
     }
     if (get == 0) {
@@ -340,11 +239,11 @@ u8 BattleSlotFlagsC002ClearRecordIdle(u8 slot, u8 ignoreFlag20) {
     u8 result = 0;
 
     if (g_BattleSlotEnabledFlags[slot] != 0 && g_BattleSlotRecordsBefore[slot].flags == 0 &&
-        (g_BattleSlotEntries[slot].flags & 0xC002) == 0) {
+        (g_BattleWorkBlock.slots[slot].activeEffectFlags1 & 0xC002) == 0) {
         if (ignoreFlag20 != 0) {
             result = 1;
         } else {
-            u32 blocked = g_BattleSlotEntries[slot].activeEffectFlags3 & 0x20;
+            u32 blocked = g_BattleWorkBlock.slots[slot].activeEffectFlags3 & 0x20;
 
             result = blocked == 0;
         }
@@ -355,10 +254,10 @@ u8 BattleSlotFlagsC002Clear(u8 slot, u8 ignoreFlag20) {
     u8 result = 0;
 
     if (g_BattleSlotEnabledFlags[slot] != 0) {
-        if ((g_BattleSlotEntries[slot].flags & 0xC002) == 0) {
+        if ((g_BattleWorkBlock.slots[slot].activeEffectFlags1 & 0xC002) == 0) {
             result = 1;
             if (ignoreFlag20 == 0) {
-                u32 blocked = g_BattleSlotEntries[slot].activeEffectFlags3 & 0x20;
+                u32 blocked = g_BattleWorkBlock.slots[slot].activeEffectFlags3 & 0x20;
 
                 result = blocked == 0;
             }
@@ -370,7 +269,7 @@ u8 BattleSlotFlagsC000ClearRecordIdle(u8 slot) {
     u8 result = 0;
 
     if (g_BattleSlotEnabledFlags[slot] != 0 && g_BattleSlotRecordsBefore[slot].flags == 0) {
-        result = (g_BattleSlotEntries[slot].flags & 0xC000) == 0;
+        result = (g_BattleWorkBlock.slots[slot].activeEffectFlags1 & 0xC000) == 0;
     }
     return result;
 }

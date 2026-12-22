@@ -30,8 +30,6 @@ extern s32 ArchiveReadFileToBuffer(s32 index, u8* pBuffer, u32 arg2, u32 flags);
 extern u_int HeapFree(void* pMem);
 extern void* bzero(u_char* pDst, int size);
 extern u8 *g_BattlePulseTrianglePrims;
-extern u8 g_BattleGearAttackLevel;
-extern u8 g_BattleSlotStateFlags[];
 extern u8 g_FieldGearToggleBlocked;
 // A u16 field of the 0x48-byte records of queued commands.
 typedef struct {
@@ -39,7 +37,6 @@ typedef struct {
     /* 0x2 */ u8 unk2[0x46];
 } BattleCommandMaskRecord; // Size: 0x48
 extern BattleCommandMaskRecord g_BattleCommandSlotMasks[];
-extern u16 g_BattleActionRowCosts[];
 extern void BattleBuildSpritePrimLists(); // called without a prototype
 // These three differ from their definitions: BattleClearSlotGuard returns nothing, BattleRollAutoCommand's
 // pField is an s16 *, BattleHandleAttackInput takes a u8.
@@ -47,20 +44,7 @@ extern u8 BattleClearSlotGuard(u8 slot);
 extern void BattleRollAutoCommand(u8 slot, u8 *pInfo, u8 *pField);
 extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
 extern u8 g_BattleExitState;
-// The 0x170-byte per-slot rows whose first halfword a queued ability spends from.
-typedef struct {
-    /* 0x0 */ u16 points;
-    /* 0x2 */ u8 unk2[0x16E];
-} BattleSlotPoints; // Size: 0x170
-extern BattleSlotPoints g_BattleSlotMps[];
 extern u8 g_BattleMenuEventHistory;
-// The 0x170-byte per-slot rows whose first halfword is the status mask.
-typedef struct {
-    /* 0x0 */ u16 status;
-    /* 0x2 */ u8 unk2[0x16E];
-} BattleSlotStatusRow; // Size: 0x170
-extern BattleSlotStatusRow g_BattleSlotDisabledCommands[];
-extern u16 g_BattleSlotEntries[];
 // Two rows of one u16 per slot: the display values, then the countdown timers
 // (g_BattleSlotCountdownTimers, row 1).
 extern u16 g_BattleSlotCountdownStarts[][11];
@@ -149,7 +133,7 @@ void BattleSetupGearCommandPanel(u8 slot) {
 
     BattleBuildGearActionWork(slot);
     for (i = 2; i < 5; i++) {
-        value = g_BattleActionRowCosts[i - 2];
+        value = g_BattleWorkBlock.actionWork.rowCosts[i - 2];
         g_BattleCommandQueue->slots[slot].glyphs[i * 4 + 8] = 0xFF;
         g_BattleCommandQueue->slots[slot].glyphs[i * 4 + 9] = 0xFF;
         g_BattleCommandQueue->slots[slot].glyphs[i * 4 + 10] = 0xFF;
@@ -168,7 +152,7 @@ void BattleSetupGearCommandPanel(u8 slot) {
         g_BattleCommandQueue->slots[slot].glyphs[i * 4 + 8 + digitCount] = value + 0x83;
     }
     BattleAllocDrawBuffer();
-    if (g_BattleActorCharIds[slot] != 7) {
+    if (g_BattleWorkBlock.characterIds[slot] != 7) {
         BattleBuildSpritePrimLists(slot);
         BattleUpdateFrame();
         BattleBuildGearFuelDigits(slot);
@@ -217,13 +201,13 @@ void BattleRunSlotTurnMenu(u8 slot) {
     g_BattleSoundEnabled = 0;
     for (i = 0; i < 0x10; i++) {
         g_BattleCommandQueue->slots[slot].commandDisabled[i] =
-            g_BattleSlotDisabledCommands[slot].status & g_BattleCommandBitMasks[i];
+            g_BattleWorkBlock.slots[slot].disabledCommands & g_BattleCommandBitMasks[i];
     }
-    if (g_BattleActorCharIds[slot] == 7 && g_BattleSlotMenuStatus[slot].inGear != 0) {
+    if (g_BattleWorkBlock.characterIds[slot] == 7 && g_BattleSlotMenuStatus[slot].inGear != 0) {
         g_BattleCommandQueue->slots[slot].commandDisabled[13] = g_BattleCommandBitMasks[13];
         g_BattleCommandQueue->slots[slot].commandDisabled[4] = g_BattleCommandBitMasks[4];
     }
-    if (g_BattleActorCharIds[slot] == 4) {
+    if (g_BattleWorkBlock.characterIds[slot] == 4) {
         if (g_BattleSlotMenuStatus[slot].inGear == 0) {
             if (((u8 *)&g_GameState + 0x2286)[g_GameState.characters[4].extraWeaponIds[0]] == 0) {
                 g_BattleCommandQueue->slots[slot].commandDisabled[0] = g_BattleCommandBitMasks[0];
@@ -235,7 +219,7 @@ void BattleRunSlotTurnMenu(u8 slot) {
             if (((u8 *)&g_GameState + 0x22B6)[g_GameState.gears[g_GameState.characters[4].gearId].extraWeaponIds[0]] == 0) {
                 g_BattleCommandQueue->slots[slot].commandDisabled[0] = g_BattleCommandBitMasks[0];
             }
-            if (((u8 *)&g_GameState + 0x22B6)[g_GameState.gears[g_GameState.characters[g_BattleActorCharIds[slot]].gearId].extraWeaponIds[3]] == 0) {
+            if (((u8 *)&g_GameState + 0x22B6)[g_GameState.gears[g_GameState.characters[g_BattleWorkBlock.characterIds[slot]].gearId].extraWeaponIds[3]] == 0) {
                 g_BattleCommandQueue->slots[slot].commandDisabled[2] = g_BattleCommandBitMasks[2];
             }
         }
@@ -248,7 +232,7 @@ void BattleRunSlotTurnMenu(u8 slot) {
             g_BattleCommandQueue->menuState = 4;
             g_BattleMenuEventHistory = 3;
         }
-        if (g_BattleSlotEntries[slot * 0xB8] & 2) {
+        if (g_BattleWorkBlock.slots[slot].activeEffectFlags1 & 2) {
             g_BattleCommandQueue->menuState = 2;
             g_BattleMenuEventHistory = 1;
         }
@@ -464,7 +448,7 @@ void BattleRunAutoSlotCommand(u8 slot) {
     switch (action[0]) {
     case 1:
         g_BattleAttackerMovedToArea = 0;
-        if (g_BattleActorCharIds[slot] != 4) {
+        if (g_BattleWorkBlock.characterIds[slot] != 4) {
             g_BattleCommandCodes[g_BattleCommandQueue->count * 0x48] = slot;
             g_BattleCommandSlotIds[g_BattleCommandQueue->count * 0x48] = 0xFD;
             g_BattleCommandSlotMasks[g_BattleCommandQueue->count].mask = 0;
@@ -485,9 +469,9 @@ void BattleRunAutoSlotCommand(u8 slot) {
         break;
     case 2:
         actionRow = action[1] + 0x16;
-        cost = g_BattleCharacterRowCosts[slot * 0x5F0 + actionRow * 0x28];
-        if (g_BattleSlotMps[slot].points >= cost) {
-            g_BattleSlotMps[slot].points -= cost;
+        cost = g_BattleWorkBlock.actorRows[slot][actionRow].mpCost;
+        if (g_BattleWorkBlock.slots[slot].mp >= cost) {
+            g_BattleWorkBlock.slots[slot].mp -= cost;
             g_BattleCommandQueue->commandId = action[1];
             BattleQueueOneActorCommand(slot);
             isDeclined = 0;

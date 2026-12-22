@@ -26,7 +26,6 @@ typedef struct {
 } BattleSlotPanelWork;
 extern BattleSlotPanelWork *g_BattleGraphicsWork;
 extern u8 *g_BattlePulseTrianglePrims;
-extern u8 g_BattleGearAttackLevel;
 extern u8 g_FieldGearToggleBlocked;
 // A u16 field of the 0x48-byte records of queued commands.
 typedef struct {
@@ -37,7 +36,6 @@ extern BattleCommandMaskRecord g_BattleCommandSlotMasks[];
 extern u16 g_BattleSlotCountdownTimers[];
 extern u8 g_BattleExitState;
 
-extern u8 g_BattleSlotStateFlags[][0x170];
 void BattleAdvanceSlotMenuStateAttack(u8 slot) {
     switch (g_BattleMenuEvent) {
     case 4:
@@ -273,7 +271,7 @@ void BattleInitTargetSlotFlags(s32 slot) {
             (g_BattlePulseTrianglePrims + i)[0xE6] = 0;
         }
     }
-    if (g_BattleGearAttackLevel != 4) {
+    if (g_BattleWorkBlock.actionWork.attackLevel != 4) {
         BattleOpenAmmoWindow(slot);
     }
 }
@@ -288,7 +286,7 @@ void BattleAppendCommandRecord(u8 slot) {
     BattleFreeEntry3StringTable();
     BattleHidePulseTriangles();
     BattleFocusCameraOnSlots((u16)(BattleSlotBitMask(slot) | BattleSlotBitMask(g_BattleCommandQueue->slots[slot].targetSlot)));
-    if (g_BattleActorCharIds[slot] != 4) {
+    if (g_BattleWorkBlock.characterIds[slot] != 4) {
         g_BattleCommandCodes[g_BattleCommandQueue->count * 0x48] = slot;
         g_BattleCommandSlotIds[g_BattleCommandQueue->count * 0x48] = 0xFD;
         g_BattleCommandSlotMasks[g_BattleCommandQueue->count].mask = 0;
@@ -622,16 +620,16 @@ void BattleCallInGear(u8 slot) {
     BattleClaimPartyGearArea(slot);
     BattleResetSlotEffectWords(slot);
     BattleReloadActorSlot(slot);
-    g_BattleSlotStateFlags[slot][0] |= 0x80;
+    g_BattleWorkBlock.slots[slot].state.flags |= 0x80;
     BattleLeaveSlotArea(slot);
     g_BattleSlotMenuStatus[slot].inGear = 2;
-    if (g_BattleActorCharIds[slot] != 7) {
+    if (g_BattleWorkBlock.characterIds[slot] != 7) {
         g_BattleGraphicsWork->digitPanels[slot].status = 2;
     }
     g_BattleSlotRecords[slot].isGear = 1;
     g_BattleCommandQueue->statRedrawFlags[slot] = 1;
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
-        if (g_GameState.partyMembers[i] == g_BattleActorCharIds[slot] && g_FieldGearToggleBlocked == 0) {
+        if (g_GameState.partyMembers[i] == g_BattleWorkBlock.characterIds[slot] && g_FieldGearToggleBlocked == 0) {
             g_GameState.gearRide[i] = 1;
         }
     }

@@ -78,31 +78,6 @@ typedef struct {
     /* 0x32 */ u8 unk32[0x16];
 } BattleCommandRecord; // Size: 0x48
 
-// The slot entries (BattleTableEntry, include/battle/actor.h) seen from +0x4C, where the
-// symbol g_BattleSlotEntriesBase starts them.
-typedef struct {
-    /* 0x0 */ u16 active;
-    /* 0x2 */ u16 accessory; // the same bits as granted by a worn accessory
-} BattleSlotEffectFlags; // Size: 0x4
-
-typedef struct {
-    /* 0x000 */ u16 hp;
-    /* 0x002 */ u16 maxHp;
-    /* 0x004 */ u16 mp;
-    /* 0x006 */ u16 maxMp;
-    /* 0x008 */ u8 unk8[2];
-    /* 0x00A */ u8 tag;              // BattleTableEntry.characterId
-    /* 0x00B */ u8 unkB[0x23];
-    /* 0x02E */ u16 disabledCommands; // g_BattleSlotDisabledCommands is this word's own base
-    /* 0x030 */ BattleSlotEffectFlags activeEffects[5];
-    /* 0x044 */ u8 unk44[0x10];
-    /* 0x054 */ u8 gearId;          // the gear the slot's character has equipped
-    /* 0x055 */ u8 unk55[0x63];
-    /* 0x0B8 */ u32 scaledHp;       // the state block's hp
-    /* 0x0BC */ u32 scaledMaxHp;
-    /* 0x0C0 */ u8 unkC0[0xB0];
-} BattleSlotStatEntry; // Size: 0x170
-
 typedef struct {
     /* 0x0 */ void *pBuffer; // freed when the party member's slot is released
     /* 0x4 */ u8 unk4[8];
@@ -146,7 +121,7 @@ typedef struct {
     /* 0x8DA9 */ u8 unk8DA9[3];
     /* 0x8DAC */ s32 waitFrames; // the frame wait BattleRunFrame keeps
     /* 0x8DB0 */ u8 unk8DB0[0x88];
-    /* 0x8E38 */ BattleTableEntry entries[BATTLE_ACTOR_SLOT_COUNT]; // g_BattleWorkBlock
+    /* 0x8E38 */ BattleWorkBlock work; // g_BattleWorkBlock
 } BattleStateWork;
 
 extern BattleStateWork g_BattleStateWork;

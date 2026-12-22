@@ -29,15 +29,10 @@
 extern BattleRow *g_BattleCurrentRow;
 extern BattleTableEntry *g_BattleActingSlot;
 extern BattleTableEntry *g_BattleTargetSlotEntry;
-extern BattleWorkBlock *g_BattleCurWorkBlock;
 extern BattleSlotState *g_BattleCurSlotState;
 extern BattleSlotState *g_BattleActingSlotState;
-extern u8 g_BattleGearAttackLevel;
 extern u8 *g_BattleActingAttackLevel;
 extern s32 g_BattleRowOpcodeHandlers[];
-extern BattleTableEntry g_BattleWorkBlock[];
-extern u16 g_BattleActionSlotMask;
-extern s32 g_BattleSlotAmounts[];
 extern s8 BattleTryApplyGearCondition(u8);
 extern s32 BattleRollGearHitResult(void);
 extern void BattleRestoreEtherRowTargets(); // called without a prototype
@@ -46,10 +41,10 @@ void BattleSetActionSlotMaskForCharacter3(void) {
     u8 i = 0;
     s32 characterId = 3; /* local, not a literal: the compare constant must live in a
                        register outside the loop */
-    u16 *pMask = &g_BattleActionSlotMask;
+    u16 *pMask = &g_BattleWorkBlock.activeSlotMask;
 
     for (; i < MAX_PARTY_MEMBERS; i++) {
-        if (g_BattleWorkBlock[i].characterId == characterId) {
+        if (g_BattleWorkBlock.slots[i].characterId == characterId) {
             *pMask = 1 << i;
         }
     }
@@ -127,13 +122,13 @@ void BattleResolveGearSlotActionState(void) {
             }
         }
         if (g_BattleCurWorkBlock->rowIndex >= 3 && g_BattleCurWorkBlock->rowIndex < 6) {
-            g_BattleActingAttackLevel[0] = g_BattleGearAttackLevel + 0xFF;
+            g_BattleActingAttackLevel[0] = g_BattleWorkBlock.actionWork.attackLevel + 0xFF;
         }
         if (g_BattleCurWorkBlock->rowIndex >= 6 && g_BattleCurWorkBlock->rowIndex < 9) {
-            g_BattleActingAttackLevel[0] = g_BattleGearAttackLevel + 0xFE;
+            g_BattleActingAttackLevel[0] = g_BattleWorkBlock.actionWork.attackLevel + 0xFE;
         }
         if (g_BattleCurWorkBlock->rowIndex >= 9 && g_BattleCurWorkBlock->rowIndex < 12) {
-            g_BattleActingAttackLevel[0] = g_BattleGearAttackLevel + 0xFD;
+            g_BattleActingAttackLevel[0] = g_BattleWorkBlock.actionWork.attackLevel + 0xFD;
         }
         if (g_BattleCurWorkBlock->rowIndex >= 3 && g_BattleCurWorkBlock->rowIndex < 12) {
             g_BattleActingSlot->hyperChanceBonus += (u32)g_BattleCurWorkBlock->rowIndex / 3;
@@ -213,8 +208,8 @@ void BattleSelectRowForTargetOnFoot(void) {
     }
 }
 void BattleSyncEvadeEffectFromGear(u8 slot) {
-    BattleSlotState *pState = &g_BattleWorkBlock[slot].state;
-    BattleTableEntry *pSlot = &g_BattleWorkBlock[slot];
+    BattleSlotState *pState = &g_BattleWorkBlock.slots[slot].state;
+    BattleTableEntry *pSlot = &g_BattleWorkBlock.slots[slot];
     u16 effectFlags;
 
     if (pState->activeEffectFlags2 & 0x200) {
@@ -269,13 +264,13 @@ void BattleComputeGearActionAmount(void) {
             g_BattleTargetSlotEntry->activeEffectFlags2 |= 0x40;
         }
         if ((g_BattleActingSlotState->activeEffectFlags3 | g_BattleActingSlotState->accessoryEffectFlags3) & 0x4000) {
-            g_BattleSlotStates[g_BattleActingSlotIndex] = 3;
-            g_BattleSlotAmounts[g_BattleActingSlotIndex] =
+            g_BattleWorkBlock.slotStates[g_BattleActingSlotIndex] = 3;
+            g_BattleWorkBlock.slotAmounts[g_BattleActingSlotIndex] =
                 (u16)(g_BattleActingSlot->maxMp / 10) * 2;
         }
         if ((g_BattleActingSlotState->activeEffectFlags3 | g_BattleActingSlotState->accessoryEffectFlags3) & 0x1000) {
-            g_BattleSlotStates[g_BattleActingSlotIndex] = 2;
-            g_BattleSlotAmounts[g_BattleActingSlotIndex] = g_BattleActingSlotState->maxHp / 10 * 2;
+            g_BattleWorkBlock.slotStates[g_BattleActingSlotIndex] = 2;
+            g_BattleWorkBlock.slotAmounts[g_BattleActingSlotIndex] = g_BattleActingSlotState->maxHp / 10 * 2;
         }
     }
     if (g_BattleCurrentRow->element & 0x20) {
@@ -724,7 +719,7 @@ void BattleComputeGearRowEtherHealAmount(void) {
 }
 void BattleStartTargetHyperMode(void) {
     g_BattleTargetAttackLevel[0] = 4;
-    g_BattleWorkBlock[g_BattleCurSlotIndex].state.conditionTimers[7] = 3;
+    g_BattleWorkBlock.slots[g_BattleCurSlotIndex].state.conditionTimers[7] = 3;
 }
 void BattleComputeFuelLossAmount(void) {
     s32 product = g_BattleCurSlotState->maxFuel * g_BattleCurrentRow->power;
@@ -759,7 +754,7 @@ s32 BattleIsGearAmmoForEquippedWeapon(u8 index) {
     return g_GameState.gears[gearId].weaponData[2].weaponId == weaponId;
 }
 void BattleLoadGearAmmo(u8 index) {
-    BattleGearAmmoRecord *pRecord = &g_BattleCurWorkBlock->gearAmmoByItemId[index];
+    BattleGearAmmoRecord *pRecord = &g_BattleCurWorkBlock->gearAmmo[index - BATTLE_AMMO_ITEM_ID_FIRST];
     u8 weaponId = pRecord->weaponId;
     u8 gearId = g_GameState.characters[4].gearId;
     u8 weaponSlot;

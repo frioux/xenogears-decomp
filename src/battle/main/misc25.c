@@ -153,7 +153,6 @@ s32 BattleResolveTargetSlot(BattleActor *pActor, u32 id, u16 *pOut) {
     *pOut = 1 << (id & 0xFF);
     return id & 0xFF;
 }
-extern BattleTableEntry g_BattleSlotAffinityFlags[];
 
 s32 BattleGetActorActionEntry(BattleActor *pActor, u32 id, s32 *pOut) {
     u32 code = id;
@@ -166,7 +165,7 @@ s32 BattleGetActorActionEntry(BattleActor *pActor, u32 id, s32 *pOut) {
             if ((conditions & 4) && (pActor->flags4A & 0x100)) {
                 pActor->commands[0] = 0x1B;
             } else if ((conditions & BATTLE_ACTION_CONDITION_LOW_HP) && (pActor->flags4A & 0x80)) {
-                if (!(g_BattleSlotAffinityFlags[pActor->actorSlot].flags & 1)) {
+                if (!(g_BattleWorkBlock.slots[pActor->actorSlot].affinityFlags & 1)) {
                     pActor->commands[0] = 6;
                 }
             } else if (!(pActor->flags4A & 0x400)) {

@@ -32,8 +32,7 @@ typedef struct {
     /* 0x2DA */ u8 count; // queued commands, the row BattleClearQueuedCommandAmounts indexes
     /* 0x2DB */ u8 commandFinished; // 0 while a queued command runs, 1 once it has; BattleShowActionMessage and BattleRunActorCommands spin on it
     /* 0x2DC */ u8 actionRowPlus1; // one-based action row of the command being run: BattleBeginActorAction takes one less
-                                    // as g_BattleActionRowIndex, and g_BattleCommandCost, which starts one entry before
-                                    // the per-row costs, is indexed with it as it is
+                                    // as the rowIndex it runs, and it indexes the action work's rowCosts less one
     /* 0x2DD */ u8 menuState; // the state each menu event handler switches to
     /* 0x2DE */ u8 eventHandled; // handlers set it to release the update wait loop
     /* 0x2DF */ u8 gaugeCost; // gauge points the confirmed command spends; also the button index BattleAdvanceCommandStep picks the next action row by
@@ -43,7 +42,7 @@ typedef struct {
     /* 0x2E3 */ u8 gaugeSpent; // set when a confirmed command spent gauge; BattleRunSlotTurnMenu then adds what is left to the slot's storedGauge
     /* 0x2E4 */ u8 endRequested; // non-zero queues the end-of-input command
     /* 0x2E5 */ u8 chainFinished; // the command step is done; queues the end-of-input command
-    /* 0x2E6 */ u8 commandId; // the picked command: indexes the 0x10-byte g_BattleCommandEntries rows and is BattleBeginItemAction's third argument
+    /* 0x2E6 */ u8 commandId; // the picked command: indexes the work block's items and is BattleBeginItemAction's third argument
     /* 0x2E7 */ u8 attackCount;   // gear attack inputs accepted so far
     /* 0x2E8 */ u8 targetSlot; // the slot being selected, the menu's copy of slots[].targetSlot
     /* 0x2E9 */ u8 commandAppended; // set once BattleAppendCommandRecord has run; both append paths return at once

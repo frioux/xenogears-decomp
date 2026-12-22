@@ -28,29 +28,6 @@ typedef struct {
 extern BattleOpRegs g_BattleSlotRegs[];
 extern u16 g_BattleWordTable[];
 
-// One slot of the per-slot operator argument block at g_BattleSlotFileCount (stride
-// 0x170): g_BattleWorkBlock + 0x100, i.e. the BattleTableEntry rows seen from
-// BattleSlotState +0x5C. +0x04 and +0x08 are the state's scaled hp and maxHp,
-// which BattleDwordRegSetFromGearHpOrGold reads and BattleSlotStoreGearHpFromDwordReg
-// writes. The writers below put one argument word into it as a dword, as a
-// word, and as its two bytes, hence the byte-by-byte fields.
-typedef struct {
-    /* 0x00 */ u8 unk00[0x4];
-    /* 0x04 */ u32 hp; // BattleSlotState.hp: BattleDwordRegSetFromGearHpOrGold copies it into a dword register
-    /* 0x08 */ u32 maxHp; // BattleSlotState.maxHp: BattleSlotStoreGearHpFromDwordReg stores into it when operand2 is 0
-    /* 0x0C */ u8 unk0C[0x40];
-    /* 0x4C */ u32 unk4C;
-    /* 0x50 */ u8 unk50;
-    /* 0x51 */ u8 unk51;
-    /* 0x52 */ u8 unk52;
-    /* 0x53 */ u8 unk53;
-    /* 0x54 */ u8 unk54;
-    /* 0x55 */ u8 unk55;
-    /* 0x56 */ u16 unk56;
-    /* 0x58 */ u8 unk58[0x118];
-} BattleSlotArgs; // Size: 0x170
-
-extern BattleSlotArgs g_BattleSlotFileCount[];
 
 // One 8-byte row of the 0x100-byte battle command argument grid at
 // g_BattleCommandArgs, which battle/main/misc4 names BattleCommandArg and walks
@@ -114,7 +91,7 @@ void BattleDwordRegSetFromGearHpOrGold(BattleCommand **ppCommand, u8 slot) {
     case BATTLE_SLOT_ARG_SOURCE_HP: {
         u8 matchedSlot = BattleFindFirstMaskedSlot(g_BattleSlotRegs[slot].wordRegs[(*ppCommand)->operand3]);
 
-        g_BattleSlotRegs[slot].dwordRegs[(*ppCommand)->operand1] = g_BattleSlotFileCount[matchedSlot].hp;
+        g_BattleSlotRegs[slot].dwordRegs[(*ppCommand)->operand1] = g_BattleWorkBlock.slots[matchedSlot].state.hp;
         break;
     }
     case BATTLE_SLOT_ARG_SOURCE_GOLD:
@@ -130,9 +107,9 @@ s32 BattleSlotStoreGearHpFromDwordReg(BattleCommand **ppCommand, u8 slot, u8 row
         g_BattleCommandArgs[0].opcode = 0x20;
         nextRow = row + 1;
     } else if ((*ppCommand)->operand2 == 0) {
-        g_BattleSlotFileCount[matchedSlot].maxHp = g_BattleSlotRegs[slot].dwordRegs[(*ppCommand)->operand1];
+        g_BattleWorkBlock.slots[matchedSlot].state.maxHp = g_BattleSlotRegs[slot].dwordRegs[(*ppCommand)->operand1];
     } else {
-        g_BattleSlotFileCount[matchedSlot].hp = g_BattleSlotRegs[slot].dwordRegs[(*ppCommand)->operand1];
+        g_BattleWorkBlock.slots[matchedSlot].state.hp = g_BattleSlotRegs[slot].dwordRegs[(*ppCommand)->operand1];
     }
     return nextRow;
 }
@@ -191,27 +168,27 @@ void BattleSlotStoreWord0(BattleCommand **ppCommand, u8 slot) {
     s32 actorSlot = slot + MAX_PARTY_MEMBERS;
     s32 hi = (*ppCommand)->operand2 << 8;
 
-    g_BattleSlotFileCount[actorSlot].unk4C = (*ppCommand)->operand1 | hi;
+    g_BattleWorkBlock.slots[actorSlot].state.unkA8 = (*ppCommand)->operand1 | hi;
 }
 void BattleSlotStoreWord7A(BattleCommand **ppCommand, u8 slot) {
     u32 value = (*ppCommand)->operand1 | ((*ppCommand)->operand2 << 8);
     s32 actorSlot = slot + MAX_PARTY_MEMBERS;
 
-    g_BattleSlotFileCount[actorSlot].unk56 = value;
+    g_BattleWorkBlock.slots[actorSlot].state.unkB2 = value;
 }
 void BattleSlotStoreWordHighBytes(BattleCommand **ppCommand, u8 slot) {
     s32 actorSlot = slot + MAX_PARTY_MEMBERS;
 
-    g_BattleSlotFileCount[actorSlot].unk55 = (*ppCommand)->operand1;
-    g_BattleSlotFileCount[actorSlot].unk53 = (*ppCommand)->operand2;
-    g_BattleSlotFileCount[actorSlot].unk51 = (*ppCommand)->operand3;
+    g_BattleWorkBlock.slots[actorSlot].state.unkAC[2][1] = (*ppCommand)->operand1;
+    g_BattleWorkBlock.slots[actorSlot].state.unkAC[1][1] = (*ppCommand)->operand2;
+    g_BattleWorkBlock.slots[actorSlot].state.unkAC[0][1] = (*ppCommand)->operand3;
 }
 void BattleSlotStoreWordLowBytes(BattleCommand **ppCommand, u8 slot) {
     s32 actorSlot = slot + MAX_PARTY_MEMBERS;
 
-    g_BattleSlotFileCount[actorSlot].unk54 = (*ppCommand)->operand1;
-    g_BattleSlotFileCount[actorSlot].unk52 = (*ppCommand)->operand2;
-    g_BattleSlotFileCount[actorSlot].unk50 = (*ppCommand)->operand3;
+    g_BattleWorkBlock.slots[actorSlot].state.unkAC[2][0] = (*ppCommand)->operand1;
+    g_BattleWorkBlock.slots[actorSlot].state.unkAC[1][0] = (*ppCommand)->operand2;
+    g_BattleWorkBlock.slots[actorSlot].state.unkAC[0][0] = (*ppCommand)->operand3;
 }
 void BattleStoreCommandBytes(BattleCommand **ppCommand, u8 *pArgs, u8 row) {
     (pArgs + (row * sizeof(BattleCommandArg) + (*ppCommand)->operand1))[0] = (*ppCommand)->operand2;

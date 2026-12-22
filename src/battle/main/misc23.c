@@ -1370,7 +1370,6 @@ typedef struct {
 extern BattleArchiveFileQueue *g_BattleArchiveEntry;
 extern int ArchiveDecodeAlignedSize(unsigned int);
 extern void ArchiveStartStreamQueue(BattleArchiveFileQueue *, s32, s32);
-extern u8 g_BattleSlotFileCount[];
 extern u8 g_BattleGearFileCounts[];
 
 // BattleArchiveFileQueue seen as the zero-terminated file list it is filled as.
@@ -1391,8 +1390,8 @@ void BattleLoadActorFiles(s32 slot) {
     ArchiveGetArchiveOffsetIndices(&pos.alignedIndex, &pos.remainder);
     ArchiveSetIndex(0x28, 1);
     HeapChangeCurrentUser(4, NULL);
-    textIndex = g_BattleSlotGearIds[slot * 0x170];
-    count = g_BattleSlotFileCount[slot * 0x170];
+    textIndex = g_BattleWorkBlock.slots[slot].gearId;
+    count = g_BattleWorkBlock.slots[slot].state.weaponFileIndex;
     pTable = g_BattleGearFileCounts;
     fileIndex = textIndex << 1;
     if (g_BattleGearFileCounts[fileIndex] < count) {

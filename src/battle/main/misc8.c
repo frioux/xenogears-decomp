@@ -25,7 +25,6 @@ typedef struct {
 } BattleSlotRow; // Size: 0x40
 
 extern BattleSlotRow g_BattleSlotRows[];
-extern BattleSlotStatEntry g_BattleSlotEntriesBase[];
 extern s16 g_BattleSlotCountdownTimers[];
 extern u8 g_BattleSlotRecordFlags[];
 extern u8 *g_BattleSlotParamTable;
@@ -118,8 +117,8 @@ void BattlePickPartySlotByLowestHp(BattleSlotArgs **ppArgs, u8 row) {
     s32 i;
 
     for (i = 0; i < 3; i++) {
-        if (BattleSlotFlagsC002ClearRecordIdle(i, (*ppArgs)->operand2) != 0 && best >= g_BattleSlotEntriesBase[i].hp) {
-            best = g_BattleSlotEntriesBase[i].hp;
+        if (BattleSlotFlagsC002ClearRecordIdle(i, (*ppArgs)->operand2) != 0 && best >= g_BattleWorkBlock.slots[i].hp) {
+            best = g_BattleWorkBlock.slots[i].hp;
             bestSlot = i;
         }
     }
@@ -135,8 +134,8 @@ void BattlePickActorSlotByLowestHp(BattleSlotArgs **ppArgs, u8 row) {
     s32 i;
 
     for (i = 3; i < 0xB; i++) {
-        if (BattleSlotFlagsC002ClearRecordIdle(i, (*ppArgs)->operand2) != 0 && best >= g_BattleSlotEntriesBase[i].hp) {
-            best = g_BattleSlotEntriesBase[i].hp;
+        if (BattleSlotFlagsC002ClearRecordIdle(i, (*ppArgs)->operand2) != 0 && best >= g_BattleWorkBlock.slots[i].hp) {
+            best = g_BattleWorkBlock.slots[i].hp;
             bestSlot = i;
         }
     }
@@ -288,8 +287,8 @@ void BattleStoreCommandUseCount(BattleSlotArgs **ppArgs, u8 row) {
 
     g_BattleSlotRows[row].byteRegs[(*ppArgs)->operand1] = 0;
     for (i = 0; i < 0x30; i++) {
-        if (g_BattleCommandGridIds[i] == (*ppArgs)->operand2) {
-            g_BattleSlotRows[row].byteRegs[(*ppArgs)->operand1] = g_BattleCommandCellUses[i];
+        if (g_BattleWorkBlock.commandGridIds[i] == (*ppArgs)->operand2) {
+            g_BattleSlotRows[row].byteRegs[(*ppArgs)->operand1] = g_BattleWorkBlock.commandCellUses[i];
             break;
         }
     }
@@ -329,7 +328,7 @@ void BattlePickSlotByCharacterId(BattleSlotArgs **ppArgs, u8 row) {
     }
 }
 void BattleDwordRegSetSlotState(BattleSlotArgs **ppArgs, u8 row) {
-    g_BattleSlotRows[row].dwordRegs[(*ppArgs)->operand1] = g_BattleNonPartySlotStates[row];
+    g_BattleSlotRows[row].dwordRegs[(*ppArgs)->operand1] = g_BattleWorkBlock.slotStates[row + MAX_PARTY_MEMBERS];
 }
 void BattlePickActorSlotWithFlag80(BattleSlotArgs **ppArgs, u8 row) {
     u8 candidates[8];
@@ -371,7 +370,7 @@ void BattlePickPartySlotWithEffect8000(BattleSlotArgs **ppArgs, u8 row) {
         u32 flags;
 
         if (isTried == 0) {
-            flags = g_BattleSlotEntriesBase[partySlot].activeEffects[0].active;
+            flags = g_BattleWorkBlock.slots[partySlot].activeEffectFlags1;
             if ((flags & 0x8000) && (flags & 0x4002) == 0) {
                 pLoopWordRegs[(*ppArgs)->operand1] = BattleSlotBitMask(partySlot);
                 break;
@@ -385,7 +384,7 @@ void BattleStoreCharSlotFlagsC000ClearCount(BattleSlotArgs **ppArgs, u8 row) {
     s32 i;
 
     for (i = 0; i < 3; i++) {
-        if ((g_BattleSlotEntriesBase[i].activeEffects[0].active & 0xC000) == 0) {
+        if ((g_BattleWorkBlock.slots[i].activeEffectFlags1 & 0xC000) == 0) {
             count++;
         }
     }
@@ -396,7 +395,7 @@ void BattleStoreActorSlotFlagsC000ClearCount(BattleSlotArgs **ppArgs, u8 row) {
     s32 i;
 
     for (i = 3; i < 0xB; i++) {
-        if (g_BattleSlotEnabledFlags[i] != 0 && (g_BattleSlotEntriesBase[i].activeEffects[0].active & 0xC000) == 0 && g_BattleSlotRecords[i].flags == 0) {
+        if (g_BattleSlotEnabledFlags[i] != 0 && (g_BattleWorkBlock.slots[i].activeEffectFlags1 & 0xC000) == 0 && g_BattleSlotRecords[i].flags == 0) {
             count++;
         }
     }
@@ -411,8 +410,8 @@ void BattlePickPartySlotByLowestGearHp(BattleSlotArgs **ppArgs, u8 row) {
 
     for (i = 0; i < 3; i++) {
         if (BattleSlotFlagsC002ClearRecordIdle(i, (*ppArgs)->operand2) != 0 && g_BattleSlotMenuStatus[i].inGear != 0
-            && best >= g_BattleSlotEntriesBase[i].scaledHp) {
-            best = g_BattleSlotEntriesBase[i].scaledHp;
+            && best >= g_BattleWorkBlock.slots[i].state.hp) {
+            best = g_BattleWorkBlock.slots[i].state.hp;
             bestSlot = i;
         }
     }
@@ -429,8 +428,8 @@ void BattlePickActorSlotByLowestHpInGear(BattleSlotArgs **ppArgs, u8 row) {
 
     for (i = 3; i < 0xB; i++) {
         if (BattleSlotFlagsC002ClearRecordIdle(i, (*ppArgs)->operand2) != 0 && g_BattleSlotMenuStatus[i].inGear != 0
-            && best >= g_BattleSlotEntriesBase[i].hp) {
-            best = g_BattleSlotEntriesBase[i].hp;
+            && best >= g_BattleWorkBlock.slots[i].hp) {
+            best = g_BattleWorkBlock.slots[i].hp;
             bestSlot = i;
         }
     }

@@ -30,10 +30,8 @@ typedef struct {
 #define BATTLE_WORK_BUFFER_OFFSET 0x394
 
 extern BattleOpRegs g_BattleSlotRegs[];
-extern u32 g_BattleNonPartySlotAmounts[];
 extern u8 *g_BattlePrimPool;
 extern u8 *g_BattleSlotParamTable;
-extern BattleTableEntry g_BattleSlotDisabledCommands[];
 extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
 
 void BattlePickPartySlotByWordVarBits(BattleCommand **ppCmd, u8 slot) {
@@ -245,8 +243,8 @@ void BattleStoreActorSlotSameAreaMask(BattleCommand **ppCmd, u8 slot) {
 }
 
 void BattleClearSlotAmountSetState4(u8 slot) {
-    g_BattleNonPartySlotAmounts[slot] = 0;
-    g_BattleNonPartySlotStates[slot] = 4;
+    g_BattleWorkBlock.slotAmounts[slot + MAX_PARTY_MEMBERS] = 0;
+    g_BattleWorkBlock.slotStates[slot + MAX_PARTY_MEMBERS] = 4;
 }
 void BattleDwordRegAdd(BattleCommand **ppCmd, u8 slot) {
     BattleCommand *pCmd = *ppCmd;
@@ -281,9 +279,9 @@ void BattleSetPartyCommandDisabled(BattleCommand **ppCmd) {
 
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         if (set) {
-            g_BattleSlotDisabledCommands[i].flags |= BattleStatusBitMask((*ppCmd)->operand1 + 7);
+            g_BattleWorkBlock.slots[i].disabledCommands |= BattleStatusBitMask((*ppCmd)->operand1 + 7);
         } else {
-            g_BattleSlotDisabledCommands[i].flags &= ~BattleStatusBitMask((*ppCmd)->operand1 + 7);
+            g_BattleWorkBlock.slots[i].disabledCommands &= ~BattleStatusBitMask((*ppCmd)->operand1 + 7);
         }
     }
 }
