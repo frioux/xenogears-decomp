@@ -22,13 +22,7 @@ extern s16 g_FieldTextBoxFrameRects[];
 #define TEXT_BOX_CURSOR_RECT 8
 #define TEXT_BOX_ARROW_RECT 13
 
-extern int SystemStringGetColumnOffset(void* pString);
-extern int SystemStringGetRowOffset(void* pString);
-
-// Same SystemString helpers as the group further down; the text box passes
-// its string member.
-extern void SystemStringSetHighlightRow(void* pString, int value);
-extern void SystemStringClearHighlightRow(void* pString);
+extern void SystemStringSetHighlightRow(SystemString* pString, int row);
 
 // Field's own pad button state, filled by FieldPollControllers.
 extern u_short g_FieldP1ButtonsPressRepeat;
@@ -411,11 +405,6 @@ void FieldTextBoxSetPortraitUV(int index, int portraitImage) {
     g_FieldTextBoxes[index].portraitPolys[1].clut = clut;
 }
 
-// The string state helpers take a SystemString, which only system.c names.
-extern void SystemStringClearStateFlags(void* pString);
-extern void SystemStringResetIfIdle(void* pString);
-extern void SystemStringFree(void* pString);
-
 // Bit per text box index, set while the box is in use.
 int FieldTextBoxFree(short index) {
     if (g_FieldTextBoxes[index].visibility == 0) {
@@ -474,8 +463,8 @@ extern void* g_FieldDialogs;
 extern u_char* GetStringEntry(void* pDialogs, s32 dialogIndex);
 // The string init takes the values unsigned: the VRAM strip and the two extents
 // are passed without a sign extension.
-extern void SystemStringInit(void* pString, s32 vramX, s32 vramY, s32 x, s32 y, s32 maxWidth,
-                             s32 maxChars);
+extern void SystemStringInit(SystemString* pString, s32 vramX, s32 vramY, s32 x, s32 y, s32 maxWidth,
+                             s32 maxRows);
 
 // A character cell is 4 x 14 pixels and the window keeps an 8 pixel border on
 // every side, so the offsets to its centre are 2 * width + 8 and 7 * height + 8.
@@ -581,9 +570,9 @@ s32 FieldTextBoxSetUp(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width
     } else {
         g_FieldTextBoxes[textBoxIndex].string.glyphsPerStep = 2;
     }
-    g_FieldTextBoxes[textBoxIndex].string.pBuffer = GetStringEntry(g_FieldDialogs, dialogIndex);
+    g_FieldTextBoxes[textBoxIndex].pDialogText = GetStringEntry(g_FieldDialogs, dialogIndex);
     g_FieldTextBoxes[textBoxIndex].visibility = 0;
-    g_FieldTextBoxes[textBoxIndex].string.flags |= 0x2;
+    g_FieldTextBoxes[textBoxIndex].string.flags |= SYSTEM_STRING_FLAG_NO_BACKDROP;
     g_FieldTextBoxes[textBoxIndex].windowOpenTimer = g_FieldTextBoxOpenFrames;
     g_FieldTextBoxes[textBoxIndex].ownerActorID = curActorIndex;
     g_FieldTextBoxes[textBoxIndex].talkingActorID = actorIndex;
@@ -628,9 +617,6 @@ void FieldTextBoxFreeAll(void) {
     }
 }
 
-extern int SystemStringGetStopCode(FieldTextBoxString* pString);
-extern void SystemStringPushBuffer(FieldTextBoxString* pString, void* pBuffer);
-extern void SystemStringUpdateAndDraw(FieldTextBoxString* pString, u_long* pOt, int ctx);
 extern void FieldTextBoxDrawWindow(u_long* pOt, int ctx, int index);
 
 // Frames counted by this function; the low two bits clock g_FieldTextBoxFrameIndex.
@@ -644,7 +630,7 @@ void FieldTextBoxRender(u_long* pOt, int ctx) {
     s32 onTopIndex;
     int i;
     int n;
-    FieldTextBoxString* pString;
+    SystemString* pString;
 
     g_FieldTextBoxAnimationTicks++;
     if ((g_FieldTextBoxAnimationTicks & 3) == 0) {
@@ -684,7 +670,7 @@ void FieldTextBoxRender(u_long* pOt, int ctx) {
                     SystemStringClearStateFlags(pString);
                 }
                 if (pString->bufferCount == 0) {
-                    SystemStringPushBuffer(pString, g_FieldTextBoxes[i].string.pBuffer);
+                    SystemStringPushBuffer(pString, g_FieldTextBoxes[i].pDialogText);
                 }
                 SystemStringUpdateAndDraw(pString, pOt, ctx);
             }
@@ -710,7 +696,7 @@ void FieldTextBoxRender(u_long* pOt, int ctx) {
                             SystemStringClearStateFlags(pString);
                         }
                         if (pString->bufferCount == 0) {
-                            SystemStringPushBuffer(pString, g_FieldTextBoxes[i].string.pBuffer);
+                            SystemStringPushBuffer(pString, g_FieldTextBoxes[i].pDialogText);
                         }
                         SystemStringUpdateAndDraw(pString, pOt, ctx);
                         if (SystemStringGetStopCode(pString) != 0) {
@@ -742,7 +728,7 @@ void FieldTextBoxUpdate(void) {
 
     for (i = 0; i < 4; i++) {
         if (!g_FieldTextBoxes[i].visibility) {
-            if (g_FieldTextBoxes[i].windowOpenTimer == 0 && !(g_FieldTextBoxes[i].string.flags & 4)) {
+            if (g_FieldTextBoxes[i].windowOpenTimer == 0 && !(g_FieldTextBoxes[i].string.flags & SYSTEM_STRING_FLAG_ACTIVE)) {
                 FieldTextBoxFree( (i*0x10000) >> 0x10);
             }
             if (g_FieldTextBoxes[i].status == 0) {

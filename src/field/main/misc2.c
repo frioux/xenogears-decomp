@@ -1010,9 +1010,9 @@ extern s32 g_ModelEmittedPacketCount;
 extern s32 g_ModelPolyCount;
 extern s32 g_ModelRenderTestFlags;
 extern void LibGearGetJointMatrix(MATRIX* pMatrix, MATRIX* pOut, int index, int jointIndex);
-extern void ModelUpdatePartPose(void* pPose);
+extern void ModelUpdatePartPose(ModelPoseState* pPose);
 extern s32 FieldActorModelIsOnScreen(FieldActorModelData* pModel);
-extern void ModelRenderPacket(void* pPart, void* pPacket, u_long* pOT, int flags);
+extern void ModelRenderPacket(ModelPart* pPart, void* pPacket, u_long* pOT, int flags);
 extern void ModelSetLightMatrix(MATRIX* pMatrix);
 extern void ModelSetBackColor12(s32 x, s32 y, s32 z);
 
@@ -1149,19 +1149,19 @@ void FieldRenderModels(void) {
         }
         g_ModelRenderTestFlags = 0;
         if (!(g_FieldActors[i].status & 0x20)) {
-            if ((pActor->status & 0x2000) && pModel->pScripts != NULL) {
+            if ((pActor->status & 0x2000) && pModel->pPose != NULL) {
                 g_FieldModelScriptActorIndex = i;
                 g_FieldModelScriptWordIndex = 0;
-                ModelUpdatePartPose(pModel->pScripts);
+                ModelUpdatePartPose(pModel->pPose);
             }
             gte_SetRotMatrix_gpr(&modelMatrix);
             if (!FieldActorModelIsOnScreen(pModel) || forceDraw == 1) {
                 gte_SetRotMatrix_gpr(&modelMatrix);
                 if (!((u16)pActor->status & 0x8000)) {
-                    ModelRenderPacket(pModel->pBounds, pModel->pPrimitiveBuffers[g_FieldCurRenderContextIndex],
+                    ModelRenderPacket(pModel->pModelPart, pModel->pPrimitiveBuffers[g_FieldCurRenderContextIndex],
                         g_FieldCurRenderContext->ot1, pModel->renderMode);
                 } else {
-                    ModelRenderPacket(pModel->pBounds, pModel->pPrimitiveBuffers[g_FieldCurRenderContextIndex],
+                    ModelRenderPacket(pModel->pModelPart, pModel->pPrimitiveBuffers[g_FieldCurRenderContextIndex],
                         g_FieldCurRenderContext->ot2, pModel->renderMode);
                 }
             }
@@ -1762,7 +1762,7 @@ void FieldRenderActorShadows(u_long* pOtBase, s32 renderContextIndex) {
 u_int FieldOnActorSpriteAnimationEnd(SpriteData* pSpriteData) {
     ActorData* pActorData;
 
-    pActorData = g_FieldActors[((SpriteDataI3*)pSpriteData->pAnimState)->entityId].pActorData;
+    pActorData = g_FieldActors[pSpriteData->pAnimState->entityId].pActorData;
     pActorData->flags |= 0x10000;
     return pActorData->flags;
 }
@@ -1870,20 +1870,20 @@ void FieldCreateActorSprite(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 m
     }
 
     if (g_FieldFogEnabled != 0) {
-        pSpriteData->field_0x40 |= 0x40000;
+        pSpriteData->isFogged = 1;
     }
 
     SpritePlayAnimation(pSpriteData, 0);
     SpriteSetDirection(pSpriteData, 0);
     HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
 
-    ((SpriteDataI3*)pSpriteData->pAnimState)->entityId = actorIndex;
+    pSpriteData->pAnimState->entityId = actorIndex;
     SpriteSetCallback(pSpriteData, FieldOnActorSpriteAnimationEnd);
 
     if (skipAnimTick == 0) {
         AnimScriptTick(pSpriteData);
         TimerWorkListUpdate();
-        if (*(u_short*)&((SpriteDataI3*)pSpriteData->pAnimState)->signal == 0xFF) {
+        if (*(u_short*)&pSpriteData->pAnimState->signal == 0xFF) {
             g_FieldActors[actorIndex].pActorData->animationOverride = 0xFF;
             g_FieldActors[actorIndex].pActorData->flags |= 0x1000000;
             pSpriteData->position.x = g_FieldActors[actorIndex].pActorData->position.vx;

@@ -1,7 +1,7 @@
 #ifndef __SYSTEM_ANIMATION_H
 #define __SYSTEM_ANIMATION_H
 
-#include "field/actor.h"
+#include "system/sprite.h"
 #include "psyq/libgpu.h"
 
 #define NUM_RENDER_CONTEXTS 2

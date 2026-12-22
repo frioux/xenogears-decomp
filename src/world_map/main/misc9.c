@@ -109,7 +109,7 @@ extern ModelFileHeader *g_WorldMapModelData;
 extern WorldMapSpriteSetTable *g_WorldMapSpriteSetTable;
 extern s32 *g_WorldMapModelRelocs;
 extern s32 g_GfxOTDepthShift;
-extern void ModelPartFreeLightData(void *pModelPart);
+extern void ModelPartFreeLightData(ModelPart *pModelPart);
 extern int Vsync(int mode);
 extern void WorldMapUpdateLoadQueue(void);
 extern s32 WorldMapGetQueuedLoadCount(void);
@@ -633,7 +633,7 @@ void WorldMapInitSpriteSets(void) {
         ModelAllocatePackets(pPart, &g_WorldMapGroups[i].pPackets[0], &g_WorldMapGroups[i].pPackets[1]);
         ModelInitializePacket(g_WorldMapGroups[i].pModel, g_WorldMapGroups[i].pPackets[0], 1);
         memcpy(g_WorldMapGroups[i].pPackets[1], g_WorldMapGroups[i].pPackets[0],
-               g_WorldMapGroups[i].pModel->unk20[1].modelPacketSize);
+               g_WorldMapGroups[i].pModel->modelPacketSize);
         pMesh = ((WorldMapMesh **)g_WorldMapModelRelocs)[g_WorldMapGroups[i].partIndex];
         g_WorldMapGroups[i].pMesh = pMesh;
         pMesh->pVerts = (SVECTOR *)((u8 *)pMesh + (s32)pMesh->pVerts);

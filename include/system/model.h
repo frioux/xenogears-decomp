@@ -52,12 +52,28 @@ typedef struct {
 
 
 
-
+// Header of one entry of the packet-node stream at g_pCurModelPacketNode.
 typedef struct {
-    u32 unk0;
-    u32 lightDataSize;
-    u32 modelPacketSize;
-} ModelPacketInfo; // Size: 0xC
+    /* 0x0 */ u_char flags; // indexes g_ModelPacketTypes
+    /* 0x1 */ u_char pad1;
+    /* 0x2 */ short count; // passed to the handler as its second argument
+} ModelPacketNode; // Size: 0x4
+
+typedef void (*ModelPacketRenderFn)(ModelPacketNode *, short);
+
+// One packet-node type: ModelRenderPacket picks handlers[renderMode] and calls it per
+// node; ModelInitializePacket calls pFnInitPrims per node and then advances the three
+// cursors (packet-node stream, model packet, primitive list) by the strides below.
+// The packet node's first byte picks the entry (0 = triangles, 8 = quads).
+typedef struct {
+    /* 0x00 */ ModelPacketRenderFn handlers[6];
+    /* 0x18 */ int pFnInitPrims; // ModelPacketInit*: fills the node's primitives in the packet
+    /* 0x1C */ int nodeStride; // bytes to advance g_pCurModelPacketNode per node
+    /* 0x20 */ int primStride; // bytes to advance the primitive list handed to pFnInitPrims
+    /* 0x24 */ int packetStride; // bytes to advance g_pCurModelPacket per primitive
+} ModelPacketType; // Size: 0x28
+
+extern ModelPacketType g_ModelPacketTypes[17];
 
 typedef struct {
     /* 0x0  */ u_short flags;
@@ -65,12 +81,15 @@ typedef struct {
     /* 0x4  */ u_short polyCount;
     /* 0x6  */ u16 nodeCount;
     /* 0x8  */ SVECTOR* pVertices;
-    /* 0xC  */ u32 pNormals;
-    /* 0x10 */ u32 pNodes;
+    /* 0xC  */ SVECTOR* pNormals;
+    /* 0x10 */ ModelPacketNode* pNodes; // nodeCount nodes, each followed by its count primitives' vertex indices
     /* 0x14 */ CVECTOR* pColors;
     /* 0x18 */ void* pLightData;
-    /* 0x1C */ u32* pLodData;
-    /* 0x20 */ ModelPacketInfo unk20[2];
+    /* 0x1C */ u32* pLodData; // the number of LODs, then that many ModelLodDeltas and one for the base pose
+    /* 0x20 */ SVECTOR boundsMin; // bounding box in model space
+    /* 0x28 */ SVECTOR boundsMax;
+    /* 0x30 */ u32 lightDataSize; // bytes ModelInitializePacket allocates for pLightData
+    /* 0x34 */ u32 modelPacketSize; // bytes of one built packet
 } ModelPart; // Size: 0x38
 
 typedef struct {
@@ -80,5 +99,50 @@ typedef struct {
     /* 0x10 */ ModelPart modelParts[0]; // numModelParts sized
 } ModelFileHeader; // Size: 0x10
 
+// Vertex data as the packet renderer touches it: three unsigned 16-bit
+// components followed by padding.
+typedef struct {
+    /* 0x0 */ u16 x;
+    /* 0x2 */ u16 y;
+    /* 0x4 */ u16 z;
+    /* 0x6 */ u16 pad6;
+} ModelVertex; // Size: 0x8
+
+// A per-vertex offset: the fourth component names the destination vertex the
+// first three are added to.
+typedef struct {
+    /* 0x0 */ s16 x;
+    /* 0x2 */ s16 y;
+    /* 0x4 */ s16 z;
+    /* 0x6 */ s16 index;
+} ModelVertexDelta; // Size: 0x8
+
+// Per-LOD vertex sources for a model part: the vertex count, then the delta
+// arrays applied to the part's vertices at each level of detail.
+typedef struct {
+    /* 0x0 */ s32 count;
+    /* 0x4 */ ModelVertexDelta* pDeltas;
+    /* 0x8 */ ModelVertexDelta* pDeltasHigh;
+} ModelLodDeltas; // Size: 0xC
+
+// One level of detail: a callback yielding this frame's blend weight, and the ramp
+// ModelStepRampValue (the default callback) steps: value moves toward target by step.
+typedef struct ModelLodWeight {
+    /* 0x0  */ s32 (*pGetWeight)(struct ModelLodWeight* pWeight);
+    /* 0x4  */ s32 target;
+    /* 0x8  */ s32 value;
+    /* 0xC  */ s32 step;
+    /* 0x10 */ u8 unk10[0x10];
+} ModelLodWeight; // Size: 0x20
+
+// A model part to re-pose this frame, its base vertex source, and the weights
+// blending the per-LOD deltas into it.
+typedef struct {
+    /* 0x0  */ ModelPart* pModelPart;
+    /* 0x4  */ ModelVertex* pBaseVertices;
+    /* 0x8  */ ModelVertex* pBaseNormals;
+    /* 0xC  */ s32 numLods;
+    /* 0x10 */ ModelLodWeight* pLodWeights;
+} ModelPoseState; // Size: 0x14
 
 #endif

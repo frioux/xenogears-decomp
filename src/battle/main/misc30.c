@@ -162,7 +162,7 @@ extern BattleSlotRecord* g_BattleActors[];
 
 // Retail's call sites hand this the sprite; the callback body ignores it.
 void BattlePostStateStep(); // BattleRunCommandRow passes it an argument it does not take
-extern void SpriteSetAnimFlags(SpriteData* pSprite, u16 value);
+extern void SpriteSetNextAnimId(SpriteData* pSprite, u16 value);
 extern void SpriteSetSpecialAnimFile(SpriteData* pSprite, void* pAnimFile);
 extern s32 SpriteAnimPackageTestFlag8000(void* pFrames);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
@@ -413,7 +413,7 @@ void BattleRunCommandRow(BattleActorSprite* pSprite) {
         case 0xFC:
             g_BattleState->actionDone = 1;
             SpriteSetCallback(pSprite, NULL);
-            SpriteSetAnimFlags((SpriteData*)pSprite, g_BattleStateWork.commands[g_BattleCommandRowIndex].param);
+            SpriteSetNextAnimId((SpriteData*)pSprite, g_BattleStateWork.commands[g_BattleCommandRowIndex].param);
             g_BattleCommandRowIndex += 1;
             return;
         case 0xFB:
@@ -437,7 +437,7 @@ void BattleRunCommandRow(BattleActorSprite* pSprite) {
             g_BattleSlotSoundPlayedMask = 0;
             BattleSetActingSprite(pSprite);
             SpriteSetCallback(pSprite, BattlePostStateStep);
-            pSprite->pAnimState->field_0x8 =
+            pSprite->pAnimState->commandKind =
                 g_BattleStateWork.commands[g_BattleCommandRowIndex].kinds[SPRITE_SLOT(pTarget)];
             if (SpriteAnimPackageTestFlag8000(((SpriteAnimPackage*)pSprite->pVramData)->pFrames) == 0) {
                 if (code >= 0x10) {

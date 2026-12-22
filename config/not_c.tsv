@@ -91,8 +91,8 @@ slus_006.64/psyq/libapi_2_b	ReturnFromException	sdk	bios-call,register-order,t0-
 slus_006.64/psyq/libapi_2_b	_96_remove	sdk	bios-call,register-order,t0-scratch
 slus_006.64/psyq/libapi_2_b	g_LibapiVersionStamp	data	raw-words
 slus_006.64/psyq/libapi_3	ChangeClearRCnt	sdk	bios-call,register-order,t0-scratch
-slus_006.64/psyq/libapi_b	D_80040C30	padding	nops
 slus_006.64/psyq/libapi_b	SendPadPatch	sdk	no-return
+slus_006.64/psyq/libapi_b	SendPadPatchEnd	padding	nops
 slus_006.64/psyq/libapi_b	_SendPAD	sdk	ra-slot
 slus_006.64/psyq/libapi_b	_remove_ChgclrPAD	sdk	addi,bios-call
 slus_006.64/psyq/libapi_b	_send_pad	sdk	addi,bios-call
@@ -103,7 +103,7 @@ slus_006.64/psyq/libcard	_card_info	sdk	bios-call,register-order,t0-scratch
 slus_006.64/psyq/libcard_b	CardAckWaitHook	sdk	computed-jump
 slus_006.64/psyq/libcard_b	CardDelayHook	sdk	self-call
 slus_006.64/psyq/libcard_b	CardLongDelayLoop	sdk	register-order
-slus_006.64/psyq/libcard_b	D_8004EA88	padding	nops
+slus_006.64/psyq/libcard_b	ExitCardPatch	padding	nops
 slus_006.64/psyq/libcard_b	_ExitCard	sdk	bios-call
 slus_006.64/psyq/libcard_b	_patch_card	sdk	bios-call
 slus_006.64/psyq/libcard_b	_patch_card2	sdk	bios-call

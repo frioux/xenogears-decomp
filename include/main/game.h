@@ -173,6 +173,10 @@ typedef struct {
     /* 0x06 */ u16 unk6;
 } GearWeaponData;
 
+#define GEAR_ACCESSORY_BONUS_ATTACK 1 // effectType 9 and 10 accessories: added to attackPower
+#define GEAR_ACCESSORY_BONUS_CHARGE 2 // effectType 11: the fuel a charge restores, in units of the first action row's cost
+#define GEAR_ACCESSORY_BONUS_COUNT 3
+
 typedef struct {
     /* 0x00 */ u8 unk0;
     /* 0x01 */ u8 unk1;
@@ -210,10 +214,9 @@ typedef struct {
     /* 0x4F */ u8 accessoryHealTenths; // summed effectFlags of the type-5 accessories: tenths of maxHp the repair row restores; nonzero sets the pilot\'s statusFlags bit 0x8000
     /* 0x50 */ u8 agilityPenaltyOffsets[4];
     /* 0x54 */ u8 etherAmplificationFromEquipment; // added to etherAmplification for the total shown
-    // [1] sums the effectFlags of the effectType-9 and 10 accessories and is added
-    // to attackPower; [2] sums those of the type-11 ones. MenuApplyGearAccessories
-    // zeroes all three in one loop, so they stay a single array.
-    /* 0x55 */ u8 unk55[3];
+    // Sums of the accessories' effectFlags by GEAR_ACCESSORY_BONUS_*; [0] is only cleared. The battle
+    // copy of this record (BattleSlotState.statBonuses, include/battle/actor.h) uses [1] and [2] alike.
+    /* 0x55 */ u8 accessoryBonuses[GEAR_ACCESSORY_BONUS_COUNT];
     /* 0x58 */ u16 unk58;
     /* 0x5A */ u16 unk5A;
     /* 0x5C */ u8 unk5C[4];
@@ -263,51 +266,46 @@ typedef struct {
 // g_GameState.strings: the 0x14 bytes SystemRenderStringEntry renders for one
 // name. No code here reads a field of its own: the whole entry is passed as
 // text, and SystemEncodeGlyphCodes rewrites it in place into u16 glyph codes
-// (see the parked MenuBuildSaveData in src/menu/main/misc3.c).
+// (see MenuBuildSaveData in src/menu/main/misc3.c).
 typedef struct {
     /* 0x00 */ u32 text[5];
 } StringEntry; /* size: 0x14 */
 
 typedef struct {
-    /* 0x00 */ s16 unk0;
-    /* 0x02 */ s16 unk2;
     // The character-side and the gear-side command bit masks: each is tested bit by bit
     // against the 13 learnable command rows (src/battle/main/misc13, whose battle reset
     // sets one bit per command the character has) and against the command-availability
     // masks (BattleCheckActorCommandAvailable). gearCommandMask is the word the gear's
     // accessories grant: MenuApplyGearAccessories clears its derived bits and recomputes
     // them from the pilot's accessory effect flags.
-    /* 0x04 */ u16 commandMask;
+    /* 0x00 */ u16 commandMask;
     // One bit per ether row the character has learned, on foot and in a gear: the battle
     // ether menu lists a row and BattleTrySpendSlotMp lets it be cast only with its bit set.
-    /* 0x06 */ u16 characterEtherMask;
-    /* 0x08 */ u16 gearCommandMask;
-    /* 0x0A */ u16 gearEtherMask;
-    /* 0x0C */ s16 unkC;
+    /* 0x02 */ u16 characterEtherMask;
+    /* 0x04 */ u16 gearCommandMask;
+    /* 0x06 */ u16 gearEtherMask;
+    /* 0x08 */ s16 unk8;
+    /* 0x0A */ s16 unkA;
+    /* 0x0C */ u8 unkC;
+    /* 0x0D */ u8 unkD;
     /* 0x0E */ s16 unkE;
-    /* 0x10 */ u8 unk10;
-    /* 0x11 */ u8 unk11;
+    /* 0x10 */ s16 unk10;
     /* 0x12 */ s16 unk12;
     /* 0x14 */ s16 unk14;
-    /* 0x16 */ s16 unk16;
+    /* 0x16 */ u8 unk16;
+    /* 0x17 */ u8 unk17; // both condition-mask resets write 7 here and nothing reads it
     /* 0x18 */ s16 unk18;
-    /* 0x1A */ u8 unk1A;
-    /* 0x1B */ u8 unk1B; // both condition-mask resets write 7 here and nothing reads it
-    /* 0x1C */ s16 unk1C;
-    /* 0x1E */ u16 statusFlags; // status bit mask, tested through BattleMaskHasStatusBit
+    /* 0x1A */ u16 statusFlags; // status bit mask, tested through BattleMaskHasStatusBit
+    /* 0x1C */ u8 unk1C[4]; // read and written by nothing but whole-row copies
 } GameSkillRow; /* size: 0x20 */
 
 typedef struct {
     /* 0x0000 */ StringEntry strings[31];
     /* 0x026C */ GameCharacter characters[MAX_GAME_CHARACTERS];
     /* 0x0978 */ GameGear gears[MAX_GAME_GEARS];
-    /* 0x1648 */ undefined8 unk1648[0x74];
-    // Eleven 0x20-byte per-character command/ether rows; the eleventh also runs over the
-    // four bytes after it, which is what the eleven 0x20-byte rows at +0x16C0 of MenuResetConditionMasks cover.
-    /* 0x16BC */ GameSkillRow skillRows[11];
-    // The four bytes the eleventh row runs into: the two resets and the save blob cover
-    // 0x16C0..0x181F, so the rows end at 0x181F and these are the bytes after them.
-    /* 0x181C */ undefined8 unk181C[0x4];
+    /* 0x1648 */ undefined8 unk1648[0x78];
+    // One command/ether row per character.
+    /* 0x16C0 */ GameSkillRow skillRows[MAX_GAME_CHARACTERS];
     // World map ground position in map units; << 12 gives the actor coordinate
     // WorldMapSetPositionFromState copies into g_WorldMapPlayerPosition.
     /* 0x1820 */ u16 worldMapPosX;
@@ -350,7 +348,8 @@ typedef struct {
     /* 0x1854 */ undefined16 driftModelPlaced;
     // Set to 1 by FieldScriptSetDriftModelPosition beside driftModelPlaced = 0; nothing reads it.
     /* 0x1856 */ undefined16 unk1856;
-    /* 0x1858 */ undefined8 unk1858[0xCC];
+    /* 0x1858 */ undefined8 unk1858[0xC8];
+    /* 0x1920 */ undefined8 unk1920[0x4];
     /* 0x1924 */ u_int gold;
     // Nothing reads these eight bytes. The one access to them in the C, `*(s16*)&g_pGameState->unk1928[0xA]`
     // (field/main/misc11.c), indexes past the end of it and is really fieldScriptMemory[1].

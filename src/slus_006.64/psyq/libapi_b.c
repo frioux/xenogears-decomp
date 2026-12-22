@@ -11,8 +11,10 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi_b", _SendPAD);
 
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi_b", _send_pad);
 
-// A one-instruction patch blob, not a function.
+// The four words _send_pad copies into the BIOS pad handler, not a function, and the label
+// its loop stops at.
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi_b", SendPadPatch);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi_b", SendPadPatchEnd);
 
 void SendPAD(void) {
     _SendPAD();
@@ -48,11 +50,10 @@ converted:
   and patch two tables from a here-doc blob starting at SendPadPatch. No C
   definition emits `sw $ra,<global>`, the $t1 BIOS selector, or the 0x0x20-style
   `addi` maspsx flags as handwritten (same blocker as psyq/libcard.c).
-- _remove_ChgclrPAD additionally has a pad `nop` after `.size`, and SendPadPatch
-  owns the 12 data bytes D_80040C30, so tools/scripts/convertible.py marks both
-  BLOCKED.
+- _remove_ChgclrPAD additionally has a pad `nop` after `.size`, so
+  tools/scripts/convertible.py marks it BLOCKED.
 - SendPadPatch is not a function at all: its symbol is one word (`and
-  $v0,$v0,$s5`, the first word of the patch blob), then three pad words, then the
-  D_80040C30 data it owns. The shortest C definition is two words, so no C body
-  can size this region; it stays asm.
+  $v0,$v0,$s5`, the first word of the patch blob), then the blob's three zero
+  words. The shortest C definition is two words, so no C body can size this
+  region; it stays asm.
 */

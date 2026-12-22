@@ -30,17 +30,17 @@ s32 FieldActorModelComputeCenterAndSize(FieldActorModelData* pModel) {
     s32 minX;
     s32 minY;
     s32 minZ;
-    FieldActorModelBounds* pBounds;
+    ModelPart* pModelPart;
     s32 deltaX;
     s32 deltaY;
     s32 deltaZ;
     s32 maxDelta;
 
-    pBounds = pModel->pBounds;
-    maxDelta = pBounds->max.vx - (minX = pBounds->min.vx);
+    pModelPart = pModel->pModelPart;
+    maxDelta = pModelPart->boundsMax.vx - (minX = pModelPart->boundsMin.vx);
     deltaX = maxDelta;
-    deltaY = pBounds->max.vy - (minY = pBounds->min.vy);
-    deltaZ = pBounds->max.vz - (minZ = pBounds->min.vz);
+    deltaY = pModelPart->boundsMax.vy - (minY = pModelPart->boundsMin.vy);
+    deltaZ = pModelPart->boundsMax.vz - (minZ = pModelPart->boundsMin.vz);
     if (deltaY > maxDelta) {
         maxDelta = deltaY;
     }

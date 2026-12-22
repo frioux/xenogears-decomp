@@ -61,7 +61,7 @@ int ModelResolvePointers(ModelFileHeader* pModelFile) {
     int i;
     int j;
     ModelPart* pCurPart;
-    ModelPacketInfo* pPacketInfo;
+    ModelLodDeltas* pLods;
 
     i = pModelFile->flags;
     numParts = pModelFile->numModelParts;
@@ -77,10 +77,10 @@ int ModelResolvePointers(ModelFileHeader* pModelFile) {
             
             if (pCurPart->pLodData != NULL) {
                 pCurPart->pLodData = (mem_addr)pCurPart->pLodData + (mem_addr)pModelFile;
-                pPacketInfo = pCurPart->pLodData + 1;
+                pLods = (ModelLodDeltas*)(pCurPart->pLodData + 1);
                 for (j = *pCurPart->pLodData; j != -1; j--) {
-                    pPacketInfo[j].lightDataSize += (mem_addr)pModelFile;
-                    pPacketInfo[j].modelPacketSize += (mem_addr)pModelFile;
+                    pLods[j].pDeltas = (ModelVertexDelta*)((mem_addr)pLods[j].pDeltas + (mem_addr)pModelFile);
+                    pLods[j].pDeltasHigh = (ModelVertexDelta*)((mem_addr)pLods[j].pDeltasHigh + (mem_addr)pModelFile);
                 }
             }
             
@@ -96,7 +96,7 @@ int ModelUnresolvePointers(ModelFileHeader* pModelFile) {
     int i;
     int j;
     ModelPart* pCurPart;
-    ModelPacketInfo* pPacketInfo;
+    ModelLodDeltas* pLods;
 
     i = pModelFile->flags;
     numParts = pModelFile->numModelParts;
@@ -113,10 +113,10 @@ int ModelUnresolvePointers(ModelFileHeader* pModelFile) {
         pCurPart->pColors = (mem_addr)pCurPart->pColors - (mem_addr)pModelFile;
 
         if (pCurPart->pLodData != NULL) {
-            pPacketInfo = pCurPart->pLodData + 1;
+            pLods = (ModelLodDeltas*)(pCurPart->pLodData + 1);
             for (j = *pCurPart->pLodData; j != -1; j--) {
-                pPacketInfo[j].lightDataSize -= (mem_addr)pModelFile;
-                pPacketInfo[j].modelPacketSize -= (mem_addr)pModelFile;
+                pLods[j].pDeltas = (ModelVertexDelta*)((mem_addr)pLods[j].pDeltas - (mem_addr)pModelFile);
+                pLods[j].pDeltasHigh = (ModelVertexDelta*)((mem_addr)pLods[j].pDeltasHigh - (mem_addr)pModelFile);
             }
             pCurPart->pLodData = (mem_addr)pCurPart->pLodData - (mem_addr)pModelFile;
         }
@@ -129,7 +129,7 @@ int ModelUnresolvePointers(ModelFileHeader* pModelFile) {
 
 void ModelPartResolvePointers(ModelPart* pModelPart) {
     u_short flags;
-    ModelPacketInfo* pPacketInfo;
+    ModelLodDeltas* pLods;
     int j;
 
     flags = pModelPart->flags;
@@ -143,10 +143,10 @@ void ModelPartResolvePointers(ModelPart* pModelPart) {
     pModelPart->pColors = (mem_addr)pModelPart->pColors + (mem_addr)pModelPart;
     if (pModelPart->pLodData != NULL) {
         pModelPart->pLodData = (mem_addr)pModelPart->pLodData + (mem_addr)pModelPart;
-        pPacketInfo = pModelPart->pLodData + 1;
+        pLods = (ModelLodDeltas*)(pModelPart->pLodData + 1);
         for (j = *pModelPart->pLodData; j != -1; j--) {
-            pPacketInfo[j].lightDataSize += (mem_addr)pModelPart;
-            pPacketInfo[j].modelPacketSize += (mem_addr)pModelPart;
+            pLods[j].pDeltas = (ModelVertexDelta*)((mem_addr)pLods[j].pDeltas + (mem_addr)pModelPart);
+            pLods[j].pDeltasHigh = (ModelVertexDelta*)((mem_addr)pLods[j].pDeltasHigh + (mem_addr)pModelPart);
         }
     }
 }
@@ -199,9 +199,9 @@ int ModelRenderPacket(ModelPart* pModelPart, void* pPacket, u32* pOt, u32 render
     i = pModelPart->nodeCount;
     g_pCurModelPacket = pPacket;
     g_pCurModelOt = pOt;
-    g_pCurModelPacketNode = (ModelPacketNode*)pModelPart->pNodes;
+    g_pCurModelPacketNode = pModelPart->pNodes;
     g_pCurModelLightData = pModelPart->pLightData;
-    g_pCurModelNormals = (SVECTOR*)pModelPart->pNormals;
+    g_pCurModelNormals = pModelPart->pNormals;
     g_pCurModelVertices = pModelPart->pVertices;
     g_ModelPolyCount += pModelPart->polyCount;
 
@@ -249,15 +249,15 @@ void ModelInitializePacket(ModelPart* pModelPart, void* pPacket, int mode) {
     u_short partFlags;
 
     g_pCurModelPacket = pPacket;
-    if (!(pModelPart->flags & MODEL_FLAG_HAS_LIGHT_DATA) && pModelPart->unk20[1].lightDataSize != 0 && mode != 0) {
+    if (!(pModelPart->flags & MODEL_FLAG_HAS_LIGHT_DATA) && pModelPart->lightDataSize != 0 && mode != 0) {
         HeapSetCurrentContentType(HEAP_CONTENT_MODEL_LIGHT);
-        pModelPart->pLightData = HeapAlloc(pModelPart->unk20[1].lightDataSize, 0);
+        pModelPart->pLightData = HeapAlloc(pModelPart->lightDataSize, 0);
         pModelPart->flags |= MODEL_FLAG_HAS_LIGHT_DATA;
     }
 
-    g_pCurModelPacketNode = (ModelPacketNode*)pModelPart->pNodes;
+    g_pCurModelPacketNode = pModelPart->pNodes;
     g_pCurModelPrimData = (u8*)pModelPart->pColors;
-    g_pCurModelNormals = (SVECTOR*)pModelPart->pNormals;
+    g_pCurModelNormals = pModelPart->pNormals;
     g_pCurModelVertices = pModelPart->pVertices;
     g_pCurModelLightData = pModelPart->pLightData;
     partFlags = pModelPart->flags;
@@ -321,9 +321,9 @@ void ModelAllocatePackets(ModelPart* pModelPart, void** pPacket1, void** pPacket
     void* pPacketBuffer;
 
     HeapSetCurrentContentType(HEAP_CONTENT_MODEL_PACKET);
-    pPacketBuffer = HeapAlloc(pModelPart->unk20[1].modelPacketSize * 2, 0x0);
+    pPacketBuffer = HeapAlloc(pModelPart->modelPacketSize * 2, 0x0);
     *pPacket1 = pPacketBuffer;
-    *pPacket2 = pPacketBuffer + pModelPart->unk20[1].modelPacketSize;
+    *pPacket2 = pPacketBuffer + pModelPart->modelPacketSize;
 }
 
 void ModelPartFreeLightData(ModelPart* pModelPart) {
@@ -1027,14 +1027,7 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelDrawDepthCuedPolyF
 
 // A value that eases toward target by step per call, clamped so that it never
 // overshoots it. It is the state ModelLodWeight keeps after its callback.
-typedef struct {
-    /* 0x0 */ u32 pFn;
-    /* 0x4 */ s32 target;
-    /* 0x8 */ s32 value;
-    /* 0xC */ s32 step;
-} ModelRampValue; // Size: 0x10
-
-s32 ModelStepRampValue(ModelRampValue* pRamp) {
+s32 ModelStepRampValue(ModelLodWeight* pRamp) {
     if (pRamp->value > pRamp->target) {
         pRamp->value -= pRamp->step;
         if (pRamp->value < pRamp->target) {
@@ -1050,15 +1043,6 @@ s32 ModelStepRampValue(ModelRampValue* pRamp) {
     return pRamp->value;
 }
 
-// Vertex data as the packet renderer touches it: three unsigned 16-bit
-// components followed by padding.
-typedef struct {
-    /* 0x0 */ u16 x;
-    /* 0x2 */ u16 y;
-    /* 0x4 */ u16 z;
-    /* 0x6 */ u16 pad6;
-} ModelVertex; // Size: 0x8
-
 void ModelCopyIndexedVertices(ModelVertex* pDest, ModelVertex* pSrc, int count, short* pIndices) {
     int i;
     int index;
@@ -1070,15 +1054,6 @@ void ModelCopyIndexedVertices(ModelVertex* pDest, ModelVertex* pSrc, int count, 
         pDest[index].z = pSrc[index].z;
     }
 }
-
-// A per-vertex offset: the fourth component names the destination vertex the
-// first three are added to.
-typedef struct {
-    /* 0x0 */ s16 x;
-    /* 0x2 */ s16 y;
-    /* 0x4 */ s16 z;
-    /* 0x6 */ s16 index;
-} ModelVertexDelta; // Size: 0x8
 
 void ModelApplyVertexDeltas(ModelVertex* pDest, ModelVertexDelta* pDeltas, int count, int scale) {
     ModelVertex* pVertex;
@@ -1110,31 +1085,6 @@ void ModelApplyVertexDeltasNormalized(ModelVertex* pDest, ModelVertexDelta* pDel
         pDeltas++;
     }
 }
-
-// Per-LOD vertex sources for a model part: the vertex count, then the delta
-// arrays applied to the part's vertices at each level of detail.
-typedef struct {
-    /* 0x0 */ s32 count;
-    /* 0x4 */ ModelVertexDelta* pDeltas;
-    /* 0x8 */ ModelVertexDelta* pDeltasHigh;
-} ModelLodDeltas; // Size: 0xC
-
-// One level of detail: a callback yielding this frame's blend weight, followed
-// by whatever state that callback keeps.
-typedef struct ModelLodWeight {
-    /* 0x0  */ s32 (*pGetWeight)(struct ModelLodWeight* pWeight);
-    /* 0x4  */ u32 state[7];
-} ModelLodWeight; // Size: 0x20
-
-// A model part to re-pose this frame, its base vertex source, and the weights
-// blending the per-LOD deltas into it.
-typedef struct {
-    /* 0x0  */ ModelPart* pModelPart;
-    /* 0x4  */ ModelVertex* pBaseVertices;
-    /* 0x8  */ ModelVertex* pBaseNormals;
-    /* 0xC  */ s32 numLods;
-    /* 0x10 */ ModelLodWeight* pLodWeights;
-} ModelPoseState; // Size: 0x14
 
 // Takes private copies of a morphing part's vertex arrays and builds the state
 // ModelUpdatePartPose animates it with.
@@ -1169,7 +1119,7 @@ ModelPoseState* ModelPartCreatePose(ModelPart* pModelPart, int allocFlags) {
 
     if (pModelPart->flags & 0x10) {
         HeapSetCurrentContentType(HEAP_CONTENT_MIME_NORMAL);
-        pModelPart->pNormals = (u32)HeapAlloc(pModelPart->vertexCount * sizeof(SVECTOR), allocFlags);
+        pModelPart->pNormals = HeapAlloc(pModelPart->vertexCount * sizeof(SVECTOR), allocFlags);
         i = pModelPart->vertexCount;
         while (--i != -1) {
             ((ModelVertex*)pModelPart->pNormals)[i].x = pPose->pBaseNormals[i].x;
@@ -1179,10 +1129,10 @@ ModelPoseState* ModelPartCreatePose(ModelPart* pModelPart, int allocFlags) {
     }
 
     for (i = 0; i < pPose->numLods; i++) {
-        pWeights->pGetWeight = (s32 (*)(ModelLodWeight*))ModelStepRampValue;
-        pWeights->state[0] = 0;
-        pWeights->state[1] = 0;
-        pWeights->state[2] = 0;
+        pWeights->pGetWeight = ModelStepRampValue;
+        pWeights->target = 0;
+        pWeights->value = 0;
+        pWeights->step = 0;
         pWeights++;
     }
 
@@ -1223,7 +1173,7 @@ void ModelUpdatePartPose(ModelPoseState* pPose) {
 typedef struct {
     /* 0x0 */ ModelPart* pModelPart;
     /* 0x4 */ SVECTOR* pVertices;
-    /* 0x8 */ u32 pNormals;
+    /* 0x8 */ SVECTOR* pNormals;
 } ModelPartVertexBackup;
 
 void ModelRestorePartVertices(ModelPartVertexBackup* pBackup) {
@@ -1362,10 +1312,6 @@ int ModelIsTriangleOnScreen(void) {
     return 0;
 }
 
-// A part's bounding box, minimum then maximum corner, occupies the words
-// ModelPart calls unk20.
-#define MODEL_PART_BOUNDS(pPart) ((SVECTOR*)(pPart)->unk20)
-
 // Frustum-culls a model part by projecting points of its bounding box: the
 // centre and corners (testFlags & 1), then the edge midpoints (testFlags & 2).
 // Returns 1 if none of them is visible.
@@ -1374,103 +1320,103 @@ int ModelPartIsCulled(ModelPart* pModelPart, s32 testFlags) {
     u16 flags = testFlags;
 
     if (flags & 1) {
-        gte_ldv0(&MODEL_PART_BOUNDS(pModelPart)[0]);
-        gte_ldv1(&MODEL_PART_BOUNDS(pModelPart)[1]);
-        point.vx = MODEL_PART_BOUNDS(pModelPart)[0].vx + (MODEL_PART_BOUNDS(pModelPart)[1].vx - MODEL_PART_BOUNDS(pModelPart)[0].vx) / 2;
-        point.vy = MODEL_PART_BOUNDS(pModelPart)[0].vy + (MODEL_PART_BOUNDS(pModelPart)[1].vy - MODEL_PART_BOUNDS(pModelPart)[0].vy) / 2;
-        point.vz = MODEL_PART_BOUNDS(pModelPart)[0].vz + (MODEL_PART_BOUNDS(pModelPart)[1].vz - MODEL_PART_BOUNDS(pModelPart)[0].vz) / 2;
+        gte_ldv0(&pModelPart->boundsMin);
+        gte_ldv1(&pModelPart->boundsMax);
+        point.vx = pModelPart->boundsMin.vx + (pModelPart->boundsMax.vx - pModelPart->boundsMin.vx) / 2;
+        point.vy = pModelPart->boundsMin.vy + (pModelPart->boundsMax.vy - pModelPart->boundsMin.vy) / 2;
+        point.vz = pModelPart->boundsMin.vz + (pModelPart->boundsMax.vz - pModelPart->boundsMin.vz) / 2;
         gte_ldv2(&point);
         if (ModelIsTriangleOnScreen()) {
             return 0;
         }
-        point.vx = MODEL_PART_BOUNDS(pModelPart)[1].vx;
-        point.vy = MODEL_PART_BOUNDS(pModelPart)[0].vy;
-        point.vz = MODEL_PART_BOUNDS(pModelPart)[0].vz;
+        point.vx = pModelPart->boundsMax.vx;
+        point.vy = pModelPart->boundsMin.vy;
+        point.vz = pModelPart->boundsMin.vz;
         gte_ldv0(&point);
-        point.vx = MODEL_PART_BOUNDS(pModelPart)[0].vx;
-        point.vy = MODEL_PART_BOUNDS(pModelPart)[1].vy;
-        point.vz = MODEL_PART_BOUNDS(pModelPart)[0].vz;
+        point.vx = pModelPart->boundsMin.vx;
+        point.vy = pModelPart->boundsMax.vy;
+        point.vz = pModelPart->boundsMin.vz;
         gte_ldv1(&point);
-        point.vx = MODEL_PART_BOUNDS(pModelPart)[1].vx;
-        point.vy = MODEL_PART_BOUNDS(pModelPart)[1].vy;
-        point.vz = MODEL_PART_BOUNDS(pModelPart)[0].vz;
+        point.vx = pModelPart->boundsMax.vx;
+        point.vy = pModelPart->boundsMax.vy;
+        point.vz = pModelPart->boundsMin.vz;
         gte_ldv2(&point);
         if (ModelIsTriangleOnScreen()) {
             return 0;
         }
-        point.vx = MODEL_PART_BOUNDS(pModelPart)[0].vx;
-        point.vy = MODEL_PART_BOUNDS(pModelPart)[0].vy;
-        point.vz = MODEL_PART_BOUNDS(pModelPart)[1].vz;
+        point.vx = pModelPart->boundsMin.vx;
+        point.vy = pModelPart->boundsMin.vy;
+        point.vz = pModelPart->boundsMax.vz;
         gte_ldv0(&point);
-        point.vx = MODEL_PART_BOUNDS(pModelPart)[1].vx;
-        point.vy = MODEL_PART_BOUNDS(pModelPart)[0].vy;
-        point.vz = MODEL_PART_BOUNDS(pModelPart)[1].vz;
+        point.vx = pModelPart->boundsMax.vx;
+        point.vy = pModelPart->boundsMin.vy;
+        point.vz = pModelPart->boundsMax.vz;
         gte_ldv1(&point);
-        point.vx = MODEL_PART_BOUNDS(pModelPart)[0].vx;
-        point.vy = MODEL_PART_BOUNDS(pModelPart)[1].vy;
-        point.vz = MODEL_PART_BOUNDS(pModelPart)[1].vz;
+        point.vx = pModelPart->boundsMin.vx;
+        point.vy = pModelPart->boundsMax.vy;
+        point.vz = pModelPart->boundsMax.vz;
         gte_ldv2(&point);
         if (ModelIsTriangleOnScreen()) {
             return 0;
         }
     }
     if (flags & 2) {
-        point.vx = MODEL_PART_BOUNDS(pModelPart)[0].vx + (MODEL_PART_BOUNDS(pModelPart)[1].vx - MODEL_PART_BOUNDS(pModelPart)[0].vx) / 2;
-        point.vy = MODEL_PART_BOUNDS(pModelPart)[0].vy;
-        point.vz = MODEL_PART_BOUNDS(pModelPart)[0].vz;
+        point.vx = pModelPart->boundsMin.vx + (pModelPart->boundsMax.vx - pModelPart->boundsMin.vx) / 2;
+        point.vy = pModelPart->boundsMin.vy;
+        point.vz = pModelPart->boundsMin.vz;
         gte_ldv0(&point);
-        point.vx = MODEL_PART_BOUNDS(pModelPart)[0].vx;
-        point.vy = MODEL_PART_BOUNDS(pModelPart)[0].vy;
-        point.vz = MODEL_PART_BOUNDS(pModelPart)[0].vz + (MODEL_PART_BOUNDS(pModelPart)[1].vz - MODEL_PART_BOUNDS(pModelPart)[0].vz) / 2;
+        point.vx = pModelPart->boundsMin.vx;
+        point.vy = pModelPart->boundsMin.vy;
+        point.vz = pModelPart->boundsMin.vz + (pModelPart->boundsMax.vz - pModelPart->boundsMin.vz) / 2;
         gte_ldv1(&point);
-        point.vx = MODEL_PART_BOUNDS(pModelPart)[0].vx;
-        point.vy = MODEL_PART_BOUNDS(pModelPart)[0].vy + (MODEL_PART_BOUNDS(pModelPart)[1].vy - MODEL_PART_BOUNDS(pModelPart)[0].vy) / 2;
-        point.vz = MODEL_PART_BOUNDS(pModelPart)[0].vz;
+        point.vx = pModelPart->boundsMin.vx;
+        point.vy = pModelPart->boundsMin.vy + (pModelPart->boundsMax.vy - pModelPart->boundsMin.vy) / 2;
+        point.vz = pModelPart->boundsMin.vz;
         gte_ldv2(&point);
         if (ModelIsTriangleOnScreen()) {
             return 0;
         }
-        point.vx = MODEL_PART_BOUNDS(pModelPart)[1].vx;
-        point.vy = MODEL_PART_BOUNDS(pModelPart)[1].vy + (MODEL_PART_BOUNDS(pModelPart)[0].vy - MODEL_PART_BOUNDS(pModelPart)[1].vy) / 2;
-        point.vz = MODEL_PART_BOUNDS(pModelPart)[0].vz;
+        point.vx = pModelPart->boundsMax.vx;
+        point.vy = pModelPart->boundsMax.vy + (pModelPart->boundsMin.vy - pModelPart->boundsMax.vy) / 2;
+        point.vz = pModelPart->boundsMin.vz;
         gte_ldv0(&point);
-        point.vx = MODEL_PART_BOUNDS(pModelPart)[1].vx + (MODEL_PART_BOUNDS(pModelPart)[0].vx - MODEL_PART_BOUNDS(pModelPart)[1].vx) / 2;
-        point.vy = MODEL_PART_BOUNDS(pModelPart)[1].vy;
-        point.vz = MODEL_PART_BOUNDS(pModelPart)[0].vz;
+        point.vx = pModelPart->boundsMax.vx + (pModelPart->boundsMin.vx - pModelPart->boundsMax.vx) / 2;
+        point.vy = pModelPart->boundsMax.vy;
+        point.vz = pModelPart->boundsMin.vz;
         gte_ldv1(&point);
-        point.vx = MODEL_PART_BOUNDS(pModelPart)[1].vx;
-        point.vy = MODEL_PART_BOUNDS(pModelPart)[1].vy;
-        point.vz = MODEL_PART_BOUNDS(pModelPart)[0].vz + (MODEL_PART_BOUNDS(pModelPart)[1].vz - MODEL_PART_BOUNDS(pModelPart)[0].vz) / 2;
+        point.vx = pModelPart->boundsMax.vx;
+        point.vy = pModelPart->boundsMax.vy;
+        point.vz = pModelPart->boundsMin.vz + (pModelPart->boundsMax.vz - pModelPart->boundsMin.vz) / 2;
         gte_ldv2(&point);
         if (ModelIsTriangleOnScreen()) {
             return 0;
         }
-        point.vx = MODEL_PART_BOUNDS(pModelPart)[0].vx;
-        point.vy = MODEL_PART_BOUNDS(pModelPart)[1].vy;
-        point.vz = MODEL_PART_BOUNDS(pModelPart)[1].vz + (MODEL_PART_BOUNDS(pModelPart)[0].vz - MODEL_PART_BOUNDS(pModelPart)[1].vz) / 2;
+        point.vx = pModelPart->boundsMin.vx;
+        point.vy = pModelPart->boundsMax.vy;
+        point.vz = pModelPart->boundsMax.vz + (pModelPart->boundsMin.vz - pModelPart->boundsMax.vz) / 2;
         gte_ldv0(&point);
-        point.vx = MODEL_PART_BOUNDS(pModelPart)[0].vx;
-        point.vy = MODEL_PART_BOUNDS(pModelPart)[1].vy + (MODEL_PART_BOUNDS(pModelPart)[0].vy - MODEL_PART_BOUNDS(pModelPart)[1].vy) / 2;
-        point.vz = MODEL_PART_BOUNDS(pModelPart)[1].vz;
+        point.vx = pModelPart->boundsMin.vx;
+        point.vy = pModelPart->boundsMax.vy + (pModelPart->boundsMin.vy - pModelPart->boundsMax.vy) / 2;
+        point.vz = pModelPart->boundsMax.vz;
         gte_ldv1(&point);
-        point.vx = MODEL_PART_BOUNDS(pModelPart)[0].vx + (MODEL_PART_BOUNDS(pModelPart)[1].vx - MODEL_PART_BOUNDS(pModelPart)[0].vx) / 2;
-        point.vy = MODEL_PART_BOUNDS(pModelPart)[1].vy;
-        point.vz = MODEL_PART_BOUNDS(pModelPart)[1].vz;
+        point.vx = pModelPart->boundsMin.vx + (pModelPart->boundsMax.vx - pModelPart->boundsMin.vx) / 2;
+        point.vy = pModelPart->boundsMax.vy;
+        point.vz = pModelPart->boundsMax.vz;
         gte_ldv2(&point);
         if (ModelIsTriangleOnScreen()) {
             return 0;
         }
-        point.vx = MODEL_PART_BOUNDS(pModelPart)[1].vx;
-        point.vy = MODEL_PART_BOUNDS(pModelPart)[0].vy;
-        point.vz = MODEL_PART_BOUNDS(pModelPart)[1].vz + (MODEL_PART_BOUNDS(pModelPart)[0].vz - MODEL_PART_BOUNDS(pModelPart)[1].vz) / 2;
+        point.vx = pModelPart->boundsMax.vx;
+        point.vy = pModelPart->boundsMin.vy;
+        point.vz = pModelPart->boundsMax.vz + (pModelPart->boundsMin.vz - pModelPart->boundsMax.vz) / 2;
         gte_ldv0(&point);
-        point.vx = MODEL_PART_BOUNDS(pModelPart)[1].vx + (MODEL_PART_BOUNDS(pModelPart)[0].vx - MODEL_PART_BOUNDS(pModelPart)[1].vx) / 2;
-        point.vy = MODEL_PART_BOUNDS(pModelPart)[0].vy;
-        point.vz = MODEL_PART_BOUNDS(pModelPart)[1].vz;
+        point.vx = pModelPart->boundsMax.vx + (pModelPart->boundsMin.vx - pModelPart->boundsMax.vx) / 2;
+        point.vy = pModelPart->boundsMin.vy;
+        point.vz = pModelPart->boundsMax.vz;
         gte_ldv1(&point);
-        point.vx = MODEL_PART_BOUNDS(pModelPart)[1].vx;
-        point.vy = MODEL_PART_BOUNDS(pModelPart)[0].vy + (MODEL_PART_BOUNDS(pModelPart)[1].vy - MODEL_PART_BOUNDS(pModelPart)[0].vy) / 2;
-        point.vz = MODEL_PART_BOUNDS(pModelPart)[1].vz;
+        point.vx = pModelPart->boundsMax.vx;
+        point.vy = pModelPart->boundsMin.vy + (pModelPart->boundsMax.vy - pModelPart->boundsMin.vy) / 2;
+        point.vz = pModelPart->boundsMax.vz;
         gte_ldv2(&point);
         if (ModelIsTriangleOnScreen()) {
             return 0;

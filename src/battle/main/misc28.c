@@ -311,7 +311,7 @@ void BattleScriptCall801FC4C4WithActorState(SpriteData *pSprite, s8 *pArg) {
     s32 x3;
 
     p = pArg + ((pArg[1] << 8) | (u8)pArg[0]);
-    if (pSprite->field_0x3A != 0) {
+    if (pSprite->extraScale != 0) {
         x1 = SpriteScaleValue(pSprite, (p[1] << 3) | (u8)p[0]) << 8;
         x2 = SpriteScaleValue(pSprite, (u8)p[2]) << 16;
         x3 = SpriteScaleValue(pSprite, (u8)p[3]) << 16;

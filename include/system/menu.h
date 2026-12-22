@@ -283,11 +283,27 @@ typedef struct {
     /* 0x59 */ u8 unk59[0x3];
 } MenuCardRecord; // Size: 0x5C
 
+#define MENU_CARD_ICON_FRAME_SIZE 0x80 // 16x16 at 4 bits per pixel
+#define MENU_CARD_ICON_FRAME_COUNT 3
+
+// The first 0x200 bytes of a memory card file: the card's standard header, which the game
+// writes from MenuCardData.saveFileMagic, and after its single icon frame the start of the
+// save data. Another game's file can have up to three icon frames there.
 typedef struct {
-    /* 0x000 */ u8 pad0[0x100];
-    /* 0x100 */ u8 data[0x23];
-    /* 0x123 */ u8 index;
-    /* 0x124 */ u8 pad124[0xDC];
+    /* 0x000 */ u8 magic[2]; // "SC"
+    /* 0x002 */ u8 iconDisplayFlag; // 0x11, 0x12 or 0x13: one, two or three icon frames
+    /* 0x003 */ u8 blockCount; // card blocks the file fills
+    /* 0x004 */ u8 title[0x5C]; // Shift-JIS
+    /* 0x060 */ u8 iconPalette[0x20];
+    union {
+        /* 0x080 */ u8 iconFrames[MENU_CARD_ICON_FRAME_COUNT][MENU_CARD_ICON_FRAME_SIZE];
+        struct {
+            /* 0x080 */ u8 iconFrame[MENU_CARD_ICON_FRAME_SIZE];
+            /* 0x100 */ u8 data[0x23]; // the head of the MenuSaveSlot
+            /* 0x123 */ u8 index; // MenuSaveSlot.index
+            /* 0x124 */ u8 names[0xDC]; // MenuSaveSlot.characterNames
+        } save;
+    } body;
 } MenuCardSaveChunk; // Size: 0x200
 
 typedef struct {
@@ -481,7 +497,7 @@ typedef struct {
 
 typedef struct {
     /* 0x0 */ u8 unk0[0xDEC];
-} MenuUnk7; // Size: 0xDEC
+} MenuUnusedBuffer; // Size: 0xDEC
 
 typedef struct {
     /* 0x0000 */ MenuString gearName;
@@ -983,7 +999,7 @@ typedef struct {
     /* 0x1E08 */ MenuCharacter* currentCharacters[MAX_PARTY_MEMBERS];
     /* 0x1E14 */ u8 characterIds[MAX_GAME_CHARACTERS]; // Character id per party slot, 0xFF = empty
     /* 0x1E1F */ u8 unk1E1F;
-    /* 0x1E20 */ MenuUnk7* unk1E20;
+    /* 0x1E20 */ MenuUnusedBuffer* pUnusedBuffer; // the shops allocate, clear and free it; nothing else touches it
     /* 0x1E24 */ u8 unk1E24[0x8];
     /* 0x1E2C */ void* pShopEntries;
     /* 0x1E30 */ u_char shopItemIDs[MAX_SHOP_ITEMS];

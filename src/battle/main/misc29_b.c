@@ -152,7 +152,7 @@ extern SpriteAnimPackage g_SpriteAnimPackageDirs6;
 extern u32 BattleLoadArchiveChunks(void *pBuffer);
 extern s32 SpriteAnimPackageTestFlag8000(void *pFrames);
 extern void SpriteSetupAnimPackage(SpriteAnimPackage *pAnimPackage, void *pAnimPackageFile, SVEC2 tex, SVEC2 clut,
-                                   u32 field_0x3C_1);
+                                   u32 paletteIndex);
 extern void SpriteSetSpecialAnimFile(void *pSprite, void *pAnimFile);
 extern SpriteData *SpriteSpawnChild(SpriteData *pSprite, u8 *pAnimation, SpriteAnimPackage *pPackage);
 extern void TimerWorkListAddTask(void *pData, BattleTimerEntry *pEntry);

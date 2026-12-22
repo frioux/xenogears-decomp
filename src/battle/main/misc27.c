@@ -299,8 +299,8 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         pSpriteData->flags_0xB0.flags |= 0x200;
     case 99:
         if ((s16)g_BattleCameraFocusDistance > 0x200) {
-            pSpriteData->field_0x3A = g_BattleCameraFocusDistance;
-            pSpriteData->field_0x40 = (pSpriteData->field_0x40 & 0xFFFFE0FF) | 0x300;
+            pSpriteData->extraScale = g_BattleCameraFocusDistance;
+            pSpriteData->coordShift = 3;
             BATTLE_SCRIPT_FLAGS(pSpriteData) |= 0x10000000;
         }
         break;
@@ -403,10 +403,10 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         }
         break;
     case 76:
-        pSpriteData->field_0x40 |= 0x2;
+        pSpriteData->isLit = 1;
         break;
     case 72:
-        pSpriteData->field_0x40 |= 0x1;
+        pSpriteData->scalesBeforeRotation = 1;
         break;
     case 103:
         pSpriteData->animScriptWaitTimer++;
@@ -495,7 +495,7 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     case 48:
         pBase = pSpriteData->pBase;
         if (pBase != NULL) {
-            if ((pSpriteData->field_0x3C_0 & 3) == 1) {
+            if (pSpriteData->type == 1) {
                 if (pBase->pDirTransforms != NULL) {
                     pBase->offsetY =
                         ((BattleJointTransform*)pSpriteData->pBase->pDirTransforms)[pArgs[0]].translationY;
@@ -757,7 +757,7 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
                             (1 << SPRITE_SLOT(pAnimSprite)));
         break;
     case 8:
-        pSpriteData->field_0x40 |= 0x80000;
+        pSpriteData->skipsDroppedFrameTransforms = 1;
         BattleClearSpriteDirectionTransforms(pSpriteData, pArgs);
         break;
     case 57:
@@ -824,7 +824,7 @@ void BattleReadTrailPoints(SpriteData* pSpriteData, SVECTOR* pOut) {
     s32 y;
     BattleJointTransform* pTransform;
 
-    if ((pSpriteData->field_0x3C_0 & 3) != 1) {
+    if (pSpriteData->type != 1) {
         return;
     }
     if (pSpriteData->pBase == NULL) {
@@ -838,7 +838,7 @@ void BattleReadTrailPoints(SpriteData* pSpriteData, SVECTOR* pOut) {
                                                  (mem_addr)pSpriteData->pBase->pDirTransforms);
         x = pTransform->translationX;
         y = pTransform->translationY;
-        if (((SpriteBitsView*)pSpriteData)->unkAC_2) {
+        if (((SpriteBitsView*)pSpriteData)->mirrored) {
             x = -x;
         }
         x = (x * pSpriteData->scale) / 0x2000;
@@ -1116,7 +1116,7 @@ DVECTOR BattleGetActorJointOffset(SpriteData* pSpriteData, s32 index) {
     if (pSpriteData->pBase == NULL) {
         return;
     }
-    if ((pSpriteData->field_0x3C_0 & 3) != 1) {
+    if (pSpriteData->type != 1) {
         return;
     }
     if (pSpriteData->pBase->pDirTransforms == NULL) {
@@ -1253,7 +1253,7 @@ void BattleDrawActorLinePrim(WorkListEntry* pWork) {
     ofs = ((BattleSpriteState*)pSpriteData)->position.zWhole;
     vec.vz = ofs;
     g_GfxCurWorkBuffer = pBuf + 0x10;
-    if (pSpriteData->field_0x3C_2 & 1) {
+    if (pSpriteData->ignoresBaseMatrix) {
         SetRotMatrix(&g_BattleSpriteOwnMatrix);
         SetTransMatrix(&g_BattleSpriteOwnMatrix);
     } else {
@@ -1274,8 +1274,7 @@ void BattleDrawActorLinePrim(WorkListEntry* pWork) {
     if ((u8*)(pTpage + 1) >= g_GfxCurWorkBufferEnd) {
         return;
     }
-    // Bits 5-7 of the 0x3C word sit inside the header's 20-bit field_0x3C_0; a
-    // bitfield view for them reads the byte into one register and comes out at
+    // Reading SpriteData.blendMode here reads the byte into one register and comes out at
     // 99.91%, so the raw byte stays.
     abr = *(u8*)((u8*)pSpriteData + 0x3C) >> 5;
     if (abr == 0) {

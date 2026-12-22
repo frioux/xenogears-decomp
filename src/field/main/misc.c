@@ -280,8 +280,7 @@ void FieldScriptCopyCharacter(void) {
     int destIndex = FieldScriptVMGetArgument(3);
 
     g_pGameState->characters[destIndex] = g_pGameState->characters[sourceIndex];
-    *(GameSkillRow*)&g_pGameState->skillRows[destIndex].commandMask =
-        *(GameSkillRow*)&g_pGameState->skillRows[sourceIndex].commandMask;
+    g_pGameState->skillRows[destIndex] = g_pGameState->skillRows[sourceIndex];
     pGameState = g_pGameState; // reused for the first flag write only; the second reloads it
     if (destIndex == 9) {
         pGameState->progressFlags |= 0x2000;
@@ -570,10 +569,10 @@ void FieldScriptWritePartySpriteAnimSignal(void) {
     if (actorIndex != ACTOR_ID_INVALID) {
         pSpriteData = g_FieldActors[actorIndex].pSpriteData;
         address = FieldScriptVMGetInstructionArgument(1);
-        FieldScriptMemoryWriteU16(address & 0xFFFF, *(u_short*)&((SpriteDataI3*)pSpriteData->pAnimState)->signal);
+        FieldScriptMemoryWriteU16(address & 0xFFFF, *(u_short*)&pSpriteData->pAnimState->signal);
         FieldScriptMemoryWriteU16(FieldScriptVMGetInstructionArgument(3) & 0xFFFF, actorIndex);
-        if (*(u_short*)&((SpriteDataI3*)pSpriteData->pAnimState)->signal != 1) {
-            ((SpriteDataI3*)pSpriteData->pAnimState)->signal = 0;
+        if (*(u_short*)&pSpriteData->pAnimState->signal != 1) {
+            pSpriteData->pAnimState->signal = 0;
         }
     } else {
         FieldScriptMemoryWriteU16(FieldScriptVMGetInstructionArgument(1) & 0xFFFF, 0);
@@ -656,17 +655,17 @@ void FieldScriptInitializeParticleSystemByActorIndex(void) {
 typedef struct {
     u8 unk0[0x12C];
     u32 unk12C_0 : 16;
-    u32 clutRectCount : 2;
-    u32 clutRow0 : 10;
+    u32 altTexCount : 2;
+    u32 altTexX0 : 10;
     u32 unk12C_28 : 4;
-    u32 clutSource0 : 9;
-    u32 clutRow1 : 10;
-    u32 clutSource1 : 9;
+    u32 altTexY0 : 9;
+    u32 altTexX1 : 10;
+    u32 altTexY1 : 9;
     u32 modelKind : 2;
     u32 pad130_30 : 2;
-} ActorClutBitsView;
+} ActorAltTexView;
 
-void FieldScriptSetActorClut(void) {
+void FieldScriptSetActorTexPosition(void) {
     SpriteData* pSpriteData;
     ActorData* pCurActor;
     u16 type;
@@ -675,17 +674,17 @@ void FieldScriptSetActorClut(void) {
     pSpriteData = g_FieldActors[g_FieldCurActorIndex].pSpriteData;
     type = FieldScriptVMGetArgument(1) & 0xF;
     value = ((FieldScriptVMGetArgument(1) >> 4) << 8) + FieldScriptVMGetArgument(3);
-    SpriteAllocClutRect(pSpriteData, 2, 0);
-    ((u_short*)((SpriteDataI3*)pSpriteData->pAnimState)->field_0x18)[2] = type << 6;
+    SpriteAllocTexPositions(pSpriteData, 2, 0);
+    pSpriteData->pAnimState->pTexPositions[1].x = type << 6;
     pCurActor = g_FieldScriptVMCurActor;
-    ((ActorClutBitsView*)pCurActor)->clutRow0 = type << 6;
-    ((u_short*)((SpriteDataI3*)pSpriteData->pAnimState)->field_0x18)[3] = value;
-    ((ActorClutBitsView*)pCurActor)->clutSource0 = value;
-    ((ActorClutBitsView*)pCurActor)->clutRectCount = 1;
+    ((ActorAltTexView*)pCurActor)->altTexX0 = type << 6;
+    pSpriteData->pAnimState->pTexPositions[1].y = value;
+    ((ActorAltTexView*)pCurActor)->altTexY0 = value;
+    ((ActorAltTexView*)pCurActor)->altTexCount = 1;
     pCurActor->scriptInstructionPointer += 5;
 }
 
-void FieldScriptSetActorClutPair(void) {
+void FieldScriptSetActorTexPositionPair(void) {
     SpriteData* pSpriteData;
     u16 type;
     int value;
@@ -698,18 +697,18 @@ void FieldScriptSetActorClutPair(void) {
     value = ((FieldScriptVMGetArgument(1) >> 4) << 8) + FieldScriptVMGetArgument(3);
     type2 = FieldScriptVMGetArgument(5) & 0xF;
     value2 = ((FieldScriptVMGetArgument(5) >> 4) << 8) + FieldScriptVMGetArgument(7);
-    SpriteAllocClutRect(pSpriteData, 3, 0);
-    ((u_short*)((SpriteDataI3*)pSpriteData->pAnimState)->field_0x18)[2] = type << 6;
+    SpriteAllocTexPositions(pSpriteData, 3, 0);
+    pSpriteData->pAnimState->pTexPositions[1].x = type << 6;
     pCurActor = g_FieldScriptVMCurActor;
-    ((ActorClutBitsView*)pCurActor)->clutRow0 = type << 6;
-    ((u_short*)((SpriteDataI3*)pSpriteData->pAnimState)->field_0x18)[3] = value;
-    ((ActorClutBitsView*)pCurActor)->clutSource0 = value;
-    ((u_short*)((SpriteDataI3*)pSpriteData->pAnimState)->field_0x18)[4] = type2 << 6;
-    ((ActorClutBitsView*)pCurActor)->clutRow1 = type2 << 6;
-    ((u_short*)((SpriteDataI3*)pSpriteData->pAnimState)->field_0x18)[5] = value2;
-    ((ActorClutBitsView*)pCurActor)->clutSource1 = value2;
+    ((ActorAltTexView*)pCurActor)->altTexX0 = type << 6;
+    pSpriteData->pAnimState->pTexPositions[1].y = value;
+    ((ActorAltTexView*)pCurActor)->altTexY0 = value;
+    pSpriteData->pAnimState->pTexPositions[2].x = type2 << 6;
+    ((ActorAltTexView*)pCurActor)->altTexX1 = type2 << 6;
+    pSpriteData->pAnimState->pTexPositions[2].y = value2;
+    ((ActorAltTexView*)pCurActor)->altTexY1 = value2;
     pCurActor->scriptInstructionPointer += 9;
-    ((ActorClutBitsView*)pCurActor)->clutRectCount = 2;
+    ((ActorAltTexView*)pCurActor)->altTexCount = 2;
 }
 
 // Start of particle handlers
@@ -1391,7 +1390,7 @@ void FieldScriptSetCameraRotation(void) {
 
 void FieldScriptScrollModelTextureUVs(void) {
     FieldActorModelData* pModel;
-    FieldActorModelBounds* pBounds;
+    ModelPart* pModelPart;
     u32* pData;
     u8* pCur;
     u8* pPrev;
@@ -1409,14 +1408,14 @@ void FieldScriptScrollModelTextureUVs(void) {
     u32 w;
 
     pModel = g_FieldActors[g_FieldCurActorIndex].pModelData;
-    pBounds = pModel->pBounds;
+    pModelPart = pModel->pModelPart;
     ctx = g_FieldCurRenderContextIndex;
     pCur = pModel->pPrimitiveBuffers[ctx];
     pPrev = pModel->pPrimitiveBuffers[(ctx + 1) & 1];
-    pData = pBounds->pCommands;
+    pData = (u32*)pModelPart->pNodes;
         du = FieldScriptVMGetInstructionArgumentS16(1);
         dv = FieldScriptVMGetInstructionArgumentS16(3);
-    for (i = pBounds->numCommands; i > 0; i--) {
+    for (i = pModelPart->nodeCount; i > 0; i--) {
         w = *pData;
         code = w & 0xFF;
         n = w >> 16;
@@ -2771,10 +2770,10 @@ void FieldScriptSetCurrentActorColors(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 8;
 }
 
-extern void SpriteSetDirectionAndRefreshFrames(void*, int);
+extern void SpriteSetBlendMode(void*, int);
 
-void FieldScriptSetSpriteDirection(void) {
-    SpriteSetDirectionAndRefreshFrames(g_FieldActors[g_FieldCurActorIndex].pSpriteData, FieldScriptVMGetArgument(1));
+void FieldScriptSetSpriteBlendMode(void) {
+    SpriteSetBlendMode(g_FieldActors[g_FieldCurActorIndex].pSpriteData, FieldScriptVMGetArgument(1));
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 

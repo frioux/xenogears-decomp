@@ -32,7 +32,6 @@ extern CdlCB g_MenuSavedCdSyncCallback;
 extern CdlCB g_MenuSavedCdReadyCallback;
 extern CdlCB g_MenuSavedCdReadCallback;
 extern u8 g_MenuSoundModeStringIds[];
-extern s32 g_MenuNameTextureX[];
 extern u8 g_MenuSubMenuRowXOffsets[];
 extern s32 g_MenuShoulderButtonIconTexIds[]; // String IDs of the menu scroll bar textures
 extern s32 g_MenuStatRowLabelOffsetX[]; // X offset of each stat row of the stat table
@@ -479,8 +478,8 @@ void MenuBuildEquipmentRows(u_char partySlot, u_char layout, u_char fromPanel, u
             ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].polys[g_Menu->renderContext].clut =
                 ((g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId + 0xB) & 1) ? g_SystemPalette2 : g_SystemPalette1;
             setUV4(&((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].polys[g_Menu->renderContext],
-                   g_MenuGearNameTextureX[partySlot] * 4, g_MenuGearNameTextureY[partySlot * 4], g_MenuGearNameTextureX[partySlot] * 4 + 0x60, g_MenuGearNameTextureY[partySlot * 4],
-                   g_MenuGearNameTextureX[partySlot] * 4, g_MenuGearNameTextureY[partySlot * 4] + FONT_LETTER_HEIGHT, g_MenuGearNameTextureX[partySlot] * 4 + 0x60, g_MenuGearNameTextureY[partySlot * 4] + FONT_LETTER_HEIGHT);
+                   g_MenuGearNameTextureX[partySlot] * 4, g_MenuGearNameTextureY[partySlot], g_MenuGearNameTextureX[partySlot] * 4 + 0x60, g_MenuGearNameTextureY[partySlot],
+                   g_MenuGearNameTextureX[partySlot] * 4, g_MenuGearNameTextureY[partySlot] + FONT_LETTER_HEIGHT, g_MenuGearNameTextureX[partySlot] * 4 + 0x60, g_MenuGearNameTextureY[partySlot] + FONT_LETTER_HEIGHT);
             ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].width = 0x60;
         }
         MenuSetQuadVertices(((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].vertices, rowX,

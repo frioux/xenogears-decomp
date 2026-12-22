@@ -498,12 +498,11 @@ void FieldLoadActorAnimationFiles(void) {
 extern void FieldRestoreStateFromSaveBlock(void);
 extern void FieldCreateActorSprite(int actorIndex, int spriteId, void* pAnimFile, int modelKind, int clutIndex, int spriteVariant,
                           int skipAnimTick);
-extern void SpriteAllocClutRect(SpriteData* pSpriteData, s32 count, u_int allocFlags);
+extern void SpriteAllocTexPositions(SpriteData* pSpriteData, s32 count, u_int allocFlags);
 extern void* g_PartyDataBuffers[];
 extern s32 g_FieldPartyGearActorIndices[MAX_PARTY_MEMBERS];
 
-#define SPRITE_CLUT(i) \
-    ((u_short*)((SpriteDataI3*)((SpriteData*)g_FieldActors[i].pSpriteData)->pAnimState)->field_0x18)
+#define SPRITE_TEX_POSITIONS(i) (((SpriteData*)g_FieldActors[i].pSpriteData)->pAnimState->pTexPositions)
 
 // Builds every actor's sprite from the source its script data selected, swaps the party's
 // riders onto their gear's sprites, then (on a fresh entry) runs each actor's script VM.
@@ -532,18 +531,18 @@ void FieldCreateActorSprites(void) {
                               g_FieldActors[i].pActorData->spriteSource,
                               ACTOR_BITS(g_FieldActors[i].pActorData)->skipAnimTick);
 
-            switch (g_FieldActors[i].pActorData->clutRectCount) {
+            switch (g_FieldActors[i].pActorData->altTexCount) {
             case 1:
-                SpriteAllocClutRect(g_FieldActors[i].pSpriteData, 2, 0);
-                SPRITE_CLUT(i)[2] = g_FieldActors[i].pActorData->clutRow0;
-                SPRITE_CLUT(i)[3] = ACTOR_BITS(g_FieldActors[i].pActorData)->clutSource0;
+                SpriteAllocTexPositions(g_FieldActors[i].pSpriteData, 2, 0);
+                SPRITE_TEX_POSITIONS(i)[1].x = g_FieldActors[i].pActorData->altTexX0;
+                SPRITE_TEX_POSITIONS(i)[1].y = ACTOR_BITS(g_FieldActors[i].pActorData)->altTexY0;
                 break;
             case 2:
-                SpriteAllocClutRect(g_FieldActors[i].pSpriteData, 3, 0);
-                SPRITE_CLUT(i)[2] = g_FieldActors[i].pActorData->clutRow0;
-                SPRITE_CLUT(i)[3] = ACTOR_BITS(g_FieldActors[i].pActorData)->clutSource0;
-                SPRITE_CLUT(i)[4] = ACTOR_BITS(g_FieldActors[i].pActorData)->clutRow1;
-                SPRITE_CLUT(i)[5] = ACTOR_BITS(g_FieldActors[i].pActorData)->clutSource1;
+                SpriteAllocTexPositions(g_FieldActors[i].pSpriteData, 3, 0);
+                SPRITE_TEX_POSITIONS(i)[1].x = g_FieldActors[i].pActorData->altTexX0;
+                SPRITE_TEX_POSITIONS(i)[1].y = ACTOR_BITS(g_FieldActors[i].pActorData)->altTexY0;
+                SPRITE_TEX_POSITIONS(i)[2].x = ACTOR_BITS(g_FieldActors[i].pActorData)->altTexX1;
+                SPRITE_TEX_POSITIONS(i)[2].y = ACTOR_BITS(g_FieldActors[i].pActorData)->altTexY1;
                 break;
             }
             }

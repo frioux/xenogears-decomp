@@ -2,6 +2,7 @@
 
 #include "psyq/libgpu.h"
 #include "psyq/libgte.h"
+#include "system/string.h"
 #include "world_map/world_map.h"
 
 // Same sentinel as include/main/game.h's WORLD_MAP_AREA_NONE (this unit does not include
@@ -126,16 +127,15 @@ typedef struct {
     /* 0xC */ u8 padC[4];
 } WorldMapTileShapeAxis; // Size: 0x10
 
-extern void SystemStringFree(void* pString);
 extern s32 WorldMapGetTileValue(WorldMapPos* p);
 extern long SquareRoot0(long a);
 extern long ratan2(long y, long x);
 extern int rcos(int a);
 extern int rsin(int a);
+extern void SystemStringInit(SystemString* pString, s16 vramX, s16 vramY, s16 x, s16 y, s16 maxWidth, s16 maxRows);
 
-
-extern u8 g_WorldMapAreaNameString[];
-extern u8 g_WorldMapMode4AreaNameString[];
+extern SystemString g_WorldMapAreaNameString;
+extern SystemString g_WorldMapMode4AreaNameString;
 extern WorldMapTileKindRow g_WorldMapTileKindTable[];
 extern WorldMapTileShapeAxis g_WorldMapTileShapeAxis[];
 extern WorldMapTileShapeAxis g_WorldMapTileDiagonalAxes[2];
@@ -144,12 +144,8 @@ extern s32 g_WorldMapTileShapeHalfAxis[];
 extern s32 g_WorldMapTileShapeHalfAxisZ[];
 extern s32 g_WorldMapTileShapeHalfOrigin[];
 extern s32 g_WorldMapTileShapeHalfOriginZ[];
-extern s32 SystemStringInit(void* pString, s16 a, s16 b, s16 c, s16 d, s16 e, s16 f);
 extern void WorldMapBuildTilePlaneNormal(WorldMapPos* p, s32 x, s32 z);
 extern s32 WorldMapInterpolatePlaneHeight(WorldMapPos* p0, WorldMapPos* p1, WorldMapPos* p2);
-extern void SystemStringResetIfIdle(void* pString);
-extern void SystemStringPushBuffer(void* pString, void* pData);
-extern void SystemStringUpdateAndDraw(void* pString, u32 unk, u32 arg);
 extern u8* GetStringEntry(u8* pData, s32 index);
 extern u8* g_WorldMapSlots;
 extern u8* g_WorldMapStringTable;
@@ -160,14 +156,14 @@ extern void SetSemiTrans(void* p, int abe);
 
 
 s32 WorldMapInitAreaNameString(void) {
-    u8* pBuffer;
+    SystemString* pString;
 
-    pBuffer = g_WorldMapAreaNameString;
+    pString = &g_WorldMapAreaNameString;
     g_WorldMapAreaId = WORLD_MAP_AREA_NONE;
-    SystemStringInit(pBuffer, 0x3C0, 0x180, 0xA0, 0x78, 0x20, 1);
-    g_WorldMapAreaNameString[0x68] = 8;
-    *(u16*)&g_WorldMapAreaNameString[0x10] |= 2;
-    SystemStringResetIfIdle(pBuffer);
+    SystemStringInit(pString, 0x3C0, 0x180, 0xA0, 0x78, 0x20, 1);
+    g_WorldMapAreaNameString.glyphsPerStep = 8;
+    g_WorldMapAreaNameString.flags |= SYSTEM_STRING_FLAG_NO_BACKDROP;
+    SystemStringResetIfIdle(pString);
     return 1;
 }
 
@@ -178,37 +174,37 @@ s32 WorldMapUpdateAreaNameString(s32 index) {
     switch (pSlot->state) {
     case WORLD_MAP_SLOT_STATE_EMPTY:
         if (g_WorldMapAreaId != WORLD_MAP_AREA_NONE) {
-            SystemStringResetIfIdle(g_WorldMapAreaNameString);
-            SystemStringPushBuffer(g_WorldMapAreaNameString, GetStringEntry(g_WorldMapStringTable, g_WorldMapAreaId));
+            SystemStringResetIfIdle(&g_WorldMapAreaNameString);
+            SystemStringPushBuffer(&g_WorldMapAreaNameString, GetStringEntry(g_WorldMapStringTable, g_WorldMapAreaId));
             pSlot->state = WORLD_MAP_SLOT_STATE_NAMED;
             pSlot->areaId = g_WorldMapAreaId;
         }
         break;
     case WORLD_MAP_SLOT_STATE_NAMED:
         if (g_WorldMapAreaId == WORLD_MAP_AREA_NONE) {
-            SystemStringResetIfIdle(g_WorldMapAreaNameString);
+            SystemStringResetIfIdle(&g_WorldMapAreaNameString);
             pSlot->state = WORLD_MAP_SLOT_STATE_EMPTY;
         } else if (g_WorldMapAreaId != pSlot->areaId) {
-            SystemStringResetIfIdle(g_WorldMapAreaNameString);
-            SystemStringPushBuffer(g_WorldMapAreaNameString, GetStringEntry(g_WorldMapStringTable, g_WorldMapAreaId));
+            SystemStringResetIfIdle(&g_WorldMapAreaNameString);
+            SystemStringPushBuffer(&g_WorldMapAreaNameString, GetStringEntry(g_WorldMapStringTable, g_WorldMapAreaId));
             pSlot->areaId = g_WorldMapAreaId;
         }
         break;
     }
-    SystemStringUpdateAndDraw(g_WorldMapAreaNameString, (u32)g_WorldMapRenderContext->pOt, (u32)g_WorldMapPrimPacketIndex);
+    SystemStringUpdateAndDraw(&g_WorldMapAreaNameString, g_WorldMapRenderContext->pOt, g_WorldMapPrimPacketIndex);
     return 1;
 }
 
 void WorldMapFreeAreaNameString(void) {
-    SystemStringFree(g_WorldMapAreaNameString);
+    SystemStringFree(&g_WorldMapAreaNameString);
 }
 
 s32 WorldMapInitMode4AreaNameString(void) {
         g_WorldMapMode4AreaId = WORLD_MAP_AREA_NONE;
-    SystemStringInit(g_WorldMapMode4AreaNameString, 0x3C0, 0x18D, 0xA0, 0x78, 0x20, 4);
-    g_WorldMapMode4AreaNameString[0x68] = 8;
-    *(u16*)&g_WorldMapAreaNameString[0x10] |= 2;
-    SystemStringResetIfIdle(g_WorldMapMode4AreaNameString);
+    SystemStringInit(&g_WorldMapMode4AreaNameString, 0x3C0, 0x18D, 0xA0, 0x78, 0x20, 4);
+    g_WorldMapMode4AreaNameString.glyphsPerStep = 8;
+    g_WorldMapAreaNameString.flags |= SYSTEM_STRING_FLAG_NO_BACKDROP;
+    SystemStringResetIfIdle(&g_WorldMapMode4AreaNameString);
 setPolyFT4(g_WorldMapAreaNamePanelPrim);
 setXYWH(g_WorldMapAreaNamePanelPrim, 0x98, 0x70, 0x90, 0x44);
 setUVWH(g_WorldMapAreaNamePanelPrim, 0x80, 0, 0x7F, 0x3F);
@@ -229,24 +225,24 @@ s32 WorldMapUpdateMode4AreaNameString(s32 index) {
     switch (pSlot->state) {
     case WORLD_MAP_SLOT_STATE_EMPTY:
         if (g_WorldMapMode4AreaId != WORLD_MAP_AREA_NONE) {
-            SystemStringResetIfIdle(g_WorldMapMode4AreaNameString);
-            SystemStringPushBuffer(g_WorldMapMode4AreaNameString, GetStringEntry(g_WorldMapStringTable, g_WorldMapMode4AreaId));
+            SystemStringResetIfIdle(&g_WorldMapMode4AreaNameString);
+            SystemStringPushBuffer(&g_WorldMapMode4AreaNameString, GetStringEntry(g_WorldMapStringTable, g_WorldMapMode4AreaId));
             pSlot->state = WORLD_MAP_SLOT_STATE_NAMED;
             pSlot->areaId = g_WorldMapMode4AreaId;
         }
         break;
     case WORLD_MAP_SLOT_STATE_NAMED:
         if (g_WorldMapMode4AreaId == WORLD_MAP_AREA_NONE) {
-            SystemStringResetIfIdle(g_WorldMapMode4AreaNameString);
+            SystemStringResetIfIdle(&g_WorldMapMode4AreaNameString);
             pSlot->state = WORLD_MAP_SLOT_STATE_EMPTY;
         } else if (g_WorldMapMode4AreaId != pSlot->areaId) {
-            SystemStringResetIfIdle(g_WorldMapMode4AreaNameString);
-            SystemStringPushBuffer(g_WorldMapMode4AreaNameString, GetStringEntry(g_WorldMapStringTable, g_WorldMapMode4AreaId));
+            SystemStringResetIfIdle(&g_WorldMapMode4AreaNameString);
+            SystemStringPushBuffer(&g_WorldMapMode4AreaNameString, GetStringEntry(g_WorldMapStringTable, g_WorldMapMode4AreaId));
             pSlot->areaId = g_WorldMapMode4AreaId;
         }
         break;
     }
-    SystemStringUpdateAndDraw(g_WorldMapMode4AreaNameString, (u32)g_WorldMapRenderContext->pOt, (u32)g_WorldMapPrimPacketIndex);
+    SystemStringUpdateAndDraw(&g_WorldMapMode4AreaNameString, g_WorldMapRenderContext->pOt, g_WorldMapPrimPacketIndex);
     if (pSlot->state == WORLD_MAP_SLOT_STATE_NAMED) {
         addPrim(g_WorldMapRenderContext->pOt, &g_WorldMapAreaNamePanelPrim[g_WorldMapPrimPacketIndex]);
     }
@@ -254,7 +250,7 @@ s32 WorldMapUpdateMode4AreaNameString(s32 index) {
 }
 
 void WorldMapFreeMode4AreaNameString(void) {
-    SystemStringFree(g_WorldMapMode4AreaNameString);
+    SystemStringFree(&g_WorldMapMode4AreaNameString);
 }
 
 

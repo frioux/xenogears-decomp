@@ -23,7 +23,7 @@ extern SoundWDSEntry *SoundLoadWdsFile(SoundWDSEntry *pWdsFile, s32 pUnk);
 extern void SoundAddSedsEntry(SoundFile *pSoundFile);
 extern s16 SoundGetPendingSpuCommandType(s32 flags);
 extern void SpriteSetupAnimPackage(SpriteAnimPackage *pAnimPackage, SpriteAnimPackageFileHeader *pAnimPackageFile,
-                                   SVEC2 tex, SVEC2 clut, u32 field_0x3C_1);
+                                   SVEC2 tex, SVEC2 clut, u32 paletteIndex);
 extern SpriteAnimPackage g_SpriteAnimPackageDirs6;
 // Prototyped on purpose: an implicit memcpy declaration makes cdk cc1 emit the
 // memcpy-to-bcopy builtin (swapped arguments, `jal bcopy`), and retail calls memcpy.
@@ -396,7 +396,7 @@ dispatch:
                 SpriteAnimFrameListSetFrame(pSpriteData, (u16)pSpriteData->curSpriteFrame + 1);
                 frames = (code & 0xF) + 1;
             } else if (code < 0x20) {
-                SPRITE_BITS(pSpriteData)->unkA8_11++;
+                SPRITE_BITS(pSpriteData)->frameListIndex++;
                 SpriteSetFrameFromAnimIndex(pSpriteData);
                 frames = (code & 0xF) + 1;
             } else if (code < 0x30) {
@@ -411,8 +411,8 @@ dispatch:
                 frames = 1;
             }
             pSpriteData->animScriptWaitTimer += frames;
-            if (++SPRITE_BITS(pSpriteData)->unkA8_22 == 0) {
-                SPRITE_BITS(pSpriteData)->unkA8_22--;
+            if (++SPRITE_BITS(pSpriteData)->scriptIndex == 0) {
+                SPRITE_BITS(pSpriteData)->scriptIndex--;
             }
             return;
         }
@@ -456,7 +456,7 @@ dispatch:
             BattleRunSpriteScriptOp(pSpriteData, pArgs[0], pArgs + 1);
             break;
         case 0x9D:
-            if (SPRITE_BITS(pSpriteData)->animType == BATTLE_ANIM_GROUP_A) {
+            if (pSpriteData->animType == BATTLE_ANIM_GROUP_A) {
                 g_BattleCameraEye.vx = pSpriteData->position.x >> 16;
                 g_BattleCameraEye.vy = pSpriteData->position.y >> 16;
                 g_BattleCameraEye.vz = pSpriteData->position.z >> 16;
@@ -480,12 +480,12 @@ dispatch:
             vec.vz = 0;
             RotMatrix((SVECTOR *)&pBase->rotation, &mtx);
             ApplyMatrix(&mtx, &vec, &out);
-            if (SPRITE_BITS(pSpriteData)->animType == BATTLE_ANIM_GROUP_A) {
+            if (pSpriteData->animType == BATTLE_ANIM_GROUP_A) {
                 pSpriteData->position.x = g_BattleCameraScriptLookAt.x - (out.vx << 16);
                 pSpriteData->position.y = g_BattleCameraScriptLookAt.y - (out.vy << 16);
                 pSpriteData->position.z = g_BattleCameraScriptLookAt.z - (out.vz << 16);
             }
-            if (SPRITE_BITS(pSpriteData)->animType == BATTLE_ANIM_GROUP_B) {
+            if (pSpriteData->animType == BATTLE_ANIM_GROUP_B) {
                 pSpriteData->position.x = g_BattleCameraScriptEye.x + (out.vx << 16);
                 pSpriteData->position.y = g_BattleCameraScriptEye.y + (out.vy << 16);
                 pSpriteData->position.z = g_BattleCameraScriptEye.z + (out.vz << 16);
@@ -501,12 +501,12 @@ dispatch:
             vec.vz = 0;
             RotMatrix((SVECTOR *)&g_BattleCameraRotation, &mtx);
             ApplyMatrix(&mtx, &vec, &out);
-            if (SPRITE_BITS(pSpriteData)->animType == BATTLE_ANIM_GROUP_A) {
+            if (pSpriteData->animType == BATTLE_ANIM_GROUP_A) {
                 pSpriteData->position.x = g_BattleCameraScriptLookAt.x - (out.vx << 16);
                 pSpriteData->position.y = g_BattleCameraScriptLookAt.y - (out.vy << 16);
                 pSpriteData->position.z = g_BattleCameraScriptLookAt.z - (out.vz << 16);
             }
-            if (SPRITE_BITS(pSpriteData)->animType == BATTLE_ANIM_GROUP_B) {
+            if (pSpriteData->animType == BATTLE_ANIM_GROUP_B) {
                 pSpriteData->position.x = g_BattleCameraScriptEye.x + (out.vx << 16);
                 pSpriteData->position.y = g_BattleCameraScriptEye.y + (out.vy << 16);
                 pSpriteData->position.z = g_BattleCameraScriptEye.z + (out.vz << 16);
@@ -667,11 +667,11 @@ dispatch:
                 pFrames = (u8 *)(offset + (s32)pArgs);
                 size = BattleGetPrimitiveBufferSize(BattleGetFrame(pFrames, 0));
                 pBuffer = HeapAlloc(size * 2, 0);
-                if (pSpriteData->field_0x3A != 0) {
+                if (pSpriteData->extraScale != 0) {
                     BattleModelScaleVertices(BattleGetFrame(pFrames, 0), 3);
                 }
                 BattleExpandModelPrims(BattleGetFrame(pFrames, 0), pBuffer,
-                                       SPRITE_BITS(pSpriteData)->unk3C_5, pSpriteData->prim & 1);
+                                       pSpriteData->blendMode, pSpriteData->prim & 1);
                 memcpy(pBuffer + size, pBuffer, size);
                 pSpriteData->pBase->pFramesData = pBuffer;
                 pSpriteData->pBase->pCurRenderFramesData = pBuffer + size;
@@ -697,7 +697,7 @@ dispatch:
             if (waitFrames == 0) {
                 waitFrames = 1;
             }
-            if (SPRITE_BITS(pSpriteData)->type != 1) {
+            if (pSpriteData->type != 1) {
                 pSpriteData->curSpriteFrame = frame;
                 pSpriteData->animScriptWaitTimer += waitFrames;
                 pSpriteData->pSpriteBytecode = (u8 *)pSpriteData->pSpriteBytecode + 3;
@@ -705,15 +705,15 @@ dispatch:
             }
             if (value < 0) {
                 if (frame != 0) {
-                    frame = *(u8 *)(frame + pSpriteData->field_0x60 - 1);
+                    frame = *(u8 *)(frame + (u32)pSpriteData->pFrameRemap - 1);
                 }
             }
             SCRIPT_BITS(pSpriteData)->frameFlipped = value >> 9;
-            SPRITE_BITS(pSpriteData)->flipX = SCRIPT_BITS(pSpriteData)->frameFlipped ^ SCRIPT_BITS(pSpriteData)->mirrored;
+            pSpriteData->flipX = SCRIPT_BITS(pSpriteData)->frameFlipped ^ SCRIPT_BITS(pSpriteData)->mirrored;
             if ((value >> 10) & 1) {
-                SPRITE_BITS(pSpriteData)->flipY = 1;
+                pSpriteData->flipY = 1;
             } else {
-                SPRITE_BITS(pSpriteData)->flipY = 0;
+                pSpriteData->flipY = 0;
             }
             SpriteAnimFrameListSetFrame(pSpriteData, frame);
             pSpriteData->animScriptWaitTimer += waitFrames;

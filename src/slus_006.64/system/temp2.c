@@ -6,27 +6,6 @@
 
 typedef void (*SpriteScriptCallback)(SpriteData* pSpriteData);
 
-// SpriteData's 0x3C flag word: the shared header only splits bits 20-31 into
-// fields, so the two-bit mode and the flip bit this interpreter maintains sit
-// inside its 20-bit field_0x3C_0 (the same view system/temp1.c declares).
-typedef union {
-    /* 0x0 */ u32 flags;
-    struct {
-        /* 0x0 */ u32 mode: 2;
-        /* 0x2 */ u32 unk2: 1;
-        /* 0x3 */ u32 flipX: 1;
-        /* 0x4 */ u32 flipY: 1;
-        /* 0x5 */ u32 unk5: 27;
-    } fields;
-} SpriteStateFlags;
-
-typedef struct {
-    /* 0x00 */ u8 unk0[0x3C];
-    /* 0x3C */ SpriteStateFlags flags_0x3C;
-} SpriteStateFlagsView;
-
-#define g_SpriteStateFlags(pSpriteData) (((SpriteStateFlagsView*)(pSpriteData))->flags_0x3C)
-
 // flags_0xA8 packs the frame counter (bits 11..16) and the script index (bits
 // 22..27); both are read and written whole, so they live in masks.
 #define ANIM_SCRIPT_FRAME_COUNTER_MASK 0xFFFE07FF
@@ -35,7 +14,7 @@ typedef struct {
 #define ANIM_SCRIPT_SCRIPT_INDEX_SHIFT 22
 #define ANIM_SCRIPT_COUNTER_MASK 0x3F
 #define ANIM_SCRIPT_COUNTER(word, shift) (((u32)(word) >> (shift)) & ANIM_SCRIPT_COUNTER_MASK)
-// Bits 28-29 of flags_0xA8 are the slot mode; 0x10000000 arms it.
+// Bits 28-29 of flags_0xA8 are SpriteBitsView.animScriptState; 0x10000000 sets it to 1.
 #define ANIM_SCRIPT_MODE_MASK 0xCFFFFFFF
 #define ANIM_SCRIPT_MODE_SET 0x10000000
 // The 12-bit speed field of flags_0xAC, the 8-bit divisor a frame count is
@@ -159,7 +138,7 @@ dispatch:
             if (beFrames == 0) {
                 beFrames = 1;
             }
-            if (g_SpriteStateFlags(pSpriteData).fields.mode != 1) {
+            if (pSpriteData->type != 1) {
                 pSpriteData->curSpriteFrame = beOffset;
                 pSpriteData->animScriptWaitTimer += beFrames;
                 pSpriteData->pSpriteBytecode = (u8*)pSpriteData->pSpriteBytecode + 3;
@@ -167,18 +146,18 @@ dispatch:
             } else {
                 if (count < 0) {
                     if (beOffset != 0) {
-                        beOffset = *(u8*)(beOffset + pSpriteData->field_0x60 - 1);
+                        beOffset = pSpriteData->pFrameRemap[beOffset - 1];
                     }
                 }
                 flags = pSpriteData->flags_0xAC.flags;
                 flags &= ~ANIM_SCRIPT_FLIP_BIT;
                 flags |= (count >> ANIM_SCRIPT_FRAME_FLIP_SHIFT) & ANIM_SCRIPT_FLIP_BIT;
                 pSpriteData->flags_0xAC.flags = flags;
-                g_SpriteStateFlags(pSpriteData).fields.flipX = ((flags >> 3) & 1) ^ ((flags >> 2) & 1);
+                pSpriteData->flipX = ((flags >> 3) & 1) ^ ((flags >> 2) & 1);
                 if ((count >> ANIM_SCRIPT_FRAME_SET_FLIP_SHIFT) & 1) {
-                    g_SpriteStateFlags(pSpriteData).fields.flipY = 1;
+                    pSpriteData->flipY = 1;
                 } else {
-                    g_SpriteStateFlags(pSpriteData).fields.flipY = 0;
+                    pSpriteData->flipY = 0;
                 }
                 SpriteAnimFrameListSetFrame(pSpriteData, beOffset);
             }
@@ -506,25 +485,20 @@ extern void SpriteDrawFrame(SpriteData* pSpriteData, void* pArg);
 // SpriteData as this unit reads it: the per-context frames-data pair at 0x2C
 // (two scalars in the shared header, because other units assign them singly),
 // curSpriteFrame as an unsigned halfword, the colour word at 0x28 (copied
-// whole into a primitive), the 0x3C flag word (bits 25-27 are read as a whole
-// word here, where the header's bitfields over them narrow to lbu 0x3F) and the
-// upper halfword of field_0x40, which is read with lhu.
+// whole into a primitive) and the upper halfword of the 0x40 word, which is
+// read with lhu.
 typedef struct {
     /* 0x00 */ u8 unk0[0x28];
     /* 0x28 */ u32 color; // red, green, blue and the primitive code as one word
     /* 0x2C */ void* pFramesData[NUM_RENDER_CONTEXTS];
     /* 0x34 */ u16 curSpriteFrame; // unsigned here: -1 is a valid frame
     /* 0x36 */ u16 xOffset; // horizontal offset added to the projected x
-    /* 0x38 */ u8 unk38[0x4];
-    /* 0x3C */ SpriteFlagWord flags_0x3C;
-    /* 0x40 */ u16 flags0x40Low;
+    /* 0x38 */ u8 unk38[0xA];
     /* 0x42 */ u16 flags0x40High;
 } SpriteDataView;
 
 #define g_SpriteFramesData(pSpriteData) \
     (((SpriteDataView*)(pSpriteData))->pFramesData)
-#define g_SpriteFlags0x3C(pSpriteData) \
-    (((SpriteDataView*)(pSpriteData))->flags_0x3C)
 #define g_SpriteFlags0x40High(pSpriteData) \
     (((SpriteDataView*)(pSpriteData))->flags0x40High)
 
@@ -557,7 +531,7 @@ void SpriteDrawProjected(WorkListEntry* pTask) {
     }
     pSpriteData->otDepth = nOTOffset;
 
-    if (pSpriteData->field_0x3C_2 & 1) {
+    if (pSpriteData->ignoresBaseMatrix) {
         SpriteUpdateTransformMatrix(pSpriteData);
         vecTrans[0] = pSpriteData->position.x >> 16;
         vecTrans[1] = pSpriteData->position.y >> 16;
@@ -567,7 +541,7 @@ void SpriteDrawProjected(WorkListEntry* pTask) {
         SetTransMatrix(&pSpriteData->pBase->transformMatrix);
         // Re-read rather than keep a copy: the GTE calls above clobber the
         // register the word was in.
-        if (((u32)g_SpriteFlags0x3C(pSpriteData).flags >> 25) & 1) {
+        if (pSpriteData->drawnAtBack) {
             nOTOffset = 0xFFF;
         } else {
             nOTOffset = pSpriteData->otDepthOffset;
@@ -576,7 +550,7 @@ void SpriteDrawProjected(WorkListEntry* pTask) {
             SpriteDrawFrameQuads(pSpriteData, &g_GfxCurOT[nOTOffset]);
         }
     } else {
-        if (pSpriteData->field_0x3C_5 & 1) {
+        if (pSpriteData->usesLinkedOtDepth) {
             nOTOffset = ((SpriteData*)pSpriteData->pLinkedSprite)->otDepth;
         }
         if ((u32)(nOTOffset - 1) < 0xFFF) {
@@ -623,7 +597,7 @@ void SpriteDrawTile(WorkListEntry* pTask) {
                 g_GfxCurWorkBuffer = pNewBufferHead_2;
 
                 // Only the tpage bits of flags_0x3C make it into the primitive.
-                setDrawTPage(pPrimTPage, 0, 0, pSpriteData->field_0x3C_0 & 0x60);
+                setDrawTPage(pPrimTPage, 0, 0, ((SpriteFlagWordsView*)pSpriteData)->flags_0x3C.flags & 0x60);
                 AddPrim(&g_GfxCurOT[nOTOffset], pPrimTPage);
             }
         }
@@ -690,7 +664,7 @@ void SpriteDrawScaledTile(WorkListEntry* pTask) {
         return;
     }
     g_GfxCurWorkBuffer = pPrimTPage + 1;
-    setDrawTPage(pPrimTPage, 0, 0, pSpriteData->field_0x3C_0 & 0x60);
+    setDrawTPage(pPrimTPage, 0, 0, ((SpriteFlagWordsView*)pSpriteData)->flags_0x3C.flags & 0x60);
     AddPrim(&g_GfxCurOT[nOTOffset], pPrimTPage);
 }
 
@@ -735,7 +709,7 @@ void SpriteDrawModelParts(WorkListEntry* pTask) {
         vec.vy = pSpriteData->position.y >> 16;
         vec.vz = pSpriteData->position.z >> 16;
         TransMatrix(&pSpriteData->pBase->transformMatrix, &vec);
-        if (!(pSpriteData->field_0x3C_2 & 1)) {
+        if (!pSpriteData->ignoresBaseMatrix) {
             CompMatrix(&g_GfxBaseMatrix, &pSpriteData->pBase->transformMatrix, &matrix);
         }
         SetRotMatrix(&matrix);
@@ -780,7 +754,7 @@ void SpriteDrawLitModelParts(WorkListEntry* pTask) {
     pSpriteData = pTask->pData;
     SpriteUpdateTransformMatrix(pSpriteData);
     if (pSpriteData->pBase->pDirTransforms) {
-        if ((pSpriteData->field_0x40 >> 1) & 1) {
+        if (pSpriteData->isLit) {
             PushMatrix();
             // The scale values go in the m[i][0] slots (bytes 0, 6, 0xC), which
             // is where the static initialiser keeps its 0xC00 identity values.
@@ -802,7 +776,7 @@ void SpriteDrawLitModelParts(WorkListEntry* pTask) {
         vec.vy = pSpriteData->position.y >> 16;
         vec.vz = pSpriteData->position.z >> 16;
         TransMatrix(&pSpriteData->pBase->transformMatrix, &vec);
-        if (!(pSpriteData->field_0x3C_2 & 1)) {
+        if (!pSpriteData->ignoresBaseMatrix) {
             CompMatrix(&g_GfxBaseMatrix, &pSpriteData->pBase->transformMatrix,
                        &matrix);
             SetRotMatrix(&matrix);
@@ -812,25 +786,25 @@ void SpriteDrawLitModelParts(WorkListEntry* pTask) {
             SetTransMatrix(&pSpriteData->pBase->transformMatrix);
         }
 
-        if (pSpriteData->field_0x3C_4 & 1) {
+        if (pSpriteData->centersGeomOffset) {
             ReadGeomOffset(&geomOffsetX, &geomOffsetY);
             SetGeomOffset(0xA0, 0x70);
         }
-        if (((u32)g_SpriteFlags0x3C(pSpriteData).flags >> 25) & 1) {
+        if (pSpriteData->drawnAtBack) {
             oldShift = g_GfxOTDepthShift;
             g_GfxOTDepthShift = 0x10;
             func_800B1F6C(pSpriteData->pBase->pDirTransforms,
                           g_SpriteFramesData(pSpriteData->pBase)[g_GfxCurContext],
                           g_GfxCurOT, 0, 0xFEC,
-                          g_SpriteFlags0x3C(pSpriteData).bytes[0] >> 5);
+                          pSpriteData->blendMode);
             g_GfxOTDepthShift = oldShift;
         } else {
             func_800B1F6C(pSpriteData->pBase->pDirTransforms,
                           g_SpriteFramesData(pSpriteData->pBase)[g_GfxCurContext],
                           g_GfxCurOT, 0, pSpriteData->otDepthOffset,
-                          g_SpriteFlags0x3C(pSpriteData).bytes[0] >> 5);
+                          pSpriteData->blendMode);
         }
-        if (pSpriteData->field_0x3C_4 & 1) {
+        if (pSpriteData->centersGeomOffset) {
             SetGeomOffset(geomOffsetX, geomOffsetY);
         }
     }
@@ -857,19 +831,19 @@ void SpriteDrawModelPartsInBaseMatrix(WorkListEntry* pTask) {
         pSpriteData->pBase->transformMatrix.t[2] = g_GfxBaseMatrix.t[2] + vecResult.vz;
         SetRotMatrix(&pSpriteData->pBase->transformMatrix);
         SetTransMatrix(&pSpriteData->pBase->transformMatrix);
-        if (((u32)g_SpriteFlags0x3C(pSpriteData).flags >> 25) & 1) {
+        if (pSpriteData->drawnAtBack) {
             oldShift = g_GfxOTDepthShift;
             g_GfxOTDepthShift = 0x10;
             func_800B1F6C(pSpriteData->pBase->pDirTransforms,
                           g_SpriteFramesData(pSpriteData->pBase)[g_GfxCurContext],
                           g_GfxCurOT, 0, 0xFEC,
-                          g_SpriteFlags0x3C(pSpriteData).bytes[0] >> 5);
+                          pSpriteData->blendMode);
             g_GfxOTDepthShift = oldShift;
         } else {
             func_800B1F6C(pSpriteData->pBase->pDirTransforms,
                           g_SpriteFramesData(pSpriteData->pBase)[g_GfxCurContext],
                           g_GfxCurOT, 0, pSpriteData->otDepthOffset,
-                          g_SpriteFlags0x3C(pSpriteData).bytes[0] >> 5);
+                          pSpriteData->blendMode);
         }
     }
 }

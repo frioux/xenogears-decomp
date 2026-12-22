@@ -14,12 +14,19 @@ extern u16 g_MenuAbilityTotalWindowWidth[][2];
 extern u32 g_MenuGearChoiceRowXOffsets[];
 extern u8 g_MenuCommandHeadingStringIds[];
 extern u8 g_MenuGearChoiceStringIdSets[];
-extern u8 g_MenuGearNameTextureY[];
 extern u16 g_MenuGlyphSjisTable[]; // Shift-JIS code of each single-byte character from 0x20 up
 extern u8 g_MenuCardTempFileName[];
 extern char g_MenuPcDisc1ArchiveTablePath[];
 extern s32 g_MenuCellPrimXs[];
 extern s32 g_MenuCellPrimYs[];
+// VRAM position of each name image, x from 0x180: the party's three character names and three
+// gear names (g_MenuGearNameTextureX/Y are entries 3 on), and the three names of a save slot's party.
+extern s32 g_MenuNameTextureX[];
+extern s32 g_MenuNameTextureY[];
+extern s32 g_MenuGearNameTextureX[];
+extern s32 g_MenuGearNameTextureY[];
+extern s32 g_MenuSlotNameTextureX[];
+extern s32 g_MenuSlotNameTextureY[];
 extern char g_MenuPcDisc1ArchiveHeaderPath[];
 extern char g_MenuPcDisc1ArchiveDebugTablePath[];
 extern char g_MenuPcDisc2ArchiveTablePath[];
@@ -58,7 +65,6 @@ extern s32 g_MenuPanelNameX[];
 extern u_char g_MenuSubMenuChoiceLabelStringIds[]; // String IDs of the menu strings
 extern u16 g_MenuSaveChoiceStringIds[]; // String IDs of the menu strings
 extern u16 g_MenuLoadChoiceStringIds[]; // String IDs of the menu strings
-extern s32 g_MenuGearNameTextureX[]; // name-strip texture X of the equipment rows
 extern u8 g_MenuCardEventsOpen;
 // The glyph-upload scratch block at 0x801EA8C0, whose base byte misc11 names: the
 // 0x20-byte CLUT a save chunk's icon is copied into at +0x4, and the two RECTs that

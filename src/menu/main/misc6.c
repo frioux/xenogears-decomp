@@ -51,8 +51,6 @@ extern s32 g_MenuCursorYPositions[9]; // Cursor y positions
 
 void MenuInitializePolyFt4(POLY_FT4* pPoly);
 void MenuSetPolyFT4Rect(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
-extern s32 g_MenuNameTextureX[];
-extern u8 g_MenuNameTextureY[];
 extern u16 g_SystemPalette1;
 extern u16 g_SystemPalette2;
 
@@ -504,7 +502,7 @@ void MenuSetStringTexturePrims(MenuString* pString, u_char index, u_char isGear,
             (g_Menu->pManager->currentCharacterIDs[index] & 1) ? g_SystemPalette2 : g_SystemPalette1;
         originY = g_MenuPanelNameX[row] - 0x24;
         u = g_MenuNameTextureX[index] << 2;
-        v = g_MenuNameTextureY[index * 4];
+        v = g_MenuNameTextureY[index];
         MenuSetPolyFT4Rect(&pString->polys[g_Menu->renderContext], originY, g_MenuPanelNameY[row].x, u & 0xFC, v, width, FONT_LETTER_HEIGHT);
     } else {
         width = 0x60;
@@ -512,7 +510,7 @@ void MenuSetStringTexturePrims(MenuString* pString, u_char index, u_char isGear,
             ((g_GameState.characters[g_Menu->pManager->currentCharacterIDs[index]].gearId + MENU_GEAR_NAME_TEXTURE_OFFSET) & 1) ? g_SystemPalette2 : g_SystemPalette1;
         originY = g_MenuPanelNameX[row] - 0x30;
         u = g_MenuGearNameTextureX[index] << 2;
-        v = g_MenuGearNameTextureY[index * 4];
+        v = g_MenuGearNameTextureY[index];
         MenuSetPolyFT4Rect(&pString->polys[g_Menu->renderContext], originY, g_MenuPanelNameY[row].x, u & 0xFC, v, width, FONT_LETTER_HEIGHT);
     }
     MenuSetQuadVertices(pString->vertices, originY, g_MenuPanelNameY[row].x, width, FONT_LETTER_HEIGHT);

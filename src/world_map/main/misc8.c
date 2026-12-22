@@ -107,7 +107,7 @@ extern WorldMapSpriteSetTable *g_WorldMapSpriteSetTable;
 extern s32 *g_WorldMapModelRelocs;
 extern s32 g_GfxOTDepthShift;
 
-extern void ModelPartFreeLightData(void *pModelPart);
+extern void ModelPartFreeLightData(ModelPart *pModelPart);
 extern int Vsync(int mode);
 extern void WorldMapUpdateLoadQueue(void);
 extern s32 WorldMapGetQueuedLoadCount(void);

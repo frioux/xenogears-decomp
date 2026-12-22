@@ -195,11 +195,11 @@ void GearShopMenuCursorPrimsManager(u_char isInitialization) {
 
 void GearShopMenuUnusedBufferManager(u_char isInitialization) {
     if (isInitialization) {
-        g_Menu->unk1E20 = HeapAlloc(sizeof(MenuUnk7), 0);
-        bzero(g_Menu->unk1E20, sizeof(MenuUnk7));
+        g_Menu->pUnusedBuffer = HeapAlloc(sizeof(MenuUnusedBuffer), 0);
+        bzero(g_Menu->pUnusedBuffer, sizeof(MenuUnusedBuffer));
         return;
     }
-    HeapFree(g_Menu->unk1E20);
+    HeapFree(g_Menu->pUnusedBuffer);
 }
 
 void GearShopMenuShopManager(u_char isInitialization) {

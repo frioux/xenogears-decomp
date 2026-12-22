@@ -14,6 +14,7 @@
 
 #include "psyq/libgte.h"
 #include "system/model.h"
+#include "system/sprite.h"
 
 #define ACTOR_ID_INVALID 0xFF
 
@@ -48,237 +49,6 @@ typedef struct {
     u_int flags_0x17: 2;
     u_int flags_0x19: 7;
 } ActorScriptSlot;
-
-typedef struct {
-    short x, y;
-} SVEC2;
-
-typedef struct {
-    short x, y, z;
-} SVEC;
-
-typedef struct {
-    int x;
-    int y;
-    int z;
-} IVEC3;
-
-// The file format containing sprite animations for an actor
-typedef struct {
-    /* 0x0 */ u32 field_0x0;
-    /* 0x4 */ u32 animationsOffset;
-    /* 0x8 */ u32 framesOffset;
-    /* 0xC */ u32 paletteOffset;
-    // ...
-} SpriteAnimPackageFileHeader;
-
-typedef struct {
-    /* 0x0 */ u16 flags; // Mask 0x3F = num animations
-    /* 0x2 */ //u16 animationOffsets[num animations];
-    /* 0xN */ // AnimationData[]
-} SpriteAnimPackageFileAnimationsData;
-
-typedef struct {
-    /* 0x0 */ u16 oneDirectional: 1;
-    /* 0x0 */ u16 fourDirectional: 1;
-    /* 0x0 */ u16 eightDirectional: 1;
-    /* 0x0 */ u16 flags: 3;
-    /* 0x0 */ u16 numAnimations: 6;
-    /* 0x0 */ u16 flags_2: 4;
-    /* 0x2 */ u16 scriptOffset;
-    /* 0x4 */ u16 unkOffset;
-} SpriteAnimPackageFileAnimation;
-
-// An animation package which has been parsed and possibly loaded in memory
-typedef struct {
-    /* 0x0  */ void* pFrames;
-    /* 0x4  */ SVEC2 tex;
-    /* 0x8  */ SVEC2 clut;
-    /* 0xC  */ void* pPalette;
-    /* 0x10 */ void* pAnimations;
-} SpriteAnimPackage;
-
-typedef struct {
-    /* 0x0 */ u8 translationX;
-    /* 0x1 */ u8 translationY;
-    /* 0x2 */ s16 rotationX;
-    /* 0x4 */ s16 rotationY;
-    /* 0x6 */ s16 rotationZ;
-} SpriteDirectionTransform;
-
-typedef struct {
-    /* 0x0 */ SpriteDirectionTransform dirTransforms[8];
-} SpriteDirectionTransforms;
-
-// Three angles with no pad byte: the script VM keeps a u16 right after it (0x10A).
-typedef struct {
-    short vx, vy, vz;
-} ActorRotation;
-
-typedef struct {
-    /* 0x0  */ SVEC rotation;
-    /* 0x6  */ SVEC scale;
-    /* 0xC  */ MATRIX transformMatrix;
-    /* 0x2C */ void* pFramesData;
-    /* 0x30 */ void* pCurRenderFramesData;
-    /* 0x34 */ SpriteDirectionTransforms* pDirTransforms;
-    /* 0x38 */ void* pNextSpriteData;
-    /* 0x3C */ u8 offsetX;
-    /* 0x3D */ u8 offsetY;
-    /* 0x3E */ s16 pad3E;
-} SpriteDataI1;
-
-typedef struct {
-    /* 0x0  */ s32 field_0x0;
-    /* 0x4  */ s32 field_0x4;
-    /* 0x8  */ s32 field_0x8;
-    /* 0xC  */ s16 signal; // set by animation script ops 0xC6/0xC9 and read by field scripts; battle keeps the actor's status effect bits here
-    /* 0xE  */ s16 texX;
-    /* 0x10 */ s16 texY;
-    /* 0x12 */ s16 field_0x12;
-    /* 0x14 */ s16 entityId;
-    /* 0x16 */ s16 field_0x16;
-    /* 0x18 */ void* field_0x18;
-} SpriteDataI3;
-
-typedef struct {
-    /* 0x0  */ s16 tileX;
-    /* 0x2  */ s16 tileY;
-    /* 0x4  */ u8 texX;
-    /* 0x5  */ u8 texY;
-    /* 0x6  */ u8 width;
-    /* 0x7  */ u8 height;
-    /* 0x8  */ u8 deltaWidth;
-    /* 0x9  */ u8 deltaHeight;
-    /* 0xA  */ s16 texPage;
-    /* 0xC  */ s16 clutID;
-    /* 0xE  */ s16 field_0xE;
-    /* 0x10 */ u32 colorAndCode;
-    /* 0x14 */ s32 flags;
-} SpriteFrameData;
-
-// Flags (Field 0xB0):
-// 0x400: Current animation is using non-default animation package
-
-// SpriteData's two animation flag words are read and written whole by most
-// callers, but a few set a single byte of one: the animation id is byte 3 of
-// flags_0xAC and the animation flag byte is byte 0 of flags_0xB0.
-typedef union {
-    /* 0x0 */ s32 flags;
-    /* 0x0 */ u8 bytes[4];
-} SpriteFlagWord;
-
-typedef struct {
-    /* 0x0  */ IVEC3 position;
-    /* 0xC  */ IVEC3 step;
-    /* 0x18 */ int moveSpeed;
-    /* 0x1C */ u32 gravity;
-    /* 0x20 */ SpriteDataI1* pBase;
-    /* 0x24 */ void* pVramData;
-    /* 0x28 */ u8 red;
-    /* 0x29 */ u8 green;
-    /* 0x2A */ u8 blue;
-    /* 0x2B */ u8 prim;
-    /* 0x2C */ s16 scale;
-    /* 0x2E */ s16 otDepth; // projected depth, 0 when the projection clips
-    /* 0x30 */ s16 otDepthOffset; // added to that depth
-    /* 0x32 */ s16 direction; // Angle
-    /* 0x34 */ s16 curSpriteFrame;
-    /* 0x36 */ s16 height; // the frame's fourth byte times the sprite scale
-    /* 0x38 */ s16 halfHeight; // its second byte times the scale; battle sets it to height / 2
-    /* 0x3A */ u16 field_0x3A;
-    /* 0x3C */ u32 field_0x3C_0: 20;
-    /* 0x3C */ u32 field_0x3C_1: 4;
-    /* 0x3C */ u32 field_0x3C_2: 4;
-    /* 0x3C */ u32 field_0x3C_6: 1; // Needs to recompute transform matrix?
-    /* 0x3C */ u32 field_0x3C_5: 1;
-    /* 0x3C */ u32 field_0x3C_3: 1;
-    /* 0x3C */ u32 field_0x3C_4: 1;
-    /* 0x40 */ u32 field_0x40;
-    /* 0x44 */ void* pCurAnimFile;
-    /* 0x48 */ void* pDefaultAnimFile;
-    /* 0x4C */ void* pSpecialAnimFile; // used when animation id is negative
-    /* 0x50 */ u32 pSedsFile; // SEDS sound bank the animation script plays from
-    /* 0x54 */ u32 field_0x54;
-    /* 0x58 */ void* pCurAnimation; // Points to animation entry in SpriteAnimPackageFileAnimationsData
-    /* 0x5C */ u32 field_0x5C;
-    /* 0x60 */ u32 field_0x60;
-    /* 0x64 */ void* pSpriteBytecode; // IP
-    /* 0x68 */ void* pCallback; // set by SpriteSetCallback; the animation script calls it when it loops or ends
-    /* 0x6C */ void* pAnimTask; // the AnimTask that owns the sprite
-    /* 0x70 */ void* pLinkedSprite; // the sprite script op 0x98 waits on
-    /* 0x74 */ void* pTargetEntitySprite;
-    /* 0x78 */ u32 groundTriangleIndex; // the stage triangle it stands on
-    /* 0x7C */ void* pAnimState; // a SpriteDataI3
-    /* 0x80 */ s16 facingAngle;
-    /* 0x82 */ s16 motionScale; // 4.12 factor of its step speeds
-    /* 0x84 */ s16 groundY; // the y the sprite settles/bounces against: position.y is clamped to groundY << 16
-    /* 0x86 */ s16 allocatedDataSize;
-    /* 0x88 */ void* field_0x88;
-    /* 0x8C */ u8 stackIndex;
-    /* 0x8D */ u8 linkedAnimId; // the animation of pLinkedSprite script op 0x98 waits for
-    /* 0x8E */ u8 stack[16];
-    /* 0x9E */ s16 animScriptWaitTimer;
-    /* 0xA0 */ s16 targetX;
-    /* 0xA2 */ s16 targetY;
-    /* 0xA4 */ s16 targetZ;
-    /* 0xA6 */ s16 padA6;
-    /* 0xA8 */ s32 flags_0xA8;
-    /* 0xAC */ SpriteFlagWord flags_0xAC;
-    /* 0xB0 */ SpriteFlagWord flags_0xB0;
-    /* 0xB4 */ SpriteDataI1 inner1;
-    /* 0xF4 */ SpriteDataI3 inner3;
-    /* 0x110 */ SpriteAnimPackage i2CurPackage;
-    /* 0x124 */ SpriteDirectionTransforms directionTransforms;
-} SpriteData;
-
-// SpriteData's flag words (0x3C, 0x40, 0xA8, 0xAC, 0xB0) are bitfields in the original
-// source: cast a SpriteData* to this view to read or assign one. Mask arithmetic on the
-// whole word (`(x & ~m) | (y & m)`) does not compile to the same code. A field here may
-// be several original fields: split it when a function needs the finer one.
-typedef struct {
-    u8 unk0[0x3C];
-    u32 type : 2;
-    u32 hidden : 1;
-    u32 flipX : 1;
-    u32 flipY : 1;
-    u32 unk3C_5 : 3;
-    u32 unk3C_8 : 8;
-    u32 unk3C_16 : 4;
-    u32 unk3C_20 : 4;
-    u32 unk3C_24 : 1;
-    u32 unk3C_25 : 1;
-    u32 unk3C_26 : 1;
-    u32 unk3C_27 : 5;
-    u32 unk40_0 : 2;
-    u32 unk40_2 : 6;
-    u32 unk40_8 : 5;
-    u32 animType : 4;
-    u32 unk40_17 : 1;
-    u32 unk40_18 : 1;
-    u32 unk40_19 : 13;
-    u8 unk44[0x64];
-    u32 unkA8_0 : 1;
-    u32 unkA8_1 : 10;
-    u32 unkA8_11 : 6;
-    u32 unkA8_17 : 3;
-    u32 unkA8_20 : 2;
-    u32 unkA8_22 : 6;
-    u32 animScriptState : 2;
-    u32 unkA8_30 : 2;
-    u32 unkAC_0 : 2;
-    u32 unkAC_2 : 1;
-    u32 unkAC_3 : 3;
-    u32 unkAC_6 : 1;
-    u32 unkAC_7 : 12;
-    u32 unkAC_19 : 13;
-    u32 unkB0_0 : 8;
-    u32 unkB0_8 : 1;
-    u32 unkB0_9 : 1;
-    u32 unkB0_10 : 1;
-    u32 unkB0_11 : 1;
-    u32 unkB0_12 : 20;
-} SpriteBitsView;
 
 // TODO: Fix the horrible naming of these bitfields.
 typedef union {
@@ -316,9 +86,9 @@ typedef union {
 // Layouts of ActorData::flags130 and ActorData::flags134. The members themselves are plain words
 // because most of the overlay masks and shifts them whole.
 typedef struct {
-    u_int clutSource0: 9;
-    u_int clutRow1: 10;
-    u_int clutSource1: 9;
+    u_int altTexY0: 9;
+    u_int altTexX1: 10;
+    u_int altTexY1: 9;
     u_int modelKind: 2;
     u_int pad1E: 2;
 } ActorFlags130;
@@ -432,8 +202,8 @@ typedef struct {
     /* flags12C_0x9 */ u_int direction: 3;
     u_int hasScriptArgs: 1;
     u_int gearModelSlot: 3; // g_LibGearModels slot
-    u_int clutRectCount: 2; // 1: the sprite has one replaced CLUT, 2: two
-    u_int clutRow0: 10; // CLUT type << 6
+    u_int altTexCount: 2; // positions the script gave the sprite besides its package's own (SpriteDataI3.pTexPositions[1], [2])
+    u_int altTexX0: 10;
     u_int flags12C_0x1C: 4;
 
 
@@ -454,48 +224,14 @@ typedef struct {
     /* 0x5A */ u_short spriteFlags; // Bit 0: a sprite model is attached and must be destroyed first
 } FieldActor;
 
-// Model space bounding box the actor's model data keeps a pointer to; the same
-// block holds the model's render command list below offset 0x20
-typedef struct {
-    /* 0x00 */ undefined8 unk0[0x6];
-    /* 0x06 */ u16 numCommands;
-    /* 0x08 */ SVECTOR* pVertices;
-    /* 0x0C */ u32 pNormals;
-    /* 0x10 */ u32* pCommands; // each word is (primitiveCount << 16 | opcode), then 2 words per primitive
-    /* 0x14 */ undefined8 unk14[0xC];
-    /* 0x20 */ SVECTOR min;
-    /* 0x28 */ SVECTOR max;
-} FieldActorModelBounds; // Size: 0x30
-
-// One entry of FieldActorModelScriptTable: the callback plus the value it ramps.
-// ModelStepRampValue moves value toward target by step, clamped to target.
-typedef struct {
-    /* 0x0  */ u_int (*pCallback)(void);
-    /* 0x4  */ s32 target;
-    /* 0x8  */ s32 value;
-    /* 0xC  */ s32 step;
-    /* 0x10 */ undefined8 pad10[0x10];
-} FieldActorModelScript; // Size: 0x20
-
-// Built by ModelPartCreatePose, which saves the part's arrays before repacking its
-// vertices and normals; the field side reads pCallback's return value through
-// ActorData::pScriptWorkWords (FieldPopActorScriptWorkWord).
-typedef struct {
-    /* 0x0  */ ModelPart* pModelPart; // the part the table was built from
-    /* 0x4  */ SVECTOR* pVertices; // the part's vertex array, repacked
-    /* 0x8  */ SVECTOR* pNormals; // the part's normal array, repacked
-    /* 0xC  */ s32 numScripts;
-    /* 0x10 */ FieldActorModelScript* pScripts;
-} FieldActorModelScriptTable;
-
 // FieldActor::pModelData
 typedef struct {
     /* 0x00 */ undefined8 pad0[0x4];
-    /* 0x04 */ FieldActorModelBounds* pBounds;
+    /* 0x04 */ ModelPart* pModelPart; // the first part of the model file
     /* 0x08 */ u8* pPrimitiveBuffers[2]; // one built-primitive buffer per g_FieldCurRenderContextIndex
     /* 0x10 */ undefined8 pad10[2];
     /* 0x12 */ s16 renderMode; // Passed to ModelRenderPacket as its 4th argument
-    /* 0x14 */ FieldActorModelScriptTable* pScripts;
+    /* 0x14 */ ModelPoseState* pPose; // built by ModelPartCreatePose for an actor whose model morphs, else unset or NULL
     /* 0x18 */ s16 centerX;
     /* 0x1A */ s16 centerY;
     /* 0x1C */ s16 centerZ;
