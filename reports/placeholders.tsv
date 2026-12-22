@@ -11,7 +11,7 @@ field	func_stub	2
 field	data	90	
 field	locals	35	
 include/battle	unk_fields	115	
-include/battling	unk_fields	14	
+include/battling	unk_fields	17	
 include/field	unk_fields	143	
 include/libgear	unk_fields	21	
 include/libgear	unk_types	1	UnkInner1
