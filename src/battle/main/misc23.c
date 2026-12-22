@@ -1482,110 +1482,58 @@ extern u8 g_BattleSlotTextIndex[];
 extern u8 g_BattleSlotFileCount[];
 extern u8 D_800C3509[];
 
-// 98.98% at retail's exact 372 bytes / 93 instructions (unit preset gcc 2.6.0).
-// Every call, the frame (0x38, locals 0x10/0x14 -> Misc23ArchivePos), all six save
-// slots, both HeapAlloc flags, the 0x20 HeapAlloc size, the if-arm's store offsets
-// AND the beqz delay slot are retail's. Round 462: the delay slot was a source-order
-// problem, not reorg. With 'pEntry->pBuffer2 = HeapAlloc(ArchiveDecodeAlignedSize(
-// nameLen), 0); pTail = &pEntry->fileIndex3;' the RTL is [call, a1=0, sw v0,12(s2),
-// addiu pTail, beqz] and reorg puts the pTail addiu in the slot; storing the call's
-// result through a temp and advancing pTail before the store
-// ('pBuffer2 = HeapAlloc(...); pTail = &pEntry->fileIndex3; pEntry->pBuffer2 = pBuffer2;')
-// gives [call, a1=0, addiu pTail, sw v0,12(s2), beqz] and reorg then puts the sw in
-// the slot, which is retail's. 94.73 -> 98.98 with that one edit.
-// Only residual left: TWO mirrored callee-saved pairs, retail index $s1 / pTable $s0
-// and pEntry $s2 / pTail $s3, ours both reversed (the whole instruction stream is
-// otherwise identical). -dg for this body: '6 regs to allocate: 78 73 72 75 76 77'
-// = pTable(78) pTail(73) pEntry(72) count(75) index(76) nameLen(77), dispositions
-// '71 in 16 (s0) 72 in 19 73 in 18 75 in 20 76 in 16 77 in 17 78 in 17' and -dl
-// pTable 8 refs/15 insns (quotient 6.4), pTail 9/25 (4.3), pEntry 7/32 (1.75),
-// count 5/34 (1.2), index 3/12 (1.0). pTable is processed FIRST and still cannot take
-// $s0: its -dg conflict list names hard reg 16, i.e. the arg0/base chain (pseudo 71)
-// still occupies $s0 across pTable's range, so it lands in $s1 and index later takes
-// $s0 - that is the $s0/$s1 mirror, and it is a conflict, not a quotient gap. pEntry
-// cannot outrank pTail because local-alloc coalesces the 'pTail = pEntry' copy and the
-// stores land on pTail's pseudo (3.2x).
-// Also measured: 'nameLen = pTable[index - 1] + 1' inline twice instead of a 'base'
-// local (no CSE across the first HeapAlloc: 2 lbu, 380 bytes, 94.46); the pBuffer1
-// store written through pEntry instead of pTail (byte-identical, 98.98); earlier
-// rounds' dead levers: index '<< 1' beats '* 2' (376 bytes otherwise), index s32 vs
-// u32 no change, declaration order no change, pTail->fileIndex1 for the if-arm's two
-// stores 93.66/376, dropping the early 'move s3,s2' 96.15/364. A permuter run is not
-// warranted below 99%.
-// 99.14% at retail's exact 372 bytes / 93 instructions (unit preset gcc 2.6.0 -G0).
-// Round 475: the table/index pair was flipped in - drop the pBuffer2 temp, reuse pTable
-// for the second HeapAlloc result and name the zero in a local (a permuter find,
-// 98.98 -> 99.14). pTable is now $s0 and index $s1, exactly retail.
-// Only residual: pEntry/pTail mirrored (retail pEntry $s2 / pTail $s3, ours reversed),
-// 26 differing lines. Unreachable by spelling: -dl on this body gives pEntry (pseudo 72)
-// 7 refs / 32 insns, quotient 2*7*4/32 = 1.75, and pTail (73) 9 refs / 25 insns,
-// 3*9*4/25 = 4.32, so pTail is processed first and takes the lowest free callee-saved
-// register however the two are declared; pEntry would need 16 refs to overtake it.
-// Both conflict with hard reg $s0 (the arg0 copy at entry), so neither can take $s0.
-// A third 3-minute permuter run from this body: base=80 best=80 (1467 iterations).
-// Also measured this round: swapping the index/pTable source order 98.98; hoisting
-// arg0 * 0x170 into a slotOffset local 98.98; assigning pTable after the if instead of
-// before it 94.02 / 42 lines; '*(pTable + index - 1)' for 'pTable[index - 1]' leaves
-// the addu operands index-first, no change; moving 'pTail = pEntry' before
-// 'nameLen = base + 1' is byte-identical and gives retail's instruction order, so it is
-// kept.
-// Round 548 re-unparked and re-measured (99.14% / 372 bytes / 93 insns, the same 26
-// differing lines) and added two dead axes: writing the first pair's two stores through
-// pEntry instead of pTail ('pEntry->fileIndex1 = nameLen; pEntry->pBuffer1 = ...') is
-// byte-identical, because RTL generation substitutes the cursor's pseudo for those stores
-// before the allocator ever counts refs - so no spelling of which name owns a store moves
-// the two quotients. A fifth permuter run from this body: base=80 best=80, 1125
-// iterations. The pair is quotient-closed (see lever
-// relaunching-a-dead-pointer-local-for-a-later-heapalloc-flips-a-mirrored-pair): pTail 9
-// refs / 25 insns = 4.32 against pEntry 7 / 32 = 1.75, and pEntry would need 16 refs.
-// Round 484 closed the remaining cheap axes on this body. gcc-2.7.2-cdk-psx -G0 scores 85.41 (BattleAllocateArchiveFilePair 85.52, BattleUpdateAndDrawActors 78.14), so the unit's 2.6.0 -G0 preset is right and the mirror is not a compiler-version question. Two 'do { } while (0);' barriers (between 'pTail = pEntry;' and 'nameLen = base + 1;', and after 'pEntry->pBuffer2 = pTable;' before the if) are byte-identical at 99.14 / 26 lines, so the block-structure lever does not reach this pair. A fourth 3-minute permuter run from this body: 1339 iterations, base=80 best=80. NEW residual detail: the mirror is not the only difference - the 'pTable + index' sum is base-first in retail ('addu v0,s0,s1') and index-first in ours ('addu v0,s1,s0') although the source reads 'pTable[index - 1]', and the 0x8 store takes the cursor's register here where retail takes the entry's. Both residuals are register-level, so the body stays parked at 99.14.
+// PARKED 99.89%, 372 bytes / 93 insns (retail 372 / 93), gcc 2.6.3 -G0. One instruction differs:
+// the second table read is 'addu v0,s1,s0' (index first), retail 'addu v0,s0,s1' (base first). The
+// entry struct is filled through a cursor over 8-byte {fileIndex, pBuffer} rows and fileIndex is
+// reused for the table index, which gives retail's registers. Ruled out: every spelling of the
+// pTable[fileIndex - 1] sum, inline accessor, 2-byte struct / [][2] table views, permuter 5 min.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A9540);
 #else
+// Misc23ArchiveEntry seen as the zero-terminated file list it is filled as.
+typedef struct {
+    /* 0x0 */ u16 fileIndex;
+    /* 0x2 */ u16 pad2;
+    /* 0x4 */ void *pBuffer;
+} Misc23ArchiveFile; // Size: 0x8
+
 void func_800A9540(s32 arg0) {
-    Misc23ArchiveEntry *pEntry;
-    Misc23ArchiveEntry *pTail;
+    Misc23ArchiveFile *pFile;
     Misc23ArchivePos pos;
-    s32 slotTextIndex;
     s32 count;
-    s32 index;
+    s32 textIndex;
+    s32 fileIndex;
     u8 *pTable;
-    s32 nameLen;
-    s32 zero;
-    u8 base;
 
     ArchiveGetArchiveOffsetIndices(&pos.alignedIndex, &pos.remainder);
     ArchiveSetIndex(0x28, 1);
     HeapChangeCurrentUser(4, NULL);
-    slotTextIndex = g_BattleSlotTextIndex[arg0 * 0x170];
+    textIndex = g_BattleSlotTextIndex[arg0 * 0x170];
     count = g_BattleSlotFileCount[arg0 * 0x170];
     pTable = D_800C3509;
-    index = slotTextIndex << 1;
-    if (D_800C3509[index] < count) {
+    fileIndex = textIndex << 1;
+    if (D_800C3509[fileIndex] < count) {
         count = 0;
     }
-    pEntry = HeapAlloc(0x20, 1);
-    g_BattleArchiveEntry = pEntry;
-    base = pTable[index - 1];
-    pTail = pEntry;
-    nameLen = base + 1;
-    pTail->fileIndex1 = nameLen;
-    pTail->pBuffer1 = HeapAlloc(ArchiveDecodeAlignedSize(nameLen), 1);
-    nameLen = base + 2;
-    pEntry->fileIndex2 = nameLen;
-    zero = 0;
-    pTable = HeapAlloc(ArchiveDecodeAlignedSize(nameLen), zero);
-    pTail = (Misc23ArchiveEntry *)&pEntry->fileIndex3;
-    pEntry->pBuffer2 = pTable;
-    if (count != zero) {
-        nameLen += count;
-        pEntry->fileIndex3 = nameLen;
-        pEntry->pBuffer3 = HeapAlloc(ArchiveDecodeAlignedSize(nameLen), 1);
-        pTail = (Misc23ArchiveEntry *)&pEntry->unk18;
+    g_BattleArchiveEntry = HeapAlloc(0x20, 1);
+    pFile = (Misc23ArchiveFile *)g_BattleArchiveEntry;
+    fileIndex = pTable[fileIndex - 1] + 1;
+    pFile->fileIndex = fileIndex;
+    pFile->pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(fileIndex), 1);
+    pFile++;
+    fileIndex++;
+    pFile->fileIndex = fileIndex;
+    pFile->pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(fileIndex), 0);
+    pFile++;
+    if (count != 0) {
+        fileIndex += count;
+        pFile->fileIndex = fileIndex;
+        pFile->pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(fileIndex), 1);
+        pFile++;
     }
-    pTail->fileIndex1 = zero;
-    pTail->pBuffer1 = NULL;
-    ArchiveStartStreamQueue(g_BattleArchiveEntry, zero, zero);
+    pFile->fileIndex = 0;
+    pFile->pBuffer = NULL;
+    ArchiveStartStreamQueue(g_BattleArchiveEntry, 0, 0);
     ArchiveSetIndex(pos.alignedIndex, pos.remainder);
 }
 #endif
