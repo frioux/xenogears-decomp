@@ -1482,234 +1482,54 @@ void WorldMapAllocWorkBuffers(void) {
 }
 
 
-extern u32 D_8009D1A0;
-extern u32 D_8009D1A8;
-extern u32 D_8009D1B0;
-extern u32 D_8009D1BC;
-extern u32 D_8009D1C4;
-extern u32 D_8009D1CC;
-extern u32 D_8009D1D4;
-extern u8 D_8009D197;
-extern u8 D_8009D19B;
-extern u8 D_8009D198;
-extern u8 g_WorldMapQuadPrims[];
 
-// best: 26.13% under this unit\x27s preset (gcc 2.7.2), 424 bytes against retail\x27s 272, 106
-// insns against retail\x27s 68 - re-measured round 399, unchanged.
-// The blocker is NOT the allocator: 2.7.2 folds the `u8* p = &D_8009D198` base into absolute
-// `D_8009D198+NN` symbol addresses (so the 40-odd `NN($v0)` offset stores become one `lui $at`
-// plus a store each and the extra symbol D_8009D297 appears), where retail keeps the base in $v0.
-// Retail: a0=0xFF7A70, a1=0xFFF5E0, v1=0xC03745, v0=base, a2=8, a1 reused for 0x38; v0 is formed
-// BEFORE the first store; the ten stores at v0-1 .. v0+0x3C go through their own absolute symbols
-// (D_8009D197, D_8009D19B, D_8009D1A0, A8, B0, BC, C4, CC, D4) and everything from 0(v0) up uses
-// the base register.
-// Decoded layout: 0x24-stride sub-blocks at 0x00..0xFC, each with a word at +0,+8,+0x10,+0x18 and
-// bytes at +0x23 and +0x27; colours 0xFF7A70, 0xFFF5E0, 0xC03745; bytes 8 and 0x38. The body
-// below is in retail store order.
-// PRESET_CDK world_map/main/misc1 func_800736DC 90.34 26.13 - cdk reproduces the shape (la $v0
-// plus offsets) and only mis-rotates the second colour into $v0 and forms the la at its first use;
-// it rotates the whole unit, though: under cdk the already-matched neighbours break
-// (WorldMapInitGfxEnv 65.09, WorldMapFreeAreaResources 95.10, WorldMapDecompressMapTables 97.53,
-// func_800737EC 82.37), so the unit cannot switch. Same class as misc1 func_80073B04: the folding
-// of a known-constant base is what gcc 2.7.2 does and 2.6.0/cdk do not.
-// best 26.13% under the unit preset (424 bytes, 106 insns against retail 272/68); cdk 2.7.2 -O2 -G8 = 90.34%, the highest any installed compiler reaches.
-// ROUND 412: retail needs BOTH addressing forms at once - nine stores go out as absolute
-// symbol+0 ($at form: D_8009D197, D_8009D19B, D_8009D1A0, A8, B0, BC, C4, CC, D4) and the other
-// forty go through a base register formed once (la $v0,D_8009D198, then 0/0x23/0x27/0x47..0x114).
-// The base is a CONSTANT address, so no source spelling decides this; the compiler does.
-// Measured, this body: 2.7.2 folds every constant base into symbol+const, so all forty $at
-// stores double in size (106 insns); 2.6.0 folds the same way (26.13 at -O2 and -O3, 15.44 at
-// -O1); cdk keeps the base (correct!) and even emits the nine direct globals absolutely, but
-// its cc1 schedules: it hoists li a1,0x38 above everything and emits the F5E0 group (D1D4,
-// D1CC, D1B0, D1A8) BEFORE the 7A70 group, where retail is in pure source order, and it also
-// folds the 0(v0) store to an absolute D_8009D198 - that residue plus the colour rotation
-// (F5E0 in v0 not a1) is the 9.66% left. So retail is 2.7.2-shaped order with a base register:
-// no installed compiler has both, and the unit cannot switch anyway (cdk puts WorldMapInitGfxEnv
-// at 65.09, WorldMapFreeAreaResources 95.10, WorldMapDecompressMapTables 97.53, func_800737EC
-// 82.37). Layout decoded: 8 entries of 0x24 at 0x8009D194, colours at +4/+0xC/+0x14/+0x1C and
-// bytes 8/0x38 at +3 and +7 - note +7 overlaps the +4 word, and retail stores the word first.
-// ROUND 426: the last untried spelling for defeating the fold - an INTEGER base local
-// ('u32 nBase = (u32)&D_8009D198;' then '*(u32*)(nBase + 0x74)') - folds exactly like the
-// pointer form: 26.13%, 106 insns, and the forty stores still go out absolute. ccp sees
-// through the int cast, so no source spelling keeps a base register under 2.7.2.
-// ROUND 551 (redo lane): re-measured this body at 26.13% (424 vs retail 272 bytes, 106 vs 68
-// insns), unchanged. Decode refinement worth keeping: the region IS g_WorldMapQuadPrims
-// (0x8009D194), eight 0x24-byte sub-entries from 0x194. Each sub-entry holds u32 colours at
-// +4/+0xC/+0x14/+0x1C plus the packet LENGTH byte at +3 (value 8) and the prim CODE at +7
-// (0x38 = POLY_GT4) - so the +7 byte overlaps the +4 colour word's top byte, which is why
-// retail stores the word first (see the store order below). The ten $at stores are entry 0/1
-// fields; the forty base-register stores are entries 0..7. Both forms in one body is still the
-// blocker: no installed compiler (2.7.2, 2.6.0, 2.7.2-cdk - measured in rounds 399/412/426)
-// folds a constant base for the forty and keeps it absolute for the ten.
-// ROUND 596 (redo lane): re-measured this body at 26.13% (unchanged); unit -O3 also 26.13, and
-// 2.7.2-cdk cannot even compile the UNIT (cc1 exit 33: declarations after statements elsewhere in
-// misc1.c), so the 90.34% cdk reading is a cc1-probe number, not a buildable preset.
-// best 26.13% under the unit preset (424 vs retail 272 bytes, 106 vs 68 insns; cdk probe 90.34%): see note above.
-// ROUND 636 (redo lane): re-measured 26.13%; swapping the two colour groups in source is WORSE
-// (26.10%) because 2.7.2 emits the 0xFFF5E0 group before the 0xFF7A70 group whatever the source
-// order is (constant-table order in cse), while retail emits pure source order - so the store
-// ORDER residual is compiler-determined too, not just the base fold. Body kept in retail order.
-// ROUND 660 (redo lane): re-measured 26.13% unchanged, and closed the last base-fold spelling:
-// `u8 *p = g_WorldMapQuadPrims + 4;` (an INCOMPLETE ARRAY extern - the decay form that
-// materialises the address in rounds 500/519/644) folds exactly like `&D_8009D198`: every store
-// goes out `lui $at,%hi(g+NN)` + `sw %lo(at)`, 106 insns. Plain 2.7.2 `--gp -G0` also measures
-// 26.13, so -G0 does not split this address into a base register either. Closed for source work.
-// best 26.13% (424 vs 272 bytes, 106 vs 68 insns).
-// ROUND 678 (redo lane): re-measured 26.13% (424 vs retail's 272 bytes, 106 vs 68 insns), checked
-// against m2c (same all-symbolic shape, folds the same way) and re-parked unchanged. Decode check
-// no earlier round made: the region is eight PSY-Q POLY_G4s at 0x8009D194 (0x24 bytes each: tag,
-// code 0x38 at +7, len 8 at +3, colours at +4/+0xC/+0x14/+0x1C), i.e. FOUR quads of two
-// double-buffered packets, func_800737EC selecting the second with g_WorldMapPrimPacketIndex *
-// 0x24 - so the round-412 note's "+0x10/+0x18" is a slip and +0x14/+0x1C is right. Per-quad
-// colours: quad 0 = 7A70,7A70,F5E0,F5E0; quad 1 = C03745,C03745,7A70,7A70; quads 2,3 = C03745
-// x4. Retail's store order is provably not source order: the two quads with one colour come out
-// r3,r2,r1,r0 while the mixed quads come out r1,r0,r3,r2, i.e. cc1 groups stores by the constant
-// it holds - exactly what this 2.7.2 build does (it emits the F5E0 group before the 7A70 group
-// whatever the source order). maspsx has no base-register pass either (tools/maspsx/maspsx.py
-// only expands li/%hi), so the 39 base+offset stores need a cc1 that keeps a constant base in a
-// register: cdk, 90.34% here and fatal to four matched neighbours. That is a unit split, not a
-// source spelling - closed for source work after nine rounds.
-// ROUND 699 (redo lane): un-parked and re-measured this body from scratch: 26.13%, 424 vs retail's
-// 272 bytes, 106 vs 68 insns - identical to rounds 399/412/426/551/596/636/660/678.
-// New measurements this round (cc1_probe on an isolated snippet, so the unit's other functions
-// cannot interfere):
-// - 2.7.2-cdk -O2 -G8 scores 90.34 and gets FOUR of retail's five constant registers right already
-//   (0xFF7A70 to a0, 0xC03745 to v1, 8 to a2, 0x38 to a1, base in v0). Its single residual: the
-//   0xFFF5E0 pseudo is allocated v0, the same register as the base, so cdk has to hoist the F5E0
-//   store group above the la (retail: F5E0 in a1 with the groups in source order, 7A70 first). That
-//   is one allocator choice, not a source fact, and no spelling decides which value competes for v0.
-// - a volatile u8 pointer is byte-identical to the plain pointer form (424/106, 26.13): cse's address
-//   fold is not blocked by volatility, so that is not the escape either.
-// - SCHEDULING, measured on the same snippet (the four cells retail is judged on are: constants
-//   hoisted to the top / stores in source order / nine absolute plus thirty-nine base-register /
-//   constant registers a0,a1,v1,a2,0x38-in-a1):
-//     retail          hoisted  source-order  mixed            a0 a1 v1 a2 a1
-//     2.7.2 sched     hoisted  F5E0 group first  all absolute  -     (the unit preset, 26.13)
-//     2.7.2 nosched   first use  source-order  all absolute    -
-//     cdk sched       hoisted  F5E0 group first  mixed (1 store folded)  4 of 5 match (90.34)
-//     cdk nosched     first use  source-order  mixed (the +4 store folded)  F5E0 in v1
-//   So -fno-schedule-insns on cdk gives retail's store order AND retail's address mix, and leaves
-//   only the constant-load placement, the 0xFFF5E0 register and that one offset-0 store - i.e. no
-//   installed compiler is retail's, and the closest one (cdk, with or without scheduling) is a
-//   preset the unit cannot take. Do not re-derive this matrix; it is 4 probes of this body.
-// - decode confirmed against PSY-Q macro order: each 0x24 entry is a POLY_G4 in GP0 wire order - tag
-//   with len 8 at +3, then per vertex a colour word at +4/+0xC/+0x14/+0x1C and an xy word at
-//   +8/+0x10/+0x18/+0x20 (the existing WorldMapQuadPrim fields unk4/unkC/unk14/unk1C and xy0..xy3);
-//   the code byte 0x38 lands at +7, the top byte of the +4 colour word, which is why retail stores
-//   that word first and then fixes +7 with a separate sb.
-// Verdict unchanged: retail needs a cc1 that both keeps a constant base in a register (2.7.2 and
-// 2.6.0 fold it away, re-measured this round) and leaves the store groups in source order. cdk is the
-// former only, and switching the unit to it puts WorldMapInitGfxEnv at 65.09 and three more matched
-// neighbours below 100, so this is a unit-split decision for the orchestrator, not a source spelling.
-// ROUND 720 (redo lane): re-measured this body after a real unpark - it compiled, and the number is
-// not stale: 26.13%, 424 vs retail's 272 bytes, 106 vs 68 insns, as in rounds 399/412/426/551/596/
-// 636/660/678/699. twin_for: no twin. m2c_draft: byte-identical all-symbolic shape to the round-678
-// check (it types the forty stores D_8009D198.unkNN and folds the same way). Only 2.6.0, 2.7.2 and
-// 2.7.2-cdk are installed (no 2.8.1), so round 699's four-cell compiler matrix is the complete
-// search space. One symptom to add to that matrix: retail's LAST store (sb $a1,0xFF($v0)) sits in
-// the jr delay slot and the fold loses that too - the compile ends nop.
-// Verdict closed on every axis: retail needs a cc1 that keeps a constant base in a register (cdk
-// only) AND leaves the store groups in source order (2.7.2 only). cdk -fno-schedule-insns gets
-// both (round 699), so the remaining route is a unit split for the orchestrator, not a source
-// spelling: cdk puts WorldMapInitGfxEnv at 65.09, WorldMapFreeAreaResources 95.10,
-// WorldMapDecompressMapTables 97.53, func_800737EC 82.37, and cannot compile misc1.c as it stands
-// (mixed declarations elsewhere in the file, cc1 exit 33).
-// ROUND 740 (redo lane): un-parked and re-measured this body from scratch - 26.13%, 424 bytes
-// against retail's 272, 106 insns against 68, as in rounds 399/412/426/551/596/636/660/678/699/720.
-// Three measurements this round, all negative, all recorded so nobody re-runs them:
-// (1) BLOCK BOUNDARY (the round-599 'def in another block keeps the la' handle): an empty
-// do-while-0 between 'p = &D_8009D198;' and the first store is BYTE-IDENTICAL - 26.13 / 424 / 106.
-// gcc deletes the barrier in this straight-line body, and retail has no branch that could put the
-// definition in a real earlier block, so the 599 route needs a function with control flow, not this one.
-// (2) STRUCT-TYPED BASE, cc1_probe on four spellings: 'extern QuadPrimTable g;' with '&g.unk0[4]'
-// (nonzero addend, the round-442 survival shape), '&g_QuadTable[0].unk4', and a WorldMapQuadPrim*
-// element pointer (both p->unk4 and raw (u8*)p + NN stores). All four fold EVERY displacement to
-// 'sym+const' (sw $2,g_WorldMapQuadPrims+4 / +39 / +76 / +280): with several constant displacements
-// of one base in one block, the addend does not block the fold, so this is round 552's ceiling and
-// not round 442's survival.
-// (3) gcc-2.8.1-psx (decompals/old-gcc 0.17, sha256 f6f6e883...e1be0, unzipped to
-// tools/gcc-2.8.1-psx, then removed again) is now measured instead of assumed: 90.34% on this body
-// - the SAME number and shape as cdk 2.7.2 (base kept, 0xFFF5E0 competing for $v0). The unit
-// screened under it is not a 2.8.1 unit by a wide margin (WorldMapModeInitNop 100.00;
-// WorldMapUpdateFrameWithSlotProjection 97.15, WorldMapDecompressMapTables 95.77,
-// WorldMapFreeAreaResources 92.02, func_800737EC 85.56, WorldMapInitGfxEnv 63.84, the rest 61-97),
-// so 2.8.1 is closed for this overlay and the 90.34 class is what every non-2.7.2 cc1 in reach gives.
-// DECODE (verified against PSY-Q POLY_G4 this round): the region is g_WorldMapQuadPrims
-// (0x8009D194) = FOUR WorldMapQuadPrims of 0x48, each holding two 0x24 POLY_G4 packets
-// (g_WorldMapPrimPacketIndex picks one - func_800737EC). Per packet the stores are the four vertex
-// colour words at +4/+0xC/+0x14/+0x1C (0x00FF7A70, 0x00FFF5E0, 0x00C03745 against vertex RGB),
-// the packet length byte 8 at +3 (top byte of the tag word) and the POLY_G4 code 0x38 at +7 (top
-// byte of the +4 colour word, which is why retail stores that word before fixing +7 with an sb).
-// The body below is in retail store order and is ROUGH by necessity: the region has no C struct for
-// the tag/colour words, so it is u8* plus u32 casts.
-// ROUND 769 (redo lane): un-parked, re-measured from scratch: 26.13%, 424 bytes against retail
-// 272, 106 insns against 68 - as in rounds 399/412/426/551/596/636/660/678/699/720/740. Residual is
-// one named construct: 2.7.2 substitutes the SYMBOL_REF held by `p` into every store address, so all
-// 40 p[i] stores become `lui $at,%hi(D_8009D198+NN)` + store; retail keeps $v0 = &D_8009D198 and
-// writes 39 of them as NN($v0).
-// Two new negative measurements this round, both on an 8-store cc1 snippet, so they are the fold and
-// not the body: (1) gcc 2.7.2 cc1 has NO -fno-cse ("Invalid option"), so the register-holding-a-
-// symbol_ref propagation cannot be switched off from source or flags; -fforce-addr is byte-identical
-// (still every store absolute). (2) same snippet under 2.7.2-cdk does keep the base (`la $2` then
-// `sb $4,35($2)`), re-confirming that the split-unit route is a compiler question: cdk 90.34 on this
-// body, fatal to four matched neighbours, and misc1.c does not compile under it (cc1 exit 33).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_800736DC);
-#else
+// A POLY_G4 whose four vertex colours are written as whole words, 0x00BBGGRR; the
+// primitive code is the top byte of the first.
+typedef struct {
+    /* 0x00 */ u32 tag;
+    /* 0x04 */ u32 color0;
+    /* 0x08 */ u32 xy0;
+    /* 0x0C */ u32 color1;
+    /* 0x10 */ u32 xy1;
+    /* 0x14 */ u32 color2;
+    /* 0x18 */ u32 xy2;
+    /* 0x1C */ u32 color3;
+    /* 0x20 */ u32 xy3;
+} WorldMapQuadPrim; // Size: 0x24
+
+// The four backdrop quads, one packet per draw buffer (g_WorldMapPrimPacketIndex picks it).
+extern WorldMapQuadPrim g_WorldMapQuadPrims[WORLD_MAP_QUAD_COUNT][2];
+
+// Colours the backdrop quads: a sky gradient over the first two, ground haze below it.
 void func_800736DC(void) {
-    u8* p;
+    g_WorldMapQuadPrims[0][0].color0 = g_WorldMapQuadPrims[0][0].color1 =
+        g_WorldMapQuadPrims[0][1].color0 = g_WorldMapQuadPrims[0][1].color1 = 0xFF7A70;
+    g_WorldMapQuadPrims[0][0].color2 = g_WorldMapQuadPrims[0][0].color3 =
+        g_WorldMapQuadPrims[0][1].color2 = g_WorldMapQuadPrims[0][1].color3 = 0xFFF5E0;
+    setPolyG4(&g_WorldMapQuadPrims[0][0]);
+    setPolyG4(&g_WorldMapQuadPrims[0][1]);
 
-    p = &D_8009D198;
-    D_8009D1C4 = 0xFF7A70;
-    D_8009D1BC = 0xFF7A70;
-    D_8009D1A0 = 0xFF7A70;
-    *(u32*)p = 0xFF7A70;
-    D_8009D1D4 = 0xFFF5E0;
-    D_8009D1CC = 0xFFF5E0;
-    D_8009D1B0 = 0xFFF5E0;
-    D_8009D1A8 = 0xFFF5E0;
-    D_8009D197 = 8;
-    D_8009D19B = 0x38;
-    p[0x23] = 8;
-    p[0x27] = 0x38;
-    *(u32*)(p + 0x74) = 0xC03745;
-    *(u32*)(p + 0x6C) = 0xC03745;
-    *(u32*)(p + 0x50) = 0xC03745;
-    *(u32*)(p + 0x48) = 0xC03745;
-    *(u32*)(p + 0x84) = 0xFF7A70;
-    *(u32*)(p + 0x7C) = 0xFF7A70;
-    *(u32*)(p + 0x60) = 0xFF7A70;
-    *(u32*)(p + 0x58) = 0xFF7A70;
-    p[0x47] = 8;
-    p[0x4B] = 0x38;
-    p[0x6B] = 8;
-    p[0x6F] = 0x38;
-    *(u32*)(p + 0xCC) = 0xC03745;
-    *(u32*)(p + 0xC4) = 0xC03745;
-    *(u32*)(p + 0xBC) = 0xC03745;
-    *(u32*)(p + 0xB4) = 0xC03745;
-    *(u32*)(p + 0xA8) = 0xC03745;
-    *(u32*)(p + 0xA0) = 0xC03745;
-    *(u32*)(p + 0x98) = 0xC03745;
-    *(u32*)(p + 0x90) = 0xC03745;
-    p[0x8F] = 8;
-    p[0x93] = 0x38;
-    p[0xB3] = 8;
-    p[0xB7] = 0x38;
-    *(u32*)(p + 0x114) = 0xC03745;
-    *(u32*)(p + 0x10C) = 0xC03745;
-    *(u32*)(p + 0x104) = 0xC03745;
-    *(u32*)(p + 0xFC) = 0xC03745;
-    *(u32*)(p + 0xF0) = 0xC03745;
-    *(u32*)(p + 0xE8) = 0xC03745;
-    *(u32*)(p + 0xE0) = 0xC03745;
-    *(u32*)(p + 0xD8) = 0xC03745;
-    p[0xD7] = 8;
-    p[0xDB] = 0x38;
-    p[0xFB] = 8;
-    p[0xFF] = 0x38;
+    g_WorldMapQuadPrims[1][0].color0 = g_WorldMapQuadPrims[1][0].color1 =
+        g_WorldMapQuadPrims[1][1].color0 = g_WorldMapQuadPrims[1][1].color1 = 0xC03745;
+    g_WorldMapQuadPrims[1][0].color2 = g_WorldMapQuadPrims[1][0].color3 =
+        g_WorldMapQuadPrims[1][1].color2 = g_WorldMapQuadPrims[1][1].color3 = 0xFF7A70;
+    setPolyG4(&g_WorldMapQuadPrims[1][0]);
+    setPolyG4(&g_WorldMapQuadPrims[1][1]);
+
+    g_WorldMapQuadPrims[2][0].color0 = g_WorldMapQuadPrims[2][0].color1 =
+        g_WorldMapQuadPrims[2][0].color2 = g_WorldMapQuadPrims[2][0].color3 =
+        g_WorldMapQuadPrims[2][1].color0 = g_WorldMapQuadPrims[2][1].color1 =
+        g_WorldMapQuadPrims[2][1].color2 = g_WorldMapQuadPrims[2][1].color3 = 0xC03745;
+    setPolyG4(&g_WorldMapQuadPrims[2][0]);
+    setPolyG4(&g_WorldMapQuadPrims[2][1]);
+
+    g_WorldMapQuadPrims[3][0].color0 = g_WorldMapQuadPrims[3][0].color1 =
+        g_WorldMapQuadPrims[3][0].color2 = g_WorldMapQuadPrims[3][0].color3 =
+        g_WorldMapQuadPrims[3][1].color0 = g_WorldMapQuadPrims[3][1].color1 =
+        g_WorldMapQuadPrims[3][1].color2 = g_WorldMapQuadPrims[3][1].color3 = 0xC03745;
+    setPolyG4(&g_WorldMapQuadPrims[3][0]);
+    setPolyG4(&g_WorldMapQuadPrims[3][1]);
 }
-#endif
 
 
 
@@ -1729,22 +1549,6 @@ void func_800736DC(void) {
 extern MATRIX g_WorldMapViewMatrix;
 extern SVECTOR g_WorldMapQuadVertices[16];
 
-// The four quad primitives the world map projects each frame, 0x48 bytes each
-// at g_WorldMapQuadPrims; g_WorldMapPrimPacketIndex picks the half of the buffer this frame draws from.
-typedef struct {
-    /* 0x00 */ u32 tag; // OT link word, rewritten by addPrim
-    /* 0x04 */ u32 unk4;
-    /* 0x08 */ u32 xy0; // RotTransPers4 output, one packed (x,y) per vertex
-    /* 0x0C */ u32 unkC;
-    /* 0x10 */ u32 xy1;
-    /* 0x14 */ u32 unk14;
-    /* 0x18 */ u32 xy2;
-    /* 0x1C */ u32 unk1C;
-    /* 0x20 */ u32 xy3;
-    /* 0x24 */ u8 unk24[0x24];
-} WorldMapQuadPrim; // Size: 0x48
-
-extern u8 g_WorldMapQuadPrims[];
 extern s32 g_WorldMapPrimPacketIndex;
 extern s32 g_GfxOTDepthShift;
 
@@ -1771,7 +1575,6 @@ extern void SetTransMatrix(MATRIX* m);
 void func_800737EC(void) {
     WorldMapProjectionScratch* pScratch;
     SVECTOR* pVec;
-    WorldMapQuadPrim* pBase;
     WorldMapQuadPrim* pPrim;
     s32 i;
     s32 nOtz;
@@ -1789,9 +1592,7 @@ void func_800737EC(void) {
     SetTransMatrix((MATRIX*)0x1F800008);
     pVec = g_WorldMapQuadVertices;
     for (i = 0; i < WORLD_MAP_QUAD_COUNT; i++, pVec += 4) {
-        pBase = (WorldMapQuadPrim*)(g_WorldMapQuadPrims + g_WorldMapPrimPacketIndex * 0x24);
-        // the sum has to stay integer arithmetic: `&pBase[i]` flips the addu operands
-        pPrim = (WorldMapQuadPrim*)(i * sizeof(WorldMapQuadPrim) + (s32)pBase);
+        pPrim = &g_WorldMapQuadPrims[i][g_WorldMapPrimPacketIndex];
         nOtz = RotTransPers4(pVec, pVec + 1, pVec + 2, pVec + 3,
                              (long*)&pPrim->xy0, (long*)&pPrim->xy1,
                              (long*)&pPrim->xy2, (long*)&pPrim->xy3,
