@@ -35,19 +35,16 @@ extern s32 g_FieldPartyActorSlots[];
 
 // PARKED 99.39%, 1076 bytes against retail's 1080. Only case 2 differs: retail keeps g_FieldActors in a0
 // (v0 here) and the current actor in a1 (a2 here), and has a nop after 'lw s0,0x4C(v1)'.
-// Likely cause: before the radius line retail had an 'if' on a low-16 bit of the current actor's flags or
-// scriptFlags.flags, and what it did was dead. The test ends a basic block, so it steers scheduling
-// and allocation, and the last jump pass deletes it. It matches exactly with, for example,
+// Lead: it matches exactly without the pTailActor copy in case 2 and with a dead 'if' on a low-16 bit of the
+// current actor's flags before the radius line, for example
 //     if (g_FieldScriptVMCurActor->scriptFlags.flags & 0x8000) {
 //         angle = g_FieldScriptVMCurActor->lockedRotationY;
 //     }
-// before the radius line, or with radius, x or pTailActor assigned there and then overwritten, or with
-// the radius line in both arms. All of these are probes. The bytes do not say which variable it was,
-// but it must be one the function also reads: an empty body, or a variable that is never read, is
-// removed too early and changes nothing (so an empty debug macro is not it). A test after the radius
-// line, or of the target actor, arg0 or either solidRange, does not match.
-// A do-while(0) around the actor and radius lines gives a better diff (10 lines), not a match.
-// The parked BattleDecodePartAnim (battling misc14.c) shows the same trace, twice.
+// The test ends a basic block and the last jump pass deletes it. This is a probe: the bytes show neither the bit
+// nor the variable (radius, x and pTailActor also work), and no sibling names them. FieldScriptVMStepActorMove
+// (misc7.c) has the same case 2 with no such test; both functions read 0x8000 and lockedRotationY only later,
+// when the walk ends. Compiled-out debug forms ('if (0) { while (1); }', 'while (0)', empty macros) and
+// do-while(0) groups anywhere in the case do not match (best 6 lines off).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc12", FieldScriptVMStepActorWalk);
 #else
