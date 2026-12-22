@@ -1708,6 +1708,8 @@ s32 func_80083288(int actorIndex, FieldActorModelBounds* pBounds, int refX, int 
     }
 rotate:
     RotMatrix(&pScratch->rotation, &pScratch->workMatrix);
+    // g_Scene + 0x180 is g_FieldActors; retail keeps that address in a register, as in
+    // FieldProjectActorOriginToScreen
     ppActorSlots = (FieldActor**)((u8*)&g_Scene + 0x180);
     MulMatrix2(&(*ppActorSlots)[actorIndex].transformMatrix, &pScratch->workMatrix);
     pScratch->workMatrix.t[0] = g_FieldActors[actorIndex].transformMatrix.t[0];
