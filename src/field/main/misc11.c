@@ -227,11 +227,11 @@ void GfxLineScrollInitialize(LineScroll*, s16, s16, s16, s16, s16, s16, s16, u8*
 void FieldScriptVMHandlerCreateLineScroll(void) {
     int count;
     int value;
-    int arg1;
-    int arg3;
-    int arg5;
-    int arg7;
-    int argB;
+    int x;
+    int y;
+    int modulus;
+    int width;
+    int destX;
     int i;
 
     if (g_FieldScriptRoutineRunning == 0 && g_FieldLineScrolls.numLineScrolls < FIELD_LINE_SCROLL_MAX) {
@@ -243,12 +243,12 @@ void FieldScriptVMHandlerCreateLineScroll(void) {
         for (i = 0; i < count; i++) {
             g_FieldLineScrolls.pDatas[g_FieldLineScrolls.numLineScrolls][i] = value;
         }
-        arg1 = (s16)FieldScriptVMGetInstructionArgument(1);
-        arg3 = (s16)FieldScriptVMGetInstructionArgument(3);
-        arg5 = (s16)FieldScriptVMGetInstructionArgument(5);
-        arg7 = (s16)FieldScriptVMGetInstructionArgument(7);
-        argB = (s16)FieldScriptVMGetInstructionArgument(0xB);
-        GfxLineScrollInitialize(g_FieldLineScrolls.pLineScrolls[g_FieldLineScrolls.numLineScrolls], arg1, arg3, arg5, arg7, count, argB, (s16)FieldScriptVMGetInstructionArgument(0xD),
+        x = (s16)FieldScriptVMGetInstructionArgument(1);
+        y = (s16)FieldScriptVMGetInstructionArgument(3);
+        modulus = (s16)FieldScriptVMGetInstructionArgument(5);
+        width = (s16)FieldScriptVMGetInstructionArgument(7);
+        destX = (s16)FieldScriptVMGetInstructionArgument(0xB);
+        GfxLineScrollInitialize(g_FieldLineScrolls.pLineScrolls[g_FieldLineScrolls.numLineScrolls], x, y, modulus, width, count, destX, (s16)FieldScriptVMGetInstructionArgument(0xD),
                                 g_FieldLineScrolls.pDatas[g_FieldLineScrolls.numLineScrolls]);
         g_FieldLineScrolls.numLineScrolls++;
     }
@@ -854,10 +854,10 @@ void FieldScriptVMHandlerLockPlayerControl(void) {
 // Arg2 = Write address
 void FieldScriptVMHandlerCopyScriptByte(void) {
     unsigned short offset;
-    unsigned short arg1;
+    unsigned short tableOffset;
 
-    arg1 = FieldScriptVMGetInstructionArgument(1);
-    offset = arg1 + FieldScriptVMGetArgument(5);
+    tableOffset = FieldScriptVMGetInstructionArgument(1);
+    offset = tableOffset + FieldScriptVMGetArgument(5);
     FieldScriptMemoryWriteU16(
         SCRIPT_IMM_ARG(2), 
         SCRIPT_READ_U8(offset)
@@ -869,14 +869,14 @@ void FieldScriptVMHandlerCopyScriptByte(void) {
 // Arg1 + Arg3 = Offset in script to short to write
 // Arg3: Write address
 void FieldScriptVMHandlerCopyScriptShort(void) {
-    int arg1;
+    int tableOffset;
     int nAddress;
     unsigned short nOffset;
     int nValue;
-    int arg3;
+    int unused;
 
-    arg1 = FieldScriptVMGetInstructionArgument(1);
-    nOffset = arg1 + FieldScriptVMGetArgument(5);
+    tableOffset = FieldScriptVMGetInstructionArgument(1);
+    nOffset = tableOffset + FieldScriptVMGetArgument(5);
     if (SCRIPT_READ_U8_REL(7) == 0) {
         // W/O carry
         FieldScriptMemoryWriteU16(
@@ -1003,7 +1003,7 @@ void FieldScriptVMHandlerStepActorMoveOn() {
 }
 
 void FieldScriptVMHandlerStepActorMoveOff(void) {
-    ActorData* temp_a1;
+    ActorData* unused;
     int angle;
     int delta;
     

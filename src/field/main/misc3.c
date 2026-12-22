@@ -558,7 +558,7 @@ extern void* g_FieldDialogs;
 extern u8 g_GameSkinRecords[];
 
 extern void FieldResetState(void);
-extern void func_8007A5C4(void);
+extern void FieldInitCompassShadowQuads(void);
 extern void FieldInitCameraAndLights(s16* pData);
 extern void FieldAllocActorData(int actorIndex);
 extern void FieldSnapPartyToPlayer(void);
@@ -676,7 +676,7 @@ void FieldLoad(void) {
     FieldInitTableQuad((Quad*)&g_FieldCompassMarkerQuads[2], 6, 6, 1);
     FieldInitTableQuad((Quad*)&g_FieldCompassMarkerQuads[3], 7, 7, 1);
     FieldInitTableQuad((Quad*)&g_FieldCompassMarkerQuads[4], 8, 8, 1);
-    func_8007A5C4();
+    FieldInitCompassShadowQuads();
 
     size = STAGED_SIZE(SCENE_SECTION_TIM_PACKAGE) + 0x10;
     pFile = HeapAlloc(size, 1);

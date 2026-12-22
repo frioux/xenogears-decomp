@@ -41,13 +41,13 @@ void FieldMatrixResetTranslation(MATRIX *matrix) {
 void FieldComputeSceneMatrices(void) {
     VECTOR scale;
     MATRIX _unused;
-    MATRIX sp40;
+    MATRIX composed;
     long flag;
 
     RotMatrix(&g_Scene.camRotation, &g_Scene.camRotationMatrix);
     FieldMatrixResetTranslation(&g_Scene.camRotationMatrix);
-    CompMatrix(&g_Scene.camRotationMatrix, &g_Scene.viewMatrix, &sp40);
-    FieldMatrixCopy(&g_Scene.viewMatrix, &sp40);
+    CompMatrix(&g_Scene.camRotationMatrix, &g_Scene.viewMatrix, &composed);
+    FieldMatrixCopy(&g_Scene.viewMatrix, &composed);
     RotMatrix(&g_Scene.worldRotation, &g_Scene.worldRotationMatrix);
     FieldMatrixResetTranslation(&g_Scene.worldRotationMatrix);
     RotMatrix(&g_Scene.worldRotation, &g_Scene.worldToScreenMatrix);

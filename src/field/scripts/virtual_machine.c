@@ -421,7 +421,7 @@ extern void LibGearSetModelAnimation(u16 modelIndex, u16 bits, s32 arg2);
 
 // Restore the models' animations on return to the field, then apply the screen
 // shake to the actors the scripts are not moving
-void func_800A24C4(void) {
+void FieldRestoreActorsOnReturn(void) {
     int i;
     ActorData* pActorData;
     VECTOR unused; // the original frame has 16 bytes nothing touches

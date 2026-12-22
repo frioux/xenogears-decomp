@@ -283,10 +283,10 @@ extern const char g_StrFieldMoveCheck3Tag[];
 void FieldUpdateActorExternalMovement(int actorIndex, FieldActor* pFieldActor, ActorData* pActor);
 void FieldUpdateActorMovement(int actorIndex, FieldActor* pFieldActor, ActorData* pActor);
 void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, ActorData* pActor);
-s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pActor, int arg4);
+s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pActor, int hitCount);
 void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, ActorData* pActor);
 void FieldUpdatePartyFollowers(void);
-void FieldSetGearModelAnimationForActor(int arg0, int actorId, FieldActor* pActor);
+void FieldSetGearModelAnimationForActor(int pSprite, int animationId, FieldActor* pFieldActor);
 void SpritePlayAnimation(int, int);
 
 void FieldUpdateActors(void) {
@@ -1754,7 +1754,7 @@ extern void FieldRecordLeaderTrail(int actorIndex);
 extern const char g_StrFieldErrorId1Format[]; // "ERROR ID1 ACT=%d\n"
 extern const char g_StrFieldErrorId0Format[]; // "ERROR ID0 ACT=%d\n"
 
-s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pActor, s32 arg4) {
+s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pActor, s32 hitCount) {
     SpriteData* pSprite;
     s32 setHeights[4];
     s32 setRanges[4];
@@ -1892,10 +1892,10 @@ s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, Actor
         pActor->fallSpeed = 0;
     }
     if (g_FieldWalkOverrideActive != 0) {
-        if ((u32)arg4 < 2) {
+        if ((u32)hitCount < 2) {
             pSprite->groundY = y;
         }
-    } else if (arg4 != 0) {
+    } else if (hitCount != 0) {
         if (pSprite->groundY < y + 0xA) {
             pActor->canInteract = 0xFF;
         }

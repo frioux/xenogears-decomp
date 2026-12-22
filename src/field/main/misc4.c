@@ -183,7 +183,7 @@ extern void SoundStopAudioManager(AudioManager* manager);
 extern void SoundDestroyAudioManager(AudioManager* pManager);
 extern void SoundFreeWdsEntry(SoundWDSEntry* pTargetEntry);
 extern void SoundFreeLoadedWdsAndAudioManager(void);
-extern void func_800A24C4(void);
+extern void FieldRestoreActorsOnReturn(void);
 extern void FontFree(void);
 
 // Loads the scene map, fades the field in, runs it until the state machine
@@ -284,7 +284,7 @@ void FieldLoadSceneAndRun(void) {
         SoundFreeWdsEntry(g_GameCurLoadedWDS);
         g_WorldMapAudioManagerLoaded = 0;
     }
-    func_800A24C4();
+    FieldRestoreActorsOnReturn();
     g_GameStagedFileSyncCount = 0;
     g_GamePartySkinsInitialized = 0;
     FieldRenderSync();
@@ -905,41 +905,41 @@ void FieldClampPolyFT4UVs(POLY_FT4* poly, short u0, short v0, short u1, short v1
     poly->v3 = v3;
 }
 
-extern u_short D_800ADE30[]; // X0,Z0 -> X3,Z3 positions per direction
-extern u_char D_800ADE70[];  // U0,V0 -> U3,V3s per direction
-extern Quad D_800B0FEC[];
+extern u_short g_FieldCompassShadowPositions[]; // X0,Z0 -> X3,Z3 positions per direction
+extern u_char g_FieldCompassShadowUVs[];  // U0,V0 -> U3,V3s per direction
+extern Quad g_FieldCompassShadowQuads[];
 
-void func_8007A5C4(void) {
+void FieldInitCompassShadowQuads(void) {
     int i;
     Quad* pQuad;
     POLY_FT4* pPoly;
     POLY_FT4* pNextPoly;
 
     for (i = 0; i < 4; i++) {
-        pQuad = &D_800B0FEC[i];
-        pPoly = &D_800B0FEC[i].polys[0];
-        pNextPoly = &D_800B0FEC[i].polys[1];
+        pQuad = &g_FieldCompassShadowQuads[i];
+        pPoly = &g_FieldCompassShadowQuads[i].polys[0];
+        pNextPoly = &g_FieldCompassShadowQuads[i].polys[1];
 
         SetPolyFT4(pPoly);
-        pQuad->vertices[0].vx = D_800ADE30[i * 8 + 0];
+        pQuad->vertices[0].vx = g_FieldCompassShadowPositions[i * 8 + 0];
         pQuad->vertices[0].vy = 0;
-        pQuad->vertices[0].vz = D_800ADE30[i * 8 + 1];
-        pQuad->vertices[1].vx = D_800ADE30[i * 8 + 2];
+        pQuad->vertices[0].vz = g_FieldCompassShadowPositions[i * 8 + 1];
+        pQuad->vertices[1].vx = g_FieldCompassShadowPositions[i * 8 + 2];
         pQuad->vertices[1].vy = 0;
-        pQuad->vertices[1].vz = D_800ADE30[i * 8 + 3];
-        pQuad->vertices[2].vx = D_800ADE30[i * 8 + 4];
+        pQuad->vertices[1].vz = g_FieldCompassShadowPositions[i * 8 + 3];
+        pQuad->vertices[2].vx = g_FieldCompassShadowPositions[i * 8 + 4];
         pQuad->vertices[2].vy = 0;
-        pQuad->vertices[2].vz = D_800ADE30[i * 8 + 5];
-        pQuad->vertices[3].vx = D_800ADE30[i * 8 + 6];
+        pQuad->vertices[2].vz = g_FieldCompassShadowPositions[i * 8 + 5];
+        pQuad->vertices[3].vx = g_FieldCompassShadowPositions[i * 8 + 6];
         pQuad->vertices[3].vy = 0;
-        pQuad->vertices[3].vz = D_800ADE30[i * 8 + 7];
+        pQuad->vertices[3].vz = g_FieldCompassShadowPositions[i * 8 + 7];
         setRGB0(pPoly, 0x80, 0x80, 0x80);
 
         FieldClampPolyFT4UVs(pPoly,
-            D_800ADE70[i * 8 + 0], D_800ADE70[i * 8 + 1] + 0xC0,
-            D_800ADE70[i * 8 + 2], D_800ADE70[i * 8 + 3] + 0xC0,
-            D_800ADE70[i * 8 + 4], D_800ADE70[i * 8 + 5] + 0xC0,
-            D_800ADE70[i * 8 + 6], D_800ADE70[i * 8 + 7] + 0xC0);
+            g_FieldCompassShadowUVs[i * 8 + 0], g_FieldCompassShadowUVs[i * 8 + 1] + 0xC0,
+            g_FieldCompassShadowUVs[i * 8 + 2], g_FieldCompassShadowUVs[i * 8 + 3] + 0xC0,
+            g_FieldCompassShadowUVs[i * 8 + 4], g_FieldCompassShadowUVs[i * 8 + 5] + 0xC0,
+            g_FieldCompassShadowUVs[i * 8 + 6], g_FieldCompassShadowUVs[i * 8 + 7] + 0xC0);
 
         SetSemiTrans(pPoly, 1);
         pPoly->tpage = GetTPage(0, 2, 0x280, 0x1C0);
@@ -1138,11 +1138,11 @@ void FieldSetControllerBuffers(void* controllerBuffer1, void* controllerBuffer2)
     g_pFieldControllerBuffer2 = controllerBuffer2;
 }
 
-void FieldSetMouseLimits(int arg0, int arg1, int arg2, int arg3) {
-    g_FieldMouseLimitMinX = arg0 * g_FieldMouseSpeedX;
-    g_FieldMouseLimitMaxX = arg1 * g_FieldMouseSpeedX;
-    g_FieldMouseLimitMinY = arg2 * g_FieldMouseSpeedY;
-    g_FieldMouseLimitMaxY = arg3 * g_FieldMouseSpeedY;
+void FieldSetMouseLimits(int minX, int maxX, int minY, int maxY) {
+    g_FieldMouseLimitMinX = minX * g_FieldMouseSpeedX;
+    g_FieldMouseLimitMaxX = maxX * g_FieldMouseSpeedX;
+    g_FieldMouseLimitMinY = minY * g_FieldMouseSpeedY;
+    g_FieldMouseLimitMaxY = maxY * g_FieldMouseSpeedY;
 }
 
 void FieldSetMouseSpeed(u_short xSpeed, u_short ySpeed) {

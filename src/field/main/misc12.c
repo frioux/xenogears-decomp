@@ -627,7 +627,7 @@ arrived:
     return -1;
 }
 
-void FieldScriptVMSetFlag21CF(void) {
+void FieldScriptVMForcePlayerWalk(void) {
     g_FieldPlayerWalkForced = 1;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
@@ -749,10 +749,10 @@ void FieldScriptWriteSceneScreenZ(void) {
 }
 
 void FieldScriptSetSceneScreenZInterpolation(void) {
-    int arg1 = FieldScriptVMGetArgument(1);
-    int arg3 = FieldScriptVMGetArgument(3);
+    int screenZ = FieldScriptVMGetArgument(1);
+    int duration = FieldScriptVMGetArgument(3);
 
-    FieldSceneStartScreenZInterpolation(arg1, arg3);
+    FieldSceneStartScreenZInterpolation(screenZ, duration);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }
 

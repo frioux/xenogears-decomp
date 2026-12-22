@@ -183,7 +183,7 @@ extern RECT g_FieldFadedImageRect[];
 extern s32 g_FieldScreenRestorePending;
 extern void func_80026F44(s32 count, s32 level, u16* pDst, u16* pSrc);
 
-void func_800871B0(void) {
+void FieldScriptRunImageFade(void) {
     u8 command = SCRIPT_READ_U8_REL(1);
     s32 h;
     s32 offset;
@@ -237,21 +237,21 @@ void FieldScriptSetCharacterByte(void) {
 }
 
 void FieldScriptWriteScaledU16Pair(void) {
-    int arg1, arg2, arg3, arg4, arg5, arg6;
+    int scaleX, scaleZ, divisorX, divisorZ, x, z;
     int value1, value2;
 
-    arg1 = FieldScriptVMGetArgument(ARG(1));
-    arg2 = FieldScriptVMGetArgument(ARG(2));
-    arg3 = FieldScriptVMGetArgument(ARG(3));
-    arg4 = FieldScriptVMGetArgument(ARG(4));
-    arg5 = FieldScriptVMGetArgument(ARG(5));
-    arg6 = FieldScriptVMGetArgument(ARG(6));
+    scaleX = FieldScriptVMGetArgument(ARG(1));
+    scaleZ = FieldScriptVMGetArgument(ARG(2));
+    divisorX = FieldScriptVMGetArgument(ARG(3));
+    divisorZ = FieldScriptVMGetArgument(ARG(4));
+    x = FieldScriptVMGetArgument(ARG(5));
+    z = FieldScriptVMGetArgument(ARG(6));
 
     value1 = CONV_TO_GTE(
-        CONV_FROM_GTE(arg5) / arg3 * arg1
+        CONV_FROM_GTE(x) / divisorX * scaleX
     );
     value2 = CONV_TO_GTE(
-        CONV_FROM_GTE(arg6) / arg4 * arg2
+        CONV_FROM_GTE(z) / divisorZ * scaleZ
     );
     
     FieldScriptMemoryWriteU16(
@@ -2717,7 +2717,7 @@ void FieldStreamStartImage(void) {
     }
 }
 
-void func_8008EC30(void) {
+void FieldScriptStartStream(void) {
     int value;
 
     if (g_FieldBattleGate == 0) {
