@@ -61,13 +61,21 @@ typedef struct {
 
 // The scratchpad block the tile geometry is built in: the three VECTOR slots at the
 // base (the edge vectors and their normal) and, at 0xA0, the corner heights the quad
-// phase stores. volatile because the block is shared memory: the tail read has to
-// happen where it is written.
+// phase stores.
+typedef struct {
+    /* 0x0 */ u16 vx;
+    /* 0x2 */ u16 vy;
+    /* 0x4 */ u16 vz;
+    /* 0x6 */ u16 pad;
+} WorldMapTileCorner; // Size: 0x8
+
 typedef struct {
     /* 0x000 */ VECTOR edges[3];
     /* 0x030 */ u8 unk30[0x70];
-    /* 0x0A0 */ volatile u16 cornerHeight[4 * 2];
-} WorldMapTileGridScratch; // Size: 0xB0
+    /* 0x0A0 */ WorldMapTileCorner cornerHeight[4];
+} WorldMapTileGridScratch; // Size: 0xC0
+
+#define WORLD_MAP_TILE_EDGES ((VECTOR*)0x1F800000)
 
 // World map tile cell: the zone grids (0x510 bytes, where WorldMapGetTileValue
 // reads its values at) followed by the sub-cell values.
@@ -598,25 +606,16 @@ s32 WorldMapGetTilePlaneHeight(s32 x, s32 z) {
     WorldMapInterpolatePlaneHeight(&a, &b, &c);
     return a.y << 3;
 }
-// PARKED at 98.15%, 1072 bytes and 268 insns = retail. Residual (relocation names aside): retail
-// stores edges[2].z = 0 before the sll/sra that sign-extends the corner height, this body after it
-// (two words, plus the call setup's order around them). Ruled out: statement orders, an s16/u16/s32
-// height, x in a variable, setVector, the stores in both arms. A single do-while(0) block does not
-// move it; two of them do (probe, not used).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_80093A5C);
-#else
+
 s32 func_80093A5C(s32 x, s32 z) {
     WorldMapTileZoneCell* pCell;
     WorldMapTileGridScratch* pScratch;
     s32 xa;
     s32 za;
     s32 x0;
-    s32 new_var;
     s32 z0;
     s32 angle;
     s32 phase;
-    s32 height;
     s32 sum;
     s32 subX;
     s32 subZ;
@@ -653,56 +652,50 @@ s32 func_80093A5C(s32 x, s32 z) {
     if (pCell->flags & WORLD_MAP_ZONE_CELL_UP_CORNER) {
         sum = subX * g_WorldMapTileDiagonalAxes[1].x + (-subZ) * g_WorldMapTileDiagonalAxes[1].z;
         if (sum < 0) {
-            *(s32*)0x1F800000 = 0x80;
-            *(s32*)0x1F800008 = -0x80;
-            *(s32*)0x1F800010 = 0;
-            *(s32*)0x1F800018 = -0x80;
-            *(s32*)0x1F800004 = WORLD_MAP_TILE_POS[3].vy - WORLD_MAP_TILE_POS[0].vy;
-            *(s32*)0x1F800014 = WORLD_MAP_TILE_POS[2].vy - WORLD_MAP_TILE_POS[0].vy;
+            WORLD_MAP_TILE_EDGES[0].vx = 0x80;
+            WORLD_MAP_TILE_EDGES[0].vz = -0x80;
+            WORLD_MAP_TILE_EDGES[1].vx = 0;
+            WORLD_MAP_TILE_EDGES[1].vz = -0x80;
+            WORLD_MAP_TILE_EDGES[0].vy = WORLD_MAP_TILE_POS[3].vy - WORLD_MAP_TILE_POS[0].vy;
+            WORLD_MAP_TILE_EDGES[1].vy = WORLD_MAP_TILE_POS[2].vy - WORLD_MAP_TILE_POS[0].vy;
         } else {
-            *(s32*)0x1F800000 = 0x80;
-            *(s32*)0x1F800010 = 0x80;
-            *(s32*)0x1F800008 = 0;
-            *(s32*)0x1F800018 = -0x80;
-            *(s32*)0x1F800004 = WORLD_MAP_TILE_POS[1].vy - WORLD_MAP_TILE_POS[0].vy;
-            *(s32*)0x1F800014 = WORLD_MAP_TILE_POS[3].vy - WORLD_MAP_TILE_POS[0].vy;
+            WORLD_MAP_TILE_EDGES[0].vx = 0x80;
+            WORLD_MAP_TILE_EDGES[1].vx = 0x80;
+            WORLD_MAP_TILE_EDGES[0].vz = 0;
+            WORLD_MAP_TILE_EDGES[1].vz = -0x80;
+            WORLD_MAP_TILE_EDGES[0].vy = WORLD_MAP_TILE_POS[1].vy - WORLD_MAP_TILE_POS[0].vy;
+            WORLD_MAP_TILE_EDGES[1].vy = WORLD_MAP_TILE_POS[3].vy - WORLD_MAP_TILE_POS[0].vy;
         }
     } else {
         sum = (subX - 0x10000) * g_WorldMapTileDiagonalAxes[0].x + (-subZ) * g_WorldMapTileDiagonalAxes[0].z;
         if (sum < 0) {
-            *(s32*)0x1F800000 = -0x80;
-            *(s32*)0x1F800008 = -0x80;
-            *(s32*)0x1F800010 = -0x80;
-            *(s32*)0x1F800018 = 0;
-            *(s32*)0x1F800004 = WORLD_MAP_TILE_POS[2].vy - WORLD_MAP_TILE_POS[1].vy;
-            *(s32*)0x1F800014 = WORLD_MAP_TILE_POS[0].vy - WORLD_MAP_TILE_POS[1].vy;
+            WORLD_MAP_TILE_EDGES[0].vx = -0x80;
+            WORLD_MAP_TILE_EDGES[0].vz = -0x80;
+            WORLD_MAP_TILE_EDGES[1].vx = -0x80;
+            WORLD_MAP_TILE_EDGES[1].vz = 0;
+            WORLD_MAP_TILE_EDGES[0].vy = WORLD_MAP_TILE_POS[2].vy - WORLD_MAP_TILE_POS[1].vy;
+            WORLD_MAP_TILE_EDGES[1].vy = WORLD_MAP_TILE_POS[0].vy - WORLD_MAP_TILE_POS[1].vy;
         } else {
-            *(s32*)0x1F800000 = 0;
-            *(s32*)0x1F800008 = -0x80;
-            *(s32*)0x1F800010 = -0x80;
-            *(s32*)0x1F800018 = -0x80;
-            *(s32*)0x1F800004 = WORLD_MAP_TILE_POS[3].vy - WORLD_MAP_TILE_POS[1].vy;
-            *(s32*)0x1F800014 = WORLD_MAP_TILE_POS[2].vy - WORLD_MAP_TILE_POS[1].vy;
+            WORLD_MAP_TILE_EDGES[0].vx = 0;
+            WORLD_MAP_TILE_EDGES[0].vz = -0x80;
+            WORLD_MAP_TILE_EDGES[1].vx = -0x80;
+            WORLD_MAP_TILE_EDGES[1].vz = -0x80;
+            WORLD_MAP_TILE_EDGES[0].vy = WORLD_MAP_TILE_POS[3].vy - WORLD_MAP_TILE_POS[1].vy;
+            WORLD_MAP_TILE_EDGES[1].vy = WORLD_MAP_TILE_POS[2].vy - WORLD_MAP_TILE_POS[1].vy;
         }
     }
     OuterProduct0(pScratch->edges + 1, pScratch->edges, pScratch->edges + 2);
     VectorNormal(pScratch->edges + 2, pScratch->edges);
-    ((WorldMapPos*)&pScratch->edges[1])->x = (x >> 12) & 0x7F;
-    ((WorldMapPos*)&pScratch->edges[1])->z = -((z >> 12) & 0x7F);
-    new_var = 0x80;
-    if (pCell->flags & new_var) {
-        height = (s16)pScratch->cornerHeight[1];
-        ((WorldMapPos*)&pScratch->edges[2])->x = 0;
+    pScratch->edges[1].vx = (x >> 12) & 0x7F;
+    pScratch->edges[1].vz = -((z >> 12) & 0x7F);
+    if (pCell->flags & 0x80) {
+        setVector(&pScratch->edges[2], 0, (s16)pScratch->cornerHeight[0].vy, 0);
     } else {
-        height = (s16)pScratch->cornerHeight[5];
-        ((WorldMapPos*)&pScratch->edges[2])->x = new_var;
+        setVector(&pScratch->edges[2], 0x80, (s16)pScratch->cornerHeight[1].vy, 0);
     }
-    ((WorldMapPos*)&pScratch->edges[2])->z = 0;
-    ((WorldMapPos*)&pScratch->edges[2])->y = height;
     WorldMapInterpolatePlaneHeight((WorldMapPos*)&pScratch->edges[1], (WorldMapPos*)&pScratch->edges[2], (WorldMapPos*)pScratch->edges);
-    return ((WorldMapPos*)&pScratch->edges[1])->y << 12;
+    return pScratch->edges[1].vy << 12;
 }
-#endif
 
 
 
