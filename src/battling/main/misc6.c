@@ -72,9 +72,9 @@ extern u16 g_BattleTextClut;
 
 // The battle's TIM archive header, as far as the text loader reads it.
 typedef struct {
-    /* 0x00 */ u8 unk0[0x3C];
+    /* 0x00 */ u8 pad0[0x3C];
     /* 0x3C */ u_long* fontTim;
-    /* 0x40 */ u8 unk40[0x24];
+    /* 0x40 */ u8 pad40[0x24];
     /* 0x64 */ u_long* timedSpriteTim;
 } BattleTextArchive;
 
@@ -88,14 +88,14 @@ extern BattleDrawRecord g_BattleTextSpriteRecords[];
 
 // 0x20-byte entry of the g_BattleFighterActionRows table; BattleBuildFighterList reads only the s16 at 0x4.
 typedef struct {
-    /* 0x00 */ u8 unk0[4];
+    /* 0x00 */ u8 pad0[4];
     /* 0x04 */ s16 requiredProgress; // entry is queued once g_GameState.fieldScriptMemory[0] reaches it
-    /* 0x06 */ u8 unk6[0x1A];
+    /* 0x06 */ u8 pad6[0x1A];
 } BattleFilterEntry; // Size: 0x20
 
 // 0xC-byte record of one fighter; BattleBuildFighterList queues their addresses into g_BattleEntries.
 typedef struct {
-    /* 0x00 */ u8 unk0[0xC];
+    /* 0x00 */ u8 pad0[0xC];
 } BattleFighterRecord; // Size: 0xC
 
 extern BattleFilterEntry* g_BattleFighterActionRows;
@@ -132,8 +132,7 @@ extern BattleSpriteEntry* g_BattleSpriteEntries;
 // are the OT link, so only the length byte is a field of its own), the r/g/b word
 // and the two projected XY words.
 typedef struct {
-    /* 0x00 */ u16 unk0;
-    /* 0x02 */ u8 unk2;
+    /* 0x00 */ u8 tagAddr[3];
     /* 0x03 */ u8 len;
     /* 0x04 */ u8 r;
     /* 0x05 */ u8 g;
@@ -189,11 +188,11 @@ typedef struct {
     /* 0x00 */ s32 viewX;
     /* 0x04 */ s32 viewY;
     /* 0x08 */ s32 viewZ;
-    /* 0x0C */ s32 unk0C;
+    /* 0x0C */ s32 pad0C;
     /* 0x10 */ BattleStageVertex vec;
     /* 0x18 */ BattleStageVertex v0;
     /* 0x20 */ BattleStageVertex v1;
-    /* 0x28 */ u8 unk28[0x88];
+    /* 0x28 */ u8 pad28[0x88];
     /* 0xB0 */ s32 otz;
 } BattleGteScratch; // Size: 0xB4
 

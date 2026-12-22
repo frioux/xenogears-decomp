@@ -115,7 +115,7 @@ typedef struct {
 // action's byte into a percentage of the scale).
 typedef struct {
     /* 0x00 */ s16 scale;
-    /* 0x02 */ u8 unk2[0x7];
+    /* 0x02 */ u8 pad2[0x7];
     /* 0x09 */ u8 points[0xF];
     // Stored verbatim into the slot gauge's percent byte (BattleActorProcessScriptAttack),
     // and message 3 only swaps in its model while this is non-zero.
@@ -144,7 +144,7 @@ typedef struct {
 typedef union {
     /* 0x0 */ u32 flags;
     struct {
-        /* 0x0 */ u8 unk44;
+        /* 0x0 */ u8 flags;
         /* 0x1 */ u8 state;
         /* 0x2 */ u8 actionId;
         /* 0x3 */ u8 gaugePercent;
@@ -177,7 +177,7 @@ typedef struct {
     /* 0x8 */ u8 index;
     /* 0x9 */ u8 frameDelta;
     /* 0xA */ u8 frameLimit;
-    /* 0xB */ u8 unkB;
+    /* 0xB */ u8 padB;
 } BattleActorState; // Size: 0xC
 
 typedef struct {
@@ -343,7 +343,7 @@ struct Actor {
     // Per-frame charge and decay applied to those four ramps (BattleUpdateActorMoveInput).
     /* 0x0098 */ s32 inputRampStep;
     /* 0x009C */ s32 inputDecayStep;
-    /* 0x00A0 */ u8 unkA0[0x8];
+    /* 0x00A0 */ u8 padA0[0x8];
     // The round reset stores 0x60 here; read nowhere.
     /* 0x00A8 */ s32 unkA8;
     /* 0x00AC */ u8 padAC[0x4];
@@ -377,9 +377,9 @@ struct Actor {
     /* 0x00D0 */ u32 flags;
     /* 0x00D4 */ u32 stateFlags;
     /* 0x00D8 */ struct Actor* pTarget;
-    /* 0x00DC */ u8 unkDC[0xC];
+    /* 0x00DC */ u8 padDC[0xC];
     /* 0x00E8 */ s32 stateTimer;
-    /* 0x00EC */ u8 unkEC[0x4];
+    /* 0x00EC */ u8 padEC[0x4];
     /* 0x00F0 */ s16 hitReactionFrames;
     // Rounds this actor was knocked out in; BattleUpdateWinnerStatsScreen prints it.
     /* 0x00F2 */ s16 downCount;
@@ -392,7 +392,7 @@ struct Actor {
     /* 0x0644 */ s32 gaugePercent;
     /* 0x0648 */ s32 facingAngle;
     /* 0x064C */ BattleEffectSlot effectSlots[8];
-    /* 0x086C */ u8 unk86C[0x88];
+    /* 0x086C */ u8 pad86C[0x88];
     // The distance from the actor to the nearest active effect slot and that slot,
     // recorded every frame by BattleActorUpdateEffectSlots (0x10000 when none is active); the state
     // handlers read the target's distance to tell whether it stands in an effect.
@@ -423,7 +423,7 @@ struct Actor {
     // The model index in effect the last time it was recorded; the model's own
     // animation decides when the actor may start moving.
     /* 0x090E */ u8 savedModelIndex;
-    /* 0x090F */ u8 unk90F;
+    /* 0x090F */ u8 pad90F;
     /* 0x0910 */ u8 soundTimer;
     /* 0x0911 */ u8 actionCount;
     /* 0x0912 */ u8 pad912[0x2];
@@ -458,7 +458,7 @@ struct Actor {
     // Where the current hit landed, copied from the hit point or slot by
     // BattleActorResolveHits; the actor is pushed away from it.
     /* 0x0974 */ VECTOR hitPosition;
-    /* 0x0984 */ u8 unk984[0x14];
+    /* 0x0984 */ u8 pad984[0x14];
     // The part animation's current frame and its per-call step, handed to
     // BattleActorRunModelScript (BattleActorInitModelState).
     /* 0x0998 */ s16 animFrame;
@@ -469,7 +469,7 @@ struct Actor {
     /* 0x099E */ s16 frameAccum;
     /* 0x09A0 */ BattleMessageQueue messageQueue;
     /* 0x09C3 */ u8 actionIndex;
-    /* 0x09C4 */ u8 unk9C4[0x8];
+    /* 0x09C4 */ u8 pad9C4[0x8];
     // One record per state the actor can be put in; g_BattleStateSlotIndex walks it
     // a record at a time as the battle advances.
     /* 0x09CC */ BattleActorState stateSlots[256];
@@ -702,10 +702,11 @@ extern VECTOR g_BattleCameraPos;
 // What BattleStartReplay saves for BattleRestoreSavedPositions: actor 1's and actor 0's
 // position, then their edge midpoints.
 extern VECTOR g_BattleSavedPositions[4];
-// The two bytes g_BattleDefaultActionEntry carries; the reset points the actor's 0x84 slot at it
-// and sets the flag, which retail reaches by its own name 0x8009264E.
+// The action entry the reset points the actor's pActionEntry at, and its draw-trail byte
+// (entry byte 2, which BattleActorProcessScriptAttack tests), which the reset sets through
+// its own symbol.
 extern u8 g_BattleDefaultActionEntry[];
-extern u8 D_8009264E;
+extern u8 g_BattleDefaultActionDrawTrail;
 extern void BattleInitSemiTransQuadPacket(Actor* p);
 extern void BattleInitActorWork(Actor* p);
 extern Actor g_BattleActor1;
@@ -1215,7 +1216,7 @@ INCLUDE_RODATA("asm/battling/nonmatchings/main/misc2", g_StrBattleEther);
    allocate differently from retail. */
 void BattleActorRunModelScript(Actor *pActor, s16 frame, s16 count) {
     struct {
-        u8 unk0[0x10]; // retail addresses the list 0x10 into a local record
+        u8 pad0[0x10]; // retail addresses the list 0x10 into a local record
         u8 *pSpawned[BATTLE_SCRIPT_EFFECT_MAX];
     } work;
     u8 soundsPlayed;
@@ -3226,7 +3227,7 @@ void BattleActorResetForRound(Actor* p) {
     p->speedScale = speedScale;
     ((ActorStateBits*)&p->stateFlags)->knockbackLanded = 0;
     p->pActionEntry = g_BattleDefaultActionEntry;
-    D_8009264E = 1;
+    g_BattleDefaultActionDrawTrail = 1;
     RESET_SLOT_GAUGE(BATTLE_ACTOR_SIDE(p));
     BattleInitActorWork(p);
     BattleActorResetUnk15D8(&p->unk15D8);

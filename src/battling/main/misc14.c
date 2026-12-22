@@ -23,13 +23,13 @@ extern u32 GetGp(void);
 extern void BattleResumeTask(void *pCtx);
 
 typedef struct {
-    /* 0x00 */ u32 unk0;
+    /* 0x00 */ u32 tag;
     /* 0x04 */ u32 color; // the draw-buffer colour word BattleSetShadowPacketColor copies into every entry
-    /* 0x08 */ u8 unk8[4];
-    /* 0x0C */ s16 unkC;
-    /* 0x0E */ s16 unkE;
-    /* 0x10 */ s16 unk10;
-    /* 0x12 */ u16 pad12;
+    /* 0x08 */ u8 xy0[4];
+    /* 0x0C */ s16 x1;
+    /* 0x0E */ s16 y1;
+    /* 0x10 */ s16 x2;
+    /* 0x12 */ u16 y2;
 } Misc14Entry; // Size: 0x14
 
 void BattleEnableBackColor(void) {
@@ -122,7 +122,7 @@ typedef struct BattleModelNode {
 // source data the shadow pass runs from, then one buffer of 0x14-byte entries
 // per draw buffer, whose word at +0x4 carries the colour they are drawn with.
 typedef struct {
-    /* 0x00 */ undefined16 unk0;
+    /* 0x00 */ undefined16 vertexCount;
     /* 0x02 */ s16 polyCount; // entries in each of the buffers at 0x10
     /* 0x04 */ u8 pad04[0x4];
     /* 0x08 */ u8* pShadowVerts;
@@ -259,11 +259,11 @@ void BattleCaptureTimerCount(void) {
 }
 
 // The word an ordered prim starts with, as this walk reads it: the low 24 bits
-// are the address of the next prim and byte 3 is the prim's code, zero on the
-// terminator the walk stops at.
+// are the address of the next prim and byte 3 is the prim's length, zero for an
+// ordering table entry, which the walk skips.
 typedef struct {
-    /* 0x0 */ u8 unk0[3];
-    /* 0x3 */ u8 code;
+    /* 0x0 */ u8 tagAddr[3];
+    /* 0x3 */ u8 len;
 } BattlePrimTag; // Size: 0x4
 
 void BattleCompactOrderingTable(s32 frameWait) {
@@ -299,14 +299,14 @@ void BattleCompactOrderingTable(s32 frameWait) {
         }
         pPrim = (u32 *)pWork->pOt[g_BattleDrawBufferIndex][i];
         pNext = (u32 *)((*pPrim & 0xFFFFFF) + 0x80000000);
-        if (((BattlePrimTag *)pNext)->code == 0) {
+        if (((BattlePrimTag *)pNext)->len == 0) {
             do {
                 if (i < 5) {
                     break;
                 }
                 pNext = (u32 *)((*pNext & 0xFFFFFF) + 0x80000000);
                 i--;
-            } while (((BattlePrimTag *)pNext)->code == 0);
+            } while (((BattlePrimTag *)pNext)->len == 0);
             *pPrim = (*pPrim & 0xFF000000) | ((u32)pNext & 0xFFFFFF);
         }
         i--;

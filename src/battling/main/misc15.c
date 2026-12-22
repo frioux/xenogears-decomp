@@ -46,12 +46,12 @@ typedef struct {
 // The work data a model block holds at +0x14: the counts BattleInitShadowBuffers
 // turns into delayed prims, and the head of the packet list.
 typedef struct {
-    /* 0x00 */ u8 unk0[0x2];
+    /* 0x00 */ u8 pad0[0x2];
     /* 0x02 */ u16 vertexCount;
     /* 0x04 */ u16 polyCount;
     /* 0x06 */ u16 nodeCount;
     /* 0x08 */ u32 pVertices;
-    /* 0x0C */ u8 unkC[0x4];
+    /* 0x0C */ u8 padC[0x4];
     /* 0x10 */ PacketNode* pNodes;
 } WorkData; // Size: 0x14
 
@@ -60,9 +60,9 @@ typedef struct {
 // the transform data and one packet pointer per on-screen copy, which
 // g_BattleDrawBufferIndex indexes.
 typedef struct {
-    /* 0x00 */ u8 unk0[0x2];
+    /* 0x00 */ u8 pad0[0x2];
     /* 0x02 */ u16 vertexCount;
-    /* 0x04 */ u8 unk4[0x4];
+    /* 0x04 */ u8 pad4[0x4];
     /* 0x08 */ void* pVerts;
     /* 0x0C */ WorkData* pData;
     /* 0x10 */ void* pPackets[1];
@@ -71,7 +71,7 @@ typedef struct {
 // The model node a shadow node follows; its payload pointer at +4 starts with the
 // model part's flags word.
 typedef struct {
-    /* 0x0 */ u8 unk0[0x4];
+    /* 0x0 */ u8 pad0[0x4];
     /* 0x4 */ s32* pFlags;
 } ModelPart; // Size: 0x8
 
@@ -80,9 +80,9 @@ typedef struct {
 typedef struct {
     /* 0x00 */ s32 sourceType;
     /* 0x04 */ ModelPart* pSourceNode;
-    /* 0x08 */ u8 unk8[0x4];
+    /* 0x08 */ u8 pad8[0x4];
     /* 0x0C */ RenderRecord* pBuffers;
-    /* 0x10 */ u8 unk10[0x4];
+    /* 0x10 */ u8 pad10[0x4];
     /* 0x14 */ WorkData* pWorkData;
 } ModelBlock; // Size: 0x18
 
@@ -92,7 +92,7 @@ typedef struct ObjectNode ObjectNode;
 struct ObjectNode {
     /* 0x00 */ s32 type;
     /* 0x04 */ ModelBlock* pModel;
-    /* 0x08 */ u8 unk8[0x88];
+    /* 0x08 */ u8 pad8[0x88];
     /* 0x90 */ ObjectNode* pNextSibling;
     /* 0x94 */ ObjectNode* pFirstChild;
 }; // Size: 0x98
@@ -110,7 +110,7 @@ typedef struct {
 // the trail, and then one LINE_F4 packet per on-screen copy.
 typedef struct {
     /* 0x00 */ EffectVert v0;
-    /* 0x08 */ u8 unk8[0x8];
+    /* 0x08 */ u8 pad8[0x8];
     /* 0x10 */ EffectVert v1;
     /* 0x18 */ EffectVert v2;
     /* 0x20 */ EffectVert v3;
@@ -120,7 +120,7 @@ typedef struct {
 // A triangle trail effect: the same layout one packet shorter.
 typedef struct {
     /* 0x00 */ EffectVert v0;
-    /* 0x08 */ u8 unk8[0x8];
+    /* 0x08 */ u8 pad8[0x8];
     /* 0x10 */ EffectVert v1;
     /* 0x18 */ EffectVert v2;
     /* 0x20 */ LINE_F3 prim[2];
@@ -129,7 +129,7 @@ typedef struct {
 // A two-vertex line trail effect.
 typedef struct {
     /* 0x00 */ EffectVert v0;
-    /* 0x08 */ u8 unk8[0x8];
+    /* 0x08 */ u8 pad8[0x8];
     /* 0x10 */ EffectVert v1;
     /* 0x18 */ LINE_F2 prim[2];
 } LineTrail; // Size: 0x38
@@ -146,14 +146,14 @@ typedef struct {
 // A sprite effect: one tile packet per on-screen copy.
 typedef struct {
     /* 0x00 */ EffectVert v0;
-    /* 0x08 */ u8 unk8[0x8];
+    /* 0x08 */ u8 pad8[0x8];
     /* 0x10 */ TilePrim prim[2];
 } SpriteTrail; // Size: 0x30
 
 // The record a prim copies its colour from; only the three colour bytes at
 // +0x74 are read by this unit, the real structure is longer.
 typedef struct {
-    /* 0x00 */ u8 unk0[0x74];
+    /* 0x00 */ u8 pad0[0x74];
     /* 0x74 */ u8 r0;
     /* 0x75 */ u8 g0;
     /* 0x76 */ u8 b0;

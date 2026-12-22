@@ -15,13 +15,13 @@ typedef struct BattleEffect BattleEffect;
 
 struct BattleEffect {
     /* 0x00 */ s16 gravity;
-    /* 0x02 */ s16 unk2;
+    /* 0x02 */ s16 halveHeightLimit;
     /* 0x04 */ u16 unk4;
     /* 0x06 */ s16 unk6;
     /* 0x08 */ u16 unk8;
     /* 0x0A */ s16 count;
     /* 0x0C */ s16 entrySize;
-    /* 0x0E */ u16 unkE;
+    /* 0x0E */ u16 padE;
     /* 0x10 */ u8* pEntries;
     /* 0x14 */ u16 x;
     /* 0x16 */ u16 y;
@@ -30,15 +30,15 @@ struct BattleEffect {
     /* 0x1C */ u16 centerX;
     /* 0x1E */ u16 centerY;
     /* 0x20 */ u16 centerZ;
-    /* 0x22 */ u16 unk22;
+    /* 0x22 */ u16 pad22;
     /* 0x24 */ s16 rangeX;
     /* 0x26 */ s16 rangeY;
     /* 0x28 */ s16 rangeZ;
-    /* 0x2A */ s16 unk2A;
+    /* 0x2A */ s16 pad2A;
     /* 0x2C */ u16 halfRangeX;
     /* 0x2E */ u16 halfRangeY;
     /* 0x30 */ u16 halfRangeZ;
-    /* 0x32 */ u16 unk32;
+    /* 0x32 */ u16 pad32;
     /* 0x34 */ u16 rotX;
     /* 0x36 */ u16 rotY;
     /* 0x38 */ u16 rotZ;
@@ -51,7 +51,7 @@ struct BattleEffect {
     /* 0x46 */ s16 unk46;
     /* 0x48 */ s16 depthBase;
     /* 0x4A */ s16 depthRange;
-    /* 0x4C */ u8 unk4C[2];
+    /* 0x4C */ u8 pad4C[2];
     /* 0x4E */ s16 updateKind;
     /* 0x50 */ s32 pResetEntry;
     /* 0x54 */ s32 pDrawEntry;
@@ -62,7 +62,7 @@ struct BattleEffect {
     /* 0x66 */ s16 kindIndex;
     /* 0x68 */ s16 unk68;
     /* 0x6A */ s16 entryLife;
-    /* 0x6C */ u8 unk6C[8];
+    /* 0x6C */ u8 pad6C[8];
     /* 0x74 */ u8 r;
     /* 0x75 */ u8 g;
     /* 0x76 */ u8 b;
@@ -203,7 +203,7 @@ BattleEffect* BattleEffectCreateWorkKind(s32 kindIndex, s32 spawnShape) {
     pWork->rangeZ = 0x1000;
     pWork->angleRange = 1;
     pWork->updateKind = spawnShape;
-    pWork->unk2 = 0;
+    pWork->halveHeightLimit = 0;
     pWork->unk4 = 0;
     pWork->unk6 = 0;
     pWork->x = 0;
@@ -357,7 +357,7 @@ void BattleEffectHalveEntryCountIfBelow(BattleEffect* pWork) {
     s32 limit;
 
     if (pWork->count > 0) {
-        limit = pWork->unk2;
+        limit = pWork->halveHeightLimit;
         if (BattleGetFloorHeightAtPosition(pWork, 0) < limit) {
             pWork->count = -pWork->count / 2;
         }
@@ -366,7 +366,7 @@ void BattleEffectHalveEntryCountIfBelow(BattleEffect* pWork) {
 void BattleEffectHalveEntryCount(BattleEffect* pWork) {
     s32 count;
 
-    if (pWork->unk2 > 0) {
+    if (pWork->halveHeightLimit > 0) {
         count = -pWork->count / 2;
         pWork->count = count;
         count = (s16)count;

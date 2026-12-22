@@ -9,7 +9,7 @@
 // then the glyph delay BattleInitTutorialMessage sets at +0x68. 0x90 bytes; the
 // g_BattleCameraPos VECTOR follows it.
 typedef struct {
-    /* 0x00 */ u8 unk0[0x68];
+    /* 0x00 */ u8 pad0[0x68];
     /* 0x68 */ u8 glyphDelay; // SystemString's frames per glyph
 } BattleTutorialWindow; // Size: 0x90
 
@@ -75,36 +75,36 @@ void BattleMoveCameraPosTowardVector(VECTOR* pVec, s32 step) {
 // VECTORs the camera is aimed between.
 typedef struct BattleStateTag {
     /* 0x000 */ VECTOR position;
-    /* 0x010 */ u8 unk10[0x38];
+    /* 0x010 */ u8 pad10[0x38];
     // Reset by BattleStartScript, and set to 0xFF when
     // BattleActorSteerTowardMapCenter rebuilds a facing.
     /* 0x048 */ u32 distance;
     /* 0x04C */ u8 modelIndex;
-    /* 0x04D */ u8 unk4D[0x2];
+    /* 0x04D */ u8 pad4D[0x2];
     /* 0x04F */ u8 animSpeed;
-    /* 0x050 */ u8 unk50[0x2];
+    /* 0x050 */ u8 pad50[0x2];
     /* 0x052 */ u8 animSpeedBonus;
-    /* 0x053 */ u8 unk53[0x5];
+    /* 0x053 */ u8 pad53[0x5];
     // The facing BattleActorSteerTowardMapCenter rebuilds, and the idle turn the
     // battle script's wait opcodes start.
     /* 0x058 */ s32 targetAngle;
-    /* 0x05C */ u8 unk5C[0x54];
+    /* 0x05C */ u8 pad5C[0x54];
     // The height BattleGetFloorHeightAtPosition reports for the actor's position, refreshed every
     // frame by the grid walk below and by BattleActorUpdateGroundMovement.
     /* 0x0B0 */ s32 floorY;
     /* 0x0B4 */ s16 gaugeValue;
     /* 0x0B6 */ s16 gaugePoints;
-    /* 0x0B8 */ u8 unkB8[0x4];
+    /* 0x0B8 */ u8 padB8[0x4];
     /* 0x0BC */ s16 gaugeMax;
-    /* 0x0BE */ u8 unkBE[0x10];
+    /* 0x0BE */ u8 padBE[0x10];
     // Offset added to every facing this actor computes; cleared when a script
     // turn opcode takes the facing over.
     /* 0x0CE */ s16 facingOffset;
     /* 0x0D0 */ u32 flags;
-    /* 0x0D4 */ u8 unkD4[0x4];
+    /* 0x0D4 */ u8 padD4[0x4];
     // The record the script's two gauge opcodes mirror into.
     /* 0x0D8 */ struct BattleStateTag* pTarget;
-    /* 0x0DC */ u8 unkDC[0xC];
+    /* 0x0DC */ u8 padDC[0xC];
     /* 0x0E8 */ s32 stateTimer;
 } BattleState; // Size: 0xEC
 
@@ -261,18 +261,18 @@ typedef struct BattleActorScriptHeader BattleActorScriptHeader;
 // than this (it holds the actor's script pointer at +0x8FC).
 typedef struct {
     /* 0x000 */ VECTOR position;
-    /* 0x010 */ u8 unk10[0x24];
+    /* 0x010 */ u8 pad10[0x24];
     /* 0x034 */ VECTOR nodePosition; // of the model node BattleComposeCameraMatrix is given
-    /* 0x044 */ u8 unk44[0x4];
+    /* 0x044 */ u8 pad44[0x4];
     /* 0x048 */ u32 distance;
-    /* 0x04C */ u8 unk4C[0xC];
+    /* 0x04C */ u8 pad4C[0xC];
     /* 0x058 */ s32 targetAngle;
     /* 0x05C */ s32 pModelLink;
-    /* 0x060 */ u8 unk60[0x6E];
+    /* 0x060 */ u8 pad60[0x6E];
     // Offset added to every facing this actor computes; zeroed when
     // BattleActorSteerTowardMapCenter rebuilds one.
     /* 0x0CE */ s16 facingOffset;
-    /* 0x0D0 */ u8 unkD0[0x82C];
+    /* 0x0D0 */ u8 padD0[0x82C];
     /* 0x8FC */ BattleActorScriptHeader* pScript;
 } BattleActorView; // Size: unknown
 
@@ -307,7 +307,7 @@ typedef struct {
     /* 0x08 */ s16 spriteWidth;
     /* 0x0A */ s16 flags;
     /* 0x0C */ s16 lineCount;
-    /* 0x0E */ u8 unkE[0x5A];
+    /* 0x0E */ u8 padE[0x5A];
     /* 0x68 */ u8 glyphDelay; // frames each glyph takes to draw
 } BattleMessageWindow; // Size: 0x69
 
@@ -623,7 +623,7 @@ typedef struct {
     /* 0x5C */ DISPENV dispEnv;
     /* 0x70 */ u_long ot;
     /* 0x74 */ u_long tag;
-    /* 0x78 */ u8 unk78[0x4];
+    /* 0x78 */ u8 pad78[0x4];
     /* 0x7C */ s32 xy;
 } BattleSpritePacket; // Size: unknown
 
@@ -653,7 +653,7 @@ extern BattleTexBlock g_BattleTexturePrimCopy;
 // The battle texture archive. This unit only reads the TIM at 0x60.
 typedef struct {
     /* 0x00 */ u32 pointerCount;
-    /* 0x04 */ u_long* unk04[0x17];
+    /* 0x04 */ u_long* pad04[0x17];
     /* 0x60 */ u_long* pTim;
 } BattleTextureArchive; // Size: 0x64
 
@@ -983,7 +983,7 @@ void BattleStartEvent(void) {
 }
 
 typedef struct {
-    /* 0x00 */ u8 unk0[0x60];
+    /* 0x00 */ u8 pad0[0x60];
     /* 0x60 */ s32 x;
     /* 0x64 */ s32 y;
     /* 0x68 */ s32 z;
@@ -993,12 +993,12 @@ typedef struct {
 // of per-sprite origins, reached through the pool g_BattleEffectPool points at.
 typedef struct {
     /* 0x0 */ s16 count;
-    /* 0x2 */ u16 unk2;
+    /* 0x2 */ u16 pad2;
     /* 0x4 */ BattleEffectOrigin** pOrigins;
 } BattleEffectPool; // Size: 0x8
 
 typedef struct {
-    /* 0x0 */ u8 unk0[0x4];
+    /* 0x0 */ u8 pad0[0x4];
     /* 0x4 */ BattleEffectPool* pPool;
 } BattleEffectPoolRef; // Size: 0x8
 
@@ -1135,7 +1135,7 @@ extern void* g_BattleNodeTree;
 // halfwords and the unsigned one BattleInitRenderScene copies into the render
 // state at g_BattleRenderToggleCount..g_BattleRenderAngleY.
 struct BattleActorScriptHeader {
-    /* 0x00 */ u8 unk00[0x14];
+    /* 0x00 */ u8 pad00[0x14];
     /* 0x14 */ s16 angleX;
     /* 0x16 */ s16 angleYStep;
     /* 0x18 */ s16 offsetY;
@@ -1233,14 +1233,14 @@ extern BattleResultRecord g_BattleResultRecords[];
 
 // The model block a node's payload points at; only the colour is written here.
 typedef struct {
-    /* 0x00 */ u8 unk0[0x10];
+    /* 0x00 */ u8 pad0[0x10];
     /* 0x10 */ s16 color[3];
 } BattleRenderModel; // Size: unknown
 
 typedef struct {
     /* 0x00 */ s32 state;
     /* 0x04 */ BattleRenderModel* pModel;
-    /* 0x08 */ u8 unk8[0x4];
+    /* 0x08 */ u8 pad8[0x4];
     /* 0x0C */ MATRIX localMatrix;
     /* 0x2C */ SVECTOR sourcePos;
     /* 0x34 */ VECTOR position;
@@ -1249,19 +1249,19 @@ typedef struct {
 
 // The fields of the actor record the result screen reads.
 typedef struct BattleRenderActor {
-    /* 0x000 */ u8 unk0[0x5C];
+    /* 0x000 */ u8 pad0[0x5C];
     /* 0x05C */ BattleRenderNode* pPart;
     /* 0x060 */ BattleRenderNode* pObject;
-    /* 0x064 */ u8 unk64[0x74];
+    /* 0x064 */ u8 pad64[0x74];
     /* 0x0D8 */ struct BattleRenderActor* pOpponent;
-    /* 0x0DC */ u8 unkDC[0x16];
+    /* 0x0DC */ u8 padDC[0x16];
     /* 0x0F2 */ s16 downCount;
-    /* 0x0F4 */ u8 unkF4[0x815];
+    /* 0x0F4 */ u8 padF4[0x815];
     /* 0x909 */ u8 typeId;
 } BattleRenderActor; // Size: unknown
 
 typedef struct {
-    /* 0x000 */ u8 unk0[0x284];
+    /* 0x000 */ u8 pad0[0x284];
     /* 0x284 */ void* pDisplayWork;
 } BattleRenderScene; // Size: unknown
 

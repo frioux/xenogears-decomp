@@ -56,7 +56,7 @@ typedef struct {
     /* 0x0C */ s16 clut;
     /* 0x0E */ u16 tpage;
     /* 0x10 */ s16 yAccel; // added to the type-0 slot's vy every frame, then to its y
-    /* 0x12 */ u16 unk12;
+    /* 0x12 */ u16 pad12;
 } BattleAction; // Size: 0x14
 
 typedef struct {
@@ -81,9 +81,9 @@ typedef struct {
     // four corners at 0x60..0x66, the far end at 0x68/0x6A), type 2 the second end
     // of its beam at 0x64/0x66/0x68 and the key at 0x70. Only fields that mean one
     // thing to every writer are named.
-    /* 0x5A */ u16 unk5A;
-    /* 0x5C */ u16 unk5C;
-    /* 0x5E */ u16 unk5E;
+    /* 0x5A */ u16 pad5A;
+    /* 0x5C */ u16 pad5C;
+    /* 0x5E */ u16 pad5E;
     /* 0x60 */ u32 unk60;
     /* 0x64 */ u16 unk64;
     /* 0x66 */ u16 vy;
@@ -99,7 +99,7 @@ typedef struct {
 // 0xC-byte primitive template BattleInitSpriteEntryBuffers allocates at g_BattleSpritePrimTemplates, one array per draw buffer:
 // a 0x68 tile prim, whose tag word is the OT link plus the prim's length.
 typedef struct {
-    /* 0x0 */ u8 unk0[3];
+    /* 0x0 */ u8 tagAddr[3];
     /* 0x3 */ u8 len;
     /* 0x4 */ u32 colorCode; // r0,g0,b0,code: retail stores the literal as one word
     /* 0x8 */ s16 x; // projected screen position, written when the prim is queued
@@ -156,7 +156,7 @@ typedef struct {
 // 0x10-byte primitive template BattleInitSpriteBuffers allocates at g_BattleSpritePrimBuffers/g_BattleSpritePrimBufferCopy:
 // a 0x60 tile prim, whose tag word is the OT link plus the prim's length.
 typedef struct {
-    /* 0x0 */ u8 unk0[3];
+    /* 0x0 */ u8 tagAddr[3];
     /* 0x3 */ u8 len;
     /* 0x4 */ u32 colorCode; // r0,g0,b0,code: retail stores the literal as one word
     /* 0x8 */ s16 x; // projected screen position, written when the prim is queued
@@ -179,11 +179,11 @@ typedef struct {
     /* 0x00 */ u32 unk0;
     /* 0x04 */ u32 frameTims[12];
     /* 0x34 */ u32 action1Tim;
-    /* 0x38 */ u32 unk38;
+    /* 0x38 */ u32 subtractTim;
     /* 0x3C */ u32 unk3C;
     /* 0x40 */ u32 action2Tim;
     /* 0x44 */ u32 lineTim;
-    /* 0x48 */ u32 unk48[8];
+    /* 0x48 */ u32 pad48[8];
     /* 0x68 */ u32 action4Tim;
 } BattleEffectTimArchive;
 
@@ -197,10 +197,10 @@ extern u8 g_BattleEffectFrameV4[];
 extern u8 g_BattleEffectFrameU[];
 extern u8 g_BattleEffectFrameV[];
 extern u16 g_BattleEffectSheetCluts[];
-extern u16 D_80092678;
-extern u16 D_8009267C;
-extern u16 D_80092680;
-extern u16 D_80092684;
+extern u16 g_BattleEffectSubtractTextureU;
+extern u16 g_BattleEffectSubtractTextureV;
+extern u16 g_BattleEffectSubtractTextureClut;
+extern u16 g_BattleEffectSubtractTextureTpage;
 extern u16 g_BattleEffectLineTextureU;
 extern u16 g_BattleEffectLineTextureV;
 extern u16 g_BattleEffectLineTextureClut;
@@ -382,16 +382,16 @@ void BattleEffectInitTextures(BattleEffectTimArchive *pArchive) {
         pSlot->frame = 0;
     }
 
-    OpenTIM(pArchive->unk38);
+    OpenTIM(pArchive->subtractTim);
     ReadTIM(&tim);
     LoadImage(tim.crect, tim.caddr);
     LoadImage(tim.prect, tim.paddr);
     u = ((u16 *)tim.prect)[0];
     v = ((u16 *)tim.prect)[1];
-    D_80092678 = u;
-    D_8009267C = v;
-    D_80092680 = GetClut(tim.crect->x, tim.crect->y);
-    D_80092684 = GetTPage(0, 2, tim.prect->x, tim.prect->y);
+    g_BattleEffectSubtractTextureU = u;
+    g_BattleEffectSubtractTextureV = v;
+    g_BattleEffectSubtractTextureClut = GetClut(tim.crect->x, tim.crect->y);
+    g_BattleEffectSubtractTextureTpage = GetTPage(0, 2, tim.prect->x, tim.prect->y);
 
     OpenTIM(pArchive->lineTim);
     ReadTIM(&tim);
