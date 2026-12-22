@@ -163,7 +163,7 @@ differ:
   global is in `.sdata`/`.sbss`. Check `gears.toml` and how the symbol is declared.
 - division or modulus expanded inline: `--expand-div` is a per-preset maspsx flag.
 - a different compiler is in use for the unit. `gears.toml` presets select gcc
-  2.6.0, 2.7.2 or 2.7.2-cdk per path prefix; `try_flags.sh` (below) settles it in
+  2.6.3, 2.7.2 or 2.7.2-cdk per path prefix; `try_flags.sh` (below) settles it in
   a second.
 
 **Idioms this codebase has taught us** (each one was worth several functions):
@@ -346,7 +346,8 @@ Already settled this way, do not redo:
 | `-mcpu=r8000` (which fixed Crash 2's delay-slot scheduling) | **No.** `slus_006.64` and `field` fail `make check`; gcc 2.6.0's `cc1` rejects the flag outright. |
 | gcc 2.8.1 (Psy-Q 4.4, used by Vagrant Story / Chrono Cross / FF8's `snd_*`) | **No.** Switching `Default` to `tools/gcc-2.8.1-psx` fails `make check`; `SoundReset` drops to 96.76%. |
 | gcc 2.7.2-cdk + ASPSX 2.67 (Psy-Q 4.1) | In use: `XenoGraphics`. |
-| gcc 2.6.0 (Psy-Q 3.3/3.5) | In use: `XenoLibrary`. |
+| gcc 2.6.3 (Psy-Q 3.5) | In use: `XenoLibrary` and every other preset that once used 2.6.0, bar `XenoLibrary260` (`member_change_menu/main/misc`, one function not yet matched plainly under 2.6.3). |
+| gcc 2.6.0 | **No** (one unit left). Reloads a spilled stack argument with `lw` where retail has `lbu`/`lhu`; shapes such as `do {} while (0)` had been added to live code to hide it. |
 
 To re-test 2.8.1 (or add 2.8.0 for Psy-Q 4.3), the prebuilt PS1 compilers are
 release assets of <https://github.com/decompals/old-gcc> (tag `0.17`,
@@ -406,10 +407,11 @@ gate after un-parking is `make check`.
 |---|---|---|---|
 | Default | 2.7.2-psx | `-O2 -G8`, maspsx `--use-comm-section` | everything not listed below |
 | PSY-Q | 2.7.2-psx | `-O3 -G0`, maspsx `--aspsx-version=2.56 --expand-div` | `slus_006.64/psyq/` |
-| XenoLibrary | 2.6.0-psx | Default flags | `system/libarchive`, `system/sound`, `member_change_menu/main/misc`, `shop_menu/main/misc`, `lib_gear/main/main`, `gear_shop_menu/main/main`, `gear_shop_menu/main/render` |
+| XenoLibrary | 2.6.3-psx | Default flags | `system/libarchive`, `system/sound`, `shop_menu/main/misc`, `lib_gear/main/main`, `gear_shop_menu/main/main`, `gear_shop_menu/main/render` |
+| XenoLibrary260 | 2.6.0-psx | Default flags | `member_change_menu/main/misc` |
 | XenoGraphics | 2.7.2-cdk-psx | maspsx `--aspsx-version=2.67` | `system/animation_scripts`, `system/temp1`, `system/temp2` |
 | XenoMain | 2.7.2-psx | `-G0` | `slus_006.64/main/main_loop` |
-| XenoGraphicsLibrary | 2.6.0-psx | maspsx `--expand-div` | `slus_006.64/graphics/line_scroll` |
+| XenoGraphicsLibrary | 2.6.3-psx | maspsx `--expand-div` | `slus_006.64/graphics/line_scroll` |
 
 Common `cc1` flags: `-mips1 -mcpu=3000 -funsigned-char -fpeephole -ffunction-cse
 -fpcc-struct-return -fcommon -fverbose-asm -msoft-float -mgas -fgnu-linker`.

@@ -28,7 +28,7 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CANDIDATES = {
     "cdk": ["--gcc", "gcc-2.7.2-cdk-psx"],
-    "260": ["--gcc", "gcc-2.6.0-psx"],
+    "263": ["--gcc", "gcc-2.6.3-psx"],
     "g0": ["--gp", "-G0"],
 }
 

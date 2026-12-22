@@ -1626,179 +1626,9 @@ s32 LibGearApplyKeyframeFrame(ModelJoint* pSkeleton, s16* pFrame) {
 
 
 
-// R449 additions to the note below, all measured this round:
-// - The keyframe-pointer tie is the SAME mechanism that blocks LibGearApplyKeyframeFrame in
-//   this unit: retail coalesces the cursor onto the pBlock parameter register
-//   (in-place 'addiu s1,s1,0x18'), the compile always allocates a fresh
-//   register (here s2) because the add's input is still live at its def. Four
-//   spellings on LibGearApplyKeyframeFrame measured byte-identical (a fresh a2 there):
-//   '(s16*)pBlock + 12', 'p = (s16*)pBlock; p += 12;' (copy-prop folds the two
-//   back into one add of a new pseudo), 'pBlock = (KeyframeBlock*)((s16*)pBlock
-//   + 12); pKeyframe = pBlock;', and pBlock->keyframes. So gcc 2.6 does not
-//   produce the in-place add from any of them; a future round should attack it
-//   once for BOTH functions (see levers.md n-a-symbol-plus-a-big-immediate /
-//   the two-address addsi3 note in world_map/misc6_b for the tie's mechanism).
-// - u16 'frame' instead of s32: 95.57% but 1148 bytes / 287 insns (one over
-//   retail's 1144), so the local is s32 with a 16-bit read retail gets from a
-//   HImode load of its stack slot ('lhu t0,16(sp)' against our 'lw'): that is
-//   the one non-register delta left in the body.
-// - try_flags gcc-2.7.2-psx: 95.19, so the unit's preset is not the question.
-// - the (s8*) casts on the two LibGearFreeJointObject calls are gone (it takes
-//   Temp3*); byte-identical.
-// - R462: the entry 'move s1,a2' + in-place 'addiu s1,s1,0x18' is ONE pseudo in
-//   retail - the four header loads read through it (lhu t0,12(s1) ...
-//   lhu t0,4(s1)) and then it is incremented in place. gcc 2.6.0 cannot produce
-//   it: it propagates the parameter copy into those loads and gives the add a
-//   fresh pseudo, so the header stays on a2 and the cursor takes s2. Measured
-//   byte-identical to the body below (95.40%, 168 differing lines):
-//   'pKeyframe = (s16*)pBlock; pKeyframe += 12;', 'pBlock++; pKeyframe =
-//   (s16*)pBlock;', and 'pHeader = pBlock;' with all four header loads through
-//   pHeader then 'pHeader++; pKeyframe = (s16*)pHeader;'. See levers.md
-//   a-parameter-home-register-is-abandoned-when-its-block-sets-it.
-// objdiff 95.40%, 1144 bytes (retail's exact size, 286 instructions), every
-// branch target and every slot at the same offset as the original. Both
-// channels reproduce retail's own structure: the whole-word read of the
-// rotation (lh x/y/z, compare, 0xFFF wrap) and of the translation (lw/lhu,
-// plain difference), the release path shared by the guard-fail, unchanged and
-// alloc-fail exits with the success path jumping over it, the opcode = flag + 3
-// fill, and the `if (pObject != NULL) { type test } else { alloc }` spelling of
-// the allocate-or-reuse step (with `else if` in the rotation arm instead it is
-// 1140 bytes / 92.27%, and in both arms 1128 / 88.26%).
-// What is left is ONE allocator tie that cascades: the original has pKeyframe in
-// s1 with pBlock coalesced onto it (hence the entry `move s1,a2` and the in-place
-// `addiu s1,s1,0x18`), x/y/z in s2/s3/s4, and pObject in a0 (hence the extra
-// `addu a0,v0,zero`); here x wins s1, so pKeyframe takes s2 and the whole
-// cascade shifts. Declaration order (pKeyframe first, x/y/z first, pObject
-// first), s16 instead of int x/y/z, and reusing `i` for blockType (which the
-// permuter proposed) all measure 95.40%. Three permuter runs (base 3748 -> 3274
-// -> 2776 -> 2514 on its own word metric) produced the two arm spellings above
-// and nothing further; the register swap is the remaining 4.6% (14 instructions
-// of 286).
-// The arguments are s32 on the evidence of the original's in-place `sw` of
-// `unk6 & 1`; it then reads both (lbu 0x8C(sp), lbu 0x90(sp)) a byte at a time,
-// which s32 cannot reproduce (it emits `lw`), while u8 grows the frame to 0x80
-// for `type` alone and 0x88 for both by spilling them into new slots.
-// R475: re-measured 95.40%, 1144 bytes (retail exact), 286 insns, 168 differing
-// lines; body unchanged. Closed the frame slot access widths (the one non
-// register delta): retail stores numFrames slot 0x10(sp) with `sw` twice and
-// reads it with `lhu` twice at `endFrame = frame`. s32 `frame` (this body) =
-// sw + lw; `u16 frame` + the test on the parameter (`if (numFrames == 0)
-// frame = 1;`) = sh + lhu at 95.40 / 1144 / 286 (retail reads, wrong stores);
-// `u16 frame` + test on frame = sh + lhu 95.57 / 1148 / 287 (one insn over, so
-// unlinkable); `u16 numFrames` in the signature = 93.67 / 1164 / 291, frame
-// 0x84. No spelling gives word stores with halfword reads, so the local stays
-// s32 and the register tie of the note above is the whole residual.
-// R562: re-measured from the park 95.40%, 1144 bytes / 286 insns = retail's
-// exact size, 168 differing lines - unchanged. The residual is the same closed
-// class as LibGearApplyKeyframeFrame (levers.md
-// a-parameter-home-register-is-abandoned-when-its-block-sets-it): retail's
-// move s1,a2 plus in-place addiu s1,s1,0x18 is one pseudo; every body emits
-// addiu s2,a2,24 and the whole saved set rotates (x takes s1).
-// New this round: x/y/z declared per-arm (block scope, so each arm has its own
-// allocnos) measures WORSE at 94.98% / 1144 bytes / 286 insns, 194 lines -
-// shortening their live ranges does not promote the cursor. Below 99%, so no
-// permuter run; park and do not re-spell.
-// R616 (this round): 97.33%, 1144 bytes = retail's exact size, 286 insns, 108 differing lines (was 95.40 / 168).
-// TWO CLOSED LEVERS FOUND, both worth applying to the battle twin func_800A1CF4:
-// 1. Assign the keyframe cursor FIRST, at the top of the function, and read the
-//    four block-header fields THROUGH it ((KeyframeBlock*)pKeyframe), then
-//    'pKeyframe += 12;'. That is what puts the cursor in s1 with x/y/z in
-//    s2/s3/s4 as retail has it (95.40 -> 96.94). Every prior spelling assigned
-//    the cursor after the header reads and lost s1 to x; the difference is the
-//    cursor's live range starting in the entry block. Body with the parameter
-//    retyped 's16* pBlock': byte-identical, so the parameter type is not it.
-// 2. Carry the block type test in the LOOP COUNTER 'i' ('i = (s16)type;
-//    skipFirst = i == 0;', the idiom already matched in LibGearApplyKeyframeFrame)
-//    instead of its own blockType local: that is what gives retail's 'lh s6,6(s1)'
-//    (blockType in a callee-saved register, reused as the counter) and removes the
-//    'nop' load-delay slot the separate local cost (96.94 -> 97.33, 1148 -> 1144
-//    bytes). Order matters too: the type load goes BEFORE numRotFrames or gcc puts
-//    'sh t0,24(sp)' in the delay slot and the function is one instruction long.
-// Residual (three constructs, all register/width): (a) 'lh s6,6(s1)' - retail reads
-// the type with a SIGNED halfword, our KeyframeBlock field is u16 so we get 'lhu';
-// (b) pObject in the create arm is a0 in retail ('lw v0,-4(s0); beqz; move a0,v0')
-// and a1 in ours (so 100 of the 108 lines are the a0/a1 rename); (c) 'lhu t0,16(sp)'
-// at endFrame against our 'lw'. try_flags: cdk 89.28, -O3 fails to compile; unit
-// preset is not the question. Not at 99%, so no permuter run.
-// BEST 98.74% - 1144 bytes / 286 insns = retail's EXACT size (round 652; the R616
-// park was 97.33 / 108 differing lines). Frame, saved set, branch targets, all
-// four call sites and every store are retail's. The ONLY residual is the WIDTH of
-// three narrow loads from WORD stack slots (retail narrows, we reload wide, same
-// slot and same surrounding instructions):
-//   (a) 'lbu t0,0x8C(sp)' for 'pObject->loops = unk6', x2. Retail masks that slot
-//       in place with 'lw/andi/sw', so the parameter is s32 in memory.
-//   (b) 'lbu t0,0x90(sp)' for 'pObject->type = type', x2.
-//   (c) 'lhu t0,0x10(sp)' for 'pObject->endFrame = numFrames' (a3's home slot), x2.
-// Levers j-a-narrow-stack-argument-is and h-statement-order-between-a-wide-reload-
-// and-its-store-kills-the-nop cover the class: the fold needs a QImode/HImode RTL
-// operand, and gcc 2.6.0 only narrows a subreg of a MEM whose own mode is narrow,
-// which a word arg slot is not. Measured dead this round: 'u8 type' in the
-// signature (assign_parms reads it in the prologue: 'lw s5,0x90(sp)', 288 insns /
-// 1152 bytes / 97.60), '(u8)' casts on the loops and type stores (byte-identical
-// to no cast), 'u16 frame' with the test on the parameter (correct lbu/lhu reads
-// but 'sh' stores, R475), and the same three residuals are all that is left of the
-// battle twin func_800A1CF4.
-// TWO LEVERS CLOSED THIS ROUND - port them to that twin (battle/main/misc21):
-// 1. SPLIT THE OBJECT PSEUDO. The release path's 'pObject = pJoint->pRotationObject'
-//    re-read must be its OWN local (pStaleObject here). Sharing one variable puts
-//    the create path's object in a1, because its only other use is as
-//    LibGearFreeJointObject's second argument; two locals put it in a0 as retail
-//    has it ('lw v0,-4(s0)' + 'move a0,v0'). 97.33 -> 98.25, 108 -> 24 diff lines.
-// 2. NULL-TEST THE FIELD, NOT THE COPY: 'if (pJoint->pRotationObject != NULL) {
-//    pObject = pJoint->pRotationObject; if (pObject->type == 0xFF) goto ...; } else
-//    { pObject = LibGearAllocJointObject(pList); }'. The redundant read is CSEd
-//    into retail's 'lw v0' and the assignment becomes the 'move a0,v0' in the
-//    branch delay slot. 98.25 -> 98.74 (both arms, 24 -> 12 diff lines).
-// Closed earlier and still in the body: the keyframe cursor is assigned FIRST and
-// the block header read THROUGH it, with the block type read signed ('(s16)') into
-// the LOOP COUNTER - that is what puts the cursor in s1 with x/y/z in s2/s3/s4 and
-// gives 'lh s6,6(s1)'; the init block's field order; and 'if (numFrames == 0)
-// numFrames = 1;' assigning the parameter in place, which is what retail's
-// 'sw a3,0x10(sp)' home store shows (a separate 'frame' local is byte-identical).
-// try_flags: cdk 89.28, -O3 does not compile. Below 99%, so no permuter run.
-// R655: re-measured 98.74% / 1144 bytes / 286 insns (retail exact), 12 differing lines at the
-// same SIX sites - lbu 0x8C x2, lbu 0x90 x2, lhu 0x10 x2 against our lw. NEW this round: the
-// MECHANISM is measured. Retail's narrow read is a MEM operand at the store, so taking the
-// values' address reaches the exact widths - "pObject->loops = *(u8*)&unk6;", type likewise,
-// "pObject->endFrame = *(u16*)&numFrames;" gives retail's lbu 0x8C / lbu 0x90 / lhu 0x10 -
-// but gcc 2.6.0 then gives every addressable parm its own home slot (0x132/0x136, frame 0x70,
-// "lw v0,132(sp) / andi / sw v0,132(sp)" for the mask), 1136 bytes / 284 insns / 94.59%. So the
-// residual is the PROMOTION of these three values (they are spilled pseudos whose home happens
-// to be the arg slot), not the width spelling, and every spelling that narrows the load also
-// re-lays the frame: do not re-spell, this is levers.md j-a-byte-store-of-a-spilled-parameter-
-// reloads-wide and e-a-slot-written-word-and-read-halfword (unreachable from source).
-// Probe (cc1_probe.sh, this unit's cc1): a 7-arg body of this shape promotes the stack parms
-// into s-regs and reads them "lw", and a u8/aggregate parm type moves the load to the PROLOGUE,
-// so no signature edit narrows a use either. Sibling battle/main/misc21 func_800A1CF4 is the
-// same body with the same three residuals - nothing new measured there.
-// objdiff 98.74%, re-measured round 664: 1144 bytes / 286 insns = retail's exact size and count, 12 differing
-// lines at SIX sites and every one is a LOAD WIDTH: retail lbu 0x8C(sp) x2 (loops = unk6), lbu 0x90(sp) x2
-// (type = type), lhu 0x10(sp) x2 (endFrame = numFrames); our body has lw at all six. Stores already match.
-// NAMED CAUSES, both levers carry measurements taken ON THIS FUNCTION:
-// - levers.md j-a-byte-store-of-a-spilled-parameter-reloads-wide: a byte store of a spilled s32 parm reloads the
-//   arg home slot WIDE (lw + load-delay nop) where retail has one lbu; retail's reload carried a
-//   (subreg:QI (reg:SI)) and narrowed it, and no cast/local/address-taken spelling puts that back.
-// - levers.md e-a-slot-written-word-and-read-halfword: retail's 0x10 slot is written sw and read lhu, i.e. two
-//   views of one slot; s32 local gives sw+lw, u16 local gives sh+lhu (retail's reads, wrong stores), u16 parm
-//   gives 1164/291 - every variant 1144/286 or larger, none matches.
-// Non-narrow residuals left: none (all six sites are the same width question). Below 99%, so no permuter run.
-// Do not re-spell the loads; a later round must find the CONSTRUCT that makes a stack parm a QI MEM (nominal ==
-// passed mode), not a type spelling.
-// gcc 2.6.0 gives a byte parameter a pseudo it hoists into the entry block and
-// spills; a 1-byte struct parameter stays in memory, so `type` is read in place.
-typedef struct {
-    u8 type;
-} JointObjectTypeArg;
-
 // Starts a tween of every joint towards the pose at pBlock, numFrames long.
-// PARKED 99.16% (1144 bytes, retail 1144). Residual: four narrow stores of spilled words, `lbu` for
-// loops = unk6 and `lhu` for endFrame = numFrames, that gcc 2.6.0 reloads with `lw`. Same cause as
-// func_801E742C: gcc 2.7.2 emits retail's loads from this body.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DF0B4);
-#else
 s32 func_801DF0B4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s32 numFrames,
-                  s32 absolute, s32 unk6, JointObjectTypeArg typeArg) {
+                  s32 absolute, s32 unk6, s32 typeArg) {
     Temp3* pObject;
     Temp3* pStaleObject;
     u16 numRotFrames;
@@ -1862,7 +1692,7 @@ s32 func_801DF0B4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
                     pObject->inUse = 1;
                     pObject->loops = unk6;
                     pObject->opcode = absolute + 3;
-                    pObject->type = typeArg.type;
+                    pObject->type = typeArg;
 
                     pObject->startX = pJoint->rotation.vx;
                     pObject->startY = pJoint->rotation.vy;
@@ -1928,7 +1758,7 @@ s32 func_801DF0B4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
                     pObject->inUse = 1;
                     pObject->loops = unk6;
                     pObject->opcode = absolute + 3;
-                    pObject->type = typeArg.type;
+                    pObject->type = typeArg;
 
                     pObject->startX = pJoint->translation.x;
                     pObject->startY = pJoint->translation.y;
@@ -1963,7 +1793,6 @@ s32 func_801DF0B4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
 
     return count;
 }
-#endif
 
 
 
@@ -2081,15 +1910,7 @@ int LibGearFreeJointObject(Temp4* pList, Temp3* pObject) {
 
 // Starts the keyframe block at pFrame on every joint it names and frees the tweens of the others;
 // returns 1 for a static pose. LibGearSetupKeyframeObjects without the root-motion data.
-// PARKED 98.64% (712 bytes, retail 720). Residual: in both fills retail loads the opcode before
-// the type (`lbu v0,0(s5)` / `lbu t0,88(sp)` / nop). The source is almost certainly right with a
-// plain `s32 type` last parameter: gcc 2.7.2 then emits retail's fill exactly. gcc 2.6.0 reloads
-// that spilled word with `lw`, so the one-byte struct below is the closest it gets. Same compiler
-// gap as func_801E742C.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DF7F4);
-#else
-s32 func_801DF7F4(Temp4* pList, ModelJoint* pSkeleton, u16* pFrame, s32 flags, JointObjectTypeArg typeArg) {
+s32 func_801DF7F4(Temp4* pList, ModelJoint* pSkeleton, u16* pFrame, s32 flags, s32 typeArg) {
     KeyframeBlock* pKeyframes;
     u16 count;
     u16 limit;
@@ -2149,7 +1970,7 @@ s32 func_801DF7F4(Temp4* pList, ModelJoint* pSkeleton, u16* pFrame, s32 flags, J
                 pObject->inUse = 1;
                 pObject->loops = flags;
                 pObject->opcode = pBytes[0];
-                pObject->type = typeArg.type;
+                pObject->type = typeArg;
                 pVertex = pVertexBase + pFrame[0];
                 pObject->curFrame = 0;
                 pObject->endFrame = endFrame;
@@ -2180,7 +2001,7 @@ s32 func_801DF7F4(Temp4* pList, ModelJoint* pSkeleton, u16* pFrame, s32 flags, J
                 pObject->inUse = 1;
                 pObject->loops = flags;
                 pObject->opcode = pBytes[1];
-                pObject->type = typeArg.type;
+                pObject->type = typeArg;
                 pVertex = pVertexBase + pFrame[0];
                 pObject->curFrame = 0;
                 pObject->endFrame = endFrame;
@@ -2202,13 +2023,12 @@ s32 func_801DF7F4(Temp4* pList, ModelJoint* pSkeleton, u16* pFrame, s32 flags, J
 
     return 0;
 }
-#endif
 
 
 
 
 
-s32 LibGearSetupKeyframeObjects(Temp4* pList, ModelJoint* pSkeleton, u16* pFrame, s32 flags, JointObjectTypeArg typeArg) {
+s32 LibGearSetupKeyframeObjects(Temp4* pList, ModelJoint* pSkeleton, u16* pFrame, s32 flags, s32 typeArg) {
     u8* pBytes;
     u16 numRotFrames;
     u16 numTransFrames;
@@ -2283,7 +2103,7 @@ s32 LibGearSetupKeyframeObjects(Temp4* pList, ModelJoint* pSkeleton, u16* pFrame
                 pObject->inUse = 1;
                 pObject->loops = flags;
                 pObject->opcode = pBytes[0];
-                pObject->type = typeArg.type;
+                pObject->type = typeArg;
                 pVertex = pVertexBase + pFrame[0];
                 pObject->curFrame = 0;
                 pObject->endFrame = endFrame;
@@ -2323,7 +2143,7 @@ s32 LibGearSetupKeyframeObjects(Temp4* pList, ModelJoint* pSkeleton, u16* pFrame
                 pObject->inUse = 1;
                 pObject->loops = flags;
                 pObject->opcode = pBytes[1];
-                pObject->type = typeArg.type;
+                pObject->type = typeArg;
                 pVertex = pVertexBase + pFrame[0];
                 pObject->curFrame = 0;
                 pObject->endFrame = endFrame;
@@ -2625,13 +2445,6 @@ typedef struct {
 
 // Sets up an animated texture: picks which of the three pixel buffers it needs from flags, fills
 // them from VRAM, from pRows or with a flat colour, and stores the interpolation parameters.
-// PARKED 93.57% (retail 2136 bytes, ours 8 instructions over). Every instruction outside five spilled
-// words matches: retail copies flags, argWidth and argHeight to their u16 locals with `lhu` from the
-// spill slot and stores mode with `lbu`, gcc 2.6.0 reloads the whole word and copies. Same compiler
-// gap as func_801E742C, nothing left to do in the source.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E0A00);
-#else
 Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* pRows, s16 x0, s16 y0,
                      s16 colour0, s16 x1, s16 y1, s16 colour1, s16 x, s16 y, u32 argWidth, u32 argHeight,
                      s16 angleStep, s16 divisor, s16 offset, s16 (*pInterpolate)(u_short, s16, s16)) {
@@ -2653,8 +2466,8 @@ Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* 
     HeapChangeCurrentUser(HEAP_USER_MASA, HEAP_CONTENT_NULL);
 
     pTexture->isLoaded = 1;
-    pTexture->unk11 = 0;
     pTexture->mode = modeSel;
+    pTexture->unk11 = 0;
     pTexture->pSource = pSource;
     pTexture->angle = 0;
     pTexture->prevFrame = 0xFFFF;
@@ -2804,7 +2617,6 @@ Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* 
 
     return pTexture;
 }
-#endif
 
 // Advances an animated texture and redraws it when the interpolated frame changed, then copies the
 // part of it that overlaps pSource into that texture's pixels. Returns the frame, -1 when unused.
@@ -3018,14 +2830,6 @@ void LibGearRotateModelOffsets(Model** pModels) {
 
 // Builds one hanging strip: its points from the resource, two textured triangles per cell between
 // neighbouring point columns, and the spheres it is kept out of.
-// PARKED 99.86%, 2276 bytes against retail 2276. Two residuals, 4 instructions, both the compiler
-// version: the numSections store reloads its spill slot with `lw` where retail has `lhu` (as in
-// func_801E742C), and the second k loop recomputes texU + uStep * (i + 1) where retail copies it
-// from the first loop (cse.c insert_regs without rehash_using_reg). gcc 2.7.2-psx emits retail for
-// both. battle/main/misc23 func_800A7064 is the same body.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E1A14);
-#else
 void func_801E1A14(Temp9* pEntry, u16* pCur, s32 rowBase, s32 scale, s16 texX, s16 texY, s16 texZ,
                    s32 numSections, s16 tileX, s16 tileY, s16 uSpan, s16 vSpan, s16 clutX, s16 clutY, u8 red0,
                    u8 green0, u8 blue0, u8 red1, u8 green1, u8 blue1) {
@@ -3192,7 +2996,6 @@ void func_801E1A14(Temp9* pEntry, u16* pCur, s32 rowBase, s32 scale, s16 texX, s
         pEntry->pSections = NULL;
     }
 }
-#endif
 
 // Swings one hanging strip's points, keeps them out of its spheres and above the ground, then
 // lights and draws the triangles between them. battle/main/misc23 func_800A7948 is the same body.
@@ -3616,11 +3419,9 @@ void LibGearSetJointRotation(Temp4* pList, ModelJoint* pJoint, s32 numFrames, s3
 int LibGearGetModelWidth(int modelIndex);
 void LibGearSetJointTransform(Model* pModel, ModelJoint* pJoint, u8 flags, s16 x, s16 y, s16 z);
 
-// The two keyframe starters take their last argument as a one-byte struct, which the
-// call sites pass as a plain word: they are called through an unprototyped pointer.
 s32 func_801DF0B4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s32 numFrames,
-                  s32 absolute, s32 unk6, JointObjectTypeArg typeArg);
-s32 func_801DF7F4(Temp4* pList, ModelJoint* pSkeleton, u16* pFrame, s32 flags, JointObjectTypeArg typeArg);
+                  s32 absolute, s32 unk6, s32 typeArg);
+s32 func_801DF7F4(Temp4* pList, ModelJoint* pSkeleton, u16* pFrame, s32 flags, s32 typeArg);
 
 // The model animation script interpreter: resumes the script whose condition was met, then
 // runs opcodes until one has to wait. A cut-down copy of battle's func_800AAD54; opcodes that
@@ -3805,7 +3606,7 @@ resume:
             if (i == 0) {
                 u8 flags = param >> 8;
 
-                ((s32 (*)())func_801DF7F4)(pPool, pModel->pSkeleton, pEntry, flags, (u8)param);
+                func_801DF7F4(pPool, pModel->pSkeleton, pEntry, flags, (u8)param);
                 result = -1;
                 pModel->moveDistance = abs(pEntry->moveDistance * (pModel->scale * pModel->pSkeleton->scale.vz >> 12) >> 12);
                 LibGearPlayAnimationScript(pModel, pEntry, flags);
@@ -3824,7 +3625,7 @@ resume:
             if (g_LibGearDirectKeyframes) {
                 LibGearApplyKeyframeFrame(pModel->pSkeleton, pEntry);
             } else {
-                ((s32 (*)())func_801DF0B4)(pPool, pModel->pSkeleton, pEntry, high2, arg, low2, high);
+                func_801DF0B4(pPool, pModel->pSkeleton, pEntry, high2, arg, low2, high);
             }
             result = -1;
             LibGearStopAnimationScript(pModel);
@@ -4943,30 +4744,23 @@ void func_801E63A8(Model* pModel) {
 
 
 void LibGearFreeJointAndChildren(Temp4* pList, s32 jointIndex, ModelJoint* pSkeleton, ModelJoint* pTargetSkeleton) {
-    ModelJoint* pJoint;
-    ModelJoint* pTarget;
     ModelJoint* pChild;
     s32 numChildren;
     s32 i;
 
-    pJoint = (ModelJoint*)(jointIndex * sizeof(ModelJoint) + (s32)pSkeleton);
-    pTarget = (ModelJoint*)(jointIndex * sizeof(ModelJoint) + (s32)pTargetSkeleton);
-    numChildren = pSkeleton->numChildren;
-    pJoint->doRender = 0;
-    pTarget->doRender = 1;
-    LibGearFreeJointObject(pList, pJoint->pRotationObject);
-    do {
-        pJoint->pRotationObject = NULL;
-        LibGearFreeJointObject(pList, pJoint->pTranslationObject);
-        pJoint->pTranslationObject = NULL;
-    } while (0);
-    LibGearFreeJointObject(pList, pJoint->pScaleObject);
-    pJoint->pScaleObject = NULL;
     pChild = pSkeleton;
+    numChildren = pSkeleton->numChildren;
+    pSkeleton[jointIndex].doRender = 0;
+    pTargetSkeleton[jointIndex].doRender = 1;
+    LibGearFreeJointObject(pList, pSkeleton[jointIndex].pRotationObject);
+    pSkeleton[jointIndex].pRotationObject = NULL;
+    LibGearFreeJointObject(pList, pSkeleton[jointIndex].pTranslationObject);
+    pSkeleton[jointIndex].pTranslationObject = NULL;
+    LibGearFreeJointObject(pList, pSkeleton[jointIndex].pScaleObject);
+    pSkeleton[jointIndex].pScaleObject = NULL;
     for (i = 1; i < numChildren; i++) {
         pChild++;
-
-        if (pChild->pParent == pJoint) {
+        if (pChild->pParent == &pSkeleton[jointIndex]) {
             LibGearFreeJointAndChildren(pList, pChild->numChildren, pSkeleton, pTargetSkeleton);
         }
     }
@@ -5443,14 +5237,6 @@ extern s32 g_LibGearMeshSlot;
 
 // Builds a gear model from its archive entry into g_LibGearModels[modelIndex]. offsetX..offsetW
 // shift the material records' texture coordinates; pPosition, when given, places the root joint.
-// PARKED 99.86% (2280 bytes, retail 2280). Residual: for `pModel->modelSlot = modelIndex` retail
-// reloads the spilled word with `lbu t0,0x50(sp)` and stores it last, gcc 2.6.0 uses `lw`. This is
-// the compiler, not the source: 2.6.0 has LOAD_EXTEND_OP force a full-width reload (reload.c
-// push_reload/find_reloads), while gcc 2.7.2 on this same body emits exactly retail's lbu and store
-// order. Retail was probably built with a release in between (2.6.3 is the untried candidate).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E742C);
-#else
 void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive* pArchive, u16 offsetX, u16 offsetY, u16 offsetZ, u16 offsetW, SVECTOR* pPosition) {
     Model* pModel;
     ModelResource* pResource;
@@ -5468,7 +5254,6 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
     s32 i;
     s32 j;
     s32 count;
-    u16 flatBits;
     u16 resourceFlags;
 
     HeapChangeCurrentUser(HEAP_USER_MASA, HEAP_CONTENT_NULL);
@@ -5524,9 +5309,10 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
         if (flags & 0x40) {
             i = 0;
         } else {
-            flatBits = pModel->flags & 0x4;
             i = 1;
-            i = flatBits < (u16)i;
+            if (pModel->flags & 0x4) {
+                i = 0;
+            }
         }
         func_8002DDE4(pMeshSource, i, offsetX, offsetY, i, offsetZ, offsetW);
 
@@ -5685,7 +5471,6 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
         pModel->pModelFile = NULL;
     }
 }
-#endif
 
 
 

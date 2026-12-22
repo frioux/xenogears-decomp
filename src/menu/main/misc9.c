@@ -876,9 +876,7 @@ void MenuSetUnk430PanelShading(u_char arg0) {
     MenuSetPrimShadingMode(&g_Menu->arrowCursors[0]->polys[g_Menu->arrowCursors[0]->renderContext], arg0);
     MenuSetPrimShadingMode(&((MenuString*)g_Menu->unk430)[MENU_PANEL_COLUMN_STRING].polys[((MenuString*)g_Menu->unk430)[MENU_PANEL_COLUMN_STRING].renderContext], arg0);
     for (i = 0; i < 2; i++) {
-        do {
-            MenuSetPrimShadingMode(&((MenuString*)g_Menu->unk430)[MENU_PANEL_HEADING_STRING + i].polys[((MenuUnk430RowStrings*)g_Menu->unk430)->headingStrings[i].renderContext], arg0);
-        } while (0);
+        MenuSetPrimShadingMode(&((MenuString*)g_Menu->unk430)[MENU_PANEL_HEADING_STRING + i].polys[((MenuUnk430RowStrings*)g_Menu->unk430)->headingStrings[i].renderContext], arg0);
     }
 }
 

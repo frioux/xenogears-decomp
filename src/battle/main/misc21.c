@@ -1531,22 +1531,8 @@ s32 BattleApplySpriteAnimFrame(BattleSprite* pSprites, s16* pFrame) {
 
 
 
-// The tag argument arrives as a 1-byte struct, not a u8: cc1 2.6.0 gives a byte scalar
-// parameter a pseudo it hoists and spills (`lw`), while a 1-byte aggregate stays in memory
-// and is read in place - retail's `lbu` at the store.
-typedef struct {
-    u8 tag;
-} BattleTagArg;
-
-// PARKED 99.16% (1144 bytes, retail 1144). Residual: six narrow reloads of spilled words that
-// gcc 2.6.0 widens to `lw`: `lbu 0x8C(sp)` x2 (flags = blockFlags), `lbu 0x90(sp)` x2 (tag) and
-// `lhu 0x10(sp)` x2 (endFrame = frames). Same residual as lib_gear/main/main func_801DF0B4; narrower
-// parameter types, casts and address-of were measured and re-lay the frame instead.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A1CF4);
-#else
 s32 func_800A1CF4(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u32 frames,
-                  u32 absolute, u32 blockFlags, BattleTagArg tagArg) {
+                  u32 absolute, u32 blockFlags, s32 tagArg) {
     BattleBlock* pBlock;
     BattleBlock* pStaleBlock;
     BattleSprite* pSprite;
@@ -1600,7 +1586,7 @@ s32 func_800A1CF4(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u
                     pBlock->inUse = 1;
                     pBlock->flags = blockFlags;
                     pBlock->opcode = absolute + 3;
-                    pBlock->tag = tagArg.tag;
+                    pBlock->tag = tagArg;
                     pBlock->startX = pSprite->rot[0];
                     pBlock->startY = pSprite->rot[1];
                     pBlock->startZ = pSprite->rot[2];
@@ -1655,7 +1641,7 @@ s32 func_800A1CF4(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u
                     pBlock->inUse = 1;
                     pBlock->flags = blockFlags;
                     pBlock->opcode = absolute + 3;
-                    pBlock->tag = tagArg.tag;
+                    pBlock->tag = tagArg;
                     pBlock->startX = pSprite->pos[0];
                     pBlock->startY = pSprite->pos[1];
                     pBlock->startZ = pSprite->pos[2];
@@ -1684,7 +1670,6 @@ s32 func_800A1CF4(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u
     }
     return numSprites;
 }
-#endif
 
 
 
@@ -1775,16 +1760,7 @@ s32 BattleFreeBlock(BattleBlockPool* pPool, BattleBlock* pBlock) {
     pBlock->inUse = 0;
     return index;
 }
-// PARKED 97.78% (720 bytes, retail 720; 4 differing lines). Residual: in both fills retail emits
-// `sb inUse / sb flags / lbu opcode 0(s5) / lbu tag 0x58(sp) / nop / sb tag / sb opcode`, this body
-// loads the opcode one slot early (before `sb flags`). Retail reloads the spilled tag with `lbu`, as
-// lib_gear/main/main func_801DF7F4 does: with a plain `s32` tag parameter gcc 2.6.0 reloads it with
-// `lw`, hence the one-byte BattleTagArg struct. Ruled out: the opcode temp after the flags store
-// (712 bytes, the two loads swap), no temp (same), 2.7.2-cdk (94.97%).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A2434);
-#else
-s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u32 flags, BattleTagArg tagArg) {
+s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u32 flags, s32 tagArg) {
     BattleBlock* pBlock;
     BattleBlock* pLoaded;
     BattleBlock* pFreed;
@@ -1838,10 +1814,9 @@ s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u
             }
             if (pBlock != NULL) {
                 pBlock->inUse = 1;
-                opcode = pBytes[0];
                 pBlock->flags = flags;
-                pBlock->tag = tagArg.tag;
-                pBlock->opcode = opcode;
+                pBlock->opcode = pBytes[0];
+                pBlock->tag = tagArg;
                 pValue = (mem_addr)(pTable + pFrame[0]);
                 pBlock->curFrame = 0;
                 pBlock->endFrame = endFrame;
@@ -1870,10 +1845,9 @@ s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u
             }
             if (pBlock != NULL) {
                 pBlock->inUse = 1;
-                opcode = pBytes[1];
                 pBlock->flags = flags;
-                pBlock->tag = tagArg.tag;
-                pBlock->opcode = opcode;
+                pBlock->opcode = pBytes[1];
+                pBlock->tag = tagArg;
                 pValue = (mem_addr)(pTable + pFrame[0]);
                 pBlock->curFrame = 0;
                 pBlock->endFrame = endFrame;
@@ -1894,7 +1868,6 @@ s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u
     }
     return 0;
 }
-#endif
 
 
 
@@ -1918,7 +1891,7 @@ s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u
 
 
 s32 BattleSetupSpriteKeyframeObjects(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u32 flags,
-                  BattleTagArg tagArg) {
+                  s32 tagArg) {
     u8* pBytes;
     u16 numRotFrames;
     u16 numTransFrames;
@@ -1991,7 +1964,7 @@ s32 BattleSetupSpriteKeyframeObjects(BattleBlockPool* pPool, BattleSprite* pSpri
                 pObject->inUse = 1;
                 pObject->flags = flags;
                 pObject->opcode = pBytes[0];
-                pObject->tag = tagArg.tag;
+                pObject->tag = tagArg;
                 pVertex = pVertexBase + pFrame[0];
                 pObject->curFrame = 0;
                 pObject->endFrame = endFrame;
@@ -2029,7 +2002,7 @@ s32 BattleSetupSpriteKeyframeObjects(BattleBlockPool* pPool, BattleSprite* pSpri
                 pObject->inUse = 1;
                 pObject->flags = flags;
                 pObject->opcode = pBytes[1];
-                pObject->tag = tagArg.tag;
+                pObject->tag = tagArg;
                 pVertex = pVertexBase + pFrame[0];
                 pObject->curFrame = 0;
                 pObject->endFrame = endFrame;

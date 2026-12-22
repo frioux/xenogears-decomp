@@ -39,6 +39,14 @@ build_variables = {
 }
 paths = [ "{binary}/psyq" ]
 
+# The old compiler of this game is gcc 2.6.3 (Psy-Q 3.5), not 2.6.0. Every preset that
+# used to name 2.6.0 names 2.6.3, bar the one unit under XenoLibrary260 below. 2.6.3
+# narrows a reload of a spilled stack argument to `lbu`/`lhu` where 2.6.0 emits `lw`, which
+# was the whole residual of eight parks in lib_gear and battle. Already-matched functions
+# that only held under 2.6.0 had source steered to it (`do {} while (0)`), and match 2.6.3
+# once written plainly. 2.7.x loses hundreds of these units' functions. Preset names ending
+# in "260", and "2.6.0" in the notes below and in source comments, predate this.
+#
 # system/sound is 2.6.0 for its WHOLE length: of the 235 functions defined in C,
 # 45 are 100% under 2.6.0 and 70-99.6% under 2.7.2 (they are spread over the whole
 # range, 0x37E8C..0x3F5EC), while ZERO functions are 2.7.2-only. func_8003D53C is
@@ -47,12 +55,11 @@ paths = [ "{binary}/psyq" ]
 [[build_preset]]
 name = "XenoLibrary"
 build_variables = {
-    gcc = "gcc-2.6.0-psx"
+    gcc = "gcc-2.6.3-psx"
 }
 paths = [
     "{binary}/system/libarchive.",
     "{binary}/system/sound.",
-    "member_change_menu/main/misc.",
     "shop_menu/main/misc.",
     "lib_gear/main/main.",
     "gear_shop_menu/main/main.",
@@ -84,6 +91,16 @@ paths = [
     "battle/main/misc11_b_r1.",
 ]
 
+# The one unit still on 2.6.0: MemberChangeMenuSwapCharacters matches there only with its
+# priority-steering do/while(0) blocks, and no plain spelling found so far matches under
+# 2.6.3 (best 98.83, s0/s1 and s3/s4 exchanged). Move this path to XenoLibrary once one does.
+[[build_preset]]
+name = "XenoLibrary260"
+build_variables = {
+    gcc = "gcc-2.6.0-psx"
+}
+paths = [ "member_change_menu/main/misc." ]
+
 [[build_preset]]
 name = "XenoGraphics"
 build_variables = {
@@ -106,7 +123,7 @@ paths = [ "{binary}/main/main_loop." ]
 [[build_preset]]
 name = "XenoGraphicsLibrary"
 build_variables = {
-    gcc = "gcc-2.6.0-psx",
+    gcc = "gcc-2.6.3-psx",
     maspsx_flags = "--expand-div --use-comm-section --run-assembler",
 }
 paths = [
@@ -125,7 +142,7 @@ paths = [
 [[build_preset]]
 name = "XenoLibraryDiv"
 build_variables = {
-    gcc = "gcc-2.6.0-psx",
+    gcc = "gcc-2.6.3-psx",
     maspsx_flags = "--expand-div --use-comm-section --run-assembler"
 }
 paths = [ "lib_gear/main/main." ]
@@ -276,7 +293,7 @@ paths = [ "slus_006.64/system/temp2.", "slus_006.64/system/temp2_b." ]
 [[build_preset]]
 name = "XenoBattle260"
 build_variables = {
-    gcc = "gcc-2.6.0-psx"
+    gcc = "gcc-2.6.3-psx"
 }
 # battle/main/misc18 is the same unit family (round 12): func_80096824 is 100.0 under
 # 2.6.0 vs 99.74 under Default, func_80095BAC 100.0 vs 99.90, func_80098C6C 100.0 vs
@@ -341,7 +358,7 @@ paths = [
 [[build_preset]]
 name = "XenoBattle260Div"
 build_variables = {
-    gcc = "gcc-2.6.0-psx",
+    gcc = "gcc-2.6.3-psx",
     maspsx_flags = "--expand-div --use-comm-section --run-assembler"
 }
 # misc23 and misc25 are also 2.6.0 units that still need --expand-div (all 7 and 10
@@ -375,7 +392,7 @@ paths = [
 [[build_preset]]
 name = "XenoMenu260"
 build_variables = {
-    gcc = "gcc-2.6.0-psx"
+    gcc = "gcc-2.6.3-psx"
 }
 # menu/main/misc6 and misc10 joined the same family in round 15: for misc6 all 15
 # already-matched functions stay 100.0 under 2.6.0 and func_801D249C is 100.0 only there
@@ -501,7 +518,7 @@ paths = [
 [[build_preset]]
 name = "XenoBattle260Div0"
 build_variables = {
-    gcc = "gcc-2.6.0-psx",
+    gcc = "gcc-2.6.3-psx",
     gp_flag = "-G0",
     maspsx_flags = "--expand-div --use-comm-section --run-assembler"
 }
@@ -545,7 +562,7 @@ paths = [ "movie/main/misc2." ]
 [[build_preset]]
 name = "XenoMovie260G0"
 build_variables = {
-    gcc = "gcc-2.6.0-psx",
+    gcc = "gcc-2.6.3-psx",
     gp_flag = "-G0",
     maspsx_flags = "--expand-div --use-comm-section --run-assembler"
 }
@@ -572,7 +589,7 @@ paths = [ "{binary}/system/work_list." ]
 [[build_preset]]
 name = "XenoBattling260NoGp"
 build_variables = {
-    gcc = "gcc-2.6.0-psx",
+    gcc = "gcc-2.6.3-psx",
     gp_flag = "-G0"
 }
 paths = [ "battling/main/misc12_r1." ]

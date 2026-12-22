@@ -1468,11 +1468,9 @@ void BattleInitPanelMove(s32 slot) {
     pWork->panelScale = 0x800;
     g_BattleDisplayState->moveSteps = BATTLE_MOVE_STEPS_PER_FRAME;
     pWork->yStep = 0x100;
-    do { // a unit so the cluster keeps retail's place after the 0x5C pair
-        pWork->xOffset = 0;
-        pWork->yOffset = 0;
-        pWork->panelAngle = 0;
-    } while (0);
+    pWork->xOffset = 0;
+    pWork->yOffset = 0;
+    pWork->panelAngle = 0;
     pWork->xStep = scaled;
     g_BattleDisplayState->sizeSteps = 1;
     g_BattleDisplayState->panelMode[slot]--;
