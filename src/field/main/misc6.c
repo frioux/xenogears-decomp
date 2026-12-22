@@ -25,11 +25,8 @@ extern s32 g_FieldCurActorIndex; // Current actor index
 extern s32 g_FieldActorModelSlotCount[];
 extern u8 g_FieldActorModelSpriteRow[];
 extern s16 g_FieldActorModelSlotArchiveBase[];
-extern s32 g_FieldSceneReloadFlags;
-// An ARRAY alias of the same object (same symbol, so the same bytes): its base is a
-// real value, so cc1 keeps the lui/addiu in a register across two reads instead of
-// re-forming it per load, and the volatile is what keeps them two reads.
-extern volatile s32 g_FieldSceneReloadFlagsArray[] __asm__("g_FieldSceneReloadFlags");
+// Unbounded array, as g_FieldActorModelSlotCount above, so the base stays in a register
+extern s32 g_FieldSceneReloadFlags[];
 extern int g_GameSceneMapNum;
 extern void GameWaitForCdData(void);
 extern void GamePartySyncSkinData(void);
@@ -331,37 +328,35 @@ extern s16 g_FieldWalkmeshTriCount;
 extern int func_8007B1C4(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pNormal);
 extern u_int FieldActorGetWalkmeshTriMaterial(ActorData* pActor);
 
-// 91.34% (668 bytes = retail). The position transform is chained subscript assignments, as in
-// FieldActorApplyPositionTransform. Residual: the loop tail's schedule and mirrored pair, and the
-// order of the last three position stores.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc6", func_8009E574);
-#else
+// The count is a member of g_FieldWalkmesh (misc8 has the whole struct), so a store through an
+// actor may change it and the loop reloads it
+typedef struct { u8 unk0[0x3C]; s16 triCount; } WalkmeshCount;
+extern WalkmeshCount g_WalkmeshState __asm__("g_FieldWalkmesh");
+
+// Puts the current actor at (nX, nY) on the walkmesh and clears its motion
 void func_8009E574(s32 nX, s32 nY) {
     VECTOR normals[4];
     SVECTOR points[4];
     ActorData* pActor;
     SpriteData* pSprite;
     int i;
-    s32 nVz;
 
     pSprite = g_FieldActors[g_FieldCurActorIndex].pSpriteData;
-    for (i = 0; i < g_FieldWalkmeshTriCount - 1; i++) {
+    for (i = 0; i < g_WalkmeshState.triCount - 1; i++) {
         g_FieldScriptVMCurActor->walkmeshTriIds[i] = func_8007B1C4(nX, nY, i, &points[i], &normals[i]);
     }
     g_FieldScriptVMCurActor->curWalkmeshTriMaterial = FieldActorGetWalkmeshTriMaterial(g_FieldScriptVMCurActor);
     pActor = g_FieldScriptVMCurActor;
-    pActor->curTriNormal.vx = ((VECTOR*)(pActor->walkmeshId * sizeof(VECTOR) + (u32)normals))->vx;
-    pActor->curTriNormal.vy = ((VECTOR*)(pActor->walkmeshId * sizeof(VECTOR) + (u32)normals))->vy;
-    nVz = ((VECTOR*)(pActor->walkmeshId * sizeof(VECTOR) + (u32)normals))->vz;
-    pActor->curTriNormal.vz = nVz;
+    pActor->curTriNormal.vx = (pActor->walkmeshId + normals)->vx;
+    pActor->curTriNormal.vy = (pActor->walkmeshId + normals)->vy;
+    pActor->curTriNormal.vz = (pActor->walkmeshId + normals)->vz;
     g_FieldActors[g_FieldCurActorIndex].childMatrix.t[0] = g_FieldActors[g_FieldCurActorIndex].transformMatrix.t[0] = nX;
     g_FieldActors[g_FieldCurActorIndex].childMatrix.t[1] = g_FieldActors[g_FieldCurActorIndex].transformMatrix.t[1] = points[pActor->walkmeshId].vy;
     g_FieldActors[g_FieldCurActorIndex].childMatrix.t[2] = g_FieldActors[g_FieldCurActorIndex].transformMatrix.t[2] = nY;
     pSprite->groundY = points[pActor->walkmeshId].vy;
     pActor->position.vx = nX << 16;
-    pActor->position.vz = nY << 16;
     pActor->position.vy = points[pActor->walkmeshId].vy << 16;
+    pActor->position.vz = nY << 16;
     pActor->curYPos = points[pActor->walkmeshId].vy;
     pSprite->position.x = pActor->position.vx;
     pSprite->position.y = pActor->position.vy;
@@ -386,27 +381,6 @@ void func_8009E574(s32 nX, s32 nY) {
     pActor->curYPos = pActor->position.vy >> 16;
     pActor->scriptFlags.flags = (pActor->scriptFlags.flags & ~0x40000) | 0x400000;
 }
-#endif
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 // Writes the actor's Y position (fixed point) and the cached short copies
 void FieldScriptSetActorYPosition(short nY) {
@@ -785,137 +759,14 @@ int FieldCharacterIdToPartyId(int characterId) {
     return -1;
 }
 
-// Screened 36 variants (2.7.2 / cdk / 2.6.0 x -O1/-O2/-O3 x -G4/-G8): best is
-// 90.86% here, cdk 87.35%, 2.6.0 90.86% - the 0x7C store's sll/sra pair is left.
-// Also tried: the two-return shape `if (SCRIPT_READ_U8(0) == 0xFF) { ...body...;
-// return 0; } return 0;` reproduces retail's `bne`-to-shared-epilogue and the exact
-// 0x20 frame (90.25%, 320/324 bytes). Only the 0x7C store's sll/sra pair is left;
-// gcc folds it because it can prove `((x + 4) & 7) << 9` fits in 13 bits (tried
-// s32 nAngle, an `nAngle << 16 >> 16` temp, and reading 0x56 back).
-// 90.86% (316 of 324 bytes): frame (0x20 with ra/s2/s1/s0), the `sll s0; sra s0`
-// of nX in the 2nd call's delay slot, both call orders and the rotation value are
-// right. `s16 nAngle` and `s32 nX` with an explicit (s16) cast on the call are
-// what fix those; `s16 nRotation` instead CSEs the 0x8000 constant into $s0, so
-// nRotation stays s32. Remaining 8 bytes: (a) the original emits
-// `sll a0,a1,16; sra v0,a0,16` for the 0x7C store and shares the sll with the
-// 0x60 store, i.e. nAngle is sign-extended because it is a narrow variable;
-// gcc folds the conversion away here (and then re-emits a lone `sll` for 0x60),
-// it only keeps the pair when the 0x60 store comes first, which then puts the
-// three stores in the wrong order (88.83%, 320 bytes); (b) the original keeps
-// `addu v0,zero,zero` in the bne delay slot, i.e. it has two `return 0` sites
-// that gcc merged into a shared epilogue; a single trailing return puts it after
-// the rotation stores and an if/else doubles it into a `j` (90.25%, 320 bytes).
-// Also tried: reading 0x7C back through g_Scene.sceneAngle.vy (folded), a named
-// s32 fixed-point temp (folded), `unk7C = nAngle` with s16 nAngle (folded).
-// Re-measured this round (do not repeat):
-// - `(s16)nAngle` on the vy/0x7C stores and `nAngle << 16 >> 16` inline both fold
-//   to a lone `sll` (same 316 bytes); a named s32 fixed-point temp folds too AND
-//   grows the frame to 0x28 (320 bytes, 90.12).
-// - cc1_probe on the store group alone: the `sll a0; sra v0` pair DOES appear when
-//   the angle has a single assignment, but every spelling that carries it through
-//   the `if (nAngleByte == 0xFF)` join folds `(a << 16) >> 16` back to `a` (three
-//   variants). So the missing sra is the phi letting cc1 bound the value, not the
-//   store spelling.
-// - the two-return shape measured: 320 bytes at 90.25 and it adds a `j` retail does
-//   not have (retail's last store falls through into the epilogue), so the
-//   one-return body below is the better park.
-// - residual (b) `addu v0,zero,zero` in the bne delay slot: reorg fills that slot
-//   with the `sll` here; the constant lands at the end of the rotation stores.
-// BEST 90.86%, 316 of retail's 324 bytes (79 vs 81 insns). Both missing insns are one
-// cause: retail keeps the return value 0 live in $v0 from the top of the function, so
-// (a) the 'bne' delay slot holds 'addu v0,zero,zero' and (b) the angle had to be
-// allocated to $a1, which is what makes the 0x7C store's 'sll a0,a1,16; sra v0,a0,16'
-// possible at all. cc1 folds the constant 0 into the epilogue, so $v0 is free for the
-// phi and the angle lands in it instead ('sll v0,v0,9'), which also frees the sra.
-// Measured this round (do not repeat):
-// - 'if (READ_U8(0) != 0xFF) return 0; body; return 0;' (early return first): 89.57%,
-//   320 bytes / 80 insns - cc1 inverts it to 'beq ... ; j epilogue; move v0,zero'.
-// - 's32 nResult = 0; if (...) {body} return nResult;': identical to the park (316) -
-//   cc1 folds nResult to the constant, so the move is still not hoisted.
-// Round 492 re-measured 90.86%, 316 bytes / 79 insns against retail's 324 / 81. The whole residual is ONE register tie with two consequences: retail has the return value 0 in $v0 and the CurActor pointer in $a0 ('addu v0,zero,zero' after the rotation join, then 'lui a0,%hi(CurActor); lw a0'), so the trailing three rotation stores are 'move v1,a1; sh v1,260(a0) x3'; this body has CurActor in $v0 and the rotation in $a0, so its 'move v0,zero' lands after the stores. Knock-on, the 0x56/0x7C/0x60 angle group: retail emits 'sll a0,a1,0x10; sra v0,a0,0x10; sh a1,86(at); sw v0,124(at); sw a0,96(at)' (truncate-then-sign-extend shared with the <<16 store) where this body folds it to 'sh v0,86(at); sw v0,124(at); sll v0,v0,0x10; sw v0,96(at)' - the 2 missing insns. So the missing sra and the v0 assignment position are the same cause, and it is the allocator, not the spelling.
-// Round 505 (re-measured 90.86%, 316 of retail's 324 bytes, 79 vs 81 insns). The two missing insns are (a) the 0x7C store's 'sra v0,a0,0x10' and (b) the rotation group's 'move v1,a1'. (a) is a TYPE fact, not a spelling: a genuine s16-to-s32 conversion is folded away because cc1 knows the angle is 0..0xE00 ('((b+4)&7)<<9'), so no cast on the u_long sceneAngleYTarget emits the sra; retail's field must be a SIGNED word fed by an angle whose range cc1 did not know. Also measured: 's32 nAngleFixed = nAngle << 16;' then YTarget = nAngleFixed >> 16 and Current = nAngleFixed folds back to this body and adds a stack slot (90.74%, 320-byte frame). (b) is the register tie the earlier note describes (retail: return 0 in v0, CurActor in a0, angle+rotation in a1).
-// Round 505 also measured: YTarget = g_Scene.sceneAngle.vy (a store-to-load forward of the s16 field) emits no sra either - cc1 forwards the SImode value unchanged.
-// Round 629: re-measured the park at 90.86% (316 / 324, 79 / 81). The whole residual is now
-// visible in one row group: retail stores the angle group as 'sll a1,v0,9; sll a0,a1,16;
-// sra v0,a0,16; sh a1,86; sw v0,124; sw a0,96' - i.e. it spends sll+sra to sign-extend for the
-// s32 sceneAngleYTarget - while cc1 folds the extension away because the angle is '((b+4)&7)<<9'
-// whose range it knows, giving 'sh v0,86; sw v0,124; sll v0,v0,16; sw v0,96'. Re-measured and
-// worse this round: 's32 nAngleFixed; ... nAngleFixed = nAngle << 16; YTarget = nAngleFixed >> 16;
-// Current = nAngleFixed;' (the local declared at the top, assigned as its own statement so it
-// stays in a register) = 90.74%, 316 bytes, 79 insns, 56 differing lines - the same fold, plus
-// more reordering. So the extension cannot be forced from an s16 angle: it needs a value whose
-// 16-bit range cc1 does not know, and both arms of the ternary are '((x & 7) << 9)'.
-// Also unchanged and still open: the rotation group's 'move v1,a1' (retail copies the angle to
-// v1 before the three rotation stores) and the tie that puts the angle in v0 here, a1 in retail.
-// Round 648 (redo lane; best still this body, 90.86%, 316 / 324, 79 / 81 insns). The function is
-// ONE missing reorg fill: retail's trailing 'addu v0,zero,zero' sits in the guard 'bne' delay slot
-// with its '.L8009FB7C' label on the epilogue, so the body path keeps its own copy of the set.
-// Measured and rejected this round:
-// - '} else { return 0; } return 0;' = 90.86, 316 / 79: cc1 merges the two identical return
-//   blocks, so there is one set and nothing to copy into the slot.
-// - 'return 0;' INSIDE the if body + trailing 'return 0;' = 90.25, 320 / 80: this one does keep
-//   two sets (matching retail's count) but block B keeps its set, so block A needs a 'j' to reach
-//   the shared epilogue - retail's shape needs reorg to move block B's set into the delay slot,
-//   and it does not: the label stays on the set and the body path gets the 'j'.
-// - ground truth for that fill, in this same preset: misc8 FieldActorGetWalkmeshTriMaterial and
-//   FieldCheckActorInZone2D both start 'bnez/bnez v0,<epilogue>' + 'addu v0,zero,zero' - but both
-//   have exactly ONE early 'return 0;' and a final return of a VALUE, so no return block is shared.
-// - 's32 nAngle' + 'YTarget = (s16)nAngle' = 90.74 with a 0x28 frame: cc1 folds the narrowing
-//   cast at tree level (the angle's range is known), so the sra cannot be forced this way either;
-//   's32 nAngle' + the nAngleFixed local = 90.74, 0x28 frame, same fold. Only 's16 nAngle' keeps
-//   retail's 0x20 frame.
-// Round 668 (best still this body, 90.86%, 316 / 324, 79 / 81). Three corrections to the
-// "type fact / allocator" readings above, all measured, none of them a match:
-// - THE sra IS REACHABLE, it is STATEMENT ORDER, not a type fact: with 's32 nAngleFixed;'
-//   declared and 'nAngleFixed = nAngle << 16;' as its own statement BEFORE the vy store, the
-//   sceneAngleCurrent store placed BEFORE sceneAngleYTarget, and YTarget = nAngleFixed >> 16,
-//   cc1 keeps retail's 'sll' + 'sra' pair (320 bytes / 80 insns, 89.38, 45 differing lines).
-//   Retail stores YTarget first, so that order cannot be taken as-is: with the stores in
-//   retail's order the same local folds the sra away and the frame grows to 0x28 (90.74, 316).
-//   So the extension DOES survive combine whenever the shift and its >>16 are separated by a
-//   store - it is lifetime, and the operand order that would let us have both is retail's.
-// - the implicit in-body 'return 0;' (body ends 'return 0;', then the trailing 'return 0;')
-//   DOES put the body's 'move v0,zero' at the top of the rotation block, exactly where retail
-//   has 'addu v0,zero,zero' - but cc1 then closes the body block with an explicit
-//   'j <trampoline>' and puts the third 'sh' in that j's delay slot, which retail does not have
-//   (320 bytes / 80 / 90.25, 38 differing lines). Retail's two sets need the body block to FALL
-//   THROUGH into the guard's trampoline; cc1 2.7.2 never emits that fall-through.
-//   Still unpaired and still open: the 0x7C 'sra' pair above and the rotation group's
-//   'move v1,a1' (retail copies the rotation value to v1 before its three halfword stores).
-// Round 688: re-measured 90.86% (316 / 324 bytes, 79 / 81 insns); 3 scored runs, no new best.
-// One new datapoint: a named `s32 nAngleFixed` with the rotation-byte read hoisted between its
-// definition and the `>> 16` use DOES reach retail's 324 bytes / 81 insns (the sll/sra pair
-// survives because a statement separates them, so combine cannot chain back), but cc1 keeps
-// nAngle in $a0 and spills nAngleFixed, growing the frame to 0x28: 86.60%, 62 differing lines.
-// So the byte count is reachable and what is left is exactly the one tie in the note above -
-// retail's return-0 lives in $v0, which pushes CurActor to $a0, the angle and the rotation to
-// $a1, and retail's `move v1,a1` then fills the CurActor load-delay slot where this body emits
-// a `nop` (that copy and the missing `set v0,0` are the 2 insns). The park below is still best.
-// Round 711: best is still 90.86% (316 / 324 bytes, 79 / 81 insns). Re-measured un-parked: 90.86 / 316 / 79, unchanged.
-// NEW datapoint: two 'return 0' statements (one closing the if body, one after it) reach 320 bytes / 80 insns but
-// 90.25% - cc1 gives the second return its own block and closes it with an explicit 'j' that puts the third 'sh' in
-// the j delay slot, where retail has no j. Retail's TWO 'addu v0,zero,zero' (the entry bne delay slot AND the head of
-// the if/else join block, BEFORE the CurActor load) is the lever 'v0-held-by-a-return-constant shape is parked, not
-// spelling-fixable' (h-sched2-is-on-so-order-is-the-schedulers-not-the-sources): cc1 emits a 'return CONST' set in the
-// exit block AFTER the stores, and retail's entry delay-slot copy is reorg duplicating it. That set owning $v0 is what
-// pushes CurActor to $a0 and the rotation to $a1 with the 'move v1,a1' load-delay fill, so all three residuals are
-// that one fact. No permuter run: below 99%.
-// Round 731: re-measured 90.86% (316 / 324 bytes, 79 / 81 insns). New datapoint: the three rotation stores as ONE chained assignment ('rotation.vx = rotation.vy = rotation.vz = nRotation;') = 90.84%, byte-identical shape (so the store grouping does not move the a0/a1 tie). Cause unchanged and named: retail's two angle pseudos stay separate ('andi v0; sll a1,v0,9') where cc1 coalesces the shift result into v0, which is what hands the rotation a0 and CurActor v0 here; lever a-mirrored-caller-saved-pair-inside-one-block-is-local-allocs-qty-order and h-sched2 both say this shape is not spelling-fixable.
-// Round 765: un-parked, re-measured 90.86% (316 / 324 bytes, 79 / 81 insns), 4 scored runs, no new best.
-// NEW AND USEFUL: dropping the TRAILING 'return 0;' (leaving only the if-body's) is 93.27% / 316 bytes / 79 insns and its only diff at the top is the guard's delay slot going 'move v0,zero' -> 'nop' - i.e. that body is the park MINUS its one extra instruction, and it is UB (the guard path leaves $v0 untouched), so it cannot ship, but it isolates the residual exactly: retail's stream = that shape PLUS one 'set $v0,0' at the HEAD of the tail block (0x2FF60, BEFORE the 'lui/lw $a0,g_FieldScriptVMCurActor'), and the next round should look for a shape that puts a return-constant set at the head of a block that still falls through, not for the set itself.
-// Measured dead this round: 'if (...) { ...body...; return 0; } else { return 0; }' = 90.25% / 320 / 80, byte-identically the round-668 two-return body (explicit 'j' trampoline with the third 'sh' in its slot).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc6", func_8009FA54);
-#else
+// Reads the instruction's seven-byte record: moves the actor to it, then sets the scene angle
+// and the actor's facing (0xFF takes either from script variables 8 and 6)
 s32 func_8009FA54(s32 nInstructionOffset) {
     s32 nOffset;
     s32 nX;
     s32 nY;
-    u8 nAngleByte;
-    s16 nAngle;
-    u8 nRotationByte;
-    s32 nRotation;
-    ActorData* pActor;
+    u8 nByte;
+    s32 nAngle;
 
     if (SCRIPT_READ_U8(0) == 0xFF) {
         nOffset = nInstructionOffset * 7;
@@ -924,53 +775,34 @@ s32 func_8009FA54(s32 nInstructionOffset) {
         nY = (s16)FieldScriptReadInstructionS16(nOffset + 3);
         func_8009E574(nX, nY);
 
-        nAngleByte = SCRIPT_READ_U8(nOffset + 6);
-        nAngle = ((nAngleByte + 4) & 7) << 9;
-        if (nAngleByte == 0xFF) {
+        nByte = SCRIPT_READ_U8(nOffset + 6);
+        nAngle = ((nByte + 4) & 7) << 9;
+        if (nByte == 0xFF) {
             nAngle = ((FieldScriptVMGetVariableValue(8) + 4) & 7) << 9;
         }
         g_Scene.sceneAngle.vy = nAngle;
-        g_Scene.sceneAngleYTarget = nAngle;
+        g_Scene.sceneAngleYTarget = (s16)nAngle;
         g_Scene.sceneAngleCurrent = nAngle << 16;
 
-        nRotationByte = SCRIPT_READ_U8(nOffset + 7);
-        nRotation = ((nRotationByte - 2) & 7) << 9 | 0x8000;
-        if (nRotationByte == 0xFF) {
-            nRotation = ((FieldScriptVMGetVariableValue(6) - 2) & 7) << 9 | 0x8000;
+        nByte = SCRIPT_READ_U8(nOffset + 7);
+        nAngle = ((nByte - 2) & 7) << 9 | 0x8000;
+        if (nByte == 0xFF) {
+            nAngle = ((FieldScriptVMGetVariableValue(6) - 2) & 7) << 9 | 0x8000;
         }
-        pActor = g_FieldScriptVMCurActor;
-        pActor->rotation.vx = nRotation;
-        pActor->rotation.vy = nRotation;
-        pActor->rotation.vz = nRotation;
+        g_FieldScriptVMCurActor->rotation.vz = g_FieldScriptVMCurActor->rotation.vy = g_FieldScriptVMCurActor->rotation.vx = nAngle;
+        return 0;
     }
     return 0;
 }
-#endif
-
-
-
-
-
-
-
-
-
-
 
 
 void FieldScriptVMHandlerReloadSceneMapData(void) {
-    ActorData* pActor;
-
     g_GameSceneMapNum |= 0xC000;
     GameWaitForCdData();
     GamePartySyncSkinData();
     GamePartySyncStreamedData();
-    pActor = g_FieldScriptVMCurActor;
-    g_FieldSceneReloadFlags = SCRIPT_READ_U8_REL(1);
-    // gcc schedules the store of the new IP after the script read only inside a block.
-    do {
-        pActor->scriptInstructionPointer += 2;
-    } while (0);
+    g_FieldSceneReloadFlags[0] = SCRIPT_READ_U8_REL(1);
+    g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
 }
 
 extern s32 g_FieldPartyActorIndices[];
@@ -1246,10 +1078,6 @@ extern s16 g_FieldPlayerActorIndex16;
 extern s32 g_PlayerActorIndex;
 extern s32 func_8009FA54(s32 nInstructionOffset);
 
-// The flags word is read twice (the test and the arg-6 word), so the two reads go
-// through an ARRAY alias of it (g_FieldSceneReloadFlagsArray, top of file): its base
-// is a real value and cc1 keeps retail's lui/addiu in a register instead of folding
-// it into each load.
 // Load-bearing spellings: the partyId == 0 stores and the scriptFlags read-modify-write
 // sit in do{}while(0) blocks (otherwise cc1 hoists the flags load above the stores),
 // and the sprite offset is a separate byte-offset local, which is what keeps the
@@ -1279,7 +1107,7 @@ void FieldScriptVMHandlerSetActorModelFromPartySlot(void) {
             } while (0);
         }
         g_FieldPartyActorSlots[partyId] = g_FieldCurActorIndex;
-        nReloadFlags = g_FieldSceneReloadFlagsArray[0];
+        nReloadFlags = g_FieldSceneReloadFlags[0];
         if (nReloadFlags != 0) {
             // Declared here, not at the top: the offset chain folds into the load if
             // these allocnos are created earlier. The separate byte offset local is what
@@ -1289,7 +1117,7 @@ void FieldScriptVMHandlerSetActorModelFromPartySlot(void) {
             s32 nByteOffset = nReloadFlags * 4;
             pSprite = (void*)(*(s32*)((u8*)pOffsets + nByteOffset) + (s32)pSpriteData);
             func_80076AC0(g_FieldCurActorIndex, g_FieldCharacterSpriteIndices[characterId] + nReloadFlags, pSprite, 0, 0,
-                (g_FieldCharacterSpriteIndices[characterId] + g_FieldSceneReloadFlagsArray[0]) | 0x80, 1);
+                (g_FieldCharacterSpriteIndices[characterId] + g_FieldSceneReloadFlags[0]) | 0x80, 1);
             g_FieldScriptVMCurActor->scriptFlags.flags |= 0x400;
             g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x300;
             if (g_pGameState->gearRide[partyId] != 0) {
