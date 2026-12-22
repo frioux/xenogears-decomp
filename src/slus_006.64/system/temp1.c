@@ -474,10 +474,52 @@ extern u32 g_GfxWorkListCapacity;
 extern u8 g_IsBattle;
 extern SpriteData* D_800C3E1C;
 
-// ROUND 751 re-measure: 99.89% / 716 bytes / 178 insns (retail's exact size and count), six differing lines = the one mirrored andi/li pair at the tail. Fifth permuter run on the identical body (4 min, -j 2, 929 iterations): PERMUTER_NONE base=20 best=20 - the same verdict as rounds 421/534/558. CLOSED BY LEVERS, do not re-brief: see tools/rounds/levers.md 'an andi + li + bne pair whose only residual is the mirrored v0/v1' (round 421: the flags word here is a GLOBAL allocno live across the preceding beqz, so it keeps $2 occupied at the AND and the freed $2 goes to the li; the unit's block 18 test is retail's way only because ITS input is a same-block load) and 'a single-bit test whose retail shape is andi vN,vN,0x1 / li vM,1 / bne is not expressible' (round 534: the cast sweep is done - result-cast 99.89, operand-cast and the 1U mask 98.99 / 712 bytes with the li folded to beqz, s32 cast back to 99.89). Reaching the in-place andi by source would need the AND's input defined in the tail block, i.e. an extra lw of flags_0xA8 after the beqz (720 bytes), so it is not reachable at retail's size.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023538);
-#else
+// SpriteData's flag words (0x3C, 0x40, 0xA8, 0xAC, 0xB0) as the bitfields this
+// unit copies between a sprite and the sprite it spawns.
+typedef struct {
+    u8 unk0[0x3C];
+    u32 type : 2;
+    u32 hidden : 1;
+    u32 flipX : 1;
+    u32 flipY : 1;
+    u32 unk3C_5 : 3;
+    u32 unk3C_8 : 8;
+    u32 unk3C_16 : 4;
+    u32 unk3C_20 : 4;
+    u32 unk3C_24 : 1;
+    u32 unk3C_25 : 1;
+    u32 unk3C_26 : 1;
+    u32 unk3C_27 : 5;
+    u32 unk40_0 : 2;
+    u32 unk40_2 : 6;
+    u32 unk40_8 : 5;
+    u32 animType : 4;
+    u32 unk40_17 : 1;
+    u32 unk40_18 : 1;
+    u32 unk40_19 : 13;
+    u8 unk44[0x64];
+    u32 unkA8_0 : 1;
+    u32 unkA8_1 : 10;
+    u32 unkA8_11 : 6;
+    u32 unkA8_17 : 3;
+    u32 unkA8_20 : 2;
+    u32 unkA8_22 : 6;
+    u32 unkA8_28 : 2;
+    u32 unkA8_30 : 2;
+    u32 unkAC_0 : 2;
+    u32 unkAC_2 : 1;
+    u32 unkAC_3 : 3;
+    u32 unkAC_6 : 1;
+    u32 unkAC_7 : 12;
+    u32 unkAC_19 : 13;
+    u32 unkB0_0 : 8;
+    u32 unkB0_8 : 1;
+    u32 unkB0_9 : 1;
+    u32 unkB0_10 : 1;
+    u32 unkB0_11 : 1;
+    u32 unkB0_12 : 20;
+} SpriteBitsView;
+
 void func_80023538(SpriteData* pSpriteData, u16* pAnimEntry) {
     SpriteDataI1* pBase;
     SpriteDataI1* pSpriteBase;
@@ -492,11 +534,12 @@ void func_80023538(SpriteData* pSpriteData, u16* pAnimEntry) {
     s32 factor;
     s32 scale;
     s32 speed;
+    s32 isSet;
 
     pSpriteData->pCurAnimation = pAnimEntry;
     offset = pAnimEntry[1] + 2;
     pSpriteData->pSpriteBytecode = (void*)(offset + (mem_addr)pAnimEntry);
-    pSpriteData->flags_0xA8 = (pSpriteData->flags_0xA8 & 0xFFCFFFFF) | ((pAnimEntry[0] & 3) << 20);
+    ((SpriteBitsView*)pSpriteData)->unkA8_20 = pAnimEntry[0];
     offset = pAnimEntry[2] + 4;
     pSpriteData->field_0x54 = offset + (mem_addr)pAnimEntry;
     speed = (pAnimEntry[0] >> 2) & 0x3F;
@@ -552,63 +595,26 @@ void func_80023538(SpriteData* pSpriteData, u16* pAnimEntry) {
     }
     pSpriteData->stackIndex = 0x10;
     pSpriteData->field_0x30 = 0;
-    pSpriteData->flags_0xA8 &= ~0x7FE;
+    ((SpriteBitsView*)pSpriteData)->unkA8_1 = 0;
     pSpriteData->animScriptWaitTimer = 1;
-    pSpriteData->flags_0xA8 &= 0xF03FFFFF;
-    pSpriteData->flags_0xA8 &= 0xCFFFFFFF;
-    pSpriteData->flags_0xA8 |= 0x20000000;
-    pSpriteData->flags_0xA8 |= 0x1F800;
-    if ((pSpriteData->field_0x7C != NULL) && ((u32)(pSpriteData->flags_0xA8 & 1) == 1)) {
-        pOpaque = pSpriteData->field_0x7C;
-        pOpaque->field_0x4 = 0;
-        pOpaque->field_0x0 = 0;
-        ((SpriteDataI3*)pSpriteData->field_0x7C)->field_0xC = 0;
+    ((SpriteBitsView*)pSpriteData)->unkA8_22 = 0;
+    ((SpriteBitsView*)pSpriteData)->unkA8_28 = 2;
+    ((SpriteBitsView*)pSpriteData)->unkA8_11 = 0x3F;
+    if (pSpriteData->field_0x7C != NULL) {
+        isSet = ((SpriteBitsView*)pSpriteData)->unkA8_0;
+        // The empty loop and the reuse of `speed` for the constant only steer
+        // register allocation: retail compares in v0 against 1 in v1.
+        do {
+        } while (0);
+        speed = 1;
+        if (isSet == speed) {
+            pOpaque = pSpriteData->field_0x7C;
+            pOpaque->field_0x4 = 0;
+            pOpaque->field_0x0 = 0;
+            ((SpriteDataI3*)pSpriteData->field_0x7C)->field_0xC = 0;
+        }
     }
 }
-#endif
-// SpriteData's flag words (0x3C, 0x40, 0xA8, 0xAC, 0xB0) as the bitfields this
-// unit copies between a sprite and the sprite it spawns.
-typedef struct {
-    u8 unk0[0x3C];
-    u32 type : 2;
-    u32 hidden : 1;
-    u32 flipX : 1;
-    u32 flipY : 1;
-    u32 unk3C_5 : 3;
-    u32 unk3C_8 : 8;
-    u32 unk3C_16 : 4;
-    u32 unk3C_20 : 4;
-    u32 unk3C_24 : 1;
-    u32 unk3C_25 : 1;
-    u32 unk3C_26 : 1;
-    u32 unk3C_27 : 5;
-    u32 unk40_0 : 2;
-    u32 unk40_2 : 6;
-    u32 unk40_8 : 5;
-    u32 animType : 4;
-    u32 unk40_17 : 1;
-    u32 unk40_18 : 1;
-    u32 unk40_19 : 13;
-    u8 unk44[0x64];
-    u32 unkA8_0 : 1;
-    u32 unkA8_1 : 16;
-    u32 unkA8_17 : 3;
-    u32 unkA8_20 : 10;
-    u32 unkA8_30 : 2;
-    u32 unkAC_0 : 2;
-    u32 unkAC_2 : 1;
-    u32 unkAC_3 : 3;
-    u32 unkAC_6 : 1;
-    u32 unkAC_7 : 12;
-    u32 unkAC_19 : 13;
-    u32 unkB0_0 : 8;
-    u32 unkB0_8 : 1;
-    u32 unkB0_9 : 1;
-    u32 unkB0_10 : 1;
-    u32 unkB0_11 : 1;
-    u32 unkB0_12 : 20;
-} SpriteBitsView;
-
 void func_80023804(SpriteData* pSpriteData) {
     SpriteBitsView* pBits = (SpriteBitsView*)pSpriteData;
     u32* pFlagsA8;
