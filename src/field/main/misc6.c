@@ -465,8 +465,6 @@ void func_8009E574(s32 nX, s32 nY) {
     pActor->curTriNormal.vx = ((VECTOR*)(pActor->walkmeshId * sizeof(VECTOR) + (u32)normals))->vx;
     pActor->curTriNormal.vy = ((VECTOR*)(pActor->walkmeshId * sizeof(VECTOR) + (u32)normals))->vy;
     nVz = ((VECTOR*)(pActor->walkmeshId * sizeof(VECTOR) + (u32)normals))->vz;
-    do {
-    } while (0);
     offset = g_FieldCurActorIndex * sizeof(FieldActor);
     pActor->curTriNormal.vz = nVz;
     pFieldActor = (FieldActor*)(offset + (s32)g_FieldActors);

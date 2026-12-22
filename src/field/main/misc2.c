@@ -2746,22 +2746,22 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
     actorOffset = actorIndex * (s32)sizeof(FieldActor);
 
     g_FieldActors[actorIndex].pActorData->spriteId = spriteId;
-    do { } while (0);
+     
 
     g_FieldActors[actorIndex].pActorData->spriteSource = spriteVariant;
-    do { } while (0);
+     
 
     pActorData = g_FieldActors[actorIndex].pActorData;
     pActorData->flags134 = (pActorData->flags134 & ~0xF) | (clutIndex & 0xF);
-    do { } while (0);
+     
 
     pActorData = g_FieldActors[actorIndex].pActorData;
     pActorData->flags130 = (pActorData->flags130 & 0xCFFFFFFF) | ((modelKind & 3) << 28);
-    do { } while (0);
+     
 
     pActorData = g_FieldActors[actorIndex].pActorData;
     pActorData->flags134 = (pActorData->flags134 & ~0x10) | ((skipAnimTick & 1) << 4);
-    do { } while (0);
+     
 
     if (modelKind == 0) {
         texY = g_FieldSpritePlacements[spriteId].texY;
@@ -2816,11 +2816,11 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
 
     if (g_GamePartySkinsInitialized == 0) {
         pSpriteData->position.x = g_FieldActors[actorIndex].pActorData->position.vx;
-        do { } while (0);
+         
         pSpriteData->position.y = g_FieldActors[actorIndex].pActorData->position.vy;
-        do { } while (0);
+         
         pSpriteData->position.z = g_FieldActors[actorIndex].pActorData->position.vz;
-        do { } while (0);
+         
         pSpriteData->groundY = g_FieldActors[actorIndex].transformMatrix.t[1];
         pSpriteData->step.y = 0;
         pSpriteData->step.x = 0;
@@ -2850,13 +2850,13 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
         TimerWorkListUpdate();
         if (*(u_short*)&((SpriteDataI3*)pSpriteData->field_0x7C)->field_0xC == 0xFF) {
             g_FieldActors[actorIndex].pActorData->animationOverride = 0xFF;
-            do { } while (0);
+             
             g_FieldActors[actorIndex].pActorData->flags |= 0x1000000;
-            do { } while (0);
+             
             pSpriteData->position.x = g_FieldActors[actorIndex].pActorData->position.vx;
-            do { } while (0);
+             
             pSpriteData->position.y = g_FieldActors[actorIndex].pActorData->position.vy;
-            do { } while (0);
+             
             pSpriteData->position.z = g_FieldActors[actorIndex].pActorData->position.vz;
         }
     }
@@ -2867,27 +2867,27 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
         pSlot->transformMatrix.t[0] = ((s16*)&pSlot->pActorData->position)[1];
         pSlot->childMatrix.t[0] = pSlot->transformMatrix.t[0];
     }
-    do { } while (0);
+     
     {
         s32 tailOffset = actorIndex * (s32)sizeof(FieldActor);
         FieldActor* pSlot = (FieldActor*)(tailOffset + (u32)g_FieldActors);
         pSlot->transformMatrix.t[1] = ((s16*)&pSlot->pActorData->position)[3];
         pSlot->childMatrix.t[1] = pSlot->transformMatrix.t[1];
     }
-    do { } while (0);
+     
     {
         s32 tailOffset = actorIndex * (s32)sizeof(FieldActor);
         FieldActor* pSlot = (FieldActor*)(tailOffset + (u32)g_FieldActors);
         pSlot->transformMatrix.t[2] = ((s16*)&pSlot->pActorData->position)[5];
         pSlot->childMatrix.t[2] = pSlot->transformMatrix.t[2];
     }
-    do { } while (0);
+     
     pSpriteData->groundY = g_FieldActors[actorIndex].transformMatrix.t[1];
-    do { } while (0);
+     
     pSpriteData->position.x = g_FieldActors[actorIndex].pActorData->position.vx;
-    do { } while (0);
+     
     pSpriteData->position.y = g_FieldActors[actorIndex].pActorData->position.vy;
-    do { } while (0);
+     
     pSpriteData->position.z = g_FieldActors[actorIndex].pActorData->position.vz;
 
     g_FieldScriptSpritesBuilt++;

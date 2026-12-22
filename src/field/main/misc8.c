@@ -943,10 +943,10 @@ void func_80081C54(int actorIndex) {
     SpriteData* pSprite = pFieldActor->pSpriteData;
     u8* pRingStep;
     u8* pRingNormal;
-    volatile s32* pLoopIndex;
+    s32* pLoopIndex;
     IVEC3 unused[2];
     int i;
-    volatile s32* pIndexTail;
+    s32* pIndexTail;
 
     if (actorIndex != g_PlayerActorIndex) {
         return;
