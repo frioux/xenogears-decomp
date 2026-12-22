@@ -23,8 +23,8 @@
 // as the value left in g_WorldMapTpageAbr (same define as misc3.c).
 #define WORLD_MAP_TPAGE_ABR_HALF_FRONT 2
 
-// the level g_WorldMapScreenCenterY sits at: the level each slot handler starts its mode at, and
-// the floor misc12_b clamps the map's fade back to (misc7.c's slot fade level is another value).
+// the screen centre row each slot handler starts its mode with, and the row
+// WorldMapUpdateScreenCenterY eases back to
 #define WORLD_MAP_SCREEN_CENTER_Y 0x78
 
 // the camera height the two slot handlers that bring the camera back start it at,

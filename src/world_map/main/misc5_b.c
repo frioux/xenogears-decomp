@@ -44,9 +44,9 @@ typedef struct {
     /* 0x44 */ u8 pad44[0xC];
     /* 0x50 */ s32 unk50;
     /* 0x54 */ s32 pad54;
-    /* 0x58 */ s32 unk58;
-    /* 0x5C */ s32 unk5C;
-    /* 0x60 */ s32 unk60; // path speed acceleration per frame
+    /* 0x58 */ s32 pathSpeed;
+    /* 0x5C */ s32 pathEnd;
+    /* 0x60 */ s32 pathDecel; // taken off pathSpeed each frame
     /* 0x64 */ u8 pad64[0x18];
     /* 0x7C */ s32 shakeAmount; // 12.12 camera shake amplitude, walked between 0x1000 and 0xF000
 } WorldMapPlayer; // Size: 0x80
@@ -313,7 +313,7 @@ int WorldMapSnapCameraToPlayer(int idx) {
     g_WorldMapScrollTarget.vx = g_WorldMapCameraTarget.vx = g_WorldMapPlayerPosition.vx;
     g_WorldMapScrollTarget.vy = g_WorldMapCameraTarget.vy = g_WorldMapPlayerPosition.vy;
     g_WorldMapScrollTarget.vz = g_WorldMapCameraTarget.vz = g_WorldMapPlayerPosition.vz;
-    pPlayer->unk58 = 0x40;
+    pPlayer->pathSpeed = 0x40;
     pPlayer->unk50 = 0;
     return 1;
 }
@@ -331,9 +331,9 @@ s32 WorldMapUpdatePathCamera(s32 idx) {
     switch (nCommand) {
     case 0:
         pPlayer->state = 1;
-        pPlayer->unk5C = 0x8200;
+        pPlayer->pathEnd = 0x8200;
         pPlayer->command = 0;
-        pPlayer->unk60 = 1;
+        pPlayer->pathDecel = 1;
         break;
     case 1:
         pPlayer->command = 0;
@@ -345,9 +345,9 @@ s32 WorldMapUpdatePathCamera(s32 idx) {
         break;
     case 3:
         pPlayer->state = 5;
-        pPlayer->unk5C = 0xA800;
+        pPlayer->pathEnd = 0xA800;
         pPlayer->command = 0;
-        pPlayer->unk60 = 8;
+        pPlayer->pathDecel = 8;
         break;
     case 4:
         break;
@@ -355,7 +355,7 @@ s32 WorldMapUpdatePathCamera(s32 idx) {
         pPlayer->state = 6;
         pPlayer->command = 0;
         pPlayer->unk50 = 0;
-        pPlayer->unk58 = 0x40;
+        pPlayer->pathSpeed = 0x40;
         break;
     }
     if (g_WorldMapRotationMatrixValid == 0) {
@@ -364,15 +364,15 @@ s32 WorldMapUpdatePathCamera(s32 idx) {
     }
     switch (pPlayer->state) {
     case 2:
-        pPlayer->unk58 -= pPlayer->unk60;
-        if (pPlayer->unk58 < 0) {
-            pPlayer->unk58 = 0;
+        pPlayer->pathSpeed -= pPlayer->pathDecel;
+        if (pPlayer->pathSpeed < 0) {
+            pPlayer->pathSpeed = 0;
             pPlayer->state = 0;
         }
         // fallthrough
     case 1:
-        pPlayer->unk50 += pPlayer->unk58;
-        if (pPlayer->unk50 > pPlayer->unk5C) {
+        pPlayer->unk50 += pPlayer->pathSpeed;
+        if (pPlayer->unk50 > pPlayer->pathEnd) {
             pPlayer->state = 2;
         }
         // fallthrough
@@ -414,7 +414,7 @@ s32 WorldMapUpdatePathCamera(s32 idx) {
         goto moveCamera;
     }
     case 5:
-        pPlayer->unk58 = 0x100;
+        pPlayer->pathSpeed = 0x100;
         pPlayer->state = 1;
         goto moveCamera;
     case 6: {
@@ -430,11 +430,11 @@ s32 WorldMapUpdatePathCamera(s32 idx) {
         g_WorldMapCameraTarget.vx = g_WorldMapScrollTarget.vx;
         g_WorldMapCameraTarget.vy = g_WorldMapScrollTarget.vy;
         *pCamZ = *pScrollZ;
-        pPlayer->unk50 += pPlayer->unk58;
+        pPlayer->unk50 += pPlayer->pathSpeed;
         if (pPlayer->unk50 >= 0x4801) { // past the end of the walk
-            pPlayer->unk58--;
-            if (pPlayer->unk58 < 0) {
-                pPlayer->unk58 = 0;
+            pPlayer->pathSpeed--;
+            if (pPlayer->pathSpeed < 0) {
+                pPlayer->pathSpeed = 0;
             }
         }
         nOffset = pPlayer->unk50;

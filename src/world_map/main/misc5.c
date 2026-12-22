@@ -35,8 +35,8 @@
 // table: abr 2 halves the front colour (same define as misc3.c, misc4.c and misc6.c)
 #define WORLD_MAP_TPAGE_ABR_HALF_FRONT 2
 
-// the level g_WorldMapScreenCenterY sits at: the level this unit's slot handler starts its mode
-// at (same define as misc4.c and misc6.c)
+// the screen centre row this unit's slot handler starts its mode with (same define as misc4.c
+// and misc6.c)
 #define WORLD_MAP_SCREEN_CENTER_Y 0x78
 
 // the archive directory this overlay's files are read through
@@ -78,9 +78,9 @@ typedef struct {
     /* 0x54 */ s32 unk54;
     /* 0x58 */ s32 unk58;
     /* 0x5C */ s32 unk5C;
-    /* 0x60 */ s32 pad60; // path speed acceleration per frame
+    /* 0x60 */ s32 pad60;
     /* 0x64 */ u8 pad64[0x18];
-    /* 0x7C */ s32 pad7C; // 12.12 proximity scale, walked between 0x1000 and 0xF000
+    /* 0x7C */ s32 pad7C;
 } WorldMapPlayer; // Size: 0x80
 
 // sound-effect bank header: +0x14 is the sed id sound commands are played from,

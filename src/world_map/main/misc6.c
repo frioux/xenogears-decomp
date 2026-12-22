@@ -116,8 +116,7 @@ extern SVECTOR g_WorldMapCameraRotSized __asm__("g_WorldMapCameraRot");
 #define WORLD_MAP_TPAGE_ABR_FULL 1
 #define WORLD_MAP_TPAGE_ABR_SUBTRACTIVE 3
 
-// the level g_WorldMapScreenCenterY sits at, the level each slot handler starts its mode at
-// (same define as misc4.c)
+// the screen centre row each slot handler starts its mode with (same define as misc4.c)
 #define WORLD_MAP_SCREEN_CENTER_Y 0x78
 
 // the states a slot handler hands back as its slot's next state: WorldMapUpdateSlots

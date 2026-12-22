@@ -410,8 +410,8 @@ void WorldMapMainLoop(void) {
             && g_WorldMapMode4EntryTriggered == 0 && g_WorldMapAreaId == WORLD_MAP_AREA_NONE
             && g_WorldMapMode4AreaId == g_WorldMapAreaId && g_WorldMapLoopActive != 0
             && g_WorldMapExpiredEncounterTimerCount == 0) {
-            // L2+R2 leaves mode 4's map for the free-roaming map, but only from inside a
-            // map whose player tile is a road end (half index 4 is the other mapNum)
+            // L2+R2 toggles the party between riding their gears and walking, unless the
+            // tile under the player has half index 4
             g_WorldMapL2R2PressEdge = 0;
             if (WorldMapGetTileHalfIndex(&g_WorldMapScrollTarget) != 4) {
                 for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
@@ -451,8 +451,7 @@ void WorldMapMainLoop(void) {
             && g_WorldMapMode4AreaId == g_WorldMapAreaId && g_WorldMapLoopActive != 0
             && g_WorldMapExpiredEncounterTimerCount != 0
             && WorldMapRollEncounter(&g_WorldMapScrollTarget, g_GameState.fieldScriptMemory[0]) == 1) {
-            // a mode 4 map's script ended: hand its party state and gear ride back to the
-            // free-roaming map
+            // a random encounter: leave the map loop for the battle, saving who rides a gear
             g_WorldMapLoopActive = 0;
             g_WorldMapAreaMode = 1;
             g_SoundEffectBankIndex = 0;
