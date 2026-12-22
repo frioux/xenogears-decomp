@@ -54,7 +54,7 @@ typedef struct {
 
 typedef struct {
     /* 0x0 */ RECT rect;
-    /* 0x8 */ u32 unk8;
+    /* 0x8 */ u32 pad8;
     /* 0xC */ WorldMapFrame* pFrames;
 } WorldMapSprite; // Size: 0x10
 
@@ -82,12 +82,12 @@ typedef struct {
 
 typedef struct {
     /* 0x0 */ u32 data[0xA0];
-} UnkBlock; // Size: 0x280
+} WorldMapTrailBlock; // Size: 0x280
 
 typedef struct {
     /* 0x00 */ u8 pad0[0x24];
-    /* 0x24 */ u16 unk24;
-    /* 0x26 */ u16 unk26;
+    /* 0x24 */ u16 hidden;
+    /* 0x26 */ u16 pad26;
     /* 0x28 */ s32 x;
     /* 0x2C */ s32 y;
     /* 0x30 */ s32 z;
@@ -205,19 +205,19 @@ void WorldMapAddShadow(s16 shape, s32* pPosition) {
 
 // The scratchpad layout of the slot shadow quad renderer.
 typedef struct {
-    /* 0x000 */ u8 unk0[0x30];
+    /* 0x000 */ u8 pad0[0x30];
     /* 0x030 */ VECTOR normal; // the ground plane normal under the slot
     /* 0x040 */ VECTOR unitZ;
     /* 0x050 */ VECTOR axisZ;
     /* 0x060 */ VECTOR axisX;
     /* 0x070 */ WorldMapPos pos;
-    /* 0x07C */ u8 unk7C[0x4];
+    /* 0x07C */ u8 pad7C[0x4];
     /* 0x080 */ VECTOR scale; // the three corner depths after the projection
-    /* 0x090 */ u8 unk90[0x10];
+    /* 0x090 */ u8 pad90[0x10];
     /* 0x0A0 */ SVECTOR corners[3];
-    /* 0x0B8 */ u8 unkB8[0x20];
+    /* 0x0B8 */ u8 padB8[0x20];
     /* 0x0D8 */ SVECTOR corner3;
-    /* 0x0E0 */ u8 unkE0[0x10];
+    /* 0x0E0 */ u8 padE0[0x10];
     /* 0x0F0 */ MATRIX model;
     /* 0x110 */ MATRIX composite;
     /* 0x130 */ MATRIX view;
@@ -498,7 +498,7 @@ typedef struct {
     /* 0x2018 */ s32 randomTimerCount;
     /* 0x201C */ s32 randomTimerCountdown;
     /* 0x2020 */ SlotBlock randomTimers;
-    /* 0x2040 */ UnkBlock trail;
+    /* 0x2040 */ WorldMapTrailBlock trail;
     /* 0x22C0 */ s32 trailCursor;
     /* 0x22C4 */ SVECTOR cameraRot;
     /* 0x22CC */ s32 cameraHeight;
@@ -521,7 +521,7 @@ void WorldMapSaveState(void) {
     pSave->randomTimerCount = g_WorldMapEncounterTimerCount;
     pSave->randomTimerCountdown = g_WorldMapEncounterTimerCountdown;
     pSave->randomTimers = *(SlotBlock*)g_WorldMapEncounterTimers;
-    pSave->trail = *(UnkBlock*)g_WorldMapTrail;
+    pSave->trail = *(WorldMapTrailBlock*)g_WorldMapTrail;
     pSave->trailCursor = g_WorldMapTrailCursor;
     *(s32*)&pSave->cameraRot.vx = *(s32*)&g_WorldMapCameraRot->vx;
     *(s32*)&pSave->cameraRot.vz = *(s32*)&g_WorldMapCameraRot->vz;
@@ -550,7 +550,7 @@ void WorldMapLoadState(void) {
     g_WorldMapEncounterTimerPeriod = pSave->randomTimerPeriod;
     g_WorldMapEncounterTimerCount = pSave->randomTimerCount;
     g_WorldMapEncounterTimerCountdown = pSave->randomTimerCountdown;
-    *(UnkBlock*)g_WorldMapTrail = pSave->trail;
+    *(WorldMapTrailBlock*)g_WorldMapTrail = pSave->trail;
     g_WorldMapCameraRot[0] = pSave->cameraRot;
     g_WorldMapScroll = pSave->scroll;
     g_WorldMapGridOrigin = pSave->gridOrigin;
@@ -720,7 +720,7 @@ void WorldMapSyncGearRideActors(void) {
                 pActors[i + 4].x = pActors[i + 1].x;
                 pActors[i + 4].y = pActors[i + 1].y;
                 pActors[i + 4].z = pActors[i + 1].z;
-                pActors[i + 4].unk24 = 0;
+                pActors[i + 4].hidden = 0;
                 pActors[i + 4].trailDelay = pActors[i + 1].trailDelay;
             }
         }

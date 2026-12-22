@@ -90,11 +90,11 @@ typedef struct WorldMapSceneLayer {
     /* 0x08 */ s32 x;
     /* 0x0C */ s32 y;
     /* 0x10 */ s32 z;
-    /* 0x14 */ s32 unk14;
+    /* 0x14 */ s32 pad14;
     /* 0x18 */ SVECTOR rot;
     /* 0x20 */ MATRIX mat;
     /* 0x40 */ u8* pPrimHeader; // header whose +0x4 is the prim count
-    /* 0x44 */ u8 unk44[0x4];
+    /* 0x44 */ u8 pad44[0x4];
     /* 0x48 */ u8* pPrims; // vertex buffer
     /* 0x4C */ u8* pPrimsCopy; // copy destination for pPrims
     /* 0x50 */ struct WorldMapSceneLayer* pParent;
@@ -111,10 +111,10 @@ typedef struct {
 
 // 0x10-byte tile position entry in the g_WorldMapCloudOffsetsX / g_WorldMapCloudOffsetsZ tables
 typedef struct {
-    /* 0x0 */ s32 unk0;
-    /* 0x4 */ s32 unk4;
-    /* 0x8 */ s32 unk8;
-    /* 0xC */ s32 unkC;
+    /* 0x0 */ s32 offset;
+    /* 0x4 */ s32 pad4;
+    /* 0x8 */ s32 pad8;
+    /* 0xC */ s32 padC;
 } WorldMapTilePos; // Size: 0x10
 
 // 0x10-byte vertex built in g_WorldMapCloudPositions
@@ -122,13 +122,13 @@ typedef struct {
     /* 0x0 */ s32 x;
     /* 0x4 */ s32 y;
     /* 0x8 */ s32 z;
-    /* 0xC */ s32 unkC;
+    /* 0xC */ s32 padC;
 } WorldMapTileVertex; // Size: 0x10
 
 // 0x8-byte path entry built in g_WorldMapCloudSteps
 typedef struct {
     /* 0x0 */ s16 x;
-    /* 0x2 */ s16 unk2;
+    /* 0x2 */ s16 uvSet;
     /* 0x4 */ s16 z;
     /* 0x6 */ s16 pad6;
 } WorldMapPathEntry; // Size: 0x8
@@ -306,8 +306,8 @@ void WorldMapAllocCloudBuffers(void) {
             xoff = x << 11;
             yoff = y << 11;
             for (i = 0; i < 5; i++, pVertex++) {
-                pVertex->x = (g_WorldMapCloudOffsetsX[i].unk0 + xoff) << 12;
-                pVertex->z = (g_WorldMapCloudOffsetsZ[i].unk0 + yoff) << 12;
+                pVertex->x = (g_WorldMapCloudOffsetsX[i].offset + xoff) << 12;
+                pVertex->z = (g_WorldMapCloudOffsetsZ[i].offset + yoff) << 12;
                 pVertex->y = ((-(rand() >> 10) << 3) - 0x200) << 12;
             }
         }
@@ -317,7 +317,7 @@ void WorldMapAllocCloudBuffers(void) {
         x = (rand() & 3) + 1;
         pPath->x = x * 3547;
         pPath->z = -(x << 11);
-        pPath->unk2 = rand() & 1;
+        pPath->uvSet = rand() & 1;
         pPath++;
     }
 }
@@ -407,7 +407,7 @@ typedef struct {
     /* 0x220 */ VECTOR cameraTile;
     /* 0x230 */ u32 edge0;
     /* 0x234 */ u32 edge1;
-    /* 0x238 */ u32 unk238[2];
+    /* 0x238 */ u32 pad238[2];
     /* 0x240 */ VECTOR origin;
     /* 0x250 */ MATRIX tile;
     /* 0x270 */ MATRIX view;
@@ -566,7 +566,7 @@ void func_80086798(void) {
         s->quad[0].vx = s->quad[0].vy = s->quad[0].vz = 0;
         gte_ldv0(&s->quad[0]);
         gte_rtps();
-        s->step = ((WorldMapPathEntry*)g_WorldMapCloudSteps)[i].unk2 * 4;
+        s->step = ((WorldMapPathEntry*)g_WorldMapCloudSteps)[i].uvSet * 4;
         gte_stflg(&s->flag);
         if (s->flag & 0x7F85E000) {
             continue;

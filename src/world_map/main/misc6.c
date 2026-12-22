@@ -130,14 +130,14 @@ extern SVECTOR g_WorldMapCameraRotSized __asm__("g_WorldMapCameraRot");
 // the prim buffer's header; the halfword at +0x4 is the number of prims that
 // follow it in the group's pPrims block
 typedef struct {
-    /* 0x0 */ undefined32 unk00;
+    /* 0x0 */ undefined32 pad00;
     /* 0x4 */ u16 count;
 } WorldMapPrimHeader; // Size: 0x8
 
 // the scratchpad's work-vector area: a world position is written here and the
 // sprite draw call reads it back
 typedef struct {
-    /* 0x00 */ u8 unk00[0xA0];
+    /* 0x00 */ u8 pad00[0xA0];
     /* 0xA0 */ SVECTOR position;
 } WorldMapScratchpad; // Size: 0xA8
 
@@ -153,45 +153,45 @@ typedef struct {
 #define WORLD_MAP_SCALE_VECTORS ((WorldMapScaleVectors *)0x1F800000)
 
 typedef struct {
-    /* 0x00 */ undefined32 unk00;
+    /* 0x00 */ undefined32 pad00;
     /* 0x04 */ s16 command;
-    /* 0x06 */ u16 unk06;
-    /* 0x08 */ undefined32 unk08[6]; // 0x08..0x1F
+    /* 0x06 */ u16 pad06;
+    /* 0x08 */ undefined32 pad08[6]; // 0x08..0x1F
     /* 0x20 */ s16 state;
     /* 0x22 */ u16 stateTimer;
-    /* 0x24 */ undefined32 unk24;
+    /* 0x24 */ undefined32 pad24;
     /* 0x28 */ s32 x;
     /* 0x2C */ s32 y;
     /* 0x30 */ s32 z;
-    /* 0x34 */ undefined32 unk34;
+    /* 0x34 */ undefined32 pad34;
     /* 0x38 */ s32 dirX;
     /* 0x3C */ s32 dirY;
     /* 0x40 */ s32 dirZ;
-    /* 0x44 */ undefined32 unk44;
-    /* 0x48 */ undefined32 unk48;
-    /* 0x4C */ undefined32 unk4C;
+    /* 0x44 */ undefined32 pad44;
+    /* 0x48 */ undefined32 pad48;
+    /* 0x4C */ undefined32 pad4C;
     /* 0x50 */ int stateIndex; // into the per-state tables; other map modes reuse these four words
     /* 0x54 */ u16 *pStateIds;
     /* 0x58 */ u16 *pStateFrames;
     /* 0x5C */ s32 scale;
     /* 0x60 */ s32 unk60[7]; // 0x60..0x7B
-    /* 0x7C */ s32 unk7C;
+    /* 0x7C */ s32 shakeAmount;
 } WorldMapActor; // Size: 0x80
 
 typedef struct {
     /* 0x00 */ s16 hidden; // nonzero: the group draw pass skips this group
-    /* 0x02 */ s16 unk02;
-    /* 0x04 */ undefined16 unk04[2]; // 0x04..0x07
+    /* 0x02 */ s16 pad02;
+    /* 0x04 */ undefined16 pad04[2]; // 0x04..0x07
     /* 0x08 */ s32 x;
     /* 0x0C */ s32 y;
     /* 0x10 */ s32 z;
-    /* 0x14 */ undefined32 unk14;
+    /* 0x14 */ undefined32 pad14;
     /* 0x18 */ SVECTOR rot;
     /* 0x20 */ MATRIX mat;
     /* 0x40 */ WorldMapPrimHeader *pPrimHeader;
-    /* 0x44 */ undefined32 unk44;
+    /* 0x44 */ undefined32 pad44;
     /* 0x48 */ void *pPrims[2]; // prim lists, [0] source and [1] destination; g_WorldMapPrimPacketIndex picks one
-    /* 0x50 */ undefined32 unk50;
+    /* 0x50 */ undefined32 pad50;
 } WorldMapGroup; // Size: 0x54
 
 typedef struct {
@@ -238,7 +238,7 @@ extern void WorldMapFreeSlotPool(void);
 // not include include/system/sound.h (its g_SoundControlFlags is wider than the
 // one this overlay reads), so the two words it needs are declared here.
 typedef struct {
-    /* 0x00 */ u8 unk0[0x14];
+    /* 0x00 */ u8 pad0[0x14];
     /* 0x14 */ u16 sedId;
 } SoundSedsBank; // Size: unknown, only +0x14 is read
 
@@ -256,9 +256,9 @@ extern u16 g_WorldMapAreaExitModes[];
 // the three effects an area plays together as one sound, i.e. the low half of
 // the id SoundPlaySoundEffectOnFreePair takes, one triple per map area
 typedef struct {
-    /* 0x0 */ u16 unk0;
-    /* 0x2 */ u16 unk2;
-    /* 0x4 */ u16 unk4;
+    /* 0x0 */ u16 sfxId0;
+    /* 0x2 */ u16 sfxId1;
+    /* 0x4 */ u16 sfxId2;
 } WorldMapAreaSfxIds; // Size: 0x6
 
 extern WorldMapAreaSfxIds g_WorldMapAreaSfxIds[];
@@ -589,8 +589,8 @@ void WorldMapInitializeModeWithSlotActors(void) {
 
 void WorldMapExitToMap1A1(void) {
     s32 nIndex;
-    u16 unkWord;
-    u16 unkValue;
+    u16 exitModeWord;
+    u16 exitMode;
 
     SoundSetAudioManagerVolumeWithFade(g_SoundAudioManager, 0, WORLD_MAP_SOUND_FADE_OUT_FRAMES);
     SoundStopAllElements();
@@ -612,10 +612,10 @@ void WorldMapExitToMap1A1(void) {
     WorldMapFreeSlotPool();
     nIndex = g_WorldMapAreaIndex;
     g_NextMapId = 0x1A1;
-    unkValue = g_WorldMapAreaExitModes[nIndex];
+    exitMode = g_WorldMapAreaExitModes[nIndex];
     g_WorldMapExitFlag = 1;
     g_NextMapRotationY = (u16)g_WorldMapCameraRot->vy;
-    g_NextMapFlags = unkValue;
+    g_NextMapFlags = exitMode;
 }
 
 int WorldMapSetActorScriptTables(int index) {
@@ -757,9 +757,9 @@ int WorldMapUpdateSlotStateMachine(int index) {
         pActor->state = 1;
         break;
     case 61:
-        SoundPlaySoundEffectOnFreePair((g_MenuSedsFile->sedId << 16) | g_WorldMapAreaSfxIds[g_WorldMapAreaIndex].unk0);
-        SoundPlaySoundEffectOnFreePair((g_MenuSedsFile->sedId << 16) | g_WorldMapAreaSfxIds[g_WorldMapAreaIndex].unk2);
-        SoundPlaySoundEffectOnFreePair((g_MenuSedsFile->sedId << 16) | g_WorldMapAreaSfxIds[g_WorldMapAreaIndex].unk4);
+        SoundPlaySoundEffectOnFreePair((g_MenuSedsFile->sedId << 16) | g_WorldMapAreaSfxIds[g_WorldMapAreaIndex].sfxId0);
+        SoundPlaySoundEffectOnFreePair((g_MenuSedsFile->sedId << 16) | g_WorldMapAreaSfxIds[g_WorldMapAreaIndex].sfxId1);
+        SoundPlaySoundEffectOnFreePair((g_MenuSedsFile->sedId << 16) | g_WorldMapAreaSfxIds[g_WorldMapAreaIndex].sfxId2);
         pActor->state = 1;
         break;
     case 62:
@@ -790,7 +790,7 @@ int WorldMapInitScrollCameraAtPlayerPosition(int index) {
     WorldMapActor *pActor = &g_WorldMapSlots[index];
 
     g_WorldMapRotationMatrixValid = 0;
-    pActor->unk7C = 0x1000;
+    pActor->shakeAmount = 0x1000;
     g_WorldMapScreenCenterY = WORLD_MAP_FADE_LEVEL_BASE;
     g_WorldMapScrollTarget.vx = g_WorldMapCameraTarget.vx = g_WorldMapPlayerPosition.vx;
     g_WorldMapScrollTarget.vy = g_WorldMapCameraTarget.vy = g_WorldMapPlayerPosition.vy;
@@ -845,7 +845,7 @@ s32 WorldMapScrollCameraActor(int index) {
         break;
     case 5:
         pActor->state = 3;
-        pActor->unk7C = 0x1000;
+        pActor->shakeAmount = 0x1000;
         g_WorldMapCameraHeight = 0x200000;
         pActor->command = 0;
         g_WorldMapCameraRotSized.vx = -0x58;
@@ -855,7 +855,7 @@ s32 WorldMapScrollCameraActor(int index) {
     case 6:
         pActor->state = 5;
         pActor->command = 0;
-        pActor->unk7C = 0x40000;
+        pActor->shakeAmount = 0x40000;
         break;
     case 15:
         pActor->state = 0x10;
@@ -864,7 +864,7 @@ s32 WorldMapScrollCameraActor(int index) {
         break;
     case 16:
         pActor->state = 0x10;
-        pActor->unk7C = 0x1000;
+        pActor->shakeAmount = 0x1000;
         g_WorldMapCameraHeight = 0x400000;
         pActor->command = 0;
         g_WorldMapCameraRotSized.vx = 0xE0;
@@ -891,7 +891,7 @@ s32 WorldMapScrollCameraActor(int index) {
             g_WorldMapCameraTarget.vx = 0x1F9E000;
             g_WorldMapCameraTarget.vz = 0x5998000;
             pActor->state = 2;
-            pActor->unk7C = 0x10000;
+            pActor->shakeAmount = 0x10000;
         } else {
             g_WorldMapScroll.vx += 0xFFFBD300;
             g_WorldMapScroll.vz += 0x6D300;
@@ -906,9 +906,9 @@ s32 WorldMapScrollCameraActor(int index) {
         }
         break;
     case 2:
-        pActor->unk7C -= 0x80;
-        if (pActor->unk7C < 0x1000) {
-            pActor->unk7C = 0x1000;
+        pActor->shakeAmount -= 0x80;
+        if (pActor->shakeAmount < 0x1000) {
+            pActor->shakeAmount = 0x1000;
         }
         break;
     case 3:
@@ -938,9 +938,9 @@ s32 WorldMapScrollCameraActor(int index) {
         }
         break;
     case 5:
-        pActor->unk7C -= 0x2000;
-        if (pActor->unk7C < 0x1000) {
-            pActor->unk7C = 0x1000;
+        pActor->shakeAmount -= 0x2000;
+        if (pActor->shakeAmount < 0x1000) {
+            pActor->shakeAmount = 0x1000;
             pActor->state = 0;
         }
         break;
@@ -951,7 +951,7 @@ s32 WorldMapScrollCameraActor(int index) {
             g_WorldMapCameraTarget.vx = 0x1F9E000;
             g_WorldMapCameraTarget.vz = 0x5998000;
             pActor->state = 0x11;
-            pActor->unk7C = 0x8000;
+            pActor->shakeAmount = 0x8000;
         } else {
             g_WorldMapScroll.vx += 0xFFFBD300;
             g_WorldMapScroll.vz += 0x6D300;
@@ -966,9 +966,9 @@ s32 WorldMapScrollCameraActor(int index) {
         }
         break;
     case 17:
-        pActor->unk7C -= 0x200;
-        if (pActor->unk7C < 0x1000) {
-            pActor->unk7C = 0x1000;
+        pActor->shakeAmount -= 0x200;
+        if (pActor->shakeAmount < 0x1000) {
+            pActor->shakeAmount = 0x1000;
         }
         break;
     case 24:
@@ -1000,7 +1000,7 @@ s32 WorldMapScrollCameraActor(int index) {
         }
         break;
     }
-    nRandom = rand() % (pActor->unk7C >> 12) - (pActor->unk7C >> 13);
+    nRandom = rand() % (pActor->shakeAmount >> 12) - (pActor->shakeAmount >> 13);
     *(u16 *)(pScratch + 0xA2) = nRandom;
     g_WorldMapPathFrame.eye.vy += nRandom;
     g_WorldMapPathFrame.at.vy += *(u16 *)(0xA2 + pScratch);
@@ -1331,7 +1331,7 @@ int WorldMapInitSlotActor(int index) {
     int nType = index - WORLD_MAP_SLOT_ACTOR_INDEX_BASE;
     WorldMapActor *pActor = &g_WorldMapSlots[index];
     WorldMapGroup *pGroup = &g_WorldMapGroups->groups[nType + WORLD_MAP_SLOT_ACTOR_INDEX_BASE];
-    u16 unkValue;
+    u16 exitMode;
     int nAbr;
 
     if (nType == 4) {
@@ -1344,9 +1344,9 @@ int WorldMapInitSlotActor(int index) {
     pActor->dirZ = WORLD_MAP_SLOT_FACING_COS;
     pActor->state = 0;
     pActor->dirY = 0;
-    unkValue = g_WorldMapSlotScales[nType];
+    exitMode = g_WorldMapSlotScales[nType];
     pActor->stateTimer = WORLD_MAP_SLOT_SCALE_HOLD_FRAMES;
-    pActor->scale = unkValue;
+    pActor->scale = exitMode;
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
@@ -1587,7 +1587,7 @@ void WorldMapInitializeModeWithActors(void) {
     WorldMapInitEncounterTimers();
 }
 void WorldMapExitToMap84(void) {
-    u16 unkValue;
+    u16 exitMode;
 
     SoundStopAllElements();
     SoundRemoveSedsEntry(g_MenuSedsFile);
@@ -1607,11 +1607,11 @@ void WorldMapExitToMap84(void) {
     HeapFree(g_WorldMapTilePrimBufferCopy);
     HeapFree(g_WorldMapDecompressedMapData);
     WorldMapFreeSlotPool();
-    unkValue = (u16)g_WorldMapCameraRot->vy;
+    exitMode = (u16)g_WorldMapCameraRot->vy;
     g_NextMapId = 0x84;
     g_NextMapFlags = 2;
     g_WorldMapExitFlag = 1;
-    g_NextMapRotationY = unkValue;
+    g_NextMapRotationY = exitMode;
 }
 
 int WorldMapInitActorScript(int index) {

@@ -3,33 +3,33 @@
 #include "world_map/world_map.h"
 
 typedef struct {
-    /* 0x00 */ undefined32 unk00;
+    /* 0x00 */ undefined32 pad00;
     /* 0x04 */ s16 command;
-    /* 0x06 */ u16 unk06;
-    /* 0x08 */ undefined32 unk08[6]; // 0x08..0x1F
+    /* 0x06 */ u16 pad06;
+    /* 0x08 */ undefined32 pad08[6]; // 0x08..0x1F
     /* 0x20 */ s16 state;
     /* 0x22 */ u16 stateTimer;
-    /* 0x24 */ undefined32 unk24;
+    /* 0x24 */ undefined32 pad24;
     /* 0x28 */ s32 x;
     /* 0x2C */ s32 y;
     /* 0x30 */ s32 z;
-    /* 0x34 */ undefined32 unk34;
+    /* 0x34 */ undefined32 pad34;
     /* 0x38 */ s32 dirX;
     /* 0x3C */ s32 dirY;
     /* 0x40 */ s32 dirZ;
-    /* 0x44 */ undefined32 unk44;
-    /* 0x48 */ undefined32 unk48;
-    /* 0x4C */ undefined32 unk4C;
+    /* 0x44 */ undefined32 pad44;
+    /* 0x48 */ undefined32 pad48;
+    /* 0x4C */ undefined32 pad4C;
     /* 0x50 */ int stateIndex; // into the per-state tables; other map modes reuse these four words
     /* 0x54 */ u16 *pStateIds;
     /* 0x58 */ u16 *pStateFrames;
     /* 0x5C */ s32 scale;
     /* 0x60 */ s32 unk60[7]; // 0x60..0x7B
-    /* 0x7C */ s32 unk7C;
+    /* 0x7C */ s32 shakeAmount;
 } WorldMapActor; // Size: 0x80
 
 typedef struct {
-    /* 0x00 */ u8 unk0[0x14];
+    /* 0x00 */ u8 pad0[0x14];
     /* 0x14 */ u16 sedId;
 } SoundSedsBank; // Size: unknown, only +0x14 is read
 
@@ -119,7 +119,7 @@ int WorldMapInitCameraTargetsAtPlayerPosition(int index) {
     WorldMapActor *pActor = &g_WorldMapSlots[index];
 
     g_WorldMapRotationMatrixValid = 0;
-    pActor->unk7C = 0x1000;
+    pActor->shakeAmount = 0x1000;
     g_WorldMapScreenCenterY = 0x78;
     g_WorldMapScrollTarget.vx = g_WorldMapCameraTarget.vx = g_WorldMapPlayerPosition.vx;
     g_WorldMapScrollTarget.vy = g_WorldMapCameraTarget.vy = g_WorldMapPlayerPosition.vy;
@@ -155,12 +155,12 @@ int WorldMapUpdateCameraSlot(int index) {
     case 2:
         pActor->state = 2;
         pActor->command = 0;
-        pActor->unk7C = 0x8000;
+        pActor->shakeAmount = 0x8000;
         break;
     case 3:
         pActor->state = 3;
         pActor->command = 0;
-        pActor->unk7C = 0x80000;
+        pActor->shakeAmount = 0x80000;
         break;
     }
     if (g_WorldMapRotationMatrixValid == 0) {
@@ -201,15 +201,15 @@ int WorldMapUpdateCameraSlot(int index) {
     case 2:
         break;
     case 3:
-        pActor->unk7C -= 0x4000;
-        if (pActor->unk7C < 0x1000) {
-            pActor->unk7C = 0x1000;
+        pActor->shakeAmount -= 0x4000;
+        if (pActor->shakeAmount < 0x1000) {
+            pActor->shakeAmount = 0x1000;
             pActor->state = 0;
         }
         break;
     }
-    nRand = rand() % (pActor->unk7C >> 12);
-    nRand -= pActor->unk7C >> 13;
+    nRand = rand() % (pActor->shakeAmount >> 12);
+    nRand -= pActor->shakeAmount >> 13;
     *(s16 *)(0xA2 + pScratch) = (s16)nRand;
     g_WorldMapPathFrame.eye.vy += nRand;
     g_WorldMapPathFrame.at.vy += *(u16 *)(0xA2 + pScratch);

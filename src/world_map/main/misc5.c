@@ -60,12 +60,12 @@
 #define WORLD_MAP_SLOT_STATE_IDLE 3
 
 typedef struct {
-    /* 0x00 */ u8 unk0[0x4];
+    /* 0x00 */ u8 pad0[0x4];
     /* 0x04 */ s16 command;
-    /* 0x06 */ u8 unk6[0x1A];
+    /* 0x06 */ u8 endMarker[0x1A];
     /* 0x20 */ s16 state;
     /* 0x22 */ u16 stateTimer;
-    /* 0x24 */ u8 unk24[0x4];
+    /* 0x24 */ u8 pad24[0x4];
     /* 0x28 */ s32 x;
     /* 0x2C */ s32 y;
     /* 0x30 */ s32 z;
@@ -73,20 +73,20 @@ typedef struct {
     /* 0x38 */ u32 dirX;
     /* 0x3C */ u32 dirY;
     /* 0x40 */ u32 dirZ; // added to z every update
-    /* 0x44 */ u8 unk44[0xC];
+    /* 0x44 */ u8 pad44[0xC];
     /* 0x50 */ s32 unk50;
     /* 0x54 */ s32 unk54;
     /* 0x58 */ s32 unk58;
     /* 0x5C */ s32 unk5C;
-    /* 0x60 */ s32 unk60; // path speed acceleration per frame
-    /* 0x64 */ u8 unk64[0x18];
-    /* 0x7C */ s32 unk7C; // 12.12 proximity scale, walked between 0x1000 and 0xF000
+    /* 0x60 */ s32 pad60; // path speed acceleration per frame
+    /* 0x64 */ u8 pad64[0x18];
+    /* 0x7C */ s32 pad7C; // 12.12 proximity scale, walked between 0x1000 and 0xF000
 } WorldMapPlayer; // Size: 0x80
 
 // sound-effect bank header: +0x14 is the sed id sound commands are played from,
 // the same field SoundFile declares at the same offset
 typedef struct {
-    /* 0x00 */ u8 unk0[0x14];
+    /* 0x00 */ u8 pad0[0x14];
     /* 0x14 */ u16 sedId;
 } SoundSedsBank; // Size: unknown, only +0x14 is read
 
@@ -97,7 +97,7 @@ typedef struct {
     /* 0x00 */ s16 vx;
     /* 0x02 */ s16 vy;
     /* 0x04 */ s16 vz;
-    /* 0x06 */ s16 unk6;
+    /* 0x06 */ s16 endMarker;
 } WorldMapTrackPoint; // Size: 0x8
 
 typedef struct {
@@ -111,12 +111,12 @@ typedef struct {
 // layers sit at indexes 4..11 (file offsets 0x150..0x39C), layer 0 at offset 0.
 typedef struct WorldMapSceneLayer {
     /* 0x00 */ s16 hidden; // nonzero: the sprite-set draw pass skips the entry
-    /* 0x02 */ u8 unk2[0x6];
+    /* 0x02 */ u8 pad2[0x6];
     /* 0x08 */ WorldMapPos pos;
     /* 0x18 */ SVECTOR rot;
     /* 0x20 */ MATRIX mat;
     /* 0x40 */ u8 *pPrimHeader; // header whose +0x4 is the prim count
-    /* 0x44 */ u8 unk44[0x4];
+    /* 0x44 */ u8 pad44[0x4];
     /* 0x48 */ u8 *pPrims; // prim list drawn for the layer
     /* 0x4C */ u8 *pPrimsCopy; // the layer's copy of pPrims
     /* 0x50 */ struct WorldMapSceneLayer *pParent; // layer WorldMapSetSpriteSetParent hangs this set off
@@ -125,7 +125,7 @@ typedef struct WorldMapSceneLayer {
 // the prim template header a layer's pPrimHeader points at: +0x4 is how many
 // prims WorldMapSetupPrimTemplates copies out of the layer's pPrims
 typedef struct {
-    /* 0x00 */ u8 unk0[0x4];
+    /* 0x00 */ u8 pad0[0x4];
     /* 0x04 */ u16 primCount;
 } WorldMapPrimHeader; // Size: unknown, only +0x4 is read
 
@@ -716,7 +716,7 @@ s32 WorldMapUpdateGroup0Actor(s32 idx) {
         break;
     }
     pPoint = &g_WorldMapGroup0PathPoints[pPlayer->unk50 >> 12];
-    if (pPoint[2].unk6 != -1) {
+    if (pPoint[2].endMarker != -1) {
         WorldMapInterpolateQuadraticVector(pPlayer->unk50 & 0xFFF, (s16 *)pPoint,
                                            (s16 *)&pPoint[1], (s16 *)&pPoint[2],
                                            (s32 *)pScratch);

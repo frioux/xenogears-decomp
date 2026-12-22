@@ -56,14 +56,14 @@ typedef struct {
     /* 0x00 */ s16 state;
     /* 0x02 */ s16 stateTimer;
     /* 0x04 */ s16 command;
-    /* 0x06 */ u8 unk6[0x12];
+    /* 0x06 */ u8 pad6[0x12];
     /* 0x18 */ s32 (*pEnterHandler)(s32); // called once in state 0; its return is the next state
     /* 0x1C */ s32 (*pUpdateHandler)(s32); // called every frame in state 1; NULL while the slot is free
     /* 0x20 */ u16 handlerState; // the state machine of the pEnter/pUpdate handler pair; the map modes declare these two words as their own state/stateTimer
     /* 0x22 */ u16 handlerStateTimer;
-    /* 0x24 */ u8 unk24[0x28];
+    /* 0x24 */ u8 pad24[0x28];
     /* 0x4C */ s32 pSprite;
-    /* 0x50 */ u8 unk50[0x30];
+    /* 0x50 */ u8 pad50[0x30];
 } Misc15Slot; // Size: 0x80
 
 typedef struct {
@@ -82,7 +82,7 @@ typedef struct {
 } Misc15CdChunk; // Size: 0xC
 
 typedef struct {
-    /* 0x0 */ u32 unk0[4];
+    /* 0x0 */ u32 pad0[4];
 } Misc15Block16; // Size: 0x10
 
 // g_WorldMapPathFrame: the path position, the point the camera looks at (only

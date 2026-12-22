@@ -72,7 +72,7 @@ typedef struct {
     /* 0x20 */ s16 state;
     /* 0x22 */ s16 stateTimer;
     /* 0x24 */ u16 hidden; // nonzero: the slot contributes no trail point
-    /* 0x26 */ u8 unk26[0x2];
+    /* 0x26 */ u8 pad26[0x2];
     /* 0x28 */ s32 x;
     /* 0x2C */ s32 y;
     /* 0x30 */ s32 z;
@@ -80,7 +80,7 @@ typedef struct {
     /* 0x38 */ u32 dirX;
     /* 0x3C */ u32 dirY;
     /* 0x40 */ u32 dirZ;
-    /* 0x44 */ u32 unk44;
+    /* 0x44 */ u32 pad44;
     /* 0x48 */ s16 angle;
     /* 0x4A */ s16 moveSpeed;
     /* 0x4C */ void *pSprite;
@@ -103,14 +103,14 @@ typedef struct {
 
 typedef struct {
     /* 0x00 */ u16 hidden; // nonzero hides the entry: modes 4/5 set entries 1-3, modes 6/7 clear them
-    /* 0x02 */ u8 unk2[0x6];
+    /* 0x02 */ u8 pad2[0x6];
     /* 0x08 */ s32 pos[4];
     /* 0x18 */ u16 rotX;
     /* 0x1A */ u16 rotY;
     /* 0x1C */ u16 rotZ;
     /* 0x1E */ u8 pad1E[0x2];
     /* 0x20 */ MATRIX matrix;
-    /* 0x40 */ u8 unk40[0x14];
+    /* 0x40 */ u8 pad40[0x14];
 } WorldMapRot; // Size: 0x54
 
 typedef struct {
@@ -396,7 +396,7 @@ extern s32 g_WorldMapFadeStep;
 
 typedef struct {
     /* 0x00 */ VECTOR pos;
-    /* 0x10 */ u8 unk10[0x80];
+    /* 0x10 */ u8 pad10[0x80];
     /* 0x90 */ VECTOR next;
     /* 0xA0 */ SVECTOR rot;
     /* 0xA8 */ SVECTOR sprite;

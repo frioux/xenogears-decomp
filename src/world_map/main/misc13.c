@@ -25,7 +25,7 @@ typedef struct {
 // A display-list tag word followed by the rest of a 0x28-byte packet.
 typedef struct {
     /* 0x00 */ u32 tag;
-    /* 0x04 */ u8 unk4[0x24];
+    /* 0x04 */ u8 pad4[0x24];
 } WorldMapPrim; // Size: 0x28
 
 // One tile spans WORLD_MAP_TILE_SIZE world-position units; the same define lives in
@@ -71,7 +71,7 @@ typedef struct {
 
 typedef struct {
     /* 0x000 */ VECTOR edges[3];
-    /* 0x030 */ u8 unk30[0x70];
+    /* 0x030 */ u8 pad30[0x70];
     /* 0x0A0 */ WorldMapTileCorner cornerHeight[4];
 } WorldMapTileGridScratch; // Size: 0xC0
 
@@ -101,9 +101,9 @@ typedef struct {
 // reads it. state is 0 while the slot's string holds nothing and 1 once it holds the
 // current area's name, which is areaId; WorldMapUpdateAreaNameString follows both.
 typedef struct {
-    /* 0x00 */ u8 unk0[0x20];
+    /* 0x00 */ u8 pad0[0x20];
     /* 0x20 */ s16 state;
-    /* 0x22 */ u8 unk22[0x2E];
+    /* 0x22 */ u8 pad22[0x2E];
     /* 0x50 */ s32 areaId;
     /* 0x54 */ u8 pad54[0x2C];
 } WorldMapMenuSlot; // Size: 0x80
@@ -117,8 +117,8 @@ typedef struct {
 typedef struct {
     /* 0x0 */ s8 height;
     /* 0x1 */ u8 flags; // WORLD_MAP_ZONE_CELL_UP_CORNER marks the quad's up corner
-    /* 0x2 */ u8 unk2;
-    /* 0x3 */ u8 unk3;
+    /* 0x2 */ u8 pad2;
+    /* 0x3 */ u8 groupBits;
 } WorldMapTileZoneCell; // Size: 0x4
 
 // One 0x10-byte row of the per-tile-shape axis table at g_WorldMapTileShapeAxis (the same
@@ -127,9 +127,9 @@ typedef struct {
 // is two rows of the same shape.
 typedef struct {
     /* 0x0 */ s32 x;
-    /* 0x4 */ u8 unk4[4];
+    /* 0x4 */ u8 pad4[4];
     /* 0x8 */ s32 z;
-    /* 0xC */ u8 unkC[4];
+    /* 0xC */ u8 padC[4];
 } WorldMapTileShapeAxis; // Size: 0x10
 
 extern void SystemStringFree(void* pString);
@@ -144,7 +144,7 @@ extern int rsin(int a);
 // two ordering table heads it fills each frame (the same view misc4.c and misc7.c
 // declare); a head's first word is the packet this unit's g_WorldMapAreaNamePanelPrim entry links in.
 typedef struct {
-    /* 0x00 */ u8 unk0[0x70];
+    /* 0x00 */ u8 pad0[0x70];
     /* 0x70 */ WorldMapPrim *pOt[2];
 } WorldMapRenderContext; // partial view
 
@@ -710,7 +710,7 @@ s32 WorldMapGetTileGroup(WorldMapPos* p) {
     WorldMapTileZoneCell* pCell;
 
     pCell = (WorldMapTileZoneCell*)WorldMapGetTileEntry(p->x, p->z);
-    return (pCell->unk3 >> 2) & 0xF;
+    return (pCell->groupBits >> 2) & 0xF;
 }
 
 s16 WorldMapGetTileKindValue(s16 row, s16 col) {

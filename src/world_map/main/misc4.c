@@ -127,7 +127,7 @@ typedef struct {
     /* 0x0 */ u16 vx;
     /* 0x2 */ u16 vy;
     /* 0x4 */ u16 vz;
-    /* 0x6 */ s16 unk6;
+    /* 0x6 */ s16 endMarker;
 } WorldMapPathPoint; // Size: 0x8
 
 typedef struct {
@@ -167,12 +167,12 @@ typedef struct {
 typedef struct {
     /* 0x00 */ u16 hidden; // nonzero: the sprite-set draw pass skips this entry
     /* 0x02 */ u16 pad2;
-    /* 0x04 */ u32 unk4;
+    /* 0x04 */ u32 pad4;
     /* 0x08 */ WorldMapPos4 pos;
     /* 0x18 */ SVECTOR rot;
     /* 0x20 */ MATRIX matrix;
     /* 0x40 */ ModelPart *pModel;
-    /* 0x44 */ u32 unk44;
+    /* 0x44 */ u32 pad44;
     /* 0x48 */ void *pPackets[2];
     /* 0x50 */ u32 unk50;
 } WorldMapEntry; // Size: 0x54
@@ -180,8 +180,8 @@ typedef struct {
 // g_WorldMapGroups seen as its WorldMapEntry table (stride 0x54); the entries this unit
 // touches are spelled out, the rest is untouched space.
 typedef struct {
-    /* 0x000 */ s32 unk0;
-    /* 0x004 */ s32 unk4;
+    /* 0x000 */ s32 pad0;
+    /* 0x004 */ s32 pad4;
     /* 0x008 */ s32 x;
     /* 0x00C */ s32 y;
     /* 0x010 */ s32 z;
@@ -197,7 +197,7 @@ typedef struct {
 // The world map frame render context g_WorldMapRenderContext points at: partial view of the
 // two ordering table heads it fills each frame.
 typedef struct {
-    /* 0x00 */ u8 unk0[0x70];
+    /* 0x00 */ u8 pad0[0x70];
     /* 0x70 */ u_long *pOt[2];
 } WorldMapRenderContext; // partial view
 
@@ -393,7 +393,7 @@ s32 WorldMapUpdateCameraPathFlight(s32 index) {
     grid = p->unk50 >> 12;
     pPoint += grid;
     p->unk54 = grid;
-    if (pPoint[2].unk6 != -1) {
+    if (pPoint[2].endMarker != -1) {
         pVec = (SVECTOR *)((u8 *)pScratch + 0xA0);
         pVec[0].vx = pPoint[0].vx;
         pVec[0].vz = pPoint[0].vz;

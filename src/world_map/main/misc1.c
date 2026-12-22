@@ -161,8 +161,8 @@ typedef struct {
     /* 0x2 */ s16 top;
     /* 0x4 */ s16 width;
     /* 0x6 */ s16 height;
-    /* 0x8 */ s16 kind;
-    /* 0xA */ s16 unkA;
+    /* 0x8 */ s16 mapNum;
+    /* 0xA */ s16 mapFlags;
     /* 0xC */ u16 value;
     /* 0xE */ s16 mode;
 } WorldMapRect; // Size: 0x10
@@ -328,9 +328,9 @@ void WorldMapMain(void) {
                 WorldMapFindAreaOfModeAtPosition(&g_WorldMapScrollTarget, 3, g_GameState.fieldScriptMemory[0]);
             }
             pRect = g_WorldMapAreaRect;
-            g_GameState.mapNum = pRect->kind;
+            g_GameState.mapNum = pRect->mapNum;
             g_GameState.entryAngle = g_WorldMapCameraRot->vy;
-            g_GameState.nextMapFlags = pRect->unkA;
+            g_GameState.nextMapFlags = pRect->mapFlags;
         }
         g_GameState.fieldScriptMemory[2] = g_WorldMapMapIndex + 0x400;
         break;
@@ -411,7 +411,7 @@ void WorldMapMainLoop(void) {
             && g_WorldMapMode4AreaId == g_WorldMapAreaId && g_WorldMapLoopActive != 0
             && g_WorldMapExpiredEncounterTimerCount == 0) {
             // L2+R2 leaves mode 4's map for the free-roaming map, but only from inside a
-            // map whose player tile is a road end (half index 4 is the other kind)
+            // map whose player tile is a road end (half index 4 is the other mapNum)
             g_WorldMapL2R2PressEdge = 0;
             if (WorldMapGetTileHalfIndex(&g_WorldMapScrollTarget) != 4) {
                 for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
@@ -1058,9 +1058,9 @@ extern void WorldMapFreeLoadQueues(void);
 // The 0x80-byte slot table at g_WorldMapSlots; misc10.c declares it in full as
 // WorldMapActor. This unit only reaches the sprite pointer.
 typedef struct {
-    /* 0x00 */ u8 unk0[0x4C];
+    /* 0x00 */ u8 pad0[0x4C];
     /* 0x4C */ void* pSprite;
-    /* 0x50 */ u8 unk50[0x30];
+    /* 0x50 */ u8 pad50[0x30];
 } WorldMapSlotActor; // Size: 0x80
 
 extern WorldMapSlotActor* g_WorldMapSlots;
@@ -1344,7 +1344,7 @@ void WorldMapSetPlayerPositionFromPoint(s32 pointId) {
 // Header of the decompressed map data block: one offset per sub-block, relative to the start
 // of the block. The offsets are named after the D_ global the sub-block is stored into.
 typedef struct {
-    /* 0x00 */ s32 unk0;
+    /* 0x00 */ s32 pad0;
     /* 0x04 */ s32 pointTableOffset;
     /* 0x08 */ s32 modelOffset;
     /* 0x0C */ s32 modelRelocOffset;
@@ -1354,7 +1354,7 @@ typedef struct {
     /* 0x1C */ s32 stringTableOffset;
     /* 0x20 */ s32 tileAnimOffset;
     /* 0x24 */ s32 frameAnimOffset;
-    /* 0x28 */ s32 unk28;
+    /* 0x28 */ s32 pad28;
     /* 0x2C */ s32 tileGroupOffsets[WORLD_MAP_TILE_GROUP_COUNT];
 } WorldMapMapDataHeader; // Size: 0x6C
 
@@ -1503,10 +1503,10 @@ extern s32 g_GfxOTDepthShift;
 // at 0x08/0x28 are addressed by their own literals in retail, so they stay an unnamed span.
 typedef struct {
     /* 0x00 */ SVECTOR viewRotation;
-    /* 0x08 */ u8 unk8[0x40];
+    /* 0x08 */ u8 pad8[0x40];
     /* 0x48 */ long interpolated;
     /* 0x4C */ long flag;
-    /* 0x50 */ u8 unk50[8];
+    /* 0x50 */ u8 pad50[8];
     /* 0x58 */ long tileOtz;
     /* 0x5C */ long tileOtzFlag;
 } WorldMapProjectionScratch; // Size: 0x60, a view of the 0x1F800000 scratchpad
@@ -1765,9 +1765,9 @@ void WorldMapInitMinimapPrims(void) {
 // three translation words of the GTE matrix the map is projected through sit at 0x104; the
 // 3x3 part of that matrix (0xF0) is addressed separately because it is a raw GTE block.
 typedef struct {
-    /* 0x000 */ u8 unk0[0xB8];
+    /* 0x000 */ u8 pad0[0xB8];
     /* 0x0B8 */ SVECTOR rotation;
-    /* 0x0C0 */ u8 unkC0[0x44];
+    /* 0x0C0 */ u8 padC0[0x44];
     /* 0x104 */ s32 matrixTransX;
     /* 0x108 */ s32 matrixTransY;
     /* 0x10C */ s32 matrixTransZ;

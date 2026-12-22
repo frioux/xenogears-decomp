@@ -26,7 +26,7 @@ typedef struct {
     /* 0x4 */ s16 width;
     /* 0x6 */ s16 height;
     /* 0x8 */ s16 kind;
-    /* 0xA */ s16 unkA;
+    /* 0xA */ s16 padA;
     /* 0xC */ u16 value;
     /* 0xE */ s16 mode;
 } WorldMapRect; // Size: 0x10
@@ -64,8 +64,8 @@ typedef struct {
     /* 0x20 */ SVec4 near;   // cell-local offset of the position
     /* 0x30 */ SVec4 far;    // cell-local offset of the target
     /* 0x40 */ s32 clip[3];  // (z << 16) | x per corner, as NormalClip takes them
-    /* 0x4C */ s32 unk4C;
-    /* 0x50 */ s32 unk50[0x14];
+    /* 0x4C */ s32 pad4C;
+    /* 0x50 */ s32 pad50[0x14];
     /* 0xA0 */ SVECTOR cell[2]; // cell index of the position, then of the target
 } WorldMapProbe; // Size: 0xAC
 
@@ -490,23 +490,23 @@ typedef struct {
 } WorldMapStepTriangle; // Size: 0xE
 
 typedef struct {
-    /* 0x0 */ u8 unk0[8];
+    /* 0x0 */ u8 pad0[8];
     /* 0x8 */ WorldMapStepTriangle tris[1];
 } WorldMapStepMesh; // Size: 0x16
 
 // One entry of the g_WorldMapGroups sprite-set table (stride 0x54); only the
 // mesh of the set is read here.
 typedef struct {
-    /* 0x00 */ u8 unk0[0x44];
+    /* 0x00 */ u8 pad0[0x44];
     /* 0x44 */ WorldMapStepMesh* pMesh;
-    /* 0x48 */ u8 unk48[0xC];
+    /* 0x48 */ u8 pad48[0xC];
 } WorldMapStepSpriteSet; // Size: 0x54
 
 // The walk keeps its working vectors in the scratchpad: one candidate direction
 // per mesh edge, the position the step is resolved at, and the normal and the
 // interpolated plane height of the triangle it is standing in.
 typedef struct {
-    /* 0x00 */ u8 unk0[0x30];
+    /* 0x00 */ u8 pad0[0x30];
     /* 0x30 */ SVec4 dir[3]; // 0x30, 0x40, 0x50
     /* 0x60 */ SVec probe;
     /* 0x6C */ u32 pad6C;

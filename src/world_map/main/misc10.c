@@ -129,15 +129,15 @@ typedef struct {
     /* 0x08 */ s32 x;
     /* 0x0C */ s32 y;
     /* 0x10 */ s32 z;
-    /* 0x14 */ undefined32 unk14;
+    /* 0x14 */ undefined32 pad14;
     /* 0x18 */ s32 velX;
     /* 0x1C */ s32 velY;
     /* 0x20 */ s32 velZ;
-    /* 0x24 */ undefined32 unk24;
+    /* 0x24 */ undefined32 pad24;
     /* 0x28 */ s32 accelX;
     /* 0x2C */ s32 accelY;
     /* 0x30 */ s32 accelZ;
-    /* 0x34 */ undefined32 unk34;
+    /* 0x34 */ undefined32 pad34;
     /* 0x38 */ u16 scaleX;
     /* 0x3A */ u16 scaleY;
     /* 0x3C */ u16 scaleStepX;
@@ -171,7 +171,7 @@ typedef struct {
     /* 0x38 */ s16 accelX;
     /* 0x3A */ s16 accelY;
     /* 0x3C */ s16 accelZ;
-    /* 0x3E */ undefined16 unk3E;
+    /* 0x3E */ undefined16 pad3E;
     /* 0x40 */ u16 trailStartSpread; // random spread of trailStart; WORLD_MAP_SPRITE_FLAG_TRAIL_START_SPREAD_UNRANDOMIZED uses it unrandomized
     /* 0x42 */ u16 trailEndSpread; // random spread of trailEnd; WORLD_MAP_SPRITE_FLAG_TRAIL_END_SPREAD_UNRANDOMIZED uses it unrandomized
     /* 0x44 */ u32 scale;
@@ -191,16 +191,16 @@ typedef struct {
 // Only the flag word this unit clears as a whole word is named: that header spells 0x3C as
 // bitfields, which cannot express the read-modify-write.
 typedef struct {
-    /* 0x00 */ undefined32 unk00[15]; // 0x00..0x3B
+    /* 0x00 */ undefined32 pad00[15]; // 0x00..0x3B
     /* 0x3C */ u32 flags;
 } WorldMapActorSprite; // Size: 0x40, see include/field/actor.h
 
 // Same layouts as misc5.c, which declares them locally too.
 typedef struct {
-    /* 0x00 */ u8 unk0[0x4];
+    /* 0x00 */ u8 pad0[0x4];
     /* 0x04 */ s16 command;
     /* 0x06 */ s16 targetSlot;
-    /* 0x08 */ undefined8 unk08[0x18]; // 0x08..0x1F
+    /* 0x08 */ undefined8 pad08[0x18]; // 0x08..0x1F
     /* 0x20 */ s16 state;
     /* 0x22 */ u16 stateTimer;
     /* 0x24 */ s16 hidden; // nonzero: the slot update and draw loops skip this actor
@@ -220,7 +220,7 @@ typedef struct {
     /* 0x54 */ s32 targetZ;
     /* 0x58 */ u32 trailDelay;
     /* 0x5C */ s32 drawAngle; // the angle the sprite is drawn with; the trail-entry angle is refreshed from it
-    /* 0x60 */ u8 unk60[0x20];
+    /* 0x60 */ u8 pad60[0x20];
 } WorldMapPlayer; // Size: 0x80
 
 typedef struct WorldMapSceneLayer {
@@ -232,7 +232,7 @@ typedef struct WorldMapSceneLayer {
     /* 0x18 */ SVECTOR rot;
     /* 0x20 */ MATRIX mat;
     /* 0x40 */ u8* pPrimHeader;
-    /* 0x44 */ u8 unk44[0x4];
+    /* 0x44 */ u8 pad44[0x4];
     /* 0x48 */ u8* pPrims;
     /* 0x4C */ u8* pPrimsCopy;
     /* 0x50 */ struct WorldMapSceneLayer* pParent;
@@ -899,7 +899,7 @@ typedef struct {
     /* 0x68 */ MATRIX identity; // copy of g_WorldMapIdentityMatrix
     /* 0x88 */ s32 wrap[4];     // delta WorldMapWrapDeltaScaled wraps (x, unused, z)
     /* 0x98 */ s32 scale[3];    // the sprite matrix's x, y and depth scale
-    /* 0xA4 */ u8 unkA4[8];
+    /* 0xA4 */ u8 padA4[8];
     /* 0xAC */ s32 flag;        // GTE FLAG read back after each projection
     /* 0xB0 */ s32 otz;         // SZ3 of the fourth vertex: the ordering table index
 } WorldMapTrailScratch; // Size: 0xB4
@@ -909,7 +909,7 @@ extern u16 g_WorldMapTrailEntryUvs[];
 extern SVECTOR g_WorldMapTrailEntryQuads[][4];
 
 typedef struct {
-    /* 0x00 */ u8 unk00[0x70];
+    /* 0x00 */ u8 pad00[0x70];
     /* 0x70 */ u_long* pOt[2];
 } WorldMapRenderEnv; // partial view: this routine only links through the first table
 

@@ -18,7 +18,7 @@ typedef struct {
     /* 0x4 */ s16 width;
     /* 0x6 */ s16 height;
     /* 0x8 */ s16 kind;
-    /* 0xA */ s16 unkA;
+    /* 0xA */ s16 padA;
     /* 0xC */ u16 value;
     /* 0xE */ s16 mode;
 } WorldMapRect; // Size: 0x10
@@ -63,7 +63,7 @@ extern s32 g_WorldMapRotationMatrixValid;
 extern s32 WorldMapSelectCameraHeightLevel(s32 nLimit, u16 *pIn, s16 *pOfs);
 
 typedef struct {
-    /* 0x00 */ u8 unk0[0x4];
+    /* 0x00 */ u8 pad0[0x4];
     /* 0x04 */ s16 command;
     /* 0x06 */ s16 targetSlot; // the slot index WorldMapStartSlot is called for
     /* 0x08 */ u8 pad8[0x10];
@@ -72,7 +72,7 @@ typedef struct {
     /* 0x20 */ s16 state;
     /* 0x22 */ s16 stateTimer;
     /* 0x24 */ u16 hidden; // nonzero: the slot contributes no trail point
-    /* 0x26 */ u8 unk26[0x2];
+    /* 0x26 */ u8 pad26[0x2];
     /* 0x28 */ s32 x;
     /* 0x2C */ s32 y;
     /* 0x30 */ s32 z;
@@ -80,7 +80,7 @@ typedef struct {
     /* 0x38 */ u32 dirX;
     /* 0x3C */ u32 dirY;
     /* 0x40 */ u32 dirZ;
-    /* 0x44 */ u32 unk44;
+    /* 0x44 */ u32 pad44;
     /* 0x48 */ s16 angle;
     /* 0x4A */ s16 moveSpeed;
     /* 0x4C */ void *pSprite;
@@ -96,21 +96,21 @@ typedef struct {
     /* 0x68 */ s16 *pCameraPathHeights;
     /* 0x6C */ s32 unk6C;
     /* 0x70 */ s32 unk70;
-    /* 0x74 */ u32 unk74;
+    /* 0x74 */ u32 pad74;
     /* 0x78 */ s32 targetAngle;
     /* 0x7C */ s32 pathIndex;
 } WorldMapPlayer; // Size: 0x80
 
 typedef struct {
     /* 0x00 */ u16 hidden; // nonzero hides the entry: modes 4/5 set entries 1-3, modes 6/7 clear them
-    /* 0x02 */ u8 unk2[0x6];
+    /* 0x02 */ u8 pad2[0x6];
     /* 0x08 */ s32 pos[4];
     /* 0x18 */ u16 rotX;
     /* 0x1A */ u16 rotY;
     /* 0x1C */ u16 rotZ;
     /* 0x1E */ u8 pad1E[0x2];
     /* 0x20 */ MATRIX matrix;
-    /* 0x40 */ u8 unk40[0x14];
+    /* 0x40 */ u8 pad40[0x14];
 } WorldMapRot; // Size: 0x54
 
 typedef struct {
@@ -1022,7 +1022,7 @@ s32 WorldMapModeInitFadeRect(s32 idx) {
 // The frame render context g_WorldMapRenderContext points at (partial view: the head of
 // the ordering table the fade primitives are linked into).
 typedef struct {
-    /* 0x00 */ u8 unk0[0x70];
+    /* 0x00 */ u8 pad0[0x70];
     /* 0x70 */ u_long *pOt[2];
 } WorldMapRenderContext; // partial view
 

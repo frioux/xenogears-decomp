@@ -69,17 +69,17 @@
 // cursor and the wait countdown are used here. The cursor is halfword
 // addressed; 0x50 of a slot is a pointer to the current command word.
 typedef struct {
-    /* 0x00 */ u8 unk0[0x22];
+    /* 0x00 */ u8 pad0[0x22];
     /* 0x22 */ s16 waitFrames;
-    /* 0x24 */ u8 unk24[0x2C];
+    /* 0x24 */ u8 pad24[0x2C];
     /* 0x50 */ s16* pc;
-    /* 0x54 */ u8 unk54[0x2C];
+    /* 0x54 */ u8 pad54[0x2C];
 } WorldMapScriptSlot; // Size: 0x80
 
 // The world map frame render context g_WorldMapRenderContext points at: the two ordering
 // table heads it fills each frame.
 typedef struct {
-    /* 0x00 */ u8 unk0[0x70];
+    /* 0x00 */ u8 pad0[0x70];
     /* 0x70 */ u_long* pOt[2];
 } WorldMapRenderContext; // partial view
 
@@ -151,7 +151,7 @@ extern WorldMapScriptHandler g_WorldMapScriptOpHandlers[];
 // WorldMapApproachViewRotation, WorldMapApproachScrollTarget and WorldMapApproachHeight touch. Same layout
 // as misc12.c's local WorldMapPlayer.
 typedef struct {
-    /* 0x00 */ u8 unk0[0x28];
+    /* 0x00 */ u8 pad0[0x28];
     /* 0x28 */ s32 x; // world scroll position
     /* 0x2C */ s32 y;
     /* 0x30 */ s32 z;
@@ -159,12 +159,12 @@ typedef struct {
     /* 0x38 */ s32 rotX; // 12.12 fixed point: >> 12 is the angle in 0..0xFFF
     /* 0x3C */ s32 rotY;
     /* 0x40 */ s32 rotZ;
-    /* 0x44 */ u8 unk44[0xC];
+    /* 0x44 */ u8 pad44[0xC];
     /* 0x50 */ s32 targetRotX; // where rotX/Y/Z interpolate to
     /* 0x54 */ s32 targetRotY;
     /* 0x58 */ s32 targetRotZ;
     /* 0x5C */ s32 cameraHeight; // g_WorldMapCameraHeight interpolates to this
-    /* 0x60 */ u8 unk60[0x20];
+    /* 0x60 */ u8 pad60[0x20];
 } WorldMapPlayer; // Size: 0x80, the stride of g_WorldMapSlots
 
 // Four-word position record; misc12.c copies the same bytes through a Quad.
@@ -189,8 +189,8 @@ typedef struct {
 // Eight bytes moved unaligned (lwl/lwr): WorldMapInitLookAroundCamera and WorldMapUpdateLookAroundCamera
 // swap the path frame's eye and at through the scratchpad with it.
 typedef struct {
-    /* 0x0 */ u8 name[8];
-} WorldMapName8; // Size: 0x8
+    /* 0x0 */ u8 bytes[8];
+} WorldMapBytes8; // Size: 0x8
 
 
 extern void WorldMapWrapDelta(WorldMapScrollDelta* pDelta);
@@ -569,9 +569,9 @@ s32 WorldMapInitLookAroundCamera(s32 slotIndex) {
     g_WorldMapCameraTarget.vy = g_WorldMapPlayerPosition.vy;
     g_WorldMapCameraTarget.vz = g_WorldMapPlayerPosition.vz;
     WorldMapBuildPathFrame((s16 *)&g_WorldMapPathFrame, (s32 *)&g_WorldMapCameraTarget, g_WorldMapCameraHeight, (u16 *)g_WorldMapCameraRot);
-    *(WorldMapName8 *)0x1F8000A0 = *(WorldMapName8 *)&g_WorldMapPathFrame.eye;
-    *(WorldMapName8 *)&g_WorldMapPathFrame.eye = *(WorldMapName8 *)&g_WorldMapPathFrame.at;
-    *(WorldMapName8 *)&g_WorldMapPathFrame.at = *(WorldMapName8 *)0x1F8000A0;
+    *(WorldMapBytes8 *)0x1F8000A0 = *(WorldMapBytes8 *)&g_WorldMapPathFrame.eye;
+    *(WorldMapBytes8 *)&g_WorldMapPathFrame.eye = *(WorldMapBytes8 *)&g_WorldMapPathFrame.at;
+    *(WorldMapBytes8 *)&g_WorldMapPathFrame.at = *(WorldMapBytes8 *)0x1F8000A0;
     return 1;
 }
 extern u16 g_WorldMapPad1Released;
@@ -580,7 +580,7 @@ extern s32 g_WorldMapProjectionDistance;
 
 // Best attempt: 97.71%, 158 instructions / 632 bytes; retail is 157 / 628. ONE instruction left.
 //    What moved it here from the old 94.04% park: the ASM-LABEL ARRAY spellings
-//    `pRot = g_WorldMapCameraRotTable;` and `pName = (WorldMapName8*)g_WorldMapPathFrameTable;`
+//    `pRot = g_WorldMapCameraRotTable;` and `pName = (WorldMapBytes8*)g_WorldMapPathFrameTable;`
 //    assigned together mid-block (the scalar `g_WorldMapCameraRot` / `&g_WorldMapPathFrame`
 //    forms rematerialise the address at every use). That bought retail's a3 hold of
 //    g_WorldMapCameraRot (`sh v0,0(a3)`, not `lui at`), retail's s0 hold of &g_WorldMapPathFrame
@@ -603,7 +603,7 @@ extern s32 g_WorldMapProjectionDistance;
 s32 WorldMapUpdateLookAroundCamera(s32 slotIndex) {
     u8* pScratch = (u8*)0x1F800000;
     u8* pSlot = (u8*)g_WorldMapSlots + (slotIndex << 7);
-    WorldMapName8* pName;
+    WorldMapBytes8* pName;
     s32* pTarget;
     s32 nPos;
 
@@ -636,14 +636,14 @@ s32 WorldMapUpdateLookAroundCamera(s32 slotIndex) {
         *(s32*)(pSlot + 0x38) += *(s32*)pScratch >> 3;
         *(s32*)(pSlot + 0x3C) += *(s32*)(pScratch + 4) >> 3;
     }
-    pName = (WorldMapName8*)&g_WorldMapPathFrame;
+    pName = (WorldMapBytes8*)&g_WorldMapPathFrame;
     pTarget = &g_WorldMapCameraTarget;
     g_WorldMapCameraRot->vx = *(s32*)(pSlot + 0x38) >> 12;
     g_WorldMapCameraRot->vy = *(s32*)(pSlot + 0x3C) >> 12;
     WorldMapBuildPathFrame(pName, pTarget, g_WorldMapCameraHeight, (u16*)g_WorldMapCameraRot);
-    *(WorldMapName8*)(pScratch + 0xA0) = *pName;
-    *pName = *(WorldMapName8*)&g_WorldMapPathFrame.at;
-    *(WorldMapName8*)&g_WorldMapPathFrame.at = *(WorldMapName8*)(pScratch + 0xA0);
+    *(WorldMapBytes8*)(pScratch + 0xA0) = *pName;
+    *pName = *(WorldMapBytes8*)&g_WorldMapPathFrame.at;
+    *(WorldMapBytes8*)&g_WorldMapPathFrame.at = *(WorldMapBytes8*)(pScratch + 0xA0);
     g_WorldMapCameraRot->vy = (g_WorldMapCameraRot->vy + WORLD_MAP_ANGLE_HALF_TURN) & WORLD_MAP_ANGLE_MASK;
     SetGeomScreen(g_WorldMapProjectionDistance);
     return 1;

@@ -163,8 +163,8 @@ typedef struct {
 } WorldMapMisc16Point; // Size: 0x8
 
 typedef struct {
-    /* 0x0 */ u32 unk0;
-    /* 0x4 */ u32 unk4;
+    /* 0x0 */ u32 quarters01;
+    /* 0x4 */ u32 quarters23;
 } WorldMapMisc16Tex; // Size: 0x8
 
 typedef struct {
@@ -184,11 +184,11 @@ extern s32 WorldMapClipQuad(WorldMapMisc16Point* p0, WorldMapMisc16Point* p1, Wo
 
 // the scratchpad while the grid cells are clipped
 typedef struct {
-    /* 0x000 */ u8 unk0[0x40];
+    /* 0x000 */ u8 pad0[0x40];
     /* 0x040 */ VECTOR origin;
-    /* 0x050 */ u8 unk50[0x50];
+    /* 0x050 */ u8 pad50[0x50];
     /* 0x0A0 */ SVECTOR point[9]; // a cell's corners (0-3), edge midpoints and centre (4-8)
-    /* 0x0E8 */ u8 unkE8[8];
+    /* 0x0E8 */ u8 padE8[8];
     /* 0x0F0 */ MATRIX grid;
     /* 0x110 */ MATRIX composed;
 } WorldMapClipScratch;
@@ -248,7 +248,7 @@ void WorldMapClipGridCells(WorldMapMisc16Struct* p) {
                 nPack = nClip & 0xFFFF;
                 nClip = WorldMapClipQuad(WORLD_MAP_CLIP_POINT(4), WORLD_MAP_CLIP_POINT(1), WORLD_MAP_CLIP_POINT(8), WORLD_MAP_CLIP_POINT(6));
                 nPack |= nClip << 16;
-                pTex->unk0 = nPack;
+                pTex->quarters01 = nPack;
                 nClip = WorldMapClipQuad(WORLD_MAP_CLIP_POINT(5), WORLD_MAP_CLIP_POINT(8), WORLD_MAP_CLIP_POINT(2), WORLD_MAP_CLIP_POINT(7));
                 nPack = nClip & 0xFFFF;
                 nClip = WorldMapClipQuad(WORLD_MAP_CLIP_POINT(8), WORLD_MAP_CLIP_POINT(6), WORLD_MAP_CLIP_POINT(7), WORLD_MAP_CLIP_POINT(3));
@@ -256,9 +256,9 @@ void WorldMapClipGridCells(WorldMapMisc16Struct* p) {
             } else {
                 nPack = nClip & 0xFFFF;
                 nPack |= nPack << 16;
-                pTex->unk0 = nPack;
+                pTex->quarters01 = nPack;
             }
-            pTex->unk4 = nPack;
+            pTex->quarters23 = nPack;
             pTex++;
             pScratch->point[0].vx += 0x800;
             pCell++;
@@ -276,8 +276,8 @@ void WorldMapClipGridCells(WorldMapMisc16Struct* p) {
     pCell = (s16*)g_WorldMapQuadrantClipMasks[col].entry;
     pTex = g_WorldMapGridCellClipMasks;
     for (row = 0; row < 25; row++) {
-        pTex->unk0 |= ((WorldMapMisc16Tex*)pCell)->unk0;
-        pTex->unk4 |= ((WorldMapMisc16Tex*)pCell)->unk4;
+        pTex->quarters01 |= ((WorldMapMisc16Tex*)pCell)->quarters01;
+        pTex->quarters23 |= ((WorldMapMisc16Tex*)pCell)->quarters23;
         pCell += 4;
         pTex++;
     }
@@ -486,12 +486,12 @@ extern void func_8009980C(u32* pSrc, u8* p1, u8* p2);
 
 // the scratchpad while the ground grid is drawn
 typedef struct {
-    /* 0x000 */ u8 unk0[0x288];
+    /* 0x000 */ u8 pad0[0x288];
     /* 0x288 */ u16 clut[0x40];
     /* 0x308 */ u16 tpage[8];
     /* 0x318 */ VECTOR origin;
     /* 0x328 */ SVECTOR corner[4]; // cell corners, x and z only
-    /* 0x348 */ u8 unk348[8];
+    /* 0x348 */ u8 pad348[8];
     /* 0x350 */ MATRIX grid;
     /* 0x370 */ MATRIX composed;
 } WorldMapGridScratch;

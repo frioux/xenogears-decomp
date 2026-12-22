@@ -28,9 +28,9 @@
 #define WORLD_MAP_TINT_CHANNEL_MAX 0xFF
 
 typedef struct {
-    /* 0x00 */ u32 unk0;
+    /* 0x00 */ u32 pad0;
     /* 0x04 */ s16 command;
-    /* 0x06 */ u8 unk6[0x1A];
+    /* 0x06 */ u8 pad6[0x1A];
     /* 0x20 */ s16 state;
     /* 0x22 */ u16 pad22;
     /* 0x24 */ s16 hidden;
@@ -38,11 +38,11 @@ typedef struct {
     /* 0x28 */ s32 x;
     /* 0x2C */ s32 y;
     /* 0x30 */ s32 z;
-    /* 0x34 */ s32 unk34;
+    /* 0x34 */ s32 pad34;
     /* 0x38 */ s32 dirX;
     /* 0x3C */ s32 dirY;
     /* 0x40 */ s32 dirZ;
-    /* 0x44 */ s32 unk44;
+    /* 0x44 */ s32 pad44;
     /* 0x48 */ s16 angle;
     /* 0x4A */ u16 pad4A;
     /* 0x4C */ void *pSprite;
@@ -51,13 +51,13 @@ typedef struct {
     /* 0x58 */ s32 blue;
     /* 0x5C */ s32 redStep; // sprite-set slots' red tint step; script slots keep the current facing angle here
     /* 0x60 */ s32 greenStep;
-    /* 0x64 */ s32 unk64;
+    /* 0x64 */ s32 pad64;
     /* 0x68 */ s32 rotY;
     /* 0x6C */ s32 scaleAngle;
     /* 0x70 */ s32 scale;
     /* 0x74 */ s32 scaleStep;
-    /* 0x78 */ u32 unk78;
-    /* 0x7C */ s32 unk7C;
+    /* 0x78 */ u32 pad78;
+    /* 0x7C */ s32 shakeAmount;
 } WorldMapActor; // Size: 0x80
 
 typedef struct {
@@ -94,12 +94,12 @@ typedef struct {
 // One triangle of a sprite set's mesh: three indices into WorldMapMesh::pVerts.
 typedef struct {
     /* 0x0 */ s16 vert[3];
-    /* 0x6 */ u8 unk6[6];
+    /* 0x6 */ u8 pad6[6];
     /* 0xC */ u16 kind;
 } WorldMapTriangle; // Size: 0xE
 
 typedef struct {
-    /* 0x0 */ s32 unk0;
+    /* 0x0 */ s32 pad0;
     /* 0x4 */ SVECTOR *pVerts;
     /* 0x8 */ WorldMapTriangle tris[1];
 } WorldMapMesh; // Size: 0x16
@@ -112,7 +112,7 @@ typedef struct WorldMapEntry {
     /* 0x08 */ s32 x;
     /* 0x0C */ s32 y;
     /* 0x10 */ s32 z;
-    /* 0x14 */ u8 unk14[4];
+    /* 0x14 */ u8 pad14[4];
     /* 0x18 */ SVECTOR rot;
     /* 0x20 */ MATRIX mat;
     /* 0x40 */ ModelPart *pModel;
@@ -130,14 +130,14 @@ extern s16 g_WorldMapSpriteSetParams2[];
 extern s16 g_WorldMapSpriteSetParams4[];
 typedef struct {
     /* 0x00 */ VECTOR scale;
-    /* 0x10 */ u8 unk10[0x90];
+    /* 0x10 */ u8 pad10[0x90];
     /* 0xA0 */ SVECTOR rot;
-    /* 0xA8 */ u8 unkA8[0x48];
+    /* 0xA8 */ u8 padA8[0x48];
     /* 0xF0 */ MATRIX mat;
 } WorldMapModel; // Size: 0x110
 
 typedef struct {
-    /* 0x00 */ u8 unk0[0x20];
+    /* 0x00 */ u8 pad0[0x20];
     /* 0x20 */ MATRIX mat;
 } WorldMapModelOut; // Size: 0x40
 
@@ -148,7 +148,7 @@ typedef struct {
     /* 0x00 */ VECTOR vert0; // first RotTrans output
     /* 0x10 */ VECTOR scale; // ScaleMatrix output, later the second RotTrans output
     /* 0x20 */ VECTOR vert2; // third RotTrans output
-    /* 0x30 */ u8 unk30[0xC0];
+    /* 0x30 */ u8 pad30[0xC0];
     /* 0xF0 */ MATRIX mat;
 } WorldMapScratch; // Size: 0x110
 
@@ -160,7 +160,7 @@ typedef struct {
     /* 0x10 */ VECTOR vert1; // second
     /* 0x20 */ VECTOR vert2; // third
     /* 0x30 */ s32 clip[3]; // (z << 16) | x per vertex; [2] is the view position
-    /* 0x3C */ s32 unk3C;
+    /* 0x3C */ s32 pad3C;
     /* 0x40 */ VECTOR delta; // vx and vz only
 } WorldMapClipWork; // Size: 0x4C
 
@@ -295,7 +295,7 @@ extern void AnimScriptTick(void *p);
 s32 WorldMapInitSceneScriptCamera(s32 slotIndex) {
     WorldMapActor *pActor = &g_WorldMapSlots[slotIndex];
 
-    pActor->unk7C = 0x1000;
+    pActor->shakeAmount = 0x1000;
     pActor->x = g_WorldMapScrollTarget.vx = g_WorldMapCameraTarget.vx = g_WorldMapPlayerPosition.vx;
     pActor->y = g_WorldMapScrollTarget.vy = g_WorldMapCameraTarget.vy = g_WorldMapPlayerPosition.vy;
     pActor->z = g_WorldMapScrollTarget.vz = g_WorldMapCameraTarget.vz = g_WorldMapPlayerPosition.vz;
@@ -430,8 +430,8 @@ s32 WorldMapUpdateSceneScriptCamera(s32 slotIndex) {
     WorldMapApproachViewRotation(pActor, pScratch);
     WorldMapApproachHeight(pActor, pScratch);
     WorldMapApproachScrollTarget(pActor, pScratch);
-    shake = rand() % (pActor->unk7C >> 12);
-    shake -= pActor->unk7C >> 13;
+    shake = rand() % (pActor->shakeAmount >> 12);
+    shake -= pActor->shakeAmount >> 13;
     *(s16 *)(pScratch + 0xA2) = shake;
     g_WorldMapPathFrame.eye.vy += shake;
     g_WorldMapPathFrame.at.vy += *(u16 *)(pScratch + 0xA2);

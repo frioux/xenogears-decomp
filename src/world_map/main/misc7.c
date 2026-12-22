@@ -67,20 +67,20 @@ typedef struct {
 } Quad; // Size: 0x10
 
 typedef struct {
-    /* 0x00 */ u8 unk0[0x4];
+    /* 0x00 */ u8 pad0[0x4];
     /* 0x04 */ s16 command;
     /* 0x06 */ s16 targetSlot;
-    /* 0x08 */ u8 unk8[0x18];
+    /* 0x08 */ u8 pad8[0x18];
     /* 0x20 */ s16 state;
     /* 0x22 */ u16 stateTimer;
     /* 0x24 */ s16 hidden;
     /* 0x26 */ u8 pad26[0x2];
     /* 0x28 */ Vec3 pos;
-    /* 0x34 */ u8 unk34[0x4];
-    /* 0x38 */ s32 unk38;
-    /* 0x3C */ s32 unk3C;
-    /* 0x40 */ s32 unk40;
-    /* 0x44 */ u8 unk44[0xC];
+    /* 0x34 */ u8 pad34[0x4];
+    /* 0x38 */ s32 rotX;
+    /* 0x3C */ s32 rotY;
+    /* 0x40 */ s32 rotZ;
+    /* 0x44 */ u8 pad44[0xC];
     /* 0x50 */ s32 unk50;
     /* 0x54 */ s32 unk54;
     /* 0x58 */ s32 unk58;
@@ -91,14 +91,14 @@ typedef struct {
 } WorldMapSlot; // Size: 0x80
 
 typedef struct WorldMapEntry {
-    /* 0x00 */ u8 unk0[0x8];
+    /* 0x00 */ u8 pad0[0x8];
     /* 0x08 */ s32 x;
     /* 0x0C */ s32 y;
     /* 0x10 */ s32 z;
-    /* 0x14 */ u8 unk14[0xC];
+    /* 0x14 */ u8 pad14[0xC];
     /* 0x20 */ MATRIX matrix;
     /* 0x40 */ ModelPart *pModel;
-    /* 0x44 */ u32 unk44;
+    /* 0x44 */ u32 pad44;
     /* 0x48 */ void *pPackets[2]; // prim lists, [0] source and [1] destination; g_WorldMapPrimPacketIndex picks one
     /* 0x50 */ struct WorldMapEntry *pParent;
 } WorldMapEntry; // Size: 0x54
@@ -108,7 +108,7 @@ typedef struct WorldMapEntry {
 // second vertex's texcoords, where the original object reads it.
 typedef struct {
     /* 0x00 */ u8 tag[3];
-    /* 0x03 */ u8 unk3;
+    /* 0x03 */ u8 len;
     /* 0x04 */ u8 r;
     /* 0x05 */ u8 g;
     /* 0x06 */ u8 b;
@@ -138,7 +138,7 @@ typedef struct {
 // The world map frame render context g_WorldMapRenderContext points at: partial view of the
 // two ordering table heads it fills each frame.
 typedef struct {
-    /* 0x00 */ u8 unk0[0x70];
+    /* 0x00 */ u8 pad0[0x70];
     /* 0x70 */ u_long *pOt[2];
 } WorldMapRenderContext; // partial view
 
@@ -791,7 +791,7 @@ s32 WorldMapInitScanlineNoise(s32 index) {
     shade = WORLD_MAP_SHADE_NEUTRAL;
     for (; i < WORLD_MAP_FADE_ENTRY_COUNT; i++) {
         pQuad->code = code;
-        pQuad->unk3 = level;
+        pQuad->len = level;
         pQuad->r = shade;
         pQuad->g = shade;
         pQuad->b = shade;
@@ -1114,11 +1114,11 @@ s32 WorldMapInitScriptCamera(s32 index) {
     g_WorldMapCameraRot->vx = -0x220;
     g_WorldMapCameraRot->vy = 0;
     g_WorldMapCameraRot->vz = 0;
-    pSlot->unk38 = pSlot->unk50 = -0x220000;
-    pSlot->unk3C = pSlot->unk54 = g_WorldMapCameraRot->vy << 12;
+    pSlot->rotX = pSlot->unk50 = -0x220000;
+    pSlot->rotY = pSlot->unk54 = g_WorldMapCameraRot->vy << 12;
     g_WorldMapRotationMatrixValid = 0;
     g_WorldMapCameraHeight = 0x500000;
-    pSlot->unk40 = pSlot->unk58 = g_WorldMapCameraRot->vz << 12;
+    pSlot->rotZ = pSlot->unk58 = g_WorldMapCameraRot->vz << 12;
     return 1;
 }
 
@@ -1133,9 +1133,9 @@ s32 WorldMapUpdateScriptCamera(s32 index) {
     case 0:
         pSlot->command = 0;
         pSlot->state = 1;
-        pSlot->unk50 = pSlot->unk38;
-        pSlot->unk54 = pSlot->unk3C;
-        pSlot->unk58 = pSlot->unk40;
+        pSlot->unk50 = pSlot->rotX;
+        pSlot->unk54 = pSlot->rotY;
+        pSlot->unk58 = pSlot->rotZ;
         break;
     case 1:
         pSlot->command = 0;
@@ -1144,10 +1144,10 @@ s32 WorldMapUpdateScriptCamera(s32 index) {
         g_WorldMapCameraRot->vx = -0x20;
         g_WorldMapCameraRot->vy = 0xD70;
         g_WorldMapCameraRot->vz = 0;
-        pSlot->unk38 = pSlot->unk50 = 0xFFFE0000;
-        pSlot->unk3C = pSlot->unk54 = g_WorldMapCameraRot->vy << 12;
+        pSlot->rotX = pSlot->unk50 = 0xFFFE0000;
+        pSlot->rotY = pSlot->unk54 = g_WorldMapCameraRot->vy << 12;
         g_WorldMapCameraHeight = 0x3E0000;
-        pSlot->unk40 = pSlot->unk58 = g_WorldMapCameraRot->vz << 12;
+        pSlot->rotZ = pSlot->unk58 = g_WorldMapCameraRot->vz << 12;
         break;
     case 2:
         pSlot->command = 0;
@@ -1172,10 +1172,10 @@ s32 WorldMapUpdateScriptCamera(s32 index) {
         g_WorldMapCameraRot->vx = 0x40;
         g_WorldMapCameraRot->vy = 0xD40;
         g_WorldMapCameraRot->vz = 0;
-        pSlot->unk38 = pSlot->unk50 = 0x40000;
-        pSlot->unk3C = pSlot->unk54 = g_WorldMapCameraRot->vy << 12;
+        pSlot->rotX = pSlot->unk50 = 0x40000;
+        pSlot->rotY = pSlot->unk54 = g_WorldMapCameraRot->vy << 12;
         g_WorldMapCameraHeight = 0x320000;
-        pSlot->unk40 = pSlot->unk58 = g_WorldMapCameraRot->vz << 12;
+        pSlot->rotZ = pSlot->unk58 = g_WorldMapCameraRot->vz << 12;
         pSlot->pos.x = g_WorldMapScrollTarget.vx = 0x01379000;
         pSlot->pos.y = g_WorldMapScrollTarget.vy = 0xFFEE0000;
         pSlot->pos.z = g_WorldMapScrollTarget.vz = 0x04B2A000;
@@ -1191,10 +1191,10 @@ s32 WorldMapUpdateScriptCamera(s32 index) {
         g_WorldMapCameraRot->vx = -0x90;
         g_WorldMapCameraRot->vy = -0x510;
         g_WorldMapCameraRot->vz = 0;
-        pSlot->unk38 = pSlot->unk50 = 0xFFF70000;
-        pSlot->unk3C = pSlot->unk54 = g_WorldMapCameraRot->vy << 12;
+        pSlot->rotX = pSlot->unk50 = 0xFFF70000;
+        pSlot->rotY = pSlot->unk54 = g_WorldMapCameraRot->vy << 12;
         g_WorldMapCameraHeight = 0x100000;
-        pSlot->unk40 = pSlot->unk58 = g_WorldMapCameraRot->vz << 12;
+        pSlot->rotZ = pSlot->unk58 = g_WorldMapCameraRot->vz << 12;
         pSlot->pos.x = g_WorldMapScrollTarget.vx = 0x07529000;
         pSlot->pos.y = g_WorldMapScrollTarget.vy = 0xFFE74000;
         pSlot->pos.z = g_WorldMapScrollTarget.vz = 0x02A3A000;
@@ -1210,10 +1210,10 @@ s32 WorldMapUpdateScriptCamera(s32 index) {
         g_WorldMapCameraRot->vx = -0x160;
         g_WorldMapCameraRot->vy = 0xDE0;
         g_WorldMapCameraRot->vz = 0;
-        pSlot->unk38 = pSlot->unk50 = 0xFFEA0000;
-        pSlot->unk3C = pSlot->unk54 = g_WorldMapCameraRot->vy << 12;
+        pSlot->rotX = pSlot->unk50 = 0xFFEA0000;
+        pSlot->rotY = pSlot->unk54 = g_WorldMapCameraRot->vy << 12;
         g_WorldMapCameraHeight = 0x320000;
-        pSlot->unk40 = pSlot->unk58 = g_WorldMapCameraRot->vz << 12;
+        pSlot->rotZ = pSlot->unk58 = g_WorldMapCameraRot->vz << 12;
         pSlot->pos.x = g_WorldMapScrollTarget.vx = 0x02659000;
         pSlot->pos.y = g_WorldMapScrollTarget.vy = 0xFFEF0000;
         pSlot->pos.z = g_WorldMapScrollTarget.vz = 0x06D8A000;
@@ -1225,10 +1225,10 @@ s32 WorldMapUpdateScriptCamera(s32 index) {
         g_WorldMapCameraRot->vx = -0x1A0;
         g_WorldMapCameraRot->vy = 0x160;
         g_WorldMapCameraRot->vz = 0;
-        pSlot->unk38 = pSlot->unk50 = 0xFFE60000;
-        pSlot->unk3C = pSlot->unk54 = g_WorldMapCameraRot->vy << 12;
+        pSlot->rotX = pSlot->unk50 = 0xFFE60000;
+        pSlot->rotY = pSlot->unk54 = g_WorldMapCameraRot->vy << 12;
         g_WorldMapCameraHeight = 0x290000;
-        pSlot->unk40 = pSlot->unk58 = g_WorldMapCameraRot->vz << 12;
+        pSlot->rotZ = pSlot->unk58 = g_WorldMapCameraRot->vz << 12;
         pSlot->pos.x = g_WorldMapScrollTarget.vx = 0x04BA9000;
         pSlot->pos.y = g_WorldMapScrollTarget.vy = 0xFFD78000;
         pSlot->pos.z = g_WorldMapScrollTarget.vz = 0x01DDA000;
