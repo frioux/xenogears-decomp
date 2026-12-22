@@ -362,31 +362,17 @@ extern s32 WorldMapSubmitCdRequests(void);
 extern s32 WorldMapSubmitFileLoads(void);
 
 // Frees the tile images that left the grid, then queues loads for the cells that entered it,
-// from the CD or from files.
-// PARKED at 97.75% (objdiff), 1644 bytes / 411 insns = retail's size, XenoWorldMap, 130 differing
-// rows in three groups: (1) the load nests' walk index sits in v0 where retail has s0; (2) the
-// CD-path corner loop (goto + index here) is a pointer walk of cornerIndices in retail, with the
-// tileIds base still re-formed through at; (3) the file-path corner loop (for) is strength-reduced
-// here but indexed in retail. Ruled out: for/goto/while/pointer mixes of the two corner loops,
-// split idx locals, unsigned/short idx, idx set in the for-init, up-counting loops, a do-while
-// barrier, other presets.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_80098CC0);
-#else
+// from the CD or from files: the two edge rows, the two edge columns, then the corners.
 void func_80098CC0(void) {
-    s32 cell;
     u8* pSector;
     u8* pPath;
     s32 i;
     s32 j;
-    s32 k;
     s32 idx;
     s32 id;
     s32 loaded;
-    s32 hasImage;
-    s32 hasSector;
-    u32 first;
-    u32 second;
+    u32 debugTable;
+    u32 debugTable2;
 
     for (i = 0; i < WORLD_MAP_GRID_CELL_COUNT; i++) {
         id = g_WorldMapPrevGridTileIds.grid[i];
@@ -403,14 +389,19 @@ void func_80098CC0(void) {
         }
     }
 
-    first = ArchiveGetDebugTable();
-    second = ArchiveGetDebugTable();
+    debugTable = ArchiveGetDebugTable();
+    debugTable2 = ArchiveGetDebugTable();
     loaded = 0;
-    if ((first == 0) | (second == 0xFFFFFFFF)) {
+    idx = debugTable == 0;
+    idx |= debugTable2 == -1;
+    if (idx) {
+        s32 hasImage;
+        s32 hasColumn;
+
         pSector = (u8*)ArchiveDecodeSector(g_WorldMapGridImageFileIndex);
         idx = 1;
         for (j = 1; j != -1; j--) {
-            for (cell = 6; cell != -1; cell--) {
+            for (i = 6; i != -1; i--) {
                 id = g_WorldMapGridTileIds.grid[idx];
                 if (g_WorldMapTileCellPointers[id] == NULL) {
                     g_WorldMapTileCellPointers[id] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
@@ -424,7 +415,7 @@ void func_80098CC0(void) {
         pSector = (u8*)ArchiveDecodeSector(g_WorldMapGridColumnImageFileIndex);
         idx = 9;
         for (j = 1; j != -1; j--) {
-            for (cell = 6; cell != -1; cell--) {
+            for (i = 6; i != -1; i--) {
                 id = g_WorldMapGridTileIds.grid[idx];
                 if (g_WorldMapTileCellPointers[id] == NULL) {
                     g_WorldMapTileCellPointers[id] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
@@ -435,34 +426,30 @@ void func_80098CC0(void) {
             }
             idx = 0x11;
         }
-        hasImage = loaded & 2;
-        hasSector = loaded & 1;
-        k = 0;
-        if (k < 4) {
-        cdCorner:
-            id = g_WorldMapGridTileIds.grid[g_WorldMapGridCornerTileIndices[k]];
-            if (g_WorldMapTileCellPointers[id] == NULL) {
-                g_WorldMapTileCellPointers[id] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
+        for (i = 0, hasImage = loaded & 2; i < 4; i++) {
+            hasColumn = loaded & 1;
+            j = g_WorldMapGridTileIds.grid[g_WorldMapGridCornerTileIndices[i]];
+            if (g_WorldMapTileCellPointers[j] == NULL) {
+                g_WorldMapTileCellPointers[j] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
                 if (hasImage) {
                     pSector = (u8*)ArchiveDecodeSector(g_WorldMapGridImageFileIndex);
-                    WorldMapAddCdRequest((s32)(pSector + id), WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[id]);
-                } else if (hasSector) {
+                    WorldMapAddCdRequest((s32)(pSector + j), WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[j]);
+                } else if (hasColumn) {
                     pSector = (u8*)ArchiveDecodeSector(g_WorldMapGridColumnImageFileIndex);
-                    WorldMapAddCdRequest((s32)(pSector + ((id % g_WorldMapTileColumns) * g_WorldMapTileRows + id / g_WorldMapTileColumns)), WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[id]);
+                    WorldMapAddCdRequest((s32)(pSector + ((j % g_WorldMapTileColumns) * g_WorldMapTileRows + j / g_WorldMapTileColumns)), WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[j]);
                 }
-            }
-            k++;
-            if (k < 4) {
-                goto cdCorner;
             }
         }
         WorldMapAddCdRequest(0, 0, 0);
         WorldMapSubmitCdRequests();
     } else {
+        s32 hasImage;
+        s32 hasColumn;
+
         pPath = ArchiveGetFilePath(g_WorldMapGridImageFileIndex);
         idx = 1;
         for (j = 1; j != -1; j--) {
-            for (cell = 6; cell != -1; cell--) {
+            for (i = 6; i != -1; i--) {
                 id = g_WorldMapGridTileIds.grid[idx];
                 if (g_WorldMapTileCellPointers[id] == NULL) {
                     g_WorldMapTileCellPointers[id] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
@@ -476,7 +463,7 @@ void func_80098CC0(void) {
         pPath = ArchiveGetFilePath(g_WorldMapGridColumnImageFileIndex);
         idx = 9;
         for (j = 1; j != -1; j--) {
-            for (cell = 6; cell != -1; cell--) {
+            for (i = 6; i != -1; i--) {
                 id = g_WorldMapGridTileIds.grid[idx];
                 if (g_WorldMapTileCellPointers[id] == NULL) {
                     g_WorldMapTileCellPointers[id] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
@@ -487,18 +474,17 @@ void func_80098CC0(void) {
             }
             idx = 0x11;
         }
-        hasImage = loaded & 2;
-        hasSector = loaded & 1;
-        for (k = 0; k < 4; k++) {
-            id = g_WorldMapGridTileIds.grid[g_WorldMapGridCornerTileIndices[k]];
-            if (g_WorldMapTileCellPointers[id] == NULL) {
-                g_WorldMapTileCellPointers[id] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
+        for (i = 0, hasImage = loaded & 2; i < 4; i++) {
+            hasColumn = loaded & 1;
+            j = g_WorldMapGridTileIds.grid[g_WorldMapGridCornerTileIndices[i]];
+            if (g_WorldMapTileCellPointers[j] == NULL) {
+                g_WorldMapTileCellPointers[j] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
                 if (hasImage) {
                     pPath = ArchiveGetFilePath(g_WorldMapGridImageFileIndex);
-                    WorldMapAddFileLoadRequest((s32)pPath, id << 11, WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[id]);
-                } else if (hasSector) {
+                    WorldMapAddFileLoadRequest((s32)pPath, j << 11, WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[j]);
+                } else if (hasColumn) {
                     pPath = ArchiveGetFilePath(g_WorldMapGridColumnImageFileIndex);
-                    WorldMapAddFileLoadRequest((s32)pPath, ((id % g_WorldMapTileColumns) << 11) * g_WorldMapTileRows + ((id / g_WorldMapTileColumns) << 11), WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[id]);
+                    WorldMapAddFileLoadRequest((s32)pPath, ((j % g_WorldMapTileColumns) << 11) * g_WorldMapTileRows + ((j / g_WorldMapTileColumns) << 11), WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[j]);
                 }
             }
         }
@@ -506,7 +492,6 @@ void func_80098CC0(void) {
         WorldMapSubmitFileLoads();
     }
 }
-#endif
 
 
 
