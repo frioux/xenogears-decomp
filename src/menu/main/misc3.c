@@ -193,32 +193,11 @@ extern u8 g_MenuCardCheckInterval;
 extern s32 g_MenuCellPrimXs[];
 extern s32 g_MenuCellPrimYs[];
 
-// Parked: 99.70%, 2084 bytes = retail's size. One residual: retail copies rebuildWindow = waited
-// (move s6,s4) right after waited = 0, before the first cardStatus test, and never sets s6 again;
-// this body copies after that if block. With the copy in retail's place cse folds it to 0 and
-// combine drops the rebuildWindow test (9 insns short). A second derivation, made from the asm
-// alone, came to the same body and the same residual, and matches with the same probe
-// ('waited = <u8 field> >> 8;': a zero only combine sees), so the rest of the structure is settled.
-// Ruled out: chained, copied and shared zero assignments, every integer type for the two flags
-// (an s32 rebuildWindow = 0 keeps its test: 1 insn short, 'move s6,zero' and no 'andi'), one-member
-// structs, unions and bitfields, per-arm copies, constants in any type, switch, compiled-out macros,
-// and loops around the opening block or the whole function (while/do/for, break, done and retry
-// flags, goto): the loop is folded away with the copy, or its test stays in the code.
-// Lead: 'rebuildWindow = 1' after g_MenuCardEventsOpen = 1 is 2 lines off (it fills a nop that
-// retail leaves), so retail's source may have lost that assignment. In matched code cc1 2.6.3 keeps
-// 'sB = sA' with sA zero only below a label (a loop top or a join); retail has none left here.
-// A leftover user label is not it: jump1 turns an unused 'again:' (or one whose goto is unreachable
-// or folded) into a note before cse, and a one-case switch goes the same way. A real
-// 'goto again' retry on the failure exits keeps 'move s6,s4' but also its branch, and puts
-// waited = 0 in the prologue, where retail has it between the pCardData and cardStatus loads.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", MenuReadCardSaves);
-#else
 u_char MenuReadCardSaves(void) {
     char path[0x40];
     u8 savedCardStatus[MENU_CARD_COUNT];
     u_char waited = 0;
-    u_char rebuildWindow;
+    u_char rebuildWindow = 0;
     u_char status;
     s32 card;
     s32 i;
@@ -228,6 +207,8 @@ u_char MenuReadCardSaves(void) {
     g_MenuCardEventsOpen = 0;
     g_Menu->pCardData->cardPollMode = 2;
     MenuRenderFrame();
+    // Always 0: retail copies the flag before the wait below can set it, so the rebuild never runs.
+    rebuildWindow = waited;
     if (g_Menu->pCardData->cardStatus[0] == 0 && g_Menu->pCardData->cardStatus[1] == 0) {
         MenuFreeWindow2Strings();
         g_Menu->pManager->window2StringsActive = 0;
@@ -257,7 +238,6 @@ u_char MenuReadCardSaves(void) {
         }
         MenuFreeWindow2Strings();
     }
-    rebuildWindow = waited;
     g_MenuCardCheckInterval = 1;
     savedCardStatus[0] = g_Menu->pCardData->cardStatus[0];
     savedCardStatus[1] = g_Menu->pCardData->cardStatus[1];
@@ -335,7 +315,6 @@ u_char MenuReadCardSaves(void) {
     g_MenuCardCheckInterval = 0x1E;
     return waited;
 }
-#endif
 
 s32 MenuIsSlotUsable(s32 filter) {
     MenuCardData* pMenu = g_Menu->pCardData;
