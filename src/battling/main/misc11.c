@@ -12,7 +12,6 @@ extern u8 *g_BattleSpanTableMax;
 extern u8 *g_BattleSpanTableMin;
 extern u8 g_BattleDrawBufferIndex;
 extern VECTOR g_BattleViewOrigin;
-extern VECTOR g_BattleViewOriginZ;
 extern s32 BattleGetFloorHeightAtPosition(VECTOR *pPos, s32 fixHeights);
 extern void BattleCopyPlaneNormal(SVECTOR *pNormal);
 extern void func_800316C0(void *pOt, void *pPrim);
@@ -60,7 +59,7 @@ extern u32 g_NearColor;
 extern u8 g_BattleSpanLowerBound[];
 extern u8 g_BattleSpanUpperBound[];
 /* The battle span render params block BattleRenderShadedSpans copies to
-   0x1F800120 (misc2_grid.c's BattleGridParams): four 8-byte shade entries, then
+   0x1F800120 (misc2.c's BattleGridParams): four 8-byte shade entries, then
    the tpage/clut pair of each of the four span textures. */
 typedef struct {
     /* 0x0 */ u16 tpage;
@@ -467,7 +466,7 @@ void BattleDrawActorShadow(BattlingPacketOwner *pOwner, u_long *pOt, MATRIX *pMa
     shadowMatrix.t[0] = center.vx - g_BattleViewOrigin.vx;
     pPacket = &pOwner->packet[g_BattleDrawBufferIndex];
     shadowMatrix.t[1] = BattleGetFloorHeightAtPosition(&center, 0);
-    shadowMatrix.t[2] = center.vz - g_BattleViewOriginZ.vx;
+    shadowMatrix.t[2] = center.vz - g_BattleViewOrigin.vz;
     BattleCopyPlaneNormal(&normal);
     shadowMatrix.m[0][0] = 0x1000;
     shadowMatrix.m[0][1] = 0;

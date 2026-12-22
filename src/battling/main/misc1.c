@@ -1023,37 +1023,14 @@ extern void BattleUpdateScriptCamera(s32 mode);
 
 /* Steps the battle display state machine for the current frame: plays the effect
    sound, places a burst from a random source actor on the effect cells, fades the
-   screen and keeps the tutorial message text in step.
-   Retail's exact 1080 bytes and instruction stream: every remaining difference
-   is an operand the linker resolves to the same address - the switch's table
-   (jtbl_ vs .rodata), the y/z stores naming g_BattleEffectCells+4/+8 where
-   retail's object names D_800929F8/D_800929FC, the anchor words reached as
-   g_BattleActor1+4/+8 where retail names them g_BattleActor1.position.vy/
-   g_BattleActor1.position.vz, and the cell-walk bound reached as
-   g_BattleEffectCells+BATTLE_EFFECT_CELL_COUNT*0x10+0xC where retail names the
-   end symbol. The case-1 loop
-   needs the base as a mem_addr local (a pointer local lets gcc address the cells
-   through it and drops retail's repeated 'lui $at/%hi + addu $at,$at,offset'
-   stores) and a byte offset rather than an index (an indexed access gives loop.c
-   a second induction pointer, +2 insns: 1096 bytes, 97.53%). The three placement
-   stores keep their casts for the same reason: retail re-forms the address from
-   the symbol for each of them, and no typed spelling does - the pCell cursor
-   (94.63% at 1068) and a typed view of offset + base (95.66% at 1044) both let
-   gcc hoist the three source-actor loads above the store group instead of
-   interleaving them. Same family as the load-bearing cast store in battling/misc2.
-*/
+   screen and keeps the tutorial message text in step. */
 
 void BattleUpdateEvent(void) {
     BattleState* pActor;
     BattleMessageWindow* pMsg;
-    VECTOR* pActorPos;
-    BattleEffectEmitter* pCell;
     BattleEffectOrigin* pOrigin;
-    s32* pFrames;
-    mem_addr base;
     VECTOR vec;
-    s32 cellOffset;
-    s32 frames;
+    s32 i;
     s32 originCount;
 
     if (g_BattleEventStarted == 0) {
@@ -1068,28 +1045,18 @@ void BattleUpdateEvent(void) {
         BattlePlaySoundEffectById(0x2C);
         g_BattleEventStep = 1;
     case 1:
-        pActorPos = &g_BattleActor1.position;
-        base = (mem_addr)g_BattleEffectCells;
-        pFrames = &g_BattleEffectCells[0].frames;
-        cellOffset = 0;
-        pCell = g_BattleEffectCells;
-        do {
-            frames = *pFrames - 1;
-            pCell->frames = frames;
-            if (frames == -1) {
+        for (i = 0; i < BATTLE_EFFECT_CELL_COUNT; i++) {
+            if (--g_BattleEffectCells[i].frames == -1) {
                 pOrigin = g_BattleEffectPool->pPool->pOrigins[rand() % g_BattleEffectPool->pPool->count];
-                ((BattleEffectEmitter*)((u8*)g_BattleEffectCells + cellOffset))->x = pOrigin->x + pActorPos->vx;
-                ((BattleEffectEmitter*)((u8*)g_BattleEffectCells + cellOffset))->y = pOrigin->y + pActorPos->vy;
-                ((BattleEffectEmitter*)((u8*)g_BattleEffectCells + cellOffset))->z = pOrigin->z + pActorPos->vz;
-                *pFrames = rand() % 16 + 8;
+                g_BattleEffectCells[i].x = pOrigin->x + g_BattleActor1.position.vx;
+                g_BattleEffectCells[i].y = pOrigin->y + g_BattleActor1.position.vy;
+                g_BattleEffectCells[i].z = pOrigin->z + g_BattleActor1.position.vz;
+                g_BattleEffectCells[i].frames = rand() % 16 + 8;
             }
-            if (*pFrames & 1) {
-                BattleEffectAddSlotFromVector((VECTOR*)(cellOffset + base), 9);
+            if (g_BattleEffectCells[i].frames & 1) {
+                BattleEffectAddSlotFromVector((VECTOR*)&g_BattleEffectCells[i], 9);
             }
-            pFrames += sizeof(BattleEffectEmitter) / sizeof(*pFrames);
-            cellOffset += sizeof(BattleEffectEmitter);
-            pCell++;
-        } while ((s32)pFrames < (s32)&g_BattleEffectCells[BATTLE_EFFECT_CELL_COUNT].frames);
+        }
         break;
     case 2:
         pActor->gaugeValue = 1;

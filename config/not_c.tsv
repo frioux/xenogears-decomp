@@ -16,7 +16,7 @@ battling/main/misc16	func_8008DE54	handwritten	at-operand
 battling/main/misc2	func_8007313C	handwritten	add,addi
 battling/main/misc2	func_800731F8	handwritten	t-register-in-jr-slot
 battling/main/misc2	func_800732AC	handwritten	register-order,t0-scratch
-battling/main/misc2_grid	func_80072D18	handwritten	add,negative-sp
+battling/main/misc2	func_80072D18	handwritten	add,negative-sp
 slus_006.64/30CF4	SwEnterCriticalSection	handwritten	at-operand,mfc0,mtc0
 slus_006.64/30CF4	SwExitCriticalSection	handwritten	mfc0,mtc0
 slus_006.64/39778	func_80048F78	padding	nops

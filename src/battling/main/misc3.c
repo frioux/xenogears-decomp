@@ -746,10 +746,6 @@ extern char g_StrGaugeValueFormat[];
 extern char g_StrGaugePercentFormat[];
 extern char g_StrGaugeFrameFormat[];
 
-// The three later gauge reads reach g_BattleSlotGauges with the record offsets folded in
-// where retail's object names D_80096FBC/FC4/FC8 -- the same three addresses, so
-// the linked bytes are identical and diff_func.sh prints MATCH at retail's 428
-// bytes; objdiff stops at 99.72% on that relocation spelling alone.
 void BattleDrawFrameHud(BattleActor* p) {
     char buf[0x10];
     s32 y;

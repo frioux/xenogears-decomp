@@ -83,7 +83,6 @@ extern SVECTOR* g_BattleScratchViewOrigin;
 
 extern VECTOR g_BattleViewOrigin;
 extern VECTOR g_BattleViewOriginY;
-extern VECTOR g_BattleViewOriginZ;
 
 extern s32 rand(void);
 extern void func_80031870(u8* pLink, u32 addr);
@@ -391,7 +390,7 @@ void BattleEffectUpdateEntries(BattleEffect* pWork, u8* pOt, MATRIX* pMat) {
     g_BattleScratchViewOrigin = (SVECTOR*)0x1F800030;
     g_BattleScratchViewOrigin->vx = g_BattleViewOrigin.vx;
     g_BattleScratchViewOrigin->vy = g_BattleViewOriginY.vx;
-    g_BattleScratchViewOrigin->vz = g_BattleViewOriginZ.vx;
+    g_BattleScratchViewOrigin->vz = g_BattleViewOrigin.vz;
     pCursor = pWork->pEntries;
     pDrawEntry = (void (*)(u8*, u8*))pWork->pDrawEntry;
     for (i = 0; i < pWork->count; i++) {

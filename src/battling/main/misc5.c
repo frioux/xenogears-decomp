@@ -1010,22 +1010,6 @@ void BattleEffectQueuePrims(s32 pOt) {
     BattleDrawLineQuads(pOt);
 }
 
-/*
-Best attempt: objdiff 76.82%. Retail computes (vx - 0x18) INSIDE the modulo's
-divide sequence (mult; lhu vx; addiu -0x18; mfhi; ...; addu), i.e. the load and
-the subtract are emitted before mfhi; every shape tried puts the addiu after the
-whole `rand() % 0x30` expansion. Tried: `vx - 0x18 + rand() % 0x30` (73.11%),
-`vx + rand() % 0x30 - 0x18` (76.82%), `(s16)(vx - 0x18) + rand() % 0x30` (76.82%,
-the cast is folded away), a `u16 v = pVec->vx` temp (65.42%), and two statements
-per field (74.65%, the load then hoists above the call). Same under gcc-2.6.0 and
-gcc-2.7.2-cdk. Not run through the permuter yet.
-void BattleEffectJitterSVector(SVector *pVec) {
-    pVec->vx = (s16)(pVec->vx - 0x18) + rand() % 0x30;
-    pVec->vy = (s16)(pVec->vy - 0x18) + rand() % 0x30;
-    pVec->vz = (s16)(pVec->vz - 0x18) + rand() % 0x30;
-}
-*/
-
 void BattleEffectJitterSVector(SVector *pVec) {
     u8 offset = 0x18;
 
