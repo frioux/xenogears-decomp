@@ -1449,66 +1449,19 @@ void ResourceHelperGetTexCoords(MenuResourceDirectory *dir, u32 index,
     *outTexPageY = (s16) (data->texPageY & 0xFF00) + data->v;
 }
 
-// Round 530 re-measured: 81.59% / 816 bytes / 204 insns against retail's 888 / 222, frame 0x60 against retail's 0x70. Named cause, read off retail's stream: retail carries SEVEN quotient pseudos - nY, nWidth and nHeight are each kept as an original plus a working copy (addu s7,fp,zero / addu s3,s6,zero / addu s2,s5,zero, the copy taken eagerly, then the mirror arm negates into the copy: negu s7,fp, negu s3,s6, negu s2,s5) and nX is read back as a u16 from a spilled s32 - so all nine s/fp registers go to deltas and pointers and scaleVal (0x38), the x quotient (0x3C), the record offset (0x40), the pPrim walker (0x44), i (0x34) and context (0x7C) are all stack resident. This shape has three values fewer live, so gcc keeps scaleVal/offset/pPrims in s6/s7/s8, emits no copy at all and the frame comes out 0x60; the 18 missing instructions are exactly those copies plus the spill/reload traffic they force. Before that: the corner fills, both clamps, the uv stores and the negation blocks are instruction-for-instruction. Tried and dead: masked scaleVal local, (u16) truncations of the quotients, gcc 2.6.0 (75.89), gcc 2.7.2 (76.39), -O3, -G0, aspsx.
-// Signature is fixed by the callers (shop_menu, member_change_menu,
-// gear_shop_menu): (dir, index, pPrims, context, x, y, scale, mirrorX,
-// mirrorY), mirrorY=1 for the bottom scroll-bar ornament.
-// Round 557: 81.59 -> 83.23% / 836 bytes / 209 insns (retail 888 / 222, frame 104 against retail's 112) by PORTING RETAIL'S OWN SHAPE from the .s: four shadow values (u16 dX, s32 dY, s32 dWidth, s32 dHeight) copied at each quotient's def (dX = nX; dY = nY; dWidth = nWidth; dHeight = nHeight;) with the mirror arms negating the ORIGINALS into the shadows (dWidth = -nWidth; dX = -nX; / dY = -nY; dHeight = -nHeight;) and the fill reading only the shadows - retail's stream has exactly that (addu s7,fp,zero / addu s3,s6,zero in the bgez delay slots, lhu s4,0x3C(sp) for dX, addu s2,s5,zero in the SetPolyFT4 slot, then negu s3,s6 / negu s4,t0 / negu s7,fp / negu s2,s5, and the corner fill uses s4/s3/s7/s2 while the originals stay live only for the negu). So the note's 'seven quotient pseudos' reading is confirmed and costs 12 of the 13 missing instructions. WHAT IS STILL MISSING (next lane's first move, named): retail WALKS BOTH POINTERS instead of indexing - it keeps pDirent->data in 0x3C? no: i in 0x34(sp), a record-byte offset in 0x40(sp) incremented by 28 (addiu t0,t0,28) and the quad walker in 0x44(sp) incremented by 80 (2 * sizeof(POLY_FT4)), plus scaleVal in 0x38(sp) and context in 0x44/0x68 - i.e. the source is 'pData = pDirent->data; pPrim = pPrims + context; for (i = 0; i != pDirent->count; i++) { ... pData++; pPrim += 2; }' and NOT 'pData = &pDirent->data[i]; pPrim = pPrims + i * 2 + context;' (our body re-derives both from i, so it needs the sll/addu multiply chain retail does not have). Rewriting the loop to pointer-walk is the next 13 instructions.
-// Round 632: MEASURED AND REFUTED that pointer-walk theory: 'pData = pDirent->data; pPrim = pPrims + context;'
-// with pData++ / pPrim += 2 at the end of the body scores 76.09% / 836 bytes / 209 insns (worse than the
-// indexed 83.23%), because gcc folds the walk base into the load displacements (lh v0,-19(s1)) and keeps the
-// frame at 104. The indexed body is the right source: retail's 0x40(sp) slot is initialised to the LITERAL 4
-// (= offsetof(data)) and added to pDirent at the top of EVERY iteration (addu s1,pDirent,offset), which is a
-// strength-reduced 'n = 4 + 28*i' biv, not a walked pointer (a pData++ walk would spill pDirent+4, an addu,
-// not the constant 4). So the 13 missing instructions are unreachable from the C: retail's global-alloc saturates
-// all nine callee-saved registers with pData, pPrim and the SEVEN quotient/shadow pseudos (nX spilled to 0x3C
-// and read back with lhu for dX), while ours folds the three plain s32 shadows (dY, dWidth, dHeight) into their
-// originals (negu s4,s4 / negu s2,s2 / negu s3,s3) and spends the freed registers on scaleVal (s7) and the
-// i*28 offset biv (s8). Only dX survives as a pseudo in ours because its copy is a u16 truncation; the other
-// three copies are pure s32 moves that copy-prop deletes, and no source spelling makes gcc 2.7.2 keep them
-// (they are dead after the negu by retail's own stream).
-// Round 641: 83.23 -> 99.83% / 888 bytes / 222 insns (retail 888 / 222), 36 differing lines, from TWO type facts read off retail's stream:
-// (1) the other three shadows are u16 too (u16 dY, dWidth, dHeight next to the u16 dX). With s32 shadows gcc copy-props each copy away and negates in place (negu s4,s4), spending the freed registers on scaleVal and the i*28 biv; as u16 every copy is a real truncation that survives into the fill, which is retail's addu s7,fp,zero / s3,s6,zero / s2,s5,zero. 83.23 -> 95.68 / 884 bytes / 221 insns.
-// (2) there is NO scaleVal local: the four products use the u16 'scale' PARAMETER directly, so its zero-extension is emitted once in the preheader and spilled (andi v1,v1,0xffff then sw v1,0x38(sp)), which is retail's stream. Writing 'scaleVal = scale & 0xFFFF' folds the mask away (no andi, one instruction / 4 bytes short); 's32 scaleVal = scale;' is byte-identical to that folded version. 95.68 -> 99.83 / 888 / 222.
-// Residual is ONLY the stack-slot numbering of the five spilled pseudos: retail i=0x34, scale=0x38, nX=0x3C, record offset=0x40, pPrims=0x44; ours nX=0x34, i=0x38, scale=0x3C, pPrims=0x40, offset=0x44. Every instruction, operand and neighbour is otherwise identical, and the slot numbers are immediate fields, so check_bin cannot pass until they agree. gcc 2.7.2 assigns spill slots in allocno PRIORITY order, not declaration order: permuter 3 min / 1125 iterations / base=30 best=30 found nothing.
-// Round 642: 99.83 -> 99.90% / 888 bytes / 222 insns = retail's exact size and count, 24 differing lines (was 36).
-// THE PARK'S "spill slots follow allocno priority, not source order" IS WRONG - SOURCE STATEMENT ORDER DOES MOVE THE SLOT NUMBERS.
-// One edit: in the loop body put the pPrim expression BEFORE the pData one (pPrim = pPrims + i*2 + context; then pData = &pDirent->data[i];).
-// That flipped the two biv slots from ours (pPrims 0x40, offset 0x44) to retail's (offset 0x40, pPrims 0x44) and took the diff 36 -> 24 lines.
-// Residual now: a 3-cycle of the remaining spilled pseudos - retail i=0x34, scale=0x38, nX=0x3C; ours nX=0x34, i=0x38, scale=0x3C (all operands otherwise identical) -
-// plus one scheduler line in the entry block: retail emits lhu t1,132(sp) (y) before lhu v1,136(sp) (scale), ours swaps them (the two assign_parms stack-arg loads; the rest
-// of that block is instruction-identical, including sw zero,52 first).
-// Mechanism to attack next: the slot order tracks the point each value is DEFINED in the source (nX is created by the first division in the loop body, scale's zero-extension
-// by that same first mult, i=0 in the declaration), so move those three definitions, not the declarations: e.g. give i its initial value inside the loop preheader, or take
-// the scale truncation out of the division expression, and re-measure which slot moves. Already dead, do not repeat: permuter 3 min base=30 best=30 on the 36-line body;
-// gcc-2.6.0 86.06, cdk -O3 97.55, -G0 does not compile; u16/s32 spellings of the shadows and of x0/x1; one-iteration do-while preheader (94.97).
-// Round 658 re-measured the live (un-parked) body: 99.90% / 888 bytes / 222 insns = retail's exact size and count, 24 differing lines. NOTE the 97.55% notes below are STALE (they claim retail is 688 bytes / 172 insns; expected/asm says 888 / 222) - this body is the reference.
-// Residual 1: the slot order among the three spilled pseudos {i, scale, nX} - retail i=0x34, scale=0x38, nX=0x3C; ours nX=0x34, i=0x38, scale=0x3C. The six 4-byte spill slots 0x30..0x44 are pDirent, then these three, then offset(0x40)/pPrims(0x44) - the last two are retail's and stay put. Every other instruction, register and displacement is retail's.
-// The assignment is NOT stream order (the three stores already come out i, scale, nX as retail has them) and NOT declaration order (i is the last declaration but sits in the middle). Measured this round, all dead: 's32 i;' + 'for (i = 0; ...)' is slot-identical (nX/i/scale unchanged) at 98.93%; 's32 i = 0;' declared FIRST (before localX) turns i into an EXPAND-TIME local at 16(sp), pushes every later slot AND the four u16/u8 locals up by 8 and gives a 0x78 frame against retail's 0x70 (so the four locals of 0x10..0x28 + a first-declared i are the expand-time group and declaration order owns THOSE slots; the three in question are reload spills); permuter 3 min / 743 iterations from this body: base=10 best=10, nothing.
-// Residual 2: one sched1 swap in the entry block - retail loads y (lhu t1,132(sp)) before scale (lhu v1,136(sp)), ours the reverse; the rest of that block is instruction-identical.
-// Round 751: 99.90% / 888 bytes / 222 insns = retail's exact size and count, 24 differing lines. Permuter, 15 min / 4460 iterations, from THIS body: PERMUTER_NONE base=10 best=10 (third run on it - two earlier 3-minute runs were base=30 and base=10), so the residual is closed for any spelling that keeps retail's instruction stream. A second, independent 20-minute run (-j 2, 7491 iterations) from the same body also read base=10 best=10, so the residual is closed for every spelling the permuter reaches.
-// Residual 1, named with the dump quoted: a 3-cycle of SPILL SLOTS among the three spilled pseudos {i, scale, nX}. Retail i=0x34, scale=0x38, nX=0x3C; ours nX=0x34, i=0x38, scale=0x3C. cc1 -da -dl -dg on the unit's own .i (gcc-2.7.2-cdk -O2 -G8) reads '30 regs to allocate: 166 154 160 100 148 99 108 109 110 107 105 104 103 111 106 112 ...' with dispositions 99 in 17, 100 in 16, 102 in 30, 103 in 22, 104 in 21, 105 in 20, 106 in 23, 107 in 19, 108 in 18 - the callee-saved map is retail's exactly, only the reload spill slots disagree. The order our body produces is the DECLARATION order of the declared values (nX is declared above i, hence nX=0x34, i=0x38) plus the u16 scale zero-extension last, because that pseudo is created by the first mult inside the loop body. Retail's order needs scale's value to be a DECLARED local ordered between i and nX. Measured dead: i declared first (i becomes an expand-time slot at 0x10 and the frame 0x78 against retail's 0x70). Still untested, the one route this reading names: a u16 scaleLocal declared between i and nX, used in the four mults - it should join the expand-time group at 0x10..0x28, so measure whether it shifts the four u16/u8 locals before believing it.
-// Residual 2: one sched1 swap in the entry block - retail loads y (lhu t1,132(sp)) before scale (lhu v1,136(sp)), ours the reverse; see the round 734 note below for why reorg then also puts localY's store in the beqz slot.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_800263E4);
-#else
+// func_8002675C with mirroring of the whole image: mirrorX/mirrorY negate the scaled offset
+// and size, and the one-texel step back is taken when the quad ends up reversed on screen.
+// Callers: shop_menu, member_change_menu, gear_shop_menu (mirrorY = 1 for the bottom scroll
+// bar ornament).
 s32 func_800263E4(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
                   s32 context, u16 x, u16 y, u16 scale, u8 mirrorX, u8 mirrorY) {
-    u16 localX = x;
-    u16 localY = y;
-    u8 mirrorLocalX = mirrorX;
-    u8 mirrorLocalY = mirrorY;
     MenuResourceDirentTextureMetadata* pDirent;
     MenuResourceTextureMetadata* pData;
     POLY_FT4* pPrim;
-    s32 nX;
-    s32 nY;
-    s32 nWidth;
-    s32 nHeight;
-    u16 dX;
-    u16 dY;
-    u16 dWidth;
-    u16 dHeight;
+    u16 nX;
+    u16 nY;
+    u16 nWidth;
+    u16 nHeight;
     u16 u;
     u16 v;
     u16 width;
@@ -1517,104 +1470,97 @@ s32 func_800263E4(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
     u16 x1;
     u16 y0;
     u16 y1;
-    s32 i = 0;
+    s32 i;
 
     pDirent = (MenuResourceDirentTextureMetadata*)(dir->offsets[index] + (unsigned)dir);
-    if (pDirent->count != 0) {
-        for (; i != pDirent->count; i++) {
-            pPrim = pPrims + i * 2 + context;
-            pData = &pDirent->data[i];
+    for (i = 0; i != pDirent->count; i++) {
+        pPrim = pPrims + i * 2 + context;
+        pData = &pDirent->data[i];
 
-            nX = (s16)pData->x * scale / 4096;
-            dX = nX;
-            nY = (s16)pData->y * scale / 4096;
-            dY = nY;
-            nWidth = (s16)pData->width * scale / 4096;
-            dWidth = nWidth;
-            nHeight = (s16)pData->height * scale / 4096;
-            dHeight = nHeight;
+        nX = (s16)pData->x * scale / 4096;
+        nY = (s16)pData->y * scale / 4096;
+        nWidth = (s16)pData->width * scale / 4096;
+        nHeight = (s16)pData->height * scale / 4096;
 
-            SetPolyFT4(pPrim);
-            SetSemiTrans(pPrim, 0);
-            SetShadeTex(pPrim, 1);
-            pPrim->tpage = GetTPage(pData->texPageId, 0, (s16)pData->texPageX,
-                                    pData->texPageY);
-            pPrim->clut = GetClut(pData->clutX, pData->clutY);
+        SetPolyFT4(pPrim);
+        SetSemiTrans(pPrim, 0);
+        SetShadeTex(pPrim, 1);
+        pPrim->tpage = GetTPage(pData->texPageId, 0, (s16)pData->texPageX,
+                                pData->texPageY);
+        pPrim->clut = GetClut(pData->clutX, pData->clutY);
 
-            if (mirrorLocalX) {
-                dWidth = -nWidth;
-                dX = -nX;
-            }
-            if (mirrorLocalY) {
-                dY = -nY;
-                dHeight = -nHeight;
-            }
-
-            u = pData->u;
-            v = pData->v;
-            width = pData->width;
-            height = pData->height;
-
-            if (!pData->flipX) {
-                x0 = localX + dX;
-                x1 = dWidth + x0;
-                pPrim->x0 = x0;
-                pPrim->x1 = x1;
-                pPrim->x2 = x0;
-                pPrim->x3 = x1;
-            } else {
-                x1 = localX + dX;
-                x0 = dWidth + x1;
-                pPrim->x0 = x0;
-                pPrim->x1 = x1;
-                pPrim->x2 = x0;
-                pPrim->x3 = x1;
-            }
-
-            if (!pData->flipY) {
-                y0 = localY + dY;
-                y1 = dHeight + y0;
-                pPrim->y0 = y0;
-                pPrim->y1 = y0;
-                pPrim->y2 = y1;
-                pPrim->y3 = y1;
-            } else {
-                y1 = localY + dY;
-                y0 = dHeight + y1;
-                pPrim->y0 = y0;
-                pPrim->y1 = y0;
-                pPrim->y2 = y1;
-                pPrim->y3 = y1;
-            }
-
-            if (pPrim->x3 < pPrim->x0) {
-                u = u - 1;
-                if ((s16)u < 0) {
-                    u = 0;
-                    width = width - 1;
-                }
-            }
-            if (pPrim->y3 < pPrim->y0) {
-                v = v - 1;
-                if ((s16)v < 0) {
-                    v = 0;
-                    height = height - 1;
-                }
-            }
-
-            pPrim->u0 = u;
-            pPrim->v0 = v;
-            pPrim->u1 = u + width;
-            pPrim->v1 = v;
-            pPrim->u2 = u;
-            pPrim->v2 = v + height;
-            pPrim->u3 = u + width;
-            pPrim->v3 = v + height;
+        if (mirrorX) {
+            nWidth = -nWidth;
+            nX = -nX;
         }
+        if (mirrorY) {
+            nY = -nY;
+            nHeight = -nHeight;
+        }
+
+        u = pData->u;
+        v = pData->v;
+        width = pData->width;
+        height = pData->height;
+
+        if (!pData->flipX) {
+            x0 = x + nX;
+            x1 = nWidth + x0;
+            pPrim->x0 = x0;
+            pPrim->x1 = x1;
+            pPrim->x2 = x0;
+            pPrim->x3 = x1;
+        } else {
+            x1 = x + nX;
+            x0 = nWidth + x1;
+            pPrim->x0 = x0;
+            pPrim->x1 = x1;
+            pPrim->x2 = x0;
+            pPrim->x3 = x1;
+        }
+
+        if (!pData->flipY) {
+            y0 = y + nY;
+            y1 = nHeight + y0;
+            pPrim->y0 = y0;
+            pPrim->y1 = y0;
+            pPrim->y2 = y1;
+            pPrim->y3 = y1;
+        } else {
+            y1 = y + nY;
+            y0 = nHeight + y1;
+            pPrim->y0 = y0;
+            pPrim->y1 = y0;
+            pPrim->y2 = y1;
+            pPrim->y3 = y1;
+        }
+
+        if (pPrim->x3 < pPrim->x0) {
+            u = u - 1;
+            if ((s16)u < 0) {
+                u = 0;
+                width = width - 1;
+            }
+        }
+        if (pPrim->y3 < pPrim->y0) {
+            v = v - 1;
+            if ((s16)v < 0) {
+                v = 0;
+                height = height - 1;
+            }
+        }
+
+        pPrim->u0 = u;
+        pPrim->v0 = v;
+        pPrim->u1 = u + width;
+        pPrim->v1 = v;
+        pPrim->u2 = u;
+        pPrim->v2 = v + height;
+        pPrim->u3 = u + width;
+        pPrim->v3 = v + height;
     }
     return pDirent->count;
 }
-#endif
 
 
 
