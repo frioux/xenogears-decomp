@@ -172,47 +172,32 @@ void BattleExpandSlotRects(void) {
     }
 }
 
-// PARKED 90.96% (452 bytes, retail's size; 113 insns vs 114), gcc 2.6.3. Residual is the entry block
-// only: retail loads g_BattleDisplayState before the frame is set up, stores the zero count, then
-// reads arg4 and fills the parameter moves; ours reads arg4 first and fills the beqz delay slot.
-// Ruled out: loop initialiser spellings, '+=' forms.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc16_r2", func_8008FC1C);
-#else
-void func_8008FC1C(s32 arg0, s32 arg1, s32 arg2, s32 arg3, u8 arg4) {
+// Builds the menu column's sprite packages: rowCount images one above the other, the closing image
+// and one full-scale image under them.
+void func_8008FC1C(s32 arg0, s32 arg1, s32 arg2, s32 arg3, u8 rowCount) {
     s32 i;
-    s32 offset;
-    s32 size;
+    s16 x;
+    s16 lastY;
+    s16 imageY;
+    s16 rowsY;
 
     g_BattleDisplayState->menuColumnPackageCount = 0;
-    for (i = 0; i < arg4; i++) {
-        size = BattleDrawSpritePackage(0x65, (u8 *)g_BattleGraphicsWork + (g_BattleDisplayState->menuColumnPackageCount * 0x50 + 0x1E68), arg0, arg3 + i * 8);
-        g_BattleDisplayState->menuColumnPackageCount = size + g_BattleDisplayState->menuColumnPackageCount;
+    x = arg0;
+    lastY = arg1;
+    imageY = arg2;
+    rowsY = arg3;
+    for (i = 0; i < rowCount; i++) {
+        g_BattleDisplayState->menuColumnPackageCount += BattleDrawSpritePackage(0x65,
+            (u8 *)g_BattleGraphicsWork + (g_BattleDisplayState->menuColumnPackageCount * 0x50 + 0x1E68), x, rowsY + i * 8);
     }
-    size = BattleDrawSpritePackage(0x64, (u8 *)g_BattleGraphicsWork + (g_BattleDisplayState->menuColumnPackageCount * 0x50 + 0x1E68), arg0, arg1);
-    g_BattleDisplayState->menuColumnPackageCount = size + g_BattleDisplayState->menuColumnPackageCount;
-    size = func_800263E4(g_BattleSpriteArchive, 0x64,
+    g_BattleDisplayState->menuColumnPackageCount += BattleDrawSpritePackage(0x64,
+        (u8 *)g_BattleGraphicsWork + (g_BattleDisplayState->menuColumnPackageCount * 0x50 + 0x1E68), x, lastY);
+    g_BattleDisplayState->menuColumnPackageCount += func_800263E4(g_BattleSpriteArchive, 0x64,
         (u8 *)g_BattleGraphicsWork + (g_BattleDisplayState->menuColumnPackageCount * 0x50 + 0x1E68),
-        g_BattlePrimStartIndex[0], (s16)arg0, (s16)arg2, 0x1000, 0, 1);
-    g_BattleDisplayState->menuColumnPackageCount = size + g_BattleDisplayState->menuColumnPackageCount;
-    g_BattleDisplayState->menuColumnPrimStart = ((u8 *)g_BattlePrimStartIndex)[0];
+        g_BattlePrimStartIndex[0], x, imageY, 0x1000, 0, 1);
+    g_BattleDisplayState->menuColumnPrimStart = g_BattlePrimStartIndex[0];
     g_BattleDisplayState->menuColumnPending = 1;
 }
-#endif
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 void BattleInitMenuColumnPrims(void) {
     func_8008FC1C(0x20, 0x5C, 0xCC, 0x60, 0xE);
@@ -369,14 +354,6 @@ void func_80090310(u8 arg0, u8 arg1) {
     BattleSetPolyFT4RectH13(&g_BattleGraphicsWork->pPacketPrims->digitQuads[g_BattlePrimStartIndex[0]], 0x84, 0x33, (index % 2 << 6 | vofs) & 0xD0, v & 0xFF, 0x10);
 }
 
-
-
-
-
-
-
-
-
 void BattleDrawCommandCellIcons(u8 arg0, u8 arg1) {
     u16 flags;
     s32 row;
@@ -474,24 +451,6 @@ void func_8009093C(s32 arg0) {
     g_BattleGraphicsWork->pPacketPrims->textPrimStart = g_BattlePrimStartIndex[0];
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 void BattleStepAnimatedCursorPrim(s32 arg0, s32 arg1, s32 *pIndex, u8 *pCount) {
     if (++*pCount >= BATTLE_CURSOR_STEP_FRAMES) {
         if (--*pIndex < 0) {
@@ -530,9 +489,6 @@ void BattleDrawSlotNumberDigits(u8 arg0) {
     BattleSetPolyFT4RectH13(&g_BattleGraphicsWork->pPacketPrims->numberQuads[3][g_BattlePrimStartIndex[0]],
                             0x124, 0xC6, (u16)((D_800CCD1C[arg0].unk1E % 10) * BATTLE_STATUS_DIGIT_WIDTH + 0x78) & 0xF8, 0, BATTLE_STATUS_DIGIT_WIDTH);
 }
-
-
-
 
 void BattleDrawCommandCellFrames(u8 arg0) {
 
