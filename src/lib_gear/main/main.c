@@ -13,8 +13,8 @@
 #define LIBGEAR_ANIM_ID_HIGH_BASE 0x40
 #define LIBGEAR_ANIM_ID_HIGH_INDEX_OFFSET (LIBGEAR_ANIM_ID_HIGH_BASE - 1)
 
-// From this id up the model's queued command names the animation
-#define LIBGEAR_ANIM_ID_QUEUED_BASE 0xFE
+// From this id up it is Model::defaultAnimation that names the animation
+#define LIBGEAR_ANIM_ID_DEFAULT_BASE 0xFE
 
 // Animation ids below this one index Model::pScriptTable directly; from it up they come from
 // the secondary wad, at index id - LIBGEAR_ANIM_WAD_INDEX_OFFSET
@@ -28,12 +28,12 @@
 #define LIBGEAR_ANGLE_HALF_TURN 0x800
 #define LIBGEAR_ANGLE_FULL_TURN 0x1000
 
-// A byte of Model::commands: low 7 bits index the entry tables, bit 7 is a flag
-#define LIBGEAR_MODEL_COMMAND_ID_MASK 0x7F
-#define LIBGEAR_MODEL_COMMAND_FLAG 0x80
+// Model::defaultAnimation: low 7 bits index the entry tables, bit 7 is a flag
+#define LIBGEAR_DEFAULT_ANIM_ID_MASK 0x7F
+#define LIBGEAR_DEFAULT_ANIM_FLAG 0x80
 
-// Appended model/animation changes the queue holds
-#define LIBGEAR_MODEL_COMMAND_QUEUE_MAX 5
+// Model::commandCount with the queue full: another animation replaces the last one queued
+#define LIBGEAR_MODEL_COMMAND_COUNT_MAX (LIBGEAR_MODEL_COMMAND_QUEUE_LENGTH + 1)
 
 // Model::flags bits
 #define LIBGEAR_MODEL_FLAG_USE_WIDTH 0x8 // the width runs along the joint's x, else the depth along z
@@ -3174,12 +3174,12 @@ void LibGearResetModelScriptState(Model* pModel, s32 pPool, u32 pScriptTable, u3
 void LibGearStartOrQueueAnimation(Model* pModel, Model* pSource, s32 pPool, s32 animId) {
     if ((pModel != NULL) && (pSource != NULL)) {
         if (pModel->commandCount != 0) {
-            if (pModel->commandCount < LIBGEAR_MODEL_COMMAND_QUEUE_MAX) {
+            if (pModel->commandCount < LIBGEAR_MODEL_COMMAND_COUNT_MAX) {
                 pModel->commandCount++;
             }
 
-            pModel->commands[pModel->commandCount] = pSource->modelSlot;
-            pModel->commandArgs[pModel->commandCount] = animId;
+            pModel->queuedModelSlots[pModel->commandCount - 2] = pSource->modelSlot;
+            pModel->queuedAnimIds[pModel->commandCount - 2] = animId;
         } else {
             if (animId < LIBGEAR_ANIM_ID_WAD_BASE) {
                 pModel->pScript = pSource->pScriptTable[animId];
@@ -3943,7 +3943,7 @@ resume:
             param = pModel->commandCount;
             if (param >= 2) {
                 for (i = 1; i < param; i++) {
-                    if (pModel->commandArgs[i + 1] == arg) {
+                    if (pModel->queuedAnimIds[i - 1] == arg) {
                         goto runQueuedCommands;
                     }
                 }
@@ -4104,8 +4104,8 @@ resume:
                     pModel->commandCount = 0;
                     if (param >= 2) {
                         for (i = 1; i < param; i++) {
-                            LibGearStartOrQueueAnimation(pModel, g_LibGearModels[pModel->commands[i + 1]], pPool,
-                                                pModel->commandArgs[i + 1]);
+                            LibGearStartOrQueueAnimation(pModel, g_LibGearModels[pModel->queuedModelSlots[i - 1]], pPool,
+                                                pModel->queuedAnimIds[i - 1]);
                         }
                         return;
                     }
@@ -4714,11 +4714,11 @@ void* LibGearGetAnimationEntry(Model* pModel, u8 index, s32* pFlags) {
     void* pResult;
 
     *pFlags = 0;
-    if (index >= LIBGEAR_ANIM_ID_QUEUED_BASE) {
-        u8 entry = pModel->commands[0];
+    if (index >= LIBGEAR_ANIM_ID_DEFAULT_BASE) {
+        u8 entry = pModel->defaultAnimation;
 
-        index = entry & LIBGEAR_MODEL_COMMAND_ID_MASK;
-        *pFlags = entry & LIBGEAR_MODEL_COMMAND_FLAG;
+        index = entry & LIBGEAR_DEFAULT_ANIM_ID_MASK;
+        *pFlags = entry & LIBGEAR_DEFAULT_ANIM_FLAG;
     }
 
     if (index >= LIBGEAR_ANIM_ID_HIGH_BASE) {
@@ -5074,7 +5074,7 @@ typedef struct {
     u16 width; // 0x04
     u16 depth; // 0x06
     u16 scale; // 0x08
-    u8 command; // 0x0A
+    u8 defaultAnimation; // 0x0A
     u8 padB; // 0x0B
     u16 flags; // 0x0C
     u8 numTrails; // 0x0E
@@ -5176,7 +5176,7 @@ void LibGearCreateModel(s32 modelSlot, u16 flags, ModelSource* pSource, ModelArc
     pModel->height = ((ModelResource*)pCur)->height;
     pModel->width = ((ModelResource*)pCur)->width;
     pModel->depth = ((ModelResource*)pCur)->depth;
-    pModel->commands[0] = ((ModelResource*)pCur)->command;
+    pModel->defaultAnimation = ((ModelResource*)pCur)->defaultAnimation;
     resourceFlags = ((ModelResource*)pCur)->flags;
     pModel->flags = resourceFlags;
     if (resourceFlags & 0x200) {

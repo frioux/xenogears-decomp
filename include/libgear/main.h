@@ -60,14 +60,13 @@ typedef struct {
 } ModelJointEntry; // Size: 0x4
 
 typedef struct {
-    // NOTE: These first four blocks are sometimes used as SVECTORs, but
-    // they can't be defined as such since the padding field is actually used
-    
+    // Four SVECTORs, which the GTE loads as they are: it ignores the fourth halfword of
+    // each, and three of those hold the quad's own state.
     /* 0x0  */ u_short x0;
     /* 0x2  */ u_short y0;
     /* 0x4  */ u_short z0;
-    /* 0x6  */ u16 pad6;
-    
+    /* 0x6  */ u16 pad6; // read and written by nothing
+
     /* 0x8  */ u_short x1;
     /* 0xA  */ u_short y1;
     /* 0xC  */ u_short z1;
@@ -90,7 +89,7 @@ typedef struct {
     /* 0x28 */ short greenDelta;
     /* 0x2A */ short blueDelta;
     /* 0x2C */ POLY_FT4 polys[2];
-} LibGearTrailQuad;
+} LibGearTrailQuad; // Size: 0x7C
 
 typedef struct {
     /* 0x0 */ LibGearTrailQuad* pQuads;
@@ -258,6 +257,9 @@ typedef struct {
     /* 0x14 */ u32 dataOffset; // offset from the start of this entry
 } LibGearAnimation; // Size: 0x18
 
+// Animations a model can have waiting
+#define LIBGEAR_MODEL_COMMAND_QUEUE_LENGTH 4
+
 typedef struct {
     /* 0x0   */ ModelMesh* pMesh;
     /* 0x4   */ ModelJoint* pSkeleton; // Array of joints
@@ -275,10 +277,10 @@ typedef struct {
     /* 0x24  */ s16 height;
     /* 0x26  */ s16 width;
     /* 0x28  */ s16 depth;
-    /* 0x2A  */ u8 commands[0x1]; // the queued command: low 7 bits index the entry tables, bit 7 is a flag
-    /* 0x2B  */ u8 commandCount; // appended model/animation changes, capped at 5
-    /* 0x2C  */ u8 unk2C[0x2]; // the rest of the 5-byte queue commands starts
-    /* 0x2E  */ u8 commandArgs[0x6]; // the argument queued alongside the command's model slot
+    /* 0x2A  */ u8 defaultAnimation; // the entry animation ids 0xFE and 0xFF stand for: low 7 bits index the entry tables, bit 7 is a flag
+    /* 0x2B  */ u8 commandCount; // 0: an animation starts at once; script op 0x5B sets 1 to have them queued, and each one queued adds 1
+    /* 0x2C  */ u8 queuedModelSlots[LIBGEAR_MODEL_COMMAND_QUEUE_LENGTH]; // g_LibGearModels slot whose script table the queued animation is from
+    /* 0x30  */ u8 queuedAnimIds[LIBGEAR_MODEL_COMMAND_QUEUE_LENGTH];
     /* 0x34  */ u8 doUpdate; // gates the per-frame animation update and the drawing; inherited from the parent model
     /* 0x35  */ u8 unk35;
     /* 0x36  */ u8 skipGroundSnap; // non-zero: LibGearApplyGroundHeight leaves the root joint's y alone
