@@ -484,15 +484,6 @@ extern void WorldMapStartSlot(s32, s32);
 
 #define WORLD_MAP_SCROLL_SNAP_STEP 64
 
-// Camera follow for the map view: the command picks a yaw ramp state (10, 11, 15-17) and the
-// switches ramp the view yaw toward unk50, then walk the slot toward the scroll target.
-// PARKED at 99.28%, 1668 bytes = retail's size. Residual: in the state 2 and 0x10 yaw ramps retail
-// shifts the just-stored masked unk58 with sra, this emits srl (relocation names aside). Ruled out:
-// /4096, casts, u32 nYaw, a mask local, split `+=`/`&=`, the value kept in nDelta/nAbs/nYaw.
-// Probe lead only: a do-while(0) around the unk58 statement gives sra but moves registers.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12_b", func_800914D0);
-#else
 s32 func_800914D0(s32 idx) {
     WorldMapPlayer *pPlayer;
     WorldMapScrollDelta delta;
@@ -500,7 +491,6 @@ s32 func_800914D0(s32 idx) {
     s16 nRotY;
     s32 nDelta;
     s32 nAbs;
-    s32 nYaw;
     u16 nTurn;
 
     pPlayer = g_WorldMapSlots + idx;
@@ -602,9 +592,8 @@ s32 func_800914D0(s32 idx) {
             }
         }
         pPlayer->unk58 = (pPlayer->unk58 + ((nDelta << 12) >> 3)) & 0xFFFFFF;
-        nYaw = pPlayer->unk58;
-        g_WorldMapCameraRot->vy = nYaw >> 12;
-        if (((nYaw >> 12) == pPlayer->unk50) & (pPlayer->unk60 == 0)) {
+        g_WorldMapCameraRot->vy = pPlayer->unk58 >> 12;
+        if ((g_WorldMapCameraRot->vy == pPlayer->unk50) & (pPlayer->unk60 == 0)) {
             pPlayer->state = 3;
             WorldMapStartSlot(7, 0xB);
         }
@@ -643,9 +632,8 @@ s32 func_800914D0(s32 idx) {
             }
         }
         pPlayer->unk58 = (pPlayer->unk58 + ((nDelta << 12) >> 5)) & 0xFFFFFF;
-        nYaw = pPlayer->unk58;
-        g_WorldMapCameraRot->vy = nYaw >> 12;
-        if (((nYaw >> 12) == pPlayer->unk50) & (pPlayer->unk60 == 0)) {
+        g_WorldMapCameraRot->vy = pPlayer->unk58 >> 12;
+        if ((g_WorldMapCameraRot->vy == pPlayer->unk50) & (pPlayer->unk60 == 0)) {
             pPlayer->state = 3;
         }
         break;
@@ -699,7 +687,6 @@ s32 func_800914D0(s32 idx) {
     g_WorldMapCameraTarget = *(VECTOR *)&pPlayer->x;
     return 1;
 }
-#endif
 
 s32 WorldMapModeInitActorAngleSets(s32 idx) {
     WorldMapPlayer *pPlayer;
