@@ -125,6 +125,10 @@ endif
 probes:
 	$(PYTHON) tools/scripts/probes.py
 
+# Placeholder names still owed a real one: reports/placeholders.tsv.
+placeholders:
+	$(PYTHON) tools/scripts/placeholders.py
+
 check: clean build
 	@$(SHA256SUM) --check $(CONFIG_DIR)/checksum.sha
 	@$(PYTHON) tools/scripts/not_c.py --check
@@ -177,5 +181,5 @@ extract:
 
 ### Settings
 .SECONDARY:
-.PHONY: all clean default extract docker shell build check objdiff-config report parks probes snapshot progress progress-publish
+.PHONY: all clean default extract docker shell build check objdiff-config report parks probes placeholders snapshot progress progress-publish
 SHELL = /bin/bash -e -o pipefail

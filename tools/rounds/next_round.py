@@ -44,6 +44,7 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "tools", "scripts"))
 import not_c  # noqa: E402
+import placeholders  # noqa: E402
 import probes  # noqa: E402
 import twin_for  # noqa: E402
 
@@ -624,6 +625,7 @@ def stats(stubs, probe_funcs, elig):
         lines.append("%-11s %6d %9d %9d %10d" % (c, n, b, e, eb))
     lines.append("eligible = not excluded and past the cooldown; %d stubs are excluded outright (reasons above)"
                  % sum(1 for s in stubs if s["reason"]))
+    lines.append(placeholders.summary(placeholders.load()))
     return "\n".join(lines)
 
 
