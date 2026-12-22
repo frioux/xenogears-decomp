@@ -1502,32 +1502,25 @@ extern void ResolveArchiveEntryPointers(u32 *);
 extern int func_8002DDE4(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
 extern void func_800A8BF0(s32, u16, Misc23PartBuffer *, Misc23ModelBuffer *, s16, s16, s16, s16, s16 *);
 
-// PARKED 95.12%, 692 bytes / 173 insns (retail 692 / 173), gcc 2.6.3 -G0. Retail recomputes 'slot'
-// from i each iteration ('sll s0,s7,1' in the bne slot, addiu, addu) and keeps raw arg4 in fp; cc1
-// turns slot into a giv, so arg4 spills (frame 0x70) and pData/count swap s3/s4.
-// -fno-strength-reduce gives the recompute but not the registers. Ruled out: other spellings of the
-// slot sum, slot shared with the caster or set in the for header.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A979C);
-#else
 void func_800A979C(s32 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4) {
-    u16 *pSrc;
+    s16 *pSrc;
     s32 i;
     Misc23ArchiveData *pData;
-    s32 count;
+    s16 count;
     u8 *pBuf;
     s32 size;
     s32 flags;
     s32 slot;
+    s32 part;
 
     func_800A8BF0(arg0, 0, g_BattleArchiveEntry->pBuffer2, g_BattleArchiveEntry->pBuffer1, arg1, arg2, arg3, arg4, 0);
     g_BattleActors[arg0]->isBusy = 1;
     g_BattleActors[arg0]->unk22 = 1;
-    if (g_BattleArchiveEntry->pBuffer3 != 0) {
-        pData = (Misc23ArchiveData *)g_BattleArchiveEntry->pBuffer3;
+    pData = (Misc23ArchiveData *)g_BattleArchiveEntry->pBuffer3;
+    if (pData != NULL) {
         ResolveArchiveEntryPointers((u32 *)pData);
-        pSrc = (u16 *)pData->pEntries;
-        count = *(s16 *)pSrc;
+        pSrc = (s16 *)pData->pEntries;
+        count = *pSrc;
         if (count != 0) {
             pSrc += 2;
             size = pData->pBlockEnd - pData->pBlockStart;
@@ -1538,7 +1531,8 @@ void func_800A979C(s32 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4) {
                 if (i == count - 1) {
                     flags -= 2;
                 }
-                slot = (arg0 << 1) + (i + 0xD);
+                part = i + 0xD; // two part slots per actor, from slot 13 up
+                slot = arg0 * 2 + part;
                 func_800A8BF0(slot, flags, pBuf, pData->pBlockEnd, arg1, arg2, arg3, arg4, 0);
                 g_BattleActors[slot]->parentJointIndex = *pSrc++;
                 g_BattleActors[slot]->parentActorSlot = arg0;
@@ -1557,7 +1551,6 @@ void func_800A979C(s32 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4) {
     DrawSync(0);
     HeapFree(g_BattleArchiveEntry->pBuffer1);
 }
-#endif
 
 
 
