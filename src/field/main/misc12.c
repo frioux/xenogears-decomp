@@ -46,7 +46,6 @@ extern s32 g_FieldPartyActorSlots[];
 INCLUDE_ASM("asm/field/nonmatchings/main/misc12", func_80099AC0);
 #else
 int func_80099AC0(int arg0) {
-    FieldActor* pFieldActor;
     ActorData* pActorData;
     SpriteData* pSpriteData;
     ActorData* pTargetActor;
@@ -62,9 +61,8 @@ int func_80099AC0(int arg0) {
     int z = 0;
     int x = 0;
 
-    pFieldActor = g_FieldActors;
-    pActorData = pFieldActor[g_FieldCurActorIndex].pActorData;
-    pSpriteData = pFieldActor[g_FieldCurActorIndex].pSpriteData;
+    pActorData = g_FieldActors[g_FieldCurActorIndex].pActorData;
+    pSpriteData = g_FieldActors[g_FieldCurActorIndex].pSpriteData;
     if (pActorData->flags & 0x2000) {
         pSpriteData->moveSpeed = 0x8000000 / g_FieldScriptVMCurActor->moveSpeed;
     } else if (pSpriteData->moveSpeed == 0) {
@@ -119,21 +117,13 @@ int func_80099AC0(int arg0) {
     if (pTailActor->scripts[pTailActor->curScriptIndex].flags_0 == 0
         || magnitude + radius >= distance) {
         if (arg0 != 0) {
-            u_short angle;
-
             if (!(pTailActor->scriptFlags.flags & 0x8000)) {
-                angle = (u_short)pTailActor->rotation.vy | 0x8000;
+                pTailActor->rotation.vy = pTailActor->rotation.vx = (u_short)pTailActor->rotation.vy | 0x8000;
             } else {
-                angle = (u_short)pTailActor->lockedRotationY | 0x8000;
+                pTailActor->rotation.vy = pTailActor->rotation.vx = (u_short)pTailActor->lockedRotationY | 0x8000;
             }
-            pTailActor->rotation.vx = angle;
-            pTailActor->rotation.vy = angle;
         } else {
-            int angle;
-
-            angle = FieldGetVec2Angle(&delta);
-            g_FieldScriptVMCurActor->rotation.vx = angle;
-            g_FieldScriptVMCurActor->rotation.vy = angle;
+            g_FieldScriptVMCurActor->rotation.vy = g_FieldScriptVMCurActor->rotation.vx = FieldGetVec2Angle(&delta);
         }
 
         g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 = 0xFFFF;
@@ -558,13 +548,11 @@ int FieldWalkPartyActorToPoint(int actorSlotId, int x, int z, int direction) {
     IVEC3 delta;
     int prevActorIndex;
     int actorIndex;
-    int rotation;
     int walkRotation;
     int distance;
     int magnitude;
     int positionX;
     int positionZ;
-    int flagsMask;
 
     actorIndex = g_FieldPartyActorSlots[actorSlotId];
     if (actorIndex == ACTOR_ID_INVALID) {
@@ -586,35 +574,24 @@ int FieldWalkPartyActorToPoint(int actorSlotId, int x, int z, int direction) {
     delta.z = z - positionZ;
     distance = FieldGetVec2Magnitude(delta.x, delta.z);
     pActor->scriptFlags.flags |= 0x400000;
-    // The goto keeps retail's block layout: the arrival tail is the fall-through and
-    // the walking body sits out of line, jumping back to it.
-    if (magnitude < distance) {
-        goto walking;
-    }
-
-tail:
-    if (!(pActor->scriptFlags.flags & 0x8000)) {
-        if (direction == FIELD_WALK_DIRECTION_NONE) {
-            rotation = (u_short)pActor->rotation.vy | 0x8000;
+    if (magnitude >= distance) {
+arrived:
+        if (!(pActor->scriptFlags.flags & 0x8000)) {
+            if (direction == FIELD_WALK_DIRECTION_NONE) {
+                pActor->rotation.vy = pActor->rotation.vx = (u_short)pActor->rotation.vy | 0x8000;
+            } else {
+                pActor->rotation.vy = pActor->rotation.vx = g_FieldAngleToDirectionLUT[direction] | 0x8000;
+            }
         } else {
-            rotation = g_FieldAngleToDirectionLUT[direction] | 0x8000;
+            pActor->rotation.vy = pActor->rotation.vx = (u_short)pActor->lockedRotationY | 0x8000;
         }
-    } else {
-        rotation = (u_short)pActor->lockedRotationY | 0x8000;
+        pActor->position.vx = x << 16;
+        pActor->position.vz = z << 16;
+        pActor->stuckFrameCount = 0;
+        pActor->scriptFlags.flags &= ~0x02200800;
+        return 0;
     }
-    pActor->rotation.vx = rotation;
-    pActor->rotation.vy = rotation;
-    do {
-    // A local, not the literal: sched1 would otherwise float the first position
-    // shift above the mask's lui/ori and sink the return's move below the flags load.
-    flagsMask = ~0x02200800;
-    pActor->position.vx = x << 16;
-    pActor->position.vz = z << 16;
-    pActor->stuckFrameCount = 0;
-    pActor->scriptFlags.flags &= flagsMask;
-    return 0;
 
-walking:
     if (pActor->prevPosition.x == CONV_TO_GTE(pActor->position.vx)
         && pActor->prevPosition.y == CONV_TO_GTE(pActor->position.vy)
         && pActor->prevPosition.z == CONV_TO_GTE(pActor->position.vz)) {
@@ -625,19 +602,19 @@ walking:
     walkRotation = FieldGetVec2Angle(&delta);
     pActor->rotation.vx = walkRotation;
     pActor->rotation.vy = walkRotation;
-    if ((short)pActor->stuckFrameCount < FIELD_WALK_STUCK_FRAME_LIMIT
-        && g_FieldWalkAbortCount == 0) {
-        return -1;
+
+    // Stuck for too long: take the step that is left, then settle on the target
+    if ((short)pActor->stuckFrameCount >= FIELD_WALK_STUCK_FRAME_LIMIT || g_FieldWalkAbortCount != 0) {
+        pCurActor = g_FieldScriptVMCurActor;
+        prevActorIndex = g_FieldCurActorIndex;
+        g_FieldScriptVMCurActor = pActor;
+        g_FieldCurActorIndex = g_FieldPartyActorSlots[actorSlotId];
+        func_8009E574(x, z);
+        g_FieldScriptVMCurActor = pCurActor;
+        g_FieldCurActorIndex = prevActorIndex;
+        goto arrived;
     }
-    pCurActor = g_FieldScriptVMCurActor;
-    prevActorIndex = g_FieldCurActorIndex;
-    g_FieldScriptVMCurActor = pActor;
-    g_FieldCurActorIndex = g_FieldPartyActorSlots[actorSlotId];
-    func_8009E574(x, z);
-    g_FieldScriptVMCurActor = pCurActor;
-    g_FieldCurActorIndex = prevActorIndex;
-    } while (0);
-    goto tail;
+    return -1;
 }
 
 void FieldScriptVMSetFlag21CF(void) {

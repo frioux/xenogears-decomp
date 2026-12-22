@@ -237,15 +237,11 @@ int FieldScriptVMStepActorMove(int arg0) {
         || magnitude + radius >= distance) {
         if (state == -1) {
             if (arg0 != 0) {
-                u_short rotation;
-
                 if (!(pTailActor->scriptFlags.flags & 0x8000)) {
-                    rotation = (u_short)pTailActor->rotation.vy | 0x8000;
+                    pTailActor->rotation.vy = pTailActor->rotation.vx = (u_short)pTailActor->rotation.vy | 0x8000;
                 } else {
-                    rotation = (u_short)pTailActor->lockedRotationY | 0x8000;
+                    pTailActor->rotation.vy = pTailActor->rotation.vx = (u_short)pTailActor->lockedRotationY | 0x8000;
                 }
-                pTailActor->rotation.vx = rotation;
-                pTailActor->rotation.vy = rotation;
             } else {
                 rotationAngle = FieldGetVec2Angle((IVEC3*)&move) | 0x8000;
                 g_FieldScriptVMCurActor->rotation.vx = rotationAngle;
