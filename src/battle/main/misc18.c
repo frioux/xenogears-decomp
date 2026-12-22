@@ -293,195 +293,19 @@ void BattleSetSlotConditionActionValue(void) {
         break;
     }
 }
-// best 93.85% (round 473 re-measure: 912 bytes = retail's exact 0x390, 227 vs 227 insns, 84 differing lines).
-//    WHAT CLOSED: the two element-stride reads were raw u8 casts (pBase + idx*0x170 + 0x15A); they are
-//    g_BattleCurWorkBlock->slots[idx].state.flags (0x15A = state.flags at 0xA4+0xB6), and that typed
-//    subscript also fixed BOTH base-first 'addu v0,a0,v0' sites. The tail's two 0x10 tests read a u16 at
-//    0x32, not equipmentPercents at 0x2E: they are accessoryEffectFlags5. hitB = 0 must be hoisted above
-//    the bitAtk if/else (retail's else arm sets it only conditionally); with the init inside that arm gcc
-//    if-converts it to sltu and the body is 4 bytes short. weak and hitB are u8.
-//    LEFT: one three-register rotation, pivoted on elemDef. Retail: elemAtk=t1, elemDef=t2 (and elem2
-//    reuses t2 once elemDef dies), so m/pair sits in v1 and hitB in t0. Here elemDef takes a0 (first free
-//    in REG_ALLOC_ORDER after v0/v1), which pushes elem2->v1, m->t0, hitB->t1. Retail also copies before
-//    each test ('move v0,t6' / 'move v0,t0') where we test the register directly.
-//    TRIED, all worse or equal: weak s32 / hitB s32 (93.80), mul s32 (88.56), elemAtk u16 (232 insns) or
-//    s32 (225), elem2 s32 (229), pair u8 (92.62), m u8 (88.06), one pair variable reused as m (93.10),
-//    elemAtk/elemDef declaration swap, elemDef statement before elemAtk (92.30) or after bitDef (equal),
-//    hitB init at declaration without the statement (93.48). Presets: 2.6.0 is right - 2.7.2 89.81,
-//    2.7.2-cdk 85.73, -G0 identical, -O3 identical, -O1 78.43.
-//    ROUND 486: THE ROTATION IS ONE CHAIN, READ OFF THE REGISTER USES - elemDef takes a0 (free from the
-//    lbu 0x15A on, in the same block as its def), so elem2 (which retail gives elemDef's old t2) takes
-//    v1, so m takes t0, so hitB cannot reuse hitA's t0 and takes t1, and finally elemAtk (t1 in retail)
-//    is pushed to t2. Every later difference follows: m-in-t0 is why our two `if (m & 4/8)` blocks read
-//    t0 where retail reads v1, and the `andi 0xff` after `elemAtk = pair` is combine failing to drop the
-//    truncation because our `and` commuted to `pair & elemAtk` (retail's `and v0,t1,v1` keeps elemAtk
-//    first, where the mask is provably dead). Fix elemDef's register and the rest is a cascade.
-//    MEASURED: one reused `hit` variable for hitA/hitB (retail does put both in $t0, so the single
-//    variable was the top hypothesis) 93.82 / 90 lines - it costs weak's $t6 and hitA's $t0, so the two
-//    variables are right; dropping `mask` for `(elem2 << 8)` in each case 92.99 / 232 insns; permuter
-//    4 min from this body 1830 -> 1570 with an `int new_var = 2; ... if (m & new_var)` allocno nudge,
-//    which ports to 93.83 / 228 insns (one over) - rejected, wrong code shape and not closer.
-// best 93.85% (round 499 re-measure: 912 bytes = retail exact 0x390, 227 vs 227 insns, 84 differing lines).
-//    WHAT CHANGED: elemDef is now the TYPED read `g_BattleTargetSlotEntry->element & 0x3F` (u16 field,
-//    low 6 bits) instead of a raw `*(u8 *)&...->element`; gcc narrows u16 & 0x3F to retail own
-//    `lbu 0x38` + `andi 0x3f`, so the bytes are identical and the spelling is now real. Keep it.
-//    THE WHOLE TAIL REGION IS MIRRORED, not just elemDef: ours has hitA=t1, hitB=t1, elemAtk=t2,
-//    elemDef=t0, m=t0, elem2=v1; retail has hitA=t0, hitB=t0, elemAtk=t1, elemDef=t2, elem2=t2, m=v1.
-//    Read off our own m18 .s (`move $9,$0` at insn 3 is hitA in t1, retail `addu $t0,$zero,$zero`).
-//    The two insn-count deltas follow from the mirror and cancel: ours is 1 SHORT in the bitAtk==0 arm
-//    (elem2 reuses pair dead v1, and m takes elemDef just-dead t0 with `move t0,v0`, so retail separate
-//    `srl t2,v1,8`/`move v1,v0` collapse) and 1 OVER at `elemAtk = pair`, where the u8 truncation
-//    survives as `andi $4,$10,0xff` into a separate a0 temp that retail folds into `and v0,t1,v1`.
-//    Retail `if (weak)` is `addu v0,$t6,$zero` + beqz (no andi 0xff); ours emits `andi v0,$t6,0xff`,
-//    so retail weak is 32-bit there - but weak s32 measured 93.80 (round 473) and does not flip it.
-//    FRESH MEASUREMENTS this round: elemDef u16 93.30 (lhu for retail lbu), elemDef int 93.30,
-//    hitA int 93.39 at 908 bytes / 226 insns (wrong size, rejected).
-//    WHY IT IS THE SORT AND NOT A SPELLING: local-alloc hands caller-saved registers out in its priority
-//    (n_refs / live_length) order, and retail order hitA(3 refs/~82 insns), elemAtk(~6/~123),
-//    elemDef(2/~34) is the one that quotient produces; our body ranks elemDef FIRST instead, and both
-//    live lengths and ref counts are pinned by retail own instruction stream (its `andi 0xff` keeps
-//    hitA/hitB QI, so the mode-size term cannot be widened either - that is what elemDef SI and hitA SI
-//    just confirmed). No declaration order, width or operand order moves it.
-// ROUND 583: the -dg DUMP IS TAKEN ON THIS BODY (first time for this function) and it turns the
-// residual into ONE allocno inversion instead of a mirrored tail. 18 global allocnos, processing order
-//   220 82 85 203 180 193 83 78 81 76 86 71 77 72 80 74 79 73
-// dispositions 71 t4  72 a1  73 a2  74 t5  76 t2  77 a0  78 v1  79 t6  80 t0  81 t1  82 v1  83 t0
-//              85 a3  86 t3  180 a0  193 a0  203 v1  220 a0
-// pA(71), pB(72), pFlag(73), bitAtk(74), pair(78), weak(79), hitA(80), mul(85), mul2(86) ALREADY sit in
-// retail's registers. CORRECTION to the prose above: hitA is $t0 here, exactly as in retail, so the note's
-// 'ours has hitA=t1' reading is stale. The five that differ follow from one value: elem2 is allocno 203
-// (5 refs / 16 insns / SI, i.e. the combiner's int temp for (m & 0xF00) >> 8) and it is processed FOURTH
-// (priority 2*5*4/16 = 2.5) so it takes $v1; retail gives elem2 $t2 and $v1 to m. Because elem2 lives
-// across m's uses, elem2-in-v1 is what forces m(83) to $t0, hitB(81) to $t1, elemAtk(76) to $t2 and
-// elemDef(77) to $a0. Priority of m(83, 7 refs / 35 insns / HI) is 2*7*2/35 = 0.8, so m outranks elem2
-// only if elem2's allocno is QI (2*5*1/16 = 0.625) - i.e. retail's elem2 really is an 8-bit quantity and
-// our combiner widened it to SI when it folded the u8 truncation away. NEXT PROBE: make the elem2 pseudo
-// QI without adding an instruction (a use that pins QImode), not another declaration-order spelling.
-// This body: 912 bytes = retail's exact 0x390, 227 vs 227 insns, 84 differing lines, all register names.
-// ROUND 598 -dg AND -dl ON THIS EXACT BODY (dump: 2.6.0 cc1 -O2 -G8 -da -dl -dg on the unit .i): the round-583 NEXT PROBE above is DEAD, there IS NO SIZE TERM in local-alloc's priority sort (round-526 lever), so making elem2 QI cannot move it. Proof in one line: with a size term elem2 (203: 5 refs / 16 insns / 4 bytes) would score 2.5 and be processed FIRST, but the dump processes it FOURTH, so its quotient is 2*5/16 = 0.625 against m's 2*7/35 = 0.4.
-//    THIS ROUND'S DUMP - order 220 82 85 203 180 193 83 78 81 76 86 71 77 72 80 74 79 73,
-//    dispositions 71 t4  72 a1  73 a2  74 t5  76 t2  77 a0  78 v1  79 t6  80 t0  81 t1  82 v1
-//    83 t0  85 a3  86 t3  180 a0  193 a0  203 v1  220 a0. NINE already sit in retail registers
-//    (pA t4, pB a1, pFlag a2, bitAtk t5, weak t6, hitA t0, mul a3, mul2 t3, pair v1). The five that
-//    differ are ONE chain off elem2 taking v1: elem2 v1 (retail t2), m t0 (v1), hitB t1 (t0),
-//    elemAtk t2 (t1), elemDef a0 (t2).
-//    WHAT WOULD PASS elem2: m needs a quotient above 0.625. At 7 refs its live range would have to
-//    drop under 22 insns, and retail's own stream pins 35 (OR def to the last andi v1,#8 in the
-//    second if block); the floor_log2 step at 8 refs gives 3*8/35 = 0.686, i.e. ONE MORE REFERENCE
-//    to m, which is an instruction this body has no room for (both are 227 - retail's exact count).
-//    MEASURED DEAD THIS ROUND: m = A; m |= B; in both arms (the round-524 two-step that adds a ref
-//    for free elsewhere) 93.32 / 116 differing lines; a do { } while (0); barrier between the
-//    m-elem2 group and the first if (elemAtk and elem2) BYTE-IDENTICAL 93.85 / 84 lines. Also noted
-//    for whoever returns: this body carries one instruction retail does not (andi v0,t2,0xff after
-//    elemAtk = pair - the QI truncation of a value gcc proves under 16 in retail) and is one short
-//    elsewhere, so the two cancel in the size.
-//    STILL DEAD from earlier rounds: elemDef u16 93.30, elemDef int 93.30, hitA int 93.39 / 908
-//    bytes, weak s32 93.80, hitB s32 93.80, mul s32 88.56, elem2 s32 229 insns, hitA+hitB one
-//    variable 93.82, pair u8 92.62, m u8 88.06, one pair-as-m variable 93.10, mask dropped 92.99,
-//    permuter 4 min 1830 -> 1570 (ports to 93.83 / 228 insns). Preset is right: 2.6.0, with 2.7.2
-//    89.81, cdk 85.73, -G0 identical, -O3 identical, -O1 78.43.
-// best 93.85% (round 609 re-measure: 912 bytes = retail exact 0x390, 227 vs 227 insns, 84 differing lines).
-// ROUND 609: the round-583/598 body re-measured unchanged under XenoBattle260, and the residual is still the
-// one allocno chain off elem2 (elem2 v1 / m t0 / hitB t1 / elemAtk t2 / elemDef a0, retail elem2 t2 / m v1 /
-// hitB t0 / elemAtk t1 / elemDef t2). NEW MEASUREMENTS this round, all with the unit preset:
-// - block splitting does NOT reach the tie: a do { } while (0); barrier at six positions (after the elemDef
-//   read, after pair >>= 12, before the first if (elemAtk & elem2), after hitB = 0, before mask = elem2 << 8,
-//   before mul = 10) is BYTE-IDENTICAL every time - 93.85 / 84 lines. Lever b-block-barrier is closed here.
-// - switch case order in the source (2,1,4,8 / 2,1,8,4 / 1,2,8,4) is BYTE-IDENTICAL; gcc sorts the case
-//   nodes, so the switch-layout difference in the diff is a downstream effect, not a source order.
-// - SOURCE SIGNAL, unexploited: retail has no andi 0xff on weak, on hitB or after elemAtk = pair, so those
-//   three are not QI in retail, but making weak+hitB int only moves 93.85 -> 93.74 / 92 lines (still 227
-//   insns) and pair u8 is 92.51, so the truncations are not the pivot.
-// - other widths this round: mul2 int 92.05, mul2 u16 and mul2 s8 byte-identical to u8 (width invisible),
-//   hitA int 93.39 / 908 bytes, bitAtk int 83.29, pair int 93.68, mask u32 identical, weak+hitB int with
-//   mask u32 / mul2 u16 / a (u16) cast on the shift all 93.74.
-// Do not spend another spelling here: the -dl/-dg dumps below plus 9 permuter runs (PERMUTER_NONE) pin the
-// rank pair, and this round shows neither a block boundary nor a case order moves it either.
-// ROUND 652 REDO: re-measured unchanged (93.85% / 912 bytes / 227 vs 227 insns / 84 differing lines) and
-// three shapes, no new best. elem2 u16 92.97 / 920 bytes / 229 insns; ONE shared elem2 definition moved
-// after the bitAtk if/else 92.12 / 912 / 227 / 136 lines (the andi+srl then sit in one place, so retail does
-// compute elem2 per arm - confirmed); an explicit (u8) cast on each assignment BYTE-IDENTICAL (93.85), so
-// combine keeps splitting it. THE AXIS IS elem2 LIVE LENGTH, NOT m's REF COUNT: retail's elem2 (t2) lives
-// from the arm's andi to the switch's sll t2,8 ~48 insns => 2*5/48 = 0.21, i.e. UNDER m's 0.4, which is why
-// m takes v1 there; our allocno 203 spans 16 insns => 0.625 and overtakes it. Any body that makes elem2 one
-// long-lived pseudo across both arms flips the whole chain; no spelling found that stops combine from
-// re-forming it per block, and adding a reference to m instead needs an instruction the 227-insn stream
-// does not have.
-// ROUND 672: re-measured 93.85% / 912 bytes / 227 vs 227 insns unchanged. ONE new spelling, no new best: an
-// extra per-arm `u16 masked = m & 0xF00; elem2 = masked >> 8;` variable (the round-433 'second C variable'
-// move) is BYTE-IDENTICAL to the body below - combine folds it back into the same andi+srl - so the elem2
-// allocno cannot be re-shaped by naming its intermediate. Park stays closed: 9 permuter runs (NONE) and the
-// -dl/-dg dumps above pin the rank pair.
-// ROUND 692: re-measured unchanged under XenoBattle260 (93.85% / 912 bytes = retail exact 0x390 / 227 vs 227
-// insns / 84 differing lines, every line a register name). FOUR new spellings, no new best: elem2 two-statement
-// in place (elem2 = m & 0xF00; elem2 >>= 8;) 90.87 / 164 lines (it puts andi+srl both in elem2 own register, so
-// the andi temp cannot die early as retail v1 does); m u32 93.79 / 916 bytes / 228 insns (rejected: wrong size);
-// if (pair & elemAtk) swapped test operands BYTE-IDENTICAL 93.85 (gcc already commutes, so the surviving
-// andi 0xff cannot be reached from operand order); dead elem2 initialiser analysed and skipped, both arms define
-// it so flow deletes it before local-alloc and the allocno is unchanged. Park stays CLOSED at the elem2
-// live-length axis: rounds 583/598 already read the quotients off -dl/-dg and both sides are pinned by
-// retail own 227-insn stream, so do not re-open this without a new idea about elem2 liveness.
-// ROUND 724: NEW BEST BODY (instruction-wise). objdiff reads 93.21% (912 bytes, retail-exact 0x390) but only 72 differing
-// lines against the round-609 body's 84, and objdiff fuzzy is non-monotone, so judge by the instruction diff: the first 72
-// instructions of this body are BYTE-IDENTICAL to retail and four of the five registers are retail's (elemAtk t1, elemDef t2,
-// hitB t0, mul a3, mul2 t3, weak t6). THE FIND: elemDef and elem2 are ONE SOURCE VARIABLE, not two. Retail gives elemDef t2 at
-// 26A28 and elem2 t2 at 26B1C, i.e. the same register reused across a death - ours had elemDef a0 / elem2 v1 because they were
-// two pseudos, and elem2's short high-priority allocno then won v1 and rotated the whole chain. Reusing one u8 for both
-// assignments (elemDef = (pair & 0xF00) >> 8 in each arm, then elemDef << 8 for mask) deletes the elem2 allocno and the
-// rotation collapses: 93.85 -> 93.21 only because objdiff weights the three remaining regions differently.
-// Residual after the find, three regions and one tie:
-// 1. ONE extra 'andi v0,t1,0xff' after 'move t1,v1' (elemAtk = pair, QI = HI truncation). Retail's elemAtk is never truncated
-//    after the move, yet retail DOES truncate it for the ==0 test and again for the switch, so retail's elemAtk is not QI at
-//    the and. Measured this round: elemAtk u16 with an explicit '& 0xFF' at the ==0 test and at the switch (the only
-//    spelling that reproduces both retail andis) is 89.61 / 932 bytes / 232 insns - rejected, gcc keeps the whole variable
-//    HImode and pays sll/srl elsewhere; elemAtk u16 with plain tests loses retail's two andis (not measured, superseded).
-// 2. m's home: retail copies it into v1 (pair's dead home) and lets the andi use v1 as scratch, ours copies it into a0 and the
-//    andi clobbers v0. Giving m pair's role (one 'pair' variable reused as m) is 92.73 / 916 / 228 - rejected, wrong size.
-// 3. the switch comparison tail: retail emits 'bne' where we emit 'beq' for case 8 and orders the 0x400/0x800/0x100 andis
-//    differently; source case order is byte-identical (round 609) so this is downstream of the two regions above.
-// STILL CLOSED: everything in the earlier notes below (9 permuter runs NONE, block barriers, case order, widths).
-// NEXT IDEA for whoever lands here: with elemDef/elem2 now one variable, re-run the permuter from THIS body - the allocno
-// landscape is different from the one the nine earlier runs explored.
-// BEST 93.79% / 912 bytes (retail 0x390) / 227 vs 227 insns / 68 differing lines, XenoBattle260.
-// ROUND 744: NEW BEST (was 93.21). Two permuter finds from the round-724 body, hand-ported, both REAL:
-//   (1) mask = hitB; if (mask)   in the second 'if (elemAtk & elemDef)' block -> 93.47, and
-//   (2) mask = weak; if (mask)   in the first one                            -> 93.79.
-//   A dead copy of the flag into the u16 mask before its test deletes both 'andi v0,tN,0xff' (retail has plain
-//   'move v0,t6' / 'move v0,t0'), i.e. it makes weak/hitB HImode-shaped at the test. mask is overwritten later
-//   by 'mask = elemDef << 8', so the copies are harmless.
-// THIRD permuter find, measured but NOT usable: 'flagBit = 2; if (m & flagBit)' in the bitAtk!=0 arm (an SI
-// temporary instead of the literal 2). It buys the m home (retail m in v1, ours was a0) and reads 95.52% /
-// 83 lines, but the body is 228 insns / 916 bytes -- retail is 227 / 0x390, so it can never link. int vs
-// unsigned int is identical; u16 flagBit is BYTE-IDENTICAL to this body (no change at all). The extra insn is
-// region 1's 'andi v0,t1,0xff' (see below): with the SI temp gcc also stops cross-jumping the else arm's
-// failing path onto the shared 'and v0,t1,t2' and duplicates it (retail does duplicate it too -- 26B60 delay
-// slot + 26B68 join -- so flagBit's arm region is instruction-exact; the +1 is region 1 alone).
-// NEXT IDEA for whoever lands here: body = this one + flagBit (95.52, everything but region 1 exact) MINUS one
-// instruction. Killing region 1's extra andi (below) would give 227 insns with retail's m home too.
-// REMAINING RESIDUAL (3 regions):
-// 1. 'andi v0,t1,0xff' after 'move t1,v1' (elemAtk = pair, QI truncation). Retail emits 'and v0,t1,v1' with the
-//    raw elemAtk and truncates elemAtk only for the '== 0' test and the switch. Measured this round: elemAtk u16
-//    with '& 0xFF' at the ==0 test and at the switch 90.12 / 932 / 232 (whole allocation rotates -- elemAtk is
-//    QI, do not widen it); 'if (elemAtk & pair & 0xFF)' and 'elemAtk = (u8)pair' both BYTE-IDENTICAL (no help).
-// 2. m's home is v1 (retail) in the flagBit body, a0 in this one; and the andi/srl/move order in the two arms
-//    differs by one slot.
-// 3. the switch tail: retail 'bne a0,v0' for case 8 with its body inline at 26C10, ours 'beq' (downstream of 2).
-// STILL CLOSED: 9 earlier permuter runs, block barriers, source case order, widths, elem2 live-length axis (all
-// in the notes below). Region 1 is the single instruction that stands between this park and a linkable 95.5+.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc18", func_80096494);
-#else
+// Scales the action's two power values by element: up when the attacker's element strengthens it or
+// meets the target's weakness, down when the target resists it. The element masks are 1, 2, 4 and 8,
+// and 1 opposes 2 as 4 opposes 8.
 void func_80096494(u16 *pA, u16 *pB, u8 *pFlag) {
     u8 bitAtk;
     u8 bitDef;
     u8 elemAtk;
     u8 elemDef;
-    u8 weak = 0;
+    s8 weak = 0;
     u8 hitA = 0;
-    u8 hitB;
-    u16 pair;
-    u16 m;
-    u16 mask;
+    s8 hitB;
+    u8 elemEffect;
+    u16 flags;
     s8 mul;
     u8 mul2;
 
@@ -490,20 +314,21 @@ void func_80096494(u16 *pA, u16 *pB, u8 *pFlag) {
     elemDef = g_BattleTargetSlotEntry->element & 0x3F;
     bitDef = g_BattleCurWorkBlock->slots[g_BattleTargetSlotIndex].state.flags >> 7;
     if (bitDef == 0) {
-        pair = g_BattleActingSlot->activeEffectFlags7 | g_BattleActingSlot->accessoryEffectFlags7;
+        flags = g_BattleActingSlot->activeEffectFlags7 | g_BattleActingSlot->accessoryEffectFlags7;
     } else {
-        pair = g_BattleTargetSlotState->activeEffectFlags3 | g_BattleTargetSlotState->accessoryEffectFlags3;
+        flags = g_BattleTargetSlotState->activeEffectFlags3 | g_BattleTargetSlotState->accessoryEffectFlags3;
     }
-    pair >>= 12;
+    flags >>= 12;
+    elemEffect = flags;
     if (g_BattleCurrentRow->actionFlags & 0x100) {
         weak = 1;
     }
     if (elemAtk == 0) {
-        if (pair != 0) {
-            elemAtk = pair;
+        if (elemEffect != 0) {
+            elemAtk = elemEffect;
         }
     }
-    if (elemAtk & pair) {
+    if (elemAtk & elemEffect) {
         hitA = 1;
     }
     mul = 10;
@@ -520,60 +345,61 @@ void func_80096494(u16 *pA, u16 *pB, u8 *pFlag) {
     }
     hitB = 0;
     if (bitAtk == 0) {
-        m = g_BattleTargetSlotEntry->activeEffectFlags7 | g_BattleTargetSlotEntry->accessoryEffectFlags7;
-        elemDef = (m & 0xF00) >> 8;
-        hitB = (m >> 1) & 1;
+        elemDef = ((g_BattleTargetSlotEntry->activeEffectFlags7 | g_BattleTargetSlotEntry->accessoryEffectFlags7) & 0xF00) >> 8;
+        flags = g_BattleTargetSlotEntry->activeEffectFlags7 | g_BattleTargetSlotEntry->accessoryEffectFlags7;
+        if (flags & 2) {
+            hitB = 1;
+        }
     } else {
-        m = ((BattleSlotState *)g_BattleCurSlotState)->activeEffectFlags3 |
-            ((BattleSlotState *)g_BattleCurSlotState)->accessoryEffectFlags3;
-        elemDef = (m & 0xF00) >> 8;
-        if (m & 2) {
+        elemDef = ((((BattleSlotState *)g_BattleCurSlotState)->activeEffectFlags3 |
+                    ((BattleSlotState *)g_BattleCurSlotState)->accessoryEffectFlags3) & 0xF00) >> 8;
+        flags = ((BattleSlotState *)g_BattleCurSlotState)->activeEffectFlags3 |
+                ((BattleSlotState *)g_BattleCurSlotState)->accessoryEffectFlags3;
+        if (flags & 2) {
             hitB = 1;
         }
     }
     if (elemAtk & elemDef) {
-        mask = weak;
-        if (mask) {
+        if (weak) {
             mul -= 3;
-            if (m & 4) {
+            if (flags & 4) {
                 mul -= 3;
             }
-            if (m & 8) {
+            if (flags & 8) {
                 *pFlag = 4;
             }
         }
     }
     if (elemAtk & elemDef) {
-        mask = hitB;
-        if (mask) {
+        if (hitB) {
             mul -= 3;
-            if (m & 4) {
+            if (flags & 4) {
                 mul -= 3;
             }
-            if (m & 8) {
+            if (flags & 8) {
                 *pFlag = 4;
             }
         }
     }
-    mask = elemDef << 8;
+    flags = elemDef << 8;
     switch (elemAtk) {
-    case 1:
-        if (mask & 0x200) {
-            mul += 3;
-        }
-        break;
-    case 2:
-        if (mask & 0x100) {
+    case 8:
+        if (flags & 0x400) {
             mul += 3;
         }
         break;
     case 4:
-        if (mask & 0x800) {
+        if (flags & 0x800) {
             mul += 3;
         }
         break;
-    case 8:
-        if (mask & 0x400) {
+    case 2:
+        if (flags & 0x100) {
+            mul += 3;
+        }
+        break;
+    case 1:
+        if (flags & 0x200) {
             mul += 3;
         }
         break;
@@ -593,7 +419,6 @@ void func_80096494(u16 *pA, u16 *pB, u8 *pFlag) {
         *pB += *pB / 5;
     }
 }
-#endif
 
 
 
