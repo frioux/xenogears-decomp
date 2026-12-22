@@ -1677,22 +1677,19 @@ s32 func_800A1CF4(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u
 
 
 void BattleFreeSpriteBlocksByFlags(BattleBlockPool* pPool, BattleSprite* pSprites, s32 index, u32 flags) {
-    BattleSprite* pSprite;
-
-    pSprite = pSprites;
-    if (index < pSprite->count) {
-        pSprite += index;
-        if (pSprite->p70 != NULL && (flags & 1)) {
-            BattleFreeBlock(pPool, pSprite->p70);
-            pSprite->p70 = NULL;
+    if (index < pSprites->count) {
+        pSprites += index;
+        if (pSprites->p70 != NULL && (flags & 1)) {
+            BattleFreeBlock(pPool, pSprites->p70);
+            pSprites->p70 = NULL;
         }
-        if (pSprite->p74 != NULL && (flags & 2)) {
-            BattleFreeBlock(pPool, pSprite->p74);
-            pSprite->p74 = NULL;
+        if (pSprites->p74 != NULL && (flags & 2)) {
+            BattleFreeBlock(pPool, pSprites->p74);
+            pSprites->p74 = NULL;
         }
-        if (pSprite->p78 != NULL && (flags & 4)) {
-            BattleFreeBlock(pPool, pSprite->p78);
-            pSprite->p78 = NULL;
+        if (pSprites->p78 != NULL && (flags & 4)) {
+            BattleFreeBlock(pPool, pSprites->p78);
+            pSprites->p78 = NULL;
         }
     }
 }

@@ -40,12 +40,14 @@
 #define BATTLE_ACTOR_FLAGS_GRID_CELL_MASK 0x60000000
 
 typedef struct {
-    u32 : 1;
+    u32 unk0 : 1;
     u32 unk1 : 1;
     u32 unk2 : 1;
     u32 unk3 : 3;
     u32 comControlled : 1;
-    u32 : 5;
+    u32 : 3;
+    u32 unk10 : 1;
+    u32 unk11 : 1;
     u32 modelChange : 1;
     u32 : 2;
     u32 unk15 : 1;

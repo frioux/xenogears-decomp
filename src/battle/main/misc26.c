@@ -132,7 +132,7 @@ extern void BattleSetActorRectParams(s32, s32, s32, s32, s32, s32);
 extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
 extern BattleImageTask *WorkListsAddTasks(s32 allocSize, void *pData, void *pTimerCallback,
                                           void *pDrawCallback, void *pFreeCallback);
-extern void BattleStepImageTaskValue(BattleImageTask *pArg);
+extern void BattleStepImageTaskValue(void *pArg);
 extern void BattleFreeImageTask(BattleImageTask *pTask);
 extern void BattleApplyImageTaskTint(WorkListEntry *pEntry);
 extern void BattleInitColorTintTable(void);
@@ -1421,7 +1421,7 @@ s32 BattleGetActorFlag41(void) {
     return 1;
 }
 
-void BattleStepImageTaskValue(BattleImageTask *pArg) {
+void BattleStepImageTaskValue(void *pArg) {
     BattleImageTask *pTask = pArg;
     void (*pOnFree)(void *);
     s32 timer;
