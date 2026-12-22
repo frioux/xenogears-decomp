@@ -457,83 +457,65 @@ void BattleEffectClearSlots(void) {
     } while (i >= 0);
 }
 
-/* Best attempt: objdiff 94.47%, 1368 bytes against retail's 1376 (two
-   instructions short), same calls and branches throughout. Everything from the
-   slot loop on is line-for-line: the slot walk, the V0 = slot - camera build,
-   the SVECTOR copy that produces the two lwl/lwr pairs, the three-case corner
-   switch (bodies must be listed case 0, 1, 2), gte_ldv01/RTPT, the bounding-box
-   fill and the u/v block. What is left is the SIX-BLOCK CORNER PROLOGUE: retail
-   stores the scratch vertex halves with constant addresses
-   (`lui $at,0x1f80; sh $v0,0x12($at); sh $v0,0x10($at)`) and only reuses a
-   register for the x half from block 2 on, while gcc 2.7.2 puts 0x1F800012 into
-   a register in block 1 and stores both halves through registers. Tried: pure
-   literal casts (94.27%), a s16 width local, an SVECTOR *pVec for the x half
-   only (94.47%, kept below), w as s16. NOT tried: the permuter.
-   Also open: `addiu v1,a3,%lo(D_1F800010)` / `%lo(D_1F8000B0)` vs our
-   `addiu v1,a3,0x10` (a relocation-only difference - the TYPE/RELOC exception),
-   `sw $v1,0($a0)` (retail stores the tag through the masked address) vs our
-   `sw $v1,0($a2)`, and `addu $v0,$v0,$t7` vs our `addu $v0,$t7,$v0` for
-   `&pOt[otz]` (try the embedded-assignment lever).
-   Struct facts this body established: BattleAction 0x0/0x4 are the per-frame u
-   and v offset tables, 0x8/0x9 the quad's texel size, 0xB the size select,
-   and its clut at 0xC is tested with `lh`, so it is s16. */
 
+// Best 99.04% (objdiff against the stubbed object), 1376 bytes = retail's size, 331 = 331 instructions. Apart from
+// relocation names on scratch addresses, two residuals:
+// (a) the first block's x store: retail 'lui at,0x1f80 / sh v0,0x10(at)', ours 'sh v0,0(v1)'
+// (v1 = 0x1F800010 either way; no literal spelling of the store kept it literal beside pVec).
+// (b) the u1 write: retail loads uSize after 'sb v1,21(a2)' into v1 (with a nop), ours loads it
+// into a0 before 'lbu v1,13(a2)'. Operand order and statement order did not move it.
+// Load-bearing: y halves written as ((SVECTOR *)0x1F800010)->vy and x as pVec->vx after
+// block 1; scratch vertex halves in the loop as SVECTOR members; 'value' for the masked address.
+// BattleAction: 0x0/0x4 per-frame u/v offset tables, 0x8/0x9 quad texel size, 0xB size select,
+// clut at 0xC is tested with lh (s16).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc5", func_8007BBA0);
 #else
 void func_8007BBA0(MATRIX *pMatrix, MATRIX *pRotMatrix, u32 *pOt) {
     u8 *pScratch = (u8 *)0x1F800000;
-    SVECTOR *pVec = (SVECTOR *)0x1F800010;
+    SVECTOR *pVec;
     BattleSlot *pSlot;
     BattleAction *pAction;
     SlotMotion *pPacket;
     u32 *pLink;
     u32 link;
+    u32 value;
     s32 i;
-    s16 w;
 
     // The six quad corners are rotated once, for three sprite widths.
     *(s16 *)0x1F800014 = 0;
     gte_SetRotMatrixRows_gpr(pRotMatrix);
 
-    w = -0x60;
-    *(s16 *)0x1F800012 = w;
-    pVec->vx = w;
-    gte_ldv0((SVECTOR *)0x1F800010);
+    pVec = (SVECTOR *)0x1F800010; ((SVECTOR *)0x1F800010)->vy = -0x60; *(s16 *)0x1F800010 = -0x60; gte_ldv0(pVec);
     gte_mvmva(1, 0, 0, 3, 0);
     gte_stlvnl((void *)0x1F800030);
 
-    w = 0x60;
-    *(s16 *)0x1F800012 = w;
-    pVec->vx = w;
+    ((SVECTOR *)0x1F800010)->vy = 0x60;
+    pVec->vx = 0x60;
     gte_ldv0((SVECTOR *)0x1F800010);
     gte_mvmva(1, 0, 0, 3, 0);
     gte_stlvnl((void *)0x1F800040);
 
-    w = -0x48;
-    *(s16 *)0x1F800012 = w;
-    pVec->vx = w;
+    ((SVECTOR *)0x1F800010)->vy = -0x48;
+    pVec->vx = -0x48;
     gte_ldv0((SVECTOR *)0x1F800010);
     gte_mvmva(1, 0, 0, 3, 0);
     gte_stlvnl((void *)0x1F800050);
 
-    w = 0x48;
-    *(s16 *)0x1F800012 = w;
-    pVec->vx = w;
+    ((SVECTOR *)0x1F800010)->vy = 0x48;
+    pVec->vx = 0x48;
     gte_ldv0((SVECTOR *)0x1F800010);
     gte_mvmva(1, 0, 0, 3, 0);
     gte_stlvnl((void *)0x1F800060);
 
-    w = -0x20;
-    *(s16 *)0x1F800012 = w;
-    pVec->vx = w;
+    ((SVECTOR *)0x1F800010)->vy = -0x20;
+    pVec->vx = -0x20;
     gte_ldv0((SVECTOR *)0x1F800010);
     gte_mvmva(1, 0, 0, 3, 0);
     gte_stlvnl((void *)0x1F800070);
 
-    w = 0x20;
-    *(s16 *)0x1F800012 = w;
-    pVec->vx = w;
+    ((SVECTOR *)0x1F800010)->vy = 0x20;
+    pVec->vx = 0x20;
     gte_ldv0((SVECTOR *)0x1F800010);
     gte_mvmva(1, 0, 0, 3, 0);
     gte_stlvnl((void *)0x1F800080);
@@ -551,9 +533,9 @@ void func_8007BBA0(MATRIX *pMatrix, MATRIX *pRotMatrix, u32 *pOt) {
         pAction = (BattleAction *)pSlot->unk60;
         pPacket = &pSlot->packets[g_BattleDrawBufferIndex];
 
-        *(s16 *)(pScratch + 0x10) = pSlot->x - *(s32 *)(pScratch + 0x00);
-        *(s16 *)(pScratch + 0x12) = pSlot->y - *(s32 *)(pScratch + 0x04);
-        *(s16 *)(pScratch + 0x14) = pSlot->z - *(s32 *)(pScratch + 0x08);
+        ((SVECTOR *)(pScratch + 0x10))->vx = pSlot->x - *(s32 *)(pScratch + 0x00);
+        ((SVECTOR *)(pScratch + 0x10))->vy = pSlot->y - *(s32 *)(pScratch + 0x04);
+        ((SVECTOR *)(pScratch + 0x10))->vz = pSlot->z - *(s32 *)(pScratch + 0x08);
         *(SVECTOR *)(pScratch + 0x20) = *(SVECTOR *)(pScratch + 0x10);
 
         // Widen the projected point by the pre-rotated corner of this size.
@@ -586,8 +568,7 @@ void func_8007BBA0(MATRIX *pMatrix, MATRIX *pRotMatrix, u32 *pOt) {
 
         gte_ldv01((SVECTOR *)(pScratch + 0x10), (SVECTOR *)(pScratch + 0x20));
         gte_rtpt();
-        gte_stsxy0(&pPacket->x0);
-        gte_stsxy1(&pPacket->x3);
+        gte_stsxy01(&pPacket->x0, &pPacket->x3);
         gte_stsz2(pScratch + 0xB0);
 
         // The quad is the screen-aligned box of the two projected corners.
@@ -612,10 +593,11 @@ void func_8007BBA0(MATRIX *pMatrix, MATRIX *pRotMatrix, u32 *pOt) {
         if (*(s32 *)(pScratch + 0xB0) >= 0x41) {
             *(s32 *)(pScratch + 0xB0) -= 0x40;
         }
-        pLink = &pOt[*(s32 *)(pScratch + 0xB0) >> 4];
+        pLink = (u32 *)((*(s32 *)(pScratch + 0xB0) >> 4) * 4 + (s32)pOt);
         link = *pLink;
-        *pLink = (u32)pPacket & 0xFFFFFF;
-        pPacket->tag = link | 0x09000000;
+        value = (u32)pPacket & 0xFFFFFF;
+        *pLink = value;
+        *(u32 *)value = link | 0x09000000;
     }
 }
 #endif
