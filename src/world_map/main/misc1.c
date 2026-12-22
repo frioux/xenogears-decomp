@@ -210,9 +210,6 @@ extern s32 g_WorldMapAreaIndex;
 extern u16 g_WorldMapViewRotationY;
 extern u16 g_WorldMapWaypointTileX[8];
 extern u16 g_WorldMapWaypointTileZ[8];
-extern u16 g_NextMapId;
-extern u16 g_NextMapRotationY[2];
-extern u16 g_NextMapFlags[];
 extern u8 g_GfxSpritesUseBaseMatrix;
 extern u8 g_GameSelectedSkinLoadPending;
 extern u8 g_SoundBankLoadBuffer[];
@@ -250,35 +247,35 @@ void func_80070CFC(void) {
     g_GfxSpritesUseBaseMatrix = 1;
     if (g_GameState.nextMapFlags == 0) {
         // a debug start: nothing asked for a map
+        g_GameState.mapNum = 0x400;
         g_GameState.unk231E = 0xFFF;
         g_GameState.entryAngle = 0xC00;
-        g_GameState.mapNum = 0x400;
         g_GameState.nextMapFlags = 1;
         g_GameState.worldMapState = 0x4003;
         g_GameState.scriptPosX = 0x6680;
         *(u16*)&g_GameState.scriptPosY = 0xFF00;
         g_GameState.scriptPosZ = 0x2A00;
-        g_GameState.worldMapPosZ = 0x2C00;
-        g_GameState.partyMembers[1] = 0xA;
-        g_GameState.characters[0].gearId = 0xF;
-        g_GameState.characters[1].gearId = 2;
-        g_GameState.characters[3].gearId = 4;
-        g_GameState.partyMembers[2] = 5;
-        g_GameState.characters[4].gearId = 5;
-        g_GameState.characters[5].gearId = 6;
-        g_GameState.characters[7].gearId = 7;
-        g_GameState.characters[8].gearId = 8;
-        g_GameState.characters[2].gearId = 3;
-        g_GameState.characters[9].gearId = 3;
         g_GameState.worldMapMenuActive = 1;
         g_GameState.scriptAngle = 0;
         g_GameState.worldMapPosX = 0x7580;
+        g_GameState.worldMapPosZ = 0x2C00;
         g_GameState.worldMapPlayerRotation = 0;
         g_GameState.partyMembers[0] = 0;
+        g_GameState.partyMembers[1] = 0xA;
+        g_GameState.partyMembers[2] = 5;
         g_GameState.gearRide[0] = 0;
         g_GameState.gearRide[1] = 0;
         g_GameState.gearRide[2] = 0;
+        g_GameState.characters[0].gearId = 0xF;
+        g_GameState.characters[1].gearId = 2;
+        g_GameState.characters[2].gearId = 3;
+        g_GameState.characters[3].gearId = 4;
+        g_GameState.characters[4].gearId = 5;
+        g_GameState.characters[5].gearId = 6;
         g_GameState.characters[6].gearId = 9;
+        g_GameState.characters[7].gearId = 7;
+        g_GameState.characters[8].gearId = 8;
+        g_GameState.characters[9].gearId = 3;
         g_GameState.characters[10].gearId = 9;
         g_GameState.fieldScriptMemory[0x15] = 0x400;
         g_GameState.fieldScriptMemory[0x16] = 0x7500;
@@ -335,8 +332,8 @@ void func_80070CFC(void) {
                 WorldMapFindAreaOfModeAtPosition(&g_WorldMapScrollTargetX, 3, g_GameState.fieldScriptMemory[0]);
             }
             pRect = g_WorldMapAreaRect;
-            g_GameState.entryAngle = g_WorldMapViewRotationY;
             g_GameState.mapNum = pRect->kind;
+            g_GameState.entryAngle = g_WorldMapViewRotationY;
             g_GameState.nextMapFlags = pRect->unkA;
         }
         g_GameState.fieldScriptMemory[2] = D_8009BD0C + 0x400;
