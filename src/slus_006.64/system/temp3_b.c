@@ -20,24 +20,25 @@ SoundFile* g_SoundSedsBank;
 u8 g_GameResumeScene;
 u8 g_MenuSavedMainMenuChoice;
 
-// PARKED: one loop-pass decision. The inner loop, the copy back and the outer loop are retail's
-// shape; retail leaves &g_GameState + 1 inside the outer loop (reloaded per row into t2), gcc here
-// hoists it out as well (a fifth saved register). loop.c moves an invariant while threshold *
-// savings * lifetime >= insn count, and the threshold drops by 3 per move, so retail's row loop has
-// either one more hoisted invariant ahead of that address or about a dozen more insns before the
-// loop pass. An own walking pointer for the even byte (c = *p; p += 2;) also fills the bne delay
-// slot like retail.
+// The names at the head of the game state, 20 bytes each, as the bytes this converts in place.
+#define GAME_NAME(i) (((u8 (*)[20])&g_GameState)[i])
+
+// PARKED: loop-pass decisions only; the body of every loop is retail's. gcc 2.7.2 hoists
+// &g_GameState + 1 out of the row loop (one saved register too many), retail reloads it per row,
+// and retail turns the row address into a second induction variable (s1, += 20) where this adds
+// it up twice per row. The 31-row index gives retail's 620 bound and the copy of the row offset.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp3_b", func_8001B970);
 #else
 void func_8001B970(void) {
     u8 inBuf[0x14];
     u8 outBuf[0x14];
-    u8* pRow;
     int i;
     int j;
-    int rowOffset;
     void* pBuffer;
+    u8* pRow;
+    int k;
+    u8 c;
 
     ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
     HeapChangeCurrentUser(HEAP_USER_HIG, 0);
@@ -47,21 +48,23 @@ void func_8001B970(void) {
     memmove(&g_GameState, pBuffer, 0x2358);
     HeapFree(pBuffer);
 
-    pRow = (u8*)&g_GameState;
-    for (i = 0; i < 0x26C; i += 20) {
-        rowOffset = i;
+    for (i = 0; i < 31; i++) {
+        pRow = GAME_NAME(i);
+        k = 0;
         for (j = 0; j < 20; j += 2) {
-            inBuf[j] = pRow[j];
-            inBuf[j + 1] = ((u8*)&g_GameState + rowOffset)[j + 1];
-            if (pRow[j] == 0xF && ((u8*)&g_GameState + rowOffset)[j + 1] == 0) {
+            inBuf[j] = pRow[k];
+            inBuf[j + 1] = GAME_NAME(i)[j + 1];
+            c = pRow[k];
+            k += 2;
+            if (c == 0xF && GAME_NAME(i)[j + 1] == 0) {
                 break;
             }
         }
         SystemDecodeGlyphCodesN((u16*)inBuf, outBuf, j / 2);
+        pRow = GAME_NAME(i);
         for (j = 0; j < 20; j++) {
             pRow[j] = outBuf[j];
         }
-        pRow += 20;
     }
     for (j = 0; j < 20; j++) {
         ((s16*)&g_SoundVolumeController)[j - 16] = 0;
@@ -70,20 +73,6 @@ void func_8001B970(void) {
     g_GameResumeScene = 0;
 }
 #endif
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 extern u8 g_SystemStreamedFileIndex;
 extern s32 g_SystemStreamedFileBuffer;

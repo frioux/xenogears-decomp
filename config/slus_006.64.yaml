@@ -69,15 +69,14 @@ segments:
       - [0x8E64, .rodata, system/temp1]
       - [0x8EE0, .rodata, system/temp2]
       - [0x90CC, rodata]
+      - [0x90EC, .rodata, system/libarchive]
       - [0x90F4, .rodata, system/archive]
-      - [0x9144, rodata]
       - [0x9180, .rodata, system/model]
       - [0x9198, rodata]
       - [0x9258, .rodata, system/memory]
       - [0x927C, .rodata, system/system]
-      - [0x92BC, rodata]
-      # NB: this is a jumptable consumed by the asm segment at 0x26644
-      - [0x9358, .rodata, system/controller_c]
+      - [0x92BC, .rodata, system/controller]
+      - [0x9330, .rodata, system/printf]
       - [0x93DC, .rodata, system/sound]
       - [0x93F0, rodata]
       - [0x9418, .rodata, psyq/libc_sprintf] # the 45-word jtbl is Sprintf's
@@ -98,44 +97,30 @@ segments:
       - [0xA16C, c, main/main_loop]
       - [0xA9E4, c, system/kernel_menu]
       - [0xADCC, c, system/temp3]
-      # The original temp3 object ends here (round 447 measured it): func_8001B970 wants
-      # g_GameResumeScene/g_MenuSavedMainMenuChoice gp-relative while
-      # GameSetUpDisplayAndChangeState wants them absolute.
+      # A separate object: it defines g_GameResumeScene and g_GameSelectedSkinLoadPending
+      # (%gp_rel here), which temp3's GameSetUpDisplayAndChangeState reaches with %hi/%lo.
       - [0xC170, c, system/temp3_b]
       - [0xC5DC, c, system/menu]
       - [0xD0DC, c, system/work_list]
       - [0xDCE8, c, system/rendering]
-      # The four contiguous atfree stubs (func_8001E3D8 .. func_8001F1D4, file
-      # 0xEBD8..0xFD30): their original object ends a `jal free` with a cdk -G0
-      # addiu in the delay slot, which no other preset in this family produces, so
-      # that run gets its own cdk -G0 TU. The tail after it is another TU again so
-      # the head's name stays on the head.
-      - [0xEBD8, c, system/rendering_atfree]
-      - [0xFD30, c, system/rendering_b]
-      # GraphicsDrawPauseLetters and func_8001FB30: the original object was built
-      # with the cdk compiler, so this range needs its own TU and preset.
-      - [0x102B4, c, system/rendering_pause_text]
-      - [0x103A4, c, system/animation_scripts]
+      - [0x102B4, c, system/animation_scripts]
       - [0x1320C, c, system/graphics]
       - [0x1332C, c, system/temp1] # Graphics stuff
       - [0x150D4, c, system/temp2] # more graphics stuff
-      # The func_80026BA4 object reached g_GfxCurWorkBuffer absolutely while its
-      # neighbours need the %gp_rel form (round 448 lever), so it gets its own TU.
+      # A separate object: it reaches g_GfxCurWorkBuffer and g_GfxCurWorkBufferEnd with
+      # %hi/%lo, temp2 defines them and uses %gp_rel.
       - [0x173A4, c, system/temp2_b]
-      # The original temp2 object ends at func_8002709C: that function and the
-      # three after it want the 2.6.0 compiler while the head needs 2.7.2-cdk.
-      - [0x1789C, c, system/temp2_r1]
-      - [0x18564, c, graphics/line_scroll]
-      - [0x18A30, c, system/libarchive]
+      - [0x1789C, c, graphics/line_scroll]
+      - [0x1884C, c, system/libarchive]
       - [0x19E90, c, system/archive]
       - [0x1CBE8, c, system/model]
       - [0x22094, c, system/memory]
+      # A separate object: g_HeapDebugPrintfFn is %gp_rel in memory and %hi/%lo here.
       - [0x235CC, c, system/heap_debug]
       - [0x23688, hasm, util/lzss]
       - [0x23754, c, system/system]
       - [0x25E9C, c, system/controller]
-      - [0x26644, c, system/controller_b]
-      - [0x26C20, c, system/controller_c]
+      - [0x26EE0, c, system/printf]
       - [0x274D8, c, system/font]
       - [0x28078, c, system/archive_b]
       - [0x28388, c, system/sound]

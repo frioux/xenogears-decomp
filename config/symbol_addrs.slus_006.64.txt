@@ -1031,7 +1031,7 @@ func_800379C8 = 0x800379C8;
 ArchiveNoOp = 0x800379D0;
 ArchiveStartStreamedFilePair = 0x800379D8;
 
-// system/controller_b
+// system/controller
 ControllerUpdatePlayTime = 0x80035E44;
 ControllerDumpVramToTim = 0x80035F1C;
 ControllerDumpVramToRgb = 0x80035FF8;
@@ -1046,10 +1046,10 @@ ControllerSetDebugBreak = 0x800363E0;
 ControllerSetFrameCallback = 0x800363F0;
 ControllerSetFlag80050200 = 0x80036400;
 ControllerIsStateStackFull = 0x80036410;
-
-// system/controller_c
 ControllerMergeStates = 0x80036420;
 ControllerDebugPrintBuffer = 0x80036528;
+
+// system/printf
 ControllerSetPrintFunc = 0x800366E0;
 ControllerPrintChar = 0x800366F0;
 func_80036718 = 0x80036718;
@@ -1516,8 +1516,6 @@ g_StrErrorFailureSize = 0x80018238;
 g_StrErrorFailurePointer = 0x80018258;
 g_GameErrorCount = 0x8004F2BC;
 g_ArchiveCurEntryIndex = 0x80059F0C;
-g_StrArchiveOffsetFormat = 0x800188EC;
-g_StrArchivePathFormat = 0x800188F0;
 g_IsBattle = 0x800591AD;
 g_BattleStageData = 0x800658C8;
 g_BattleSoundBankMain = 0x8005919C;
@@ -1574,10 +1572,6 @@ g_WorldMapSaveBlock = 0x8005A4E4;
 g_BattleOptionFlags = 0x8006F980;
 g_BattleResultCode = 0x80050622;
 g_GameWdsEntries = 0x80062518;
-g_StrArchiveDebugStreamState = 0x80018944;
-g_StrArchiveDebugCounters = 0x80018954;
-g_StrArchiveDebugImageRect = 0x80018964;
-g_StrArchiveDebugChunkHeights = 0x80018974;
 g_ArchiveFilePositionErrorCount = 0x8004FDE4;
 g_ArchivePendingReadCount = 0x8004FDFC;
 g_ArchiveStreamWritePointer = 0x8004FE08;
@@ -1802,3 +1796,5 @@ g_MenuBattleWordTableShadow = 0x8006F958;
 D_80056978 = 0x80056978;
 g_FieldPartyGearRideSnapshot = 0x8006BE2C;
 g_FieldSavedWdsEntrySlot3 = 0x80062524;
+g_BattleStateWork = 0x800C3EB0; // battle overlay state read by func_8001FBE4
+g_BattleActorList = 0x800D363C; // battle overlay list read by func_8001FBE4

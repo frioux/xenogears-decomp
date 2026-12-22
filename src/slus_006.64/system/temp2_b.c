@@ -2,19 +2,11 @@
 #include "system/menu.h"
 #include "psyq/inline_c.h"
 
-// Split out of system/temp2 at file 0x173A4 (config/slus_006.64.yaml): the original
-// object that owned func_80026BA4 reached g_GfxCurWorkBuffer/g_GfxCurWorkBufferEnd
-// with the assembler's ABSOLUTE expansion (lui %hi then lw %lo), i.e. neither symbol
-// was in that TU's small data. include/system/animation.h declares both as tentative
-// definitions, and maspsx rewrites every reference to a tentative definition to
-// %gp_rel, which the matched neighbours (GfxQueueSpriteTileData, GfxSetRenderContext,
-// SpriteDrawTile) need. One TU cannot produce both shapes, so this unit declares the
-// two symbols extern and nothing else moves.
+// Not part of temp2: that file defines these two (%gp_rel), this one reaches them with %hi/%lo.
 extern void* g_GfxCurWorkBuffer;
 extern void* g_GfxCurWorkBufferEnd;
 
-// Queues one semi-transparent textured quad per record of the dirent. This unit reaches
-// g_GfxCurWorkBuffer absolutely (see the top of the file).
+// Queues one semi-transparent textured quad per record of the dirent.
 void func_80026BA4(MenuResourceDirectory* dir, u32 index, s32 x, s32 y, u_long* ot) {
     MenuResourceDirentTextureMetadata* pDirent;
     MenuResourceTextureMetadata* pData;

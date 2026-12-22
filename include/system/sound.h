@@ -379,6 +379,7 @@ extern SpuVolume g_SoundReverbDepth;
 extern CdlATV g_SoundCdRomAttenuation;
 
 extern s32 SoundCalculateAudioManagerSize(s32 elementCount);
+extern void SoundResetEnvelope(AudioEnvelope* pEnvelope);
 extern void SoundSetVolumeWithPhase(s32, SpuVolume*, s32);
 
 #endif

@@ -5,11 +5,8 @@
 
 typedef s32 (*ArchiveCompareFn)(u8* pA, u8* pB);
 
-// PARKED 99.94 (316 bytes, retail's size and instruction stream). One line differs: the inner
-// loop's back edge. Retail: mflo t0 / addu s1,t0,s6 / LABEL / nop / mult. Ours: the label lands
-// after the hazard nop (bnez +0x78 vs +0x74), because maspsx emits the mflo follower and its nop as
-// one unit and appends the label afterwards. Needs a maspsx change (collect a following label
-// before appending the nop in _handle_mflo_mfhi), not a C change.
+// PARKED 99.94: maspsx puts the inner loop's label after the mflo hazard nop, retail before it
+// (class maspsx-label-order in tools/rounds/next_round.py). No C change reaches it.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive_b", func_80037878);
 #else
@@ -37,48 +34,11 @@ void func_80037878(u8* pData, s32 nCount, s32 nSize, ArchiveCompareFn pCompare) 
 }
 #endif
 
-
-
-
-
-
-
 // Hand-written assembly: the address of the stored word is built in $t0.
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive_b", func_800379B4);
 
-
-
-
-
-
-
-
-
-
-
-
+// Hand-written: `j FontPrintf` / `nop`, a tail call that no gcc 2.x MIPS port emits.
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive_b", func_800379C8);
-/* PARKED 0%. Retail is 8 bytes: `j FontPrintf` + `nop` - the disc word at 0x281C8
-   is 0x0800DC03 (opcode 2, target 0x8003700C), no frame and a0 untouched, i.e. a
-   SIBLING CALL that forwards the caller's arguments unchanged (callers in
-   archive.c, field/scripts/virtual_machine.c and heap_debug.c pass up to five,
-   and FontPrintf is variadic).
-   RE-MEASURED (round 422, live, not stale): the variadic spelling
-   `func_800379C8(char* pFormat, ...) { FontPrintf(pFormat); }` is 48 bytes /
-   12 insns (the a1-a3 save area plus subu sp / sw ra / jal / lw ra / addu sp /
-   j ra) and the one-argument spelling is 32 bytes / 8 insns. Both 0.00%.
-   NOT EXPRESSIBLE ON THIS TOOLCHAIN: gcc 2.7.2 MIPS has no sibcall patterns -
-   checked in the compiler source this round, /private/tmp/gcc-2.7.2.3/config/
-   mips/mips.md has no sibcall/sib_call define_expand (neither does 2.8.1's), they
-   arrive in gcc 3.x. Probed earlier with cc1_probe.sh under the unit's flags: the
-   call still frames and `jal`s with -foptimize-sibling-calls and with a
-   `__attribute__((noreturn))` callee declaration.
-   - gcc-2.6.0 and 2.7.2-cdk 0%, gcc 2.8.1 frames + jal too (round 406).
-   No other glabel in the linked binary or in any overlay starts with `j`, so
-   retail's 8 bytes are a hand-written thunk or a compiler this project lacks.
-   Levers: delay slot / c-a-bare-j-tail-call-thunk. Report SIBLING_CALL; a lone
-   `j`-first glabel is not worth further diff runs. Leave as INCLUDE_ASM.
-*/
 
 void ArchiveNoOp(void) {
 }

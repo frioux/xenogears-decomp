@@ -2,12 +2,13 @@
 #include "system/archive.h"
 #include "psyq/pc.h"
 #include "psyq/libcd.h"
+#include "psyq/libgpu.h"
+#include "psyq/libgte.h"
 
 // Temp
 extern int func_800286CC(void);
 
 #define ARCHIVE_DEBUG_BLOCK_HEADER_SIZE 0x20
-#define ARCHIVE_STREAM_FILE_READY 3
 
 // Sectors of the archive that hold the directory table and the file offset table.
 #define ARCHIVE_TABLE_SECTOR 0x18
@@ -19,7 +20,6 @@ extern s32 g_ArchiveStreamQueue;
 extern s32 g_ArchiveStreamQueueIndex;
 extern u16 g_ArchiveStreamReadSectionId;
 extern u32 g_ArchiveCurEntryIndex;
-extern void GfxDrawArchiveReadRetry(int, int, int, int);
 extern int ArchiveDecodeSizeAligned(int entryIndex);
 extern s16 g_ArchiveDebugStreamSectionCount;
 extern s8* g_ArchiveStreamWritePointer;
@@ -38,14 +38,6 @@ typedef struct {
     /* 0x8 */ u16 unk8;
 } ArchiveDebugSectorHeader;
 
-// Stream file: the section count, then a section table of `sectionCount` entries.
-// The payload starts STREAM_FILE_HEADER_SIZE past the count, so the table has room
-// for its first entries inside the header.
-typedef struct {
-    /* 0x0 */ s32 sectionCount;
-    /* 0x4 */ ArchiveStreamFileSectionHeader sections[1];
-} ArchiveStreamFileHeader;
-
 // Archive header table, read from sector ARCHIVE_HEADER_SECTOR in ArchiveInit: one
 // sector offset per directory entry, then the disc number.
 typedef struct {
@@ -59,6 +51,71 @@ typedef struct {
     /* 0x0 */ u8 sector[3];
     /* 0x3 */ u8 size[4];
 } ArchiveEntry; // Size: 0x7
+
+extern void* FontLoadFont(int startX, int startY, int width, int height, int maxLetters, unsigned int flags,
+    int texpageX, int texpageY, int clutX, int clutY, void* pCompressedFontFile);
+extern void FontDrawLetters(void* ot);
+
+// Debug feedback for a failing CD read: flashes the screen on every retry, and
+// on the last one paints it white and dumps the current archive entry forever.
+// The frame is packed tightly (rect 0x30, drawEnv 0x38, dispEnv 0x94, ot 0xA8),
+// which a compiler that rounds every BLK local up to 8 only produces when the
+// four of them are members of one aggregate.
+void GfxDrawArchiveReadRetry(int entryIndex, int r, int g, int b) {
+    struct {
+        RECT rect;
+        DRAWENV drawEnv;
+        DISPENV dispEnv;
+        u_long ot[16];
+    } gfx;
+
+    gfx.rect.x = entryIndex * 10 + 10;
+    gfx.rect.y = 0;
+    gfx.rect.w = 8;
+    gfx.rect.h = 0x1C0;
+
+    if (entryIndex + 1 >= 4) {
+        r = 0xFF;
+        g = 0xFF;
+        b = 0xFF;
+    }
+
+    ClearImage(&gfx.rect, r, g, b);
+    DrawSync(0);
+
+    if (entryIndex + 1 < 4)
+        return;
+
+    ResetGraph(0);
+    InitGeom();
+
+    SetDefDrawEnv(&gfx.drawEnv, 0, 0, 0x140, 0x100);
+    SetDefDispEnv(&gfx.dispEnv, 0, 0, 0x140, 0xF0);
+    gfx.drawEnv.dtd = 0;
+    gfx.drawEnv.isbg = 0;
+    gfx.drawEnv.dfe = 1;
+    gfx.dispEnv.isinter = 0;
+    PutDrawEnv(&gfx.drawEnv);
+    PutDispEnv(&gfx.dispEnv);
+
+    FontLoadFont(0x10, 0x10, 0x280, 0xF0, 0x400, 0, 0x280, 0, 0x280, 0x100, NULL);
+    SetDispMask(1);
+
+    gfx.rect.x = 0;
+    gfx.rect.y = 0;
+    gfx.rect.w = 0x280;
+    gfx.rect.h = 0x30;
+    ClearImage(&gfx.rect, 0, 0, 0);
+
+    for (;;) {
+        ClearOTagR(gfx.ot, 8);
+        FontPrintf("\n%d", g_CurArchiveOffset + g_ArchiveCurEntryIndex - 1);
+        FontPrintf("\n%s", ArchiveGetFilePath(g_ArchiveCurEntryIndex));
+        FontDrawLetters(gfx.ot);
+        DrawOTag(&gfx.ot[7]);
+        DrawSync(0);
+    }
+}
 
 void ArchiveInit(u32 pArchiveTable, u32 pHeaderTable, u32 pDebugTable) {
     g_ArchiveCdReadStartCount = 0;

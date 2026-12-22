@@ -42,6 +42,7 @@
 #define ARCHIVE_CD_DRIVE_ERR_RESET_MODE 0x6
 
 #define ARCHIVE_STREAM_FILE_NOT_LOADED 0x0
+#define ARCHIVE_STREAM_FILE_READY 0x3
 
 typedef struct {
     u_short state;
@@ -49,6 +50,14 @@ typedef struct {
     u_short size; // In # file sectors
     u_short unk2;
 } ArchiveStreamFileSectionHeader;
+
+// Stream file: the section count, then a section table of `sectionCount` entries.
+// The payload starts STREAM_FILE_HEADER_SIZE past the count, so the table has room
+// for its first entries inside the header.
+typedef struct {
+    /* 0x0 */ s32 sectionCount;
+    /* 0x4 */ ArchiveStreamFileSectionHeader sections[1];
+} ArchiveStreamFileHeader;
 
 typedef struct {
     /* 0x0 */ u16 archiveIndex;

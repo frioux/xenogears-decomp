@@ -4,9 +4,6 @@
 #include "psyq/libcd.h"
 #include "psyq/libgpu.h"
 
-// shortcut: libarchive.c carries its own copy of this section state; move both to archive.h
-// when the header is next touched (it already owns ARCHIVE_STREAM_FILE_NOT_LOADED).
-#define ARCHIVE_STREAM_FILE_READY 3
 // sector read errors tolerated before the drive is halted
 #define ARCHIVE_READ_RETRY_MAX 3
 
@@ -14,12 +11,6 @@ extern s8* g_ArchiveStreamWritePointer;
 extern StreamDataQueueEntry* g_ArchiveStreamQueue;
 extern s32 g_ArchiveStreamQueueCount;
 extern s32 g_ArchiveStreamQueueIndex;
-// Stream file: the section count, then a section table of `sectionCount` entries (libarchive.c has
-// its own copy of this type).
-typedef struct {
-    /* 0x0 */ s32 sectionCount;
-    /* 0x4 */ ArchiveStreamFileSectionHeader sections[1];
-} ArchiveStreamFileHeader;
 
 extern s16 g_ArchiveStreamReadSectionId;
 extern u16 g_ArchiveStreamNextSectionId;
@@ -42,10 +33,6 @@ extern void ArchiveCdDataSync(int);
 extern int ArchiveDecodeSizeAligned(int);
 extern int ArchiveDecodeSectorAligned(int);
 extern s32 g_ArchiveCurFileSector;
-extern char g_StrArchiveDebugStreamState[];
-extern char g_StrArchiveDebugCounters[];
-extern char g_StrArchiveDebugImageRect[];
-extern char g_StrArchiveDebugChunkHeights[];
 extern void func_800379C8(char*, ...);
 extern s32 g_ArchiveImageBlocksLeft;
 extern int g_ArchiveStreamFileHandle;
@@ -1462,10 +1449,10 @@ void ArchiveImageStreamProcessSector(void) {
 }
 
 void ArchivePrintDebugState(void) {
-    func_800379C8(g_StrArchiveDebugStreamState, g_ArchiveTable, g_ArchiveStreamWritePointer, g_ArchiveStreamSections);
-    func_800379C8(g_StrArchiveDebugCounters, g_ArchiveStreamSectionCount, g_ArchiveStreamQueueIndex, g_ArchiveImageBlocksLeft, g_ArchiveImageChunksLeft);
-    func_800379C8(g_StrArchiveDebugImageRect, g_ArchiveImageRectX, g_ArchiveImageRectY, g_ArchiveImageRectW, g_ArchiveImageChunkHeights);
-    func_800379C8(g_StrArchiveDebugChunkHeights, g_ArchiveImageChunkHeights[0], g_ArchiveImageChunkHeights[1], g_ArchiveImageChunkHeights[2]);
+    func_800379C8("F%8x A%8x S%8x\n", g_ArchiveTable, g_ArchiveStreamWritePointer, g_ArchiveStreamSections);
+    func_800379C8("%d %d %d %d\n", g_ArchiveStreamSectionCount, g_ArchiveStreamQueueIndex, g_ArchiveImageBlocksLeft, g_ArchiveImageChunksLeft);
+    func_800379C8("%d %d %d %8x\n", g_ArchiveImageRectX, g_ArchiveImageRectY, g_ArchiveImageRectW, g_ArchiveImageChunkHeights);
+    func_800379C8("%d %d %d\n", g_ArchiveImageChunkHeights[0], g_ArchiveImageChunkHeights[1], g_ArchiveImageChunkHeights[2]);
 }
 
 u32 ArchiveGetDebugTable(void) {
