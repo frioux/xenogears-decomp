@@ -474,6 +474,14 @@ extern u32 g_GfxWorkListCapacity;
 extern u8 g_IsBattle;
 extern SpriteData* D_800C3E1C;
 
+// Retail's size (716 bytes). Only residual: retail compares the unkA8_0 bit in $v0 against 1 in $v1.
+// Probe that matches: `isSet = unkA8_0; do {} while (0); speed = 1; if (isSet == speed)`.
+// Without the empty loop that spelling is 98.88% (`li v1,1` and `andi v0,v0,1` swap places).
+// Lead: something ends a block between the bit read and the constant, e.g. a macro or inline test.
+// Ruled out: switch, u8 isSet, reading the bit into `speed` or `value`, setting speed before the read.
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023538);
+#else
 void func_80023538(SpriteData* pSpriteData, u16* pAnimEntry) {
     SpriteDataI1* pBase;
     SpriteDataI1* pSpriteBase;
@@ -488,7 +496,6 @@ void func_80023538(SpriteData* pSpriteData, u16* pAnimEntry) {
     s32 factor;
     s32 scale;
     s32 speed;
-    s32 isSet;
 
     pSpriteData->pCurAnimation = pAnimEntry;
     offset = pAnimEntry[1] + 2;
@@ -555,13 +562,7 @@ void func_80023538(SpriteData* pSpriteData, u16* pAnimEntry) {
     ((SpriteBitsView*)pSpriteData)->unkA8_28 = 2;
     ((SpriteBitsView*)pSpriteData)->unkA8_11 = 0x3F;
     if (pSpriteData->field_0x7C != NULL) {
-        isSet = ((SpriteBitsView*)pSpriteData)->unkA8_0;
-        // The empty loop and the reuse of `speed` for the constant only steer
-        // register allocation: retail compares in v0 against 1 in v1.
-        do {
-        } while (0);
-        speed = 1;
-        if (isSet == speed) {
+        if (((SpriteBitsView*)pSpriteData)->unkA8_0 == 1) {
             pOpaque = pSpriteData->field_0x7C;
             pOpaque->field_0x4 = 0;
             pOpaque->field_0x0 = 0;
@@ -569,6 +570,7 @@ void func_80023538(SpriteData* pSpriteData, u16* pAnimEntry) {
         }
     }
 }
+#endif
 void func_80023804(SpriteData* pSpriteData) {
     SpriteBitsView* pBits = (SpriteBitsView*)pSpriteData;
     u32* pFlagsA8;
