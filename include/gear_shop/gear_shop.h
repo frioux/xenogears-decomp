@@ -38,7 +38,7 @@ extern u8  g_GearShopDebugEnabled;
 #define TEX_PAIR_TEXT   1
 
 extern int g_GearShopSubmenuTextureIds[]; // MENU_TEX_BALL_CURSOR_8
-extern int D_801D69A4[];
+extern int g_GearShopSubmenuTextTextureIds[];
 // = {
 //    Buy Submenu
 //                             MENU_TEX_STRING_WEAPONS,
@@ -120,19 +120,11 @@ extern u16 g_GearShopGearMaxFuelX;
 extern u16 g_GearShopGearMaxFuelY;
 extern u16 g_GearShopGearWeightX;
 extern u16 g_GearShopGearWeightY;
-extern u8  g_GearShopGearPilotIds[9];
+extern u8  g_GearShopGearPilotIds[10];
 
 extern POLY_FT4 g_GearShopDebugDigitPrims[];
 
-extern s8  D_801D70FD;
 extern s32 g_GearShopDebugPrimCount;
-extern s32 D_801D9050;
-extern s32 D_801D9054;
-extern s32 D_801D9058;
-extern s32 D_801D905C;
-extern s32 D_801D9060;
-extern s32 D_801D9064;
-extern s8  D_801D9083;
 extern int g_gearShopAvailableCharacterCount;
 extern int g_gearShopCurCharacterIndex;
 
@@ -170,5 +162,7 @@ typedef struct {
 } MenuTransitionEffectState; /* size: 0x34 */
 
 extern MenuTransitionEffectState g_gearShopTransitionState;
+
+s32 GearShopMenuRenderBuyItemRows(s32 scrollOffset, s32 funds, u8* pItemAffordable);
 
 #endif

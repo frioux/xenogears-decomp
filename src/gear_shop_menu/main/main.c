@@ -25,7 +25,7 @@
 #define MENU_GEAR_SHOP_CHARACTER_FLAG_MASK 0x77F
 // One character's portrait TIM block in the decompressed portrait archive
 #define MENU_CHARACTER_TIM_SIZE 0xB20
-// Entries of g_GearShopSubmenuTextureIds / D_801D69A4 one main-menu option owns
+// Entries of g_GearShopSubmenuTextureIds / g_GearShopSubmenuTextTextureIds one main-menu option owns
 #define MENU_SUBMENU_TEXTURE_STRIDE 8
 // g_Menu->windows[] slot of the modal confirmation dialog
 #define MENU_CONFIRMATION_WINDOW_INDEX 4
@@ -54,19 +54,19 @@ extern SoundFile* g_MenuSedsFile;
 /*
  * this function doesn't seem to get called by anything, possibly dead code?
  */
-u16 GearShopMenuGetRandomInRange(u16 arg0, u16 arg1) {
+u16 GearShopMenuGetRandomInRange(u16 min, u16 max) {
     s32 delta;
     s32 result;
 
-    if(arg0 != 0xffff) {
+    if(min != 0xffff) {
         result = 0;
-        if(arg1 != 0) {
-            if(arg0 == arg1) {
-                return arg0;
+        if(max != 0) {
+            if(min == max) {
+                return min;
             }
-            delta = arg1 - arg0;
+            delta = max - min;
             if (delta <= 0xFFFE) {
-                return arg0 + ((u16)rand() % (delta+1));
+                return min + ((u16)rand() % (delta+1));
             }
             result = (u16)rand();
             return result;
@@ -350,7 +350,7 @@ void GearShopMenuResetRenderContext(void) {
     g_Menu->renderContext = 0;
 }
 
-void GearShopMenuInitializeMenuStringPolys(MenuString* pMenuString, s32 arg1, s32 arg2, u8 attributes) {
+void GearShopMenuInitializeMenuStringPolys(MenuString* pMenuString, s32 index, s32 texVOffset, u8 attributes) {
     s32 tpage_offset;
     int i;
     POLY_FT4* quad;
@@ -365,11 +365,11 @@ void GearShopMenuInitializeMenuStringPolys(MenuString* pMenuString, s32 arg1, s3
         setRGB0(quad, 0x80, 0x80, 0x80);
 
         if (!attributes) {
-            pMenuString->palette = (arg1 & 1);
+            pMenuString->palette = (index & 1);
             setTPage(quad, 0, 0, 0x140, 0);
 
-#define texCoordV  (((arg1 + arg2) / 4) * FONT_LETTER_HEIGHT)
-#define texCoordU  (((arg1 / 2) & 1) << 7)
+#define texCoordV  (((index + texVOffset) / 4) * FONT_LETTER_HEIGHT)
+#define texCoordU  (((index / 2) & 1) << 7)
 
             setUV4(
                 quad,
@@ -391,8 +391,8 @@ void GearShopMenuInitializeMenuStringPolys(MenuString* pMenuString, s32 arg1, s3
             setTPage(quad, 0, 0, 0x180, 0x80);
             quad->tpage = tpage_offset | quad->tpage;
 
-#define texCoordU ((arg1 & 1) * 0x60)
-#define texCoordV (((arg1 / 2) * FONT_LETTER_HEIGHT) + arg2)
+#define texCoordU ((index & 1) * 0x60)
+#define texCoordV (((index / 2) * FONT_LETTER_HEIGHT) + texVOffset)
 
             setUV4(
                 quad,
@@ -410,7 +410,7 @@ void GearShopMenuInitializeMenuStringPolys(MenuString* pMenuString, s32 arg1, s3
     pMenuString->hasVertices = 0;
 }
 
-void ShopMenuInitializeMenuStrings(MenuString* pStringList, u8* pStringIdList, s32 yOffset, s32 count) {
+void GearShopMenuRenderStringsToVram(MenuString* pStringList, u8* pStringIdList, s32 yOffset, s32 count) {
     s32 yPos;
     s32 i;
     u32 offset;
@@ -468,7 +468,7 @@ void GearShopMenuFillVramRectWhite(void) {
 void GearShopMenuInitializeMenuStrings(void) {
     SystemTransferPaletteToVRAM(0, 0x1D1);
     g_Menu->titleStrings[0].pVramBuffer = HeapAlloc(0x38E, 0);
-    ShopMenuInitializeMenuStrings(g_Menu->titleStrings, &g_MenuStringIds, 0, 4);
+    GearShopMenuRenderStringsToVram(g_Menu->titleStrings, &g_MenuStringIds, 0, 4);
     GearShopMenuFillVramRectWhite();
 }
 
@@ -489,28 +489,28 @@ void GearShopMenuInitializeWindowBorders(void) {
     ResourceHelperGetTexCoords(g_Menu->resources, MENU_TEX_WINDOW_BORDER_RIGHT, &g_Menu->texCount3, &g_Menu->texPage3, &g_Menu->clutX3, &g_Menu->clutY3, &g_Menu->texPageX3, &g_Menu->texPageY3);
 }
 
-void GearShopMenuSetSelectionCursor(s32 arg0, u8 doInit) {
-    func_8002675C(g_Menu->resources, MENU_TEX_POINTER_CURSOR, g_Menu->pCursorPrims->polysPointerCursor, g_Menu->renderContext, g_SelectionCursorX[arg0], g_SelectionCursorY[arg0], 0x1000U);
+void GearShopMenuSetSelectionCursor(s32 cursorIndex, u8 doInit) {
+    func_8002675C(g_Menu->resources, MENU_TEX_POINTER_CURSOR, g_Menu->pCursorPrims->polysPointerCursor, g_Menu->renderContext, g_SelectionCursorX[cursorIndex], g_SelectionCursorY[cursorIndex], 0x1000U);
     g_Menu->pCursorPrims->cursorRenderContext = (u8) g_Menu->renderContext;
 
     if (doInit) {
         setXY4(&g_Menu->pCursorPrims->polyG4s[g_Menu->renderContext],
-               g_SelectionCursorX[arg0] + 0x14, g_SelectionCursorY[arg0] - 0x24,
-               g_SelectionCursorX[arg0] + (g_Menu->pCursorPrims->shadeWidth + 0x14), g_SelectionCursorY[arg0] - 0x24,
-               g_SelectionCursorX[arg0] + 0x14, g_SelectionCursorY[arg0] - 0x14,
-               g_SelectionCursorX[arg0] + (g_Menu->pCursorPrims->shadeWidth + 0x14), g_SelectionCursorY[arg0] - 0x14
+               g_SelectionCursorX[cursorIndex] + 0x14, g_SelectionCursorY[cursorIndex] - 0x24,
+               g_SelectionCursorX[cursorIndex] + (g_Menu->pCursorPrims->shadeWidth + 0x14), g_SelectionCursorY[cursorIndex] - 0x24,
+               g_SelectionCursorX[cursorIndex] + 0x14, g_SelectionCursorY[cursorIndex] - 0x14,
+               g_SelectionCursorX[cursorIndex] + (g_Menu->pCursorPrims->shadeWidth + 0x14), g_SelectionCursorY[cursorIndex] - 0x14
         );
 
         setXY3(&g_Menu->pCursorPrims->lines1[g_Menu->renderContext],
-               g_SelectionCursorX[arg0] + 0x14, g_SelectionCursorY[arg0] - 0x24,
-               g_SelectionCursorX[arg0] + (g_Menu->pCursorPrims->shadeWidth + 0x14), g_SelectionCursorY[arg0] - 0x24,
-               g_SelectionCursorX[arg0] + (g_Menu->pCursorPrims->shadeWidth + 0x14), g_SelectionCursorY[arg0] - 0x14
+               g_SelectionCursorX[cursorIndex] + 0x14, g_SelectionCursorY[cursorIndex] - 0x24,
+               g_SelectionCursorX[cursorIndex] + (g_Menu->pCursorPrims->shadeWidth + 0x14), g_SelectionCursorY[cursorIndex] - 0x24,
+               g_SelectionCursorX[cursorIndex] + (g_Menu->pCursorPrims->shadeWidth + 0x14), g_SelectionCursorY[cursorIndex] - 0x14
         );
 
         setXY3(&g_Menu->pCursorPrims->lines2[g_Menu->renderContext],
-               g_SelectionCursorX[arg0] + 0x14, g_SelectionCursorY[arg0] - 0x24,
-               g_SelectionCursorX[arg0] + 0x14, g_SelectionCursorY[arg0] - 0x14,
-               g_SelectionCursorX[arg0] + (g_Menu->pCursorPrims->shadeWidth + 0x14), g_SelectionCursorY[arg0] - 0x14
+               g_SelectionCursorX[cursorIndex] + 0x14, g_SelectionCursorY[cursorIndex] - 0x24,
+               g_SelectionCursorX[cursorIndex] + 0x14, g_SelectionCursorY[cursorIndex] - 0x14,
+               g_SelectionCursorX[cursorIndex] + (g_Menu->pCursorPrims->shadeWidth + 0x14), g_SelectionCursorY[cursorIndex] - 0x14
         );
 
         g_Menu->pCursorPrims->drawModeRenderContext = (u8) g_Menu->renderContext;
@@ -1184,7 +1184,7 @@ void GearShopMenuSetWindowBorderRight(u_char windowIndex, u_short x, u_short y, 
     }
 }
 
-void GearShopMenuSetWindow(u_char windowIndex, u_short x, u_short y, u_short width, u_short height, u8 arg5, int zIndex, u_char hasScrollbar) {
+void GearShopMenuSetWindow(u_char windowIndex, u_short x, u_short y, u_short width, u_short height, u8 useDefaultMatrix, int zIndex, u_char hasScrollbar) {
     MenuWindow* pWindow;
 
     pWindow = g_Menu->windows[windowIndex];
@@ -1199,7 +1199,7 @@ void GearShopMenuSetWindow(u_char windowIndex, u_short x, u_short y, u_short wid
         GearShopMenuInitializeScrollBar(windowIndex, x, y, width, height);
     }
     pWindow->hasScrollBar = hasScrollbar;
-    pWindow->useDefaultMatrix = arg5;
+    pWindow->useDefaultMatrix = useDefaultMatrix;
     pWindow->zIndex = zIndex;
     pWindow->renderContext = g_Menu->renderContext;
     g_Menu->pManager->shouldRenderWindow[windowIndex] = TRUE;
@@ -1212,7 +1212,7 @@ void GearShopMenuFreeWindow(u_char index) {
     HeapFree(g_Menu->windowParameters[index]);
 }
 
-void GearShopMenuInitializeWindow(u_char windowIndex, u_short x, u_short y, u_short width, u_short height, u_char shouldInitializeHandle, u8 arg6, int zIndex, u_char hasScrollbar) {
+void GearShopMenuInitializeWindow(u_char windowIndex, u_short x, u_short y, u_short width, u_short height, u_char shouldInitializeHandle, u8 useDefaultMatrix, int zIndex, u_char hasScrollbar) {
     MenuWindowParameters* pWindowParameters;
 
     if (windowIndex >= MENU_PREALLOCATED_WINDOW_COUNT) {
@@ -1234,12 +1234,12 @@ void GearShopMenuInitializeWindow(u_char windowIndex, u_short x, u_short y, u_sh
         pWindowParameters->curWidth = 0;
         pWindowParameters->curHeight = 0;
         g_Menu->pManager->isWindowOpening[windowIndex] = TRUE;
-        pWindowParameters->useDefaultMatrix = arg6;
+        pWindowParameters->useDefaultMatrix = useDefaultMatrix;
         pWindowParameters->zIndex = zIndex;
         return;
     }
 
-    GearShopMenuSetWindow(windowIndex, x, y, width, height, arg6, zIndex, hasScrollbar);
+    GearShopMenuSetWindow(windowIndex, x, y, width, height, useDefaultMatrix, zIndex, hasScrollbar);
 }
 
 void GearShopMenuUpdateWindows(void) {
@@ -1548,13 +1548,13 @@ void GearShopMenuRenderWindowBackground(s32 windowId) {
     );
 }
 
-void GearShopMenuRenderWindowBorderCorners(s32 arg0) {
+void GearShopMenuRenderWindowBorderCorners(s32 windowIndex) {
     long interpolation;
     long code;
     MenuWindow *window;
     int i;
 
-    window = g_Menu->windows[arg0];
+    window = g_Menu->windows[windowIndex];
 
     for(i = 0; i < MENU_WINDOW_BORDER_CORNER_COUNT; i++) {
         RotTransPers4(
@@ -1896,9 +1896,9 @@ void GearShopMenuRender(void) {
     GearShopMenuRenderBackgroundDim();
 }
 
-void GearShopMenuPlaySoundEffect(s32 arg0) {
+void GearShopMenuPlaySoundEffect(s32 soundId) {
     if (g_Menu->soundEffectsEnabled) {
-        SoundPlaySoundEffectOnLastPair((g_Menu->pSoundFile->sedId << 0x10) | (arg0 & 0xFF), arg0);
+        SoundPlaySoundEffectOnLastPair((g_Menu->pSoundFile->sedId << 0x10) | (soundId & 0xFF), soundId);
     }
 }
 
@@ -2544,8 +2544,8 @@ void GearShopMenuFree(void) {
     HeapFree(g_Menu);
 }
 
-void GearShopMenuRenderMenuStringsToVram(s32 count, MenuString *menuString, s8 *arg2, s8 *unused) {
-    ShopMenuInitializeMenuStrings(menuString, arg2, 2, (u8)count);
+void GearShopMenuRenderMenuStringsToVram(s32 count, MenuString *menuString, s8 *pStringIds, s8 *unused) {
+    GearShopMenuRenderStringsToVram(menuString, pStringIds, 2, (u8)count);
 }
 
 void GearShopMenuClearStringRenderFlags(u8 count, s8* buffer) {
@@ -2556,10 +2556,10 @@ void GearShopMenuClearStringRenderFlags(u8 count, s8* buffer) {
     }
 }
 
-void GearShopMenuSetMenuStringPosition(s32 arg0, MenuString *pStringList, s32 __unused, int* pPaddingOffsets, u8 *pUnkByteArray, u8 choice, u8 scrollOffset, u8 unkBoolean) {
-    switch(unkBoolean) {
+void GearShopMenuSetMenuStringPosition(s32 count, MenuString *pStringList, s32 unused, int* pPaddingOffsets, u8 *pShouldRenderStrings, u8 choice, u8 scrollOffset, u8 useFixedPosition) {
+    switch(useFixedPosition) {
         case FALSE:
-            GearShopMenuClearStringRenderFlags(arg0, pUnkByteArray);
+            GearShopMenuClearStringRenderFlags(count, pShouldRenderStrings);
 
             setXY4(&pStringList[choice].polys[g_Menu->renderContext],
                 (g_SelectionCursorX[scrollOffset + choice]) + (22 + pPaddingOffsets[choice]), // x0
@@ -2596,7 +2596,7 @@ void GearShopMenuSetMenuStringPosition(s32 arg0, MenuString *pStringList, s32 __
 
     }
     pStringList[choice].renderContext = g_Menu->renderContext;
-    pUnkByteArray[choice] = 1;
+    pShouldRenderStrings[choice] = 1;
 }
 
 void GearShopMenuInitializeShopModeSelectionMenu(int count, int* pResourceIDs) {
@@ -2783,7 +2783,7 @@ void GearShopMenuUpdateSubmenuTextures(u_char offset) {
         // The string texture for the menu option
         g_Menu->pSubmenuPrims->polys500PrimCount += func_8002675C(
             g_Menu->resources,
-            D_801D69A4[((offset + g_Menu->mainMenuChoice) * MENU_SUBMENU_TEXTURE_STRIDE) + (i * 2)],
+            g_GearShopSubmenuTextTextureIds[((offset + g_Menu->mainMenuChoice) * MENU_SUBMENU_TEXTURE_STRIDE) + (i * 2)],
             &g_Menu->pSubmenuPrims->polys500[g_Menu->pSubmenuPrims->polys500PrimCount*2],
             g_Menu->renderContext,
             0xA0,

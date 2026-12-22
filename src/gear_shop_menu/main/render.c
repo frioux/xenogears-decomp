@@ -79,7 +79,6 @@ s32 GearShopMenuGetGearEquipFlags(u8);
 void GearShopMenuComputeTransitionSteps();
 void GearShopMenuUpdateAndRender();
 
-s32 func_801D2B74(s32, s32, u8*);
 
 u8 GameRandomByteRange(int, u8);
 
@@ -300,8 +299,8 @@ void GearShopMenuAnimateOptionMarkers(void) {
 
 void GearShopMenuAnimateOptionHighlight(void) {
     u8 needsUpdate;
-    u16 var_s1;
-    u16 var_s2;
+    u16 y;
+    u16 x;
 
     if (g_Menu->menuUnk8->optionHighlightState) {
         // update timer?
@@ -313,22 +312,22 @@ void GearShopMenuAnimateOptionHighlight(void) {
         needsUpdate = FALSE;
         switch(g_Menu->menuUnk8->optionHighlightState) {
             case MENU_HIGHLIGHT_STATE_HIGHLIGHTING:
-                var_s2 = g_GearShopOptionHighlightX[g_GearShopSubmenuRowIndex[(g_Menu->mainMenuChoice * 4) + g_Menu->subMenuChoice]];
-                var_s1 = g_GearShopOptionHighlightY[g_GearShopSubmenuRowIndex[(g_Menu->mainMenuChoice * 4) + g_Menu->subMenuChoice]];
+                x = g_GearShopOptionHighlightX[g_GearShopSubmenuRowIndex[(g_Menu->mainMenuChoice * 4) + g_Menu->subMenuChoice]];
+                y = g_GearShopOptionHighlightY[g_GearShopSubmenuRowIndex[(g_Menu->mainMenuChoice * 4) + g_Menu->subMenuChoice]];
                 needsUpdate = TRUE;
                 break;
             case MENU_HIGHLIGHT_STATE_LOOPING:
                 if(GameRandomByteRange(0, 0xFF) < 4) {
-                    var_s2 = g_GearShopOptionHighlightX[GameRandomByteRange(0, 5)];
-                    var_s1 = g_GearShopOptionHighlightY[GameRandomByteRange(0, 5)];
+                    x = g_GearShopOptionHighlightX[GameRandomByteRange(0, 5)];
+                    y = g_GearShopOptionHighlightY[GameRandomByteRange(0, 5)];
                     needsUpdate = TRUE;
                 }
                 break;
         }
 
         if(needsUpdate) {
-            g_Menu->menuUnk8->optionHighlightX = var_s2;
-            g_Menu->menuUnk8->optionHighlightY = var_s1;
+            g_Menu->menuUnk8->optionHighlightX = x;
+            g_Menu->menuUnk8->optionHighlightY = y;
         }
 
         g_Menu->menuUnk8->optionHighlightPrimCount = func_8002675C(g_Menu->resources,
@@ -369,7 +368,7 @@ void GearShopMenuAnimateOptionHighlight(void) {
 void GearShopMenuAnimatePanelSparkles(void) {
     MenuUnk8* pMenu;
     int i;
-    short t1, t2;
+    short x, y;
 
     pMenu = g_Menu->menuUnk8;
 
@@ -378,10 +377,10 @@ void GearShopMenuAnimatePanelSparkles(void) {
             g_Menu->menuUnk8->sparkleTimer--;
         } else {
             if(GameRandomByteRange(0, 0xFF) < 8) {
-                t1 = g_GearShopSparkleX[GameRandomByteRange(0, 5)];
-                t2 = g_GearShopSparkleY[GameRandomByteRange(0, 5)];
-                g_Menu->menuUnk8->sparkleX = t1;
-                g_Menu->menuUnk8->sparkleY = t2;
+                x = g_GearShopSparkleX[GameRandomByteRange(0, 5)];
+                y = g_GearShopSparkleY[GameRandomByteRange(0, 5)];
+                g_Menu->menuUnk8->sparkleX = x;
+                g_Menu->menuUnk8->sparkleY = y;
             }
 
             for(i = 0; i < MENU_SPARKLE_GLYPH_COUNT; i++) {
@@ -527,15 +526,15 @@ void GearShopMenuBuildGearStatsGraphics(void) {
     g_Menu->menuUnk8->gearStatStringsRenderContext = g_Menu->renderContext;
 }
 
-void GearShopMenuLoadGearModelFiles(u_char gearId, u8 arg1) {
+void GearShopMenuLoadGearModelFiles(u_char gearId, u8 modelIndex) {
     ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
 
-    g_Menu->pGearModelArchiveData[arg1]->pModelSource = HeapAlloc(ArchiveDecodeAlignedSize(g_GearShopGearModelFileIds[gearId]), 0);
-    ArchiveReadFileToBuffer(g_GearShopGearModelFileIds[gearId], g_Menu->pGearModelArchiveData[arg1]->pModelSource, 0, 0x80);
+    g_Menu->pGearModelArchiveData[modelIndex]->pModelSource = HeapAlloc(ArchiveDecodeAlignedSize(g_GearShopGearModelFileIds[gearId]), 0);
+    ArchiveReadFileToBuffer(g_GearShopGearModelFileIds[gearId], g_Menu->pGearModelArchiveData[modelIndex]->pModelSource, 0, 0x80);
     ArchiveCdDataSync(0);
 
-    g_Menu->pGearModelArchiveData[arg1]->pModelArchive = HeapAlloc(ArchiveDecodeAlignedSize(g_GearShopGearModelFileIds[gearId] + 1), 0);
-    ArchiveReadFileToBuffer(g_GearShopGearModelFileIds[gearId] + 1, g_Menu->pGearModelArchiveData[arg1]->pModelArchive, 0, 0x80);
+    g_Menu->pGearModelArchiveData[modelIndex]->pModelArchive = HeapAlloc(ArchiveDecodeAlignedSize(g_GearShopGearModelFileIds[gearId] + 1), 0);
+    ArchiveReadFileToBuffer(g_GearShopGearModelFileIds[gearId] + 1, g_Menu->pGearModelArchiveData[modelIndex]->pModelArchive, 0, 0x80);
     ArchiveCdDataSync(0);
 
     ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
@@ -543,8 +542,8 @@ void GearShopMenuLoadGearModelFiles(u_char gearId, u8 arg1) {
 
 void GearShopMenuCreateGearModel(u8 modelIndex, u8 gearId) {
     u8 characterId = 0;
-    s32 s3 = modelIndex;
-    s3 &= 0xFF;
+    s32 model = modelIndex;
+    model &= 0xFF;
 
     func_801E742C(
         modelIndex,
@@ -554,7 +553,7 @@ void GearShopMenuCreateGearModel(u8 modelIndex, u8 gearId) {
         (modelIndex * 64) + 0x200,
         0,
         0,
-        (s3 & 0xFF) + 0x1C0,
+        (model & 0xFF) + 0x1C0,
         &g_Menu->pGearModelArchiveData[modelIndex]->position
     );
 
@@ -567,7 +566,7 @@ void GearShopMenuCreateGearModel(u8 modelIndex, u8 gearId) {
     if(gearId != GEAR_ID_NONE) {
         characterId = g_GearShopGearAnimationIds[gearId];
     }
-    LibGearSetModelAnimation((s3 & 0xFF), 0, characterId );
+    LibGearSetModelAnimation((model & 0xFF), 0, characterId );
     HeapFree(g_Menu->pGearModelArchiveData[modelIndex]->pModelArchive);
     g_Menu->pGearModelArchiveData[modelIndex]->isModelCreated = 1;
     GearShopMenuBuildGearStatsGraphics();
@@ -575,13 +574,13 @@ void GearShopMenuCreateGearModel(u8 modelIndex, u8 gearId) {
 }
 
 void GearShopMenuOpenGearPanel(void) {
-    s32 temp;
+    s32 cameraYIndex;
     g_gearShopTransitionState.start.cameraX = g_gearShopTransitionState.target.cameraX;
     g_gearShopTransitionState.start.cameraY = g_gearShopTransitionState.target.cameraY;
     g_gearShopTransitionState.start.gearY   = g_gearShopTransitionState.target.gearY;
     g_gearShopTransitionState.target.cameraX = g_GearShopGearCameraX[g_gearShopCurrentGearId];
-    temp = ((g_Menu->mainMenuChoice + (g_gearShopCurrentGearId * 3)) * 4) + g_Menu->subMenuChoice;
-    g_gearShopTransitionState.target.cameraY = g_GearShopGearCameraY[temp];
+    cameraYIndex = ((g_Menu->mainMenuChoice + (g_gearShopCurrentGearId * 3)) * 4) + g_Menu->subMenuChoice;
+    g_gearShopTransitionState.target.cameraY = g_GearShopGearCameraY[cameraYIndex];
     g_gearShopTransitionState.target.gearY = g_GearShopGearRotationY[(g_Menu->mainMenuChoice * 4) + g_Menu->subMenuChoice];
     GearShopMenuComputeTransitionSteps();
     g_Menu->transitionEffectState = MENU_OPEN_ANIMATION|MENU_CLOSE_ANIMATION|MENU_CLOSE_ANIMATION_START;
@@ -864,17 +863,17 @@ void GearShopMenuBuildTransactionSummary(u32 startingBalance, u32 totalPrice, u3
 }
 
 // GearShopMenuSetFinalPriceGraphics ?
-void GearShopMenuBuildFinalPriceGraphics(int number, u8 arg1) {
+void GearShopMenuBuildFinalPriceGraphics(int number, u8 isFuelPrice) {
 
     s32 i;
-    s32 var_s1;
-    s32 var_s2;
+    s32 x;
+    s32 y;
 
-    var_s1 = 0x68;
-    var_s2 = 0x54;
-    if (arg1) {
-        var_s1 = 0x50;
-        var_s2 = 0x64;
+    x = 0x68;
+    y = 0x54;
+    if (isFuelPrice) {
+        x = 0x50;
+        y = 0x64;
     }
     i = 0;
     GearShopMenuParseNumberToString(number);
@@ -886,12 +885,12 @@ void GearShopMenuBuildFinalPriceGraphics(int number, u8 arg1) {
                 g_Menu->digits[i],
                 &g_Menu->pShop->polysFinalPrice[g_Menu->pShop->finalPriceStrLen*2],
                 g_Menu->renderContext,
-                var_s1 + 3,
-                var_s2,
+                x + 3,
+                y,
                 0x1000
             );
         }
-        var_s1 += MENU_DIGIT_SPACING;
+        x += MENU_DIGIT_SPACING;
     }
     g_Menu->pShop->finalPriceRenderCtx = g_Menu->renderContext;
     g_Menu->pManager->finalPriceRenderState = MENU_FINAL_PRICE_BUILT;
@@ -930,7 +929,7 @@ void GearShopMenuBuildGoldGraphics(u32 value) {
     g_Menu->pManager->isPanelActive[1] = 1;
 }
 
-void GearShopMenuResetShopUi(u8 arg0) {
+void GearShopMenuResetShopUi(u8 freeWindows) {
     int i;
 
     g_Menu->pManager->shouldRenderShop = 0;
@@ -951,7 +950,7 @@ void GearShopMenuResetShopUi(u8 arg0) {
     }
 
     g_Menu->pShop->shouldRenderStr4530 = 0;
-    if (arg0) {
+    if (freeWindows) {
         GearShopMenuFreeWindow(2);
         GearShopMenuFreeWindow(3);
         GearShopMenuFreeScrollBarHandle();
@@ -1023,69 +1022,69 @@ s32 GearShopMenuBuildEquippedCharacterMask(u8 itemId, u8 itemType) {
     return result;
 }
 
-u32 GearShopMenuBuildSellItemDetails(u8 arg0, u8 itemType) {
-    RECT sp20;
+u32 GearShopMenuBuildSellItemDetails(u8 itemId, u8 itemType) {
+    RECT rect;
     u8 _pad[0x10];
-    u8 sp28[0xE];
-    u8 sp38[0xE];
+    u8 priceGlyphCodes[0xE];
+    u8 priceText[0xE];
     int places[5]; // sp48
-    GearAccessory* temp_v0_3;
-    GearWeapon* temp_v0_2;
-    s16* var_a0_2;
+    GearAccessory* pAccessory;
+    GearWeapon* pWeapon;
+    s16* pUnused;
     s32 quotient;
     u8 didRounding;
     s32 j; // s0
     s32 k; // s2
-    s32 temp_s4;
+    s32 equippedMask;
     s32 price;
-    s32 var_s5;
-    s32 var_s6;
+    s32 equipFlags;
+    s32 sellPrice;
     u8 gearId;
-    u8* temp_v0;
+    u8* pImageBuffer;
 
 
-    var_s5 = 0;
+    equipFlags = 0;
     places[0] = 1;
     places[1] = 10;
     places[2] = 100;
     places[3] = 1000;
     places[4] = 10000;
 
-    temp_v0 = HeapAlloc(MENU_ITEM_DESC_IMAGE_BUFFER_SIZE, 0U);
-    bzero(temp_v0, MENU_ITEM_DESC_IMAGE_BUFFER_SIZE);
-    bzero(sp28, sizeof(sp28));
+    pImageBuffer = HeapAlloc(MENU_ITEM_DESC_IMAGE_BUFFER_SIZE, 0U);
+    bzero(pImageBuffer, MENU_ITEM_DESC_IMAGE_BUFFER_SIZE);
+    bzero(priceGlyphCodes, sizeof(priceGlyphCodes));
     if (itemType != ITEM_TYPE_GEAR_ACCESSORY) {
         if (itemType == ITEM_TYPE_GEAR_WEAPON) {
-            g_Menu->pShop->strItemDesc.width = SystemRenderStringEntry(GetGearWeaponName(arg0), temp_v0, 0x39U, 0U);
-            var_s5 = g_Menu->pDressingRoom->pGearWeapons[arg0].equipFlags;
-            var_s6 = g_Menu->pDressingRoom->pGearWeapons[arg0].price >> 1;
-            price = var_s6;
+            g_Menu->pShop->strItemDesc.width = SystemRenderStringEntry(GetGearWeaponName(itemId), pImageBuffer, 0x39U, 0U);
+            equipFlags = g_Menu->pDressingRoom->pGearWeapons[itemId].equipFlags;
+            sellPrice = g_Menu->pDressingRoom->pGearWeapons[itemId].price >> 1;
+            price = sellPrice;
         }
-        // @bug if itemType != 3 or 4 then var_s6 is never set but still returned
+        // @bug if itemType != 3 or 4 then sellPrice is never set but still returned
     } else {
-        g_Menu->pShop->strItemDesc.width = SystemRenderStringEntry(GetGearAccessoryName(arg0), temp_v0, 0x39U, 0U);
-        temp_v0_3 = &g_Menu->pDressingRoom->pGearAccessories[arg0];
-        var_s5 = temp_v0_3->equipFlags;
-        var_s6 = temp_v0_3->price >> 1;
-        price = var_s6;
+        g_Menu->pShop->strItemDesc.width = SystemRenderStringEntry(GetGearAccessoryName(itemId), pImageBuffer, 0x39U, 0U);
+        pAccessory = &g_Menu->pDressingRoom->pGearAccessories[itemId];
+        equipFlags = pAccessory->equipFlags;
+        sellPrice = pAccessory->price >> 1;
+        price = sellPrice;
     }
-    temp_s4 = GearShopMenuBuildEquippedCharacterMask(arg0, itemType);
+    equippedMask = GearShopMenuBuildEquippedCharacterMask(itemId, itemType);
     didRounding = FALSE;
     for(j = 4, k = 0; j > 0; k++, j--) {
         quotient = price / places[j];
         if(quotient || didRounding) {
-            sp28[k * 2] = quotient + MENU_GLYPH_DIGIT_0;
+            priceGlyphCodes[k * 2] = quotient + MENU_GLYPH_DIGIT_0;
             didRounding = TRUE;
             price -= (quotient * places[j]);
         } else {
-            sp28[k * 2] = MENU_GLYPH_BLANK;
+            priceGlyphCodes[k * 2] = MENU_GLYPH_BLANK;
         }
     }
-    sp28[8] = (price % 10) + MENU_GLYPH_DIGIT_0;
-    SystemDecodeGlyphCodesN((u16* ) &sp28, sp38, 5);
-    g_Menu->pShop->str44B0.width = SystemRenderStringEntry(&sp38, temp_v0, 0x39U, 1U);
-    setRECT((RECT*)&sp20, 0x140, 0x4E, 0x3C, FONT_LETTER_HEIGHT);
-    LoadImage((RECT*)&sp20, (u32* ) temp_v0);
+    priceGlyphCodes[8] = (price % 10) + MENU_GLYPH_DIGIT_0;
+    SystemDecodeGlyphCodesN((u16* ) &priceGlyphCodes, priceText, 5);
+    g_Menu->pShop->str44B0.width = SystemRenderStringEntry(&priceText, pImageBuffer, 0x39U, 1U);
+    setRECT((RECT*)&rect, 0x140, 0x4E, 0x3C, FONT_LETTER_HEIGHT);
+    LoadImage((RECT*)&rect, (u32* ) pImageBuffer);
     DrawSync(0);
     GearShopMenuInitializeMenuStringPolys(&g_Menu->pShop->strItemDesc, 0, 0, 0U);
     GearShopMenuInitializeMenuStringPolys(&g_Menu->pShop->str44B0, 0, 0, 0U);
@@ -1096,8 +1095,8 @@ u32 GearShopMenuBuildSellItemDetails(u8 arg0, u8 itemType) {
     GearShopMenuSetVertices(g_Menu->pShop->str44B0.vertices, 0x98, 0x12, g_Menu->pShop->str44B0.width, FONT_LETTER_HEIGHT);
     g_Menu->pShop->strItemDesc.renderContext = g_Menu->renderContext;
     g_Menu->pShop->str44B0.renderContext = g_Menu->renderContext;
-    HeapFree(temp_v0);
-    if (arg0 & 0xFF) {
+    HeapFree(pImageBuffer);
+    if (itemId & 0xFF) {
         g_Menu->pShop->shouldRenderItemDesc = 1;
         g_Menu->pShop->shouldRenderStr44B0 = 1;
     } else {
@@ -1109,23 +1108,23 @@ u32 GearShopMenuBuildSellItemDetails(u8 arg0, u8 itemType) {
     for (k = 0, j = 0; k < 16; k++) {
         if (g_Menu->availableCharacters[k] != 0) {
             gearId = g_GameState.characters[k].gearId;
-            if (GearShopMenuGearCanEquip(var_s5, gearId) != 0) {
+            if (GearShopMenuGearCanEquip(equipFlags, gearId) != 0) {
                 g_Menu->pShop->shouldRenderPortraitHighlight[j] = 1;
             } else {
                 g_Menu->pShop->shouldRenderPortraitHighlight[j] = 0;
             }
-            if (GearShopMenuGearCanEquip(temp_s4, gearId) != 0) {
+            if (GearShopMenuGearCanEquip(equippedMask, gearId) != 0) {
                 g_Menu->pShop->equipMarkPrimCount += func_8002675C(g_Menu->resources, MENU_TEX_EQUIP_MARK, &g_Menu->pShop->polys2D0[g_Menu->pShop->equipMarkPrimCount * 2], g_Menu->renderContext, g_GearShopCharacterPortraitX[j] + 0xE, 0xB4, 0x1000U);
             }
             j += 1;
         }
     }
     g_Menu->pShop->equipMarkRenderCtx = (u8) g_Menu->renderContext;
-    return var_s6;
+    return sellPrice;
 }
 
 void GearShopMenuRenderSellItemRows(s32 scrollOffset, u8* pItemIds, u8* pItemTypes, u8* pItemSellQtys, u8* pItemQtys) {
-    RECT sp20;
+    RECT rect;
     u8 digitGlyphs[0xE]; // sp28: the five glyph codes of the quantity
     u8 decodedGlyphs[0xE]; // sp38
     int places[5]; // sp48
@@ -1151,7 +1150,7 @@ void GearShopMenuRenderSellItemRows(s32 scrollOffset, u8* pItemIds, u8* pItemTyp
     pWorkspace = HeapAlloc(MENU_STRING_IMAGE_BUFFER_SIZE, 0);
 
     for (i = 0; i < SHOP_MAX_ITEMS_IN_VIEW; i++) {
-        pRect = &sp20;
+        pRect = &rect;
         bzero(digitGlyphs, sizeof(digitGlyphs));
         g_Menu->pShop->inventoryPrimCounts[i] = 0;
         polyColor = 0x1000;
@@ -1178,13 +1177,13 @@ void GearShopMenuRenderSellItemRows(s32 scrollOffset, u8* pItemIds, u8* pItemTyp
                 }
             }
             ((u8*)pRect)[16] = (qty % 10) + MENU_GLYPH_DIGIT_0;
-            SystemDecodeGlyphCodesN((u16*)((u8*)&sp20 + 8), decodedGlyphs, 5);
+            SystemDecodeGlyphCodesN((u16*)((u8*)&rect + 8), decodedGlyphs, 5);
             g_Menu->pShop->strItemQuantities[i].width = SystemRenderStringEntry(decodedGlyphs, pWorkspace, 0x24U, 1U);
-            setRECT(&sp20, 0x180 + (i & 1) * 0x18, 0x80 + (i / 2) * FONT_LETTER_HEIGHT, 0x28, FONT_LETTER_HEIGHT);
+            setRECT(&rect, 0x180 + (i & 1) * 0x18, 0x80 + (i / 2) * FONT_LETTER_HEIGHT, 0x28, FONT_LETTER_HEIGHT);
             LoadImage(pRect, pWorkspace);
             GearShopMenuInitializeMenuStringPolys(&g_Menu->pShop->strItemNames[i], i, 0x80, 0x81);
             GearShopMenuSetVertices(g_Menu->pShop->strItemNames[i].vertices, 0x24, 0x32 + FONT_LETTER_HEIGHT * i, g_Menu->pShop->strItemNames[i].width, FONT_LETTER_HEIGHT);
-            setRECT(&sp20, 0x180 + (i & 1) * 0x18, 0x80 + (i / 2) * FONT_LETTER_HEIGHT, 0x28, FONT_LETTER_HEIGHT);
+            setRECT(&rect, 0x180 + (i & 1) * 0x18, 0x80 + (i / 2) * FONT_LETTER_HEIGHT, 0x28, FONT_LETTER_HEIGHT);
             LoadImage(pRect, pWorkspace);
             DrawSync(0);
             GearShopMenuInitializeMenuStringPolys(&g_Menu->pShop->strItemQuantities[i], i, 0x80, 0x82);
@@ -1454,7 +1453,7 @@ void GearShopMenuSellWeaponsMenu(void) {
 
 void GearShopMenuSellModeMenuHandleSelectedOption(u_char offset) {
     int choice;
-    u8 unkBool = 1;
+    u8 freeWindows = 1;
     g_Menu->pManager->shouldRenderPointerCursor = 0;
     g_Menu->pManager->unk3 = 0;
     g_Menu->pManager->shouldRenderSubmenuStrings = 0;
@@ -1474,7 +1473,7 @@ void GearShopMenuSellModeMenuHandleSelectedOption(u_char offset) {
             break;
     }
 
-    GearShopMenuResetShopUi(unkBool);
+    GearShopMenuResetShopUi(freeWindows);
     g_Menu->pManager->shouldRenderSubmenuStrings = 1;
     g_Menu->pManager->shouldRenderPointerCursor = 1;
     g_Menu->pManager->unk3 = 1;
@@ -1525,8 +1524,10 @@ typedef struct {
     /* 0x28 */ s32 places[5];
 } GearShopRowWork; // Size: 0x3C
 
+// Builds the eight visible rows of the buy list, flags the affordable ones and returns
+// the sell value of the part the current gear would trade in.
 // https://decomp.me/scratch/5HauM
-s32 func_801D2B74(s32 scrollOffset, s32 funds, u8* pItemAffordable) {
+s32 GearShopMenuRenderBuyItemRows(s32 scrollOffset, s32 funds, u8* pItemAffordable) {
     GearShopRowWork work;
     u32 polyColor;
     s32 quotient;
@@ -1835,8 +1836,8 @@ s32 GearShopMenuBuildPurchaseItemDetails(s32 rowIndex, s32 scrollOffset, u8 *unu
     u8 itemType = g_Menu->shopItemTypes[currentItem];
     int i, j, currentSlot;
     RECT rect;
-    int sp28[2];
-    u8 sp30[2];
+    int statDelta[2];
+    u8 isImprovement[2];
     GearArmor *pArmor;
     GearFrame *pFrame;
     GearEngine *pEngine;
@@ -1925,11 +1926,11 @@ s32 GearShopMenuBuildPurchaseItemDetails(s32 rowIndex, s32 scrollOffset, u8 *unu
             g_Menu->pShop->polys27B0PrimCounts[currentSlot] = 0;
             g_Menu->pShop->polys3020PrimCounts[currentSlot] = 0;
             if( (u8)(itemType + 0xFD) < 2 && g_Menu->pShop->shouldRenderPortraitHighlight[currentSlot]) {
-                sp28[1] = 0;
-                sp28[0] = 0;
-                GearShopMenuComputeEquipStatDelta(&sp28[0], &sp30[0], itemId, itemType, (u8)i);
-                if(sp28[0]) {
-                    GearShopMenuParseNumberToString(sp28[0]);
+                statDelta[1] = 0;
+                statDelta[0] = 0;
+                GearShopMenuComputeEquipStatDelta(&statDelta[0], &isImprovement[0], itemId, itemType, (u8)i);
+                if(statDelta[0]) {
+                    GearShopMenuParseNumberToString(statDelta[0]);
                     for(j = 0; j < 3; j++) {
                         if(g_Menu->digits[6+j] != MENU_DIGIT_NONE) {
                             g_Menu->pShop->polys27B0PrimCounts[currentSlot] += func_8002675C(
@@ -1942,12 +1943,12 @@ s32 GearShopMenuBuildPurchaseItemDetails(s32 rowIndex, s32 scrollOffset, u8 *unu
                                 0x1000U);
                         }
                     }
-                    GearShopMenuSetStatDeltaColor(g_Menu->pShop->polys27B0PrimCounts[currentSlot], &g_Menu->pShop->polys27B0[currentSlot], sp30[0]);
+                    GearShopMenuSetStatDeltaColor(g_Menu->pShop->polys27B0PrimCounts[currentSlot], &g_Menu->pShop->polys27B0[currentSlot], isImprovement[0]);
                     g_Menu->pShop->polys27B0RenderCtxs[currentSlot] = g_Menu->renderContext;
                 }
 
-                if(sp28[1]) {
-                    GearShopMenuParseNumberToString(sp28[1]);
+                if(statDelta[1]) {
+                    GearShopMenuParseNumberToString(statDelta[1]);
                     for(j = 0; j < 3; j++) {
                         if(g_Menu->digits[6+j] != MENU_DIGIT_NONE) {
                             g_Menu->pShop->polys3020PrimCounts[currentSlot] += func_8002675C(
@@ -1960,7 +1961,7 @@ s32 GearShopMenuBuildPurchaseItemDetails(s32 rowIndex, s32 scrollOffset, u8 *unu
                                 0x1000U);
                         }
                     }
-                    GearShopMenuSetStatDeltaColor(g_Menu->pShop->polys3020PrimCounts[currentSlot], &g_Menu->pShop->polys3020[currentSlot], sp30[1]);
+                    GearShopMenuSetStatDeltaColor(g_Menu->pShop->polys3020PrimCounts[currentSlot], &g_Menu->pShop->polys3020[currentSlot], isImprovement[1]);
                     g_Menu->pShop->polys3020RenderCtxs[currentSlot] = g_Menu->renderContext;
                 }
             }
@@ -2076,10 +2077,10 @@ u8 GearShopMenuIsGearItemUpgrade(s32 itemId) {
 }
 
 
-s32 GearShopMenuPurchaseDialog(u8 arg0, u8 disableQuantitySelection) {
-    u8 values[8]; // sp28
+s32 GearShopMenuPurchaseDialog(u8 isBuyMenu, u8 disableQuantitySelection) {
+    u8 itemAffordable[8]; // sp28
     int i; // s0
-    u8 *temp; // s0
+    u8 *pTotalStringIds; // s0
     u8 continueProcessing = TRUE; // s3
     u8 redrawWindows = TRUE; // sp40
     u8 redrawTransactionSummary = TRUE; // fp
@@ -2094,8 +2095,8 @@ s32 GearShopMenuPurchaseDialog(u8 arg0, u8 disableQuantitySelection) {
     int salesTotal; // sp70
     u8 purchaseConfirmStringId1; // sp78
     u8 purchaseConfirmStringId2; // sp80
-    int unkWindowX; // sp88
-    int unkWindowWidth; // sp90
+    int totalWindowX; // sp88
+    int totalWindowWidth; // sp90
     int numItems; // sp98
     int projectedRemainingFunds; // s5
     int itemPrice; // s7
@@ -2103,11 +2104,11 @@ s32 GearShopMenuPurchaseDialog(u8 arg0, u8 disableQuantitySelection) {
     current_gold = g_GameState.gold;
     purchaseConfirmStringId1 = 0x8F;
     purchaseConfirmStringId2 = MENU_STRING_NONE;
-    unkWindowX = 0xE0;
+    totalWindowX = 0xE0;
     projectedRemainingFunds = current_gold;
     newProjectedRemainingFunds = projectedRemainingFunds;
     salesTotal = 0;
-    unkWindowWidth = 0x40;
+    totalWindowWidth = 0x40;
     for(i = 0; i < MAX_GAME_CHARACTERS; i++) {
         if(g_GameState.characters[i].gearId != GEAR_ID_NONE) {
             GearShopMenuRecalculateGearStats(g_Menu->pDressingRoom, g_GameState.characters[i].gearId);
@@ -2123,11 +2124,11 @@ s32 GearShopMenuPurchaseDialog(u8 arg0, u8 disableQuantitySelection) {
 
     for(i = 0; i < MAX_GEAR_SHOP_ITEMS; i++) {
         u_char *table = (u_char *)g_Menu->pShop->gearShopItemTables;
-        g_Menu->shopItemIDs[i] = table[((arg0 * 3) + g_Menu->subMenuChoice) * MAX_GEAR_SHOP_ITEMS + i];
-        g_Menu->shopItemTypes[i] = (arg0 * 3) + g_Menu->subMenuChoice;
+        g_Menu->shopItemIDs[i] = table[((isBuyMenu * 3) + g_Menu->subMenuChoice) * MAX_GEAR_SHOP_ITEMS + i];
+        g_Menu->shopItemTypes[i] = (isBuyMenu * 3) + g_Menu->subMenuChoice;
     }
 
-    numItems = g_GearShopInventoryCounts[(arg0 * 3) + g_Menu->subMenuChoice];
+    numItems = g_GearShopInventoryCounts[(isBuyMenu * 3) + g_Menu->subMenuChoice];
     g_Menu->pSelectionMenu->isDisabled = 1;
     GearShopMenuInitializeArrowCursor(0);
 
@@ -2136,26 +2137,26 @@ s32 GearShopMenuPurchaseDialog(u8 arg0, u8 disableQuantitySelection) {
 
         if ((scrollOffset != newScrollOffset) || (redrawTransactionSummary)) {
             if (disableQuantitySelection) {
-                sellPrice = func_801D2B74(scrollOffset, newProjectedRemainingFunds, values);
+                sellPrice = GearShopMenuRenderBuyItemRows(scrollOffset, newProjectedRemainingFunds, itemAffordable);
             } else {
-                sellPrice = func_801D2B74(scrollOffset, projectedRemainingFunds, values);
+                sellPrice = GearShopMenuRenderBuyItemRows(scrollOffset, projectedRemainingFunds, itemAffordable);
             }
             GearShopMenuUpdateScrollBarHandle(12, 50, 60, numItems, scrollOffset);
         }
 
         if ((rowIndex != newRowIndex) || (scrollOffset != newScrollOffset)) {
             newRowIndex = rowIndex;
-            itemPrice = GearShopMenuBuildPurchaseItemDetails(rowIndex, scrollOffset, values);
+            itemPrice = GearShopMenuBuildPurchaseItemDetails(rowIndex, scrollOffset, itemAffordable);
             newScrollOffset = scrollOffset;
             g_Menu->pManager->shouldRenderShop = 1;
             if (disableQuantitySelection) {
-                unkWindowX = 0xC8;
+                totalWindowX = 0xC8;
                 projectedRemainingFunds = newProjectedRemainingFunds;
-                unkWindowWidth = 0x70; // 112
+                totalWindowWidth = 0x70; // 112
                 redrawTransactionSummary = TRUE;
                 cartTotal = 0;
                 salesTotal = 0;
-                if (values[rowIndex]) {
+                if (itemAffordable[rowIndex]) {
                     cartTotal = itemPrice;
                     projectedRemainingFunds -= itemPrice;
                     salesTotal = sellPrice;
@@ -2170,12 +2171,12 @@ s32 GearShopMenuPurchaseDialog(u8 arg0, u8 disableQuantitySelection) {
                 // void GearShopMenuInitializeWindow(u_char windowIndex, u_short x, u_short y, u_short width, u_short height, u_char shouldInitializeHandle, u8 arg6, int zIndex, u_char hasScrollbar)
                 GearShopMenuInitializeWindow(2, 0xC, 0x2A, 0xC4 - (disableQuantitySelection * 0x14), 0x74, 0, 1, 4, 1);
                 GearShopMenuInitializeWindow(3, 0x20, 0xE, 0xFCU, 0x14U, 0U, 1, 4, 0);
-                GearShopMenuInitializeWindow(5, unkWindowX, 0x7A, unkWindowWidth, 0x24, FALSE, 1, 4, FALSE);
-                temp = g_GearShopPurchaseTotalStringIds;
-                GearShopMenuRenderMenuStringsToVram(2, g_Menu->optionStrings, (s8* ) temp, (s8* ) g_Menu->pManager->shouldRenderStrings);
-                GearShopMenuSetMenuStringPosition(2, g_Menu->optionStrings, (s32) temp, g_GearShopMenuStringPadding, g_Menu->pManager->shouldRenderStrings, disableQuantitySelection, 0, 1);
+                GearShopMenuInitializeWindow(5, totalWindowX, 0x7A, totalWindowWidth, 0x24, FALSE, 1, 4, FALSE);
+                pTotalStringIds = g_GearShopPurchaseTotalStringIds;
+                GearShopMenuRenderMenuStringsToVram(2, g_Menu->optionStrings, (s8* ) pTotalStringIds, (s8* ) g_Menu->pManager->shouldRenderStrings);
+                GearShopMenuSetMenuStringPosition(2, g_Menu->optionStrings, (s32) pTotalStringIds, g_GearShopMenuStringPadding, g_Menu->pManager->shouldRenderStrings, disableQuantitySelection, 0, 1);
                 if (disableQuantitySelection) {
-                    GearShopMenuBuildGearPartNameGraphics(g_Menu->subMenuChoice + (arg0 * 3));
+                    GearShopMenuBuildGearPartNameGraphics(g_Menu->subMenuChoice + (isBuyMenu * 3));
                 }
                 GearShopMenuUpdateCharacterPortraits();
                 GearShopMenuBuildPurchaseExplanations(disableQuantitySelection);
@@ -2282,7 +2283,7 @@ s32 GearShopMenuPurchaseDialog(u8 arg0, u8 disableQuantitySelection) {
                 }
                 break;
             case MENU_INPUT_RIGHT:
-                if(values[rowIndex]) {
+                if(itemAffordable[rowIndex]) {
                     if(!disableQuantitySelection) {
                         if ((g_Menu->pShop->curItemQuantities[scrollOffset + rowIndex] + 1 + (g_gearShopCurrentItemQuantityHeld)) <= MAX_ITEM_QUANTITY) {
                             cartTotal += itemPrice;
@@ -2315,26 +2316,26 @@ s32 GearShopMenuPurchaseDialog(u8 arg0, u8 disableQuantitySelection) {
 
 // Handles the logic for the "Fuel" option under "Tune up"
 void GearShopMenuTuneUpFuel(void) {
-    u8 var_s1;
-    u8 var_s4;
-    s32 var_s6;
+    u8 serviceKind;
+    u8 restoreHp;
+    s32 isConfirmationPrompt;
     u16 fuelUnits;
-    s32 var_s0;
-    u16 temp_v1;
-    u8 var_s2;
+    s32 fuelCost;
+    u16 maxFuel;
+    u8 promptStringId;
 
-    var_s4 = FALSE;
-    var_s2 = 0xA6;
-    var_s1 = 1;
-    var_s6 = TRUE;
+    restoreHp = FALSE;
+    promptStringId = 0xA6;
+    serviceKind = 1;
+    isConfirmationPrompt = TRUE;
     if(g_GameState.gears[g_gearShopCurrentGearId].maxFuel == g_GameState.gears[g_gearShopCurrentGearId].fuel) {
-        var_s2 = 0xB5;
+        promptStringId = 0xB5;
         if(g_GameState.gears[g_gearShopCurrentGearId].hp == g_GameState.gears[g_gearShopCurrentGearId].maxHp) {
-            var_s2 = 0xB8;
-            var_s1 = 0;
-            var_s6 = FALSE;
+            promptStringId = 0xB8;
+            serviceKind = 0;
+            isConfirmationPrompt = FALSE;
         } else {
-            var_s1 = 2;
+            serviceKind = 2;
         }
     }
 
@@ -2343,45 +2344,45 @@ void GearShopMenuTuneUpFuel(void) {
         fuelUnits = 1;
     }
 
-    var_s0 = fuelUnits * MENU_FUEL_UNIT_PRICE;
+    fuelCost = fuelUnits * MENU_FUEL_UNIT_PRICE;
 
     GearShopMenuInitializeWindow(5, 0xA2, 0xA6, 0x60, 0x14, 0, 1, 4, 0);
     GearShopMenuBuildGoldGraphics(g_GameState.gold);
-    if (var_s1 != 0) {
-        GearShopMenuBuildFinalPriceGraphics(var_s0, 1);
+    if (serviceKind != 0) {
+        GearShopMenuBuildFinalPriceGraphics(fuelCost, 1);
     }
     GearShopMenuUpdateAndRender();
     GearShopMenuInitializePointerCursors(0);
-    if (GearShopMenuShowModal(var_s2, MENU_STRING_NONE, var_s6) != 0) {
+    if (GearShopMenuShowModal(promptStringId, MENU_STRING_NONE, isConfirmationPrompt) != 0) {
         g_Menu->pManager->finalPriceRenderState = MENU_FINAL_PRICE_OFF;
-        switch (var_s1) {
+        switch (serviceKind) {
             case 1:
-                if (g_GameState.gold < var_s0) {
+                if (g_GameState.gold < fuelCost) {
                     if (GearShopMenuShowModal(0xA9U, MENU_STRING_NONE, 1) != 0) {
                         if (g_GameState.gold != 0) {
-                            var_s4 = TRUE;
+                            restoreHp = TRUE;
                         }
 
-                        var_s0 = g_GameState.gold / MENU_FUEL_UNIT_PRICE;
-                        g_GameState.gears[g_gearShopCurrentGearId].fuel += ((var_s0) * MENU_FUEL_UNIT_AMOUNT);
+                        fuelCost = g_GameState.gold / MENU_FUEL_UNIT_PRICE;
+                        g_GameState.gears[g_gearShopCurrentGearId].fuel += ((fuelCost) * MENU_FUEL_UNIT_AMOUNT);
                         g_GameState.gold %= MENU_FUEL_UNIT_PRICE;
-                        temp_v1 = g_GameState.gears[g_gearShopCurrentGearId].maxFuel;
-                        if (temp_v1 < g_GameState.gears[g_gearShopCurrentGearId].fuel) {
-                            g_GameState.gears[g_gearShopCurrentGearId].fuel = temp_v1;
+                        maxFuel = g_GameState.gears[g_gearShopCurrentGearId].maxFuel;
+                        if (maxFuel < g_GameState.gears[g_gearShopCurrentGearId].fuel) {
+                            g_GameState.gears[g_gearShopCurrentGearId].fuel = maxFuel;
                         }
                     }
                 } else {
-                    g_GameState.gold -= var_s0;
+                    g_GameState.gold -= fuelCost;
                     g_GameState.gears[g_gearShopCurrentGearId].fuel = g_GameState.gears[g_gearShopCurrentGearId].maxFuel;
-                    var_s4 = TRUE;
+                    restoreHp = TRUE;
                 }
             break;
             case 2:
-                var_s4 = TRUE;
+                restoreHp = TRUE;
                 break;
         }
     }
-    if (var_s4 != FALSE) {
+    if (restoreHp != FALSE) {
         g_GameState.gears[g_gearShopCurrentGearId].hp = g_GameState.gears[g_gearShopCurrentGearId].maxHp;
         GearShopMenuPlaySoundEffect(MENU_SOUND_TRANSACTION_COMPLETE);
     }
@@ -2417,7 +2418,7 @@ void GearShopMenuTuneUpMenuHandleSelectedOption(void) {
 s32 GearShopMenuShopModeSubmenu(void) {
     u8 continueProcessing = TRUE;
     u8 redrawWindows = TRUE;
-    u8 var_s0 = 0;
+    u8 stringIdOffset = 0;
 
     if ((g_Menu->mainMenuChoice == MENU_MAIN_CHOICE_TUNE_UP) && !GearShopMenuResetTuneUpSubmenu()) return 1;
 
@@ -2425,7 +2426,7 @@ s32 GearShopMenuShopModeSubmenu(void) {
     g_Menu->subMenuPrevChoice = MENU_CHOICE_NONE;
     if (g_Menu->mainMenuChoice == MENU_MAIN_CHOICE_TUNE_UP) {
         g_Menu->subMenuChoice = MENU_CHOICE_FUEL;
-        var_s0 = 4;
+        stringIdOffset = 4;
     }
 
     while(continueProcessing) {
@@ -2436,12 +2437,12 @@ s32 GearShopMenuShopModeSubmenu(void) {
                 }
             }
             if (redrawWindows) {
-                GearShopMenuRenderMenuStringsToVram(4, g_Menu->optionStrings, &g_GearShopSubmenuStringIds[var_s0], (s8* ) g_Menu->pManager->shouldRenderStrings);
+                GearShopMenuRenderMenuStringsToVram(4, g_Menu->optionStrings, &g_GearShopSubmenuStringIds[stringIdOffset], (s8* ) g_Menu->pManager->shouldRenderStrings);
                 GearShopMenuInitializeSubmenu(0);
                 redrawWindows = FALSE;
             }
             if (g_Menu->subMenuChoice != g_Menu->subMenuPrevChoice) {
-                GearShopMenuSetMenuStringPosition(4, g_Menu->optionStrings, (s32) &g_GearShopSubmenuStringIds[var_s0], &g_GearShopMenuStringPadding[var_s0], g_Menu->pManager->shouldRenderStrings, g_Menu->subMenuChoice, 4, 0);
+                GearShopMenuSetMenuStringPosition(4, g_Menu->optionStrings, (s32) &g_GearShopSubmenuStringIds[stringIdOffset], &g_GearShopMenuStringPadding[stringIdOffset], g_Menu->pManager->shouldRenderStrings, g_Menu->subMenuChoice, 4, 0);
                 GearShopMenuUpdateSubmenuTextures(0);
                 g_Menu->subMenuPrevChoice = g_Menu->subMenuChoice;
             }
@@ -2478,7 +2479,7 @@ s32 GearShopMenuShopModeSubmenu(void) {
                     g_Menu->pManager->shouldRenderPointerCursor = 1;
                     g_Menu->pManager->unk3 = 1;
                     g_Menu->pManager->shouldRenderSubmenuStrings = 1;
-                    GearShopMenuRenderMenuStringsToVram(4, g_Menu->optionStrings, &g_GearShopSubmenuStringIds[var_s0], (s8* ) g_Menu->pManager->shouldRenderStrings);
+                    GearShopMenuRenderMenuStringsToVram(4, g_Menu->optionStrings, &g_GearShopSubmenuStringIds[stringIdOffset], (s8* ) g_Menu->pManager->shouldRenderStrings);
                     g_Menu->subMenuPrevChoice = MENU_CHOICE_NONE;
                 case MENU_INPUT_LEFT:                             /* switch 1 */
                 case MENU_INPUT_SQUARE:             /* switch 1 */
@@ -2584,7 +2585,7 @@ void GearShopMenuFillDressingRoomStats(MenuDressingRoom* pView, u_char gearId) {
     int etherModifier;
 
     if(g_GameState.unk22B6 & 0x1000) {
-        D_801D70FD = 0xA;
+        g_GearShopGearPilotIds[9] = 0xA;
     }
 
     pGear = &g_GameState.gears[gearId];
@@ -2616,31 +2617,31 @@ void GearShopMenuFillDressingRoomStats(MenuDressingRoom* pView, u_char gearId) {
     pView->unkB6 = pGear->unk9C;
 }
 
-void GearShopMenuRecalculateGearStats(MenuDressingRoom* arg0, u8 arg1) {
-    GearShopMenuApplyGearFrame(arg0, arg1);
-    GearShopMenuApplyGearEngine(arg0, arg1);
-    GearShopMenuApplyGearArmor(arg0, arg1);
-    GearShopMenuApplyGearAccessories(arg0, arg1);
-    GearShopMenuApplyGearWeapons(arg0, arg1);
+void GearShopMenuRecalculateGearStats(MenuDressingRoom* pDressingRoom, u8 gearId) {
+    GearShopMenuApplyGearFrame(pDressingRoom, gearId);
+    GearShopMenuApplyGearEngine(pDressingRoom, gearId);
+    GearShopMenuApplyGearArmor(pDressingRoom, gearId);
+    GearShopMenuApplyGearAccessories(pDressingRoom, gearId);
+    GearShopMenuApplyGearWeapons(pDressingRoom, gearId);
 }
 
-void GearShopMenuApplyGearFrame(MenuDressingRoom* arg0, u_char gearIndex) {
+void GearShopMenuApplyGearFrame(MenuDressingRoom* pDressingRoom, u_char gearIndex) {
     GameGear* pGear;
-    GearFrame* pPreview;
+    GearFrame* pFrame;
     u_char previewId;
 
     pGear = &g_GameState.gears[gearIndex];
-    pPreview = arg0->pGearFrames;
+    pFrame = pDressingRoom->pGearFrames;
     previewId = pGear->frameId;
-    pPreview = &pPreview[previewId];
+    pFrame = &pFrame[previewId];
 
-    pGear->maxHp = pPreview->hp;
+    pGear->maxHp = pFrame->hp;
 
-    pGear->weight = pPreview->weight;
-    pGear->agility = pPreview->agility;
-    pGear->etherAmplification = pPreview->etherAmplification;
-    pGear->unk9D = pPreview->unk16;
-    pGear->responsivenessFromFrame = pPreview->responsiveness;
+    pGear->weight = pFrame->weight;
+    pGear->agility = pFrame->agility;
+    pGear->etherAmplification = pFrame->etherAmplification;
+    pGear->unk9D = pFrame->unk16;
+    pGear->responsivenessFromFrame = pFrame->responsiveness;
     if (pGear->maxHp < pGear->hp) {
         pGear->hp = pGear->maxHp;
     }
@@ -2846,13 +2847,13 @@ void GearShopMenuApplyGearWeapons(MenuDressingRoom* dressingRoom, u8 gearId) {
 
 s32 GearShopMenuComputeEquipWeightPenalty(u8 index) {
     GameGear* pGear;
-    s32 temp_v0;
+    s32 penalty;
     u8 result;
 
     pGear = &g_GameState.gears[index];
-    temp_v0 = (s32) ((pGear->weightFromEquipment / MENU_WEIGHT_POINTS_PER_CLASS) - pGear->baseWeightClass) / 2;
-    result = temp_v0;
-    if (temp_v0 << 16 < 0) {
+    penalty = (s32) ((pGear->weightFromEquipment / MENU_WEIGHT_POINTS_PER_CLASS) - pGear->baseWeightClass) / 2;
+    result = penalty;
+    if (penalty << 16 < 0) {
         result = 0;
     }
     return result;
