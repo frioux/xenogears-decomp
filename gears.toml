@@ -555,9 +555,9 @@ paths = [ "movie/main/misc2." ]
 # movie/main/misc1 needs -G0 as well: with -G8, cc1 writes every string literal ahead
 # of all code (MIPS file switching), so they cannot sit between the jump tables as
 # retail has them. All its already-matched functions score the same under -G0.
-# movie/main/misc2 also wants gcc 2.6.0 (round 113): every live C function scores
-# identically under 2.6.0 and 2.7.2 at -O2 -G0, but the unit's park func_80076CA4 comes
-# out instruction-identical to retail under 2.6.0 (its `mflo` lands in $v0; 2.7.2 puts
+# movie/main/misc2 also wants gcc 2.6.x (2.6.3 like the other former 2.6.0 units): every live C function scores
+# identically under 2.6.x and 2.7.2 at -O2 -G0, but the unit's park func_80076CA4 comes
+# out instruction-identical to retail under 2.6.x (its `mflo` lands in $v0; 2.7.2 puts
 # it in $v1 and no source shape moves it). Same flags, different cc1 - last entry wins.
 [[build_preset]]
 name = "XenoMovie260G0"
