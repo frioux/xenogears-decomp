@@ -321,7 +321,7 @@ void WorkListsRemoveEntriesForData(WorkListEntry* pTargetEntry) {
 }
 
 // Clear pCurEntry->unk4->field_0x70 of the target entry if its unk14_1 flag is set
-void TimerWorkListClearDataField70(WorkListEntry* pTargetEntry) {
+void TimerWorkListClearParentSprites(WorkListEntry* pTargetEntry) {
     WorkListEntry* pCurEntry;
 
     for (pCurEntry = g_TimerWorkList; pCurEntry != NULL; pCurEntry = pCurEntry->pNext) {
@@ -474,7 +474,7 @@ void SpriteAnimFrameListRemove(SpriteData* pSpriteData) {
     }
 }
 
-void func_8001DAE8(SpriteData* pSpriteData, u16 animFrame, void* pVramData);
+void SpriteBuildFrame(SpriteData* pSpriteData, u16 animFrame, void* pVramData);
 
 void SpriteAnimFrameListFlush(void) {
     SpriteData* pSpriteData;
@@ -487,7 +487,7 @@ void SpriteAnimFrameListFlush(void) {
         if (animFrame == 0) {
             pSpriteData->field_0x40 &= ~0xFC;
         } else {
-            func_8001DAE8(pSpriteData, animFrame, pSpriteData->pVramData);
+            SpriteBuildFrame(pSpriteData, animFrame, pSpriteData->pVramData);
         }
 
         pSpriteData = pSpriteData->pBase->pNextSpriteData;

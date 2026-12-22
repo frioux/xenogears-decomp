@@ -43,7 +43,7 @@ typedef struct {
 } AnimTask;
 
 extern u8 g_TaskHeapAllocFlags;
-extern void func_80022DF4();
+extern void AnimTaskTimerTick();
 extern void AnimTaskFree();
 extern void* g_GfxWorkBuffer2;
 extern MATRIX g_GfxBaseMatrix;

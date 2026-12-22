@@ -310,7 +310,7 @@ void ControllerUpdatePlayTime(void) {
         g_PlayTimeStopped = 1;
 }
 
-void ControllerDumpVramToTim(RECT* pRect, char* pPath) {
+void GfxDumpVramToTim(RECT* pRect, char* pPath) {
     TimHeader header;
     int fd;
 
@@ -334,7 +334,7 @@ typedef struct {
     /* 0x0 */ u_short blue : 5;
 } Pixel16; // Size: 0x2
 
-int ControllerDumpVramToRgb(RECT* pRect, char* pPath) {
+int GfxDumpVramToPpm(RECT* pRect, char* pPath) {
     char buffer[0x100];
     Pixel16* pSrc;
     u_char* pDst;

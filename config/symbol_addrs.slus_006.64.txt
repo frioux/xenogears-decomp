@@ -1033,8 +1033,8 @@ ArchiveStartStreamedFilePair = 0x800379D8;
 
 // system/controller
 ControllerUpdatePlayTime = 0x80035E44;
-ControllerDumpVramToTim = 0x80035F1C;
-ControllerDumpVramToRgb = 0x80035FF8;
+GfxDumpVramToTim = 0x80035F1C;
+GfxDumpVramToPpm = 0x80035FF8;
 ControllerResetActuators = 0x8003611C;
 ControllerUpdateActuatorState = 0x80036188;
 ControllerUpdateActuators = 0x80036220;
@@ -1050,9 +1050,9 @@ ControllerMergeStates = 0x80036420;
 ControllerDebugPrintBuffer = 0x80036528;
 
 // system/printf
-ControllerSetPrintFunc = 0x800366E0;
-ControllerPrintChar = 0x800366F0;
-func_80036718 = 0x80036718;
+SystemPrintfSetPutCharFunc = 0x800366E0;
+SystemPrintfPutChar = 0x800366F0;
+SystemVPrintf = 0x80036718;
 
 // psyq/libgpu_b
 GetODE = 0x8004537C;
@@ -1378,7 +1378,7 @@ SpriteAllocFromAnimFile = 0x80024524;
 SpritePlayAnimation = 0x800245D8;
 SoundFadeElementVolumeById = 0x8003A3B8;
 WorkListsRemoveEntriesForData = 0x8001CE74;
-TimerWorkListClearDataField70 = 0x8001D034;
+TimerWorkListClearParentSprites = 0x8001D034;
 TimerWorkListFindEntryForDataAndCallback = 0x8001D0A4;
 TimerWorkListFindEntryForData = 0x8001D10C;
 TimerWorkListFindEntryByCallback = 0x8001D164;
@@ -1666,7 +1666,7 @@ g_BattleStageFileLoadDone = 0x800591B0;
 g_BattleSpriteQuadCorners = 0x8004FB98;
 g_BattleStageActorArchive = 0x800594F0;
 g_BattleStageStreamFile = 0x800594BC;
-g_SpriteQuadCorners = 0x8004FAD8;
+g_SpriteShadowCorners = 0x8004FAD8;
 g_SpritePlaneMasks = 0x8004FAF8;
 SoundAllocateSoundEffectElements = 0x8003A65C;
 SystemStringInit = 0x80032F54;
@@ -1844,3 +1844,17 @@ ModelPartIsCulled = 0x8003101C;
 ModelIsTriangleOnScreen = 0x80030EE8;
 ModelDrawFlatQuads = 0x80030C98;
 ModelSetBackColor = 0x80030C78;
+g_SystemPrintfPutCharFunc = 0x80050594;
+g_SystemPrintfDefaultFormat = 0x8005A1CC;
+AnimTaskTimerTick = 0x80022DF4;
+SpriteGetTypeForAnimType = 0x80023468;
+AnimTaskSetupForAnimType = 0x80024730;
+SpriteInitFromAnimFile = 0x8002435C;
+SpriteDrawScaledTile = 0x80025544;
+GfxScaleColorsClamped = 0x80025C04;
+SpriteBuildResidentFrame = 0x8001D53C;
+SpriteBuildFrame = 0x8001DAE8;
+SpriteDrawFrameQuads = 0x8001E3D8;
+SpriteDrawShadow = 0x8001E9BC;
+SpriteDrawFrameQuadsTop = 0x8001EE88;
+SpriteDrawFrameQuadsBottom = 0x8001F1D4;
