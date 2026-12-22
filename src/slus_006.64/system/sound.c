@@ -2629,12 +2629,11 @@ void SoundInitializeAudioManager(AudioManager* manager) {
     manager->tickAccumulator = 0x00010000;
 }
 
-// PARKED 99.81%, 544 bytes / 136 insns, retail's size. Two residuals: the loop-index constant
-// 0xFFFF sits in a1 and is stored early (retail `li v0,0xffff; sh` in statement order), and the
-// script address is `addu v1,v1,s8` (retail `addu v1,s8,v1`; spelling the sum either way, or
-// splitting it, does not move it). Reusing `j` for the constant and the do-while(0) around the
-// envelope store are what put retail's registers and `addiu a0,s1,96` in place; both are probes,
-// not plausible source. Without them the body is 98.01% with the `addiu` two statements early.
+// PARKED 98.01%, 544 bytes / 136 insns, retail's size. Residual: `addiu a0,s1,96` is two
+// statements early and the script address is `addu v1,v1,s8` (retail `addu v1,s8,v1`; spelling
+// or splitting the sum does not move it). Lead: reusing `j` to hold the 0xFFFF loop index
+// together with a do-while(0) around the envelope store gives 99.81% with the `addiu` and the
+// loop registers right, so the compiler wants `j` set twice.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003B424);
 #else
@@ -2687,9 +2686,8 @@ void func_8003B424(AudioManager* pManager) {
             pElement->soundId = soundId;
             scriptOffset = *pScriptOffset;
             pElement->octave = 0x3C;
-            j = 0xFFFF;
             pElement->gateRatio = 0xF;
-            pElement->loopIndex = j;
+            pElement->loopIndex = 0xFFFF;
             pElement->volume = 0x6000;
             pElement->elementVolume = 0x7F000000;
             pElement->savedScriptIP = NULL;
@@ -2713,9 +2711,7 @@ void func_8003B424(AudioManager* pManager) {
             pElement->pScriptIP = ip;
 
             for (j = NUM_VOICE_ENVELOPES - 1; j >= 0; j--) {
-                do {
-                    pElement->envelopes[j].flags = 0;
-                } while (0);
+                pElement->envelopes[j].flags = 0;
             }
 
             pElement->sndId = (u8)pManager->sndId;
@@ -3346,23 +3342,31 @@ void SoundTickTempoAndElementRamps(AudioManager* pManager, AudioElement* pElemen
         pElement++;
     } while (--count != 0);
 }
-// Per-element note step, run from the timer interrupt: reads the script of each element
-// whose note has ended, then sets up the next note's length, gate, slide and envelopes.
-// Spellings the match depends on: the volatile first read of active_flag, the unprototyped
-// call from SoundTimerInterruptHandler (count is s16 here, passed unextended), and the same
-// two reads in both arms of the `cmd < 0x80` test.
+
+// Per-element note step, run from the timer interrupt: reads the script of each element whose note
+// has ended, then sets up the next note's length, gate, slide and envelopes. PARKED 98.11%, 1436
+// bytes / 359 insns, retail's size; residual is a callee-saved register rotation and the block that
+// follows from it. The body MATCHES with two probes instead of the plain spellings here: (1)
+// `noteStarted = 0; continue;` in the stopped-element test (a dead store: the guard has to survive
+// the first jump pass so that the loop-exit blocks land before the chain loop; a meaningful `else`
+// form gets 99.19%, 1440 bytes), and (2) `bias` and `duration` read identically in both arms of the
+// `cmd < 0x80` if/else (retail has `lbu; sll; sra`, which combine folds to `lb` when the read is in
+// the same block). Tried without effect: do-while(0) around the block, switch, plain else, field
+// and local type changes. Unprototyped call from SoundTimerInterruptHandler: keep it that way, a
+// prototype with s16 count adds an andi there.
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003C6E8);
+#else
 void func_8003C6E8(AudioManager* pManager, AudioElement* pElements, s16 count) {
     AudioElement* pElement;
     u8* pScript;
     AudioLoop* pLoop;
     AudioEnvelope* pEnvelope;
-    u32 activeFlags;
+    u16 activeFlags;
     s32 noteStarted;
     s16 cmd;
     s32 note;
     s16 length;
-    u8 bias;
-    s32 duration;
     u16 envelopeFlags;
     s32 ticks;
     s32 delta;
@@ -3371,7 +3375,7 @@ void func_8003C6E8(AudioManager* pManager, AudioElement* pElements, s16 count) {
 
     pElement = pElements;
     do {
-        if (*(volatile u16*)&pElement->active_flag != 0) {
+        if (pElement->active_flag != 0) {
             if (pElement->fermataDuration == 0) {
                 noteStarted = 0;
                 activeFlags = pElement->active_flag;
@@ -3429,9 +3433,7 @@ void func_8003C6E8(AudioManager* pManager, AudioElement* pElements, s16 count) {
 
                 if (pElement->active_flag == 0) {
                     noteStarted = 0;
-                    continue;
-                }
-                {
+                } else {
                     if (pElement->active_flag & 0x800) {
                         pElement->active_flag |= 0x200;
                     }
@@ -3469,18 +3471,15 @@ void func_8003C6E8(AudioManager* pManager, AudioElement* pElements, s16 count) {
                     }
                     if (cmd < 0x80) {
                         pElement->active_flag |= 0x1000;
-                        bias = *(u8*)&pElement->durationBias;
-                        duration = pElement->fermataDuration;
                     } else {
                         pElement->active_flag &= ~0x1000;
-                        bias = *(u8*)&pElement->durationBias;
-                        duration = pElement->fermataDuration;
                     }
-                    ticks = (s8)bias + duration;
+
+                    ticks = (s8)pElement->durationBias + pElement->fermataDuration;
                     length = ticks;
                     if ((s16)ticks <= 0) {
                         length = pElement->fermataDuration + ticks;
-                        pElement->durationBias = bias + (u8)pElement->fermataDuration;
+                        pElement->durationBias += pElement->fermataDuration;
                     }
 
                     if (pElement->active_flag & 0x600) {
@@ -3505,46 +3504,49 @@ void func_8003C6E8(AudioManager* pManager, AudioElement* pElements, s16 count) {
 
                     *(u32*)&pElement->fermataDuration = (s16)length + (gateTicks << 16);
 
-                    if (noteStarted != 0) {
-                        if (pElement->rampFlags & 0x4) {
-                            delta = (pElement->nextNote - pElement->currentNote) << 24;
-                            if (delta != 0) {
-                                pElement->noteFrames = pElement->slideFrames;
-                                pElement->rampFlags |= 0x1;
-                                pElement->note = ((pElement->currentNote << 8) + pElement->detune + pElement->toneTune) << 16;
-                                pElement->noteStep = delta / pElement->slideFrames;
-                            }
-                        }
+                }
 
-                        pElement->currentNote = pElement->nextNote;
-
-                        if (pElement->rampFlags & 0x100) {
-                            pElement->elementVolumeFrames = pElement->ramp.counter;
-                            pElement->elementVolumeStep = pElement->ramp.step;
-                            pElement->elementVolume = pElement->ramp.target << 16;
-                            pElement->rampFlags |= 0x8;
-                        }
-
-                        pEnvelope = pElement->envelopes;
-                        for (i = NUM_VOICE_ENVELOPES; i != 0; i--) {
-                            envelopeFlags = pEnvelope->flags;
-                            if ((envelopeFlags & 3) == 3) {
-                                pEnvelope->value = 0;
-                                pEnvelope->count = 1;
-                                pEnvelope->delayCount = pEnvelope->delayReload;
-                                pEnvelope->rampLevel = pEnvelope->rampStep;
-                                pElement->status_flags |= SOUND_STATUS_VOLUME_CHANGE;
-                                pEnvelope->flags = envelopeFlags & ~0xC;
-                            }
-                            pEnvelope++;
+                if (noteStarted != 0) {
+                    if (pElement->rampFlags & 0x4) {
+                        delta = (pElement->nextNote - pElement->currentNote) << 24;
+                        if (delta != 0) {
+                            pElement->noteFrames = pElement->slideFrames;
+                            pElement->rampFlags |= 0x1;
+                            pElement->note = ((pElement->currentNote << 8) + pElement->detune + pElement->toneTune) << 16;
+                            pElement->noteStep = delta / pElement->slideFrames;
                         }
                     }
+
+                    pElement->currentNote = pElement->nextNote;
+
+                    if (pElement->rampFlags & 0x100) {
+                        pElement->elementVolumeFrames = pElement->ramp.counter;
+                        pElement->elementVolumeStep = pElement->ramp.step;
+                        pElement->elementVolume = pElement->ramp.target << 16;
+                        pElement->rampFlags |= 0x8;
+                    }
+
+                    pEnvelope = pElement->envelopes;
+                    for (i = NUM_VOICE_ENVELOPES; i != 0; i--) {
+                        envelopeFlags = pEnvelope->flags;
+                        if ((envelopeFlags & 3) == 3) {
+                            pEnvelope->value = 0;
+                            pEnvelope->count = 1;
+                            pEnvelope->delayCount = pEnvelope->delayReload;
+                            pEnvelope->rampLevel = pEnvelope->rampStep;
+                            pElement->status_flags |= SOUND_STATUS_VOLUME_CHANGE;
+                            pEnvelope->flags = envelopeFlags & ~0xC;
+                        }
+                        pEnvelope++;
+                    }
                 }
+
             }
         }
 
     } while (pElement++, --count != 0);
 }
+#endif
 
 void SoundSetElementPercussionTone(AudioManager* pAudioManager, AudioElement* pElement, u8 percussionIndex) {
     SoundPercussionTone* pTone;
