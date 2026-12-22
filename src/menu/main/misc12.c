@@ -10,10 +10,10 @@
 
 // The 0x10-byte header of a file sector on the archive CD.
 typedef struct {
-    /* 0x0 */ u8 pad0[3];
+    /* 0x0 */ u8 unk0[3];
     /* 0x3 */ u8 disc;
     /* 0x4 */ u32 tag;
-    /* 0x8 */ u8 pad8[8];
+    /* 0x8 */ u8 unk8[8];
 } MenuSectorHeader; // Size: 0x10
 
 // Height of the 8x13 font glyphs a menu row's string texture holds
@@ -253,7 +253,8 @@ void MenuUpdateSavePreview(s32 chunkIndex, u_char drawSlots) {
 // of each of its six frames.
 typedef struct {
     s32 v[0x16];
-    s32 pad58;
+    u8 hasIcon;
+    u8 unk59[3];
 } MenuSlotIconV;
 
 typedef struct {

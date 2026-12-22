@@ -739,7 +739,7 @@ void MenuInitializeCursorPrims(void) {
 // into the panel buffer that owns them, and the matching "free" case (0x10 later)
 // hands the same fields back to HeapFree.
 typedef struct {
-    /* 0x00 */ void* pad0;
+    /* 0x00 */ void* unk0;
     /* 0x04 */ void* pItemData; // → pDressingRoom->pItemsData
     /* 0x08 */ void* pWeaponsData; // → pDressingRoom->pWeaponsData
     /* 0x0C */ void* pAccessoriesData; // → pDressingRoom->pAccessoriesData
@@ -757,7 +757,7 @@ typedef struct {
     /* 0x5C */ void* pGearBlocks[MAX_GAME_GEARS]; // [gear id] → pDressingRoom->pGearBlocks[]
     /* 0xAC */ void* pGearWeapons; // → pDressingRoom->pGearWeapons
     /* 0xB0 */ void* pStatTable; // → the 0x438 row block's pStatTable
-    /* 0xB4 */ void* padB4[8];
+    /* 0xB4 */ void* unkB4[8];
     /* 0xD4 */ void* pItemDescriptionLists[4]; // → pEquipList->pDescriptionLists[]
 } MenuResourceTable; // Size: 0xE4
 
