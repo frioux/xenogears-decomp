@@ -102,7 +102,7 @@ extern void HeapFreeIfNotNull(void* pData);
 
 typedef struct {
     s16 numLineScrolls;
-    s16 unk2;
+    s16 pad2;
     void* pLineScrolls[32]; // 0x4
     u8* pDatas[32];         // 0x84
     s16 lengths[32];        // 0x104

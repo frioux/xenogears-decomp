@@ -185,7 +185,7 @@ void GfxLineScrollUpdate(LineScroll*);
 
 typedef struct {
     /* 0x0   */ s16 numLineScrolls;
-    /* 0x2   */ s16 unk2;
+    /* 0x2   */ s16 pad2;
     /* 0x4   */ LineScroll* pLineScrolls[FIELD_LINE_SCROLL_MAX];
     /* 0x84  */ u8* pDatas[FIELD_LINE_SCROLL_MAX];
     /* 0x104 */ s16 lengths[FIELD_LINE_SCROLL_MAX];
