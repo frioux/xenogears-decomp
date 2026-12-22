@@ -310,6 +310,12 @@ void BattleFadeOutAudioIfOverlayIdle(void) {
     }
 }
 
+// The prim pool's per-party-slot copy of the slot entries' 0x8000 flag.
+typedef struct {
+    /* 0x000 */ u8 unk0[0x3B4];
+    /* 0x3B4 */ u16 flags[3];
+} BattlePoolDeadFlags;
+
 void BattleRunScene(void) {
     s32 skinBlock1;
     s32 skinBlock2;
@@ -324,7 +330,6 @@ void BattleRunScene(void) {
     u8 *pMenuEvent;
     u16 *pPrimPool;
     u8 overlayFlags;
-    u16 *pPoolFlags;
     u8 mode;
     u8 savedFlags;
     s32 offset;
@@ -455,7 +460,6 @@ void BattleRunScene(void) {
             if (overlayFlags != 0 || D_800D2FC4 == 0) {
                 i = 0;
                 *(u8 *)((u8 *)pPrimPool + 0x800) = 0;
-                pPoolFlags = (u16 *)g_BattlePrimPool;
                 pMenuEvent = g_BattleExitState_bytes;
                 savedFlags = *pMenuEvent;
                 offset = 0;
@@ -463,12 +467,9 @@ void BattleRunScene(void) {
                 do {
                     value = *(u16 *)((u8 *)g_BattleSlotEntries + offset);
                     value &= 0x8000;
-                    // volatile: keeps cc1 from folding the 0x3B4 displacement into a
-                    // second induction register, which is one instruction too many.
-                    *(volatile u16 *)(pPoolFlags + 0x1DA) = value;
+                    ((BattlePoolDeadFlags *)g_BattlePrimPool)->flags[i] = value;
                     value |= *(u16 *)((u8 *)D_800CCE08 + offset) & 0x8000;
-                    *(volatile u16 *)(pPoolFlags + 0x1DA) = value;
-                    pPoolFlags++;
+                    ((BattlePoolDeadFlags *)g_BattlePrimPool)->flags[i] = value;
                     offset += 0x170;
                     i++;
                 } while (i < 3);
