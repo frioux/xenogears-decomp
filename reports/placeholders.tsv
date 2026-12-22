@@ -13,8 +13,8 @@ include/menu	unk_fields	18
 include/system	unk_fields	122	
 include/system	unk_types	2	MenuUnk7 MenuUnk8
 movie	data	2	
-slus_006.64	func_matched	4	
-slus_006.64	func_stub	30	
+slus_006.64	func_matched	5	
+slus_006.64	func_stub	29	
 slus_006.64	data	5	
 slus_006.64	main_data	83	battle 1, field 1, movie 1, slus_006.64 80, world_map 2
 slus_006.64	locals	39	
