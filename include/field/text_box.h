@@ -22,36 +22,38 @@ typedef struct {
     SPRT sprites[2];
 } FieldTextBoxContinueArrow;
 
+// The text box's SystemString. system.c owns the full layout.
 typedef struct {
-    DR_MODE drawModes1[0xA]; // CTX 1
-    DR_MODE drawModes2[0xA]; // CTX 2
-    SPRT sprites[2][0xA]; // [ctx]
-} FieldTextBoxBorders;
+    /* 0x00 */ undefined8 unk0[0x10];
+    /* 0x10 */ u16 flags;
+    /* 0x12 */ undefined8 unk12[0x56];
+    /* 0x68 */ u8 unk68;
+    /* 0x69 */ undefined8 unk69[0x3];
+    /* 0x6C */ u8 unk6C;
+    /* 0x6D */ undefined8 unk6D[0x3];
+    /* 0x70 */ s32 args[4];
+    /* 0x80 */ s16 stringRef;
+    /* 0x82 */ s16 unk82;
+    /* 0x84 */ s16 unk84;
+    /* 0x86 */ undefined8 unk86[0xA];
+    /* 0x90 */ void* pBuffer;
+} FieldTextBoxString; // Size: 0x94
 
+// The window of a text box: its rect, the backdrop and the ten border pieces per context
 typedef struct {
-    DR_MODE drawModes[2];
-    TILE tiles[2];
-} FieldTextBoxBackground;
+    /* 0x000 */ RECT rect;
+    /* 0x008 */ undefined8 unk8[0x10];
+    /* 0x018 */ DR_MODE drawModes[2];
+    /* 0x030 */ TILE tiles[2];
+    /* 0x050 */ DR_MODE borderDrawModes[2][10];
+    /* 0x140 */ SPRT borders[2][10];
+} FieldTextBoxWindow; // Size: 0x2D0
 
-typedef struct {
-    DR_MODE drawModes[2];
-    POLY_FT4 polys[2];
-    u_char shouldRenderPortrait;
-    u_char portraitID;
-    u_char _pad[0x2];
-} FieldTextBoxPortrait;
-
-// FieldTextBox Size 0x498
 typedef struct {
     /* 0x000 */ DR_MODE drawModes[2];
 
-    /* 0x018 */ short _pad[0x56];
-
-    // Background
-    /* 0x0C4 */FieldTextBoxBackground background;
-
-    // Borders
-    /* 0x0FC */ FieldTextBoxBorders borders;
+    /* 0x018 */ FieldTextBoxString string;
+    /* 0x0AC */ FieldTextBoxWindow window;
 
     // Cursor
     /* 0x37C */ FieldTextBoxCursor cursor;
@@ -80,8 +82,11 @@ typedef struct {
     /* 0x428 */ int positionOffsetDeltaY;
 
     // Portrait
-    /* 0x42C */ FieldTextBoxPortrait portrait;
-} FieldTextBox;
+    /* 0x42C */ DR_MODE portraitDrawModes[2];
+    /* 0x444 */ POLY_FT4 portraitPolys[2];
+    /* 0x494 */ u8 shouldRenderPortrait;
+    /* 0x495 */ u8 portraitID;
+} FieldTextBox; // Size: 0x498
 
 extern FieldTextBox g_FieldTextBoxes[4];
 // Entries of g_FieldTextBoxes: the boxes the dialogue code walks each frame.

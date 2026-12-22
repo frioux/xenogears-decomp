@@ -50,19 +50,10 @@ void FieldScriptVMHandlerWaitForTextBoxClose(void) {
     g_FieldScriptVMStopFlag = 1;
 }
 
-// The text box keeps a SystemString at _pad[0]. system.c owns its full layout;
-// this unit only needs the pending-text state bytes.
-typedef struct {
-    /* 0x00 */ undefined8 unk0[0x6C];
-    /* 0x6C */ u8 unk6C;
-    /* 0x6D */ undefined8 unk6D[0x17];
-    /* 0x84 */ s16 unk84;
-} FieldTextBoxString;
-
 extern int SystemStringGetUnk6B(FieldTextBoxString* pString);
 extern void SystemStringSetColor(FieldTextBoxString* pString, u8 red, u8 green, u8 blue);
 
-#define TEXT_BOX_STRING(index) ((FieldTextBoxString*)g_FieldTextBoxes[index]._pad)
+#define TEXT_BOX_STRING(index) (&g_FieldTextBoxes[index].string)
 
 // Script command: lay out the cursor columns of the text box from the script byte.
 void FieldScriptVMHandlerSetTextBoxCursorColumns(void) {
@@ -283,11 +274,11 @@ int FieldTextBoxCheckPortraitIdAvailable(int targetId) {
     int i;
     
     for (i = 0; i < FIELD_TEXTBOX_COUNT; i++) {
-        if (g_FieldTextBoxes[i].visibility || g_FieldTextBoxes[i].portrait.shouldRenderPortrait != 1) {
+        if (g_FieldTextBoxes[i].visibility || g_FieldTextBoxes[i].shouldRenderPortrait != 1) {
             continue;
         }
         
-        if (g_FieldTextBoxes[i].portrait.portraitID == targetId) {
+        if (g_FieldTextBoxes[i].portraitID == targetId) {
             return -1;
         }
     }
