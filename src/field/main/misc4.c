@@ -2526,77 +2526,10 @@ int func_8007CD80(VECTOR* pPos, SVECTOR* pPoints, SVec4* pOut) {
     return 0;
 }
 
-// Round 587: unparked and re-measured exactly as the note above records - 86.66%, 1092 bytes (retail's own size), 178 differing lines, so nothing above is stale. Two residuals named straight off the head of the diff, both inside item 3 (the prologue interleave), and both LEFT UNTRIED so the next lane does not re-derive them:
-//    (a) the argument spills are ordered differently: retail issues sw a1,32(sp) AFTER the nine saves and ours BEFORE them, and retail then loads position.vx, moveModified.vx, position.vz, moveModified.vz as one contiguous group into a1, v1, a3, a0 and adds position-first (addu v1,a1,v1) where ours loads position.vx into v1, moveModified.vz into v0, i.e. ours already loses the 4-load group at the first reload. So the lever to try is a reload-order one, not a register one.
-//    (b) ours emits sh zero,26(sp) (out.vy = 0) and sw zero,64(sp) (nFlagMask = 0) in the ENTRY block; retail's out.vy = 0 store does not exist at all and nFlagMask's store is later, so retail's out.vy is probably never written by source (the struct local is only used for its vx/vz words), which would also free the 26(sp) slot the narrow-lh residual keeps pointing at.
-//    Frame (0x78 vs retail 0x80), the (pActor->position.vx >> 16) << 16 narrow reload and the third moveModified polarity test are unchanged from the note above: all three were measured twice already and the phantom 0x50 slot is not source-reachable.
-// Round 632 (this lane) re-measured the body below: 86.66% / 1092 bytes / 273 insns = retail's EXACT size, 178 differing lines. Residuals (a) (the four-load group and the addu order) and (b) (the out.vy/nFlagMask entry-block stores) are unchanged and still untried as a group.
-// Round 632 MEASURED (b)'s first half: deleting 'out.vy = 0;' from the body is 87.78% / 1072 bytes / 268 insns - i.e. retail's out.vy store DOES exist in source somewhere and is worth 20 bytes (one sh plus the frame/save shift it drags), so the size-exact body must keep it; (b)'s guess that out.vy is never written is WRONG, do not delete that line again.
-// Frame 0x78 against retail's 0x80, the narrow (pActor->position.vx >> 16) << 16 reload and the third moveModified polarity test are as noted above; all three measured twice before.
-// Round 646 (this lane): new best 87.09% / 1092 bytes / 273 insns (retail's exact size and insn count), 174 differing lines (was 86.66 / 178). Two changes from the shape below: (1) `nPosX = pActor->position.vx;` as a source local and using it in both the out.vx sum and the nPos x half - this is what removes the narrow `lh 34(s8); sll 16` and gives retail's full-word `sra 16; sll 16` (the parked body's item 2), for free: the local's second use keeps the SI load alive so combine cannot replace it with a halfword load; (2) the two zero stores (nFlagMask, out.vy) sit between the nPos computation and the out.vz sum, which keeps the pos.vz/mov.vz reloads retail has (moving them after out.vz drops both reloads and the function to 1076 bytes / 88.03%, and moving them before nPos gives 1076 as well). Still open: the entry block's four position/moveModified loads - retail issues all four before the out.vx store and computes nRef's z sum from them, ours loads the z pair after the store (register/order permutation only, same instruction multiset), and the phantom 8-byte frame slot at 0x50 (frame 0x78 vs retail's 0x80; verified again this round that it is the only size gap left).
-// Round 662 lane: new best 91.85% / 1092 bytes / 273 insns (retail's exact size and insn count), 170 differing lines - was 87.09.
-// WHAT CLOSED 4.7 POINTS, in the order measured: (1) 87.09 -> 87.22 by reading 'posZ = pActor->position.vz;' BEFORE the out.vx store (the sibling func_8007C694's proven lever); (2) 87.22 -> 91.85 by ALSO hoisting the moveModified halves, i.e. reading 'posX, movX, posZ, movZ' as a group before the first store. That four-local group is what reproduces retail's contiguous 'lw 0x20 / lw 0x30 / lw 0x28 / lw 0x38' into a1/v1/a3/a0 and its position-first 'addu v1,a1,v1'; every shape that reads pActor->moveModified inline in the sums loses the group and sits at 87 (that is the 'prologue interleave' item every earlier note left open - it was source order, not the scheduler).
-// MEASURED THIS ROUND AND REJECTED: the moveModified test written as three chained 'else if (moveModified.vx != 0) ...' instead of one '||' chain - 91.36% / 210 lines (retail's three-bnez polarity is not reachable that way); dead 'u_long unusedFrame[2]' declared directly after the SVECTOR - closes the frame to retail's 0x80 with all ten saves at 0x58..0x7C and both arg reads at 0x90/0x94, but an expand-time object takes the lowest free slot (0x20) and pushes all six spills +8: 91.84% / 154 lines, a score tie (keep whichever; this body has retail's six spill offsets 0x20..0x48 but a 0x78 frame, the padded one the reverse).
-// STILL OPEN, all ordering inside one basic block: the out.vy=0 store (ours 'sh zero,26(sp)' lands inside the four-load group, retail's sits after 'sw zero,64(sp)'), the third moveModified test ('beqz' here, retail 'bnez'), and the nSetIndex spill (retail 'sw a1,32(sp)' after the ten saves, ours before them).
-// DO NOT REDO: deleting out.vy=0 (87.78 / 1072 bytes), moving the two zero stores relative to nPos (round 646), and the phantom slot itself - it is above the spills and the six spills already sit on retail's own offsets, so no declaration closes the frame without permuting them (j-an-expand-time-slot-is-always-the-lowest / j-the-frame-and-the-slot-offsets).
-// Round 671 lane: re-measured 91.85% / 1092 bytes / 273 insns = retail's exact size and insn count (170 differing lines). PRESET AXIS CLOSED (do not re-screen): gcc-2.6.0 91.70, 2.7.2-cdk 80.76, -O3 59.21, -G0 91.85 (byte-identical) - the unit stays Default.
-// Round 671 MEASURED AND REJECTED: naming the material-flag mask ('s32 nMaterialMask = 0x800000;' assigned just before the loop, used in both post-loop arms) so a rematerialisable constant is live across the NormalClip calls - 87.34% / 1100 bytes / frame still 0x78, i.e. cc1 folds the value into the two AND sites and takes NO seventh slot. Combined with the dead-array results above (91.84 / 0x80 frame / spills +8) this closes the last two ways of asking source for retail's 7th var slot.
-// The ONLY size gap left is that 7th slot: retail vars=0x40 (out 0x18, six spills 0x20..0x48, 0x50 unread) against our 0x38, frame 0x80 vs 0x78, so both incoming stack args read at 0x90/0x94 instead of 0x88/0x8C. Everything else left is in-block order inside one basic block: the out.vy=0 store (ours 'sh zero,26(sp)' before 'sw zero,64(sp)'), the nSetIndex spill placed before the ten saves instead of after, the third moveModified test ('beqz' vs retail 'bnez', arm layout only) and the tail join where retail keeps nY in v0 + pY in a0 (store into the jal delay slot) and we end up with nY in a0 + pY in t0 (store before the call plus a pY reload). Those four are the same residuals rounds 487/632/646 measured; no spelling has moved them.
-// Round 691 lane: NEW BEST 92.07% / 1092 bytes / 273 insns (retail's exact size and insn count), 170 differing lines - was 91.85.
-// WHAT MOVED IT: the moveModified test written as the NEGATED && chain, 'else if (mm.vx == 0 && mm.vy == 0 && mm.vz == 0) { nY = out.vy; } else { nY = (s16)pActor->curYPos; }', instead of the '||' chain with the arms swapped. That gives retail's three 'bnez' to the curYPos arm plus out.vy as the fall-through (the '||' form emits bnez,bnez,beqz). Do not re-reject this as a chained-else-if variant; the arm order is the whole point.
-// MEASURED AND CLOSED THIS ROUND: the two zero stores' order is NOT source-controllable - swapping 'nFlagMask = 0;' and 'out.vy = 0;' in the source is byte-identical output (diffed the two diffs), and moving 'out.vy = 0;' after the flags if-block is 91.37% / 1096 bytes / 274 insns. So the 'out.vy lands inside the four-load group' residual is closed.
-// LAYOUT SAFE: the unit's rodata is exactly four 8-word tables filling [0x9C,0x11C) - jtbl_8006FB8C (func_8007BEF4), FBAC (func_8007C694), FBCC (func_8007CD80), FBEC (this one) - one per stub in function order, and cc1 emits a switch table as an inline '.rdata' at the end of its own function's stream (build/src/field/main/misc4.c.s line 3517), so converting THIS function (the last of the four) puts its C table at object .rodata +0x60 = 0x8006FBEC, the right place. The chain must still be converted in address order.
-// STILL OPEN at 92.07: the 8-byte frame hole (retail vars 0x40 with an unread 0x50 slot, frame 0x80 vs our 0x38/0x78, so both incoming stack args read 0x90/0x94 vs our 0x88/0x8C); the entry-block interleave (retail's a1/a2/a3 spill stores come after the nine saves, ours before, and retail keeps posX in a1/movZ in a0 where we use a2/a1); and the tail join, where retail keeps nY in v0 + pY in a0 and stores into the jal delay slot while gcc duplicates our single '*pY = nY;' into both arms and reloads pY for the call.
-// Park lane (this round): un-parked and re-measured, then NEW BEST 93.12% / 1092 bytes / 273 insns
-// (retail's exact size and insn count), 146 differing lines - was 92.07 / 170 lines. Nothing above is stale.
-// WHAT MOVED IT (one line, and it is source order, not a register hunt): the out.vy = 0 store must be the LAST
-// of the out.* assignments - 'nPos = ...; nFlagMask = 0; out.vz = (... ) >> 16; out.vy = 0;'. With out.vy = 0
-// written third (before out.vz) the whole ENTRY BLOCK reallocates: v1 = position.vx lands in a1 (retail's
-// register, was a2), the four-load group and 'sh zero,26(sp)' / 'sw zero,64(sp)' / the nPos spill at 0x48 all
-// come out instruction-for-instruction retail's, and the entry hunk of the diff disappears entirely (24 lines).
-// So round 691's 'the two zero stores' order is not source-controllable' is only true of the nFlagMask/out.vy
-// SWAP; moving out.vy past out.vz (a different edit) is worth 1.05 points. MEASURED DEAD this round, one run
-// each, all still 1092 / 273: the walkmeshId test as nested if/else instead of the else-if chain (byte-identical,
-// 93.12 - either spelling is fine); 's32 nY;' declared first instead of after nStep (byte-identical).
-// REMAINING RESIDUAL, and it is now only two things:
-//  (1) the 7th var slot. MEASURED AGAIN this round on the improved body with the dead 'u_long unusedFrame[2]'
-//      directly after the SVECTOR: 93.11% / 1092 bytes / 132 differing lines - frame closes to retail's 0x80, all
-//      ten saves at 0x58..0x7C and BOTH incoming stack args at 0x90/0x94 (a1's spill moves 0x20 -> 0x28, i.e.
-//      the dead array takes 0x20, the lowest slot, exactly as levers j-an-expand-time-slot-is-always-the-lowest
-//      says), and the six spills go +8. So the two ends are 93.12 / 146 lines (frame 8 short, every used offset
-//      right) and 93.11 / 132 lines (frame right, every used offset +8): a score tie, 12 shifted accesses either
-//      way. The hole at 0x50 needs a RELOAD-era pseudo above the six spills; levers j-the-frame-and-the-slot-offsets
-//      + round 563 (address constant) + round 671 (mask constant) + round 616 (one more live value) all measured
-//      that no source shape hands one out. Keep the no-dummy body (higher score, no probe array).
-//  (2) the a1 (nSetIndex) spill position - second instruction here, after the nine saves in retail - and the TAIL
-//      JOIN, where retail holds nY in v0 and pY in a0 and fills the FieldSetRangeByDelta jal delay slot with
-//      'sw v0,0(a0)'; cc1 puts nY in a0, so pY needs a second reload (into t0) for the store and the slot gets a
-//      nop. One register tie at equal instruction count; the same tie as round 723's item (3). No spelling found
-//      for it in four rounds. Preset axis closed (round 671: 2.6.0 91.70, cdk 80.76, -O3 59.21, -G0 byte-identical).
-// Round 722f4 re-measured the live body at 93.12% / 1092 bytes / 146 differing lines (retail 273 insns, same
-// bytes) and then closed the one lever class the earlier rounds had not tried on the TAIL JOIN: the empty
-// `do { } while (0);` block boundary, which round 564/578 used to re-rank block-local temps at equal size. Three
-// placements were measured and ALL are byte-identical to the plain body (93.12%, 146 lines): the barrier between
-// `*pY = nY;` and the FieldSetRangeByDelta call, the store wrapped in its own do-while block, and both statements
-// inside one. So the tail tie (retail a0=pY kept across the store into the jal delay slot / v0=nY; this body
-// a0=nY, t0=pY, a second pY reload and a `nop` in the slot) is NOT a block-boundary artifact - it is local-alloc's
-// choice of which of the two one-reference pseudos takes $a0, and no source shape tried in five rounds moves it.
-// Not re-run because the shape is already retail's: the three NCLIP tests, all eight switch arms with their shared
-// tails, the loop tail, the plane-height call and the shared 0x7FFFFFFF block are instruction-identical; most of
-// the 146 differing lines are LABEL/RELOC text (retail prints '<.L8007D5A8+4>', ours '<func_8007D3D4+0x284>', and
-// the switch operand is jtbl_8006FBEC against .rodata).
-// Best: 93.12% / 1092 bytes = retail's exact size, 146 differing lines (frame 0x78 vs retail 0x80). See the long note above.
-// Lane f4 re-measured the body below: 93.12% / 1092 bytes = retail's exact size, 146 differing lines. The body IS the round-691/park-lane shape (four-local hoist, out.vy = 0 last, negated && chain in the tail), so nothing above is stale.
-// THE FRAME RESIDUAL, now with cc1's own numbers: the compiled .s opens '.frame $sp,120' (vars=56, regs=10, args=24) where retail is 128 (vars=64), i.e. retail's local area holds ONE MORE unreferenced 8-byte object than ours, at 0x50. A dead 'u_long unusedFrame[2]' still gives vars=64 and the right 0x80 frame but lands at 0x20 (expand-time objects are allocated before reload's six spill slots, so they can never take the top slot); measured again this lane on the improved body: 93.11% / 132 lines, the tie the note above records.
-// Lane r765 re-read the FULL 146-line diff: the frame's 8-byte deficit (retail 0x80, ours 0x78) is the bulk of it - every
-// saved-register and incoming-stack-arg offset is +8 in retail (0x58..0x7C vs 0x50..0x74, 0x90/0x94 vs 0x88/0x8C) - and the
-// rest is label/RELOC text plus the tail join. Because all six spill slots 0x20..0x48 and 'out' at 0x18 already agree, the
-// phantom slot is strictly above the last reload spill and below the saves, i.e. a 7th reload spill slot the C cannot ask for.
-// TWO MORE SPELLINGS MEASURED BYTE-IDENTICAL this lane (do not retry): a 's32* pYOut = pY;' alias used for both the final store and the FieldSetRangeByDelta argument, and the moveModified test as a ternary ('? out.vy : (s16)pActor->curYPos'). Both are 93.12% / 1092 / 146.
-// (exact size; note below says 92.07)
-// Lane s3-f4: 94.58% / 1092 bytes = retail's size (was 93.15). 'goto returnMinusOne' on the entry nTri check only, with the label on a final
-// 'return -1', shares retail's exit block. Residual: frame 0x78 vs 0x80 (the unreferenced 8-byte slot above the reload spills, as in this unit's other walkmesh
-// walkers), the a1 spill is before the saves, the 0x7FFFFFFF constant sits in v1 and v0 = 0 precedes the second store, and nY is in a0 where retail keeps nY in v0 and pY in a0.
+// 97.92%, 1092 bytes = retail. FieldSetRangeByDelta is called from each arm (gcc merges them).
+// Left: retail's frame is 0x80 and ours 0x78, with one 8-byte slot above the spills that nothing
+// uses (the same as func_8007C694), and the 0x7FFFFFFF store uses v0 where we use v1. Tried: single
+// return, flag as a ternary, statement order, a triangle pointer local.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007D3D4);
 #else
@@ -2614,7 +2547,6 @@ s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s1
     s32 vC;
     s32 nSavedTri;
     s32 nStep;
-    s32 nY;
     s32 posX;
     s32 movX;
     s32 posZ;
@@ -2714,18 +2646,19 @@ s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s1
             *pYMax = 0x7FFFFFFF;
             return 0;
         }
-        nY = out.vy;
+        *pY = out.vy;
+        FieldSetRangeByDelta(pY, pYMax, nStep);
     } else if ((g_FieldWalkmeshMaterialFlags[pTri[nTri].material] & 0x800000 & nFlagMask) != 0) {
         *pY = 0x7FFFFFFF;
         *pYMax = 0x7FFFFFFF;
         return 0;
     } else if (pActor->moveModified.vx == 0 && pActor->moveModified.vy == 0 && pActor->moveModified.vz == 0) {
-        nY = out.vy;
+        *pY = out.vy;
+        FieldSetRangeByDelta(pY, pYMax, nStep);
     } else {
-        nY = (s16)pActor->curYPos;
+        *pY = (s16)pActor->curYPos;
+        FieldSetRangeByDelta(pY, pYMax, nStep);
     }
-    *pY = nY;
-    FieldSetRangeByDelta(pY, pYMax, nStep);
     return 0;
 returnMinusOne:
     return -1;
