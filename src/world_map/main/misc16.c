@@ -283,21 +283,6 @@ void func_800983A0(WorldMapMisc16Struct* p) {
     }
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 // Frustum test of the quad p0..p3 against the four side planes of the view: -1 when
 // one plane has all four edges outside, 1 when no edge is outside any plane, else 0.
 s32 func_800987AC(WorldMapMisc16Point* p0, WorldMapMisc16Point* p1, WorldMapMisc16Point* p2,
@@ -493,17 +478,6 @@ void func_80098CC0(void) {
     }
 }
 
-
-
-
-
-
-
-
-
-
-
-
 extern u16 g_WorldMapTileClutIds[];
 extern u16 g_WorldMapTpageIds[];
 extern s32 D_8009D7DC;
@@ -584,31 +558,23 @@ void func_8009932C(u8* p0, u8* p1, WorldMapMisc16Struct* p) {
     }
 }
 
+// Writes one grid vertex, the height packed over the masked x.
+#define WORLD_MAP_SET_VERTEX(pVertex, x, high, z, tmp) \
+    do {                                               \
+        tmp = (x) & 0xFFFF;                            \
+        (pVertex)->vxy = (high) | tmp;                 \
+        (pVertex)->vz = (z);                           \
+    } while (0)
 
+#define WORLD_MAP_NEXT_VERTEX() \
+    do {                        \
+        xCur += 0x80;           \
+        pPkt++;                 \
+        p++;                    \
+    } while (0)
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// PARKED at 99.60% (objdiff), 260 bytes = retail's size, XenoWorldMap. Residual, 3 lines: retail
-// increments xCur, pPkt, p in that order ('addiu a3 / addiu t0 / addiu t3'), this body pPkt, xCur,
-// p (plus the reloc-only 'addiu t0,t0,%lo(D_1F800008)' = 'addiu t0,t0,8'). Writing 'xCur += 0x80'
-// first in the source rotates the loop's four temps instead. The do-while is one macro-like block
-// around the vertex write and advances; reusing v for the masked x is what puts it in v1 and the
-// shade in v0. 5-minute permuter: only the same three lines.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_80099708);
-#else
+// Lays out the 9x9 vertices of a tile in the scratchpad (a swell is added to the ones marked
+// 0x1000) and draws it.
 void func_80099708(u32* pSrc, u8* p1, u8* p2, WorldMapMisc16Rect* pRect) {
     WorldMapMisc16Pkt* pPkt;
     WorldMapMisc16TblEntry* pTbl;
@@ -621,12 +587,10 @@ void func_80099708(u32* pSrc, u8* p1, u8* p2, WorldMapMisc16Rect* pRect) {
     s32 idx;
     s32 oi;
     s32 ii;
-    s32 sinVal;
     s32 prod;
     u32 v;
     s32 c;
     s32 sc;
-    s32 sum;
 
     pPkt = (WorldMapMisc16Pkt*)0x1F800000;
     p = pSrc;
@@ -642,22 +606,14 @@ void func_80099708(u32* pSrc, u8* p1, u8* p2, WorldMapMisc16Rect* pRect) {
         for (ii = 8; ii != -1; ii--) {
             v = *p;
             if (v & 0x1000) {
-                sinVal = pTbl[idx & 0xFFF].sin;
-                prod = sinVal * iCol;
+                prod = pTbl[idx & 0xFFF].sin * iCol;
                 sc = (s8)v << 3;
-                sum = (prod >> 20) + sc;
-                c = sum << 16;
+                c = ((prod >> 20) + sc) << 16;
             } else {
                 c = (s8)v << 19;
             }
-            do {
-                v = xCur & 0xFFFF;
-                pPkt->vxy = c | v;
-                pPkt->vz = y;
-                pPkt++;
-                xCur += 0x80;
-                p++;
-            } while (0);
+            WORLD_MAP_SET_VERTEX(pPkt, xCur, c, y, v);
+            WORLD_MAP_NEXT_VERTEX();
             idx += 0x200;
         }
         y -= 0x80;
@@ -665,17 +621,6 @@ void func_80099708(u32* pSrc, u8* p1, u8* p2, WorldMapMisc16Rect* pRect) {
     }
     func_8009980C(pSrc, p1, p2);
 }
-#endif
-
-
-
-
-
-
-
-
-
-
 
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_8009980C);
 // Hand-written assembly, not C: it saves $s0/$s1 at 4($sp)/8($sp) of an 8-byte frame,
