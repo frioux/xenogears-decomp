@@ -115,7 +115,7 @@ typedef struct {
     /* 0x3C0 */ POLY_FT4 cellIconQuads[2];
     /* 0x410 */ POLY_FT4 cellPanelQuads[2];
     /* 0x460 */ POLY_FT4 numberQuads[4][2]; // the tens and ones of the slot's two command counts
-    /* 0x5A0 */ u8 cellPackage[0x50]; // the one sprite package of the cell frame
+    /* 0x5A0 */ POLY_FT4 cellFrameQuads[2]; // the one sprite package of the cell frame
     /* 0x5F0 */ POLY_G4 gouraudQuads[2]; // the gauge's filled part
     /* 0x638 */ POLY_F4 flatQuads[2]; // and its empty part
     /* 0x668 */ u8 textPrimStart; // buffer index textQuads was built at

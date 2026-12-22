@@ -545,6 +545,6 @@ void BattleDrawCommandCellFrames(u8 arg0) {
     g_BattleGraphicsWork->pPacketPrims->cellPanelQuads[g_BattlePrimStartIndex[0]].clut =
         D_800D2F7D != 0 ? g_SystemPalette2 : g_SystemPalette1;
     BattleDrawSlotNumberDigits(arg0);
-    BattleDrawSpritePackage(0x71, (s32)g_BattleGraphicsWork->pPacketPrims->cellPackage, 0x118, 0xD1);
+    BattleDrawSpritePackage(0x71, (s32)g_BattleGraphicsWork->pPacketPrims->cellFrameQuads, 0x118, 0xD1);
     g_BattleGraphicsWork->pPacketPrims->numberPrimStart = ((u8 *)g_BattlePrimStartIndex)[0];
 }
