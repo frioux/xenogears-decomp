@@ -579,29 +579,17 @@ void BattleActorCreateRotatedPart(Misc10Actor* pActor) {
     pDraw->rotZ = BATTLE_ANGLE_QUARTER_TURN;
 }
 
-// Parked: 99.55%, 840 / 840 bytes. Residual is one hand-out: the action loop and the flip loop have
-// retail's counter in $a1 with the pointer in $a0 / $a2, ours swaps them (retail pRow $a0, i $a1,
-// pDst $a2), plus the operand order of the pVisiblePartIndices addu.
-// Lead: byte-exact (99.95, only jump-table label names differ) with ONE do { } while (0) around
-// "pHeader = pData->pHeader; ... action count loop" and the sum spelled
-// (u8*)(pHeader->visiblePartIndicesOffset + (s32)pHeader). The wrapper only adds loop depth to pRow/i,
-// so it is not accepted as source; look for the macro or real loop that was there.
-// Also tried: the block as a static inline (99.52), 24 spellings of the flip loop, declaration order.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_80084C88);
-#else
 void func_80084C88(Misc10Actor* pActor, Misc10Block* pData, s32 arg2) {
     RECT rect;
     Misc10SpriteHeader* pHeader;
-    Misc10ActionRow* pRow;
     Misc10ActionSlot* pActions;
     u8* pObj;
     u8* pBuf;
     u8* pSrc;
-    u8* pDst;
     u8* pRead;
     s32 col;
     s32 i;
+    u8* pDst;
 
     ((ActorFlagBits*)&pActor->flags)->side = arg2;
     if (arg2 != 0) {
@@ -655,9 +643,8 @@ void func_80084C88(Misc10Actor* pActor, Misc10Block* pData, s32 arg2) {
     pActor->effectColorB = pHeader->effectColorB;
     pActor->flaggedActionCount = 0;
     pActor->unflaggedActionCount = 0;
-    pRow = pActor->pActionRow;
     for (i = 0; i < 0xE; i++) {
-        if (pRow->slotFlags[i] != 0) {
+        if (pActor->pActionRow->slotFlags[i] != 0) {
             if (pActor->pActions[i].flags != 0) {
                 pActor->flaggedActionCount++;
             } else {
@@ -695,7 +682,6 @@ void func_80084C88(Misc10Actor* pActor, Misc10Block* pData, s32 arg2) {
     rect.h = 8;
     LoadImage(&rect, (u_long*)(pData->pImage + 0x3E4));
 }
-#endif
 
 
 
