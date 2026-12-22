@@ -455,10 +455,6 @@ void BattleApplyCommandRowSetup(SpriteData* pSprite, s32 code) {
     }
 }
 
-
-
-
-
 void func_800B9508(BattleActorSprite* pSprite) {
     BattleActorSprite* pTarget;
     SpriteData* pSlotSprite;
@@ -622,6 +618,7 @@ void BattleActorSnapToTargetAndFace(BattleActorSprite* pSprite, BattleActorSprit
     SpritePlayAnimation(pSprite, pSprite->animId);
     BattleFaceActorsTowardEachOther(pSprite, pTarget);
 }
+
 void func_800B9C78(void) {
     BattleActorSprite* pSprite;
     SpriteData* pCurSprite;
