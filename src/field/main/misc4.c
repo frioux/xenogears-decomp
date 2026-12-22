@@ -332,8 +332,7 @@ void FieldEnterScene(void) {
 
 #define FIELD_ENCOUNTER_SLOT_EMPTY 0xFFFF
 
-// Number of skins the selection table covers, i.e. one weight and one value per
-// skin
+// Number of formations the encounter table covers: one weight per formation
 #define FIELD_ENCOUNTER_COUNT 16
 
 extern u_char g_FieldEncounterWeights[]; // per-formation selection weight

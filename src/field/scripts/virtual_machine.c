@@ -45,7 +45,7 @@ extern char g_FieldScriptVMStackErrorFormat[]; // "STACKERR ACT=%d\n"
 #define FIELD_SCRIPT_VM_INSTRUCTION_LIMIT 1024
 #define FIELD_SCRIPT_VM_INSTRUCTION_LIMIT_NONE 0xFFFF
 #define FIELD_SCRIPT_VM_INSTRUCTION_LIMIT_EXTEND 32
-// Frames the script's map position pair waits before it steps once.
+// Frames per step of the script timer (variable 0xA: minutes in the high byte, seconds low).
 #define FIELD_SCRIPT_TIMER_FRAMES_PER_STEP 31
 
 // Store instruction pointer + 5 on stack
@@ -686,7 +686,7 @@ extern char g_PlayTimeHours;
 extern s32 D_8004F2F4;
 extern void FieldScriptWritePartyMemberPosition(int actorIndex);
 
-// Refreshes the script memory from the field state, and every 0x1F calls walks the map position pair
+// Refreshes the script memory from the field state, and steps the script timer every 31 frames
 void FieldScriptUpdateMemoryEachFrame(void) {
     int i;
     int nValue;
@@ -715,7 +715,7 @@ void FieldScriptUpdateMemoryEachFrame(void) {
     if (g_FieldScriptWalkFrameCounter >= FIELD_SCRIPT_TIMER_FRAMES_PER_STEP) {
         g_FieldScriptWalkFrameCounter = 0;
 
-        // Step the map position pair in the direction the script asked for
+        // Count the script timer up, or down when flag 4 is set; flag 0x80 stops it
         if (!(g_FieldScriptWalkFlags & 0x80)) {
             nValue = FieldScriptVMGetVariableValue(0xA);
             nLow = nValue & 0xFF;
