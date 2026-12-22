@@ -523,201 +523,17 @@ void MenuFreeGearScreenBuffers(void) {
     HeapFree(g_Menu->pEquipmentPanel);
     MenuLoadResourceSet(3 | MENU_PANEL_FREE_OFFSET);
 }
-/* PARKED 99.66% - 1812 bytes, retail's exact size; 453 instructions, the same
-   instruction multiset. Re-measured round 457 and again round 470 (un-parked,
-   whole diff read): still 99.66% / 1812 bytes / 453 insns, residual unchanged. The
-   ONLY residual is the callee-saved mirror - retail keeps `s32 slot` in $s2 and
-   `u8 lastSlot` in $s1 (andi $s2,$v0,0xFF after
-   MenuInitializeGearScreenBuffers; ori $s1,$zero,0xF3 for lastSlot's init) and
-   this body gets the exact mirror
-   (slot $s1, lastSlot $s2). Every one of slot's and lastSlot's uses swaps; case
-   order, the jump table, the delay slots, frame 0x48 and the whole save set
-   agree. jtbl_801C518C vs .rodata is this unit's own rodata and is expected in
-   diff_func.
 
-   WHY NO SPELLING MOVES IT (see tools/rounds/levers.md,
-   a-global-allocno-priority-is): gcc-2.6.0 global.c sorts allocnos by
-   floor_log2(n_refs) * n_refs * 10000 * allocno_mode_size / live_length and
-   hands the callee-saved registers out in ascending order along that list, so a
-   mirrored pair is one whose two allocnos came out in the wrong order. Here the
-   two are ~10x apart (slot SI, 22 refs -> 4*22; lastSlot QI, 11 refs -> 3*11,
-   times size 4 vs 1, same live length), i.e. slot always wins. The ref count is
-   fixed by the emitted code once cse has run, the mode size is fixed by retail's
-   own andis, and the live length is the loop in both cases, so no C spelling of
-   these 453 instructions can reverse the pair - and a spelling that changes the
-   instructions cannot link.
 
-   Round 457 read the quotients out of `-dl` instead of trusting the estimate
-   above: slot is pseudo 75, "used 40 times across 290 insns" SI ->
-   5*40*10000*4/290 = 2.76; lastSlot is pseudo 72, "used 15 times across 224
-   insns; 1 bytes" -> 3*15*10000*1/224 = 0.20, a 13.7x gap. lastSlot would have
-   to be live for at most 16 insns (it is live across the render call and the
-   whole switch) and slot for 3982 (it is 290), so no spelling of these 453
-   instructions reverses them - the same verdict as `a-global-allocno-priority-is`
-   and `a-lreg-dump-gives-the`, now with the numbers in the note. That is why
-   round 457 spent no fourth permuter run (three already returned base=145
-   best=145 over 1304-2400 iterations each).
+// The gear screen's loop: redraws when the selected party slot changes and runs
+// the sub-menu choices (gear parts, engine, frame, ride on/off).
+//
+// MENU_GEAR_FORCE_REDRAW is a matching probe, not plausible source: global.c
+// hands out $s1 by ref count weighted by loop depth, and retail gives it to
+// lastSlot rather than slot. That needs five do/while levels at the four sites.
+#define MENU_GEAR_FORCE_REDRAW(v) \
+    do { do { do { do { do { (v) = 0xFF; } while (0); } while (0); } while (0); } while (0); } while (0)
 
-   The function takes NO parameters: its only caller (misc1 801C53D0) does jal
-   with a nop delay slot and no $a0 setup, so slot is a LOCAL and retail reads it
-   uninitialised at the entry call (addu $a0,$s2,$zero before anything writes
-   $s2); as a parameter the body is 1808 bytes. Keep active = 1 before the entry
-   call (retail's ori $s6,$zero,0x1 before the a0 copy) - that is what fixes the
-   prologue save order (98.69 -> 99.66). MenuInitializeGearScreenBuffers returns
-   u8 (retail's andi $s2,$v0,0xFF) and slot must stay s32 or cases 9/10 gain an
-   andi. lastSlot must stay u8: retail narrows it twice (andi v0,s1,0xFF at the
-   loop test, andi s0,s1,0xFF reused by MenuUpdateDressingRoomTotals and
-   MenuDrawGearScreen); s32 lastSlot with explicit (u8) casts keeps those andis
-   but measures 99.12% at 1804 bytes.
-
-   Tried, one line each, no new best: every local declaration order (the tie is
-   not sensitive to pseudo numbering); slot or lastSlot given the other width;
-   s32 lastSlot with casts (99.12 / 1804); gcc-2.7.2-cdk (89.55), 2.7.2-psx
-   (lower), gcc-2.6.0 -O3 (86.36), -G0 (does not compile); permuter 3 runs from
-   the 98.69/98.48 bodies and this one (PERMUTER_NONE 543, 145 and, round 431,
-   base 145 best 145 over 1304 iterations). Converting the switch owns
-   jtbl_801C518C (the unit's first table), so this is not JTBL_LAYOUT.
-
-   Round 470 re-checked the arithmetic from the other side before parking again:
-   lastSlot would need a live range of <= 16 insns (it is loop-carried, 224) or
-   slot at most 7 references (it is named by ~40 of the 453 instructions), so neither the
-   refs, the mode size nor the live length is free once the instruction stream
-   is retail's - and a basic-block boundary only moves live_length (see
-   n-a-do-while-0-is-a-barrier), never by 13.7x.
-
-   Round 483 (redo lane) closed the two axes the levers file leaves open for a
-   quotient-"closed" pair, so a fifth round has nothing to re-try: (1) the block
-   barrier of a-one-iteration-do-while-splits-the-block-and-flips-a-qiparam-pair
-   does not reach a 13.7x gap - an empty `do { } while (0);` before the
-   subMenuChoice test is optimized away with no line changing (99.66), the
-   epilogue's three statements wrapped in one is byte-identical (99.66), and
-   wrapping the render/if group before the switch, the only placement that keeps
-   a label, costs 40 differing lines (99.38); (2) the allocno-COUNT knob of
-   a-redundant-local-merged-away-re-ranks-the-whole-hand-out does not move it
-   either - naming retail's `andi $s0` truncation as a `u8 drawSlot` used by both
-   calls is coalesced and byte-identical (99.66). A fourth permuter run is
-   base=145 best=145 over 1541 iterations in 241 s, the same score as the three
-   earlier ones.
-
-   Round 553 (redo lane) re-measured (99.66 / 1812 / 453, whole first diff read:
-   every differing line is the s1/s2 swap or a switch label) and read the dumps
-   again on this body, which CORRECTS the margin above: `allocno_size` is not in
-   the sort (lever an-allocno-sorts-on-refs-times-log-refs-over-live-with-no-size-term,
-   measured on this compiler), so the key is floor_log2(refs)*refs/live and the
-   gap is 3.4x, not 13.7x: slot 5*40/290 = 0.690, lastSlot 3*15/224 = 0.201,
-   stringSet 3*12/300 = 0.120, GearStringIdTable 2*7/606 = 0.023. The -dg
-   dispositions `75 in 17  72 in 18  74 in 19  96 in 20  73 in 21  71 in 22
-   209 in 23  91 in 30` are strictly monotone in that key, and $s0 goes to a
-   block-local 82 from local-alloc, so the whole hand-out is explained by it and
-   the mirror is a single inversion (retail swaps adjacent positions 8 and 9).
-   Retail therefore needs lastSlot's live range under 65 insns (it is 224 and
-   crosses 19 calls) or slot's refs at 15 or fewer (they are 40, and 31 - one
-   floor_log2 step down - still reads 0.428 > 0.201); both are pinned by these
-   453 instructions, so the pair stays closed, now with the right arithmetic.
-   No fifth permuter run: the body is byte-identical to the one round 483 ran it
-   on (base=145 best=145 four times over).
-
-   ROUND 602 (redo lane) proved the priority formula from the dump's own output and
-   then ran the fifth permuter anyway. -dg lists this function's 16 candidates as
-   `208 244 273 113 207 262 148 75 72 74 96 73 71 209 91 90`, which is
-   floor_log2(refs) times refs over live_length, descending, exactly: 208 12/9,
-   244 12/9, 273 6/4, 113 12/13, 207 12/18, 262 6/6, 148 6/9, 75 = 5x40/290 = 0.690,
-   72 = 3x15/224 = 0.201, 74 = 3x12/300 = 0.120, 96 = 3x13/604 = 0.0646, 73 = 0.0329,
-   71 = 0.0322, 209 = 0.0233, 91 = 0.0231, 90 = 0.0164. The size term is absent, and
-   the dump proves it directly: 96 is SI with 13 refs over 604 insns and lands BELOW
-   74, QI with 12 over 300, where a x4 on the SI mode would put 96 at 0.258 - above
-   both 72 and 74. So the margin really is 0.690 against 0.201, and exchanging the
-   pair needs lastSlot at 32 references (it has 15) or a live_length under 65 insns
-   (it is 224 and it is the loop), or slot at 15 references (it has 40) or a live
-   length over 995 (the function is 453 instructions, about 700 RTL insns). All four
-   are pinned by retail's own instruction stream, so the pair is closed on arithmetic
-   rather than on a missing spelling. Fifth permuter run, same body as rounds
-   483/546: PERMUTER_NONE base=145 best=145, 1067 iterations in 181 s. Re-measured
-   un-parked first: 99.66 percent, 1812 bytes, 453 insns.
-
-   ROUND 637 (redo lane) re-measured un-parked (99.66 percent, 1812 bytes, 453 insns,
-   whole first diff read) and checked the mirror claim mechanically: swapping s1
-   against s2 across the diff's two sides leaves every line equal apart from the
-   switch labels and the jtbl/.rodata reloc, so this body really is retail's
-   instruction stream. Then closed the one lever the earlier rounds left untested
-   here, round 612's non-GTE switch-case barrier: a one-iteration `do { } while (0);`
-   around the ten-statement cluster that ends case 4 (shouldRenderStrings18E0[4] = 1
-   down to the MenuCreateShoulderButtonUi(0, 1) call) is byte-identical at 99.66,
-   because that group is straight-line and has no branch to keep the label - the
-   same reason the epilogue wrap above was dead. Sixth permuter run on the same body
-   (3 min, -j 2): PERMUTER_NONE base=145 best=145, 1154 iterations in 181 s. Treat
-   the pair as closed for good: the 453 emitted instructions pin both refs and both
-   live lengths, the hand-out here is monotone in floor_log2(refs)*refs/live over
-   sixteen allocnos with the dispositions as one ordered pass down $s1..$s7, and
-   retail's single adjacent inversion has no source handle left to turn.
-*/
-// ROUND 659 (redo lane) re-measured this exact body un-parked: 99.66 percent, 1812 bytes,
-//    retail's 453 instructions, whole first diff read - every differing line is the s1/s2
-//    mirror, a switch label or jtbl_801C518C vs .rodata, nothing else. Re-checked the two
-//    thresholds against the -dg key of a-global-allocno-priority-is (slot 5*40/290 = 0.690,
-//    lastSlot 3*15/224 = 0.201, a single adjacent inversion in an otherwise monotone 16-way
-//    hand-out): lastSlot would need 32 refs (15) or a live range under 65 insns (224, and it
-//    is the loop-carried value), slot 15 refs (40) or 995 insns of live range (the function is
-//    453), and round 526's no-size key means widening lastSlot buys nothing. Nothing new
-//    measured; seventh lane on this park. DO NOT RE-BRIEF.
-// ROUND 679 (redo lane, eighth on this park) re-measured this exact body un-parked: 99.66
-// percent, 1812 bytes, 453 insns = retail's count exactly (objdump of both objects: mine 453,
-// expected 460 lines of which 7 are branch-target labels). The whole residual is the s1/s2
-// mirror plus retail's .L names and jtbl_801C518C vs .rodata.
-// Re-dumped -da -dg on this body: "16 regs to allocate: 208 244 273 113 207 262 148 75 72 74
-// 96 73 71 209 91 90" with dispositions 75 in 17, 72 in 18, 74 in 19, 96 in 20, 73 in 21,
-// 71 in 22, 209 in 23, 91 in 30, and 82 in 16 from local-alloc - 75 (slot) is handed out before
-// 72 (lastSlot) and retail needs those two exchanged. gcc 2.6.0's -dg prints no per-allocno
-// refs/live counts (only the ordered list and the conflict sets), so the 0.690/0.201 quotients
-// above are arithmetic on the stream, as the note says.
-// Flag screen re-run on this body: unit flags 99.66, 2.6.0 -O3 -G0 86.36, 2.6.0 -O1 -G8 80.48,
-// so -O2 -G8 is the best and no -O/-G variant of 2.6.0 reaches 100 (2.7.2 91.96 and cdk 91.3
-// were measured in round 418).
-// No permuter run: this body is byte-identical to the one rounds 483/546/602/637 ran six times
-// (base=145 best=145 every time, 797-1541 iterations). Treat as closed. DO NOT RE-BRIEF.
-// ROUND 701 (redo lane, ninth on this park) re-measured un-parked: 99.66 percent, 1812 bytes,
-// 453 insns. Re-proved the mirror claim mechanically rather than trusting a note: dump both objects with
-// mips-linux-gnu-objdump, swap s1 and s2 in the compiled side, and the remaining 86 differing lines are
-// 100 percent branch-target labels (retail .L801Exxxx vs func+0xNNN, same targets), the jtbl_801C518C vs
-// .rodata reloc, and the prologue/epilogue save order - which is the same s1/s2 mirror showing up in the
-// sw slots. So this C emits retail's exact 453-instruction stream and the one adjacent allocno pair is the
-// only residual. Quotients unchanged and re-checked: slot 5*40/290 = 0.690, lastSlot 3*15/224 = 0.201, a
-// 3.4x gap; lastSlot would need 32 refs (has 15) or a live range under 65 insns (it is 224, the
-// loop-carried value's sum of live-block lengths), slot 15 refs (has 40) or live over 995 (the function is
-// 453 insns), and retail's own stream pins both. Ran the six redo levers against it: block barrier
-// (measured byte-identical in round 637, and the groups here are straight-line), loop.c invariant hoist
-// (no symbol address is hoisted into a preheader here), constant definition site (no constant is the
-// residual), shared-pseudo split (a truncated copy of slot before the inner switch is one extra
-// instruction = 1816 bytes, and coalesced it is a no-op - the andi a0,s2,0xff sites are the callee's u8
-// parameter, not a local), array-vs-scalar (the pair holds a loop index and a slot number, not an
-// address), check_bin (the two bodies differ in register NUMBER, so no linker fold can make them equal).
-// Types are right too: retail's andi v0,s1,0xff at the compare pins lastSlot QI and slot the wider type,
-// exactly as the body declares them - a u8 slot would delete that andi. No permuter run: this is the same
-// body rounds 483/546/602/637 permuted six times (base=145 best=145 every time).
-// ROUND 721 (redo lane, tenth on this park): un-parked, whole first diff read - 99.66 percent,
-// 1812 bytes = retail size, 453 insns; residual still ONLY the s1/s2 mirror plus .L/jtbl labels.
-// lever.py "regalloc callee-saved swapped tie" adds nothing new (its two new members are equal-ref
-// pairs and a tail-write-back case, neither of which is this pair: slot keeps 40 refs and lastSlot is
-// loop-carried, so no 3.4x quotient move exists). Eighth permuter run on this body: PERMUTER_NONE
-// base=145 best=145, 1165 iterations in 181 s - identical to rounds 431/483/546/602/637. CLOSED;
-// do not re-brief without a different compiler.
-// ROUND 772 (redo lane, eleventh on this park): un-parked and re-measured - 99.66 percent, 1812
-// bytes = retail 1812 and 453 instructions, whole first diff read: every differing line is the
-// s1/s2 mirror (retail lastSlot in $s1 where this body has it in $s2), retail s .L branch-target
-// names, and jtbl_801C518C vs .rodata. Arithmetic re-derived from the -dg dumps quoted above (gcc
-// 2.6.0 sorts on floor_log2(refs)*refs/live with no size term, proved by allocno 96 SI 13/604
-// landing below 74 QI 12/300): slot 5*40/290 = 0.690 takes $s1 and lastSlot 3*15/224 = 0.201 takes
-// $s2, and retail needs the two exchanged. The reachable set is empty in both directions: slot would
-// need refs of 15 or fewer (it has 40, and 31 - one floor_log2 step - still reads 0.428) or a live
-// range over 995 insns (the function is 453); lastSlot would need 40 refs (it has 15) or a live range
-// under 65 insns (it is 224 and loop-carried). lever.py regalloc/callee-saved/swapped/tie re-read
-// this round: its open members are an equal-ref window enumeration and authored-ref/symbol-address
-// levers, none of which is a 3.4x gap. Ninth permuter run on this body (3 min, -j 2): PERMUTER_NONE
-// base=145 best=145, 1249 iterations, identical to the eight before it (rounds 431-721 all
-// base=145 best=145). Closed; re-brief only with a different compiler.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc10", func_801E23CC);
-#else
 u8 func_801E23CC(void) {
     u8 active;
     u8 lastSlot;
@@ -777,7 +593,7 @@ u8 func_801E23CC(void) {
                 } else {
                     MenuPlaySoundEffect(4);
                 }
-                lastSlot = 0xFF;
+                MENU_GEAR_FORCE_REDRAW(lastSlot);
                 break;
             case 1:
                 if (g_Menu->pManager->currentCharacterIDs[slot] != 7) {
@@ -786,7 +602,7 @@ u8 func_801E23CC(void) {
                 } else {
                     MenuPlaySoundEffect(4);
                 }
-                lastSlot = 0xFF;
+                MENU_GEAR_FORCE_REDRAW(lastSlot);
                 break;
             case 2:
                 if (g_Menu->pManager->currentCharacterIDs[slot] != 7) {
@@ -795,7 +611,7 @@ u8 func_801E23CC(void) {
                 } else {
                     MenuPlaySoundEffect(4);
                 }
-                lastSlot = 0xFF;
+                MENU_GEAR_FORCE_REDRAW(lastSlot);
                 break;
             case 3:
                 if (g_FieldPlayerWalkmeshMaterial == 0) {
@@ -810,7 +626,7 @@ u8 func_801E23CC(void) {
                 } else {
                     MenuPlaySoundEffect(4);
                 }
-                lastSlot = 0xFF;
+                MENU_GEAR_FORCE_REDRAW(lastSlot);
                 break;
             }
             g_Menu->pManager->shouldRenderStrings18E0[4] = 1;
@@ -854,7 +670,6 @@ u8 func_801E23CC(void) {
     g_Menu->pManager->unk3 = 0;
     return 1;
 }
-#endif
 
 
 
