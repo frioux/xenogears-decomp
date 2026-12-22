@@ -24,18 +24,25 @@ typedef struct {
 
 // The text box's SystemString. system.c owns the full layout.
 typedef struct {
-    /* 0x00 */ undefined8 pad0[0x10];
+    /* 0x00 */ undefined8 unk0[0x10];
     /* 0x10 */ u16 flags;
-    /* 0x12 */ undefined8 pad12[0x56];
+    /* 0x12 */ undefined8 unk12[0x56];
     /* 0x68 */ u8 glyphsPerStep;
-    /* 0x69 */ undefined8 pad69[0x3];
+    /* 0x69 */ u8 glyphBudget;
+    /* 0x6A */ u8 savedGlyphsPerStep;
+    /* 0x6B */ u8 stopCode;
     /* 0x6C */ u8 endPending;
-    /* 0x6D */ undefined8 pad6D[0x3];
+    /* 0x6D */ undefined8 unk6D;
+    /* 0x6E */ u8 highlightRow;
+    /* 0x6F */ undefined8 unk6F;
     /* 0x70 */ s32 args[4];
     /* 0x80 */ s16 stringRef;
     /* 0x82 */ s16 bufferCount;
     /* 0x84 */ s16 waitFrames;
-    /* 0x86 */ undefined8 pad86[0xA];
+    /* 0x86 */ s16 charDelay;
+    /* 0x88 */ s16 charDelayReload;
+    /* 0x8A */ undefined8 unk8A[2];
+    /* 0x8C */ void* pBufferStack;
     /* 0x90 */ void* pBuffer;
 } FieldTextBoxString; // Size: 0x94
 
