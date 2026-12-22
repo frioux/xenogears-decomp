@@ -2025,31 +2025,10 @@ typedef struct {
     u8 type;
 } JointObjectTypeArg;
 
-// objdiff 99.16%, round 664: 1144 bytes / 286 insns = retail's exact size and count, 8 differing lines.
-// THE FIND: the 6th parameter is a 1-BYTE STRUCT (JointObjectTypeArg, the typedef this unit's matched
-// LibGearSetupKeyframeObjects uses), NOT s32. gcc 2.6.0 gives a byte SCALAR parameter a pseudo it hoists and
-// spills ('lw'), but a 1-byte struct parameter stays in memory, so retail's two 'lbu t0,0x90(sp)' come out
-// exactly: 98.74 -> 99.16%, 12 -> 8 differing lines, no other change. Port the same edit to the battle twin
-// battle/main/misc21 func_800A1CF4 (parked 98.74 on the same six sites).
-// REMAINING 8 lines, two sites, both 'narrow read of a value that lives in memory wide':
-// (a) lbu t0,0x8C(sp) x2 for 'pObject->loops = unk6' - the 5th parameter CANNOT be the same 1-byte struct,
-//     because its own statement is a WORD read-modify-write of the arg slot ('lw t0,0x8C(sp)' / 'andi 0x1' /
-//     'sw t0,0x8C(sp)'), i.e. it is an s32 MEM; the QI view at the store is the residual (levers.md
-//     j-a-byte-store-of-a-spilled-parameter-reloads-wide). Untried: a QI local per arm ('u8 loops = unk6;').
-// (b) lhu t0,0x10(sp) x2 for 'pObject->endFrame = numFrames' - 0x10 is a spill slot written 'sw' twice and
-//     read 'lhu' (levers.md e-a-slot-written-word-and-read-halfword: s32 local -> sw+lw, u16 local -> sh+lhu,
-//     u16 parm -> 1164/291). Untried: a u16 local per arm assigned from the spilled s32.
-// 
-// objdiff 99.16%, round 673 re-measured: 1144 bytes / 286 insns = retail's EXACT size and count, 8 differing lines at TWO sites, both a NARROW RELOAD of a word stack slot at a narrow store: lbu t0,0x8C(sp) x2 for 'pObject->loops = unk6' and lhu t0,0x10(sp) x2 for 'pObject->endFrame = numFrames' against our lw at all four.
-// Both slots are SImode MEM in retail too: 0x8C is written by retail's own word read-modify-write ('lw t0,0x8C(sp)' / 'andi 0x1' / 'sw t0,0x8C(sp)') and 0x10 is written 'sw' twice, so the 1-byte-aggregate trick that closed the third site (typeArg, 98.74 -> 99.16) cannot apply to either - a QI param would make the mask a byte RMW and a HImode param gives 'sh' stores (1164/291).
-// Round 673 measured dead: a 'u8 loops' local assigned from unk6 in each create arm (byte-identical to no local, 99.16 / 1144 / 286 - cse1 folds it back into the store's subreg), and a per-arm 'u16 frame = numFrames;' local used for endFrame (96.89 / 1140 / 285: the copy survives as 'move a1,t0', the load is still 'lw t0,0x10(sp)', and the store degrades to 'sh a1,18(a0)').
-// NAMED CAUSE, unchanged and now measured on both sites: levers.md j-a-byte-store-of-a-spilled-parameter-reloads-wide (a narrow store of a spilled s32 parm reloads the slot WIDE; only nominal_mode == passed_mode - i.e. a 1-byte aggregate - keeps a MEM whose use reloads narrow) plus e-a-slot-written-word-and-read-halfword for 0x10. The 4-byte-aggregate variant of the trick would narrow by (subreg:QI (mem:SI)) at offset 0, which on big-endian is the MSB, i.e. not the value; not attempted (wrong code).
-// No permuter run: this unit owns its .rodata ('[.., .rodata, ... main]' present in config/lib_gear.yaml) and levers.md records the permuter asserting on R_MIPS_PC16 there. Not at 100, so re-parked.
-// R778: 99.16% / 1144 bytes / 286 insns = retail's EXACT size and count, 8 differing lines at TWO sites, all four a NARROW RELOAD of a word stack slot at a narrow store (levers.md j-a + e-a):
-//   (a) lbu t0,0x8C(sp) x2 for 'pObject->loops = unk6' (6th param, word RMW at its own slot at entry);
-//   (b) lhu t0,0x10(sp) x2 for 'pObject->endFrame = numFrames' (slot written 'sw' twice).
-// Newly measured dead this round (on top of rounds 655/664/673/689): a union local 'union {s32 word; u16 half;} frame' whose .half is the endFrame source reads WIDE ('lw 64(sp)') and adds a slot, shifting every other stack slot by 8 (99.08 / 1144 / 286, 52 lines); '*(u16*)&numFrames' does emit the equivalent width but makes the parm addressable - frame 0x70, 1136 bytes / 284 insns, 96.14%. Two try_flags: 2.7.2 98.74, cdk 89.28. One 3-minute permuter run (1375 iterations, base 800) NONE.
-// Both sites need (subreg:QI/HI (mem:SI)) at byte 0 of a slot whose own stream is SImode - unreachable from source (the front end only ever asks for the lowpart, which reads offset 3/2, and retail reads offset 0, i.e. the MSB end). Do not re-spell.
+// Starts a tween of every joint towards the pose at pBlock, numFrames long.
+// PARKED 99.16% (1144 bytes, retail 1144). Residual: four narrow stores of spilled words, `lbu` for
+// loops = unk6 and `lhu` for endFrame = numFrames, that gcc 2.6.0 reloads with `lw`. Same cause as
+// func_801E742C: gcc 2.7.2 emits retail's loads from this body.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DF0B4);
 #else
@@ -2335,130 +2314,13 @@ int LibGearFreeJointObject(Temp4* pList, Temp3* pObject) {
     return index;
 }
 
-// objdiff 74.39%, 720 bytes and 180 instructions: retail's exact size and count.
-// Every instruction of the loop is present; what is left is a callee-saved
-// permutation: retail keeps pSkeleton in $s0 (advanced as the joint cursor) and
-// pBlock/$s1 (advanced to the keyframe cursor), ours gives pBlock $s0 and
-// pSkeleton $s5, with frame/flag1 mirrored between $s6/$s8.
-// Shapes that got here and that the next attempt should keep: `s32 type` (a u8
-// parameter makes gcc copy it to a fresh 0x10(sp) slot and the frame grows to
-// 0x50; s32 keeps retail's 0x48 frame and count at 0x10(sp)), no pJoint local
-// (advance pSkeleton itself), a pOpcode local = (u8*)&pKeyframe[2] live across
-// both calls (this is what takes a callee-saved register in retail), and
-// JointObject::value.step.pScript/pCursor as two statements for retail's
-// sw 0x4 / sw 0x8 order.
-// Tried: u8 type (frame 0x50, 73.57), a separate pJoint cursor (74.31), 0xFFFF
-// and 0xFF compared against rematerialised constants, declaration-order and
-// (u16)/s16 cast variations on endFrame/numRotFrames.
-// objdiff 74.39%, 720 bytes and 180 instructions: retail's exact size and count.
-// Every instruction of the loop is present; what is left is a callee-saved
-// permutation: retail keeps pSkeleton in $s0 (advanced as the joint cursor) and
-// pBlock in $s1 (advanced to the keyframe cursor), ours gives pBlock $s0 and
-// pSkeleton $s5, and flag1/0xFF/frame rotate (retail s6/s7/fp, ours 0xFF=s6,
-// frame=s7, flag1=fp). Four live ranges agree: s2=i, s3=pVertexData, s4=pList,
-// s1=pKeyframe.
-// Shapes that got here and that the next attempt should keep: `s32 type` (a u8
-// parameter makes gcc copy it to a fresh slot and the frame grows; s32 keeps
-// retail's 0x48 frame and count at 0x10(sp)), no pJoint local (advance pSkeleton
-// itself), a pOpcode local = (u8*)&pKeyframe[2] live across both calls (this is
-// what takes the fifth callee-saved register in retail), and
-// JointObject::value.step.pScript/pCursor as two statements for retail's
-// sw 0x4 / sw 0x8 order.
-// Tried: u8 type (frame 0x50, 73.57), a separate pJoint cursor (74.31), 0xFFFF
-// and 0xFF compared against rematerialised constants, declaration-order and
-// (u16)/s16 cast variations on endFrame/numRotFrames.
-// Round 552 (redo) re-measured 74.39 and re-tried with the twin's numbers:
-//   s32 flag1              -> 74.11% / 716 bytes / 179 insns: one instruction
-//     SHORT, so flag1 has to stay u8 even though retail shows no `andi 0xff`
-//     (retail instead spends two nops around the type-0xFF test that the u8
-//     narrowing pays for; the sizes only balance with the andi in place).
-//   u8 type                -> 73.65% / 724 / 181 (the frame grows, as the battle
-//     twin recorded, even though retail really does `lbu 0x58(sp)`).
-//   two-pseudo pObject (a pLoaded local copied in, which is the
-//     `addu $v1,$v0,$zero` retail has in the beqz delay slot)
-//                          -> 74.42% / 720 / 180, i.e. the copy is NOT the pivot.
-// The battle twin func_800A2434 (identical asm, same 2.6.0+expand-div preset)
-// stalls at 75.10%, so this is a two-binary dead end, not a missing lever.
-// objdiff 91.86%, 724 bytes / 181 insns against retail's 720 / 180 (+4 bytes).
-// The whole instruction sequence matches retail's apart from two allocator
-// choices; every arm, both 6-byte walkers, the 0xFFFF merge and the prologue
-// save set are retail's.
-// What produced it (all measured, keep them):
-// - `flags &= 0x1` ON THE PARAMETER instead of a `flag1` local. That single
-//   change turned `move s6,a3` at entry plus `andi s6,s6,0x1` in place and the
-//   whole {s6,s7,fp} rotation (flag1=s6, 0xFF=s7, endFrame=fp) into retail's
-//   (87.24 -> 91.86). A separate flag1 local makes flag1 the LOWEST priority
-//   of the three and puts it in $fp with a fresh andi.
-// - the two-pseudo object pointer (pLoaded tested, pObject filled) reproduces
-//   retail's `addu v1,v0,$zero` in the beqz delay slot (85.01 -> 87.24). The
-//   NULL test must be INVERTED (`if (pLoaded != NULL) ... else alloc`), which
-//   is worth 75 -> 85 on its own and matches the battle twin.
-// - `pObject->opcode = pBytes[0];` BEFORE `pObject->type = type;` is what makes
-//   the two loads adjacent (`lbu v0,0(s5)` / `lbu t0,0x58(sp)` then one nop),
-//   which is retail's nop count in the fill block.
-// Residual, in order of what it costs:
-// a. `type`'s width. retail does `lbu t0,0x58(sp)` - a byte parameter read
-//    straight from its incoming home with no copy. `s32 type` gives `lw
-//    88(sp)`; `u8 type` makes gcc 2.6.0 copy it to a byte slot at 16(sp) (one
-//    extra sb in the prologue, 728/182) and ALSO pushes `limit` from 16(sp) to
-//    24(sp). This is the +4 bytes and the extra nop in the fill.
-// b. the fill's store order: retail emits `lhu pKeyframe[0]` and then
-//    curFrame/endFrame; ours emits the two `sh` first, which loses the nop it
-//    fills in retail.
-// c. pBlock and pSkeleton swap s0/s1 (retail copies a1 to s0 and a2 to s1, and
-//    advances s1 itself: `addiu s1,s1,0x18`; ours `addiu s1,s0,0x18`), same
-//    instruction count but it is the same swapped-tie this unit's func_801DDBF8
-//    records.
-// Tried on the way here (all worse): u8 flag1 (81.63), s32/u8 type x statement
-// orders, `flag1 = flags & 1` before the early-return block (82.35), the
-// non-inverted NULL test, a pJoint cursor local.
-// The battle twin func_800A2434 is this function byte for byte (same 2.6.0
-// preset) and parks at 85.01% with the older body - port these three changes
-// there too.
-// objdiff 92.88%, 720 bytes / 180 insns == retail's exact size and count (the
-// previous park read 91.86% / 724 / 181). What produced it: `pVertex =
-// pVertexBase + pKeyframe[0];` moved BEFORE `curFrame`/`endFrame` in BOTH fills,
-// so the two `sh` stores fill the load delay of `lhu pKeyframe[0]` instead of a
-// nop appearing after it, i.e. retail's `lhu v0,0(s1) / sh zero,0x10 / sh
-// s8,0x12` sequence with no nop at all. Keep every other shape from the older
-// notes above (flags &= 0x1 ON the parameter, inverted NULL test with the
-// two-pseudo pLoaded/pObject, opcode store before type store).
-// Residual, and why it is one allocator tie plus its fallout:
-// a. pSkeleton lands in $s5 and pBlock in $s0; retail has pSkeleton in $s0,
-//    advances it IN PLACE (`addiu s0,s0,0x74`) and keeps pBlock in $s1 where it
-//    becomes the keyframe cursor (`addiu s1,s1,0x18`). gcc 2.6.0 never coalesces
-//    `pKeyframe = pBlock->keyframes` with pBlock: pBlock is live across a block
-//    (the type != 0 early return) so global-alloc, not local-alloc, owns it, and
-//    it hands the copy a second register. That extra live value is what pushes
-//    pSkeleton to $s5 and also answers (b).
-// b. the preheader emits `addiu s1,s0,0x18` in the `bnez $s6` delay slot where
-//    retail has `sll v0,v1,0x1` and puts the copy AFTER `lhu a1,0x4(s1)`. This
-//    is (a) again: with the coalesce the copy could not be hoisted above the
-//    flags load, because it would clobber pBlock.
-// c. pObject fills through $a1 where retail uses $v1 (caller-saved tie, no size
-//    cost).
-// Measured this round, all with the current body as the base:
-//  - reorder so `pKeyframe = pBlock->keyframes` is the last pBlock use (flags
-//    load before it): 86.01% / 728 / 182, the schedule gets worse, no coalesce.
-//  - `u8 type` parameter: 90.40% / 728 / 182 (gcc copies the parameter to a
-//    fresh slot, `lbu 0x60(sp)` + `sb 0x10(sp)`, and the frame grows to 0x80).
-//  - `pObject->type = *(u8*)&type;` alone (answers the byte-read question):
-//    91.04% / 728 / 182. It DOES make retail's fill schedule exact (`lhu / sh /
-//    sh` with no nop), but both fills then load through $v0 back to back and pay
-//    two load-delay nops, so the body is +8 bytes; with it plus type/opcode
-//    reordered the score reads 93.84-93.89% / 728 / 182, which is worse than
-//    this park because it is two instructions over retail.
-//  - type-store first and pVertex last, and opcode-first with pVertex first:
-//    93.30% and 91.01%, both 728 / 182.
-//  - declaration-order permutations of all twelve locals (pKeyframe first, i
-//    first, pointers first, pLoaded before pObject, pVertex first): the emitted
-//    code is identical every time.
-//  - permuter, 3 minutes / 1182 iterations: base 997, best 997, nothing.
-// objdiff 96.84%, 720 bytes / 180 insns == retail's exact size and count (park it replaces read 92.88). Three changes got there, all ported from the byte-identical battle twin func_800A2434 / levers.md: (1) the 5th parameter is a 1-BYTE STRUCT (JointObjectTypeArg), which is the only spelling that gives retail's 'lbu t0,0x58(sp)' at retail's own frame 0x48 - 's32 type' gives 'lw' and a plain 'u8 type' makes cc1 hoist a pseudo and grow the frame; (2) the 3rd parameter is the keyframe CURSOR ('u16* pFrame', header read through '(KeyframeBlock*)pFrame'), which produces retail's in-place 'addiu s1,s1,0x18' and frees pBlock's register so pSkeleton lands in s0 as retail has it; (3) the cursor must be u16*, not s16* - with s16* the test 'pFrame[0] != 0xFFFF' is always true, gcc deletes both else arms and the body reads 143 insns / 572 bytes. Residual is ONE class, both fills: the two opcode/type loads and the fill arm's register ($a1 here, retail $v1). Measured, all with the parked body as the base: both fills opcode-then-type 97.92% / 712 / 178 (every fill 4 insns, 8 bytes SHORT of retail, unlinkable); both type-then-opcode 96.81 / 720 / 180; 'u8 opcode = pBytes[n]; pObject->type = typeArg.type; pObject->opcode = opcode;' folds back to the 97.92 shape / 712 / 178; the parked body mixes the two orders (fill 1 opcode-then-type, fill 2 type-then-opcode) and is the only combination that keeps 720/180. Retail's two fills are IDENTICAL, 5 insns each ('lbu opcode; lbu type; nop; sb type; sb opcode'), while gcc 2.6.0 emits 4 (loads hoisted, type load first) or 8 (sequential, two nops) for every statement order tried, so an identical pair cannot total retail's 10 - the hoisted-plus-nop shape is the missing construct. battle/main/misc21 func_800A2434 is the same function byte for byte and is parked at 97.81 / 712 / 178 on the same residual, so this is one shared blocker.
-// ROUND 661: re-measured live, still 96.84% / 720 / 180 (retail's exact size). The residual mechanism is now exact, read off the diff: retail's fill is gcc's own shape (the two loads sunk adjacent, then the two stores in reverse source order) PLUS one ASSEMBLER-INSERTED nop, i.e. retail emitted 'lbu v0,0(s5); lbu t0,88(sp); sb t0,3(v1); sb v0,2(v1)' and maspsx filled the type load's delay slot, while this body emits the SAME four instructions with the load PAIR in the other order ('lbu t0,88(sp); lbu v0,0(s5); sb t0; sb v0'), so each fill is 5 vs 4 and no nop appears. Retail's 10 = 5+5 needs store order type-then-opcode with the load pair opcode-then-type, and every source order that puts the opcode store last sinks its load below the type load (a local for it folds back). Nothing new measured this round; the twin battle/main/misc21 func_800A2434 is byte-identical and parked on the same residual.
-// ROUND 645: re-measured, still 96.84% / 720 / 180 (best linkable). Fixed two stale numbers in the note above: 'both type-then-opcode' is 728 / 182 / 95.82 (NOT 720/180 - gcc emits both fills sequentially with two nops each), and the 'u8 opcode = pBytes[n]' local re-measures 712 / 178 / 97.92 (folds back, 8 bytes short). New evidence for the blocker: the two already-matched siblings in this repo that DO get retail's 5-insn fill (battle/main/misc21 BattleSetupSpriteKeyframeObjects and this unit's LibGearSetupKeyframeObjects) both have pBytes SPILLED to 0x18(sp), so their opcode load is anchored by 'lw t0,0x18(sp); nop; lbu v0,0(t0)' and the type/tag load then falls after it, giving retail's load order; retail's func_801DF7F4 keeps pBytes in $s5 (addiu s5,s1,4 in the beq delay slot, no reload), so the two free-standing loads come out type-first (4 insns) or sequential (6). The missing construct is therefore 'opcode load first with the opcode store last' on a body whose pBytes is in a register; every statement order and an opcode local were measured and none produces it. Both fills also differ in the object-pointer register ($a1 here, retail $v1), the same caller-saved tie as the rest of this unit.
-// ROUND 693: re-measured live, still 96.84% / 720 / 180, and the fill's load-pair order is now PROVED to be sched2's choice rather than the statement order. Read cc1's own output instead of the objdiff diff (build/src/lib_gear/main/main.c.s, confirmed by re-running cc1 by hand on the .i): with this unit's real flags fill 1 is emitted as 'lbu $8,88($sp) [type]; lbu $2,0($21) [opcode]; sb $8,3($5); sb $2,2($5)', i.e. sched2 hoists both loads and puts the STACK load first. Re-compiling the same body with -fno-schedule-insns2 (sched1 still on) makes cc1 emit retail's exact 5-insn fill 'lbu $2,0($21); lbu $8,88($sp); #nop; sb $8,3($5); sb $2,2($5)' - so retail's order is the pre-sched2 order and NO source spelling can reach it, which is why every statement order the earlier notes list measured the same two shapes. Why retail's own sched2 did not move it: in both matched siblings that do get retail's fill (this unit's LibGearSetupKeyframeObjects, battle/main/misc21 BattleSetupSpriteKeyframeObjects) the type load OVERWRITES pBytes' register ('lw $8,24($sp); nop; lbu $2,0($8); lbu $8,136($sp)'), so the opcode load is pinned above it by a dependency; retail's func_801DF7F4 keeps pBytes in $s5 with no reload, so that dependency does not exist here. Do NOT chase this as a preset: -fno-schedule-insns2 drops 49 of this unit's 69 functions (already-matched ones fall to 59.09-86.51), so sched2 is load-bearing for the unit and retail clearly ran with it. Residual unchanged: the load pair in both fills, plus pObject's caller-saved tie ($a1 here, retail $v1 - retail's else arm needs $a1 as FreeJointObject's 2nd argument, so its fill arm's $v1 is a second pseudo; both arms here take $a1).
-// ROUND 733: re-measured live, still 96.84% / 720 / 180 (best linkable, retail's exact size and count). Ran the two re-ranking knobs from the round-459 nosched lever that no earlier round had tried on this park, all on the parked body: (1) empty do { } while (0) barrier AFTER the inUse/loops sb pair in fill 1 - output BYTE-IDENTICAL, gcc 2.6.0 drops the block boundary here, so the barrier is not a knob in this unit's fill; (2) same barrier BETWEEN the opcode and type stores - BYTE-IDENTICAL again; (3) the unrelated-store knob, pObject->curFrame = 0 moved BETWEEN the opcode and type stores - WORSE, 96.53% / 724 / 181, the sh zero,16 hoists above the load pair and breaks the matched tail. So all three levers of the nosched-probe family are measured dead on this body and the round-693 conclusion stands: retail's 5-insn fill is the pre-sched2 order, our sched2 swaps the load pair (stack load first, no nop), and no source spelling reaches it. Residual unchanged: load-pair order in both fills plus pObject's caller-saved tie (a1 here, retail v1). Twin battle/main/misc21 func_800A2434 shares the blocker.
+// Starts the keyframe block at pFrame on every joint it names and frees the tweens of the others;
+// returns 1 for a static pose. LibGearSetupKeyframeObjects without the root-motion data.
+// PARKED 98.64% (712 bytes, retail 720). Residual: in both fills retail loads the opcode before
+// the type (`lbu v0,0(s5)` / `lbu t0,88(sp)` / nop). The source is almost certainly right with a
+// plain `s32 type` last parameter: gcc 2.7.2 then emits retail's fill exactly. gcc 2.6.0 reloads
+// that spilled word with `lw`, so the one-byte struct below is the closest it gets. Same compiler
+// gap as func_801E742C.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DF7F4);
 #else
@@ -2473,6 +2335,7 @@ s32 func_801DF7F4(Temp4* pList, ModelJoint* pSkeleton, u16* pFrame, s32 flags, J
     u8* pBytes;
     JointObject* pObject;
     JointObject* pLoaded;
+    JointObject* pStaleObject;
     u8* pVertex;
     s32 i;
 
@@ -2530,9 +2393,9 @@ s32 func_801DF7F4(Temp4* pList, ModelJoint* pSkeleton, u16* pFrame, s32 flags, J
                 pSkeleton->pRotationObject = (Temp3*)pObject;
             }
         } else {
-            pObject = (JointObject*)pSkeleton->pRotationObject;
-            if (pObject != NULL && i != 0 && pObject->type != LIBGEAR_JOINT_OBJECT_TYPE_NONE) {
-                LibGearFreeJointObject(pList, (Temp3*)pObject);
+            pStaleObject = (JointObject*)pSkeleton->pRotationObject;
+            if (pStaleObject != NULL && i != 0 && pStaleObject->type != LIBGEAR_JOINT_OBJECT_TYPE_NONE) {
+                LibGearFreeJointObject(pList, (Temp3*)pStaleObject);
                 pSkeleton->pRotationObject = NULL;
             }
         }
@@ -2551,8 +2414,8 @@ s32 func_801DF7F4(Temp4* pList, ModelJoint* pSkeleton, u16* pFrame, s32 flags, J
             if (pObject != NULL) {
                 pObject->inUse = 1;
                 pObject->loops = flags;
-                pObject->type = typeArg.type;
                 pObject->opcode = pBytes[1];
+                pObject->type = typeArg.type;
                 pVertex = pVertexBase + pFrame[0];
                 pObject->curFrame = 0;
                 pObject->endFrame = endFrame;
@@ -2561,9 +2424,9 @@ s32 func_801DF7F4(Temp4* pList, ModelJoint* pSkeleton, u16* pFrame, s32 flags, J
                 pSkeleton->pTranslationObject = (Temp3*)pObject;
             }
         } else {
-            pObject = (JointObject*)pSkeleton->pTranslationObject;
-            if (pObject != NULL && i != 0 && pObject->type != LIBGEAR_JOINT_OBJECT_TYPE_NONE) {
-                LibGearFreeJointObject(pList, (Temp3*)pObject);
+            pStaleObject = (JointObject*)pSkeleton->pTranslationObject;
+            if (pStaleObject != NULL && i != 0 && pStaleObject->type != LIBGEAR_JOINT_OBJECT_TYPE_NONE) {
+                LibGearFreeJointObject(pList, (Temp3*)pStaleObject);
                 pSkeleton->pTranslationObject = NULL;
             }
         }
@@ -6168,68 +6031,13 @@ void SoundAddSedsEntry(void* pEntry);
 extern ModelFileHeader* g_LibGearModelFile;
 extern s32 g_LibGearMeshSlot;
 
-// Builds a gear model from its archive entry into g_LibGearModels[modelIndex].
-// offsetX..offsetW shift the material records' texture coordinates, and
-// pPosition, when given, places the root joint.
-// Round 668 (park lane): 99.11 -> 99.86%, and for the first time retail's EXACT size
-// (2280 bytes / 570 insns; the round-624 body was 2284 / 571 and could not link). 4 differing
-// lines left, all one construct. Two findings:
-// (1) RESIDUAL (b) OF THE OLD NOTE IS CLOSED: `pWad = pWadTable;` + `pWad++` is not what retail
-//     has. Retail's `lw s6,0x88(sp)` sits at the END of the loop preheader (after the
-//     pModelListEntries store and the pEntry+0x18 giv), which is loop.c's giv-init position, not
-//     a front-end statement's. Writing the wad entry as `pWadTable[i + 2]` (no pWad local, no
-//     pWad++) lets loop.c build that giv itself and the whole hunk lands: 15 -> 13 lines.
-// (2) THE OLD NOTE'S OWN STORE ORDER COST 4 BYTES. With `unk22[0] = 0; doUpdate = 1;
-//     modelSlot = modelIndex;` (retail's byte-store order 0x22/0x34/0x20) the modelIndex reload
-//     lands at its store as `lw t0,0x50(sp)` + load-delay nop = 571 insns. With
-//     `pModel->modelSlot = modelIndex;` FIRST, the load is hoisted to the top of the block (as in
-//     retail) and its delay slot is filled by `li v0,1` - 570 insns, retail's size, 99.86%.
-// RESIDUAL (one construct): retail's load is `lbu t0,0x50(sp)` and its `sb t0,0x20(s3)` is the
-// LAST of the three byte stores; ours is `lw` with that store SECOND. Both differences are what an
-// explicit QI copy produces - `(set (reg:QI t) (mem:QI 0x50(sp)))` hoisted, the dependent store
-// sunk behind the two independent ones - and cse1 folds that copy back into the store's subreg in
-// every spelling tried, which then reloads as an SI word. Measured dead this round: a `u8`
-// local holding modelIndex (coalesced, byte-identical to the old body), `*(u8 *)&modelIndex`
-// (DOES emit lbu, but taking the parameter's address makes it a memory parameter: frame 200
-// instead of 208 with a home slot above the locals, 98.72% / 2280 bytes / 192 differing lines -
-// not a spelling, so it is not rescuable), and 3 min of permuter from this body (1035 iterations,
-// base 304, no candidate better). Presets screened on THIS body: 2.6.0 99.86, 2.7.2 99.09,
-// 2.7.2-cdk 90.43 - the unit's XenoLibraryDiv preset is the right one.
 // Builds a gear model from its archive entry into g_LibGearModels[modelIndex]. offsetX..offsetW
 // shift the material records' texture coordinates; pPosition, when given, places the root joint.
-// Older measurements, still true: gcc-2.6.0 -O3 79.18, -O2 -fschedule-insns 37.2,
-// -fno-delayed-branch 31.9, -fno-schedule-insns2 32.4. Two structural findings from round 624
-// that the body below still depends on: the argument-cursor tail is ONE `pCur += 2` after the
-// call (six `*pCur++` plus a seventh `pCur++` give two addiu), and the material loop is a
-// `while` with `i++` between `pWad`/`pEntry`'s bumps; `pCur += 10` must be the first statement
-// inside the numModelListEntries test.
-// levers.md: a-byte-store-of-a-spilled-parameter-reloads-wide, round 668 counter-case note.
-// Round 677 (park lane): re-measured 99.86% / 2280 bytes / 570 insns (the note's number is
-// live, not stale) and the 4 remaining lines are the one construct below. Three new facts:
-// (a) RETAIL'S `lbu 0x50(sp)` IS A BYTE-0 READ: 0x50 is the home slot of `sw a0,0x50(sp)`
-//     (modelIndex), untouched between its last word use and this store, so the byte retail
-//     loads is the MSB of the spilled word - i.e. a genuine `(subreg:QI (mem:SI))` byte-0
-//     access, not a truncation (a truncation reads 0x53). That is why no cast/`u8` local can
-//     ever produce it: gcc's lowpart of an SImode MEM on big-endian is byte 3.
-// (b) THE ROUND-664 1-BYTE-AGGREGATE LEVER DOES NOT EXTEND TO A 4-BYTE ONE. Measured: a
-//     `typedef union { s32 index; u8 byte; }` first parameter keeps nominal_mode ==
-//     passed_mode == SImode, so gcc gives it a register pseudo, not a MEM - the entry is
-//     still `sw a0,0x50(sp)` and the frame still 208, but `modelIndex.byte` reloads wide
-//     (`lw t0,80(sp)` + load-delay nop). With retail's store order back (0x22/0x34/0x20)
-//     that body is 99.47% / 2284 / 571 - the ordering half of the residual is reachable,
-//     the width half is not.
-// (c) Fourth permuter run from this body: 3 min, 969 iterations, base 230, best 230, NONE
-//     (the base is 230 now against 364/803 on the pre-668 bodies - the body is the issue).
-// Verdict: park. The remaining 4 bytes are a byte-0 read no source spelling reaches without
-// taking modelIndex's address (which re-lays the whole frame, 98.72%).
-// Round 750 (park lane): re-measured LIVE 99.86% / 2280 bytes / 570 insns - the note is current,
-// the residual is still the one construct (`lw t0,80(sp)` against retail's `lbu t0,80(sp)` plus its
-// dependent `sb t0,0x20(s3)` sitting 2nd of three instead of 5th). (a) The battle twin
-// battle/main/misc23 func_800A8BF0 is the SAME body but scores 93.96% / 2380 / 595 there (it is
-// short retail's `sll/sra` on the mode join), so there is nothing to port back - this unit's body
-// is the closer half. (b) FIFTH permuter run, 20 min / 7643 iterations: base 230, best 230, NONE -
-// five runs from this body (364, 803, 969 x2, 7643 iterations) have now found no candidate, so
-// the width half of the residual is a wall, not a spelling hunt. Do not re-open with hand shapes.
+// PARKED 99.86% (2280 bytes, retail 2280). Residual: for `pModel->modelSlot = modelIndex` retail
+// reloads the spilled word with `lbu t0,0x50(sp)` and stores it last, gcc 2.6.0 uses `lw`. This is
+// the compiler, not the source: 2.6.0 has LOAD_EXTEND_OP force a full-width reload (reload.c
+// push_reload/find_reloads), while gcc 2.7.2 on this same body emits exactly retail's lbu and store
+// order. Retail was probably built with a release in between (2.6.3 is the untried candidate).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E742C);
 #else
