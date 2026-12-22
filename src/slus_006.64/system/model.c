@@ -1362,7 +1362,122 @@ int func_80030EE8(void) {
     return 0;
 }
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_8003101C);
+// A part's bounding box, minimum then maximum corner, occupies the words
+// ModelPart calls unk20.
+#define MODEL_PART_BOUNDS(pPart) ((SVECTOR*)(pPart)->unk20)
+
+// Frustum-culls a model part by projecting points of its bounding box: the
+// centre and corners (testFlags & 1), then the edge midpoints (testFlags & 2).
+// Returns 1 if none of them is visible.
+int func_8003101C(ModelPart* pModelPart, s32 testFlags) {
+    SVECTOR point;
+    u16 flags = testFlags;
+
+    if (flags & 1) {
+        gte_ldv0(&MODEL_PART_BOUNDS(pModelPart)[0]);
+        gte_ldv1(&MODEL_PART_BOUNDS(pModelPart)[1]);
+        point.vx = MODEL_PART_BOUNDS(pModelPart)[0].vx + (MODEL_PART_BOUNDS(pModelPart)[1].vx - MODEL_PART_BOUNDS(pModelPart)[0].vx) / 2;
+        point.vy = MODEL_PART_BOUNDS(pModelPart)[0].vy + (MODEL_PART_BOUNDS(pModelPart)[1].vy - MODEL_PART_BOUNDS(pModelPart)[0].vy) / 2;
+        point.vz = MODEL_PART_BOUNDS(pModelPart)[0].vz + (MODEL_PART_BOUNDS(pModelPart)[1].vz - MODEL_PART_BOUNDS(pModelPart)[0].vz) / 2;
+        gte_ldv2(&point);
+        if (func_80030EE8()) {
+            return 0;
+        }
+        point.vx = MODEL_PART_BOUNDS(pModelPart)[1].vx;
+        point.vy = MODEL_PART_BOUNDS(pModelPart)[0].vy;
+        point.vz = MODEL_PART_BOUNDS(pModelPart)[0].vz;
+        gte_ldv0(&point);
+        point.vx = MODEL_PART_BOUNDS(pModelPart)[0].vx;
+        point.vy = MODEL_PART_BOUNDS(pModelPart)[1].vy;
+        point.vz = MODEL_PART_BOUNDS(pModelPart)[0].vz;
+        gte_ldv1(&point);
+        point.vx = MODEL_PART_BOUNDS(pModelPart)[1].vx;
+        point.vy = MODEL_PART_BOUNDS(pModelPart)[1].vy;
+        point.vz = MODEL_PART_BOUNDS(pModelPart)[0].vz;
+        gte_ldv2(&point);
+        if (func_80030EE8()) {
+            return 0;
+        }
+        point.vx = MODEL_PART_BOUNDS(pModelPart)[0].vx;
+        point.vy = MODEL_PART_BOUNDS(pModelPart)[0].vy;
+        point.vz = MODEL_PART_BOUNDS(pModelPart)[1].vz;
+        gte_ldv0(&point);
+        point.vx = MODEL_PART_BOUNDS(pModelPart)[1].vx;
+        point.vy = MODEL_PART_BOUNDS(pModelPart)[0].vy;
+        point.vz = MODEL_PART_BOUNDS(pModelPart)[1].vz;
+        gte_ldv1(&point);
+        point.vx = MODEL_PART_BOUNDS(pModelPart)[0].vx;
+        point.vy = MODEL_PART_BOUNDS(pModelPart)[1].vy;
+        point.vz = MODEL_PART_BOUNDS(pModelPart)[1].vz;
+        gte_ldv2(&point);
+        if (func_80030EE8()) {
+            return 0;
+        }
+    }
+    if (flags & 2) {
+        point.vx = MODEL_PART_BOUNDS(pModelPart)[0].vx + (MODEL_PART_BOUNDS(pModelPart)[1].vx - MODEL_PART_BOUNDS(pModelPart)[0].vx) / 2;
+        point.vy = MODEL_PART_BOUNDS(pModelPart)[0].vy;
+        point.vz = MODEL_PART_BOUNDS(pModelPart)[0].vz;
+        gte_ldv0(&point);
+        point.vx = MODEL_PART_BOUNDS(pModelPart)[0].vx;
+        point.vy = MODEL_PART_BOUNDS(pModelPart)[0].vy;
+        point.vz = MODEL_PART_BOUNDS(pModelPart)[0].vz + (MODEL_PART_BOUNDS(pModelPart)[1].vz - MODEL_PART_BOUNDS(pModelPart)[0].vz) / 2;
+        gte_ldv1(&point);
+        point.vx = MODEL_PART_BOUNDS(pModelPart)[0].vx;
+        point.vy = MODEL_PART_BOUNDS(pModelPart)[0].vy + (MODEL_PART_BOUNDS(pModelPart)[1].vy - MODEL_PART_BOUNDS(pModelPart)[0].vy) / 2;
+        point.vz = MODEL_PART_BOUNDS(pModelPart)[0].vz;
+        gte_ldv2(&point);
+        if (func_80030EE8()) {
+            return 0;
+        }
+        point.vx = MODEL_PART_BOUNDS(pModelPart)[1].vx;
+        point.vy = MODEL_PART_BOUNDS(pModelPart)[1].vy + (MODEL_PART_BOUNDS(pModelPart)[0].vy - MODEL_PART_BOUNDS(pModelPart)[1].vy) / 2;
+        point.vz = MODEL_PART_BOUNDS(pModelPart)[0].vz;
+        gte_ldv0(&point);
+        point.vx = MODEL_PART_BOUNDS(pModelPart)[1].vx + (MODEL_PART_BOUNDS(pModelPart)[0].vx - MODEL_PART_BOUNDS(pModelPart)[1].vx) / 2;
+        point.vy = MODEL_PART_BOUNDS(pModelPart)[1].vy;
+        point.vz = MODEL_PART_BOUNDS(pModelPart)[0].vz;
+        gte_ldv1(&point);
+        point.vx = MODEL_PART_BOUNDS(pModelPart)[1].vx;
+        point.vy = MODEL_PART_BOUNDS(pModelPart)[1].vy;
+        point.vz = MODEL_PART_BOUNDS(pModelPart)[0].vz + (MODEL_PART_BOUNDS(pModelPart)[1].vz - MODEL_PART_BOUNDS(pModelPart)[0].vz) / 2;
+        gte_ldv2(&point);
+        if (func_80030EE8()) {
+            return 0;
+        }
+        point.vx = MODEL_PART_BOUNDS(pModelPart)[0].vx;
+        point.vy = MODEL_PART_BOUNDS(pModelPart)[1].vy;
+        point.vz = MODEL_PART_BOUNDS(pModelPart)[1].vz + (MODEL_PART_BOUNDS(pModelPart)[0].vz - MODEL_PART_BOUNDS(pModelPart)[1].vz) / 2;
+        gte_ldv0(&point);
+        point.vx = MODEL_PART_BOUNDS(pModelPart)[0].vx;
+        point.vy = MODEL_PART_BOUNDS(pModelPart)[1].vy + (MODEL_PART_BOUNDS(pModelPart)[0].vy - MODEL_PART_BOUNDS(pModelPart)[1].vy) / 2;
+        point.vz = MODEL_PART_BOUNDS(pModelPart)[1].vz;
+        gte_ldv1(&point);
+        point.vx = MODEL_PART_BOUNDS(pModelPart)[0].vx + (MODEL_PART_BOUNDS(pModelPart)[1].vx - MODEL_PART_BOUNDS(pModelPart)[0].vx) / 2;
+        point.vy = MODEL_PART_BOUNDS(pModelPart)[1].vy;
+        point.vz = MODEL_PART_BOUNDS(pModelPart)[1].vz;
+        gte_ldv2(&point);
+        if (func_80030EE8()) {
+            return 0;
+        }
+        point.vx = MODEL_PART_BOUNDS(pModelPart)[1].vx;
+        point.vy = MODEL_PART_BOUNDS(pModelPart)[0].vy;
+        point.vz = MODEL_PART_BOUNDS(pModelPart)[1].vz + (MODEL_PART_BOUNDS(pModelPart)[0].vz - MODEL_PART_BOUNDS(pModelPart)[1].vz) / 2;
+        gte_ldv0(&point);
+        point.vx = MODEL_PART_BOUNDS(pModelPart)[1].vx + (MODEL_PART_BOUNDS(pModelPart)[0].vx - MODEL_PART_BOUNDS(pModelPart)[1].vx) / 2;
+        point.vy = MODEL_PART_BOUNDS(pModelPart)[0].vy;
+        point.vz = MODEL_PART_BOUNDS(pModelPart)[1].vz;
+        gte_ldv1(&point);
+        point.vx = MODEL_PART_BOUNDS(pModelPart)[1].vx;
+        point.vy = MODEL_PART_BOUNDS(pModelPart)[0].vy + (MODEL_PART_BOUNDS(pModelPart)[1].vy - MODEL_PART_BOUNDS(pModelPart)[0].vy) / 2;
+        point.vz = MODEL_PART_BOUNDS(pModelPart)[1].vz;
+        gte_ldv2(&point);
+        if (func_80030EE8()) {
+            return 0;
+        }
+    }
+    return 1;
+}
 
 // The 21 functions from here to func_80031870 are the same handwritten packet
 // builder with a different command code: both constants are materialised with
