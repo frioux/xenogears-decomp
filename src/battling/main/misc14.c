@@ -482,7 +482,7 @@ typedef struct {
     /* 0x18 */ Misc14PartDesc *pPartDescs;
 } Misc14EntryList; // Size: 0x1C
 
-// PARKED 98.04%, 592 bytes = retail. Only residual: retail's 'move s1,s0' (the script base loop 2
+// PARKED 97.91%, 592 bytes = retail. Only residual: retail's 'move s1,s0' (the script base loop 2
 // adds) sits after HeapAlloc returns; ours is before HeapSetCurrentContentType. Mechanism (sched1
 // dump): base is set before the calls (that is why it gets a saved register) and sched1 should sink
 // it to just before 'pScript = pCfg->specs', which overwrites its source. It cannot, because the
