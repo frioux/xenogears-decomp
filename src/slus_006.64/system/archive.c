@@ -348,19 +348,11 @@ int ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, s32 channel) {
 }
 
 
-// PARKED 97.00 (944 bytes, retail's size). Residual: register assignment (retail keeps index in s2
-// without the copy's s4, channel in s4, the constant 1 in s5) and the addiu of the sections pointer
-// one slot early. Storing D_80059F30/34 after D_80059F2C, with no do-while wrappers, beat the
-// three-wrapper body. Without the nIndex copy the body is 2 insns short.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive", func_80029EB0);
-#else
 int func_80029EB0(int index, u32* pStreamFile, int channel, int unused, u16 arg4, u16 arg5, u16 arg6, u16 arg7, u16 arg8, u16 arg9) {
     s16 i;
     s16 nClose;
     char* pFilePath;
     u32 nSections;
-    s32 nIndex;
     CdlLOC* pLoc;
 
     if (pStreamFile == NULL) {
@@ -383,20 +375,19 @@ int func_80029EB0(int index, u32* pStreamFile, int channel, int unused, u16 arg4
 
     ArchiveCdDataSync(0);
     g_ArchiveHeaderOffsetBase = g_CurArchiveOffset;
-    nIndex = index;
     for (i = 0; i < 3; i++) {
         ((s32*)&g_ArchiveSectorLocation)[i] = 0;
     }
 
     ArchiveChangeStreamingFile(pStreamFile);
     g_ArchiveCurEntryIndex = index;
-    g_ArchiveCurFileSector = ArchiveDecodeSector(nIndex);
+    g_ArchiveCurFileSector = ArchiveDecodeSector(index);
     g_ArchiveCurFileSize = ArchiveDecodeAlignedSize(index);
+    g_ArchivePendingReadCount = 1;
 
     g_ArchiveStreamWritePointer = (s8*)((u8*)pStreamFile + (nSections * sizeof(ArchiveStreamFileSectionHeader)) + STREAM_FILE_HEADER_SIZE);
     g_ArchiveStreamSections = (ArchiveStreamFileSectionHeader*)(pStreamFile + 1);
-    g_ArchivePendingReadCount = 1;
-    g_ArchiveCdChannel = channel;
+    g_ArchiveCdChannel = channel & 0xFFFF;
     g_ArchiveStreamQueueIndex = 0;
     g_ArchiveStreamSectionCount = nSections;
     g_ArchiveStreamNextSectionId = 0;
@@ -461,7 +452,6 @@ int func_80029EB0(int index, u32* pStreamFile, int channel, int unused, u16 arg4
     CdControlF(CdlSetloc, (void*)pLoc);
     return 0;
 }
-#endif
 
 
 
