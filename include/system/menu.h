@@ -485,7 +485,7 @@ typedef struct {
 
 typedef struct {
     /* 0x0000 */ MenuString gearName;
-    /* 0x0080 */ POLY_FT4 resource166Polys[2];
+    /* 0x0080 */ POLY_FT4 polys80[2]; // Menu resource 0x166, drawn at (0x108, 0x18)
     /* 0x00D0 */ POLY_FT4 polysD0[0x6 * 2];
     /* 0x02B0 */ POLY_FT4 polys2B0[11 * 2 * 2];
     /* 0x0990 */ POLY_FT4 polys990[11 * 2];
@@ -509,7 +509,7 @@ typedef struct {
     /* 0x1EDD */ u8 optionMarkerTimers[2];
     /* 0x1EDF */ u8 optionHighlightTimer;
     /* 0x1EE0 */ u8 sparkleGlyphIndex;
-    /* 0x1EE1 */ u8 resource166RenderContext; // Render context of resource166Polys
+    /* 0x1EE1 */ u8 polys80RenderContext; // Render context of polys80
     /* 0x1EE2 */ s16 optionHighlightGlyphIndex;
     /* 0x1EE4 */ s16 optionMarkerGlyphIndexes[2];
     /* 0x1EE8 */ u8 gearHpStrLen;

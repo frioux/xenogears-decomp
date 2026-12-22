@@ -211,7 +211,7 @@ void GearShopMenuShopManager(u_char isInitialization) {
     HeapFree(g_Menu->pShop);
 }
 
-void GearShopMenuMenuUnk8Manager(u_char isInitialization) {
+void GearShopMenuGearStatusPanelManager(u_char isInitialization) {
     if (isInitialization) {
         g_Menu->pGearStatusPanel = HeapAlloc(sizeof(MenuGearStatusPanel), 0);
         bzero(g_Menu->pGearStatusPanel, sizeof(MenuGearStatusPanel));
@@ -697,7 +697,7 @@ void GearShopMenuLoadGearShopInventory(void) {
         g_Menu->pShop->shouldRenderPortraitHighlight[j] = 0;
     }
 
-    MenuResourceBuildScaledPolys(g_Menu->resources, 0x166, (POLY_FT4* ) g_Menu->pGearStatusPanel->resource166Polys, g_Menu->renderContext, 0x108, 0x18, 0x1000U);
+    MenuResourceBuildScaledPolys(g_Menu->resources, 0x166, (POLY_FT4* ) g_Menu->pGearStatusPanel->polys80, g_Menu->renderContext, 0x108, 0x18, 0x1000U);
 
     for(j = 0; j < MENU_RENDER_CONTEXT_COUNT; j++) {
         SetPolyFT4(&g_Menu->pGearStatusPanel->gearName.polys[j]);
@@ -1890,7 +1890,7 @@ void GearShopMenuRender(void) {
         GearShopMenuAddSubMenuPrims();
         GearShopMenuRenderWindows();
         GearShopMenuRenderGearPanelStrings();
-        GearShopMenuRenderString(1, &g_Menu->pGearStatusPanel->resource166Polys, g_Menu->pGearStatusPanel->resource166RenderContext);
+        GearShopMenuRenderString(1, &g_Menu->pGearStatusPanel->polys80, g_Menu->pGearStatusPanel->polys80RenderContext);
         GearShopMenuRenderGearModel();
     }
     GearShopMenuRenderBackgroundDim();
@@ -2528,7 +2528,7 @@ void GearShopMenuFree(void) {
     GearShopMenuCursorPrimsManager(MENU_DATA_FREE);
     GearShopMenuShopDataManager(SHOP_DATA_FREE);
     GearShopMenuShopManager(MENU_DATA_FREE);
-    GearShopMenuMenuUnk8Manager(MENU_DATA_FREE);
+    GearShopMenuGearStatusPanelManager(MENU_DATA_FREE);
     HeapFree(g_Menu->resources);
     HeapFree(g_Menu->pStringBank);
     HeapFree(g_Menu->titleStrings[0].pVramBuffer);
@@ -2909,7 +2909,7 @@ void GearShopMenuMain(void) {
     GearShopMenuCursorPrimsManager(MENU_DATA_INITIALIZE);
     GearShopMenuUnusedBufferManager(MENU_DATA_INITIALIZE);
     GearShopMenuShopManager(MENU_DATA_INITIALIZE);
-    GearShopMenuMenuUnk8Manager(MENU_DATA_INITIALIZE);
+    GearShopMenuGearStatusPanelManager(MENU_DATA_INITIALIZE);
     g_Menu->pSelectionMenu->vramRect.x = MENU_SCREEN_VRAM_X;
     g_Menu->pSelectionMenu->vramRect.y = MENU_SCREEN_VRAM_Y;
     g_Menu->pSelectionMenu->vramRect.w = MENU_SCREEN_WIDTH;
