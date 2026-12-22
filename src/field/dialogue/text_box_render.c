@@ -34,9 +34,9 @@ extern void SystemStringClearLineOffset(void* pString);
 extern u_short g_FieldButtonsPressedOnce;
 
 // The clip rects of the sixteen draw modes below.
-extern RECT g_FieldTextBoxDrawModeRects[];
+extern RECT g_FieldDrawModeRects[];
 // Two render contexts of sixteen draw modes each.
-extern DR_MODE g_FieldTextBoxDrawModes[2][0x10];
+extern DR_MODE g_FieldDrawModes[2][0x10];
 extern int g_FieldTextBoxAllocationStates[4];
 
 // Cursor up/down input for the text box holding the top message; moves the
@@ -75,12 +75,12 @@ void FieldTextBoxInitialize(void) {
 
     for (i = 0; i < 16; i++) {
         // The original sets each rect twice.
-        g_FieldTextBoxDrawModeRects[i].x = g_FieldTextBoxDrawModeRects[i].y = 0;
-        g_FieldTextBoxDrawModeRects[i].w = g_FieldTextBoxDrawModeRects[i].h = 0xFF;
-        g_FieldTextBoxDrawModeRects[i].x = g_FieldTextBoxDrawModeRects[i].y = 0;
-        g_FieldTextBoxDrawModeRects[i].w = g_FieldTextBoxDrawModeRects[i].h = 0xFF;
-        SetDrawMode(&g_FieldTextBoxDrawModes[0][i], NULL, 0, GetTPage(0, 0, 0x380, 0x100), &g_FieldTextBoxDrawModeRects[i]);
-        SetDrawMode(&g_FieldTextBoxDrawModes[1][i], NULL, 0, GetTPage(0, 0, 0x380, 0x100), &g_FieldTextBoxDrawModeRects[i]);
+        g_FieldDrawModeRects[i].x = g_FieldDrawModeRects[i].y = 0;
+        g_FieldDrawModeRects[i].w = g_FieldDrawModeRects[i].h = 0xFF;
+        g_FieldDrawModeRects[i].x = g_FieldDrawModeRects[i].y = 0;
+        g_FieldDrawModeRects[i].w = g_FieldDrawModeRects[i].h = 0xFF;
+        SetDrawMode(&g_FieldDrawModes[0][i], NULL, 0, GetTPage(0, 0, 0x380, 0x100), &g_FieldDrawModeRects[i]);
+        SetDrawMode(&g_FieldDrawModes[1][i], NULL, 0, GetTPage(0, 0, 0x380, 0x100), &g_FieldDrawModeRects[i]);
     }
 
     for (i = 0; i < 4; i++) {
@@ -739,7 +739,7 @@ void FieldTextBoxRender(u_long* pOt, int ctx) {
         g_FieldTextBoxes[n].order = order[n];
     }
 
-    addPrim(pOt, (u_long*)&g_FieldTextBoxDrawModes[g_FieldCurRenderContextIndex][0]);
+    addPrim(pOt, (u_long*)&g_FieldDrawModes[g_FieldCurRenderContextIndex][0]);
 }
 
 void FieldTextBoxUpdate(void) {

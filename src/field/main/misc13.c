@@ -13,7 +13,7 @@ extern int GameCharacterGetGearID(int characterId);
 extern void FieldSetGearModelAnimationForActor(int pSpriteData, int animationId, FieldActor* pActor);
 extern void FieldParticleActorStop(int actorIndex, int mode);
 extern void FieldScriptWritePartyMemberPosition(int partyIndex);
-extern void func_800A0524(int dstActorIndex, int srcActorIndex);
+extern void FieldActorCopyTransform(int dstActorIndex, int srcActorIndex);
 extern void FieldPartyMemberLeaveGear(s32);
 extern void FieldPartyMemberBoardGear(s32);
 extern void FieldPartyUpdateGearRides(s32);
@@ -66,7 +66,7 @@ void FieldPartyMemberLeaveGear(s32 partyIndex) {
         (g_FieldActors[g_FieldPartyActorIndices[partyIndex]].status & 0xF07F) | 0x200;
     g_FieldActors[g_FieldPartyActorIndices[partyIndex]].status &= ~0x20;
     g_FieldActors[g_FieldPartyActorIndices[partyIndex]].pActorData->scriptFlags.flags &= ~1;
-    func_800A0524(g_FieldPartyActorIndices[partyIndex], g_FieldPartyActorSlots[partyIndex]);
+    FieldActorCopyTransform(g_FieldPartyActorIndices[partyIndex], g_FieldPartyActorSlots[partyIndex]);
     ((SpriteData*)g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pSpriteData)->position.x =
         g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->position.vx;
     ((SpriteData*)g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pSpriteData)->position.y =

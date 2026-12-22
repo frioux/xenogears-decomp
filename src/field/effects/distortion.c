@@ -19,9 +19,10 @@ extern u_short g_FieldDistortionStripPositions[30];
 typedef struct {
     /* 0x0 */ u_long tag;
     /* 0x4 */ u_char unk4[0xBC];
-} DistortionPacket; // Size: 0xC0
+} DistortionDrawMode; // Size: 0xC0
 
-extern DistortionPacket g_FieldOtagPacket[2];
+// Each context's element is g_FieldDrawModes[context][3], declared with the array's stride.
+extern DistortionDrawMode g_FieldDistortionDrawMode[2];
 
 void FieldDistortionSetTarget(int t1, int t2, int t3, int t4, int t5, int t6, int duration);
 
@@ -261,6 +262,6 @@ advance:
         addPrim(&g_FieldCurRenderContext->ot1[1], &DISTORTION_MOVE_BUFFER()[row + 1]);
     }
 
-    addPrim(&g_FieldCurRenderContext->ot1[1], &g_FieldOtagPacket[g_FieldCurRenderContextIndex]);
+    addPrim(&g_FieldCurRenderContext->ot1[1], &g_FieldDistortionDrawMode[g_FieldCurRenderContextIndex]);
 }
 

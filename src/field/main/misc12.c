@@ -548,7 +548,7 @@ void FieldSceneStartScreenZInterpolation(s32 start, s32 duration) {
 long FieldGetVec1Magnitude(long);
 long FieldGetVec2Magnitude(long, long);
 int FieldGetVec2Angle(IVEC3*);
-void func_8009E574(int, int);
+void FieldScriptPlaceActorOnWalkmesh(int, int);
 extern s32 g_FieldCurActorIndex;
 
 int FieldWalkPartyActorToPoint(int actorSlotId, int x, int z, int direction) {
@@ -619,7 +619,7 @@ arrived:
         prevActorIndex = g_FieldCurActorIndex;
         g_FieldScriptVMCurActor = pActor;
         g_FieldCurActorIndex = g_FieldPartyActorSlots[actorSlotId];
-        func_8009E574(x, z);
+        FieldScriptPlaceActorOnWalkmesh(x, z);
         g_FieldScriptVMCurActor = pCurActor;
         g_FieldCurActorIndex = prevActorIndex;
         goto arrived;

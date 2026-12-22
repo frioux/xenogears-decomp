@@ -925,10 +925,10 @@ extern s32 g_FieldStreamFramePosition;
 
 typedef void (*FieldRenderContextCallback)(u_short, int, u_short);
 
-void FieldSelectStreamRenderContext(u_short arg0, int arg1, u_short arg2) {
-    g_FieldStreamFramePosition = arg0;
+void FieldSelectStreamRenderContext(u_short frame, int unused, u_short page) {
+    g_FieldStreamFramePosition = frame;
     g_FieldStreamFramePending = 0;
-    if (arg2 == 0) {
+    if (page == 0) {
         g_FieldFrameBufferIndex = 1;
     } else {
         g_FieldFrameBufferIndex = 0;
@@ -1175,7 +1175,7 @@ extern void FieldLoadFontTIMAndClearRect(void);
 extern void FieldFreeTextRender(void);
 extern void FieldUpdateTextRender(void);
 
-s32 func_800A7948(void) {
+s32 FieldRunStreamTextSegment(void) {
     RECT rect;
 
     if (!g_FieldTextRenderEnabled) {
@@ -1364,7 +1364,7 @@ void FieldRunStreamedSequence(void) {
                 PutDispEnv(&g_FieldCurRenderContext->dispEnv);
                 PutDrawEnv(g_FieldCurRenderContext);
                 FieldStepStreamPlayback(3);
-                func_800A7948();
+                FieldRunStreamTextSegment();
                 break;
             case FIELD_MODE_STEP:
                 FieldUpdateFrame();
@@ -1507,7 +1507,7 @@ extern u_short D_800AEB6A[];
 extern u_short D_800AEB6C[];
 extern u_short D_800AEB6E[];
 
-void FieldSetSpriteUVs(int nQuad, int x, int y) {
+void FieldSetSpriteUVs(int nQuad, int uOffset, int vOffset) {
     u_long unk[6];
     POLY_FT4* pPoly;
     int nRect;
@@ -1526,8 +1526,8 @@ void FieldSetSpriteUVs(int nQuad, int x, int y) {
     nX = g_FieldSpriteSheetRects[nRect];
     pPoly = &g_FieldSpritePolys[g_FieldCurRenderContextIndex][nQuad];
     nH = D_800AEB6E[nRect];
-    nY += y;
-    u0 = nX + x;
+    nY += vOffset;
+    u0 = nX + uOffset;
     u1 = u0 + nW;
     v1 = nY + nH - 1;
     v0 = nY - 1;
@@ -1713,7 +1713,7 @@ void func_800A8BA4(void) {
 }
 #endif
 
-extern ParticleShape D_800AF27C[];
+extern ParticleShape g_FieldParticleShapes[];
 
 void FieldInitializeParticlePrimitive(ParticlePrimitive* pParticle, int nShape, int nTextureMode) {
     POLY_FT4* pPoly;
@@ -1728,10 +1728,10 @@ void FieldInitializeParticlePrimitive(ParticlePrimitive* pParticle, int nShape, 
     pPolyNext = &pParticle->poly[1];
     SetPolyFT4(pPoly);
 
-    halfWidth = D_800AF27C[nShape].halfWidth;
-    halfHeight = D_800AF27C[nShape].halfHeight;
-    centerX = D_800AF27C[nShape].centerX;
-    centerY = D_800AF27C[nShape].centerY;
+    halfWidth = g_FieldParticleShapes[nShape].halfWidth;
+    halfHeight = g_FieldParticleShapes[nShape].halfHeight;
+    centerX = g_FieldParticleShapes[nShape].centerX;
+    centerY = g_FieldParticleShapes[nShape].centerY;
 
     pParticle->vertices[0].vz = 0;
     pParticle->vertices[1].vz = 0;
@@ -1751,10 +1751,10 @@ void FieldInitializeParticlePrimitive(ParticlePrimitive* pParticle, int nShape, 
     pParticle->vertices[3].vy = (halfHeight << 4) + (centerY << 4);
 
     FieldClampPolyFT4UVs(pPoly,
-        D_800AF27C[nShape].u0, D_800AF27C[nShape].v0 + 0x40,
-        D_800AF27C[nShape].u1 - 1, D_800AF27C[nShape].v1 + 0x40,
-        D_800AF27C[nShape].u2, D_800AF27C[nShape].v2 + 0x3F,
-        D_800AF27C[nShape].u3 - 1, D_800AF27C[nShape].v3 + 0x3F);
+        g_FieldParticleShapes[nShape].u0, g_FieldParticleShapes[nShape].v0 + 0x40,
+        g_FieldParticleShapes[nShape].u1 - 1, g_FieldParticleShapes[nShape].v1 + 0x40,
+        g_FieldParticleShapes[nShape].u2, g_FieldParticleShapes[nShape].v2 + 0x3F,
+        g_FieldParticleShapes[nShape].u3 - 1, g_FieldParticleShapes[nShape].v3 + 0x3F);
 
     SetSemiTrans(pPoly, 0x1);
     pPoly->tpage = GetTPage(0x0, nTextureMode, 0x3C0, 0x140);
