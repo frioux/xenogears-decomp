@@ -9,7 +9,8 @@ extern void (*g_DrawSyncCallbackFn)();
 extern int (*g_GpuPrintf)(char*, ...);
 
 extern DRAWENV g_GpuDrawEnv;
-extern DISPENV g_GpuDispEnv;
+// the env PutDispEnv last sent; volatile is why retail reads it back with lhu
+extern volatile DISPENV g_GpuDispEnv;
 
 // GPU driver vtable, selected by the video mode
 // (0x80056888, one entry per function; entries 3/6/7/8 hold addresses)
@@ -62,11 +63,9 @@ extern char D_8005698C;
 extern short g_GpuScreenWidth;
 extern short g_GpuScreenHeight;
 
-// MoveImage's DR_MOVE packet: tag/0x80000000 at D_80056964+0x14, then the fields
-// filled in below, ending with the 0x04FFFFFF end marker at D_8005698C
-extern u_long D_80056980;
-extern u_long D_80056984;
-extern u_long D_80056988;
+// MoveImage's VRAM-to-VRAM copy packet: tag, 0x80000000 command, source,
+// destination and size
+extern u_long D_80056978[5];
 
 extern GpuSysFuncs g_GpuSysFuncsTable; // the driver table g_GpuSysFuncs points at
 extern u_int D_80056950[];     // draw-mode table: clip width/height per mode
@@ -75,7 +74,7 @@ extern u_int D_80056964[];     // draw-mode table: VRAM height per mode
 extern void GPU_cw(u_long value);
 extern u_char GpuResetGraph(int mode);
 extern void SetDrawEnvAligned(DR_ENV *pDrEnv, DRAWENV *pEnv);
-extern u_long func_80045C94(RECT *p);
+extern u_long get_dx(RECT *p);
 extern void GpuMemset(void *p, int value, int n);
 extern int DMACallback(int id, void (*pCallbackFn)());
 
@@ -507,78 +506,17 @@ int StoreImage(RECT *rect, u_long *p) {
     return g_GpuSysFuncs->unk08(g_GpuSysFuncs->unk1C, rect, 8, (u_long)p);
 }
 
-// best: 95.69% (196 bytes, 49 insns = retail) -- ONE instruction displaced: retail keeps
-// the call's arg0 load "lw a0,0x18(v1)" AFTER the D_80056988 size store (its two vtable loads
-// in RTL order, 0x18 then 0x08); cc1's pre-reload scheduler hoists it to just below
-// "sw a0,0(a1)". The three packet stores already come out in retail's order
-// (D_80056984, *pPacket, D_80056988), so only that load's slot is left.
-// PROVEN sched1, not a spelling (round 452, levers.md c-a-displaced-pointer-load-pair): the
-// same .i compiled with -fno-schedule-insns -fno-schedule-insns2 puts both vtable loads at the
-// end in RTL order (0x08 then 0x18, the reverse of retail) and moves the prologue saves, so the
-// two streams bracket retail and neither flag set reaches it. Compiler axis closed (round 466,
-// try_flags): -O2 95.69, gcc 2.6.0 95.69, 2.7.2-cdk -G0 60.86.
-// Round 479 added one spelling: arg0 in its own local assigned AFTER the size store
-// ("arg = pSys->unk18; return pSys->unk08(arg, ...)") -- byte-identical 95.69, so the hoist does
-// not depend on the argument being written inline at the call either.
-// Measured dead earlier: pSys local before the source store (91.84), &pSys->unk18 in a local
-// (91.84), the call spelled g_GpuSysFuncs->unk08(g_GpuSysFuncs->unk18, ...) with no pSys local
-// (identical 95.69), reversing the store order (87.33), src/size/packet words in locals, an
-// empty do while(0) after the size store (80.76, 48 insns), a volatile size store (73.55), and a
-// 4-minute permuter run (best candidate = the 91.84 shape).
-// RE-MEASURED 95.69% (196 bytes, 49 insns = retail's exactly); the residual is the same one
-// described above. levers.md c-a-displaced-pointer-load-pair (round 452) already probed cc1
-// with both -fno-schedule flags: the non-scheduled stream is 0x08 then 0x18 with a reordered
-// prologue, so the two states bracket retail and neither is reachable -- do not re-measure it.
-// Two more measurements: the call spelled with no pSys local (g_GpuSysFuncs->unk08(
-// g_GpuSysFuncs->unk18, ...)) is byte-identical 95.69; giving pPacket a DECLARATION INITIALISER
-// (u_long *pPacket = &D_80056980;) drops to 79.59% / 200 bytes / 50 insns because the address
-// then stays in s3 across the CheckPrim call (frame 0x28).
-// ROUND 660, four more scored runs, all worse: a "do { } while (0)" barrier before the return
-// PINS the arg0 load at retail's own slot (lw a0,24(v1) right after the D_80056988 store) but
-// sinks the g_GpuSysFuncs lui/lw AND "li a2,20"/"move a3,zero" into the tail block, 83.04% /
-// 196 bytes; pSys + barrier 80.76% / 192 bytes (48 insns, the tail's move a3,zero eats the
-// jalr nop); pSys local with the barrier, and packetSize/arg3 locals assigned in the head block
-// to keep those two constants there, is BYTE-IDENTICAL 80.76 -- gcc 2.7.2 copy-propagates the
-// locals, so the arg setup is always emitted in the call's (tail) block; and swapping the two
-// packet stores so wh precedes size gives 53.00% / 188 bytes with a different branch tree.
-// So retail's schedule needs the tail block to hold ONLY the two vtable loads, which no source
-// spelling reaches: the barrier that pins the load also moves the arg setup down.
-// ROUND 689: fresh unpark re-measured 95.69% (196 bytes, 49 insns = retail); re-parked unchanged, every lever above still current.
-// One new spelling measured: arg0 read through a volatile struct cast
-// (((volatile GpuSysFuncs *)g_GpuSysFuncs)->unk18) is BYTE-IDENTICAL 95.69 -- cc1 2.7.2's sched1
-// does not pin a volatile READ against the plain stores, so volatile cannot buy this slot.
-// ROUND 731: fresh unpark re-measured 95.69% (196 bytes, 49 insns = retail's); the displaced
-// instruction is still arg0's "lw a0,24(v1)". One new spelling: a GpuSysFuncs *pSys local
-// assigned AFTER the size store (pSys->unk08(pSys->unk18, ...)) is BYTE-IDENTICAL 95.69 -- gcc
-// copy-propagates the single-use local, so the vtable load stays in the head block either way,
-// the mirror of the round-479 arg0-local result. Barrier family confirmed a LIMIT by lever
-// h-do-while-is-the-store-barrier / round 627: retail hoists the call's arg copies (li a2,20;
-// move a3,zero; lui/lw v1) into the head block AND keeps arg0's load in the tail, and cc1 emits
-// the arg copies at the call site, so any boundary that buys the tail also moves them down.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu", MoveImage);
-#else
 int MoveImage(RECT *rect, int x, int y) {
-    u_long *pPacket;
-
     CheckPrim(D_800191A4, (u_long*)rect);
 
     if (rect->w == 0 || rect->h == 0)
         return -1;
 
-    pPacket = &D_80056980;
-    *pPacket = *(u_long*)&rect->x;
-    D_80056984 = (y << 16) | (x & 0xFFFF);
-    D_80056988 = *(u_long*)&rect->w;
-    return g_GpuSysFuncs->unk08(g_GpuSysFuncs->unk18, pPacket - 2, 0x14, 0);
+    D_80056978[2] = *(u_long*)&rect->x;
+    D_80056978[3] = (y << 16) | (x & 0xFFFF);
+    D_80056978[4] = *(u_long*)&rect->w;
+    return g_GpuSysFuncs->unk08(g_GpuSysFuncs->unk18, D_80056978, sizeof(D_80056978), 0);
 }
-#endif
-
-
-
-
-
-
 
 u_long* ClearOTag(u_long *ot, int n) {
     if (g_GraphDebugLevel >= 2)
@@ -651,10 +589,6 @@ DRAWENV* GetDrawEnv(DRAWENV* env) {
     return env;
 }
 
-// The saved env's halfword compares are the only spelling that reproduces retail's
-// "lhu + sll 16 + sra 16": a plain short field load folds to "lh" (36 bytes short),
-// and a non-volatile unsigned read folds the same way. The first compare is the one
-// retail materialises the address for, which the volatile read gives for free.
 DISPENV* PutDispEnv(DISPENV *env) {
     u_long hw = 0x08000000;
     s32 x0;
@@ -667,15 +601,15 @@ DISPENV* PutDispEnv(DISPENV *env) {
         g_GpuPrintf(D_80019228, env);
 
     if (g_GraphType == 1 || g_GraphType == 2)
-        nCmd = ((env->disp.y & 0xFFF) << 12) | (func_80045C94(&env->disp) & 0xFFF) | 0x05000000;
+        nCmd = ((env->disp.y & 0xFFF) << 12) | (get_dx(&env->disp) & 0xFFF) | 0x05000000;
     else
         nCmd = ((env->disp.y & 0x3FF) << 10) | (env->disp.x & 0x3FF) | 0x05000000;
     g_GpuSysFuncs->unk10(nCmd);
 
-    if ((s16)(*(volatile u_short*)&g_GpuDispEnv.screen.x) != env->screen.x ||
-        (s16)(*(volatile u_short*)&g_GpuDispEnv.screen.y) != env->screen.y ||
-        (s16)(*(volatile u_short*)&g_GpuDispEnv.screen.w) != env->screen.w ||
-        (s16)(*(volatile u_short*)&g_GpuDispEnv.screen.h) != env->screen.h) {
+    if (g_GpuDispEnv.screen.x != env->screen.x ||
+        g_GpuDispEnv.screen.y != env->screen.y ||
+        g_GpuDispEnv.screen.w != env->screen.w ||
+        g_GpuDispEnv.screen.h != env->screen.h) {
         env->pad0 = GetVideoMode();
         x0 = env->screen.x * 10 + 0x260;
         y0 = env->screen.y + (env->pad0 ? 0x13 : 0x10);
@@ -690,8 +624,8 @@ DISPENV* PutDispEnv(DISPENV *env) {
     }
 
     if (*(u_long*)&g_GpuDispEnv.isinter != *(u_long*)&env->isinter ||
-        (s16)(*(volatile u_short*)&g_GpuDispEnv.disp.x) != env->disp.x || (s16)(*(volatile u_short*)&g_GpuDispEnv.disp.y) != env->disp.y ||
-        (s16)(*(volatile u_short*)&g_GpuDispEnv.disp.w) != env->disp.w || (s16)(*(volatile u_short*)&g_GpuDispEnv.disp.h) != env->disp.h) {
+        g_GpuDispEnv.disp.x != env->disp.x || g_GpuDispEnv.disp.y != env->disp.y ||
+        g_GpuDispEnv.disp.w != env->disp.w || g_GpuDispEnv.disp.h != env->disp.h) {
         env->pad0 = GetVideoMode();
         if (env->pad0 == 1)
             hw |= 0x08;
