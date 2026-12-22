@@ -2006,174 +2006,11 @@ extern u8 D_80091814[];
 extern u8 g_BattleBarTexV;
 extern u8 D_80092864;
 
-// PARKED 86.50% (1344 bytes, 336 insns against retail's 1348/337). Frame and saved
-//   set are retail's exactly (0x50, s0-s3); the residual is the callee-saved hand-out
-//   plus ~17 scheduling positions (18 deletes, 17 inserts).
-//
-// THE -da/-dl DUMP ASKED FOR LAST ROUND IS DONE (gcc-2.7.2-psx cc1 on
-//   build/src/battling/main/misc10.c.i with the unit's cc_flags plus -O2 -G8 -da -dl
-//   -dg). func_800868E0 has 20 allocnos, processed `118 201 ... 189 198 72 74`, and
-//   the dispositions are `72 in 18  74 in 19  76 in 17  88 in 16`: pseudo 72 is the
-//   pArchive parameter (3 refs / 106 insns / 12 calls = floor_log2(3)*3*4*10000/106 =
-//   1132) and takes $s2, pseudo 74 is the pBar base &D_80095698[8] (2 refs / 244
-//   insns / 14 calls = 327) and takes $s3, where retail has the parameter in $s3 and
-//   the pointer in $s2. The quotients are 3.5x apart, so retail's map needs 74
-//   processed FIRST, i.e. 74's live range under 141 insns - and 74 runs 244 insns
-//   only because the tail's `D_80095698[8]` subscript is CSE'd with the one `pBar`
-//   use across 14 calls.
-//
-// MEASURED THIS ROUND, the pair flipped WITHOUT moving the absolute stores: spelling
-//   the three tail copies off the pointer (`pBar[2] = pBar[0]; pBar[1] = pBar[0];
-//   pBar[3] = pBar[2];`) while the elem10 field stores stay `&D_80095698[10]` gives
-//   74 four refs (quotient 1311 > 1132), so 74 takes $s2 and pArchive $s3 - retail's
-//   map exactly, 0x58(s3)/0x5C(s3)/0x60(s3) for the archive entries and every elem10
-//   store still lui-at plus sh-abs - for 86.35% / 1328 bytes / 332 insns. Five
-//   instructions short, because each copy then derives BOTH addresses from the single
-//   $s2 base where retail re-forms a separate base per copy (`lui s2,D_80095788` for
-//   the elem6 pair, `lui v0,D_80095850` for the elem10 pair) hoisted across the
-//   preceding GetClut. Giving every copy its own pointer local is the untried half,
-//   and such a local has to be assigned BEFORE the GetClut to be live across it -
-//   which is the shape that produced the 244-insn 74 in the first place.
-//   Also measured: the tail's elem10 field stores off the pointer too - 85.49% /
-//   1316 bytes / 329 insns, retail's pair again but eight short, since every tail
-//   address then becomes register-relative and the lui-at forms disappear.
-//
-// THE ELEM10 POINTER LOCAL IS NOW MEASURED (round 530), and it does buy retail's
-//   register map at a byte price. `pCopy = &D_80095698[10]; *pCopy = *pBar;` with the
-//   two field stores ALSO off pCopy gives 85.46% / 1328 bytes / 332 insns: the whole
-//   prologue comes out retail's (`sw s3 / move s3,a0 / sw ra / sw s2 / sw s1 / sw s0`,
-//   pArchive in $s3, &D[8] in $s2, every 0x58/0x5C/0x60 access off $s3), and the two
-//   elem10 field stores recover retail's lui-at plus sh/sw-abs form - but the three
-//   copy loops then come out 5 instructions short, because $s0/$a2/$a3 get re-used
-//   in a different rotation (retail's `addiu a2,s0,-0x50` dest / `move s1,s2` source
-//   pair becomes `move a3,s0` / `move a2,s2`). Keeping the field stores as element
-//   subscripts (`Misc10SetUV0(&D_80095698[10], ...)`) is 86.00% / 1336 / 334 insns,
-//   i.e. the pointer local alone is worth 8 bytes of the 4 the old body is short of.
-//   So the residual is now ONE named thing: the dest/source/base register rotation of
-//   the three tail copies, at retail's exact prologue and saved set. Best is still the
-//   subscript body below at 86.50% / 1344 / 336 (retail 1348 / 337).
-//
-// Earlier rounds (all re-parked, do not repeat): all-array 55.28, all-pointer 64.58,
-//   mixed 71.59, pBar formed late 84.62 (four insns short), a pointer local for the
-//   first copy 85.46 (three short), two permuter runs (base 3559 -> 2619) found only
-//   more address hoists, and try_flags.sh --sweep is 86.50 under gcc 2.6.0 and 2.7.2
-//   at -O2/-O3 in -G4/-G8 with -mcpu=3000/r8000, 53.07 at -O1 and 69.64 under cdk, so
-//   the preset is right.
-//   Idem facts worth keeping: D_80095698 is POLY_FT4[16] (0x280 bytes, ending exactly
-//   at D_80095918, DR_TPAGE[4] of 8 each), every retail offset lands on a POLY_FT4
-//   field, the 0x28-byte copies are plain struct assignments (gcc 2.7.2 expands a
-//   block move as two 16-byte iterations plus an 8-byte tail), `-0x8000` into the
-//   CLUT's STP bit is signed because retail is addiu, and retail forms every copy's
-//   addresses in a callee-saved register hoisted across the preceding call.
-// ROUND 633 (park lane): re-unparked and re-measured the body below live at 86.50% /
-//   1344 bytes / 336 insns (retail 1348 / 337) - the note above is still accurate.
-//   Two spellings measured this lane, both worse, do not repeat:
-//   - pBar local removed entirely (Misc10SetXY1(&D_80095698[8],...) plus subscript
-//     copies): 85.02% / 1340 / 335. Without the hoisted &[8] quantity the LoadImage
-//     delay slot takes a different base and two more copies lose their pointer.
-//   - pBar base retargeted to &D_80095698[4] (retail's s2 value: the address retail
-//     hoists into the LoadImage delay slot), used for the XY1 call as pBar + 4 and for
-//     the first copy as 'D_80095698[5] = *pBar': 84.69% / 1344 / 336 - it does move
-//     the delay slot to &[4] but pushes pArchive/pBar the other way.
-//   The residual is still the one thing the note above names: the callee-saved
-//   hand-out (ours pArchive s2 / pBar s3, retail s3 / s2) and the three tail copies'
-//   source-dest rotation, one instruction short.
-// ROUND 653 (redo lane): un-parked and re-measured the body below live at 86.50% /
-//   1344 / 336; the note above is still the state of the art. Four spellings measured
-//   this lane, all worse or equal, do not repeat:
-//   - pBar retired in favour of a one-use pSrc = &D_80095698[4] as the first copy's
-//     source (Misc10SetXY1 back to the subscript): 85.02% / 1340 / 335. A pointer read
-//     once is folded into the subscript and the early-hoisted base disappears.
-//   - that pSrc kept alongside pBar: 86.50% / 1344 / 336 - gcc folds the two
-//     spellings back together, no change at all.
-//   - pTpl = &D_80095698[4] walking the head group (pTpl[1]=pTpl[0], [2]=[1], [3]=[2])
-//     plus pBar walking the tail group (the 86.35 spelling above): 86.20% / 1316 / 329,
-//     seven instructions lost to the extra CSE.
-//   - pTpl walking the head group with the tail copies left as subscripts: 86.35% /
-//     1332 / 333. pArchive still lands in $s2, so four refs on the HEAD template's
-//     pointer do not flip the hand-out the way four refs on the TAIL one did.
-// ROUND 673 (park lane): un-parked and re-measured live at 86.50% / 1344 bytes / 336 insns
-//   (retail 1348 / 337) - every number in the notes above still holds, so nothing
-//   there is stale. ONE NEW READING of retail, which closes the last spelling route:
-//   retail's three tail copies are NOT written off a copy-specific base. Their bases
-//   are $s0 = &D[12], then $s2 = &D[10], then $v0 = &D[11], and the source and dest
-//   are addressed off each at NEGATIVE offsets (D[10]=D[8] is 'base(&D[12]) - 0x50,
-//   -0x80'; D[9]=D[8] is 'base(&D[10]) - 0x28, -0x50'; D[11]=D[10] is 'base(&D[11]) + 0').
-//   That is cse.c substituting (live register + constant) for a constant address, so the
-//   tail's base registers follow from WHICH bases are live at that point, not from the
-//   source spelling - which is why every pointer-local spelling measured here (this
-//   note's 86.35/86.20/86.00/85.49/85.46 family) trades the map for instructions and
-//   never both. The concrete difference in that liveness: retail forms &D[12] LATE
-//   ($s0, after the first copy group at 0x86B8C) while ours hoists it into the FIRST
-//   LoadImage delay slot ($s3, 'addiu s3,s1,320'), because this body's &D[12] uses
-//   start at the second group's FieldSoundResetActorEffects arg - so the two bodies
-//   hand CSE different base sets and everything downstream rotates. No spelling in the
-//   body controls that, and the -dg route already measured above (pBar needs 4 refs,
-//   which only pointer-form copies give, and pointer-form copies are 3-5 instructions
-//   SHORT of retail because retail re-forms a base per copy) is the same wall.
-//   Do not re-spell this function: it needs a body whose &D[12] quantity is born after
-//   the first copy group, i.e. a different statement order nothing in the C can express.
-// ROUND 700 (park lane): 86.50 -> 87.13% / 1344 bytes / 336 insns (retail 1348 / 337),
-//   differing lines 219 -> 229. ONE edit did it: the two tail copies whose source IS the
-//   &D[8] base take that source off a pointer local (`D_80095698[10] = *pBar;` and
-//   `D_80095698[9] = *pBar;`) while the three tail copies' DESTs stay element subscripts
-//   and `Misc10SetXY1(&D_80095698[8], ...)` keeps retail's absolute `sw a2,D_800957E8`.
-//   With it every address in the tail group comes out in retail's own form: copy 1's
-//   source is a register, copy 2's source is derived from a fresh &D[10] base, copy 3 is
-//   the subscript pair, and the head group is untouched. THIS IS THE BEST BODY.
-//   Measured this lane, do not repeat:
-//   - the SAME body with `Misc10SetXY1(pBar, 0x40, 8)` instead of the subscript (that is
-//     pBar's fourth reference, i.e. a floor_log2 step): 87.11% / 1340 / 335. It FLIPS the
-//     saved pair into retail's map - prologue `sw s3,68 / move s3,a0 / sw ra,72 / sw s2,64
-//     / sw s1,60 / sw s0,56` and 0x58/0x5C(s3) for the archive - but the xy1 store then
-//     becomes `sw a2,16(s2)` and loses its lui-$at, so the body is two instructions short
-//     rather than one. So retail's map and retail's absolute xy1 store are mutually
-//     exclusive in the spellings found so far: the flip needs a third register use of
-//     pBar and the only free one is that xy1 store.
-//   - only copy 1's source off pBar (two references): 85.69% / 1336 / 334, no flip.
-//   - pBar defined after the second group's ReadTIM (retail's own birth point, live range
-//     ~80 insns instead of 244): 84.62% / 1332 / 333 alone, 84.56% / 1336 / 334 with the
-//     two pointer copies. A late def re-rotates the whole map and loses more than it buys.
-//   - a one-use `pTpl = &D_80095698[4]` as the head group's copy-1 source (retail's first
-//     copy really does walk the &D[4] register): byte-identical to the best body, 87.13 -
-//     gcc folds a pointer whose only use is one copy source.
-//   What is still open, all three in one place: (a) our &D[8] base is formed in the FIRST
-//     group's LoadImage slot (`addiu s3,s1,320`) where retail forms &D[4] there
-//     (`addiu s2,s1,160`), and retail's &D[8] formation is what fills the SECOND group's
-//     LoadImage slot, which we leave a `nop`; (b) the six copy loops walk their source in
-//     caller-saved registers (a2/a3/v0) where retail walks s0/s1/s2, which is most of the
-//     remaining differing lines; (c) one instruction.
-// ROUND 701 (redo lane): re-unmeasured LIVE at 87.13 / 1344 bytes / 336 insns (retail 1348 / 337) - round 700 is still the best body. NEW EVIDENCE, read off the retail .s instead of the diff, and it names the missing
-//   instruction exactly: the one instruction is the &D[6] base. Retail forms it as ONE addiu off the still-live &D[0] register (0x86A5C: addiu t0,s1,0xF0), because it keeps that register alive until 0x86A6C where it
-//   overwrites it with copy 1's END address (addiu s1,s1,0xC0). Our body re-forms &D[6] later from scratch with a lui/addiu PAIR (D_80095788) plus a move, so the copy group costs 2 where retail costs 1 - hence 336 vs 337.
-//   The same asymmetry explains the whole 229-line register rotation: retail derives &D[5] and &D[6] with addiu off the live &D[0] and then RE-uses the callee-saved s2 chain (&D[4] -> &D[6] -> &D[10]) as the copy sources, while
-//   we re-form each base with lui/addiu and walk the copies in caller-saved a2/a3/v0. Nothing in the C picks which base register cse substitutes from; that is the -dg wall the rounds above already measured.
-//   MEASURED THIS ROUND, do not repeat: the head group's six &D_80095698[4] accesses (setlen, code, SetXY0/UV0/XY1, clut) spelled off a pTpl = &D_80095698[4] local declared before them (the &D[4] quantity retail keeps live
-//   in s2 from the second LoadImage slot) is BYTE-IDENTICAL to the body below - 87.13 / 1344 / 336 - gcc folds the local back into absolute subscripts, so that base cannot be pinned from the source either.
-// ROUND 713 (park lane): un-parked and re-measured live at 87.13% / 1344 bytes / 336 insns (retail 1348/337); the ROUND 700 body is still the best. NEW EVIDENCE: retail's D[6] xy0 store is a HALFWORD (0x86B10 'sh v0,%lo(D_80095790)'), i.e. the source is 'D_80095698[6].x0 = 0x123;' and leaves y0 at the copied 9 - the Misc10SetXY0 word store in the body below writes y0=0, which retail never does. Measured: the faithful halfword spelling is 86.82% / 1344 / 336 (gcc materialises 'la $16,D_80095698+248' and stores 'sh $2,0($16)' where retail uses the $at absolute form, and the extra s0 live range rotates the map). So the best-scoring body is semantically wrong on one field and a future round should start from the halfword spelling. Also measured, do not repeat: pBase = &D_80095698[0] used for the two group-1 call args and the three head copies as pBase[5]=pBase[4] / [6]=[5] / [7]=[6] (field stores left as subscripts) is 87.23% / 1332 bytes / 333 insns - four instructions SHORT (every base folds into an addiu off the live &D[0] register, t0=s1+240 / a2=s1+280 forms appear, but each lui/addiu pair that retail re-forms is lost).
-// ROUND 722 (park lane): un-parked and re-measured the body below live at 87.13% / 1344 bytes / 336 insns (retail 1348 / 337, 229 differing lines) - round 700 is still the best body and every number above holds. NEW EVIDENCE this lane, read off the retail .s ($s2 tracker), and it accounts for the missing instruction exactly:
-//   retail's copy group forms /D[4] (copy 1's SOURCE) in the SECOND LoadImage delay slot of the first group (addiu s2,s1,0xA0) and /D[6] (copy 2's DEST) as ONE 'addiu t0,s1,240' off the still-live array base, and fills the SECOND group's LoadImage delay slot with 'addiu s2,s0,-0xA0' (= /D[8] off /D[12]). Our body has NONE of those three: it forms /D[4] inside the copy block (addiu v1,s1,160), /D[6] absolutely (lui+addiu, so 2 insns where retail spends 1), and leaves the second group's LoadImage slot a nop. All three are one cause: our body has no /D[4]-valued pseudo live before the first copy group, so reorg fills the FIRST group's LoadImage slot with the /D[8] base instead (s3 = s1+320) and the second slot stays empty.
-//   Corollary that closes the 'retail folds nothing' question: retail keeps /D[6] in s2 (lui/addiu at 0x86AFC) yet its D[6].x0 store 5 insns later is still 'sh $2,%lo(D_80095790)' through $at. A base-relative value (base+240) does NOT cse the absolute store address symbol+248, while a symbol-derived one (the element subscript we write) does - which is why every pointer-local spelling above trades the register map for instructions. So the tail's bases really are cse substitutions off the array base, not C pointer locals, and no C spelling reaches them.
-//   Verified in the same pass: all 40 retail field stores land on POLY_FT4 fields (tag.len +3, code +7, xy0 +8 word, u0/v0 +0xC halfword, clut +0xE halfword, xy1 +0x10 word), so the types and the Misc10Set* helpers are right; the one semantic gap is the round-713 one below (retail's D[6].x0 store is a halfword, the best body writes the xy0 word).
-//   Do not re-measure these: pTpl for the head group's six accesses, one-use pTpl as copy-1 source, pSrc+pBar, pBar as XY1's arg, pBase for group-1 + head copies - all in the notes above, all byte-identical to this body or worse.
-// ROUND 742 (park lane): un-parked and re-measured the body below live at 87.13% / 1344 bytes / 336 insns (retail 1348 / 337, 229 differing lines); round 700 is still the best body.
-//   CORRECTION to the round-713 note: its 'semantic gap' is NOT one. Misc10SetXY0(D_80095698[6], 0x123, 0) compiles to a HALFWORD store of 0x123 through at, i.e. retail's exact instruction (li v0,0x123 / lui at / sh v0,lo(D_80095790)), so the copied y0 of 9 survives exactly as retail leaves it and the best body is semantically correct as written. The halfword field-store spelling that round 713 recommended is needed only as a spelling, not for meaning.
-//   MEASURED THIS ROUND, do not repeat:
-//   - the same body with the y0 term written as 0x9 (word value 0x90123) is 86.86% / 1348 bytes / 337 insns: retail's exact SIZE and COUNT for the first time, but the extra insn is a lui+ori constant and the store becomes base-relative (sw v0,0(s0)) where retail keeps the absolute sh, so the one missing instruction is not that constant. Size parity alone does not lift the score; the six copy loops' base/source rotation is most of the 228 lines.
-//   - a pDst6 = D_80095698[6] pointer local as copy 2's dest (assigned right after copy 1, so it is live across the copy-2 block - the candidate for retail's single 'addiu t0,s1,0xF0') is BYTE-IDENTICAL to the best body: cse folds the local back into the element subscript.
-//   The residual is unchanged and still the one thing the notes below name: the callee-saved hand-out (ours pArchive s2 / pBar s3, retail s3 / s2) and the base registers cse picks for the six copies, one instruction short. The -dg arithmetic in the round-600 note above (pArchive 1132 against pBar 327) is the wall; lever.py's quotient levers say a pair more than ~3x apart is closed.
-// ROUND 770 (park lane): re-un-parked and re-measured, then re-parked with the FAITHFUL body at 86.86% / 1348 bytes / 337 insns = retail's EXACT size and count, 228 differing lines. Two things this lane settled:
-//   1. ROUND 742's correction was WRONG. Misc10SetXY0 is a WORD-store macro (x0 | y0 << 0x10 into the x0 word, line 1569), so "Misc10SetXY0(&D_80095698[6], 0x123, 0)" emits sw 0x123 = x0 0x123, y0 0, NOT retail's 'sh v0,%lo(D_80095790)' which leaves y0 at the 9 copied from D[5]. The round-700 body is therefore semantically wrong on one field and is only 1344 bytes / 336 insns, ONE SHORT of retail. Verified that the other three XY0/UV0 sites really are word stores in retail (D[8].x0 = sw 0xB001E at D_800957E0, D[10].x0 = sw 0x1500E3 at D_80095830, D[10].u0 = sh 0x880 at D_80095834), so the macro is right everywhere except D[6], where retail stores x0 alone.
-//   2. The faithful halfword spelling 'D_80095698[6].x0 = 0x123;' measures 86.82% / 1344 / 336: the &D[6] address is shared with copy 3's base derivation, so cse materialises 'la $16,D_80095698+248' and stores through it where retail keeps the absolute symbol form through $at, and retail's 'lui at / sh %lo(at)' half is unreachable from C (levers.md round 752: $at is not an allocatable cc1 register). Writing the same value as a word store WITH the copied y0, 'Misc10SetXY0(&D_80095698[6], 0x123, 9)', is what reaches retail's 1348/337: the extra instruction is a lui+ori for 0x90123 instead of retail's ori, so 337 from the other side. THAT IS THE PARKED BODY BELOW (86.86).
-//   Residual list unchanged from rounds 700/722: callee-saved hand-out (ours pArchive $s2 / &D[0] $s1 / &D[8] $s3; retail pArchive $s3 / &D[0] $s1 / &D[4] $s2), the three tail copy groups' base/source rotation, and the copy loops walking caller-saved where retail walks $s0/$s1/$s2. Retail gets &D[4] into $s2 in the second group-1 LoadImage delay slot (addiu s2,s1,0xA0), which needs a &D[4]-valued pseudo live across the FieldSoundResetActorEffects/BattleBuildFlippedTexturedQuad pair; every pointer-local spelling of that base is measured dead in rounds 653/701/722 above.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_800868E0);
-#else
 void func_800868E0(Misc10TextureArchive* pArchive) {
     TIM_IMAGE tim;
     RECT rect;
     s16* pClut;
-    POLY_FT4* pBar;
+    POLY_FT4* pPoly;
 
     OpenTIM(pArchive->unk58[0]);
     ReadTIM(&tim);
@@ -2189,56 +2026,56 @@ void func_800868E0(Misc10TextureArchive* pArchive) {
     SetDrawTPage(&D_80095918[2], 0, 1, GetTPage(0, 0, 0x380, 0x100));
     D_80095918[3] = D_80095918[2];
 
-    pBar = &D_80095698[8];
-    setlen(&D_80095698[4], 4);
-    D_80095698[4].code = 0x65;
-    Misc10SetXY0(&D_80095698[4], 7, 9);
-    Misc10SetUV0(&D_80095698[4], 0, 0);
-    Misc10SetXY1(&D_80095698[4], 0x16, 0x16);
-    D_80095698[4].clut = GetClut(0, 0x1F6);
-    D_80095698[5] = D_80095698[4];
-    D_80095698[6] = D_80095698[5];
-    Misc10SetXY0(&D_80095698[6], 0x123, 9);
-    D_80095698[6].u0 = 0x20;
-    D_80095698[6].clut = GetClut(0, 0x1F7);
-    D_80095698[7] = D_80095698[6];
+
+    // The 0x65 packets are Psy-Q SPRTs in POLY_FT4-sized slots, hence the word at xy1 (w, h).
+    pPoly = &D_80095698[4];
+    setlen(pPoly, 4);
+    pPoly->code = 0x65;
+    Misc10SetXY0(pPoly, 7, 9);
+    Misc10SetUV0(pPoly, 0, 0);
+    Misc10SetXY1(pPoly, 0x16, 0x16);
+    pPoly->clut = GetClut(0, 0x1F6);
+    D_80095698[6] = D_80095698[5] = *pPoly;
+    pPoly = &D_80095698[6];
+    pPoly->x0 = 0x123;
+    pPoly->u0 = 0x20;
+    pPoly->clut = GetClut(0, 0x1F7);
+    D_80095698[7] = *pPoly;
 
     OpenTIM(pArchive->unk58[1]);
     ReadTIM(&tim);
     LoadImage(tim.prect, tim.paddr);
     FieldSoundResetActorEffects((Misc10TagSrc*)&tim, 6, 0x20, &D_80095698[12], 0);
     BattleBuildFlippedTexturedQuad((Misc10TagSrc*)&tim, 0x13A - tim.prect->w * 4, 0x20, &D_80095698[14], 0);
-
-    Misc10SetXY1(&D_80095698[8], 0x40, 8);
-    Misc10SetRGBC(&D_80095698[12], 0x80, 0, 0, 0x2C);
-    Misc10SetRGBC(&D_80095698[13], 0x80, 0, 0, 0x2C);
-    Misc10SetRGBC(&D_80095698[14], 0x80, 0, 0, 0x2C);
-    Misc10SetRGBC(&D_80095698[15], 0x80, 0, 0, 0x2C);
+    pPoly = &D_80095698[8];
     setlen(&D_80095698[12], 9);
+    Misc10SetRGBC(&D_80095698[12], 0x80, 0, 0, 0x2C);
     setlen(&D_80095698[13], 9);
+    Misc10SetRGBC(&D_80095698[13], 0x80, 0, 0, 0x2C);
     setlen(&D_80095698[14], 9);
+    Misc10SetRGBC(&D_80095698[14], 0x80, 0, 0, 0x2C);
     setlen(&D_80095698[15], 9);
-    setlen(&D_80095698[8], 4);
-    D_80095698[8].code = 0x65;
-    Misc10SetUV0(&D_80095698[8], 0x80, 0);
+    Misc10SetRGBC(&D_80095698[15], 0x80, 0, 0, 0x2C);
+    setlen(pPoly, 4);
+    pPoly->code = 0x65;
+    Misc10SetXY1(pPoly, 0x40, 8);
+    Misc10SetUV0(pPoly, 0x80, 0);
     g_BattleBarTexV = D_80095698[12].v0;
     D_80092864 = D_80095698[14].v0;
-    D_80095698[13].clut = D_80095698[0].clut;
-    D_80095698[12].clut = D_80095698[0].clut;
-    D_80095698[15].clut = D_80095698[0].clut;
-    D_80095698[14].clut = D_80095698[0].clut;
-    D_80095698[8].clut = GetClut(0x3A0, 0x110);
-    Misc10SetXY0(&D_80095698[8], 0x1E, 0xB);
-    D_80095698[10] = *pBar;
-    Misc10SetUV0(&D_80095698[10], 0x80, 8);
-    Misc10SetXY0(&D_80095698[10], 0xE3, 0x15);
-    D_80095698[9] = *pBar;
+    D_80095698[12].clut = D_80095698[13].clut = D_80095698[0].clut;
+    D_80095698[14].clut = D_80095698[15].clut = D_80095698[0].clut;
+    pPoly->clut = GetClut(0x3A0, 0x110);
+    Misc10SetXY0(pPoly, 0x1E, 0xB);
+    D_80095698[10] = *pPoly;
+    pPoly = &D_80095698[10];
+    Misc10SetUV0(pPoly, 0x80, 8);
+    Misc10SetXY0(pPoly, 0xE3, 0x15);
+    D_80095698[9] = D_80095698[8];
     D_80095698[11] = D_80095698[10];
 
     setRECT(&rect, 0x3A0, 0x110, 0x10, 1);
     LoadImage(&rect, (u_long*)D_80091814);
 }
-#endif
 
 
 
