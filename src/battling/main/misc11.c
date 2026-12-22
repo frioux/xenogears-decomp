@@ -222,13 +222,13 @@ void BattleQueueGaugePrims(BattlingGaugeState *pState0, BattlingGaugeState *pSta
 
     i = ((s16)pState0->gaugePoints) >> 6;
     pBarQuad = &g_BattleHudQuads[g_BattleDrawBufferIndex + 12];
-    pBarQuad->r0 = (i >= 0x39) ? (g_SpuChannelMask << 3) : 0xFF;
+    pBarQuad->r0 = (i >= 0x39) ? (g_PlayTimeVBlanks << 3) : 0xFF;
     pBarQuad->y0 = pBarQuad->y1 = 0x60 - i;
     pBarQuad->v0 = pBarQuad->v1 = g_BattleBarTexV - (i - 0x40);
 
     i = ((s16)pState1->gaugePoints) >> 6;
     pBarQuad = g_BattleGaugeBarPacket1 + g_BattleDrawBufferIndex;
-    pBarQuad->r0 = (i >= 0x39) ? (g_SpuChannelMask << 3) : 0xFF;
+    pBarQuad->r0 = (i >= 0x39) ? (g_PlayTimeVBlanks << 3) : 0xFF;
     pBarQuad->y0 = pBarQuad->y1 = 0x60 - i;
     pBarQuad->v0 = pBarQuad->v1 = g_BattleBarTexV - (i - 0x40);
 

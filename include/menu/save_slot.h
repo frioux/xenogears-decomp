@@ -64,7 +64,7 @@ typedef struct {
 typedef struct {
     // Save header: the per-party-slot summary MenuBuildSaveData fills in (the record
     // src/menu/main/misc3.c declares as MenuSaveSlotHeader).
-    /* 0x0000 */ u32 spuChannelMask; // g_SpuChannelMask, see MenuApplySaveSlot
+    /* 0x0000 */ u32 spuChannelMask; // g_PlayTimeVBlanks, see MenuApplySaveSlot
     /* 0x0004 */ u16 hp[MAX_PARTY_MEMBERS];
     /* 0x000A */ u16 maxHp[MAX_PARTY_MEMBERS];
     /* 0x0010 */ u8 mp[MAX_PARTY_MEMBERS];

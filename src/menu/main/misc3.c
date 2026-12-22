@@ -16,7 +16,7 @@ extern u8 g_MenuCardChunkInUse[][0x10];
 extern u8* g_MenuCardChunkData;
 extern u16 g_BattleWordTable[0x10];
 extern u16 g_MenuBattleWordTableShadow[0x10];
-extern int g_SpuChannelMask;
+extern int g_PlayTimeVBlanks;
 extern s32 g_MenuCardSlotOrder[];
 extern int MenuSaveSlotReadGameState(u32*, void*);
 extern int MenuCreateWindow2Strings(u_char);
@@ -837,7 +837,7 @@ typedef struct {
     /* 0x7B9 */ u8 unk7B9[3];
 } MenuCardProgressBar; // Size: 0x7BC
 
-extern s32 func_8002675C(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, u16 x, u16 y, u16 scale);
+extern s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, u16 x, u16 y, u16 scale);
 extern void SoundPlaySoundEffectOnFreePair(s32 arg0);
 
 // pCardProgressBar is a void*, so every access reloads and re-casts it: retail reloads it
@@ -857,9 +857,9 @@ void MenuSetCardProgressBarState(u_char mode) {
         bzero(g_Menu->pCardProgressBar, sizeof(MenuCardProgressBar));
         SetPolyF4(&((MenuCardProgressBar*)g_Menu->pCardProgressBar)->quads[g_Menu->renderContext]);
         setRGB0(&((MenuCardProgressBar*)g_Menu->pCardProgressBar)->quads[g_Menu->renderContext], 0xA0, 0xA0, 0);
-        func_8002675C(g_Menu->resources, 0x160, ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->captionGlyphs[0],
+        MenuResourceBuildScaledPolys(g_Menu->resources, 0x160, ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->captionGlyphs[0],
                       g_Menu->renderContext, 0xA0, 0x64, 0x1000);
-        func_8002675C(g_Menu->resources, 0x161, ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->blinkingGlyphs[0],
+        MenuResourceBuildScaledPolys(g_Menu->resources, 0x161, ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->blinkingGlyphs[0],
                       g_Menu->renderContext, 0xA0, 0x64, 0x1000);
         ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->renderContext = *(u_char*)&g_Menu->renderContext;
         g_Menu->pManager->cardProgressBarState = 1;
@@ -912,7 +912,7 @@ void MenuApplySaveSlot(u32* pSrc) {
     int i;
 
     MenuSaveSlotReadGameState(pSrc, g_Menu->pDressingRoom);
-    g_SpuChannelMask = *pSrc;
+    g_PlayTimeVBlanks = *pSrc;
     for (i = 0; i < 0x10; i++) {
         g_BattleWordTable[i] = g_MenuBattleWordTableShadow[i];
     }
@@ -1210,7 +1210,7 @@ void MenuBuildSaveData(MenuSaveSlotHeader* pSlot, s32 unused, u8 index) {
             pSlot->characterIds[i] = 0xFF;
         }
     }
-    pSlot->spuChannelMask = g_SpuChannelMask;
+    pSlot->spuChannelMask = g_PlayTimeVBlanks;
     pSlot->unk1F = 0;
     pSlot->index = index;
     pStrings = g_GameState.strings;

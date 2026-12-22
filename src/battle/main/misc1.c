@@ -126,7 +126,7 @@ extern u16 g_BattleSlotDigitXOffsets[];
 extern u16 g_BattleStatDigitXOffsets[];
 extern s32 BattleDrawSpritePackage(s32, s32, s16, s16);
 extern void *g_BattleSpriteArchive;
-extern s32 func_80025FA8(void *pDir, s32 id, u8 *pPrim, s32 context, u16 x, u16 y, u16 u, u16 v, u16 w);
+extern s32 MenuResourceBuildRotatedPolys(void *pDir, s32 id, u8 *pPrim, s32 context, u16 x, u16 y, u16 u, u16 v, u16 w);
 extern void BattleTintDigitPrims(POLY_FT4 *, s32, s32, s32);
 extern u8 g_BattleCountdownsEnabled;
 extern BattleSlotRow g_BattleSlotEntries[];
@@ -170,7 +170,7 @@ extern s32 g_BattleNextModeHeapBlock2;
 extern u8 g_BattleTurnLoopDisabled;
 extern u8 g_BattleSelectedSkinRecord[];
 extern u8 D_8006F9DD;
-extern u8 g_GameSkinRecords[];
+extern u8 g_GameEncounterRecords[];
 
 // What the battle reset copies a character's two condition masks into: one 4-byte
 // pair per party slot.
@@ -299,7 +299,7 @@ void BattleRunScene(void) {
         ArchiveReadFileToBuffer(6, (void *)0x80280000, 0, 0x80);
         ArchiveCdDataSync(0);
     }
-    memmove(g_BattleSelectedSkinRecord, g_GameSkinRecords + g_GameSelectedSkinIndex * 0x20, 0x20);
+    memmove(g_BattleSelectedSkinRecord, g_GameEncounterRecords + g_GameSelectedSkinIndex * 0x20, 0x20);
     BattleLoadStage(g_SoundEffectBankIndex);
     BattleUpdateLivingSlotMask();
     display = g_BattleStageDisplayId;
@@ -1084,10 +1084,10 @@ void BattleUpdateSlotPanels(void) {
                 g_BattleDisplayState->panelPending[i] = 1;
                 break;
             case 1:
-                g_BattleDisplayState->scaledPanelPackageCount = func_80025FA8(g_BattleSpriteArchive, 0x52,
+                g_BattleDisplayState->scaledPanelPackageCount = MenuResourceBuildRotatedPolys(g_BattleSpriteArchive, 0x52,
                     (u8 *)((BattlePanelPrims *)g_BattleGraphicsWork)->scaledPanel, g_BattlePrimStartIndex[0], x, y, 0x1000, 0x1000, 0xC00);
                 first = g_BattleDisplayState->scaledPanelPackageCount * 2;
-                g_BattleDisplayState->scaledPanelPackageCount += func_80025FA8(g_BattleSpriteArchive, 0x53,
+                g_BattleDisplayState->scaledPanelPackageCount += MenuResourceBuildRotatedPolys(g_BattleSpriteArchive, 0x53,
                     (u8 *)&((BattlePanelPrims *)g_BattleGraphicsWork)->scaledPanel[g_BattleDisplayState->scaledPanelPackageCount * 2],
                     g_BattlePrimStartIndex[0], x, y, 0x1000, 0x1000, 0xC00);
                 for (; first < g_BattleDisplayState->scaledPanelPackageCount * 2; first += 2) {

@@ -12,7 +12,7 @@
 
 extern void TimerWorkListSetTaskCallback();
 extern void WorkListSetTaskCallback();
-extern void func_8001E148(SpriteData* pSpriteData);
+extern void SpriteLoadGteTransform(SpriteData* pSpriteData);
 extern void AnimScriptTick(void* pSprite);
 extern s32 SpriteScaleValue(void* pSprite, s32 value);
 extern void BattleEmitTrailSegments(); // called without a prototype
@@ -1036,7 +1036,7 @@ void BattleDrawTrailTask(WorkListEntry* pWork) {
     BattleTrailTask* pTask;
 
     pTask = pWork->pData;
-    func_8001E148(pTask->pSpriteData);
+    SpriteLoadGteTransform(pTask->pSpriteData);
     BattleEmitTrailSegments(BATTLE_TRAIL_SEGMENTS, pTask->curPos, BattleDrawTrailSegment);
 }
 

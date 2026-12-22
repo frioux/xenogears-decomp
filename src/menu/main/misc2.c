@@ -43,7 +43,7 @@ extern void MenuRunCardSlotOperations(void);
 extern void GameRandomByteRange(s32 arg0, u8 arg1);
 extern void GameCheckAndHandleSoftReset(void);
 extern s32* g_DebuggerState; // -1 when no debugger is attached
-extern int g_SpuChannelMask;
+extern int g_PlayTimeVBlanks;
 extern u8 g_MenuSoftResetEnabled;
 extern s32 ArchiveGetDiscNumber(void);
 extern int ControllerGetType(int controllerIndex);
@@ -113,7 +113,7 @@ void MenuRenderFrame(void) {
     GameRandomByteRange(0, 0xFF);
     MenuUpdateTransitionEffect();
     g_Menu->idleFrameCount++;
-    MenuSetPlayTimeDigits(g_SpuChannelMask);
+    MenuSetPlayTimeDigits(g_PlayTimeVBlanks);
     MenuUpdatePlayTimeDigits();
     MenuAddScreenPrims();
     renderContext = g_Menu->renderContext == 0;
@@ -140,7 +140,7 @@ void MenuPollInput(void) {
             if (wasControllerUnplugged == 0) {
                 wasControllerUnplugged++;
                 SoundMuteAllSpuChannels();
-                savedVolume = g_SpuChannelMask;
+                savedVolume = g_PlayTimeVBlanks;
             }
             continue;
         }
@@ -148,7 +148,7 @@ void MenuPollInput(void) {
         isLooping--;
         if (wasControllerUnplugged) {
             SoundEnableAllSpuChannels();
-            g_SpuChannelMask = savedVolume;
+            g_PlayTimeVBlanks = savedVolume;
         }
     }
 

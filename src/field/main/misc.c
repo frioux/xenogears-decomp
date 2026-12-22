@@ -1910,11 +1910,11 @@ void FieldScriptFadeAudioVolume(void) {
     g_FieldScriptVMStopFlag = 1;
 }
 
-extern void SoundFadeAudioManagerInterpolator7c(s32, int, int);
+extern void SoundSetAudioManagerNoteOffsetWithFade(s32, int, int);
 
 void FieldScriptFadeAudioNote(void) {
     if (g_GameAudioAndWdsLoaded != 0) {
-        SoundFadeAudioManagerInterpolator7c(g_SoundAudioManager, FieldScriptArgument1(1, SCRIPT_READ_U8_REL(5)),
+        SoundSetAudioManagerNoteOffsetWithFade(g_SoundAudioManager, FieldScriptArgument1(1, SCRIPT_READ_U8_REL(5)),
                       FieldScriptArgument2(3, SCRIPT_READ_U8_REL(5)));
         g_FieldScriptVMCurActor->scriptInstructionPointer += 6;
     } else if (g_GameRequestedWdsBankIndex == CHARACTER_ID_NONE) {
@@ -1927,11 +1927,11 @@ void FieldScriptFadeAudioNote(void) {
     g_FieldScriptVMStopFlag = 1;
 }
 
-extern void SoundSetAudioManagerMasterVolumeWithFade(int, int, int);
+extern void SoundSetAudioManagerTempoScaleWithFade(int, int, int);
 
 void FieldScriptFadeAudioTempoScale(void) {
     if (g_GameAudioAndWdsLoaded != 0) {
-        SoundSetAudioManagerMasterVolumeWithFade(g_SoundAudioManager, FieldScriptVMGetArgument(1), FieldScriptVMGetArgument(3));
+        SoundSetAudioManagerTempoScaleWithFade(g_SoundAudioManager, FieldScriptVMGetArgument(1), FieldScriptVMGetArgument(3));
         g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
     } else if (g_GameRequestedWdsBankIndex == CHARACTER_ID_NONE) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
@@ -1943,11 +1943,11 @@ void FieldScriptFadeAudioTempoScale(void) {
     g_FieldScriptVMStopFlag = 1;
 }
 
-extern void SoundFadeAudioManagerInterpolator88(int, int, int);
+extern void SoundSetAudioManagerPanWithFade(int, int, int);
 
 void FieldScriptFadeAudioPan(void) {
     if (g_GameAudioAndWdsLoaded != 0) {
-        SoundFadeAudioManagerInterpolator88(g_SoundAudioManager, FieldScriptArgument1(1, SCRIPT_READ_U8_REL(5)),
+        SoundSetAudioManagerPanWithFade(g_SoundAudioManager, FieldScriptArgument1(1, SCRIPT_READ_U8_REL(5)),
                       FieldScriptArgument2(3, SCRIPT_READ_U8_REL(5)));
         g_FieldScriptVMCurActor->scriptInstructionPointer += 6;
     } else if (g_GameRequestedWdsBankIndex == CHARACTER_ID_NONE) {

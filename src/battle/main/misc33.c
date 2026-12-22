@@ -112,7 +112,7 @@ extern s16 SpriteComputeAngleFromPoints(DVECTOR, DVECTOR);
 extern s32 BattleLoadArchiveChunks(s32);
 extern s32 BattleComputeVectorDistance2D(DVECTOR vec0, DVECTOR vec1);
 extern void SpriteSetDirection(BattleActorSprite *p, s16 direction);
-extern void func_800223B0(SpriteData* pSpriteData, s32 animId);
+extern void SpriteSetFacing(SpriteData* pSpriteData, s32 animId);
 extern void SpritePlayAnimation(BattleActorSprite *p, s32 animId);
 
 // One 0x18-byte part of a battle sprite: the record ResourceHelperGetSpriteList
@@ -767,7 +767,7 @@ void BattleStartMoveToTargetPosition(BattleActorSprite *pSprite, s32 animId) {
     vec1.vy = toZ;
     g_BattleState->targetDistance = BattleComputeVectorDistance2D(vec0, vec1);
     SpriteSetDirection(pSprite, BattleAngleToTarget(pSprite));
-    func_800223B0(pSprite, BattleAngleToTarget(pSprite));
+    SpriteSetFacing(pSprite, BattleAngleToTarget(pSprite));
     SpritePlayAnimation(pSprite, animId);
     BattleSetStateStep(6);
 }
@@ -816,8 +816,8 @@ void BattleCollectRowActorsAndLinkTarget(BattleActorSprite *pSprite) {
     slot = SPRITE_SLOT(pTarget);
     g_BattleState->pTargetSprite = g_BattleActorList[0];
     g_BattleState->partKey = slot;
-    func_800223B0(pSprite, BattleAngleToSprite(pSprite, pSprite->pTargetSprite));
+    SpriteSetFacing(pSprite, BattleAngleToSprite(pSprite, pSprite->pTargetSprite));
     if (pTarget->flags.sbytes[3] != 0x15) {
-        func_800223B0(pTarget, BattleAngleToSprite(pSprite->pTargetSprite, pSprite));
+        SpriteSetFacing(pTarget, BattleAngleToSprite(pSprite->pTargetSprite, pSprite));
     }
 }

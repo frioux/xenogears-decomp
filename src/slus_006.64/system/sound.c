@@ -1773,7 +1773,7 @@ void SoundPlaySoundEffectOnLastPair(s32 soundId) {
 
 //----------------------------------------------------------------------------------------------------------------------
 // Wowoweewa flag central
-void SoundSendCommandConstant(s32 soundId) {
+void SoundPlaySoundEffectOnReservedPair(s32 soundId) {
     if (g_SoundControlFlags & SOUND_CTL_FLAG_SOUND_EFFECT_ENABLED) {
         g_SoundEffectElementPairCount = SOUND_EFFECT_ELEMENT_PAIR_COUNT;
         SoundStartEffectElements((1 << 2) | (1 << 3) | (1 << 13) | (1 << 14), soundId, SOUND_EFFECT_PAIR_VOLUME, SOUND_PAN_CENTER);
@@ -2118,7 +2118,7 @@ s32 SoundAudioManagerIsActive(AudioManager* pManager) {
     return (u16)pManager->flags >> 15;
 }
 
-void SoundSetAudioManagerMasterVolumeWithFade(AudioManager* pManager, s32 scale, s32 frames) {
+void SoundSetAudioManagerTempoScaleWithFade(AudioManager* pManager, s32 scale, s32 frames) {
     s32 delta;
 
     if (scale == 0) {
@@ -2165,7 +2165,7 @@ void SoundSetAudioManagerVolumeWithFade(AudioManager* pManager, s32 volume, s32 
     }
 }
 
-void SoundFadeAudioManagerInterpolator7c(AudioManager* pManager, s16 noteOffset, s32 frames) {
+void SoundSetAudioManagerNoteOffsetWithFade(AudioManager* pManager, s16 noteOffset, s32 frames) {
     s32 delta;
 
     pManager->noteInterpolator.targetValue = noteOffset << 8;
@@ -2183,7 +2183,7 @@ void SoundFadeAudioManagerInterpolator7c(AudioManager* pManager, s16 noteOffset,
     }
 }
 
-void SoundFadeAudioManagerInterpolator88(AudioManager* pManager, s16 pan, s32 frames) {
+void SoundSetAudioManagerPanWithFade(AudioManager* pManager, s16 pan, s32 frames) {
     s32 delta;
 
     pManager->panInterpolator.targetValue = pan << 8;
@@ -3189,7 +3189,7 @@ s32 SoundTimerInterruptHandler(void) {
 
                     if ((u16)pManager->barCount == pManager->seekBar) {
                         pManager->flags &= ~SOUND_MANAGER_FLAG_SEEKING;
-                        SoundSetAudioManagerMasterVolumeWithFade(pManager, 0, 0);
+                        SoundSetAudioManagerTempoScaleWithFade(pManager, 0, 0);
                         pManager->seekBar = 0;
                     }
                 } else {

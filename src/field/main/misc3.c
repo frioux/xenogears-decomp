@@ -506,7 +506,7 @@ extern void* g_GameStagedFileBuffer;
 extern s32 g_GameStagedFileTag;
 extern s32 g_GameStagedFileIndex;
 extern s32 g_FieldEntryRoutineFinished;
-extern u8 g_GameSkinRecords[];
+extern u8 g_GameEncounterRecords[];
 
 extern void FieldResetState(void);
 extern void FieldInitCompassShadowQuads(void);
@@ -526,7 +526,7 @@ extern void FieldLoadAndCreateObjectModels(void);
 extern void FieldLoadActorAnimationFiles(void);
 extern int FieldAnyActorUsesOT2(void);
 extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
-extern void func_800223B0(SpriteData* pSpriteData, s32 animId);
+extern void SpriteSetFacing(SpriteData* pSpriteData, s32 animId);
 extern void ModelResolvePointers(ModelFileHeader* pModelFile);
 extern void ModelAllocatePackets(ModelPart* pModelPart, void** pPacket1, void** pPacket2);
 extern void ModelInitializePacket(ModelPart* pPart, void* pPacket, s32 packetIndex);
@@ -665,7 +665,7 @@ void FieldLoad(void) {
     }
 
     FieldLZSSDecompress((void*)(STAGED_SIZE(SCENE_SECTION_SKIN_RECORDS) + 0x10),
-                        STAGED_DATA(SCENE_SECTION_SKIN_RECORDS), g_GameSkinRecords);
+                        STAGED_DATA(SCENE_SECTION_SKIN_RECORDS), g_GameEncounterRecords);
 
     size = STAGED_SIZE(SCENE_SECTION_SCRIPTS) + 0x10;
     g_FieldCurScriptFile = HeapAlloc(size, 0);
@@ -797,7 +797,7 @@ void FieldLoad(void) {
     RotMatrix(&g_FieldRotationVector, &g_FieldModelRotationMatrix);
     g_FieldModelRotationMatrix.t[0] = g_FieldModelRotationMatrix.t[1] = g_FieldModelRotationMatrix.t[2] = 0;
     if (g_FieldPanorama.isEnabled != 0) {
-        g_FieldPanorama.pQuadBanks = func_8002709C(
+        g_FieldPanorama.pQuadBanks = GfxPanoramaCreate(
             g_FieldPanorama.config.imageX, g_FieldPanorama.config.imageY,
             g_FieldPanorama.config.panoramaWidth, g_FieldPanorama.config.panoramaHeight,
             g_FieldPanorama.config.clutX, g_FieldPanorama.config.clutY,
@@ -831,7 +831,7 @@ void FieldLoad(void) {
     for (i = 0; i < g_FieldActiveActorCount; i++) {
         if (g_FieldActors[i].status & 0x40) {
             if ((g_FieldActors[i].pActorData->flags & 0x1000000) == 0) {
-                func_800223B0(g_FieldActors[i].pSpriteData,
+                SpriteSetFacing(g_FieldActors[i].pSpriteData,
                               (s16)(g_CamInterpolation.curAngleY + g_FieldActors[i].pActorData->rotation.vz));
             } else {
                 SpriteSetDirection(g_FieldActors[i].pSpriteData, g_FieldActors[i].pActorData->rotation.vz);

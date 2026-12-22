@@ -650,7 +650,7 @@ int FieldMathUpdateAngle(int curAngle, int targetAngle, int delta) {
 extern void FieldUpdateActors(void);
 extern void FieldCameraUpdate(void);
 extern void func_80281B00(const char* pName);
-extern void func_800223B0(SpriteData* pSpriteData, s16 direction);
+extern void SpriteSetFacing(SpriteData* pSpriteData, s16 direction);
 extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
 
 void FieldUpdateCameraAndActorFacing(void) {
@@ -727,7 +727,7 @@ void FieldUpdateCameraAndActorFacing(void) {
 
         if (g_FieldDisableActorRender == 0) {
             if (!(pActorData->flags & 0x1000000)) {
-                func_800223B0((SpriteData*)g_FieldActors[i].pSpriteData,
+                SpriteSetFacing((SpriteData*)g_FieldActors[i].pSpriteData,
                     (s16)(g_CamInterpolation.curAngleY + g_FieldActors[i].pActorData->rotation.vz));
             } else {
                 SpriteSetDirection((SpriteData*)g_FieldActors[i].pSpriteData, g_FieldActors[i].pActorData->rotation.vz);
@@ -1784,7 +1784,7 @@ extern SpriteData* SpriteAllocFromAnimFileWithClut(void* pAnimFile, s16 arg1, s1
 extern void SpriteSetCoordShift(SpriteData* pSpriteData, s32 shift);
 extern void SpriteSetCallback(SpriteData* pSpriteData, u_int (*pCallback)(SpriteData*));
 extern void SpriteReallocFramesData(SpriteData* pSpriteData, s32 size);
-extern void func_8001F5BC(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, s32* pOutY, s32* pOutZ);
+extern void SpriteGetFirstFrameExtents(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, s32* pOutY, s32* pOutZ);
 
 void FieldCreateActorSprite(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind, s32 clutIndex, s32 spriteVariant,
                    s32 skipAnimTick) {
@@ -1846,7 +1846,7 @@ void FieldCreateActorSprite(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 m
     }
 
     g_FieldActors[actorIndex].spriteFlags |= 1;
-    func_8001F5BC(pSpriteData, 0, &frameWidth, &frameHeight, &frameDepth);
+    SpriteGetFirstFrameExtents(pSpriteData, 0, &frameWidth, &frameHeight, &frameDepth);
     SpriteSetCoordShift(pSpriteData, 3);
 
     pSpriteData->scale = 0xC00;

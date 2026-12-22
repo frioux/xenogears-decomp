@@ -162,7 +162,7 @@ extern BattleSlotRecord* g_BattleActors[];
 
 // Retail's call sites hand this the sprite; the callback body ignores it.
 void BattlePostStateStep(); // BattleRunCommandRow passes it an argument it does not take
-extern void SpriteSetFieldB0(SpriteData* pSprite, u16 value);
+extern void SpriteSetAnimFlags(SpriteData* pSprite, u16 value);
 extern void SpriteSetSpecialAnimFile(SpriteData* pSprite, void* pAnimFile);
 extern s32 SpriteAnimPackageTestFlag8000(void* pFrames);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
@@ -185,7 +185,7 @@ void BattleFreeActorAnimTask(void* pArg);
 extern void SpriteSetDirection(BattleActorSprite* pSprite, s16 direction);
 extern void SpriteApplyVerticalStep(BattleActorSprite* pSprite);
 extern s16 BattleAngleToSprite(BattleActorSprite *p0, BattleActorSprite *p1);
-extern void func_800223B0(BattleActorSprite* pSprite, s16 angle);
+extern void SpriteSetFacing(BattleActorSprite* pSprite, s16 angle);
 extern void BattleFaceActorsTowardEachOther(BattleActorSprite* p0, BattleActorSprite* p1);
 extern void WorkListsRemoveEntriesForData(void* pTask);
 extern void SpriteAnimFrameListRemove(void* pPayload);
@@ -413,7 +413,7 @@ void BattleRunCommandRow(BattleActorSprite* pSprite) {
         case 0xFC:
             g_BattleState->actionDone = 1;
             SpriteSetCallback(pSprite, NULL);
-            SpriteSetFieldB0((SpriteData*)pSprite, g_BattleStateWork.commands[g_BattleCommandRowIndex].param);
+            SpriteSetAnimFlags((SpriteData*)pSprite, g_BattleStateWork.commands[g_BattleCommandRowIndex].param);
             g_BattleCommandRowIndex += 1;
             return;
         case 0xFB:
@@ -486,10 +486,10 @@ void BattleFaceActorsTowardEachOther(BattleActorSprite* pFirst, BattleActorSprit
     if (pFirst == pSecond) {
         return;
     }
-    func_800223B0(pFirst, BattleAngleToSprite(pFirst, pSecond));
+    SpriteSetFacing(pFirst, BattleAngleToSprite(pFirst, pSecond));
     SpriteSetDirection(pFirst, BattleAngleToSprite(pFirst, pSecond));
     if (pSecond->flags_0xAC.bytes.animId != 0x15) {
-        func_800223B0(pSecond, BattleAngleToSprite(pSecond, pFirst));
+        SpriteSetFacing(pSecond, BattleAngleToSprite(pSecond, pFirst));
         SpriteSetDirection(pSecond, BattleAngleToSprite(pSecond, pFirst));
     }
 }
@@ -1004,7 +1004,7 @@ void BattleActorSetFacingFromSideFlag(s32 index) {
         return;
     }
     direction = (pWork->slots[index].sideFlag != 0) << 11;
-    func_800223B0(pSprite, direction);
+    SpriteSetFacing(pSprite, direction);
     SpriteSetDirection(pSprite, direction);
 }
 void BattleNoOpCallback(void) {

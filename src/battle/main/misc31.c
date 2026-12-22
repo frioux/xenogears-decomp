@@ -39,7 +39,7 @@ extern void BattleSetCameraMode(s32);
 extern u_int HeapFree(void* pMem);
 extern void WorkListRemoveTask(void *pEntry);
 extern void TimerWorkListRemoveTask(void *pEntry);
-extern void func_8001F6B0(u8 *pEntry);
+extern void SpriteRefreshFrameColors(u8 *pEntry);
 extern s32 rcos(s32 a);
 extern s32 rsin(s32 a);
 extern void SpriteSetIVec3(IVEC3 *pVector, s32 x, s32 y, s32 z);
@@ -77,7 +77,7 @@ extern s32 g_BattleCameraMode;
 extern void BattleCreateModelActorSprite(u32 slot);
 extern void BattleActorSyncPositionFromModel(AnimTask *pTask);
 extern WorkListEntry* WorkListsAddTasks(u_int allocSize, void* pData, WorkListCallback_t pTimerCallback, WorkListCallback_t pWorkCallback, WorkListCallback_t pOnFreeCallback);
-extern void func_80023804(SpriteData *pSprite);
+extern void SpriteDataInit(SpriteData *pSprite);
 extern void SpriteInitBaseWithInternalStorage(SpriteData *pSprite);
 extern void SpriteSetScale(SpriteData *pSprite, s16 scale);
 extern u16 g_GfxWorkListCapacity;
@@ -188,7 +188,7 @@ void BattleCreateModelActorSprite(u32 slot) {
     pSprite->field_0x6C = pTask;
     pTask->task1.unk4 = pSprite;
     pTask->task2.unk4 = pSprite;
-    func_80023804(pSprite);
+    SpriteDataInit(pSprite);
     SpriteInitBaseWithInternalStorage(pSprite);
     ((SpriteBitsView *)pSprite)->animType = 4;
     ((SpriteBitsView *)pSprite)->type = 0;
@@ -851,7 +851,7 @@ void BattleSetSpriteColorFromAngle(u8 *pEntry, s32 angle) {
     pEntry[0x28] = color;
     pEntry[0x29] = color;
     pEntry[0x2A] = color;
-    func_8001F6B0(pEntry);
+    SpriteRefreshFrameColors(pEntry);
 }
 void BattleFreeSpriteColorTask(void) {
     BattleSpriteColorTask *pTask;
@@ -891,6 +891,6 @@ void BattleSpriteColorTaskTick(BattleSpriteColorTask *pTask) {
     }
     pSpriteData->green = color;
     pSpriteData->blue = color;
-    func_8001F6B0(pSpriteData);
+    SpriteRefreshFrameColors(pSpriteData);
     pSaved->angle += 1;
 }

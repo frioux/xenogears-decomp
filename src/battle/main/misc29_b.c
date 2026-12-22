@@ -154,7 +154,7 @@ extern s32 SpriteAnimPackageTestFlag8000(void *pFrames);
 extern void SpriteSetupAnimPackage(SpriteAnimPackage *pAnimPackage, void *pAnimPackageFile, SVEC2 tex, SVEC2 clut,
                                    u32 field_0x3C_1);
 extern void SpriteSetSpecialAnimFile(void *pSprite, void *pAnimFile);
-extern SpriteData *func_80023B84(SpriteData *pSprite, u8 *pAnimation, SpriteAnimPackage *pPackage);
+extern SpriteData *SpriteSpawnChild(SpriteData *pSprite, u8 *pAnimation, SpriteAnimPackage *pPackage);
 extern void TimerWorkListAddTask(void *pData, BattleTimerEntry *pEntry);
 extern void TimerWorkListRemoveTask(BattleTimerEntry *pEntry);
 
@@ -192,7 +192,7 @@ s32 BattleStartStageActorAnimation(void) {
         packageCopy = *(SpriteAnimPackage *)g_BattleActingSprite->pVramData;
         pAnims = pPackage->pAnimations;
         offset = pAnims[g_BattleActorAnimationIndex + 1];
-        pSprite = func_80023B84(g_BattleActingSprite, (u8 *)(offset + (s32)pAnims), pPackage);
+        pSprite = SpriteSpawnChild(g_BattleActingSprite, (u8 *)(offset + (s32)pAnims), pPackage);
     } else {
         result = 1;
         pSprite = g_BattleActingSprite;

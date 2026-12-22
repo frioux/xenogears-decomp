@@ -85,7 +85,7 @@ void MenuCreateWindow2Strings(s32 stringIndex);
 void MenuFreeWindow2Strings(void);
 void MenuSetPrimShadingMode(POLY_FT4* pPoly, u_char mode);
 void MenuSetWindowBorderShading(s32 mode, u_char index);
-s32 func_8002675C(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
+s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
 void MenuSetQuadVertices(SVECTOR* pVertices, u16 x, u16 y, u16 width, u16 height);
 void MenuSetPolySemiTransGrey(P_TAG* pTag);
 void ResourceHelperGetTexCoords(MenuResourceDirectory* pDir, u32 index, s32* pDirentCount, s32* pTexPageId, s32* pClutX, s32* pClutY, s32* pTexPageX, s32* pTexPageY);
@@ -97,7 +97,7 @@ void MenuSetGearWindowQuads(s32 partySlot, u_char showShoulderButtons, u_char is
     GEAR_PRIMS->shoulderButtonPrimCount = 0;
     if (showShoulderButtons != 0) {
         for (i = 0; i < 2; i++) {
-            func_8002675C(g_Menu->resources, g_MenuShoulderButtonIconTexIds[i],
+            MenuResourceBuildScaledPolys(g_Menu->resources, g_MenuShoulderButtonIconTexIds[i],
                           &GEAR_PRIMS->shoulderButtonPrims[i * 2], g_Menu->renderContext, 0x78 + i * 0x20, 0x5A,
                           0x1000);
             MenuSetQuadVertices(GEAR_PRIMS->shoulderButtonVerts[i],
@@ -127,7 +127,7 @@ void MenuSetStatRowLabelQuads(s32 x, s32 y, u_char statGroup) {
     STAT_PRIMS->labelPrimCount = 0;
     for (i = 0; i < MENU_STAT_LABEL_ROW_COUNT - statGroup; i++) {
         start = STAT_PRIMS->labelPrimCount;
-        STAT_PRIMS->labelPrimCount += func_8002675C(
+        STAT_PRIMS->labelPrimCount += MenuResourceBuildScaledPolys(
             g_Menu->resources, g_MenuStatRowLabelTexIds[statGroup * MENU_STAT_LABEL_ROW_COUNT + i],
             &STAT_PRIMS->labelPrims[start * 2], g_Menu->renderContext, x + g_MenuStatRowLabelOffsetX[i],
             y + g_MenuStatRowLabelOffsetY[i], 0x1000);
@@ -295,7 +295,7 @@ void MenuDrawStatBars(u_char partySlot, s32 x, s32 y, u_char showDelta, u_char s
         for (j = 0; j < MENU_STAT_VALUE_DIGIT_COUNT; j++) {
             if (g_Menu->digits[MENU_STAT_VALUE_DIGIT_START + j] != MENU_DIGIT_NONE) {
                 STAT_PRIMS->valueCount[i] +=
-                    func_8002675C(g_Menu->resources, g_Menu->digits[MENU_STAT_VALUE_DIGIT_START + j],
+                    MenuResourceBuildScaledPolys(g_Menu->resources, g_Menu->digits[MENU_STAT_VALUE_DIGIT_START + j],
                                   &STAT_PRIMS->valuePrims[i][STAT_PRIMS->valueCount[i] * 2],
                                   g_Menu->renderContext,
                                   x + g_MenuStatDigitsX + j * MENU_DIGIT_SPACING,
@@ -329,7 +329,7 @@ void MenuDrawStatBars(u_char partySlot, s32 x, s32 y, u_char showDelta, u_char s
             STAT_PRIMS->deltaBarContext[i] = g_Menu->renderContext;
             if (showDelta != 0 && g_MenuStatBarDelta != 0) {
                 STAT_PRIMS->deltaCount[i] +=
-                    func_8002675C(g_Menu->resources, g_MenuStatBarDeltaSignTexId,
+                    MenuResourceBuildScaledPolys(g_Menu->resources, g_MenuStatBarDeltaSignTexId,
                                   STAT_PRIMS->deltaPrims[i],
                                   g_Menu->renderContext, x + g_MenuStatDigitsX + 0x20,
                                   y + g_MenuStatDigitsY + i * MENU_DIGIT_SPACING, 0x1000);
@@ -337,7 +337,7 @@ void MenuDrawStatBars(u_char partySlot, s32 x, s32 y, u_char showDelta, u_char s
                 for (j = 0, digitCount = 0; j < MENU_STAT_DELTA_DIGIT_COUNT; j++) {
                     if (g_Menu->digits[MENU_STAT_DELTA_DIGIT_START + j] != MENU_DIGIT_NONE) {
                         STAT_PRIMS->deltaCount[i] +=
-                            func_8002675C(g_Menu->resources, g_Menu->digits[MENU_STAT_DELTA_DIGIT_START + j],
+                            MenuResourceBuildScaledPolys(g_Menu->resources, g_Menu->digits[MENU_STAT_DELTA_DIGIT_START + j],
                                           &STAT_PRIMS->deltaPrims[i][STAT_PRIMS->deltaCount[i] * 2],
                                           g_Menu->renderContext, x + g_MenuStatDigitsX + 0x28 + digitCount * MENU_DIGIT_SPACING,
                                           y + g_MenuStatDigitsY + i * MENU_DIGIT_SPACING, 0x1000);
@@ -1065,7 +1065,7 @@ void MenuBuildArrowCursorPrim(s32 position, s32 topRow, u_char layout, u_char cu
         break;
     }
     if (shouldDraw != 0) {
-        func_8002675C(g_Menu->resources, pCursor->curAnimFrame + MENU_TEX_ARROW_CURSOR, (POLY_FT4*)pCursor,
+        MenuResourceBuildScaledPolys(g_Menu->resources, pCursor->curAnimFrame + MENU_TEX_ARROW_CURSOR, (POLY_FT4*)pCursor,
                       g_Menu->renderContext, 0, 0, 0x1000);
         pVertices = pCursor->vertices;
         pPoly = (u8*)pCursor + g_Menu->renderContext * sizeof(POLY_FT4);

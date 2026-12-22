@@ -78,7 +78,7 @@ extern void BattleDrawFighterSelection(void* pOt, s32 arg);
 extern void BattleDrawTextPrims(void* pOt);
 extern void BattleDrawEffectImage(void* pOt, s32 arg1, s32 arg2);
 extern void func_8008BC04(void);
-extern void SoundSetAudioManagerMasterVolumeWithFade(s32 arg0, s32 arg1, s32 arg2);
+extern void SoundSetAudioManagerTempoScaleWithFade(s32 arg0, s32 arg1, s32 arg2);
 extern void BattleEffectFreeResources(void);
 extern void BattleClearScreen(s32 arg);
 extern void BattleSetScreenMode(s32 arg);
@@ -547,7 +547,7 @@ void BattleUpdateEffectTimer(void) {
         if (timer <= 0) {
             g_BattleEffectFrameTimer = 0;
             g_BattleEffectImageActive = 0;
-            SoundSetAudioManagerMasterVolumeWithFade(g_BattlingAudioManager, 0x100, 0);
+            SoundSetAudioManagerTempoScaleWithFade(g_BattlingAudioManager, 0x100, 0);
             g_BattleMotionSpeedScale = 0x100;
             BattleEffectFreeResources();
         } else {
@@ -684,7 +684,7 @@ void BattleInitActor(Misc10Actor* pActor, Misc10Block* pData, s32 side) {
 
 
 void BattleUpdateEffectImage(void) {
-    if (g_BattleEffectImageActive != NULL && (g_SpuChannelMask & 0x1)) {
+    if (g_BattleEffectImageActive != NULL && (g_PlayTimeVBlanks & 0x1)) {
         BattleEffectStepFire();
     }
 }
@@ -983,7 +983,7 @@ done:
     BattleSetScreenTileGrey();
     if (g_BattleEffectFrameTimer != 0) {
         g_BattleEffectImageActive = (u8*)1;
-        SoundSetAudioManagerMasterVolumeWithFade(g_BattlingAudioManager, 0x158, 0);
+        SoundSetAudioManagerTempoScaleWithFade(g_BattlingAudioManager, 0x158, 0);
         g_BattleMotionSpeedScale = 0x200;
     }
     g_BattleResultSide = 2;

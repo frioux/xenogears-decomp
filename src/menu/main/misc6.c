@@ -23,7 +23,7 @@ void MenuAddDimEffectPrims(void);
 void MenuAddScreen0Prims(void);
 void MenuAddScreen2Prims(void);
 void MenuAddScreen6Prims(void);
-s32 func_8002675C(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
+s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
 void MenuPlaySoundEffect(u_char soundEffectId);
 void MenuCreateWindow(u_char index, u_short x, u_short y, u_short width, u_short height, u_char animateOpen, u_char useDefaultMatrix, s32 zIndex, u_char hasScrollBar);
 void MenuInitializeWindowGraphics(u_char windowIndex);
@@ -130,7 +130,7 @@ void MenuStartCloseAnimation(void) {
     MenuPlaySoundEffect(MENU_SOUND_MENU_CLOSE);
 }
 void MenuMovePointerCursor(s32 slot, u8 doInit) {
-    func_8002675C(g_Menu->resources, MENU_TEX_POINTER_CURSOR, g_Menu->pCursorPrims->polysPointerCursor, g_Menu->renderContext, g_MenuCursorXPositions[slot], g_MenuCursorYPositions[slot], 0x1000);
+    MenuResourceBuildScaledPolys(g_Menu->resources, MENU_TEX_POINTER_CURSOR, g_Menu->pCursorPrims->polysPointerCursor, g_Menu->renderContext, g_MenuCursorXPositions[slot], g_MenuCursorYPositions[slot], 0x1000);
     g_Menu->pCursorPrims->cursorRenderContext = (u8)g_Menu->renderContext;
 
     if (doInit) {
@@ -170,7 +170,7 @@ void MenuSetupPointerCursors(u_char mode) {
             g_Menu->pCursors->shouldUpdatePosition[1] = 1;
         case 2:
             for (i = 0; i < MENU_MAX_NUM_CURSORS; i++) {
-                func_8002675C(g_Menu->resources, MENU_TEX_POINTER_CURSOR, &g_Menu->pCursors->polysCursor[i * 2],
+                MenuResourceBuildScaledPolys(g_Menu->resources, MENU_TEX_POINTER_CURSOR, &g_Menu->pCursors->polysCursor[i * 2],
                               g_Menu->renderContext, g_MenuPointerCursorX[i], g_MenuPointerCursorY[i], 0x800);
                 g_Menu->pCursors->renderContexts[i] = (u_char)g_Menu->renderContext;
             }
@@ -178,7 +178,7 @@ void MenuSetupPointerCursors(u_char mode) {
         case 1:
             break;
         case 3:
-            func_8002675C(g_Menu->resources, MENU_TEX_POINTER_CURSOR, g_Menu->pCursors->polysCursor,
+            MenuResourceBuildScaledPolys(g_Menu->resources, MENU_TEX_POINTER_CURSOR, g_Menu->pCursors->polysCursor,
                           g_Menu->renderContext, 0, 0, 0x800);
             g_Menu->pCursors->renderContexts[0] = (u_char)g_Menu->renderContext;
             break;
@@ -439,7 +439,7 @@ void MenuCreateScrollHandle(s32 x, s32 y, s32 height) {
         g_Menu->pScrollHandle = HeapAlloc(0x74, 0);
         bzero(g_Menu->pScrollHandle, 0x74);
     }
-    func_8002675C(g_Menu->resources, MENU_TEX_SCROLL_BAR_HANDLE, (POLY_FT4*)g_Menu->pScrollHandle, g_Menu->renderContext, x, y, 0x1000);
+    MenuResourceBuildScaledPolys(g_Menu->resources, MENU_TEX_SCROLL_BAR_HANDLE, (POLY_FT4*)g_Menu->pScrollHandle, g_Menu->renderContext, x, y, 0x1000);
     MenuSetQuadVertices(g_Menu->pScrollHandle->vertices, x, y, 8, height);
     // the original reads renderContext as a byte here, but as a word for the arg above
     g_Menu->pScrollHandle->renderContext = (u_char)g_Menu->renderContext;
@@ -463,7 +463,7 @@ void MenuCreateShoulderButtonUi(u_char position, u_char forGears) {
     }
 
     for (i = 0; i < 2; i++) {
-        func_8002675C(g_Menu->resources, MENU_TEX_L1_RED_ARROW + i, &g_Menu->pShoulderButtonUi->polys[i * 4], g_Menu->renderContext, g_MenuShoulderButtonArrowX[i], g_MenuShoulderButtonArrowY[position], 0x1000);
+        MenuResourceBuildScaledPolys(g_Menu->resources, MENU_TEX_L1_RED_ARROW + i, &g_Menu->pShoulderButtonUi->polys[i * 4], g_Menu->renderContext, g_MenuShoulderButtonArrowX[i], g_MenuShoulderButtonArrowY[position], 0x1000);
     }
 
     for (i = 0; i < 4; i++) {

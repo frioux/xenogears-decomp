@@ -78,7 +78,7 @@ extern s32 SystemRenderStringEntry(u8* pSrc, void* pDst, s32 len, s32 mode);
 extern MenuTexturePos g_MenuSlotNameTextureX[];
 extern MenuTexturePos g_MenuSlotNameTextureY[];
 extern void SystemDecodeGlyphCodesN(u16* pInput, u8* pOutput, int count);
-extern s32 func_8002675C(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
+extern s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
 extern void MenuMovePointerCursor(s32 slot, s32 doInit);
 
 // Draws a party slot's two three-digit stats.
@@ -92,7 +92,7 @@ void MenuBuildSlotHpDigits(u8 index, MenuSaveSlot* pSave) {
         u8 digit = g_Menu->digits[MENU_SLOT_STAT_DIGIT_START + i];
 
         if (digit != MENU_DIGIT_NONE) {
-            g_Menu->pPrimBuffer->slots[index].statCount2 += func_8002675C(
+            g_Menu->pPrimBuffer->slots[index].statCount2 += MenuResourceBuildScaledPolys(
                 g_Menu->resources, digit,
                 g_Menu->pPrimBuffer->slots[index].statGlyphs2[g_Menu->pPrimBuffer->slots[index].statCount2],
                 g_Menu->renderContext, g_MenuSlotHpDigitX + index * 0x50 + i * 8, g_MenuSlotHpDigitY, 0x1000);
@@ -106,7 +106,7 @@ void MenuBuildSlotHpDigits(u8 index, MenuSaveSlot* pSave) {
         u8 digit = g_Menu->digits[MENU_SLOT_STAT_DIGIT_START + i++];
 
         if (digit != MENU_DIGIT_NONE) {
-            g_Menu->pPrimBuffer->slots[index].statCount3 += func_8002675C(
+            g_Menu->pPrimBuffer->slots[index].statCount3 += MenuResourceBuildScaledPolys(
                 g_Menu->resources, digit,
                 g_Menu->pPrimBuffer->slots[index].statGlyphs3[g_Menu->pPrimBuffer->slots[index].statCount3],
                 g_Menu->renderContext, g_MenuSlotMaxHpDigitX + index * 0x50 + n * 8, g_MenuSlotMaxHpDigitY, 0x1000);
@@ -126,7 +126,7 @@ void MenuBuildSlotMpDigits(u8 index, MenuSaveSlot* pSave) {
         u8 digit = g_Menu->digits[MENU_MAX_DIGITS - MENU_MP_DIGIT_COUNT + i];
 
         if (digit != MENU_DIGIT_NONE) {
-            g_Menu->pPrimBuffer->slots[index].statCount4 += func_8002675C(
+            g_Menu->pPrimBuffer->slots[index].statCount4 += MenuResourceBuildScaledPolys(
                 g_Menu->resources, digit,
                 g_Menu->pPrimBuffer->slots[index].statGlyphs4[g_Menu->pPrimBuffer->slots[index].statCount4],
                 g_Menu->renderContext, g_MenuSlotMpDigitX + index * 0x50 + i * 8, g_MenuSlotMpDigitY, 0x1000);
@@ -140,7 +140,7 @@ void MenuBuildSlotMpDigits(u8 index, MenuSaveSlot* pSave) {
         u8 digit = g_Menu->digits[MENU_MAX_DIGITS - MENU_MP_DIGIT_COUNT + i++];
 
         if (digit != MENU_DIGIT_NONE) {
-            g_Menu->pPrimBuffer->slots[index].statCount5 += func_8002675C(
+            g_Menu->pPrimBuffer->slots[index].statCount5 += MenuResourceBuildScaledPolys(
                 g_Menu->resources, digit,
                 g_Menu->pPrimBuffer->slots[index].statGlyphs5[g_Menu->pPrimBuffer->slots[index].statCount5],
                 g_Menu->renderContext, g_MenuSlotMaxMpDigitX + index * 0x50 + n * 8, g_MenuSlotMaxMpDigitY, 0x1000);
@@ -488,7 +488,7 @@ void MenuRevealSelectionMenu(s32 count, s32* pEntries) {
         if (i != count) {
             g_Menu->pSelectionMenu->numCursors = 0;
             for (j = 0; j < i; j++) {
-                g_Menu->pSelectionMenu->numCursors = func_8002675C(g_Menu->resources, pEntries[j * 2],
+                g_Menu->pSelectionMenu->numCursors = MenuResourceBuildScaledPolys(g_Menu->resources, pEntries[j * 2],
                     &g_Menu->pSelectionMenu->polysCursors[g_Menu->pSelectionMenu->numCursors * 2],
                     g_Menu->renderContext, MENU_CHOICE_PRIM_X, MENU_CHOICE_PRIM_Y, 0x1000) + g_Menu->pSelectionMenu->numCursors;
             }
@@ -497,7 +497,7 @@ void MenuRevealSelectionMenu(s32 count, s32* pEntries) {
         g_Menu->pSelectionMenu->numTexts = 0;
         if (i != 1) {
             for (j = 0; j < i - 1; j++) {
-                g_Menu->pSelectionMenu->numTexts = func_8002675C(g_Menu->resources, pEntries[j * 2 + 1],
+                g_Menu->pSelectionMenu->numTexts = MenuResourceBuildScaledPolys(g_Menu->resources, pEntries[j * 2 + 1],
                     &g_Menu->pSelectionMenu->polysTexts[g_Menu->pSelectionMenu->numTexts * 2],
                     g_Menu->renderContext, MENU_CHOICE_PRIM_X, MENU_CHOICE_PRIM_Y, 0x1000) + g_Menu->pSelectionMenu->numTexts;
             }
@@ -529,7 +529,7 @@ void MenuRevealSubMenuChoicePrims(u_char selected) {
         g_Menu->subMenuNumChoices = 0;
         for (i = 0; i < n; i++) {
             if (g_MenuSubMenuChoiceIds[(selected + g_Menu->mainMenuChoice) * 8 + i * 2] != 0xFFFF) {
-                g_Menu->pSubmenuPrims->polys0PrimCount = func_8002675C(g_Menu->resources,
+                g_Menu->pSubmenuPrims->polys0PrimCount = MenuResourceBuildScaledPolys(g_Menu->resources,
                     g_MenuSubMenuChoiceIds[(selected + g_Menu->mainMenuChoice) * 8 + i * 2],
                     &g_Menu->pSubmenuPrims->polys0[g_Menu->pSubmenuPrims->polys0PrimCount * 2],
                     g_Menu->renderContext, 0xA0, 0x96, 0x1000) + g_Menu->pSubmenuPrims->polys0PrimCount;
@@ -547,7 +547,7 @@ void MenuRevealSubMenuChoicePrims(u_char selected) {
         g_Menu->pSubmenuPrims->polys500PrimCount = 0;
         for (i = 0; i < n; i++) {
             if (g_MenuSubMenuChoiceIds[(selected + g_Menu->mainMenuChoice) * 8 + i * 2] != 0xFFFF) {
-                g_Menu->pSubmenuPrims->polys500PrimCount = func_8002675C(g_Menu->resources,
+                g_Menu->pSubmenuPrims->polys500PrimCount = MenuResourceBuildScaledPolys(g_Menu->resources,
                     pText[(selected + g_Menu->mainMenuChoice) * 8 + i * 2],
                     &g_Menu->pSubmenuPrims->polys500[g_Menu->pSubmenuPrims->polys500PrimCount * 2],
                     g_Menu->renderContext, 0xA0, 0x96, 0x1000) + g_Menu->pSubmenuPrims->polys500PrimCount;
@@ -575,10 +575,10 @@ void MenuSetSelectionMenuPrims(u_char count, u_char selected, s32* pEntries) {
         } else {
             index = pEntries[i * 2];
         }
-        g_Menu->pSelectionMenu->numCursors = func_8002675C(g_Menu->resources, index,
+        g_Menu->pSelectionMenu->numCursors = MenuResourceBuildScaledPolys(g_Menu->resources, index,
             &g_Menu->pSelectionMenu->polysCursors[g_Menu->pSelectionMenu->numCursors * 2],
             g_Menu->renderContext, MENU_CHOICE_PRIM_X, MENU_CHOICE_PRIM_Y, 0x1000) + g_Menu->pSelectionMenu->numCursors;
-        g_Menu->pSelectionMenu->numTexts = func_8002675C(g_Menu->resources, pEntries[i * 2 + 1],
+        g_Menu->pSelectionMenu->numTexts = MenuResourceBuildScaledPolys(g_Menu->resources, pEntries[i * 2 + 1],
             &g_Menu->pSelectionMenu->polysTexts[g_Menu->pSelectionMenu->numTexts * 2],
             g_Menu->renderContext, MENU_CHOICE_PRIM_X, MENU_CHOICE_PRIM_Y, 0x1000) + g_Menu->pSelectionMenu->numTexts;
     }
@@ -599,10 +599,10 @@ void MenuSetSubMenuChoicePrims(u_char selected) {
         } else {
             index = g_MenuSubMenuChoiceIds[(selected + g_Menu->mainMenuChoice) * 8 + i * 2];
         }
-        g_Menu->pSubmenuPrims->polys0PrimCount = func_8002675C(g_Menu->resources, index,
+        g_Menu->pSubmenuPrims->polys0PrimCount = MenuResourceBuildScaledPolys(g_Menu->resources, index,
             &g_Menu->pSubmenuPrims->polys0[g_Menu->pSubmenuPrims->polys0PrimCount * 2],
             g_Menu->renderContext, MENU_CHOICE_PRIM_X, MENU_CHOICE_PRIM_Y, 0x1000) + g_Menu->pSubmenuPrims->polys0PrimCount;
-        g_Menu->pSubmenuPrims->polys500PrimCount = func_8002675C(g_Menu->resources,
+        g_Menu->pSubmenuPrims->polys500PrimCount = MenuResourceBuildScaledPolys(g_Menu->resources,
             g_MenuSubMenuChoiceIds[(selected + g_Menu->mainMenuChoice) * 8 + i * 2 + 1],
             &g_Menu->pSubmenuPrims->polys500[g_Menu->pSubmenuPrims->polys500PrimCount * 2],
             g_Menu->renderContext, MENU_CHOICE_PRIM_X, MENU_CHOICE_PRIM_Y, 0x1000) + g_Menu->pSubmenuPrims->polys500PrimCount;

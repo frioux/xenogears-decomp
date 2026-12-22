@@ -7,7 +7,7 @@ extern void* g_GfxCurWorkBuffer;
 extern void* g_GfxCurWorkBufferEnd;
 
 // Queues one semi-transparent textured quad per record of the dirent.
-void func_80026BA4(MenuResourceDirectory* dir, u32 index, s32 x, s32 y, u_long* ot) {
+void GfxDrawResourceSprites(MenuResourceDirectory* dir, u32 index, s32 x, s32 y, u_long* ot) {
     MenuResourceDirentTextureMetadata* pDirent;
     MenuResourceTextureMetadata* pData;
     POLY_FT4* pPrim;

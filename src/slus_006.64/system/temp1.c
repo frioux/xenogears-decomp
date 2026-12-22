@@ -363,7 +363,7 @@ void SpriteSetDirectionAndRefreshFrames(SpriteData* pSpriteData, s32 direction) 
             g_SpriteFlags0x3C(pSpriteData).fields.direction = (dir - 1) & 7;
         }
     } else {
-        func_8001F6B0(pSpriteData);
+        SpriteRefreshFrameColors(pSpriteData);
     }
 }
 
@@ -390,7 +390,7 @@ AnimTask* AnimTaskAlloc(void* pData, int dataSize) {
     pTask2 = &pEntry->task2;
     TimerWorkListAddTask(pData, pTask1);
     WorkListAddTask(pEntry, pTask2);
-    func_80023804(&pEntry->spriteData);
+    SpriteDataInit(&pEntry->spriteData);
     pTask1->unk4 = &pEntry->spriteData;
     pTask2->unk4 = &pEntry->spriteData;
     TimerWorkListSetTaskCallback(pEntry, &AnimTaskTimerTick);
@@ -410,7 +410,7 @@ s32 AnimEntryGetNumDirections(u16* pFlags) {
 
 // objdiff stops at 99.41% because its table reference is `jtbl_80018664` and ours is `.rodata`;
 // `tools/scripts/check_bin.sh slus_006.64` prints OK, so this definition is byte-identical.
-// K&R style so func_80023FD8 can call it with the single argument retail passes.
+// K&R style so AnimTaskSpawnAt can call it with the single argument retail passes.
 s32 SpriteGetTypeForAnimType(animType, fallback) u_int animType;
 s32 fallback;
 {
@@ -460,7 +460,7 @@ extern u32 g_GfxWorkListCapacity;
 extern u8 g_IsBattle;
 extern SpriteData* D_800C3E1C;
 
-void func_80023538(SpriteData* pSpriteData, u16* pAnimEntry) {
+void SpriteSetAnimEntry(SpriteData* pSpriteData, u16* pAnimEntry) {
     SpriteDataI1* pBase;
     SpriteDataI1* pSpriteBase;
     SpriteDataI3* pOpaque;
@@ -549,7 +549,7 @@ void func_80023538(SpriteData* pSpriteData, u16* pAnimEntry) {
     }
 }
 
-void func_80023804(SpriteData* pSpriteData) {
+void SpriteDataInit(SpriteData* pSpriteData) {
     SpriteBitsView* pBits = (SpriteBitsView*)pSpriteData;
     u32* pFlagsA8;
     s32 cycles;
@@ -674,7 +674,7 @@ AnimTask* AnimTaskCreate(s32 animType, s32 type, void* pAnimPackage, s32 size, v
 
 
 extern u8 g_FlagTimerWorkListAdds;
-extern void func_80023538(SpriteData* pSpriteData, u16* pAnimEntry);
+extern void SpriteSetAnimEntry(SpriteData* pSpriteData, u16* pAnimEntry);
 extern void AnimTaskSetupForAnimType(AnimTask* pAnimTask);
 
 // The 4-bit blend value is split across 0xA8 and 0xAC.
@@ -689,7 +689,7 @@ static inline void SetSpriteBlend(SpriteBitsView* pBits, s32 blend) {
     pBits->unkAC_0 = blend >> 2;
 }
 
-SpriteData* func_80023B84(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimPackage) {
+SpriteData* SpriteSpawnChild(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimPackage) {
     SpriteBitsView* pSrc = (SpriteBitsView*)pSpriteData;
     AnimTask* pAnimTask;
     SpriteData* pTarget;
@@ -768,13 +768,13 @@ SpriteData* func_80023B84(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimP
         pTarget->pBase->scale.y = pSpriteData->pBase->scale.y;
         pTarget->pBase->scale.z = pSpriteData->pBase->scale.z;
     }
-    func_80023538(pTarget, pAnimEntry);
+    SpriteSetAnimEntry(pTarget, pAnimEntry);
     AnimTaskSetupForAnimType(pAnimTask);
     g_FlagTimerWorkListAdds = savedWorkListAdds;
     return pTarget;
 }
 
-AnimTask* func_80023FD8(s32 index, void* pAnimFile, ActorRotation* pOffset, s32 jointTaskSize) {
+AnimTask* AnimTaskSpawnAt(s32 index, void* pAnimFile, ActorRotation* pOffset, s32 jointTaskSize) {
     u8* pAnimationOffsets;
     void* pAnimEntry;
     AnimTask* pAnimTask;
@@ -829,7 +829,7 @@ AnimTask* func_80023FD8(s32 index, void* pAnimFile, ActorRotation* pOffset, s32 
     pSpriteData->position.x = pOffset->vx << 16;
     pSpriteData->position.y = pOffset->vy << 16;
     pSpriteData->position.z = pOffset->vz << 16;
-    func_80023538(pSpriteData, pAnimEntry);
+    SpriteSetAnimEntry(pSpriteData, pAnimEntry);
     AnimTaskSetupForAnimType(pAnimTask);
     return pAnimTask;
 }
@@ -867,7 +867,7 @@ SpriteData* SpriteInitFromAnimFile(SpriteData* pSpriteData, void* pAnimFile, s16
 
     pAnimFileData = pAnimFile;
     pSprite = pSpriteData;
-    func_80023804(pSprite);
+    SpriteDataInit(pSprite);
     SpriteInitBaseWithInternalStorage(pSprite);
     SpriteSetScale(pSprite, 0x1000);
     isBattle = g_IsBattle;
@@ -912,8 +912,8 @@ void SpriteAllocFromAnimFile(void* pAnimFile, s16 clutX, s16 clutY, s16 texX, s1
 
 extern void SpriteSetAnimFile(SpriteData* pSpriteData, void* pAnimFile);
 extern s32 SpriteAnimPackageTestFlag8000(void* pFrames);
-extern void func_800223B0(SpriteData* pSpriteData, s16 arg1);
-extern void func_80023538(SpriteData* pSpriteData, u16* pAnimEntry);
+extern void SpriteSetFacing(SpriteData* pSpriteData, s16 arg1);
+extern void SpriteSetAnimEntry(SpriteData* pSpriteData, u16* pAnimEntry);
 extern u8 g_IsBattle;
 
 void SpritePlayAnimation(SpriteData* pSpriteData, s32 animId) {
@@ -950,8 +950,8 @@ void SpritePlayAnimation(SpriteData* pSpriteData, s32 animId) {
     animOffset = ((u16*)pAnimations)[animId + 1];
     pSpriteData->field_0x40 |= 0x100000;
     pSpriteData->pCurAnimation = pAnimations + animOffset;
-    func_80023538(pSpriteData, pSpriteData->pCurAnimation);
-    func_800223B0(pSpriteData, pSpriteData->field_0x80);
+    SpriteSetAnimEntry(pSpriteData, pSpriteData->pCurAnimation);
+    SpriteSetFacing(pSpriteData, pSpriteData->field_0x80);
 }
 
 extern void func_800BC158(AnimTask* pAnimTask);

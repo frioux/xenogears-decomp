@@ -490,7 +490,7 @@ void GearShopMenuInitializeWindowBorders(void) {
 }
 
 void GearShopMenuSetSelectionCursor(s32 cursorIndex, u8 doInit) {
-    func_8002675C(g_Menu->resources, MENU_TEX_POINTER_CURSOR, g_Menu->pCursorPrims->polysPointerCursor, g_Menu->renderContext, g_SelectionCursorX[cursorIndex], g_SelectionCursorY[cursorIndex], 0x1000U);
+    MenuResourceBuildScaledPolys(g_Menu->resources, MENU_TEX_POINTER_CURSOR, g_Menu->pCursorPrims->polysPointerCursor, g_Menu->renderContext, g_SelectionCursorX[cursorIndex], g_SelectionCursorY[cursorIndex], 0x1000U);
     g_Menu->pCursorPrims->cursorRenderContext = (u8) g_Menu->renderContext;
 
     if (doInit) {
@@ -697,7 +697,7 @@ void GearShopMenuLoadGearShopInventory(void) {
         g_Menu->pShop->shouldRenderPortraitHighlight[j] = 0;
     }
 
-    func_8002675C(g_Menu->resources, 0x166, (POLY_FT4* ) g_Menu->menuUnk8->unk80, g_Menu->renderContext, 0x108, 0x18, 0x1000U);
+    MenuResourceBuildScaledPolys(g_Menu->resources, 0x166, (POLY_FT4* ) g_Menu->menuUnk8->unk80, g_Menu->renderContext, 0x108, 0x18, 0x1000U);
 
     for(j = 0; j < MENU_RENDER_CONTEXT_COUNT; j++) {
         SetPolyFT4(&g_Menu->menuUnk8->unk0.polys[j]);
@@ -769,7 +769,7 @@ void GearShopMenuUpdateScrollBarHandle(int x, int y, int scrollHandleHeight, int
         yOffset = (yOffset * 4000) / 10000;
     }
 
-    func_8002675C(g_Menu->resources, MENU_TEX_SCROLL_BAR_HANDLE,
+    MenuResourceBuildScaledPolys(g_Menu->resources, MENU_TEX_SCROLL_BAR_HANDLE,
         g_Menu->pScrollHandle->polys, g_Menu->renderContext,
         x, y, 0x1000
     );
@@ -818,7 +818,7 @@ void GearShopMenuUpdateArrowCursor(s32 rowIndex, s32 _unused, u8 disableCursor, 
     }
 
     if(shouldRenderCursor) {
-        func_8002675C(
+        MenuResourceBuildScaledPolys(
             g_Menu->resources,
             pCursor->curAnimFrame + MENU_TEX_ARROW_CURSOR,
             &pCursor->polys[0],
@@ -910,7 +910,7 @@ void GearShopMenuInitializeScrollBar(u_char windowIndex, u_short x, u_short y, u
     MenuWindow* pWindow = g_Menu->windows[windowIndex];
 
     // Top ornament
-    func_8002675C(
+    MenuResourceBuildScaledPolys(
         g_Menu->resources,
         MENU_TEX_SCROLL_BAR_ORNAMENT,
         pWindow->polysScrollBarEnds,
@@ -919,7 +919,7 @@ void GearShopMenuInitializeScrollBar(u_char windowIndex, u_short x, u_short y, u
     );
 
     // Bottom ornament
-    func_800263E4(
+    MenuResourceBuildMirroredPolys(
         g_Menu->resources,
         MENU_TEX_SCROLL_BAR_ORNAMENT,
         &pWindow->polysScrollBarEnds[2],
@@ -929,7 +929,7 @@ void GearShopMenuInitializeScrollBar(u_char windowIndex, u_short x, u_short y, u
         0x1000, 0, 1
     );
 
-    func_8002675C(
+    MenuResourceBuildScaledPolys(
         g_Menu->resources,
         MENU_TEX_SCROLL_BAR_EMPTY,
         pWindow->polysScrollBarEmpty,
@@ -949,25 +949,25 @@ void GearShopMenuInitializeWindowBorderCorners(u_char windowIndex, u_short x, u_
     int i;
 
     pWindow->borderPrimCount = 0;
-    pWindow->borderPrimCount += func_8002675C(
+    pWindow->borderPrimCount += MenuResourceBuildScaledPolys(
         g_Menu->resources,
         MENU_TEX_WINDOW_BORDER_TOP_LEFT,
         &pWindow->polysWindowBorderCorners[pWindow->borderPrimCount*2],
         g_Menu->renderContext, 0, 0, 0x1000
     );
-    pWindow->borderPrimCount += func_8002675C(
+    pWindow->borderPrimCount += MenuResourceBuildScaledPolys(
         g_Menu->resources,
         MENU_TEX_WINDOW_BORDER_TOP_RIGHT,
         &pWindow->polysWindowBorderCorners[pWindow->borderPrimCount*2],
         g_Menu->renderContext, 0, 0, 0x1000
     );
-    pWindow->borderPrimCount += func_8002675C(
+    pWindow->borderPrimCount += MenuResourceBuildScaledPolys(
         g_Menu->resources,
         MENU_TEX_WINDOW_BORDER_BOTTOM_LEFT,
         &pWindow->polysWindowBorderCorners[pWindow->borderPrimCount*2],
         g_Menu->renderContext, 0, 0, 0x1000
     );
-    pWindow->borderPrimCount += func_8002675C(
+    pWindow->borderPrimCount += MenuResourceBuildScaledPolys(
         g_Menu->resources,
         MENU_TEX_WINDOW_BORDER_BOTTOM_RIGHT,
         &pWindow->polysWindowBorderCorners[pWindow->borderPrimCount*2],
@@ -1917,7 +1917,7 @@ void GearShopMenuPollInput(void) {
             if (wasControllerUnplugged == 0) {
                 wasControllerUnplugged++;
                 SoundMuteAllSpuChannels();
-                savedValue = g_SpuChannelMask;
+                savedValue = g_PlayTimeVBlanks;
             }
             continue;
         }
@@ -1925,7 +1925,7 @@ void GearShopMenuPollInput(void) {
         isLooping--;
         if (wasControllerUnplugged) {
             SoundEnableAllSpuChannels();
-            g_SpuChannelMask = savedValue;
+            g_PlayTimeVBlanks = savedValue;
         }
     }
 
@@ -2191,15 +2191,15 @@ void GearShopMenuRenderDebugValues(void) {
 
     if ((g_GearShopDebugEnabled != 0) && ((u8) g_Menu->pGearModelArchiveData[1]->isModelCreated != 0)) {
         // X, Y, Z letters
-        func_8002675C(g_Menu->resources, 0x21, &g_GearShopDebugDigitPrims[0], g_Menu->renderContext, 0x10, 0x10, 0x1000U);
-        func_8002675C(g_Menu->resources, 0x22, &g_GearShopDebugDigitPrims[2], g_Menu->renderContext, 0x10, 0x20, 0x1000U);
-        func_8002675C(g_Menu->resources, 0x23, &g_GearShopDebugDigitPrims[4], g_Menu->renderContext, 0x10, 0x30, 0x1000U);
+        MenuResourceBuildScaledPolys(g_Menu->resources, 0x21, &g_GearShopDebugDigitPrims[0], g_Menu->renderContext, 0x10, 0x10, 0x1000U);
+        MenuResourceBuildScaledPolys(g_Menu->resources, 0x22, &g_GearShopDebugDigitPrims[2], g_Menu->renderContext, 0x10, 0x20, 0x1000U);
+        MenuResourceBuildScaledPolys(g_Menu->resources, 0x23, &g_GearShopDebugDigitPrims[4], g_Menu->renderContext, 0x10, 0x30, 0x1000U);
         // A, G, S letters
-        func_8002675C(g_Menu->resources, 0xA, &g_GearShopDebugDigitPrims[6], g_Menu->renderContext, 0x10, 0x40, 0x1000U);
-        func_8002675C(g_Menu->resources, 0x10, &g_GearShopDebugDigitPrims[8], g_Menu->renderContext, 0x10, 0x50, 0x1000U);
-        func_8002675C(g_Menu->resources, 0x1C, &g_GearShopDebugDigitPrims[10], g_Menu->renderContext, 0x10, 0x60, 0x1000U);
+        MenuResourceBuildScaledPolys(g_Menu->resources, 0xA, &g_GearShopDebugDigitPrims[6], g_Menu->renderContext, 0x10, 0x40, 0x1000U);
+        MenuResourceBuildScaledPolys(g_Menu->resources, 0x10, &g_GearShopDebugDigitPrims[8], g_Menu->renderContext, 0x10, 0x50, 0x1000U);
+        MenuResourceBuildScaledPolys(g_Menu->resources, 0x1C, &g_GearShopDebugDigitPrims[10], g_Menu->renderContext, 0x10, 0x60, 0x1000U);
 
-        func_8002675C(g_Menu->resources, MENU_TEX_PLUS, &g_GearShopDebugDigitPrims[12], g_Menu->renderContext, 0xA0, 0x64, 0x1000U);
+        MenuResourceBuildScaledPolys(g_Menu->resources, MENU_TEX_PLUS, &g_GearShopDebugDigitPrims[12], g_Menu->renderContext, 0xA0, 0x64, 0x1000U);
         values[0] = g_Menu->cameraPosition.vx;
         values[1] = g_Menu->cameraPosition.vy;
         values[2] = g_Menu->cameraPosition.vz;
@@ -2217,7 +2217,7 @@ void GearShopMenuRenderDebugValues(void) {
             // Negative value, add a minus symbol to it first
             if (curValue < 0) {
                 digitsOffset = 1;
-                g_GearShopDebugPrimCount += func_8002675C(
+                g_GearShopDebugPrimCount += MenuResourceBuildScaledPolys(
                     g_Menu->resources,
                     MENU_TEX_MINUS,
                     &g_GearShopDebugDigitPrims[g_GearShopDebugPrimCount * 2],
@@ -2232,7 +2232,7 @@ void GearShopMenuRenderDebugValues(void) {
            //;
             for (j = 0; j < MENU_MAX_DIGITS; j++) {
                 if (g_Menu->digits[j] != MENU_DIGIT_NONE) {
-                    g_GearShopDebugPrimCount += func_8002675C(
+                    g_GearShopDebugPrimCount += MenuResourceBuildScaledPolys(
                         g_Menu->resources,
                         g_Menu->digits[j],
                         &g_GearShopDebugDigitPrims[g_GearShopDebugPrimCount * 2],
@@ -2287,7 +2287,7 @@ void GearShopMenuInitializePointerCursors(u8 mode) {
             g_Menu->pCursors->shouldUpdatePosition[1] = TRUE;
         case 2:
             for(i = 0; i < MENU_MAX_NUM_CURSORS; i++) {
-                func_8002675C(
+                MenuResourceBuildScaledPolys(
                     g_Menu->resources,
                     MENU_TEX_POINTER_CURSOR,
                     &g_Menu->pCursors->polysCursor[i*2],
@@ -2300,7 +2300,7 @@ void GearShopMenuInitializePointerCursors(u8 mode) {
             }
             break;
         case 3:
-            func_8002675C(
+            MenuResourceBuildScaledPolys(
                 g_Menu->resources,
                 MENU_TEX_POINTER_CURSOR,
                 &g_Menu->pCursors->polysCursor[0],
@@ -2611,7 +2611,7 @@ void GearShopMenuInitializeShopModeSelectionMenu(int count, int* pResourceIDs) {
         if (i != count) {
             g_Menu->pSelectionMenu->numCursors = 0;
             for(j = 0; j < i; j++) {
-                g_Menu->pSelectionMenu->numCursors += func_8002675C(
+                g_Menu->pSelectionMenu->numCursors += MenuResourceBuildScaledPolys(
                     g_Menu->resources,
                     pResourceIDs[j * 2],
                     &g_Menu->pSelectionMenu->polysCursors[g_Menu->pSelectionMenu->numCursors*2],
@@ -2628,7 +2628,7 @@ void GearShopMenuInitializeShopModeSelectionMenu(int count, int* pResourceIDs) {
 
         if (i != 1) {
             for (j = 0; j < i - 1; j++) {
-                g_Menu->pSelectionMenu->numTexts += func_8002675C(
+                g_Menu->pSelectionMenu->numTexts += MenuResourceBuildScaledPolys(
                     g_Menu->resources,
                     pResourceIDs[j * 2 + 1],
                     &g_Menu->pSelectionMenu->polysTexts[g_Menu->pSelectionMenu->numTexts*2],
@@ -2669,7 +2669,7 @@ void GearShopMenuInitializeSubmenu(u_char offset) {
         
         for (j = 0; j < i; j++) {
             if (g_GearShopSubmenuTextureIds[((offset + g_Menu->mainMenuChoice) * MENU_SUBMENU_TEXTURE_STRIDE) + (j * 2)] != MENU_RESOURCE_NONE) {
-                g_Menu->pSubmenuPrims->polys0PrimCount += func_8002675C(
+                g_Menu->pSubmenuPrims->polys0PrimCount += MenuResourceBuildScaledPolys(
                     g_Menu->resources, 
                     g_GearShopSubmenuTextureIds[((offset + g_Menu->mainMenuChoice) * MENU_SUBMENU_TEXTURE_STRIDE) + (j * 2)],
                     &g_Menu->pSubmenuPrims->polys0[g_Menu->pSubmenuPrims->polys0PrimCount * 2], 
@@ -2693,7 +2693,7 @@ void GearShopMenuInitializeSubmenu(u_char offset) {
         g_Menu->pSubmenuPrims->polys500PrimCount = 0;
         for (j = 0; j < i; j++) {
             if (g_GearShopSubmenuTextureIds[((offset + g_Menu->mainMenuChoice) * MENU_SUBMENU_TEXTURE_STRIDE) + j * 2] != MENU_RESOURCE_NONE) {
-                g_Menu->pSubmenuPrims->polys500PrimCount += func_8002675C(
+                g_Menu->pSubmenuPrims->polys500PrimCount += MenuResourceBuildScaledPolys(
                     g_Menu->resources, 
                     g_GearShopSubmenuTextureIds[((offset + g_Menu->mainMenuChoice) * MENU_SUBMENU_TEXTURE_STRIDE) + j * 2 + 1],
                     &g_Menu->pSubmenuPrims->polys500[g_Menu->pSubmenuPrims->polys500PrimCount * 2],
@@ -2730,7 +2730,7 @@ void GearShopMenuUpdateSelectionMenuTextures(u8 count, u8 currentChoice, s32* pT
             cursorTextureId = pTexturePair[TEX_PAIR_CURSOR];
         }
 
-        g_Menu->pSelectionMenu->numCursors += func_8002675C(g_Menu->resources,
+        g_Menu->pSelectionMenu->numCursors += MenuResourceBuildScaledPolys(g_Menu->resources,
                                                             cursorTextureId,
                                                             &g_Menu->pSelectionMenu->polysCursors[g_Menu->pSelectionMenu->numCursors * 2],
                                                             g_Menu->renderContext,
@@ -2738,7 +2738,7 @@ void GearShopMenuUpdateSelectionMenuTextures(u8 count, u8 currentChoice, s32* pT
                                                             0x96,
                                                             0x1000
                                                            );
-        g_Menu->pSelectionMenu->numTexts += func_8002675C(g_Menu->resources,
+        g_Menu->pSelectionMenu->numTexts += MenuResourceBuildScaledPolys(g_Menu->resources,
                                                           pTexturePair[TEX_PAIR_TEXT],
                                                           &g_Menu->pSelectionMenu->polysTexts[g_Menu->pSelectionMenu->numTexts * 2],
                                                           g_Menu->renderContext,
@@ -2770,7 +2770,7 @@ void GearShopMenuUpdateSubmenuTextures(u_char offset) {
             index = g_GearShopSubmenuTextureIds[((offset + g_Menu->mainMenuChoice) * MENU_SUBMENU_TEXTURE_STRIDE) + (i * 2)];
         }
 
-        g_Menu->pSubmenuPrims->polys0PrimCount += func_8002675C(
+        g_Menu->pSubmenuPrims->polys0PrimCount += MenuResourceBuildScaledPolys(
             g_Menu->resources,
             index,
             &g_Menu->pSubmenuPrims->polys0[g_Menu->pSubmenuPrims->polys0PrimCount * 2],
@@ -2781,7 +2781,7 @@ void GearShopMenuUpdateSubmenuTextures(u_char offset) {
         );
 
         // The string texture for the menu option
-        g_Menu->pSubmenuPrims->polys500PrimCount += func_8002675C(
+        g_Menu->pSubmenuPrims->polys500PrimCount += MenuResourceBuildScaledPolys(
             g_Menu->resources,
             g_GearShopSubmenuTextTextureIds[((offset + g_Menu->mainMenuChoice) * MENU_SUBMENU_TEXTURE_STRIDE) + (i * 2)],
             &g_Menu->pSubmenuPrims->polys500[g_Menu->pSubmenuPrims->polys500PrimCount*2],

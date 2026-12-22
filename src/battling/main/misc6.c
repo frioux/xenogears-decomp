@@ -617,7 +617,7 @@ void BattleSetTextColor(s32 highlighted) {
     if (highlighted != 0) {
         g_BattleTextGreen = BATTLE_TEXT_COLOR_MAX;
         g_BattleTextBlue = 0;
-        g_BattleTextRed = g_SpuChannelMask * 20;
+        g_BattleTextRed = g_PlayTimeVBlanks * 20;
     } else {
         g_BattleTextRed = white;
         g_BattleTextGreen = white;
@@ -636,8 +636,8 @@ void BattleSetMarkedTextColor(s32 highlighted) {
 
         blue = BATTLE_TEXT_COLOR_MAX;
         g_BattleTextBlue = blue;
-        g_BattleTextRed = white - g_SpuChannelMask * 20;
-        g_BattleTextGreen = white - g_SpuChannelMask * 20;
+        g_BattleTextRed = white - g_PlayTimeVBlanks * 20;
+        g_BattleTextGreen = white - g_PlayTimeVBlanks * 20;
     } else {
         g_BattleTextRed = white;
         g_BattleTextGreen = white;

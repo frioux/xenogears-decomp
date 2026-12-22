@@ -123,7 +123,7 @@ extern s32 WorldMapGetTileHalfIndex(s32 arg0);
 extern s16 g_WorldMapTileGroupHalf4Remap[];
 extern u16 g_WorldMapEncounterProgressCutoffs[];
 extern u8* g_WorldMapTileGroupData[];
-extern u8 g_GameSkinRecords[];
+extern u8 g_GameEncounterRecords[];
 extern u8 g_GameSelectedSkinIndex;
 
 extern Vector16* g_WorldMapShadows;
@@ -741,7 +741,7 @@ s32 WorldMapRollEncounter(s32 pPosition, s32 progress) {
     foundTile:
         buf[i] = cell - 1;
     } while (zone > 0);
-    memcpy(g_GameSkinRecords, g_WorldMapTileGroupData[index], WORLD_MAP_TILE_GROUP_SIZE);
+    memcpy(g_GameEncounterRecords, g_WorldMapTileGroupData[index], WORLD_MAP_TILE_GROUP_SIZE);
     g_GameSelectedSkinIndex = i;
     return 1;
 }
@@ -815,7 +815,7 @@ void WorldMapFlushDrawAndCache(void) {
     ExitCriticalSection();
 }
 
-extern int g_SpuChannelMask;
+extern int g_PlayTimeVBlanks;
 extern u_short g_C1ButtonState;
 extern u_short g_C1ButtonStatePressedOnce;
 extern u_short g_C1ButtonStateReleased;
@@ -832,7 +832,7 @@ void WorldMapPause(void) {
     DISPENV* pDispEnv;
     s32 savedValue;
 
-    savedValue = g_SpuChannelMask;
+    savedValue = g_PlayTimeVBlanks;
     DrawSync(0);
     Vsync(0);
     if (g_WorldMapPrimPacketIndex == 0) {
@@ -875,7 +875,7 @@ void WorldMapPause(void) {
     MoveImage(&rect, 0, 0xD8);
     PutDispEnv(&g_WorldMapGfxEnvs[g_WorldMapPrimPacketIndex].dispEnv);
     PutDrawEnv(&g_WorldMapGfxEnvs[g_WorldMapPrimPacketIndex].drawEnv);
-    g_SpuChannelMask = savedValue;
+    g_PlayTimeVBlanks = savedValue;
 }
 
 extern int ControllerGetType(int controllerIndex);
@@ -885,7 +885,7 @@ void WorldMapWaitForControllerConnected(void) {
     DISPENV* pDispEnv;
     s32 savedValue;
 
-    savedValue = g_SpuChannelMask;
+    savedValue = g_PlayTimeVBlanks;
     DrawSync(0);
     Vsync(0);
     if (g_WorldMapPrimPacketIndex == 0) {
@@ -928,7 +928,7 @@ void WorldMapWaitForControllerConnected(void) {
     MoveImage(&rect, 0, 0xD8);
     PutDispEnv(&g_WorldMapGfxEnvs[g_WorldMapPrimPacketIndex].dispEnv);
     PutDrawEnv(&g_WorldMapGfxEnvs[g_WorldMapPrimPacketIndex].drawEnv);
-    g_SpuChannelMask = savedValue;
+    g_PlayTimeVBlanks = savedValue;
 }
 void WorldMapPlayBgmFromBuffer(u8* pSrc, s32 index) {
     u8* pBuffer;

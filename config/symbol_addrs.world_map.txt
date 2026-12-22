@@ -388,7 +388,6 @@ g_WorldMapSpriteGroup9Rotation = 0x8009A488;
 g_WorldMapColorFactors = 0x8009BB48;
 g_WorldMapLevelThresholds = 0x8009B564;
 LibGearRenderFrame = 0x801E7D14;
-func_800223B0 = 0x800223B0;
 g_WorldMapPrimPacketIndex = 0x8009D7F0;
 g_WorldMapCameraRot = 0x8009BD38; // size:0x8
 g_WorldMapCameraTarget = 0x8009BE28; // size:0x10

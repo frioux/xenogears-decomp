@@ -144,7 +144,7 @@ void ControllerPoll(void) {
     if (g_C1FramesSinceButtonRelease < 0x20) {
         g_C1FramesSinceButtonRelease += 1;
         g_C1ButtonStatePressedOnce = g_C1ButtonStateReleased;
-    } else if (g_SpuChannelMask & 3) {
+    } else if (g_PlayTimeVBlanks & 3) {
         g_C1ButtonStatePressedOnce = g_C1ButtonStateReleased;
     }
 
@@ -186,7 +186,7 @@ void ControllerPoll(void) {
     if (g_C2FramesSinceButtonRelease < 0x20) {
         g_C2FramesSinceButtonRelease += 1;
         g_C2ButtonStatePressedOnce = g_C2ButtonStateReleased;
-    } else if (g_SpuChannelMask & 3) {
+    } else if (g_PlayTimeVBlanks & 3) {
         g_C2ButtonStatePressedOnce = g_C2ButtonStateReleased;
     }
 }
@@ -445,7 +445,7 @@ void ControllerSetControllerFlag(u_char value) {
 
 void ControllerUpdate(void) {
     s32 pad[10]; // unused: reproduces the original's 0x40-byte frame
-    g_SpuChannelMask++;
+    g_PlayTimeVBlanks++;
     ControllerPoll();
     ControllerPushState();
     ControllerUpdatePlayTime();

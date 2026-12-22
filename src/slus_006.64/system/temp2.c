@@ -64,7 +64,7 @@ extern void func_800C11CC(SpriteData* pSpriteData);
 extern void SpriteAnimFrameListSetFrame(SpriteData* pSpriteData, s32 frame);
 extern void SpriteSetFrameFromAnimIndex(SpriteData* pSpriteData);
 extern void SpritePlayAnimation(SpriteData* pSpriteData, s32 animId);
-extern void func_8001FBE4(SpriteData* pSpriteData, s32 code, u8* pArgs);
+extern void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, s32 code, u8* pArgs);
 extern void* AnimScriptResolveVariablePointer(SpriteData* pSpriteData, u8* pIndex);
 extern void AnimScriptStackPushU24(SpriteData* pSpriteData, s32 value);
 extern s32 AnimScriptStackPopU24(SpriteData* pSpriteData);
@@ -306,10 +306,10 @@ dispatch:
             return;
         }
         case 0xC8:
-            func_8001FBE4(pSpriteData, pArgs[0], AnimScriptResolveVariablePointer(pSpriteData, pArgs + 1));
+            SpriteAnimScriptExecCommand(pSpriteData, pArgs[0], AnimScriptResolveVariablePointer(pSpriteData, pArgs + 1));
             break;
         default:
-            func_8001FBE4(pSpriteData, code, pArgs);
+            SpriteAnimScriptExecCommand(pSpriteData, code, pArgs);
             break;
         }
         pSpriteData->pSpriteBytecode = (u8*)pSpriteData->pSpriteBytecode + g_AnimScriptCommandLengths[code];
@@ -925,7 +925,7 @@ void GfxScaleColorsClamped(s32 count, s32 scale, u16 *pDst, u16 *pSrc) {
 // Shades count 16-bit colours of pSrc into pDst: the source colour is divided down (mode 0
 // keeps it, 1 halves, 2 quarters, 3 averages R/G/B) and biased per channel, then GPF
 // interpolates the difference to pSrc2's colour by depth and the result is added back.
-void func_80025D4C(s32 count, u16* pSrc, u16* pSrc2, u16* pDst,
+void GfxShadeColorsTowards(s32 count, u16* pSrc, u16* pSrc2, u16* pDst,
                        s32 redBias, s32 greenBias, s32 blueBias, s32 mode,
                        s32 depth) {
     long d[3];
@@ -1023,7 +1023,7 @@ extern SVECTOR g_GfxQuadCorners[];
 // for (x, y) for the duration, then writes the uv rectangle. A quad that ends up mirrored
 // loses its first texel column (and row) so the neighbouring texel is not sampled, and a
 // quarter turn loses one column unconditionally.
-s32 func_80025FA8(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
+s32 MenuResourceBuildRotatedPolys(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
                   s32 context, s16 x, s16 y, s16 scaleX, s16 scaleY,
                   s16 angle) {
     MATRIX matrix;
@@ -1165,11 +1165,11 @@ void ResourceHelperGetTexCoords(MenuResourceDirectory *dir, u32 index,
     *outTexPageY = (s16) (data->texPageY & 0xFF00) + data->v;
 }
 
-// func_8002675C with mirroring of the whole image: mirrorX/mirrorY negate the scaled offset
+// MenuResourceBuildScaledPolys with mirroring of the whole image: mirrorX/mirrorY negate the scaled offset
 // and size, and the one-texel step back is taken when the quad ends up reversed on screen.
 // Callers: shop_menu, member_change_menu, gear_shop_menu (mirrorY = 1 for the bottom scroll
 // bar ornament).
-s32 func_800263E4(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
+s32 MenuResourceBuildMirroredPolys(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
                   s32 context, u16 x, u16 y, u16 scale, u8 mirrorX, u8 mirrorY) {
     MenuResourceDirentTextureMetadata* pDirent;
     MenuResourceTextureMetadata* pData;
@@ -1293,7 +1293,7 @@ s32 func_800263E4(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
 // Builds two textured quads' worth of slots per record of the dirent (one per render context),
 // each at (x, y) plus the record's own offset and size scaled by `scale` / 4096; a flipped
 // record swaps its corners and samples one texel earlier. The scaled values must be u16.
-s32 func_8002675C(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
+s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
                   s32 context, u16 x, u16 y, u16 scale) {
     MenuResourceDirentTextureMetadata* pDirent;
     MenuResourceTextureMetadata* pData;

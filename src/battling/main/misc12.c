@@ -243,7 +243,7 @@ extern void BattleCompactOrderingTable(s32 limit);
 extern void BattleCaptureTimerCount(void);
 
 // The overlay's main loop: swap the draw buffers, run the work's update, print the debug counters
-// and present. g_SpuChannelMask is the tick that ControllerUpdate counts up on every vblank.
+// and present. g_PlayTimeVBlanks is the tick that ControllerUpdate counts up on every vblank.
 void BattleRunMainLoop(void) {
     DISPENV disp;
     void* pWork;
@@ -256,7 +256,7 @@ void BattleRunMainLoop(void) {
 
     BattleInitGraphics();
     pWork = BattleCreateTask(g_BattleTaskEntries[g_BattlingMainTaskIndex], 0, 0x801FE000, 0x400);
-    startTick = g_SpuChannelMask; // never used: prevTick is uninitialised on the first pass
+    startTick = g_PlayTimeVBlanks; // never used: prevTick is uninitialised on the first pass
 loop:
     frameNumber = g_BattleFrameCounter;
     g_BattleFramePolyCount = 0;
@@ -281,8 +281,8 @@ loop:
         AddPrim(g_BattleRootOrderingTable, &g_BattleDrawSlot->tile);
     }
     cpuTime = Vsync(1);
-    frameRate = 60 / (g_SpuChannelMask - prevTick);
-    prevTick = g_SpuChannelMask;
+    frameRate = 60 / (g_PlayTimeVBlanks - prevTick);
+    prevTick = g_PlayTimeVBlanks;
     if (g_BattleDebugFlags & 8) {
         BattleDebugScrollHeapDump();
     }

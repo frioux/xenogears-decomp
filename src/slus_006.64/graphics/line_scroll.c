@@ -5,7 +5,7 @@
 #include "psyq/libgte.h"
 #include "psyq/inline_c.h"
 
-// The render block func_8002709C allocates: sixteen textured quads, the flat and
+// The render block GfxPanoramaCreate allocates: sixteen textured quads, the flat and
 // Gouraud rows GfxProjectQuadBanks fills (one bank of each per screen context), then
 // the draw state the quads are sized from.
 typedef struct {
@@ -29,7 +29,7 @@ typedef struct {
     s16 shrinkStart;        // 0x34A
 } GfxQuadBanks; // Size: 0x34C
 
-void* func_8002709C(s32 vramX, s32 vramY, s32 imageWidth, s32 imageHeight, s32 clutX,
+void* GfxPanoramaCreate(s32 vramX, s32 vramY, s32 imageWidth, s32 imageHeight, s32 clutX,
                     s32 clutY, s32 colorMode, s32 repeatsPerTurn, VECTOR* pPlacement, u8* pColors,
                     u16 floorScale, u16 shrinkDistance, u16 shrinkStart) {
     DRAWENV env;

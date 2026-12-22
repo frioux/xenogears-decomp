@@ -4864,7 +4864,7 @@ void LibGearSetJointFlag(Model* pModel, ModelJoint* pJoint, s32 flags) {
     }
 }
 
-// Appended block of the per-joint task func_80023FD8 allocates. Its byte offset
+// Appended block of the per-joint task AnimTaskSpawnAt allocates. Its byte offset
 // is the s16 at 0xBE of the task (spriteData.allocatedDataSize).
 typedef struct {
     /* 0x0  */ u8 unk0[0x4];
@@ -4888,9 +4888,9 @@ typedef struct {
 } LibGearJointInfo; // Size: 0x14
 
 // Allocates a work list task plus a LibGearJointTask; returns the task
-extern void* func_80023FD8(s32 index, void* pAnimFile, s32 arg2, s32 jointTaskSize);
+extern void* AnimTaskSpawnAt(s32 index, void* pAnimFile, s32 arg2, s32 jointTaskSize);
 extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
-extern void func_800223B0(SpriteData* pSpriteData, s16 direction);
+extern void SpriteSetFacing(SpriteData* pSpriteData, s16 direction);
 extern void SpriteSetScale(SpriteData* pSpriteData, s16 scale);
 extern WorkListCallback_t WorkListTaskGetTaskCallback(WorkListEntry* pTask);
 extern void TimerWorkListSetTaskCallback(WorkListEntry* pTask, WorkListCallback_t callback);
@@ -4901,10 +4901,10 @@ void LibGearCreateJointTask(void* pAnimFile, s32 animIndex, s32 pOffset, s16 dir
     SpriteData* pSpriteData;
     LibGearJointTask* pJointTask;
 
-    pTask = func_80023FD8(animIndex, pAnimFile, pOffset, sizeof(LibGearJointTask));
+    pTask = AnimTaskSpawnAt(animIndex, pAnimFile, pOffset, sizeof(LibGearJointTask));
     pSpriteData = &pTask->spriteData;
     SpriteSetDirection(pSpriteData, direction);
-    func_800223B0(pSpriteData, direction);
+    SpriteSetFacing(pSpriteData, direction);
     SpriteSetScale(pSpriteData, scale);
 
     pJointTask = (LibGearJointTask*)((u8*)pTask + pSpriteData->allocatedDataSize);

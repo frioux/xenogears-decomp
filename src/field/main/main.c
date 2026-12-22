@@ -389,7 +389,7 @@ void FieldMain(void) {
     g_FieldSceneLoaded = 1;
     for (;;) {
         if (ControllerGetType(0) == 0) {
-            exitState = g_SpuChannelMask;
+            exitState = g_PlayTimeVBlanks;
             SoundMuteAllSpuChannels();
             GraphicsDrawPauseLetters(0x88, (((g_FieldCurRenderContextIndex + 1) & 1) << 8) | 0x64);
             do {
@@ -399,11 +399,11 @@ void FieldMain(void) {
                 GameCheckAndHandleSoftReset();
             } while (ControllerGetType(0) == 0);
             SoundEnableAllSpuChannels();
-            g_SpuChannelMask = exitState;
+            g_PlayTimeVBlanks = exitState;
         }
         if ((g_FieldButtonsPressedOnce & 0x800) && !(g_FieldP1ButtonsPressed & 0x40) &&
             g_FieldPauseDisabled == 0) {
-            exitState = g_SpuChannelMask;
+            exitState = g_PlayTimeVBlanks;
             SoundMuteAllSpuChannels();
             GraphicsDrawPauseLetters(0x88, (((g_FieldCurRenderContextIndex + 1) & 1) << 8) | 0x64);
             do {
@@ -413,7 +413,7 @@ void FieldMain(void) {
                 GameCheckAndHandleSoftReset();
             } while (!(g_FieldButtonsPressedOnce & 0x800));
             SoundEnableAllSpuChannels();
-            g_SpuChannelMask = exitState;
+            g_PlayTimeVBlanks = exitState;
         }
         if (g_FieldSystemMode == SYSTEM_MODE_CD_ROM) {
             FieldScriptMemoryWriteU16(0x50, 1);

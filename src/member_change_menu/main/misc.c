@@ -545,7 +545,7 @@ void MemberChangeMenuInitializeScrollBar(unsigned char index, u_short x, u_short
     pWindow = g_Menu->windows[index];
 
     // Top ornament
-    func_8002675C(
+    MenuResourceBuildScaledPolys(
         g_Menu->resources,
         MENU_TEX_SCROLL_BAR_ORNAMENT,
         pWindow->polysScrollBarEnds,
@@ -554,7 +554,7 @@ void MemberChangeMenuInitializeScrollBar(unsigned char index, u_short x, u_short
     );
 
     // Bottom ornament
-    func_800263E4(
+    MenuResourceBuildMirroredPolys(
         g_Menu->resources,
         MENU_TEX_SCROLL_BAR_ORNAMENT,
         &pWindow->polysScrollBarEnds[2],
@@ -564,7 +564,7 @@ void MemberChangeMenuInitializeScrollBar(unsigned char index, u_short x, u_short
         0x1000, 0, 1
     );
 
-    func_8002675C(
+    MenuResourceBuildScaledPolys(
         g_Menu->resources,
         MENU_TEX_SCROLL_BAR_EMPTY,
         pWindow->polysScrollBarEmpty,
@@ -586,28 +586,28 @@ void MemberChangeMenuInitializeWindowBorderCorners(unsigned char index, u_short 
     pWindow = g_Menu->windows[index];
 
     pWindow->borderPrimCount = 0;
-    pWindow->borderPrimCount += func_8002675C(
+    pWindow->borderPrimCount += MenuResourceBuildScaledPolys(
         g_Menu->resources,
         MENU_TEX_WINDOW_BORDER_TOP_LEFT,
         &pWindow->polysWindowBorderCorners,
         g_Menu->renderContext,
         0, 0, 0x1000
     );
-    pWindow->borderPrimCount += func_8002675C(
+    pWindow->borderPrimCount += MenuResourceBuildScaledPolys(
         g_Menu->resources,
         MENU_TEX_WINDOW_BORDER_TOP_RIGHT,
         &pWindow->polysWindowBorderCorners[2 * pWindow->borderPrimCount],
         g_Menu->renderContext,
         0, 0, 0x1000
     );
-    pWindow->borderPrimCount += func_8002675C(
+    pWindow->borderPrimCount += MenuResourceBuildScaledPolys(
         g_Menu->resources,
         MENU_TEX_WINDOW_BORDER_BOTTOM_LEFT,
         &pWindow->polysWindowBorderCorners[2 * pWindow->borderPrimCount],
         g_Menu->renderContext,
         0, 0, 0x1000
     );
-    pWindow->borderPrimCount += func_8002675C(
+    pWindow->borderPrimCount += MenuResourceBuildScaledPolys(
         g_Menu->resources,
         MENU_TEX_WINDOW_BORDER_BOTTOM_RIGHT,
         &pWindow->polysWindowBorderCorners[2 * pWindow->borderPrimCount],
@@ -1451,7 +1451,7 @@ void MemberChangeMenuPollInput(void) {
             if (wasControllerUnplugged == 0) {
                 wasControllerUnplugged++;
                 SoundMuteAllSpuChannels();
-                savedSpuChannelMask = g_SpuChannelMask;
+                savedSpuChannelMask = g_PlayTimeVBlanks;
             }
             continue;
         }
@@ -1459,7 +1459,7 @@ void MemberChangeMenuPollInput(void) {
         isLooping--;
         if (wasControllerUnplugged) {
             SoundEnableAllSpuChannels();
-            g_SpuChannelMask = savedSpuChannelMask;
+            g_PlayTimeVBlanks = savedSpuChannelMask;
         }
     }
 
@@ -1683,7 +1683,7 @@ void MemberChangeMenuBuildCharacterLabelsAndPortrait(MenuCharacter* pCharacter, 
     pCharacter->descriptionStringsLength = 0;
     for (i = 0; i < MENU_STAT_LABEL_GLYPH_COUNT; i++) {
         if (g_MemberChangeMenuStatLabelGlyphIndexes[i] != MENU_RESOURCE_NONE) {
-            pCharacter->descriptionStringsLength += func_8002675C(
+            pCharacter->descriptionStringsLength += MenuResourceBuildScaledPolys(
                 g_Menu->resources, g_MemberChangeMenuStatLabelGlyphIndexes[i],
                 &pCharacter->polysDescriptionStrings[pCharacter->descriptionStringsLength * 2],
                 g_Menu->renderContext,
@@ -1695,7 +1695,7 @@ void MemberChangeMenuBuildCharacterLabelsAndPortrait(MenuCharacter* pCharacter, 
     }
 
     // Small character portraits
-    func_8002675C(
+    MenuResourceBuildScaledPolys(
         g_Menu->resources, characterIndex + MENU_TEX_CHARACTER_PORTRAITS_SMALL,
         &pCharacter->polysPortraitSmall, g_Menu->renderContext,
         pPositionsX[9],
@@ -1742,7 +1742,7 @@ void MemberChangeMenuSetCharacterLevelStrings(MenuCharacter* pCharacter, u_char 
     for (i = 0; i < MENU_LEVEL_DIGIT_COUNT; i++) {
         digit = g_Menu->digits[i + 6];
         if (digit != MENU_DIGIT_NONE) {
-            pCharacter->levelStringLength += func_8002675C(
+            pCharacter->levelStringLength += MenuResourceBuildScaledPolys(
                 g_Menu->resources, digit,
                 &pCharacter->polysLevelString[pCharacter->levelStringLength * 2], g_Menu->renderContext,
                 pPositionsX[10] + i * MENU_DIGIT_SPACING,
@@ -1757,7 +1757,7 @@ void MemberChangeMenuSetCharacterLevelStrings(MenuCharacter* pCharacter, u_char 
     for (i = 0, j = 0; i < MENU_LEVEL_DIGIT_COUNT; i++) {
         digit = g_Menu->digits[i + 6];
         if (digit != MENU_DIGIT_NONE) {
-            pCharacter->polys5F0PrimCount += func_8002675C(
+            pCharacter->polys5F0PrimCount += MenuResourceBuildScaledPolys(
                 g_Menu->resources, digit,
                 &pCharacter->polys5F0[pCharacter->polys5F0PrimCount * 2], g_Menu->renderContext,
                 pPositionsX[11] + j * MENU_DIGIT_SPACING,
@@ -1784,7 +1784,7 @@ void MemberChangeMenuSetCharacterHpAndMpStrings(MenuCharacter* pCharacter, u_cha
     for (i = 0; i < MENU_HP_DIGIT_COUNT; i++) {
         digit = g_Menu->digits[i + 6];
         if (digit != MENU_DIGIT_NONE) {
-            pCharacter->hpStringLength += func_8002675C(
+            pCharacter->hpStringLength += MenuResourceBuildScaledPolys(
                 g_Menu->resources, digit,
                 &pCharacter->polysHpString[pCharacter->hpStringLength * 2],
                 g_Menu->renderContext,
@@ -1800,7 +1800,7 @@ void MemberChangeMenuSetCharacterHpAndMpStrings(MenuCharacter* pCharacter, u_cha
     for (i = 0, j = 0; i < MENU_HP_DIGIT_COUNT; i++) {
         digit = g_Menu->digits[i + 6];
         if (digit != MENU_DIGIT_NONE) {
-            pCharacter->maxHpStringLength += func_8002675C(
+            pCharacter->maxHpStringLength += MenuResourceBuildScaledPolys(
                 g_Menu->resources, digit,
                 &pCharacter->polysMaxHpString[pCharacter->maxHpStringLength * 2],
                 g_Menu->renderContext,
@@ -1817,7 +1817,7 @@ void MemberChangeMenuSetCharacterHpAndMpStrings(MenuCharacter* pCharacter, u_cha
     for (i = 0; i < MENU_MP_DIGIT_COUNT; i++) {
         digit = g_Menu->digits[i + 7];
         if (digit != MENU_DIGIT_NONE) {
-            pCharacter->mpStringLength += func_8002675C(
+            pCharacter->mpStringLength += MenuResourceBuildScaledPolys(
                 g_Menu->resources, digit,
                 &pCharacter->polysMpString[pCharacter->mpStringLength * 2],
                 g_Menu->renderContext,
@@ -1833,7 +1833,7 @@ void MemberChangeMenuSetCharacterHpAndMpStrings(MenuCharacter* pCharacter, u_cha
     for (i = 0, j = 0; i < MENU_MP_DIGIT_COUNT; i++) {
         digit = g_Menu->digits[i + 7];
         if (digit != MENU_DIGIT_NONE) {
-            pCharacter->maxMpStringLength += func_8002675C(
+            pCharacter->maxMpStringLength += MenuResourceBuildScaledPolys(
                 g_Menu->resources, digit,
                 &pCharacter->polysMaxMpString[pCharacter->maxMpStringLength * 2],
                 g_Menu->renderContext,
@@ -1916,7 +1916,7 @@ void MemberChangeMenuSetCursorToCharacter(u_char isBenchedCharWindowActive, int 
     offset = -(isBenchedCharWindowActive != 0) & MAX_PARTY_MEMBERS;
 
     if (cursorIndex == 0) {
-        func_8002675C(
+        MenuResourceBuildScaledPolys(
             g_Menu->resources, MENU_TEX_POINTER_CURSOR,
             &g_Menu->pCursors->polysCursor[0], g_Menu->renderContext,
             g_MemberChangeMenuCursorPositionsX[offset + characterIndex],
@@ -1924,7 +1924,7 @@ void MemberChangeMenuSetCursorToCharacter(u_char isBenchedCharWindowActive, int 
             0x800
         );
     } else {
-        func_8002675C(
+        MenuResourceBuildScaledPolys(
             g_Menu->resources, MENU_TEX_POINTER_CURSOR,
             &g_Menu->pCursors->polysCursor[2], g_Menu->renderContext,
             g_MemberChangeMenuCursorPositionsX[offset + characterIndex],
@@ -1952,7 +1952,7 @@ void MemberChangeMenuInitializeCursors(unsigned char mode) {
             /* fallthrough */
         case 2:
             for (i = 0; i < MENU_MAX_NUM_CURSORS; i++) {
-                func_8002675C(
+                MenuResourceBuildScaledPolys(
                     g_Menu->resources, MENU_TEX_POINTER_CURSOR,
                     &g_Menu->pCursors->polysCursor[i * 2], g_Menu->renderContext,
                     g_MemberChangeMenuPointerCursorInitX[i], g_MemberChangeMenuPointerCursorInitY[i],
@@ -1962,7 +1962,7 @@ void MemberChangeMenuInitializeCursors(unsigned char mode) {
             }
             return;
         case 3:
-            func_8002675C(
+            MenuResourceBuildScaledPolys(
                 g_Menu->resources, MENU_TEX_POINTER_CURSOR,
                 &g_Menu->pCursors->polysCursor[0], g_Menu->renderContext,
                 0, 0,

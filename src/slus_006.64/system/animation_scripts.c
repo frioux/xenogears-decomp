@@ -10,7 +10,7 @@
 extern void* LZSSHeapDecompress(void* pCompressedData, int flags);
 extern void func_8002DDE4(void* pImg, int arg1, int x, int y, int arg4, int arg5, int arg6);
 extern u8 g_GfxPauseLettersCompressed[];
-// What SpriteUploadScriptImages uploads and where; func_8001FBE4 sets them.
+// What SpriteUploadScriptImages uploads and where; SpriteAnimScriptExecCommand sets them.
 void* g_SpriteScriptImages;
 s16 g_SpriteScriptImagesX;
 s16 g_SpriteScriptImagesY;
@@ -112,7 +112,7 @@ extern s16 SpriteComputeAngleFromPoints(DVECTOR from, DVECTOR to);
 extern void* memcpy(u_char* pDst, u_char* pSrc, int size);
 extern void SpriteSetSVec(SVEC* pVector, s16 x, s16 y, s16 z);
 extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
-extern void func_800223B0(SpriteData* pSpriteData, s16 angle);
+extern void SpriteSetFacing(SpriteData* pSpriteData, s16 angle);
 extern void ModelPacketSetBaseTexPage(s16 x, s16 y);
 extern void func_800B2AEC(ModelPart* pModelPart, void* pPacket, void* pPacketCopy, s32 red, s32 green, s32 blue);
 
@@ -125,7 +125,7 @@ extern void func_800B2AEC(ModelPart* pModelPart, void* pPacket, void* pPacketCop
 // Run one opcode of a sprite's animation script: every opcode that neither moves the script
 // pointer nor waits. The interpreters (SpriteAnimScriptRun, battle's func_800C11CC) handle those
 // and pass the rest on, with pArgs at the instruction's operands.
-void func_8001FBE4(SpriteData* pSpriteData, u8 code, u8* pArgs) {
+void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, u8 code, u8* pArgs) {
     SVECTOR vec;
     VECTOR out;
     SVECTOR rotation;
@@ -193,7 +193,7 @@ void func_8001FBE4(SpriteData* pSpriteData, u8 code, u8* pArgs) {
         target.vy = pOther->position.z >> 16;
         angle = SpriteComputeAngleFromPoints(target, self);
         SpriteSetDirection(pSpriteData, angle);
-        func_800223B0(pSpriteData, angle);
+        SpriteSetFacing(pSpriteData, angle);
         break;
     }
     case 0x94:
@@ -747,11 +747,11 @@ void func_8001FBE4(SpriteData* pSpriteData, u8 code, u8* pArgs) {
     }
     case 0x91:
         pSpriteData->prim &= 0xFE;
-        func_8001F6B0(pSpriteData);
+        SpriteRefreshFrameColors(pSpriteData);
         break;
     case 0x92:
         pSpriteData->prim |= 1;
-        func_8001F6B0(pSpriteData);
+        SpriteRefreshFrameColors(pSpriteData);
         break;
     case 0xBB:
         pSpriteData->field_0x30 += (s8)pArgs[0];
@@ -791,7 +791,7 @@ void func_8001FBE4(SpriteData* pSpriteData, u8 code, u8* pArgs) {
             pModel->blue = pArgs[2];
         }
         if (SPRITE_BITS(pSpriteData)->type == 1) {
-            func_8001F6B0(pSpriteData);
+            SpriteRefreshFrameColors(pSpriteData);
         }
         break;
     }
@@ -808,7 +808,7 @@ void func_8001FBE4(SpriteData* pSpriteData, u8 code, u8* pArgs) {
             pModel->blue += (s8)pArgs[2];
         }
         if (SPRITE_BITS(pSpriteData)->type == 1) {
-            func_8001F6B0(pSpriteData);
+            SpriteRefreshFrameColors(pSpriteData);
         }
         if (SCRIPT_BITS(pSpriteData)->animType == 0xF && pSpriteData->pBase->pDirTransforms != NULL &&
             !SCRIPT_BITS(pSpriteData)->unk40_1) {
@@ -931,11 +931,11 @@ void func_8001FBE4(SpriteData* pSpriteData, u8 code, u8* pArgs) {
         u8* pAnimations;
 
         pAnimations = g_SpriteAnimPackageDirs5.pAnimations;
-        func_80023B84(pSpriteData, ((u16*)pAnimations)[pArgs[0] + 1] + (s32)pAnimations, pSpriteData->pVramData);
+        SpriteSpawnChild(pSpriteData, ((u16*)pAnimations)[pArgs[0] + 1] + (s32)pAnimations, pSpriteData->pVramData);
         break;
     }
     case 0xE0:
-        func_80023B84(pSpriteData, pArgs + (((s8)pArgs[1] << 8) + pArgs[0]), pSpriteData->pVramData);
+        SpriteSpawnChild(pSpriteData, pArgs + (((s8)pArgs[1] << 8) + pArgs[0]), pSpriteData->pVramData);
         break;
     case 0xAD:
         SPRITE_BITS(pSpriteData)->unkA8_1 = pArgs[0];
@@ -1126,7 +1126,7 @@ void SpriteCopyIVec3(IVEC3* pDest, IVEC3* pSrc) {
 
 void SpriteSetSemiTransparent(SpriteData* pSpriteData) {
     pSpriteData->prim |= 1;
-    func_8001F6B0(pSpriteData);
+    SpriteRefreshFrameColors(pSpriteData);
 }
 
 void SpriteSetColor(SpriteData *pSpriteData, u8 red, u8 green, u8 blue) {
@@ -1134,7 +1134,7 @@ void SpriteSetColor(SpriteData *pSpriteData, u8 red, u8 green, u8 blue) {
     pSpriteData->green = green;
     pSpriteData->blue = blue;
     pSpriteData->prim &= 0xFE;
-    func_8001F6B0(pSpriteData);
+    SpriteRefreshFrameColors(pSpriteData);
 }
 
 void SpriteSetSpeedScale(SpriteData* pSpriteData, u32 speedScale) {
@@ -1278,7 +1278,7 @@ void SpriteSaveAnimState(SpriteData* pSpriteData, SpriteAnimState* pState) {
     pState->scale = (u16)pSpriteData->scale;
 }
 
-void SpriteSetFieldB0(SpriteData* pSpriteData, u8 animFlags) {
+void SpriteSetAnimFlags(SpriteData* pSpriteData, u8 animFlags) {
     pSpriteData->flags_0xB0.bytes[0] = animFlags;
 }
 
@@ -1412,7 +1412,7 @@ typedef struct {
 // the animation's frame lists, by how many directions the animation is drawn for (one, four
 // or eight, with the left-facing ones drawn flipped). When that changes the direction of a
 // running animation, its new script is run up to where the old one was.
-void func_800223B0(SpriteData* pSpriteData, s16 angle) {
+void SpriteSetFacing(SpriteData* pSpriteData, s16 angle) {
     SpriteAnimEntry* pAnim;
     void* pOldBytecode;
     u32 oldDirection;

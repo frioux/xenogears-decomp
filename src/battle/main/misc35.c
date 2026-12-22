@@ -322,12 +322,12 @@ extern void SpriteSetSVec(SVECTOR *pVector, s16 x, s16 y, s16 z);
 extern void SpriteSetMoveSpeed(SpriteData *pSpriteData, s32 speed);
 extern s16 SpriteComputeAngleFromPoints(DVECTOR from, DVECTOR to);
 extern void SpriteSetDirection(SpriteData *pSpriteData, s16 direction);
-extern void func_800223B0(SpriteData* pSpriteData, s32 animId);
+extern void SpriteSetFacing(SpriteData* pSpriteData, s32 animId);
 extern void SpritePlayAnimation(SpriteData *pSpriteData, s32 animId);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern void BattleRunSpriteScriptOp(SpriteData *pSpriteData, s32 mode, void *pValue);
 extern void BattleEaseShakeTo(SVECTOR *pTarget, s32 frames);
-extern void func_80023538(SpriteData *pSpriteData, u8 *pScript);
+extern void SpriteSetAnimEntry(SpriteData *pSpriteData, u8 *pScript);
 extern void BattleCreateActorDistanceWaitTask(SpriteData *pSpriteData, s32 minDistance, void *pCallback);
 extern void BattleActorUpdateFallMotion(SpriteData *pSpriteData);
 extern void BattleActorStartJumpToTarget(SpriteData *pSpriteData);
@@ -343,7 +343,7 @@ extern void AnimScriptStackPushU24(SpriteData *pSpriteData, s32 value);
 extern s32 AnimScriptStackPopU24(SpriteData *pSpriteData);
 extern s32 AnimScriptStackPopU8(SpriteData *pSpriteData);
 extern void AnimScriptStackPushU8(SpriteData *pSpriteData, u8 value);
-extern void func_8001FBE4(SpriteData *pSpriteData, s32 code, u8 *pArgs);
+extern void SpriteAnimScriptExecCommand(SpriteData *pSpriteData, s32 code, u8 *pArgs);
 
 typedef void (*SpriteScriptCallback)(SpriteData *pSpriteData);
 
@@ -443,7 +443,7 @@ dispatch:
             pTarget = pSpriteData->pTargetEntitySprite;
             pScript = (u8 *)pSpriteData->pSpriteBytecode + SCRIPT_JUMP_AT(pArgs);
             pTarget->flags_0xAC.bytes[3] = BATTLE_ANIM_ID_DEFAULT;
-            func_80023538(pTarget, pScript);
+            SpriteSetAnimEntry(pTarget, pScript);
             break;
         }
         case 0xFB:
@@ -548,9 +548,9 @@ dispatch:
             target.vx = pTarget->position.x >> 16;
             target.vy = pTarget->position.z >> 16;
             SpriteSetDirection(pSpriteData, SpriteComputeAngleFromPoints(target, self));
-            func_800223B0(pSpriteData, SpriteComputeAngleFromPoints(target, self));
+            SpriteSetFacing(pSpriteData, SpriteComputeAngleFromPoints(target, self));
             SpriteSetDirection(pTarget, SpriteComputeAngleFromPoints(self, target));
-            func_800223B0(pTarget, SpriteComputeAngleFromPoints(self, target));
+            SpriteSetFacing(pTarget, SpriteComputeAngleFromPoints(self, target));
             break;
         }
         case 0xA4: {
@@ -846,12 +846,12 @@ dispatch:
             return;
         }
         case 0xC8:
-            func_8001FBE4(pSpriteData, pArgs[0], AnimScriptResolveVariablePointer(pSpriteData, pArgs + 1));
+            SpriteAnimScriptExecCommand(pSpriteData, pArgs[0], AnimScriptResolveVariablePointer(pSpriteData, pArgs + 1));
             break;
         case 0x9F:
             break;
         default:
-            func_8001FBE4(pSpriteData, code, pArgs);
+            SpriteAnimScriptExecCommand(pSpriteData, code, pArgs);
             break;
         }
         pSpriteData->pSpriteBytecode = (u8 *)pSpriteData->pSpriteBytecode + g_AnimScriptCommandLengths[code];

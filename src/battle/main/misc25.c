@@ -323,7 +323,7 @@ void BattleSetPartVisibility(BattleModel *pModel, BattleModelNode *pNode, s32 fl
 // Callback the work list runs every frame (TimerWorkListSetTaskCallback).
 typedef void (*BattleWorkCallback)(void *pTask);
 
-// Appended block of the per-part task func_80023FD8 allocates (same layout as
+// Appended block of the per-part task AnimTaskSpawnAt allocates (same layout as
 // lib_gear's LibGearJointTask). Its byte offset is the s16 at +0xBE of the task,
 // which is the sprite's allocatedDataSize.
 typedef struct {
@@ -347,7 +347,7 @@ typedef struct {
     /* 0x13 */ u8 followPart; // non-zero: installs BattleSpriteFollowPartTask as the task callback
 } BattlePartInfo; // Size: 0x14
 
-// Task func_80023FD8 allocates for one part: a SpriteData at +0x38 and, at the
+// Task AnimTaskSpawnAt allocates for one part: a SpriteData at +0x38 and, at the
 // byte offset the sprite records in its allocatedDataSize (+0xBE), the appended
 // BattlePartNode above.
 typedef struct {
@@ -355,9 +355,9 @@ typedef struct {
     /* 0x38 */ SpriteData sprite;
 } BattlePartTask;
 
-extern BattlePartTask *func_80023FD8(s32 animIndex, void *pAnimFile, void *pOffset, s32 nodeSize);
+extern BattlePartTask *AnimTaskSpawnAt(s32 animIndex, void *pAnimFile, void *pOffset, s32 nodeSize);
 extern void SpriteSetDirection(SpriteData *pSprite, s16 direction);
-extern void func_800223B0(SpriteData* pSpriteData, s32 animId);
+extern void SpriteSetFacing(SpriteData* pSpriteData, s32 animId);
 extern void SpriteSetScale(SpriteData *pSprite, s16 scale);
 extern BattleWorkCallback WorkListTaskGetTaskCallback(void *pTask);
 extern void TimerWorkListSetTaskCallback(void *pTask, BattleWorkCallback pCallback);
@@ -369,10 +369,10 @@ void BattleCreateModelPartTask(void *pAnimFile, s32 animIndex, void *pOffset, s1
     SpriteData *pSprite;
     BattlePartNode *pNode;
 
-    pTask = func_80023FD8(animIndex, pAnimFile, pOffset, sizeof(BattlePartNode));
+    pTask = AnimTaskSpawnAt(animIndex, pAnimFile, pOffset, sizeof(BattlePartNode));
     pSprite = &pTask->sprite;
     SpriteSetDirection(pSprite, direction);
-    func_800223B0(pSprite, direction);
+    SpriteSetFacing(pSprite, direction);
     SpriteSetScale(pSprite, scale);
     pNode = (BattlePartNode *)((u8 *)pTask + pSprite->allocatedDataSize);
     pNode->pModel = pModel;

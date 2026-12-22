@@ -32,7 +32,7 @@ extern void BattleSetActorTargetFromPathPosition(BattleSpriteState *pActor);
 extern void BattleActorSnapToTargetAndFace(SpriteData *pSprite, SpriteData *pTarget);
 extern void BattleStartMoveToTargetPosition(BattleSpriteState *pActor, s32 animId);
 extern u8 *TimerWorkListAllocateTask(void *pList, s32 size);
-extern SpriteData *func_80023B84(SpriteData *pActor, u8 *pEntry, SpriteAnimPackage *pPackage);
+extern SpriteData *SpriteSpawnChild(SpriteData *pActor, u8 *pEntry, SpriteAnimPackage *pPackage);
 extern void TimerWorkListSetTaskCallback(void *pTask, void *pCallback);
 extern u16 g_BattleConditionAnimIds[];
 extern s32 BattleGetActorConditionCode(); // called without a prototype
@@ -405,7 +405,7 @@ void BattleCreateSlotAnimationTask(SpriteData *pActor, s32 animId) {
     pEntry = (u8 *)(offset + (s32)pAnims);
     saved = g_FlagTimerWorkListAdds;
     g_FlagTimerWorkListAdds = 0;
-    pNew = func_80023B84(pActor, pEntry, pPackage);
+    pNew = SpriteSpawnChild(pActor, pEntry, pPackage);
     flags = pNew->flags_0xB0.flags;
     pNew->flags_0xAC.bytes[3] = animId;
     pNew->pTargetEntitySprite = pActor;

@@ -642,7 +642,7 @@ void MenuBuildSlotLabelPrims(void) {
             if (g_MenuSlotResourceIds[i] != 0xFFFF) {
                 count = SLOT.labelGlyphCount;
                 SLOT.labelGlyphCount +=
-                    func_8002675C(g_Menu->resources, g_MenuSlotResourceIds[i],
+                    MenuResourceBuildScaledPolys(g_Menu->resources, g_MenuSlotResourceIds[i],
                                   &SLOT.labelGlyphs[count][0],
                                   g_Menu->renderContext, j * 0x50 + g_MenuSlotResourceXs[i],
                                   g_MenuSlotResourceYs[i], 0x1000);
@@ -788,7 +788,7 @@ void MenuBuildGlyphTexture(s32 index) {
     HeapFree(pBits);
     HeapFree(pTexture);
 }
-s32 func_8002675C(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
+s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
 void MenuSetPlayTimeDigits(u32 value);
 
 extern s32 g_MenuPlayTimeQuadXs[];
@@ -796,22 +796,22 @@ extern s32 g_MenuPlayTimeQuadXs[];
 void MenuBuildPlayTimePrims(MenuSaveSlot* pSave) {
     s32 i;
 
-    func_8002675C(g_Menu->resources, 0xEE, g_Menu->pPrimBuffer->playTimeGlyphs[0],
+    MenuResourceBuildScaledPolys(g_Menu->resources, 0xEE, g_Menu->pPrimBuffer->playTimeGlyphs[0],
                   g_Menu->renderContext, g_MenuPlayTimeQuadXs[0], 0x7A, 0x1000);
-    func_8002675C(g_Menu->resources, 0xEE, g_Menu->pPrimBuffer->playTimeGlyphs[2],
+    MenuResourceBuildScaledPolys(g_Menu->resources, 0xEE, g_Menu->pPrimBuffer->playTimeGlyphs[2],
                   g_Menu->renderContext, g_MenuPlayTimeQuadXs[1], 0x7A, 0x1000);
     MenuSetPlayTimeDigits(*(u32*)pSave);
     for (i = 0; i < (s32)ARRAY_COUNT(g_Menu->playTimeDigitIds); i++) {
-        func_8002675C(g_Menu->resources, g_Menu->playTimeDigitIds[i], g_Menu->pPrimBuffer->playTimeGlyphs[i + 4],
+        MenuResourceBuildScaledPolys(g_Menu->resources, g_Menu->playTimeDigitIds[i], g_Menu->pPrimBuffer->playTimeGlyphs[i + 4],
                       g_Menu->renderContext, g_MenuPlayTimeQuadXs[i + 2], 0x7A, 0x1000);
     }
-    func_8002675C(g_Menu->resources, 0x17, g_Menu->pPrimBuffer->saveNumberPrims[0], g_Menu->renderContext, 0x8,
+    MenuResourceBuildScaledPolys(g_Menu->resources, 0x17, g_Menu->pPrimBuffer->saveNumberPrims[0], g_Menu->renderContext, 0x8,
                   0x66, 0x1000);
-    func_8002675C(g_Menu->resources, 0x32, g_Menu->pPrimBuffer->saveNumberPrims[1], g_Menu->renderContext, 0x10,
+    MenuResourceBuildScaledPolys(g_Menu->resources, 0x32, g_Menu->pPrimBuffer->saveNumberPrims[1], g_Menu->renderContext, 0x10,
                   0x66, 0x1000);
-    func_8002675C(g_Menu->resources, (pSave->index + 1) / 10, g_Menu->pPrimBuffer->saveNumberPrims[2],
+    MenuResourceBuildScaledPolys(g_Menu->resources, (pSave->index + 1) / 10, g_Menu->pPrimBuffer->saveNumberPrims[2],
                   g_Menu->renderContext, 0x10, 0x6E, 0x1000);
-    func_8002675C(g_Menu->resources, (pSave->index + 1) % 10, g_Menu->pPrimBuffer->saveNumberPrims[3],
+    MenuResourceBuildScaledPolys(g_Menu->resources, (pSave->index + 1) % 10, g_Menu->pPrimBuffer->saveNumberPrims[3],
                   g_Menu->renderContext, 0x18, 0x6E, 0x1000);
 }
 
@@ -819,7 +819,7 @@ extern u32 g_MenuSlotSpriteX[];
 extern u32 g_MenuSlotSpriteY[];
 
 void MenuDrawSlotSprite(u8 slot, MenuSaveSlot* pSave) {
-    func_8002675C(g_Menu->resources, pSave->characterIds[slot] + MENU_TEX_CHARACTER_PORTRAITS_SMALL,
+    MenuResourceBuildScaledPolys(g_Menu->resources, pSave->characterIds[slot] + MENU_TEX_CHARACTER_PORTRAITS_SMALL,
                   g_Menu->pPrimBuffer->slots[slot].portrait, g_Menu->renderContext,
                   g_MenuSlotSpriteX[slot], g_MenuSlotSpriteY[slot], 0x1000);
 }
@@ -845,7 +845,7 @@ void MenuDrawSlotResourceSprites(u8 slot, MenuSaveSlot* pSave) {
     SLOT_PRIMS.statCount0 = 0;
     for (i = 0; i < MENU_SLOT_STAT_DIGIT_COUNT; i++) {
         if (g_Menu->digits[MENU_SLOT_STAT_DIGIT_START + i] != MENU_DIGIT_NONE) {
-            SLOT_PRIMS.statCount0 += func_8002675C(
+            SLOT_PRIMS.statCount0 += MenuResourceBuildScaledPolys(
                 g_Menu->resources, g_Menu->digits[MENU_SLOT_STAT_DIGIT_START + i],
                 SLOT_PRIMS.statGlyphs0[SLOT_PRIMS.statCount0],
                 g_Menu->renderContext, slot * 0x50 + g_MenuSlotDigitX + i * MENU_DIGIT_SPACING,

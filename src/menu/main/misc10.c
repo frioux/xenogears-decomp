@@ -61,7 +61,7 @@ void MenuCreateShoulderButtonUi(u8, u8);
 void MenuShutdown(void);
 void MenuClearSubMenuChoiceFlags(void);
 void MenuPlaySoundEffect(u8);
-s32 func_8002675C(MenuResourceDirectory*, u32, POLY_FT4*, s32, s32, s32, s32);
+s32 MenuResourceBuildScaledPolys(MenuResourceDirectory*, u32, POLY_FT4*, s32, s32, s32, s32);
 void SystemDecodeGlyphCodesN(u16*, u8*, int);
 s32 SystemRenderStringEntry(u8*, void*, s32, s32);
 void MenuSetStringPrimitives(MenuString*, s32, s32, s32);
@@ -213,7 +213,7 @@ void MenuBuildDressingRoomRowPrims(u8 slot, u8 mode, u8* pWorkspace, u32 value) 
             texId = g_MenuRowDigitTextureIds[slot * MENU_DRESSING_ROOM_DIGIT_COUNT + i];
             if (texId != MENU_DIGIT_NONE) {
                 g_Menu->pCommandPanel->digitPrimCount[slot] +=
-                    func_8002675C(g_Menu->resources, texId,
+                    MenuResourceBuildScaledPolys(g_Menu->resources, texId,
                         &g_Menu->pCommandPanel
                              ->digitPrims[slot][g_Menu->pCommandPanel->digitPrimCount[slot]][0],
                         g_Menu->renderContext, 0xD4 + i * 0x10, slot * FONT_LETTER_HEIGHT + 0x1F, 0x1000);

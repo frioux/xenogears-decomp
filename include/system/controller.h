@@ -100,7 +100,7 @@ extern int g_C1FramesSinceButtonRelease;
 extern int g_C2FramesSinceButtonRelease;
 
 // Timer interrupt count
-extern int g_SpuChannelMask;
+extern int g_PlayTimeVBlanks;
 
 // Analog => Stick mappings
 extern u_char g_ControllerStickToAnalogX[];

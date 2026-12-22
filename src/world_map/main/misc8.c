@@ -152,7 +152,7 @@ extern void ModelRenderPacket(ModelPart *pPart, void *pPacket, u_long *pOt, s32 
 extern s32 g_ModelRenderTestFlags;
 extern s32 g_BattleFramePolyCount;
 extern s32 g_BattleEmittedPacketCount;
-extern void func_800223B0(void *p, s32 angle);
+extern void SpriteSetFacing(void *p, s32 angle);
 extern void SpriteDrawFrame(void *p, u32 *pTbl);
 extern void GfxSetBaseMatrix(MATRIX *p);
 extern void AnimScriptTick(void *p);

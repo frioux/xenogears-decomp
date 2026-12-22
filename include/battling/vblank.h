@@ -9,6 +9,6 @@
 // loads it twice in a row. The main executable's and the pause menu's code do not match with
 // volatile, so include/system/controller.h declares it without.
 // Counted up by ControllerUpdate, the VSyncCallback handler.
-extern volatile int g_SpuChannelMask;
+extern volatile int g_PlayTimeVBlanks;
 
 #endif
