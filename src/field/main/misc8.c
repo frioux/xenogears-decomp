@@ -961,15 +961,6 @@ typedef struct {
     /* 0xA */ u_short unkA;
 } FieldActorTargetTrack; // Size: 0xC
 
-// PARKED (98.70%, 358 insns = retail's size). Registers only, apart from one delay slot: retail
-// keeps the tracked actor's turn (delta.vy) in $s0, triMaterial in $s1 and pActor in $s2; ours has
-// $s2, $s2 and $s1. The turn is held in 'angle' and then folded into the final angle. A separate
-// variable for it reloads or is 2-4 insns long (s16/s32, reusing stepX or stepZ); without one the
-// body is 98.92% but one insn long. The 0x400000 arm's rotation |= 0x8000 goes after both move
-// stores.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80082620);
-#else
 void func_80082620(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
     IVEC3 moveVec;
     VECTOR normal;
@@ -982,12 +973,13 @@ void func_80082620(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
     u_int triMaterial = 0;
     s32 limit;
     s32 angle;
+    s32 turn;
+    s32 temp;
     s32 distance;
     s32 posX;
     s32 posZ;
     s32 targetPosX;
     s32 targetPosZ;
-    FieldActor* pTracked;
     ActorData* pTarget;
 
     if (!((pActor->flags >> (pActor->walkmeshId + 3)) & 1)) {
@@ -998,13 +990,7 @@ void func_80082620(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
     pSprite = (SpritePhysicsView*)pFieldActor->pSpriteData;
     FieldGetVec2FromPolar(&moveVec, D_800ADFC4[(triMaterial >> 9) & 3],
         (g_FieldMaterialAngles[(triMaterial >> 11) & 7] + (u_short)g_FieldControl.angle) & 0xFFF);
-    if (pActor->scriptFlags.flags & 0x41800) {
-        if (triMaterial & 0x4000) {
-            pActor->move.vx += moveVec.x;
-            pActor->move.vy += moveVec.y;
-            pActor->move.vz += moveVec.z;
-        }
-    } else {
+    if (!(pActor->scriptFlags.flags & 0x41800)) {
         s32 height = pActor->fallSpeed;
 
         if (triMaterial & 0x420000) {
@@ -1054,10 +1040,12 @@ void func_80082620(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
                 pActor->move.vz += stepZ;
             }
             if (triMaterial & 0x8000) {
-                pActor->move.vx += moveVec.x;
-                pActor->move.vy += moveVec.y;
-                pActor->move.vz += moveVec.z;
+                addVector(&pActor->move, (VECTOR*)&moveVec);
             }
+        }
+    } else {
+        if (triMaterial & 0x4000) {
+            addVector(&pActor->move, (VECTOR*)&moveVec);
         }
     }
 
@@ -1067,27 +1055,27 @@ void func_80082620(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
                 pActor->pTargetTrack = HeapAlloc(0xC, 0);
                 pActor->flags134 |= 0x80;
             }
-            pTracked = g_FieldActors;
-            delta.vx = pTracked[pActor->canInteract].rotation.x -
+            delta.vx = g_FieldActors[pActor->canInteract].rotation.x -
                 ((FieldActorTargetTrack*)pActor->pTargetTrack)->rotationX;
-            delta.vy = pTracked[pActor->canInteract].rotation.y -
+            delta.vy = g_FieldActors[pActor->canInteract].rotation.y -
                 ((FieldActorTargetTrack*)pActor->pTargetTrack)->rotationY;
-            angle = delta.vy;
-            delta.vz = pTracked[pActor->canInteract].rotation.z -
+            turn = delta.vy;
+            delta.vz = g_FieldActors[pActor->canInteract].rotation.z -
                 ((FieldActorTargetTrack*)pActor->pTargetTrack)->rotationZ;
             ((FieldActorTargetTrack*)pActor->pTargetTrack)->rotationY =
-                pTracked[pActor->canInteract].rotation.y;
+                g_FieldActors[pActor->canInteract].rotation.y;
             pTarget = g_FieldActors[pActor->canInteract].pActorData;
             targetPosX = pTarget->position.vx;
             posX = pActor->position.vx;
             posZ = pActor->position.vz;
             targetPosZ = pTarget->position.vz;
             if (!(pActor->rotation.vx & 0x8000)) {
-                ((FieldActorTargetTrack*)pActor->pTargetTrack)->distance =
-                    FieldGetActorDistance2D(actorIndex, pActor->canInteract);
+                temp = FieldGetActorDistance2D(actorIndex, pActor->canInteract);
+                ((FieldActorTargetTrack*)pActor->pTargetTrack)->distance = temp;
             }
             distance = ((FieldActorTargetTrack*)pActor->pTargetTrack)->distance;
-            angle = (s16)ratan2(targetPosZ - posZ, targetPosX - posX) - angle - 0x800;
+            temp = (s16)ratan2(targetPosZ - posZ, targetPosX - posX) - turn;
+            angle = temp - 0x800;
             pActor->move.vx += targetPosX + ((rsin(angle) * distance) << 4) - posX;
             pActor->move.vz += targetPosZ + ((rcos(angle) * distance) << 4) - posZ;
         }
@@ -1101,7 +1089,6 @@ void func_80082620(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
         g_FieldActorModelPointerIndex++;
     }
 }
-#endif
 
 
 
