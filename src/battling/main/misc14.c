@@ -481,19 +481,25 @@ typedef struct {
     /* 0x18 */ BattlePartDesc *pPartDescs;
 } Misc14EntryList; // Size: 0x1C
 
-// PARKED 97.91%, 592 bytes = retail. Only residual: retail's 'move s1,s0' (the script base loop 2
-// adds) sits after HeapAlloc returns; ours is before HeapSetCurrentContentType. Mechanism (sched1
-// dump): base is set before the calls (that is why it gets a saved register) and sched1 should sink
-// it to just before 'pScript = pCfg->specs', which overwrites its source. It cannot, because the
-// parameter crosses no call: cse replaces its later uses by pCfg (whose last use is later), so
-// sched1 pins the copy above the next call. Proof: with 'pCfg = pScript' written after HeapAlloc
-// and pScript used before it, the copy lands exactly where retail has it (but then pCfg and pScript
-// swap s0/t1). Needed: a use of pScript between the calls that survives cse while pCfg is copied
-// first. Ruled out: 1800 position/source mixes of base, all positions of the pCfg copy, loop notes
-// at every statement, a second config or cursor variable for loop 2, a void* or BattleAnimConfig*
-// parameter with its own cursor, chained assignments, and identical if/else arms around every run of
-// statements up to the first loop (5 differing lines at best). The same three lines differ
-// under gcc 2.6.3 and at -G8, so the configuration is not the cause.
+// PARKED 97.91%, 592 bytes = retail. Only residual: retail's 'move s1,s0' (the script base loop 2 adds)
+// sits after HeapAlloc returns; here it is before HeapSetCurrentContentType.
+// Likely cause: retail had two 'if's whose bodies were dead, each ending a basic block and deleted by the last
+// jump pass: one at the very top, before pNodes is read, and one right after HeapAlloc. It matches
+// exactly with
+//     if (pNode == NULL) { i = 1; }
+//     pNodes = ((Misc14EntryList *)pNode->pData)->pNodes;
+//     pCfg = (BattleAnimConfig *)pScript;
+//     pAnim->pConfig = pCfg;
+//     base = (u32)pScript;
+//     HeapSetCurrentContentType(0x10);
+//     pEntry = HeapAlloc(...);
+//     if (pEntry == NULL) { i = 1; }
+// and the rest as below. These look like checks whose handling did nothing, but the dead assignment is
+// a probe. The assigned variable must be one the function also reads: an empty body, a __LINE__ local,
+// an empty inline handler or an error variable never read is removed too early (30 forms of check
+// macro). After HeapAlloc an empty do-while(0) macro does the same as the second 'if'; nothing but an
+// 'if' has been found for the first. A test of pScript or pAnim at the top does not match.
+// func_80099AC0 (field misc12.c) shows the same trace.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", BattleDecodePartAnim);
 #else
