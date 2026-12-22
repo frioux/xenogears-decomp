@@ -354,7 +354,7 @@ extern SoundSpuMemoryBlock g_SoundSpuMemoryBlocks[MAX_SPU_MEMORY_BLOCKS];
 extern s32 g_SoundUploadDestBuffer;
 extern s32 g_SoundUploadSourceAddr;
 extern s32 g_SoundUploadBytesRemaining;
-extern u_long g_unk_SoundEvent; // Event Descriptor
+extern u_long g_SoundTimerEvent; // Event Descriptor
 
 extern SoundFile* g_SoundSedsLinkedList;
 extern s32 g_SoundEnvelopeStepHandlers[]; // AudioEnvelope step handler table
@@ -364,7 +364,7 @@ extern int g_SoundWdsCurSpuAddress;
 extern int g_SoundWdsRemainingBytes;
 
 extern short g_SoundSpuErrorId;
-extern long g_unk_VoicesNeedingProcessing;
+extern long g_SoundForcedKeyOffFlags;
 extern AudioManager* g_SoundAudioManagerListHead;
 extern short g_SoundControlFlags;
 extern SpuIRQCallbackProc g_SoundSpuIrqCallbackFn;
