@@ -2828,7 +2828,186 @@ void FieldFreeScratchpad(int size) {
     g_FieldScratchpadOffset -= size;
 }
 
-INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007CD80);
+// Declared as an array here: reading the count as element 0 keeps retail's address-register load
+extern s16 g_FieldWalkmeshTriCount[];
+
+// Walks the walkmesh from pPos clamped to the scroll limits towards pPos. Returns -1 when the walk
+// leaves the mesh, with the crossed edge in pPoints and the two positions in pOut
+int func_8007CD80(VECTOR* pPos, SVECTOR* pPoints, SVec4* pOut) {
+    SVECTOR ground;
+    VECTOR normal;
+    long nOpz;
+    FieldWalkmeshTriangleRecord* pTri;
+    FieldWalkmeshVertexRecord* pVerts;
+    s16* pCount;
+    FieldWalkmeshTriangleRecord** ppTri;
+    FieldWalkmeshVertexRecord** ppVerts;
+    int x;
+    int z;
+    int tx;
+    int tz;
+    int clampX;
+    int clampZ;
+    int nPos;
+    int nRef;
+    int nTri;
+    int nSavedTri;
+    int nMask;
+    int vA;
+    int vB;
+    int vC;
+    int i;
+
+    tx = ((s16*)&pPos->vx)[1];
+    tz = ((s16*)&pPos->vz)[1];
+    pCount = g_FieldWalkmeshTriCount;
+    ppTri = (FieldWalkmeshTriangleRecord**)((u8*)pCount - 0x34);
+    ppVerts = (FieldWalkmeshVertexRecord**)((u8*)pCount - 0x24);
+    pTri = ppTri[*pCount];
+    pVerts = ppVerts[*pCount];
+    nPos = (tx << 16) + tz;
+    x = tx;
+    z = tz;
+
+    if (x < g_Scene.scrollLimits[0]) {
+        clampX = g_Scene.scrollLimits[0];
+    } else if (g_Scene.scrollLimits[0] + g_Scene.scrollLimits[2] < x) {
+        clampX = g_Scene.scrollLimits[0] + g_Scene.scrollLimits[2];
+    } else {
+        clampX = x;
+    }
+    if (g_Scene.scrollLimits[1] < z) {
+        clampZ = g_Scene.scrollLimits[1];
+    } else if (z < g_Scene.scrollLimits[1] + g_Scene.scrollLimits[3]) {
+        clampZ = g_Scene.scrollLimits[1] + g_Scene.scrollLimits[3];
+    } else {
+        clampZ = z;
+    }
+    nRef = (clampX << 16) + clampZ;
+
+    nTri = func_8007B1C4(clampX, clampZ, g_FieldWalkmeshTriCount[0] - 1, &ground, &normal);
+
+    for (i = 0; i < 0xF0; i++) {
+        nSavedTri = nTri;
+        vA = (pVerts[pTri[nTri].v0].vx << 16) + pVerts[pTri[nTri].v0].vz;
+        vB = (pVerts[pTri[nTri].v1].vx << 16) + pVerts[pTri[nTri].v1].vz;
+        vC = (pVerts[pTri[nTri].v2].vx << 16) + pVerts[pTri[nTri].v2].vz;
+
+        gte_ldsxy3(vA, vB, nPos);
+        gte_nclip();
+        gte_stopz(&nOpz);
+        gte_ldsxy3(vB, vC, nPos);
+        gte_nclip();
+        nMask = (u_long)nOpz >> 31;
+        gte_stopz(&nOpz);
+        gte_ldsxy3(vC, vA, nPos);
+        gte_nclip();
+        if (nOpz < 0) {
+            nMask |= 2;
+        }
+        gte_stopz(&nOpz);
+        if (nOpz < 0) {
+            nMask |= 4;
+        }
+
+        switch (nMask) {
+        case 0:
+            i = 0xFF;
+            break;
+        case 1:
+            nTri = pTri[nTri].n0;
+            break;
+        case 2:
+            nTri = pTri[nTri].n1;
+            break;
+        case 3:
+            gte_ldsxy3(vB, nPos, nRef);
+            gte_nclip();
+            gte_stopz(&nOpz);
+            if (nOpz < 0) {
+                nTri = pTri[nTri].n0;
+                nMask = 1;
+            } else {
+                nTri = pTri[nTri].n1;
+                nMask = 2;
+            }
+            break;
+        case 4:
+            nTri = pTri[nTri].n2;
+            break;
+        case 5:
+            gte_ldsxy3(vA, nPos, nRef);
+            gte_nclip();
+            gte_stopz(&nOpz);
+            if (nOpz < 0) {
+                nTri = pTri[nTri].n2;
+                nMask = 4;
+            } else {
+                nTri = pTri[nTri].n0;
+                nMask = 1;
+            }
+            break;
+        case 6:
+            gte_ldsxy3(vC, nPos, nRef);
+            gte_nclip();
+            gte_stopz(&nOpz);
+            if (nOpz < 0) {
+                nTri = pTri[nTri].n1;
+                nMask = 2;
+            } else {
+                nTri = pTri[nTri].n2;
+                nMask = 4;
+            }
+            break;
+        case 7:
+            nTri = -1;
+            break;
+        }
+
+        if (!(g_FieldWalkmeshMaterialFlags[pTri[nTri].material] & 0x800000)) {
+            nTri = -1;
+            break;
+        }
+        if (nTri == -1) {
+            break;
+        }
+    }
+
+    if (nTri == -1 || i == 0xF0) {
+        switch (nMask) {
+        case 1:
+            pPoints[0].vx = pVerts[pTri[nSavedTri].v0].vx;
+            pPoints[0].vy = pVerts[pTri[nSavedTri].v0].vy;
+            pPoints[0].vz = pVerts[pTri[nSavedTri].v0].vz;
+            pPoints[1].vx = pVerts[pTri[nSavedTri].v1].vx;
+            pPoints[1].vy = pVerts[pTri[nSavedTri].v1].vy;
+            pPoints[1].vz = pVerts[pTri[nSavedTri].v1].vz;
+            break;
+        case 2:
+            pPoints[0].vx = pVerts[pTri[nSavedTri].v1].vx;
+            pPoints[0].vy = pVerts[pTri[nSavedTri].v1].vy;
+            pPoints[0].vz = pVerts[pTri[nSavedTri].v1].vz;
+            pPoints[1].vx = pVerts[pTri[nSavedTri].v2].vx;
+            pPoints[1].vy = pVerts[pTri[nSavedTri].v2].vy;
+            pPoints[1].vz = pVerts[pTri[nSavedTri].v2].vz;
+            break;
+        case 4:
+            pPoints[0].vx = pVerts[pTri[nSavedTri].v2].vx;
+            pPoints[0].vy = pVerts[pTri[nSavedTri].v2].vy;
+            pPoints[0].vz = pVerts[pTri[nSavedTri].v2].vz;
+            pPoints[1].vx = pVerts[pTri[nSavedTri].v0].vx;
+            pPoints[1].vy = pVerts[pTri[nSavedTri].v0].vy;
+            pPoints[1].vz = pVerts[pTri[nSavedTri].v0].vz;
+            break;
+        }
+        pOut->x = x;
+        pOut->y = z;
+        pOut->z = clampX;
+        pOut->w = clampZ;
+        return -1;
+    }
+    return 0;
+}
 
 // Round 587: unparked and re-measured exactly as the note above records - 86.66%, 1092 bytes (retail's own size), 178 differing lines, so nothing above is stale. Two residuals named straight off the head of the diff, both inside item 3 (the prologue interleave), and both LEFT UNTRIED so the next lane does not re-derive them:
 //    (a) the argument spills are ordered differently: retail issues sw a1,32(sp) AFTER the nine saves and ours BEFORE them, and retail then loads position.vx, moveModified.vx, position.vz, moveModified.vz as one contiguous group into a1, v1, a3, a0 and adds position-first (addu v1,a1,v1) where ours loads position.vx into v1, moveModified.vz into v0, i.e. ours already loses the 4-load group at the first reload. So the lever to try is a reload-order one, not a register one.
