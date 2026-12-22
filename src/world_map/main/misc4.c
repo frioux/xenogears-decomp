@@ -25,7 +25,7 @@
 
 // the level g_WorldMapScreenCenterY sits at: the level each slot handler starts its mode at, and
 // the floor misc12_b clamps the map's fade back to (misc7.c's slot fade level is another value).
-#define WORLD_MAP_FADE_LEVEL_BASE 0x78
+#define WORLD_MAP_SCREEN_CENTER_Y 0x78
 
 // the camera height the two slot handlers that bring the camera back start it at,
 // WorldMapResetActorSlotWithSound and WorldMapInitActorSlotTimer40 (0x200 in the map's 12.4
@@ -364,7 +364,7 @@ s32 WorldMapResetActorSlotWithSound(s32 index) {
     WorldMapActor *p;
 
     p = g_WorldMapSlots + index;
-    g_WorldMapScreenCenterY = WORLD_MAP_FADE_LEVEL_BASE;
+    g_WorldMapScreenCenterY = WORLD_MAP_SCREEN_CENTER_Y;
     g_WorldMapCameraHeight = WORLD_MAP_CAMERA_HEIGHT_BASE;
     p->state = 0;
     p->unk58 = 0;
@@ -860,7 +860,7 @@ s32 WorldMapInitActorSlotTimer40(s32 index) {
     WorldMapActor *p;
 
     p = g_WorldMapSlots;
-    g_WorldMapScreenCenterY = WORLD_MAP_FADE_LEVEL_BASE;
+    g_WorldMapScreenCenterY = WORLD_MAP_SCREEN_CENTER_Y;
     g_WorldMapCameraHeight = WORLD_MAP_CAMERA_HEIGHT_BASE;
     g_WorldMapRotationMatrixValid = 0;
     p = p + index;

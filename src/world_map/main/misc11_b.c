@@ -83,7 +83,7 @@ extern s32 g_WorldMapMode;
 extern WorldMapTrail g_WorldMapTrail[];
 extern s16 g_WorldMapTrailCursor;
 extern s32 g_WorldMapPlayerRotation;
-extern void *D_8009BE00[];
+extern void *g_WorldMapActorAnimFile2[];
 
 extern s32 WorldMapInitPartyActorSlot(WorldMapActor *, s32);
 extern void WorldMapInitSpriteGroupSprites(s32, void *, void *);
@@ -352,7 +352,7 @@ int WorldMapModeInitPartyActor2(int index) {
 int WorldMapInitPartyActorSprite2(int index) {
     WorldMapActor *pActor = &g_WorldMapSlots[index];
 
-    pActor->pSprite = SpriteAllocFromAnimFile(D_8009BE00[0], 0x100, 0x1FB, 0x280, 0x100, 0x40);
+    pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapActorAnimFile2[0], 0x100, 0x1FB, 0x280, 0x100, 0x40);
     SpritePlayAnimation(pActor->pSprite, 0);
     SpriteSetScale(pActor->pSprite, 0x2000);
     pActor->pSprite->flags &= ~4;

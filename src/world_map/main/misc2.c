@@ -33,7 +33,7 @@
 #define SPU_VOL_MAX 0x7F
 
 // the random timers are the SlotBlock the save slot copies whole: this many halfwords
-#define WORLD_MAP_RANDOM_TIMER_SLOTS 16
+#define WORLD_MAP_ENCOUNTER_TIMER_COUNT 16
 
 // a tile group's record block: it is what WorldMapRollEncounter copies into the game's
 // skin records, and the zone rows of tile counts follow it
@@ -222,7 +222,7 @@ typedef struct {
     /* 0x110 */ MATRIX composite;
     /* 0x130 */ MATRIX view;
     /* 0x150 */ MATRIX rotation;
-} WorldMapSlotScratch; // Size: 0x170
+} WorldMapShadowScratch; // Size: 0x170
 
 // Draws a quad lying on the ground at every slot position added this frame, then
 // empties the list. The object differs from splat's only in the %lo(D_1F800xxx) names it
@@ -232,7 +232,7 @@ typedef struct {
 // use keeps 0x1F800110 in a register).
 void WorldMapDrawShadows(void) {
     long flag;
-    WorldMapSlotScratch* pScratch;
+    WorldMapShadowScratch* pScratch;
     Vector16* pPos;
     POLY_FT4* pPrim;
     s32 camX;
@@ -241,7 +241,7 @@ void WorldMapDrawShadows(void) {
     s32 i;
 
     if (g_WorldMapShadowCount != 0) {
-        pScratch = (WorldMapSlotScratch*)0x1F800000;
+        pScratch = (WorldMapShadowScratch*)0x1F800000;
         pScratch->corners[0].vx = -0x10;
         pScratch->corners[0].vz = 0x10;
         pScratch->corners[1].vx = 0x10;
@@ -436,7 +436,7 @@ void WorldMapInitEncounterTimers(void) {
     u16 flags;
     s16* p;
 
-    i = WORLD_MAP_RANDOM_TIMER_SLOTS - 1;
+    i = WORLD_MAP_ENCOUNTER_TIMER_COUNT - 1;
     p = g_WorldMapEncounterTimersLast;
     for (; i >= 0; i--) {
         *p = 0;

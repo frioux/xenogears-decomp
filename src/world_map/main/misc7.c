@@ -9,9 +9,9 @@
 
 // The fade table is 0xC0 halfword entries, filled by WorldMapUpdateScanlineAmplitudes; the slot's
 // fade level walks between these two bounds.
-#define WORLD_MAP_FADE_ENTRY_COUNT 0xC0
-#define WORLD_MAP_FADE_LEVEL_MAX 0x40
-#define WORLD_MAP_FADE_LEVEL_MIN 2
+#define WORLD_MAP_SCANLINE_COUNT 0xC0
+#define WORLD_MAP_SCANLINE_AMPLITUDE_MAX 0x40
+#define WORLD_MAP_SCANLINE_AMPLITUDE_MIN 2
 
 // The shade the fade quads are built with and reset to when a fade ends, and the shade
 // their RGB channels ramp up to (the fast fade steps by 4, so it stops one step short).
@@ -133,7 +133,7 @@ typedef struct {
     /* 0x24 */ u8 u3;
     /* 0x25 */ u8 v3;
     /* 0x26 */ u16 pad26;
-} WorldMapFadeQuad; // Size: 0x28
+} WorldMapScanlineQuad; // Size: 0x28
 
 // The world map frame render context g_WorldMapRenderContext points at: partial view of the
 // two ordering table heads it fills each frame.
@@ -778,18 +778,18 @@ s32 WorldMapInitScanlineNoise(s32 index) {
     u8 level;
     u8 code;
     u8 shade;
-    WorldMapFadeQuad *pQuad;
+    WorldMapScanlineQuad *pQuad;
     s32 i;
 
-    ppQuadBuffers[0] = HeapAlloc(WORLD_MAP_FADE_ENTRY_COUNT * sizeof(WorldMapFadeQuad), 0);
-    g_WorldMapScanlineQuadsSecond = HeapAlloc(WORLD_MAP_FADE_ENTRY_COUNT * sizeof(WorldMapFadeQuad), 0);
-    g_WorldMapScanlineAmplitudes = HeapAlloc(WORLD_MAP_FADE_ENTRY_COUNT * sizeof(u16), 0);
+    ppQuadBuffers[0] = HeapAlloc(WORLD_MAP_SCANLINE_COUNT * sizeof(WorldMapScanlineQuad), 0);
+    g_WorldMapScanlineQuadsSecond = HeapAlloc(WORLD_MAP_SCANLINE_COUNT * sizeof(WorldMapScanlineQuad), 0);
+    g_WorldMapScanlineAmplitudes = HeapAlloc(WORLD_MAP_SCANLINE_COUNT * sizeof(u16), 0);
     i = 0;
     level = 9;
     code = 0x2C;
-    pQuad = (WorldMapFadeQuad *)ppQuadBuffers[0];
+    pQuad = (WorldMapScanlineQuad *)ppQuadBuffers[0];
     shade = WORLD_MAP_SHADE_NEUTRAL;
-    for (; i < WORLD_MAP_FADE_ENTRY_COUNT; i++) {
+    for (; i < WORLD_MAP_SCANLINE_COUNT; i++) {
         pQuad->code = code;
         pQuad->len = level;
         pQuad->r = shade;
@@ -808,20 +808,20 @@ s32 WorldMapInitScanlineNoise(s32 index) {
     pFill = g_WorldMapScanlineAmplitudes;
     // u16 local, not a literal: retail materialises the 1 once before the loop
     value = 1;
-    for (i = WORLD_MAP_FADE_ENTRY_COUNT - 1; i >= 0; i--) {
+    for (i = WORLD_MAP_SCANLINE_COUNT - 1; i >= 0; i--) {
         *pFill++ = value;
     }
     return 1;
 }
 s32 WorldMapDrawScanlineNoise(s32 index) {
-    WorldMapFadeQuad *pQuad = (WorldMapFadeQuad *)g_WorldMapScanlineQuads[g_WorldMapPrimPacketIndex];
+    WorldMapScanlineQuad *pQuad = (WorldMapScanlineQuad *)g_WorldMapScanlineQuads[g_WorldMapPrimPacketIndex];
     u16 *pFade = g_WorldMapScanlineAmplitudes;
     DR_MOVE *pMove;
     s32 delta;
     s32 i;
     RECT rect;
 
-    for (i = 0; i < WORLD_MAP_FADE_ENTRY_COUNT; i++) {
+    for (i = 0; i < WORLD_MAP_SCANLINE_COUNT; i++) {
         delta = rand() % *pFade - *pFade / 2;
         pFade++;
         pQuad->y0 = i;
@@ -896,7 +896,7 @@ s32 WorldMapUpdateScanlineAmplitudes(s32 index) {
         break;
     case 1:
         pFill = g_WorldMapScanlineAmplitudes;
-        for (i = WORLD_MAP_FADE_ENTRY_COUNT - 1; i >= 0; i--) {
+        for (i = WORLD_MAP_SCANLINE_COUNT - 1; i >= 0; i--) {
             *pFill++ = pSlot->unk50;
         }
         start = rand() & 0x3F;
@@ -933,26 +933,26 @@ s32 WorldMapUpdateScanlineAmplitudes(s32 index) {
     case 2:
         pFill = g_WorldMapScanlineAmplitudes;
         pSlot->unk50 += 1;
-        if (pSlot->unk50 > WORLD_MAP_FADE_LEVEL_MAX) {
-            pSlot->unk50 = WORLD_MAP_FADE_LEVEL_MAX;
+        if (pSlot->unk50 > WORLD_MAP_SCANLINE_AMPLITUDE_MAX) {
+            pSlot->unk50 = WORLD_MAP_SCANLINE_AMPLITUDE_MAX;
         }
-        for (i = WORLD_MAP_FADE_ENTRY_COUNT - 1; i >= 0; i--) {
+        for (i = WORLD_MAP_SCANLINE_COUNT - 1; i >= 0; i--) {
             *pFill++ = pSlot->unk50;
         }
         break;
     case 3:
         pFill = g_WorldMapScanlineAmplitudes;
         pSlot->unk50 -= 1;
-        if (pSlot->unk50 < WORLD_MAP_FADE_LEVEL_MIN) {
-            pSlot->unk50 = WORLD_MAP_FADE_LEVEL_MIN;
+        if (pSlot->unk50 < WORLD_MAP_SCANLINE_AMPLITUDE_MIN) {
+            pSlot->unk50 = WORLD_MAP_SCANLINE_AMPLITUDE_MIN;
         }
-        for (i = WORLD_MAP_FADE_ENTRY_COUNT - 1; i >= 0; i--) {
+        for (i = WORLD_MAP_SCANLINE_COUNT - 1; i >= 0; i--) {
             *pFill++ = pSlot->unk50;
         }
         break;
     case 4:
         pFill = g_WorldMapScanlineAmplitudes;
-        for (i = 0; i < WORLD_MAP_FADE_ENTRY_COUNT; i++) {
+        for (i = 0; i < WORLD_MAP_SCANLINE_COUNT; i++) {
             if ((rand() & 3) == 0) {
                 *pFill = (rand() & 0x3F) + 1;
             }
@@ -962,8 +962,8 @@ s32 WorldMapUpdateScanlineAmplitudes(s32 index) {
     case 5:
         pFill = g_WorldMapScanlineAmplitudes;
         // s16 local, not a literal: retail materialises the 2 once before the loop
-        level = WORLD_MAP_FADE_LEVEL_MIN;
-        for (i = WORLD_MAP_FADE_ENTRY_COUNT - 1; i >= 0; i--) {
+        level = WORLD_MAP_SCANLINE_AMPLITUDE_MIN;
+        for (i = WORLD_MAP_SCANLINE_COUNT - 1; i >= 0; i--) {
             *pFill++ = level;
         }
         break;

@@ -23,8 +23,8 @@
 // the four quads the frame projects out of g_WorldMapQuadVertices, and one POLY_FT4 per quad
 #define WORLD_MAP_QUAD_COUNT 4
 
-// the slot pool WorldMapAllocShadowBuffers holds, one WorldMapSlot and one POLY_FT4 each
-#define WORLD_MAP_SLOT_COUNT 16
+// the shadows WorldMapAllocShadowBuffers holds, one WorldMapShadow and one POLY_FT4 each
+#define WORLD_MAP_SHADOW_COUNT 16
 
 // the two per-frame map work buffers
 #define WORLD_MAP_WORK_BUFFER_SIZE 4096
@@ -43,8 +43,8 @@
 #define WORLD_MAP_CLUT_VRAM_Y 0x1FE
 
 // the CLUT column of the tile prims' palettes and of the slot prims' palettes
-#define WORLD_MAP_TILE_CLUT_VRAM_X 0x110
-#define WORLD_MAP_SLOT_CLUT_VRAM_X 0x120
+#define WORLD_MAP_SKY_CLUT_VRAM_X 0x110
+#define WORLD_MAP_SHADOW_CLUT_VRAM_X 0x120
 
 // WorldMapUpdateLoadQueue's "a load is still in flight, nothing to use yet" result
 #define WORLD_MAP_LOAD_QUEUE_PENDING 3
@@ -196,9 +196,9 @@ typedef struct {
     /* 0x0 */ void (*pQueueLoads)(void);
     /* 0x4 */ void (*pInit)(void);
     /* 0x8 */ void (*pFree)(void);
-} WorldMapAreaHandlers; // Size: 0xC
+} WorldMapSceneHandlers; // Size: 0xC
 
-extern WorldMapAreaHandlers g_WorldMapSceneHandlers[];
+extern WorldMapSceneHandlers g_WorldMapSceneHandlers[];
 extern s32 g_WorldMapInitModeIndex;
 extern s32 g_WorldMapExitFlag;
 extern s32 g_WorldMapMapIndex;
@@ -1441,10 +1441,10 @@ typedef struct {
     /* 0x18 */ u32 xy2;
     /* 0x1C */ u32 color3;
     /* 0x20 */ u32 xy3;
-} WorldMapQuadPrim; // Size: 0x24
+} WorldMapBackdropPrim; // Size: 0x24
 
 // The four backdrop quads, one packet per draw buffer (g_WorldMapPrimPacketIndex picks it).
-extern WorldMapQuadPrim g_WorldMapBackdropPrims[WORLD_MAP_QUAD_COUNT][2];
+extern WorldMapBackdropPrim g_WorldMapBackdropPrims[WORLD_MAP_QUAD_COUNT][2];
 
 // Colours the backdrop quads: a sky gradient over the first two, ground haze below it.
 void WorldMapInitBackdropPrims(void) {
@@ -1521,7 +1521,7 @@ extern void SetTransMatrix(MATRIX* m);
 void WorldMapDrawBackdrop(void) {
     WorldMapProjectionScratch* pScratch;
     SVECTOR* pVec;
-    WorldMapQuadPrim* pPrim;
+    WorldMapBackdropPrim* pPrim;
     s32 i;
     s32 nOtz;
 
@@ -1561,7 +1561,7 @@ void WorldMapSetupSkyPrims(void) {
     s32 i;
 
     tpage = GetTPage(0, 1, WORLD_MAP_TEXTURE_VRAM_X, WORLD_MAP_TEXTURE_VRAM_Y);
-    clut = GetClut(WORLD_MAP_TILE_CLUT_VRAM_X, WORLD_MAP_CLUT_VRAM_Y);
+    clut = GetClut(WORLD_MAP_SKY_CLUT_VRAM_X, WORLD_MAP_CLUT_VRAM_Y);
     pPrim = &g_WorldMapSkyPrims[0][0];
     for (i = 0; i < WORLD_MAP_QUAD_COUNT; i++, pPrim++) {
         setPolyFT4(pPrim);
@@ -1865,7 +1865,7 @@ typedef struct {
     /* 0x2 */ s16 y;
     /* 0x4 */ s16 z;
     /* 0x6 */ s16 pad6;
-} WorldMapSlot; // Size: 0x8
+} WorldMapShadow; // Size: 0x8
 
 typedef struct {
     /* 0x0 */ u32 w0;
@@ -1875,25 +1875,25 @@ typedef struct {
 } WorldMapChunk; // Size: 0x10
 
 void WorldMapAllocShadowBuffers(void) {
-    WorldMapSlot* pSlot;
+    WorldMapShadow* pSlot;
     POLY_FT4* pPrim;
     WorldMapChunk* pSrc;
     WorldMapChunk* pDst;
     WorldMapChunk* pEnd;
     s32 i;
 
-    g_WorldMapShadows = HeapAlloc(WORLD_MAP_SLOT_COUNT * sizeof(WorldMapSlot), 0);
-    g_WorldMapShadowPrims = HeapAlloc(WORLD_MAP_SLOT_COUNT * sizeof(POLY_FT4), 0);
-    g_WorldMapShadowPrimsCopy = HeapAlloc(WORLD_MAP_SLOT_COUNT * sizeof(POLY_FT4), 0);
-    pSlot = (WorldMapSlot*)g_WorldMapShadows;
-    for (i = WORLD_MAP_SLOT_COUNT - 1; i != -1; i--) {
+    g_WorldMapShadows = HeapAlloc(WORLD_MAP_SHADOW_COUNT * sizeof(WorldMapShadow), 0);
+    g_WorldMapShadowPrims = HeapAlloc(WORLD_MAP_SHADOW_COUNT * sizeof(POLY_FT4), 0);
+    g_WorldMapShadowPrimsCopy = HeapAlloc(WORLD_MAP_SHADOW_COUNT * sizeof(POLY_FT4), 0);
+    pSlot = (WorldMapShadow*)g_WorldMapShadows;
+    for (i = WORLD_MAP_SHADOW_COUNT - 1; i != -1; i--) {
         pSlot->z = 0;
         pSlot->y = 0;
         pSlot->x = 0;
         pSlot++;
     }
     pPrim = (POLY_FT4*)g_WorldMapShadowPrims;
-    for (i = WORLD_MAP_SLOT_COUNT - 1; i != -1; i--) {
+    for (i = WORLD_MAP_SHADOW_COUNT - 1; i != -1; i--) {
         setPolyFT4(pPrim);
         pPrim->r0 = 0x40;
         pPrim->g0 = 0x40;
@@ -1906,7 +1906,7 @@ void WorldMapAllocShadowBuffers(void) {
         pPrim->v2 = 0xFF;
         pPrim->u3 = 0x8F;
         pPrim->v3 = 0xFF;
-        pPrim->clut = GetClut(WORLD_MAP_SLOT_CLUT_VRAM_X, WORLD_MAP_CLUT_VRAM_Y);
+        pPrim->clut = GetClut(WORLD_MAP_SHADOW_CLUT_VRAM_X, WORLD_MAP_CLUT_VRAM_Y);
         pPrim->tpage = GetTPage(0, 0, WORLD_MAP_TEXTURE_VRAM_X, WORLD_MAP_TEXTURE_VRAM_Y);
         SetSemiTrans(pPrim, 1);
         pPrim++;
@@ -1914,7 +1914,7 @@ void WorldMapAllocShadowBuffers(void) {
     pSrc = (WorldMapChunk*)g_WorldMapShadowPrims;
     pDst = (WorldMapChunk*)g_WorldMapShadowPrimsCopy;
     // the copy is the whole slot prim buffer, counted in WorldMapChunks
-    pEnd = pSrc + WORLD_MAP_SLOT_COUNT * sizeof(POLY_FT4) / sizeof(WorldMapChunk);
+    pEnd = pSrc + WORLD_MAP_SHADOW_COUNT * sizeof(POLY_FT4) / sizeof(WorldMapChunk);
     do {
         *pDst++ = *pSrc++;
     } while (pSrc != pEnd);

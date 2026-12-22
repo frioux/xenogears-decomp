@@ -37,7 +37,7 @@
 
 // the level g_WorldMapScreenCenterY sits at: the level this unit's slot handler starts its mode
 // at (same define as misc4.c and misc6.c)
-#define WORLD_MAP_FADE_LEVEL_BASE 0x78
+#define WORLD_MAP_SCREEN_CENTER_Y 0x78
 
 // the archive directory this overlay's files are read through
 #define WORLD_MAP_ARCHIVE_DIRECTORY_INDEX 0x24
@@ -322,7 +322,7 @@ s32 WorldMapUpdateActorState(s32 idx) {
 int WorldMapInitShakingCamera(int idx) {
     WorldMapPlayer *pPlayer;
 
-    g_WorldMapScreenCenterY = WORLD_MAP_FADE_LEVEL_BASE;
+    g_WorldMapScreenCenterY = WORLD_MAP_SCREEN_CENTER_Y;
     g_WorldMapCameraHeight = 0x1C0000;
     g_WorldMapCameraRot->vx = 0x40;
     g_WorldMapCameraRot->vy = 0x480;

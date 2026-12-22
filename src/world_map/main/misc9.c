@@ -11,7 +11,7 @@
 // CLUT ids the tile palette is built from, one GetClut per entry
 #define WORLD_MAP_CLUT_ID_COUNT 16
 // Tile vertices in g_WorldMapCloudPositions, one path entry each
-#define WORLD_MAP_TILE_VERTEX_COUNT 80
+#define WORLD_MAP_CLOUD_COUNT 80
 // Bit 1 of a primitive code byte: the primitive is drawn semi-transparent
 #define WORLD_MAP_PRIM_CODE_SEMI_TRANS 0x2
 // The 5x5 window of grid tiles this frame's tile pass fills, and the row stride of the
@@ -109,23 +109,23 @@ typedef struct {
     /* 0x4 */ s32 count;
 } WorldMapTableEntry; // Size: 0x8
 
-// 0x10-byte tile position entry in the g_WorldMapCloudOffsetsX / g_WorldMapCloudOffsetsZ tables
+// 0x10-byte cloud offset entry in the g_WorldMapCloudOffsetsX / g_WorldMapCloudOffsetsZ tables
 typedef struct {
     /* 0x0 */ s32 offset;
     /* 0x4 */ s32 pad4;
     /* 0x8 */ s32 pad8;
     /* 0xC */ s32 padC;
-} WorldMapTilePos; // Size: 0x10
+} WorldMapCloudOffset; // Size: 0x10
 
-// 0x10-byte vertex built in g_WorldMapCloudPositions
+// 0x10-byte cloud position built in g_WorldMapCloudPositions
 typedef struct {
     /* 0x0 */ s32 x;
     /* 0x4 */ s32 y;
     /* 0x8 */ s32 z;
     /* 0xC */ s32 padC;
-} WorldMapTileVertex; // Size: 0x10
+} WorldMapCloudPosition; // Size: 0x10
 
-// 0x8-byte path entry built in g_WorldMapCloudSteps
+// 0x8-byte entry of g_WorldMapCloudSteps and g_WorldMapPlayerTrail
 typedef struct {
     /* 0x0 */ s16 x;
     /* 0x2 */ s16 uvSet;
@@ -133,8 +133,8 @@ typedef struct {
     /* 0x6 */ s16 pad6;
 } WorldMapPathEntry; // Size: 0x8
 
-extern WorldMapTilePos g_WorldMapCloudOffsetsX[];
-extern WorldMapTilePos g_WorldMapCloudOffsetsZ[];
+extern WorldMapCloudOffset g_WorldMapCloudOffsetsX[];
+extern WorldMapCloudOffset g_WorldMapCloudOffsetsZ[];
 extern int rand(void);
 
 // The eight waypoint tiles of the current world map zone, in 1/4096 tile units
@@ -296,11 +296,11 @@ void WorldMapAllocCloudBuffers(void) {
     s32 x;
     s32 y;
     s32 i;
-    WorldMapTileVertex* pVertex;
+    WorldMapCloudPosition* pVertex;
 
     g_WorldMapCloudPositions = HeapAlloc(0x500, 0);
     g_WorldMapCloudSteps = HeapAlloc(0x280, 0);
-    pVertex = (WorldMapTileVertex*)g_WorldMapCloudPositions;
+    pVertex = (WorldMapCloudPosition*)g_WorldMapCloudPositions;
     for (y = 0; y < 4; y++) {
         for (x = 0; x < 4; x++) {
             xoff = x << 11;
@@ -313,7 +313,7 @@ void WorldMapAllocCloudBuffers(void) {
         }
     }
     pPath = (WorldMapPathEntry*)g_WorldMapCloudSteps;
-    for (i = 0; i < WORLD_MAP_TILE_VERTEX_COUNT; i++) {
+    for (i = 0; i < WORLD_MAP_CLOUD_COUNT; i++) {
         x = (rand() & 3) + 1;
         pPath->x = x * 3547;
         pPath->z = -(x << 11);
@@ -373,11 +373,11 @@ void WorldMapFreeCloudPrimBuffers(void) {
 }
 
 void WorldMapMoveClouds(void) {
-    WorldMapTileVertex* pDst = (WorldMapTileVertex*)g_WorldMapCloudPositions;
+    WorldMapCloudPosition* pDst = (WorldMapCloudPosition*)g_WorldMapCloudPositions;
     WorldMapPathEntry* pSrc = (WorldMapPathEntry*)g_WorldMapCloudSteps;
     s32 i;
 
-    for (i = 0; i < WORLD_MAP_TILE_VERTEX_COUNT; i++) {
+    for (i = 0; i < WORLD_MAP_CLOUD_COUNT; i++) {
         s32 x = pDst[i].x + pSrc[i].x;
         s32 y = pDst[i].z + pSrc[i].z;
 
@@ -462,7 +462,7 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc9", func_80086798);
 #else
 void func_80086798(void) {
     WorldMapGroundScratch* s;
-    WorldMapTileVertex* pTile;
+    WorldMapCloudPosition* pTile;
     POLY_FT4* pPrim;
     u32 xy0;
     u32 xy1;
@@ -509,11 +509,11 @@ void func_80086798(void) {
     pPrim = (POLY_FT4*)g_WorldMapCloudPrims[g_WorldMapPrimPacketIndex];
     s->quadCount = 0;
     s->primCount = 0;
-    for (i = 0; i < WORLD_MAP_TILE_VERTEX_COUNT; i++) {
+    for (i = 0; i < WORLD_MAP_CLOUD_COUNT; i++) {
         if (s->primCount >= 0xF1) {
             break;
         }
-        pTile = (WorldMapTileVertex*)g_WorldMapCloudPositions + i;
+        pTile = (WorldMapCloudPosition*)g_WorldMapCloudPositions + i;
         k = (pTile->x - s->camera.vx) >> 12;
         l = (pTile->z - s->camera.vz) >> 12;
         if (k < -0x1000) {
@@ -544,7 +544,7 @@ void func_80086798(void) {
         }
 
         s->tile.t[0] = k;
-        s->tile.t[1] = ((WorldMapTileVertex*)g_WorldMapCloudPositions)[i].y >> 12;
+        s->tile.t[1] = ((WorldMapCloudPosition*)g_WorldMapCloudPositions)[i].y >> 12;
         s->tile.t[2] = l;
         gte_SetRotMatrixRows_gpr(&g_WorldMapViewMatrix);
         gte_ldclmv(&s->tile);

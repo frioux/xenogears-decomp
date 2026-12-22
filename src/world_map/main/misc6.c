@@ -118,7 +118,7 @@ extern SVECTOR g_WorldMapCameraRotSized __asm__("g_WorldMapCameraRot");
 
 // the level g_WorldMapScreenCenterY sits at, the level each slot handler starts its mode at
 // (same define as misc4.c)
-#define WORLD_MAP_FADE_LEVEL_BASE 0x78
+#define WORLD_MAP_SCREEN_CENTER_Y 0x78
 
 // the states a slot handler hands back as its slot's next state: WorldMapUpdateSlots
 // (misc15.c) stores the return value and calls the update handler every frame while it is 1,
@@ -791,7 +791,7 @@ int WorldMapInitScrollCameraAtPlayerPosition(int index) {
 
     g_WorldMapRotationMatrixValid = 0;
     pActor->shakeAmount = 0x1000;
-    g_WorldMapScreenCenterY = WORLD_MAP_FADE_LEVEL_BASE;
+    g_WorldMapScreenCenterY = WORLD_MAP_SCREEN_CENTER_Y;
     g_WorldMapScrollTarget.vx = g_WorldMapCameraTarget.vx = g_WorldMapPlayerPosition.vx;
     g_WorldMapScrollTarget.vy = g_WorldMapCameraTarget.vy = g_WorldMapPlayerPosition.vy;
     g_WorldMapScrollTarget.vz = g_WorldMapCameraTarget.vz = g_WorldMapPlayerPosition.vz;

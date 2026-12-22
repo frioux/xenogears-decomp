@@ -921,7 +921,7 @@ s32 WorldMapSelectCameraHeightLevel(s32 nLimit, u16 *pIn, s16 *pOfs) {
 
 
 
-s32 WorldMapModeInitValue50(s32 idx) {
+s32 WorldMapInitScreenCenterY(s32 idx) {
     WorldMapPlayer *pPlayer;
     s32 nMode;
 
@@ -938,7 +938,7 @@ s32 WorldMapModeInitValue50(s32 idx) {
     pPlayer->unk50 = g_WorldMapScreenCenterY << 12;
     return 1;
 }
-s32 WorldMapModeUpdateValue50(s32 idx) {
+s32 WorldMapUpdateScreenCenterY(s32 idx) {
     WorldMapPlayer *pPlayer;
     s32 nRet;
 

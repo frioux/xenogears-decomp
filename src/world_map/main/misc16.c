@@ -8,10 +8,10 @@
 #define WORLD_MAP_GRID_WIDTH 9
 #define WORLD_MAP_TILE_SECTOR_SIZE 0x710
 #define WORLD_MAP_COORD_WRAP 0x800000
-#define WORLD_MAP_SLOT_WRAP_Z_LOW 1
-#define WORLD_MAP_SLOT_WRAP_Z_HIGH 2
-#define WORLD_MAP_SLOT_WRAP_X_LOW 4
-#define WORLD_MAP_SLOT_WRAP_X_HIGH 8
+#define WORLD_MAP_GRID_WRAP_Z_LOW 1
+#define WORLD_MAP_GRID_WRAP_Z_HIGH 2
+#define WORLD_MAP_GRID_WRAP_X_LOW 4
+#define WORLD_MAP_GRID_WRAP_X_HIGH 8
 
 // Distance of the four view-space corners from a plane through the eye.
 #define WORLD_MAP_PLANE_DISTANCES(plane, axis)                                                  \
@@ -92,17 +92,17 @@ void WorldMapUpdateGridOrigin(WorldMapMisc16Struct* p) {
     g_WorldMapGridWrapFlags = 0;
     if (x < -WORLD_MAP_COORD_WRAP) {
         p->x = x + WORLD_MAP_COORD_WRAP;
-        g_WorldMapGridWrapFlags = WORLD_MAP_SLOT_WRAP_X_LOW;
+        g_WorldMapGridWrapFlags = WORLD_MAP_GRID_WRAP_X_LOW;
     } else if (x > WORLD_MAP_COORD_WRAP) {
         p->x = x - WORLD_MAP_COORD_WRAP;
-        g_WorldMapGridWrapFlags = WORLD_MAP_SLOT_WRAP_X_HIGH;
+        g_WorldMapGridWrapFlags = WORLD_MAP_GRID_WRAP_X_HIGH;
     }
     if (z < -WORLD_MAP_COORD_WRAP) {
         p->z += WORLD_MAP_COORD_WRAP;
-        g_WorldMapGridWrapFlags |= WORLD_MAP_SLOT_WRAP_Z_LOW;
+        g_WorldMapGridWrapFlags |= WORLD_MAP_GRID_WRAP_Z_LOW;
     } else if (z > WORLD_MAP_COORD_WRAP) {
         p->z -= WORLD_MAP_COORD_WRAP;
-        g_WorldMapGridWrapFlags |= WORLD_MAP_SLOT_WRAP_Z_HIGH;
+        g_WorldMapGridWrapFlags |= WORLD_MAP_GRID_WRAP_Z_HIGH;
     }
     g_WorldMapGridOrigin.vx = (p->x >> 23) + 2;
     g_WorldMapGridOrigin.vz = (p->z >> 23) + 2;
