@@ -1309,176 +1309,49 @@ void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
 }
 #endif
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// Best attempt: 91.22% (864 bytes; retail is 860 = 215 instructions, ONE over).
-//    Round 457, measured under XenoRenderingAtfree (cdk -G0).
-//    The body is a verified transcription; the loop shape, both flip arms, the clip
-//    block, the RotAverage4 argument order and the uv store order are retail's, and
-//    everything left is a register hand-out. Load-bearing facts:
-//    - DO/WHILE with `++i != flags_0x40.bytes[0] >> 2`: retail enters the loop with
-//      no top test and its latch is lbu/srl/bne with the frame advance in the delay
-//      slot. The for form costs a duplicated exit test.
-//    - INDEXED pFrameData[i], never pFrameData++ / pFrameData->.
-//    - NO pVerts local: write all four corners as g_BattleSpriteQuadCorners[k].
-//      That is what stops loop.c from hoisting addPrim's 0xFFFFFF mask into a
-//      callee-saved register, which in turn costs pOt its register.
-//    - width is re-loaded from pFrameData[i].width after the RotAverage4 call, and
-//      texHeight = pFrameData[i].height - clip once after the if/else that sets
-//      texY (retail re-reads the height byte in each arm).
-//    - The clip arithmetic is the mirror of func_8001EE88: yMin/yMax from the sign
-//      of height, `if (z > yMax) continue;`, clip = (z > yMin) ? z - yMin : 0, and
-//      `tileY += clip;` duplicated inside BOTH arms of the height test.
-//    - uv store order is u1, u3, v0, v1, u0, u2, v2, v3.
-//    What is left: retail's saved set is s6=pSpriteData, s7=i, s5=z, s2=pPrim,
-//    s0=height; this body has s5=pSpriteData, s6=i, s7=z, s0=pPrim, s2=height (two
-//    swaps), and the flags load's delay slot holds a nop where retail puts the
-//    tileY shift (this body puts that shift in the beqz slot and the second
-//    `srl 1,4` at the join instead of in the delay slot).
-//    Measured dead: assigning pFrameData AFTER the work-buffer early-out is
-//    86.40% / 868 bytes (three instructions worse).
-//    
-// Round 483: 91.34% at retail's EXACT size (860 bytes / 215 insns, up from the parked 91.22 / 864 / 216). The one instruction this body used to be over was the uv block's load-delay nop in the else arm: retail loads the frame HEIGHT into the texHeight register BEFORE the texY test and subtracts clip after the merge, so both arms hold two back-to-back lbu's and neither needs a nop. Fix measured: `texHeight = pFrameData[i].height;` above the if/else and `texHeight -= clip;` after it, instead of texHeight = height - clip placed after the if/else (91.22 / 864 -> 91.34 / 860, the note above the body has the old one). Two measured no-ops this round, each a full scored run, byte-identical to the body below: hoisting the spriteFlags read above the four shifts, and a one-iteration do-while-0 label between the RotAverage4 call and the uv block (that one is WORSE: 90.60 / 864). What is left is allocation only: retail is s6=pSpriteData s7=i s5=z s0=height s2=pPrim s1=clip, this body is s5=pSpriteData s6=i s7=z s2=height s1=pPrim s0=clip, plus the flip block's nop (retail fills the lw 0x3C delay slot with the tileY shift, this body uses the loaded word immediately and puts that shift in the beqz slot) and the work-buffer store, which retail re-forms through at (one instruction LONGER there) where this body reuses the base register.
-// PARK 91.34% (860 bytes = retail's EXACT 215 insns; 207 differing lines, allocation only).
-// Round 496 CLOSED both rotations with `-da -dl -dg` (recipe in levers.md,
-// `a-three-way-rotation-is-closed-when-the-loser-needs-a-floor-log2-step`), so this
-// body has been unchanged since round 483 and the number above is re-measured, not
-// stale. func_8001F1D4's 24 allocnos are processed `85 95 101 103 92 102 93 100 91 98
-// 84 99 94 96 327 97 201 86 83 80 88 87 81 202`, dispositions `98 in 16` (clip),
-// `84 in 17` (pPrim), `94 in 18` (height), `80 in 21` (pSpriteData), `88 in 22` (i),
-// `87 in 23` (z). Retail is s0=height s1=clip s2=pPrim and z=$s5 pSpriteData=$s6
-// i=$s7, i.e. BOTH trios are the REVERSE of the quota order:
-//   z 7 refs/172 insns = 3255, i 7/156 = 3589, pSpriteData 11/350 = 3771 - retail's
-//   order needs z to cross the next floor_log2 step (8 refs = 5680), which is one
-//   instruction, in a body already at retail's exact size;
-//   height 30/87 = 55172, clip 22/53 = 66415, pPrim 46/144 = 63888 - retail's order
-//   needs height's live range 15 insns shorter and clip's 3 insns longer, both pinned
-//   by retail's own stream (height lives to the uv block's `if (height > 0)`, clip from
-//   the clip block to `clip >>= n`).
-// Preset screened this round, so do not retry it: gcc-2.7.2 88.77, gcc-2.6.0 90.87,
-// cdk -O3 91.34 - this body under cdk -O2 is the best of the four.
-// Round 585 re-measured 91.34% / 860 bytes = retail's EXACT 215 instructions, 207 differing lines, and confirmed the residual is allocation only (same opcodes, same offsets, same relocations; only register names differ). The two rotations are the ones the round-496 -da -dl -dg read closed: retail is z=$s5 pSpriteData=$s6 i=$s7 and height=$s0 clip=$s1 pPrim=$s2, this body hands both trios out in the reverse (priority) order, and no body emitting these 215 instructions ranks them retail's way (z needs an 8th reference, height's live range 15 insns shorter; both pinned by retail's own latch lbu, preheader sllv and uv-block height test). Preset screened before: 2.7.2 88.77, 2.6.0 90.87, cdk -O3 91.34. Do not re-derive; a match here needs one instruction MORE than retail emits.
-// Round 617: 91.76% (up from 91.34), 860 bytes = retail's exact 215 instructions, 191 differing lines (was 207); every remaining line is a register name.
-// FIX THAT LANDED: give the post-call phase its own locals - texWidth for the re-read pFrameData[i].width (width-- becomes texWidth--) and shift for the post-call (field_0x40 >> 8) and 0x1F. One pseudo per role instead of reusing width and n across the RotAverage4 call: 91.34 -> 91.76 at the same register map, so the tail temporaries' live ranges move the scheduling even when the callee-saved hand-out is fixed.
-// MEASURED AND REJECTED (both 214 instructions / 856 bytes, one SHORT of retail, so unusable): inlining the entry shift into z's initializer, and giving the loop's shift its own local distinct from the entry n. The 215th instruction this body has comes from n being the SAME variable at entry and inside the loop (live across the preheader); split it and the count drops to 214.
-// WHERE RETAIL'S 215TH INSTRUCTION IS: the work-buffer store. Retail's loop start is lui s2,%hi(g_GfxCurWorkBuffer) / lw s2,%lo(...)(s2) / addiu v0,s2,0x28 / lui at,%hi(g_GfxCurWorkBuffer) / sw v0,%lo(...)(at) - it re-forms the address through $at instead of reusing the base, because its cc1 did not CSE the load's and the store's address. This body emits sw v0,%lo(...)($3) through the base cc1 kept (one instruction shorter there) and spends its 215th in the flip block instead (the tileY shift fills the beqz delay slot where retail has the second srl 3C,4). A match needs both halves at once; no spelling tried here makes cc1 drop the address CSE under -G0.
-// ROUND 647: the parked body BELOW (93.65%, 860 bytes, retail's exact size) is this round's find; it replaces the 91.76% body the notes above describe.
-// WHAT LANDED: `texHeight = pFrameData[i].height;` INSIDE BOTH arms of the texY if/else, with `texHeight -= clip;` after it: 91.76 -> 93.65% at retail's EXACT 860 bytes / 215 insns (187 differing lines, was 191). Retail's stream really does hold `lbu a1,5(s3)` + `lbu t0,7(s3)` in EACH arm and one `subu t0,t0,s1` at the join, which is what that spelling emits.
-// Measured dead this round, a full scored run each: the adjust INSIDE both arms (no shared `-= clip`) 92.18% / 868 bytes / 217 insns (two over, so unusable); the single `texHeight = pFrameData[i].height - clip;` AFTER the if/else 91.15% / 864 / 216.
-// Swapping `spriteFlags = SpriteFlags0x3C(...)` and `tileY <<= n;`: byte-identical output, 93.65% both ways.
-// RESIDUAL, all of it registers plus two schedule spots: the two saved-register trios are CYCLIC rotations of retail's (ours clip=s0 pPrim=s1 height=s2 vs retail height=s0 clip=s1 pPrim=s2; ours pSpriteData=s5 i=s6 z=s7 vs retail z=s5 pSpriteData=s6 i=s7), the loop head's work-buffer store (retail re-forms lui at,%hi / sw through $at because its maspsx expanded a macro; cdk's cc1 CSEs the load's address and reuses it, one instruction shorter there balanced by the flip block), and the flip block (retail `lw v1,60 / sllv a1 in the load slot / srl 0x4 in the beqz slot`, ours `lw a0,60 / nop / srl` then the sllv in the beqz slot).
-// RESIDUAL MAP (unchanged, closed by the round-496 -da -dl -dg read, re-measured round 585 and 617): retail height=s0 clip=s1 pPrim=s2 z=s5 pSpriteData=s6 i=s7; this body clip=s0 pPrim=s1 height=s2 pSpriteData=s5 i=s6 z=s7. height needs its live range 15 insns shorter and z an 8th reference; both pinned by retail's own stream. Preset screened: 2.7.2 88.77, 2.6.0 90.87, cdk -O3 91.34.
-// ROUND 649 (redo lane): 93.97% / 860 bytes = retail's EXACT 215 insns, 185 differing lines (was 187 at the parked 93.65).
-// FIX THAT LANDED: the sibling func_8001EE88's round-630 lever, a DOUBLE-ASSIGNED TEMP for the texX decrement, was never applied here:
-//   texXPrev = texX - 1; if (texXPrev >= 0) { texX = texXPrev; } else { texXPrev = 0; texX = texXPrev; texWidth--; }
-// emits retail's exact pair `addiu v0,a1,-1 / bgez v0 / move a1,v0 (slot) / move a1,zero / addiu a2,a2,-1`, so the texX block is
-// now instruction-identical to retail (it was `addiu a1,a1,-1`, coalesced, from `if (--texX < 0)`). The ARM ORDER matters: retail
-// sets texX = 0 BEFORE texWidth--, which is why the else arm writes texXPrev = 0 first (the sibling's order measured a swapped pair).
-// Measured dead this round, one full scored run: a `do { } while (0);` scheduling barrier between `tileX <<= n;` and the
-// spriteFlags read (the round-649 block-boundary lever) - byte-identical output, 93.97 / 185 lines.
-// RESIDUAL, unchanged in kind: the two saved-register trios (rotations the round-496 -da -dl -dg read closed) plus the balanced
-// one-over/one-short pair: the loop head's work-buffer store is one SHORT here (ours reuses the load's base, retail re-forms
-// lui at,%hi + sw through $at) and the flip block is one OVER (retail's `lw v1,60(s6)` load slot holds tileY's sllv and its
-// beqz slot the second `srl 0x4`; ours leaves a nop after the lw and puts the sllv in the beqz slot). A match needs both halves
-// at once. Presets screened before: 2.7.2 88.77, 2.6.0 90.87, cdk -O3 91.34 - cdk -O2 is the best of the four.
-// PARK 93.97% (860 bytes = retail's EXACT 215 insns; 185 differing lines; round 649).
-// ROUND 650 (redo lane): re-measured the live body at 93.97% / 860 bytes = retail's EXACT 215 insns,
-// 185 differing lines (round 649's number, confirmed not stale). One NEW measured no-op this round: the
-// round-649 block-boundary barrier MOVED from between 'tileX <<= n;' and the spriteFlags read to between
-// 'tileY <<= n;' and the first flip test (the aim was to pin tileY's sllv into the flags load's delay slot,
-// which is where retail has it) - byte-identical output, 93.97 / 185 lines, so the slot is sched2's
-// decision and not reachable from statement order in either position. The barrier is back where round 649
-// left it. Nothing else tried: the residual is the round-585/617/647/649 set, and the work-buffer store's
-// shape (retail splits the address itself for the load, then stores through a re-formed %hi/%lo in $at
-// while cdk CSEs the load's address into the store's base) is a cc1 property, not a spelling.
-// ROUND 663 (park lane): un-parked the body, read the WHOLE first diff output, re-measured 93.97% / 860 bytes
-// = retail's EXACT 215 insns, 185 differing lines - round 649's number, confirmed not stale.
-// ONE NEW MEASURED DATA POINT, and it closes the loop head: the store residual is cse, and forcing a separate
-// address for it does NOT produce retail's form. Giving the bump its own declaration of the same object
-// (`extern void* g_GfxCurWorkBufferStore __asm__("g_GfxCurWorkBuffer");`, the round-629 per-declaration-cse
-// lever - a DIAGNOSTIC, reverted, not shipped) compiles to `lui v0,%hi / lw s1,0(v0) / lui v1,%hi /
-// addiu v0,s1,0x28 / sw v0,0(v1)`: 5 insns, 93.69% / 215 / 186 differing lines. The store's address does stop
-// being the load's base, but cdk splits it into a register of its own instead of emitting retail's bare
-// symbolic `sw` that maspsx expands through $at, and the load still cannot use its destination as base
-// (retail's `lui s2,%hi / lw s2,%lo(s2)`): the address is a second live value in both shapes. So retail's
-// 6-instruction loop head is unreachable under cdk -G0 from any spelling; a match needs the flip block's
-// extra nop to pay for it, and that slot is sched2's (round 650 measured the tileY shift's source position
-// dead in both directions; the registers it wants - count in $v0, flags in $v1, ours v1/a0 - are the
-// local_alloc tie the round-496 -da -dl -dg read lists). Nothing else tried: 93.97 stands, no permuter run
-// (below the 99% gate).
-// ROUND 684 (park lane, third visit): un-parked, read the WHOLE first diff output, re-measured 93.97% / 860 bytes
-// = retail's EXACT 215 insns, 185 differing lines - rounds 649/650/663's number, confirmed not stale a third time.
-// ONE MEASURED CHANGE, kept for cleanliness only: the round-649 'do { } while (0);' barrier between 'tileX <<= n;' and the
-// spriteFlags read is GONE (it was analysis debris, not source); removing it is byte-identical, 93.97 / 860 / 215 / 185, which
-// re-confirms round 649's claim a second way.
-// NOTHING ELSE TRIED, and nothing should be: the residual set is closed by measurement, not by exhaustion
-//   - loop head 1 SHORT (ours reuses the load's base for the store): levers.md
-//     'cse-a-repeated-absolute-symbol-access-in-one-block-becomes-la-plus-a-register-load' ROUND 663 entry measured the
-//     per-declaration-cse diagnostic HERE (extern alias decl on the bump) and it makes cdk split the address into a register
-//     instead of retail's bare symbolic 'sw' that maspsx expands through $at: 93.69 / 215 / 186. The load cannot take its
-//     destination as base because the address stays a second live value.
-//   - flip block 1 OVER (ours leaves a nop after 'lw v0,60' and puts tileY's sllv in the beqz slot): round 650 measured the
-//     tileY shift's source position dead in BOTH directions (byte-identical), so the slot is sched2's.
-//   - both saved-register trios are cyclic rotations of retail's (ours clip=s0 pPrim=s1 height=s2 vs retail height=s0 clip=s1
-//     pPrim=s2; ours pSpriteData=s5 i=s6 z=s7 vs retail z=s5 pSpriteData=s6 i=s7), closed by the round-496 '-da -dl -dg' read:
-//     retail's order needs height's live range 15 insns shorter and z an 8th reference, both pinned by retail's own stream.
-// Presets screened (do not redo): 2.7.2 88.77, 2.6.0 90.87, cdk -O3 91.34; cdk -O2 (unit flags) 93.97 is the best.
-// No permuter run: 93.97 is below the 99% gate and the residual is allocation, which the permuter cannot move.
-// A match here needs a DIFFERENT COMPILER STREAM, not a spelling: do not brief this function again without one.
-// PARK 93.97% (860 bytes = retail's EXACT 215 insns; 185 differing lines; round 684).
-// PARK 92.42% (860 bytes = retail's EXACT 215 insns; 111 differing lines) - ROUND 745, the best INSTRUCTION DIFF this function has ever had (the parked 93.97% body had 185 differing lines; objdiff's fuzzy number is not monotone, judge by the line count).
-// FIX THAT LANDED (the levers.md block barrier, 'a-do-while-barrier-around-a-group-reorders-the-callee-saved-hand-out', rounds 612/660): the note's two rotations were NOT quotient-closed. Two one-iteration barriers around IF groups re-ranked the whole callee-saved hand-out, no instruction and no byte changed:
-//   (1) do { if (z > yMin) { clip = z - yMin; } else { clip = 0; } } while (0);   -> z=$s5 pSpriteData=$s6 i=$s7 and the prologue save order become retail's (93.97 -> 94.38% / 161 lines on its own);
-//   (2) do { if (height > 0) { yMin = tileY; yMax = tileY + height; } else { ... } } while (0);   -> height=$s0 clip=$s1 pPrim=$s2, i.e. the lower trio, and 161 -> 111 lines.
-// Both together are what ships here: 92.42 / 860 / 215 / 111, and every remaining row is a register NAME except the three spots below. The barrier must sit around an IF; wrapping the clip-adjust if/else instead was measured 91.95 / 141 lines (the lower trio rotated the other way), and barrier (1) alone 94.38 / 161.
-// RESIDUAL (3 spots, 215 = 215 instructions):
-//   - the loop's shift count n is handed $v1 where retail has $v0, which is why the flip block's 'lw a0,60(s6)' is followed by a nop and tileY's sllv lands in the beqz slot (retail: sllv in the load slot, the second 'srl 0x4' in the beqz slot). Splitting the loop's n into its own local re-measured 214 insns / 856 bytes (one SHORT, unusable) - round 617's result, unchanged by the barriers.
-//   - the loop head's work-buffer store: retail re-forms lui at,%hi + sw through $at, cdk's cse reuses the load's base (1 instruction short there, paid for by the flip block's extra nop).
-// Preset screened AT THIS BODY (the note's numbers were from an older one): gcc-2.7.2 -G0 91.15, gcc-2.6.0 -G0 93.55, cdk -O3 93.97, cdk -O2 93.97 (this barrier body 92.42 by objdiff but 111 vs 185 lines, so do not read the preset row as better).
+// MATCHES (100%) with this body under gcc-2.7.2-cdk-psx -O2 -G8; needs this unit on -G8
+// (it is on -G0 in gears.toml). Under -G0: 98.18%, 856 bytes of 860 (g_GfxCurWorkBuffer's
+// address is shared between the load and the store).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001F1D4);
 #else
+// SpriteFrameData's flag word at 0x14.
+typedef struct {
+    u8 unk0[0x14];
+    u32 direction : 3;
+    u32 unk3 : 1;
+    u32 swapX : 1;
+    u32 swapY : 1;
+} SpriteQuadFlagsView;
+
+// The frame count in the low byte of SpriteData's 0x40 word, read with lbu.
+typedef struct {
+    u8 unk0[0x40];
+    u8 unk40_0 : 2;
+    u8 frameCount : 6;
+} SpriteQuadCountView;
+
 void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     SpriteFrameData* pFrameData;
     POLY_FT4* pPrim;
-    s32 n;
-    s32 count;
-    s32 z;
+    s16 count;
     s32 i;
-    s32 zDepth;
-    s32 flag;
+    long zDepth;
+    long flag;
     s32 tileX;
     s32 tileY;
     s32 width;
     s32 height;
-    s32 texX;
-    s32 texY;
-    s32 texHeight;
-    s32 texWidth;
-    s32 texXPrev;
-    s32 shift;
-    s32 clip;
-    u32 spriteFlags;
     s32 yMin;
     s32 yMax;
-    s32 edgeX;
-    s32 edgeY;
+    s32 clip;
+    s16 texX;
+    s32 texY;
+    s32 texWidth;
+    s32 texHeight;
 
-    n = (pSpriteData->field_0x40 >> 8) & 0x1F;
-    z = depth << n;
-    count = (pSpriteData->field_0x40 >> 2) & 0x3F;
+    depth <<= ((SpriteBitsView*)pSpriteData)->unk40_8;
+    count = ((SpriteBitsView*)pSpriteData)->unk40_2;
     pFrameData = pSpriteData->pBase->pCurRenderFramesData;
     if ((u8*)g_GfxCurWorkBuffer + count * sizeof(POLY_FT4) >= (u8*)g_GfxCurWorkBufferEnd) {
         return;
@@ -1498,52 +1371,45 @@ void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
         width = pFrameData[i].width + (s8)pFrameData[i].deltaWidth;
         tileY = pFrameData[i].tileY;
         height = pFrameData[i].height + (s8)pFrameData[i].deltaHeight;
-        n = (pSpriteData->field_0x40 >> 8) & 0x1F;
-        width <<= n;
-        height <<= n;
-        tileX <<= n;
-        spriteFlags = SpriteFlags0x3C(pSpriteData);
-        tileY <<= n;
-        if ((spriteFlags >> 3) & 1) {
+        width <<= ((SpriteBitsView*)pSpriteData)->unk40_8;
+        height <<= ((SpriteBitsView*)pSpriteData)->unk40_8;
+        tileX <<= ((SpriteBitsView*)pSpriteData)->unk40_8;
+        tileY <<= ((SpriteBitsView*)pSpriteData)->unk40_8;
+        if (((SpriteBitsView*)pSpriteData)->flipX) {
             width = -width;
             tileX = -tileX;
         }
-        if ((spriteFlags >> 4) & 1) {
+        if (((SpriteBitsView*)pSpriteData)->flipY) {
             height = -height;
             tileY = -tileY;
         }
-        edgeX = tileX + width;
-        if (!((u32)pFrameData[i].flags >> 4 & 1)) {
+
+        if (!((SpriteQuadFlagsView*)&pFrameData[i])->swapX) {
             g_BattleSpriteQuadCorners[0].vx = tileX;
-            g_BattleSpriteQuadCorners[1].vx = edgeX;
-            g_BattleSpriteQuadCorners[2].vx = edgeX;
+            g_BattleSpriteQuadCorners[1].vx = tileX + width;
+            g_BattleSpriteQuadCorners[2].vx = tileX + width;
             g_BattleSpriteQuadCorners[3].vx = tileX;
         } else {
-            g_BattleSpriteQuadCorners[0].vx = edgeX;
+            g_BattleSpriteQuadCorners[0].vx = tileX + width;
             g_BattleSpriteQuadCorners[1].vx = tileX;
             g_BattleSpriteQuadCorners[2].vx = tileX;
-            g_BattleSpriteQuadCorners[3].vx = edgeX;
+            g_BattleSpriteQuadCorners[3].vx = tileX + width;
         }
 
-        do {
-            if (height > 0) {
-                yMin = tileY;
-                yMax = tileY + height;
-            } else {
-                yMin = tileY + height;
-                yMax = tileY;
-            }
-        } while (0);
-        if (z > yMax) {
+        if (height > 0) {
+            yMin = tileY;
+            yMax = tileY + height;
+        } else {
+            yMin = tileY + height;
+            yMax = tileY;
+        }
+        if (yMax < depth) {
             continue;
         }
-        do {
-            if (z > yMin) {
-                clip = z - yMin;
-            } else {
-                clip = 0;
-            }
-        } while (0);
+        clip = 0;
+        if (yMin < depth) {
+            clip = depth - yMin;
+        }
         if (height > 0) {
             tileY += clip;
             height -= clip;
@@ -1552,15 +1418,14 @@ void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
             height += clip;
         }
 
-        edgeY = tileY + height;
-        if (!((u32)pFrameData[i].flags >> 5 & 1)) {
+        if (!((SpriteQuadFlagsView*)&pFrameData[i])->swapY) {
             g_BattleSpriteQuadCorners[0].vy = tileY;
             g_BattleSpriteQuadCorners[1].vy = tileY;
-            g_BattleSpriteQuadCorners[2].vy = edgeY;
-            g_BattleSpriteQuadCorners[3].vy = edgeY;
+            g_BattleSpriteQuadCorners[2].vy = tileY + height;
+            g_BattleSpriteQuadCorners[3].vy = tileY + height;
         } else {
-            g_BattleSpriteQuadCorners[0].vy = edgeY;
-            g_BattleSpriteQuadCorners[1].vy = edgeY;
+            g_BattleSpriteQuadCorners[0].vy = tileY + height;
+            g_BattleSpriteQuadCorners[1].vy = tileY + height;
             g_BattleSpriteQuadCorners[2].vy = tileY;
             g_BattleSpriteQuadCorners[3].vy = tileY;
         }
@@ -1569,39 +1434,29 @@ void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
             &g_BattleSpriteQuadCorners[3], (long*)&pPrim->x0, (long*)&pPrim->x1, (long*)&pPrim->x3,
             (long*)&pPrim->x2, &zDepth, &flag);
 
-        shift = (pSpriteData->field_0x40 >> 8) & 0x1F;
-        clip >>= shift;
+        clip >>= ((SpriteBitsView*)pSpriteData)->unk40_8;
         if (height > 0) {
-            texY = pFrameData[i].texY + clip;
+            tileY = pFrameData[i].texY;
+            tileY += clip;
             texHeight = pFrameData[i].height;
         } else {
-            texY = pFrameData[i].texY - clip;
+            tileY = pFrameData[i].texY;
+            tileY -= clip;
             texHeight = pFrameData[i].height;
         }
         texHeight -= clip;
         texX = pFrameData[i].texX;
         texWidth = pFrameData[i].width;
         if (pPrim->x3 < pPrim->x0) {
-            texXPrev = texX - 1;
-            if (texXPrev >= 0) {
-                texX = texXPrev;
-            } else {
-                texXPrev = 0;
-                texX = texXPrev;
+            texX--;
+            if (texX < 0) {
+                texX = 0;
                 texWidth--;
             }
         }
-        pPrim->u1 = texX + texWidth;
-        pPrim->u3 = texX + texWidth;
-        pPrim->v0 = texY;
-        pPrim->v1 = texY;
-        pPrim->u0 = texX;
-        pPrim->u2 = texX;
-        pPrim->v2 = texY + texHeight;
-        pPrim->v3 = texY + texHeight;
-
+        setUVWH(pPrim, texX, tileY, texWidth, texHeight);
         addPrim(pOt, pPrim);
-    } while (++i != (((SpriteRenderFlagWords*)pSpriteData)->flags_0x40.bytes[0] >> 2));
+    } while (++i != ((SpriteQuadCountView*)pSpriteData)->frameCount);
 }
 #endif
 
