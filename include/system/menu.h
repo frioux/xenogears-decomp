@@ -497,7 +497,7 @@ typedef struct {
 
 typedef struct {
     /* 0x0 */ u8 unk0[0xDEC];
-} MenuUnk7; // Size: 0xDEC
+} MenuUnusedBuffer; // Size: 0xDEC
 
 typedef struct {
     /* 0x0000 */ MenuString gearName;
@@ -999,7 +999,7 @@ typedef struct {
     /* 0x1E08 */ MenuCharacter* currentCharacters[MAX_PARTY_MEMBERS];
     /* 0x1E14 */ u8 characterIds[MAX_GAME_CHARACTERS]; // Character id per party slot, 0xFF = empty
     /* 0x1E1F */ u8 unk1E1F;
-    /* 0x1E20 */ MenuUnk7* unk1E20;
+    /* 0x1E20 */ MenuUnusedBuffer* pUnusedBuffer; // the shops allocate, clear and free it; nothing else touches it
     /* 0x1E24 */ u8 unk1E24[0x8];
     /* 0x1E2C */ void* pShopEntries;
     /* 0x1E30 */ u_char shopItemIDs[MAX_SHOP_ITEMS];
