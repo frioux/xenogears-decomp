@@ -172,206 +172,15 @@ void FieldMathIntersectLines(SVec4* pA, SVec4* pB, SVec4* pOut) {
     pOut->y = pB->y + ((t * nB.vz) >> 12);
 }
 
-// PARKED 91.81% / 408 bytes - retail's exact size, so the shape is right and only one
-// allocator decision is missing (see ROUND 146 at the end of this note). Two findings
-// from the first round on this function:
-// (1) THE PLAIN POINTER IS WORTHLESS: `u_char* pCam = (u_char*)&g_CamInterpolation`
-//     scores 62.01% because gcc folds every post-call use back into a fresh
-//     %hi/%lo pair (`sw $zero,%lo(g_CamInterpolation-0x104)($at)`), so the `$s0`
-//     base retail keeps across the FieldMatrixSetIdentity call never forms.
-// (2) TAKING THE POINTER'S ADDRESS (`pCamRef = &pCam`, then `*pCamRef`) defeats
-//     that fold: 62.01 -> 91.81%, and the permuter's temp/type soup below reaches
-//     95.08% (420 vs 408 bytes). What is left is structural, not an allocator tie:
-//     the address-taken pointer costs retail's frame its spare slot (0x20 vs 0x18,
-//     one `sw`/`lw` of pCam) and our base ends up in $v1 picked up from that slot
-//     instead of retail's $s0 held across the call. Retail has NO spill slot, so
-//     retail's source laundered nothing - it kept a plain constant address in a
-//     callee-saved register, which 2.7.2 will not do for any plain-pointer shape
-//     tried here. Next idea worth a shot: find a source form where the base is a
-//     genuinely loaded value without a local's address being taken (a global
-//     pointer datum would need new data, which this unit cannot add).
-// Screened already: Default 62.01, cdk 65.16, 2.6.0 62.01 on the plain form.
-// permuter runs: 62.01 -> 91.81 -> 94.64 -> 95.08, still falling slowly.
-// ROUND 146: the body below is the clean spelling of that 91.81% shape and it now
-// measures 91.81% / 408 bytes, i.e. EXACTLY retail's size - the older 95.08% note
-// above came from an earlier tree (a permuter soup of the same shape compiles to
-// byte-identical output today, so the difference was the headers, not the C). The
-// address-taken-pointer launder is what makes the whole camera block address as
-// `disp(base)` instead of `%lo(sym+K)($at)`; it costs one stack slot and one reload.
-// Everything else is now instruction-for-instruction retail's: same 4 base insns
-// (lui/addiu + sw/lw of the pointer), same offsets, same store order, same CSE of
-// the 8 / 0x800 / 0x10000000 / 0x1000 constants, same $at-form for the three
-// CameraInterpolation members at +0x4/+0x8/+0xA. What is left is ONE allocator
-// decision: retail holds the base in a callee-saved $s0 (frame 0x18, saved in the
-// prologue, restored in the epilogue) so that the pre-call `sw v0,0($s0)` and the
-// post-call block share it; ours re-loads the spilled pointer into $v0 just after
-// the jal (frame 0x20), which also swaps v0/v1 through the whole post-call block.
-// cse cannot hoist that load above the FieldMatrixSetIdentity call (a call clobbers
-// memory, and pCam's address escapes), and 2.7.2 will not put a *constant* symbol
-// address in a callee-saved register - it rematerialises or spills instead. Every
-// other launder (a second pointer fed from the first, an s32 holding the address, a
-// one-field struct) costs a `lw` plus a save/restore, i.e. +8 bytes, so the size
-// gate fails even when the shape is right.
-// Preset: --sweep over gcc 2.6.0 / 2.7.2 / 2.7.2-cdk x -O1/-O2/-O3 x -G4/-G8 x
-// -mcpu 3000/r8000 tops out at 66.27 (cdk -O1) on the plain form, so this is not a
-// flag question. Permuter (round 146, 5 min, this body, base = the parked body)
-// found nothing better: RESULT PERMUTER_NONE, best candidate 465 against our 408-byte
-// base.
 extern VECTOR g_CameraEye;
 
-// round 396 re-measure: 91.81% / 408 bytes (retail's size, 102 vs retail's 103 insns). Nothing
-// new: the address-taken launder is the reason the base never reaches $s0 - an address-taken
-// local is a MEMORY variable to gcc, so it stays in the frame by construction (that is the
-// extra frame slot and the lw after the jal), while the plain pointer (62.01%) is a constant
-// pseudo gcc rematerialises per use. NEW this round: screened the LAUNDER body under other
-// presets (the note above only screened the plain form) - gcc-2.6.0 -O2 -G0 gives 93.88, cdk
-// compile-fails, 2.6.0 -O1 62.95, -O3 compile-fails. Not switchable: under 2.6.0 the unit's
-// already-matched functions drop (FieldActorApplyRotationAndScale 99.12, FieldMathIntersectLines
-// 98.11, FieldCameraUpdateFromTarget 99.81, FieldMatrixLookAt 95.50, FieldUpdateActorRenderModes
-// 99.86), so there is no clean 93.88 -> 100 to chase here.
-// ROUND 439, the diagnosis made mechanical (both forms re-measured on this tree):
-// the parked body's residual is "MEM pseudo vs REG pseudo", visible as the prologue
-// alone. Ours: frame 0x20, `lui a0/addiu a0` then `sw a0,16(sp)`, and after the jal
-// `lw v0,16(sp)` - i.e. the base is the address-taken LOCAL, a stack slot, reloaded
-// into a caller-saved register. Retail: frame 0x18, `sw s0,16(sp)` then `lui
-// s0/addiu s0`, and every post-call store is `disp(s0)` - a REG pseudo global-alloc
-// put in a callee-saved register. The plain pointer (62.01%) has retail's FRAME
-// (0x18, no s0 slot) but re-forms `lui $at / sw %lo(g_CamInterpolation+K)($at)` for
-// all 47 post-call stores (130 insns vs retail's 103), so 2.7.2's cse substitutes
-// the constant address instead of keeping it in a register. Every launder tried so
-// far moves the base from one bad place to the other; the untried class is a base
-// whose VALUE the compiler cannot know (a pointer loaded from memory), which this
-// unit cannot supply without new data - do not re-spend a lane on local pointer
-// shapes, and note that gcc-2.6.0 -O2 -G0 gives 93.88 but breaks six matched
-// neighbours (see above).
-// ROUND 452 re-measured on this tree: 91.81% / 408 bytes (retail's exact size, 102 vs
-// retail's 103 insns) - the note above is current, nothing to add on the pointer shapes.
-// TWO NEW SPELLINGS MEASURED DEAD (the 'dead parameter carries the constant address'
-// lever from world_map/misc5 does NOT transfer to a SYMBOL base): (1) declaring this
-// function as 'void f(u_char* pCam)' and assigning 'pCam = (u_char*)&g_CamInterpolation;'
-// and (2) the same with 'mem_addr' + a u_char* local - both fold the parameter back to a
-// constant pseudo exactly like the plain local and score 62.01% / 520 bytes / 130 insns,
-// i.e. the parameter pseudo is constant-propagated when the assigned value is a
-// symbol_ref (that lever's win there was a literal const_int address, 0x1F8000A0).
-// func_8007254C is called with no argument from field/main/misc3 func_..., so a
-// one-parameter definition would also make this unit's signature disagree with misc3's
-// extern; not worth it for nothing.
-// round 465 re-measure: 91.81 percent / 408 bytes / 102 vs retail 103 insns - unchanged.
-// ROUND 465 (redo lane) - five more spellings, all measured on this tree:
-// (1) the array-alias lever from rounds 397/463 (extern u_char g_CamInterpolationTable[]
-//     __asm__("g_CamInterpolation") then pCam = that) scores 62.01 / 520 bytes, i.e.
-//     identical to the plain pointer: it does NOT fire here, the same context as the
-//     round-411 negative - the address has to be live again after the call.
-// (2) a bare literal address also folds: pCam = (u_char*)0x800AF984 gives lui $at,0x800b
-//     plus disp($at) stores and no register base at all, so the residual is not
-//     symbol-vs-const_int - 2.7.2 will not hold ANY constant address in a register for
-//     a store.
-// (3) preset screens on the parked body: -O1 -G0 58.09, -O3 -G0 91.81, -mcpu=r8000
-//     -O2 -G0 91.81; the full sweep (G4/G8 x O1/O2/O3 x 2.6.0 / cdk / 2.7.2) tops out
-//     at 64.72. Not a flags question.
-// (4) THE PRECEDENT THAT DOES PRODUCE THE SHAPE, in this unit and already matched:
-//     FieldCameraUpdateFromTarget holds pSceneDIP = &g_Scene.sceneDIP in $s0 across
-//     THREE calls (rsin, rcos, FieldRotateEyeAboutAt) with the same negative disp
-//     stores (-0x14C, -0x13C) off it. What makes it stick there is that the pointer's
-//     VALUE is used, twice, for the derived pEye/pAt addius that are then passed as
-//     arguments; a pointer whose only uses are memory operands is constant-propagated
-//     into disp($at) per store. func_8007254C has exactly one value use of its base
-//     (the pre-call jal argument addiu a0,s0,0x2C) and gcc materialises that in a
-//     caller-saved register, so no callee-saved base ever forms. Retail's bytes contain
-//     no second addiu off $s0, so the extra value use cannot be source-visible: this
-//     reads as a frontend constant-folding blocker, not a spelling to find.
-// ROUND 587 re-measure: 91.81% / 408 bytes / 102 vs retail 103 insns - unchanged.
-// NEW SPELLING MEASURED DEAD: a third local `u_char* pCam2 = *pCamRef;` read back
-// through the address-taken launder, so that the base used by every store would be a
-// pseudo whose VALUE gcc cannot know - the one class round 439 left untried - scores
-// 60.95% / 524 bytes / 131 insns. 2.7.2's cse tracks the memory equivalence of the
-// launder's slot, sees the constant in it, and folds pCam2 back into disp($at) per
-// store exactly like the plain pointer. That closes the loaded-value class for a local
-// (the only remaining source form is a real global pointer datum, which this unit
-// cannot add), so do not spend another lane on pointer shapes here.
-// ROUND 630 re-measure on this tree: 91.81% / 408 bytes / 102 insns vs retail 103 - unchanged.
-// lever a-address-taken-pointer-can-never lists every route on this body as measured
-// dead (plain local, register local, dead parameter, mem_addr parameter, second launder
-// read-back, literal 0x800AF984 address, preset sweep) - retail's callee-saved constant
-// base needs a base loaded from a global pointer datum, which this unit cannot add.
-// ROUND 647 (redo lane) re-measured: 91.81% / 408 bytes / 102 insns. The earlier notes'
-// "retail's exact size, 408 bytes" is WRONG: retail is 412 bytes / 103 insns
-// (0x8007254C..0x800726E8), so THIS BODY IS ONE INSTRUCTION SHORT and cannot reach 100.00
-// however the base is allocated: it pays for the base with `sw a0,16(sp)` + `lw v0,16(sp)`
-// around the jal (frame 0x20) where retail pays one `sw s0`/`lw s0` pair (frame 0x18).
-// Four more spellings measured on this tree, all dead:
-// (1) array-alias (extern u_char g_CamInterpolationState[] __asm__("g_CamInterpolation");
-//     then pCam = g_CamInterpolationState) 62.01 / 520 bytes - reconfirmed, it does not fire.
-// (2) plain pointer re-confirmed 62.01 / 520 / 130 insns.
-// (3) cse tuning is not the lever: the plain-pointer body compiled with -fno-function-cse
-//     is byte-identical to -ffunction-cse (62.01 both), so "make cse keep the constant
-//     base in a register" has no flag behind it either.
-// (4) lever shared-pseudo-split: a second local assigned the same constant and used only
-//     AFTER the jal is 62.01 too - gcc folds it exactly like the first.
-// ROUND 667 (redo lane): re-measured 91.81% / 408 bytes / 102 insns vs retail 103 (the
-// note above is current, nothing stale). Two new results, both closing classes:
-// (1) a mem_addr LOCAL (the note's mem_addr test was a parameter, which is a different
-//     pseudo class) is 62.01% / 520 bytes / 130 insns - byte-identical to the u_char*
-//     local, so an integer-typed base folds exactly like a pointer one. Every
-//     non-address-taken local form now measures 62.01 or 60.95.
-// (2) THE STRUCTURAL FACT the earlier notes missed, and it explains the whole function:
-//     retail's negative displacements are exactly the neighbouring camera globals -
-//     -0x104 = g_CameraEye.vx, -0xF4 = g_CameraAt, -0xE0 = g_CameraUp.vy,
-//     -0xD4 = g_CameraEye2, -0xC4 = g_CameraAt2, -0xA4 = g_FieldCameraShakeOffset,
-//     -0x50 = g_FieldCameraMode - so 0x800AF880..0x800AFA44 is ONE source object and
-//     retail's base 0x800AF984 is that object + 0x104. gcc cannot derive a disp of
-//     -260 from two distinct symbol_refs, so the base has to be a single pointer value
-//     (u_char* or member address) whose pseudo the frontend keeps; only that explains
-//     `sw zero,-260(s0)` next to `sw zero,%lo(g_CameraEye+4)($at)` in the same body.
-//     That is why no spelling with the named globals can produce these bytes, and why
-//     the residual is exactly one register plus one instruction: 2.7.2's cse folds
-//     every constant-valued local pseudo into the store address, and the only pseudo
-//     it cannot fold is an address-taken (MEM) one, which lives in the frame and costs
-//     `sw a0,16(sp)`/`lw v0,16(sp)` around the jal (frame 0x20 vs retail's 0x18).
-//     Closes the "typed struct spelling might form the base" idea: any typed spelling
-//     emits absolute %lo accesses for the same reason.
-// ROUND 687 (redo lane) re-measured on this tree: 91.81 percent / 408 bytes / 102 insns vs retail 412 / 103.
-// The diff is exactly the round-439/647 picture: lui a0/addiu a0 plus sw a0,16(sp) before the jal, lw v0,16(sp)
-// after it, the whole post-call block re-based on $v0 with $v1 as the constant register, and the frame teardown
-// filling the jr delay slot where retail has a nop (so the missing instruction is the same allocator decision).
-// lever.py a-address-taken-pointer-can-never already lists every local spelling as measured dead on this body
-// (plain, register, mem_addr, dead parameter, array alias, second launder read-back, literal address, -fno-function-cse,
-// cdk/2.6.0/G4/G8/O1/O3 sweeps), and no global pointer datum exists in 0x800AF858..0x800AFAC4 to load the base from.
-// ROUND 718 re-measured on this tree: 91.81 percent / 408 bytes / 102 insns vs retail 412 / 103 - unchanged.
-// Three more spellings measured dead today, each closing a class the notes above left open:
-// (1) a VOLATILE base (`volatile u_char* pCam = (volatile u_char*)&g_CamInterpolation;`, every store volatile) is
-//     62.01 / 520 bytes / 130 insns: cc1 folds a known-constant address into disp($at) for volatile stores too, so
-//     volatility is not the knob that stops the substitution.
-// (2) the PLAIN body under gcc-2.6.0 -O2 -G0 is 62.01 / 520, i.e. 2.6.0 folds exactly like 2.7.2 - the 93.88 the
-//     notes quote is the LAUNDER body, so 2.6.0 does not rescue the plain spelling.
-// (3) the LAUNDER body under gcc-2.6.0 -O2 -G0 is 93.88 / 412 bytes / 103 insns. That is retail's SIZE but not its
-//     shape: the frame is still 0x20 with `sw a0,16(sp)` / `lw v0,16(sp)` and the post-call base in $v0, and the
-//     extra instruction versus 2.7.2 is the nop 2.6.0 leaves in the jr delay slot (2.7.2 puts addiu sp,sp,32
-//     there). So the size matches by coincidence and 2.6.0 is not a split candidate for this function.
-// ROUND 739 (redo lane) re-measured on this tree: 91.81 percent / 408 bytes / 102 insns vs retail 412 / 103 - unchanged.
-// ONE NEW SPELLING MEASURED DEAD, the class round 439 left open (a base whose ADDRESS EXPRESSION is symbol+const rather
-// than a bare symbol, i.e. rtx_cost 2, which was the last reason cse might have declined to substitute):
-// `u_char* pCam = (u_char*)&g_CameraEye + 0x104;` - a PLAIN pointer (no address-taken launder) - is 61.91 / 520 bytes /
-// 130 insns, i.e. byte-for-byte the plain-symbol body: cse substitutes the whole `(symbol_ref g_CameraEye + 260)` into
-// every post-call store as `lui $at,%hi(g_CameraEye+K) / sw %lo(...)($at)`, exactly as it does for a bare symbol, so the
-// cost-2 hypothesis is dead too. Note it DOES keep the base in $a0 for the pre-call group and gets retail's frame 0x18
-// (a caller-saved register, because a constant pseudo needs no saving across the jal) - so the frame size alone was
-// never the missing piece; retail's $s0 is the same register-count story as rounds 439/647.
-// SECOND NEW SPELLING MEASURED DEAD (the aggregate-type mechanism the unit's own FieldCameraInterpolateAndShake note
-// documents for VECTOR globals - 'the VECTOR spelling makes cse keep the address in a register'): the base typed as a
-// POINTER TO A STRUCT (`typedef struct { u_char unk[0x100]; } CamWork; CamWork* pCam = (CamWork*)&g_CamInterpolation;`,
-// every store reached through it or a u_char* cast of it) does NOT hold a base register either - cc1 emits
-// `lui $at,%hi(g_CamInterpolation+K) / sw %lo(...)($at)` per store, now with an ADDEND on the symbol (it even renders the
-// backward accesses as g_CamInterpolation-260 rather than folding to g_CameraEye), so the aggregate probe reproduces the
-// plain body's 130-insn shape and not retail's 47 `disp($s0)` stores. The address is in $a0 for the pre-call group only.
-// ROUND 769 (redo lane) re-measured on this tree: 91.81 percent / 408 bytes / 102 insns vs retail 412 / 103 - unchanged.
-// Both lever entries covering this body (a-address-taken-pointer-can-never, a-symbol-base-holds-only-with-a-value-use)
-// were re-read: every route they name is already measured dead here, and the one class they leave open (a base whose value
-// comes from memory) needs a global pointer datum this unit cannot add. New detail from the precedent itself
-// (FieldCameraUpdateFromTarget, matched, same unit): its $s0 base survives three calls because it has TWO value uses
-// (addiu a0,s0,-0x14C and addiu a1,s0,-0x13C) on top of its memory reads, while func_8007254C has exactly ONE value use
-// (addiu a0,s0,0x2C) and retail's bytes hold no second addiu off $s0 - so the extra value use that promotes a pseudo to a
-// callee-saved REG here cannot be source-visible. Frontend constant propagation, not a spelling; do not re-spend a lane.
+// 91.81% with the launder below (408 bytes, retail 412): retail keeps &g_CamInterpolation in $s0
+// across FieldMatrixSetIdentity (the argument is $s0+0x2C = g_Scene.camRotationMatrix) and reaches
+// the camera globals before and after it at -0x104..+0x98. The `(void)&pCam` launder is not
+// plausible source and is kept only as the closest body. Plain forms fold every address to %lo
+// (59.6-62%): a u_char* local, and one struct over g_CameraEye..g_Scene (the view that matched
+// func_800739C0, where two address arguments keep the base alive). A static inline reset
+// helper taking the pointer folds too (62.01). Lead: something must use the base as a value again.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_8007254C);
 #else
@@ -975,12 +784,8 @@ int FieldMathUpdateAngle(int curAngle, int targetAngle, int delta) {
 
 
 // .rodata (must move to C with the function):
-// const char D_8006FB04[0xC] = "MATRIX    ";
 
 extern MATRIX D_800AFC30;
-extern s32 D_800AFC44;
-extern s32 D_800AFC48;
-extern s32 D_800AFC4C;
 extern MATRIX g_FieldPreviousViewMatrix;
 extern s32 g_FieldCameraShakeOffset;
 extern s32 g_FieldCameraShakeOffsetY;
@@ -1002,78 +807,63 @@ extern void func_80281B00(const char* pName);
 extern void func_800223B0(SpriteData* pSpriteData, s16 direction);
 extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
 extern long FieldGetVec2Magnitude(long x, long z);
-extern const char D_8006FB04[];
 
-// best 78.00%, 1136 bytes against retail's 1144 (284 / 286 insns). Both scratchpad stack
-// switches (FieldCameraUpdate, FieldMatrixCreateWorldToScreen) come out as retail's words
-// through SetTempStack; func_8007554C holds the unit's third.
-// Open: retail keeps ONE base ($s0 = &g_CameraAt.vz, 0x800AF898) and reaches g_CameraEye.vx
-// at -0x18, g_CameraUp at +8 and g_Scene.viewMatrix at +0xF8 off it (frame 0x48); this body
-// materialises a second base for the eye loads and saves s3 (frame 0x50). Retail also reads
-// g_CameraEye.vz and g_CameraAt2 absolute, so one struct over the camera block does not
-// explain it. Inlining pView/pUp (76.84%), a do/while(0) after pCam (75.24%) do not help.
-// The updateAngle/targetAngle block is laid out on the other side, and rotation.vy/unk11E
-// load with lhu + sll/sra where retail uses lh.
-// Converting it also means defining D_8006FB04 (the unit's first .rodata string) in C.
-// Presets screened before the switch was expressible: cdk and 2.6.0 both worse.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_800739C0);
-#else
+// The camera vectors and the scene's view matrix as one block: retail reaches g_CameraEye,
+// g_CameraUp and g_Scene.viewMatrix off a single base register.
+typedef struct {
+    /* 0x000 */ VECTOR eye; // g_CameraEye
+    /* 0x010 */ VECTOR at; // g_CameraAt
+    /* 0x020 */ VECTOR up; // g_CameraUp
+    /* 0x030 */ VECTOR eye2; // g_CameraEye2
+    /* 0x040 */ VECTOR at2; // g_CameraAt2
+    /* 0x050 */ u8 unk50[0xC0];
+    /* 0x110 */ MATRIX viewMatrix; // g_Scene.viewMatrix
+} FieldCameraBlock; // Size: 0x130
+extern FieldCameraBlock g_Cam __asm__("g_CameraEye");
+
 void func_800739C0(void) {
     VECTOR eye;
     VECTOR at;
     int i;
-    FieldActor* pActor;
-    FieldActor* pTailActor;
     ActorData* pActorData;
-    MATRIX* pView;
-    VECTOR* pUp;
-    u_char* pCam;
-    s16 targetAngle;
-    s16 updateAngle;
+    int targetAngle;
+    int updateAngle;
 
     func_8008110C();
     RotMatrix(&g_FieldRotationVector, &D_800AFC30);
-    // &g_CameraAt.vz: the original reaches g_CameraEye.vx, g_CameraUp and
-    // g_Scene.viewMatrix off this one base register, as displacements.
-    pCam = (u_char*)&g_CameraAt + 8;
-    pView = (MATRIX*)(pCam + 0xF8);
-    pUp = (VECTOR*)(pCam + 8);
-    D_800AFC4C = 0;
-    D_800AFC48 = 0;
-    D_800AFC44 = 0;
+    D_800AFC30.t[0] = D_800AFC30.t[1] = D_800AFC30.t[2] = 0;
 
-    g_CamInterpolation.curAngleY = ratan2(*(s32*)pCam - g_CameraEye.vz,
-        g_CameraAt.vx - *(s32*)(pCam - 0x18)) - 0x400;
-    g_CamInterpolation.targetAngleY = ratan2(g_CameraAt2.vz - g_CameraEye2.vz,
-        g_CameraAt2.vx - g_CameraEye2.vx) - 0x400;
-    D_800B00B4 = ratan2(FieldGetVec2Magnitude((g_CameraAt.vx - g_CameraEye.vx) >> 16,
-            (g_CameraAt.vz - g_CameraEye.vz) >> 16),
-        (g_CameraAt.vy - g_CameraEye.vy) >> 16);
+    g_CamInterpolation.curAngleY = ratan2(g_Cam.at.vz - g_Cam.eye.vz,
+        g_Cam.at.vx - g_Cam.eye.vx) - 0x400;
+    g_CamInterpolation.targetAngleY = ratan2(g_Cam.at2.vz - g_Cam.eye2.vz,
+        g_Cam.at2.vx - g_Cam.eye2.vx) - 0x400;
+    D_800B00B4 = ratan2(FieldGetVec2Magnitude((g_Cam.at.vx - g_Cam.eye.vx) >> 16,
+            (g_Cam.at.vz - g_Cam.eye.vz) >> 16),
+        (g_Cam.at.vy - g_Cam.eye.vy) >> 16);
 
     SetTempStack(SCRATCH_STACK_TOP);
     FieldCameraUpdate();
     ResetTempStack();
 
-    eye.vx = *(s32*)(pCam - 0x18);
+    eye.vx = g_Cam.eye.vx;
+    eye.vy = g_Cam.eye.vy;
+    eye.vz = g_Cam.eye.vz;
     eye.vx += g_FieldCameraShakeOffset;
-    eye.vy = g_CameraEye.vy;
     eye.vy += g_FieldCameraShakeOffsetY;
-    eye.vz = g_CameraEye.vz;
     eye.vz += g_FieldCameraShakeOffsetZ;
-    at.vx = g_CameraAt.vx;
+    at.vx = g_Cam.at.vx;
+    at.vy = g_Cam.at.vy;
+    at.vz = g_Cam.at.vz;
     at.vx += g_FieldCameraShakeOffset;
-    at.vy = g_CameraAt.vy;
     at.vy += g_FieldCameraShakeOffsetY;
-    at.vz = *(s32*)pCam;
     at.vz += g_FieldCameraShakeOffsetZ;
 
     if (g_FieldSkipCounter != 0) {
-        FieldMatrixLookAt(pView, &eye, &at, pUp);
-        g_FieldPreviousViewMatrix = *pView;
+        FieldMatrixLookAt(&g_Cam.viewMatrix, &eye, &at, &g_Cam.up);
+        g_FieldPreviousViewMatrix = g_Cam.viewMatrix;
     } else {
-        *pView = g_FieldPreviousViewMatrix;
-        FieldMatrixLookAt(&g_FieldPreviousViewMatrix, &eye, &at, pUp);
+        g_Cam.viewMatrix = g_FieldPreviousViewMatrix;
+        FieldMatrixLookAt(&g_FieldPreviousViewMatrix, &eye, &at, &g_Cam.up);
     }
 
     SetTempStack(SCRATCH_STACK_TOP);
@@ -1081,52 +871,42 @@ void func_800739C0(void) {
     ResetTempStack();
 
     for (i = 0; i < g_FieldActiveActorCount; i++) {
-        pActor = (FieldActor*)(i * 0x5C + (int)g_FieldActors);
-        pActorData = pActor->pActorData;
-        if (!(pActor->status & 0xF40))
+        if (!(g_FieldActors[i].status & 0xF40))
             continue;
-        if (pActor->status & 0x20)
+        if (g_FieldActors[i].status & 0x20)
             continue;
+        pActorData = g_FieldActors[i].pActorData;
         if (pActorData->flags & 0x100000)
             continue;
         if ((pActorData->flags & 0x600) == 0x200)
             continue;
 
         if (!(pActorData->scriptFlags.flags & 0x8000)) {
-            if (pActorData->curWalkmeshTriMaterial & 0x200000) {
-                updateAngle = 0x200;
-                if (pActorData->scriptFlags.flags & 0x1800) {
-                    updateAngle = (pActorData->flags & 0x2000) ? g_FieldActorUpdateAngle
-                                                              : pActorData->updateAngle;
-                    targetAngle = pActorData->rotation.vy;
-                } else {
-                    targetAngle = (((pActorData->curWalkmeshTriMaterial >> 11) - 2) & 7) << 9;
-                }
-            } else {
-                updateAngle = (pActorData->flags & 0x2000) ? g_FieldActorUpdateAngle
-                                                           : pActorData->updateAngle;
+            if (!(pActorData->curWalkmeshTriMaterial & 0x200000) || (pActorData->scriptFlags.flags & 0x1800)) {
+                updateAngle = !(pActorData->flags & 0x2000) ? pActorData->updateAngle : g_FieldActorUpdateAngle;
                 targetAngle = pActorData->rotation.vy;
+                pActorData->rotation.vz = FieldMathUpdateAngle(pActorData->rotation.vz, targetAngle, updateAngle);
+            } else {
+                updateAngle = FIELD_ANGLE_DIRECTION_STEP;
+                targetAngle = (((pActorData->curWalkmeshTriMaterial >> 11) - 2) & 7) << 9;
+                pActorData->rotation.vz = FieldMathUpdateAngle(pActorData->rotation.vz, targetAngle, updateAngle);
             }
-            pActorData->rotation.vz = FieldMathUpdateAngle(pActorData->rotation.vz,
-                targetAngle, updateAngle);
         }
 
         if (g_FieldDisableActorRender == 0) {
             if (!(pActorData->flags & 0x1000000)) {
-                func_800223B0((SpriteData*)pActor->pSpriteData,
-                    (s16)((u_short)g_CamInterpolation.curAngleY
-                        + (u_short)pActorData->rotation.vz));
+                func_800223B0((SpriteData*)g_FieldActors[i].pSpriteData,
+                    (s16)(g_CamInterpolation.curAngleY + g_FieldActors[i].pActorData->rotation.vz));
             } else {
-                SpriteSetDirection((SpriteData*)pActor->pSpriteData, pActorData->rotation.vz);
+                SpriteSetDirection((SpriteData*)g_FieldActors[i].pSpriteData, g_FieldActors[i].pActorData->rotation.vz);
             }
         }
     }
 
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
-        func_80281B00(D_8006FB04);
+        func_80281B00("MATRIX    ");
     }
 }
-#endif
 
 void FieldUpdateActorRenderModes(void) {
     int i;
@@ -1200,103 +980,6 @@ void FieldMatrixCopyTransform(MATRIX* dest, MATRIX* source) {
     dest->m[2][2] = source->m[2][2];
 }
 
-// 97.44% / 1432 bytes (retail is 1428: 0x80074108..0x8007469C, 357 insns). What it is: an
-// 8-row sprite sheet fill from D_800AFC08 into D_800AFD24 (a row zeroed when
-// g_Scene.dollyStop & D_800ADC24[i]), a RECT at 0x800B004C with w = 0x80 and
-// LoadImage(&rect, D_800AFD24), SetGeomScreen(0x80), SetGeomOffset(0x10A, 0xA6), a
-// FieldMatrixLookAt whose pEye is (0, g_CameraEye.vy - g_CameraAt.vy,
-// -FieldGetVec2Magnitude(...) << 16) with a zero pAt, the identity/CompMatrix/MulMatrix*
-// chain over the 0x10/0x30/0x50/0x70/0x90 stack matrices, and two
-// g_FieldCompassDisabled / g_FieldSkipCounter / g_FieldDisableCompassRender guarded passes:
-// FieldRenderQuad over the compass quad (slot 0x14) with matCoord, then
-// FieldRenderQuadScreenRect plus 20 FieldRenderQuad over the D_800B06BC quads and 4 more
-// from slot 0x15 with matProj. Tail patches a prim's top byte between
-// D_800B1E00[g_FieldCurRenderContextIndex] and the context's ot3[0], then
-// SetGeomOffset(0xA0, 0x70) and SetGeomScreen(g_Scene.sceneScrZ). Frame 0xF8.
-//
-// The structure is right - every call, branch, loop, stack slot, stack-argument store and
-// the WHOLE first half (sheet fill, LoadImage, the camera vectors, LookAt, the CompMatrix
-// chain) is instruction-identical. Residuals, all measured this round (round 340):
-// 1. ONE INSTRUCTION OVER, still the blocker, and it can never link as it stands. The last
-//    FieldRenderQuad loop (D_800B0FEC, i = 0x15..0x18) needs the per-iteration copy of the
-//    induction pointer at the TOP of the body (`addu a1,s1,zero` preceded only by the loop
-//    label, increment `addiu s1,s1,0x70` right after it, empty latch), which is what frees
-//    the back-edge delay slot for the 0xFFFFFF `lui`. This build always produces the OTHER
-//    loop.c form: a preheader initialiser plus the copy in the latch, so the copy takes the
-//    delay slot and the `lui` moves after the loop - one instruction more than retail.
-//    Diagnosed as loop.c's move_movables turning the per-iteration copy of a biv into a
-//    SECOND biv; every spelling tried keeps the latch copy: `pQuad++` in the argument
-//    (95.62, and its preheader order is wrong too), `pQuad` + a separate `pQuad++`
-//    (95.13), `pCurrentQuad = pQuad++` (95.62), do-while with the increments in the body
-//    (95.18), `goto` loop (95.56), `for (;;)` + if/else + break (94.82, 1436 bytes). The
-//    BEST is the strength-reduced index `&D_800B0FEC[i - 0x15]`, which is the only spelling
-//    that also reproduces retail's preheader order (`ori s0,0x15`; `ori s2,0x80D4`;
-//    `lui/addiu s1`) - 97.44.
-//    Round 341 sharpened that and measured four more shapes. The delta is EXACTLY ONE insn,
-//    and it is the preheader initialiser of the second biv (`addu a1,s1,zero` before the
-//    loop, paid for by the latch copy `addu a1,s1,zero` in the branch delay slot). Retail
-//    has ONE `a1 = s1` at the head of the body and no initialiser. The copy itself cannot
-//    go away: the pointer biv is bumped before the `jal`, so the argument needs its own
-//    register. The three shapes settle the body order, which is the tell: retail is [copy,
-//    `addiu a2,sp,0x10`, s1 bump, s0 bump], the index spelling is [a2, s1 bump, s0 bump]
-//    plus the latch copy, and every pointer spelling is [s1 bump, a2, s0 bump] plus the
-//    latch copy (96.28). Measured this round and no better: `pCurrentQuad = &D_800B0FEC[i -
-//    0x15];` passed as the argument (byte-identical to the index form - cse merges it),
-//    read-and-bump `&D_800B0FEC[i++ - 0x15]` with an empty for-increment (97.34; it moves
-//    both bumps to the very top of the body, ahead of the a2), the round-318
-//    guard-plus-bottom-test (`i = 0x15; if (i < 0x19) { do { ...; i++; } while (i < 0x19);`
-//    - byte-identical to the for form), and `pQuad++` in the argument plus
-//    `pCurrentQuad = pQuad; pQuad++;` in source order (96.28). So unlike round 338 the loop
-//    CONSTRUCT is not a lever here: for, while, do-while and guard+bottom-test all
-//    normalise to one shape. Not a preset question either - try_flags measured 2.6.0 at
-//    97.44 (identical) and 2.7.2-cdk at 78.20. permute.sh cannot run on this function at
-//    all: its parser rejects the file (`conversion to non-scalar type requested`, base.c
-//    fails to compile), so the register-order search is unavailable - which is why this is
-//    parked with the number instead of permuted.
-// 2. The tail's three ot3[0] accesses: retail keeps the context in $a2 and the prim word in
-//    $a1, with the 0xFFFFFF mask in $a3 (its `lui` filling the three guard delay slots) and
-//    the D_800B1E00 base materialised BEFORE the index shifts. This build puts the context
-//    in $a3, the mask in $t1 and the D_800B1E00 base after the shifts - same instruction
-//    count, one register rotation over. `pRenderContext`/`pOverlayTag` locals are required
-//    (inlining the global reloads it after the tag store, 3 extra insns). Same count.
-// 3. SOLVED this round - do not re-derive: the camera base. Retail keeps ONE register
-//    (`lui/addiu` of g_CameraEye + 0x4) and reaches the up vector as `addiu a3,s0,0x1C`
-//    with NO relocation. A partial view struct declared in this file and based at
-//    `&g_CameraEye.vy` reproduces it exactly (`FieldCameraVectors` below: eyeY at 0x0 is
-//    g_CameraEye.vy, `up` at 0x1C is g_CameraUp). Writing g_CameraEye.vy / g_CameraUp by
-//    name instead gives two separate symbol materialisations (the subobject-base wall).
-// 4. SOLVED this round: the trigger-zone screen offsets. Retail reaches 0x800ADC34 as
-//    g_pFieldTriggerZones + 0x40 (the symbol is at 0x800ADBF4) and reads it with `lh`, so
-//    the source took `((s16 *)((u8 *)&g_pFieldTriggerZones + 0x40))[k]`; spelling them as
-//    D_800ADC24[8 + k*2] links to the same bytes but objdiff can never agree on the reloc.
-//    The masks above them stay D_800ADC24 (retail names that symbol). The counter starts at
-//    0x10 because 0x700 / 0x70 = 16, so the trigger quads are D_800B06BC[0x10..0x13], and
-//    D_800B0F7C / D_800B0FEC are the quads at D_800B06BC + 20 and + 21 (Quad is 0x70 bytes),
-//    which is why their references carry no offset.
-// 5. `li s2,0x80D4` and `addiu a2,sp,0x70` land one slot apart from retail inside both quad
-//    loop preheaders (harmless reorder; the index spelling above fixes loop 3's).
-//
-// Host-side tip that made this round cheap: `.venv/bin/elfObjDisasm --functions <Func> -a
-// build/src/field/main/misc2.c.o /tmp/out` disassembles the compiled object (relocations
-// resolved, labels printed) without docker, so a loop's exact instruction order can be read
-// instead of inferred from diff_func's side-by-side.
-//
-// Round 415 re-measured the parked body: 97.44% / 1432 bytes / 358 insns against retail's
-// 357, so it still cannot link. The residual is confirmed as ONE instruction: loop 3's
-// back-edge delay slot holds `move a1,s1` (a dead second-biv increment) where retail has
-// the tail's `lui a3,0xFF0000`. Re-measured loop 3 spelled `pQuad = D_800B0FEC;` with
-// `pQuad++` in the argument: 96.28% / 1432, the SAME +1 latch copy, plus the wrong
-// preheader order (`lui/addiu s1` before `li s0,0x15`; retail has it after) - so the index
-// spelling stays the best. NEW fact that narrows it: the trip count is NOT the trigger. The
-// compass loop (loop 1) is the same construct, and giving it loop 3's bound (0x18, four
-// iterations) still produces retail's body-top copy with a `nop` back-edge slot and NO
-// latch copy. Our loop 1 and loop 3 compiled bodies are the same sequence ([move a1,s1,
-// addiu s1, addiu a2, addiu s0]) yet only loop 3 gains the latch copy, and loop 3 is the
-// only one whose fall-through is a duplicate `lui` that reorg could have taken for the slot.
-// So the trigger is loop 3's context (the third guard's register state, which is also why
-// the tail keeps the mask in $t1 where retail has $a3 - residual 2), not the loop
-// construct. Source-side spellings of this loop are exhausted; next lead is the tail's
-// register rotation, which shares that state.
 extern long FieldGetVec2Magnitude(long x, long z);
 extern void FieldRenderQuad(u_long* ot, Quad* pQuad, MATRIX* pMatTransform, int renderContext);
 extern void FieldRenderQuadScreenRect(u_long* ot, Quad* pQuad, MATRIX* pMatTransform, int renderContext);
@@ -1311,8 +994,6 @@ extern u16 D_800AFC08[]; // Sprite sheet whose rows are copied into D_800AFD24
 extern u16 D_800AFD24[]; // Sprite sheet uploaded to VRAM once every direction mask is resolved
 extern RECT D_800B004C; // LoadImage rect of the sprite sheet
 extern Quad D_800B06BC[]; // Trigger zone quads, then the compass and screen overlay quads
-extern Quad D_800B0F7C[]; // Compass quad
-extern Quad D_800B0FEC[]; // Screen overlay quads
 extern u8 D_800B1E00[];
 
 // The camera vector block seen from the eye's y component: retail keeps that address in a
@@ -1330,144 +1011,9 @@ typedef struct {
 #define FIELD_SPRITE_SHEET_ROW_WIDTH 16
 #define FIELD_SPRITE_SHEET_WIDTH 0x80
 #define FIELD_OVERLAY_PRIM_SIZE 0xC0
-#define FIELD_PRIM_WORD_MASK 0xFFFFFF
-#define FIELD_PRIM_TOP_BYTE 0xFF000000
 
-// Round 428 (park lane) re-measured the index spelling: 97.44% / 1432 bytes / 358 insns against
-// retail's 357, so it still cannot link. The old note holds. New measurements, do not redo:
-// - Retail's loop 2 DOES use the init+latch second biv (preheader 'addu a1,s5,zero', latch
-//   'addu a1,s1,zero'), which is exactly what this build emits for loop 3 - so the shape is
-//   not wrong by itself. Retail's loops 1 and 3 have the body-top copy instead, and only
-//   loop 3 of ours gets the second biv.
-// - Loop 3 spelled 'pQuad++' in the argument measures 96.28 and STILL gets the init+latch
-//   biv, so it is strictly worse than the index spelling (it also puts 'la s1' before
-//   'li s0,0x15' in the preheader). A FRESH pointer local for loop 3 ('pCurrentQuad') is
-//   byte-identical to that, so the copy's pseudo identity is not the trigger.
-// - The tail's base spelled '&D_800B1E00[i * FIELD_OVERLAY_PRIM_SIZE]' is byte-identical to
-//   'D_800B1E00 + i * FIELD_OVERLAY_PRIM_SIZE': it does NOT move 'la D_800B1E00' ahead of the
-//   index shifts where retail has it, so that spelling is not residual 2's lever either.
-// Named cause of the link blocker: loop 3's argument copy becomes a second biv whose
-// preheader initialiser is the +1 insn; the trigger is loop 3's register state (residual 2),
-// not the loop construct.
-// NOTE to whoever un-parks this body: the declarations below are live on purpose (the parked
-// body needs them in scope to compile) EXCEPT g_FieldActors, which must stay undeclared here:
-// include/field/actor.h has 'extern FieldActor* volatile g_FieldActors', and re-declaring it
-// without the volatile makes the already-matched FieldAnyActorHasFlag8000 100 -> 108 bytes
-// (check_bin.sh field catches it; diff_func cannot).
-// Round 428: 97.44 / 1432 bytes re-measured with the declarations below live and g_FieldActors
-// taken from actor.h (the file's own), so the number is what an un-park sees today.
-// Round 441 (park lane): re-measured 97.44 / 1432 bytes / 358 insns against retail's 357, and the
-// extra instruction is loop.c's derived biv for the loop-3 call argument in BOTH directions -
-// cc1's own output (build/src/field/main/misc2.c.s) has `move $5,$17` before the loop label AND
-// in the bne delay slot, while retail's loop 3 has ONE copy inside the body and the tail's
-// `lui a3,0xff` in the slot. Three more loop-3 shapes measured, all 358 insns:
-// - `i = 0x15; pQuad = D_800B0FEC; do { call(...pQuad...); pQuad++; i++; } while (i < 0x19);`
-//   96.31 (also swaps $s0/$s1 roles).
-// - `pQuad = D_800B0FEC; for (i = 0x15; i < 0x19; i++) { call(...pQuad...); pQuad++; }` 96.34.
-// - `pCurrentQuad = &D_800B0FEC[i - 0x15];` as the loop body's FIRST statement: byte-identical to
-//   the index form (copy-propagated away), 97.44.
-// The preheader copy and the latch copy come as a pair in every spelling, so the pointer pseudos'
-// identity and the loop construct are both ruled out - this is loop.c's decision alone.
-// Preset leg closed on this body: gcc-2.7.2-cdk 78.20, gcc-2.6.0 97.44 (same shape), 2.7.2 -O3
-// compile-fails, so the derived biv is not a compiler-version fact.
-// Open question for the next lane: retail's loops 2 and 3 differ under the SAME compiler (loop 2
-// keeps init+latch, loop 3 keeps only a body copy), and the one source difference between them is
-// the `i - 0x15` additive offset in loop 3's subscript. That subtract is where the unmeasured
-// cause is; nothing about the loop's spelling moves it.
-// Round 454 (redo lane): un-parked, re-measured 97.44% / 1432 bytes / 358 insns against retail's
-// 357 at index spelling. The residual is ONE instruction: retail's loop 3 copies its argument in
-// the BODY (single 'addu a1,s1,zero' right after the loop label), ours has the same copy hoisted
-// out - 'move a1,s1' in the preheader plus a re-copy in the bne delay slot after 'addiu s1,s1,0x70'
-// - i.e. loop.c replaced the body movable with the init+latch pair. Only loop 3 does this; loops 1
-// and 2 in this same body match retail (loop 1 body copy, loop 2 init+latch, exactly as retail).
-// New measurements this round, do not redo:
-// - TRIP COUNT IS NOT THE TRIGGER. Loop 1 has the SAME body and the SAME 'pQuad++' argument
-//   spelling as loop 3 and keeps its body copy when its bound is changed to 0x16 (2 iterations,
-//   358 insns) and to 0x18 (4 iterations, the same count as loop 3, 358 insns). So the movable's
-//   savings/iteration-count analysis is ruled out; the decision depends on the loop's surrounding
-//   RTL, not on the loop body, its bound or its position as a spelled loop.
-// - A DIFFERENT COUNTER PSEUDO for loop 3 ('k' instead of the function-wide 'i', same index
-//   spelling) still hoists: 96.42% / 1432 bytes (worse tail registers), so the shared counter
-//   variable is ruled out too.
-// permute.sh CANNOT run on this body: its parser rejects the preprocessed base
-// ('/tmp/permuter_xxx.c:2041: conversion to non-scalar type requested'), so this park has had no
-// permuter pass; a future lane would have to simplify the body before it can.
-// Untried and unmeasured: nothing in the loop-3 spelling; the remaining question is what in the
-// surrounding RTL (register pressure and the addresses live across loops 2 and 3) flips loop.c's
-// move_movables for an otherwise identical loop.
-// Round 467 (park lane): un-parked, re-measured 97.44% / 1432 bytes / 358 insns against retail's
-// 357, and the +1 is exactly the round-454 residual: our loop 3 is [move a1,s1 in the preheader]
-// [addiu a2,sp,0x10][addiu s1,s1,0x70][addiu s0,s0,1] with the copy repeated in the back-edge
-// delay slot, retail is [addu a1,s1,zero at the loop label][addiu a2][bump][bump] with the tail's
-// lui a3,0xFF0000 taken for that slot. New measurement, do not redo: the ONE-ARRAY spelling
-// &D_800B06BC[i] for the third loop (D_800B0FEC IS D_800B06BC[0x15], i.e. 0x800B0FEC + Quad
-// stride arithmetic, so this is the realistic form and its preheader only needs the same folded
-// 0x800B0FEC immediate) measures 97.41% / 1432 / 358 - the same latch copy plus one reloc-name
-// row, so the index ADDEND is not what flips loop.c either. That closes the last untried item and
-// matches tools/rounds/levers.md (g-movable-copy-hoist-is-context-not-spelling and
-// g-a-plus-one-in-the-loop-test-is-what-hoists-the-argument-copy): with a bare test, no addend and
-// every pointer form hoisting, the decision is loop.c's and no source spelling reaches the
-// body-copy form. NOTE for the next lane: residual 2 (the tail's $a3/$t1 mask rotation) CANNOT be
-// the cause of residual 1 - loop optimization runs before register allocation, so the two are
-// independent, and BOTH would have to be closed to reach 100.
-// Round 581 lane: re-measured 97.44% / 1432 bytes / 358 insns against retail's 357 - the note above
-// is not stale, and nothing on it was re-tried. lever.py on 'movable copy hoist loop' returns
-// g-movable-copy-hoist-is-context-not-spelling, whose measured body IS this function: the movables
-// call is loop.c's and runs before regalloc, so residual 2 cannot feed residual 1 and no spelling of
-// loop 3 reaches the body-copy form. Below 99%, so no permuter pass is owed (permute.sh cannot parse
-// this body in any case). Do not un-park this one without a new idea about loop.c.
-// Round 652 lane (redo): un-parked, re-measured 97.44% / 1432 bytes / 358 insns against retail's 357.
-// The residual is NOT the strength-reduced index: the loop-3 body is byte-identical to retail
-// ([move a1,s1][addiu a2,sp,0x10][addiu s1,s1,0x70][addiu s0,s0,1]) and the ONE extra instruction is a
-// copy of that body's first insn sitting in the back-edge delay slot - loop.c's end-of-loop copy, or
-// reorg's thread fill - where retail's slot holds the tail's 'lui a3,0xff' (a fall-through fill).
-// New measurements this round, do not redo: loop 3 as 'pQuad = D_800B0FEC; for (i = 0x15; i < 0x19;
-// i++, pQuad++)' with 'pQuad' as the argument = 96.28% / 358 / 69 differing lines (the latch copy
-// stays, so the pointer form is not the trigger); an EMPTY 'do { } while (0);' barrier between the
-// 16-iteration quad loop and the loop-3 for is byte-identical to the base (97.44 / 358), so the
-// block-boundary lever does not reach a latch copy; and splitting the tail's overlay-tag pointer into
-// 'pOverlayTag = (u32*)D_800B1E00;' plus a separate '= (u32*)((u8*)pOverlayTag + index * stride)' (the
-// spelling retail's early 'lui a1,%hi(D_800B1E00)' hints at) is 96.93% / 358 / 61 lines - fewer
-// differing lines, worse score, still 358 - so residual 2 is not statement order either.
-// What is left after those four measurements: 4 ordering swaps (loop-1 preheader 'li s2,0x80D4' vs the
-// 'lui/addiu s1' pair; loop-1 body 'addiu a2,sp,0x70' before vs after 'addiu s1,s1,0x70'; the loop-3
-// latch copy; the tail's late D_800B1E00 base) - all four are pre-regalloc insert/move decisions or
-// reorg slot fills and nothing tried in five rounds moves any of them. permute.sh still cannot parse
-// this body ('conversion to non-scalar type requested').
-// Round 672 lane (park lane): un-parked, re-measured 97.44% / 1432 bytes / 358 insns against retail's 357 - the note above is not stale and nothing on it was re-tried except item (1) below.
-// NEW MEASUREMENT THIS ROUND, and it CONTRADICTS the six-round conclusion that loop 3's copy is
-// loop.c's move_movables decision: writing loop 3 with a GOTO BACK EDGE
-// ('i = 0x15; pQuad = D_800B0FEC; ScreenOverlayQuad: FieldRenderQuad(ot, pQuad, &matProj, idx);
-// pQuad++; i++; if (i < 0x19) goto ScreenOverlayQuad;') is 96.80% / 1432 bytes / 358 insns - i.e.
-// the goto proves loop.c did NOT run (its 0x80D4 hoist is gone: 'li $4,0x80d4' and the context
-// reload now sit INSIDE the body, which retail also has) yet the 'move $5,$17' argument copy is
-// STILL in the preheader with a duplicate in the back-edge delay slot. So the copy's placement is
-// not loop.c's movable pass at all, and the goto lever (g-a-goto-back-edge-stops-loop-c-hoisting-
-// an-invariant-symbol-address) does NOT reach it. The cost of the goto form is the lost constant
-// hoist, so it is strictly worse.
-// Where that leaves the residual: the 0x80D4 hoist and the copy placement are TWO different passes.
-// Retail's loop 2 keeps the copy in the preheader+latch (as ours does for BOTH loops) and retail's
-// loop 3 keeps it in the body, so the pass that differs is the one that runs after loop.c and
-// before/inside regalloc - unmeasured candidates: reorg's thread-slot fill (retail's slot holds the
-// tail's fresh 'lui a3,0xFF0000', ours the copy) and the allocator's handling of an argument that is
-// a plain copy of a biv. A future lane should look at cc1's post-loop dumps (dbr/reorg) rather than
-// at any more loop-3 spellings: nine spellings and one preset screen have all been measured.
-// 
-// Round 692 lane (park lane): un-parked, re-measured 97.44% / 1432 bytes / 358 insns (retail 357). twin_for: no twin; preset leg already closed (cdk 78.20, 2.6.0 97.44), not re-run.
-// NEW SYNTHESIS - this re-classifies three of the five remaining hunks and is the lead for the next lane: the 0x00FFFFFF mask pseudo (FIELD_PRIM_WORD_MASK - needed in the guard chain's two branch delay slots, at the loop-3 exit and three times in the tail) is allocated $a3 in retail and $t1 ($9) here, and nearly everything left follows from that ONE register choice. Hunk 2 is the same block with 'lui/ori a3' vs 'lui/ori t1' in the same slots; the whole tail differs only by which pseudo has which register (retail: a1 = hi/lo base of D_800B1E00 loaded FIRST, v1 = index chain, a2 = render context, a3 = mask, 'addu v1,v1,a1', 'lw a1,0(v1)'; ours: base folded into the index chain, context in a3, mask in t1). So the earlier note's '4 ordering swaps, all pre-regalloc' is wrong about these: they are one allocator decision, not statement order.
-// The loop-3 back-edge slot follows from it too. Pre-reorg cc1 output has 'bne $2,$0,$L186' followed by 'li $9,0x00ff0000'; reorg duplicated the target's 'move $5,$17' into the slot instead of moving that 'li $9' in, while retail moves the equivalent 'lui a3,0xff' down. So the slot fill is conditional on the mask's register (a3 is fillable there, $9 is not), NOT loop.c's copy decision - which is consistent with the goto-form measurement below that killed the loop.c theory.
-// Therefore: the next lane should attack the mask pseudo's register (force its first def into $a3 - e.g. reorder the two tail statements, or move the first use of the mask into a block where $9 is live), not loop-3 spellings; ten of those are measured. Still 358 vs 357 bytes, so nothing here can link.
-// Round 734 lane (park lane): un-parked, re-measured, then NEW BEST 97.49% / 61 differing lines / 1432 bytes / 358 insns against retail's 357 (was 97.44 / 63 lines). The mover: loop 1's increment moved into the for clause as 'pQuad++, i++' (pointer first, counter second) with the call passing 'pQuad' - retail's body order 'move a1,s1' / 'addiu a2,sp,0x70' / 'addiu s1,s1,0x70' / 'addiu s0,s0,1' now matches exactly; 'i++, pQuad++' (counter first) gives 'move a1,s1' / 'addiu a2' / 'addiu s0,s0,1' / 'addiu s1,s1,0x70' and 97.43, and 'pQuad++' inside the call gives the original 63-line order. So loop 1's in-block order IS source-sensitive and the for-clause order is the knob.
-// NEW STRUCTURAL FACT that kills the round-692 'one allocator decision' synthesis: hunk 1 (loop 1's preheader, the misplaced 'li s2,0x80D4' relative to the 'lui/addiu s1' base init) sits at 0x80074398, BEFORE the mask pseudo's first definition at 0x80074494, so the mask register cannot cause it - there are TWO independent residuals, not one. Loop 1's remaining half is only the preheader order: retail emits the hoisted 0x80D4 const before the biv base init, ours the reverse (loop.c movable-vs-biv-init emission order; no source handle found).
-// Also measured this round, all byte-identical to the 61-line body (1432 / 358): swapping the tail's two leading statements ('pOverlayTag = ...' before 'pRenderContext = g_FieldCurRenderContext;'), which retail's own insn order ('lui/addiu a1' base first, then the index chain) suggests - so the base-early-vs-base-late tail difference is not statement order either.
-// Blocking residual unchanged: the loop-3 back-edge slot. Retail's slot holds the mask pair's 'lui a3,0xff' MOVED from the fall-through; ours holds a DUPLICATE of the loop head's 'move a1,s1' plus a separate 'lui t1' after it - that duplicate is the 358th instruction and the only thing keeping the body from linking. Both compiles are instruction-identical at that point apart from the mask's register, so the reorg decision is downstream of the mask hand-out (a3 vs t1), and the tail's map follows it (retail a1=base/a2=context/a3=mask, ours v0=base/a3=context/t1=mask). Eleven loop-3 spellings and one preset screen have now been measured; the remaining route is the mask pseudo's register, which no spelling tried has moved.
-// Round 745 lane (park lane): un-parked, re-measured 97.49% / 61 differing lines / 1432 bytes / 358 insns against retail's 357 - the round-734 note is NOT stale, and the round-692/734 synthesis (mask pseudo a3 vs t1) is confirmed as the register half of the residual.
-// NEW MEASUREMENTS THIS ROUND, do not redo: LOCAL DECLARATION ORDER IS NOT A HANDLE. Two permutations, both byte-identical to the 61-line body (97.49 / 1432 / 358): (1) 'u32 *pOverlayTag; RenderContext *pRenderContext;' moved to the TOP of the scalar block (ahead of pCamera/pActor/pQuad), which is the knob AGENTS.md 3.4 names for register allocation; (2) the whole scalar block moved ABOVE the MATRIX/SVECTOR/VECTOR block with every int/pointer declaration reversed and 'i','k' first. Retail's mask-register hand-out and loop-1's preheader order survive both, so neither is qty-number driven - they come from the RTL's own qty birth order, not from declaration order.
-// State of the three residuals (all previously measured, none moved): (a) loop-1 preheader - retail emits the hoisted 0x80D4 const before the biv base init, ours the reverse; (b) the mask pseudo in $a3 (retail) vs $t1 (ours) at three sites; (c) the loop-3 back-edge slot, retail 'lui a3,0xff' moved from the fall-through, ours a DUPLICATE of the loop head's 'move a1,s1' - the 358th instruction and the only thing keeping the body from linking. (a) sits at 0x80074398, before the mask's first def at 0x80074494, so (a) and (b)/(c) are independent: BOTH must close and only (a) has no handle in twelve rounds. 100% is therefore not reachable from any source spelling measured so far; see tools/rounds/levers.md g-movable-copy-hoist-is-context-not-spelling.
-// Still open for a future lane: cc1's post-loop dumps (dbr/reorg) on this body, i.e. what makes reorg prefer a target duplicate over the fall-through move. permute.sh cannot parse the body ('conversion to non-scalar type requested'), so the permuter has never run on it.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_80074108);
-#else
+// Fills the direction sprite sheet, then draws the compass, the trigger zone arrows and the
+// screen overlay quads.
 void func_80074108(void) {
     MATRIX matProj; // 0x10: projection matrix, t[2] holds the screen distance
     MATRIX matView; // 0x30
@@ -1479,10 +1025,6 @@ void func_80074108(void) {
     VECTOR vecAt; // 0xC8
     FieldCameraVectors* pCamera;
     FieldActor* pActor;
-    RenderContext* pRenderContext;
-    Quad* pQuad;
-    Quad* pCurrentQuad;
-    u32* pOverlayTag;
     s16 nTargetAngle;
     u8 nDollyStop;
     int nMagnitude;
@@ -1540,9 +1082,8 @@ void func_80074108(void) {
     CompMatrix(&matProj, &matWork, &matCoord);
 
     if (g_FieldCompassDisabled == 0 && g_FieldSkipCounter == 0 && g_FieldDisableCompassRender == 0) {
-        pQuad = D_800B0F7C;
-        for (i = 0x14; i < 0x15; pQuad++, i++) {
-            FieldRenderQuad(g_FieldCurRenderContext->ot3, pQuad, &matCoord,
+        for (i = 0x14; i < 0x15; i++) {
+            FieldRenderQuad(g_FieldCurRenderContext->ot3, &D_800B06BC[i], &matCoord,
                 g_FieldCurRenderContextIndex);
         }
     }
@@ -1582,22 +1123,16 @@ void func_80074108(void) {
         }
 
         for (i = 0x15; i < 0x19; i++) {
-            FieldRenderQuad(g_FieldCurRenderContext->ot3, &D_800B0FEC[i - 0x15], &matProj,
+            FieldRenderQuad(g_FieldCurRenderContext->ot3, &D_800B06BC[i], &matProj,
                 g_FieldCurRenderContextIndex);
         }
     }
 
-    pRenderContext = g_FieldCurRenderContext;
-    pOverlayTag = (u32*)(D_800B1E00 + g_FieldCurRenderContextIndex * FIELD_OVERLAY_PRIM_SIZE);
-    *pOverlayTag = (*pOverlayTag & FIELD_PRIM_TOP_BYTE) |
-        (pRenderContext->ot3[0] & FIELD_PRIM_WORD_MASK);
-    pRenderContext->ot3[0] = (pRenderContext->ot3[0] & FIELD_PRIM_TOP_BYTE) |
-        ((u32)pOverlayTag & FIELD_PRIM_WORD_MASK);
+    addPrim(g_FieldCurRenderContext->ot3, D_800B1E00 + g_FieldCurRenderContextIndex * FIELD_OVERLAY_PRIM_SIZE);
 
     SetGeomOffset(0xA0, 0x70);
     SetGeomScreen(g_Scene.sceneScrZ);
 }
-#endif
 
 
 
@@ -1676,17 +1211,14 @@ void FieldPollControllers(void) {
     }
 }
 
-// 99.08%: 581 instructions / 2340 bytes like retail, 66 differing lines, none a
-// missing or extra instruction. Residual: (1) &g_FieldFogEnabled is held in $s1
-// where retail has $s2 (10 prologue/epilogue lines); (2) retail forms
-// &g_Scene.worldToScreenMatrix for the first CompMatrix as `addiu s1,s0,-96;
-// move a0,s1`, we get `lui/addiu a0`; (3) `addiu s5,s1,68` is hoisted before
-// `li s8,1` instead of after `addiu s7`; (4) the spilled forceDraw sits at 160($sp),
-// retail 152 - retail's 8 extra frame bytes are above it (a reload spill slot), and
-// the dead unused[2] that restores the 208-byte frame goes below it. The rest is
-// relocation names (g_Scene+0x180 for g_FieldActors). Permuter cannot parse the
-// GTE macros. The g_Scene/g_FieldFogEnabled overlays and the two actor-table
-// pointers are what make cc1 hoist the addresses retail keeps in $s5/$s7.
+// Composes every actor's model matrix (and its sprite's parent matrix), then
+// submits the models that are on screen.
+// 99.13% at retail's size (581 insns, 36 differing lines). Residual: &g_FieldFogEnabled is in $s1
+// where retail has $s2 (prologue/epilogue and the addu operand order); the spilled forceDraw sits
+// at 160($sp), retail 152; retail reaches g_Scene.worldToScreenMatrix and g_Scene.worldScaleMatrix
+// off one g_WorldScale register; one hoisted `addiu s5` is two instructions late. Plain
+// g_FieldActors[i] (no offset-first macro) is what moved it from 99.08. Ruled out:
+// gte_SetRotMatrixRows_gpr at any site, unused[0]/[4], naming g_WorldScale directly.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc2", FieldRenderModels);
 #else
@@ -1712,8 +1244,6 @@ typedef struct {
 } FieldSceneGlobals;
 
 #define FIELD_GLOBALS ((FieldSceneGlobals*)&g_Scene)
-#define FIELD_ACTOR(i) ((FieldActor*)((i) * sizeof(FieldActor) + (mem_addr)FIELD_ACTORS))
-#define FIELD_ACTOR_RELOAD(i) ((FieldActor*)((i) * sizeof(FieldActor) + (mem_addr)g_FieldActors))
 #define FIELD_FOG_SHAKE ((FieldFogShake*)&g_FieldFogEnabled)
 
 extern u_char g_FieldFogNearR, g_FieldFogNearG, g_FieldFogNearB;
@@ -1747,10 +1277,7 @@ extern void func_80281B00(const char* pName);
 // .rodata: the HDD frame profiler tag of FieldRenderModels.
 const char D_8006FB10[0xC] = "MODEL     ";
 
-#define FIELD_ACTORS (FIELD_GLOBALS->actors)
 
-// Composes every actor's model matrix (and its sprite's parent matrix), then
-// submits the models that are on screen.
 void FieldRenderModels(void) {
     SVECTOR rotation;
     VECTOR scale;
@@ -1805,12 +1332,12 @@ void FieldRenderModels(void) {
     if (g_FieldNumActors > 0) {
         pShakeMode = (u8*)&g_FieldFogEnabled + 0x44;
         do {
-        FIELD_ACTOR(i)->childMatrix = FIELD_ACTOR(i)->transformMatrix;
+        g_FieldActors[i].childMatrix = g_FieldActors[i].transformMatrix;
         forceDraw = 0;
-        if (FIELD_ACTOR(i)->status & 0x40) {
+        if (g_FieldActors[i].status & 0x40) {
             goto next;
         }
-        pActor = FIELD_ACTOR(i);
+        pActor = &g_FieldActors[i];
 
         if (i < g_FieldActiveActorCount) {
             switch (pActor->pActorData->flags12C_0) {
@@ -1832,7 +1359,7 @@ void FieldRenderModels(void) {
                 RotMatrix(&rotation, &localMatrix);
                 ppActors = &FIELD_GLOBALS->actors;
                 MulMatrix2(&(*ppActors)[i].transformMatrix, &localMatrix);
-                pRoot = FIELD_ACTOR_RELOAD(i);
+                pRoot = &g_FieldActors[i];
                 localMatrix.t[0] = pRoot->transformMatrix.t[0];
                 localMatrix.t[1] = pRoot->transformMatrix.t[1];
                 localMatrix.t[2] = pRoot->transformMatrix.t[2];
@@ -1850,11 +1377,11 @@ void FieldRenderModels(void) {
                                &(*ppJointActors)[i].childMatrix);
                 } else if (pActor->pActorData->parentActorId != 0xFF) {
                     CompMatrix(pWorldToScreen,
-                               &FIELD_ACTORS[FIELD_ACTOR_RELOAD(i)->pActorData->parentActorId].childMatrix,
+                               &g_FieldActors[g_FieldActors[i].pActorData->parentActorId].childMatrix,
                                &localMatrix);
-                    CompMatrix(&localMatrix, &FIELD_ACTORS[i].transformMatrix, &modelMatrix);
-                    pCur = FIELD_ACTOR(i);
-                    CompMatrix(&FIELD_ACTORS[pCur->pActorData->parentActorId].childMatrix,
+                    CompMatrix(&localMatrix, &g_FieldActors[i].transformMatrix, &modelMatrix);
+                    pCur = &g_FieldActors[i];
+                    CompMatrix(&g_FieldActors[pCur->pActorData->parentActorId].childMatrix,
                                &pCur->transformMatrix, &pCur->childMatrix);
                 } else {
                     goto rootModel;
@@ -1892,7 +1419,7 @@ void FieldRenderModels(void) {
             gte_mvmva(1, 0, 0, 0, 0);
             gte_stlvnl(&modelMatrix.t[0]);
 
-            pAttach = FIELD_ACTOR_RELOAD(i);
+            pAttach = &g_FieldActors[i];
             if (pAttach->status & 3) {
                 if ((pAttach->status & 3) == 1) {
                     MulMatrix0(&g_Scene.worldScaleMatrix, &pAttach->transformMatrix, &modelMatrix);
@@ -1911,7 +1438,7 @@ void FieldRenderModels(void) {
             func_80030C40(D_800AFB04, D_800AFB06, D_800AFB08);
         }
         g_ModelRenderTestFlags = 0;
-        if (!(FIELD_ACTORS[i].status & 0x20)) {
+        if (!(g_FieldActors[i].status & 0x20)) {
             if ((pActor->status & 0x2000) && pModel->pScripts != NULL) {
                 g_FieldModelScriptActorIndex = i;
                 g_FieldModelScriptWordIndex = 0;
@@ -2270,10 +1797,10 @@ extern s32 g_FieldSceneReloadFlags;
 extern s32 g_FieldP2RenderToggle;
 extern s32 g_GfxOTDepthShift;
 
-// This function alone still needs the actor array pointer volatile: the unit is built -G0, and
-// there cc1 keeps the plain member's address in a register across the loop, which retail does
-// not. Under -G8 (the other field units' setting) the plain g_FieldActors gives retail's code.
-extern FieldActor* volatile g_FieldActorsVolatile __asm__("g_FieldActors");
+// The actor array pointer viewed as a lone global rather than as the FieldActorTable member:
+// through the member cc1 keeps the table's address in a register across the loop, which
+// retail does not do here.
+extern FieldActor* g_FieldActorArray __asm__("g_FieldActors");
 
 // Draws every field actor's sprite, or places its gear model.
 void func_80075B44(u_long* pOt, s32 renderContextIndex) {
@@ -2316,7 +1843,7 @@ void func_80075B44(u_long* pOt, s32 renderContextIndex) {
 
     gearIndex = 0;
     for (i = 0; i < g_FieldActiveActorCount; i++) {
-        pActor = (FieldActor*)(i * sizeof(FieldActor) + (mem_addr)g_FieldActorsVolatile);
+        pActor = (FieldActor*)(i * sizeof(FieldActor) + (mem_addr)g_FieldActorArray);
         status = pActor->status;
         if (!(status & 0x40)) {
             continue;
@@ -2327,17 +1854,17 @@ void func_80075B44(u_long* pOt, s32 renderContextIndex) {
         pActor->childMatrix = pActor->transformMatrix;
         if (!(flags & 0x2000)) {
             gte_SetRotMatrixRows_gpr(&g_Scene.worldToScreenMatrix);
-            gte_ldclmv(&g_FieldActorsVolatile[i].transformMatrix.m[0][0]);
+            gte_ldclmv(&g_FieldActorArray[i].transformMatrix.m[0][0]);
             gte_mvmva(1, 0, 3, 3, 0);
             gte_stclmv(&screenMatrix.m[0][0]);
-            gte_ldclmv(&g_FieldActorsVolatile[i].transformMatrix.m[0][1]);
+            gte_ldclmv(&g_FieldActorArray[i].transformMatrix.m[0][1]);
             gte_mvmva(1, 0, 3, 3, 0);
             gte_stclmv(&screenMatrix.m[0][1]);
-            gte_ldclmv(&g_FieldActorsVolatile[i].transformMatrix.m[0][2]);
+            gte_ldclmv(&g_FieldActorArray[i].transformMatrix.m[0][2]);
             gte_mvmva(1, 0, 3, 3, 0);
             gte_stclmv(&screenMatrix.m[0][2]);
             gte_SetTransMatrix_gpr(&g_Scene.worldToScreenMatrix);
-            gte_ldlv0(&g_FieldActorsVolatile[i].transformMatrix.t[0]);
+            gte_ldlv0(&g_FieldActorArray[i].transformMatrix.t[0]);
             gte_mvmva(1, 0, 0, 0, 0);
             gte_stlvnl(&screenMatrix.t[0]);
             gte_SetRotMatrixRows_gpr(&screenMatrix);
@@ -2377,7 +1904,7 @@ void func_80075B44(u_long* pOt, s32 renderContextIndex) {
             }
             pSprite->pBase->transformMatrix = cameraMatrix;
             ScaleMatrix(&pSprite->pBase->transformMatrix, &scale);
-            material = g_FieldActorsVolatile[i].pActorData->curWalkmeshTriMaterial;
+            material = g_FieldActorArray[i].pActorData->curWalkmeshTriMaterial;
             if (material & 0x200000) {
                 dir = (cameraDirection - (((material >> 11) - 2) & 7)) & 7;
                 if (dir != 0) {
@@ -2400,7 +1927,7 @@ void func_80075B44(u_long* pOt, s32 renderContextIndex) {
                 gte_ldrgb(&g_NearColor);
                 gte_dpcs();
                 gte_strgb(&color);
-                SpriteSetColor(g_FieldActorsVolatile[i].pSpriteData, color.r, color.g, color.b);
+                SpriteSetColor(g_FieldActorArray[i].pSpriteData, color.r, color.g, color.b);
             }
             otz >>= g_GfxOTDepthShift;
             if (otz >= 2) {
@@ -2629,23 +2156,11 @@ extern void SpriteSetCallback(SpriteData* pSpriteData, u_int (*pCallback)(Sprite
 extern void SpriteReallocFramesData(SpriteData* pSpriteData, s32 size);
 extern void func_8001F5BC(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, s32* pOutY, s32* pOutZ);
 
-// 96.21% (1784 bytes vs 1776) with g_FieldActors as a plain struct member and the one-statement
-// do-while removed. The body was shaped around the volatile declaration: with a `FieldActor*
-// volatile` alias of g_FieldActors the previous body measured 99.39% at retail's size. The unit is
-// -G0; -G8 was not better here (95.59%). Known residual from earlier rounds: texX/texY take
-// mirrored saved registers (retail s0/s5 the other way round).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_80076AC0);
-#else
 void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind, s32 clutIndex, s32 spriteVariant,
                    s32 skipAnimTick) {
-    s32 clutY;
-    FieldActor* pActor;
-    FieldActor* pTailActor;
+    s32 vramY;
     ActorData* pActorData;
     SpriteData* pSpriteData;
-    s32 actorOffset;
-    u16 texY;
     u16 texX;
     s32 frameWidth;
     s32 frameHeight;
@@ -2653,68 +2168,51 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
 
     HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
 
-    actorOffset = actorIndex * (s32)sizeof(FieldActor);
-
     g_FieldActors[actorIndex].pActorData->spriteId = spriteId;
-     
 
     g_FieldActors[actorIndex].pActorData->spriteSource = spriteVariant;
-     
 
     pActorData = g_FieldActors[actorIndex].pActorData;
     pActorData->flags134 = (pActorData->flags134 & ~0xF) | (clutIndex & 0xF);
-     
 
     pActorData = g_FieldActors[actorIndex].pActorData;
     pActorData->flags130 = (pActorData->flags130 & 0xCFFFFFFF) | ((modelKind & 3) << 28);
-     
 
     pActorData = g_FieldActors[actorIndex].pActorData;
     pActorData->flags134 = (pActorData->flags134 & ~0x10) | ((skipAnimTick & 1) << 4);
-     
 
     if (modelKind == 0) {
-        texY = g_FieldSpritePlacements[spriteId].texY;
+        vramY = g_FieldSpritePlacements[spriteId].texY;
         texX = g_FieldSpritePlacements[spriteId].texX;
         if (clutIndex == 0) {
-            FieldActor* pSlot = (FieldActor*)(actorOffset + (u32)g_FieldActors);
-            if (pSlot->spriteFlags & 1) {
-                SpriteDestroy(pSlot->pSpriteData);
+            if (g_FieldActors[actorIndex].spriteFlags & 1) {
+                SpriteDestroy(g_FieldActors[actorIndex].pSpriteData);
             }
-            pSpriteData = SpriteAllocFromAnimFile(pAnimFile, 0x100, (s16)(spriteId + 0x1E0), texX, texY, 0x40);
-            {
-                FieldActor* pStore = (FieldActor*)(actorOffset + (u32)g_FieldActors);
-                pStore->pSpriteData = pSpriteData;
-            }
+            pSpriteData = SpriteAllocFromAnimFile(pAnimFile, 0x100, (s16)(spriteId + 0x1E0), texX, vramY, 0x40);
+            g_FieldActors[actorIndex].pSpriteData = pSpriteData;
         } else {
-            FieldActor* pSlot = (FieldActor*)(actorOffset + (u32)g_FieldActors);
-            if (pSlot->spriteFlags & 1) {
-                SpriteDestroy(pSlot->pSpriteData);
+            if (g_FieldActors[actorIndex].spriteFlags & 1) {
+                SpriteDestroy(g_FieldActors[actorIndex].pSpriteData);
             }
             pSpriteData = SpriteAllocFromAnimFileWithClut(pAnimFile, clutIndex * 0x10 + 0x100, (s16)(spriteId + 0x1E0),
-                                                          texX, texY, 0x40, clutIndex);
-            {
-                FieldActor* pStore = (FieldActor*)(actorOffset + (u32)g_FieldActors);
-                pStore->pSpriteData = pSpriteData;
-            }
+                                                          texX, vramY, 0x40, clutIndex);
+            g_FieldActors[actorIndex].pSpriteData = pSpriteData;
         }
     } else {
-        FieldActor* pSlot = (FieldActor*)(actorOffset + (u32)g_FieldActors);
-        if (pSlot->spriteFlags & 1) {
-            SpriteDestroy(pSlot->pSpriteData);
+        if (g_FieldActors[actorIndex].spriteFlags & 1) {
+            SpriteDestroy(g_FieldActors[actorIndex].pSpriteData);
         }
         if (modelKind == 1) {
-            clutY = spriteId * 0x40 + 0x100;
-            pSpriteData = SpriteAllocFromAnimFile(pAnimFile, 0x100, (s16)(spriteId + 0xE0), 0x280,
-                                                  (s16)clutY, 8);
+            vramY = spriteId * 0x40 + 0x100;
+            pSpriteData = SpriteAllocFromAnimFile(pAnimFile, 0x100, (s16)(spriteId + 0xE0), 0x280, (s16)vramY, 8);
+            g_FieldActors[actorIndex].pSpriteData = pSpriteData;
+            SpriteReallocFramesData(pSpriteData, 0x20);
         } else {
-            clutY = spriteId * 0x40 + 0x100;
-            pSpriteData = SpriteAllocFromAnimFile(pAnimFile, 0x100, (s16)(spriteId + 0xE3), 0x2A0,
-                                                  (s16)clutY, 8);
+            vramY = spriteId * 0x40 + 0x100;
+            pSpriteData = SpriteAllocFromAnimFile(pAnimFile, 0x100, (s16)(spriteId + 0xE3), 0x2A0, (s16)vramY, 8);
+            g_FieldActors[actorIndex].pSpriteData = pSpriteData;
+            SpriteReallocFramesData(pSpriteData, 0x20);
         }
-        pActor = (FieldActor*)(actorOffset + (u32)g_FieldActors);
-        pActor->pSpriteData = pSpriteData;
-        SpriteReallocFramesData(pSpriteData, 0x20);
     }
 
     g_FieldActors[actorIndex].spriteFlags |= 1;
@@ -2726,11 +2224,8 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
 
     if (g_GamePartySkinsInitialized == 0) {
         pSpriteData->position.x = g_FieldActors[actorIndex].pActorData->position.vx;
-         
         pSpriteData->position.y = g_FieldActors[actorIndex].pActorData->position.vy;
-         
         pSpriteData->position.z = g_FieldActors[actorIndex].pActorData->position.vz;
-         
         pSpriteData->groundY = g_FieldActors[actorIndex].transformMatrix.t[1];
         pSpriteData->step.y = 0;
         pSpriteData->step.x = 0;
@@ -2760,67 +2255,26 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
         TimerWorkListUpdate();
         if (*(u_short*)&((SpriteDataI3*)pSpriteData->field_0x7C)->field_0xC == 0xFF) {
             g_FieldActors[actorIndex].pActorData->animationOverride = 0xFF;
-             
             g_FieldActors[actorIndex].pActorData->flags |= 0x1000000;
-             
             pSpriteData->position.x = g_FieldActors[actorIndex].pActorData->position.vx;
-             
             pSpriteData->position.y = g_FieldActors[actorIndex].pActorData->position.vy;
-             
             pSpriteData->position.z = g_FieldActors[actorIndex].pActorData->position.vz;
         }
     }
 
-    {
-        s32 tailOffset = actorIndex * (s32)sizeof(FieldActor);
-        FieldActor* pSlot = (FieldActor*)(tailOffset + (u32)g_FieldActors);
-        pSlot->transformMatrix.t[0] = ((s16*)&pSlot->pActorData->position)[1];
-        pSlot->childMatrix.t[0] = pSlot->transformMatrix.t[0];
-    }
-     
-    {
-        s32 tailOffset = actorIndex * (s32)sizeof(FieldActor);
-        FieldActor* pSlot = (FieldActor*)(tailOffset + (u32)g_FieldActors);
-        pSlot->transformMatrix.t[1] = ((s16*)&pSlot->pActorData->position)[3];
-        pSlot->childMatrix.t[1] = pSlot->transformMatrix.t[1];
-    }
-     
-    {
-        s32 tailOffset = actorIndex * (s32)sizeof(FieldActor);
-        FieldActor* pSlot = (FieldActor*)(tailOffset + (u32)g_FieldActors);
-        pSlot->transformMatrix.t[2] = ((s16*)&pSlot->pActorData->position)[5];
-        pSlot->childMatrix.t[2] = pSlot->transformMatrix.t[2];
-    }
-     
+    g_FieldActors[actorIndex].childMatrix.t[0] = g_FieldActors[actorIndex].transformMatrix.t[0] =
+        ((s16*)&g_FieldActors[actorIndex].pActorData->position)[1];
+    g_FieldActors[actorIndex].childMatrix.t[1] = g_FieldActors[actorIndex].transformMatrix.t[1] =
+        ((s16*)&g_FieldActors[actorIndex].pActorData->position)[3];
+    g_FieldActors[actorIndex].childMatrix.t[2] = g_FieldActors[actorIndex].transformMatrix.t[2] =
+        ((s16*)&g_FieldActors[actorIndex].pActorData->position)[5];
     pSpriteData->groundY = g_FieldActors[actorIndex].transformMatrix.t[1];
-     
     pSpriteData->position.x = g_FieldActors[actorIndex].pActorData->position.vx;
-     
     pSpriteData->position.y = g_FieldActors[actorIndex].pActorData->position.vy;
-     
     pSpriteData->position.z = g_FieldActors[actorIndex].pActorData->position.vz;
 
     g_FieldScriptSpritesBuilt++;
 }
-#endif
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 void FieldSetHalfwordFlag8000(u_int* pPrim, int size) {
     int i = size / 2;
@@ -2845,9 +2299,6 @@ void FieldLoadTIM(u_long* pTimData) {
 }
 
 
-// volatile: retail reads it twice back to back for the first call
-extern volatile s32 g_PlayerActorIndex;
-
 // The player index as a struct member: a sprite or actor store may then change it, so it is
 // read again after each one
 typedef struct {
@@ -2867,16 +2318,11 @@ void FieldSnapPartyToPlayer(void) {
     SpriteData* pSpriteData;
     FieldActor* pActor;
     int partyId;
-    int actorIndex;
-    int playerIndex;
-    FieldActor* pFieldActors;
-    ActorData* pPlayerData;
 
-    actorIndex = g_PlayerActorIndex;
-    playerIndex = g_PlayerActorIndex;
-    pFieldActors = g_FieldActors;
-    pPlayerData = g_FieldActors[playerIndex].pActorData;
-    func_80084A40(actorIndex, ((s16*)&pPlayerData->position.vy)[1], &pFieldActors[actorIndex], pPlayerData);
+    func_80084A40(g_PlayerActorIndexView.index,
+                  ((s16*)&g_FieldActors[g_PlayerActorIndexView.index].pActorData->position.vy)[1],
+                  &g_FieldActors[g_PlayerActorIndexView.index],
+                  g_FieldActors[g_PlayerActorIndexView.index].pActorData);
 
     for (i = 0; i < g_FieldActiveActorCount; i++) {
         pActor = &g_FieldActors[i];
@@ -2905,7 +2351,7 @@ void FieldSnapPartyToPlayer(void) {
     D_800B2364 = 0;
     g_FieldSpriteUpdateIndex = 0;
     for (i = 0; i < 32; i++) {
-        func_80081C54(g_PlayerActorIndex);
+        func_80081C54(g_PlayerActorIndexView.index);
     }
 }
 
