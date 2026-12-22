@@ -2,10 +2,14 @@
 #include "main/game.h"
 #include "field/actor.h"
 
+// Unsized on purpose: a sized (small data) declaration changes how its address is formed.
 extern s16 D_8006BE2C[];
 extern s32 g_FieldPartyActorIndices[MAX_PARTY_MEMBERS];
 extern s32 g_FieldCurActorIndex;
 extern int GameCharacterGetGearID(int characterId);
+extern void FieldSetGearModelAnimationForActor(int pSpriteData, int animationId, FieldActor* pActor);
+extern void FieldParticleActorStop(int actorIndex, int mode);
+extern void FieldScriptWritePartyMemberPosition(int partyIndex);
 extern void func_800ACFD0(s32);
 extern void func_800AD4D4(s32);
 extern void func_800AD978(s32);
@@ -49,7 +53,59 @@ void func_800ACE90(void) {
 
 INCLUDE_ASM("asm/field/nonmatchings/main/misc13", func_800ACFD0);
 
-INCLUDE_ASM("asm/field/nonmatchings/main/misc13", func_800AD4D4);
+// Array view of g_FieldActors: keeps its address in a register across the two calls below.
+extern FieldActor* volatile g_FieldActorsTable[] __asm__("g_FieldActors");
+
+void func_800AD4D4(s32 partyIndex) {
+    FieldActor* pCurrent;
+    ActorData* pActorData;
+    void* pSpriteData;
+    FieldActor* pActors;
+    FieldActor* volatile* ppActors;
+
+    pActors = g_FieldActors;
+    pCurrent = (FieldActor*)(g_FieldCurActorIndex * sizeof(FieldActor) + (s32)pActors);
+    pSpriteData = pCurrent->pSpriteData;
+    pCurrent->pSpriteData = pActors[g_FieldPartyActorSlots[partyIndex]].pSpriteData;
+    g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pSpriteData = pSpriteData;
+    {
+        FieldActor* pLeader = (FieldActor*)(g_FieldPartyActorSlots[partyIndex] * sizeof(FieldActor) + (s32)g_FieldActors);
+        ((SpriteData*)pLeader->pSpriteData)->position.x = pLeader->pActorData->position.vx;
+    }
+    {
+        FieldActor* pLeader = (FieldActor*)(g_FieldPartyActorSlots[partyIndex] * sizeof(FieldActor) + (s32)g_FieldActors);
+        ((SpriteData*)pLeader->pSpriteData)->position.y = pLeader->pActorData->position.vy;
+    }
+    {
+        FieldActor* pLeader = (FieldActor*)(g_FieldPartyActorSlots[partyIndex] * sizeof(FieldActor) + (s32)g_FieldActors);
+        ((SpriteData*)pLeader->pSpriteData)->position.z = pLeader->pActorData->position.vz;
+    }
+    do {
+    } while (0); // keeps the z store ahead of the next g_FieldActors load
+    g_FieldActors[g_FieldCurActorIndex].status |= 0x20;
+    g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->scriptFlags.flags |= 0x200;
+    g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->scriptFlags.flags &= ~0x500;
+    g_pGameState->gearRide[partyIndex] = 1;
+    g_FieldActors[g_FieldPartyActorIndices[partyIndex]].pActorData->scriptFlags.flags &= ~0x1800;
+    g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->scriptFlags.flags &= ~0x1800;
+    pActorData = g_FieldActors[g_FieldPartyActorIndices[partyIndex]].pActorData;
+    pActorData->curAnimationId = pActorData->defaultAnimationId;
+    pActorData = g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData;
+    pActorData->curAnimationId = pActorData->defaultAnimationId;
+    ppActors = g_FieldActorsTable;
+    {
+        FieldActor* pFollower = (FieldActor*)(g_FieldPartyActorIndices[partyIndex] * sizeof(FieldActor) + (s32)g_FieldActors);
+        FieldSetGearModelAnimationForActor((int)pFollower->pSpriteData, pFollower->pActorData->defaultAnimationId,
+                                           &(*ppActors)[g_FieldPartyActorIndices[partyIndex]]);
+    }
+    {
+        FieldActor* pLeader = (FieldActor*)(g_FieldPartyActorSlots[partyIndex] * sizeof(FieldActor) + (s32)g_FieldActors);
+        FieldSetGearModelAnimationForActor((int)pLeader->pSpriteData, pLeader->pActorData->defaultAnimationId,
+                                           &(*ppActors)[g_FieldPartyActorSlots[partyIndex]]);
+    }
+    FieldParticleActorStop(g_FieldPartyActorIndices[partyIndex], 0);
+    FieldScriptWritePartyMemberPosition(partyIndex);
+}
 
 void func_800AD898(void) {
     s32 i;
