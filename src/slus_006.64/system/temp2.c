@@ -1240,84 +1240,25 @@ void func_80025D4C(s32 count, u16* pSrc, u16* pSrc2, u16* pDst,
 extern MATRIX g_GfxIdentityMatrix;
 extern SVECTOR g_GfxQuadCorners[];
 
-// Parked at 97.85% (912 bytes = the original's exact size) under this unit's
-// preset (XenoGraphicsDiv, gcc 2.7.2-cdk). Everything but the allocator matches:
-// the frame (0xA0), every stack slot (geom offset 0x58/0x5C, p/flag 0x60/0x64,
-// angle 0x68, old geom screen 0x70), both clamp chains and the uv stores are
-// instruction for instruction. What is left:
-//  - the saved registers are rotated: retail has the data offset in s5, the loop
-//    index in s6, pDirent in s7 and g_GfxQuadCorners's %hi in s4; this body has them
-//    one slot lower (s4/s5/s6) with %hi in s7. A cyclic rotation, i.e. an
-//    allocator tie, not a source shape.
-//  - retail's `i = 0` lands BEFORE the loop's entry branch and its angle store
-//    fills that branch's frames slot; here the store fills the count load's frames
-//    slot and `i = 0` fills the branch slot.
-// Measured and no move: `i = 0` as an explicit statement before the for, the
-// for-init moved in/out of the init clause, the angle store before/inside/after
-// the if-count guard wrapper, nCount as a separate local for the guard, 2*i vs
-// i*2, and a 3-minute permuter run (best 324 vs base 490, no zero). The
-// u16 localAngle[2] array and the geom/p/flag pairs declared as long[2] arrays
-// are LOAD-BEARING: an 8-byte slot for each is what reproduces retail's frame
-// (a plain u16 local is hoisted into a register by loop.c and the function drops
-// to 93.45%, and scalars instead of arrays give a 0x98 frame). The `if (count !=
-// 0)` wrapper must NOT be there: without it gcc inverts the loop and the entry
-// test/init order changes.
-//
-// ROUND 588: twin_for.py reports no twin. Re-measured 97.85% / 912 / 228 (the
-// original's exact size), 44 differing lines, and CLOSED the rotation by
-// arithmetic instead of trying spellings. -da/-dl on this body (one container
-// compile: `awk` the ";; Function func_80025FA8" section out of the .lreg that
-// cc1 -da -dl writes) gives the global-alloc quotient
-// floor_log2(refs)*refs/live for every value in the contest and the disposition
-// list, and the order is monotone in it: the corners ADDRESS 168 (37 refs / 236
-// insns = 0.784) took s2, the pPrims walker 286 (7/116 = 0.121) s3, the record
-// OFFSET 285 (7/117 = 0.120) s4, i 107 (7/121 = 0.116) s5, pDirent 95 (7/130 =
-// 0.108) s6, the g_GfxQuadCorners %hi 169 (6/238 = 0.050) s7, context 83 s8/fp.
-// Retail wants the %hi in s4, i.e. processed THIRD, which needs 169's quotient
-// above 0.120: with its refs pinned at 6 (the lui plus the two `sh sym-lohalf`
-// stores - retail has exactly those two) that is a live range under 100 insns,
-// and 169 is live from the preheader lui to the second `sh` inside the loop, so
-// it is 238 in retail's own stream too. The rotation is therefore not a source
-// shape at all: any body emitting these 228 instructions ranks the six the same
-// way. STOP re-briefing this as a twin/rotation candidate.
-// Measured this round, all at the same frame: guard `if (count != 0)` around the
-// for = 96.09% / 932 / 233 (gcc does NOT merge its test with the loop's, so the
-// entry `lh/beqz` is emitted twice); guard around a one-iteration-shaped
-// `do {} while (i != count)` = 97.12% / 916 / 229, and that one DOES reach
-// retail's preheader order - the angle store moves into the block after the
-// entry test - but the entry test's delay slot then takes `i = 0` where retail
-// has the store, which is the extra instruction. So both halves of the
-// preheader residual are one trade that costs a byte, not a spelling. Still
-// unmeasured on this body: retail materialises the 0xFFF mask constant
-// (`addiu v0,zero,0xC00`) BEFORE the four corner lhu's while this body emits it
-// after the `andi`, and the corner-fill temps land in a1/a2 here against retail's
-// a2/a3 (local-alloc, downstream of the same rotation).
-// Draws each record of the dirent as a rotated, scaled textured quad: builds a
-// rotation/scale matrix, projects the record rectangle's corners through it with
-// the geometry offset swapped for (x, y) for the duration, then writes the uv
-// rectangle. A quad that ends up mirrored loses its first texel column (and row)
-// so the neighbouring texel is not sampled, and a quarter turn loses one column
-// unconditionally.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_80025FA8);
-#else
+// Draws each record of the dirent as a rotated, scaled textured quad: builds a rotation/scale
+// matrix, projects the record rectangle's corners through it with the geometry offset swapped
+// for (x, y) for the duration, then writes the uv rectangle. A quad that ends up mirrored
+// loses its first texel column (and row) so the neighbouring texel is not sampled, and a
+// quarter turn loses one column unconditionally.
 s32 func_80025FA8(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
                   s32 context, s16 x, s16 y, s16 scaleX, s16 scaleY,
                   s16 angle) {
     MATRIX matrix;
-    long scale[3];
+    VECTOR scale;
     long oldGeomOffset[2];
     long pFlag[2];
     long oldGeomScreen;
-    u16 localAngle[2];
     MenuResourceDirentTextureMetadata* pDirent;
     MenuResourceTextureMetadata* pData;
     POLY_FT4* pPrim;
     s32 nAngle;
     s32 nLeft;
     s32 nTop;
-    s32 nRight;
-    s32 nBottom;
     u16 u;
     u16 v;
     s32 width;
@@ -1325,11 +1266,11 @@ s32 func_80025FA8(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
     s32 i;
 
     matrix = g_GfxIdentityMatrix;
-    scale[0] = scaleX;
-    scale[1] = scaleY;
-    scale[2] = 0x1000;
+    scale.vx = scaleX;
+    scale.vy = scaleY;
+    scale.vz = 0x1000;
     PushMatrix();
-    ScaleMatrixL(&matrix, (VECTOR*)scale);
+    ScaleMatrixL(&matrix, &scale);
     RotMatrixZ(angle, &matrix);
     ReadGeomOffset(&oldGeomOffset[0], &oldGeomOffset[1]);
     oldGeomScreen = ReadGeomScreen();
@@ -1339,82 +1280,80 @@ s32 func_80025FA8(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
     SetTransMatrix(&matrix);
 
     pDirent = (MenuResourceDirentTextureMetadata*)(dir->offsets[index] + (unsigned)dir);
-    i = 0;
-    localAngle[0] = angle;
-    for (; i != pDirent->count; i++) {
-            pPrim = pPrims + i * 2 + context;
-            pData = &pDirent->data[i];
+    for (i = 0; i != pDirent->count; i++) {
+        pPrim = pPrims + i * 2 + context;
+        pData = &pDirent->data[i];
 
-            SetPolyFT4(pPrim);
-            SetSemiTrans(pPrim, 0);
-            SetShadeTex(pPrim, 1);
-            pPrim->tpage = GetTPage(pData->texPageId, 0, (s16)pData->texPageX,
-                                    pData->texPageY);
-            pPrim->clut = GetClut(pData->clutX, pData->clutY);
+        SetPolyFT4(pPrim);
+        SetSemiTrans(pPrim, 0);
+        SetShadeTex(pPrim, 1);
+        pPrim->tpage = GetTPage(pData->texPageId, 0, (s16)pData->texPageX,
+                                pData->texPageY);
+        pPrim->clut = GetClut(pData->clutX, pData->clutY);
 
-            nRight = pData->width;
-            nBottom = pData->height;
-            nLeft = pData->x;
-            nTop = (u16)pData->y;
-            if (!pData->flipX) {
-                g_GfxQuadCorners[0].vx = nLeft;
-                g_GfxQuadCorners[1].vx = nLeft + nRight;
-                g_GfxQuadCorners[2].vx = nLeft + nRight;
-                g_GfxQuadCorners[3].vx = nLeft;
-            } else {
-                g_GfxQuadCorners[0].vx = nLeft + nRight;
-                g_GfxQuadCorners[1].vx = nLeft;
-                g_GfxQuadCorners[2].vx = nLeft;
-                g_GfxQuadCorners[3].vx = nLeft + nRight;
-            }
-            if (!pData->flipY) {
-                g_GfxQuadCorners[2].vy = nTop + nBottom;
-                g_GfxQuadCorners[3].vy = nTop + nBottom;
-                g_GfxQuadCorners[0].vy = nTop;
-                g_GfxQuadCorners[1].vy = nTop;
-            } else {
-                g_GfxQuadCorners[2].vy = nTop;
-                g_GfxQuadCorners[3].vy = nTop;
-                g_GfxQuadCorners[0].vy = nTop + nBottom;
-                g_GfxQuadCorners[1].vy = nTop + nBottom;
-            }
-            RotTransPers4(&g_GfxQuadCorners[0], &g_GfxQuadCorners[1], &g_GfxQuadCorners[2],
-                          &g_GfxQuadCorners[3], (long*)&pPrim->x0, (long*)&pPrim->x1,
-                          (long*)&pPrim->x3, (long*)&pPrim->x2, &pFlag[0], &pFlag[1]);
+        width = pData->width;
+        height = pData->height;
+        nLeft = pData->x;
+        nTop = (u16)pData->y;
+        if (!pData->flipX) {
+            g_GfxQuadCorners[0].vx = nLeft;
+            g_GfxQuadCorners[1].vx = nLeft + width;
+            g_GfxQuadCorners[2].vx = nLeft + width;
+            g_GfxQuadCorners[3].vx = nLeft;
+        } else {
+            g_GfxQuadCorners[0].vx = nLeft + width;
+            g_GfxQuadCorners[1].vx = nLeft;
+            g_GfxQuadCorners[2].vx = nLeft;
+            g_GfxQuadCorners[3].vx = nLeft + width;
+        }
+        if (!pData->flipY) {
+            g_GfxQuadCorners[2].vy = nTop + height;
+            g_GfxQuadCorners[3].vy = nTop + height;
+            g_GfxQuadCorners[0].vy = nTop;
+            g_GfxQuadCorners[1].vy = nTop;
+        } else {
+            g_GfxQuadCorners[2].vy = nTop;
+            g_GfxQuadCorners[3].vy = nTop;
+            g_GfxQuadCorners[0].vy = nTop + height;
+            g_GfxQuadCorners[1].vy = nTop + height;
+        }
+        RotTransPers4(&g_GfxQuadCorners[0], &g_GfxQuadCorners[1], &g_GfxQuadCorners[2],
+                      &g_GfxQuadCorners[3], (long*)&pPrim->x0, (long*)&pPrim->x1,
+                      (long*)&pPrim->x3, (long*)&pPrim->x2, &pFlag[0], &pFlag[1]);
 
-            u = pData->u;
-            v = (u16)pData->v;
-            width = pData->width;
-            height = pData->height;
-            nAngle = localAngle[0] & 0xFFF;
-            if (nAngle == 0xC00) {
+        u = pData->u;
+        v = (u16)pData->v;
+        width = pData->width;
+        height = pData->height;
+        nAngle = angle & 0xFFF;
+        if (nAngle == 0xC00) {
+            u = u - 1;
+        }
+        if (nAngle == 0) {
+            if (pPrim->x3 < pPrim->x0) {
                 u = u - 1;
-            }
-            if (nAngle == 0) {
-                if (pPrim->x3 < pPrim->x0) {
-                    u = u - 1;
-                    if ((s16)u < 0) {
-                        u = 0;
-                        width = width - 1;
-                    }
-                }
-                if (pPrim->y3 < pPrim->y0) {
-                    v = v - 1;
-                    if ((s16)v < 0) {
-                        v = 0;
-                        height = height - 1;
-                    }
+                if ((s16)u < 0) {
+                    u = 0;
+                    width = width - 1;
                 }
             }
+            if (pPrim->y3 < pPrim->y0) {
+                v = v - 1;
+                if ((s16)v < 0) {
+                    v = 0;
+                    height = height - 1;
+                }
+            }
+        }
 
-            pPrim->u0 = u;
-            pPrim->v0 = v;
-            pPrim->u1 = u + width;
-            pPrim->v1 = v;
-            pPrim->u2 = u;
-            pPrim->v2 = v + height;
-            pPrim->u3 = u + width;
-            pPrim->v3 = v + height;
+        pPrim->u0 = u;
+        pPrim->v0 = v;
+        pPrim->u1 = u + width;
+        pPrim->v1 = v;
+        pPrim->u2 = u;
+        pPrim->v2 = v + height;
+        pPrim->u3 = u + width;
+        pPrim->v3 = v + height;
     }
 
     SetGeomOffset(oldGeomOffset[0], oldGeomOffset[1]);
@@ -1422,7 +1361,6 @@ s32 func_80025FA8(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
     PopMatrix();
     return pDirent->count;
 }
-#endif
 
 void ResourceHelperGetTexCoords(MenuResourceDirectory *dir, u32 index,
                    s32* outDirentCount,
