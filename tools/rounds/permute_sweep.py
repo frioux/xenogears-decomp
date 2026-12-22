@@ -14,7 +14,7 @@ alongside a round. Results live OUTSIDE the clone and survive it:
     ~/xw/permuter-out/<Func>.c       best candidate's full preprocessed source
 
 A function is skipped when its current parked body (by hash) already has a result, so
-restarting is cheap and a re-parked body is tried again. Only one sweep runs at a time
+restarting is cheap and a re-parked body is tried again (--retry runs it regardless). Only one sweep runs at a time
 (~/xw/permute-sweep.pid).
 
 SCORED only the body's score as parked is known (pass 1); the search has not run yet.
@@ -102,7 +102,8 @@ def refresh_clone():
 
 def run_one(unit, func, minutes, j):
     """One permute.sh run in the clone -> (tag, base, best, iterations, seconds)."""
-    p = subprocess.run(["tools/scripts/permute.sh", unit, func, "--minutes", str(minutes), "-j", str(j), "--keep", "1"],
+    p = subprocess.run(["tools/scripts/permute.sh", unit, func, "--minutes", str(minutes), "--keep", "1"]
+                       + (["-j", str(j)] if j else []),
                        cwd=CLONE, env=dict(os.environ, PWD=CLONE), stdin=subprocess.DEVNULL, capture_output=True, text=True)
     m = re.search(r"^RESULT PERMUTER_(\w+) \S+ \S+ base=(\d+) best=(\d+) iterations=(\S+) seconds=(\d+) dir=(\S+)", p.stdout, re.M)
     if m:
@@ -207,7 +208,7 @@ def main():
     ap.add_argument("--min-pct", type=float, default=0, help="only parks whose note claims at least this percentage")
     ap.add_argument("--max-base", type=int, default=300, help="only bodies whose permuter score as parked is at most this")
     ap.add_argument("--minutes", type=float, default=3)
-    ap.add_argument("-j", type=int, default=4)
+    ap.add_argument("-j", type=int, help="compiles in parallel (permute.sh's default: every core)")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--unit", action="append", help="only units starting with this (repeatable)")
     ap.add_argument("--retry", action="store_true", help="re-run bodies that already have a result")
