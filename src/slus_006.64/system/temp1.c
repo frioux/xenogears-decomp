@@ -737,8 +737,8 @@ SpriteData* func_80023B84(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimP
     pDst = (SpriteBitsView*)pTarget;
     pDst->animType = numDirections;
     pDst->type = type;
-    // The dead load of pVramData through the parameter is what gives retail its
-    // eighth saved register.
+    // Retail loads the new sprite's pVramData into the package parameter and never uses
+    // it; only this re-store (which cc1 folds away) produces that load.
     pAnimPackage = pTarget->pVramData;
     pTarget->pVramData = pAnimPackage;
     pDst->unk40_8 = pSrc->unk40_8;
