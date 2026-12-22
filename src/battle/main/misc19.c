@@ -1,6 +1,8 @@
 #include "common.h"
 #include "battle/actor.h"
 #include "main/game.h"
+#include "battle/combat.h"
+#include "battle/menu.h"
 
 // The battle work block's per-actor gear action-row table: 0x2A rows of 0x28 bytes
 // per actor at +0x2228.
@@ -17,7 +19,8 @@ extern void BattleStoreSlotResults(void);
 extern BattleRow* g_BattleCurrentRow;
 extern u8 g_BattleGearAttackLevel;
 
-// The evade and hit percents BattleResetActorStats puts a slot's stats back to.
+// The stats BattleResetActorStats gives a slot.
+#define BATTLE_STAT_HP_RESET 100
 #define BATTLE_STAT_HIT_RESET 20
 #define BATTLE_STAT_EVADE_RESET 15
 
@@ -25,10 +28,8 @@ extern u8 g_BattleGearAttackLevel;
 #define BATTLE_COMMAND_MASK_ALL 0xFFF8
 extern u8 g_BattleSlotStateFlags[][0x170];
 extern BattleTableEntry* g_BattleActingSlot;
-extern void BattleSetActorScaledHp(u8 slot, BattleTableEntry* pSource);
-extern u8 g_BattleCurSlotIndex;
+extern void BattleSetGearHpFromCharacterHp(u8 slot, BattleTableEntry* pSource);
 extern u8* g_BattleCurSlotState;
-extern u8 g_BattleActorCharIds[];
 
 s32 BattleGetActorConditionCode(u8 slot) {
     BattleTableEntry* pSlot = &g_BattleCurWorkBlock->slots[slot];
@@ -111,54 +112,55 @@ s32 BattleGetEtherSuccessPercent(u8 slot, u8 row) {
 }
 
 // The action work record the battle loop reads back at +0x5F24 of the battle work
-// block: what the acting slot's action costs, hits for and deals.
+// block: the figures the gear command panel shows for the acting slot.
 typedef struct {
-    /* 0x00 */ u16 rowCosts[15]; // the commandPoints cost of each of the actor's gear action rows
+    /* 0x00 */ u16 rowCosts[15]; // the fuel each of the actor's gear action rows costs
     /* 0x1E */ u16 attackAmount; // the slot's attack figure: two stats times the weapon's attack
     /* 0x20 */ u8 unk20[4];
     /* 0x24 */ u16 flags; // the state's active effect bits and the low-hp/evade conditions
-    /* 0x26 */ u16 cost; // the action's cost, scaled by the state code it starts from
-    /* 0x28 */ u8 stateCode; // the slot state code the action started from
+    /* 0x26 */ u16 chargeAmount; // fuel the charge command restores: more at each attack level, tenfold in hyper mode
+    /* 0x28 */ u8 attackLevel;
     /* 0x29 */ u8 agility; // the slot state's
-    /* 0x2A */ u8 penaltyPercent; // the slot state's
+    /* 0x2A */ u8 defensePenaltyPercent; // the slot state's
     /* 0x2B */ u8 unk2B;
-    /* 0x2C */ u8 unk2C;
+    /* 0x2C */ u8 boosterActive;
     /* 0x2D */ u8 unk2D;
-    /* 0x2E */ u16 amount; // what the action deals
+    /* 0x2E */ u16 hyperModeChance; // percent
 } BattleActionWork; // Size: 0x30
 
-// Builds the acting slot's gear action record at BATTLE_ACTION_WORK_TABLE: row costs, the
-// state-scaled cost, the attack figure, the deal amount and the flag word, and may start
-// condition timer 7. The else arm's `amount++` reads `amount` uninitialised, as retail does.
+// Builds the acting slot's gear action record at BATTLE_ACTION_WORK_TABLE and rolls hyper mode.
+// The chance is (tenths of the gear's hp lost) * (5 + hyperChanceBonus) percent, at most 99, for a
+// level 50 pilot; at attack level 3 a successful roll starts three turns of it (condition timer 7).
+// The else arm's `hyperModeChance++` reads it uninitialised, as retail does.
 // The lines printing g_BattleWorkBlock+354 / +50 against D_800CCE4A / D_800CCD1A link to the
 // same bytes.
 void BattleBuildGearActionWork(u8 slot) {
     BattleTableEntry* pEntry = &g_BattleWorkBlock[slot];
     BattleSlotState* pState = (BattleSlotState*)((u8*)&g_BattleWorkBlock[slot] + 0xA4);
-    u8* pCondition = (u8*)&g_BattleWorkBlock[slot] + 0x148;
+    u8* pAttackLevel = (u8*)&g_BattleWorkBlock[slot] + 0x148;
     BattleRow* pGearRow =
         (BattleRow*)(slot * BATTLE_GEAR_ROW_STRIDE + BATTLE_GEAR_ROW_TABLE + (u32)g_BattleWorkBlock);
     BattleActionWork* pWork = (BattleActionWork*)((u8*)g_BattleWorkBlock + BATTLE_ACTION_WORK_TABLE);
     u_char i;
-    u8 amount;
+    u8 hyperModeChance;
 
     for (i = 0; i < 15; i++) {
-        pWork->rowCosts[i] = pGearRow->commandPointCost;
+        pWork->rowCosts[i] = pGearRow->fuelCost;
         pGearRow++;
     }
     if (pState->statBonuses[7] != 0) {
-        pWork->cost = pState->statBonuses[7] * pWork->rowCosts[0];
+        pWork->chargeAmount = pState->statBonuses[7] * pWork->rowCosts[0];
     } else {
-        pWork->cost = 0x1E;
+        pWork->chargeAmount = 0x1E;
     }
-    switch (*pCondition) {
+    switch (*pAttackLevel) {
     case 1:
     case 2:
     case 3:
-        pWork->cost += *pCondition * 20;
+        pWork->chargeAmount += *pAttackLevel * 20;
         break;
     case 4:
-        pWork->cost = pWork->cost * 10;
+        pWork->chargeAmount = pWork->chargeAmount * 10;
         break;
     }
     pWork->attackAmount = pState->engineOutput * pState->attack;
@@ -167,32 +169,32 @@ void BattleBuildGearActionWork(u8 slot) {
         pWork->attackAmount += pState->weaponData[2].attack;
     }
     pWork->agility = pState->agility;
-    pWork->penaltyPercent = pState->penaltyPercent;
+    pWork->defensePenaltyPercent = pState->defensePenaltyPercent;
     if (pState->maxHp != pState->hp) {
-        amount = (pState->maxHp - pState->hp) / (pState->maxHp / 10);
-        if (amount == 0) {
-            amount++;
+        hyperModeChance = (pState->maxHp - pState->hp) / (pState->maxHp / 10);
+        if (hyperModeChance == 0) {
+            hyperModeChance++;
         }
     } else {
-        amount++;
+        hyperModeChance++;
     }
-    amount = amount * (pEntry->comboCount + 5);
+    hyperModeChance = hyperModeChance * (pEntry->hyperChanceBonus + 5);
     if ((g_GameState.unk22B6 & 0x4000) == 0) {
-        amount = 0;
+        hyperModeChance = 0;
     }
-    if ((u8)pEntry->commandPoints < 0x32) {
-        amount = 0;
+    if (pEntry->level < 50) {
+        hyperModeChance = 0;
     }
     if (pEntry->gearId == 3) {
-        amount = 0;
+        hyperModeChance = 0;
     }
     if (pEntry->gearId == 0xF) {
-        amount = 0x63;
+        hyperModeChance = 0x63;
     }
-    if (amount > 0x63) {
-        amount = 0x63;
+    if (hyperModeChance > 0x63) {
+        hyperModeChance = 0x63;
     }
-    pWork->amount = amount;
+    pWork->hyperModeChance = hyperModeChance;
     pWork->flags = 0;
     if (pState->activeEffectFlags1 & 0x100) {
         pWork->flags |= 0x8000;
@@ -216,37 +218,31 @@ void BattleBuildGearActionWork(u8 slot) {
         pEntry->activeEffectFlags3 &= 0x7FFF;
     }
     if (pState->activeEffectFlags2 & 0x8000) {
-        pWork->unk2C = 1;
+        pWork->boosterActive = 1;
     } else {
-        pWork->unk2C = 0;
+        pWork->boosterActive = 0;
     }
-    if (*pCondition == 4) {
-        pWork->stateCode = 4;
+    if (*pAttackLevel == 4) {
+        pWork->attackLevel = 4;
         if (--g_BattleWorkBlock[slot].state.conditionTimers[7] == 0) {
             pState->activeEffectFlags2 &= 0xBFFF;
-            *pCondition = 0;
-            pEntry->comboCount = 0;
+            *pAttackLevel = 0;
+            pEntry->hyperChanceBonus = 0;
         }
     } else {
-        pWork->stateCode = *pCondition;
-        if (*pCondition == 3 && (g_GameState.unk22B6 & 0x4000) != 0) {
-            if (rand() % 100 < amount) {
+        pWork->attackLevel = *pAttackLevel;
+        if (*pAttackLevel == 3 && (g_GameState.unk22B6 & 0x4000) != 0) {
+            if (rand() % 100 < hyperModeChance) {
                 pState->activeEffectFlags2 |= 0x4000;
                 g_BattleWorkBlock[slot].state.conditionTimers[7] = 3;
                 if (g_BattleWorkBlock[slot].accessoryEffectFlags5 & 0x40) {
                     g_BattleWorkBlock[slot].state.conditionTimers[7] = 6;
                 }
-                (*pCondition)++;
+                (*pAttackLevel)++;
             }
         }
     }
 }
-
-
-
-
-
-
 
 u8 BattleGetGameCharacterField5(u8 characterId) {
     return g_GameState.characters[characterId].slots[0].unk5;
@@ -259,17 +255,17 @@ typedef struct {
     /* 0x0 */ u8 unk0[6];
     /* 0x6 */ u8 characterId;
     /* 0x7 */ u8 unk7[9];
-} BattlePartyRecord; // Size: 0x10
+} BattleAmmoRecord; // Size: 0x10
 
 // The battle work block's working copy of the party list, one record per slot at
 // +0x5818.
 typedef struct {
     /* 0x0000 */ u8 unk0000[0x5818];
-    /* 0x5818 */ BattlePartyRecord party[BATTLE_SLOT_COUNT];
-} BattleWorkBlockParty;
+    /* 0x5818 */ BattleAmmoRecord party[BATTLE_SLOT_COUNT];
+} BattleAmmoTableView;
 
 s32 BattleIsAmmoForEquippedWeapon(u8 recordIndex) {
-    BattlePartyRecord* pRecord = &((BattleWorkBlockParty*)g_BattleCurWorkBlock)->party[recordIndex];
+    BattleAmmoRecord* pRecord = &((BattleAmmoTableView*)g_BattleCurWorkBlock)->party[recordIndex];
     u8 id = pRecord->characterId;
 
     s32 found;
@@ -343,7 +339,6 @@ void BattleLoadAmmo(u8 recordIndex, u8 defaultRow) {
     }
 }
 
-
 s32 BattleTryEscape(void) {
     g_BattleCurWorkBlock->rowIndex = 0;
     if (rand() % 100 < 50) {
@@ -362,7 +357,7 @@ void BattleSetSlotGuard(u8 slot) {
         g_BattleCurWorkBlock->slots[slot].activeEffectFlags1 &= 0xEFFF;
     }
     if (g_BattleGearAttackLevel == 4) {
-        g_BattleCurWorkBlock->commandCode = 0x3D;
+        g_BattleCurWorkBlock->messageStringId = 0x3D;
     }
 }
 
@@ -370,13 +365,13 @@ void BattleClearSlotGuard(u8 slot) {
     g_BattleCurWorkBlock->slots[slot].state.flags &= ~1;
 }
 
-void BattleSetSlotEntryFieldsTo1(u8 slot) {
+void BattleSetEtherRowsTargetParty(u8 slot) {
     u16 effect;
 
     if (g_BattleCurWorkBlock->slots[slot].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) {
-        effect = g_BattleCurWorkBlock->slots[slot].state.activeEffectFlags2 & BATTLE_GEAR_EFFECT_FLAG;
+        effect = g_BattleCurWorkBlock->slots[slot].state.activeEffectFlags2 & BATTLE_GEAR_EFFECT2_PARTY_ETHER;
     } else {
-        effect = g_BattleCurWorkBlock->slots[slot].activeEffectFlags4 & BATTLE_ACTOR_EFFECT_FLAG;
+        effect = g_BattleCurWorkBlock->slots[slot].activeEffectFlags4 & BATTLE_EFFECT4_PARTY_ETHER;
     }
     if (effect == 0) {
         return;
@@ -384,38 +379,38 @@ void BattleSetSlotEntryFieldsTo1(u8 slot) {
     if (g_BattleCurWorkBlock->slots[slot].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) {
         BattleRow* pRow = g_BattleCurWorkBlock->gearRows[slot];
 
-        pRow[21].flags = 1;
-        pRow[23].flags = 1;
-        pRow[24].flags = 1;
-        pRow[25].flags = 1;
-        pRow[26].flags = 1;
-        pRow[27].flags = 1;
-        pRow[28].flags = 1;
+        pRow[21].targetFlags = BATTLE_ROW_TARGETS_PARTY;
+        pRow[23].targetFlags = BATTLE_ROW_TARGETS_PARTY;
+        pRow[24].targetFlags = BATTLE_ROW_TARGETS_PARTY;
+        pRow[25].targetFlags = BATTLE_ROW_TARGETS_PARTY;
+        pRow[26].targetFlags = BATTLE_ROW_TARGETS_PARTY;
+        pRow[27].targetFlags = BATTLE_ROW_TARGETS_PARTY;
+        pRow[28].targetFlags = BATTLE_ROW_TARGETS_PARTY;
     } else {
         BattleRow* pRow = g_BattleCurWorkBlock->actorRows[slot];
 
-        pRow[22].flags = 1;
-        pRow[24].flags = 1;
-        pRow[25].flags = 1;
-        pRow[26].flags = 1;
-        pRow[27].flags = 1;
-        pRow[28].flags = 1;
-        pRow[29].flags = 1;
-        pRow[30].flags = 1;
-        pRow[31].flags = 1;
-        pRow[32].flags = 1;
+        pRow[22].targetFlags = BATTLE_ROW_TARGETS_PARTY;
+        pRow[24].targetFlags = BATTLE_ROW_TARGETS_PARTY;
+        pRow[25].targetFlags = BATTLE_ROW_TARGETS_PARTY;
+        pRow[26].targetFlags = BATTLE_ROW_TARGETS_PARTY;
+        pRow[27].targetFlags = BATTLE_ROW_TARGETS_PARTY;
+        pRow[28].targetFlags = BATTLE_ROW_TARGETS_PARTY;
+        pRow[29].targetFlags = BATTLE_ROW_TARGETS_PARTY;
+        pRow[30].targetFlags = BATTLE_ROW_TARGETS_PARTY;
+        pRow[31].targetFlags = BATTLE_ROW_TARGETS_PARTY;
+        pRow[32].targetFlags = BATTLE_ROW_TARGETS_PARTY;
     }
 }
-void BattleSetSlotEntryFieldsTo2000(u8 slot, u8 etherOnly) {
+void BattleRestoreEtherRowTargets(u8 slot, u8 etherOnly) {
     u16 effect;
 
     if (etherOnly != 0 && !(g_BattleCurrentRow->actionFlags & BATTLE_ROW_FLAG_ETHER_ACTION)) {
         return;
     }
     if (g_BattleCurWorkBlock->slots[slot].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) {
-        effect = g_BattleCurWorkBlock->slots[slot].state.activeEffectFlags2 & BATTLE_GEAR_EFFECT_FLAG;
+        effect = g_BattleCurWorkBlock->slots[slot].state.activeEffectFlags2 & BATTLE_GEAR_EFFECT2_PARTY_ETHER;
     } else {
-        effect = g_BattleCurWorkBlock->slots[slot].activeEffectFlags4 & BATTLE_ACTOR_EFFECT_FLAG;
+        effect = g_BattleCurWorkBlock->slots[slot].activeEffectFlags4 & BATTLE_EFFECT4_PARTY_ETHER;
     }
     if (effect == 0) {
         return;
@@ -423,33 +418,32 @@ void BattleSetSlotEntryFieldsTo2000(u8 slot, u8 etherOnly) {
     if (g_BattleCurWorkBlock->slots[slot].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) {
         BattleRow* pRow = g_BattleCurWorkBlock->gearRows[slot];
 
-        pRow[21].flags = BATTLE_GEAR_EFFECT_FLAG;
-        pRow[23].flags = BATTLE_GEAR_EFFECT_FLAG;
-        pRow[24].flags = BATTLE_GEAR_EFFECT_FLAG;
-        pRow[25].flags = BATTLE_GEAR_EFFECT_FLAG;
-        pRow[26].flags = BATTLE_GEAR_EFFECT_FLAG;
-        pRow[27].flags = BATTLE_GEAR_EFFECT_FLAG;
-        pRow[28].flags = BATTLE_GEAR_EFFECT_FLAG;
-        g_BattleCurWorkBlock->slots[slot].state.activeEffectFlags2 &= ~BATTLE_GEAR_EFFECT_FLAG;
+        pRow[21].targetFlags = BATTLE_ROW_TARGETS_ANY_ONE;
+        pRow[23].targetFlags = BATTLE_ROW_TARGETS_ANY_ONE;
+        pRow[24].targetFlags = BATTLE_ROW_TARGETS_ANY_ONE;
+        pRow[25].targetFlags = BATTLE_ROW_TARGETS_ANY_ONE;
+        pRow[26].targetFlags = BATTLE_ROW_TARGETS_ANY_ONE;
+        pRow[27].targetFlags = BATTLE_ROW_TARGETS_ANY_ONE;
+        pRow[28].targetFlags = BATTLE_ROW_TARGETS_ANY_ONE;
+        g_BattleCurWorkBlock->slots[slot].state.activeEffectFlags2 &= ~BATTLE_GEAR_EFFECT2_PARTY_ETHER;
     } else {
         BattleRow* pRow = g_BattleCurWorkBlock->actorRows[slot];
 
-        pRow[22].flags = BATTLE_GEAR_EFFECT_FLAG;
-        pRow[24].flags = BATTLE_GEAR_EFFECT_FLAG;
-        pRow[25].flags = BATTLE_GEAR_EFFECT_FLAG;
-        pRow[26].flags = BATTLE_GEAR_EFFECT_FLAG;
-        pRow[27].flags = BATTLE_GEAR_EFFECT_FLAG;
-        pRow[28].flags = BATTLE_GEAR_EFFECT_FLAG;
-        pRow[29].flags = BATTLE_GEAR_EFFECT_FLAG;
-        pRow[30].flags = BATTLE_GEAR_EFFECT_FLAG;
-        pRow[31].flags = BATTLE_GEAR_EFFECT_FLAG;
-        pRow[32].flags = BATTLE_GEAR_EFFECT_FLAG;
-        g_BattleCurWorkBlock->slots[slot].activeEffectFlags4 &= ~BATTLE_ACTOR_EFFECT_FLAG;
+        pRow[22].targetFlags = BATTLE_ROW_TARGETS_ANY_ONE;
+        pRow[24].targetFlags = BATTLE_ROW_TARGETS_ANY_ONE;
+        pRow[25].targetFlags = BATTLE_ROW_TARGETS_ANY_ONE;
+        pRow[26].targetFlags = BATTLE_ROW_TARGETS_ANY_ONE;
+        pRow[27].targetFlags = BATTLE_ROW_TARGETS_ANY_ONE;
+        pRow[28].targetFlags = BATTLE_ROW_TARGETS_ANY_ONE;
+        pRow[29].targetFlags = BATTLE_ROW_TARGETS_ANY_ONE;
+        pRow[30].targetFlags = BATTLE_ROW_TARGETS_ANY_ONE;
+        pRow[31].targetFlags = BATTLE_ROW_TARGETS_ANY_ONE;
+        pRow[32].targetFlags = BATTLE_ROW_TARGETS_ANY_ONE;
+        g_BattleCurWorkBlock->slots[slot].activeEffectFlags4 &= ~BATTLE_EFFECT4_PARTY_ETHER;
     }
 }
 
-
-s32 BattleFillSlotEffectAmounts(u8 slot, u32* pAmounts) {
+s32 BattleComputePeriodicLosses(u8 slot, u32* pAmounts) {
     BattleTableEntry* pSlot = &g_BattleCurWorkBlock->slots[slot];
     u16 flags1 = pSlot->activeEffectFlags1;
     u16 amount;
@@ -508,9 +502,9 @@ void BattleResetSlotEffectWords(u8 slot) {
     pSlot->activeEffectFlags3 = 0;
     pSlot->activeEffectFlags4 = 0;
     pSlot->activeEffectFlags7 = 0;
-    pSlot->activeEffectFlags2 = flags2 & BATTLE_GEAR_EFFECT_FLAG;
+    pSlot->activeEffectFlags2 = flags2 & BATTLE_EFFECT2_AUTO_COMMAND;
     if (characterId == 7) {
-        BattleSetActorScaledHp(slot, pSlot);
+        BattleSetGearHpFromCharacterHp(slot, pSlot);
     }
     if (pSlot->characterId == 3) {
         for (i = MAX_PARTY_MEMBERS; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
@@ -568,16 +562,16 @@ void BattleResetActorStats(void) {
     for (i = 1; i < MAX_PARTY_MEMBERS; i++) {
         BattleTableEntry* pSlot = (BattleTableEntry*)(i * sizeof(BattleTableEntry) + (u32)g_BattleCurWorkBlock);
 
-        pSlot->hp = BATTLE_STAT_PERCENT_MAX;
-        pSlot->maxHp = BATTLE_STAT_PERCENT_MAX;
+        pSlot->hp = BATTLE_STAT_HP_RESET;
+        pSlot->maxHp = BATTLE_STAT_HP_RESET;
         pSlot->hit = BATTLE_STAT_HIT_RESET;
         pSlot->evade = BATTLE_STAT_EVADE_RESET;
-        pSlot->conditionFlags = BATTLE_CONDITION_FLAGS_RESET;
-        pSlot->state.commandCounterMax = 0;
+        pSlot->disabledCommands = BATTLE_DISABLED_COMMANDS_RESET;
+        pSlot->state.attackLevelMax = 0;
     }
 }
 
-void BattleSetActorScaledHp(u8 slot, BattleTableEntry* pSource) {
+void BattleSetGearHpFromCharacterHp(u8 slot, BattleTableEntry* pSource) {
     BattleTableEntry* pSlot = &g_BattleCurWorkBlock->slots[slot];
     BattleSlotState* pState = &pSlot->state;
 
@@ -730,138 +724,125 @@ void BattleBoostAmountByAllyHp(u16* pAmount) {
     }
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-void BattleSetCommandCodeForSlotKindFlag(u8 kind, u16 flag) {
+void BattleSetConditionMessage(u8 kind, u16 flag) {
     switch (kind) {
     case 0:
         switch (flag) {
         case 0x2000:
-            g_BattleCurWorkBlock->commandCode = 1;
+            g_BattleCurWorkBlock->messageStringId = 1;
             break;
         case 0x1000:
-            g_BattleCurWorkBlock->commandCode = 2;
+            g_BattleCurWorkBlock->messageStringId = 2;
             break;
         case 0x800:
-            g_BattleCurWorkBlock->commandCode = 3;
+            g_BattleCurWorkBlock->messageStringId = 3;
             break;
         case 0x400:
-            g_BattleCurWorkBlock->commandCode = 4;
+            g_BattleCurWorkBlock->messageStringId = 4;
             break;
         case 0x200:
-            g_BattleCurWorkBlock->commandCode = 5;
+            g_BattleCurWorkBlock->messageStringId = 5;
             break;
         case 0x1:
-            g_BattleCurWorkBlock->commandCode = 8;
+            g_BattleCurWorkBlock->messageStringId = 8;
             break;
         }
         break;
     case 2:
         switch (flag) {
         case 0x2000:
-            g_BattleCurWorkBlock->commandCode = 9;
+            g_BattleCurWorkBlock->messageStringId = 9;
             break;
         case 0x1000:
-            g_BattleCurWorkBlock->commandCode = 0xA;
+            g_BattleCurWorkBlock->messageStringId = 0xA;
             break;
         case 0x800:
-            g_BattleCurWorkBlock->commandCode = 0xB;
+            g_BattleCurWorkBlock->messageStringId = 0xB;
             break;
         case 0x400:
-            g_BattleCurWorkBlock->commandCode = 0xC;
+            g_BattleCurWorkBlock->messageStringId = 0xC;
             break;
         case 0x1:
-            g_BattleCurWorkBlock->commandCode = 0xD;
+            g_BattleCurWorkBlock->messageStringId = 0xD;
             break;
         case 0x20:
-            g_BattleCurWorkBlock->commandCode = 7;
+            g_BattleCurWorkBlock->messageStringId = 7;
             break;
         }
         break;
     case 5:
         switch (flag) {
         case 0x8000:
-            g_BattleCurWorkBlock->commandCode = 0xE;
+            g_BattleCurWorkBlock->messageStringId = 0xE;
             break;
         case 0x4000:
-            g_BattleCurWorkBlock->commandCode = 0xF;
+            g_BattleCurWorkBlock->messageStringId = 0xF;
             break;
         case 0x2000:
-            g_BattleCurWorkBlock->commandCode = 0x10;
+            g_BattleCurWorkBlock->messageStringId = 0x10;
             break;
         case 0x1000:
-            g_BattleCurWorkBlock->commandCode = 0x11;
+            g_BattleCurWorkBlock->messageStringId = 0x11;
             break;
         case 0x800:
-            g_BattleCurWorkBlock->commandCode = 0x12;
+            g_BattleCurWorkBlock->messageStringId = 0x12;
             break;
         case 0x1800:
-            g_BattleCurWorkBlock->commandCode = 0x13;
+            g_BattleCurWorkBlock->messageStringId = 0x13;
             break;
         }
         break;
     case 7:
         switch (flag) {
         case 0x8000:
-            g_BattleCurWorkBlock->commandCode = 0x15;
+            g_BattleCurWorkBlock->messageStringId = 0x15;
             break;
         case 0x4000:
-            g_BattleCurWorkBlock->commandCode = 0x16;
+            g_BattleCurWorkBlock->messageStringId = 0x16;
             break;
         case 0x1000:
-            g_BattleCurWorkBlock->commandCode = 0x18;
+            g_BattleCurWorkBlock->messageStringId = 0x18;
             break;
         case 0x8:
         case 0x2:
-            g_BattleCurWorkBlock->commandCode = 0x19;
+            g_BattleCurWorkBlock->messageStringId = 0x19;
             break;
         case 0x1:
         case 0x4:
-            g_BattleCurWorkBlock->commandCode = 0x1A;
+            g_BattleCurWorkBlock->messageStringId = 0x1A;
             break;
         }
         break;
     case 9:
         switch (flag) {
         case 0x8000:
-            g_BattleCurWorkBlock->commandCode = 0x1B;
+            g_BattleCurWorkBlock->messageStringId = 0x1B;
             break;
         case 0x4000:
-            g_BattleCurWorkBlock->commandCode = 0x1C;
+            g_BattleCurWorkBlock->messageStringId = 0x1C;
             break;
         case 0x2000:
-            g_BattleCurWorkBlock->commandCode = 0x1D;
+            g_BattleCurWorkBlock->messageStringId = 0x1D;
             break;
         case 0x1000:
-            g_BattleCurWorkBlock->commandCode = 0x1E;
+            g_BattleCurWorkBlock->messageStringId = 0x1E;
             break;
         case 0x400:
-            g_BattleCurWorkBlock->commandCode = 0x1F;
+            g_BattleCurWorkBlock->messageStringId = 0x1F;
             break;
         case 0x800:
-            g_BattleCurWorkBlock->commandCode = 0x20;
+            g_BattleCurWorkBlock->messageStringId = 0x20;
             break;
         case 0x100:
-            g_BattleCurWorkBlock->commandCode = 0x21;
+            g_BattleCurWorkBlock->messageStringId = 0x21;
             break;
         case 0x200:
-            g_BattleCurWorkBlock->commandCode = 0x22;
+            g_BattleCurWorkBlock->messageStringId = 0x22;
             break;
         }
         break;
     }
 }
-
 
 void BattleRollAutoCommand(u8 slot, u8* pInfo, s16* pStatus) {
     BattleTableEntry* pSlot = &g_BattleWorkBlock[slot];
@@ -872,7 +853,7 @@ void BattleRollAutoCommand(u8 slot, u8* pInfo, s16* pStatus) {
     if (g_BattleSlotStateFlags[slot][0] & BATTLE_SLOT_GEAR_STATUS_FLAG) {
         mask = 1;
     } else {
-        if (rand() % BATTLE_PERCENT_ROLL_RANGE < 10 && !(pSlot->conditionFlags & 0x100) && *pStatus == 0) {
+        if (rand() % BATTLE_PERCENT_ROLL_RANGE < 10 && !(pSlot->disabledCommands & 0x100) && *pStatus == 0) {
             *pInfo = 4;
             return;
         }
@@ -910,7 +891,7 @@ void BattleRollAutoCommand(u8 slot, u8* pInfo, s16* pStatus) {
             count = 4;
             break;
         }
-        if (rand() % BATTLE_PERCENT_ROLL_RANGE < 25 && !(pSlot->conditionFlags & 0x20)) {
+        if (rand() % BATTLE_PERCENT_ROLL_RANGE < 25 && !(pSlot->disabledCommands & 0x20)) {
             *pInfo = 2;
             bit = rand() % count;
             if (g_GameState.conditionRows[pSlot->characterId].characterConditionMask & ((0x8000 >> bit) & mask)) {
@@ -976,7 +957,7 @@ void BattleStoreSlotResults(void) {
         for (j = 0; j < BATTLE_STAT_WEIGHT_COUNT; j++) {
             pChar->statWeights[j] = p->statWeights[j];
         }
-        pChar->actionCount = p->actionCount;
+        pChar->actionCount = p->exactKillCount;
         if (p->activeEffectFlags1 & 0xC000) {
             pChar->hp = 1;
         }
@@ -1014,7 +995,7 @@ void BattleStoreSlotResults(void) {
 u8 BattleGetActorActionConditionMask(u8 slot) {
     BattleTableEntry* pEntry = &g_BattleWorkBlock[slot];
     BattleSlotState* pState = (BattleSlotState*)((u8*)&g_BattleWorkBlock[slot] + 0xA4);
-    u8* pCondition = (u8*)&g_BattleWorkBlock[slot] + 0x148;
+    u8* pAttackLevel = (u8*)&g_BattleWorkBlock[slot] + 0x148;
     s32 attackFlag = pState->activeEffectFlags1 & 0x400;
     u8 mask = attackFlag != 0;
 
@@ -1023,13 +1004,13 @@ u8 BattleGetActorActionConditionMask(u8 slot) {
             mask |= BATTLE_ACTION_CONDITION_LOW_HP;
         }
     }
-    if (*pCondition == 4) {
+    if (*pAttackLevel == 4) {
         mask |= 4;
     }
     return mask;
 }
-void BattleSetSlotFields148And162(u8 slot) {
-    g_BattleWorkBlock[slot].state.commandCounter = 4;
+void BattleStartSlotHyperMode(u8 slot) {
+    g_BattleWorkBlock[slot].state.attackLevel = 4;
     g_BattleWorkBlock[slot].state.conditionTimers[7] = 3;
     g_GameState.conditionRows[0].statusFlags |= 0x4000;
 }

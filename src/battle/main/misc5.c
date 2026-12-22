@@ -1,12 +1,13 @@
 #include "common.h"
 #include "psyq/libgpu.h"
 #include "battle/actor.h"
+#include "battle/menu.h"
+#include "battle/script.h"
 
 extern u8 *g_BattleDisplayState;
 extern u16 g_BattleWordTable[];
 extern u8 g_BattleSlotWordRegs[];
 extern u8 g_BattleSlotRows[];
-extern u8 g_BattleSlotEnabledFlags[];
 
 // One 0x60-byte entry of the screen slot table at g_BattleTextSlotRects: the VRAM rect the
 // slot's text texture is loaded into, the buffer that texture is rendered into,
@@ -83,7 +84,7 @@ typedef struct {
     /* 0x066 */ u8 byteVar17;
     /* 0x067 */ u8 byteVar18;
     /* 0x068 */ u8 unk068[0x12];
-    /* 0x07A */ u16 conditionFlags; // as BattleTableEntry.conditionFlags
+    /* 0x07A */ u16 disabledCommands; // as BattleTableEntry.disabledCommands
     /* 0x07C */ u16 wordVar2;
     /* 0x07E */ u16 wordVar3;
     /* 0x080 */ u16 wordVar4;
@@ -114,9 +115,9 @@ typedef struct {
     /* 0x126 */ u16 wordVar18;
     /* 0x128 */ u16 wordVar19;
     /* 0x12A */ u16 wordVar20;
-    /* 0x12C */ u8 statusPenaltyPercent[0x10]; // as BattleSlotState.statusPenaltyPercent
+    /* 0x12C */ u8 accessoryResistances[0x10]; // as BattleSlotState.accessoryResistances
     /* 0x13C */ u8 byteVar19;
-    /* 0x13D */ u8 penaltyPercent; // as BattleSlotState.penaltyPercent
+    /* 0x13D */ u8 defensePenaltyPercent; // as BattleSlotState.defensePenaltyPercent
     /* 0x13E */ u8 unk13E[0x2];
     /* 0x140 */ u8 byteVar21;
     /* 0x141 */ u8 byteVar22;
@@ -149,8 +150,6 @@ void BattleHideTextSlot(u8 slot) {
     g_BattleDisplayState[0xB4] = 0;
     g_BattleTextSlotRects[slot].enabled = 0;
 }
-
-extern u16 BattleMaskHasSlotBit(u16, u8);
 
 u8 BattleFindFirstMaskedSlot(u16 slotMask) {
     s32 i;
@@ -367,7 +366,7 @@ u8 BattleSlotFlagsC002Clear(u8 slot, u8 ignoreFlag20) {
     }
     return result;
 }
-u8 BattleSlotFlagsC000Clear(u8 slot) {
+u8 BattleSlotFlagsC000ClearRecordIdle(u8 slot) {
     u8 result = 0;
 
     if (g_BattleSlotEnabledFlags[slot] != 0 && g_BattleSlotRecordsBefore[slot].flags == 0) {

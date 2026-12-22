@@ -5,6 +5,7 @@
 #include "battle/actor.h"
 #include "psyq/inline_c.h"
 #include "system/memory.h"
+#include "battle/model.h"
 
 #define BATTLE_ACTOR_DEPTH_MAX 0x2D8
 #define BATTLE_ACTOR_SHADE_MAX 0x6B
@@ -30,7 +31,7 @@ typedef struct {
     /* 0x0 */ Vertex* pBlocks;
     /* 0x4 */ s16 count;
     /* 0x6 */ u16 curIndex;
-} BattleSpritePool; // Size: 0x8
+} BattleTrailQuadPool; // Size: 0x8
 
 typedef struct {
     /* 0x0 */ ModelPart** pParts;
@@ -61,7 +62,7 @@ typedef struct {
     /* 0x08 */ u8 unk08[0xC];
 } BattleLight; // Size: 0x14
 
-// One 0x7C slot of the sprite vertices BattleAllocSpriteSlot hands out: four
+// One 0x7C slot of the sprite vertices BattleAllocTrailQuad hands out: four
 // corner coordinates, the interpolation step and the two primitives.
 typedef struct {
     /* 0x00 */ u16 x0;
@@ -87,24 +88,24 @@ typedef struct {
     /* 0x28 */ s16 greenDelta;
     /* 0x2A */ s16 blueDelta;
     /* 0x2C */ POLY_FT4 polys[2];
-} BattleSpriteSlot; // Size: 0x7C
+} BattleTrailQuad; // Size: 0x7C
 
-// One queued sprite tween, stride 0x70 of BattleActor.pEntries: the two model
+// One queued sprite tween, stride 0x70 of BattleActor.pTrails: the two model
 // positions to interpolate between (start/end), the per-step coordinate history
 // the projection writes, and the colour ramp.
 typedef struct {
     /* 0x00 */ s16 spriteIndex; // index into pActor->pSprites; negative = idle record
     /* 0x02 */ u8 project3D; // non-zero = start/end are projected to 3D, otherwise to screen
     /* 0x03 */ u8 semiTrans;
-    /* 0x04 */ void* pSpritePool; // passed to BattleAllocSpriteSlot
-    /* 0x08 */ BattleSpriteSlot* pSlot; // the slot BattleAllocSpriteSlot handed out
+    /* 0x04 */ void* pPool; // passed to BattleAllocTrailQuad
+    /* 0x08 */ BattleTrailQuad* pQuad; // the slot BattleAllocTrailQuad handed out
     /* 0x0C */ SVECTOR start;
     /* 0x14 */ SVECTOR end;
     /* 0x1C */ DVECTOR projectedStart[8]; // where `start` projects at each of the eight step slots
     /* 0x3C */ DVECTOR projectedEnd[8];   // where `end` projects at each of the eight step slots
     /* 0x5C */ s16 slot; // which of the eight step slots this record is on
-    /* 0x5E */ s16 step; // advanced per frame, runs to stepCount
-    /* 0x60 */ s16 stepCount;
+    /* 0x5E */ s16 age; // advanced per frame, runs to stepCount
+    /* 0x60 */ s16 numFrames;
     /* 0x62 */ u16 lifetime;
     /* 0x64 */ u16 red;
     /* 0x66 */ u16 green;
@@ -112,7 +113,7 @@ typedef struct {
     /* 0x6A */ s16 redDelta;
     /* 0x6C */ s16 greenDelta;
     /* 0x6E */ s16 blueDelta;
-} BattleSpriteTween; // Size: 0x70
+} BattleTrail; // Size: 0x70
 
 // One 0x10-byte point of a model list entry: the source position and where its
 // projection lands in the packet beside it.
@@ -125,23 +126,23 @@ typedef struct {
     /* 0xA */ u16 y;
     /* 0xC */ u16 z;
     /* 0xE */ u16 pad0E;
-} BattleModelListPoint; // Size: 0x10
+} BattleClothSphere; // Size: 0x10
 
-// One 0x24-byte entry of BattleActor.pModelListEntries.
+// One 0x24-byte entry of BattleActor.pCloths.
 typedef struct {
     /* 0x00 */ s16 spriteIndex; // negative = idle entry
     /* 0x02 */ u8 unk02[0x2];
-    /* 0x04 */ s16 pointCount;
+    /* 0x04 */ s16 numVectors;
     /* 0x06 */ u8 unk06[0x4];
-    /* 0x0A */ s16 recordCount;
+    /* 0x0A */ s16 numSpheres;
     /* 0x0C */ u8 unk0C[0x2];
     /* 0x0E */ u8 unk0E[0x2];
     /* 0x10 */ u8 unk10[0x4];
-    /* 0x14 */ SVECTOR* pPoints;
-    /* 0x18 */ BattleModelListPoint* pRecords;
-    /* 0x1C */ void** pPackets;
+    /* 0x14 */ SVECTOR* pVectors;
+    /* 0x18 */ BattleClothSphere* pSpheres;
+    /* 0x1C */ void** pPoints;
     /* 0x20 */ u8 unk20[0x4];
-} BattleModelListEntry; // Size: 0x24
+} BattleCloth; // Size: 0x24
 
 // The three MATRIX slots the battle renderer stages its GTE work in, at the
 // start of the PSX scratchpad: the working matrix, the composed rotation and
@@ -156,7 +157,7 @@ extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
 extern u_int HeapFree(void* pMem);
 extern void HeapChangeCurrentUser(u_int userTag, char** pContentTypes);
 extern void BattleResetBlockPool(BattleBlockPool* pPool);
-extern void BattleResetSpritePool(BattleSpritePool* pPool);
+extern void BattleResetTrailQuadPool(BattleTrailQuadPool* pPool);
 extern s32 BattleFreeBlock(BattleBlockPool* pPool, BattleBlock* pBlock);
 extern u32 ModelResolvePointers(void* pModel);
 extern void ModelPartFreeLightData(void* pLightData);
@@ -165,14 +166,13 @@ extern void ModelAllocatePackets(ModelPart* pPart, void** ppPacket, void** ppPac
 extern void ModelInitializePacket(ModelPart* pPart, void* pPacket, s32 packetIndex);
 extern void ModelPacketSetBaseTexPage(s16 x, s16 y);
 extern void ModelPacketSetBaseClut(s16 x, s16 y);
-extern s32 BattleUpdateImageEntry(void* pRecord, s32 arg1);
-extern void BattleUpdateAndDrawModelListEntry(void* pEntry, SVECTOR* pVec, MATRIX* pMatrix, u_long* pOt, s32 arg4, s32 arg5,
-                          s16 arg6);
-extern s32 BattleAllocSpriteSlot(void* pPool, s16 arg1);
+// Some declarations here name an object by this unit's own view type, where the definition has another.
+extern s32 BattleUpdateTextureAnimation(void* pRecord, s32 frameStep);
+extern void BattleUpdateAndDrawCloth(void* pEntry, SVECTOR* pVec, MATRIX* pMatrix, u_long* pOt, s32 bufferIndex, s32 scale,
+                          s16 groundY);
+extern s32 BattleAllocTrailQuad(void* pPool, s16 semiTrans);
 extern BattleLight g_BattleLights[];
-extern u8 g_BattleExtraMatrixFlag;
 extern s32 g_GfxOTDepthShift;
-extern s16 g_BattleTweenVectorScale;
 
 BattleModelPartList* BattleInitializeMesh(u8* pModel, BattleModelPartList* pList) {
     u32 count;
@@ -231,7 +231,7 @@ BattleSprite* BattleCreateModelSkeleton(BattleModelPartList* pMesh, BattleSkelet
     // Root sprite
     pSprites[0].doTransform = 1;
     pSprites[0].doRotate = 1;
-    pSprites[0].rotDirection = 1;
+    pSprites[0].rotationOrder = 1;
     pSprites[0].scale.vx = 0x1000;
     pSprites[0].scale.vy = 0x1000;
     pSprites[0].scale.vz = 0x1000;
@@ -265,7 +265,7 @@ BattleSprite* BattleCreateModelSkeleton(BattleModelPartList* pMesh, BattleSkelet
         pSprite->scale.vx = 0x1000;
         pSprite->scale.vy = 0x1000;
         pSprite->scale.vz = 0x1000;
-        pSprite->rotDirection = 0;
+        pSprite->rotationOrder = 0;
         pSprite->scale.pad = 0;
         pSprite->jointIndex = partIndex;
 
@@ -319,7 +319,7 @@ s32 BattleUpdateSpriteTransforms(BattleSprite* pSprites, s32 scale) {
     pSprite->globalTransform.t[1] = pSprite->pos[1];
     pSprite->globalTransform.t[2] = pSprite->pos[2];
     count = pSprite->count;
-    if (pSprite->rotDirection != 0) {
+    if (pSprite->rotationOrder != 0) {
         RotMatrixYXZ((SVECTOR*)pSprite->rot, &pSprite->globalTransform);
     } else {
         RotMatrix((SVECTOR*)pSprite->rot, &pSprite->globalTransform);
@@ -340,7 +340,7 @@ s32 BattleUpdateSpriteTransforms(BattleSprite* pSprites, s32 scale) {
     for (i = 1; i < count; i++) {
         pSprites++;
         if (pSprites->doRotate != 0) {
-            if (pSprites->rotDirection != 0) {
+            if (pSprites->rotationOrder != 0) {
                 RotMatrixYXZ((SVECTOR*)pSprites->rot, &pSprites->localTransform);
             } else {
                 RotMatrix((SVECTOR*)pSprites->rot, &pSprites->localTransform);
@@ -380,7 +380,7 @@ s32 BattleUpdateScaledSpriteTransforms(BattleSprite* pSprites, s32 scale) {
 
     count = pSprites->count;
 
-    if (pSprites->rotDirection != 0) {
+    if (pSprites->rotationOrder != 0) {
         RotMatrixYXZ((SVECTOR*)pSprites->rot, &pSprites->globalTransform);
     } else {
         RotMatrix((SVECTOR*)pSprites->rot, &pSprites->globalTransform);
@@ -417,7 +417,7 @@ s32 BattleUpdateScaledSpriteTransforms(BattleSprite* pSprites, s32 scale) {
         if (pSprites->doRotate) {
             MATRIX* pScratch = (MATRIX*)PSX_SCRATCH;
 
-            if (pSprites->rotDirection != 0) {
+            if (pSprites->rotationOrder != 0) {
                 RotMatrixYXZ((SVECTOR*)pSprites->rot, &pSprites->localTransform);
             } else {
                 RotMatrix((SVECTOR*)pSprites->rot, &pSprites->localTransform);
@@ -572,9 +572,9 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pViewMatrix, MATRIX* pLightMat
     MATRIX* pTransMatrix = &pScratch->trans;
     s32 scale;
     MATRIX* pMatrix = &pScratch->work;
-    BattleModelListEntry* pModelList;
-    BattleModelListPoint* pPoint;
-    BattleSpriteTween* pTween;
+    BattleCloth* pCloth;
+    BattleClothSphere* pPoint;
+    BattleTrail* pTrail;
     SVECTOR vec;
     s32 macStart[4];
     s32 macEnd[4];
@@ -612,7 +612,7 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pViewMatrix, MATRIX* pLightMat
         }
     }
     CompMatrix(pViewMatrix, &pSprite->localTransform, pTransMatrix);
-    if ((pActor->flags4A & 1) == 0 && g_BattleExtraMatrixFlag != 0) {
+    if ((pActor->flags4A & 1) == 0 && g_BattleActorShadowsEnabled != 0) {
         CompMatrix(&pSprite->localTransform, &pActor->pSprites[1].globalTransform, pMatrix);
         SetRotMatrix(pMatrix);
         SetTransMatrix(pMatrix);
@@ -725,27 +725,27 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pViewMatrix, MATRIX* pLightMat
         s32 macPoint[4];
         SVECTOR tweenVec;
 
-        pModelList = (BattleModelListEntry*)pActor->pModelListEntries;
-        for (i = 0; i < pActor->numModelListEntries; pModelList++, i++) {
-            if (pModelList->spriteIndex < 0) {
+        pCloth = (BattleCloth*)pActor->pCloths;
+        for (i = 0; i < pActor->numCloths; pCloth++, i++) {
+            if (pCloth->spriteIndex < 0) {
                 continue;
             }
-            tweenVec.vx = -g_BattleTweenVectorScale * rsin(pSprites->rot[1] + 0x400) / 0x1000;
-            tweenVec.vz = g_BattleTweenVectorScale * rcos(pSprites->rot[1] + 0x400) / 0x1000;
+            tweenVec.vx = -g_BattleClothSwayStrength * rsin(pSprites->rot[1] + 0x400) / 0x1000;
+            tweenVec.vz = g_BattleClothSwayStrength * rcos(pSprites->rot[1] + 0x400) / 0x1000;
             tweenVec.vy = pActor->swingOffsetY;
-            CompMatrix(&pSprites->localTransform, &pSprites[pModelList->spriteIndex].globalTransform, pMatrix);
+            CompMatrix(&pSprites->localTransform, &pSprites[pCloth->spriteIndex].globalTransform, pMatrix);
             SetRotMatrix(pMatrix);
             SetTransMatrix(pMatrix);
-            for (j = 0; j < pModelList->pointCount; j++) {
-                gte_ldv0(&pModelList->pPoints[j]);
+            for (j = 0; j < pCloth->numVectors; j++) {
+                gte_ldv0(&pCloth->pVectors[j]);
                 gte_mvmva(1, 0, 0, 0, 0);
                 gte_stlvnl(macPoint);
-                ((u16*)((void**)pModelList->pPackets)[j])[2] = (u16)macPoint[0];
-                ((u16*)((void**)pModelList->pPackets)[j])[3] = (u16)macPoint[1];
-                ((u16*)((void**)pModelList->pPackets)[j])[4] = (u16)macPoint[2];
+                ((u16*)((void**)pCloth->pPoints)[j])[2] = (u16)macPoint[0];
+                ((u16*)((void**)pCloth->pPoints)[j])[3] = (u16)macPoint[1];
+                ((u16*)((void**)pCloth->pPoints)[j])[4] = (u16)macPoint[2];
             }
-            pPoint = pModelList->pRecords;
-            for (j = 0; j < pModelList->recordCount; j++, pPoint++) {
+            pPoint = pCloth->pSpheres;
+            for (j = 0; j < pCloth->numSpheres; j++, pPoint++) {
                 CompMatrix(&pSprites->localTransform, &pSprites[pPoint->spriteIndex].globalTransform, pMatrix);
                 SetRotMatrix(pMatrix);
                 SetTransMatrix(pMatrix);
@@ -756,119 +756,119 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pViewMatrix, MATRIX* pLightMat
                 pPoint->y = (u16)macPoint[1];
                 pPoint->z = (u16)macPoint[2];
             }
-            BattleUpdateAndDrawModelListEntry(pModelList, &tweenVec, pViewMatrix, pOt, quadIndex, scale16, pActor->groundY);
+            BattleUpdateAndDrawCloth(pCloth, &tweenVec, pViewMatrix, pOt, quadIndex, scale16, pActor->groundY);
         }
     }
     pTexture = pActor->pTextures;
     for (i = 0; i < pActor->numTextures; i++, pTexture++) {
-        BattleUpdateImageEntry(pTexture, texParam);
+        BattleUpdateTextureAnimation(pTexture, texParam);
     }
-    pTween = (BattleSpriteTween*)pActor->pEntries;
-    for (i = 0; i < pActor->numEntries; i++) {
-        if (pTween->spriteIndex >= 0) {
-            pTween->slot = (pTween->slot - 1) & 7;
-            if (pTween->project3D == 0) {
-                CompMatrix(pTransMatrix, &pSprites[pTween->spriteIndex].globalTransform, pMatrix);
+    pTrail = (BattleTrail*)pActor->pTrails;
+    for (i = 0; i < pActor->numTrails; i++) {
+        if (pTrail->spriteIndex >= 0) {
+            pTrail->slot = (pTrail->slot - 1) & 7;
+            if (pTrail->project3D == 0) {
+                CompMatrix(pTransMatrix, &pSprites[pTrail->spriteIndex].globalTransform, pMatrix);
                 SetRotMatrix(pMatrix);
                 SetTransMatrix(pMatrix);
-                gte_ldv0(&pTween->start);
+                gte_ldv0(&pTrail->start);
                 gte_rtps();
-                gte_stsxy2(&pTween->projectedStart[pTween->slot]);
-                gte_ldv0(&pTween->end);
+                gte_stsxy2(&pTrail->projectedStart[pTrail->slot]);
+                gte_ldv0(&pTrail->end);
                 gte_rtps();
-                gte_stsxy2(&pTween->projectedEnd[pTween->slot]);
-                if (++pTween->step == 0) {
+                gte_stsxy2(&pTrail->projectedEnd[pTrail->slot]);
+                if (++pTrail->age == 0) {
                     continue;
                 }
-                if (pTween->step > pTween->stepCount) {
+                if (pTrail->age > pTrail->numFrames) {
                     goto allocate;
                 }
-                if (pTween->pSlot != NULL) {
+                if (pTrail->pQuad != NULL) {
                     goto done;
                 }
             allocate:
-                pTween->step = 1;
-                pTween->pSlot = (BattleSpriteSlot*)BattleAllocSpriteSlot(pTween->pSpritePool, pTween->semiTrans);
-                pTween->pSlot->is3D = 0;
-                pTween->pSlot->age = 0;
-                pTween->pSlot->lifetime = pTween->lifetime;
-                pTween->pSlot->red = pTween->red;
-                pTween->pSlot->green = pTween->green;
-                pTween->pSlot->blue = pTween->blue;
-                pTween->pSlot->redDelta = pTween->redDelta;
-                pTween->pSlot->greenDelta = pTween->greenDelta;
-                pTween->pSlot->blueDelta = pTween->blueDelta;
-                k = pTween->slot;
-                k += pTween->step;
+                pTrail->age = 1;
+                pTrail->pQuad = (BattleTrailQuad*)BattleAllocTrailQuad(pTrail->pPool, pTrail->semiTrans);
+                pTrail->pQuad->is3D = 0;
+                pTrail->pQuad->age = 0;
+                pTrail->pQuad->lifetime = pTrail->lifetime;
+                pTrail->pQuad->red = pTrail->red;
+                pTrail->pQuad->green = pTrail->green;
+                pTrail->pQuad->blue = pTrail->blue;
+                pTrail->pQuad->redDelta = pTrail->redDelta;
+                pTrail->pQuad->greenDelta = pTrail->greenDelta;
+                pTrail->pQuad->blueDelta = pTrail->blueDelta;
+                k = pTrail->slot;
+                k += pTrail->age;
                 k &= 7;
-                pTween->pSlot->x0 = (k + pTween->projectedStart)->vx;
-                pTween->pSlot->y0 = (k + pTween->projectedStart)->vy;
-                pTween->pSlot->x2 = (k + pTween->projectedEnd)->vx;
-                pTween->pSlot->y2 = (k + pTween->projectedEnd)->vy;
+                pTrail->pQuad->x0 = (k + pTrail->projectedStart)->vx;
+                pTrail->pQuad->y0 = (k + pTrail->projectedStart)->vy;
+                pTrail->pQuad->x2 = (k + pTrail->projectedEnd)->vx;
+                pTrail->pQuad->y2 = (k + pTrail->projectedEnd)->vy;
             done:
-                pTween->pSlot->x1 = (pTween->slot + pTween->projectedStart)->vx;
-                pTween->pSlot->y1 = (pTween->slot + pTween->projectedStart)->vy;
-                pTween->pSlot->x3 = (pTween->slot + pTween->projectedEnd)->vx;
-                pTween->pSlot->y3 = (pTween->slot + pTween->projectedEnd)->vy;
+                pTrail->pQuad->x1 = (pTrail->slot + pTrail->projectedStart)->vx;
+                pTrail->pQuad->y1 = (pTrail->slot + pTrail->projectedStart)->vy;
+                pTrail->pQuad->x3 = (pTrail->slot + pTrail->projectedEnd)->vx;
+                pTrail->pQuad->y3 = (pTrail->slot + pTrail->projectedEnd)->vy;
             } else {
-            CompMatrix(&pSprites->localTransform, &pSprites[pTween->spriteIndex].globalTransform, pMatrix);
+            CompMatrix(&pSprites->localTransform, &pSprites[pTrail->spriteIndex].globalTransform, pMatrix);
             SetRotMatrix(pMatrix);
             SetTransMatrix(pMatrix);
             {
-                s32 side = pTween->slot & 1;
-                DVECTOR* pStart = &pTween->projectedStart[side * 4];
-                DVECTOR* pEnd = &pTween->projectedEnd[side * 4];
+                s32 side = pTrail->slot & 1;
+                DVECTOR* pStart = &pTrail->projectedStart[side * 4];
+                DVECTOR* pEnd = &pTrail->projectedEnd[side * 4];
 
-                gte_ldv0(&pTween->start);
+                gte_ldv0(&pTrail->start);
                 gte_mvmva(1, 0, 0, 0, 0);
                 gte_stlvnl(pStart);
-                gte_ldv0(&pTween->end);
+                gte_ldv0(&pTrail->end);
                 gte_mvmva(1, 0, 0, 0, 0);
                 gte_stlvnl(pEnd);
-                if (++pTween->step == 0) {
+                if (++pTrail->age == 0) {
                     continue;
                 }
-                if (pTween->step > pTween->stepCount) {
+                if (pTrail->age > pTrail->numFrames) {
                     goto allocate3D;
                 }
-                if (pTween->pSlot != NULL) {
+                if (pTrail->pQuad != NULL) {
                     goto done3D;
                 }
             allocate3D:
-                pTween->step = 1;
-                pTween->pSlot = (BattleSpriteSlot*)BattleAllocSpriteSlot(pTween->pSpritePool, pTween->semiTrans);
-                pTween->pSlot->is3D = 1;
-                pTween->pSlot->age = 0;
-                pTween->pSlot->lifetime = pTween->lifetime;
-                pTween->pSlot->red = pTween->red;
-                pTween->pSlot->green = pTween->green;
-                pTween->pSlot->blue = pTween->blue;
-                pTween->pSlot->redDelta = pTween->redDelta;
-                pTween->pSlot->greenDelta = pTween->greenDelta;
-                pTween->pSlot->blueDelta = pTween->blueDelta;
+                pTrail->age = 1;
+                pTrail->pQuad = (BattleTrailQuad*)BattleAllocTrailQuad(pTrail->pPool, pTrail->semiTrans);
+                pTrail->pQuad->is3D = 1;
+                pTrail->pQuad->age = 0;
+                pTrail->pQuad->lifetime = pTrail->lifetime;
+                pTrail->pQuad->red = pTrail->red;
+                pTrail->pQuad->green = pTrail->green;
+                pTrail->pQuad->blue = pTrail->blue;
+                pTrail->pQuad->redDelta = pTrail->redDelta;
+                pTrail->pQuad->greenDelta = pTrail->greenDelta;
+                pTrail->pQuad->blueDelta = pTrail->blueDelta;
                 {
                     s32 other = 1 - side;
-                    DVECTOR* pFrom = &pTween->projectedStart[other * 4];
-                    DVECTOR* pTo = &pTween->projectedEnd[other * 4];
+                    DVECTOR* pFrom = &pTrail->projectedStart[other * 4];
+                    DVECTOR* pTo = &pTrail->projectedEnd[other * 4];
 
-                    pTween->pSlot->x0 = pFrom[0].vx;
-                    pTween->pSlot->y0 = pFrom[1].vx;
-                    pTween->pSlot->z0 = pFrom[2].vx;
-                    pTween->pSlot->x2 = pTo[0].vx;
-                    pTween->pSlot->y2 = pTo[1].vx;
-                    pTween->pSlot->z2 = pTo[2].vx;
+                    pTrail->pQuad->x0 = pFrom[0].vx;
+                    pTrail->pQuad->y0 = pFrom[1].vx;
+                    pTrail->pQuad->z0 = pFrom[2].vx;
+                    pTrail->pQuad->x2 = pTo[0].vx;
+                    pTrail->pQuad->y2 = pTo[1].vx;
+                    pTrail->pQuad->z2 = pTo[2].vx;
                 }
             done3D:
-                pTween->pSlot->x1 = pStart[0].vx;
-                pTween->pSlot->y1 = pStart[1].vx;
-                pTween->pSlot->z1 = pStart[2].vx;
-                pTween->pSlot->x3 = pEnd[0].vx;
-                pTween->pSlot->y3 = pEnd[1].vx;
-                pTween->pSlot->z3 = pEnd[2].vx;
+                pTrail->pQuad->x1 = pStart[0].vx;
+                pTrail->pQuad->y1 = pStart[1].vx;
+                pTrail->pQuad->z1 = pStart[2].vx;
+                pTrail->pQuad->x3 = pEnd[0].vx;
+                pTrail->pQuad->y3 = pEnd[1].vx;
+                pTrail->pQuad->z3 = pEnd[2].vx;
             }
             }
         }
-        pTween++;
+        pTrail++;
     }
 }
 // The LIBGEAR_* constants and the JointObject view below duplicate
@@ -1527,9 +1527,6 @@ s32 BattleApplySpriteAnimFrame(BattleSprite* pSprites, s16* pFrame) {
     return numSprites;
 }
 
-
-
-
 s32 BattleQueueSpriteKeyframeTweens(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u32 frames,
                   u32 absolute, u32 blockFlags, s32 tagArg) {
     BattleBlock* pBlock;
@@ -1670,12 +1667,7 @@ s32 BattleQueueSpriteKeyframeTweens(BattleBlockPool* pPool, BattleSprite* pSprit
     return numSprites;
 }
 
-
-
-
-
-
-void BattleFreeSpriteBlocksByFlags(BattleBlockPool* pPool, BattleSprite* pSprites, s32 index, u32 flags) {
+void BattleFreeJointTweens(BattleBlockPool* pPool, BattleSprite* pSprites, s32 index, u32 flags) {
     if (index < pSprites->count) {
         pSprites += index;
         if (pSprites->pRotTween != NULL && (flags & 1)) {
@@ -1865,27 +1857,6 @@ s32 BattleSetupSpriteKeyframeObjectsKeepPose(BattleBlockPool* pPool, BattleSprit
     return 0;
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 s32 BattleSetupSpriteKeyframeObjects(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u32 flags,
                   s32 tagArg) {
     u8* pBytes;
@@ -2021,12 +1992,6 @@ s32 BattleSetupSpriteKeyframeObjects(BattleBlockPool* pPool, BattleSprite* pSpri
     return 0;
 }
 
-
-
-
-
-
-
 void BattleFreeAllSpriteBlocks(BattleBlockPool* pPool, BattleSprite* pSprites) {
     BattleBlock* pBlock;
     BattleSprite* pSprite;
@@ -2079,18 +2044,18 @@ void BattleFreeSpriteBlocksByTag(BattleBlockPool* pPool, BattleSprite* pSprites,
         }
     }
 }
-BattleSpritePool* BattleCreateSpritePool(BattleSpritePool* pPool, s32 count) {
+BattleTrailQuadPool* BattleCreateTrailQuadPool(BattleTrailQuadPool* pPool, s32 count) {
     HeapChangeCurrentUser(HEAP_USER_MASA, NULL);
     pPool->count = count;
     pPool->curIndex = 0;
     pPool->pBlocks = HeapAlloc((count + 1) * sizeof(Vertex), 0);
     if (pPool->pBlocks != NULL) {
-        BattleResetSpritePool(pPool);
+        BattleResetTrailQuadPool(pPool);
         return pPool;
     }
     return NULL;
 }
-void BattleFreeSpritePool(BattleBlockPool* pPool) {
+void BattleFreeTrailQuadPool(BattleBlockPool* pPool) {
     BattleBlock* pBlocks = pPool->pBlocks;
 
     pPool->usedCount = 0;
@@ -2100,7 +2065,7 @@ void BattleFreeSpritePool(BattleBlockPool* pPool) {
     }
     pPool->pBlocks = NULL;
 }
-void BattleResetSpritePool(BattleSpritePool* pPool) {
+void BattleResetTrailQuadPool(BattleTrailQuadPool* pPool) {
     int i;
     int j;
     Vertex* pVertex;

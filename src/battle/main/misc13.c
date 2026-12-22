@@ -3,9 +3,12 @@
 #include "battle/state.h"
 #include "main/game.h"
 #include "psyq/libgpu.h"
+#include "battle/menu.h"
+#include "battle/scene.h"
+#include "battle/script.h"
 
-// The hp, mp and fuel amounts BattleFillSlotEffectAmounts fills, in that order
-// (battle/main/misc19.c): BattleBeginActorStatAnimation queues one action per
+// The hp, mp and fuel amounts BattleComputePeriodicLosses fills, in that order
+// (battle/main/misc19.c): BattleApplyPeriodicLosses queues one action per
 // non-zero entry.
 #define BATTLE_EFFECT_AMOUNT_COUNT 3
 // The queue's command key: BattleClearCommandKey clears these bytes and
@@ -17,7 +20,7 @@
 #define BATTLE_COMMAND_NONE 0xFF
 // Command id that goes with a slot's action: BattleAdvanceCommandStep writes it into
 // g_BattleCommandSlotIds beside the slot mask (battle/main/misc15.c names the same byte).
-#define BATTLE_COMMAND_ID_SLOT 0xF3
+#define BATTLE_COMMAND_ID_MARK_SLOTS_DONE 0xF3
 // Bit of a command row's flags word (g_BattleSlotBlockFlags, read as BattleCommandRow below) that marks
 // the row as already queued; BattleAdvanceCommandStep only records its command when set.
 #define BATTLE_COMMAND_ROW_FLAG_QUEUED 0x800
@@ -53,15 +56,10 @@ extern u8 *g_BattleCommandSlotRows[];
 extern u8 *g_BattleCommandStatusBytes[];
 extern u8 *g_BattleDisplayState;
 extern u8 g_BattleAreaOccupancy[];
-extern u16 g_BattleLivingSlotMask;
-extern u8 g_BattleSlotEnabledFlags[];
-extern u8 g_BattleRestorePilotStats;
-extern u16 g_BattleSlotFlag8000Mask;
 extern u16 g_BattleActionSlotMask;
-extern u16 g_BattleActionStateFlags;
-extern u16 g_BattleActionParam;
+extern u16 g_BattleActionLivingSlotMask;
 extern u8 g_BattleActionActorSlot;
-extern u8 g_BattleActionSlotIndex;
+extern u8 g_BattleActionRowIndex;
 // The word at +0 of one 0x170-byte command row (g_BattleSlotBlockFlags): bit 0x800 marks a row
 // whose action is already queued.
 typedef struct {
@@ -70,25 +68,12 @@ typedef struct {
 } BattleCommandRow; // Size: 0x170
 
 extern BattleSlotStatEntry g_BattleSlotEntriesBase[];
-extern u8 g_BattleSoundEnabled;
-extern u8 g_BattleAttackerMovedToArea;
-// g_BattleSlotMenuStatus[0].inGear, for code that steps a byte offset
-extern u8 g_BattleSlotFlags[];
 
-extern void BattleRecordCommandAmounts(u8);
 extern void BattleApplyQueuedCommandAmounts(u8);
 extern void BattleRunItemAction(); // called without a prototype
-extern u8 BattleRunCurrentActionRow(void);
-extern u16 BattleSlotBitMask(u8 idx);
-extern void BattleDrawGaugeCount(void);
-extern s32 BattleBuildPathToSlotArea(u8, u8);
-extern s32 BattleFindLowestCountdownOtherSlot(u8 arg0);
-extern void BattleInitActorSlotAnimation(s32, s32, s32, s32);
-extern u16 BattleSlotBitMaskInverted(u8 idx);
-extern s32 BattleFillSlotEffectAmounts(u8, s32 *);
+// Some declarations here name an object by this unit's own view type, where the definition has another.
+extern s32 BattleComputePeriodicLosses(u8, s32 *);
 extern s32 BattleDrawAttackNameRow(u8, s32, s32, u8, u32 **, u8);
-extern void BattleClearQueuedCommandAmounts(void);
-extern void BattleShowActorAmounts(s32 index, s32 arg1, s32 arg2, s32 arg3);
 extern u8 g_BattleActorCommandIds[];
 extern u16 g_BattleCommandRows[];
 extern u8 *g_BattleGraphicsWork;
@@ -99,8 +84,8 @@ extern u8 *g_BattleSpriteColumnWork;
 // and the prim index each list was built at. (battle/main/misc2.c has the full view.)
 typedef struct {
     /* 0x0000 */ u8 unk0[0x5640];
-    /* 0x5640 */ u8 commandRowArea[0x640]; // prims of the lists a command row's sprites go in
-    /* 0x5C80 */ u8 statusArea[0xF0];      // prims of the list the status digits go in
+    /* 0x5640 */ u8 commandRowPrims[0x640]; // prims of the lists a command row's sprites go in
+    /* 0x5C80 */ u8 statusPrims[0xF0];      // prims of the list the status digits go in
     /* 0x5D70 */ u8 packageCount[0x13];    // packages each list holds
     /* 0x5D83 */ u8 primStart[0x13];       // prim index each list was built at
     /* 0x5D96 */ u8 unk5D96[0xE];
@@ -112,46 +97,20 @@ extern void BattleSetPrimGrey80BlendAdd(u8 *);
 extern void BattleSetPrimGrey80BlendSub(u8 *);
 extern s32 GetStringEntryFromBank(s32, s32);
 extern void BattleInitSpritePrimPair(u8 *, u8, u8);
-extern void BattleSetPolyFT4RectH13(POLY_FT4 *, u16, u16, u8, u8, u8);
 extern s32 SystemRenderStringEntry(u8 *, void *, s32, s32);
 extern s32 BattleDrawSpritePackage(s32, s32, s16, s16);
-extern u8 g_BattleSlotGearIds[];
-extern u8 g_BattleValueDigitSpriteIds[];
 extern u_long *g_BattleDigitImageBuffers[];
 extern void *GetStringEntryFromBank1C(s32, s32);
-extern void BattleParseNumberToDigits(u32);
-extern void BattleLoadImageAndSync(RECT *, u_long *);
 extern u8 g_BattleGearAttackLevel[];
-extern u8 g_BattleActorCharIds[];
 extern u8 g_BattleCommandStatusMasks[];
-extern u16 BattleMaskHasStatusBit(u16, u8);
-extern s32 g_BattleLerpStartX;
-extern s32 g_BattleLerpStartY;
-extern s32 g_BattleLerpTargetX;
-extern s32 g_BattleLerpTargetY;
-extern s32 g_BattleLerpStepX;
-extern s32 g_BattleLerpStepY;
-extern u8 g_BattleLerpDirX;
-extern u8 g_BattleLerpDirY;
-extern s32 g_BattleLerpStepsPerFrame;
-extern s32 g_BattleLerpFracX;
-extern s32 g_BattleLerpFracY;
-extern u8 g_BattleLerpDone;
 extern u8 GameRandomByteRange(s32, u8);
-extern u16 BattleMaskHasSlotBit(u16, u8);
-extern u8 g_BattleCommandCodes[];
-extern u8 g_BattleCommandSlotIds[];
 extern u8 g_BattleCommandStepTable[][3];
 extern BattleCommandRow g_BattleSlotBlockFlags[];
 extern BattleTableEntry g_BattleWorkBlock[];
-extern void BattleMoveSlotToTargetArea(u8, u8);
-extern void BattleMoveGearSlotToTargetArea(u8, u8);
-extern void BattleSetSlotRegistersFromActor(u8, u8);
-extern s32 BattleScriptRunReaction(u8);
 // g_BattleCommandQueue as this unit reads it: a 0x40-byte row per slot, then the pick state.
 typedef struct {
     u8 unk0[0x1C];
-    u16 commandFlags[3];
+    u16 commandDisabled[3];
     u8 unk22[0x1A];
     u8 targetSlot;
     u8 unk3D[3];
@@ -167,7 +126,7 @@ typedef struct {
     u8 unk2DB;
     u8 step;
     u8 unk2DD[7];
-    u8 isRepeat;
+    u8 endRequested;
     u8 unk2E5[2];
     u8 attackCount;
     u8 unk2E8[3];
@@ -220,10 +179,8 @@ extern BattleSlotLayout *g_BattleSlotLayout __asm__("g_BattleSlotParamTable");
 // draw, handed to BattleDrawAttackNameRow in pairs, freed at the end.
 extern u_long *g_BattleSlotTextBuffers[BATTLE_COMMAND_TEXT_BUFFER_COUNT];
 extern u8 g_BattleSlotStateFlags[];
-extern void *BattleAllocTextBuffer(s32);
 extern s32 BattleDrawGearAttackChoiceRow(u8, s32, s32, u8, u_long **);
 extern u_int HeapFree(void* pMem);
-extern s32 BattleUpdateFrame(void);
 
 // Applies the amounts of queued command `row` to every slot: damage and healing of hp (the gear's when
 // the slot is in one), of the entry's +4/+6 pair and of its +0x90/+0x92 pair. A slot whose hp runs out
@@ -338,12 +295,12 @@ void BattleRestoreSlotHpAndClearEffects(u8 slot) {
     }
 }
 
-void BattleBeginActorStatAnimation(u8 slot) {
+void BattleApplyPeriodicLosses(u8 slot) {
     s32 amounts[BATTLE_EFFECT_AMOUNT_COUNT];
     s32 i;
 
     amounts[0] = amounts[1] = amounts[2] = 0;
-    if (BattleFillSlotEffectAmounts(slot, amounts) != 0) {
+    if (BattleComputePeriodicLosses(slot, amounts) != 0) {
         for (i = 0; i < BATTLE_EFFECT_AMOUNT_COUNT; i++) {
             if (amounts[i] != 0) {
                 g_BattleCommandQueue[0x2DA] = 0;
@@ -356,12 +313,12 @@ void BattleBeginActorStatAnimation(u8 slot) {
         BattleShowActorAmounts(slot, amounts[0], amounts[1], amounts[2]);
     }
 }
-void BattleBeginAction(s32 actorSlot, u16 slotMask, u16 param) {
+void BattleBeginItemAction(s32 actorSlot, u16 slotMask, u16 param) {
     u16 stateFlags = g_BattleLivingSlotMask;
 
-    g_BattleSlotFlag8000Mask = 0;
+    g_BattleDeadSlotMask = 0;
     g_BattleActionSlotMask = slotMask;
-    g_BattleActionStateFlags = stateFlags;
+    g_BattleActionLivingSlotMask = stateFlags;
     BattleRunItemAction(param);
 }
 void BattleResolveQueuedCommand(u8 commandRow) {
@@ -376,13 +333,13 @@ void BattleBeginActorAction(u8 actorSlot, u16 slotMask, u16 param) {
     u16 stateFlags = g_BattleLivingSlotMask;
     u8 step;
 
-    g_BattleSlotFlag8000Mask = 0;
+    g_BattleDeadSlotMask = 0;
     g_BattleActionActorSlot = actorSlot;
     step = pQueue[0x2DC];
     g_BattleActionSlotMask = slotMask;
     g_BattleActionParam = param;
-    g_BattleActionStateFlags = stateFlags;
-    g_BattleActionSlotIndex = step + 0xFF;
+    g_BattleActionLivingSlotMask = stateFlags;
+    g_BattleActionRowIndex = step + 0xFF;
     BattleRunCurrentActionRow();
 }
 // The base's assignment has to sit inside the `0x9C8 +` sum: as a separate local
@@ -530,7 +487,7 @@ s32 BattleDrawAttackNameRow(u8 slot, s32 textRow, s32 line, u8 stringIndex, u32 
 // displaced pair closed by writing `drawn = 1;` AFTER the BattleDrawAttackNameRow call:
 // written before it, sched1 hoists `li s7,1` to the head of the join block and
 // the `move a1,s5` argument copy sinks below the slot * 0x170 chain (99.41).
-void BattleDrawCommandSlotRows(u8 menuEvent, u8 slot) {
+void BattleDrawAttackChoices(u8 menuEvent, u8 slot) {
     s32 i;
     s32 j;
     s32 matched;
@@ -584,7 +541,7 @@ void BattleDrawCommandSlotRows(u8 menuEvent, u8 slot) {
         }
         g_BattleSpriteColumns->packageCount[0x11] += BattleDrawSpritePackage(spriteId,
                                     (s32)((g_BattleSpriteColumns->packageCount[0x11] * 0x50) +
-                                          (s32)g_BattleSpriteColumns->commandRowArea),
+                                          (s32)g_BattleSpriteColumns->commandRowPrims),
                                     i * 0x10 + 0x50, 0xD0 - row * 0x10);
     }
     j = 0;
@@ -616,11 +573,11 @@ void BattleDrawCommandSlotRows(u8 menuEvent, u8 slot) {
     case BATTLE_COMMAND_SLOT_COUNT - 1:
         if (BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[slot]].commandMask,
                                         g_BattleCommandStatusBytes[g_BattleWorkBlock[slot].characterId][0xC - j]) != 0) {
-            if (((BattleQueueView *)g_BattleCommandQueue)->rows[slot].commandFlags[2] == 0) {
+            if (((BattleQueueView *)g_BattleCommandQueue)->rows[slot].commandDisabled[2] == 0) {
                 if (g_BattleCommandQueue[0x2E4] == 0) {
                     g_BattleSpriteColumns->packageCount[0x11] += BattleDrawSpritePackage(7,
                                                 (s32)((g_BattleSpriteColumns->packageCount[0x11] * 0x50) +
-                                                      (s32)g_BattleSpriteColumns->commandRowArea),
+                                                      (s32)g_BattleSpriteColumns->commandRowPrims),
                                                 i * 0x10 + 0x50, 0xD0 - row * 0x10);
                 } else {
                     i -= 1;
@@ -661,15 +618,15 @@ void BattleDrawCommandSlotRows(u8 menuEvent, u8 slot) {
     case 8:
         if (BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[slot]].commandMask,
                                         g_BattleCommandStatusBytes[g_BattleWorkBlock[slot].characterId][0x13 - j]) != 0) {
-            if (((BattleQueueView *)g_BattleCommandQueue)->rows[slot].commandFlags[0] == 0) {
-                if (((BattleQueueView *)g_BattleCommandQueue)->rows[slot].commandFlags[2] == 0) {
+            if (((BattleQueueView *)g_BattleCommandQueue)->rows[slot].commandDisabled[0] == 0) {
+                if (((BattleQueueView *)g_BattleCommandQueue)->rows[slot].commandDisabled[2] == 0) {
                     g_BattleSpriteColumns->packageCount[0x11] += BattleDrawSpritePackage(8,
                                                 (s32)((g_BattleSpriteColumns->packageCount[0x11] * 0x50) +
-                                                      (s32)g_BattleSpriteColumns->commandRowArea),
+                                                      (s32)g_BattleSpriteColumns->commandRowPrims),
                                                 i * 0x10 + 0x54, 0xD0 - row * 0x10);
                     g_BattleSpriteColumns->packageCount[0x11] += BattleDrawSpritePackage(7,
                                                 (s32)((g_BattleSpriteColumns->packageCount[0x11] * 0x50) +
-                                                      (s32)g_BattleSpriteColumns->commandRowArea),
+                                                      (s32)g_BattleSpriteColumns->commandRowPrims),
                                                 (i + 1) * 0x10 + 0x54, 0xD0 - row * 0x10);
                     row = BattleDrawAttackNameRow(slot, row, i,
                                         g_BattleCommandStatusBytes[g_BattleWorkBlock[slot].characterId][0x13 - j],
@@ -688,15 +645,15 @@ void BattleDrawCommandSlotRows(u8 menuEvent, u8 slot) {
     case 3:
         if (BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[slot]].commandMask,
                                         g_BattleCommandStatusBytes[g_BattleWorkBlock[slot].characterId][0x16 - j]) != 0) {
-            if (((BattleQueueView *)g_BattleCommandQueue)->rows[slot].commandFlags[1] == 0) {
-                if (((BattleQueueView *)g_BattleCommandQueue)->rows[slot].commandFlags[2] == 0) {
+            if (((BattleQueueView *)g_BattleCommandQueue)->rows[slot].commandDisabled[1] == 0) {
+                if (((BattleQueueView *)g_BattleCommandQueue)->rows[slot].commandDisabled[2] == 0) {
                     g_BattleSpriteColumns->packageCount[0x11] += BattleDrawSpritePackage(9,
                                                 (s32)((g_BattleSpriteColumns->packageCount[0x11] * 0x50) +
-                                                      (s32)g_BattleSpriteColumns->commandRowArea),
+                                                      (s32)g_BattleSpriteColumns->commandRowPrims),
                                                 i * 0x10 + 0x58, 0xD0 - row * 0x10);
                     g_BattleSpriteColumns->packageCount[0x11] += BattleDrawSpritePackage(7,
                                                 (s32)((g_BattleSpriteColumns->packageCount[0x11] * 0x50) +
-                                                      (s32)g_BattleSpriteColumns->commandRowArea),
+                                                      (s32)g_BattleSpriteColumns->commandRowPrims),
                                                 (i + 1) * 0x10 + 0x58, 0xD0 - row * 0x10);
                     BattleDrawAttackNameRow(slot, row, i,
                                   g_BattleCommandStatusBytes[g_BattleWorkBlock[slot].characterId][0x16 - j],
@@ -826,7 +783,7 @@ u8 BattleDrawGearAttackChoices(u8 commandIndex, u8 slot) {
         }
         ((BattleQueueView *)g_BattleCommandQueue)->commandKey[((BattleQueueView *)g_BattleCommandQueue)->commandKeyLength] = commandIndex;
         ((BattleQueueView *)g_BattleCommandQueue)->commandKeyLength = ((BattleQueueView *)g_BattleCommandQueue)->commandKeyLength + 1;
-        if (((BattleQueueView *)g_BattleCommandQueue)->isRepeat != 0) {
+        if (((BattleQueueView *)g_BattleCommandQueue)->endRequested != 0) {
             ((BattleQueueView *)g_BattleCommandQueue)->commandKey[((BattleQueueView *)g_BattleCommandQueue)->commandKeyLength - 1] = BATTLE_COMMAND_NONE;
             ((BattleQueueView *)g_BattleCommandQueue)->commandKey[((BattleQueueView *)g_BattleCommandQueue)->commandKeyLength - 1] = commandIndex;
             idx = commandIndex + (((BattleQueueView *)g_BattleCommandQueue)->commandKey[0] + 1) * 3;
@@ -865,8 +822,8 @@ u8 BattleDrawGearAttackChoices(u8 commandIndex, u8 slot) {
         maskIdx = idx;
         if (BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[slot]].gearCommandMask,
                                         g_BattleCommandStatusMasks[maskIdx]) != 0) {
-            if (((BattleQueueView *)g_BattleCommandQueue)->isRepeat == 0) {
-                if (((BattleQueueView *)g_BattleCommandQueue)->rows[slot].commandFlags[0] == 0) {
+            if (((BattleQueueView *)g_BattleCommandQueue)->endRequested == 0) {
+                if (((BattleQueueView *)g_BattleCommandQueue)->rows[slot].commandDisabled[0] == 0) {
                     count = BattleDrawSpritePackage(8,
                                                 (s32)((g_BattleSpriteColumnWork[0x5D81] * 0x50) +
                                                      (0x5640 + (s32)g_BattleSpriteColumnWork)),
@@ -881,7 +838,7 @@ u8 BattleDrawGearAttackChoices(u8 commandIndex, u8 slot) {
             }
             result = 1;
         }
-        if (((BattleQueueView *)g_BattleCommandQueue)->isRepeat != 0 && result != 0) {
+        if (((BattleQueueView *)g_BattleCommandQueue)->endRequested != 0 && result != 0) {
             result = 0;
             if (((BattleQueueView *)g_BattleCommandQueue)->commandKey[0] == BATTLE_COMMAND_NONE) {
                 idx = commandIndex + 0xC;
@@ -905,7 +862,7 @@ u8 BattleDrawGearAttackChoices(u8 commandIndex, u8 slot) {
         }
         if (BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[slot]].gearCommandMask,
                                         g_BattleCommandStatusMasks[maskIdx]) != 0 &&
-            ((BattleQueueView *)g_BattleCommandQueue)->rows[slot].commandFlags[1] == 0) {
+            ((BattleQueueView *)g_BattleCommandQueue)->rows[slot].commandDisabled[1] == 0) {
             count = BattleDrawSpritePackage(9,
                                         (s32)((g_BattleSpriteColumnWork[0x5D81] * 0x50) +
                                              (0x5640 + (s32)g_BattleSpriteColumnWork)),
@@ -921,7 +878,7 @@ u8 BattleDrawGearAttackChoices(u8 commandIndex, u8 slot) {
         }
         if (BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[slot]].gearCommandMask,
                                         g_BattleCommandStatusMasks[maskIdx]) != 0 &&
-            ((BattleQueueView *)g_BattleCommandQueue)->rows[slot].commandFlags[2] == 0) {
+            ((BattleQueueView *)g_BattleCommandQueue)->rows[slot].commandDisabled[2] == 0) {
             count = BattleDrawSpritePackage(7,
                                         (s32)((g_BattleSpriteColumnWork[0x5D81] * 0x50) +
                                              (0x5640 + (s32)g_BattleSpriteColumnWork)),
@@ -992,7 +949,7 @@ void BattleBeginSlotApproach(u8 actorSlot) {
     BattleResetCommandRecords(actorSlot, (g_BattleCommandQueue + rowOffset)[0x3C]);
     g_BattleSoundEnabled = 0;
     isChar4 = BattleBuildPathToSlotArea(actorSlot, (g_BattleCommandQueue + rowOffset)[0x3C]);
-    BattleInitActorSlotAnimation(isChar4, actorSlot, (g_BattleCommandQueue + rowOffset)[0x3C], BattleFindLowestCountdownOtherSlot(actorSlot));
+    BattleStartActorAction(isChar4, actorSlot, (g_BattleCommandQueue + rowOffset)[0x3C], BattleFindLowestCountdownOtherSlot(actorSlot));
     g_BattleSoundEnabled = 1;
     g_BattleAttackerMovedToArea = 0;
 }
@@ -1037,7 +994,7 @@ s32 BattleAdvanceCommandStep(u8 actorSlot, u8 buttonIndex) {
     slot = actorSlot;
     if (g_BattleSlotBlockFlags[((BattleQueueView *)g_BattleCommandQueue)->rows[slot].targetSlot].flags & BATTLE_COMMAND_ROW_FLAG_QUEUED) {
         g_BattleCommandCodes[((BattleQueueView *)g_BattleCommandQueue)->numRecords * sizeof(BattleCommandRecord)] = actorSlot;
-        g_BattleCommandSlotIds[((BattleQueueView *)g_BattleCommandQueue)->numRecords * sizeof(BattleCommandRecord)] = BATTLE_COMMAND_ID_SLOT;
+        g_BattleCommandSlotIds[((BattleQueueView *)g_BattleCommandQueue)->numRecords * sizeof(BattleCommandRecord)] = BATTLE_COMMAND_ID_MARK_SLOTS_DONE;
         g_BattleCommandRecords[((BattleQueueView *)g_BattleCommandQueue)->numRecords].param =
             BattleSlotBitMask(((BattleQueueView *)g_BattleCommandQueue)->rows[slot].targetSlot);
         ((BattleQueueView *)g_BattleCommandQueue)->numRecords = ((BattleQueueView *)g_BattleCommandQueue)->numRecords + 1;

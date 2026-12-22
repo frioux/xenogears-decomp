@@ -2,8 +2,10 @@
 #include "battle/actor.h"
 #include "main/game.h"
 #include "battle/state.h"
+#include "battle/menu.h"
+#include "battle/script.h"
 
-// The two slot-argument values BattleDwordRegSetFromSlotArgs can load a dword
+// The two slot-argument values BattleDwordRegSetFromGearHpOrGold can load a dword
 // register from, selected by the instruction's operand2: the slot state's hp, or
 // the party's gold.
 #define BATTLE_SLOT_ARG_SOURCE_HP 1
@@ -26,18 +28,16 @@ typedef struct {
 extern BattleOpRegs g_BattleSlotRegs[];
 extern u16 g_BattleWordTable[];
 
-
-
 // One slot of the per-slot operator argument block at g_BattleSlotFileCount (stride
 // 0x170): g_BattleWorkBlock + 0x100, i.e. the BattleTableEntry rows seen from
 // BattleSlotState +0x5C. +0x04 and +0x08 are the state's scaled hp and maxHp,
-// which BattleDwordRegSetFromSlotArgs reads and BattleSlotArgsStoreDwordFromReg
+// which BattleDwordRegSetFromGearHpOrGold reads and BattleSlotStoreGearHpFromDwordReg
 // writes. The writers below put one argument word into it as a dword, as a
 // word, and as its two bytes, hence the byte-by-byte fields.
 typedef struct {
     /* 0x00 */ u8 unk00[0x4];
-    /* 0x04 */ u32 hp; // BattleSlotState.hp: BattleDwordRegSetFromSlotArgs copies it into a dword register
-    /* 0x08 */ u32 maxHp; // BattleSlotState.maxHp: BattleSlotArgsStoreDwordFromReg stores into it when operand2 is 0
+    /* 0x04 */ u32 hp; // BattleSlotState.hp: BattleDwordRegSetFromGearHpOrGold copies it into a dword register
+    /* 0x08 */ u32 maxHp; // BattleSlotState.maxHp: BattleSlotStoreGearHpFromDwordReg stores into it when operand2 is 0
     /* 0x0C */ u8 unk0C[0x40];
     /* 0x4C */ u32 unk4C;
     /* 0x50 */ u8 unk50;
@@ -69,14 +69,8 @@ typedef struct {
 extern BattleCommandArg g_BattleCommandArgs[];
 
 u8 GameRandomByteRange(int, u8);
-extern u16 BattleRandomRange(u16 arg0, u16 arg1);
-u8 BattleSlotFlagsC002ClearRecordIdle(u8, u8);
-u16 BattleSlotBitMask(u8);
-extern u8 BattleFindFirstMaskedSlot(u16 arg0);
-extern s32 BattleSlotByteVarGetSet(u8 slot, u8 reg, u8 value, u8 get);
-extern s32 BattleSlotWordVarGetSet(u8 slot, u8 reg, u16 value, u8 get);
 
-void BattleByteRegSetMatched(BattleCommand **ppCommand, u8 slot) {
+void BattleByteRegSetFromMatchedSlot(BattleCommand **ppCommand, u8 slot) {
     u16 *pWordRegs = g_BattleSlotRegs[slot].wordRegs;
     u8 matchedSlot = BattleFindFirstMaskedSlot(pWordRegs[(*ppCommand)->operand3]);
     u8 varValue = BattleSlotByteVarGetSet(matchedSlot, (*ppCommand)->operand2, 0, 1);
@@ -115,7 +109,7 @@ s32 BattleWordRegCopyToMatchedSlot(BattleCommand **ppCommand, u8 slot, u8 row) {
     }
     return nextRow;
 }
-void BattleDwordRegSetFromSlotArgs(BattleCommand **ppCommand, u8 slot) {
+void BattleDwordRegSetFromGearHpOrGold(BattleCommand **ppCommand, u8 slot) {
     switch ((*ppCommand)->operand2) {
     case BATTLE_SLOT_ARG_SOURCE_HP: {
         u8 matchedSlot = BattleFindFirstMaskedSlot(g_BattleSlotRegs[slot].wordRegs[(*ppCommand)->operand3]);
@@ -128,7 +122,7 @@ void BattleDwordRegSetFromSlotArgs(BattleCommand **ppCommand, u8 slot) {
         break;
     }
 }
-s32 BattleSlotArgsStoreDwordFromReg(BattleCommand **ppCommand, u8 slot, u8 row) {
+s32 BattleSlotStoreGearHpFromDwordReg(BattleCommand **ppCommand, u8 slot, u8 row) {
     u8 nextRow = row;
     u8 matchedSlot = BattleFindFirstMaskedSlot(g_BattleSlotRegs[slot].wordRegs[(*ppCommand)->operand3]);
 
@@ -174,7 +168,7 @@ void BattleWordRegSetFromByteReg(BattleCommand **ppCommand, u8 slot) {
 
     g_BattleSlotRegs[slot].wordRegs[pCmd->operand2] = g_BattleSlotRegs[slot].byteRegs[pCmd->operand1];
 }
-void BattleSlotStoreDwordFromWordReg(BattleCommand **ppCommand, u8 slot) {
+void BattleDwordRegSetFromWordReg(BattleCommand **ppCommand, u8 slot) {
     BattleCommand *pCmd = *ppCommand;
 
     g_BattleSlotRegs[slot].dwordRegs[pCmd->operand2] = g_BattleSlotRegs[slot].wordRegs[pCmd->operand1];

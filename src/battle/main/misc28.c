@@ -5,12 +5,13 @@
 #include "battle/sprite.h"
 #include "battle/sprite.h"
 #include "battle/state.h"
+#include "battle/scene.h"
 
 // An effect record is only drawn once its projected depth reaches this.
 #define BATTLE_EFFECT_MIN_DRAW_DEPTH 64
 
 // How much each colour channel drops per frame while a record fades out.
-#define BATTLE_EFFECT_FADE_STEP 6
+#define BATTLE_SHATTER_FADE_STEP 6
 
 // 16.16 fixed point; the integer part is the high half of the word.
 typedef union {
@@ -28,7 +29,7 @@ typedef struct {
     /* 0x6 */ u8 b;
     /* 0x7 */ u8 pad7;
     /* 0x8 */ long sxy[3][2]; // RotTransPers3 writes one projected screen pair per vertex
-} BattleEffectColor; // Size: 0x20
+} BattleShatterPoly; // Size: 0x20
 
 typedef struct {
     /* 0x00 */ u16 rotX; // the SVECTOR RotMatrix reads at 0x0 of the record in the draw pass
@@ -43,29 +44,29 @@ typedef struct {
     /* 0x14 */ s32 posY;
     /* 0x18 */ s32 posZ;
     /* 0x1C */ u8 pad1C[0x4]; // the unused 4th word of the VECTOR TransMatrix reads at 0x10
-    /* 0x20 */ u8 unk20[0x4];
-    /* 0x24 */ BattleEffectColor colors[2];
+    /* 0x20 */ u8 pad20[0x4];
+    /* 0x24 */ BattleShatterPoly polys[2];
     /* 0x64 */ s32 timer;
     /* 0x68 */ BattleFixed16 velX;
     /* 0x6C */ BattleFixed16 velY;
     /* 0x70 */ BattleFixed16 velZ;
     /* 0x74 */ u8 pad74[0x4]; // the unused 4th word of the VECTOR the velocities form
-    /* 0x78 */ s32 grav;
-} BattleEffect; // Size: 0x7C
+    /* 0x78 */ s32 gravity;
+} BattleShatterPiece; // Size: 0x7C
 
 // One row of a record set: 20 records per row, 14 rows per set.
-typedef BattleEffect BattleEffectRow[20];
+typedef BattleShatterPiece BattleShatterRow[20];
 
 typedef struct {
     /* 0x00000 */ u8 unk00000[0x38];
     /* 0x00038 */ s32 frameCount; // zeroed by the spawner, incremented once per update pass
-    /* 0x0003C */ BattleEffect entries[2][14][20];
-} BattleEffectTable; // Size: 0x10F7C
+    /* 0x0003C */ BattleShatterPiece entries[2][14][20];
+} BattleScreenShatter; // Size: 0x10F7C
 
 typedef struct {
     /* 0x0 */ u8 unk0[0x4];
-    /* 0x4 */ BattleEffectTable *pTable;
-} BattleEffectTask; // Size: 0x8
+    /* 0x4 */ BattleScreenShatter *pTable;
+} BattleShatterTask; // Size: 0x8
 
 // What SpriteData.field_0x6C points at: first the sprite's timer entry, then at
 // 0x1C the entry the per-frame draw pass hangs its callback on.
@@ -90,26 +91,26 @@ extern void SetRotMatrix(MATRIX *m);
 extern void SetTransMatrix(MATRIX *m);
 extern long RotTransPers3(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, long *sxy0, long *sxy1, long *sxy2, long *p, long *flag);
 extern void AddPrim(void *ot, void *p);
-extern void BattleDrawEffectTable(BattleEffectTask *pTask);
+extern void BattleDrawShatter(BattleShatterTask *pTask);
 extern u_long *g_GfxCurOT;
-extern u_long *g_BattleSavedGfxOT;
 extern void SpriteDrawModelPartsInBaseMatrix(void *pTask);
 extern long ratan2(long y, long x);
 extern void func_8002DDE4(void *pImg, s32 arg1, s32 arg2, s32 arg3);
-extern s32 WorkListsAddTasks(s32 arg0, s32 arg1, void *pFn1, void *pFn2, void *pFn3);
-extern void BattleInitScreenShatter(s32 arg0);
+extern s32 WorkListsAddTasks(s32 allocSize, s32 pData, void *pFn1, void *pFn2, void *pFn3);
+// Some declarations here name an object by this unit's own view type, where the definition has another.
+extern void BattleInitScreenShatter(s32 pWork);
 extern void BattleCreateShatterTask(void);
-extern void BattleUpdateEffectTable(BattleEffectTask *pTask);
-extern void BattleStoreGfxOrderingTable(BattleEffectTask *pTask);
-extern void BattleDestroyWorkTask(u8 *pTask);
+extern void BattleUpdateShatter(BattleShatterTask *pTask);
+extern void BattleDrawShatterTask(BattleShatterTask *pTask);
+extern void BattleDestroyShatterTask(u8 *pTask);
 extern s16 SpriteComputeAngleFromPoints(DVECTOR from, DVECTOR to);
-extern s32 SpriteScaleValue(void *pSprite, s32 arg1);
+extern s32 SpriteScaleValue(void *pSprite, s32 value);
 extern void func_801FC4C4(void *pArg0, void *pArg1, void *pBase, s32 arg3, s32 arg4, s32 arg5, s32 arg6, s32 arg7);
 extern void SpriteSetDirection(BattleSpriteState *pActor, s16 direction);
 extern void func_800223B0(SpriteData* pSpriteData, s32 animId);
 extern void SpriteSetSVec(SVECTOR *pVector, s16 x, s16 y, s16 z);
 extern void func_801FC53C(void *pArg, s32 arg1, s32 arg2, s32 arg3, s32 arg4, s32 arg5, s32 arg6);
-void BattleScriptLoadDataAtWordOffset(s32 unused, u8 *pArgs) {
+void BattleScriptUploadTextures(s32 unused, u8 *pArgs) {
     s32 pad[3];
     u8 *pData;
 
@@ -119,7 +120,7 @@ void BattleScriptLoadDataAtWordOffset(s32 unused, u8 *pArgs) {
     pad[2] = 0;
     func_8002DDE4(pData, 0, 0, 0);
 }
-void BattleSetTaskCallback(SpriteData *pSprite) {
+void BattleSetSpriteModelPartsDraw(SpriteData *pSprite) {
     BattleSpriteTask *pTask;
 
     pTask = pSprite->field_0x6C;
@@ -238,16 +239,7 @@ void BattleSteerActorStepTowardTarget(BattleSpriteState *pSprite, u8 *pArgs) {
     pSprite->step.z = out.vz << 7;
 }
 
-
-
-
-
-
-
-
-
-
-void BattleActorSetDirectionTowardPosition(BattleSpriteState *pSprite) {
+void BattleActorSetStepTowardTarget(BattleSpriteState *pSprite) {
     SVECTOR rot;
     VECTOR diff;
     VECTOR sq;
@@ -304,7 +296,7 @@ void BattleScriptAddHalfwords3(u16 *pOut, s8 *pArgs) {
     value = (pArgs[5] << 8) | (u8)pArgs[4];
     pOut[2] += value;
 }
-void BattleActorCopyVectorFromSource(SpriteData *pSprite) {
+void BattleActorCopyLinkedStep(SpriteData *pSprite) {
     SpriteData *pSrc;
 
     pSrc = pSprite->field_0x70;
@@ -393,7 +385,7 @@ void BattleClearSpriteDirectionTransforms(SpriteData *pSprite) {
     pSprite->pBase->offsetX = 0;
     pSprite->pBase->offsetY = 0;
 }
-void BattleActorRotateVectorZ(BattleSpriteState *pSprite, s8 *pArgs) {
+void BattleActorRotateStepZ(BattleSpriteState *pSprite, s8 *pArgs) {
     SVECTOR rotation;
     MATRIX mtx;
     VECTOR vec;
@@ -418,11 +410,11 @@ void BattleActorRotateVectorZ(BattleSpriteState *pSprite, s8 *pArgs) {
 // pRows is re-derived inside the middle loop because retail re-reads the spilled
 // table pointer once per row set; hoisting it to the outer loop keeps the table
 // in a register and loses retail's extra frame slot, reload and biv chain.
-void BattleUpdateEffectTable(BattleEffectTask *pTask) {
-    BattleEffectTable *pTable;
-    BattleEffectRow *pRows;
-    BattleEffect *pEntry;
-    BattleEffectColor *pColor;
+void BattleUpdateShatter(BattleShatterTask *pTask) {
+    BattleScreenShatter *pTable;
+    BattleShatterRow *pRows;
+    BattleShatterPiece *pEntry;
+    BattleShatterPoly *pColor;
     BattleStateWork *pState;
     SVECTOR vel;
     s32 vx;
@@ -445,10 +437,10 @@ void BattleUpdateEffectTable(BattleEffectTask *pTask) {
                     continue;
                 }
                 pState = &g_BattleStateWork;
-                pColor = &pEntry->colors[pState->bufferIndex];
-                pColor->r = SpriteColorAddClamp(pColor->r, -BATTLE_EFFECT_FADE_STEP);
-                pColor->g = SpriteColorAddClamp(pColor->g, -BATTLE_EFFECT_FADE_STEP);
-                pColor->b = SpriteColorAddClamp(pColor->b, -BATTLE_EFFECT_FADE_STEP);
+                pColor = &pEntry->polys[pState->bufferIndex];
+                pColor->r = SpriteColorAddClamp(pColor->r, -BATTLE_SHATTER_FADE_STEP);
+                pColor->g = SpriteColorAddClamp(pColor->g, -BATTLE_SHATTER_FADE_STEP);
+                pColor->b = SpriteColorAddClamp(pColor->b, -BATTLE_SHATTER_FADE_STEP);
                 vx = pEntry->velX.parts.whole;
                 vel.vx = vx;
                 vy = pEntry->velY.parts.whole;
@@ -464,15 +456,15 @@ void BattleUpdateEffectTable(BattleEffectTask *pTask) {
                 pEntry->velY.value -= pEntry->velY.value / 16;
                 pEntry->velX.value -= pEntry->velX.value / 16;
                 pEntry->velZ.value -= pEntry->velZ.value / 16;
-                pEntry->velY.value += pEntry->grav;
+                pEntry->velY.value += pEntry->gravity;
             }
         }
     }
 }
 
-void BattleStoreGfxOrderingTable(BattleEffectTask *pTask) {
+void BattleDrawShatterTask(BattleShatterTask *pTask) {
     g_BattleSavedGfxOT = g_GfxCurOT;
-    BattleDrawEffectTable(pTask);
+    BattleDrawShatter(pTask);
 }
 /* Draws every live record of the effect table under its own 160/112/512 GTE
    setup: each record's rotation and position are transformed, and its
@@ -483,14 +475,14 @@ void BattleStoreGfxOrderingTable(BattleEffectTask *pTask) {
    set g_BattleShatterUpperVertices or g_BattleShatterLowerVertices.
    otIndex keeps the >> 6 ahead of the ordering-table load. */
 
-void BattleDrawEffectTable(BattleEffectTask *pTask) {
+void BattleDrawShatter(BattleShatterTask *pTask) {
     long geomOffset[2];
     MATRIX mtx;
     long depth;
     long flag;
-    BattleEffectTable *pTable;
-    BattleEffect *pEntry;
-    BattleEffectColor *pColor;
+    BattleScreenShatter *pTable;
+    BattleShatterPiece *pEntry;
+    BattleShatterPoly *pColor;
     SVECTOR *pVertices;
     BattleStateWork *pState;
     s32 screen;
@@ -509,7 +501,7 @@ void BattleDrawEffectTable(BattleEffectTask *pTask) {
             for (k = 0; k != 20; k++) {
                 pEntry = &pTable->entries[i][j][k];
                 pState = &g_BattleStateWork;
-                pColor = &pEntry->colors[pState->bufferIndex];
+                pColor = &pEntry->polys[pState->bufferIndex];
                 if (pEntry->posZ < BATTLE_EFFECT_MIN_DRAW_DEPTH) {
                     continue;
                 }
@@ -536,11 +528,11 @@ void BattleDrawSyncAndFree(void *p) {
     DrawSync(0);
     HeapFree(p);
 }
-void BattleDestroyWorkTask(u8 *pTask) {
+void BattleDestroyShatterTask(u8 *pTask) {
     WorkListRemoveTask(pTask + 0x1C);
     TimerWorkListRemoveTask(pTask);
     GfxQueueSpriteTileData(pTask);
 }
 void BattleCreateShatterTask(void) {
-    BattleInitScreenShatter(WorkListsAddTasks(0x10F7C, 0, BattleUpdateEffectTable, BattleStoreGfxOrderingTable, BattleDestroyWorkTask));
+    BattleInitScreenShatter(WorkListsAddTasks(0x10F7C, 0, BattleUpdateShatter, BattleDrawShatterTask, BattleDestroyShatterTask));
 }

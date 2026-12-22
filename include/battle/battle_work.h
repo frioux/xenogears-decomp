@@ -30,9 +30,8 @@ typedef struct {
     /* 0x077 */ u8 scaledPanelPackageCount; // the same count for the panel drawn at 1.0 scale, appended at gfx+0x3768
     /* 0x078 */ u8 slotPanelPackageCounts[3]; // packages each slot's panel appended, added at gfx + slot * 0x1E0 while panelPending[slot] is set
     /* 0x07B */ u8 actorSpritePackageCount; // packages built at gfx+0x9C8, one 0x50-byte row each
-    /* 0x07C */ u8 slotMarks[3]; // per slot: raised when an action is queued for that slot
-    /* 0x07F */ u8 panelActive[3]; // per slot: while set, the slot's stat panel prim is added to the ordering table
-    /* 0x082 */ u8 unk82;
+    /* 0x07C */ u8 statRedrawPending[3]; // per slot: its hp, mp or gauge changed, so the next frame redraws the slot's digits
+    /* 0x07F */ u8 panelActive[4]; // while set, that gauge bar pair is added to the ordering table: the three slots' bars, then the vertical one
     /* 0x083 */ u8 slotListPrimStart; // prim start of the one prim in the slot list at gfx + 0x818 + slot * 0x50
     /* 0x084 */ u8 panelPrimStart[3]; // prim index each slot's stat panel was built at
     /* 0x087 */ u8 scaledPanelPrimStart; // the same index for the panel drawn at 1.0 scale
@@ -49,7 +48,7 @@ typedef struct {
     /* 0x09D */ u8 menuColumnPending; // set when the 0x1E68 list has prims to add
     /* 0x09E */ u8 cursorPending; // set when the 0x27C8 list has prims to add
     /* 0x09F */ u8 unk9F;
-    /* 0x0A0 */ u8 effectTimersActive; // BattleUpdatePauseAndEffectTimers returns unless set; nothing writes it in retail
+    /* 0x0A0 */ u8 effectTimersActive; // BattleUpdateFrameScreenMode0 returns unless set; nothing writes it in retail
     /* 0x0A1 */ u8 unkA1;
     /* 0x0A2 */ u8 slotPanelPrimStart; // prim index those slot panel packages were built at
     /* 0x0A3 */ u8 primStart; // prim index the 0x641C lists were built at
@@ -62,28 +61,25 @@ typedef struct {
     /* 0x0AA */ u8 frameCount; // incremented every update; the sub-image upload runs on odd values
     /* 0x0AB */ u8 sizeSteps; // size increment steps accumulated, 1 per frame
     /* 0x0AC */ u8 unkAC;
-    /* 0x0AD */ u8 actorDrawActive; // cleared when the acting slot's draw state is reset
+    /* 0x0AD */ u8 gearPanelActive; // set while the gear command panel is up
     /* 0x0AE */ u8 slotStringTableLoaded; // set while g_BattleSlotStringTable holds the slot's archive string table
     /* 0x0AF */ u8 actorSpriteActive; // set while the actor's sprite group at gfx+0x9C8 is live
-    /* 0x0B0 */ u8 primFlags[4]; // per slot: prim flags the *PrimFlags*Slots pairs raise
-    /* 0x0B4 */ u8 textSlotEnabled; // raised with the slot's screen-slot enabled flag by BattleShowTextSlot, cleared by BattleHideTextSlot
-    /* 0x0B5 */ u8 textSlotStringDrawn; // raised when BattleRunSlotTurn renders the slot's name string, cleared with textSlotEnabled
-    /* 0x0B6 */ u8 unkB6;
+    /* 0x0B0 */ u8 primFlags[7]; // per window (g_BattleSlotGraphics): while set, its prims are drawn; 4 and 5 are the two text windows
     /* 0x0B7 */ u8 primState; // which prim set is up: the *PrimFlags*Slots setters store 0-3, 0 for none
     /* 0x0B8 */ u8 rectExpandActive[7]; // per slot: while set, the slot's rect grows toward its target size
     /* 0x0BF */ u8 rectExpandDone[7]; // per slot: set once w and h reached the target size
     /* 0x0C6 */ u8 pulseTriangleActive; // BattleUpdatePulseTriangles returns unless set
     /* 0x0C7 */ u8 actorPrimListsPending; // set while the actor's prim lists in g_BattleSpriteColumnWork are to be added
     /* 0x0C8 */ u8 packagePending; // set when a package of BattlePrimPool is to be added
-    /* 0x0C9 */ u8 objectRenderPending;
+    /* 0x0C9 */ u8 stringPending; // set while g_BattleRenderString is to be drawn
     /* 0x0CA */ u8 slotTimersActive; // set to tick the g_BattlePrimPool timers down
     /* 0x0CB */ u8 primListsPending; // set when the 0x641C lists have prims to add
     /* 0x0CC */ u8 panelPending[3]; // per slot: set when the slot's panel has packages for the ordering table to add
     /* 0x0CF */ u8 battleMenuOpen; // while zero both pause loops post BATTLE_MENU_EVENT_EXIT; nothing writes it in retail
     /* 0x0D0 */ s32 packageCounts[2]; // packages appended to each 0x641C list
     /* 0x0D8 */ u8 unkD8[0x8];
-    /* 0x0E0 */ s32 statSpriteCount[3]; // packages BattleRenderActorStatDigits appended for the slot
-    /* 0x0EC */ s32 valueSpriteCount[3]; // packages BattleRenderActorValueDigits appended for the slot
+    /* 0x0E0 */ s32 statSpriteCount[3]; // packages BattleRenderSlotGearHpDigits appended for the slot
+    /* 0x0EC */ s32 valueSpriteCount[3]; // packages BattleRenderSlotGaugeDigits appended for the slot
     /* 0x0F8 */ s32 spriteColumnPackageCount;
     /* 0x0FC */ s32 menuColumnPackageCount;
     /* 0x100 */ s32 cursorPackageCount;
@@ -92,14 +88,14 @@ typedef struct {
 } BattleWork; // Size: 0x108
 
 // The per-tile texture parameters BattleInitTilePrims feeds to GetTPage and
-// GetClut (g_BattleGraphicsWork + 0xA238, stride 0x18).
+// GetClut (g_BattleGraphicsWork + 0xA234, stride 0x18).
 typedef struct {
-    /* 0x00 */ s32 tp; // GetTPage depth mode
-    /* 0x04 */ s32 clutX;
-    /* 0x08 */ s32 clutY;
-    /* 0x0C */ s32 texPageX;
-    /* 0x10 */ s32 texPageY;
-    /* 0x14 */ s32 direntCount; // resource directory entry count ResourceHelperGetTexCoords returns for this tile
+    /* 0x00 */ s32 direntCount; // resource directory entry count ResourceHelperGetTexCoords returns for this tile
+    /* 0x04 */ s32 tp; // GetTPage depth mode
+    /* 0x08 */ s32 clutX;
+    /* 0x0C */ s32 clutY;
+    /* 0x10 */ s32 texPageX;
+    /* 0x14 */ s32 texPageY;
 } BattleTileTexture; // Size: 0x18
 
 // The pool g_BattleGraphicsWork->pPacketPrims points at (0x670 bytes): the prims of the
@@ -128,22 +124,27 @@ typedef struct {
     /* 0x66F */ u8 numberPending;
 } BattlePacketPool; // Size: 0x670
 
-// The battle draw work block (g_BattleGraphicsWork). Only the fields
-// src/battle/main/misc3 touches are named; other units reach past 0xA2C8, so
-// that is a lower bound on the real size.
+// The battle draw work block (g_BattleGraphicsWork), which misc1 allocates at exactly this size.
+// misc2's BattleHudPrims names the lists inside unk0.
 typedef struct {
-    /* 0x0000 */ u8 unk0[0x6410];
-    /* 0x6410 */ s32 scrollOffset; // sub-image scroll BattleUpdateImageUpload steps by 4 between 0x7C and 0x81
-    /* 0x6414 */ u8 scrollRowPrimStart; // prim index the scroll row's 0x18-byte prim and its two rects were built at
-    /* 0x6415 */ u8 scrollActive; // while set, scrollOffset steps every update
-    /* 0x6416 */ u8 scrollDir; // 0 counts scrollOffset up to 0x81, 1 counts down
-    /* 0x6417 */ u8 unk6417[0x2539];
+    /* 0x0000 */ u8 unk0[0x63C8];
+    /* 0x63C8 */ POLY_F4 turnMarkerPolys[2]; // the quad that pulses at the acting slot, one per render context
+    /* 0x63F8 */ DR_MODE turnMarkerModes[2]; // and its draw modes
+    /* 0x6410 */ s32 turnMarkerShade; // its grey level, stepped by 4 up to 0x81 and back down to 0
+    /* 0x6414 */ u8 turnMarkerPrimStart; // render context the marker was built for
+    /* 0x6415 */ u8 turnMarkerVisible;
+    /* 0x6416 */ u8 turnMarkerDir; // 0 while the shade counts up, 1 while it counts down
+    /* 0x6417 */ u8 pad6417[0x5];
+    /* 0x641C */ u8 tilePrimLists[2][0xFA0]; // BattleTilePrimList in misc16
+    /* 0x835C */ u8 digitPanels[3][0x1E4]; // BattleDigitPanel in misc2
+    /* 0x8908 */ DR_MODE drawModes[4]; // a pair with the tile atlas as texture window, then a pair with the whole page
+    /* 0x8938 */ u8 unk8938[0x18];
     /* 0x8950 */ RECT uploadRect[4]; // VRAM destinations of the four sub-image uploads
     /* 0x8970 */ u8 subImages[0x18C0]; // the four sub-images BattleUploadImageFrame streams to VRAM, 0x630 bytes each
     /* 0xA230 */ BattlePacketPool *pPacketPrims;
-    /* 0xA234 */ u8 unkA234[0x4];
-    /* 0xA238 */ BattleTileTexture tiles[6];
-} BattleGraphicsWork; // Size: 0xA2C8
+    /* 0xA234 */ BattleTileTexture tiles[5];
+    /* 0xA2AC */ u16 gaugeCluts[4]; // cluts of the slot gauge bars
+} BattleGraphicsWork; // Size: 0xA2B4
 
 // The bytes one drawn package occupies in the display state's package block: the block's
 // package counter times this is where the next package is drawn (misc14.c, misc17.c).
@@ -174,7 +175,7 @@ typedef struct {
     /* 0x35 */ u8 unk35[0x3];
 } BattlePrimPoolSlot; // Size: 0x38
 
-// Prim pool for the sprite package drawn by BattleAddPrimAndRenderObject
+// Prim pool for the sprite package drawn by BattleAddPackagePrimAndString
 // (g_BattlePrimPool): prims holds the two POLY_FT4 primIndex selects between.
 typedef struct {
     /* 0x000 */ BattlePrimPoolSlot slots[BATTLE_PRIM_POOL_SLOT_COUNT];

@@ -6,44 +6,36 @@
 #include "system/archive.h"
 #include "battle/sprite.h"
 #include "battle/state.h"
+#include "battle/model.h"
+#include "battle/scene.h"
 
 // x and y of the path position that ends the battle state's walk. The same value
 // misc33's BATTLE_TARGET_POSITION_NONE spells; that define is file-local there.
 #define BATTLE_TARGET_POSITION_NONE 0xFFFF
 
 extern s32 g_NumFlaggedTimerWorkListEntries;
-extern s16 g_BattleActorListCount;
 extern s32 g_BattleActorList[];
 extern s32 g_BattleActorModelIds[];
 extern u16 g_BattleDelayCounter;
 extern u16 g_BattleActorDelayCounter;
 extern void *g_BattleState;
-extern s32 g_BattleStageActorAnimPending;
-extern s32 g_BattleWaitFrameCounter;
+extern s32 g_BattleSpriteAnimDoneCount;
 extern s32 g_BattleNumberSpriteTaskPtr;
 extern u8 g_FlagTimerWorkListAdds;
 extern SpriteAnimPackage g_SpriteAnimPackageDirs5;
 
-extern void BattleFreeActor(s32);
-s32 BattleIsNumberSpriteTaskActive(void);
-extern void BattleUpdateCommandRows(void);
-extern void *BattleFindAnimationTask(SpriteData *pSprite, s32 arg1, s32 mode);
+extern void *BattleFindAnimationTask(SpriteData *pSprite, s32 animId, s32 mode);
 extern void *g_TimerWorkList;
+// Some declarations here name an object by this unit's own view type, where the definition has another.
 extern s32 BattleSpriteDistanceToTarget(SpriteData *pSpriteData);
 extern void BattleSetActorTargetFromPathPosition(BattleSpriteState *pActor);
 extern void BattleActorSnapToTargetAndFace(SpriteData *pSprite, SpriteData *pTarget);
-extern void BattleFaceTargetAndMeasureDistance(BattleSpriteState *pActor, s32 arg1);
-extern void BattleSetStateStep(s32 arg0);
+extern void BattleStartMoveToTargetPosition(BattleSpriteState *pActor, s32 animId);
 extern u8 *TimerWorkListAllocateTask(void *pList, s32 size);
 extern SpriteData *func_80023B84(SpriteData *pActor, u8 *pEntry, SpriteAnimPackage *pPackage);
 extern void TimerWorkListSetTaskCallback(void *pTask, void *pCallback);
-extern u16 g_BattleSlotBitMask;
-extern u16 g_BattleActorSlotDoneMask;
 extern u16 g_BattleConditionAnimIds[];
 extern s32 BattleGetActorConditionCode(); // called without a prototype
-extern void BattleWaitForActorAnimations(void);
-extern s32 BattlePlayNewDeathAnimations(void);
-extern void BattleActorSetFacingFromSideFlag(s32 index);
 extern u16 BattleGetActorStatusEffectBits(); // called without a prototype
 
 // An absolute difference, spelled with the subtraction duplicated so gcc folds the
@@ -58,31 +50,24 @@ static inline s32 BattleAbsDiff(s32 a, s32 b) {
 }
 
 extern SpriteData *g_BattleActingSprite;
-extern u8 g_BattleActorSlotMode;
-extern s32 g_BattlePendingActorTaskCount;
 extern void *g_BattleWdsEntry;
-extern u8 g_BattleSoundArchiveLoaded;
-extern u8 g_BattleActorArchiveReady;
 extern u16 g_BattleActorSlotMask;
-extern void BattleFreeActorArchiveAndSoundSeds(void);
-extern void BattleQueueActorSlotTask(s32 index);
-extern void BattleFreeWdsEntry(void);
-extern void *SoundLoadWdsFile(void *pBuffer, s32 arg1);
-extern s16 SoundGetPendingSpuCommandType(s32 arg0);
+extern void *SoundLoadWdsFile(void *pBuffer, s32 pUnk);
+extern s16 SoundGetPendingSpuCommandType(s32 flags);
 
 // WorkListEntry of include/system/animation.h; an overlay unit cannot include that
 // header (it holds tentative definitions of main-exe globals), so the layout is
 // repeated. The distance task's block starts with one of these.
 typedef struct WorkListEntry {
-    /* 0x00 */ void *unk0;
-    /* 0x04 */ void *unk4;
+    /* 0x00 */ void *pOwner;
+    /* 0x04 */ void *pData;
     /* 0x08 */ void *onTriggerCallback;
     /* 0x0C */ void (*onFreeCallback)(void *);
-    /* 0x10 */ u32 unk10: 29; // address of the task this entry belongs to, without its tag bits
+    /* 0x10 */ u32 taskId: 29; // from a counter raised on every add
     /* 0x10 */ u32 unk10_1: 1;
     /* 0x10 */ u32 unk10_2: 1;
     /* 0x10 */ u32 unk10_3: 1;
-    /* 0x14 */ u32 unk14: 29;
+    /* 0x14 */ u32 ownerTaskId: 29; // the taskId of the entry this one was added under
     /* 0x14 */ u32 unk14_1: 1;
     /* 0x14 */ u32 unk14_2: 1;
     /* 0x14 */ u32 unk14_3: 1;
@@ -98,7 +83,7 @@ typedef struct {
     /* 0x20 */ s32 animId;
     /* 0x24 */ s32 distance;
     /* 0x28 */ s32 minDistance;
-    /* 0x2C */ void (*pOnDistanceOutOfRange)(SpriteData *);
+    /* 0x2C */ void (*pOnArrive)(SpriteData *);
 } BattleDistanceTask; // Size: 0x30
 STATIC_ASSERT_SIZEOF(BattleDistanceTask, 0x30);
 
@@ -136,21 +121,19 @@ void BattleStepActorAlongPath(BattleSpriteState *pActor, BattleSpriteState *pTar
                 return;
             }
         }
-        BattleFaceTargetAndMeasureDistance(pActor, 3);
+        BattleStartMoveToTargetPosition(pActor, 3);
         BattleSetStateStep(2);
     } else {
         BattleSetActorTargetFromPathPosition(pActor);
     }
 }
 
-void BattleIncFrameCounter(void) {
-    g_BattleWaitFrameCounter++;
+void BattleSignalSpriteAnimDone(void) {
+    g_BattleSpriteAnimDoneCount++;
 }
 
-extern void BattleLoadStageActorArchive(s32);
 extern void SpriteSetCallback(SpriteData *pSpriteData, void *pCallback);
 extern void SpritePlayAnimation(SpriteData *pSpriteData, s32 animId);
-extern void BattleRunFrame(void);
 
 // The animation the actor is playing is byte 3 of its 0xAC flag word.
 void BattleActorLoadStageFileDuringAnim(s32 stageIndex, SpriteData *pSpriteData) {
@@ -158,23 +141,23 @@ void BattleActorLoadStageFileDuringAnim(s32 stageIndex, SpriteData *pSpriteData)
         BattleLoadStageActorArchive(stageIndex);
         return;
     }
-    g_BattleWaitFrameCounter = 0;
+    g_BattleSpriteAnimDoneCount = 0;
     if ((s8)pSpriteData->flags_0xAC.bytes[3] != 0) {
-        SpriteSetCallback(pSpriteData, BattleIncFrameCounter);
+        SpriteSetCallback(pSpriteData, BattleSignalSpriteAnimDone);
         SpritePlayAnimation(pSpriteData, (s8)pSpriteData->flags_0xAC.bytes[3]);
     }
     BattleLoadStageActorArchive(stageIndex);
     if ((s8)pSpriteData->flags_0xAC.bytes[3] != 0) {
-        while (g_BattleWaitFrameCounter == 0) {
+        while (g_BattleSpriteAnimDoneCount == 0) {
             BattleRunFrame();
         }
         SpriteSetCallback(pSpriteData, 0);
     }
 }
 
-void BattleUpdateCommandRowsIfStateExists(void) {
+void BattleShowCommandResultsIfStateExists(void) {
     if (g_BattleState != 0) {
-        BattleUpdateCommandRows();
+        BattleShowCommandResults();
     }
 }
 
@@ -202,19 +185,19 @@ void BattleUpdateDistanceTask(BattleDistanceTask *pTask) {
     dist = BattleSpriteDistanceToTarget(pTask->pSpriteData);
     pTask->distance = dist;
     if (prev < dist || dist < pTask->minDistance) {
-        pSelf->pOnDistanceOutOfRange(pSelf->pSpriteData);
+        pSelf->pOnArrive(pSelf->pSpriteData);
         pSelf->entry.onFreeCallback(pSelf);
     }
 }
 
 void BattleCreateActorDistanceTask(SpriteData *pSpriteData, s32 minDistance,
-                                  void (*pOnDistanceOutOfRange)(SpriteData *)) {
+                                  void (*pOnArrive)(SpriteData *)) {
     BattleDistanceTask *pTask;
 
     pTask = (BattleDistanceTask *)TimerWorkListAllocateTask(
         pSpriteData->field_0x6C, sizeof(BattleDistanceTask) - sizeof(WorkListEntry));
     TimerWorkListSetTaskCallback(pTask, BattleUpdateDistanceTask);
-    pTask->pOnDistanceOutOfRange = pOnDistanceOutOfRange;
+    pTask->pOnArrive = pOnArrive;
     pTask->pSpriteData = pSpriteData;
     pTask->animId = (s8)pSpriteData->flags_0xAC.bytes[3];
     pTask->distance = BattleSpriteDistanceToTarget(pSpriteData);
@@ -271,7 +254,7 @@ s32 BattleFindTargetIndex(s32 actor) {
     }
     return i;
 }
-void BattleTickCountersAndFreeUnitSlot(void) {
+void BattleTickCountersAndFreeExtraActor(void) {
     s16 delay = g_BattleDelayCounter + 1;
     s16 actorDelay = g_BattleActorDelayCounter + 1;
 
@@ -281,16 +264,14 @@ void BattleTickCountersAndFreeUnitSlot(void) {
         BattleFreeActor(0xB);
     }
 }
-extern u8 g_BattleActorArchiveLoadPending;
-extern void BattleWaitArchiveSync(void);
 extern int ArchiveDecodeAlignedSize(u32 entryIndex);
 extern s32 ArchiveReadFileToBuffer(s32 index, u8* pBuffer, u32 arg2, u32 flags);
 extern int func_8002DDE4(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
 
-void BattleLoadArchiveEntryFile(void) {
+void BattleLoadPendingImage(void) {
     void *pBuffer;
 
-    if (g_BattleActorArchiveLoadPending != 0) {
+    if (g_BattleImageLoadPending != 0) {
         BattleWaitArchiveSync();
         ArchiveSetIndex(ARCHIVE_DIR_BATTLE_SOUND, 0);
         pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(1), 0);
@@ -299,7 +280,7 @@ void BattleLoadArchiveEntryFile(void) {
         func_8002DDE4(pBuffer, 0, 0, 0, 0, 0, 0);
         BattleRunFrame();
         HeapFree(pBuffer);
-        g_BattleActorArchiveLoadPending = 0;
+        g_BattleImageLoadPending = 0;
     }
 }
 // Hands every live actor slot whose actorId is below 0x11 to the per-actor animation
@@ -323,7 +304,7 @@ void BattleReloadGearActorSlots(void) {
         if (g_BattleStateWork.slots[i].isGear != 0) {
             if (g_BattleActorSlotMode != 2 || i != slot) {
                 if (g_BattleStateWork.slots[i].actorId < 0x11) {
-                    BattleQueueActorSlotTask(i);
+                    BattleQueueActorSlotLoad(i);
                 }
             }
         }
@@ -371,13 +352,13 @@ void *BattleFindAnimationTask(SpriteData *pSprite, s32 animId, s32 mode) {
 
     pOwner = (WorkListEntry *)pSprite->field_0x6C;
     for (pEntry = g_TimerWorkList; pEntry != NULL; pEntry = pEntry->pNext) {
-        if (pEntry->unk0 != pOwner) {
+        if (pEntry->pOwner != pOwner) {
             continue;
         }
-        if (pEntry->unk14 != pOwner->unk10 || (pEntry->unk14_1 & 1) == 0) {
+        if (pEntry->ownerTaskId != pOwner->taskId || (pEntry->unk14_1 & 1) == 0) {
             continue;
         }
-        pTaskSprite = (SpriteData *)pEntry->unk4;
+        pTaskSprite = (SpriteData *)pEntry->pData;
         if (pTaskSprite->pVramData != &g_SpriteAnimPackageDirs5) {
             continue;
         }
@@ -395,7 +376,7 @@ void *BattleFindAnimationTask(SpriteData *pSprite, s32 animId, s32 mode) {
     return NULL;
 }
 
-void BattleInvokeSpriteCallbackForActor(void *pSprite, s32 animId) {
+void BattleFreeSlotAnimationTask(void *pSprite, s32 animId) {
     BattleFindAnimationTask(pSprite, animId, 1);
 }
 
@@ -454,7 +435,7 @@ void BattleResetActorSpritesAfterAction(void) {
                 case 21:
                     if ((s8)pSprite->flags_0xAC.bytes[3] != g_BattleConditionAnimIds[BattleGetActorConditionCode(i)]) {
                         SpritePlayAnimation(pSprite, 0x10);
-                        g_BattleSlotBitMask &= ~(1 << SPRITE_SLOT(pSprite));
+                        g_BattleDeathPlayedSlotMask &= ~(1 << SPRITE_SLOT(pSprite));
                     }
                     break;
                 }
@@ -547,13 +528,13 @@ void BattleResetActorSpritesAfterAction(void) {
                         case 12:
                             break;
                         case 13:
-                            BattleInvokeSpriteCallbackForActor(pSprite, 9);
+                            BattleFreeSlotAnimationTask(pSprite, 9);
                             break;
                         case 14:
-                            BattleInvokeSpriteCallbackForActor(pSprite, 10);
+                            BattleFreeSlotAnimationTask(pSprite, 10);
                             break;
                         case 15:
-                            BattleInvokeSpriteCallbackForActor(pSprite, 11);
+                            BattleFreeSlotAnimationTask(pSprite, 11);
                             break;
                         }
                     }
@@ -564,8 +545,6 @@ void BattleResetActorSpritesAfterAction(void) {
 }
 
 extern BattleActor *g_BattleActors[];
-extern void BattleQueueActorCommandOnTempStack(s32 slot, s32 mask, s32 command);
-extern void BattleWaitAndFreeActorBuffers(void);
 
 s32 BattlePlayNewDeathAnimations(void) {
     SpriteData *slots[BATTLE_SLOT_COUNT];
@@ -580,7 +559,7 @@ s32 BattlePlayNewDeathAnimations(void) {
     count = 0;
     flag = 0;
     i = BattleCollectMaskedSlotActors(pWork->deadSlotMask &
-                                          (pWork->deadSlotMask ^ g_BattleSlotBitMask),
+                                          (pWork->deadSlotMask ^ g_BattleDeathPlayedSlotMask),
                                       (void **)slots, (s32)g_BattleActingSprite);
     if (i != 0) {
         for (i--; i >= 0; i--) {
@@ -598,7 +577,7 @@ s32 BattlePlayNewDeathAnimations(void) {
                 SpritePlayAnimation(pSprite, 0x15);
             }
             count++;
-            g_BattleSlotBitMask |= 1 << SPRITE_SLOT(pSprite);
+            g_BattleDeathPlayedSlotMask |= 1 << SPRITE_SLOT(pSprite);
         }
     }
     do {
@@ -610,7 +589,7 @@ s32 BattlePlayNewDeathAnimations(void) {
             }
         }
         if (pending != 0 && count != 0) {
-            BattleLoadArchiveEntryFile();
+            BattleLoadPendingImage();
         }
         if (pending != 0 && count != 0) {
             BattleRunFrame();

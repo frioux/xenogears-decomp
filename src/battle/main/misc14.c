@@ -5,19 +5,20 @@
 #include "battle/battle_work.h"
 #include "system/controller.h"
 #include "battle/state.h"
+#include "battle/menu.h"
 
 // The status and slot mask tables hold one entry per bit of a u16 mask word.
 #define BATTLE_MASK_BIT_COUNT 16
 // The debug pages g_DebugPageIndex cycles through.
 #define BATTLE_DEBUG_PAGE_COUNT 5
-// The status flag bits that get a column sprite: BattleBuildFlaggedSlotSpriteColumn
+// The status flag bits that get a column sprite: BattleBuildStatusIconSprites
 // builds one sprite per set bit among the lowest BATTLE_STATUS_ICON_COUNT of them.
 #define BATTLE_STATUS_ICON_COUNT 5
-// The per-slot effect counter records BattleUpdatePauseAndEffectTimers steps: one
-// D_800D32F8 slot pointer and one pair of counter entries each (stride 8 in the tables).
-#define BATTLE_EFFECT_SLOT_COUNT 3
-// Stride of one slot's entry in the D_800CDCB8/BC/D0/D4 counter tables, one s32 each.
-#define BATTLE_EFFECT_SLOT_STRIDE 8
+// The per-slot effect counter records BattleUpdateFrameScreenMode0 steps: one
+// g_BattleEffectTimerSlots slot pointer and one pair of counter entries each (stride 8 in the tables).
+#define BATTLE_EFFECT_TIMER_SLOT_COUNT 3
+// Stride of one slot's pair in the elapsed and remaining frame tables, one s32 a counter.
+#define BATTLE_EFFECT_TIMER_STRIDE 8
 // Digit sprite ids are indices into the value glyph set that starts at this id.
 #define BATTLE_VALUE_DIGIT_SPRITE_BASE 0x92
 // Status icon sprite ids are indices into the icon set that starts at this id.
@@ -38,10 +39,10 @@
 // A slot's stored gauge (BattleSlotMenuStatus.storedGauge) is clamped at it; the debug key in
 // BattlePollMenuEvent sets the first three slots to it.
 #define BATTLE_SLOT_STORED_GAUGE_MAX 28
-// The sub-image scroll BattleUpdateImageUpload animates: it steps up to the first of these,
+// The sub-image scroll BattleUpdateFrameScreenMode1 animates: it steps up to the first of these,
 // then rewinds to the second and counts back down.
-#define BATTLE_UPLOAD_SCROLL_MAX 129
-#define BATTLE_UPLOAD_SCROLL_REWIND 124
+#define BATTLE_TURN_MARKER_SHADE_MAX 129
+#define BATTLE_TURN_MARKER_SHADE_REWIND 124
 // The source word offset BattleUploadImageFrame wraps at: the end of the sub-image source.
 #define BATTLE_UPLOAD_SOURCE_WORD_LIMIT 199
 
@@ -52,13 +53,13 @@ typedef struct {
     /* 0x000 */ u8 unk0[0x30];
     /* 0x030 */ u32 sourceWordOffset; // word offset into each sub-image source, 4 words per upload
     /* 0x034 */ u8 unk34[0x6C];
-    /* 0x0A0 */ u8 effectTimersActive; // BattleUpdatePauseAndEffectTimers returns unless set
+    /* 0x0A0 */ u8 effectTimersActive; // BattleUpdateFrameScreenMode0 returns unless set
     /* 0x0A1 */ u8 unkA1[0x8];
     /* 0x0A9 */ u8 moveSteps; // position interpolation steps accumulated, 6 per frame
     /* 0x0AA */ u8 frameCount; // incremented every update; the upload runs on odd values
     /* 0x0AB */ u8 sizeSteps; // size increment steps accumulated, 1 per frame
     /* 0x0AC */ u8 unkAC;
-    /* 0x0AD */ u8 actorDrawActive; // BattleDrawGearPanelWanderingCursor returns unless set
+    /* 0x0AD */ u8 gearPanelActive; // BattleDrawGearPanelWanderingCursor returns unless set
     /* 0x0AE */ u8 unkAE[0x1C];
     /* 0x0CA */ u8 slotTimersActive; // set to tick the 0x10 prim pool timers down
     /* 0x0CB */ u8 unkCB[0x4];
@@ -66,88 +67,70 @@ typedef struct {
 } BattleUploadState; // Size: 0xD0 (lower bound: other units reach 0xFC)
 
 // Partial view of the battle work block (g_BattleGraphicsWork): the sub-image descriptors
-// LoadImage uploads and the scroll BattleUpdateImageUpload animates.
+// LoadImage uploads and the scroll BattleUpdateFrameScreenMode1 animates.
 typedef struct {
     /* 0x0000 */ u8 unk0[0x6410];
-    /* 0x6410 */ s32 scrollOffset; // sub-image scroll, steps by 4 between 0x7C and 0x81
-    /* 0x6414 */ u8 scrollRowPrimStart; // prim index the scroll row's prim was built at
-    /* 0x6415 */ u8 scrollActive; // while set, scrollOffset steps every update
-    /* 0x6416 */ u8 scrollDir; // 0 counts scrollOffset up to 0x81, 1 counts down
+    /* 0x6410 */ s32 turnMarkerShade; // the turn marker's grey level, as in BattleGraphicsWork
+    /* 0x6414 */ u8 turnMarkerPrimStart;
+    /* 0x6415 */ u8 turnMarkerVisible;
+    /* 0x6416 */ u8 turnMarkerDir; // 0 while the shade counts up, 1 while it counts down
     /* 0x6417 */ u8 unk6417[0x2539];
     /* 0x8950 */ RECT uploadRect[4];
-} BattleUploadWork; // Size: 0x8970 (lower bound: other units reach 0xA2C8)
+} BattleUploadWork; // Size: 0x8970 (lower bound: battle_work.h's view is 0xA2B4)
 
-// Partial view of the per-slot battle actor reached through D_800D32F8: only the
-// four animation-done flags at 0x15F8 are named here.
+// Partial view of one effect slot's block, reached through g_BattleEffectTimerSlots: only the
+// four timer flags at 0x15F8 are named here.
 typedef struct {
     /* 0x0000 */ u8 unk0[0x15F8];
     /* 0x15F8 */ u8 hasSecondCounter; // set while the slot has two counters to step, not one
     /* 0x15F9 */ u8 countersRunning; // cleared once both of the slot's counters are done
     /* 0x15FA */ u8 firstCounterDone; // first counter done
     /* 0x15FB */ u8 secondCounterDone; // second counter done
-} BattleActorAnimFlags; // Size: 0x15FC (lower bound, the actor continues past it)
+} BattleEffectTimerSlot; // Size: 0x15FC (lower bound)
 
 extern u16 g_BattleStatusBitMasks[];
 extern u16 g_BattleSlotBitMasks[];
-extern u8 g_BattleDisplayMode;
 extern u8 g_BattleSlotFuels[];
 extern u8 g_BattleSlotMaxFuels[];
-extern u8 g_BattleValueDigitSpriteIds[];
-extern s32 g_BattleLerpStepsPerFrame;
-extern u8 g_BattleLerpDirX;
-extern s32 g_BattleLerpStepX;
-extern u8 g_BattleLerpDirY;
-extern s32 g_BattleLerpStepY;
-extern s32 g_BattleLerpFracX;
-extern s32 g_BattleLerpFracY;
-extern s32 g_BattleLerpStartX;
-extern s32 g_BattleLerpTargetX;
-extern s32 g_BattleLerpStartY;
-extern s32 g_BattleLerpTargetY;
-extern u8 g_BattleLerpDone;
-extern BattleActorAnimFlags* D_800D32F8[];
+extern BattleEffectTimerSlot* g_BattleEffectTimerSlots[];
 extern void func_801DF270(void);
 extern void func_801DF4C0(void);
-extern u8 g_BattleActionPenaltyPercent;
-extern u8 g_BattleValueDigits[];
-extern u8 D_800CDCB8[];
-extern u8 D_800CDCBC[];
-extern u8 D_800CDCD0[];
-extern u8 D_800CDCD4[];
-extern u8 g_BattleAlternateSpriteFlag;
+extern u8 g_BattleGearDefensePenaltyPercent;
+extern u8 g_BattleEffectElapsedFrames[];
+extern u8 g_BattleEffectElapsedFrames2[];
+extern u8 g_BattleEffectRemainingFrames[];
+extern u8 g_BattleEffectRemainingFrames2[];
+extern u8 g_BattleGearBoosterActive;
 extern u16 g_BattleStatusFlags;
-extern u16 g_BattleActionChanceAmount;
+extern u16 g_BattleHyperModeChance;
 extern s32 g_BattleCursorWanderDestinations[];
 extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
-extern void BattleSetupLinearMove(s32 arg0, s32 arg1, s32 arg2, s32 arg3);
-extern u16 BattleMaskHasStatusBit(u16 mask, u8 idx);
 extern u8 g_BattlePrimStartIndex;
 // Array alias of the same storage: the scalar's & folds to the global at every use,
 // so only an array keeps a real pseudo whose address can be formed once.
 extern u8 g_BattlePrimStartIndexBytes[] __asm__("g_BattlePrimStartIndex");
 extern u8* g_BattleSpriteColumnWork;
 extern s32 BattleDrawSpritePackage(); // called without a prototype
+// Some declarations here name an object by this unit's own view type, where the definition has another.
 extern void BattleSetPrimGrey80BlendAdd(u8* p);
 extern Temp8* g_BattleSoundBankMain;
 extern void SoundPlaySoundEffectOnLastPair(s32 arg0);
-extern void BattleDrawSlotSpriteColumns(void);
-extern void BattleBuildFlaggedSlotSpriteColumn(void);
-extern void BattleBuildBlendedSprite(void);
-extern void BattleBuildGrey80BlendSpriteColumnPair(void);
+extern void BattleBuildStatusIconSprites(void);
+extern void BattleBuildBoosterSprite(void);
+extern void BattleBuildGearAttackLevelSprites(void);
 extern void BattleBuildGearAttackDigits(void);
 extern void BattleBuildGearChanceDigits(void);
 extern void BattleBuildGearPenaltyDigits(void);
 extern void BattleBuildGearAgilityDigits(void);
-extern void BattleUpdatePauseMenu(u8 arg0);
-extern void BattleUpdateImageUpload(u8 arg0);
-extern void BattleUpdatePauseAndEffectTimers(u8 arg0);
+extern void BattleUpdateFrameScreenMode2(u8 unused);
+extern void BattleUpdateFrameScreenMode1(u8 skipMenuPoll);
+extern void BattleUpdateFrameScreenMode0(u8 unused);
 extern int rand(void);
 extern BattleUploadWork *g_BattleGraphicsWork;
 extern BattleUploadState *g_BattleDisplayState;
 extern u8 g_BattlePauseActive;
 extern BattlePrimPoolSlot *g_BattlePrimPool;
 extern u8 g_BattleExitState;
-extern u8 g_BattleMenuEvent;
 extern s32 *g_DebuggerState;
 extern u16 g_C1ButtonStatePressedOnce;
 extern u16 g_C1ButtonStateReleased;
@@ -178,20 +161,14 @@ extern BattleTableEntry g_BattleWorkBlock[];
 extern BattleMenuEventHistory g_BattleMenuEventHistory;
 extern u8 g_DebugPageIndex;
 extern u8 g_BattleDebugFontLoaded;
-extern void BattlePlaySoundIfEnabled(u8 arg0);
 extern void FontSetExternalBuffer(void* pFont);
 extern void* FontLoadFont(s32 startX, s32 startY, s32 width, s32 height, s32 maxLetters, u32 flags, s32 texpageX, s32 texpageY, s32 clutX, s32 clutY, void* pCompressedFontFile);
 extern u8 g_BattleGearAttackDigits[];
 extern u8 g_BattleGearChanceDigits[];
-extern u8 g_BattleSceneRunning;
 extern u8 g_BattleGearAttackLevel;
 extern u8 g_BattleActionAgility;
-extern u8 g_BattleCursorScrollState;
-extern s32 g_BattleCursorScrollY;
 extern u16 g_BattleActionAttackAmount;
-extern void BattleTickSlotCountdowns(void);
-extern void BattlePollMenuEvent(s32 arg0);
-extern void BattleParseNumberToDigits(u32 arg0);
+extern void BattlePollMenuEvent(s32 unused);
 extern void BattleSetPrimGrey80BlendSub(u8 *p);
 
 void BattleStepTwoAxisInterpolation(void) {
@@ -243,7 +220,7 @@ void BattleDrawGearPanelWanderingCursor(void) {
     s32 y;
     u8 *pPrimStartIndex;
 
-    if (g_BattleDisplayState->actorDrawActive == 0) {
+    if (g_BattleDisplayState->gearPanelActive == 0) {
         return;
     }
     if (g_BattleLerpDone != 0) {
@@ -297,15 +274,7 @@ void BattleDrawGearPanelWanderingCursor(void) {
     }
 }
 
-
-
-
-
-
-
-
-
-void BattleBuildFlaggedSlotSpriteColumn(void) {
+void BattleBuildStatusIconSprites(void) {
     s32 i = 0;
     s32 pitch = 0x6E << 16;
     s32 off;
@@ -321,13 +290,13 @@ void BattleBuildFlaggedSlotSpriteColumn(void) {
     g_BattleSpriteColumnWork[0x5DA0] = g_BattlePrimStartIndex;
     *(u16*)(g_BattleSpriteColumnWork + 0x5DA2) = 0;
 }
-void BattleBuildBlendedSprite(void) {
+void BattleBuildBoosterSprite(void) {
     s32 spriteId;
     s32 primOffset;
     s32 i;
 
     spriteId = 0xA0;
-    if (g_BattleAlternateSpriteFlag != 0) {
+    if (g_BattleGearBoosterActive != 0) {
         spriteId = 0xA1;
     }
     g_BattleSpriteColumnWork[0x5D75] = BattleDrawSpritePackage(spriteId, (s32)(g_BattleSpriteColumnWork + 0x3AC0), 0xA0, 0x64);
@@ -337,7 +306,7 @@ void BattleBuildBlendedSprite(void) {
         BattleSetPrimGrey80BlendAdd((u8*)(primOffset + (s32)g_BattleSpriteColumnWork));
     }
 }
-void BattleBuildGrey80BlendSpriteColumnPair(void) {
+void BattleBuildGearAttackLevelSprites(void) {
     u8 attackLevel;
     u8 slotA;
     u8 slotB;
@@ -387,7 +356,7 @@ void BattleBuildGearChanceDigits(void) {
 
     columnBase = 0x4FB0;
     if (g_BattleGearAttackLevel < 4) {
-        BattleParseNumberToDigits(g_BattleActionChanceAmount);
+        BattleParseNumberToDigits(g_BattleHyperModeChance);
         i = 0;
         n = 0;
         pitch = 0x11A << 16;
@@ -418,7 +387,7 @@ void BattleBuildGearPenaltyDigits(void) {
     s32 off2;
 
     columnBase = 0x50A0;
-    BattleParseNumberToDigits(g_BattleActionPenaltyPercent);
+    BattleParseNumberToDigits(g_BattleGearDefensePenaltyPercent);
     for (i = 0; i < BATTLE_STATUS_DIGIT_COUNT; i++) {
         if (g_BattleValueDigits[i] != BATTLE_VALUE_DIGIT_NONE) {
             off = g_BattleSpriteColumnWork[0x5D7A] * BATTLE_SPRITE_PACKAGE_SIZE + 0x50A0;
@@ -491,9 +460,9 @@ void BattleBuildGearFuelDigits(u8 slot) {
 
 void BattleBuildSpritePrimLists(void) {
     BattleDrawSlotSpriteColumns();
-    BattleBuildFlaggedSlotSpriteColumn();
-    BattleBuildBlendedSprite();
-    BattleBuildGrey80BlendSpriteColumnPair();
+    BattleBuildStatusIconSprites();
+    BattleBuildBoosterSprite();
+    BattleBuildGearAttackLevelSprites();
     BattleBuildGearAttackDigits();
     BattleBuildGearChanceDigits();
     BattleBuildGearPenaltyDigits();
@@ -584,7 +553,7 @@ void BattlePollMenuEvent(s32 unused) {
 
     pEvent = &g_BattleMenuEventHistory;
     pMenuExit = &g_BattleExitState;
-    pSlotState = &g_BattleWorkBlock[0].state.commandCounter;
+    pSlotState = &g_BattleWorkBlock[0].state.attackLevel;
     do {
         if (ControllerIsStateStackFull() != 0) {
             ControllerResetState();
@@ -657,7 +626,7 @@ void BattlePollMenuEvent(s32 unused) {
                         g_BattleSlotMenuStatus[1].storedGauge = BATTLE_SLOT_STORED_GAUGE_MAX;
                         g_BattleSlotMenuStatus[2].storedGauge = BATTLE_SLOT_STORED_GAUGE_MAX;
                         /* the three per-slot records run 0x170 apart, the stride of
-                           g_BattleWorkBlock's slots (BattleSetSlotFields148And162 in
+                           g_BattleWorkBlock's slots (BattleStartSlotHyperMode in
                            src/battle/main/misc19.c writes these same two bytes) */
                         pSlotState[0] = 4;
                         pSlotState[0x170] = 4;
@@ -731,7 +700,7 @@ void BattleUploadImageFrame(void) {
         g_BattleDisplayState->sourceWordOffset = 0;
     }
 }
-void BattleUpdateImageUpload(u8 skipMenuPoll) {
+void BattleUpdateFrameScreenMode1(u8 skipMenuPoll) {
     if (g_BattleSceneRunning != 0) {
         BattleTickSlotCountdowns();
     }
@@ -740,18 +709,18 @@ void BattleUpdateImageUpload(u8 skipMenuPoll) {
     }
     g_BattleDisplayState->moveSteps += 6;
     g_BattleDisplayState->sizeSteps += 1;
-    if (g_BattleGraphicsWork->scrollActive != 0) {
-        if (g_BattleGraphicsWork->scrollDir == 0) {
-            g_BattleGraphicsWork->scrollOffset += 4;
-            if (g_BattleGraphicsWork->scrollOffset >= BATTLE_UPLOAD_SCROLL_MAX) {
-                g_BattleGraphicsWork->scrollOffset = BATTLE_UPLOAD_SCROLL_REWIND;
-                g_BattleGraphicsWork->scrollDir = 1;
+    if (g_BattleGraphicsWork->turnMarkerVisible != 0) {
+        if (g_BattleGraphicsWork->turnMarkerDir == 0) {
+            g_BattleGraphicsWork->turnMarkerShade += 4;
+            if (g_BattleGraphicsWork->turnMarkerShade >= BATTLE_TURN_MARKER_SHADE_MAX) {
+                g_BattleGraphicsWork->turnMarkerShade = BATTLE_TURN_MARKER_SHADE_REWIND;
+                g_BattleGraphicsWork->turnMarkerDir = 1;
             }
         } else {
-            g_BattleGraphicsWork->scrollOffset -= 4;
-            if (g_BattleGraphicsWork->scrollOffset < 0) {
-                g_BattleGraphicsWork->scrollOffset = 4;
-                g_BattleGraphicsWork->scrollDir = 0;
+            g_BattleGraphicsWork->turnMarkerShade -= 4;
+            if (g_BattleGraphicsWork->turnMarkerShade < 0) {
+                g_BattleGraphicsWork->turnMarkerShade = 4;
+                g_BattleGraphicsWork->turnMarkerDir = 0;
             }
         }
     }
@@ -768,7 +737,7 @@ void BattleUpdateImageUpload(u8 skipMenuPoll) {
     BattleUploadImageFrame();
 }
 
-void BattleUpdatePauseMenu(u8 unused) {
+void BattleUpdateFrameScreenMode2(u8 unused) {
     s32 i;
     s32 channelMask;
     u8 muted;
@@ -853,10 +822,10 @@ void BattleUpdatePauseMenu(u8 unused) {
     } while (g_BattlePauseActive != 0);
 }
 
-void BattleUpdatePauseAndEffectTimers(u8 unused) {
+void BattleUpdateFrameScreenMode0(u8 unused) {
     u8* pWork;
     u8* pCounters;
-    BattleActorAnimFlags** pSlot;
+    BattleEffectTimerSlot** pSlot;
     s32 offset;
     u8 active;
     u8 done;
@@ -919,56 +888,56 @@ void BattleUpdatePauseAndEffectTimers(u8 unused) {
     if (g_BattleDisplayState->effectTimersActive == 0) {
         return;
     }
-    if (D_800D32F8[0]->countersRunning == 0) {
+    if (g_BattleEffectTimerSlots[0]->countersRunning == 0) {
         return;
     }
     done = 1;
     pWork = (u8 *)&g_BattleStateWork;
-    pSlot = D_800D32F8;
+    pSlot = g_BattleEffectTimerSlots;
     offset = 0;
     do {
         if ((*pSlot)->firstCounterDone == 0) {
-            if (*(s32*)(D_800CDCD0 + offset) == 0) {
+            if (*(s32*)(g_BattleEffectRemainingFrames + offset) == 0) {
                 (*pSlot)->firstCounterDone = done;
             } else {
                 pCounters = (u8 *)(offset + (s32)pWork);
-                *(s32*)(pCounters + 0x9E20) = *(s32*)(D_800CDCD0 + offset) - 1;
-                *(s32*)(pCounters + 0x9E08) = *(s32*)(D_800CDCB8 + offset) + 1;
+                *(s32*)(pCounters + 0x9E20) = *(s32*)(g_BattleEffectRemainingFrames + offset) - 1;
+                *(s32*)(pCounters + 0x9E08) = *(s32*)(g_BattleEffectElapsedFrames + offset) + 1;
             }
         }
         if ((*pSlot)->secondCounterDone == 0) {
-            if (*(s32*)(D_800CDCD4 + offset) == 0) {
+            if (*(s32*)(g_BattleEffectRemainingFrames2 + offset) == 0) {
                 (*pSlot)->secondCounterDone = done;
             } else {
                 pCounters = (u8 *)(offset + (s32)pWork);
-                *(s32*)(pCounters + 0x9E24) = *(s32*)(D_800CDCD4 + offset) - 1;
-                *(s32*)(pCounters + 0x9E0C) = *(s32*)(D_800CDCBC + offset) + 1;
+                *(s32*)(pCounters + 0x9E24) = *(s32*)(g_BattleEffectRemainingFrames2 + offset) - 1;
+                *(s32*)(pCounters + 0x9E0C) = *(s32*)(g_BattleEffectElapsedFrames2 + offset) + 1;
             }
         }
         active &= (*pSlot)->firstCounterDone;
-        if (D_800D32F8[0]->hasSecondCounter != 0) {
+        if (g_BattleEffectTimerSlots[0]->hasSecondCounter != 0) {
             active &= (*pSlot)->secondCounterDone;
         }
-        offset += BATTLE_EFFECT_SLOT_STRIDE;
+        offset += BATTLE_EFFECT_TIMER_STRIDE;
         pSlot++;
-    } while ((int)pSlot < (int)(D_800D32F8 + BATTLE_EFFECT_SLOT_COUNT));
+    } while ((int)pSlot < (int)(g_BattleEffectTimerSlots + BATTLE_EFFECT_TIMER_SLOT_COUNT));
     if (active == 0) {
         func_801DF270();
         func_801DF4C0();
     } else {
-        D_800D32F8[0]->countersRunning = 0;
+        g_BattleEffectTimerSlots[0]->countersRunning = 0;
     }
 }
 void BattleUpdateFrameByScreenMode(u8 skipMenuPoll) {
     switch (g_BattleDisplayMode) {
     case 0:
-        BattleUpdatePauseAndEffectTimers(skipMenuPoll);
+        BattleUpdateFrameScreenMode0(skipMenuPoll);
         break;
     case 1:
-        BattleUpdateImageUpload(skipMenuPoll);
+        BattleUpdateFrameScreenMode1(skipMenuPoll);
         break;
     case 2:
-        BattleUpdatePauseMenu(skipMenuPoll);
+        BattleUpdateFrameScreenMode2(skipMenuPoll);
         break;
     }
 }

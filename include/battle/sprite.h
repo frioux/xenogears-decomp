@@ -10,7 +10,7 @@
 typedef struct {
     /* 0x00 */ u32 unk0[0x2A];
     /* 0xA8 */ u32 unkA8_0 : 28;
-    /* 0xAB */ u32 unkA8_28 : 2;
+    /* 0xAB */ u32 animScriptState : 2; // 0 no script or it ended, 1 held at its end, 2 running
     /* 0xAB */ u32 slot : 4 __attribute__((packed));
     /* 0xAC */ u32 unkAC_2 : 30;
 } SpriteSlotView; // Size: 0xB0

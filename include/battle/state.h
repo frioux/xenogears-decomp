@@ -44,9 +44,9 @@ typedef struct {
     /* 0x16 */ u16 slotMask; // the slots it acts on; the start-anim-task command keeps its task id here
     /* 0x18 */ u8 kinds[BATTLE_ACTOR_SLOT_COUNT]; // per slot: the kind of the amount, or the animation id / code of the command
     /* 0x23 */ u8 actorSlot; // the slot that acts
-    /* 0x24 */ u16 numberValues[BATTLE_ACTOR_SLOT_COUNT]; // published as g_BattleEffectNumber
+    /* 0x24 */ u16 numberValues[BATTLE_ACTOR_SLOT_COUNT]; // published as g_BattleHudNumberValue
     /* 0x3A */ u16 param;    // the command's argument word
-    /* 0x3C */ u8 colorModes[BATTLE_ACTOR_SLOT_COUNT];    // published as g_BattleColorMode
+    /* 0x3C */ u8 colorModes[BATTLE_ACTOR_SLOT_COUNT];    // published as g_BattleNumberColorMode
     /* 0x47 */ u8 command;   // the command code; BATTLE_COMMAND_NONE-style 0xFF when empty
 } BattleQueuedCommand; // Size: 0x48
 
@@ -93,7 +93,7 @@ typedef struct {
     /* 0x008 */ u8 unk8[2];
     /* 0x00A */ u8 tag;              // BattleTableEntry.characterId
     /* 0x00B */ u8 unkB[0x23];
-    /* 0x02E */ u16 conditionFlags; // g_BattleSlotStatusRows is this word's own base
+    /* 0x02E */ u16 disabledCommands; // g_BattleSlotDisabledCommands is this word's own base
     /* 0x030 */ BattleSlotEffectFlags activeEffects[5];
     /* 0x044 */ u8 unk44[0x10];
     /* 0x054 */ u8 gearId;          // the gear the slot's character has equipped
@@ -119,7 +119,7 @@ typedef struct {
     /* 0x0000 */ s32 *pStreamedData; // the streamed battle file (battle/main/misc1)
     /* 0x0004 */ BattleSlotPlace slots[BATTLE_ACTOR_SLOT_COUNT];
     /* 0x0138 */ BattleQueuedCommand commands[BATTLE_COMMAND_RECORD_COUNT];
-    /* 0x0A38 */ u16 deadSlotMask; // g_BattleSlotFlag8000Mask
+    /* 0x0A38 */ u16 deadSlotMask; // g_BattleDeadSlotMask
     /* 0x0A3A */ u8 unkA3A[2];
     /* 0x0A3C */ BattlePathPoint path[BATTLE_PATH_POINT_COUNT];
     /* 0x0A72 */ u8 pulseSlot; // the slot whose sprite colour pulses
@@ -138,7 +138,7 @@ typedef struct {
     /* 0x8C84 */ s32 bufferIndex;            // which buffer: also g_BattlePrimStartIndex
     /* 0x8C88 */ u8 unk8C88[4];
     /* 0x8C8C */ SpriteData *slotSprites[BATTLE_ACTOR_SLOT_COUNT];
-    /* 0x8CB8 */ void *slotEffects[BATTLE_ACTOR_SLOT_COUNT]; // per-slot effect records, each with an on-free callback
+    /* 0x8CB8 */ void *slotTasks[BATTLE_ACTOR_SLOT_COUNT]; // the work-list entry of each slot's sprite task
     /* 0x8CE4 */ u8 unk8CE4[0x40];
     /* 0x8D24 */ BattlePartyBuffer partyBuffers[3]; // one per party slot
     /* 0x8D48 */ u8 unk8D48[0x60];

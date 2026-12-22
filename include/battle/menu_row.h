@@ -12,7 +12,7 @@ typedef struct {
     // One word per command: the character's command bit for it (g_BattleCommandBitMasks holds the 16
     // single-bit masks the slot setup ANDs into these), so nonzero means the slot may use it.
     // The menu handlers test one word per menu event.
-    /* 0x1C */ u16 commandFlags[16];
+    /* 0x1C */ u16 commandDisabled[16];
     /* 0x3C */ u8 targetSlot; // the slot this one targets, 0xFF for none
     /* 0x3D */ u8 unk3D[0x3];
 } BattleSlotMenuRow; // Size: 0x40
@@ -30,7 +30,7 @@ typedef struct {
     /* 0x2D6 */ u8 commandKeyLength; // commandKey bytes filled, 0 for no command
     /* 0x2D7 */ u8 unk2D7[0x3];
     /* 0x2DA */ u8 count; // queued commands, the row BattleClearQueuedCommandAmounts indexes
-    /* 0x2DB */ u8 commandFinished; // 0 while a queued command runs, 1 once it has; BattleHoldSkipTextUntilInput and BattleRunActorCommands spin on it
+    /* 0x2DB */ u8 commandFinished; // 0 while a queued command runs, 1 once it has; BattleShowActionMessage and BattleRunActorCommands spin on it
     /* 0x2DC */ u8 commandCostIndex; // one-based index into g_BattleCommandCost of the command just queued, so the confirm handler charges that row
     /* 0x2DD */ u8 menuState; // the state each menu event handler switches to
     /* 0x2DE */ u8 eventHandled; // handlers set it to release the update wait loop
@@ -38,10 +38,10 @@ typedef struct {
     /* 0x2E0 */ u8 colorShift; // subtracted from each colour byte of the slot's prims after << 4
     /* 0x2E1 */ u8 commandQueued; // set when a handler queued its command, so its next call returns at once
     /* 0x2E2 */ u8 lastMenuState; // the menuState the current frame was built for; the dispatcher rebuilds when it differs
-    /* 0x2E3 */ u8 gaugeSpent; // set when a confirmed command spent gauge; BattleRunSlotTurnMenu then folds the leftover reading into the slot display value
+    /* 0x2E3 */ u8 gaugeSpent; // set when a confirmed command spent gauge; BattleRunSlotTurnMenu then adds what is left to the slot's storedGauge
     /* 0x2E4 */ u8 endRequested; // non-zero queues the end-of-input command
     /* 0x2E5 */ u8 chainFinished; // the command step is done; queues the end-of-input command
-    /* 0x2E6 */ u8 commandId; // the picked command: indexes the 0x10-byte g_BattleCommandEntries rows and is BattleBeginAction's third argument
+    /* 0x2E6 */ u8 commandId; // the picked command: indexes the 0x10-byte g_BattleCommandEntries rows and is BattleBeginItemAction's third argument
     /* 0x2E7 */ u8 attackCount;   // gear attack inputs accepted so far
     /* 0x2E8 */ u8 targetSlot; // the slot being selected, the menu's copy of slot[].targetSlot
     /* 0x2E9 */ u8 commandAppended; // set once BattleAppendCommandRecord has run; both append paths return at once

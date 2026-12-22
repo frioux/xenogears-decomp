@@ -6,16 +6,17 @@
 #include "battle/sprite.h"
 #include "battle/state.h"
 #include "system/temp_stack.h"
+#include "battle/menu.h"
+#include "battle/model.h"
+#include "battle/scene.h"
 
 extern void TimerWorkListSetTaskCallback();
 extern void WorkListSetTaskCallback();
 extern void func_8001E148(SpriteData* pSpriteData);
 extern void AnimScriptTick(void* pSprite);
 extern s32 SpriteScaleValue(void* pSprite, s32 value);
-extern void BattleEmitTrailSegments();
-extern void BattleStartColorTintFade(s32 end, s32 length, s32 blendMode, s16 r, s16 g, s16 b);
-extern void BattleReadTrailPoints();
-extern void BattleUpdateDirectionTransformTask();
+extern void BattleEmitTrailSegments(); // called without a prototype
+extern void BattleReadTrailPoints(SpriteData* pSpriteData, SVECTOR* pOut);
 extern u8 g_BattleTrailTransformIndices[];
 extern u8* g_BattleTrailArgs;
 extern s16 g_BattleTrailRadius[];
@@ -24,10 +25,6 @@ extern s16 g_BattleTrailOtDepth[];
 extern u8* g_GfxCurWorkBuffer;
 extern u8* g_GfxCurWorkBufferEnd;
 extern u_long* g_GfxCurOT;
-extern void BattleIntegrateSpriteVelocityTask();
-extern void BattleDrawActorLinePrim();
-extern void BattleDrawLinkedActorLinePrim();
-extern void BattleUpdateDistanceWaitTask();
 extern u8* TimerWorkListAllocateTask();
 
 typedef struct {
@@ -43,12 +40,12 @@ typedef struct {
 // (it holds tentative definitions of main-exe globals), so the layout is repeated. pData is
 // what the entry's callback works on: the block the entry was allocated in, or a SpriteData.
 typedef struct WorkListEntry {
-    /* 0x00 */ void* unk0;
+    /* 0x00 */ void* pOwner;
     /* 0x04 */ void* pData;
     /* 0x08 */ void* onTriggerCallback;
     /* 0x0C */ void (*onFreeCallback)(void*);
-    /* 0x10 */ u32 unk10;
-    /* 0x14 */ u32 unk14;
+    /* 0x10 */ u32 taskId;
+    /* 0x14 */ u32 ownerTaskId;
     /* 0x18 */ struct WorkListEntry* pNext;
 } WorkListEntry; // Size: 0x1C
 
@@ -66,7 +63,7 @@ typedef struct {
     /* 0x50 */ SVECTOR targetPos[5];
     /* 0x78 */ SVECTOR curPos[5];
     /* 0xA0 */ u8 unkA0[0x18];
-} BattleDirectionTask; // Size: 0xB8
+} BattleTrailTask; // Size: 0xB8
 
 // One entry of the direction-transform table SpriteData.pBase points at
 // (SpriteDirectionTransforms in include/field/actor.h): retail loads the translation as
@@ -78,23 +75,23 @@ typedef struct {
     /* 0x2 */ u16 rotationX;
     /* 0x4 */ u16 rotationY;
     /* 0x6 */ u16 rotationZ;
-} BattleDirectionTransform; // Size: 0x8
+} BattleJointTransform; // Size: 0x8
 
-extern BattleDirectionTask* WorkListsAddTasks(s32 allocSize, void* pData, void* pTimerCallback,
+extern BattleTrailTask* WorkListsAddTasks(s32 allocSize, void* pData, void* pTimerCallback,
                                               void* pWorkCallback, void* pOnFreeCallback);
 
 // The animation frame the battle anim script keeps.
 typedef struct {
     /* 0x00 */ u8 unk0[0x4];
-    /* 0x04 */ s16 x;
-    /* 0x06 */ s16 y;
-    /* 0x08 */ s16 z;
+    /* 0x04 */ s16 eyeX;
+    /* 0x06 */ s16 eyeY;
+    /* 0x08 */ s16 eyeZ;
     /* 0x0A */ u8 unkA[0x2];
-    /* 0x0C */ s16 xB;
-    /* 0x0E */ s16 yB;
-    /* 0x10 */ s16 zB;
+    /* 0x0C */ s16 lookAtX;
+    /* 0x0E */ s16 lookAtY;
+    /* 0x10 */ s16 lookAtZ;
     /* 0x12 */ u8 unk12[0xE];
-} BattleAnimFramePos;
+} BattleCameraWanted;
 
 // A battle sound-effect bank: the id the script's sound opcodes play from is the
 // 0x14 halfword, which the effect id packs into the high half of the argument.
@@ -107,7 +104,7 @@ typedef struct {
 // segment count BattleEmitTrailSegments draws are all this long.
 #define BATTLE_TRAIL_SEGMENTS 5
 
-// The radius BattleCreateDirectionTransformTask gives the task when the script passes 0,
+// The radius BattleCreateTrailTask gives the task when the script passes 0,
 // the argument's "use the default" value.
 #define BATTLE_TRAIL_RADIUS_DEFAULT 4
 
@@ -116,7 +113,7 @@ typedef struct {
 #define BATTLE_TRAIL_OT_DEPTH_MAX 0xFFF
 
 // The VRAM slot the current animation frame's texture and CLUT occupy:
-// BattleScriptUploadSpriteFrame uploads the frame's 8x8 tile to (X,Y) and its CLUT to
+// BattleScriptCopyFrameTexture uploads the frame's 8x8 tile to (X,Y) and its CLUT to
 // (X,CLUT_Y), and BattleDrawTrailSegment samples that pair back with GetTPage/GetClut.
 #define BATTLE_FRAME_VRAM_X 0x3F0
 #define BATTLE_FRAME_TEXPAGE_VRAM_Y 0x1F0
@@ -129,35 +126,24 @@ typedef struct {
 extern u8 D_800C3564;
 // The sprite the battle script is currently animating; only its slot index is read.
 extern SpriteData* g_BattleActingSprite;
-extern u8 g_BattleActorSpritesSuspended;
-extern u8 g_BattleCameraIgnoresGearHeight;
 extern u8 g_BattleSavedDrawEnvIsbg;
 extern u8 g_BattleSavedDrawEnvColor[3];
 extern u16 g_BattleSlotSoundPlayedMask;
 extern u16 D_80059454;
-extern u8 g_BattleFrameDrawSuppressed;
-extern u8 g_BattleAudioFadeStarted;
-extern u8 g_BattleScreenFadeBlocked;
-extern u8 g_BattleSlotDrawSuppressed;
-extern u8 g_BattleActorArchiveLoadPending;
-extern u8 g_BattleActorArchiveReady;
-extern s32* g_BattleAudioManager;
 extern BattleSoundBank* g_BattleSoundBankMain;
 extern SVECTOR g_BattleCameraEye;
 extern SVECTOR g_BattleCameraLookAt;
-extern BattleAnimFramePos g_BattleCamera;
+extern BattleCameraWanted g_BattleCamera;
 extern s16 g_BattleActorDelayCounter;
 extern s16 g_BattleDelayCounter;
 extern u16 g_BattleActorSlotMask;
 extern s32 g_AnimScriptExtraTicks;
 extern void* g_BattleDebugSprite;
 
-extern void BattleCopyTexturePagesToActorSlotAreas();
 extern void SoundSetAudioManagerVolumeWithFade(s32* pAudioManager, s32 volume, s32 frames);
 extern void SpriteSetAnimFile(void* pSpriteData, void* pAnimFile);
-extern void BattleAttachCommandRowEffect(s32 slot);
+// The script opcode handlers below are called with one argument list, whatever each one's definition takes.
 extern void BattleActorUpdateFallMotion(SpriteData* pSpriteData);
-extern void BattleSetBattleStateBit(u32 arg0);
 extern void SoundPlaySoundEffectOnFreePair(u32 sound);
 extern void func_801FC898();
 extern void SoundPlaySoundEffectOnLastPair(u32 sound);
@@ -166,19 +152,17 @@ extern void SoundStopElementsById(u32 sound);
 extern void BattleScriptLoadExtraActorFiles(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleScriptFreeExtraActor(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleScriptCommandExtraActor(SpriteData* pSpriteData, u8* pArgs);
-extern void BattleAdvanceToNextTarget(SpriteData* pSpriteData);
 extern void BattleScriptStartColorTint(SpriteData* pSpriteData, u8* pArgs);
-extern void BattleScriptLoadDataAtWordOffset(SpriteData* pSpriteData, u8* pArgs);
+extern void BattleScriptUploadTextures(SpriteData* pSpriteData, u8* pArgs);
 extern void SpritePlayAnimation(SpriteData* pSpriteData, u32 animId);
-extern void BattleRequestStageActorAnim(SpriteData *pSprite);
-extern void BattleSetTaskCallback(SpriteData* pSpriteData, u8* pArgs);
+extern void BattleSetSpriteModelPartsDraw(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleScriptOffsetFrameCluts(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleScriptPlaySpriteAnimation(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleActorUpdateGroundHeightAndTriangle(SpriteData* pSpriteData);
 extern void BattleActorFaceTarget(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleSteerActorStepTowardTarget(SpriteData* pSpriteData, u8* pArgs);
-extern void BattleActorSetDirectionTowardPosition(SpriteData* pSpriteData, u8* pArgs);
-extern void BattleActorCopyVectorFromSource(SpriteData* pSpriteData, u8* pArgs);
+extern void BattleActorSetStepTowardTarget(SpriteData* pSpriteData, u8* pArgs);
+extern void BattleActorCopyLinkedStep(SpriteData* pSpriteData, u8* pArgs);
 extern void WorkListsRemoveEntriesForData(void* pData);
 extern void BattleScriptLoadFixed3(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleReadScriptHalfwords3(s16* pOut, u8* pArgs);
@@ -187,7 +171,7 @@ extern void BattleScriptCall801FC4C4WithActorState(SpriteData* pSpriteData, u8* 
 extern void BattleScriptCall801FC53CWithScaledBytes(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleStartScreenShatter(SpriteData* pSpriteData, u8* pArgs);
 extern void SpriteSetDirection(SpriteData* pSpriteData, s32 direction);
-extern void BattleActorRotateVectorZ(SpriteData* pSpriteData, u8* pArgs);
+extern void BattleActorRotateStepZ(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleSetRotationZFromVelocity(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleSetRotationXFromVelocity(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleSetRotationFromVelocity(SpriteData* pSpriteData, u8* pArgs);
@@ -211,12 +195,17 @@ typedef struct {
     /* 0x30 */ s32 animId;
 } BattleSpriteFollowTask; // Size: 0x34
 
+extern void BattleUpdateTrailTask(WorkListEntry* pWork);
+extern void BattleUpdateSpritePolarMotionTask(WorkListEntry* pWork);
+extern void BattleDrawActorLinePrim(WorkListEntry* pWork);
+extern void BattleDrawLinkedActorLinePrim(WorkListEntry* pWork);
+extern void BattleUpdateDistanceWaitTask(WorkListEntry* pWork);
+extern void BattleUpdateSpriteFollowTask(BattleSpriteFollowTask* pTask);
+
 extern BattleSpriteFollowTask* BattleCreateSpriteFollowTask(SpriteData* pSpriteData, u8* pArgs);
-extern void BattleUpdateSpriteFollowTask();
-extern void BattleSetLinkedSpriteDrawWorkCallback(SpriteData* pSpriteData, u8* pArgs);
-extern void BattleStartSpriteMotionTask(SpriteData* pSpriteData);
-extern void BattleSetSpriteDrawWorkCallback(SpriteData* pSpriteData, u8* pArgs);
-extern void BattleFocusCameraOnSlots(s32 slotMask);
+extern void BattleSetLinkedSpriteLineDraw(SpriteData* pSpriteData, u8* pArgs);
+extern void BattleStartSpritePolarMotionTask(SpriteData* pSpriteData);
+extern void BattleSetSpriteLineDraw(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleClearSpriteDirectionTransforms(SpriteData* pSpriteData, u8* pArgs);
 
 extern long BattleSpriteDistanceToTarget(SpriteData* pSpriteData);
@@ -237,10 +226,6 @@ typedef struct {
 
 extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
 extern u_int HeapFree(void* pMem);
-extern void BattleAllocateArchiveFilePair(s32 arg0);
-extern void BattleFreeActor(s32 arg0);
-extern void BattleCreateActorFromArchive(s32 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4);
-extern void BattleQueueActorCommandOnTempStack(s32 slot, s32 mask, s32 command);
 extern s32 g_GfxOTDepthShift;
 extern MATRIX g_GfxBaseMatrix;
 
@@ -251,7 +236,6 @@ typedef struct {
     /* 0x00 */ WorkListEntry timerEntry;
     /* 0x1C */ WorkListEntry drawEntry;
 } BattleSpriteTask; // Size: 0x38
-
 
 // The sprite's colour as the line primitives copy it: red, green, blue and the
 // primitive code as one word, which the shared SpriteData header's four u8
@@ -321,7 +305,7 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         }
         break;
     case 98:
-        BattleAttachCommandRowEffect(SPRITE_SLOT(pSpriteData));
+        BattleShowSlotCommandResult(SPRITE_SLOT(pSpriteData));
         break;
     case 97: {
         BattleStateWork* pWork;
@@ -363,10 +347,10 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         g_BattleScreenFadeBlocked = 1;
         break;
     case 87:
-        BattleSetBattleStateBit(1);
+        BattleSetActorDrawEnabled(1);
         break;
     case 88:
-        BattleSetBattleStateBit(0);
+        BattleSetActorDrawEnabled(0);
         break;
     case 86: {
         BattleStateWork* pWork;
@@ -426,13 +410,13 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         break;
     case 103:
         pSpriteData->animScriptWaitTimer++;
-        vecA.vx = g_BattleCamera.x - g_BattleCameraEye.vx;
-        vecA.vy = g_BattleCamera.y - g_BattleCameraEye.vy;
-        vecA.vz = g_BattleCamera.z - g_BattleCameraEye.vz;
+        vecA.vx = g_BattleCamera.eyeX - g_BattleCameraEye.vx;
+        vecA.vy = g_BattleCamera.eyeY - g_BattleCameraEye.vy;
+        vecA.vz = g_BattleCamera.eyeZ - g_BattleCameraEye.vz;
         Square0(&vecA, &vecA);
-        vecB.vx = g_BattleCamera.xB - g_BattleCameraLookAt.vx;
-        vecB.vy = g_BattleCamera.yB - g_BattleCameraLookAt.vy;
-        vecB.vz = g_BattleCamera.zB - g_BattleCameraLookAt.vz;
+        vecB.vx = g_BattleCamera.lookAtX - g_BattleCameraLookAt.vx;
+        vecB.vy = g_BattleCamera.lookAtY - g_BattleCameraLookAt.vy;
+        vecB.vz = g_BattleCamera.lookAtZ - g_BattleCameraLookAt.vz;
         Square0(&vecB, &vecB);
         if (SquareRoot0(vecA.vx + vecA.vy + vecA.vz) < 4) {
             if (SquareRoot0(vecB.vx + vecB.vy + vecB.vz) < 4) {
@@ -476,7 +460,7 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         BattleAdvanceToNextTarget(pSpriteData);
         break;
     case 61:
-        BattleScriptUploadSpriteFrame(pSpriteData);
+        BattleScriptCopyFrameTexture(pSpriteData);
         break;
     case 58:
         BattleScriptStartColorTint(pSpriteData, pArgs);
@@ -485,10 +469,10 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         pSpriteData->flags_0xAC.flags &= ~0x20;
         break;
     case 56:
-        BattleScriptLoadDataAtWordOffset(pSpriteData, pArgs);
+        BattleScriptUploadTextures(pSpriteData, pArgs);
         break;
     case 55:
-        g_BattleActorArchiveLoadPending = 1;
+        g_BattleImageLoadPending = 1;
         break;
     case 52:
         stepSpeed = (s8)pArgs[0] * 2;
@@ -514,9 +498,9 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
             if ((pSpriteData->field_0x3C_0 & 3) == 1) {
                 if (pBase->pDirTransforms != NULL) {
                     pBase->offsetY =
-                        ((BattleDirectionTransform*)pSpriteData->pBase->pDirTransforms)[pArgs[0]].translationY;
+                        ((BattleJointTransform*)pSpriteData->pBase->pDirTransforms)[pArgs[0]].translationY;
                     pSpriteData->pBase->offsetX =
-                        ((BattleDirectionTransform*)pSpriteData->pBase->pDirTransforms)[pArgs[0]].translationX;
+                        ((BattleJointTransform*)pSpriteData->pBase->pDirTransforms)[pArgs[0]].translationX;
                 }
             }
         }
@@ -525,7 +509,7 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         BattleRequestStageActorAnim(pSpriteData);
         break;
     case 44:
-        BattleSetTaskCallback(pSpriteData, pArgs);
+        BattleSetSpriteModelPartsDraw(pSpriteData, pArgs);
         break;
     case 39:
         BattleScriptOffsetFrameCluts(pSpriteData, pArgs);
@@ -583,10 +567,10 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         BattleSteerActorStepTowardTarget(pSpriteData, pArgs);
         break;
     case 28:
-        BattleActorSetDirectionTowardPosition(pSpriteData, pArgs);
+        BattleActorSetStepTowardTarget(pSpriteData, pArgs);
         break;
     case 27:
-        BattleActorCopyVectorFromSource(pSpriteData, pArgs);
+        BattleActorCopyLinkedStep(pSpriteData, pArgs);
         break;
     case 26:
         WorkListsRemoveEntriesForData(pSpriteData->field_0x6C);
@@ -634,7 +618,7 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         g_BattleActorSpritesSuspended = 1;
         break;
     case 18:
-        g_BattleSlotDrawSuppressed = 1;
+        g_BattleStageDrawSuppressed = 1;
         g_BattleSavedDrawEnvIsbg = g_BattleStateWork.buffers[0].drawEnv.isbg;
         g_BattleSavedDrawEnvColor[0] = g_BattleStateWork.buffers[0].drawEnv.r0;
         g_BattleSavedDrawEnvColor[1] = g_BattleStateWork.buffers[0].drawEnv.g0;
@@ -652,7 +636,7 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         g_BattleActorSpritesSuspended = 0;
         break;
     case 20:
-        g_BattleSlotDrawSuppressed = 0;
+        g_BattleStageDrawSuppressed = 0;
         g_BattleStateWork.buffers[1].drawEnv.isbg = g_BattleSavedDrawEnvIsbg;
         g_BattleStateWork.buffers[0].drawEnv.isbg = g_BattleSavedDrawEnvIsbg;
         g_BattleStateWork.buffers[0].drawEnv.r0 = g_BattleSavedDrawEnvColor[0];
@@ -684,7 +668,7 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         SpriteSetDirection(pSpriteData, (s8)pArgs[0] << 4);
         break;
     case 13:
-        BattleActorRotateVectorZ(pSpriteData, pArgs);
+        BattleActorRotateStepZ(pSpriteData, pArgs);
         break;
     case 10:
         BattleSetRotationZFromVelocity(pSpriteData, pArgs);
@@ -724,7 +708,7 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         break;
     case 1:
         SpriteEnsureDirTransforms(pSpriteData);
-        BattleCreateDirectionTransformTask(pSpriteData, AnimScriptResolveVariablePointer(pSpriteData, pArgs));
+        BattleCreateTrailTask(pSpriteData, AnimScriptResolveVariablePointer(pSpriteData, pArgs));
         break;
     case 36:
         func_801FC7B0(pSpriteData, pArgs);
@@ -733,7 +717,7 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         func_801FC6FC(pSpriteData, pArgs);
         break;
     case 2:
-        pWork = TimerWorkListFindEntryForDataAndCallback(pSpriteData->field_0x6C, BattleUpdateDirectionTransformTask);
+        pWork = TimerWorkListFindEntryForDataAndCallback(pSpriteData->field_0x6C, BattleUpdateTrailTask);
         if (pWork != NULL) {
             pWork->onFreeCallback(pWork);
         }
@@ -747,13 +731,13 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         }
         break;
     case 30:
-        BattleSetLinkedSpriteDrawWorkCallback(pSpriteData, pArgs);
+        BattleSetLinkedSpriteLineDraw(pSpriteData, pArgs);
         break;
     case 32:
-        BattleStartSpriteMotionTask(pSpriteData);
+        BattleStartSpritePolarMotionTask(pSpriteData);
         break;
     case 5:
-        BattleSetSpriteDrawWorkCallback(pSpriteData, pArgs);
+        BattleSetSpriteLineDraw(pSpriteData, pArgs);
         break;
     case 6:
         BattleFocusCameraOnSlots(1 << SPRITE_SLOT(g_BattleActingSprite));
@@ -781,25 +765,10 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     }
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 // Uploads the current frame's texture and CLUT into the sprite's own slots: the
 // 8x8 tile at the frame descriptor's texture-page rectangle goes to (0x3F0,0x1F0)
 // and its CLUT to (0x3F0,0x1EE).
-void BattleScriptUploadSpriteFrame(SpriteData* pSpriteData) {
+void BattleScriptCopyFrameTexture(SpriteData* pSpriteData) {
     RECT rect;
     SpriteFrameData* pFrame;
     s16 texPage;
@@ -820,8 +789,8 @@ void BattleScriptUploadSpriteFrame(SpriteData* pSpriteData) {
     MoveImage(&rect, BATTLE_FRAME_VRAM_X, BATTLE_FRAME_CLUT_VRAM_Y);
 }
 
-void BattleSetActorDirectionMatrix(SpriteData* pSpriteData, s32 index, MATRIX* pMatrix) {
-    BattleDirectionTransform* pTransform;
+void BattleGetActorJointMatrix(SpriteData* pSpriteData, s32 index, MATRIX* pMatrix) {
+    BattleJointTransform* pTransform;
     SVECTOR rot;
     s32 x;
     s32 y;
@@ -830,7 +799,7 @@ void BattleSetActorDirectionMatrix(SpriteData* pSpriteData, s32 index, MATRIX* p
     if (pSpriteData->pBase == NULL) {
         return;
     }
-    pTransform = (BattleDirectionTransform*)(index * sizeof(BattleDirectionTransform) +
+    pTransform = (BattleJointTransform*)(index * sizeof(BattleJointTransform) +
                                              (mem_addr)pSpriteData->pBase->pDirTransforms);
     y = pTransform->translationY;
     x = pTransform->translationX;
@@ -841,8 +810,8 @@ void BattleSetActorDirectionMatrix(SpriteData* pSpriteData, s32 index, MATRIX* p
     y = (y * scale) / 0x1000;
     x = (x * scale) / 0x1000;
     rot.vx = pTransform->rotationX;
-    rot.vy = ((BattleDirectionTransform*)pSpriteData->pBase->pDirTransforms)[index].rotationY;
-    rot.vz = ((BattleDirectionTransform*)pSpriteData->pBase->pDirTransforms)[index].rotationZ;
+    rot.vy = ((BattleJointTransform*)pSpriteData->pBase->pDirTransforms)[index].rotationY;
+    rot.vz = ((BattleJointTransform*)pSpriteData->pBase->pDirTransforms)[index].rotationZ;
     RotMatrix(&rot, pMatrix);
     pMatrix->t[0] = pSpriteData->pBase->transformMatrix.t[0] + x;
     pMatrix->t[1] = pSpriteData->pBase->transformMatrix.t[1] + y;
@@ -853,7 +822,7 @@ void BattleReadTrailPoints(SpriteData* pSpriteData, SVECTOR* pOut) {
     s32 i;
     s32 x;
     s32 y;
-    BattleDirectionTransform* pTransform;
+    BattleJointTransform* pTransform;
 
     if ((pSpriteData->field_0x3C_0 & 3) != 1) {
         return;
@@ -865,7 +834,7 @@ void BattleReadTrailPoints(SpriteData* pSpriteData, SVECTOR* pOut) {
         return;
     }
     for (i = 0; i != BATTLE_TRAIL_SEGMENTS; i++, pOut++) {
-        pTransform = (BattleDirectionTransform*)(g_BattleTrailTransformIndices[i] * sizeof(BattleDirectionTransform) +
+        pTransform = (BattleJointTransform*)(g_BattleTrailTransformIndices[i] * sizeof(BattleJointTransform) +
                                                  (mem_addr)pSpriteData->pBase->pDirTransforms);
         x = pTransform->translationX;
         y = pTransform->translationY;
@@ -1014,15 +983,13 @@ void BattleDrawTrailSegment(VECTOR* pFrom, VECTOR* pTo) {
     g_BattleTrailSegmentCount.count++;
 }
 
-
-
 // The trail renderer's per-frame tick: it publishes the direction-transform task's state
 // through the four globals the trail quads read back, re-fills the cached corners when the
 // sprite's animation frame changed, and lerps the last four corners halfway to the target.
 // The head reads the two sprite halfwords BEFORE the first store on purpose - cdk's
 // scheduler only keeps them above it when the source reads them there.
-void BattleUpdateDirectionTransformTask(WorkListEntry* pWork) {
-    BattleDirectionTask* pTask;
+void BattleUpdateTrailTask(WorkListEntry* pWork) {
+    BattleTrailTask* pTask;
     SpriteData* pSpriteData;
     u16 radius;
     u16 otDepth;
@@ -1065,20 +1032,19 @@ void BattleUpdateDirectionTransformTask(WorkListEntry* pWork) {
     pTask->timerTask.onFreeCallback(pTask);
 }
 
-
-void BattleProcessDirectionTransformTask(WorkListEntry* pWork) {
-    BattleDirectionTask* pTask;
+void BattleDrawTrailTask(WorkListEntry* pWork) {
+    BattleTrailTask* pTask;
 
     pTask = pWork->pData;
     func_8001E148(pTask->pSpriteData);
     BattleEmitTrailSegments(BATTLE_TRAIL_SEGMENTS, pTask->curPos, BattleDrawTrailSegment);
 }
 
-void BattleCreateDirectionTransformTask(SpriteData* pSpriteData, u8* pArgs) {
-    BattleDirectionTask* pTask;
+void BattleCreateTrailTask(SpriteData* pSpriteData, u8* pArgs) {
+    BattleTrailTask* pTask;
 
-    pTask = WorkListsAddTasks(sizeof(BattleDirectionTask), pSpriteData->field_0x6C, BattleUpdateDirectionTransformTask,
-                              BattleProcessDirectionTransformTask, NULL);
+    pTask = WorkListsAddTasks(sizeof(BattleTrailTask), pSpriteData->field_0x6C, BattleUpdateTrailTask,
+                              BattleDrawTrailTask, NULL);
     pTask->pSpriteData = pSpriteData;
     // Read as unsigned: curSpriteFrame is s16 in the struct but -1 is a valid frame
     pTask->curSpriteFrame = *(u16*)&pSpriteData->curSpriteFrame;
@@ -1216,7 +1182,7 @@ BattleSpriteFollowTask* BattleCreateSpriteFollowTask(SpriteData* pSpriteData, u8
     BattleUpdateSpriteFollowTask(pTask);
     return pTask;
 }
-void BattleIntegrateSpriteVelocityTask(WorkListEntry* pWork) {
+void BattleUpdateSpritePolarMotionTask(WorkListEntry* pWork) {
     MATRIX matrix;
     SVECTOR forward;
     SVECTOR angles;
@@ -1243,12 +1209,12 @@ void BattleIntegrateSpriteVelocityTask(WorkListEntry* pWork) {
         pWork->onFreeCallback(pWork);
     }
 }
-void BattleStartSpriteMotionTask(SpriteData* pSpriteData) {
+void BattleStartSpritePolarMotionTask(SpriteData* pSpriteData) {
     BattleSpriteTask* pTask;
 
     pSpriteData->curSpriteFrame = 1;
     pTask = pSpriteData->field_0x6C;
-    TimerWorkListSetTaskCallback(&pTask->timerEntry, BattleIntegrateSpriteVelocityTask);
+    TimerWorkListSetTaskCallback(&pTask->timerEntry, BattleUpdateSpritePolarMotionTask);
 }
 
 // The pBuf variable is load-bearing: it must stay live past the pLine assignment,
@@ -1319,7 +1285,7 @@ void BattleDrawActorLinePrim(WorkListEntry* pWork) {
     setDrawTPage(pTpage, 0, 0, getTPage(0, abr - 1, 0, 0));
     AddPrim(&g_GfxCurOT[otz], pTpage);
 }
-void BattleSetSpriteDrawWorkCallback(SpriteData* pSpriteData, u8* pArgs) {
+void BattleSetSpriteLineDraw(SpriteData* pSpriteData, u8* pArgs) {
     BattleSpriteTask* pTask;
 
     pSpriteData->curSpriteFrame = 1;
@@ -1391,7 +1357,7 @@ void BattleDrawLinkedActorLinePrim(WorkListEntry* pWork) {
     setDrawTPage(pTpage, 0, 0, getTPage(0, abr - 1, 0, 0));
     AddPrim(&g_GfxCurOT[otz], pTpage);
 }
-void BattleSetLinkedSpriteDrawWorkCallback(SpriteData* pSpriteData, u8* pArgs) {
+void BattleSetLinkedSpriteLineDraw(SpriteData* pSpriteData, u8* pArgs) {
     BattleSpriteTask* pTask;
 
     pSpriteData->curSpriteFrame = 1;
@@ -1405,7 +1371,7 @@ void BattleScriptLoadExtraActorFiles(SpriteData* pSpriteData, u8* pArgs) {
     pBlock = HeapAlloc(0x4000, 1);
     SetTempStack(pBlock + 0x3E00);
     g_BattleActorDelayCounter = 0;
-    BattleAllocateArchiveFilePair(pArgs[0]);
+    BattleLoadArchiveFilePair(pArgs[0]);
     ResetTempStack();
     HeapFree(pBlock);
 }

@@ -10,6 +10,8 @@
 #include "battle/sprite.h"
 #include "battle/state.h"
 #include "psyq/libetc.h"
+#include "battle/menu.h"
+#include "battle/scene.h"
 
 // The word g_DebugTable names, read through its fixed address: as a literal address the
 // load stays inside the wait loop below, where a symbol's would be hoisted out of it.
@@ -17,14 +19,12 @@
 extern void SoundFreeWdsEntry(SoundWDSEntry *pWds);
 extern void SoundRemoveSedsEntry(void *pSoundFile);
 extern SoundWDSEntry *g_BattleWdsEntry;
-extern SoundWDSEntry *SoundLoadWdsFile(SoundWDSEntry *pWdsFile, s32 arg1);
+extern SoundWDSEntry *SoundLoadWdsFile(SoundWDSEntry *pWdsFile, s32 pUnk);
 extern void SoundAddSedsEntry(SoundFile *pSoundFile);
-extern s16 SoundGetPendingSpuCommandType(s32 arg0);
+extern s16 SoundGetPendingSpuCommandType(s32 flags);
 extern void SpriteSetupAnimPackage(SpriteAnimPackage *pAnimPackage, SpriteAnimPackageFileHeader *pAnimPackageFile,
                                    SVEC2 tex, SVEC2 clut, u32 field_0x3C_1);
 extern SpriteAnimPackage g_SpriteAnimPackageDirs6;
-extern u8 g_BattleSoundArchiveLoaded;
-extern u8 g_BattleActorArchiveReady;
 // Prototyped on purpose: an implicit memcpy declaration makes cdk cc1 emit the
 // memcpy-to-bcopy builtin (swapped arguments, `jal bcopy`), and retail calls memcpy.
 extern void* memcpy(u_char* pDst, u_char* pSrc, int size);
@@ -180,9 +180,9 @@ typedef struct {
     /* 0x4 */ s32 weight1;
     /* 0x8 */ s32 weight2;
     /* 0xC */ s32 weight3;
-} BattleDirectionMatrixRow; // Size: 0x10
+} BattleSplineWeightRow; // Size: 0x10
 
-extern BattleDirectionMatrixRow *g_BattleSplineWeights;
+extern BattleSplineWeightRow *g_BattleSplineWeights;
 
 // Rotates one direction group's four source vectors, sums them into pOut and
 // quarters the sum - the average a trail segment is built from. Group numbers
@@ -305,12 +305,8 @@ void BattleRemoveSedsEntries(s32 *pBuffer) {
 }
 
 extern u8 g_AnimScriptCommandLengths[]; // per-opcode instruction length, indexed by the opcode byte
-extern s32 g_BattleCommandRowIndex;
 extern SpriteData *g_BattleActingSprite;
-extern s16 g_BattleActorListCount;
 extern s32 g_BattleActorList[];
-extern u8 g_BattleQueuedCommandsRunning;
-extern u8 g_BattleAnimScriptHalted;
 extern s32 g_WorkListCurTimer;
 extern SVECTOR g_BattleCameraEye;
 extern SVECTOR g_BattleCameraLookAt;
@@ -328,24 +324,20 @@ extern s16 SpriteComputeAngleFromPoints(DVECTOR from, DVECTOR to);
 extern void SpriteSetDirection(SpriteData *pSpriteData, s16 direction);
 extern void func_800223B0(SpriteData* pSpriteData, s32 animId);
 extern void SpritePlayAnimation(SpriteData *pSpriteData, s32 animId);
-extern void BattleRunSpriteScriptOp(SpriteData *pSpriteData, s32 arg1, void *pValue);
-extern s32 BattleGetScreenFadeAbr(void);
-extern void BattleStartScreenFade(s32 frames, s32 abr, u8 r, u8 g, u8 b);
-extern void BattleCreateTimedShakeTask(SVECTOR *pTarget, s32 frames);
+// Some declarations here name an object by this unit's own view type, where the definition has another.
+extern void BattleRunSpriteScriptOp(SpriteData *pSpriteData, s32 mode, void *pValue);
+extern void BattleEaseShakeTo(SVECTOR *pTarget, s32 frames);
 extern void func_80023538(SpriteData *pSpriteData, u8 *pScript);
 extern void BattleCreateActorDistanceWaitTask(SpriteData *pSpriteData, s32 minDistance, void *pCallback);
 extern void BattleActorUpdateFallMotion(SpriteData *pSpriteData);
 extern void BattleActorStartJumpToTarget(SpriteData *pSpriteData);
 extern s32 ArchiveDataSync(void);
-extern void BattleUpdateCommandRows(void);
 extern s32 BattleFindTargetIndex(SpriteData *pSpriteData);
-extern void BattleAdvanceToNextTarget(SpriteData *pSpriteData);
 extern void GfxQueueSpriteTileData(void *pData);
-extern u8 *BattleGetFrame(u8 *pBase, s32 n);
 extern s32 BattleGetPrimitiveBufferSize(void *pFrame);
-extern void BattleModelScaleParts(void *pFrame, s32 shift);
+extern void BattleModelScaleVertices(void *pFrame, s32 shift);
 extern void BattleExpandModelPrims(void *pFrame, u8 *pDst, s32 mode, u8 shadeTex);
-extern void BattleQueueActorCommandPreservingSelection(u16 arg0, u16 arg1, void *arg2);
+extern void BattleQueueActorCommandPreservingSelection(u16 actorSlot, u16 actorMask, void *command);
 extern void *AnimScriptResolveVariablePointer(SpriteData *pSpriteData, u8 *pIndex);
 extern void AnimScriptStackPushU24(SpriteData *pSpriteData, s32 value);
 extern s32 AnimScriptStackPopU24(SpriteData *pSpriteData);
@@ -441,7 +433,7 @@ dispatch:
 
             pParams = (u8 *)(pArgs + SCRIPT_WORD_AT(pArgs));
             SpriteSetSVec(&vec, pParams[0], pParams[1], pParams[2]);
-            BattleCreateTimedShakeTask(&vec, pParams[3]);
+            BattleEaseShakeTo(&vec, pParams[3]);
             break;
         }
         case 0xE3: {
@@ -676,7 +668,7 @@ dispatch:
                 size = BattleGetPrimitiveBufferSize(BattleGetFrame(pFrames, 0));
                 pBuffer = HeapAlloc(size * 2, 0);
                 if (pSpriteData->field_0x3A != 0) {
-                    BattleModelScaleParts(BattleGetFrame(pFrames, 0), 3);
+                    BattleModelScaleVertices(BattleGetFrame(pFrames, 0), 3);
                 }
                 BattleExpandModelPrims(BattleGetFrame(pFrames, 0), pBuffer,
                                        SPRITE_BITS(pSpriteData)->unk3C_5, pSpriteData->prim & 1);
@@ -691,7 +683,7 @@ dispatch:
             break;
         }
         case 0x8B:
-            BattleUpdateCommandRows();
+            BattleShowCommandResults();
             break;
         case 0xBE: {
             s32 value;
