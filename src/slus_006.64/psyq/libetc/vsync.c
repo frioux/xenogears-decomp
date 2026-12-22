@@ -42,14 +42,14 @@ int Vsync(int mode) {
     return nResult;
 }
 
-extern char D_800193C4; // "VSync: timeout\n"
+extern char g_VsyncTimeoutText; // "VSync: timeout\n"
 static void v_wait(int count, int max) {
     volatile int timeout[2];
 
     timeout[0] = max << 0xF;
     while (g_VsyncInterruptCount < count) {
         if (!timeout[0]--) {
-            puts(&D_800193C4);
+            puts(&g_VsyncTimeoutText);
             ChangeClearPAD(0);
             ChangeClearRCnt(3, 0);
             return;

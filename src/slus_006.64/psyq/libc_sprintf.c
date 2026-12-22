@@ -35,8 +35,8 @@ typedef struct {
 } SprintfFormat; // Size: 0xC
 
 extern SprintfFormat g_SprintfFormatDefault;
-extern const char D_80018BF0[]; // .rodata, "0123456789ABCDEF"
-extern const char D_80018C04[]; // .rodata, "0123456789abcdef"
+extern const char g_SprintfHexDigitsUpper[]; // .rodata, "0123456789ABCDEF"
+extern const char g_SprintfHexDigitsLower[]; // .rodata, "0123456789abcdef"
 
 // `long` and `int` have the same size here, so testing SPRINTF_FLAG_LONG leaves no
 // instructions behind, only the block boundary before the SHORT test. `ap` is read
@@ -219,11 +219,11 @@ int Sprintf(char* pDst, char* pFormat, ...) {
                 // fall through
 
             case 'X':
-                pDigit = D_80018BF0;
+                pDigit = g_SprintfHexDigitsUpper;
                 goto hex;
 
             case 'x':
-                pDigit = D_80018C04;
+                pDigit = g_SprintfHexDigitsLower;
 
             hex:
                 if (fmt.u.flags & SPRINTF_FLAG_LONG)

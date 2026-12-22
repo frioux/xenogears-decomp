@@ -1,7 +1,7 @@
 #include "common.h"
 #include "psyq/libcd.h"
 
-extern char D_80018CE4; // "none"
+extern char g_CdNoneText; // "none"
 
 /**
  * State
@@ -71,14 +71,14 @@ int CdSetDebug(int level) {
 
 char* CdComstr(u_char com) {
     if (com >= 0x1c) {
-        return &D_80018CE4;
+        return &g_CdNoneText;
     }
     return CD_comstr[com];
 }
 
 char* CdIntstr(u_char intr) {
     if (intr >= 7) {
-        return &D_80018CE4;
+        return &g_CdNoneText;
     }
     return CD_intstr[intr];
 }

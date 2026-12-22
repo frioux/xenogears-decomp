@@ -5,7 +5,7 @@
 // See psyq/libapi_2.
 
 // Two data words, not code.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi_2_b", func_8004BED0);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi_2_b", g_LibapiVersionStamp);
 
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi_2_b", _96_remove);
 

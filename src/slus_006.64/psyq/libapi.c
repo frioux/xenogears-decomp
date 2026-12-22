@@ -16,19 +16,19 @@ extern volatile long g_InterruptStatusMasks[4];
 
 extern long g_InitPadFlag;
 extern u_char *g_pJoyDataRegister;
-extern volatile u_long *D_8005641C; // I_STAT, then I_MASK
+extern volatile u_long *g_pPadInterruptRegisters; // I_STAT, then I_MASK
 extern u_long g_PadIntrEntry;
-extern u_long D_8005A204;
-extern u_long D_8005A208;
-extern u_long D_8005A20C;
+extern u_long g_PadIntrEntryHandler;
+extern u_long g_PadIntrEntryVerifier;
+extern u_long g_PadIntrEntryUnused;
 
-extern int func_8004092C(void);
-extern int func_800409AC(void);
-extern int func_800409E4(void);
-extern int func_80040A4C(void);
-extern void func_80040ABC(char *buf1, long len1, char *buf2, long len2);
-extern void func_80040B00(void);
-extern void func_80040BA4(void);
+extern int PadEnqueueIntrHandler(void);
+extern int PadDequeueIntrHandler(void);
+extern int PadIntrHandler(void);
+extern int PadIntrVerifier(void);
+extern void PAD_init2(char *buf1, long len1, char *buf2, long len2);
+extern void DisablePAD(void);
+extern void _patch_pad_send(void);
 extern void _remove_ChgclrPAD(char *buf1, long len1, char *buf2, long len2);
 extern void _patch_pad(void);
 extern void InitPAD2(char *buf1, long len1, char *buf2, long len2);
@@ -38,7 +38,7 @@ extern int SysEnqIntRP(int prio, u_long *pEntry);
 extern int SysDeqIntRP(int prio, u_long *pEntry);
 
 /* The seven B0/C0 BIOS call gates of this unit -- ChangeClearPAD (0xB0/0x5B),
-   InitPAD2, StartPAD2, StopPAD2 (0xB0/0x12, 0x13, 0x14), func_80040ABC
+   InitPAD2, StartPAD2, StopPAD2 (0xB0/0x12, 0x13, 0x14), PAD_init2
    (0xB0/0x15), SysEnqIntRP, SysDeqIntRP (0xC0/0x2, 0x3) -- are hand-written
    assembly in Psy-Q's libapi, not compiled C: LIBAPI/A91.OBJ, A18.OBJ, A19.OBJ
    and A20.OBJ for the PAD ones, L02.OBJ and L03.OBJ for SysEnqIntRP and
@@ -142,9 +142,9 @@ long PAD_init(char *buf1, long len1, char *buf2, long len2) {
     _patch_pad();
     ExitCriticalSection();
     ChangeClearPAD(0);
-    func_8004092C();
-    func_80040ABC(buf1, len1, buf2, len2);
-    func_80040BA4();
+    PadEnqueueIntrHandler();
+    PAD_init2(buf1, len1, buf2, len2);
+    _patch_pad_send();
     g_InitPadFlag = 1;
     return 1;
 }
@@ -155,9 +155,9 @@ long InitPAD(char *buf1, long len1, char *buf2, long len2) {
     _patch_pad();
     ExitCriticalSection();
     ChangeClearPAD(0);
-    func_8004092C();
+    PadEnqueueIntrHandler();
     InitPAD2(buf1, len1, buf2, len2);
-    func_80040BA4();
+    _patch_pad_send();
     g_InitPadFlag = 1;
     return 1;
 }
@@ -169,36 +169,36 @@ long StartPAD(void) {
 }
 
 void StopPAD(void) {
-    func_80040B00();
+    DisablePAD();
     StopPAD2();
-    func_800409AC();
+    PadDequeueIntrHandler();
     g_InitPadFlag = 0;
 }
 
-int func_8004092C(void) {
+int PadEnqueueIntrHandler(void) {
     u_long *pEntry;
 
     EnterCriticalSection();
     // the entry handed to the interrupt handler starts 4 bytes before the handlers
-    pEntry = &D_8005A204;
-    pEntry[0] = (u_long)func_800409E4;
-    D_8005A208 = (u_long)func_80040A4C;
+    pEntry = &g_PadIntrEntryHandler;
+    pEntry[0] = (u_long)PadIntrHandler;
+    g_PadIntrEntryVerifier = (u_long)PadIntrVerifier;
     g_PadIntrEntry = 0;
-    D_8005A20C = 0;
+    g_PadIntrEntryUnused = 0;
     SysDeqIntRP(1, pEntry - 1);
     SysEnqIntRP(1, pEntry - 1);
     ExitCriticalSection();
     return 1;
 }
 
-int func_800409AC(void) {
+int PadDequeueIntrHandler(void) {
     EnterCriticalSection();
     SysDeqIntRP(1, &g_PadIntrEntry);
     ExitCriticalSection();
     return 1;
 }
 
-int func_800409E4(void) {
+int PadIntrHandler(void) {
     volatile int nDelay;
     s32 pad[2]; // unused: reproduces the original's 0x8-byte frame
 
@@ -210,10 +210,10 @@ int func_800409E4(void) {
 
 // The verifier of the pad interrupt entry: true when a vertical blank is both
 // enabled (I_MASK) and pending (I_STAT).
-int func_80040A4C(void) {
+int PadIntrVerifier(void) {
     u_char pending = 0;
 
-    if ((D_8005641C[1] & 1) && (D_8005641C[0] & 1))
+    if ((g_pPadInterruptRegisters[1] & 1) && (g_pPadInterruptRegisters[0] & 1))
         return 1;
     return pending;
 }
@@ -224,7 +224,7 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi", StartPAD2);
 
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi", StopPAD2);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi", func_80040ABC);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi", PAD_init2);
 
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi", SysEnqIntRP);
 
@@ -240,7 +240,7 @@ sw ra, jalr v0, lw ra, addiu sp,24, jr ra -- no sibling call is even attempted
 for an indirect callee, so no C spelling can reach this. Target is retail asm.
 */
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi", func_80040B00);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi", DisablePAD);
 /* Same blocker as EnablePAD: hand-written tail jump through D_800593B0; gcc makes
    a 24-byte frame plus jalr (0%). */
 

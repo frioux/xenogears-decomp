@@ -104,25 +104,25 @@ void* startIntr() {
     return &g_InterruptEnvironment;
 }
 
-extern char D_80019408; // "unexpected interrupt(%04x)\n"
-extern char D_80019424; // "intr timeout(%04x:%04x)\n"
+extern char g_IntrUnexpectedFormat; // "unexpected interrupt(%04x)\n"
+extern char g_IntrTimeoutFormat; // "intr timeout(%04x:%04x)\n"
 
 // The original object reaches these two fields through their own symbols at
 // g_InterruptEnvironment+2 and +0x30, not through the struct base.
-extern u_short D_800578A6; // inInterrupt
-extern u_short D_800578D4; // enabledInterruptsMask
+extern u_short g_IntrInHandler; // inInterrupt
+extern u_short g_IntrEnabledMask; // enabledInterruptsMask
 
 void trapIntr(void) {
     int i;
     u_short mask;
 
     if (g_InterruptEnvironment.interruptsInitialized == 0) {
-        printf(&D_80019408, *g_pI_STAT);
+        printf(&g_IntrUnexpectedFormat, *g_pI_STAT);
         ReturnFromException();
     }
 
-    D_800578A6 = 1;
-    while ((mask = D_800578D4 & *g_pI_STAT & *g_pI_MASK) != 0) {
+    g_IntrInHandler = 1;
+    while ((mask = g_IntrEnabledMask & *g_pI_STAT & *g_pI_MASK) != 0) {
         for (i = 0; mask && i < INTR_HANDLER_COUNT; ++i, mask >>= 1) {
             if (mask & 1) {
                 *g_pI_STAT = ~(1 << i);
@@ -135,7 +135,7 @@ void trapIntr(void) {
 
     if (*g_pI_STAT & *g_pI_MASK) {
         if (g_IntrTimeoutCount++ > INTR_TIMEOUT_LIMIT) {
-            printf(&D_80019424, *g_pI_STAT, *g_pI_MASK);
+            printf(&g_IntrTimeoutFormat, *g_pI_STAT, *g_pI_MASK);
             g_IntrTimeoutCount = 0;
             *g_pI_STAT = 0;
         }
@@ -143,7 +143,7 @@ void trapIntr(void) {
         g_IntrTimeoutCount = 0;
     }
 
-    D_800578A6 = 0;
+    g_IntrInHandler = 0;
     ReturnFromException();
 }
 

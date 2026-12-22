@@ -8,7 +8,7 @@
 extern u8 g_DebugPageIndex;
 extern s32* g_DebuggerState;
 extern u8 g_BattleExitState;
-extern u8 D_800D3338;
+extern u8 g_BattleExitPlaysMovie;
 extern u8 g_GameResumeScene;
 extern u8 g_GameEncounterLoadPending;
 extern u16 g_NextMapId;
@@ -37,7 +37,7 @@ void GameSetUpDisplayAndChangeState(void) {
     BattleRunScene();
 
     if (g_BattleExitState == 1 || g_BattleExitState == 0x40 || g_BattleExitState == 0x21) {
-        if (D_800D3338 != 0) {
+        if (g_BattleExitPlaysMovie != 0) {
             gameState = 6;
         } else if (g_GameResumeScene == 0) {
             if ((g_NextMapId & 0x7FF) < 0x400) {
@@ -65,7 +65,7 @@ void GameSetUpDisplayAndChangeState(void) {
     MainLoop(0);
 }
 
-extern DISPENV D_800C4A7C;
+extern DISPENV g_BattleDispEnv;
 extern s32 ArchiveNoOp();
 
 void SystemInitializeDisplayEnvironments(void) {
@@ -79,7 +79,7 @@ void SystemInitializeDisplayEnvironments(void) {
     SetGeomOffset(0xA0, 0xB4);
     SetGeomScreen(0x200);
 
-    pEnv = (u8*)&D_800C4A7C;
+    pEnv = (u8*)&g_BattleDispEnv;
     SetDefDispEnv((DISPENV*)pEnv, 0, 0xE0, 0x140, 0xE0);
     pDrawEnv = (DRAWENV*)pEnv - 1;
     SetDefDrawEnv(pDrawEnv, 0, 0, 0x140, 0xE0);

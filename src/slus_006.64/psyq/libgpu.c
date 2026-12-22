@@ -33,43 +33,43 @@ typedef struct {
     /* 0x3C */ int (*unk3C)(int mode);
 } GpuSysFuncs; // Size: 0x40
 
-extern char D_8001908C[]; // "ResetGraph:jtb=%08x,env=%08x\n"
-extern char D_800190AC[]; // "ResetGraph(%d)...\n"
-extern char D_800190D8[]; // "SetGraphDebug:level:%d,type:%d reverse:%d\n"
-extern char D_800190C0[]; // "SetGraphReverse(%d)...\n"
-extern char D_80019104[]; // "SetGrapQue(%d)...\n"
-extern char D_80019134[]; // "SetDispMask(%d)...\n"
-extern char D_80019148[]; // "DrawSync(%d)...\n"
-extern char D_80019180[]; // "ClearImage"
-extern char D_8001915C[]; // "%s:bad RECT"
-extern char D_80019168[]; // "(%d,%d)-(%d,%d)\n"
-extern char D_8001917C[]; // "%s:"
-extern char D_8001918C[]; // "LoadImage"
-extern char D_80019198[]; // "StoreImage"
-extern char D_800191A4[]; // "MoveImage"
-extern char D_800191B0[]; // "ClearOTag(%08x,%d)...\n"
-extern char D_800191C8[]; // "ClearOTagR(%08x,%d)...\n"
-extern char D_800191E0[]; // "DrawOTag(%08x)...\n"
-extern char D_800191F4[]; // "PutDrawEnv(%08x)...\n"
-extern char D_80019228[]; // "PutDispEnv(%08x)...\n"
-extern char D_8001920C[]; // "DrawOTagEnv(%08x,%08x)...\n"
+extern char g_GpuResetGraphInitFormat[]; // "ResetGraph:jtb=%08x,env=%08x\n"
+extern char g_GpuResetGraphFormat[]; // "ResetGraph(%d)...\n"
+extern char g_GpuSetGraphDebugFormat[]; // "SetGraphDebug:level:%d,type:%d reverse:%d\n"
+extern char g_GpuSetGraphReverseFormat[]; // "SetGraphReverse(%d)...\n"
+extern char g_GpuSetGraphQueueFormat[]; // "SetGrapQue(%d)...\n"
+extern char g_GpuSetDispMaskFormat[]; // "SetDispMask(%d)...\n"
+extern char g_GpuDrawSyncFormat[]; // "DrawSync(%d)...\n"
+extern char g_GpuClearImageName[]; // "ClearImage"
+extern char g_GpuBadRectFormat[]; // "%s:bad RECT"
+extern char g_GpuRectFormat[]; // "(%d,%d)-(%d,%d)\n"
+extern char g_GpuFuncNameFormat[]; // "%s:"
+extern char g_GpuLoadImageName[]; // "LoadImage"
+extern char g_GpuStoreImageName[]; // "StoreImage"
+extern char g_GpuMoveImageName[]; // "MoveImage"
+extern char g_GpuClearOTagFormat[]; // "ClearOTag(%08x,%d)...\n"
+extern char g_GpuClearOTagRFormat[]; // "ClearOTagR(%08x,%d)...\n"
+extern char g_GpuDrawOTagFormat[]; // "DrawOTag(%08x)...\n"
+extern char g_GpuPutDrawEnvFormat[]; // "PutDrawEnv(%08x)...\n"
+extern char g_GpuPutDispEnvFormat[]; // "PutDispEnv(%08x)...\n"
+extern char g_GpuDrawOTagEnvFormat[]; // "DrawOTagEnv(%08x,%08x)...\n"
 
 extern GpuSysFuncs *g_GpuSysFuncs;
 extern u_char g_GraphType;
 extern u_char g_GraphQue;
 extern u_char g_GraphReverse;
-extern char D_8005698C;
+extern char g_GpuTerminatorPrim;
 
 extern short g_GpuScreenWidth;
 extern short g_GpuScreenHeight;
 
 // MoveImage's VRAM-to-VRAM copy packet: tag, 0x80000000 command, source,
 // destination and size
-extern u_long D_80056978[5];
+extern u_long g_GpuMoveImagePacket[5];
 
 extern GpuSysFuncs g_GpuSysFuncsTable; // the driver table g_GpuSysFuncs points at
-extern u_int D_80056950[];     // draw-mode table: clip width/height per mode
-extern u_int D_80056964[];     // draw-mode table: VRAM height per mode
+extern u_int g_GpuScreenWidthByType[];     // draw-mode table: clip width/height per mode
+extern u_int g_GpuScreenHeightByType[];     // draw-mode table: VRAM height per mode
 
 extern void GPU_cw(u_long value);
 extern u_char GpuResetGraph(int mode);
@@ -351,7 +351,7 @@ int ResetGraph(int mode) {
     switch (mode & 7) {
     case 0:
     case 3:
-        printf(D_8001908C, &g_GpuSysFuncsTable, &g_GraphType);
+        printf(g_GpuResetGraphInitFormat, &g_GpuSysFuncsTable, &g_GraphType);
     case 5:
         pLevel = &g_GraphType;
         GpuMemset(pLevel, 0, 0x80);
@@ -360,14 +360,14 @@ int ResetGraph(int mode) {
         nMode = GpuResetGraph(mode);
         *pLevel = nMode;
         g_GraphQue = 1;
-        g_GpuScreenWidth = *(pWidth = &D_80056950[nMode]);
-        g_GpuScreenHeight = *(pHeight = &D_80056964[nMode]);
+        g_GpuScreenWidth = *(pWidth = &g_GpuScreenWidthByType[nMode]);
+        g_GpuScreenHeight = *(pHeight = &g_GpuScreenHeightByType[nMode]);
         GpuMemset(pLevel + 0x10, -1, sizeof(DRAWENV));
         GpuMemset(pLevel + 0x6C, -1, sizeof(DISPENV));
         return *pLevel;
     default:
         if (g_GraphDebugLevel >= 2)
-            g_GpuPrintf(D_800190AC, mode);
+            g_GpuPrintf(g_GpuResetGraphFormat, mode);
         g_GpuSysFuncs->unk34(1);
         break;
     }
@@ -379,7 +379,7 @@ int SetGraphReverse(int mode) {
     int nPrev = *pReverse;
 
     if (g_GraphDebugLevel >= 2)
-        g_GpuPrintf(D_800190C0, mode);
+        g_GpuPrintf(g_GpuSetGraphReverseFormat, mode);
 
     *pReverse = mode;
     nStatus = g_GpuSysFuncs->unk28(8);
@@ -407,7 +407,7 @@ int SetGraphDebug(int level) {
 
     *pLevel = level;
     if (nLevel)
-        g_GpuPrintf(&D_800190D8, nLevel, g_GraphType, g_GraphReverse);
+        g_GpuPrintf(&g_GpuSetGraphDebugFormat, nLevel, g_GraphType, g_GraphReverse);
     return nPrev;
 }
 
@@ -416,7 +416,7 @@ int SetGraphQue(int que) {
     int nPrev = *pQue;
 
     if (g_GraphDebugLevel >= 2)
-        g_GpuPrintf(&D_80019104, que);
+        g_GpuPrintf(&g_GpuSetGraphQueueFormat, que);
 
     if (que != *pQue) {
         g_GpuSysFuncs->unk34(1);
@@ -434,12 +434,12 @@ int GetGraphDebug(void) {
     return g_GraphDebugLevel;
 }
 
-extern char D_80019118; // "DrawSyncCallback(%08x)...\n"
+extern char g_GpuDrawSyncCallbackFormat; // "DrawSyncCallback(%08x)...\n"
 u_long DrawSyncCallback(void (*pCallbackFn)()) {
     void (*pPrevCallbackFn)();
 
     if (g_GraphDebugLevel >= 2)
-        g_GpuPrintf(&D_80019118, pCallbackFn);
+        g_GpuPrintf(&g_GpuDrawSyncCallbackFormat, pCallbackFn);
 
     pPrevCallbackFn = g_DrawSyncCallbackFn;
     g_DrawSyncCallbackFn = pCallbackFn;
@@ -450,7 +450,7 @@ void SetDispMask(int mask) {
     u_char *pLevel = &g_GraphDebugLevel;
 
     if (*pLevel >= 2)
-        g_GpuPrintf(&D_80019134, mask);
+        g_GpuPrintf(&g_GpuSetDispMaskFormat, mask);
 
     // 0x6A past the debug level is g_GpuDispEnv; the original reaches it from here
     if (mask == 0)
@@ -461,7 +461,7 @@ void SetDispMask(int mask) {
 
 int DrawSync(int mode) {
     if (g_GraphDebugLevel >= 2)
-        g_GpuPrintf(&D_80019148, mode);
+        g_GpuPrintf(&g_GpuDrawSyncFormat, mode);
 
     return g_GpuSysFuncs->unk3C(mode);
 }
@@ -474,53 +474,53 @@ int CheckPrim(char *name, u_long *pRect) {
         if (rect->w > g_GpuScreenWidth || rect->w + rect->x > g_GpuScreenWidth ||
             rect->y > g_GpuScreenHeight || rect->y + rect->h > g_GpuScreenHeight ||
             rect->w <= 0 || rect->x < 0 || rect->y < 0 || rect->h <= 0) {
-            g_GpuPrintf(D_8001915C, name);
-            g_GpuPrintf(D_80019168, rect->x, rect->y, rect->w, rect->h);
+            g_GpuPrintf(g_GpuBadRectFormat, name);
+            g_GpuPrintf(g_GpuRectFormat, rect->x, rect->y, rect->w, rect->h);
         }
         break;
     case 2:
-        g_GpuPrintf(D_8001917C, name);
-        g_GpuPrintf(D_80019168, rect->x, rect->y, rect->w, rect->h);
+        g_GpuPrintf(g_GpuFuncNameFormat, name);
+        g_GpuPrintf(g_GpuRectFormat, rect->x, rect->y, rect->w, rect->h);
         break;
     }
 }
 
 int ClearImage(RECT *rect, u_char r, u_char g, u_char b) {
-    CheckPrim(D_80019180, (u_long*)rect);
+    CheckPrim(g_GpuClearImageName, (u_long*)rect);
     return g_GpuSysFuncs->unk08(g_GpuSysFuncs->unk0C, rect, 8, (b << 16) | (g << 8) | r);
 }
 
 
 int ClearImage2(RECT *rect, u_char r, u_char g, u_char b) {
-    CheckPrim(D_80019180, (u_long*)rect);
+    CheckPrim(g_GpuClearImageName, (u_long*)rect);
     return g_GpuSysFuncs->unk08(g_GpuSysFuncs->unk0C, rect, 8, 0x80000000 | (b << 16) | (g << 8) | r);
 }
 
 int LoadImage(RECT *rect, u_long *p) {
-    CheckPrim(D_8001918C, (u_long*)rect);
+    CheckPrim(g_GpuLoadImageName, (u_long*)rect);
     return g_GpuSysFuncs->unk08(g_GpuSysFuncs->unk20, rect, 8, (u_long)p);
 }
 
 int StoreImage(RECT *rect, u_long *p) {
-    CheckPrim(D_80019198, (u_long*)rect);
+    CheckPrim(g_GpuStoreImageName, (u_long*)rect);
     return g_GpuSysFuncs->unk08(g_GpuSysFuncs->unk1C, rect, 8, (u_long)p);
 }
 
 int MoveImage(RECT *rect, int x, int y) {
-    CheckPrim(D_800191A4, (u_long*)rect);
+    CheckPrim(g_GpuMoveImageName, (u_long*)rect);
 
     if (rect->w == 0 || rect->h == 0)
         return -1;
 
-    D_80056978[2] = *(u_long*)&rect->x;
-    D_80056978[3] = (y << 16) | (x & 0xFFFF);
-    D_80056978[4] = *(u_long*)&rect->w;
-    return g_GpuSysFuncs->unk08(g_GpuSysFuncs->unk18, D_80056978, sizeof(D_80056978), 0);
+    g_GpuMoveImagePacket[2] = *(u_long*)&rect->x;
+    g_GpuMoveImagePacket[3] = (y << 16) | (x & 0xFFFF);
+    g_GpuMoveImagePacket[4] = *(u_long*)&rect->w;
+    return g_GpuSysFuncs->unk08(g_GpuSysFuncs->unk18, g_GpuMoveImagePacket, sizeof(g_GpuMoveImagePacket), 0);
 }
 
 u_long* ClearOTag(u_long *ot, int n) {
     if (g_GraphDebugLevel >= 2)
-        g_GpuPrintf(D_800191B0, ot, n);
+        g_GpuPrintf(g_GpuClearOTagFormat, ot, n);
 
     if (--n != 0) {
         do {
@@ -530,16 +530,16 @@ u_long* ClearOTag(u_long *ot, int n) {
             ot++;
         } while (n != 0);
     }
-    *(u_long*)ot = (u_long)&D_8005698C & 0xFFFFFF;
+    *(u_long*)ot = (u_long)&g_GpuTerminatorPrim & 0xFFFFFF;
     return ot;
 }
 
 u_long* ClearOTagR(u_long *ot, int n) {
     if (g_GraphDebugLevel >= 2)
-        g_GpuPrintf(D_800191C8, ot, n);
+        g_GpuPrintf(g_GpuClearOTagRFormat, ot, n);
 
     g_GpuSysFuncs->unk2C(ot, n);
-    *(u_long*)ot = (u_long)&D_8005698C & 0xFFFFFF;
+    *(u_long*)ot = (u_long)&g_GpuTerminatorPrim & 0xFFFFFF;
     return ot;
 }
 
@@ -552,7 +552,7 @@ void DrawPrim(void *p) {
 
 void DrawOTag(u_long *p) {
     if (g_GraphDebugLevel >= 2)
-        g_GpuPrintf(D_800191E0, p);
+        g_GpuPrintf(g_GpuDrawOTagFormat, p);
 
     g_GpuSysFuncs->unk08(g_GpuSysFuncs->unk18, p, 0, 0);
 }
@@ -561,7 +561,7 @@ DRAWENV* PutDrawEnv(DRAWENV *env) {
     char *pLevel = &g_GraphDebugLevel;
 
     if (*pLevel >= 2)
-        g_GpuPrintf(D_800191F4, env);
+        g_GpuPrintf(g_GpuPutDrawEnvFormat, env);
 
     SetDrawEnvAligned(&env->dr_env, env);
     env->dr_env.tag |= 0xFFFFFF;
@@ -575,7 +575,7 @@ void DrawOTagEnv(u_long *ot, DRAWENV *env) {
     char *pLevel = &g_GraphDebugLevel;
 
     if (*pLevel >= 2)
-        g_GpuPrintf(D_8001920C, ot, env);
+        g_GpuPrintf(g_GpuDrawOTagEnvFormat, ot, env);
 
     SetDrawEnvAligned(&env->dr_env, env);
     env->dr_env.tag = (env->dr_env.tag & 0xFF000000) | ((u_long)ot & 0xFFFFFF);
@@ -598,7 +598,7 @@ DISPENV* PutDispEnv(DISPENV *env) {
     u_long nCmd;
 
     if (g_GraphDebugLevel >= 2)
-        g_GpuPrintf(D_80019228, env);
+        g_GpuPrintf(g_GpuPutDispEnvFormat, env);
 
     if (g_GraphType == 1 || g_GraphType == 2)
         nCmd = ((env->disp.y & 0xFFF) << 12) | (get_dx(&env->disp) & 0xFFF) | 0x05000000;

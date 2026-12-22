@@ -3171,7 +3171,7 @@ s32 SoundTimerInterruptHandler(void) {
                 if (count != 0) {
                     pElements = pManager->elements;
                     SoundTickTempoAndElementRamps(pManager, pElements, count);
-                    func_8003C6E8(pManager, pElements, count);
+                    SoundStepElementScripts(pManager, pElements, count);
                 }
 
                 if (cdVolume = pManager->activeElementMask != 0) {
@@ -3326,7 +3326,7 @@ void SoundTickTempoAndElementRamps(AudioManager* pManager, AudioElement* pElemen
 // Per-element note step, run from the timer interrupt: reads the script of each element whose note
 // has ended, then sets up the next note's length, gate, slide and envelopes. Its call in
 // SoundTimerInterruptHandler is unprototyped: a prototype with s16 count adds an andi there.
-void func_8003C6E8(AudioManager* pManager, void* pElements, s16 count) {
+void SoundStepElementScripts(AudioManager* pManager, void* pElements, s16 count) {
     AudioElement* pElement;
     u8* pScript;
     AudioLoop* pLoop;

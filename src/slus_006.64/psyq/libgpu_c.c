@@ -16,7 +16,7 @@ extern volatile u_long *g_GpuDma2Madr;
 
 extern volatile u_long *g_GpuDma2Chcr;
 extern volatile u_long *g_GpuDmaDpcr;
-extern volatile u_long D_800569C4[];
+extern volatile u_long g_GpuLastQueuedCall[];
 
 extern volatile u_long g_GpuQueueTail;
 extern volatile u_long g_GpuQueueHead;
@@ -49,8 +49,8 @@ extern u_long *g_TmdNormBase;
 extern u_long *g_TmdPrimBase;
 extern u_long g_TmdPrimCount;
 
-extern char D_80019240[]; // "GPU timeout:que=%d,stat=%08x,chcr=%08x,madr=%08x,"
-extern char D_80019274[]; // "func=(%08x)(%08x,%08x)\n"
+extern char g_GpuTimeoutFormat[]; // "GPU timeout:que=%d,stat=%08x,chcr=%08x,madr=%08x,"
+extern char g_GpuTimeoutFuncFormat[]; // "func=(%08x)(%08x,%08x)\n"
 extern char g_StrTimIdFormat[]; // "id  =%08x\n"
 extern char g_StrTimModeFormat[]; // "mode=%08x\n"
 extern char g_StrTimAddrFormat[]; // "timaddr=%08x\n"
@@ -112,9 +112,9 @@ int _addque2(void (*pFunc)(u_long *p0, u_long *p1), u_long *p, int n, u_long *ar
             ;
 
         pFunc(p, arg);
-        D_800569C4[0] = (u_long)pFunc;
-        D_800569C4[1] = (u_long)p;
-        D_800569C4[2] = (u_long)arg;
+        g_GpuLastQueuedCall[0] = (u_long)pFunc;
+        g_GpuLastQueuedCall[1] = (u_long)p;
+        g_GpuLastQueuedCall[2] = (u_long)arg;
         SetIntrMask(g_GpuQueueIntrMask);
         return 0;
     }
@@ -154,9 +154,9 @@ int _exeque(void) {
 
         g_GpuQueueTable[g_GpuQueueHead].func(g_GpuQueueTable[g_GpuQueueHead].p,
                 g_GpuQueueTable[g_GpuQueueHead].arg);
-        D_800569C4[0] = (u_long)g_GpuQueueTable[g_GpuQueueHead].func;
-        D_800569C4[1] = (u_long)g_GpuQueueTable[g_GpuQueueHead].p;
-        D_800569C4[2] = (u_long)g_GpuQueueTable[g_GpuQueueHead].arg;
+        g_GpuLastQueuedCall[0] = (u_long)g_GpuQueueTable[g_GpuQueueHead].func;
+        g_GpuLastQueuedCall[1] = (u_long)g_GpuQueueTable[g_GpuQueueHead].p;
+        g_GpuLastQueuedCall[2] = (u_long)g_GpuQueueTable[g_GpuQueueHead].arg;
         g_GpuQueueHead = (g_GpuQueueHead + 1) & 0x3F;
     }
 
@@ -251,9 +251,9 @@ void GpuStartTimeout(void) {
 int GpuCheckTimeout(void) {
     if (g_GpuTimeoutDeadline < Vsync(-1) || g_GpuTimeoutCount++ > 0xF0000) {
         *g_GpuGp1Port;
-        printf(D_80019240, (g_GpuQueueTail - g_GpuQueueHead) & 0x3F, *g_GpuGp1Port,
+        printf(g_GpuTimeoutFormat, (g_GpuQueueTail - g_GpuQueueHead) & 0x3F, *g_GpuGp1Port,
                *g_GpuDma2Chcr, *g_GpuDma2Madr);
-        printf(D_80019274, D_800569C4[0], D_800569C4[1], D_800569C4[2]);
+        printf(g_GpuTimeoutFuncFormat, g_GpuLastQueuedCall[0], g_GpuLastQueuedCall[1], g_GpuLastQueuedCall[2]);
         g_GpuSavedIntrMask = SetIntrMask(0);
         g_GpuQueueHead = 0;
         g_GpuQueueTail = g_GpuQueueHead;
@@ -877,5 +877,5 @@ void SetFogNearFar(long a, long b, long h) {
     SetDQB(f);
 }
 // Two data words, not code.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu_c", D_80048BBC);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu_c", g_LibgteVersionStamp);
 

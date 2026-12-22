@@ -102,9 +102,7 @@ extern s32 g_AnimScriptExtraTicks;
 extern s32 g_WorkListCurTimer;
 extern BattleSoundBank* g_BattleSoundBankMain;
 extern MATRIX g_GfxBaseMatrix;
-// battle's g_BattleActingSprite; the main exe names overlay addresses as splat does, its symbol
-// table being loaded by every overlay.
-extern SpriteData* D_800C3E1C;
+extern SpriteData* g_BattleActingSprite;
 extern SpriteData* g_BattleActorList[];
 extern IVEC3 g_BattleCameraScriptEye;
 extern IVEC3 g_BattleCameraScriptLookAt;
@@ -426,16 +424,16 @@ void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, u8 code, u8* pArgs) {
                 SET_VEC_TO_SPRITE(&vec, pOther);
                 break;
             case 0x20:
-                pOther = D_800C3E1C;
+                pOther = g_BattleActingSprite;
                 goto offsetBy36;
             case 0x21:
-                pOther = D_800C3E1C;
+                pOther = g_BattleActingSprite;
                 goto offsetByMiddle;
             case 0x22:
-                pOther = D_800C3E1C;
+                pOther = g_BattleActingSprite;
                 goto offsetBy38;
             case 0x23:
-                pOther = D_800C3E1C;
+                pOther = g_BattleActingSprite;
                 goto offsetByHalf38;
             case 0x12:
                 pOther = pSpriteData->pTargetEntitySprite;
@@ -472,7 +470,7 @@ void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, u8 code, u8* pArgs) {
                 vec.vz = g_BattleCameraScriptLookAt.z >> 16;
                 break;
             case 0x01:
-                pOther = D_800C3E1C;
+                pOther = g_BattleActingSprite;
                 goto spritePosition;
             case 0x09:
                 part = 0xB;
@@ -528,7 +526,7 @@ void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, u8 code, u8* pArgs) {
             case 0x1D:
             case 0x1E:
             case 0x1F:
-                pOther = D_800C3E1C;
+                pOther = g_BattleActingSprite;
                 part -= 0xE;
                 goto spritePart;
             case 0x00:
@@ -554,7 +552,7 @@ void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, u8 code, u8* pArgs) {
                 break;
             }
             case 0x03:
-                pOther = D_800C3E1C;
+                pOther = g_BattleActingSprite;
                 out.vx = pOther->position.x;
                 out.vy = pOther->position.y;
                 out.vz = pOther->position.z;

@@ -458,8 +458,7 @@ extern void SpriteComputeTransformMatrix(SpriteData* pSpriteData);
 extern void SpriteSetScale(SpriteData* pSpriteData, s32 scale);
 extern u32 g_GfxWorkListCapacity;
 extern u8 g_IsBattle;
-// battle's g_BattleActingSprite
-extern SpriteData* D_800C3E1C;
+extern SpriteData* g_BattleActingSprite;
 
 void SpriteSetAnimEntry(SpriteData* pSpriteData, u16* pAnimEntry) {
     SpriteDataI1* pBase;
@@ -796,7 +795,7 @@ AnimTask* AnimTaskSpawnAt(s32 index, void* pAnimFile, ActorRotation* pOffset, s3
     pSpriteData->pLinkedSprite = NULL;
     pSpriteData->pTargetEntitySprite = NULL;
     if (g_IsBattle) {
-        pTemplate = D_800C3E1C;
+        pTemplate = g_BattleActingSprite;
         if (pTemplate) {
             pSrc = (SpriteBitsView*)pTemplate;
             pSpriteData->pCurAnimFile = pTemplate->pCurAnimFile;
