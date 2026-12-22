@@ -397,122 +397,14 @@ extern s32 BattleRunBattleEndCommand(s32 mode);
 #define BATTLE_TURN_FAR_DISTANCE 0x800
 #define BATTLE_TURN_RADIUS 0x400
 
-/* 95.40% (1684 bytes against retail's 1704, 421 insns against 426). The whole
-   interpreter is right - all 34 opcode arms and both shared cursor tails - and the
-   three spelling facts that were measured the hard way are:
-   - the arms must be written in retail's PHYSICAL order (1,2,3,4,5,6,8,7,10,9,11,
-     12,13,15,14,20,18,19,27,21,22,23,24,25,26,28,29,30,31,32,33,34): gcc emits the
-     case bodies in source order, so the natural 1..34 order puts every arm 4-8
-     bytes off and objdiff collapses to 76.16% with the same instruction stream;
-   - `case 0: return;` is real: retail's guard is `sltiu v1,0x23` with table entry 0
-     pointing at the return, so opcode 0 ends the script and is not the default;
-   - the four `armWait` arms (1, 15, 14, 20) must share a label, but each turn arm
-     (12/13/15/14) writes its OWN tail (`angle = <const>; pActor->distance = ...;
-     pActor->targetAngle = angle; pActor->facingOffset = 0; return;`): gcc then
-     cross-jumps the tail into one block itself, which is retail's .L800712F8. One
-     shared `turn` label instead costs 1.4% (94.01) and leaves a hop block.
-   - `s32 value = 1;` above case 29's if keeps retail's 0x28 frame; the literal in
-     both arms saves s3 and gives 0x30.
-   The table lands at .rodata+0x18, retail's jtbl_8006FB0C offset. D_80092894 is
-   the pointer the script engine drives; the gauge fields added to BattleState
-   above are the +0x58/+0xBC/+0xCE/+0xD8 slots this interpreter touches.
-   Preset screen on this body: 2.6.0 95.40 (identical), cdk compile-failed. Not a
-   preset. Five residuals left, each 1-2 insns, all reorg/allocator shape:
-   (a) dispatch: retail has `beqz; nop; sll`, this fills the beqz delay slot with
-       the sll (-1 insn);
-   (b) cases 2/3: retail forms `&g_BattleActorN` in v1 and copies it (`addu
-       s0,v1,zero`), this emits the `la` straight into s0 (-2 insns); chained
-       assignment `D_80092894 = pActor = &g_BattleActor1` measured identical;
-   (c) case 21: retail orders the stores targetX, prims, cursor, targetY, this
-       orders prims, targetX, cursor, targetY, so the sll lands late and retail's
-       `nop` after `lbu 1(v1)` is lost (-1 insn);
-   (d) case 26: retail has `beqz; nop; slti; bnez; nop`, this fills the beqz slot
-       with the second slti (-1 insn);
-   (e) cases 18 and 29 differ only in register choice (retail v0/v1, this a0/v0).
-   Re-measured round 509: four more spellings, every one byte-identical to this park
-   (1684 bytes / 421 insns / 95.40), so none of (a)-(e) is a source-shape problem:
-   - cases 2/3 as two statements (`pActor = &g_BattleActor1; D_80092894 = pActor;`)
-     and through a named intermediate (`pNew = &g_BattleActor1; pActor = pNew;`)
-     both still put the `la` straight into $s0 with no temp+copy, and moving the
-     `g_BattleScriptCursor++` statement above the assignment only moves the
-     hoisted cursor load, not the `la`;
-   - case 21 through a pointer local (`pScript = g_BattleScriptCursor;` then
-     `pScript[1]`, `pScript[2]`, `g_BattleScriptCursor = pScript + 3`) is identical,
-     so (c)'s store order is sched2's, not the statement order's;
-   - the unit is not a preset question: --all under cdk drops already-matched
-     BattleFreeMessageString to 86.67, and 2.6.0 was already measured identical.
-   Parked on the four reorg/allocator ties above; the next attack should be a
-   reorg-shape insight (retail refuses to fill the beqz slot with an insn that
-   clobbers the branch's own tested register in (a) and (d), this build fills it),
-   not more spelling.
-*/
-// 95.40% (1684 bytes against retail's 1704, 421 insns against 426); see the block above for
-// the five named 1-2 insn residuals and the spellings measured dead.
-// re-measured round 583: 95.40% / 1684 bytes / 421 insns (retail 1704 / 426), byte-identical
-// to the round-509 park. New spelling measured dead: the case 2/3 arm written
-// `pActor = &g_BattleActorN; g_BattleScriptCursor++; D_80092894 = pActor;` (retail's
-// statement order, the cursor increment between the address and the store) is
-// byte-identical, the la still landing straight in $s0 with no temp+copy.
-// NEW EVIDENCE on residual (a)/(d): the 'retail refuses to fill the beqz slot with an
-// insn that writes the tested register' rule is NOT a build ceiling - a scan of the 4533
-// matched .s under asm/<bin>/matchings finds 1020 sites of exactly `branch; nop; <insn
-// writing the tested reg>` (e.g. battle/misc5 BattleSlotFlagsC000Clear's
-// `bnez v0; nop; sll v0,a0,1`), so cc1 leaves that nop in other contexts and the three
-// missing nops here are still a source/scheduling question, not a compiler difference.
-// 99.92% / 1704 bytes = retail's exact size / 426 insns = retail's (was 95.40 / 1684 / 421 before the round-627 lane). NOT a match: check_bin battling reports 4 differing
-// words (0x800715F0-0x80071604, case 29) even though objdiff sees no instruction difference.
-// FOUR SPELLINGS BOUGHT THE OTHER 16 BYTES - DO NOT UNDO THEM:
-//  1. the definition is NON-VOID (int): a void body is 95.40. This alone fixed the dispatch
-//     beqz slot (retail beqz,nop,sll) and case 26's second beqz slot - lever round 616;
-//  2. cases 2/3: 'pActor = D_80092894 = &g_BattleActorN;' (the STORE innermost) gives
-//     retail's la-into-v1 + move s0,v1; 'D_80092894 = pActor = ...', the two-statement and
-//     the address-in-a-new-local forms all put the la straight in s0 (4 bytes short each);
-//  3. case 21 store order targetX, targetY, primsEnabled, cursor with the inline
-//     ((u8*)g_BattleScriptCursor)[..] casts and '+= 3' (no pointer local) gives retail's
-//     lbu load-delay nop and its store order;
-//  4. case 18 through the u8* pScript local instead of the shared s32 'value' gives
-//     retail's v0/v1 pair in that arm.
-// NAMED RESIDUAL (case 29): the constant 1 goes to v1 and the pActor->unkD8 load to v0;
-// retail has the constant in v0 and the pointer in v1 (li v0,1 / lw v1,0xD8(s0) /
-// sh v0,0xB4(v1) / sh v0,0xB4(s0)). Everything else in the function, including the
-// jump-table operand (ours .rodata+0x18, retail jtbl_8006FB0C - same address) and every
-// branch-target annotation, is identical: 426 insns, same multiset, same registers
-// elsewhere. Tried on the swap: a dedicated 's32 gaugeValue = 1;' block local in case 29
-// is byte-identical to the shared 'value = 1;' body.
-// ROUND 631 - THE SWAP IS STRUCTURAL, NOT A STATEMENT ORDER (cc1 -dl/-dg dump of this exact
-// body): the constant is a SOURCE VARIABLE, so the RTL carries it as '(reg/v:SI 3 v1)' with
-// one def pre-branch and a use in EACH arm, i.e. a GLOBAL allocno; the pointer load is
-// '(reg:SI 2 v0)', used only inside the taken block, i.e. a block-LOCAL qty. local-alloc runs
-// BEFORE global-alloc, so the load takes $v0 (the first caller-saved) whatever the source says
-// and the variable can only be given $v1. Retail needs it the other way round (const $v0,
-// pointer $v1), which needs the constant block-local in the taken arm while still serving the
-// else arm - unreachable. Measured dead this round, both at 1708 bytes:
-//   - 'value = 1;' inside the taken arm + literal 1 in the else (each arm its own const):
-//     99.69; the else `li` gets $v0 but the taken arm still reads 'li $3,1 / lw $2';
-//   - literal 1 in BOTH arms: 98.35 - -O2 gcse merges the two literals into one shared pseudo
-//     and homes it in $s3 ('sh $19,180(...)'), the 0x30 frame the older note recorded.
-// Permuter on the honest body: PERMUTER_NONE base=25 best=25, 937 iterations, 3 min.
-// Tooling note: a `//` note containing 'asm/' + '*' + '/matchings' makes permute.py's comment
-// stripper eat everything down to the next real star-slash, so it reported "neither defined
-// nor INCLUDE_ASM'd" while this body was live; the star was removed from that note.
-// 99.92% / 1704 bytes = retail's exact size / 426 insns, re-measured round 640; only case 29's register pair differs (check_bin: 4 words, 0x800715F0-0x80071604).
-// ROUND 640 re-confirmed the -dl diagnosis and measured three more knobs dead on this body, all
-// 1704 bytes / 426 insns: the const's TYPE (s16 or u16 block local in case 29, byte-identical at
-// 99.92 - the dump shows the same '(reg/v 76) = const 1' with two arm uses against the arm's
-// block-local '(reg 237) = mem(216(pActor))', and local-alloc runs first so the load takes $v0
-// whatever the source says); fetching the opcode byte through the shared `pScript` local, 99.78
-// (it moves the cursor pointer to $a0); and the two arms written in the INVERTED source order
-// ('== 0' arm first), 99.31 - the load is STILL $v0 and the const STILL $v1, so block order is not
-// the knob either. Permuter re-run on this exact body: PERMUTER_NONE base=25 best=25, 642
-// iterations, 4 min. No new best in any of the five runs.
-// Re-measured 99.92% / 1704 bytes = retail's exact size / 426 insns (round 641, no change).
-// NEW spelling measured dead on the case-29 residual: the constant moved to the OTHER
-// function-scope variable - 'angle = 1;' and '= angle' at both stores, so the const shares a
-// pseudo with cases 12/14/15/20, where retail does keep it in $v0 - is 99.86% / 1704 bytes and
-// STILL emits 'li $3,1 ... lw $2,216($s0)' in the taken arm. So the const loses $v0 to the
-// arm's block-local load whichever source variable holds it, which is the -dl diagnosis above
-// (local-alloc hands the load $v0 before global-alloc can place the const) and matches the
-// a-source-variable-constant-can-never-take-the-block-local-load-s-register lever: park.
+// The battle script interpreter. 99.92%, 1704 bytes = retail's size; check_bin differs
+// in 4 words (0x800715F0-0x80071604, case 29): retail has the constant 1 in v0 and the
+// pActor->unkD8 load in v1, this body the reverse (local-alloc gives the block-local load
+// v0 before global-alloc places `value`). A literal 1 in both arms (also through inline
+// helpers or per-arm locals) is hoisted out of the loop into s3: 98.35%, 1708 bytes.
+// Load-bearing: the int return type; `pActor = D_80092894 = &g_BattleActorN` in cases
+// 2/3; the casts and store order of case 21; the pScript local in case 18; the arms in
+// retail's physical order.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc1", func_8007107C);
 #else
