@@ -485,80 +485,12 @@ typedef struct {
     /* 0x18 */ Misc14PartDesc *pPartDescs;
 } Misc14EntryList; // Size: 0x1C
 
-// Best attempt: objdiff 97.55%, 588 bytes / 147 insns against retail's 592 / 148 - still ONE
-// instruction short (retail's redundant entry copy chain), so it cannot link as it stands.
-// Round 557: the two loop-2 sums now use retail's operand order. The cast sum with the OFFSET
-// TERM FIRST, `(u8 *)(pSpec->value + (u32)pScript)`, emits retail's `addu v1,v1,s1` and
-// `addu v0,v0,s1` at both sites and takes the park 97.42 -> 97.55; plain
-// `pScript + pSpec->value` and `&pScript[...]` stay base-first. That is the
-// c-cast-sum-with-the-offset-term-first lever reaching a PARAMETER-HELD u8*, not just a global
-// pointer or a struct member - keep the cast sum.
-// Residual is only the entry copy chain. Retail: `move t1,a0` then `move s0,t1` (pCfg born from a
-// scratch just before the jal) then `move s1,s0` (the byte pointer born AFTER HeapAlloc); ours:
-// `move s1,a0` at entry and `move s0,s1` before the jal - one move fewer. Two more shapes measured
-// dead this round: parameter typed Misc14AnimCfg* with the loop-2 sum cast inline off pCfg is
-// 93.91 / 576 (the parameter dies at entry and the saved set rotates, pAnim s3 -> s2), and
-// parameter typed u8* with the sum cast off pCfg is 94.03 / 576. With the parked parameter shape
-// a copy between two callee-saved pseudos is merged by combine_regs, which is why the third move
-// is not source-reachable here (rounds 429/442/455 measured the neighbouring spellings).
-// Do not re-run the permuter: rounds 429/455 record that its randomizer fails on this body.
-// Round 566: re-measured 97.55 / 588 / 147 (retail 592 / 148) - the park is unchanged and still one copy short.
-// NEW and worth recording: the third copy IS reachable, just in the wrong register. Adding a
-// 'u32 base' local assigned from pScript in the loop-2 preheader ('base = (u32)pScript;', sums written
-// '(u8 *)(pSpec->value + base)') makes it a SEPARATE pseudo that combine_regs does not merge, giving
-// retail's THIRD copy and retail's EXACT size 592 bytes / 148 insns - but it lands in $a0 (its live
-// range crosses no call, so local-alloc hands it the first free caller-saved register; retail has it in
-// $s1) and the parm pseudo then lives to the preheader, so the whole callee-saved hand-out rotates
-// (pAnim s3->s2, pNodes s2->s1): 94.68%. Four positions measured this round on that lever:
-//  - 'base = (u32)pScript;' before HeapSetCurrentContentType: MERGED with the parm (588 / 147, 95.51);
-//  - 'base = (u32)pCfg;' between HeapSetCurrentContentType and HeapAlloc: MERGED (588 / 147, 95.51);
-//  - 'base = (u32)pCfg;' in the loop-2 preheader: merged the other way, 580 / 145, 94.80;
-//  - 'base = (u32)pScript;' in the loop-2 preheader: the 592 / 148 / 94.68 body above.
-// So a copy made BEFORE any call is merged into pCfg and one made AFTER all calls keeps a pseudo but
-// gets a caller-saved register: retail's $s1 copy from $s0 needs the source to be the pCfg pseudo AND
-// the destination to be live across the HeapAlloc, and that combination is merged by combine_regs
-// (measured: the between-the-calls position with source pCfg). Round 455's lever
-// e-a-second-copy-between-two-callee-saved-pseudos-cannot-exist stands, with the refinement that the
-// extra pseudo is reachable and only its REGISTER CLASS is out of reach.
-// Presets on the 97.55 body: already screened (2.6.0 does not compile it, cdk 93.91) - do not redo.
-// Round 606: the copy's position in retail is NOT the loop-2 preheader - it is one statement after the
-// HeapAlloc return ('addu $a2,$v0,$zero' / 'addu $s1,$s0,$zero' / 'sw $a2,0x4($s3)'), i.e. between
-// 'pEntry = HeapAlloc(...);' and 'pAnim->pEntries = pEntry;'. Measured there this round, both sources:
-// 'base = (u32)pScript;' and 'base = (u32)pCfg;' both 92.61 / 580 / 145 - both MERGE into the source
-// pseudo, so position was not the blocker either (six positions now). The same listing also shows why
-// retail can hold two pseudos for one value at all: its PARM pseudo dies at loop 1's preheader
-// ('addiu $t1,$s0,0x8' reuses $t1) and every later config read is $s0, so retail's source really does
-// carry a second variable - provably equal to $s0 yet uncoalesced, which this cc1 will not do.
-// Unit-preset screen this round (try_flags --all --gcc gcc-2.6.0-psx): BattleRenderActorModel 98.72,
-// BattleCompactOrderingTable 98.65, BattleRelocateBlockPointers 86.26, BattleCreateWorkBlock 95.44, so
-// misc14 is NOT a 2.6.0 unit and Default stands.
-// Round 641 redo: un-parked and re-measured 97.55 / 588 bytes / 147 insns (retail 592 / 148); the diff is
-// unchanged from rounds 566/606 - the whole body is instruction-identical and byte-identical EXCEPT the entry copy
-// chain: retail has 'move t1,a0' + 'move s0,t1' at entry and a third 'move s1,s0' right after the HeapAlloc return,
-// ours has 'move s1,a0' + 'move s0,s1' and no third copy (our $s1 IS the parm pseudo, which is why the prologue save
-// order and the loop-2 'addu v1,v1,s1' sums still line up). One instruction short, so it cannot link.
-// Closed this round, so do not redo: try_flags on this body with the cdk -G0 combination the notes never recorded as
-// measured gives 97.22 (gcc-2.7.2-cdk -O2 -G0 -mcpu=3000), i.e. no better and not retail's size; the Default body
-// stays the park. With rounds 566/606 (six positions for the copy: entry, before/after HeapSetCurrentContentType,
-// after the HeapAlloc return, loop-2 preheader; sources pScript and pCfg; u32 and pointer types) the reachable set is:
-// a copy made before any call MERGES into its source, a copy made after all calls gets a CALLER-saved register ($a0),
-// and retail's '$s1 = $s0' needs a callee-saved home without crossing a call, which this cc1 will not produce.
-// Do not re-run the permuter (rounds 429/455: NONE) and do not re-route without a compiler whose allocator differs.
-// Round 651 redo: un-parked and re-measured 97.55% / 588 bytes / 147 insns (retail 592 / 148). The whole diff read this round is the entry copy chain only - retail 'move t1,a0' + 'move s0,t1' before the first call + 'move s1,s0' after the HeapAlloc return, ours 'move s1,a0' + 'move s0,s1' and no third copy - plus its consequence in the prologue (our 'sw s1,36(sp)' is hoisted to the first line because our $s1 IS the parm pseudo) and the label/jtbl-name shifts that follow from being 4 bytes short. lever.py's e-a-second-copy-between-two-callee-saved-pseudos-cannot-exist entry is this function and gives the mechanism: a copy is DELETED (merged) when its source crosses a call, and KEPT but CALLER-saved when neither end crosses one, so retail's callee-saved 'addu s1,s0,zero' needs one end crossing a call while the other end is not the same pseudo, and no statement position gives that. Do not re-brief: six positions, both source variables, both types, cdk and -G0 and 2.6.0 presets and two permuter runs are all measured in the note above.
-// Round 671 redo: un-parked and re-measured 97.55% / 588 bytes / 147 insns (retail 592 / 148), diff identical
-// to round 651's. One NEW mechanism datapoint, which corrects the note above: a 'do { } while (0)' barrier
-// around the copy DOES stop combine_regs from merging it, and the surviving copy's register class then depends
-// only on whether it crosses a call. Measured this round, all three with source pCfg:
-//  - barrier copy between HeapSetCurrentContentType and HeapAlloc (crosses the HeapAlloc call): the copy
-//    SURVIVES IN RETAIL'S $s1 ('move s1,s0' right after the sw s0,0(s3) delay slot) - 96.82 / 588 / 147, i.e.
-//    the right register but one call too early, and the entry hop 'move t1,a0' is still missing;
-//  - barrier copy one statement after the HeapAlloc return (retail's position, crosses no call): kept but
-//    CALLER-saved ($t4) and the whole callee-saved hand-out rotates (pAnim s3 -> s2, frame 0x30) - 92.12 / 580 / 145;
-//  - entry barrier 'do { pSrc = pScript; } while (0); pCfg = (Misc14AnimCfg *)pSrc;' does NOT produce retail's
-//    'move t1,a0' hop (pSrc still merges) but adds a nop: retail's exact 592 / 148 at 94.19%.
-// So retail's 'addu s1,s0,zero' sits after the HeapAlloc return yet must cross a call, and there is no call
-// after it: the position residual is now closed in BOTH directions rather than only one. Park 97.55 / 588 stands.
-// Round 672 redo: un-parked and re-measured 97.55% / 588 bytes / 147 insns (retail 592 / 148) - park unchanged, diff identical to rounds 651/671. Two shapes newly measured: (1) BOTH declaration-time locals taken off the parm ('u8 *pBase = pScript;' plus 'Misc14AnimCfg *pCfg = (Misc14AnimCfg *)pScript;', loop 2 summing off pBase) is 95.51 / 588 / 147: combine_regs merges the two copies into one pseudo, the parm then dies straight into 'move s0,a0', so retail's entry hop cannot come from two declaration-time copies of the parameter; (2) the declaration ORDER of pCfg and pNodes is a no-op - pNodes first re-measures the same 97.55 / 588 / 147. Park stands.
+// Parked: 97.55% fuzzy, 588 bytes against retail's 592 (147 / 148 insns). Residual: retail keeps the
+// script parameter in $t1 (copied to $s0 = pCfg, then $t1 is pSpec) and copies $s0 to $s1 after
+// HeapAlloc as the script base of the second loop; ours keeps the parameter itself in $s1.
+// Tried: a separate base local at each point before loop 2, the parameter reused as the spec cursor,
+// indexed pEntry[i]/pTrack[i], one local reused for the node's entry list and then the base (closest
+// shape, 588 bytes, $s1 copied too early), and static inline helpers for the track loop / whole body.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008B13C);
 #else
