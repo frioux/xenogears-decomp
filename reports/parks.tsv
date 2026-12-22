@@ -52,6 +52,7 @@ battle/main/misc23	func_800A9540	yes		99.14	372	93	372	93	yes
 battle/main/misc23	func_800A979C	yes		95.12	692	173	692	173	yes
 battle/main/misc23	func_800A9FF0	yes		99.90	816	204	816	204	yes
 battle/main/misc24	func_800AA898	yes		94.87	156	39	156	39	yes
+battle/main/misc24	func_800AAD54	yes		98.26	12700	3175	12744	3186	no
 battle/main/misc25	func_800B026C	yes		99.58	2120	530	2120	530	yes
 battle/main/misc25	func_800B0B14	yes		96.54	612	153	604	151	no
 battle/main/misc26	func_800B1F6C	yes		95.59	2940	735	2944	736	no
@@ -100,8 +101,7 @@ battling/main/misc4	func_80078F00	yes		98.91	780	195	780	195	yes
 battling/main/misc4	func_8007920C	yes		98.96	1196	299	1196	299	yes
 battling/main/misc4	func_80079DF0	yes		99.96	1068	267	1068	267	yes
 battling/main/misc4	func_8007A768	yes		99.86	284	71	284	71	yes
-battling/main/misc5	func_8007BBA0	yes		94.47	1368	342	1376	344	no
-battling/main/misc5	func_8007CD44	yes		98.58	564	141	564	141	yes
+battling/main/misc5	func_8007BBA0	yes		99.04	1376	344	1376	344	yes
 battling/main/misc5	func_8007D918	yes		98.71	528	132	528	132	yes
 battling/main/misc5	func_8007DC74	yes		88.36	948	237	940	235	no
 battling/main/misc6	func_8007E020	yes		99.78	556	139	556	139	yes
@@ -129,10 +129,10 @@ field/main/misc	func_8008B978	yes		99.97	776	194	776	194	yes
 field/main/misc	func_8008EC30	yes		95.24	480	120	484	121	no
 field/main/misc11	func_80092894	yes		98.93	912	228	908	227	no
 field/main/misc12	func_80099AC0	yes		98.15	1080	270	1080	270	yes
+field/main/misc2	FieldRenderModels	yes		99.20	2340	585	2340	585	yes
 field/main/misc2	func_8007254C	yes		91.69	408	102	412	103	no
 field/main/misc2	func_800739C0	yes		78.12	1136	284	1144	286	no
 field/main/misc2	func_80074108	yes		97.51	1432	358	1428	357	no
-field/main/misc2	func_800764B4	yes		99.52	1472	368	1472	368	yes
 field/main/misc2	func_80076AC0	yes		99.41	1776	444	1776	444	yes
 field/main/misc3	FieldLoad	yes		87.43	3472	868	3484	871	no
 field/main/misc3	func_8006FDEC	yes		98.57	672	168	672	168	yes
