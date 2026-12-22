@@ -44,8 +44,9 @@ typedef struct {
 } WorldMapMisc16Struct; // Size: 0xC
 
 extern u16 g_WorldMapSlotUpdateFlags;
-extern s16 g_WorldMapGridOrigin;
-extern s16 g_WorldMapGridTileRowOrigin;
+// the tile column (vx) and row (vz) of the grid's first cell; vz is also named
+// g_WorldMapGridTileRowOrigin in the symbol map
+extern SVECTOR g_WorldMapGridOrigin;
 
 typedef struct {
     /* 0x0 */ s16 sin;
@@ -85,7 +86,6 @@ void WorldMapComputeClipPlaneVectors(void) {
 }
 
 void WorldMapUpdateSlotGridOrigin(WorldMapMisc16Struct* p) {
-    s32 y;
     s32 x;
     s32 z;
 
@@ -106,11 +106,8 @@ void WorldMapUpdateSlotGridOrigin(WorldMapMisc16Struct* p) {
         p->z -= WORLD_MAP_COORD_WRAP;
         g_WorldMapSlotUpdateFlags |= WORLD_MAP_SLOT_WRAP_Z_HIGH;
     }
-    y = p->x;
-    g_WorldMapGridOrigin = (y >> 23) + 2;
-    /* the z re-read has to stay below the store above it */
-    y = *(volatile s32*)&p->z;
-    g_WorldMapGridTileRowOrigin = (y >> 23) + 2;
+    g_WorldMapGridOrigin.vx = (p->x >> 23) + 2;
+    g_WorldMapGridOrigin.vz = (p->z >> 23) + 2;
 }
 void WorldMapBuildTileIdGrid(WorldMapMisc16Struct* p) {
     s32 col;
@@ -125,8 +122,8 @@ void WorldMapBuildTileIdGrid(WorldMapMisc16Struct* p) {
 
     w = g_WorldMapTileColumns;
     h = g_WorldMapTileRows;
-    col = (p->x >> 12) / 8 - ((g_WorldMapGridOrigin + 2) << 8);
-    row = (p->z >> 12) / 8 - ((g_WorldMapGridTileRowOrigin + 2) << 8);
+    col = (p->x >> 12) / 8 - ((g_WorldMapGridOrigin.vx + 2) << 8);
+    row = (p->z >> 12) / 8 - ((g_WorldMapGridOrigin.vz + 2) << 8);
     if (col < 0) {
         col += w << 8;
     } else if ((w << 8) < col) {
@@ -983,7 +980,7 @@ void func_8009932C(u8* p0, u8* p1, WorldMapMisc16Struct* p) {
                 x0 = *(volatile u16*)(pScratch + 0x328);
                 y0 = *(volatile u16*)(pScratch + 0x32C);
                 x1 = *(volatile u16*)(pScratch + 0x328);
-                pImg = g_WorldMapTileCellPointers[g_WorldMapGridTileIds.grid[(row + g_WorldMapGridTileRowOrigin) * WORLD_MAP_GRID_WIDTH + i + g_WorldMapGridOrigin]];
+                pImg = g_WorldMapTileCellPointers[g_WorldMapGridTileIds.grid[(row + g_WorldMapGridOrigin.vz) * WORLD_MAP_GRID_WIDTH + i + g_WorldMapGridOrigin.vx]];
                 do {
                     y1 = *(volatile u16*)(pScratch + 0x32C);
                     x1 += 0x400;
@@ -1041,131 +1038,12 @@ void func_8009932C(u8* p0, u8* p1, WorldMapMisc16Struct* p) {
 
 
 
-// 97.74% (round 474 re-measured, 260 bytes = retail's 65 insns, correct code). Residual: (1) the xCur increment is emitted TWO slots late - retail emits xCur first of the four increments (xCur, pPkt, p, ii, idx in the bne slot); this body emits pPkt, p, xCur, ii, idx. (2) a four-temp register rotation: retail xCur=a3 pPkt=t0 idx=t1 ii=t2, this body xCur=t1 pPkt=t2 idx=a3 ii=t0. MEASURED DEAD this round: xCur += 0x80 written first of the four (sched1 hoists that addiu above the or/sw/sh) 94.82; post-increment inside the store, pPkt->vxy = c | (xCur++ & 0xFFFF) - wrong code anyway, it adds 1 and not 0x80 - 94.82. PERMUTER (3 min, 1609 iters): base 155 best 140, and the winner is an "if (pPkt) { c = (s8)v << 19; } else { <same arm> }" - gcc merges the identical arms so it is behaviour-identical but it is NOT shippable source; ported it measures 97.97 with pPkt correct in t0 and the other three still cycled. That is the evidence that one MORE ALLOCNO REFERENCE on pPkt is what this body is missing, with no natural fifth use of pPkt to write.
-// ROUND 487, NEW MECHANISM (the rotation is not reachable from source order). `cc1 -da` on this
-// unit's own .i prints global.c's allocno order for this function as 84(idx) 86(ii) 81(xCur)
-// 76(pPkt), and those four land in a3, t0, t1, t2 in that order. Priority is
-// floor_log2(n_refs)*1000/live_length (lreg: idx 11 refs/28 insns, ii 11/33, xCur 11/34,
-// pPkt 13/46 - all four in the same floor_log2 bucket, so live_length alone orders them).
-// Retail's mapping is xCur,pPkt,idx,ii -> a3,t0,t1,t2, i.e. it needs the priority order
-// xCur > pPkt > idx > ii, i.e. live_lengths xCur < pPkt < idx < ii - but idx's span is the
-// SHORTEST of the four here, because its only uses sit in the if-arm. A body whose instruction
-// stream is retail's cannot produce that order, which is why three sessions of spellings and a
-// permuter run all died on this row. Also measured this round: writing the increments as
-// (xCur,pPkt,p), (pPkt,xCur,p) and (p,pPkt,xCur) emits the SAME four registers, so source
-// order cannot move the mapping. The lone RELOC row (`addiu t0,t0,%lo(D_1F800008)`) is splat's
-// hi/lo inference on a real `addiu t0,t0,8` (word 0x25080008) - misc9's class - so a matching
-// body would read ~99.9% here and needs check_bin.sh, not objdiff 100.
-// ROUND 555 (park lane) re-measured: 97.74% / 260 bytes / 65 insns, identical to the note above.
-// Preset grid now CLOSED for this body: gcc-2.7.2-cdk 97.58, gcc-2.6.0 94.35, -O3 97.74 (= -O2), so the unit's
-// own flags win and this is not a compiler question. The rotation is arithmetically out of source reach, not
-// just unwritten: global.c's priority is floor_log2(n_refs)*1000/live_length; our four allocnos are all in the
-// same ref bucket (11/11/11/13 refs) with live lengths idx 28, ii 33, xCur 34, pPkt 46, so the order
-// idx > ii > xCur > pPkt (ours: a3,t0,t1,t2) is FORCED, while retail needs xCur > pPkt > idx > ii, which
-// needs pPkt at 16+ refs and xCur at 16+ - i.e. a body whose instruction stream (and so its ref counts) is
-// not retail's. Every spelling that changes a ref count changes the size, and 260 is already retail's.
-// ROUND 564 (park lane): NEW BEST 99.05% (was 97.74), 260 bytes = retail's exact size, 65/65 insns,
-// 6 differing rows (one is the RELOC row `addiu t0,t0,%lo(D_1F800008)` = a real addiu 8). Correct code.
-// WHAT CLOSED THE FOUR-TEMP ROTATION (the residual every note above called unreachable): a one-iteration
-// `do { ... } while (0);` around the store group (vxy, vz, pPkt++, p++, xCur += 0x80) plus the `|`
-// operand order `(xCur & 0xFFFF) | c`. Those two alone give retail's mapping xCur=a3 pPkt=t0 idx=t1 ii=t2
-// AND retail's total order in the loop tail (pPkt, p, xCur, ii, bne, idx in the delay slot). The barrier
-// finds it through the permuter (base 145 -> best 70 with the barrier; ported by hand it is 99.05), so
-// the round-487 note's "arithmetically forced" verdict is CORRECTED: the quotient read was right about the
-// globals, but the four temps are re-ranked by the block boundary, not by their refs.
-// REMAINING RESIDUAL, one global allocno: c, the shade value, lands in v1 where retail has v0 - retail's
-// arms are fully in place (`sll v1,v1,0x18 / sra v1,v1,0x15` for (s8)v << 3, `sll v0,v0,0x10` on c,
-// `sra v0,v0,0x5` in the else arm, and the `andi` temp in v1) and every one of those five rows follows
-// from c=v0. Second row: the xCur increment is emitted two slots after retail's (ours pPkt,p,xCur,ii;
-// retail xCur,pPkt,p,ii) - both addius are independent in one block, so it is sched1 riding on the same
-// register question.
-// MEASURED THIS ROUND, all 65 insns / 260 bytes and correct code unless noted:
-//   do-while around the else arm too (permuter candidate 70) with `idx += (unsigned long)0x200`: 99.05
-//     and the cast is NOT needed - plain `idx += 0x200` is byte-identical;
-//   then-arm split into `c = (prod >> 20) + c; c <<= 16;`: 98.74 / 17 rows (the shift DOES go in place
-//     but on v1, so c is still v1);
-//   `c | (xCur & 0xFFFF)` (the pre-round spelling) inside the barrier body: 98.89 / 17 rows;
-//   `xCur += 0x80` written first inside the barrier body: 95.97 / 15 rows;
-//   `u32 c` instead of `s32 c`: byte-identical to the parked body (99.05), so the mode size is not the knob;
-//   the permuter's earlier non-shippable `if (pPkt) {same arm} else {same arm}` lead is superseded - the
-//     barrier reaches 99.05 without it.
-// NEXT HANDLE if anyone retries: give the c allocno v0. It is a global allocno (defined in the arms, used
-// at the join) and v0 is taken in each arm by the block-local `prod >> 20` temp, which shares v0 with c only
-// when the shift output is a LOCAL (retail's in-place sll). A spelling whose arm ends in a block-local value
-// that the join then consumes is the direction; three spellings that keep c as the arm's output all give v1.
-// ROUND 571 (park lane): NEW BEST 99.20% (was 99.05), 260 bytes = retail's exact size, 65/65 insns,
-// 11 differing lines (was 15). Correct code. WHAT CLOSED FOUR ROWS: giving the then arm a NAMED local for
-// `(s8)v << 3` (`sc = (s8)v << 3; c = ((prod >> 20) + sc) << 16;`) instead of reusing `c` for both
-// assignments. With `c` reused, cc1 writes the sign-extend shift out of place (`sll v0,v1,0x18 /
-// sra v1,v0,0x15`); with `sc` it is retail's in-place pair (`sll v1,v1,0x18 / sra v1,v1,0x15`), and
-// `sra v0,s1,0x14 / addu v0,v0,v1` then matches too. The `sum` local in the parked body is the same
-// temp under another name (measured identical, 99.20). Measured this round, all 260 bytes / 65 insns:
-// `prod = (prod >> 20) + sc; c = prod << 16;` 88.65 / 268 / 67 (extending prod's range re-ranks the
-// whole function); `pPkt->vxy = c | (xCur & 0xFFFF);` 99.05 / 13 rows (the or's destination ties to the
-// second operand, so this loses the mask row as well as c's); a fresh `sum` local (identical to the
-// single-expression form). Permuter, 8 min, 4432 iters: base=70 best=70, nothing.
-// REMAINING RESIDUAL, ONE value, unchanged in kind: retail's `c` is $v0 and this body's is $v1. Every
-// row still differing follows from it: the then arm's `sll v0,v0,0x10` (ours `sll v1,v0,0x10`), the else
-// arm's `sll v0,v1,0x18 / sra v0,v0,0x5` (ours both on $v1), the join's `andi v1,a3,0xffff` (ours $v0),
-// and the xCur increment two slots late. The probe (`cc1_probe.sh` on a standalone copy of the body,
-// which reproduces this residual exactly, ~10 s per spelling) shows the allocator will not tie a shift's
-// destination to its input: c is a global allocno, and with the join block's mask temp already holding
-// $v0 from local_alloc, global_alloc hands c $v1 in every spelling tried. Retail needs the mask temp on
-// $v1, which only happens if $v0 is already spoken for at local_alloc time.
-// 99.20% / 260 bytes = retail's exact size / 65-65 insns / 11 differing lines. NEW BEST this round (was 99.05). See the note above for the residual.
-// ROUND 566 (park lane) re-measured: 99.20% / 260 bytes = retail's exact size / 65-65 insns / 11 differing lines, exactly as the round-571 note says. Correct code. Three new scored runs, all worse, plus one 3-minute permuter run (1213 iters, base=60 best=60, nothing):
-//   (a) making the OR result the global c ('c |= xCur & 0xFFFF;' then 'pPkt->vxy = c;', which is the round-560/lever shape for 'a block-local constant beats the global in-place or'): 98.28 / 25 rows - c STAYS in $v1 and the xCur/idx pair rotates into t1/a3, so the OR-result-in-place route does not reach v0 either (the AND temp still takes it in local_alloc, which runs first);
-//   (b) 'mask = xCur & 0xFFFF;' as a function-scope local assigned above the 'if' (to give the AND a global allocno with refs enough to outrank c): 86.65 / 276 bytes / 69 insns - gcc HOISTS the andi out of the loop body entirely, so the mask cannot be made global without moving the instruction;
-//   (c) 'xCur += 0x80' written after the two stores but before 'pPkt++'/'p++' (retail's emission order xCur,pPkt,p,ii): 96.12 / 11 rows - the four increments do NOT follow source order, they are sched1's, so that row rides on the same register question.
-//   Also read this round: levers a-block-local-constant-beats-the-global-in-place-or-because-local-alloc-runs-first (its round-560 conclusion is that local-alloc runs first and a per-arm BLOCK-LOCAL qty takes $v0 before the global OR result can, which is exactly this residual) and a-mask-result-named-into-a-later-redefined-local-moves-the-mask-constant (needs a later statement reading the rooted value; the join is the loop body's last block, so the handle does not exist here - its round-550 companion records the same dead end). Note for anyone retrying: objdiff CAN reach 100.00% here only if the four register rows close, because they are real encoding differences; the D_1F800008 row is the only reloc-only one, so check_bin.sh cannot rescue a 99.x park.
-// ROUND 567 CLOSING NOTE (was 99.20, re-measured 99.20 after un-parking and re-compiling the round-571 body):
-// 99.20% / 260 bytes = retail's exact size / 65-65 insns / 11 differing lines. Correct code.
-// THE RESIDUAL IS CLOSED - this is the -da/-dl/-dg proof, do not brief a further round on it.
-// cc1 -da -dl -dg on this unit's own build/src/world_map/main/misc16.c.i (gcc-2.7.2-psx, -O2 -G8):
-//   .lreg block 5 (the join: andi / or / sw) holds exactly TWO block-local qty's,
-//     'Register 120 used 8 times across 2 insns in block 5'  (the (xCur & 0xFFFF) mask) and
-//     'Register 121 used 8 times across 2 insns in block 5'  (the or's own output),
-//   with dispositions '120 in 2' and '121 in 2' - BOTH in $v0. local_alloc hands 120 the
-//   first free caller-saved register (120 and 121 tie on n_deaths 1 and n_refs 8, so the
-//   tie-break is the lower qty number, i.e. the mask) and combine_regs then TIED the or's
-//   output to the dying mask, which is why the or is emitted in place as op0.
-//   .greg prints '18 regs to allocate: 90 89 88 76 81 84 86 78 80 83 82 85 107 77 79 72 73 74'
-//   - the joined value c (allocno 90) is the FIRST allocno global_alloc processes, so it
-//   already has top priority - and 'conflicts: ... 90 107 2 29', i.e. hard reg 2 ($v0) is in
-//   its conflict set because the join block's local qty holds it ($v1 = 3 is NOT).
-// Retail's stream is the same 65 instructions with the mask in $v1 and c in $v0
-// (sll v0,v0,0x10 in the then arm, sra v0,v0,0x5 in the else arm, andi v1,a3,0xffff,
-// or v0,v0,v1). For the mask to take $v1, some other block-local value must be live ACROSS
-// the or in block 5, and block 5 contains no such third value in either body; every spelling
-// that adds one changes the instruction stream (the function-scope mask spelling below costs
-// 4). So retail's hand-out is not expressible by a body that emits these 65 instructions, and
-// objdiff cannot rescue it either: only one row (addiu t0,t0,%lo(D_1F800008), a real addiu 8)
-// is reloc-only, the other four rows are real encodings, so check_bin.sh cannot pass a 99.2
-// park - the function has to stay a stub.
-// MEASURED DEAD across rounds 564/566/571 and this one, all at retail's 260 bytes unless noted:
-//   function-scope mask computed above the if (the only way to make it a global allocno):
-//     86.65 / 276 / 69 - gcc hoists the andi and the block split costs 4 insns;
-//   'c |= xCur & 0xFFFF; pPkt->vxy = c;' (or-dest = the global): 98.28 / 25 rows, c stays $v1;
-//   operand order 'c | (xCur & 0xFFFF)': 99.05 / 13 rows; 'c = sum; c <<= 16;' (in-place shift,
-//     the shape that would give retail's in-place pair): 98.74 / 17 rows, in place on $v1;
-//   u32 c: byte-identical; xCur += 0x80 written first / after the stores: 95.97 / 96.12 (that
-//     row is sched1's, not source order); sum renamed: identical.
-// Preset grid closed: gcc-2.7.2-cdk 97.58, gcc-2.6.0 94.35, -O3 identical to -O2.
-// Four permuter runs total (the longest 8 min / 4432 iterations) found nothing; per this lane's
-// brief no fifth run was spent.
-// ROUND 584 (park lane) re-measured: 99.20% / 260 bytes = retail's exact size / 65-65 insns / 11 differing lines, unchanged from round 571.
-// Correct code. Three of the four real rows are the join block's hand-out (retail: mask in $v1, joined c in $v0, or in place on c;
-// this body: mask in $v0, c in $v1, or in place on the mask) plus the xCur increment sched1 rides on them; the fourth is reloc-only.
-// NEW READING this round (why the hand-out is not a spelling): local_alloc hands the FIRST free caller-saved register to the join
-// block's lowest qty, which is always the (xCur & 0xFFFF) mask because expand births an operator's operands before its output -
-// so the mask takes $v0 in every body whose mask is BLOCK-LOCAL, and .greg then puts hard reg 2 in c's conflict set (round 567's
-// dump). Retail's hand-out (mask $v1, c $v0) is what global_alloc produces when BOTH values are global allocnos: c is the first
-// allocno processed and takes $v0, the mask takes $v1. Making the mask global needs it live ACROSS a block boundary, and every
-// correct form that does that moves the andi out of the join (round 566: function-scope mask 86.65 / 276 bytes / 69 insns) or
-// emits a second andi. A goto back edge (round 583 lever) does not apply here: nothing in this loop is re-formed per iteration
-// in retail - pTbl, the shade phase and the -1 sentinel are all preheader-hoisted in both bodies, and loop.c's choice is not what
-// differs. Four permuter runs from this body already report NONE (last: 8 min / 4432 iters / base 70 best 70), preset grid closed
-// (cdk 97.58, 2.6.0 94.35, -O3 = -O2), so per the lane brief no fifth run was spent. Park is honest.
+// PARKED at 99.60% (objdiff), 260 bytes = retail's size, XenoWorldMap. Residual, 3 lines: retail
+// increments xCur, pPkt, p in that order ('addiu a3 / addiu t0 / addiu t3'), this body pPkt, xCur,
+// p (plus the reloc-only 'addiu t0,t0,%lo(D_1F800008)' = 'addiu t0,t0,8'). Writing 'xCur += 0x80'
+// first in the source rotates the loop's four temps instead. The do-while is one macro-like block
+// around the vertex write and advances; reusing v for the masked x is what puts it in v1 and the
+// shade in v0. 5-minute permuter: only the same three lines.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_80099708);
 #else
@@ -1208,9 +1086,16 @@ void func_80099708(u32* pSrc, u8* p1, u8* p2, WorldMapMisc16Rect* pRect) {
                 sum = (prod >> 20) + sc;
                 c = sum << 16;
             } else {
-                do { c = (s8)v << 19; } while (0);
+                c = (s8)v << 19;
             }
-            do { pPkt->vxy = (xCur & 0xFFFF) | c; pPkt->vz = y; pPkt++; p++; xCur += 0x80; } while (0);
+            do {
+                v = xCur & 0xFFFF;
+                pPkt->vxy = c | v;
+                pPkt->vz = y;
+                pPkt++;
+                xCur += 0x80;
+                p++;
+            } while (0);
             idx += 0x200;
         }
         y -= 0x80;
