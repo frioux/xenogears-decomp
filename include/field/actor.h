@@ -326,9 +326,9 @@ typedef struct {
 typedef struct {
     u_int clutIndex: 4;
     u_int skipAnimTick: 1;
-    u_int unk5: 2; // Set by FieldScriptVMHandlerSetActorSpriteClip
+    u_int spriteClipMode: 2; // Which side of spriteClipY is drawn: 1 the top, 2 the bottom in the second colour
     u_int hasTargetTrack: 1; // pTargetTrack is allocated
-    u_int unk8: 24;
+    u_int pad8: 24;
 } ActorFlags134;
 
 // Snapshot of the script arguments, allocated on the heap behind

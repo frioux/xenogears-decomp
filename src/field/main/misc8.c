@@ -182,7 +182,7 @@ void FieldResetActor(int actorIndex) {
     pActor->flags12C_0x6 = 0;
     pActor->direction = 0;
     pActor->hasScriptArgs = 0;
-    ((ActorFlags134*)&pActor->flags134)->unk5 = 0;
+    ((ActorFlags134*)&pActor->flags134)->spriteClipMode = 0;
 
     pActor->frameCounter = rand();
     pActor->scaleX = 0x1000;
