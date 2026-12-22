@@ -13,6 +13,7 @@ Headings are ordered by what a worker SEES in a diff. Each heading has a `sympto
 
 Plausible source only: write what a programmer (or a macro they used) could have written; byte-exact is not enough
 (AGENTS.md section 6). A probe that moves the diff is a clue to what the compiler needs, not a technique: find the source.
+Screen spellings in bulk: `tools/scripts/variants.py <unit> <Func> <dir>` scores hundreds of candidate bodies in one compile.
 
 ### Root causes first (check these before any register theory)
 - `mflo $t0` for retail's `mflo v0`, `lw` where retail re-reads a spill with `lbu`/`lhu`, an "unreachable" residual ->

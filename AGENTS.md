@@ -78,6 +78,7 @@ for running splat and the scripts on the host; the container has its own.
 | `tools/scripts/own_rodata.py <bin>/<unit>` | give an overlay unit its own switch jump tables so a C `switch` links (section "Switch jump tables in overlays"). |
 | `tools/scripts/ghidra_info.py <Func\|addr>` | whole-program facts from a headless Ghidra pass: inferred prototype, callers across all eleven binaries with the constants they pass, callees, globals, strings, and the struct offsets reached through each parameter or global. `--struct <global>` / `--struct-of <Func> paramN` aggregate offsets over every function touching that base; `--leaves [--bin B]` lists unmatched functions leaf-first; `--c` appends Ghidra's C (reading aid only). Reads `~/xw/ghidra-out` (`GHIDRA_OUT`), keyed by address, and re-resolves names from the current `symbol_addrs`, so it survives renames. |
 | `tools/ghidra/run.sh [bin ...]` | regenerate that database (~80 s for all eleven; needs Ghidra, `brew install ghidra`, and `build/out/*.elf` from a matching build). Only needed after a splat boundary change or a new overlay, not after renames. |
+| `tools/scripts/variants.py <unit> <Func> <dir-or-file>` | score many candidate bodies of one function (live or parked) against retail in one compiler run, with the unit's preset: one `*.c` file per variant, or one file with `//== name` markers. Exact matches first. Needs report mode; 900 variants of a small function take about 5 s. |
 | `tools/scripts/cc1_probe.sh <unit> <snippet.c> [--gcc NAME] [--opt -O2] [--gp -G0]` | compile a self-contained snippet with one unit's real cc1 and flags (parsed out of `build.ninja`, so it needs report mode) and print the assembly, then one `PROBE <sym> high=<reg> low=<reg>` line per symbol address the snippet takes. Answers "which register does this spelling put the `%hi` in?" in ~10 s without editing the unit; `tools/scripts/probe_example.c` is a worked example. |
 | `make shell` | bash inside the build container with the repo mounted |
 | `make extract DISC=...` | pull binaries out of a disc image |
@@ -344,6 +345,8 @@ objdiff:
 tools/scripts/try_flags.sh slus_006.64/system/sound SoundSpuMemoryAllocateBlock \
     --gcc gcc-2.7.2-psx --opt -O3 --gp -G0
 ```
+
+A parked function is screened as parked; no need to un-park it.
 
 Pick a *discriminating* function — one that already matches 100% — and see whether
 the candidate reproduces it. This is how the scene establishes a toolchain

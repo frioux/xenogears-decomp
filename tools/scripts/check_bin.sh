@@ -13,10 +13,12 @@
 # Cost: a full clean build of all six outputs (~60-90 s). That is the price of
 # certainty; use it at the end of a batch, not in the inner loop.
 #
+# A failed build prints the last lines of its output.
+#
 # It leaves the tree in MATCHING mode, so `diff_func.sh` stops working until you
 # run `make objdiff-config` again. Prints "OK" or the first differing byte.
 set -euo pipefail
-[ $# -eq 1 ] || { sed -n '2,18p' "$0" >&2; exit 2; }
+[ $# -eq 1 ] || { sed -n '2,20p' "$0" >&2; exit 2; }
 name=$1
 cd "$(dirname "$0")/../.."
 
@@ -30,7 +32,13 @@ case $name in
         ;;
 esac
 
-make build >/dev/null
+log=$(mktemp)
+trap 'rm -f "$log"' EXIT
+if ! make build >"$log" 2>&1; then
+    tail -n 30 "$log" >&2
+    echo "$out: BUILD FAILED" >&2
+    exit 1
+fi
 want=$(awk -v o="$out" '$2 == o {print $1}' config/checksum.sha)
 got=$({ sha256sum "$out" 2>/dev/null || shasum -a 256 "$out"; } | cut -d' ' -f1)
 if [ "$want" = "$got" ]; then
