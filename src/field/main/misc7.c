@@ -425,10 +425,7 @@ void FieldScriptVMHandlerWriteActorRotationByIndex(void) {
 
     actorIndex = FieldScriptVMGetActorIndex(1);
     if (actorIndex != ACTOR_ID_INVALID) {
-        // gcc otherwise hoists the `li a0,2` above the branch, emptying the jal delay slot
-        do {
-            pActorData = g_FieldActors[actorIndex].pActorData;
-        } while (0);
+        pActorData = g_FieldActors[actorIndex].pActorData;
         FieldScriptMemoryWriteU16(
             FieldScriptVMGetInstructionArgument(2) & 0xFFFF,
             pActorData->rotation.vy & 0xFFF

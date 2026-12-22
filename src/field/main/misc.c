@@ -625,8 +625,6 @@ void FieldScriptWritePartySpriteFrame(void) {
     g_FieldScriptMaxInstructionCount += 4;
     if (partyMemberId != ACTOR_ID_INVALID) {
         pSpriteData = g_FieldActors[partyMemberId].pSpriteData;
-        // empty statement: without it gcc hoists the `li a0,1` out of the call's delay slot
-        do { } while (0);
         address = FieldScriptVMGetInstructionArgument(1);
         FieldScriptMemoryWriteU16(address & 0xFFFF, *(u_short*)&((SpriteDataI3*)pSpriteData->field_0x7C)->field_0xC);
         FieldScriptMemoryWriteU16(FieldScriptVMGetInstructionArgument(3) & 0xFFFF, partyMemberId);
@@ -749,14 +747,6 @@ typedef struct {
     u32 unk130_28 : 4;
 } ActorClutBitsView;
 
-// 97.71% (284 bytes vs 280). Flag words 0x12C/0x130 are bitfields and type is u16. Residual: we
-// emit 'li a0,1' for the first call up in the index load's delay slot (nop left in the jal slot).
-// Lead: an empty do{}while(0) before 'type =' gives 280 bytes / 70 insns, leaving only the 'addiu
-// sp' position (94.14%); it is a probe. do-while blocks around other statement ranges and a 5 min
-// permuter run did not help.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_800888A4);
-#else
 void func_800888A4(void) {
     SpriteData* pSpriteData;
     ActorData* pCurActor;
@@ -775,7 +765,6 @@ void func_800888A4(void) {
     ((ActorClutBitsView*)pCurActor)->clutRectCount = 1;
     pCurActor->scriptInstructionPointer += 5;
 }
-#endif
 
 
 
@@ -788,12 +777,6 @@ void func_800888A4(void) {
 
 
 
-// 98.50% (432 bytes vs 428). Same residual as func_800888A4: 'li a0,1' is scheduled into the first
-// load delay slot. Lead (probe): an empty do{}while(0) before 'type =' gives 428 bytes, 'addiu sp'
-// misplaced (96.17%).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_800889BC);
-#else
 void func_800889BC(void) {
     SpriteData* pSpriteData;
     u16 type;
@@ -820,7 +803,6 @@ void func_800889BC(void) {
     pCurActor->scriptInstructionPointer += 9;
     ((ActorClutBitsView*)pCurActor)->clutRectCount = 2;
 }
-#endif
 
 
 
@@ -1615,79 +1597,7 @@ void FieldScriptSetCameraRotation(void) {
     g_Scene.camRotation.vy = FieldScriptArgument3(5, SCRIPT_READ_U8_REL(7));
     g_FieldScriptVMCurActor->scriptInstructionPointer += 8;
 }
-// Round 487: re-measured 98.06%, 177 insns / 708 bytes against retail's 176 /
-// 0x2C0. Round 462's -da proof stands. The THREE pointers' priority ranking is
-// retail's exact reverse (retail s1=pData s2=pPrev s3=pCur, ours s1=pPrev
-// s2=pCur s3=pData), and the reversed ranking is what also costs the first
-// argument constant its jal slot (cc1 hoists 'li $4,1' to the entry block).
-// New negatives this round, both from the block-barrier trick that DID flip a
-// two-way hand-out in func_8008C180: a do-while around the second argument read
-// 96.59 (worse map), a dead if/else around the tail ip increment is byte-
-// identical at 98.06. So the barrier lever does not reach a THREE-way rotation.
-// See also 'a call-argument constant folds early' and the -G8 rematerialise
-// lever; do not re-hunt this one.
-// Round 553 (park lane): re-measured 98.06%, 177 insns / 708 bytes (retail 176 /
-// 0x2C0), 75 differing lines, and three more negatives. The three pointer
-// declarations permuted (pPrev/pCur/pData and back) are byte-identical, so the
-// hand-out is not sensitive to pseudo numbering here either (same verdict as the
-// 2.6.0 body in 'a-lreg-dump-gives-the'). A named `s32 argIndex` for the 1/3 call
-// arguments is byte-identical too, so the hoisted `li a0,1` does NOT follow from
-// the pointer ranking. `s16 du/dv` is WRONG code shape: 93.62%, 101 lines (the
-// sll/sra pair comes from the short return type, not from the locals).
-// Round 601: 98.44% (708 bytes / 177 insns, retail 176 / 0x2C0). NEW BEST, was
-// 98.06. The find: the command pointer's bump belongs INSIDE the loop body, not
-// in the for-increment list. Retail's tri/quad loops emit the five bound
-// increments in the order pData+=8, pPoly3+=32, pPrevPoly3+=32, j+=1, then the
-// field-base addius; with 'pData += 2' as the first body statement after the
-// copies (before pPoly3++/pPrevPoly3++) the two loop bodies now match retail
-// instruction for instruction and the differing lines fall 75 -> 63.
-// Residual, both named before: (a) the s1/s2/s3 hand-out rotates (retail
-// s1=pData s2=pPrev s3=pCur, ours s1=pPrev s2=pCur s3=pData) and (b) the first
-// call's 'li a0,1' sits in the entry block with a 'nop' in the jal slot where
-// retail has it in the slot, making ours 177 insns. Neither moves: declaration
-// and 's32 argIndex' permutations are byte-identical (rounds 553/487), s16 du/dv
-// is wrong shape (93.62), block barriers reach only a two-way hand-out. Purely an
-// allocno-ranking tie now - do not re-hunt without a new lever.
-// Round 640: re-parked a NEW body. Round 601's 98.44% / 708 bytes was 4 bytes OVER retail (177 vs 176 insns) because
-// cc1 hoisted the first 'li a0,1' into the entry block and left a 'nop' in the jal slot, so it could never link.
-// The lever [c-a-do-while-around-the-argument-reads-keeps-the-li-at-its-jal] fixes exactly that: wrapping the
-// two FieldScriptVMGetInstructionArgumentS16(1)/(3) reads in one 'do { ... } while (0)' pins the constant at the
-// call, maspsx fills the slot, and the body is retail's EXACT 176 insns / 704 bytes / 0x2C0 at 97.87% (the fuzzy
-// number falls, the body is the closer one - a wrong-size body can never link). Retail's slot after the first jal
-// reads 'jal / li a0,1 / li a0,3 / sll / jal / sra s4' and ours now does the same.
-// Residual, ONE thing only: a four-way callee-saved rotation. Retail s0=pBounds s1=pData s2=pPrev s3=pCur
-// s4=du; ours s0=pBounds s1=pPrev s2=pCur s3=du s4=pData. Every differing line is that rename, plus the
-// prologue's 'addiu sp,sp,-56' sitting one slot later. Try the levers next, not the permuter: the three-way
-// rotation class is closed when the loser needs a floor_log2 step, and every source permutation measured so far
-// (declaration order rounds 553/487, s32 argIndex, s16 du/dv = wrong shape 93.62, dead if/else around the tail
-// byte-identical, do-while around a read at the pre-barrier body 96.59) leaves it.
-// Round 661: NEW BEST 98.30% / 704 bytes / 176 insns = retail's EXACT size (was 97.87 at the same
-// size, round 640). The permuter's one useful find (base=235 best=160, 1860 iterations, 4 min) is a
-// block barrier: wrapping the continue arm's 'pData++' in 'do { pData++; } while (0);' takes the
-// four-way rotation down to a TWO-way swap - pCur now sits in retail's $s3 and pData moves from
-// $s4 to $s2, leaving only pData/pPrev swapped (retail $s1=pData $s2=pPrev, ours $s1=pPrev
-// $s2=pData); differing lines 64 -> 34. So the hand-out IS reachable through pData's live range (the
-// continuing arm is what was pinning its allocno last), not through declaration order. Next lever to
-// try: the same barrier on the second 'pData++' or on the loop-body 'pData += 2' / the inner
-// 'pData += 2' - that is a permuter job from this body, not a hand one.
-// Still open: retail's prologue 'addiu sp,sp,-56' comes before the g_FieldCurActorIndex load, ours
-// after it (independent of the rotation; measured on every body so far).
-// Prior rounds: declaration order (487/553) byte-identical; s32 argIndex byte-identical; s16 du/dv
-// wrong (93.62); do-while around the FIRST argument read 96.59; dead if/else at the tail byte-identical.
-// Round 670: re-measured 98.30% / 704 bytes / 176 insns = retail's exact size, unchanged.
-// Residual is still only the pData/pPrev $s2/$s1 swap (retail s1=pData s2=pPrev), the
-// pModel pointer in $a0 against retail's $a1, and the prologue addiu's position; all
-// three are one allocno hand-out. No new source knob tried this round (the round-661
-// note lists the measured dead ones); a permuter run found the barrier in 4 minutes.
 
-// 98.75% (704 bytes = retail). Residual: 'addiu sp' lands after the g_FieldCurActorIndex load, and
-// the model pointer is in a0 (retail a1). Same prologue residual as func_800888A4/889BC: without
-// the do{}while(0) around du/dv the sp adjust is right but 'li a0,1' is scheduled into the first
-// load delay slot (99.09%, 708 bytes); solving that pair should solve this. No preset in try_flags
-// --sweep beats the current one.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_8008B5D4);
-#else
 void func_8008B5D4(void) {
     FieldActorModelData* pModel;
     FieldActorModelBounds* pBounds;
@@ -1713,10 +1623,8 @@ void func_8008B5D4(void) {
     pCur = pModel->pPrimitiveBuffers[ctx];
     pPrev = pModel->pPrimitiveBuffers[(ctx + 1) & 1];
     pData = pBounds->pCommands;
-    do {
         du = FieldScriptVMGetInstructionArgumentS16(1);
         dv = FieldScriptVMGetInstructionArgumentS16(3);
-    } while (0);
     for (i = pBounds->numCommands; i > 0; i--) {
         w = *pData;
         code = w & 0xFF;
@@ -1780,7 +1688,6 @@ void func_8008B5D4(void) {
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }
-#endif
 
 
 
@@ -1831,14 +1738,6 @@ extern void FieldSnapPartyToPlayer(void);
 // argument is the character id that was just loaded.
 #define FIELD_SCRIPT_OPCODE_PARTY_MODEL 0x16
 
-// 99.97% (776 bytes = retail; only six spill operands differ, 8 high). Retail's spills are at
-// sp+0x10/0x18/0x20 with a fourth 8-byte slot at 0x28 that nothing accesses, so it is a phantom
-// reload spill; our unused[8] gets the right frame size but sits below the spills. Without it the
-// frame is 8 short. Ruled out for producing a phantom: narrowing each local to s16/u16, casting
-// characterId, moving 'i = 0' into the if.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_8008B978);
-#else
 void func_8008B978(int characterId) {
     FieldActor* pPrevFieldActor;
     ActorData* pActor;
@@ -1850,11 +1749,9 @@ void func_8008B978(int characterId) {
     s32 prevActorIndex;
     s32 i;
     s32 prevIP;
-    FieldActor** ppFieldActors;
     ActorData* pWriteActor;
     s32 offset;
     u8* pScript;
-    u8 unused[8]; // original has an unused stack slot; reproduces the frame
 
     g_pGameState->characterFlags |= 1 << g_FieldPartyModelLoadCharacter;
     pPrevFieldActor = g_FieldScriptVMCurFieldActor;
@@ -1865,19 +1762,16 @@ void func_8008B978(int characterId) {
         actorCount = g_FieldActiveActorCount;
         prevMaxInstructionCount = g_FieldScriptMaxInstructionCount;
         prevActorIndex = g_FieldCurActorIndex;
-        i = 0;
-        if (actorCount > 0) {
-            ppFieldActors = (FieldActor**)&g_FieldActors;
-            do {
+        for (i = 0; i < g_FieldActiveActorCount; i++) {
                 offset = FieldScriptGetBytecodeOffset(i, 0);
                 pScript = (u8*)g_FieldScriptVMCurScriptData + offset;
                 if (pScript[0] == FIELD_SCRIPT_OPCODE_PARTY_MODEL && pScript[1] == characterId) {
-                    g_FieldScriptVMCurFieldActor = (FieldActor*)((u8*)*ppFieldActors + i * sizeof(FieldActor));
+                    g_FieldScriptVMCurFieldActor = &g_FieldActors[i];
                     pFieldActor = g_FieldScriptVMCurFieldActor;
                     pActor = g_FieldScriptVMCurFieldActor->pActorData;
                     g_FieldScriptVMCurActor = pActor;
                     func_80080A74(i);
-                    pWriteActor = ((FieldActor*)(i * sizeof(FieldActor) + (s32)g_FieldActors))->pActorData;
+                    pWriteActor = g_FieldActors[i].pActorData;
                     g_FieldCurActorIndex = i;
                     pWriteActor->scriptInstructionPointer = offset;
                     g_FieldScriptVMCurActor->scriptInstructionPointer = FieldScriptGetBytecodeOffset(i, 0);
@@ -1888,11 +1782,11 @@ void func_8008B978(int characterId) {
                     FieldSnapPartyToPlayer();
                     g_pGameState->characterFlags |= 1 << g_FieldPartyModelLoadCharacter;
                     if ((g_GameSceneMapNum & FIELD_MAP_GEAR_SKINS_MASK) != 0) {
-                        pFieldActor = &(*ppFieldActors)[g_FieldPartyActorIndices[g_FieldPartyModelLoadPartyIndex]];
+                        pFieldActor = &g_FieldActors[g_FieldPartyActorIndices[g_FieldPartyModelLoadPartyIndex]];
                         g_FieldScriptVMCurFieldActor = pFieldActor;
                         g_FieldScriptVMCurActor = pFieldActor->pActorData;
                         func_80080A74(g_FieldPartyActorIndices[g_FieldPartyModelLoadPartyIndex]);
-                        ((FieldActor*)(i * sizeof(FieldActor) + (s32)g_FieldActors))->pActorData->scriptInstructionPointer = offset;
+                        g_FieldActors[i].pActorData->scriptInstructionPointer = offset;
                         g_FieldCurActorIndex = g_FieldPartyActorIndices[g_FieldPartyModelLoadPartyIndex];
                         g_FieldScriptVMCurActor->scriptInstructionPointer = FieldScriptGetBytecodeOffset(g_FieldPartyActorIndices[g_FieldPartyModelLoadPartyIndex], 0);
                         g_FieldScriptVMScriptEndFlag = 0;
@@ -1900,8 +1794,6 @@ void func_8008B978(int characterId) {
                     }
                     break;
                 }
-                i++;
-            } while (i < g_FieldActiveActorCount);
         }
         g_FieldScriptVMCurFieldActor = pPrevFieldActor;
         g_FieldScriptVMCurActor = pPrevActor;
@@ -1911,7 +1803,6 @@ void func_8008B978(int characterId) {
         pPrevActor->scriptInstructionPointer = prevIP;
     }
 }
-#endif
 
 
 
@@ -2039,10 +1930,6 @@ void FieldPartyShiftSlotDown(int partyIndex) {
 extern FieldActor* g_FieldScriptVMCurFieldActor;
 extern void* g_PartyDataBuffers[];
 extern void func_80080A74(int actorIndex);
-// Second declaration of g_FieldActors as an array: its address then stays a
-// value in a callee-saved register instead of folding into each load (retail
-// holds $s0). Removing it costs the frame slot and rotates every other value.
-extern FieldActor* g_FieldActorsTable[] __asm__("g_FieldActors");
 
 void func_8008C180(int partyIndex) {
     FieldActor** pFieldActors;
@@ -2059,7 +1946,7 @@ void func_8008C180(int partyIndex) {
         g_GamePartyMemberSkins[partyIndex] = ACTOR_ID_INVALID;
         return;
     }
-    pFieldActors = g_FieldActorsTable;
+    pFieldActors = &g_FieldActors;
     pFieldActor = &(*pFieldActors)[g_FieldPartyActorSlots[partyIndex]];
     pPrevFieldActor = g_FieldScriptVMCurFieldActor;
     pPrevActor = g_FieldScriptVMCurActor;
@@ -2108,6 +1995,7 @@ typedef struct {
 #define g_PartySlots ((PartySlots*)g_GamePartyMembers)
 #define g_PartySkins ((PartySlots*)g_GamePartyMemberSkins)
 
+extern FieldActor* volatile g_FieldActorsVolatile __asm__("g_FieldActors");
 void FieldScriptRemovePartyMemberSlot(void) {
     s32 loadState;
     s32 partyIndex;
@@ -2235,10 +2123,10 @@ void FieldScriptRemovePartyMemberSlot(void) {
                 break;
             }
             if (g_PartySlots->slot0 != FIELD_PARTY_SLOT_NONE && g_FieldPartyActorSlots[0] != FIELD_PARTY_SLOT_NONE) {
-                // Volatile so sched1 keeps the store here, in retail's load delay slot; that
-                // keeps the copied slot value short-lived, so local_alloc gives it $v0.
+                // Both accesses volatile so sched1 keeps the store ahead of the reload of the actor
+                // array, in retail's load delay slot. The one place here where the plain member fails.
                 *(volatile s32*)&g_PlayerActorIndex = g_FieldPartyActorSlots[0];
-                pActor = g_FieldActors[g_FieldPartyActorSlots[0]].pActorData;
+                pActor = g_FieldActorsVolatile[g_FieldPartyActorSlots[0]].pActorData;
                 pActor->scriptFlags.flags = (pActor->scriptFlags.flags | 0x4400) & ~0x80;
             } else {
                 g_PlayerActorIndex = 0;
@@ -2508,9 +2396,8 @@ int FieldActorsWithinDistance(int dstActorId, int srcActorId) {
     return -(distance >= FIELD_ACTOR_DISTANCE_THRESHOLD);
 }
 
-// Each of these re-reads the volatile g_FieldActors itself rather than taking
-// the array: retail re-reads that base once per copied field, and the one read
-// has to serve both operands. The field selector is a byte offset because the
+// Each of these reads g_FieldActors itself rather than taking the array: retail
+// re-reads that base once per copied field, and the one read serves both operands. The field selector is a byte offset because the
 // typed spellings let gcc hoist the `index * sizeof(FieldActor)` multiplies:
 // position.x/y/z as `((SpriteData*)pSpriteData)->position.x` is 93.47%/500,
 // transformMatrix.t[n] typed is 78.56%/492, all seven typed 80.43%/524,
@@ -2762,9 +2649,6 @@ void FieldScriptSetParentActor(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
 }
 
-// g_FieldActors is volatile, which stops gcc from filling the delay slot of the
-// call below; read the pointer through a non-volatile lvalue to get it back.
-#define FIELD_ACTORS (*((FieldActor**)(void*)&g_FieldActors))
 
 void FieldScriptWriteActorFlags1(void) {
     ActorData* pActorData;
@@ -2772,7 +2656,7 @@ void FieldScriptWriteActorFlags1(void) {
 
     actorIndex = FieldScriptVMGetActorIndex(1);
     if (actorIndex != ACTOR_ID_INVALID) {
-        pActorData = FIELD_ACTORS[actorIndex].pActorData;
+        pActorData = g_FieldActors[actorIndex].pActorData;
         FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(1), pActorData->scriptFlags.flags);
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
@@ -2784,7 +2668,7 @@ void FieldScriptWriteActorFlags2(void) {
 
     actorIndex = FieldScriptVMGetActorIndex(1);
     if (actorIndex != ACTOR_ID_INVALID) {
-        pActorData = FIELD_ACTORS[actorIndex].pActorData;
+        pActorData = g_FieldActors[actorIndex].pActorData;
         FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(1), ((u_short*)&pActorData->scriptFlags)[1]);
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
@@ -2796,7 +2680,7 @@ void FieldScriptWriteActorFlags3(void) {
 
     actorIndex = FieldScriptVMGetActorIndex(1);
     if (actorIndex != ACTOR_ID_INVALID) {
-        pActorData = FIELD_ACTORS[actorIndex].pActorData;
+        pActorData = g_FieldActors[actorIndex].pActorData;
         FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(1), pActorData->flags);
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
@@ -2808,7 +2692,7 @@ void FieldScriptWriteActorFlags4(void) {
 
     actorIndex = FieldScriptVMGetActorIndex(1);
     if (actorIndex != ACTOR_ID_INVALID) {
-        pActorData = FIELD_ACTORS[actorIndex].pActorData;
+        pActorData = g_FieldActors[actorIndex].pActorData;
         FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(1), ((u_short*)&pActorData->flags)[1]);
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;

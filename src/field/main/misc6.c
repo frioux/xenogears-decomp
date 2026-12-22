@@ -51,7 +51,9 @@ extern u16 g_FieldTalkShorts[];
 extern s16 D_800B2342;
 extern u8 g_FieldAlternatePadAngles;
 extern u8 g_FieldPartyMoveStepRan;
-extern s32 g_FieldSpriteUpdateIndex;
+// An array (or struct) member: a store through an actor may change it, so retail stores the
+// actor flag first. misc8 declares it as an array too.
+extern s32 g_FieldSpriteUpdateIndex[];
 extern int FieldActorTestMaterialScriptMask(ActorData* pActor);
 extern void FieldUpdateRandomSkinSelection(void);
 extern s16 g_Unknown_800B2344;
@@ -329,117 +331,9 @@ extern s16 g_FieldWalkmeshTriCount;
 extern int func_8007B1C4(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pNormal);
 extern u_int FieldActorGetWalkmeshTriMaterial(ActorData* pActor);
 
-// PARKED 82.51%: 656 bytes / 164 insns against retail 664 / 166 (the .s carries 167
-// lines because the trailing nop after jr sits outside .size).
-// WHERE THE RESIDUAL IS (round 682, measured with objdiff-cli's per-instruction pairing):
-// normalising every $aN/$vN/$tN/$sN to R in both dumps leaves 32 of the 177 paired lines,
-// so 145 are ONE mirrored caller-saved pair (retail pActor $a1 / &normals[0] $a0, this
-// body the mirror) and 32 are structure:
-//   (a) the loop: retail stores walkmeshTriIds[i] BEFORE `i++` and spends the branch delay
-//       slot on `addiu s1,s1,8` (&points advance); this body advances s1 and i earlier and
-//       spends the slot on the `sh` - same instruction count, different order;
-//   (b) the curTriNormal.vz load drops into the dead address register (`lw v0,8(v0)`) where
-//       retail loads into $v1, which costs this body a `nop` and delays the store;
-//   (c) `addiu a2,sp,0x58` (&points) is formed at a different point;
-//   (d) the t[1]/t[2] pair order: this body stores t[2] (nY) before t[1] (nWalkY) through
-//       ONE base; retail stores t0/t1/t2 in order through THREE separate g_FieldActors
-//       reloads (the third-base-form variant in the 662 note);
-//   (e) the tail `lw v0,0x20(a1) / nop / sw v0,0(s3)` re-reads position.vx where this body
-//       reuses the value already in a register.
-// Take that normalised count before spending runs on a body this size.
-// SOLVED in round 682 (the old note's `lh` vs `lhu` at 0x26): the tail read is
-// `pActor->curYPos = pActor->position.vy >> 16;` - gcc's high-halfword extract gives
-// retail's `lh 0x26(a1)`, where the cast spelling ((s16*)&pActor->position)[3] gives
-// `lhu` (an HImode move needs no extension). 82.19 -> 82.51, differing lines unchanged.
-// Measured dead in round 682: a block-local `ActorData* pCurActor = g_FieldScriptVMCurActor;`
-// used as the material call's argument (77.99 - it stops the pre-call load coalescing into
-// $a0 but the post-call reload lands in $a0 anyway).
-// THE 8 MISSING BYTES, AND WHY THE THIRD FORM DOES NOT CLOSE THEM (round 662): adding the
-// third `pFieldActor = (FieldActor*)(offset + (s32)g_FieldActors);` before the t[2] pair
-// gives retail's three g_FieldActors loads and retail's t[0]/t[1]/t[2] store order, at
-// 668 bytes / 167 insns (retail 664 / 166) - instruction-count-exact but for ONE nop -
-// yet only 81.43% / 186 differing lines (54 structural). That nop is a register choice,
-// not a missing construct. Measured dead in round 662: block-scoped `FieldActor* pStore`
-// per matrix pair (78.02 / 668 / 167); dropping the do-while barrier (78.63 / 656 / 164 -
-// without it cc1 CSEs the third base form away, so that barrier is load-bearing).
-// THE MIRRORED PAIR: per lever a-mirrored-caller-saved-pair-inside-one-block-is-local-allocs-qty-order
-// the only handle is the pair's live ranges, and both values are born in the same relative
-// order in the two compiles, so a -dg dump of the dispositions/preferences for the
-// &normals base and the pActor pseudo is still the next step. Measured dead in round 653:
-// pActor assigned before the FieldActorGetWalkmeshTriMaterial call and used as its argument
-// (80.18, pushes pActor into a saved register across the call); a second empty do-while
-// between the t[1] and t[2] pairs (81.10); the six matrix stores as standalone offset-first
-// cast sums, no pointer local (79.78 / 704 bytes / 176 insns).
-// Kept from earlier rounds: the cast-sum with the offset term first (that is what gives
-// retail's index-first addu), the shared pFieldActor local, the empty do-while between
-// the curTriNormal stores and the matrix stores (a block boundary that buys the normals
-// base $a2 -> $a1). Measured dead earlier: no pActor local (byte-identical); an s32 local
-// for the tail curYPos read (byte-identical); -G0, -O3 and gcc-2.7.2-cdk all identical or
-// worse (82.27 best); presets 2.6.0 77.34, cdk -G8 79.80; per-pair &g_FieldActors[idx]
-// 80.22; plain subscript 82.77 but 700 bytes / 175 insns; pointer do-while over &points[i]
-// 77.55. The t[1]/t[2] store groups come out t[2]-first because gcc sinks the
-// points[walkmeshId].vy load past the first pair.
-// PARK round 682: 82.51% / 656 bytes / 164 insns (retail 664 / 166); see the note above.
-// ROUND 702 re-measured the three-base form with retail's store order (t[0] pair through
-// one base, then t[1] pair through a second, then t[2] pair through a third) at 81.76% /
-// 668 bytes / 167 insns, i.e. retail's instruction multiset and store order one insn over,
-// so the shape is NOT what this body is missing. The single surplus instruction is the
-// post-call reload of g_FieldScriptVMCurActor, which gcc schedules INTO the
-// `jal FieldActorGetWalkmeshTriMaterial` delay slot (`jal` then `lw $4,g_FieldScriptVMCurActor`
-// in the .s) and which therefore costs a `#nop` after it as well; retail has a plain `nop`
-// in that slot and the reload as `lui a1/lw a1` after the call. It can only be filled
-// because the reload and the call argument are the same register ($a0) in this body -
-// retail's reload is $a1, the mirror. So the size gap and the 145-line a0/a1 mirror are
-// ONE residual, not two.
-// Measured dead in round 702 on that same body: `nWalkY = points[pActor->walkmeshId].vy;`
-// hoisted above `offset = ...` (2-base form 75.87 / 660 / 165; 3-base form 75.52 / 672 /
-// 168 - it does stop gcc sinking the vy load, and rotates the whole map with it); and an
-// empty do-while between the material call and `pActor = g_FieldScriptVMCurActor;`
-// (76.94 / 676 / 169 - it does push the reload out of the jal slot, and pays two for it).
-// Round 711: re-measured un-parked 82.51% / 656 bytes / 164 insns (177 differing lines, the a0/a1 mirror), unchanged.
-// NEW datapoint on the CALL SITE, which is where the 8 bytes live: this body emits 'lw $4,g_FieldScriptVMCurActor' TWICE
-// around the jal - the pre-call argument and the post-call reload - and both land in $4 (= $a0), so both are maspsx
-// two-insn macros sharing $at and the second one's lui FILLS the jal delay slot (see build/src/field/main/misc6.c.s:
-// 'lw $4,sym / jal / lw $4,sym / #nop'). Retail's post-call reload is $a1 ('lui a1 / lw a1' AFTER a plain nop slot), so
-// retail cannot fill the slot and that is the whole 4-byte/2-insn gap plus the mirror. Measured dead in round 711:
-// splitting the call result into an 's32 nMaterial' local stored through the global before 'pActor = g_FieldScriptVMCurActor'
-// - byte-identical (82.51 / 656 / 164), the reload pseudo still coalesces with the argument. The lever is the one below
-// (v0/a0 coalescing of a post-call reload with its own call argument), and three rounds of shapes have not moved it.
-// Round 731: re-measured unchanged at 82.51% / 656 bytes / 164 insns (retail 664 / 166; .s 167 lines), 177 differing lines. One new reading of the mirror from this dump: retail's post-call block allocates the &normals[0] address pseudo (`addiu a0,sp,24`) to $a0 and the pActor reload to $a1 even though the reload is born FIRST in RTL, so the pair is not birth order in that block; lever a-mirrored-caller-saved-pair-inside-one-block-is-local-allocs-qty-order applies and says the handle is the loser's live range, which three rounds have already overshot. No new shapes tried: rounds 653/662/682/702/711 measured eleven.
-// Round 756 redo lane: re-measured live at 82.51% / 656 bytes / 164 insns (retail 664 / 166), unchanged. twin_for.py finds no twin for this stub. m2c_draft.sh independently produces the same structure but with THREE &g_FieldActors[g_FieldCurActorIndex] base forms and retail's t0/t1/t2 store order - the shape rounds 662 and 702 already measured at 81.43-81.76 (668 bytes / 167 insns, one over retail), so the 8 missing bytes are not a missing base form. atfree.py reports every symbol access in this stub is the reachable lw $d,%lo(sym)($d) form (0 of 2 stubs unmatchable), so this is not the $at / assembler-expansion wall. No new shapes measured this round: the residual is still the a0/a1 mirror plus the jal-delay-slot fill, and eleven shapes are on record above.
-// PARK round 762: 81.73% / 664 bytes / 166 insns = RETAIL'S EXACT SIZE (the old park was 82.51 / 656 / 164,
-// which is 8 bytes SHORT and could never have linked). The 8 bytes were TWO residuals, both now closed:
-//   (1) the missing third `g_FieldActors` base form. Retail reloads it once per matrix pair because storing
-//       through the pointer can alias the global; the old body formed it twice, and its t[2] pair came out
-//       BEFORE t[1]. Fixed by a third `pFieldActor = (FieldActor*)(offset + (s32)g_FieldActors);`
-//       (rounds 662/702 measured that alone at 668 / 167 - one instruction over, because of (2)).
-//   (2) THE MISSING INSTRUCTION WAS THE `nop` AFTER THE curTriNormal.vz LOAD, not a jal slot. Retail's vz
-//       load goes into a FREE register (`lw v1,8(v0)`) and its store is sunk past the g_FieldCurActorIndex
-//       chain; our body loaded into the dying address register (`lw $2,8($2)`), so the store was the very
-//       next instruction and the mips1 load-use hazard cost a `#nop`. The handle is to give the store an
-//       independent instruction to sit behind: read vz into its own `s32 nVz` local BEFORE the do-while
-//       barrier and store it AFTER `offset = ...`. That emits `lw $5,8($2) / <index chain> / sw $5,88($4)`
-//       - retail's shape - and the nop goes: 668 -> 664, 167 -> 166.
-// So the instruction multiset, the store order (0x50/0x54/0x58 then t[0]/t[1]/t[2]) and the size are
-// retail's. The ONLY residual left is the `$a0`/`$a1` MIRROR of the post-call block (retail: the reload of
-// g_FieldScriptVMCurActor in `$a1` and `&normals[0]` in `$a0`; this body the mirror), plus one
-// `addiu a2,sp,88` vs `nop` placement. That pair is what rounds 653/662/682/702/711/731/756 could not move:
-// lever a-mirrored-caller-saved-pair-inside-one-block-is-local-allocs-qty-order says the handle is the
-// loser's live range, and the loser here is the reload, whose range is the whole tail.
-// Round 759's lever an-in-place-redefinition-of-the-argument-pseudo-is-what-moves-a-tN-hand-out does NOT
-// apply here: it moves an ARGUMENT pseudo's hand-out, while both members of this pair are born after the
-// call (the reload first, and it still takes `$a0`), and giving pActor an in-place definition before the
-// call as its own argument was measured dead in round 653 (80.18 - it forces pActor into a callee-saved
-// register across the call). Round 762 also measured dead on the 664-byte body: dropping the do-while
-// barrier (cc1 CSEs the third base form away, back to 656 / 164 / 79.78), and reading vz into an `s32`
-// local with the barrier between the vy pair and the read (store cannot sink past the index chain, 668).
-// NEXT STEP for whoever picks this up: only the a0/a1 mirror is left, and -dg on the two qtys is the one
-// experiment not on record for THIS body shape.
-// Round 765: un-parked and re-measured 81.73% / 664 bytes / 166 insns = retail's exact size, unchanged
-// (3 scored runs, no new best). Measured dead this round: the realistic `normals[pActor->walkmeshId].vx`
-// subscript in place of the three cast sums - 81.58% at the same 664 / 166, so the cast sum is not what
-// pins the tie; the array form only re-mirrors the base and index operands.
-// NEW READING OF THE MIRROR, from this round's dump: it is NOT confined to the tail block - the LOOP block has it too. Retail's loop tail is 'lui v1,%hi(CurActor); lw v1; sll a0,s0,1; addu a0,a0,v1; sh v0,8(a0)' (actor in $v1, index in $a0); this body emits 'sll $3,$16,1; lw $5,CurActor; addu $3,$3,$5' (index in $v1, actor in $a1). So the a0/a1 mirror the seven earlier rounds chased in the tail is the same per-block hand-out difference showing up one block earlier, and no tail-only spelling can move it. Lever a-mirrored-caller-saved-pair-inside-one-block-is-local-allocs-qty-order applies to both blocks; park on the tie.
+// 91.34% (668 bytes = retail). The position transform is chained subscript assignments, as in
+// FieldActorApplyPositionTransform. Residual: the loop tail's schedule and mirrored pair, and the
+// order of the last three position stores.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc6", func_8009E574);
 #else
@@ -449,10 +343,7 @@ void func_8009E574(s32 nX, s32 nY) {
     ActorData* pActor;
     SpriteData* pSprite;
     int i;
-    FieldActor* pFieldActor;
-    s16 nWalkY;
     s32 nVz;
-    s32 offset;
 
     pSprite = g_FieldActors[g_FieldCurActorIndex].pSpriteData;
     for (i = 0; i < g_FieldWalkmeshTriCount - 1; i++) {
@@ -463,20 +354,10 @@ void func_8009E574(s32 nX, s32 nY) {
     pActor->curTriNormal.vx = ((VECTOR*)(pActor->walkmeshId * sizeof(VECTOR) + (u32)normals))->vx;
     pActor->curTriNormal.vy = ((VECTOR*)(pActor->walkmeshId * sizeof(VECTOR) + (u32)normals))->vy;
     nVz = ((VECTOR*)(pActor->walkmeshId * sizeof(VECTOR) + (u32)normals))->vz;
-    do {
-    } while (0);
-    offset = g_FieldCurActorIndex * sizeof(FieldActor);
     pActor->curTriNormal.vz = nVz;
-    pFieldActor = (FieldActor*)(offset + (s32)g_FieldActors);
-    pFieldActor->transformMatrix.t[0] = nX;
-    pFieldActor->childMatrix.t[0] = nX;
-    nWalkY = points[pActor->walkmeshId].vy;
-    pFieldActor = (FieldActor*)(offset + (s32)g_FieldActors);
-    pFieldActor->transformMatrix.t[1] = nWalkY;
-    pFieldActor->childMatrix.t[1] = nWalkY;
-    pFieldActor = (FieldActor*)(offset + (s32)g_FieldActors);
-    pFieldActor->transformMatrix.t[2] = nY;
-    pFieldActor->childMatrix.t[2] = nY;
+    g_FieldActors[g_FieldCurActorIndex].childMatrix.t[0] = g_FieldActors[g_FieldCurActorIndex].transformMatrix.t[0] = nX;
+    g_FieldActors[g_FieldCurActorIndex].childMatrix.t[1] = g_FieldActors[g_FieldCurActorIndex].transformMatrix.t[1] = points[pActor->walkmeshId].vy;
+    g_FieldActors[g_FieldCurActorIndex].childMatrix.t[2] = g_FieldActors[g_FieldCurActorIndex].transformMatrix.t[2] = nY;
     pSprite->groundY = points[pActor->walkmeshId].vy;
     pActor->position.vx = nX << 16;
     pActor->position.vz = nY << 16;
@@ -804,7 +685,6 @@ void FieldScriptVMHandlerCheckActorInteraction(void) {
     u16 nAngle;
     s32 nTextBoxIndex;
     s32 nInputFree;
-    s32 nSavedMessageState;
     ActorData* pActor;
 
     nAngle = 0;
@@ -848,8 +728,8 @@ void FieldScriptVMHandlerCheckActorInteraction(void) {
             }
         confirm:
             if (!FieldActorTestMaterialScriptMask(g_FieldScriptVMCurActor)) {
-                *(volatile u32*)&g_FieldScriptVMCurActor->scriptFlags.flags |= 0x800;
-                D_800ADB28 = g_FieldSpriteUpdateIndex;
+                g_FieldScriptVMCurActor->scriptFlags.flags |= 0x800;
+                D_800ADB28 = g_FieldSpriteUpdateIndex[0];
             }
             goto buttons;
         talk:
@@ -857,10 +737,9 @@ void FieldScriptVMHandlerCheckActorInteraction(void) {
                 && g_FieldRequestCode == FIELD_REQUEST_CODE_NONE
                 && !FieldActorTestMaterialScriptMask(g_FieldScriptVMCurActor)) {
                 pActor = g_FieldScriptVMCurActor;
-                *(volatile u32*)&pActor->scriptFlags.flags |= 0x800;
-                nSavedMessageState = g_FieldSpriteUpdateIndex;
-                *(volatile s16*)&pActor->curAnimationId = 0xFF;
-                D_800ADB28 = nSavedMessageState;
+                pActor->scriptFlags.flags |= 0x800;
+                D_800ADB28 = g_FieldSpriteUpdateIndex[0];
+                pActor->curAnimationId = 0xFF;
                 D_800B2342 = g_FieldTalkShorts[0];
             }
             if (D_800B2342 != 0) {
@@ -1305,19 +1184,13 @@ void FieldScriptVMHandlerSwitchPartyLeader(void) {
 
 extern void FieldMatrixCopyTransform(MATRIX* pDest, MATRIX* pSrc);
 extern void FieldMatrixCopyTranslation(MATRIX* pDest, MATRIX* pSrc);
-// The header declares g_FieldActors `FieldActor* volatile`; Func800A0524 here reads the
-// table pointer non-volatilely and through an array base, which is what makes cc1
-// materialise its address as a rematerialisable value (lui %hi / lw 0(base)).
-extern FieldActor* g_FieldActorTable[] __asm__("g_FieldActors");
-#define g_FieldActorsPtr (g_FieldActorTable[0])
-
 void func_800A0524(int dstActorIndex, int srcActorIndex) {
     ActorData* pDst;
     ActorData* pSrc;
     int i;
 
-    pDst = g_FieldActorsPtr[dstActorIndex].pActorData;
-    pSrc = g_FieldActorsPtr[srcActorIndex].pActorData;
+    pDst = g_FieldActors[dstActorIndex].pActorData;
+    pSrc = g_FieldActors[srcActorIndex].pActorData;
     for (i = 0; i < 4; i++) {
         pDst->walkmeshTriIds[i] = pSrc->walkmeshTriIds[i];
     }
@@ -1330,11 +1203,11 @@ void func_800A0524(int dstActorIndex, int srcActorIndex) {
     pDst->position.vx = pSrc->position.vx;
     pDst->position.vy = pSrc->position.vy;
     pDst->position.vz = pSrc->position.vz;
-    FieldMatrixCopyTransform(&g_FieldActorsPtr[dstActorIndex].transformMatrix, &g_FieldActorsPtr[srcActorIndex].transformMatrix);
-    FieldMatrixCopyTranslation(&g_FieldActorsPtr[dstActorIndex].transformMatrix, &g_FieldActorsPtr[srcActorIndex].transformMatrix);
-    ((SpriteData*)g_FieldActorsPtr[dstActorIndex].pSpriteData)->position.x = g_FieldActorsPtr[srcActorIndex].pActorData->position.vx;
-    ((SpriteData*)g_FieldActorsPtr[dstActorIndex].pSpriteData)->position.y = g_FieldActorsPtr[srcActorIndex].pActorData->position.vy;
-    ((SpriteData*)g_FieldActorsPtr[dstActorIndex].pSpriteData)->position.z = g_FieldActorsPtr[srcActorIndex].pActorData->position.vz;
+    FieldMatrixCopyTransform(&g_FieldActors[dstActorIndex].transformMatrix, &g_FieldActors[srcActorIndex].transformMatrix);
+    FieldMatrixCopyTranslation(&g_FieldActors[dstActorIndex].transformMatrix, &g_FieldActors[srcActorIndex].transformMatrix);
+    ((SpriteData*)g_FieldActors[dstActorIndex].pSpriteData)->position.x = g_FieldActors[srcActorIndex].pActorData->position.vx;
+    ((SpriteData*)g_FieldActors[dstActorIndex].pSpriteData)->position.y = g_FieldActors[srcActorIndex].pActorData->position.vy;
+    ((SpriteData*)g_FieldActors[dstActorIndex].pSpriteData)->position.z = g_FieldActors[srcActorIndex].pActorData->position.vz;
 }
 
 
@@ -1342,8 +1215,6 @@ void func_800A0524(int dstActorIndex, int srcActorIndex) {
 void FieldScriptVMHandlerSetActorModelFromPartyMember(void) {
     FieldActor* pFieldActor;
     u_short nStatus;
-    FieldActor* pStatusActor;
-    s32 nOffset;
     int partyId;
 
     pFieldActor = &g_FieldActors[g_FieldCurActorIndex];
@@ -1351,13 +1222,9 @@ void FieldScriptVMHandlerSetActorModelFromPartyMember(void) {
     pFieldActor->status = (pFieldActor->status & 0xF07F) | 0x200;
     if (partyId != -1) {
         func_80076AC0(g_FieldCurActorIndex, partyId, g_PartyDataBuffers[partyId], 2, 0, partyId, 1);
-        // g_FieldActors is volatile: the offset plus a fresh base load is retail's
-        // shape, and &g_FieldActors[i] hoists the base above the call (96.42%).
-        nOffset = g_FieldCurActorIndex * sizeof(FieldActor);
-        pStatusActor = (FieldActor*)(nOffset + (s32)g_FieldActors);
-        nStatus = pStatusActor->status;
+        nStatus = g_FieldActors[g_FieldCurActorIndex].status;
         D_800AFD20 = -0xC0;
-        pStatusActor->status = nStatus & ~ACTOR_STATUS_INVISIBLE;
+        g_FieldActors[g_FieldCurActorIndex].status = nStatus & ~ACTOR_STATUS_INVISIBLE;
         FieldActorApplyPositionTransform();
         g_FieldScriptVMCurActor->scriptFlags.flags |= 0x100;
         g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x80;
@@ -1391,11 +1258,7 @@ void FieldScriptVMHandlerSetActorModelFromPartySlot(void) {
     FieldActor* pFieldActor;
     s32 nReloadFlags;
     void* pSprite;
-    void* pSwapSprite;
     void* pOldSprite;
-    FieldActor* pActors;
-    FieldActor* pSwapActor;
-    FieldActor* pCurActor;
     int characterId;
     int partyId;
 
@@ -1430,13 +1293,9 @@ void FieldScriptVMHandlerSetActorModelFromPartySlot(void) {
             g_FieldScriptVMCurActor->scriptFlags.flags |= 0x400;
             g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x300;
             if (g_pGameState->gearRide[partyId] != 0) {
-                pActors = (FieldActor*)g_FieldActors;
-                pCurActor = (FieldActor*)(g_FieldCurActorIndex * sizeof(FieldActor) + (s32)pActors);
-                pSwapActor = (FieldActor*)(g_FieldPartyActorIndices[partyId] * sizeof(FieldActor) + (u32)pActors);
-                pSwapSprite = pSwapActor->pSpriteData;
-                pOldSprite = pCurActor->pSpriteData;
-                pCurActor->pSpriteData = pSwapSprite;
-                ((FieldActor*)(g_FieldPartyActorIndices[partyId] * sizeof(FieldActor) + (s32)g_FieldActors))->pSpriteData = pOldSprite;
+                pOldSprite = g_FieldActors[g_FieldCurActorIndex].pSpriteData;
+                g_FieldActors[g_FieldCurActorIndex].pSpriteData = g_FieldActors[g_FieldPartyActorIndices[partyId]].pSpriteData;
+                g_FieldActors[g_FieldPartyActorIndices[partyId]].pSpriteData = pOldSprite;
                 g_FieldScriptVMCurActor->scriptFlags.flags |= 0x200;
                 g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x500;
             }
@@ -1470,42 +1329,21 @@ void FieldPlayerSetMapTransitionFlag(void) {
     g_FieldActors[g_PlayerActorIndex].pActorData->scriptFlags.flags |= FIELD_SCRIPT_FLAG_MAP_TRANSITION;
 }
 
-// g_FieldActors is volatile, so retail re-reads the base once per component pair:
-// the three pointer locals keep those reloads where the original has them.
 // pPosition views the 16.16 fixed-point position as its halves: 1, 3 and 5 are
 // the integer vx, vy and vz.
 void FieldActorApplyPositionTransform(void) {
-    FieldActor* pFieldActor;
-    FieldActor* pFieldActor1;
-    FieldActor* pFieldActor2;
     SpriteData* pSpriteData;
     ActorData* pActor;
     s16* pPosition;
-    s32 x;
-    s32 y;
-    s32 z;
-    s32 offset;
     u16 curY;
 
     pActor = g_FieldScriptVMCurActor;
-    offset = g_FieldCurActorIndex * sizeof(FieldActor);
-    pFieldActor = (FieldActor*)(offset + (s32)g_FieldActors);
     pPosition = (s16*)&pActor->position;
+    pSpriteData = g_FieldActors[g_FieldCurActorIndex].pSpriteData;
 
-    x = pPosition[1];
-    pSpriteData = pFieldActor->pSpriteData;
-    pFieldActor->transformMatrix.t[0] = x;
-    pFieldActor1 = (FieldActor*)(offset + (s32)g_FieldActors);
-    pFieldActor->childMatrix.t[0] = x;
-
-    y = pPosition[3];
-    pFieldActor2 = (FieldActor*)(offset + (s32)g_FieldActors);
-    pFieldActor1->transformMatrix.t[1] = y;
-    pFieldActor1->childMatrix.t[1] = y;
-
-    z = pPosition[5];
-    pFieldActor2->transformMatrix.t[2] = z;
-    pFieldActor2->childMatrix.t[2] = z;
+    g_FieldActors[g_FieldCurActorIndex].childMatrix.t[0] = g_FieldActors[g_FieldCurActorIndex].transformMatrix.t[0] = pPosition[1];
+    g_FieldActors[g_FieldCurActorIndex].childMatrix.t[1] = g_FieldActors[g_FieldCurActorIndex].transformMatrix.t[1] = pPosition[3];
+    g_FieldActors[g_FieldCurActorIndex].childMatrix.t[2] = g_FieldActors[g_FieldCurActorIndex].transformMatrix.t[2] = pPosition[5];
 
     pSpriteData->position.x = pActor->position.vx;
     pSpriteData->position.y = pActor->position.vy;

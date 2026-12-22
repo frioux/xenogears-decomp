@@ -9,7 +9,9 @@
 
 extern s32 g_FieldEntryRoutineFinished; // Is current actor a 2D actor (0) maybe?
 extern s32 g_FieldCurActorIndex;
-extern s8 g_FieldPartyMoveStepRan;
+// An array (or struct) member: the script-pointer store may change it, so retail keeps the two
+// stores in source order.
+extern s8 g_FieldPartyMoveStepRan[];
 extern s8 g_FieldPlayerWalkForced[];
 extern s32 g_FieldCameraSnapFrames[];
 extern s32 g_FieldSpriteUpdateIndex;
@@ -40,9 +42,6 @@ extern s32 g_FieldPartyActorSlots[];
 // FieldWalkPartyActorToPoint's direction argument that keeps the actor's current facing
 #define FIELD_WALK_DIRECTION_NONE 0xFF
 
-// g_FieldActors is volatile, which stops gcc from filling the delay slot of a call
-// that follows an index through it; read the pointer through a plain lvalue instead.
-#define FIELD_ACTORS (*((FieldActor**)(void*)&g_FieldActors))
 
 /* 98.11% / 1080 bytes (retail 1080 EXACT) / 270 insns. Parked attempt.
    FIELD ROUND 601 - the 97.96% / 1076-byte wall of rounds 408-552 was ONE missing
@@ -61,7 +60,7 @@ extern s32 g_FieldPartyActorSlots[];
    after the CUR load) and reads the lhu pair cur-then-target. Same instruction
    multiset, same 1080 bytes, same callee-saved map.
    MEASURED THIS ROUND, none better: target-first operand order + barrier
-   97.20% / 1084 (adds a second nop); FIELD_ACTORS() lvalue instead of the plain
+   97.20% / 1084 (adds a second nop); g_FieldActors() lvalue instead of the plain
    volatile global - byte-identical 98.11; `s16 targetRange = pTargetActor->solidRange;`
    before the barrier with the sum over the local 97.37% / 1080; decomp-permuter
    4 min / -j2 PERMUTER_BETTER base=505 best=407 whose only change is DELETING the
@@ -102,7 +101,7 @@ extern s32 g_FieldPartyActorSlots[];
 // g_FieldScriptVMCurActor lui, so target-first is 1076, or 1084 with the barrier (97.20). The
 // 1080th byte therefore exists ONLY in the cur-first order, and the placement of the two symbol
 // loads inside that block is sched2's, not the source's: leave this parked.
-// ROUND 659 (redo lane) re-measured the barrier body LIVE: 98.11% / 1080 / 270, same six-row case-2 residual. Three more spellings byte-identical or worse: target-first operand order re-confirmed 97.20 / 1084 (a second nop after the sunk cur load), the FIELD_ACTORS() non-volatile lvalue at the case-2 table access byte-identical 98.11, and an incomplete-array asm-label alias for the cur global (extern ActorData* g_FieldScriptVMCurActorSlot[] __asm__("g_FieldScriptVMCurActor"); read as [0]->solidRange) byte-identical 98.11 - the cur pointer's pseudo still lands after lw s0, so the buy is cc1's expand order, not the declaration.
+// ROUND 659 (redo lane) re-measured the barrier body LIVE: 98.11% / 1080 / 270, same six-row case-2 residual. Three more spellings byte-identical or worse: target-first operand order re-confirmed 97.20 / 1084 (a second nop after the sunk cur load), the g_FieldActors() non-volatile lvalue at the case-2 table access byte-identical 98.11, and an incomplete-array asm-label alias for the cur global (extern ActorData* g_FieldScriptVMCurActorSlot[] __asm__("g_FieldScriptVMCurActor"); read as [0]->solidRange) byte-identical 98.11 - the cur pointer's pseudo still lands after lw s0, so the buy is cc1's expand order, not the declaration.
 // ROUND 742 (redo lane) re-measured the barrier body LIVE: 98.11% / 1080 / 270, same six-row case-2 residual. Two more spellings measured: target-first operand order with a barrier on BOTH sides of the pTargetActor statement is 97.20 / 1084 (identical to the single barrier - the second barrier is free), and in that target-first shape cc1 puts the target lhu in v1 (retail v0) and needs a nop after the sunk cur load, so retail's 1080 bytes exist only in the cur-first order. Nothing left; parked again.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc12", func_80099AC0);
@@ -219,7 +218,7 @@ void FieldScriptVMWriteCurCharacterID(void) {
 }
 
 void FieldScriptVMWritePartyLeaderCharacterID(void) {
-    ActorData* pActor = FIELD_ACTORS[g_PlayerActorIndex].pActorData;
+    ActorData* pActor = g_FieldActors[g_PlayerActorIndex].pActorData;
 
     FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(1), pActor->characterId);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
@@ -471,8 +470,8 @@ void FieldScriptSetActorRotationTowardActor(void) {
 
     if (FieldScriptVMGetActorIndex(1) != ACTOR_ID_INVALID) {
         if (FieldScriptVMGetActorIndex(2) != ACTOR_ID_INVALID) {
-            pTargetActor = FIELD_ACTORS[FieldScriptVMGetActorIndex(2)].pActorData;
-            pActor = FIELD_ACTORS[FieldScriptVMGetActorIndex(1)].pActorData;
+            pTargetActor = g_FieldActors[FieldScriptVMGetActorIndex(2)].pActorData;
+            pActor = g_FieldActors[FieldScriptVMGetActorIndex(1)].pActorData;
             rotation = -ratan2(
                 pTargetActor->position.vz - pActor->position.vz,
                 pTargetActor->position.vx - pActor->position.vx
@@ -694,7 +693,6 @@ walking:
     if ((short)pActor->stuckFrameCount < FIELD_WALK_STUCK_FRAME_LIMIT
         && g_FieldWalkAbortCount.value == 0) {
         return -1;
-        do { } while (0);
     }
     pCurActor = g_FieldScriptVMCurActor;
     prevActorIndex = g_FieldCurActorIndex;
@@ -720,7 +718,7 @@ void FieldScriptVMResetPartyMovement(void) {
     D_800B2368 = 0;
     D_800B2364 = 0;
     g_FieldSpriteUpdateIndex = 0;
-    g_FieldPartyMoveStepRan = 0;
+    g_FieldPartyMoveStepRan[0] = 0;
 
     for (i = 0; i < 32; i++) {
         func_80081C54(g_PlayerActorIndex);
@@ -762,38 +760,13 @@ void FieldScriptVMResetActorHistory(void) {
     D_800B2368 = 0;
     D_800B2364 = 0;
     g_FieldSpriteUpdateIndex = 0;
-    g_FieldPartyMoveStepRan = 0;
+    g_FieldPartyMoveStepRan[0] = 0;
 
     for (i = 0; i < 32; i++) {
         func_80081C54(g_PlayerActorIndex);
     }
 }
 
-/* 95.05%, same instruction count (179). Everything from the else arm onwards
-   matches instruction for instruction; only the 2D-actor arm differs, and it
-   differs by one register: our compile materialises the `g_FieldPartyMoveStepRan = 1`
-   constant into a0 and schedules its `sb` before the `sh` of
-   scriptInstructionPointer, which pushes the g_FieldPartyActorSlots pointer, the loop
-   counter, the 0xFF and the -0x8000 constants from a0-a3 out into a1/a2/a3/t0
-   and shifts the whole arm by one register. The original materialises the 1
-   into v0 *after* `sh 204(v0)` (the pointer register it just freed) and keeps
-   a0-a3 for the loop. Attempts made: reversing the two source statements,
-   writing the += 0x14 out in full, and a block-scoped pCurActor pointer local -
-   all identical, because global.c's choice of a0 for the short-lived constant
-   (and sched2's hoist of the sb) does not depend on source order. Bit idiom
-   `| ~0x7FFF` is the house spelling (see FieldScriptVMHandlerRandomizeActorXRotation2 in misc6.c): `| 0x8000`
-   on the short field gives lh/ori instead of lhu/or.
-   Round 331 addendum - WHY source order cannot move the sb: this unit's Default
-   preset compiles with -fschedule-insns ON (-O2's default for this target),
-   verified with a cc1_probe snippet built --opt "-O2 -fno-schedule-insns", which
-   restores retail's `lhu; addu; sh` order and leaves the store last. With the
-   scheduler on, every shape tried (statements swapped, a do/while(0) around the
-   +=, around the store, around both, the store made volatile, an s32
-   slot-pointer local before the arm) puts the `li 1` + `sb` pair before the
-   `sh`; the do-block forms that DO put the `li` after the `sh` (95.98%, 724
-   bytes) push the loop's invariants after it instead and cost two instructions.
-   Retail has the invariants BEFORE the lhu and the sb AFTER the sh, an order no
-   source shape reached here. */
 void FieldScriptVMMovePartyToTargets(void) {
     ActorData* pActor;
     short rotation;
@@ -801,11 +774,8 @@ void FieldScriptVMMovePartyToTargets(void) {
     int mask;
 
     if (FieldScriptArgument1(1, SCRIPT_READ_U8_REL(0xD)) == 0x7FFF) {
-        // volatile: with this unit's -fschedule-insns the plain store lets sched1
-        // hoist the g_FieldPartyMoveStepRan store above it, which steals its register and shifts
-        // the loop's four constants; the volatile access is the only barrier.
-        *(volatile u_short *)&g_FieldScriptVMCurActor->scriptInstructionPointer += 0x14;
-        g_FieldPartyMoveStepRan = 1;
+        g_FieldScriptVMCurActor->scriptInstructionPointer += 0x14;
+        g_FieldPartyMoveStepRan[0] = 1;
 
         for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
             if (g_FieldPartyActorSlots[i] != ACTOR_ID_INVALID) {
@@ -847,7 +817,7 @@ void FieldScriptVMMovePartyToTargets(void) {
             g_FieldPartyMoveInProgress[0] = 1;
             g_FieldScriptVMCurActor->scriptInstructionPointer--;
         }
-        g_FieldPartyMoveStepRan = 1;
+        g_FieldPartyMoveStepRan[0] = 1;
     }
 }
 

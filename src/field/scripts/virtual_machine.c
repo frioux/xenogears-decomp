@@ -298,7 +298,7 @@ extern s32 g_FieldMode;
 extern s32 g_FieldActiveActorCount;
 extern s32 g_FieldPlayerInputEnabled;
 extern s32 g_FieldTextBoxOpenCount;
-extern u_char g_FieldPartyMoveInProgress;
+extern u_char g_FieldPartyMoveInProgress[];
 extern s32 g_FieldPartyActorSlots[MAX_PARTY_MEMBERS];
 extern FieldActor* g_FieldScriptVMCurFieldActor;
 
@@ -339,9 +339,8 @@ void FieldScriptRunActorRoutines(void) {
         pActor = pFieldActor->pActorData;
         nScriptFlags = pActor->scriptFlags.flags;
         nScriptFlags &= ~0x1000000;
-        do { } while (0);
         pActor->scriptFlags.flags = nScriptFlags;
-        bSlotLocked = g_FieldPartyMoveInProgress;
+        bSlotLocked = g_FieldPartyMoveInProgress[0];
 
         g_FieldScriptVMCurFieldActor = pFieldActor;
         g_FieldCurActorIndex = i;
@@ -457,16 +456,9 @@ typedef struct {
     u8 mode;       // 0x16
 } FieldScreenShake;
 
-// The actor array pointer as a struct member: a store through an actor may then
-// change it, so it is reloaded for every statement
-typedef struct {
-    FieldActor* actors;
-} FieldActorList;
-
 extern FieldModelSlots g_FieldModelSlots __asm__("g_FieldModelAnimationIds");
 extern FieldScreenShake g_FieldScreenShake __asm__("g_FieldScreenShakeOffsetX");
 
-#define FIELD_ACTORS (((FieldActorList*)&g_FieldActors)->actors)
 #define FIELD_SCREEN_SHAKE_MODE_MASK 0x7F
 
 // Restore the models' animations on return to the field, then apply the screen
@@ -487,7 +479,7 @@ void func_800A24C4(void) {
         LibGearSetModelAnimation(i, 0, g_FieldModelSlots.animationIds[i]);
     }
 
-    pActorData = FIELD_ACTORS[g_PlayerActorIndex].pActorData;
+    pActorData = g_FieldActors[g_PlayerActorIndex].pActorData;
     i = pActorData->canInteract;
     if (i != 0xFF) {
         pActorData->position.vy -= 8;
@@ -495,19 +487,19 @@ void func_800A24C4(void) {
 
     for (i = 0; i < g_FieldNumActors; i++) {
         if (i < g_FieldActiveActorCount) {
-            if (FIELD_ACTORS[i].pActorData->flags12C_0) {
+            if (g_FieldActors[i].pActorData->flags12C_0) {
                 continue;
             }
         } else if ((g_FieldScreenShake.mode & FIELD_SCREEN_SHAKE_MODE_MASK) == 0) {
-            FIELD_ACTORS[i].transformMatrix.t[0] += g_FieldScreenShake.offset.vx;
-            FIELD_ACTORS[i].transformMatrix.t[1] += g_FieldScreenShake.offset.vy;
-            FIELD_ACTORS[i].transformMatrix.t[2] += g_FieldScreenShake.offset.vz;
+            g_FieldActors[i].transformMatrix.t[0] += g_FieldScreenShake.offset.vx;
+            g_FieldActors[i].transformMatrix.t[1] += g_FieldScreenShake.offset.vy;
+            g_FieldActors[i].transformMatrix.t[2] += g_FieldScreenShake.offset.vz;
         }
 
         if ((g_FieldScreenShake.mode & FIELD_SCREEN_SHAKE_MODE_MASK) == 1) {
-            FIELD_ACTORS[i].transformMatrix.t[0] += g_FieldScreenShake.offset.vx;
-            FIELD_ACTORS[i].transformMatrix.t[1] += g_FieldScreenShake.offset.vy;
-            FIELD_ACTORS[i].transformMatrix.t[2] += g_FieldScreenShake.offset.vz;
+            g_FieldActors[i].transformMatrix.t[0] += g_FieldScreenShake.offset.vx;
+            g_FieldActors[i].transformMatrix.t[1] += g_FieldScreenShake.offset.vy;
+            g_FieldActors[i].transformMatrix.t[2] += g_FieldScreenShake.offset.vz;
         }
     }
 }
@@ -591,17 +583,6 @@ typedef struct {
     /* 0x4 */ s32 offsets[1];
 } FieldSpriteDataBlob;
 
-// g_FieldActors and the model/walkmesh/sprite globals that follow it are one contiguous block of
-// field state, which is how retail reaches the sprite blob: as 0xC off the actor table's address.
-typedef struct {
-    /* 0x0 */ FieldActor* volatile actors;
-    /* 0x4 */ void* modelFile;
-    /* 0x8 */ void* walkmesh;
-    /* 0xC */ FieldSpriteDataBlob* spriteData;
-} FieldActorTable;
-
-extern FieldActorTable g_FieldActorTable __asm__("g_FieldActors");
-
 // ActorData's words at 0x130/0x134 as the bitfields the sprite setup reads
 typedef struct {
     u8 unk0[0x130];
@@ -616,7 +597,7 @@ typedef struct {
 
 #define ACTOR_BITS(p) ((ActorSpriteBitsView*)(p))
 #define SPRITE_CLUT(i) \
-    ((u_short*)((SpriteDataI3*)((SpriteData*)FIELD_ACTORS[i].pSpriteData)->field_0x7C)->field_0x18)
+    ((u_short*)((SpriteDataI3*)((SpriteData*)g_FieldActors[i].pSpriteData)->field_0x7C)->field_0x18)
 
 // Builds every actor's sprite from the source its script data selected, swaps the party's
 // riders onto their gear's sprites, then (on a fresh entry) runs each actor's script VM.
@@ -632,31 +613,31 @@ void func_800A28D4(void) {
         FieldRestoreStateFromSaveBlock();
 
         for (i = 0; i < g_FieldActiveActorCount; i++) {
-            pActor = FIELD_ACTORS[i].pActorData;
+            pActor = g_FieldActors[i].pActorData;
             if (!(pActor->spriteSource & 0x80)) {
                 func_80076AC0(i, pActor->spriteId, g_PartyDataBuffers[pActor->spriteSource],
                               ACTOR_BITS(pActor)->modelKind, ACTOR_BITS(pActor)->clutIndex,
-                              FIELD_ACTORS[i].pActorData->spriteSource,
-                              ACTOR_BITS(FIELD_ACTORS[i].pActorData)->unk134_4);
+                              g_FieldActors[i].pActorData->spriteSource,
+                              ACTOR_BITS(g_FieldActors[i].pActorData)->unk134_4);
             } else {
                 func_80076AC0(i, pActor->spriteId,
                               (void*)(((FieldSpriteDataBlob*)g_FieldSpriteData)->offsets[pActor->spriteSource & 0x7F] + (s32)g_FieldSpriteData),
                               ACTOR_BITS(pActor)->modelKind, ACTOR_BITS(pActor)->clutIndex,
-                              FIELD_ACTORS[i].pActorData->spriteSource,
-                              ACTOR_BITS(FIELD_ACTORS[i].pActorData)->unk134_4);
+                              g_FieldActors[i].pActorData->spriteSource,
+                              ACTOR_BITS(g_FieldActors[i].pActorData)->unk134_4);
 
-            switch (FIELD_ACTORS[i].pActorData->flags12C_0x10) {
+            switch (g_FieldActors[i].pActorData->flags12C_0x10) {
             case 1:
-                SpriteAllocClutRect(FIELD_ACTORS[i].pSpriteData, 2, 0);
-                SPRITE_CLUT(i)[2] = FIELD_ACTORS[i].pActorData->flags12C_0x12;
-                SPRITE_CLUT(i)[3] = ACTOR_BITS(FIELD_ACTORS[i].pActorData)->clutSource0;
+                SpriteAllocClutRect(g_FieldActors[i].pSpriteData, 2, 0);
+                SPRITE_CLUT(i)[2] = g_FieldActors[i].pActorData->flags12C_0x12;
+                SPRITE_CLUT(i)[3] = ACTOR_BITS(g_FieldActors[i].pActorData)->clutSource0;
                 break;
             case 2:
-                SpriteAllocClutRect(FIELD_ACTORS[i].pSpriteData, 3, 0);
-                SPRITE_CLUT(i)[2] = FIELD_ACTORS[i].pActorData->flags12C_0x12;
-                SPRITE_CLUT(i)[3] = ACTOR_BITS(FIELD_ACTORS[i].pActorData)->clutSource0;
-                SPRITE_CLUT(i)[4] = ACTOR_BITS(FIELD_ACTORS[i].pActorData)->clutRow1;
-                SPRITE_CLUT(i)[5] = ACTOR_BITS(FIELD_ACTORS[i].pActorData)->clutSource1;
+                SpriteAllocClutRect(g_FieldActors[i].pSpriteData, 3, 0);
+                SPRITE_CLUT(i)[2] = g_FieldActors[i].pActorData->flags12C_0x12;
+                SPRITE_CLUT(i)[3] = ACTOR_BITS(g_FieldActors[i].pActorData)->clutSource0;
+                SPRITE_CLUT(i)[4] = ACTOR_BITS(g_FieldActors[i].pActorData)->clutRow1;
+                SPRITE_CLUT(i)[5] = ACTOR_BITS(g_FieldActors[i].pActorData)->clutSource1;
                 break;
             }
             }
@@ -668,18 +649,18 @@ void func_800A28D4(void) {
             for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
                 if (g_FieldPartyActorSlots[i] != ACTOR_ID_INVALID) {
                     if (g_pGameState->gearRide[i]) {
-                        FieldActor* pActors = FIELD_ACTORS;
+                        FieldActor* pActors = g_FieldActors;
                         pSwap = pActors[g_FieldPartyActorSlots[i]].pSpriteData;
                         pSpriteData = pActors[g_FieldPartyActorIndices[i]].pSpriteData;
                         pActors[g_FieldPartyActorSlots[i]].pSpriteData = pSpriteData;
-                        FIELD_ACTORS[g_FieldPartyActorIndices[i]].pSpriteData = pSwap;
+                        g_FieldActors[g_FieldPartyActorIndices[i]].pSpriteData = pSwap;
 
-                        FIELD_ACTORS[g_FieldPartyActorIndices[i]].pActorData->scriptFlags.flags |= 0x200;
-                        FIELD_ACTORS[g_FieldPartyActorIndices[i]].pActorData->scriptFlags.flags &= ~0x500;
-                        FIELD_ACTORS[g_FieldPartyActorIndices[i]].status |= ACTOR_STATUS_INVISIBLE;
+                        g_FieldActors[g_FieldPartyActorIndices[i]].pActorData->scriptFlags.flags |= 0x200;
+                        g_FieldActors[g_FieldPartyActorIndices[i]].pActorData->scriptFlags.flags &= ~0x500;
+                        g_FieldActors[g_FieldPartyActorIndices[i]].status |= ACTOR_STATUS_INVISIBLE;
                     } else {
-                        FIELD_ACTORS[g_FieldPartyActorIndices[i]].pActorData->scriptFlags.flags |= 0x400;
-                        FIELD_ACTORS[g_FieldPartyActorIndices[i]].pActorData->scriptFlags.flags &= ~0x300;
+                        g_FieldActors[g_FieldPartyActorIndices[i]].pActorData->scriptFlags.flags |= 0x400;
+                        g_FieldActors[g_FieldPartyActorIndices[i]].pActorData->scriptFlags.flags &= ~0x300;
                     }
                 }
             }
@@ -689,7 +670,7 @@ void func_800A28D4(void) {
         FieldScriptWritePartyMemberIDs();
 
         for (i = 0; i < g_FieldActiveActorCount; i++) {
-            g_FieldScriptVMCurFieldActor = &g_FieldActorTable.actors[i];
+            g_FieldScriptVMCurFieldActor = &g_FieldActors[i];
             g_FieldCurActorIndex = i;
             g_FieldScriptVMCurActor = g_FieldScriptVMCurFieldActor->pActorData;
             offset = FieldScriptGetBytecodeOffset(i, 2);
@@ -698,14 +679,14 @@ void func_800A28D4(void) {
                 g_FieldScriptVMCurActor->flags |= 0x4000000;
             }
 
-            g_FieldScriptVMCurFieldActor = &g_FieldActorTable.actors[i];
+            g_FieldScriptVMCurFieldActor = &g_FieldActors[i];
             g_FieldCurActorIndex = i;
             g_FieldScriptVMCurActor = g_FieldScriptVMCurFieldActor->pActorData;
             g_FieldScriptVMCurActor->scriptInstructionPointer = FieldScriptGetBytecodeOffset(i, 0);
         }
 
         for (i = 0; i < g_FieldActiveActorCount; i++) {
-            g_FieldScriptVMCurFieldActor = &g_FieldActorTable.actors[i];
+            g_FieldScriptVMCurFieldActor = &g_FieldActors[i];
             g_FieldCurActorIndex = i;
             g_FieldScriptSpritesBuilt = 0;
             g_FieldScriptVMScriptEndFlag = 0;
@@ -714,7 +695,7 @@ void func_800A28D4(void) {
 
             // The script chose no sprite of its own, so the actor takes the blob's first one.
             if (g_FieldScriptSpritesBuilt == 0) {
-                pSpriteDataBlob = g_FieldActorTable.spriteData;
+                pSpriteDataBlob = g_FieldActorTable.pSpriteData;
                 func_80076AC0(i, 0, (void*)(pSpriteDataBlob->offsets[0] + (s32)pSpriteDataBlob), 0, 0, 0x80, 0);
                 g_FieldScriptVMCurActor->flags |= 0x800;
             }
@@ -909,12 +890,6 @@ extern void SpriteSaveAnimState(SpriteData* pSpriteData, void* pState);
 
 // Pulls the field state that func_800A3F4C pushed into the save block back out, one memcpy per block,
 // then each actor's rotation/status/ActorData and the script memory.
-//
-// Three scheduler artifacts are load-bearing and cannot be read as intent: the pScriptWorkWords
-// restore is a volatile store (without it sched2 hoists the next statement's volatile
-// `lw g_FieldActors` above it, which costs the function one instruction and the link), the two
-// HeapAlloc results keep their `do {} while (0)` blocks, and taking `pFieldActor` once per iteration
-// is what makes the rotation copy's destination address base-first, as retail has it.
 void FieldRestoreStateFromSaveBlock(void) {
     int i;
     void* pScriptWorkWords;
@@ -953,20 +928,16 @@ void FieldRestoreStateFromSaveBlock(void) {
         pScriptWorkWords = pActorData->pScriptWorkWords;
         g_WorldMapSaveCursor += 0x34;
         memcpy(pActorData, g_WorldMapSaveCursor, sizeof(ActorData));
-        ((ActorData volatile*)g_FieldActors[i].pActorData)->pScriptWorkWords = pScriptWorkWords;
+        g_FieldActors[i].pActorData->pScriptWorkWords = pScriptWorkWords;
         g_WorldMapSaveCursor += 0x138;
 
         if (g_FieldActors[i].pActorData->flags134 & 0x80) {
-            do {
-                g_FieldActors[i].pActorData->pTargetTrack = HeapAlloc(0xC, 0);
-            } while (0);
+            g_FieldActors[i].pActorData->pTargetTrack = HeapAlloc(0xC, 0);
             memcpy(g_FieldActors[i].pActorData->pTargetTrack, g_WorldMapSaveCursor, 0xC);
             g_WorldMapSaveCursor += 0xC;
         }
         if (g_FieldActors[i].pActorData->flags12C_0xD) {
-            do {
-                g_FieldActors[i].pActorData->pScriptArgs = HeapAlloc(0x10, 0);
-            } while (0);
+            g_FieldActors[i].pActorData->pScriptArgs = HeapAlloc(0x10, 0);
             memcpy(g_FieldActors[i].pActorData->pScriptArgs, g_WorldMapSaveCursor, 0x10);
             g_WorldMapSaveCursor += 0x10;
         }
@@ -983,7 +954,7 @@ extern s32 g_FieldNumActorsWords[] __asm__("g_FieldNumActors");
 // Pull back the field state func_800A3F4C pushed into the world map save block.
 // Parked at 99.77% with retail's 704 bytes: in the SpriteRestoreAnimState block
 // retail keeps the element in a0 and its pActorData in a1, cc1 the other way round.
-// Ruled out: a second ActorData or element local, FIELD_ACTORS + i, an inline
+// Ruled out: a second ActorData or element local, g_FieldActors + i, an inline
 // element getter, no pActorData local, declaration order, permuter (4 min).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", func_800A3C8C);
@@ -1011,14 +982,14 @@ void func_800A3C8C(void) {
     }
 
     for (i = 0; i < g_FieldActiveActorCount; i++) {
-        pActorData = FIELD_ACTORS[i].pActorData;
+        pActorData = g_FieldActors[i].pActorData;
         pCursor = g_WorldMapSaveCursor;
         g_WorldMapSaveCursor += 0xC;
         if (pActorData->specialAnimArchiveIndex != -1 && pActorData->animationOverride != 0xFF) {
             *(u_short*)(pCursor + 0x20) = pActorData->animationOverride;
         }
 
-        pFieldActor = &FIELD_ACTORS[i];
+        pFieldActor = &g_FieldActors[i];
         pActorData = pFieldActor->pActorData;
         if (!(pActorData->flags & 0x1000000) &&
             (g_FieldSceneReloadFlags == 0 || !(pActorData->scriptFlags.flags & 0x600) || nDiff == 0)) {
@@ -1026,10 +997,10 @@ void func_800A3C8C(void) {
         }
 
         g_WorldMapSaveCursor += 0x168;
-        if (FIELD_ACTORS[i].pActorData->flags134 & 0x80) {
+        if (g_FieldActors[i].pActorData->flags134 & 0x80) {
             g_WorldMapSaveCursor += 0xC;
         }
-        if (FIELD_ACTORS[i].pActorData->flags12C_0xD) {
+        if (g_FieldActors[i].pActorData->flags12C_0xD) {
             g_WorldMapSaveCursor += 0x10;
         }
     }
