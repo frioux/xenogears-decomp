@@ -968,12 +968,10 @@ typedef struct {
     /* 0x8 */ RECT digits[BATTLE_VALUE_DIGIT_COUNT];
 } BattleValueDigitRects; // Size: 0x28
 
-// PARKED 98.43%, 784 bytes / 196 insns (retail 784 / 196). Only the digit rect block differs:
-// retail keeps two anchors (stores at sp+0x18 + count*8 + 8, LoadImage argument at
-// sp+0x20 + count*8); this folds both onto sp+0x18. Separate `header` / `digits` locals give
-// both anchors but put the argument address after the stores (97.3), or lose it (98.2).
-// Reading g_BattlePrimStartIndex inline (no local) was the step from 93.8. The do/while (0)
-// is a probe. Permuter 5 min: nothing useful.
+// PARKED 97.41%, 784 bytes / 196 insns (retail 784 / 196), no probe. Only the digit rect block
+// differs: retail keeps two anchors (stores at sp+0x18 + count*8 + 8, BattleLoadImageAndSync
+// argument at sp+0x20 + count*8). Lead: a single do/while (0) around four rects.digits[count]
+// member stores in place of setRECT gives 98.46. A for loop instead of the goto loop scores 81-88.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086C88);
 #else
@@ -1024,12 +1022,7 @@ s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
     pDigitEnd = g_BattleValueDigitSpriteIds + BATTLE_VALUE_DIGIT_COUNT;
 digit:
     if (*pDigit != BATTLE_VALUE_DIGIT_NONE) {
-        do {
-        rects.digits[count].x = x;
-        rects.digits[count].y = 0;
-        rects.digits[count].w = 6;
-        rects.digits[count].h = 0xD;
-        } while (0);
+        setRECT(&rects.digits[count], x, 0, 6, 0xD);
         x += 2;
         BattleLoadImageAndSync(&rects.header + count + 1, g_BattleDigitImageBuffers[*pDigit]);
         count++;
