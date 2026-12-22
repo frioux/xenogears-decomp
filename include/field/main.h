@@ -88,8 +88,6 @@ typedef struct {
 
 extern FieldTriggerZone* g_pFieldTriggerZones;
 
-extern FieldScene g_Scene;
-extern int g_WorldScale;
 
 
 typedef struct {
@@ -135,7 +133,6 @@ typedef struct {
     u_short controllerBtnMask;
 } FieldControl;
 
-extern FieldControl g_FieldControl;
 
 extern ZoomFadeEffect g_FieldZoomFadeEffect;
 

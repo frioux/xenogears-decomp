@@ -3,6 +3,7 @@
 #include "field/main.h"
 #include "field/actor.h"
 #include "field/script_vm.h"
+#include "field/state.h"
 
 void FieldPartyMemberIncreaseHp(int i, int amount) {
     g_pGameState->characters[g_GamePartyMembers[i]].hp += amount;
@@ -57,15 +58,11 @@ void FieldScriptVMHandlerDecreasePartyHp(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 4;
 }
 
-// The four shorts at 0x800B2340 are one object, not four separate s16: only then
-// does gcc keep the original store-then-load order.
-extern s16 g_FieldTalkShorts[];
-
 void FieldScriptSetShorts2340To2346(void) {
-    g_FieldTalkShorts[2] = FieldScriptVMGetArgument(1);
-    g_FieldTalkShorts[3] = FieldScriptVMGetArgument(3);
-    g_FieldTalkShorts[0] = FieldScriptVMGetArgument(5);
-    g_FieldTalkShorts[1] = 0;
+    g_FieldState.unk1D0 = FieldScriptVMGetArgument(1);
+    g_FieldState.currentModelAnimationId = FieldScriptVMGetArgument(3);
+    g_FieldState.talkRepeatFrames = FieldScriptVMGetArgument(5);
+    g_FieldState.talkRepeatTimer = 0;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 7;
 }
 

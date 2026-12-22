@@ -293,7 +293,6 @@ extern s32 g_FieldFadeMode;
 extern s32 g_FieldSkipCounter;
 extern s32 g_FieldParticleCurActor;
 extern s16 g_FieldTalkIdleFrames;
-extern s16 D_800B2342;
 extern u8 g_FieldSceneLoaded;
 extern u8 g_FieldDisableActorRender;
 extern s32 g_FieldScreenRestorePending;
@@ -416,7 +415,7 @@ void FieldResetState(void) {
     g_FieldTalkIdleFrames = 0;
     g_FieldPlayerActorIndex16 = 0;
     g_Unknown_800B2344 = 0;
-    D_800B2342 = 0;
+    g_FieldState.talkRepeatTimer = 0;
     g_FieldWalkAbortCount = 0;
     g_FieldPlayerActorPartySlot = 0;
     g_FieldWdsSoundEffectBankIndex = 0;

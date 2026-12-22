@@ -581,23 +581,6 @@ typedef struct {
     /* 0x84 */ ScriptRoutineTable routines[0]; // numScripts entries, then the script instructions
 } ScriptsFile;
 
-extern int g_FieldNumActors;
-// The block of field state at g_FieldActors. The actor array pointer is a member of it, not a
-// volatile: retail reloads it after a store through an actor, which is what gcc does when the
-// store may alias a member, and caches it otherwise. func_800A28D4 reaches pSpriteData as 0xC
-// off the table's address, and several functions keep that address in a register, as gcc does
-// for a struct too big to be small data. cc1 also derives the address from g_Scene's
-// (FieldProjectActorOriginToScreen), so the original struct may have started earlier still.
-typedef struct {
-    /* 0x0 */ FieldActor* actors;
-    /* 0x4 */ void* pModelFile; // g_FieldModelFile
-    /* 0x8 */ void* pWalkmeshFile; // g_FieldWalkmesh.pFile
-    /* 0xC */ void* pSpriteData; // g_FieldSpriteData
-} FieldActorTable;
-
-extern FieldActorTable g_FieldActorTable __asm__("g_FieldActors");
-#define g_FieldActors (g_FieldActorTable.actors)
-
 extern ActorData* g_FieldScriptVMCurActor;
 extern void* g_FieldScriptVMCurScriptData;
 extern int g_FieldScriptMaxInstructionCount;
@@ -605,7 +588,6 @@ extern void* g_FieldScriptMemory;
 extern ScriptsFile* g_FieldCurScriptFile;
 extern int g_FieldScriptVMStopFlag; // Stop script VM exection?
 
-extern void* g_FieldSpriteData;
 
 #define SCRIPT_READ_U8(idx) *(u8*)&g_FieldScriptVMCurScriptData[idx]
 #define SCRIPT_READ_U8_REL(idx) *(u8*)&g_FieldScriptVMCurScriptData[g_FieldScriptVMCurActor->scriptInstructionPointer + idx]

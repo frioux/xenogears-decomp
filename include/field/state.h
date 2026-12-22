@@ -99,10 +99,9 @@ typedef struct {
     /* 0x1E4 */ u8 pauseDisabled;
 } FieldState; // Size: 0x1E8
 
-extern FieldState g_FieldState __asm__("g_FieldTextBoxInUseMask");
+extern FieldState g_FieldState;
 
-// The names splat's symbols give the members. A .c file that includes this header must not
-// declare any of them itself; one that does not still sees the separate externs.
+// Short names for the members
 #define g_FieldTextBoxInUseMask (g_FieldState.textBoxInUseMask)
 #define g_FieldControl (g_FieldState.control)
 #define g_FieldFrameDelay (g_FieldState.frameDelay)

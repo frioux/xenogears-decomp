@@ -100,11 +100,9 @@ typedef struct {
     /* 0x298 */ FieldWalkmesh walkmesh;
 } FieldWorld; // Size: 0x2D8 up to the last member any code touches
 
-extern FieldWorld g_FieldWorld __asm__("g_CameraEye");
+extern FieldWorld g_FieldWorld;
 
-// The names splat's symbols give the members. A .c file that includes this header must not
-// declare any of them itself; one that does not still sees the separate externs.
-#undef g_FieldActors
+// Short names for the members
 #define g_CameraEye (g_FieldWorld.eye)
 #define g_CameraAt (g_FieldWorld.at)
 #define g_CameraUp (g_FieldWorld.up)

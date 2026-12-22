@@ -1343,16 +1343,13 @@ void FieldScriptSetFlag20000(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
 }
 
-extern s16 D_800B221C[];
-extern s16 D_800B221E[];
-extern s16 D_800B2220[];
 
 void FieldScriptSetVectorTable221C(void) {
     int index = FieldScriptArgument1(1, SCRIPT_READ_U8_REL(9));
 
-    D_800B221C[index * 3] = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(9));
-    D_800B221E[index * 3] = FieldScriptArgument3(5, SCRIPT_READ_U8_REL(9));
-    D_800B2220[index * 3] = FieldScriptArgument4(7, SCRIPT_READ_U8_REL(9));
+    g_FieldState.unkA8[index].x = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(9));
+    g_FieldState.unkA8[index].y = FieldScriptArgument3(5, SCRIPT_READ_U8_REL(9));
+    g_FieldState.unkA8[index].z = FieldScriptArgument4(7, SCRIPT_READ_U8_REL(9));
     g_FieldScriptVMCurActor->scriptInstructionPointer += 0xA;
 }
 
