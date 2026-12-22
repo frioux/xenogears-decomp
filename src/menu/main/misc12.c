@@ -819,24 +819,8 @@ void MenuSetPrimShadingMode(POLY_FT4* pPoly, u_char mode) {
         break;
     }
 }
-// Best: 99.61% (612 bytes = retail's exact size, 153 insns), ONE instruction left:
-// the trailing call passes mode as "move a1,s1" where retail has
-// "andi a1,s1,0xFF". Everything else - registers, delay slots, saves, frame - is
-// retail's. Mechanism (proved by a 15-variant cc1_probe; lever
-// e-narrow-conversion-folds-in-a-single-pred-block in tools/rounds/levers.md): the
-// mask survives at all six loop-head calls and is folded at the trailing call
-// because combine holds the local's constant value (2 or 3) there. Every
-// straight-line spelling folds it (u_char local, if/else instead of the ternary,
-// an (u_char) cast, "mode & 0xFF", a u_char or s32 copy right before the call,
-// for (;;) with one call); only a real loop body keeps the andi, and that costs a
-// branch retail does not have. Four permuter runs from this exact body (r318,
-// r399, r414, this lane) are all PERMUTER_NONE base=200 best=200; gcc-2.7.2 and
-// 2.7.2-cdk score 99.15. The one spelling that restored the andi
-// (i = arg1 ? 3 : 2; mode = i;) needs a second register and a copy, 616 bytes, and
-// retail has no spare saved register (s0=i, s1=mode, s2=arg0, s3=arg0*4).
-// Call sites are the MenuWindow poly arrays at 0x0 (BorderCorners),
-// 0x140/0x1E0/0x280/0x320 (BorderTop/Bottom/Left/Right), 0x3C0 (ScrollBarEmpty),
-// 0x410 (ScrollBarEnds), indexed [i * 2 + renderContext].
+
+// Parked: 99.61%, 612 bytes = retail's size. One instruction: the trailing call passes mode as 'move a1,s1' where retail has 'andi a1,s1,0xFF' (the six in-loop calls do mask). No change: any integer type for mode, ternary / if / mode++, do-while(0) or switch wrappers around the call, a dead label-making if, an explicit '& 0xFF'; a one-iteration loop around it adds a counter.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E8F60);
 #else
