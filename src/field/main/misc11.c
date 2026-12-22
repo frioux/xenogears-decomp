@@ -444,156 +444,13 @@ void FieldSetGearModelAnimationForActor(int, int, FieldActor*);
    plain body, so the tie is not local-vs-parameter. The hand-out is a global-allocno
    priority contest (z wins $s0 whichever way the statements are ordered), not a
    statement-order one - see levers.md a-global-allocno-priority-is. */
-// Round 483 re-measured the park: 91.82% / 904 bytes / 226 insns, one instruction short
-// (retail's nop in the bnez delay slot is lost because our arrival block emits its
-// 'move a0,s7' first and reorg fills the slot with it; retail's first arrival insn is
-// the lhu that writes the branch's v0 and cannot fill). Preset screens, both dead:
-// gcc-2.7.2-cdk 91.36, gcc-2.6.0 92.88 - and 2.6.0 drops 13 already-matched functions
-// in this unit under 100 (SetControllerBtnMask 85.33, SetRecordByte 85.60, SetFogColor
-// 95.51, SetActorFlags134 94.21, SetDirectionFromRotation 93.71, RestoreRandom-
-// Encounters 90.83, RequestFieldState0 97.00, RequestFieldState3/4/5 85.60,
-// RequestFieldState1WithValue 92.14, func_800925A0 93.53, SetScrollLimits 92.14,
-// SetClearColor 84.35), so the unit is Default and cannot be switched.
-// NEW this round, and the useful half of the result: the prologue shape IS reachable.
-// Naming the two coordinate parameters x and z and assigning to them in the if arm only
-// (s32 f(s32 arg0, s32 arg1, s32 x, s32 z)) gives retail's FOUR assign_parms prologue
-// copies (sw sN / move sN,argN for a0,a1,a2,a3) at 91.42% / 896 bytes / 224 insns. What
-// it does not give is retail's register map or the else-arm join copy: x takes $s1 and
-// arg3's home $s0 (mirrored), and z's if-arm definition lands straight in its home
-// instead of in the join register $a3, so retail's 'move a3,s1' in the else arm
-// disappears. So retail's z is a MERGE value in caller-saved $a3 (its if-arm value
-// computed into the rcos jal delay slot, its else-arm value copied from arg3's
-// callee-saved home) while x is a plain callee-saved local - and the pair that mirrors is
-// x against arg3's home. arg3's home copy is emitted at the END of the entry block in
-// every spelling measured (retail has it in the prologue), which shortens its live range
-// and hands it the LOWER register; that is the whole residual, and it is the allocno
-// contest of levers.md a-global-allocno-priority-is, not a statement order.
-// Best 96.68% / 912 bytes / 228 insns (retail 908 / 227), round 496. Two round-496 wins, both measured:
-// (1) `x = arg2;` MOVED INTO THE ELSE ARM (with `s32 x, z;` uninitialised) gives retail's
-//     prologue exactly: s4=arg0, s3=arg1, s0=arg2, s1=arg3 and the s0 save pair in place
-//     (the if-arm x lands in s0, the else-arm z is copied `move a3,s1`), 92.56 from 91.82.
-//     So the x/arg3-home mirror of the old note was a live-range question after all: the
-//     entry copy made the x pseudo live from insn 2 and it lost the contest.
-// (2) THE ARRIVAL BLOCK'S ORDER IS RETAIL'S, for free, from a one-iteration do-while of the
-//     two dead stores before the call (levers h-an-empty-do-while / a-dead-if-else-block):
-//         do { pSpriteData->moveSpeed = 0; pActorData->curAnimationId = 0; } while (0);
-//         FieldSetGearModelAnimationForActor(...);        <- label between them: 96.42
-//     The label stops reorg stealing the call's arg copy into the bnez delay slot, so the
-//     block starts with the `lhu` and the slot is retail's nop, and `sh zero,232`,
-//     `move a1,zero` and the g_PlayerActorIndex chain land in retail's order. Keeping the
-//     call OUTSIDE the do-while (a second label, so the arg copies start a block) is 96.68.
-// Residual, two allocator facts, both visible in the last 20 lines of the diff:
-// (a) retail has a PER-BLOCK copy of pSpriteData in $a0 filling the lhu load-delay slot and
-//     its moveSpeed store goes through it (`move a0,s7` / `sw zero,24(a0)`); we coalesced
-//     pSpriteData into s3, so we emit `sw zero,24(s3)` plus a late `move a0,s3` and the
-//     load-delay slot takes a nop - that nop IS the 4 extra bytes, so nothing here can link
-//     until it goes.
-// (b) the callee-saved map is a one-step rotation of retail's: ours pSpriteData=s3, arg1=s4,
-//     arg0=s5, curX=s6, curZ=s7; retail arg1=s3, arg0=s4, curX=s5, curZ=s6, pSpriteData=s7.
-//     Same save SET, so retail's pSpriteData qty is the LOWEST-priority allocno of the five
-//     and ours is the highest - levers a-global-allocno-priority-is; read -dl before spending
-//     a lane, the pSpriteData qty is live entry-to-arrival in both.
-// Measured and worse: `rotation |= 0x8000` inside the do-while so the label sits after the
-// lhu (92.43), swapping the two stores (95.82), spelling the entry actor pointer
-// `g_FieldActors + g_PlayerActorIndex` (byte-identical to `&g_FieldActors[...]` at 92.56).
-// Untouched residual from the old note: `li v0,-1` / `li a0,8` swap places in the prologue
-// and retail's entry loads pSpriteData before the flags word where we sink it after.
-// Round 509 un-parked and re-measured: 96.68% / 912 bytes / 228 insns (retail 908 / 227) - the
-// note above is current, not stale. Two more spellings measured, both BYTE-IDENTICAL to the park
-// (96.68 / 912 / 228), so neither is the knob:
-//   - a source copy for the arrival block (`SpriteData *pAnimSprite;` then `pAnimSprite =
-//     pSpriteData;` before the two stores, with the stores and the FieldSetGearModelAnimationForActor
-//     argument all through pAnimSprite): cc1 coalesces the copy into pSpriteData's register, so the
-//     store cannot be moved onto the call's $a0 this way - levers
-//     e-a-second-copy-between-two-callee-saved-pseudos-cannot-exist is exactly this seam;
-//   - `SpriteData* pSpriteData;` moved to be the LAST local declaration: every register name is
-//     unchanged, so declaration order is not a lever here.
-// The -dl/-dA dump finally names the residual's mechanism (run with the unit's real flags:
-// `tools/gcc-2.7.2-psx/cc1 -O2 -G8 <build.ninja cc_flags> -dA -dl -dg build/src/field/main/misc11.c.i`).
-// The saved-register hand-out is NOT priority-ordered, so n_refs/live_length arithmetic cannot chase
-// the rotation: `;; 11 regs to allocate: 77 84 83 87 74 75 73 72 85 86 81`, i.e. pseudo 87
-// (pSpriteData) is processed FOURTH and takes $s3, while retail's hand-out puts the same pseudo LAST
-// ($s7) with the other five in exactly our relative order (73 = arg1 -> s3, 72 = arg0 -> s4,
-// 85 = curX -> s5, 86 = curZ -> s6). The .lreg sizes prove the order is not priority: 84 is 3 refs
-// over 6 insns and is allocated 2nd, ahead of 87 at 5 refs over 96 insns; the tie set is 72 2/46,
-// 73 4/146, 74 2/24, 75 2/25, 81 2/63, 83 3/16, 84 3/6, 85 2/54, 86 2/55, 87 5/96. And 87
-// conflicts with every other saved qty (`87 conflicts: 72 73 74 75 77 81 83 84 85 86 2 3 4 5 16 17 29`),
-// so it simply takes whatever saved register is still free on its turn: 4th for us ($s3), last for
-// retail ($s7). Both halves of the residual are therefore one fact - where gcc puts pSpriteData in
-// that list - and nothing in the source moves it.
-// ROUND 570: re-measured 96.68% / 912 / 228 (retail 908 / 227) - the note above is current, and the -dl
-// data in it pins the target as ONE number. With the size-free quotient of levers.md
-// [a-global-allocno-priority-is] (floor_log2(refs)*refs/live), pseudo 87 pSpriteData is 2*5/96 = 0.104
-// against arg1 2*4/146 = 0.055, arg0 1*2/46 = 0.043, curX 0.037, curZ 0.036 - processed 4th, so it takes
-// the 4th free saved register ($s3) and rotates the other four. Retail's map (arg1 s3, arg0 s4, curX s5,
-// curZ s6, pSpriteData s7) needs <= 0.036, i.e. THREE refs at the same 96 insns, and retail's stream shows
-// where the two extra come from: its moveSpeed=0 store runs through the call's arg copy (`addu a0,s7` /
-// `sw zero,24(a0)`), so pSpriteData is referenced only by the lw, the 0x80000 store and that copy - and the
-// copy is what fills the lhu load-delay slot. So one edit would close both residuals at once: get the arg
-// copy emitted ABOVE the two dead stores, and the store's base coalesces into it. Every source copy of the
-// pointer is copy-propagated away (round 509), so the copy has to come from the call's own argument.
-// Round 570 also measured the one-iteration do-while around the ROTATION statements instead of around the
-// two stores (stores and call then share a block): 96.42% / 912 / 228, worse - the barrier belongs around
-// the stores. Not permuted (below the 99% gate); do not re-brief declaration order, a source copy of
-// pSpriteData, or the 2.6.0/cdk presets (all measured above).
-// ROUND 611: re-measured 96.68% / 912 / 228 (retail 908 / 227), unchanged. Measured dead here: reading
-// both g_FieldActors sites through a NON-VOLATILE __asm__ alias (the lever that closed FieldScriptCheckActorWalkmeshId two
-// functions down) - byte-identical 96.68 / 912 / 228, so the volatile load is not what decides where the
-// call's `addu a0,s7` copy is emitted. The residual is unchanged: pSpriteData takes $s3 (4th saved)
-// where retail has $s7 (last), and its moveSpeed=0 store goes through $s3 instead of retail's
-// `move a0,s7` + `sw zero,0x18(a0)`.
-// ROUND 643: re-measured 96.68% / 912 / 228 (retail 908 / 227) - note current. The ROUND 570 tie set
-// closes the residual arithmetically: retail's own stream references pSpriteData THREE times (the `lw`
-// def, `sw v0,24(s7)` and `move a0,s7`, because its moveSpeed=0 store goes through $a0), so
-// floor_log2(3)*3/96 = 0.031, just under curZ's 0.036 - retail's map needs exactly that. Our FIVE refs
-// give 0.104, so the pseudo is allocated 4th and takes $s3. Losing the 4th reference IS the
-// store-through-$a0 shape, so the store form and the register map are one fact: neither can be had first.
-// Three arrival-block shapes measured this round, none better: a separate `do{}while(0)` around each of
-// the two dead stores (byte-identical, 96.68 / 912 / 228), the chained store
-// `pSpriteData->moveSpeed = pActorData->curAnimationId = 0;` (95.82, stream keeps 912/228 but the two
-// stores swap) and a block-scoped `SpriteData* pArrivalSprite = pSpriteData;` copy used for the store and
-// the call (92.56 / 904 / 226 - coalesced away AND the do-while barrier lost). Below the 99% gate, so no
-// permuter run.
-// ROUND 663 (park lane): re-measured 96.68% / 912 / 228 (retail 908 / 227) - the note above is current, and
-// lever.py returns the entry that was written from this very function. Two more spellings measured
-// BYTE-IDENTICAL (96.68 / 912 / 228, same 59 differing rows), so neither is the knob:
-//   - the function-scope copy `SpriteData* pArrivalSprite;` assigned OUTSIDE the do-while (so the store
-//     group's barrier survives, unlike round 509's block-scoped copy) and used for the store and the call
-//     argument: still copy-propagated into pSpriteData, i.e. cc1 will not keep a separate pseudo for a
-//     value it can substitute - which is exactly the pseudo retail's `move a0,s7` proves it had;
-//   - replacing the (already cse-folded) `pSpriteData->moveSpeed >> 16` read with the literal the fold
-//     produces: byte-identical, so the folded load is NOT one of the five refs the .lreg dump counts and
-//     no ref-count edit from the source side can move pseudo 87 from 4th to last.
-// The residual is the two facts named above (pSpriteData takes $s3 not $s7; its moveSpeed=0 store goes
-// through $s3 not through the call's $a0 copy), plus the `addu` operand order in the entry actor address
-// (retail `addu v0,v0,v1`, ours `addu v1,v1,v0` - the sum coalesces with the base's dead register here and
-// with the index's there) and the prologue's `li v0,-1` / `li a0,8` placement, all downstream of the same
-// hand-out. One instruction (the nop in the lhu load-delay slot) is what makes 912 != 908, so nothing on
-// this body can link short of the whole map.
-// ROUND 690 (park lane): re-measured 96.68% / 912 / 228 (retail 908 / 227) - unchanged; lever.py's own entry (a-global-allocno-priority-is, ROUND 643 paragraph) says a rotation whose closing needs the reference the arg copy itself introduces is CLOSED, so no block shapes re-measured. No permuter run (below the 99% gate).\n
-// ROUND 733 (park lane): 96.68 -> 98.93% / 912 bytes / 228 insns (retail 908 / 227), 59 -> 45 differing lines.
-// THE WIN: the entry element address was the one row that was NOT downstream of the hand-out, and the CAST-SUM
-// spelling closes it - `pFieldActor = (FieldActor*)(g_PlayerActorIndex * sizeof(FieldActor) + (s32)g_FieldActors);`
-// gives retail's index-first `addu v0,v0,v1`, exactly as levers.md's round-574 addendum measured for the same global
-// in field/scripts/virtual_machine. The plain subscript AND the `g_PlayerActorIndex + g_FieldActors` form are both
-// byte-identical base-first (`addu v1,v1,v0`), because pointer_int_sum re-canonicalises `int + ptr`; the `(s32)` cast
-// is what makes the sum an INTEGER add, which cc1 keeps in source order. `sizeof(FieldActor)` is 0x5C (the multiply
-// chain sll/addu/sll/subu/sll is unchanged).
-// Also measured: the cc1 banner in build/src/field/main/misc11.c.s lists NO -fschedule-insns/-fschedule-insns2, so
-// instruction order is cc1's own emission (plus reorg for branch delay slots) and the position of the call's arg copy
-// relative to the two dead stores is not a scheduling artifact a source order could expose - retail's `move a0,s7` in
-// the lhu slot is that same copy pulled up by aspsx.
-// WHAT IS LEFT is the single fact ROUND 643 named, now the ONLY family of rows: pSpriteData takes $s3 (4th free saved)
-// where retail has $s7 (last), and arg1/arg0/curX/curZ rotate up one ($s4/$s5/$s6/$s7 vs retail $s3/$s4/$s5/$s6),
-// which also produces the `sh`-block `addu s0,s0,s5`-vs-`s4` mirror, the `nop` instead of retail's `move a0,s7` in the
-// lhu load-delay slot plus its `sw zero,24(a0)`, the prologue's save order and every branch offset: 912 != 908, one
-// instruction, and nothing on this body links short of the whole map. The allocno arithmetic is unchanged (ours 5 refs
-// -> floor_log2*refs/live 0.104 against arg1's 0.055; retail's 3 refs give 0.031, i.e. the arg copy that spares the
-// store's own reference IS the store-through-$a0 shape), so this needs the reference the store shape would remove.
-// Below the 99% gate, so no permuter run.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc11", func_80092894);
-#else
+
+// g_PlayerActorIndex read as an array element, so that gcc does not move the
+// load above the stores through pSpriteData and pActorData
+extern s32 g_PlayerActorIndexView[] __asm__("g_PlayerActorIndex");
+
+// Walks the player towards a point (by default one in front of the script actor,
+// turned by arg0), returning -1 until it has arrived or is stuck
 s32 func_80092894(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
     FieldActor* pFieldActor;
     ActorData* pActorData;
@@ -653,11 +510,9 @@ arrived:
     rotation = (u_short)pActorData->rotation.vy | 0x8000;
     pActorData->rotation.vx = rotation;
     pActorData->rotation.vy = rotation;
-    do {
-        pSpriteData->moveSpeed = 0;
-        pActorData->curAnimationId = 0;
-    } while (0);
-    FieldSetGearModelAnimationForActor(pSpriteData, 0, &g_FieldActors[g_PlayerActorIndex]);
+    pSpriteData->moveSpeed = 0;
+    pActorData->curAnimationId = 0;
+    FieldSetGearModelAnimationForActor(pSpriteData, 0, &g_FieldActors[g_PlayerActorIndexView[0]]);
     g_FieldScriptVMStopFlag = 1;
     pActorData->scripts[pActorData->curScriptIndex].flags_0 = 0xFFFF;
     pActorData->scripts[pActorData->curScriptIndex].flags_0x17 = 0;
@@ -690,7 +545,6 @@ walk:
     }
     goto arrived;
 }
-#endif
 
 
 
