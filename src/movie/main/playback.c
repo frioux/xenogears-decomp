@@ -76,7 +76,7 @@ extern void func_801D43B0(void);
 extern void func_801D3F7C(void);
 extern void func_801D4318(void);
 extern void GameCheckAndHandleSoftReset(void);
-extern s32 D_80077020;
+extern s32 g_MovieStreamStepPaused;
 extern u8 g_MovieReturnGameState;
 
 typedef struct {
@@ -176,7 +176,7 @@ s32 MoviePlayStream(void) {
     state = g_MovieStreamArchiveSection;
     locals.clearRect = clearRect;
     g_MovieStopCountdown = 0;
-    D_80077020 = 0;
+    g_MovieStreamStepPaused = 0;
     if (state == 0) {
         mode = 0;
         index = g_MovieStreamFileIndex + 3;
@@ -218,7 +218,7 @@ s32 MoviePlayStream(void) {
     PutDispEnv(&g_MovieDebugDrawBuffers[g_MovieDrawBufferIndex].dispEnv);
     SetDispMask(1);
     for (;;) {
-        if (D_80077020 == 0) {
+        if (g_MovieStreamStepPaused == 0) {
             steps = stepTenths / 10;
             i = 0;
             if (steps > 0) {

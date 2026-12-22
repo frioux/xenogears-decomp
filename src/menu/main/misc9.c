@@ -63,11 +63,11 @@ extern u16 g_MenuPanelValueQuadY[][2];
 // flag word a panel reads back and the mp/hp the equipped part costs.
 typedef struct {
     /* 0x00 */ u16 flags;
-    /* 0x02 */ u8 unk2[0x11];
+    /* 0x02 */ u8 pad2[0x11];
     /* 0x13 */ u8 mpCost; // subtracted from the wearer's mp once the part is equipped
-    /* 0x14 */ u8 unk14[0x10];
+    /* 0x14 */ u8 pad14[0x10];
     /* 0x24 */ u16 fuelCost; // subtracted from the gear's fuel once the part is equipped
-    /* 0x26 */ u8 unk26[0x2];
+    /* 0x26 */ u8 pad26[0x2];
 } MenuEquipmentSlotRecord; // Size: 0x28
 
 void MenuCreateScrollHandle(s32 x, s32 y, s32 height);

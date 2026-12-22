@@ -9,7 +9,7 @@ ShopMenuCardDataManager = 0x801C5194;
 ShopMenuSubMenuPrimsManager = 0x801C52C0;
 ShopMenuDressingRoomManager = 0x801C5324;
 ShopMenuCursorPrimsManager = 0x801C5388;
-ShopMenuUnk1E20Manager = 0x801C53EC;
+ShopMenuUnusedBufferManager = 0x801C53EC;
 ShopMenuShopManager = 0x801C5450;
 
 ShopMenuLoadResources = 0x801C54B4;

@@ -193,7 +193,7 @@ void GearShopMenuCursorPrimsManager(u_char isInitialization) {
     HeapFree(g_Menu->pCursorPrims);
 }
 
-void GearShopMenuUnk1E20Manager(u_char isInitialization) {
+void GearShopMenuUnusedBufferManager(u_char isInitialization) {
     if (isInitialization) {
         g_Menu->unk1E20 = HeapAlloc(sizeof(MenuUnk7), 0);
         bzero(g_Menu->unk1E20, sizeof(MenuUnk7));
@@ -2539,7 +2539,7 @@ void GearShopMenuFree(void) {
         GearShopMenuUpdateAndRender();
         HeapFree(g_Menu->pSoundFile);
     }
-    GearShopMenuUnk1E20Manager(MENU_DATA_FREE);
+    GearShopMenuUnusedBufferManager(MENU_DATA_FREE);
     HeapFree(g_Menu);
 }
 
@@ -2907,7 +2907,7 @@ void GearShopMenuMain(void) {
     GearShopMenuSubMenuPrimsManager(MENU_DATA_INITIALIZE);
     GearShopMenuDressingRoomManager(MENU_DATA_INITIALIZE);
     GearShopMenuCursorPrimsManager(MENU_DATA_INITIALIZE);
-    GearShopMenuUnk1E20Manager(MENU_DATA_INITIALIZE);
+    GearShopMenuUnusedBufferManager(MENU_DATA_INITIALIZE);
     GearShopMenuShopManager(MENU_DATA_INITIALIZE);
     GearShopMenuMenuUnk8Manager(MENU_DATA_INITIALIZE);
     g_Menu->pSelectionMenu->vramRect.x = MENU_SCREEN_VRAM_X;

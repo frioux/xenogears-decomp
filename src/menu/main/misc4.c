@@ -26,8 +26,8 @@ extern u8 g_MenuCardSaveListStale;
 // The memory card directory prefix a slot's filename is appended to: g_MenuCardPathPrefix0
 // reads "bu00:", g_MenuCardPathPrefix1 "bu10:".
 typedef struct {
-    /* 0x0 */ u32 unk0;
-    /* 0x4 */ s16 unk4;
+    /* 0x0 */ u32 deviceName;
+    /* 0x4 */ s16 separator;
 } MenuCardPrefix; // Size: 0x6
 
 extern MenuCardPrefix g_MenuCardPathPrefix0;
@@ -453,14 +453,24 @@ void MenuAddStatTablePrims(void) {
 typedef struct {
     /* 0x00 */ POLY_FT4 prims[2]; // One per render context
     /* 0x50 */ SVECTOR verts[4];
-    /* 0x70 */ u8 unk70[0x10];
+    /* 0x70 */ RECT vramDest; // rows are MenuStrings (misc8 declares them as such)
+    /* 0x78 */ void* pVramBuffer;
+    /* 0x7C */ u8 palette;
+    /* 0x7D */ u8 renderContext;
+    /* 0x7E */ u8 width;
+    /* 0x7F */ u8 hasVertices;
 } MenuEquipmentPanelRow; // Size: 0x80
 typedef struct {
     /* 0x000 */ MenuEquipmentPanelRow rows[MENU_EQUIPMENT_PANEL_ROW_COUNT];
-    /* 0x280 */ u8 unk280[0x14];
+    /* 0x280 */ u16 statValues[9];
+    /* 0x292 */ u8 pad292[0x2];
     /* 0x294 */ u8 shouldRenderRows[MENU_EQUIPMENT_PANEL_ROW_COUNT];
     /* 0x299 */ u_char renderContext;
-    /* 0x29A */ u8 unk29A[0x12];
+    /* 0x29A */ u8 pad29A[0x2];
+    /* 0x29C */ u8 weaponIds[MENU_EQUIPMENT_PANEL_ROW_COUNT];
+    /* 0x2A1 */ u8 extraWeaponIds[MENU_EQUIPMENT_PANEL_ROW_COUNT];
+    /* 0x2A6 */ u8 accessoryIds[MENU_EQUIPMENT_PANEL_ROW_COUNT];
+    /* 0x2AB */ u8 pad2AB;
 } MenuEquipmentPanel; // Size: 0x2AC
 
 #define EQUIPMENT_PANEL ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)
@@ -720,11 +730,11 @@ typedef struct {
     /* 0x000 */ POLY_F4 quads[2];          // The bar quad, one per render context
     /* 0x030 */ POLY_FT4 captionGlyphs[12][2];  // A twelve glyph string, one prim per render context
     /* 0x3F0 */ POLY_FT4 blinkingGlyphs[2][2];    // A two glyph string
-    /* 0x490 */ u8 unk490[0x320];
+    /* 0x490 */ u8 pad490[0x320];
     /* 0x7B0 */ s32 fillWidth;               // Grows by fillStep per frame while filling, wraps past 0x100
     /* 0x7B4 */ s32 fillStep;
     /* 0x7B8 */ u_char renderContext;       // Picks this frame's prim out of every pair above
-    /* 0x7B9 */ u8 unk7B9[7];
+    /* 0x7B9 */ u8 pad7B9[7];
 } MenuCardProgressBar; // Size: 0x7C0
 void MenuRenderCardProgressBar(void) {
     s32 value;

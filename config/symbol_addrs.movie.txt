@@ -125,3 +125,5 @@ g_MovieIsDebugMenu = 0x80077440;
 g_MovieStartFrameState = 0x80077444;
 g_MovieArchiveDebugTable = 0x80077450;
 g_MovieFieldStepMode = 0x801D68B4;
+g_MovieStreamStepPaused = 0x80077020;
+g_MovieStreamSkipCount = 0x801E89D4;

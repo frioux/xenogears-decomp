@@ -271,7 +271,7 @@ void ShopMenuCursorPrimsManager(u_char isInitialization) {
     HeapFree(g_Menu->pCursorPrims);
 }
 
-void ShopMenuUnk1E20Manager(u_char isInitialization) {
+void ShopMenuUnusedBufferManager(u_char isInitialization) {
     if (isInitialization) {
         g_Menu->unk1E20 = HeapAlloc(sizeof(MenuUnk7), 0);
         bzero(g_Menu->unk1E20, sizeof(MenuUnk7));
@@ -2363,7 +2363,7 @@ void ShopMenuFree(void) {
         HeapFree(g_Menu->pSoundFile);
     }
     HeapFree(g_Menu->pShopEntries);
-    ShopMenuUnk1E20Manager(MENU_DATA_FREE);
+    ShopMenuUnusedBufferManager(MENU_DATA_FREE);
     HeapFree(g_Menu);
 }
 
@@ -2708,7 +2708,7 @@ void ShopMenuMain(void) {
     ShopMenuSubMenuPrimsManager(MENU_DATA_INITIALIZE);
     ShopMenuDressingRoomManager(MENU_DATA_INITIALIZE);
     ShopMenuCursorPrimsManager(MENU_DATA_INITIALIZE);
-    ShopMenuUnk1E20Manager(MENU_DATA_INITIALIZE);
+    ShopMenuUnusedBufferManager(MENU_DATA_INITIALIZE);
     ShopMenuShopManager(MENU_DATA_INITIALIZE);
     g_Menu->pSelectionMenu->vramRect.x = MENU_SCREEN_VRAM_X;
     g_Menu->pSelectionMenu->vramRect.y = MENU_SCREEN_VRAM_Y;

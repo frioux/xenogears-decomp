@@ -18,6 +18,8 @@ extern u8 g_MenuGearNameTextureY[];
 extern u16 g_MenuGlyphSjisTable[]; // Shift-JIS code of each single-byte character from 0x20 up
 extern u8 g_MenuCardTempFileName[];
 extern char g_MenuPcDisc1ArchiveTablePath[];
+extern s32 g_MenuCellPrimXs[];
+extern s32 g_MenuCellPrimYs[];
 extern char g_MenuPcDisc1ArchiveHeaderPath[];
 extern char g_MenuPcDisc1ArchiveDebugTablePath[];
 extern char g_MenuPcDisc2ArchiveTablePath[];

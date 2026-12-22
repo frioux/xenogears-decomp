@@ -66,7 +66,7 @@ typedef struct {
     /* 0x0  */ u_short x0;
     /* 0x2  */ u_short y0;
     /* 0x4  */ u_short z0;
-    /* 0x6  */ u16 unk6;
+    /* 0x6  */ u16 pad6;
     
     /* 0x8  */ u_short x1;
     /* 0xA  */ u_short y1;
@@ -142,7 +142,7 @@ typedef struct {
     /* 0x8  */ u_short offsetX;
     /* 0xA  */ u_short offsetY;
     /* 0xC  */ u_short offsetZ;
-    /* 0xE  */ s16 unkE;
+    /* 0xE  */ s16 padE;
     /* 0x10 */ s16 modelSlot;
     /* 0x12 */ s16 jointIndex;
 } LibGearLight; // Size: 0x14
@@ -165,7 +165,7 @@ typedef struct _LibGearTextureAnimation {
     /* 0x1C */ s16* pRows; // region rows of 3 pixels, indexed by rect.y + row
     /* 0x20 */ s16 divisor; // second argument of pInterpolate
     /* 0x22 */ s16 offset; // third argument of pInterpolate
-    /* 0x24 */ s16 (*pInterpolate)(u_short frame, s16 x, s16 y); // maps unk14 to the blend value; called with (unk14, divisor, offset)
+    /* 0x24 */ s16 (*pInterpolate)(u_short frame, s16 x, s16 y); // maps angle to the blend value; called with (angle, divisor, offset)
     /* 0x28 */ RECT rect;
 } LibGearTextureAnimation; // Size: 0x30
 
@@ -190,7 +190,7 @@ typedef struct {
     /* 0x0 */ s16 pointIndex0;
     /* 0x2 */ s16 pointIndex1;
     /* 0x4 */ s16 pointIndex2;
-    /* 0x6 */ s16 unk6;
+    /* 0x6 */ s16 pad6;
     /* 0x8 */ POLY_GT3 polys[2];
 } LibGearClothTriangle; // Size: 0x58
 
@@ -207,7 +207,7 @@ typedef struct {
 // Hanging cloth, Model::pCloths entries
 typedef struct {
     /* 0x0  */ s16 jointIndex; // negative: the entry is free
-    /* 0x2  */ s16 unk2;
+    /* 0x2  */ s16 pad2;
     /* 0x4  */ s16 numVectors; // SVECTORs pVectors holds
     /* 0x6  */ s16 numTriangles; // records pTriangles holds, and the outer loop count of LibGearUpdateAndDrawCloth
     /* 0x8  */ s16 numPoints; // point records pPoints[0] holds; the count its smoothing loops run to
@@ -250,9 +250,9 @@ typedef struct {
 
 // Entry of a per-model pointer list (Model::unk14 / Model::unk18)
 typedef struct {
-    /* 0x0  */ u8 unk0[0x2];
+    /* 0x0  */ u8 pad0[0x2];
     /* 0x2  */ u16 frameCount; // frames the script runs before it restarts
-    /* 0x4  */ u8 unk4[0xC];
+    /* 0x4  */ u8 pad4[0xC];
     /* 0x10 */ s16 moveDistance; // distance the animation covers per frame at scale 4096; LibGearRunModelScript multiplies it into Model::moveDistance
     /* 0x12 */ u16 numCommands; // commands the script holds
     /* 0x14 */ u32 dataOffset; // offset from the start of this entry
@@ -334,12 +334,12 @@ typedef struct {
     /* 0xB0  */ void* pSoundBank1; // the record whose +8 is the SEDS entry of battle sound bank 1
     /* 0xB4  */ void* pSoundBank2; // and bank 2
     /* 0xB8  */ POLY_FT4 polys[2];
-    /* 0x108 */ u8 unk108[0x2];
+    /* 0x108 */ u8 pad108[0x2];
     /* 0x10A */ u16 modelBitMask;
     /* 0x10C */ u8 numTrails;
     /* 0x10D */ u8 numCloths;
     /* 0x10E */ u8 numTextures;
-    /* 0x10F */ u8 unk10F;
+    /* 0x10F */ u8 pad10F;
     /* 0x110 */ LibGearTrail* pTrails; // 0x70 sized array, numTrails entries
     /* 0x114 */ LibGearCloth* pCloths; // numCloths entries
     /* 0x118 */ LibGearTextureAnimation* pTextures; // numTextures entries
@@ -354,18 +354,18 @@ typedef struct {
 // Keyframe block consumed by the joint update loops: a 0x18 byte header
 // followed by per-frame (rotation, translation) s16 triples.
 typedef struct {
-    /* 0x0  */ u16 unk0;
+    /* 0x0  */ u16 pad0;
     /* 0x2  */ u16 endFrame; // frame the keyframes run to
     /* 0x4  */ u16 flags; // bit 0 skips the rotation channel, bit 1 the translation channel
     /* 0x6  */ u16 type; // 0: the keyframes below are interpolated; otherwise they are applied as they are
-    /* 0x8  */ u16 unk8;
-    /* 0xA  */ u16 unkA;
+    /* 0x8  */ u16 pad8;
+    /* 0xA  */ u16 padA;
     /* 0xC  */ u16 numRotFrames; // rotation keyframes that follow the header
     /* 0xE  */ u16 numTransFrames; // translation keyframes that follow them
     /* 0x10 */ u16 moveDistance; // the same 16 bits as LibGearAnimation::moveDistance: the animation's per-frame distance
-    /* 0x12 */ u16 unk12;
-    /* 0x14 */ u16 unk14;
-    /* 0x16 */ u16 unk16;
+    /* 0x12 */ u16 pad12;
+    /* 0x14 */ u16 pad14;
+    /* 0x16 */ u16 pad16;
     /* 0x18 */ s16 keyframes[0];
 } KeyframeBlock; // Size: 0x18
 
