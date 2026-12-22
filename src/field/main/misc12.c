@@ -9,7 +9,9 @@
 
 extern s32 g_FieldEntryRoutineFinished; // Is current actor a 2D actor (0) maybe?
 extern s32 g_FieldCurActorIndex;
-extern s8 g_FieldPartyMoveStepRan;
+// An array (or struct) member: the script-pointer store may change it, so retail keeps the two
+// stores in source order.
+extern s8 g_FieldPartyMoveStepRan[];
 extern s8 g_FieldPlayerWalkForced[];
 extern s32 g_FieldCameraSnapFrames[];
 extern s32 g_FieldSpriteUpdateIndex;
@@ -691,7 +693,6 @@ walking:
     if ((short)pActor->stuckFrameCount < FIELD_WALK_STUCK_FRAME_LIMIT
         && g_FieldWalkAbortCount.value == 0) {
         return -1;
-        do { } while (0);
     }
     pCurActor = g_FieldScriptVMCurActor;
     prevActorIndex = g_FieldCurActorIndex;
@@ -717,7 +718,7 @@ void FieldScriptVMResetPartyMovement(void) {
     D_800B2368 = 0;
     D_800B2364 = 0;
     g_FieldSpriteUpdateIndex = 0;
-    g_FieldPartyMoveStepRan = 0;
+    g_FieldPartyMoveStepRan[0] = 0;
 
     for (i = 0; i < 32; i++) {
         func_80081C54(g_PlayerActorIndex);
@@ -759,38 +760,13 @@ void FieldScriptVMResetActorHistory(void) {
     D_800B2368 = 0;
     D_800B2364 = 0;
     g_FieldSpriteUpdateIndex = 0;
-    g_FieldPartyMoveStepRan = 0;
+    g_FieldPartyMoveStepRan[0] = 0;
 
     for (i = 0; i < 32; i++) {
         func_80081C54(g_PlayerActorIndex);
     }
 }
 
-/* 95.05%, same instruction count (179). Everything from the else arm onwards
-   matches instruction for instruction; only the 2D-actor arm differs, and it
-   differs by one register: our compile materialises the `g_FieldPartyMoveStepRan = 1`
-   constant into a0 and schedules its `sb` before the `sh` of
-   scriptInstructionPointer, which pushes the g_FieldPartyActorSlots pointer, the loop
-   counter, the 0xFF and the -0x8000 constants from a0-a3 out into a1/a2/a3/t0
-   and shifts the whole arm by one register. The original materialises the 1
-   into v0 *after* `sh 204(v0)` (the pointer register it just freed) and keeps
-   a0-a3 for the loop. Attempts made: reversing the two source statements,
-   writing the += 0x14 out in full, and a block-scoped pCurActor pointer local -
-   all identical, because global.c's choice of a0 for the short-lived constant
-   (and sched2's hoist of the sb) does not depend on source order. Bit idiom
-   `| ~0x7FFF` is the house spelling (see FieldScriptVMHandlerRandomizeActorXRotation2 in misc6.c): `| 0x8000`
-   on the short field gives lh/ori instead of lhu/or.
-   Round 331 addendum - WHY source order cannot move the sb: this unit's Default
-   preset compiles with -fschedule-insns ON (-O2's default for this target),
-   verified with a cc1_probe snippet built --opt "-O2 -fno-schedule-insns", which
-   restores retail's `lhu; addu; sh` order and leaves the store last. With the
-   scheduler on, every shape tried (statements swapped, a do/while(0) around the
-   +=, around the store, around both, the store made volatile, an s32
-   slot-pointer local before the arm) puts the `li 1` + `sb` pair before the
-   `sh`; the do-block forms that DO put the `li` after the `sh` (95.98%, 724
-   bytes) push the loop's invariants after it instead and cost two instructions.
-   Retail has the invariants BEFORE the lhu and the sb AFTER the sh, an order no
-   source shape reached here. */
 void FieldScriptVMMovePartyToTargets(void) {
     ActorData* pActor;
     short rotation;
@@ -798,11 +774,8 @@ void FieldScriptVMMovePartyToTargets(void) {
     int mask;
 
     if (FieldScriptArgument1(1, SCRIPT_READ_U8_REL(0xD)) == 0x7FFF) {
-        // volatile: with this unit's -fschedule-insns the plain store lets sched1
-        // hoist the g_FieldPartyMoveStepRan store above it, which steals its register and shifts
-        // the loop's four constants; the volatile access is the only barrier.
-        *(volatile u_short *)&g_FieldScriptVMCurActor->scriptInstructionPointer += 0x14;
-        g_FieldPartyMoveStepRan = 1;
+        g_FieldScriptVMCurActor->scriptInstructionPointer += 0x14;
+        g_FieldPartyMoveStepRan[0] = 1;
 
         for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
             if (g_FieldPartyActorSlots[i] != ACTOR_ID_INVALID) {
@@ -844,7 +817,7 @@ void FieldScriptVMMovePartyToTargets(void) {
             g_FieldPartyMoveInProgress[0] = 1;
             g_FieldScriptVMCurActor->scriptInstructionPointer--;
         }
-        g_FieldPartyMoveStepRan = 1;
+        g_FieldPartyMoveStepRan[0] = 1;
     }
 }
 

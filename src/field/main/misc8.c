@@ -419,12 +419,8 @@ tail recomputes actorIndex * 0x1C into a2 where retail uses a0.
 
 extern int g_FieldActorAllocCount[];
 
-// Three spellings here are load-bearing for the match, all measured: the
-// offset-first cast sum on both actor reads (a plain &g_FieldActors[actorIndex]
-// emits the mirrored `addu` and scores 99.82), the empty do-while that keeps the
-// spriteFlags store ahead of the second base read (without it 92.98), and the
-// actorStatus local that pins the status lhu before the pActorData load (without
-// it 98.51). The untouched 0x60-byte local is retail's 0x88 frame, not debris.
+// The offset-first cast sum gives retail's `addu` order, and the untouched 0x60-byte local
+// is retail's 0x88 frame.
 void FieldAllocActorData(int actorIndex) {
     int numWords = sizeof(ActorData) / sizeof(u_int);
     int i;
@@ -432,27 +428,22 @@ void FieldAllocActorData(int actorIndex) {
     ActorData* pActor;
     FieldActorModelData* pModelData;
     FieldActor* pFieldActor;
-    FieldActor* pSlot;
     short actorStatus;
     u8 unused[0x60];
 
     if (actorIndex < g_FieldActiveActorCount) {
         g_FieldActorAllocCount[0]++;
-        *(ActorData* volatile*)&g_FieldActors[actorIndex].pActorData = HeapAlloc(sizeof(ActorData), 0);
+        g_FieldActors[actorIndex].pActorData = HeapAlloc(sizeof(ActorData), 0);
         pData = (u_int*)g_FieldActors[actorIndex].pActorData;
         for (i = 0; i < numWords; i++) {
             *pData++ = 0;
         }
         pFieldActor = (FieldActor*)(actorIndex * sizeof(FieldActor) + (u32)g_FieldActors);
         pFieldActor->spriteFlags = 0;
-        do {
-        } while (0);
-        pSlot = (FieldActor*)(actorIndex * sizeof(FieldActor) + (u32)g_FieldActors);
-        actorStatus = pSlot->status;
+        actorStatus = g_FieldActors[actorIndex].status;
         pActor = pFieldActor->pActorData;
-        do {
-            if (actorStatus & 0x2000) {
-                pModelData = pSlot->pModelData;
+        if (actorStatus & 0x2000) {
+                pModelData = g_FieldActors[actorIndex].pModelData;
                 pActor->pScriptWorkWords = HeapAlloc(0x80, 0);
                 if (pModelData->pScripts != NULL) {
                     for (i = 0; i < pModelData->pScripts->numScripts; i++) {
@@ -463,8 +454,6 @@ void FieldAllocActorData(int actorIndex) {
             }
             func_80080A74(actorIndex);
             g_FieldActors[actorIndex].pShadow = HeapAlloc(0x70, 0);
-            // the one-iteration do-while keeps cc1 scheduling the tail as one unit
-        } while (0);
         FieldInitShadowQuad((Quad*)g_FieldActors[actorIndex].pShadow);
     }
 }
@@ -3719,9 +3708,7 @@ typedef struct {
 // the entry block, 4 bytes ahead of retail - and the else arm must store the literal so cse reuses
 // that hoisted register instead of the byte it just compared. The lower two axes of the delta row
 // need their own s32 temps: three identical embedded assignments come out with the v0/v1 pair
-// mirrored in two of them. The empty do/while barriers pin retail's per-statement
-// [volatile reload, addu, lw, lh, lh, subu, sh] order; without them the two plain slot stores sink
-// below the first reload and the body loses its load-delay nops.
+// mirrored in two of them.
 void FieldUpdateNearestActorSounds(VECTOR* pPosition) {
     FieldActorProximitySlots slots;
     s16* pDelta;
@@ -3764,12 +3751,9 @@ void FieldUpdateNearestActorSounds(VECTOR* pPosition) {
             if (distance < slots.distance[slot]) {
                 slots.actorIndex[slot] = i;
                 slots.distance[slot] = distance;
-                do { } while (0);
-                slots.soundId[slot] = g_FieldActors[i].pActorData->soundId;
-                do { } while (0);
-                slots.soundVolume[slot] = g_FieldActors[i].pActorData->soundVolume;
-                do { } while (0);
-                *(s16*)(slot * 8 + (u32)&slots.delta[0][0]) = (delta = pPos[1] - ((s16*)&g_FieldActors[i].pActorData->position)[1]);
+                                slots.soundId[slot] = g_FieldActors[i].pActorData->soundId;
+                                slots.soundVolume[slot] = g_FieldActors[i].pActorData->soundVolume;
+                                *(s16*)(slot * 8 + (u32)&slots.delta[0][0]) = (delta = pPos[1] - ((s16*)&g_FieldActors[i].pActorData->position)[1]);
                 midDelta = pPos[3] - ((s16*)&g_FieldActors[i].pActorData->position)[3];
                 *(s16*)(slot * 8 + (u32)&slots.delta[0][0] + 2) = (delta = midDelta);
                 lastDelta = pPos[5] - ((s16*)&g_FieldActors[i].pActorData->position)[5];

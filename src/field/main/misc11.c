@@ -1793,11 +1793,11 @@ void FieldProjectActorOriginToScreen(int* pScreenX, int* pScreenY) {
     long sxy;
     long p;
     long flag;
-    FieldActor* volatile* pActorList;
+    FieldActor** pActorList;
 
     // The actor list pointer sits 0xAC bytes after g_Scene.worldToScreenMatrix
     // (0x800AFB10 = the g_FieldActors symbol); retail anchors both on that one base.
-    pActorList = (FieldActor* volatile*)((u8*)&g_Scene.worldToScreenMatrix + 0xAC);
+    pActorList = (FieldActor**)((u8*)&g_Scene.worldToScreenMatrix + 0xAC);
     CompMatrix((MATRIX*)((u8*)pActorList - 0xAC), &(*pActorList)[FieldScriptVMGetActorIndexOrDefault(1)].childMatrix, &transformMatrix);
     origin.vx = 0;
     origin.vy = 0;
@@ -1852,15 +1852,11 @@ void FieldScriptCheckActorOnScreen(void) {
     g_FieldScriptVMStopFlag = 1;
 }
 
-// non-volatile alias: the header's `volatile` blocks cc1 from sinking the second call's
-// constant argument load, which leaves a nop in the jal delay slot
-extern FieldActor* g_FieldActorTable __asm__("g_FieldActors");
-
 void FieldScriptCheckActorWalkmeshId(void) {
     ActorData* pActor;
 
     if (FieldScriptVMGetActorIndex(1) != ACTOR_ID_INVALID) {
-        pActor = g_FieldActorTable[FieldScriptVMGetActorIndex(1)].pActorData;
+        pActor = g_FieldActors[FieldScriptVMGetActorIndex(1)].pActorData;
         if (FieldScriptVMGetArgument(2) == pActor->walkmeshId) {
             g_FieldScriptVMCurActor->scriptInstructionPointer += 6;
             return;

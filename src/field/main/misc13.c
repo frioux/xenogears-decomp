@@ -52,8 +52,6 @@ void func_800ACE90(void) {
     func_800AD978(1);
 }
 
-// Array view of g_FieldActors: keeps its address in a register across a pair of calls.
-extern FieldActor* g_FieldActorsTable[] __asm__("g_FieldActors");
 
 // 98.34%, retail's size (321 insns). Only residual: $s1/$s2 swap (the &g_FieldPartyActorIndices[i]
 // base). Probes that match: a do {} while (0) around flags &= ~1 .. the rotation.vz copy, an empty one
@@ -68,7 +66,7 @@ void func_800ACFD0(s32 partyIndex) {
     FieldActor* pCurrent;
     ActorData* pActorData;
     void* pSpriteData;
-    FieldActor** ppActors = g_FieldActorsTable;
+    FieldActor** ppActors = &g_FieldActors;
     s32 follower;
     s32 leader;
     FieldActor* pActors;
@@ -143,7 +141,7 @@ void func_800AD4D4(s32 partyIndex) {
     FieldActor* pCurrent;
     ActorData* pActorData;
     void* pSpriteData;
-    FieldActor** ppActors = g_FieldActorsTable;
+    FieldActor** ppActors = &g_FieldActors;
     FieldActor* pActors;
 
     pActors = g_FieldActors;

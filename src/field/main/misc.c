@@ -625,8 +625,6 @@ void FieldScriptWritePartySpriteFrame(void) {
     g_FieldScriptMaxInstructionCount += 4;
     if (partyMemberId != ACTOR_ID_INVALID) {
         pSpriteData = g_FieldActors[partyMemberId].pSpriteData;
-        // empty statement: without it gcc hoists the `li a0,1` out of the call's delay slot
-        do { } while (0);
         address = FieldScriptVMGetInstructionArgument(1);
         FieldScriptMemoryWriteU16(address & 0xFFFF, *(u_short*)&((SpriteDataI3*)pSpriteData->field_0x7C)->field_0xC);
         FieldScriptMemoryWriteU16(FieldScriptVMGetInstructionArgument(3) & 0xFFFF, partyMemberId);
@@ -2039,10 +2037,6 @@ void FieldPartyShiftSlotDown(int partyIndex) {
 extern FieldActor* g_FieldScriptVMCurFieldActor;
 extern void* g_PartyDataBuffers[];
 extern void func_80080A74(int actorIndex);
-// Second declaration of g_FieldActors as an array: its address then stays a
-// value in a callee-saved register instead of folding into each load (retail
-// holds $s0). Removing it costs the frame slot and rotates every other value.
-extern FieldActor* g_FieldActorsTable[] __asm__("g_FieldActors");
 
 void func_8008C180(int partyIndex) {
     FieldActor** pFieldActors;
@@ -2059,7 +2053,7 @@ void func_8008C180(int partyIndex) {
         g_GamePartyMemberSkins[partyIndex] = ACTOR_ID_INVALID;
         return;
     }
-    pFieldActors = g_FieldActorsTable;
+    pFieldActors = &g_FieldActors;
     pFieldActor = &(*pFieldActors)[g_FieldPartyActorSlots[partyIndex]];
     pPrevFieldActor = g_FieldScriptVMCurFieldActor;
     pPrevActor = g_FieldScriptVMCurActor;
@@ -2108,6 +2102,7 @@ typedef struct {
 #define g_PartySlots ((PartySlots*)g_GamePartyMembers)
 #define g_PartySkins ((PartySlots*)g_GamePartyMemberSkins)
 
+extern FieldActor* volatile g_FieldActorsVolatile __asm__("g_FieldActors");
 void FieldScriptRemovePartyMemberSlot(void) {
     s32 loadState;
     s32 partyIndex;
@@ -2235,10 +2230,10 @@ void FieldScriptRemovePartyMemberSlot(void) {
                 break;
             }
             if (g_PartySlots->slot0 != FIELD_PARTY_SLOT_NONE && g_FieldPartyActorSlots[0] != FIELD_PARTY_SLOT_NONE) {
-                // Both accesses volatile so sched1 keeps the store ahead of the reload of the
-                // actor array, in retail's load delay slot.
+                // Both accesses volatile so sched1 keeps the store ahead of the reload of the actor
+                // array, in retail's load delay slot. The one place here where the plain member fails.
                 *(volatile s32*)&g_PlayerActorIndex = g_FieldPartyActorSlots[0];
-                pActor = (*(FieldActor* volatile*)&g_FieldActors)[g_FieldPartyActorSlots[0]].pActorData;
+                pActor = g_FieldActorsVolatile[g_FieldPartyActorSlots[0]].pActorData;
                 pActor->scriptFlags.flags = (pActor->scriptFlags.flags | 0x4400) & ~0x80;
             } else {
                 g_PlayerActorIndex = 0;

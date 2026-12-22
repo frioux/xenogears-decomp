@@ -298,7 +298,7 @@ extern s32 g_FieldMode;
 extern s32 g_FieldActiveActorCount;
 extern s32 g_FieldPlayerInputEnabled;
 extern s32 g_FieldTextBoxOpenCount;
-extern u_char g_FieldPartyMoveInProgress;
+extern u_char g_FieldPartyMoveInProgress[];
 extern s32 g_FieldPartyActorSlots[MAX_PARTY_MEMBERS];
 extern FieldActor* g_FieldScriptVMCurFieldActor;
 
@@ -339,9 +339,8 @@ void FieldScriptRunActorRoutines(void) {
         pActor = pFieldActor->pActorData;
         nScriptFlags = pActor->scriptFlags.flags;
         nScriptFlags &= ~0x1000000;
-        do { } while (0);
         pActor->scriptFlags.flags = nScriptFlags;
-        bSlotLocked = g_FieldPartyMoveInProgress;
+        bSlotLocked = g_FieldPartyMoveInProgress[0];
 
         g_FieldScriptVMCurFieldActor = pFieldActor;
         g_FieldCurActorIndex = i;
@@ -584,17 +583,6 @@ typedef struct {
     /* 0x4 */ s32 offsets[1];
 } FieldSpriteDataBlob;
 
-// g_FieldActors and the model/walkmesh/sprite globals that follow it are one contiguous block of
-// field state, which is how retail reaches the sprite blob: as 0xC off the actor table's address.
-typedef struct {
-    /* 0x0 */ FieldActor* actors;
-    /* 0x4 */ void* modelFile;
-    /* 0x8 */ void* walkmesh;
-    /* 0xC */ FieldSpriteDataBlob* spriteData;
-} FieldActorTable;
-
-extern FieldActorTable g_FieldActorTable __asm__("g_FieldActors");
-
 // ActorData's words at 0x130/0x134 as the bitfields the sprite setup reads
 typedef struct {
     u8 unk0[0x130];
@@ -682,7 +670,7 @@ void func_800A28D4(void) {
         FieldScriptWritePartyMemberIDs();
 
         for (i = 0; i < g_FieldActiveActorCount; i++) {
-            g_FieldScriptVMCurFieldActor = &g_FieldActorTable.actors[i];
+            g_FieldScriptVMCurFieldActor = &g_FieldActors[i];
             g_FieldCurActorIndex = i;
             g_FieldScriptVMCurActor = g_FieldScriptVMCurFieldActor->pActorData;
             offset = FieldScriptGetBytecodeOffset(i, 2);
@@ -691,14 +679,14 @@ void func_800A28D4(void) {
                 g_FieldScriptVMCurActor->flags |= 0x4000000;
             }
 
-            g_FieldScriptVMCurFieldActor = &g_FieldActorTable.actors[i];
+            g_FieldScriptVMCurFieldActor = &g_FieldActors[i];
             g_FieldCurActorIndex = i;
             g_FieldScriptVMCurActor = g_FieldScriptVMCurFieldActor->pActorData;
             g_FieldScriptVMCurActor->scriptInstructionPointer = FieldScriptGetBytecodeOffset(i, 0);
         }
 
         for (i = 0; i < g_FieldActiveActorCount; i++) {
-            g_FieldScriptVMCurFieldActor = &g_FieldActorTable.actors[i];
+            g_FieldScriptVMCurFieldActor = &g_FieldActors[i];
             g_FieldCurActorIndex = i;
             g_FieldScriptSpritesBuilt = 0;
             g_FieldScriptVMScriptEndFlag = 0;
@@ -707,7 +695,7 @@ void func_800A28D4(void) {
 
             // The script chose no sprite of its own, so the actor takes the blob's first one.
             if (g_FieldScriptSpritesBuilt == 0) {
-                pSpriteDataBlob = g_FieldActorTable.spriteData;
+                pSpriteDataBlob = g_FieldActorTable.pSpriteData;
                 func_80076AC0(i, 0, (void*)(pSpriteDataBlob->offsets[0] + (s32)pSpriteDataBlob), 0, 0, 0x80, 0);
                 g_FieldScriptVMCurActor->flags |= 0x800;
             }
@@ -902,12 +890,6 @@ extern void SpriteSaveAnimState(SpriteData* pSpriteData, void* pState);
 
 // Pulls the field state that func_800A3F4C pushed into the save block back out, one memcpy per block,
 // then each actor's rotation/status/ActorData and the script memory.
-//
-// Three scheduler artifacts are load-bearing and cannot be read as intent: the pScriptWorkWords
-// restore is a volatile store (without it sched2 hoists the next statement's volatile
-// `lw g_FieldActors` above it, which costs the function one instruction and the link), the two
-// HeapAlloc results keep their `do {} while (0)` blocks, and taking `pFieldActor` once per iteration
-// is what makes the rotation copy's destination address base-first, as retail has it.
 void FieldRestoreStateFromSaveBlock(void) {
     int i;
     void* pScriptWorkWords;
@@ -946,20 +928,16 @@ void FieldRestoreStateFromSaveBlock(void) {
         pScriptWorkWords = pActorData->pScriptWorkWords;
         g_WorldMapSaveCursor += 0x34;
         memcpy(pActorData, g_WorldMapSaveCursor, sizeof(ActorData));
-        ((ActorData volatile*)g_FieldActors[i].pActorData)->pScriptWorkWords = pScriptWorkWords;
+        g_FieldActors[i].pActorData->pScriptWorkWords = pScriptWorkWords;
         g_WorldMapSaveCursor += 0x138;
 
         if (g_FieldActors[i].pActorData->flags134 & 0x80) {
-            do {
-                g_FieldActors[i].pActorData->pTargetTrack = HeapAlloc(0xC, 0);
-            } while (0);
+            g_FieldActors[i].pActorData->pTargetTrack = HeapAlloc(0xC, 0);
             memcpy(g_FieldActors[i].pActorData->pTargetTrack, g_WorldMapSaveCursor, 0xC);
             g_WorldMapSaveCursor += 0xC;
         }
         if (g_FieldActors[i].pActorData->flags12C_0xD) {
-            do {
-                g_FieldActors[i].pActorData->pScriptArgs = HeapAlloc(0x10, 0);
-            } while (0);
+            g_FieldActors[i].pActorData->pScriptArgs = HeapAlloc(0x10, 0);
             memcpy(g_FieldActors[i].pActorData->pScriptArgs, g_WorldMapSaveCursor, 0x10);
             g_WorldMapSaveCursor += 0x10;
         }

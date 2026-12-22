@@ -51,7 +51,9 @@ extern u16 g_FieldTalkShorts[];
 extern s16 D_800B2342;
 extern u8 g_FieldAlternatePadAngles;
 extern u8 g_FieldPartyMoveStepRan;
-extern s32 g_FieldSpriteUpdateIndex;
+// An array (or struct) member: a store through an actor may change it, so retail stores the
+// actor flag first. misc8 declares it as an array too.
+extern s32 g_FieldSpriteUpdateIndex[];
 extern int FieldActorTestMaterialScriptMask(ActorData* pActor);
 extern void FieldUpdateRandomSkinSelection(void);
 extern s16 g_Unknown_800B2344;
@@ -804,7 +806,6 @@ void FieldScriptVMHandlerCheckActorInteraction(void) {
     u16 nAngle;
     s32 nTextBoxIndex;
     s32 nInputFree;
-    s32 nSavedMessageState;
     ActorData* pActor;
 
     nAngle = 0;
@@ -848,8 +849,8 @@ void FieldScriptVMHandlerCheckActorInteraction(void) {
             }
         confirm:
             if (!FieldActorTestMaterialScriptMask(g_FieldScriptVMCurActor)) {
-                *(volatile u32*)&g_FieldScriptVMCurActor->scriptFlags.flags |= 0x800;
-                D_800ADB28 = g_FieldSpriteUpdateIndex;
+                g_FieldScriptVMCurActor->scriptFlags.flags |= 0x800;
+                D_800ADB28 = g_FieldSpriteUpdateIndex[0];
             }
             goto buttons;
         talk:
@@ -857,10 +858,9 @@ void FieldScriptVMHandlerCheckActorInteraction(void) {
                 && g_FieldRequestCode == FIELD_REQUEST_CODE_NONE
                 && !FieldActorTestMaterialScriptMask(g_FieldScriptVMCurActor)) {
                 pActor = g_FieldScriptVMCurActor;
-                *(volatile u32*)&pActor->scriptFlags.flags |= 0x800;
-                nSavedMessageState = g_FieldSpriteUpdateIndex;
-                *(volatile s16*)&pActor->curAnimationId = 0xFF;
-                D_800ADB28 = nSavedMessageState;
+                pActor->scriptFlags.flags |= 0x800;
+                D_800ADB28 = g_FieldSpriteUpdateIndex[0];
+                pActor->curAnimationId = 0xFF;
                 D_800B2342 = g_FieldTalkShorts[0];
             }
             if (D_800B2342 != 0) {
@@ -1305,19 +1305,13 @@ void FieldScriptVMHandlerSwitchPartyLeader(void) {
 
 extern void FieldMatrixCopyTransform(MATRIX* pDest, MATRIX* pSrc);
 extern void FieldMatrixCopyTranslation(MATRIX* pDest, MATRIX* pSrc);
-// The header declares g_FieldActors `FieldActor* volatile`; Func800A0524 here reads the
-// table pointer non-volatilely and through an array base, which is what makes cc1
-// materialise its address as a rematerialisable value (lui %hi / lw 0(base)).
-extern FieldActor* g_FieldActorTable[] __asm__("g_FieldActors");
-#define g_FieldActorsPtr (g_FieldActorTable[0])
-
 void func_800A0524(int dstActorIndex, int srcActorIndex) {
     ActorData* pDst;
     ActorData* pSrc;
     int i;
 
-    pDst = g_FieldActorsPtr[dstActorIndex].pActorData;
-    pSrc = g_FieldActorsPtr[srcActorIndex].pActorData;
+    pDst = g_FieldActors[dstActorIndex].pActorData;
+    pSrc = g_FieldActors[srcActorIndex].pActorData;
     for (i = 0; i < 4; i++) {
         pDst->walkmeshTriIds[i] = pSrc->walkmeshTriIds[i];
     }
@@ -1330,11 +1324,11 @@ void func_800A0524(int dstActorIndex, int srcActorIndex) {
     pDst->position.vx = pSrc->position.vx;
     pDst->position.vy = pSrc->position.vy;
     pDst->position.vz = pSrc->position.vz;
-    FieldMatrixCopyTransform(&g_FieldActorsPtr[dstActorIndex].transformMatrix, &g_FieldActorsPtr[srcActorIndex].transformMatrix);
-    FieldMatrixCopyTranslation(&g_FieldActorsPtr[dstActorIndex].transformMatrix, &g_FieldActorsPtr[srcActorIndex].transformMatrix);
-    ((SpriteData*)g_FieldActorsPtr[dstActorIndex].pSpriteData)->position.x = g_FieldActorsPtr[srcActorIndex].pActorData->position.vx;
-    ((SpriteData*)g_FieldActorsPtr[dstActorIndex].pSpriteData)->position.y = g_FieldActorsPtr[srcActorIndex].pActorData->position.vy;
-    ((SpriteData*)g_FieldActorsPtr[dstActorIndex].pSpriteData)->position.z = g_FieldActorsPtr[srcActorIndex].pActorData->position.vz;
+    FieldMatrixCopyTransform(&g_FieldActors[dstActorIndex].transformMatrix, &g_FieldActors[srcActorIndex].transformMatrix);
+    FieldMatrixCopyTranslation(&g_FieldActors[dstActorIndex].transformMatrix, &g_FieldActors[srcActorIndex].transformMatrix);
+    ((SpriteData*)g_FieldActors[dstActorIndex].pSpriteData)->position.x = g_FieldActors[srcActorIndex].pActorData->position.vx;
+    ((SpriteData*)g_FieldActors[dstActorIndex].pSpriteData)->position.y = g_FieldActors[srcActorIndex].pActorData->position.vy;
+    ((SpriteData*)g_FieldActors[dstActorIndex].pSpriteData)->position.z = g_FieldActors[srcActorIndex].pActorData->position.vz;
 }
 
 
@@ -1342,8 +1336,6 @@ void func_800A0524(int dstActorIndex, int srcActorIndex) {
 void FieldScriptVMHandlerSetActorModelFromPartyMember(void) {
     FieldActor* pFieldActor;
     u_short nStatus;
-    FieldActor* pStatusActor;
-    s32 nOffset;
     int partyId;
 
     pFieldActor = &g_FieldActors[g_FieldCurActorIndex];
@@ -1351,13 +1343,9 @@ void FieldScriptVMHandlerSetActorModelFromPartyMember(void) {
     pFieldActor->status = (pFieldActor->status & 0xF07F) | 0x200;
     if (partyId != -1) {
         func_80076AC0(g_FieldCurActorIndex, partyId, g_PartyDataBuffers[partyId], 2, 0, partyId, 1);
-        // g_FieldActors is volatile: the offset plus a fresh base load is retail's
-        // shape, and &g_FieldActors[i] hoists the base above the call (96.42%).
-        nOffset = g_FieldCurActorIndex * sizeof(FieldActor);
-        pStatusActor = (FieldActor*)(nOffset + (s32)g_FieldActors);
-        nStatus = pStatusActor->status;
+        nStatus = g_FieldActors[g_FieldCurActorIndex].status;
         D_800AFD20 = -0xC0;
-        pStatusActor->status = nStatus & ~ACTOR_STATUS_INVISIBLE;
+        g_FieldActors[g_FieldCurActorIndex].status = nStatus & ~ACTOR_STATUS_INVISIBLE;
         FieldActorApplyPositionTransform();
         g_FieldScriptVMCurActor->scriptFlags.flags |= 0x100;
         g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x80;
@@ -1391,11 +1379,7 @@ void FieldScriptVMHandlerSetActorModelFromPartySlot(void) {
     FieldActor* pFieldActor;
     s32 nReloadFlags;
     void* pSprite;
-    void* pSwapSprite;
     void* pOldSprite;
-    FieldActor* pActors;
-    FieldActor* pSwapActor;
-    FieldActor* pCurActor;
     int characterId;
     int partyId;
 
@@ -1430,13 +1414,9 @@ void FieldScriptVMHandlerSetActorModelFromPartySlot(void) {
             g_FieldScriptVMCurActor->scriptFlags.flags |= 0x400;
             g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x300;
             if (g_pGameState->gearRide[partyId] != 0) {
-                pActors = (FieldActor*)g_FieldActors;
-                pCurActor = (FieldActor*)(g_FieldCurActorIndex * sizeof(FieldActor) + (s32)pActors);
-                pSwapActor = (FieldActor*)(g_FieldPartyActorIndices[partyId] * sizeof(FieldActor) + (u32)pActors);
-                pSwapSprite = pSwapActor->pSpriteData;
-                pOldSprite = pCurActor->pSpriteData;
-                pCurActor->pSpriteData = pSwapSprite;
-                ((FieldActor*)(g_FieldPartyActorIndices[partyId] * sizeof(FieldActor) + (s32)g_FieldActors))->pSpriteData = pOldSprite;
+                pOldSprite = g_FieldActors[g_FieldCurActorIndex].pSpriteData;
+                g_FieldActors[g_FieldCurActorIndex].pSpriteData = g_FieldActors[g_FieldPartyActorIndices[partyId]].pSpriteData;
+                g_FieldActors[g_FieldPartyActorIndices[partyId]].pSpriteData = pOldSprite;
                 g_FieldScriptVMCurActor->scriptFlags.flags |= 0x200;
                 g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x500;
             }
