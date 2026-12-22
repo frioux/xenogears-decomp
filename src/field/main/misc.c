@@ -654,15 +654,15 @@ void FieldScriptInitializeParticleSystemByActorIndex(void) {
 
 // ActorData's words at 0x12C/0x130 as the bitfields the original source assigns.
 typedef struct {
-    u8 unk0[0x12C];
-    u32 unk12C_0 : 16;
+    u8 pad0[0x12C];
+    u32 pad12C_0 : 16;
     u32 clutRectCount : 2;
     u32 clutRow0 : 10;
-    u32 unk12C_28 : 4;
+    u32 pad12C_28 : 4;
     u32 clutSource0 : 9;
     u32 clutRow1 : 10;
     u32 clutSource1 : 9;
-    u32 unk130_28 : 4;
+    u32 pad130_28 : 4;
 } ActorClutBitsView;
 
 void FieldScriptSetActorClut(void) {
