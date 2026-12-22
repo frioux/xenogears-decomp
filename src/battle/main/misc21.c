@@ -282,7 +282,7 @@ BattleSprite* BattleInitializeSkeleton(BattleModelPartList* pMesh, BattleSkeleto
             }
 
             ModelInitializePacket(pMesh->pParts[partIndex], pSprite->pModelPacketBuffer, packetIndex);
-            memcpy(pSprite->pCurModelPacket, pSprite->pModelPacketBuffer, pMesh->pParts[partIndex]->unk20[1].modelPacketSize);
+            memcpy(pSprite->pCurModelPacket, pSprite->pModelPacketBuffer, pMesh->pParts[partIndex]->modelPacketSize);
         } else {
             pSprite->pModelPacketBuffer = NULL;
             pSprite->pCurModelPacket = NULL;
