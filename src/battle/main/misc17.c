@@ -1202,26 +1202,6 @@ cellsDone:
 // a u16 local gives two `sh` in its place (measured in an earlier round at 83.10). Do not
 // re-brief residual (3); (1), (2), (4), (5) stand as written above.
 
-// ROUND 689 re-measured this body LIVE (un-parked, real compile): 95.30 percent, 1224 bytes / 306
-//    insns against retail's 1228 / 307, 87 differing lines, frame 0xB0 - unchanged.
-//    NEW, and it closes the nop residual's ATTRIBUTION: retail's two rect blocks that load y from
-//    the word slot (0x38 tile, 0x40 strip) have the SAME instruction multiset as this body (x store,
-//    the y load, w, h, the call-setup addiu) - the only difference is the load's MODE. Retail's
-//    `lhu t1,0x80(sp)` cannot be followed by the `sh t1` that uses t1, so its delay slot must be a
-//    nop and its call-setup `addiu a0,sp,0x38` stays at the block head; our `lw t1,0x80(sp)` lets
-//    reorg pull that same addiu into the slot. So the missing 4 bytes is DOWNSTREAM of the reload
-//    mode (residual 3), not a separate sched2 placement problem - do not chase the addiu.
-//    Measured dead on this body: `(u16)` casts on the two y stores are BYTE-IDENTICAL (95.30 /
-//    1224 / 306), so the HImode view is not castable from source either; tileRect's fields written in
-//    retail's emitted order (x, w, h, y) = 94.59 / 1224 / 91 lines, so x,y,w,h source order stands;
-//    `pId = arg1; pValue = arg2;` moved to the top of the body = 91.88 / 1216 / 304, i.e. exactly the
-//    declaration-initialiser spelling, and it is the LATE assignment that produces the three
-//    0x68/0x70/0x78 param homes. Four scored runs this round, no new best: parked.
-// ROUND 727 (redo lane) re-measured this body live: 95.30% / 1224 bytes (retail 1228) / 306 insns (307) / 87 differing lines - unchanged. twin_for: no twin. THE BLOCK-BOUNDARY LEVER (empty do/while(0)) MEASURED HERE, four placements: between the alloc and bzero - BYTE-IDENTICAL (95.30/87); between bzero and the tileRect block - BYTE-IDENTICAL; between 'tileRect.y = i*16+0x100' and 'tileRect.w = 0x1B' - 95.06 / 1220 / 305 / 92 lines; between 'tileRect.h = 0x10' and the BattleLoadImageAndSync call - 90.69 / 1224 / 139 lines. So the barrier does bite in this function, but only at the rect-block/call boundary and only downward: the good interleave (a1 load, then all four field stores, then the address materialisation pulled into the lhu's slot) is exactly what retail has, and separating the stores from the call setup destroys it. A 'RECT *pTile = &tileRect' local inserted before the stores and used as the call's argument is BYTE-IDENTICAL to &tileRect (cc1 folds it), and so is writing all four fields THROUGH it ('pTile->x = 0x380; ...') with pTile passed to the call - i.e. cc1 re-forms every store sp-relative and leaves the address to the call setup, so the address's early position in retail cannot be bought from source either way. Residuals (1) mirrored s-reg set, (2) the 4-byte nop downstream of the lw-vs-lhu reload mode, (4) the pBufs+i address formed 3 insns early, (5) the final v0/v1 tie all stand as written above; (3) is closed in levers.md (a-word-store-read-as-a-halfword-needs-the-subreg-fold-not-a-word-local). Stopped on the STOP RULE: no new best after four scored runs.
-// ROUND 747 (redo lane) re-measured this body LIVE (un-parked, real compile): 95.30% / 1224 bytes / 306 insns against retail's 1228 / 307, 87 differing lines, frame 0xB0 - unchanged. twin_for: no twin. NEW, measured dead: the two param-to-local copies written in the OTHER order ('pValue = arg2; pId = arg1;') = 95.26 / 1224 / 306 / 91 lines, so the emission order a1-then-a2 is confirmed right. Diagonal on the mirrored s-reg set (residual 1): retail saves/copies in DESCENDING register order (sw s2,0x90/move s2,a1 then s1 then s0) and allocates arg0->s0, arg2->s1, arg1->s2, while this body copies in the SAME source order (a1,a2,a0) to ASCENDING s0,s1,s2 (arg1->s0). The two agree on arg2->s1, so only the arg0/arg1 pair is swapped, and since gcc hands the first-picked allocno the lowest free callee-saved register that difference is a ref-count bucket, not a spelling: arg0's truncated qty has ~2 refs here and cannot be raised (retail dereferences g_BattleSlotTextIndex only once per iteration) and arg1's cannot be lowered without changing instructions, so the assignment is not reachable from source. Residuals (2) 4-byte nop downstream of the lw-vs-lhu reload mode, (4) pBufs+i formed 3 insns early, (5) final v0/v1 tie all stand; (3) stays closed by a-word-store-read-as-a-halfword-needs-the-subreg-fold-not-a-word-local. Two scored runs this round, no new best: parked. Not a permuter candidate (95.30 < 99); four permuter runs in earlier rounds (5255 -> 4281 -> 3657 -> 1547 -> 1482, the last candidate wrong code).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_800930AC);
-#else
 void func_800930AC(u8 arg0, u8 *arg1, u16 *arg2) {
     RECT glyphRect;
     RECT onesRect;
@@ -1229,16 +1209,13 @@ void func_800930AC(u8 arg0, u8 *arg1, u16 *arg2) {
     RECT tileRect;
     RECT secondRect;
     RECT rect;
-    u8 *pBufs[4];
-    u8 **pSlot;
+    u_long *bufs[4];
+    u_long **pBuf;
+    u_long *buf;
+    s32 bufOfs;
     u16 divisors[3];
-    u8 *pId;
-    u8 *pSlotText;
-    u16 *pCur;
-    u16 *pValue;
-    u8 started;
+    u8 drawn;
     u8 digit;
-    u16 onesDigit;
     s32 i;
     s32 j;
 
@@ -1249,81 +1226,57 @@ void func_800930AC(u8 arg0, u8 *arg1, u16 *arg2) {
     BattleLoadActionRowGraphics();
     g_BattleTextWorkspace = BattleAllocTextBuffer(0x39);
     bzero(g_BattleTextWorkspace, MENU_ITEM_DESC_IMAGE_BUFFER_SIZE);
-    rect.x = 0x3C0;
-    rect.y = 0;
-    rect.w = 0x3C;
-    rect.h = 0xD;
+    setRECT(&rect, 0x3C0, 0, 0x3C, 0xD);
     BattleLoadImageAndSync(&rect, g_BattleTextWorkspace);
-    pId = arg1;
-    pValue = arg2;
     for (i = 0; i < 4; i++) {
-        *(pSlot = pBufs + i) = BattleAllocTextBuffer(0x1B);
-        bzero(*pSlot, 0x30C);
-        tileRect.x = 0x380;
-        tileRect.y = i * 16 + 0x100;
-        tileRect.w = 0x1B;
-        tileRect.h = 0x10;
+        buf = BattleAllocTextBuffer(0x1B);
+        bufOfs = i * sizeof(u_long *);
+        pBuf = (u_long **)((u8 *)bufs + bufOfs);
+        *pBuf = buf;
+        bzero(buf, 0x30C);
+        setRECT(&tileRect, 0x380, i * 16 + 0x100, 0x1B, 0x10);
         BattleLoadImageAndSync(&tileRect, g_BattleTextWorkspace);
-        started = 0;
-        if (*pId != 0xFF) {
-            pSlotText = &g_BattleSlotTextIndex[arg0 * 0x170];
-            SystemRenderStringEntry(GetStringEntryFromBank34(*pSlotText * BATTLE_SLOT_COMMAND_COUNT + i),
-                                    *pSlot, 0x1B, 0);
-            glyphRect.x = 0x380;
-            glyphRect.y = i * 16 + 0x102;
-            glyphRect.w = 0x1E;
-            glyphRect.h = 0xD;
-            BattleLoadImageAndSync(&glyphRect, *pSlot);
+        if (arg1[i] != 0xFF) {
+            SystemRenderStringEntry(GetStringEntryFromBank34(g_BattleWorkBlock[arg0].gearId * BATTLE_SLOT_COMMAND_COUNT + i),
+                                    *pBuf, 0x1B, 0);
+            setRECT(&glyphRect, 0x380, i * 16 + 0x102, 0x1E, 0xD);
+            BattleLoadImageAndSync(&glyphRect, *pBuf);
         }
-        secondRect.x = 0x3C0;
-        secondRect.y = i * 16 + 0x100;
-        secondRect.w = 0x1B;
-        secondRect.h = 0x10;
+        setRECT(&secondRect, 0x3C0, i * 16 + 0x100, 0x1B, 0x10);
         BattleLoadImageAndSync(&secondRect, g_BattleTextWorkspace);
-        pCur = pValue;
+        drawn = 0;
         for (j = 0; j < 3; j++) {
-            tensRect.x = 0x3C0 + j * 2;
-            tensRect.y = i * 16 + 0x102;
-            tensRect.w = 6;
-            tensRect.h = 0xD;
-            digit = *pCur / divisors[j];
-            if (digit != 0 || started != 0) {
+            setRECT(&tensRect, 0x3C0 + j * 2, i * 16 + 0x102, 6, 0xD);
+            digit = arg2[i] / divisors[j];
+            if (digit != 0 || drawn != 0) {
                 BattleLoadImageAndSync(&tensRect, g_BattleDigitImageBuffers[digit]);
-                started = 1;
-                *pCur -= digit * divisors[j];
+                arg2[i] -= digit * divisors[j];
+                drawn = 1;
             } else {
                 BattleLoadImageAndSync(&tensRect, g_BattleTextWorkspace);
             }
         }
-        onesRect.x = 0x3C6;
-        onesRect.y = i * 16 + 0x102;
-        onesRect.w = 6;
-        onesRect.h = 0xD;
-        if (*pId != 0xFF) {
-            onesDigit = *pValue % 10;
-            BattleLoadImageAndSync(&onesRect, g_BattleDigitImageBuffers[onesDigit]);
+        setRECT(&onesRect, 0x3C6, i * 16 + 0x102, 6, 0xD);
+        if (arg1[i] != 0xFF) {
+            BattleLoadImageAndSync(&onesRect, g_BattleDigitImageBuffers[(u16)(arg2[i] % 10)]);
         } else {
             BattleLoadImageAndSync(&onesRect, g_BattleTextWorkspace);
         }
-        pValue++;
-        pId++;
     }
-    pSlot = pBufs;
     for (i = 0; i < 4; i++) {
-        HeapFree(*pSlot++);
+        pBuf = &bufs[i];
+        HeapFree(*pBuf);
     }
     HeapFree(g_BattleTextWorkspace);
-    *(u16 *)(g_BattleGraphicsWork->pPacketPrims + ((s32 *)g_BattlePrimStartIndex)[0] * 0x28 + 0xE) = g_SystemPalette1;
-    BattleSetPolyFT4Rect((POLY_FT4 *)(g_BattleGraphicsWork->pPacketPrims + *(volatile s32 *)g_BattlePrimStartIndex * 0x28),
+    ((BattleQuads *)g_BattleGraphicsWork->pPacketPrims)->quads[BATTLE_PRIM_CURSOR].clut = g_SystemPalette1;
+    BattleSetPolyFT4Rect(&((BattleQuads *)g_BattleGraphicsWork->pPacketPrims)->quads[BATTLE_PRIM_CURSOR],
                          0x94, 0x54, 0, 0, 0x60, 0x40);
-    BattleSetPolyFT4Rect((POLY_FT4 *)(g_BattleGraphicsWork->pPacketPrims +
-                                     (((s32 *)g_BattlePrimStartIndex)[0] * 0x28 + 0xA0)),
+    BattleSetPolyFT4Rect(&((BattleQuads *)g_BattleGraphicsWork->pPacketPrims)->quads[BATTLE_PRIM_CURSOR + 4],
                          0xFC, 0x54, 0, 0, 0x20, 0x40);
     g_BattleGraphicsWork->pPacketPrims[0x668] = g_BattlePrimStartIndex[0];
     g_BattleGraphicsWork->pPacketPrims[0x669] = 1;
     g_BattleDisplayState->unkB7 = 4;
 }
-#endif
 
 
 
