@@ -580,7 +580,7 @@ enum FieldSceneSection {
     SCENE_SECTION_SPRITES,
     SCENE_SECTION_CLUTS,
     SCENE_SECTION_SCRIPTS,
-    SCENE_SECTION_SKIN_RECORDS,
+    SCENE_SECTION_ENCOUNTER_RECORDS,
     SCENE_SECTION_DIALOGS,
     SCENE_SECTION_TRIGGERS,
 };
@@ -664,8 +664,8 @@ void FieldLoad(void) {
         ModelResolvePointers((ModelFileHeader*)pModelFile);
     }
 
-    FieldLZSSDecompress((void*)(STAGED_SIZE(SCENE_SECTION_SKIN_RECORDS) + 0x10),
-                        STAGED_DATA(SCENE_SECTION_SKIN_RECORDS), g_GameEncounterRecords);
+    FieldLZSSDecompress((void*)(STAGED_SIZE(SCENE_SECTION_ENCOUNTER_RECORDS) + 0x10),
+                        STAGED_DATA(SCENE_SECTION_ENCOUNTER_RECORDS), g_GameEncounterRecords);
 
     size = STAGED_SIZE(SCENE_SECTION_SCRIPTS) + 0x10;
     g_FieldCurScriptFile = HeapAlloc(size, 0);
