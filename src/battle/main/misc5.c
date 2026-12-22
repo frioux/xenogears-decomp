@@ -377,7 +377,7 @@ u8 BattleSlotFlagsC000Clear(u8 slot) {
     }
     return result;
 }
-s32 BattleGridWriteOpcodeRow(BattleCommand **pCommand, u8 *pGrid, u8 arg2, u8 row) {
+s32 BattleGridWriteOpcodeRow(BattleCommand **pCommand, u8 *pGrid, u8 unused, u8 row) {
     u8 *pRow = (u8 *)(row * 8 + (mem_addr)pGrid);
 
     pRow[0] = 0x80;

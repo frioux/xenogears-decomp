@@ -315,10 +315,10 @@ extern void func_801E62E0(s32 arg0);
 extern void BattleInitFrameRenderState(void);
 extern void BattleInitStateWorkBuffers(void);
 
-void BattleInitStageDisplay(s32 arg0) {
+void BattleInitStageDisplay(s32 stage) {
     BattleInitFrameRenderState();
     BattleInitStateWorkBuffers();
-    func_801E62E0(arg0);
+    func_801E62E0(stage);
     SoundFreeWdsEntry((void *)g_GameWdsEntrySlot3);
 
     SpriteSetSVec(&g_BattleCameraWantedEye[0].vec, g_BattleStageData->cameraEye.x, g_BattleStageData->cameraEye.y,

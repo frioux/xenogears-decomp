@@ -128,10 +128,6 @@ extern BattleTableEntry g_BattleWorkBlock[];
 extern s32 g_BattleSlotAmounts[];
 extern u8 g_BattleSlotStates[];
 extern u16 g_BattleCommandCellFlags;
-extern u16 D_800C324E;
-extern u16 D_800C3250;
-extern u16 D_800C3252;
-extern u16 D_800C323A;
 extern BattleTableEntry *g_BattleActingSlot;
 // g_BattleSlotMenuStatus[0].inGear, for code that steps a byte offset
 extern u8 g_BattleSlotFlags[];
@@ -187,6 +183,7 @@ extern void* bzero(u_char* pDst, int size);
 extern u_int HeapFree(void* pMem);
 extern u8 *g_BattleCommandQueue;
 extern u8 g_BattleComboPickedCells[];
+extern u16 g_BattleCommandBitMasks[];
 extern u8 *g_BattleCurSlotState;
 extern BattleSlotState *g_BattleActingSlotState;
 extern u8 *g_BattleTargetCommandCounter;
@@ -884,10 +881,10 @@ void BattleDrawSlotCommandDescription(u8 slot, u8 command) {
 void BattleDrawSlotCommandDetail(u8 slot, u8 command) {
     u16 sealMasks[BATTLE_SLOT_COMMAND_COUNT];
 
-    sealMasks[0] = D_800C324E;
-    sealMasks[1] = D_800C3250;
-    sealMasks[2] = D_800C3252;
-    sealMasks[3] = D_800C323A;
+    sealMasks[0] = g_BattleCommandBitMasks[13];
+    sealMasks[1] = g_BattleCommandBitMasks[14];
+    sealMasks[2] = g_BattleCommandBitMasks[15];
+    sealMasks[3] = g_BattleCommandBitMasks[3];
     if (BattleMaskHasStatusBit((u16)g_GameState.conditionRows[g_BattleActorCharIds[slot]].statusFlags,
                            command)) {
         if ((g_BattleWorkBlock[slot].conditionFlags & sealMasks[command]) == 0) {
