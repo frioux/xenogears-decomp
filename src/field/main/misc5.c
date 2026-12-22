@@ -1626,10 +1626,13 @@ void FieldUpdateSpriteSheetPrims(void) {
     g_FieldSpriteAnimFrame++;
 }
 
-// 98.37%, 776 bytes = retail. Only the loop bookkeeping differs: retail zeroes the table index after
-// the hoisted table addresses and does 'addiu s2,s2,1' just before i++; this copies i into it. A plain
-// 'T[i * 4 + k]' (or a separate n++) makes loop.c reduce the table addresses, which retail does not
-// (94.8%). The permuter found nothing.
+// 98.37%, 776 bytes = retail. Only the loop bookkeeping differs: retail zeroes the table index
+// after the hoisted table addresses and does 'addiu s2,s2,1' just before i++; this copies i into
+// it. So s2 is not a source counter (its zeroing would precede the hoists) but a copy of i that
+// loop.c reduced, while the 'index * 8 + table' addresses stayed unreduced. A plain 'T[i * 4 + k]',
+// T[i][k], a struct table, a separate n++ (also in each switch arm) makes loop.c reduce the table
+// addresses, which retail does not (94.8%); 'n = i' at the top of the body is propagated away. The
+// permuter found nothing.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc5", func_800A8BA4);
 #else

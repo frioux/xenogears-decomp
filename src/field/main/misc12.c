@@ -36,12 +36,16 @@ extern s32 g_FieldPartyActorSlots[];
 #define FIELD_WALK_DIRECTION_NONE 0xFF
 
 
-// 99.81%, 1080 bytes = retail: every instruction is retail's; four differ in one register. In case 2 the g_FieldActors value
-// is a0 in retail (v0 here) and the current actor a1 (a2 here). Retail's nop after 'lw s0,0x4C(v1)'
-// is a scheduling barrier between the two assignments and the call, which one do-while(0) around the
-// pair gives. Lead: 'n = index; pFieldActor = g_FieldActors; pTargetActor = pFieldActor[n].pActorData;
-// pActorData = g_FieldScriptVMCurActor;' gives a0 and a1, but only while both locals are also assigned
-// elsewhere, and assigning them in the prologue changes the prologue. The permuter found nothing.
+// 99.81%, 1080 bytes = retail: every instruction is retail's; four differ in one register. In case
+// 2 the g_FieldActors value is a0 in retail (v0 here) and the current actor a1 (a2 here). Retail's
+// nop after 'lw s0,0x4C(v1)' is a scheduling barrier between the two assignments and the call,
+// which one do-while(0) around the pair gives. Lead: 'n = index; pFieldActor = g_FieldActors;
+// pTargetActor = pFieldActor[n].pActorData; pActorData = g_FieldScriptVMCurActor;' gives a0 and a1,
+// but only while both locals are also assigned elsewhere (sched1 sinks a load whose register is set
+// once to just before its use, past the point where v0 is free), and assigning them in the prologue
+// changes the prologue. Ruled out: the index in a local or in any of the existing ones, inline
+// accessors for the actor, the current actor or the radius, an actor-entry pointer shared with the
+// prologue. The permuter found nothing.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc12", func_80099AC0);
 #else
