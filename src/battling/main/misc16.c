@@ -562,8 +562,10 @@ void BattleEffectUpdate(u8* pArg0, u8* pArg1, MATRIX* pMat, Misc16Vec* pVec) {
     gte_SetTransRotMatrix_gpr(pMat);
     BattleEffectUpdateEntries(pWork, pArg0, pMat);
 }
-// 98.64%, exact size: retail reads IR1-IR3 back into t0-t2, this body into a3/v0/v1. Lead: a header
-// macro of the original that stores through t0-t2.
+// Parked: 98.64%, 88 / 88 bytes. Retail reads IR1-IR3 back into $t0-$t2, this body into
+// $a3/$v0/$v1. gte_stir123_lh(pOut) has retail's registers but keeps the last sh inside the asm
+// block, so 'jr ra' gets a nop (92 bytes). Lead: a macro or spelling that leaves the three stores
+// to cc1 while the values sit in $t0-$t2.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc16", BattleEffectRotateVectorByDepth);
 #else

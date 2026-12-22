@@ -211,82 +211,10 @@ extern BattleParticleQuad* g_BattleSpritePrimBuffers[];
 
 // Projects the live particles three at a time with RTPT and links one screen
 // prim per particle into the OT by its projected Z.
-// Best 99.78% (556 bytes = retail's exact size, 138 insns, 6 differing
-// instructions). Re-measured round 403 by un-parking; the number stands.
-// The ONLY residual is the OR that fills each prim's OT tag word, three times:
-//     retail: lw a0,0(v0) ; and v1,a2,t2 ; sw v1,0(v0) ; or a0,a0,t7 ; sw a0,0(v1)
-//     ours:   lw a0,0(v0) ; and v1,a2,t2 ; sw v1,0(v0) ; or v0,a0,t7 ; sw v0,0(v1)
-// Every other instruction is retail's, including the 8-byte frame (s0 only) and
-// the whole t-register map: t1 = 0x1F800000, t2 = mask, t3 = 0x1F8000B0,
-// t4 = vec, t5 = i, t6 = pOt, t7 = 0x3000000, t8 = viewZ, t9 = viewY,
-// s0 = viewX, and a1/a2/a3 = pParticle+6 / pQuad / pParticle. All 9 t regs are
-// live through the loop, so this is a global_alloc tie: the OR's result pseudo
-// and the loaded link pseudo are simultaneously live at the `or`, so gcc gives
-// the result a fresh $v0 instead of the dying link's $a0.
-// MEASURED THIS ROUND (all from this exact body):
-//  - shared `link |= 0x3000000; *pTag = link;` in all three groups = 93.51%,
-//    568 bytes: the OR DOES land in place in $a0 as retail has it, but the
-//    whole prologue rotates by one t register (code -> t8, pLink's address
-//    -> a1 instead of v0) and viewX/viewY both spill to s1+s0 (+12 bytes).
-//    A dead `masked = link;`/`link ^ 0` copy does not prevent it.
-//  - per-group variables (pLink0..2, pTag0..2, link0..2; plain OR and the
-//    in-place OR compile identically) = 98.63%, 556 bytes: group 2 becomes
-//    EXACT (lw a0 / and v1 / sw v1 / or a0,a0,t7 / sw a0,0(v1)) and groups 1
-//    and 3 have the pair swapped (link $v1, masked $a0). Explicit per-group
-//    `masked0..2` variables holding `&pQuad[n] & 0xFFFFFF`, used for both the
-//    pLink store and the tag pointer, change nothing (still 98.63 / 556).
-//  - shared pLink/pTag with only `link` split per group = 97.95%, 560 bytes,
-//    139 insns.
-//  - the dead store `masked = (u32)&pQuad[1] & 0xFFFFFF` in group 2 IS
-//    LOAD-BEARING: delete it and its declaration and the body measures 93.19%,
-//    568 bytes (a callee-saved s1 appears). It is not dead code to be cleaned.
-//  - preset screen: gcc-2.7.2-cdk 94.48, gcc-2.6.0 99.50, Default 99.78.
-//  - round 406: -dg/-da on this body lists the loop's 17 allocnos in the order
-//    `77 78 79 158 74 76 84 73 125 75 115 85 72 127 83 82 81` and hands out
-//    77 (the OR result) -> $v0, 78 (masked) -> $v1, 79 (the loaded link) -> $a0.
-//    Retail has NO pseudo for the OR result, i.e. its C updated the loaded word
-//    in place (the 93.51 / 98.63 family above), and a `=d` 3-operand `ior` can
-//    never tie to its input, so 77 always takes a fresh caller-saved register.
-//  - round 406 2.6.0 unit screen: this function is 99.50 under 2.6.0 but the
-//    unit cannot switch preset - BattleQueueLineQuad 91.82, BattleDrawLineQuads
-//    97.64, BattleGetTextWidth 88.28, BattleDrawTextLeft 95.69, BattleDrawTextRight
-//    96.62, BattleDrawTextRightOffset 96.21, BattleByteRegTestReg 96.79,
-//    BattleLoadTextTimImages 98.82, BattleGetFontGlyph 99.76. 2.6.0's residual on
-//    THIS body is gp-relative global loads and swapped addu operands, not the OR.
-//  - permuter, third run from this body: 1352 iterations, base 30 best 30,
-//    PERMUTER_NONE (earlier runs: 4335 and 1990 iterations, both base 30
-//    best 30). Do not spend another run on it.
-// WHAT MADE IT 99.78%: the pOtz pointer local must be ASSIGNED INSIDE THE LOOP
-// (just before gte_ldv2), not in the prologue: loop-invariant hoisting then
-// emits the two constant pairs in body use order (&vec 0x1F800010 into t4, then
-// the 0x1F8000B0 slot into t3), which is what fixes the whole t map. Prologue
-// assignment is 96.29%; the 0x1F8000B0 literal inline at each gte_stsz is
-// 95.55%. Also measured dead in earlier rounds: named `tag`/`code`/`masked`
-// written three times, pVec/pScratch->vec pointer locals, indexed
-// `&pOt[sz >> 4]`, base-first `pOt + sz`, a `masked` shared by more than one
-// group (94.48 / 92.43, 568 bytes - the pseudo then lives across groups and
-// costs a callee-saved save).
-// round 546: the in-place OR IS reachable by source, but not in-situ.
-// cc1_probe of the insertion alone (Default flags): one group = in-place
-// (`lw $5 / or $5,$5,$2 / sw $5,0($3)`); three groups sharing one `link` =
-// NO tie (`or $2,$7,$4`, the group-3 result even reuses the dying constant's
-// $4); three groups with per-group variables = in-place in all three AND
-// retail's exact map ($2 pLink / $4 link / $3 masked). So the tie is decided
-// by what else is live: in the loop all nine t registers plus a2/a3 are held,
-// and the per-group body re-measured here at 98.63 (556 bytes, 24 differing
-// lines) with group 2's a0/v1 the retail way and groups 1 and 3 swapped -
-// i.e. a symmetric {link, masked} = {a0, v1} allocator choice, not a shape.
-// Also re-measured dead: `0x03000000 | link` (identical 99.78 / 556) and the
-// shared `link |= 0x03000000; *pTag = link;` (93.51 / 568, one live variable).
-// NEXT LEAD: none left in the allocator-nudge family. If this is picked up
-// again, start from the -dg/-dl dumps of the two bodies (build/src/<unit>.c.i
-// .greg/.lreg) and compare the OR-result allocno's refs and live length rather
-// than trying more spellings; and check the per-group (98.63) split again, where
-// one of the three groups already produces retail's in-place OR.
-// The one-table view is exact: this walks the same 0xC g_BattleSpriteSlots
-// table BattleClearSpriteTables clears (x/y/z = s16, life, vx/vz/vy), and y is
-// signed because the clamp compares it with lh/slti. The OT stores use the pTag
-// pointer form that the matched neighbour BattleDrawLineQuads uses.
+// Parked: 99.78%, 556 / 556 bytes. Residual: in all three OT links the OR result goes to $v0 where
+// retail updates the loaded link in place ('or a0,a0,t7; sw a0,0(v1)'). A static inline link helper
+// (ot, otz, prim; 'link |= 0x03000000' inside) gets the in-place OR and group 2 exact, but swaps
+// link/address ($v1/$a0) in groups 1 and 3; 300+ helper spellings, none exact.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007E020);
 #else
