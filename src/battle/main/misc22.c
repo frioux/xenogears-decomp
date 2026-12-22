@@ -947,11 +947,11 @@ typedef struct {
     /* 0x173C */ POLY_G4 gradQuads[4];
 } BattleMisc22RenderData; // Size: 0x17CC
 
-// PARKED 90.76% (2492 bytes / 617 insns, retail 2500 / 619). Frame matches (0xE8). Residual: one
-// callee-saved pair, retail pArg in $s3 and the addPrim 0xFF000000 mask in $s2, this body the
-// reverse; the mask then takes $a2 and the gradQuads[index] arm loads cornerSxy once less (the two
-// missing instructions). Ruled out: presets (2.7.2 89.50, cdk 90.44), do/while barriers, a local
-// copy of pArg or pOt, chained y0/y1 and y2/y3 stores (87.74).
+// PARKED 91.10% (2492 bytes / 617 insns, retail 2500 / 619), gcc 2.6.3. Frame matches (0xE8).
+// Product-first 'normal * scale / .. + pTo' sums are retail's order. Residual: retail holds pArg in
+// s3 and the addPrim 0xFF000000 mask in s2, ours the reverse; the mask then takes a2 and the
+// gradQuads[index] arm loads cornerSxy once less (the two missing insns). Ruled out: presets (2.7.2
+// 89.50, cdk 90.44), do/while barriers, a local copy of pArg or pOt, chained y0/y1 and y2/y3 stores.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc22", func_800A4DB8);
 #else
@@ -993,9 +993,9 @@ void func_800A4DB8(BattleMisc22RenderData *pArg, SVECTOR *pFrom, SVECTOR *pTo, M
     dir.vz = pTo->vz - pFrom->vz;
     VectorNormalS(&dir, &normal);
 
-    corner.vx = pTo->vx + normal.vx * pArg->faceScale / 0x1000;
+    corner.vx = normal.vx * pArg->faceScale / 0x1000 + pTo->vx;
     corner.vy = pArg->topY;
-    corner.vz = pTo->vz + normal.vz * pArg->faceScale / 0x1000;
+    corner.vz = normal.vz * pArg->faceScale / 0x1000 + pTo->vz;
     SetRotMatrix(pMatrix);
     SetTransMatrix(pMatrix);
     gte_ldv0(&corner);
@@ -1006,9 +1006,9 @@ void func_800A4DB8(BattleMisc22RenderData *pArg, SVECTOR *pFrom, SVECTOR *pTo, M
         cornerSxy.y = 0xF0;
     }
 
-    corner.vx = pTo->vx + (normal.vx * pArg->faceScale / 0x1000) * pArg->nearScale / 256;
+    corner.vx = (normal.vx * pArg->faceScale / 0x1000) * pArg->nearScale / 256 + pTo->vx;
     corner.vy = pArg->topY * pArg->nearScale / 256;
-    corner.vz = pTo->vz + (normal.vz * pArg->faceScale / 0x1000) * pArg->nearScale / 256;
+    corner.vz = (normal.vz * pArg->faceScale / 0x1000) * pArg->nearScale / 256 + pTo->vz;
     gte_ldv0(&corner);
     gte_rtps();
     gte_stsxy(&faceSxy);
@@ -1030,9 +1030,9 @@ void func_800A4DB8(BattleMisc22RenderData *pArg, SVECTOR *pFrom, SVECTOR *pTo, M
         addPrim(pOt, &pArg->flatQuads[index + 2]);
     }
 
-    corner.vx = pTo->vx + (normal.vx * pArg->faceScale / 0x1000) * pArg->farScale / 256;
+    corner.vx = (normal.vx * pArg->faceScale / 0x1000) * pArg->farScale / 256 + pTo->vx;
     corner.vy = pArg->topY * pArg->farScale / 256;
-    corner.vz = pTo->vz + (normal.vz * pArg->faceScale / 0x1000) * pArg->farScale / 256;
+    corner.vz = (normal.vz * pArg->faceScale / 0x1000) * pArg->farScale / 256 + pTo->vz;
     gte_ldv0(&corner);
     gte_rtps();
     gte_stsxy(&faceSxy);
