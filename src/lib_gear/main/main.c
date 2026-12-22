@@ -4340,30 +4340,51 @@ typedef struct {
     /* 0x0  */ s16 frame;
     /* 0x2  */ u8 type;
     /* 0x3  */ u8 index;
-    /* 0x4  */ u8 enable; // type 7: the joint index
-    /* 0x5  */ u8 operand; // type 2: detached, 7: render bit, 8: animation id, 9: source texture
-    /* 0x6  */ u8 flags; // type 2: joint index, 9: texture mode
-    /* 0x7  */ u8 redOrInterpolation; // type 2: light red, 9: interpolation type
     union {
-        // type 2: the rest of the light colour that follows redOrInterpolation
+        /* 0x4 */ u8 enable; // types 2, 3, 4 and 9: 0 is the short form that turns the thing off
+        // type 2: sets g_LibGearLights[index]
         struct {
-            /* 0x8 */ u8 green;
-            /* 0x9 */ u8 blue;
+            /* 0x4  */ u8 enable;
+            /* 0x5  */ u8 isDetached; // the light follows no model
+            /* 0x6  */ u8 jointIndex;
+            /* 0x7  */ u8 red; // 8-bit colour, 16 times that in the colour matrix
+            /* 0x8  */ u8 green;
+            /* 0x9  */ u8 blue;
+            /* 0xA  */ u16 offsetX;
+            /* 0xC  */ u16 offsetY;
+            /* 0xE  */ u16 offsetZ;
+            /* 0x10 */ u16 inUse;
         } light;
-        // type 9: x0 of the texture blend, over green and blue
-        /* 0x8 */ u16 x0;
-    } payload;
-    /* 0xA  */ u16 lightXOrY0; // type 2: light x, 9: y0
-    /* 0xC  */ u16 lightYOrX1; // type 2: light y, 9: x1
-    /* 0xE  */ u16 lightZOrY1; // type 2: light z, 9: y1
-    /* 0x10 */ u16 lightStrengthOrColour1; // type 2: light strength, 9: colour1
-    /* 0x12 */ u8 effects;
-    /* 0x13 */ u8 width;
-    /* 0x14 */ u8 height;
-    /* 0x15 */ u8 pad15;
-    /* 0x16 */ s16 angleStep;
-    /* 0x18 */ s16 divisor;
-    /* 0x1A */ s16 offset;
+        // type 7
+        struct {
+            /* 0x4  */ u8 jointIndex;
+            /* 0x5  */ u8 doRender; // bit 0
+        } joint;
+        // type 8
+        struct {
+            /* 0x4  */ u8 unk4;
+            /* 0x5  */ u8 animId; // for every model of Model::modelBitMask; 0 = none
+        } animation;
+        // type 9: the arguments of LibGearInitializeTextureAnimation for Model::pTextures[index]
+        struct {
+            /* 0x4  */ u8 enable;
+            /* 0x5  */ u8 targetIndex; // Model::pTextures entry, 0xFF = none
+            /* 0x6  */ u8 mode; // bit 0x80: the coordinates are relative to the model's CLUT
+            /* 0x7  */ u8 interpolation; // LibGearGetInterpolationFunc
+            /* 0x8  */ u16 x0;
+            /* 0xA  */ u16 y0;
+            /* 0xC  */ u16 x1;
+            /* 0xE  */ u16 y1;
+            /* 0x10 */ u16 colour1;
+            /* 0x12 */ u8 flags;
+            /* 0x13 */ u8 width;
+            /* 0x14 */ u8 height;
+            /* 0x15 */ u8 pad15;
+            /* 0x16 */ s16 angleStep;
+            /* 0x18 */ s16 divisor;
+            /* 0x1A */ s16 offset;
+        } texture;
+    } args;
 } ModelScriptCommand; // Size: 0x1C
 
 
@@ -4399,23 +4420,23 @@ void LibGearStepAnimationCommands(Model* pModel, s32 pPool, s32 packetIndex) {
                 pModel->pScriptCursor += 0x14;
                 break;
             case 2:
-                if (pCmd->enable != 0) {
+                if (pCmd->args.enable != 0) {
                     u32 index = pCmd->index;
                     if (index < 2) {
                         pLightCommand = pCmd;
-                        if (pCmd->operand != 0) {
+                        if (pCmd->args.light.isDetached != 0) {
                             g_LibGearLights[index].modelSlot = -1;
                         } else {
                             g_LibGearLights[index].modelSlot = pModel->modelSlot;
                         }
-                        g_LibGearLights[pLightCommand->index].jointIndex = pLightCommand->flags;
-                        ((MATRIX*)g_LibGearColorMatrix)->m[0][pLightCommand->index + 1] = pLightCommand->redOrInterpolation * 16;
-                        ((MATRIX*)g_LibGearColorMatrix)->m[1][pLightCommand->index + 1] = pLightCommand->payload.light.green * 16;
-                        ((MATRIX*)g_LibGearColorMatrix)->m[2][pLightCommand->index + 1] = pLightCommand->payload.light.blue * 16;
-                        g_LibGearLights[pLightCommand->index].offsetX = pLightCommand->lightXOrY0;
-                        g_LibGearLights[pLightCommand->index].offsetY = pLightCommand->lightYOrX1;
-                        g_LibGearLights[pLightCommand->index].offsetZ = pLightCommand->lightZOrY1;
-                        g_LibGearLights[pLightCommand->index].inUse = pLightCommand->lightStrengthOrColour1;
+                        g_LibGearLights[pLightCommand->index].jointIndex = pLightCommand->args.light.jointIndex;
+                        ((MATRIX*)g_LibGearColorMatrix)->m[0][pLightCommand->index + 1] = pLightCommand->args.light.red * 16;
+                        ((MATRIX*)g_LibGearColorMatrix)->m[1][pLightCommand->index + 1] = pLightCommand->args.light.green * 16;
+                        ((MATRIX*)g_LibGearColorMatrix)->m[2][pLightCommand->index + 1] = pLightCommand->args.light.blue * 16;
+                        g_LibGearLights[pLightCommand->index].offsetX = pLightCommand->args.light.offsetX;
+                        g_LibGearLights[pLightCommand->index].offsetY = pLightCommand->args.light.offsetY;
+                        g_LibGearLights[pLightCommand->index].offsetZ = pLightCommand->args.light.offsetZ;
+                        g_LibGearLights[pLightCommand->index].inUse = pLightCommand->args.light.inUse;
                     }
                     pModel->pScriptCursor += 0x12;
                 } else {
@@ -4426,7 +4447,7 @@ void LibGearStepAnimationCommands(Model* pModel, s32 pPool, s32 packetIndex) {
             case 3:
             case 4:
                 LibGearStopTrail((short*)&pModel->pTrails[pCmd->index], packetIndex);
-                if (pCmd->enable != 0) {
+                if (pCmd->args.enable != 0) {
                     pModel->pScriptCursor += 0x1C;
                 } else {
                     pModel->pScriptCursor += 6;
@@ -4439,7 +4460,7 @@ void LibGearStepAnimationCommands(Model* pModel, s32 pPool, s32 packetIndex) {
                 pModel->pScriptCursor += 4;
                 break;
             case 7:
-                pModel->pSkeleton[pCmd->enable].doRender = pCmd->operand & 1;
+                pModel->pSkeleton[pCmd->args.joint.jointIndex].doRender = pCmd->args.joint.doRender & 1;
                 pModel->pScriptCursor += 6;
                 break;
             case 8: {
@@ -4457,7 +4478,7 @@ void LibGearStepAnimationCommands(Model* pModel, s32 pPool, s32 packetIndex) {
                 pCommand = pCmd;
                 for (i = 0; i < 8; i++) {
                     if ((pModel->modelBitMask >> i) & 1) {
-                        count = pCommand->operand;
+                        count = pCommand->args.animation.animId;
                         if (g_LibGearModels[i] != NULL && count > 0) {
                             if (isFrom != 0) {
                                 LibGearSetModelAnimationFrom(pModel, (u16)i, (u16)modelBit, count);
@@ -4473,37 +4494,37 @@ void LibGearStepAnimationCommands(Model* pModel, s32 pPool, s32 packetIndex) {
                 break;
             }
             case 9:
-                if (pCmd->enable != 0) {
+                if (pCmd->args.enable != 0) {
                     if (pCmd->index < pModel->numTextures) {
-                        if (pCmd->operand != 0xFF && pCmd->operand < pModel->numTextures) {
-                            pTarget = &pModel->pTextures[pCmd->operand];
+                        if (pCmd->args.texture.targetIndex != 0xFF && pCmd->args.texture.targetIndex < pModel->numTextures) {
+                            pTarget = &pModel->pTextures[pCmd->args.texture.targetIndex];
                         } else {
                             pTarget = NULL;
                         }
                         pColorMatrix = NULL;
-                        if ((pCmd->flags & 0x7F) >= 4) {
+                        if ((pCmd->args.texture.mode & 0x7F) >= 4) {
                             pColorMatrix = g_LibGearColorMatrix;
                         }
-                        pInterpolate = LibGearGetInterpolationFunc(pCmd->redOrInterpolation);
-                        x0 = pCmd->payload.x0;
-                        y0 = pCmd->lightXOrY0;
-                        x1 = pCmd->lightYOrX1;
-                        y1 = pCmd->lightZOrY1;
-                        colour1 = pCmd->lightStrengthOrColour1;
-                        if (pCmd->flags & 0x80) {
+                        pInterpolate = LibGearGetInterpolationFunc(pCmd->args.texture.interpolation);
+                        x0 = pCmd->args.texture.x0;
+                        y0 = pCmd->args.texture.y0;
+                        x1 = pCmd->args.texture.x1;
+                        y1 = pCmd->args.texture.y1;
+                        colour1 = pCmd->args.texture.colour1;
+                        if (pCmd->args.texture.mode & 0x80) {
                             if (pModel->textureOffsetX < 0) {
                                 break;
                             }
                             x0 += pModel->clutOffsetX;
                             y0 += pModel->clutOffsetY;
-                            if ((pCmd->effects >> 4) == 1) {
+                            if ((pCmd->args.texture.flags >> 4) == 1) {
                                 x1 += pModel->clutOffsetX;
                                 y1 += pModel->clutOffsetY;
                             }
                         }
-                        LibGearInitializeTextureAnimation(&pModel->pTextures[pCmd->index], pTarget, pCmd->flags & 0x7F,
-                                      pCmd->effects | 0x700, pColorMatrix, x0, y0, 0, x1, y1, colour1, x0, y0,
-                                      pCmd->width, pCmd->height, pCmd->angleStep, pCmd->divisor, pCmd->offset,
+                        LibGearInitializeTextureAnimation(&pModel->pTextures[pCmd->index], pTarget, pCmd->args.texture.mode & 0x7F,
+                                      pCmd->args.texture.flags | 0x700, pColorMatrix, x0, y0, 0, x1, y1, colour1, x0, y0,
+                                      pCmd->args.texture.width, pCmd->args.texture.height, pCmd->args.texture.angleStep, pCmd->args.texture.divisor, pCmd->args.texture.offset,
                                       pInterpolate);
                     }
                     pModel->pScriptCursor += 0x1C;
