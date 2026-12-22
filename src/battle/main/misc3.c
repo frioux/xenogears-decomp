@@ -123,7 +123,6 @@ extern u8 *GetStringEntry(u8 *, s32);
 extern s32 SystemRenderStringEntry(u8 *, void *, s32, s32);
 extern void ResourceHelperGetTexCoords(void *, u32, s32 *, s32 *, s32 *, s32 *, s32 *, s32 *);
 extern void* bzero(u_char* pDst, int size);
-extern u8 D_800D36C0[];
 extern BattleSlotGraphics *g_BattleSlotGraphics[];
 extern u8 g_SystemBackdropColor[];
 extern u8 g_BattleActionRowLabelSprites[];
@@ -624,7 +623,7 @@ void BattleInitTextSlotGraphics(void) {
         pBuf = BattleAllocTextBuffer(BATTLE_TEXT_SLOT_BUFFER_SIZE);
         offPrev = i * sizeof(BattleScreenSlot);
         off = (i + 1) * sizeof(BattleScreenSlot);
-        *(u8 **)(D_800D36C0 + off) = pBuf;
+        *(u8 **)(g_BattleTextSlotBuffers - sizeof(BattleScreenSlot) + off) = pBuf;
         *(u8 **)(g_BattleTextSlotBuffers + off) = pBuf;
         pRect = (RECT *)((u8 *)g_BattleTextSlotRects + offPrev);
         pRect->x = BATTLE_TEXT_TEX_PAGE_X;

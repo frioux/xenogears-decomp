@@ -20,7 +20,6 @@
 #define BATTLE_FADE_FRAME_COUNT 40
 
 extern int ArchiveDataSync(void);
-extern u8 D_800D2FDC;
 extern u16 g_BattleStageFileIndex; // stage file index the next stage load uses; BattleLoadStageActor clears it
 extern u8 g_BattleStageLoadQueued;  // set once the stage's archive reads are queued; BattleRequestStageLoad clears it
 extern SpriteData *g_BattleActingSprite;

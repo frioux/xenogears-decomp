@@ -240,7 +240,7 @@ extern void BattleSetClearColorPointers(void *pColorSources, void *pDestination)
 extern s32 g_SystemStreamedFileData;
 extern void *D_80059520;
 extern void *g_SystemStreamedFileBuffer;
-extern u8 D_800CCB94[];
+extern u8 g_BattleLightMatrix[];
 extern u8 g_BattleDrawEnvColor[];
 
 void BattleLoadStage(s32 stage) {
@@ -279,8 +279,8 @@ void BattleLoadStage(s32 stage) {
     }
     ArchiveCdDataSync(0);
     BattleInitActorSystem();
-    colorFlag = func_801E7210(&g_SystemStreamedFileData, D_80059520, g_SystemStreamedFileBuffer, D_800CCB94,
-                              D_800CCB94 + 0x20, g_BattleDrawEnvColor);
+    colorFlag = func_801E7210(&g_SystemStreamedFileData, D_80059520, g_SystemStreamedFileBuffer, g_BattleLightMatrix,
+                              g_BattleLightMatrix + 0x20, g_BattleDrawEnvColor);
     g_BattleStateWork.buffers[0].drawEnv.isbg = colorFlag;
     BattleSetClearColorPointers(g_BattleDrawEnvColor, &g_BattleStateWork.buffers[1].drawEnv.r0);
 }

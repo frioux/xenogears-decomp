@@ -114,9 +114,8 @@ extern u8 g_BattleTextSlotWidths; // row 0's text width, +0xE of g_BattleTextSlo
 extern BattleTableEntry g_BattleSlotBlockFlags[];
 extern BattleStatusEntry g_BattleSlotScriptTargetedFlags[]; // one per actor slot 3..10
 extern u8 g_BattleSlotRecordSideFlags[];
-extern u8 D_800D2CA4[];
 extern u16 g_BattleClock;
-extern u8 D_800D36C0;
+extern u8 g_BattleLastMenuActorSlot;
 extern s32 g_BattlePrimStartIndex[];
 extern u8 g_BattleStatDigitSpriteIds[];
 extern u8 g_BattleSlotDigitSpriteIds[];
@@ -168,7 +167,7 @@ extern u8 g_BattleMenuEventHistory;
 extern s32 g_BattleNextModeHeapBlock1;
 extern u8 D_800D2D50;
 extern s32 g_BattleNextModeHeapBlock2;
-extern u8 D_800D2FC4;
+extern u8 g_BattleTurnLoopDisabled;
 extern u8 g_BattleSelectedSkinRecord[];
 extern u8 D_8006F9DD;
 extern u8 g_GameSkinRecords[];
@@ -334,7 +333,7 @@ void BattleRunScene(void) {
     HeapFree(g_SoundStreamReserveBlock);
     BattleLoadOverlay();
     BattleSetOverlayArg(1);
-    if (D_800D2FC4 == 0) {
+    if (g_BattleTurnLoopDisabled == 0) {
         g_BattleDisplayMode = 1;
     }
     BattlePatchInitialPartyStats();
@@ -346,7 +345,7 @@ void BattleRunScene(void) {
         }
     }
 
-    while (g_BattleExitState == 0 && D_800D2FC4 == 0) {
+    while (g_BattleExitState == 0 && g_BattleTurnLoopDisabled == 0) {
         if (g_BattleSceneRunning != 0) {
             BattleRunNextReadyTurn();
         }
@@ -376,7 +375,7 @@ void BattleRunScene(void) {
             pPrimPool = (u16 *)g_BattlePrimPool;
             overlayFlags = D_800C3D44;
             *(u16 *)((u8 *)pPrimPool + 0x394) = 0xFF;
-            if (overlayFlags != 0 || D_800D2FC4 == 0) {
+            if (overlayFlags != 0 || g_BattleTurnLoopDisabled == 0) {
                 i = 0;
                 *(u8 *)((u8 *)pPrimPool + 0x800) = 0;
                 pMenuEvent = g_BattleExitState_bytes;
@@ -641,7 +640,7 @@ void BattleRunSlotTurn(u8 commandsPrepared) {
             if (g_BattleCommandQueue->advanceClock != 0) {
                 g_BattleClock++;
             }
-            D_800D36C0 = g_BattleCommandQueue->actorIndex;
+            g_BattleLastMenuActorSlot = g_BattleCommandQueue->actorIndex;
             g_BattleDisplayState->primRowCount = 0;
             BattleSetHighlightedSlots(0);
         }

@@ -49,7 +49,7 @@ typedef struct {
     /* 0x2DC */ u8 actionSlotIndexPlus1; // BattleBeginActorAction takes one less as g_BattleActionRowIndex
 } BattleCommandQueue; // Size: 0x2DD
 
-extern u8 D_800D2CA4[];
+extern u8 g_BattleActionOperands[];
 extern BattleCommandArg g_BattleCommandArgs[];
 extern BattleSlotRegs g_BattleSlotRegs[];
 
@@ -359,7 +359,7 @@ void BattleSetSlotRegistersFromActor(u8 actorSlot, u8 targetSlot) {
         slot = targetSlot - 3;
         g_BattleSlotRegs[slot].wordRegs[7] = BattleSlotBitMask(actorSlot);
         for (i = 0; i < 5; i++) {
-            g_BattleSlotRegs[slot].byteRegs[9 + i] = D_800D2CA4[i];
+            g_BattleSlotRegs[slot].byteRegs[9 + i] = g_BattleActionOperands[i];
         }
         if (g_BattleDeadSlotMask & BattleSlotBitMask(g_BattleCommandQueue->slots[actorSlot].targetSlot)) {
             g_BattleSlotRegs[slot].byteRegs[0xE] = 1;

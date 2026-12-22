@@ -408,7 +408,7 @@ typedef struct {
 extern BattleFrameTiming g_BattleCamera;
 extern s32 g_BattleFrameDepth;
 extern s32 g_DebugTable;
-extern u8 D_800CCB94[];
+extern u8 g_BattleLightMatrix[];
 extern u_long *g_GfxCurOT;
 extern s32 g_AnimScriptExtraTicks;
 extern u16 g_BattleStageFileIndex;
@@ -459,7 +459,7 @@ void BattleRunFrame(void) {
     if (g_DebugTable != -1) {
         FontDrawLetters(pWork->pOt);
     }
-    BattleUpdateAndDrawActors(&g_BattleCamera.base, D_800CCB94, g_GfxCurOT, pWork->bufferIndex);
+    BattleUpdateAndDrawActors(&g_BattleCamera.base, g_BattleLightMatrix, g_GfxCurOT, pWork->bufferIndex);
     SetTempStack(SCRATCH_STACK_TOP);
     SpriteAnimFrameListFlush();
     WorkListUpdate();

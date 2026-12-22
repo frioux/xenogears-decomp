@@ -15,10 +15,10 @@
 // builds one sprite per set bit among the lowest BATTLE_STATUS_ICON_COUNT of them.
 #define BATTLE_STATUS_ICON_COUNT 5
 // The per-slot effect counter records BattleUpdateFrameScreenMode0 steps: one
-// D_800D32F8 slot pointer and one pair of counter entries each (stride 8 in the tables).
-#define BATTLE_EFFECT_SLOT_COUNT 3
-// Stride of one slot's entry in the D_800CDCB8/BC/D0/D4 counter tables, one s32 each.
-#define BATTLE_EFFECT_SLOT_STRIDE 8
+// g_BattleEffectTimerSlots slot pointer and one pair of counter entries each (stride 8 in the tables).
+#define BATTLE_EFFECT_TIMER_SLOT_COUNT 3
+// Stride of one slot's pair in the elapsed and remaining frame tables, one s32 a counter.
+#define BATTLE_EFFECT_TIMER_STRIDE 8
 // Digit sprite ids are indices into the value glyph set that starts at this id.
 #define BATTLE_VALUE_DIGIT_SPRITE_BASE 0x92
 // Status icon sprite ids are indices into the icon set that starts at this id.
@@ -78,28 +78,28 @@ typedef struct {
     /* 0x8950 */ RECT uploadRect[4];
 } BattleUploadWork; // Size: 0x8970 (lower bound: battle_work.h's view is 0xA2B4)
 
-// Partial view of the per-slot battle actor reached through D_800D32F8: only the
-// four animation-done flags at 0x15F8 are named here.
+// Partial view of one effect slot's block, reached through g_BattleEffectTimerSlots: only the
+// four timer flags at 0x15F8 are named here.
 typedef struct {
     /* 0x0000 */ u8 unk0[0x15F8];
     /* 0x15F8 */ u8 hasSecondCounter; // set while the slot has two counters to step, not one
     /* 0x15F9 */ u8 countersRunning; // cleared once both of the slot's counters are done
     /* 0x15FA */ u8 firstCounterDone; // first counter done
     /* 0x15FB */ u8 secondCounterDone; // second counter done
-} BattleActorAnimFlags; // Size: 0x15FC (lower bound, the actor continues past it)
+} BattleEffectTimerSlot; // Size: 0x15FC (lower bound)
 
 extern u16 g_BattleStatusBitMasks[];
 extern u16 g_BattleSlotBitMasks[];
 extern u8 g_BattleSlotFuels[];
 extern u8 g_BattleSlotMaxFuels[];
-extern BattleActorAnimFlags* D_800D32F8[];
+extern BattleEffectTimerSlot* g_BattleEffectTimerSlots[];
 extern void func_801DF270(void);
 extern void func_801DF4C0(void);
 extern u8 g_BattleGearDefensePenaltyPercent;
-extern u8 D_800CDCB8[];
-extern u8 D_800CDCBC[];
-extern u8 D_800CDCD0[];
-extern u8 D_800CDCD4[];
+extern u8 g_BattleEffectElapsedFrames[];
+extern u8 g_BattleEffectElapsedFrames2[];
+extern u8 g_BattleEffectRemainingFrames[];
+extern u8 g_BattleEffectRemainingFrames2[];
 extern u8 g_BattleGearBoosterActive;
 extern u16 g_BattleStatusFlags;
 extern u16 g_BattleHyperModeChance;
@@ -825,7 +825,7 @@ void BattleUpdateFrameScreenMode2(u8 unused) {
 void BattleUpdateFrameScreenMode0(u8 unused) {
     u8* pWork;
     u8* pCounters;
-    BattleActorAnimFlags** pSlot;
+    BattleEffectTimerSlot** pSlot;
     s32 offset;
     u8 active;
     u8 done;
@@ -888,44 +888,44 @@ void BattleUpdateFrameScreenMode0(u8 unused) {
     if (g_BattleDisplayState->effectTimersActive == 0) {
         return;
     }
-    if (D_800D32F8[0]->countersRunning == 0) {
+    if (g_BattleEffectTimerSlots[0]->countersRunning == 0) {
         return;
     }
     done = 1;
     pWork = (u8 *)&g_BattleStateWork;
-    pSlot = D_800D32F8;
+    pSlot = g_BattleEffectTimerSlots;
     offset = 0;
     do {
         if ((*pSlot)->firstCounterDone == 0) {
-            if (*(s32*)(D_800CDCD0 + offset) == 0) {
+            if (*(s32*)(g_BattleEffectRemainingFrames + offset) == 0) {
                 (*pSlot)->firstCounterDone = done;
             } else {
                 pCounters = (u8 *)(offset + (s32)pWork);
-                *(s32*)(pCounters + 0x9E20) = *(s32*)(D_800CDCD0 + offset) - 1;
-                *(s32*)(pCounters + 0x9E08) = *(s32*)(D_800CDCB8 + offset) + 1;
+                *(s32*)(pCounters + 0x9E20) = *(s32*)(g_BattleEffectRemainingFrames + offset) - 1;
+                *(s32*)(pCounters + 0x9E08) = *(s32*)(g_BattleEffectElapsedFrames + offset) + 1;
             }
         }
         if ((*pSlot)->secondCounterDone == 0) {
-            if (*(s32*)(D_800CDCD4 + offset) == 0) {
+            if (*(s32*)(g_BattleEffectRemainingFrames2 + offset) == 0) {
                 (*pSlot)->secondCounterDone = done;
             } else {
                 pCounters = (u8 *)(offset + (s32)pWork);
-                *(s32*)(pCounters + 0x9E24) = *(s32*)(D_800CDCD4 + offset) - 1;
-                *(s32*)(pCounters + 0x9E0C) = *(s32*)(D_800CDCBC + offset) + 1;
+                *(s32*)(pCounters + 0x9E24) = *(s32*)(g_BattleEffectRemainingFrames2 + offset) - 1;
+                *(s32*)(pCounters + 0x9E0C) = *(s32*)(g_BattleEffectElapsedFrames2 + offset) + 1;
             }
         }
         active &= (*pSlot)->firstCounterDone;
-        if (D_800D32F8[0]->hasSecondCounter != 0) {
+        if (g_BattleEffectTimerSlots[0]->hasSecondCounter != 0) {
             active &= (*pSlot)->secondCounterDone;
         }
-        offset += BATTLE_EFFECT_SLOT_STRIDE;
+        offset += BATTLE_EFFECT_TIMER_STRIDE;
         pSlot++;
-    } while ((int)pSlot < (int)(D_800D32F8 + BATTLE_EFFECT_SLOT_COUNT));
+    } while ((int)pSlot < (int)(g_BattleEffectTimerSlots + BATTLE_EFFECT_TIMER_SLOT_COUNT));
     if (active == 0) {
         func_801DF270();
         func_801DF4C0();
     } else {
-        D_800D32F8[0]->countersRunning = 0;
+        g_BattleEffectTimerSlots[0]->countersRunning = 0;
     }
 }
 void BattleUpdateFrameByScreenMode(u8 skipMenuPoll) {

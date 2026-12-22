@@ -75,11 +75,11 @@ extern u8 g_BattleSlotEtherAmplifications[][0x170];
 // Per-slot entry of the table at 0x800D220E: one word per battle slot, 0x10
 // bytes apart. Only the word at +0 is read here.
 typedef struct {
-    /* 0x0 */ u16 unk0;
-    /* 0x2 */ u8 unk2[0xE];
-} BattleSlotWordEntry; // Size: 0x10
+    /* 0x0 */ u16 value;
+    /* 0x2 */ u8 pad2[0xE];
+} BattleItemActionParam; // Size: 0x10
 
-extern BattleSlotWordEntry D_800D220E[];
+extern BattleItemActionParam g_BattleItemActionParams[]; // BattleItemEntry.actionParam of row 0
 
 extern s32 rand(void);
 extern s8 BattleTryApplySlotCondition(u8, u8, u16);
@@ -1214,7 +1214,7 @@ void BattleRunItemAction(u8 row) {
         mask <<= 1;
     }
 
-    *(u16 *)((u8 *)g_BattleCurWorkBlock + 0x5FB0) = D_800D220E[row].unk0;
+    *(u16 *)((u8 *)g_BattleCurWorkBlock + 0x5FB0) = g_BattleItemActionParams[row].value;
 
     if (g_BattleRevivedSlotFlags & BATTLE_ITEM_NO_EFFECT_FLAG) {
         g_BattleActionParam = 0xC2;
@@ -1225,12 +1225,14 @@ void BattleRunItemAction(u8 row) {
 // which effects it applies and `conditionFlags` is the effect bit word each of those effects
 // hands to its condition timer.
 typedef struct {
-    /* 0x0 */ u8 unk0[0x8];
+    /* 0x0 */ u8 unk0[0x4];
+    /* 0x4 */ u16 targetFlags; // g_BattleCommandEntries is row 0's
+    /* 0x6 */ u8 unk6[0x2];
     /* 0x8 */ u8 power;
     /* 0x9 */ u8 conditionCount;
     /* 0xA */ s16 flags;
     /* 0xC */ s16 conditionFlags;
-    /* 0xE */ u8 unkE[0x2];
+    /* 0xE */ u16 actionParam; // the action's code or argument, BattleWorkBlock.actionParam
 } BattleItemEntry; // Size: 0x10
 
 // One slot's half of BattleRunItemAction: applies the row the action runs to `slot` -
