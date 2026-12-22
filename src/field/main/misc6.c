@@ -331,37 +331,35 @@ extern s16 g_FieldWalkmeshTriCount;
 extern int func_8007B1C4(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pNormal);
 extern u_int FieldActorGetWalkmeshTriMaterial(ActorData* pActor);
 
-// 91.34% (668 bytes = retail). The position transform is chained subscript assignments, as in
-// FieldActorApplyPositionTransform. Residual: the loop tail's schedule and mirrored pair, and the
-// order of the last three position stores.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc6", func_8009E574);
-#else
+// The count is a member of g_FieldWalkmesh (misc8 has the whole struct), so a store through an
+// actor may change it and the loop reloads it
+typedef struct { u8 unk0[0x3C]; s16 triCount; } WalkmeshCount;
+extern WalkmeshCount g_WalkmeshState __asm__("g_FieldWalkmesh");
+
+// Puts the current actor at (nX, nY) on the walkmesh and clears its motion
 void func_8009E574(s32 nX, s32 nY) {
     VECTOR normals[4];
     SVECTOR points[4];
     ActorData* pActor;
     SpriteData* pSprite;
     int i;
-    s32 nVz;
 
     pSprite = g_FieldActors[g_FieldCurActorIndex].pSpriteData;
-    for (i = 0; i < g_FieldWalkmeshTriCount - 1; i++) {
+    for (i = 0; i < g_WalkmeshState.triCount - 1; i++) {
         g_FieldScriptVMCurActor->walkmeshTriIds[i] = func_8007B1C4(nX, nY, i, &points[i], &normals[i]);
     }
     g_FieldScriptVMCurActor->curWalkmeshTriMaterial = FieldActorGetWalkmeshTriMaterial(g_FieldScriptVMCurActor);
     pActor = g_FieldScriptVMCurActor;
-    pActor->curTriNormal.vx = ((VECTOR*)(pActor->walkmeshId * sizeof(VECTOR) + (u32)normals))->vx;
-    pActor->curTriNormal.vy = ((VECTOR*)(pActor->walkmeshId * sizeof(VECTOR) + (u32)normals))->vy;
-    nVz = ((VECTOR*)(pActor->walkmeshId * sizeof(VECTOR) + (u32)normals))->vz;
-    pActor->curTriNormal.vz = nVz;
+    pActor->curTriNormal.vx = (pActor->walkmeshId + normals)->vx;
+    pActor->curTriNormal.vy = (pActor->walkmeshId + normals)->vy;
+    pActor->curTriNormal.vz = (pActor->walkmeshId + normals)->vz;
     g_FieldActors[g_FieldCurActorIndex].childMatrix.t[0] = g_FieldActors[g_FieldCurActorIndex].transformMatrix.t[0] = nX;
     g_FieldActors[g_FieldCurActorIndex].childMatrix.t[1] = g_FieldActors[g_FieldCurActorIndex].transformMatrix.t[1] = points[pActor->walkmeshId].vy;
     g_FieldActors[g_FieldCurActorIndex].childMatrix.t[2] = g_FieldActors[g_FieldCurActorIndex].transformMatrix.t[2] = nY;
     pSprite->groundY = points[pActor->walkmeshId].vy;
     pActor->position.vx = nX << 16;
-    pActor->position.vz = nY << 16;
     pActor->position.vy = points[pActor->walkmeshId].vy << 16;
+    pActor->position.vz = nY << 16;
     pActor->curYPos = points[pActor->walkmeshId].vy;
     pSprite->position.x = pActor->position.vx;
     pSprite->position.y = pActor->position.vy;
@@ -386,27 +384,6 @@ void func_8009E574(s32 nX, s32 nY) {
     pActor->curYPos = pActor->position.vy >> 16;
     pActor->scriptFlags.flags = (pActor->scriptFlags.flags & ~0x40000) | 0x400000;
 }
-#endif
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 // Writes the actor's Y position (fixed point) and the cached short copies
 void FieldScriptSetActorYPosition(short nY) {
@@ -784,6 +761,7 @@ int FieldCharacterIdToPartyId(int characterId) {
 
     return -1;
 }
+
 // Reads the instruction's seven-byte record: moves the actor to it, then sets the scene angle
 // and the actor's facing (0xFF takes either from script variables 8 and 6)
 s32 func_8009FA54(s32 nInstructionOffset) {
