@@ -553,7 +553,6 @@ u_int ModelPacketInitPolyG4(UntexturedPrimitive* pPrim, short* pIndices, u_int f
 
     setcode(pPoly, pPrim->code);
     
-    POSSIBLE_DEBUG_CODE;
     return 1;
 }
 
@@ -611,7 +610,6 @@ u_int ModelPacketInitPolyG4_2(UntexturedPrimitive* pPrim, short* pIndices, u_int
 
     setcode(pPoly, pPrim->code);
     
-    POSSIBLE_DEBUG_CODE
     return 1;
 }
 

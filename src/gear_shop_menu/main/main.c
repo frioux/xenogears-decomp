@@ -2467,7 +2467,6 @@ u_char GearShopMenuConfirmationWindowGetChoice(u_char isConfirmationPrompt, u8 i
     g_Menu->pCursors->shouldRender[2] = FALSE;
     g_Menu->pCursors->shouldRender[3] = FALSE;
 
-    POSSIBLE_DEBUG_CODE;
     
     return choice;
 }

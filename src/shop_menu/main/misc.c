@@ -2312,7 +2312,6 @@ u_char ShopMenuConfirmationWindowGetChoice(u_char mode) {
     g_Menu->pCursors->shouldRender[2] = FALSE;
     g_Menu->pCursors->shouldRender[3] = FALSE;
 
-    POSSIBLE_DEBUG_CODE;
 
     return choice;
 }

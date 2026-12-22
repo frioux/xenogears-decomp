@@ -493,7 +493,7 @@ typedef struct {
 // an empty loop ('do { } while (0);', 'while (0);'); 'if (0) { while (1); }' fails there. So no compiled-out
 // macro tried serves both places, and nothing in the tree says what they were: no HeapAlloc result is tested
 // in battling, field or menu, and BattleCreateModelTree, the caller, checks neither its allocations nor the
-// node. POSSIBLE_DEBUG_CODE is no evidence either: its four uses match without it.
+// node.
 // Also ruled out: do-while(0) around any group of these statements (best 2 lines off, with the 'if (0)'),
 // and inline helpers for the node list or the allocation.
 #ifndef NON_MATCHING
