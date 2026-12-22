@@ -346,37 +346,37 @@ void FieldLoadSceneAndRun(void) {
     g_FieldActive = 0;
 }
 
-#define FIELD_RANDOM_SKIN_SLOT_EMPTY 0xFFFF
+#define FIELD_ENCOUNTER_SLOT_EMPTY 0xFFFF
 
 // Number of skins the selection table covers, i.e. one weight and one value per
 // skin
-#define FIELD_SKIN_COUNT 16
+#define FIELD_ENCOUNTER_COUNT 16
 
-extern u_char g_FieldSkinSelectionWeights[]; // per-skin selection weight
+extern u_char g_FieldEncounterWeights[]; // per-formation selection weight
 extern u_char g_FieldSceneLoaded;
 extern s32 g_FieldWdsBankReloadPending;
 extern u_char g_GameSelectedSkinIndex;
 extern u_char g_GameSelectedSkinLoadPending;
-extern void FieldRandomizeSkinSlots(void);
+extern void FieldScheduleRandomEncounters(void);
 extern void LoadGameStateOverlay(int);
 extern void func_80281204(int);
 extern int rand(void);
-extern s32 g_FieldMapChangeGate;
+extern s32 g_FieldBattleGate;
 extern s32 g_FieldEntryStateGate;
 extern s32 g_FieldMapTransitionGate;
 extern s32 g_FieldArchiveStreamActive;
 extern s32 g_FieldSuppressStateChange;
 
-// Ages the slot table and, once a slot frees up, rolls a skin against
-// g_FieldSkinSelectionWeights's weights and switches the party to it.
-int FieldUpdateRandomSkinSelection(void) {
-    int nWeightSums[FIELD_SKIN_COUNT];
+// Counts the encounter slots down and, when one expires, picks a battle formation
+// by g_FieldEncounterWeights and starts the battle.
+int FieldUpdateRandomEncounter(void) {
+    int nWeightSums[FIELD_ENCOUNTER_COUNT];
     int nTotal;
     int nSum;
     int i;
     u_char* pWeight;
 
-    if (g_FieldMapChangeGate == 0) {
+    if (g_FieldBattleGate == 0) {
         return;
     }
     if (g_FieldEntryStateGate == 0) {
@@ -388,10 +388,10 @@ int FieldUpdateRandomSkinSelection(void) {
     if (g_GameWdsBankLoadState == -1) {
         return;
     }
-    if (g_FieldState.skinSlotPeriod == 0) {
+    if (g_FieldState.encounterSlotPeriod == 0) {
         return;
     }
-    if (g_FieldControl.isRandomEncountersEnabled == -1) {
+    if (g_FieldControl.isPlayerControlLocked == -1) {
         return;
     }
     if (g_FieldArchiveStreamActive == 1) {
@@ -400,35 +400,35 @@ int FieldUpdateRandomSkinSelection(void) {
     if (g_FieldSceneLoaded == 0) {
         return;
     }
-    if (--g_FieldState.skinSlotTimer == 0) {
-        FieldRandomizeSkinSlots();
+    if (--g_FieldState.encounterSlotTimer == 0) {
+        FieldScheduleRandomEncounters();
     }
-    for (i = 0; i < g_FieldState.skinSlotCount; i++) {
-        if (g_FieldState.skinSlots[i] != FIELD_RANDOM_SKIN_SLOT_EMPTY) {
-            g_FieldState.skinSlots[i]--;
+    for (i = 0; i < g_FieldState.encounterSlotCount; i++) {
+        if (g_FieldState.encounterSlots[i] != FIELD_ENCOUNTER_SLOT_EMPTY) {
+            g_FieldState.encounterSlots[i]--;
         }
     }
-    for (i = 0; i < g_FieldState.skinSlotCount; i++) {
-        if (g_FieldState.skinSlots[i] == 0) {
-            g_FieldState.skinSlots[i] = FIELD_RANDOM_SKIN_SLOT_EMPTY;
+    for (i = 0; i < g_FieldState.encounterSlotCount; i++) {
+        if (g_FieldState.encounterSlots[i] == 0) {
+            g_FieldState.encounterSlots[i] = FIELD_ENCOUNTER_SLOT_EMPTY;
             goto foundSlot;
         }
     }
     return;
 foundSlot:
-    pWeight = g_FieldSkinSelectionWeights;
+    pWeight = g_FieldEncounterWeights;
     nTotal = 0;
-    for (i = 0; i < FIELD_SKIN_COUNT; i++) {
+    for (i = 0; i < FIELD_ENCOUNTER_COUNT; i++) {
         nTotal += pWeight[i];
     }
     nSum = 0;
-    for (i = 0; i < FIELD_SKIN_COUNT; i++) {
+    for (i = 0; i < FIELD_ENCOUNTER_COUNT; i++) {
         nWeightSums[i] = nSum;
         nSum += pWeight[i];
     }
     nTotal = (rand() * (nTotal + 1)) >> 15;
     nSum = 0;
-    for (i = FIELD_SKIN_COUNT - 1; i >= 0; i--) {
+    for (i = FIELD_ENCOUNTER_COUNT - 1; i >= 0; i--) {
         if (pWeight[i] != 0 && nWeightSums[i] < nTotal) {
             nSum++;
             break;
@@ -439,11 +439,11 @@ foundSlot:
     }
     g_GameSelectedSkinIndex = i;
     g_GameSelectedSkinLoadPending = 0;
-    g_FieldPendingWdsBankIndex = g_FieldSkinWdsBankIndices[i];
+    g_FieldPendingWdsBankIndex = g_FieldEncounterWdsBankIndices[i];
     if (g_FieldSuppressStateChange == 0) {
         LoadGameStateOverlay(2);
     }
-    g_FieldMapChangeGate = 0;
+    g_FieldBattleGate = 0;
     g_FieldWdsBankReloadPending = 1;
     if (g_FieldSystemMode == 0) {
         func_80281204(i);
@@ -579,9 +579,9 @@ void FieldRenderSyncAndFlush(void) {
     ExitCriticalSection();
 }
 
-// A request code of 0x80 is a random encounter; the low seven bits of the code
+// A request code of 0x80 opens the main menu; the low seven bits of the code
 // name the field state the map is being loaded for
-#define FIELD_REQUEST_RANDOM_ENCOUNTER 0x80
+#define FIELD_REQUEST_MAIN_MENU 0x80
 #define FIELD_REQUEST_CODE_MASK 0x7F
 
 // Archive entry holding the gear overlay, which is only loaded when the map has
@@ -641,7 +641,7 @@ void FieldRunMenu(void) {
     void* pSkinData;
     int i;
 
-    if (g_FieldRequestCode == FIELD_REQUEST_RANDOM_ENCOUNTER && g_FieldRandomEncounterFlag != 0) {
+    if (g_FieldRequestCode == FIELD_REQUEST_MAIN_MENU && g_FieldMenuDisabled != 0) {
         return;
     }
 

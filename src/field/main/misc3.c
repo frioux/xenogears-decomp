@@ -358,7 +358,7 @@ void FieldResetState(void) {
     g_FieldActorModelSlotCount = 0;
     g_FieldSoundSlotId = 0;
     g_FieldCompassDisabled = 0;
-    g_FieldRandomEncounterFlag = 0;
+    g_FieldMenuDisabled = 0;
     g_FieldEffects.distortion.rowPhaseSpeed = 0;
     g_FieldEffects.distortion.columnPhaseSpeed = 0;
     g_FieldEffects.distortion.rowPhaseStep = 0;
@@ -459,7 +459,7 @@ void FieldResetState(void) {
     g_FieldStreamPlayerInitialized = -1;
 
     for (i = 0; i < 16; i++) {
-        g_FieldSkinWdsBankIndices[i] = 0x1D;
+        g_FieldEncounterWdsBankIndices[i] = 0x1D;
     }
 
     g_FieldPendingWdsBankIndex = 0x1D;
@@ -480,7 +480,7 @@ void FieldResetState(void) {
     g_PlayerActorIndex = 0;
     g_FieldControl.angle = 0;
     g_FieldTextBoxInUseMask = 0;
-    g_FieldControl.isRandomEncountersEnabled = 0;
+    g_FieldControl.isPlayerControlLocked = 0;
     g_FieldActorAllocCount = 0;
     g_FieldFrameDelay = 0;
     g_FieldFogEnabled = 0;
@@ -493,12 +493,12 @@ void FieldResetState(void) {
         }
     }
 
-    for (i = 0; i < FIELD_SKIN_SLOT_COUNT; i++) {
-        g_FieldState.skinSlots[i] = 0xFFFF;
+    for (i = 0; i < FIELD_ENCOUNTER_SLOT_COUNT; i++) {
+        g_FieldState.encounterSlots[i] = 0xFFFF;
     }
 
-    g_FieldState.skinSlotCount = 0;
-    g_FieldRandomSkinSlotPeriod = 0;
+    g_FieldState.encounterSlotCount = 0;
+    g_FieldEncounterSlotPeriod = 0;
     g_GfxOTDepthShift = 2;
 
     for (i = 0; i < 0x200; i++) {

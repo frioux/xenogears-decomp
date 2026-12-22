@@ -44,9 +44,9 @@ extern u16 g_FieldAlternatePadFacingAngles[];
 // actor flag first. misc8 declares it as an array too.
 extern s32 g_FieldPartyTrailIndices[];
 extern int FieldActorTestMaterialScriptMask(ActorData* pActor);
-extern void FieldUpdateRandomSkinSelection(void);
+extern void FieldUpdateRandomEncounter(void);
 
-#define FIELD_ENCOUNTER_HOLD_FRAMES 0x20 // Frames a held confirm repeats as a press
+#define FIELD_TALK_IDLE_FRAMES_MAX 0x20 // Frames a held confirm repeats as a press
 // Script variables holding a party member's stored map id and position: three per
 // member (map, x, z), six apart, the first member's map at 0x2A.
 #define FIELD_SCRIPT_VAR_PARTY_MAP(member) (0x2A + (member) * 6)
@@ -624,19 +624,19 @@ void FieldScriptVMHandlerRandomizeActorXRotation2(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
-void FieldScriptVMHandlerStartEncounter(void) {
+void FieldScriptVMHandlerPlayerControlLoop(void) {
     unsigned short nStoredIP = g_FieldScriptVMCurActor->scriptInstructionPointer;
-    FieldScriptVMHandlerCheckActorInteraction(); // Do Encounter
+    FieldScriptVMHandlerUpdatePlayerControl();
     g_FieldScriptVMStopFlag = 1;
     g_FieldScriptVMCurActor->scriptInstructionPointer = nStoredIP;
 }
 
 
-// Per-frame confirm/release check for the actor the party is standing at: finds a
-// free textbox, bumps the encounter hold counter, arms the message state and turns
+// Per-frame player control: while a textbox is free and control is not locked,
+// steps the random encounter counters, handles the confirm button and turns
 // the actor to the d-pad direction (relative to the camera). Called by
-// FieldScriptVMHandlerStartEncounter, which undoes the trailer's IP advance.
-void FieldScriptVMHandlerCheckActorInteraction(void) {
+// FieldScriptVMHandlerPlayerControlLoop, which undoes the trailer's IP advance.
+void FieldScriptVMHandlerUpdatePlayerControl(void) {
     // Retail's frame is 0x60 and stores nothing but $ra.
     u8 pad[0x48];
     u16 nAngle;
@@ -652,9 +652,9 @@ void FieldScriptVMHandlerCheckActorInteraction(void) {
             }
         }
         nInputFree = -(nTextBoxIndex == FIELD_TEXTBOX_COUNT);
-        if (nInputFree == -1 && g_FieldControl.isRandomEncountersEnabled == 0) {
+        if (nInputFree == -1 && g_FieldControl.isPlayerControlLocked == 0) {
             if ((g_FieldP1ButtonsPressed >> 12) != 0) {
-                FieldUpdateRandomSkinSelection();
+                FieldUpdateRandomEncounter();
             }
             g_FieldPlayerInputEnabled = 1;
             if (g_FieldScriptVMCurActor->curWalkmeshTriMaterial & 0x400000) {
@@ -666,8 +666,8 @@ void FieldScriptVMHandlerCheckActorInteraction(void) {
             } else {
                 g_FieldTalkIdleFrames = 0;
             }
-            if (g_FieldTalkIdleFrames > FIELD_ENCOUNTER_HOLD_FRAMES) {
-                g_FieldTalkIdleFrames = FIELD_ENCOUNTER_HOLD_FRAMES;
+            if (g_FieldTalkIdleFrames > FIELD_TALK_IDLE_FRAMES_MAX) {
+                g_FieldTalkIdleFrames = FIELD_TALK_IDLE_FRAMES_MAX;
                 if ((g_FieldP1ButtonsPressed & 0x80)
                     && !(g_FieldScriptVMCurActor->scriptFlags.flags & 0x1800)
                     && g_FieldRequestCode == FIELD_REQUEST_CODE_NONE) {

@@ -377,7 +377,7 @@ void FieldUpdateActors(void) {
     if (g_FieldSystemMode == 0) {
         func_80281B00(g_StrFieldMoveCheck2Tag);
     }
-    if (g_FieldControl.isRandomEncountersEnabled == 0) {
+    if (g_FieldControl.isPlayerControlLocked == 0) {
         if (g_FieldPartyMoveInProgress == 0) {
             FieldCheckPlayerActorInteractions(g_PlayerActorIndex, &g_FieldActors[g_PlayerActorIndex],
                 g_FieldActors[g_PlayerActorIndex].pActorData);

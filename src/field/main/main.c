@@ -262,8 +262,8 @@ extern s32 D_80062524;
 extern s32 g_GamePartySkinsInitialized;
 extern s32 g_GamePartyMemberSkins[3];
 extern s32 g_FieldStagedFileSyncHold;
-extern s32 g_FieldMapChangeRequestGate;
-extern s32 g_FieldMapChangeGate;
+extern s32 g_FieldScriptBattleGate;
+extern s32 g_FieldBattleGate;
 extern s32 g_FieldGameStateChangeRequest;
 extern s32 g_GameWdsBankHeaderReadPending;
 extern s32 g_GameWdsStreamInProgress;
@@ -384,8 +384,8 @@ void FieldMain(void) {
     FieldPartyAllocateSkinDataBuffers();
     g_FieldStagedFileSyncHold = -1;
     g_FieldEntryStateGate = -1;
-    g_FieldMapChangeRequestGate = -1;
-    g_FieldMapChangeGate = -1;
+    g_FieldScriptBattleGate = -1;
+    g_FieldBattleGate = -1;
     g_FieldGameStateChangeRequest = -1;
     g_GameWdsBankHeaderReadPending = 0;
     g_GameWdsStreamInProgress = 0;
@@ -461,7 +461,7 @@ void FieldMain(void) {
         FieldUpdateFrame();
         FieldRenderWorldFrame();
         FieldRunScriptFadeEffect();
-        if (g_FieldCurRenderContextIndex == 1 && g_FieldMapChangeGate == 0 && FieldCheckLoadsPending() == 0 &&
+        if (g_FieldCurRenderContextIndex == 1 && g_FieldBattleGate == 0 && FieldCheckLoadsPending() == 0 &&
             FieldIsWdsReloadBlocked() == 0) {
             if (g_GameStagedFileTag != -1) {
                 HeapUnpinBlock(g_GameStagedFileBuffer);
@@ -559,7 +559,7 @@ void FieldMain(void) {
                 FieldScriptMemoryWriteU16(2, 0);
             }
         }
-        if (g_FieldGameStateChangeRequest == -1 && g_FieldMapChangeGate == -1 &&
+        if (g_FieldGameStateChangeRequest == -1 && g_FieldBattleGate == -1 &&
             g_FieldEntryStateGate == -1 && FieldCheckLoadsPending() == 0 && g_FieldMapTransitionGate == -1) {
             if (!(g_FieldP1ButtonsPressed & 3)) {
                 walkmeshUpdateStarted = 0;
@@ -587,7 +587,7 @@ void FieldMain(void) {
                 FieldRunMenu();
                 g_FieldRequestCode = 0xFF;
             }
-            if ((g_FieldButtonsPressedOnce & 0x10) && g_FieldRandomEncounterFlag == 0 &&
+            if ((g_FieldButtonsPressedOnce & 0x10) && g_FieldMenuDisabled == 0 &&
                 g_FieldRequestCode == 0xFF && g_FieldPlayerInputEnabled == 1) {
                 g_FieldRequestCode = 0x80;
                 g_ShopIndex = g_FieldScriptShopIndex;

@@ -21,12 +21,9 @@
 #define FIELD_SCREEN_DISPLAY_WIDTH 256
 #define FIELD_SCREEN_DISPLAY_HEIGHT 216
 
-// Number of skin ids g_FieldState.skinSlots holds, and the largest count
-// a script may ask FieldRandomizeSkinSlots for.
-
-// What every slot of g_FieldState.skinSlots is reset to before the distinct skin
-// ids are drawn, so a slot still holding it was never filled.
-#define FIELD_RANDOM_SKIN_SLOT_EMPTY 0xFFFF
+// What every slot of g_FieldState.encounterSlots is reset to before the distinct
+// step counts are drawn, so a slot still holding it was never filled.
+#define FIELD_ENCOUNTER_SLOT_EMPTY 0xFFFF
 
 // g_GameSceneMapNum's top two bits: the map runs with the party in its gears, so a
 // party member's gear skin is loaded instead of its character skin.
@@ -312,7 +309,7 @@ void FieldScriptWriteTransitionState(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
-extern s32 g_FieldMapChangeGate;
+extern s32 g_FieldBattleGate;
 extern int g_FieldArchiveStreamActive;
 extern s32 g_GameWdsBankLoadState;
 extern s32 g_FieldTransitionBusyFlag;
@@ -326,7 +323,7 @@ extern u8 g_BattleRequestedDifficultyLevel;
 extern void func_800379B4(int);
 
 void FieldScriptSetTransitionParams(void) {
-    if (g_FieldMapChangeGate == 0 || g_FieldEntryStateGate == 0 || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == -1) {
+    if (g_FieldBattleGate == 0 || g_FieldEntryStateGate == 0 || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == -1) {
         g_FieldScriptVMCurActor->scriptInstructionPointer -= 1;
         g_FieldScriptVMStopFlag = 1;
     } else {
@@ -2604,50 +2601,50 @@ void FieldScriptModifyActorFlags(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 4;
 }
 
-// Fills skinSlots[0..skinSlotCount-1] with distinct random numbers in [0, skinSlotPeriod] and
+// Fills encounterSlots[0..encounterSlotCount-1] with distinct random numbers in [0, encounterSlotPeriod] and
 // bumps them by one, so the empty mark 0xFFFF becomes 0.
 extern int rand(void);
 
-void FieldRandomizeSkinSlots(void) {
+void FieldScheduleRandomEncounters(void) {
     int i;
     int j;
     int value;
     u16 emptyValue;
 
-    g_FieldState.skinSlotTimer = g_FieldState.skinSlotPeriod;
-    if (g_FieldState.skinSlotCount == 0) {
-        g_FieldState.skinSlotPeriod = 0;
+    g_FieldState.encounterSlotTimer = g_FieldState.encounterSlotPeriod;
+    if (g_FieldState.encounterSlotCount == 0) {
+        g_FieldState.encounterSlotPeriod = 0;
         return;
     }
-    emptyValue = FIELD_RANDOM_SKIN_SLOT_EMPTY;
-    for (i = FIELD_SKIN_SLOT_COUNT - 1; i >= 0; i--) {
-        g_FieldState.skinSlots[i] = emptyValue;
+    emptyValue = FIELD_ENCOUNTER_SLOT_EMPTY;
+    for (i = FIELD_ENCOUNTER_SLOT_COUNT - 1; i >= 0; i--) {
+        g_FieldState.encounterSlots[i] = emptyValue;
     }
-    for (i = 0; i < g_FieldState.skinSlotCount; i++) {
+    for (i = 0; i < g_FieldState.encounterSlotCount; i++) {
 retry:
-        value = ((rand() * (g_FieldState.skinSlotPeriod + 1)) >> 15) & 0xFFFF;
-        for (j = 0; j < FIELD_SKIN_SLOT_COUNT; j++) {
-            if (g_FieldState.skinSlots[j] == value) {
+        value = ((rand() * (g_FieldState.encounterSlotPeriod + 1)) >> 15) & 0xFFFF;
+        for (j = 0; j < FIELD_ENCOUNTER_SLOT_COUNT; j++) {
+            if (g_FieldState.encounterSlots[j] == value) {
                 goto retry;
             }
         }
-        g_FieldState.skinSlots[i] = value;
+        g_FieldState.encounterSlots[i] = value;
     }
-    for (i = 0; i < g_FieldState.skinSlotCount; i++) {
-        g_FieldState.skinSlots[i]++;
+    for (i = 0; i < g_FieldState.encounterSlotCount; i++) {
+        g_FieldState.encounterSlots[i]++;
     }
 }
 
-void FieldScriptSetRandomSkinParams(void) {
+void FieldScriptSetRandomEncounterParams(void) {
     int count;
 
-    g_FieldState.skinSlotPeriod = FieldScriptVMGetArgument(1);
+    g_FieldState.encounterSlotPeriod = FieldScriptVMGetArgument(1);
     count = FieldScriptVMGetArgument(3);
-    g_FieldState.skinSlotCount = count;
-    if (count > FIELD_SKIN_SLOT_COUNT) {
-        g_FieldState.skinSlotCount = FIELD_SKIN_SLOT_COUNT;
+    g_FieldState.encounterSlotCount = count;
+    if (count > FIELD_ENCOUNTER_SLOT_COUNT) {
+        g_FieldState.encounterSlotCount = FIELD_ENCOUNTER_SLOT_COUNT;
     }
-    FieldRandomizeSkinSlots();
+    FieldScheduleRandomEncounters();
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }
 
@@ -2694,7 +2691,7 @@ extern s32 g_FieldMode;
 extern s32 g_FieldStreamFlags;
 
 void FieldStreamStartImage(void) {
-    if (g_FieldMapChangeGate == 0) {
+    if (g_FieldBattleGate == 0) {
         g_FieldScriptVMStopFlag = 1;
         g_FieldScriptVMCurActor->scriptInstructionPointer -= 1;
     } else {
@@ -2723,7 +2720,7 @@ void FieldStreamStartImage(void) {
 void func_8008EC30(void) {
     int value;
 
-    if (g_FieldMapChangeGate == 0) {
+    if (g_FieldBattleGate == 0) {
         g_FieldScriptVMStopFlag = 1;
         g_FieldScriptVMCurActor->scriptInstructionPointer -= 1;
     } else {
@@ -2959,11 +2956,11 @@ void FieldScriptSetSoundSlotVolumeParams3(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 7;
 }
 
-extern s32 g_FieldMapChangeGate;
+extern s32 g_FieldBattleGate;
 extern s32 g_GameAudioFadeInPending;
 
 void FieldScriptLoadCharacterData0(void) {
-    if (g_FieldMapChangeGate == 0) {
+    if (g_FieldBattleGate == 0) {
         g_FieldScriptVMStopFlag = 1;
     } else {
         g_GameAudioFadeInPending = 0;
@@ -2972,7 +2969,7 @@ void FieldScriptLoadCharacterData0(void) {
 }
 
 void FieldScriptLoadCharacterDataMinus1(void) {
-    if (g_FieldMapChangeGate == 0) {
+    if (g_FieldBattleGate == 0) {
         g_FieldScriptVMStopFlag = 1;
     } else {
         g_GameAudioFadeInPending = -1;
@@ -2999,7 +2996,7 @@ void FieldLoadCharacterWdsBank(void) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
         return;
     }
-    if (FieldArchiveTryDataSync() != 0 || g_FieldMapChangeGate == 0) {
+    if (FieldArchiveTryDataSync() != 0 || g_FieldBattleGate == 0) {
         g_FieldScriptVMStopFlag = 1;
         return;
     }

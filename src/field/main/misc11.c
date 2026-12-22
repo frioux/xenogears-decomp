@@ -27,9 +27,6 @@
 // g_FieldImageRects/g_FieldImageDestX/g_FieldImageDestY hold this many entries
 #define FIELD_IMAGE_SLOT_COUNT 32
 
-// FieldScene.unk48 bits: SetSceneEncounterFlag sets the first,
-// SetRandomEncounterFlags sets both
-
 // StepActorMoveOn/Off read a direction angle (0..0xFFF) here; these two step
 // along Y instead, decreasing / increasing it
 #define FIELD_MOVE_DIRECTION_Y_DECREASE 0x1000
@@ -370,7 +367,7 @@ void FieldScriptVMHandlerSetDirectionFromRotation(void) {
 }
 
 
-extern s32 g_FieldMapChangeGate;
+extern s32 g_FieldBattleGate;
 extern s32 g_FieldEntryStateGate;
 extern s32 g_FieldArchiveStreamActive;
 extern s32 g_FieldSpecialAnimLoadPending;
@@ -406,7 +403,7 @@ s32 func_80092894(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
     s32 curX;
     s32 curZ;
 
-    g_FieldControl.isRandomEncountersEnabled = -1;
+    g_FieldControl.isPlayerControlLocked = -1;
     pActorData = g_FieldActors[g_PlayerActorIndex].pActorData;
     pSpriteData = g_FieldActors[g_PlayerActorIndex].pSpriteData;
     pActorData->flags |= 0x38;
@@ -416,7 +413,7 @@ s32 func_80092894(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
     curZ = ((s16*)&pActorData->position.vz)[1];
 
     if (arg1 == 0) {
-        if (g_FieldMapChangeGate == 0 || g_FieldEntryStateGate == 0) {
+        if (g_FieldBattleGate == 0 || g_FieldEntryStateGate == 0) {
             g_FieldScriptVMStopFlag = 1;
         }
         if (g_FieldMapTransitionGate != 0) {
@@ -492,7 +489,7 @@ void FieldScriptVMHandlerMapTransitionWithArgs(void) {
     int arg1;
     int arg3;
 
-    if (g_FieldMapChangeGate == 0 || g_FieldEntryStateGate == 0 || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == -1 || g_FieldSpecialAnimLoadPending != 0) {
+    if (g_FieldBattleGate == 0 || g_FieldEntryStateGate == 0 || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == -1 || g_FieldSpecialAnimLoadPending != 0) {
         g_FieldScriptVMStopFlag = 1;
         g_FieldScriptVMCurActor->scriptInstructionPointer -= 1;
         return;
@@ -514,7 +511,7 @@ void FieldScriptVMHandlerMapTransitionWithArgs(void) {
 }
 
 void FieldScriptVMHandlerMapTransition(void) {
-    if (g_FieldMapChangeGate == 0 || g_FieldEntryStateGate == 0 || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == -1 || g_FieldSpecialAnimLoadPending != 0) {
+    if (g_FieldBattleGate == 0 || g_FieldEntryStateGate == 0 || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == -1 || g_FieldSpecialAnimLoadPending != 0) {
         g_FieldScriptVMStopFlag = 1;
     } else {
         FieldPlayerSetMapTransitionFlag();
@@ -523,7 +520,7 @@ void FieldScriptVMHandlerMapTransition(void) {
 }
 
 void FieldScriptVMHandlerMapTransitionOffset(void) {
-    if (g_FieldMapChangeGate == 0 || g_FieldEntryStateGate == 0 || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == -1 || g_FieldSpecialAnimLoadPending != 0) {
+    if (g_FieldBattleGate == 0 || g_FieldEntryStateGate == 0 || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == -1 || g_FieldSpecialAnimLoadPending != 0) {
         g_FieldScriptVMStopFlag = 1;
     } else {
         FieldPlayerSetMapTransitionFlag();
@@ -544,9 +541,9 @@ void FieldScriptVMSaveSceneState(void) {
     FieldScriptMemoryWriteU16(0x12, (short)(FieldScriptVMGetVariableValue(0x12) + 1));
 }
 
-void FieldScriptVMHandlerRestoreRandomEncounters(void) {
+void FieldScriptVMHandlerChangeGameState(void) {
     if (g_FieldGameStateChangeRequest != 0) {
-        g_FieldControl.isRandomEncountersEnabled = -1;
+        g_FieldControl.isPlayerControlLocked = -1;
         g_FieldGameStateChangeRequest = 0;
         g_FieldNextGameState = FieldScriptVMGetArgument(1);
     }
@@ -558,13 +555,13 @@ extern u8 g_FieldScriptMemoryUpdateLocked;
 void FieldScriptVMHandlerSetFieldEntryState(void) {
     int value;
 
-    if (g_FieldMapChangeGate == 0 || g_FieldEntryStateGate == 0 || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == -1 || g_FieldSpecialAnimLoadPending != 0) {
+    if (g_FieldBattleGate == 0 || g_FieldEntryStateGate == 0 || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == -1 || g_FieldSpecialAnimLoadPending != 0) {
         g_FieldScriptVMStopFlag = 1;
         return;
     }
 
     FieldScriptUpdateMemoryEachFrame();
-    g_FieldControl.isRandomEncountersEnabled = -1;
+    g_FieldControl.isPlayerControlLocked = -1;
     g_FieldEntryStateGate = 0;
     g_pGameState->mapNum = FieldScriptArgument1(1, SCRIPT_READ_U8_REL(9));
     g_pGameState->unk231E = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(9));
@@ -588,7 +585,7 @@ extern s32 g_FieldFadeMode;
 extern s32 g_FieldFadeDuration;
 
 void FieldScriptVMHandlerSetFadeParams(void) {
-    if (g_FieldMapChangeGate == 0 || g_FieldEntryStateGate == 0 || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == -1 || g_FieldSpecialAnimLoadPending != 0) {
+    if (g_FieldBattleGate == 0 || g_FieldEntryStateGate == 0 || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == -1 || g_FieldSpecialAnimLoadPending != 0) {
         g_FieldScriptVMStopFlag = 1;
         return;
     }
@@ -605,12 +602,12 @@ void FieldScriptVMHandlerRestoreMap(void) {
     int a;
     int b;
 
-    if (g_FieldMapChangeGate == 0 || g_FieldEntryStateGate == 0 || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == -1 || g_FieldSpecialAnimLoadPending != 0 || g_FieldStreamSceneActive != 0) {
+    if (g_FieldBattleGate == 0 || g_FieldEntryStateGate == 0 || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == -1 || g_FieldSpecialAnimLoadPending != 0 || g_FieldStreamSceneActive != 0) {
         g_FieldScriptVMStopFlag = 1;
         return;
     }
 
-    g_FieldControl.isRandomEncountersEnabled = -1;
+    g_FieldControl.isPlayerControlLocked = -1;
     if (g_FieldMapTransitionGate != 0) {
         a = FieldScriptVMGetArgument(3);
         b = FieldScriptVMGetArgument(1);
@@ -627,14 +624,14 @@ void FieldScriptVMHandlerRestoreMap(void) {
 extern u8 g_SoundEffectBankIndex;
 extern u8 g_GameSelectedSkinIndex;
 extern u8 g_GameSelectedSkinLoadPending;
-extern s32 g_FieldMapChangeRequestGate;
+extern s32 g_FieldScriptBattleGate;
 extern s32 g_FieldTransitionBusyFlag;
 extern s32 g_FieldMapNumChanged;
 
-void FieldScriptVMHandlerChangeMap(void) {
+void FieldScriptVMHandlerStartBattleWithResumeMap(void) {
     int mapNum;
 
-    if (g_FieldMapChangeGate == 0 || g_FieldEntryStateGate == 0 || g_FieldMapTransitionGate == 0 || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == -1 || g_FieldSpecialAnimLoadPending != 0) {
+    if (g_FieldBattleGate == 0 || g_FieldEntryStateGate == 0 || g_FieldMapTransitionGate == 0 || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == -1 || g_FieldSpecialAnimLoadPending != 0) {
         g_FieldScriptVMStopFlag = 1;
         g_FieldScriptVMCurActor->scriptInstructionPointer -= 1;
         return;
@@ -643,8 +640,8 @@ void FieldScriptVMHandlerChangeMap(void) {
     g_SoundEffectBankIndex = g_FieldScriptSoundEffectBank;
     g_GameSelectedSkinIndex = FieldScriptVMGetArgument(1);
     g_GameSelectedSkinLoadPending = 0;
-    g_FieldMapChangeGate = 0;
-    g_FieldMapChangeRequestGate = 0;
+    g_FieldBattleGate = 0;
+    g_FieldScriptBattleGate = 0;
     g_FieldTransitionBusyFlag = 1;
     mapNum = FieldScriptVMGetArgument(5);
     if (mapNum != FIELD_MAP_NUM_NONE) {
@@ -659,8 +656,8 @@ void FieldScriptVMHandlerChangeMap(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 9;
 }
 
-void FieldScriptVMHandlerReloadMap(void) {
-    if (g_FieldMapChangeGate == 0 || g_FieldEntryStateGate == 0 || g_FieldMapTransitionGate == 0 || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == -1 || g_FieldSpecialAnimLoadPending != 0) {
+void FieldScriptVMHandlerStartBattle(void) {
+    if (g_FieldBattleGate == 0 || g_FieldEntryStateGate == 0 || g_FieldMapTransitionGate == 0 || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == -1 || g_FieldSpecialAnimLoadPending != 0) {
         g_FieldScriptVMStopFlag = 1;
         return;
     }
@@ -668,8 +665,8 @@ void FieldScriptVMHandlerReloadMap(void) {
     g_SoundEffectBankIndex = g_FieldScriptSoundEffectBank;
     g_GameSelectedSkinIndex = FieldScriptVMGetArgument(1);
     g_GameSelectedSkinLoadPending = 0;
-    g_FieldMapChangeGate = 0;
-    g_FieldMapChangeRequestGate = 0;
+    g_FieldBattleGate = 0;
+    g_FieldScriptBattleGate = 0;
     g_FieldTransitionBusyFlag = 1;
     g_FieldScriptVMStopFlag = 1;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
@@ -731,7 +728,7 @@ void FieldScriptVMHandlerRequestFieldState1WithMap(void) {
     int a;
     int b;
 
-    g_FieldControl.isRandomEncountersEnabled = -1;
+    g_FieldControl.isPlayerControlLocked = -1;
     a = FieldScriptVMGetArgument(3);
     b = FieldScriptVMGetArgument(1);
     FieldScriptVMSaveSceneState();
@@ -776,11 +773,11 @@ void FieldScriptVMHandlerRequestFieldState5(void) {
 }
 
 
-// Random encounter stuff
+// Player control, menu, camera and compass locks
 
 // These are likely part of a struct
 
-extern s32 g_FieldMapChangeGate;
+extern s32 g_FieldBattleGate;
 extern s32 g_FieldEntryStateGate;
 extern s32 g_FieldScriptVMStopFlag;
 
@@ -789,25 +786,25 @@ void FieldScriptVMClearSceneEncounterFlag(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
-void FieldScriptVMSetSceneEncounterFlag(void) {
-    g_Scene.flags |= FIELD_SCENE_ENCOUNTER_FLAG;
+void FieldScriptVMLockCameraRotation(void) {
+    g_Scene.flags |= FIELD_SCENE_ROTATION_LOCKED_FLAG;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
-void FieldScriptVMClearRandomEncounterFlags(void) {
-    g_FieldControl.isRandomEncountersEnabled = 0;
-    g_FieldRandomEncounterFlag = 0;
+void FieldScriptVMUnlockPlayerUi(void) {
+    g_FieldControl.isPlayerControlLocked = 0;
+    g_FieldMenuDisabled = 0;
     g_FieldCompassDisabled = 0;
     g_Scene.flags &= 0x3FFF;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
-void FieldScriptVMSetRandomEncounterFlags(void) {
-    g_FieldControl.isRandomEncountersEnabled = -1;
-    g_FieldRandomEncounterFlag = 1;
+void FieldScriptVMLockPlayerUi(void) {
+    g_FieldControl.isPlayerControlLocked = -1;
+    g_FieldMenuDisabled = 1;
     g_FieldCompassDisabled = 1;
-    g_Scene.flags |= FIELD_SCENE_RANDOM_ENCOUNTER_FLAGS;
-    if ((g_FieldMapChangeGate == 0) || (g_FieldEntryStateGate == 0)) {
+    g_Scene.flags |= FIELD_SCENE_CAMERA_LOCK_FLAGS;
+    if ((g_FieldBattleGate == 0) || (g_FieldEntryStateGate == 0)) {
         g_FieldScriptVMStopFlag = 1; // Stop script VM execution?
         g_FieldScriptVMCurActor->scriptInstructionPointer--;
         return;
@@ -815,13 +812,13 @@ void FieldScriptVMSetRandomEncounterFlags(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
-void FieldScriptVMClearFlag21D0(void) {
-    g_FieldRandomEncounterFlag = 0x0;
+void FieldScriptVMEnableMenu(void) {
+    g_FieldMenuDisabled = 0x0;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
-void FieldScriptVMSetFlag21D0(void) {
-    g_FieldRandomEncounterFlag = 0x1;
+void FieldScriptVMDisableMenu(void) {
+    g_FieldMenuDisabled = 0x1;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
@@ -835,20 +832,20 @@ void FieldScriptDisableCompass(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
-void FieldScriptVMHandlerDisableRandomEncounters(void) {
-    g_FieldControl.isRandomEncountersEnabled = 0;
+void FieldScriptVMHandlerUnlockPlayerControl(void) {
+    g_FieldControl.isPlayerControlLocked = 0;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
-void FieldScriptVMHandlerEnableRandomEncounters(void) {
-    if (g_FieldMapChangeGate == 0 || g_FieldEntryStateGate == 0) {
+void FieldScriptVMHandlerLockPlayerControl(void) {
+    if (g_FieldBattleGate == 0 || g_FieldEntryStateGate == 0) {
         g_FieldScriptVMStopFlag = 1;
         return;
     }
-    g_FieldControl.isRandomEncountersEnabled = -1;
+    g_FieldControl.isPlayerControlLocked = -1;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 1;
 }
-// End of random encounter stuff
+// End of player control locks
 
 
 // Write U8 Handler

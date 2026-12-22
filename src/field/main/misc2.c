@@ -221,7 +221,7 @@ void FieldUpdateSceneDollyAngle(void) {
         }
 
         if (g_FieldP1ButtonsPressed & CTRL_BTN_L1) {
-            if (!(g_Scene.flags & FIELD_SCENE_ENCOUNTER_FLAG) && g_Scene.sceneAngleFrames == 0) {
+            if (!(g_Scene.flags & FIELD_SCENE_ROTATION_LOCKED_FLAG) && g_Scene.sceneAngleFrames == 0) {
                 if (!(g_Scene.dollyStop & g_FieldDirectionMasks[((g_Scene.sceneAngle.vy - FIELD_ANGLE_DIRECTION_STEP) & FIELD_ANGLE_MASK) >> 9])) {
                     g_Scene.sceneAngleStep = -0x400000;
                     g_Scene.sceneAngleFrames = FIELD_SCENE_ANGLE_FRAME_COUNT;
@@ -231,7 +231,7 @@ void FieldUpdateSceneDollyAngle(void) {
         }
 
         if (g_FieldP1ButtonsPressed & CTRL_BTN_R1) {
-            if (!(g_Scene.flags & FIELD_SCENE_ENCOUNTER_FLAG) && g_Scene.sceneAngleFrames == 0) {
+            if (!(g_Scene.flags & FIELD_SCENE_ROTATION_LOCKED_FLAG) && g_Scene.sceneAngleFrames == 0) {
                 if (!(g_Scene.dollyStop & g_FieldDirectionMasks[((g_Scene.sceneAngle.vy + FIELD_ANGLE_DIRECTION_STEP) & FIELD_ANGLE_MASK) >> 9])) {
                     g_Scene.sceneAngleStep = 0x400000;
                     g_Scene.sceneAngleFrames = FIELD_SCENE_ANGLE_FRAME_COUNT;
@@ -986,7 +986,7 @@ extern u16 g_FieldP2ButtonsReleased; // Buttons released this frame (player 2)
 extern u16 g_FieldButtonsPressedOnce; // Buttons pressed this frame, first press only (player 1)
 extern u16 g_FieldP2ButtonsPressedOnce; // Buttons pressed this frame, first press only (player 2)
 extern u16 g_FieldButtonPollMask; // Mask of buttons polled by the field
-extern s32 g_FieldMapChangeGate;
+extern s32 g_FieldBattleGate;
 extern int g_FieldMouseState[];
 extern int ControllerPopState(void);
 extern void ControllerResetState(void);
@@ -1025,7 +1025,7 @@ void FieldPollControllers(void) {
         g_FieldP2ButtonsPressedOnce = 0;
     }
 
-    if (g_FieldMapChangeGate == 0) {
+    if (g_FieldBattleGate == 0) {
         g_FieldP1ButtonsReleased &= ~CTRL_BTN_SQUARE;
     }
 }

@@ -6,7 +6,7 @@
 
 #define FIELD_MODEL_SLOT_COUNT 4
 #define FIELD_MOTION_SLOT_COUNT 3
-#define FIELD_SKIN_SLOT_COUNT 32
+#define FIELD_ENCOUNTER_SLOT_COUNT 32
 
 // Field state the script handlers set and the update and render code reads. Like FieldWorld it
 // is ONE object in the original: retail reaches the screen shake from &fogEnabled, reloads each
@@ -46,7 +46,7 @@ typedef struct {
     /* 0x059 */ u8 cameraAtFollowTargetY;
     /* 0x05A */ u8 partyMoveStepRan;
     /* 0x05B */ u8 playerWalkForced;
-    /* 0x05C */ u8 randomEncounterFlag;
+    /* 0x05C */ u8 menuDisabled;
     /* 0x05D */ u8 compassDisabled;
     /* 0x05E */ u8 screenShakeMode; // Low seven bits: which models shake; 0x80: draw them even off screen
     /* 0x05F */ u8 pad5F;
@@ -68,13 +68,13 @@ typedef struct {
     /* 0x0F0 */ s32 modelSlotCount;
     /* 0x0F4 */ s32 sceneReloadFlags;
     /* 0x0F8 */ s32 playerActorIndex;
-    /* 0x0FC */ u16 skinWdsBankIndices[16];
+    /* 0x0FC */ u16 encounterWdsBankIndices[16];
     /* 0x11C */ s16 pendingWdsBankIndex;
     /* 0x11E */ undefined16 pad11E;
-    /* 0x120 */ s32 skinSlotTimer; // Counts down from skinSlotPeriod
-    /* 0x124 */ s32 skinSlotPeriod;
-    /* 0x128 */ s32 skinSlotCount;
-    /* 0x12C */ u16 skinSlots[FIELD_SKIN_SLOT_COUNT];
+    /* 0x120 */ s32 encounterSlotTimer; // Counts down from encounterSlotPeriod
+    /* 0x124 */ s32 encounterSlotPeriod;
+    /* 0x128 */ s32 encounterSlotCount;
+    /* 0x12C */ u16 encounterSlots[FIELD_ENCOUNTER_SLOT_COUNT];
     /* 0x16C */ s16 soundProximitySource;
     /* 0x16E */ s16 motionSlotActorIds[FIELD_MOTION_SLOT_COUNT]; // -1 when the slot is free
     /* 0x174 */ SVECTOR motionSlotPathStart[FIELD_MOTION_SLOT_COUNT];
@@ -132,7 +132,7 @@ extern FieldState g_FieldState;
 #define g_FieldCameraAtFollowTargetY (g_FieldState.cameraAtFollowTargetY)
 #define g_FieldPartyMoveStepRan (g_FieldState.partyMoveStepRan)
 #define g_FieldPlayerWalkForced (g_FieldState.playerWalkForced)
-#define g_FieldRandomEncounterFlag (g_FieldState.randomEncounterFlag)
+#define g_FieldMenuDisabled (g_FieldState.menuDisabled)
 #define g_FieldCompassDisabled (g_FieldState.compassDisabled)
 #define g_FieldScreenShakeMode (g_FieldState.screenShakeMode)
 #define g_FieldScriptRenderContextIndex (g_FieldState.scriptRenderContextIndex)
@@ -148,9 +148,9 @@ extern FieldState g_FieldState;
 #define g_FieldActorModelSlotCount (g_FieldState.modelSlotCount)
 #define g_FieldSceneReloadFlags (g_FieldState.sceneReloadFlags)
 #define g_PlayerActorIndex (g_FieldState.playerActorIndex)
-#define g_FieldSkinWdsBankIndices (g_FieldState.skinWdsBankIndices)
+#define g_FieldEncounterWdsBankIndices (g_FieldState.encounterWdsBankIndices)
 #define g_FieldPendingWdsBankIndex (g_FieldState.pendingWdsBankIndex)
-#define g_FieldRandomSkinSlotPeriod (g_FieldState.skinSlotPeriod)
+#define g_FieldEncounterSlotPeriod (g_FieldState.encounterSlotPeriod)
 #define g_FieldSoundProximitySource (g_FieldState.soundProximitySource)
 #define g_FieldMotionSlotActorIds (g_FieldState.motionSlotActorIds)
 #define g_FieldMotionSlotPathStart (g_FieldState.motionSlotPathStart)
