@@ -119,7 +119,7 @@ extern s16 SpriteComputeAngleFromPoints(DVECTOR, DVECTOR);
 extern s32 func_800C0FAC(s32);
 extern s32 BattleComputeVectorDistance2D(DVECTOR vec0, DVECTOR vec1);
 extern void SpriteSetDirection(BattleActorSprite *p, s16 arg1);
-extern void func_800223B0(BattleActorSprite *p, s16 arg1);
+extern void func_800223B0(SpriteData* pSpriteData, s32 animId);
 extern void SpritePlayAnimation(BattleActorSprite *p, s32 arg1);
 
 // One 0x18-byte part of a battle sprite: the record ResourceHelperGetSpriteList
@@ -181,7 +181,7 @@ extern void BattleRemoveSedsEntries(s32);
 extern void BattleUnloadActorArchive();
 extern int ArchiveSetIndex(int directoryIndex, int entryIndex);
 extern int ArchiveDecodeAlignedSize(u32 entryIndex);
-extern void ArchiveReadFileToBuffer(s32 index, void *pBuffer, u32 arg2, u32 flags);
+extern s32 ArchiveReadFileToBuffer(s32 index, u8* pBuffer, u32 arg2, u32 flags);
 extern void *g_BattleActorArchiveBuffer;
 extern u32 g_BattleActorArchivePartKey;
 
@@ -440,7 +440,7 @@ extern void SpriteAnimFrameListFlush(void);
 extern void WorkListUpdate(void);
 extern void TimerWorkListUpdate(void);
 extern void BattleDrawFrameByScreenMode(void);
-extern void BattleUpdateEffectByScreenMode(s32 mode);
+extern void BattleUpdateEffectByScreenMode(u8 arg0);
 extern void GfxFlushImageList(void);
 extern void BattleLoadStageActor(s32 index);
 extern s32 ArchiveDataSync(void);

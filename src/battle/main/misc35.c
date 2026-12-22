@@ -27,7 +27,7 @@ extern u8 g_BattleSoundArchiveLoaded;
 extern u8 g_BattleActorArchiveReady;
 // Prototyped on purpose: an implicit memcpy declaration makes cdk cc1 emit the
 // memcpy-to-bcopy builtin (swapped arguments, `jal bcopy`), and retail calls memcpy.
-extern void *memcpy(void *pDst, void *pSrc, u_int size);
+extern void* memcpy(u_char* pDst, u_char* pSrc, int size);
 
 // A packed battle archive buffer: the word at 0 counts the three header words that
 // follow it plus one offset word per chunk, so a directory walk runs count - 3
@@ -326,7 +326,7 @@ extern void SpriteSetSVec(SVECTOR *pVector, s16 x, s16 y, s16 z);
 extern void SpriteSetMoveSpeed(SpriteData *pSpriteData, s32 speed);
 extern s16 SpriteComputeAngleFromPoints(DVECTOR from, DVECTOR to);
 extern void SpriteSetDirection(SpriteData *pSpriteData, s16 direction);
-extern void func_800223B0(SpriteData *pSpriteData, s16 direction);
+extern void func_800223B0(SpriteData* pSpriteData, s32 animId);
 extern void SpritePlayAnimation(SpriteData *pSpriteData, s32 animId);
 extern void func_800B3F04(SpriteData *pSpriteData, s32 arg1, void *pValue);
 extern s32 BattleGetActorFlag41(void);
@@ -345,7 +345,7 @@ extern u8 *BattleGetFrame(u8 *pBase, s32 n);
 extern s32 BattleGetPrimitiveBufferSize(void *pFrame);
 extern void BattleModelScaleParts(void *pFrame, s32 shift);
 extern void BattleExpandModelPrims(void *pFrame, u8 *pDst, s32 mode, u8 shadeTex);
-extern void BattleQueueActorCommandPreservingSelection(s32 slot, u16 mask, s32 arg2);
+extern void BattleQueueActorCommandPreservingSelection(u16 arg0, u16 arg1, void *arg2);
 extern void *AnimScriptResolveVariablePointer(SpriteData *pSpriteData, u8 *pIndex);
 extern void AnimScriptStackPushU24(SpriteData *pSpriteData, s32 value);
 extern s32 AnimScriptStackPopU24(SpriteData *pSpriteData);

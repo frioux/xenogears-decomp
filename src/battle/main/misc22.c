@@ -135,7 +135,7 @@ extern void BattleProjectPointOntoTriangle(void *, void *, void *, s32, s32);
 extern s16 g_BattleCircleCount;
 extern u16 *g_BattleCircles;
 extern s32 g_BattleSceneSpriteList;
-extern void ModelRenderPacket(void *pPart, void *pPacket, u_long *pOt, s32 flags);
+extern int ModelRenderPacket(ModelPart* pModelPart, void* pPacket, u32* pOt, u32 renderMode);
 extern void *g_BattleStageData;
 extern void *g_BattlePartPrimBuffers[2];
 extern void *g_BattleSpriteRenderData;
@@ -144,8 +144,8 @@ extern s32 BattleGetActorRadius(void *pArg);
 extern void func_800A9FF0(s32 arg0);
 extern void HeapFreeIfNotNull(void *p);
 extern void GfxLineScrollFree(LineScroll *pLineScroll);
-extern void BattlePushActorOutOfCircle(void *pArg, s16 x, s16 y, s32 z);
-extern void HeapFree(void *pMem);
+extern void BattlePushActorOutOfCircle(s32 index, s32 x, s32 z, s32 dist);
+extern u_int HeapFree(void* pMem);
 
 // The battle image list's texture animation records.
 typedef struct {
@@ -502,7 +502,7 @@ BattleMisc22Image *func_800A3640(BattleMisc22Image *pArg, void *pSource, u16 mod
 
 
 extern void func_80026F44(s32 count, s32 level, u16 *pDst, u16 *pSrc);
-extern u32 func_80026FE8(s32 count, s32 level, u16 *pDst, u16 *pSrc, u16 *pSrc2);
+extern void func_80026FE8(s32 count, s32 level, u16* pDst, u16* pSrc, u16* pSrc2);
 
 // Advances an animated image and redraws it when the interpolated frame changed, then copies the
 // part of it that overlaps pSource into that image's pixels. Returns the frame, -1 when unused.

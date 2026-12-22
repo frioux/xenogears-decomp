@@ -77,7 +77,7 @@ typedef struct {
 extern void WorkListSetTaskCallback(void *pEntry, void *pCallback);
 extern void WorkListRemoveTask(void *pEntry);
 extern void TimerWorkListRemoveTask(void *pEntry);
-extern void HeapFree(void *pMem);
+extern u_int HeapFree(void* pMem);
 extern void GfxQueueSpriteTileData(void *pArg);
 extern void SpritePlayAnimation(SpriteData *pSpriteData, s32 animId);
 extern SVECTOR D_800C3594[3];
@@ -106,7 +106,7 @@ extern s16 SpriteComputeAngleFromPoints(DVECTOR from, DVECTOR to);
 extern s32 SpriteScaleValue(void *pSprite, s32 arg1);
 extern void func_801FC4C4(void *pArg0, void *pArg1, void *pBase, s32 arg3, s32 arg4, s32 arg5, s32 arg6, s32 arg7);
 extern void SpriteSetDirection(BattleSpriteState *pActor, s16 direction);
-extern void func_800223B0(BattleSpriteState *pActor, s16 direction);
+extern void func_800223B0(SpriteData* pSpriteData, s32 animId);
 extern void SpriteSetSVec(SVECTOR *pVector, s16 x, s16 y, s16 z);
 extern void func_801FC53C(void *pArg, s32 arg1, s32 arg2, s32 arg3, s32 arg4, s32 arg5, s32 arg6);
 void BattleScriptLoadDataAtWordOffset(s32 arg0, u8 *p) {

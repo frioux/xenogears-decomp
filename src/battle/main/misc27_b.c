@@ -5,8 +5,8 @@
 #include "system/temp_stack.h"
 #include "battle/sprite.h"
 
-extern void* HeapAlloc(u32 allocSize, u32 allocFlags);
-extern u32 HeapFree(void* pMem);
+extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
+extern u_int HeapFree(void* pMem);
 extern s16 g_BattleActorDelayCounter;
 extern u16 g_BattleActorSlotMask;
 extern SpriteData* D_800C3E1C;
@@ -17,12 +17,12 @@ extern void func_800BEE2C(s32 slot, s32 mask, s32 command);
 
 extern void TimerWorkListSetTaskCallback();
 extern void WorkListSetTaskCallback();
-extern void func_8001E148();
+extern void func_8001E148(SpriteData* pSpriteData);
 extern void AnimScriptTick(void* pSprite);
 extern s32 SpriteScaleValue(void* pSprite, s32 value);
 extern void BattleEmitTrailSegments();
 extern void func_800B3CD4();
-extern void BattleDrawTrailSegment();
+extern void BattleDrawTrailSegment(VECTOR* pFrom, VECTOR* pTo);
 extern void BattleIntegrateSpriteVelocityTask();
 extern void BattleDrawActorLinePrim();
 extern void BattleDrawLinkedActorLinePrim();

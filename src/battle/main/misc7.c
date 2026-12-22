@@ -83,12 +83,12 @@ typedef struct {
 extern BattleCommandArg g_BattleCommandArgs[];
 
 u8 GameRandomByteRange(int, u8);
-u16 BattleRandomRange(int, u16);
+extern u16 BattleRandomRange(u16 arg0, u16 arg1);
 u8 BattleSlotFlagsC002ClearRecordIdle(u8, u8);
 u16 BattleSlotBitMask(u8);
-s32 BattleFindFirstFlagTableMatch(u16);
-s32 BattleSlotByteVarGetSet(u8, u8, u8, s32);
-s32 BattleSlotWordVarGetSet(u8, u8, s32, s32);
+extern u8 BattleFindFirstFlagTableMatch(u16 arg0);
+extern u8 BattleSlotByteVarGetSet(u8 slot, u8 reg, u8 value, u8 get);
+extern u16 BattleSlotWordVarGetSet(u8 slot, u8 reg, u16 value, u8 get);
 
 // Preset screened twice, both times Default wins. gcc 2.7.2-cdk is ruled out:
 // the 11 matched functions drop to 41.73-99.09% and, with maspsx

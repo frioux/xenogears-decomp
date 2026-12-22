@@ -129,7 +129,7 @@ extern BattleScaleTask *BattleGetScaleTask();
 extern void BattleStepScaleTask(BattleScaleTask *pTask);
 extern void BattleStartScreenFade(s32 frames, s32 abr, u8 r, u8 g, u8 b);
 extern void BattleSetActorRectParams(s32, s32, s32, s32, s32, s32);
-extern void* HeapAlloc(u32 allocSize, u32 allocFlags);
+extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
 extern BattleImageTask *WorkListsAddTasks(s32 allocSize, void *pData, void *pTimerCallback,
                                           void *pDrawCallback, void *pFreeCallback);
 extern void BattleStepImageTaskValue(BattleImageTask *pArg);
@@ -149,7 +149,7 @@ extern void WorkListAddTask(WorkListEntry *pData, WorkListEntry *pEntry);
 extern void TimerWorkListAddTask(WorkListEntry *pData, WorkListEntry *pEntry);
 extern void WorkListSetTaskCallback(WorkListEntry *pTask, void *pCallback);
 extern void BattleUploadAndFreeImageResources(void);
-extern WorkListEntry *TimerWorkListAllocateTask();
+extern WorkListEntry* TimerWorkListAllocateTask(void* pData, int dataSize);
 extern void TimerWorkListSetTaskCallback();
 extern void WorkListTaskSetOnFreeCallback();
 

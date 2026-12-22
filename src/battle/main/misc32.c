@@ -122,7 +122,7 @@ typedef struct {
     /* 0x04 */ BattleEffectSprite *pSprite;
 } BattleEffectSlotRecord; // Size: 0x8
 
-extern WorkListEntry *TimerWorkListFindEntryForDataAndCallback(void *pData, void *pCallback);
+extern WorkListEntry* TimerWorkListFindEntryForDataAndCallback(WorkListEntry* pTargetEntry, WorkListCallback_t pCallback);
 extern void BattleStartEffectColorRamp(BattleEffectSlotRecord *pRecord);
 extern void BattleApplyEffectSpriteColorRamp(BattleEffectTask *pTask);
 
@@ -235,7 +235,7 @@ extern u8 *BattleGetFrame(u8 *pBase, s32 n);
 extern s32 BattleGetPrimitiveBufferSize(void *pFrame);
 extern void BattleExpandModelPrims(void *pFrame, u8 *pDst, s32 mode, u8 shadeTex);
 extern void SpriteSetSVec(SVECTOR *pVector, s16 x, s16 y, s16 z);
-extern void *memcpy(void *pDst, void *pSrc, u_int size);
+extern void* memcpy(u_char* pDst, u_char* pSrc, int size);
 extern u8 D_8001C76C[];
 
 // Starts the colour ramp for one of the battle's slot effects: allocates its data block,
@@ -337,8 +337,7 @@ extern void *g_BattleState;
 extern u8 *g_BattleSpriteArchive;
 extern s16 g_BattleDigitTextureIds[];
 extern u8 g_BattleTaskListBusy;
-extern Misc32Task *WorkListsAddTasks(s32 allocSize, void *pData, void *pTimerCallback,
-                                     void *pWorkCallback, void *pOnFreeCallback);
+extern WorkListEntry* WorkListsAddTasks(u_int allocSize, void* pData, WorkListCallback_t pTimerCallback, WorkListCallback_t pWorkCallback, WorkListCallback_t pOnFreeCallback);
 extern s32 ResourceHelperGetSpriteList(u8 *pDir, u32 index, Misc32SpritePart *pOut, s16 x, s16 y);
 extern s32 BattleWriteDecimalDigits(s32 value, u8 *pBuf, s32 n, u8 started, s32 base);
 extern void BattleInitNumberSpriteTask(void);
@@ -346,7 +345,7 @@ extern void func_800BDA1C(WorkListEntry *pEntry);
 extern void BattleUnlinkAndFreeTask(void *pEntry);
 extern void BattleStepEffectColorFade(Misc32Task *pTask);
 extern void BattleStepEffectPosition(Misc32Task *pTask);
-extern void TimerWorkListSetTaskCallback(void *pTask, void *pCallback);
+extern void TimerWorkListSetTaskCallback(WorkListEntry* pTask, WorkListCallback_t callback);
 
 extern void BattleAttachEffectSprite(Misc32ActorSprite *pSprite, s32 value, s32 kind);
 extern void BattleAttachCommandRowEffect(s32 slot);
@@ -690,7 +689,7 @@ void BattleStepEffectColorFadeFromBase(Misc32Task *pTask) {
     }
 }
 
-extern void TimerWorkListSetTaskCallback(void *pTask, void *pCallback);
+extern void TimerWorkListSetTaskCallback(WorkListEntry* pTask, WorkListCallback_t callback);
 extern void BattleStepEffectColorFadeFromBase(Misc32Task *pTask);
 
 void func_800BDC14(Misc32Task *pTask) {
@@ -760,8 +759,8 @@ extern u8 g_BattleBlockingEffectActive;
 
 extern void func_80026BA4(u8 *pArchive, u32 index, s32 x, s32 y, u_long *pOt);
 extern void WorkListAddTask(WorkListEntry *pData, WorkListEntry *pEntry);
-extern void WorkListSetTaskCallback(WorkListEntry *pEntry, void *pCallback);
-extern void WorkListTaskSetOnFreeCallback(WorkListEntry *pEntry, void *pCallback);
+extern void WorkListSetTaskCallback(WorkListEntry* pTask, WorkListCallback_t callback);
+extern void WorkListTaskSetOnFreeCallback(WorkListEntry* pTask, WorkListCallback_t callback);
 extern void TimerWorkListAddTask(void *pData, WorkListEntry *pEntry);
 
 // The number sprite's draw callback: draws the sprite body func_80026BA4 hands out at

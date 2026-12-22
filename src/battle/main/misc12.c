@@ -707,16 +707,16 @@ extern u8 g_BattleCommandCharIndex;
 // The per-command cost/limit table read by the confirm handler: one u16 row per
 // character, three rows of the table before the scalar at g_BattleCommandCharIndex.
 extern u16 g_BattleCommandCost[];
-extern void BattleInitTargetSlotFlags(u8);
+extern void BattleInitTargetSlotFlags(s32 arg0);
 extern void BattleQueueCommandFE(u8);
 extern void BattleActorInitSpriteFromSlot(void);
 extern void BattleClearFlagC6(void);
 extern void BattleClearSlotFlagsIfChar4(u8, u8);
 extern void BattlePlaySoundWithBaseId(u8);
 extern int func_80086F98(u8, u8);
-extern u32 BattleCheckActorCommandAvailable(u8, u8);
+extern u8 BattleCheckActorCommandAvailable(s32 arg0, u8 arg1);
 extern void BattleAppendCommandRecord(u8);
-extern void BattleAdvanceCommandStep(u8, u8);
+extern s32 BattleAdvanceCommandStep(u8 arg0, u8 arg1);
 extern void BattleDrawSlotValueDigitColumns(u8);
 // PARKED 99.76% (1708 bytes / 427 insns, retail's size), gcc 2.6.3. g_BattleCommandCost (0x800D2C0A)
 // and g_BattleCommandCharIndex (+0x2A) are one object: viewing them as one struct gives retail's
@@ -1197,9 +1197,9 @@ void BattleEnsureTargetSlotInCandidateList(u8 arg0) {
         g_BattleCommandQueue[0x2E8] = g_BattleTargetCandidates[0];
     }
 }
-extern void BattleBeginAnimTask(u16);
+extern void BattleBeginAnimTask(u8 *pEntry);
 extern void BattleApplySlotMaskToEffects(u16);
-extern void BattleUpdateFrame(void);
+extern s32 BattleUpdateFrame(void);
 extern u8 BattleFindTargetSlotInDirection(u8, u8);
 s32 BattleSelectTargetSlotLoop(u8 arg0) {
     u8 b;

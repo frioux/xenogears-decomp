@@ -96,7 +96,7 @@ extern int ArchiveReadFileToBuffer(s32 fileIndex, void *pBuffer, u32 arg2, u32 a
 extern int ArchiveDecodeAlignedSize(s32 fileIndex);
 extern void BattleUnloadActorArchive(void);
 extern int *ArchiveAllocStreamFile(int numEntries, int allocMode);
-extern void func_80029EB0(int, int *, int, int, short, short, short, short, short, short);
+extern int func_80029EB0(int index, u32* pStreamFile, int channel, int unused, u16 arg4, u16 arg5, u16 arg6, u16 arg7, u16 arg8, u16 arg9);
 
 void BattleLoadStageActorArchive(s32 stage) {
     RECT rect;
@@ -474,7 +474,7 @@ extern void *g_BattleSceneResources;
 extern u8 g_IsBattle;
 extern void BattleStartScreenFade(s32 frames, s32 abr, u8 r, u8 g, u8 b);
 extern void func_800A9FF0(s32 arg0);
-extern void BattleFindAnimationTask(SpriteData *pSprite, s32 arg1, s32 arg2);
+extern void *BattleFindAnimationTask(SpriteData *pSprite, s32 arg1, s32 mode);
 extern void *D_800D39C8;
 
 void BattleStopSpritesAndReleaseActors(s32 mode) {
@@ -755,7 +755,7 @@ void BattleUnloadActorArchive(void) {
 }
 
 extern void BattleDestroyState(void);
-extern void func_800BEE2C(u16 arg0, u16 arg1, s32 arg2);
+extern void func_800BEE2C(s32 slot, s32 mask, s32 command);
 
 void BattleActorInitSpriteFromSlot(void) {
     BattleStateWork *pWork;
@@ -785,7 +785,7 @@ void BattleActorInitSpriteFromSlot(void) {
 
 extern u8 D_800C3688;
 extern void BattleSetFlag2DBAndReleaseAssets(void);
-extern void func_800C0314(void);
+extern s32 func_800C0314(void);
 extern void func_800C0564(void);
 extern void BattleSetAnimTaskDoneState(s32 value);
 extern void BattleFreeTimerTaskIfActive(void);

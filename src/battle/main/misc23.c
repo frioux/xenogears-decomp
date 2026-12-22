@@ -1183,7 +1183,7 @@ extern u8 *D_800C3B70;
 extern u8 D_800C3EB7[];
 extern void ResolveArchiveEntryPointers(u32 *);
 extern void func_80030988(s16, s16, s32, s32);
-extern void func_8002DDE4(void *, s16, s16, s16, s16, s16, s16);
+extern int func_8002DDE4(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
 extern void func_800A7064(Misc23Block *, u16 *, s32, s32, s16, s16, s16, s32, s16, s16, s16, s16, s16, s16, u8,
                           u8, u8, u8, u8, u8);
 extern void func_800AA898(BattleActor *, u8 *, void *, void *);
@@ -1534,7 +1534,7 @@ typedef struct {
 } Misc23ArchiveData;
 
 extern void ResolveArchiveEntryPointers(u32 *);
-extern void func_8002DDE4(void *, s16, s16, s16, s16, s16, s16);
+extern int func_8002DDE4(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
 extern void func_800A8BF0(s32, u16, Misc23PartBuffer *, Misc23ModelBuffer *, s16, s16, s16, s16, s16 *);
 
 // PARKED 95.12%, 692 bytes / 173 insns (retail 692 / 173), gcc 2.6.3 -G0. Retail recomputes 'slot'
@@ -1619,7 +1619,7 @@ extern void BattlePushActorOutOfCircle(s32, s32, s32, s32);
 extern void BattleSteerActorTowardCircles(s32);
 extern void BattleSpriteUpdateWorldPosition(BattleActor *);
 extern void BattleTransformPartPositions(BattleActor **);
-extern void BattleStepActorAnimation(BattleActor *, u8 *, s32, s32, s32);
+extern s32 BattleStepActorAnimation(BattleActor *pActor, u8 *arg1, s32 arg2, u8 *arg3, s32 arg4);
 extern void BattleDrawActor(BattleActor *, MATRIX *, MATRIX *, s32, s32, u_long *, s32);
 extern void BattleRenderSpriteSlots(u8 *, MATRIX *, s32, u_long *, s32);
 extern void func_800B026C(void *, s32, s32, s32);

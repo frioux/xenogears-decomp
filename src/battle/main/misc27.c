@@ -8,11 +8,11 @@
 
 extern void TimerWorkListSetTaskCallback();
 extern void WorkListSetTaskCallback();
-extern void func_8001E148();
+extern void func_8001E148(SpriteData* pSpriteData);
 extern void AnimScriptTick(void* pSprite);
 extern s32 SpriteScaleValue(void* pSprite, s32 value);
 extern void BattleEmitTrailSegments();
-extern void func_800B3CD4();
+extern void func_800B3CD4(s32 end, s32 length, s32 blendMode, s16 r, u16 g, u16 b);
 extern void func_800B50D4();
 extern void BattleUpdateDirectionTransformTask();
 extern u8 D_800C356C[];
@@ -159,7 +159,7 @@ extern void SoundSetAudioManagerVolumeWithFade(s32* pAudioManager, s32 volume, s
 extern void SpriteSetAnimFile(void* pSpriteData, void* pAnimFile);
 extern void BattleAttachCommandRowEffect(s32 slot);
 extern void BattleActorUpdateFallMotion(SpriteData* pSpriteData);
-extern void BattleSetBattleStateBit(u8 bit);
+extern void BattleSetBattleStateBit(u32 arg0);
 extern void SoundPlaySoundEffectOnFreePair(u32 sound);
 extern void func_801FC898();
 extern void SoundPlaySoundEffectOnLastPair(u32 sound);
@@ -204,7 +204,7 @@ extern void BattleUpdateSpriteFollowTask();
 extern void BattleSetLinkedSpriteDrawWorkCallback(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleStartSpriteMotionTask(SpriteData* pSpriteData);
 extern void BattleSetSpriteDrawWorkCallback(SpriteData* pSpriteData, u8* pArgs);
-extern void BattleBeginAnimTask();
+extern void BattleBeginAnimTask(u8 *pEntry);
 extern void BattleClearRecordTable8(SpriteData* pSpriteData, u8* pArgs);
 
 void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {

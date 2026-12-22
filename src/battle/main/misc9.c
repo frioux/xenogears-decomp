@@ -45,8 +45,8 @@ extern u8 g_BattleSlotStatusRows[];
 extern u8 D_800CD1B2[];
 extern u8 D_800D32B1[];
 extern u8 D_800D32F1[];
-extern u8 BattleSlotFlagsC002ClearRecordIdle(u8 arg0, u8 arg1);
-extern s32 BattleSlotWordVarGetSet(u8 arg0, u8 arg1, s32 arg2, s32 arg3);
+extern u32 BattleSlotFlagsC002ClearRecordIdle(u8 arg0, u8 arg1);
+extern u16 BattleSlotWordVarGetSet(u8 slot, u8 reg, u16 value, u8 get);
 extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
 extern u16 BattleSlotBitMask(u8 arg0);
 
