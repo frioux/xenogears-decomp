@@ -379,14 +379,6 @@ s32 WorldMapResetActorSlotWithSound(s32 index) {
     p->stateTimer = 24;
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
-// PARKED at 99.09% (objdiff), 1060 bytes = retail's size. FIVE words differ, all in the entry:
-// retail stores p->unk54 = grid after forming &g_WorldMapCameraPathPoints[grid], this stores it
-// before (and so takes different registers). Ruled out: chained or repeated unk50 >> 12 in place of
-// the grid local, pointer arithmetic for the index. Lead (probe, not used): an empty do{}while(0)
-// before the store keeps it last but puts grid in the wrong register.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc4", func_80077E68);
-#else
 s32 func_80077E68(s32 index) {
     WorldMapActor *p;
     WorldMapPathPoint *pPoint;
@@ -398,8 +390,9 @@ s32 func_80077E68(s32 index) {
 
     p = g_WorldMapSlots + index;
     pScratch = (s32 *)PSX_SCRATCH;
+    pPoint = g_WorldMapCameraPathPoints;
     grid = p->unk50 >> 12;
-    pPoint = &g_WorldMapCameraPathPoints[grid];
+    pPoint += grid;
     p->unk54 = grid;
     if (pPoint[2].unk6 != -1) {
         pVec = (SVECTOR *)((u8 *)pScratch + 0xA0);
@@ -503,7 +496,6 @@ s32 func_80077E68(s32 index) {
     }
     return 1;
 }
-#endif
 
 
 
