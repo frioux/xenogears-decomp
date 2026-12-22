@@ -551,18 +551,14 @@ s32 func_80090FB4(WorldMapPlayer *pPlayer) {
 
 s32 WorldMapModeInitSlotPositionAngle(s32 idx) {
     WorldMapPlayer *pPlayer;
-    s16 *pRotY;
     s32 nMode;
-    u16 nAngle;
 
     pPlayer = g_WorldMapSlots + idx;
     *(Quad *)&pPlayer->x = *(Quad *)g_WorldMapScrollTargetX;
-    nAngle = g_WorldMapPlayerAngle;
-    pRotY = g_WorldMapViewRotationY;
     g_WorldMapViewRotationZ[0] = 0;
-    *(volatile s16 *)pRotY = nAngle;
-    pPlayer->unk50 = (s16)nAngle;
-    pPlayer->unk58 = *pRotY << 12;
+    g_WorldMapViewRotationY[0] = g_WorldMapPlayerAngle;
+    pPlayer->unk50 = g_WorldMapPlayerAngle;
+    pPlayer->unk58 = (s16)g_WorldMapViewRotationY[0] << 12;
     nMode = g_WorldMapMode;
     if (nMode < 8) {
         if (nMode >= 6) {
@@ -913,21 +909,10 @@ s32 WorldMapModeInitActorAngleSets(s32 idx) {
     }
     return 1;
 }
-// MATCHED (round 610): 992 bytes / 248 insns = retail's exact size. objdiff reads 99.92%
-// because the g_WorldMapPathFrameCopy fields below are typed (SVECTOR .vy/.vz = the D_8009BD4A/D_8009BD4C
-// addresses splat names), an addend-only relocation; diff_func prints MATCH.
-// Three levers closed it, each measured from a 93.27 / 976 / 244 body:
-// - the command-switch arms assign `command = 0` BEFORE the pCameraPathHeights store, which is
-//   what cross-jumps the two arms' `sw v0,0x68(s0)` + `if (unk50 == 0)` tail into one copy
-//   (the other order puts `sw v0,104(s0)` in the `j` delay slot and measures 94.64 at best).
-// - the empty `do { } while (0);` between the unk58 and unk60 statements in state 0 (see the
-//   comment there): retail's two load-delay nops in that tail are 3 of the 4 missing insns.
-// - `u16 nRet` (not s32): the fourth missing instruction is retail's fresh `li v0,1` before
-//   `sw v0,0x50(s0)` in the shared command tail. With an s32 nRet, gcc 2.7.2 substitutes the
-//   register already holding that 1 (`sw s2,0x50(s0)`), which is a 988-byte body that cannot
-//   link. Any 16-bit type for the result defeats the substitution; a permuter run found it.
-// Field types the body proves: command/state/stateTimer s16, unk54/unk58/unk60 s32, the angle
-// track at 0x64 s32 (cast at its two uses) and pCameraPathHeights s16*.
+
+// The camera-path slot: the command selects the path tracks, the state ramps the camera height
+// and yaw toward the current path point and rebuilds the path frame. The two command arms assign
+// `command = 0` before the heights pointer so their tails merge, and the result is a u16.
 s32 WorldMapModeUpdateCameraPath(s32 idx) {
     WorldMapPlayer *pPlayer;
     s16 *pPath;
@@ -980,11 +965,7 @@ s32 WorldMapModeUpdateCameraPath(s32 idx) {
             pPlayer->unk50 = nPoint;
             pPlayer->unk54 = g_WorldMapPathPointHeights[nPoint];
             pPlayer->unk58 = pPath[pPlayer->unk50];
-            // scheduling barrier: without it sched2 hoists the camera-angle load above the
-            // pPath read and the body loses the two load-delay nops retail has.
-            do {
-            } while (0);
-            pPlayer->unk60 = g_WorldMapCameraRot << 12;
+            pPlayer->unk60 = g_WorldMapCameraRotArr[0] << 12;
         }
         WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, &g_WorldMapCameraRot);
         break;
@@ -1229,21 +1210,11 @@ s32 WorldMapModeInitFadeRect(s32 idx) {
     nTpage = GetTPage(0, g_WorldMapTpageAbr, 0x380, 0x100);
     SetDrawTPage(&g_WorldMapFadeTpage, 1, 0, nTpage);
     pG4 = g_WorldMapFadePrims;
-    setPolyG4(&g_WorldMapFadePrims[0]);
-    // the original re-reads unk50 for all twelve colour bytes; volatile stops
-    // gcc folding them into one load.
-    pG4->r0 = *(volatile s32 *)&pPlayer->unk50;
-    pG4->g0 = *(volatile s32 *)&pPlayer->unk50;
-    pG4->b0 = *(volatile s32 *)&pPlayer->unk50;
-    pG4->r1 = *(volatile s32 *)&pPlayer->unk50;
-    pG4->g1 = *(volatile s32 *)&pPlayer->unk50;
-    pG4->b1 = *(volatile s32 *)&pPlayer->unk50;
-    pG4->r2 = *(volatile s32 *)&pPlayer->unk50;
-    pG4->g2 = *(volatile s32 *)&pPlayer->unk50;
-    pG4->b2 = *(volatile s32 *)&pPlayer->unk50;
-    pG4->r3 = *(volatile s32 *)&pPlayer->unk50;
-    pG4->g3 = *(volatile s32 *)&pPlayer->unk50;
-    pG4->b3 = *(volatile s32 *)&pPlayer->unk50;
+    setPolyG4(pG4);
+    setRGB0(pG4, pPlayer->unk50, pPlayer->unk50, pPlayer->unk50);
+    setRGB1(pG4, pPlayer->unk50, pPlayer->unk50, pPlayer->unk50);
+    setRGB2(pG4, pPlayer->unk50, pPlayer->unk50, pPlayer->unk50);
+    setRGB3(pG4, pPlayer->unk50, pPlayer->unk50, pPlayer->unk50);
     SetSemiTrans(pG4, 1);
     pG4[1] = pG4[0];
     g_WorldMapFadePrims[0].x0 = 0;
