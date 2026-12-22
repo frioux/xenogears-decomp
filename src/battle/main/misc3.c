@@ -14,8 +14,6 @@
 // the capacity SystemRenderStringEntry renders the slot's string into.
 #define BATTLE_TEXT_SLOT_BUFFER_SIZE 0x39
 
-
-
 // The action-row graphics BattleLoadActionRowGraphics builds: one text buffer per
 // row, each rendered with room for this many characters.
 #define BATTLE_ACTION_ROW_COUNT 11
@@ -274,8 +272,6 @@ void func_80076D58(POLY_FT4 *p, u8 flag, u8 mode) {
         p[i].clut = flag ? g_SystemPalette2 : g_SystemPalette1;
     }
 }
-
-
 
 void BattleLoadActionRowGraphics(void) {
     u8 *pBuf[BATTLE_ACTION_ROW_COUNT];
@@ -611,61 +607,29 @@ void func_80077990(void) {
                 g_BattleDisplayState->texWindowRects);
 }
 
-
-
-
-
-/* Prior findings for BattleInitTextSlotPrims (now MATCHED at 100.00%): retail walks two
-   0x28-byte packets from pInfo to pInfo+0x50 and finishes with pInfo[0x5D] = 0.
-   Retail facts that the matched body below reproduces:
-   1. loop compare is `slt` (signed) vs a bound re-formed inside the loop
-      (addiu v0,s1,0x50; slt; bnez) with NO pre-loop guard: a do-while whose
-      cursor is a POLY_FT4 derived from an index i, compared as (s32).
-   2. retail stores the flag and RE-READS it (andi v0,s3,1; sb v0,0x5C(s1);
-      lbu v0,0x5C(s1); beqz): the flag field is volatile in the struct.
-   3. retail keeps the (slot/2)*13 multiply chain INSIDE the loop: the in-loop
-      `slot = arg;` copy is the invariant gcc hoists instead of the multiply. */
 /* Two POLY_FT4 packets plus the head of the next g_BattleTextSlotRects row:
    what BattleInitTextSlotPrims walks. Callers hand it a row's polys at +0x10 (0x50 back
    into the row above), so its palette/enabled land on the NEXT row's +0xC/+0xD
-   bytes (misc5.c's BattleScreenSlot view names them). palette is volatile
-   because the function stores it and re-reads it. */
+   bytes (misc5.c's BattleScreenSlot view names them). */
 typedef struct {
     /* 0x00 */ POLY_FT4 prims[2];
     /* 0x50 */ u8 unk50[0xC];
-    /* 0x5C */ volatile u8 palette;
+    /* 0x5C */ u8 palette;
     /* 0x5D */ u8 enabled;
 } BattleSlotPrimBlock; // Size: 0x5E
 
-void BattleInitTextSlotPrims(BattleSlotPrimBlock *pInfo, s32 arg) {
-    POLY_FT4 *p;
-    u16 clut;
+void BattleInitTextSlotPrims(BattleSlotPrimBlock *pInfo, s32 slot) {
     s32 i;
-    s32 slot;
 
-    i = 0;
-    do {
-        p = &pInfo->prims[i];
-        SetPolyFT4(p);
-        p->r0 = 0x80;
-        p->g0 = 0x80;
-        p->b0 = 0x80;
-        SetSemiTrans(p, 0);
-        SetShadeTex(p, 1);
-        pInfo->palette = arg & 1;
-        // loop-local copy of the slot number: gcc hoists this invariant
-        // instead of the row multiply, which retail keeps inside the loop
-        slot = arg;
-        if (pInfo->palette != 0) {
-            clut = g_SystemPalette2;
-        } else {
-            clut = g_SystemPalette1;
-        }
-        p->clut = clut;
-        p->tpage = GetTPage(0, 0, BATTLE_TEXT_TEX_PAGE_X, (slot / 2) * BATTLE_TEXT_ROW_HEIGHT);
-        i++;
-    } while ((s32)&pInfo->prims[i] <
-             (s32)&pInfo->prims[2]);
+    for (i = 0; i < 2; i++) {
+        SetPolyFT4(&pInfo->prims[i]);
+        setRGB0(&pInfo->prims[i], 0x80, 0x80, 0x80);
+        SetSemiTrans(&pInfo->prims[i], 0);
+        SetShadeTex(&pInfo->prims[i], 1);
+        pInfo->palette = slot & 1;
+        pInfo->prims[i].clut = pInfo->palette ? g_SystemPalette2 : g_SystemPalette1;
+        pInfo->prims[i].tpage = GetTPage(0, 0, BATTLE_TEXT_TEX_PAGE_X, (slot / 2) * BATTLE_TEXT_ROW_HEIGHT);
+    }
     pInfo->enabled = 0;
 }
 
