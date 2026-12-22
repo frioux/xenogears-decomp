@@ -78,7 +78,7 @@ segments:
       - [0x9258, .rodata, system/memory]
       - [0x927C, .rodata, system/system]
       - [0x92BC, .rodata, system/controller]
-      - [0x9330, .rodata, system/printf]
+      - [0x9330, .rodata, system/font]
       - [0x93DC, .rodata, system/sound]
       - [0x93F0, rodata]
       - [0x9418, .rodata, psyq/libc_sprintf] # the 45-word jtbl is Sprintf's
@@ -125,8 +125,8 @@ segments:
       - [0x23688, hasm, util/lzss]
       - [0x23754, c, system/system]
       - [0x25E9C, c, system/controller]
-      - [0x26EE0, c, system/printf]
-      - [0x274D8, c, system/font]
+      # One object with its printf: .data has the font file, printf's output hook, then the font CLUT.
+      - [0x26EE0, c, system/font]
       - [0x28078, c, system/archive_b]
       - [0x28388, c, system/sound]
       - [0x2FF38, c, psyq/libgte_c]
