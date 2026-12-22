@@ -230,12 +230,14 @@ void FieldSetMatrix(s16* pOut, int x0, int x1, int x2, int x3, int x4, int x5, i
 
 extern s32 g_FieldActorModelSlotDataBuffers[];
 extern s32 g_FieldActorModelSlotSpriteBuffers[];
-// The s16 entry table at g_FieldActorModelSlotArchiveBase is followed immediately by its entry count at
-// g_FieldActorModelSlotCount; the original reaches both through one base register.
+// The model slot table at g_FieldActorModelSlotArchiveBase: each slot's archive
+// entry, followed by the slot count (g_FieldActorModelSlotCount)
 typedef struct {
     /* 0x000 */ s16 entries[0x44];
     /* 0x088 */ s32 count;
-} FieldSoundList;
+} FieldModelSlotList;
+
+extern FieldModelSlotList g_FieldModelSlotList __asm__("g_FieldActorModelSlotArchiveBase");
 
 extern StreamDataQueueEntry D_800B2394[];
 // Unbounded-array extern on purpose: retail materialises the count's ADDRESS once per
@@ -250,142 +252,13 @@ extern void FieldWaitForArchiveSync(void);
 extern void FieldMoveStoredImageToHeap(int nHeapType);
 extern void ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, int arg1, int arg2);
 
-// ROUND 612 PARKED 99.00% (560 bytes / 140 insns = retail's EXACT size and frame 0x38,
-// syntax saves at retail's 0x20..0x34) - everything matches except ONE thing: the $s1/$s2
-// MIRROR of `i` and the entries cursor (`i` in $s2, `lhu/lh 0(s1)` on the cursor; retail
-// has `i` in $s1 and `move s2,s4` + `lhu 0(s2)`). 32 differing lines, all that mirror.
-// THAT SAID, THIS BODY CLOSED THE PREHEADER ORDER THE ROUND-450..598 NOTES CALLED EXCLUSIVE,
-// with three edits that are each independently load-bearing (keep all three):
-//  1. the loop is a GUARD ON THE COUNT WORD + a `do { } while (i < count)` (not `for`), so
-//     the entry test is the guard's `blez` and the latch is retail's `lw 0x88(s4)/slt/bnez`
-//     - one test instead of 578(c)'s two (that was 92.70/576/144);
-//  2. `pSoundList = (FieldSoundList*)((u8*)pCount - 0x88)` assigned INSIDE the guard, so its
-//     `addiu s4,v1,-136` is emitted AFTER the blez. 95.89 alone;
-//  3. the slot-buffer table is a SOURCE POINTER (`pSpriteBufs = g_FieldActorModelSlotSprite-
-//     Buffers; ... *pSpriteBufs++ = (s32)pBuffer;`) instead of `g_...[i]`: as an index the
-//     base is a loop.c giv and its `lui s3/addiu s3` is emitted with the other hoists, i.e.
-//     AFTER `addiu s4`; as a source pointer it is a statement and comes FIRST, which is
-//     retail's order (blez / move i / lui s3 / addiu s3 / addiu s4 / move cursor / li s0,8).
-//     That edit alone is 95.99 -> 99.00.
-//  4. `u_long unusedFrame[4];` FIRST in the declaration list - the do-while body's frame is
-//     0x28 with the saves at 0x10..0x24, retail's is 0x38 with them at 0x20..0x34, i.e. 16
-//     dead bytes of locals (lever j-an-unused-local-array-is). Without it EVERY prologue and
-//     epilogue row differs.
-// THE REMAINING MIRROR IS CLOSED ON THE ALLOCATOR'S ARITHMETIC - do not spend spellings on it.
-// cc1 -da/-dl/-dg on this body (Default flags) reads `;; 10 regs to allocate: 77 171 174 170
-// 173 72 75 76 74 73` with dispositions `171 in 16 (s0)` / `170 in 17 (s1)` / `173 in 17` /
-// `174 in 16` / `72 in 18 (s2)` / `76 in 19 (s3)` / `74 in 20 (s4)`. Pseudo 72 is `i`:
-// `used 16 times across 56 insns`, quotient floor_log2(16)*16/56 = 1.143. Pseudos 170/173 are
-// the two loops' entries cursors (marked `pointer`): `used 9 times across 21 insns` each,
-// 3*9/21 = 1.286, so the cursor outranks `i` and takes the first free callee-saved ($s1) in
-// ANY body that emits these 140 instructions. Retail needs `i` first, i.e. a live range under
-// 50 insns or 32 refs - both pinned by the stream (i is `move s1,zero` at the preheader and
-// `sll v1,s1,4` in the tail). Measured dead this round: `i = 0;` moved inside the first guard
-// (the dump is unchanged AND gcc threads the first guard's bail-out past the second loop
-// because `i` is then undefined on that path - 98.96 and UB, not shippable), and a 3-minute
-// permuter run (base=100 best=100, 1143 iterations).
-// A permuter candidate or a spelling that moves the mirror must keep the guard/do-while shape
-// and the pSpriteBufs pointer; those three edits are what the preheader order rests on.
-// Round 450 re-measure: 96.38% at retail's exact 560 bytes / 140 insns. Everything matches
-// except BOTH loop preheaders: retail emits 'lui v1,hi(count)' / 'addiu v1,v1,lo(count)' /
-// 'lw v0,0(v1)' / ... / 'addiu s4,v1,-136', ours emits the same four instructions as
-// 'lui v0' / 'addiu v0,v0,0' / 'addiu s4,v0,-136' / 'lw v0,0(v0)' - the base is derived
-// BEFORE the load, so local-alloc is free to reuse the address register for the count.
-// Nothing in the source reorders those two: the pSoundList assignment has to precede the
-// 'for', and gcc emits it first. Everything else in the body is instruction-identical.
-// WHAT TOOK IT 90.25 -> 96.38 (keep all three):
-//  1. the size select must be TWO complete HeapAlloc calls in an if/else, const arm in the
-//     THEN and the ArchiveDecodeAlignedSize arm in the ELSE. gcc then computes the size
-//     straight into HeapAlloc's $a0 in both arms and cross-jumps the 'jal HeapAlloc' block,
-//     which is exactly retail's 'and a0,v1,a0' / 'j' / 'addu a0,a0,v0' / 'addu a0,v0,zero'
-//     and puts retail's 'lui v0,0xFFE2' in the bnez delay slot. A single nSize local
-//     (const-then-if, or the note's old call-first if/else) is 90.25 and lands it in $v0.
-//  2. 'nStreamSize = g_FieldStreamDataSize;' hoisted above the branch is REQUIRED for
-//     retail's 'lw v1,lo(g_FieldStreamDataSize)' above the bnez; read inline it sinks into
-//     the arm.
-//  3. the array extern + 'pCount = g_FieldActorModelSlotCount;' (decay) is what makes
-//     retail's la/lw preheader at all, and the loop bound spelled
-//     '((s32*)((u8*)pSoundList + 0x88))[0]' is what produces retail's in-loop
-//     'lw v0,0x88(s4)' reload ('pSoundList->count' folds the reload to the symbol).
-// Measured worse this round, do not repeat: pSoundList computed inside the loop body with
-// the bound inline (90.44, 80 differing lines - it destroys the s2/s4 walker pair), the
-// same with the bound as pCount[0] (90.44), the bound as pCount[0] with the base hoisted
-// (96.33, 26 differing lines), scalar declaration with a pCount pointer local (94.35), and
-// the array extern on the old single-nSize body (86.54 / 142 insns / 568 bytes).
-// If the preheader is ever closed, the same change is owed to func_80077AB4's park below,
-// which is BETTER on the array extern too (its note's 75.93 vs 68.07) and is now parked on
-// the same declaration this file has.
-// Round 463 re-measured and closed four more spellings of the preheader (all against this body):
-//  - loop bound 'pCount[0]' (the count read through the count SYMBOL): the count address then
-//    needs its own callee-saved register across the calls, so the frame grows to 0x40 with an
-//    extra 'sw s5' and the body is 141 insns / 564 bytes (95.21 with the pSoundList statement
-//    dropped and the base taken from the symbol; 96.62 with it kept, see next line).
-//  - 'pCount[0]' bound + the pSoundList assignment moved INSIDE the body: THIS IS RETAIL'S
-//    PREHEADER ORDER (count load first, then the base), 96.62%, but 139 insns / 556 bytes -
-//    with the count anchored at &count, gcc gives the entries base $s4 and derives the cursor
-//    with one 'addiu s2,s4,-136', so retail's second instruction ('move s2,s4') never exists.
-//    It cannot link, so it is not the park.
-//  - a struct-typed extern at the entries base ('FieldSoundList g_FieldActorModelSlotArchiveBase'
-//    + 'pSoundList->count' as the bound): 96.26 / 560 / 30 differing lines - the count load is
-//    re-formed from the symbol with a register of its own ('lui v0' + 'lw v0,136(v0)') instead
-//    of being reached at 0x88 of the entries base.
-// So the two halves of retail's preheader are exclusive from source: the count must be anchored
-// at the entries base (0x88(s4), which the parked body reproduces exactly), and the base then
-// has to be born BEFORE the test - which is the one instruction order left. Do not re-run these;
-// the next idea has to make one instruction serve both roles.
-// ROUND 476 re-measure: 96.38%, 560 bytes / 140 insns, retail's exact size. The single residual is
-// where 'addiu s4,v1,-136' sits: retail emits it after the count load AND the rotated test (as the
-// loop preheader), ours right after the la. Two more spellings measured, both worse:
-//  - pSoundList assigned INSIDE the loop body from pCount and a 's16* pEntry = pSoundList->entries'
-//    cursor: 95.46 / 552 / 138; the count address ends up in $s2 and entries are reached as
-//    '-136(s2)', so the s4 base and the 'move s2,s4' copy both vanish.
-//  - base derived straight from the symbol (no pCount local), bound still through the base:
-//    96.26 / 560 / 140; correct instruction set, but the hi/lo of the count symbol is formed TWICE
-//    ('lui s4' + 'addiu s4,s4,-136' and a separate 'lui v0' + 'lw') because &count and &count-136
-//    are not CSE'd when only one spelling mentions pCount. So the base must be derived FROM the
-//    pCount register (as the parked body does) - which is what forces it before the test.
-// Round 571: re-measured 96.38 / 560 / 140 (the only linkable shape); the 96.62 preheader order
-// costs 4 bytes because the base and the cursor collapse into one 'addiu s2,s4,-136'. No new
-// spelling tried - the two halves of retail's preheader are exclusive from source, as noted above.
-// ROUND 578: re-measured 96.38 / 560 / 140, then tried the three shapes that move the base
-// derivation (retail has 'addiu s4,v1,-136' AFTER the blez, i.e. inside move_movables'
-// insertion region, so it cannot be a source preheader statement - lever
-// a-source-preheader-init-always-precedes-loop-cs-own-insertions). All three lose the loop
-// body that the parked body reproduces exactly, so the two halves are exclusive:
-//  (a) derivation moved INSIDE the loop body, test spelled 'g_FieldActorModelSlotCount[0]':
-//      PREHEADER ORDER IS RETAIL'S (lui v1 / addiu v1 / lw v0,0(v1) / blez / addiu s4,v1,-136 /
-//      move s2,s4) but 90.81 / 568 / 142 - the g_FieldActorModelSlotSpriteBuffers base is no
-//      longer strength-reduced (5 insns per iteration instead of retail's 'sw 0(s3)' +
-//      'addiu s3,s3,4') and the index byte-offset givs swap into s1/s0.
-//  (b) same with a 'pCount' local and the test 'pCount[0]': 90.44 / 560 / 140, 80 differing
-//      lines - reproduces round 463's number; the s2/s4 walker pair collapses.
-//  (c) 'if (pCount[0] != 0) { pSoundList = ...; for (...) }': gets the base's position right
-//      (addiu s4,v0,-136 after the load) but gcc keeps BOTH tests (beqz v1 AND blez v1), so
-//      92.70 / 576 / 144.
-// The one shape not measured: the same guard with the loop as a 'do { } while (++i < ...)',
-// which would put the `if` where retail's blez is and the latch test where retail's slt is -
-// but a do-while moves the index increment to the latch, and retail has it after the loop's
-// first 'lhu' (which (a) and (b) show is the half that breaks). Treat this as the same
-// exclusive-halves wall as field/main/misc8's preheader/latch park, not a spelling question.
-// 99.00% (round 612: guard+do-while, pSpriteBufs pointer, unusedFrame - see note at the top)
-// ROUND 621 re-measure: unparked, 99.00% / 560 bytes / 140 insns = retail's exact size, 32 differing lines that are all the $s1/$s2 mirror of i and the entries giv. Four more axes closed this round, all against the parked body:
-//  the entries cursor AS AN EXPLICIT SOURCE POINTER (a 'u16* pEntry' local, '*pEntry' / '(s16)*pEntry' / 'pEntry++', increment last in the body) is 98.64 / 560 / 140 / 48 lines: the source pointer is a STRONGER allocno than loop.c's giv, so it takes $s0 and pushes the i*16 byte-offset biv into the global contest ($s1), i.e. it adds a third competitor instead of lowering the cursor's rank. Declaring that pEntry at the top of the function (one pseudo shared by both loops, which is retail's own 'move s2,s4' reuse) is BYTE-IDENTICAL to the local declaration - the spice is the pointer, not its scope.
-//  a one-iteration 'do { } while (0);' between the guard's 'pSoundList =' and the loop (the round-482 label-barrier lever): byte-identical to the 99.00 body, no label effect here.
-//  fifth permuter run on the parked body: PERMUTER_NONE base=100 best=100, 1398 iterations, 181 s (previous run also base=100).
-// So the round-612 arithmetic stands: i is 4*16/56 = 1.143 against the cursor's 3*9/21 = 1.286, and every spelling that lowers the cursor's rank also changes which pseudo owns the giv. Park stands at 99.00.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/main", func_80077884);
-#else
+// Starts the stream that reloads every model slot and the gear overlay
 void func_80077884(void) {
-    u_long unusedFrame[4];
     int i;
     int nStreamSize;
-    FieldSoundList* pSoundList;
-    s32* pCount;
-    s32* pSpriteBufs;
     void* pBuffer;
 
-    if (g_FieldActorModelSlotCount[0] == 0) {
+    if (g_FieldModelSlotList.count == 0) {
         return;
     }
 
@@ -401,32 +274,18 @@ void func_80077884(void) {
     }
     FieldMoveStoredImageToHeap(1);
 
-    pCount = g_FieldActorModelSlotCount;
-    i = 0;
-    if (pCount[0] > 0) {
-        pSpriteBufs = g_FieldActorModelSlotSpriteBuffers;
-        pSoundList = (FieldSoundList*)((u8*)pCount - 0x88);
-        do {
-            D_800B2394[i * 2 + 1].archiveIndex = pSoundList->entries[i] + 0x6BB;
-            pBuffer = HeapAlloc(ArchiveDecodeAlignedSize((s16)pSoundList->entries[i] + 0x6BB), 1);
-            *pSpriteBufs++ = (s32)pBuffer;
-            D_800B2394[i * 2 + 1].pData = pBuffer;
-            i++;
-        } while (i < ((s32*)((u8*)pSoundList + 0x88))[0]);
+    for (i = 0; i < g_FieldModelSlotList.count; i++) {
+        D_800B2394[i * 2 + 1].archiveIndex = g_FieldModelSlotList.entries[i] + 0x6BB;
+        pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(g_FieldModelSlotList.entries[i] + 0x6BB), 1);
+        g_FieldActorModelSlotSpriteBuffers[i] = (s32)pBuffer;
+        D_800B2394[i * 2 + 1].pData = pBuffer;
     }
 
-    pCount = g_FieldActorModelSlotCount;
-    i = 0;
-    if (pCount[0] > 0) {
-        pSpriteBufs = g_FieldActorModelSlotDataBuffers;
-        pSoundList = (FieldSoundList*)((u8*)pCount - 0x88);
-        do {
-            D_800B2394[i * 2].archiveIndex = pSoundList->entries[i] + 0x6BA;
-            pBuffer = HeapAlloc(ArchiveDecodeAlignedSize((s16)pSoundList->entries[i] + 0x6BA), 0);
-            *pSpriteBufs++ = (s32)pBuffer;
-            D_800B2394[i * 2].pData = pBuffer;
-            i++;
-        } while (i < ((s32*)((u8*)pSoundList + 0x88))[0]);
+    for (i = 0; i < g_FieldModelSlotList.count; i++) {
+        D_800B2394[i * 2].archiveIndex = g_FieldModelSlotList.entries[i] + 0x6BA;
+        pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(g_FieldModelSlotList.entries[i] + 0x6BA), 0);
+        g_FieldActorModelSlotDataBuffers[i] = (s32)pBuffer;
+        D_800B2394[i * 2].pData = pBuffer;
     }
 
     D_800B2394[i * 2].archiveIndex = 0x6B9;
@@ -437,7 +296,6 @@ void func_80077884(void) {
     FieldWaitForArchiveSync();
     ArchiveStartStreamQueue(D_800B2394, 0, 0);
 }
-#endif
 
 
 
