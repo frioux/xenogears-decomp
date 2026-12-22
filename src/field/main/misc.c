@@ -280,8 +280,7 @@ void FieldScriptCopyCharacter(void) {
     int destIndex = FieldScriptVMGetArgument(3);
 
     g_pGameState->characters[destIndex] = g_pGameState->characters[sourceIndex];
-    *(GameSkillRow*)&g_pGameState->skillRows[destIndex].commandMask =
-        *(GameSkillRow*)&g_pGameState->skillRows[sourceIndex].commandMask;
+    g_pGameState->skillRows[destIndex] = g_pGameState->skillRows[sourceIndex];
     pGameState = g_pGameState; // reused for the first flag write only; the second reloads it
     if (destIndex == 9) {
         pGameState->progressFlags |= 0x2000;
