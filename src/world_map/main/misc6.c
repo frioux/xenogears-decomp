@@ -1531,132 +1531,11 @@ int WorldMapUpdateSlotActor(int index) {
     }
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
-/* 93.41% (164 bytes = retail's 41 insns). Store order, both calls and every
-   relocation already match; the single delta is where retail's `li v0,3` sits
-   - fifth instruction of the store group, BEFORE the stores - so v0 is
-   occupied and the group's constants land in v1/a0, where ours materialises
-   the 3 after the last store and then uses v0 for every constant.
-   Measured in round 312 on this body: `nRet = 3;` before the block, as the
-   block's FIRST statement and as its LAST statement all fold back to 93.41
-   (copy-prop deletes the single-use assignment, so the `li` is emitted at the
-   return); moving the `return` itself inside the block, and dropping the block
-   entirely, both give 88.66 - the `li` does come out before the group then,
-   but the pStateFrames store jumps above the state store -; the permuter
-   (4 min, 2111 iterations) found nothing, as did round 202's 3-minute run.
-   Note gcc 2.7.2 CAN hoist this constant: WorldMapInitGroup16Actor above is
-   matched with a plain `return 3;` and its `addiu v0,zero,3` is the first
-   instruction of the post-call block. So the shape exists, it is just not
-   found here. The struct's 0x50/0x54/0x58 are stateIndex/pStateIds/
-   pStateFrames now - the old unk50/unk54/unk58 spelling no longer compiles,
-   which is why this park measured nothing until round 312.
-   Round 316: the reason it cannot float here is the register, not the shape -
-   gcc sinks an insn that sets a register to a constant to the earliest point
-   after that register's last earlier use (WorldMapInitGroup16Actor's
-   `addiu v0,zero,3` lands at the head of its post-call block exactly that
-   way). Here the last $v0 use before the return is `li v0,0x80` for
-   pStateFrames, so the li can never come out before that store; retail has
-   that constant in v1 precisely because v0 was already taken by the 3. The
-   body below is the measured 93.41 (gcc emits `lui v0,0x149; ori`;
-   `lui v1,0x4af; ori`; stores; `li v0,3` last, byte-identical otherwise).
-   Round 325 re-measured this and adds two facts. (a) The store ORDER in the
-   body below is already retail's exactly - x, y, pStateIds, state, z,
-   stateIndex, pStateFrames - so only the `li v0,3` position and the register
-   rotation it causes are missing. (b) That rotation is circular, which is why
-   no statement shape breaks it: retail has $v0 taken by the 3 before the store
-   group, so the group's constants go to $v1 (x, y, pStateIds, pStateFrames) and
-   $a0 (z); ours hands $v0 to x's constant and then $v1 to z's, with the 3
-   emitted last. Measured dead in round 325: `return 3;` as the do-block's last
-   statement - the `li` DOES come out earlier (88.66) but it lands AFTER the
-   pStateFrames store and the pStateFrames store then jumps above the state
-   store; making that one store `*(volatile s32 *)&pActor->pStateFrames` pins it
-   but leaves the `li` after the group (88.66, and the constants still rotate);
-   the same volatile on the current body changes nothing (93.41).
-   Round 396 re-measured this body live at 93.41 and tried three new shapes:
-   `int result = 3;` assigned right after the calls and returned at the end
-   (88.66 - cse folds it back to a plain return and the li sinks anyway), the
-   same plus nX/nZ locals holding the two hoisted constants in retail's load
-   order (88.66 - cse substitutes the constants into the stores and deletes the
-   sets). cdk -O2 -G8 also 88.66 on that body, gcc 2.6.0 81.07, -G0 does not
-   compile, so the preset is right. Root cause unchanged from round 325:
-   circular - the store constants claim v0 because the 3 is not in it, and the 3
-   sinks to the end because the constants hold v0.
-   Round 434 (probe matrix on the tail): with the do-block the emitted order is
-   retail's exactly x,y,pStateIds,state,z,stateIndex,pStateFrames and the 3 is
-   emitted after the last register-needing store; WITHOUT the block the 3 is
-   emitted earlier (after the pStateFrames store, before the three stores whose
-   values are already in registers) but the pStateFrames store then glues itself
-   to its own constant load and jumps to 4th - the 88.66 body. With `return 3`
-   inside the block the 3 leads partially but pStateFrames jumps up again (88.66).
-   A volatile pStateFrames store does NOT pin it (volatile may move earlier past
-   non-volatile stores), so that combination is dead. PRESET_RULED_OUT:
-   try_flags --all under gcc-2.7.2-cdk gives this body 93.41 (identical) while
-   every matched function in the unit drops (InitGroup12/13 99.67, InitGroup16
-   99.65, Group16 96.27, BuildPolyFT4 97.84), so cdk is not a candidate for the
-   unit and the tail is compiler-stable across 2.7.2 and 2.7.2-cdk. Per
-   instructions the residual is 14 differing of 41, every relocation equal.
-   Round 471 re-measured the body below live at 93.41 (164 bytes = retail's 41
-   insns) and found no new shape; it does name the mechanism. XenoWorldMapDiv
-   runs cc1-2.7.2 with sched2 ON (`-fschedule-insns2` is on by default in this
-   cc1: re-running the unit's own flags plus `-fno-schedule-insns2` reorders
-   WorldMapInitGroup16Actor, which is matched at 100.00 as the unit builds it).
-   So retail's store ORDER is the scheduler's output and is not evidence about
-   the source statement order - but the register half is not the scheduler's,
-   because local-alloc runs before sched2: retail's `addiu v0,zero,3` holding v0
-   ACROSS the group means the `(set (reg 2) (const 3))` was already live there in
-   RTL, i.e. emitted before the stores. cc1 emits it in the EXIT BLOCK of the
-   `do { } while (0)` - the initial RTL of this body has `NOTE_INSN_LOOP_BEG`, a
-   `code_label`, an unreachable back edge and then the `(set (reg/i:SI 2)
-   (const_int 3))` after `NOTE_INSN_LOOP_END`, in a different block from the
-   stores - so every `return 3` spelling lands it after them, and the loop
-   optimizer hoisting the two invariant `lui/ori` pairs into the preheader is
-   what makes the do-block version's order retail's at all (that is also why
-   dropping the block gives 88.66). Probe matrix (cc1_probe.sh on a scratch
-   replica of the tail), twelve bodies - .s store order, struct/field order,
-   positions-grouped, `return 3` inside the block (twice), `nRet = 3` first, last
-   and before the second call, `nRet` returned after the block, no do-block, an
-   early constant-1 store into v0, and InitGroup16Actor's one-call shape - under
-   gcc 2.7.2 at -O1/-O2/-O3 and gcc 2.6.0 at -O1/-O2/-O3: every one emits
-   `li $2,3` last with $2 reused for the store constants (cdk rejects these
-   bodies). Any local that would keep the 3 alive across the group is deleted by
-   cse before regalloc, so the v0-held-by-3 RTL is not reachable from C here.
-   Permuter not re-run: 93.41 is below the 99% threshold, and rounds 202/312 ran
-   2111+ iterations from this exact body.
-   Round 497 re-measured this body live at 93.41 (164 bytes, 41 insns) and swept
-   the one degree of freedom the earlier matrices left open: all 24 source orders
-   of the four trailing stores (state, z, stateIndex, pStateFrames) inside the
-   do-block, compiled as a tail replica with the unit's own cc1 (2.7.2 -O2 -G8).
-   Every one keeps `li $2,3` as the last instruction: local-alloc hands $v0 to
-   whichever constant comes first in the block and the 3 then sinks past it, so
-   the residual does not depend on statement order, and the emitted store order
-   follows the source order in each case - the body below is the only order that
-   emits retail's x,y,pStateIds,state,z,stateIndex,pStateFrames. Three more
-   shapes probed the same way (no block at all; `do { stores; return 3; } while
-   (0)`; `while (1) { stores; return 3; }`) all emit `li $2,3` immediately after
-   the pStateFrames constant's store, i.e. past $v0's last def in that body and
-   never at the block head, and the no-block body's emitted order degrades to
-   x,y,pStateIds,pStateFrames,state,z,stateIndex (the 88.66 shape). The pre-sched2
-   RTL never holds the return set at the head, which is the one thing retail needs.
-*/
-// best 93.41% (164 bytes = retail's 41 insns, store order and every relocation retail's; residual is only the 'addiu v0,zero,3' position and the v1/a0 constant rotation it causes). Blocked by the levers.md entry h-a-return-constant-leads-the-store-group-only-in-retail: any 'return 3' set lands after the stores and cse deletes any constant local that would move it. Round 484 re-measured this live at 93.41 and added one negative: 'u8 nRet = 3' inside the do-block returned after it also measures 93.41 (folded back), so the per-mode cse escape does not apply here.
-// best 93.41% (164 bytes = retail's 41 insns; store order and every relocation retail's; residual is only the "addiu v0,zero,3" position and the v1/a0 constant rotation it causes). Round 554 re-measured the body live at 93.41 / 164 bytes / 41 insns and did no further work on it: levers.md h-a-return-constant-leads-the-store-group-only-in-retail closes every remaining axis (source order 24/24, do-block variants, volatile, u8 nRet, cse per-mode), two permuter runs from this body are base=best, and 93.41 is below the 99% permuter threshold. PARKED - needs a source-level value that survives cse holding 3, which no "return const" is.
-// best 93.41% (164 bytes = retail's 41 insns; store order and every relocation retail's; the only residual is the "addiu v0,zero,3" position and the v1/a0 rotation it causes). Round 600 re-measured live at 93.41 / 164 bytes / 41 insns and closed the PRESET axis with two scores nobody had taken: -O3 is also 93.41 and gcc-2.7.2-cdk -G0 is 82.8, so the compiler version is not the residual. Retail's whole block is register-shifted by one (its v1 where mine uses v0, its a0 where mine uses v1) because retail holds the return's 3 in $v0 from the block head; the note above records the probe matrix (12 bodies x 2.7.2/2.6.0 at -O1/-O2/-O3, 24 source orders, volatile, u8 nRet) that fails to reach a v0-held constant through cse. PARKED at the entry h-a-return-constant-leads-the-store-group-only-in-retail.
-// best 93.41% (164 bytes = retail's 41 insns). Round 644 re-measured the body live at 93.41 / 164 bytes / 41 insns and confirmed from the emitted tail that our store order is ALREADY retail's 1-for-1 (x, y, pStateIds, pStateFrames-const, state, z, stateIndex, pStateFrames-store) - the whole residual is the register rotation (retails v1/a0 where we use v0/v1) plus the 'addiu v0,zero,3' position, i.e. exactly the two halves the lever h-a-return-constant-leads-the-store-group-only-in-retail says are one circular cause: local-alloc hands $v0 to the first constant in the block because the return set is defined last, so no 'return 3' spelling can take $v0 first. Partially tested this round and rejected on the mechanism (not scored): a do-block around only x/z (to hoist the two lui+ori pairs like retail) still leaves the return set in the exit block after the rest, and a do-block around only the four trailing stores does the same - any do-block pushes the 'return 3' set past the group, and with no block at all the order degrades to 88.66. Do not re-brief the partial-block variants; PRESET is closed (-O3 93.41, cdk -G0 82.8). PARKED at that lever.
-// best 93.41% (164 bytes = retail's 41 insns, store order and every relocation retail's; the whole residual is the 'addiu v0,zero,3' position and the v1/a0 rotation it causes). Round 664 re-measured the body live at 93.41 / 164 / 41 and added no new axis: levers.md h-a-return-constant-leads-the-store-group-only-in-retail closes source order (24/24), the do-block variants (full, partial, return-inside), volatile, u8 nRet and preset (-O3 93.41, cdk -G0 82.8), and the mechanism is that retail's (set (reg 2) (const 3)) is already live BEFORE the store group in RTL, which no 'return const' emits - cc1 puts it after the last register-needing store, so the first store constant's register is v0 instead. PARKED at that lever; a match needs a source value that survives cse holding 3, which is not a return constant.
-// best 93.41% (164 bytes = retail's 41 insns, store order and every relocation retail's; residual is the 'addiu v0,zero,3' position and the v1/a0 rotation it causes). PARK LANE re-measured this body live at 93.41 / 164 / 41 and spent its budget on the two shapes the earlier matrices had not combined, both negative:
-// (1) the pStateFrames constant (0x80) in a named single-use local with 'return 3' INSIDE the do-block (aim: break the constant's glue that makes the 88.66 return-inside shape mis-order its stores) = 93.39 / 164 / 41. The named constant does survive cse and does hoist to the block head, but into $a0 - not $v0 - so the 3 still sinks past the transient constants (v0) and the only change from 93.41 is the constant load's position/split (li a0,128 first, then x's lui/ori in v0, z's in v1, the 3 after the pStateIds store).
-// (2) 'do { nResult = 3; } while (0);' placed BEFORE the store group, body outside the block (aim: a label between the set and the return so cprop cannot substitute the constant) = 88.66 / 164 / 41. The loop optimizer deletes the empty do-block before cse, so no label survives, the set is folded to the return and the store group degrades to the no-block order (state after pStateFrames). This closes the last 'put a block boundary between the 3 and the return' idea; note that gcc also deletes a do-block whose body is only the constant assignment, i.e. the block cannot be used as an EBB fence.
-// Both measured on the live body with the unit's own flags; no permuter run (93.41 is below the 99% threshold and rounds 202/312 already ran 2111+ iterations from this exact body). PARKED at h-a-return-constant-leads-the-store-group-only-in-retail; the residual stays one circular cause: the 3 must be born in RTL before the store constants to take $v0, and every source value that could do that is either deleted by cse or sinks after v0's last use.
-// best 93.41% (164 bytes = retail's 41 insns). Round 745 park lane re-measured the body live at 93.41 / 164 / 41
-// and spent its budget on the one shape levers.md h-a-single-use-mask-local-is-not-propagated-and-re-schedules-
-// the-block suggests for a constant: the return value in a named single-use local defined as the body's FIRST
-// statement with 'return nState;' last and NO do-block (the mask lever's winning shape, which keeps its local).
-// = 88.66 / 164 / 41: cse folds the local to the exit set anyway ('li' of the constant is still the last
-// instruction, in $v0), so a return use is not kept the way an 'and' use is, and the single block also lets
-// sched2 hoist the pStateFrames store off the group tail (x,y,pStateIds,pStateFrames,state,z,stateIndex).
-// That closes the lever's counter-observation for a return constant: $v0 cannot be made live across the store
-// group from C, and the do-block is what holds retail's store order. PARKED unchanged at
-// h-a-return-constant-leads-the-store-group-only-in-retail.
-// best 93.41% (164 bytes = retail's 41 insns). Round 730 park lane re-measured this body live at 93.41 / 164 / 41 and read the tail against retail's: the emitted constant/store interleave is already retail's 1-for-1 (x, y, pStateIds, pStateFrames-const, state, z, stateIndex, pStateFrames-store), so the residual is ONE cause - retail's (set (reg 2) (const 3)) is live before the group, so its four constants rotate through $v1 and z through $a0 while ours take $v0/$v1 and the 3 is emitted last. levers.md h-a-return-constant-leads-the-store-group-only-in-retail owns it: every 'return const' set is emitted after the last register-needing store (measured 93.41), 'return 3' inside the do-block gives the 3 early but loses the store order (88.66), a named pStateFrames constant plus return-inside is 93.39 ($a0, not $v0), all 24 trailing-store source orders keep the 3 last, the EBB-fence do-block before the group is deleted by loop.c (88.66), and -O3 93.41 / cdk -G0 82.8 close the preset axis. No permuter run: 93.41 is below the 99% threshold and rounds 202/312 already ran 2111+ iterations from this exact body. Stub is convertible (no dlabel, nothing after .size); park stands at that lever.
+// 98.90%, 164 bytes = retail. Residual: retail loads the return value (li v0,3) right after the two
+// lui/ori pairs, so x/y/pStateIds/pStateFrames go through v1 and z through a0; ours loads 0x80
+// first and the 3 later, in v0. Statement order swept (159 of 5040 orders, best kept here; natural
+// struct order is worse), permuter 4 min NONE. The sibling misc7 func_80080A28 (same store group,
+// return 3) matched by store order alone.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc6", func_8007FC8C);
 #else
@@ -1666,15 +1545,13 @@ int func_8007FC8C(int index) {
 
     WorldMapSetupPrimTemplates(&pRoot->groups[9], pRoot->groups[9].pPrims[0], pRoot->groups[9].pPrimHeader->count);
     WorldMapSetupPrimTemplates(&pRoot->groups[10], pRoot->groups[10].pPrims[0], pRoot->groups[10].pPrimHeader->count);
-    do {
-        pActor->x = 0x1498000;
-        pActor->y = 0xFFF80000;
-        pActor->pStateIds = (void *)-0x800;
-        pActor->state = 0;
-        pActor->z = 0x4AF2000;
-        pActor->stateIndex = 0;
-        pActor->pStateFrames = (void *)0x80;
-    } while (0);
+    pActor->pStateFrames = (void *)0x80;
+    pActor->state = 0;
+    pActor->x = 0x1498000;
+    pActor->stateIndex = 0;
+    pActor->z = 0x4AF2000;
+    pActor->y = 0xFFF80000;
+    pActor->pStateIds = (void *)-0x800;
     return 3;
 }
 #endif
