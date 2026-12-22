@@ -656,16 +656,6 @@ int WorldMapSyncGearRideActors(u32 entryIndex) {
     return nFileSize;
 }
 
-/* Parked at 99.91% (1232 bytes, retail's size). Only the preheader hand-out of
-   two hoisted constants differs: retail li s6,0x1249 / li s4,1 / li s5,0x5C, ours
-   li s6,0x5C / li s5,0x1249 / li s4,1 (count and separator swap $s5/$s6). No
-   match: an inline basename helper (with the separator literal or as an argument)
-   is 97.3-98.0% because 0x5C is not hoisted out of the outer loop.
-   Keep in the body: FontPrintf(g_StrMovieNewline) with one argument, the hex/dec
-   choice as if/else, one variable for the path, the sector loop as a goto. */
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/movie/nonmatchings/main/misc2", func_80075D8C);
-#else
 void func_80075D8C(void) {
     s32 alignedIndex;
     s32 remainder;
@@ -675,10 +665,8 @@ void func_80075D8C(void) {
     s32 count;
     s32 hexMode;
     s32 showName;
-    s32 size;
     char* pFileName;
     char* pCursor;
-    s32 separator;
     MovieDrawBuffer* pBuffer;
 
     MovieClearFrameBuffer();
@@ -687,7 +675,6 @@ void func_80075D8C(void) {
     ArchiveSetIndex(0, 0);
     hexMode = 0;
     showName = 0;
-    separator = '\\';
     do {
         count = 0x1249;
         pBuffer = &g_MovieDebugDrawBuffers[0];
@@ -729,13 +716,14 @@ void func_80075D8C(void) {
             showName = 1 - showName;
         }
         j = entry;
-sectorLine:
-        {
+        do {
             if (WorldMapSyncGearRideActors(j) == 0) {
                 if (hexMode) {
                     FontPrintf(D_80070474, j);
+                    j++;
                 } else {
                     FontPrintf(D_80070488, j);
+                    j++;
                 }
             } else {
                 if (hexMode) {
@@ -749,14 +737,12 @@ sectorLine:
                     } else {
                         pFileName = ArchiveGetFilePath(j + 1);
                         if (pFileName != NULL) {
-                            if (*pFileName != '\0') {
-                                pCursor = pFileName;
-                                while (*pCursor != '\0') {
-                                    if (*pCursor == separator) {
-                                        pFileName = pCursor + 1;
-                                    }
-                                    pCursor++;
+                            pCursor = pFileName;
+                            while (*pCursor != '\0') {
+                                if (*pCursor == '\\') {
+                                    pFileName = pCursor + 1;
                                 }
+                                pCursor++;
                             }
                             FontPrintf(D_800704C4, pFileName);
                         } else {
@@ -770,10 +756,9 @@ sectorLine:
                         FontPrintf(D_800704D4, WorldMapSyncGearRideActors(j));
                     }
                 }
+                j++;
             }
-            j++;
-        }
-        if (j < entry + 0x14) goto sectorLine;
+        } while (j < entry + 0x14);
         FontPrintf(g_StrMoviePushCircleToMenu);
         if (g_MovieHeapDebugEnabled > 0) {
             HeapDebugDump(1, 0, 6, 0x808D);
@@ -789,7 +774,6 @@ sectorLine:
     } while (action != 2);
     ArchiveSetIndex(alignedIndex, remainder);
 }
-#endif
 
 
 
