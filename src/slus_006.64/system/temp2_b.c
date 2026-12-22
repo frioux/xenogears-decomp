@@ -15,16 +15,6 @@ extern void* g_GfxCurWorkBufferEnd;
 
 // Queues one semi-transparent textured quad per record of the dirent. This unit reaches
 // g_GfxCurWorkBuffer absolutely (see the top of the file).
-// Parked at 96.87% (552 bytes, 138/138 insns = retail). setXYWH/setUVWH and `y0` loaded
-// before `x0` are what matched the saved registers. Residual (14 diff lines): retail loads
-// texPageX straight into s1 (`lhu s1,22(a2)`; `andi s1,s1,0xffc0`) and shifts the lsb into
-// v1; here it goes through u in v1 and the shift lands in v0. Plus `sw zero,20(sp)` /
-// `li t1,4` swap around the beqz. Writing texPageX as one inline expression (as
-// ResourceHelperGetSpriteList does) spills h instead of u: 83%. Loading u early, other
-// casts/types for u/w/h/x0 and declaration order do not fix that.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2_b", func_80026BA4);
-#else
 void func_80026BA4(MenuResourceDirectory* dir, u32 index, s32 x, s32 y, u_long* ot) {
     MenuResourceDirentTextureMetadata* pDirent;
     MenuResourceTextureMetadata* pData;
@@ -36,19 +26,14 @@ void func_80026BA4(MenuResourceDirectory* dir, u32 index, s32 x, s32 y, u_long* 
     s32 w;
     s32 h;
     s32 v;
-    s32 u_shifted;
-    s32 texPageX_lsb;
     s32 texPageX;
     s32 texPageY;
     s32 texPageId;
     s32 u;
 
-    pDirent = (MenuResourceDirentTextureMetadata*)(dir->offsets[index] + (unsigned)dir);
+    pDirent = (MenuResourceDirentTextureMetadata*)(dir->offsets[index] + (u32)dir);
     count = pDirent->count;
-    if ((u8*)((POLY_FT4*)g_GfxCurWorkBuffer + count) >= (u8*)g_GfxCurWorkBufferEnd) {
-        return;
-    }
-    if (count == 0) {
+    if ((POLY_FT4*)g_GfxCurWorkBuffer + count >= (POLY_FT4*)g_GfxCurWorkBufferEnd) {
         return;
     }
 
@@ -60,34 +45,25 @@ void func_80026BA4(MenuResourceDirectory* dir, u32 index, s32 x, s32 y, u_long* 
         setlen(pPrim, 9);
         setcode(pPrim, 0x2D);
 
-        u_shifted = pData->u << 0x10;
-        if (pData->texPageId != 0) {
-            texPageX_lsb = u_shifted >> 0x12;
-        } else {
-            texPageX_lsb = u_shifted >> 0x14;
-        }
-        u = pData->texPageX;
-        texPageX = (s16)(u & 0xFFC0) + texPageX_lsb;
+        u = (s16)pData->u;
+        u = pData->texPageId ? u >> 2 : u >> 4;
+        texPageX = (s16)(pData->texPageX & 0xFFC0) + u;
         texPageY = (s16)(pData->texPageY & 0xFF00) + pData->v;
-
         v = pData->v;
         texPageId = pData->texPageId;
         w = (s16)pData->width;
         h = (s16)pData->height;
-        y0 = pData->y;
         x0 = (s16)pData->x;
+        y0 = pData->y;
         u = (s16)pData->u;
-
         pPrim->clut = GetClut(pData->clutX, pData->clutY);
         pPrim->tpage = GetTPage(texPageId, 0, texPageX, texPageY);
-
         setXYWH(pPrim, x0 + x, y0 + y, w, h);
         setUVWH(pPrim, u, v, w, h);
 
         AddPrim(ot, pPrim);
     }
 }
-#endif
 
 
 
