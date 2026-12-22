@@ -87,7 +87,7 @@ typedef struct {
     /* 0x1C */ BattleMisc22ImageRow *pRows; // region rows, indexed by rect28.y + row
     /* 0x20 */ s16 divisor; // second argument of pInterpolate
     /* 0x22 */ s16 offset; // third argument of pInterpolate
-    /* 0x24 */ s32 (*pInterpolate)(u16 angle, s16 divisor, s16 offset); // one of the BattleOffsetBy* helpers
+    /* 0x24 */ s16 (*pInterpolate)(u16 angle, s16 divisor, s16 offset); // one of the BattleOffsetBy* helpers
     /* 0x28 */ BattleMisc22Rect rect28;
 } BattleMisc22Image; // Size: 0x30
 
@@ -376,7 +376,7 @@ BattleMisc22Image *func_800A3640(BattleMisc22Image *pArg, void *pSource, s32 mod
                                  BattleMisc22ImageRow *pRows, u16 areaX0, u16 areaY0, u16 red0,
                                  u16 areaX1, u16 areaY1, u16 red1, u16 rectX, u16 rectY,
                                  s32 width, s32 height, s16 angleStep, s16 divisor, s16 offset,
-                                 s32 (*pInterpolate)(u16 angle, s16 divisor, s16 offset)) {
+                                 s16 (*pInterpolate)(u16 angle, s16 divisor, s16 offset)) {
     RECT rect;
     u16 modeSel = mode;
     u16 w = width;
@@ -566,145 +566,17 @@ BattleMisc22Image *func_800A3640(BattleMisc22Image *pArg, void *pSource, s32 mod
 extern void func_80026F44(s32 count, s32 level, u16 *pDst, u16 *pSrc);
 extern u32 func_80026FE8(s32 count, s32 level, u16 *pDst, u16 *pSrc, u16 *pSrc2);
 
-// best 92.69% (1028 bytes = retail's exact size, 257 insns, 62 differing rows).
-// ROUND 666 PERMUTER (base 1337 -> 1317, one 3-minute run from this body) found ONE
-// edit worth 4 rows and it is kept in the body: loop B's source index written
-// `+ 3 * (srcRect.y + y) - -(srcRect.x + x)` instead of `+ (srcRect.x + x)`. It is
-// the same value; it must flip an `addu` operand order. Any edit that makes
-// loop B's chain match must be proved against the ORIGINAL .s operand order before
-// porting, per the permuter rule.
-// ROUND 666 FOUND THE SIZE: the parked body is the WRAPPING form
-// (`if (frame != pArg->prevFrame) { <all work plus the two pSource exits> }
-// return (s16)level;`) with ONE return at the tail. Two identical
-// `return (s16)level;` statements - one closing the if-body, one after it - make
-// gcc emit a SECOND exit block, and that is what cost the 4 bytes and 259/1040:
-// deleting the inner one is 1040/260 -> 1028/257 and 91.64 -> 92.61. The wrapping
-// form is also the only shape with retail's branch POLARITY (`beq s1,v0` to an
-// exit block; the early-return form emits `bne <body> / li v0,0x1 / j / move
-// v0,s1`, 91.62 / 1036 / 259).
-// The equal path is now free of both the `j` and the `move v0,s1`: with the tail
-// return spelled `(s16)level` gcc does NOT fold it onto the compared `frame` (that
-// fold, lever i-equal-field-return-cannot, only happens when the equal path has a
-// return of its own), it branches into the shared `sll v0,s2,16 / sra v0,v0,16`
-// block instead - retail branches straight to the epilogue (v0 already holds
-// prevFrame). That is a branch TARGET difference, 0x3e0 vs 0x3e8, and costs no
-// instructions; the leftover rows around it are reorg placement (`li v0,0x1` in
-// the beq's delay slot where retail has a `nop` and the `li` one row later).
-// WHAT IS STILL OPEN (66 rows, three clusters, all allocator/reorg, none size):
-// 1. entry `sll v0,v0,0x10` vs retail `sll v0,s2,0x10` - copy propagation of the
-//    just-returned callback result; this one DOES differ in encoding, so it has to
-//    go for a byte match (the old note called it harmless, it is not).
-// 2. the equal-path branch target above.
-// 3. the two copy loops: retail hands the invariants out as t1=pSource,
-//    t2=pArg->pResultPixels, t3=pSource->pPixels and materialises `sll a2,a3,1`
-//    (the dst row offset) in the loop head; this body gets a1 for pResultPixels
-//    and t2 for pPixels, which drags `mflo a2`->a0, the two address chains and
-//    loop B's expression order with it. u32 vs s32 dstAddr/srcAddr: measured, no
-//    change (91.64 / 1040 / 260 at the time).
-// Measured dead on the u16-level body (earlier rounds):
-// - `return pArg->prevFrame;` at the equal path (261 / 1044, worse): cse does not
-//   merge the two loads across the branch, so it prints a second `lhu v0,24(s0)`.
-// - ROUND 657: dropping the `prevFrame` local entirely and writing the check as
-//   `if (frame == pArg->prevFrame) return pArg->prevFrame;` is BYTE-IDENTICAL to
-//   the local form (91.62 / 1036 / 259, same 129 differing lines) - cse's
-//   record_jump_equiv folds the returned field onto the compared `frame`, so the
-//   equal arm is `j <epilogue> / move v0,s1` and the raw `lhu v0,24(s0)` is not
-//   what gets handed back. The parked body keeps this shorter spelling.
-// - the wrapping form with a `return pArg->prevFrame;` block after the if
-//   (`if (frame != prevFrame) { <all work> return (s16)level; } return
-//   prevFrame;`) is 1040 / 260 / 91.64: that block sits after the truncating exit
-//   and needs a `j` over it, which is exactly the 4 bytes / 2 insns the single
-//   shared tail above recovers. Same for spelling the tail `return (s16)level;`
-//   twice (byte-identical to the prevFrame form).
-// - the EARLY-return form (`if (frame == pArg->prevFrame) return pArg->prevFrame;`
-//   then the body) is 1036 / 259 / 91.62 and keeps the record_jump_equiv fold.
-// - s32 level is 90.65 -> ROUND 647: `u16 level` instead of `s32 level` is worth
-//   +1% on every shape, because with an s32 level every use of it truncates and
-//   cse collapses it onto the HImode view, which costs a `move v1,s2` for the
-//   0x18 store; with u16 level the store is retail's bare `sh s2,0x18(s0)`.
-// Facts that still hold (measured in earlier rounds): the callback returns
-// something wider than s16, so `level` (wide) and `frame` (s16) are two
-// variables; loop B's source address needs the embedded assignment
-// `*(pSrcRow = pRows + 3 * (srcY + y) + (srcX + x))`; case 1 needs the
-// pixelCount in its own s16 local; pDstBase/pSrcBase must be locals assigned
-// before the mode test; the u32-cast loop spelling carries retail's index-first
-// `addu` operand order where the realistic typed loops emit the base first
-// (89.29 at the same size). Presets for the residual: gcc 2.7.2-cdk 86.68,
-// plain 2.7.2 cannot compile this unit's C. The lib_gear twin func_801E1258 is
-// the same function (parked 93.34% there with the s16-return spelling, whose
-// 93.34 body is 90.28 here).
-// ROUND 688 (lane): re-measured 92.69% / 1028 bytes / 257 insns = retail's exact
-// size, 62 differing rows. Three clusters, all allocator:
-// 1. entry `sll v0,s2,0x10` where ours reads v0 (copy propagation of the
-//    just-returned callback value);
-// 2. the equal-path branch TARGET 0x3e8 vs 0x3e0 (no instruction difference);
-// 3. the two copy loops' register map.
-// MEASURED THIS ROUND:
-// (a) `frame` declared before `level` plus an explicit `(s16)level` cast is
-//     BYTE-IDENTICAL to the base body (92.69 / 62 rows), so cluster 1 is not a
-//     declaration-or-cast question.
-// (b) loop B written realistically as `pArg->pRows[srcRect.y + y].pixels[srcRect.x + x]`
-//     is BYTE-IDENTICAL to the old `*(pSrcRow = pRows + 3*(srcY+y) - -(srcX+x))`
-//     chain; kept, and the now-unused pSrcRow local removed.
-// (c) loop A written the same realistic way (`pDstBase[..] = pSrcBase[..]`) is
-//     1016 bytes / 254 insns, three instructions SHORT: gcc folds x*2 and the row
-//     scales of the two chains, so the per-index u32 chain (this body) is what emits
-//     retail's 24-instruction loop. Do not retry the subscript form for loop A.
-// (d) cc1 -O2 -G8 -da -dl -dg on this body reads the tie: pArg `71 in 16` (s0),
-//     frame `100 in 17` (s1), level `75 in 18` (s2), pSource `73 in 9` (t1) - the
-//     callee-saved set already IS retail's - and only the three loop registers
-//     differ: pPixels `81 in 10` (t2) and pResultPixels `82 in 5` (a1) against
-//     retail's t3 / t2, with x*2 in v0 against retail's a1. refs/live: 82 =
-//     2*4/35 = 0.229 ranks ABOVE 81 = 2*7/78 = 0.179, so pResultPixels takes a
-//     caller-saved register and the chain pseudos absorb whatever is left (t3 is
-//     never used). Closing it needs either rank to move, and retail's own stream
-//     (one load in the then-block preheader, x*2 materialised once) pins both, so
-//     the park is allocator-closed rather than a missing spelling.
-// Still true from round 666: the wrapping form with ONE tail `return (s16)level;`
-// is what makes the size (a second return costs 4 bytes / 2 insns), `u16 level`
-// (not s32) is worth +1%, and loop B's source address keeps its own chain so the
-// load stays in the inner loop.
-// LANE b22: re-un-parked and re-measured at exactly round 688's numbers (92.69% /
-// 1028 bytes / 257 insns = retail's size, 62 differing rows). Four more bodies, all
-// BYTE-IDENTICAL to the park (so none of them is a lead):
-// - `do { <inner body> } while (0);` around loop A's five statements;
-// - an empty `do { } while (0);` between loop A's address chain and its store;
-// - `frame = (level = pArg->pInterpolate(...));` as one statement, which is the
-//   other plausible spelling of the two-variable truncation (the residual
-//   `sll v0,v0,0x10` against retail's `sll v0,s2,0x10` is copy propagation of the
-//   just-returned call value and is not reachable through the assignment form);
-// - gcc 2.7.2-cdk re-screened: 83.59 (was 86.68 on an older body), so the residual
-//   is not a preset question either.
-// The barrier lever (do-while re-ranks a caller-saved block) is neutral here: loop
-// A's rect fields and both base pointers are single-block locals already, so the
-// block boundary has nothing to re-rank. Parking as allocator-closed.
-// ROUND 744: the two-variable split is NOT needed - a SINGLE `s16 frame` assigned
-// the callback's s32 return (`frame = pArg->pInterpolate(...)`, `pArg->prevFrame =
-// frame;`, every return `return frame;`) is BYTE-IDENTICAL to the u16-level body
-// (92.69 / 1028 / 257 / 62 rows), including retail's `sh s2,0x18(s0)` store, so the
-// wide value has no source reality either; the parked body below is that simpler
-// form. Cluster 1 is consequently not a variable-identity question at all: the
-// `sll` reads the just-returned `$v0` under every spelling (single s16 frame,
-// two-variable, cast, assignment-expression).
-// Also measured this round on loop A (neither is a lead): pointer-chain spelling
-// (`pDst = pDstBase + (dstRect.y + y) * pSource->rect28.w + dstRect.x + x;` with a
-// `*pDst = *pSrc;` store) is 92.58 / 1028 / 62 rows, same size, worse; and naming
-// the two row products first (`dstRow = (dstRect.y + y) * pSource->rect28.w * 2;`
-// before the base chains, address = `dstRow + dstAddr`) is BYTE-IDENTICAL to the
-// park - the row mults are tree temporaries, so their statement position is free.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc22", func_800A3E98);
-#else
+// Advances an animated image and redraws it when the interpolated frame changed, then copies the
+// part of it that overlaps pSource into that image's pixels. Returns the frame, -1 when unused.
 s32 func_800A3E98(BattleMisc22Image *pArg, s32 arg1) {
     BattleMisc22Image *pSource;
     BattleMisc22Rect srcRect;
     BattleMisc22Rect dstRect;
     s16 frame;
     s16 pixelCount;
-    s32 y;
-    s32 x;
-    u32 dstAddr;
-    u32 srcAddr;
+    s32 result;
+    int x;
+    int y;
     u16 *pDstBase;
     u16 *pSrcBase;
 
@@ -719,7 +591,8 @@ s32 func_800A3E98(BattleMisc22Image *pArg, s32 arg1) {
         return frame;
     }
 
-    if (frame != pArg->prevFrame) {
+    result = pArg->prevFrame;
+    if (frame != result) {
         pArg->prevFrame = frame;
 
         switch (pArg->mode) {
@@ -779,30 +652,25 @@ s32 func_800A3E98(BattleMisc22Image *pArg, s32 arg1) {
                 pSrcBase = pArg->pResultPixels;
                 for (y = 0; y < dstRect.h; y++) {
                     for (x = 0; x < dstRect.w; x++) {
-                        dstAddr = dstRect.x * 2 + (u32)pDstBase;
-                        srcAddr = srcRect.x * 2 + (u32)pSrcBase;
-                        dstAddr = x * 2 + dstAddr;
-                        srcAddr = x * 2 + srcAddr;
-                        *(u16 *)((dstRect.y + y) * pSource->rect28.w * 2 + dstAddr) =
-                            *(u16 *)((srcRect.y + y) * pArg->rect28.w * 2 + srcAddr);
+                        (pDstBase + dstRect.x + x)[(dstRect.y + y) * pSource->rect28.w] =
+                            (pSrcBase + srcRect.x + x)[(srcRect.y + y) * pArg->rect28.w];
                     }
                 }
             } else {
                 for (y = 0; y < dstRect.h; y++) {
                     for (x = 0; x < dstRect.w; x++) {
-                        dstAddr = dstRect.x;
-                        dstAddr = dstAddr * 2 + (u32)pDstBase;
-                        dstAddr = x * 2 + dstAddr;
-                        *(u16 *)((dstRect.y + y) * pSource->rect28.w * 2 + dstAddr) =
+                        (pDstBase + dstRect.x + x)[(dstRect.y + y) * pSource->rect28.w] =
                             pArg->pRows[srcRect.y + y].pixels[srcRect.x + x];
                     }
                 }
             }
         }
+
+        result = frame;
     }
-    return frame;
+
+    return result;
 }
-#endif
 
 
 
