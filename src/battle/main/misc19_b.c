@@ -198,61 +198,11 @@ void BattleInitItemInventoryAndConditionMasks(void) {
     g_GameState.conditionRows[10].unk1B = 7;
 }
 
-// PARKED 97.74% (536 bytes = retail's size, 134 insns, 96 differing lines, every one a
-// register name). Residual = three allocator placements, each already closed either by
-// arithmetic on retail's own stream or by a measured probe:
-// (1) the loop's caller-saved rotation - retail count=$a0, temp i*0x170=$a1, p=$a2;
-// ours temp=$a0, p=$a1, count=$a2. CORRECTS the older note here: p (pseudo 77, 20 refs
-// over 34 insns = 2.353) and the temp (84, 6/6 = 2.0) are NOT block-local - both sit in
-// the 14-entry global allocno list, ranked above count (73, 19 refs over 63 insns =
-// 1.206) and below max (87, 16/20 = 3.2) and cur (88, 16/18 = 3.556), and -dg's order
-// `88 87 77 84 73 74 136 86 72 135 137` is strictly monotone in
-// floor_log2(refs)*refs/live, so this is the global quotient, not local-alloc's scan
-// start. Retail's count in $a0 needs a quotient over cur's 3.556, i.e. a live range
-// under 21 insns at 19 refs on a counter retail's own loop carries over 63: 2.95x, park
-// (a-a-near-miss-allocno-quotient's 2x rule).
-// (2) the tail's callee-saved mirror - retail limit=$s0 / drop=$s1 / arg0=$s2; ours
-// arg0=$s0 / drop=$s1 / limit=$s2. Same dump: flags 0.5 -> $v1, arg0 (72, 6 refs over 97)
-// 0.124 -> $s0, drop (135, 3/25) 0.12 -> $s1, limit (137, 3/34) 0.088 -> $s2, monotone;
-// retail needs limit handed out before arg0, i.e. limit's live range under 24 insns,
-// while retail's own `li s0,0xa` .. `slt v0,v0,s0` spans the rand call (37 insns).
-// (3) the three mfhi/mflo read-backs - retail reads them in place (mflo v1), 2.7.2
-// writes a reload scratch (mflo t1). PROVEN on this body by -da -dl: the copies print as
-// `(insn 333 ... (set (reg:SI 9 t1) (reg:SI 65 lo)) -1 (nil))` and `(insn 336 ...
-// (reg:SI 64 hi)) -1 (nil))`, numbered past the function's own stream (it ends at 300)
-// with no generating insn, so they are reload's, not allocnos; lever
-// f-a-27x-mflo-destination-is-a-reload-scratch-not-an-allocno.
-// Measured dead over rounds 426/556/565/576, do not repeat: i declared before count;
-// max/cur hoisted to function scope; max/cur assignment order (cur first); u8 drop;
-// base-first &g_BattleCurWorkBlock->slots[i] (97.70 - it also loses retail's
-// addu a2,a1,v1 operand order) against the index-first cast kept below (97.74); the two
-// flag reads as g_BattleWorkBlock[i].state.flags (97.55 - loses retail's
-// lui $at / addu $at form) against the g_BattleSlotConditions[i][0] extern the sibling
-// units misc18/misc19_r1 use (kept); an empty do-while barrier at the top of the
-// function re-ranks block-locals only and cannot reach a loop-carried counter.
-// The second *arg0 read needs the volatile-lvalue cast or gcc CSEs it away and the body
-// comes out 4 bytes short of retail. Preset: this body scores 2.7.2 97.74 / 2.6.0 97.96
-// / 2.7.2-cdk 94.63, and the unit screen under 2.6.0 is MIXED (BattleResetSlotEffectWords
-// 99.64, BattleDecrementGearPartUse 99.79, BattleInitItemInventoryAndConditionMasks
-// 99.38, BattleSetCommandCodeForSlotKindFlag 99.96, only BattleResetActorStats and
-// BattleSetActorScaledHp stay 100.00), so the preset switch that would fix (3) is not
-// available for this file. Re-measured unchanged in rounds 576/614/641/662: 97.74% / 536
-// bytes / 134 insns, and -O3 measures the same 97.74 while -G0 does not compile. The
-// two older half-verdicts this note used are replaced by the -da/-dl dump above: the
-// rotation is the global allocno quotient (a-a-near-miss-allocno-quotient /
-// a-lreg-dump-gives-the-), not a-whole-caller-saved-rotation-in-a-counting-loop, and
-// the mflo destinations are reload scratch under 2.7.2. permute.sh cannot
-// help this body: its randomizer rejects it before the first candidate ("conversion to
-// non-scalar type requested" from the randomized base), while the parked base.c compiles
-// clean under the unit's own cc1. Round 695: that is the permuter's own cpp, not the casts -
-// its preprocessed temp is 2489 lines where plain `cpp` on the same base.c gives 2241, so the
-// base never reaches cc1. Also measured in round 695: an explicit `u32 offset = i * sizeof(...)`
-// local in the loop is byte-identical (97.74 / 536 / 134), and 2.7.2-cdk with -G0 compiles this
-// body and scores 91.12. Round 741 re-measured un-parked at 97.74 / 536 / 134 (96 differing
-// lines) and added two more byte-identical dead ends on the two axes the note's arithmetic
-// leaves open: the tail's three locals declared limit-first (the hand-out is quotient-monotone,
-// so the pseudo number does not matter), and `u32 offset` hoisted OUT of the loop and assigned
-// at its head (gcc forwards the single def, so the allocno is unchanged).
+// PARKED 97.96% under gcc 2.6.3 (97.74 under 2.7.2), 536 bytes / 134 insns, exact size. Residual:
+// retail keeps arg0 in s2 and limit (0xA/0x3C) in s0; ours is the reverse (s1 = drop matches). The
+// unit's six matched functions are all 100 under 2.6.3, so it looks like a 2.6.3 unit. Ruled out:
+// ternary / if-else assignment of limit, declaration order and scope, dropping the flags local,
+// array indexing for the entry.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc19_b", func_8009B46C);
 #else
@@ -303,7 +253,7 @@ void func_8009B46C(u16* arg0) {
         s32 limit = 0xA;
 
         if (count != 0) {
-            *arg0 = *(volatile u16*)arg0 + count * (*arg0 >> 1);
+            *arg0 += count * (*arg0 >> 1);
         }
         flags = g_BattleActingSlot->accessoryEffectFlags5;
         drop = (flags & 0x400) ? 4 : 3;
