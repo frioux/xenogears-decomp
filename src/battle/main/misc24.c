@@ -54,11 +54,12 @@ typedef struct {
 } BattleActorBuffer; // Size: 0x8
 
 // One 0x70-byte entry of the per-actor entry array BattleAllocateTrails
-// allocates; only the sprite index and the word at +8 are initialised here.
+// allocates (misc21.c's BattleTrail); only the sprite index and pQuad are initialised
+// here.
 typedef struct {
     /* 0x00 */ s16 spriteIndex; // negative = the entry is idle
     /* 0x02 */ u8 unk02[0x6];
-    /* 0x08 */ u32 unk8;
+    /* 0x08 */ u32 pQuad;
     /* 0x0C */ u8 unk0C[0x64];
 } BattleTrail; // Size: 0x70
 
@@ -133,7 +134,7 @@ void BattleAllocateTrails(BattleActor *pActor) {
         pTrails = HeapAlloc(pActor->numTrails * sizeof(BattleTrail), 0);
         for (i = 0; i < pActor->numTrails; i++) {
             pTrails[i].spriteIndex = -1;
-            pTrails[i].unk8 = 0;
+            pTrails[i].pQuad = 0;
         }
         pActor->pTrails = (mem_addr)pTrails;
     }
@@ -1911,7 +1912,7 @@ typedef struct {
     /* 0x2 */ u8 opcode;
     /* 0x3 */ u8 index;
     /* 0x4 */ u8 enable; // most opcodes release or switch off entry `index` when this is 0
-    /* 0x5 */ u8 unk5;
+    /* 0x5 */ u8 isVisible; // opcode 7: bit 0 becomes the visibility of sprite `index`
 } BattleStepHeader; // Size: 0x6
 
 // Opcode 1: start one of the actor's sprite animations at a point of its model.
@@ -2235,7 +2236,7 @@ void BattleRunActorStepScript(BattleActor *pActor, u8 *pPool, u8 *quadIndex) {
             pActor->pScriptCursor += 4;
             break;
         case 7:
-            pActor->pSprites[pCommand->header.enable].isVisible = pCommand->header.unk5 & 1;
+            pActor->pSprites[pCommand->header.enable].isVisible = pCommand->header.isVisible & 1;
             pActor->pScriptCursor += sizeof(BattleStepHeader);
             break;
         case 8: {
