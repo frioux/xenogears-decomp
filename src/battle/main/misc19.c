@@ -76,30 +76,19 @@ u16 FieldScriptClearAnimationOverrideIfFlag16(u8 arg0) {
     }
     return ret;
 }
-// The odd tail (`hasSum` and two identical arms) keeps `sum` live past the byte copy,
-// which is what makes cc1 emit retail's `move` and register choice; found with
-// decomp-permuter. Returns BattleRow.chanceBonus (+0x14 of the row) plus
-// BattleTableEntry.ether (+0x5B), clamped at 100.
+// BattleRow.chanceBonus (+0x14 of the row) plus BattleTableEntry.ether (+0x5B), clamped
+// at 100.
 u8 func_8009A258(u8 arg0, u8 arg1) {
     s32 off = arg0 * 0x5F0 + 0x1058;
     u8* p = (u8*)off + (u32)g_BattleCurWorkBlock;
     u8* q;
-    short sum;
-    int hasSum;
     u8 value;
 
     p = p + arg1 * 0x28;
     q = (u8*)(arg0 * 0x170) + (u32)g_BattleCurWorkBlock;
-    sum = p[0x14];
-    sum = sum + q[0x5B];
-    value = sum;
-    hasSum = sum || value;
+    value = p[0x14] + q[0x5B];
     if (value > 0x64) {
-        if (hasSum) {
-            value = 0x64;
-        } else {
-            value = 0x64;
-        }
+        value = 0x64;
     }
     return value;
 }

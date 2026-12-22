@@ -1302,8 +1302,14 @@ void BattleActorSetModelIndex9(Actor* p) {
     p->flags |= 0x2000400;
 }
 
-// The do-while around the middle group is what gives retail its registers: without it p->z
-// loads into $a0 instead of $a1. The pointer local for p->x is needed for the same reason.
+// Retail's size. Only residual: in the camera target block p->z loads into $a0 where retail uses $a1.
+// Probe that matches: `do { y = p->y; ...; g_BattleCameraTarget = *pX; } while (0);` around the five
+// statements up to the x store (it is not a macro body: it splits the target's x/y/z). Lead: the
+// original copies p's x/y/z to the camera target through one macro or inline, or a block ends after
+// the x store. Ruled out: no pX/y locals, reading g_BattleCameraTargetY back, Vec4 and s32[] views.
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc4", func_8007A768);
+#else
 void func_8007A768(Actor* p) {
     ActorScript* pScript = p->pScript;
     s32* pX;
@@ -1316,18 +1322,17 @@ void func_8007A768(Actor* p) {
     g_BattleCameraRigRadius = pScript->cameraRadius;
     SetGeomScreen(0x200);
     r = rand();
-    do {
-        y = p->y;
-        g_BattleCameraTargetY = y;
-        pX = &p->x;
-        y -= 0x400;
-        g_BattleCameraTarget = *pX;
-    } while (0);
+    y = p->y;
+    g_BattleCameraTargetY = y;
+    pX = &p->x;
+    y -= 0x400;
+    g_BattleCameraTarget = *pX;
     g_BattleCameraPosY = y - g_BattleCameraRigYOffset;
     g_BattleCameraTargetZ = p->z;
     g_BattleCameraPos = g_BattleCameraTarget + (((rcos(r) << 2) * g_BattleCameraRigRadius) >> 12);
     g_BattleCameraPosZ = g_BattleCameraTargetZ + (((rsin(r) << 2) * g_BattleCameraRigRadius) >> 12);
 }
+#endif
 
 
 

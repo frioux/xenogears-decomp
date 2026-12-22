@@ -3,7 +3,7 @@
 
     tools/rounds/next_round.py                          # 6 lanes + 6 queued, recorded in the history log
     tools/rounds/next_round.py --dry-run --json         # just the args, record nothing
-    tools/rounds/next_round.py --kind twin --lanes 4    # auto | twin | park | fresh | big | redo
+    tools/rounds/next_round.py --kind twin --lanes 4    # auto | twin | park | probe | fresh | big | redo
     tools/rounds/next_round.py --stats                  # the pool by class, one screen
 
 Output: the `clone.sh new` tag list and the args for
@@ -14,6 +14,8 @@ subagent({workflow: "tools/rounds/brief.js", async: true, args: ...}). One lane 
   2 twin      stubs with a matched twin >= 0.98 (PORT) then 0.80-0.98 (TEMPLATE), see twin_for.py
   3 cluster   smallest member of a stub-stub family (>= 0.90 alike), so one match solves them all
   4 park      parks under 95% first (wrong-code band), then the 95-99% allocator walls
+  probe       (seated right after park) matched functions listed in reports/probes.tsv: they
+              match only with a probe, so the job is to find the natural source for it
   5 fresh     never-written stubs under 350 instructions, smallest first, 2-5 per lane
   6 big       never-written stubs of 350+ instructions, one per 60-minute lane
   7 redo      parks under 80% (or with no percentage) and noted stubs: re-measure, then rewrite
@@ -42,6 +44,7 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "tools", "scripts"))
 import not_c  # noqa: E402
+import probes  # noqa: E402
 import twin_for  # noqa: E402
 
 # Round 535: the park class fell to 23 eligible entries of 281 while rounds 530-534
@@ -61,7 +64,7 @@ BIG = 350
 ABBREV = {"battle": "b", "battling": "bt", "field": "f", "menu": "m", "world_map": "wm", "lib_gear": "lg",
           "slus_006.64": "s", "gear_shop_menu": "gs", "shop_menu": "sh", "member_change_menu": "mc",
           "movie": "mv"}
-CLASS_ORDER = ["park100", "twin", "cluster", "park", "fresh", "big", "redo"]
+CLASS_ORDER = ["park100", "twin", "cluster", "park", "probe", "fresh", "big", "redo"]
 # `park` has had 297 eligible entries for many rounds and, standing fourth in
 # CLASS_ORDER, it took every lane of rounds 417-420: 44 lanes, 7 matches (0.16 a
 # lane) while `fresh`, `big` and `redo` got no seat at all. In `auto` a single
@@ -70,7 +73,7 @@ CLASS_ORDER = ["park100", "twin", "cluster", "park", "fresh", "big", "redo"]
 # Round 420 measured the mix: with park capped at 0.6 the fresh lanes that got seats
 # matched 3 of 7 while park's 43 lanes of rounds 418-420 matched 5 (0.12 a lane). Park
 # therefore now takes at most 0.4 of an auto round.
-CLASS_SHARE = {"park": 0.35}
+CLASS_SHARE = {"park": 0.35, "probe": 0.15}
 # The park class is at its floor as PROMPT.md defines it: rounds 418-421 briefed 50 park
 # lanes for 4 matches (0.08 a lane) while big went 3 lanes/1 match and fresh 9/4. So park
 # keeps one or two seats a round and `big` - 15 eligible never-written functions of 350+
@@ -262,6 +265,20 @@ def census(history_rounds=None):
     return out
 
 
+def probed(items):
+    """The matched functions in reports/probes.tsv, shaped like census() entries."""
+    insns = {(it["unit"], it["name"]): len(it["s"]) for it in items if not it["stub"]}
+    out = []
+    for (unit, name), kinds in sorted(probes.load().items()):
+        if (unit, name) not in insns:  # not in asm/ under this unit: nothing to diff against
+            continue
+        binary, _, rest = unit.partition("/")
+        out.append(dict(unit=unit, bin=binary, func=name, insns=insns[(unit, name)], file="src/%s.c" % unit,
+                        asm="asm/%s/matchings/%s" % (binary, rest), parked=False, pct=None, note="",
+                        reason=None, noted=False, cls="probe", kinds=kinds))
+    return out
+
+
 def classify(stubs, twin_rows, clusters, items):
     """Set s['cls'] on each stub (highest class it qualifies for) and attach twin/family."""
     by = {(s["unit"], s["func"]): s for s in stubs}
@@ -354,8 +371,8 @@ def matching_asm(twin, name):
     return p if os.path.isfile(os.path.join(ROOT, p)) else None
 
 
-CLS = {"park100": "park", "twin": "twin", "cluster": "cluster", "park": "park", "fresh": "fresh", "big": "big",
-       "redo": "redo"}
+CLS = {"park100": "park", "twin": "twin", "cluster": "cluster", "park": "park", "probe": "probe", "fresh": "fresh",
+       "big": "big", "redo": "redo"}
 
 
 def lane_for(unit, funcs, cls, stubs_by, parks_hint=None):
@@ -396,6 +413,9 @@ def lane_for(unit, funcs, cls, stubs_by, parks_hint=None):
         minutes = 45 if near else 30
         extra = " | ".join("%s at %.2f percent, %d insns, note: %s" % (f["func"], f["pct"], f["insns"], note_excerpt(f, 160))
                            for f in funcs)
+    elif cls == "probe":
+        minutes = 30
+        extra = "Matched with: " + " | ".join("%s (%d insns) %s" % (f["func"], f["insns"], f["kinds"]) for f in funcs)
     elif cls == "fresh":
         # Never-written stubs are a from-scratch transcription: round 401 capped three of
         # twelve lanes at 30 minutes and all three were over 140 instructions.
@@ -457,6 +477,9 @@ def candidate_lanes(cls, elig):
             pct = lambda f: f["pct"] if f["pct"] is not None else 0.0
             chosen = pick(lo or fs, lambda f: (pct(f), f["insns"]), 2, 450)
             lanes.append(((0 if lo else 1, pct(chosen[0]), chosen[0]["insns"]), unit, chosen))
+        elif cls == "probe":
+            chosen = pick(fs, lambda f: f["insns"], 3, 450)
+            lanes.append(((chosen[0]["insns"],), unit, chosen))
         elif cls == "fresh":
             chosen = pick(fs, lambda f: f["insns"], 5, 450)
             lanes.append(((sum(f["insns"] for f in chosen) / len(chosen),), unit, chosen))
@@ -509,7 +532,7 @@ def worker(unit, tag, funcs, cls, table):
 
 def plan(args, elig, round_no):
     kinds = {"auto": CLASS_ORDER, "twin": ["twin", "cluster"], "park": ["park100", "park"],
-             "fresh": ["fresh"], "big": ["big"], "redo": ["redo"]}[args.kind]
+             "probe": ["probe"], "fresh": ["fresh"], "big": ["big"], "redo": ["redo"]}[args.kind]
     table = list(_mod("tools/scripts/preset_for.py").presets())
     want = args.lanes + args.queue
     # A class share is only worth reserving for a class that has something to offer. With
@@ -517,7 +540,7 @@ def plan(args, elig, round_no):
     # 70 units) the 0.35 park cap left 13 of 19 lane slots unused every round. Renormalise
     # the shares over the classes that have eligible entries: one available class gets the
     # whole round, all seven available give exactly the table's behaviour.
-    shares = {c: CLASS_SHARE.get(c, 1.0 - sum(CLASS_SHARE.values())) for c in kinds}
+    shares = {c: CLASS_SHARE.get(c, 1.0 - CLASS_SHARE["park"]) for c in kinds}
     open_share = sum(v for c, v in shares.items() if any(s["cls"] == c for s in elig.values()))
     taken, used, tags, out = set(), set(), set(), []
 
@@ -581,10 +604,10 @@ def record(path, round_no, lanes):
             f.write("%d\t%d\t%s\t%s\t%s\t%s\n" % (round_no, now, w["unit"], ",".join(x["func"] for x in funcs), cls, pcts))
 
 
-def stats(stubs, elig):
+def stats(stubs, probe_funcs, elig):
     rows = collections.OrderedDict((c, [0, 0, 0, 0]) for c in CLASS_ORDER)
     excl = collections.Counter()
-    for s in stubs:
+    for s in stubs + probe_funcs:
         if s["reason"]:
             excl[s["reason"]] += 1
         r = rows[s["cls"]]
@@ -612,7 +635,7 @@ def main():
     ap.add_argument("--lanes", type=int, default=6)
     ap.add_argument("--queue", type=int, default=6)
     ap.add_argument("--round", type=int)
-    ap.add_argument("--kind", choices=["auto", "twin", "park", "fresh", "big", "redo"], default="auto")
+    ap.add_argument("--kind", choices=["auto", "twin", "park", "probe", "fresh", "big", "redo"], default="auto")
     ap.add_argument("--brief-file", help="a hand-built round instead of the planner's picks: a JSON file in brief.js's args shape ({workers, queue}); recorded like any planned round so its stubs get a cooldown")
     ap.add_argument("--max-bytes", type=int, default=16000,
                     help="drop queue entries from the end until the args JSON fits (default 16000)")
@@ -629,9 +652,10 @@ def main():
     stubs = census()
     rows, clusters, c = twin_for.queue_rows(0.8)
     classify(stubs, rows, clusters, c["items"])
-    elig = eligible_stubs(stubs, history, round_no)
+    probe_funcs = probed(c["items"])
+    elig = eligible_stubs(stubs + probe_funcs, history, round_no)
     if args.stats:
-        print(stats(stubs, elig))
+        print(stats(stubs, probe_funcs, elig))
         return
     if args.brief_file:
         obj, lanes = load_brief(args.brief_file)

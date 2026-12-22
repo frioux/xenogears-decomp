@@ -190,15 +190,16 @@ s16 (*BattleGetAngleOffsetFunction(s32 arg0))(s16 angle, s16 divisor, s16 base) 
     return BattleOffsetBySin;
 }
 // Resets an actor's script state and points it at its action tables.
-// The arg1 default is dead code, but it is needed: its branch puts `negOne = -1` in a basic block
-// of its own until after scheduling, otherwise sched1 pulls the constant down to its first use.
-// What the original assigned there is unknown (the pool is the caller's only argument).
+// 74.36%, retail's size (39 insns). Only residual: retail has `li v1,-1` (negOne) as the first instruction,
+// ours is scheduled down to before its first store. Probe that matches: a dead
+// `if (arg1 == 0) { arg1 = (s32)g_BattleBlockPool; }` ahead of the stores (its branch puts negOne in a
+// basic block of its own until after sched1). Lead: something in the original ended a basic block there.
+// Ruled out: s32 negOne, assigning negOne late, literal -1, chained zero stores.
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc24", func_800AA898);
+#else
 void func_800AA898(BattleActor *pActor, s32 arg1, s32 arg2, s32 arg3) {
     s16 negOne = -1;
-
-    if (arg1 == 0) {
-        arg1 = (s32)g_BattleBlockPool;
-    }
 
     pActor->blockTag = 0xFFFF;
     pActor->parentActorSlot = 0xFF;
@@ -234,6 +235,7 @@ void func_800AA898(BattleActor *pActor, s32 arg1, s32 arg2, s32 arg3) {
     pActor->skipGroundSnap = 0;
     pActor->groundTriangleIndex = negOne;
 }
+#endif
 
 // Appends one command byte to the actor's pending command queue, or, when the
 // queue is empty, seeds the actor's current command from the source actor's

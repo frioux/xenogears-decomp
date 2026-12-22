@@ -172,9 +172,14 @@ void MenuFreeUnk438Panel(void) {
 }
 // Averages, over the seven stats, how far the character in party slot `slot` is
 // towards the values of row `index` of the stat table, weighted per character.
-// The loop is a goto: a for/while lets loop.c hoist the table address. The
-// identical if/else arms around the last count++ are a matching probe, not
-// plausible source: the extra reference to i gives it $t1 and pWeight $t2.
+// The loop is a goto: a for/while lets loop.c hoist the table address.
+// 99.40%, retail's size (75 insns). Only residual: i and pWeight swap $t1/$t2. Probe that matches:
+// identical `if (i) count++; else count++;` arms for the last count++ (one more reference to i).
+// Lead: i needs more references than pWeight. Ruled out: pWeight[i] indexing, ++i in the test,
+// pWeight++ before i++, u32 i, do/while loop.
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc10", func_801E1418);
+#else
 u32 func_801E1418(u8 slot, u8 index) {
     int i;
     u32 total;
@@ -219,11 +224,7 @@ row:
             }
         }
     } else if (value != 0) {
-        if (i) {
-            count++;
-        } else {
-            count++;
-        }
+        count++;
     }
     i++;
     pWeight++;
@@ -235,6 +236,7 @@ row:
     }
     return total / count;
 }
+#endif
 
 
 
@@ -523,17 +525,18 @@ void MenuFreeGearScreenBuffers(void) {
     HeapFree(g_Menu->pEquipmentPanel);
     MenuLoadResourceSet(3 | MENU_PANEL_FREE_OFFSET);
 }
-
-
 // The gear screen's loop: redraws when the selected party slot changes and runs
 // the sub-menu choices (gear parts, engine, frame, ride on/off).
-//
-// MENU_GEAR_FORCE_REDRAW is a matching probe, not plausible source: global.c
-// hands out $s1 by ref count weighted by loop depth, and retail gives it to
-// lastSlot rather than slot. That needs five do/while levels at the four sites.
-#define MENU_GEAR_FORCE_REDRAW(v) \
-    do { do { do { do { do { (v) = 0xFF; } while (0); } while (0); } while (0); } while (0); } while (0)
-
+// 99.66%, retail's size (453 insns). Only residual: retail keeps `slot` in $s2 and `lastSlot` in
+// $s1, ours is the mirror (global.c hands out by refs weighted by loop depth over live length, and
+// slot ranks higher). Probe that matches: each of the four `lastSlot = 0xFF;` stores wrapped in
+// five nested do {} while (0) (commit 460ba0d19). Lead: lastSlot needs more references or a deeper
+// loop, e.g. a real macro or inline "force redraw" used in a loop, or a variable shared with it.
+// slot is a local that retail reads uninitialised at the entry call; MenuInitializeGearScreenBuffers
+// returns u8. Ruled out: declaration order, other widths for slot/lastSlot, other presets, permuter.
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc10", func_801E23CC);
+#else
 u8 func_801E23CC(void) {
     u8 active;
     u8 lastSlot;
@@ -593,7 +596,7 @@ u8 func_801E23CC(void) {
                 } else {
                     MenuPlaySoundEffect(4);
                 }
-                MENU_GEAR_FORCE_REDRAW(lastSlot);
+                lastSlot = 0xFF;
                 break;
             case 1:
                 if (g_Menu->pManager->currentCharacterIDs[slot] != 7) {
@@ -602,7 +605,7 @@ u8 func_801E23CC(void) {
                 } else {
                     MenuPlaySoundEffect(4);
                 }
-                MENU_GEAR_FORCE_REDRAW(lastSlot);
+                lastSlot = 0xFF;
                 break;
             case 2:
                 if (g_Menu->pManager->currentCharacterIDs[slot] != 7) {
@@ -611,7 +614,7 @@ u8 func_801E23CC(void) {
                 } else {
                     MenuPlaySoundEffect(4);
                 }
-                MENU_GEAR_FORCE_REDRAW(lastSlot);
+                lastSlot = 0xFF;
                 break;
             case 3:
                 if (g_FieldPlayerWalkmeshMaterial == 0) {
@@ -626,7 +629,7 @@ u8 func_801E23CC(void) {
                 } else {
                     MenuPlaySoundEffect(4);
                 }
-                MENU_GEAR_FORCE_REDRAW(lastSlot);
+                lastSlot = 0xFF;
                 break;
             }
             g_Menu->pManager->shouldRenderStrings18E0[4] = 1;
@@ -670,6 +673,7 @@ u8 func_801E23CC(void) {
     g_Menu->pManager->unk3 = 0;
     return 1;
 }
+#endif
 
 
 

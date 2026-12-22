@@ -121,6 +121,10 @@ parks: objdiff-config
 	$(PYTHON) tools/scripts/parks_report.py
 endif
 
+# Matched functions that hold a compiler-steering probe: reports/probes.tsv.
+probes:
+	$(PYTHON) tools/scripts/probes.py
+
 check: clean build
 	@$(SHA256SUM) --check $(CONFIG_DIR)/checksum.sha
 	@$(PYTHON) tools/scripts/not_c.py --check
@@ -172,5 +176,5 @@ extract:
 
 ### Settings
 .SECONDARY:
-.PHONY: all clean default extract docker shell build check objdiff-config report parks snapshot progress progress-publish
+.PHONY: all clean default extract docker shell build check objdiff-config report parks probes snapshot progress progress-publish
 SHELL = /bin/bash -e -o pipefail
