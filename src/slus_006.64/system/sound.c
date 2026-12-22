@@ -2629,89 +2629,12 @@ void SoundInitializeAudioManager(AudioManager* manager) {
     manager->tickAccumulator = 0x00010000;
 }
 
-//----------------------------------------------------------------------------------------------------------------------
-// PARKED round 564: 95.14% / 544 bytes / 136 insns = retail's EXACT size, 24 differing lines, all in the one
-// store cluster after the flags walk. The whole residual is ONE cause, retail's schedule of that block: retail
-// emits 'lhu v1,0x10(fp)' + 'addiu a0,s1,0x60' at the TOP of the cluster and stores the soundId 3 insns after its
-// load, so v1 dies before the ip sum and the sum keeps v1; ours sinks 'sw v1,-0x28(s0)' to the END of the block
-// (past the fourteen zero stores), so v1 stays live, the ip sum lands in v0, the envelopes pointer is born late
-// and takes v1, and the zero-loop counter takes a0 instead of a1 (retail 'li a1,0x3' is in the flags-test delay
-// slot, ours 'li a0,0x3' in the same slot). Store order in the source already matches retail's (requestFlags, then
-// elementIndex, then soundId) and the load is already early, so nothing in the source order moves it.
-// Measured dead on this body: a do { } while (0) around the whole cluster (94.22 / 62 lines - the caller-saved
-// two-way lever reaches this pair the WRONG way, lever a-dead-if-else-block-flips-a-two-way-callee-saved-hand-out),
-// 'u16 activeFlag' + a separate store (byte-identical to the ternary), declaration order of 'count'
-// (byte-identical), aliveBits stored after the ternary (76.92 / 528 / 132), the u16-local and 'aliveBits |= bit'
-// written last (both worse), and a preset screen on the 83.91 body (2.7.2-cdk 81.24, -O3 compile-failed, -G0
-// 83.91, -O1 72.29) - the unit's gcc-2.6.0 is right. Rounds 496/506 closed the two real gaps that were here:
-// naming 'u32 mute = pManager->muteFlags;' before 'bit = 1 << i;' (91.32, which is what puts retail's
-// 'sw a2,0x10(sp)' in the beqz slot and makes retail RELOAD the active_flag halfword in '|= 4'), dropping the
-// 'do { } while (0)' wrapper around the WDS lookup, storing sndId before pWds (93.19), and dropping the u32
-// 'value' local so the soundId load and the ip sum share the short-lived v1 - and round 523 closed the lerp:
-// 'pElement->active_flag = (bit & mute) ? 0x421 : 0x401;' (bit first) gives retail's 'and v0,v0,v1' instead of
-// 'and v1,v1,v0', 94.99 -> 95.14. Do not re-enter below the soundId value's live range: it needs the store
-// adjacent to its load, and every source-order knob for that is measured out.
-// Round 583 re-measured the un-parked body: 95.14% / retail's exact 544 bytes / 136 insns / 24 differing
-// lines, the same one cause. One new measurement, byte-identical: a `do { pElement->soundId = ...; } while (0);`
-// around the load+store pair alone (2.6.0 keeps the label, round 523) does not pin it - consistent with
-// h-a-do-while-wrap-helps-by-presence-not-granularity, i.e. the sink is sched2's and the barrier's granularity
-// is not a knob. Do not re-enter without a way to make the store keep its source position.
-// Round 627 re-measured the un-parked body: 95.14% / 544 bytes / 136 insns / 24 differing lines, the same one
-// cause, and closed three more axes on it: the typed-struct spelling of the soundId load
-// ('((SoundSeqHeader*)pSeqData)->unk10', round 496's sched2-re-rank lever) is byte-identical at 95.14; an
-// 'AudioEnvelope* pEnvelopes = pElement->envelopes;' local for the zero loop, aimed at retail's EARLY
-// 'addiu a0,s1,96' at cluster position 4, folds back into the same stream at 95.13 (the base is still the late
-// $v1); and a do{}while(0) around the cluster's FIRST HALF only (status_flags..soundId) is 94.55 / 48 lines and
-// mirrors the callee-saved pair (i $s3 / voice $s5), so the barrier is not direction-controlled on either half.
-// Round 627 NEW BEST BODY (up from 24 differing lines): 544 bytes / 136 insns = retail's exact size, 12 differing
-// lines (objdiff fuzzy 94.00, LOWER than the old body's 95.14 and the closer body by the lever
-// a-three-way-rotation-is-closed-when-the-loser-needs-a-floor-log2-step's rule - read the line count and the retail
-// map, not the percentage). Found by a 3-minute permuter run (base=525 best=400) from the old 24-line body: reading
-// the script offset into a u16 local ('scriptOffset = *pScriptOffset;' placed between the durationBias and detune
-// zero stores) and summing it ('ip = scriptOffset + (u32)pSeqData;') reproduces retail's LOOP BASE/COUNTER pair
-// ('addiu a0,s1,96' + 'li a1,0x3', i.e. the envelope pointer in $a0 and the count in $a1) and keeps retail's
-// 'sw v1,-40' + 'lhu v1,0(s3)' adjacency. Semantics are unchanged - nothing writes *pScriptOffset in the interval -
-// and retail's own stream loads the offset early, so the local is likely the typed source. Residual, all one
-// schedule: retail hoists 'lhu v1,16(s8)' + 'addiu a0,s1,96' to cluster positions 3-4 (ours keeps the soundId load at
-// its source position and the store+load pair sits 8 slots late at the end of the zero run), plus the ip sum's
-// operand order ('addu v1,s8,v1' vs 'addu v1,v1,s8', unmoved by writing 'scriptOffset + (u32)pSeqData').
-// Measured dead on this body: moving the same local to the top of the cluster (30 lines / 94.90) and up to
-// 'aliveBits |= bit' (135 insns / 540 bytes / 40 lines); earlier rounds already closed barriers, typed-struct
-// spelling, the pEnvelopes local, declaration orders and the preset screen.
-// Round 659 re-measure of the round-627 body: 94.00% / 544 bytes / 136 insns / 12 differing lines, unchanged - the
-// park is live. One new measurement, byte-identical (12 lines, 94.00): the ip sum written base-first
-// ('ip = (u32)pSeqData + scriptOffset;') compiles to the same 'addu v1,v1,s8', so the retail
-// 'addu v1,s8,v1' is the local-alloc tie of lever b-a-dying-temp-result-is-tied-by-local-alloc, not a
-// source-order question. Residual is one sched2 placement: retail hoists 'lhu v1,16(s8)' + 'addiu
-// a0,s1,96' to cluster positions 3-4 and keeps the soundId store adjacent to its load, ours sinks the
-// store+the scriptOffset load 8 slots to the end of the zero run. No park-budget left to re-open it.
-// Round 683 NEW BEST body: 98.01% / 544 bytes / 136 insns (retail's exact size) / 6 differing lines, up from
-// round 627/659's 94.00 / 12 lines. The axis that was missing: the script-offset read belongs at the TOP of the
-// cluster, not between durationBias and detune, and the soundId load wants its own u16 local declared before
-// requestFlags and stored after elementIndex ('soundId = *(u16*)(pSeqData + 0x10); pElement->requestFlags = 0x10;
-// pElement->elementIndex = i; pElement->soundId = soundId; scriptOffset = *pScriptOffset;'). That re-creates
-// retail's whole opening store order (status_flags, rampFlags, requestFlags, elementIndex, soundId, scriptOffset
-// read, octave) AND puts the soundId value in $v1 exactly as retail does; the round-627 note's 'sink the store 8
-// slots' residual is gone. Measured dead on the way here: the soundId local WITHOUT moving scriptOffset early
-// (92.13 / 14 lines, the store still sinks), requestFlags before the soundId load (98.38 fuzzy but 8 lines: the
-// load lands in $v0 and the requestFlags store slides under the load), and a 'AudioEnvelope* pEnvelopes' base for
-// the zero loop (98.01 / 8 lines, the addiu just moves to s1+312).
-// NAMED RESIDUAL, two scheduler placements plus one tie: (1) our 'addiu a0,s1,96' (zero-loop envelope base) sits at
-// slot 0 of the merge block where retail puts it 5 slots later, after the soundId load - and retail's slot 0 is
-// the 'li v0,0x10' for requestFlags, which ours emits 4 slots later instead. (2) 'addu v1,v1,s8' vs retail's
-// 'addu v1,s8,v1' - round 659 already proved both source orders give the same 'addu v1,v1,s8', so it is the
-// local-alloc tie of lever b-a-dying-temp-result-is-tied-by-local-alloc. All registers, the frame and every other
-// instruction are retail's. PARKED 98.01%.
-// Round 695 re-measure of the round-683 body: 98.01% / 544 bytes / 136 insns / 6 differing lines, unchanged - the park
-// is live. One new measurement, byte-identical: the ip sum written as pointer arithmetic
-// ('ip = (u32)(pSeqData + scriptOffset);') compiles to the same 'addu v1,v1,s8', so that row is the local-alloc tie and
-// not a tree shape. Also re-measured dead: retail's requestFlags/elementIndex store order (elementIndex assigned first)
-// is 97.93 / 8 lines - it fixes that store pair but pushes the addiu to slot 2 and the li to slot 6, further from
-// retail's 5 and 3. The residual is only where the two hoisted words ('addiu a0,s1,96', 'li v0,0x10') are disposed of.
-// Round 734 re-measure: 98.01% / 544 bytes / 136 insns / 6 differing lines, the three documented
-// residuals unchanged (the addiu a0,s1,96 and li v0,0x10 dispositions and the addu operand tie), so the park is
-// live. Nothing new attempted: rounds 450/463/552/561/583/604/627/637/659/683/695 measured the cluster orders,
-// the barrier forms, the typed-struct spelling and the pEnvelopes local, and the two permuter runs are NONE.
+// PARKED 99.81%, 544 bytes / 136 insns, retail's size. Two residuals: the loop-index constant
+// 0xFFFF sits in a1 and is stored early (retail `li v0,0xffff; sh` in statement order), and the
+// script address is `addu v1,v1,s8` (retail `addu v1,s8,v1`; spelling the sum either way, or
+// splitting it, does not move it). Reusing `j` for the constant and the do-while(0) around the
+// envelope store are what put retail's registers and `addiu a0,s1,96` in place; both are probes,
+// not plausible source. Without them the body is 98.01% with the `addiu` two statements early.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003B424);
 #else
@@ -2764,8 +2687,9 @@ void func_8003B424(AudioManager* pManager) {
             pElement->soundId = soundId;
             scriptOffset = *pScriptOffset;
             pElement->octave = 0x3C;
+            j = 0xFFFF;
             pElement->gateRatio = 0xF;
-            pElement->loopIndex = 0xFFFF;
+            pElement->loopIndex = j;
             pElement->volume = 0x6000;
             pElement->elementVolume = 0x7F000000;
             pElement->savedScriptIP = NULL;
@@ -2789,7 +2713,9 @@ void func_8003B424(AudioManager* pManager) {
             pElement->pScriptIP = ip;
 
             for (j = NUM_VOICE_ENVELOPES - 1; j >= 0; j--) {
-                pElement->envelopes[j].flags = 0;
+                do {
+                    pElement->envelopes[j].flags = 0;
+                } while (0);
             }
 
             pElement->sndId = (u8)pManager->sndId;
@@ -2815,67 +2741,11 @@ void func_8003B424(AudioManager* pManager) {
 }
 #endif
 
-// Round 463 re-measure: 96.74%, retail's exact 748 bytes / 187 insns, the same 4 clusters and the
-// same single cause (srl v0,s8,0xf against srl v0,v0,0x16). No new spelling attempted: lever
-// d-combine-folds-through-any-intervening-statement measures that the fold survives copies,
-// reorders and declaration changes, and its two named doors are both shut here - a different basic
-// block would need a branch retail does not have (any branch between the two shifts changes bytes,
-// so it is unspellable by construction, not by measurement), and an untracked value would need the
-// volume to come from memory, i.e. a stack slot retail does not have. Clusters 2-4 stay downstream
-// as round 450 proved.
-// Round 450 re-measure: 96.74%, retail's exact 748 bytes / 187 insns, 8 differing
-// lines in 4 clusters - unchanged, and the body is real (not a stale object).
-// Cluster 1 is the wall (lever d-combine-folds-through-any-intervening-statement):
-// retail srl v0,s8,0xf then andi v0,v0,1 reads the volume VARIABLE, every spelling
-// here folds to srl v0,v0,0x16 off the mflo result.
-// NEW this round, and the reason clusters 2-4 are not worth reordering: the fold is
-// not register-neutral. Retail's first srl reads v0 and kills it; the folded form
-// drags v0 (the mflo result) four bytes further, and that is exactly the live range
-// competing for the later lhu t0,24(sp) (pan) / addiu a0,s1,96
-// (&pElement->voice_data) placements and for the lbu v0,22(s2) slot near the loop
-// latch. So clusters 2-4 are DOWNSTREAM of cluster 1, not independent statement-order
-// differences: no reorder can close them while the fold stands.
-// Also measured this round: -O1 67.76, -O3 compile-fails (cc1 rejects), so the unit's
-// -O2 is the only level. Preset already ruled out in round 437 (cdk 94.57, 2.7.2
-// 94.72 vs 2.6.0's 96.74) and two permuter runs are PERMUTER_NONE (base 190 best 190).
-// Do not reopen without a new compiler.
-// Round 552: NEW BEST 97.81% (was 96.74%), retail's exact 748 bytes / 187 insns, 8 -> 6 differing lines. Cluster 4 CLOSED by writing pElement->sndId = pSoundFile->sndId; BEFORE pElement->pWds = (u32)pWds; - the load lbu v0,22(s2) then sits before the sw as retail has it (statement order, no byte change). Residual now 3 relocations in one block plus the shift fold: (1) srl v0,s8,0xf vs srl v0,v0,0x16 (combine merges (x>>7)>>15 into x>>22; two permuter runs PERMUTER_NONE); (2) the &pElement->voice_data addiu a0,s1,96 which retail places immediately before the envelope zeroing loop and this body hoists ~30 insns earlier; (3) the pan reload lhu t0,24(sp) which retail places at that same point. Measured dead earlier: -O1 67.76, -O3 compile-fails, cdk 94.57, 2.7.2 94.72.
-// Round 604 re-measure: 97.81% / retail's exact 748 bytes / 187 insns / 6 differing lines, unchanged, so the
-// park is live and the residual is still exactly the three named items (the combine fold v0,v0,0x16 against
-// s8,0xf, the hoisted addiu a0,s1,96 and the sunk lhu t0,24(sp)). Two independent readings now agree that item 1
-// cannot be closed without moving the callee-saved hand-out, and that the hand-out trade is itself
-// arithmetically contradicted by retail's own operands (retail has the 2-def shift-in-place body AND volume in
-// the LAST callee-saved slot $s8, which the ref-count sort that our 2-def body feeds ranks first, $s6) - the
-// same class as SoundSpuMemoryAllocateBlockAtAddress's inverted pair above, so treat this as a compiler-pseudo-set
-// ceiling rather than a missing spelling. Do not reopen without a new compiler.
-// Round 561: the shift fold (residual 1) IS closable, and the door is measured: combine folds (x>>7)>>15 into x>>22 only when the shift sits in an initializer or off a DIFFERENT variable; writing the product into volume and then shifting volume INTO ITSELF (volume = (s16)volume * volTable[i]; volume >>= 7;) keeps retail's srl v0,s8,0xf (cc1_probe on this unit's cc1 proves it, a2/b3 shapes). Measured in place: 95.79% / 748 / 187 - the fold closes but the extra definition of volume raises its allocno priority and permutes the top three callee-saved hand-out (volume s6, pWds s8, count s7 instead of retail's s8/s7/s6), 46 differing lines. The same split with an existing local as the product temp (value = mult; volume = value >> 7;) keeps the hand-out exactly and scores 96.34 / 16 lines, but the fold returns and the IP sum lands in v0 instead of v1. So residual 1 and the hand-out are ONE trade-off in global-alloc's ref-count sort, not two independent walls: the winning move is a spelling that gives volume a shift-in-place WITHOUT a second definition, or one that demotes volume's priority by one class in the split form. Residuals 2 and 3 (addiu a0,s1,96 hoisted, lhu t0,24(sp) sunk) are unchanged in every variant, so round 450's 'downstream of the fold' claim is wrong: they are independent sched2 placements.
-// Round 637 re-measured the park (97.81 / 748 / 187 / 6 lines, unchanged) and the round-561 in-place door with the
-// cast kept on the product (`volume = (u32)((s16)volume * tab); volume >>= 7;`): 97.20% / 748 / 187, fold closed
-// (srl v0,s6,0xf) but 42 differing lines - the whole hand-out rotates one place (volume s6, pWds s8, count s7
-// against retail's s8/s7/s6, prologue save order with it), i.e. the 3-def volume rises a priority class exactly
-// as round 561 said. So the 6-line fold-open body stays the park. Nothing else moved: two permuter runs on this
-// family are PERMUTER_NONE, and residuals 2/3 are sched2 placements that no statement order reached.
-// Round 659 re-measure: 97.81% / retail's exact 748 bytes / 187 insns / 6 differing lines, unchanged - the park is
-// live and the residual is still the three documented items. Size of each, for the next lane: item 1 is one
-// instruction ('srl v0,v0,0x16' where retail has 'srl v0,s8,0xf'); items 2/3 are PLACEMENT shunts, not extra
-// code - our 'addiu a0,s1,96' (envelope loop base) sits 2 slots BEFORE retail's and our 'lhu t0,24(sp)' (the
-// pan stack argument) 5 slots AFTER retail's, both inside the same straight-line store run, i.e. sched2 only.
-// Nothing new measured this round (no budget); the two measured doors on item 1 (in-place volume >>= 7 closes
-// the fold and rotates the callee-saved hand-out, 42 lines; the split 'value = mult; volume = value >> 7;'
-// keeps the hand-out and re-opens the fold) stand.
-// Round 689 re-measure: 97.81% / 748 bytes / 187 insns / the same 6 lines, park live. One new door on item 1
-// measured dead: reading the RAW parameter in the product ('volume = (u32)((s16)level * tab); volume >>= 7;',
-// which gives volume 2 defs instead of round 561's 3) DOES keep the fold closed ('srl s7,s7,0x7' then
-// 'srl v0,s7,0xf') but scores 97.12% / 748 / 187 with 40 differing lines - 'level' becomes its own pseudo and
-// the hand-out rotates the other way (level s0, pWds s8, volume s7, count s6 against retail's volume s8, pWds
-// s7, count s6, element s0). Item 1 stays a global-alloc hand-out trade under every spelling tried so far.
-// Round 734 re-measure: 97.81% / retail's exact 748 bytes / 187 insns / the same 6 lines, park live.
-// NEW measurement this round: putting the volume computation IN PLACE ON THE PARAMETER (signature
-// "u32 volume" instead of "s32 level", the "u32 volume = level;" local deleted, and
-// "volume = (s16)volume * *tab; volume >>= 7;") keeps the fold closed but scores 97.20% / 748 / 187 with 42
-// differing lines - exactly round 637's rotated hand-out (volume s6, pWds s8, count s7 against retail's
-// volume s8, pWds s7, count s6). So the 3-def trade is the parameter's too, not an artefact of the local:
-// item 1 stays a global-alloc hand-out trade under every spelling tried (561/637/689/734).
+// PARKED 97.81%, 748 bytes / 187 insns, retail's size. Two residuals: the clamp test is folded to
+// `srl v0,v0,0x16` on the product (retail shifts the stored volume, `srl v0,s8,0xf`), and
+// `lhu t0,24(sp)` / `addiu a0,s1,96` come out in the other order. Building `value` from
+// `*pScriptOffset` in two statements and assigning `volume = value` fixes the second and not
+// the first (97.75%). Permuter: no improvement on this body.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003B644);
 #else
