@@ -46,8 +46,6 @@ extern void BattleAddShadowTriangles(VertexIndexSet* pVerts, s16 n);
 extern void AddPrimLineF2(void* pOT, void* pPrim);
 extern void AddPrimLineF4(void* pOT, void* pPrim);
 extern VECTOR g_BattleShadowPlaneNormal;
-extern s32 g_BattleShadowPlaneNormalY;
-extern s32 g_BattleShadowPlaneNormalZ;
 extern void BattleProjectVertsToGround(SVECTOR* pSrc, SVECTOR* pDst, s32 n);
 extern void AddPrimTile(void* pOT, void* pPrim);
 extern void AddPrimLineF3(void* pOT, void* pPrim);

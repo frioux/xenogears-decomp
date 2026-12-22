@@ -55,7 +55,6 @@ extern VECTOR g_BattleCameraPos;
 extern VECTOR g_BattleCameraTarget;
 extern s32 g_BattleCameraOrbitRadius;
 extern s32 g_BattleCameraYOffset;
-extern s32 g_BattleViewOriginY;
 extern s32 g_BattleMode;
 extern s32 g_BattleCameraDebugEnabled;
 extern s32 g_BattleFloorOutlineArc;
@@ -384,22 +383,12 @@ void BattleMovePointInsideRadius(VECTOR* pPos, VECTOR* pDelta, s32 radius) {
     }
 }
 
-// A plain r,g,b triple: the tile-colour bases misc8's BattleSetScreenTileGrey
-// and BattleSetScreenTileBlack also write.
-typedef struct {
-    /* 0x0 */ u8 r;
-    /* 0x1 */ u8 g;
-    /* 0x2 */ u8 b;
-} BattleRgb; // Size: 0x3
-
 extern u8 g_BattleStageLightIndex;
 extern u8 g_BattleStageLightTable[];
 extern s32 g_BattleBackColorA;
 extern s32 g_BattleBackColorG;
 extern s32 g_BattleBackColorB;
 extern u8 g_BattleFogColors; // g_BattleBackdropQuads[0].r0; retail's object names this byte itself
-extern BattleRgb g_BattleClearTile0Color;
-extern BattleRgb g_BattleClearTile1Color;
 extern u32 g_NearColor;
 
 void BattleSetStageFogColors(void) {
@@ -447,12 +436,12 @@ void BattleSetStageFogColors(void) {
     g_BattleBackdropQuads[0].b3 = farB;
     *(u16*)&g_BattleBackdropQuads[1].r3 = farRG;
     g_BattleBackdropQuads[1].b3 = farB;
-    g_BattleClearTile0Color.r = farR;
-    g_BattleClearTile0Color.g = farG;
-    g_BattleClearTile0Color.b = farB;
-    g_BattleClearTile1Color.r = farR;
-    g_BattleClearTile1Color.g = farG;
-    g_BattleClearTile1Color.b = farB;
+    g_BattleDrawBuffers[0].tile.r0 = farR;
+    g_BattleDrawBuffers[0].tile.g0 = farG;
+    g_BattleDrawBuffers[0].tile.b0 = farB;
+    g_BattleDrawBuffers[1].tile.r0 = farR;
+    g_BattleDrawBuffers[1].tile.g0 = farG;
+    g_BattleDrawBuffers[1].tile.b0 = farB;
     SetFogNearFar(0x800, 0x1800, 0xC0);
     g_NearColor = (g_NearColor & 0xFFFFFF) | 0x28000000;
     gte_ldrgb(&g_NearColor);
@@ -947,7 +936,7 @@ done:
     gte_SetRotTransMatrix_gpr(&viewMtx);
     BattleEffectSetMatrix(pWork->pOt[g_BattleDrawBufferIndex], &pGroup->pCameraNode->localMatrix);
     floorMtx = g_BattleBaseMatrix;
-    floorMtx.t[1] = -g_BattleViewOriginY;
+    floorMtx.t[1] = -g_BattleViewOrigin.vy;
     CompMatrix(&viewMtx, &floorMtx, &floorMtx);
     gte_SetRotTransMatrix_gpr(&floorMtx);
     BattleSetStageFogColors();

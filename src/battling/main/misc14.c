@@ -90,7 +90,6 @@ extern s32 g_BattleMultiplyNodeMatrices;
 // The three words the node's translation is offset by; src/battling/main/misc16.c
 // declares them the same way (one global per word, read through .vx).
 extern VECTOR g_BattleViewOrigin;
-extern VECTOR g_BattleViewOriginY;
 extern void ModelSetLightMatrix(MATRIX* pMatrix);
 extern void BattleScaleMatrixColumns(MATRIX* pMatrix, SVECTOR* pVector);
 extern void BattleProjectShadowVerts(ModelPart* pModelPart, SVECTOR* pVerts);
@@ -113,7 +112,7 @@ void BattleUpdateNodeTree(BattleModelNode* pNode) {
         pNode->rotMatrix.t[1] = 0;
         pNode->rotMatrix.t[0] = 0;
         pNode->localMatrix.t[0] = pNode->position.vx - g_BattleViewOrigin.vx;
-        pNode->localMatrix.t[1] = pNode->position.vy - g_BattleViewOriginY.vx;
+        pNode->localMatrix.t[1] = pNode->position.vy - g_BattleViewOrigin.vy;
         pNode->localMatrix.t[2] = pNode->position.vz - g_BattleViewOrigin.vz;
         CompMatrix(&pNode->pParent->localMatrix, &pNode->localMatrix, &pNode->localMatrix);
         break;
