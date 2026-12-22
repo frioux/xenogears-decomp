@@ -916,100 +916,50 @@ void SpriteInitFromAnimFileWithClut(SpriteData* pSpriteData, void* pAnimFile, s1
     g_SpritePendingClut = 0;
 }
 
-// ROUND 548: 99.63% / 456 bytes / 114 insns / 8 differing lines (was 99.19 / 20 lines). The permuter (4 min, 1223 iters, base 90 best 40) closed residual (a) - the mask constant in v0 and the 0x3C word in v1, retail pair - with ONE edit: name the AND result into a local that is dead but defined again later, i.e.
-//        *(u32*)((u8*)pSpriteData + 0x3C) = (pAnimHeader = (*(u32*)((u8*)pSpriteData + 0x3C)) & ~3) | 1;
-//    The longer live range of the AND-defined pseudo is what pushes the constant out of v1. Semantics are unchanged (pAnimHeader is overwritten at the 0x48 header read before any use), but the spelling is not source a 1998 programmer would write: a realistic sink is still owed.
-//    Residuals now: (b) the prologue emits "sw s0,16(sp) / move s0,a0" before the s6 pair where retail has the s6 pair first (sched1 is ON for this unit: a -fno-schedule-insns/-insns2 compile of this body is an unscheduled prologue, so retail is scheduled and the swap is sched1 order, not an allocation); (c) NEW - the anim header load lands in v1 with "addu a0,v1,s1" where retail has "lw a0,8(s1)" + "addu a0,a0,s1": the sink above extends a pseudo that costs the header value its coalescing into a0. Measured dead this round at 99.63 or worse, all 456 bytes / 114 insns: sink = flags instead of pAnimHeader (98.45, the whole later 0x3C block rotates), the header pointer built in two statements then passed alone (identical stream, 99.63), and the pre-round body at 99.19. Next lever: choose a sink that dies before the header read, so (a) stays closed and (c) returns.
-// Two source facts from the earlier rounds are load-bearing, keep them: (1) pAnimFileData = pAnimFile as the
-// FIRST statement of the body - a local assigned where it is used is copy-propagated away, so the function
-// saves six callee-saved registers instead of seven; with the copy first gcc keeps pAnimFile in s6 for the
-// tail (the 0x48 store and the SpriteSetAnimFile call) and a second copy in s1 for the 0x8 offset load
-// (89.07 -> 92.17). (2) isBattle = g_IsBattle into a u8 local before the 0x3C read-modify-write; read
-// inline, gcc emits the flag block as straight-line statement order instead of retail's interleave with the
-// branch last (92.17 -> 99.19). Dead ends already measured (all 456 bytes / 114 insns): the word in a local
-// before the store 98.45, a u32 pointer local to 0x3C 99.19, the bitfield SpriteFlagsWord view 92.17, the
-// two statements swapped 91.73, s32 isBattle 99.19, u8* for pAnimFile 99.19, "&= ~3" then "|= 1" 99.19.
-// Presets: gcc-2.7.2-psx 94.97, this unit's cdk 99.19 (and 99.63 with the sink), 2.6.0 fails to compile;
-// the unit cannot move to 2.7.2 (matched neighbours AnimScriptTick 94.75, AnimTaskAlloc 79.92,
-// AnimTaskCreate 88.14, func_80023468 86.41). Three earlier permuter runs: base 90 best 90.
-// ROUND 549: re-measured 99.63% / 456 bytes / 114 insns / 8 differing lines (prologue (b) plus header (c)).
-// NEW: with the header read written INLINE instead of through pAnimHeader, and no sink at all -
-//      SpriteAnimPackageGetFrameCount((u16*)(*(u32*)(pAnimFileData + 8) + (mem_addr)pAnimFileData))
-//      - the body is 99.19 / 114 insns / 20 differing lines: it CLOSES (c) exactly (retail's
-//      lw a0,8(s1) then addu a0,a0,s1) and re-opens (a). So (a) and (c) are mutually exclusive by
-//      construction: the sink needs a variable live across the isBattle block, and the only such use in
-//      this body is the header load, whose pseudo then cannot coalesce into a0.
-// Measured dead this round (all 456 bytes / 114 insns): the embedded sink into a local that DIES at the
-// store (gcc deletes the dead assignment and emits the honest 99.19 stream), and a one-iteration
-// do-while around the 0x3C read-modify-write 90.71 (the barrier also hoists the g_IsBattle load above the
-// 0x3C read, rotating (a)'s whole block). Fifth permuter run, from the 99.19 honest base this time:
-// 3 min / 1041 iterations, base=90 best=90, no find.
-// ROUND 558 un-park re-screen: compiles clean alone, re-scores 99.63 / 456 bytes / 114 insns (the
-// same prologue (b) + header (c) residuals). cdk -O2 -G0 96.30, gcc-2.7.2-psx 95.41, gcc-2.6.0
-// 95.41; no compiler closes either residual, so the preset is confirmed.
-// ROUND 766 permuter lane: re-measured 99.63% / 456 bytes / 114 insns (retail exact) and ran a
-//    12-minute permuter from THIS body (previous runs had only ever started from the older 99.19
-//    base): 8 differing rows, base=10 best=10, PERMUTER_NONE. One extra spelling measured this
-//    round - the header read inlined with the sink kept, i.e.
-//    HeapAlloc(SpriteAnimPackageGetFrameCount((u16*)(*(u32*)(pAnimFileData + 8) +
-//    (mem_addr)pAnimFileData)) * sizeof(SpriteFrameData), 0) - is 99.19% / 20 rows, exactly
-//    round 549's mutual exclusion ((c) closes, (a) reopens). So (b) the prologue s0/s6 save order
-//    and (c) the header temp landing in v1 are both allocator/sched1: rounds 548/549/558 verdict
-//    stands, do not re-brief as a hand job.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_8002435C);
-#else
 SpriteData* func_8002435C(SpriteData* pSpriteData, void* pAnimFile, s16 arg2, s16 arg3, s16 arg4,
                           s16 arg5, s16 arg6) {
     SpriteDataI1* pBase;
-    SpriteDataI1* pSpriteBase;
     void* pFramesData;
     u8* pAnimations;
     u8* pAnimFileData;
-    mem_addr pAnimHeader;
     u8 isBattle;
-    u32 flags;
+    SpriteData* pSprite;
 
     pAnimFileData = pAnimFile;
-    func_80023804(pSpriteData);
-    SpriteInitBaseWithInternalStorage(pSpriteData);
-    SpriteSetScale(pSpriteData, 0x1000);
+    pSprite = pSpriteData;
+    func_80023804(pSprite);
+    SpriteInitBaseWithInternalStorage(pSprite);
+    SpriteSetScale(pSprite, 0x1000);
     isBattle = g_IsBattle;
-    *(u32*)((u8*)pSpriteData + 0x3C) = (pAnimHeader = (*(u32*)((u8*)pSpriteData + 0x3C)) & ~3) | 1;
-    pSpriteData->field_0x40 &= 0xFFFE1FFF;
+    ((SpriteBitsView*)pSprite)->animType = 0;
+    ((SpriteBitsView*)pSprite)->type = 1;
     if (isBattle) {
-        pSpriteData->flags_0xA8 &= ~1;
-        ((SpriteDataI3*)pSpriteData->field_0x7C)->field_0x8 = 0;
-        ((SpriteDataI3*)pSpriteData->field_0x7C)->field_0xC = 0;
+        ((SpriteBitsView*)pSprite)->unkA8_0 = 0;
+        ((SpriteDataI3*)pSprite->field_0x7C)->field_0x8 = 0;
+        ((SpriteDataI3*)pSprite->field_0x7C)->field_0xC = 0;
     } else {
-        pSpriteData->flags_0xA8 |= 1;
-        ((SpriteDataI3*)pSpriteData->field_0x7C)->field_0x18 = NULL;
+        ((SpriteBitsView*)pSprite)->unkA8_0 = 1;
+        ((SpriteDataI3*)pSprite->field_0x7C)->field_0x18 = NULL;
     }
-    flags = *(u32*)((u8*)pSpriteData + 0x3C);
-    pSpriteData->field_0x6C = pSpriteData;
-    flags &= 0xFF0FFFFF;
-    flags |= (g_SpritePendingClut & 0xF) << 20;
-    flags &= 0xFFF0FFFF;
-    flags |= (g_SpritePendingClut & 0xF) << 16;
-    *(u32*)((u8*)pSpriteData + 0x3C) = flags;
-    pAnimHeader = *(u32*)(pAnimFileData + 8);
+    pSprite->field_0x6C = pSprite;
+    ((SpriteBitsView*)pSprite)->unk3C_20 = g_SpritePendingClut;
+    ((SpriteBitsView*)pSprite)->unk3C_16 = g_SpritePendingClut;
     pFramesData =
-        HeapAlloc(SpriteAnimPackageGetFrameCount((u16*)(pAnimHeader + (mem_addr)pAnimFileData)) * sizeof(SpriteFrameData), 0);
-    pBase = pSpriteData->pBase;
+        HeapAlloc(SpriteAnimPackageGetFrameCount((u16*)(*(u32*)(pAnimFileData + 8) + (mem_addr)pAnimFileData)) * sizeof(SpriteFrameData), 0);
+    pBase = pSprite->pBase;
     pBase->pFramesData = pFramesData;
     pBase->pCurRenderFramesData = pFramesData;
-    ((SpriteAnimPackage*)pSpriteData->pVramData)->tex.x = arg4;
-    ((SpriteAnimPackage*)pSpriteData->pVramData)->tex.y = arg5;
-    ((SpriteAnimPackage*)pSpriteData->pVramData)->clut.x = arg2;
-    ((SpriteAnimPackage*)pSpriteData->pVramData)->clut.y = arg3;
-    pSpriteData->pDefaultAnimFile = pAnimFile;
-    SpriteSetAnimFile(pSpriteData, pAnimFile);
-    pAnimations = ((SpriteAnimPackage*)pSpriteData->pVramData)->pAnimations;
-    pSpriteData->field_0x60 = (u32)pAnimations + ((*(u16*)pAnimations & 0x3F) + 1) * 2;
-    SpritePlayAnimation(pSpriteData, 0);
-    return pSpriteData;
+    ((SpriteAnimPackage*)pSprite->pVramData)->tex.x = arg4;
+    ((SpriteAnimPackage*)pSprite->pVramData)->tex.y = arg5;
+    ((SpriteAnimPackage*)pSprite->pVramData)->clut.x = arg2;
+    ((SpriteAnimPackage*)pSprite->pVramData)->clut.y = arg3;
+    pSprite->pDefaultAnimFile = pAnimFile;
+    SpriteSetAnimFile(pSprite, pAnimFile);
+    pAnimations = ((SpriteAnimPackage*)pSprite->pVramData)->pAnimations;
+    pSprite->field_0x60 = (u32)pAnimations + ((*(u16*)pAnimations & 0x3F) + 1) * 2;
+    SpritePlayAnimation(pSprite, 0);
+    return pSprite;
 }
-#endif
 
 
 void SpriteAllocFromAnimFile(void* pAnimFile, s16 arg1, s16 arg2, s16 arg3, s16 arg4, s16 arg5) {
