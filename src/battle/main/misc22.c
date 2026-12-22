@@ -266,12 +266,11 @@ s32 BattleSetupPositionTween(BattleMisc22Cmd *pCmd, void *pData, s16 arg2, u8 ar
         } else {
             pCmd->count = BATTLE_TWEEN_STEP_MAX;
         }
-        // the step is derived from the value the 16-bit field holds, so the store must be re-read
-        *(volatile s16 *)&pCmd->startX = a * 64;
+        pCmd->startX = a * 64;
+        pCmd->startY = b * 64;
+        pCmd->startZ = c * 64;
         pCmd->deltaX = (pCmd->startX - d * 64) / (s16)divisor;
-        *(volatile s16 *)&pCmd->startY = b * 64;
         pCmd->deltaY = (pCmd->startY - e * 64) / (s16)divisor;
-        *(volatile s16 *)&pCmd->startZ = c * 64;
         pCmd->deltaZ = (pCmd->startZ - f * 64) / (s16)divisor;
         pCmd->divisor = divisor;
         pCmd->pSlot = 0;
