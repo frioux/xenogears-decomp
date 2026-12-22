@@ -509,28 +509,25 @@ void MenuRevealSelectionMenu(s32 count, s32* pEntries) {
     }
 }
 
-// Parked: 99.79%, 688 bytes = retail's size. Only the address anchor pair: retail loads &g_MenuSubMenuChoiceIds into s4 and derives s5 = s4 + 4; this body loads sym+4 into s5 and derives s4 = s5 - 4. No match: two dependent pointer locals (88%, moves the pair into the prologue), a separate symbol at sym+4 or inline '+ 1' in loop 2 (91-92%, no shared base), [][8] / [][4][2] array types (85-91%).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", MenuRevealSubMenuChoicePrims);
-#else
 void MenuRevealSubMenuChoicePrims(u_char selected) {
     s32 i;
     s32 n;
     s32 allValid;
+    s32* pEntries;
     s32* pText;
 
     allValid = 1;
     g_Menu->pSubmenuPrims->polys0PrimCount = 0;
     g_Menu->pSubmenuPrims->polys500PrimCount = 0;
     g_Menu->pManager->shouldRenderSubmenuStrings = 1;
-    pText = g_MenuSubMenuChoiceIds + 1;
     for (n = 1; n < 5; n++) {
+        pEntries = g_MenuSubMenuChoiceIds;
         g_Menu->pSubmenuPrims->polys0PrimCount = 0;
         g_Menu->subMenuNumChoices = 0;
         for (i = 0; i < n; i++) {
-            if (g_MenuSubMenuChoiceIds[(selected + g_Menu->mainMenuChoice) * 8 + i * 2] != 0xFFFF) {
+            if (pEntries[(selected + g_Menu->mainMenuChoice) * 8 + i * 2] != 0xFFFF) {
                 g_Menu->pSubmenuPrims->polys0PrimCount = func_8002675C(g_Menu->resources,
-                    g_MenuSubMenuChoiceIds[(selected + g_Menu->mainMenuChoice) * 8 + i * 2],
+                    pEntries[(selected + g_Menu->mainMenuChoice) * 8 + i * 2],
                     &g_Menu->pSubmenuPrims->polys0[g_Menu->pSubmenuPrims->polys0PrimCount * 2],
                     g_Menu->renderContext, 0xA0, 0x96, 0x1000) + g_Menu->pSubmenuPrims->polys0PrimCount;
                 g_Menu->subMenuNumChoices++;
@@ -546,7 +543,8 @@ void MenuRevealSubMenuChoicePrims(u_char selected) {
         }
         g_Menu->pSubmenuPrims->polys500PrimCount = 0;
         for (i = 0; i < n; i++) {
-            if (g_MenuSubMenuChoiceIds[(selected + g_Menu->mainMenuChoice) * 8 + i * 2] != 0xFFFF) {
+            if (pEntries[(selected + g_Menu->mainMenuChoice) * 8 + i * 2] != 0xFFFF) {
+                pText = pEntries + 1;
                 g_Menu->pSubmenuPrims->polys500PrimCount = func_8002675C(g_Menu->resources,
                     pText[(selected + g_Menu->mainMenuChoice) * 8 + i * 2],
                     &g_Menu->pSubmenuPrims->polys500[g_Menu->pSubmenuPrims->polys500PrimCount * 2],
@@ -561,7 +559,6 @@ void MenuRevealSubMenuChoicePrims(u_char selected) {
         }
     }
 }
-#endif
 
 void MenuSetSelectionMenuPrims(u_char count, u_char selected, s32* pEntries) {
     s32 i;
