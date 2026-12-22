@@ -1,5 +1,7 @@
 #include "common.h"
 
+#include "menu/prim_buffer.h"
+#include "menu/save_slot.h"
 #include "psyq/libcd.h"
 #include "psyq/pc.h"
 #include "system/archive.h"
@@ -23,7 +25,6 @@ typedef struct {
 #define MENU_CHOICE_PRIM_X 0xA0
 #define MENU_CHOICE_PRIM_Y 0x96
 
-// Distance between one party slot's prims and the next in g_Menu->pPrimBuffer
 // Resource id offset to the selected (filled) variant of a menu row's cursor
 #define MENU_SELECTED_RESOURCE_OFFSET 0xD
 // Scratch buffer one rendered character name image is built in before LoadImage
@@ -35,41 +36,12 @@ typedef struct {
     /* 0x2 */ u16 unk2;
 } MenuTexturePos; // Size: 0x4
 
-// Per-slot state bytes of the scratch prim buffer, past the 0x87C-byte block a
-// party slot owns: the render context its prims were built with, and whether
-// the slot has a character in it.
-#define MENU_SLOT_PRIM_CONTEXT 0x130F
-#define MENU_SLOT_PRIM_ENABLED 0x1310
-
 // Digits func_801E6CFC draws of each of the two slot stats it formats:
 // MenuParseNumberToDigits leaves the value in the tail of g_Menu->digits, any
 // leading digit marked MENU_DIGIT_NONE.
 #define MENU_SLOT_STAT_DIGIT_COUNT 3
 // Where those digits start in g_Menu->digits.
 #define MENU_SLOT_STAT_DIGIT_START (MENU_MAX_DIGITS - MENU_SLOT_STAT_DIGIT_COUNT)
-
-// The part of a party slot's prim context the stat digit builders pack; misc4_260
-// draws from the same layout.
-typedef struct {
-    /* 0x000 */ u8 unk0[0x500];
-    /* 0x500 */ POLY_FT4 statGlyphs2[3][2];
-    /* 0x5F0 */ POLY_FT4 statGlyphs3[3][2];
-    /* 0x6E0 */ POLY_FT4 statGlyphs4[2][2];
-    /* 0x780 */ POLY_FT4 statGlyphs5[2][2];
-    /* 0x820 */ u8 unk820[0x52];
-    /* 0x872 */ u8 statCount2;
-    /* 0x873 */ u8 statCount3;
-    /* 0x874 */ u8 statCount4;
-    /* 0x875 */ u8 statCount5;
-    /* 0x876 */ u8 unk876[6];
-} MenuSlotStatPrims; // Size: 0x87C
-
-typedef struct {
-    /* 0x0000 */ u8 unk0[0xA98];
-    /* 0x0A98 */ MenuSlotStatPrims slots[3];
-} MenuSlotStatPrimBuffer;
-
-#define MENU_SLOT_STAT_PRIMS(i) (((MenuSlotStatPrimBuffer*)g_Menu->pPrimBuffer)->slots[i])
 
 // The glyph-upload scratch block at 0x801EA8C0, whose base byte misc11 names: the
 // 0x20-byte CLUT a save chunk's icon is copied into at +0x4, and the two RECTs that
@@ -109,12 +81,12 @@ extern u16 g_SystemPalette1;
 extern u16 g_SystemPalette2;
 void MenuUploadStringTextures(MenuString* pStringList, u_char* pStringIdList, s32 yOffset, s32 count);
 void func_801E61B0(void);
-void MenuBuildPlayTimePrims(u8* pEntry);
-void MenuDrawSlotSprite(u8 index, u8* pEntry);
-void MenuDrawSlotResourceSprites(u8 index, u8* pEntry);
-void func_801E6CFC(u8 index, u8* pEntry);
-void func_801E6F5C(u8 index, u8* pEntry);
-void MenuLoadSlotCharacterNameTexture(s32 index, u8* pEntry, s32 arg2);
+void MenuBuildPlayTimePrims(MenuSaveSlot* pSave);
+void MenuDrawSlotSprite(u8 index, MenuSaveSlot* pSave);
+void MenuDrawSlotResourceSprites(u8 index, MenuSaveSlot* pSave);
+void func_801E6CFC(u8 index, MenuSaveSlot* pSave);
+void func_801E6F5C(u8 index, MenuSaveSlot* pSave);
+void MenuLoadSlotCharacterNameTexture(s32 index, MenuSaveSlot* pSave, s32 arg2);
 void MenuInitializeIconQuads(void);
 
 extern s32 g_MenuSubMenuChoiceIds[];
@@ -137,35 +109,34 @@ extern s32 D_801EA040;
 extern s32 D_801EA044;
 extern s32 D_801EA048;
 
-// Draws a party slot's two three-digit stats. The prims have to be reached through
-// the struct member (not byte arithmetic) for the base-first address sums.
-void func_801E6CFC(u8 index, u8* pEntry) {
+// Draws a party slot's two three-digit stats.
+void func_801E6CFC(u8 index, MenuSaveSlot* pSave) {
     s32 i = 0;
     s32 n;
 
-    MenuParseNumberToDigits(*(u16*)(pEntry + index * 2 + 4));
-    MENU_SLOT_STAT_PRIMS(index).statCount2 = 0;
+    MenuParseNumberToDigits(pSave->hp[index]);
+    g_Menu->pPrimBuffer->slots[index].statCount2 = 0;
     for (; i < MENU_SLOT_STAT_DIGIT_COUNT; i++) {
         u8 digit = g_Menu->digits[MENU_SLOT_STAT_DIGIT_START + i];
 
         if (digit != MENU_DIGIT_NONE) {
-            MENU_SLOT_STAT_PRIMS(index).statCount2 += func_8002675C(
+            g_Menu->pPrimBuffer->slots[index].statCount2 += func_8002675C(
                 g_Menu->resources, digit,
-                MENU_SLOT_STAT_PRIMS(index).statGlyphs2[MENU_SLOT_STAT_PRIMS(index).statCount2],
+                g_Menu->pPrimBuffer->slots[index].statGlyphs2[g_Menu->pPrimBuffer->slots[index].statCount2],
                 g_Menu->renderContext, D_801EA02C + index * 0x50 + i * 8, D_801EA030, 0x1000);
         }
     }
     n = 0;
     i = 0;
-    MenuParseNumberToDigits(*(u16*)(pEntry + index * 2 + 0xA));
-    MENU_SLOT_STAT_PRIMS(index).statCount3 = 0;
+    MenuParseNumberToDigits(pSave->maxHp[index]);
+    g_Menu->pPrimBuffer->slots[index].statCount3 = 0;
     for (; i < MENU_SLOT_STAT_DIGIT_COUNT; ) {
         u8 digit = g_Menu->digits[MENU_SLOT_STAT_DIGIT_START + i++];
 
         if (digit != MENU_DIGIT_NONE) {
-            MENU_SLOT_STAT_PRIMS(index).statCount3 += func_8002675C(
+            g_Menu->pPrimBuffer->slots[index].statCount3 += func_8002675C(
                 g_Menu->resources, digit,
-                MENU_SLOT_STAT_PRIMS(index).statGlyphs3[MENU_SLOT_STAT_PRIMS(index).statCount3],
+                g_Menu->pPrimBuffer->slots[index].statGlyphs3[g_Menu->pPrimBuffer->slots[index].statCount3],
                 g_Menu->renderContext, D_801EA034 + index * 0x50 + n * 8, D_801EA038, 0x1000);
             n++;
         }
@@ -173,40 +144,40 @@ void func_801E6CFC(u8 index, u8* pEntry) {
 }
 
 // The same for the slot's two MP_DIGIT_COUNT-digit stats.
-void func_801E6F5C(u8 index, u8* pEntry) {
+void func_801E6F5C(u8 index, MenuSaveSlot* pSave) {
     s32 i = 0;
     s32 n;
 
-    MenuParseNumberToDigits((pEntry + index)[0x10]);
-    MENU_SLOT_STAT_PRIMS(index).statCount4 = 0;
+    MenuParseNumberToDigits(pSave->mp[index]);
+    g_Menu->pPrimBuffer->slots[index].statCount4 = 0;
     for (; i < MENU_MP_DIGIT_COUNT; i++) {
         u8 digit = g_Menu->digits[MENU_MAX_DIGITS - MENU_MP_DIGIT_COUNT + i];
 
         if (digit != MENU_DIGIT_NONE) {
-            MENU_SLOT_STAT_PRIMS(index).statCount4 += func_8002675C(
+            g_Menu->pPrimBuffer->slots[index].statCount4 += func_8002675C(
                 g_Menu->resources, digit,
-                MENU_SLOT_STAT_PRIMS(index).statGlyphs4[MENU_SLOT_STAT_PRIMS(index).statCount4],
+                g_Menu->pPrimBuffer->slots[index].statGlyphs4[g_Menu->pPrimBuffer->slots[index].statCount4],
                 g_Menu->renderContext, D_801EA03C + index * 0x50 + i * 8, D_801EA040, 0x1000);
         }
     }
     n = 0;
     i = 0;
-    MenuParseNumberToDigits((pEntry + index)[0x13]);
-    MENU_SLOT_STAT_PRIMS(index).statCount5 = 0;
+    MenuParseNumberToDigits(pSave->maxMp[index]);
+    g_Menu->pPrimBuffer->slots[index].statCount5 = 0;
     for (; i < MENU_MP_DIGIT_COUNT; ) {
         u8 digit = g_Menu->digits[MENU_MAX_DIGITS - MENU_MP_DIGIT_COUNT + i++];
 
         if (digit != MENU_DIGIT_NONE) {
-            MENU_SLOT_STAT_PRIMS(index).statCount5 += func_8002675C(
+            g_Menu->pPrimBuffer->slots[index].statCount5 += func_8002675C(
                 g_Menu->resources, digit,
-                MENU_SLOT_STAT_PRIMS(index).statGlyphs5[MENU_SLOT_STAT_PRIMS(index).statCount5],
+                g_Menu->pPrimBuffer->slots[index].statGlyphs5[g_Menu->pPrimBuffer->slots[index].statCount5],
                 g_Menu->renderContext, D_801EA044 + index * 0x50 + n * 8, D_801EA048, 0x1000);
             n++;
         }
     }
 }
 
-void MenuLoadSlotCharacterNameTexture(s32 index, u8* pEntry, s32 arg2) {
+void MenuLoadSlotCharacterNameTexture(s32 index, MenuSaveSlot* pSave, s32 arg2) {
     RECT rect;
     u8 pairs[0x14];
     u8 text[0x18];
@@ -218,14 +189,15 @@ void MenuLoadSlotCharacterNameTexture(s32 index, u8* pEntry, s32 arg2) {
     s32 i;
 
     i = 0;
-    pEntry += (u_char)index;
-    pTable = (u8*)g_Menu->menuUnk2 + arg2 * MENU_IMAGE_CHUNK_SIZE + 0xC94;
+    // From here characterIds[0] is this slot's character.
+    pSave = (MenuSaveSlot*)((u8*)pSave + (u_char)index);
+    pTable = g_Menu->menuUnk2->chunks[arg2].data;
     pValue = pairs + 1;
     pKey = pairs;
     for (; i < 0x14; i += 2) {
-        pRow = pTable + pEntry[0x1C] * 0x14 + i;
+        pRow = pTable + pSave->characterIds[0] * 0x14 + i;
         *pKey = pRow[0x24];
-        pRow = pTable + pEntry[0x1C] * 0x14 + i;
+        pRow = pTable + pSave->characterIds[0] * 0x14 + i;
         *pValue = pRow[0x25];
         if (!*pKey && !*pValue) {
             break;
@@ -245,66 +217,44 @@ void MenuLoadSlotCharacterNameTexture(s32 index, u8* pEntry, s32 arg2) {
     DrawSync(0);
     HeapFree(pBuf);
 }
-// Initializes the 16 icon quads of the shared prim buffer at 0x277C (12x16 each,
-// one prim per render context) and their texture page/clut entries; drawn by
-// MenuRenderString's 0x10-prim call in misc4.
-#define MENU_ICON_COUNT 16
-#define MENU_ICON_PRIM_OFFSET 0x277C
+// Initializes the 16 icon quads of the shared prim buffer (12x16 each, one prim per
+// render context) and their texture page/clut entries; drawn by MenuRenderString's
+// MENU_ICON_COUNT-prim call in misc4.
 extern u16 g_MenuIconQuadX;
 extern u16 g_MenuIconQuadY;
 void MenuInitializeIconQuads(void) {
-    s32 primIndex;
-    s32 offset;
     s32 i;
 
     for (i = 0; i < MENU_ICON_COUNT; i++) {
-        offset = (i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET;
-        MenuInitializePolyFt4((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer));
-        ((POLY_FT4*)((i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->x0 = g_MenuIconQuadX + i * 0xC;
-        ((POLY_FT4*)((i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->y0 = g_MenuIconQuadY;
-        ((POLY_FT4*)((i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->x1 = g_MenuIconQuadX + i * 0xC + 0xC;
-        ((POLY_FT4*)((i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->y1 = g_MenuIconQuadY;
-        ((POLY_FT4*)((i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->x2 = g_MenuIconQuadX + i * 0xC;
-        ((POLY_FT4*)((i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->y2 = g_MenuIconQuadY + 0x10;
-        ((POLY_FT4*)((i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->x3 = g_MenuIconQuadX + i * 0xC + 0xC;
-        ((POLY_FT4*)((i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->y3 = g_MenuIconQuadY + 0x10;
-        ((POLY_FT4*)((i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->u0 = i * 0x10;
-        ((POLY_FT4*)((i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->v0 = 0xF0;
-        ((POLY_FT4*)((i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->u1 = i * 0x10 + 0xC;
-        ((POLY_FT4*)((i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->v1 = 0xF0;
-        ((POLY_FT4*)((i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->u2 = i * 0x10;
-        ((POLY_FT4*)((i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->v2 = 0xFF;
-        ((POLY_FT4*)((i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->u3 = i * 0x10 + 0xC;
-        ((POLY_FT4*)((i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->v3 = 0xFF;
-        // The index needs a temp: a plain address expression folds to index-first addu.
-        ((POLY_FT4*)((u8*)g_Menu->pPrimBuffer + (primIndex = (i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28) + MENU_ICON_PRIM_OFFSET))->tpage =
-            GetTPage(0, 0, 0x140, 0x80);
-        ((POLY_FT4*)((u8*)g_Menu->pPrimBuffer + (primIndex = (i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28) + MENU_ICON_PRIM_OFFSET))->clut =
-            GetClut(0, 0x1C0);
+        MenuInitializePolyFt4(&g_Menu->pPrimBuffer->iconQuads[i * 2 + g_Menu->renderContext]);
+        setXYWH(&g_Menu->pPrimBuffer->iconQuads[i * 2 + g_Menu->renderContext],
+                g_MenuIconQuadX + i * 0xC, g_MenuIconQuadY, 0xC, 0x10);
+        setUVWH(&g_Menu->pPrimBuffer->iconQuads[i * 2 + g_Menu->renderContext], i * 0x10, 0xF0, 0xC, 0xF);
+        g_Menu->pPrimBuffer->iconQuads[i * 2 + g_Menu->renderContext].tpage = GetTPage(0, 0, 0x140, 0x80);
+        g_Menu->pPrimBuffer->iconQuads[i * 2 + g_Menu->renderContext].clut = GetClut(0, 0x1C0);
     }
 }
+
 void MenuDrawCharacterSlots(s32 arg0) {
     s32 i = 0;
-    u32 offset = 0;
-    u8* pEntry;
+    MenuSaveSlot* pSave;
 
-    pEntry = (u8*)g_Menu->menuUnk2 + arg0 * MENU_IMAGE_CHUNK_SIZE + 0xC94;
+    pSave = (MenuSaveSlot*)g_Menu->menuUnk2->chunks[arg0].data;
     func_801E61B0();
     for (; i < MAX_PARTY_MEMBERS; i++) {
-        if (*(pEntry + i + 0x1C) != CHARACTER_ID_NONE) {
-            ((u8*)g_Menu->pPrimBuffer + offset)[MENU_SLOT_PRIM_ENABLED] = 1;
-            MenuDrawSlotSprite(i, pEntry);
-            MenuDrawSlotResourceSprites(i, pEntry);
-            func_801E6CFC(i, pEntry);
-            func_801E6F5C(i, pEntry);
-            MenuLoadSlotCharacterNameTexture((u_char)i, pEntry, arg0);
+        if (pSave->characterIds[i] != CHARACTER_ID_NONE) {
+            g_Menu->pPrimBuffer->slots[i].enabled = 1;
+            MenuDrawSlotSprite(i, pSave);
+            MenuDrawSlotResourceSprites(i, pSave);
+            func_801E6CFC(i, pSave);
+            func_801E6F5C(i, pSave);
+            MenuLoadSlotCharacterNameTexture((u_char)i, pSave, arg0);
         } else {
-            ((u8*)g_Menu->pPrimBuffer + offset)[MENU_SLOT_PRIM_ENABLED] = 0;
+            g_Menu->pPrimBuffer->slots[i].enabled = 0;
         }
-        ((u8*)g_Menu->pPrimBuffer + offset)[MENU_SLOT_PRIM_CONTEXT] = (u_char)g_Menu->renderContext;
-        offset += MENU_SLOT_PRIM_STRIDE;
+        g_Menu->pPrimBuffer->slots[i].renderContext = g_Menu->renderContext;
     }
-    MenuBuildPlayTimePrims(pEntry);
+    MenuBuildPlayTimePrims(pSave);
     MenuInitializeIconQuads();
 }
 
@@ -314,10 +264,10 @@ void MenuUpdateCharacterWindow(s32 arg0, u_char arg1) {
         if (arg1 != 0) {
             MenuDrawCharacterSlots(arg0);
             MenuBuildGlyphTexture(arg0);
-            ((u8*)g_Menu->pPrimBuffer)[0x2DBC] = 1;
+            g_Menu->pPrimBuffer->slotPrimsBuilt = 1;
         } else {
             MenuBuildGlyphTexture(arg0);
-            ((u8*)g_Menu->pPrimBuffer)[0x2DBC] = 0;
+            g_Menu->pPrimBuffer->slotPrimsBuilt = 0;
         }
         g_Menu->pManager->characterWindowBuilt = 1;
     }

@@ -2,7 +2,7 @@
 #define MENU_GEAR_WINDOW_H
 
 #include "common.h"
-#include "system/menu.h"
+#include "psyq/libgpu.h"
 
 // The gear window's prim buffer, g_Menu->pGearWindowPrims: quads first, then the vertices
 // each quad is transformed from, then how many quads each group built. Every quad array
@@ -56,6 +56,6 @@ typedef struct {
     /* 0x2AEF */ u8 pad2AEF;
 } MenuGearWindowPrims; // Size: 0x2AF0
 
-#define GEAR_PRIMS ((MenuGearWindowPrims*)g_Menu->pGearWindowPrims)
+#define GEAR_PRIMS (g_Menu->pGearWindowPrims)
 
 #endif

@@ -142,12 +142,8 @@ extern u8 g_MenuWindowTextBackPressed;
 
 /* The prefix is a 6-byte block move out of an 8-byte {u32; s16} aggregate (a
    6-byte 4-aligned type cannot be declared in C), so it is a memcpy of 6; a
-   field-wise copy cross-jumps the two arms. Both address sums are written
-   index-first over a mem_addr base (the MenuMarkSlotsWithGameSave idiom): only
-   that spelling emits retail's offset-first `addu a1,s0,a1`, and a typed
-   subscript canonicalises back to base-first (measured: `chunks[idx].pad0`
-   99.73%, both subscripts 99.11%). A struct assignment gives 95.16% -- it
-   reads the 6-byte prefix as two `lw` and stores `sw` where retail has `sh`. */
+   field-wise copy cross-jumps the two arms. A struct assignment reads the 6-byte
+   prefix as two `lw` and stores `sw` where retail has `sh`. */
 void MenuLoadCardChunk(u_char a0, u_char a1) {
     MenuCardPrefix prefix;
     char path[0x40];
@@ -160,9 +156,9 @@ void MenuLoadCardChunk(u_char a0, u_char a1) {
         memcpy(&prefix, &g_MenuCardPathPrefix1, 6);
     }
     strcpy(path, (char*)&prefix);
-    strcat(path, ((MenuUnk2Record*)((a0 * MENU_CARD_RECORD_COUNT + a1) * sizeof(MenuUnk2Record) + (mem_addr)g_Menu->menuUnk2->records))->ids);
+    strcat(path, g_Menu->menuUnk2->records[a0 * MENU_CARD_RECORD_COUNT + a1].ids);
     while (1) {
-        if (MenuReadFileChunk((u8*)path, ((MenuUnk2ImageChunk*)((a0 * MENU_CARD_RECORD_COUNT + a1) * sizeof(MenuUnk2ImageChunk) + (mem_addr)g_Menu->menuUnk2->chunks))->pad0) != -1) {
+        if (MenuReadFileChunk((u8*)path, g_Menu->menuUnk2->chunks[a0 * MENU_CARD_RECORD_COUNT + a1].pad0) != -1) {
             break;
         }
         if (--retry == 0) {
@@ -197,64 +193,12 @@ void MenuMarkSlotsWithGameSave(int a0) {
         if (matched) {
             g_Menu->menuUnk2->slotHasGameSave[a0 * MENU_CARD_RECORD_COUNT + j] = 1;
             idx = g_Menu->menuUnk2->slotRecordIndexes[a0 * MENU_CARD_RECORD_COUNT + j];
-            /* index-first into a mem_addr base: retail's addu puts the offset in
-               the destination and pMenu in the addend, and &chunks[idx] alone
-               gives the opposite order (99.55%). */
-            pChunk = (MenuUnk2ImageChunk*)(idx * sizeof(MenuUnk2ImageChunk) + (mem_addr)g_Menu->menuUnk2->chunks);
+            pChunk = &g_Menu->menuUnk2->chunks[idx];
             g_MenuCardChunkData = pChunk->data;
             g_MenuCardChunkInUse[a0][pChunk->index] = 1;
         }
     }
 }
-
-
-/* Round 286, best body: objdiff 94.04% but only SIX differing instructions (the
-   permuter's instruction-diff score 155, against 165 for the 97.56% pointer-local
-   body below - objdiff's fuzzy percent weights this one lower even though it is
-   closer, so judge this body by the diff row count). Inlining the record
-   expression into the `if` (no `pRecord` local) is what removed the a2/a3 register
-   swap of the loop body: gcc then re-forms `pRecord + i` in the inner loop's delay
-   slot as retail does. The two remaining rows are `li t1,1` (matched) scheduled
-   two instructions above retail's (mine before the slotRecordIndexes lbu, retail
-   after it) and the `chunks[k]` address built base-first (`addu v1,v1,v0`) where
-   retail has offset-first (`addu v0,v0,v1`). The index-first spellings canonicalise
-   back.
-   The pointer-local variant (a `pRecord = &records[slotRecordIndexes[...]]` line
-   before the inner loop) reads objdiff 97.56% but differs in ~20 rows: it keeps the
-   record base out of the loop, swaps the record base and pMenu between a2/a3 and
-   also flips the `chunks[k]` order. Also tried: matched before/after the pRecord
-   assignment, `u_char matched` (96.15%), `u_short` shape, and hoisting the
-   slotRecordIndexes byte into a `u8 idx` local (86.54% - retail really does reload
-   slotRecordIndexes inside the `if`, so the index must stay inline). */
-/*
-void MenuMarkSlotsWithGameSave(int a0) {
-    MenuUnk2ImageChunk* pChunk;
-    int i;
-    int j;
-    int idx;
-    int matched;
-
-    for (i = 0; i < 0x10; i++) {
-        g_Menu->menuUnk2->slotHasGameSave[a0 * 0x10 + i] = 0;
-    }
-    for (j = 0; j < 0xF; j++) {
-        matched = 1;
-        for (i = 0; i < 0xC; i++) {
-            if (g_Menu->menuUnk2->records[g_Menu->menuUnk2->slotRecordIndexes[a0 * 0x10 + j]].ids[i] != g_Menu->menuUnk2->gameSerialCode[i]) {
-                matched = 0;
-                break;
-            }
-        }
-        if (matched) {
-            g_Menu->menuUnk2->slotHasGameSave[a0 * 0x10 + j] = 1;
-            idx = g_Menu->menuUnk2->slotRecordIndexes[a0 * 0x10 + j];
-            pChunk = (MenuUnk2ImageChunk*)(idx * sizeof(MenuUnk2ImageChunk) + (mem_addr)g_Menu->menuUnk2->chunks);
-            g_MenuCardChunkData = pChunk->data;
-            g_MenuCardChunkInUse[a0][pChunk->index] = 1;
-        }
-    }
-}
-*/
 
 extern void MenuOpenCardEvents(void);
 extern void func_801E78C8(s32 index);
@@ -394,21 +338,21 @@ u_char func_801C93A8(void) {
             g_Menu->pManager->characterWindowBuilt = 1;
         }
         if (g_Menu->pManager->shouldRenderCursors != 0 && g_Menu->pCursors->shouldUpdatePosition[0] != 0) {
-            ((POLY_FT4*)(g_Menu->pCursors->renderContexts[0] * sizeof(POLY_FT4) + (mem_addr)g_Menu->pCursors))->x0 =
+            (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->x0 =
                 g_MenuCellPrimXs[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot] * 2] + 8;
-            ((POLY_FT4*)(g_Menu->pCursors->renderContexts[0] * sizeof(POLY_FT4) + (mem_addr)g_Menu->pCursors))->y0 =
+            (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->y0 =
                 (s16)g_MenuCellPrimYs[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot] * 2] - 6;
-            ((POLY_FT4*)(g_Menu->pCursors->renderContexts[0] * sizeof(POLY_FT4) + (mem_addr)g_Menu->pCursors))->x1 =
+            (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->x1 =
                 g_MenuCellPrimXs[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot] * 2] + 0x18;
-            ((POLY_FT4*)(g_Menu->pCursors->renderContexts[0] * sizeof(POLY_FT4) + (mem_addr)g_Menu->pCursors))->y1 =
+            (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->y1 =
                 (s16)g_MenuCellPrimYs[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot] * 2] - 6;
-            ((POLY_FT4*)(g_Menu->pCursors->renderContexts[0] * sizeof(POLY_FT4) + (mem_addr)g_Menu->pCursors))->x2 =
+            (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->x2 =
                 g_MenuCellPrimXs[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot] * 2] + 8;
-            ((POLY_FT4*)(g_Menu->pCursors->renderContexts[0] * sizeof(POLY_FT4) + (mem_addr)g_Menu->pCursors))->y2 =
+            (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->y2 =
                 g_MenuCellPrimYs[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot] * 2] + 0xA;
-            ((POLY_FT4*)(g_Menu->pCursors->renderContexts[0] * sizeof(POLY_FT4) + (mem_addr)g_Menu->pCursors))->x3 =
+            (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->x3 =
                 g_MenuCellPrimXs[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot] * 2] + 0x18;
-            ((POLY_FT4*)(g_Menu->pCursors->renderContexts[0] * sizeof(POLY_FT4) + (mem_addr)g_Menu->pCursors))->y3 =
+            (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->y3 =
                 g_MenuCellPrimYs[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot] * 2] + 0xA;
         }
     }
@@ -431,26 +375,28 @@ s32 MenuIsSlotUsable(s32 a0) {
     case 0:
         if (pMenu->cardSlotCounts[0] != 0 || pMenu->cardSlotCounts[1] != 0) {
             j = g_MenuCardSlotOrder[idx];
-            if (pMenu->cardStatus[j / MENU_CARD_RECORD_COUNT] != 0) {
-                if (pMenu->slotRecordIndexes[j] != MENU_SLOT_NONE) {
-                    break;
-                }
+            if (pMenu->cardStatus[j / MENU_CARD_RECORD_COUNT] == 0) {
+                result = 0;
+            } else if (pMenu->slotRecordIndexes[j] == MENU_SLOT_NONE) {
+                result = 0;
             }
+        } else {
+            result = 0;
         }
-        result = 0;
         break;
     case 1:
         if (pMenu->cardSlotCounts[0] != 0 || pMenu->cardSlotCounts[1] != 0) {
             j = g_MenuCardSlotOrder[idx];
-            if (pMenu->cardStatus[j / MENU_CARD_RECORD_COUNT] != 0) {
-                if (pMenu->slotRecordIndexes[j] != MENU_SLOT_NONE) {
-                    if (pMenu->slotHasGameSave[j] != 0) {
-                        break;
-                    }
-                }
+            if (pMenu->cardStatus[j / MENU_CARD_RECORD_COUNT] == 0) {
+                result = 0;
+            } else if (pMenu->slotRecordIndexes[j] == MENU_SLOT_NONE) {
+                result = 0;
+            } else if (pMenu->slotHasGameSave[j] == 0) {
+                result = 0;
             }
+        } else {
+            result = 0;
         }
-        result = 0;
         break;
     case 2:
         j = g_MenuCardSlotOrder[idx];
@@ -461,10 +407,6 @@ s32 MenuIsSlotUsable(s32 a0) {
     }
     if (result != 0) {
         g_Menu->cardSlotState = MENU_CARD_SLOT_STATE_READY;
-    }
-    /* keeping `idx` live here is what makes the allocator put the result flag in a2 */
-    if (idx) {
-        return result;
     }
     return result;
 }
@@ -952,7 +894,7 @@ void MenuResetSlotSelection(void) {
 
 // The cell grid panel block g_Menu->pCellGrid points at: the row quad and the two
 // strings MenuScrollCellGridRow draws, then the scroll that drives the quad's width.
-// (misc4_260.c declares the same block locally; it is the same allocation.)
+// (misc4.c declares the same block locally; it is the same allocation.)
 typedef struct {
     /* 0x000 */ POLY_F4 quads[2];          // The row quad, one per render context
     /* 0x030 */ POLY_FT4 glyphs12[12][2];  // A twelve glyph string, one prim per render context
@@ -982,13 +924,8 @@ void MenuSetCellGridPanelState(u_char mode) {
     case MENU_DATA_INITIALIZE:
         g_Menu->pCellGrid = HeapAlloc(sizeof(MenuCellGridPanel), 0);
         bzero(g_Menu->pCellGrid, sizeof(MenuCellGridPanel));
-        // int-first address so the sum reaches $a0 as `addu a0,a0,v0`; every typed
-        // spelling (`->quads[i]`, `quads + i`, a u8* base) gives the swapped operands
-        // (measured: `&->quads[renderContext]` 99.96%, `->quads[renderContext].r0` 99.73%).
-        SetPolyF4((POLY_F4*)(g_Menu->renderContext * sizeof(POLY_F4) + (s32)g_Menu->pCellGrid));
-        (g_Menu->renderContext + ((MenuCellGridPanel*)g_Menu->pCellGrid)->quads)->r0 = 0xA0;
-        (g_Menu->renderContext + ((MenuCellGridPanel*)g_Menu->pCellGrid)->quads)->g0 = 0xA0;
-        (g_Menu->renderContext + ((MenuCellGridPanel*)g_Menu->pCellGrid)->quads)->b0 = 0;
+        SetPolyF4(&((MenuCellGridPanel*)g_Menu->pCellGrid)->quads[g_Menu->renderContext]);
+        setRGB0(&((MenuCellGridPanel*)g_Menu->pCellGrid)->quads[g_Menu->renderContext], 0xA0, 0xA0, 0);
         func_8002675C(g_Menu->resources, 0x160, ((MenuCellGridPanel*)g_Menu->pCellGrid)->glyphs12[0],
                       g_Menu->renderContext, 0xA0, 0x64, 0x1000);
         func_8002675C(g_Menu->resources, 0x161, ((MenuCellGridPanel*)g_Menu->pCellGrid)->glyphs2[0],

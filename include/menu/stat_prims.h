@@ -2,7 +2,7 @@
 #define MENU_STAT_PRIMS_H
 
 #include "common.h"
-#include "system/menu.h"
+#include "psyq/libgpu.h"
 
 #define MENU_STAT_LABEL_ROW_COUNT 7 // stat rows in one stat group, and the ids each group of labels owns
 
@@ -32,6 +32,6 @@ typedef struct {
     /* 0x32F3 */ u8 labelPrimCount;
 } MenuStatPrims; // Size: 0x32F4
 
-#define STAT_PRIMS ((MenuStatPrims*)g_Menu->unk35C)
+#define STAT_PRIMS (g_Menu->unk35C)
 
 #endif
