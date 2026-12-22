@@ -55,7 +55,7 @@ extern s16 g_BattleTextCursorX;
 extern s16 g_BattleTextCursorY;
 extern u8 g_BattleActor0DustStepTimer;
 extern u8 g_BattleActor1DustStepTimer;
-extern u8 D_800954E0[];
+extern u8 g_BattleTextSprite0Prim[];
 extern s32 g_BattleFrameCounter;
 
 u32 BattleDrawTextGlyph(s32 c);
@@ -86,14 +86,14 @@ typedef struct {
 
 extern BattleDrawRecord g_BattleTextSpriteRecords[];
 
-// 0x20-byte entry of the g_BattleFighterActionRows table; BattleBuildEntryList reads only the s16 at 0x4.
+// 0x20-byte entry of the g_BattleFighterActionRows table; BattleBuildFighterList reads only the s16 at 0x4.
 typedef struct {
     /* 0x00 */ u8 unk0[4];
     /* 0x04 */ s16 requiredProgress; // entry is queued once g_GameState.fieldScriptMemory[0] reaches it
     /* 0x06 */ u8 unk6[0x1A];
 } BattleFilterEntry; // Size: 0x20
 
-// 0xC-byte record of one fighter; BattleBuildEntryList queues their addresses into g_BattleEntries.
+// 0xC-byte record of one fighter; BattleBuildFighterList queues their addresses into g_BattleEntries.
 typedef struct {
     /* 0x00 */ u8 unk0[0xC];
 } BattleFighterRecord; // Size: 0xC
@@ -104,7 +104,7 @@ extern s32** g_BattleEntries;
 extern s32 g_BattleEntryCount;
 
 // 0xC-byte entry of the slot table BattleInitSpriteBuffers (main/misc5) allocates
-// at g_BattleSpriteSlots; this file only clears the head of an entry.
+// at g_BattleParticleSlots; this file only clears the head of an entry.
 typedef struct {
     /* 0x0 */ u16 x;
     /* 0x2 */ s16 y; // clamped with a signed compare by the particle drawer
@@ -125,7 +125,7 @@ typedef struct {
     /* 0x8 */ u16 groundY; // the y the entry falls back to
 } BattleSpriteEntry; // Size: 0xA
 
-extern BattleSpriteSlot* g_BattleSpriteSlots;
+extern BattleSpriteSlot* g_BattleParticleSlots;
 extern BattleSpriteEntry* g_BattleSpriteEntries;
 
 // The first 0x10 bytes are a flat-shaded LINE_F2: the tag word (its low 24 bits
@@ -184,7 +184,7 @@ typedef struct {
 
 // GTE scratch block at 0x1F800000: the three g_BattleViewOrigin words every
 // drawer subtracts, the pair BattleDrawLineQuads stages for its RTPT, and the SZ
-// read-back slot BattleDrawSpriteSlots reads at 0xB0.
+// read-back slot BattleDrawParticleSlots reads at 0xB0.
 typedef struct {
     /* 0x00 */ s32 viewX;
     /* 0x04 */ s32 viewY;
@@ -211,7 +211,7 @@ extern BattleParticleQuad* g_BattleSpritePrimBuffers[];
 
 // Projects the live particles three at a time with RTPT and links one screen
 // prim per particle into the OT by its projected Z.
-void BattleDrawSpriteSlots(u32* pOt) {
+void BattleDrawParticleSlots(u32* pOt) {
     BattleGteScratch* pScratch;
     BattleParticleQuad* pQuad;
     s32* pOtz;
@@ -229,7 +229,7 @@ void BattleDrawSpriteSlots(u32* pOt) {
     viewX = pScratch->viewX;
     viewY = pScratch->viewY;
     viewZ = pScratch->viewZ;
-    pParticle = g_BattleSpriteSlots;
+    pParticle = g_BattleParticleSlots;
     pQuad = (BattleParticleQuad*)g_BattleSpritePrimBuffers[g_BattleDrawBufferIndex];
     loadedCount = 0;
     for (i = 0; i < 0x218; i++, pParticle++) {
@@ -293,10 +293,10 @@ void BattleClearSpriteTables(void) {
     s32 i;
 
     for (i = 0; i < BATTLE_SPRITE_SLOT_MAX; i++) {
-        g_BattleSpriteSlots[i].life = 0;
-        g_BattleSpriteSlots[i].z = 0;
-        g_BattleSpriteSlots[i].y = 0;
-        g_BattleSpriteSlots[i].x = 0;
+        g_BattleParticleSlots[i].life = 0;
+        g_BattleParticleSlots[i].z = 0;
+        g_BattleParticleSlots[i].y = 0;
+        g_BattleParticleSlots[i].x = 0;
     }
     g_BattleActor0DustStepTimer = 0;
     g_BattleActor1DustStepTimer = 0;
@@ -389,8 +389,8 @@ void BattleSetSpriteTimer(s32 frames) {
 void BattleDrawTimedSpritePrims(void* pOt) {
     if (g_BattleSpriteTimer != 0) {
         if (g_BattleFrameCounter & 2) {
-            AddPrim(pOt, &D_800954E0[g_BattleDrawBufferIndex * 0x1C]);
-            AddPrim(pOt, &D_800954E0[g_BattleDrawBufferIndex * 0x1C - 8]);
+            AddPrim(pOt, &g_BattleTextSprite0Prim[g_BattleDrawBufferIndex * 0x1C]);
+            AddPrim(pOt, &g_BattleTextSprite0Prim[g_BattleDrawBufferIndex * 0x1C - 8]);
         }
         g_BattleSpriteTimer--;
     }
@@ -744,7 +744,7 @@ void BattleSetMarkedTextColor(s32 highlighted) {
 }
 
 // Builds the queue of records the current story progress allows; filterByProgress 0 takes them all.
-void BattleBuildEntryList(s32 filterByProgress) {
+void BattleBuildFighterList(s32 filterByProgress) {
     s32 i;
     s32 progress;
     BattleFighterRecord* pRecord;
@@ -889,7 +889,7 @@ s32 BattleTestSlotBit(s32 slot);
 
 // Slides the two cursors (36 pixels, decaying to 0) after an index change, then draws each
 // cursor's entry sprite, its arrow parts and the two entries' names.
-void BattleDrawEntrySelection(void) {
+void BattleDrawFighterSelection(void) {
     POLY_FT4* pPkt;
     s32 tmp[8]; // unused: reproduces the original's 0x20 of stack locals
     s32 delta;

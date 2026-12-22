@@ -54,7 +54,7 @@ typedef struct {
     u32 prevDashing : 1; // dashing as of the previous frame
     u32 spinDir : 1;
     u32 grounded : 1;
-    u32 raisingDust : 1;
+    u32 spawningVertexEffects : 1;
     u32 hitDir : 3;
     u32 knockedOut : 1;
     u32 facingAway : 1;

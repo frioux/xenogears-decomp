@@ -17,7 +17,7 @@ extern BattleTutorialWindow g_BattleTutorialWindow;
 extern void BattleSetScreenMode(int mode);
 extern void SystemStringFree(void* pString);
 
-void BattleCloseTutorialWindow(void) {
+void BattleEndTutorial(void) {
     BattleSetScreenMode(3);
     SystemStringFree(&g_BattleTutorialWindow);
 }
@@ -609,7 +609,7 @@ int BattleRunScript(void) {
             g_BattleScriptCursor += 2;
             break;
         case 30:
-            BattleCloseTutorialWindow();
+            BattleEndTutorial();
             g_BattleScriptCursor++;
             break;
         case 31:

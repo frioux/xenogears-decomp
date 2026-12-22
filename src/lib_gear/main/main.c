@@ -104,7 +104,7 @@
 #define LIBGEAR_INTERPOLATE_MIN_FRAMES 2
 
 // Frames LibGearTrail::numFrames holds at most
-#define LIBGEAR_COLOR_ENTRY_FRAME_MAX 7
+#define LIBGEAR_TRAIL_FRAME_MAX 7
 
 // Vertex entries LibGearInitialize creates the shared vertex buffer with
 #define LIBGEAR_VERTEX_BUFFER_CAPACITY 16
@@ -2140,7 +2140,7 @@ void LibGearInitializeTrailQuads(LibGearTrailPool* pVertexBuffer) {
 
     pVertex = pVertexBuffer->pVertices;
     for (i = 0; i < pVertexBuffer->capacity + 1; i++) {
-        pVertex->age = LIBGEAR_VERTEX_AGE_FREE;
+        pVertex->age = LIBGEAR_TRAIL_QUAD_AGE_FREE;
         pVertex->lifetime = 0;
         
         for (j = 0; j < 2; j++) {
@@ -2168,13 +2168,13 @@ void* LibGearAllocTrailQuad(LibGearTrailPool* pVertexBuffer, short isSemiTrans) 
     
     if (pVertexBuffer->curIndex < pVertexBuffer->capacity) {
         pVertex = &pVertexBuffer->pVertices[pVertexBuffer->curIndex];
-        if (pVertex->age == LIBGEAR_VERTEX_AGE_FREE) {
+        if (pVertex->age == LIBGEAR_TRAIL_QUAD_AGE_FREE) {
             for (
                 pVertexBuffer->curIndex++; 
                 pVertexBuffer->curIndex < pVertexBuffer->capacity; 
                 pVertexBuffer->curIndex++
             ) {
-                if (pVertexBuffer->pVertices[pVertexBuffer->curIndex].age == LIBGEAR_VERTEX_AGE_FREE) {
+                if (pVertexBuffer->pVertices[pVertexBuffer->curIndex].age == LIBGEAR_TRAIL_QUAD_AGE_FREE) {
                     break;
                 }
             }
@@ -2196,7 +2196,7 @@ int LibGearFreeTrailQuad(LibGearTrailPool* pVertexBuffer, Vertex* pVertex) {
         pVertexBuffer->curIndex = index;
     }
     
-    pVertex->age = LIBGEAR_VERTEX_AGE_FREE;
+    pVertex->age = LIBGEAR_TRAIL_QUAD_AGE_FREE;
     return index;
 }
 
@@ -2210,7 +2210,7 @@ void LibGearRenderTrailQuads(LibGearTrailPool* pVertexBuffer, MATRIX* pViewMatri
     
     pVertex = pVertexBuffer->pVertices;
     for (i = 0; i < pVertexBuffer->capacity; i++, pVertex++) {
-        if (pVertex->age == LIBGEAR_VERTEX_AGE_FREE) {
+        if (pVertex->age == LIBGEAR_TRAIL_QUAD_AGE_FREE) {
             continue;
         }
         
@@ -2280,10 +2280,10 @@ s32 LibGearInitializeTrail(LibGearTrail* pEntry, u32 pVertexBuffer, u16 jointInd
         pEntry->sourceB.vy = sourceBY;
         pEntry->sourceB.vz = sourceBZ;
         pEntry->slot = 0;
-        if (numFrames < LIBGEAR_COLOR_ENTRY_FRAME_MAX) {
+        if (numFrames < LIBGEAR_TRAIL_FRAME_MAX) {
             pEntry->numFrames = numFrames;
         } else {
-            pEntry->numFrames = LIBGEAR_COLOR_ENTRY_FRAME_MAX;
+            pEntry->numFrames = LIBGEAR_TRAIL_FRAME_MAX;
         }
 
         pEntry->red = red << 6;
@@ -2302,7 +2302,7 @@ s32 LibGearInitializeTrail(LibGearTrail* pEntry, u32 pVertexBuffer, u16 jointInd
 }
 
 void LibGearStopTrail(short* pJointIndex, s32 unused) {
-    *pJointIndex = LIBGEAR_COLOR_ENTRY_JOINT_NONE;
+    *pJointIndex = LIBGEAR_TRAIL_JOINT_NONE;
 }
 
 s16 LibGearInterpolateSine(s16 angle, s16 divisor, s16 offset) {
@@ -3217,7 +3217,7 @@ s32 LibGearStepModelAnimation(Model* pModel, s32 pPool, s32 numFrames, s32 packe
 
             for (i = 0; i < numFrames; i++) {
                 result |= LibGearStepJointObjects(pPool, pModel->pSkeleton, pModel->objectType, pModel->scale);
-                LibGearStepAnimationScript(pModel, pPool, packetIndex);
+                LibGearStepAnimationCommands(pModel, pPool, packetIndex);
             }
         }
 
@@ -4370,7 +4370,7 @@ typedef struct {
 Temp8* LibGearInitializeTextureAnimation(Temp8* pTexture, Temp8* pTarget, u16 mode, u32 flags, s16* pRows, s16 x0, s16 y0,
                      s16 colour0, s16 x1, s16 y1, s16 colour1, s16 x, s16 y, u32 argWidth, u32 argHeight,
                      s16 angleStep, s16 divisor, s16 offset, s16 (*pInterpolate)(u_short, s16, s16));
-void LibGearStepAnimationScript(Model* pModel, s32 pPool, s32 packetIndex) {
+void LibGearStepAnimationCommands(Model* pModel, s32 pPool, s32 packetIndex) {
     ModelScriptCommand* pCmd;
     ModelScriptCommand* pCommand;
     ModelScriptCommand* pLightCommand;
@@ -5067,7 +5067,7 @@ void LibGearInitialize(int capacity) {
 }
 
 // A gear model's resource record: a 0x14 byte header that describes the model,
-// followed by numModelListEntries 0x24 byte material records.
+// followed by numCloths 0x24 byte material records.
 typedef struct {
     u16 unk0; // 0x00
     u16 height; // 0x02
@@ -5077,11 +5077,11 @@ typedef struct {
     u8 command; // 0x0A
     u8 unkB; // 0x0B
     u16 flags; // 0x0C
-    u8 numColorEntries; // 0x0E
+    u8 numTrails; // 0x0E
     u8 unkF; // 0x0F
     u8 numTextures; // 0x10
     u8 unk11; // 0x11
-    u8 numModelListEntries; // 0x12
+    u8 numCloths; // 0x12
     u8 unk13; // 0x13
 } ModelResource; // Size: 0x14
 
@@ -5261,7 +5261,7 @@ void LibGearCreateModel(s32 modelSlot, u16 flags, ModelSource* pSource, ModelArc
     }
 
     pModel->scale = ((ModelResource*)pCur)->scale;
-    pModel->numTrails = ((ModelResource*)pCur)->numColorEntries;
+    pModel->numTrails = ((ModelResource*)pCur)->numTrails;
     LibGearAllocateTrails(pModel);
     pModel->numTextures = ((ModelResource*)pCur)->numTextures;
 
@@ -5275,7 +5275,7 @@ void LibGearCreateModel(s32 modelSlot, u16 flags, ModelSource* pSource, ModelArc
         }
     }
 
-    pModel->numCloths = ((ModelResource*)pCur)->numModelListEntries;
+    pModel->numCloths = ((ModelResource*)pCur)->numCloths;
 
     if (pModel->numCloths != 0) {
         pCur += 10;
@@ -5556,7 +5556,7 @@ void LibGearAllocateTrails(Model* pModel) {
     if (pModel->numTrails) {
         pEntries = HeapAlloc(pModel->numTrails * sizeof(LibGearTrail), 0x0);
         for (i = 0; i < pModel->numTrails; i++) {
-            pEntries[i].jointIndex = LIBGEAR_COLOR_ENTRY_JOINT_NONE;
+            pEntries[i].jointIndex = LIBGEAR_TRAIL_JOINT_NONE;
             pEntries[i].pVertex = 0;
         }
         pModel->pTrails = pEntries;

@@ -15,7 +15,7 @@
 #define BATTLE_ARC_SEGMENT_COUNT 3
 // the screen modes BattleSetScreenMode handles, by what each one does
 #define BATTLE_SCREEN_MODE_TILE_BLACK 3
-#define BATTLE_SCREEN_MODE_SAVE_VECTORS 4
+#define BATTLE_SCREEN_MODE_START_REPLAY 4
 #define BATTLE_SCREEN_MODE_INIT_SCENE 6
 #define BATTLE_SCREEN_MODE_RESTORE_POSITIONS 8
 #define BATTLE_STAGE_LIGHT_ROW_SIZE 17 // bytes of one stage-light row: colour, back colour, far colour, fog, flag
@@ -281,10 +281,10 @@ typedef union {
 // 0x80 and dropping the unused ones shrinks it to 0x58.
 s32 BattleGetFloorHeightAtPosition(VECTOR* pPos, s32 fixHeights) {
     SVECTOR padTop[1];
-    SVECTOR v0;
-    SVECTOR v1;
-    SVECTOR v2;
-    SVECTOR v3;
+    SVECTOR corner00;
+    SVECTOR corner11;
+    SVECTOR corner10;
+    SVECTOR corner01;
     SVECTOR padMid[1];
     SVECTOR tri[3];
     SVECTOR padBottom[1];
@@ -304,65 +304,65 @@ s32 BattleGetFloorHeightAtPosition(VECTOR* pPos, s32 fixHeights) {
     z = z >> 8;
     pCell = (BattleGridVertex*)((u32)((z << 7) + x) * 4 + (u32)g_BattleGridCells);
 
-    v0.vx = originX;
-    v0.vy = pCell[0].height;
-    v0.vz = originZ;
-    v1.vx = originX + BATTLE_GRID_SPACING;
-    v1.vy = pCell[0x81].height;
-    v1.vz = originZ + BATTLE_GRID_SPACING;
-    v2.vx = originX + BATTLE_GRID_SPACING;
-    v2.vy = pCell[1].height;
-    v2.vz = originZ;
-    v3.vx = originX;
-    v3.vy = pCell[0x80].height;
-    v3.vz = originZ + BATTLE_GRID_SPACING;
+    corner00.vx = originX;
+    corner00.vy = pCell[0].height;
+    corner00.vz = originZ;
+    corner11.vx = originX + BATTLE_GRID_SPACING;
+    corner11.vy = pCell[0x81].height;
+    corner11.vz = originZ + BATTLE_GRID_SPACING;
+    corner10.vx = originX + BATTLE_GRID_SPACING;
+    corner10.vy = pCell[1].height;
+    corner10.vz = originZ;
+    corner01.vx = originX;
+    corner01.vy = pCell[0x80].height;
+    corner01.vz = originZ + BATTLE_GRID_SPACING;
 
     if (fixHeights) {
         switch (g_BattleGridCells[(z << 7) + x] & BATTLE_GRID_STATE_MASK) {
         case 0x1000000:
-            v0.vy = v0.vy + 0xC0;
+            corner00.vy = corner00.vy + 0xC0;
         case 0x3000000:
-            v0.vy = v0.vy + 0x40;
+            corner00.vy = corner00.vy + 0x40;
             break;
         }
         switch (g_BattleGridCells[(z << 7) + x + 0x81] & BATTLE_GRID_STATE_MASK) {
         case 0x1000000:
-            v1.vy = v1.vy + 0xC0;
+            corner11.vy = corner11.vy + 0xC0;
         case 0x3000000:
-            v1.vy = v1.vy + 0x40;
+            corner11.vy = corner11.vy + 0x40;
             break;
         }
         switch (g_BattleGridCells[(z << 7) + x + 1] & BATTLE_GRID_STATE_MASK) {
         case 0x1000000:
-            v2.vy = v2.vy + 0xC0;
+            corner10.vy = corner10.vy + 0xC0;
         case 0x3000000:
-            v2.vy = v2.vy + 0x40;
+            corner10.vy = corner10.vy + 0x40;
             break;
         }
         switch (g_BattleGridCells[(z << 7) + x + 0x80] & BATTLE_GRID_STATE_MASK) {
         case 0x1000000:
-            v3.vy = v3.vy + 0xC0;
+            corner01.vy = corner01.vy + 0xC0;
         case 0x3000000:
-            v3.vy = v3.vy + 0x40;
+            corner01.vy = corner01.vy + 0x40;
             break;
         }
     }
 
-    side = (v0.vz - v1.vz) * pPos->vx + (v1.vx - v0.vx) * pPos->vz +
-           v0.vx * v1.vz - v1.vx * v0.vz;
+    side = (corner00.vz - corner11.vz) * pPos->vx + (corner11.vx - corner00.vx) * pPos->vz +
+           corner00.vx * corner11.vz - corner11.vx * corner00.vz;
     if (side < 0) {
-        tri[0] = v0;
-        tri[1] = v1;
-        tri[2] = v2;
+        tri[0] = corner00;
+        tri[1] = corner11;
+        tri[2] = corner10;
     } else {
-        tri[0] = v0;
-        tri[1] = v3;
-        tri[2] = v1;
+        tri[0] = corner00;
+        tri[1] = corner01;
+        tri[2] = corner11;
     }
 
     MathTriangleNormal(&tri[0], &tri[1], &tri[2], &g_BattlePlaneNormal);
 
-    pRef = (VECTOR*)&v3;
+    pRef = (VECTOR*)&corner01;
     pRef->vx = tri[0].vx;
     pRef->vy = tri[0].vy;
     pRef->vz = tri[0].vz;
@@ -885,7 +885,7 @@ void BattleSetScreenMode(s32 mode) {
     case BATTLE_SCREEN_MODE_TILE_BLACK:
         BattleSetScreenTileBlack();
         break;
-    case BATTLE_SCREEN_MODE_SAVE_VECTORS:
+    case BATTLE_SCREEN_MODE_START_REPLAY:
         BattleStartReplay(g_BattleTransitionFrames);
         break;
     case BATTLE_SCREEN_MODE_RESTORE_POSITIONS:
@@ -987,7 +987,7 @@ s32 BattleRenderCameraFrame(Misc9LightGroup* pGroup) {
     BattleSetCameraLookAt(pGroup, &g_BattleCameraPos, &g_BattleCameraTarget);
     // The test chain jumps forward to the two shared bodies; as an if/else chain gcc
     // inlines the first arm and the block comes out in another order.
-    if (g_BattleSavedScreenMode == BATTLE_SCREEN_MODE_SAVE_VECTORS) {
+    if (g_BattleSavedScreenMode == BATTLE_SCREEN_MODE_START_REPLAY) {
         goto checkMode;
     }
     if (g_BattleMode == 4) {
@@ -1110,6 +1110,6 @@ s32 BattleClearAndQueueActorPrims(Battler9* pOwner) {
     return 0;
 }
 
-s32 BattleClearGroupOrderingTable(Battler9* pOwner) {
+s32 BattleClearLightGroupOrderingTable(Battler9* pOwner) {
     return BattleClearOrderingTable(pOwner->pDisplayWork);
 }

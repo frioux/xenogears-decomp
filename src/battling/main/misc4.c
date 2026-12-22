@@ -141,7 +141,7 @@ extern void BattleEffectSetColor();
 extern s32 BattleEffectAddBeamSlot();
 extern void BattleEffectAddSlotFromVector();
 extern void BattleSpawnSpriteEntries();
-extern void BattleSpawnSpriteSlots();
+extern void BattleSpawnParticleSlots();
 extern s32 BattleGetFloorHeightAtPosition();
 extern u32 BattleGetGridCellAtPosition();
 extern void BattleMovePointInsideRadius();
@@ -151,7 +151,7 @@ extern void BattleApplyOptionWord(void);
 extern void BattleEffectCreateWork(void);
 extern void BattlePlayActorSoundPair();
 extern void BattlePlaySoundEffectByIdx();
-extern s32 func_8008ED6C();
+extern s32 BattleActorStopSound();
 
 // A 32-bit component vector; the actor's motion and edge fields are this wide.
 typedef struct {
@@ -361,7 +361,7 @@ struct Actor {
     /* 0x900 */ u8 pad900[0x9];
     // Selects the record g_BattleResultRecords holds that the result screen prints.
     /* 0x909 */ u8 typeId;
-    // Bits set per actor type (BattleInitActor stores one per typeId); BattleActorUpdatePointsAndEffects
+    // Bits set per actor type (BattleInitActor stores one per typeId); BattleActorUpdateVertexPositionsAndEffects
     // tests bit 0 before spawning the ground effect, misc3 bits 1 and 2.
     /* 0x90A */ u8 typeFlags;
     /* 0x90B */ u8 dustStepTimer;
@@ -380,14 +380,14 @@ struct Actor {
     // compares them with the other actor's before pushing the two apart.
     /* 0x92C */ Vec4 baseVertexPos;
     /* 0x93C */ Vec4 edgeMidPos;
-    // Mean of the two points above, word for word (BattleActorUpdatePointsAndEffects); BattleUpdateCameraPosition
+    // Mean of the two points above, word for word (BattleActorUpdateVertexPositionsAndEffects); BattleUpdateCameraPosition
     // copies all four words out as the actor's draw position.
     /* 0x94C */ Vec4 midPosition;
     // The 0x93C block as it was before this frame's update: BattleUpdateReplay copies
-    // it here, and BattleActorUpdatePointsAndEffects compares its .y with the new one.
+    // it here, and BattleActorUpdateVertexPositionsAndEffects compares its .y with the new one.
     /* 0x95C */ Vec4 prevEdgeMidPos;
     // Last frame's y of the vertexIndex0 and vertexIndex1 vertices, compared
-    // with a 6-unit tolerance in BattleActorUpdatePointsAndEffects.
+    // with a 6-unit tolerance in BattleActorUpdateVertexPositionsAndEffects.
     /* 0x96C */ s16 prevVertex1Y;
     /* 0x96E */ s16 prevVertex0Y;
     // Gauge damage applied by this frame's update, then cleared (misc3 BattleUpdateActorStatus).
@@ -404,7 +404,7 @@ struct Actor {
     /* 0x15CC */ ActorStateSlot* pState;
     // The record after pState's, the one BattleUpdateReplay sets up for the next state.
     /* 0x15D0 */ ActorStateSlot* pNextState;
-    // The colour the effects this actor spawns are tinted with: BattleActorUpdatePointsAndEffects
+    // The colour the effects this actor spawns are tinted with: BattleActorUpdateVertexPositionsAndEffects
     // passes it to BattleEffectSetColor, which takes a Color4.
     /* 0x15D4 */ CVECTOR effectColor;
     /* 0x15D8 */ UnkStruct1 unk15D8;
@@ -681,7 +681,7 @@ void BattleActorResetForRound(Actor* p) {
 
 
 
-void BattleActorUpdatePointsAndEffects(Actor* p) {
+void BattleActorUpdateVertexPositionsAndEffects(Actor* p) {
     ActorScript* pScript = p->pScript;
     s32 points[3][4];
     s32 side;
@@ -712,7 +712,7 @@ void BattleActorUpdatePointsAndEffects(Actor* p) {
     }
 
     if ((p->flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) == 0x20000000) {
-        BattleSpawnSpriteSlots(&p->edgeMidPos, &p->prevEdgeMidPos);
+        BattleSpawnParticleSlots(&p->edgeMidPos, &p->prevEdgeMidPos);
     }
 
     if (BattleGetScreenMode() != 7 && (p->flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) == 0x20000000 && p->edgeMidPos.y >= 0x81 &&
@@ -734,7 +734,7 @@ void BattleActorUpdatePointsAndEffects(Actor* p) {
         side = BATTLE_ACTOR_SIDE(p);
         BattleEffectAddBeamSlot(side, &p->baseVertexPos, &p->edgeMidPos, side);
         if (!(p->flags & 0x10000)) {
-            func_8008ED6C(p, 8);
+            BattleActorStopSound(p, 8);
             BattlePlayActorSoundPair(p, 8, &p->edgeMidPos, 2);
         }
     }
@@ -757,16 +757,16 @@ void BattleActorUpdatePointsAndEffects(Actor* p) {
         switch (((ActorStateBits*)&p->stateFlags)->mode) {
         case 0:
         case 3:
-            func_8008ED6C(p, 7);
-            func_8008ED6C(p, 9);
+            BattleActorStopSound(p, 7);
+            BattleActorStopSound(p, 9);
             break;
         case 1:
             BattlePlayActorSoundPair(p, 7, p, 2);
-            func_8008ED6C(p, 9);
+            BattleActorStopSound(p, 9);
             break;
         case 2:
             BattlePlayActorSoundPair(p, 9, &p->edgeMidPos, 2);
-            func_8008ED6C(p, 7);
+            BattleActorStopSound(p, 7);
             break;
         }
     }
@@ -1003,7 +1003,7 @@ extern void BattleEffectUpdateSlots(void);
 extern void BattleEffectQueueLineByType(Vec4*, Vec4*, s32);
 extern void BattleRandomizeCameraSpin(void);
 extern void BattleActorResolveHits(Actor*);
-extern void BattleActorUpdatePointsAndEffects(Actor*);
+extern void BattleActorUpdateVertexPositionsAndEffects(Actor*);
 
 // The battle's frame update for the combatant pair: frame skipping, the state-slot pair, the
 // gauge/animation refresh, the input pass and the ground, edge and effect updates.
@@ -1108,8 +1108,8 @@ skipFacing:
     BattleActorUpdateAnimation(p2);
     BattleActorRecordReplayFlags(p1);
     BattleActorRecordReplayFlags(p2);
-    BattleActorUpdatePointsAndEffects(p1);
-    BattleActorUpdatePointsAndEffects(p2);
+    BattleActorUpdateVertexPositionsAndEffects(p1);
+    BattleActorUpdateVertexPositionsAndEffects(p2);
     BattleActorRunModelScript(p1, p1->animFrame, p1->animFrameStep);
     BattleActorRunModelScript(p2, p2->animFrame, p2->animFrameStep);
     BattleEffectUpdateSlots();
@@ -1212,8 +1212,8 @@ void BattleUpdateReplay(Actor* p1, Actor* p2) {
 
     BattleActorLoadReplayFlags(p1);
     BattleActorLoadReplayFlags(p2);
-    BattleActorUpdatePointsAndEffects(p1);
-    BattleActorUpdatePointsAndEffects(p2);
+    BattleActorUpdateVertexPositionsAndEffects(p1);
+    BattleActorUpdateVertexPositionsAndEffects(p2);
     BattleActorResolveHits(p1);
     BattleActorResolveHits(p2);
     BattleEffectUpdateSlots();
@@ -1601,8 +1601,8 @@ void BattleUpdateResultScreen(Actor* p1, Actor* p2) {
     }
     BattleActorUpdateAnimation(p1);
     BattleActorUpdateAnimation(p2);
-    BattleActorUpdatePointsAndEffects(p1);
-    BattleActorUpdatePointsAndEffects(p2);
+    BattleActorUpdateVertexPositionsAndEffects(p1);
+    BattleActorUpdateVertexPositionsAndEffects(p2);
     BattleActorRunModelScript(p1, p1->animFrame, p1->animFrameStep);
     BattleActorRunModelScript(p2, p2->animFrame, p2->animFrameStep);
     BattleEffectUpdateSlots();

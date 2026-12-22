@@ -76,7 +76,7 @@ extern u8* g_BattleEffectImageActive;
 extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
 extern s32 ArchiveCdDataSync(s32 mode);
 extern void BattleEffectStepFire(void);
-extern void BattleDrawEntrySelection(void* pOt, s32 arg);
+extern void BattleDrawFighterSelection(void* pOt, s32 arg);
 extern void BattleDrawTextPrims(void* pOt);
 extern void BattleDrawEffectImage(void* pOt, s32 arg1, s32 arg2);
 extern void func_8008BC04(void);
@@ -475,7 +475,7 @@ extern void LZSSDecompress(void* pSrc, void* pDst);
 extern void* LZSSHeapDecompress(void* pCompressed, s32 flags);
 extern void BattleInitDrawResources(void);
 extern void ResolveArchiveEntryPointers(void* pHeader);
-extern void BattleBuildEntryList(s32 arg);
+extern void BattleBuildFighterList(s32 arg);
 extern void BattleInitViewOriginRing(u8* pArchive);
 extern void BattleEffectInitTextures(void* pArchive);
 extern void BattleLoadTextTimImages(void* pArchive);
@@ -505,7 +505,7 @@ extern void BattleUpdateResultScreen(void* pActor1, void* pActor0);
 extern void BattleRenderCameraFrame(void* pScene);
 extern void BattleRenderLightGroupFrame(void* pScene);
 extern void BattleUpdateWinnerStatsScreen(void* pScene);
-extern void BattleClearGroupOrderingTable(void* pScene);
+extern void BattleClearLightGroupOrderingTable(void* pScene);
 extern void BattleUpdateTutorialScreen(void);
 extern void BattleUpdateSpinCamera(s32 arg);
 extern void SetGeomScreen(long distance);
@@ -537,7 +537,7 @@ s32 BattleQueueActorPrims(Misc10Actor* pActor) {
 void BattleDrawEffectFrame(void) {
     if (g_BattleEffectFrameTimer != 0) {
         BattleEffectStepFire();
-        BattleDrawEntrySelection(g_BattleRootOrderingTable, 0);
+        BattleDrawFighterSelection(g_BattleRootOrderingTable, 0);
         BattleDrawTextPrims(g_BattleRootOrderingTable);
         BattleDrawEffectImage(g_BattleRootOrderingTable, 0xC0, 1);
         func_8008BC04();
@@ -837,7 +837,7 @@ audioManagerReady:
     ResolveArchiveEntryPointers(pArchive);
     g_BattleMessageStringTable = pArchive->pMessageStrings;
     g_BattleFighterActionRows = pArchive->pActionRows;
-    BattleBuildEntryList(g_BattleTransitionFlag == 1);
+    BattleBuildFighterList(g_BattleTransitionFlag == 1);
     pArchive = LZSSHeapDecompress((void*)g_BattleLoadResources[4].buffer, 1);
     HeapFree((void*)g_BattleLoadResources[4].buffer);
     ResolveArchiveEntryPointers(pArchive);
@@ -939,7 +939,7 @@ runLoop:
             BattleSetBothSidesCom();
             goto done;
         }
-        BattleClearGroupOrderingTable(pScene);
+        BattleClearLightGroupOrderingTable(pScene);
         switch (state) {
         case 0:
             BattleUpdateTextWindow();
@@ -955,7 +955,7 @@ runLoop:
             ControllerMergeStates();
             if (BattleCheckModeOver() == 0) {
                 BattleEffectStepFire();
-                BattleDrawEntrySelection(g_BattleRootOrderingTable, 0);
+                BattleDrawFighterSelection(g_BattleRootOrderingTable, 0);
             }
             if (ArchiveCdDataSync(1) == 0) {
                 state = 10;

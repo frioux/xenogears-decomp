@@ -243,7 +243,7 @@ typedef struct BattleActor {
     // actor queue message 5, bit 2 quadruples the gauge drain.
     /* 0x090A */ u8 typeFlags;
     // Set to 0xF while the flags word's 0x60000000 bits read 3 and counted down
-    // by misc4's BattleActorUpdatePointsAndEffects, which spawns the ground effect while it runs.
+    // by misc4's BattleActorUpdateVertexPositionsAndEffects, which spawns the ground effect while it runs.
     /* 0x090B */ u8 timer;
     // The angle held while actionPhase 2 plays: BattleActorUpdateVelocity latches the facing
     // target here when the phase starts and copies it into `angle` every frame.
@@ -275,11 +275,11 @@ typedef struct BattleActor {
     /* 0x092C */ Vec4 baseVertexPos;
     /* 0x093C */ Vec4 centerPosition;
     // The midpoint of the two bound points above, word for word (misc4's
-    // BattleActorUpdatePointsAndEffects computes it on the way to prevCenterPosition).
+    // BattleActorUpdateVertexPositionsAndEffects computes it on the way to prevCenterPosition).
     /* 0x094C */ Vec4 midPosition;
     /* 0x095C */ Vec4 prevCenterPosition;
     // The y of the vertex each bound point came from, last frame (misc4's
-    // BattleActorUpdatePointsAndEffects compares them with a 6-unit tolerance).
+    // BattleActorUpdateVertexPositionsAndEffects compares them with a 6-unit tolerance).
     /* 0x096C */ s16 prevVertex1Y;
     /* 0x096E */ s16 prevVertex0Y;
     /* 0x0970 */ s32 damage;
@@ -726,7 +726,7 @@ void BattleActorBeginFrame(BattleActor* p) {
         ((ActorFlagBits*)&p->flags)->guardInput = 0;
     }
     p->moveSpeed = p->moveSpeedBase * g_BattleMotionSpeedScale >> 8;
-    ((ActorFlagBits*)&p->flags)->raisingDust = 0;
+    ((ActorFlagBits*)&p->flags)->spawningVertexEffects = 0;
     if (!(p->flags & BATTLE_ACTOR_FLAG_PLAYER2)) {
         BattleSetTextCursor(0x28, 0x28);
     } else {
@@ -1370,12 +1370,12 @@ u8* BattleActorSelectActionEntry(BattleActor* p, s32 isTriangle) {
     return p->pActionEntries + p->actionIndex * 4;
 }
 
-void BattleActorStartRaisingDust(BattleActor* p) {
+void BattleActorStartVertexEffects(BattleActor* p) {
     p->flags |= 0x80000;
 }
 
 extern s32 BattleEffectAddSlotFromVector(Vec4* pVec, s32 action);
-extern s32 func_8008ED6C(u8* p, s32 idx);
+extern s32 BattleActorStopSound(u8* p, s32 idx);
 extern void BattlePlayActorSoundPair(u8* p, s32 idx, void* pData, s32 flags);
 extern s32 BattleStepAngleToward(s32 value, s32 max, s32 step);
 extern s32 BattleAccumulateGaugePoints(BattleActor* p, s32 points, s32 mode);
@@ -1466,7 +1466,7 @@ void BattleUpdateActorState(BattleActor* p) {
                 BattleEffectAddSlotFromVector(&p->centerPosition, 9);
                 p->vy -= 0x8C;
                 p->state |= 2;
-                func_8008ED6C((u8*)p, 0xA);
+                BattleActorStopSound((u8*)p, 0xA);
                 BattlePlayActorSoundPair((u8*)p, 0xA, &p->centerPosition, 2);
             }
             break;
@@ -1504,7 +1504,7 @@ void BattleUpdateActorState(BattleActor* p) {
             }
             break;
         case 4:
-            BattleActorStartRaisingDust(p);
+            BattleActorStartVertexEffects(p);
             break;
         }
         p->angleOffset = BattleStepAngleToward(p->angleOffset, p->targetAngle, BATTLE_ANGLE_STEP_PER_FRAME);
@@ -1521,7 +1521,7 @@ void BattleUpdateActorState(BattleActor* p) {
             }
             break;
         case 4:
-            BattleActorStartRaisingDust(p);
+            BattleActorStartVertexEffects(p);
             break;
         }
         p->angleOffset = BattleStepAngleToward(p->angleOffset, p->targetAngle, BATTLE_ANGLE_STEP_PER_FRAME);

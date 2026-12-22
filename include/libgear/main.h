@@ -7,8 +7,8 @@
 #include "system/model.h"
 
 // Sentinel values for the fields below that carry a state rather than a quantity
-#define LIBGEAR_VERTEX_AGE_FREE (-1)        // Vertex::age: the slot is free
-#define LIBGEAR_COLOR_ENTRY_JOINT_NONE (-1) // LibGearTrail::jointIndex: the entry is free
+#define LIBGEAR_TRAIL_QUAD_AGE_FREE (-1)        // Vertex::age: the slot is free
+#define LIBGEAR_TRAIL_JOINT_NONE (-1) // LibGearTrail::jointIndex: the entry is free
 #define LIBGEAR_SCRIPT_FRAME_STOPPED (-1)   // Model::frame: nothing to run
 // LibGearJointObject::opcode, the value LibGearSetJointRotation / LibGearMoveJointToPoint queue
 #define LIBGEAR_JOINT_OPCODE_INTERPOLATE 3

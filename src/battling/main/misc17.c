@@ -536,7 +536,7 @@ void BattleStopSoundSlotsByFlags(u8 key) {
 
 // Stops the two sound elements of the actor's sound idx. The table holds two element ids per
 // sound. The int return type, with no value returned, is what keeps v0 live at the exit.
-s32 func_8008ED6C(BattleActor* pActor, s32 sound) {
+s32 BattleActorStopSound(BattleActor* pActor, s32 sound) {
     u8 soundId;
 
     soundId = pActor->pSoundTable[sound];

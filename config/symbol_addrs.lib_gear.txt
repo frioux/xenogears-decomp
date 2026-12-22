@@ -95,6 +95,6 @@ LibGearInitializeCloth = 0x801E1A14;
 LibGearUpdateAndDrawCloth = 0x801E22F8;
 LibGearResetModelScriptState = 0x801E3534;
 LibGearRunModelScript = 0x801E39F0;
-LibGearStepAnimationScript = 0x801E5D44;
+LibGearStepAnimationCommands = 0x801E5D44;
 LibGearUpdateModelTarget = 0x801E63A8;
 LibGearCreateModel = 0x801E742C;

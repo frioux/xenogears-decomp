@@ -146,7 +146,7 @@ s32 ArchiveReadFileFromCdSector(s32 sector, void* pDestBuffer, s32 fileSize, s32
 s32 BattleStepOptionValue(s32 value, s32 max, s32 flags);
 void BattleSetCurrentTextList(s32 arg);
 void BattleDrawTextCentered(u8* pText);
-void BattleDrawEntrySelection(void* pOt, s32 arg);
+void BattleDrawFighterSelection(void* pOt, s32 arg);
 extern int ControllerGetType(int controllerIndex);
 
 // Sets both combatants' previous mode to 3, so the next frame restarts the current mode's
@@ -294,7 +294,7 @@ void BattleDrawVibrationOptions(void) {
         g_BattleOptionTextList1Entries[1].flags |= 4;
     }
     BattleSetTextColor(0);
-    BattleDrawEntrySelection(g_BattleRootOrderingTable, 1);
+    BattleDrawFighterSelection(g_BattleRootOrderingTable, 1);
 }
 
 void BattleDrawOptionRows4To6(BattleTextList* pList) {

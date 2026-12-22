@@ -141,7 +141,7 @@ extern u8 g_BattleEffectClutY[];
 extern s32 g_BattleFrameCounter;
 extern VECTOR g_BattleViewOrigin;
 
-// 0xC-byte entry table BattleInitSpriteBuffers allocates at g_BattleSpriteSlots:
+// 0xC-byte entry table BattleInitSpriteBuffers allocates at g_BattleParticleSlots:
 // one particle's position, its per-frame movement and its remaining frames.
 typedef struct {
     /* 0x0 */ u16 x;
@@ -167,7 +167,7 @@ typedef struct {
 
 extern u8 *g_BattleSpriteEntries;
 extern BattlePrimTemplate *g_BattleSpritePrimTemplates[];
-extern u8 *g_BattleSpriteSlots;
+extern u8 *g_BattleParticleSlots;
 extern u8 *g_BattleSpritePrimBuffers;
 extern u8 *g_BattleSpritePrimBufferCopy;
 extern u8 *g_BattleGridCells;
@@ -216,7 +216,7 @@ extern s32 BattleVectorLength2D(s32 *pVec);
 extern void BattleQueueLineQuad(s32 *pPos, s32 *pPos2, u8 *pColor);
 extern void BattleEffectQueueLineQuads(VECTOR *pA, VECTOR *pB, s32 type);
 extern void func_800732AC(void *, void *, s32);
-extern void BattleDrawSpriteSlots(s32);
+extern void BattleDrawParticleSlots(s32);
 
 void BattleEffectUploadClut(u8 *pColor0, u8 *pColor1) {
     s32 r;
@@ -1001,7 +1001,7 @@ void BattleEffectQueueMatrixPrims(MATRIX *pMat, s32 pOt) {
     BattleEffectDrawBeamSlots(pMat, NULL, pOt);
     gte_SetRotMatrix_gpr(pMat);
     BattleDrawSpriteEntries(pOt);
-    BattleDrawSpriteSlots(pOt);
+    BattleDrawParticleSlots(pOt);
     BattleDrawLineQuads(pOt);
 }
 
@@ -1314,11 +1314,11 @@ void BattleInitSpriteBuffers(void) {
     BattlePrimTemplate16 *pTemplate;
     s32 i;
 
-    g_BattleSpriteSlots = HeapAlloc(0x1950, 0);
+    g_BattleParticleSlots = HeapAlloc(0x1950, 0);
     pTemplateBuf = HeapAlloc(0x21C0, 0);
     g_BattleSpritePrimBuffers = pTemplateBuf;
     g_BattleSpritePrimBufferCopy = HeapAlloc(0x21C0, 0);
-    pSlot = (BattleSpriteSlot *)g_BattleSpriteSlots;
+    pSlot = (BattleSpriteSlot *)g_BattleParticleSlots;
     pTemplate = (BattlePrimTemplate16 *)pTemplateBuf;
     for (i = 0; i < 0x21C; i++, pSlot++, pTemplate++) {
         pTemplate->len = 3;
@@ -1339,7 +1339,7 @@ void BattleInitSpriteBuffers(void) {
 
 // Spawns debris at pA unless both ends have vy below 0x81: at most one particle per 6 units of
 // distance to pB, thrown along the line across pA -> pB and up by the height difference.
-void BattleSpawnSpriteSlots(VECTOR *pA, VECTOR *pB) {
+void BattleSpawnParticleSlots(VECTOR *pA, VECTOR *pB) {
     VECTOR vec;
     BattleSpriteSlot *pSlot;
     s32 nx;
@@ -1356,7 +1356,7 @@ void BattleSpawnSpriteSlots(VECTOR *pA, VECTOR *pB) {
         return;
     }
 
-    pSlot = (BattleSpriteSlot *)g_BattleSpriteSlots;
+    pSlot = (BattleSpriteSlot *)g_BattleParticleSlots;
     vec.vz = pB->vx - pA->vx;
     vec.vx = pA->vz - pB->vz;
     vec.vy = pA->vy - pB->vy;

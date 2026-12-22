@@ -77,7 +77,7 @@ typedef struct {
     /* 0xE8 */ BattleTilePacket tile;  // the tile BattleConfigureScreenDisplays sets to the screen size
 } BattleEntry; // Size: 0xF8
 
-// Sprite set up by BattleSetOrderingTableViewport: a drawing-area and a drawing-offset draw
+// Record set up by BattleSetOrderingTableViewport: a drawing-area and a drawing-offset draw
 // mode per draw buffer (0/1), plus a tile per buffer. The head is the record
 // src/battling/main/misc14.c declares as Misc14DisplayWork (and misc13.c as
 // Misc13Buffer): the double-buffered ordering table, prim area and their length.
@@ -94,7 +94,7 @@ typedef struct {
     /* 0x3C */ DR_OFFSET drawOffset1;
     /* 0x48 */ BattleTilePacket tile0;
     /* 0x58 */ BattleTilePacket tile1;
-} BattleSprite; // Size: 0x68
+} BattleOrderingTablePair; // Size: 0x68
 
 // The 0x9C-byte object BattleCreateObject allocates and BattleResetObject clears;
 // src/battling/main/misc14.c declares the same record, and the
