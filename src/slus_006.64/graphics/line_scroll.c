@@ -119,7 +119,7 @@ void* func_8002709C(s32 width, s32 height, s32 arg2, s32 arg3, s32 clutX,
     return pBlock;
 }
 
-extern void func_800278F8(GfxQuadBanks* pBlock, s32 left, s32 top, s32 span,
+extern void GfxDrawPanoramaStrips(GfxQuadBanks* pBlock, s32 left, s32 top, s32 span,
                           u_long* pOT, s32 bank);
 
 // Projects the eye and at points into the block's two banks: the first row of
@@ -177,7 +177,7 @@ s32 GfxProjectQuadBanks(GfxQuadBanks* pBlock, SVECTOR* pFrom, SVECTOR* pTo,
     }
 
     angle = pBlock->unk328 * pBlock->unk330 * (ratan2(delta.vx, delta.vz) & 0xFFF);
-    func_800278F8(pBlock, angle / 0x1000, proj1.vy, level, pOT, band);
+    GfxDrawPanoramaStrips(pBlock, angle / 0x1000, proj1.vy, level, pOT, band);
 
     if (pBlock->unk344 > 0) {
         proj1.vx = proj1.vy - (u16)pBlock->unk32C;
@@ -230,7 +230,7 @@ s32 GfxProjectQuadBanks(GfxQuadBanks* pBlock, SVECTOR* pFrom, SVECTOR* pTo,
 
 // Fills one bank of the block's textured quads: up to eight strips of the panorama
 // starting at `left`, wrapped at its width and scaled by `span`.
-void func_800278F8(GfxQuadBanks* pBlock, s32 left, s32 top, s32 span, u_long* pOT, s32 bank) {
+void GfxDrawPanoramaStrips(GfxQuadBanks* pBlock, s32 left, s32 top, s32 span, u_long* pOT, s32 bank) {
     POLY_FT4* pPrim;
     s32 half;
     s16 x;
