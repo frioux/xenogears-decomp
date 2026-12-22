@@ -1162,96 +1162,14 @@ void FieldRestoreStateFromSaveBlock(void) {
     g_WorldMapSaveCursor += 0x800;
 }
 
-
-
-// Pulls the field state func_800A3F4C pushed into the save block back out.
-// PARKED 97.01% (700 bytes, 175 insns against retail's 176 / 704 bytes).
-// The head's STATEMENT ORDER is what the store elimination needs:
-//     g_WorldMapSaveCursor = pSrc;
-//     g_FieldNumActors     = pSrc[0];   /* or *pNumActors, same code */
-//     g_WorldMapSaveCursor = pSrc + 0x3C;
-//     memcpy((u8*)&g_FieldNumActors - 0xB8, pSrc + 0x3C, 0x74);
-//     g_WorldMapSaveCursor += 0x920;    /* AFTER the memcpy, BEFORE the gear loop */
-// The g_FieldNumActors store between the two cursor stores is an alias barrier, so
-// both cursor stores survive (the old head, where the second store directly followed
-// the first, lost the first one: 91.47%, 688 bytes). The 0x920 cursor update must come
-// after the inlined memcpy for the same reason - its stores kill the known cursor
-// value, so retail's load+addiu+store reappears instead of a fold into pSrc+0x95C -
-// and it must come BEFORE the 3-entry gear loop, which is where retail emits it.
-// 86.75 -> 88.71 -> 91.47 -> 97.01.
-// Load-bearing spellings measured earlier:
-//  - the actor loop must go through an element-pointer local that is re-assigned at the
-//    top of each of its three blocks: retail re-reads the volatile g_FieldActors once per
-//    block and reuses that one element pointer for every field in the block. Spelling
-//    g_FieldActors[i].pSpriteData in the SpriteRestoreAnimState call instead costs 4 insns.
-//  - the 0x12C flag is bit 12, i.e. the bitfield flags12C_0xD (retail's andi 0x1000): it
-//    gates the same 0x10-byte pScriptArgs chunk that func_800A3F4C writes.
-//  - `g_WorldMapSaveCursor += 0x920;` must sit after a memory store (here *pNumActors).
-//    Placed directly after the `= pSrc + 0x3C;` store, gcc folds the two into one store
-//    of pSrc+0x95C and the second store and its reload both disappear.
-// What is left (all three are the same shape in the memcpy expansion):
-//  1. retail emits `addiu t0,a1,172` (the block-move end pointer) once per alignment
-//     path, 176 insns total; this body emits it once, shared, in the beqz delay slot,
-//     hence 175 insns / 700 bytes. THE BODY IS ONE INSTRUCTION SHORT AND CANNOT LINK.
-//     Tried without change: nothing in C reaches it; the size, the source expression
-//     and the register holding the base are identical on both sides.
-//  2. retail materialises &g_FieldNumActors into $a0, stores through it (sw v1,0(a0))
-//     and derives the copy destination with addiu a3,a0,-0xB8. gcc 2.7.2 folds both
-//     uses into a %lo addend (lui a3,%hi; addiu a3,-184) plus the assembler's $at store
-//     - 2 insns for the store where retail spends 1 (its store lands in the beqz delay
-//     slot, which is where this body's shared addiu t0 goes). Tried without change: the
-//     pNumActors pointer local, the inline (u8*)&g_FieldNumActors - 0xB8 form, and the
-//     store placed before/after/between the cursor stores.
-//  3. allocator only, same instruction count: block 1 keeps the element pointer in $v0
-//     and the cursor in $a1 where this compile uses $a1/$a2, and block 2's pActorData
-//     lands in $a1 here against $a0 there - a one-register shift.
-// Presets measured on this body: gcc-2.6.0 94.70, gcc-2.7.2-cdk 85.70, cdk -G0 73.59
-// (measured on the 91.47 body), -G0 compile-fails, -O3 compile-fails.
-// ROUND 505: re-measured 97.01% / 700 bytes / 175 insns, unchanged. NEW measurement: a struct-typed alias for the count word (typedef struct { int numActors; } FieldSaveHead; extern FieldSaveHead g_FieldSaveHead __asm__("g_FieldNumActors"); pNumActors->numActors = pSrc[0];) ALSO folds - same 700 bytes, same 175 insns - so the lever that materialises a struct base does not reach "&<scalar global> - 0xB8". The one-instruction deficit is the memcpy loop-end pointer: retail fill its beqz delay slot with the single-instruction store "sw v1,0(a0)", so retail must compute "addiu t0,a1,0xAC" on both paths; this body stores through "lui $at"/"sw" (2 insns), the slot takes the shared addiu, and the aligned path reuses it. Only a register-held count address reaches 176.
-// PARKED 99.55% at retail's EXACT 704 bytes / 176 insns (was 97.01 / 700 / 175). The last
-// instruction was bought by declaring the count word through an ARRAY-typed alias so cc1
-// materialises its address instead of folding it into a %lo addend:
-//     extern s32 g_FieldNumActorsWords[] __asm__("g_FieldNumActors");  // actor.h declares it as a scalar
-//     pNumActors = g_FieldNumActorsWords;                               // not &g_FieldNumActors (that folds)
-// That reproduces retail's whole memcpy preheader verbatim - la a0,g_FieldNumActors /
-// addiu a3,a0,-184 / sw v1,0(a0) in the beqz delay slot / addiu t0,a1,172 on BOTH
-// alignment paths (the missing one was the 175 vs 176).
-// Two more load-bearing spellings on the actor loop (97.01 -> 99.55):
-//  - block 1's element access must be the INLINE cast expression
-//    (pActorData = ((FieldActor*)(i * sizeof(FieldActor) + (s32)g_FieldActors))->pActorData;),
-//    no element-pointer local: that hands the element temp $v0 and the cursor $a1, which is
-//    retail's block 1 exactly.
-//  - blocks 2 and 3 need SEPARATE element-pointer locals (pFieldActor / pSavedActor); one
-//    shared variable is one pseudo with ONE register, and retail keeps block 2's element in
-//    $a0 and block 3's in $a1.
-// LEFT: register names only, in blocks 2 and 3 (26 differing lines, 704 bytes / 176 insns
-// on both sides, so the residual costs no byte and cannot link):
-//  - block 2: retail addu a0,s1,v0 / lw a1,76(a0) (element $a0, pActorData $a1); this body
-//    addu a1,s1,v0 / lw a0,76(a1). Retail's stream ties the pair: the element has 3
-//    defs/uses (addu dest + the two `lw 76(...)` loads) and pActorData 3 (the load dest +
-//    `lw 4(...)` + `lw 0(...)`), so local_alloc breaks an even tie by qty order and no
-//    spelling moves either count without changing the emitted instructions.
-//  - block 3: retail keeps element $a1, pActorData $v0 (tied to the g_FieldActors load base
-//    that dies in the addu) and cursor $a0, i.e. four registers; this body spends five
-//    (element $a2, pActorData $a0, cursor $a1).
-// Tried with no change: pFieldActor declared before pActorData, the two-statement form
-// (pActorData = pFieldActor->pActorData) instead of inline member chains in block 2, one
-// shared element local for blocks 2+3 (99.43, element -> $a2), block 2 spelled with the
-// inline member chain in both tests (no pActorData local - byte-identical, same 26 lines),
-// and an empty one-iteration `do { } while (0);` between the pActorData assignment and
-// block 2's `if` (byte-identical). A `-dl`/`-dg` dump of this body was taken with
-// tools/gcc-2.7.2-psx/cc1 on build/src/field/scripts/virtual_machine.c.i and adds nothing:
-// the pair is not a quotient gap. The permuter CANNOT run on this body: its parser rejects
-// the __asm__ label declaration ("conversion to non-scalar type requested", base.c does not
-// compile; `permute.sh ... --minutes 0` reproduces it).
-// Round 558 screen (99.55 body): cdk 94.08, gcc-2.6.0 97.24, cdk -G0 77.91 - the blocks 2/3 register residual is preset-independent. The g_FieldNumActorsWords alias now sits at file scope above this note: park.py's un-park drops a declaration written inside the block.
-// ROUND 559 PARK 99.60% at retail's exact 704 bytes / 176 insns (was 99.55, 26 differing lines -> 24): block 3's first test must read the flag through the ELEMENT (pSavedActor->pActorData->flags134), not through the shared pActorData local - that hands pActorData block 3's $v0 (the base-load register, retail's) and frees $a1/$a0. LEFT, two register swaps and nothing else: block 2 wants element $a0 / pActorData $a1 (this body has element $a1 / pActorData $a0, both pseudos 3 refs, pActorData's live range shorter, so it wins $a0 by quotient), block 3 wants element $a1 / cursor $a0 (this body element $a0 / cursor $a1). Round 559 measured with no change on the 99.60 body: pAnimActor as a SEPARATE variable for block 2's pActorData (identical 24 lines - CSE/copy-prop merges it), an empty do { } while (0); after block 3's last if (optimised away, identical), and the permuter again (permute.sh --minutes 0: 'conversion to non-scalar type requested' on the preprocessed unit, so this unit still cannot be permuted).
+// g_FieldNumActors, declared as an array so that its address stays in a register
 extern s32 g_FieldNumActorsWords[] __asm__("g_FieldNumActors");
-// ROUND 574 PARK 99.60% at retail's exact 704 bytes / 176 insns, 24 differing lines = the same two caller-saved swaps round 559 named (block 2 wants element $a0 / pActorData $a1, this body has element $a1 / pActorData $a0; block 3 wants element $a1 / cursor $a0, this body has element $a0 / cursor $a1). Re-measured this round, three new facts:
-//  (1) the alias is required and the round-559 aside 'not &g_FieldNumActors (that folds)' was the wrong reason: the &-form does NOT go gp-relative, it FOLDS the -0xB8 into the memcpy destination ('lui a3,%hi; addiu a3,a3,-0xB8') and rematerialises the byte store through $at, so the $a0 base register retail keeps across the memcpy setup is gone (4 extra differing lines in block 1).
-//  (2) spelling the three element addresses as &g_FieldActors[i] costs the addu OPERAND ORDER ('addu a1,v0,s1' base-first against retail's index-first 'addu a0,s1,v0'): 99.49% / same 704 bytes / same 24 lines. The cast form (i * sizeof(FieldActor) + (s32)g_FieldActors) is what produces retail's index-first addu.
-//  (3) block 3 with pCursor = g_WorldMapSaveCursor read BEFORE the element is byte-identical (sched2 restores retail's stream), so pseudo birth order is not the knob for the cursor swap.
-// The permuter is still unusable on this unit: permute.sh --minutes 0 reproduces 'conversion to non-scalar type requested' three times from the permuter's own re-print of the body (the source itself compiles), so no permuter run on func_800A3C8C is possible.
+
+// Pull back the field state func_800A3F4C pushed into the world map save block.
+// Parked at 99.77% with retail's 704 bytes: in the SpriteRestoreAnimState block
+// retail keeps the element in a0 and its pActorData in a1, cc1 the other way round.
+// Ruled out: a second ActorData or element local, FIELD_ACTORS + i, an inline
+// element getter, no pActorData local, declaration order, permuter (4 min).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", func_800A3C8C);
 #else
@@ -1261,16 +1179,13 @@ void func_800A3C8C(void) {
     u8* pCursor;
     FieldActor* pFieldActor;
     ActorData* pActorData;
-    FieldActor* pSavedActor;
     int* pNumActors;
-    u8* pSrc;
 
-    pSrc = g_WorldMapSaveBlock;
     pNumActors = g_FieldNumActorsWords;
-    g_WorldMapSaveCursor = pSrc;
-    *pNumActors = pSrc[0];
-    g_WorldMapSaveCursor = pSrc + 0x3C;
-    memcpy((u8*)pNumActors - 0xB8, pSrc + 0x3C, 0x74);
+    g_WorldMapSaveCursor = g_WorldMapSaveBlock;
+    *pNumActors = g_WorldMapSaveCursor[0];
+    g_WorldMapSaveCursor += 0x3C;
+    memcpy((u8*)pNumActors - 0xB8, g_WorldMapSaveCursor, 0x74);
     g_WorldMapSaveCursor += 0x920;
 
     nDiff = 0;
@@ -1281,27 +1196,25 @@ void func_800A3C8C(void) {
     }
 
     for (i = 0; i < g_FieldActiveActorCount; i++) {
-        pActorData = ((FieldActor*)(i * sizeof(FieldActor) + (s32)g_FieldActors))->pActorData;
+        pActorData = FIELD_ACTORS[i].pActorData;
         pCursor = g_WorldMapSaveCursor;
-        g_WorldMapSaveCursor = pCursor + 0xC;
+        g_WorldMapSaveCursor += 0xC;
         if (pActorData->specialAnimArchiveIndex != -1 && pActorData->animationOverride != 0xFF) {
             *(u_short*)(pCursor + 0x20) = pActorData->animationOverride;
         }
 
-        pFieldActor = (FieldActor*)(i * sizeof(FieldActor) + (s32)g_FieldActors);
+        pFieldActor = &FIELD_ACTORS[i];
         pActorData = pFieldActor->pActorData;
         if (!(pActorData->flags & 0x1000000) &&
             (g_FieldSceneReloadFlags == 0 || !(pActorData->scriptFlags.flags & 0x600) || nDiff == 0)) {
             SpriteRestoreAnimState(pFieldActor->pSpriteData, g_WorldMapSaveCursor);
         }
 
-        pSavedActor = (FieldActor*)(i * sizeof(FieldActor) + (s32)g_FieldActors);
-        pCursor = g_WorldMapSaveCursor;
-        g_WorldMapSaveCursor = pCursor + 0x168;
-        if (pSavedActor->pActorData->flags134 & 0x80) {
-            g_WorldMapSaveCursor = pCursor + 0x174;
+        g_WorldMapSaveCursor += 0x168;
+        if (FIELD_ACTORS[i].pActorData->flags134 & 0x80) {
+            g_WorldMapSaveCursor += 0xC;
         }
-        if (pSavedActor->pActorData->flags12C_0xD) {
+        if (FIELD_ACTORS[i].pActorData->flags12C_0xD) {
             g_WorldMapSaveCursor += 0x10;
         }
     }
