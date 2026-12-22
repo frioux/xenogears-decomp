@@ -1077,7 +1077,7 @@ GpuGetOpcodeShadow = 0x80046588;
 GpuSendWordsByCpu = 0x8004659C;
 GpuSendLinkedListByDma = 0x800465EC;
 GpuGetInfo = 0x80046638;
-siocons = 0x80046668;
+_addque = 0x80046668;
 
 // psyq/libgpu_c
 _addque2 = 0x8004668C;

@@ -11,12 +11,9 @@
 // See psyq/libgte_tail for how the pads are handled and why TransMatrix stays
 // asm.
 
-/* best attempt 0.00%. The original keeps m in a0 (stores at 0x14/0x18/0x1c off
-   a0), loads v->vx/vy/vz into t0-t2 before any store, and copies a0 into v0
-   after the last store. Every C form tried (three separate temps, temps in
-   declaration order, m copied to a local pointer, `return (MATRIX *)m`) makes
-   gcc 2.7.2 coalesce the return value into v0 at entry and reuse $3-$5 as the
-   temps: */
+// PARKED 0% (36 bytes, retail 32). Hand-written assembly in Sony's libgte: it loads
+// v into $t0-$t2 with $v0, $v1, $a2 and $a3 free, and leaves the `jr $ra` delay slot
+// empty after `addu $v0,$a0`, neither of which the compiler does.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte_tail_d", TransMatrix);
 #else
