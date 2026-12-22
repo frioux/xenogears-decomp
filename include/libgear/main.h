@@ -170,11 +170,11 @@ typedef struct _Temp8 {
 } Temp8; // Size: 0x30
 
 // Point record a Temp9::pPoints entry addresses (stride 0x18); the model-list loop
-// of LibGearRenderFrame writes the projected x/y/z into it and func_801E22F8 walks
+// of LibGearRenderFrame writes the projected x/y/z into it and LibGearUpdateAndDrawCloth walks
 // the entries as the trail each section leaves behind.
 typedef struct {
-    /* 0x0  */ s16 swingWeight; // scales the displacement func_801E22F8 adds to the point's x/y/z; 0: the point is not moved, and the builder ends a run with it
-    /* 0x2  */ s16 yOffset; // added to the point's y when func_801E22F8 measures it against a section; the builder stores a base from the resource plus one byte per point
+    /* 0x0  */ s16 swingWeight; // scales the displacement LibGearUpdateAndDrawCloth adds to the point's x/y/z; 0: the point is not moved, and the builder ends a run with it
+    /* 0x2  */ s16 yOffset; // added to the point's y when LibGearUpdateAndDrawCloth measures it against a section; the builder stores a base from the resource plus one byte per point
     /* 0x4  */ s16 x;
     /* 0x6  */ s16 y;
     /* 0x8  */ s16 z;
@@ -184,7 +184,7 @@ typedef struct {
     /* 0x14 */ s32 nz;
 } Temp9Point; // Size: 0x18
 
-// One textured trail triangle func_801E1A14 builds (stride 0x58): the indices of its three
+// One textured trail triangle LibGearInitializeCloth builds (stride 0x58): the indices of its three
 // points in Temp9::pPoints[0], then one Gouraud triangle per display buffer.
 typedef struct {
     /* 0x0 */ s16 unk0;
@@ -201,7 +201,7 @@ typedef struct {
     /* 0x8 */ s16 x;
     /* 0xA */ s16 y;
     /* 0xC */ s16 z;
-    /* 0xE */ s16 radius; // func_801E22F8 keeps a trail point within radius * scale >> 12 of the section's position; the section record reads it from the resource
+    /* 0xE */ s16 radius; // LibGearUpdateAndDrawCloth keeps a trail point within radius * scale >> 12 of the section's position; the section record reads it from the resource
 } Temp9Section; // Size: 0x10
 
 // Per-model list entry, Model::unk114 entries
@@ -209,10 +209,10 @@ typedef struct {
     /* 0x0  */ s16 jointIndex; // negative: the entry is free
     /* 0x2  */ s16 unk2;
     /* 0x4  */ s16 numVectors; // SVECTORs pVectors holds
-    /* 0x6  */ s16 numSegments; // records pSegments holds, and the outer loop count of func_801E22F8
+    /* 0x6  */ s16 numSegments; // records pSegments holds, and the outer loop count of LibGearUpdateAndDrawCloth
     /* 0x8  */ s16 numPoints; // point records pPoints[0] holds; the count its smoothing loops run to
     /* 0xA  */ s16 numSections; // sections pSections holds
-    // Two RGB colours; func_801E22F8 feeds one of them to NCCS as the light colour
+    // Two RGB colours; LibGearUpdateAndDrawCloth feeds one of them to NCCS as the light colour
     /* 0xC  */ u8 red0;
     /* 0xD  */ u8 green0;
     /* 0xE  */ u8 blue0;
@@ -229,7 +229,7 @@ typedef struct {
 typedef struct {
     /* 0x0  */ s16 jointIndex; // joint whose matrix projects the two sources; negative = free
     /* 0x2  */ u8 is3D; // non-zero: the sources are projected in 3D and pass through the GTE
-    /* 0x3  */ u8 isSemiTrans; // handed to LibGearAllocVertex
+    /* 0x3  */ u8 isSemiTrans; // handed to LibGearAllocTrailQuad
     /* 0x4  */ u32 pVertexBuffer; // the VertexBuffer the vertex below is allocated from
     /* 0x8  */ u32 pVertex; // the Vertex this entry drives; 0 = none allocated yet
     /* 0xC  */ SVECTOR sourceA; // the two points the joint's matrix projects
@@ -253,7 +253,7 @@ typedef struct {
     /* 0x0  */ u8 unk0[0x2];
     /* 0x2  */ u16 frameCount; // frames the script runs before it restarts
     /* 0x4  */ u8 unk4[0xC];
-    /* 0x10 */ s16 moveDistance; // distance the animation covers per frame at scale 4096; func_801E39F0 multiplies it into Model::moveDistance
+    /* 0x10 */ s16 moveDistance; // distance the animation covers per frame at scale 4096; LibGearRunModelScript multiplies it into Model::moveDistance
     /* 0x12 */ u16 numCommands; // commands the script holds
     /* 0x14 */ u32 dataOffset; // offset from the start of this entry
 } Temp7; // Size: 0x18
@@ -267,7 +267,7 @@ typedef struct {
     /* 0x14  */ Temp7** pEntryTableLow; // entries for animation ids below 0x40 (indexed id + 1)
     /* 0x18  */ Temp7** pEntryTableHigh; // and from 0x40 up (indexed id - 0x3F)
     /* 0x1C  */ s16 scale;
-    /* 0x1E  */ s16 groundTriangleIndex; // the ground search's last hit, handed back to it as the next hint; -1 = none, which is what func_801E3534 stores
+    /* 0x1E  */ s16 groundTriangleIndex; // the ground search's last hit, handed back to it as the next hint; -1 = none, which is what LibGearResetModelScriptState stores
     /* 0x20  */ u8 modelSlot; // this model's index in g_LibGearModels
     /* 0x21  */ u8 linkedModelSlot; // the g_LibGearModels slot sourceModelSlot 0xFC resolves to
     /* 0x22  */ u8 unk22[0x1];
@@ -373,7 +373,7 @@ typedef struct {
 #define MAX_MODELS 10
 
 extern ModelMesh g_LibGearMeshes[MAX_MODEL_MESHES];
-extern Temp6 g_LibGearModelOffsets[2];
+extern Temp6 g_LibGearLights[2];
 extern Model* g_LibGearModels[MAX_MODELS];
 extern s16* D_801E8644;
 extern Temp4 g_LibGearJointObjectPool;
