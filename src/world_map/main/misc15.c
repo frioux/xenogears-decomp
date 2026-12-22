@@ -404,160 +404,41 @@ void WorldMapExtractRotationFromMatrix(MATRIX *pMtx, Misc15Rot *pRot) {
 
 
 extern MATRIX g_WorldMapViewMatrix;
-extern s16 D_8009C80A;
-extern s16 D_8009C80C;
-extern s16 D_8009C80E;
-extern s16 D_8009C810;
-extern s16 D_8009C812;
-extern s16 D_8009C814;
-extern s16 D_8009C816;
-extern s16 D_8009C818;
 
-// Best: 96.17% (508 bytes / 127 insns = retail exact size and count).
-// THE FIX THAT GOT HERE: an empty do { } while (0); BETWEEN the nine halfword stores
-// and the three SVECTOR negates is a scheduling boundary that stops sched1 hoisting
-// the negates into the nine matrix loads (83.39 -> 96.17, 504 -> 508 bytes = retail
-// size). Two other barrier positions are worse: before the fill 82.24, before the fill
-// plus after the stores 95.69.
-// RESIDUAL (single allocator/emission decision): retail forms the 0x1F800048 that
-// ApplyMatrix needs as its first argument BEFORE the nine loads (lui a0,0x1F80 /
-// ori a0,a0,0x48 at the top of the fill block), so a0 is live across the fill and the
-// nine load temps run v0,v1,a1..t3; here that pair is emitted after the stores, a0 is
-// free during the fill and takes the second load, and the run is v0,a0,a1..t2,v1
-// (t3 free instead). Everything else is exact: all nine lw before all nine sh, the
-// three lhu/negu/sh with literal %lo(0x1F800040) stores, the two 0x1F800048 forms
-// (arg + copy base), the 9-word *pScratch = *pMtx copy, both jal delay slots.
-// ROUND 664 - MECHANISM, and it is not a source axis: the a0 pair is reload's
-// rematerialisation of the call's constant ARGUMENT, and it lands at the HEAD of the basic
-// block that contains the ApplyMatrix jal, not where the source assigns it. A barrier right
-// after `pScratch = (MATRIX *)0x1F800048;` (before the fill) does NOT move it - 95.69 /
-// 508 / 127, and it drags the `la $s1` of g_WorldMapViewMatrix ABOVE the nine loads, where
-// retail forms it after them. With NO barrier at all the pair lands EXACTLY where retail has
-// it, right after the third jal VectorNormal: 85.87% / 504 bytes / 126 insns, but sched2 then
-// hoists the negate group into the loads (takes a1 for 0x1F800040, drops to eight load temps,
-// loses a load-delay nop). Writing the negates AFTER the copy in the no-barrier body is
-// 58.92 / 504 / 126 - the copy and the negates are then both scheduled up front. So retail's
-// single-region block holds BOTH the a0 hoist and the negate order, and the block layout that
-// buys one loses the other: the negate pin needs the barrier, the a0 hoist needs no barrier.
-// Also differing and tied to the same choice: each of the three input lh pairs is
-// emitted targetX-then-x here and x-then-targetX in retail.
-// Measured, no better (this round): both 0x1F800048 uses written as literal casts
-// instead of the pScratch local - byte-identical to the local form (96.17, same 22
-// differing lines), i.e. cc1 still places the call-argument constant after the copy.
-// Also measured, no better (round 643): with the nine loads written in RETAIL's order
-// (0x10,0x14,0x18 / 0x20,0x24,0x28 / 0x30,0x34,0x38) the register run is
-// v0,v1,a0,a1,a2,a3,t0,t1,t2 - i.e. retail's mapping with a0 inserted at the third
-// load - so the statement order of the loads IS retail's and the whole residual is the
-// single a0 ownership decision of the 0x1F800048 call argument (95.39, 40 differing
-// lines; this body's odd m8-first order exists only to push a0 to the second load for
-// a better objdiff number). Copy via a literal cast + a pScratch local for the call
-// argument is again byte-identical to the two-literal form (95.39): cp folds the
-// constant and reload rematerialises it at the call. Wrapping the whole tail in a
-// do { } while (0) makes loop.c hoist every invariant la into the preheader: 83.00,
-// 126 insns. No source spelling gives a0 a live range that starts before the loads.
-// Earlier rounds: pScratch = (MATRIX *)0x1F800048 assigned before the fill and used
-// twice (copy propagation puts the la back after the stores); the negates moved before
-// the fill 86.74; m0 = 0x1F800040 so the negates go through a typed pointer 96.06/96.17;
-// a VECTOR *pVec for the 0x1F800020 frame (same); -O3 and gcc-2.7.2-cdk 39.61; two
-// 4-minute permuter runs (base 465 -> 380 -> 365, their load-order and temp-copy edits
-// are in this body).
-// ROUND 683 - the source-ordering axis is closed for good: writing the three negates as
-// `*(volatile s16 *)0x1F800040 = -(u16)p->x;` (etc.) and dropping the barrier does NOT pin
-// them - volatile makes sched1 hoist the whole negate group above the nine loads and it
-// takes v1/a2/t6 for the three %lo bases: 69.35% / 516 bytes / 129 insns (vs 508 / 127).
-// So round 664's two ends are the only two and this body is the better one: un-park at
-// 96.17% / 508 / 127 (retail's exact size and count). The residual is retail's
-// `lui a0,0x1F80 / ori a0,a0,0x48` hoisted 68 instructions before the ApplyMatrix jal (a0
-// live across the nine loads), which needs that jal's block to start after the third
-// VectorNormal; the same body also fixes the three input `lh` pairs' order.
-// ROUND 692 - re-measured live at 96.17% / 508 / 127 and the lever file agrees this is a
-// park: levers.md `a-constant-call-argument-cannot-be-given-an-early-live-range` (round
-// 643) and its round-681 addendum name this exact function and close the multi-ref escape.
-// Two more measured dead this round: (1) the realistic nine-load order (m0..m8 address
-// order) with NO barrier is 83.39% / 504 / 126 (the a0 pair lands right and sched2 hoists
-// the negate group into the loads, taking t4/t5 as temps); (2) forcing retail's input `lh`
-// order with a source temp (`d = p->x; pDelta->vx = p->targetX - d;` x3) is byte-identical
-// at 96.17 - cc1/cp emits p->targetX first regardless, so that 6-line residue is not
-// source-reachable either.
-// ROUND 701 (redo lane, re-measured live at 96.17% / 508 / 127): three more probes, all dead.
-// (1) `-(p->x - p->targetX)` x3 gets normalised back to `targetX - x` before expand - byte-identical,
-// so the six `lh` rows are out of reach by operand order too, not just by the temp spelling of 692.
-// (2) A barrier BETWEEN the nine loads and the nine stores - the position that would put the
-// ApplyMatrix `la` at the head of a block starting with the loads, i.e. retail's placement - is
-// byte-identical: gcc drops the empty do-while there, so the blocks stay fused and the `la` still
-// lands after the stores. The barrier only takes effect at the stores/negates seam.
-// (3) gcc-2.6.0 screens the body at 85.87 (the collapsed no-barrier shape), so it is not a preset.
-// ROUND 720 (sixth redo lane): un-parked and re-measured live at 96.17% / 508 bytes / 127 insns
-// (retail's exact size and count; the 22 differing rows are the three input `lh` pairs and the
-// `lui a0,0x1F80 / ori a0,a0,0x48` placed at the second block's head instead of the first). Body
-// checked for UB before re-parking: every one of m0..m8 and both pointer locals is assigned before
-// its first read on every path, so the percentage is not an uninitialised-local accident.
-// ROUND 744 (seventh redo lane): re-measured live at 96.17% / 508 bytes / 127 insns again. One new
-// probe, the only barrier position the notes had not combined: barrier before the fill WITH pMtx
-// still assigned above it is exactly round 664 (a) - 95.69 / 508 / 127, la g_WorldMapViewMatrix at
-// the fill block's head, the a0 pair still at the negates seam. Independent confirmation of WHY
-// this is structural: the constant's `li` pair is emitted where the value is USED, and the only
-// uses are the copy and the call, both in the block after the stores - a value used only there
-// cannot be live across the nine loads. levers.md
-// `a-constant-call-argument-cannot-be-given-an-early-live-range` names this function; park it.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc15", func_80097244);
-#else
-void func_80097244(Misc15Frame *p) {
-    MATRIX *pMtx;
-    MATRIX *pScratch;
-    VECTOR *pVec;
-    s32 m0;
-    s32 m1;
-    s32 m2;
-    s32 m3;
-    s32 m4;
-    s32 m5;
-    s32 m6;
-    s32 m7;
-    s32 m8;
+// Scratchpad work area of the look-at builder: the view axes, all length 0x1000.
+#define LOOK_AT_DELTA ((VECTOR *)0x1F800000)
+#define LOOK_AT_AXIS_X ((VECTOR *)0x1F800010)
+#define LOOK_AT_AXIS_Y ((VECTOR *)0x1F800020)
+#define LOOK_AT_AXIS_Z ((VECTOR *)0x1F800030)
+#define LOOK_AT_EYE ((SVECTOR *)0x1F800040)
+#define LOOK_AT_ROTATION ((MATRIX *)0x1F800048)
 
-    ((VECTOR *)0x1F800000)->vx = p->targetX - p->x;
-    ((VECTOR *)0x1F800000)->vy = p->targetY - p->y;
-    ((VECTOR *)0x1F800000)->vz = p->targetZ - p->z;
-    VectorNormal((VECTOR *)0x1F800000, (VECTOR *)0x1F800030);
-    OuterProduct12((VECTOR *)0x1F800030, &p->upAxis, (VECTOR *)0x1F800000);
-    VectorNormal((VECTOR *)0x1F800000, (VECTOR *)0x1F800010);
-    OuterProduct12((VECTOR *)0x1F800030, (VECTOR *)0x1F800010, (VECTOR *)0x1F800000);
-    pVec = (VECTOR *)0x1F800020;
-    VectorNormal((VECTOR *)0x1F800000, pVec);
-    pScratch = (MATRIX *)0x1F800048;
-    pMtx = &g_WorldMapViewMatrix;
-    m0 = ((VECTOR *)0x1F800010)->vx;
-    m1 = ((VECTOR *)0x1F800010)->vy;
-    m8 = pVec->vz;
-    m2 = ((VECTOR *)0x1F800010)->vz;
-    m3 = pVec->vx;
-    m4 = pVec->vy;
-    m5 = m8;
-    m6 = ((VECTOR *)0x1F800030)->vx;
-    m7 = ((VECTOR *)0x1F800030)->vy;
-    m8 = ((VECTOR *)0x1F800030)->vz;
-    pMtx->m[0][0] = m0;
-    D_8009C80A = m1;
-    D_8009C80C = m2;
-    D_8009C80E = m3;
-    D_8009C810 = m4;
-    D_8009C812 = m5;
-    D_8009C814 = m6;
-    D_8009C816 = m7;
-    D_8009C818 = m8;
-    m0 = 0x1F800040;
-    do {
-    } while (0);
-    ((SVECTOR *)m0)->vx = -(u16)p->x;
-    ((SVECTOR *)m0)->vy = -(u16)p->y;
-    ((SVECTOR *)m0)->vz = -(u16)p->z;
-    *pScratch = *pMtx;
-    ApplyMatrix(pScratch, (SVECTOR *)m0, (VECTOR *)0x1F800000);
-    TransMatrix(pMtx, (VECTOR *)0x1F800000);
+// Builds g_WorldMapViewMatrix so the camera at p->eye looks at p->at.
+void func_80097244(WorldMapPathFrame *p) {
+    LOOK_AT_DELTA->vx = -p->eye.vx + p->at.vx;
+    LOOK_AT_DELTA->vy = -p->eye.vy + p->at.vy;
+    LOOK_AT_DELTA->vz = -p->eye.vz + p->at.vz;
+    VectorNormal(LOOK_AT_DELTA, LOOK_AT_AXIS_Z);
+    OuterProduct12(LOOK_AT_AXIS_Z, &p->up, LOOK_AT_DELTA);
+    VectorNormal(LOOK_AT_DELTA, LOOK_AT_AXIS_X);
+    OuterProduct12(LOOK_AT_AXIS_Z, LOOK_AT_AXIS_X, LOOK_AT_DELTA);
+    VectorNormal(LOOK_AT_DELTA, LOOK_AT_AXIS_Y);
+    g_WorldMapViewMatrix.m[0][0] = LOOK_AT_AXIS_X->vx;
+    g_WorldMapViewMatrix.m[0][1] = LOOK_AT_AXIS_X->vy;
+    g_WorldMapViewMatrix.m[0][2] = LOOK_AT_AXIS_X->vz;
+    g_WorldMapViewMatrix.m[1][0] = LOOK_AT_AXIS_Y->vx;
+    g_WorldMapViewMatrix.m[1][1] = LOOK_AT_AXIS_Y->vy;
+    g_WorldMapViewMatrix.m[1][2] = LOOK_AT_AXIS_Y->vz;
+    g_WorldMapViewMatrix.m[2][0] = LOOK_AT_AXIS_Z->vx;
+    g_WorldMapViewMatrix.m[2][1] = LOOK_AT_AXIS_Z->vy;
+    g_WorldMapViewMatrix.m[2][2] = LOOK_AT_AXIS_Z->vz;
+    LOOK_AT_EYE->vx = -p->eye.vx;
+    LOOK_AT_EYE->vy = -p->eye.vy;
+    LOOK_AT_EYE->vz = -p->eye.vz;
+    *LOOK_AT_ROTATION = g_WorldMapViewMatrix;
+    ApplyMatrix(LOOK_AT_ROTATION, LOOK_AT_EYE, LOOK_AT_DELTA);
+    TransMatrix(&g_WorldMapViewMatrix, LOOK_AT_DELTA);
 }
-#endif
 
 
 
