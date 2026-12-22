@@ -48,6 +48,29 @@ typedef struct {
 // Where those digits start in g_Menu->digits.
 #define MENU_SLOT_STAT_DIGIT_START (MENU_MAX_DIGITS - MENU_SLOT_STAT_DIGIT_COUNT)
 
+// The part of a party slot's prim context the stat digit builders pack; misc4_260
+// draws from the same layout.
+typedef struct {
+    /* 0x000 */ u8 unk0[0x500];
+    /* 0x500 */ POLY_FT4 statGlyphs2[3][2];
+    /* 0x5F0 */ POLY_FT4 statGlyphs3[3][2];
+    /* 0x6E0 */ POLY_FT4 statGlyphs4[2][2];
+    /* 0x780 */ POLY_FT4 statGlyphs5[2][2];
+    /* 0x820 */ u8 unk820[0x52];
+    /* 0x872 */ u8 statCount2;
+    /* 0x873 */ u8 statCount3;
+    /* 0x874 */ u8 statCount4;
+    /* 0x875 */ u8 statCount5;
+    /* 0x876 */ u8 unk876[6];
+} MenuSlotStatPrims; // Size: 0x87C
+
+typedef struct {
+    /* 0x0000 */ u8 unk0[0xA98];
+    /* 0x0A98 */ MenuSlotStatPrims slots[3];
+} MenuSlotStatPrimBuffer;
+
+#define MENU_SLOT_STAT_PRIMS(i) (((MenuSlotStatPrimBuffer*)g_Menu->pPrimBuffer)->slots[i])
+
 // The glyph-upload scratch block at 0x801EA8C0, whose base byte misc11 names: the
 // 0x20-byte CLUT a save chunk's icon is copied into at +0x4, and the two RECTs that
 // CLUT and the chunk's texture blocks are uploaded from at +0x24 and +0x2C. Declared
@@ -114,329 +137,74 @@ extern s32 D_801EA040;
 extern s32 D_801EA044;
 extern s32 D_801EA048;
 
-// Round 713 park lane (this tree): un-parked and re-measured 88.75% / 608 bytes / 152 insns = retail's
-//  exact size and count; body unchanged, residual unchanged. Below 99%, so no permuter.
-// Round 733 park lane (this tree): re-measured 88.75% / 608 / 152 again. One new spelling measured for the
-//  four mirrored counter addresses, reverted: the BASE-FIRST INTEGER cast sum, *(u8*)((u32)g_Menu->pPrimBuffer
-//  + index * MENU_SLOT_PRIM_STRIDE + 0x130A), is BYTE-IDENTICAL to the paren form - round 488 measured the
-//  offset-term-first integer sum, so both integer orders plus pointer+int and the 2-D typed index all give
-//  retail the same offset-first `addu a0,s1,a0`. The operand order is the legitimiser's, not the source's.
-/* Best: 88.75% at 608 bytes, which IS retail's size (0x21CFC..0x21F5C; the
-   "484 bytes" an older note here quoted was wrong). Three measured levers got it
-   from 69% to here, keep them:
-   - the fifth/sixth/seventh parameters of func_8002675C must be declared s32 in
-     this TU (the callee in system/temp2 really takes u16, but a u16 declaration
-     here makes gcc compute x in u16: lhu of D_801EA02C and an andi at the store).
-     Every already-matched function in this file stays 100.00 with the s32
-     declaration. 72.93% with u16.
-   - do NOT keep the slot byte offset in a local: inlining
-     (u8*)g_Menu->pPrimBuffer + index * MENU_SLOT_PRIM_STRIDE at every use is what
-     makes retail recompute it per half and stops gcc hoisting it into a saved
-     register (found by the permuter, base 4694 -> 2023, 72.93 -> 88.59%).
-   - the second loop is the read-and-bump form (g_Menu->digits[6 + i++]) so i++
-     lands in the beq delay slot as retail has it.
-   What is left, all inside the loop bodies:
-   - retail forms the slot base as "addu a0,a2,s1" (pPrimBuffer first) where the
-     inline spelling gives "addu a0,s1,a0"; the embedded-assignment lever (a
-     pointer local assigned from the sum) does give base-first but then moves the
-     addiu for primOffset (index*0x87C + 0xA98) up into the beq delay slot, which
-     retail has later in the body, and costs an extra move (608 -> 616 bytes).
-   - retail stores x and the 0x1000 scale before it loads D_801EA030 for y;
-     ours stores them after.
-   Two runs of the permuter on this body found only new_var temporaries (1150 ->
-   1135), so this is a hand-shape problem, not a random-edit one.
-   Round 318 (measured, all in this unit under 2.6.0): the "addu a0,a2,s1" base-first
-   order needs the slot offset to be a source VARIABLE, not an inline `index * 0x87C`
-   - a cc1_probe replica shows `s32 slot = idx * 0x87C; (u8*)base + slot` emitting
-   `addu $3,$3,$2` (base first) where the inline product emits `addu $2,$2,$3`, and
-   the twin's embedded-assignment idiom does NOT help here (82.33%, 604, still
-   mirrored). But every body that introduces the variable loses retail's register
-   plan: i and slot swap out of s0/s1 (the multiply chain lands the offset in s0 and
-   i's `move zero` defers into the jal delay slot), giving 70.93/584, 71.04/576 and
-   76.25/584 for the slot-local spellings with primOffset kept versus inlined. So the
-   missing piece is a source shape that makes i's zero-init stay in the prologue
-   while slot is a variable - nothing tried here does both.
-   Round 373 re-measured: 88.75% at 608 bytes. TEN instructions differ, five per
-   half, and they are the same five in each: (a) "addu v1,s1,v1" where retail has
-   "addu v1,v1,s1" (mirrored, same registers); (b) the base load takes a0 where
-   retail has a2, so the prim address becomes "addu t1,a2,a0" + a later
-   "addu a2,t1,a2" instead of retail's "addu a0,a2,s1" / "addu a2,v0,a2";
-   (c) the counter store address is "addu a0,s1,a0" against retail's
-   "addu a0,a0,s1". Same instruction count, same bytes - a pure operand/destination
-   tie in the allocator, exactly as this note says.
-   Round 437 (this tree) measured three more spellings of the loop body, each
-   reverted: the double-negated offset from lever c-a-double-negated-offset-flips
-   ((u8*)g_Menu->pPrimBuffer - -(index * MENU_SLOT_PRIM_STRIDE)) turns the address
-   into subu a0,a0,s2 off a negative accumulator, 80.13% / 624 bytes / 156 insns;
-   the embedded-assignment temps (pSlot/pCount inside the += address and the
-   counter read, which is what the matched twin MenuDrawSlotResourceSprites in
-   menu/main/misc11_r2_b uses) give 82.70% / 612, with the addiu for
-   index*stride+0xA98 hoisted into the beq delay slot and the prim base in t1;
-   and the full twin shape (that plus continue, plus a pCounter variable) is
-   82.57% / 612. So in THIS unit the plain inline spelling in the park below is
-   still the best body, and the ten mirrored addu operands stay the residual.
-   Round 450 (this tree): re-measured 88.75 / 608 / 152 (retail's exact size). Preset screen:
-   gcc-2.7.2-psx 85.20, gcc-2.7.2-cdk will not compile this unit, so XenoMenu260 is right and the
-   unit needs no split. Nothing else re-tried: every spelling in this note (embedded-assignment
-   temps 82.70 / 612, the double-negated offset 80.13 / 624, a slot variable 70.93-76.25) was
-   measured and loses the register plan, and the residual is still the four mirrored counter
-   addresses plus the prim-base pair hoisted into the beq delay slot.
-   Round 463 (this tree): re-measured 88.75 / 608 / 152 on this body. Two levers from
-   levers.md checked, neither transfers: c-pointer-from-memory-paren-sum-is-base-first - this
-   body already writes the paren form ((u8*)g_Menu->pPrimBuffer + index * MENU_SLOT_PRIM_STRIDE)[K]
-   that gives base-first in menu/misc8, but there the offset is a plain loop variable while here
-   it is the strength-reduced product index * 0x87C held in s1, and a hoisted invariant goes
-   first (the rule b-strength-reduce-giv-is-always-first measured); and the asm-label array alias
-   that closed func_801E93A0's address residual - the base here is a FIELD of the global pointer
-   g_Menu, not a symbol, so no alias applies. Treat this park as closed.
-   Round 553 (this tree): re-measured 88.75 / 608 / 152 on this body. One new dead end
-   measured: hoisting the two pre-loop zero stores into a pCounter pointer local (the twin
-   MenuDrawSlotResourceSprites idiom in menu/main/misc11_r2_b) is 88.62 / 608 / 152 - slightly
-   worse, so the inline paren form stays. The residual is still the mirrored addu operand order
-   in the loop bodies and where the prim-base pair lands.
-   Round 599 (this tree): re-measured 88.75 / 608 / 152 on this body. One new spelling measured:
-   keeping the primOffset local but inlining the prim base at the argument,
-   (POLY_FT4*)((u8*)(primOffset + (u32)g_Menu->pPrimBuffer) + ...), is 82.95 / 608 / 152 with 68
-   differing lines - the base does move into the middle of the argument evaluation, but the whole
-   counter/prim register plan collapses, so BOTH locals stay. Park closed.
-   Round 639 (this tree): re-measured 88.75 / 608 / 152 exactly as below. Two new spellings
-   measured, both reverted: arg5 x into a source local declared before the prim base is
-   84.62 / 604 / 151 (x takes a saved register and the whole loop plan shifts), and the
-   prim buffer base in a local pBuf assigned with the counter store is 55.51 / 564 / 141 (it
-   is hoisted into s6 across the call and the frame grows to 0x44). -O3 screens identical at
-   88.75, so the residual is not an -O level. Park stays closed.
-   Round 664 (park lane): un-parked and re-measured 88.75 / 608 / 152 exactly as below - same
-   instruction count and byte count as retail, so the residual is still only operand order
-   and register names. No new spelling spent: twin_for.py's only twin is the 0.61-shape
-   MenuDrawSlotResourceSprites, whose full port is measured below at 82.57 / 612.
-   Round 767 REDO lane (this tree): un-parked and re-measured 88.75 / 608 / 152 = retail's exact
-   size and count, so the body below stays the best. The twin's asm was read for the first time
-   (asm/menu/matchings/main/misc11_r2_b/MenuDrawSlotResourceSprites.s) and it DOES reach retail's
-   late prim-base pair with the same `primOffset`/`pPrims` statements, so two portings of it were
-   measured rather than assumed:
-   - the twin's embedded-assignment counter read `*((pCount = base + index * STRIDE) + 0x130A)`
-     for the `* 0x50` argument only, prim statements kept, is 82.76 / 612 / 153;
-   - the full twin shape (`== MENU_DIGIT_NONE) continue`, `*((pSlot = base + index * STRIDE) + K)
-     +=` LHS and the pCount argument) is 82.76 / 612 / 153, i.e. the same body.
-   Both move the pair the wrong way: gcc puts `addiu a2,s1,2712 / addu t1,a2,<base>` in the beq
-   DELAY SLOT (the twin's own slot holds `sll v0,s2,2`) and the base then dies there, so the twin's
-   late pair does not transfer to a body with two digit loops. That closes the twin route: the pair
-   has now been measured at all three source positions (statement 88.75, inline argument 82.95,
-   embedded assignment 78.44) and no loop-level statement can move it past the LHS address.
-   Round 772 (this tree): un-parked, re-measured 88.75 / 608 / 152, then read the unit's own cc1
-   allocator dumps (-da -dl -dg on build/src/menu/main/misc12.c.i with tools/gcc-2.6.0-psx/cc1
-   -O2 -G8). The CALLEE-SAVED HAND-OUT IS EXACTLY RETAIL'S and this is now proof, not a guess:
-   -dg dispositions give s0 = i (pseudo 76, 20 refs/115), s1 = the slot offset (110, 8/43),
-   s2 = the masked index (104, 8/52), s3 = n (77, 7/59), s4 = index (71, QI 3/60), s5 = pEntry
-   (73, 3/62) against retail's s0=i s1=slot s2=masked s3=n s4=index s5=pEntry. So the residual is
-   NOT an allocator-priority question and no spelling that leaves the insn stream alone reaches it;
-   the ten differing instructions are the commutatiser's operand order plus the base load taking
-   $a0 instead of $a2, which follows from the prim-base statement preceding the counter address. */
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E6CFC);
-#else
+// Draws a party slot's two three-digit stats. The prims have to be reached through
+// the struct member (not byte arithmetic) for the base-first address sums.
 void func_801E6CFC(u8 index, u8* pEntry) {
-    u8* pPrims;
-    s32 primOffset;
     s32 i = 0;
     s32 n;
 
     MenuParseNumberToDigits(*(u16*)(pEntry + index * 2 + 4));
-    ((u8*)g_Menu->pPrimBuffer + index * MENU_SLOT_PRIM_STRIDE)[0x130A] = 0;
+    MENU_SLOT_STAT_PRIMS(index).statCount2 = 0;
     for (; i < MENU_SLOT_STAT_DIGIT_COUNT; i++) {
-        if (g_Menu->digits[MENU_SLOT_STAT_DIGIT_START + i] != MENU_DIGIT_NONE) {
-            primOffset = index * MENU_SLOT_PRIM_STRIDE + 0xA98;
-            pPrims = (u8*)(primOffset + (u32)g_Menu->pPrimBuffer);
-            ((u8*)g_Menu->pPrimBuffer + index * MENU_SLOT_PRIM_STRIDE)[0x130A] += func_8002675C(
-                g_Menu->resources, g_Menu->digits[MENU_SLOT_STAT_DIGIT_START + i],
-                (POLY_FT4*)(pPrims + (((u8*)g_Menu->pPrimBuffer + index * MENU_SLOT_PRIM_STRIDE)[0x130A] * 0x50 + 0x500)),
+        u8 digit = g_Menu->digits[MENU_SLOT_STAT_DIGIT_START + i];
+
+        if (digit != MENU_DIGIT_NONE) {
+            MENU_SLOT_STAT_PRIMS(index).statCount2 += func_8002675C(
+                g_Menu->resources, digit,
+                MENU_SLOT_STAT_PRIMS(index).statGlyphs2[MENU_SLOT_STAT_PRIMS(index).statCount2],
                 g_Menu->renderContext, D_801EA02C + index * 0x50 + i * 8, D_801EA030, 0x1000);
         }
     }
     n = 0;
     i = 0;
     MenuParseNumberToDigits(*(u16*)(pEntry + index * 2 + 0xA));
-    ((u8*)g_Menu->pPrimBuffer + index * MENU_SLOT_PRIM_STRIDE)[0x130B] = 0;
+    MENU_SLOT_STAT_PRIMS(index).statCount3 = 0;
     for (; i < MENU_SLOT_STAT_DIGIT_COUNT; ) {
-        u8 count = g_Menu->digits[MENU_SLOT_STAT_DIGIT_START + i++];
+        u8 digit = g_Menu->digits[MENU_SLOT_STAT_DIGIT_START + i++];
 
-        if (count != MENU_DIGIT_NONE) {
-            primOffset = index * MENU_SLOT_PRIM_STRIDE + 0xA98;
-            pPrims = (u8*)(primOffset + (u32)g_Menu->pPrimBuffer);
-            ((u8*)g_Menu->pPrimBuffer + index * MENU_SLOT_PRIM_STRIDE)[0x130B] += func_8002675C(
-                g_Menu->resources, count,
-                (POLY_FT4*)(pPrims + (((u8*)g_Menu->pPrimBuffer + index * MENU_SLOT_PRIM_STRIDE)[0x130B] * 0x50 + 0x5F0)),
+        if (digit != MENU_DIGIT_NONE) {
+            MENU_SLOT_STAT_PRIMS(index).statCount3 += func_8002675C(
+                g_Menu->resources, digit,
+                MENU_SLOT_STAT_PRIMS(index).statGlyphs3[MENU_SLOT_STAT_PRIMS(index).statCount3],
                 g_Menu->renderContext, D_801EA034 + index * 0x50 + n * 8, D_801EA038, 0x1000);
             n++;
         }
     }
 }
-#endif
-// Best: 88.60% at 600 bytes, which IS retail's size (0x21F5C..0x221B4), 150 insns.
-// The same body as func_801E6CFC above, with the MP half's own constants:
-// pEntry[index+0x10] / pEntry[index+0x13] are lbu, counters 0x130C/0x130D, tables
-// D_801EA03C/40/44/48, poly offsets 0x6E0/0x780, digits[7+i]. The digit load must be
-// written (pEntry + index)[0x10] (round 313): that is retail's base-first
-// addu s5,v1; pEntry[index + 0x10] gives the mirrored addu and 88.47%.
-// This body's register plan IS retail's - s0 = i, s1 = the slot offset (gcc CSEs every
-// index * 0x87C into it), s2 = the masked index, s3 = n, s4 = the raw index - and so
-// is its instruction count. The residual is ten instructions, five per half:
-// (a) four mirrored counter addresses: retail "addu a0,a2,s1" before the call and
-//     "addu a0,a0,s1" after it, this body "addu a0,s1,a0" and "addu v1,s1,v1";
-// (b) the pPrimBuffer load takes a0 where retail has a2, so the prim base reads
-//     "addiu a2,s1,2712 / addu t1,a2,a0 / addu a2,t1,a2" where retail has
-//     "addiu v0,s1,2712 / addu v0,v0,a2 / addu a2,v0,a2" - the same instructions;
-// (c) that prim-base pair sits at the HEAD of the if body (retail has it after the x
-//     and 0x1000 stack stores), so the y load (D_801EA040) comes out before the x
-//     store instead of after it.
-// Measured dead ends, do not re-spend runs (all in this tree unless a round says so):
-// - the slot offset in a source VARIABLE does give the base-first addus but loses the
-//   whole register plan: 73.43 / 588, plus 76.25, 71.04, 70.93 and 67.48 for variants.
-// - inlining the whole prim expression (no primOffset / pPrims locals), six spellings
-//   including the (u32) cast and the "slot + 0xA98" grouping: 88.44 / 584 (16 bytes
-//   short) down to -15..-20 points; (POLY_FT4*) (u8*) (primOffset + (u32)pPrimBuffer)
-//   + ... is 82.95 / 608 with 68 differing lines.
-// - embedded-assignment temps for the counter read and the prim base: 82.70 / 612;
-//   the full twin shape (plus continue and a pCounter variable): 82.57 / 612; a
-//   pCounter pointer local for the two pre-loop zero stores: 88.62 / 608.
-// - the double-negated offset, (u8*)pPrimBuffer - -(index * MENU_SLOT_PRIM_STRIDE):
-//   80.13 / 624, because the shared index turns the negation into a negu per site
-//   (lever b-the-double-negation-that-buys-base-first-costs-negu-when-the-index-is-shared).
-// - the offset-first cast sum for the counter stores is BYTE-IDENTICAL (round 488), and
-//   so is reading the counter into a u8 local before the prim statements.
-// - ROUND 632: writing all six counter sites as an ARRAY SUBSCRIPT over the product,
-//   ((u8*)g_Menu->pPrimBuffer)[index * MENU_SLOT_PRIM_STRIDE + 0x130C], is
-//   BYTE-IDENTICAL to the paren form - the legitimiser canonicalises it (lever
-//   a-addu-index-first-is-the-legitimiser), so residual (a) is not a parenthesis
-//   question and the MEM base cannot be flipped from C.
-// - preset screened round 450: gcc-2.7.2-psx 85.20, 2.7.2-cdk will not compile this
-//   unit, so XenoMenu260 is right and the unit needs no split.
-// - two 4-minute permuter runs from this body and from a variant found only new_var
-//   temporaries and one nonsense constant reuse (base 1150 -> 1050), so this is not a
-//   random-edit problem. Treat the park as closed: the source shape is right and the
-//   operand order is the allocator's.
-// Round 646 (redo lane): un-parked and re-measured 88.60% / 600 bytes / 150 insns, retail's
-// exact size and instruction count, so the body below is the best one; nothing changed.
-// The two brief levers re-checked against it: (1) BLOCK BOUNDARIES cannot reach the one
-// ordering residual (retail emits the prim-base pair addiu s1,0xA98 / addu after the counter
-// lbu and the two stack stores, this body at the head of the if body) because primOffset and
-// pPrims are two statements BEFORE the +=, so no barrier between them can move them past the
-// LHS address; producing retail's order at all requires the pair inline in the argument, which
-// is the round-599 spelling at 82.95 / 608. (2) the four mirrored counter addresses are
-// a-addu-index-first-is-the-legitimiser: the base is a FIELD of g_Menu, and
-// b-inplace-flips-pointer-base-but-hoists-mem-base measured that a pointer-local base hoists
-// the pool load for exactly this shape. Park stays closed.
-// Round 665 park lane (this tree): un-parked and re-measured 88.60% / 600 bytes / 150 insns
-//  = retail's exact size and instruction count, exactly as the note above, so the body below
-//  stays the best one. Two new screens: gcc-2.6.0 -O3 88.6 and -G0 88.6, both identical, so
-//  neither the opt level nor -G0 reaches the residual. Residual, unchanged and named: the four
-//  in-loop counter addresses (retail addu a0,a2,s1 base-first, this body addu a0,s1,a0) and the
-//  prim-base pair sitting at the head of the if body where retail has it after the x/0x1000
-//  stack stores. Both are closed levers, not unexplored ones: the COMPANION note on
-//  c-pointer-from-memory-paren-sum-is-base-first names THIS function and measures the paren form
-//  as unreachable when the scaled offset is a hoisted loop invariant, and round 646 measured that
-//  no call or block boundary moves the prim-base pair past the LHS address. Below 99%, so the
-//  permuter is not licensed here; two earlier runs found only new_var temporaries. Park closed.
-// Round 687 park lane (this tree): un-parked, re-measured 88.60% / 600 bytes / 150 insns (retail's
-//  exact size and count); the body below is still the best. One ROOT CAUSE is now named for both
-//  residuals, and it is one cause, not two: the prim base is a source STATEMENT, so gcc computes
-//  `addiu a2,s1,0xA98 / addu t1,a2,a0` at the head of the if body and the base load (a0) then dies
-//  there - its last use is the counter address, so the allocator coalesces that address' own
-//  destination with the base and `swap_commutative_operands_with_target` fires, printing
-//  `addu a0,s1,a0` where retail (base still live for the late `addu v0,v0,a2`) has `addu a0,a2,s1`.
-//  Retail's order - counter address, x, 0x1000, THEN the prim base - is only reachable if the prim
-//  sum is not a statement before the +=, so one new spelling measured here: the prim base and the
-//  whole `index * MENU_SLOT_PRIM_STRIDE + 0xA98` sum embedded as an argument assignment
-//  `(pPrims = (u8*)((index * MENU_SLOT_PRIM_STRIDE + 0xA98) + (u32)g_Menu->pPrimBuffer))` is
-//  78.44% / 604 / 151 - it does move the pair late but the frame/plan shifts and it costs one
-//  instruction, so it is reverted. That closes the last statement-order route to the residual; the
-//  inline-argument forms are already measured at 82.95 (round 599) and 82.70 (round 437).
-// Round 713 park lane (this tree): un-parked and re-measured 88.60% / 600 bytes / 150 insns = retail's exact
-//  size and count. One new spelling measured: the counter accesses as a 2-D typed index over a stride view
-//  (typedef u8 MenuSlotPrims[MENU_SLOT_PRIM_STRIDE]; ((MenuSlotPrims*)g_Menu->pPrimBuffer)[index][0x130C]) is
-//  BYTE-IDENTICAL to the paren form, so the MEM(base,index,scale,disp) shape does not flip the addu either and
-//  residual (a) stays the legitimiser's. Below 99%, so no permuter.
-// Round 733 park lane (this tree): re-measured 88.60% / 600 / 150. Same new dead spelling as func_801E6CFC's
-//  round-733 note: the base-first INTEGER cast sum (*(u8*)((u32)g_Menu->pPrimBuffer + index *
-//  MENU_SLOT_PRIM_STRIDE + 0x130C)) is BYTE-IDENTICAL to the paren form, so with round 488's offset-first
-//  integer sum and round 713's 2-D typed index, every source order of that sum is measured and residual (a)
-//  cannot be reached from C. Residual (b), the prim-base pair's position, stays closed by round 687.
-// Round 758 REDO lane (this tree): un-parked and re-measured 88.60% / 600 / 150, retail's exact size and
-//  count, so this body is still the best. Two fresh bodies from m2c_draft.sh, both reverted:
-//  - the m2c shape (slot offset in a source VARIABLE, the base loaded into a local and kept across the
-//    call) is 65.15% / 536 / 134: the counter pointer lives across the jal, the frame grows and both
-//    loops lose retail's register plan - the same wall the round-318/437 slot-variable spellings hit.
-//  - reading the counter into a u8 local as the FIRST statement of the if body (which the round-488
-//    entry above calls BYTE-IDENTICAL - it is not) is 70.90% / 588 / 147: the value then has to survive
-//    the call in a saved register, the frame grows to 0x40 with s6 and the lbu's own addu comes out
-//    offset-first. So the += form (reload the counter after the call) is required, and statement order
-//    cannot move the prim-base pair: the pair is emitted before the x chain because primOffset/pPrims
-//    are statements, and every route that inlines them into the argument is measured at 82.9/78.4.
-// Round 764 redo lane (this tree): twin port from the matched menu/main/misc11_r2_b
-//  MenuDrawSlotResourceSprites (func_8002675C digit loop, near-identical retail .s) measured 82.33% / 604 /
-//  151 with its pCounter/pSlot/pCount embedded-assignment idiom and 78.47 / 604 / 151 with the prims sum as
-//  one integer statement; both worse than this body, so reverted. A 's32 slot = index * MENU_SLOT_PRIM_STRIDE'
-//  source variable (round 318's probe recipe) is 75.59 / 568 / 142: local-alloc expands the product twice.
-//  The digit of BOTH loops read into a 'u8 digit' local is score-neutral (88.60 / 600 / 150, same 44 differing
-//  lines) and is kept as the realistic spelling. An empty 'do { } while (0);' between the prims sum and the
-//  += is BYTE-IDENTICAL under 2.6.0 (the barrier lever does not reach a scheduling choice made inside one
-//  statement). try_flags: gcc-2.7.2 88.60, gcc-2.7.2-cdk 87.77, so not a preset question.
-//  Residual, unchanged from the notes above: (a) retail forms the counter address base-first (addu v1,v1,s1 /
-//  addu a0,a2,s1) and this cc1 emits it index-first at all four sites; (b) the prims sum (addiu+addu) is
-//  hoisted into the beq delay slot and its base takes $a0/$t1, which in turn moves the x/scale stores and
-//  the y load. Both follow from (b): one register (the reloaded pPrimBuffer) has to serve the counter sum and
-//  the prims sum the way retail's $a2 does. Closed by rounds 318/394/437/488/599/687/713/733 and re-measured
-//  here.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E6F5C);
-#else
+
+// The same for the slot's two MP_DIGIT_COUNT-digit stats.
 void func_801E6F5C(u8 index, u8* pEntry) {
-    u8* pPrims;
-    s32 primOffset;
     s32 i = 0;
     s32 n;
 
     MenuParseNumberToDigits((pEntry + index)[0x10]);
-    ((u8*)g_Menu->pPrimBuffer + index * MENU_SLOT_PRIM_STRIDE)[0x130C] = 0;
+    MENU_SLOT_STAT_PRIMS(index).statCount4 = 0;
     for (; i < MENU_MP_DIGIT_COUNT; i++) {
         u8 digit = g_Menu->digits[MENU_MAX_DIGITS - MENU_MP_DIGIT_COUNT + i];
 
         if (digit != MENU_DIGIT_NONE) {
-            primOffset = index * MENU_SLOT_PRIM_STRIDE + 0xA98;
-            pPrims = (u8*)(primOffset + (u32)g_Menu->pPrimBuffer);
-            ((u8*)g_Menu->pPrimBuffer + index * MENU_SLOT_PRIM_STRIDE)[0x130C] += func_8002675C(
+            MENU_SLOT_STAT_PRIMS(index).statCount4 += func_8002675C(
                 g_Menu->resources, digit,
-                (POLY_FT4*)(pPrims + (((u8*)g_Menu->pPrimBuffer + index * MENU_SLOT_PRIM_STRIDE)[0x130C] * 0x50 + 0x6E0)),
-                g_Menu->renderContext, index * 0x50 + D_801EA03C + i * 8, D_801EA040, 0x1000);
+                MENU_SLOT_STAT_PRIMS(index).statGlyphs4[MENU_SLOT_STAT_PRIMS(index).statCount4],
+                g_Menu->renderContext, D_801EA03C + index * 0x50 + i * 8, D_801EA040, 0x1000);
         }
     }
     n = 0;
     i = 0;
     MenuParseNumberToDigits((pEntry + index)[0x13]);
-    ((u8*)g_Menu->pPrimBuffer + index * MENU_SLOT_PRIM_STRIDE)[0x130D] = 0;
+    MENU_SLOT_STAT_PRIMS(index).statCount5 = 0;
     for (; i < MENU_MP_DIGIT_COUNT; ) {
         u8 digit = g_Menu->digits[MENU_MAX_DIGITS - MENU_MP_DIGIT_COUNT + i++];
 
         if (digit != MENU_DIGIT_NONE) {
-            primOffset = index * MENU_SLOT_PRIM_STRIDE + 0xA98;
-            pPrims = (u8*)(primOffset + (u32)g_Menu->pPrimBuffer);
-            ((u8*)g_Menu->pPrimBuffer + index * MENU_SLOT_PRIM_STRIDE)[0x130D] += func_8002675C(
+            MENU_SLOT_STAT_PRIMS(index).statCount5 += func_8002675C(
                 g_Menu->resources, digit,
-                (POLY_FT4*)(pPrims + (((u8*)g_Menu->pPrimBuffer + index * MENU_SLOT_PRIM_STRIDE)[0x130D] * 0x50 + 0x780)),
-                g_Menu->renderContext, index * 0x50 + D_801EA044 + n * 8, D_801EA048, 0x1000);
+                MENU_SLOT_STAT_PRIMS(index).statGlyphs5[MENU_SLOT_STAT_PRIMS(index).statCount5],
+                g_Menu->renderContext, D_801EA044 + index * 0x50 + n * 8, D_801EA048, 0x1000);
             n++;
         }
     }
 }
-#endif
-
-
-
-
-
-
-
-
 
 void MenuLoadSlotCharacterNameTexture(s32 index, u8* pEntry, s32 arg2) {
     RECT rect;
@@ -1005,8 +773,6 @@ void func_801E86C8(u_char selected) {
 }
 #endif
 
-
-
 void MenuSetSelectionMenuPrims(u_char count, u_char selected, s32* pEntries) {
     s32 i;
     u32 index;
@@ -1341,7 +1107,4 @@ s32 func_801E93A0(s32 disc) {
     return result;
 }
 #endif
-
-
-
 
