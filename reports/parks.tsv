@@ -1,7 +1,6 @@
 unit	func	compiles	error	fuzzy	bytes	insns	retail_bytes	retail_insns	exact_size
 battling/main/misc14	BattleDecodePartAnim	yes		98.04	592	148	592	148	yes
 field/main/misc12	func_80099AC0	yes		99.43	1076	269	1080	270	no
-menu/main/misc12	MenuRevealSubMenuChoicePrims	yes		99.85	688	172	688	172	yes
 menu/main/misc3	MenuReadCardSaves	yes		99.74	2084	521	2084	521	yes
 slus_006.64/system/archive_b	func_80037878	yes		99.94	316	79	316	79	yes
 slus_006.64/system/sound	func_8003B424	yes		98.53	544	136	544	136	yes
