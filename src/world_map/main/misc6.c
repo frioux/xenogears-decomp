@@ -215,7 +215,8 @@ extern u32 g_WorldMapFadeLevel;
 extern u32 g_WorldMapRotationMatrixValid;
 extern s32 g_WorldMapAreaIndex;
 
-extern void WorldMapSetupPrimTemplates(void *, void *, int);
+// Not void here: an ignored int result is what makes func_8007FC8C load its own return value early.
+extern int WorldMapSetupPrimTemplates(void *, void *, int);
 extern void WorldMapSetSpriteSetParent(int, int);
 extern void WorldMapInitSpriteGroupSprites(int, void *, void *);
 extern void WorldMapWrapPosition(VECTOR *);
@@ -1007,10 +1008,6 @@ s32 WorldMapScrollCameraActor(int index) {
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
-
-
-
-
 void WorldMapBuildPolyFT4Templates(WorldMapGroup *pGroup, u8 *pPrim, int count, int abr) {
     POLY_FT4 *pPoly;
     int i;
@@ -1331,10 +1328,6 @@ int func_8007EE34(int index) {
     return nResult;
 }
 
-
-
-
-
 int WorldMapInitSlotActor(int index) {
     int nType = index - WORLD_MAP_SLOT_ACTOR_INDEX_BASE;
     WorldMapActor *pActor = &g_WorldMapSlots[index];
@@ -1465,43 +1458,21 @@ int WorldMapUpdateSlotActor(int index) {
     }
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
-// PARKED at 98.90% (objdiff), 164 bytes = retail. Scheduling only: retail loads the return value
-// (li v0,3) before the stores, so x/y/0x54/0x58 go through v1; this body loads 3 last and uses v0.
-// Ruled out: all 5040 store orders with return 3, x/z in locals, a return variable set at every
-// position among the stores (1680 orders) or before the calls (840). Permuter 4 min: none.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc6", func_8007FC8C);
-#else
 int func_8007FC8C(int index) {
     WorldMapRoot *pRoot = g_WorldMapGroups;
     WorldMapActor *pActor = &g_WorldMapSlots[index];
 
     WorldMapSetupPrimTemplates(&pRoot->groups[9], pRoot->groups[9].pPrims[0], pRoot->groups[9].pPrimHeader->count);
     WorldMapSetupPrimTemplates(&pRoot->groups[10], pRoot->groups[10].pPrims[0], pRoot->groups[10].pPrimHeader->count);
-    pActor->pStateFrames = (void *)0x80;
-    pActor->state = 0;
     pActor->x = 0x1498000;
-    pActor->stateIndex = 0;
-    pActor->z = 0x4AF2000;
     pActor->y = 0xFFF80000;
+    pActor->state = 0;
+    pActor->z = 0x4AF2000;
+    pActor->stateIndex = 0;
     pActor->pStateIds = (void *)-0x800;
+    pActor->pStateFrames = (void *)0x80;
     return 3;
 }
-#endif
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 int WorldMapUpdateGroup9And10Actor(int index) {
     WorldMapActor *pActor = &g_WorldMapSlots[index];
