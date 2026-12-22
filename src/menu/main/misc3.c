@@ -18,7 +18,7 @@ extern u16 g_BattleWordTable[0x10];
 extern u16 g_MenuBattleWordTableShadow[0x10];
 extern int g_PlayTimeVBlanks;
 extern s32 g_MenuCardSlotOrder[];
-extern int MenuSaveSlotReadGameState(u32*, void*);
+extern void MenuSaveSlotReadGameState(MenuSaveSlot*, MenuDressingRoom*);
 extern int MenuCreateWindow2Strings(u_char);
 extern u_char MenuWaitWindowInputOrCardChange(u_char);
 extern int MenuFreeWindow2Strings(void);
@@ -877,11 +877,11 @@ void MenuDecodeGameStateStrings(void) {
     }
 }
 
-void MenuApplySaveSlot(u32* pSrc) {
+void MenuApplySaveSlot(MenuSaveSlot* pSlot) {
     int i;
 
-    MenuSaveSlotReadGameState(pSrc, g_Menu->pDressingRoom);
-    g_PlayTimeVBlanks = *pSrc;
+    MenuSaveSlotReadGameState(pSlot, g_Menu->pDressingRoom);
+    g_PlayTimeVBlanks = pSlot->playTimeVBlanks;
     for (i = 0; i < 0x10; i++) {
         g_BattleWordTable[i] = g_MenuBattleWordTableShadow[i];
     }
@@ -994,7 +994,7 @@ u_char MenuLoadGameFromCard(void) {
                             if (sum == *pData) {
                                 pData = pBuffer + 0x100;
                                 MenuLoadResourceSet(1);
-                                MenuApplySaveSlot((u32*)pData);
+                                MenuApplySaveSlot((MenuSaveSlot*)pData);
                                 MenuLoadResourceSet(0x11);
                             } else {
                                 fd = 0;
@@ -1084,78 +1084,14 @@ extern int ArchiveGetDiscNumber(void);
 extern int SystemEncodeGlyphCodes(u8* pInput, u16* pOutput);
 extern u8 g_MenuSaveSlotForceDiscOne;
 
-/* Header of a save slot (the first 0x24 bytes of the record
-   MenuSaveSlotWriteGameState fills in): a per-party-slot character summary. */
-typedef struct {
-    /* 0x00 */ u32 spuChannelMask;
-    /* 0x04 */ u16 hp[3];
-    /* 0x0A */ u16 maxHp[3];
-    /* 0x10 */ u8 mp[3];
-    /* 0x13 */ u8 maxMp[3];
-    /* 0x16 */ u8 level[3];
-    /* 0x19 */ u8 unk19[3];
-    /* 0x1C */ u8 characterIds[3];
-    /* 0x1F */ u8 unk1F;
-    /* 0x20 */ u8 unk20[3];
-    /* 0x23 */ u8 index; // The chunk index this save is stored at on the card, as in MenuCardSaveChunk.index
-} MenuSaveSlotHeader; // Size: 0x24
+extern void MenuSaveSlotWriteGameState(MenuSaveSlot* pSlot);
 
-extern void MenuSaveSlotWriteGameState(MenuSaveSlotHeader* pSlot);
-
-/* Best attempt: 98.01% (836 bytes = retail's exact size, 209 = 209 instructions;
-   everything matches except that retail has the text walker in $s0 and the loop
-   index in $s1 and this build mirrors them, which also puts the g_GameState
-   address formation one statement earlier in the preheader).
-   Re-measured this round: still 96.29% / 836 bytes / 209 insns, and the whole diff
-   is the $s0/$s1 mirror plus the 4-instruction preheader order difference that
-   follows from it: retail forms the walker's address (lui/addiu g_GameState) in
-   the FIFTH preheader slot, this build in the FIRST, so the walker's live_length
-   here is 36 where retail's position gives 32 - and 32 is inside the <= 34 window
-   that would flip the pair. Measured this round, that window is NOT reachable from
-   source order: moving `pText = (u8*)g_GameState.strings;` from after the three
-   header stores to before them measures the same 96.29 with a byte-identical
-   emission, because sched2 hoists the address (no dependencies) to the head of the
-   block in both spellings. So the order is a consequence of the allocation, not a
-   lever on it - do not spend a lane re-ordering the preheader.
-   The mirror is DECIDED ARITHMETICALLY, not by spelling: gcc-2.6.0's global.c
-   allocno_compare processes the callee-saved candidates in descending
-   floor_log2(refs) * refs * 10000 / (live_length * size), and this body's two
-   are 76 = the shared index (28 refs over 117 insns -> 2393) and 75 = the
-   walker (11 refs over 36 insns -> 2291) per -da m.i.greg / m.i.lreg. For the
-   walker to take $s0 first it needs live_length <= 34 (two instructions less)
-   or 12 refs at live_length <= 37 (tools/rounds/levers.md
-   a-a-near-miss-allocno-quotient records the same numbers). Its live range starts at the preheader
-   lui/addiu, which loop.c hoists to the head of the block, so source order
-   cannot move it: initialising the walker last in the preheader measures the
-   same 96.29, and a separate per-loop index (which frees the walker into $s0
-   upstream, at 95.93 with 68 differing lines) is the wrong structure -- retail
-   reuses $s1 for the character loop and the text loop, so the index is ONE
-   variable live across the SystemEncodeGlyphCodes call. Also measured dead:
-   an indexed access (&g_GameState.strings[i] inside the loop) at 93.67% /
-   852 bytes / 213 insns, and declaring the walker before the index (no change).
-   Two earlier residuals are GONE by using the shape below, so do not redo them:
-   - mp/maxMp are BYTE loads in retail (0x2BC/0x2BE) while GameCharacter
-     declares them u_short; the only spelling that folds to retail's per-site
-     lui at / addu at / lbu is a member access on the declared type, i.e.
-     unk54[-4] / unk54[-2] (0x54-4 = 0x50). Retyping the header is not an
-     option: field/party/stats matches on the u_short form.
-   - the copy loop counter must be its OWN variable (n below): sharing one `i`
-     with the later loops makes it live across the calls, so it takes a saved
-     register where retail uses $a1.
-   Structure notes: MenuSaveSlotHeader* (a0), one dead parameter (a1) and a byte
-   (a2) dropped into header 0x23; ends by writing the disc number to
-   g_GameState+0x19D4 and calling MenuSaveSlotWriteGameState + MenuDecodeGameStateStrings.
-   The text loop is over g_GameState.strings (31 entries of 0x14 = StringEntry),
-   zero-filling a 0x14-byte out buffer (byte arrays, so the zero fill is sb),
-   calling SystemEncodeGlyphCodes and copying the buffer back; the "id == 0xFF"
-   arm is out of line at the end of the body (beq to it). Fixed-width copy of
-   0x10 halfwords from g_BattleWordTable to g_MenuBattleWordTableShadow at the top. */
 // Fills the save-slot header from the party and writes the game state out. The name
 // strings are reached through a base pointer indexed per iteration: that makes the
 // walker a loop-reduced giv, initialised where retail has it.
-void MenuBuildSaveData(MenuSaveSlotHeader* pSlot, s32 unused, u8 index) {
-    u8 inBuf[0x14];
-    u8 outBuf[0x14];
+void MenuBuildSaveData(MenuSaveSlot* pSlot, s32 unused, u8 index) {
+    u8 inBuf[sizeof(StringEntry)];
+    u8 outBuf[sizeof(StringEntry)];
     u8* pText;
     StringEntry* pStrings;
     s32 i;
@@ -1171,26 +1107,26 @@ void MenuBuildSaveData(MenuSaveSlotHeader* pSlot, s32 unused, u8 index) {
             pSlot->characterIds[i] = g_Menu->pManager->currentCharacterIDs[i];
             pSlot->hp[i] = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[i]].hp;
             pSlot->maxHp[i] = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[i]].maxHp;
-            pSlot->mp[i] = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[i]].unk54[-4];
-            pSlot->maxMp[i] = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[i]].unk54[-2];
+            pSlot->mp[i] = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[i]].mp;
+            pSlot->maxMp[i] = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[i]].maxMp;
             pSlot->level[i] = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[i]].level;
             pSlot->unk19[i] = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[i]].unk63;
         } else {
             pSlot->characterIds[i] = 0xFF;
         }
     }
-    pSlot->spuChannelMask = g_PlayTimeVBlanks;
+    pSlot->playTimeVBlanks = g_PlayTimeVBlanks;
     pSlot->unk1F = 0;
     pSlot->index = index;
     pStrings = g_GameState.strings;
-    for (i = 0; i < 0x1F; i++) {
+    for (i = 0; i < (s32)ARRAY_COUNT(g_GameState.strings); i++) {
         pText = (u8*)&pStrings[i];
-        for (j = 0; j < 0x14; j++) {
+        for (j = 0; j < (s32)sizeof(StringEntry); j++) {
             inBuf[j] = pText[j];
             outBuf[j] = 0;
         }
         SystemEncodeGlyphCodes(inBuf, (u16*)outBuf);
-        for (j = 0; j < 0x14; j++) {
+        for (j = 0; j < (s32)sizeof(StringEntry); j++) {
             pText[j] = outBuf[j];
         }
     }
@@ -1402,7 +1338,7 @@ u_char MenuSaveGameToCard(u_char saveOnceArg) {
             pBuffer = HeapAlloc(0x1F00, 1);
             bzero(pBuffer, 0x1F00);
             pData = pBuffer;
-            MenuBuildSaveData((MenuSaveSlotHeader*)pBuffer, card, freeChunk);
+            MenuBuildSaveData((MenuSaveSlot*)pBuffer, card, freeChunk);
             pSum = pBuffer;
             sum = 0;
             count = 0x1EFE;

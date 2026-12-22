@@ -266,7 +266,7 @@ typedef struct {
 // g_GameState.strings: the 0x14 bytes SystemRenderStringEntry renders for one
 // name. No code here reads a field of its own: the whole entry is passed as
 // text, and SystemEncodeGlyphCodes rewrites it in place into u16 glyph codes
-// (see the parked MenuBuildSaveData in src/menu/main/misc3.c).
+// (see MenuBuildSaveData in src/menu/main/misc3.c).
 typedef struct {
     /* 0x00 */ u32 text[5];
 } StringEntry; /* size: 0x14 */

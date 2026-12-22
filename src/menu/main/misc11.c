@@ -212,7 +212,7 @@ void MenuSetGearRepairFuelCost(MenuDressingRoom* pDressingRoom, u8 gearId) {
 #define MENU_TEXTURE_WINDOW_SIZE 256
 
 void MenuSaveSlotWriteGameState(MenuSaveSlot* pSlot) {
-    MenuSaveCharacter* pSaveCharacter;
+    GameCharacter* pSaveCharacter;
     GameGear* pGear;
     MenuSaveGear* pSaveGear;
     u8 i;
@@ -220,13 +220,13 @@ void MenuSaveSlotWriteGameState(MenuSaveSlot* pSlot) {
 
     for (i = 0; i < MAX_GAME_CHARACTERS; i++) {
         pSaveCharacter = &pSlot->characters[i];
-        *pSaveCharacter = *(MenuSaveCharacter*)&g_GameState.characters[i];
+        *pSaveCharacter = g_GameState.characters[i];
     }
     for (i = 0; i < MAX_GAME_GEARS; i++) {
         pSaveGear = &pSlot->gears[i];
         pGear = &g_GameState.gears[i];
-        pSaveGear->head = *(MenuSaveGearHead20*)pGear;
-        pSaveGear->headTail = *(MenuSaveGearHead08*)&pGear->weaponData[2];
+        *(MenuSaveBlob0x20*)pSaveGear = *(MenuSaveBlob0x20*)pGear;
+        *(MenuSaveBlob0x08*)&pSaveGear->weaponData[2] = *(MenuSaveBlob0x08*)&pGear->weaponData[2];
         pSaveGear->unk28 = *(u32*)pGear->unk5C;
         pSaveGear->fuel = pGear->fuel;
         pSaveGear->hp = pGear->hp;
@@ -234,14 +234,14 @@ void MenuSaveSlotWriteGameState(MenuSaveSlot* pSlot) {
         pSaveGear->attackPower = pGear->attackPower;
         pSaveGear->baseWeightClass = pGear->baseWeightClass;
     }
-    pSlot->namesA = *(MenuSaveNamesA*)g_GameState.strings;
-    pSlot->namesB =
-        *(MenuSaveNamesB*)&g_GameState.strings[sizeof(MenuSaveNamesA) / sizeof(StringEntry)];
+    pSlot->characterNames = *(MenuSaveCharacterNames*)g_GameState.strings;
+    pSlot->gearNames =
+        *(MenuSaveGearNames*)&g_GameState.strings[MAX_GAME_CHARACTERS];
     pSlot->unk1648 = *(MenuSaveBlob0x78*)g_GameState.unk1648;
-    pSlot->skillRowBlock = *(MenuSaveBlob0x160*)&g_GameState.skillRows[0].commandMask;
+    *(MenuSaveBlob0x160*)pSlot->skillRows = *(MenuSaveBlob0x160*)g_GameState.skillRows;
     pSlot->worldMapBlock = *(MenuSaveBlob0x100*)&g_GameState.worldMapPosX;
     size = sizeof(pSlot->partyInventoryBlock);
-    memcpy(&pSlot->partyInventoryBlock, (u8*)&g_GameState + 0x1920, size);
+    memcpy(pSlot->partyInventoryBlock, g_GameState.unk1920, size);
 }
 
 void MenuApplyGearFrame(MenuDressingRoom*, u8);
@@ -250,7 +250,7 @@ void MenuApplyGearEngine(MenuDressingRoom*, u8);
 void MenuApplyGearAccessories(MenuDressingRoom*, u8);
 
 void MenuSaveSlotReadGameState(MenuSaveSlot* pSlot, MenuDressingRoom* pDressingRoom) {
-    MenuSaveCharacter* pSaveCharacter;
+    GameCharacter* pSaveCharacter;
     GameGear* pGear;
     MenuSaveGear* pSaveGear;
     u8 i;
@@ -258,14 +258,14 @@ void MenuSaveSlotReadGameState(MenuSaveSlot* pSlot, MenuDressingRoom* pDressingR
 
     for (i = 0; i < MAX_GAME_CHARACTERS; i++) {
         pSaveCharacter = &pSlot->characters[i];
-        *(MenuSaveCharacter*)&g_GameState.characters[i] = *pSaveCharacter;
+        g_GameState.characters[i] = *pSaveCharacter;
     }
-    *(MenuSaveBlob0x160*)&g_GameState.skillRows[0].commandMask = pSlot->skillRowBlock;
+    *(MenuSaveBlob0x160*)g_GameState.skillRows = *(MenuSaveBlob0x160*)pSlot->skillRows;
     for (i = 0; i < MAX_GAME_GEARS; i++) {
         pGear = &g_GameState.gears[i];
         pSaveGear = &pSlot->gears[i];
-        *(MenuSaveGearHead20*)pGear = pSaveGear->head;
-        *(MenuSaveGearHead08*)&pGear->weaponData[2] = pSaveGear->headTail;
+        *(MenuSaveBlob0x20*)pGear = *(MenuSaveBlob0x20*)pSaveGear;
+        *(MenuSaveBlob0x08*)&pGear->weaponData[2] = *(MenuSaveBlob0x08*)&pSaveGear->weaponData[2];
         *(u32*)pGear->unk5C = pSaveGear->unk28;
         MenuApplyGearFrame(pDressingRoom, i);
         MenuApplyGearArmor(pDressingRoom, i);
@@ -277,13 +277,13 @@ void MenuSaveSlotReadGameState(MenuSaveSlot* pSlot, MenuDressingRoom* pDressingR
         pGear->attackPower = pSaveGear->attackPower;
         pGear->baseWeightClass = pSaveGear->baseWeightClass;
     }
-    *(MenuSaveNamesA*)g_GameState.strings = pSlot->namesA;
-    *(MenuSaveNamesB*)&g_GameState.strings[sizeof(MenuSaveNamesA) / sizeof(StringEntry)] =
-        pSlot->namesB;
+    *(MenuSaveCharacterNames*)g_GameState.strings = pSlot->characterNames;
+    *(MenuSaveGearNames*)&g_GameState.strings[MAX_GAME_CHARACTERS] =
+        pSlot->gearNames;
     *(MenuSaveBlob0x78*)g_GameState.unk1648 = pSlot->unk1648;
     *(MenuSaveBlob0x100*)&g_GameState.worldMapPosX = pSlot->worldMapBlock;
     size = sizeof(pSlot->partyInventoryBlock);
-    memcpy((u8*)&g_GameState + 0x1920, &pSlot->partyInventoryBlock, size);
+    memcpy(g_GameState.unk1920, pSlot->partyInventoryBlock, size);
 }
 
 void MenuFillInventoryTables(void) {
@@ -802,7 +802,7 @@ void MenuBuildPlayTimePrims(MenuSaveSlot* pSave) {
                   g_Menu->renderContext, g_MenuPlayTimeQuadXs[0], 0x7A, 0x1000);
     MenuResourceBuildScaledPolys(g_Menu->resources, 0xEE, g_Menu->pPrimBuffer->playTimeGlyphs[2],
                   g_Menu->renderContext, g_MenuPlayTimeQuadXs[1], 0x7A, 0x1000);
-    MenuSetPlayTimeDigits(*(u32*)pSave);
+    MenuSetPlayTimeDigits(pSave->playTimeVBlanks);
     for (i = 0; i < (s32)ARRAY_COUNT(g_Menu->playTimeDigitIds); i++) {
         MenuResourceBuildScaledPolys(g_Menu->resources, g_Menu->playTimeDigitIds[i], g_Menu->pPrimBuffer->playTimeGlyphs[i + 4],
                       g_Menu->renderContext, g_MenuPlayTimeQuadXs[i + 2], 0x7A, 0x1000);
