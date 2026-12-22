@@ -508,261 +508,8 @@ void func_8001E3D8(SpriteData* pSpriteData, void* pArg) {
 }
 #endif
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-/* Best attempt: 80.03% (1200 bytes, the original is 1196; round 294 took the
-   parked 76.49% body down to this by the two fixes marked FIXED). The rest of
-   the body is a verified transcription; what is left is the allocator's
-   choice of which nine values get s0-s8, and two statement spells.
-   Facts confirmed against the .s:
-   - The prim IS a POLY_FT4 (this tree's libgpu.h has the shipped per-corner
-     layout: u0/v0/clut at 0xC, u1/v1/tpage at 0x14, u2/v2/pad at 0x1C,
-     u3/v3/pad at 0x24, sizeof 0x28). setlen(pPrim, 9) is the tag len byte at
-     3 and setcode 0x2C at 7 -> `setPolyFT4(pPrim)` then `setRGB0(pPrim,0,0,0)`.
-   - 0x8004FAD8 is NOT g_BattleSpriteQuadCorners (that one is 0x8004FB98).
-     It is 4 SVECTORs of scratch (g_SpriteQuadCorners), written x into .vx and the
-     screen-vertical into .vz because the quad lies in the XZ plane (vy is
-     never written, the .sdata is zeroed). 0x8004FAF8 is a u16[16] of
-     1,2,4..0x8000 used as the per-layer mask.
-   - The sprite's plane byte is byte 1 of the 0x3C word (lbu 0x3D) and the
-     frame count is byte 0 of the 0x40 word >> 2 (lbu 0x40); the shared header
-     has bitfields/u32 there, so both need the local view above.
-   - The frame count is re-read for the loop bound (lbu 0x40 each iteration) and
-     compared with `bne i,count`, so write the expression in the for test, not
-     the local.
-   - INDEXED access is required: with `i++, pFrameData++` gcc re-bases the
-     induction register to pFrameData+7 and every offset goes negative (1216
-     bytes, 70.98%); `pFrameData[i].field` keeps the base and retail's literal
-     offsets 0,2,4,6,7,8,9,0x14.
-   - `visible` must stay in a register: the cast `(SpriteRenderFlagWords*)
-     pSpriteData` has to be written inline at each use, not held in a pointer
-     local (a live pointer local costs a callee-saved register, spills the flag
-     to 0x78 and grows the frame to 0xA8).
-   - FIXED this round: the frame data pointer belongs BEFORE the work-buffer
-     early-out (`pFrameData = pSpriteData->pBase->pCurRenderFramesData;` above
-     the first if) - retail loads pBase in the branch shadow, and the two nop
-     load-delay slots this C otherwise leaves in the preheader go away.
-   - FIXED this round: the quad edges need two source locals (`edgeX = tileX +
-     width;` before the x if, `edgeY = tileY + height;` before the z if) used by
-     BOTH stores of the arm. Writing `tileX + width` twice makes gcc emit the
-     addu twice (2 extra bytes per arm pair); with the local, reorg puts one
-     addu in the branch delay slot exactly as retail does.
-   Measured and still wrong (each re-diffed):
-   - retail emits width/height/n interleaved: width, then n, then width<<=n,
-     then height, then height<<=n, then tileX, tileY - that order is worth
-     74.90 -> 76.48 and is what the body below does.
-   - the quad y stores are in the order [2],[3],[0],[1] in both arms.
-   - (a) the saved-register set is the same nine (s0-s8, retail's pOt is in
-     s8/fp) but assigned differently: retail spends one on `%hi(g_SpriteQuad
-     Corners)` kept alive across the loop for the element-0 store
-     (`sh a0,%lo(g_SpriteQuadCorners)(s7)`), this C spends it on addPrim's
-     0xFFFFFF mask (`lui s4,0xff; ori s4,s4,0xffff` in the preheader) and leaves
-     four nop load-delay slots in the uv block that retail fills with its
-     in-loop `lui a1,0xff` / `ori` / `lui a0,0xff00`. Spelling element 0 as
-     `g_SpriteQuadCorners[0].vx` to force the %hi form does NOT work - cse folds
-     it into the pVerts register and the frame grows to 0xA8 (1208 bytes); all
-     four elements through the global is worse still (0xA8, `visible` spilled).
-   - (b) retail splits the g_GfxBaseMatrix address into `lui s0,%hi` + TWO
-     `addiu ...%lo` (one for the 8-word MATRIX copy in a1, one for ApplyMatrix'
-     argument in s0, in 3/3/2-word groups); this C CSEs the address into one
-     callee-saved register and copies the matrix in 4/4 groups (the spare a1 is
-     what makes the fourth temp available).
-   - (c) retail copies each shifted width/height/tileX/tileY into a second
-     register unconditionally (`addu t0,t1,zero`) and negates THAT in the arm;
-     this C negates in place. Not reachable by source shape: a 4-minute permuter
-     run from this body (1630 iterations, base 7669 -> best 7224) only found
-     edits that negate unconditionally, i.e. wrong code.
-   - (d) retail's plane-mask read forms the array base in a register
-     (`lui/addiu` then `addu`), this C folds the index into the load through
-     $at (one instruction shorter).
-   - (e) the uv right/bottom edges are `addiu 255` applied to texX before the
-     addu (`(u + 0xFF) + width`) in retail, `(u + width) - 1` here. The C that
-     would emit it is `texX + 0xFF + width`, which no programmer writes, so it
-     was left alone.
-   - (f) the second y average uses `sra` in retail and `srl` here, i.e. retail
-     divides a signed value in both pairs; `(s16)(y2+y3)/2` is not enough to
-     make the second one signed.
-*/
-
-// Best attempt: 91.95% (1172 bytes; retail is 1196 = 299 instructions, so this
-// body is SIX short: the four unconditional `move` copies of the width/height/
-// tileX/tileY shifts, plus retail's `lui at,%hi(g_GfxCurWorkBuffer)` re-form).
-// Round 493, measured under XenoRenderingAtfree (cdk -G0). The previous park was
-// 86.39% / 1200 (ONE instruction OVER); this is the same transcription with four
-// changes, each measured on its own, and its saved set is now retail's EXACTLY
-// (s0-s8 all agree, hp/fp included).
-//  - THE `pVerts = g_SpriteQuadCorners;` LOCAL MUST GO (the round-457 / round-488
-//    lever, already proved on func_8001EE88 and func_8001F1D4 in this file): a
-//    local that only mirrors a global base makes loop.c hoist addPrim's
-//    0x00FFFFFF mask into a callee-saved register (lui/ori in the preheader) -
-//    which was the whole saved-set rotation. As a raw score 86.39 -> 82.74 (it
-//    was six short at that point too), but it makes s4=i s5=lastPlane
-//    s6=visible s7=%hi(g_SpriteQuadCorners) s2=the full base, and retail's
-//    element-0 store through s7 (`sh a0,%lo(g_SpriteQuadCorners)(s7)`) falls out
-//    of `g_SpriteQuadCorners[0].vx` for free. The miscompile the func_8001E3D8
-//    note warns about (`&pVerts[2]` becoming `la $6,g_SpriteQuadCorners`) does
-//    NOT happen here: RotAverage4's four arguments still come from s2, as
-//    `addiu aN,s2,8 / 0x10 / 0x18`.
-//  - the uv right/bottom edges are `(texX + 0xFF) + width`, not
-//    `(texX + width) - 1`: the same stored byte in a u8 field, and it fills the
-//    `lbu` load-delay slots - 4 instructions and 4 nops, 1176 bytes, 91.68% with
-//    the draw locals below. Residual there: gcc attaches the 0xFF to the second
-//    operand (width) where retail attaches it to texX, so the two loads come in
-//    the other order (8 lines, no size difference; explicit parens measure the
-//    same).
-//  - four `draw*` locals assigned unconditionally and negated in the arms
-//    (`drawWidth = width; ... if (flip) drawWidth = -width;`, which is retail's
-//    shape: copies before the tests, the last one in the first `beqz` delay
-//    slot) 91.68 -> 91.72. The if/else spelling instead (`if (flip) drawWidth =
-//    -width; else drawWidth = width;`) is 89.58 / 1196 - retail's EXACT size but
-//    it emits `j` plus a second move pair, so it is the wrong shape; do not take
-//    it for the byte count.
-//  - `n = ((u32)...flags_0x40.flags >> 8) & 0x1F;`: SpriteFlagWord.flags is s32,
-//    so without the cast the shift is `sra`; retail has `srl`. 91.72 -> 91.95.
-// What is left, in size order (all measured this round):
-//  - the four copies: gcc coalesces all four here, so the negations act in place
-//    (`negu a3,a3` where retail has `negu t0,t1`), the two `beqz` delay slots hold
-//    nops where retail puts `move a1,a3` / `srl v0,0x4`, and every quad-corner
-//    store register differs. The flip block's instruction LIST is otherwise the
-//    same; its load order is not (retail loads deltaWidth, deltaHeight, width;
-//    this body deltaWidth, width, deltaHeight) and that is not spellable from the
-//    statement order (see func_8001E3D8's note).
-//  - retail loads `count` (lbu 0x40) BEFORE `lui %hi(g_GfxCurWorkBuffer)`; this
-//    body loads it after (1 line).
-//  - the `scale.vz = 0` store (`sw zero,104(sp)`) is emitted before the
-//    `scale.vx` store here, after it in retail (1 line).
-//  - g_GfxCurWorkBuffer is `lui v1 / lw s0,0(v1) / sw v0,0(v1)` here and
-//    `lui s0 / lw s0,0(s0)` + `lui at / sw v0,0(at)` in retail: retail clobbers
-//    its base with the load and re-forms the address through $at, which is this
-//    body's one missing instruction in the prim block.
-//  - the frame-flag word lives in t4 in retail and t1 here (naming only).
-// Measured dead this round (do not repeat): the if/else draw spelling above;
-// keeping `pVerts` while spelling element 0 through the symbol (CSE folds it
-// back, frame 0xA8, `visible` spilled). Rounds 346-458 tried the loop shape,
-// `s32` vs `int`, the lastPlane/i ordering, -O3, 2.6.0 and four permuter runs
-// (everything past 3802 was wrong code); those apply unchanged, see the
-// func_8001E3D8 note above.
-// Best attempt (round 506): 94.07% (1176 bytes; retail is 1196 = 299 insns, this
-// body 294 = FIVE short: retail's four unconditional draw copies plus the
-// `lui at` re-form of g_GfxCurWorkBuffer). Measured under XenoRenderingAtfree
-// (cdk -G0), starting from the 91.95% park; three edits, each measured alone:
-// 1. +0.69 (91.95 -> 92.64): write the scale vector in ADDRESS order,
-//    `scale.vx = ...; scale.vy = scale / 2; scale.vz = 0;`. With `scale.vz = 0`
-//    second (the old body) cc1 emits the vz store BEFORE the vx store; in this
-//    order both stores are retail's.
-// 2. +0.78 (92.64 -> 93.42): fold the shift into the width/height statements
-//    (`width = (s16)(width + deltaWidth) << n;` instead of `width = ...;`
-//    `width <<= n;`) - same four instructions, 1172 -> 1176 bytes.
-// 3. +0.65 (93.42 -> 94.07): inline the shift AMOUNT in all four statements
-//    (`<< (((u32)flags_0x40.flags >> 8) & 0x1F)`) and DROP the `n` local. cc1
-//    CSEs the four reads into retail's single `lw 64(s3)` yet keeps the four
-//    shift computations separate, and the load lands between the width sum and
-//    the width shift - retail's position. (The same lever round 497 measured for
-//    func_8001E3D8.) Residual there: the `srl`/`andi` of n come before the width
-//    sum here, after it in retail (1 line).
-// Measured dead this round, each a full scored run from the 94.07 body:
-// - the four draws as initialised declarations in a nested block
-//   (`{ s32 drawWidth = width; ... }`): byte-identical, copy propagation deletes
-//   the initialisers.
-// - interleaving each draw copy right after its own shift (retail's spacing) with
-//   the inline shifts: 93.58 / 1176.
-// - the if/else spelling of both diamonds (`else { drawWidth = width;
-//   drawTileX = tileX; }`) with the inline shifts: 92.09 / 1188 / 297 insns.
-//   Retail has the copies BEFORE the test and no `j`, so it is the wrong shape
-//   even though it is 2 instructions closer in size.
-// - declaring the four draws `s16`: byte-identical 94.07, i.e. no cross-mode tie
-//   to break here (the truncation folds away).
-// What is left is the four copies and the `lui at`. Retail's are
-// `move t0,t1 / move t3,t2 / move a0,a2 / move a1,a3` (the last in the FIRST
-// `beqz` delay slot, which this body fills with a nop) with the negations reading
-// the SOURCE registers (`negu t0,t1`); this body coalesces all four
-// (`negu a3,a3`). Rounds 346-497 measured every spelling of the copies dead and
-// both permuter-shaped families came back as wrong code; do not re-brief them.
-// Re-measured 94.07% / 1176 bytes / 294 insns after un-parking, so the numbers
-// above are current (the only edit that changed nothing was reverted). Two more
-// spellings measured dead this round for the `lui at` re-form:
-// - reading the global a SECOND time so the load's address pseudo would die and
-//   have to be re-formed -
-//   `g_GfxCurWorkBuffer = (POLY_FT4*)((u8*)g_GfxCurWorkBuffer + sizeof(POLY_FT4))`
-//   is byte-identical (cse folds the second read into the loaded value, and the
-//   one address register then serves both accesses).
-// - `extern void* volatile g_GfxCurWorkBuffer;`: byte-identical, the store still
-//   reuses the load's address register, so the missing `lui at` is allocation.
-// Round 583: re-measured 94.07% / 1176 bytes / 294 insns (retail 1196 / 299), i.e.
-// the round-506 park is current - the body below is unchanged and its note is not stale.
-// The 5 missing instructions are still the four draw copies plus the g_GfxCurWorkBuffer
-// lui-at re-form. Residual looked up in levers.md (words: move copy missing extra) before
-// any spelling: d-repeated-base-i-stride and a-preheader-copy-needs-the-earlier-loop-scratch
-// both say a copy survives only while its SOURCE stays live past the copy point, and
-// retail's own negu t0,t1 kills t1 there (nothing reads width/height/tileX/tileY after the
-// flip block), so no honest source makes the four copies live - the same conclusion rounds
-// 349-497 reached by measurement. Nothing new measured this round, so nothing to port.
-// Round 629: re-measured 94.07% / 1176 bytes / 294 insns (retail 1196 / 299) - the body
-// below is current. The five missing instructions are still the four draw copies plus the
-// `lui at` re-form of g_GfxCurWorkBuffer. New measurements, so the next lane does not
-// repeat them:
-// - NOT A PRESET (screened this round with try_flags.sh): plain gcc-2.7.2 = 86.86,
-//   gcc-2.6.0 does not compile the body, cdk -O3 = 94.07 (same as cdk -O2 here, unlike
-//   the sibling). So the copies are not a compiler-version question either.
-// - `s32 size = count * sizeof(POLY_FT4);` as its own statement before the work-buffer
-//   check (the sibling func_8001E3D8's +0.03 lever): BYTE-IDENTICAL 94.07 / 1176, the
-//   `lui %hi(g_GfxCurWorkBuffer)` still lands above the `lbu` of count.
-// - The `lui at` half now has a mechanism, and it is the same liveness story as the
-//   copies: cse gives the load and the store ONE address pseudo, so that pseudo is live
-//   across `lw s0` and the load cannot coalesce the base into its own destination
-//   (`lw s0,0(v1)` here, retail's `lw s0,0(s0)`), and the store then reuses the register
-//   (`sw v0,0(v1)`). Retail's `lui at` + `sw %lo` is the NON-shared bare-MEM store, i.e.
-//   retail's two accesses are not one cse'd address at all - that is why reading the
-//   global twice (measured) or making it volatile (measured) changes nothing: cse folds
-//   both spellings back onto the one pseudo.
-// - What remains after those five are two sched2 orderings with no source handle: the
-//   preheader `lui` sits one slot above the `lbu` of count (retail: below it), and the
-//   uv block loads `lbu 6(s1)` before `lbu 4(s1)` where retail is 4 then 6 (8 lines,
-//   same instruction count). Three scored runs this round, no new best.
-// Round 661: un-parked and re-measured the round-506/583/629 body: 94.07% / 1176 bytes / 294 insns
-// (retail 1196 / 299), so the note below is current and the body is unchanged.
-// Re-read the two levers the residual names (lever.py 'move copy missing extra'):
-// d-repeated-base-i-stride and a-preheader-copy-needs-the-earlier-loop-scratch, plus this
-// round's a-cross-mode-declaration-breaks-a-copy-tie-but-pays-an-andi. All three say a copy
-// survives only while its SOURCE stays live past it, and retail's own 'negu t0,t1' kills
-// tileY's source there; the cross-mode escape is already measured dead (s16 draws are
-// byte-identical, the truncation folds away), so the four copies have no source handle.
-// The g_GfxCurWorkBuffer 'lui at' is the same liveness story at RTL level: retail's load
-// coalesces the address into its destination (lw s0,0(s0)) so the store needs a fresh
-// address, while cse here gives load and store ONE address pseudo (lw s0,0(v1) / sw v0,0(v1)).
-// Nothing new measured this round, so nothing to port; the 94.07 body is below.
-// Round 685: un-parked and re-measured: 94.07% / 1176 bytes / 294 insns (retail 1196 / 299), so the body below is current and nothing in the round-506/583/629/661 notes is stale.
-// One preset variant the earlier rounds never ran, measured dead this round: -O1 under this unit's own compiler (gcc-2.7.2-cdk, -G0) is 50.77.
-// Re-read from the .s this round, and it settles the mechanism: retail's prim block uses the SAME -G0 bare-MEM-with-split-address form for BOTH accesses of g_GfxCurWorkBuffer (lui s0 plus lw s0,0(s0) for the load, lui at plus sw v0,0(at) for the store), i.e. ONE address pseudo, exactly as this body's compile has it (lui v1 plus lw s0,0(v1) / sw v0,0(v1)). Retail's allocator coalesced that pseudo into the load's destination, so the store had to re-form it through at; here the allocator keeps it in its own register and at is never needed. No source spelling picks that tie-break. The four draw copies are the same story (retail: move t0,t1 then negu t0,t1, with t1 dead after it). Five instructions, one cause: allocator ties on identical RTL - why rounds 346-661 measured every spelling dead and both permuter families came back as wrong code.
-// Round 726: un-parked and re-measured 94.07% / 1176 bytes / 294 insns (retail 1196 / 299), body unchanged.
-// Two more uv-association spellings measured dead this round (each a full scored run, both BYTE-IDENTICAL 94.07 / 1176):
-// write the +0xFF sum with the size first  (pPrim->u1 = width + (texX + 0xFF);) and with the constant first
-// (pPrim->u1 = 0xFF + texX + width;). cc1 folds the 0xFF onto the size operand in every association, so retail's
-// lbu texX / lbu width / addiu texX,255 / addu width+that is not reachable from the source text; the 8 differing
-// lines of the uv block stay as they are. Stop rule fired on the same five missing instructions as rounds 346-685
-// (four draw copies + the g_GfxCurWorkBuffer lui-at store re-form).
-// Round 746: un-parked and re-measured 94.07% / 1176 bytes / 294 insns (retail 1196 / 299), body unchanged.
-// The unit's cc1 line says '-fschedule-insns -fschedule-insns2' (build/src/<unit>.c.s header), so this body's
-// statement order NEVER reaches the instruction stream: that is the mechanism behind rounds 346-726 finding every
-// reorder/no-op spelling byte-identical (round 349's interleaved copies, the load order of the four lbu/lh in the
-// preheader, the uv block's texX-vs-width load order). Do not spend another round reordering statements here; only
-// the register/quantity side is reachable, and rounds 583/629/661/685 already showed it has no source handle.
-// Re-measured presets this round: -O3 under cdk = 94.07 (unchanged), gcc-2.7.2-psx = 86.86, gcc-2.6.0 = compile-failed.
-// So the preset is right and the residual is the five missing instructions (four draw copies + the
-// g_GfxCurWorkBuffer 'lui at' store re-form).
+// MATCHES (100%) with this body under gcc-2.7.2-cdk-psx -O2 -G8; needs this unit on -G8
+// (it is on -G0 in gears.toml). Under -G0: 98.29%, 1192 bytes of 1196.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001E9BC);
 #else
@@ -773,8 +520,6 @@ void func_8001E9BC(SpriteData* pSpriteData, u_long* pOt) {
     VECTOR scale;
     SpriteFrameData* pFrameData;
     POLY_FT4* pPrim;
-    u32 spriteFlags;
-    u32 frameFlags;
     s32 count;
     s32 lastPlane;
     u8 visible;
@@ -783,12 +528,10 @@ void func_8001E9BC(SpriteData* pSpriteData, u_long* pOt) {
     s32 tileY;
     s32 width;
     s32 height;
-    s32 drawWidth;
-    s32 drawHeight;
-    s32 drawTileX;
-    s32 drawTileY;
-    s32 edgeX;
-    s32 edgeY;
+    s16 drawWidth;
+    s16 drawHeight;
+    s16 drawTileX;
+    s16 drawTileY;
     s32 depth;
     s32 flag;
 
@@ -811,7 +554,7 @@ void func_8001E9BC(SpriteData* pSpriteData, u_long* pOt) {
     SetRotMatrix(&mat);
     SetTransMatrix(&mat);
 
-    count = ((SpriteRenderFlagWords*)pSpriteData)->flags_0x40.bytes[0] >> 2;
+    count = ((SpriteQuadCountView*)pSpriteData)->frameCount;
     pFrameData = pSpriteData->pBase->pCurRenderFramesData;
     lastPlane = -1;
     if ((u8*)g_GfxCurWorkBuffer + count * sizeof(POLY_FT4) >= (u8*)g_GfxCurWorkBufferEnd) {
@@ -821,60 +564,55 @@ void func_8001E9BC(SpriteData* pSpriteData, u_long* pOt) {
         return;
     }
 
-    i = 0;
-    do {
-        frameFlags = pFrameData[i].flags;
-        if (lastPlane != (frameFlags & 7)) {
-            lastPlane = frameFlags & 7;
-            visible = (g_SpritePlaneMasks[lastPlane] & ((SpriteRenderFlagWords*)pSpriteData)->flags_0x3C.bytes[1]) == 0;
+    for (i = 0; i != ((SpriteQuadCountView*)pSpriteData)->frameCount; i++) {
+        if (lastPlane != ((SpriteQuadFlagsView*)&pFrameData[i])->direction) {
+            lastPlane = ((SpriteQuadFlagsView*)&pFrameData[i])->direction;
+            visible = (g_SpritePlaneMasks[lastPlane] & ((SpriteBitsView*)pSpriteData)->unk3C_8) == 0;
         }
         if (visible == 0) {
             continue;
         }
 
-        width = (s16)(pFrameData[i].width + (s8)pFrameData[i].deltaWidth) << (((u32)((SpriteRenderFlagWords*)pSpriteData)->flags_0x40.flags >> 8) & 0x1F);
-        height = (s16)(pFrameData[i].height + (s8)pFrameData[i].deltaHeight) << (((u32)((SpriteRenderFlagWords*)pSpriteData)->flags_0x40.flags >> 8) & 0x1F);
-        tileX = pFrameData[i].tileX << (((u32)((SpriteRenderFlagWords*)pSpriteData)->flags_0x40.flags >> 8) & 0x1F);
-        tileY = pFrameData[i].tileY << (((u32)((SpriteRenderFlagWords*)pSpriteData)->flags_0x40.flags >> 8) & 0x1F);
-
-        spriteFlags = ((SpriteRenderFlagWords*)pSpriteData)->flags_0x3C.flags;
+        width = (s16)(pFrameData[i].width + (s8)pFrameData[i].deltaWidth) << ((SpriteBitsView*)pSpriteData)->unk40_8;
+        height = (s16)(pFrameData[i].height + (s8)pFrameData[i].deltaHeight) << ((SpriteBitsView*)pSpriteData)->unk40_8;
+        tileX = pFrameData[i].tileX << ((SpriteBitsView*)pSpriteData)->unk40_8;
+        tileY = pFrameData[i].tileY << ((SpriteBitsView*)pSpriteData)->unk40_8;
         drawWidth = width;
         drawHeight = height;
         drawTileX = tileX;
         drawTileY = tileY;
-        if ((spriteFlags >> 3) & 1) {
+
+        if (((SpriteBitsView*)pSpriteData)->flipX) {
             drawWidth = -width;
             drawTileX = -tileX;
         }
-        if (((spriteFlags >> 4) & 1) != ((frameFlags >> 5) & 1)) {
+        if (((SpriteBitsView*)pSpriteData)->flipY != ((SpriteQuadFlagsView*)&pFrameData[i])->swapY) {
             drawHeight = -height;
             drawTileY = -tileY;
         }
 
-        edgeX = drawTileX + drawWidth;
-        if (!((frameFlags >> 4) & 1)) {
+        if (!((SpriteQuadFlagsView*)&pFrameData[i])->swapX) {
             g_SpriteQuadCorners[0].vx = drawTileX;
-            g_SpriteQuadCorners[1].vx = edgeX;
-            g_SpriteQuadCorners[2].vx = edgeX;
+            g_SpriteQuadCorners[1].vx = drawTileX + drawWidth;
+            g_SpriteQuadCorners[2].vx = drawTileX + drawWidth;
             g_SpriteQuadCorners[3].vx = drawTileX;
         } else {
-            g_SpriteQuadCorners[0].vx = edgeX;
+            g_SpriteQuadCorners[0].vx = drawTileX + drawWidth;
             g_SpriteQuadCorners[1].vx = drawTileX;
             g_SpriteQuadCorners[2].vx = drawTileX;
-            g_SpriteQuadCorners[3].vx = edgeX;
+            g_SpriteQuadCorners[3].vx = drawTileX + drawWidth;
         }
 
-        edgeY = drawTileY + drawHeight;
-        if (!((u32)pFrameData[i].flags >> 5 & 1)) {
-            g_SpriteQuadCorners[2].vz = edgeY;
-            g_SpriteQuadCorners[3].vz = edgeY;
+        if (!((SpriteQuadFlagsView*)&pFrameData[i])->swapY) {
+            g_SpriteQuadCorners[2].vz = drawTileY + drawHeight;
+            g_SpriteQuadCorners[3].vz = drawTileY + drawHeight;
             g_SpriteQuadCorners[0].vz = drawTileY;
             g_SpriteQuadCorners[1].vz = drawTileY;
         } else {
             g_SpriteQuadCorners[2].vz = drawTileY;
             g_SpriteQuadCorners[3].vz = drawTileY;
-            g_SpriteQuadCorners[0].vz = edgeY;
-            g_SpriteQuadCorners[1].vz = edgeY;
+            g_SpriteQuadCorners[0].vz = drawTileY + drawHeight;
+            g_SpriteQuadCorners[1].vz = drawTileY + drawHeight;
         }
 
         pPrim = g_GfxCurWorkBuffer;
@@ -889,17 +627,10 @@ void func_8001E9BC(SpriteData* pSpriteData, u_long* pOt) {
         pPrim->y2 = pPrim->y3 = (s16)(pPrim->y2 + pPrim->y3) / 2;
         pPrim->tpage = pFrameData[i].texPage;
         pPrim->clut = pFrameData[i].clutID;
-        pPrim->u0 = pFrameData[i].texX;
-        pPrim->v0 = pFrameData[i].texY;
-        pPrim->u1 = pFrameData[i].texX + 0xFF + pFrameData[i].width;
-        pPrim->v1 = pFrameData[i].texY;
-        pPrim->u2 = pFrameData[i].texX;
-        pPrim->v2 = pFrameData[i].texY + 0xFF + pFrameData[i].height;
-        pPrim->u3 = pFrameData[i].texX + 0xFF + pFrameData[i].width;
-        pPrim->v3 = pFrameData[i].texY + 0xFF + pFrameData[i].height;
+        setUVWH(pPrim, pFrameData[i].texX, pFrameData[i].texY, pFrameData[i].width - 1, pFrameData[i].height - 1);
 
         addPrim(pOt, pPrim);
-    } while (++i != (((SpriteRenderFlagWords*)pSpriteData)->flags_0x40.bytes[0] >> 2));
+    }
 }
 #endif
 
