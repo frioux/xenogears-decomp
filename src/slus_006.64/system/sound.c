@@ -3351,6 +3351,9 @@ void SoundTickTempoAndElementRamps(AudioManager* pManager, AudioElement* pElemen
 // the same block). Tried without effect: do-while(0) around the block, switch, plain else, field
 // and local type changes. Unprototyped call from SoundTimerInterruptHandler: keep it that way, a
 // prototype with s16 count adds an andi there.
+// PARKED. Residual: saved-register choice and frame (retail 72 bytes of frame vs ours 80 unless a
+// noteStarted flag is forced, a probe). Declaring s16 length after the next local halved the diff.
+// Ruled out: single-statement moves, a bias variable reuse, do-while ranges.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003C6E8);
 #else
@@ -3363,10 +3366,10 @@ void func_8003C6E8(AudioManager* pManager, AudioElement* pElements, s16 count) {
     s32 noteStarted;
     s16 cmd;
     s32 note;
-    s16 length;
     u16 envelopeFlags;
     s32 ticks;
     s32 delta;
+    s16 length;
     u16 gateTicks;
     s32 i;
 
@@ -3544,7 +3547,6 @@ void func_8003C6E8(AudioManager* pManager, AudioElement* pElements, s16 count) {
     } while (pElement++, --count != 0);
 }
 #endif
-
 void SoundSetElementPercussionTone(AudioManager* pAudioManager, AudioElement* pElement, u8 percussionIndex) {
     SoundPercussionTone* pTone;
     s32 note;
