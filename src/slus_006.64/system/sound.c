@@ -4741,27 +4741,11 @@ u8* SoundScriptNop5(u8* pScript, AudioManager* pAudioManager, AudioElement* pAud
    local into v0 as well - and presets are ruled out too (2.7.2 94.84, cdk 94.84,
    2.6.0 -O3 rejects the file).  Cause named: with one use of the incremented
    pointer, 2.6.0's allocator always coalesces the add into $v0. */
-// Round 561 re-measure (fresh object, un-parked): 95.31% / 124 bytes / 31 insns vs retail 32, exactly the shape the round-450 note names - no new axes found, cause unchanged (one use of the incremented pointer, so 2.6.0 coalesces the add into v0).
-// Round 612 re-measure (fresh object, un-parked): 95.31% / 124 bytes / 31 insns vs retail 32 - the round-450 residual exactly, no drift. One new spelling measured dead this round: 'return pScript++ + 1;' with mask/store on their own lines (semantically identical to pScript += 1; return pScript) = 93.84% / 31 insns, it also rotates the s-block (pScript s2, elements s1). Remaining cause unchanged and confirmed: the incremented pointer has one use, so 2.6.0's flow pass coalesces the add into v0, and retail's 'addiu s1,s1,1 ... move v0,s1' needs a second use of s1 that retail's 32 instructions do not contain. Do not re-permute (two runs, best 150).
-// Round 644 re-measure (fresh object, un-parked): 95.31% / 124 bytes / 31 insns vs retail 32, the round-450 residual unchanged.
-// Two axes the earlier rounds did not cover, both dead: (1) the increment moved ABOVE the flags store (immediately after
-// SoundResetEnvelope) is byte-identical to the park (95.31 / 31); (2) the mask local dropped for an inline
-// 'activeEnvelopeMask |= 1 << index;' with 'return pScript + 1' is 93.38 / 31 and rotates the saved block (pScript s2,
-// pAudioElements s1). The cause is now the lever 'a-parameter-home-register-is-abandoned-when-its-block-sets-it': retail
-// keeps ONE pseudo for the cursor (addiu s1,s1,1 in place, copy out to $v0), while cc1 2.6.0 gives the sum a fresh pseudo
-// that local-alloc ties to the return register (copy suggestion), so the add lands in $v0 and $v0 is then unavailable to
-// the flags/mask temps (retail's are $v0/$v1, ours $v1/$a0). That lever parks the class. Do not re-permute (two runs, best 150).
-// Park-lane re-measure (fresh object, un-parked): 95.31% / 124 bytes / 31 insns against retail's 32 - the round-450/644
-// residual unchanged (retail keeps the cursor increment in place, `addiu s1,s1,1` in the load-delay slot, and copies it
-// out; every body gives a single `addiu v0,s1,1` and pushes the flags/mask temps to $v1/$a0). Two new spellings measured
-// dead this round: the increment as the LAST statement, after the mask store, is byte-identical (95.31 / 31); hoisting the
-// increment ABOVE the SoundResetEnvelope call is 88.03% / 128 bytes / 32 insns and DOES produce retail's `addiu s1,s1,1` +
-// `addu v0,s1,zero` pair, because the sum then has a use across the call. That confirms round 644's cause: the pair needs
-// the incremented pseudo to survive a call, and retail's post-call increment has no such use, so the source shape is not
-// reachable with 2.6.0 (lever 'a-parameter-home-register-is-abandoned-when-its-block-sets-it'). Do not re-permute.
-// Park-lane re-measure: 95.31% / 124 bytes / 31 insns vs retail 32 - residual unchanged (retail keeps the cursor add in place, 'addiu s1,s1,1' in the lhu load-delay slot, and copies it out; ours coalesces into 'addiu v0,s1,1' and pushes the flags/mask temps to v1/a0). Three new spellings this round, all <= 95.31: a copy local 'u8* pCursor = pScript' incremented at the end (93.84 / 31, rotates the s-block), '(u8*)((u32)pScript + 1)' (folds, 95.31 / 31), and the copy-out confirmed by the matched neighbour SoundScriptSetNoiseClock: that pair exists there only because its incremented cursor is live ACROSS the jal (so it must sit in a callee-saved reg), which retail's post-call add here is not. Do not re-permute (two runs, best 150).
-// Round 747 re-measure (fresh object, un-parked): 95.31% / 124 bytes / 31 insns vs retail's 32 - the round-450/644/746 residual exactly (retail keeps the cursor add in place, addiu s1,s1,1 in the lhu load-delay slot, then move v0,s1; every body coalesces to addiu v0,s1,1 and pushes the flags/mask temps to v1/a0). No new axis found this round; cause unchanged and named: lever 'a-parameter-home-register-is-abandoned-when-its-block-sets-it' - the copy-out pair needs the incremented pseudo live ACROSS a call and retail's post-call increment has no such use. Do not re-permute (two runs, best 150).
-// Round 747 new axis measured dead: the mask local declared u32 instead of u16 is 94.84% / 124 bytes / 31 insns (19 differing lines against 17) - widening it keeps the same addiu v0,s1,1 and costs two more mirrored rows, so the mask pseudo's type is not the knob either. Residual and cause unchanged: lever 'a-parameter-home-register-is-abandoned-when-its-block-sets-it' (the copy-out pair needs the incremented pseudo live ACROSS a call, which retail's post-call increment is not). Do not re-permute (two runs, best 150).
+// PARKED 95.31%, 124 bytes against retail's 128. Retail bumps the script cursor in place after
+// the call (`addiu s1,s1,1` in the lhu load slot, `move v0,s1` later); every spelling here
+// combines the two into `addiu v0,s1,1`, which also moves the flags/mask temps to v1/a0.
+// No effect: `return ++pScript`, `*pScript++` before the call, s32 index/mask, do-while(0)
+// around the increment or the mask store, two permuter runs (best score 150).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003E360);
 #else
