@@ -1189,7 +1189,6 @@ s32 func_801DE5CC(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
 
     digitCodes[1] = 0;
     digitCodes[3] = 0;
-    count = 0;
     if (arg3 != 0) {
         if (arg4 == 0) {
             page = arg2 + 1;
