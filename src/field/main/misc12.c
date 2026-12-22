@@ -35,16 +35,16 @@ extern s32 g_FieldPartyActorSlots[];
 
 // PARKED 99.39%, 1076 bytes against retail's 1080. Only case 2 differs: retail keeps g_FieldActors in a0
 // (v0 here) and the current actor in a1 (a2 here), and has a nop after 'lw s0,0x4C(v1)'.
-// Lead: it matches exactly without the pTailActor copy in case 2 and with a dead 'if' on a low-16 bit of the
-// current actor's flags before the radius line, for example
-//     if (g_FieldScriptVMCurActor->scriptFlags.flags & 0x8000) {
-//         angle = g_FieldScriptVMCurActor->lockedRotationY;
-//     }
-// The test ends a basic block and the last jump pass deletes it. This is a probe: the bytes show neither the bit
-// nor the variable (radius, x and pTailActor also work), and no sibling names them. FieldScriptVMStepActorMove
-// (misc7.c) has the same case 2 with no such test; both functions read 0x8000 and lockedRotationY only later,
-// when the walk ends. Compiled-out debug forms ('if (0) { while (1); }', 'while (0)', empty macros) and
-// do-while(0) groups anywhere in the case do not match (best 6 lines off).
+// A second derivation, made from the assembly without this body, came out the same everywhere else.
+// Lead: retail loads the current actor before the end of a basic block that has no branch left. It matches
+// exactly without the pTailActor copy in case 2 and with a test of one low-16 bit of a word of the current actor
+// (flags, scriptFlags or the 0x12C bitfields) before the radius line, when the test has no effect: a dead
+// assignment under it, or the radius line in both arms. The last jump pass deletes it. That is a probe: the bytes
+// show neither the bit nor what it guarded. Halfword fields, a high bit, tests of the target, its index or the
+// player index do not match, nor do arms that also hold the x and z lines.
+// FieldScriptVMStepActorMove (misc7.c) has the same case 2 with no such test.
+// Ruled out without a test: static inline helpers for the target, the sum or the current actor; copies of either
+// pointer or of the ranges in any type or order; do-while(0) groups (best 6 lines off); compiled-out debug forms.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc12", FieldScriptVMStepActorWalk);
 #else
