@@ -114,9 +114,6 @@ void MenuLoadUnkDE0Strings(void) {
     }
 }
 
-/* The empty `case 3` in the stringSet switch and the `do { } while (0)` in the
-   MenuBeginCardOperation arm are load-bearing: they are what gcc 2.6.0 needs to
-   reproduce retail's switch tree and its callee-saved hand-out. */
 s32 MenuRunSubMenuChoiceLoop(u8 arg0, u8 arg1) {
     u8 active;
     u8 firstRun;
@@ -161,12 +158,10 @@ s32 MenuRunSubMenuChoiceLoop(u8 arg0, u8 arg1) {
             g_Menu->pManager->playTimeDigitsActive = 0;
             firstRun = 0;
             g_Menu->pManager->shouldRenderWindow[1] = 0;
-            if ((MenuBeginCardOperation() & 0xFF) != 0) {
-                do {
-                    if (g_MenuOverlayIndex != 0) {
-                        result = 0;
-                    }
-                } while (0);
+            if ((u_char)MenuBeginCardOperation()) {
+                if (g_MenuOverlayIndex != 0) {
+                    result = 0;
+                }
                 break;
             }
             g_Menu->pManager->isPanelActive[5] = 1;
@@ -324,8 +319,8 @@ void func_801DA5BC(s32 arg0) {
                 MenuSetQuadVertices(g_Menu->pItemRows->itemQuantityStrings[i].vertices, ((x + 0x90) >> 3) << 3,
                                     y, g_Menu->pItemRows->itemQuantityStrings[i].width,
                                     FONT_LETTER_HEIGHT);
-                g_Menu->pItemRows->itemNameStrings[i].renderContext = *(u8*)&g_Menu->renderContext;
-                g_Menu->pItemRows->itemQuantityStrings[i].renderContext = *(u8*)&g_Menu->renderContext;
+                g_Menu->pItemRows->itemNameStrings[i].renderContext = g_Menu->renderContext;
+                g_Menu->pItemRows->itemQuantityStrings[i].renderContext = g_Menu->renderContext;
                 g_Menu->pItemRows->shouldRenderRows[i] = 1;
             } else {
                 g_GameState.itemIDs[arg0 * 2 + i] = 0;
@@ -485,7 +480,7 @@ void MenuBuildArrowCursorPrim(s32 arg0, s32 arg1, u_char arg2, u_char arg3) {
         x = lx0 + ofsX;
         y = ly0 + ofsY;
         MenuSetQuadVertices(pVertices, x, y, lx1 - lx0, ly1 - ly0);
-        pCursor->renderContext = *(u8*)&g_Menu->renderContext;
+        pCursor->renderContext = g_Menu->renderContext;
         g_Menu->pManager->shouldRenderArrowCursor[arg3] = 1;
     } else {
         g_Menu->pManager->shouldRenderArrowCursor[arg3] = 0;

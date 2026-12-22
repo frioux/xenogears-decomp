@@ -1,7 +1,9 @@
 #include "common.h"
 
 #include "main/game.h"
+#include "menu/gear_window.h"
 #include "menu/prim_buffer.h"
+#include "menu/stat_prims.h"
 #include "system/menu.h"
 
 #define MENU_LABEL_GLYPH_COUNT 9 // glyph ids per character label row (arg5 picks the row)
@@ -163,7 +165,7 @@ void MenuBuildCharacterPrims(MenuCharacter* pCharacter, u_char arg1, u_char arg2
     MenuBuildCharacterLevelDigits(pCharacter, arg1, arg2, arg3, arg4);
     func_801CDC6C(pCharacter, arg1, arg2, arg3, arg4, arg5);
     pCharacter->shouldRender = 1;
-    pCharacter->renderContext = *(u8*)&g_Menu->renderContext;
+    pCharacter->renderContext = g_Menu->renderContext;
 }
 void MenuRenderTransformedQuads(s32 count, SVECTOR* pVertices, POLY_FT4* pPolys, s32 renderContext) {
     s32 i;
@@ -261,159 +263,51 @@ void MenuAddCharacterWindowPrims(void) {
     }
 }
 void MenuAddUnk358Prims(void) {
-    u8* pData;
-
     if (g_Menu->pManager->shouldRenderUnk358Prims) {
-        // The body written twice behind an uninitialised test is what makes gcc
-        // 2.7.2 keep g_Menu in $v1 here; one copy scores 99.80.
-        if (pData) {
-            pData = (u8*)g_Menu->pGearWindowPrims;
-            MenuRenderTransformedQuads(1, (SVECTOR*)(pData + 0x1EA0), (POLY_FT4*)pData, pData[0x2AE0]);
-            pData = (u8*)g_Menu->pGearWindowPrims;
-            MenuRenderTransformedQuads(1, (SVECTOR*)(pData + 0x1EC0), (POLY_FT4*)(pData + 0x50), pData[0x2AE0]);
-            pData = (u8*)g_Menu->pGearWindowPrims;
-            MenuRenderTransformedQuads(pData[0x2AED], (SVECTOR*)(pData + 0x2AA0), (POLY_FT4*)(pData + 0x1E00),
-                          pData[0x2AEE]);
-            pData = (u8*)g_Menu->pGearWindowPrims;
-            MenuRenderTransformedQuads(pData[0x2AEC], (SVECTOR*)(pData + 0x1EE0), (POLY_FT4*)(pData + 0xA0), pData[0x2AE0]);
-            pData = (u8*)g_Menu->pGearWindowPrims;
-            MenuRenderTransformedQuads(pData[0x2AE7], (SVECTOR*)(pData + 0x2780), (POLY_FT4*)(pData + 0x1630), pData[0x2AE0]);
-            pData = (u8*)g_Menu->pGearWindowPrims;
-            MenuRenderTransformedQuads(pData[0x2AE8], (SVECTOR*)(pData + 0x2820), (POLY_FT4*)(pData + 0x17C0), pData[0x2AE0]);
-            pData = (u8*)g_Menu->pGearWindowPrims;
-            MenuRenderTransformedQuads(pData[0x2AE9], (SVECTOR*)(pData + 0x28C0), (POLY_FT4*)(pData + 0x1950), pData[0x2AE0]);
-            pData = (u8*)g_Menu->pGearWindowPrims;
-            MenuRenderTransformedQuads(pData[0x2AEA], (SVECTOR*)(pData + 0x2960), (POLY_FT4*)(pData + 0x1AE0), pData[0x2AE0]);
-            pData = (u8*)g_Menu->pGearWindowPrims;
-            MenuRenderTransformedQuads(pData[0x2AE1], (SVECTOR*)(pData + 0x2300), (POLY_FT4*)(pData + 0xAF0), pData[0x2AE0]);
-            pData = (u8*)g_Menu->pGearWindowPrims;
-            MenuRenderTransformedQuads(pData[0x2AE3], (SVECTOR*)(pData + 0x23C0), (POLY_FT4*)(pData + 0xCD0), pData[0x2AE0]);
-            pData = (u8*)g_Menu->pGearWindowPrims;
-            MenuRenderTransformedQuads(pData[0x2AE5], (SVECTOR*)(pData + 0x25C0), (POLY_FT4*)(pData + 0x11D0), pData[0x2AE0]);
-            pData = (u8*)g_Menu->pGearWindowPrims;
-            MenuRenderTransformedQuads(pData[0x2AEB], (SVECTOR*)(pData + 0x2A00), (POLY_FT4*)(pData + 0x1C70), pData[0x2AE0]);
-    } else {
-            pData = (u8*)g_Menu->pGearWindowPrims;
-            MenuRenderTransformedQuads(1, (SVECTOR*)(pData + 0x1EA0), (POLY_FT4*)pData, pData[0x2AE0]);
-            pData = (u8*)g_Menu->pGearWindowPrims;
-            MenuRenderTransformedQuads(1, (SVECTOR*)(pData + 0x1EC0), (POLY_FT4*)(pData + 0x50), pData[0x2AE0]);
-            pData = (u8*)g_Menu->pGearWindowPrims;
-            MenuRenderTransformedQuads(pData[0x2AED], (SVECTOR*)(pData + 0x2AA0), (POLY_FT4*)(pData + 0x1E00),
-                          pData[0x2AEE]);
-            pData = (u8*)g_Menu->pGearWindowPrims;
-            MenuRenderTransformedQuads(pData[0x2AEC], (SVECTOR*)(pData + 0x1EE0), (POLY_FT4*)(pData + 0xA0), pData[0x2AE0]);
-            pData = (u8*)g_Menu->pGearWindowPrims;
-            MenuRenderTransformedQuads(pData[0x2AE7], (SVECTOR*)(pData + 0x2780), (POLY_FT4*)(pData + 0x1630), pData[0x2AE0]);
-            pData = (u8*)g_Menu->pGearWindowPrims;
-            MenuRenderTransformedQuads(pData[0x2AE8], (SVECTOR*)(pData + 0x2820), (POLY_FT4*)(pData + 0x17C0), pData[0x2AE0]);
-            pData = (u8*)g_Menu->pGearWindowPrims;
-            MenuRenderTransformedQuads(pData[0x2AE9], (SVECTOR*)(pData + 0x28C0), (POLY_FT4*)(pData + 0x1950), pData[0x2AE0]);
-            pData = (u8*)g_Menu->pGearWindowPrims;
-            MenuRenderTransformedQuads(pData[0x2AEA], (SVECTOR*)(pData + 0x2960), (POLY_FT4*)(pData + 0x1AE0), pData[0x2AE0]);
-            pData = (u8*)g_Menu->pGearWindowPrims;
-            MenuRenderTransformedQuads(pData[0x2AE1], (SVECTOR*)(pData + 0x2300), (POLY_FT4*)(pData + 0xAF0), pData[0x2AE0]);
-            pData = (u8*)g_Menu->pGearWindowPrims;
-            MenuRenderTransformedQuads(pData[0x2AE3], (SVECTOR*)(pData + 0x23C0), (POLY_FT4*)(pData + 0xCD0), pData[0x2AE0]);
-            pData = (u8*)g_Menu->pGearWindowPrims;
-            MenuRenderTransformedQuads(pData[0x2AE5], (SVECTOR*)(pData + 0x25C0), (POLY_FT4*)(pData + 0x11D0), pData[0x2AE0]);
-            pData = (u8*)g_Menu->pGearWindowPrims;
-            MenuRenderTransformedQuads(pData[0x2AEB], (SVECTOR*)(pData + 0x2A00), (POLY_FT4*)(pData + 0x1C70), pData[0x2AE0]);
-        }
+        MenuRenderTransformedQuads(1, GEAR_PRIMS->portraitVerts, GEAR_PRIMS->portraitPrims, GEAR_PRIMS->renderContext);
+        MenuRenderTransformedQuads(1, GEAR_PRIMS->nameVerts, GEAR_PRIMS->namePrims, GEAR_PRIMS->renderContext);
+        MenuRenderTransformedQuads(GEAR_PRIMS->shoulderButtonPrimCount, GEAR_PRIMS->shoulderButtonVerts[0], GEAR_PRIMS->shoulderButtonPrims, GEAR_PRIMS->shoulderButtonRenderContext);
+        MenuRenderTransformedQuads(GEAR_PRIMS->iconPrimCount, GEAR_PRIMS->iconVerts[0], GEAR_PRIMS->iconPrims, GEAR_PRIMS->renderContext);
+        MenuRenderTransformedQuads(GEAR_PRIMS->hpPrimCount, GEAR_PRIMS->hpVerts[0], GEAR_PRIMS->hpPrims, GEAR_PRIMS->renderContext);
+        MenuRenderTransformedQuads(GEAR_PRIMS->maxHpPrimCount, GEAR_PRIMS->maxHpVerts[0], GEAR_PRIMS->maxHpPrims, GEAR_PRIMS->renderContext);
+        MenuRenderTransformedQuads(GEAR_PRIMS->mpPrimCount, GEAR_PRIMS->mpVerts[0], GEAR_PRIMS->mpPrims, GEAR_PRIMS->renderContext);
+        MenuRenderTransformedQuads(GEAR_PRIMS->maxMpPrimCount, GEAR_PRIMS->maxMpVerts[0], GEAR_PRIMS->maxMpPrims, GEAR_PRIMS->renderContext);
+        MenuRenderTransformedQuads(GEAR_PRIMS->levelPrimCount, GEAR_PRIMS->levelVerts[0], GEAR_PRIMS->levelPrims, GEAR_PRIMS->renderContext);
+        MenuRenderTransformedQuads(GEAR_PRIMS->wideNumberPrimCount, GEAR_PRIMS->wideNumberVerts[0], GEAR_PRIMS->wideNumberPrims, GEAR_PRIMS->renderContext);
+        MenuRenderTransformedQuads(GEAR_PRIMS->wideNumber3PrimCount, GEAR_PRIMS->wideNumber3Verts[0], GEAR_PRIMS->wideNumber3Prims, GEAR_PRIMS->renderContext);
+        MenuRenderTransformedQuads(GEAR_PRIMS->digitPrimCount, GEAR_PRIMS->digitVerts[0], GEAR_PRIMS->digitPrims, GEAR_PRIMS->renderContext);
     }
 }
-// 90.29% (796 vs 792 bytes, 199 vs 191 insns) under XenoMenu260 (gcc 2.6.0, -O2 -G8). The body is retail's except for one loop-level cause: gcc strength reduction turns i*0x20 and i*0x80 into two extra mult givs (callee-saved s4/s5, +0x20/+0x80 at the latch), which pushes the frame to 0x48 with six saves and re-forms the verts base as addiu(pData,K) plus the giv instead of retail's sll, addiu, addu. DECISIVE: compiling this body with cc1_probe.sh --opt '-O2 -fno-strength-reduce' reproduces retail's frame 0x48, saved set s0-s3+ra, 191 insns and BOTH sll sites (sll a0,s0,5 and sll a1,s0,7); the only residue left there is operand side (retail puts the constant on the index, that build on the base) and pData in a2 vs v1. So the residual is a per-file flag question, not a source one: report PRESET_NO_STRENGTH_REDUCE and do not edit gears.toml. C-level handles measured: s32 i with the realistic body 88.90, 804 B, 201 insns; s16 i 89.59, 800 B, 199 (kills the givs because a HImode biv makes the mult operand a subreg, so general_induction_var refuses, but costs sll 16 and sra 16 per iteration); s32 i plus an s16 row = i copy used only in the four products 90.29, 796 B, 199 (parked below). Measured and worse: all four products inline with no accumulator locals 85.24, 828 B, 207; i shl 5 and i shl 7 for the products 88.90 identical; a rowOfs local for i*0x20 88.90.
-// Round 500 measured the FLAG BUILD ITSELF (optimization_flag = -O2 -fno-strength-reduce straight on this unit's cc edge in build.ninja, then diff_func, so objdiff scores it rather than cc1_probe reading it): with the s16 row copy dropped to the plain s32 i body it is 91.68% / 776 B / 194 insns, and the residues that survive are NOT the givs: the prologue save order (i is saved last where retail saves s0 first), g_Menu->unk35C in $a2 in the first block where retail has $v1 (so the constant rides the base: addiu v0,a2,12768 then addu a0,v1,v0, against retail's addiu a0,a0,12768 then addu a0,a0,v1), and retail's sll a1,s0,0x7 hoisted into the AddPrim jal slot where this build emits nop then the sll. So switching the preset buys no match on this function and is NOT worth adding on its account. The parked s16-row body's 199 insns are exactly retail's 191 plus the four sll 16 / sra 16 pairs, i.e. the giv killing is free of any other structural change: kill loop.c's shift givs under -O2 without a per-use subreg extension and this closes.
-/* 90.29% (796 vs 792 bytes, 199 vs 191 insns).  Round 550 re-measured both presets:
-//    2.6.0 (unit flags) 90.29 / 199 insns and 2.7.2-psx 90.29 / 199 insns, so the
-//    residual is not a 2.6-vs-2.7 shape.  The body is retail except for one loop-level
-//    cause: gcc strength reduction turns i*0x20 and i*0x80 into two extra mult givs
-//    (callee-saved, +0x20/+0x80 at the latch), which pushes the frame to 0x48 with six
-//    saves and re-forms the verts base as addiu(pData,K) plus the giv instead of
-//    retail sll, addiu, addu.  DECISIVE: cc1_probe.sh --opt "-O2 -fno-strength-reduce"
-//    reproduces retail frame 0x48, saved set s0-s3+ra, 191 insns and BOTH sll sites
-//    (sll a0,s0,5 and sll a1,s0,7); the only residue left there is operand side and
-//    pData in a2 vs v1.  Round 500 measured the flag build itself (optimization_flag on
-//    this unit cc edge, scored by objdiff rather than read off cc1_probe): 91.68% /
-//    776 B / 194 insns, and the residues that survive are NOT the givs - the prologue
-//    save order, g_Menu->unk35C in a2 where retail has v1, and retail sll a1,s0,0x7
-//    hoisted into the AddPrim jal slot where the flag build emits nop then sll.  So the
-//    residual is a per-file flag question, not a source one: PRESET_NO_STRENGTH_REDUCE,
-//    do not edit gears.toml.  C-level handles measured: s32 i with the realistic body
-//    88.90, 804 B, 201 insns; s16 i 89.59, 800 B, 199 (kills the givs but costs sll 16
-//    and sra 16 per iteration); s32 i plus an s16 row copy used only in the four
-//    products 90.29, 796 B, 199 (parked below).  Measured and worse: all four products
-//    inline with no accumulator locals 85.24, 828 B, 207; a rowOfs local for i*0x20
-//    88.90.
-// */
-// 99.79% (764 bytes = retail's exact size, 191 insns both, 12 differing lines, TWO sites). ROUND 630 BREAKTHROUGH: the 90-91% park was a STRENGTH-REDUCTION question, and the answer is in tools/rounds/levers.md's a-goto-loop entry - write the loop as i = 0 / loop: ... i++ / if (i < 7) goto loop; so the body has no NOTE_INSN_LOOP_BEG and loop.c never runs. That kills both shift givs for free (retail has plain sll a0,s0,0x5 / sll a1,s0,0x7), keeps retail's 191 insns and needs no per-file flag. THREE more edits were needed to get to 99.79: (1) the verts/prim base+offset sums must be POINTER arithmetic - (u8*)g_Menu->unk35C + (i * 0x20 + 0x31E0), not ((i * 0x20 + 0x31E0) + (u32)g_Menu->unk35C) - because fold-const reassociates an int sum and hands the constant to the BASE (base+const then addu), where a pointer sum keeps retail's index+const then addu (95.88 -> 98.98 with the two POLY_FT4 prim sums converted too); (2) 's32 i = 0;' must be the FIRST declaration - it puts retail's sw s0 / move s0,zero first in the prologue (91.68 -> 99.79 for that one edit; declaring i without an initialiser and writing i = 0 after the offset initialisers saves s0 LAST). RESIDUAL (12 lines, register only, size exact): retail computes the whole verts sum chain IN PLACE in the call's $a0 (sll a0,s0,0x5 / addiu a0,a0,0x31E0 / addu a0,a0,v1) where this body gives the int sum a temp $v0 and does addu a0,v0,v1, at both verts sites. Has to be the local pVerts pseudo: gcc expands a call-argument expression in place and CSEs it, so the untried spelling is inlining the address into the FIRST RotTransPers4 argument instead of assigning pVerts = ... beforehand. Everything else - prologue save order, register hand-out s0=i/s3=offset0/s2=0x2030/s1=0x2228, both jal slots, the latch - is already retail's.
 void MenuAddUnk35CTransformedPrims(void) {
-    s32 i = 0;
-    s32 offset0 = 0;
-    s32 offset1 = 0x2030;
-    s32 offset2 = 0x2228;
+    s32 i;
     long interpolated;
     long flag;
 
-loop:
-        if ((((u8*)g_Menu->unk35C) + i)[0x32EA]) {
-            if (((u8*)g_Menu->unk35C)[0x32F2]) {
-                RotTransPers4((SVECTOR*)((u8*)g_Menu->unk35C + (i * 0x20 + 0x31E0)),
-                              (SVECTOR*)((u8*)g_Menu->unk35C + (i * 0x20 + 0x31E0)) + 1, (SVECTOR*)((u8*)g_Menu->unk35C + (i * 0x20 + 0x31E0)) + 2, (SVECTOR*)((u8*)g_Menu->unk35C + (i * 0x20 + 0x31E0)) + 3,
-                              (long*)(offset2 + (u32)g_Menu->unk35C +
-                                      (((u8*)g_Menu->unk35C) + i)[0x32E3] * 36 + 8),
-                              (long*)(offset2 + (u32)g_Menu->unk35C +
-                                      (((u8*)g_Menu->unk35C) + i)[0x32E3] * 36 + 0x10),
-                              (long*)(offset2 + (u32)g_Menu->unk35C +
-                                      (((u8*)g_Menu->unk35C) + i)[0x32E3] * 36 + 0x18),
-                              (long*)(offset2 + (u32)g_Menu->unk35C +
-                                      (((u8*)g_Menu->unk35C) + i)[0x32E3] * 36 + 0x20),
-                              &interpolated, &flag);
-                AddPrim(&g_Menu->pGfxEnv->ot[4],
-                        (void*)(offset2 + (u32)g_Menu->unk35C +
-                                (((u8*)g_Menu->unk35C) + i)[0x32E3] * 36));
-                MenuRenderTransformedQuads((((u8*)g_Menu->unk35C) + i)[0x32CE],
-                              (SVECTOR*)((u8*)g_Menu->unk35C + (i * 0x80 + 0x2D80)),
-                              (POLY_FT4*)((u8*)g_Menu->unk35C + (offset0 + 0x1770)),
-                              (((u8*)g_Menu->unk35C) + i)[0x32D5]);
-            }
-            RotTransPers4((SVECTOR*)((u8*)g_Menu->unk35C + (i * 0x20 + 0x3100)),
-                          (SVECTOR*)((u8*)g_Menu->unk35C + (i * 0x20 + 0x3100)) + 1, (SVECTOR*)((u8*)g_Menu->unk35C + (i * 0x20 + 0x3100)) + 2, (SVECTOR*)((u8*)g_Menu->unk35C + (i * 0x20 + 0x3100)) + 3,
-                          (long*)(offset1 + (u32)g_Menu->unk35C +
-                                  (((u8*)g_Menu->unk35C) + i)[0x32DC] * 36 + 8),
-                          (long*)(offset1 + (u32)g_Menu->unk35C +
-                                  (((u8*)g_Menu->unk35C) + i)[0x32DC] * 36 + 0x10),
-                          (long*)(offset1 + (u32)g_Menu->unk35C +
-                                  (((u8*)g_Menu->unk35C) + i)[0x32DC] * 36 + 0x18),
-                          (long*)(offset1 + (u32)g_Menu->unk35C +
-                                  (((u8*)g_Menu->unk35C) + i)[0x32DC] * 36 + 0x20),
+    for (i = 0; i < MENU_STAT_LABEL_ROW_COUNT; i++) {
+        if (STAT_PRIMS->built[i]) {
+            if (STAT_PRIMS->deltaDrawn) {
+            RotTransPers4(&STAT_PRIMS->deltaBar[i][0], &STAT_PRIMS->deltaBar[i][1], &STAT_PRIMS->deltaBar[i][2], &STAT_PRIMS->deltaBar[i][3],
+                          (long*)&STAT_PRIMS->deltaColors[i][STAT_PRIMS->deltaBarContext[i]].x0, (long*)&STAT_PRIMS->deltaColors[i][STAT_PRIMS->deltaBarContext[i]].x1,
+                          (long*)&STAT_PRIMS->deltaColors[i][STAT_PRIMS->deltaBarContext[i]].x2, (long*)&STAT_PRIMS->deltaColors[i][STAT_PRIMS->deltaBarContext[i]].x3,
                           &interpolated, &flag);
-            AddPrim(&g_Menu->pGfxEnv->ot[4],
-                    (void*)(offset1 + (u32)g_Menu->unk35C +
-                            (((u8*)g_Menu->unk35C) + i)[0x32DC] * 36));
-            MenuRenderTransformedQuads((((u8*)g_Menu->unk35C) + i)[0x32C0],
-                          (SVECTOR*)((u8*)g_Menu->unk35C + (i * 0x80 + 0x2A00)),
-                          (POLY_FT4*)((u8*)g_Menu->unk35C + (offset0 + 0xEB0)),
-                          (((u8*)g_Menu->unk35C) + i)[0x32C7]);
+            AddPrim(&g_Menu->pGfxEnv->ot[4], &STAT_PRIMS->deltaColors[i][STAT_PRIMS->deltaBarContext[i]]);
+            MenuRenderTransformedQuads(STAT_PRIMS->deltaCount[i], STAT_PRIMS->deltaVerts[i][0], STAT_PRIMS->deltaPrims[i],
+                                       STAT_PRIMS->deltaContext[i]);
+            }
+            RotTransPers4(&STAT_PRIMS->valueBar[i][0], &STAT_PRIMS->valueBar[i][1], &STAT_PRIMS->valueBar[i][2], &STAT_PRIMS->valueBar[i][3],
+                          (long*)&STAT_PRIMS->valueColors[i][STAT_PRIMS->valueBarContext[i]].x0, (long*)&STAT_PRIMS->valueColors[i][STAT_PRIMS->valueBarContext[i]].x1,
+                          (long*)&STAT_PRIMS->valueColors[i][STAT_PRIMS->valueBarContext[i]].x2, (long*)&STAT_PRIMS->valueColors[i][STAT_PRIMS->valueBarContext[i]].x3,
+                          &interpolated, &flag);
+            AddPrim(&g_Menu->pGfxEnv->ot[4], &STAT_PRIMS->valueColors[i][STAT_PRIMS->valueBarContext[i]]);
+            MenuRenderTransformedQuads(STAT_PRIMS->valueCount[i], STAT_PRIMS->valueVerts[i][0], STAT_PRIMS->valuePrims[i],
+                                       STAT_PRIMS->valueContext[i]);
         }
-    offset0 += 0x140;
-    offset1 += 0x48;
-    offset2 += 0x48;
-    i++;
-    if (i < 7) goto loop;
+    }
 }
 
-
-
-
-
-
-
 void MenuAddUnk35CPrims(void) {
-    u8* pData;
-
     if (g_Menu->pManager->shouldRenderUnk35C) {
-        pData = (u8*)g_Menu->unk35C;
-        MenuRenderTransformedQuads(pData[0x32F3], (SVECTOR*)(pData + 0x2420), (POLY_FT4*)pData, pData[0x32F1]);
+        MenuRenderTransformedQuads(STAT_PRIMS->labelPrimCount, STAT_PRIMS->labelVerts[0], STAT_PRIMS->labelPrims, STAT_PRIMS->labelContext);
         MenuAddUnk35CTransformedPrims();
     }
 }
@@ -620,15 +514,6 @@ void MenuAddCardSlotCellPrims(void) {
         AddPrim(&g_Menu->pGfxEnv->ot[4], (void*)&pData[g_Menu->renderContext * 12 + 0x140]);
     }
 }
-
-
-
-
-
-
-
-
-
 
 // Partial view of the per-character-cell prim block g_Menu->pCellPrimBlocks points at
 // (allocated in misc11's MenuCreateCellPrimBlocks): the glyph quad every render context

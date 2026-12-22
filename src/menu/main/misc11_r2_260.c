@@ -329,13 +329,8 @@ void MenuAllocatePrimBuffer(void) {
 }
 
 void MenuFreePrimBuffer(void) {
-    void* pMem;
-    MenuManager* pManager;
-
-    pMem = g_Menu->pPrimBuffer;
-    HeapFree(pMem);
-    pManager = g_Menu->pManager;
-    *(volatile u8*)&pManager->characterWindowBuilt = FALSE;
+    HeapFree(g_Menu->pPrimBuffer);
+    g_Menu->pManager->characterWindowBuilt = FALSE;
 }
 void MenuClearGlyphTexture(void) {
     RECT rect;
@@ -345,7 +340,7 @@ void MenuClearGlyphTexture(void) {
     rect.w = MENU_GLYPH_TEXTURE_WIDTH;
     rect.h = MENU_GLYPH_TEXTURE_HEIGHT;
     ClearImage(&rect, 0, 0, 0);
-    *(volatile u8*)&g_Menu->pManager->characterWindowBuilt = FALSE;
+    g_Menu->pManager->characterWindowBuilt = FALSE;
 }
 void MenuCompressGlyphRows(u8* p) {
     int i;

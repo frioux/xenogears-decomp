@@ -299,7 +299,7 @@ void MenuSetWindow(u_char index, u_short x, u_short y, u_short width, u_short he
     pWindow->hasScrollBar = hasScrollBar;
     pWindow->useDefaultMatrix = useDefaultMatrix;
     pWindow->zIndex = zIndex;
-    pWindow->renderContext = *(u8*)&g_Menu->renderContext;
+    pWindow->renderContext = g_Menu->renderContext;
     g_Menu->pManager->shouldRenderWindow[index] = 1;
 }
 void MenuFreeWindow(u_char index) {

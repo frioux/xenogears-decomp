@@ -273,7 +273,7 @@ void MenuBuildDressingRoomRowPrims(u8 slot, u8 mode, u8* pWorkspace, u32 value) 
                         g_Menu->renderContext, 0xD4 + i * 0x10, slot * FONT_LETTER_HEIGHT + 0x1F, 0x1000);
             }
         }
-        ((MenuDressingRoomRowBlock*)g_Menu->unk438)->rowRenderContext[slot] = *(u8*)&g_Menu->renderContext;
+        ((MenuDressingRoomRowBlock*)g_Menu->unk438)->rowRenderContext[slot] = g_Menu->renderContext;
         break;
     case 2:
         if (value / 100 != 0) {
@@ -320,7 +320,7 @@ void MenuBuildDressingRoomRowPrims(u8 slot, u8 mode, u8* pWorkspace, u32 value) 
         (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->y2 = slot * FONT_LETTER_HEIGHT + 0x2B;
         (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->x3 = 0xD4 + value;
         (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->y3 = slot * FONT_LETTER_HEIGHT + 0x2B;
-        ((MenuDressingRoomRowBlock*)g_Menu->unk438)->barPrimIndex[slot] = *(u8*)&g_Menu->renderContext;
+        ((MenuDressingRoomRowBlock*)g_Menu->unk438)->barPrimIndex[slot] = g_Menu->renderContext;
         ((MenuDressingRoomRowBlock*)g_Menu->unk438)->hasBar[slot] = 1;
         break;
     }
@@ -417,7 +417,7 @@ void MenuBuildDressingRoomRows(u8 slot) {
             ((POLY_FT4*)(g_Menu->renderContext * sizeof(POLY_FT4) + (u32)(((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings + i)))->x3 =
                 0xC8 + ((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[i].width;
             ((POLY_FT4*)(g_Menu->renderContext * sizeof(POLY_FT4) + (u32)(((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings + i)))->y3 = bottom;
-            ((MenuDressingRoomRowBlock*)g_Menu->unk438)->slotStrings[i].renderContext = *(u8*)&g_Menu->renderContext;
+            ((MenuDressingRoomRowBlock*)g_Menu->unk438)->slotStrings[i].renderContext = g_Menu->renderContext;
             ((MenuDressingRoomRowBlock*)g_Menu->unk438)->shouldRender[i] = 1;
         } else {
             ((MenuDressingRoomRowBlock*)g_Menu->unk438)->shouldRender[i] = 0;
