@@ -1030,10 +1030,6 @@ void func_801DD790(u_char arg0, s32 arg1, u_char arg2) {
 }
 #endif
 
-// 94.40%, 884 bytes vs retail 888 (99.95+ with a probe). Not matched with plausible source. Matches with 'needsOpen = 0' in three nested do-while(0): needsOpen needs about 8 weighted references to take s5 from the hoisted constant 1. The literal 4 (not a 'mode' local, which alone measures 94.87) and the u_short arg2 are both needed for that match. Tried: while/for on needsOpen, macro blocks around the window setup, wider flag types.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DDF24);
-#else
 void func_801DDF24(u_char arg0, u_char arg1, u_short arg2) {
     u8 active;
     u8 needsOpen;
@@ -1071,7 +1067,6 @@ void func_801DDF24(u_char arg0, u_char arg1, u_short arg2) {
             MenuCreateWindow(5, 0xC, 0x86, 0xAC, 0x38, 0, 1, 4, 0);
             MenuCreateWindow(4, D_801E9794[kind][0], 0xA6, D_801E97A0[kind][0], 0x18, 0, 1, 4, 0);
             MenuCreateWindow(3, 0xC8, 0x86, 0x50, 0x18, 0, 1, 4, 0);
-            needsOpen = 0;
             if (arg1) {
                 MenuStartOpenAnimation();
                 MenuTweenCharacterWindows(0, 0);
@@ -1079,6 +1074,7 @@ void func_801DDF24(u_char arg0, u_char arg1, u_short arg2) {
             }
             g_Menu->pManager->playTimeDigitsActive = 0;
             g_Menu->pManager->shouldRenderWindow[1] = 0;
+            needsOpen = 0;
         }
         switch (g_Menu->input) {
         case 4:
@@ -1128,7 +1124,6 @@ void func_801DDF24(u_char arg0, u_char arg1, u_short arg2) {
     MenuClearBytes(8, g_Menu->pManager->shouldRenderStrings10E0);
     MenuFreeArrowCursor(0);
 }
-#endif
 
 
 
