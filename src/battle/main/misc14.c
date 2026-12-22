@@ -85,7 +85,6 @@ extern void BattleUpdateFrameScreenMode1(u8 skipMenuPoll);
 extern void BattleUpdateFrameScreenMode0(u8 unused);
 extern int rand(void);
 extern u8 g_BattlePauseActive;
-extern BattlePrimPoolSlot *g_BattlePrimPool;
 extern u8 g_BattleExitState;
 extern s32 *g_DebuggerState;
 extern u16 g_C1ButtonStatePressRepeat;
@@ -678,9 +677,9 @@ void BattleUpdateFrameScreenMode2(u8 unused) {
     BattleUploadImageFrame();
     if (g_BattleDisplayState->slotTimersActive != 0) {
         for (i = 0; i < BATTLE_PRIM_POOL_SLOT_COUNT; i++) {
-            if (g_BattlePrimPool[i].timerActive != 0) {
-                if (--g_BattlePrimPool[i].timer < 0) {
-                    g_BattlePrimPool[i].timer = 0;
+            if (g_BattlePrimPool->slots[i].timerActive != 0) {
+                if (--g_BattlePrimPool->slots[i].timer < 0) {
+                    g_BattlePrimPool->slots[i].timer = 0;
                 }
             }
         }

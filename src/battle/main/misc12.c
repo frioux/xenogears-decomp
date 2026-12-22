@@ -745,7 +745,7 @@ u8 BattlePairTargetable(u8 actorSlot, u8 targetSlot) {
     u8 targetable;
 
     targetable = 0;
-    if (g_BattleSlotEnabledFlags[targetSlot] != 0) {
+    if (g_BattleTurnState.slotEnabled[targetSlot] != 0) {
         if (g_BattleStateWork.slots[targetSlot].flags == 0) {
             if (g_BattleSlotMenuStatus[targetSlot].inGear == 0) {
                 if (*(g_BattleSlotParamTable + (g_BattleStateWork.slots[actorSlot].area * 0x40 +
@@ -763,7 +763,7 @@ u8 BattleActorTargetableWithOverride(u8 targetSlot, u8 ignoreFlags) {
     u8 targetable;
 
     targetable = 0;
-    if (g_BattleSlotEnabledFlags[targetSlot] != 0) {
+    if (g_BattleTurnState.slotEnabled[targetSlot] != 0) {
         if (g_BattleStateWork.slots[targetSlot].flags == 0) {
             if (g_BattleSlotMenuStatus[targetSlot].inGear == 0) {
                 if (ignoreFlags == 0) {

@@ -119,7 +119,7 @@ void BattleApplyQueuedCommandAmounts(u8 row) {
     u8 slot;
 
     for (i = 0; i < BATTLE_ACTIVE_SLOT_COUNT; i++) {
-        if (g_BattleSlotEnabledFlags[i] == 0) {
+        if (g_BattleTurnState.slotEnabled[i] == 0) {
             continue;
         }
         if (g_BattleStateWork.work.slots[i].activeEffectFlags1 & 0x8000) {

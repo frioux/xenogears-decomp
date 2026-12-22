@@ -15,7 +15,6 @@
 // A slot's targetSlot when the command being built has no target yet.
 #define BATTLE_SLOT_NONE 0xFF
 extern u8 g_FieldGearToggleBlocked;
-extern u16 g_BattleSlotCountdownTimers[];
 extern u8 g_BattleExitState;
 
 void BattleAdvanceSlotMenuStateAttack(u8 slot) {
@@ -388,7 +387,7 @@ s32 BattleHandleAttackInput(u8 slot) {
             BattleDrawAttackChoices(g_BattleMenuEvent, slot);
             g_BattleCommandQueue->chainFinished =
                 BattleAdvanceCommandStep(slot, g_BattleCommandQueue->gaugeCost);
-            g_BattleSlotCountdownTimers[slot] =
+            g_BattleTurnState.countdowns[slot] =
                 (g_BattleGaugeCountdownTable[g_BattleCommandQueue->gaugeMax]
                             [g_BattleCommandQueue->gaugeValue] * 100) / 56;
             g_BattleCommandQueue->gaugeSpent = 1;

@@ -5,7 +5,6 @@
 #include "battle/menu.h"
 #include "battle/script.h"
 
-extern s16 g_BattleSlotCountdownTimers[];
 extern u8 *g_BattleSlotParamTable;
 extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
 
@@ -61,8 +60,8 @@ void BattlePickPartySlotByLowestCountdown(BattleCommand **ppArgs, u8 row) {
     s32 i;
 
     for (i = 0; i < 3; i++) {
-        if (BattleSlotFlagsC002ClearRecordIdle(i, (*ppArgs)->operand2) != 0 && best >= g_BattleSlotCountdownTimers[i]) {
-            best = g_BattleSlotCountdownTimers[i];
+        if (BattleSlotFlagsC002ClearRecordIdle(i, (*ppArgs)->operand2) != 0 && best >= g_BattleTurnState.countdowns[i]) {
+            best = g_BattleTurnState.countdowns[i];
             bestSlot = i;
         }
     }
@@ -79,8 +78,8 @@ void BattlePickOtherActorSlotByLowestCountdown(BattleCommand **ppArgs, u8 row) {
     s32 actorSlot = row + 3;
 
     for (; i < 0xB; i++) {
-        if (BattleSlotFlagsC002ClearRecordIdle(i, (*ppArgs)->operand2) != 0 && best >= g_BattleSlotCountdownTimers[i] && i != actorSlot) {
-            best = g_BattleSlotCountdownTimers[i];
+        if (BattleSlotFlagsC002ClearRecordIdle(i, (*ppArgs)->operand2) != 0 && best >= g_BattleTurnState.countdowns[i] && i != actorSlot) {
+            best = g_BattleTurnState.countdowns[i];
             bestSlot = i;
         }
     }
@@ -374,7 +373,7 @@ void BattleStoreActorSlotFlagsC000ClearCount(BattleCommand **ppArgs, u8 row) {
     s32 i;
 
     for (i = 3; i < 0xB; i++) {
-        if (g_BattleSlotEnabledFlags[i] != 0 && (g_BattleWorkBlock.slots[i].activeEffectFlags1 & 0xC000) == 0 && g_BattleStateWork.slots[i].flags == 0) {
+        if (g_BattleTurnState.slotEnabled[i] != 0 && (g_BattleWorkBlock.slots[i].activeEffectFlags1 & 0xC000) == 0 && g_BattleStateWork.slots[i].flags == 0) {
             count++;
         }
     }

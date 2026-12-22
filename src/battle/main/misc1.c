@@ -35,10 +35,6 @@ extern void SoundSetAudioManagerVolumeWithFade(s32 *, s32, s32);
 extern s32 ArchiveReadFileToBuffer(s32 index, u8* pBuffer, u32 arg2, u32 flags);
 extern u8 *g_BattleActionMessageBank;
 extern u8 *GetStringEntry(u8 *, s32);
-extern u8 g_BattleTurnScan[];
-extern u8 g_BattleTurnOrder[];
-extern u16 g_BattleSlotCountdownStarts[];
-extern u16 g_BattleSlotCountdownTimers[];
 extern void BattleRunSlotTurn(u8);
 extern s32 BattleComputeTurnCountdown(); // called without a prototype, so as returning int
 extern s32 SystemRenderStringEntry(u8 *, void *, s32, s32);
@@ -68,7 +64,6 @@ extern u16 g_BattleSlotMaxHpCopy; // the same max hp
 extern s32 g_BattleSlotGearHpDigitRemainder; // scaled hp display value, split into digits by BattleBuildSlotHpDigits
 extern s32 g_BattleSlotGearHpCopy; // the same scaled hp
 extern s32 g_BattleSlotGearMaxHpCopy; // scaled max hp, only stored
-extern u16 g_BattleSlotCountdownToggles[];
 
 // The battle teardown reads the sub-system globals below; none of them has a
 // header of its own.
@@ -77,7 +72,6 @@ extern s32 *g_SoundSedsBank;
 extern s32 *g_SoundStreamReserveStart;
 extern s32 *g_SoundStreamReserveBlock;
 extern s32 *g_SystemStreamedFileData;
-extern u8 *g_BattlePrimPool;
 extern u8 g_SoundBankLoadBuffer[];
 extern u8 g_GameResumeScene;
 extern u8 g_GameEncounterIndex;
@@ -155,12 +149,6 @@ void BattleFadeOutAudioIfOverlayIdle(void) {
     }
 }
 
-// The prim pool's per-party-slot copy of the slot entries' 0x8000 flag.
-typedef struct {
-    /* 0x000 */ u8 unk0[0x3B4];
-    /* 0x3B4 */ u16 flags[3];
-} BattlePoolDeadFlags;
-
 void BattleRunScene(void) {
     s32 skinBlock1;
     s32 skinBlock2;
@@ -173,7 +161,7 @@ void BattleRunScene(void) {
     s32 value;
     u8 *pFlags;
     u8 *pMenuEvent;
-    u16 *pPrimPool;
+    BattlePrimPool *pPrimPool;
     u8 overlayFlags;
     u8 mode;
     u8 savedFlags;
@@ -299,12 +287,12 @@ void BattleRunScene(void) {
         // fall through
     case 3:
         if (g_BattleOverlayEnabled != 0) {
-            pPrimPool = (u16 *)g_BattlePrimPool;
+            pPrimPool = g_BattlePrimPool;
             overlayFlags = D_800C3D44;
-            *(u16 *)((u8 *)pPrimPool + 0x394) = 0xFF;
+            pPrimPool->workWords[0] = 0xFF;
             if (overlayFlags != 0 || g_BattleTurnLoopDisabled == 0) {
                 i = 0;
-                *(u8 *)((u8 *)pPrimPool + 0x800) = 0;
+                pPrimPool->unk800 = 0;
                 pMenuEvent = g_BattleExitState_bytes;
                 savedFlags = *pMenuEvent;
                 offset = 0;
@@ -312,9 +300,9 @@ void BattleRunScene(void) {
                 do {
                     value = *(u16 *)((u8 *)&g_BattleWorkBlock.slots[0].activeEffectFlags1 + offset);
                     value &= 0x8000;
-                    ((BattlePoolDeadFlags *)g_BattlePrimPool)->flags[i] = value;
+                    g_BattlePrimPool->workWords[0x10 + i] = value;
                     value |= *(u16 *)((u8 *)&g_BattleWorkBlock.slots[0].state.activeEffectFlags1 + offset) & 0x8000;
-                    ((BattlePoolDeadFlags *)g_BattlePrimPool)->flags[i] = value;
+                    g_BattlePrimPool->workWords[0x10 + i] = value;
                     offset += sizeof(BattleTableEntry);
                     i++;
                 } while (i < 3);
@@ -376,10 +364,10 @@ void BattleTickSlotCountdowns(void) {
         return;
     }
     for (i = 0; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
-        if (g_BattleSlotEnabledFlags[i] == 0) {
+        if (g_BattleTurnState.slotEnabled[i] == 0) {
             continue;
         }
-        if (g_BattleActorCountdownState[i] != 0) {
+        if (g_BattleTurnState.countdownStates[i] != 0) {
             continue;
         }
         step = 1;
@@ -387,8 +375,8 @@ void BattleTickSlotCountdowns(void) {
             step = 2;
         }
         if (g_BattleWorkBlock.slots[i].activeEffectFlags1 & 0x1000) {
-            toggle = g_BattleSlotCountdownToggles[i] ^ 1;
-            g_BattleSlotCountdownToggles[i] = toggle;
+            toggle = g_BattleTurnState.countdownToggles[i] ^ 1;
+            g_BattleTurnState.countdownToggles[i] = toggle;
             if (toggle != 0) {
                 continue;
             }
@@ -407,12 +395,12 @@ void BattleTickSlotCountdowns(void) {
         if (g_BattleWorkBlock.slots[i].activeEffectFlags2 & 0x1000) {
             continue;
         }
-        g_BattleSlotCountdownTimers[i] -= step;
-        if ((s16)g_BattleSlotCountdownTimers[i] > 0) {
+        g_BattleTurnState.countdowns[i] -= step;
+        if ((s16)g_BattleTurnState.countdowns[i] > 0) {
             continue;
         }
-        g_BattleActorCountdownState[i] = 1;
-        g_BattleSlotCountdownTimers[i] = 0;
+        g_BattleTurnState.countdownStates[i] = 1;
+        g_BattleTurnState.countdowns[i] = 0;
     }
 }
 
@@ -420,11 +408,11 @@ void BattleResetActorCountdown(void) {
     u8 index;
 
     index = g_BattleCommandQueue->actorIndex;
-    if (g_BattleActorCountdownState[index] != 0xFF) {
-        g_BattleActorCountdownState[index] = 0;
+    if (g_BattleTurnState.countdownStates[index] != 0xFF) {
+        g_BattleTurnState.countdownStates[index] = 0;
     }
-    g_BattleSlotCountdownTimers[g_BattleCommandQueue->actorIndex] = BattleComputeTurnCountdown(g_BattleCommandQueue->actorIndex, 0);
-    g_BattleSlotCountdownTimers[g_BattleCommandQueue->actorIndex - 0xB] = g_BattleSlotCountdownTimers[g_BattleCommandQueue->actorIndex];
+    g_BattleTurnState.countdowns[g_BattleCommandQueue->actorIndex] = BattleComputeTurnCountdown(g_BattleCommandQueue->actorIndex, 0);
+    g_BattleTurnState.countdownStarts[g_BattleCommandQueue->actorIndex] = g_BattleTurnState.countdowns[g_BattleCommandQueue->actorIndex];
 }
 
 void BattleRenderActionMessage(void) {
@@ -601,8 +589,8 @@ void BattleRestartRevivedSlotCountdowns(void) {
     if (g_BattleWorkBlock.revivedSlotMask & 7) {
         for (i = 0; i < 3; i++) {
             if (BattleMaskHasSlotBit(g_BattleWorkBlock.revivedSlotMask, i) != 0) {
-                g_BattleActorCountdownState[i] = 0;
-                g_BattleSlotCountdownTimers[i] = g_BattleSlotCountdownTimers[i - 0xB];
+                g_BattleTurnState.countdownStates[i] = 0;
+                g_BattleTurnState.countdowns[i] = g_BattleTurnState.countdownStarts[i];
                 g_BattleDisplayState->statRedrawPending[i] = 1;
             }
         }
@@ -649,19 +637,19 @@ void BattleRunNextReadyTurn(void) {
     if (g_BattlePendingSlotMask == 0) {
         if (g_BattleForcedTurnSlot != 0) {
             g_BattleCommandQueue->actorIndex = g_BattleForcedTurnSlot;
-            g_BattleActorCountdownState[g_BattleForcedTurnSlot - 1] = 1;
-            g_BattleSlotCountdownTimers[g_BattleForcedTurnSlot - 1] = 0;
+            g_BattleTurnState.countdownStates[g_BattleForcedTurnSlot - 1] = 1;
+            g_BattleTurnState.countdowns[g_BattleForcedTurnSlot - 1] = 0;
             g_BattleForcedTurnSlot = 0;
         } else {
             g_BattleCommandQueue->actorIndex = 0;
             // the first ready slot from where the last scan stopped, going round once
-            i = g_BattleTurnScan[0];
-            pScanCursor = g_BattleTurnScan;
+            i = g_BattleTurnState.scanCursor;
+            pScanCursor = &g_BattleTurnState.scanCursor;
             ready = 1;
             count = 0xB;
             do {
-                readySlot = g_BattleTurnOrder[i];
-                if (g_BattleActorCountdownState[readySlot] == ready) {
+                readySlot = g_BattleTurnState.scanOrder[i];
+                if (g_BattleTurnState.countdownStates[readySlot] == ready) {
                     g_BattleCommandQueue->actorIndex = readySlot + 1;
                     if ((*pScanCursor = i + 1) == count) {
                         *pScanCursor = 0;
@@ -688,20 +676,20 @@ void BattleUpdateLivingSlotMask(void) {
 
     g_BattleLivingSlotMask = 0;
     for (i = 0; i < 3; i++) {
-        if (g_BattleSlotEnabledFlags[i] == 0) {
+        if (g_BattleTurnState.slotEnabled[i] == 0) {
             continue;
         }
         if ((g_BattleWorkBlock.slots[i].activeEffectFlags1 & 0xC000) != 0) {
             if ((g_BattleWorkBlock.slots[i].activeEffectFlags1 & 0x8000) != 0) {
                 g_BattleWorkBlock.slots[i].hp = 0;
             }
-            g_BattleActorCountdownState[i] = 0xFF;
+            g_BattleTurnState.countdownStates[i] = 0xFF;
         } else if (g_BattleStateWork.slots[i].flags == 0) {
             g_BattleLivingSlotMask |= BattleSlotBitMask(i);
         }
     }
     for (i = 3; i < 0xB; i++) {
-        if (g_BattleSlotEnabledFlags[i] == 0) {
+        if (g_BattleTurnState.slotEnabled[i] == 0) {
             continue;
         }
         if (g_BattleStateWork.slots[i].isGear == 0) {
@@ -710,7 +698,7 @@ void BattleUpdateLivingSlotMask(void) {
                     g_BattleLivingSlotMask |= BattleSlotBitMask(i);
                 } else {
                     g_BattleWorkBlock.slots[i].hp = 0;
-                    g_BattleActorCountdownState[i] = 0xFF;
+                    g_BattleTurnState.countdownStates[i] = 0xFF;
                 }
             } else if (g_BattleStateWork.slots[i].flags == 0 && g_BattleSlotScriptFlags[i - 3].removed == 0) {
                 g_BattleLivingSlotMask |= BattleSlotBitMask(i);
@@ -721,7 +709,7 @@ void BattleUpdateLivingSlotMask(void) {
                     g_BattleLivingSlotMask |= BattleSlotBitMask(i);
                 } else {
                     g_BattleWorkBlock.slots[i].state.hp = 0;
-                    g_BattleActorCountdownState[i] = 0xFF;
+                    g_BattleTurnState.countdownStates[i] = 0xFF;
                 }
             } else if (g_BattleStateWork.slots[i].flags == 0 && g_BattleSlotScriptFlags[i - 3].removed == 0) {
                 g_BattleLivingSlotMask |= BattleSlotBitMask(i);

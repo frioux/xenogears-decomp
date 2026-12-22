@@ -35,7 +35,7 @@
 #define BATTLE_PRIM_TPAGE_BLEND_ADD 0x20
 #define BATTLE_PRIM_TPAGE_BLEND_SUB 0x40
 
-// What g_BattleSlotCountdownStarts holds for a slot whose flag is clear:
+// What g_BattleTurnState.countdownStarts holds for a slot whose flag is clear:
 // BattleResetSlotCountdowns writes it to both of the slot's values.
 #define BATTLE_SLOT_COUNTDOWN_NONE 0xFF
 
@@ -59,7 +59,6 @@ extern s32 g_BattlePrimStartIndex[];
 extern u8 g_BattleAllySpriteOverride;
 extern u8 *g_BattleSpriteArchive;
 extern s32 g_SystemSemiTransMode;
-extern u16 g_BattleSlotCountdownStarts[];
 extern u16 g_SystemPalette1;
 extern u16 g_SystemPalette2;
 
@@ -618,13 +617,12 @@ void BattleResetSlotCountdowns(u8 *pOutFlags) {
     i = 0;
     emptyValue = BATTLE_SLOT_COUNTDOWN_NONE;
     pFlags = pOutFlags;
-    // g_BattleSlotCountdownStarts is three banks of one u16 per slot
-    pBase = g_BattleSlotCountdownStarts;
+    pBase = g_BattleTurnState.countdownStarts;
     pToggle = pBase + BATTLE_ACTOR_SLOT_COUNT * 2;
     pValue = pBase;
     pCountdown = pValue + BATTLE_ACTOR_SLOT_COUNT;
     do {
-        if (g_BattleSlotEnabledFlags[i] != 0) {
+        if (g_BattleTurnState.slotEnabled[i] != 0) {
             u16 value = BattleComputeTurnCountdown(i, 0);
 
             *pCountdown = value;
@@ -633,7 +631,7 @@ void BattleResetSlotCountdowns(u8 *pOutFlags) {
             *pCountdown = emptyValue;
             *pValue = emptyValue;
         }
-        g_BattleActorCountdownState[i] = 0;
+        g_BattleTurnState.countdownStates[i] = 0;
         *pToggle = 0;
         *pFlags++ = 0;
         pToggle++;

@@ -113,4 +113,20 @@ typedef struct {
 
 extern BattleStateWork g_BattleStateWork;
 
+// Whose turn it is: the slots that take turns, the order ready slots are picked in and the time each
+// slot has left.
+typedef struct {
+    /* 0x00 */ u8 slotEnabled[BATTLE_ACTOR_SLOT_COUNT];
+    /* 0x0B */ u8 scanCursor; // next entry of scanOrder to consider
+    /* 0x0C */ u8 scanOrder[BATTLE_ACTOR_SLOT_COUNT]; // slot ids
+    /* 0x17 */ u8 unk17;
+    /* 0x18 */ u8 countdownStates[BATTLE_ACTOR_SLOT_COUNT]; // 0 counting down, 1 ready to act, 0xFF stopped
+    /* 0x23 */ u8 unk23;
+    /* 0x24 */ s16 countdownStarts[BATTLE_ACTOR_SLOT_COUNT]; // what countdowns was last set to
+    /* 0x3A */ s16 countdowns[BATTLE_ACTOR_SLOT_COUNT];
+    /* 0x50 */ u16 countdownToggles[BATTLE_ACTOR_SLOT_COUNT]; // flips each step while the slot is slowed to half speed
+} BattleTurnState; // Size: 0x66
+
+extern BattleTurnState g_BattleTurnState;
+
 #endif

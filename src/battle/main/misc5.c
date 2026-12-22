@@ -207,7 +207,7 @@ s32 BattleSlotWordVarGetSet(u8 slot, u8 reg, u16 value, u8 get) {
 u8 BattleSlotFlagsC002ClearRecordIdle(u8 slot, u8 ignoreFlag20) {
     u8 result = 0;
 
-    if (g_BattleSlotEnabledFlags[slot] != 0 && g_BattleStateWork.slots[slot].flags == 0 &&
+    if (g_BattleTurnState.slotEnabled[slot] != 0 && g_BattleStateWork.slots[slot].flags == 0 &&
         (g_BattleWorkBlock.slots[slot].activeEffectFlags1 & 0xC002) == 0) {
         if (ignoreFlag20 != 0) {
             result = 1;
@@ -222,7 +222,7 @@ u8 BattleSlotFlagsC002ClearRecordIdle(u8 slot, u8 ignoreFlag20) {
 u8 BattleSlotFlagsC002Clear(u8 slot, u8 ignoreFlag20) {
     u8 result = 0;
 
-    if (g_BattleSlotEnabledFlags[slot] != 0) {
+    if (g_BattleTurnState.slotEnabled[slot] != 0) {
         if ((g_BattleWorkBlock.slots[slot].activeEffectFlags1 & 0xC002) == 0) {
             result = 1;
             if (ignoreFlag20 == 0) {
@@ -237,7 +237,7 @@ u8 BattleSlotFlagsC002Clear(u8 slot, u8 ignoreFlag20) {
 u8 BattleSlotFlagsC000ClearRecordIdle(u8 slot) {
     u8 result = 0;
 
-    if (g_BattleSlotEnabledFlags[slot] != 0 && g_BattleStateWork.slots[slot].flags == 0) {
+    if (g_BattleTurnState.slotEnabled[slot] != 0 && g_BattleStateWork.slots[slot].flags == 0) {
         result = (g_BattleWorkBlock.slots[slot].activeEffectFlags1 & 0xC000) == 0;
     }
     return result;

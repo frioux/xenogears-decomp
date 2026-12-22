@@ -193,8 +193,6 @@ extern u8 g_BattleSlotTotalKinds[];
 extern u16 g_BattleSlotTotals[];
 extern u_long *g_BattleTextWorkspace;
 extern u8 g_BattleForcedTurnSlot;
-extern u8 g_BattleSlotEnabledFlags[];
-extern u8 g_BattleActorCountdownState[];
 extern u8 g_BattleActionRowIconSprites[];
 extern u8 g_BattleActionRowIconAltPalettes[]; // four bytes a row
 extern u8 g_BattleActionRowIconUs[];

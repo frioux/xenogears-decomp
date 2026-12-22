@@ -280,10 +280,14 @@ extern BattlePulseWork *g_BattlePulseTrianglePrims;
 typedef struct {
     /* 0x000 */ BattlePrimPoolSlot slots[BATTLE_PRIM_POOL_SLOT_COUNT];
     /* 0x380 */ u8 unk380[0x14];
-    /* 0x394 */ u16 workWords[0x208]; // the battle VM's word array, indexed by the script's operand
+    /* 0x394 */ u16 workWords[0x208]; // the battle VM's word array, indexed by the script's operand; word 0 and words 0x10 to 0x12 also tell the overlay the battle's outcome (0xFF) and which party slots are down
     /* 0x7A4 */ POLY_FT4 prims[2];
     /* 0x7F4 */ u8 primIndex;
-} BattlePrimPool; // Size: 0x7F5
+    /* 0x7F5 */ u8 unk7F5[0xB];
+    /* 0x800 */ u8 unk800; // cleared before the disc change overlay runs
+} BattlePrimPool; // Size: 0x801 (lower bound)
+
+extern BattlePrimPool *g_BattlePrimPool;
 
 // VRAM x of the text texture page the battle text slots are loaded into and drawn from.
 #define BATTLE_TEXT_TEX_PAGE_X 0x3C0

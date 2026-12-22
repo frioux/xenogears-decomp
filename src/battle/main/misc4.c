@@ -92,7 +92,7 @@ void BattleSetPendingActorMask(u8 actorSlot, u8 argIndex, u8 targetSlot) {
 void BattleQueueCommandF9(u8 actorSlot, u8 argIndex, u8 targetSlot) {
     g_BattleStateWork.commands[g_BattleCommandQueue->count].command = 0xF9;
     BattleCommitQueuedCommand(actorSlot, argIndex);
-    g_BattleActorCountdownState[actorSlot] = 0xFF;
+    g_BattleTurnState.countdownStates[actorSlot] = 0xFF;
     g_BattleSlotScriptFlags[actorSlot - MAX_PARTY_MEMBERS].removed = 1;
     g_BattleWorkBlock.slots[actorSlot].activeEffectFlags1 &= 0x8000;
 }

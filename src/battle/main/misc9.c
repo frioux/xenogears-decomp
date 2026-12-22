@@ -1,5 +1,6 @@
 #include "common.h"
 #include "battle/actor.h"
+#include "battle/battle_work.h"
 #include "battle/state.h"
 #include "battle/menu.h"
 #include "battle/script.h"
@@ -13,11 +14,6 @@
 // per non-party actor slot, which is what the loops that start at MAX_PARTY_MEMBERS walk.
 #define BATTLE_OTHER_SLOT_COUNT (BATTLE_ACTOR_SLOT_COUNT - MAX_PARTY_MEMBERS)
 
-// The word array BattleWriteWorkBufferWord addresses inside the block
-// g_BattlePrimPool points at (misc1.c writes word 0 of it).
-#define BATTLE_WORK_BUFFER_OFFSET 0x394
-
-extern u8 *g_BattlePrimPool;
 extern u8 *g_BattleSlotParamTable;
 extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
 
@@ -258,7 +254,7 @@ void BattleDwordRegDivImm(BattleCommand **ppCmd, u8 slot) {
 void BattleWriteWorkBufferWord(BattleCommand **ppCmd) {
     BattleCommand *pCmd = *ppCmd;
 
-    ((u16 *)(g_BattlePrimPool + BATTLE_WORK_BUFFER_OFFSET))[pCmd->operand1] = pCmd->operand2;
+    g_BattlePrimPool->workWords[pCmd->operand1] = pCmd->operand2;
 }
 void BattleSetPartyCommandDisabled(BattleCommand **ppCmd) {
     u8 set = (*ppCmd)->operand2 != 0;

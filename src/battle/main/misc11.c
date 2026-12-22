@@ -8,15 +8,7 @@
 #include "battle/menu.h"
 #include "battle/scene.h"
 
-// Candidate scan order for target selection.
-typedef struct {
-    /* 0x0 */ u8 cursor;     // next entry of order[] to consider
-    /* 0x1 */ u8 order[0xB]; // slot ids, in candidate order
-} BattleTargetOrder; // Size: 0xC
 
-
-extern u8 *g_BattlePrimPool;
-extern BattleTargetOrder g_BattleTurnScan;
 extern u8 g_BattleAutoCommandRunning;
 extern u8 g_BattleGaugeMarkYOffsets[][6];
 extern s32 g_BattlePrimStartIndex[];
@@ -35,9 +27,6 @@ extern void BattleRollAutoCommand(u8 slot, u8 *pInfo, u8 *pField);
 extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
 extern u8 g_BattleExitState;
 extern u8 g_BattleMenuEventHistory;
-// Two rows of one u16 per slot: the display values, then the countdown timers
-// (g_BattleSlotCountdownTimers, row 1).
-extern u16 g_BattleSlotCountdownStarts[][11];
 extern void BattleNoOpCallback(); // called without a prototype
 extern s32 BattleHandleAttackInput(u32 slot);
 
@@ -350,31 +339,28 @@ void BattleRunSlotTurnMenu(u8 slot) {
         BattleReleaseSpriteColumnWork(slot);
         BattleReleaseEffectSlotIfChar4(slot);
     }
-    g_BattleSlotCountdownStarts[1][slot] = g_BattleSlotCountdownStarts[0][slot];
+    g_BattleTurnState.countdowns[slot] = g_BattleTurnState.countdownStarts[slot];
     g_BattleDisplayState->statRedrawPending[slot] = 1;
     g_BattleQueuedCommandsRunning = 0;
 }
 
 s32 BattleFindLowestCountdownOtherSlot(u8 slot) {
     s32 best = 0xFF;
-    s32 i = g_BattleTurnScan.cursor;
+    s32 i = g_BattleTurnState.scanCursor;
     s32 bestSlot;
     s32 candidate;
-    // g_BattleSlotCountdownTimers is 0x2F bytes past the ring; retail forms the
-    // table off the ring base (addiu t3,v0,0x2F), so naming the symbol costs 4 bytes.
-    s16 *pTimers = (s16 *)((u8 *)&g_BattleTurnScan + 0x2F);
 
     do {
-        candidate = g_BattleTurnScan.order[i];
+        candidate = g_BattleTurnState.scanOrder[i];
         i++;
-        if (pTimers[candidate] < best && candidate != slot) {
+        if (g_BattleTurnState.countdowns[candidate] < best && candidate != slot) {
             bestSlot = candidate;
-            best = *(u8 *)&pTimers[candidate];
+            best = *(u8 *)&g_BattleTurnState.countdowns[candidate];
         }
-        if (i == sizeof(g_BattleTurnScan.order)) {
+        if (i == sizeof(g_BattleTurnState.scanOrder)) {
             i = 0;
         }
-    } while (i != g_BattleTurnScan.cursor);
+    } while (i != g_BattleTurnState.scanCursor);
     return bestSlot;
 }
 
@@ -395,10 +381,7 @@ void BattleFinishCommandAndFreeMenuAssets(void) {
 }
 
 void BattleSetActorFlag34(u8 index) {
-    u8 *pEntry = g_BattlePrimPool;
-
-    pEntry += index * 0x38;
-    pEntry[0x34] = 1;
+    g_BattlePrimPool->slots[index].unk34 = 1;
 }
 
 void BattleRunAutoSlotCommand(u8 slot) {

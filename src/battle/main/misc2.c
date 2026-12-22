@@ -15,14 +15,12 @@
 
 extern u8 g_DebugPageIndex;
 extern s32 g_BattleRenderString;
-extern BattlePrimPool *g_BattlePrimPool;
 extern s32 g_BattlePrimStartIndex[];
 extern void *g_BattleSpriteArchive;
 // the per-slot table family (stride 0x170) seen from the slot's value pair:
 // state.fuel is the slot's current value, state.maxFuel the value it is filled to
 // the same table family seen from its other fields: the entry's +0x50 word and the
 // two +0xA8 words, indexed 0xB8 words apart (the 0x170-byte stride)
-extern s16 g_BattleSlotCountdownTimers[];
 extern BattleSlotGraphics *g_BattleSlotGraphics[];
 
 extern BattleDrawState g_BattleDrawState __asm__("g_BattleCurOT");
@@ -375,14 +373,8 @@ void BattleAddThreePrimLists(void) {
 }
 
 void BattleAddPackagePrimAndString(void) {
-    BattlePrimPool *pPool;
-    s32 off;
-
     if (g_BattleDisplayState->packagePending != 0) {
-        pPool = g_BattlePrimPool;
-        // the cast over the sum keeps retail's product-first addu; &pPool->prims[i] is base-first (99.74%)
-        off = pPool->primIndex * sizeof(POLY_FT4) + 0x7A4;
-        AddPrim(g_BattleCurOT[0] + 4, (u8 *)(off + (s32)pPool));
+        AddPrim(g_BattleCurOT[0] + 4, &g_BattlePrimPool->prims[g_BattlePrimPool->primIndex]);
     }
 
     if (g_BattleDisplayState->stringPending != 0) {
@@ -471,7 +463,7 @@ void BattleBuildPartyGaugePrims(void) {
                 width[slot] = 0;
             }
             if (g_BattleDisplayState->panelMode[slot] == 0) {
-                width[slot] = (100 - (g_BattleSlotCountdownTimers[slot] * 100) / g_BattleSlotCountdownTimers[slot - 0xB]) * 5600 / 10000;
+                width[slot] = (100 - (g_BattleTurnState.countdowns[slot] * 100) / g_BattleTurnState.countdownStarts[slot]) * 5600 / 10000;
                 setXY4(&g_BattleGraphicsWork->gaugeBars[slot * 2 + g_BattlePrimStartIndex[0]],
                        g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + slot] + slot * 0x60 + 0x2D, 0x1A,
                        slot * 0x60 + (g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + slot] + 0x2C) + ((u16)width[slot] + 1), 0x1A,
@@ -489,7 +481,7 @@ void BattleBuildPartyGaugePrims(void) {
                 g_BattleGraphicsWork->gaugeBars[slot * 2 + g_BattlePrimStartIndex[0]].clut = clut;
                 g_BattleDisplayState->panelActive[slot] = 1;
             } else {
-                width[slot] = (100 - g_BattleSlotCountdownTimers[slot]) * 5600 / 10000;
+                width[slot] = (100 - g_BattleTurnState.countdowns[slot]) * 5600 / 10000;
                 if (g_BattleSlotInGear[flagsOff] != 0 && g_BattleWorkBlock.characterIds[slot] != 7) {
                     width[slot] = (g_BattleWorkBlock.slots[slot].state.fuel * 100 / g_BattleWorkBlock.slots[slot].state.maxFuel) * 5600 / 10000;
                 }
