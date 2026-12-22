@@ -27,10 +27,8 @@ extern void SystemStringClearLineOffset(void* pString);
 // Field's own pad button state, filled by FieldPollControllers.
 extern u_short g_FieldButtonsPressedOnce;
 
-// The clip rects of the sixteen draw modes below, and the halfword view of the
-// same table the window code seeds with x and w.
+// The clip rects of the sixteen draw modes below.
 extern RECT g_FieldTextBoxDrawModeRects[];
-extern short D_800AFC84[];
 // Two render contexts of sixteen draw modes each.
 extern DR_MODE D_800B1DF4[2][0x10];
 extern int g_FieldTextBoxAllocationStates[4];
@@ -62,144 +60,21 @@ void FieldTextBoxUpdateCursorInput(int index, u_long* pOt, int ctx) {
     }
 }
 
-// PARKED 97.80% (round 543): 588 bytes against retail's 584, 147 insns against
-// 146. Everything matches except the preheader of the second rect family, where
-// one surplus `move` remains. Retail anchors that pair on the +0 (w) giv
-// (lui s2,%hi(D_800AFC84); addiu s2,s2,%lo; addiu s3,s2,-4), this body does too,
-// but materialises the symbol into $v0 and then copies it (lui v0 / addiu v0 /
-// sw s2 / move s2,v0 / addiu s3,s2,-4 = 4 insns) because the +0 giv here is a
-// DEST_REG giv created by the pClip assignment, and loop.c inits those with a
-// copy where a DEST_ADDR giv gets the bare set (reg)(symbol_ref). The nine other
-// diff rows are the s2/s3 numbering that follows from the extra move; the eight
-// stores and their order, both GetTPage/SetDrawMode pairs, the latches, the
-// 4-box loop and the 0x48 frame are instruction-identical.
-// Measured this round: the pClip local assigned INSIDE the loop is what flips
-// the anchor from the -4 giv to the +0 one with the store order (y, x, h, w)
-// intact, 97.46 -> 97.80; pClip = D_800AFC84 + i * 4 is byte-identical to
-// &D_800AFC84[i * 4]; the same local assigned BEFORE the loop with pClip[i * 4]
-// at the stores is 94.23 / 588 / 147 (a pointer live across the loop takes a
-// second callee-saved register and the D_800B1DF4 pair rotates to s5/s6).
-// From round 534, still valid: the whole D_800AFC84 halfword view with no pRect
-// 92.89 / 604 / 151; one g_FieldTextBoxDrawModeRects[] RECT array for all four stores 87.63 /
-// 608 / 152; the old two-symbol form 82.05 / 624 / 156; pRect->x for the x
-// store 92.06 / 576 / 144 (two short - the x giv is real). The y/h stores must
-// go through a RECT* local assigned in the body, which keeps that base
-// recomputed per iteration and shared with the SetDrawMode argument; the two
-// draw modes are &D_800B1DF4[0][i] / [1][i] on the [2][0x10] array.
-// Round 555 (re-measured, unchanged): 97.80 / 588 / 147. The one surplus instruction
-// is the preheader `la`: gcc emits lui v0,%hi(D_800AFC84) / addiu v0,%lo / move s2,v0,
-// while retail's hi/lo pair lands in s2 itself (lui s2 / addiu s2) and only the derived
-// giv follows (addiu s3,s2,-4, which this body already gets right). The invariant symbol
-// pseudo in front of the loop is a preheader-only value, so the allocator hands it $v0
-// and the giv init has to copy; retail's compile had no separate `same` pseudo for the
-// base. Measured this round: the same store order with direct subscripts
-// `D_800AFC84[i*4-2]` / `D_800AFC84[i*4]` and no pClip is 97.46 / 588 / 147 - the copy is
-// still there, and gcc then anchors the family at D_800AFC84-4, so the anchor symbol is
-// pClip's doing but the copy survives both spellings; declaring pClip above pRect instead
-// of below it is byte-identical to this body. So the residual is which pseudo holds the
-// invariant, not the source expression.
-// Next idea if this is picked up again: get the +0 giv recorded as a DEST_ADDR
-// giv (first address in the body a store at the +4 symbol) without changing the
-// store order, or find a DEST_REG spelling whose init cc1 emits as a bare set.
-// PARKED 97.80% (round 555, see the note above): 588 bytes against retail's 584, 147 insns against 146.
-// Round 605 (re-measured 97.80 / 588 / 147, unchanged). Three store-address spellings
-// tried, all dead, so the surplus copy is not a spelling of the clip stores:
-// (a) a second pointer local for the -4 store (pClipPrev = &D_800AFC84[i*4-2], both
-// clip stores through pointers, so the loop holds NO symbolic mem ref of D_800AFC84)
-// is BYTE-IDENTICAL to this body - the pseudo cse2 folds into the copy is not created
-// by the in-loop subscript; (b) pClip[-2] / pClip[0] (one giv, displacement) is
-// 92.05 / 576 / 144 and rotates the D_800B1DF4 pair to s3, so the -4 giv is real
-// (matches round 534); (c) pClipPrev = pClip - 2 in the body folds to (b) exactly.
-// New datum for the next attempt: retail DOES pay this copy on the OTHER pair in the
-// same preheader (lui v0,%hi(D_800B1DF4) / addiu v0 / addiu s5,v0,192 / move s4,v0),
-// so gcc's preheader temp is coalesced into the anchor register for the AFC84 pair
-// only - the temp has one fewer use there. That use count, not the C expression, is
-// the quantity to attack.
-// PARKED 97.80% (round 640, re-measured: 588 bytes / 147 insns against retail
-// 584 / 146). One surplus preheader `move`: retail sets the D_800AFC84 giv's own
-// register (lui s2,%hi / addiu s2,%lo) and derives the -4 giv (addiu s3,s2,-4);
-// this body materialises the invariant into $v0 and copies (lui v0 / addiu v0 /
-// move s2,v0), because loop.c keeps a preheader temp for the symbol instead of
-// coalescing it into the giv register. Everything else - both store orders, the
-// eight sh's, both GetTPage/SetDrawMode pairs, the four-box loop, the 0x48 frame,
-// the callee-saved set - is instruction-identical.
-// Round 640 exhausted the remaining handles: PERMUTER_NONE (839 iterations,
-// base=177 unchanged, 3 min, -j 2) so it is not permutable; try_flags screens put
-// FieldTextBoxInitialize at 97.80 under gcc-2.6.0 (and break every matched
-// function of the unit: FieldTextBoxUpdateCursorInput 97.69, FieldProjectActorPointToScreen
-// 98.40) and at 71.06 under gcc-2.7.2-cdk, so the unit preset (Default) is right
-// and the residual is not a compiler-version signature. Prior rounds' dead
-// spellings are in the two notes above (pointer locals for both clip stores,
-// pClip[-2]/pClip[0], pClip-2, direct subscripts, RECT view of all four stores).
-// Next idea only if the preheader temp's use count can be moved: retail pays the
-// same copy on the D_800B1DF4 pair (2 uses) and not on AFC84 (1 use), so the
-// quantity is how many giv inits share the invariant pseudo.
-// Round 660 (third lane, re-measured 97.80 / 588 / 147, unchanged): the loop body's
-// statement order is not the handle - swapping the two pointer-local assignments
-// (pRect before pClip) is byte-identical, so the copy is decided after cse holds
-// both address pseudos. Do not un-park this body again without a new mechanism; the
-// only route left is local-alloc coalescing a one-use symbol temp into the giv.
-// Round 696 (re-measured LIVE, unchanged at 97.80 / 588 bytes / 147 insns against retail
-// 584 / 146, the single surplus preheader `move s2,v0`). Two measurements, the first one
-// NAMES the mechanism: writing the +0 clip store as a source pointer incremented in the
-// body (`pClip = D_800AFC84;` before the loop, `pClip += 4;` last in it, so the giv is a
-// DEST_REG one) DOES give retail's bare `lui s2,%hi(D_800AFC84) / addiu s2,s2,%lo` with no
-// copy - proving the copy is the DEST_ADDR giv's shared symbol temp, not loop.c's movable -
-// but it re-rotates the whole callee-saved map (the pRect base becomes its own la inside the
-// loop, the D_800B1DF4 pair moves to s3/s4, pClip's increment lands in the body): 82.58 /
-// 588 / 147, 63 differing lines. And giving the -4 store its own symbol base
-// (`((short*)g_FieldTextBoxDrawModeRects)[i * 4]`, the same address by the array's own layout) makes cse fold
-// BOTH views into the pRect chain - the D_800AFC84 giv disappears and the second la moves
-// into the loop body: 92.06 / 576 / 144. So both clip stores must stay `D_800AFC84`
-// subscript expressions for retail's two 8-byte-stride givs to exist at all, and with them
-// the shared symbol temp is unavoidable on this compiler.
-// Round 705 (redo lane, re-measured LIVE 97.80 / 588 / 147, unchanged): the surplus copy is
-// specific to the SYMBOL-SUBSCRIPT form of the giv init, measured from both sides now.
-// (a) An INVARIANT base pointer (`short* pClip = D_800AFC84;` before the loop, then
-// `pClip[i*4]` and `pClip[i*4-2]` in the body) DOES put the la straight into the giv register
-// with no copy, but loop.c then folds the two givs into ONE with a -4 displacement
-// (`sh zero,-4(s1)` / `sh s5,0(s1)`, one latch increment): 95.68 / 576 / 144, exactly retail's
-// second init and second increment short.
-// (b) That pointer at the +0 store with the symbol subscript left at the -4 store is the bare
-// `lui s2,%hi / addiu s2,%lo` - copy gone - but the -4 address becomes a DEST_ADDR giv
-// re-formed per iteration (`lui v0,%hi(g_FieldTextBoxDrawModeRects)` in the body): 94.23 / 588 / 147.
-// (c) TWO invariant pointers (`pClip` and `pClipPrev = D_800AFC84 - 2`), which should defeat
-// the fold, are BYTE-IDENTICAL to this body (same 11 differing lines, 588 / 147).
-// So retail needs one giv init emitted as a movable (which coalesces into s2) AND a second one
-// derived from it in the preheader (which does not fold into a displacement), and no source
-// spelling measured gives both: the movable form folds the pair, the symbol form copies.
-// PARKED 97.80% (round 714, sixth lane, re-measured LIVE): 588 bytes / 147 insns against retail 584 / 146. Residual unchanged: the preheader symbol materialisation for the D_800AFC84 giv pair.
-// PARKED 97.80% (round 741, seventh lane, re-measured LIVE before re-parking): 588 bytes / 147 insns
-// against retail 584 / 146, the same single surplus preheader `move s2,v0`. Every spelling on the
-// levers entry a-invariant-global-as-an-array-element-hoists-to-a-copy and on rounds 605/640/660/696/705/714
-// is measured dead; do not un-park this body again for a spelling.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", FieldTextBoxInitialize);
-#else
 void FieldTextBoxInitialize(void) {
     int i;
     RECT rect;
-    RECT* pRect;
-    short* pClip;
 
-    rect.y = 0;
-    rect.x = 0;
-    rect.h = 0xFF;
-    rect.w = 0xFF;
+    rect.x = rect.y = 0;
+    rect.w = rect.h = 0xFF;
 
     for (i = 0; i < 16; i++) {
-        pClip = &D_800AFC84[i * 4];
-        pRect = &g_FieldTextBoxDrawModeRects[i];
-        pRect->y = 0;
-        D_800AFC84[i * 4 - 2] = 0;
-        pRect->h = 0xFF;
-        *pClip = 0xFF;
-        pRect->y = 0;
-        D_800AFC84[i * 4 - 2] = 0;
-        pRect->h = 0xFF;
-        *pClip = 0xFF;
-        SetDrawMode(&D_800B1DF4[0][i], NULL, 0, GetTPage(0, 0, 0x380, 0x100), pRect);
-        SetDrawMode(&D_800B1DF4[1][i], NULL, 0, GetTPage(0, 0, 0x380, 0x100), pRect);
+        // The original sets each rect twice.
+        g_FieldTextBoxDrawModeRects[i].x = g_FieldTextBoxDrawModeRects[i].y = 0;
+        g_FieldTextBoxDrawModeRects[i].w = g_FieldTextBoxDrawModeRects[i].h = 0xFF;
+        g_FieldTextBoxDrawModeRects[i].x = g_FieldTextBoxDrawModeRects[i].y = 0;
+        g_FieldTextBoxDrawModeRects[i].w = g_FieldTextBoxDrawModeRects[i].h = 0xFF;
+        SetDrawMode(&D_800B1DF4[0][i], NULL, 0, GetTPage(0, 0, 0x380, 0x100), &g_FieldTextBoxDrawModeRects[i]);
+        SetDrawMode(&D_800B1DF4[1][i], NULL, 0, GetTPage(0, 0, 0x380, 0x100), &g_FieldTextBoxDrawModeRects[i]);
     }
 
     for (i = 0; i < 4; i++) {
@@ -219,7 +94,6 @@ void FieldTextBoxInitialize(void) {
         SetDrawMode(&g_FieldTextBoxes[i].drawModes[1], NULL, 0, GetTPage(0, 0, 0x300, 0x100), &rect);
     }
 }
-#endif
 
 
 
