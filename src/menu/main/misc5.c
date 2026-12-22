@@ -38,7 +38,6 @@ extern void MenuAddUnk434Prims(void);
 extern void MenuAddUnk438Prims(void);
 
 void MenuRenderWindow(s32 menuIndex, u_char hasScrollBar) {
-    s32 primOffset;
     MenuWindow* pWindow;
     s32 i;
     long interpolated;
@@ -78,11 +77,8 @@ void MenuRenderWindow(s32 menuIndex, u_char hasScrollBar) {
                   (long*)&pWindow->polysBackground[pWindow->renderContext].x1,
                   (long*)&pWindow->polysBackground[pWindow->renderContext].x2,
                   (long*)&pWindow->polysBackground[pWindow->renderContext].x3, &interpolated, &flag);
-    primOffset = 0x70;
-    AddPrim((void*)((u32)g_Menu->pGfxEnv + (primOffset + pWindow->zIndex * sizeof(u32))),
-            &pWindow->polysBackground[pWindow->renderContext]);
-    AddPrim((void*)((u32)g_Menu->pGfxEnv + (primOffset + pWindow->zIndex * sizeof(u32))),
-            &pWindow->drawModes[pWindow->renderContext]);
+    AddPrim(&g_Menu->pGfxEnv->ot[pWindow->zIndex], &pWindow->polysBackground[pWindow->renderContext]);
+    AddPrim(&g_Menu->pGfxEnv->ot[pWindow->zIndex], &pWindow->drawModes[pWindow->renderContext]);
 }
 
 void MenuRenderWindows(void) {
@@ -114,13 +110,11 @@ void MenuRenderWindows(void) {
 
 void MenuAddUnk4E0Prims(void) {
     s32 i;
-    u32 offset;
 
     for (i = 0; i < 4; i++) {
         if (g_Menu->pManager->shouldRenderStrings4E0[i]) {
-            offset = i * sizeof(MenuString) + 0x4E0;
             AddPrim(&g_Menu->pGfxEnv->ot[4],
-                    (void*)(offset + (u32)g_Menu + g_Menu->titleStrings[i].renderContext * 40));
+                &g_Menu->titleStrings[i].polys[g_Menu->titleStrings[i].renderContext]);
         }
     }
 }
@@ -134,13 +128,11 @@ void MenuDelayLoop8(void) {
 
 void MenuAddSubMenuStringPrims(void) {
     s32 i;
-    u32 offset;
 
     for (i = 0; i < 6; i++) {
         if (g_Menu->pManager->shouldRenderSubMenuChoiceStrings[i] && g_Menu->subMenuChoiceStrings[i].hasVertices) {
-            offset = i * sizeof(MenuString) + 0xAE0;
-            MenuRenderTransformedQuads(1, (SVECTOR*)(offset + (u32)g_Menu + 0x50),
-                          (POLY_FT4*)(offset + (u32)g_Menu), g_Menu->subMenuChoiceStrings[i].renderContext);
+            MenuRenderTransformedQuads(1, g_Menu->subMenuChoiceStrings[i].vertices, g_Menu->subMenuChoiceStrings[i].polys,
+                g_Menu->subMenuChoiceStrings[i].renderContext);
         }
     }
 }
@@ -154,36 +146,30 @@ void MenuDelayLoop6(void) {
 
 void MenuAddUnk10E0Prims(void) {
     s32 i;
-    u32 offset;
 
     for (i = 0; i < 8; i++) {
         if (g_Menu->pManager->shouldRenderStrings10E0[i]) {
-            offset = i * sizeof(MenuString) + 0x10E0;
-            MenuRenderTransformedQuads(1, (SVECTOR*)(offset + (u32)g_Menu + 0x50), (POLY_FT4*)(offset + (u32)g_Menu),
-                          g_Menu->itemRowStrings[i].renderContext);
+            MenuRenderTransformedQuads(1, g_Menu->itemRowStrings[i].vertices, g_Menu->itemRowStrings[i].polys,
+                g_Menu->itemRowStrings[i].renderContext);
         }
     }
 }
 
 void MenuAddUnk14E0Prims(void) {
     s32 i;
-    u32 offset;
 
     for (i = 0; i < 6; i++) {
         if (g_Menu->pManager->shouldRenderStrings14E0[i]) {
-            offset = i * sizeof(MenuString) + 0x14E0;
-            MenuRenderTransformedQuads(1, (SVECTOR*)(offset + (u32)g_Menu + 0x50), (POLY_FT4*)(offset + (u32)g_Menu),
-                          g_Menu->characterRowStrings[i].renderContext);
+            MenuRenderTransformedQuads(1, g_Menu->characterRowStrings[i].vertices, g_Menu->characterRowStrings[i].polys,
+                g_Menu->characterRowStrings[i].renderContext);
         }
     }
 }
 
 void MenuAddUnk17E0Prim(void) {
-    u32 offset;
 
     if (g_Menu->pManager->shouldRenderStrings17E0[0]) {
-        offset = g_Menu->unk17E0[0].renderContext * 40 + 0x17E0;
-        AddPrim(&g_Menu->pGfxEnv->ot[4], (void*)(offset + (u32)g_Menu));
+        AddPrim(&g_Menu->pGfxEnv->ot[4], &g_Menu->unk17E0[0].polys[g_Menu->unk17E0[0].renderContext]);
     }
 }
 
@@ -217,12 +203,10 @@ void MenuAddUnk18E0Prims(void) {
 
 void MenuAddUnk1BE0Prims(void) {
     s32 i;
-    u32 offset;
 
     for (i = 0; i < 4; i++) {
         if (g_Menu->pManager->shouldRenderStrings1BE0[i]) {
-            offset = i * sizeof(MenuString) + 0x1BE0;
-            AddPrim(&g_Menu->pGfxEnv->ot[4], (void*)(offset + (u32)g_Menu + g_Menu->unk1BE0[i].renderContext * 40));
+            AddPrim(&g_Menu->pGfxEnv->ot[4], &g_Menu->unk1BE0[i].polys[g_Menu->unk1BE0[i].renderContext]);
         }
     }
 }
@@ -287,127 +271,98 @@ void MenuAddShoulderButtonPrims(void) {
 
 void MenuAddUnk42CPrims(void) {
     s32 i;
-    u32 offset;
-    u32 offset2;
 
     if (g_Menu->pManager->shouldRenderUnk42C == 0) {
         return;
     }
     for (i = 0; i < 16; i++) {
         if (g_Menu->pItemRows->shouldRenderRows[i]) {
-            offset = i * sizeof(MenuString);
-            MenuRenderTransformedQuads(1, (SVECTOR*)(offset + (u32)g_Menu->pItemRows + 0x50),
-                          (POLY_FT4*)(offset + (u32)g_Menu->pItemRows),
-                          ((u8*)(offset + (u32)g_Menu->pItemRows))[0x7D]);
-            offset2 = i * sizeof(MenuString) + 0x800;
-            MenuRenderTransformedQuads(1, (SVECTOR*)(offset2 + (u32)g_Menu->pItemRows + 0x50),
-                          (POLY_FT4*)(offset2 + (u32)g_Menu->pItemRows),
-                          ((u8*)((u32)g_Menu->pItemRows + offset))[0x87D]);
+            MenuRenderTransformedQuads(1, g_Menu->pItemRows->itemNameStrings[i].vertices, g_Menu->pItemRows->itemNameStrings[i].polys,
+                g_Menu->pItemRows->itemNameStrings[i].renderContext);
+            MenuRenderTransformedQuads(1, g_Menu->pItemRows->itemQuantityStrings[i].vertices, g_Menu->pItemRows->itemQuantityStrings[i].polys,
+                g_Menu->pItemRows->itemQuantityStrings[i].renderContext);
         }
     }
     if (g_Menu->pItemRows->shouldRenderPrimGroup) {
-        MenuRenderTransformedQuads(1, (SVECTOR*)((u32)g_Menu->pItemRows + 0x1050), (POLY_FT4*)((u32)g_Menu->pItemRows + 0x1000),
-                      ((u8*)g_Menu->pItemRows)[0x107D]);
-        MenuRenderTransformedQuads(1, (SVECTOR*)((u32)g_Menu->pItemRows + 0x10D0), (POLY_FT4*)((u32)g_Menu->pItemRows + 0x1080),
-                      ((u8*)g_Menu->pItemRows)[0x10FD]);
-        MenuRenderTransformedQuads(1, (SVECTOR*)((u32)g_Menu->pItemRows + 0x1150), (POLY_FT4*)((u32)g_Menu->pItemRows + 0x1100),
-                      ((u8*)g_Menu->pItemRows)[0x117D]);
+        MenuRenderTransformedQuads(1, g_Menu->pItemRows->primGroupStrings[0].vertices, g_Menu->pItemRows->primGroupStrings[0].polys,
+            g_Menu->pItemRows->primGroupStrings[0].renderContext);
+        MenuRenderTransformedQuads(1, g_Menu->pItemRows->primGroupStrings[1].vertices, g_Menu->pItemRows->primGroupStrings[1].polys,
+            g_Menu->pItemRows->primGroupStrings[1].renderContext);
+        MenuRenderTransformedQuads(1, g_Menu->pItemRows->primGroupStrings[2].vertices, g_Menu->pItemRows->primGroupStrings[2].polys,
+            g_Menu->pItemRows->primGroupStrings[2].renderContext);
     }
 }
 void MenuAddUnk430Prims(void) {
-    u32 offset;
     s32 i;
-    u32 offset2;
-    u32 offset3;
 
     if (g_Menu->pManager->shouldRenderPanel[0] == 0) {
         return;
     }
-    for (i = 0, offset2 = 0x700; i < 14; i++, offset2 += sizeof(MenuString)) {
-        if (((u8*)((u32)g_Menu->unk430 + i))[0x1084]) {
-            offset = i * sizeof(MenuString);
-            MenuRenderTransformedQuads(1, (SVECTOR*)(offset + (u32)g_Menu->unk430 + 0x50),
-                          (POLY_FT4*)(offset + (u32)g_Menu->unk430),
-                          ((u8*)(offset + (u32)g_Menu->unk430))[0x7D]);
-            MenuRenderTransformedQuads(1, (SVECTOR*)(offset2 + (u32)g_Menu->unk430 + 0x50),
-                          (POLY_FT4*)(offset2 + (u32)g_Menu->unk430),
-                          ((u8*)((u32)g_Menu->unk430 + offset))[0x77D]);
+    for (i = 0; i < 14; i++) {
+        if (g_Menu->unk430->columnFlags[i]) {
+            MenuRenderTransformedQuads(1, g_Menu->unk430->strings[i].vertices, g_Menu->unk430->strings[i].polys,
+                g_Menu->unk430->strings[i].renderContext);
+            MenuRenderTransformedQuads(1, g_Menu->unk430->strings[i + 14].vertices, g_Menu->unk430->strings[i + 14].polys,
+                ((MenuUnk430RowStrings*)g_Menu->unk430)->shadedRowStrings[i].renderContext);
         }
     }
-    if (((u8*)g_Menu->unk430)[0x1092]) {
-        MenuRenderTransformedQuads(1, (SVECTOR*)((u32)g_Menu->unk430 + 0xE50), (POLY_FT4*)((u32)g_Menu->unk430 + 0xE00),
-                      ((u8*)g_Menu->unk430)[0xE7D]);
-        MenuRenderTransformedQuads(1, (SVECTOR*)((u32)g_Menu->unk430 + 0xED0), (POLY_FT4*)((u32)g_Menu->unk430 + 0xE80),
-                      ((u8*)g_Menu->unk430)[0xEFD]);
-        for (i = 0, offset3 = 0xF00; i < 2; i++, offset3 += sizeof(MenuString)) {
-            MenuRenderTransformedQuads(1, (SVECTOR*)(offset3 + (u32)g_Menu->unk430 + 0x50),
-                          (POLY_FT4*)(offset3 + (u32)g_Menu->unk430),
-                          ((u8*)((u32)g_Menu->unk430 + (i << 7)))[0xF7D]);
+    if (g_Menu->unk430->shouldRenderColumnHeadings) {
+        MenuRenderTransformedQuads(1, g_Menu->unk430->strings[28].vertices, g_Menu->unk430->strings[28].polys,
+            g_Menu->unk430->strings[28].renderContext);
+        MenuRenderTransformedQuads(1, g_Menu->unk430->strings[29].vertices, g_Menu->unk430->strings[29].polys,
+            g_Menu->unk430->strings[29].renderContext);
+        for (i = 0; i < 2; i++) {
+            MenuRenderTransformedQuads(1, g_Menu->unk430->strings[i + 30].vertices, g_Menu->unk430->strings[i + 30].polys,
+                ((MenuUnk430RowStrings*)g_Menu->unk430)->headingStrings[i].renderContext);
         }
     }
-    MenuRenderTransformedQuads(1, (SVECTOR*)((u32)g_Menu->unk430 + 0x1050), (POLY_FT4*)((u32)g_Menu->unk430 + 0x1000),
-                  ((u8*)g_Menu->unk430)[0x107D]);
+    MenuRenderTransformedQuads(1, g_Menu->unk430->strings[32].vertices, g_Menu->unk430->strings[32].polys,
+        g_Menu->unk430->strings[32].renderContext);
 }
 void MenuAddUnk434Prims(void) {
     s32 i;
-    u32 offset2;
-    u32 offset;
 
     if (g_Menu->pManager->shouldRenderPanel[2] == 0) {
         return;
     }
-    for (i = 0, offset2 = 0x400; i < 8; i++, offset2 += sizeof(MenuString)) {
+    for (i = 0; i < 8; i++) {
         if (g_Menu->pCharacterSpriteRecords->shouldRenderRows[i]) {
-            offset = i * sizeof(MenuString);
-            MenuRenderTransformedQuads(1, (SVECTOR*)(offset + (u32)g_Menu->pCharacterSpriteRecords + 0x50),
-                          (POLY_FT4*)(offset + (u32)g_Menu->pCharacterSpriteRecords),
-                          ((u8*)(offset + (u32)g_Menu->pCharacterSpriteRecords))[0x7D]);
-            MenuRenderTransformedQuads(1, (SVECTOR*)(offset2 + (u32)g_Menu->pCharacterSpriteRecords + 0x50),
-                          (POLY_FT4*)(offset2 + (u32)g_Menu->pCharacterSpriteRecords),
-                          ((u8*)((u32)g_Menu->pCharacterSpriteRecords + offset))[0x47D]);
+            MenuRenderTransformedQuads(1, g_Menu->pCharacterSpriteRecords->unk0[i].vertices, g_Menu->pCharacterSpriteRecords->unk0[i].polys,
+                g_Menu->pCharacterSpriteRecords->unk0[i].renderContext);
+            MenuRenderTransformedQuads(1, g_Menu->pCharacterSpriteRecords->unk400[i].vertices, g_Menu->pCharacterSpriteRecords->unk400[i].polys,
+                g_Menu->pCharacterSpriteRecords->unk400[i].renderContext);
         }
     }
-    MenuRenderTransformedQuads(1, (SVECTOR*)((u32)g_Menu->pCharacterSpriteRecords + 0x850), (POLY_FT4*)((u32)g_Menu->pCharacterSpriteRecords + 0x800),
-                  ((u8*)g_Menu->pCharacterSpriteRecords)[0x87D]);
+    MenuRenderTransformedQuads(1, g_Menu->pCharacterSpriteRecords->unk800.vertices, g_Menu->pCharacterSpriteRecords->unk800.polys,
+        g_Menu->pCharacterSpriteRecords->unk800.renderContext);
     if (g_Menu->pCharacterSpriteRecords->shouldRenderStrings880[0]) {
         for (i = 0; i < 3; i++) {
-            offset2 = i * sizeof(MenuString) + 0x880;
-            MenuRenderTransformedQuads(1, (SVECTOR*)(offset2 + (u32)g_Menu->pCharacterSpriteRecords + 0x50),
-                          (POLY_FT4*)(offset2 + (u32)g_Menu->pCharacterSpriteRecords), g_Menu->pCharacterSpriteRecords->slotStrings[i].renderContext);
+            MenuRenderTransformedQuads(1, g_Menu->pCharacterSpriteRecords->slotStrings[i].vertices, g_Menu->pCharacterSpriteRecords->slotStrings[i].polys,
+                g_Menu->pCharacterSpriteRecords->slotStrings[i].renderContext);
         }
     }
 }
 
 void MenuAddUnk438Prims(void) {
-    u32 offset;
     s32 i;
-    u32 offset2;
-    u32 offset3;
-    u32 offset4;
 
     if (g_Menu->pManager->shouldRenderPanel[3] == 0) {
         return;
     }
-    for (i = 0, offset2 = 0x680; i < 13; i++, offset2 += sizeof(MenuString)) {
-        if (((u8*)((u32)g_Menu->unk438 + i))[0x2596]) {
-            offset = i * sizeof(MenuString);
+    for (i = 0; i < 13; i++) {
+        if (g_Menu->unk438->shouldRender[i]) {
             AddPrim(&g_Menu->pGfxEnv->ot[4],
-                    (POLY_FT4*)(offset + (u32)g_Menu->unk438 +
-                                ((u8*)(offset + (u32)g_Menu->unk438))[0x7D] * sizeof(POLY_FT4)));
+                &g_Menu->unk438->slotStrings[i].polys[g_Menu->unk438->slotStrings[i].renderContext]);
             AddPrim(&g_Menu->pGfxEnv->ot[4],
-                    (POLY_FT4*)(offset2 + (u32)g_Menu->unk438 +
-                                ((u8*)((u32)g_Menu->unk438 + offset))[0x7D] * sizeof(POLY_FT4)));
+                &g_Menu->unk438->numberStrings[i].polys[g_Menu->unk438->slotStrings[i].renderContext]);
         }
     }
-    MenuRenderTransformedQuads(1, (SVECTOR*)((u32)g_Menu->unk438 + 0xD50), (POLY_FT4*)((u32)g_Menu->unk438 + 0xD00),
-                  ((u8*)g_Menu->unk438)[0xD7D]);
-    for (i = 0, offset4 = 0x21D0, offset3 = 0xD80; i < 13; offset3 += 0x190, i++, offset4 += 0x48) {
-        MenuRenderString(((u8*)((u32)g_Menu->unk438 + i))[0x257C], (void*)(offset3 + (u32)g_Menu->unk438),
-                      ((u8*)((u32)g_Menu->unk438 + i))[0x2589]);
-        if (((u8*)((u32)g_Menu->unk438 + i))[0x25A3]) {
-            AddPrim(&g_Menu->pGfxEnv->ot[4],
-                    (POLY_G4*)(offset4 + (u32)g_Menu->unk438 +
-                               ((u8*)((u32)g_Menu->unk438 + i))[0x25B0] * sizeof(POLY_G4)));
+    MenuRenderTransformedQuads(1, g_Menu->unk438->unk0D00.vertices, g_Menu->unk438->unk0D00.polys,
+        g_Menu->unk438->unk0D00.renderContext);
+    for (i = 0; i < 13; i++) {
+        MenuRenderString(g_Menu->unk438->digitPrimCount[i], g_Menu->unk438->digitPrims[i][0], g_Menu->unk438->rowRenderContext[i]);
+        if (g_Menu->unk438->hasBar[i]) {
+            AddPrim(&g_Menu->pGfxEnv->ot[4], &g_Menu->unk438->bars[i][g_Menu->unk438->barPrimIndex[i]]);
         }
     }
 }

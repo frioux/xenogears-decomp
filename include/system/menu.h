@@ -562,6 +562,18 @@ typedef struct {
     /* 0x1093 */ u8 pad1093;
 } MenuUnk430Panel; // Size: 0x1094
 
+#define MENU_PANEL_SHADED_ROW_STRING 0xE // first of the shaded copies of the 0x430 panel's rows
+
+// The same panel's sprite records from MENU_PANEL_SHADED_ROW_STRING on, seen as their
+// own arrays: the shaded copy of the rows and the two heading strings, with the
+// column string records between them.
+typedef struct {
+    /* 0x0000 */ u8 unk0[0x700];
+    /* 0x0700 */ MenuString shadedRowStrings[MENU_PANEL_SHADED_ROW_STRING];
+    /* 0x0E00 */ MenuString columnStrings[2];
+    /* 0x0F00 */ MenuString headingStrings[2];
+} MenuUnk430RowStrings; // Size: 0x1000
+
 // Dressing-room rows: one per stat the room shows, each with its own MenuString and
 // stat-value bar.
 #define MENU_DRESSING_ROOM_ROW_COUNT 13

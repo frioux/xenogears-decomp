@@ -982,13 +982,8 @@ void MenuSetCellGridPanelState(u_char mode) {
     case MENU_DATA_INITIALIZE:
         g_Menu->pCellGrid = HeapAlloc(sizeof(MenuCellGridPanel), 0);
         bzero(g_Menu->pCellGrid, sizeof(MenuCellGridPanel));
-        // int-first address so the sum reaches $a0 as `addu a0,a0,v0`; every typed
-        // spelling (`->quads[i]`, `quads + i`, a u8* base) gives the swapped operands
-        // (measured: `&->quads[renderContext]` 99.96%, `->quads[renderContext].r0` 99.73%).
-        SetPolyF4((POLY_F4*)(g_Menu->renderContext * sizeof(POLY_F4) + (s32)g_Menu->pCellGrid));
-        (g_Menu->renderContext + ((MenuCellGridPanel*)g_Menu->pCellGrid)->quads)->r0 = 0xA0;
-        (g_Menu->renderContext + ((MenuCellGridPanel*)g_Menu->pCellGrid)->quads)->g0 = 0xA0;
-        (g_Menu->renderContext + ((MenuCellGridPanel*)g_Menu->pCellGrid)->quads)->b0 = 0;
+        SetPolyF4(&((MenuCellGridPanel*)g_Menu->pCellGrid)->quads[g_Menu->renderContext]);
+        setRGB0(&((MenuCellGridPanel*)g_Menu->pCellGrid)->quads[g_Menu->renderContext], 0xA0, 0xA0, 0);
         func_8002675C(g_Menu->resources, 0x160, ((MenuCellGridPanel*)g_Menu->pCellGrid)->glyphs12[0],
                       g_Menu->renderContext, 0xA0, 0x64, 0x1000);
         func_8002675C(g_Menu->resources, 0x161, ((MenuCellGridPanel*)g_Menu->pCellGrid)->glyphs2[0],

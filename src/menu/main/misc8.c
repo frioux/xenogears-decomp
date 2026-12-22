@@ -1107,7 +1107,7 @@ void MenuSetAllPrimsShadingMode(u_char arg0) {
 
     func_801E8F60(3, arg0);
     func_801E8F60(4, arg0);
-    pPoly = (POLY_FT4*)(g_Menu->pScrollHandle->renderContext * sizeof(POLY_FT4) + (u32)g_Menu->pScrollHandle);
+    pPoly = &g_Menu->pScrollHandle->polys[g_Menu->pScrollHandle->renderContext];
     MenuSetPrimShadingMode(pPoly, arg0);
     for (i = 0; i < 0x10; i++) {
         pRows = g_Menu->pItemRows->itemNameStrings;
@@ -1119,17 +1119,14 @@ void MenuSetAllPrimsShadingMode(u_char arg0) {
         }
     }
     for (i = 0; i < 2; i++) {
-        pPoly = (POLY_FT4*)(g_Menu->arrowCursors[i]->renderContext * sizeof(POLY_FT4) + (u32)g_Menu->arrowCursors[i]);
+        pPoly = &g_Menu->arrowCursors[i]->polys[g_Menu->arrowCursors[i]->renderContext];
         MenuSetPrimShadingMode(pPoly, arg0);
     }
-    pPoly = (POLY_FT4*)(g_Menu->pItemRows->primGroupStrings[0].renderContext * sizeof(POLY_FT4) +
-                        (u32)&g_Menu->pItemRows->primGroupStrings[0]);
+    pPoly = &g_Menu->pItemRows->primGroupStrings[0].polys[g_Menu->pItemRows->primGroupStrings[0].renderContext];
     MenuSetPrimShadingMode(pPoly, arg0);
-    pPoly = (POLY_FT4*)(g_Menu->pItemRows->primGroupStrings[1].renderContext * sizeof(POLY_FT4) +
-                        (u32)&g_Menu->pItemRows->primGroupStrings[1]);
+    pPoly = &g_Menu->pItemRows->primGroupStrings[1].polys[g_Menu->pItemRows->primGroupStrings[1].renderContext];
     MenuSetPrimShadingMode(pPoly, arg0);
-    pPoly = (POLY_FT4*)(g_Menu->pItemRows->primGroupStrings[2].renderContext * sizeof(POLY_FT4) +
-                        (u32)&g_Menu->pItemRows->primGroupStrings[2]);
+    pPoly = &g_Menu->pItemRows->primGroupStrings[2].polys[g_Menu->pItemRows->primGroupStrings[2].renderContext];
     MenuSetPrimShadingMode(pPoly, arg0);
     for (i = 0; i < 8; i++) {
         pPoly = &g_Menu->itemRowStrings[i].polys[g_Menu->itemRowStrings[i].renderContext];

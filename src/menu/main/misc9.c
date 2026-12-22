@@ -26,7 +26,6 @@
 // Row sprite records at the start of the 0x430 panel; 0xE..0x1B is the shaded copy
 // of the same rows that MenuSetUnk430PanelShading walks alongside them.
 #define MENU_PANEL_ROW_STRING_COUNT 0xC
-#define MENU_PANEL_SHADED_ROW_STRING 0xE
 // The one character with two weapon slots: its equipment panel carries a second
 // weapon slot group, which the left/right input and the weapon move below both
 // switch between.
@@ -60,16 +59,6 @@ extern u16 g_MenuEquipmentSlotRowY[][2];
 // group (14 columns each), right after g_MenuEquipmentSlotRowY's own 8 rows.
 extern u16 g_MenuPanelValueQuadX[][2];
 extern u16 g_MenuPanelValueQuadY[][2];
-
-// The same panel's sprite records from MENU_PANEL_SHADED_ROW_STRING on, seen as their
-// own arrays: the shaded copy of the rows and the two heading strings, with the
-// column string records between them.
-typedef struct {
-    /* 0x0000 */ u8 unk0[0x700];
-    /* 0x0700 */ MenuString shadedRowStrings[MENU_PANEL_SHADED_ROW_STRING];
-    /* 0x0E00 */ MenuString columnStrings[2];
-    /* 0x0F00 */ MenuString headingStrings[2];
-} MenuUnk430RowStrings; // Size: 0x1000
 
 // One 0x28-byte equipment slot record of pDressingRoom->pCharacterSlots[] (and of
 // pGearBlocks[], which uses the same layout), as far as this unit reaches it: the

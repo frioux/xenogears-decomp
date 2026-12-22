@@ -349,18 +349,12 @@ void MenuRenderSelectionCursor(void) {
 }
 void MenuRenderPointerCursors(void) {
     s32 i;
-    u32 offset;
-    MenuPointerCursors* pCursors;
 
     if (g_Menu->pManager->shouldRenderCursors) {
         for (i = 0; i < MENU_MAX_NUM_CURSORS; i++) {
-            pCursors = g_Menu->pCursors;
-            if (pCursors->shouldRender[i]) {
-                // The prim address is summed in integer space, then added to the block:
-                // a pointer sum here gives gcc the commuted `addu a1,a2,a1` retail does
-                // not have (99.74).
-                offset = (2 * i + pCursors->renderContexts[i]) * sizeof(POLY_FT4);
-                AddPrim(&g_Menu->pGfxEnv->ot[4], (void*)(offset + (u32)pCursors));
+            if (g_Menu->pCursors->shouldRender[i]) {
+                AddPrim(&g_Menu->pGfxEnv->ot[4],
+                        &g_Menu->pCursors->polysCursor[2 * i + g_Menu->pCursors->renderContexts[i]]);
             }
         }
     }
@@ -541,7 +535,7 @@ void MenuAddUnk5StringPrims(void) {
 void MenuAddCardSlotCellPrims(void) {
     s32 i;
     u8 character;
-    u8* pData;
+    MenuCellPrimBlock* pBlock;
     long interpolated;
     long flag;
 
@@ -560,18 +554,15 @@ void MenuAddCardSlotCellPrims(void) {
         if (!valid) {
             continue;
         }
-        pData = (u8*)g_Menu->pCellPrimBlocks[i];
-        *(u8*)(g_Menu->renderContext * 0x18 + (u32)pData + 0xB4) = ((u8*)g_Menu)[0x4D4];
-        *(u8*)(g_Menu->renderContext * 0x18 + (u32)pData + 0xB5) = ((u8*)g_Menu)[0x4D4];
-        *(u8*)(g_Menu->renderContext * 0x18 + (u32)pData + 0xB6) = ((u8*)g_Menu)[0x4D4];
-        RotTransPers4((SVECTOR*)(pData + 0xE0), (SVECTOR*)(pData + 0xE8), (SVECTOR*)(pData + 0xF0),
-                      (SVECTOR*)(pData + 0xF8),
-                      (long*)(g_Menu->renderContext * 0x18 + (u32)pData + 0xB8),
-                      (long*)(g_Menu->renderContext * 0x18 + (u32)pData + 0xBC),
-                      (long*)(g_Menu->renderContext * 0x18 + (u32)pData + 0xC0),
-                      (long*)(g_Menu->renderContext * 0x18 + (u32)pData + 0xC4), &interpolated, &flag);
-        AddPrim(&g_Menu->pGfxEnv->ot[4], (void*)&pData[g_Menu->renderContext * 0x18 + 0xB0]);
-        AddPrim(&g_Menu->pGfxEnv->ot[4], (void*)&pData[g_Menu->renderContext * 12 + 0x140]);
+        pBlock = g_Menu->pCellPrimBlocks[i];
+        setRGB0(&pBlock->shades[g_Menu->renderContext],
+                g_Menu->characterCellShade, g_Menu->characterCellShade, g_Menu->characterCellShade);
+        RotTransPers4(&pBlock->quadVerts[0], &pBlock->quadVerts[1], &pBlock->quadVerts[2], &pBlock->quadVerts[3],
+                      (long*)&pBlock->shades[g_Menu->renderContext].x0, (long*)&pBlock->shades[g_Menu->renderContext].x1,
+                      (long*)&pBlock->shades[g_Menu->renderContext].x2, (long*)&pBlock->shades[g_Menu->renderContext].x3,
+                      &interpolated, &flag);
+        AddPrim(&g_Menu->pGfxEnv->ot[4], &pBlock->shades[g_Menu->renderContext]);
+        AddPrim(&g_Menu->pGfxEnv->ot[4], &pBlock->drawModes[g_Menu->renderContext]);
     }
 }
 
