@@ -215,7 +215,7 @@ extern u32 g_WorldMapFadeLevel;
 extern u32 g_WorldMapRotationMatrixValid;
 extern s32 g_WorldMapAreaIndex;
 
-extern void WorldMapSetupPrimTemplates(void *, void *, int);
+extern int WorldMapSetupPrimTemplates(void *, void *, int);
 extern void WorldMapSetSpriteSetParent(int, int);
 extern void WorldMapInitSpriteGroupSprites(int, void *, void *);
 extern void WorldMapWrapPosition(VECTOR *);

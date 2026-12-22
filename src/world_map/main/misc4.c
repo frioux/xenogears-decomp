@@ -209,7 +209,7 @@ extern s32 g_WorldMapFadeLevel;
 extern s32 g_WorldMapCameraHeight;
 extern s32 g_WorldMapRotationMatrixValid;
 extern void WorldMapInitSpriteGroupSprites(s32, void *, s32);
-extern void WorldMapSetupPrimTemplates(WorldMapEntry *, POLY_FT4 *, s32);
+extern int WorldMapSetupPrimTemplates(WorldMapEntry *, POLY_FT4 *, s32);
 extern u8 *g_MenuSedsFile;
 extern void WorldMapWrapPosition(void *);
 extern s32 func_80093A5C(s32, s32);
@@ -1326,7 +1326,8 @@ s32 func_80079778(s32 index) {
 }
 
 
-void WorldMapSetupPrimTemplates(WorldMapEntry *pEntry, POLY_FT4 *pPrim, s32 count) {
+// Returns nothing, but is not void: its caller func_8007FC8C is compiled against an int result.
+int WorldMapSetupPrimTemplates(WorldMapEntry *pEntry, POLY_FT4 *pPrim, s32 count) {
     s32 i;
 
     for (i = 0; i < count; i++) {

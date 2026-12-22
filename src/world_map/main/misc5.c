@@ -242,7 +242,7 @@ extern void WorldMapInitGroup16Actor(void);
 extern void WorldMapUpdateGroup16Actor(void);
 extern void WorldMapEnterNop(void);
 extern void WorldMapUpdateFrameWithParticles(void);
-extern void WorldMapSetupPrimTemplates(void *pBlock, s32 arg, s32 arg2);
+extern int WorldMapSetupPrimTemplates(void *pBlock, s32 arg, s32 arg2);
 
 s32 WorldMapUpdateActorState(s32 idx) {
     WorldMapPlayer *pPlayer = g_WorldMapSlots + idx;

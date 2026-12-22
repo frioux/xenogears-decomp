@@ -83,16 +83,16 @@ void SetDrawMode(DR_MODE *p, int dfe, int dtd, int tpage, RECT *tw) {
 }
 
 void SetDrawEnv(DR_ENV *drEnv, DRAWENV *env) {
-    DR_ENV *p = drEnv;
+    u_long *p = (u_long *)drEnv;
     RECT rect;
     int n;
 
-    p->code[0] = get_cs(env->clip.x, env->clip.y);
-    p->code[1] = get_ce((s16)(env->clip.w + env->clip.x - 1), (s16)(env->clip.y + env->clip.h - 1));
-    p->code[2] = get_ofs(env->ofs[0], env->ofs[1]);
-    p->code[3] = DrawMode(env->dfe, env->dtd, env->tpage);
-    p->code[4] = GpuPackTexWindow(&env->tw);
-    p->code[5] = 0xE6000000;
+    p[1] = get_cs(env->clip.x, env->clip.y);
+    p[2] = get_ce((s16)(env->clip.w + env->clip.x - 1), (s16)(env->clip.y + env->clip.h - 1));
+    p[3] = get_ofs(env->ofs[0], env->ofs[1]);
+    p[4] = DrawMode(env->dfe, env->dtd, env->tpage);
+    p[5] = GpuPackTexWindow(&env->tw);
+    p[6] = 0xE6000000;
     n = 7;
     if (env->isbg) {
         rect.x = env->clip.x;
@@ -103,9 +103,9 @@ void SetDrawEnv(DR_ENV *drEnv, DRAWENV *env) {
         rect.h = rect.h < 0 ? 0 : (rect.h > g_GpuScreenHeight - 1 ? g_GpuScreenHeight - 1 : rect.h);
         rect.x -= env->ofs[0];
         rect.y -= env->ofs[1];
-        ((u_long *)p)[n++] = 0x60000000 | (env->b0 << 16) | (env->g0 << 8) | env->r0;
-        ((u_long *)p)[n++] = *(u_long *)&rect.x;
-        ((u_long *)p)[n++] = *(u_long *)&rect.w;
+        p[n++] = 0x60000000 | (env->b0 << 16) | (env->g0 << 8) | env->r0;
+        p[n++] = *(u_long *)&rect.x;
+        p[n++] = *(u_long *)&rect.w;
         rect.x += env->ofs[0];
         rect.y += env->ofs[1];
     }
@@ -113,16 +113,16 @@ void SetDrawEnv(DR_ENV *drEnv, DRAWENV *env) {
 }
 
 void SetDrawEnvAligned(DR_ENV *drEnv, DRAWENV *env) {
-    DR_ENV *p = drEnv;
+    u_long *p = (u_long *)drEnv;
     RECT rect;
     int n;
 
-    p->code[0] = get_cs(env->clip.x, env->clip.y);
-    p->code[1] = get_ce((s16)(env->clip.w + env->clip.x - 1), (s16)(env->clip.y + env->clip.h - 1));
-    p->code[2] = get_ofs(env->ofs[0], env->ofs[1]);
-    p->code[3] = DrawMode(env->dfe, env->dtd, env->tpage);
-    p->code[4] = GpuPackTexWindow(&env->tw);
-    p->code[5] = 0xE6000000;
+    p[1] = get_cs(env->clip.x, env->clip.y);
+    p[2] = get_ce((s16)(env->clip.w + env->clip.x - 1), (s16)(env->clip.y + env->clip.h - 1));
+    p[3] = get_ofs(env->ofs[0], env->ofs[1]);
+    p[4] = DrawMode(env->dfe, env->dtd, env->tpage);
+    p[5] = GpuPackTexWindow(&env->tw);
+    p[6] = 0xE6000000;
     n = 7;
     if (env->isbg) {
         rect.x = env->clip.x;
@@ -134,15 +134,15 @@ void SetDrawEnvAligned(DR_ENV *drEnv, DRAWENV *env) {
         if ((rect.x & 0x3F) != 0 || (rect.w & 0x3F) != 0) {
             rect.x -= env->ofs[0];
             rect.y -= env->ofs[1];
-            ((u_long *)p)[n++] = 0x60000000 | (env->b0 << 16) | (env->g0 << 8) | env->r0;
-            ((u_long *)p)[n++] = *(u_long *)&rect.x;
-            ((u_long *)p)[n++] = *(u_long *)&rect.w;
+            p[n++] = 0x60000000 | (env->b0 << 16) | (env->g0 << 8) | env->r0;
+            p[n++] = *(u_long *)&rect.x;
+            p[n++] = *(u_long *)&rect.w;
             rect.x += env->ofs[0];
             rect.y += env->ofs[1];
         } else {
-            ((u_long *)p)[n++] = 0x02000000 | (env->b0 << 16) | (env->g0 << 8) | env->r0;
-            ((u_long *)p)[n++] = *(u_long *)&rect.x;
-            ((u_long *)p)[n++] = *(u_long *)&rect.w;
+            p[n++] = 0x02000000 | (env->b0 << 16) | (env->g0 << 8) | env->r0;
+            p[n++] = *(u_long *)&rect.x;
+            p[n++] = *(u_long *)&rect.w;
         }
     }
     setlen(p, n - 1);

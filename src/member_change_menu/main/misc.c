@@ -1993,14 +1993,9 @@ u_char MemberChangeMenuSwapCharacters(u_char isBenchedWindowActive, s32 curCharI
     u_char tmp;
     s32 i;
 
-    // The do/while(0) blocks in this function are load-bearing: they split the
-    // statement groups so that gcc 2.6.0 reproduces retail's s0-s4 allocation
-    // (canSwapSrc=s0, canSwapDst=s1, result=s2, srcIndex=s3, dstIndex=s4).
-    do {
-        result = FALSE;
-        canSwapSrc = TRUE;
-        canSwapDst = TRUE;
-    } while (0);
+    result = FALSE;
+    canSwapSrc = TRUE;
+    canSwapDst = TRUE;
 
     if (!isBenchedWindowActive) {
         srcIndex = curCharIndex;
@@ -2010,13 +2005,15 @@ u_char MemberChangeMenuSwapCharacters(u_char isBenchedWindowActive, s32 curCharI
         dstIndex = curCharIndex + curCharOffset;
     }
 
-    if (g_Menu->pManager->currentCharacterIDs[srcIndex] == CHARACTER_ID_NONE ||
-        MemberChangeMenuIsCharacterFlagSet(g_MemberChangeMenuLockedCharacterFlags, g_Menu->pManager->currentCharacterIDs[srcIndex])) {
+    if (g_Menu->pManager->currentCharacterIDs[srcIndex] == CHARACTER_ID_NONE) {
+        canSwapSrc = FALSE;
+    } else if (MemberChangeMenuIsCharacterFlagSet(g_MemberChangeMenuLockedCharacterFlags, g_Menu->pManager->currentCharacterIDs[srcIndex])) {
         canSwapSrc = FALSE;
     }
 
-    if (g_Menu->characterIds[dstIndex] == CHARACTER_ID_NONE ||
-        MemberChangeMenuIsCharacterFlagSet(g_MemberChangeMenuLockedCharacterFlags, g_Menu->characterIds[dstIndex])) {
+    if (g_Menu->characterIds[dstIndex] == CHARACTER_ID_NONE) {
+        canSwapDst = FALSE;
+    } else if (MemberChangeMenuIsCharacterFlagSet(g_MemberChangeMenuLockedCharacterFlags, g_Menu->characterIds[dstIndex])) {
         canSwapDst = FALSE;
     }
 
@@ -2025,9 +2022,7 @@ u_char MemberChangeMenuSwapCharacters(u_char isBenchedWindowActive, s32 curCharI
         g_Menu->pManager->currentCharacterIDs[srcIndex] = g_Menu->characterIds[dstIndex];
         g_Menu->characterIds[dstIndex] = tmp;
 
-        // i is zeroed ahead of the count init for the same allocator reason.
-        i = 0;
-        for (numPartyCharacters = 0; i < MAX_PARTY_MEMBERS; i++) {
+        for (i = 0, numPartyCharacters = 0; i < MAX_PARTY_MEMBERS; i++) {
             if (g_Menu->pManager->currentCharacterIDs[i] != CHARACTER_ID_NONE) {
                 numPartyCharacters++;
             }
@@ -2035,11 +2030,8 @@ u_char MemberChangeMenuSwapCharacters(u_char isBenchedWindowActive, s32 curCharI
 
         result = TRUE;
         if (numPartyCharacters == 0) {
-            // Same load-bearing do/while(0) as above.
-            do {
-                tmp = g_Menu->pManager->currentCharacterIDs[srcIndex];
-                g_Menu->pManager->currentCharacterIDs[srcIndex] = g_Menu->characterIds[dstIndex];
-            } while (0);
+            tmp = g_Menu->pManager->currentCharacterIDs[srcIndex];
+            g_Menu->pManager->currentCharacterIDs[srcIndex] = g_Menu->characterIds[dstIndex];
             g_Menu->characterIds[dstIndex] = tmp;
             result = FALSE;
         }
