@@ -6,13 +6,12 @@ battling	func_matched	40
 battling	func_stub	14	
 battling	data	133	
 battling	locals	60	
-field	func_matched	62	
 field	func_stub	2	
-field	data	90	
-field	locals	35	
+field	data	33	
+field	locals	2	
 include/battle	unk_fields	123	
 include/battling	unk_fields	17	
-include/field	unk_fields	143	
+include/field	unk_fields	111	
 include/libgear	unk_fields	21	
 include/libgear	unk_types	1	UnkInner1
 include/main	unk_fields	66	
@@ -27,14 +26,13 @@ movie	data	4
 slus_006.64	func_matched	55	
 slus_006.64	func_stub	60	
 slus_006.64	data	5	
-slus_006.64	main_data	152	battle 5, battling 3, field 9, movie 7, slus_006.64 135, world_map 3
+slus_006.64	main_data	150	battle 5, battling 3, field 7, movie 7, slus_006.64 135, world_map 3
 slus_006.64	locals	72	
 src/battle	unk_fields	439	
 src/battle	unk_types	3	BattleUnk170 BattleUnk1C BattleUnk48
 src/battling	unk_fields	285	
 src/battling	unk_types	3	Unk16 UnkA884 UnkStruct1
-src/field	unk_fields	46	
-src/field	unk_types	2	FieldUnk800AE060 FieldUnk800AFE88
+src/field	unk_fields	40	
 src/gear_shop_menu	unk_types	1	GearShopMenuMenuUnk7Manager
 src/lib_gear	unk_fields	25	
 src/menu	unk_fields	30	
