@@ -971,187 +971,6 @@ s32 BattleCheckCommandKeyStatusBit(u8 arg0, u8 arg1) {
 done:
     return result;
 }
-/* 95.45%, 424 = retail's exact size (106 insns; read the ".size", the old
-   "432" was a phantom 8-byte gap five rounds chased). Two residuals, size exact:
-   1. the callee-saved pair is MIRRORED: retail holds arg1 in $s3 and r in $s4, this
-      body the other way round (every use mirrors: srl/addu/subu/andi/addiu/return).
-   2. "andi a1,s2,0xfffc" is scheduled one slot EARLY: retail groups the three
-      argument masks after the three chains, so its "sll v0,s3,4" comes first.
-   Dead this round: q*0x78 into an s32 local then &0xF8 (94.89); a char holding
-   (q*0x78)&0xF8 hoisted above "arg2 = arg2 + rows" (unchanged); an "n = arg1" live
-   copy, "arg1 = arg1;" and "r = arg1 - q*2" (all unchanged - gcc coalesces them).
-   Permuter 6 min from this body: base 355 -> 260, but both finds were those q*0x78
-   splits, so its score does not transfer to objdiff.
-   Presets: gcc-2.6.0 99.23, gcc-2.7.2-cdk 89.0, -O3 compile-failed. The unit cannot
-   switch to 2.6.0 (BattleBeginActorStatAnimation 93.18, BattleReleaseCharSlot 92.28,
-   four more at 99.1-99.8), so this body would need a unit split to benefit.
-   The register pair reads like a local_alloc tie: one basic block, the two values are
-   the same in both compiles, only their order in the callee-saved pool differs.
-   Round 471: three more spellings, all 95.45 / 424 with exactly the same 32 differing
-   lines - the three masks into s32 locals (gcc folds them straight back into the call
-   args), "r = arg1 % 2" written before "q = arg1 / 2", and arg1 % 2 inlined at both
-   call sites with no r local. The mirror does not move. */
-// 95.45%, 424 bytes = retail's exact size (106 insns). Two residuals, both allocator-side: (1) the callee-saved pair is MIRRORED - retail holds arg1 in $s3 and r in $s4, this body the other way round (every use mirrors: srl/addu/subu/andi/addiu/return); (2) 'andi a1,s2,0xfffc' is scheduled one slot EARLY (retail groups the three argument masks after the three sll/subu chains).
-//     Round 482 re-measured 95.45 / 424 and took the -dl/-dg dump of the call-crossing set, which says the mirror is NOT a ref-count margin: the nine call-crossing pseudos are 74 (9 refs / 71 insns, SI, quotient 1.52 = arg1), 82 (4/28), 75 (4/45), 83 (3/22), 96 (3/39), 78 (3/50 ptr), 84 (2/17 = r), 72 (2/12 QI), 79 (2/27 QI); r sits 3.2x BELOW arg1 in the priority quotient, so the hand-out here is not the ascending quotient order the levers describe and no spelling of either value moves the pair. Do not spend another lane on it without a new allocator idea.
-//     Dead already (see rounds 465-471): q*0x78 into an s32 local then and 0xF8; a char holding the masked value hoisted above 'arg2 = arg2 + rows'; an 'n = arg1' live copy; 'r = arg1 - q*2'; arg1 % 2 inlined at both call sites; the three masks into s32 locals; r computed before q; six minutes of permuter (base 355 -> 260, both finds are the q*0x78 splits and do not transfer). Presets: gcc-2.6.0 99.23 (the unit cannot switch - BattleBeginActorStatAnimation 93.18, BattleReleaseCharSlot 92.28, four more at 99.1-99.8), gcc-2.7.2-cdk 89.0, -O3 compile-failed.
-// Round 582 re-measured 95.45 / 424 bytes / 106 insns (retail's exact size, unchanged; round 482's -dl/-dg read of the call-crossing set stands: r sits 3.2x BELOW arg1 in the priority quotient, so no spelling of either value moves the mirrored callee-saved pair, and residual (2) 'andi a1,s2,0xfffc' one slot early is sched2's argument-mask grouping). No new allocator idea this round - parked deliberately.
-// ROUND 626: un-parked and re-measured 95.45 / 424 / 106 (best unchanged). Four new spellings, all measured:
-//   1. 'r = arg1 - q * 2;' in place of 'r = arg1 % 2' - the arithmetic form of retail's own
-//      'sll s4,s0,1 / subu s4,s3,s4' pair, with no %-expansion in the tree: BYTE-IDENTICAL, same
-//      95.45 / 424 / 32 differing lines, so the mod expansion is not what holds the pair.
-//   2. the sibling func_80086C88's spelling of the two arg1 products - named 'quad = arg1 * 4;' and
-//      'ofs = arg1 * 0x50;' locals with '(y + quad) & 0xFFFC' and the func_80076D58 offset off 'ofs':
-//      BYTE-IDENTICAL again (95.45 / 424). Two more allocnos do not re-rank arg1 against r.
-//   3. the one-iteration 'do { } while (0);' barrier that flipped supposedly-closed pairs in rounds
-//      482 and 612 is FALSIFIED here at BOTH candidate seams: wrapped around the 'LoadImage(&rect, *arg4);'
-//      statement (immediately after r's last use) 91.23 / 424 / 52 lines, and it also rotates $s6/$s7;
-//      wrapped around the 'len = SystemRenderStringEntry(...)' statement 90.77 / 424 / 98 lines, where the
-//      label rotates the WHOLE saved set (arg1 to $s5, arg0 and q down one). Neither barrier is a knob on
-//      this pair, so the mirror is not a block-structure question either.
-//   Nothing left in the spelling space for residual (1); do not re-brief without a new allocator idea.
-// PARKED 95.45%, 424 bytes / 106 insns = retail's EXACT size (read the .size). Round 636 redo:
-// un-parked and re-measured 95.45 (rounds 482/582/626 stand). Two residuals, size exact:
-//   1. the callee-saved pair is MIRRORED: retail holds arg1 in s3 and r in s4, this body the other
-//      way round (every use mirrors: srl/addu/subu/andi/addiu/return). The -dl/-dg dump (round 482)
-//      reads arg1 as pseudo 74 (9 refs / 71 insns, SI, quotient 1.52) and r as 84 (2 refs / 17
-//      insns), 3.2x apart, and the flip needs r's live range under 5 insns - closed by arithmetic.
-//   2. "andi a1,s2,0xfffc" is scheduled one slot EARLY: retail groups the three argument masks
-//      after the three sll/subu chains (sll v0,s3,0x4 / li a2,0xc8 / subu / sll s1,0x3 / andi a1 /
-//      andi a2 / andi a3), this body emits the a1 mask first. sched1 runs before regalloc, so this
-//      one is not downstream of residual 1.
-//   Measured this round, all rejected:
-//   - "u32 step = arg1;" feeding every non-division use of arg1 (the round-389 same-width copy with
-//     the other signedness): BYTE-IDENTICAL, 95.45 / 424 / 32 lines - the copy is coalesced.
-//   - "r = arg1 % 2" moved down to just above its first use, to shorten its live range: WRONG CODE
-//     (the func_80076D58 call reads r before the def) and 56.22 / 416 anyway; reverted. The call is
-//     r's first use, so there is no later position to try.
-//   - a one-iteration do-while barrier around the BattleSetPolyFT4RectH13 call (the one seam round
-//     626 did not try): 90.42 / 424 / 66 differing lines, it rotates the whole saved set (s6/s7 too).
-//   Dead already (do not retry): rounds 465-471/482/582/626 - q*0x78 into an s32 then and 0xF8, a
-//   char holding the masked value, an "n = arg1" live copy, "r = arg1 - q*2", arg1 % 2 inlined at
-//   both call sites, the three masks into s32 locals, r computed before q, the barriers around the
-//   LoadImage statement and around the SystemRenderStringEntry statement, six minutes of permuter
-//   (base 355 -> 260; both finds were the q*0x78 splits and do not transfer to objdiff).
-//   Presets: gcc-2.6.0 99.23 (the unit cannot switch: BattleBeginActorStatAnimation 93.18,
-//   BattleReleaseCharSlot 92.28, four more at 99.1-99.8), gcc-2.7.2-cdk 89.0, -O3 compile-failed.
-// Round 660 redo: un-parked and re-measured 95.45 / 424 bytes / 106 insns = retail's exact size (the round-636 note's number is current). Residuals unchanged: (1) the callee-saved mirror arg1 in s4 / r in s3 against retail's s3/s4, (2) 'andi a1,s2,0xfffc' one slot early. Nothing new was spelled this round: the dead list below covers the whole spelling space measured over rounds 465-636.
-// Round 700 redo: un-parked and re-measured 95.45 / 424 bytes / 106 insns (retail's exact size), the two
-// residuals unchanged and nothing new spelled - the note below is 8 rounds deep and its dead list holds. One point
-// worth recording for the next lane: -dl puts NINE call-crossing pseudos for NINE callee-saved registers (s0-s8),
-// so the hand-out is a total order with no spare and the arg1/r mirror is one inversion in it; a permuter run is
-// not the tool (six minutes already measured base 355 -> 260 that does not transfer).
-// Round 697 redo: re-measured 95.45 / 424 bytes / 106 insns (unchanged; the round-700 number is current).
-// Two things measured this round, both for residual (2), the three moved tail instructions:
-//   - hoisting the two unmasked argument chains into s32 locals ("x = 0xC8 - arg1 * 0x10; u = q * 0x78;"
-//     declared at the top, then "x & 0xFFF8, u & 0xF8" at the call) is BYTE-IDENTICAL to the body below:
-//     gcc re-inlines a single-use local back into the argument, so forward per-argument expansion cannot be
-//     reordered that way. Retail's order (a2 chain, a3 chain, then the three masks in argument order) is not
-//     reachable by hoisting.
-//   - a "do { } while (0);" barrier between the y statement and the BattleSetPolyFT4RectH13 call, the depot's
-//     block-boundary lever: WORSE, 91.25 / 424 / 44 differing lines - it rotates the whole saved set.
-// PARKED 95.45%, 424 bytes / 106 insns = retail's EXACT size (round 706 redo: un-parked, re-measured 95.45, body unchanged from round 700's). Residuals are still exactly two, both unchanged: (1) the callee-saved mirror - retail holds arg1 in s3 and arg1%2 in s4, this body the other way round (s3/%2, s4/arg1) in every use; (2) 'andi a1,s2,0xfffc' one slot early and 'sll s1,s1,0x3' two slots late, i.e. retail emits the arg3 chain + the q*15<<3 shift before the andi group and this body emits the arg2 mask first. Read the .size: 106 insns, 424 bytes, so no instruction is missing.
-// Measured this round (all rejected, all at 424 bytes):
-// - 'n = arg1; q = n / 2; r = n % 2;' (a copy feeding only the div/mod, so it cannot stretch any other use): BYTE-IDENTICAL 95.45 / 32 differing lines - the copy is coalesced, same as the round-700 'u32 step = arg1;' result.
-// - a one-iteration 'do { } while (0);' barrier between 'r = arg1 % 2;' and the func_80076D58 call (the seam rounds 626/660/697 did not try): 73.41 / 424 / 80 differing lines - it rotates the entire saved set, so the entry block's statement split is not the knob either.
-// - declaration order with 'RECT rect;' declared first: BYTE-IDENTICAL 95.45 / 32 lines.
-// Nothing left in the spelling space; the two residuals are one problem (the tail order proves the RTL is not identical to retail's, and no probed spelling changes it). Do not re-brief without a new allocator idea. Presets (round 636): 2.6.0 99.23 (unit cannot switch), cdk 89.0.
-// Round 729 redo: un-parked, re-measured 95.45 / 424 bytes / 106 insns (retail's exact size). The two
-// residuals are unchanged: (1) the arg1/r callee-saved mirror (retail s3=arg1, s4=r; this body the other
-// way), (2) the tail group - retail emits the a2 chain, then the a3 sll, then andi a1/a2/a3 together,
-// while this body interleaves each andi with its own chain. Measured this round, all rejected, all at
-// 424 bytes:
-// - dropping the dead 'pColumnWork' assignment out of the a0 expression: BYTE-IDENTICAL 95.45 (kept - tidier).
-// - the three raw argument values hoisted into locals (y = arg2*0x10 + 0x50 + arg1*4; x = 0xC8 - arg1*0x10;
-//   w = q*0x78) with the masks left at the call: 94.96 / 424 / 46 differing lines. gcc re-inlines the
-//   single-use locals AND the two extra live values rotate s7/s8, so the mask grouping is not reachable
-//   from that side.
-// - 's32 r;' declared before 's32 q;': BYTE-IDENTICAL 95.45 (reverted).
-// Conclusion: residual (2) needs retail's three masks to be one RTL group separate from the raws, and
-// every single-use local is re-inlined, so no spelling in this body separates them.
-// Round 749 redo: NEW BEST 96.33% / 424 bytes / 106 insns = retail's EXACT size and count (the
-// round-729 body was 95.45). Its conclusion that the three masks cannot be one RTL group is FALSE.
-// Three measurements this round, in order:
-// - the x and w arguments masked into locals ('u16 x = (0xC8 - arg1 * 0x10) & 0xFFF8;' and
-//   'u8 w = (q * 0x78) & 0xF8;', y masked inline at the call): 93.52 / 424 / 106, and the andi
-//   group comes out CONTIGUOUS in retail's own order (a1,a2,a3) after both chains - residual (2)
-//   of the note above was a body-shape fact, not an RTL one. The price is that the y chain
-//   (sll/addiu/addu) slides below the x/w chains.
-// - adding 'y = y + arg1 * 4;' as its own statement and masking at the call ('y & 0xFFFC'):
-//   96.33 / 424 / 106 with the andi group still retail's - the whole of residual (2) is gone.
-// - keeping only 'w' as a local with x inline at the call: 94.49 / 424 / 106 (the andi group is
-//   right but the x chain re-forms in place), so both masked locals are load-bearing.
-// What is left is ONE 4-way callee-saved rotation: retail s1=arg0 s2=arg2 s3=arg1 s4=r, this body
-// s1=arg2 s2=arg0 s3=r s4=arg1. Read off the .lreg dump of the 95.45 body (all quantities are
-// "in block 0" and global_alloc had 1 reg to place, so local-alloc's block order decides):
-// arg1 9 refs / 71 insns / 5 calls, q 4 / 28 / 3, r 3 / 22 / 2 - not ref-ordered, and the whole
-// saved set re-rotates when the local set changes, so the next lane must dump THIS body
-// (cpp the unit, then cc1 with -da -dl -dg) before spelling anything.
-// Presets re-screened this round (try_flags --all --gcc gcc-2.6.0-psx): 2.6.0 scores 99.23 on
-// this stub but breaks nine already-matched functions of the unit (BattleBeginActorStatAnimation
-// 93.18, BattleReleaseCharSlot 92.28, BattleAllocCharSlot 86.75, and six more at 99.2-99.8), so the
-// unit cannot switch - and a split would buy a 99.23 stub at best, which is not a match.
-// PARKED 99.23%, 424 bytes / 106 insns = retail's EXACT size and instruction count.
-//   Round 766 lane: NEW BEST 96.33 -> 99.23 in TWO measured steps, both pure allocno re-ranking
-//   (every instruction is retail's own, in retail's own order):
-//   1. the y argument's mask hoisted into its own local - 'yMasked = y & 0xFFFC;' right after
-//      'y = y + arg1 * 4;', passed to BattleSetPolyFT4RectH13 as yMasked instead of the inline
-//      'y & 0xFFFC': 96.33 -> 98.12. The inline mask is what made gcc slide the y chain's last
-//      addu below the x chain (residual (2) of every earlier note); with the mask in its own
-//      statement the emitted stream is retail's: complete y chain, x chain, then the andi group
-//      in argument order a1,a2,a3, 28 differing lines left = registers only.
-//   2. 'u32 yMasked' (was u16): 98.12 -> 99.23, and it also flipped the arg0/w pair into retail's
-//      s1 while y landed in s2. The width of that one local is the knob - a HImode allocno and an
-//      SImode one sort differently in block_alloc; measured on the same body: s32/u_int = 99.23
-//      (identical to u32), u16 = 98.12, and x/w widths are load-bearing the other way (x as
-//      u32/s32 or w as u32 = 97.34/95.x, so x must stay u16 and w u8).
-//   NAMED RESIDUAL: ONE mirrored callee-saved pair. Retail keeps arg1 in s3 and r = arg1 % 2 in
-//   s4; this body the other way (arg1 s4, r s3), so 7 of the 28 differing lines are the
-//   sll/srl/subu/addu/andi/move/addiu renames through those two registers. Everything else IS
-//   retail's map: s0 = q then len&0xFF, s1 = arg0 then w, s2 = y, s8 = arg1*4, s5 = arg3,
-//   s6 = arg5, s7 = arg4.
-//   -dl on this body: arg1 9 refs / 71 insns / 5 calls, y(arg2) 4 / 45, q 4 / 28, r 3 / 22,
-//   arg0 2 / 12 - and the save order (= block_alloc order) is arg1, arg2, q, r, arg0 in BOTH
-//   bodies, so only the register hand-out differs. Measured dead this round on this body, all at
-//   424 bytes: arg2 written back vs a 'slot' local vs 'arg2 += rows' (all 98.12), 'u8 charId =
-//   arg0' local (98.12), 's32 quad = arg1 * 4' (98.12), yMasked defined at the call site or last
-//   of the three derived locals (96.33), r as u32/u_int (99.23, no move), r as s16/u8
-//   (97.2/97.7), q as u32/s16 (97.3), rows as u16 (99.13), y as one expression, y in place,
-//   x-w before the y chain, '(arg1 << 4)' for the x chain, 'rows + arg2' operand order
-//   (90.7-95.1).
-//   Round 767 spent the permuter budget on THIS body: tools/scripts/permute.sh --minutes 15 -j 2
-//   came back PERMUTER_NONE base=80 best=80, 8602 iterations - flat. Round 706's own two 3-minute
-//   runs on the 95.45 body were 25/25 as well. Read together with round 706 (a branch-free body
-//   has one basic block, so no barrier or copy seam can move a statement) and the identity of the
-//   save order in both bodies (arg1, arg2, q, r, arg0), that closes the axes this lane can reach:
-//   block structure, statement order, declaration order, local widths and the copy spellings are
-//   all measured dead, and the pair is decided by the qty list's register preference, which no
-//   source spelling reaches. Do not re-brief the pair; the body is retail's to the register name.
-// PARKED 99.23%, 424 bytes / 106 insns = retail's EXACT size and instruction count.
-//    The 28 differing lines are ONE mirrored callee-saved pair and nothing else: retail
-//    s3 = arg1 and s4 = arg1 % 2, this body the other way round. Every instruction is
-//    retail's own, in retail's own order, including the andi group a1,a2,a3; the -dl dump
-//    has every quantity "in block 0" and only 1 reg (arg1*4, qty 98) reaching global_alloc.
-//    Round 771 re-measured this body at 99.23 and added three measurements:
-//    - a "do { } while (0);" between "r = arg1 % 2;" and the first call (this splits the
-//      single block, so all six parameters become global_alloc allocnos): 77.04% / 424 / 106,
-//      the whole s-set re-rotates wholesale - so the pair is a local_alloc hand-out inside
-//      one block; do not re-try block barriers on it.
-//    - "r = arg1 - q * 2;" in place of "arg1 % 2": BYTE-IDENTICAL 99.23 (same divmod RTL).
-//    - "r = arg1 % 2;" written BEFORE "q = arg1 / 2;": 94.47% / 428 / 107 - it does put
-//      arg1 in retail's s3, but the remainder then no longer shares q's quotient and costs
-//      an extra move plus 4 bytes, so it cannot link.
-//    Permuter: round 767 (15 min, 8602 iterations) and round 771 (3 min, 1206) are both
-//    PERMUTER_NONE base=80 best=80 on this body - not a local-edit question.
-//    Presets: gcc-2.6.0 99.23 but it breaks nine already-matched functions of the unit,
-//    gcc-2.7.2-cdk 89.0.
-//    Dead already (rounds 465-471, 729, 749, 766): declaration order, statement order,
-//    "r = arg1 - q*2", arg1 % 2 inlined at both call sites, a dead "n = arg1" copy, and the
-//    masked-argument locals' widths (x must stay u16, w u8; yMasked u32/s32 = 99.23 against
-//    u16 = 98.12). NAMED RESIDUAL: the arg1/r callee-saved hand-out, unreachable from source.
-// 
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086028);
-#else
 s32 func_80086028(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u32 **arg4, u8 arg5) {
     s32 y;
     s32 q;
@@ -1186,27 +1005,9 @@ s32 func_80086028(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u32 **arg4, u8 arg5) {
                   0x1A,
                   len);
     g_BattleSpriteColumnWork[0x5D80]++;
-    return arg1 + 1;
+    arg1++;
+    return arg1;
 }
-#endif
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 // 2488 bytes / 622 insns = retail's exact size and instruction count;
 // tools/scripts/check_bin.sh battle prints OK, so every byte is retail's.
@@ -1402,8 +1203,6 @@ void BattleDrawCommandSlotRows(u8 arg0, u8 arg1) {
         HeapFree(*(u_long **)((u8 *)g_BattleSlotTextBuffers + o));
     }
 }
-
-
 
 u8 BattleCheckActorCommandAvailable(s32 arg0, u8 arg1) {
     s32 ok = 1;
@@ -1665,7 +1464,6 @@ s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
     s32 ofs;
     s32 x;
     s32 len;
-    s32 primStart;
     s32 y;
     u32 yMasked;
     u16 xArg;
@@ -1690,12 +1488,11 @@ s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
     rects.header.w = 0x1E;
     rects.header.h = 0xD;
     LoadImage(&rects.header, *arg4);
-    primStart = ((s32 *)g_BattlePrimStartIndex)[0];
     y = quad + (arg2 + 1) * 0x10;
     y = y + 0x86;
     yMasked = y & 0xFFFE;
     xArg = (0xC8 - arg1 * 0x10) & 0xFFF8;
-    BattleSetPolyFT4RectH13((POLY_FT4 *)(s32)((arg1 * 2 + primStart) * 0x28 +
+    BattleSetPolyFT4RectH13((POLY_FT4 *)(s32)((arg1 * 2  + ((s32 *)g_BattlePrimStartIndex)[0]) * 0x28 +
                                               (0x5550 + (s32)g_BattleSpriteColumnWork)),
                             yMasked, xArg, (q * 0x78) & 0xF8, 0x1A, len & 0xFF);
     func_80076D58((u8 *)(s32)(ofs + (0x5C80 + (s32)g_BattleSpriteColumnWork)), 0, 3);
@@ -1710,17 +1507,16 @@ digit:
         rects.digits[count].w = 6;
         rects.digits[count].h = 0xD;
         x += 2;
-        BattleLoadImageAndSync(&rects.digits[count], g_BattleDigitImageBuffers[*pDigit]);
+        BattleLoadImageAndSync(&rects.header + count + 1, g_BattleDigitImageBuffers[*pDigit]);
         count++;
     }
     pDigit++;
     if ((s32)pDigit < (s32)pDigitEnd) goto digit;
-    primStart = ((s32 *)g_BattlePrimStartIndex)[0];
     y2 = arg1 * 4 + (arg2 + 1) * 0x10;
     y2 = y2 + 0xEA;
     y2Masked = y2 & 0xFFFE;
     xArg2 = (0xC8 - arg1 * 0x10) & 0xFFF8;
-    BattleSetPolyFT4RectH13((POLY_FT4 *)(s32)((arg1 * 2 + primStart) * 0x28 +
+    BattleSetPolyFT4RectH13((POLY_FT4 *)(s32)((arg1 * 2  + ((s32 *)g_BattlePrimStartIndex)[0]) * 0x28 +
                                               (0x5C80 + (s32)g_BattleSpriteColumnWork)),
                             y2Masked, xArg2, (arg1 * 0x20 + 0x78) & 0xF8, 0, (count * 8) & 0xFF);
     g_BattleSpriteColumnWork[0x5D80]++;
@@ -2758,20 +2554,22 @@ static inline s32 SlotRecordOffset(s32 slot) {
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80087EDC);
 #else
+static inline u8 SlotPageOffset(u8 target, u8 page) {
+    if (target < 3) {
+        return page;
+    }
+    return 0;
+}
 void func_80087EDC(u8 arg0, u8 arg1) {
     s32 ofs;
     u8 sel;
     s32 i;
     u8 rec;
 
-    if (BattleSlotRecordByte(arg0) == BattleSlotRecordByte(arg1)) {
+    if (g_BattleSlotRecords[SlotRecordOffset(arg0)] == g_BattleSlotRecords[SlotRecordOffset(arg1)]) {
         return;
     }
-    if (arg1 < 3) {
-        sel = (arg0 >= 3) * 8;
-    } else {
-        sel = 0;
-    }
+    sel = SlotPageOffset(arg1, (arg0 >= 3) * 8);
     ofs = arg1 * 0x1C;
     if (g_BattleCharSlotUsage[(g_BattleSlotRecords[ofs] + sel) << 2] >= 4) {
         return;
@@ -2916,6 +2714,8 @@ void func_80087EDC(u8 arg0, u8 arg1) {
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_800881B8);
 #else
+typedef struct { u16 x; u16 y; u16 x2; u16 y2; } SlotHomeRow;
+typedef struct { u8 pad[0x100]; SlotHomeRow row[1]; } SlotHomeTable;
 void func_800881B8(s32 arg0, s32 arg1) {
     u8 sel;
     u8 slot;
@@ -2948,11 +2748,11 @@ void func_800881B8(s32 arg0, s32 arg1) {
     } while (0);
     D_800D301D[(g_BattleSlotRecords[ofsA] + sel) << 2] = 1;
     if (slot < 3) {
-        *(u16 *)(g_BattleSlotPositions + ofsA) = *(u16 *)(g_BattleSlotParamTable + g_BattleSlotRecords[ofsA] * 8 + 0x100);
-        param = *(u16 *)(g_BattleSlotParamTable + g_BattleSlotRecords[ofsA] * 8 + 0x102);
+        *(u16 *)(g_BattleSlotPositions + ofsA) = ((SlotHomeTable *)g_BattleSlotParamTable)->row[g_BattleSlotRecords[ofsA]].x;
+        param = ((SlotHomeTable *)g_BattleSlotParamTable)->row[g_BattleSlotRecords[ofsA]].y;
     } else {
-        *(u16 *)(g_BattleSlotPositions + ofsA) = *(u16 *)(g_BattleSlotParamTable + g_BattleSlotRecords[ofsA] * 8 + 0x104);
-        param = *(u16 *)(g_BattleSlotParamTable + g_BattleSlotRecords[ofsA] * 8 + 0x106);
+        *(u16 *)(g_BattleSlotPositions + ofsA) = ((SlotHomeTable *)g_BattleSlotParamTable)->row[g_BattleSlotRecords[ofsA]].x2;
+        param = ((SlotHomeTable *)g_BattleSlotParamTable)->row[g_BattleSlotRecords[ofsA]].y2;
     }
     *(u16 *)(D_800C3EC0 + ofsA) = param;
 }
