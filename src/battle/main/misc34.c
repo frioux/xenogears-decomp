@@ -450,7 +450,7 @@ void BattleResetActorSpritesAfterAction(void) {
                 (s8)pSprite->flags_0xAC.bytes[3] != 0x15) {
                 if (BattleAbsDiff(((BattleSpriteState *)pSprite)->position.xWhole, g_BattleStateWork.slots[i].x) >= BATTLE_SLOT_SNAP_RANGE ||
                     BattleAbsDiff(((BattleSpriteState *)pSprite)->position.zWhole, g_BattleStateWork.slots[i].z) >= BATTLE_SLOT_SNAP_RANGE) {
-                    ((SpriteBitsView *)pSprite)->unkAC_6 = 1;
+                    ((SpriteBitsView *)pSprite)->ticksTwice = 1;
                     ((BattleSpriteState *)pSprite)->targetPosition.x = g_BattleStateWork.slots[i].x;
                     ((BattleSpriteState *)pSprite)->targetPosition.z = g_BattleStateWork.slots[i].z;
                     ((BattleSpriteState *)pSprite)->targetPosition.y = 0;
@@ -462,7 +462,7 @@ void BattleResetActorSpritesAfterAction(void) {
     BattleWaitForActorAnimations();
     for (i = 0; i != BATTLE_ACTOR_SLOT_COUNT; i++) {
         if (g_BattleStateWork.slotSprites[i] != NULL) {
-            ((SpriteBitsView *)g_BattleStateWork.slotSprites[i])->unkAC_6 = 0;
+            ((SpriteBitsView *)g_BattleStateWork.slotSprites[i])->ticksTwice = 0;
         }
     }
     for (i = 0; i != BATTLE_ACTOR_SLOT_COUNT; i++) {

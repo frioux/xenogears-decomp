@@ -190,11 +190,11 @@ void BattleCreateModelActorSprite(u32 slot) {
     pTask->task2.pData = pSprite;
     SpriteDataInit(pSprite);
     SpriteInitBaseWithInternalStorage(pSprite);
-    ((SpriteBitsView *)pSprite)->animType = 4;
-    ((SpriteBitsView *)pSprite)->type = 0;
+    pSprite->animType = 4;
+    pSprite->type = 0;
     pSprite->pAnimTask = pTask;
-    ((SpriteBitsView *)pSprite)->unkA8_0 = 0;
-    ((SpriteDataI3 *)pSprite->pAnimState)->field_0x8 = 0;
+    ((SpriteBitsView *)pSprite)->hasFieldAnimState = 0;
+    ((SpriteDataI3 *)pSprite->pAnimState)->commandKind = 0;
     ((SpriteDataI3 *)pSprite->pAnimState)->signal = 0;
     // the original stores the work-list capacity here and overwrites it with the
     // sprite's own scale below; the first store is dead but is in the object
@@ -474,7 +474,7 @@ void BattleFreeCameraTask(AnimTask *pTask) {
     SpriteData *pSprite;
 
     pSprite = pTask->task1.pData;
-    if ((pSprite->field_0x40 >> 13 & 0xF) == 0xA) {
+    if (pSprite->animType == 0xA) {
         if (g_BattleCameraEyeTask == pTask) {
             g_BattleCameraEyeTask = NULL;
             if (g_BattleCameraScriptSuppressed == 0) {
@@ -508,7 +508,7 @@ void BattleCameraTaskTick(AnimTask *pTask) {
     pSprite = pTask->task1.pData;
     AnimScriptTick(pSprite);
     SpriteApplyMovementStep(pSprite);
-    if ((pSprite->field_0x40 >> 13 & 0xF) == 0xA) {
+    if (pSprite->animType == 0xA) {
         g_BattleCameraScriptEye.x = pSprite->position.x;
         g_BattleCameraScriptEye.y = pSprite->position.y;
         g_BattleCameraScriptEye.z = pSprite->position.z;
@@ -526,7 +526,7 @@ void BattleCameraTaskTick(AnimTask *pTask) {
     }
     AnimScriptTick(pSprite);
     SpriteApplyMovementStep(pSprite);
-    if ((pSprite->field_0x40 >> 13 & 0xF) == 0xA) {
+    if (pSprite->animType == 0xA) {
         g_BattleCameraScriptEye.x = pSprite->position.x;
         g_BattleCameraScriptEye.y = pSprite->position.y;
         g_BattleCameraScriptEye.z = pSprite->position.z;
@@ -544,7 +544,7 @@ void BattleInitCameraTask(AnimTask *pTask) {
     AnimTask *pOwner;
 
     pSprite = &pTask->spriteData;
-    if ((pSprite->field_0x40 >> 13 & 0xF) == 0xA) {
+    if (pSprite->animType == 0xA) {
         pOwner = g_BattleCameraEyeTask;
         if (pOwner != NULL) {
             if ((u16)pOwner->spriteData.curSpriteFrame != 1 && (u16)pSprite->curSpriteFrame == 1) {
