@@ -156,7 +156,7 @@ typedef struct {
     /* 0x8A */ u16 accessoryEffectFlags4;
     /* 0x8C */ u16 activeEffectFlags7;
     /* 0x8E */ u16 accessoryEffectFlags7; // also gains GameCharacterSlot.flags once that slot's conditionKind reads 0x64
-    /* 0x90 */ u16 statWeights[8]; // one weight per dressing-room stat row (7 read), weighed against a per-character table to make a percentage, see the parked func_801E1418 in menu/main/misc10; BattleInitActiveSlotActions adds 10 to each of the first seven at battle init
+    /* 0x90 */ u16 statWeights[8]; // one weight per dressing-room stat row (7 read), weighed against a per-character table to make a percentage, see func_801E1418 in menu/main/misc10; BattleInitActiveSlotActions adds 10 to each of the first seven at battle init
     /* 0xA0 */ u_char gearId;
     /* 0xA1 */ u8 accessoryEffectFlags10; // the type-10 accessory flag word, summed not OR'ed, see MenuApplyEquippedItemBonuses
     /* 0xA2 */ undefined8 unkA2[0x2];
