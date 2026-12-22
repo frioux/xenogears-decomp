@@ -44,8 +44,8 @@ typedef struct {
     /* 0x00 */ UnknownHandler_t handlers[6];
     /* 0x18 */ int pFnInitPrims; // ModelPacketInit*: fills the node's primitives in the packet
     /* 0x1C */ int nodeStride; // bytes to advance g_BattlePacketNodeCursor per node
-    /* 0x20 */ int packetStride; // bytes to advance g_pCurModelPacket per node
-    /* 0x24 */ int primsStride; // bytes to advance the primitive list handed to pFnInitPrims
+    /* 0x20 */ int primStride; // bytes to advance the primitive list handed to pFnInitPrims
+    /* 0x24 */ int packetStride; // bytes to advance g_pCurModelPacket per primitive
 } UnknownHandlerBlock;
 
 /*
@@ -58,8 +58,8 @@ typedef struct {
  * handlers[5] = 0x8002E038
  * pFnInitPrims = func_8002CDCC (ModelPacketInitPolyF3)
  * nodeStride = 0x00000008
- * packetStride = 0x00000004
- * primsStride = 0x00000014
+ * primStride = 0x00000004
+ * packetStride = 0x00000014
  */
 
 extern UnknownHandlerBlock g_UnknownHandlerBlocks[17];
