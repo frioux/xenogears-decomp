@@ -3296,33 +3296,25 @@ void func_801E1A14(Temp9* pEntry, u16* pCur, s32 rowBase, s32 scale, s32 texX, s
         rowStep = vSpan / numRows;
         for (j = 0; j < numRows; j++) {
             pSeg->unk0 = row + j;
-            pSeg->unk4 = row + j + 1;
             pSeg->unk2 = row + j + *pCount + 1;
+            pSeg->unk4 = row + j + 1;
             for (k = 0; k < 2; k++) {
                 SetPolyGT3(&pSeg->polys[k]);
                 pSeg->polys[k].tpage = tpage;
-                pSeg->polys[k].u0 = texU + uStep * i;
-                pSeg->polys[k].v0 = texV + rowStep * j;
                 pSeg->polys[k].clut = clut;
-                pSeg->polys[k].v1 = texV + rowStep * j;
-                pSeg->polys[k].u2 = texU + uStep * i;
-                pSeg->polys[k].u1 = texU + uStep * (i + 1);
-                pSeg->polys[k].v2 = texV + rowStep * (j + 1);
+                setUV3(&pSeg->polys[k], texU + uStep * i, texV + rowStep * j, texU + uStep * (i + 1), texV + rowStep * j, texU + uStep * i,
+                       texV + rowStep * (j + 1));
             }
             pSeg++;
             pSeg->unk0 = row + j + *pCount + 1;
-            pSeg->unk4 = row + j + 1;
             pSeg->unk2 = row + j + *pCount + 2;
+            pSeg->unk4 = row + j + 1;
             for (k = 0; k < 2; k++) {
                 SetPolyGT3(&pSeg->polys[k]);
                 pSeg->polys[k].tpage = tpage;
-                pSeg->polys[k].u0 = texU + uStep * (i + 1);
-                pSeg->polys[k].u1 = texU + uStep * (i + 1);
                 pSeg->polys[k].clut = clut;
-                pSeg->polys[k].u2 = texU + uStep * i;
-                pSeg->polys[k].v0 = texV + rowStep * j;
-                pSeg->polys[k].v1 = texV + rowStep * (j + 1);
-                pSeg->polys[k].v2 = texV + rowStep * (j + 1);
+                setUV3(&pSeg->polys[k], texU + uStep * (i + 1), texV + rowStep * j, texU + uStep * (i + 1), texV + rowStep * (j + 1), texU + uStep * i,
+                       texV + rowStep * (j + 1));
             }
             pSeg++;
         }
