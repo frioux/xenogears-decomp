@@ -585,414 +585,110 @@ void func_8007E1C0(u_long* pOt, int ctx, int index, u_long primAddr) {
 extern u8 g_SystemBackdropColor;
 extern u8 D_800594D5;
 extern u8 D_800594D6;
-extern RECT D_800ADE9C[];
+// The frame rects of the text box: the eight border pieces, then the five
+// cursor and the five continue arrow animation frames.
+typedef struct {
+    RECT border[8];
+    RECT cursor[5];
+    RECT arrow[5];
+} FieldTextBoxRects;
+extern FieldTextBoxRects g_Rects __asm__("D_800ADE9C");
 
-// Round 458 census (best body then was 63.05%: 1784 bytes against retail 1952,
-// 446 instructions against 488; the round-554 note below has the current best).
-// The structure is not missing a block:
-// tools/scripts/m2c_draft.sh produces the same statement order, and m2c reads the
-// same anchor (g_FieldTextBoxes->_pad[0x4A], i.e. symbol plus 0xAC), so what is
-// left is allocation.
-// Round 458 census, instruction count per call-delimited region (original vs this
-// body): 17/17, 19/20, 6/6, 7/7, 4/4, tiles+arrow 45/40, arrow draw modes 13/10,
-// arrow sprite 81/55, cursor draw modes 13/9, 6/6, 7/7, 3/3, cursor sprite 85/75,
-// borders loop head 20/8, 6/6, 8/8, 6/3, 15/13, 9/9, loop sprite 78/57, portrait
-// 14/20, 6/6, 7/7, 9/3, 8/9, 11/11, tail 42/38.
-// The three big deficits are exactly the blocks where retail rebuilds the element
-// base: retail keeps index in s6 (never spilled) and index times 0x498 in s0 for
-// the whole function, then for every scalar field store emits lui at,%hi of
-// g_FieldTextBoxes, addu at,at,s0 and the store with the RAW field offset as its
-// immediate (sh t2,0x3F0(at) and friends: eight of those in the arrow sprite
-// block alone, most of its 26-instruction lead). This body CSEs one
-// g_FieldTextBoxes[index].<sub> pointer into a callee-saved register and writes
-// +offset relative to it, which is two instructions cheaper per store; that is
-// where the 42 missing instructions are, and the 63% fuzzy score is those address
-// forms. Retail setRGB0 too goes through that pointer (sb s2,4(s1)), so retail
-// mixes both forms inside one block.
-// The borders loop recomputes the whole 7-instruction index times 0x498 chain
-// every iteration (into s4) and spills five walking offsets to stack words
-// 0x20/0x28/0x30/0x38/0x40: 0x140 plus i times 0x14, i times 0x14, 0xC8 plus i
-// times 0xC, 0x50 plus i times 0xC and D_800ADE9C plus i times 8. The first four
-// share ONE combined base, symbol plus 0xAC (0xAC+0x50 is borders.drawModes1,
-// +0xC8 drawModes2, +0x140 borders.sprites1); the two sprite copies use a second
-// anchor at symbol plus 0x1EC (sprites1 itself) plus i times 0x14. So retail runs
-// two symbolic address families, not one box pointer.
-// Frame: retail 0x70 saves s0 to s8; this body 0x80 and spills the index
-// parameter at 0x20, i.e. retail has one more register of pressure than this body.
-// Preset screen round 458 on this body: 2.7.2 -O2 -G8 63.05, 2.7.2 -G0 63.05,
-// 2.6.0 66.33; 2.7.2-cdk and -O3 fail to compile this unit (cc1 exit 33 on
-// another function in the file), so the preset is right.
-// Measured and dead earlier: pointer locals per sub-struct 56.13; longhand 63.05
-// (this one); longhand with pRect and a pHeight walking pointer in the borders
-// loop 61.89; round 445 walking pointers for all four border arrays plus a RECT
-// pointer (SetSprt(pSprites1); then pSprites2[p] = pSprites1[p]) 61.54, 1628
-// bytes, 407 instructions, so adding live values does not buy retail address forms.
-// Next idea for a round with budget: stop the scalar field stores from sharing the
-// CSE that the call arguments create, e.g. pass a sprite pointer local to
-// SetSprt/setRGB0 but write w/clut/u/v/h/x/y through the full
-// g_FieldTextBoxes[index].continueArrow.sprites[0].field expression, and see
-// whether each store then rebuilds at instead of using pointer plus offset.
-// PARKED round 554: 63.63%, 1780 bytes (retail 1952), 445 instructions (retail 488).
-// NAMED RESIDUAL: the box base. gcc CSEs it here - 'la $18,g_FieldTextBoxes+0xC4' plus
-// $16 = index*0x498 - and every block is then two instructions (addu $16,$18,off;
-// addu $16,$23,$16). Retail keeps ONLY the scaled index in s0, re-forms
-// 'lui/addiu g_FieldTextBoxes+0xAC' after each call (two instructions) and writes each
-// single-use scalar field with 'lui $at,%hi(sym+off); addu $at,$at,$s0;
-// sh %lo(sym+off)($at)' (three instructions). The at-form is what a single-use store
-// compiles to, so retail's compile did not keep the box base in a register; two
-// instructions per block plus two per scalar store is the whole 42-instruction, 172-byte
-// deficit. Retail's anchor constant is sym+0xAC = box+0xAC, i.e. 0x18 BELOW background
-// (0xC4) and its first use is 'addiu a0,s1,0x18'; no source expression in this body
-// produces 0xAC, so retail formed the element pseudo from a 0xAC constant.
-// Round 554 measured: RECT* pRect = &rect used for all six SetDrawMode args 63.63 /
-// 1780 / 445 (this body, best); plain &rect 63.05 / 1784 / 446.
-// Dead earlier: pointer locals per sub-struct 56.13; walking pointers for all four border
-// arrays plus a RECT pointer 61.54 / 1628 / 407; pRect plus a pHeight walker 61.89.
-// Presets: 2.6.0 66.33, -G0 63.05, 2.7.2-cdk and -O3 do not compile this unit (cc1 exit
-// 33 on another function).
-// PARKED round 634: 63.63%, 1780 bytes (retail 1952), 445 instructions (retail 488).
-// Body unchanged since round 554 and re-measured this round.
-// NAMED RESIDUAL, now diagnosed down to the instruction form: retail keeps index times 0x498 in s0
-// and its element base pseudo is sym+0xAC+index*0x498 (0xAC = background 0xC4 minus the 0x18
-// DR_MODE pair, an under-base every use adds to: +0x18, +0x24, +0x30, +0x50, +0xC8, +0x140), yet its
-// SCALAR stores do not use that base at all: each is the three-instruction maspsx expansion of a
-// store whose address is sym+field plus the s0 register (lui at,%hi(sym+off); addu at,at,s0;
-// sh %lo(sym+off)(at)). This body folds the element base once (at 0xC4) so every scalar store is
-// one instruction (s1 plus delta) and every block is two (addu base, addiu arg); retail spends
-// three and four. That folded-vs-unfolded pair is the whole 42-instruction, 172-byte deficit.
-// To match, gcc has to hold the base at 0xAC and still leave the stores unrelated to it; no
-// expression in this body produces 0xAC and gcc cancels any cast that tries to reintroduce it
-// (a local (u8*)&g_FieldTextBoxes[index] + 0xAC - 0xAC folds back to the element base).
-// Measured this round and dead: one FieldTextBox* pBox local for every access 58.04 / 1464 / 366;
-// named locals for the repeated 0x80 / 0xC0 / 0x8 (the previous note hypothesis, that retail runs
-// under more allocator pressure) 62.86 / 1784 / 446 - one instruction over the base body, so the
-// pressure hypothesis is dead.
-// Still valid from earlier rounds: per-sub-struct pointer locals 56.13; longhand 63.05 / 1784 / 446;
-// pRect plus a pHeight walker 61.89; walking pointers for the four border arrays plus a RECT pointer
-// 61.54 / 1628 / 407; plain &rect instead of pRect 63.05.
-// Presets: 2.6.0 66.33, -G0 63.05; 2.7.2-cdk and -O3 do not compile this unit (cc1 exit 33 on
-// another function).
-// PARKED round 604: 63.63%, 1780 / 1952 bytes, 445 / 488 instructions - body unchanged, re-measured.
-// THE 0xAC ANCHOR IS REACHABLE, and this is how: an explicit u_char* under-base
-//   u_char *pPrim = (u_char *)&g_FieldTextBoxes[index] + 0xAC;
-// compiles to exactly retail's shape (proved with cc1_probe.sh on this unit):
-//   la $17,g_FieldTextBoxes+172 (0xAC) ... addu $17,$16,$17 with $16 = index*0x498,
-//   then 'addu $4,$17,24' for background.drawModes[0] and 'addu $4,$17,36' for [1],
-//   and the direct-indexed scalar stores still come out in retail's three-instruction
-//   form 'sh $2,g_FieldTextBoxes+1008($16)' (assembler expands it through $at).
-// So the recipe for the next round is: keep every pointer argument as
-// (TYPE *)(pPrim + delta) with delta = absolute_offset - 0xAC, and keep every scalar
-// field store spelled g_FieldTextBoxes[index].<field> = v (never through a pointer,
-// never through pPrim, or gcc folds it and the at-triple disappears).
-// The deltas that the retail object shows: background.drawModes[0] 0x18, [1] 0x24,
-// tiles[0] 0x30, tiles[1] 0x40; borders.drawModes1[0] 0x50, drawModes2[0] 0xC8,
-// sprites1[0] 0x140, sprites2[0] 0x208; cursor 0x2D0 (drawModes 0x2D8 / 0x2E4,
-// sprites[0] 0x2F0, sprites[1] 0x304); continueArrow 0x318 (drawModes 0x31C / 0x328,
-// sprites[0] 0x334, sprites[1] 0x348); portrait 0x380 (drawModes 0x384 / 0x390,
-// polys[0] 0x398, polys[1] 0x3C0). Retail also starts two of its later pointers from
-// sym+0x1EC (the border sprite base that is still live in a register) instead of from
-// sym+0xAC, so a couple of group deltas there read 0x240 / 0x258 / 0x280 off 0x1EC.
-// Probe answer worth keeping: '(u_char *)&box.background.drawModes[0] - 0x18' does NOT
-// work - gcc cancels the -0x18 against the +0x18 of the first use and the base comes
-// back out as sym+0xC4.
-// PARKED round 638: 67.61%, 1784 bytes (retail 1952), 446 instructions (retail 488).
-// THE 0xAC INLINE UNDER-BASE WORKS and this body now uses it: every pointer argument is spelled
-// (TYPE *)((u_char *)&g_FieldTextBoxes[index] + 0xAC + delta) with the deltas the retail object
-// shows (background 0x18/0x24/0x30/0x40; arrow 0x31C/0x328/0x334/0x348; cursor
-// 0x2D8/0x2E4/0x2F0/0x304; borders 0x50/0xC8/0x140/0x208 walked by drawMode1Offset,
-// drawMode2Offset, sprite1Offset, sprite2Offset; portrait 0x380/0x38C/0x398/0x3C0), and every
-// scalar field store stays g_FieldTextBoxes[index].field = v. Mechanism, measured: a live
-// pPrim local (65.98 / 1636 / 409) lets gcc fold the scalar stores onto that pseudo, one
-// instruction each instead of retail's three-instruction at-triple; the inline expression is
-// rematerialised per block, so the prologue is la $10,g_FieldTextBoxes+172 / addu $18,$16,$10 /
-// addu $4,$18,24 and the stores become sh $10,g_FieldTextBoxes+1008($22). Old struct-field body
-// was 63.63 / 1780 / 445.
-// NAMED RESIDUAL: the base register of those at-triples and the frame. Retail uses its bare
-// scaled index s0 = index*0x498 as the store base and re-forms sym+0xAC per block into s1; this
-// body holds the element base in one callee-saved register ($22) and takes it as the store base,
-// and its frame is 0x78 (vars= 56, regs= 10/0) against retail's 0x70. 42 instructions (168
-// bytes) are still missing, spread over the borders loop and the sprite blocks - the borders
-// loop recomputes the index chain there whereas retail reuses the outer one.
-// Measured this round: pPrim local 65.98 / 1636 / 409; inline under-base 67.61 / 1784 / 446.
-// Dead in earlier rounds: per-sub-struct pointer locals 56.13; longhand struct fields 63.05;
-// pRect plus a pHeight walker 61.89; walking pointers for all four border arrays 61.54; plain
-// &rect 63.05. Presets: 2.6.0 66.33, -G0 63.05; 2.7.2-cdk and -O3 do not compile this unit
-// (cc1 exit 33 on another function).
-// PARKED round 639: 67.61% / 1784 bytes (retail 1952) / 446 insns (retail 488).
-// Re-measured this round from the round-638 body: 67.61 / 1784 / 446, confirmed live (not stale).
-// WHY RETAIL IS 42 INSTRUCTIONS LONGER - measured, this is the whole residual: retail
-// re-forms the primitives family anchor 'la sym+0xAC' TEN times (asm lines 26, 61, 81, 109,
-// 134, 149, 199, 224, 236, 304) and 'la sym+0x1EC' four times, i.e. 3 instructions per block
-// (lui+addiu+addu with the scaled index). This body keeps ONE base pseudo (sym+0xAC+i*0x498)
-// live in a callee-saved register across the whole function, so each pointer argument costs a
-// single addiu, and the freed/extra register is then spent spilling index to a stack slot
-// (frame 0x78 vs retail's 0x70). Retail keeps index in s6 and the scaled index i*0x498 in s0
-// and re-materialises the anchor per block.
-// Tried this round, all FOUR are parked-measured, keep whichever you can beat:
-// - goto-form borders loop (levers.md loop.c hoisting: if(c){scan: ...; if(c) goto scan;}):
-//   68.29 / 1708 / 427 - best objdiff, but 76 bytes further from retail; the goto does stop
-//   loop.c hoisting the anchor, and gcc then recomputes less than retail does, not more.
-// - the borders loop's second sprite written through a running-bytes pointer
-//   pSprite2 = (SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0x1EC + sprite2Offset) instead of
-//   'borders.sprites[0][i]' + a 0x208 copy source: 65.85 / 1744 / 436. This IS retail's shape
-//   (asm F848: s0 = i*0x498 + sprite2Offset, s2 = s0 + sym+0x1EC, then the field stores are
-//   at-triples 'sh v0,g_FieldTextBoxes+0x1F4($at)' with $at = sym + s0, and the sprites2 copy
-//   source is s0 + sym+0x2B4): it removes 10 instructions (the i*0x14 chains) but scores lower.
-// - and the same plus fully-qualified struct fields (&g_FieldTextBoxes[index].cursor.drawModes[0]
-//   etc.) for every non-loop pointer argument: 66.94 / 1728 / 432. Longhand does drop the
-//   shared +0xAC subexpression, but gcc then keeps '&g_FieldTextBoxes[index]' itself in a
-//   register instead, so the per-block la/addu never appears.
-// CONCLUSION for the next lane: the missing instructions are an ALLOCATION choice (one live
-// base pseudo vs per-block rematerialisation), not a missing statement - every call, store,
-// copy and branch of retail's borders loop is present, and the loop's rect x/y/w/h come from
-// the D_800ADE9C RECT table exactly as this body reads them. Do not hunt for a missing block.
-// Try next: force gcc to rematerialise by making the anchor unequal per block without a common
-// subexpression (e.g. take the address of a 0xAC-anchored object through a SECOND overlaid
-// array name so the hi/lo pairs differ), or find the source spelling that makes gcc spend the
-// register elsewhere (the register pressure in retail is HIGHER, not lower).
-// PARKED round 642, re-measured live (not stale): 67.61% / 1784 bytes (retail 1952) / 446 insns (retail 488).
-// CORRECTION to the round-639 note below: this body DOES produce retail at-triples for the scalar
-// stores - the stride goes into $22 = index*0x498 and a store compiles to
-// sh $10,g_FieldTextBoxes+1008($22) - and it re-forms the anchor per block exactly like retail
-// (la $10,g_FieldTextBoxes+172 / addu $16,$10,820 / addu $16,$22,$16). Per-block rematerialisation of
-// the anchor is therefore NOT what is missing, so do not spend a lane on it.
-// WHERE THE 42 MISSING INSTRUCTIONS ARE (located this round by aligning the two objects objdump
-// mnemonic streams with difflib): 10 are the borders loop own stride re-form (retail F7B4..F7BC
-// rebuilds index*0x498 into $s4 inside the loop); 4 are lui/addiu/addu anchor re-forms in the arrow
-// and cursor sprite blocks where this body adds an offset to an anchor register it already holds; the
-// rest are the reloads retail pays before each sprite-copy source.
-// CAUSE, measured: allocation only. This body spills index to the stack and keeps the anchor+stride
-// pair in $18/$22 (visible cost: the move $22,$16 / move $fp,$22 pair at the top) with a 0x78 frame
-// against retail 0x70; retail keeps index in $s6 and lets the stride register be clobbered, which is
-// why it re-forms the stride inside the loop. Call count, store count and branches are identical.
-// No new spelling measured this round; round 639 already measured the goto-form loop at 68.29% / +76
-// bytes and every earlier dead spelling is listed in the two notes below.
-// REDO round 656: 68.61% NEW BEST, 1828 bytes (retail 1952), 457 instructions (retail 488).
-// The gain is the borders loop's source rect: reading the table as direct subscripts
-// D_800ADE9C[i].x/.y/.w/.h (and dropping the walking RECT *pSrcRect local) is 68.61 / 1828 / 457
-// against the round-642 body's 67.61 / 1784 / 446, i.e. +1.00 point and 11 instructions closer to
-// retail. Evidence that the subscript form is retail's: retail's loop reads rect.x through a spilled
-// walking pointer (lw 0x40(sp)), rect.y and rect.w through a rematerialised lui/addiu of D_800ADE9C
-// plus i*8 standing in $s3, and rect.h through a SECOND walking pointer that starts at
-// D_800ADE9C+6 - a mixture only an index expression produces; the pure walking-pointer body cannot
-// produce the two rematerialised base forms.
-// NAMED RESIDUAL, unchanged in kind and now measured at 31 instructions (124 bytes): retail keeps
-// index in $s6 and the scaled stride index*0x498 in $s0, re-forms the primitive anchor
-// lui/addiu sym+0xAC ten times (once per block, after each call) and derives the block base with
-// addiu +delta / addu +stride; this body keeps the combined base sym+0xAC+stride live in one
-// callee-saved register instead and spills i*8, the four walking offsets and the index.
-// Retail also keeps i*8 in a register ($s3) where this body spills it, so the remaining deficit is
-// still one allocation choice, not a missing statement: call count, store count, branch count and
-// every relocation are identical.
-// Tried this round and dead: nothing else - one spelling was measured, it was the best, and the
-// lane's remaining budget went to re-measuring the old body so the note above is honest.
-// From round 642, still valid: the borders loop's in-loop stride re-form (retail rebuilds
-// index*0x498 into $s4) and the reloads before each sprite-copy source are retail paying for the
-// same pressure; round 639's goto-form loop 68.29 / 1708 / 427 and the running-bytes sprite2 pointer
-// 65.85 / 1744 / 436; round 634's two-dimensional SPRT(*)[10] view 81.17 in func_8007E1C0 (different
-// function). Presets: 2.6.0 66.33, -G0 63.05, 2.7.2-cdk and -O3 do not compile this unit.
-// Permuter: PERMUTER_NONE (839 iterations, round 640).
-// Next idea: give the index-dependent stride the register retail gives it (i*8 in $s3) by making the
-// loop's own index arithmetic the only use of i, and see whether the base then has to be re-formed.
-// REDO round 657: 72.15% NEW BEST, 1780 bytes (retail 1952), 445 instructions (retail 488).
-// Two changes from the round-656 body (68.61 / 1828 / 457), both kept: (1) the borders loop is
-// written as 'i = 0; if (i < 8) { label: ... i++; if (i < 8) goto label; }' so loop.c sees no
-// NOTE_INSN_LOOP_BEG and hoists nothing (69.40 / 1744 / 436); (2) the walking 'SPRT *pSprite'
-// local is dropped and every use spells the primitive address out again (72.15 / 1780 / 445).
-// Effect measured: index now stays in a callee-saved register ($s7; retail $s6) instead of being
-// spilled, and the frame is 0x68 against retail 0x70 - the two directionally-right moves of three.
-// NAMED RESIDUAL (52 instructions / 172 bytes short): retail re-forms lui/addiu sym+0xAC once per
-// block and derives the block base with addiu +delta / addu +stride (ten times, after each call),
-// and pays a 3-insn $at triple for every scalar store through a sprite field; this body keeps the
-// anchor (sym+0xAC) in one register AND anchor+stride in another for the whole function, so each
-// block costs one insn where retail pays three. Same call count, store count, branch count and
-// relocations, so this is one allocation choice, not a missing statement.
-// Try next: raise the live pressure the way retail does rather than lowering it - the remaining
-// difference is which values win the nine callee-saved registers (retail: index, i, stride, two
-// rect walkers; this body: anchor, anchor+stride, block bases).
-// REDO round 660: 74.90% (NEW BEST), 1780 bytes (retail 1952), 445 instructions (retail 488).
-// The stored body did NOT compile at HEAD - the header renamed 'borders.sprites1[]' to
-// 'borders.sprites[0][]', so this park had been scoring a stale object. Fixed the three
-// 'sprites1[i]' uses to 'sprites[0][i]' and re-measured: 72.15 / 1780 / 445, i.e. the round-657
-// number is confirmed, not stale. Then one measured gain: the four offset counters are declared
-// WITHOUT initializers at the top and assigned just before the borders loop, which is where retail
-// initializes them too (asm F3FC-F438, after SetTile and interleaved with the setRGB0 stores) ->
-// 74.90 / 1780 / 445, same size, +2.75 points. Everything else about the body is unchanged.
-// NAMED RESIDUAL (43 instructions / 172 bytes short): retail rematerialises the anchor
-// 'lui/addiu g_FieldTextBoxes+0xAC' once per block (10 times, after each call) and re-forms
-// 'addiu +delta' then 'addu stride' per use, so a block base costs it 3-4 instructions; this body
-// keeps the CSE'd anchor (sym+0xAC) live in one callee-saved register AND the summed anchor+stride
-// in another for the whole function, so each pointer argument costs a single addiu. Frame 0x68
-// against retail 0x70: retail spills a sixth local (the D_800ADE9C rect walker, slot 0x40) that this
-// body keeps in a register. Call count (32), store count, branch count and every relocation are
-// identical, so this is an allocation/rematerialisation decision, not a missing statement.
-// Measured dead this round (all re-measured live, not stale): folding the anchor into the per-use
-// offsets ('+ 0xC4', '+ 0xD0', '+ 0x3C8', ... instead of '+ 0xAC + delta') = 70.57 / 1752 / 438 -
-// gcc then keeps '&g_FieldTextBoxes[index]' and every use is one addiu, so this is the longhand
-// result again in a different spelling; adding a 'RECT* pSrcRect' walker for rect.x (retail's shape
-// for that one read) = 74.55 / 1792 / 448, four more instructions than retail's and 0.35 lower.
-// Try next: RAISE pressure, do not lower it - every spelling that removed a live pseudo scored
-// lower (this round, rounds 638/639/642/656). Retail's extra live value is the spilled rect walker
-// slot, so a body that genuinely walks the D_800ADE9C rect table in one place and indexes it in
-// another (which is retail's mixture: x from a spilled walker, h from a register walker at +6, y/w
-// from base+i*8) is the untried direction.
-// PARKED 74.90% (round 695, re-measured live from HEAD): 1780 bytes / 445 insns against retail 1952 / 488, frame 0x68 against retail 0x70. NAMED RESIDUAL: gcc hoists the anchor 'g_FieldTextBoxes + 0xAC' into a callee-saved register (s3) for the whole function and derives every call argument with one addiu; retail never keeps it - it re-forms lui/addiu sym+0xAC per block (twice already inside the first block, right after the s2 slot is overwritten with g_FieldContinueArrowFrameRects) and pays 'addiu delta' plus 'addu stride' per argument, which is the whole 35-instruction / 172-byte deficit. Retail's nine callee-saved registers hold index (s6), index times 0x498 (s0 before the loop, s4 inside it), i (s5), i times 8 (s3), the border-h walker (s7), pRect (fp) and five spilled offsets at 0x20/0x28/0x30/0x38/0x40; this body has one spare, so the anchor wins it. Measured this round and dead: the m2c-derived walker mix (rect.x from a spilled D_800ADE9C walker, y/w from D_800ADE9C[i], h from a register walker at +6, do-while loop) = 74.10 / 1812 / 453 - the walkers do buy the 8 extra instructions but lose 0.8 points. New evidence for the next round (from tools/scripts/m2c_draft.sh on this stub): the border loop really is a do-while, and retail reads the same rect table three different ways (walker for x, base+i times 8 for y and w, a second walker at +6 for h), so a body that walks the table in one place and indexes it in another is confirmed retail's own mixture, not an artifact. Try next: break the shared anchor by writing every primitive address as a member expression of its own sub-struct (background, cursor, continueArrow, borders drawModes1/sprites, portrait) so no single symbolic base covers the function and gcc has to re-form per family. Earlier rounds, all measured: pointer locals per sub-struct 56.13; longhand 63.05; pRect plus a pHeight walker 61.89; walking pointers for all four border arrays 61.54; folding the anchor into per-use offsets 70.57; a pSrcRect walker for rect.x only 74.55; goto-form loop 68.29 and 72.15 (the round-657 body, 1780 bytes, is this one). Presets: 2.6.0 66.33, -G0 63.05, 2.7.2-cdk and -O3 fail to compile this unit. Permuter PERMUTER_NONE (839 iterations, round 640).
-// Round 716 (redo lane, re-measured LIVE from HEAD: 74.90 / 1780 bytes / 445 insns against retail 1952 / 488, frame 0x68 against 0x70 - unchanged). Two new spellings measured and dead, both costing the shared anchor on purpose: (a) every primitive address written as a member expression of its own sub-struct (&..background.tiles[0], &..cursor.sprites[0], &..borders.sprites[1][i], &..portrait.polys[0]) with the borders loop left on the 0xAC counters = 72.98 / 1748 / 437 - gcc stops sharing the anchor and instead derives each block base with an extra addiu, exactly the 'member expression' idea the round-695 note proposed, so it is now measured dead; (b) the rect-table mixture with the h walker derived from the ARROW symbol the way retail does it (pSrcRect = D_800ADE9C walker for x, D_800ADE9C[i] for y and w, pHeightSrc = (u16*)((u_char*)g_FieldContinueArrowFrameRects - 0x62) for h, matching retail's 'addiu s7,s2,-0x62' off the arrow symbol) = 73.93 / 1808 / 452, seven instructions closer to retail's 488 but 0.97 lower - so the walker mixture buys instructions without buying the anchor re-form. Conclusion for the next round: the anchor 0xAC is genuinely CSE'd by retail too (its 'addiu s1,t2,0x318' after a fresh lui/addiu sym+0xAC is a RELOAD of the CSE'd anchor, not a different spelling), so the residual is purely how long that pseudo stays allocated; nothing in the source spelling measured so far moves it.
-// PARKED 79.44% (round 737 recovery, measured live): 1828 bytes / 457 insns against retail 1952 / 488, frame 0x68 against 0x70.
-// NEW BEST this round: a RECT* pSrcRect = D_800ADE9C local, assigned once before the borders loop and used for the loop's four rect reads, 78.58 -> 79.44 (the inherited HEAD body, without it, is 78.58 / 1864 / 466 and is 88 bytes short instead of 124). It takes the borders loop from 9 instructions over retail to 1 over; the remaining shortfall moves into the cursor block after its GetClut (4 over -> 15 short there).
-// NAMED RESIDUAL (all of it): retail REMATERIALISES la(g_FieldTextBoxes + 0xAC) in every block (its reload pass spills and re-forms the symbol, which is legal for a symbol address) and pays lui %hi + addiu %lo + addiu family-offset + addu stride = 4 insns per primitive argument; this body cse2s the anchor into one callee-saved register and precomputes anchor + index*0x498 in a second, so each argument is a single addiu. Measured per call block against the object this round: 16 short in the block after SetTile, 10 short in the arrow block after GetClut, 15 short in the cursor block after GetClut, 5-6 short at each GetTPage/SetDrawMode pair (x4), versus surpluses of only +2/+4/+5 at the three blocks whose member-lvalue stores go through the at-form.
-// Corroboration that the source is not a single pointer: retail folds THREE different symbol offsets into its hi/lo pairs - g_FieldTextBoxes + 0xAC (background, arrow, cursor, borders draw modes), + 0x1EC (portrait draw modes and SetPolyFT4) and + 0x2B4 (the borders sprite copy destination) - so each family carries its own la, i.e. the anchor pseudo is spilled, not held.
-// The u/v/w/h/x0/y0 stores are confirmed flat at-form member stores in retail too (lui at, addu at,at,index-offset, sb/sh), so the member-lvalue spelling inherited from the round-737 wip is correct and stays.
-// Also measured this round and dead: pSrcRect assigned before the loop but indexed for all four fields (this body) is the best 79.44; leaning on the indexed D_800ADE9C[i] form for x is the 78.58 variant; from earlier rounds (all re-measured live): sub-struct pointer locals 56.13, longhand 63.05, member expressions per sub-struct 72.98, rect-table mixture with an h walker derived from the arrow symbol 73.93, folding the anchor into per-use offsets 70.57, pSrcRect for rect.x only 74.55, goto-form loop 68.29/72.15. Presets: 2.6.0 66.33, -G0 63.05, 2.7.2-cdk and -O3 do not compile this unit. Permuter PERMUTER_NONE (round 640).
-// Try next: something that pushes the anchor out of its register - retail's live set at the arrow/cursor blocks is index, stride, i, the arrow symbol, the h walker, pRect and the rect base, against this body's index, stride, anchor, anchor+stride, i, pRect. Nothing that LOWERS the count has ever scored higher.
-extern FieldTextBox g_FieldTextBoxBg[] __asm__("g_FieldTextBoxes");
-extern FieldTextBox g_FieldTextBoxArrow[] __asm__("g_FieldTextBoxes");
-extern FieldTextBox g_FieldTextBoxCursor[] __asm__("g_FieldTextBoxes");
-extern FieldTextBox g_FieldTextBoxBorder[] __asm__("g_FieldTextBoxes");
-extern FieldTextBox g_FieldTextBoxPortrait[] __asm__("g_FieldTextBoxes");
-// PARKED 80.32% (round 751, NEW BEST over 79.44): 1824 bytes / 456 insns against retail 1952 / 488.
-// THE CHANGE: the box is now reached through FIVE distinct symbol names for the same address, one per
-// block (g_FieldTextBoxBg/Arrow/Cursor/Border/Portrait, each 'extern FieldTextBox x[] __asm__("g_FieldTextBoxes")',
-// declared LIVE above this park so un-park/repark keep them). That is round 690's lever from this unit
-// (a second extern of the same symbol stops cse hoisting its address) at block granularity: cc1 can no longer
-// fold the five anchors into one callee-saved register, and the compiled object now has FIVE
-// 'la $rN,g_FieldTextBoxes+172' re-forms against retail's five, where the inherited body had one anchor plus
-// a precomputed anchor+stride. Measured in the same place: 79.44 -> 80.32, 1828 -> 1824 bytes, 457 -> 456 insns.
-// WHERE THE REST STILL GOES (per-call-segment instruction counts, retail vs this body): the borders loop
-// segment is 63 vs 52, the cursor block after its GetClut 64 vs 38, the arrow block after its GetTPage 56 vs 35,
-// and the block after the first SetSemiTrans (TILE copy + arrow rect seeding) 32 vs 21. Everything else is
-// within 1-2. Retail re-forms la(sym+0xAC) MORE THAN ONCE INSIDE a block too (arrow: 0xF4C8 for the 0x318 draw
-// modes, 0xF52C for 0x334, 0xF558 for the 0x348 copy destination; cursor: 0xF630 for 0x2D0, 0xF694 for 0x2F0),
-// so the next lever is FINER granulation: give each statement family inside a block its own alias name. Not tried
-// yet - this round only had time for block granularity.
-// ROUND 764 (re-do lane): this 80.32 body is unchanged and re-measured live (456 insns / 1824 bytes, retail 488 / 1952). The round-751 park named one untried lever - FINER alias granulation, one symbol name per statement family - and it is now measured, both ways, and dead:
-//  (a) all nine extra names (BgColor, BgCopy, ArrowColor, ArrowCopy, CursorColor, CursorCopy, BorderCopy, PortraitPoly, PortraitCopy, each extern FieldTextBox[] __asm__("g_FieldTextBoxes")): 490 insns / 1960 bytes / 71.65%, 580 differing lines. The SIZE lands within 8 bytes of retail's for the first time, but the re-forms come out where gcc wants them (before the block, not before the call group) and the whole callee-saved set rotates (the stride moves from s1 to s0), so the rows do not align.
-//  (b) the six-way subset (drop the BgColor and the two Portrait splits): 486 insns / 1944 bytes / 72.34%, 518 differing lines - same story. (c) BorderCopy alone: 465 / 1860 / 78.89. No subset beats 80.32.
-// Why the count cannot be bought this way: 14 source aliases compile to only 8 la $N,g_FieldTextBoxes+K in the .s (7 of them +172), against retail's 14 re-forms - cc1 still unifies what it can, so the leftover deficit is the anchor pseudo's LIFETIME, not the number of names (tools/rounds/levers.md, a-shared-symbol-anchor-with-addiu-deltas-is-a-cse-reload, round 716 appendix, says the same).
-// Everything else in the park below stands. Next direction if this is tried again: read the allocno priorities out of cc1 -dl for the anchor and the stride rather than re-spelling addresses.
-// ROUND 760 (re-do lane): un-parked and re-measured LIVE at 80.32 / 1824 bytes / 456 insns against retail 1952 / 488, unchanged. No fresh body was written from m2c_draft.sh: its draft
-// spells the same `_pad[0x4A]` (0xAC) anchor + delta this body already uses, per statement, so it is the parked spelling flattened. NEW MEASUREMENT, and it closes round 751's
-// 'finer alias granulation' direction at the MECHANISM (tools/scripts/cc1_probe.sh, ~10 s, snippet of four calls spelled `Call((char*)&g_S[index] + 0xAC + DELTA, 0)` with DELTA
-// 0x18/0x24/0x318/0x328): cc1 emits ONE `la $2,g_S+172`, ONE `addu $16,$16,$2` (index*16 + sym+0xAC, kept in a callee-saved register) and one `addu $4,$16,DELTA` per statement -
-// i.e. cc1 shares the SUM (anchor + stride) and gives each use a displacement. Retail pays the OTHER shape: `lui/addiu sym+0xAC` + `addiu t2,DELTA` + `addu s1,s0,t2` per statement,
-// four instructions, which needs the sum pseudo to DIE at every statement rather than to be re-spelled. That is why 14 source aliases compiled to 8 re-forms: an alias moves the
-// ANCHOR, never the sum's lifetime. Anchor census (this body vs retail): +0xAC 5 vs 10, +0x1EC 0 vs 4, +0x2B4 0 vs 1 - so 10 of retail's 15 anchor re-forms (20 of its instructions)
-// are bought purely by losing the sum, and the body's 32-instruction deficit is that plus the per-statement addiu/addu. Everything else in the note below stands unchanged.
-// ROUND 773 (re-do lane): un-parked and re-measured LIVE at 80.32 / 1824 bytes / 456 insns against retail 1952 / 488 - unchanged, still the best known. No new body from m2c_draft.sh: the draft spells the SAME single-live-anchor form (temp_s1 = temp_s0 + &g_FieldTextBoxes->_pad[0x4A], then +delta per statement) that this park already uses.
-// NEW CENSUS this round, from an aligned instruction diff of retail's .s against this body's cc1 .s - where the 32 missing instructions are:
-//  (1) ten re-forms of the +0xAC anchor in retail, 2 insns each (lui %hi + addiu %lo) = 20 of the 32. This body emits ONE 'la $18,g_FieldTextBoxes+172' and keeps it live across the whole function, so every block base is a single addu/addiu off it. Anchor addends: retail +0xAC x10, +0x1EC x4, +0x2B4 x1; this body +0xAC x5.
-//  (2) retail's +0x1EC (0xAC+0x140, borders sprites[0] base) and +0x2B4 (0xAC+0x208, the sprite-copy destination) are the same anchor with the constant folded in, and its sb/sh sprite-field stores are the at-form (lui at, addu at,at,stride, store) - this body emits those too, in the same shape.
-//  (3) the count difference that explains WHY retail loses the anchor: retail's live set is ONE value bigger than this body's. Retail spills sprite2Offset to frame slot 0x28 (lw / addiu 0x14 / sw every iteration) where this body holds it in $s6, and retail keeps a second rect walker for the height (s7 = &borderRects[0].h, formed before the loop as 'addiu s7,s2,-0x62' off the live arrow-symbol register) which this body does not have at all - frame 0x70 against this body's 0x68 is exactly those two words. With one spare callee-saved register the anchor wins it and is never rematerialised; retail has none, so reload rematerialises it.
-// Settled and not to be redone: presets (2.6.0 66.33, -G0 63.05, 2.7.2-cdk and -O3 do not compile this unit), the permuter (PERMUTER_NONE, 839 iterations, round 640), every alias/member/walker spelling listed above. Next round's two options: (a) buy the anchor's register away by introducing exactly retail's missing live value - a height walker formed BEFORE the borders loop and used for both 'rect.h' and the sprite h store - which round 716 measured only as part of a three-way rect mixture (73.93), never alone; (b) read the allocno priorities for the anchor and the stride out of cc1 -dl instead of re-spelling addresses.
+// 69.33%: 464 instructions / 1856 bytes against retail 488 / 1952, frame 0x78 against 0x70.
+// Plain longhand source. Older bodies scored up to 80.3% only with five __asm__ aliases of
+// g_FieldTextBoxes (one per block, to stop cse sharing the address) and cast+offset arithmetic.
+// Retail re-forms g_FieldTextBoxes + 0xAC before most calls, keeps index * 0x498 in s0 and
+// recomputes it inside the border loop; this body keeps the anchor at +0xC4 and hoists more.
+// Leads: the first address retail forms is box + 0xAC (the window rect), so a member at 0xAC is
+// probably referenced by pointer (a FieldTextBoxWindow* local at +0xAC gave 70.93% but computes
+// index * 0x498 before the first GetTPage, which retail does after).
+// The three rect tables are one object: retail derives D_800ADE9C+6 from the arrow table's
+// address, which needs a single symbol (FieldTextBoxRects).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", FieldTextBoxInitializePrimitives);
 #else
 void FieldTextBoxInitializePrimitives(int index) {
     RECT rect;
-    RECT* pRect;
-    RECT* pSrcRect;
-    int sprite1Offset;
-    int sprite2Offset;
-    int drawMode2Offset;
-    int drawMode1Offset;
     int i;
 
     // Background
-    SetDrawMode((DR_MODE*)((u_char*)&g_FieldTextBoxBg[index] + 0xAC + 0x18), NULL, 0, GetTPage(0, 2, 0x280, 0x1F0), NULL);
-    SetDrawMode((DR_MODE*)((u_char*)&g_FieldTextBoxBg[index] + 0xAC + 0x24), NULL, 0, GetTPage(0, 2, 0x280, 0x1F0), NULL);
-    SetTile((TILE*)((u_char*)&g_FieldTextBoxBg[index] + 0xAC + 0x30));
-    pRect = &rect;
-    i = 0;
-    sprite1Offset = 0x140;
-    drawMode2Offset = 0xC8;
-    sprite2Offset = 0;
-    drawMode1Offset = 0x50;
-    setRGB0((TILE*)((u_char*)&g_FieldTextBoxBg[index] + 0xAC + 0x30), g_SystemBackdropColor, D_800594D5, D_800594D6);
-    SetSemiTrans((TILE*)((u_char*)&g_FieldTextBoxBg[index] + 0xAC + 0x30), 1);
-    *(TILE*)((u_char*)&g_FieldTextBoxBg[index] + 0xAC + 0x40) = *(TILE*)((u_char*)&g_FieldTextBoxBg[index] + 0xAC + 0x30);
+    SetDrawMode(&g_FieldTextBoxes[index].background.drawModes[0], NULL, 0, GetTPage(0, 2, 0x280, 0x1F0), NULL);
+    SetDrawMode(&g_FieldTextBoxes[index].background.drawModes[1], NULL, 0, GetTPage(0, 2, 0x280, 0x1F0), NULL);
+    SetTile(&g_FieldTextBoxes[index].background.tiles[0]);
+    setRGB0(&g_FieldTextBoxes[index].background.tiles[0], g_SystemBackdropColor, D_800594D5, D_800594D6);
+    SetSemiTrans(&g_FieldTextBoxes[index].background.tiles[0], 1);
+    g_FieldTextBoxes[index].background.tiles[1] = g_FieldTextBoxes[index].background.tiles[0];
 
-    //     // Continue arrow
-    rect.x = g_FieldContinueArrowFrameRects[0].x;
-    rect.y = g_FieldContinueArrowFrameRects[0].y;
-    rect.w = g_FieldContinueArrowFrameRects[0].w;
-    rect.h = g_FieldContinueArrowFrameRects[0].h;
-    SetDrawMode((DR_MODE*)((u_char*)&g_FieldTextBoxArrow[index] + 0xAC + 0x31C), NULL, 0, GetTPage(0, 0, 0x298, 0x1C0), pRect);
-    SetDrawMode((DR_MODE*)((u_char*)&g_FieldTextBoxArrow[index] + 0xAC + 0x328), NULL, 0, GetTPage(0, 0, 0x298, 0x1C0), pRect);
-    SetSprt((SPRT*)((u_char*)&g_FieldTextBoxArrow[index] + 0xAC + 0x334));
-    setRGB0((SPRT*)((u_char*)&g_FieldTextBoxArrow[index] + 0xAC + 0x334), 0x80, 0x80, 0x80);
-    g_FieldTextBoxArrow[index].continueArrow.sprites[0].w = 0xC;
-    g_FieldTextBoxArrow[index].continueArrow.sprites[0].clut = GetClut(0x100, 0xF6);
-    g_FieldTextBoxArrow[index].continueArrow.sprites[0].u0 = 0x80;
-    g_FieldTextBoxArrow[index].continueArrow.sprites[0].v0 = 0xC0;
-    g_FieldTextBoxArrow[index].continueArrow.sprites[0].h = 0x8;
-    g_FieldTextBoxArrow[index].continueArrow.sprites[0].x0 = 0x0;
-    g_FieldTextBoxArrow[index].continueArrow.sprites[0].y0 = 0x0;
-    *(SPRT*)((u_char*)&g_FieldTextBoxArrow[index] + 0xAC + 0x348) = *(SPRT*)((u_char*)&g_FieldTextBoxArrow[index] + 0xAC + 0x334);
+    // Continue arrow
+    rect.x = g_Rects.arrow[0].x;
+    rect.y = g_Rects.arrow[0].y;
+    rect.w = g_Rects.arrow[0].w;
+    rect.h = g_Rects.arrow[0].h;
+    SetDrawMode(&g_FieldTextBoxes[index].continueArrow.drawModes[0], NULL, 0, GetTPage(0, 0, 0x298, 0x1C0), &rect);
+    SetDrawMode(&g_FieldTextBoxes[index].continueArrow.drawModes[1], NULL, 0, GetTPage(0, 0, 0x298, 0x1C0), &rect);
+    SetSprt(&g_FieldTextBoxes[index].continueArrow.sprites[0]);
+    setRGB0(&g_FieldTextBoxes[index].continueArrow.sprites[0], 0x80, 0x80, 0x80);
+    g_FieldTextBoxes[index].continueArrow.sprites[0].w = 0xC;
+    g_FieldTextBoxes[index].continueArrow.sprites[0].clut = GetClut(0x100, 0xF6);
+    g_FieldTextBoxes[index].continueArrow.sprites[0].u0 = 0x80;
+    g_FieldTextBoxes[index].continueArrow.sprites[0].v0 = 0xC0;
+    g_FieldTextBoxes[index].continueArrow.sprites[0].h = 0x8;
+    g_FieldTextBoxes[index].continueArrow.sprites[0].x0 = 0x0;
+    g_FieldTextBoxes[index].continueArrow.sprites[0].y0 = 0x0;
+    g_FieldTextBoxes[index].continueArrow.sprites[1] = g_FieldTextBoxes[index].continueArrow.sprites[0];
 
-    //     // Cursor
-    rect.x = g_FieldCursorFrameRects[0].x;
-    rect.y = g_FieldCursorFrameRects[0].y;
-    rect.w = g_FieldCursorFrameRects[0].w;
-    rect.h = g_FieldCursorFrameRects[0].h;
-    SetDrawMode((DR_MODE*)((u_char*)&g_FieldTextBoxCursor[index] + 0xAC + 0x2D8), NULL, 0, GetTPage(0, 0, 0x288, 0x1C0), pRect);
-    SetDrawMode((DR_MODE*)((u_char*)&g_FieldTextBoxCursor[index] + 0xAC + 0x2E4), NULL, 0, GetTPage(0, 0, 0x288, 0x1C0), pRect);
-    SetSprt((SPRT*)((u_char*)&g_FieldTextBoxCursor[index] + 0xAC + 0x2F0));
-    setRGB0((SPRT*)((u_char*)&g_FieldTextBoxCursor[index] + 0xAC + 0x2F0), 0x80, 0x80, 0x80);
-    g_FieldTextBoxCursor[index].cursor.sprites[0].h = 0xC;
-    g_FieldTextBoxCursor[index].cursor.sprites[0].clut = GetClut(0x100, 0xF6);
-    g_FieldTextBoxCursor[index].cursor.sprites[0].u0 = 0x80;
-    g_FieldTextBoxCursor[index].cursor.sprites[0].v0 = 0xC0;
-    g_FieldTextBoxCursor[index].cursor.sprites[0].w = 0x8;
-    g_FieldTextBoxCursor[index].cursor.sprites[0].x0 = 0x0;
-    g_FieldTextBoxCursor[index].cursor.sprites[0].y0 = 0x0;
-    *(SPRT*)((u_char*)&g_FieldTextBoxCursor[index] + 0xAC + 0x304) = *(SPRT*)((u_char*)&g_FieldTextBoxCursor[index] + 0xAC + 0x2F0);
-    g_FieldTextBoxCursor[index].continueArrowTimer = 2;
+    // Cursor
+    rect.x = g_Rects.cursor[0].x;
+    rect.y = g_Rects.cursor[0].y;
+    rect.w = g_Rects.cursor[0].w;
+    rect.h = g_Rects.cursor[0].h;
+    SetDrawMode(&g_FieldTextBoxes[index].cursor.drawModes[0], NULL, 0, GetTPage(0, 0, 0x288, 0x1C0), &rect);
+    SetDrawMode(&g_FieldTextBoxes[index].cursor.drawModes[1], NULL, 0, GetTPage(0, 0, 0x288, 0x1C0), &rect);
+    SetSprt(&g_FieldTextBoxes[index].cursor.sprites[0]);
+    setRGB0(&g_FieldTextBoxes[index].cursor.sprites[0], 0x80, 0x80, 0x80);
+    g_FieldTextBoxes[index].cursor.sprites[0].h = 0xC;
+    g_FieldTextBoxes[index].cursor.sprites[0].clut = GetClut(0x100, 0xF6);
+    g_FieldTextBoxes[index].cursor.sprites[0].u0 = 0x80;
+    g_FieldTextBoxes[index].cursor.sprites[0].v0 = 0xC0;
+    g_FieldTextBoxes[index].cursor.sprites[0].w = 0x8;
+    g_FieldTextBoxes[index].cursor.sprites[0].x0 = 0x0;
+    g_FieldTextBoxes[index].cursor.sprites[0].y0 = 0x0;
+    g_FieldTextBoxes[index].cursor.sprites[1] = g_FieldTextBoxes[index].cursor.sprites[0];
+    g_FieldTextBoxes[index].continueArrowTimer = 2;
 
-    //     // Borders
-    pSrcRect = D_800ADE9C;
-    if (i < 8) {
-    bordersLoop:
-
-        rect.x = pSrcRect[i].x;
-        rect.y = pSrcRect[i].y;
-        rect.w = pSrcRect[i].w;
-        rect.h = pSrcRect[i].h;
-        SetDrawMode((DR_MODE*)((u_char*)&g_FieldTextBoxBorder[index] + 0xAC + drawMode1Offset), NULL, 0,
-                    GetTPage(0, 2, 0x280, 0x1F0), pRect);
-        SetDrawMode((DR_MODE*)((u_char*)&g_FieldTextBoxBorder[index] + 0xAC + drawMode2Offset), NULL, 0,
-                    GetTPage(0, 2, 0x280, 0x1F0), pRect);
-        SetSprt((SPRT*)((u_char*)&g_FieldTextBoxBorder[index] + 0xAC + sprite1Offset));
-        setRGB0((SPRT*)((u_char*)&g_FieldTextBoxBorder[index] + 0xAC + sprite1Offset), 0x80, 0x80, 0x80);
-        g_FieldTextBoxBorder[index].borders.sprites[0][i].clut = GetClut(0x100, 0xF4);
-        SetSemiTrans((SPRT*)((u_char*)&g_FieldTextBoxBorder[index] + 0xAC + sprite1Offset), 1);
-        g_FieldTextBoxBorder[index].borders.sprites[0][i].u0 = 0x80;
-        g_FieldTextBoxBorder[index].borders.sprites[0][i].v0 = 0xC0;
-        g_FieldTextBoxBorder[index].borders.sprites[0][i].w = pSrcRect[i].w;
-        g_FieldTextBoxBorder[index].borders.sprites[0][i].x0 = 0x0;
-        g_FieldTextBoxBorder[index].borders.sprites[0][i].y0 = 0x0;
-        g_FieldTextBoxBorder[index].borders.sprites[0][i].h = pSrcRect[i].h;
-        *(SPRT*)((u_char*)&g_FieldTextBoxBorder[index] + 0xAC + 0x208 + sprite2Offset) =
-            *(SPRT*)((u_char*)&g_FieldTextBoxBorder[index] + 0xAC + sprite1Offset);
-        drawMode1Offset += 0xC;
-        drawMode2Offset += 0xC;
-        sprite1Offset += 0x14;
-        sprite2Offset += 0x14;
-        i++;
-        if (i < 8) goto bordersLoop;
+    // Borders
+    for (i = 0; i < 8; i++) {
+        rect.x = g_Rects.border[i].x;
+        rect.y = g_Rects.border[i].y;
+        rect.w = g_Rects.border[i].w;
+        rect.h = g_Rects.border[i].h;
+        SetDrawMode(&g_FieldTextBoxes[index].borders.drawModes1[i], NULL, 0, GetTPage(0, 2, 0x280, 0x1F0), &rect);
+        SetDrawMode(&g_FieldTextBoxes[index].borders.drawModes2[i], NULL, 0, GetTPage(0, 2, 0x280, 0x1F0), &rect);
+        SetSprt(&g_FieldTextBoxes[index].borders.sprites[0][i]);
+        setRGB0(&g_FieldTextBoxes[index].borders.sprites[0][i], 0x80, 0x80, 0x80);
+        g_FieldTextBoxes[index].borders.sprites[0][i].clut = GetClut(0x100, 0xF4);
+        SetSemiTrans(&g_FieldTextBoxes[index].borders.sprites[0][i], 1);
+        g_FieldTextBoxes[index].borders.sprites[0][i].u0 = 0x80;
+        g_FieldTextBoxes[index].borders.sprites[0][i].v0 = 0xC0;
+        g_FieldTextBoxes[index].borders.sprites[0][i].w = g_Rects.border[i].w;
+        g_FieldTextBoxes[index].borders.sprites[0][i].x0 = 0x0;
+        g_FieldTextBoxes[index].borders.sprites[0][i].y0 = 0x0;
+        g_FieldTextBoxes[index].borders.sprites[0][i].h = g_Rects.border[i].h;
+        g_FieldTextBoxes[index].borders.sprites[1][i] = g_FieldTextBoxes[index].borders.sprites[0][i];
     }
 
-    //     // Portrait
+    // Portrait
     rect.y = 0;
     rect.x = 0;
     rect.h = 0xFF;
     rect.w = 0xFF;
-    SetDrawMode((DR_MODE*)((u_char*)&g_FieldTextBoxPortrait[index] + 0xAC + 0x380), NULL, 0, GetTPage(1, 0, 0x2C0, 0x100), &rect);
-    SetDrawMode((DR_MODE*)((u_char*)&g_FieldTextBoxPortrait[index] + 0xAC + 0x38C), NULL, 0, GetTPage(1, 0, 0x2C0, 0x100), &rect);
-    SetPolyFT4((POLY_FT4*)((u_char*)&g_FieldTextBoxPortrait[index] + 0xAC + 0x398));
-    setRGB0((POLY_FT4*)((u_char*)&g_FieldTextBoxPortrait[index] + 0xAC + 0x398), 0x80, 0x80, 0x80);
-    g_FieldTextBoxPortrait[index].portrait.polys[0].clut = GetClut(0, 0xE0);
-    g_FieldTextBoxPortrait[index].portrait.polys[0].tpage = GetTPage(1, 0, 0x2C0, 0x100);
-    *(POLY_FT4*)((u_char*)&g_FieldTextBoxPortrait[index] + 0xAC + 0x3C0) = *(POLY_FT4*)((u_char*)&g_FieldTextBoxPortrait[index] + 0xAC + 0x398);
+    SetDrawMode(&g_FieldTextBoxes[index].portrait.drawModes[0], NULL, 0, GetTPage(1, 0, 0x2C0, 0x100), &rect);
+    SetDrawMode(&g_FieldTextBoxes[index].portrait.drawModes[1], NULL, 0, GetTPage(1, 0, 0x2C0, 0x100), &rect);
+    SetPolyFT4(&g_FieldTextBoxes[index].portrait.polys[0]);
+    setRGB0(&g_FieldTextBoxes[index].portrait.polys[0], 0x80, 0x80, 0x80);
+    g_FieldTextBoxes[index].portrait.polys[0].clut = GetClut(0, 0xE0);
+    g_FieldTextBoxes[index].portrait.polys[0].tpage = GetTPage(1, 0, 0x2C0, 0x100);
+    g_FieldTextBoxes[index].portrait.polys[1] = g_FieldTextBoxes[index].portrait.polys[0];
 }
 #endif
 
