@@ -23,7 +23,7 @@ extern int g_PartyIsWaitingForStreamData;
 extern void* g_PartyDataBuffers[];
 extern void* g_PartyStreamDataPointers[];
 
-// One byte per cell, 28 rows of 40.
+// Conway's Game of Life, drawn as 8x8 tiles. One byte per cell, 28 rows of 40.
 #define SYSTEM_CELL_ROWS 28
 #define SYSTEM_CELL_COLUMNS 40
 #define SYSTEM_CELL_COUNT (SYSTEM_CELL_ROWS * SYSTEM_CELL_COLUMNS)
@@ -51,22 +51,22 @@ void SystemInitializeCellGridBuffers(void) {
     }
 }
 
-void SystemIncrementCellNeighborCount(s32 arg0, s32 arg1) {
-    if (arg0 < 0) {
-        arg0 = SYSTEM_CELL_ROWS;
+void SystemIncrementCellNeighborCount(s32 row, s32 column) {
+    if (row < 0) {
+        row = SYSTEM_CELL_ROWS;
     }
-    if (arg0 > SYSTEM_CELL_ROWS) {
-        arg0 = 0;
-    }
-
-    if (arg1 < 0) {
-        arg1 = SYSTEM_CELL_COLUMNS;
-    }
-    if (arg1 > SYSTEM_CELL_COLUMNS) {
-        arg1 = 0;
+    if (row > SYSTEM_CELL_ROWS) {
+        row = 0;
     }
 
-    g_SystemCellNeighborCounts[arg0 * SYSTEM_CELL_COLUMNS + arg1] += 1;
+    if (column < 0) {
+        column = SYSTEM_CELL_COLUMNS;
+    }
+    if (column > SYSTEM_CELL_COLUMNS) {
+        column = 0;
+    }
+
+    g_SystemCellNeighborCounts[row * SYSTEM_CELL_COLUMNS + column] += 1;
 }
 
 extern int g_RenderContextIndex;
@@ -369,7 +369,7 @@ void GamePartySyncSkinData(void) {
     }
 }
 
-void GamePartyStreamLoadSkinData(int arg0) {
+void GamePartyStreamLoadSkinData(int loadCommonFiles) {
     int i;
     int entryIndex;
 
@@ -402,7 +402,7 @@ void GamePartyStreamLoadSkinData(int arg0) {
         entryIndex++;
     }
         
-    if (arg0 != 0) {
+    if (loadCommonFiles != 0) {
         g_GameUITextureFileBuffer = HeapAlloc(ArchiveDecodeAlignedSize(0xA7), 0x1);
         g_PartyStreamDataQueue[entryIndex].pData = g_GameUITextureFileBuffer;
         if (g_PartyStreamDataQueue[entryIndex].pData != 0) {
@@ -453,8 +453,8 @@ extern void* g_GameStagedFileBuffer; // File buffer
 extern s32 g_GameStagedFileIndex;
 extern s32 g_GameStagedFileTag;
 
-int ArchiveLoadStagedFileIfChanged(int fileIndex, s32 arg1) {
-    if (g_GameStagedFileTag == arg1 && g_GameStagedFileIndex == fileIndex) {
+int ArchiveLoadStagedFileIfChanged(int fileIndex, s32 tag) {
+    if (g_GameStagedFileTag == tag && g_GameStagedFileIndex == fileIndex) {
         return 0;
     }
 
@@ -465,7 +465,7 @@ int ArchiveLoadStagedFileIfChanged(int fileIndex, s32 arg1) {
             HeapFree(g_GameStagedFileBuffer);
         }
         ArchiveLoadFileToPinnedBuffer(fileIndex);
-        g_GameStagedFileTag = arg1;
+        g_GameStagedFileTag = tag;
         g_GameStagedFileIndex = fileIndex;
     }
     

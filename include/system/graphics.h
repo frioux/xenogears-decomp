@@ -10,8 +10,8 @@ typedef struct {
     /* 0xA  */ u_short numLines;
     /* 0xC  */ u_short destX;
     /* 0xE  */ u_short destY;
-    /* 0x10 */ s8* pData;
-    /* 0x14 */ u_short* unk14;
+    /* 0x10 */ s8* pSpeeds;       // per line, added to pPositions each update
+    /* 0x14 */ u_short* pPositions; // per line, in 1/16 pixel
 } LineScroll;
 
 extern u16 g_SystemPalette1;
