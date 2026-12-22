@@ -20,7 +20,7 @@ extern s16 BattleInterpolateFall(s16 angle, s16 divisor, s16 base);
 extern s16 BattleInterpolateFallClamped(s16 angle, s16 divisor, s16 base);
 extern void BattleUpdateLightPositions(BattleActor **ppActors);
 extern void BattleDrawScene(MATRIX *pMatrix, MATRIX *pLight, s32 unused, u_long *pOt, s32 packetIndex,
-                            SVECTOR *pFrom, SVECTOR *pTo, s32 otIndex);
+                            SVECTOR *pEye, SVECTOR *pLookAt, s32 otIndex);
 extern void BattleFreeSceneResources(void);
 extern s32 BattleFindTriangleContainingPoint(SVECTOR *pPoint);
 extern s32 BattleProjectPointOntoIndexedTriangle(s32 pPoint, s32 index, s32 pNormal);

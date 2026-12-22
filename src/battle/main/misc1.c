@@ -943,9 +943,8 @@ s32 BattleBuildSlotHpDigits(s32 slot, u8 inGear) {
     g_BattleSlotGearHpDigitRemainder = scaledHp;
     g_BattleSlotGearMaxHpCopy = scaledMaxHp;
 
-    // 2 when the slot's value has run well ahead of its maximum, 1 when it is a
-    // quarter of the way there, 0 below that; the digit renderers take it as their
-    // shade mode.
+    // 2 when the slot has an eighth of its maximum left or less, 1 when a quarter or
+    // less, 0 above that; the digit renderers take it as their shade mode.
     shadeMode = 0;
     if (inGear != 0) {
         if (scaledMaxHp / 8 >= scaledHp) {

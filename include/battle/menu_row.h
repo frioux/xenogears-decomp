@@ -38,7 +38,7 @@ typedef struct {
     /* 0x2E0 */ u8 colorShift; // subtracted from each colour byte of the slot's prims after << 4
     /* 0x2E1 */ u8 commandQueued; // set when a handler queued its command, so its next call returns at once
     /* 0x2E2 */ u8 lastMenuState; // the menuState the current frame was built for; the dispatcher rebuilds when it differs
-    /* 0x2E3 */ u8 gaugeSpent; // set when a confirmed command spent gauge; BattleRunSlotTurnMenu then folds the leftover reading into the slot display value
+    /* 0x2E3 */ u8 gaugeSpent; // set when a confirmed command spent gauge; BattleRunSlotTurnMenu then adds what is left to the slot's storedGauge
     /* 0x2E4 */ u8 endRequested; // non-zero queues the end-of-input command
     /* 0x2E5 */ u8 chainFinished; // the command step is done; queues the end-of-input command
     /* 0x2E6 */ u8 commandId; // the picked command: indexes the 0x10-byte g_BattleCommandEntries rows and is BattleBeginItemAction's third argument

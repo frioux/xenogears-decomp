@@ -143,7 +143,7 @@ typedef struct {
     /* 0x00 */ void* pParent;
     /* 0x04 */ u8 doTransform;
     /* 0x05 */ u8 doRotate;
-    /* 0x06 */ u8 rotDirection;
+    /* 0x06 */ u8 rotationOrder; // nonzero: the rotation is applied Y, X, Z (RotMatrixYXZ), else X, Y, Z
     /* 0x07 */ u8 isVisible; // the draw loop skips a part with this clear; the root and a freed part are 0
     /* 0x08 */ u16 jointIndex;
     /* 0x0A */ u16 count; // number of elements in the array, this one included

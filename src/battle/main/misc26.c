@@ -589,7 +589,7 @@ extern s32 g_GfxOTDepthShift;
 #define BATTLE_MESH_VERTEX(pTable, i) ((SVECTOR *)((pRec->index[i] << 3) + (u32)(pTable)))
 
 void BattleDrawModelPrims(BattleModelFrame *pFrame, u8 *pDst, u_long *pOT, s32 flags, s32 depthBias,
-                   s32 shadeMode) {
+                   s32 blendMode) {
     BattleModelMeshPrim *pRec;
     SVECTOR *pPart;
     SVECTOR *pNormals;
@@ -610,8 +610,8 @@ void BattleDrawModelPrims(BattleModelFrame *pFrame, u8 *pDst, u_long *pOT, s32 f
     s32 kind;
     u8 *pPacket;
 
-    if (shadeMode != 0) {
-        SetDrawTPage(&g_BattleDrawTPage, 0, 0, ((shadeMode - 1) & 3) << 5);
+    if (blendMode != 0) {
+        SetDrawTPage(&g_BattleDrawTPage, 0, 0, ((blendMode - 1) & 3) << 5);
     }
     pPacket = pDst;
     pRec = (BattleModelMeshPrim *)((u32)pFrame->primsOffset + (u32)pFrame);
@@ -769,7 +769,7 @@ void BattleDrawModelPrims(BattleModelFrame *pFrame, u8 *pDst, u_long *pOT, s32 f
             if (otz < BATTLE_MESH_OT_DEPTH_MAX) {
                 gte_stsxy3((long *)&pPoly->x0, (long *)&pPoly->x1, (long *)&pPoly->x2);
                 addPrim(&pOT[otz], pPacket);
-                if (shadeMode != 0) {
+                if (blendMode != 0) {
                     BattleEmitDrawTPage((u8 *)&pOT[otz]);
                 }
             }
@@ -800,7 +800,7 @@ void BattleDrawModelPrims(BattleModelFrame *pFrame, u8 *pDst, u_long *pOT, s32 f
             if (otz < BATTLE_MESH_OT_DEPTH_MAX) {
                 gte_stsxy3((long *)&pPoly->x0, (long *)&pPoly->x1, (long *)&pPoly->x2);
                 addPrim(&pOT[otz], pPacket);
-                if (shadeMode != 0) {
+                if (blendMode != 0) {
                     BattleEmitDrawTPage((u8 *)&pOT[otz]);
                 }
             }
@@ -880,7 +880,7 @@ void BattleDrawModelPrims(BattleModelFrame *pFrame, u8 *pDst, u_long *pOT, s32 f
             }
             if (otz < BATTLE_MESH_OT_DEPTH_MAX) {
                 addPrim(&pOT[otz], pPacket);
-                if (shadeMode != 0) {
+                if (blendMode != 0) {
                     BattleEmitDrawTPage((u8 *)&pOT[otz]);
                 }
             }
@@ -904,7 +904,7 @@ void BattleDrawModelPrims(BattleModelFrame *pFrame, u8 *pDst, u_long *pOT, s32 f
             }
             if (otz < BATTLE_MESH_OT_DEPTH_MAX) {
                 addPrim(&pOT[otz], pPacket);
-                if (shadeMode != 0) {
+                if (blendMode != 0) {
                     BattleEmitDrawTPage((u8 *)&pOT[otz]);
                 }
             }

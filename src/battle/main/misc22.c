@@ -74,7 +74,7 @@ typedef struct {
 // BattleInitializeTextureAnimation: the region's pixel buffers, the fade mode and the angle that walks the
 // blend value. Every entry allocated keeps its own copies, all pixelCount pixels wide.
 typedef struct {
-    /* 0x0 */ void *pSource; // the record this one was set up from; when set, the upload is left to it
+    /* 0x0 */ void *pTarget; // the image this one is copied into; when set, the upload is left to it
     /* 0x4 */ u16 *pPixels; // the region's own pixels, uploaded back to VRAM when the record is freed
     /* 0x8 */ u16 *pStartPixels; // the colours a fade or blend starts from
     /* 0xC */ u16 *pResultPixels; // where a fade or blend writes; modes 0 and 1 upload this
@@ -156,7 +156,7 @@ extern BattleActorTextures *g_BattleStageActor;
 extern void *g_BattleStageMesh; // the stage mesh BattleDrawStageModel draws
 extern void BattleDrawStageModel(); // called without a prototype
 extern void BattleDrawScrollingBackdrop(); // called without a prototype
-extern s32 GfxProjectQuadBanks(void *pBlock, SVECTOR *pFrom, SVECTOR *pTo, MATRIX *pMatrix,
+extern s32 GfxProjectQuadBanks(void *pBlock, SVECTOR *pEye, SVECTOR *pLookAt, MATRIX *pMatrix,
                                u_long *pOt, s32 band);
 
 s32 BattleAllocTrailQuad(BattleTrailQuadPool *pPool, s16 semiTrans) {
@@ -314,7 +314,7 @@ extern void HeapChangeCurrentUser(u_int userTag, char **pContentTypes);
 
 // Sets up an animated image: picks which of the three pixel buffers it needs from flags, fills them
 // from VRAM, from pRows or with a flat colour, and stores the interpolation parameters.
-BattleTextureAnimation *BattleInitializeTextureAnimation(BattleTextureAnimation *pImage, void *pSource, u16 mode, u32 flags,
+BattleTextureAnimation *BattleInitializeTextureAnimation(BattleTextureAnimation *pImage, void *pTarget, u16 mode, u32 flags,
                                  BattleTexelRow *pRows, s16 x0, s16 y0, s16 colour0,
                                  s16 x1, s16 y1, s16 colour1, s16 x, s16 y, u32 requestedWidth,
                                  u32 requestedHeight, s16 angleStep, s16 divisor, s16 offset,
@@ -339,7 +339,7 @@ BattleTextureAnimation *BattleInitializeTextureAnimation(BattleTextureAnimation 
     pImage->isLoaded = 1;
     pImage->mode = modeSel;
     pImage->isDirty = 0;
-    pImage->pSource = pSource;
+    pImage->pTarget = pTarget;
     pImage->angle = 0;
     pImage->prevFrame = 0xFFFF;
     pImage->angleStep = angleStep;
@@ -493,9 +493,9 @@ extern void func_80026F44(s32 count, s32 level, u16 *pDst, u16 *pSrc);
 extern void func_80026FE8(s32 count, s32 level, u16* pDst, u16* pSrc, u16* pSrc2);
 
 // Advances an animated image and redraws it when the interpolated frame changed, then copies the
-// part of it that overlaps pSource into that image's pixels. Returns the frame, -1 when unused.
+// part of it that overlaps pTarget into that image's pixels. Returns the frame, -1 when unused.
 s32 BattleUpdateTextureAnimation(BattleTextureAnimation *pImage, s32 frameStep) {
-    BattleTextureAnimation *pSource;
+    BattleTextureAnimation *pTarget;
     BattleRect srcRect;
     BattleRect dstRect;
     s16 frame;
@@ -524,14 +524,14 @@ s32 BattleUpdateTextureAnimation(BattleTextureAnimation *pImage, s32 frameStep) 
         switch (pImage->mode) {
         case 0:
             func_80026F44(pImage->pixelCount, frame, pImage->pResultPixels, pImage->pPixels);
-            if (pImage->pSource == 0) {
+            if (pImage->pTarget == 0) {
                 LoadImage(&pImage->rect28, pImage->pResultPixels);
             }
             break;
         case 1:
             pixelCount = pImage->pixelCount;
             func_80026FE8(pixelCount, frame, pImage->pResultPixels, pImage->pStartPixels, pImage->pPixels);
-            if (pImage->pSource == 0) {
+            if (pImage->pTarget == 0) {
                 LoadImage(&pImage->rect28, pImage->pResultPixels);
             }
             break;
@@ -543,49 +543,49 @@ s32 BattleUpdateTextureAnimation(BattleTextureAnimation *pImage, s32 frameStep) 
             break;
         }
 
-        pSource = pImage->pSource;
-        if (pSource == 0) {
+        pTarget = pImage->pTarget;
+        if (pTarget == 0) {
             return frame;
         }
-        if (pSource->isLoaded == 0) {
+        if (pTarget->isLoaded == 0) {
             return frame;
         }
 
         // Clip the copy to the overlap of the two regions
-        if (pSource->rect28.x < pImage->rect28.x) {
-            dstRect.x = pImage->rect28.x - pSource->rect28.x;
+        if (pTarget->rect28.x < pImage->rect28.x) {
+            dstRect.x = pImage->rect28.x - pTarget->rect28.x;
             srcRect.x = 0;
-            dstRect.w = pSource->rect28.x + pSource->rect28.w - pImage->rect28.x;
+            dstRect.w = pTarget->rect28.x + pTarget->rect28.w - pImage->rect28.x;
         } else {
             dstRect.x = 0;
-            srcRect.x = pSource->rect28.x - pImage->rect28.x;
-            dstRect.w = pImage->rect28.x + pImage->rect28.w - pSource->rect28.x;
+            srcRect.x = pTarget->rect28.x - pImage->rect28.x;
+            dstRect.w = pImage->rect28.x + pImage->rect28.w - pTarget->rect28.x;
         }
-        if (pSource->rect28.y < pImage->rect28.y) {
-            dstRect.y = pImage->rect28.y - pSource->rect28.y;
+        if (pTarget->rect28.y < pImage->rect28.y) {
+            dstRect.y = pImage->rect28.y - pTarget->rect28.y;
             srcRect.y = 0;
-            dstRect.h = pSource->rect28.y + pSource->rect28.h - pImage->rect28.y;
+            dstRect.h = pTarget->rect28.y + pTarget->rect28.h - pImage->rect28.y;
         } else {
             dstRect.y = 0;
-            srcRect.y = pSource->rect28.y - pImage->rect28.y;
-            dstRect.h = pImage->rect28.y + pImage->rect28.h - pSource->rect28.y;
+            srcRect.y = pTarget->rect28.y - pImage->rect28.y;
+            dstRect.h = pImage->rect28.y + pImage->rect28.h - pTarget->rect28.y;
         }
 
         if (dstRect.w > 0 && dstRect.h > 0) {
-            pSource->isDirty = 1;
-            pDstBase = pSource->pPixels;
-            if (pSource->mode < 4) {
+            pTarget->isDirty = 1;
+            pDstBase = pTarget->pPixels;
+            if (pTarget->mode < 4) {
                 pSrcBase = pImage->pResultPixels;
                 for (y = 0; y < dstRect.h; y++) {
                     for (x = 0; x < dstRect.w; x++) {
-                        (pDstBase + dstRect.x + x)[(dstRect.y + y) * pSource->rect28.w] =
+                        (pDstBase + dstRect.x + x)[(dstRect.y + y) * pTarget->rect28.w] =
                             (pSrcBase + srcRect.x + x)[(srcRect.y + y) * pImage->rect28.w];
                     }
                 }
             } else {
                 for (y = 0; y < dstRect.h; y++) {
                     for (x = 0; x < dstRect.w; x++) {
-                        (pDstBase + dstRect.x + x)[(dstRect.y + y) * pSource->rect28.w] =
+                        (pDstBase + dstRect.x + x)[(dstRect.y + y) * pTarget->rect28.w] =
                             pImage->pRows[srcRect.y + y].pixels[srcRect.x + x];
                     }
                 }
@@ -710,7 +710,7 @@ void BattleUpdateLightPositions(BattleActor **ppActors) {
 // Draws the battle scene: advances the texture animations, rebuilds the colour
 // tint on the scratchpad stack, then draws the stage parts and ground layers.
 void BattleDrawScene(MATRIX *pMatrix, MATRIX *pLight, s32 unused, u_long *pOt, s32 packetIndex,
-                   SVECTOR *pFrom, SVECTOR *pTo, s32 otIndex) {
+                   SVECTOR *pEye, SVECTOR *pLookAt, s32 otIndex) {
     BattleActorTextures *pList;
     BattleTextureAnimation *pImage;
     s32 i;
@@ -734,10 +734,10 @@ void BattleDrawScene(MATRIX *pMatrix, MATRIX *pLight, s32 unused, u_long *pOt, s
                       pLight, unused, pOt, packetIndex, otIndex);
     }
     for (i = 0; i < 2; i++) {
-        GfxProjectQuadBanks(g_BattleStageQuadBanks[i], pFrom, pTo, pMatrix, pOt + otIndex - 1,
+        GfxProjectQuadBanks(g_BattleStageQuadBanks[i], pEye, pLookAt, pMatrix, pOt + otIndex - 1,
                             packetIndex);
     }
-    BattleDrawScrollingBackdrop(g_BattleBackdropData, pFrom, pTo, pMatrix, pOt + otIndex - 1, packetIndex);
+    BattleDrawScrollingBackdrop(g_BattleBackdropData, pEye, pLookAt, pMatrix, pOt + otIndex - 1, packetIndex);
 }
 void BattleFreeSceneResources(void) {
     s32 i;
@@ -772,7 +772,7 @@ typedef struct {
     /* 0x0C */ MATRIX localTransform;
     /* 0x2C */ MATRIX globalTransform;
     /* 0x4C */ u8 unk4C[0x6];
-    /* 0x52 */ u16 state; // selects how the part is drawn and which packet path it takes
+    /* 0x52 */ u16 drawMode; // selects how the part is drawn and which packet path it takes
     /* 0x54 */ s16 rot[3];
     /* 0x5A */ u16 pad5A;
     /* 0x5C */ s32 pos[3];
@@ -791,7 +791,7 @@ void BattleDrawStageModel(BattleModelPartList *pMesh, BattleJoint *pSkeleton, MA
     u_int numChildren;
     u_int i;
     s32 flags;
-    u_int stateMinusOne;
+    u_int drawModeMinusOne;
 
     oldShift = g_GfxOTDepthShift;
     numChildren = pSkeleton->count - 1;
@@ -799,16 +799,16 @@ void BattleDrawStageModel(BattleModelPartList *pMesh, BattleJoint *pSkeleton, MA
     for (i = 0; i < numChildren; i++, pSkeleton++) {
         if (pSkeleton->jointIndex != BATTLE_PART_NO_JOINT && pSkeleton->isVisible != 0) {
             CompMatrix(pMatrix, &pSkeleton->globalTransform, pMat);
-            // state - 1 modulo 2^16, so states 0 and 1 both land below 2
-            stateMinusOne = pSkeleton->state + 0xFFFF;
-            if ((u16)stateMinusOne < 2) {
+            // drawMode - 1 modulo 2^16, so modes 0 and 1 both land below 2
+            drawModeMinusOne = pSkeleton->drawMode + 0xFFFF;
+            if ((u16)drawModeMinusOne < 2) {
                 pMat->m[0][0] = 0x1000;
                 pMat->m[0][2] = 0;
                 pMat->m[1][0] = 0;
                 pMat->m[1][2] = 0;
                 pMat->m[2][0] = 0;
                 pMat->m[2][2] = 0x1000;
-                if ((s16)pSkeleton->state == 1) {
+                if ((s16)pSkeleton->drawMode == 1) {
                     pMat->m[0][1] = pMatrix->m[0][1];
                     pMat->m[1][1] = pMatrix->m[1][1];
                     pMat->m[2][1] = pMatrix->m[2][1];
@@ -820,7 +820,7 @@ void BattleDrawStageModel(BattleModelPartList *pMesh, BattleJoint *pSkeleton, MA
             }
             SetRotMatrix(pMat);
             SetTransMatrix(pMat);
-            switch ((s16)pSkeleton->state) {
+            switch ((s16)pSkeleton->drawMode) {
             case 4:
                 flags = 2;
                 break;
@@ -837,7 +837,7 @@ void BattleDrawStageModel(BattleModelPartList *pMesh, BattleJoint *pSkeleton, MA
                 flags = 0;
                 break;
             }
-            if ((s16)pSkeleton->state == 0) {
+            if ((s16)pSkeleton->drawMode == 0) {
                 void *pPart = pMesh->pParts[pSkeleton->jointIndex];
 
                 g_GfxOTDepthShift = 0x10;
@@ -922,7 +922,7 @@ typedef struct {
     /* 0x173C */ POLY_G4 gradQuads[4];
 } BattleBackdrop; // Size: 0x17CC
 
-void BattleDrawScrollingBackdrop(BattleBackdrop *pArg, SVECTOR *pFrom, SVECTOR *pTo, MATRIX *pMatrix,
+void BattleDrawScrollingBackdrop(BattleBackdrop *pArg, SVECTOR *pEye, SVECTOR *pLookAt, MATRIX *pMatrix,
                    u_long *pOt, s32 index) {
     u_long unusedFrame[2];
     MATRIX rotGrid;
@@ -953,14 +953,14 @@ void BattleDrawScrollingBackdrop(BattleBackdrop *pArg, SVECTOR *pFrom, SVECTOR *
 
     addPrim(pOt, &pArg->otPrims[index + 2]);
 
-    dir.vx = pTo->vx - pFrom->vx;
+    dir.vx = pLookAt->vx - pEye->vx;
     dir.vy = 0;
-    dir.vz = pTo->vz - pFrom->vz;
+    dir.vz = pLookAt->vz - pEye->vz;
     VectorNormalS(&dir, &normal);
 
-    corner.vx = normal.vx * pArg->faceScale / 0x1000 + pTo->vx;
+    corner.vx = normal.vx * pArg->faceScale / 0x1000 + pLookAt->vx;
     corner.vy = pArg->topY;
-    corner.vz = normal.vz * pArg->faceScale / 0x1000 + pTo->vz;
+    corner.vz = normal.vz * pArg->faceScale / 0x1000 + pLookAt->vz;
     SetRotMatrix(pMatrix);
     SetTransMatrix(pMatrix);
     gte_ldv0(&corner);
@@ -971,9 +971,9 @@ void BattleDrawScrollingBackdrop(BattleBackdrop *pArg, SVECTOR *pFrom, SVECTOR *
         cornerSxy.vy = 0xF0;
     }
 
-    corner.vx = (normal.vx * pArg->faceScale / 0x1000) * pArg->nearScale / 256 + pTo->vx;
+    corner.vx = (normal.vx * pArg->faceScale / 0x1000) * pArg->nearScale / 256 + pLookAt->vx;
     corner.vy = pArg->topY * pArg->nearScale / 256;
-    corner.vz = (normal.vz * pArg->faceScale / 0x1000) * pArg->nearScale / 256 + pTo->vz;
+    corner.vz = (normal.vz * pArg->faceScale / 0x1000) * pArg->nearScale / 256 + pLookAt->vz;
     gte_ldv0(&corner);
     gte_rtps();
     gte_stsxy(&faceSxy);
@@ -995,9 +995,9 @@ void BattleDrawScrollingBackdrop(BattleBackdrop *pArg, SVECTOR *pFrom, SVECTOR *
         addPrim(pOt, &pArg->flatQuads[index + 2]);
     }
 
-    corner.vx = (normal.vx * pArg->faceScale / 0x1000) * pArg->farScale / 256 + pTo->vx;
+    corner.vx = (normal.vx * pArg->faceScale / 0x1000) * pArg->farScale / 256 + pLookAt->vx;
     corner.vy = pArg->topY * pArg->farScale / 256;
-    corner.vz = (normal.vz * pArg->faceScale / 0x1000) * pArg->farScale / 256 + pTo->vz;
+    corner.vz = (normal.vz * pArg->faceScale / 0x1000) * pArg->farScale / 256 + pLookAt->vz;
     gte_ldv0(&corner);
     gte_rtps();
     gte_stsxy(&faceSxy);
@@ -1010,10 +1010,10 @@ void BattleDrawScrollingBackdrop(BattleBackdrop *pArg, SVECTOR *pFrom, SVECTOR *
         addPrim(pOt, &pArg->gradQuads[index]);
     }
 
-    vec.vx = pTo->vx - pFrom->vx;
+    vec.vx = pLookAt->vx - pEye->vx;
     vec.vy = 0;
-    vec.vz = pTo->vz - pFrom->vz;
-    angle = ratan2(pTo->vy - pFrom->vy, SquareRoot0(vec.vx * vec.vx + vec.vz * vec.vz));
+    vec.vz = pLookAt->vz - pEye->vz;
+    angle = ratan2(pLookAt->vy - pEye->vy, SquareRoot0(vec.vx * vec.vx + vec.vz * vec.vz));
     // the grid is seen edge on as the part turns away, so the projection shortens with the pitch
     zoom = (angle - 0x100) * pArg->pitchScale / 0x200 * (0x400 - (angle < 0 ? -angle : angle)) / 0x400;
     SetGeomScreen(pArg->geomScreen);
@@ -1028,9 +1028,9 @@ void BattleDrawScrollingBackdrop(BattleBackdrop *pArg, SVECTOR *pFrom, SVECTOR *
     rot.vy = -rot.vy;
     RotMatrixYXZ(&rot, &rotGrid);
     VectorNormalS(&vec, &rot);
-    vec.vx = pFrom->vx + rot.vx * 2;
-    vec.vy = pFrom->vy / 4 - pArg->heightOffset;
-    vec.vz = pFrom->vz + rot.vz * 2;
+    vec.vx = pEye->vx + rot.vx * 2;
+    vec.vy = pEye->vy / 4 - pArg->heightOffset;
+    vec.vz = pEye->vz + rot.vz * 2;
     rotGrid.t[0] = vec.vx;
     rotGrid.t[1] = vec.vy;
     rotGrid.t[2] = vec.vz;

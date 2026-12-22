@@ -160,7 +160,7 @@ void BattleSetHighlightedSlots(u16 mask) {
 
 extern void SpriteSetIVec3(IVEC3 *pVector, s32 x, s32 y, s32 z);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
-extern void BattleDrawModelPrims(void *pFrame, void *pPrimBuffer, u_long *pOt, s32 flags, s32 depthBias, s32 shadeMode);
+extern void BattleDrawModelPrims(void *pFrame, void *pPrimBuffer, u_long *pOt, s32 flags, s32 depthBias, s32 blendMode);
 
 // Draws one step of a colour-ramp effect: the block's position and rotation go through the
 // sprite base matrix, the perspective scale comes from the transformed depth, and the model

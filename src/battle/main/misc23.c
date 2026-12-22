@@ -163,7 +163,11 @@ typedef struct {
     /* 0x346 */ u8 unk346[0x2];
     /* 0x348 */ s16 blockPoolSize;  // size passed to BattleCreateBlockPool
     /* 0x34A */ s16 spritePoolSize; // size passed to BattleCreateTrailQuadPool
-    /* 0x34C */ u8 unk34C[0x128];
+    /* 0x34C */ s16 maxX;
+    /* 0x34E */ s16 minX;
+    /* 0x350 */ s16 minZ;
+    /* 0x352 */ s16 maxZ;
+    /* 0x354 */ u8 unk354[0x120];
     /* 0x474 */ u8 backColorRed; // the colour SetBackColor is given
     /* 0x475 */ u8 backColorGreen;
     /* 0x476 */ u8 backColorBlue;

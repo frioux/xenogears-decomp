@@ -404,7 +404,7 @@ extern s32 BattleSetupSpriteKeyframeObjectsKeepPose(void *pPool, BattleSprite *p
 extern int abs(int value);
 extern int rand(void);
 extern void BattleFreeTextureAnimation(Temp8 *pTexture);
-extern void BattleInitializeTextureAnimation(Temp8 *pTexture, Temp8 *pSource, u16 mode, u32 effects, MATRIX *pRows, s16 x0, s16 y0,
+extern void BattleInitializeTextureAnimation(Temp8 *pTexture, Temp8 *pTarget, u16 mode, u32 effects, MATRIX *pRows, s16 x0, s16 y0,
                           s16 color0, s16 x1, s16 y1, s16 color1, s16 x, s16 y, u32 width, u32 height,
                           s16 angleStep, s16 divisor, s16 offset, s16 (*pInterpolate)(s16, s16, s16));
 void BattleUpdateActorFollowTarget(BattleActor *pActor);
@@ -1721,7 +1721,7 @@ resume:
             break;
         case 0x6B:
             param = *pScript++;
-            pActor->pSprites[param].rotDirection = arg;
+            pActor->pSprites[param].rotationOrder = arg;
             break;
         case 0x6C:
             if (ArchiveDataSync() != 0) {

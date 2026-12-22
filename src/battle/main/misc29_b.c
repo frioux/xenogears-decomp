@@ -615,7 +615,7 @@ extern void BattleLoadActorArchiveFile(SpriteData *pSprite);
 extern void BattleCollectRowActorsAndLinkTarget(SpriteData *pSprite);
 extern BattleUnitState *BattleCreateState(void);
 
-void BattleStartActorAction(s32 startIdle, s32 slot, s32 slotMask, s32 returnSlot) {
+void BattleStartActorAction(s32 skipApproach, s32 slot, s32 slotMask, s32 returnSlot) {
     BattleUnitState *pState;
     SpriteData *pSprite;
     void *pBuffer;
@@ -674,7 +674,7 @@ void BattleStartActorAction(s32 startIdle, s32 slot, s32 slotMask, s32 returnSlo
         BattleSetCameraPitch(0xC0);
     }
 done:
-    if (startIdle == 0) {
+    if (skipApproach == 0) {
         if (g_BattleStateWork.slots[slot].isGear != 0) {
             BattleQueueActorCommandOnTempStack(slot, g_BattleStateWork.commands[g_BattleCommandRowIndex].slotMask, 2);
         } else {

@@ -231,7 +231,7 @@ BattleSprite* BattleCreateModelSkeleton(BattleModelPartList* pMesh, BattleSkelet
     // Root sprite
     pSprites[0].doTransform = 1;
     pSprites[0].doRotate = 1;
-    pSprites[0].rotDirection = 1;
+    pSprites[0].rotationOrder = 1;
     pSprites[0].scale.vx = 0x1000;
     pSprites[0].scale.vy = 0x1000;
     pSprites[0].scale.vz = 0x1000;
@@ -265,7 +265,7 @@ BattleSprite* BattleCreateModelSkeleton(BattleModelPartList* pMesh, BattleSkelet
         pSprite->scale.vx = 0x1000;
         pSprite->scale.vy = 0x1000;
         pSprite->scale.vz = 0x1000;
-        pSprite->rotDirection = 0;
+        pSprite->rotationOrder = 0;
         pSprite->scale.pad = 0;
         pSprite->jointIndex = partIndex;
 
@@ -319,7 +319,7 @@ s32 BattleUpdateSpriteTransforms(BattleSprite* pSprites, s32 scale) {
     pSprite->globalTransform.t[1] = pSprite->pos[1];
     pSprite->globalTransform.t[2] = pSprite->pos[2];
     count = pSprite->count;
-    if (pSprite->rotDirection != 0) {
+    if (pSprite->rotationOrder != 0) {
         RotMatrixYXZ((SVECTOR*)pSprite->rot, &pSprite->globalTransform);
     } else {
         RotMatrix((SVECTOR*)pSprite->rot, &pSprite->globalTransform);
@@ -340,7 +340,7 @@ s32 BattleUpdateSpriteTransforms(BattleSprite* pSprites, s32 scale) {
     for (i = 1; i < count; i++) {
         pSprites++;
         if (pSprites->doRotate != 0) {
-            if (pSprites->rotDirection != 0) {
+            if (pSprites->rotationOrder != 0) {
                 RotMatrixYXZ((SVECTOR*)pSprites->rot, &pSprites->localTransform);
             } else {
                 RotMatrix((SVECTOR*)pSprites->rot, &pSprites->localTransform);
@@ -380,7 +380,7 @@ s32 BattleUpdateScaledSpriteTransforms(BattleSprite* pSprites, s32 scale) {
 
     count = pSprites->count;
 
-    if (pSprites->rotDirection != 0) {
+    if (pSprites->rotationOrder != 0) {
         RotMatrixYXZ((SVECTOR*)pSprites->rot, &pSprites->globalTransform);
     } else {
         RotMatrix((SVECTOR*)pSprites->rot, &pSprites->globalTransform);
@@ -417,7 +417,7 @@ s32 BattleUpdateScaledSpriteTransforms(BattleSprite* pSprites, s32 scale) {
         if (pSprites->doRotate) {
             MATRIX* pScratch = (MATRIX*)PSX_SCRATCH;
 
-            if (pSprites->rotDirection != 0) {
+            if (pSprites->rotationOrder != 0) {
                 RotMatrixYXZ((SVECTOR*)pSprites->rot, &pSprites->localTransform);
             } else {
                 RotMatrix((SVECTOR*)pSprites->rot, &pSprites->localTransform);
