@@ -348,190 +348,10 @@ typedef struct {
 extern BattleTileRecord *D_800C2F4C[];
 extern u8 *D_800C3000[];
 
-// PARKED 94.18% at 1696 bytes / 424 instructions against retail's 1692 / 423 (the previous
-// park was 92.54 at retail's exact size). The parked body is instruction-for-instruction
-// retail's except for ONE extra instruction: retail's loop-top `sll s0,s4,0x1` (the record
-// offset, formed from an iv that steps by 4) has no counterpart, and the `slti cmd,0x4000`
-// sits in the entry `beq`'s delay slot where retail has it just before the loop head. The
-// other 183 differing lines are the rotated callee-saved hand-out: retail is
-// s5 = &g_BattlePrimStartIndex, s3/s6 = &listIndex (two stack-slot copies), fp = &codes,
-// s7 = i*2, s0 = &listIndex[i] (re-formed per record), s2 = level, s1 = j = first (retail
-// writes `sll s1,t0,1` straight into the j register), s4 = record iv stepping by 4 and
-// doubled at both uses.
-// CLOSED THIS ROUND (both are in the parked body):
-// - the record's shade is read from D_800C2F4C[codes[i]][r].shade at each of its four sites
-//   instead of through a `u32 shade` local: retail has TWO `lhu 6(s0)` (one feeding the
-//   level, one the 0x2000 test) and the local gives one. 92.54 -> 92.90 at retail's exact
-//   1692 / 423, 192 -> 186 differing lines.
-// - the queue row read is `(g_BattleCommandQueue + rowOffset)[cmd & 0xFF]` and the store
-//   target `(g_BattleCommandQueue + (cmd & 3))[0x2C0]`: the plain subscripts
-//   `[rowOffset + (cmd & 0xFF)]` / `[0x2C0 + (cmd & 3)]` add the index first and come out
-//   `addu v0,a0,t1` / `addu a1,a1,v1` where retail adds the base first
-//   (`addu v0,v1,t1` / `addu v1,v1,a1`). 92.90 -> 94.18, differing lines 186 -> 183, at the
-//   cost of 4 bytes / 1 instruction. The row read alone (store target left as
-//   `[0x2C0 + (cmd & 3)]`) is 94.09 at 1700 / 425 and needs a `move a0,a1` for cmd, so both
-//   sites have to be in the pointer form together.
-// MEASURED WORSE THIS ROUND (do not redo): dropping the `first` local AND the
-// `if (first < packageCounts*2)` wrapper so both arms read `for (j = count * 2; ...)`: 90.65
-// at 1668 / 417 - the wrapper is 6 instructions of retail's own stream (retail's j-loop entry
-// test is preceded by the arm's own compare), so it is retail's shape.
-// WHAT CLOSED THE 8-BYTE FRAME (earlier round; both edits are in the parked body):
-// - the else arm's three ->r0/g0/b0 = 0x80 stores go through a `u8 grey` local assigned
-//   `grey = 0x80;` in that arm. As literals cc1 hoisted the constant to the entry block,
-//   where it lived across the BattleDrawSpritePackage call and spilled to 0x48(sp), making
-//   the frame 0x78 against retail's 0x70; the local materialises it in the arm's preheader
-//   (ori a3,zero,0x80), which is where retail has it. 89.96 -> 92.01.
-// - pPrimStart (&g_BattlePrimStartIndex) is used at the arm's TWO CALL ARGUMENTS ONLY; the
-//   colour stores below them read g_BattlePrimStartIndex directly. Retail hoists the
-//   address once in the preheader (lui s5 / addiu s5) and uses it for exactly the two lw of
-//   the call arguments, then re-forms lui/lw per store. Spelling all six sites through the
-//   pointer is 92.01 at 1676 / 419, the split is 92.54 at retail's 1692 / 423, so the old
-//   note's "j-loop instruction-identical" held only for the first two uses.
-// MEASURED WORSE (earlier round, do not redo): `first = count * 2;` after the packageCounts
-// update (the honest order, retail's sll in the jal slot): 91.13 at 1696 / 424; `j = first;`
-// plus `for (; j < ...; j += 2)` in both arms: 92.17 at 1668 / 417.
-// STILL STANDING (do not re-measure): re-fetching D_800C2F4C at every use (a cached
-// BattleTileRecord *pRecords is 78.35 at 1720); cmd s32, action u32; the record
-// offset r*1 with addiu +8 versus retail's r*4 plus sll (same eight bytes); the explicit
-// pointer cursors over listIndex/codes (78.82 at 1540 / 385).
-// MEASURED WORSE (round 549, do not redo): dropping the j copy by running the `level != 0`
-// and else arms on `first` itself (`for (; first < ...; first += 2)`, j unused): 89.71 at
-// 1672 / 418 - retail really does hold a separate counter in s1 next to the r*8 biv, so the
-// copy is retail's too. Swapping the two statements of the entry i-copy loop (codes before
-// listIndex): 91.91 at 1692 / 200 differing lines. The permuter cannot explore the register
-// rotation at all: its C parser rejects this body (wrong type argument to unary plus in its
-// own base.c), so the remaining differing lines are a hand-tie.
-// ROUND 637 (redo lane) re-measured the parked body at 94.18 / 1696 / 424 and added the two
-// lines below; nothing here reached a lower differing-line count at retail's size.
-// ROUND 637 MEASURED: the ONE-variable body (drop `first`, write `j = count * 2;` before the
-// package call, test `j` in both wrappers, `for (; j < ...; j += 2)`, and move the else arm's
-// `grey = 0x80;` inside its `if` so the wrapper and the for-test cannot merge) is 93.56% at
-// RETAIL'S EXACT 1692 bytes / 423 insns - the size and the instruction count are right and the
-// 160 differing lines left are the callee-saved hand-out (retail s6 = &listIndex, s8 = &codes,
-// s5 = &g_BattlePrimStartIndex, s1 = j, s2 = level; this body rotates four of them) plus the
-// record iv (retail steps s4 by 4 and does `sll s0,s4,0x1` at the loop top, this body steps the
-// byte offset by 8). Every structural difference this round closed: the two `move s1,s0` copies
-// (retail has none, so the wrapper test and the loop counter really are ONE source variable) and
-// arm B's missing entry test (with `grey = 0x80;` ahead of the `if`, cc1 merged arm B's wrapper
-// test into the `for`'s entry test and lost 4 insns: 92.32 at 1676 / 419). The parked body below
-// keeps the higher percentage; the exact-size body is one edit-set away and is the better base
-// for an allocator round.
-// MEASURED WORSE (round 637, do not redo): `if (cond) { do { ...; j += 2; } while (cond); }` in
-// both arms: 84.96 at 1580 / 395 - cc1 turns that into a single bottom test and also hoists the
-// packageCounts load out of the loop, 28 instructions gone.
-// ROUND 663 (redo lane) PARKED at 93.56% / 1692 bytes / 423 insns = retail's exact size, 160
-// differing lines - this is the round-637 "one-variable" body and it is now the parked body, because
-// a body 4 bytes long can never link and objdiff's percentage prefers it: the note's old 94.18
-// (1696 / 424) and this round's 94.40 (1700 / 425, the `first` local PLUS its `if` wrapper with
-// `grey = 0x80;` inside the wrapper) both score higher on the fuzzy number and are both the WRONG
-// SIZE. Retail has ONE `slt` + `beqz` per arm (arm A: slt/beqz at 0x8008D864/68 then the loop head at
-// 0x8008D87C; arm B: 0x8008DA78/7C then 0x8008DA88 with `ori a3,zero,0x80` in the preheader between
-// them), so there is no source-level wrapper test: the second compare the wrapper body emits is a
-// duplicate of the for's entry test. Judge candidates here by byte count and differing lines, never
-// by the percentage - 94.40 / 1700 / 182 lines is farther from retail than 93.56 / 1692 / 160.
-// THE NAMED RESIDUAL IS THE CALLEE-SAVED HAND-OUT, and -dl/-dg arithmetic is the next step, not more
-// spellings: retail is s7 = i*2 (outer byte offset), s4 = record iv stepping by 4 and doubled at the
-// loop head (`sll s0,s4,0x1`), s1 = j, s2 = level, s3/s6 = two copies of &listIndex, s8 = &codes,
-// s5 = &g_BattlePrimStartIndex; this body emits retail's stream and rotates four of them (&listIndex
-// lands in s5 where retail has s6). The second half of the residual is the record iv: gcc 2.6.0
-// strength-reduced retail's `D_800C2F4C[codes[i]][r]` to a biv of r*4 doubled at the head, while this
-// body's byte-offset biv steps by 8 - no index spelling tried so far moves that.
-// MEASURED THIS ROUND (the cross of the two known-good variants, for the record): `first` local +
-// `if (first < ...)` wrapper in both arms + `grey = 0x80;` inside arm B's wrapper = 94.40% / 1700 /
-// 425, 182 differing lines. Every prior measurement listed above stands; do not repeat them.
-// ROUND 684 MEASURED (do not redo): the record iv is NOT reachable by an index spelling. Reading the
-// record through a `u16 *` view with `(r << 2) + k` (four u16 fields per record) and, separately, the
-// loop increment written `r += 4` over `[r + k]` both compile to the SAME bytes as the parked struct
-// form: 93.56% / 1692 / 423, retail's `lw v1,0(v0) / sll v0,s4,0x1 / addu v0,v0,v1` still comes out
-// `lw v0,0(v0) / addiu s4,s4,8 / addu v0,s4,v0`. gcc 2.6.0 canonicalises the index into one step-8
-// byte biv whatever the source scale, so retail's step-4 biv doubled at the head has another cause.
-// ROUND 684 read the whole full diff: exactly TWO callee-saved values are mirrored, not four -
-// `lw s5,0x40(sp)` (&listIndex, retail `s6`) and `lui s5/addiu s5` of &g_BattlePrimStartIndex
-// (retail `s5`, this body `s6`). s1=j, s2=level, s3=&listIndex, s4=r, s7=i*2 and fp=&codes already
-// match retail. So the whole residual is one swap: the 2-use symbol address must outrank the
-// many-use &listIndex copy, which is the `floor_log2(refs)*refs/live` quotient reading of
-// ROUND 693 (this round) TOOK THE `-dl` READ THE NOTE ASKED FOR, AND THE PAIR IS A 4.5% NEAR-TIE,
-// SO IT IS REACHABLE - AND IT FLIPPED. cc1 -da/-dl/-dg on this exact body (gcc-2.6.0, numbers print
-// in build/<input>.lreg/.greg, dumps land next to the INPUT so compile and print in one container
-// run): the two contested allocnos are adjacent in the priority list (positions 15 and 16 of 25) and
-// their quotients are `14 refs / 270 insns` = 0.1556 for the &listIndex copy and `11 refs / 216` =
-// 0.1528 for the &g_BattlePrimStartIndex address - 1.8%, not the 10x wall the levers call closed.
-// TWO EDITS (both in the parked body) flipped the whole saved-set map: s5 = &g_BattlePrimStartIndex,
-// s6 = &listIndex copy, s1 = j, s2 = level, s3 = &listIndex copy2, s4 = record iv, s7 = i*2,
-// fp = &codes - retail's map exactly, 160 -> 143 differing lines.
-// - `pPrimStart = &g_BattlePrimStartIndex;` moved INSIDE the `if (j < count*2)` wrapper (the loop
-//   preheader) instead of standing in the arm before it: the `lui/addiu` then lands after the entry
-//   test, which is where retail has it, and the address pseudo's live range drops 222 -> 216. That
-//   alone measured 94.47% / 1692 bytes / 423 insns = retail's exact size, 156 differing lines, with
-//   the pair still mirrored.
-// - the b0 store reads the scalar through `*pPrimStart` instead of re-forming the symbol, because
-//   retail really does: its pointer is `lw v1,0(s5)` at the two call args AND `lw v0,0(s5)` at the b0
-//   store, while only the r0/g0/tpage sites re-form `lui/lw`. That fourth ref takes the address
-//   pseudo 11 -> 12 refs, quotient 0.1528 -> 0.1667, above the 0.1556 it had to beat - and the pair
-//   flips. THE TPAGE SITE MUST KEEP THE RE-FORMED SYMBOL: spelling it through `*pPrimStart` too is
-//   94.50 at 1684 / 421, 160 differing lines (worse on both counts).
-// THE RESIDUAL IS NOW ONE INSTRUCTION, and it is a gcc PLACEMENT choice, not a spelling: retail's
-// single for-clause `r++` is EDGE-SPLIT - one copy in arm A's `j .L8008DB88` delay slot (`addiu
-// s4,s4,4`, the 4-byte biv doubled at the use by `sll v0,s4,0x1`), one as the shared `.L8008DB84`
-// block that arm B falls into and that the `action == 0xFF` `continue` (beq to +0x5EC) targets -
-// while cc1 places the same increment once at the loop HEAD here (`addiu s4,s4,8` before the cmd
-// re-read, no `sll`). So the current body is 422 insns / 1688 bytes against retail's 423 / 1692 and
-// CAN NEVER LINK AS IS; the exact-size 94.47% variant (both other edits minus the b0 one) is the one
-// to diff against if a lane needs retail's byte count, and it is the SAME body plus the re-formed b0
-// store. The increment placement also explains the `sll s0,s4,0x1` / `addiu s4,s4,4` pair in the old
-// note: the biv is retail's 4-byte form because gcc kept it at the tail, not because of the index
-// scale (round 684 closed the index-scale axis for good). Do not spend a lane re-spelling the loop:
-// the for-clause increment is the only C form that keeps `continue` semantics, and cc1 picked the
-// head.
-// MEASURED THIS ROUND, worse (do not redo): the tpage store through `*pPrimStart` (above).
-// ROUND 713 (redo lane) re-measured both end states of the round-684 result and PARKED THE
-// EXACT-SIZE ONE: with the b0 store re-formed (`(j + g_BattlePrimStartIndex)`, the body below) the
-// body is 94.47% / 1692 bytes / 423 insns / 156 differing lines - retail's exact size, so it is the
-// only variant of this function that can LINK if a lane ever closes it, and it also scores above the
-// 94.35 / 1688 / 422 body round 684 parked (which is the same body plus the b0 read through
-// `*pPrimStart`, and is 4 bytes short). The trade is the round-684 callee-saved flip: the re-formed
-// b0 leaves `lw a2,0(s5)` = &listIndex against retail's s6 while the symbol address sits in s6
-// (retail s5), which is the 156-vs-143 differing-line difference, and the b0 edit buys 13 lines by
-// spending the 4 bytes. Both are the SAME residual, so a lane that fixes the arm-A increment copy
-// should apply the b0 edit on top and re-measure.
-// ROUND 713 accounted the size trade, which the note above left as "one placement choice": retail
-// carries TWO `addiu s4,s4,4` (arm A's, moved into the `j .L8008DB88` delay slot, and the shared
-// `.L8008DB84` that arm B falls into and `continue` targets) and this body carries ONE
-// `addiu s4,s4,8`, so the exact-size body is short one increment copy and long one `lui/lw`
-// re-form at the tpage site (`lw v0,0(s5)` in retail, which reuses the address it already has in a
-// register after the b0 store). Getting both right at once is what no spelling so far does: the
-// for-clause increment is one instruction the loop.c latch emits once, and a `while (cmd != 0xFFFF)`
-// with the increment at the body's end moves it AFTER the cmd load and breaks `continue`'s target.
-// NOT re-tried (already measured worse/equal above): tpage through `*pPrimStart`, u16-view record
-// indexing, `r += 4` index scaling, the wrapper-test/`first` variants, the do/while rewrite.
-// ROUND 726 added two more dead shapes, both aiming at the arm-A increment copy: (a) the GOTO BACK
-// EDGE (`cmd = ...; if (cmd != 0xFFFF) { runCommand: ... advanceCommand: r++; cmd = ...; if (cmd !=
-// 0xFFFF) goto runCommand; }`, `continue` -> `goto advanceCommand`) puts the increment in its own
-// block exactly as retail's `.L8008DB84` - and is 86.57% / 1604 bytes / 401 insns, because with no
-// loop note loop.c never strength-reduces: the three `counts[listIndex[i]] * 2` chains and the prim
-// index lose their givs (the round-652 lever); (b) `while (cmd != 0xFFFF) { ... }` with BOTH the
-// `action == 0xFF` path and the body's end writing `r++; cmd = D_800C2F4C[codes[i]][r].cmd;` (two
-// source copies, so gcc must merge them into retail's shared tail) is 91.08% / 1684 / 421 and still
-// emits ONE `addiu s4,s4,8`; (c) `cmd = D_800C2F4C[codes[i]][++r].cmd` in the for clause is
-// byte-identical to this body. The increment is at the block START in retail and inside the
-// load-delay slot of the `lw` of `D_800C2F4C[codes[i]]` here, i.e. the residual is where cc1 places
-// it WITHIN the latch block, which no loop spelling reaches.
-// ROUND 746: re-measured the exact-size body (94.47% / 1692 bytes / 423 insns, 156 differing lines) and, for
-// the first time, SCREENED THE PRESET for this function: gcc 2.6.0 -O2 94.47 (and -O3 94.47, identical code),
-// gcc 2.7.2 91.88, gcc 2.7.2-cdk 87.38 - so XenoBattle260 is the right compiler and the residual is source-level.
-// The two named residuals are ONE residual: retail's s4 steps by 4 and is doubled by sll at BOTH of its only
-// two uses (the entry test and the latch test), so the load-delay slot of the lw of the table entry holds the
-// sll and the increment sits at the block start; this body's step-8 biv has no sll, so the increment fills that
-// slot instead. gcc 2.6.0 canonicalises a record index of any source scale to a step-8 byte biv, so the mult-4
-// biv that retail has (and the sll it implies, and the delay-slot copy reorg makes of the block-leading
-// increment) is not reachable from C. Body unchanged this round.
-// ROUND 769 (park lane): un-parked and re-measured the parked body at 94.47% / 1692 bytes / 423 insns / 156
-// differing lines = retail's exact size, so the park is accurate and is restored unchanged. No new axis: the
-// size-neutral route to the flipped callee-saved pair does not exist, because every site spelled through
-// *pPrimStart costs one instruction (b0-only 1688 / 422, tpage-only 1684 / 421), so a flipped-pair body is
-// always 1-3 insns short of retail's 423 and can never link. Not re-tried (all measured worse above): r*4
-// with the sll, r += 4 over a byte index, u16-view record indexing, the goto back edge, two source copies of
-// r++.
+// PARKED 95.16% (1692 bytes / 423 insns, retail's size), gcc 2.6.3. Residual is allocation and
+// spill-slot order: the listIndex and codes cursors take swapped saved registers and stack slots
+// (retail 0x30/0x28, ours the reverse) and the rest follows. Ruled out: typed POLY_FT4 [2][100] list
+// view with setRGB0 (12 insns short), declaration order, initialising rowOffset first.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc16", func_8008D598);
 #else
@@ -539,7 +359,6 @@ s32 func_8008D598(u8 arg0, u8 arg1, u8 arg2) {
     u16 listIndex[2];
     u8 codes[2];
     s32 rowOffset;
-    u8 **pTableEntry;
     s32 cmd;
     u32 action;
     s32 count;
@@ -554,10 +373,9 @@ s32 func_8008D598(u8 arg0, u8 arg1, u8 arg2) {
         BattleFadeTilePrimRow();
         return g_BattleDisplayState->primStart;
     }
-    pTableEntry = &D_800C3000[arg1];
     for (i = 0; i < 2; i++) {
-        listIndex[i] = (*pTableEntry)[i];
-        codes[i] = (*pTableEntry)[i + 2];
+        listIndex[i] = D_800C3000[arg1][i];
+        codes[i] = D_800C3000[arg1][i + 2];
         g_BattleDisplayState->packageCounts[i] = 0;
     }
     rowOffset = arg0 << 6;
@@ -565,7 +383,7 @@ s32 func_8008D598(u8 arg0, u8 arg1, u8 arg2) {
         if (listIndex[i] == 0xFF) {
             break;
         }
-        for (r = 0, cmd = D_800C2F4C[codes[i]][0].cmd; cmd != 0xFFFF; r++, cmd = D_800C2F4C[codes[i]][r].cmd) {
+        for (r = 0; (cmd = D_800C2F4C[codes[i]][r].cmd) != 0xFFFF; r++) {
             if (cmd >= 0x4000) {
                 (g_BattleCommandQueue + (cmd & 3))[0x2C0] = (g_BattleCommandQueue + rowOffset)[cmd & 0xFF];
                 action = (g_BattleCommandQueue + rowOffset)[cmd & 0xFF];
