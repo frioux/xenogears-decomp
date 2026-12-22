@@ -577,9 +577,9 @@ s32 FieldTextBoxSetUp(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width
         g_FieldTextBoxes[textBoxIndex].flags |= 0x20;
     }
     if (g_FieldTextBoxOpenFrames == 8) {
-        g_FieldTextBoxes[textBoxIndex].string.unk68 = 1;
+        g_FieldTextBoxes[textBoxIndex].string.glyphsPerStep = 1;
     } else {
-        g_FieldTextBoxes[textBoxIndex].string.unk68 = 2;
+        g_FieldTextBoxes[textBoxIndex].string.glyphsPerStep = 2;
     }
     g_FieldTextBoxes[textBoxIndex].string.pBuffer = GetStringEntry(g_FieldDialogs, dialogIndex);
     g_FieldTextBoxes[textBoxIndex].visibility = 0;
@@ -683,7 +683,7 @@ void FieldTextBoxRender(u_long* pOt, int ctx) {
                         (u_char)g_FieldTextBoxes[i].cursor.startPosition;
                     SystemStringClearStateFlags(pString);
                 }
-                if (pString->unk82 == 0) {
+                if (pString->bufferCount == 0) {
                     SystemStringPushBuffer(pString, g_FieldTextBoxes[i].string.pBuffer);
                 }
                 SystemStringUpdateAndDraw(pString, pOt, ctx);
@@ -709,7 +709,7 @@ void FieldTextBoxRender(u_long* pOt, int ctx) {
                                 (u_char)g_FieldTextBoxes[i].cursor.startPosition;
                             SystemStringClearStateFlags(pString);
                         }
-                        if (pString->unk82 == 0) {
+                        if (pString->bufferCount == 0) {
                             SystemStringPushBuffer(pString, g_FieldTextBoxes[i].string.pBuffer);
                         }
                         SystemStringUpdateAndDraw(pString, pOt, ctx);

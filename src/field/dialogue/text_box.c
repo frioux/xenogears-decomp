@@ -65,7 +65,7 @@ void FieldScriptVMHandlerSetTextBoxChoiceLines(void) {
         g_FieldScriptMaxInstructionCount += 8;
 
         if (SystemStringGetStopCode(TEXT_BOX_STRING(index)) == 1 ||
-            (TEXT_BOX_STRING(index)->unk84 != 0 && TEXT_BOX_STRING(index)->unk6C != 0)) {
+            (TEXT_BOX_STRING(index)->waitFrames != 0 && TEXT_BOX_STRING(index)->endPending != 0)) {
             g_FieldTextBoxes[index].cursor.visibility = 0;
             g_FieldScriptVMCurActor->dialogCursorPosition = FIELD_DIALOG_CURSOR_NONE;
             choiceLines = SCRIPT_READ_U8_REL(1);
