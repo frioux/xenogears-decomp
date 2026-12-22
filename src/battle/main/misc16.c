@@ -3,6 +3,7 @@
 #include "battle/actor.h"
 #include "battle/battle_work.h"
 #include "psyq/libgpu.h"
+#include "battle/draw.h"
 
 // The sound the battle menu plays when it refuses an input: the branch that found
 // nothing to act on. battle/main/misc12 names the same id for the same call.
@@ -81,11 +82,6 @@ extern u8 *g_BattleGraphicsWork;
 extern u8 *g_BattleCommandQueue;
 extern s32 g_BattlePrimStartIndex;
 
-// The word at g_BattlePrimStartIndex read as a struct member (g_BattleCurOT + 0x30), so
-// that cc1 re-reads it after a store through a prim pointer.
-typedef struct {
-    s32 index;
-} BattlePrimCursor;
 #define BATTLE_PRIM_CURSOR (((BattlePrimCursor *)&g_BattlePrimStartIndex)->index)
 extern BattleWork *g_BattleDisplayState;
 extern BattleSlotGraphics *g_BattleSlotGraphics[];

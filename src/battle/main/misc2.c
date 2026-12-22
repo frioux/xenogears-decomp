@@ -2,6 +2,7 @@
 #include "psyq/libgpu.h"
 #include "battle/battle_work.h"
 #include "battle/actor.h"
+#include "battle/draw.h"
 
 // Packages the panel list built at gfx+0x46A0 holds; BattleAddSpriteColumnPrimLists
 // adds all of them every frame.
@@ -124,13 +125,6 @@ extern BattleSlotGraphics *g_BattleSlotGraphics[];
 
 extern u8 g_BattlePrimBuffer[];
 
-// The draw state at g_BattleCurOT: the current ordering table and, 0x30 bytes in,
-// the prim index g_BattlePrimStartIndex names.
-typedef struct {
-    /* 0x00 */ u8 *pOT;
-    /* 0x04 */ u8 unk4[0x2C];
-    /* 0x30 */ s32 primStart;
-} BattleDrawState; // Size: 0x34
 extern BattleDrawState g_BattleDrawState __asm__("g_BattleCurOT");
 
 // The text slot table, 0x60 bytes per slot: the slot's two quads (from
