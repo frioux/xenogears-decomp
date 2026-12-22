@@ -4,6 +4,7 @@
 #include "psyq/inline_c.h"
 #include "system/memory.h"
 #include "battling/model.h"
+#include "battling/effect.h"
 
 // One 8-byte vertex run of a packet node: four vertex indices into the model's
 // vertex array (BattleAddShadowTriangles/620 scale each by 8). The triangle path reads
@@ -23,68 +24,6 @@ typedef struct {
     /* 0x2 */ s16 count;
     /* 0x4 */ VertexIndexSet verts[0];
 } PacketNode; // Size: 0x4
-
-// An effect vertex as the trail code reads it: three u16 coordinates (the
-// original loads them with lhu even where a SVECTOR would fit).
-typedef struct {
-    /* 0x0 */ u16 vx;
-    /* 0x2 */ u16 vy;
-    /* 0x4 */ u16 vz;
-    /* 0x6 */ u16 pad6;
-} EffectVert; // Size: 0x8
-
-// A quad trail effect: v0 is the vertex the caller writes each frame, v1..v3
-// the trail, and then one LINE_F4 packet per on-screen copy.
-typedef struct {
-    /* 0x00 */ EffectVert v0;
-    /* 0x08 */ u8 unk8[0x8];
-    /* 0x10 */ EffectVert v1;
-    /* 0x18 */ EffectVert v2;
-    /* 0x20 */ EffectVert v3;
-    /* 0x28 */ LINE_F4 prim[2];
-} QuadTrail; // Size: 0x60
-
-// A triangle trail effect: the same layout one packet shorter.
-typedef struct {
-    /* 0x00 */ EffectVert v0;
-    /* 0x08 */ u8 unk8[0x8];
-    /* 0x10 */ EffectVert v1;
-    /* 0x18 */ EffectVert v2;
-    /* 0x20 */ LINE_F3 prim[2];
-} TriTrail; // Size: 0x50
-
-// A two-vertex line trail effect.
-typedef struct {
-    /* 0x00 */ EffectVert v0;
-    /* 0x08 */ u8 unk8[0x8];
-    /* 0x10 */ EffectVert v1;
-    /* 0x18 */ LINE_F2 prim[2];
-} LineTrail; // Size: 0x38
-
-// A 0x10-byte tile packet with an explicit width and height (the SDK's
-// TILE_16 leaves those out, this one is written by BattleInitSpritePrim).
-typedef struct {
-    /* 0x0 */ u_long tag;
-    /* 0x4 */ u_char r0, g0, b0, code;
-    /* 0x8 */ short x0, y0;
-    /* 0xC */ short w, h;
-} TilePrim; // Size: 0x10
-
-// A sprite effect: one tile packet per on-screen copy.
-typedef struct {
-    /* 0x00 */ EffectVert v0;
-    /* 0x08 */ u8 unk8[0x8];
-    /* 0x10 */ TilePrim prim[2];
-} SpriteTrail; // Size: 0x30
-
-// The record a prim copies its colour from; only the three colour bytes at
-// +0x74 are read by this unit, the real structure is longer.
-typedef struct {
-    /* 0x00 */ u8 unk0[0x74];
-    /* 0x74 */ u8 r0;
-    /* 0x75 */ u8 g0;
-    /* 0x76 */ u8 b0;
-} EffectSource; // Size: 0x77+
 
 extern s32 g_BattleShadowNodeCount;
 extern BattleModelNode* g_BattleShadowSourceRoot;
@@ -111,26 +50,7 @@ extern s32 g_BattleShadowPlaneNormalY;
 extern s32 g_BattleShadowPlaneNormalZ;
 extern void BattleProjectVertsToGround(SVECTOR* pSrc, SVECTOR* pDst, s32 n);
 extern void AddPrimTile(void* pOT, void* pPrim);
-extern EffectVert* g_BattleScratchViewOrigin;
-extern SVECTOR* g_BattleTrailVertScratch;
 extern void AddPrimLineF3(void* pOT, void* pPrim);
-// An 8-byte, byte-aligned chunk: assigning one copies 8 bytes with lwl/lwr.
-typedef struct {
-    u8 b[8];
-} Bytes8;
-
-// A word-aligned 16-byte chunk: assigning one copies it with four lw/four sw.
-typedef struct {
-    s32 w[4];
-} Words4; // Size: 0x10
-
-typedef struct {
-    s32 w[3];
-} Words3; // Size: 0xC
-
-typedef struct {
-    s32 w[2];
-} Words2; // Size: 0x8
 
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", BattleYieldTask);
 void BattleProjectShadowVerts(ModelPart* pModelPart, SVECTOR* pShadowVerts) {
@@ -328,61 +248,59 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", BattleProjectVertsToGround)
 
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", BattleAddShadowTriangles);
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", BattleAddShadowQuads);
-void BattleResetQuad4Verts(QuadTrail* pTrail) {
-    *(Bytes8*)&pTrail->v3 = *(Bytes8*)&pTrail->v0;
-    *(Bytes8*)&pTrail->v2 = *(Bytes8*)&pTrail->v3;
-    *(Bytes8*)&pTrail->v1 = *(Bytes8*)&pTrail->v2;
+void BattleResetQuad4Verts(BattleEffectQuadTrail* pTrail) {
+    pTrail->v3 = *(SVECTOR*)&pTrail->entry.x;
+    pTrail->v2 = pTrail->v3;
+    pTrail->v1 = pTrail->v2;
 }
-void BattleInitQuad4Prim(QuadTrail* pTrail, EffectSource* pWork) {
+void BattleInitQuad4Prim(BattleEffectQuadTrail* pTrail, BattleEffect* pWork) {
     pTrail->prim[0].code = 0x4C;
     setlen(&pTrail->prim[0], 6);
     pTrail->prim[0].pad = 0x55555555;
     pTrail->prim[0].code |= 2;
-    pTrail->prim[0].r0 = pWork->r0;
-    pTrail->prim[0].g0 = pWork->g0;
-    pTrail->prim[0].b0 = pWork->b0;
-    *(Words4*)&pTrail->prim[1].tag = *(Words4*)&pTrail->prim[0].tag;
-    *(Words3*)&pTrail->prim[1].x2 = *(Words3*)&pTrail->prim[0].x2;
+    pTrail->prim[0].r0 = pWork->r;
+    pTrail->prim[0].g0 = pWork->g;
+    pTrail->prim[0].b0 = pWork->b;
+    pTrail->prim[1] = pTrail->prim[0];
 }
-void BattleAddQuad4Prim(QuadTrail* pTrail, u8* pOT) {
+void BattleAddQuad4Prim(BattleEffectQuadTrail* pTrail, u8* pOT) {
     long unused[2];
     LINE_F4* pPrim;
     s32 otz;
 
     pPrim = &pTrail->prim[g_BattleDrawBufferIndex];
-    otz = RotTransPers4((SVECTOR*)&pTrail->v0, (SVECTOR*)&pTrail->v1, (SVECTOR*)&pTrail->v2,
-                        (SVECTOR*)&pTrail->v3, (long*)&pPrim->x0, (long*)&pPrim->x1,
+    otz = RotTransPers4((SVECTOR*)&pTrail->entry.x, &pTrail->v1, &pTrail->v2,
+                        &pTrail->v3, (long*)&pPrim->x0, (long*)&pPrim->x1,
                         (long*)&pPrim->x2, (long*)&pPrim->x3, unused, unused);
-    *(Bytes8*)&pTrail->v3 = *(Bytes8*)&pTrail->v2;
-    *(Bytes8*)&pTrail->v2 = *(Bytes8*)&pTrail->v1;
-    *(Bytes8*)&pTrail->v1 = *(Bytes8*)&pTrail->v0;
+    pTrail->v3 = pTrail->v2;
+    pTrail->v2 = pTrail->v1;
+    pTrail->v1 = *(SVECTOR*)&pTrail->entry.x;
     AddPrimLineF4(pOT + ((otz >> 2) << 2), pPrim);
 }
-void BattleResetTri3Verts(TriTrail* pTrail) {
-    *(Bytes8*)&pTrail->v2 = *(Bytes8*)&pTrail->v0;
-    *(Bytes8*)&pTrail->v1 = *(Bytes8*)&pTrail->v2;
+void BattleResetTri3Verts(BattleEffectTriTrail* pTrail) {
+    pTrail->v2 = *(SVECTOR*)&pTrail->entry.x;
+    pTrail->v1 = pTrail->v2;
 }
-void BattleInitTri3Prim(TriTrail* pTrail, EffectSource* pWork) {
+void BattleInitTri3Prim(BattleEffectTriTrail* pTrail, BattleEffect* pWork) {
     pTrail->prim[0].code = 0x48;
     setlen(&pTrail->prim[0], 5);
     pTrail->prim[0].pad = 0x55555555;
     pTrail->prim[0].code |= 2;
-    pTrail->prim[0].r0 = pWork->r0;
-    pTrail->prim[0].g0 = pWork->g0;
-    pTrail->prim[0].b0 = pWork->b0;
-    *(Words4*)&pTrail->prim[1].tag = *(Words4*)&pTrail->prim[0].tag;
-    *(Words2*)&pTrail->prim[1].x2 = *(Words2*)&pTrail->prim[0].x2;
+    pTrail->prim[0].r0 = pWork->r;
+    pTrail->prim[0].g0 = pWork->g;
+    pTrail->prim[0].b0 = pWork->b;
+    pTrail->prim[1] = pTrail->prim[0];
 }
-void BattleAddTri3Prim(TriTrail* pTrail, u8* pOT) {
-    EffectVert* pOrigin;
+void BattleAddTri3Prim(BattleEffectTriTrail* pTrail, u8* pOT) {
+    SVECTOR* pOrigin;
     LINE_F3* pPrim;
     s32 i;
     long otz;
 
     pOrigin = g_BattleScratchViewOrigin;
-    g_BattleTrailVertScratch[0].vx = pTrail->v0.vx - pOrigin->vx;
-    g_BattleTrailVertScratch[0].vy = pTrail->v0.vy - pOrigin->vy;
-    g_BattleTrailVertScratch[0].vz = pTrail->v0.vz - pOrigin->vz;
+    g_BattleTrailVertScratch[0].vx = pTrail->entry.x - pOrigin->vx;
+    g_BattleTrailVertScratch[0].vy = pTrail->entry.y - pOrigin->vy;
+    g_BattleTrailVertScratch[0].vz = pTrail->entry.z - pOrigin->vz;
     g_BattleTrailVertScratch[1].vx = pTrail->v1.vx - pOrigin->vx;
     g_BattleTrailVertScratch[1].vy = pTrail->v1.vy - pOrigin->vy;
     g_BattleTrailVertScratch[1].vz = pTrail->v1.vz - pOrigin->vz;
@@ -392,39 +310,39 @@ void BattleAddTri3Prim(TriTrail* pTrail, u8* pOT) {
     gte_ldv3c(g_BattleTrailVertScratch);
     gte_rtpt();
     i = g_BattleDrawBufferIndex;
-    *(Bytes8*)&pTrail->v2 = *(Bytes8*)&pTrail->v1;
-    *(Bytes8*)&pTrail->v1 = *(Bytes8*)&pTrail->v0;
+    pTrail->v2 = pTrail->v1;
+    pTrail->v1 = *(SVECTOR*)&pTrail->entry.x;
     pPrim = &pTrail->prim[i];
     gte_stsxy3(&pPrim->x0, &pPrim->x1, &pPrim->x2);
     gte_stszotz(&otz);
     AddPrimLineF3(pOT + ((otz >> 2) << 2), pPrim);
 }
-void BattleResetLine2Verts(LineTrail* pTrail) {
-    *(Bytes8*)&pTrail->v1 = *(Bytes8*)&pTrail->v0;
+void BattleResetLine2Verts(BattleEffectLineTrail* pTrail) {
+    pTrail->v1 = *(SVECTOR*)&pTrail->entry.x;
 }
-void BattleInitLine2Prim(LineTrail* pTrail, EffectSource* pWork) {
+void BattleInitLine2Prim(BattleEffectLineTrail* pTrail, BattleEffect* pWork) {
     setlen(&pTrail->prim[0], 3);
     pTrail->prim[0].code = 0x42;
-    pTrail->prim[0].r0 = pWork->r0;
-    pTrail->prim[0].g0 = pWork->g0;
-    pTrail->prim[0].b0 = pWork->b0;
-    *(Words4*)&pTrail->prim[1].tag = *(Words4*)&pTrail->prim[0].tag;
+    pTrail->prim[0].r0 = pWork->r;
+    pTrail->prim[0].g0 = pWork->g;
+    pTrail->prim[0].b0 = pWork->b;
+    pTrail->prim[1] = pTrail->prim[0];
 }
-void BattleAddLine2Prim(LineTrail* pTrail, u8* pOT) {
+void BattleAddLine2Prim(BattleEffectLineTrail* pTrail, u8* pOT) {
     long unused[2];
     LINE_F2* pPrim;
     s32 otz;
 
     pPrim = &pTrail->prim[g_BattleDrawBufferIndex];
-    otz = RotTransPers3((SVECTOR*)&pTrail->v0, (SVECTOR*)&pTrail->v1, (SVECTOR*)unused,
+    otz = RotTransPers3((SVECTOR*)&pTrail->entry.x, &pTrail->v1, (SVECTOR*)unused,
                         (long*)&pPrim->x0, (long*)&pPrim->x1,
                         unused, unused, unused);
-    *(Bytes8*)&pTrail->v1 = *(Bytes8*)&pTrail->v0;
+    pTrail->v1 = *(SVECTOR*)&pTrail->entry.x;
     AddPrimLineF2(pOT + ((otz >> 2) << 2), pPrim);
 }
 void BattleNoOpVertexShift(void) {
 }
-void BattleInitSpritePrim(SpriteTrail* pTrail, EffectSource* pWork) {
+void BattleInitSpritePrim(BattleEffectSprite* pTrail, BattleEffect* pWork) {
     s16 size;
 
     setlen(&pTrail->prim[0], 3);
@@ -432,22 +350,22 @@ void BattleInitSpritePrim(SpriteTrail* pTrail, EffectSource* pWork) {
     size = rand() % 2 + 2;
     pTrail->prim[0].h = size;
     pTrail->prim[0].w = size * 2;
-    pTrail->prim[0].r0 = pWork->r0;
-    pTrail->prim[0].g0 = pWork->g0;
-    pTrail->prim[0].b0 = pWork->b0;
-    *(Words4*)&pTrail->prim[1].tag = *(Words4*)&pTrail->prim[0].tag;
+    pTrail->prim[0].r0 = pWork->r;
+    pTrail->prim[0].g0 = pWork->g;
+    pTrail->prim[0].b0 = pWork->b;
+    pTrail->prim[1] = pTrail->prim[0];
 }
-void BattleAddSpritePrim(SpriteTrail* pTrail, u8* pOT) {
+void BattleAddSpritePrim(BattleEffectSprite* pTrail, u8* pOT) {
     SVECTOR vec;
-    EffectVert* pOrigin;
-    TilePrim* pPrim;
+    SVECTOR* pOrigin;
+    TILE* pPrim;
     long sz;
     s32 otz;
 
     pOrigin = g_BattleScratchViewOrigin;
-    vec.vx = pTrail->v0.vx - pOrigin->vx;
-    vec.vy = pTrail->v0.vy - pOrigin->vy;
-    vec.vz = pTrail->v0.vz - pOrigin->vz;
+    vec.vx = pTrail->entry.x - pOrigin->vx;
+    vec.vy = pTrail->entry.y - pOrigin->vy;
+    vec.vz = pTrail->entry.z - pOrigin->vz;
     gte_ldv0(&vec);
     gte_rtps();
     pPrim = &pTrail->prim[g_BattleDrawBufferIndex];

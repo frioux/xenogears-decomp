@@ -1,0 +1,95 @@
+#ifndef _XENO_BATTLING_EFFECT_H
+#define _XENO_BATTLING_EFFECT_H
+
+#include "common.h"
+#include "psyq/libgte.h"
+#include "psyq/libgpu.h"
+
+// The head of every entry of a BattleEffect; the prims the entry's kind draws it with follow.
+// The position is handed to the GTE as an SVECTOR, whose unused fourth halfword counts the
+// frames the entry has left.
+typedef struct {
+    /* 0x0 */ s16 x;
+    /* 0x2 */ s16 y;
+    /* 0x4 */ s16 z;
+    /* 0x6 */ s16 life; // 0: the entry is free
+    /* 0x8 */ SVECTOR velocity;
+} BattleEffectEntry; // Size: 0x10
+
+// A pool of short-lived particles and the volume they spawn in.
+typedef struct BattleEffect {
+    /* 0x00 */ s16 gravity;
+    /* 0x02 */ s16 halveHeightLimit;
+    /* 0x04 */ u16 unk4;
+    /* 0x06 */ s16 unk6;
+    /* 0x08 */ u16 unk8;
+    /* 0x0A */ s16 count;
+    /* 0x0C */ s16 entrySize;
+    /* 0x0E */ u16 padE;
+    /* 0x10 */ BattleEffectEntry* pEntries; // entrySize bytes apart
+    /* 0x14 */ SVECTOR position; // of the spawn volume, relative to the matrix BattleEffectSpawnEntries is given
+    /* 0x1C */ SVECTOR center; // position plus that matrix's translation
+    /* 0x24 */ SVECTOR range;
+    /* 0x2C */ SVECTOR halfRange;
+    /* 0x34 */ SVECTOR rotation;
+    /* 0x3C */ SVECTOR extraRotation;
+    /* 0x44 */ s16 angleRange;
+    /* 0x46 */ s16 unk46;
+    /* 0x48 */ s16 depthBase;
+    /* 0x4A */ s16 depthRange;
+    /* 0x4C */ u8 pad4C[2];
+    /* 0x4E */ s16 updateKind;
+    /* 0x50 */ void (*pResetEntry)(BattleEffectEntry* pEntry);
+    /* 0x54 */ void (*pDrawEntry)(BattleEffectEntry* pEntry, u8* pOt);
+    /* 0x58 */ void (*pInitEntry)(BattleEffectEntry* pEntry, struct BattleEffect* pWork);
+    /* 0x5C */ void (*pComputeSpawnPosition)(struct BattleEffect* pWork, BattleEffectEntry* pEntry);
+    /* 0x60 */ void (*pHalveEntryCountIfBelow)(struct BattleEffect* pWork);
+    /* 0x64 */ s16 unk64;
+    /* 0x66 */ s16 kindIndex;
+    /* 0x68 */ s16 unk68;
+    /* 0x6A */ s16 entryLife;
+    /* 0x6C */ u8 pad6C[8];
+    /* 0x74 */ u8 r;
+    /* 0x75 */ u8 g;
+    /* 0x76 */ u8 b;
+    /* 0x77 */ u8 unk77[0x5];
+} BattleEffect; // Size: 0x7C
+
+// The entry kinds. The trails keep the entry's last positions, newest first, and draw a line
+// through them.
+typedef struct {
+    /* 0x00 */ BattleEffectEntry entry;
+    /* 0x10 */ TILE_1 prim[2];
+} BattleEffectDot; // Size: 0x28
+
+typedef struct {
+    /* 0x00 */ BattleEffectEntry entry;
+    /* 0x10 */ TILE prim[2];
+} BattleEffectSprite; // Size: 0x30
+
+typedef struct {
+    /* 0x00 */ BattleEffectEntry entry;
+    /* 0x10 */ SVECTOR v1;
+    /* 0x18 */ LINE_F2 prim[2];
+} BattleEffectLineTrail; // Size: 0x38
+
+typedef struct {
+    /* 0x00 */ BattleEffectEntry entry;
+    /* 0x10 */ SVECTOR v1;
+    /* 0x18 */ SVECTOR v2;
+    /* 0x20 */ LINE_F3 prim[2];
+} BattleEffectTriTrail; // Size: 0x50
+
+typedef struct {
+    /* 0x00 */ BattleEffectEntry entry;
+    /* 0x10 */ SVECTOR v1;
+    /* 0x18 */ SVECTOR v2;
+    /* 0x20 */ SVECTOR v3;
+    /* 0x28 */ LINE_F4 prim[2];
+} BattleEffectQuadTrail; // Size: 0x60
+
+// Where BattleEffectUpdateEntries puts the view origin and the draw functions their vertices.
+extern SVECTOR* g_BattleScratchViewOrigin;
+extern SVECTOR* g_BattleTrailVertScratch;
+
+#endif

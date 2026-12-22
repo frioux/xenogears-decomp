@@ -8,6 +8,7 @@
 #include "system/controller.h"
 #include "system/memory.h"
 #include "battling/option.h"
+#include "battling/effect.h"
 
 /* Entries of the effect context BattleEffectInitContext allocates. */
 #define BATTLE_EFFECT_ENTRY_COUNT 96
@@ -100,40 +101,6 @@ typedef struct {
     /* 0x0 */ u8 mode;
     /* 0x1 */ s8 next;
 } BattlePartMode; // Size: 0x2
-
-// Layout recovered from the offsets this unit touches; only those are known.
-
-// Layout recovered from the offsets this unit touches; only those are known.
-
-// A battle participant as this unit drives it. Only the fields this unit
-// touches are named; 0x166A is a lower bound on the real size (other battle
-// units reach further).
-
-/* The 0x60-entry effect context allocated by BattleEffectInitContext. The
-   same record src/battling/main/misc16.c declares in full. */
-typedef struct {
-    /* 0x00 */ s16 gravity;
-    /* 0x02 */ u8 pad02[0x12];
-    /* 0x14 */ s16 x;
-    /* 0x16 */ s16 y;
-    /* 0x18 */ s16 z;
-    /* 0x1A */ u8 pad1A[0x1A];
-    /* 0x34 */ s16 rotX;
-    /* 0x36 */ s16 rotY;
-    /* 0x38 */ s16 rotZ;
-    /* 0x3A */ u8 pad3A[0xA];
-    /* 0x44 */ s16 angleRange;
-    /* 0x46 */ s16 unk46;
-    /* 0x48 */ s16 depthBase;
-    /* 0x4A */ s16 depthRange;
-    /* 0x4C */ u8 pad4C[0x1C];
-    /* 0x68 */ s16 unk68;
-    /* 0x6A */ s16 entryLife;
-    /* 0x6C */ u8 pad6C[0x8];
-    /* 0x74 */ u8 r;
-    /* 0x75 */ u8 g;
-    /* 0x76 */ u8 b;
-} BattleEffect; // Size: unknown
 
 /* Draw parameters for one effect type, indexed by the caller's type id. */
 typedef struct {
@@ -380,12 +347,12 @@ void BattleEffectInitContext(void) {
 void BattleEffectSetMatrix(u8 *pOt, MATRIX *pMatrix) {
     BattleEffect *pEffect = g_BattleEffect;
 
-    pEffect->x = g_BattleEffectPos.vx;
-    pEffect->y = g_BattleEffectPos.vy;
-    pEffect->z = g_BattleEffectPos.vz;
-    pEffect->rotX = 0;
-    pEffect->rotY = 0;
-    pEffect->rotZ = 0;
+    pEffect->position.vx = g_BattleEffectPos.vx;
+    pEffect->position.vy = g_BattleEffectPos.vy;
+    pEffect->position.vz = g_BattleEffectPos.vz;
+    pEffect->rotation.vx = 0;
+    pEffect->rotation.vy = 0;
+    pEffect->rotation.vz = 0;
     BattleEffectSpawnEntries(pEffect, &g_BattleBaseMatrix, g_BattleEffectEntryCount);
     gte_SetTransRotMatrix_gpr(pMatrix);
     BattleEffectUpdateEntries(pEffect, pOt, pMatrix);

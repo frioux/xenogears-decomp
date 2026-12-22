@@ -4,6 +4,8 @@
 #include "psyq/gtemac.h"
 #include "psyq/inline_c.h"
 #include "system/memory.h"
+#include "battling/effect.h"
+#include "battling/model.h"
 
 
 // Half of the 4096-step angle space; the effect work's view rotation is flipped with it.
@@ -11,64 +13,8 @@
 // Palette entries g_BattleEffectClut holds.
 #define BATTLE_EFFECT_CLUT_ENTRY_COUNT 0x100
 
-typedef struct BattleEffect BattleEffect;
 
-struct BattleEffect {
-    /* 0x00 */ s16 gravity;
-    /* 0x02 */ s16 halveHeightLimit;
-    /* 0x04 */ u16 unk4;
-    /* 0x06 */ s16 unk6;
-    /* 0x08 */ u16 unk8;
-    /* 0x0A */ s16 count;
-    /* 0x0C */ s16 entrySize;
-    /* 0x0E */ u16 padE;
-    /* 0x10 */ u8* pEntries;
-    /* 0x14 */ u16 x;
-    /* 0x16 */ u16 y;
-    /* 0x18 */ u16 z;
-    /* 0x1A */ u16 pad1A;
-    /* 0x1C */ u16 centerX;
-    /* 0x1E */ u16 centerY;
-    /* 0x20 */ u16 centerZ;
-    /* 0x22 */ u16 pad22;
-    /* 0x24 */ s16 rangeX;
-    /* 0x26 */ s16 rangeY;
-    /* 0x28 */ s16 rangeZ;
-    /* 0x2A */ s16 pad2A;
-    /* 0x2C */ u16 halfRangeX;
-    /* 0x2E */ u16 halfRangeY;
-    /* 0x30 */ u16 halfRangeZ;
-    /* 0x32 */ u16 pad32;
-    /* 0x34 */ u16 rotX;
-    /* 0x36 */ u16 rotY;
-    /* 0x38 */ u16 rotZ;
-    /* 0x3A */ u16 pad3A;
-    /* 0x3C */ u16 extraRotX;
-    /* 0x3E */ u16 extraRotY;
-    /* 0x40 */ u16 extraRotZ;
-    /* 0x42 */ u16 pad42;
-    /* 0x44 */ s16 angleRange;
-    /* 0x46 */ s16 unk46;
-    /* 0x48 */ s16 depthBase;
-    /* 0x4A */ s16 depthRange;
-    /* 0x4C */ u8 pad4C[2];
-    /* 0x4E */ s16 updateKind;
-    /* 0x50 */ s32 pResetEntry;
-    /* 0x54 */ s32 pDrawEntry;
-    /* 0x58 */ void (*pInitEntry)(u8*, BattleEffect*);
-    /* 0x5C */ s32 pComputeSpawnPosition;
-    /* 0x60 */ s32 pHalveEntryCountIfBelow;
-    /* 0x64 */ s16 unk64;
-    /* 0x66 */ s16 kindIndex;
-    /* 0x68 */ s16 unk68;
-    /* 0x6A */ s16 entryLife;
-    /* 0x6C */ u8 pad6C[8];
-    /* 0x74 */ u8 r;
-    /* 0x75 */ u8 g;
-    /* 0x76 */ u8 b;
-}; // Size: 0x77 (known extent)
-
-extern s32 g_BattleEffectWork;
+extern BattleEffect* g_BattleEffectWork;
 extern s32 g_BattleEffectSpawnTimer;
 extern s32 g_BattleEffectGrid;
 extern s32 g_BattleEffectGridNext;
@@ -78,11 +24,8 @@ extern u8 g_BattleDrawBufferIndex;
 
 extern u16 g_BattleEffectClut[];
 
-extern SVECTOR* g_BattleTrailVertScratch;
-extern SVECTOR* g_BattleScratchViewOrigin;
 
 extern VECTOR g_BattleViewOrigin;
-extern VECTOR g_BattleViewOriginY;
 
 extern s32 rand(void);
 extern void AddPrimTile16(u8* pLink, u32 addr);
@@ -95,75 +38,68 @@ void BattleEffectNoop(void) {
 }
 
 typedef struct {
-    /* 0x0 */ void (*pInitEntry)(u8*, BattleEffect*);
-    /* 0x4 */ s32 pResetEntry;
-    /* 0x8 */ s32 pDrawEntry;
+    /* 0x0 */ void (*pInitEntry)(BattleEffectEntry*, BattleEffect*);
+    /* 0x4 */ void (*pResetEntry)(BattleEffectEntry*);
+    /* 0x8 */ void (*pDrawEntry)(BattleEffectEntry*, u8*);
     /* 0xC */ s32 entrySize;
 } BattleEffectKind; // Size: 0x10
-
 extern BattleEffectKind g_BattleEffectKindTable[];
-extern s32 g_BattleEffectSpawnPositionTable[];
-extern s32 g_BattleEffectHalveEntryCountFn[];
+extern void (*g_BattleEffectSpawnPositionTable[])(BattleEffect*, BattleEffectEntry*);
+extern void (*g_BattleEffectHalveEntryCountFn[])(BattleEffect*);
 
-typedef struct {
-    /* 0x0 */ s32 x;
-    /* 0x4 */ s32 y;
-    /* 0x8 */ s32 z;
-} BattleLongVector; // Size: 0xC
-
-void BattleEffectInitDotEntry(u8* pEntry, BattleEffect* pWork) {
-    pEntry[0x13] = 2;
-    pEntry[0x17] = 0x6A;
-    pEntry[0x14] = pWork->r;
-    pEntry[0x15] = pWork->g;
-    pEntry[0x16] = pWork->b;
-    *(BattleLongVector*)(pEntry + 0x1C) = *(BattleLongVector*)(pEntry + 0x10);
+void BattleEffectInitDotEntry(BattleEffectDot* pDot, BattleEffect* pWork) {
+    setlen(&pDot->prim[0], 2);
+    pDot->prim[0].code = 0x6A;
+    pDot->prim[0].r0 = pWork->r;
+    pDot->prim[0].g0 = pWork->g;
+    pDot->prim[0].b0 = pWork->b;
+    pDot->prim[1] = pDot->prim[0];
 }
-void BattleEffectAddDotPrim(u8* pEntry, u8* pOt) {
+void BattleEffectAddDotPrim(BattleEffectDot* pDot, u8* pOt) {
     s32 unused[2];
-    u8* pPrim;
+    TILE_1* pPrim;
     s32 otz;
 
-    pPrim = pEntry + 0x10 + g_BattleDrawBufferIndex * 0xC;
-    otz = RotTransPers((SVECTOR*)pEntry, (long*)(pPrim + 8), (long*)unused, (long*)unused);
+    pPrim = &pDot->prim[g_BattleDrawBufferIndex];
+    otz = RotTransPers((SVECTOR*)&pDot->entry.x, (long*)&pPrim->x0, (long*)unused, (long*)unused);
     otz = otz >> 2;
     AddPrimTile16(pOt + otz * 4, (u32)pPrim);
 }
-void BattleEffectComputeCenterPosition(u8* pWork, u8* pEntry) {
-    *(SVECTOR*)pEntry = *(SVECTOR*)(pWork + 0x1C);
+void BattleEffectComputeCenterPosition(BattleEffect* pWork, BattleEffectEntry* pEntry) {
+    *(SVECTOR*)&pEntry->x = pWork->center;
 }
-void BattleEffectComputeRandomRotatedPosition(BattleEffect* pWork, s16* pOut) {
+void BattleEffectComputeRandomRotatedPosition(BattleEffect* pWork, BattleEffectEntry* pEntry) {
     SVECTOR vec;
     VECTOR rotated;
 
-    vec.vx = rand() % pWork->rangeX - pWork->halfRangeX;
-    vec.vy = rand() % pWork->rangeY - pWork->halfRangeY;
-    vec.vz = rand() % pWork->rangeZ - pWork->halfRangeZ;
+    vec.vx = rand() % pWork->range.vx - pWork->halfRange.vx;
+    vec.vy = rand() % pWork->range.vy - pWork->halfRange.vy;
+    vec.vz = rand() % pWork->range.vz - pWork->halfRange.vz;
     ApplyRotMatrix(&vec, &rotated);
-    pOut[0] = pWork->centerX + rotated.vx;
-    pOut[1] = pWork->centerY + rotated.vy;
-    pOut[2] = pWork->centerZ + rotated.vz;
+    pEntry->x = pWork->center.vx + rotated.vx;
+    pEntry->y = pWork->center.vy + rotated.vy;
+    pEntry->z = pWork->center.vz + rotated.vz;
 }
 
-void BattleEffectComputeRandomBoxPosition(BattleEffect* pWork, s16* pOut) {
-    pOut[0] = pWork->centerX + rand() % pWork->rangeX - pWork->halfRangeX;
-    pOut[1] = pWork->centerY + rand() % pWork->rangeY - pWork->halfRangeY;
-    pOut[2] = pWork->centerZ + rand() % pWork->rangeZ - pWork->halfRangeZ;
+void BattleEffectComputeRandomBoxPosition(BattleEffect* pWork, BattleEffectEntry* pEntry) {
+    pEntry->x = pWork->center.vx + rand() % pWork->range.vx - pWork->halfRange.vx;
+    pEntry->y = pWork->center.vy + rand() % pWork->range.vy - pWork->halfRange.vy;
+    pEntry->z = pWork->center.vz + rand() % pWork->range.vz - pWork->halfRange.vz;
 }
 
-void BattleEffectComputeRandomFlatPosition(BattleEffect* pWork, s16* pOut) {
+void BattleEffectComputeRandomFlatPosition(BattleEffect* pWork, BattleEffectEntry* pEntry) {
     SVECTOR vec;
     VECTOR rotated;
 
-    vec.vx = rand() % pWork->rangeX - pWork->halfRangeX;
+    vec.vx = rand() % pWork->range.vx - pWork->halfRange.vx;
     vec.vy = 0;
-    vec.vz = rand() % pWork->rangeZ - pWork->halfRangeZ;
+    vec.vz = rand() % pWork->range.vz - pWork->halfRange.vz;
     ApplyRotMatrix(&vec, &rotated);
-    pOut[0] = pWork->centerX + rotated.vx;
-    pOut[1] = pWork->centerY + rotated.vy;
-    pOut[2] = pWork->centerZ + rotated.vz;
+    pEntry->x = pWork->center.vx + rotated.vx;
+    pEntry->y = pWork->center.vy + rotated.vy;
+    pEntry->z = pWork->center.vz + rotated.vz;
 }
-void BattleEffectComputeRandomEllipsePosition(BattleEffect* pWork, s16* pOut) {
+void BattleEffectComputeRandomEllipsePosition(BattleEffect* pWork, BattleEffectEntry* pEntry) {
     s32 angle;
     s32 rnd;
     SVECTOR vec;
@@ -171,57 +107,57 @@ void BattleEffectComputeRandomEllipsePosition(BattleEffect* pWork, s16* pOut) {
 
     angle = rand();
     rnd = rand();
-    vec.vx = rcos(angle) * (rnd % pWork->rangeX) >> 13;
+    vec.vx = rcos(angle) * (rnd % pWork->range.vx) >> 13;
     vec.vy = 0;
-    vec.vz = rsin(angle) * (rnd % pWork->rangeZ) >> 13;
+    vec.vz = rsin(angle) * (rnd % pWork->range.vz) >> 13;
     ApplyRotMatrix(&vec, &rotated);
-    pOut[0] = pWork->centerX + rotated.vx;
-    pOut[1] = pWork->centerY + rotated.vy;
-    pOut[2] = pWork->centerZ + rotated.vz;
+    pEntry->x = pWork->center.vx + rotated.vx;
+    pEntry->y = pWork->center.vy + rotated.vy;
+    pEntry->z = pWork->center.vz + rotated.vz;
 }
-void BattleEffectComputeAngledEllipsePosition(BattleEffect* pWork, s16* pOut, s32 angle) {
+void BattleEffectComputeAngledEllipsePosition(BattleEffect* pWork, BattleEffectEntry* pEntry, s32 angle) {
     SVECTOR vec;
     VECTOR rotated;
     s32 rotAngle; // retail reads the incoming s2 without ever setting it
 
-    vec.vx = rcos(rotAngle) * pWork->rangeX >> 12;
-    vec.vy = rand() % pWork->rangeY - pWork->rangeY / 2;
-    vec.vz = rsin(rotAngle) * pWork->rangeZ >> 12;
+    vec.vx = rcos(rotAngle) * pWork->range.vx >> 12;
+    vec.vy = rand() % pWork->range.vy - pWork->range.vy / 2;
+    vec.vz = rsin(rotAngle) * pWork->range.vz >> 12;
     ApplyRotMatrix(&vec, &rotated);
-    pOut[0] = pWork->centerX + rotated.vx;
-    pOut[1] = pWork->centerY + rotated.vy;
-    pOut[2] = pWork->centerZ + rotated.vz;
+    pEntry->x = pWork->center.vx + rotated.vx;
+    pEntry->y = pWork->center.vy + rotated.vy;
+    pEntry->z = pWork->center.vz + rotated.vz;
 }
 BattleEffect* BattleEffectCreateWorkKind(s32 kindIndex, s32 spawnShape) {
     BattleEffect* pWork;
     BattleEffectKind* pKind;
 
     HeapSetCurrentContentType(0x15);
-    pWork = (BattleEffect*)HeapAlloc(0x7C, 0);
-    pWork->rangeX = 0x1000;
-    pWork->rangeY = 0x1000;
-    pWork->rangeZ = 0x1000;
+    pWork = HeapAlloc(sizeof(BattleEffect), 0);
+    pWork->range.vx = 0x1000;
+    pWork->range.vy = 0x1000;
+    pWork->range.vz = 0x1000;
     pWork->angleRange = 1;
     pWork->updateKind = spawnShape;
     pWork->halveHeightLimit = 0;
     pWork->unk4 = 0;
     pWork->unk6 = 0;
-    pWork->x = 0;
-    pWork->y = 0;
-    pWork->z = 0;
-    pWork->rotX = 0;
-    pWork->rotY = 0;
-    pWork->rotZ = 0;
-    pWork->extraRotX = 0;
-    pWork->extraRotY = 0;
-    pWork->extraRotZ = 0;
+    pWork->position.vx = 0;
+    pWork->position.vy = 0;
+    pWork->position.vz = 0;
+    pWork->rotation.vx = 0;
+    pWork->rotation.vy = 0;
+    pWork->rotation.vz = 0;
+    pWork->extraRotation.vx = 0;
+    pWork->extraRotation.vy = 0;
+    pWork->extraRotation.vz = 0;
     pWork->gravity = 0;
     pWork->unk46 = 0;
     pWork->depthBase = 0x100;
     pWork->depthRange = 0x100;
-    pWork->halfRangeX = (s16)pWork->rangeX / 2;
-    pWork->halfRangeY = (s16)pWork->rangeY / 2;
-    pWork->halfRangeZ = (s16)pWork->rangeZ / 2;
+    pWork->halfRange.vx = pWork->range.vx / 2;
+    pWork->halfRange.vy = pWork->range.vy / 2;
+    pWork->halfRange.vz = pWork->range.vz / 2;
     pWork->pComputeSpawnPosition = g_BattleEffectSpawnPositionTable[(s16)spawnShape];
     pWork->pHalveEntryCountIfBelow = g_BattleEffectHalveEntryCountFn[0];
     pWork->pEntries = NULL;
@@ -239,34 +175,21 @@ BattleEffect* BattleEffectCreateWorkKind(s32 kindIndex, s32 spawnShape) {
     pWork->pInitEntry = pKind->pInitEntry;
     return pWork;
 }
-/* Header every battle-effect entry starts with. An entry is pWork->entrySize bytes
-   long (the kind table's size), so the walk keeps a byte cursor and casts; indexing
-   it (pEntries + i * entrySize) makes gcc emit a mult loop (36%).  The first
-   eight bytes are also the SVECTOR the particle code transforms. */
-typedef struct {
-    /* 0x00 */ s16 x;
-    /* 0x02 */ s16 y;
-    /* 0x04 */ s16 z;
-    /* 0x06 */ s16 life;
-    /* 0x08 */ s16 vx;
-    /* 0x0A */ s16 vy;
-    /* 0x0C */ s16 vz;
-} BattleEffectParticle; // Size: 0xE (known extent)
 
 void BattleEffectClearEntrySlots(BattleEffect* pWork) {
-    u8* pEntry;
+    BattleEffectEntry* pEntry;
     s32 i;
 
     pEntry = pWork->pEntries;
     for (i = 0; i < pWork->count; i++) {
-        ((BattleEffectParticle*)pEntry)->life = 0;
-        pEntry += pWork->entrySize;
+        pEntry->life = 0;
+        pEntry = (BattleEffectEntry*)((u8*)pEntry + pWork->entrySize);
     }
 }
 
 void BattleEffectAllocEntries(BattleEffect* pWork, s32 count) {
-    u8* pEntry;
-    void (*pInitEntry)(u8*, BattleEffect*);
+    BattleEffectEntry* pEntry;
+    void (*pInitEntry)(BattleEffectEntry*, BattleEffect*);
     s32 i;
 
     if (pWork->pEntries != NULL) {
@@ -278,8 +201,8 @@ void BattleEffectAllocEntries(BattleEffect* pWork, s32 count) {
     pInitEntry = pWork->pInitEntry;
     for (i = 0; i < pWork->count; i++) {
         pInitEntry(pEntry, pWork);
-        ((BattleEffectParticle*)pEntry)->life = 0;
-        pEntry += pWork->entrySize;
+        pEntry->life = 0;
+        pEntry = (BattleEffectEntry*)((u8*)pEntry + pWork->entrySize);
     }
 }
 // Spawns up to count effect entries in the free slots: each gets a random direction inside
@@ -290,30 +213,30 @@ void BattleEffectSpawnEntries(BattleEffect* pWork, MATRIX* pMat, s32 count) {
     MATRIX rotBase;
     MATRIX mat;
     MATRIX rotExtra;
-    void (*pResetEntry)(u8*);
-    void (*pComputeSpawnPosition)(BattleEffect*, u8*);
+    void (*pResetEntry)(BattleEffectEntry*);
+    void (*pComputeSpawnPosition)(BattleEffect*, BattleEffectEntry*);
     s32 remaining;
     s32 i;
     s32 angle;
     s32 rnd;
     s32 scale;
-    u8* pEntry;
+    BattleEffectEntry* pEntry;
 
-    pResetEntry = (void (*)(u8*))pWork->pResetEntry;
-    pComputeSpawnPosition = (void (*)(BattleEffect*, u8*))pWork->pComputeSpawnPosition;
+    pResetEntry = pWork->pResetEntry;
+    pComputeSpawnPosition = pWork->pComputeSpawnPosition;
     mat = *pMat;
-    pWork->centerX = pWork->x + pMat->t[0];
-    pWork->centerY = pWork->y + pMat->t[1];
-    pWork->centerZ = pWork->z + pMat->t[2];
-    RotMatrix((SVECTOR*)&pWork->rotX, &rotBase);
+    pWork->center.vx = pWork->position.vx + pMat->t[0];
+    pWork->center.vy = pWork->position.vy + pMat->t[1];
+    pWork->center.vz = pWork->position.vz + pMat->t[2];
+    RotMatrix(&pWork->rotation, &rotBase);
     MulMatrix(&mat, &rotBase);
-    RotMatrix((SVECTOR*)&pWork->extraRotX, &rotExtra);
+    RotMatrix(&pWork->extraRotation, &rotExtra);
     MulMatrix(&rotExtra, &mat);
     SetRotMatrix(&rotExtra);
     pEntry = pWork->pEntries;
     remaining = count;
     for (i = 0; i < pWork->count; i++) {
-        if (*(s16*)(pEntry + 6) == 0) {
+        if (pEntry->life == 0) {
             remaining--;
             if (remaining == -1) {
                 break;
@@ -333,24 +256,24 @@ void BattleEffectSpawnEntries(BattleEffect* pWork, MATRIX* pMat, s32 count) {
             gte_nop();
             gte_nop();
             gte_gpf12_b();
-            gte_stsv_t4((SVECTOR*)(pEntry + 8));
+            gte_stsv_t4(&pEntry->velocity);
         }
-        pEntry += pWork->entrySize;
+        pEntry = (BattleEffectEntry*)((u8*)pEntry + pWork->entrySize);
     }
     SetRotMatrix(&mat);
     pEntry = pWork->pEntries;
     remaining = count;
     for (i = 0; i < pWork->count; i++) {
-        if (*(s16*)(pEntry + 6) == 0) {
+        if (pEntry->life == 0) {
             remaining--;
             if (remaining == -1) {
                 break;
             }
             pComputeSpawnPosition(pWork, pEntry);
-            *(s16*)(pEntry + 6) = pWork->entryLife;
+            pEntry->life = pWork->entryLife;
             pResetEntry(pEntry);
         }
-        pEntry += pWork->entrySize;
+        pEntry = (BattleEffectEntry*)((u8*)pEntry + pWork->entrySize);
     }
 }
 void BattleEffectHalveEntryCountIfBelow(BattleEffect* pWork) {
@@ -382,28 +305,26 @@ void BattleEffectUpdateEntries(BattleEffect* pWork, u8* pOt, MATRIX* pMat) {
     u8 pad[0x28]; // unused; reproduces the original's 0x28 bytes behind the frame
     s32 i;
     s32 bounceVy;
-    u8* pCursor;
-    BattleEffectParticle* pEntry;
-    void (*pDrawEntry)(u8*, u8*);
+    BattleEffectEntry* pEntry;
+    void (*pDrawEntry)(BattleEffectEntry*, u8*);
 
     g_BattleTrailVertScratch = (SVECTOR*)0x1F800000;
     g_BattleScratchViewOrigin = (SVECTOR*)0x1F800030;
     g_BattleScratchViewOrigin->vx = g_BattleViewOrigin.vx;
-    g_BattleScratchViewOrigin->vy = g_BattleViewOriginY.vx;
+    g_BattleScratchViewOrigin->vy = g_BattleViewOrigin.vy;
     g_BattleScratchViewOrigin->vz = g_BattleViewOrigin.vz;
-    pCursor = pWork->pEntries;
-    pDrawEntry = (void (*)(u8*, u8*))pWork->pDrawEntry;
+    pEntry = pWork->pEntries;
+    pDrawEntry = pWork->pDrawEntry;
     for (i = 0; i < pWork->count; i++) {
-        pEntry = (BattleEffectParticle*)pCursor;
         if (pEntry->life != 0) {
             pEntry->life = pEntry->life - 1;
-            pEntry->vy += pWork->gravity;
-            pEntry->x += pEntry->vx;
-            pEntry->y += pEntry->vy;
-            pEntry->z += pEntry->vz;
+            pEntry->velocity.vy += pWork->gravity;
+            pEntry->x += pEntry->velocity.vx;
+            pEntry->y += pEntry->velocity.vy;
+            pEntry->z += pEntry->velocity.vz;
             if (pEntry->y > 0) {
-                bounceVy = -pEntry->vy * 2 / 3;
-                pEntry->vy = bounceVy;
+                bounceVy = -pEntry->velocity.vy * 2 / 3;
+                pEntry->velocity.vy = bounceVy;
                 bounceVy = (s16)bounceVy;
                 if (bounceVy < 0) {
                     bounceVy = -bounceVy;
@@ -412,34 +333,17 @@ void BattleEffectUpdateEntries(BattleEffect* pWork, u8* pOt, MATRIX* pMat) {
                     pEntry->life = 0;
                 }
             }
-            pDrawEntry(pCursor, pOt);
+            pDrawEntry(pEntry, pOt);
         }
-        pCursor += pWork->entrySize;
+        pEntry = (BattleEffectEntry*)((u8*)pEntry + pWork->entrySize);
     }
     (void)pad;
 }
-/* One model part, as far as the effect code needs it: parts are placed by the
-   matrix they carry at 0x4C. */
-typedef struct {
-    /* 0x00 */ u8 pad00[0x4C];
-    /* 0x4C */ MATRIX matrix;
-} BattleEffectPart; // Size: 0x6C
 
-typedef struct {
-    /* 0x0 */ u8 pad0[0x4];
-    /* 0x4 */ BattleEffectPart** pParts;
-} BattleEffectPartTable; // Size: 0x8
-
-/* An object the effect is attached to: the model whose part table +0x4 holds. */
-typedef struct {
-    /* 0x0 */ u8 pad0[0x4];
-    /* 0x4 */ BattleEffectPartTable* pModel;
-} BattleEffectObject; // Size: 0x8
-
-void BattleEffectCopyObjectMatrix(BattleEffectObject* pObject, s16 index, MATRIX* pMat) {
+void BattleEffectCopyObjectMatrix(BattleModelNode* pObject, s16 index, MATRIX* pMat) {
     MATRIX unused; // reproduces the original 0x20 byte stack frame
 
-    *pMat = pObject->pModel->pParts[index]->matrix;
+    *pMat = pObject->payload.pModel->pNodes[index]->rotMatrix;
     (void)unused;
 }
 void BattleEffectCreateWork(void) {
@@ -456,33 +360,33 @@ void BattleEffectCreateWork(void) {
     pWork->depthBase = initValue;
     pWork->unk68 = 0;
     pWork->entryLife = 32;
-    g_BattleEffectWork = (s32)pWork;
+    g_BattleEffectWork = pWork;
 }
 void BattleEffectSetSpawnTimer(s32 ticks) {
     g_BattleEffectSpawnTimer = ticks;
 }
 
-void BattleEffectUpdate(u8* pOt, u8* pObject, MATRIX* pMat, BattleLongVector* pPos) {
+void BattleEffectUpdate(u8* pOt, BattleModelNode* pObject, MATRIX* pMat, VECTOR* pPos) {
     MATRIX matRotation;
     MATRIX matPart;
     BattleEffect* pWork;
 
-    pWork = (BattleEffect*)g_BattleEffectWork;
+    pWork = g_BattleEffectWork;
     if (g_BattleEffectSpawnTimer >= 16) {
-        BattleEffectCopyObjectMatrix((BattleEffectObject*)pObject, 0x27, &matPart);
+        BattleEffectCopyObjectMatrix(pObject, 0x27, &matPart);
         MatrixNormal(&matPart, &matRotation);
         matRotation.t[2] = 0;
         matRotation.t[1] = 0;
         matRotation.t[0] = 0;
-        pWork->x = pPos->x;
-        pWork->y = pPos->y;
-        pWork->z = pPos->z;
-        pWork->extraRotX = 0;
-        pWork->extraRotY = 0;
-        pWork->extraRotZ = 0;
-        pWork->rotX = 0;
-        pWork->rotY = 0;
-        pWork->rotZ = BATTLE_ANGLE_HALF_TURN;
+        pWork->position.vx = pPos->vx;
+        pWork->position.vy = pPos->vy;
+        pWork->position.vz = pPos->vz;
+        pWork->extraRotation.vx = 0;
+        pWork->extraRotation.vy = 0;
+        pWork->extraRotation.vz = 0;
+        pWork->rotation.vx = 0;
+        pWork->rotation.vy = 0;
+        pWork->rotation.vz = BATTLE_ANGLE_HALF_TURN;
         BattleEffectSpawnEntries(pWork, &matRotation, g_BattleEffectSpawnTimer >> 4);
         g_BattleEffectSpawnTimer -= 4;
     }
