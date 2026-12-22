@@ -146,8 +146,18 @@ tools/scripts/diff_func.sh field/main/misc3 FieldSomething   # rebuilds that uni
 ```
 
 `<unit>` is the path under `src/` without `.c`. The script rebuilds only that
-unit with ninja (a second or two) and prints `MATCH: ...` or `MISMATCH` with the
-original on the left and your compile on the right. If `tools/objdiff/objdiff-cli`
+unit with ninja (a second or two) and shows the diff with the original on the left
+and your compile on the right, then one of three verdicts:
+
+- `MATCH` (exit 0): the disassembly is identical.
+- `RELOC-ONLY` (exit 1): mnemonics, registers, immediates and branch and jump-table
+  targets all agree and only relocation symbol names or addends differ (for example
+  `g_Block+0xA0` against the splat-named address of the same bytes; objdiff stays at
+  99.9x%). This is not yet a match: the linked bytes decide, so run
+  `tools/scripts/check_bin.sh <bin>`.
+- `MISMATCH` (exit 1): anything else.
+
+The diff of a long function is cut at 400 lines; `--full` lifts that. If `tools/objdiff/objdiff-cli`
 exists (a native objdiff build, gitignored; download the release for your platform
 from <https://github.com/encounter/objdiff/releases>, on macOS then
 `xattr -c` and `codesign --force -s -` it) the function's fuzzy match percentage is

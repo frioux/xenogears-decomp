@@ -19,7 +19,8 @@ If `disc/SLUS_006.64` is missing, the disc archives are on the Desktop
 ## Inner loop
 
 1. Replace one `INCLUDE_ASM` with C.
-2. `tools/scripts/diff_func.sh <unit> <Func>` until it prints `MATCH`.
+2. `tools/scripts/diff_func.sh <unit> <Func>` until it prints `MATCH` (or `RELOC-ONLY`
+   and `tools/scripts/check_bin.sh <bin>` prints `OK`).
 3. Add names to `config/symbol_addrs.<bin>.txt` and declarations to `include/`.
 4. After a batch: `make check` (all eleven `OK`), then commit. If parks changed,
    `make parks` and commit `reports/parks.tsv`. `make check` leaves

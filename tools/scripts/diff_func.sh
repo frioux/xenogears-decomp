@@ -2,13 +2,18 @@
 # Diff one function: original disassembly (expected/asm/<unit>.s.o) vs what the
 # compiler produces from our C (build/src/<unit>.c.o).
 #
-#   tools/scripts/diff_func.sh <unit> <function>
+#   tools/scripts/diff_func.sh [--full] <unit> <function>
 #   tools/scripts/diff_func.sh field/main/misc3 FieldSetupFadeTimer
 #
 # Prerequisite: `make objdiff-config` has been run once since the last `make build`
 # or `make clean`. It builds everything in "report" mode and leaves the original
 # objects in expected/asm/. This script then rebuilds just the one unit with ninja
-# and shows a side-by-side diff. Exit 0 and "MATCH" when the disassembly is identical.
+# and shows the diff. Verdicts:
+#   MATCH       the disassembly is identical (exit 0)
+#   RELOC-ONLY  instructions, registers, immediates and branch targets agree and only
+#               relocation symbols differ: not verified, check_bin.sh decides (exit 1)
+#   MISMATCH    anything else (exit 1)
+# A long function's diff is cut at 400 lines unless --full is given.
 # A parked function is diffed as parked (the NON_MATCHING build of the unit, under
 # build/parks/); there is no need to un-park it first.
 #
@@ -18,7 +23,9 @@
 # Off linux/x86_64 the build and objdump steps run inside the build container.
 set -euo pipefail
 
-[ $# -eq 2 ] || { sed -n '2,16p' "$0" >&2; exit 2; }
+full=
+if [ "${1:-}" = --full ]; then full=1; shift; elif [ "${3:-}" = --full ]; then full=1; set -- "$1" "$2"; fi
+[ $# -eq 2 ] || { sed -n '2,22p' "$0" >&2; exit 2; }
 unit=$1
 func=$2
 cd "$(dirname "$0")/../.."
@@ -101,7 +108,12 @@ if [ "$(uname -s)-$(uname -m)" = "Linux-x86_64" ]; then
     if [ -n "${DIFF_FULL:-}" ] || [ "$(printf '%s\n' "$left" | wc -l)" -le 80 ]; then
         diff --side-by-side --width="${COLUMNS:-160}" <(printf '%s\n' "$left") <(printf '%s\n' "$right") || true
     else
-        diff -U3 --label original --label compiled <(printf '%s\n' "$left") <(printf '%s\n' "$right") | head -400 || true
+        diff -U3 --label original --label compiled <(printf '%s\n' "$left") <(printf '%s\n' "$right") | { if [ -n "$full" ]; then cat; else head -400; fi; } || true
+    fi
+    if python3 tools/scripts/reloc_only.py "$target" "$base" "$unit" "$func"; then
+        echo "RELOC-ONLY: $func (only relocation symbols differ)"
+        echo "The linked bytes decide: tools/scripts/check_bin.sh ${unit%%/*}"
+        exit 1
     fi
     echo "MISMATCH: $func  (left/- = original, right/+ = compiled; $(printf '%s\n' "$left" | grep -vc R_MIPS) vs $(printf '%s\n' "$right" | grep -vc R_MIPS) instructions, $(diff <(printf '%s\n' "$left") <(printf '%s\n' "$right") | grep -c '^[<>]') differing lines)"
     exit 1
@@ -110,7 +122,7 @@ fi
 # On the host: run the above in the container, then add objdiff's score if we have it.
 status=0
 docker run --rm -i --platform=linux/amd64 -v"$PWD":/xenogears-decomp -e COLUMNS="${COLUMNS:-160}" -e DIFF_FULL="${DIFF_FULL:-}" ethos:latest \
-    /bin/bash -c ". /.venv/bin/activate && tools/scripts/diff_func.sh $(printf '%q ' "$@")" || status=$?
+    /bin/bash -c ". /.venv/bin/activate && tools/scripts/diff_func.sh ${full:+--full} $(printf '%q ' "$@")" || status=$?
 
 objdiff=tools/objdiff/objdiff-cli
 if [ -x "$objdiff" ] && [ -f "$base" ]; then
