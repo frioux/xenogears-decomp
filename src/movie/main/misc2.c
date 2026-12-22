@@ -179,83 +179,12 @@ void MovieClearFrameBuffer(void) {
     DrawSync(0);
 }
 
-// func_80074BA4: parked at 96.91%, 1532 bytes, 383 insns against retail's 1528 / 382.
-// Retail instruction-for-instruction except for the items below; each was measured.
-//  1. The magic compare. Retail materialises 0x160 INSIDE each scan loop ('lhu
-//     v1,0(s1); ori v0,zero,0x160; bne v1,v0', the ori filling the load-delay slot);
-//     this body has one 'li' hoisted into a callee-saved register per loop preheader
-//     ('li s5,0x160', 'li s6,0x160') = +2 insns and a nop where retail's ori sits.
-//     MEASURED, and this is why the function cannot be spelled into a match: a 12-line
-//     probe (one loop, two calls, 'if (pHeader->magic == 0x160)') hoists the constant
-//     into a call-saved register under gcc 2.6.0, 2.7.2 AND 2.7.2-cdk
-//     (tools/scripts/cc1_probe.sh), as do the local-first, inverted if/else and
-//     inline-cast spellings. Retail's in-loop 'li' is a local-alloc/reload artifact:
-//     under its pressure the constant was rematerialised after each call instead of
-//     living in a saved register, so no source shape reaches it.
-//  2. The CD path's second found-check is missing retail's duplicated 'sltu' in the
-//     bne delay slot (retail's bne targets the fallback's 'beqz' with the compare
-//     computed in the slot; this body targets the reload block). That -1 insn and
-//     item 1's +2 are the whole +1 over retail: fixing 2 alone makes it +2.
-//  3. s6/s7 are swapped: retail has nBest in s6 and nSectorSize in s7, this build the
-//     other way round (declaration order does not move it).
-//  4. Retail's scan preheader loads nHeaderSkip before forming the buffer address, so
-//     reorg cannot fill the blez delay slot; this body forms the address first and it
-//     gets stolen (same size).
-// Also measured on this body, all worse or equal: the CD path reading the header
-// through inline casts of buffer, the way retail's sp-relative 'lhu v1,0x18(sp)' reads
-// do (92.68%, 377 insns - the casts drop five materialisations but rotate the whole
-// allocation); -O3 (96.91, identical); gcc 2.7.2 (94.65); gcc 2.7.2-cdk -G0 (90.57).
-// The preset is right.
-// The two MovieFileHeader edits this body needs are kept: unk4 split into u16
-// unk4/unk6 (retail reads 0x4 and 0x6 as lhu) and unk8 renamed frameIndex (compared
-// against the frame being sought); frameIndex is volatile because retail re-loads it
-// at every two-predecessor join (0x4D64, 0x4E30, 0x4FDC, 0x50A4) and a plain field
-// is CSE'd.
-// Re-verified by un-parking and re-measuring: still 96.91% / 1532 bytes / 383 insns
-// with the same 121 differing lines, and nBest/nSectorSize declared in either order
-// gives the same body. Item 1's mechanism is rematerialisation: retail keeps 0x160 in
-// a caller-saved register inside both loops, so its constant pseudo was spilled and
-// reload recomputed it per use; only register pressure reaches that, and this body's
-// saved set (s0-s7, fp) and its two spilled locals (nHeaderSize 0x1018, nHeaderSkip
-// 0x1020) are already identical to retail's. Item 3's extra 'addiu v0,sp,24' is the
-// same reorg artifact. Next lever: the permuter from this exact body, only if the lane
-// is reopened for that.
-// ALSO MEASURED (round 650): the goto spelling of both scan loops, i.e. no
-// NOTE_INSN_LOOP_BEG so loop.c hoists nothing - the one lever that targets item 1's
-// mechanism directly. 95.97% / 1512 bytes / 378 insns / 334 differing lines: it does
-// not rematerialise 0x160 in the loop, it drops the biv strength reduction in both
-// loops and rotates the whole allocation (the-goto-loop-that-kills-loopc-also-kills-
-// the-rotation in levers.md), so it is strictly worse and this body stays.
-// RE-MEASURED this round (lane 671): 96.91% / 1532 bytes / 383 insns, unchanged on the best body above; the switch spelling of the HDD magic test ('switch (pHeader->magic) { case 0x160: ... }') is BYTE-IDENTICAL to the 'if' (121 differing lines either way), so the hoist does not come from a one-case switch's block split.
-// ROUND 690 (park lane): un-parked this body and re-measured it: 96.91% / 1532 bytes /
-// 383 insns against retail's 1528 / 382, the same 121 differing lines - the note holds, and
-// lever.py on the residual returns a-loop-invariant-compare-constant-that-retail-materialises-
-// inside-the-loop-is-a-pressure-artifact, i.e. park, not a permuter job (four permuter runs on
-// this exact body are already recorded: NONE, base=40 best=40). One fact this lane adds, for
-// whoever reopens it: retail's CD path is NOT uniformly one spelling. It reads the header
-// sp-relatively wherever the address folded (lhu fp,0x1E(sp) for the frame size, lw v0,0x20(sp)
-// and lhu v0,0x1C(sp) in the FIRST found-check) and through s1 wherever a register already held
-// buffer (lw v0,0x8(s1) and lhu v0,0x4(s1) in the SECOND found-check and in the scan-loop guard;
-// s1 is set at 0x4F80 only to pass buffer as the call's a1). So the round-561 all-casts variant
-// (92.68) is not over-applying a source style - the sp-vs-s1 split inside one function is
-// CSE/allocation luck and cannot be spelled. Items 1 and 2 must close together: item 2 alone
-// (the duplicated sltu in the second found-check's delay slot) leaves the body +2 insns, since
-// it pays back exactly the one insn item 1's two hoisted li's add.
-// ROUND 734 (park lane, fifth redo): un-parked, re-measured live at 96.91% / 1532 bytes /
-// 383 insns against retail's 1528 / 382, same 121 differing lines. Two facts this lane adds.
-// (a) The steal is per-loop and lands in DIFFERENT registers: the HDD scan loop hoists
-// 'li $21,0x160' (s5) and the CD scan loop 'li $22,0x160' (s6) - both dead ranges of
-// nFileIndex / nSectorSize, so the constant costs no extra save. That means item 3's s6/s7
-// swap is DOWNSTREAM of item 1: the CD loop's constant allocno takes s6 and pushes nBest to
-// s7, so item 3 closes only together with item 1 and is not a separate axis to work.
-// (b) Item 1 is specific to the two scan loops: the CD path's two found-checks materialise
-// the same 0x160 in $2 ('li $2,0x160' immediately before the 'bne'), exactly as retail's
-// 'ori v0,zero,0x160' does, so the source spelling of the compare is NOT what differs - only
-// loop.c's decision to make the constant a movable differs. Together with round 650's goto
-// spelling (kills loop.c, 95.97% / 1512 / 378) that closes the loop.c axis from both sides.
-// A 'volatile u16 magic = 0x160' local does not help either: cse's qty_const substitutes a
-// known constant into every use (levers.md, round 681), and a volatile one becomes a real
-// 'lhu' where retail has 'ori'. PARKED.
+/* Parked at 96.91% (1532 bytes against retail's 1528). Retail loads 0x160 inside
+   both scan loops (lhu v1,0(s1); ori v0,0x160; bne); ours hoists it into a saved
+   register per loop (li s5 / li s6), which also swaps nBest and nSectorSize
+   (s6/s7). The CD path's second found-check also lacks retail's duplicated sltu in
+   the bne delay slot. No better: inline next-sector or magic-test helpers, an
+   else arm, a one-case switch, goto loops (95.97). gcc 2.7.2 is 94.65. */
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/movie/nonmatchings/main/misc2", func_80074BA4);
 #else
@@ -727,70 +656,13 @@ int WorldMapSyncGearRideActors(u32 entryIndex) {
     return nFileSize;
 }
 
-// Spelling constraints of the body below (all measured, keep them):
-//   - FontPrintf(g_StrMovieNewline) takes ONE argument, as MovieDebugSectorViewer calls it;
-//     passing the path costs a `move a1,zero`.
-//   - the hex/dec format is an if/else, not a ternary: cross-jumping then merges the two
-//     FontPrintf calls and hoists `move a1,s0` above the branch, as retail does.
-//   - ONE variable for the archive path: `pFileName = ArchiveGetFilePath(j + 1);` tested and
-//     then walked. With a separate pPath gcc tests the return value directly and fills the
-//     `beqz` delay slot with the copy where retail keeps a nop.
-//   - the older 99.66% / 1236-byte in-body body is NOT a usable base (it re-inits `j` at the
-//     loop header, an infinite listing) and the "plain 2.7.2 98.5" figure in the first notes
-//     was a -G8 number; with this unit's -G0 it is 95.11.
-// func_80075D8C: parked at 99.91%, 1232 bytes / 308 insns = retail's EXACT size and count.
-// The residual is ONE construct: which of $s5/$s6 holds which hoisted constant, plus the
-// emission order that follows the hand-out. Retail's preheader (all three are loop.c hoists,
-// inserted just before .L80075DE4 and after the two `addu s2/s3,zero` source statements) is
-//   ori s6,0x1249 / ori s4,0x1 / ori s5,0x5C
-// ours is ori s6,0x5C / ori s5,0x1249 / ori s4,0x1: `count` (two uses, both emitting
-// `addiu v0/1,s6,-20`) and `separator` (one use, live from the preheader to the deep scan)
-// are swapped. Both are long-range callee-saved candidates and the loser needs a priority
-// step no statement position gives it (lever 589: declaration order does not move this tie).
-// How the body got here, in order (all source shapes, not flags):
-//   1. the inner sector scan's back edge must be a GOTO (`if (j < entry + 0x14) goto sectorLine;`)
-//      - lever a-goto-back-edge-stops-loop-c-hoisting-an-invariant-symbol-address: with no loop
-//      note loop.c derives no giv, so retail's three inline `addiu a0,s0,1` come back
-//      (96.43 -> 98.50).
-//   2. `s32 separator = '\\'` as a source local live across the calls forces the 0x5C into a
-//      callee-saved register and reaches retail's size (98.50 -> 99.91). The char literal
-//      inline is `li a0,0x5c` inside the loop (98.50 / 1224 / 306) - loop.c hoists it out of
-//      the inner while only, never out of the outer do-while - and a `char separator` costs an
-//      `andi` (99.58 / 1236 / 309). Retail's 0x5C sitting at HOIST position (after the 0x1
-//      hoist) rather than at a source statement's position is the hint for a next lane: a
-//      spelling whose 0x5C is loop.c-hoisted into a callee-saved register AND whose `count`
-//      outranks it.
-// Round 654 (this redo lane) re-measured the park and closed four more spellings:
-//   - `count = 0x1249;` hoisted before the loop: gcc folds both clamps to `li 0x1235`
-//     (99.33 / 1228 / 307), so `count` must keep its def inside the do-while;
-//   - the three preheader statements reordered (separator first): hand-out unchanged, only the
-//     emission order moves (99.26) - emission follows the hand-out, not source order;
-//   - `separator` initialised inside the loop (re-confirmed dead);
-//   - permuter 3 min / 1363 iterations from THIS body: PERMUTER_NONE, base=40 best=40 (the two
-//     earlier runs, on the in-body and the outside-init bodies, were NONE as well).
-// Also measured dead in earlier rounds: for-loop form 95.49, `while (++j < entry + 0x14)`
-// 96.43, a `next = j + 1` local 96.49, `1 + j` 96.43, and the presets (-O3 77.96, -O1 91.72,
-// 2.7.2-cdk 82.0, plain 2.7.2 with this unit's -G0 95.11) against XenoMovie260G0's 99.91.
-// Frame/registers are retail's (0x48, s0-s6); MovieDrawBuffer and the
-// g_MovieDebugDrawBuffers[] buffers (0x18 bytes before each g_MovieStreamSlots[] MovieSlot)
-// came out of this function.
-// Round 663 CLOSED the swap with cc1's own allocator dump - it is not reachable from source:
-// build/src/<unit>.c.i.greg/.lreg (`cc1 -da -dl -dg`) read
-//   ;; 12 regs to allocate: 81 83 80 91 112 75 74 77 78 87 76 82
-//   dispositions 75 in 16 (s0) 74 in 17 77 in 18 78 in 19 87 in 20 76 in 21 82 in 22
-// i.e. the hand-out is strictly descending `floor_log2(refs) * refs / live_length` (verified
-// for all twelve), count (76) 5 refs / 392 insns = 0.0255 and separator (82) 4 refs /
-// 394 = 0.0203, so count is processed FIRST and takes the lower of the last two free
-// registers. Retail wants separator first, which needs separator at 6 refs (2*6/394 = 0.0306)
-// or count at 3. Retail's own stream pins both: s6 is one def plus two `addiu ...,s6,-0x14`
-// uses, s5 one def plus one `bne` use, and in this cc1 a plus-operand reference counts 2
-// while a jump-compare reference counts 3, so the two extra references separator would need
-// are two emitted uses (a `subu` before the `bnez`) that retail does not have. Moving
-// `separator = '\\';` inside the do-while swaps the two live lengths (394/392) and changes
-// only the preheader emission order - measured 99.90%, not better.  Throwing one register
-// away from the queue cannot help either: the 7th callee-saved value would land in s7, which
-// retail's 0x48 frame does not save. Permuter, 4th run on this exact body: PERMUTER_NONE
-// base=40 best=40 after 1395 iterations (three earlier runs on the two older bodies: NONE).
+/* Parked at 99.91% (1232 bytes, retail's size). Only the preheader hand-out of
+   two hoisted constants differs: retail li s6,0x1249 / li s4,1 / li s5,0x5C, ours
+   li s6,0x5C / li s5,0x1249 / li s4,1 (count and separator swap $s5/$s6). No
+   match: an inline basename helper (with the separator literal or as an argument)
+   is 97.3-98.0% because 0x5C is not hoisted out of the outer loop.
+   Keep in the body: FontPrintf(g_StrMovieNewline) with one argument, the hex/dec
+   choice as if/else, one variable for the path, the sector loop as a goto. */
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/movie/nonmatchings/main/misc2", func_80075D8C);
 #else
@@ -1019,29 +891,12 @@ typedef struct {
     /* 0x2A0 */ u8 unk2A0[0x8];
 } MovieRenderLocals; // Size: 0x2A8
 
-// func_80076488: the notes below are the history from 94.35%; the current best body and residuals are the ROUND 726 lines at the bottom of this note.
-// Round 531 gains (both kept). (1) The loop-flag argument is NOT a ?: - retail duplicates the three-insn call prefix (move a0 / lui+addiu t0 / sw mode,0x14) into BOTH arms of `bnez g_MovieLoopPlayback` and shares the argument tail, which is what two whole func_801D37CC calls under if/else with the literals 1 and 0 give after gcc cross-jumps them (85.79 -> 93.70). A single call with `? 1 : 0` folds to sltu. (2) The inner loop bound is the expression `i < nRate / 10`, not an nFrames local: the expression gives retail's `subu v0,v0,v1 / blez v0 / move s6,v0` copy (276 insns, 94.35); an nFrames local gives `subu s6,v0,v1` and 275 insns.
-// RESIDUAL 1, loop preheader order (dominant, ~20 lines): retail emits divide then preheader (mult in the bnez delay slot, sra/mfhi/sra/subu, blez, move i, move nFrames, lui+addiu D_800773BC, lui+addiu g_MovieFrameStamps, li nCounter,1). Ours emits the two lui+addiu pairs and li nCounter,1 before sra/mfhi, because the pointer/nCounter statements precede the hoisted divide and gcc fills the mult gap with them. Retail i=nCounter=s4/s0 follows from that order. MEASURED no change: swapping the pTimeA/pTimeB statements (only register numbers move); strength-reducing by hand - array indexing g_MovieFrameStamps[nCounter] and D_800773BC[nCounter] instead of the pointer locals hoists both bases out of the OUTER loop into s8, one extra insn, worse.
-// RESIDUAL 2, prologue: retail's `lui v0,%hi(g_MovieStreamArchiveSection) / lw v0` is the FIRST instruction, before `addiu sp`, which is why its clearRect copy then uses a2/v1/a0; ours sinks the load to its first use after the copy and uses a1/v0/v1. Source order already matches retail (state load, clearRect copy, the two zero stores, branch) and moving the load earlier in the source compiles byte-identically.
-// Frame/locals (measured, reusable): one 0x2A0 local (MovieRenderLocals) at sp+0x38 puts clearRect on 0xC8 and moveRect on 0x2D0; Vsync is int Vsync(int); g_MovieVerticalOffset is stored 32-bit and read lhu twice; D_800773A0 is lw in (0xF0-x)/2 and lh as the argument; `(u16)(*(u16*)&g_MovieVerticalOffset + 0xF0)` is the +0xF0 argument (retail's andi 0xffff proves the sum stays narrow); the tail is ONE return with `if (g_MoviePrevDrawBufferIndex == 0) { ...tail... } return 0;`, which reproduces retail's bnez-with-move-v0-zero slot.
-// Preset is right: 2.6.0 (unit) 94.35, gcc-2.7.2-psx 84.49, gcc-2.7.2-cdk-psx compile-failed. No twin (twin_for.py).
-// RESIDUAL 1 re-measured (round 543): the tell is now proven - a loop.c-hoisted INVARIANT or a strength-reduced GIV init lands AFTER the for-condition's hoisted divide, a plain source statement lands BEFORE it. Retail's pointer/counter inits are after, so they are not source statements before the loop; but every giv spelling that puts them there costs more than it wins. Measured: (a) `nFrames = nRate / 10;` before the three inits, loop bound `i < nFrames` = 275 insns / 93.95% (the divide folds to `subu s6,v0,v1`); (b) the two pointer inits moved INSIDE the loop body (loop.c hoists them; semantics unchanged since they are only ever initialised once) = 274 insns / 93.70%, and only nCounter's `li` stays misplaced; (c) `g_MovieFrameStamps[i * 2]` / `D_800773BC[i * 2]` indexing with nCounter as the guard alone = 277 insns / 93.44%, BUT its preheader shows the right order - `blez v0 / move i / move nFrames / move s1,s8` - because the giv init is a copy of a base gcc CSEs out of the OUTER loop into s8, which is the one extra insn (and it stops strength-reducing the second array, which falls back to `lui at / addu at,at,v0 / sw v1,0(at)`). So retail's plain `lui+addiu %lo` with no shared base is a hand pointer; the mechanism that would place it after the divide is the one that also adds the s8 copy. Declaration order of i/nCounter/locals: byte-identical 94.35 (not a knob).
-// ROUND 584 re-measure: un-parked and re-scored the round-543 body unchanged - 94.35%, 276 vs 276 insns, 1104 bytes = retail's exact size, 66 differing lines, all of them the two init-placement residuals below. No edits made this round and no repark note changes: the two levers (a-divide-in-a-for-condition-hoists-with-a-copy-into-the-count, g-biv-init-and-latch-move-together) already name this function with the measured negatives, and both residuals are compiler init placement, not spelling.
-// ROUND 629 (park lane) re-measure: body unchanged, 94.35% / 276 vs 276 insns / 1104 bytes = retail's exact size, 66 differing lines, the same two residuals (RESIDUAL 2's prologue load and RESIDUAL 1's preheader order). One negative MEASURED THIS ROUND CORRECTS (b) ABOVE: with the three inits written inside the loop body, gcc 2.6's loop.c does NOT hoist them - they re-run every iteration, emitting two `sw ...,0(at)` through $at per pass with no callee-saved pointer bivs, 261 insns / 89.86% and WRONG CODE - so (b)'s 93.70 figure was some other spelling; do not treat inits-in-body as a candidate. (a) re-confirmed 275 / 93.95%, and the unit's own cc1 output shows why it cannot fix the order: with `nFrames = nRate / 10;` as the FIRST statement of the block the emitted order is still `la D_800773BC / la g_MovieFrameStamps / li 1 / sra / mfhi / sra / subu / blez`, i.e. gcc places the divide after the inits whatever the source order says, so retail's divide-first preheader is a compiler placement and not reachable from C. Permuter not run: 94.35 is below the 99% cut for a park lane.
-// ROUND 665 (park lane): body unchanged, 94.35% / 276 vs 276 / 1104 = retail's exact size. Two more measured negatives: writing the index init as a statement (`i = 0;` then `for (; i < nRate / 10; i++)`) and putting an empty `do { } while (0);` between the three inits and the `for` both compile BYTE-IDENTICAL to this body (the front end drops the empty loop, so it creates no block boundary for sched2 to respect). Diagnosis sharpened, and it is one fact for both residuals: retail's three inits sit AFTER its `blez` entry test, i.e. they are loop.c's giv inits in the LOOP-START block, while ours are preheader statements in the same block as the divide, so sched2 lifts the two `lui/addiu` pairs and `li 1` above the mult/mfhi chain (retail's `mult` starts in the `bnez` delay slot). The register hand-out differs the same way: retail pTimeB=s2 pTimeA=s1 temp=s3 i=s4 nCounter=s0, this body pTimeB=s4 pTimeA=s3 temp=s1 i=s0 nCounter=s2 - one rotation, same saved-set size, so both residuals are the sched2/loop.c block placement and not a spelling.
-// ROUND 686 (park lane): body unchanged, 94.35% / 276 vs 276 / 1104 = retail's exact size. Three more measured negatives. (d) A for-init comma form, `for (i = 0, nCounter = 1, pTimeB = D_800773BC, pTimeA = g_MovieFrameStamps; i < nRate / 10; i++)`, compiles BYTE-IDENTICAL to this body - the front end normalises it back into preheader statements, so it is not a way to reach loop.c's giv-init placement. (e) Variant (c) re-measured exactly (it was 93.44 in the round-543 note; with `g_MovieFrameStamps[i * 2] = v0; D_800773BC[i * 2] = v1;` and only `nCounter += 2;` in the body it is 93.80%, 276 insns) and the MECHANISM is now named: it does give retail's preheader order (`blez / move i / move nFrames / move s1,s8`), but the giv-init constant `&g_MovieFrameStamps` is invariant w.r.t. the OUTER loop, so gcc hoists its `lui+addiu` into s8 in the outer preheader and copies it per pass (`move s1,s8`) where retail re-forms it in place, and the second array also loses its strength reduction (`lui at / addu at,at,v0 / sw v1,0(at)`). Retail's in-place `lui+addiu` pair proves the address is computed inside the outer loop and never hoisted, i.e. a hand pointer biv - and a hand pointer biv being initialised only once is exactly what puts its init in the preheader before the entry test. The two shapes are mutually exclusive in gcc 2.6.0. (f) -O3 screened for the whole unit (try_flags --all --opt -O3): this function stays 94.35 and the already-matched neighbours break (MovieResetPlaybackAndClearScreen 99.55, MovieInitGteState 96.60, MovieBuildViewMatrix 98.57, MovieDebugSectorViewer 94.70), so the unit's -O2 is confirmed and the residual is not a flag.
-// ROUND 726 (park lane): 94.35 -> 97.77% by moving the inner-loop preheader into its own BLOCK. Three edits, each measured:
-// (1) `nFrames = nRate / 10;` then `if (nFrames > 0) { ...inits...; do { body } while (++i < nFrames); }` - the if/do-while split puts the pointer inits in the block AFTER the entry test, which is retail's order (`blez` first, then i=0, then the inits); 94.35 -> 96.80% at retail's 276 insns / 1104 bytes.
-// (2) MovieRenderLocals is 0x2A8, not 0x2A0: with an 8-byte tail the frame becomes retail's 0x308 and every save offset matches (ra at 0x304); 96.80 -> 96.88% at retail's exact size. Nothing in the code reads the tail, so it is `u8 unk2A0[0x8]`; the type has no other user (grepped).
-// (3) `nCount = nFrames;` inside the if with the loop bound on nCount gives retail's `subu v0,v0,v1 / blez v0 / ... / move s6,v0` - nFrames' live range ends at the copy so it stays in v0 - and with `i = 0;` written FIRST in the if block this is 97.77% at 277 insns / 1108 bytes, 53 differing rows, register map retail's except i/temp swapped (retail temp=s3 i=s4; this body temp=s4 i=s3).
-// RESIDUALS on that body: (A) the blez delay slot is a `nop` where retail has the i=0 move, so reorg did not fill from the fall-through block - that nop IS the whole +4 bytes over retail; (B) the i/temp one-slot swap above; (C) the entry block: retail hoists `lui v0/lw v0 (g_MovieStreamArchiveSection)` ABOVE `addiu sp` while our compile keeps it after the clearRect copy (26 of the 53 rows) - the statement order already matches retail's, and the already-matched MovieCheckStreamFileHeader in this file DOES get that hoist from an identical first statement, so it is reachable from C but not through statement order.
-// Measured negatives this round: `if (nFrames > 0) { inits; for (i = 0; i < nFrames; i++) }` = 277 / 1108 / 96.30% (the for's own entry test is not folded into the if's); `if (nRate / 10 > 0)` guard with `do { ... } while (++i < nRate / 10)` = 277 / 1108 / 96.59% (divide recomputed); `nCount = nFrames` before `i = 0` = 97.28% with i=0 scheduled last.
-// The pre-726 body (no nCount, i=0 last in the if block) is 96.88% at retail's exact 276 / 1104 with 64 rows - one line of edit away from this one if the exact size matters more than the percentage.
-// ROUND 741 (park lane): 97.77 -> 98.24%, now at retail's exact 276 insns / 1104 bytes, 28 differing rows ALL in the entry block.
-// The fix was residual (A): write `i = 0;` BEFORE the `if (nFrames > 0)` instead of first inside it. The blez delay-slot nop is gone (reorg fills it with retail's move s4,zero), the loop body is instruction-identical, and the +4 bytes over retail are recovered. 97.77 -> 98.24%.
-// Residual left, and it is a wall: retail hoists `lui v0/lw v0 (g_MovieStreamArchiveSection)` ABOVE `addiu sp`, keeps it in v0, and that is why its clearRect copy uses a2/v1/a0 where ours uses a1/v0/v1 (the load is the only difference; everything from the bnez down matches). MEASURED this round: three source orders of the same four entry statements compile BYTE-IDENTICALLY - (state load first), (copy first), (load, two zero stores, copy) - all 276 / 1104 / 98.24%, so the entry-block order is sched2's placement and not reachable from statement order. MovieCheckStreamFileHeader's identical first statement does get the hoist only because its entry block has no memory copy for the scheduler to sink the load behind.
-// (A)/(B)/(C) of the round-726 note below: (A) fixed above; (B) the i/temp register swap disappeared with it; (C) is the residual line above.
-// func_80076488: PARKED at best 98.24% (276 insns / 1104 bytes = retail); the one residual is the entry-block load hoist, and every measured negative is in the lines above.
+/* Parked at 98.24% (1104 bytes, retail's size). Only the entry block differs:
+   retail loads g_MovieStreamArchiveSection into $v0 above `addiu sp` and copies
+   clearRect through $a2/$v1/$a0; ours loads it after the copy and uses
+   $a1/$v0/$v1. No effect: global or clearRect as const/array/struct, state
+   initialised at its declaration, separate locals instead of MovieRenderLocals,
+   the global tested directly. */
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/movie/nonmatchings/main/misc2", func_80076488);
 #else
