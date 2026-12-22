@@ -58,7 +58,6 @@ menu/main/misc7_r2	MenuSetGearWindowWideNumberPrims	volatile-cast	4
 menu/main/misc8	MenuSetStatRowLabelQuads	volatile-cast	2
 menu/main/misc9	MenuFitInventoryWindowToItems	empty-do-while	1
 movie/main/misc1	MovieUpdateGlowPoly	volatile-cast	3
-slus_006.64/psyq/libgpu	PutDispEnv	volatile-cast	8
 slus_006.64/psyq/libspu/Spu	_spu_FsetRXX	volatile-cast	2
 slus_006.64/system/archive	ArchiveStartStreamQueue	volatile-cast	1
 slus_006.64/system/archive	ArchiveStreamLoadSection	volatile-cast	1
