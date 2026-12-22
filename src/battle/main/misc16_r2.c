@@ -556,201 +556,27 @@ void BattleDrawMenuCell(u8 arg0, u8 arg1, u8 arg2) {
     ((BattleMenuPrims *)g_BattleGraphicsWork->pPacketPrims)->primStart = ((u8 *)g_BattlePrimStartIndex)[0];
     ((BattleMenuPrims *)g_BattleGraphicsWork->pPacketPrims)->primsPending = 1;
 }
-// PARKED 68.62% (544 bytes / 136 insns; retail's 0x254 = 596 / 149). Re-measured from
-// scratch under the unit's gcc-2.6.0; the old 36.86 body was measured under 2.7.2 and also
-// multiplied the `s32 g_BattlePrimStartIndex[]` array by 0x28, which cannot compile.
-// What matches: the slti 0x68 / -0x68 / vofs 0x10 split, `pal` live in a1 across the join
-// from either palette symbol, the (primIdx*0x28 + K) strides, all four BattleSetPolyFT4Rect
-// argument sets (u 0 / 0x78 / vofs / vofs|0x40, v = index narrowed to u8 once, dx 0x60 and
-// 0x10, dy 0x68) and the trailing lbu/sb of the prim index at +0x668.
-// THE WHOLE 13-INSTRUCTION GAP IS ONE BLOCK: retail's first palette store sits inside BOTH
-// if-arms (the store at +0xE duplicated, ~12 instructions each, each arm also re-forming
-// `lui/addiu &g_BattlePrimStartIndex`), while gcc 2.6.0 cross-jumps my two identical arm
-// tails into the join and drops the copy - the same cross-jump func_80090310's note above
-// hit. To match, the arms have to differ in pseudo-registers; tried and still merged: the
-// store written twice from the inline expression, and a per-arm `u16 *pSlot = ...;
-// *pSlot = pal;` local. The body is 13 instructions short, so no amount of register work
-// can finish it - the duplicated arm tail is the target.
-// Tried and dead: `s32 *pPrim = g_BattlePrimStartIndex` + `*pPrim` at every site (532
-// bytes, 68.22, and no lui/addiu form, unlike BattleDrawCommandCellIcons), `vofs = 0` hoisted above the
-// if (identical 544), gcc-2.7.2 (56.88), gcc-2.7.2-cdk (compile-failed).
-// ROUND 427 RE-MEASURE: still 68.62% (544 bytes / 136 insns; retail 0x254 = 596 / 149) with
-// the body below unchanged, so the note above stands. Measured and dead this round: the
-// single store after the if with 'vofs = 0' hoisted to the top (56.14%, 132 insns - it
-// loses retail's duplicated arm), gcc-2.6.0 -O1 (43.08%) and -O3 (68.62%, identical to
-// -O2). The 13-instruction hole is retail's duplicated palette store, which this cc1
-// always cross-jumps into the join.
-// PARKED 68.62% (544 bytes / 136 insns; retail 0x254 = 596 / 149). ROUND 552 re-measure of
-// the body below, unchanged: 68.62. Shape that is exact: the slti 104/-104/vofs 0x10 split,
-// pal surviving the join in a1, the (primIdx*0x28 + K) strides and the four
-// BattleSetPolyFT4Rect argument sets (u 0 / 0x78 / vofs / vofs|0x40, v = index narrowed to
-// u8 once, dx 0x60 then 0x10, dy 0x68), and the trailing lbu/sb of the prim index at 0x668.
-// THE 13-INSTRUCTION HOLE, re-diagnosed this round: retail STORES the palette word inside
-// BOTH arms (each arm loads pPacketPrims, forms primIdx*0x28 and does 'sh a1,0xE(v0)');
-// this cc1 keeps one palette load per arm but SINKS the address chain and the store into
-// the join, so each arm ends at 'j <.L800909F4>' with only its palette in flight - that is
-// jump optimisation merging the identical arm tails (the arms differ only in the palette
-// symbol, which is the arm's first instruction of the tail). Nothing in the source dodges
-// it: writing the store twice inline, a per-arm 'u16 *pSlot = ...; *pSlot = pal;' local, and
-// the single-store-after-the-if form (56.14) were all measured in earlier rounds.
-// ROUND 552 lead, measured and NOT available: '-fno-cross-jumping' (and the older
-// '-fno-cross-jump') are rejected by this cc1/maspsx pair - try_flags prints compile-failed
-// for both under 2.6.0 and 2.7.2 - so the merge cannot be turned off from a flag. gcc-2.7.2
-// scores 57.11 on this body. A different spelling that makes the two arm tails differ (or a
-// 2.6.0 build with cross-jumping off) is what this function needs.
-// PARKED 73.72% (544 bytes / 136 insns; retail's 0x254 = 596 bytes / 149 insns). Re-measured
-// from scratch under the unit's gcc-2.6.0 this round; the old park was 68.62 at the same size.
-// BEST BODY IS BELOW. What is exact now: the slti 104 / -104 / vofs 0x10 split, pal live in one
-// register across the join, all four BattleSetPolyFT4Rect argument sets, the trailing lbu/sb at
-// +0x668, and the CALL-SITE chains. The chains only came out right when each prim pointer was
-// written base-first through a byte pointer:
-//     (POLY_FT4 *)((u8 *)pPrims + (idx * 0x28 + K))      retail: sll/addu/sll, addiu K, addu base in the jal slot
-// not  (POLY_FT4 *)(idx * 0x28 + (s32)pPrims)           -> gcc folds K onto the base (addiu v0,v0,K)
-// not  (POLY_FT4 *)(pPrims + idx * 0x28 + K)            -> addiu K lands in the jal delay slot (68.62)
-// THE 52-BYTE HOLE IS ONE THING: retail keeps the whole palette store inside BOTH if-arms (each arm
-// re-forms &g_BattlePrimStartIndex, loads pPrims and does sh a1,14(v0), then reloads the index);
-// this cc1's jump pass moves that identical 13-instruction arm tail into the join, leaving each arm
-// with a DEAD 'lw $4,g_BattlePrimStartIndex'. The two arms are textually identical in RTL apart
-// from the palette symbol, so no source spelling stops it: measured and dead this round and before -
-// store written twice inline, per-arm 'u16 *pSlot' local, a 'do { } while (0);' block barrier
-// between the two stores (identical 544/68.62 -> no RTL, no effect), the single store after the if
-// (56.14), 's32 *pPrim = g_BattlePrimStartIndex' at every site (532 bytes). -fno-cross-jumping /
-// -fno-cross-jump are rejected by this cc1, so the merge cannot be turned off from a flag; gcc-2.7.2
-// scores 57.11 on the old body, gcc-2.7.2-cdk 46.21 (this round, this body), so it is not a preset
-// question either. This is the same cross-jump that func_80090310's note hit.
-// NEXT: a cc1 whose jump pass does not merge identical arm tails (retail's Psy-Q 2.6.0 build looks
-// like it). Retail's remaining per-site shape (lw idx, lw gw, ..., lw prims BEFORE the last sll,
-// addiu K, sw, jal, addu) also differs only in the scheduling of the prims load.
-// PARKED 90.85% at retail's EXACT size (596 bytes / 149 insns), unit gcc-2.6.0 -O2 -G8.
-// ROUND 605 FOUND THE REAL SOURCE SHAPE, which the five earlier notes below missed: the 0x5E palette
-// store is written INSIDE BOTH if-arms too (four stores in the source: 0xE and 0x5E in each arm), not
-// once after the if. That is what produces retail's duplicated per-arm chain (the 52-byte hole the
-// 73.72 park blamed on cross-jumping) - no cc1 flag is involved. And 'vofs = 0;' belongs BEFORE the
-// if, not in the else arm: retail's 'move s4,zero' sits in the entry block, so the else arm has no
-// store there and maspsx supplies the load-delay nop after its last 'lw' (that nop is retail's 149th
-// insn). With both, the body compiles to retail's exact 596 bytes / 149 insns in address order.
-// RESIDUAL, two parts, both in the per-arm palette-store block.
-// (1) ADDRESS FORM: retail holds &g_BattlePrimStartIndex in a2 per arm ('lui a2,%hi; addiu a2,%lo;
-//     lw v0,0(a2)' then 'lw v1,0(a2)' for the second store); a plain 'g_BattlePrimStartIndex[0]'
-//     makes cc1 emit a bare 'lw ,sym' per read (maspsx: lui+lw), same 4 insns per arm but the value
-//     lands in the address register. MEASURED: spelling the read '*(&g_BattlePrimStartIndex[0])'
-//     DOES produce retail's la+lw 0(a2) form (probe-confirmed) but scores 87.81% / 620 bytes here
-//     because the two arms then allocate the idx-address/gw pair MIRRORED (A: a0/a1, B: a1/a0), which
-//     shortens the final pass's tail merge by 6 insns (the arms keep chain2's head).
-// (2) With the folded form the chain's roles mirror: ours idx value in v1 / product v0 / base v1,
-//     retail idx v0 / product v1 / base v0. (1) and (2) are the same qty tie.
-// MECHANISM, measured this round (supersedes the older 'needs a cc1 without cross-jumping' notes):
-// gcc 2.6.0's LAST jump pass (post global-alloc, .jump2; order rtl/jump/cse/loop/cse2/flow/sched/lreg/
-// greg/sched2/jump2) merges the identical arm tails. It does it in 2.6.0, 2.7.2 AND 2.7.2-cdk alike,
-// at -O1/-O2/-O3, and no flag turns it off (-fno-thread-jumps, -fno-cse-follow-jumps,
-// -fno-delayed-branch, -fno-expensive-optimizations all measured: identical 149/596; these cc1s have
-// no -fcross-jumping at all). A volatile-qualified arm store does not stop it either.
-// Still dead (measured earlier rounds, unchanged): single store after the if (56-73%), per-arm 'u16
-// *pSlot' local, 'do{}while(0)' barrier between the stores, s32* pPrim reader, 2.7.2, 2.7.2-cdk.
-// PARKED 90.85% at retail's EXACT size (596 bytes / 149 insns), XenoBattle260 = gcc-2.6.0 -O2 -G8 (also 90.85 at -O3).
-// NAMED RESIDUAL (4 spots, all one class): the index global's ADDRESS FORM inside the arms plus the
-// destination register of the final 'addu'. Retail reads it as 'lui a2,%hi; addiu a2,%lo; lw v0,0(a2)'
-// and reloads with 'lw v1,0(a2)' after the store (the address stays live across the 'sh'), so idx lands
-// in v0, the product in v1 and the prim base coalesces with the PRIMS register (v0 in the arms, v1 in the
-// join). Our bare 'g_BattlePrimStartIndex[0]' makes maspsx expand 'lui v1,%hi; lw v1' (v1 = both address
-// and value), so idx lands in v1, the product in v0, and every final 'addu' takes the product as its
-// destination. Same in the join ('addu v0,v0,v1; sh a1,94(v0)' against retail's 'addu v1,v1,v0; sh a1,94(v1)').
-// MEASURED THIS ROUND, all dead (each byte-identical or worse): function-wide 's32 *pPrimIndex = g_BattlePrimStartIndex;'
-// used at all seven sites (77.40%, 572 bytes / 143 insns - the pointer live across the calls makes the
-// arms keep their own prims chain and the join collapses), the typed-array spelling
-// '((POLY_FT4 *)g_BattleGraphicsWork->pPacketPrims)[g_BattlePrimStartIndex[0]].clut = pal;' (BYTE-IDENTICAL
-// to the byte-pointer form, 90.85 - the 0x28 stride is sizeof(POLY_FT4) but gcc canonicalises both to the
-// same RTL), '*(&g_BattlePrimStartIndex[0])' in both arm stores (BYTE-IDENTICAL, so the earlier park note's
-// 'la+lw form probe-confirmed' does NOT survive in this body), pal assigned through the store's value
-// ('= (pal = g_SystemPalette1)', the permuter's best candidate - BYTE-IDENTICAL), -O3 (90.85).
-// Permuter: 4 min / 2352 iterations, base=1240 best=770 and the 770 candidate ports to identical code.
-// The remaining difference is cc1 prematerialising the absolute address of g_BattlePrimStartIndex instead
-// of holding it, i.e. a pre-RA address-form tie, not a scheduling or statement-order one.
-// Earlier rounds' dead list (still valid): single store after the if (56-73%), per-arm 'u16 *pSlot' local,
-// 'do{}while(0)' barrier, s32* pPrim reader, gcc-2.7.2 (57.11), gcc-2.7.2-cdk (46.21), and every
-// -fno-thread-jumps/-fno-cross-jumping spelling (rejected by this cc1).
-// ROUND 630 re-measure: 90.85% again, retail's exact 596 bytes / 149 insns, first run, body unchanged.
-// The residual is unchanged too. Round 605's 0x5E-store-in-both-arms shape is right: the merge produces
-// retail's join verbatim, so the ONLY residual is the prim-index ADDRESS FORM in the two arms (retail
-// 'lui a2,%hi / addiu a2,%lo / lw v0,0(a2)' ... 'lw v1,0(a2)'; ours 'lui v1 / lw v1' twice) plus the
-// mirrored destination of the join's 'addu'. Three new spellings measured this round, all dead:
-// (1) a volatile array-alias view of the same symbol ('extern volatile s32 X[] __asm__("g_BattlePrimStartIndex");'
-//     used at the two arm stores - the a-an-asm-label-array-extern lever, found on this very global in
-//     battle/misc2) is BYTE-IDENTICAL to the bare body, 90.85: cc1 folds a volatile array element read
-//     back into the same bare symbolic mem here, so that lever does not apply to a plain value read;
-// (2) a FUNCTION-SCOPE 's32 *pIdx; pIdx = g_BattlePrimStartIndex;' before the if gives 86.03% / 580 bytes /
-//     145 insns - the 'la' hoists into the ENTRY block (before 'slti') and the arms lose their chains;
-// (3) a BLOCK-SCOPED per-arm 's32 *pIdx = g_BattlePrimStartIndex;' gives 87.64% / 580 bytes / 145 insns -
-//     the address is materialised per arm as wanted, but the two arms' pointer objects differ, so the
-//     post-RA .jump2 tail merge no longer fires and the join is duplicated (4 insns short).
-// So retail needs a materialised address PER ARM that is still ONE pseudo across both arms, which this
-// cc1 cannot express: a shared pointer cse-hoists it out of the arms, and per-arm objects break the merge.
-// ROUND 640 re-measure: 90.85% again, retail's exact 596 bytes / 149 insns, first run, body unchanged from round 630 - the wall stands. Round 605's 0x5E-store-in-both-arms shape is right and the merge reproduces retail's join verbatim; the only residual is the prim-index ADDRESS FORM in the two arms plus the mirrored 'addu' destination in the join.
-// NEW MEASURED THIS ROUND (three facts, all narrowing further):
-// (1) '*(&g_BattlePrimStartIndex[0])' in all FOUR arm stores (the la form round 605 probe-confirmed and round 630 called byte-identical) is NOT byte-identical: 87.81% / 620 bytes / 155 insns. A cc1_probe of this arm shape shows the form is real ('la $5,sym; lw $3,0($5)' plus a reload 'lw $3,0($5)'), but in the real body each arm then allocates the idx-address and the gw base MIRRORED (fast arm $5=idx-addr/$4=gw, else arm $4/$5), so the post-RA .jump2 tail merge truncates at 'sll $2,$2,3' instead of covering the whole second chain and 6 insns (3 per arm) are duplicated. Round 630's BYTE-IDENTICAL claim is wrong; round 605's number is the true one.
-// (2) The 3-store shape (0xE in each arm, the 0x5E store once AFTER the if) with the la form: 76.11% / 540 bytes / 135 insns - the same 56-76% family as the earlier single-store measurements. The 4-store shape is required.
-// (3) gcc-2.6.0 -G0 ('try_flags.sh battle/main/misc16_r2 --all --gp -G0'): func_8009093C stays at 90.85 and every matched function stays 100.00 EXCEPT BattleDrawSlotNumberDigits (99.72), so -G0 is not this function's flag and the unit cannot be -G0.
-// MECHANISM, now measured inside this function: cc1 DOES materialise the address into a register when the address constant has enough uses - the tail of THIS function emits 'la $17,g_BattlePrimStartIndex' before its four BattleSetPolyFT4Rect calls - while the arms' two uses per arm fall under that threshold and get the maspsx macro form ('lui v1 / lw v1'). Retail's arms use the SAME three registers (a2=idx address, a0=gw, a1=pal) in both arms, which is why its merge reaches through the whole second chain. So the named residual is unchanged: retail needs a per-arm materialised address that is still ONE pseudo across both arms - a shared pointer cse-hoists it (86.03), per-arm pointers break the merge (87.64/87.81).
-// ROUND 662: re-measured 90.85% / 596 bytes / 149 insns (retail's exact size) on the parked body, then
-// tried the REALISTIC typed spelling - the prim pool as POLY_FT4 subscripts, '((POLY_FT4 *)pPacketPrims)[prim].clut'
-// for both arm stores and '&((POLY_FT4 *)pPacketPrims)[prim + 2/4/6]' for the four call bases (0x50/0xA0/0xF0
-// are 2/4/6 x sizeof(POLY_FT4), and 0xE is POLY_FT4.clut, 0x5E is prim + 2): BYTE-IDENTICAL to the byte-pointer
-// form, 90.85 / 596 / 149, so the typed spelling is kept below and the converted body can be pasted back verbatim.
-// That extends round 605's typed-store result to the call bases, which that round left in the '(u8 *)cast + n * 0x28'
-// form, and it confirms the residual is untouched by expression shape.
-// The diff is 58 lines, all of them the one class: retail's arms materialise &g_BattlePrimStartIndex in a2
-// ('lui a2,%hi / addiu a2,%lo / lw v0,0(a2)' ... 'lw v1,0(a2)') so the arm's {prim, product} pair lands in
-// v0/v1 and the join's addu reads 'addu v1,v1,v0'; this body emits the maspsx macro pair 'lui v1 / lw v1'
-// per index read, so the pair mirrors and the join reads 'addu v0,v0,v1' (offset-first). Same instruction
-// count, same frame, same saved set: a pre-RA address-form tie, and every spelling that materialises the
-// address (per-arm pointer 87.64, '*(&g[0])' 87.81, shared pointer 86.03) loses the post-RA arm merge.
-// ROUND 682 re-measure: 90.85% / 596 bytes / 149 insns = retail's exact size, first run, body unchanged.
-// NEW this round, the MATERIALISATION MECHANISM, measured three ways (the earlier notes call it a pre-RA
-// address-form tie; these say what it is):
-// (1) reading the index as `*(volatile s32 *)g_BattlePrimStartIndex` (a volatile cast of the array decay)
-//     in ALL FOUR arm stores IS retail's address form - cc1 emits `la $4` then `lw $3,0($4)` TWICE per arm,
-//     exactly retail's `lui a2,%hi / addiu a2,%lo / lw v0,0(a2)` ... `lw v1,0(a2)` - but the two arms then
-//     allocate $4/$5 MIRRORED, so post-RA .jump2 can no longer merge their 0x5E chains and each arm keeps
-//     its own: 87.81% / 620 / 155, BYTE-IDENTICAL to the per-arm pointer spelling, so the whole 87.64/87.81
-//     family in the notes above is this one cause.
-// (2) the same volatile cast on the FIRST (0xE) read only, plain subscript on the second: the address
-//     materialises in $2 in BOTH arms (identical registers, merge fires) but the second read folds back to
-//     the bare `lw $3,g_BattlePrimStartIndex` macro, one instruction per arm over retail:
-//     90.76% / 604 / 151 - the closest body this park has had, and it is 4 bytes over.
-// (3) moving `index -= 0x68;` to AFTER the two arm stores (they never read index) does NOT unmirror the
-//     arms: 87.41% / 620 / 155. The mirror is caused by the volatile reference itself, not arm A's work.
-// Also re-measured dead this round: a `do { } while (0);` barrier BETWEEN the two arm stores (byte-identical
-// 90.85 / 596 / 149), and a second `extern volatile s32 g_BattlePrimStartIndexVol[] __asm__("g_BattlePrimStartIndex")`
-// read as [0] in all four arm stores (byte-identical 90.85, confirming round 630).
-// The wall, stated exactly: retail has the address in a register AND identical registers in both arms; the
-// only reachable materialisation in this cc1 is a volatile reference, and that reference is what unbalances
-// the two arms. Do not re-run the pointer family, volatile, or statement order.
-// ROUND 717 re-measure: 90.85% again, 596 bytes / 149 insns = retail's EXACT size, body unchanged, unit gcc-2.6.0 -O2 -G8.
-// NEW MEASURED THIS ROUND (one spelling, and it corrects round 630's mechanism): a FUNCTION-SCOPE 's32 *pIndex' assigned in BOTH arms (one pseudo, two defs, address taken by pointer decay so cc1 cannot fold it away) measures 87.64% / 580 bytes / 145 insns - BYTE-IDENTICAL to round 630's per-arm BLOCK-scope pointers, and the emitted arms still read 'lui v1,%hi / lw v1' with NO la, so cc1 folds pIndex[0] back to the bare symbolic mem either way. So round 630's reading ('the two arms' pointer objects differ, so the post-RA .jump2 tail merge no longer fires') is wrong about the cause: the arms never get the la at all, and the 4-instruction (16-byte) loss is the arms each keeping their own prims chain because the pointer def moved the chain boundary, not a merge failure from pointer identity.
-// Wall restated with both halves measured: retail's arms have BOTH the la ('lui a2 / addiu a2 / lw v0,0(a2)' then a reload 'lw v1,0(a2)') AND a firing tail merge (its two arms are instruction-identical, a2/a0/a1 in both), and every reachable la form in this cc1 (taking the address by & in four arm stores 87.81 / 620 / 155, or a volatile cast 87.81) mirrors the address/GraphicsWork a-registers between the arms, which truncates the merge. The bare form (90.85) has the merge but the maspsx macro pair instead of the la. Round 640's use-count mechanism stands: our tail materialises 'la s1' at 5 uses, the arms' 2 uses per block stay macro.
-// ROUND 771 re-measure: 90.85% / 596 bytes / 149 insns = retail's EXACT size, first run under the unit's gcc-2.6.0, body unchanged (the typed POLY_FT4 spelling). Residual unchanged and still one cause: retail's arms materialise &g_BattlePrimStartIndex in a2 ('lui a2,%hi / addiu a2,%lo / lw v0,0(a2)' + the reload 'lw v1,0(a2)') where this body emits the maspsx macro pair 'lui v1 / lw v1' per read (same 4 insns per arm, so the size is exact); the arm register mirror (v0/v1 in the sll/addu/sh chain) and the arm's palette-before-GraphicsWork load order follow from it. Do not re-run the pointer family, the volatile cast, statement order or -G0 (all measured below, best 90.85).
-// NEW DEAD SPELLING THIS ROUND, the third volatile form: making the SHARED declaration
-// 'extern volatile s32 g_BattlePrimStartIndex[];' (levers.md an-incomplete-array-symbol-is-what-materialises-a-scalar-symbols-address / round 500, where volatile is the load-bearing half) is 90.45% / 596 bytes / 149 insns - it does NOT materialise the arm addresses (the arms still emit 'lui v1 / lw v1' twice) and it costs the tail its 'lbu v0,0(s1)' (retail's, from the u8* cast) in favour of 'lw'. So volatile is dead in all three reachable forms here (cast of the decay 87.81 or 90.76 first-read-only, __asm__ array alias byte-identical to 90.85 round 630, shared declaration 90.45), and the note above which calls the cast 'retail's address form' stands: the materialisation is reachable, but only the cast form reaches it and it mirrors the two arms.
+// PARKED 95.01% (596 bytes / 149 insns, retail's size), gcc 2.6.3. Writing the palette straight into
+// each clut (no local) took it from 90.85. Residual: retail keeps &g_BattlePrimStartIndex in a2
+// across the palette block, ours reloads it by symbol (same size). Ruled out: an s32 * local (in the
+// arms or before the if: 2 insns short), pointer-sum spellings of the prim.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc16_r2", func_8009093C);
 #else
 void func_8009093C(s32 arg0) {
     s32 index;
     s32 vofs;
-    u16 pal;
 
     index = arg0;
     vofs = 0;
     if (index >= 0x68) {
         index -= 0x68;
         vofs = 0x10;
-        pal = g_SystemPalette2;
-        ((POLY_FT4 *)g_BattleGraphicsWork->pPacketPrims)[g_BattlePrimStartIndex[0]].clut = pal;
-        ((POLY_FT4 *)g_BattleGraphicsWork->pPacketPrims)[g_BattlePrimStartIndex[0] + 2].clut = pal;
+                ((POLY_FT4 *)g_BattleGraphicsWork->pPacketPrims)[g_BattlePrimStartIndex[0]].clut = g_SystemPalette2;
+        ((POLY_FT4 *)g_BattleGraphicsWork->pPacketPrims)[g_BattlePrimStartIndex[0] + 2].clut = g_SystemPalette2;
     } else {
-        pal = g_SystemPalette1;
-        ((POLY_FT4 *)g_BattleGraphicsWork->pPacketPrims)[g_BattlePrimStartIndex[0]].clut = pal;
-        ((POLY_FT4 *)g_BattleGraphicsWork->pPacketPrims)[g_BattlePrimStartIndex[0] + 2].clut = pal;
+                ((POLY_FT4 *)g_BattleGraphicsWork->pPacketPrims)[g_BattlePrimStartIndex[0]].clut = g_SystemPalette1;
+        ((POLY_FT4 *)g_BattleGraphicsWork->pPacketPrims)[g_BattlePrimStartIndex[0] + 2].clut = g_SystemPalette1;
     }
     BattleSetPolyFT4Rect(&((POLY_FT4 *)g_BattleGraphicsWork->pPacketPrims)[g_BattlePrimStartIndex[0]], 0x30, 0x60, 0, index, 0x60, 0x68);
     BattleSetPolyFT4Rect(&((POLY_FT4 *)g_BattleGraphicsWork->pPacketPrims)[g_BattlePrimStartIndex[0] + 2], 0xB4, 0x60, 0x78, index, 0x60, 0x68);
