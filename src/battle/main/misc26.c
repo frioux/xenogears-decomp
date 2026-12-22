@@ -4,6 +4,8 @@
 #include "psyq/inline_c.h"
 #include "system/temp_stack.h"
 #include "battle/sprite.h"
+#include "battle/model.h"
+#include "battle/scene.h"
 
 // A timer work-list entry is stepped twice per frame, so an ease handed a frame
 // count runs twice that many steps.
@@ -116,7 +118,6 @@ extern BattleScreenFadeTask *g_BattleOwnedScreenFade; // the owned one, once it 
 extern s16 g_BattleCameraShakeOffset;
 extern s16 g_BattleCameraShakeOffsetY;
 extern s16 g_BattleCameraShakeOffsetZ;
-extern u8 g_BattleScreenFadeBlocked; // set while a fade is already being driven outside the battle
 extern u8 g_FlagTimerWorkListAdds;
 extern s32 g_NumFlaggedTimerWorkListEntries;
 
@@ -126,15 +127,12 @@ extern u_long *g_GfxCurOT;
 
 extern BattleShakeTask *BattleGetShakeTask();
 extern void BattleStepShakeTask(BattleShakeTask *pTask);
-extern void BattleStartScreenFade(s32 frames, s32 abr, u8 r, u8 g, u8 b);
-extern void BattleSetColorTint(s32, s32, s32, s32, s32, s32);
 extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
 extern BattleColorTintFadeTask *WorkListsAddTasks(s32 allocSize, void *pData, void *pTimerCallback,
                                           void *pDrawCallback, void *pFreeCallback);
 extern void BattleStepColorTintFade(void *pArg);
 extern void BattleFreeColorTintFade(BattleColorTintFadeTask *pTask);
 extern void BattleApplyColorTintFade(WorkListEntry *pEntry);
-extern void BattleInitColorTintTable(void);
 // VRAM positions of the three actor-slot spawn areas.
 typedef struct {
     s16 x;
@@ -147,13 +145,11 @@ extern void TimerWorkListRemoveTask(void *pEntry);
 extern void WorkListAddTask(WorkListEntry *pData, WorkListEntry *pEntry);
 extern void TimerWorkListAddTask(WorkListEntry *pData, WorkListEntry *pEntry);
 extern void WorkListSetTaskCallback(WorkListEntry *pTask, void *pCallback);
-extern void BattleFreeColorTint(void);
 extern WorkListEntry* TimerWorkListAllocateTask(void* pData, int dataSize);
 extern void TimerWorkListSetTaskCallback();
 extern void WorkListTaskSetOnFreeCallback();
 
 extern u8 *g_BattlePrimCursor;
-extern s32 g_BattlePrimCount;
 extern DR_TPAGE g_BattleDrawTPage;
 
 // One 4-byte entry of a saved model primitive's trailing data: the per-vertex
@@ -255,7 +251,6 @@ void BattleAdvancePrimitiveCursor(void) {
     g_BattlePrimCount += 1;
     g_BattlePrimCursor = pCmd + (size + 1) * 4;
 }
-
 
 // What a saved primitive's code byte and colour flag select: bit 2 asks for a
 // texture coordinate per vertex, bit 3 for four vertices instead of three, bit 4
@@ -569,7 +564,6 @@ void BattleEmitDrawTPage(u8 *pOt) {
         AddPrim(pOt, pBuf);
     }
 }
-
 
 // A model record as the 3D path reads it: the same header as BattleModelPrim,
 // then every u16 from 0x08 on as one flat index array, because a record that
@@ -1505,7 +1499,6 @@ void BattleApplyColorTintFade(WorkListEntry *pEntry) {
                       pTask->r, pTask->g, pTask->b);
     }
 }
-
 
 // Starts the image task's ease toward `end` over length frames, creating the task
 // (and the colour tint table it applies) if none is running.

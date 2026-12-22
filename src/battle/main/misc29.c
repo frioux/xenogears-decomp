@@ -6,6 +6,7 @@
 #include "battle/state.h"
 #include "system/archive.h"
 #include "system/temp_stack.h"
+#include "battle/scene.h"
 
 // The battle's display region; the second of the two frame buffers starts one height down.
 #define BATTLE_DISP_WIDTH 320
@@ -18,15 +19,12 @@
 // The fade this function starts is 40 frames long, and it then waits that many.
 #define BATTLE_FADE_FRAME_COUNT 40
 
-
 extern int ArchiveDataSync(void);
 extern u8 D_800D2FDC;
 extern u16 g_BattleStageFileIndex; // stage file index the next stage load uses; BattleLoadStageActor clears it
 extern u8 g_BattleStageLoadQueued;  // set once the stage's archive reads are queued; BattleRequestStageLoad clears it
 extern SpriteData *g_BattleActingSprite;
 extern s32 g_NumFlaggedTimerWorkListEntries;
-extern void *g_BattleActorArchiveBuffer;
-extern void BattleRunFrame(void);
 extern void SpritePlayAnimation(void *, s32);
 extern void SpriteSetCallback(void *, void *);
 extern void ArchiveStopTransfer(s32);
@@ -178,7 +176,6 @@ BattleScreenShatter *BattleInitScreenShatter(BattleScreenShatter *pWork) {
     g_BattleStateWork.pOt = g_BattleStateWork.pBuffer->ot;                                  \
     ClearOTagR(g_BattleStateWork.pBuffer->ot, BATTLE_OT_TAG_COUNT)
 
-extern u_long *g_BattleSavedGfxOT;
 extern void func_801E5840(u8 fileIndex);
 
 void BattleRunScreenShatterTransition(void) {

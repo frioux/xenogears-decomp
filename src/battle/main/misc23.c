@@ -5,6 +5,9 @@
 #include "battle/actor.h"
 #include "libgear/main.h"
 #include "system/memory.h"
+#include "battle/menu.h"
+#include "battle/model.h"
+#include "battle/scene.h"
 
 extern u8 *g_BattleClearColorA;
 extern u8 *g_BattleClearColorB;
@@ -14,20 +17,14 @@ extern u8 *g_BattleStageQuadBanks; /* [2] in misc22; only element 0 is used here
    over the scalar extern 'g_BattleStageQuadBanks[0] != NULL' tests a BYTE
    (2 instructions and 8 bytes too many). */
 extern u8 *g_BattlePartPrimBuffersArray[2] __asm__("g_BattleStageQuadBanks");
-extern u8 g_BattleTrailQuadPool[];
-extern u8 g_BattleBlockPool[];
 extern u16 g_BattleCurrentActorSlot;
-extern u16 g_BattleCommandActorMask;
 extern BattleActor *g_BattleActors[];
 
 extern void BattleFreeBlockPool(u8 *);
 extern void BattleFreeTrailQuadPool(u8 *);
-extern void BattleFreeActor(s32);
 extern void BattleStartOrQueueActorAction(void *, void *, void *, void *);
-extern s32 BattleFindFirstActorInMask(void);
 extern void BattleFreeTextureAnimation(void *);
 extern void BattleRestoreUntintedColors(void);
-extern void BattleSetCurrentSpriteAndTarget(s32, s32);
 extern void BattleInitializeTextureAnimation(void *, s32, u16, u32, s32, s16, s16, s16, s16, s16, s16, s16, s16, u32, u32, s16, s16, s16, s32);
 
 extern u8 *g_BattleStageActor;
@@ -38,7 +35,6 @@ extern void *g_BattleColorTintWork;
 extern u8 g_BattleActorSwitchFlag;
 extern u8 g_FlagTimerWorkListAdds;
 extern s32 g_NumFlaggedTimerWorkListEntries;
-extern s32 g_BattleCommandRowIndex;
 extern u8 g_BattleActorCommandIds[];
 
 // One colour tint: the four of them are applied to the stage image and the prim colours in order.
@@ -190,14 +186,11 @@ extern BattleModelPartList g_BattleMeshSlots[];
 extern s32 g_GfxOTDepthShift;
 extern s32 g_BattleActorStepTimer;
 extern u16 g_BattleClothSwayPhase;
-extern u8 g_BattleActorShadowsEnabled;
 extern u16 g_BattleShadeAngle;
-extern u8 g_BattleActorDrawEnabled;
 extern u8 g_BattleLightStrengths[];
 extern BattleStageData *g_BattleStageData;
 extern void BattleCreateBlockPool(u8 *, s32);
 extern void BattleCreateTrailQuadPool(u8 *, s32);
-extern void BattleClearCameraTweens(void);
 extern void BattleFreeModelMesh(void *, s32);
 extern void SoundRemoveSedsEntry(void *);
 extern void BattleFreeAllSpriteBlocks(u8 *, void *);
@@ -206,7 +199,6 @@ extern void BattleFreeModelSkeleton(void *);
 extern void BattleFreeActorBuffer(void *);
 
 extern s32 g_BattleTriangleVertices;
-extern s32 g_BattleTriangleCount;
 extern s32 g_BattleTriangles;
 extern u8 g_BattleTriangleVisitStamp;
 extern s32 BattleSearchTriangleNeighbors(s32, s32, s32);
@@ -646,17 +638,6 @@ void BattleApplyStageColorTints(void) {
     LoadImage(&g_BattleImage.rect, g_BattleImage.pStartPixels);
 }
 
-
-
-
-
-
-
-
-
-
-
-
 void BattleFreeColorTint(void) {
     Temp8 *pRecord;
     s32 i;
@@ -845,15 +826,6 @@ void BattleInitializeCloth(BattleCloth *pEntry, u16 *pCur, s32 rowBase, s32 scal
         pEntry->pSpheres = NULL;
     }
 }
-
-
-
-
-
-
-
-
-
 
 // Swings the points of one cloth, keeps them out of its spheres,
 // then lights and draws the triangles between them.
@@ -1161,8 +1133,6 @@ extern s32 ModelFileTrimHeapBlock(void *);
 extern s32 ModelUnresolvePointers(void *);
 extern s32 SoundFindSedsEntry(void *, s16);
 extern void SoundAddSedsEntry(void *);
-extern void BattleAllocActorTrails(BattleActor *);
-extern void BattleSnapActorToGround(BattleActor *);
 
 void BattleCreateActor(s32 slot, u16 flags, BattleActorScriptFile *pPartBuffer, BattleModelFiles *pModelBuffer, s16 textureX,
                    s16 textureY, s16 clutX, s16 clutY, s16 *pSpawnPos) {
@@ -1362,16 +1332,6 @@ void BattleCreateActor(s32 slot, u16 flags, BattleActorScriptFile *pPartBuffer, 
     }
 }
 
-
-
-
-
-
-
-
-
-
-
 // Archive entry allocated by BattleLoadActorFiles / BattleLoadArchiveFilePair, stored in g_BattleArchiveEntry.
 // A list of {archive file index, buffer that file is decoded into} pairs: the
 // file index at 0x0/0x8/0x10/0x18 is the argument ArchiveDecodeAlignedSize and
@@ -1405,7 +1365,6 @@ typedef struct {
 extern BattleArchiveFileQueue *g_BattleArchiveEntry;
 extern int ArchiveDecodeAlignedSize(unsigned int);
 extern void ArchiveStartStreamQueue(BattleArchiveFileQueue *, s32, s32);
-extern u8 g_BattleSlotGearIds[];
 extern u8 g_BattleSlotFileCount[];
 extern u8 g_BattleGearFileCounts[];
 
@@ -1456,8 +1415,6 @@ void BattleLoadActorFiles(s32 slot) {
     ArchiveStartStreamQueue(g_BattleArchiveEntry, 0, 0);
     ArchiveSetIndex(pos.alignedIndex, pos.remainder);
 }
-
-
 
 void BattleLoadArchiveFilePair(s32 pairIndex) {
     BattleArchiveFileQueue *pEntry;
@@ -1547,33 +1504,10 @@ void BattleCreateActorFromArchive(s32 actorSlot, s16 textureX, s16 textureY, s16
     HeapFree(g_BattleArchiveEntry->pBuffer1);
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-extern s32 g_BattleActorStepIncrement;
 extern u16 g_BattleHighlightedSlotMask;
-extern s16 g_BattleClothSwayStrength;
 extern s32 g_ModelRenderTestFlags;
-extern MATRIX *g_BattleColorMatrix;
-extern u8 g_BattleCameraTweensActive;
-extern u8 BattleClampScaledByte(s16, s16, s32);
-extern s32 BattleGetActorHeight(s32);
 extern s32 BattleGetActorRadius(s32);
-extern void BattlePushActorOutOfCircle(s32, s32, s32, s32);
 extern void BattlePushActorOutOfCircles(s32);
-extern void BattleUpdateActorAttachment(BattleActor *);
-extern void BattleUpdateLightPositions(BattleActor **);
-extern s32 BattleStepActorAnimation(BattleActor *pActor, u8 *arg1, s32 arg2, u8 *arg3, s32 arg4);
-extern void BattleDrawActor(BattleActor *, MATRIX *, MATRIX *, s32, s32, u_long *, s32);
 extern void BattleRenderTrailQuads(u8 *, MATRIX *, s32, u_long *, s32);
 extern void BattleStepCameraTweens(void *, s32, s32, s32);
 extern u16 g_BattleShadeScale;

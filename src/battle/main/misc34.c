@@ -6,27 +6,25 @@
 #include "system/archive.h"
 #include "battle/sprite.h"
 #include "battle/state.h"
+#include "battle/model.h"
+#include "battle/scene.h"
 
 // x and y of the path position that ends the battle state's walk. The same value
 // misc33's BATTLE_TARGET_POSITION_NONE spells; that define is file-local there.
 #define BATTLE_TARGET_POSITION_NONE 0xFFFF
 
 extern s32 g_NumFlaggedTimerWorkListEntries;
-extern s16 g_BattleActorListCount;
 extern s32 g_BattleActorList[];
 extern s32 g_BattleActorModelIds[];
 extern u16 g_BattleDelayCounter;
 extern u16 g_BattleActorDelayCounter;
 extern void *g_BattleState;
-extern s32 g_BattleStageActorAnimPending;
 extern s32 g_BattleSpriteAnimDoneCount;
 extern s32 g_BattleNumberSpriteTaskPtr;
 extern u8 g_FlagTimerWorkListAdds;
 extern SpriteAnimPackage g_SpriteAnimPackageDirs5;
 
-extern void BattleFreeActor(s32);
 s32 BattleIsNumberSpriteTaskActive(void);
-extern void BattleShowCommandResults(void);
 extern void *BattleFindAnimationTask(SpriteData *pSprite, s32 arg1, s32 mode);
 extern void *g_TimerWorkList;
 extern s32 BattleSpriteDistanceToTarget(SpriteData *pSpriteData);
@@ -37,13 +35,8 @@ extern void BattleSetStateStep(s32 arg0);
 extern u8 *TimerWorkListAllocateTask(void *pList, s32 size);
 extern SpriteData *func_80023B84(SpriteData *pActor, u8 *pEntry, SpriteAnimPackage *pPackage);
 extern void TimerWorkListSetTaskCallback(void *pTask, void *pCallback);
-extern u16 g_BattleDeathPlayedSlotMask;
-extern u16 g_BattleActorSlotDoneMask;
 extern u16 g_BattleConditionAnimIds[];
 extern s32 BattleGetActorConditionCode(); // called without a prototype
-extern void BattleWaitForActorAnimations(void);
-extern s32 BattlePlayNewDeathAnimations(void);
-extern void BattleActorSetFacingFromSideFlag(s32 index);
 extern u16 BattleGetActorStatusEffectBits(); // called without a prototype
 
 // An absolute difference, spelled with the subtraction duplicated so gcc folds the
@@ -58,15 +51,9 @@ static inline s32 BattleAbsDiff(s32 a, s32 b) {
 }
 
 extern SpriteData *g_BattleActingSprite;
-extern u8 g_BattleActorSlotMode;
-extern s32 g_BattlePendingActorTaskCount;
 extern void *g_BattleWdsEntry;
-extern u8 g_BattleSoundArchiveLoaded;
-extern u8 g_BattleActorArchiveReady;
 extern u16 g_BattleActorSlotMask;
 extern void BattleFreeActorArchiveAndSoundSeds(void);
-extern void BattleQueueActorSlotLoad(s32 index);
-extern void BattleFreeWdsEntry(void);
 extern void *SoundLoadWdsFile(void *pBuffer, s32 arg1);
 extern s16 SoundGetPendingSpuCommandType(s32 arg0);
 
@@ -147,10 +134,8 @@ void BattleSignalSpriteAnimDone(void) {
     g_BattleSpriteAnimDoneCount++;
 }
 
-extern void BattleLoadStageActorArchive(s32);
 extern void SpriteSetCallback(SpriteData *pSpriteData, void *pCallback);
 extern void SpritePlayAnimation(SpriteData *pSpriteData, s32 animId);
-extern void BattleRunFrame(void);
 
 // The animation the actor is playing is byte 3 of its 0xAC flag word.
 void BattleActorLoadStageFileDuringAnim(s32 stageIndex, SpriteData *pSpriteData) {
@@ -281,7 +266,6 @@ void BattleTickCountersAndFreeExtraActor(void) {
         BattleFreeActor(0xB);
     }
 }
-extern u8 g_BattleImageLoadPending;
 extern void BattleWaitArchiveSync(void);
 extern int ArchiveDecodeAlignedSize(u32 entryIndex);
 extern s32 ArchiveReadFileToBuffer(s32 index, u8* pBuffer, u32 arg2, u32 flags);
@@ -565,7 +549,6 @@ void BattleResetActorSpritesAfterAction(void) {
 
 extern BattleActor *g_BattleActors[];
 extern void BattleQueueActorCommandOnTempStack(s32 slot, s32 mask, s32 command);
-extern void BattleWaitAndFreeActorBuffers(void);
 
 s32 BattlePlayNewDeathAnimations(void) {
     SpriteData *slots[BATTLE_SLOT_COUNT];

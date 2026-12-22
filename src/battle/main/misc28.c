@@ -5,6 +5,7 @@
 #include "battle/sprite.h"
 #include "battle/sprite.h"
 #include "battle/state.h"
+#include "battle/scene.h"
 
 // An effect record is only drawn once its projected depth reaches this.
 #define BATTLE_EFFECT_MIN_DRAW_DEPTH 64
@@ -92,7 +93,6 @@ extern long RotTransPers3(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, long *sxy0, lon
 extern void AddPrim(void *ot, void *p);
 extern void BattleDrawShatter(BattleShatterTask *pTask);
 extern u_long *g_GfxCurOT;
-extern u_long *g_BattleSavedGfxOT;
 extern void SpriteDrawModelPartsInBaseMatrix(void *pTask);
 extern long ratan2(long y, long x);
 extern void func_8002DDE4(void *pImg, s32 arg1, s32 arg2, s32 arg3);
@@ -237,15 +237,6 @@ void BattleSteerActorStepTowardTarget(BattleSpriteState *pSprite, u8 *pArgs) {
     pSprite->step.y = out.vy << 7;
     pSprite->step.z = out.vz << 7;
 }
-
-
-
-
-
-
-
-
-
 
 void BattleActorSetStepTowardTarget(BattleSpriteState *pSprite) {
     SVECTOR rot;

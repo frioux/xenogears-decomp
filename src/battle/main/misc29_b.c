@@ -6,6 +6,9 @@
 #include "battle/state.h"
 #include "system/archive.h"
 #include "psyq/libsn.h"
+#include "battle/menu.h"
+#include "battle/model.h"
+#include "battle/scene.h"
 
 // The battle's display region; the second of the two frame buffers starts one height down.
 #define BATTLE_DISP_WIDTH 320
@@ -18,15 +21,12 @@
 // The fade this function starts is 40 frames long, and it then waits that many.
 #define BATTLE_FADE_FRAME_COUNT 40
 
-
 extern int ArchiveDataSync(void);
 extern u8 D_800D2FDC;
 extern u16 g_BattleStageFileIndex; // stage file index the next stage load uses; BattleLoadStageActor clears it
 extern u8 g_BattleStageLoadQueued;  // set once the stage's archive reads are queued; BattleRequestStageLoad clears it
 extern SpriteData *g_BattleActingSprite;
 extern s32 g_NumFlaggedTimerWorkListEntries;
-extern void *g_BattleActorArchiveBuffer;
-extern void BattleRunFrame(void);
 extern void SpritePlayAnimation(void *, s32);
 extern void SpriteSetCallback(void *, void *);
 extern void ArchiveStopTransfer(s32);
@@ -57,8 +57,6 @@ typedef struct {
 void BattleClearFlagD2FDC(void) {
     D_800D2FDC = 0;
 }
-void BattleLoadStageActorArchive(s32 stage);
-s32 BattleStartStageActorAnimation(void);
 
 // The three actor spawn positions the stage loader blits into the framebuffer; the
 // same table the slot allocator hands out.
@@ -76,12 +74,9 @@ typedef struct {
 } BattleActorArchiveFile;
 
 extern BattleActorSlotPos g_BattleActorSlotTexturePos[3];
-extern u16 g_BattleActorSlotUsedMask;
-extern u8 g_BattleActorSlotMode;
 extern u8 g_BattleActorArchiveLoading;
 extern BattleActorArchiveFile *g_BattleStageActorArchive;
 extern int *g_BattleStageStreamFile;
-extern void BattleFreeModelPartySprites(s32 arg0);
 extern int ArchiveReadFileToBuffer(s32 fileIndex, void *pBuffer, u32 arg2, u32 arg3);
 extern int ArchiveDecodeAlignedSize(s32 fileIndex);
 extern void BattleUnloadActorArchive(void);
@@ -151,10 +146,7 @@ void BattleLoadStageActorArchive(s32 stage) {
     HeapFree(g_BattleStageStreamFile);
 }
 
-extern u8 g_BattleAnimScriptHalted;
 extern s16 g_BattleActorAnimationIndex;
-extern u8 g_BattleAudioFadeStarted;
-extern s32 *g_BattleAudioManager;
 extern void SoundSetAudioManagerVolumeWithFade(s32 *pManager, s32 arg1, s32 arg2);
 extern SpriteAnimPackage g_SpriteAnimPackageDirs6;
 extern u32 BattleLoadArchiveChunks(void *pBuffer);
@@ -163,10 +155,8 @@ extern void SpriteSetupAnimPackage(SpriteAnimPackage *pAnimPackage, void *pAnimP
                                    u32 field_0x3C_1);
 extern void SpriteSetSpecialAnimFile(void *pSprite, void *pAnimFile);
 extern SpriteData *func_80023B84(SpriteData *pSprite, u8 *pAnimation, SpriteAnimPackage *pPackage);
-extern void BattleReloadStageFile(void);
 extern void TimerWorkListAddTask(void *pData, BattleTimerEntry *pEntry);
 extern void TimerWorkListRemoveTask(BattleTimerEntry *pEntry);
-extern u8 g_BattleSedsLoaded;
 
 // Swaps the stage's actor animation in: rebuilds the shared animation package from the
 // archive BattleLoadStageActorArchive just loaded, then either starts the animation the current
@@ -239,17 +229,14 @@ typedef struct {
     /* 0x482 */ SVEC cameraEye;
 } BattleStageData; // Size: 0x488
 
-extern void BattleRunScreenShatterTransition(void);
 extern void SoundLoadAndPlaySedsBank(void);
 extern void func_801E8588(void);
 extern void func_801E91E8(void);
 extern void func_801E9594(void);
 extern void func_801E893C(void);
-extern void BattleInitActorSystem(void);
 extern u8 func_801E7210(void *pData, void *pFileBuffer, void *pStreamBuffer, void *pTileSource,
                         void *pTileSourceTail, void *pColorSources);
 extern void BattleSetClearColorPointers(void *pColorSources, void *pDestination);
-extern u8 g_BattleStageIndex;
 extern s32 g_SystemStreamedFileData;
 extern void *D_80059520;
 extern void *g_SystemStreamedFileBuffer;
@@ -297,7 +284,6 @@ void BattleLoadStage(s32 stage) {
     g_BattleStateWork.buffers[0].drawEnv.isbg = colorFlag;
     BattleSetClearColorPointers(g_BattleDrawEnvColor, &g_BattleStateWork.buffers[1].drawEnv.r0);
 }
-
 
 /* The stage origins BattleInitStageDisplay publishes: g_BattleCameraEye is the origin
    pair 8 bytes behind g_BattleCameraLookAt, so both globals are two of these. */
@@ -391,7 +377,6 @@ typedef struct {
 } BattleArchiveRequest; // Size: 0x20
 
 extern BattleArchiveEntry g_BattleSoundEffectArchiveEntries[];
-extern void BattleFreeWdsEntry(void);
 extern void ArchiveStartStreamQueue(void *pRequest, s32 arg1, s32 arg2);
 extern void SoundAddSedsEntry(void *pEntry);
 extern void *SoundLoadWdsFile(void *pBuffer, s32 arg1);
@@ -450,16 +435,11 @@ void BattleLoadSoundEffectFilesAndPlay(s32 entryIndex, s32 variant) {
     HeapFree(pBuffer1);
 }
 
-extern void BattleReleaseActorSlot(s32 index);
 extern void GfxFreeWorkBuffers(void);
 extern void WorkListsFreeAllEntries(void);
-extern void BattleFreeAllActors(void);
-extern void BattleFreeSceneResources(void);
 extern void *g_BattleSoundBankMain;
 extern void *g_BattleSceneResources;
 extern u8 g_IsBattle;
-extern void BattleStartScreenFade(s32 frames, s32 abr, u8 r, u8 g, u8 b);
-extern void BattleFreeActor(s32 arg0);
 extern void *BattleFindAnimationTask(SpriteData *pSprite, s32 arg1, s32 mode);
 extern void *D_800D39C8;
 
@@ -516,7 +496,6 @@ void BattleRunExitSequence(s32 mode) {
     g_BattleStateWork.unk8DA8 = 0;
 }
 
-
 void BattleFreeBattleResources(void) {
     s32 i;
 
@@ -563,12 +542,8 @@ extern u8 g_IsBattle;
 extern u8 g_FlagTimerWorkListAdds;
 extern s32 g_GfxWorkListCapacity;
 extern s32 g_ModelRenderTestFlags;
-extern void BattleResetStateGlobals(void);
-extern void BattleResetNumberSpriteTaskGlobals(void);
 extern void WorkListsReset(void);
-extern void BattleResetCameraState(void);
 extern void GfxAllocateWorkBuffers(s32 workBufferSize, s32 allocFlag);
-extern void BattleClearHighlightedSlotMask(void);
 extern void BattleEmptyHook(void);
 
 void BattleInitStateWorkBuffers(void) {
@@ -633,20 +608,13 @@ void BattleInitFrameRenderState(void) {
 void BattleEmptyHook(void) {
 }
 
-extern u8 g_BattleSoundArchiveLoaded;
-extern u8 g_BattleActorArchiveReady; // the stage actor archive's stream file is loaded
 extern void *g_BattleWdsEntry;
-extern u32 g_BattleActorArchivePartKey;
-extern u16 g_BattleActorSlotDoneMask; // one bit per actor slot, cleared for the slot the init claims
-extern s32 g_BattleCommandRowIndex;
-extern void BattleLoadSoundWdsFile(void);
 extern void BattleSetStateStep(s32 arg0);
 extern void BattlePostStateStep(void);
 extern void BattleSetActorTargetFromPathPosition(SpriteData *pSprite);
 extern void BattleLoadActorArchiveFile(SpriteData *pSprite);
 extern void BattleCollectRowActorsAndLinkTarget(SpriteData *pSprite);
 extern BattleUnitState *BattleCreateState(void);
-extern SpriteData *BattleSetCurrentActorSprite(s32 actorIndex);
 
 void BattleStartActorAction(s32 startIdle, s32 slot, s32 slotMask, s32 returnSlot) {
     BattleUnitState *pState;
@@ -740,7 +708,6 @@ void BattleUnloadActorArchive(void) {
     BattleFreeActorArchiveAndSoundSeds();
 }
 
-extern void BattleDestroyState(void);
 extern void BattleQueueActorCommandOnTempStack(s32 slot, s32 mask, s32 command);
 
 void BattleCancelActorAction(void) {
@@ -768,16 +735,8 @@ void BattleCancelActorAction(void) {
     BattleDestroyState();
 }
 
-
-extern u8 g_BattleCameraIgnoresGearHeight;
-extern void BattleFinishCommandAndFreeMenuAssets(void);
-extern s32 BattlePlayNewDeathAnimations(void);
-extern void BattleWaitForActorAnimations(void);
 extern void BattleSetPendingCameraMode(s32 value);
-extern void BattleFreeNumberSpriteTaskIfActive(void);
-extern void BattleReloadGearActorSlots(void);
 extern void BattleSetCameraPitch(s16 value);
-extern void BattleLoadActorSlotAnimation(s32 index);
 
 void BattleTearDownState(void) {
     SpriteData *pSprite;

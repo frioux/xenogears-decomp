@@ -3,6 +3,9 @@
 #include "psyq/inline_c.h"
 #include "battle/actor.h"
 #include "system/math.h"
+#include "battle/combat.h"
+#include "battle/model.h"
+#include "battle/scene.h"
 
 // Bits of a model-part transform command's flags byte: bits 0-2 pick the component,
 // 0x20/0x40 add the node's current component to the start/target, 0x80 recurses.
@@ -13,43 +16,27 @@
 // g_BattleCameraTweens holds the blocks BattleAllocBlock hands out, one per camera value.
 #define BATTLE_BLOCK_SLOT_COUNT 9
 
-extern u8 g_BattleCameraTweenTag;
-extern u8 g_BattleCameraTweenStatus;
-extern u8 g_BattleCameraTweenSnap;
 extern s16 g_BattleCameraTweenYaw;
 extern s16 g_BattleCameraTweenPitch;
 extern s16 g_BattleCameraTweenDistance;
-extern u16 g_BattleCameraTweenHeight;
 extern s16 g_BattleCameraTweenLookAtYaw;
 extern s16 g_BattleCameraTweenLookAtDistance;
-extern u16 g_BattleCameraTweenLookAtHeight;
 extern SVECTOR g_BattleCameraEye[];
 extern SVECTOR g_BattleCameraLookAt;
 
-extern u8 g_BattleCameraScriptSuppressed;
-extern u16 g_BattleCommandActorMask;
 extern u8 g_BattleCurrentActorSlot;
-extern u8 g_BattleActorShadowsEnabled;
 extern BattleBlock *g_BattleCameraTweens[];
 extern s32 g_BattlePrimCursor;
-extern s32 g_BattlePrimCount;
-extern s32 g_BattleCommandRowIndex;
 extern u8 g_BattleActorCommandIds[];
 extern void *g_BattleStageData;
 
 extern u_int HeapFree(void* pMem);
 extern BattleBlock *BattleAllocBlock(u8 *pPool);
 extern s32 BattleFreeBlock(s32, u8 *);
-extern s32 BattleFindTriangleContainingPoint(SVECTOR *pPoint);
-extern s32 BattleProjectPointOntoIndexedTriangle(s32 arg0, s32 index, s32 arg2);
 extern s32 BattleFindGroundTriangle(s32 arg0, s32 arg1, s32 arg2);
 extern void SoundRemoveSedsEntry(s32);
-extern void BattleClearCameraTweens(void);
-extern u8 g_BattleBlockPool[];
 extern BattleActor *g_BattleActors[];
-extern void BattleFreeActor(s32);
 extern void BattleStartOrQueueActorAction(void *, void *, void *, void *);
-extern void BattleRunFrame(void);
 typedef struct {
     /* 0x0 */ u16 x;
     /* 0x2 */ s16 y;
@@ -166,7 +153,6 @@ s32 BattleResolveTargetSlot(BattleActor *pActor, u32 id, u16 *pOut) {
     return id & 0xFF;
 }
 extern BattleTableEntry g_BattleSlotAffinityFlags[];
-extern u8 BattleGetActorActionConditionMask(u8);
 
 s32 BattleGetActorActionEntry(BattleActor *pActor, u32 id, s32 *pOut) {
     u32 code = id;
@@ -428,7 +414,6 @@ void BattleSpriteFollowPartTask(void *pTaskRaw) {
     pTask->sprite.position.z = CONV_FROM_GTE(vec.z);
     pNode->pChainCallback(pTask);
 }
-
 
 void BattleSetPartTransform(BattleModel *pModel, BattleModelNode *pNode, char flags, s16 x, s16 y, s16 z) {
     BattleModelNode *pChild;
@@ -800,7 +785,6 @@ s16 BattleGetCameraGroundHeight(s32 quadIndex) {
     return vec[1];
 }
 
-extern s32 BattleGetActorHeight(s32 index);
 extern s32 BattleGetActorRadius(s32 index);
 
 s32 BattlePushPointOutOfActors(u16 *pPos, BattleQueryPoint *pOut) {
@@ -932,7 +916,6 @@ s32 BattleIsActorResultAllowed(s32 slot, s32 mask) {
     }
     return result;
 }
-extern s32 BattleGetPendingTaskCount(void);
 extern s32 ArchiveDataSync(void);
 extern void ArchiveStopTransfer(s32);
 

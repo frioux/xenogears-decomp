@@ -1,6 +1,9 @@
 #include "common.h"
 #include "battle/actor.h"
 #include "battle/state.h"
+#include "battle/menu.h"
+#include "battle/scene.h"
+#include "battle/script.h"
 
 // The command byte of a queue record that holds no command: the clear loops below fill the
 // whole record table with it (the same name battle/main/misc13 uses for the byte).
@@ -48,10 +51,7 @@ typedef struct {
 
 extern u8 D_800D2CA4[];
 extern BattleCommandArg g_BattleCommandArgs[];
-extern u16 g_BattlePendingSlotMask;
 extern BattleSlotRegs g_BattleSlotRegs[];
-extern s32 BattleExecScriptOpcode(u8** arg0, u8 arg1, u8 arg2);
-extern s32 BattleScriptEvalCondition(u8** arg0, u8 arg1);
 
 // One 4-byte group of the per-slot script flags at g_BattleSlotScriptFlags, a group per
 // non-party slot at a (slot - MAX_PARTY_MEMBERS) * 4 stride. Battle code also names three of
@@ -64,46 +64,23 @@ typedef struct {
     /* 0x3 */ u8 removed;       // set by BattleQueueCommandF9: the slot no longer counts as active
 } BattleSlotScriptFlags; // Size: 0x4
 
-extern u16 g_BattleDeadSlotMask;
-extern u16 BattleSlotBitMask(u8 idx);
-extern u8 g_BattleActorCountdownState[];
 extern BattleSlotScriptFlags g_BattleSlotScriptFlags[];
 extern BattleTableEntry g_BattleSlotEntries[];
-// g_BattleSlotMenuStatus[0].inGear, for code that steps a byte offset
-extern u8 g_BattleSlotInGear[];
 extern u16 g_BattleActionSlotMask[];
-extern void BattleBeginActorAction(u8 arg0, u16 arg1, u16 arg2);
-extern void BattleResolveQueuedCommand(u8 arg0);
-extern u8 g_BattleSoundEnabled;
 extern s32* g_DebuggerState;
-extern s32 BattleBuildPathToSlotArea(u8 from, u8 to);
 extern void BattleMoveSlotToTargetArea(u8 arg0, u8 arg1);
-extern void BattleMoveGearSlotToTargetArea(u8 arg0, u8 arg1);
 extern void BattleFocusCameraOnSlots(s32 slotMask);
-extern u8 g_BattleTextSlotCount;
 extern BattleCommandQueue *g_BattleCommandQueue;
-extern u8 g_BattleCommandSlotIds[];
-extern void BattleCommitQueuedCommand(u8 actorSlot, u8 argIndex);
-extern void BattleQueueCommandFA(u8 arg0, u8 arg1);
-extern void BattleQueueCommandF7(u8 arg0, u8 arg1);
 extern void BattleQueueCommandF8(u8 arg0);
 extern s32 BattleSlotWordVarGetSet(u8 arg0, u8 arg1, u16 arg2, u8 arg3);
 extern s32 BattleUpdateFrame(void);
 extern void BattleDispatchCommandRecords(u8 arg0);
 extern void BattleQueueCommand1BAndFE(u8 arg0);
-extern void BattleClearSlotTotals(void);
-extern void BattleClearQueuedCommandAmounts(void);
-extern s32 BattleFindLowestCountdownOtherSlot(u8 arg0);
-extern void BattleStartActorAction(s32 arg0, s32 slot, s32 arg2, s32 arg3);
 extern s32 BattleSlotByteVarGetSet(u8 arg0, u8 arg1, u8 arg2, u8 arg3);
 extern BattleTableEntry g_BattleSlotBlockFlags[];
-extern void BattleSetOverlayArg(u8 arg0);
 
 extern u8 g_BattleCommandSlotMasks[];
-extern u8 g_BattleCommandCodes[];
-extern u8 g_BattleSlotNameStringIds[];
 extern BattleTableEntry g_BattleWorkBlock[];
-extern u16 BattleMaskHasSlotBit(u16 arg0, u8 arg1);
 extern void BattleBeginActionAndPatchQueueMask(u8 arg0, u8 arg1, u8 arg2);
 extern void BattleQueueCommandFB(u8 arg0, u8 arg1, u8 arg2);
 
@@ -151,7 +128,6 @@ void BattleBeginActionAndPatchQueueMask(u8 actorSlot, u8 argIndex, u8 targetSlot
         }
     }
 }
-
 
 void BattleQueueCommandFD(u8 actorSlot, u8 argIndex, u8 targetSlot) {
     g_BattleCommandRecords[g_BattleCommandQueue->count].command = 0xFD;

@@ -1,6 +1,8 @@
 #include "common.h"
 #include "battle/actor.h"
 #include "main/game.h"
+#include "battle/combat.h"
+#include "battle/menu.h"
 
 // The battle work block's per-actor gear action-row table: 0x2A rows of 0x28 bytes
 // per actor at +0x2228.
@@ -27,9 +29,7 @@ extern u8 g_BattleGearAttackLevel;
 extern u8 g_BattleSlotStateFlags[][0x170];
 extern BattleTableEntry* g_BattleActingSlot;
 extern void BattleSetGearHpFromCharacterHp(u8 slot, BattleTableEntry* pSource);
-extern u8 g_BattleCurSlotIndex;
 extern u8* g_BattleCurSlotState;
-extern u8 g_BattleActorCharIds[];
 
 s32 BattleGetActorConditionCode(u8 slot) {
     BattleTableEntry* pSlot = &g_BattleCurWorkBlock->slots[slot];
@@ -244,12 +244,6 @@ void BattleBuildGearActionWork(u8 slot) {
     }
 }
 
-
-
-
-
-
-
 u8 BattleGetGameCharacterField5(u8 characterId) {
     return g_GameState.characters[characterId].slots[0].unk5;
 }
@@ -344,7 +338,6 @@ void BattleLoadAmmo(u8 recordIndex, u8 defaultRow) {
         }
     }
 }
-
 
 s32 BattleTryEscape(void) {
     g_BattleCurWorkBlock->rowIndex = 0;
@@ -449,7 +442,6 @@ void BattleRestoreEtherRowTargets(u8 slot, u8 etherOnly) {
         g_BattleCurWorkBlock->slots[slot].activeEffectFlags4 &= ~BATTLE_EFFECT4_PARTY_ETHER;
     }
 }
-
 
 s32 BattleComputePeriodicLosses(u8 slot, u32* pAmounts) {
     BattleTableEntry* pSlot = &g_BattleCurWorkBlock->slots[slot];
@@ -732,18 +724,6 @@ void BattleBoostAmountByAllyHp(u16* pAmount) {
     }
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
 void BattleSetConditionMessage(u8 kind, u16 flag) {
     switch (kind) {
     case 0:
@@ -863,7 +843,6 @@ void BattleSetConditionMessage(u8 kind, u16 flag) {
         break;
     }
 }
-
 
 void BattleRollAutoCommand(u8 slot, u8* pInfo, s16* pStatus) {
     BattleTableEntry* pSlot = &g_BattleWorkBlock[slot];

@@ -5,6 +5,7 @@
 #include "psyq/inline_c.h"
 #include "system/graphics.h"
 #include "system/temp_stack.h"
+#include "battle/model.h"
 
 #define BATTLE_TWEEN_STEP_MAX 7
 #define BATTLE_PART_NO_JOINT 0xFFFF
@@ -129,8 +130,6 @@ typedef struct {
 extern BattleSVec *g_BattleTriangleVertices; // vertex table the battle scene sets up
 extern s32 g_GfxOTDepthShift;
 extern BattleTriangle *g_BattleTriangles; // triangle table
-extern s32 g_BattleTriangleCount;
-extern s32 BattleTestPointInTriangle(SVECTOR *pBase, SVECTOR *pA, SVECTOR *pB, SVECTOR *pC);
 extern void BattleProjectPointOntoTriangle(void *, void *, void *, s32, s32);
 extern s16 g_BattleCircleCount;
 extern u16 *g_BattleCircles;
@@ -141,10 +140,8 @@ extern void *g_BattleStageQuadBanks[2];
 extern void *g_BattleBackdropData;
 extern LineScroll g_BattleLineScrolls[];
 extern s32 BattleGetActorRadius(void *pArg);
-extern void BattleFreeActor(s32 arg0);
 extern void HeapFreeIfNotNull(void *p);
 extern void GfxLineScrollFree(LineScroll *pLineScroll);
-extern void BattlePushActorOutOfCircle(s32 index, s32 x, s32 z, s32 dist);
 extern u_int HeapFree(void* pMem);
 
 // The battle image list's texture animation records.
@@ -155,9 +152,7 @@ typedef struct {
     /* 0x118 */ BattleTextureAnimation *pImages;
 } BattleActorTextures;
 extern BattleActorTextures *g_BattleStageActor;
-extern s32 g_BattleActorStepIncrement;
 extern void *g_BattleStageMesh; // the stage mesh BattleDrawStageModel draws
-extern void BattleApplyStageColorTints(void);
 extern void BattleDrawStageModel();
 extern void BattleDrawScrollingBackdrop();
 extern s32 GfxProjectQuadBanks(void *pBlock, SVECTOR *pFrom, SVECTOR *pTo, MATRIX *pMatrix,
@@ -493,13 +488,6 @@ BattleTextureAnimation *BattleInitializeTextureAnimation(BattleTextureAnimation 
     return pImage;
 }
 
-
-
-
-
-
-
-
 extern void func_80026F44(s32 count, s32 level, u16 *pDst, u16 *pSrc);
 extern void func_80026FE8(s32 count, s32 level, u16* pDst, u16* pSrc, u16* pSrc2);
 
@@ -608,15 +596,6 @@ s32 BattleUpdateTextureAnimation(BattleTextureAnimation *pImage, s32 frameStep) 
 
     return result;
 }
-
-
-
-
-
-
-
-
-
 
 void BattleFreeTextureAnimation(BattleTextureAnimation *pImage) {
     if (pImage->isLoaded != 0) {
@@ -1097,13 +1076,6 @@ void BattleDrawScrollingBackdrop(BattleBackdrop *pArg, SVECTOR *pFrom, SVECTOR *
     }
     addPrim(pOt, &pArg->otPrims[index]);
 }
-
-
-
-
-
-
-
 
 s32 BattleGetTriangleVertexTable(void) {
     return (s32)g_BattleTriangleVertices;

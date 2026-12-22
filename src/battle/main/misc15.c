@@ -1,6 +1,9 @@
 #include "common.h"
 #include "main/game.h"
 #include "battle/state.h"
+#include "battle/menu.h"
+#include "battle/scene.h"
+#include "battle/script.h"
 
 // The sound the battle menu plays when it refuses an input; battle/main/misc12 holds the same
 // define for the units that do not include include/battle/actor.h either.
@@ -94,28 +97,16 @@ typedef struct {
 extern BattleCommandQueue *g_BattleCommandQueue;
 extern u8 g_BattleNumberDigits[];
 extern BattleDisplayState *g_BattleDisplayState;
-extern u8 g_BattleSoundEnabled;
 extern int ArchiveDataSync(void);
-extern void BattlePlaySoundWithBaseId(u8 arg0);
 extern s32 BattleUpdateFrame(void);
 extern void BattleFreePacketPrimitives(void);
-extern void BattleHidePulseTriangles(void);
 extern void BattleFreeSlotBuffers(u8 arg0);
-extern u16 BattleSlotBitMask(u8 arg0);
 extern void BattleFocusCameraOnSlots(s32 slotMask);
-extern void BattleSetHighlightedSlots(u16 arg0);
-extern u16 BattleMaskHasSlotBit(u16 arg0, u8 arg1);
-extern u16 BattleSlotBitMaskInverted(u8 arg0);
-extern u8 g_BattleCommandCodes[];
 extern u16 g_BattleCommandSlotMasks[];
-extern u8 g_BattleCommandSlotIds[];
 extern u8 g_BattleSlotBlockFlags[];
-extern u8 g_BattleCommandGridIds[];
 // The per-slot character id table the main exe holds (one byte per actor slot), which indexes
 // g_GameState's condition rows: the battle overlay's g_BattleActorCharIds is a second copy.
 extern u8 D_80059468[];
-// One byte per command slot of the entry the four-slot menu queued (the cell it was picked at).
-extern u8 g_BattleComboPickedCells[];
 typedef struct {
     /* 0x0 */ u16 flags; // & 7 picks the target mode, 0xF and 0x1000/0x4000 pick the drawn icon
     /* 0x2 */ u8 pad2[0xE];
@@ -123,41 +114,16 @@ typedef struct {
 
 extern BattleCommandEntry g_BattleCommandEntries[];
 extern u8 g_BattleCommandGridAltUses[];
-extern u8 g_BattleCommandGridAltIds[];
-extern u8 BattleRunTargetSlotSelection(u16 arg0, u8 arg1, u8 arg2);
 extern s32 BattleIsAmmoForEquippedWeapon(); // called without a prototype
-extern u16 BattleMaskHasStatusBit(u16 mask, u8 idx);
 extern void BattleLoadAmmo(); // called without a prototype
 extern u16 g_BattleActionSlotMask[]; // the array view keeps its address in a register, as retail does
-extern u16 g_BattleActionParam;
-// g_BattleSlotMenuStatus[0].inGear, for code that steps a byte offset
-extern u8 g_BattleSlotInGear[];
-extern u16 g_BattleTargetSlotMask;
-extern u8 g_BattleTargetSlot;
-extern u8 g_BattleCharacterActionRows[];
 extern u8 g_BattleSlotMps[];
 extern u8 g_BattleSlotMaxHps[];
-// The count byte at offset 0x13 of each action row, which retail reaches through its own label
-// (the first row's, D_800CDD40 + 0x13 and D_800CEF10 + 0x13).
-extern u8 g_BattleCharacterRowCosts[];
-extern u8 g_BattleGearRowCosts[];
 extern u8 g_BattleSlotBlockFlags[];
-extern u8 g_BattleActorCharIds[];
-extern u8 g_BattleGearActionRows[];
-extern void BattleClearQueuedCommandAmounts(void);
-extern void BattleSetSlotRegistersFromActor(u8 arg0, u8 arg1);
 extern void BattleQueueCommandFE(u8 arg0);
-extern void BattleResolveQueuedCommand(u8 arg0);
-extern void BattleBeginActorAction(u8 arg0, u16 arg1, u16 arg2);
-extern s32 BattleFindLowestCountdownOtherSlot(u8 arg0);
-extern void BattleStartActorAction(s32 arg0, s32 slot, s32 arg2, s32 arg3);
 extern u8 BattleRunComboMenu(u8 arg0);
 extern void BattleNoOpCallback(); // called without a prototype
-extern s32 BattleBuildPathToSlotArea(u8 from, u8 to);
 extern void BattleMoveSlotToTargetArea(u8 arg0, u8 arg1);
-extern void BattleBeginSlotApproach(u8 arg0);
-extern u8 g_BattleQueuedCommandsRunning;
-extern u8 g_BattleRestorePilotStats;
 extern u8 g_BattleCommandCellRow;
 extern u8 g_BattleCommandCellColumn;
 
@@ -373,17 +339,8 @@ u8 BattleTrySpendSlotMp(u8 actorSlot, u8 column, u8 row) {
     return result;
 }
 
-extern u8 g_BattleMenuEvent;
-extern u8 g_BattleCursorScrollState;
-extern s32 g_BattleCursorScrollY;
 extern u8 BattleTrySpendSlotMp(u8 arg0, u8 arg1, u8 arg2);
 extern void BattleInitSlotGraphics(s32 arg0, s32 arg1, s32 arg2, s32 arg3, u16 arg4, u8 arg5, u8 arg6);
-extern void BattleBuildAbilityMenu(u8 arg0);
-extern void BattleInitPulseTrianglePrims(void);
-extern void BattleDrawAbilityDetailIfLearned(u8 arg0, u8 arg1, u8 arg2);
-extern void BattleBuildSpriteColumn8(s32 arg0);
-extern void BattleDrawAbilityListText(s32 arg0);
-extern void BattleStepAnimatedCursorPrim(s32 arg0, s32 arg1, s32 *pIndex, u8 *pCount);
 
 u8 BattleRunAbilityMenu(u8 actorSlot) {
     u8 i;
@@ -626,10 +583,6 @@ s32 BattleChooseItem(u8 actorSlot, u8 column, u8 row, u8 page) {
     }
     return result;
 }
-extern void BattleBuildCommandGridText(u8 arg0, u8 arg1, u8 arg2);
-extern void BattleDrawMenuCell(u8 arg0, u8 arg1, u8 arg2);
-extern void BattleDrawColumnSpriteCells(s32 arg0);
-extern void BattleDrawItemListText(s32 arg0);
 
 u8 BattleRunItemMenu(u8 actorSlot) {
     u8 i;
@@ -989,24 +942,6 @@ u8 BattleRunComboMenu(u8 actorSlot) {
     }
     return result - 1;
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 void BattleClearPrimFlagsThreeSlots(u8 keepHidden) {
     g_BattleDisplayState->spriteColumnPending = g_BattleDisplayState->menuColumnPending = g_BattleDisplayState->cursorPending = 0;

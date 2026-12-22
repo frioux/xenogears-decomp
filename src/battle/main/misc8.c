@@ -1,6 +1,9 @@
 #include "common.h"
 #include "main/game.h"
 #include "battle/state.h"
+#include "battle/combat.h"
+#include "battle/menu.h"
+#include "battle/script.h"
 
 // The battle script command these functions are handed (the pointer
 // BattleExecScriptOpcode switched on): the opcode at +0, then the register the result
@@ -21,24 +24,11 @@ typedef struct {
     /* 0x30 */ u8 pad30[0x10]; // the head of the next slot's record, untouched here
 } BattleSlotRow; // Size: 0x40
 
-
 extern BattleSlotRow g_BattleSlotRows[];
 extern BattleSlotStatEntry g_BattleSlotEntriesBase[];
 extern s16 g_BattleSlotCountdownTimers[];
-extern u8 g_BattleNonPartySlotStates[];
-extern u8 g_BattleCommandCellUses[];
-extern u8 g_BattleCommandGridIds[];
-extern u8 g_BattleSlotEnabledFlags[];
-// g_BattleSlotMenuStatus[0].inGear, for code that steps a byte offset
-extern u8 g_BattleSlotInGear[];
-extern u8 g_BattleSlotCharacterIds[];
 extern u8 g_BattleSlotRecordFlags[];
 extern u8 *g_BattleSlotParamTable;
-extern u8 BattleSlotFlagsC002ClearRecordIdle(u8 arg0, u8 arg1);
-extern u16 BattleSlotBitMask(u8 arg0);
-extern u8 BattleFindFirstMaskedSlot(u16 arg0);
-extern u8 BattleSlotFlagsC000ClearRecordIdle(u8 arg0);
-extern u8 BattleSlotFlagsC002Clear(u8 arg0, u8 arg1);
 extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
 
 void BattlePickPartySlotOnFootInOtherArea(BattleSlotArgs **ppArgs, u8 row) {

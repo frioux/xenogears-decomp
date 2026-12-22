@@ -5,6 +5,7 @@
 #include "battle/actor.h"
 #include "psyq/inline_c.h"
 #include "system/memory.h"
+#include "battle/model.h"
 
 #define BATTLE_ACTOR_DEPTH_MAX 0x2D8
 #define BATTLE_ACTOR_SHADE_MAX 0x6B
@@ -170,9 +171,7 @@ extern void BattleUpdateAndDrawCloth(void* pEntry, SVECTOR* pVec, MATRIX* pMatri
                           s16 arg6);
 extern s32 BattleAllocTrailQuad(void* pPool, s16 arg1);
 extern BattleLight g_BattleLights[];
-extern u8 g_BattleActorShadowsEnabled;
 extern s32 g_GfxOTDepthShift;
-extern s16 g_BattleClothSwayStrength;
 
 BattleModelPartList* BattleInitializeMesh(u8* pModel, BattleModelPartList* pList) {
     u32 count;
@@ -1527,9 +1526,6 @@ s32 BattleApplySpriteAnimFrame(BattleSprite* pSprites, s16* pFrame) {
     return numSprites;
 }
 
-
-
-
 s32 BattleQueueSpriteKeyframeTweens(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u32 frames,
                   u32 absolute, u32 blockFlags, s32 tagArg) {
     BattleBlock* pBlock;
@@ -1669,11 +1665,6 @@ s32 BattleQueueSpriteKeyframeTweens(BattleBlockPool* pPool, BattleSprite* pSprit
     }
     return numSprites;
 }
-
-
-
-
-
 
 void BattleFreeJointTweens(BattleBlockPool* pPool, BattleSprite* pSprites, s32 index, u32 flags) {
     if (index < pSprites->count) {
@@ -1865,27 +1856,6 @@ s32 BattleSetupSpriteKeyframeObjectsKeepPose(BattleBlockPool* pPool, BattleSprit
     return 0;
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 s32 BattleSetupSpriteKeyframeObjects(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u32 flags,
                   s32 tagArg) {
     u8* pBytes;
@@ -2020,12 +1990,6 @@ s32 BattleSetupSpriteKeyframeObjects(BattleBlockPool* pPool, BattleSprite* pSpri
 
     return 0;
 }
-
-
-
-
-
-
 
 void BattleFreeAllSpriteBlocks(BattleBlockPool* pPool, BattleSprite* pSprites) {
     BattleBlock* pBlock;

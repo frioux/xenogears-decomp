@@ -10,8 +10,9 @@
 #include "system/temp_stack.h"
 #include "battle/sprite.h"
 #include "battle/state.h"
-
-extern void BattleQueueActorCommand(u16 arg0, u16 arg1, void *arg2);
+#include "battle/menu.h"
+#include "battle/model.h"
+#include "battle/scene.h"
 
 // The number sprite BattleSpawnNumberEcho builds: how many frames it lives.
 #define BATTLE_NUMBER_SPRITE_LIFETIME 32
@@ -85,7 +86,6 @@ typedef struct {
 } BattleState; // Size: 0x50
 
 extern BattleState *g_BattleState;
-extern s32 g_BattleCommandRowIndex;
 
 // A 0x48-byte row of the per-battle actor table that g_BattleStateWork + 0x108 starts;
 // misc25 indexes the same rows as g_BattleActorCommandIds[g_BattleCommandRowIndex - 1].
@@ -97,22 +97,15 @@ typedef struct {
 } BattleActorRow; // Size: 0x48
 
 extern BattleActorSprite *g_BattleActorList[];
-extern u8 g_BattleHudNumberSuppressed;
-extern s16 g_BattleDigitTextureIds[];
-extern s32 g_BattleNumberColorMode;
 extern u8 *g_BattleSpriteArchive;
 extern s16 g_BattleActorSlotMask;
-extern s16 g_BattleActorListCount;
 extern s32 BattleCollectMaskedSlotActors(u16 mask, void **pOut, s32 arg2);
 extern void BattleUpdateStateStep();
 extern s32 D_800C3E20;
-extern u16 g_BattleDeathPlayedSlotMask;
-extern u8 g_BattleSedsLoaded;
 extern u8 g_BattleHexDigitTable[];
 extern u32 g_BattleDecimalDivisors[];
 extern u8 g_FlagTimerWorkListAdds;
 extern s32 g_NumFlaggedTimerWorkListEntries;
-
 
 extern s16 SpriteComputeAngleFromPoints(DVECTOR, DVECTOR);
 extern s32 BattleLoadArchiveChunks(s32);
@@ -170,19 +163,13 @@ typedef struct {
 
 extern BattleNumberEcho *WorkListsAddTasks(s32 allocSize, void *pData, void *pTimerCallback,
                                           void *pWorkCallback, void *pOnFreeCallback);
-extern s32 BattleWriteDecimalDigits(s32 value, u8 *pBuf, s32 n, u8 started, s32 base);
 extern s32 ResourceHelperGetSpriteList(u8 *pDir, u32 index, BattleSpritePart *pOut, s16 x, s16 y);
 extern void BattleSpawnNumberPopup(BattleActorSprite *p, s32 arg1, s32 arg2);
-extern void BattleFreeNumberSpriteTaskIfActive(void);
-extern void BattleRunFrame(void);
-extern s32 BattleGetPendingTaskCount(void);
 extern void BattleRemoveSedsEntries(s32);
 extern void BattleUnloadActorArchive();
 extern int ArchiveSetIndex(int directoryIndex, int entryIndex);
 extern int ArchiveDecodeAlignedSize(u32 entryIndex);
 extern s32 ArchiveReadFileToBuffer(s32 index, u8* pBuffer, u32 arg2, u32 flags);
-extern void *g_BattleActorArchiveBuffer;
-extern u32 g_BattleActorArchivePartKey;
 
 void BattleStepNumberEcho(BattleActorSprite *pTask) {
     pTask->rotZ = pTask->rotZ + pTask->rotZStep;
@@ -425,10 +412,7 @@ extern u8 D_800CCB94[];
 extern u_long *g_GfxCurOT;
 extern s32 g_AnimScriptExtraTicks;
 extern u16 g_BattleStageFileIndex;
-extern u8 g_BattleAllActorTasksDone;
 extern void GameCheckAndHandleSoftReset(void);
-extern void BattleUpdateCamera(void);
-extern void BattleUpdateViewAndDrawScene(void);
 extern void GfxSetRenderContext(s32 index);
 extern void GfxSetBaseMatrix(MATRIX *pMatrix);
 extern void GfxSetCurrentOT(u_long *pOt);
@@ -438,15 +422,10 @@ extern void BattleUpdateAndDrawActors(MATRIX *pMatrix, void *pList, u_long *pOt,
 extern void SpriteAnimFrameListFlush(void);
 extern void WorkListUpdate(void);
 extern void TimerWorkListUpdate(void);
-extern void BattleDrawFrameByScreenMode(void);
-extern void BattleUpdateFrameByScreenMode(u8 arg0);
 extern void GfxFlushImageList(void);
-extern void BattleLoadStageActor(s32 index);
 extern s32 ArchiveDataSync(void);
-extern void BattleWaitAndFreeActorBuffers(void);
 extern u16 g_BattleWaitFrameCountdown;
 extern int Vsync(s32 mode);
-extern void BattleReloadStageFile(void);
 extern void BattlePollDebugSlowMotion(void);
 
 void BattleRunFrame(void) {

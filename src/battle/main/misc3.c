@@ -3,6 +3,7 @@
 #include "battle/battle_work.h"
 #include "battle/actor.h"
 #include "battle/state.h"
+#include "battle/menu.h"
 
 // Size of the pulse-triangle pool BattleInitPulseTrianglePrims clears: the eight
 // POLY_G3 at +0x0 and the fade ramp and flags that follow them at +0xE0.
@@ -101,7 +102,6 @@ typedef struct {
 
 extern u8 *g_BattlePulseTrianglePrims;
 extern s32 g_BattlePrimStartIndex[];
-extern u8 g_BattleActorCharIds[];
 extern u8 g_BattleAllySpriteOverride;
 extern u8 *g_BattleSpriteArchive;
 extern BattleGraphicsWork *g_BattleGraphicsWork;
@@ -109,38 +109,26 @@ extern u8 *g_BattleCommandQueue;
 extern BattleWork *g_BattleDisplayState;
 extern BattleCommandTile g_BattleCommandArgValues[];
 extern s32 g_SystemSemiTransMode;
-extern u8 g_BattleSlotEnabledFlags[];
-extern u8 g_BattleActorCountdownState[];
 extern u16 g_BattleSlotCountdownStarts[];
-extern u8 g_BattleTextSlotCount;
-extern u8 *g_BattleTextStringBank;
 extern u8 g_BattleCommandArgMessageIds[];
 extern BattleScreenSlot g_BattleTextSlotRects[];
 extern u16 g_SystemPalette1;
 extern u16 g_SystemPalette2;
 
-extern void *BattleAllocHeapBlock(s32, s32);
 extern s32 GetStringEntryFromBank12(s32);
 extern s32 BattleComputeTurnCountdown(); // called without a prototype, so as returning int
 extern void BattleInitPacketPrimitives(void);
 extern u_int HeapFree(void* pMem);
 extern u8 *GetStringEntry(u8 *, s32);
 extern s32 SystemRenderStringEntry(u8 *, void *, s32, s32);
-extern void BattleLoadImageAndSync(RECT *, u_long *);
 extern void ResourceHelperGetTexCoords(void *, u32, s32 *, s32 *, s32 *, s32 *, s32 *, s32 *);
 extern void* bzero(u_char* pDst, int size);
 extern void BattleInitSlotGraphics(s32 arg0, s32 arg1, s32 arg2, s32 arg3, u16 arg4, u8 arg5, u8 arg6);
-extern void *BattleAllocTextBuffer(s32 arg0);
 extern u8 D_800D36C0[];
-extern u8 g_BattleTextSlotBuffers[];
-extern u8 g_BattlePrimBuffer[];
 extern BattleSlotGraphics *g_BattleSlotGraphics[];
 extern u8 g_SystemBackdropColor[];
 extern u8 g_BattleActionRowLabelSprites[];
-extern u8 g_BattleActionRowIconSprites[];
-extern u8 g_BattleActionRowIconAltPalettes[];
 extern u8 *g_BattleDigitImageBuffers[];
-
 
 void BattleSetPrimSemiTransTexture(POLY_FT4 *p) {
     SetSemiTrans(p, 1);

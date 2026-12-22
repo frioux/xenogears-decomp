@@ -1,7 +1,8 @@
 #include "common.h"
 #include "main/game.h"
 #include "battle/actor.h"
-
+#include "battle/combat.h"
+#include "battle/menu.h"
 
 // The timer index the flag-to-timer mapping leaves when a condition flag owns no timer.
 #define BATTLE_CONDITION_TIMER_INDEX_NONE 0xF
@@ -47,32 +48,18 @@
 #define BATTLE_CHAR_ROW_OFFSET 0x1058
 #define BATTLE_GEAR_ROW_OFFSET 0x2228
 
-extern u16 g_BattleSavedDisabledCommands[];
 extern u8 g_BattleAgilityPenalties[];
-extern u8 g_BattleActorCharIds[];
 extern BattleWorkBlock *g_BattleCurWorkBlock;
 extern BattleRow *g_BattleCurrentRow;
 extern BattleTableEntry *g_BattleActingSlot;
 extern u8 g_BattlePartyMemberCount;
 extern BattleTableEntry *g_BattleTargetSlotEntry;
-extern u8 g_BattleActingSlotIndex;
-extern u8 g_BattleCurSlotIndex;
-extern u8 g_BattleAmountThirdFlag;
 extern BattleSlotState *g_BattleActingSlotState;
 extern BattleSlotState *g_BattleCurSlotState;
 
-extern u8 g_BattleOutOfAmmoFlag;
-
-extern u16 g_BattleActionParam;
 extern u16 g_BattleRevivedSlotFlags;
 extern s32 g_BattleSlotAmounts[];
-extern u8 g_BattleSlotStates[];
 
-// The per-slot byte at +0x56 of the same 0x170-byte slot family (BattleTableEntry.characterId),
-// which BattleApplyItemToSlot rebuilds from this base rather than reading through the entry it holds.
-extern u8 g_BattleSlotCharacterIds[];
-// The byte just before g_BattleCommandCellUses, set to 0x30 with that word's 0x8000 bit.
-extern u8 g_BattleActionMessageId;
 extern void BattleRestoreEtherRowTargets(u8, u8);
 
 // The 0x170-byte per-slot condition table. Its flag word sits at +0x8A
@@ -98,10 +85,7 @@ extern s32 rand(void);
 extern s8 BattleTryApplySlotCondition(u8, u8, u16);
 extern void BattleSetSlotConditionTimer(u8, u8, u16, s32);
 extern void BattleApplyItemToSlot(u8, u8);
-extern void BattleEndItemsOnlyIfNoOtherActive(void);
 extern u8 BattleCanMakeSlotItemsOnly(void);
-extern void BattleSetConditionMessage(u8, u16);
-extern void BattleBoostAmountByAllyHp(u16 *);
 
 void BattleApplyScriptConditionTimer(void) {
     s8 applied = BattleTryApplySlotCondition(g_BattleCurrentRow->chance, g_BattleCurrentRow->conditionKind,
@@ -419,20 +403,6 @@ void BattleApplyElementAffinity(u16 *pAttack, u16 *pDefense, u8 *pHitResult) {
         *pDefense += *pDefense / 5;
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 void BattleRollWeakenedEther(void) {
     s32 percent = g_BattleActingSlot->ether + g_BattleCurrentRow->chanceBonus;
@@ -1125,7 +1095,6 @@ void BattleInitPartyStats(void) {
         g_BattleCurWorkBlock->gearDamageTaken[i] = 0;
     }
 }
-
 
 void BattlePatchInitialPartyStats(void) {
     u8 i;

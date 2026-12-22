@@ -3,6 +3,10 @@
 #include "battle/actor.h"
 #include "battle/battle_work.h"
 #include "battle/state.h"
+#include "battle/combat.h"
+#include "battle/menu.h"
+#include "battle/scene.h"
+#include "battle/script.h"
 
 typedef struct {
     /* 0x0 */ u8 flag; // the byte of the slot's script flags the symbol starts at
@@ -66,29 +70,21 @@ extern u8 g_BattleExitState;
 // The same byte again as an array: its decay is a real address value, so cc1 keeps
 // one `la` for the mode test and the write-back instead of a symbol access each.
 extern u8 g_BattleExitState_bytes[] __asm__("g_BattleExitState");
-extern s32 *g_BattleAudioManager;
 extern BattleCommandQueueState *g_BattleCommandQueue;
 extern BattleWork *g_BattleDisplayState;
 extern u8 g_BattleTextSlotVisible[];
 extern s32 g_BattleOverlayHeapBlock1;
 extern s32 g_BattleOverlayHeapBlock2;
 extern s32 *g_DebuggerState;
-extern u8 *g_BattleCurOT[];
 extern u8 *g_BattleGraphicsWork;
 
-extern void BattleSetArchive20Entry0(void);
-extern void *BattleAllocHeapBlock(s32, s32);
-extern void BattleWaitForArchiveSync(void);
 extern void func_801E5160(void);
 extern s32 func_801E563C(void);
 extern void func_801E879C(s32);
 extern void func_8028022C(void);
-extern void BattleRunFrame(void);
 extern void SoundSetAudioManagerVolumeWithFade(s32 *, s32, s32);
 extern s32 ArchiveReadFileToBuffer(s32 index, u8* pBuffer, u32 arg2, u32 flags);
-extern u8 g_BattleActionMessageId;
 extern u16 g_BattleActionSlotMask;
-extern u16 g_BattleDeadSlotMask;
 extern u8 *g_BattleActionMessageBank;
 // g_BattleActionMessageBuffer and g_BattleActionMessageWidth are row 7 of the screen slot table at
 // g_BattleTextSlotRects (0x800D39B8 - 0x800D3718 = 7 * 0x60): its pBuf at +0x8,
@@ -98,58 +94,24 @@ extern u8 *g_BattleActionMessageBank;
 extern u_long *g_BattleActionMessageBuffer[];
 extern u8 g_BattleActionMessageWidth;
 extern u8 *GetStringEntry(u8 *, s32);
-extern u8 g_BattleMenuEvent;
-extern u8 g_BattleActorCountdownState[];
-extern u8 g_BattleForcedTurnSlot;
 extern u8 g_BattleTurnScan[];
 extern u8 g_BattleTurnOrder[];
 extern u16 g_BattleSlotCountdownStarts[];
 extern u16 g_BattleSlotCountdownTimers[];
 extern u16 g_BattleRevivedSlotFlags;
-extern u16 BattleMaskHasSlotBit(u16, u8);
-extern u16 BattleSlotBitMask(u8);
-extern u16 BattleSlotBitMaskInverted(u8);
 extern u8 g_BattleSlotRecordFlags[][BATTLE_ACTOR_SLOT_STRIDE];
 extern BattleStatusEntry g_BattleSlotScriptRemovedFlags[];
-extern u16 g_BattleActorSlotDoneMask;
-extern u16 g_BattlePendingSlotMask;
-extern u8 g_BattleCommandSlotIds[];
 extern u8 g_BattleCommandArgs;
 extern u8 g_BattleCommandArgValues;
-extern void BattleRestoreSlotHpAndClearEffects(u8);
 extern void BattleRunSlotTurn(u8);
 extern s32 BattleComputeTurnCountdown(); // called without a prototype, so as returning int
-extern void BattleShowTextSlot(u8 slot);
-extern void BattleHideTextSlot(u8 slot);
 extern s32 SystemRenderStringEntry(u8 *, void *, s32, s32);
-extern void BattleLoadImageAndSync(RECT *, u_long *);
-extern void BattleClearSlotTotals(void);
-extern u16 BattleDecrementSlotConditionTimers(u8 slot);
 extern void BattleScriptRunActorTurn(); // called without a prototype
-extern void BattleSetHighlightedSlots(u16);
-extern void BattleScriptRunTargetedSlotScripts(void);
 extern void BattleResetActorCountdown(void);
-extern void BattleRunActorCommands(u8);
 extern void BattleRenderActionMessage(void);
 extern void BattleRestartRevivedSlotCountdowns(void);
-extern void BattleRunSlotTurnMenu(u8);
-extern void BattleRunAutoSlotCommand(u8);
-extern void BattleResetActorSpritesAfterAction(void);
-extern u8 BattleBuildTargetCandidateListByArea(u8);
-extern u32 BattleActorPosXGreaterThan(u8, u8);
-extern s32 BattleFindLowestCountdownOtherSlot(u8);
-extern void BattleLoadActorSlotAnimation(s32);
-extern void BattleApplyPeriodicLosses(u8);
-extern u8 g_BattleTextSlotCount;
-extern u8 g_BattlePulseSlot;
 extern u8 g_BattleTextSlotWidths; // row 0's text width, +0xE of g_BattleTextSlotRects
-// The screen slot table at g_BattleTextSlotRects as misc3.c sees it: the
-// buffer at +0x8 (its rect is the 0x18 bytes ahead of the pointer) and the
-// width that came out of the render at +0xE.
-extern u8 g_BattleTextSlotBuffers[];
-extern u8 *g_BattleTextStringBank;
 extern BattleTableEntry g_BattleSlotBlockFlags[];
-extern u8 g_BattleSlotNameStringIds[];
 extern BattleStatusEntry g_BattleSlotScriptTargetedFlags[]; // one per actor slot 3..10
 extern u8 g_BattleSlotRecordSideFlags[];
 extern u8 D_800D2CA4[];
@@ -162,22 +124,12 @@ extern u8 g_BattleSlotDigitSpriteIds[];
 // optional digit sprite ids (0xFF when unused).
 extern u8 g_BattleSceneResources[];
 extern u16 g_BattleSlotDigitXOffsets[];
-extern u8 g_BattleSlotPageIndex;
 extern u16 g_BattleStatDigitXOffsets[];
-extern u16 g_BattleSlotScreenOrigins[];
 extern s32 BattleDrawSpritePackage(s32, s32, s16, s16);
-extern s32 BattleDrawSpritePackageHalfScale(s32, s32, s16, s16);
-extern void BattleSetPrimGrey40BlendSub(POLY_FT4 *);
 extern void *g_BattleSpriteArchive;
-// g_BattleSlotMenuStatus[0].inGear, for code that steps a byte offset
-extern u8 g_BattleSlotInGear[];
-extern u8 g_BattleSlotActorIds[];
 extern s32 func_80025FA8(void *pDir, s32 id, u8 *pPrim, s32 context, u16 x, u16 y, u16 u, u16 v, u16 w);
-extern void BattleInitPanelMove(s32);
-extern void BattleStepPanelMove(s32);
 extern void BattleTintDigitPrims(POLY_FT4 *, s32, s32, s32);
 extern u8 g_BattleCountdownsEnabled;
-extern u8 g_BattleSlotEnabledFlags[];
 extern BattleSlotRow g_BattleSlotEntries[];
 extern BattleSlotRow g_BattleSlotEntriesBase[];
 extern BattleSlotRow g_BattleSlotGearEffectFlags[];
@@ -188,13 +140,9 @@ extern u16 g_BattleSlotMaxHpCopy; // the same max hp
 extern s32 g_BattleSlotGearHpDigitRemainder; // scaled hp display value, split into digits by BattleBuildSlotHpDigits
 extern s32 g_BattleSlotGearHpCopy; // the same scaled hp
 extern s32 g_BattleSlotGearMaxHpCopy; // scaled max hp, only stored
-extern u16 g_BattleSlotActiveEffectFlags3[];
-extern u16 g_BattleSlotAccessoryEffectFlags3[];
 extern u8 g_BattleSlotConditionTimer1[];
 extern u16 g_BattleSlotCountdownToggles[];
-extern u8 g_BattleValueDigitSpriteIds[];
 extern BattleTableEntry g_BattleSlotFuels[]; // per-slot table family, stride 0x170
-extern void BattleParseNumberToDigits(u32);
 
 // The battle teardown reads the sub-system globals below; none of them has a
 // header of its own.
@@ -210,11 +158,6 @@ extern u8 g_GameSelectedSkinIndex;
 extern u8 g_GameSelectedSkinLoadPending;
 extern u8 g_GameDiscChangeRequest;
 extern u8 g_SoundEffectBankIndex;
-extern u8 g_BattleActorCharIds[];
-extern u16 g_BattleLivingSlotMask;
-extern u8 g_BattleLastMenuEvent;
-extern u8 g_BattleSoundEnabled;
-extern u8 g_BattleDisplayMode;
 extern s32 *g_BattleSlotParamTable;
 extern u8 g_BattleResumeAudioFadePending;
 extern u8 g_DebugPageIndex;
@@ -222,7 +165,6 @@ extern u8 D_800C3D44;
 extern u8 g_BattleDiscChangePending;
 extern s32 g_BattleStageDisplayId;
 extern u8 g_BattleMenuEventHistory;
-extern u8 g_BattleSceneRunning;
 extern s32 g_BattleNextModeHeapBlock1;
 extern u8 D_800D2D50;
 extern s32 g_BattleNextModeHeapBlock2;
@@ -246,19 +188,11 @@ extern int ArchiveSetIndex(int directoryIndex, int entryIndex);
 extern void ArchiveCdDataSync(s32);
 extern u_int HeapFree(void* pMem);
 extern void func_801E0A34(void);
-extern void BattleLoadStage(s32);
-extern void BattleInitStageDisplay(s32);
-extern void BattleStartScreenFade(s32 frames, s32 abr, u8 r, u8 g, u8 b);
 extern s32 *SoundCreateAndPlayAudioManager(u8 *, s32, s32);
-extern void BattleInitTileTextures(void);
 extern void BattleFocusCameraOnSlots(s32 slotMask);
-extern void BattleInitTextSlotGraphics(void);
 extern void SoundStopElementsForSoundFile(s32 *);
 extern void SoundRemoveSedsEntry(s32 *);
-extern void BattlePatchInitialPartyStats(void);
-extern void BattleFreeWdsEntry(void);
 extern void BattleUnloadActorArchive(void);
-extern void BattleRunExitSequence(s32);
 extern void func_801E252C(void);
 extern void BattleRunNextReadyTurn(void);
 extern void BattleUpdateLivingSlotMask(void);
@@ -1115,7 +1049,6 @@ void BattleRenderSlotGaugeDigits(s32 slot) {
 
 // g_BattleSlotActorIds viewed as its 0x1C-byte rows.
 extern u8 g_BattleSlotActorIdRows[][0x1C] __asm__("g_BattleSlotActorIds");
-
 
 // The panels' prims in g_BattleGraphicsWork: room for ten packages (a prim per frame buffer) for
 // each slot, and for the one panel drawn scaled.

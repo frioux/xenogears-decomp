@@ -2,6 +2,9 @@
 #include "battle/battle_work.h"
 #include "battle/state.h"
 #include "battle/menu_row.h"
+#include "battle/combat.h"
+#include "battle/menu.h"
+#include "battle/scene.h"
 
 // The sound played when the battle menu refuses an input (battle/main/misc11 and
 // misc16 call it with the same id; kept here because this unit does not include actor.h).
@@ -70,8 +73,6 @@
 // starts its "the event changed" check from it so the first frame draws the indicators.
 #define BATTLE_MENU_EVENT_NONE 0xFE
 
-extern u8 g_BattleSlotTotalKinds[];
-extern u16 g_BattleSlotTotals[];
 // One 0x1C-byte row of the per-slot position table at g_BattleSlotPositions: the slot's x and
 // y, which the target-selection code compares and feeds to ratan2 as (y, x).
 typedef struct {
@@ -81,16 +82,10 @@ typedef struct {
 } BattlePositionRow; // Size: 0x1C
 
 extern BattlePositionRow g_BattleSlotPositions[];
-extern u16 g_BattleTargetSlotMask;
-extern u8 g_BattleTargetSlot;
-extern u16 BattleMaskHasSlotBit(u16, u8);
-extern u16 BattleSlotBitMask(u8);
-extern u8 BattlePairTargetable(u8, u8);
 extern u8 *g_BattleCommandQueue;
 extern u8 g_BattleTargetCandidates[];
 extern long ratan2(long y, long x);
 extern u8 g_BattleTargetCandidateCount;
-extern u8 BattleBuildTargetCandidateListByArea(u8);
 
 // One queued command row (BattleQueuedCommand in battle/state.h): per slot, the amount
 // and kind BattleRecordCommandAmounts copies into it, and the slot's running total with its kind.
@@ -120,23 +115,13 @@ typedef struct {
     /* 0x0AA */ u8 padAA[0xC6];
 } BattleSlotMenuEntry; // Size: 0x170
 
-extern u8 g_BattleSlotEnabledFlags[];
 extern u8 g_BattleSlotRecordFlags[][BATTLE_ACTOR_SLOT_STRIDE];
-// g_BattleSlotMenuStatus[0].inGear, for code that steps a byte offset
-extern u8 g_BattleSlotInGear[];
 extern u8 *g_BattleSlotParamTable;
 extern BattleSlotMenuEntry g_BattleSlotEntries[];
 // The same slot table seen from +0xA4, so its `activeEffectFlags1` is the entry's stateActiveEffectFlags1.
 extern BattleSlotMenuEntry g_BattleSlotGearEffectFlags[];
 extern BattleSlotStatEntry g_BattleSlotEntriesBase[];
 
-
-extern u8 g_BattleMenuEvent;
-extern void BattlePlaySoundIfEnabled(u8);
-extern u8 BattleRunItemMenu(u8);
-extern void BattleActivateSelectedCommand(u8);
-extern u8 g_BattleLastMenuEvent;
-extern void BattleCallInGear(u8);
 void BattleAdvanceSlotMenuStateCallGear(u8 actorSlot) {
     u8 slot;
 
@@ -194,10 +179,6 @@ void BattleAdvanceSlotMenuStateCallGear(u8 actorSlot) {
         break;
     }
 }
-extern void BattleBeginSlotApproach(u8);
-extern void BattleEnsureTargetSlotInCandidateList(u8);
-extern void BattleInitPulseTrianglePrims(void);
-extern u8 g_BattleSoundEnabled;
 void BattleAdvanceSlotMenuStateGearAttack(u8 actorSlot) {
     u8 slot;
 
@@ -302,7 +283,6 @@ void BattleAdvanceSlotMenuStateGearItem(u8 actorSlot) {
         break;
     }
 }
-extern void BattleSetSlotGuard(u8);
 extern u16 g_BattleGearChargeAmount;
 void BattleAdvanceSlotMenuStateCharge(u8 actorSlot) {
     u8 slot;
@@ -361,9 +341,6 @@ void BattleAdvanceSlotMenuStateCharge(u8 actorSlot) {
         break;
     }
 }
-extern void BattleLoadSlotStringTable(u8);
-extern u8 BattleRunAbilityMenu(u8);
-extern void BattleQueueOneActorCommand(u8);
 void BattleAdvanceSlotMenuStateGearAbility(u8 actorSlot) {
     u8 slot;
 
@@ -603,7 +580,6 @@ void BattleAdvanceSlotMenuStateGearEscape(u8 actorSlot) {
     }
 }
 extern void BattleLoadEntry3StringTable(); // called without a prototype
-extern u8 BattleRunSlotCommandMenu(u8);
 void BattleAdvanceSlotMenuStateGearCommand(u8 actorSlot) {
     u8 slot;
 
@@ -666,23 +642,11 @@ void BattleAdvanceSlotMenuStateGearCommand(u8 actorSlot) {
     }
 }
 extern BattleWork *g_BattleDisplayState;
-extern u8 g_BattleTaskListBusy;
-extern u16 g_BattleDeadSlotMask;
 extern u8 g_BattleGearAttackLevel;
 // The per-command cost/limit table read by the confirm handler: one u16 row per
 // character, three rows of the table before the scalar at g_BattleGearAttackLevel.
 extern u16 g_BattleCommandCost[];
-extern void BattleInitTargetSlotFlags(s32 arg0);
 extern void BattleQueueCommandFE(u8);
-extern void BattleCancelActorAction(void);
-extern void BattleHidePulseTriangles(void);
-extern void BattleCloseAmmoWindow(u8, u8);
-extern void BattlePlaySoundWithBaseId(u8);
-extern u8 BattleDrawGearAttackChoices(u8, u8);
-extern u8 BattleCheckActorCommandAvailable(u8, u8);
-extern void BattleAppendCommandRecord(u8);
-extern s32 BattleAdvanceCommandStep(u8 arg0, u8 arg1);
-extern void BattleBuildGearFuelDigits(u8);
 typedef struct { u16 cost[0x15]; u8 charIndex; } BattleCostView;
 extern BattleCostView costView __asm__("g_BattleCommandCost");
 u32 BattleHandleGearAttackInput(u8 actorSlot) {
@@ -849,7 +813,6 @@ u32 BattleHandleGearAttackInput(u8 actorSlot) {
         break;
     }
 }
-
 
 u8 BattlePairTargetable(u8 actorSlot, u8 targetSlot) {
     u8 targetable;
@@ -1130,11 +1093,6 @@ u8 BattleFindTargetSlotInDirection(u8 fromSlot, u8 direction) {
     return nearest;
 }
 
-
-
-
-
-
 void BattleEnsureTargetSlotInCandidateList(u8 actorSlot) {
     s32 rowOffset;
     s32 found;
@@ -1155,7 +1113,6 @@ void BattleEnsureTargetSlotInCandidateList(u8 actorSlot) {
     }
 }
 extern void BattleFocusCameraOnSlots(s32 slotMask);
-extern void BattleSetHighlightedSlots(u16);
 extern s32 BattleUpdateFrame(void);
 extern u8 BattleFindTargetSlotInDirection(u8, u8);
 s32 BattleSelectTargetSlotLoop(u8 actorSlot) {
@@ -1221,7 +1178,6 @@ u16 BattleGetSameAreaSlotMask(void) {
     }
     return mask;
 }
-extern u16 BattleSlotBitMaskInverted(u8);
 // flags IS the flags word (it is reassigned per flagsMode below): keeping it a
 // parameter, rather than copying it into a local, is what makes gcc home it
 // into $s6 before slot's copy in the entry block.
@@ -1413,9 +1369,6 @@ void BattleClearQueuedCommandAmounts(void) {
     }
 }
 extern u16 g_BattleSlotAmounts[][2];
-extern u8 g_BattleSlotStates[];
-extern u8 g_BattleSlotTotalKinds[];
-extern u16 g_BattleSlotTotals[];
 void BattleRecordCommandAmounts(u8 commandRow) {
     s32 i;
 

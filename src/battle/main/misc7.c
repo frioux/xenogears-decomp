@@ -2,6 +2,8 @@
 #include "battle/actor.h"
 #include "main/game.h"
 #include "battle/state.h"
+#include "battle/menu.h"
+#include "battle/script.h"
 
 // The two slot-argument values BattleDwordRegSetFromGearHpOrGold can load a dword
 // register from, selected by the instruction's operand2: the slot state's hp, or
@@ -25,8 +27,6 @@ typedef struct {
 
 extern BattleOpRegs g_BattleSlotRegs[];
 extern u16 g_BattleWordTable[];
-
-
 
 // One slot of the per-slot operator argument block at g_BattleSlotFileCount (stride
 // 0x170): g_BattleWorkBlock + 0x100, i.e. the BattleTableEntry rows seen from
@@ -69,10 +69,6 @@ typedef struct {
 extern BattleCommandArg g_BattleCommandArgs[];
 
 u8 GameRandomByteRange(int, u8);
-extern u16 BattleRandomRange(u16 arg0, u16 arg1);
-u8 BattleSlotFlagsC002ClearRecordIdle(u8, u8);
-u16 BattleSlotBitMask(u8);
-extern u8 BattleFindFirstMaskedSlot(u16 arg0);
 extern s32 BattleSlotByteVarGetSet(u8 slot, u8 reg, u8 value, u8 get);
 extern s32 BattleSlotWordVarGetSet(u8 slot, u8 reg, u16 value, u8 get);
 

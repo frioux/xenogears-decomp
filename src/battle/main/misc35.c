@@ -10,6 +10,8 @@
 #include "battle/sprite.h"
 #include "battle/state.h"
 #include "psyq/libetc.h"
+#include "battle/menu.h"
+#include "battle/scene.h"
 
 // The word g_DebugTable names, read through its fixed address: as a literal address the
 // load stays inside the wait loop below, where a symbol's would be hoisted out of it.
@@ -23,8 +25,6 @@ extern s16 SoundGetPendingSpuCommandType(s32 arg0);
 extern void SpriteSetupAnimPackage(SpriteAnimPackage *pAnimPackage, SpriteAnimPackageFileHeader *pAnimPackageFile,
                                    SVEC2 tex, SVEC2 clut, u32 field_0x3C_1);
 extern SpriteAnimPackage g_SpriteAnimPackageDirs6;
-extern u8 g_BattleSoundArchiveLoaded;
-extern u8 g_BattleActorArchiveReady;
 // Prototyped on purpose: an implicit memcpy declaration makes cdk cc1 emit the
 // memcpy-to-bcopy builtin (swapped arguments, `jal bcopy`), and retail calls memcpy.
 extern void* memcpy(u_char* pDst, u_char* pSrc, int size);
@@ -305,12 +305,8 @@ void BattleRemoveSedsEntries(s32 *pBuffer) {
 }
 
 extern u8 g_AnimScriptCommandLengths[]; // per-opcode instruction length, indexed by the opcode byte
-extern s32 g_BattleCommandRowIndex;
 extern SpriteData *g_BattleActingSprite;
-extern s16 g_BattleActorListCount;
 extern s32 g_BattleActorList[];
-extern u8 g_BattleQueuedCommandsRunning;
-extern u8 g_BattleAnimScriptHalted;
 extern s32 g_WorkListCurTimer;
 extern SVECTOR g_BattleCameraEye;
 extern SVECTOR g_BattleCameraLookAt;
@@ -329,19 +325,14 @@ extern void SpriteSetDirection(SpriteData *pSpriteData, s16 direction);
 extern void func_800223B0(SpriteData* pSpriteData, s32 animId);
 extern void SpritePlayAnimation(SpriteData *pSpriteData, s32 animId);
 extern void BattleRunSpriteScriptOp(SpriteData *pSpriteData, s32 arg1, void *pValue);
-extern s32 BattleGetScreenFadeAbr(void);
-extern void BattleStartScreenFade(s32 frames, s32 abr, u8 r, u8 g, u8 b);
 extern void BattleEaseShakeTo(SVECTOR *pTarget, s32 frames);
 extern void func_80023538(SpriteData *pSpriteData, u8 *pScript);
 extern void BattleCreateActorDistanceWaitTask(SpriteData *pSpriteData, s32 minDistance, void *pCallback);
 extern void BattleActorUpdateFallMotion(SpriteData *pSpriteData);
 extern void BattleActorStartJumpToTarget(SpriteData *pSpriteData);
 extern s32 ArchiveDataSync(void);
-extern void BattleShowCommandResults(void);
 extern s32 BattleFindTargetIndex(SpriteData *pSpriteData);
-extern void BattleAdvanceToNextTarget(SpriteData *pSpriteData);
 extern void GfxQueueSpriteTileData(void *pData);
-extern u8 *BattleGetFrame(u8 *pBase, s32 n);
 extern s32 BattleGetPrimitiveBufferSize(void *pFrame);
 extern void BattleModelScaleVertices(void *pFrame, s32 shift);
 extern void BattleExpandModelPrims(void *pFrame, u8 *pDst, s32 mode, u8 shadeTex);

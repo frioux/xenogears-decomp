@@ -6,6 +6,9 @@
 #include "battle/sprite.h"
 #include "battle/state.h"
 #include "system/temp_stack.h"
+#include "battle/menu.h"
+#include "battle/model.h"
+#include "battle/scene.h"
 
 extern void TimerWorkListSetTaskCallback();
 extern void WorkListSetTaskCallback();
@@ -13,7 +16,6 @@ extern void func_8001E148(SpriteData* pSpriteData);
 extern void AnimScriptTick(void* pSprite);
 extern s32 SpriteScaleValue(void* pSprite, s32 value);
 extern void BattleEmitTrailSegments();
-extern void BattleStartColorTintFade(s32 end, s32 length, s32 blendMode, s16 r, s16 g, s16 b);
 extern void BattleReadTrailPoints();
 extern void BattleUpdateTrailTask();
 extern u8 g_BattleTrailTransformIndices[];
@@ -129,19 +131,10 @@ typedef struct {
 extern u8 D_800C3564;
 // The sprite the battle script is currently animating; only its slot index is read.
 extern SpriteData* g_BattleActingSprite;
-extern u8 g_BattleActorSpritesSuspended;
-extern u8 g_BattleCameraIgnoresGearHeight;
 extern u8 g_BattleSavedDrawEnvIsbg;
 extern u8 g_BattleSavedDrawEnvColor[3];
 extern u16 g_BattleSlotSoundPlayedMask;
 extern u16 D_80059454;
-extern u8 g_BattleFrameDrawSuppressed;
-extern u8 g_BattleAudioFadeStarted;
-extern u8 g_BattleScreenFadeBlocked;
-extern u8 g_BattleStageDrawSuppressed;
-extern u8 g_BattleImageLoadPending;
-extern u8 g_BattleActorArchiveReady;
-extern s32* g_BattleAudioManager;
 extern BattleSoundBank* g_BattleSoundBankMain;
 extern SVECTOR g_BattleCameraEye;
 extern SVECTOR g_BattleCameraLookAt;
@@ -155,9 +148,7 @@ extern void* g_BattleDebugSprite;
 extern void BattleCopyTexturePagesToActorSlotAreas();
 extern void SoundSetAudioManagerVolumeWithFade(s32* pAudioManager, s32 volume, s32 frames);
 extern void SpriteSetAnimFile(void* pSpriteData, void* pAnimFile);
-extern void BattleShowSlotCommandResult(s32 slot);
 extern void BattleActorUpdateFallMotion(SpriteData* pSpriteData);
-extern void BattleSetActorDrawEnabled(u32 arg0);
 extern void SoundPlaySoundEffectOnFreePair(u32 sound);
 extern void func_801FC898();
 extern void SoundPlaySoundEffectOnLastPair(u32 sound);
@@ -166,11 +157,9 @@ extern void SoundStopElementsById(u32 sound);
 extern void BattleScriptLoadExtraActorFiles(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleScriptFreeExtraActor(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleScriptCommandExtraActor(SpriteData* pSpriteData, u8* pArgs);
-extern void BattleAdvanceToNextTarget(SpriteData* pSpriteData);
 extern void BattleScriptStartColorTint(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleScriptUploadTextures(SpriteData* pSpriteData, u8* pArgs);
 extern void SpritePlayAnimation(SpriteData* pSpriteData, u32 animId);
-extern void BattleRequestStageActorAnim(SpriteData *pSprite);
 extern void BattleSetSpriteModelPartsDraw(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleScriptOffsetFrameCluts(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleScriptPlaySpriteAnimation(SpriteData* pSpriteData, u8* pArgs);
@@ -237,9 +226,6 @@ typedef struct {
 
 extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
 extern u_int HeapFree(void* pMem);
-extern void BattleLoadArchiveFilePair(s32 arg0);
-extern void BattleFreeActor(s32 arg0);
-extern void BattleCreateActorFromArchive(s32 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4);
 extern void BattleQueueActorCommandOnTempStack(s32 slot, s32 mask, s32 command);
 extern s32 g_GfxOTDepthShift;
 extern MATRIX g_GfxBaseMatrix;
@@ -251,7 +237,6 @@ typedef struct {
     /* 0x00 */ WorkListEntry timerEntry;
     /* 0x1C */ WorkListEntry drawEntry;
 } BattleSpriteTask; // Size: 0x38
-
 
 // The sprite's colour as the line primitives copy it: red, green, blue and the
 // primitive code as one word, which the shared SpriteData header's four u8
@@ -781,21 +766,6 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     }
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 // Uploads the current frame's texture and CLUT into the sprite's own slots: the
 // 8x8 tile at the frame descriptor's texture-page rectangle goes to (0x3F0,0x1F0)
 // and its CLUT to (0x3F0,0x1EE).
@@ -1014,8 +984,6 @@ void BattleDrawTrailSegment(VECTOR* pFrom, VECTOR* pTo) {
     g_BattleTrailSegmentCount.count++;
 }
 
-
-
 // The trail renderer's per-frame tick: it publishes the direction-transform task's state
 // through the four globals the trail quads read back, re-fills the cached corners when the
 // sprite's animation frame changed, and lerps the last four corners halfway to the target.
@@ -1064,7 +1032,6 @@ void BattleUpdateTrailTask(WorkListEntry* pWork) {
     }
     pTask->timerTask.onFreeCallback(pTask);
 }
-
 
 void BattleDrawTrailTask(WorkListEntry* pWork) {
     BattleTrailTask* pTask;

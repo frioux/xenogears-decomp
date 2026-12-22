@@ -8,11 +8,12 @@
 #include "system/temp_stack.h"
 #include "battle/sprite.h"
 #include "battle/state.h"
+#include "battle/model.h"
+#include "battle/scene.h"
 
 // The screen radius the slot projection keeps the group inside: under it the frame uses
 // the projection's own distance, over it the distance is scaled by radius / this.
 #define BATTLE_CAMERA_FIT_RADIUS 120
-
 
 // The 0x20-byte timer work-list task BattleQueueActorSlotLoad and BattleStartActorSlotLoad
 // queue (TimerWorkListAllocateTask slot 4): a work-list entry followed by the
@@ -33,8 +34,6 @@ typedef struct {
 
 extern s32 g_BattlePendingCameraMode;
 extern s16 g_BattleCameraAngles;
-extern u8 g_BattleCameraScriptSuppressed;
-extern u8 g_BattleCameraIgnoresGearHeight;
 
 extern void BattleSetCameraMode(s32);
 extern u_int HeapFree(void* pMem);
@@ -44,18 +43,14 @@ extern void func_8001F6B0(u8 *pEntry);
 extern s32 rcos(s32 a);
 extern s32 rsin(s32 a);
 extern void SpriteSetIVec3(IVEC3 *pVector, s32 x, s32 y, s32 z);
-extern s32 BattleGetActorHeight(s32 arg0);
 extern s32 g_GfxOTDepthShift;
-extern MATRIX g_BattleViewMatrix;
 extern void TimerWorkListSetTaskCallback(WorkListEntry* pTask, WorkListCallback_t callback);
-extern void BattleLoadActorFiles(s32 arg0);
 extern void BattleSpawnActorSlotWhenLoaded(BattleSlotLoadTask *pTask);
 extern void BattleLoadActorSlotWhenIdle(BattleSlotLoadTask *pTask);
 extern s32 ArchiveDataSync(void);
 extern u8 *TimerWorkListAllocateTask(void *pData, s32 dataSize);
 extern u8 g_FlagTimerWorkListAdds;
 extern u8 g_TaskHeapAllocFlags;
-extern s32 g_BattlePendingActorTaskCount;
 extern u8 g_BattleSlotLoadsInFlight;
 extern u32 g_BattleCameraEaseFactor;
 extern s32 g_BattleCameraSlotMask;
@@ -78,7 +73,6 @@ extern u16 g_BattleCameraFramedDistance;
 extern u16 D_80059454;
 extern IVEC3 g_BattleAnimPositionGroupA;
 extern IVEC3 g_BattleAnimPositionGroupB;
-extern void BattleFrameCameraOnSlots(u32 actorMask);
 extern s32 g_BattleCameraMode;
 extern void BattleCreateModelActorSprite(u32 slot);
 extern void BattleActorSyncPositionFromModel(AnimTask *pTask);
@@ -88,15 +82,11 @@ extern void SpriteInitBaseWithInternalStorage(SpriteData *pSprite);
 extern void SpriteSetScale(SpriteData *pSprite, s16 scale);
 extern u16 g_GfxWorkListCapacity;
 extern SpriteAnimPackage g_SpriteAnimPackageDirs5;
-extern void BattleCreateActorFromArchive(s32 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4);
-extern void BattleDrawScene(MATRIX *pMatrix, MATRIX *pLight, s32 arg2, u_long *pOt,
-                          s32 packetIndex, SVECTOR *pFrom, SVECTOR *pTo, s32 otIndex);
 extern SVECTOR g_BattleCameraEye;
 extern SVECTOR g_BattleCameraLookAt;
 extern SVECTOR g_BattleCameraUp;
 // the X, Y and Z offsets (misc26 names each), read here as one vector
 extern SVECTOR g_BattleCameraShakeOffset;
-extern u8 g_BattleStageDrawSuppressed;
 
 extern IVEC3 *g_BattleCameraSweepCenter;
 extern s32 g_BattleCameraSweepRadius;
@@ -115,7 +105,6 @@ typedef struct {
 
 extern BattleCamera g_BattleCamera;
 
-
 // The three actor-slot spawn positions the slot allocator hands out, one pair each.
 typedef struct {
     /* 0x0 */ s16 x;
@@ -123,9 +112,6 @@ typedef struct {
 } BattleActorSlotPos; // Size: 0x4
 
 extern BattleActorSlotPos g_BattleActorSlotTexturePos[3];
-extern u16 g_BattleActorSlotUsedMask;
-extern u8 g_BattleAllActorTasksDone;
-
 
 // Battle-side view of a battle actor's SpriteData (include/field/actor.h); the same
 // record src/battle/main/misc30.c views. Its 0x2E/0x30/0x36/0x38 fields are unnamed

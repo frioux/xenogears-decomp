@@ -3,6 +3,9 @@
 #include "battle/state.h"
 #include "main/game.h"
 #include "psyq/libgpu.h"
+#include "battle/menu.h"
+#include "battle/scene.h"
+#include "battle/script.h"
 
 // The hp, mp and fuel amounts BattleComputePeriodicLosses fills, in that order
 // (battle/main/misc19.c): BattleApplyPeriodicLosses queues one action per
@@ -53,13 +56,8 @@ extern u8 *g_BattleCommandSlotRows[];
 extern u8 *g_BattleCommandStatusBytes[];
 extern u8 *g_BattleDisplayState;
 extern u8 g_BattleAreaOccupancy[];
-extern u16 g_BattleLivingSlotMask;
-extern u8 g_BattleSlotEnabledFlags[];
-extern u8 g_BattleRestorePilotStats;
-extern u16 g_BattleDeadSlotMask;
 extern u16 g_BattleActionSlotMask;
 extern u16 g_BattleActionLivingSlotMask;
-extern u16 g_BattleActionParam;
 extern u8 g_BattleActionActorSlot;
 extern u8 g_BattleActionRowIndex;
 // The word at +0 of one 0x170-byte command row (g_BattleSlotBlockFlags): bit 0x800 marks a row
@@ -70,25 +68,11 @@ typedef struct {
 } BattleCommandRow; // Size: 0x170
 
 extern BattleSlotStatEntry g_BattleSlotEntriesBase[];
-extern u8 g_BattleSoundEnabled;
-extern u8 g_BattleAttackerMovedToArea;
-// g_BattleSlotMenuStatus[0].inGear, for code that steps a byte offset
-extern u8 g_BattleSlotInGear[];
 
-extern void BattleRecordCommandAmounts(u8);
 extern void BattleApplyQueuedCommandAmounts(u8);
 extern void BattleRunItemAction(); // called without a prototype
-extern u8 BattleRunCurrentActionRow(void);
-extern u16 BattleSlotBitMask(u8 idx);
-extern void BattleDrawGaugeCount(void);
-extern s32 BattleBuildPathToSlotArea(u8, u8);
-extern s32 BattleFindLowestCountdownOtherSlot(u8 arg0);
-extern void BattleStartActorAction(s32, s32, s32, s32);
-extern u16 BattleSlotBitMaskInverted(u8 idx);
 extern s32 BattleComputePeriodicLosses(u8, s32 *);
 extern s32 BattleDrawAttackNameRow(u8, s32, s32, u8, u32 **, u8);
-extern void BattleClearQueuedCommandAmounts(void);
-extern void BattleShowActorAmounts(s32 index, s32 arg1, s32 arg2, s32 arg3);
 extern u8 g_BattleActorCommandIds[];
 extern u16 g_BattleCommandRows[];
 extern u8 *g_BattleGraphicsWork;
@@ -112,42 +96,17 @@ extern void BattleSetPrimGrey80BlendAdd(u8 *);
 extern void BattleSetPrimGrey80BlendSub(u8 *);
 extern s32 GetStringEntryFromBank(s32, s32);
 extern void BattleInitSpritePrimPair(u8 *, u8, u8);
-extern void BattleSetPolyFT4RectH13(POLY_FT4 *, u16, u16, u8, u8, u8);
 extern s32 SystemRenderStringEntry(u8 *, void *, s32, s32);
 extern s32 BattleDrawSpritePackage(s32, s32, s16, s16);
-extern u8 g_BattleSlotGearIds[];
-extern u8 g_BattleValueDigitSpriteIds[];
 extern u_long *g_BattleDigitImageBuffers[];
 extern void *GetStringEntryFromBank1C(s32, s32);
-extern void BattleParseNumberToDigits(u32);
-extern void BattleLoadImageAndSync(RECT *, u_long *);
 extern u8 g_BattleGearAttackLevel[];
-extern u8 g_BattleActorCharIds[];
 extern u8 g_BattleCommandStatusMasks[];
-extern u16 BattleMaskHasStatusBit(u16, u8);
-extern s32 g_BattleLerpStartX;
-extern s32 g_BattleLerpStartY;
-extern s32 g_BattleLerpTargetX;
-extern s32 g_BattleLerpTargetY;
-extern s32 g_BattleLerpStepX;
-extern s32 g_BattleLerpStepY;
-extern u8 g_BattleLerpDirX;
-extern u8 g_BattleLerpDirY;
-extern s32 g_BattleLerpStepsPerFrame;
-extern s32 g_BattleLerpFracX;
-extern s32 g_BattleLerpFracY;
-extern u8 g_BattleLerpDone;
 extern u8 GameRandomByteRange(s32, u8);
-extern u16 BattleMaskHasSlotBit(u16, u8);
-extern u8 g_BattleCommandCodes[];
-extern u8 g_BattleCommandSlotIds[];
 extern u8 g_BattleCommandStepTable[][3];
 extern BattleCommandRow g_BattleSlotBlockFlags[];
 extern BattleTableEntry g_BattleWorkBlock[];
 extern void BattleMoveSlotToTargetArea(u8, u8);
-extern void BattleMoveGearSlotToTargetArea(u8, u8);
-extern void BattleSetSlotRegistersFromActor(u8, u8);
-extern s32 BattleScriptRunReaction(u8);
 // g_BattleCommandQueue as this unit reads it: a 0x40-byte row per slot, then the pick state.
 typedef struct {
     u8 unk0[0x1C];
@@ -220,7 +179,6 @@ extern BattleSlotLayout *g_BattleSlotLayout __asm__("g_BattleSlotParamTable");
 // draw, handed to BattleDrawAttackNameRow in pairs, freed at the end.
 extern u_long *g_BattleSlotTextBuffers[BATTLE_COMMAND_TEXT_BUFFER_COUNT];
 extern u8 g_BattleSlotStateFlags[];
-extern void *BattleAllocTextBuffer(s32);
 extern s32 BattleDrawGearAttackChoiceRow(u8, s32, s32, u8, u_long **);
 extern u_int HeapFree(void* pMem);
 extern s32 BattleUpdateFrame(void);

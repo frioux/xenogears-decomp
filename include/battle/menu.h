@@ -1,0 +1,219 @@
+#ifndef _XENO_BATTLE_MENU_H
+#define _XENO_BATTLE_MENU_H
+
+#include "common.h"
+#include "psyq/libgpu.h"
+
+// The battle menus, slot panels, command input and message text (misc1-3, misc11-17).
+// Declarations two or more units agree on; a unit whose own declaration differs keeps it.
+
+extern void BattleSetOverlayArg(u8 overlayArg);
+extern void BattleTickSlotCountdowns(void);
+extern void BattleRenderSlotHpAndMaxHpDigits(s32 slot, u8 shadeMode);
+extern void BattleRenderSlotGearHpDigits(s32 slot, u8 shadeMode);
+extern s32 BattleBuildSlotHpDigits(s32 slot, u8 inGear);
+extern void BattleRenderSlotGaugeDigits(s32 slot);
+
+extern void BattleDrawFrameByScreenMode(void);
+extern void BattleInitPanelMove(s32 slot);
+extern void BattleStepPanelMove(s32 slot);
+extern void BattleLoadImageAndSync(RECT *pRect, u_long *pData);
+extern s32 BattleDrawSpritePackageHalfScale(s32 id, s32 pPrims, s16 x, s16 y);
+
+extern void BattleSetPrimGrey80BlendModeFromGlobal(POLY_FT4 *p);
+extern void BattleSetPrimGrey40BlendSub(POLY_FT4 *p);
+extern void BattleSetPolyFT4RectH13(POLY_FT4 *p, u16 x, u16 y, u8 u, u8 v, u8 w);
+extern void BattleSetPolyFT4Rect(POLY_FT4 *p, s16 x, s16 y, u8 u, u8 v, s16 w, s16 h);
+extern void BattleLoadActionRowGraphics(void);
+extern void BattleInitSlotPrims(u8 index);
+extern void BattleAllocPacketPrimitives(void);
+extern void BattleInitPulseTrianglePrims(void);
+extern void BattleHidePulseTriangles(void);
+extern void BattleInitTileTextures(void);
+extern void BattleInitTextSlotGraphics(void);
+extern void BattleResetSlotCountdowns(u8 *pOutFlags);
+extern void BattleCommitQueuedCommand(u8 actorSlotId, u8 argIndex);
+extern void BattleQueueCommandFA(u8 argIndex, u8 actorSlotId);
+extern void BattleQueueCommandF7(u8 param, u8 actorSlotId);
+
+extern void BattleLoadSlotStringTable(u8 slot);
+extern void BattleRunSlotTurnMenu(u8 slot);
+extern s32 BattleFindLowestCountdownOtherSlot(u8 slot);
+extern void BattleFinishCommandAndFreeMenuAssets(void);
+extern void BattleSetActorFlag34(u8 index);
+extern void BattleRunAutoSlotCommand(u8 slot);
+
+extern void BattleAdvanceSlotMenuStateAttack(u8 slot);
+extern void BattleAdvanceSlotMenuStateItem(u8 slot);
+extern void BattleAdvanceSlotMenuStateGuard(u8 slot);
+extern void BattleAdvanceSlotMenuStateAbility(u8 slot);
+extern void BattleInitTargetSlotFlags(s32 slot);
+extern void BattleAppendCommandRecord(u8 slot);
+extern void BattleAdvanceSlotMenuStateCombo(u8 slot);
+extern void BattleAdvanceSlotMenuStateSecondItem(u8 slot);
+extern void BattleAdvanceSlotMenuStateEscape(u8 slot);
+extern void BattleCallInGear(u8 slot);
+
+extern void BattleAdvanceSlotMenuStateCallGear(u8 actorSlot);
+extern void BattleAdvanceSlotMenuStateGearAttack(u8 actorSlot);
+extern void BattleAdvanceSlotMenuStateGearItem(u8 actorSlot);
+extern void BattleAdvanceSlotMenuStateCharge(u8 actorSlot);
+extern void BattleAdvanceSlotMenuStateGearAbility(u8 actorSlot);
+extern void BattleAdvanceSlotMenuStateGearBooster(u8 actorSlot);
+extern void BattleAdvanceSlotMenuStateGearSecondItem(u8 actorSlot);
+extern void BattleAdvanceSlotMenuStateGearEscape(u8 actorSlot);
+extern void BattleAdvanceSlotMenuStateGearCommand(u8 actorSlot);
+extern u32 BattleHandleGearAttackInput(u8 actorSlot);
+extern u8 BattlePairTargetable(u8 actorSlot, u8 targetSlot);
+extern u8 BattleBuildTargetCandidateListByArea(u8 actorSlot);
+extern void BattleEnsureTargetSlotInCandidateList(u8 actorSlot);
+extern u8 BattleRunTargetSlotSelection(u16 targetFlags, u8 actorSlot, u8 otherSlotsOnly);
+extern u32 BattleActorPosXGreaterThan(u8 slotA, u8 slotB);
+extern void BattleClearSlotTotals(void);
+extern void BattleClearQueuedCommandAmounts(void);
+extern void BattleRecordCommandAmounts(u8 commandRow);
+
+extern void BattleRestoreSlotHpAndClearEffects(u8 slot);
+extern void BattleApplyPeriodicLosses(u8 slot);
+extern void BattleResolveQueuedCommand(u8 commandRow);
+extern void BattleBeginActorAction(u8 actorSlot, u16 slotMask, u16 param);
+extern void BattleDrawGaugeCount(void);
+extern void BattleClearCommandKey(void);
+extern s32 BattleCheckCommandKeyStatusBit(u8 menuEvent, u8 slot);
+extern void BattleDrawAttackChoices(u8 menuEvent, u8 slot);
+extern u8 BattleCheckActorCommandAvailable(u8 commandIndex, u8 slot);
+extern u8 BattleDrawGearAttackChoices(u8 commandIndex, u8 slot);
+extern s32 BattleBuildPathToSlotArea(u8 from, u8 to);
+extern void BattleResetCommandRecords(s32 actorSlot, s32 targetSlot);
+extern void BattleBeginSlotApproach(u8 actorSlot);
+extern s32 BattleAdvanceCommandStep(u8 actorSlot, u8 buttonIndex);
+extern void BattleMoveGearSlotToTargetArea(u8 slot, u8 target);
+extern void BattleClaimPartyGearArea(u8 slot);
+extern u8 BattleIsEnemyGearInSlotArea(u8 slot);
+extern void BattleDrawSlotSpriteColumns(void);
+extern void BattleSetupLinearMove(s32 startX, s32 startY, s32 targetX, s32 targetY);
+
+extern void BattleBuildGearFuelDigits(u8 slot);
+extern u16 BattleRandomRange(u16 low, u16 high);
+extern u16 BattleStatusBitMask(u8 idx);
+extern u16 BattleSlotBitMask(u8 idx);
+extern u16 BattleSlotBitMaskInverted(u8 idx);
+extern u16 BattleMaskHasStatusBit(u16 mask, u8 idx);
+extern u16 BattleMaskHasSlotBit(u16 mask, u8 idx);
+extern void BattleUpdateFrameByScreenMode(u8 skipMenuPoll);
+extern void BattlePlaySoundWithBaseId(u8 soundId);
+
+extern void BattlePlaySoundIfEnabled(u8 soundId);
+extern void BattleParseNumberToDigits(u32 value);
+extern void BattleSetArchive20Entry0(void);
+extern void BattleSetArchive20Entry3(void);
+extern void *BattleAllocHeapBlock(s32 size, s32 flags);
+extern void *BattleAllocTextBuffer(s32 width);
+extern void BattleWaitForArchiveSync(void);
+extern void BattleQueueOneActorCommand(u8 actorSlot);
+extern u8 BattleRunAbilityMenu(u8 actorSlot);
+extern void BattleActivateSelectedCommand(u8 actorSlot);
+extern u8 BattleRunItemMenu(u8 actorSlot);
+extern u8 BattleRunQueuedSlotCommands(u8 actorSlot);
+extern void BattleClearPrimFlagsThreeSlots(u8 keepHidden);
+extern void BattleSetPrimFlagsThreeSlots(u8 actorSlot);
+
+extern u8 BattleRunSlotCommandMenu(u8 slot);
+extern s32 BattleBuildMenuPagePrims(u8 slot, u8 page, u8 colorShift);
+extern void BattleBuildMenuColumnFrame(s32 columnX, s32 topCapY, s32 bottomCapY, s32 bodyY, u8 rowCount);
+extern void BattleBuildCommandGridText(u8 slot, u8 page, u8 loadGraphics);
+extern void BattleDrawColumnSpriteCells(s32 scrollY);
+extern void BattleDrawMenuCell(u8 column, u8 row, u8 page);
+extern void BattleDrawItemListText(s32 scrollY);
+extern void BattleStepAnimatedCursorPrim(s32 x, s32 y, s32 *pFrame, u8 *pTimer);
+extern void BattleDrawMpPanel(u8 slot);
+
+extern void BattleBuildAbilityMenu(u8 actorSlot);
+extern void BattleBuildSpriteColumn8(s32 scrollY);
+extern void BattleDrawAbilityDetailIfLearned(u8 slot, u8 column, u8 line);
+extern void BattleDrawAbilityListText(s32 scrollY);
+extern void BattleDrawSlotCommandList(u8 slot, u8 *commandIds, u16 *costs);
+extern void BattleDrawSlotCommandDetail(u8 slot, u8 command);
+extern void BattleOpenAmmoWindow(u8 slot);
+extern void BattleCloseAmmoWindow(u8 slot, u8 releaseEffect);
+extern u8 BattleRunCurrentActionRow(void);
+extern void BattleEndItemsOnlyIfNoOtherActive(void);
+
+extern u8 g_BattleRestorePilotStats;
+extern u8 g_BattleLerpDone;
+extern s32 g_BattleLerpFracX;
+extern s32 g_BattleLerpFracY;
+extern u8 g_BattleGaugeCountdownTable[][8];
+extern u16 g_BattleCommandBitMasks[];
+extern u16 g_BattleSlotScreenOrigins[];
+extern u8 g_BattleOutOfAmmoFlag;
+extern s32 g_BattleLerpStartX;
+extern s32 g_BattleLerpStartY;
+extern s32 g_BattleLerpTargetX;
+extern s32 g_BattleLerpTargetY;
+extern s32 g_BattleLerpStepX;
+extern s32 g_BattleLerpStepY;
+extern u8 g_BattleLerpDirX;
+extern u8 g_BattleLerpDirY;
+extern s32 g_BattleLerpStepsPerFrame;
+extern u16 g_BattleSavedDisabledCommands[];
+extern u8 g_BattleValueDigitSpriteIds[];
+extern u8 g_BattleValueDigits[];
+extern u8 *g_BattleTargetAttackLevel;
+extern u16 g_BattleTargetSlotMask;
+extern u8 g_BattleCommandGridAltIds[];
+extern u8 *g_BattleTextStringBank;
+extern u8 g_BattleComboPickedCells[]; // the cell each command slot of the four-slot menu's entry was picked at
+extern u8 *g_BattleEntry3StringTable;
+extern u8 g_BattleAttackerMovedToArea;
+extern u8 g_BattleLastMenuEvent;
+extern u8 g_BattleTargetSlot;
+extern u8 g_BattleSlotNameStringIds[];
+extern u8 g_BattleDisplayMode;
+extern u8 g_BattleTextSlotCount;
+extern u8 g_BattleSlotActorIds[];
+extern u8 g_BattleCommandCodes[];
+extern u8 g_BattleCommandSlotIds[];
+extern u16 g_BattleDeadSlotMask;
+extern u8 g_BattlePulseSlot;
+extern u8 g_BattleQueuedCommandsRunning;
+extern u8 g_BattleTaskListBusy;
+extern u8 g_BattleFrameDrawSuppressed;
+extern u8 *g_BattleCurOT[];
+extern u8 g_BattleSceneRunning;
+extern u16 g_BattleSlotActiveEffectFlags3[];
+extern u16 g_BattleSlotAccessoryEffectFlags3[];
+extern u8 g_BattleSlotGearIds[];
+extern u8 g_BattleCharacterActionRows[];
+extern u8 g_BattleCharacterRowCosts[]; // the cost byte, +0x13 of each row of g_BattleCharacterActionRows
+extern u8 g_BattleGearActionRows[];
+extern u8 g_BattleGearRowCosts[];
+extern u8 g_BattleSlotStates[];
+extern u16 g_BattleActionParam;
+extern u8 g_BattleActionMessageId; // g_BattleCommandCellUses follows it
+extern u8 g_BattleCommandCellUses[];
+extern u8 g_BattleCommandGridIds[];
+extern u8 g_BattleActorCharIds[];
+extern u8 g_BattleSlotTotalKinds[];
+extern u16 g_BattleSlotTotals[];
+extern u_long *g_BattleTextWorkspace;
+extern u8 g_BattleForcedTurnSlot;
+extern u8 g_BattleSlotEnabledFlags[];
+extern u8 g_BattleActorCountdownState[];
+extern u8 g_BattleActionRowIconSprites[];
+extern u8 g_BattleActionRowIconAltPalettes[]; // four bytes a row
+extern u8 g_BattleActionRowIconUs[];
+extern u8 g_BattleActionRowIconVs[];
+extern u8 g_BattleMenuEvent;
+extern u8 g_BattleSlotPageIndex;
+extern s32 g_BattleCursorScrollY;
+extern u8 g_BattleSlotInGear[]; // g_BattleSlotMenuStatus[0].inGear, for code that steps a byte offset
+extern u8 g_BattleSoundEnabled;
+extern void *g_BattleSlotStringTable;
+extern u8 g_BattlePrimBuffer[];
+extern u8 g_BattleTextSlotBuffers[]; // g_BattleTextSlotRects' text buffers, one pointer every 0x60 bytes
+extern u8 g_BattleCursorScrollState;
+extern u16 g_BattleLivingSlotMask;
+extern u16 g_BattlePendingSlotMask;
+
+#endif

@@ -1,12 +1,13 @@
 #include "common.h"
 #include "psyq/libgpu.h"
 #include "battle/actor.h"
+#include "battle/menu.h"
+#include "battle/script.h"
 
 extern u8 *g_BattleDisplayState;
 extern u16 g_BattleWordTable[];
 extern u8 g_BattleSlotWordRegs[];
 extern u8 g_BattleSlotRows[];
-extern u8 g_BattleSlotEnabledFlags[];
 
 // One 0x60-byte entry of the screen slot table at g_BattleTextSlotRects: the VRAM rect the
 // slot's text texture is loaded into, the buffer that texture is rendered into,
@@ -149,8 +150,6 @@ void BattleHideTextSlot(u8 slot) {
     g_BattleDisplayState[0xB4] = 0;
     g_BattleTextSlotRects[slot].enabled = 0;
 }
-
-extern u16 BattleMaskHasSlotBit(u16, u8);
 
 u8 BattleFindFirstMaskedSlot(u16 slotMask) {
     s32 i;

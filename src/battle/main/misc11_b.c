@@ -4,6 +4,9 @@
 #include "battle/menu_row.h"
 #include "battle/actor.h"
 #include "battle/state.h"
+#include "battle/combat.h"
+#include "battle/menu.h"
+#include "battle/scene.h"
 
 // Played when the pressed menu event has no command bound to it.
 #define BATTLE_SOUND_MENU_DENIED 0x4F
@@ -11,9 +14,6 @@
 // A slot's targetSlot when the command being built has no target yet.
 #define BATTLE_SLOT_NONE 0xFF
 extern u8 *g_BattleDisplayState;
-extern u8 g_BattleCommandCodes[];
-extern u8 g_BattleCommandSlotIds[];
-extern u8 g_BattleSoundEnabled;
 // The per-slot digit panels in the graphics work block (BattleDigitPanel in misc2.c).
 typedef struct {
     /* 0x000 */ u8 unk0[0x1E1];
@@ -28,15 +28,8 @@ extern BattleSlotPanelWork *g_BattleGraphicsWork;
 extern u8 *g_BattlePulseTrianglePrims;
 extern u8 g_BattleGearAttackLevel;
 extern u8 BattleFindTargetSlotInDirection(u8 arg0, u8 arg1);
-extern void BattleOpenAmmoWindow(u8 arg0);
-extern u16 BattleSlotBitMask(u8 arg0);
 extern void BattleFocusCameraOnSlots(s32 slotMask);
-extern void BattleSetHighlightedSlots(u16 arg0);
-extern void BattleClaimPartyGearArea(u8 arg0);
-extern void BattleResetSlotEffectWords(u8 arg0);
-extern void BattleReloadActorSlot(s32 index);
 extern void BattleLeaveSlotArea(u8 arg0);
-extern u8 g_BattleActorCharIds[];
 extern u8 g_FieldPlayerWalkmeshMaterial;
 // A u16 field of the 0x48-byte records of queued commands.
 typedef struct {
@@ -44,37 +37,10 @@ typedef struct {
     /* 0x2 */ u8 unk2[0x46];
 } BattleCommandMaskRecord; // Size: 0x48
 extern BattleCommandMaskRecord g_BattleCommandSlotMasks[];
-extern void BattleHidePulseTriangles(void);
-extern void BattleCloseAmmoWindow(u8 arg0, u8 arg1);
-extern void BattleResetCommandRecords(s32 arg0, s32 arg1);
-extern s32 BattleBuildPathToSlotArea(u8 from, u8 to);
-extern s32 BattleAdvanceCommandStep(u8 arg0, u8 arg1);
-extern void BattlePlaySoundWithBaseId(u8 arg0);
-extern void BattleCancelActorAction(void);
-extern void BattleDrawGaugeCount(void);
-extern void BattleDrawAttackChoices(u8 arg0, u8 arg1);
-extern s32 BattleCheckCommandKeyStatusBit(u8 arg0, u8 arg1);
 extern u16 g_BattleSlotCountdownTimers[];
-extern u8 g_BattleGaugeCountdownTable[][8];
-extern void BattleQueueOneActorCommand(u8 arg0);
-extern void BattleSetSlotGuard(u8 arg0);
 extern u8 g_BattleExitState;
-extern u8 g_BattleMenuEvent;
-extern u8 g_BattleLastMenuEvent;
-extern void BattleLoadSlotStringTable(u8 arg0);
-extern u8 BattleRunAbilityMenu(u8 arg0);
-extern void BattlePlaySoundIfEnabled(u8 arg0);
-extern void BattleBeginSlotApproach(u8 arg0);
-extern void BattleEnsureTargetSlotInCandidateList(u8 arg0);
-extern void BattleInitPulseTrianglePrims(void);
-extern void BattleCallInGear(u8 arg0); 
-extern u8 BattleRunItemMenu(u8 arg0);
-extern u8 BattleRunQueuedSlotCommands(u8 arg0);
-extern void BattleActivateSelectedCommand(u8 arg0);
-
 
 extern BattleActorSlots *g_BattleCommandQueue;
-extern void BattleAppendCommandRecord(u8 arg0);
 extern u8 g_BattleSlotStateFlags[][0x170];
 void BattleAdvanceSlotMenuStateAttack(u8 slot) {
     switch (g_BattleMenuEvent) {

@@ -4,6 +4,8 @@
 #include "battle/sprite.h"
 #include "battle/sprite.h"
 #include "battle/state.h"
+#include "battle/menu.h"
+#include "battle/scene.h"
 
 extern void func_8001F6B0(void *pObj);
 extern void GfxQueueSpriteTileData(void *pData);
@@ -11,7 +13,6 @@ extern void WorkListsRemoveEntriesForData(void *pTask);
 extern void TimerWorkListRemoveTask(void *pTask);
 // left unprototyped: the ramp passes a third argument the callee (misc31) does not read
 extern void BattleSetSpriteColorFromAngle();
-extern MATRIX g_BattleViewMatrix;
 
 // The sprite record a color-ramp task animates. x/y/z are the integer halves of
 // SpriteData's 16.16 IVEC3 position: this unit reads only those, with `lh`, so the low
@@ -66,7 +67,6 @@ typedef struct {
 } BattleSpriteColorTask; // Size: 0x28
 
 extern BattleSpriteColorTask *g_BattleSpriteColorTask;
-extern u8 g_BattlePulseSlot;
 extern u8 g_FlagTimerWorkListAdds;
 extern s32 g_NumFlaggedTimerWorkListEntries;
 extern void BattleFreeSpriteColorTask();
@@ -226,7 +226,6 @@ void BattleFreeSlotMarker(BattleSlotMarkerTask *pTask) {
     HeapFree(pData);
 }
 
-extern u8 *BattleGetFrame(u8 *pBase, s32 n);
 extern s32 BattleGetPrimitiveBufferSize(void *pFrame);
 extern void BattleExpandModelPrims(void *pFrame, u8 *pDst, s32 mode, u8 shadeTex);
 extern void SpriteSetSVec(SVECTOR *pVector, s16 x, s16 y, s16 z);
@@ -263,10 +262,8 @@ void BattleStartSlotMarker(BattleSlotTask *pRecord) {
     func_8001F6B0(pSprite);
     BattleUpdateSlotMarker((BattleSlotMarkerTask *)pData);
 }
-extern s32 g_BattleCommandRowIndex;
 extern void *g_BattleActingSprite;
 extern s32 g_BattleHudNumberValue;
-extern s32 g_BattleNumberColorMode;
 
 // The battle actor sprite BattleSpawnNumberPopup spawns an effect for: this unit reads only
 // its fixed-point position and bit 2 of its flags word. misc33 declares the whole
@@ -330,11 +327,8 @@ typedef struct BattleNumberPopup {
 extern BattleNumberPopup *g_BattleNumberPopupList;
 extern void *g_BattleState;
 extern u8 *g_BattleSpriteArchive;
-extern s16 g_BattleDigitTextureIds[];
-extern u8 g_BattleTaskListBusy;
 extern WorkListEntry* WorkListsAddTasks(u_int allocSize, void* pData, WorkListCallback_t pTimerCallback, WorkListCallback_t pWorkCallback, WorkListCallback_t pOnFreeCallback);
 extern s32 ResourceHelperGetSpriteList(u8 *pDir, u32 index, BattleSpritePart *pOut, s16 x, s16 y);
-extern s32 BattleWriteDecimalDigits(s32 value, u8 *pBuf, s32 n, u8 started, s32 base);
 extern void BattleInitNumberSpriteTask(void);
 extern void BattleDrawEffectSpriteTask(WorkListEntry *pEntry);
 extern void BattleUnlinkAndFreeTask(void *pEntry);
@@ -343,8 +337,6 @@ extern void BattleStepEffectPosition(BattleNumberPopup *pTask);
 extern void TimerWorkListSetTaskCallback(WorkListEntry* pTask, WorkListCallback_t callback);
 
 extern void BattleSpawnNumberPopup(BattlePopupSprite *pSprite, s32 value, s32 kind);
-extern void BattleShowSlotCommandResult(s32 slot);
-
 
 // Skips a slot whose row has no command, no command value or no sprite, and hands the
 // row's kind and the sprite to BattleSpawnNumberPopup after publishing the row's timer and
@@ -669,7 +661,6 @@ void BattleStepEffectColorFade(BattleNumberPopup *pTask) {
     }
 }
 
-
 void BattleStepEffectGreyFade(BattleNumberPopup *pTask) {
     WorkListEntry *pEntry = &pTask->timerEntry;
 
@@ -750,7 +741,6 @@ typedef struct {
 
 extern BattleNumberTask g_BattleNumberSpriteTask;
 extern s32 g_BattleNumberSpriteValue;
-extern u8 g_BattleHudNumberSuppressed;
 
 extern void func_80026BA4(u8 *pArchive, u32 index, s32 x, s32 y, u_long *pOt);
 extern void WorkListAddTask(WorkListEntry *pData, WorkListEntry *pEntry);
@@ -818,7 +808,6 @@ void BattleInitNumberSpriteTask(void) {
     pTask->partCount = 0;
     g_BattleNumberSpriteValue = -1;
 }
-extern void BattleSpawnNumberEcho(s32 value);
 
 // Refills the static number sprite whenever the battle's effect timer changes: hands the new
 // value to the sprite body, colours it the way the battle's colour mode asks and rebuilds its

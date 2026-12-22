@@ -5,6 +5,7 @@
 #include "battle/battle_work.h"
 #include "system/controller.h"
 #include "battle/state.h"
+#include "battle/menu.h"
 
 // The status and slot mask tables hold one entry per bit of a u16 mask word.
 #define BATTLE_MASK_BIT_COUNT 16
@@ -89,27 +90,12 @@ typedef struct {
 
 extern u16 g_BattleStatusBitMasks[];
 extern u16 g_BattleSlotBitMasks[];
-extern u8 g_BattleDisplayMode;
 extern u8 g_BattleSlotFuels[];
 extern u8 g_BattleSlotMaxFuels[];
-extern u8 g_BattleValueDigitSpriteIds[];
-extern s32 g_BattleLerpStepsPerFrame;
-extern u8 g_BattleLerpDirX;
-extern s32 g_BattleLerpStepX;
-extern u8 g_BattleLerpDirY;
-extern s32 g_BattleLerpStepY;
-extern s32 g_BattleLerpFracX;
-extern s32 g_BattleLerpFracY;
-extern s32 g_BattleLerpStartX;
-extern s32 g_BattleLerpTargetX;
-extern s32 g_BattleLerpStartY;
-extern s32 g_BattleLerpTargetY;
-extern u8 g_BattleLerpDone;
 extern BattleActorAnimFlags* D_800D32F8[];
 extern void func_801DF270(void);
 extern void func_801DF4C0(void);
 extern u8 g_BattleGearDefensePenaltyPercent;
-extern u8 g_BattleValueDigits[];
 extern u8 D_800CDCB8[];
 extern u8 D_800CDCBC[];
 extern u8 D_800CDCD0[];
@@ -119,8 +105,6 @@ extern u16 g_BattleStatusFlags;
 extern u16 g_BattleHyperModeChance;
 extern s32 g_BattleCursorWanderDestinations[];
 extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
-extern void BattleSetupLinearMove(s32 arg0, s32 arg1, s32 arg2, s32 arg3);
-extern u16 BattleMaskHasStatusBit(u16 mask, u8 idx);
 extern u8 g_BattlePrimStartIndex;
 // Array alias of the same storage: the scalar's & folds to the global at every use,
 // so only an array keeps a real pseudo whose address can be formed once.
@@ -130,7 +114,6 @@ extern s32 BattleDrawSpritePackage(); // called without a prototype
 extern void BattleSetPrimGrey80BlendAdd(u8* p);
 extern Temp8* g_BattleSoundBankMain;
 extern void SoundPlaySoundEffectOnLastPair(s32 arg0);
-extern void BattleDrawSlotSpriteColumns(void);
 extern void BattleBuildStatusIconSprites(void);
 extern void BattleBuildBlendedSprite(void);
 extern void BattleBuildGearAttackLevelSprites(void);
@@ -147,7 +130,6 @@ extern BattleUploadState *g_BattleDisplayState;
 extern u8 g_BattlePauseActive;
 extern BattlePrimPoolSlot *g_BattlePrimPool;
 extern u8 g_BattleExitState;
-extern u8 g_BattleMenuEvent;
 extern s32 *g_DebuggerState;
 extern u16 g_C1ButtonStatePressedOnce;
 extern u16 g_C1ButtonStateReleased;
@@ -178,20 +160,14 @@ extern BattleTableEntry g_BattleWorkBlock[];
 extern BattleMenuEventHistory g_BattleMenuEventHistory;
 extern u8 g_DebugPageIndex;
 extern u8 g_BattleDebugFontLoaded;
-extern void BattlePlaySoundIfEnabled(u8 arg0);
 extern void FontSetExternalBuffer(void* pFont);
 extern void* FontLoadFont(s32 startX, s32 startY, s32 width, s32 height, s32 maxLetters, u32 flags, s32 texpageX, s32 texpageY, s32 clutX, s32 clutY, void* pCompressedFontFile);
 extern u8 g_BattleGearAttackDigits[];
 extern u8 g_BattleGearChanceDigits[];
-extern u8 g_BattleSceneRunning;
 extern u8 g_BattleGearAttackLevel;
 extern u8 g_BattleActionAgility;
-extern u8 g_BattleCursorScrollState;
-extern s32 g_BattleCursorScrollY;
 extern u16 g_BattleActionAttackAmount;
-extern void BattleTickSlotCountdowns(void);
 extern void BattlePollMenuEvent(s32 arg0);
-extern void BattleParseNumberToDigits(u32 arg0);
 extern void BattleSetPrimGrey80BlendSub(u8 *p);
 
 void BattleStepTwoAxisInterpolation(void) {
@@ -296,14 +272,6 @@ void BattleDrawGearPanelWanderingCursor(void) {
         g_BattleSpriteColumnWork[0x5D98] = g_BattlePrimStartIndex;
     }
 }
-
-
-
-
-
-
-
-
 
 void BattleBuildStatusIconSprites(void) {
     s32 i = 0;

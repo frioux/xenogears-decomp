@@ -1,6 +1,8 @@
 #include "common.h"
 #include "battle/actor.h"
 #include "main/game.h"
+#include "battle/combat.h"
+#include "battle/menu.h"
 
 // The percent chance BattleResolveGearSlotActionState halves an action's amount instead of adding
 // to it; a target whose characterId is 0 is rolled against the higher one.
@@ -24,29 +26,21 @@
 
 // The amount BattleComputeGearActionAmount clamps an action's value to before storing it in the work block.
 
-extern u8 *g_BattleTargetAttackLevel;
 extern BattleRow *g_BattleCurrentRow;
 extern BattleTableEntry *g_BattleActingSlot;
 extern BattleTableEntry *g_BattleTargetSlotEntry;
 extern BattleWorkBlock *g_BattleCurWorkBlock;
 extern BattleSlotState *g_BattleCurSlotState;
 extern BattleSlotState *g_BattleActingSlotState;
-extern u8 g_BattleCurSlotIndex;
-extern u8 g_BattleActingSlotIndex;
-extern u8 g_BattleAmountThirdFlag;
 extern u8 g_BattleGearAttackLevel;
 extern u8 *g_BattleActingAttackLevel;
 extern s32 g_BattleRowOpcodeHandlers[];
 extern BattleTableEntry g_BattleWorkBlock[];
 extern u16 g_BattleActionSlotMask;
 extern s32 g_BattleSlotAmounts[];
-extern u8 g_BattleSlotStates[];
 extern s8 BattleTryApplyGearCondition(u8);
-extern s16 BattleComputeActionDefenseValue(void);
 extern s32 BattleRollGearHitResult(void);
-extern void BattleApplyElementAffinity(u16 *, u16 *, u8 *);
 extern void BattleRestoreEtherRowTargets(); // called without a prototype
-extern void BattleRollWeakenedEther(void);
 
 void BattleSetActionSlotMaskForCharacter3(void) {
     u8 i = 0;

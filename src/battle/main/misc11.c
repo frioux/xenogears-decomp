@@ -4,6 +4,9 @@
 #include "psyq/libgpu.h"
 #include "battle/state.h"
 #include "battle/menu_row.h"
+#include "battle/combat.h"
+#include "battle/menu.h"
+#include "battle/scene.h"
 
 // One slot's command row (g_BattleCommandQueue + slot * 0x40): the 16 status
 // words a slot's commands fill in, and the slot it is linked to.
@@ -22,26 +25,16 @@ typedef struct {
 
 extern u8 *g_BattleCommandQueue;
 
-extern u8 *g_BattleEntry3StringTable;
 extern u8 *g_BattleDisplayState;
 extern u8 *g_BattleSpriteColumnWork;
-extern void *g_BattleSlotStringTable;
 extern u8 *g_BattlePrimPool;
-extern u8 g_BattleCommandCodes[];
-extern u8 g_BattleCommandSlotIds[];
-extern u8 g_BattleSoundEnabled;
-// g_BattleSlotMenuStatus[0].inGear, for code that steps a byte offset
-extern u8 g_BattleSlotInGear[];
 extern BattleTargetOrder g_BattleTurnScan;
 extern u8 g_BattleAutoCommandRunning;
 extern u8 g_BattleGaugeMarkYOffsets[][6];
 extern u8 *g_BattleGraphicsWork;
 extern s32 g_BattlePrimStartIndex[];
 
-extern void *BattleAllocHeapBlock(s32, s32);
-extern void BattleSetArchive20Entry3(void);
 extern void BattleReleaseEffectSlotIfChar4(u8);
-extern void BattleWaitForArchiveSync(void);
 extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
 extern s32 ArchiveReadFileToBuffer(s32 index, u8* pBuffer, u32 arg2, u32 flags);
 extern u_int HeapFree(void* pMem);
@@ -49,16 +42,9 @@ extern void* bzero(u_char* pDst, int size);
 extern u8 *g_BattlePulseTrianglePrims;
 extern u8 g_BattleGearAttackLevel;
 extern u8 BattleFindTargetSlotInDirection(u8 arg0, u8 arg1);
-extern void BattleOpenAmmoWindow(u8 arg0);
-extern u16 BattleSlotBitMask(u8 arg0);
 extern void BattleFocusCameraOnSlots(s32 slotMask);
-extern void BattleSetHighlightedSlots(u16 arg0);
-extern void BattleClaimPartyGearArea(u8 arg0);
-extern void BattleResetSlotEffectWords(u8 arg0);
-extern void BattleReloadActorSlot(s32 index);
 extern void BattleLeaveSlotArea(u8 arg0);
 extern u8 g_BattleSlotStateFlags[];
-extern u8 g_BattleActorCharIds[];
 extern u8 g_FieldPlayerWalkmeshMaterial;
 // A u16 field of the 0x48-byte records of queued commands.
 typedef struct {
@@ -66,31 +52,12 @@ typedef struct {
     /* 0x2 */ u8 unk2[0x46];
 } BattleCommandMaskRecord; // Size: 0x48
 extern BattleCommandMaskRecord g_BattleCommandSlotMasks[];
-extern void BattleHidePulseTriangles(void);
-extern void BattleCloseAmmoWindow(u8 arg0, u8 arg1);
 extern u16 g_BattleActionRowCosts[];
-extern void BattleBuildGearActionWork(u8 arg0);
 extern void BattleBuildSpritePrimLists(); // called without a prototype
-extern void BattleBuildGearFuelDigits(u8 arg0);
 extern s32 BattleUpdateFrame(void);
-extern u8 BattlePairTargetable(u8 arg0, u8 arg1);
 extern u8 BattleClearSlotGuard(u8 arg0);
 extern void BattleRollAutoCommand(u8 arg0, u8 *pInfo, u8 *pField);
 extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
-extern void BattleResetCommandRecords(s32 arg0, s32 arg1);
-extern s32 BattleBuildPathToSlotArea(u8 from, u8 to);
-extern void BattleStartActorAction(s32 arg0, s32 arg1, s32 arg2, s32 arg3);
-extern s32 BattleAdvanceCommandStep(u8 arg0, u8 arg1);
-extern void BattlePlaySoundWithBaseId(u8 arg0);
-extern void BattleCancelActorAction(void);
-extern void BattleDrawGaugeCount(void);
-extern void BattleDrawAttackChoices(u8 arg0, u8 arg1);
-extern s32 BattleCheckCommandKeyStatusBit(u8 arg0, u8 arg1);
-extern u8 g_BattleGaugeCountdownTable[][8];
-extern void BattleQueueOneActorCommand(u8 arg0);
-extern void BattleSetSlotGuard(u8 arg0);
-extern u8 g_BattleAttackerMovedToArea;
-extern u8 g_BattleTargetSlot;
 extern u8 g_BattleExitState;
 // The 0x170-byte per-slot rows whose first halfword a queued ability spends from.
 typedef struct {
@@ -98,19 +65,6 @@ typedef struct {
     /* 0x2 */ u8 unk2[0x16E];
 } BattleSlotPoints; // Size: 0x170
 extern BattleSlotPoints g_BattleSlotMps[];
-extern u8 g_BattleCharacterRowCosts[];
-extern u8 g_BattleMenuEvent;
-extern u8 g_BattleLastMenuEvent;
-extern u8 BattleRunAbilityMenu(u8 arg0);
-extern void BattlePlaySoundIfEnabled(u8 arg0);
-extern void BattleBeginSlotApproach(u8 arg0);
-extern void BattleEnsureTargetSlotInCandidateList(u8 arg0);
-extern void BattleInitPulseTrianglePrims(void);
-extern void BattleCallInGear(u8 arg0); 
-extern u8 BattleRunItemMenu(u8 arg0);
-extern u8 BattleRunQueuedSlotCommands(u8 arg0);
-extern void BattleActivateSelectedCommand(u8 arg0);
-extern u8 g_BattleTaskListBusy;
 extern u8 g_BattleMenuEventHistory;
 // The 0x170-byte per-slot rows whose first halfword is the status mask.
 typedef struct {
@@ -122,30 +76,8 @@ extern u16 g_BattleSlotEntries[];
 // Two rows of one u16 per slot: the display values, then the countdown timers
 // (g_BattleSlotCountdownTimers, row 1).
 extern u16 g_BattleSlotCountdownStarts[][11];
-extern u16 g_BattleCommandBitMasks[];
-extern u8 g_BattleQueuedCommandsRunning;
-extern void BattleClearCommandKey(void);
 extern void BattleNoOpCallback(); // called without a prototype
-extern s32 BattleBuildMenuPagePrims(u8 arg0, u8 arg1, u8 arg2);
 extern s32 BattleHandleAttackInput(u32 arg0);
-extern u32 BattleHandleGearAttackInput(u8 arg0);
-extern void BattleAdvanceSlotMenuStateAttack(u8 arg0);
-extern void BattleAdvanceSlotMenuStateItem(u8 arg0);
-extern void BattleAdvanceSlotMenuStateGuard(u8 arg0);
-extern void BattleAdvanceSlotMenuStateAbility(u8 arg0);
-extern void BattleAdvanceSlotMenuStateCombo(u8 arg0);
-extern void BattleAdvanceSlotMenuStateSecondItem(u8 arg0);
-extern void BattleAdvanceSlotMenuStateEscape(u8 arg0);
-extern void BattleAdvanceSlotMenuStateCallGear(u8 arg0);
-extern void BattleAdvanceSlotMenuStateGearAttack(u8 arg0);
-extern void BattleAdvanceSlotMenuStateGearItem(u8 arg0);
-extern void BattleAdvanceSlotMenuStateCharge(u8 arg0);
-extern void BattleAdvanceSlotMenuStateGearAbility(u8 arg0);
-extern void BattleAdvanceSlotMenuStateGearBooster(u8 arg0);
-extern void BattleAdvanceSlotMenuStateGearSecondItem(u8 arg0);
-extern void BattleAdvanceSlotMenuStateGearEscape(u8 arg0);
-extern void BattleAdvanceSlotMenuStateGearCommand(u8 arg0);
-
 
 #define SLOT_MENU ((BattleActorSlots *)g_BattleCommandQueue)
 
@@ -223,7 +155,6 @@ void BattleAllocDrawBuffer(void) {
     *(u16 *)(g_BattleSpriteColumnWork + 0x5D9E) = 0x64;
 }
 
-
 // The stat digit sprites of one slot: rows 2..4 of 4 bytes each from 0x08 of
 // its command row, 0xFF blank, 0x83 the digit zero.
 #define STAT_DIGITS(slot) (g_BattleCommandQueue + ((slot) << 6))
@@ -264,8 +195,6 @@ void BattleSetupGearCommandPanel(u8 slot) {
         g_BattleDisplayState[0xC7] = 1;
     }
 }
-
-
 
 void BattleReleaseSpriteColumnWork(u8 slot) {
     s32 index;

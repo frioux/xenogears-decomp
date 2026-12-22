@@ -4,24 +4,16 @@
 #include "system/memory.h"
 #include "battle/actor.h"
 #include "libgear/main.h"
+#include "battle/menu.h"
+#include "battle/model.h"
+#include "battle/scene.h"
 
-extern u8 g_BattleActorDrawEnabled;
 extern BattleActor *g_BattleActors[];
 extern Temp8 *g_BattleSoundBankMain;
 extern Temp8 *g_BattleSoundBankSecondary;
-extern s16 BattleInterpolateSine(s16 angle, s16 divisor, s16 base);
-extern s16 BattleInterpolateRise(s16 angle, s16 divisor, s16 base);
-extern s16 BattleInterpolateFall(s16 angle, s16 divisor, s16 base);
-extern s16 BattleInterpolateFallClamped(s16 angle, s16 divisor, s16 base);
 extern u16 g_BattleCurrentActorSlot;
-extern u16 g_BattleCommandActorMask;
-extern u8 g_BattleBlockPool[];
-extern s32 BattleFindFirstActorInMask(void);
 extern void BattleStartOrQueueActorAction(BattleActor *pActor, BattleActor *pSource, void *pPool, s32 command);
 extern void BattleRunActorScript(BattleActor *pActor, void *pPool, s32 result, s32 frames, s32 steps);
-extern void BattleSnapActorToGround(BattleActor *pActor);
-extern s32 BattleUpdateScaledSpriteTransforms(BattleSprite* pSprites, s32 scale);
-extern s32 BattleUpdateSpriteTransforms(BattleSprite* pSprites, s32 scale);
 extern s32 BattleUpdateJointObjects(u8 *pPool, BattleSprite *pSprites, u32 blockTag, s32 scale);
 extern void BattleRunActorStepScript(BattleActor *pActor, u8 *pPool, u8 *quadIndex);
 extern BattleBlock *BattleAllocBlock(void *pPool);
@@ -374,66 +366,42 @@ typedef struct {
 } BattleActorFile; // Size: 0x1C
 
 extern BattleStageData *g_BattleStageData;
-extern MATRIX *g_BattleColorMatrix;
-extern s32 g_BattleCommandRowIndex;
 extern SpriteAnimPackage g_SpriteAnimPackageDirs6;
 extern u8 g_BattleActorActionFileBases[];
-extern u8 g_BattleCameraTweenTag;
-extern u8 g_BattleCameraTweenStatus;
-extern u8 g_BattleCameraTweenSnap;
 extern u16 g_BattleCameraTweenYaw;
 extern u16 g_BattleCameraTweenPitch;
 extern u16 g_BattleCameraTweenDistance;
-extern u16 g_BattleCameraTweenHeight;
 extern u16 g_BattleCameraTweenLookAtYaw;
 extern u16 g_BattleCameraTweenLookAtDistance;
-extern u16 g_BattleCameraTweenLookAtHeight;
-extern u16 g_BattleQueuedStageFileIndex;
-extern u8 g_BattleCameraTweensActive;
-extern u16 g_BattleDeadSlotMask;
 extern u8 g_BattleSlotRecords[][BATTLE_ACTOR_SLOT_STRIDE];
 extern SVECTOR g_BattleCameraEye;
 extern SVECTOR g_BattleCameraLookAt;
-extern u8 g_BattleStageIndex;
 extern u8 g_BattleStageLoadQueued;
 extern u8 g_FlagTimerWorkListAdds;
 extern s32 g_NumFlaggedTimerWorkListEntries;
 extern void BattleSetPartTransform(BattleActor *pActor, BattleSprite *pSprite, char flags, s16 x, s16 y, s16 z);
 extern s32 BattleApplySpriteAnimFrame(BattleSprite *pSprites, BattleAnimation *pFrame);
-extern s16 BattleComputeLocalAxisCoordinate(s32 *pAxis, VECTOR *pV0, VECTOR *pV1, s32 divisor);
 extern s32 BattleFindGroundTriangle(SVECTOR *pPoint, s32 hint, s32 arg2);
 extern void BattleFreeActorBuffer(BattleActor *pActor);
 extern void BattleFreeAllSpriteBlocks(void *pPool, BattleSprite *pSprites);
 extern void BattleFreeJointTweens(void *pPool, BattleSprite *pSprites, s32 index, u32 flags);
 extern void BattleFreeSpriteBlocksByTag(void *pPool, BattleSprite *pSprites, u8 tag);
 extern BattleAnimation *BattleGetActorActionEntry(BattleActor *pActor, u32 id, s32 *pOut);
-extern s32 BattleGetPendingTaskCount(void);
-extern void BattleRequestGearCommandRow(void);
-extern u8 BattleIsEnemyGearInSlotArea(u8 slot);
 extern void BattleModelQueueTransformCommand(BattleActor *pActor, void *pPool, BattleSprite *pSprite, u8 flags,
                                              u8 command, u8 tag, u8 blockFlags, s16 x, s16 y, s16 z, s16 dx, s16 dy, s16 dz,
                                              s16 duration);
 extern void BattleReleaseCameraTweens(void *pPool);
-extern void BattleRequestStageLoad(s16 stage);
 extern s32 BattleResolveTargetSlot(BattleActor *pActor, u32 id, s16 *pMask);
-extern void BattleSetActorFlag34(u8 slot);
-extern void BattleFollowSlotsWithCamera(void);
-extern void BattleHoldCamera(void);
 extern void BattleSetCameraTween(void *pPool, s32 index, s32 opcode, s32 tag, s16 x, s16 y, s16 z, s16 dx, s16 dy,
                                       s16 dz, s16 duration);
 extern void BattleSetPartVisibility(BattleActor *pActor, BattleSprite *pSprite, s32 flags);
 extern s32 BattleSetupSpriteKeyframeObjects(void *pPool, BattleSprite *pSprites, BattleAnimation *pFrame, u32 flags,
                                             s32 tag);
-extern void BattleTickCountersAndFreeExtraActor(void);
 extern s32 BattleQueueSpriteKeyframeTweens(void *pPool, BattleSprite *pSprites, BattleAnimation *pFrame, u32 frames, u32 arg4,
                          u32 arg5, s32 arg6);
 extern s32 BattleSetupSpriteKeyframeObjectsKeepPose(void *pPool, BattleSprite *pSprites, BattleAnimation *pFrame, u32 flags, s32 tag);
-extern void BattleFreeActor(s32 slot);
 extern int abs(int value);
 extern int rand(void);
-extern s32 BattleFindTriangleContainingPoint(SVECTOR *pPoint);
-extern s32 BattleProjectPointOntoIndexedTriangle(s32 arg0, s32 index, s32 arg2);
-extern void BattleShowCommandResultsIfStateExists(void);
 extern void BattleFreeTextureAnimation(Temp8 *pTexture);
 extern void BattleInitializeTextureAnimation(Temp8 *pTexture, Temp8 *pSource, u16 mode, u32 effects, MATRIX *pRows, s16 x0, s16 y0,
                           s16 color0, s16 x1, s16 y1, s16 color1, s16 x, s16 y, u32 width, u32 height,
@@ -2075,9 +2043,7 @@ typedef struct {
 
 extern BattleSlotFiles g_BattleSlotFileCount[];
 extern BattleLight g_BattleLights[];
-extern u8 g_BattleTrailQuadPool[];
 extern SpriteAnimPackage g_SpriteAnimPackageDirs5;
-extern s32 BattleIsActorResultAllowed(s32 arg0, s32 arg1);
 extern void BattleCreateModelPartTask(void *pAnimFile, s32 animIndex, void *pOffset, s16 direction, s16 scale,
                                       BattleStepAnimCommand *pInfo, BattleActor *pModel);
 extern void BattleStopSpriteTrail(); // called without a prototype

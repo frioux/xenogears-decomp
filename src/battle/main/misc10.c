@@ -1,5 +1,7 @@
 #include "common.h"
 #include "main/game.h"
+#include "battle/menu.h"
+#include "battle/script.h"
 
 // The battle actor slots: g_BattleSlotRecordFlags holds a 0x1C-byte record per slot, and the loops here walk
 // the non-party ones. Same value as include/battle/actor.h's BATTLE_ACTOR_SLOT_COUNT; duplicated
@@ -42,10 +44,8 @@ typedef struct {
 
 extern u8 g_BattleSlotRecordFlags[];
 extern BattleTableEntry g_BattleSlotEntries[];
-extern u8 g_BattleActorCharIds[];
 extern u8 *g_BattleDisplayState;
 extern BattleStatusEntry g_BattleAreaOccupancy[];
-extern u16 g_BattleLivingSlotMask;
 extern BattleSlotRegs g_BattleSlotRegs[];
 
 s32 BattleWordRegLeImm(u8 **ppCommand, u8 slot) {
@@ -180,7 +180,6 @@ s32 BattleActorSlotHasFlag80(u8 actorIndex) {
 // byte grid pArgs (0x100 bytes of 8-byte rows) as their second argument.
 extern u8 g_BattleCommandArgs[];
 
-
 extern void BattleByteRegAddClamp(u8 **ppCommand, u8 slot);
 extern void BattleByteRegAddImmClamp(u8 **ppCommand, u8 slot);
 extern void BattleByteRegAnd(u8 **ppCommand, u8 slot);
@@ -200,9 +199,6 @@ extern void BattleByteRegSubClamp(u8 **ppCommand, u8 slot);
 extern void BattleByteRegSubImmClamp(u8 **ppCommand, u8 slot);
 extern void BattleByteRegXor(u8 **ppCommand, u8 slot);
 extern void BattleByteRegXorImm(u8 **ppCommand, u8 slot);
-extern void BattleClearByteRegs(u8 slot);
-extern void BattleClearSlotAmountSetState4(u8 slot);
-extern void BattleClearWordRegs(u8 slot);
 extern void BattleDwordRegDivImm(u8 **ppCommand, u8 slot);
 extern void BattleAreaPairValueStoreImm(u8 **ppCommand);
 extern void BattleGridCopyRow(u8 **ppCommand, u8 *pArgs);
@@ -226,8 +222,6 @@ extern void BattlePickActorSlotInGear(u8 **ppCommand, u8 slot);
 extern void BattleResetCountdowns();
 extern void BattleSetForcedTurnSlot(u8 **ppCommand, u8 slot);
 extern void BattleSetActorSlotFlagsAndArea(u8 **ppCommand, s32 slot);
-extern void BattleSlotSetByteField(u8 **ppCommand, u8 slot);
-extern void BattleSlotSetWordField(u8 **ppCommand, u8 slot);
 extern void BattleDwordRegSetFromWordReg(u8 **ppCommand, u8 slot);
 extern void BattleSlotStoreWord0(u8 **ppCommand, u8 slot);
 extern void BattleSlotStoreWord7A(u8 **ppCommand, u8 slot);
@@ -242,7 +236,6 @@ extern void BattleStorePartySlotSameAreaCount(u8 **ppCommand, u8 slot);
 extern void BattleStorePartySlotInAreaCount(u8 **ppCommand, u8 slot);
 extern void BattleStoreCommandUseCount(u8 **ppCommand, u8 slot);
 extern void BattleStoreGoldWord32(u8 **ppCommand, u8 slot);
-extern void BattleByteRegSetFromAreaPair(u8 **ppCommand, u8 slot);
 extern void BattleDwordRegSetSlotState(u8 **ppCommand, u8 slot);
 extern void BattleWordRegAddClamp(u8 **ppCommand, u8 slot);
 extern void BattleWordRegAddImmClamp(u8 **ppCommand, u8 slot);
@@ -296,7 +289,6 @@ extern void BattleDwordRegSub(u8 **ppCommand, u8 slot);
 extern void BattleDwordRegMulImm(u8 **ppCommand, u8 slot);
 extern void BattleSetPartyCommandDisabled(); // called without a prototype
 
-extern void BattleScriptCursorSkipWord(u8 **ppCommand);
 // Comparison opcodes whose definitions live in misc9.c.
 extern s32 BattleByteRegEqImm(u8 **ppCommand, u8 slot);
 extern s32 BattleWordRegEqImm(u8 **ppCommand, s32 slot);
@@ -759,8 +751,6 @@ s32 BattleScriptEvalCondition(u8 **pCursor, u8 slot) {
     }
     return result;
 }
-
-
 
 void BattleReleaseEffectSlotIfChar4(u8 slot) {
     if (g_BattleActorCharIds[slot] == 4 && g_BattleDisplayState[0x8E] != 0) {

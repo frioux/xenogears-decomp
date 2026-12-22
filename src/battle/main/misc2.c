@@ -3,6 +3,7 @@
 #include "battle/battle_work.h"
 #include "battle/actor.h"
 #include "battle/draw.h"
+#include "battle/menu.h"
 
 // Packages the panel list built at gfx+0x46A0 holds; BattleAddSpriteColumnPrimLists
 // adds all of them every frame.
@@ -69,25 +70,15 @@ typedef struct {
     /* 0x5DA2 */ u16 columnCounter;     // frames the 0x4CE0 list has been drawn for
 } BattleSpriteColumnWork; // Size: 0x5DA4
 
-
 extern u8 g_DebugPageIndex;
 extern BattleGraphicsWork *g_BattleGraphicsWork;
-extern u8 g_BattleDisplayMode;
-extern u8 g_BattleFrameDrawSuppressed;
-extern u8 *g_BattleCurOT[];
 extern s32 g_BattleRenderString;
 extern BattlePrimPool *g_BattlePrimPool;
 extern s32 g_BattlePrimStartIndex[];
 extern void *g_BattleSpriteArchive;
 extern BattleWork *g_BattleDisplayState;
 extern BattlePulseWork *g_BattlePulseTrianglePrims;
-extern u16 g_BattleSlotScreenOrigins[];
-extern u8 g_BattleSlotPageIndex;
-extern u8 g_BattleActorCharIds[];
 extern BattleSpriteColumnWork *g_BattleSpriteColumnWork;
-extern u8 g_BattleSlotActorIds[];
-// g_BattleSlotMenuStatus[0].inGear, for code that steps a byte offset
-extern u8 g_BattleSlotInGear[];
 // the per-slot table family (stride 0x170) seen from the slot's value pair:
 // g_BattleSlotFuels is the slot's current value, g_BattleSlotMaxFuels the value it is filled to
 extern BattleTableEntry g_BattleSlotFuels[];
@@ -95,12 +86,8 @@ extern BattleTableEntry g_BattleSlotMaxFuels[];
 // the same table family seen from its other fields: the entry's +0x50 word and the
 // two +0xA8 words, indexed 0xB8 words apart (the 0x170-byte stride)
 extern u16 g_BattleSlotEntries[];
-extern u16 g_BattleSlotActiveEffectFlags3[];
-extern u16 g_BattleSlotAccessoryEffectFlags3[];
 extern s16 g_BattleSlotCountdownTimers[];
 extern BattleSlotGraphics *g_BattleSlotGraphics[];
-
-extern u8 g_BattlePrimBuffer[];
 
 extern BattleDrawState g_BattleDrawState __asm__("g_BattleCurOT");
 
@@ -155,12 +142,7 @@ typedef struct {
 extern u8 g_BattleSlotActorIdRows[][0x1C] __asm__("g_BattleSlotActorIds");
 
 extern s32 func_8002675C(void *pDir, s32 index, void *pPrims, s32 context, s16 x, s16 y, s16 scale);
-extern void BattleSetPolyFT4RectH13(POLY_FT4 *p, u16 x, u16 y, u8 u, u8 v, u8 dx);
 extern void BattleAddPrimListToOT(u8 *pDest, s32 packageCount, s32 primStart);
-extern void BattleRenderSlotHpAndMaxHpDigits(s32 index, u8 shadeMode);
-extern void BattleRenderSlotGearHpDigits(s32 index, u8 shadeMode);
-extern s32 BattleBuildSlotHpDigits(s32 index, u8 inGear);
-extern void BattleRenderSlotGaugeDigits(s32 index);
 extern s32 func_80025FA8(void *pDir, s32 id, u8 *pPrim, s32 context, u16 x, u16 y, u16 u, u16 v, u16 w);
 
 // Adds every visible part of the battle HUD to the ordering table.

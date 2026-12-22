@@ -4,6 +4,8 @@
 #include "battle/battle_work.h"
 #include "psyq/libgpu.h"
 #include "battle/draw.h"
+#include "battle/combat.h"
+#include "battle/menu.h"
 
 // Owned by include/system/menu.h, which this unit does not include.
 #define MENU_ITEM_DESC_IMAGE_BUFFER_SIZE 0x618
@@ -106,16 +108,11 @@ typedef struct {
     /* 0x0FC */ s32 menuColumnPackageCount;
 } BattleSpriteWork;
 
-
-extern u8 g_BattleActorCharIds[];
-extern u16 g_BattleSavedDisabledCommands[];
 extern BattleSpriteWork *g_BattleDisplayState;
-extern u8 g_BattleCurSlotIndex;
 extern BattleWorkBlock *g_BattleCurWorkBlock;
 extern BattleGraphicsWork *g_BattleGraphicsWork;
 extern s32 g_BattlePrimStartIndex[];
 extern BattleDrawState g_BattleDrawState __asm__("g_BattleCurOT");
-
 
 // One status row's rendered name image.
 typedef struct {
@@ -125,22 +122,10 @@ extern BattleRow *g_BattleCurrentRow;
 extern BattleTableEntry *g_BattleTargetSlotEntry;
 extern BattleTableEntry g_BattleWorkBlock[];
 extern s32 g_BattleSlotAmounts[];
-extern u8 g_BattleSlotStates[];
 extern u16 g_BattleRevivedSlotFlags;
 extern BattleTableEntry *g_BattleActingSlot;
-// g_BattleSlotMenuStatus[0].inGear, for code that steps a byte offset
-extern u8 g_BattleSlotInGear[];
-extern u8 g_BattleValueDigits[];
 extern u16 g_SystemPalette1;
 extern u16 g_SystemPalette2;
-extern u8 g_BattleGearActionRows[];
-extern u8 g_BattleCharacterActionRows[];
-extern u8 g_BattleActionRowIconSprites[];
-extern u8 g_BattleActionRowIconAltPalettes[];
-extern u8 g_BattleActionRowIconUs[];
-extern u8 g_BattleActionRowIconVs[];
-extern u8 g_BattleSlotInGear[];
-extern void *g_BattleSlotStringTable;
 extern u8 g_BattleComboMenuSpriteIds[];  // 16 sprite ids, one per battle party column
 extern s16 g_BattleComboSpriteXs[][2];
 extern s16 g_BattleComboSpriteYs[][2];
@@ -148,68 +133,36 @@ extern s16 g_BattleComboSpriteYs[][2];
 void BattleReleaseEffectSlotIfChar4(); // called without a prototype
 void BattleRestoreEtherRowTargets(u8, u8);
 void BattleDrawAbilityTitle(u8, u8, s32);
-void BattleParseNumberToDigits(u32);
-void BattleSetPolyFT4RectH13(POLY_FT4 *, u16, u16, u8, u8, u8);
-void BattleSetPolyFT4Rect(POLY_FT4 *, s16, s16, u8, u8, s16, s16);
 s32 BattleGetEtherSuccessPercent(); // called without a prototype
 void BattleDrawAbilityIcons(u8, u8, u8);
 void BattleDrawAbilityDescription(u8, u8, u8);
 void BattleDrawActionRowIcons(u8, u8);
 void BattleDrawSlotCommandDescription(u8, u8);
 s32 BattleDrawSpritePackage(s32, u8 *, s16, s16);
-u16 BattleMaskHasStatusBit(u16, u8);
-extern void *BattleAllocTextBuffer(s32);
 extern u8 *GetStringEntry(u8 *, s32);
 extern s32 SystemRenderStringEntry(u8 *, void *, s32, s32);
-extern void BattleLoadImageAndSync(RECT *, u_long *);
-extern u8 *g_BattleEntry3StringTable;
-extern u8 g_BattleSlotGearIds[];
-extern u8 g_BattleActingSlotIndex;
-extern u8 g_BattleAmountThirdFlag;
-extern s32 BattleRollHitResult(void);
 extern s16 BattleComputeActionAttackValue(void);
-extern s16 BattleComputeActionDefenseValue(void);
-extern void BattleApplyElementAffinity(u16 *, u16 *, u8 *);
-extern void BattleAllocPacketPrimitives(void);
-extern void BattleLoadActionRowGraphics(void);
 extern s32 GetStringEntryFromBank(s32, s32);
 extern void *GetStringEntryFromBank34(s32);
 extern u_long *GetStringEntryFromBank12(s32);
 extern u_long *g_BattleDigitImageBuffers[];
 void BattleBuildMenuColumnPackages(u8, u8 *);
-extern u_long *g_BattleTextWorkspace;
 extern void* bzero(u_char* pDst, int size);
 extern u_int HeapFree(void* pMem);
 extern u8 *g_BattleCommandQueue;
-extern u8 g_BattleComboPickedCells[];
-extern u16 g_BattleCommandBitMasks[];
 extern u8 *g_BattleCurSlotState;
 extern BattleSlotState *g_BattleActingSlotState;
-extern u8 *g_BattleTargetAttackLevel;
 extern u16 g_BattleActionSlotMask[]; // the array view keeps its address in a register across both guard reads, as retail does
 extern void *g_BattleActionHandlers[];
 extern u8 g_BattleActionRowResult; // cleared by BattleRunCurrentActionRow ahead of the row, and what it returns
-extern u8 g_BattleOutOfAmmoFlag;
-void BattleClearAllSlotStates(void);
-void BattleRunGearActionRow(void);
-void BattleSetEtherRowsTargetParty(u8);
 void BattleAccumulateDamageTaken(void);
-void BattleRollWeakenedEther(void);
-void BattleRollCounterAttack(void);
-void BattleApplyActorConditionTimer(void);
-void BattleApplyScriptConditionTimer(void);
-void BattleStoreLastActionInfo(void);
 void BattleRollStripTargetEffects(void);
 void BattleResolveSlotActionState(void);
-extern void BattleBuildMenuColumnFrame(s32, s32, s32, s32, u8);
-extern void BattleDrawMpPanel(u8);
 extern s32 BattleUpdateFrame(void);
 extern void *GetStringEntryFromBank14(s32);
 extern void *GetWeaponName(s32);
 extern void BattleInitSlotGraphics(s32 slotIndex, s32 x, s32 y, s32 width, u16 height, u8 expand, u8 updateFrame);
 extern void *GetStringEntryFromBank30(s32);
-extern u8 g_BattleCharacterRowCosts[];
-extern u8 g_BattleGearRowCosts[];
 
 // The largest amount the current action may deal; the tail of BattleComputeActionAmount clamps to it.
 
