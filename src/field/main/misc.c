@@ -747,14 +747,6 @@ typedef struct {
     u32 unk130_28 : 4;
 } ActorClutBitsView;
 
-// 97.71% (284 bytes vs 280). Flag words 0x12C/0x130 are bitfields and type is u16. Residual: we
-// emit 'li a0,1' for the first call up in the index load's delay slot (nop left in the jal slot).
-// Lead: an empty do{}while(0) before 'type =' gives 280 bytes / 70 insns, leaving only the 'addiu
-// sp' position (94.14%); it is a probe. do-while blocks around other statement ranges and a 5 min
-// permuter run did not help.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_800888A4);
-#else
 void func_800888A4(void) {
     SpriteData* pSpriteData;
     ActorData* pCurActor;
@@ -773,7 +765,6 @@ void func_800888A4(void) {
     ((ActorClutBitsView*)pCurActor)->clutRectCount = 1;
     pCurActor->scriptInstructionPointer += 5;
 }
-#endif
 
 
 
@@ -786,12 +777,6 @@ void func_800888A4(void) {
 
 
 
-// 98.50% (432 bytes vs 428). Same residual as func_800888A4: 'li a0,1' is scheduled into the first
-// load delay slot. Lead (probe): an empty do{}while(0) before 'type =' gives 428 bytes, 'addiu sp'
-// misplaced (96.17%).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_800889BC);
-#else
 void func_800889BC(void) {
     SpriteData* pSpriteData;
     u16 type;
@@ -818,7 +803,6 @@ void func_800889BC(void) {
     pCurActor->scriptInstructionPointer += 9;
     ((ActorClutBitsView*)pCurActor)->clutRectCount = 2;
 }
-#endif
 
 
 
