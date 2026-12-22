@@ -493,7 +493,10 @@ arguments after the GTE command and gcc materialises them in the entry block.
 - Matching means `make check` passes. Never edit `config/checksum.sha`,
   `expected/`, or the extracted binaries to make it pass.
 - No inline assembly in game code, no `#pragma`s, no per-function compiler flags.
-  A function either matches as C or stays `INCLUDE_ASM`.
+  A function either matches as C or stays `INCLUDE_ASM`. Assembly is allowed only
+  inside a header macro that reproduces a macro of the original source: the Psy-Q
+  GTE macros (`include/psyq/inline_c.h`, `inline_o.h`) and the stack switch pair
+  `SetTempStack` / `ResetTempStack` (`include/system/temp_stack.h`).
 - Do not hard-code addresses in C; name the symbol in `symbol_addrs` instead.
 - Do not edit `tools/gcc-*`, `tools/maspsx` (submodule) or `tools/gears/prebuilt`.
 - Do not commit anything from `disc/`.
