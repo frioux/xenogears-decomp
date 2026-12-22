@@ -64,6 +64,8 @@ segments:
       - [0xC8, .rodata, main/misc3]
       - [0xE0, rodata]
       - [0xFC, .rodata, main/misc9]
+      # func_801E05D0's jump table is followed by a zero word that C does not emit.
+      - [0x188, rodata]
       - [0x18C, .rodata, main/misc10]
       # The four zero bytes after main/misc10's last jump table: retail's jtbl_801C522C
       # carries a trailing zero word that the seven-case `switch` in func_801E3ECC

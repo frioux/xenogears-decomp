@@ -1798,13 +1798,6 @@ void MenuReturnWeaponToInventory(u_char arg0, u_char arg1) {
 // animation, and group (toggled by LEFT/RIGHT on character id 4 and by a successful equip)
 // selects the weapon or accessory page whose four row y's are g_MenuEquipmentSlotRowY[group][slot].
 // Slot 0 is the weapon, 1..3 the accessories; for gears with group != 0 slots 1 and 2 are skipped.
-// PARKED byte-exact (2472 bytes), only a config line is missing: add '- [0x188, rodata]' before
-// main/misc10's [0x18C, .rodata] in config/menu.yaml (the C jump table lacks retail's trailing zero
-// word), then un-park. With that line check_bin.sh menu prints OK; without it every address after
-// the table moves by 4.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801E05D0);
-#else
 void func_801E05D0(u_char arg0, u_char arg1, u_char arg2) {
     u8 active;
     u8 needsOpen;
@@ -2045,4 +2038,3 @@ void func_801E05D0(u_char arg0, u_char arg1, u_char arg2) {
     MenuHidePointerCursors();
     MenuFreeArrowCursor(0);
 }
-#endif
