@@ -3017,15 +3017,6 @@ void LibGearRotateModelOffsets(Model** pModels) {
 }
 
 
-// One textured trail segment func_801E1A14 builds (stride 0x58): the texture rows the
-// segment covers, then the two Gouraud triangles that span them.
-typedef struct {
-    /* 0x0 */ s16 unk0;
-    /* 0x2 */ s16 unk2;
-    /* 0x4 */ s16 unk4;
-    /* 0x6 */ s16 unk6;
-    /* 0x8 */ POLY_GT3 polys[2];
-} LibGearTrailSegment; // Size: 0x58
 
 // objdiff 71.13% (2260 bytes against retail's 2276; 565 of 569 instructions; frame 0x130
 // == retail's). This body is battle/main/misc23's func_800A7064 park ported 1:1
@@ -3385,12 +3376,210 @@ void func_801E1A14(Temp9* pEntry, u16* pCur, s32 rowBase, s32 scale, s32 texX, s
 }
 #endif
 
+// Swings one hanging strip's points, keeps them out of its spheres and above the ground, then
+// lights and draws the triangles between them. battle/main/misc23 func_800A7948 is the same body.
+void func_801E22F8(Temp9* pEntry, SVECTOR* pVector, MATRIX* pMatrix, u_long* pOt, s32 packetIndex, s32 scale,
+                   s16 ground) {
+    VECTOR d;
+    SVECTOR normal;
+    VECTOR a;
+    VECTOR b;
+    VECTOR c;
+    SVECTOR unused; // never read; its 8 bytes are part of the frame
+    CVECTOR color;
+    s32 flag;
+    s32 opz;
+    s32 otz;
+    Temp9Point* pPoint;
+    LibGearTrailSegment* pSeg;
+    Temp9Section* pSection;
+    s32 i;
+    s32 len;
+    s16 radius;
 
+    if (pEntry->pVectors == NULL) {
+        return;
+    }
+    color.cd = pEntry->pSegments->polys[0].code;
+    for (i = 0; i < pEntry->numVectors; i++) {
+        for (pPoint = pEntry->pPoints[i]; pPoint->swingWeight != 0; pPoint++) {
+            d.vx = pPoint[1].x - pPoint->x + pVector->vx;
+            d.vy = pPoint[1].y - pPoint->y + pVector->vy + pPoint->yOffset;
+            d.vz = pPoint[1].z - pPoint->z + pVector->vz;
+            len = SquareRoot0(d.vx * d.vx + d.vy * d.vy + d.vz * d.vz);
+            if (len != 0) {
+                d.vx = (d.vx << 8) / len;
+                d.vy = (d.vy << 8) / len;
+                d.vz = (d.vz << 8) / len;
+            } else {
+                d.vx = 0;
+                d.vy = 0;
+                d.vz = 0;
+            }
+            pPoint[1].x = pPoint->x + pPoint->swingWeight * d.vx * scale / 0x100000;
+            pPoint[1].y = pPoint->y + pPoint->swingWeight * d.vy * scale / 0x100000;
+            pPoint[1].z = pPoint->z + pPoint->swingWeight * d.vz * scale / 0x100000;
+            if (ground < pPoint[1].y) {
+                pPoint[1].y = ground;
+            }
+            for (flag = 0, pSection = pEntry->pSections; flag < pEntry->numSections; flag++, pSection++) {
+                d.vx = pPoint[1].x - pSection->x;
+                d.vy = pPoint[1].y - pSection->y;
+                d.vz = pPoint[1].z - pSection->z;
+                len = SquareRoot0(d.vx * d.vx + d.vy * d.vy + d.vz * d.vz);
+                radius = pSection->radius * scale / 4096;
+                if (len < radius) {
+                    if (len != 0) {
+                        d.vx = pSection->x + radius * d.vx / len;
+                        d.vy = pSection->y + radius * d.vy / len;
+                        d.vz = pSection->z + radius * d.vz / len;
+                    } else {
+                        d.vx = pSection->x;
+                        d.vy = pSection->y;
+                        d.vz = pSection->z;
+                    }
+                    d.vx -= pPoint->x;
+                    d.vy -= pPoint->y;
+                    d.vz -= pPoint->z;
+                    len = SquareRoot0(d.vx * d.vx + d.vy * d.vy + d.vz * d.vz);
+                    if (len != 0) {
+                        d.vx = (d.vx << 8) / len;
+                        d.vy = (d.vy << 8) / len;
+                        d.vz = (d.vz << 8) / len;
+                    } else {
+                        d.vx = 0;
+                        d.vy = 0;
+                        d.vz = 0;
+                    }
+                    pPoint[1].x = pPoint->x + pPoint->swingWeight * d.vx * scale / 0x100000;
+                    pPoint[1].y = pPoint->y + pPoint->swingWeight * d.vy * scale / 0x100000;
+                    pPoint[1].z = pPoint->z + pPoint->swingWeight * d.vz * scale / 0x100000;
+                }
+            }
+        }
+    }
 
+    pPoint = pEntry->pPoints[0];
+    for (i = 0; i < pEntry->numPoints; pPoint++, i++) {
+        pPoint->numNormals = 0;
+        pPoint->nx = 0;
+        pPoint->ny = 0;
+        pPoint->nz = 0;
+    }
 
+    pSeg = pEntry->pSegments;
+    pPoint = pEntry->pPoints[0];
+    for (i = 0; i < pEntry->numSegments; i++, pSeg++) {
+        a.vx = pPoint[pSeg->unk0].x - pPoint[pSeg->unk2].x;
+        a.vy = pPoint[pSeg->unk0].y - pPoint[pSeg->unk2].y;
+        a.vz = pPoint[pSeg->unk0].z - pPoint[pSeg->unk2].z;
+        b.vx = pPoint[pSeg->unk0].x - pPoint[pSeg->unk4].x;
+        b.vy = pPoint[pSeg->unk0].y - pPoint[pSeg->unk4].y;
+        b.vz = pPoint[pSeg->unk0].z - pPoint[pSeg->unk4].z;
+        gte_ldopv1_gpr(&a);
+        gte_ldopv2(&b);
+        gte_nop();
+        gte_nop();
+        gte_op0_b();
+        gte_stlvnl(&c);
+        c.vx /= 8;
+        c.vy /= 8;
+        c.vz /= 8;
+        VectorNormal(&c, &a);
+        pPoint[pSeg->unk0].nx += a.vx;
+        pPoint[pSeg->unk0].ny += a.vy;
+        pPoint[pSeg->unk0].nz += a.vz;
+        pPoint[pSeg->unk0].numNormals++;
+        pPoint[pSeg->unk2].nx += a.vx;
+        pPoint[pSeg->unk2].ny += a.vy;
+        pPoint[pSeg->unk2].nz += a.vz;
+        pPoint[pSeg->unk2].numNormals++;
+        pPoint[pSeg->unk4].nx += a.vx;
+        pPoint[pSeg->unk4].ny += a.vy;
+        pPoint[pSeg->unk4].nz += a.vz;
+        pPoint[pSeg->unk4].numNormals++;
+    }
 
+    pPoint = pEntry->pPoints[0];
+    for (i = 0; i < pEntry->numPoints; i++, pPoint++) {
+        pPoint->nx /= pPoint->numNormals;
+        pPoint->ny /= pPoint->numNormals;
+        pPoint->nz /= pPoint->numNormals;
+    }
 
-INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E22F8);
+    SetRotMatrix(pMatrix);
+    SetTransMatrix(pMatrix);
+    pSeg = pEntry->pSegments;
+    pPoint = pEntry->pPoints[0];
+    for (i = 0; i < pEntry->numSegments; i++) {
+        gte_ldv3((SVECTOR*)&pPoint[pSeg->unk0].x, (SVECTOR*)&pPoint[pSeg->unk2].x,
+                 (SVECTOR*)&pPoint[pSeg->unk4].x);
+        gte_rtpt();
+        flag = 0;
+        gte_stflg(&flag);
+        if (!(flag & 0x40000)) {
+            gte_nclip();
+            gte_stopz(&opz);
+            gte_stsxy3(&pSeg->polys[packetIndex].x0, &pSeg->polys[packetIndex].x1, &pSeg->polys[packetIndex].x2);
+            gte_nop();
+            gte_nop();
+            gte_avsz3_b();
+            gte_stotz(&otz);
+            otz >>= g_GfxOTDepthShift;
+            if (opz < 0) {
+                color.r = pEntry->red0;
+                color.g = pEntry->green0;
+                color.b = pEntry->blue0;
+                normal.vx = pPoint[pSeg->unk0].nx;
+                normal.vy = pPoint[pSeg->unk0].ny;
+                normal.vz = pPoint[pSeg->unk0].nz;
+            } else {
+                color.r = pEntry->red1;
+                color.g = pEntry->green1;
+                color.b = pEntry->blue1;
+                normal.vx = -pPoint[pSeg->unk0].nx;
+                normal.vy = -pPoint[pSeg->unk0].ny;
+                normal.vz = -pPoint[pSeg->unk0].nz;
+            }
+            gte_ldv0(&normal);
+            gte_ldrgb(&color);
+            gte_nop();
+            gte_nop();
+            gte_nccs_b();
+            gte_strgb(&pSeg->polys[packetIndex].r0);
+            if (opz < 0) {
+                normal.vx = pPoint[pSeg->unk2].nx;
+                normal.vy = pPoint[pSeg->unk2].ny;
+                normal.vz = pPoint[pSeg->unk2].nz;
+            } else {
+                normal.vx = -pPoint[pSeg->unk2].nx;
+                normal.vy = -pPoint[pSeg->unk2].ny;
+                normal.vz = -pPoint[pSeg->unk2].nz;
+            }
+            gte_ldv0(&normal);
+            gte_nop();
+            gte_nop();
+            gte_nccs_b();
+            gte_strgb(&pSeg->polys[packetIndex].r1);
+            if (opz < 0) {
+                normal.vx = pPoint[pSeg->unk4].nx;
+                normal.vy = pPoint[pSeg->unk4].ny;
+                normal.vz = pPoint[pSeg->unk4].nz;
+            } else {
+                normal.vx = -pPoint[pSeg->unk4].nx;
+                normal.vy = -pPoint[pSeg->unk4].ny;
+                normal.vz = -pPoint[pSeg->unk4].nz;
+            }
+            gte_ldv0(&normal);
+            gte_nop();
+            gte_nop();
+            gte_nccs_b();
+            gte_strgb(&pSeg->polys[packetIndex].r2);
+            addPrim(&pOt[otz], &pSeg->polys[packetIndex]);
+            pSeg++;
+        }
+    }
+}
 
 void LibGearFreeModelEntry(Temp9* pEntry) {
     if (pEntry->pVectors != NULL) {
