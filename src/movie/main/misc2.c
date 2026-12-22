@@ -93,7 +93,7 @@ typedef struct {
     /* 0x2 */ u16 unk2;
     /* 0x4 */ u16 unk4;
     /* 0x6 */ u16 unk6;
-    /* 0x8 */ volatile u32 frameIndex;
+    /* 0x8 */ u32 frameIndex;
 } MovieFileHeader; // Size: 0xC
 
 // The stream slot is the 0x138-byte record that starts 0x18 bytes into each of the
@@ -179,15 +179,6 @@ void MovieClearFrameBuffer(void) {
     DrawSync(0);
 }
 
-/* Parked at 96.91% (1532 bytes against retail's 1528). Retail loads 0x160 inside
-   both scan loops (lhu v1,0(s1); ori v0,0x160; bne); ours hoists it into a saved
-   register per loop (li s5 / li s6), which also swaps nBest and nSectorSize
-   (s6/s7). The CD path's second found-check also lacks retail's duplicated sltu in
-   the bne delay slot. No better: inline next-sector or magic-test helpers, an
-   else arm, a one-case switch, goto loops (95.97). gcc 2.7.2 is 94.65. */
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/movie/nonmatchings/main/misc2", func_80074BA4);
-#else
 s32 func_80074BA4(s32 nFrame) {
     u8 buffer[0x1000];
     MovieFileHeader* pHeader;
@@ -203,13 +194,12 @@ s32 func_80074BA4(s32 nFrame) {
     s32 nFrameSize;
     s32 nSize;
     s32 nScan;
-    s32 nUnk4;
     s32 nRead;
 
     state = g_MovieStreamArchiveSection;
     nBest = 0;
     if (state == 0) {
-        ArchiveSetIndex(0x18, 0);
+        ArchiveSetIndex(ARCHIVE_DIR_MOVIES, 0);
         if (g_MovieStreamFileIndex >= (s16)ArchiveDecodeSizeAbsolute(2)) {
             return;
         }
@@ -219,7 +209,7 @@ s32 func_80074BA4(s32 nFrame) {
         nHeaderSize = 0x20;
         nHeaderSkip = 0;
     } else if (state == 1) {
-        ArchiveSetIndex(0x18, 1);
+        ArchiveSetIndex(ARCHIVE_DIR_MOVIES, 1);
         if (g_MovieStreamFileIndex >= (s16)ArchiveDecodeSizeAbsolute(1)) {
             return;
         }
@@ -245,42 +235,45 @@ s32 func_80074BA4(s32 nFrame) {
         PClseek(nHandle, nSize * nSectorSize, 0);
         nRead = PCread(nHandle, buffer, nHeaderSize);
         if (pHeader->frameIndex == nFrame && nRead != 0) {
-            goto found_hdd;
-        }
-        if (pHeader->frameIndex < nFrame && nBest < nSize && nRead != 0) {
-            nBest = nSize;
-        }
-        nSize = (nFrame - 1) * nFrameSize - (nFrame - 1) / 4;
-        nSize += nSize / 7;
-        PClseek(nHandle, nSize * nSectorSize, 0);
-        nRead = PCread(nHandle, buffer, nHeaderSize);
-        pHeader = (MovieFileHeader*)(buffer + nHeaderSkip);
-        if (pHeader->frameIndex == nFrame && nRead != 0) {
-        found_hdd:
-            if (pHeader->unk4 != 0) {
-                nSize -= pHeader->unk4;
-                nScan = nSize - 2;
-                goto scan_hdd;
+            if (pHeader->unk4 == 0) {
+                goto hdd_done;
             }
-            goto hdd_done;
+            nSize -= pHeader->unk4;
+            nScan = nSize - 2;
         } else {
             if (pHeader->frameIndex < nFrame && nBest < nSize && nRead != 0) {
                 nBest = nSize;
             }
-            nScan = (nFrameSize - 1) * (nFrame - 1);
-            if (nBest > 0) {
-                nScan = nBest;
+            nSize = (nFrame - 1) * nFrameSize - (nFrame - 1) / 4;
+            nSize += nSize / 7;
+            PClseek(nHandle, nSize * nSectorSize, 0);
+            nRead = PCread(nHandle, buffer, nHeaderSize);
+            pHeader = (MovieFileHeader*)(buffer + nHeaderSkip);
+            if (pHeader->frameIndex == nFrame && nRead != 0) {
+                if (pHeader->unk4 == 0) {
+                    goto hdd_done;
+                }
+                nSize -= pHeader->unk4;
+                nScan = nSize - 2;
+            } else {
+                if (pHeader->frameIndex < nFrame && nBest < nSize && nRead != 0) {
+                    nBest = nSize;
+                }
+                nScan = (nFrameSize - 1) * (nFrame - 1);
+                if (nBest > 0) {
+                    nScan = nBest;
+                }
             }
         }
-    scan_hdd:
-        pHeader = (MovieFileHeader*)(buffer + nHeaderSkip);
         for (;;) {
             nSize = nScan;
-            PClseek(nHandle, nScan * nSectorSize, 0);
+            PClseek(nHandle, nSize * nSectorSize, 0);
             nRead = PCread(nHandle, buffer, nHeaderSize);
-            nScan = nSize + 1;
-            if (pHeader->magic == 0x160) {
+            pHeader = (MovieFileHeader*)(buffer + nHeaderSkip);
+            if (pHeader->magic == MOVIE_FILE_HEADER_MAGIC) {
                 nScan = nSize + (pHeader->unk6 - pHeader->unk4);
+            } else {
+                nScan = nSize + 1;
             }
             if (pHeader->frameIndex == nFrame) {
                 break;
@@ -305,45 +298,47 @@ s32 func_80074BA4(s32 nFrame) {
         ArchiveReadFileFromCdSector(ArchiveDecodeSector(nFileIndex) + nSize, buffer, 0x800, 0, 0);
         ArchiveCdDataSync(0);
         if (pHeader->frameIndex == nFrame && nSize < nCount) {
-            nUnk4 = pHeader->unk4;
-            goto found_cd;
-        }
-        if (pHeader->frameIndex < nFrame && nBest < nSize && nSize < nCount) {
-            nBest = nSize;
-        }
-        nSize = (nFrame - 1) * nFrameSize - (nFrame - 1) / 4;
-        nSize += nSize / 7;
-        ArchiveReadFileFromCdSector(ArchiveDecodeSector(nFileIndex) + nSize, buffer, 0x800, 0, 0);
-        ArchiveCdDataSync(0);
-        if (pHeader->frameIndex == nFrame && nSize < nCount) {
-            nUnk4 = pHeader->unk4;
-        found_cd:
-            if (nUnk4 != 0) {
-                nSize -= nUnk4;
-                nScan = nSize - 2;
-                goto scan_cd;
+            if (pHeader->unk4 == 0) {
+                goto cd_done;
             }
-            goto cd_done;
+            nSize -= pHeader->unk4;
+            nScan = nSize - 2;
         } else {
             if (pHeader->frameIndex < nFrame && nBest < nSize && nSize < nCount) {
                 nBest = nSize;
             }
-            nScan = (nFrameSize - 1) * (nFrame - 1);
-            if (nBest > 0) {
-                nScan = nBest;
+            nSize = (nFrame - 1) * nFrameSize - (nFrame - 1) / 4;
+            nSize += nSize / 7;
+            ArchiveReadFileFromCdSector(ArchiveDecodeSector(nFileIndex) + nSize, buffer, 0x800, 0, 0);
+            ArchiveCdDataSync(0);
+            if (pHeader->frameIndex == nFrame && nSize < nCount) {
+                if (pHeader->unk4 == 0) {
+                    goto cd_done;
+                }
+                nSize -= pHeader->unk4;
+                nScan = nSize - 2;
+            } else {
+                if (pHeader->frameIndex < nFrame && nBest < nSize && nSize < nCount) {
+                    nBest = nSize;
+                }
+                nScan = (nFrameSize - 1) * (nFrame - 1);
+                if (nBest > 0) {
+                    nScan = nBest;
+                }
             }
         }
-    scan_cd:
-        pHeader = (MovieFileHeader*)buffer;
         do {
             nSize = nScan;
             ArchiveReadFileFromCdSector(ArchiveDecodeSector(nFileIndex) + nSize, buffer, 0x800, 0, 0);
             ArchiveCdDataSync(0);
-            nScan = nSize + 1;
-            if (pHeader->magic == 0x160) {
+            pHeader = (MovieFileHeader*)buffer;
+            if (pHeader->magic == MOVIE_FILE_HEADER_MAGIC) {
                 nScan = nSize + (pHeader->unk6 - pHeader->unk4);
+            } else {
+                nScan = nSize + 1;
             }
         } while (pHeader->frameIndex != nFrame && nScan < nCount);
+
     cd_done:
         if (nScan >= nCount) {
             nSize = -1;
@@ -351,11 +346,6 @@ s32 func_80074BA4(s32 nFrame) {
         return nSize;
     }
 }
-#endif
-
-
-
-
 
 // Non-void so the size-check early-outs leave v0 = the slt result, which is what
 // retail returns on that edge; `return result` needs a li v0,-1 and 4 extra bytes.
@@ -775,11 +765,6 @@ void func_80075D8C(void) {
     ArchiveSetIndex(alignedIndex, remainder);
 }
 
-
-
-
-
-
 void MovieResetPlaybackAndClearScreen(void) {
     long pad[6];
     RECT rect;
@@ -987,13 +972,6 @@ s32 func_80076488(void) {
     }
     return 0;
 }
-
-
-
-
-
-
-
 
 void MovieRequestFrame(u16 arg0, s32 arg1, u16 arg2) {
     g_MovieCurrentFrame = arg0;
