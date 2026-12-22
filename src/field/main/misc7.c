@@ -172,7 +172,6 @@ int FieldScriptVMStepActorMove(int frameLimit) {
     magnitude = FieldGetVec1Magnitude(pSpriteData->moveSpeed >> 15) + 1;
     radius = 0; // a declaration initialiser would put this zero in the prologue
 
-
     switch (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0x17) {
     case 0:
         x = FieldScriptArgument1(1, SCRIPT_READ_U8_REL(5));
@@ -448,9 +447,6 @@ void FieldScriptVMHandlerMoveActorAtSpeedWithFrameCount(void) {
     FieldScriptVMHandlerMoveActorAtSpeed(1);
 }
 
-extern s32 g_FieldCurActorIndex;
-extern s32 g_FieldScriptVMStopFlag;
-
 void FieldScriptVMHandlerMoveActorAtSpeed(s32 hasFrameCount) {
     IVEC3 prevPosition;
     s16 rotation;
@@ -557,7 +553,6 @@ void FieldScriptVMHandlerMoveActorAtSpeed(s32 hasFrameCount) {
     }
     FieldSetSpriteStepFromAngle(pSprite, g_FieldScriptVMCurActor->rotation.vx, g_FieldScriptVMCurFieldActor);
 }
-
 
 // Fills walkmeshTriIds[0..g_FieldWalkmeshTriCount-2] with the walkmesh triangle the actor stands on
 extern int FieldWalkmeshFindTriangle(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pNormal);

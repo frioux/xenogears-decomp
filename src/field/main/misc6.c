@@ -314,7 +314,6 @@ void FieldScriptVMHandlerMoveActorToIndirectPosition(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 6;
 }
 
-
 extern int FieldWalkmeshFindTriangle(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pNormal);
 extern u_int FieldActorGetWalkmeshTriMaterial(ActorData* pActor);
 
@@ -631,7 +630,6 @@ void FieldScriptVMHandlerPlayerControlLoop(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer = nStoredIP;
 }
 
-
 // Per-frame player control: while a textbox is free and control is not locked,
 // steps the random encounter counters, handles the jump button and turns
 // the actor to the d-pad direction (relative to the camera). Called by
@@ -777,7 +775,6 @@ s32 FieldScriptPlaceActorAtEntrance(s32 entranceIndex) {
     }
     return 0;
 }
-
 
 void FieldScriptVMHandlerReloadSceneMapData(void) {
     g_GameSceneMapNum |= 0xC000;
@@ -1040,7 +1037,6 @@ void FieldScriptVMHandlerSetActorModelFromPartyMember(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
-extern s32 g_FieldPartyActorSlots[];
 extern s32 g_FieldPartyActorIndices[];
 extern u8 g_FieldCharacterSpriteIndices[];
 extern s32 FieldScriptPlaceActorAtEntrance(s32 nInstructionOffset);
@@ -1108,7 +1104,6 @@ void FieldScriptVMHandlerSetActorModelFromPartySlot(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
-
 void FieldPlayerSetMapTransitionFlag(void) {
     g_FieldActors[g_PlayerActorIndex].pActorData->scriptFlags.flags |= FIELD_SCRIPT_FLAG_MAP_TRANSITION;
 }
@@ -1149,7 +1144,6 @@ void FieldScriptVMHandlerSetActorModelFromSpriteIndex0(void) {
     g_FieldScriptVMCurActor->flags |= 0x800;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
-
 
 void FieldScriptVMHandlerSetGearObjectCapacity(void) {
     g_FieldGearObjectCapacity = FieldScriptVMGetArgument(1);
@@ -1227,7 +1221,6 @@ void FieldScriptVMHandlerReleaseActorModel(void) {
     }
     g_FieldScriptVMStopFlag = 1;
 }
-
 
 extern s32 g_FieldArchiveStreamActive;
 extern s32 FieldArchiveTryDataSync(void);

@@ -134,7 +134,6 @@ void FieldMathIntersectLines(SVec4* pA, SVec4* pB, SVec4* pOut) {
     pOut->y = pB->y + ((t * nB.vz) >> 12);
 }
 
-
 // Resets the camera and the scene's angle, shake and interpolation state for a new map.
 // The vectors are cleared with the SDK's setVector: written out as three statements each,
 // the addresses lose retail's shared base register.
@@ -188,7 +187,6 @@ void FieldResetCamera(void) {
     g_CamAtMovementDuration = 0;
     g_CamEyeMovementDuration = 0;
 }
-
 
 // The masks test the autoRotateDirections byte as the LEFT operand and the two button blocks live
 // inside that if: that is what puts the shared `frames == 0` tail last and
@@ -322,7 +320,6 @@ int FieldCameraUpdateFromTarget(VECTOR* pPos, int param) {
     }
 }
 
-
 extern int rand(void);
 // A camera coordinate only takes a step when the step cannot overshoot it.
 // The difference is spelled out instead of held in a local: retail computes the
@@ -414,7 +411,6 @@ void FieldCameraInterpolateAndShake(void) {
         }
     }
 }
-
 
 extern s32 g_FieldCameraStepDecayCounter;
 extern s32 g_FieldCameraDollyFrameCounter;
@@ -654,7 +650,6 @@ int FieldMathUpdateAngle(int curAngle, int targetAngle, int delta) {
     return result;
 }
 
-
 extern MATRIX g_FieldModelRotationMatrix;
 extern MATRIX g_FieldPreviousViewMatrix;
 extern s32 g_FieldCameraPitch;
@@ -666,7 +661,6 @@ extern void FieldCameraUpdate(void);
 extern void func_80281B00(const char* pName);
 extern void func_800223B0(SpriteData* pSpriteData, s16 direction);
 extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
-extern long FieldGetVec2Magnitude(long x, long z);
 
 void FieldUpdateCameraAndActorFacing(void) {
     VECTOR eye;
@@ -827,11 +821,8 @@ void FieldMatrixCopyRotation(MATRIX* dest, MATRIX* source) {
     dest->m[2][2] = source->m[2][2];
 }
 
-extern long FieldGetVec2Magnitude(long x, long z);
 extern void FieldRenderQuad(u_long* ot, Quad* pQuad, MATRIX* pMatTransform, int renderContext);
 extern void FieldRenderQuadScreenRect(u_long* ot, Quad* pQuad, MATRIX* pMatTransform, int renderContext);
-extern int g_FieldCurRenderContextIndex;
-extern RenderContext* g_FieldCurRenderContext;
 extern s32 g_FieldDisableCompassRender;
 extern s16 g_FieldCompassAngle; // Compass angle, interpolated towards g_FieldCompassTargetAngle every frame
 extern s16 g_FieldCompassTargetAngle; // Compass angle the player actor's facing asks for
@@ -965,7 +956,6 @@ void FieldRenderCompass(void) {
     SetGeomScreen(g_Scene.sceneScrZ);
 }
 
-
 // Returns 1 if an actor wants its position reported to the script VM
 int FieldAnyActorUsesOT2(void) {
     int i;
@@ -1033,8 +1023,6 @@ void FieldPollControllers(void) {
 extern s32 g_BattleEmittedPacketCount;
 extern s32 g_BattleFramePolyCount;
 extern s32 g_ModelRenderTestFlags;
-extern s32 g_FieldActiveActorCount;
-extern MATRIX g_FieldModelRotationMatrix;
 extern s32 g_FieldModelScriptActorIndex;
 extern s32 g_FieldModelScriptWordIndex;
 extern void LibGearGetJointMatrix(MATRIX* pMatrix, MATRIX* pOut, int index, int jointIndex);
@@ -1043,8 +1031,6 @@ extern s32 FieldActorModelIsOnScreen(FieldActorModelData* pModel);
 extern void ModelRenderPacket(void* pPart, void* pPacket, u_long* pOT, int flags);
 extern void func_80030B14(MATRIX* pMatrix);
 extern void func_80030C40(s32 x, s32 y, s32 z);
-extern void func_80281B00(const char* pName);
-
 
 void FieldRenderModels(void) {
     SVECTOR rotation;
@@ -1218,9 +1204,6 @@ void FieldRenderGearFrame(void) {
     }
 }
 
-extern u_char g_FieldDisableActorRender;
-extern s32 g_FieldActiveActorCount;
-
 void FieldRenderActors(void) {
     int i;
 
@@ -1253,7 +1236,6 @@ void FieldRenderActors(void) {
     }
 }
 
-
 void FieldSpliceOTag(u_long* ot, u_long* pPrimList, int size) {
     AddPrims(ot, pPrimList + size, pPrimList);
 }
@@ -1282,7 +1264,6 @@ void FieldRenderPanorama(void) {
         (int*)(g_FieldScriptOtIndex * 4 + (int)g_FieldCurRenderContext + 0x40CC),
         g_FieldCurRenderContextIndex);
 }
-
 
 extern s32 D_800ADB9C;
 extern s32 D_800ADBA0;
@@ -1412,7 +1393,6 @@ void FieldRenderFrame(void) {
     PutDrawEnv(g_FieldCurRenderContext);
     DrawOTag(&g_FieldCurRenderContext->ot3[7]);
 }
-
 
 const VECTOR g_FieldFrameReferenceAxis = { 0, 0, 0x1000, 0 };
 
@@ -1974,7 +1954,6 @@ void FieldLoadTIM(u_long* pTimData) {
         }
     }
 }
-
 
 extern s32 g_FieldPartyTrailIndices[3];
 extern void FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pActor, ActorData* pData);

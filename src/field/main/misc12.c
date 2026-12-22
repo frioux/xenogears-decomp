@@ -9,7 +9,6 @@
 #include "field/world.h"
 #include "field/state.h"
 
-extern s32 g_FieldEntryRoutineFinished; // Is current actor a 2D actor (0) maybe?
 extern s32 g_FieldCurActorIndex;
 extern s32 g_FieldPartyTrailIndices[MAX_PARTY_MEMBERS];
 extern u16 g_FieldCameraRelativeAngleLUT[];
@@ -34,7 +33,6 @@ extern s32 g_FieldPartyActorSlots[];
 
 // FieldWalkPartyActorToPoint's direction argument that keeps the actor's current facing
 #define FIELD_WALK_DIRECTION_NONE 0xFF
-
 
 // PARKED 99.39%, 1076 bytes against retail's 1080. Only case 2 differs: retail keeps g_FieldActors
 // in a0 (v0 here) and the current actor in a1 (a2 here), and has a nop after 'lw s0,0x4C(v1)'.
@@ -288,7 +286,6 @@ void FieldScriptWriteCameraDirection(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
-
 void FieldScriptVMWaitWhileSceneFlagSet(void) {
     if (!(g_Scene.flags & SCRIPT_READ_U8_REL(1))) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
@@ -404,7 +401,6 @@ void FieldScriptSetActorRotation(int angle) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 4;
 }
 
-
 void FieldScriptSetActorRotationTowardActor(void) {
     ActorData* pTargetActor;
     ActorData* pActor;
@@ -445,7 +441,6 @@ void FieldSetCurrentActorRotationFromCameraRelativeAngle(int rotation) {
 
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
-
 
 extern u16 g_FieldAngleToDirectionLUT[
     // PSX_DEGREES(270) | 0x8000,
@@ -547,12 +542,10 @@ void FieldSceneStartScreenZInterpolation(s32 start, s32 duration) {
     g_Scene.flags &= 0xDFFF;
 }
 
-
 long FieldGetVec1Magnitude(long);
 long FieldGetVec2Magnitude(long, long);
 int FieldGetVec2Angle(IVEC3*);
 void FieldScriptPlaceActorOnWalkmesh(int, int);
-extern s32 g_FieldCurActorIndex;
 
 int FieldWalkPartyActorToPoint(int actorSlotId, int x, int z, int direction) {
     ActorData* pActor;

@@ -91,7 +91,6 @@ extern s32 g_FieldScreenImageStored;
 extern s32 g_FieldSpecialAnimLoadPending;
 extern s32 g_FieldPartyModelLoadState;
 
-
 // Returns 0 once every field load has finished, -1 while one is still running
 s32 FieldCheckLoadsPending(void) {
     if (g_FieldArchiveStreamActive != 0) {
@@ -364,7 +363,6 @@ extern int rand(void);
 extern s32 g_FieldBattleGate;
 extern s32 g_FieldWorldMapGate;
 extern s32 g_FieldMapTransitionGate;
-extern s32 g_FieldArchiveStreamActive;
 extern s32 g_FieldSuppressStateChange;
 
 // Counts the encounter slots down and, when one expires, picks a battle formation
@@ -451,11 +449,9 @@ foundSlot:
 }
 
 extern s32 g_FieldInitialWdsBankIndex;
-extern s32 g_FieldSuppressStateChange;
 extern s16 g_GameWdsEntryReleased;
 extern s32 g_FieldNextGameState;
 extern void FieldScriptSyncMemoryWithGameState(void);
-extern void SoundFreeLoadedWdsAndAudioManager(void);
 extern void FieldBeginWdsFileLoad(void);
 extern void FieldFinishWdsFileLoad(void);
 extern void GameStartSelectedSkinLoad(void);
@@ -546,7 +542,6 @@ void FieldRenderScreenFadeFrame(int color) {
     PutDrawEnv(&g_FieldCurRenderContext->drawEnvs[0]);
     DrawOTag(g_FieldCurRenderContext->ot1 + 1);
 }
-
 
 extern u_char g_FieldPlayerWalkmeshMaterial;
 
@@ -1120,7 +1115,6 @@ void FieldRenderQuadScreenRect(u_long* ot, Quad* pQuad, MATRIX* pMatTransform, i
     PopMatrix();
 }
 
-
 // Controller stuff
 // --------------------
 extern s32 g_pFieldControllerBuffer1;
@@ -1326,7 +1320,6 @@ int FieldTestPointInTriangle(SVECTOR* pA, SVECTOR* pB, SVECTOR* pC, SVECTOR* pRe
     }
     return -1;
 }
-
 
 void FieldGetVec2FromPolar(IVEC3* pVec, int scale, int angle) {
     int nAngle = angle & FIELD_ANGLE_MASK;
@@ -1549,7 +1542,6 @@ storeback:
     pActor->curYPos = (pActor->position.vy + pVec->vy) >> 16;
     return 0;
 }
-
 
 int FieldWalkmeshTraceMoveWithFlags(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoints, SVECTOR* pOut, int nMode, s32* pFlags) {
     FieldWalkmeshTriangle* pTri;
@@ -2251,7 +2243,6 @@ s32 FieldWalkmeshTraceHeight(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* 
    a reload-era slot above the six spills on both positions, as the two levers
    above say. Not re-run: the still-undiagnosed bulk of the 160 lines (items 2 and
    3: the narrow `lh 0x22(fp)` x half and the prologue load/store interleave). */
-
 
 int FieldGetDominantComponent(int x, int y, int z);
 

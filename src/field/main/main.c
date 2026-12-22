@@ -19,7 +19,6 @@ extern int g_FrameDeltaTime;
 extern void ArchiveCdDataSync(int mode);
 extern s32 g_FieldWdsBankReloadPending;
 
-
 extern s32 g_GameSceneMapNum;
 extern int ArchiveLoadStagedFileIfChanged(int fileIndex, s32 arg1);
 void FieldInitializeControllersAndMouse(void);
@@ -261,7 +260,6 @@ extern s32 g_FieldSavedWdsEntrySlot3;
 extern s32 g_GamePartySkinsInitialized;
 extern s32 g_GamePartyMemberSkins[3];
 extern s32 g_FieldBattlingGate;
-extern s32 g_FieldScriptBattleGate;
 extern s32 g_FieldBattleGate;
 extern s32 g_FieldGameStateChangeRequest;
 extern s32 g_GameWdsBankHeaderReadPending;
@@ -275,7 +273,6 @@ extern u16 g_NextMapId;
 extern u16 g_NextMapFlags;
 extern u16 g_NextMapRotationY;
 extern u16 g_GamePendingWdsBankIndex;
-extern s32 g_GameSceneMapNum;
 extern s8 g_GameDiscChangeRequest;
 extern s32 g_GameRequestedWdsBankIndex;
 extern s32 g_GamePartyUsesGearSkins;
@@ -309,7 +306,6 @@ extern s32 g_FieldPlayerInputEnabled;
 extern s32 g_GameAudioManagerVolumeRestorePending;
 
 extern void FieldUpdateDeltaTime(void);
-extern void FieldRenderSyncAndFlush(void);
 extern void FieldLoadSedsFile(s32 flags);
 extern void FieldInitializeDefaultParticleBanks(s32 actorIndex);
 extern void FieldEnterScene(void);

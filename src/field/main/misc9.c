@@ -26,7 +26,6 @@
 // Characters one text row holds
 #define FIELD_TEXT_ROW_CHAR_COUNT 28
 
-
 s32 FieldActorModelComputeCenterAndSize(FieldActorModelData* pModel) {
     s32 minX;
     s32 minY;
@@ -238,9 +237,6 @@ s32 FieldInventoryHasItem(int itemId) {
     }
     return -1;
 }
-
-extern SpriteList2* g_FieldAreaMapSprites;
-extern PolyList2* g_FieldAreaMapPolys;
 
 extern s32 g_FieldAreaMapOffsetX;
 extern s32 g_FieldAreaMapOffsetY;
@@ -779,7 +775,6 @@ void FieldInitTextRender(void) {
         g_FieldTextRenderCursor = g_FieldTextRenderData;
     }
 }
-
 
 void FieldFreeTextRender(void) {
     if (g_FieldTextRenderEnabled) {

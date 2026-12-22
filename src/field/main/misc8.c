@@ -69,7 +69,6 @@ void FieldFreeActorData(int actorIndex) {
     }
 }
 
-
 u_int FieldActorGetWalkmeshTriMaterial(ActorData* pActor) {
     if ((pActor->flags >> (pActor->walkmeshId + 3)) & 1) {
         return 0;
@@ -104,10 +103,8 @@ u_int FieldPopActorScriptWorkWord(void) {
     return ((u_int*)pActor->pScriptWorkWords)[g_FieldModelScriptWordIndex++];
 }
 
-
 extern int FieldWalkmeshFindTriangle(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pNormal);
 extern int rand(void);
-
 
 // Resets an actor's runtime state and drops it on the walkmesh
 void FieldResetActor(int actorIndex) {
@@ -232,7 +229,6 @@ void FieldResetActor(int actorIndex) {
     pActor->position.vz = g_FieldActors[actorIndex].transformMatrix.t[2] << 16;
     pActor->curYPos = g_FieldActors[actorIndex].transformMatrix.t[1];
 }
-
 
 // The original's frame has 0x60 bytes nothing uses
 void FieldAllocActorData(int actorIndex) {
@@ -384,7 +380,6 @@ void FieldUpdateActors(void) {
     }
 }
 
-
 typedef struct {
     /* 0x00 */ u_int scriptFlags;
     /* 0x04 */ u_int flags;
@@ -406,7 +401,6 @@ typedef struct {
 
 extern FieldPartyTrailEntry g_FieldPartyTrail[];
 extern s32 g_FieldPartyTrailIndices[];
-extern s32 g_FieldLeaderTrailStalled;
 int FieldCharacterIdToPartySlot(int characterId);
 void FieldSetSpriteStepFromAngle(SpriteData*, s16, FieldActor*);
 
@@ -638,7 +632,6 @@ void FieldSetSpriteStepFromAngle(SpriteData* pSprite, s16 angle, FieldActor* pAc
 }
 
 extern u8 g_FieldModelAnimationIdsByActor[];
-void SpritePlayAnimation(int, int);
 void LibGearSetModelAnimation(u16, u16, s32);
 
 // This unit reads the 0x12C word whole; the ActorData bitfields there make gcc
@@ -778,7 +771,6 @@ int FieldGetActorDistance2D(int actorIndexA, int actorIndexB) {
 
 extern u_short g_FieldMaterialAngles[];
 extern s16 g_FieldMaterialSpeeds[];
-extern s32 g_FieldActorModelPointerIndex;
 
 // This unit writes one word at SpriteData+0x10, which include/field/actor.h
 // splits into two 16-bit texture coordinates.
@@ -928,7 +920,6 @@ void FieldUpdateActorExternalMovement(int actorIndex, FieldActor* pFieldActor, A
         g_FieldActorModelPointerIndex++;
     }
 }
-
 
 extern s32 g_FieldUpdatingActorIndex;
 extern s32 g_FieldPlayerInputEnabled;
@@ -1137,8 +1128,6 @@ void FieldConvertIVec3ToSVector(SVECTOR* pDst, IVEC3* pSrc) {
 
 void SpriteSetDirection(SpriteData*, s16);
 
-void FieldSetSpriteStepFromAngle(SpriteData*, s16, FieldActor*);
-
 void FieldSetActorSidestep(SpriteData* pSprite, ActorData* pActorData, FieldActor* pActor, int direction) {
 
     if (pActorData->moveModified.vx != 0 || pActorData->moveModified.vz != 0) {
@@ -1153,7 +1142,6 @@ void FieldSetActorSidestep(SpriteData* pSprite, ActorData* pActorData, FieldActo
         }
     }
 }
-
 
 void FieldGetTrianglePlaneHeight(SVECTOR* pA, SVECTOR* pB, SVECTOR* pC, SVECTOR* pOut, VECTOR* pNormal);
 
@@ -1325,7 +1313,6 @@ s32 FieldGetModelFloorHeight(int actorIndex, FieldActorModelBounds* pBounds, int
     FieldFreeScratchpad(sizeof(FieldPolyCheckScratch));
     return 0;
 }
-
 
 void FieldNoOp(void) {
 }
@@ -1501,7 +1488,6 @@ int FieldAllocScratchpad(int size);
 void FieldFreeScratchpad(int size);
 extern void func_800379C8(char* pFormat, ...);
 extern s32 g_FieldWalkOverrideY;
-extern s32 g_FieldWalkOverrideActive;
 extern void ControllerResetState(void);
 s32 FieldGetModelFloorHeight(int actorIndex, FieldActorModelBounds* pBounds, int refX, int refZ, s32* pHeight,
                   VECTOR* pNormal);
@@ -1714,8 +1700,6 @@ void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, Acto
     FieldFreeScratchpad(sizeof(FieldSquareScratch));
 }
 
-extern s32 g_FieldActorUpdateComplete;
-
 int FieldCheckActorAtRest(ActorData* pActor) {
     if (!(pActor->curWalkmeshTriMaterial & 0x420000) && g_FieldWalkOverrideActive == 0 &&
         pActor->moveModified.vx == 0 && pActor->moveModified.vy == 0 && pActor->moveModified.vz == 0 &&
@@ -1735,11 +1719,7 @@ int FieldCheckActorAtRest(ActorData* pActor) {
     return -1;
 }
 
-
-extern s32 g_FieldWalkOverrideActive;
 extern u16 g_FieldButtonPollMask;
-extern void func_800379C8(char* pFormat, ...);
-extern s32 FieldCheckActorAtRest(ActorData* pActor);
 extern s32 FieldWalkmeshTraceHeight(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s16* pTriIndex,
                          s32* pYMax);
 extern void FieldRecordLeaderTrail(int actorIndex);
@@ -1990,7 +1970,6 @@ finishWalk:
     return 0;
 }
 
-
 extern s32 g_FieldArchiveStreamStatus;
 extern s32 g_FieldArchiveStreamActive;
 extern void* g_FieldArchiveStreamBlock;
@@ -2041,7 +2020,6 @@ void FieldPlaySoundElementPair(int soundId, int volume, int pan, int pairIndex) 
     value = (s16)volume;
     SoundPlaySoundEffectOnPairWithLevels(soundId, slot * 2, value, (s16)pan);
 }
-
 
 void FieldPlaySoundOnPair(int soundId, int pairIndex) {
     int offset = pairIndex & 7;
@@ -2147,7 +2125,6 @@ void FieldLoadStreamSeds(void) {
     }
 }
 
-
 extern void* g_MenuSedsFile;
 extern s32 g_SoundSedsFileStaged;
 extern void* g_SoundSedsFileBuffer;
@@ -2198,7 +2175,6 @@ extern u8 g_FieldWdsBankEntries[];
 extern void ArchiveCdDataSync(int mode);
 extern void SoundFreeLoadedWdsAndAudioManager(void);
 void ArchiveReleaseStreamBlock(void* pData);
-void SoundGetPendingSpuCommandType(int arg0);
 void SoundTransferWdsPart(void* pBuffer, int size);
 SoundWDSEntry* SoundLoadPartialWdsFile(void* pBuffer, int size, int arg2);
 void FieldStartArchiveStream(int archiveIndex, int unused, void* pCallback);
@@ -2275,14 +2251,12 @@ extern s32 g_GameWdsBankHeaderReadPending;
 extern s32 g_GameAudioManagerRunning;
 extern s32 g_GameAudioAndWdsLoaded;
 extern s32 g_GameHasLoadedWDS;
-extern u8 g_FieldWdsBankEntries[];
 extern u8 g_SoundBankLoadBuffer[];
 extern AudioManager* g_SoundAudioManager;
 extern AudioManager* g_SoundPendingAudioManager;
 void FieldBeginWdsFileLoad(void);
 int FieldFinishWdsFileLoad(void);
 int ArchiveDataSync(void);
-void ArchiveReadFileToBuffer(int fileIndex, void* pBuffer, int arg2, int size);
 AudioManager* SoundCreateAudioManagerOnHeap(void* pData);
 void SoundPlayAudioManager(AudioManager* pManager, s32 arg1, s32 arg2);
 void SoundSetAudioManagerVolumeWithFade(AudioManager* pManager, s32 arg1, s32 arg2);
@@ -2357,7 +2331,6 @@ void FieldFreePendingAudioManager(void) {
     }
 }
 
-extern s32 g_GameWdsFileLoadState;
 extern s32 g_GameWdsEntryFreed;
 extern s16 g_GameWdsEntryReleased;
 extern s32 g_SoundWdsEntryFile3;
@@ -2402,7 +2375,6 @@ void FieldReleaseWdsEntry(void) {
     g_GameWdsFileLoadState = 0;
 }
 
-
 // Three 6-byte entries; splat names soundElement's address D_800AFE8A.
 typedef struct {
     /* 0x0 */ u_short actorIndex;
@@ -2411,7 +2383,6 @@ typedef struct {
 } FieldActorSoundSlot; // Size: 0x6
 
 extern FieldActorSoundSlot g_FieldActorSoundSlots[FIELD_SOUND_SLOT_COUNT];
-
 
 void FieldGetDistanceScaledValue(int distance, int* pOut, int volume) {
     int limit = g_FieldSoundMaxDistance;
@@ -2540,7 +2511,6 @@ void FieldClearActorSoundSlots(void) {
     }
 }
 
-
 void FieldResetActorSoundSlots(void) {
     u_short* pFlags;
     int i;
@@ -2664,7 +2634,6 @@ void FieldUpdateNearestActorSounds(VECTOR* pPosition) {
     }
 }
 
-
 void FieldUpdateProximitySoundSlots(void) {
     switch (g_FieldSoundProximitySource) {
         case 0:
@@ -2686,7 +2655,6 @@ void FieldScriptVM2Run(void) {
     ScriptVMHandler *handler = &g_FieldScriptVMHandlers2[script[vmIP]];
     (*handler)();
 }
-
 
 long FieldGetVec3Magnitude(long x, long y, long z);
 

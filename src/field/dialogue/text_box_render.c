@@ -412,7 +412,6 @@ void FieldTextBoxSetPortraitUV(int index, int portraitID) {
     g_FieldTextBoxes[index].portraitPolys[1].clut = clut;
 }
 
-
 // The string state helpers take a SystemString, which only system.c names.
 extern void SystemStringClearStateFlags(void* pString);
 extern void SystemStringResetIfIdle(void* pString);
@@ -460,7 +459,6 @@ void FieldProjectActorPointToScreen(int actorIndex, int* pScreenX, int* pScreenY
 }
 
 #define TEXT_BOX_STRING(index) (&g_FieldTextBoxes[index].string)
-
 
 // The portrait index sits in bits 1-3 of ActorData's script flag word at 0x12C,
 // which the header declares only as bitfields (a bitfield read narrows the load).
@@ -637,7 +635,6 @@ extern void func_80034888(FieldTextBoxString* pString, u_long* pOt, int ctx);
 extern void FieldTextBoxDrawWindow(u_long* pOt, int ctx, int index);
 
 // Text animation frame, advanced every fourth frame and wraps after five.
-extern s32 g_FieldTextBoxFrameIndex;
 // Frames counted by this function; the low two bits clock g_FieldTextBoxFrameIndex.
 extern s32 g_FieldTextBoxAnimationTicks;
 // Field's own pad button state, filled by FieldPollControllers.
@@ -771,7 +768,6 @@ int FieldTextBoxGetTopIndex(void) {
     }
     return TEXT_BOX_UNINITIALIZED;
 }
-
 
 // Is textbox free to use?
 int FieldTextBoxHasFreeSlot(void) {

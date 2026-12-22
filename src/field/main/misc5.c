@@ -609,7 +609,6 @@ void FieldRunMapTransition(void) {
 }
 
 extern SVECTOR g_FieldZoomFadeRotation;
-extern int g_FieldZoomFadeScale;
 
 void FieldZoomFadeEffectUpdate(void) {
     MATRIX matrix;
@@ -712,7 +711,6 @@ void FieldZoomFadeEffectInitialize(int nSemiTrans, int nABR) {
         *pPolyNext = *pPoly;
     }
 }
-
 
 void FieldDisplay(void) {
     DrawSync(0);
@@ -828,7 +826,6 @@ void FieldAddScreenTilePrims(void) {
     addPrim(&g_FieldCurRenderContext->ot3[0],
         &g_FieldDrawModes[g_FieldCurRenderContextIndex][4]);
 }
-
 
 // Fills the 14 x 20 particle grid with 16x16 POLY_GT4 tiles in two copies (the
 // second at +0x38E0, the next frame's) and sets the four u_short attribute arrays.
@@ -962,7 +959,6 @@ void FieldPlayStreamedSequence(void) {
     HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
 }
 
-extern int g_FieldStreamPlayerInitialized;
 extern void func_801D3F7C(void);
 extern void FieldAdvanceSedsSequence(void);
 
@@ -977,10 +973,6 @@ void FieldStepStreamPlayback(int nFrames) {
         }
     }
 }
-
-extern void FieldUpdateFrame(void);
-extern void FieldRenderWorldFrame(void);
-extern int ArchiveDataSync(void);
 
 void FieldWaitForArchiveAndFrameSync(void) {
     do {
@@ -1243,8 +1235,6 @@ s32 FieldRunStreamTextSegment(void) {
     FieldFreeTextRender();
 }
 
-extern int ArchiveDecodeAlignedSize(int entryIndex);
-extern void ArchiveCdDataSync(int mode);
 extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flags);
 extern void ArchiveCdSeekOrPause(s32 sector);
 extern void FieldLoadTIMWithClut(u_long* pTimData, short x, short y, short clutX, short clutY, short clutWidth, short clutHeight);
@@ -1253,21 +1243,15 @@ extern s32 g_FieldStreamStepRequests;
 extern s32 g_FieldStreamReadyFlag;
 extern s32 g_FieldSuppressStateChange;
 extern s32 g_FieldPanoramaSuppressed;
-extern s32 g_FieldScriptFadeDuration;
-extern s32 g_FieldScriptFadeMode;
 extern u_short g_FieldButtonsPressedOnce;
 extern void* g_FieldGearOverlayBuffer;
 extern s32 g_pFieldHeapTopMarker;
-extern s32 g_FieldMapImageStreamActive;
 extern s32 g_FieldScriptSuppressPanorama;
 extern void LibGearShutdown(void);
 extern void FieldRenderSyncAndFlush(void);
-extern void FieldParticlesFreeAll(void);
 extern void FieldInitTextRender(void);
 extern void FieldRenderFrame(void);
 extern void FieldPollControllers(void);
-extern void FieldStartMapImageStream(void);
-extern void FieldFinishMapImageStream(void);
 extern void FieldStopSedsPlayback(void);
 extern void SoundSetCdVolumeWithFade(s32 targetVolume, s32 fadeFrames);
 extern void func_801D43B0(void);
@@ -1533,9 +1517,6 @@ void FieldSetSpriteUVs(int nQuad, int uOffset, int vOffset) {
     FieldClampPolyFT4UVs(pPoly, u0, v1, u1, v1, u0, v0, u1, v0);
 }
 
-
-extern POLY_FT4* g_FieldSpritePolys[];
-extern s32 g_FieldSpritePrimsAllocated;
 extern long FieldGetVec2Magnitude(long, long);
 extern long ratan2(long y, long x);
 extern s32 g_FieldSpriteAnimFrame;
@@ -1548,7 +1529,6 @@ typedef struct {
     /* 0x4 */ s32 vy;
     /* 0x8 */ s32 vz;
 } FieldCameraPosition;
-
 
 // Primitive count one render context's sprite poly list holds
 #define FIELD_SPRITE_POLY_COUNT 0x6D

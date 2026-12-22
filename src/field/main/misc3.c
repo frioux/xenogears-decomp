@@ -18,7 +18,6 @@ extern void ArchiveCdDataSync(int mode);
 extern void func_80030A30(int index, FieldLight* pLight);
 extern void func_80030B14(MATRIX* pMatrix);
 
-
 // Aims the camera and loads the map's three lights and ambient colour from pData.
 // The camera vectors g_CameraEye, g_CameraAt and g_CameraUp sit just below the scene.
 void FieldInitCameraAndLights(s16* pData) {
@@ -80,7 +79,6 @@ void FieldInitCameraAndLights(s16* pData) {
 void FieldLZSSDecompress(void* _unused, void* pCompressed, void* pDecompressed) {
     LZSSDecompress(pCompressed, pDecompressed);
 }
-
 
 extern void* g_FieldGearOverlayBuffer;
 extern void* g_FieldDialogs;
@@ -550,11 +548,8 @@ void FieldResetPortraitSlots(void) {
 extern void* g_GameStagedFileBuffer;
 extern s32 g_GameStagedFileTag;
 extern s32 g_GameStagedFileIndex;
-extern s32 g_FieldSystemMode;
 extern s32 g_FieldEntryRoutineFinished;
-extern s32 g_FieldRenderContextUseOT2;
 extern s32 g_FieldActiveActorCount;
-extern void* g_FieldDialogs;
 extern u8 g_GameSkinRecords[];
 
 extern void FieldResetState(void);
@@ -622,7 +617,6 @@ extern FieldTableQuad g_FieldCompassMarkerQuads[];
 extern s32 g_FieldWalkmeshMaterialCount;
 
 extern MATRIX g_FieldModelRotationMatrix;
-
 
 #define STAGED_FILE ((ActorFile*)((u8*)g_GameStagedFileBuffer + 0x10C))
 // The file's compressed sections, in the order of the two word tables that describe them:

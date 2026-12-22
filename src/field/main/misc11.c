@@ -54,7 +54,6 @@
 
 extern s32 g_FieldCurActorIndex;
 
-
 void FieldUpdateActorRenderModes(void);
 
 void FieldScriptVMHandlerSetFog(void) {
@@ -94,7 +93,6 @@ extern RECT g_FieldImageRects[FIELD_IMAGE_SLOT_COUNT];
 extern s16 g_FieldImageDestX[FIELD_IMAGE_SLOT_COUNT];
 extern s16 g_FieldImageDestY[FIELD_IMAGE_SLOT_COUNT];
 extern u_short g_FieldImageDrawIndex;
-
 
 void FieldMoveOrClearImageRect(int x, int y, int w, int h, int texX, int texY, int clear) {
     int index = g_FieldImageDrawIndex & (FIELD_IMAGE_SLOT_COUNT - 1);
@@ -267,7 +265,6 @@ int FieldScriptVMAdvanceIpReturnAlt(void) {
     return ip;
 }
 
-
 void FieldScriptSetWalkmeshMaterialByte(int index, int byteIndex, u_int value);
 void FieldResetCurrentActorMovement(void);
 
@@ -306,7 +303,6 @@ void FieldScriptSetWalkmeshMaterialByte(int index, int byteIndex, u_int value) {
             break;
     }
 }
-
 
 void FieldScriptVMHandlerSetFrameDelayAndTextScale(void) {
     int arg = FieldScriptVMGetArgument(1);
@@ -366,13 +362,10 @@ void FieldScriptVMHandlerSetActorPositionOffsetFromRotation(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
-
 extern s32 g_FieldBattleGate;
-extern s32 g_FieldWorldMapGate;
 extern s32 g_FieldArchiveStreamActive;
 extern s32 g_FieldSpecialAnimLoadPending;
 extern s32 g_GameWdsBankLoadState;
-extern s32 g_FieldMapTransitionGate;
 extern int g_GameSceneMapNum;
 
 long FieldGetVec1Magnitude(long);
@@ -482,7 +475,6 @@ walk:
     }
     goto arrived;
 }
-
 
 void FieldPlayerSetMapTransitionFlag(void);
 
@@ -625,7 +617,6 @@ void FieldScriptVMHandlerChangeMap(void) {
 extern u8 g_SoundEffectBankIndex;
 extern u8 g_GameSelectedSkinIndex;
 extern u8 g_GameSelectedSkinLoadPending;
-extern s32 g_FieldScriptBattleGate;
 extern s32 g_FieldTransitionBusyFlag;
 extern s32 g_FieldMapNumChanged;
 
@@ -773,14 +764,9 @@ void FieldScriptVMHandlerRequestGearShop(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
-
 // Player control, menu, camera and compass locks
 
 // These are likely part of a struct
-
-extern s32 g_FieldBattleGate;
-extern s32 g_FieldWorldMapGate;
-extern s32 g_FieldScriptVMStopFlag;
 
 void FieldScriptVMUnlockCameraRotation(void) {
     g_Scene.flags &= 0x7FFF;
@@ -847,7 +833,6 @@ void FieldScriptVMHandlerLockPlayerControl(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 1;
 }
 // End of player control locks
-
 
 // Write U8 Handler
 // Arg1 + Arg3 = Offset to U8 value in script
@@ -952,8 +937,6 @@ void FieldScriptVMHandlerStepActorRotationOff(void) {
 
 extern void FieldActorApplyRotationAndScale(int);
 extern void FieldPlaySoundOnPair(int,int);
-extern s32 g_FieldCurActorIndex;
-extern FieldActor* g_FieldScriptVMCurFieldActor;
 
 void FieldScriptVMHandlerStepActorMoveOn() {
     ActorData* pActor;
@@ -1087,8 +1070,6 @@ void FieldScriptVMHandlerSetActorModelRotationZ(void) {
     g_FieldScriptVMCurActor->extraRotationAngle = FieldScriptVMGetArgument(1);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
-
-extern void FieldActorApplyRotationAndScale(int);
 
 // Set/Increase/Decrease the X, Y or Z rotation of the actor named by the instruction
 void FieldScriptVMHandlerRotateActor(void) {
@@ -1629,7 +1610,6 @@ void FieldScriptCheckActorWalkmeshId(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer = FieldScriptVMGetInstructionArgument(4);
 }
 
-
 void FieldScriptCheckActorWalkmeshMaterial(void) {
     ActorData* pActor;
     u8 material;
@@ -1644,8 +1624,6 @@ void FieldScriptCheckActorWalkmeshMaterial(void) {
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer = FieldScriptVMGetInstructionArgument(4);
 }
-
-extern FieldActor* g_FieldScriptVMCurFieldActor;
 
 void FieldScriptCheckActorDistance(void) {
     ActorData* pActor;

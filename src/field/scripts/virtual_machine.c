@@ -15,7 +15,6 @@
 
 extern s32 g_FieldScriptVMScriptEndFlag;
 extern s32 g_FieldCurActorIndex; // Current actor index
-extern s32 g_FieldScriptVMStopFlag;
 
 extern void func_800379C8(char*, ...);
 extern char g_FieldScriptVMStackErrorFormat[]; // "STACKERR ACT=%d\n"
@@ -323,7 +322,6 @@ void FieldScriptRunActorRoutines(void) {
         g_FieldScriptVMCurActor = g_FieldScriptVMCurFieldActor->pActorData;
         g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x1000000;
 
-
         // Pick the script slot with the lowest priority
         nMinPriority = ACTOR_SCRIPT_PRIORITY_NONE;
         if (g_FieldPartyMoveInProgress != 0) {
@@ -363,8 +361,6 @@ void FieldScriptRunActorRoutines(void) {
 }
 
 // Changes current actor to the top of the field actor array and runs a script routine on it
-extern FieldActor* g_FieldScriptVMCurFieldActor;
-extern s32 g_FieldEntryRoutineFinished;
 void FieldScriptRunFirstActorRoutine(int scriptRoutineIndex) {
     int i;
     ActorData* pNewActor;
@@ -402,7 +398,6 @@ void FieldScriptRunFirstActorRoutine(int scriptRoutineIndex) {
     HeapFree(pNewActor);
 }
 
-
 extern s32 g_FieldScriptRoutineRunning;
 extern void FieldPartyApplyGearRideChanges();
 void FieldScriptRunFirstActorRoutine3(void) {
@@ -413,7 +408,6 @@ void FieldScriptRunFirstActorRoutine3(void) {
 }
 
 extern s32 g_GamePartySkinsInitialized;
-extern s32 g_FieldActiveActorCount;
 extern void FieldPartyRestoreGearFlags(void);
 extern void LibGearSetModelAnimation(u16 modelIndex, u16 bits, s32 arg2);
 
@@ -462,8 +456,6 @@ void FieldRestoreActorsOnReturn(void) {
     }
 }
 
-extern s32 g_GamePartySkinsInitialized;
-extern s32 g_FieldActiveActorCount;
 void FieldLoadActorAnimationFiles(void) {
     ActorData* pActor;
     FieldActor* pFieldActors;
@@ -514,9 +506,7 @@ extern void FieldCreateActorSprite(int actorIndex, int spriteId, void* pAnimFile
                           int skipAnimTick);
 extern void SpriteAllocClutRect(SpriteData* pSpriteData, s32 count, u_int allocFlags);
 extern void* g_PartyDataBuffers[];
-extern s32 g_GamePartySkinsInitialized;
 extern s32 g_FieldPartyActorIndices[MAX_PARTY_MEMBERS];
-extern s32 g_FieldPartyActorSlots[MAX_PARTY_MEMBERS];
 extern s32 g_FieldScriptSpritesBuilt;
 
 #define SPRITE_CLUT(i) \
@@ -776,7 +766,6 @@ void FieldScriptUpdateMemoryEachFrame(void) {
 
 extern u8 g_WorldMapSaveBlock[];
 extern u8* g_WorldMapSaveCursor;
-extern s32 g_FieldActiveActorCount;
 extern s32 g_SavedGearRide[3];
 extern void SpriteSaveAnimState(SpriteData* pSpriteData, void* pState);
 
