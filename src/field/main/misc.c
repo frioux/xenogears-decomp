@@ -1680,40 +1680,11 @@ void FieldScriptSetCameraRotation(void) {
 // three are one allocno hand-out. No new source knob tried this round (the round-661
 // note lists the measured dead ones); a permuter run found the barrier in 4 minutes.
 
-// Round 697: re-measured 98.30% / 704 bytes / 176 insns = retail's exact size, residual unchanged
-// (pData and pPrev mirrored between $s2/$s1, pModel in $a0 where retail has $a1, prologue
-// addiu sp,sp,-56 one slot late). NEW this round: read the unit's cc1 dumps (-dl -dg, recipe
-// in levers.md a-global-allocno-priority-is) and the hand-out is QUOTIENT-CLOSED, not an
-// unexplored tie. cc1's key is floor_log2(refs) * refs / live_insns and it is strictly monotone
-// against the dump's list (182 9.80, 86 1.11, pPrev .951, pData .769, pCur .765, du .736):
-//   pData = allocno 74, 25 refs across 130 insns = 4*25/130 = 0.7692
-//   pCur  = allocno 75, 13 refs across 51 insns  = 3*13/51  = 0.7647
-//   pPrev = allocno 76, 13 refs across 41 insns  = 3*13/41  = 0.9512
-// disp '73 in 16 76 in 17 74 in 18 75 in 19 82 in 20' = $s0 pBounds, $s1 pPrev, $s2 pData,
-// $s3 pCur, $s4 du. Retail needs pData > pPrev > pCur, i.e. pPrev must land strictly between
-// 0.7647 and 0.7692: at 13 refs that needs a live length of exactly 51.0, where it TIES pCur
-// and the lower allocno number (75) wins, so the window is EMPTY (12 refs: only live 47;
-// 14 refs: none). The reachable side is pData's: to outrank pPrev's 0.951 it needs floor_log2
-// step 4 at 31+ refs (live 130) or a live range under 105 insns - six folded references no
-// instruction in retail's stream shows, or 25 insns of range the preheader and loop pin.
-// So the next attack is ADDING refs to the pData allocno with a copy cse deletes (levers.md
-// a-losing-allocno-can-buy-its-floor-log2-step-from-a-copy-that-emits-nothing), not shaving
-// live ranges and not another permuter run (round 661's 4-minute run is the one that found the
-// continue-arm barrier this body already has; rounds 487/553/601/640/661/670 measured
-// declaration order, s32 argIndex, s16 du/dv, dead if/else and both other barriers).
-// Round 742: NEW BEST 98.75% / 704 bytes / 176 insns = retail's exact size (was 98.30 / 34
-// differing lines). The lever a-losing-allocno-can-buy-its-floor-log2-step-from-a-copy-that-emits-nothing
-// CLOSED the pData/pPrev $s1/$s2 mirror: splitting each loop's 'pData += 2;' into two
-// 'pData++;' statements keeps the same single 'addiu s1,s1,8' but gives pData's allocno the
-// extra refs that re-rank it above pPrev, so pData now takes retail's $s1 and pPrev $s2.
-// Residual is TWO
-// things, 10 differing lines: (1) the entry 'addiu sp,sp,-56' sits after the g_FieldCurActorIndex
-// lui/lw load in ours and first in retail's stream (looks like a load-delay-slot fill of the lw,
-// not a source-visible order); (2) pModel takes $a0 where retail has $a1 (a block-local
-// pseudo's local-alloc pick, 'lw a1,0(v0)' vs 'lw a0,0(v0)' and the two addu that use it).
-// Measured dead this round: the same do-while barrier on the post-if 'pData++;' (byte-identical
-// 98.30), on both loop 'pData += 2;' (87.83 / 744 bytes), and dropping the ctx local (indexing
-// pPrimitiveBuffers with g_FieldCurRenderContextIndex twice, cse folds it) (byte-identical 98.75).
+// 98.75% (704 bytes = retail). Residual: 'addiu sp' lands after the g_FieldCurActorIndex load, and
+// the model pointer is in a0 (retail a1). Same prologue residual as func_800888A4/889BC: without
+// the do{}while(0) around du/dv the sp adjust is right but 'li a0,1' is scheduled into the first
+// load delay slot (99.09%, 708 bytes); solving that pair should solve this. No preset in try_flags
+// --sweep beats the current one.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_8008B5D4);
 #else
@@ -1860,157 +1831,11 @@ extern void FieldSnapPartyToPlayer(void);
 // argument is the character id that was just loaded.
 #define FIELD_SCRIPT_OPCODE_PARTY_MODEL 0x16
 
-// 97.50%: 776 bytes (retail's size) and every instruction matches except one
-// four-instruction group in the found arm, where the compiler keeps the actor
-// address in $v1 and pActorData in $v0 and retail has them the other way round.
-// Retail's own gear-branch site has the opposite pairing again, so that one group
-// is an allocation coin flip: tried pActor vs g_FieldScriptVMCurFieldActor
-// store-forwarding, both declaration orders, (*ppFieldActors)[i].pActorData
-// (95.94%), and the permuter (its parser rejects this body).
-// Round 322: 97.58% (776 bytes), ONE instruction left - the found arm's addu
-// operand order (retail `addu v0,v0,s2`, this body `addu v0,s2,v0`: same
-// registers, same destination, printed the other way round). The gear site's
-// register swap closed by giving its write-back its OWN pointer local (the
-// pWriteActor declaration below: 97.53 -> 97.58, retail's `lw v0,76(v0)` /
-// `sh s1,204(v0)`). The addu order is the assignment-vs-subexpression lever
-// exactly, and it will not do both: with the sum ASSIGNED (`pFieldActor =
-// &(*ppFieldActors)[i]; pActor = pFieldActor->pActorData;`, an embedded
-// assignment, or `pFieldActor = *ppFieldActors; pFieldActor += i;`) the operand
-// order is retail's base-first but the sum lands in $v1 and the load and both
-// stores swap with it (97.45-97.50); as a sub-expression it lands in $v0 with
-// the wrong order (this body, 97.58). The permuter cannot parse the unit
-// ("conversion to non-scalar type requested" in the preprocessed file).
-// The pieces that are load-bearing, all measured: ppFieldActors =
-// (FieldActor**)&g_FieldActors before the loop (without it the compiler
-// re-materialises the address at both actor sites and the frame loses that
-// register); (FieldActor*)(i * sizeof(FieldActor) + (s32)g_FieldActors) at the two
-// write-back sites, where retail re-forms the address instead of using the
-// hoisted one; ONE s32 offset local reused for the second
-// FieldScriptGetBytecodeOffset result (a second local costs 3 instructions);
-// prevMaxInstructionCount assigned BEFORE prevActorIndex (that decides which of
-// the two gets a register and which is spilled); and a s32 rather than u_short
-// return for FieldScriptGetBytecodeOffset, since retail has no andi 0xffff.
-// Round 323: the round-315 two-local base spelling was tried too. A base local
-// assigned from *ppFieldActors plus `pFieldActor = (FieldActor*)((u8*)pBase +
-// i * sizeof(FieldActor));` gives `addu v1,v0,s2` (base-first, sum in $v1) at
-// 97.50; the in-place form (`pFieldActor = *ppFieldActors; pFieldActor =
-// (FieldActor*)((u8*)pFieldActor + i * sizeof(FieldActor));`) puts the sum in
-// the base's own register (`addu v1,v1,s2`) at 97.45 - so the sum CAN take the
-// base register, but then the base's load and the pActorData load swap $v0/$v1
-// against retail. The whole group is one two-register coin flip; the
-// subexpression form below keeps $v0 (retail's destination) at 97.58.
-// Round 397: 99.92% (776 bytes = retail's size, 194 insns, 14 differing
-// lines). THE RESTRUCTURE THAT FIXED THE GUARD REGION: retail's shape is an
-// explicit entry guard, not a for - `prevIP; prevStopFlag; actorCount =
-// g_FieldActiveActorCount; prevMaxInstructionCount; prevActorIndex; i = 0;
-// if (actorCount > 0) { ppFieldActors = ...; do {...} while (i <
-// g_FieldActiveActorCount); }` reproduces retail's [maxinstr load][i=0][blez]
-// [la s5][la s6][iv init] exactly (97.58 -> 99.84 with the frame still 0x50);
-// the cached actorCount explains retail's EARLY count load while the bottom
-// test re-reads the global each iteration, as retail does.
-// THE FRAME: retail (and the old for-form!) has a 4th, never-accessed 8-byte
-// slot at 0x28 (vars=32) - a reload-era slot the for machinery creates. The
-// `u8 unused[8]` dummy below reproduces the frame size but its RTL-gen slot
-// lands FIRST (0x10), pushing the three real slots +8 (99.92); any aggregate
-// declared anywhere in the function lands first, so the dummy cannot close
-// this - the phantom must be reproduced by a reload-era pseudo (mechanism
-// unidentified; -dg of the for-form would name it).
-// THE addu COIN FLIP, re-measured on this body: assigned form (pFieldActor
-// assigned first) gives retail's base-first `addu v1,v0,s2` but the sum lands
-// in v1 and the load and both stores swap with it (99.84); the subexpression
-// form keeps the sum in retail's v0 but emits index-first `addu v0,s2,v0`
-// (99.92, this body). Same wall as rounds 322-323.
-// Measured dead ends this round: `if (actorCount > 0) { setup; for (; i <
-// count; i++) }` does not merge the guards (+3 insns, 788 bytes, 98.29);
-// ppFieldActors assigned INSIDE the loop is deleted, not hoisted (both actor
-// sites re-form lui/lw inline, 95.75). Permuter still cannot parse the unit
-// ("conversion to non-scalar type requested").
-// Round 414 (re-measured): WITH the dummy 99.92, WITHOUT it 99.84 - and without
-// it the three spills land on retail's own 0x10/0x18/0x20, so the whole residual
-// is the frame alone (sp -0x50 against retail's -0x58, all ten saves and
-// restores 8 low). Frame and slot offsets are therefore locked together: the
-// frame needs an allocation that ENDS above 0x28, and every expand-time object
-// takes 0x10 (the dummy proves it), so only a reload-era slot can sit at 0x28 -
-// most plausibly a pseudo that alter_reg gave a slot and reload then
-// rematerialised (an address constant). gcc-2.6.0-psx scores this body 97.84,
-// so the preset is not the answer either.
-// Round 428, re-measured on this body: 99.92% / 776 bytes, 194 insns, and the
-// compiled .frame reads vars=32 - FOUR 8-byte stack slots: the dummy at 0x10 and
-// the three spills at 0x18/0x20/0x28. Retail's hole is the TOP slot (0x28) and its
-// three spills are the low three. Moving the dummy from the last declaration to
-// the first changes nothing (still 99.92), so an expand-time aggregate always
-// takes the LOWEST var slot and the hole cannot be moved from source that way; it
-// must be a fourth SPILL-era pseudo declared after prevIP whose accesses reload
-// dropped. No local in this body spills into it, so the frame and the three slot
-// offsets stay locked together. Also re-measured: assigning pFieldActor before
-// pActor gives retail's base-first addu but swaps the actor-data load and both
-// stores ($v0/$v1) - 99.84, so the subexpression form below stands.
-// 99.97%: 776 bytes / 194 insns = retail's exact size and count; the ONLY residual
-// is the frame (12 differing lines, all six spill operands 8 high).
-// THE addu COIN FLIP IS CLOSED (this round). Writing the found arm's actor address
-// IN PLACE as a base+offset subexpression -
-// `g_FieldScriptVMCurFieldActor = (FieldActor*)((u8*)*ppFieldActors + i * sizeof(FieldActor));`
-// followed by `pFieldActor = g_FieldScriptVMCurFieldActor;` and the pActorData load -
-// reproduces retail's `lw v0,0(s5)` / `addu v0,v0,s2` (sum in $v0, BASE-first) with
-// the two stores through $v0 and the actor-data load in $v1. The two ends the
-// round-322/397 notes measured were (a) an assigned pointer local: base-first but the
-// sum lands in $v1 and the load/both stores swap (97.45-97.50), and (b)
-// `(&(*ppFieldActors)[i])->pActorData`: $v0 but index-first (99.92). The base+index
-// spelled as the stored expression gets both. 14 -> 12 differing lines,
-// 99.92 -> 99.97.
-// THE FRAME remains: the `u8 unused[8]` dummy takes the LOWEST var slot (0x10) and
-// pushes the three real spills to 0x18/0x20/0x28 (frame 0x58, retail's size, wrong
-// operands); without it the three spills land on retail's own 0x10/0x18/0x20 and the
-// frame is 0x50 against retail's 0x58 (99.84). So retail has FOUR 8-byte var slots
-// with the TOP one dead, and an expand-time aggregate always takes the lowest var slot
-// (re-measured this round: declaration position of the dummy changes nothing), so the
-// phantom has to be a global-alloc/reload-era slot whose accesses reload dropped - it
-// has to be allocated AFTER the three spills. Mechanism still unidentified; no local in
-// this body spills into it. Checked in build/src: no function in the whole build has
-// `.frame ... extra= N` with N != 0, so the hole is not the backend's extra area.
-// The permuter was re-tried (--minutes 4 -j 2) and still cannot run on this unit:
-// base.c fails to parse with `conversion to non-scalar type requested` at two lines of
-// the preprocessed file, so this function is hand-only.
-// STILL LOAD-BEARING from the earlier rounds: ppFieldActors = (FieldActor**)&g_FieldActors
-// hoisted before the loop; the two write-back sites re-forming
-// `(FieldActor*)(i * sizeof(FieldActor) + (s32)g_FieldActors)`; ONE s32 offset local
-// reused for the second FieldScriptGetBytecodeOffset result; prevMaxInstructionCount
-// assigned BEFORE prevActorIndex (decides which of the two is spilled); a s32 rather
-// than u_short return for FieldScriptGetBytecodeOffset (retail has no andi 0xffff);
-// and the explicit entry guard + do/while (not a for) for the guard region.
-// 99.97%: 776 bytes / 194 insns = retail exact both; the residual is ONE thing, the frame.
-// Retail .frame $sp,88 vars=32: slots 0x10,0x18,0x20 (two accesses each: pPrevFieldActor,
-// prevMaxInstructionCount, prevIP) and 0x28 DEAD (zero $sp accesses below 0x30 besides
-// those three). Ours: same three accesses, dummy array at 0x10 pushes them to
-// 0x18/0x20/0x28; without the dummy they land on retail own 0x10/0x18/0x20 and the frame
-// is 0x50 (99.84, all twenty prologue/epilogue operand lines differ).
-// WHY THE 0x28 SLOT CANNOT COME FROM SOURCE (this round): retail keeps 9 values in the
-// nine callee-saved registers (s0-s7,fp) and spills exactly 3, the same set this body
-// spills - instruction count 194 = 194 and six spill accesses on both sides, so there is
-// no 11th live value whose store/load could fill 0x28; the slot is a DEAD ALLOCATION.
-// Slot offsets grow in allocation order and every expand-time object (any aggregate local,
-// whatever its declaration position - re-measured rounds 397/428) is allocated BEFORE the
-// global-alloc spill slots, so a declared-but-unused array can only ever take 0x10. A
-// slot at 0x28 therefore has to be an alter_reg/reload-era allocation whose accesses were
-// dropped afterwards, and no source shape requests one; the permuter cannot reach it
-// either (it does not change allocator slot allocation).
-// Round 542 re-measured, all dead: presets 2.7.2 99.97 (unit flags), 2.7.2-cdk 97.62,
-// 2.6.0 97.84; and permute.sh still refuses the unit - its base candidate fails at two
-// lines INSIDE this function with "conversion to non-scalar type requested" (the printer
-// mangles the two cast-to-pointer expressions), so this function is hand-only.
-// Body kept as-is: the round-397/414 shape plus the in-place subexpression for the found
-// arm described at the end of the note above, which is what closed the addu coin flip to
-// 99.97 (14 -> 12 differing lines).
-// Round 563: 99.97% / 776 bytes / 194 insns / vars=32 / args=16 / 12 differing lines, all
-// six spill operands 8 high - unchanged, and the "address constant" guess round 428 left
-// open is now CLOSED by measurement: adding `s32* pMaxInstructionCount;` (declared last,
-// = &g_FieldScriptMaxInstructionCount before the loop, stored through in the epilogue so
-// it is live across every call) compiles back to the SAME 194 insns and the SAME
-// vars=32 with no fourth $sp slot - gcc folds the address into the store and never
-// creates a pseudo for it, so there is no alter_reg slot for reload to rematerialise.
-// permute.sh re-confirmed broken on this unit ("conversion to non-scalar type requested"
-// at two lines of the randomized temp), so no permuter run.
-// 99.97%: 776 bytes / 194 insns = retail exact both; the residual is ONE thing, the frame.
+// 99.97% (776 bytes = retail; only six spill operands differ, 8 high). Retail's spills are at
+// sp+0x10/0x18/0x20 with a fourth 8-byte slot at 0x28 that nothing accesses, so it is a phantom
+// reload spill; our unused[8] gets the right frame size but sits below the spills. Without it the
+// frame is 8 short. Ruled out for producing a phantom: narrowing each local to s16/u16, casting
+// characterId, moving 'i = 0' into the if.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_8008B978);
 #else
