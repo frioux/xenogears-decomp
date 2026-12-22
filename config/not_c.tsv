@@ -10,8 +10,8 @@ battling/main/misc15	BattleAddShadowQuads	handwritten	at-operand
 battling/main/misc15	BattleAddShadowTriangles	handwritten	at-operand
 battling/main/misc15	BattleProjectVertsToGround	handwritten	t-register-arithmetic
 battling/main/misc15	BattleYieldTask	handwritten	gp,k0/k1
+battling/main/misc16	BattleEffectAddPointPrim	handwritten	at-operand
 battling/main/misc16	BattleEffectRotateVectorByDepth	handwritten	t-register-in-jr-slot
-battling/main/misc16	func_8008DE54	handwritten	at-operand
 battling/main/misc2	BattleBlurImage	handwritten	add,addi
 battling/main/misc2	BattleCopyWords	handwritten	register-order,t0-scratch
 battling/main/misc2	BattleDrawGridSpans	handwritten	add,negative-sp

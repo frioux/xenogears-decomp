@@ -491,14 +491,16 @@ void BattleEffectUpdate(u8* pOt, u8* pObject, MATRIX* pMat, BattleLongVector* pP
 }
 /* Hand-written assembly: IR1-IR3 go through $t0-$t2, one into the jr delay slot, with $v0/$v1/$a3 free. */
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc16", BattleEffectRotateVectorByDepth);
-/* Retail's code is not compiler output: the GTE sequence at 0x8008DEC4 is
+/* Takes a point and an ordering table: links a 3-word primitive into the table by GTE depth and
+   stores the GTE screen position in it, but never projects the point. Nothing calls it.
+   Retail's code is not compiler output: the GTE sequence at 0x8008DEC4 is
    lwc2 $0/lwc2 $1 then two nops and straight to swc2 $14 - there is no RTPS
    command word in the disc bytes (disc/battling.bin 0x1E3DC and 0x1E3E0 are
    literally 00000000) - and $v0 = (g_BattleDrawBufferIndex << 4) + 0x10 at
    0x8008DEB4 is overwritten by sp+0x10 before it is used, so pObj ends up as
    pArg0 + (the stack address of the local vector).  A source line can produce
    neither, so no C body reproduces these bytes.  Left as INCLUDE_ASM. */
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc16", func_8008DE54);
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc16", BattleEffectAddPointPrim);
 
 void BattleEffectClearResourcePointers(void) {
     g_BattleEffectImage = 0;
