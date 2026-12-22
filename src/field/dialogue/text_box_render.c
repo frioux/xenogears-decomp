@@ -603,11 +603,14 @@ typedef struct {
 extern FieldTextBoxWithString g_FieldTextBoxStrings[] __asm__("g_FieldTextBoxes");
 extern s16 g_FieldTextScaleDivisorView[] __asm__("g_FieldTextScaleDivisor");
 
-// 98.05%: 451 instructions / 1804 bytes, same size as retail.
-// Residual: frame 0x68 against 0x70 (retail has one more 8-byte slot above the three spills of
-// x, y and dialogIndex; actorIndex, faceFlags, width or height narrowed to 16 bits gives 0x70
-// but adds instructions), and the schedule of the two width/height offset computations.
-// The permuter cannot parse the unit.
+// 98.05%, 1804 bytes = retail. Two residuals. (1) Retail's frame is 0x70, ours 0x68: an unused
+// 8-byte reload
+// slot above the spills, the same shape as field/main/misc4 func_8007C694. (2) Retail computes
+// height * 7 + 8 right after width * 2 + 8, before the positionOffsetX subtraction; ours sinks it
+// below.
+// Tried for (2): halfW/halfH locals, a RECT-like local, reusing value/slot, anchor.x - (x + width),
+// '*=' then '+=',
+// height first.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", func_8007F8DC);
 #else
