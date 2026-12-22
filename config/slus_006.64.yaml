@@ -97,9 +97,8 @@ segments:
       - [0xA16C, c, main/main_loop]
       - [0xA9E4, c, system/kernel_menu]
       - [0xADCC, c, system/temp3]
-      # The original temp3 object ends here (round 447 measured it): func_8001B970 wants
-      # g_GameResumeScene/g_MenuSavedMainMenuChoice gp-relative while
-      # GameSetUpDisplayAndChangeState wants them absolute.
+      # A separate object: it defines g_GameResumeScene and g_GameSelectedSkinLoadPending
+      # (%gp_rel here), which temp3's GameSetUpDisplayAndChangeState reaches with %hi/%lo.
       - [0xC170, c, system/temp3_b]
       - [0xC5DC, c, system/menu]
       - [0xD0DC, c, system/work_list]
@@ -108,14 +107,15 @@ segments:
       - [0x1320C, c, system/graphics]
       - [0x1332C, c, system/temp1] # Graphics stuff
       - [0x150D4, c, system/temp2] # more graphics stuff
-      # The func_80026BA4 object reached g_GfxCurWorkBuffer absolutely while its
-      # neighbours need the %gp_rel form (round 448 lever), so it gets its own TU.
+      # A separate object: it reaches g_GfxCurWorkBuffer and g_GfxCurWorkBufferEnd with
+      # %hi/%lo, temp2 defines them and uses %gp_rel.
       - [0x173A4, c, system/temp2_b]
       - [0x1789C, c, graphics/line_scroll]
       - [0x1884C, c, system/libarchive]
       - [0x19E90, c, system/archive]
       - [0x1CBE8, c, system/model]
       - [0x22094, c, system/memory]
+      # A separate object: g_HeapDebugPrintfFn is %gp_rel in memory and %hi/%lo here.
       - [0x235CC, c, system/heap_debug]
       - [0x23688, hasm, util/lzss]
       - [0x23754, c, system/system]
