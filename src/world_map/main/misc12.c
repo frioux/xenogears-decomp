@@ -55,9 +55,9 @@ extern s32 g_WorldMapL2R2PressEdge;
 extern s32 g_WorldMapFadeLevel;
 extern s32 g_WorldMapMode;
 extern s32 D_8009C5A8;
-extern s32 g_WorldMapPlayerPosition;
-extern s32 g_WorldMapPlayerPositionY;
-extern s32 g_WorldMapPlayerPositionZ;
+// the saved player position, one vector (its y and z words are also named
+// g_WorldMapPlayerPositionY/Z in the symbol map)
+extern VECTOR g_WorldMapPlayerPosition;
 extern s32 g_WorldMapPlayerRotation;
 extern s32 g_WorldMapQueuedCharacterCount;
 extern s32 WorldMapGetTilePlaneHeight(s32 x, s32 z);
@@ -186,72 +186,6 @@ s32 WorldMapFindStepDirection(s32 *pPos, s32 *pDir, s32 nSpeed) {
     }
     return -1;
 }
-// best: 99.79%, 868 bytes = retail's exact size, 217 insns. The body below is INSTRUCTION-
-// IDENTICAL to retail except the head's scriptAngle register ($a0 here, retail $v1); the
-// other differing rows are spellings (both jtbl_ operands, `addiu s0,s2,%lo(D_1F8000A0)`
-// written as the folded literal 160, and the `j .L8008E3D8` arms, all check_bin-identical).
-// Round 516 CLOSED arm 7: three named loads do the work the barriers could not - `nRotation`
-// holds g_WorldMapPlayerRotation from the x block to the tail (that is what puts rot's load
-// in retail's first block and its `sh` two blocks later), and `nY`/`nQueued` name the two
-// tail loads so their `lw`s come out above the `sh` with retail's $v0/$a0 pair. The last
-// 0.2% came from extending nY's life to the return (`nY = nRet; return nY;`, permuter
-// PERMUTER_BETTER base=65 best=25): that one edit re-ranks the tail block's local hand-out
-// and swaps rot/posY from $a0/$v1 to retail's $v1/$a0, with no other instruction moving.
-// History of the same arm, for anyone retrying here. Retail is [state store][pos load]
-//    [rot load][sw x][posZ load][nop][sw z]
-//    [posY load][queued load][sh angle][sw unk74][sw y]; this body loads rot first and
-//    stores angle in that first block. The `do { } while (0);` barriers after state/x/z
-//    (a measured lever, h-an-empty-do-while-pins-a-run-of-stores) are what bought 91.93 ->
-//    98.59 and retail's byte count; without them the arm batches all five loads and is two
-//    nops short (860 bytes). Retail's angle store sits TWO blocks below its load, which no
-//    statement order reaches; only an early `nRotation = g_WorldMapPlayerRotation` local
-//    stored late would, and that is what finally worked (see above). Tried and measured then:
-//    no barriers (91.93), barriers after x and z with angle last (94.76, 868 but batching),
-//    angle after x with barriers (97.23), angle first with barriers (98.59 = best).
-// 2. Head: nAngle (g_GameState.scriptAngle) sits in $v1 in retail, $a0 here (4 lines).
-//    Moving `hidden = 0` above the WorldMapGetGameStatePosition call is what puts the
-//    jal delay slot right (retail does, 88.15 -> 89.24).
-// 3. Known-good spelling differences: the two jtbl_ operands (this unit owns its tables,
-//    .rodata vs jtbl_800709F8/jtbl_80070A10) and `addiu s0,s2,%lo(D_1F8000A0)` written as
-//    the folded literal 160. Naming D_1F8000A0 instead emits a separate lui/halfword
-//    store per field (87.35) because gcc will not share the symbol's high half across
-//    .vx/.vy/.vz; the u16* pScratchPos spelling is the sibling
-//    WorldMapModeInitGroupRotations' and reproduces its store order.
-// Presets measured on this body: cdk -O2 71.14, 2.6.0 -O2 86.81, -O1 73.35, -O3 76.35,
-// -fno-schedule-insns2 86.24 - the unit's XenoWorldMap flags are right.
-// Round 516 re-measured and closed the rest of the routes: a 4-minute permuter run reported
-// PERMUTER_NONE (base=295 best=295, 1697 iterations), so arm 7 is not a statement-order or
-// declaration edit. Dropping the nAngle local (head and both arms read pPlayer->angle
-// directly, which is what retail's two `lhu 72(s1)` reloads look like) is 93.12 / 852 bytes:
-// the local is load-bearing. Writing arm 7 as retail's own store order with no barriers
-// (state, x, z, angle, unk74, y) reproduces retail's STORE order and per-field registers
-// exactly but costs the nop (864 bytes, 95.05), because cc1 then batches all five loads above
-// the state store where retail interleaves [lw Position][lw Rotation][sw x][lw PositionZ]
-// [nop][sw z]; retail's PositionZ/PositionY/Queued loads all reuse $v0, so its serial
-// schedule follows from register reuse and no source order reproduced it (sched1 wall).
-// Round 529 re-measured this body: 99.79% / 868 bytes = retail's size, and the WHOLE residual
-// is three lines - the head's scriptAngle value uses $a0 here and $v1 in retail (`lui/lhu/sh
-// a0` against `lui/lhu/sh v1`). The first switch's `andi` dispatch takes $v1 in BOTH, so
-// retail simply reused $v1 for the dying load; the emitted instructions are otherwise
-// identical, which means the qty structure is identical too and only the allocator's
-// processing order differs (the switch temp is live out of the entry block, the load is not).
-// Measured this round, every one at retail's 868 bytes: `u32 nAngle` 99.52 (worse, 74 lines);
-// nAngle declared first among the locals 99.79 (identical); an explicit
-// `s32 nState = g_GameState.worldMapState & 0x1FFF;` local in front of the first switch
-// 99.79 (identical); 3-minute permuter PERMUTER_NONE base=25 best=25, 1545 iterations.
-// parked: 99.79% / 868 bytes = retail's EXACT size; the whole residual is 3 lines - the head's
-// scriptAngle value takes $a0 here and $v1 in retail (lui/lhu/sh a0 against lui/lhu/sh v1), and
-// retail reuses $v1 for the first switch's andi dispatch result, so the load pseudo simply died
-// in the register the andi then took. Every other instruction is identical, so the qty structure
-// is identical and only the allocator's processing order differs.
-// Round 538 re-measured the park at 99.79 (868 bytes, unchanged) and closed two more routes:
-// the chained spelling pPlayer->angle = nAngle = g_GameState.scriptAngle at the load with the
-// later store deleted compiles BYTE-IDENTICALLY (99.79), so the embedded-assignment lever does
-// not reach a caller-saved one-ref tie here; and a 4-minute permuter run is PERMUTER_NONE
-// base=25 best=25 (1791 iterations), the third run on this body (round 516 4-min, round 529 3-min).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12", func_8008E190);
-#else
 s32 func_8008E190(s32 idx) {
     WorldMapPlayer *pPlayer;
     u16 *pScratchPos;
@@ -264,7 +198,7 @@ s32 func_8008E190(s32 idx) {
     pPlayer->hidden = 0;
     WorldMapGetGameStatePosition(&pPlayer->x);
     nRet = 1;
-    nAngle = g_GameState.scriptAngle;
+    pPlayer->angle = g_GameState.scriptAngle;
     pPlayer->dirZ = 0;
     pPlayer->dirY = 0;
     pPlayer->dirX = 0;
@@ -274,7 +208,6 @@ s32 func_8008E190(s32 idx) {
     pPlayer->pCameraPathHeights = (s16 *)0xFFD80000;
     pPlayer->unk70 = 0;
     pPlayer->unk6C = 0;
-    pPlayer->angle = nAngle;
     pScratchPos = (u16 *)0x1F800000;
     switch (g_GameState.worldMapState & 0x1FFF) {
     case 0:
@@ -301,10 +234,8 @@ s32 func_8008E190(s32 idx) {
     case 4:
     case 5:
         pPlayer->state = 3;
-        do { } while (0);
-        pPlayer->x = g_WorldMapPlayerPosition;
-        do { } while (0);
-        pPlayer->z = g_WorldMapPlayerPositionZ;
+        pPlayer->x = g_WorldMapPlayerPosition.vx;
+        pPlayer->z = g_WorldMapPlayerPosition.vz;
         pPlayer->y = WorldMapGetTilePlaneHeight(pPlayer->x, pPlayer->z) + 0xFFFC0000;
         pPlayer->angle = g_WorldMapPlayerRotation;
         pPlayer->unk74 = g_WorldMapQueuedCharacterCount;
@@ -317,13 +248,10 @@ s32 func_8008E190(s32 idx) {
         break;
     case 7:
         pPlayer->state = 2;
-        do { } while (0);
-        pPlayer->x = g_WorldMapPlayerPosition;
+        pPlayer->x = g_WorldMapPlayerPosition.vx;
         nRotation = g_WorldMapPlayerRotation;
-        do { } while (0);
-        pPlayer->z = g_WorldMapPlayerPositionZ;
-        do { } while (0);
-        nY = g_WorldMapPlayerPositionY;
+        pPlayer->z = g_WorldMapPlayerPosition.vz;
+        nY = g_WorldMapPlayerPosition.vy;
         nQueued = g_WorldMapQueuedCharacterCount;
         pPlayer->angle = nRotation;
         pPlayer->unk74 = nQueued;
@@ -358,10 +286,8 @@ s32 func_8008E190(s32 idx) {
         pPlayer->pathIndex = 0;
         break;
     }
-    nY = nRet;
-    return nY;
+    return nRet;
 }
-#endif
 
 
 
