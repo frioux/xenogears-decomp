@@ -68,6 +68,17 @@ typedef struct {
     /* 0x0C */ u8 unk0C[0x64];
 } BattleActorEntry; // Size: 0x70
 
+// One 0x1C-byte row of the per-slot position table at g_BattleSlotPositions: x at +0, z at
+// +2 and the height y at +4.
+typedef struct {
+    /* 0x0 */ u16 x;
+    /* 0x2 */ u16 z;
+    /* 0x4 */ u16 y;
+    /* 0x6 */ u8 unk6[0x16];
+} BattleSlotPosition; // Size: 0x1C
+
+extern BattleSlotPosition g_BattleSlotPositions[];
+
 u8 BattleClampScaledByte(s16 arg0, s16 arg1, s32 arg2) {
     s16 v;
 
@@ -560,7 +571,70 @@ s32 BattleGetActorSpriteDistance(BattleActor *pActor) {
     dz = pActor->posZ - pActor->pSprites->pos[2];
     return SquareRoot0(dx * dx + dy * dy + dz * dz);
 }
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc24", func_800AEF68);
+void func_800AEF68(BattleActor *pActor) {
+    BattleActor *pTarget;
+    BattleSprite *pSprites;
+    MATRIX *pMatrix;
+    s32 vec[4];
+    s32 slot;
+    s32 jointIndex;
+    BattleBlock *pBlock;
+
+    slot = 0;
+    if (pActor->followTargetId == 0xFF) {
+        for (slot = 0; slot < 13; slot++) {
+            if ((pActor->modelBitMask >> slot) & 1) {
+                break;
+            }
+        }
+    }
+    if (pActor->followTargetId == 0xFE) {
+        slot = g_BattleCurrentActorSlot;
+    }
+    if (pActor->followTargetId == 0xFD) {
+        slot = pActor->actorSlot;
+    }
+    if (pActor->followTargetId == 0xFC) {
+        slot = pActor->linkedActorSlot;
+    }
+    if (pActor->followTargetId == 0xFA) {
+        slot = 0x1F;
+    }
+    if (pActor->followTargetId > 0 && pActor->followTargetId < 0x80) {
+        slot = pActor->followTargetId - 1;
+    }
+    pTarget = g_BattleActors[slot];
+    if (pTarget != NULL && slot != pActor->actorSlot) {
+        jointIndex = pActor->followJointIndex;
+        pMatrix = (MATRIX *)PSX_SCRATCH;
+        if (jointIndex != 0) {
+            pSprites = pTarget->pSprites;
+            CompMatrix(&pSprites->localTransform, &((BattleSprite *)(jointIndex * sizeof(BattleSprite) + (s32)pSprites))->globalTransform, pMatrix);
+        } else {
+            pMatrix = &pTarget->pSprites->localTransform;
+        }
+        SetRotMatrix(pMatrix);
+        SetTransMatrix(pMatrix);
+        gte_ldv0((SVECTOR *)&pActor->localX);
+        gte_mvmva(1, 0, 0, 0, 0);
+        gte_stlvnl(vec);
+        pActor->posX = vec[0];
+        pActor->posY = vec[1];
+        pActor->posZ = vec[2];
+        pBlock = pActor->pSprites->p70;
+        if (pBlock != NULL) {
+            if (pBlock->opcode == 7 || pBlock->opcode == 8) {
+                pBlock->targetX = vec[0];
+                pBlock->targetY = vec[1];
+                pBlock->targetZ = vec[2];
+            }
+        }
+    } else {
+        pActor->posX = g_BattleSlotPositions[slot].x;
+        pActor->posY = g_BattleSlotPositions[slot].y;
+        pActor->posZ = g_BattleSlotPositions[slot].z;
+    }
+}
 void BattleFreeActorEntryAndChildren(void *pPool, s32 index, BattleSprite *pSprites, BattleSprite *pOther) {
     BattleSprite *p;
     BattleSprite *q;

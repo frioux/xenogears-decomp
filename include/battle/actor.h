@@ -255,8 +255,8 @@ typedef struct {
     /* 0x04C */ s32 pArrivalScript; // script offset resumed when the actor is within arrivalDistance
     /* 0x050 */ s32 pWaitScript; // script offset resumed when waitTimer reaches waitFrames
     /* 0x054 */ s32 pGroundScript; // script offset resumed when the ground projection puts the sprite lower than its gravity
-    /* 0x058 */ u16 followTargetId; // target id func_800AEF68 resolves every frame to write posX/posY/posZ from that actor's position; 0 = none
-    /* 0x05A */ u16 followJointIndex; // which of that actor's sprites the composed matrix comes from
+    /* 0x058 */ s16 followTargetId; // target id func_800AEF68 resolves every frame to write posX/posY/posZ from that actor's position; 0 = none
+    /* 0x05A */ s16 followJointIndex; // which of that actor's sprites the composed matrix comes from
     /* 0x05C */ u8 parentActorSlot; // g_BattleActors slot of the actor whose transform this one inherits; 0xFF = none
     /* 0x05D */ u8 isAttached;
     /* 0x05E */ s16 parentJointIndex; // which of the parent's sprites this one hangs off
