@@ -481,21 +481,21 @@ typedef struct {
     /* 0x18 */ BattlePartDesc *pPartDescs;
 } Misc14EntryList; // Size: 0x1C
 
-// PARKED 97.91%, 592 bytes = retail. Only residual: retail's 'move s1,s0' (the script base loop 2 adds)
-// sits after HeapAlloc returns; here it is before HeapSetCurrentContentType.
-// Lead: it matches exactly with two statements that emit nothing, one before pNodes is read and one right
-// after HeapAlloc, and with this order between them:
-//     pNodes = ((Misc14EntryList *)pNode->pData)->pNodes;
-//     pCfg = (BattleAnimConfig *)pScript;
-//     pAnim->pConfig = pCfg;
-//     base = (u32)pScript;
-// First: 'if (pNode == NULL) { i = 1; }' or any 'if (0) { while (1); }'. Second: the same dead 'if' on pEntry, or
-// an empty loop ('do { } while (0);', 'while (0);'); 'if (0) { while (1); }' fails there. So no compiled-out
-// macro tried serves both places, and nothing in the tree says what they were: no HeapAlloc result is tested
-// in battling, field or menu, and BattleCreateModelTree, the caller, checks neither its allocations nor the
-// node.
-// Also ruled out: do-while(0) around any group of these statements (best 2 lines off, with the 'if (0)'),
-// and inline helpers for the node list or the allocation.
+// PARKED: 592 bytes = retail. Only residual: retail's 'move s1,s0' (the script base loop 2 adds)
+// sits after HeapAlloc returns; here it is before HeapSetCurrentContentType. Cause (sched1 dump):
+// with 'base = pScript' the copy reads the parameter, which crosses no call, so it is pinned before
+// the first call. With 'base = pCfg' nothing pins it: it sinks to the end of the block (the loop 1
+// test), and combine then folds away 'move t1,a0'. Retail needs the block to end right after
+// HeapAlloc's result, plus something that keeps the parameter copy. Lead: it matches with a dead
+// 'if (pNode == NULL) { i = 1; }' before pNodes is read and the same on pEntry after HeapAlloc, in
+// the order pNodes, pCfg, pAnim->pConfig = pCfg, base = pScript. ('if (0) { while (1); }' also
+// serves for the first and an empty loop for the second, but neither serves for both.) With only
+// the second, 3 lines remain at best. No source evidence for either check. Ruled out: labels at
+// either or both places (unused, 'goto' to the next line, 'if (0) goto', a goto after return: the
+// first jump pass deletes them), empty ifs, one do-while(0) around any span of the setup, inline
+// helpers for the setup, either loop or the whole body, and a 55000-body random search over
+// statement order and over which pointer (parameter, pCfg, base) each use reads. gcc 2.6.0 and
+// 2.6.3 leave 3 lines too (3000 of the bodies).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", BattleDecodePartAnim);
 #else
@@ -512,7 +512,7 @@ void BattleDecodePartAnim(BattleAnimSpec *pScript, Misc14Anim *pAnim, BattleMode
     HeapSetCurrentContentType(0x10);
     pEntry = HeapAlloc(pCfg->entryCount * sizeof(BattleAnimKey) + pCfg->trackCount * sizeof(BattleAnimTrack), 0);
     pAnim->pEntries = pEntry;
-    pTrack = pEntry + pCfg->entryCount;
+    pTrack = (BattleAnimTrack *)(pEntry + pCfg->entryCount);
     pAnim->pTracks = pTrack;
     pScript = pCfg->specs;
     for (i = 0; i < pCfg->entryCount; i++) {
