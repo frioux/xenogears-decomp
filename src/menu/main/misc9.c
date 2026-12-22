@@ -1178,10 +1178,6 @@ void MenuCreateListWindow(u_char arg0, u_char arg1) {
     MenuCreateWindow(4, 0x10, 0xC, 0x80, label, 0, 1, 4, 0);
 }
 
-// 95.01%, 2768 bytes vs retail 2824 (692 vs 706 insns), frame 8 bytes short. Ours hoists 'page' into a saved register in the render loop where retail reloads it from the stack, and cross-jumps an id-check tail retail keeps twice. Tried: for-loop scan, wider groupMask, quantity local, do-while(0) barriers and nesting; none reduce the size gap usefully.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DE5CC);
-#else
 s32 func_801DE5CC(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
     RECT rect;
     u8 digitCodes[8];
@@ -1199,9 +1195,7 @@ s32 func_801DE5CC(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
     GearAccessory* pGearAccessory;
     u8* pWorkspace;
     u8 flag;
-    u8 tens;
     s32 i;
-    s32 j;
 
     digitCodes[1] = 0;
     digitCodes[3] = 0;
@@ -1348,27 +1342,27 @@ s32 func_801DE5CC(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
     }
 
     pWorkspace = HeapAlloc(0x3F6, 0);
-    for (i = 0, j = arg1; i < 8; i++, j++) {
-        if (g_DressingRoomItemIds[j] != 0) {
+    for (i = 0; i < 8; i++) {
+        if (g_DressingRoomItemIds[arg1 + i] != 0) {
             if (arg4 == 0) {
                 if (page != 5) {
-                    g_Menu->pCharacterSpriteRecords->unk0[i].width = SystemRenderStringEntry(GetWeaponName(g_DressingRoomItemIds[j]), pWorkspace, 0x24, 0);
+                    g_Menu->pCharacterSpriteRecords->unk0[i].width = SystemRenderStringEntry(GetWeaponName(g_DressingRoomItemIds[arg1 + i]), pWorkspace, 0x24, 0);
                 } else {
-                    g_Menu->pCharacterSpriteRecords->unk0[i].width = SystemRenderStringEntry(GetAccessoryName(g_DressingRoomItemIds[j]), pWorkspace, 0x24, 0);
+                    g_Menu->pCharacterSpriteRecords->unk0[i].width = SystemRenderStringEntry(GetAccessoryName(g_DressingRoomItemIds[arg1 + i]), pWorkspace, 0x24, 0);
                 }
             } else {
                 if (page != 5) {
-                    g_Menu->pCharacterSpriteRecords->unk0[i].width = SystemRenderStringEntry(GetGearWeaponName(g_DressingRoomItemIds[j]), pWorkspace, 0x24, 0);
+                    g_Menu->pCharacterSpriteRecords->unk0[i].width = SystemRenderStringEntry(GetGearWeaponName(g_DressingRoomItemIds[arg1 + i]), pWorkspace, 0x24, 0);
                 } else {
-                    g_Menu->pCharacterSpriteRecords->unk0[i].width = SystemRenderStringEntry(GetGearAccessoryName(g_DressingRoomItemIds[j]), pWorkspace, 0x24, 0);
+                    g_Menu->pCharacterSpriteRecords->unk0[i].width = SystemRenderStringEntry(GetGearAccessoryName(g_DressingRoomItemIds[arg1 + i]), pWorkspace, 0x24, 0);
                 }
             }
-            if (g_DressingRoomItemQuantities[j] / 10 != 0) {
-                digitCodes[0] = g_DressingRoomItemQuantities[j] / 10 + 0x10;
+            if (g_DressingRoomItemQuantities[arg1 + i] / 10 != 0) {
+                digitCodes[0] = g_DressingRoomItemQuantities[arg1 + i] / 10 + 0x10;
             } else {
                 digitCodes[0] = 0xC3;
             }
-            digitCodes[2] = g_DressingRoomItemQuantities[j] % 10 + 0x10;
+            digitCodes[2] = g_DressingRoomItemQuantities[arg1 + i] % 10 + 0x10;
             SystemDecodeGlyphCodesN((u16*)digitCodes, text, 2);
             g_Menu->pCharacterSpriteRecords->unk400[i].width = SystemRenderStringEntry(text, pWorkspace, 0x24, 1);
             rect.x = 0x180 + (i & 1) * 0x18;
@@ -1397,7 +1391,6 @@ s32 func_801DE5CC(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
     }
     return count;
 }
-#endif
 
 
 
