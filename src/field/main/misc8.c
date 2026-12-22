@@ -11,6 +11,7 @@
 #include "psyq/libetc.h"
 #include "psyq/libcd.h"
 #include "field/particles.h"
+#include "psyq/inline_c.h"
 
 // Field-archive file ids this unit streams from: the WDS file it hands to SoundLoadWdsFile
 // and the menu SEDS file it stages in g_MenuSedsFile.
@@ -2718,7 +2719,173 @@ setMatrices:
 void FieldNoOp(void) {
 }
 
-INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_8008399C);
+extern u_short g_FieldP1ButtonsReleased;
+extern s16 g_FieldTextBoxInUseMask;
+extern s32 D_800ADF64;
+extern s32 D_80285988;
+u_short FieldScriptGetBytecodeOffset(int scriptIndex, int routineIndex);
+
+// Looks for another actor the player is touching or facing and, if it has a free script
+// slot, starts its talk (2) or touch (3) routine.
+void func_8008399C(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
+    VECTOR delta;
+    VECTOR deltaSq;
+    VECTOR radius;
+    VECTOR radiusSq;
+    ActorData* pOther;
+    s32 talkFound;
+    s32 priority;
+    s32 routine;
+    s32 nearRadius;
+    s32 farRadius;
+    s32 myY;
+    s32 headY;
+    s32 myX;
+    s32 myZ;
+    s32 rotY;
+    s32 myRotY;
+    s32 otherY;
+    s32 angle;
+    s32 direction;
+    int i;
+    int j;
+
+    talkFound = 0;
+    priority = 7;
+    myY = (s16)(pActor->position.vy >> 16);
+    headY = myY - pActor->height;
+    nearRadius = pActor->solidRange + 8;
+    farRadius = pActor->solidRange + 0x20;
+    myX = pActor->position.vx >> 16;
+    myZ = pActor->position.vz >> 16;
+    rotY = pActor->rotation.vy & 0xFFF;
+    for (i = 0; i < g_FieldActiveActorCount; i++) {
+        pOther = g_FieldActors[i].pActorData;
+        routine = 0xFF;
+        // A second local: retail computes rotY before the loop and copies it inside.
+        myRotY = rotY;
+        if (!(pOther->scriptFlags.flags & 1) && pActor->canInteract != i) {
+            otherY = (s16)(pOther->position.vy >> 16) + pOther->positionOffset.vy;
+            if (pOther->flags & 0x180) {
+                if (pOther->flags & 0x100) {
+                    if ((g_FieldP1ButtonsReleased & 0x20) && !talkFound && !(pOther->flags & 0x4000000)) {
+                        if (!(pOther->scriptFlags.flags & 0x220000) && g_FieldTextBoxInUseMask == 0) {
+                            talkFound = 1;
+                            routine = 2;
+                            priority = 3;
+                            delta.vx = (s16)(pOther->position.vx >> 16) - myX + pOther->positionOffset.vx;
+                            delta.vz = (s16)(pOther->position.vz >> 16) - myZ + pOther->positionOffset.vz;
+                            angle = -ratan2(delta.vz, delta.vx);
+                            pOther->direction = angle >> 9;
+                        }
+                    } else if (!(pOther->scriptFlags.flags & 0xA20000)) {
+                        routine = 3;
+                        priority = 4;
+                        delta.vx = (s16)(pOther->position.vx >> 16) - myX + pOther->positionOffset.vx;
+                        delta.vz = (s16)(pOther->position.vz >> 16) - myZ + pOther->positionOffset.vz;
+                        direction = -(ratan2(delta.vz, delta.vx) >> 9) & 7;
+                        pOther->direction = direction;
+                        if (D_800ADF64 == 0 && (pOther->scriptFlags.flags & 0x8000000)) {
+                            D_800ADF64 = 1;
+                            ((SpriteData*)pFieldActor->pSpriteData)->step.y = 0;
+                        }
+                    }
+                } else {
+                    D_800ADF64 = 0;
+                }
+            }
+            if (pOther->scriptFlags.flags & 0x2000) {
+                if (otherY >= headY && myY >= otherY - pOther->height && i != actorIndex &&
+                    FieldCheckPointInExtentZone(myX, myZ, (FieldExtentZone*)pOther, 0x10) == 0) {
+                    if ((g_FieldP1ButtonsReleased & 0x20) && !talkFound && !(pOther->flags & 0x4000000)) {
+                        if (!(pOther->scriptFlags.flags & 0x220000) && g_FieldTextBoxInUseMask == 0) {
+                            delta.vx = (s16)(pOther->position.vx >> 16) - myX + pOther->positionOffset.vx;
+                            delta.vz = (s16)(pOther->position.vz >> 16) - myZ + pOther->positionOffset.vz;
+                            angle = -ratan2(delta.vz, delta.vx);
+                            direction = (angle >> 9) & 7;
+                            angle = (myRotY - (angle & 0xFFF)) & 0xFFF;
+                            if (!(pOther->flags & 0x40000) || (u32)(angle - 0x2BC) >= 0xA89) {
+                                talkFound = 1;
+                                routine = 2;
+                                priority = 3;
+                                pOther->direction = direction;
+                                if (g_FieldSystemMode == 0) {
+                                    D_80285988 = 1;
+                                }
+                            }
+                        }
+                    } else if (!(pOther->scriptFlags.flags & 0xA20000)) {
+                        routine = 3;
+                        priority = 4;
+                        delta.vx = (s16)(pOther->position.vx >> 16) - myX + pOther->positionOffset.vx;
+                        delta.vz = (s16)(pOther->position.vz >> 16) - myZ + pOther->positionOffset.vz;
+                        direction = -(ratan2(delta.vz, delta.vx) >> 9) & 7;
+                        pOther->direction = direction;
+                        if (g_FieldSystemMode == 0) {
+                            D_80285988 = 1;
+                        }
+                    }
+                }
+            } else {
+                delta.vx = (s16)(pOther->position.vx >> 16) - myX + pOther->positionOffset.vx;
+                delta.vz = (s16)(pOther->position.vz >> 16) - myZ + pOther->positionOffset.vz;
+                delta.vy = farRadius + pOther->solidRange;
+                gte_ldlvl(&delta);
+                gte_nop();
+                gte_nop();
+                gte_sqr0_b();
+                gte_stlvnl(&deltaSq);
+                if (deltaSq.vx + deltaSq.vz < deltaSq.vy && otherY >= headY &&
+                    myY >= otherY - pOther->height && i != actorIndex) {
+                    delta.vx = (s16)(pOther->position.vx >> 16) - myX + pOther->positionOffset.vx;
+                    delta.vz = (s16)(pOther->position.vz >> 16) - myZ + pOther->positionOffset.vz;
+                    Square0(&delta, &deltaSq);
+                    radius.vx = nearRadius + pOther->solidRange;
+                    otherY = deltaSq.vx + deltaSq.vz;
+                    radius.vz = farRadius + pOther->solidRange;
+                    Square0(&radius, &radiusSq);
+                    if (otherY < radiusSq.vz && (g_FieldP1ButtonsReleased & 0x20) && !talkFound &&
+                        !(pOther->flags & 0x4000000)) {
+                        if (!(pOther->scriptFlags.flags & 0x220000)) {
+                            angle = -ratan2(delta.vz, delta.vx);
+                            direction = (angle >> 9) & 7;
+                            angle = (myRotY - (angle & 0xFFF)) & 0xFFF;
+                            if ((u32)(angle - 0x2BC) >= 0xA89 && g_FieldTextBoxInUseMask == 0) {
+                                talkFound = 1;
+                                routine = 2;
+                                priority = 3;
+                                pOther->direction = direction;
+                            }
+                        }
+                    } else if (!(pOther->scriptFlags.flags & 0xA20000) && otherY < radiusSq.vx) {
+                        routine = 3;
+                        priority = 4;
+                        direction = -(ratan2(delta.vz, delta.vx) >> 9) & 7;
+                        pOther->direction = direction;
+                    }
+                }
+            }
+        }
+        if (routine != 0xFF) {
+            for (j = 0; j < ACTOR_MAX_NUM_SCRIPTS; j++) {
+                if (pOther->scripts[j].scriptId == (u8)routine) {
+                    break;
+                }
+            }
+            if (j == ACTOR_MAX_NUM_SCRIPTS) {
+                for (j = 0; j < ACTOR_MAX_NUM_SCRIPTS; j++) {
+                    if (pOther->scripts[j].flags_0x12 == 0xF && !pOther->scripts[j].isInUse) {
+                        pOther->scripts[j].currentIP = FieldScriptGetBytecodeOffset(i, routine);
+                        pOther->scripts[j].scriptId = routine;
+                        pOther->scripts[j].flags_0x12 = priority;
+                        pOther->rotation.vx = pOther->rotation.vy |= 0x8000;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+}
 
 int FieldAllocScratchpad(int size);
 void FieldFreeScratchpad(int size);
