@@ -253,12 +253,12 @@ void FieldMatrixSetIdentity(MATRIX* dest) {
 // Puts the whole field system back into its power-on state: every field global
 // gets its default, the clip rectangle and the pad are reset, and the camera
 // matrices are rebuilt. FieldLoad calls it once while it builds a scene.
-extern s16 g_FieldP1ButtonsPressed;
-extern s16 g_FieldP2ButtonsPressed;
-extern s16 g_FieldP1ButtonsReleased;
-extern s16 g_FieldP2ButtonsReleased;
-extern s16 g_FieldButtonsPressedOnce;
-extern s16 g_FieldP2ButtonsPressedOnce;
+extern s16 g_FieldP1ButtonsHeld;
+extern s16 g_FieldP2ButtonsHeld;
+extern s16 g_FieldP1ButtonsNewlyPressed;
+extern s16 g_FieldP2ButtonsNewlyPressed;
+extern s16 g_FieldP1ButtonsPressRepeat;
+extern s16 g_FieldP2ButtonsPressRepeat;
 extern s32 g_GameAudioManagerVolumeRestorePending;
 // Only ever zeroed
 extern s32 D_800B14A4;
@@ -294,12 +294,12 @@ void FieldResetState(void) {
     ControllerResetState();
 
     g_FieldButtonPollMask = 0xFFFF;
-    g_FieldP1ButtonsPressed = 0;
-    g_FieldP2ButtonsPressed = 0;
-    g_FieldP1ButtonsReleased = 0;
-    g_FieldP2ButtonsReleased = 0;
-    g_FieldButtonsPressedOnce = 0;
-    g_FieldP2ButtonsPressedOnce = 0;
+    g_FieldP1ButtonsHeld = 0;
+    g_FieldP2ButtonsHeld = 0;
+    g_FieldP1ButtonsNewlyPressed = 0;
+    g_FieldP2ButtonsNewlyPressed = 0;
+    g_FieldP1ButtonsPressRepeat = 0;
+    g_FieldP2ButtonsPressRepeat = 0;
     g_FieldScriptSoundEffectBank = 5;
     g_FieldJumpButtonAnimationId = 3;
     g_FieldGearObjectCapacity = 0x40;

@@ -41,21 +41,21 @@ void KernelMenuUpdate(void) {
     int nChoice;
     int nOffsetY;
 
-    if (g_C1ButtonStatePressedOnce & CTRL_BTN_UP) {
+    if (g_C1ButtonStatePressRepeat & CTRL_BTN_UP) {
         nChoice = g_KernelMenuCurChoice - 1;
         g_KernelMenuCurChoice = nChoice;
         if (nChoice < 0)
             g_KernelMenuCurChoice = 5;
     }
 
-    if (g_C1ButtonStatePressedOnce & CTRL_BTN_DOWN) {
+    if (g_C1ButtonStatePressRepeat & CTRL_BTN_DOWN) {
         nChoice = g_KernelMenuCurChoice + 1;
         g_KernelMenuCurChoice = nChoice;
         if (nChoice >= 6)
             g_KernelMenuCurChoice = 0;
     }
 
-    if (g_C1ButtonStateReleased & CTRL_BTN_CIRCLE) {
+    if (g_C1ButtonStateNewlyPressed & CTRL_BTN_CIRCLE) {
         ChangeGameState(g_KernelMenuCurChoice + 1);
         g_KernelMenuIsRunning = FALSE;
     }

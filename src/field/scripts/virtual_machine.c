@@ -678,7 +678,7 @@ void FieldScriptSyncMemoryWithGameState(void) {
     }
 }
 
-extern u16 g_FieldP1ButtonsPressed;
+extern u16 g_FieldP1ButtonsHeld;
 extern char g_PlayTimeSeconds;
 extern char g_PlayTimeMinutes;
 extern char g_PlayTimeHours;
@@ -697,7 +697,7 @@ void FieldScriptUpdateMemoryEachFrame(void) {
         return;
     }
 
-    g_FieldScriptButtonsLatched |= g_FieldP1ButtonsPressed;
+    g_FieldScriptButtonsLatched |= g_FieldP1ButtonsHeld;
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         g_pGameState->partyMembers[i] = g_GamePartyMembers[i];
     }

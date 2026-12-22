@@ -132,20 +132,20 @@ void ControllerPoll(void) {
         g_C1LeftStickXAxis = 0;        
     }
 
-    g_C1ButtonStateReleased = g_C1ButtonState ^ g_C1PrevButtonState;
-    g_C1ButtonStateReleased &= g_C1ButtonState;
+    g_C1ButtonStateNewlyPressed = g_C1ButtonState ^ g_C1PrevButtonState;
+    g_C1ButtonStateNewlyPressed &= g_C1ButtonState;
     g_C1PrevButtonState = g_C1ButtonState;
 
-    // Were any buttons released?
-    if (g_C1ButtonStateReleased)
-        g_C1FramesSinceButtonRelease = 0;
+    // Was any button newly pressed?
+    if (g_C1ButtonStateNewlyPressed)
+        g_C1FramesSinceNewPress = 0;
     
-    g_C1ButtonStatePressedOnce = g_C1ButtonState;
-    if (g_C1FramesSinceButtonRelease < 0x20) {
-        g_C1FramesSinceButtonRelease += 1;
-        g_C1ButtonStatePressedOnce = g_C1ButtonStateReleased;
+    g_C1ButtonStatePressRepeat = g_C1ButtonState;
+    if (g_C1FramesSinceNewPress < 0x20) {
+        g_C1FramesSinceNewPress += 1;
+        g_C1ButtonStatePressRepeat = g_C1ButtonStateNewlyPressed;
     } else if (g_PlayTimeVBlanks & 3) {
-        g_C1ButtonStatePressedOnce = g_C1ButtonStateReleased;
+        g_C1ButtonStatePressRepeat = g_C1ButtonStateNewlyPressed;
     }
 
     // Controller 2
@@ -175,19 +175,19 @@ void ControllerPoll(void) {
         g_C2LeftStickXAxis = 0;   
     }
     
-    g_C2ButtonStateReleased = g_C2ButtonState ^ g_C2PrevButtonState;
-    g_C2ButtonStateReleased &= g_C2ButtonState;
+    g_C2ButtonStateNewlyPressed = g_C2ButtonState ^ g_C2PrevButtonState;
+    g_C2ButtonStateNewlyPressed &= g_C2ButtonState;
     g_C2PrevButtonState = g_C2ButtonState;
     
-    if (g_C2ButtonStateReleased)
-        g_C2FramesSinceButtonRelease = 0;
+    if (g_C2ButtonStateNewlyPressed)
+        g_C2FramesSinceNewPress = 0;
     
-    g_C2ButtonStatePressedOnce = g_C2ButtonState;
-    if (g_C2FramesSinceButtonRelease < 0x20) {
-        g_C2FramesSinceButtonRelease += 1;
-        g_C2ButtonStatePressedOnce = g_C2ButtonStateReleased;
+    g_C2ButtonStatePressRepeat = g_C2ButtonState;
+    if (g_C2FramesSinceNewPress < 0x20) {
+        g_C2FramesSinceNewPress += 1;
+        g_C2ButtonStatePressRepeat = g_C2ButtonStateNewlyPressed;
     } else if (g_PlayTimeVBlanks & 3) {
-        g_C2ButtonStatePressedOnce = g_C2ButtonStateReleased;
+        g_C2ButtonStatePressRepeat = g_C2ButtonStateNewlyPressed;
     }
 }
 
@@ -199,10 +199,10 @@ void ControllerPushState(void) {
         i = g_ControllerCurStateWriteIndex & (CONTROLLER_MAX_NUM_STATES - 1);
         g_C1ButtonStatesPressed[i] = g_C1ButtonState;
         g_C2ButtonStatesPressed[i] = g_C2ButtonState;
-        g_C1ButtonStatesReleased[i] = g_C1ButtonStateReleased;
-        g_C2ButtonStatesReleased[i] = g_C2ButtonStateReleased;
-        g_C1ButtonStatesPressedOnce[i] = g_C1ButtonStatePressedOnce;
-        g_C2ButtonStatesPressedOnce[i] = g_C2ButtonStatePressedOnce;
+        g_C1ButtonStatesNewlyPressed[i] = g_C1ButtonStateNewlyPressed;
+        g_C2ButtonStatesNewlyPressed[i] = g_C2ButtonStateNewlyPressed;
+        g_C1ButtonStatesPressRepeat[i] = g_C1ButtonStatePressRepeat;
+        g_C2ButtonStatesPressRepeat[i] = g_C2ButtonStatePressRepeat;
         g_ControllerCurStateWriteIndex += 1;
     } else {
         g_ControllerIsStateStackFull = 1;
@@ -220,10 +220,10 @@ int ControllerPopState(void) {
     g_ControllerCurStateReadIndex++;
     g_C1ButtonState =  g_C1ButtonStatesPressed[i];
     g_C2ButtonState = g_C2ButtonStatesPressed[i];
-    g_C1ButtonStateReleased = g_C1ButtonStatesReleased[i];
-    g_C2ButtonStateReleased = g_C2ButtonStatesReleased[i];
-    g_C1ButtonStatePressedOnce = g_C1ButtonStatesPressedOnce[i];
-    g_C2ButtonStatePressedOnce = g_C2ButtonStatesPressedOnce[i];
+    g_C1ButtonStateNewlyPressed = g_C1ButtonStatesNewlyPressed[i];
+    g_C2ButtonStateNewlyPressed = g_C2ButtonStatesNewlyPressed[i];
+    g_C1ButtonStatePressRepeat = g_C1ButtonStatesPressRepeat[i];
+    g_C2ButtonStatePressRepeat = g_C2ButtonStatesPressRepeat[i];
     g_ControllerNumStates--;
     return g_ControllerNumStates + 1;
 }
@@ -244,10 +244,10 @@ void ControllerResetState(void) {
     D_800594DC = 0;
     D_800595CC = 0;
     D_800595C8 = 0;
-    g_C2ButtonStatePressedOnce = 0;
-    g_C1ButtonStatePressedOnce = 0;
-    g_C2ButtonStateReleased = 0;
-    g_C1ButtonStateReleased = 0;
+    g_C2ButtonStatePressRepeat = 0;
+    g_C1ButtonStatePressRepeat = 0;
+    g_C2ButtonStateNewlyPressed = 0;
+    g_C1ButtonStateNewlyPressed = 0;
     g_C2ButtonState = 0;
     g_C1ButtonState = 0;
 }
@@ -473,17 +473,17 @@ int ControllerIsStateStackFull(void) {
 }
 
 void ControllerMergeStates(void) {
-    u_short nC2PressedOnce;
-    u_short nC1PressedOnce;
-    u_short nC2Released;
-    u_short nC1Released;
+    u_short nC2PressRepeat;
+    u_short nC1PressRepeat;
+    u_short nC2NewlyPressed;
+    u_short nC1NewlyPressed;
     u_short nC2ButtonState;
     u_short nC1ButtonState;
 
-    nC2PressedOnce = 0;
-    nC1PressedOnce = 0;
-    nC2Released = 0;
-    nC1Released = 0;
+    nC2PressRepeat = 0;
+    nC1PressRepeat = 0;
+    nC2NewlyPressed = 0;
+    nC1NewlyPressed = 0;
     nC2ButtonState = 0;
     nC1ButtonState = 0;
 
@@ -493,19 +493,19 @@ void ControllerMergeStates(void) {
         while (ControllerPopState()) {
             nC1ButtonState |= g_C1ButtonState;
             nC2ButtonState |= g_C2ButtonState;
-            nC1Released |= g_C1ButtonStateReleased;
-            nC2Released |= g_C2ButtonStateReleased;
-            nC1PressedOnce |= g_C1ButtonStatePressedOnce;
-            nC2PressedOnce |= g_C2ButtonStatePressedOnce;
+            nC1NewlyPressed |= g_C1ButtonStateNewlyPressed;
+            nC2NewlyPressed |= g_C2ButtonStateNewlyPressed;
+            nC1PressRepeat |= g_C1ButtonStatePressRepeat;
+            nC2PressRepeat |= g_C2ButtonStatePressRepeat;
         }
     }
 
     g_C1ButtonState = nC1ButtonState;
     g_C2ButtonState = nC2ButtonState;
-    g_C1ButtonStateReleased = nC1Released;
-    g_C2ButtonStateReleased = nC2Released;
-    g_C1ButtonStatePressedOnce = nC1PressedOnce;
-    g_C2ButtonStatePressedOnce = nC2PressedOnce;
+    g_C1ButtonStateNewlyPressed = nC1NewlyPressed;
+    g_C2ButtonStateNewlyPressed = nC2NewlyPressed;
+    g_C1ButtonStatePressRepeat = nC1PressRepeat;
+    g_C2ButtonStatePressRepeat = nC2PressRepeat;
 }
 
 void ControllerDebugPrintBuffer(u_char* pBuffer) {
@@ -542,6 +542,6 @@ void ControllerDebugPrint(void) {
     FontPrintf("PADD %04x %04x\n", g_C1ButtonState, g_C2ButtonState);
     while (ControllerPopState()) {
         FontPrintf("%04x %04x %04x %04x\n", ControllerGetButtonState(0), g_C1ButtonState,
-            g_C1ButtonStateReleased, g_C1ButtonStatePressedOnce);
+            g_C1ButtonStateNewlyPressed, g_C1ButtonStatePressRepeat);
     }
 }

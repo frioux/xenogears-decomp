@@ -268,9 +268,9 @@ extern u8 g_SoundEffectBankIndex;
 extern s32 g_GameLoadedWdsBankIndex;
 extern s32 g_GameReusePendingAudioManager;
 extern s32 g_GameWdsBankLoadState;
-extern u16 g_FieldButtonsPressedOnce;
-extern u16 g_FieldP1ButtonsPressed;
-extern u16 g_FieldP2ButtonsPressedOnce;
+extern u16 g_FieldP1ButtonsPressRepeat;
+extern u16 g_FieldP1ButtonsHeld;
+extern u16 g_FieldP2ButtonsPressRepeat;
 extern u16 g_FieldScriptMainMenuMode;
 extern s8 g_ShopIndex;
 extern s32 g_GameStagedFileTag;
@@ -401,7 +401,7 @@ void FieldMain(void) {
             SoundEnableAllSpuChannels();
             g_PlayTimeVBlanks = exitState;
         }
-        if ((g_FieldButtonsPressedOnce & 0x800) && !(g_FieldP1ButtonsPressed & 0x40) &&
+        if ((g_FieldP1ButtonsPressRepeat & 0x800) && !(g_FieldP1ButtonsHeld & 0x40) &&
             g_FieldPauseDisabled == 0) {
             exitState = g_PlayTimeVBlanks;
             SoundMuteAllSpuChannels();
@@ -411,7 +411,7 @@ void FieldMain(void) {
                 Vsync(2);
                 FieldPollControllers();
                 GameCheckAndHandleSoftReset();
-            } while (!(g_FieldButtonsPressedOnce & 0x800));
+            } while (!(g_FieldP1ButtonsPressRepeat & 0x800));
             SoundEnableAllSpuChannels();
             g_PlayTimeVBlanks = exitState;
         }
@@ -503,16 +503,16 @@ void FieldMain(void) {
             break;
         }
         if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
-            if (g_FieldP2ButtonsPressedOnce & 0x40) {
+            if (g_FieldP2ButtonsPressRepeat & 0x40) {
                 g_FieldDisableCompassRender = (g_FieldDisableCompassRender + 1) & 1;
             }
-            if (g_FieldP2ButtonsPressedOnce & 0x10) {
+            if (g_FieldP2ButtonsPressRepeat & 0x10) {
                 g_FieldP2RenderToggle = (g_FieldP2RenderToggle + 1) & 1;
             }
-            if (g_FieldP2ButtonsPressedOnce & 0x80) {
+            if (g_FieldP2ButtonsPressRepeat & 0x80) {
                 g_FieldDisableGearRender = (g_FieldDisableGearRender + 1) & 1;
             }
-            if ((g_FieldP1ButtonsPressed & 0x40) && (g_FieldButtonsPressedOnce & 0x100) &&
+            if ((g_FieldP1ButtonsHeld & 0x40) && (g_FieldP1ButtonsPressRepeat & 0x100) &&
                 g_FieldMapTransitionGate == -1 && g_GameWdsBankLoadState == 0 &&
                 g_FieldScreenImageStored == 0) {
                 g_GameSceneMapNum = 0;
@@ -522,10 +522,10 @@ void FieldMain(void) {
         }
         if (g_FieldGameStateChangeRequest == -1 && g_FieldBattleGate == -1 &&
             g_FieldWorldMapGate == -1 && FieldCheckLoadsPending() == 0 && g_FieldMapTransitionGate == -1) {
-            if (!(g_FieldP1ButtonsPressed & 3)) {
+            if (!(g_FieldP1ButtonsHeld & 3)) {
                 gearToggleHandled = 0;
             }
-            if ((g_FieldP1ButtonsPressed & 1) && g_FieldPlayerInputEnabled == 1 && (g_FieldP1ButtonsPressed & 2) &&
+            if ((g_FieldP1ButtonsHeld & 1) && g_FieldPlayerInputEnabled == 1 && (g_FieldP1ButtonsHeld & 2) &&
                 gearToggleHandled == 0) {
                 gearToggleHandled = 1;
                 FieldUpdateGearToggleBlocked();
@@ -535,7 +535,7 @@ void FieldMain(void) {
                     FieldPartyToggleGears();
                 }
             }
-            if ((g_FieldButtonsPressedOnce & 0x100) && g_FieldMapTransitionGate == -1 && g_FieldPlayerInputEnabled == 1) {
+            if ((g_FieldP1ButtonsPressRepeat & 0x100) && g_FieldMapTransitionGate == -1 && g_FieldPlayerInputEnabled == 1) {
                 FieldShowAreaMap();
             }
             if (g_FieldStreamSceneActive != 0 && g_FieldCurRenderContextIndex == 1) {
@@ -548,7 +548,7 @@ void FieldMain(void) {
                 FieldRunMenu();
                 g_FieldRequestCode = 0xFF;
             }
-            if ((g_FieldButtonsPressedOnce & 0x10) && g_FieldMenuDisabled == 0 &&
+            if ((g_FieldP1ButtonsPressRepeat & 0x10) && g_FieldMenuDisabled == 0 &&
                 g_FieldRequestCode == 0xFF && g_FieldPlayerInputEnabled == 1) {
                 g_FieldRequestCode = 0x80;
                 g_ShopIndex = g_FieldScriptMainMenuMode;

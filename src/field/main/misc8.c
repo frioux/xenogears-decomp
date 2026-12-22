@@ -914,7 +914,7 @@ void FieldUpdateActorExternalMovement(int actorIndex, FieldActor* pFieldActor, A
 
 extern s32 g_FieldUpdatingActorIndex;
 extern s32 g_FieldPartyActorSlots[];
-extern u16 g_FieldP1ButtonsPressed;
+extern u16 g_FieldP1ButtonsHeld;
 int FieldCheckActorAtRest(ActorData* pActor);
 int FieldProbeWalkmeshAtAngle(VECTOR* pVec, ActorData* pActor, SVECTOR* pPoints, s16 angle);
 int FieldProbeWalkmeshSlideAlongWall(VECTOR* pVec, ActorData* pActor, SVECTOR* pPoints, s16 angle);
@@ -950,7 +950,7 @@ void FieldUpdateActorMovement(int actorIndex, FieldActor* pFieldActor, ActorData
         return;
     }
     animationId = 1;
-    if ((pActor->scriptFlags.flags & 0x4000) && (g_FieldP1ButtonsPressed & 0x40) && g_FieldPlayerInputEnabled == 1) {
+    if ((pActor->scriptFlags.flags & 0x4000) && (g_FieldP1ButtonsHeld & 0x40) && g_FieldPlayerInputEnabled == 1) {
         animationId = 2;
     }
     if (pActor->scriptFlags.flags & 0x1800) {
@@ -1304,7 +1304,7 @@ s32 FieldGetModelFloorHeight(int actorIndex, FieldActorModelBounds* pBounds, int
 void FieldNoOp(void) {
 }
 
-extern u_short g_FieldP1ButtonsReleased;
+extern u_short g_FieldP1ButtonsNewlyPressed;
 extern s32 D_800ADF64;
 extern s32 D_80285988;
 u_short FieldScriptGetBytecodeOffset(int scriptIndex, int routineIndex);
@@ -1352,7 +1352,7 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
             otherY = (s16)(pOther->position.vy >> 16) + pOther->positionOffset.vy;
             if (pOther->flags & 0x180) {
                 if (pOther->flags & 0x100) {
-                    if ((g_FieldP1ButtonsReleased & 0x20) && !talkFound && !(pOther->flags & 0x4000000)) {
+                    if ((g_FieldP1ButtonsNewlyPressed & 0x20) && !talkFound && !(pOther->flags & 0x4000000)) {
                         if (!(pOther->scriptFlags.flags & 0x220000) && g_FieldTextBoxInUseMask == 0) {
                             talkFound = 1;
                             routine = 2;
@@ -1381,7 +1381,7 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
             if (pOther->scriptFlags.flags & 0x2000) {
                 if (otherY >= headY && myY >= otherY - pOther->height && i != actorIndex &&
                     FieldCheckPointInExtentZone(myX, myZ, (FieldExtentZone*)pOther, 0x10) == 0) {
-                    if ((g_FieldP1ButtonsReleased & 0x20) && !talkFound && !(pOther->flags & 0x4000000)) {
+                    if ((g_FieldP1ButtonsNewlyPressed & 0x20) && !talkFound && !(pOther->flags & 0x4000000)) {
                         if (!(pOther->scriptFlags.flags & 0x220000) && g_FieldTextBoxInUseMask == 0) {
                             delta.vx = (s16)(pOther->position.vx >> 16) - myX + pOther->positionOffset.vx;
                             delta.vz = (s16)(pOther->position.vz >> 16) - myZ + pOther->positionOffset.vz;
@@ -1428,7 +1428,7 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
                     otherY = deltaSq.vx + deltaSq.vz;
                     radius.vz = farRadius + pOther->solidRange;
                     Square0(&radius, &radiusSq);
-                    if (otherY < radiusSq.vz && (g_FieldP1ButtonsReleased & 0x20) && !talkFound &&
+                    if (otherY < radiusSq.vz && (g_FieldP1ButtonsNewlyPressed & 0x20) && !talkFound &&
                         !(pOther->flags & 0x4000000)) {
                         if (!(pOther->scriptFlags.flags & 0x220000)) {
                             angle = -ratan2(delta.vz, delta.vx);

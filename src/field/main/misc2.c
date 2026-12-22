@@ -31,7 +31,7 @@
 #define FIELD_CAMERA_STEP_DISTANCE_MIN 8
 
 extern u_char g_FieldDirectionMasks[]; // Bit mask of each of the eight movement directions
-extern u16 g_FieldP1ButtonsPressed; // Buttons pressed this frame (player 1)
+extern u16 g_FieldP1ButtonsHeld; // Buttons pressed this frame (player 1)
 
 void FieldMatrixResetTranslation(MATRIX *matrix) {
     matrix->t[2] = 0;
@@ -219,7 +219,7 @@ void FieldUpdateSceneAngle(void) {
             }
         }
 
-        if (g_FieldP1ButtonsPressed & CTRL_BTN_L1) {
+        if (g_FieldP1ButtonsHeld & CTRL_BTN_L1) {
             if (!(g_Scene.flags & FIELD_SCENE_ROTATION_LOCKED_FLAG) && g_Scene.sceneAngleFrames == 0) {
                 if (!(g_Scene.blockedDirections & g_FieldDirectionMasks[((g_Scene.sceneAngle.vy - FIELD_ANGLE_DIRECTION_STEP) & FIELD_ANGLE_MASK) >> 9])) {
                     g_Scene.sceneAngleStep = -0x400000;
@@ -229,7 +229,7 @@ void FieldUpdateSceneAngle(void) {
             }
         }
 
-        if (g_FieldP1ButtonsPressed & CTRL_BTN_R1) {
+        if (g_FieldP1ButtonsHeld & CTRL_BTN_R1) {
             if (!(g_Scene.flags & FIELD_SCENE_ROTATION_LOCKED_FLAG) && g_Scene.sceneAngleFrames == 0) {
                 if (!(g_Scene.blockedDirections & g_FieldDirectionMasks[((g_Scene.sceneAngle.vy + FIELD_ANGLE_DIRECTION_STEP) & FIELD_ANGLE_MASK) >> 9])) {
                     g_Scene.sceneAngleStep = 0x400000;
@@ -956,51 +956,51 @@ int FieldAnyActorUsesOT2(void) {
     return 0;
 }
 
-extern u16 g_FieldP2ButtonsPressed; // Buttons pressed this frame (player 2)
-extern u16 g_FieldP1ButtonsReleased; // Buttons released this frame (player 1)
-extern u16 g_FieldP2ButtonsReleased; // Buttons released this frame (player 2)
-extern u16 g_FieldButtonsPressedOnce; // Buttons pressed this frame, first press only (player 1)
-extern u16 g_FieldP2ButtonsPressedOnce; // Buttons pressed this frame, first press only (player 2)
+extern u16 g_FieldP2ButtonsHeld; // Buttons pressed this frame (player 2)
+extern u16 g_FieldP1ButtonsNewlyPressed; // Buttons newly pressed this frame (player 1)
+extern u16 g_FieldP2ButtonsNewlyPressed; // Buttons newly pressed this frame (player 2)
+extern u16 g_FieldP1ButtonsPressRepeat; // Buttons pressed this frame, first press only (player 1)
+extern u16 g_FieldP2ButtonsPressRepeat; // Buttons pressed this frame, first press only (player 2)
 extern int g_FieldMouseState[];
 extern int ControllerPopState(void);
 extern void ControllerResetState(void);
 extern void FieldGetMouseState(int controllerIndex, int* pOut);
 
 void FieldPollControllers(void) {
-    g_FieldP1ButtonsPressed = 0;
-    g_FieldP2ButtonsPressed = 0;
-    g_FieldP1ButtonsReleased = 0;
-    g_FieldP2ButtonsReleased = 0;
-    g_FieldButtonsPressedOnce = 0;
-    g_FieldP2ButtonsPressedOnce = 0;
+    g_FieldP1ButtonsHeld = 0;
+    g_FieldP2ButtonsHeld = 0;
+    g_FieldP1ButtonsNewlyPressed = 0;
+    g_FieldP2ButtonsNewlyPressed = 0;
+    g_FieldP1ButtonsPressRepeat = 0;
+    g_FieldP2ButtonsPressRepeat = 0;
 
     while (ControllerPopState()) {
-        g_FieldP1ButtonsPressed |= g_C1ButtonState & g_FieldControl.controllerBtnMask;
-        g_FieldP2ButtonsPressed |= g_C2ButtonState;
-        g_FieldP1ButtonsReleased |= g_C1ButtonStateReleased & g_FieldControl.controllerBtnMask;
-        g_FieldP2ButtonsReleased |= g_C2ButtonStateReleased;
-        g_FieldButtonsPressedOnce |= g_C1ButtonStatePressedOnce & g_FieldControl.controllerBtnMask;
-        g_FieldP2ButtonsPressedOnce |= g_C2ButtonStatePressedOnce;
+        g_FieldP1ButtonsHeld |= g_C1ButtonState & g_FieldControl.controllerBtnMask;
+        g_FieldP2ButtonsHeld |= g_C2ButtonState;
+        g_FieldP1ButtonsNewlyPressed |= g_C1ButtonStateNewlyPressed & g_FieldControl.controllerBtnMask;
+        g_FieldP2ButtonsNewlyPressed |= g_C2ButtonStateNewlyPressed;
+        g_FieldP1ButtonsPressRepeat |= g_C1ButtonStatePressRepeat & g_FieldControl.controllerBtnMask;
+        g_FieldP2ButtonsPressRepeat |= g_C2ButtonStatePressRepeat;
     }
 
-    g_FieldP1ButtonsPressed &= g_FieldButtonPollMask;
-    g_FieldP1ButtonsReleased &= g_FieldButtonPollMask;
-    g_FieldButtonsPressedOnce &= g_FieldButtonPollMask;
+    g_FieldP1ButtonsHeld &= g_FieldButtonPollMask;
+    g_FieldP1ButtonsNewlyPressed &= g_FieldButtonPollMask;
+    g_FieldP1ButtonsPressRepeat &= g_FieldButtonPollMask;
 
     ControllerResetState();
     FieldGetMouseState(1, g_FieldMouseState);
 
     if (g_FieldSkipCounter != 0) {
-        g_FieldP1ButtonsPressed = 0;
-        g_FieldP2ButtonsPressed = 0;
-        g_FieldP1ButtonsReleased = 0;
-        g_FieldP2ButtonsReleased = 0;
-        g_FieldButtonsPressedOnce = 0;
-        g_FieldP2ButtonsPressedOnce = 0;
+        g_FieldP1ButtonsHeld = 0;
+        g_FieldP2ButtonsHeld = 0;
+        g_FieldP1ButtonsNewlyPressed = 0;
+        g_FieldP2ButtonsNewlyPressed = 0;
+        g_FieldP1ButtonsPressRepeat = 0;
+        g_FieldP2ButtonsPressRepeat = 0;
     }
 
     if (g_FieldBattleGate == 0) {
-        g_FieldP1ButtonsReleased &= ~CTRL_BTN_SQUARE;
+        g_FieldP1ButtonsNewlyPressed &= ~CTRL_BTN_SQUARE;
     }
 }
 

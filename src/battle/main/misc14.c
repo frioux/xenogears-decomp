@@ -132,8 +132,8 @@ extern u8 g_BattlePauseActive;
 extern BattlePrimPoolSlot *g_BattlePrimPool;
 extern u8 g_BattleExitState;
 extern s32 *g_DebuggerState;
-extern u16 g_C1ButtonStatePressedOnce;
-extern u16 g_C1ButtonStateReleased;
+extern u16 g_C1ButtonStatePressRepeat;
+extern u16 g_C1ButtonStateNewlyPressed;
 extern int g_PlayTimeVBlanks;
 extern int ControllerGetType(int controllerIndex);
 extern int ControllerIsStateStackFull(void);
@@ -565,8 +565,8 @@ void BattlePollMenuEvent(s32 unused) {
                 }
                 if (g_BattlePauseActive != 0) {
                     if (*g_DebuggerState != -1) {
-                        if ((g_C1ButtonStatePressedOnce & CTRL_BTN_L1) != 0) {
-                            if ((g_C1ButtonStatePressedOnce & CTRL_BTN_R1) != 0) {
+                        if ((g_C1ButtonStatePressRepeat & CTRL_BTN_L1) != 0) {
+                            if ((g_C1ButtonStatePressRepeat & CTRL_BTN_R1) != 0) {
                                 *pMenuExit = 1;
                                 SoundEnableAllSpuChannels();
                                 g_PlayTimeVBlanks = channelMask;
@@ -575,51 +575,51 @@ void BattlePollMenuEvent(s32 unused) {
                             }
                         }
                     }
-                } else if ((g_C1ButtonStatePressedOnce & CTRL_BTN_RIGHT) != 0) {
+                } else if ((g_C1ButtonStatePressRepeat & CTRL_BTN_RIGHT) != 0) {
                     BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_MOVE);
                     prevEvent = pEvent->last;
                     event = BATTLE_MENU_EVENT_CURSOR_RIGHT;
                     pEvent->last = event;
                     pEvent->previous = prevEvent;
                     break;
-                } else if ((g_C1ButtonStatePressedOnce & CTRL_BTN_DOWN) != 0) {
+                } else if ((g_C1ButtonStatePressRepeat & CTRL_BTN_DOWN) != 0) {
                     BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_MOVE);
                     prevEvent = pEvent->last;
                     event = BATTLE_MENU_EVENT_CURSOR_DOWN;
                     pEvent->last = event;
                     pEvent->previous = prevEvent;
                     break;
-                } else if ((g_C1ButtonStatePressedOnce & CTRL_BTN_LEFT) != 0) {
+                } else if ((g_C1ButtonStatePressRepeat & CTRL_BTN_LEFT) != 0) {
                     BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_MOVE);
                     prevEvent = pEvent->last;
                     event = BATTLE_MENU_EVENT_CURSOR_LEFT;
                     pEvent->last = event;
                     pEvent->previous = prevEvent;
                     break;
-                } else if ((g_C1ButtonStatePressedOnce & CTRL_BTN_UP) != 0) {
+                } else if ((g_C1ButtonStatePressRepeat & CTRL_BTN_UP) != 0) {
                     BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_MOVE);
                     prevEvent = pEvent->last;
                     event = BATTLE_MENU_EVENT_CURSOR_UP;
                     pEvent->last = event;
                     pEvent->previous = prevEvent;
                     break;
-                } else if ((g_C1ButtonStateReleased & CTRL_BTN_CIRCLE) != 0) {
+                } else if ((g_C1ButtonStateNewlyPressed & CTRL_BTN_CIRCLE) != 0) {
                     event = BATTLE_MENU_EVENT_CIRCLE;
                     BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DECIDE);
                     break;
-                } else if ((g_C1ButtonStateReleased & CTRL_BTN_CROSS) != 0) {
+                } else if ((g_C1ButtonStateNewlyPressed & CTRL_BTN_CROSS) != 0) {
                     event = BATTLE_MENU_EVENT_CROSS;
                     BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_CANCEL);
                     break;
-                } else if ((g_C1ButtonStateReleased & CTRL_BTN_SQUARE) != 0) {
+                } else if ((g_C1ButtonStateNewlyPressed & CTRL_BTN_SQUARE) != 0) {
                     event = BATTLE_MENU_EVENT_SQUARE;
                     BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DECIDE);
                     break;
-                } else if ((g_C1ButtonStateReleased & CTRL_BTN_TRIANGLE) != 0) {
+                } else if ((g_C1ButtonStateNewlyPressed & CTRL_BTN_TRIANGLE) != 0) {
                     event = BATTLE_MENU_EVENT_TRIANGLE;
                     BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DECIDE);
                     break;
-                } else if ((g_C1ButtonStateReleased & CTRL_BTN_L2) != 0) {
+                } else if ((g_C1ButtonStateNewlyPressed & CTRL_BTN_L2) != 0) {
                     event = BATTLE_MENU_EVENT_DEBUG_SLOT;
                     if (*g_DebuggerState != -1) {
                         g_BattleSlotMenuStatus[0].storedGauge = BATTLE_SLOT_STORED_GAUGE_MAX;
@@ -636,7 +636,7 @@ void BattlePollMenuEvent(s32 unused) {
                         pSlotState[0x2FA] = 0xFF;
                     }
                     break;
-                } else if ((g_C1ButtonStateReleased & CTRL_BTN_R2) != 0) {
+                } else if ((g_C1ButtonStateNewlyPressed & CTRL_BTN_R2) != 0) {
                     if (*g_DebuggerState != -1) {
                         if (++g_DebugPageIndex >= BATTLE_DEBUG_PAGE_COUNT) {
                             g_DebugPageIndex = 0;
@@ -649,11 +649,11 @@ void BattlePollMenuEvent(s32 unused) {
                         }
                     }
                     break;
-                } else if ((g_C1ButtonStateReleased & CTRL_BTN_SELECT) != 0) {
+                } else if ((g_C1ButtonStateNewlyPressed & CTRL_BTN_SELECT) != 0) {
                     event = BATTLE_MENU_EVENT_SELECT;
                     break;
                 }
-                if ((g_C1ButtonStateReleased & CTRL_BTN_START) == 0) {
+                if ((g_C1ButtonStateNewlyPressed & CTRL_BTN_START) == 0) {
                     continue;
                 }
                 event = BATTLE_MENU_EVENT_START;
@@ -785,8 +785,8 @@ void BattleUpdateFrameScreenMode2(u8 unused) {
             while (ControllerPopState() != 0) {
                 if (g_BattlePauseActive != 0) {
                     if (*g_DebuggerState != -1) {
-                        if ((g_C1ButtonStatePressedOnce & CTRL_BTN_L1) != 0) {
-                            if ((g_C1ButtonStatePressedOnce & CTRL_BTN_R1) != 0) {
+                        if ((g_C1ButtonStatePressRepeat & CTRL_BTN_L1) != 0) {
+                            if ((g_C1ButtonStatePressRepeat & CTRL_BTN_R1) != 0) {
                                 g_BattleExitState = muted;
                                 SoundEnableAllSpuChannels();
                                 g_PlayTimeVBlanks = channelMask;
@@ -795,11 +795,11 @@ void BattleUpdateFrameScreenMode2(u8 unused) {
                             }
                         }
                     }
-                } else if ((g_C1ButtonStateReleased & CTRL_BTN_CIRCLE) != 0) {
+                } else if ((g_C1ButtonStateNewlyPressed & CTRL_BTN_CIRCLE) != 0) {
                     g_BattleMenuEvent = BATTLE_MENU_EVENT_CIRCLE;
                     break;
                 }
-                if ((g_C1ButtonStateReleased & CTRL_BTN_START) == 0) {
+                if ((g_C1ButtonStateNewlyPressed & CTRL_BTN_START) == 0) {
                     continue;
                 }
                 if (g_BattleSceneRunning == 0) {
@@ -862,11 +862,11 @@ void BattleUpdateFrameScreenMode0(u8 unused) {
             ControllerResetState();
         } else {
             while (ControllerPopState() != 0) {
-                if ((g_C1ButtonStateReleased & CTRL_BTN_CIRCLE) != 0) {
+                if ((g_C1ButtonStateNewlyPressed & CTRL_BTN_CIRCLE) != 0) {
                     g_BattleMenuEvent = BATTLE_MENU_EVENT_CIRCLE;
                     break;
                 }
-                if ((g_C1ButtonStateReleased & CTRL_BTN_START) == 0) {
+                if ((g_C1ButtonStateNewlyPressed & CTRL_BTN_START) == 0) {
                     continue;
                 }
                 if (g_BattlePauseActive == 0) {

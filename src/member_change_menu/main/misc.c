@@ -1467,56 +1467,56 @@ void MemberChangeMenuPollInput(void) {
         ControllerResetState();
     } else {
         while (ControllerPopState()) {
-            if (g_C1ButtonStatePressedOnce & CTRL_BTN_RIGHT) {
+            if (g_C1ButtonStatePressRepeat & CTRL_BTN_RIGHT) {
                 input = MENU_INPUT_RIGHT;
                 break;
             }
-            if (g_C1ButtonStatePressedOnce & CTRL_BTN_DOWN) {
+            if (g_C1ButtonStatePressRepeat & CTRL_BTN_DOWN) {
                 input = MENU_INPUT_DOWN;
                 break;
             }
-            if (g_C1ButtonStatePressedOnce & CTRL_BTN_LEFT) {
+            if (g_C1ButtonStatePressRepeat & CTRL_BTN_LEFT) {
                 input = MENU_INPUT_LEFT;
                 break;
             }
-            if (g_C1ButtonStatePressedOnce & CTRL_BTN_UP) {
+            if (g_C1ButtonStatePressRepeat & CTRL_BTN_UP) {
                 input = MENU_INPUT_UP;
                 break;
             }
-            if (g_C1ButtonStateReleased & CTRL_BTN_CIRCLE) {
+            if (g_C1ButtonStateNewlyPressed & CTRL_BTN_CIRCLE) {
                 input = MENU_INPUT_CONFIRM;
                 break;
             }
-            if (g_C1ButtonStateReleased & CTRL_BTN_CROSS) {
+            if (g_C1ButtonStateNewlyPressed & CTRL_BTN_CROSS) {
                 input = MENU_INPUT_BACK;
                 break;
             }
-            if (g_C1ButtonStateReleased & CTRL_BTN_SQUARE) {
+            if (g_C1ButtonStateNewlyPressed & CTRL_BTN_SQUARE) {
                 input = MENU_INPUT_SQUARE;
                 break;
             }
-            if (g_C1ButtonStateReleased & CTRL_BTN_TRIANGLE) {
+            if (g_C1ButtonStateNewlyPressed & CTRL_BTN_TRIANGLE) {
                 input = MENU_INPUT_TRIANGLE;
                 break;
             }
-            if (g_C1ButtonStateReleased & CTRL_BTN_L1) {
+            if (g_C1ButtonStateNewlyPressed & CTRL_BTN_L1) {
                 input = MENU_INPUT_PREV;
                 break;
             }
-            if (g_C1ButtonStateReleased & CTRL_BTN_R1) {
+            if (g_C1ButtonStateNewlyPressed & CTRL_BTN_R1) {
                 input = MENU_INPUT_NEXT;
                 break;
             }
-            if (g_C1ButtonStateReleased & CTRL_BTN_START) {
+            if (g_C1ButtonStateNewlyPressed & CTRL_BTN_START) {
                 input = MENU_INPUT_START;
                 break;
             }
-            if (g_C1ButtonStateReleased & CTRL_BTN_SELECT) {
+            if (g_C1ButtonStateNewlyPressed & CTRL_BTN_SELECT) {
                 g_Menu->debuggerEnabled = g_Menu->debuggerEnabled == 0;
                 input = MENU_INPUT_SELECT;
                 break;
             }
-            if (g_C1ButtonStateReleased & CTRL_BTN_L2) {
+            if (g_C1ButtonStateNewlyPressed & CTRL_BTN_L2) {
                 g_Menu->debuggerPage += 1;
                 break;
             }

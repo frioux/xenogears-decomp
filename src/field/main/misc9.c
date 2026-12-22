@@ -370,7 +370,7 @@ enum {
 extern s32 g_FieldMapSpriteTable[];
 
 extern s32 g_GameSceneMapNum;
-extern u16 g_FieldButtonsPressedOnce;
+extern u16 g_FieldP1ButtonsPressRepeat;
 extern void FieldLoadAreaMapPieces();
 
 // Show the current map's full-screen picture until the button is pressed.
@@ -431,7 +431,7 @@ void FieldShowAreaMap(void) {
             FieldDrawAreaMapPrims(0x80);
             FieldDisplay();
             FieldPollControllers();
-        } while (!(g_FieldButtonsPressedOnce & 0x100));
+        } while (!(g_FieldP1ButtonsPressRepeat & 0x100));
 
         for (index = 0x10; index > 0; index--) {
             FieldClearAndSwapOTag();

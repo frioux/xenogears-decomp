@@ -31,7 +31,7 @@ extern void SystemStringSetHighlightRow(void* pString, int value);
 extern void SystemStringClearHighlightRow(void* pString);
 
 // Field's own pad button state, filled by FieldPollControllers.
-extern u_short g_FieldButtonsPressedOnce;
+extern u_short g_FieldP1ButtonsPressRepeat;
 
 // The clip rects of the sixteen draw modes below.
 extern RECT g_FieldDrawModeRects[];
@@ -43,13 +43,13 @@ void FieldTextBoxUpdateCursorInput(int index, u_long* pOt, int ctx) {
     if (g_FieldTextBoxes[index].cursor.visibility == 0) {
         if (g_FieldTextBoxes[index].windowOpenTimer == 0) {
             if (g_FieldTextBoxes[index].order == 0) {
-                if (g_FieldButtonsPressedOnce & CTRL_BTN_DOWN) {
+                if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_DOWN) {
                     g_FieldTextBoxes[index].cursor.curPosition++;
                     if (g_FieldTextBoxes[index].cursor.curPosition > g_FieldTextBoxes[index].cursor.maxPosition - 1) {
                         g_FieldTextBoxes[index].cursor.curPosition = 0;
                     }
                 }
-                if (g_FieldButtonsPressedOnce & CTRL_BTN_UP) {
+                if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_UP) {
                     g_FieldTextBoxes[index].cursor.curPosition--;
                     if (g_FieldTextBoxes[index].cursor.curPosition < 0) {
                         g_FieldTextBoxes[index].cursor.curPosition = g_FieldTextBoxes[index].cursor.maxPosition - 1;
@@ -636,7 +636,7 @@ extern void FieldTextBoxDrawWindow(u_long* pOt, int ctx, int index);
 // Frames counted by this function; the low two bits clock g_FieldTextBoxFrameIndex.
 extern s32 g_FieldTextBoxAnimationTicks;
 // Field's own pad button state, filled by FieldPollControllers.
-extern u_short g_FieldP1ButtonsReleased;
+extern u_short g_FieldP1ButtonsNewlyPressed;
 
 void FieldTextBoxRender(u_long* pOt, int ctx) {
     s32 order[4];
@@ -676,7 +676,7 @@ void FieldTextBoxRender(u_long* pOt, int ctx) {
                         g_FieldTextBoxes[i].continueArrow.visibility = 0;
                     }
                 }
-                if (g_FieldP1ButtonsReleased & CTRL_BTN_CIRCLE) {
+                if (g_FieldP1ButtonsNewlyPressed & CTRL_BTN_CIRCLE) {
                     g_FieldTextBoxes[i].cursor.visibility = -1;
                     g_FieldActors[g_FieldTextBoxes[i].ownerActorID].pActorData->dialogCursorPosition =
                         (u_char)g_FieldTextBoxes[i].cursor.curPosition +
@@ -702,7 +702,7 @@ void FieldTextBoxRender(u_long* pOt, int ctx) {
                     pString = &g_FieldTextBoxes[i].string;
                     g_FieldTextBoxes[i].continueArrow.visibility = -1;
                     if (g_FieldTextBoxes[i].windowOpenTimer == 0) {
-                        if ((g_FieldP1ButtonsReleased & CTRL_BTN_CIRCLE) && g_FieldTextBoxes[i].order == 0) {
+                        if ((g_FieldP1ButtonsNewlyPressed & CTRL_BTN_CIRCLE) && g_FieldTextBoxes[i].order == 0) {
                             g_FieldTextBoxes[i].cursor.visibility = -1;
                             g_FieldActors[g_FieldTextBoxes[i].ownerActorID].pActorData->dialogCursorPosition =
                                 (u_char)g_FieldTextBoxes[i].cursor.curPosition +

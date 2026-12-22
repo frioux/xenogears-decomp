@@ -2066,7 +2066,7 @@ short BattleActorTryBackstep(Actor* p) {
    short) or swaps the registers of the mask and the loaded word. */
 s32 BattleUpdateActorMoveInput(Actor* p) {
     u16 buttons;
-    u16 released;
+    u16 newPresses;
     u8 stickX;
     u8 stickY;
     s32 isAnalog;
@@ -2086,7 +2086,7 @@ s32 BattleUpdateActorMoveInput(Actor* p) {
     if (p->flags & BATTLE_ACTOR_FLAG_PLAYER2) {
         isAnalog = (u32)(ControllerGetType(1) - CONTROLLER_TYPE_ANALOG_PAD) < 2;
         buttons = g_C2ButtonState;
-        released = g_C2ButtonStateReleased;
+        newPresses = g_C2ButtonStateNewlyPressed;
         if (isAnalog) {
             stickX = g_C2LeftStickXAxis;
             stickY = g_C2LeftStickYAxis;
@@ -2097,7 +2097,7 @@ s32 BattleUpdateActorMoveInput(Actor* p) {
     } else {
         isAnalog = (u32)(ControllerGetType(CONTROLLER_TYPE_NONE) - CONTROLLER_TYPE_ANALOG_PAD) < 2;
         buttons = g_C1ButtonState;
-        released = g_C1ButtonStateReleased;
+        newPresses = g_C1ButtonStateNewlyPressed;
         if (isAnalog) {
             stickX = g_C1LeftStickXAxis;
             stickY = g_C1LeftStickYAxis;
@@ -2123,26 +2123,26 @@ s32 BattleUpdateActorMoveInput(Actor* p) {
         p->angleOffset += BATTLE_ANGLE_HALF_TURN;
         p->flags = spinFlags;
     }
-    if (released & CTRL_BTN_TRIANGLE) {
+    if (newPresses & CTRL_BTN_TRIANGLE) {
         BattleQueueMessage(p, 1);
         p->message12Count++;
     }
-    if (released & CTRL_BTN_CIRCLE) {
+    if (newPresses & CTRL_BTN_CIRCLE) {
         BattleQueueMessage(p, 2);
         p->message12Count++;
     }
-    if (released & CTRL_BTN_R1) {
+    if (newPresses & CTRL_BTN_R1) {
         BattleQueueMessage(p, 3);
         p->message3Count++;
     }
-    if (released & CTRL_BTN_SQUARE) {
+    if (newPresses & CTRL_BTN_SQUARE) {
         BattleResetMessageQueue(p);
         BattleQueueMessage(p, 4);
     }
     if (buttons & CTRL_BTN_CROSS) {
         p->flags |= 0x8000;
     }
-    if (released & CTRL_BTN_CROSS) {
+    if (newPresses & CTRL_BTN_CROSS) {
         BattleResetMessageQueue(p);
     }
     decayStep = p->inputDecayStep;
@@ -3537,11 +3537,11 @@ void BattleUpdateFight(Actor* p1, Actor* p2) {
             ControllerResetState();
         } else {
             while (ControllerPopState() != 0) {
-                if ((((g_C1ButtonStateReleased | g_C2ButtonStateReleased) & CTRL_BTN_START) &&
+                if ((((g_C1ButtonStateNewlyPressed | g_C2ButtonStateNewlyPressed) & CTRL_BTN_START) &&
                      g_BattlePromptTimer < 0x14) ||
                     ControllerGetType(0) == 0 ||
                     (ControllerGetType(1) == 0 && g_BattleMode == 2)) {
-                    if ((g_C1ButtonStateReleased & CTRL_BTN_START) || ControllerGetType(0) == 0) {
+                    if ((g_C1ButtonStateNewlyPressed & CTRL_BTN_START) || ControllerGetType(0) == 0) {
                         g_BattleTextPadIndex = 0;
                     } else if (p2->flags & 0x40) {
                         // Leaves the pad index alone and skips the facing update below.
@@ -3686,12 +3686,12 @@ void BattleUpdateReplay(Actor* p1, Actor* p2) {
 
     ControllerMergeStates();
     if (g_BattleTextPadIndex == 1) {
-        if (g_C2ButtonStateReleased & CTRL_BTN_CIRCLE) {
+        if (g_C2ButtonStateNewlyPressed & CTRL_BTN_CIRCLE) {
             BattleSetScreenMode(8);
         }
         buttons = g_C2ButtonState;
     } else {
-        if (g_C1ButtonStateReleased & CTRL_BTN_CIRCLE) {
+        if (g_C1ButtonStateNewlyPressed & CTRL_BTN_CIRCLE) {
             BattleSetScreenMode(8);
         }
         buttons = g_C1ButtonState;
@@ -3892,9 +3892,9 @@ void BattleUpdateResultScreen(Actor* p1, Actor* p2) {
     g_BattleEffectEntryCount = 0;
     ControllerMergeStates();
     if (g_BattleTextPadIndex == 1) {
-        buttons = g_C2ButtonStateReleased;
+        buttons = g_C2ButtonStateNewlyPressed;
     } else {
-        buttons = g_C1ButtonStateReleased;
+        buttons = g_C1ButtonStateNewlyPressed;
     }
     if (buttons & CTRL_BTN_CIRCLE) {
         BattleSetScreenMode(2);

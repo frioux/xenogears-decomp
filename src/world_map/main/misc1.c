@@ -312,19 +312,19 @@ void WorldMapMainLoop(void) {
     g_WorldMapLoopActive = 1;
     do {
         // the pads are rebuilt from the controller states pushed since the last frame
-        g_WorldMapPad2Pressed = 0;
-        g_WorldMapPad2Released = 0;
+        g_WorldMapPad2PressRepeat = 0;
+        g_WorldMapPad2NewlyPressed = 0;
         g_WorldMapPad2Held = 0;
-        g_WorldMapPad1Pressed = 0;
-        g_WorldMapPad1Released = 0;
+        g_WorldMapPad1PressRepeat = 0;
+        g_WorldMapPad1NewlyPressed = 0;
         g_WorldMapPad1Held = 0;
         while (ControllerPopState() != 0) {
             g_WorldMapPad1Held |= g_C1ButtonState;
             g_WorldMapPad2Held |= g_C2ButtonState;
-            g_WorldMapPad1Released |= g_C1ButtonStateReleased;
-            g_WorldMapPad2Released |= g_C2ButtonStateReleased;
-            g_WorldMapPad1Pressed |= g_C1ButtonStatePressedOnce;
-            g_WorldMapPad2Pressed |= g_C2ButtonStatePressedOnce;
+            g_WorldMapPad1NewlyPressed |= g_C1ButtonStateNewlyPressed;
+            g_WorldMapPad2NewlyPressed |= g_C2ButtonStateNewlyPressed;
+            g_WorldMapPad1PressRepeat |= g_C1ButtonStatePressRepeat;
+            g_WorldMapPad2PressRepeat |= g_C2ButtonStatePressRepeat;
         }
         // hold the frame until a load lands
         while (WorldMapUpdateLoadQueue() == WORLD_MAP_LOAD_QUEUE_PENDING) {
@@ -379,7 +379,7 @@ void WorldMapMainLoop(void) {
             g_WorldMapL2R2PressEdge = 0;
         }
         if (g_WorldMapFadeActive == 0 && g_WorldMapMode4EntryTriggered == 0 && g_WorldMapLoopActive != 0
-            && g_WorldMapExpiredEncounterTimerCount == 0 && (g_WorldMapPad1Released & CTRL_BTN_START) != 0) {
+            && g_WorldMapExpiredEncounterTimerCount == 0 && (g_WorldMapPad1NewlyPressed & CTRL_BTN_START) != 0) {
             WorldMapPause();
         }
         if (g_WorldMapFadeActive == 0 && g_WorldMapMode4EntryTriggered == 0 && g_WorldMapLoopActive != 0
@@ -400,7 +400,7 @@ void WorldMapMainLoop(void) {
             g_GameState.savedGearRide[2] = g_GameState.gearRide[2];
         }
         g_WorldMapExpiredEncounterTimerCount = 0;
-        if ((g_WorldMapPad1Released & CTRL_BTN_SELECT) != 0) {
+        if ((g_WorldMapPad1NewlyPressed & CTRL_BTN_SELECT) != 0) {
             g_GameState.hideMinimap ^= 1;
         }
         if (g_WorldMapFadeActive == 0 && g_WorldMapMode4EntryTriggered != 0 && g_WorldMapLoopActive != 0) {

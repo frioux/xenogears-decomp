@@ -431,8 +431,8 @@ extern s16 g_BattleCombatant1DownCount;
 extern u8 g_BattleMessageWindow[];
 extern u16 g_C1ButtonState;
 extern u16 g_C2ButtonState;
-extern u16 g_C1ButtonStateReleased;
-extern u16 g_C1ButtonStatePressedOnce;
+extern u16 g_C1ButtonStateNewlyPressed;
+extern u16 g_C1ButtonStatePressRepeat;
 extern s32 g_SoundAudioManager;
 extern u8 g_BattleRequestedMode;
 extern u8 g_BattlingRequestedStartEntry0;
@@ -810,8 +810,8 @@ s32 BattleMain(void) {
     goto audioManagerReady;
 
 screenRelease:
-    g_C1ButtonStateReleased = 0;
-    g_C1ButtonStatePressedOnce = 0;
+    g_C1ButtonStateNewlyPressed = 0;
+    g_C1ButtonStatePressRepeat = 0;
     BattleSetBothSidesUser();
     g_BattleFrameWaitCount = 0;
     BattleSetScreenTileBlack();
@@ -1046,7 +1046,7 @@ newRound:
             break;
         case 5:
             ControllerMergeStates();
-            if (g_C1ButtonStateReleased != 0) {
+            if (g_C1ButtonStateNewlyPressed != 0) {
                 goto screenRelease;
             }
             BattleUpdateFight(&g_BattleActor1, &g_BattleActor0);

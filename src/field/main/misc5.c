@@ -1204,7 +1204,7 @@ extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flag
 extern void ArchiveCdSeekOrPause(s32 sector);
 extern void FieldLoadTIMWithClut(u_long* pTimData, short x, short y, short clutX, short clutY, short clutWidth, short clutHeight);
 
-extern u_short g_FieldButtonsPressedOnce;
+extern u_short g_FieldP1ButtonsPressRepeat;
 extern void LibGearShutdown(void);
 extern void FieldInitTextRender(void);
 extern void FieldRenderFrame(void);
@@ -1311,7 +1311,7 @@ void FieldRunStreamedSequence(void) {
 
         if (g_FieldSystemMode == 0) {
             if (g_FieldMode == FIELD_MODE_STEP) {
-                if (g_FieldButtonsPressedOnce & CTRL_BTN_SQUARE) {
+                if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_SQUARE) {
                     break;
                 }
                 if (g_FieldStreamStepRequests != 0) {
@@ -1319,14 +1319,14 @@ void FieldRunStreamedSequence(void) {
                 }
             } else {
                 FieldPollControllers();
-                if (g_FieldButtonsPressedOnce & CTRL_BTN_CIRCLE) {
+                if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_CIRCLE) {
                     break;
                 }
             }
         } else {
             if (g_FieldStreamFlags & 0x80) {
                 FieldPollControllers();
-                if (g_FieldButtonsPressedOnce & CTRL_BTN_CIRCLE) {
+                if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_CIRCLE) {
                     SoundSetCdVolumeWithFade(0, 10);
                     for (i = 0; i < 5; i++) {
                         Vsync(0);

@@ -67,17 +67,17 @@ typedef struct {
 } ControllerBuffer; // Size: 0x22
 
 extern u_short g_C1ButtonState;
-extern u_short g_C1ButtonStatePressedOnce;
-extern u_short g_C1ButtonStateReleased;
+extern u_short g_C1ButtonStatePressRepeat;
+extern u_short g_C1ButtonStateNewlyPressed;
 extern u_short g_C1ButtonStatesPressed[CONTROLLER_MAX_NUM_STATES];
-extern u_short g_C1ButtonStatesPressedOnce[CONTROLLER_MAX_NUM_STATES];
-extern u_short g_C1ButtonStatesReleased[CONTROLLER_MAX_NUM_STATES];
+extern u_short g_C1ButtonStatesPressRepeat[CONTROLLER_MAX_NUM_STATES];
+extern u_short g_C1ButtonStatesNewlyPressed[CONTROLLER_MAX_NUM_STATES];
 extern u_short g_C2ButtonState;
-extern u_short g_C2ButtonStatePressedOnce;
-extern u_short g_C2ButtonStateReleased;
+extern u_short g_C2ButtonStatePressRepeat;
+extern u_short g_C2ButtonStateNewlyPressed;
 extern u_short g_C2ButtonStatesPressed[CONTROLLER_MAX_NUM_STATES];
-extern u_short g_C2ButtonStatesPressedOnce[CONTROLLER_MAX_NUM_STATES];
-extern u_short g_C2ButtonStatesReleased[CONTROLLER_MAX_NUM_STATES];
+extern u_short g_C2ButtonStatesPressRepeat[CONTROLLER_MAX_NUM_STATES];
+extern u_short g_C2ButtonStatesNewlyPressed[CONTROLLER_MAX_NUM_STATES];
 extern int g_ControllerCurStateWriteIndex;
 extern int g_ControllerCurStateReadIndex;
 extern int g_ControllerIsStateStackFull;
@@ -95,9 +95,9 @@ extern u_char g_C2RightStickYAxis;
 extern int g_C1PrevButtonState;
 extern int g_C2PrevButtonState;
 
-// Counts to keep track of how long no buttons has been released
-extern int g_C1FramesSinceButtonRelease;
-extern int g_C2FramesSinceButtonRelease;
+// Counts to keep track of how long no button has been newly pressed
+extern int g_C1FramesSinceNewPress;
+extern int g_C2FramesSinceNewPress;
 
 // Timer interrupt count
 extern int g_PlayTimeVBlanks;

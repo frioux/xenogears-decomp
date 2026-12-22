@@ -114,7 +114,7 @@ s32 WorldMapUpdateSlotTurnAndAreaEntry(WorldMapPlayer *pPlayer) {
         pPlayer->dirX = rcos(pPlayer->angle);
         pPlayer->dirZ = -rsin(pPlayer->angle);
     }
-    if (g_WorldMapPad1Released & 0x20) {
+    if (g_WorldMapPad1NewlyPressed & 0x20) {
         if (g_WorldMapZoneProximity != 0) {
             return 3;
         }
@@ -126,7 +126,7 @@ s32 WorldMapUpdateSlotTurnAndAreaEntry(WorldMapPlayer *pPlayer) {
             return 1;
         }
     }
-    if (g_WorldMapPad1Released & 0x10) {
+    if (g_WorldMapPad1NewlyPressed & 0x10) {
         if ((g_WorldMapMode4AreaId == WORLD_MAP_AREA_NONE) && (g_WorldMapAreaId == g_WorldMapMode4AreaId)) {
             g_WorldMapMode4EntryTriggered = 1;
         }
@@ -166,7 +166,7 @@ s32 WorldMapUpdateSlotTurnAndZoneEntry(WorldMapPlayer *pPlayer) {
         pPlayer->dirX = rcos(pPlayer->angle);
         pPlayer->dirZ = -rsin(pPlayer->angle);
     }
-    if (g_WorldMapPad1Released & 0x20) {
+    if (g_WorldMapPad1NewlyPressed & 0x20) {
         if (g_WorldMapZoneProximity != 0) {
             return 3;
         }
@@ -174,7 +174,7 @@ s32 WorldMapUpdateSlotTurnAndZoneEntry(WorldMapPlayer *pPlayer) {
             return 1;
         }
     }
-    if (g_WorldMapPad1Released & 0x10) {
+    if (g_WorldMapPad1NewlyPressed & 0x10) {
         if ((g_WorldMapMode4AreaId == WORLD_MAP_AREA_NONE) && (g_WorldMapAreaId == g_WorldMapMode4AreaId)) {
             g_WorldMapMode4EntryTriggered = 1;
         }
@@ -214,15 +214,15 @@ s32 WorldMapUpdateSlotTurnAndPressEntry(WorldMapPlayer *pPlayer) {
         pPlayer->dirX = rcos(pPlayer->angle);
         pPlayer->dirZ = -rsin(pPlayer->angle);
     }
-    if (g_WorldMapPad1Released & 0x20) {
+    if (g_WorldMapPad1NewlyPressed & 0x20) {
         if (g_WorldMapAreaId != WORLD_MAP_AREA_NONE) {
             return 1;
         }
     }
-    if (g_WorldMapPad1Released & 0x40) {
+    if (g_WorldMapPad1NewlyPressed & 0x40) {
         return 4;
     }
-    if (g_WorldMapPad1Released & 0x10) {
+    if (g_WorldMapPad1NewlyPressed & 0x10) {
         if ((g_WorldMapMode4AreaId == WORLD_MAP_AREA_NONE) && (g_WorldMapAreaId == g_WorldMapMode4AreaId)) {
             g_WorldMapMode4EntryTriggered = 1;
         }
@@ -381,17 +381,17 @@ s32 WorldMapUpdateFlightControls(WorldMapPlayer *pPlayer) {
     pPlayer->dirY = rcos(pPlayer->work.vehicle.pitch >> 12);
     pPlayer->dirZ = -rsin(pRotY[0]);
     VectorNormal((VECTOR *)&pPlayer->dirX, (VECTOR *)&pPlayer->dirX);
-    if (g_WorldMapPad1Released & 0x20) {
+    if (g_WorldMapPad1NewlyPressed & 0x20) {
         if (g_WorldMapAreaId != -1) {
             return 1;
         }
     }
-    if (g_WorldMapPad1Released & 0x40) {
+    if (g_WorldMapPad1NewlyPressed & 0x40) {
         if ((pPlayer->work.vehicle.speed == 0) & (g_WorldMapCameraRot.vz == 0)) {
             return 4;
         }
     }
-    if (g_WorldMapPad1Released & 0x10) {
+    if (g_WorldMapPad1NewlyPressed & 0x10) {
         if ((g_WorldMapMode4AreaId == -1) && (g_WorldMapAreaId == g_WorldMapMode4AreaId)) {
             g_WorldMapMode4EntryTriggered = 1;
         }

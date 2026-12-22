@@ -317,7 +317,7 @@ extern s16 g_BattleScriptGaugePoints;
 extern s32 g_BattleActorDistance2D;
 extern s32 g_BattleScriptCameraMode;
 extern s32 g_BattleEventStep;
-extern u16 g_C1ButtonStateReleased;
+extern u16 g_C1ButtonStateNewlyPressed;
 extern s32 g_BattleMessageIndex;
 extern s32 g_BattleWindowTargetX;
 extern s32 g_BattleWindowPosX;
@@ -522,7 +522,7 @@ int BattleRunScript(void) {
             if (SystemStringGetStopCode(&g_BattleMessageWindow) == 0) {
                 return;
             }
-            if ((g_C1ButtonStateReleased & CTRL_BTN_CIRCLE) == 0) {
+            if ((g_C1ButtonStateNewlyPressed & CTRL_BTN_CIRCLE) == 0) {
                 return;
             }
             if (SystemStringGetStopCode(&g_BattleMessageWindow) == 1) {
@@ -534,7 +534,7 @@ int BattleRunScript(void) {
             if (SystemStringGetStopCode(&g_BattleMessageWindow) == 0) {
                 return;
             }
-            if ((g_C1ButtonStateReleased & CTRL_BTN_CIRCLE) == 0) {
+            if ((g_C1ButtonStateNewlyPressed & CTRL_BTN_CIRCLE) == 0) {
                 return;
             }
             stopCode = SystemStringGetStopCode(&g_BattleMessageWindow);
@@ -761,8 +761,8 @@ void BattleInitTutorialMessage(void) {
 extern u8 g_BattleWindowPrimsEnabled;
 extern s32 g_BattleFrameCounter;
 extern u8* g_BattleRootOrderingTable;
-extern u16 g_C1ButtonStatePressedOnce;
-extern u16 g_C1ButtonStateReleased;
+extern u16 g_C1ButtonStatePressRepeat;
+extern u16 g_C1ButtonStateNewlyPressed;
 extern void ControllerMergeStates(void);
 extern void SystemStringSetColor(void* pString, s32 red, s32 green, s32 blue);
 extern void SystemStringSetHighlightRow(void* pString, s32 lineOffset);
@@ -793,11 +793,11 @@ void BattleUpdateTutorialScreen(void) {
     ControllerMergeStates();
     pMsg = &g_BattleMessageWindow;
     if (g_BattleTutorialWindowEnabled != 0) {
-        if (g_C1ButtonStatePressedOnce & CTRL_BTN_UP) {
+        if (g_C1ButtonStatePressRepeat & CTRL_BTN_UP) {
             BattlePlaySoundEffectById(0x1E);
             g_BattleTutorialLineOffset--;
         }
-        if (g_C1ButtonStatePressedOnce & CTRL_BTN_DOWN) {
+        if (g_C1ButtonStatePressRepeat & CTRL_BTN_DOWN) {
             BattlePlaySoundEffectById(0x1E);
             g_BattleTutorialLineOffset++;
         }
@@ -810,7 +810,7 @@ void BattleUpdateTutorialScreen(void) {
         pWindow = (u8*)&g_BattleTutorialWindow;
         SystemStringSetColor(pWindow, (g_BattleFrameCounter * 7) & 0x3F, 0xC0, 0x10);
         SystemStringSetHighlightRow(pWindow, (s8)g_BattleTutorialLineOffset);
-        if (g_C1ButtonStateReleased & CTRL_BTN_CIRCLE) {
+        if (g_C1ButtonStateNewlyPressed & CTRL_BTN_CIRCLE) {
             BattlePlaySoundEffectById(0x21);
             BattleSelectTutorialPage((s8)g_BattleTutorialLineOffset + 1);
             SystemStringReset(pMsg);
@@ -1308,19 +1308,19 @@ void BattleUpdateWinnerStatsScreen(BattleRenderScene* pScene) {
         g_BattleRenderAngleYStep = 0x80;
     }
     if (g_BattleTextPadIndex == 1) {
-        if (g_C2ButtonStateReleased & CTRL_BTN_CIRCLE) {
+        if (g_C2ButtonStateNewlyPressed & CTRL_BTN_CIRCLE) {
             BattleFreeRenderScene();
             return;
         }
-        if (g_C2ButtonStateReleased & CTRL_BTN_L2) {
+        if (g_C2ButtonStateNewlyPressed & CTRL_BTN_L2) {
             g_BattleRenderToggleCount++;
         }
     } else {
-        if (g_C1ButtonStateReleased & CTRL_BTN_CIRCLE) {
+        if (g_C1ButtonStateNewlyPressed & CTRL_BTN_CIRCLE) {
             BattleFreeRenderScene();
             return;
         }
-        if (g_C1ButtonStateReleased & CTRL_BTN_L2) {
+        if (g_C1ButtonStateNewlyPressed & CTRL_BTN_L2) {
             g_BattleRenderToggleCount++;
         }
     }

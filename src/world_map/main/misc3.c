@@ -497,7 +497,7 @@ s32 WorldMapUpdateLookAroundCamera(s32 slotIndex) {
     s32* pTarget;
     s32 nPos;
 
-    if (g_WorldMapPad1Released & CTRL_BTN_CROSS) {
+    if (g_WorldMapPad1NewlyPressed & CTRL_BTN_CROSS) {
         g_WorldMapLoopActive = 0;
         g_WorldMapAreaMode = 0;
     }

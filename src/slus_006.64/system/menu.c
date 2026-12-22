@@ -85,38 +85,38 @@ void MenuProcessControllerInput(void) {
         return;
     }
     while (ControllerPopState()) {
-        if (g_C1ButtonStatePressedOnce & CTRL_BTN_RIGHT) {
+        if (g_C1ButtonStatePressRepeat & CTRL_BTN_RIGHT) {
             input = MENU_INPUT_RIGHT;
             break;
         }
-        if (g_C1ButtonStatePressedOnce & CTRL_BTN_DOWN) {
+        if (g_C1ButtonStatePressRepeat & CTRL_BTN_DOWN) {
             input = MENU_INPUT_DOWN;
             break;
         }
-        if (g_C1ButtonStatePressedOnce & CTRL_BTN_LEFT) {
+        if (g_C1ButtonStatePressRepeat & CTRL_BTN_LEFT) {
             input = MENU_INPUT_LEFT;
             break;
         }
-        if (g_C1ButtonStatePressedOnce & CTRL_BTN_UP) {
+        if (g_C1ButtonStatePressRepeat & CTRL_BTN_UP) {
             input = MENU_INPUT_UP;
             break;
         }
-        if (g_C1ButtonStatePressedOnce & CTRL_BTN_CIRCLE) {
+        if (g_C1ButtonStatePressRepeat & CTRL_BTN_CIRCLE) {
             input = MENU_INPUT_CONFIRM;
             break;
         }
-        if (g_C1ButtonStatePressedOnce & CTRL_BTN_SELECT) {
+        if (g_C1ButtonStatePressRepeat & CTRL_BTN_SELECT) {
             input = 12;
             g_Menu->debuggerEnabled = g_Menu->debuggerEnabled == 0;
             break;
         }
-        if (g_C1ButtonStatePressedOnce & CTRL_BTN_L1) {
+        if (g_C1ButtonStatePressRepeat & CTRL_BTN_L1) {
             if (g_Menu->debuggerPage) {
                 g_Menu->debuggerPage -= 1;
             }
             break;
         }
-        if (g_C1ButtonStatePressedOnce & CTRL_BTN_L2) {
+        if (g_C1ButtonStatePressRepeat & CTRL_BTN_L2) {
             g_Menu->debuggerPage += 1;
             break;
         }
