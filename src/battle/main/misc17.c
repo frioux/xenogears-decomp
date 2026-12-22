@@ -129,10 +129,15 @@ typedef struct {
 } BattlePrimCursor;
 #define BATTLE_PRIM_CURSOR (((BattlePrimCursor *)g_BattlePrimStartIndex)->index)
 
-// The head of the packet pool as func_80093B08 indexes it.
+// The head of the packet pool as the text drawers below index it.
 typedef struct {
     POLY_FT4 quads[16];
 } BattleQuads;
+
+// One status row's rendered name image.
+typedef struct {
+    u_long *pImage;
+} BattleTextImage;
 // The packet-pool cursor: the word at g_BattlePrimStartIndex is the index of the quad the
 // tail stores into the pool (the pool's quad stride times it), while the display state copies
 // only its low byte. It is a second declaration of the same word with an __asm__ label: the
@@ -208,7 +213,6 @@ extern u8 *g_BattleCurSlotState;
 extern BattleSlotState *g_BattleTargetSlotState;
 extern u8 *D_800C3D60;
 extern u16 g_BattleActionSlotMask[]; // the array view keeps its address in a register across both guard reads, as retail does
-extern u8 g_BattleSlotBank14TextRows[];
 extern void *D_800C348C[];
 extern volatile u8 D_800D2DB8; // volatile so the discarded read that ends BattleRunCurrentActionRow is not eliminated
 extern u8 D_800C34AE;
@@ -263,7 +267,6 @@ extern u8 g_BattleGearRowValues[];
 // those and g_BattleActionRowIconSprites with the icon's id times this.
 #define BATTLE_ACTION_ROW_ICON_STRIDE 4
 
-
 // The sprite packages BattleBuildSpriteColumn8 draws down one column, each 8 pixels below the last.
 #define BATTLE_SPRITE_COLUMN_PACKAGE_COUNT 8
 
@@ -283,271 +286,6 @@ extern u8 g_BattleGearRowValues[];
 // The row's power is in twentieths: `power * amount / this` leaves the action's amount unchanged,
 // and BattleComputeActionAmount forces exactly that rate on a row whose actionFlags has 0x400.
 
-
-/* PARKED 98.33% at retail's EXACT 1440 bytes / 360 insns under this unit's gcc 2.6.0
-   (XenoBattle260), 6 differing lines in ONE group. ROUND 567 closed the other group (the HeapFree
-   loop base) with a permuter find: `HeapFree((pBufs = bufs)[i]);` plus a `void **pBufs;` local emits
-   retail's `addiu s0,sp,72 / lw a0,0(s0)`, where `HeapFree(bufs[i])` folds the array base into
-   `addiu s0,sp,24 / lw a0,48(s0)`. What is left is one pass-order flip at three sites: the loop
-   accumulator inits `li s3,0x370` and `li s3,0x348` (the two scan arms) and `move s2,zero` (the third
-   loop's `bufOff = 0`) are emitted BEFORE the hoisted base addresses (`addiu s2,sp,152`,
-   `addiu s0,sp,136`) and before the `arg0 * 0x170` product, where retail emits all three AFTER.
-   Two permuter runs from this body (8 min / 2982 iters, then 5 min / 1861 iters) returned nothing
-   past base=180, so it is not a pseudo to invent; a lane needs a new mechanism, not a re-brief.
-   Round 566 below closed both of the two insns this note used to blame; its history is kept.
-   ROUND 566, what got the insns and the saved set back (all ported into the body below):
-   - `pTextRow = &g_BattleSlotBank14TextRows[arg0 * 0x170]; ... *pTextRow * 0x10 + i` inside the third
-     loop's then-arm (the round-506 address-of-slot lever) kills loop.c's hoist of that base out of
-     the loop: 94.05 -> 95.29%, 1448 -> 1444 bytes. The address must be taken into a local ON THE LINE
-     BEFORE its deref; naming the index instead costs $s7 (89.48).
-   - the SAME trick on the ones upload (`pOnesRect = &onesRect;` then pass pOnesRect) kills the second
-     hoist, which had taken $s6 for the frame address `sp+40`: 361 -> 359 insns / 1436 bytes, but that
-     body is one insn SHORT of retail (retail really does save a 7th callee-saved register). ROUND 565
-     removed that local again: with change 3 below in place the position costs nothing, and the body is
-     back at retail's 360 insns / 1440 bytes.
-   - the 7th register is the masked slot: `u32 slotId;` assigned `slotId = arg0;` as the first
-     statement of EACH scan arm and used for that arm's slotOff product and for
-     `g_BattleActorCharIds[slotId]` reproduces retail's `move s4,a0` preheader copy, its `andi 0xff`
-     only at the flags test, in the third loop's preheader and at the tail, and the whole 7-register
-     map (masked slot $s4, slotOff $s5, arg0 $s6) - 360 insns / 1440 bytes, retail's exact size.
-     It must NOT be a function-wide local: `u32 slot = arg0;` for every masked site is 91.86 / 1424 /
-     356 insns, because one register for the zero-extended slot deletes three of retail's masks.
-   What still differs (54 lines): in the ELSE arm gcc folds the row base into the slot base
-   (`addiu s3,s5,840`, then `addu at,at,s3`) where retail keeps `li s3,0x348` plus a per-iteration
-   `addu v0,s3,s5`; that is one insn shorter and is paid back by `addiu a2,sp,40` + `move a0,a2` at the
-   ones upload where retail has a bare `addiu a0,sp,40` in the jal slot. Everything else is reorg:
-   the `lui a0,0xcccc` / `addiu a0,sp,32` slot placement, `move s1,zero` vs `li s3,0x370` order, and
-   `addiu s3,s3,40` vs `addiu s0,s0,1` in the loop latch. Declaration order of slotId among
-   slotOff/rowOff/off/sumOff is byte-identical.
-   The two insns the previous note blamed, for the record, were the same callee-saved register:
-   1. gcc hoists `&g_BattleSlotBank14TextRows[arg0 * 0x170]` into $s6 in the third loop's preheader
-      (lui/addiu/addu there, `lbu a0,0(s6)` in the body) where retail re-forms it per iteration
-      through $at (`lui $at,%hi(g_BattleSlotBank14TextRows) / addu $at,at,s4 / lbu a0,%lo(at)`). That is +1 insn
-      and it burns the register retail keeps the masked slot in, which is
-   2. the per-iteration `andi v0,s5,0xff` in both row scans, where retail has `move s4,a0` in the
-      arm preheader and `addu at,at,s4` in the body. Kill the hoist and the rest should collapse;
-      leaving the index of that load in a named local fixes the address form but costs $s7 (89.48).
-   Round 524 measured these as BYTE-IDENTICAL to this body, so they are dead axes, not untried:
-   - `s32 arg0` with `(u8)arg0` at every site - so gcc 2.6.0 masks a u8 parameter at each use and
-     the andi's say nothing about the parameter type;
-   - `u8 slot = arg0;` as the first statement, used at every masked site INCLUDING the tail
-     `BattleDrawCommandCellFrames(slot)` - cc1 copy-propagates it back to `(u8)arg0`;
-   - `*(u8 *)(g_BattleSlotBank14TextRows + (u8)arg0 * 0x170)`, and the same cast form for g_BattleSlotTextIndex.
-   What round 524 bought (a permuter run, base 2970 -> 2478, iterated by hand):
-   - `u8 *pBufSlot = (u8 *)bufs + bufOff;` as the FIRST statement of `if (active[i] != 0)`, read as
-     `*(void **)pBufSlot`: 92.28 -> 94.05, 124 -> 104 differing lines. The typed
-     `void **pBufSlot = bufs + bufOff;` is 91.39, so the u8* form is what reproduces retail's
-     `addu s0,v0,s2` / `lw a1,0(s0)`.
-   - `off = (sumOff = rowOff + slotOff);` with a `u32 sumOff;` local is worth 1.25 points and one
-     insn (92.80 / 1452 / 363 without it). Probe-grade: the second pseudo is what keeps the sum out
-     of the branch delay slot. Its natural spellings (`off = rowOff + slotOff;` and
-     `values[i] = g_BattleCharacterRowValues[off = rowOff + slotOff];`) both measure 92.80.
-   A second permuter run from the 94.05 body returned best=2108 with `rowOff = i;` in the second
-   loop's then-arm - WRONG CODE (rowOff is the 0x28-stepping row base), rejected.
-   Round 511's structural result still holds and is what got the body here:
-   - the two 16-row scans read a byte of a 0x28-byte action row: the index must be built from two
-     live locals (`rowOff` from 0x370 / 0x348 stepped by 0x28, `slotOff` = arg0 * 0x5F0 / 0x690)
-     summed into a third (`off`) before the load; that reproduces retail's `li s3,0x370`,
-     `addu v0,s3,s5` and the `lui $at / addu $at,at,v0 / lbu %lo(at)` macro form. Any
-     single-expression index makes gcc fold 0x370 into the symbol instead (89-91%).
-   - the six upload rectangles must be six separate RECT locals in this slot order: nameRect 0x18,
-     tensRect 0x20, onesRect 0x28, tileRect 0x30, stripRect 0x38, blankRect 0x40. A `RECT rect[6]`
-     array makes gcc keep `&rect[0]` in a register.
-   - `(u16)BattleMaskHasStatusBit(mask, i) != 0` is what emits the `andi 0xffff` then `beqz` (a bare
-     test of the s32 return gives sltu/bnez).
-   - the third loop's `bufs` addressing wants the named byte offset (`u32 bufOff;` with
-     `i++, bufOff += 4` in the for-clause) rather than a plain `bufs[i]`, which makes loop.c derive
-     a pointer biv off a neighbour local.
-   Presets measured on this function: gcc-2.7.2 91.01, gcc-2.7.2-cdk 80.09, 2.6.0 with -G0 91.38,
-   and -O3 under 2.6.0 is byte-identical to -O2, so the unit's XenoBattle260 preset is right and no
-   preset switch is owed here.
-   Round 566 re-measured this body after un-parking (94.05%, 1448 bytes, 362 insns) and closed four
-   more axes: the declaration order of slotOff/rowOff/off/sumOff, and a named flag byte
-   (`u8 slotFlags = g_BattleSlotFlags[arg0 * 8];` feeding the first `if`), are each BYTE-IDENTICAL.
-   Worse: `u32 slot = arg0;` used at every masked site is 91.86 / 1424 bytes / 356 insns -- one
-   register for the zero-extended slot deletes both per-loop `andi`s and two more, so retail's three
-   separate masks in one body prove the parameter really is the u8 one masked per use; a
-   `do { } while (0);` around the third loop's bank if/else is 88.39.
-   The two remaining insns are ONE decision made in opposite directions: retail's third loop still
-   has $s5 free and yet does NOT hoist the Bank14 base (its `lui at / addu at,at,s4 / lbu` is
-   re-formed every iteration), while our compile only has a free $s6 because it declines to keep the
-   masked slot in a register -- and loop.c spends it on that base. So neither residual frees the
-   register the other one needs, and a spelling that closed one would not move the second.
-   ROUND 565: 94.89 -> 97.33 with retail's exact 1440 bytes / 360 insns; four source changes, all measured here, closed
-   four of the round-564 groups:
-   1. `rowOff += 0x28` belongs in the for clause (`for (rowOff = 0x370; i < N; i++, rowOff += 0x28)`), not at the end of
-      the body: that is the whole latch order (retail has `addiu s3,s3,40` in the bnez delay slot and s2/s0/s1 in the
-      latch; from the body gcc emits s3 first and reorg then spends the delay slot on s0). 95.90 on its own.
-   2. `i = 0;` as its own statement above `slotId = arg0;` rather than in the for init: 96.04.
-   3. the tens upload is `if (index != 0) Load(&tensRect, digit) else Load(&tensRect, workspace)` - the call DUPLICATED in
-      both arms, NOT a conditional expression: gcc cross-jumps the two calls and leaves `addiu a0,sp,0x20` in the jal
-      delay slot the way retail has it, where the ternary form hoists the address into the beqz delay slot. 97.33.
-   4. the `pOnesRect` local is gone (`Load(&onesRect, cond ? ... : ...)`), which also killed the older residual the note
-      above calls #1: the Bank14 base is no longer hoisted into $s6 and that load is now retail's `addu at,at,s4` form.
-   What still differs (26 lines, five groups): the then-arm preheader order (retail's first arm insn is `move s1,zero` and
-   ours is `move s4,a0`; retail's `li s3,0x370` comes after the two `addiu`s, ours before); the else arm has no
-   `move s4,a0` (ours hoists one copy of the masked slot into the bnez delay slot, so retail's per-arm copy is short) and
-   folds the row base into the slot base (`addiu s3,s5,840` where retail has `li s3,0x348` plus a per-iteration
-   `addu v0,s3,s5`); `move s2,zero`'s slot in the third loop preheader; the ones upload, where retail keeps
-   `addiu a0,sp,0x28` in the jal delay slot and ours hoists the address into $s5 (`addiu s5,sp,40` plus `move a0,s5`);
-   and the HeapFree loop base (retail `addiu s0,sp,0x48` with display 0, ours `addiu s0,sp,0x18` with 48).
-   Measured dead ends this round, do not repeat: the ones upload as a duplicated-call if/else (359 insns / 1436 bytes, one
-   insn short); removing `pTextRow` (361 insns); a pointer-biv HeapFree loop (94.51); named `pBuf` for both digit buffers
-   (361 insns, 94.51); `arg0` directly instead of the `slotId` local (361 insns, 95.66); the else arm without the sumOff
-   pseudo (94.88).
-   ROUND 566: 98.33% at retail's EXACT 1440 bytes / 360 insns, 10 differing lines in three pure reorg
-   groups (the 98.36% body from earlier in the same round is 359 insns / 1436 - one instruction SHORT of
-   retail, so it can never link, and objdiff's percentage is not monotone: that one shows 39 differing
-   lines at a higher number). Three source changes, all measured here:
-   1. `i = 0;` as the FIRST statement of EACH arm. cse then hoists one `move s1,zero` into the bnez delay
-      slot and each arm keeps its own `move s4,a0`, which is retail's shape. Written before the if it
-      lands in the jal BattleLoadActionRowGraphics delay slot instead (359 insns, 96.36); in the else
-      arm's for-init it costs the else arm its `move s4,a0` (97.33). Round 565's item 2 above was this,
-      one arm short.
-   2. the ones upload is a duplicated-call if/else as well as the tens upload, and only in combination
-      with item 3 does it fit: gcc cross-jumps the two BattleLoadImageAndSync calls and leaves
-      `addiu a0,sp,0x28` in the jal delay slot, where the ternary hoists `addiu s5,sp,40` out of the
-      loop and spends a `move a0,s5` in the slot. (Round 565 measured this form as one insn short on the
-      folded-else body; the insn it was short was the else arm's per-iteration `addu`.)
-   3. the row-value index needs its OWN pseudo in each arm (`off` in the then arm, `gearOff` in the else
-      arm). With one shared `off`, or with the `off = (sumOff = rowOff + slotOff)` pair this note used to
-      recommend, loop.c folds the else arm's row base into the slot base - `addiu s3,s5,840` in the
-      preheader plus `lbu g_BattleGearRowValues(s3)` in the body, where retail has `li s3,0x348` and a per-iteration
-      `addu v0,s3,s5`. That is the 359-insn body; 98.36% but unlinkable.
-   What is left is one systematic pass-order flip and one address tie, and neither responded to any probe:
-   the giv init `li s3,0x370` / `li s3,0x348` is emitted BEFORE the two hoisted base addresses
-   (`addiu s2,sp,152`, `addiu s0,sp,136`) in both arms where retail has it after, and the same flip puts
-   the third loop's `move s2,zero` before the hoisted `arg0 * 0x170` where retail has it after (three
-   sites, one mechanism); and the HeapFree loop base, where gcc picks sp+0x18 with `lw a0,48(s0)` and
-   retail picks sp+0x48 with `lw a0,0(s0)`.
-   Measured dead ends this round, do not repeat: the sum assigned back to `slotOff` (the permuter's best
-   candidate at base=458 best=385, 360 insns - WRONG CODE, it carries the sum across iterations so every
-   row after the first reads garbage, and it swaps s4/s5); pointer locals `pValues`/`pActive` assigned
-   above the for (363 insns, 97.22: they do give retail's preheader order but add a biv); the index
-   written inline as `X[rowOff + slotOff]` (363); dropping `bufOff` for `(u8 *)bufs + i * 4` or
-   `bufs[i]` (362, the third loop's `move s2,zero` does not move); `off`/`rowOff` as s32, the sum
-   statement before the store, `((void **)bufs)[i]`, a `pBuf` temp in the free loop, and the sum written
-   to a `sumOff` the body then reads (all byte-identical).
-   Presets re-screened on this body: 2.7.2 95.58, 2.7.2-cdk 84.05 - XenoBattle260 is right.
-*/
-
-//    ROUND 568: re-measured 98.33% at retail's exact 1440 bytes / 360 insns (the same six differing rows). The
-//    residual is ONE pass-order mechanism and it is now proven from a cc1 dump of the loop pass (`cc1 -da`,
-//    misc17.c.i.loop): the three constant accumulator initialisations are SOURCE-level preheader insns here and
-//    land BEFORE loop.c's own insertions, where retail emits them inside that inserted region. In the then-arm
-//    loop (insns 114..217 of the dump) the source order is insn 95 `i = 0`, insns 97..112 the slotOff chain and
-//    `rowOff = 880`, and loop.c then inserts the two hoisted array-base invariants (reg 118 = fp+136, reg 122 =
-//    fp+152, moved to insn 1050/1051 by move_movables) and the strength-reduced giv copies (insn 1063 396 = 122,
-//    insn 1069 397 = 118) immediately before NOTE_INSN_LOOP_BEG (insn 114). Every inserted insn therefore follows
-//    `li s3,0x370`; retail's order (addiu s2, addiu s0, li s3) IS that inserted region's order, i.e. in retail the
-//    row accumulator's initialisation is emitted by loop.c rather than sitting in the source preheader. The same
-//    pass explains the third loop's `move s2,zero`, which precedes the six-insn slotOff invariant group that
-//    loop.c moves to insns 1021..1026.
-//    Round 568 probes, all measured: `rowOff = 0x370` / `0x348` as their own statements above the for instead of
-//    in its init clause (byte-identical); source-level pointer bases (`pValues = values; pActive = active;`) with
-//    the increments in the arms (361 insns, 98.01: the then arm then gets its own `addiu s0,s0,1` in the j delay
-//    slot); the same with the increments after the if/else (362 insns, 1448 bytes, 97.30: the two extra locals push
-//    the frame to 208 and make gcc hoist `li s6,1`, so arg0 moves to s7). Pointer bases DO reproduce retail's
-//    preheader order, but they cost a register or an increment; with the arrays indexed by `i` - the only shape
-//    that keeps the frame at 200 bytes and the body exact - loop.c always inserts after the source init. Earlier
-//    rounds measured the indexed-pointer variant (363 insns, 97.22) and two permuter sweeps (2982 + 1861 variants)
-//    with nothing found. Closing this needs a compiler whose loop pass emits the biv initialisation inside the
-//    inserted region; no C spelling reaches it.
-//    ROUND 573: 98.31% at retail's EXACT 1440 bytes / 360 insns, THREE groups left (was six rows at 98.33).
-//    ROUND 568's closure is REFUTED: the preheader order IS reachable, because an initialisation that loop.c
-//    records as a giv lands AFTER the movable array-base hoists. This body writes the row accumulator as
-//    `off = i * 0x28 + 0x370; rowOff = off + slotOff; values[i] = g_BattleCharacterRowValues[rowOff];` and now
-//    emits BOTH arms' preheaders exactly (addiu s2, addiu s0, li s3,0x370) where the old `rowOff = 0x370`
-//    source variable put `li s3` first. Second proof of the mechanism: leaving the 0x370 in the body
-//    (`X[i * 0x28 + 0x370 + slotOff]`) makes the giv init `move s3,zero`, which also lands after the hoists
-//    (98.51%, but 362 insns / 1448 bytes, so it cannot link).
-//    What is left, two unrelated ties:
-//    (a) the sum instruction: ours is `addu v1,s3,s5` pulled into the beqz delay slot; retail keeps
-//        `li v0,0x1` in the slot and runs `addu v0,s3,s5` after the `sb`. The SAME body with the sum inline in
-//        the subscript (`X[off + slotOff]`) puts the sum exactly where retail has it, in v0 (96.79%), but then
-//        loop.c hoists `&g_BattleCharacterRowValues[0]` into a register, arg0 moves to s7 and the frame to 208.
-//        The embedded form `X[rowOff = off + slotOff]` is byte-identical to the two-statement form. So the axis
-//        left is a sum register that the delay-slot filler declines to take.
-//    (b) third loop: `move s2,zero` before the six-insn slotOff invariant group where retail has it after.
-//        `((void **)bufs)[i]` derives a pointer biv and pushes the frame to 208 (96.66%); `bufOff = i * 4;` in the
-//        body is emitted as a multiply with a nop in the latch (98.14%); `bufOff = 0` in the for-init is a source
-//        preheader insn, so it precedes the movables. Needs a shape whose bufOff init is a giv init (0, step 4)
-//        without spending a second byte-offset local.
-//    ROUND 578: re-measured 98.31% / 1440 bytes / 360 insns (retail's exact size), the same three groups.
-//    Four spellings measured, all dead ends - do not re-try these:
-//    1. THE GOTO-LOOP LEVER (round 577's field/misc8 closure) CANNOT APPLY TO THE THIRD LOOP: retail's latch
-//       is a FOR latch with `addiu s2,s2,4` rotated into the `bnez` delay slot, and a goto back edge gets no
-//       rotation (reorg fills its slot from the fall-through, i.e. from after the loop), so the latch shape is
-//       lost; worse, with no NOTE_INSN_LOOP_BEG loop.c never runs on the loop, and the `arg0 * 0x170` chain it
-//       currently hoists into the preheader would be recomputed every iteration (+6 insns per iteration).
-//    2. Hoisting that chain into a SOURCE statement between `i = 0` and `bufOff = 0` (`rowOff = arg0 * 0x170;`
-//       above the loop, `X[rowOff]` in the body) DOES give retail's group order (chain first, then
-//       `move s2,zero`), so the pass-order diagnosis in the round-568/573 notes is confirmed - but it costs a
-//       register: arg0 moves to $s7, the offset takes $s6, the zero-extension is re-materialised inside the
-//       loop instead of being shared, the loop-invariant 0xD takes $s3, and the frame goes to 208:
-//       95.56% / 1444 bytes / 361 insns. The ORDER is reachable; the allocation is not.
-//    3. An empty `do { } while (0);` between `active[i] = 1;` and the rowOff sum (the round-433 sched1 boundary
-//       lever) is a NO-OP here: byte-identical output, 98.31% at 360 insns. So the sum is not sched1-hoisted
-//       above the store; it is genuinely first in the then-arm's RTL block, and reorg's slot filler simply has
-//       nothing earlier to take. That closes the sched1 reading of group (a).
-//    4. The sum inline in the subscript (`g_BattleCharacterRowValues[off + slotOff]`, no `rowOff` local) is
-//       97.69% / 1452 bytes / 363 insns: the sum does land in $v0 exactly as retail has it, but the address
-//       then grows a base-register giv and the frame goes to 208 with arg0 in $s7 - the same tie as (2), so
-//       groups (a) and (b) are one register-pressure mechanism, not two.
-//    ROUND 613: re-measured 98.31% / 360 insns / 1440 bytes - the same three groups, unchanged. The then-arm
-//    inline sum was re-measured on THIS body: 97.69% / 1452 bytes / 363 insns, because the symbol base
-//    becomes a register giv (lui s6,%hi(g_BattleCharacterRowValues)) and arg0 moves to s7 with a 208-byte
-//    frame - the base-giv reading confirmed a second time. No untried axis is left on either group.
-//    ROUND 643 (park lane): un-parked and re-measured LIVE on this exact body - 98.31% / 1440 bytes / 360 insns,
-//    retail's exact size, the same three hunks: the then-arm and else-arm sums land in $v1 and are pulled into the
-//    beqz delay slot where retail keeps li $v0,0x1 in the slot and the sum in $v0 after the sb, and the third
-//    loop's move s2,zero (bufOff = 0) precedes the arg0*0x170 hoist group where retail has it after. Cause of
-//    hunk (a) is now localised to the ALLOCATOR TIE, not the slot filler: retail can put the sum in $v0 because
-//    the li $v0,1 constant dies at the sb, which lets the load's destination reuse $v0 (lbu v0,sym(v0) ->
-//    maspsx lui at / addu at,at,v0 / lbu v0); ours holds the constant's live range over the sum, so the sum takes
-//    $v1 and reorg's resource check then happily moves an insn that writes $v1 into the slot. Presets re-screened
-//    flat this round: 2.6.0 -O3 -G8 98.31, 2.6.0 -O2 -G0 98.31. No new axis found; the two lever entries
-//    (a-goto-back-edge-cannot-rotate-a-latch-increment-into-its-branch-slot, round 578, and
-//    c-a-call-argument-constant-beats for the slot-priority reading) already name both groups.
-// ROUND 663 (park lane): re-measured LIVE 98.31% / 1440 bytes / 360 insns, the same three hunks as ROUND 643
-//    above. The 95.56 in the round brief is ROUND 578 item 2, not the body this park holds.
-//    ROUND 663 also measured and rejected two group-(b) spellings: dropping bufOff for i*4 inline at both uses
-//    is 97.25% / 1448 bytes / 362 insns (the sp+0x48 base is re-formed per use and the store becomes
-//    sw 48(v0) instead of going through 0(s0)); hoisting pBufSlot to the top of the loop (the order retail's
-//    addiu v0,sp,0x48 / addu s0,v0,s2 shows) is 96.49% / 1444 bytes / 361 insns with a 208-byte frame and
-//    arg0 in s7, because the slot pointer is then live across bzero/BattleLoadImageAndSync - the same
-//    register-pressure tie as groups (a) and (b).
-// ROUND 694 (park lane): un-parked and re-measured LIVE on this exact body - 98.31% / 1440 bytes / 360 insns,
-//    retail exact size, the same 10 differing lines in the same three hunks: both scan arms' sum is in the beqz
-//    delay slot in $v1 where retail emits it in $v0 after the sb, and the third loop's move s2,zero (bufOff = 0)
-//    precedes the loop.c-hoisted arg0*0x170 group where retail has it after. Hunks 1+2 are ONE cause: the sum
-//    scheduled first in the block cannot take $v0 because the li v0,1 constant is live there, so the position and
-//    the register are the same residual (round 643 localised it to the allocator tie). Round 694 re-read the
-//    residual against the levers index and found nothing untried: the caller-saved barrier lever
-//    (a-one-iteration-do-while-around-a-store-group) is the round-578 item 3 no-op on this body, and the inline
-//    subscript that does put the sum in retail's slot is 97.69 / 1452 / 363 (symbol base becomes a giv, frame
-//    208, arg0 in s7). No permuter run: below the 99 percent park-lane threshold and two sweeps (2982 + 1861
-//    iters) already returned nothing past base=180.
-// ROUND 742 (park lane): un-parked and re-measured LIVE on this exact body - 98.31% / 1440 bytes / 360 insns
-//    (retail's exact size and count), the identical 10 differing lines in the same three hunks the round-643/694
-//    notes name. Nothing new measured; below the 99 percent permuter threshold, and the two sweeps on record
-//    (2982 + 1861 iterations) already returned nothing past base=180.
-//    ONE CORRECTION to the round-643/694 causality, for whoever takes this next: the round-643 reading (the sum
-//    cannot take v0 because the li v0,1 constant is live across it) presupposes that the sum is emitted BEFORE
-//    the constant store in the then-arm's RTL. This body's source order is active[i] = 1 then the sum, and this
-//    preset (XenoBattle260: Default cc_flags, NO -fschedule-insns/-fschedule-insns2 - see build.ninja's cc rule)
-//    has no pass that reorders a store past arithmetic, so the emitted order here should be li/sb then addu.
-//    That makes hunk (a) a DELAY-SLOT ELIGIBILITY question, not an allocno one: reorg fills this slot from the
-//    head of the fall-through thread but rejects a store (it does not execute on the taken path), so the first
-//    eligible insn is the addu - which is why every register and every address spelling probed in rounds
-//    568-694 measured flat, and why the inline-subscript form only ever bought the position by spending a
-//    register. The untried probe on this body is a cc1 RTL dump (-da -dj of the .c.i) of that block: rounds
-//    568-694 all reasoned from the final .s, which cannot separate 'reorg skipped li' from 'addu emitted first'.
-//    Hunk (b), the third loop's move s2,zero before the loop.c-hoisted arg0*0x170 group, is the same pass-order
-//    class as round 568 documented and needs a bufOff whose init loop.c emits; no shape found.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80091064);
-#else
 void func_80091064(u8 arg0) {
     RECT nameRect;
     RECT tensRect;
@@ -555,45 +293,37 @@ void func_80091064(u8 arg0) {
     RECT tileRect;
     RECT stripRect;
     RECT blankRect;
-    void *bufs[BATTLE_STATUS_ROW_COUNT];
+    BattleTextImage bufs[BATTLE_STATUS_ROW_COUNT];
     u8 active[BATTLE_STATUS_ROW_COUNT];
     u8 values[BATTLE_STATUS_ROW_COUNT];
-    void **pBufs;
-    void *pBuf;
-    u8 *pBufSlot;
+    BattleTextImage *pEntry;
+    u_long *buf;
+    s32 bufOfs;
     u8 *pStr;
-    u8 *pTextRow;
-    u32 slotId;
-    u32 slotOff;
-    u32 rowOff;
-    u32 off;
-    u32 gearOff;
-    u8 index;
+    u8 digit;
     s32 i;
-    u32 bufOff;
+    s32 rowOff;
+    s32 gearOff;
+    s32 slotOff;
+    u32 slot;
 
     BattleAllocPacketPrimitives();
     BattleLoadActionRowGraphics();
     func_8008FC1C(0x20, 0x30, 0x98, 0x38, 0xC);
-    pBuf = BattleAllocTextBuffer(0x39);
-    g_BattleTextWorkspace = pBuf;
-    bzero(pBuf, MENU_ITEM_DESC_IMAGE_BUFFER_SIZE);
-    blankRect.x = 0x3C0;
-    blankRect.y = 0;
-    blankRect.w = 0x3C;
-    blankRect.h = 0xD;
+    g_BattleTextWorkspace = BattleAllocTextBuffer(0x39);
+    bzero(g_BattleTextWorkspace, MENU_ITEM_DESC_IMAGE_BUFFER_SIZE);
+    setRECT(&blankRect, 0x3C0, 0, 0x3C, 0xD);
     BattleLoadImageAndSync(&blankRect, g_BattleTextWorkspace);
     if (g_BattleSlotFlags[arg0 * 8] == 0) {
         i = 0;
-        slotId = arg0;
-        slotOff = slotId * 0x5F0;
+        slot = arg0;
+        slotOff = slot * 0x5F0;
         for (; i < BATTLE_STATUS_ROW_COUNT; i++) {
             if ((u16)BattleMaskHasStatusBit(
-                    (u16)g_GameState.conditionRows[g_BattleActorCharIds[slotId]].characterConditionMask,
+                    (u16)g_GameState.conditionRows[g_BattleActorCharIds[slot]].characterConditionMask,
                     i) != 0) {
                 active[i] = 1;
-                off = i * 0x28 + 0x370;
-                rowOff = off + slotOff;
+                rowOff = (i + BATTLE_STATUS_CHARACTER_ROW_FIRST) * 0x28 + slotOff;
                 values[i] = g_BattleCharacterRowValues[rowOff];
             } else {
                 active[i] = 0;
@@ -602,67 +332,51 @@ void func_80091064(u8 arg0) {
         }
     } else {
         i = 0;
-        slotId = arg0;
-        slotOff = slotId * 0x690;
+        slot = arg0;
+        slotOff = slot * 0x690;
         for (; i < BATTLE_STATUS_ROW_COUNT; i++) {
             if ((u16)BattleMaskHasStatusBit(
-                    (u16)g_GameState.conditionRows[g_BattleActorCharIds[slotId]].gearConditionMask,
+                    (u16)g_GameState.conditionRows[g_BattleActorCharIds[slot]].gearConditionMask,
                     i) != 0) {
                 active[i] = 1;
-                gearOff = i * 0x28 + 0x348;
-                rowOff = gearOff + slotOff;
-                values[i] = g_BattleGearRowValues[rowOff];
+                gearOff = (i + BATTLE_STATUS_GEAR_ROW_FIRST) * 0x28 + slotOff;
+                values[i] = g_BattleGearRowValues[gearOff];
             } else {
                 active[i] = 0;
                 values[i] = 0;
             }
         }
     }
-    for (i = 0, bufOff = 0; i < BATTLE_STATUS_ROW_COUNT; i++, bufOff += 4) {
-        pBuf = BattleAllocTextBuffer(0x1B);
-        *(void **)((u8 *)bufs + bufOff) = pBuf;
-        bzero(pBuf, 0x30C);
-        tileRect.x = 0x380 + (i % 2) * 0x1E;
-        tileRect.y = 0x100 + (i / 2) * 0x10;
-        tileRect.w = 0x1B;
-        tileRect.h = 0x10;
+    for (i = 0; i < BATTLE_STATUS_ROW_COUNT; i++) {
+        buf = BattleAllocTextBuffer(0x1B);
+        bufOfs = i * sizeof(BattleTextImage);
+        pEntry = (BattleTextImage *)((u8 *)bufs + bufOfs);
+        pEntry->pImage = buf;
+        bzero(buf, 0x30C);
+        setRECT(&tileRect, 0x380 + (i % 2) * 0x1E, 0x100 + (i / 2) * 0x10, 0x1B, 0x10);
         BattleLoadImageAndSync(&tileRect, g_BattleTextWorkspace);
         if (active[i] != 0) {
-            pBufSlot = (u8 *)bufs + bufOff;
             if (g_BattleSlotFlags[arg0 * 8] == 0) {
-                pTextRow = &g_BattleSlotBank14TextRows[arg0 * 0x170];
-                pStr = GetStringEntryFromBank14(*pTextRow * 0x10 + i);
+                pStr = GetStringEntryFromBank14(g_BattleWorkBlock[arg0].characterId * 0x10 + i);
             } else {
-                pStr = GetStringEntryFromBank30(g_BattleSlotTextIndex[arg0 * 0x170] * 0x10 + i);
+                pStr = GetStringEntryFromBank30(g_BattleWorkBlock[arg0].gearId * 0x10 + i);
             }
-            SystemRenderStringEntry(pStr, *(void **)pBufSlot, 0x1B, 0);
-            nameRect.x = 0x380 + (i % 2) * 0x1E;
-            nameRect.y = 0x102 + (i / 2) * 0x10;
-            nameRect.w = 0x1E;
-            nameRect.h = 0xD;
-            BattleLoadImageAndSync(&nameRect, *(void **)((u8 *)bufs + bufOff));
+            SystemRenderStringEntry(pStr, pEntry->pImage, 0x1B, 0);
+            setRECT(&nameRect, 0x380 + (i % 2) * 0x1E, 0x102 + (i / 2) * 0x10, 0x1E, 0xD);
+            BattleLoadImageAndSync(&nameRect, bufs[i].pImage);
         }
         if (i % 2 == 0) {
-            stripRect.x = 0x3C0;
-            stripRect.y = 0x100 + (i / 2) * 0x10;
-            stripRect.w = 0x1B;
-            stripRect.h = 0x10;
+            setRECT(&stripRect, 0x3C0, 0x100 + (i / 2) * 0x10, 0x1B, 0x10);
             BattleLoadImageAndSync(&stripRect, g_BattleTextWorkspace);
         }
-        tensRect.x = 0x3C0 + (i % 2) * 0x10;
-        tensRect.y = 0x102 + (i / 2) * 0x10;
-        tensRect.w = 6;
-        tensRect.h = 0xD;
-        index = values[i] / 10;
-        if (index != 0) {
-            BattleLoadImageAndSync(&tensRect, g_BattleDigitImageBuffers[index]);
+        setRECT(&tensRect, 0x3C0 + (i % 2) * 0x10, 0x102 + (i / 2) * 0x10, 6, 0xD);
+        digit = values[i] / 10;
+        if (digit != 0) {
+            BattleLoadImageAndSync(&tensRect, g_BattleDigitImageBuffers[digit]);
         } else {
             BattleLoadImageAndSync(&tensRect, g_BattleTextWorkspace);
         }
-        onesRect.x = 0x3C2 + (i % 2) * 0x10;
-        onesRect.y = 0x102 + (i / 2) * 0x10;
-        onesRect.w = 6;
-        onesRect.h = 0xD;
+        setRECT(&onesRect, 0x3C2 + (i % 2) * 0x10, 0x102 + (i / 2) * 0x10, 6, 0xD);
         if (active[i] != 0) {
             BattleLoadImageAndSync(&onesRect, g_BattleDigitImageBuffers[values[i] % 10]);
         } else {
@@ -671,28 +385,15 @@ void func_80091064(u8 arg0) {
     }
     BattleDrawCommandCellFrames(arg0);
     for (i = 0; i < BATTLE_STATUS_ROW_COUNT; i++) {
-        HeapFree((pBufs = bufs)[i]);
+        HeapFree(bufs[i].pImage);
     }
     HeapFree(g_BattleTextWorkspace);
     BattleUpdateFrame();
-    *(u16 *)(g_BattleGraphicsWork->pPacketPrims + 0x14E) = g_SystemPalette1;
-    *(u16 *)(g_BattleGraphicsWork->pPacketPrims + 0x176) = g_SystemPalette1;
+    ((BattleQuads *)g_BattleGraphicsWork->pPacketPrims)->quads[8].clut = g_SystemPalette1;
+    ((BattleQuads *)g_BattleGraphicsWork->pPacketPrims)->quads[9].clut = g_SystemPalette1;
     g_BattleGraphicsWork->pPacketPrims[0x669] = 1;
     g_BattleDisplayState->unkB7 = 1;
 }
-#endif
-
-
-
-
-
-
-
-
-
-
-
-
 
 void BattleBuildSpriteColumn8(s32 arg0) {
     s32 i;
@@ -947,7 +648,6 @@ scanColumn:
     g_BattleDisplayState->menuColumnPending = 1;
 }
 
-
 void func_80092784(u8 arg0, u8 *arg1, u8 *arg2) {
     RECT glyphRect;
     RECT tensRect;
@@ -1020,15 +720,6 @@ void func_80092784(u8 arg0, u8 *arg1, u8 *arg2) {
     HeapFree(g_BattleTextWorkspace);
     BattleDrawSlotStatusPanel();
 }
-
-
-
-
-
-
-
-
-
 
 void BattleDrawSpriteColumnBorder(u8 arg0, u8 arg1) {
     BattleGraphicsWork *pWork;
@@ -1117,91 +808,6 @@ cellsDone:
     g_BattleGraphicsWork->pPacketPrims[0x66F] = 1;
 }
 
-
-
-
-
-
-
-
-/* 92.77% (1212 bytes against retail's 1228, 303 vs 307 instructions) under this
-// unit gcc 2.6.0. THIS BODY HAS RETAIL'S FRAME AND SLOT LAYOUT EXACTLY: 0xB0, ten
-// saved values, and the four word slots at 0x68 arg0 / 0x70 the u16* param / 0x78
-// the u8* param / 0x80 the 0x100 y induction - the previous park (94.01%, 1224,
-// 306) paid 8 extra frame bytes for a fifth slot on a pGlyphRect local, so it
-// scored higher while being structurally wrong; judge this one by the diff (118
-// differing lines against that body's 175), not by the fuzzy number.
-// THE WIN: `u8 *pBufs[4]; u8 **pSlot;` with `*(pSlot = pBufs + i) =
-// BattleAllocTextBuffer(0x1B);` and `bzero(*pSlot, 0x30C);`, the spelling the
-// matched twin BattleLoadActionRowGraphics (battle/main/misc3, 100.00) uses for
-// the same call, plus `pSlot = pBufs; HeapFree(*pSlot++)` for the free loop. That
-// is what removes the glyph pointer and with it the fifth slot: `&glyphRect`
-// inlined in the call makes cc1 hoist the address out of the loop and spill it,
-// which is the 8 bytes (86.96 / 1208 / 302, and `pBufs[i]` then indexes off
-// sp+0x20 instead of sp+0x50).
-// RESIDUAL, in order of size: (1) the whole body sits on a mirrored s-register
-// set (retail a0/a2/a1 -> s0/s1/s2 and i/started/the slot walk in s6/s5/s3; this
-// body -> s2/s1/s0 and s4/s2/s0) with every instruction otherwise in place;
-// (2) retail forms the pBufs slot address AFTER the alloc call (`move a0,v0; li
-// a1,0x30C; sll; addiu v0,sp,0x50; addu s3,v0,v1`), this body three
-// instructions earlier, before `move a0,v0` (the "*(pSlot = pBufs + i) =" form
-// bought the base-first addu and the post-call STORE - sw a0,0(s3) in bzero's
-// delay slot - but not the address's position); (3) retail reads the 0x80
-// induction as `lhu` and this body as `lw` (the same four bytes; a real `u16 y`
-// local instead of the i*16+0x100 expression does NOT give it - cc1 keeps y in a
-// register and the memory induction never forms).
-// Measured dead on this body: replacing `i*16+0x102`/`i*16+0x100` into a `u16 y`
-// with `y += 0x10` (83.10 / 1184 / 296); the u8* / u16* params used directly with
-// no pId/pValue/pCur locals (91.15 / 1196 / 299 - retail's slot order
-// arg0/0x70/0x78 is reproduced by the LOCALS, not by the parameter names);
-// dropping only pCur (92.48 / 1204 / 301); `u_long *pBufs[4]` with plain
-// `pBufs[i]` subscripts (94.01 / 1224 / 306, the old park). try_flags in earlier
-// rounds: 2.7.2 93.47, cdk 83.96, 2.6.0 -O3 93.09, -G0 93.09, so not the preset.
-// Permuter runs (four rounds): 5255 -> 4281 -> 3657 -> 1547 (that is what
-// produced pCur) -> 1482, and the 1482 candidate caches "new_var = &(*pValue)"
-// before the loop and reads slot 0 forever: WRONG CODE, rejected.
-// */
-// ROUND 585 re-measured the 92.77 body live: 1212 bytes / 303 insns, unchanged, and its frame/slot layout is confirmed right. The 16-byte deficit is now NAMED: retail spills the arg2 pointer to 0x70 and RELOADS it three times per i-iteration (j-loop preheader, ones-digit arm, loop tail) while this body keeps it in s5 and reloads nothing; arg1 (0x78) is reloaded three times by BOTH. Also measured (new, worse): the parameters used DIRECTLY as pointer incarnations (`*arg2`, `*arg1`, `arg1++`, `arg2++`, no pId/pValue/pCur locals) = frame 0xA8 against retail's 0xB0, because cc1 then spills the incoming $a1 (`sw a1,104(sp)`) instead of giving it a callee-saved home; retail's prologue copies all three params into s-registers first, so the locals (or something that behaves like them) are required. So the residual is one allocator decision: retail keeps its parameter homes in MEMORY (spilled pseudo, reloaded per use) while this body keeps them in callee-saved registers.
-// ROUND 601 re-measured this body: 1224 bytes (retail 1228) / 306 insns (307) /
-// 103 differing lines / 95.14% - up from 92.77, two source finds, both real:
-// (1) the ones-digit arm reads `*pValue`, NOT `*pCur` (retail reloads the
-// pointer from slot 0x70 there: `lw t1,0x70(sp); lhu a0,0(t1)`; with pCur it
-// keeps the j-loop's register copy and loses 2 instructions - 93.45);
-// (2) `pCur = pValue;` belongs at the j-loop PREHEADER (after secondRect's
-// BattleLoadImageAndSync), not at the top of the i-body: retail's `lw s4,0x70(sp)`
-// sits there. Both together: 92.77 -> 95.14 in two edits. Also measured, real
-// but tiny: the loop tail increments pValue BEFORE pId (118 -> 114 differing
-// lines on its own).
-// REMAINING (all named, in size order): (a) the pBufs slot address
-// (`addiu a0,sp,0x50; sll; addu`) is formed BEFORE the alloc call's `move a0,v0`
-// here; retail forms it after bzero's two argument moves, so its 3 instructions
-// sit one block later; (b) the y induction written `sw` in the prologue and read
-// `lhu` twice - this body reads `lw` (see e-a-slot-written-word-and-read-halfword:
-// two views of one slot, probably not reachable from a single local); (c) the
-// `li v0,0x3C0` of the j-loop preheader; (d) a saved-register rotation, not one
-// pair: retail has slot-ptr s3 / j s2 / tens-x s3 / pCur s4 / started s5 / i s6,
-// this body slot-ptr s0 / j s2 / pCur s4 / i s5 / started s6 (so `i` and
-// `started` are the mirrored pair, and the slot pointer is two positions low).
-// (e) the ones-digit tail `subu a0,a0,v0 / andi a0,a0,0xffff / sll a0,a0,2`
-// reuses retail's `a0`; this body's is `v0`.
-// ROUND 614, best 95.30% (1224 bytes against retail's 1228, 306 insns against 307, 87 differing lines, down from 103).
-// NEW FIND, real: the two digit computations carry no value temporaries - 'digit = *pCur / divisors[j];' and 'onesDigit = *pValue % 10;'. The old body's 'u32 value' read twice is 95.14 / 103 lines: it hijacks the divu operands (a0/v0) and the whole ones-digit tail. With the dereferences inline the divu/mflo pair and the subu/andi/sll tail are instruction-identical.
-// Also measured WORSE: pId/pValue as declaration initialisers (91.88 / 1216 / 304); pValue declared before pId (95.28 / 1224 / 99). Preset re-screened on this body: 2.7.2 95.22, cdk 83.52, 2.6.0 -G0 95.30, so 2.6.0 -O2 -G8 stays right.
-// REMAINING, named: (1) the param-to-s-reg mapping is mirrored - retail s0=arg0, s1=arg2, s2=arg1 and spills them to 0x68/0x70/0x78 in that order, this body s0=arg1, s2=arg0, so arg0 lives at 0x78 and every reload of it differs; i and started are mirrored with it (retail i=s6, started=s5); (2) the missing 4 bytes is one nop - retail's tileRect preheader reads 'lhu t1,0x80(sp); nop; sh t1,0x3A(sp)' with 'addiu a0,sp,0x38' formed before it, this body forms a0 in that slot, so it is an instruction short and can never link; (3) slot 0x80 is written with sw in the prologue, read lhu twice, and RMW'd with lw/sw at the loop tail - two views of one slot that no single local gives (the u16 y with y += 0x10 version is 83.10); (4) the pBufs plus i address is formed before the BattleAllocTextBuffer call here and after it in retail; (5) the final g_BattlePrimStartIndex block is a v0/v1 tie. Permuter: four runs in earlier rounds (5255 down to 1482, and that last candidate cached a pointer and was wrong code).
-// ROUND 627 re-measured this body live: 95.30% / 1224 bytes / 306 insns against retail's 1228 / 307 - unchanged, and the 4-byte deficit is still the single nop.
-// NEW, measured dead: the bzero/alloc pair written as one embedded assignment in the call argument ('pSlot = pBufs + i; bzero(*pSlot = BattleAllocTextBuffer(0x1B), 0x30C);') is BYTE-IDENTICAL to the two-statement form (95.29 / 87 lines) - the pBufs+i address is still formed at the block head, before 'move a0,v0', where retail forms it after 'li a1,0x30c'.
-// Sharpened reading of residual (2): retail's tileRect preheader begins 'addiu a0,sp,0x38 / lui a1 / lw a1 / li 0x380 / sh 0x38(sp) / lhu t1,0x80(sp) / nop', i.e. its RTL materialises the RECT address BEFORE the field stores are emitted, so reorg has nothing to steal into the load's delay slot; every sp-relative spelling (this body's included) leaves the address to the call's argument setup, which reorg pulls into that slot - hence 306 insns and no link. Nothing that keeps the sp-relative stores can move it.
-// ROUND 683 re-measured live: 95.30% / 1224 bytes / 306 insns, unchanged. CLOSED residual (3)
-// (the word-store/halfword-read slot at 0x80) with the lever that names it: two s32 y
-// locals (`yTile = 0x100` / `yGlyph = 0x102`, `+= 0x10` at the tail, used for the five
-// rect y stores) measure 89.11% / 1212 bytes / 303 insns - the reads stay `lw t1,0x70(sp)`
-// (frame grows, the arg homes move) and the yTile spill slot is not 0x80, exactly the
-// round-654 finding in tools/rounds/levers.md
-// (a-word-store-read-as-a-halfword-needs-the-subreg-fold-not-a-word-local): the `lhu` is
-// reload's HImode-subreg fold of a spilled word, not a property of the local's type, and
-// a u16 local gives two `sh` in its place (measured in an earlier round at 83.10). Do not
-// re-brief residual (3); (1), (2), (4), (5) stand as written above.
-
 void func_800930AC(u8 arg0, u8 *arg1, u16 *arg2) {
     RECT glyphRect;
     RECT onesRect;
@@ -1277,22 +883,6 @@ void func_800930AC(u8 arg0, u8 *arg1, u16 *arg2) {
     g_BattleGraphicsWork->pPacketPrims[0x669] = 1;
     g_BattleDisplayState->unkB7 = 4;
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 void BattleDrawActionRowIcons(u8 arg0, u8 arg1) {
     u8 *pRec;
@@ -1502,8 +1092,6 @@ tensRect.h = 0xD;
         ((u8 *)g_BattleDisplayState)[0x8E] = 1;
     }
 }
-
-
 
 void BattleClearSlotFlagsIfChar4(u8 arg0, u8 arg1) {
     if (g_BattleActorCharIds[arg0] == 4) {
