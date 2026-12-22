@@ -1119,9 +1119,6 @@ void func_801CA480(s32 a0, s32 a1) {
 // NEXT LEVER: case 1 has a0 free, so its hand-out is no longer the shared-pseudo contest described above - push
 // case 1's pointer to 11 refs, or find the spelling that puts the counter back in a0, and case 1 should fall.
 // Two permuter runs (4 min each, NONE) are on record on the older bodies; no third was spent here.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA5F0);
-#else
 void func_801CA5F0(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
     MenuUnk2* pMenuFirst;
@@ -1163,7 +1160,6 @@ void func_801CA5F0(s32 a0, s32 a1) {
         break;
     }
 }
-#endif
 
 
 
@@ -1461,51 +1457,6 @@ void MenuApplySaveSlot(u32* pSrc) {
     func_801CB184();
 }
 
-/* Best attempt: 98.56% (1440 bytes vs retail's 1448; 360 vs 362 insns) under XenoMenu260
-   (gcc-2.6.0), 110 differing lines - the same body the previous lane left at 90.42. THREE
-   measured finds this round:
-   (1) BLOCK LAYOUT, the residual the old note called unreachable - it IS reachable, by
-   source order alone. gcc 2.6.0 emits each block where its label is WRITTEN (the old probe
-   that showed "no reordering" was right, and that is exactly why label position is the
-   whole control), so retail's cold islands at 0x65A4 (close + j HeapFree) and 0x65B4 (the
-   three-call resource arm + j HeapFree) are simply the source's textual order. Put the
-   happy path AFTER them, reached by `if (MenuLoadWindow2Text(0x65, ...) != 0) goto
-   cardRead;` whose false arm is the two statements ending in `goto updateCursor` - the
-   then-arm's trailing goto is what skips the islands, and gcc inverts the test to
-   `bnez v0,<happy path>`, exactly retail. 90.42 -> 96.83%, both islands at retail's own
-   offsets, and it also turned the close/j and resource-arm/j tails into retail's
-   `j <HeapFree>` shape.
-   (2) THE -1 IS A VARIABLE: retail's `li s0,-1` in the open-loop preheader feeding
-   `bne s2,s0` is a local holding -1, not the literal, which rematerialises as `li a3,-1`
-   at the compare. `s32 noFd; ... noFd = -1; if (fd == noFd)` - 96.83 -> 98.26%, 132 -> 110
-   differing lines. Found by `permute.sh --minutes 4 -j 2` (PERMUTER_BETTER base=1774 best
-   1123, its `new_var` was the only edit that mattered), then hand-checked: it changes no
-   value and is the preheader store retail has, so it is right code.
-   (3) The checksum-ok arm needs an explicit `pData = pBuffer + 0x100;` before it, and
-   MenuApplySaveSlot takes pData: retail reloads pData there and passes it (`addiu
-   a0,s4,256` filling the beq delay slot, then `move a0,s0`) rather than forming the sum
-   inline. 98.26 -> 98.56%.
-   NAMED RESIDUALS left, all allocator or scheduler, 2 instructions in total:
-   (a) THE $s0/$s1 MIRROR: retail keeps retry in $s1 and pData in $s0, this body mirrors
-   them. Look up tools/rounds/levers.md under regalloc/callee-saved tie first; a permuter
-   run from THIS body is the cheap next move - the 4 minutes spent above went on the -1
-   find, not on this.
-   (b) sum loop, 1 instruction: retail has `addu v0,a0,v0` then `move a0,v0` in the bgez
-   delay; `sum += *pData++` gives the in-place `addu a0,a0,v0` in that slot. Measured dead
-   this round: a second accumulator (`total = sum + *pData++; sum = total;`) compiles
-   byte-identically to the plain form, so the two-pseudo shape cannot be asked for that way.
-   (c) HeapAlloc preheader, placement only: retail has `move s3,zero` after the two li's,
-   this body puts it in the branch delay slot.
-   (d) `result = 0` in the slot==MENU_SLOT_NONE arm is scheduled two instructions earlier
-   here than retail's, which puts the sb just before the MenuLoadWindow2Text call.
-   (e) the prefix's s16 is spelled g_MenuCardPathPrefix0 + 4 against retail's D_801C50AC -
-   same address, relocation only (SECOND EXCEPTION class).
-   Keep from the old note, still true: MenuIsSlotUsable must stay declared s32 at the call
-   site (retail has no andi after the call), and the old preset numbers (-O1 70.63,
-   -O3 51.91, 2.7.2 78.09, 2.7.2-cdk 76.13) were measured on the 84% body - re-measure
-   before believing them. This round: 2.7.2 -O2 90.19 / -O3 68.64, cdk -O3 68.48 on the
-   90.42 body. */
-/* Best attempt: 98.86% (1444 bytes vs retail's 1448; 361 vs 362 insns) under XenoMenu260
 // PARKED 99.31%, 1448 bytes / 362 insns = retail's size. Residual: retry and the hoisted -1
 // (noFd) swap $s0 / $s1 (retail retry $s1, -1 $s0), and 'offset = 0' lands before the fd test
 // instead of just before HeapAlloc's jal. Ruled out: no noFd local, separate counters per
