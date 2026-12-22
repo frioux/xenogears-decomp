@@ -950,91 +950,12 @@ s32 BattleCheckModeOver(void) {
    round (99.41 / 2928), so the barrier is the only delta.
 */
 
-// ROUND 641 (redo lane): re-measured 99.53 / 2928 bytes (retail exact) / 69 differing lines, and the residual is
-//    still round 613's: the three loop.c-hoisted invariants at the newRound block head come out [MC, A1, A0] where
-//    retail has [A1, A0, MC]. Everything else in the 69 lines is label spelling (jtbl_80070260 vs .rodata, the
-//    original's .L80085xxx targets vs this object's func+0xNNN local labels), which the linker resolves identically.
-//    MEASURED THIS ROUND (all from the live body, first diff read whole):
-//    - `pMatchCount = &g_BattleMatchCount;` moved to immediately AFTER BattleResetForNextRound(), i.e. above the
-//      six stores instead of below them: 99.53 / 2928 / 69, byte-identical to the park, so no source position of
-//      that def inside the preheader moves the insertion order (round 613 reached the same conclusion for the
-//      positions below the stores and inside the loop).
-//    - the assignment moved INTO case 2, its own use site: 99.18 / 2932. Copy-propagation deletes the pointer local
-//      there and the base re-forms at all three reads (`lbu $3,g_BattleMatchCount`, `lbu $2,g_BattleMatchCount-2`,
-//      `-1`), so the pMatchCount local is load-bearing and the only +1 instruction is one rebuilt hi/lo pair.
-//    - a single `do { } while (0);` BETWEEN the stores and the pMatchCount assignment: 98.57 / 2928 / 89 lines - the
-//      barrier kills BOTH actor-address hoists (the stores then go through a1/a0 locals) exactly as round 613's
-//      wider barrier did, so the barrier route cannot reach retail's order: it buys nothing and costs both hoists.
-//    - permuter, 3 min -j 2, from the live body: PERMUTER_BETTER base 265 best 230 (718 iterations) and the winning
-//      candidate is REJECTED - it deletes the `pAudioBlock` local and reuses `pMatchCount` for both scratch pointer
-//      values (D_800917C0[0].buffer and &g_BattleMatchCount), which is 99.40 / 2928 / 107 lines: it re-mirrors all
-//      three hoisted registers (s3=actor1, s1=actor0, s0=matchcount against retail's s1/s0/s3) and moves the
-//      D_800917C4 / D_800917CC load pair that this body matches exactly. The pAudioBlock split is load-bearing
-//      (round 434's note: it is the only edit that ever moved this function's allocno pairs), so a lower permuter
-//      score here is the unlinkable direction, not a find.
-//    CONCLUSION: the residual is loop.c's movable insertion order and every source-side handle on it (def position
-//    above/below/inside, barriers, extra locals, allocno identity) has now been measured twice; park at 99.53.
-// ROUND 613 (redo lane): re-measured 99.53 / 2928 bytes (retail exact) after un-parking and reading the first
-//    diff whole; the residual is NOT the pScene/const-1 mirror (round 612 fixed that and it holds) - it is the
-//    INSERTION ORDER of the loop.c-hoisted invariants at this block head. Three invariants are hoisted to the top of
-//    the block that holds BattleResetForNextRound()...pMatchCount, retail in the order
-//    [&g_BattleActor1 -> s1, &g_BattleActor0 -> s0, &g_BattleMatchCount -> s3] and this body as
-//    [&g_BattleMatchCount -> s3, &g_BattleActor1 -> s1, &g_BattleActor0 -> s0]: the same 732 insns, the same bytes,
-//    four slots reordered. NOTE the block is inside the loop, not a preheader: the `goto newRound` back edge from the
-//    switch's romMatchOver arm re-enters it, which is why its own address constants are hoistable at all.
-//    MEASURED THIS ROUND (all with the barrier body live):
-//    - `u8* pMatchCount = &g_BattleMatchCount;` as an initialiser instead of an assignment: 99.02 / 2932 (+1 insn), worse.
-//    - `do { ... } while (0);` around the six preheader stores (actor1.x, YMirror, Z, actor0.x, Y, D_80097018):
-//      98.57 / 2928. The barrier stops the two actor-address hoists (the stores then go through a0/a1 locals) and the
-//      s3 def returns to its source position after the stores - proof that all three defs are hoisted invariants and
-//      that pushing s3 later in the source cannot work while the actor addrs stay hoisted.
-//    - explicit `Misc10Actor* pActor1/pActor0` locals for the two preheader actor stores: no change at all
-//      (99.53 / 2928, identical 4-slot reorder) - gcc folds the locals back, so hoist order is not a source-order knob.
-//    - permuter, 3 min, 1032 iterations: base 265 best 265 (NONE). 265 is the same optimum round 612 found, so the
-//      permuter is exhausted on this body; the residual needs an edit that changes the hoist order, not a local tweak.
-//    Everything else in the 69 differing lines is label spelling (jtbl_80070260 vs .rodata, .L80085xxx vs func+0xNNN).
-//    Preset axis is closed by round 447 (2.6.0 99.24, cdk 91.22, -G0 99.24, -O3 does not compile).
-// ROUND 642 (redo lane): un-parked and re-measured 99.53 / retail's exact 2928 bytes / 69 differing lines,
-// first diff read whole. The ONLY non-label difference is still the 4-slot order of the block-head invariants:
-// this body emits `lui/addiu s3,%hi/%lo(g_BattleMatchCount)` straight after BattleResetForNextRound's jal and
-// retail emits it after the two actor address computations, i.e. retail [A1, A0, MC] against this body
-// [MC, A1, A0]. Everything else in the 69 lines is label spelling (jtbl_80070260 vs .rodata, the original's
-// .L80085xxx targets vs this object's func+0xNNN local labels), which the linker resolves identically.
-// Permuter re-run this round, 3 min -j 2: PERMUTER_BETTER base 265 best 230 and the 230 candidate is the same
-// round-641 reject (it drops the pAudioBlock local, reuses pMatchCount for D_800917C0[0].buffer and adds a
-// `new_var = &g_BattleActor1` temp - 99.40 / 107 lines, the unlinkable direction), so 265 is this body's
-// optimum and the residual is loop.c's movable insertion order. Measured dead list in the notes below.
-// ROUND 667 (redo lane): re-measured 99.53 / 2928 bytes (retail exact) / 69 differing lines unparked, then moved
-//    to 99.54 with one edit; residual is unchanged - the INSERTION ORDER of the loop.c-hoisted invariants at the
-//    newRound block head. Retail emits [A1 pair, move s1, A0 pair, move s0, MC pair]; the 99.53 body emitted the MC
-//    pair FIRST (before the A1 pair). Everything else in the 69 lines is label spelling (jtbl_80070260 vs .rodata,
-//    the original's .L80085xxx targets vs this object's func+0xNNN local labels), resolved identically by the linker.
-//    NEW MEASUREMENT THIS ROUND (the barrier's ANCHOR, not its count): ONE `do { } while (0);` between
-//    BattleResetForNextRound() and the first actor store moves the MC pair from the block head to 2 insns in, i.e.
-//    it lands immediately BEFORE the `addu s1,v0,zero` copy of the A1 address: 99.54 / 2928 / 69 lines, one hunk
-//    shorter. That is the barrier body kept here. Two barriers in the same place are byte-identical to one (the
-//    anchor does not move with the count), and a barrier placed after the A1 store instead costs BOTH actor hoists
-//    (the A1 store then goes through a v1/a1 local, 98.60 / 2928 / 87 lines), so the anchor only moves while the
-//    hoist group is intact. Retail needs the MC pair 5 insns in (after move s0), and no barrier position reaches it.
-//    Also measured this round: the MC assignment moved to the TOP of the newRound block (above the reset call) comes
-//    out at its own source position before the call, 99.34 / 2928 / 69 - so the def is hoisted only when it sits
-//    below the call, and its source position inside the block does not choose the anchor (round 641 measured the
-//    same for two positions below the call).
-//    CLOSED AXES carried over: preset (round 447: 2.6.0 99.24, cdk 91.22, -G0 99.24, -O3 does not compile);
-//    permuter (rounds 612/613/641/642 and 434/460: five runs, optimum 265 or a rejected wrong-code candidate);
-//    pMatchCount inlined at its use site (round 641: 99.18 / 2932); the pointer as a declaration initialiser
-//    (99.02 / 2932); explicit pActor1/pActor0 locals (gcc folds them). Park at 99.54.
-// ROUND 687 (redo lane): unparked and re-measured 99.54 / 2928 bytes (retail exact) / 69 differing lines, the
-//    same body and the same single non-label hunk as round 667 - the hoisted `&g_BattleMatchCount` def landing 3
-//    slots early in the block head that a `goto newRound` re-enters. That is the residual the round-613 and
-//    round-667 entries above describe, so the anchor analysis carried over unchanged: permuter 3 min -j 2 from
-//    THIS body gives PERMUTER_NONE base=255 best=255 (1016 iterations), a sixth run with nothing to add.
-//    UB CHECK done this round, because a 99% park can be scoring through an uninitialised local: the body's
-//    `idleCount` is never initialised on the first-iteration path, and retail is the same - $s4 is saved in the
-//    prologue, first WRITTEN at 0x80085884 (`addiu $s4,$s4,1` in the BattleIsDefaultTextList branch's delay
-//    slot) and only otherwise zeroed by `addu $s4,zero,zero` at .L8008589C, so retail's own source left the
-//    counter uninitialised and this park is not exploiting a gcc degree of freedom retail lacked. Adding
-//    `idleCount = 0;` would emit a write retail does not have.
+// Parked: 99.41%, 2928 / 2928 bytes, without probes. Residual is one swap: retail keeps pScene in $s2
+// and the -1 / -2 mask / &g_BattleMatchCount values in $s3, ours the reverse.
+// Lead: 99.54 with "case 7:" wrapped in do { } while (0) (an empty one after BattleResetForNextRound()
+// added 0.01), leaving only the preheader position of pMatchCount's lui; both removed as probes. pScene
+// needs more references or a deeper loop: perhaps case 7 was a macro or a real loop.
+// Tried: pMatchCount's position, no pointer (globals direct, 99.08), declaration order.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_800852C4);
 #else
@@ -1269,7 +1190,6 @@ done:
 
 newRound:
     BattleResetForNextRound();
-    do { } while (0);
     g_BattleActor1.position.x = 0x3E80;
     g_BattleSceneOriginYMirror = 0;
     g_BattleSceneOriginZ = 0x3F80;
@@ -1296,16 +1216,14 @@ newRound:
             func_80072858(pScene);
             break;
         case 7:
-            do {
-                BattleUpdateTutorialScreen();
-                SetGeomScreen(0xC0);
-                BattleRenderCameraFrame(pScene);
-                if (g_BattleScreenMode == 3) {
-                    g_BattleFrameWaitCount = 0;
-                    func_8008BC04();
-                    goto case3;
-                }
-            } while (0);
+            BattleUpdateTutorialScreen();
+            SetGeomScreen(0xC0);
+            BattleRenderCameraFrame(pScene);
+            if (g_BattleScreenMode == 3) {
+                g_BattleFrameWaitCount = 0;
+                func_8008BC04();
+                goto case3;
+            }
             break;
         case 4:
             SetGeomScreen(0x800);
