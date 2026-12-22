@@ -2327,19 +2327,15 @@ extern void func_80081C54(int actorIndex);
 extern const char D_8006FC60[]; // "ERROR ID1 ACT=%d\n"
 extern const char D_8006FC74[]; // "ERROR ID0 ACT=%d\n"
 
-// PARKED (97.89%, retail size 676 insns). Falls under gravity, steps over the walkmesh
-// and commits the new position. What moved it from 93.4: the triangle count is read as
-// g_FieldWalkmesh.triCount (struct refs keep cc1 from hoisting it over the position
-// stores; FieldWalkmesh.unk1C is 0x20 bytes, the old 0x10 read the wrong address),
-// the current Y is an s32 (curY) or inline, the bubble sort compares [j] > [j+1], and a
-// do-while around the restore path's matrix store stops the two tails merging.
-// Left: 'move s1,a3' sits one slot early in the prologue; retail keeps posY in a0 (ours a1);
-// '(flags >> 8 & 7) & (material >> 5)' evaluates its operands in the other order; the
-// success path carries its own 'move a0,s6'; and in both restore paths g_FieldActors is
-// loaded before the pSprite->position stores where retail loads it after the index math.
+// PARKED (99.27%, 2704 bytes = retail's size). Left: the first floor-search loop swaps $a0/$a1, one
+// addu off the triangle tables has its operands swapped, and the two 'return 0' tails merge
+// differently: retail's success path jumps into the blocked-step copy where ours loads $a0 and
+// jumps to the final call. Writing the blocked-step tail through pFieldActor (a parameter the
+// function otherwise ignores) is what stops cross-jumping from merging it with the wall tail.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80084A40);
 #else
+typedef struct { u_int a: 8; u_int sides: 3; u_int b: 21; } ScriptSides;
 s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pActor, s32 arg4) {
     SpriteData* pSprite;
     s32 setHeights[4];
@@ -2359,7 +2355,6 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
     s32 i;
     s32 j;
     s32 k;
-    s16* pTriCount;
 
     pSprite = g_FieldActors[actorIndex].pSpriteData;
     if (actorIndex == g_PlayerActorIndex) {
@@ -2427,9 +2422,8 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
             }
         }
     }
-    pTriCount = &g_FieldWalkmesh.triCount;
-    if (i == *pTriCount - 1) {
-        for (k = 0; k < *pTriCount - 1; k++) {
+    if (i == g_FieldWalkmesh.triCount - 1) {
+        for (k = 0; k < g_FieldWalkmesh.triCount - 1; k++) {
             pActor->walkmeshTriIds[k] = setIndices[k];
         }
         curY = ((s16*)&pActor->position)[3];
@@ -2453,7 +2447,7 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
             pActor->walkmeshId = setTris[k];
         }
         material = FieldActorGetWalkmeshTriMaterial(pActor);
-        if (((pActor->scriptFlags.flags >> 8) & 7) & (material >> 5)) {
+        if (((ScriptSides*)&pActor->scriptFlags)->sides & (material >> 5)) {
             if (g_FieldSystemMode == 0) {
                 func_800379C8(D_8006FC60, actorIndex);
             }
@@ -2531,11 +2525,8 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
         }
     }
     nStep = 0;
-    pTriCount = &g_FieldWalkmesh.triCount;
-    if (k == *pTriCount - 1) {
-        nStep = ((FieldWalkmesh*)((u8*)pTriCount - 0x3C))->triTables[pActor->walkmeshId]
-                    [pActor->walkmeshTriIds[pActor->walkmeshId]]
-                        .stepHeight *
+    if (k == g_FieldWalkmesh.triCount - 1) {
+        nStep = g_FieldWalkmesh.triTables[pActor->walkmeshId][pActor->walkmeshTriIds[pActor->walkmeshId]].stepHeight *
                 4;
         if ((nStep < 0) &&
             ((((s16*)&pActor->position)[3] - pActor->height) < (pSprite->groundY + nStep))) {
@@ -2569,9 +2560,8 @@ restorePosition:
     pSprite->position.x = pActor->position.vx;
     pSprite->position.y = pActor->position.vy;
     pSprite->position.z = pActor->position.vz;
-    do {
-        g_FieldActors[actorIndex].transformMatrix.t[1] = ((s16*)&pActor->position)[3];
-    } while (0);
+    pFieldActor = &g_FieldActors[actorIndex];
+    pFieldActor->transformMatrix.t[1] = ((s16*)&pActor->position)[3];
     func_80081C54(actorIndex);
     return 0;
 
