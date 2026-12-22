@@ -8,6 +8,8 @@
 #include "psyq/inline_c.h"
 #include "world_map/world_map.h"
 
+extern WorldMapSlot *g_WorldMapSlots;
+
 // the map display buffer the menu mode moves to and from the offscreen VRAM position
 // (same defines as misc4.c)
 #define WORLD_MAP_SCREEN_WIDTH 320
@@ -84,17 +86,6 @@ typedef struct {
     /* 0x0 */ u32 data[0xA0];
 } WorldMapTrailBlock; // Size: 0x280
 
-typedef struct {
-    /* 0x00 */ u8 pad0[0x24];
-    /* 0x24 */ u16 hidden;
-    /* 0x26 */ u16 pad26;
-    /* 0x28 */ s32 x;
-    /* 0x2C */ s32 y;
-    /* 0x30 */ s32 z;
-    /* 0x34 */ u8 pad34[0x24];
-    /* 0x58 */ s32 trailDelay;
-    /* 0x5C */ u8 pad5C[0x24];
-} WorldMapActor; // Size: 0x80
 
 typedef struct {
     /* 0x0 */ s16 vx;
@@ -115,12 +106,6 @@ extern u_long* g_WorldMapSavedVramStrip;
 extern s32 g_WorldMapSavedModeFlag;
 extern u_char g_FieldPlayerWalkmeshMaterial;
 
-// 12.4 fixed point world map position (same type as misc13.c)
-typedef struct {
-    /* 0x0 */ s32 x;
-    /* 0x4 */ s32 y;
-    /* 0x8 */ s32 z;
-} WorldMapPos; // Size: 0xC
 
 extern void WorldMapWrapDeltaScaled(WorldMapPos* p);
 extern s32 WorldMapGetTilePlaneHeight(s32 x, s32 z);
@@ -141,7 +126,6 @@ extern u8* g_WorldMapTileGroupData[];
 extern u8 g_GameSkinRecords[];
 extern u8 g_GameSelectedSkinIndex;
 
-extern WorldMapActor* g_WorldMapSlots;
 extern Vector16* g_WorldMapShadows;
 extern s32 g_WorldMapDecompressedMapData;
 extern s32 g_WorldMapModelData;
@@ -672,7 +656,7 @@ void WorldMapExitMenuMode(void) {
 }
 
 void WorldMapSyncGearRideActors(void) {
-    WorldMapActor* pActors;
+    WorldMapSlot* pActors;
     u8 ride;
     s32 count;
     s32 i;
@@ -685,14 +669,14 @@ void WorldMapSyncGearRideActors(void) {
                 pActors[i + 1].x = pActors[i + 4].x;
                 pActors[i + 1].y = pActors[i + 4].y;
                 pActors[i + 1].z = pActors[i + 4].z;
-                pActors[i + 1].trailDelay = pActors[i + 4].trailDelay;
+                pActors[i + 1].work.party.trailDelay = pActors[i + 4].work.party.trailDelay;
             } else {
                 ((s16*)((u8*)g_GameState.pad1838 + 0x122))[i * 3] = 0x400;
                 pActors[i + 4].x = pActors[i + 1].x;
                 pActors[i + 4].y = pActors[i + 1].y;
                 pActors[i + 4].z = pActors[i + 1].z;
                 pActors[i + 4].hidden = 0;
-                pActors[i + 4].trailDelay = pActors[i + 1].trailDelay;
+                pActors[i + 4].work.party.trailDelay = pActors[i + 1].work.party.trailDelay;
             }
         }
     }

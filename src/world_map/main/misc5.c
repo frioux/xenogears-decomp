@@ -3,6 +3,9 @@
 #include "psyq/libgte.h"
 #include "world_map/world_map.h"
 
+extern WorldMapSlot *g_WorldMapSlots;
+extern WorldMapGroup *g_WorldMapGroups;
+
 // Tile coordinates the sprite-group calls below read out of the scratchpad: the
 // three halfwords at 0x1F8000A0 are one short vector, handed over by address.
 #define WORLD_MAP_TILE_POS ((SVECTOR *)0x1F8000A0)
@@ -55,29 +58,10 @@
 
 // The state every handler in this unit hands back as its slot's next state: 1 runs the
 // update handler every frame, 3 does nothing further, which is what the finished handlers
-// return (same defines as misc4.c, misc6.c, misc10.c and misc11.c).
+// return (same defines as misc4.c, misc6.c and misc9.c).
 #define WORLD_MAP_SLOT_STATE_UPDATE 1
 #define WORLD_MAP_SLOT_STATE_IDLE 3
 
-typedef struct {
-    /* 0x00 */ u8 pad0[0x4];
-    /* 0x04 */ s16 command;
-    /* 0x06 */ u8 endMarker[0x1A];
-    /* 0x20 */ s16 state;
-    /* 0x22 */ u16 stateTimer;
-    /* 0x24 */ u8 pad24[0x4];
-    /* 0x28 */ s32 x;
-    /* 0x2C */ s32 y;
-    /* 0x30 */ s32 z;
-    /* 0x34 */ s32 w; // fourth word of the x/y/z vector, copied whole with it
-    /* 0x38 */ u32 dirX;
-    /* 0x3C */ u32 dirY;
-    /* 0x40 */ u32 dirZ; // added to z every update
-    /* 0x44 */ u8 pad44[0xC];
-    /* 0x50 */ WorldMapSlotWork work;
-    /* 0x78 */ u8 pad78[0x4];
-    /* 0x7C */ s32 pad7C;
-} WorldMapPlayer; // Size: 0x80
 
 // sound-effect bank header: +0x14 is the sed id sound commands are played from,
 // the same field SoundFile declares at the same offset
@@ -96,37 +80,9 @@ typedef struct {
     /* 0x06 */ s16 endMarker;
 } WorldMapTrackPoint; // Size: 0x8
 
-typedef struct {
-    /* 0x00 */ s32 x;
-    /* 0x04 */ s32 y;
-    /* 0x08 */ s32 z;
-    /* 0x0C */ s32 w;
-} WorldMapPos; // Size: 0x10
 
-// 0x54-byte scene-layer entry. g_WorldMapGroups is an array of them: the group 4..11
-// layers sit at indexes 4..11 (file offsets 0x150..0x39C), layer 0 at offset 0.
-typedef struct WorldMapSceneLayer {
-    /* 0x00 */ s16 hidden; // nonzero: the sprite-set draw pass skips the entry
-    /* 0x02 */ u8 pad2[0x6];
-    /* 0x08 */ WorldMapPos pos;
-    /* 0x18 */ SVECTOR rot;
-    /* 0x20 */ MATRIX mat;
-    /* 0x40 */ u8 *pPrimHeader; // header whose +0x4 is the prim count
-    /* 0x44 */ u8 pad44[0x4];
-    /* 0x48 */ u8 *pPrims; // prim list drawn for the layer
-    /* 0x4C */ u8 *pPrimsCopy; // the layer's copy of pPrims
-    /* 0x50 */ struct WorldMapSceneLayer *pParent; // layer WorldMapSetSpriteSetParent hangs this set off
-} WorldMapSceneLayer; // Size: 0x54
 
-// the prim template header a layer's pPrimHeader points at: +0x4 is how many
-// prims WorldMapSetupPrimTemplates copies out of the layer's pPrims
-typedef struct {
-    /* 0x00 */ u8 pad0[0x4];
-    /* 0x04 */ u16 primCount;
-} WorldMapPrimHeader; // Size: unknown, only +0x4 is read
 
-extern WorldMapPlayer *g_WorldMapSlots;
-extern WorldMapSceneLayer *g_WorldMapGroups;
 extern u16 g_WorldMapSlotStateIds[];
 extern WorldMapTrackPoint g_WorldMapGroup0PathPoints[];
 // The three g_WorldMapCameraTarget words at 0x8009BE28 are one x/y/z triple. A field
@@ -183,7 +139,7 @@ extern void WorldMapUpdateFrameWithoutGridSprites(void);
 extern int WorldMapSetupPrimTemplates(void *pBlock, s32 arg, s32 arg2);
 
 s32 WorldMapUpdateActorState(s32 idx) {
-    WorldMapPlayer *pPlayer = g_WorldMapSlots + idx;
+    WorldMapSlot *pPlayer = g_WorldMapSlots + idx;
 
     switch (pPlayer->state) {
     case 0:
@@ -258,7 +214,7 @@ s32 WorldMapUpdateActorState(s32 idx) {
 }
 
 int WorldMapInitShakingCamera(int idx) {
-    WorldMapPlayer *pPlayer;
+    WorldMapSlot *pPlayer;
 
     g_WorldMapScreenCenterY = WORLD_MAP_SCREEN_CENTER_Y;
     g_WorldMapCameraHeight = 0x1C0000;
@@ -273,7 +229,7 @@ int WorldMapInitShakingCamera(int idx) {
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 int WorldMapUpdateShakingCamera(s32 idx) {
-    WorldMapPlayer *pPlayer = g_WorldMapSlots + idx;
+    WorldMapSlot *pPlayer = g_WorldMapSlots + idx;
     u16 *pScratchPos = (u16 *)PSX_SCRATCH;
     s16 *pViewRotationY;
     s32 nOffsetZ;
@@ -394,16 +350,16 @@ int WorldMapUpdateShakingCamera(s32 idx) {
 
 
 int WorldMapSetupGroup4And5ScaledPrims(int idx) {
-    WorldMapPlayer *pPlayer = g_WorldMapSlots + idx;
-    WorldMapSceneLayer *pBlock = &g_WorldMapGroups[4];
-    WorldMapSceneLayer *pLayer = &g_WorldMapGroups[4];
+    WorldMapSlot *pPlayer = g_WorldMapSlots + idx;
+    WorldMapGroup *pBlock = &g_WorldMapGroups[4];
+    WorldMapGroup *pLayer = &g_WorldMapGroups[4];
     u32 *pScratch = (u32 *)PSX_SCRATCH;
     s32 scale;
     s32 i;
 
     for (i = 0; i < WORLD_MAP_GROUP_LAYER_COUNT; i++) {
-        WorldMapSetupPrimTemplates(pBlock, (s32)pLayer->pPrims,
-                                   ((WorldMapPrimHeader *)pLayer->pPrimHeader)->primCount);
+        WorldMapSetupPrimTemplates(pBlock, (s32)pLayer->pPackets[0],
+                                   pLayer->pModel->polyCount);
         pLayer++;
         pBlock++;
     }
@@ -423,8 +379,8 @@ int WorldMapSetupGroup4And5ScaledPrims(int idx) {
 }
 
 int WorldMapUpdateGroup4And5Scale(int idx) {
-    WorldMapPlayer *pPlayer = g_WorldMapSlots + idx;
-    WorldMapSceneLayer *pLayer = g_WorldMapGroups;
+    WorldMapSlot *pPlayer = g_WorldMapSlots + idx;
+    WorldMapGroup *pLayer = g_WorldMapGroups;
     u32 *pScratch = (u32 *)PSX_SCRATCH;
     // second layer's scale; retail keeps this field's address in a register,
     // which is what makes the player pointer land in $a2
@@ -474,16 +430,16 @@ int WorldMapUpdateGroup4And5Scale(int idx) {
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 int WorldMapSetupGroup6And7ScaledPrims(int idx) {
-    WorldMapPlayer *pPlayer = g_WorldMapSlots + idx;
-    WorldMapSceneLayer *pBlock = &g_WorldMapGroups[6];
-    WorldMapSceneLayer *pLayer = &g_WorldMapGroups[6];
+    WorldMapSlot *pPlayer = g_WorldMapSlots + idx;
+    WorldMapGroup *pBlock = &g_WorldMapGroups[6];
+    WorldMapGroup *pLayer = &g_WorldMapGroups[6];
     u32 *pScratch = (u32 *)PSX_SCRATCH;
     s32 scale;
     s32 i;
 
     for (i = 0; i < WORLD_MAP_GROUP_LAYER_COUNT; i++) {
-        WorldMapSetupPrimTemplates(pBlock, (s32)pLayer->pPrims,
-                                   ((WorldMapPrimHeader *)pLayer->pPrimHeader)->primCount);
+        WorldMapSetupPrimTemplates(pBlock, (s32)pLayer->pPackets[0],
+                                   pLayer->pModel->polyCount);
         pLayer++;
         pBlock++;
     }
@@ -503,8 +459,8 @@ int WorldMapSetupGroup6And7ScaledPrims(int idx) {
 }
 
 int WorldMapUpdateGroup6And7Scale(int idx) {
-    WorldMapPlayer *pPlayer = g_WorldMapSlots + idx;
-    WorldMapSceneLayer *pLayer = g_WorldMapGroups;
+    WorldMapSlot *pPlayer = g_WorldMapSlots + idx;
+    WorldMapGroup *pLayer = g_WorldMapGroups;
     u32 *pScratch = (u32 *)PSX_SCRATCH;
     // second layer's scale; retail keeps this field's address in a register,
     // which is what makes the player pointer land in $a2
@@ -559,7 +515,7 @@ int WorldMapInitSpriteGroup9Timed(void) {
 }
 
 int WorldMapActivateSpriteGroup9Timed(int idx) {
-    WorldMapPlayer *pPlayer = g_WorldMapSlots + idx;
+    WorldMapSlot *pPlayer = g_WorldMapSlots + idx;
     s16 timer;
     int nResult = WORLD_MAP_SLOT_STATE_UPDATE;
 
@@ -591,8 +547,8 @@ int WorldMapActivateSpriteGroup9Timed(int idx) {
 }
 
 int WorldMapInitGroup0Actor(int idx) {
-    WorldMapSceneLayer *pLayer;
-    WorldMapPlayer *pPlayer;
+    WorldMapGroup *pLayer;
+    WorldMapSlot *pPlayer;
 
     WorldMapSetSpriteSetParent(0, 1);
     WorldMapSetSpriteSetParent(0, 2);
@@ -610,8 +566,8 @@ int WorldMapInitGroup0Actor(int idx) {
 }
 
 s32 WorldMapUpdateGroup0Actor(s32 idx) {
-    WorldMapPlayer *pPlayer = g_WorldMapSlots + idx;
-    WorldMapSceneLayer *pLayer;
+    WorldMapSlot *pPlayer = g_WorldMapSlots + idx;
+    WorldMapGroup *pLayer;
     WorldMapTrackPoint *pPoint;
     u32 *pScratch = (u32 *)0x1F800000;
     VECTOR *pVec0;
@@ -803,7 +759,7 @@ void WorldMapExitToMap111(void) {
 }
 
 int WorldMapStartGroupModeSequence(int idx) {
-    WorldMapPlayer *pPlayer = g_WorldMapSlots;
+    WorldMapSlot *pPlayer = g_WorldMapSlots;
     s32 *pCount;
 
     pPlayer += idx;

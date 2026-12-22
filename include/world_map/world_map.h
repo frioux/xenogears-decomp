@@ -4,6 +4,7 @@
 #include "common.h"
 #include "psyq/libgte.h"
 #include "psyq/libgpu.h"
+#include "system/model.h"
 
 // The view WorldMapBuildPathFrame fills and WorldMapBuildViewMatrix turns into the view
 // matrix: the eye, the point looked at, and the up vector.
@@ -188,12 +189,101 @@ typedef union {
         /* 0x70 */ s32 scale;
         /* 0x74 */ s32 scaleStep;
     } model;
+    // Party members on foot or in their gears: where to walk and how far behind the leader.
+    struct {
+        /* 0x50 */ s32 targetX;
+        /* 0x54 */ s32 targetZ;
+        /* 0x58 */ s32 trailDelay;
+        /* 0x5C */ s32 drawAngle;
+    } party;
     // A model shrinking away.
     struct {
         u8 pad50[0xC];
         /* 0x5C */ s32 scale;
     } slotScale;
 } WorldMapSlotWork; // Size: 0x28
+
+// Positions are 12 fraction bits; WorldMapVec is the form copied whole.
+typedef struct {
+    /* 0x0 */ s32 x;
+    /* 0x4 */ s32 y;
+    /* 0x8 */ s32 z;
+} WorldMapPos; // Size: 0xC
+
+typedef struct {
+    /* 0x0 */ s32 x;
+    /* 0x4 */ s32 y;
+    /* 0x8 */ s32 z;
+    /* 0xC */ s32 w;
+} WorldMapVec; // Size: 0x10
+
+// The sprite object SpriteAllocFromAnimFile returns (SpriteData in include/field/actor.h).
+// The world map clears bit 2 of the flag word at 0x3C as a whole word, which that header's
+// bitfields cannot express, and compares the current animation id, byte 3 of its 0xAC word.
+typedef struct {
+    /* 0x00 */ u8 pad0[0x3C];
+    /* 0x3C */ u32 flags;
+    /* 0x40 */ u8 pad40[0x6F];
+    /* 0xAF */ s8 animId;
+} WorldMapActorSprite; // Size: 0xB0
+
+// One of the 64 slots at g_WorldMapSlots. WorldMapUpdateSlots runs the enter handler while
+// slotState is 0 and the update handler while it is 1.
+typedef struct {
+    /* 0x00 */ s16 slotState;
+    /* 0x02 */ s16 slotStateTimer;
+    /* 0x04 */ s16 command;
+    /* 0x06 */ s16 targetSlot;
+    /* 0x08 */ u8 pad8[0x10];
+    /* 0x18 */ s32 (*pEnterHandler)(s32);
+    /* 0x1C */ s32 (*pUpdateHandler)(s32);
+    /* 0x20 */ s16 state; // the handlers' own state machine
+    /* 0x22 */ u16 stateTimer;
+    /* 0x24 */ s16 hidden; // nonzero: the slot update and draw loops skip the slot's sprite
+    /* 0x26 */ u8 pad26[0x2];
+    /* 0x28 */ s32 x;
+    /* 0x2C */ s32 y;
+    /* 0x30 */ s32 z;
+    /* 0x34 */ s32 w; // copied with the position
+    /* 0x38 */ s32 dirX;
+    /* 0x3C */ s32 dirY;
+    /* 0x40 */ s32 dirZ;
+    /* 0x44 */ u8 pad44[0x4];
+    /* 0x48 */ s16 angle;
+    /* 0x4A */ s16 moveSpeed;
+    /* 0x4C */ WorldMapActorSprite *pSprite;
+    /* 0x50 */ WorldMapSlotWork work;
+    /* 0x78 */ s32 targetAngle;
+    /* 0x7C */ s32 shakeAmount;
+} WorldMapSlot; // Size: 0x80
+
+// One triangle of a group's mesh: three indices into WorldMapMesh::pVerts.
+typedef struct {
+    /* 0x0 */ s16 vert[3];
+    /* 0x6 */ u8 pad6[0x6];
+    /* 0xC */ u16 kind;
+} WorldMapTriangle; // Size: 0xE
+
+typedef struct {
+    /* 0x0 */ s32 triCount;
+    /* 0x4 */ SVECTOR *pVerts;
+    /* 0x8 */ WorldMapTriangle tris[1];
+} WorldMapMesh;
+
+// One of the models at g_WorldMapGroups.
+typedef struct WorldMapGroup {
+    /* 0x00 */ s16 hidden; // nonzero: WorldMapDrawSpriteSets skips it
+    /* 0x02 */ s16 partIndex; // index into the model's parts
+    /* 0x04 */ u16 flags; // indexes g_WorldMapModelRenderModes
+    /* 0x06 */ u8 pad6[0x2];
+    /* 0x08 */ WorldMapVec pos;
+    /* 0x18 */ SVECTOR rot;
+    /* 0x20 */ MATRIX mat;
+    /* 0x40 */ ModelPart *pModel;
+    /* 0x44 */ WorldMapMesh *pMesh;
+    /* 0x48 */ void *pPackets[2]; // one per frame; the second starts as a copy of the first
+    /* 0x50 */ struct WorldMapGroup *pParent;
+} WorldMapGroup; // Size: 0x54
 
 // One of the two frames that swap: the draw and display environments, the ordering table and
 // the buffer the terrain primitives are built in.
@@ -391,6 +481,7 @@ extern int WorldMapUpdateGroup10Actor(int idx);
 extern u16 g_WorldMapScriptStateIds[];
 extern u16 g_WorldMapScriptStateFrames[];
 extern void WorldMapQueueFileLoads(void);
+extern void WorldMapQueueZoneEntry(s32 slotIndex, s32 *pPosition, s16 radius, s16 height);
 extern s16 g_WorldMapSpriteSetCount;
 extern s16 g_WorldMapModelPointerCount;
 extern u16 g_WorldMapTextureClutIds[];

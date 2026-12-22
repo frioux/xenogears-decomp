@@ -28,7 +28,7 @@
 // g_WorldMapGridTileIds is a WORLD_MAP_GRID_WIDTH square grid.
 #define WORLD_MAP_GRID_WIDTH 9
 
-// The states the enter/update handlers of misc4.c and misc10.c hand back as the slot's next
+// The states the enter/update handlers of misc4.c and misc9.c hand back as the slot's next
 // state (same defines as those files): state 0 runs the enter handler once, 1 runs the update
 // handler every frame, 2 counts stateTimer down and falls back to 1 (WorldMapSetSlotWaitFrames
 // arms it), 3 does nothing further.
@@ -313,12 +313,6 @@ void WorldMapCdReadyCallback(s32 mode, u8 *pResult) {
     }
 }
 
-// 12.4 fixed point world map position (the three words at g_WorldMapCameraTarget).
-typedef struct {
-    /* 0x0 */ s32 x;
-    /* 0x4 */ s32 y;
-    /* 0x8 */ s32 z;
-} WorldMapPos; // Size: 0xC
 
 extern SVECTOR D_1F8000A0;
 

@@ -925,7 +925,7 @@ extern void GfxFreeWorkBuffers(void);
 extern void WorldMapFreeShadowBuffers(void);
 extern void WorldMapFreeLoadQueues(void);
 
-// The 0x80-byte slot table at g_WorldMapSlots; misc10.c declares it in full as
+// The 0x80-byte slot table at g_WorldMapSlots; misc9.c declares it in full as
 // WorldMapActor. This unit only reaches the sprite pointer.
 typedef struct {
     /* 0x00 */ u8 pad0[0x4C];

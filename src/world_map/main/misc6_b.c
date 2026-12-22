@@ -2,35 +2,14 @@
 #include "psyq/libgte.h"
 #include "world_map/world_map.h"
 
-typedef struct {
-    /* 0x00 */ undefined32 pad00;
-    /* 0x04 */ s16 command;
-    /* 0x06 */ u16 pad06;
-    /* 0x08 */ undefined32 pad08[6]; // 0x08..0x1F
-    /* 0x20 */ s16 state;
-    /* 0x22 */ u16 stateTimer;
-    /* 0x24 */ undefined32 pad24;
-    /* 0x28 */ s32 x;
-    /* 0x2C */ s32 y;
-    /* 0x30 */ s32 z;
-    /* 0x34 */ undefined32 pad34;
-    /* 0x38 */ s32 dirX;
-    /* 0x3C */ s32 dirY;
-    /* 0x40 */ s32 dirZ;
-    /* 0x44 */ undefined32 pad44;
-    /* 0x48 */ undefined32 pad48;
-    /* 0x4C */ undefined32 pad4C;
-    /* 0x50 */ WorldMapSlotWork work;
-    /* 0x78 */ u8 pad78[0x4];
-    /* 0x7C */ s32 shakeAmount;
-} WorldMapActor; // Size: 0x80
+extern WorldMapSlot *g_WorldMapSlots;
+
 
 typedef struct {
     /* 0x00 */ u8 pad0[0x14];
     /* 0x14 */ u16 sedId;
 } SoundSedsBank; // Size: unknown, only +0x14 is read
 
-extern WorldMapActor *g_WorldMapSlots;
 extern SoundSedsBank *g_MenuSedsFile;
 extern void WorldMapStartSlot(s32, s32);
 extern void SoundPlaySoundEffectOnFreePair(s32);
@@ -46,7 +25,7 @@ extern void WorldMapBuildPathFrame(void *, void *, s32, void *);
    explicit `case 0:` is what keeps the table's slot 0: without it gcc folds the
    index to `state - 1` and emits 64 entries. */
 int WorldMapUpdateSlotActorScriptState(int index) {
-    WorldMapActor *pActor = &g_WorldMapSlots[index];
+    WorldMapSlot *pActor = &g_WorldMapSlots[index];
 
     switch (pActor->state) {
     case 1:
@@ -106,7 +85,7 @@ int WorldMapUpdateSlotActorScriptState(int index) {
     return 1;
 }
 int WorldMapInitCameraTargetsAtPlayerPosition(int index) {
-    WorldMapActor *pActor = &g_WorldMapSlots[index];
+    WorldMapSlot *pActor = &g_WorldMapSlots[index];
 
     g_WorldMapRotationMatrixValid = 0;
     pActor->shakeAmount = 0x1000;
@@ -125,7 +104,7 @@ int WorldMapInitCameraTargetsAtPlayerPosition(int index) {
    value, $a3 D_8009BD42 base, $a2 scratch reload). */
 int WorldMapUpdateCameraSlot(int index) {
     u8 *pScratch = (u8 *)PSX_SCRATCH;
-    WorldMapActor *pActor = &g_WorldMapSlots[index];
+    WorldMapSlot *pActor = &g_WorldMapSlots[index];
     s32 nValue;
     s32 nDelta;
     s32 nRand;

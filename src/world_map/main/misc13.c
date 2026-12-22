@@ -85,13 +85,6 @@ typedef struct {
     /* 0x510 */ s16 values[WORLD_MAP_TILE_SUBCELLS * WORLD_MAP_TILE_SUBCELLS];
 } WorldMapTileCell; // Size: 0x710
 
-// 12.4 fixed point world map position. y is the plane height read back by
-// WorldMapGetTilePlaneHeight; WorldMapGetTileValue only reads x and z.
-typedef struct {
-    /* 0x0 */ s32 x;
-    /* 0x4 */ s32 y;
-    /* 0x8 */ s32 z;
-} WorldMapPos; // Size: 0xC
 
 // WorldMapMenuSlot.state values, followed by WorldMapUpdateAreaNameString: the slot's
 // string holds nothing yet, or it holds the current area's name.

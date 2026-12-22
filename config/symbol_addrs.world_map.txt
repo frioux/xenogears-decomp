@@ -602,7 +602,6 @@ g_WorldMapLightMatrix = 0x8009A160;
 g_WorldMapStepTriangleIndex = 0x8009C16C;
 g_WorldMapStepSpriteSet = 0x8009C840;
 g_WorldMapTextureClutIds = 0x8009BCE0;
-g_WorldMapClutFadeFactors = 0x800704DC;
 g_WorldMapGroup0PathPoints = 0x8009A490;
 g_WorldMapTexturePackFileIndex = 0x8009C17C;
 g_WorldMapCompressedMapFileIndex = 0x8009D3C4;

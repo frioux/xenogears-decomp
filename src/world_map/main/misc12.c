@@ -5,7 +5,7 @@
 #include "system/controller.h"
 #include "world_map/world_map.h"
 
-// an angle is a 4096-step turn counter. Owned by misc8_b.c (identical value); this unit does
+// an angle is a 4096-step turn counter. Owned by misc9.c (identical value); this unit does
 // not include it. WorldMapFindStepDirection walks the whole turn in these steps looking for a
 // facing the slot can step in.
 #define WORLD_MAP_ANGLE_FULL_TURN 0x1000
@@ -321,7 +321,6 @@ extern s16 WorldMapGetTileKindValue(s16, s16);
 extern s32 WorldMapFindStepDirection(s32 *, s32 *, s32);
 extern void WorldMapFindZoneAtPosition(void *, s32, s32, u8 *, u8 *);
 extern s32 WorldMapSelectAreaAtPosition(void *, s32);
-extern void WorldMapQueueZoneEntry(s32, s32 *, s32, s32);
 extern s32 WorldMapMoveActorTowardTarget(WorldMapPlayer *pPlayer);
 extern void WorldMapBuildDirectionFromPositions(s32 *, s32 *, u32 *, s16 *);
 extern void WorldMapPlayBgmFromBuffer(s32, s32);

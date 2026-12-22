@@ -51,16 +51,16 @@
 // Owned by include/main/game.h (identical value); this unit does not include it.
 #define WORLD_MAP_ANGLE_MASK 0xFFF
 
-// a POLY_FT4's packet length in words past its tag (same define as misc10.c)
+// a POLY_FT4's packet length in words past its tag (same define as misc9.c)
 #define WORLD_MAP_PRIM_TAG_LEN 9
 
 // A POLY_FT4's primitive code byte, and the neutral shade WorldMapSetupPrimTemplates sets
-// all three of the template's colour channels to (same defines as misc10.c and misc7.c)
+// all three of the template's colour channels to (same defines as misc9.c and misc7.c)
 #define WORLD_MAP_PRIM_CODE_POLY_FT4 0x2C
 #define WORLD_MAP_SHADE_NEUTRAL 0x80
 
 // the VRAM page and clut WorldMapSetupPrimTemplates points its prims at (same defines as
-// misc10.c)
+// misc9.c)
 #define WORLD_MAP_PRIM_TPAGE_X 0x340
 #define WORLD_MAP_PRIM_TPAGE_Y 0x100
 #define WORLD_MAP_PRIM_CLUT_X 0x100
@@ -95,7 +95,7 @@
 // The states every slot handler in this unit hands back as the slot's next state;
 // WorldMapUpdateSlots (misc15.c) stores it and runs the update handler every frame while it
 // is 1. State 3 does nothing further, which is what the no-op handlers return (same defines
-// as misc10.c).
+// as misc9.c).
 #define WORLD_MAP_SLOT_STATE_UPDATE 1
 #define WORLD_MAP_SLOT_STATE_IDLE 3
 
