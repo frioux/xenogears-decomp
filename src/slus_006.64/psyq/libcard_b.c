@@ -13,6 +13,9 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libcard_b", CardLongDelayLoop);
 
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libcard_b", _ExitCard);
 
+// The zero words _ExitCard copies.
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libcard_b", ExitCardPatch);
+
 /*
 Hand-written card-BIOS patch layer (the tail of libcard that got split off, see
 the note at the end of libcard.c). Psy-Q shipped it as assembly: _ExitCard is
@@ -44,7 +47,7 @@ trampolines, which is why two of the stubs look like nonsense as code:
 - _patch_card2 swaps those 5 words with the 5 at +0x9C8 from entry 0x5B of the table
   B0-0x57 returns and calls FlushCache(): the BIOS then calls CardDelayHook, which
   runs the displaced words and the delay. StopCARD's second call swaps them back.
-- _ExitCard writes the zero words from D_8004EA88 on over the exception handler at
+- _ExitCard writes the zero words from ExitCardPatch on over the exception handler at
   +0x70..+0x78, which removes the call _patch_card reads there.
 - CardLongDelayLoop is a delay loop of 0x31FFFF iterations that nothing calls. It
   is the one stub here that does not touch $ra, and it looks like C: `i = 0x320000;
@@ -52,11 +55,9 @@ trampolines, which is why two of the stubs look like nonsense as code:
   counter in $v0. Retail counts in $t6 with every lower register free, which no
   local cc1 (gcc 2.6.0 to 2.8.0, -O0 to -O3) does.
 
-On top of that, tools/scripts/convertible.py marks CardLongDelayLoop (instructions
-after .size) and _ExitCard (owns D_8004EA88) BLOCKED. Each of those two owns
-what follows its .size too, so neither can be carved: three pad nops after
-CardLongDelayLoop, and after _ExitCard the two zero words of D_8004EA88 itself --
-data its own body copies, not padding.
+On top of that, tools/scripts/convertible.py marks CardLongDelayLoop BLOCKED: three pad
+nops follow its .size. _ExitCard copies three words, the two of ExitCardPatch and the first
+word of the data section after them.
 
 Names: EnterCriticalSection/ExitCriticalSection/FlushCache (libapi), BIOS B0
 function numbers 0x56/0x57, and the patch pointer jtbl_800593E8.

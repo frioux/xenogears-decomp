@@ -1103,6 +1103,7 @@ g_LibgteVersionStamp = 0x80048BBC;
 _SendPAD = 0x80040B7C;
 _send_pad = 0x80040BA4;
 SendPadPatch = 0x80040C20;
+SendPadPatchEnd = 0x80040C30;
 SendPAD = 0x80040C3C;
 _remove_ChgclrPAD = 0x80040C5C;
 DsSyncCallback = 0x80040CBC;
@@ -1116,6 +1117,7 @@ CardDelayHook = 0x8004E960;
 _patch_card2 = 0x8004E990;
 CardLongDelayLoop = 0x8004E9FC;
 _ExitCard = 0x8004EA20;
+ExitCardPatch = 0x8004EA88;
 
 // psyq/libgpu_tex
 LoadTPage = 0x8004376C;
