@@ -305,13 +305,11 @@ paths = [
     # battle/main/misc14 (round 110 screen): all 16 matched functions stay 100.0 under
     # 2.6.0, and its four parks jump at once - func_8008963C 89.89 -> 98.40,
     # func_800898F0 91.38 -> 94.58, func_8008A3EC 97.61 -> 98.96.
-    "battle/main/misc16.",
     # battle/main/misc16_r2 (round 371): suspended rule screener measured EVERY C
     # function in the unit at 100.00 under 2.6.0 (func_8008FAD8 90.53 -> 100.00,
     # BattleInitMenuColumnPrims, func_8009023C, BattleDrawMenuEntryString,
     # BattleDrawMenuCell, BattleStepAnimatedCursorPrim), so it joins its parent unit's
     # compiler; func_8008FAD8's park was a free match under it.
-    "battle/main/misc16_r2.",
     # battle/main/misc9 is a mixed unit (round 261): its tail from func_8007E334 on
     # compiles byte-identically under 2.6.0 and 2.7.2 EXCEPT the head's
     # BattleStoreCharSlotFlagMask, which needs 2.7.2 (2.6.0 folds the final
@@ -383,6 +381,7 @@ paths = [
     "battle/main/misc13.",
     "battle/main/misc14.",
     "battle/main/misc15.",
+    "battle/main/misc16.",
     "battle/main/misc17.",
     "battle/main/misc18.",
     "battle/main/misc20.",
@@ -478,18 +477,6 @@ build_variables = {
     gp_flag = "-G0"
 }
 paths = [ "field/main/misc2." ]
-
-
-# The plain 2.7.2 preset for a TU split out of a 2.6.0 unit (battle/misc16's
-# func_8008FA60 is 100.0 only under 2.7.2 and 99.33 under the unit's 2.6.0).
-[[build_preset]]
-name = "XenoBattle272"
-build_variables = {
-    gcc = "gcc-2.7.2-psx"
-}
-paths = [
-    "battle/main/misc16_r1.",
-]
 
 
 # The plain cdk preset for a TU split out of a unit whose own compiler is 2.6.0 or
