@@ -96,18 +96,26 @@ paths = [
     "{binary}/system/temp2_b.",
 ]
 
+# The game's own gcc 2.7.2 files, all but system/memory and system/heap_debug (Default, -G8).
+# main_loop, kernel_menu and controller keep short strings in .rodata, and main_loop, kernel_menu,
+# temp3, model, controller, font and archive_b use 4-byte initialized globals that are in .data:
+# -G8 moves both to .sdata. system reaches the small .bss globals only it uses without $gp. main/main
+# and system/menu show nothing either way.
 [[build_preset]]
 name = "XenoMain"
 build_variables = {
     gp_flag = "-G0"
 }
-# main_loop, kernel_menu and controller keep short format strings in .rodata, which -G8 moves to
-# .sdata, and main_loop, kernel_menu and temp3 keep 4-byte initialized globals in .data.
 paths = [
-    "{binary}/main/main_loop.",
+    "{binary}/main/",
     "{binary}/system/kernel_menu.",
     "{binary}/system/temp3.",
-    "{binary}/system/controller."
+    "{binary}/system/menu.",
+    "{binary}/system/model.",
+    "{binary}/system/system.",
+    "{binary}/system/controller.",
+    "{binary}/system/font.",
+    "{binary}/system/archive_b.",
 ]
 
 # XenoLibrary with the division trap: lib_gear is full of `break` sequences around its
