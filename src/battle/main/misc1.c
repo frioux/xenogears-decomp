@@ -40,10 +40,17 @@ typedef struct {
 // Frames BattleShowWaitSkipText keeps drawing after it puts the skip text up.
 #define BATTLE_SKIP_WAIT_FRAMES 3
 
+typedef struct {
+    /* 0x00 */ u8 unk00[0x3C];
+    /* 0x3C */ u8 targetRow; // head of the slot's target candidate list
+    /* 0x3D */ u8 unk3D[3];
+} BattleTargetRow; // Size: 0x40
+
 // The command queue block g_BattleCommandQueue points at (the 0x2F8 bytes
 // BattleRunScene allocates for it), as in misc4.c's view of the same block.
 typedef struct {
-    /* 0x000 */ u8 unk000[0x2D3];
+    /* 0x000 */ BattleTargetRow rows[0xB]; // one per actor slot
+    /* 0x2C0 */ u8 unk2C0[0x13];
     /* 0x2D3 */ u8 actorIndex; // the slot the queued command is being built for
     /* 0x2D4 */ u8 unk2D4[6];
     /* 0x2DA */ u8 count; // queued commands
@@ -133,7 +140,7 @@ extern void BattleScriptResetActorState(u8, u16);
 extern void BattleApplySlotMaskToEffects(u16);
 extern void BattleRunActiveSlotScripts(void);
 extern void BattleResetActorCountdown(void);
-extern void func_80079778(void);
+extern void func_80079778(u8);
 extern void BattleShowWaitSkipText(void);
 extern void BattleApplyCommandCellFlags(void);
 extern void func_80080160(u8);
@@ -154,7 +161,7 @@ extern u8 g_BattleTextSlotBuffers[];
 extern u8 *g_BattleTextStringBank;
 extern BattleTableEntry D_800CCD1C[];
 extern u8 D_800C3E3D[];
-extern u8 D_800C3D1A[];
+extern BattleStatusEntry D_800C3D1A[]; // one per actor slot 3..10
 extern u8 D_800C3EBA[];
 extern u8 D_800D2CA4[];
 extern u16 g_BattleClock;
@@ -636,123 +643,29 @@ void BattleWaitWhileStateIs8(void) {
     }
 }
 
-
-// Live levers from earlier rounds, still in the body: g_BattleWaitSkipFlag is read
-// through the ARRAY VIEW g_BattleWaitSkipFlag_bytes (one la in $s0, retail's), and the
-// countdown clear is a decreasing pointer (pClear = pFlags - 7; *pClear-- = 0).
-
-// The same byte as an array: its decay is a real address value, so cc1 keeps one
-// `la` in a register instead of folding the constant store into a symbol store.
+// g_BattleWaitSkipFlag as an array: the turn also clears the five bytes at
+// g_BattleWaitSkipFlag - 0xB through a pointer walked down from it.
 extern u8 g_BattleWaitSkipFlag_bytes[] __asm__("g_BattleWaitSkipFlag");
-// The eight vertex words of the action row's quad at +0x63D0 of the battle draw
-// work block, per prim start index (the block's prim rows are 0x18 bytes apart).
-typedef struct {
-    u16 x0; // 0x00
-    u16 y0; // 0x02
-    u16 x1; // 0x04
-    u16 y1; // 0x06
-    u16 x2; // 0x08
-    u16 y2; // 0x0A
-    u16 x3; // 0x0C
-    u16 y3; // 0x0E
-    u8 unk10[8]; // 0x10
-} BattleScrollRowQuad; // Size: 0x18, the stride of a prim row
 
-// The action row quads of the battle draw work block.
+// The battle draw work block's action row backdrop: one quad per render context.
 typedef struct {
-    u8 unk0000[0x63D0]; // 0x0000
-    BattleScrollRowQuad rows[8]; // 0x63D0, one per action row index
-} BattleDrawWorkBlock; // Size: 0x6418
+    u8 unk0000[0x63C8]; // 0x0000
+    POLY_F4 polys[2];   // 0x63C8
+    u8 unk63F8[0x1C];   // 0x63F8
+    u8 context;         // 0x6414
+    u8 visible;         // 0x6415
+} BattleDrawWorkBlock;  // Size: 0x6418
+// g_BattlePrimStartIndex as an array view: cc1 then re-reads it after every store
+// through the quad pointer, as the original does.
+extern s32 g_BattlePrimStartIndex_words[] __asm__("g_BattlePrimStartIndex");
 
-// 95.01% under 2.6.0 (1744 bytes / 436 insns against retail 1756 / 439, 123 differing
-// lines, round 654). Everything outside the prim quad block matches.
-// CLOSED (rounds 653/654):
-// 1. The row address is 'primIdx * sizeof(BattleScrollRowQuad) + (u32)pDraw + 0x63D0'
-//    spelled with the INDEX-FIRST cast sum: retail's 'addu a0,a0,a3' plus the block
-//    offset as the store displacement. pDraw->rows[i] gives base-first, 88.29.
-// 2. THE STORES MUST GO THROUGH A VOLATILE QUAD: '((volatile BattleScrollRowQuad *)...)'.
-//    With a plain quad pointer cc1 moved each statement's volatile primIdx re-read ABOVE
-//    the previous statement's store (legal: it only orders volatile against volatile) and
-//    the block came out 6 insns short. Marking the STORE volatile pins store-vs-read order
-//    and closed 88.37 -> 94.61 in one edit (218 -> 146 lines) with retail's per-store
-//    read/address/value order. (volatile on the primIdx SOURCE alone does not: that was
-//    tried as a declaration in round 536, 79.70. Volatile on actorIndex is worse: 91.44.)
-// 3. The pClear init belongs in the for-init: 'for (i = 4, pClear = pFlags - 7; ...)'.
-//    Assigned as its own statement cc1 hoists 'addiu a0,s0,-7' six insns early and leaves
-//    a nop where retail puts the addiu (the g_BattleCommandQueue load-delay slot).
-//    94.61 -> 95.01, and with (2) that is the whole non-prim-block residual.
-// REMAINING, all of it in the prim block, all 436 vs retail 439:
-// A. Retail pays a load-delay nop after TWO of its 'lw primIdx' (23DC, 24B4) and the body
-//    fills those slots with the origin's 'lbu actorIndex', so it emits two fewer
-//    instructions and starts the row-address sll chain one insn earlier. Same
-//    instructions, an intra-statement scheduling tie: 'do {} while (0)' between the x0 and
-//    y0 statements is inert (this preset has no -fschedule-insns, so it is cse/reorg).
-// B. The y-constants: retail keeps 8 and 0x20 in $a1, the body in $t1 (same two 'li's,
-//    same two reuses) - pure register tie.
-// C. x1/x3's origin two-term sum is $v1-vs-$v0 (tree, order and size retail's), and the
-//    tail flag loop takes $s0 for the constant 1 with $s2 for the byte offset where retail
-//    has them swapped. Swapping the declaration order of i/offset changes neither.
-// D. addu operand order in the 0xB-row loop ('addu v1,a1,v1' vs retail 'addu v1,v1,a1').
-// Also tried and worse: plain g_BattleWaitSkipFlag = 0 with a separate D_800D2CA4 clear
-// (81.05), -O1 (77.11), -O3 (compile fails), gcc 2.7.2 (80.54), cdk (73.77), -G0 (compile
-// fails) - the preset XenoBattle260 (2.6.0) is right.
-// ROUND 655 ROOT CAUSE for A+B+C, measured, one instruction each way and both no better:
-// the three missing instructions are exactly three UNFILLED LOAD-DELAY nops (in the x1
-// and x3 store groups and before the 0x6414 store) and they are missing because this
-// body's actorIndex `lbu` is free to fill the slot, where retail's sits AFTER the row
-// address chain in `$v0` - retail's `$a1` is busy there holding the y height (`li a1,8`
-// reused by y0/y1, `li a1,0x20` by y2/y3). So residuals A, B and C are ONE cause: the
-// height constant gets `$a1` in retail and `$t1` here, and every downstream register
-// (value `$v0`-vs-`$v1`, the x1/x3 sum tree, the s0/s2 pair) follows from it. Two
-// spellings tried to move that one register and neither did: both heights through one
-// reassigned `s32 y` local 94.99% / 436 insns (`li t1,8` unchanged), and `yTop = 8;` as
-// the first statement of the else block (live from the block head, so the lbu would
-// have to conflict) 94.30% / 1748 B / 437 insns. The constant is a two-use pseudo whose
-// range (y0..y1) already contains the x1 `lbu`, so the allocno contest is settled
-// inside local-alloc before reorg and no statement order can flip it.
-// ROUND 664 (re-measured, still 95.01% / 1744 B / 436 insns / 123 differing lines) took
-// the one residual outside the prim block, D (the 0xB target loop's `addu v1,a1,v1` where
-// retail has `addu v1,v1,a1`): a typed 0x40-byte row struct indexed as `row[i].field` is
-// WORSE - 93.41% / 1752 B / 438 insns, because the typed index needs a third callee-saved
-// register ($s3) and an 8-byte frame slot; and the base-pointer form
-// `((u8 *)g_BattleCommandQueue + i * 0x40)[0x3C]` is inert (95.01%, the same 123 lines,
-// so that operand order is the allocator contest, not the expression shape). Both
-// reverted; the body below is the round-654 one.
-// ROUND 687 (re-measure lane: 95.01% / 1744 B / 436 insns / 123 lines, the note is not
-// stale) measured the last unspelled candidate for residual D, the
-// b-pointer-local-holding-base form - a per-statement pointer local
-// 'pRow = (u8 *)g_BattleCommandQueue + i * 0x40;' then 'pRow[0x3C]' in both halves of the
-// 0xB loop - and it is WORSE: 92.30% / 1740 B / 435 insns / 194 lines, because the local
-// hoists the global's reload and takes a callee-saved register, so D stays the
-// allocator contest the round-664 note called it. lever.py's own entries
-// (a-height-constant-that-holds-aN for A+B+C, c-a-base-first-addu-off-a-pointer-global for
-// D) both say park this shape rather than re-spell it. Nothing else was tried.
-// 95.01%
-// ROUND 727 (redo lane, re-measured live from the round-687 body): 95.01% / 1744 B / 436 insns /
-// 123 differing lines against retail's 1756 / 439 - unchanged, the note is not stale, and the
-// 3-instruction gap is still the same three. Row-by-row re-read of the prim-store group: the gap
-// is ONE register choice, not three. Retail's x1 store is 'lw v0,PrimStart / nop / sll a0,v0,1 ... /
-// lbu v0,723(t0) / addu a0,a0,a3' - the actor read's destination is $v0, which the pending primStart
-// load also owns, so no instruction can fill that load-delay slot and gas leaves the nop; our body
-// reads the actor into $a1 (free, because our height constant took $t1) and that lbu fills the slot.
-// Retail's $a1 is the y height ('li a1,0x8' for y0/y1). Measured on this same body: the x4 store's
-// 'li a1,0x20' is ALREADY retail's register, so only the FIRST height group's constant loses $a1 -
-// the contest is one block-local pair (height constant, 2 refs, against the actor lbu, 2 refs) and
-// this function's register pressure hands the load the lower register. No new spelling tried:
-// lever.py's a-height-constant-that-holds-aN (round 655, this function) and
-// c-a-base-first-addu-off-a-pointer-global (round 664) both say park, and the typed, pointer-local
-// and addu-order spellings in the notes above are already measured dead. PARK.
-// ROUND 747 (redo lane) re-measured the round-687/727 body: 95.01% / 1744 B / 436 insns / 123 differing lines vs retail 1756 / 439, and measured the one untried spelling of the height constant - two u16 locals (yTop = 8, yBottom = 0x20) declared at the else block head and used by each pair of y stores: WORSE, 94.22% / 1752 B / 438 insns / 133 lines, because the two block-live locals steal a register from the origin index instead of taking $a1 - reverted. So every spelling of A/B/C is now measured dead exactly as round 655 read it: the residual is one local-alloc contest between the 8 constant (2 refs, $a1 in retail) and the actor lbu (2 refs, $v0 in retail), and this body's plot hands the load the lower register, which in turn leaves three load-delay nops unfilled (436 vs 439) and rotates every downstream register. D (the 0xB target loop's addu operand order) is the separate allocator tie rounds 664/687 closed. PARK.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80071B94);
-#else
+// Sets up the turn of the queued slot: its stat quad or script state, its action
+// scripts, then the target lists and slot state for the next command.
 void func_80071B94(u8 arg0) {
     u8 *pClear;
     u8 *pFlags;
     s32 i;
     s32 offset;
-    s32 j;
-    BattleDrawWorkBlock *pDraw;
 
     g_BattleTextSlotCount = 1;
     pFlags = g_BattleWaitSkipFlag_bytes;
@@ -788,7 +701,7 @@ void func_80071B94(u8 arg0) {
         }
         if ((g_BattleSlotEntries[g_BattleCommandQueue->actorIndex].flags & 0x2080) == 0 &&
             (g_BattleSlotEntries[g_BattleCommandQueue->actorIndex].unk04 & 0x1000) == 0) {
-            func_80079778();
+            func_80079778(g_BattleCommandQueue->actorIndex);
             BattleClearAllSlotFlagB4();
             BattleShowWaitSkipText();
             BattleWaitWhileStateIs8();
@@ -796,36 +709,13 @@ void func_80071B94(u8 arg0) {
         BattleClearAllSlotFlagB4();
         BattleSetOverlayArg(0);
     } else {
-        for (j = 0x1C; j >= 0; j -= 4) {
-            D_800C3D1A[j] = 0;
+        for (i = 7; i >= 0; i--) {
+            D_800C3D1A[i].unk0 = 0;
         }
-        pDraw = (BattleDrawWorkBlock *)g_BattleGraphicsWork;
-        ((volatile BattleScrollRowQuad *)(*(volatile s32 *)&g_BattlePrimStartIndex * sizeof(BattleScrollRowQuad) +
-            (u32)pDraw + 0x63D0))->x0 =
-            g_BattleCommandQueue->actorIndex * 0x60 +
-            (u16)(g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + g_BattleCommandQueue->actorIndex] + 0x10);
-        ((volatile BattleScrollRowQuad *)(*(volatile s32 *)&g_BattlePrimStartIndex * sizeof(BattleScrollRowQuad) +
-            (u32)pDraw + 0x63D0))->y0 = 8;
-        ((volatile BattleScrollRowQuad *)(*(volatile s32 *)&g_BattlePrimStartIndex * sizeof(BattleScrollRowQuad) +
-            (u32)pDraw + 0x63D0))->x1 =
-            g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + g_BattleCommandQueue->actorIndex] +
-            g_BattleCommandQueue->actorIndex * 0x60 + 0x28;
-        ((volatile BattleScrollRowQuad *)(*(volatile s32 *)&g_BattlePrimStartIndex * sizeof(BattleScrollRowQuad) +
-            (u32)pDraw + 0x63D0))->y1 = 8;
-        ((volatile BattleScrollRowQuad *)(*(volatile s32 *)&g_BattlePrimStartIndex * sizeof(BattleScrollRowQuad) +
-            (u32)pDraw + 0x63D0))->x2 =
-            g_BattleCommandQueue->actorIndex * 0x60 +
-            (u16)(g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + g_BattleCommandQueue->actorIndex] + 0x10);
-        ((volatile BattleScrollRowQuad *)(*(volatile s32 *)&g_BattlePrimStartIndex * sizeof(BattleScrollRowQuad) +
-            (u32)pDraw + 0x63D0))->y2 = 0x20;
-        ((volatile BattleScrollRowQuad *)(*(volatile s32 *)&g_BattlePrimStartIndex * sizeof(BattleScrollRowQuad) +
-            (u32)pDraw + 0x63D0))->x3 =
-            g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + g_BattleCommandQueue->actorIndex] +
-            g_BattleCommandQueue->actorIndex * 0x60 + 0x28;
-        ((volatile BattleScrollRowQuad *)(*(volatile s32 *)&g_BattlePrimStartIndex * sizeof(BattleScrollRowQuad) +
-            (u32)pDraw + 0x63D0))->y3 = 0x20;
-        g_BattleGraphicsWork[0x6414] = g_BattlePrimStartIndex;
-        g_BattleGraphicsWork[0x6415] = 1;
+        setXYWH(&((BattleDrawWorkBlock *)g_BattleGraphicsWork)->polys[g_BattlePrimStartIndex_words[0]],
+            g_BattleCommandQueue->actorIndex * 0x60 + (g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + g_BattleCommandQueue->actorIndex] + 0x10), 8, 0x18, 0x18);
+        ((BattleDrawWorkBlock *)g_BattleGraphicsWork)->context = g_BattlePrimStartIndex_words[0];
+        ((BattleDrawWorkBlock *)g_BattleGraphicsWork)->visible = 1;
         if ((g_BattleSlotEntries[g_BattleCommandQueue->actorIndex].flags & 0x2080) == 0 &&
             (g_BattleSlotEntries[g_BattleCommandQueue->actorIndex].unk04 & 0x1000) == 0) {
             if ((g_BattleSlotEntries[g_BattleCommandQueue->actorIndex].unk04 & 0x2000) == 0) {
@@ -844,20 +734,20 @@ void func_80071B94(u8 arg0) {
         BattleWaitWhileStateIs8();
         BattleClearAllSlotFlagB4();
         BattleSetOverlayArg(0);
-        for (i = 0, offset = 0; i < 8; i++, offset += 4) {
+        for (i = 0; i < 8; i++) {
             if (BattleMaskHasSlotBit(g_BattleActionSlotMask, (u8)(i + 3)) != 0) {
-                D_800C3D1A[offset] = 1;
+                D_800C3D1A[i].unk0 = 1;
             }
         }
         BattleRunActiveSlotScripts();
     }
     BattleApplyCharRedrawFlags();
     BattleApplyCommandCellFlags();
-    g_BattleGraphicsWork[0x6415] = 0;
+    ((BattleDrawWorkBlock *)g_BattleGraphicsWork)->visible = 0;
     for (i = 0, offset = 0; i < 0xB; i++, offset += 0x1C) {
-        ((u8 *)g_BattleCommandQueue)[i * 0x40 + 0x3C] = BattleBuildTargetCandidateListByRow(i);
+        g_BattleCommandQueue->rows[i].targetRow = BattleBuildTargetCandidateListByRow(i);
         D_800C3EBA[offset] =
-            BattleActorPosXGreaterThan(i, ((u8 *)g_BattleCommandQueue)[i * 0x40 + 0x3C]);
+            BattleActorPosXGreaterThan(i, g_BattleCommandQueue->rows[i].targetRow);
     }
     BattleLoadActorSlotAnimation(BattleFindMinValueOtherSlot(g_BattleCommandQueue->actorIndex));
     BattleClearCharRedrawFlags();
@@ -871,7 +761,6 @@ void func_80071B94(u8 arg0) {
     BattleResetActorCountdown();
     g_BattleCountdownsEnabled = 1;
 }
-#endif
 
 
 
