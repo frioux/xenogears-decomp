@@ -726,25 +726,14 @@ void MenuInitializeCursorPrims(void) {
         MenuSetPolyG4Gradient(&g_Menu->pCursorPrims->polyG4s[i], 0x80, 0x80, 0);
         SetSemiTrans(&g_Menu->pCursorPrims->polyG4s[i], 1);
         SetLineF3(&g_Menu->pCursorPrims->lines1[i]);
-        ((LINE_F3*)(i * sizeof(LINE_F3) + (u32)g_Menu->pCursorPrims->lines1))->r0 = 0;
-        ((LINE_F3*)(i * sizeof(LINE_F3) + (u32)g_Menu->pCursorPrims->lines1))->g0 = 0x40;
-        ((LINE_F3*)(i * sizeof(LINE_F3) + (u32)g_Menu->pCursorPrims->lines1))->b0 = 0;
+        setRGB0(&g_Menu->pCursorPrims->lines1[i], 0, 0x40, 0);
         SetLineF3(&g_Menu->pCursorPrims->lines2[i]);
-        ((LINE_F3*)(i * sizeof(LINE_F3) + (u32)g_Menu->pCursorPrims->lines2))->r0 = 0;
-        ((LINE_F3*)(i * sizeof(LINE_F3) + (u32)g_Menu->pCursorPrims->lines2))->g0 = 0x40;
-        ((LINE_F3*)(i * sizeof(LINE_F3) + (u32)g_Menu->pCursorPrims->lines2))->b0 = 0;
+        setRGB0(&g_Menu->pCursorPrims->lines2[i], 0, 0x40, 0);
         SetPolyF4(&g_Menu->pCursorPrims->polysDimEffect[i]);
-        ((POLY_F4*)(i * sizeof(POLY_F4) + (u32)g_Menu->pCursorPrims->polysDimEffect))->x0 = 0;
-        ((POLY_F4*)(i * sizeof(POLY_F4) + (u32)g_Menu->pCursorPrims->polysDimEffect))->y0 = 0;
-        ((POLY_F4*)(i * sizeof(POLY_F4) + (u32)g_Menu->pCursorPrims->polysDimEffect))->x1 = MENU_SCREEN_WIDTH;
-        ((POLY_F4*)(i * sizeof(POLY_F4) + (u32)g_Menu->pCursorPrims->polysDimEffect))->y1 = 0;
-        ((POLY_F4*)(i * sizeof(POLY_F4) + (u32)g_Menu->pCursorPrims->polysDimEffect))->x2 = 0;
-        ((POLY_F4*)(i * sizeof(POLY_F4) + (u32)g_Menu->pCursorPrims->polysDimEffect))->y2 = MENU_SCREEN_HEIGHT;
-        ((POLY_F4*)(i * sizeof(POLY_F4) + (u32)g_Menu->pCursorPrims->polysDimEffect))->x3 = MENU_SCREEN_WIDTH;
-        ((POLY_F4*)(i * sizeof(POLY_F4) + (u32)g_Menu->pCursorPrims->polysDimEffect))->y3 = MENU_SCREEN_HEIGHT;
-        ((POLY_F4*)(i * sizeof(POLY_F4) + (u32)g_Menu->pCursorPrims->polysDimEffect))->r0 = 0x80;
-        ((POLY_F4*)(i * sizeof(POLY_F4) + (u32)g_Menu->pCursorPrims->polysDimEffect))->g0 = 0x80;
-        ((POLY_F4*)(i * sizeof(POLY_F4) + (u32)g_Menu->pCursorPrims->polysDimEffect))->b0 = 0x80;
+        setXY4(&g_Menu->pCursorPrims->polysDimEffect[i],
+               0, 0, MENU_SCREEN_WIDTH, 0,
+               0, MENU_SCREEN_HEIGHT, MENU_SCREEN_WIDTH, MENU_SCREEN_HEIGHT);
+        setRGB0(&g_Menu->pCursorPrims->polysDimEffect[i], 0x80, 0x80, 0x80);
         SetSemiTrans(&g_Menu->pCursorPrims->polysDimEffect[i], 1);
         SetDrawMode(&g_Menu->pCursorPrims->drModes1[i], 0, 0, GetTPage(0, 0, 0x140, 0x80), &rect);
         SetDrawMode(&g_Menu->pCursorPrims->drawModeDimEffect[i], 0, 0, GetTPage(0, 2, 0x180, 0), &rect);

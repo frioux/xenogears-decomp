@@ -16,15 +16,21 @@ u8 MenuGetGearWeightClassExcess(u8 gearId) {
     }
     return value;
 }
-void MenuSetGearHpScaled(MenuDressingRoom* pDressingRoom, u8 gearId) {
-    u32 p;
-    u32 hp;
-    u16 value;
 
-    hp = g_GameState.gears[gearId].maxHp / 10 * 2 / 9;
-    p = (u32)pDressingRoom->pGearBlocks[gearId];
-    p = p + 0x5C8;
-    *(volatile u16*)(p + 0x24) = hp;
-    value = *(volatile u16*)(p + 0x24) / 10;
-    *(u16*)(p + 0x24) = value * 10;
+// One 0x28-byte action record of pDressingRoom->pGearBlocks[], as far as this unit
+// reaches (misc9 walks the same records; battle has them as BattleRow).
+typedef struct {
+    /* 0x00 */ u8 unk0[0x24];
+    /* 0x24 */ u16 fuelCost;
+    /* 0x26 */ u8 unk26[0x2];
+} MenuEquipmentSlotRecord; // Size: 0x28
+
+// Sets record 37's fuel cost to 1/45 of the gear's maxHp, rounded down to a multiple of ten.
+void MenuSetGearHpScaled(MenuDressingRoom* pDressingRoom, u8 gearId) {
+    MenuEquipmentSlotRecord* pRecord;
+
+    pRecord = (MenuEquipmentSlotRecord*)pDressingRoom->pGearBlocks[gearId];
+    pRecord += 37;
+    pRecord->fuelCost = g_GameState.gears[gearId].maxHp / 10 * 2 / 9;
+    pRecord->fuelCost = pRecord->fuelCost / 10 * 10;
 }

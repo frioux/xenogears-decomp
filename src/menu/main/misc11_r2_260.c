@@ -1,7 +1,8 @@
 #include "common.h"
 
+#include "menu/prim_buffer.h"
+#include "menu/save_slot.h"
 #include "system/menu.h"
-
 
 // Byte sizes of the two menu scratch buffers this unit allocates: one prim block
 // per character cell (g_Menu->pCellPrimBlocks) and g_Menu->pPrimBuffer.
@@ -59,93 +60,54 @@ void MenuSetQuadVertices(SVECTOR* pVertices, u16 x, u16 y, u16 width, u16 height
 extern u16 g_MenuCellPrimXs[];
 extern u16 g_MenuCellPrimYs[];
 
-// Byte-identical to retail under gcc 2.6.0 (572 bytes, word for word). gcc 2.7.2's
-// loop.c moves the POLY_F4 colour 0x80 out of the loop whatever the C says
-// (threshold * savings * lifetime 28*1*3 = 84 >= the loop's 83 instructions), which
-// also costs the extra $s8 save and 8 bytes, so this run of the file is 2.6.0.
 void MenuInitializeCellQuadPrims(s32 index) {
-    u8* pBase;
+    MenuCellPrimBlock* pBlock;
     u16* pX;
     u16* pY;
     RECT rect;
     s32 i = 0;
-    s32 offset;
 
+    pBlock = (MenuCellPrimBlock*)g_Menu->pCellPrimBlocks[index];
     pX = &g_MenuCellPrimXs[index * 2];
-    pBase = (u8*)g_Menu->pCellPrimBlocks[index];
     pY = &g_MenuCellPrimYs[index * 2];
-    offset = 0xB0;
     for (; i < MENU_RENDER_CONTEXT_COUNT; i++) {
-        MenuInitializePolyFt4((POLY_FT4*)(pBase + i * 0x28));
-        ((POLY_FT4*)(pBase + i * 0x28))->x0 = pX[0];
-        ((POLY_FT4*)(pBase + i * 0x28))->y0 = pY[0];
-        ((POLY_FT4*)(pBase + i * 0x28))->x1 = pX[0] + MENU_CELL_SIZE;
-        ((POLY_FT4*)(pBase + i * 0x28))->y1 = pY[0];
-        ((POLY_FT4*)(pBase + i * 0x28))->x2 = pX[0];
-        ((POLY_FT4*)(pBase + i * 0x28))->y2 = pY[0] + MENU_CELL_SIZE;
-        ((POLY_FT4*)(pBase + i * 0x28))->x3 = pX[0] + MENU_CELL_SIZE;
-        ((POLY_FT4*)(pBase + i * 0x28))->y3 = pY[0] + MENU_CELL_SIZE;
-        ((POLY_FT4*)(pBase + i * 0x28))->tpage = GetTPage(0, 0, 0x140, 0x80);
-        SetPolyF4((POLY_F4*)(pBase + offset));
-        ((POLY_F4*)(pBase + i * 0x18 + 0xB0))->r0 = 0x80;
-        ((POLY_F4*)(pBase + i * 0x18 + 0xB0))->g0 = 0x80;
-        ((POLY_F4*)(pBase + i * 0x18 + 0xB0))->b0 = 0x80;
-        SetSemiTrans((POLY_F4*)(pBase + offset), 1);
-        ((POLY_F4*)(pBase + i * 0x18 + 0xB0))->x0 = pX[0];
-        ((POLY_F4*)(pBase + i * 0x18 + 0xB0))->y0 = pY[0];
-        ((POLY_F4*)(pBase + i * 0x18 + 0xB0))->x1 = pX[0] + MENU_CELL_SIZE;
-        ((POLY_F4*)(pBase + i * 0x18 + 0xB0))->y1 = pY[0];
-        ((POLY_F4*)(pBase + i * 0x18 + 0xB0))->x2 = pX[0];
-        ((POLY_F4*)(pBase + i * 0x18 + 0xB0))->y2 = pY[0] + MENU_CELL_SIZE;
-        ((POLY_F4*)(pBase + i * 0x18 + 0xB0))->x3 = pX[0] + MENU_CELL_SIZE;
-        ((POLY_F4*)(pBase + i * 0x18 + 0xB0))->y3 = pY[0] + MENU_CELL_SIZE;
-        offset += 0x18;
-        MenuSetQuadVertices((SVECTOR*)(pBase + 0xE0), pX[0], pY[0], MENU_CELL_SIZE, MENU_CELL_SIZE);
+        MenuInitializePolyFt4(&pBlock->quads[i]);
+        setXY4(&pBlock->quads[i], pX[0], pY[0], pX[0] + MENU_CELL_SIZE, pY[0],
+                   pX[0], pY[0] + MENU_CELL_SIZE, pX[0] + MENU_CELL_SIZE, pY[0] + MENU_CELL_SIZE);
+        pBlock->quads[i].tpage = GetTPage(0, 0, 0x140, 0x80);
+        SetPolyF4(&pBlock->shades[i]);
+        setRGB0(&pBlock->shades[i], 0x80, 0x80, 0x80);
+        SetSemiTrans(&pBlock->shades[i], 1);
+        setXY4(&pBlock->shades[i], pX[0], pY[0], pX[0] + MENU_CELL_SIZE, pY[0],
+                   pX[0], pY[0] + MENU_CELL_SIZE, pX[0] + MENU_CELL_SIZE, pY[0] + MENU_CELL_SIZE);
+        MenuSetQuadVertices(pBlock->quadVerts, pX[0], pY[0], MENU_CELL_SIZE, MENU_CELL_SIZE);
     }
     rect.y = 0;
     rect.x = 0;
     rect.h = 0x100;
     rect.w = 0x100;
-    SetDrawMode((DR_MODE*)(pBase + 0x140), 0, 0, GetTPage(0, 2, 0x140, 0x80), &rect);
-    SetDrawMode((DR_MODE*)(pBase + 0x14C), 0, 0, GetTPage(0, 2, 0x140, 0x80), &rect);
+    SetDrawMode(&pBlock->drawModes[0], 0, 0, GetTPage(0, 2, 0x140, 0x80), &rect);
+    SetDrawMode(&pBlock->drawModes[1], 0, 0, GetTPage(0, 2, 0x140, 0x80), &rect);
 }
 
 void MenuInitializeCellLinePrims(s32 index) {
-    u8* pBase;
+    MenuCellPrimBlock* pBlock;
     u16* pX;
     u16* pY;
-    s32 offA;
-    s32 offB;
     s32 i;
 
-    pBase = (u8*)g_Menu->pCellPrimBlocks[index];
+    pBlock = (MenuCellPrimBlock*)g_Menu->pCellPrimBlocks[index];
     pX = &g_MenuCellPrimXs[index * 2];
     pY = &g_MenuCellPrimYs[index * 2];
     for (i = 0; i < MENU_RENDER_CONTEXT_COUNT; i++) {
-        offA = i * 0x18 + 0x50;
-        offB = i * 0x18 + 0x80;
-        SetLineF3((LINE_F3*)(pBase + offA));
-        ((LINE_F3*)(pBase + i * 0x18 + 0x50))->r0 = 0;
-        ((LINE_F3*)(pBase + i * 0x18 + 0x50))->g0 = 0xFF;
-        ((LINE_F3*)(pBase + i * 0x18 + 0x50))->b0 = 0;
-        ((LINE_F3*)(pBase + i * 0x18 + 0x50))->x0 = pX[0];
-        ((LINE_F3*)(pBase + i * 0x18 + 0x50))->y0 = pY[0];
-        ((LINE_F3*)(pBase + i * 0x18 + 0x50))->x1 = pX[0] + MENU_CELL_SIZE;
-        ((LINE_F3*)(pBase + i * 0x18 + 0x50))->y1 = pY[0];
-        ((LINE_F3*)(pBase + i * 0x18 + 0x50))->x2 = pX[0] + MENU_CELL_SIZE;
-        ((LINE_F3*)(pBase + i * 0x18 + 0x50))->y2 = pY[0] + MENU_CELL_SIZE;
-        MenuSetQuadVertices((SVECTOR*)(pBase + 0x100), pX[0], pY[0], MENU_CELL_SIZE, MENU_CELL_SIZE);
-        SetLineF3((LINE_F3*)(pBase + offB));
-        ((LINE_F3*)(pBase + i * 0x18 + 0x80))->r0 = 0;
-        ((LINE_F3*)(pBase + i * 0x18 + 0x80))->g0 = 0xFF;
-        ((LINE_F3*)(pBase + i * 0x18 + 0x80))->b0 = 0;
-        ((LINE_F3*)(pBase + i * 0x18 + 0x80))->x0 = pX[0];
-        ((LINE_F3*)(pBase + i * 0x18 + 0x80))->y0 = pY[0];
-        ((LINE_F3*)(pBase + i * 0x18 + 0x80))->x1 = pX[0];
-        ((LINE_F3*)(pBase + i * 0x18 + 0x80))->y1 = pY[0] + MENU_CELL_SIZE;
-        ((LINE_F3*)(pBase + i * 0x18 + 0x80))->x2 = pX[0] + MENU_CELL_SIZE;
-        ((LINE_F3*)(pBase + i * 0x18 + 0x80))->y2 = pY[0] + MENU_CELL_SIZE;
-        MenuSetQuadVertices((SVECTOR*)(pBase + 0x120), pX[0], pY[0], MENU_CELL_SIZE, MENU_CELL_SIZE);
+        SetLineF3(&pBlock->lines[0][i]);
+        setRGB0(&pBlock->lines[0][i], 0, 0xFF, 0);
+        setXY3(&pBlock->lines[0][i], pX[0], pY[0], pX[0] + MENU_CELL_SIZE, pY[0], pX[0] + MENU_CELL_SIZE, pY[0] + MENU_CELL_SIZE);
+        MenuSetQuadVertices(pBlock->lineVerts[0], pX[0], pY[0], MENU_CELL_SIZE, MENU_CELL_SIZE);
+        SetLineF3(&pBlock->lines[1][i]);
+        setRGB0(&pBlock->lines[1][i], 0, 0xFF, 0);
+        setXY3(&pBlock->lines[1][i], pX[0], pY[0], pX[0], pY[0] + MENU_CELL_SIZE, pX[0] + MENU_CELL_SIZE, pY[0] + MENU_CELL_SIZE);
+        MenuSetQuadVertices(pBlock->lineVerts[1], pX[0], pY[0], MENU_CELL_SIZE, MENU_CELL_SIZE);
     }
 }
 void MenuCreateCellPrimBlocks(void) {
@@ -173,62 +135,34 @@ void MenuFreeCellPrimBlocks(void) {
 extern MenuGlyphCellPos D_801E9994[0x15];
 extern MenuGlyphCellPos D_801E99E8[2];
 
-// Byte-identical to retail under gcc 2.6.0 (708 bytes): only 2.6.0's local-alloc
-// coalesces the multiply-high temp with the quotient pseudo, so the mfhi lands in
-// $a1 as retail has it instead of $t0.
 void MenuInitializeGlyphQuadPrims(void) {
     MenuGlyphCellPos* pCellX;
     MenuGlyphCellPos* pCellY;
-    s32 offsetTmp;
-    s32 offset;
     s32 row;
     s32 col;
     s32 i;
     s32 j;
 
-    for (i = 0, pCellX = D_801E9994, pCellY = D_801E99E8;
-         i < (s32)ARRAY_COUNT(g_Menu->pCellPrimBlocks); i++) {
+    for (i = 0, pCellX = D_801E9994, pCellY = D_801E99E8; i < (s32)ARRAY_COUNT(g_Menu->pCellPrimBlocks); i++) {
         for (j = 0; j < MENU_RENDER_CONTEXT_COUNT; j++) {
-            offsetTmp = (i * 2 + j) * 0x28;
-            offset = offsetTmp;
-            MenuInitializePolyFt4((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer));
+            MenuInitializePolyFt4(&((MenuPrimBuffer*)g_Menu->pPrimBuffer)->glyphQuads[i * 2 + j]);
             row = i / MENU_GLYPH_ATLAS_COLUMN_COUNT;
-            col = i - row * MENU_GLYPH_ATLAS_COLUMN_COUNT;
-            ((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer))->x0 =
-                pCellX[col].coord + row * 8;
-            ((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer))->y0 = pCellY[row].coord;
-            ((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer))->x1 =
-                pCellX[col].coord + row * 8 + 0xC;
-            ((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer))->y1 = pCellY[row].coord;
-            ((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer))->x2 =
-                pCellX[col].coord + row * 8;
-            ((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer))->y2 = pCellY[row].coord + 0x10;
-            ((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer))->x3 =
-                pCellX[col].coord + row * 8 + 0xC;
-            ((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer))->y3 = pCellY[row].coord + 0x10;
-            ((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer))->u0 = (i % MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10;
-            ((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer))->v0 = (i / MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10 - 0x20;
-            ((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer))->u1 = (i % MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10 + 0xC;
-            ((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer))->v1 = (i / MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10 - 0x20;
-            ((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer))->u2 = (i % MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10;
-            ((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer))->v2 = (i / MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10 - 0x11;
-            ((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer))->u3 = (i % MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10 + 0xC;
-            ((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer))->v3 = (i / MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10 - 0x11;
-            ((POLY_FT4*)((u8*)g_Menu->pPrimBuffer + offset))->tpage = GetTPage(0, 0, 0x140, 0x80);
-            ((POLY_FT4*)((u8*)g_Menu->pPrimBuffer + offset))->clut = GetClut(0, 0x1C0);
+            col = i % MENU_GLYPH_ATLAS_COLUMN_COUNT;
+            setXY4(&((MenuPrimBuffer*)g_Menu->pPrimBuffer)->glyphQuads[i * 2 + j],
+                   pCellX[col].coord + row * 8, pCellY[row].coord,
+                   pCellX[col].coord + row * 8 + 0xC, pCellY[row].coord,
+                   pCellX[col].coord + row * 8, pCellY[row].coord + 0x10,
+                   pCellX[col].coord + row * 8 + 0xC, pCellY[row].coord + 0x10);
+            setUV4(&((MenuPrimBuffer*)g_Menu->pPrimBuffer)->glyphQuads[i * 2 + j],
+                   (i % MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10, (i / MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10 - 0x20,
+                   (i % MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10 + 0xC, (i / MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10 - 0x20,
+                   (i % MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10, (i / MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10 - 0x11,
+                   (i % MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10 + 0xC, (i / MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10 - 0x11);
+            ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->glyphQuads[i * 2 + j].tpage = GetTPage(0, 0, 0x140, 0x80);
+            ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->glyphQuads[i * 2 + j].clut = GetClut(0, 0x1C0);
         }
     }
 }
-
-// The pair of highlight primitives this unit writes at the head of
-// g_Menu->pPrimBuffer, one per render context: a flat textured quad and the
-// Gouraud quad shaded behind it. The slot portrait prims follow at 0xA98
-// (see MenuDrawSlotSprite).
-typedef struct {
-    /* 0x0 */ u8 unk0[0xA00];
-    /* 0xA00 */ POLY_FT4 quads[2];
-    /* 0xA50 */ POLY_G4 shades[2];
-} MenuSlotQuads; // Size: 0xA98
 
 extern u16 D_801E99F0[];
 extern u16 D_801E99F8[];
@@ -238,37 +172,19 @@ void MenuInitializeSlotHighlightPrims(void) {
     s32 i;
 
     for (i = 0, pX = D_801E99F0; i < MENU_RENDER_CONTEXT_COUNT; i++) {
-        MenuInitializePolyFt4(&((MenuSlotQuads*)g_Menu->pPrimBuffer)->quads[i]);
-        ((POLY_FT4*)(i * 0x28 + 0xA00 + (u32)g_Menu->pPrimBuffer))->x0 = pX[0];
-        ((POLY_FT4*)(i * 0x28 + 0xA00 + (u32)g_Menu->pPrimBuffer))->y0 = D_801E99F8[0];
-        ((POLY_FT4*)(i * 0x28 + 0xA00 + (u32)g_Menu->pPrimBuffer))->x1 = pX[0] + 0x20;
-        ((POLY_FT4*)(i * 0x28 + 0xA00 + (u32)g_Menu->pPrimBuffer))->y1 = D_801E99F8[0];
-        ((POLY_FT4*)(i * 0x28 + 0xA00 + (u32)g_Menu->pPrimBuffer))->x2 = pX[0];
-        ((POLY_FT4*)(i * 0x28 + 0xA00 + (u32)g_Menu->pPrimBuffer))->y2 = D_801E99F8[0] + 0x20;
-        ((POLY_FT4*)(i * 0x28 + 0xA00 + (u32)g_Menu->pPrimBuffer))->x3 = pX[0] + 0x20;
-        ((POLY_FT4*)(i * 0x28 + 0xA00 + (u32)g_Menu->pPrimBuffer))->y3 = D_801E99F8[0] + 0x20;
-        ((MenuSlotQuads*)g_Menu->pPrimBuffer)->quads[i].tpage = GetTPage(0, 0, 0x140, 0x80);
-        SetPolyG4(&((MenuSlotQuads*)g_Menu->pPrimBuffer)->shades[i]);
-        ((POLY_G4*)(i * 0x24 + 0xA50 + (u32)g_Menu->pPrimBuffer))->r0 = 0x80;
-        ((POLY_G4*)(i * 0x24 + 0xA50 + (u32)g_Menu->pPrimBuffer))->g0 = 0;
-        ((POLY_G4*)(i * 0x24 + 0xA50 + (u32)g_Menu->pPrimBuffer))->b0 = 0x80;
-        ((POLY_G4*)(i * 0x24 + 0xA50 + (u32)g_Menu->pPrimBuffer))->r1 = 0;
-        ((POLY_G4*)(i * 0x24 + 0xA50 + (u32)g_Menu->pPrimBuffer))->g1 = 0;
-        ((POLY_G4*)(i * 0x24 + 0xA50 + (u32)g_Menu->pPrimBuffer))->b1 = 0x80;
-        ((POLY_G4*)(i * 0x24 + 0xA50 + (u32)g_Menu->pPrimBuffer))->r2 = 0x10;
-        ((POLY_G4*)(i * 0x24 + 0xA50 + (u32)g_Menu->pPrimBuffer))->g2 = 0;
-        ((POLY_G4*)(i * 0x24 + 0xA50 + (u32)g_Menu->pPrimBuffer))->b2 = 0x10;
-        ((POLY_G4*)(i * 0x24 + 0xA50 + (u32)g_Menu->pPrimBuffer))->r3 = 0;
-        ((POLY_G4*)(i * 0x24 + 0xA50 + (u32)g_Menu->pPrimBuffer))->g3 = 0;
-        ((POLY_G4*)(i * 0x24 + 0xA50 + (u32)g_Menu->pPrimBuffer))->b3 = 0x10;
-        ((POLY_G4*)(i * 0x24 + 0xA50 + (u32)g_Menu->pPrimBuffer))->x0 = 0;
-        ((POLY_G4*)(i * 0x24 + 0xA50 + (u32)g_Menu->pPrimBuffer))->y0 = 0x4A;
-        ((POLY_G4*)(i * 0x24 + 0xA50 + (u32)g_Menu->pPrimBuffer))->x1 = 0x140;
-        ((POLY_G4*)(i * 0x24 + 0xA50 + (u32)g_Menu->pPrimBuffer))->y1 = 0x4A;
-        ((POLY_G4*)(i * 0x24 + 0xA50 + (u32)g_Menu->pPrimBuffer))->x2 = 0;
-        ((POLY_G4*)(i * 0x24 + 0xA50 + (u32)g_Menu->pPrimBuffer))->y2 = 0x8A;
-        ((POLY_G4*)(i * 0x24 + 0xA50 + (u32)g_Menu->pPrimBuffer))->x3 = 0x140;
-        ((POLY_G4*)(i * 0x24 + 0xA50 + (u32)g_Menu->pPrimBuffer))->y3 = 0x8A;
+        MenuInitializePolyFt4(&((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slotHighlightQuads[i]);
+        setXY4(&((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slotHighlightQuads[i],
+               pX[0], D_801E99F8[0], pX[0] + 0x20, D_801E99F8[0],
+               pX[0], D_801E99F8[0] + 0x20, pX[0] + 0x20, D_801E99F8[0] + 0x20);
+        ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slotHighlightQuads[i].tpage = GetTPage(0, 0, 0x140, 0x80);
+        SetPolyG4(&((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slotHighlightShades[i]);
+        setRGB0(&((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slotHighlightShades[i], 0x80, 0, 0x80);
+        setRGB1(&((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slotHighlightShades[i], 0, 0, 0x80);
+        setRGB2(&((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slotHighlightShades[i], 0x10, 0, 0x10);
+        setRGB3(&((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slotHighlightShades[i], 0, 0, 0x10);
+        setXY4(&((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slotHighlightShades[i],
+               0, 0x4A, 0x140, 0x4A,
+               0, 0x8A, 0x140, 0x8A);
     }
 }
 
@@ -280,44 +196,10 @@ extern u8 g_MenuSlotNameTextureY[];
 extern u16 g_SystemPalette1;
 void MenuSetFt4QuadVertices(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
 
-// One party slot's prim context in the scratch prim buffer g_Menu->pPrimBuffer
-// (allocated in misc11's MenuAllocatePrimBuffer): the portrait quad, the slot label,
-// the six three-digit stat strings, the highlight quad, then the counts and render
-// contexts those strings were packed with.  The prims of one string hold two per
-// glyph, one per render context, which is what the [glyph][context] shapes are.
-typedef struct {
-    /* 0x000 */ POLY_FT4 portrait[2]; // Portrait quad, one prim per render context
-    /* 0x050 */ POLY_FT4 labelGlyphs[9][2];
-    /* 0x320 */ POLY_FT4 statGlyphs0[3][2];
-    /* 0x410 */ POLY_FT4 statGlyphs1[3][2];
-    /* 0x500 */ POLY_FT4 statGlyphs2[3][2];
-    /* 0x5F0 */ POLY_FT4 statGlyphs3[3][2];
-    /* 0x6E0 */ POLY_FT4 statGlyphs4[2][2];
-    /* 0x780 */ POLY_FT4 statGlyphs5[2][2];
-    /* 0x820 */ POLY_FT4 highlight[2];
-    /* 0x870 */ u8 statCount0;
-    /* 0x871 */ u8 statCount1;
-    /* 0x872 */ u8 statCount2;
-    /* 0x873 */ u8 statCount3;
-    /* 0x874 */ u8 statCount4;
-    /* 0x875 */ u8 statCount5;
-    /* 0x876 */ u_char labelRenderContext;
-    /* 0x877 */ u_char renderContext;
-    /* 0x878 */ u_char enabled; // Packed by MenuDrawCharacterSlots, 0 = the slot stays blank
-    /* 0x879 */ u_char highlightRenderContext;
-    /* 0x87A */ u_char labelGlyphCount;
-    /* 0x87B */ u8 pad87B;
-} MenuSlotPrimBlock; // Size: 0x87C
-
-typedef struct {
-    MenuSlotQuads quads;
-    MenuSlotPrimBlock slots[3];
-} MenuSlotScreenBuffer;
-
 // Lays out the three party slots' label glyphs, highlight quad and name texture.
 // The (u16)Xs[0] / Ys[0] reads (word arrays, truncated at the call) keep the
 // vertex arguments evaluated after the quad address, as retail does.
-#define SLOT (((MenuSlotScreenBuffer*)g_Menu->pPrimBuffer)->slots[j])
+#define SLOT (((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[j])
 void func_801E61B0(void) {
     s32 i;
     s32 j;
@@ -361,13 +243,8 @@ void MenuAllocatePrimBuffer(void) {
 }
 
 void MenuFreePrimBuffer(void) {
-    void* pMem;
-    MenuManager* pManager;
-
-    pMem = g_Menu->pPrimBuffer;
-    HeapFree(pMem);
-    pManager = g_Menu->pManager;
-    *(volatile u8*)&pManager->characterWindowBuilt = FALSE;
+    HeapFree(g_Menu->pPrimBuffer);
+    g_Menu->pManager->characterWindowBuilt = FALSE;
 }
 void MenuClearGlyphTexture(void) {
     RECT rect;
@@ -377,7 +254,7 @@ void MenuClearGlyphTexture(void) {
     rect.w = MENU_GLYPH_TEXTURE_WIDTH;
     rect.h = MENU_GLYPH_TEXTURE_HEIGHT;
     ClearImage(&rect, 0, 0, 0);
-    *(volatile u8*)&g_Menu->pManager->characterWindowBuilt = FALSE;
+    g_Menu->pManager->characterWindowBuilt = FALSE;
 }
 void MenuCompressGlyphRows(u8* p) {
     int i;
@@ -486,44 +363,33 @@ void MenuSetPlayTimeDigits(u32 value);
 extern s32 g_MenuPlayTimeQuadXs[];
 extern s32 D_801E9FE4[];
 
-void MenuBuildPlayTimePrims(u8* pArg) {
+void MenuBuildPlayTimePrims(MenuSaveSlot* pSave) {
     s32 i;
 
-    func_8002675C(g_Menu->resources, 0xEE,
-                  (POLY_FT4*)((u8*)g_Menu->pPrimBuffer + 0x240C),
+    func_8002675C(g_Menu->resources, 0xEE, ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->playTimeGlyphs[0],
                   g_Menu->renderContext, g_MenuPlayTimeQuadXs[0], 0x7A, 0x1000);
-    func_8002675C(g_Menu->resources, 0xEE,
-                  (POLY_FT4*)((u8*)g_Menu->pPrimBuffer + 0x24AC),
+    func_8002675C(g_Menu->resources, 0xEE, ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->playTimeGlyphs[2],
                   g_Menu->renderContext, D_801E9FE4[0], 0x7A, 0x1000);
-    MenuSetPlayTimeDigits(*(u32*)pArg);
+    MenuSetPlayTimeDigits(*(u32*)pSave);
     for (i = 0; i < (s32)ARRAY_COUNT(g_Menu->playTimeDigitIds); i++) {
-        func_8002675C(g_Menu->resources, g_Menu->playTimeDigitIds[i],
-                      (POLY_FT4*)((u8*)g_Menu->pPrimBuffer + 0x254C + i * 0x50),
+        func_8002675C(g_Menu->resources, g_Menu->playTimeDigitIds[i], ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->playTimeGlyphs[i + 4],
                       g_Menu->renderContext, g_MenuPlayTimeQuadXs[i + 2], 0x7A, 0x1000);
     }
-    func_8002675C(g_Menu->resources, 0x17,
-                  (POLY_FT4*)((u8*)g_Menu->pPrimBuffer + 0x2C7C),
-                  g_Menu->renderContext, 0x8, 0x66, 0x1000);
-    func_8002675C(g_Menu->resources, 0x32,
-                  (POLY_FT4*)((u8*)g_Menu->pPrimBuffer + 0x2CCC),
-                  g_Menu->renderContext, 0x10, 0x66, 0x1000);
-    func_8002675C(g_Menu->resources, (pArg[0x23] + 1) / 10,
-                  (POLY_FT4*)((u8*)g_Menu->pPrimBuffer + 0x2D1C),
+    func_8002675C(g_Menu->resources, 0x17, ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->unk2C7C[0], g_Menu->renderContext, 0x8,
+                  0x66, 0x1000);
+    func_8002675C(g_Menu->resources, 0x32, ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->unk2C7C[1], g_Menu->renderContext, 0x10,
+                  0x66, 0x1000);
+    func_8002675C(g_Menu->resources, (pSave->index + 1) / 10, ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->unk2C7C[2],
                   g_Menu->renderContext, 0x10, 0x6E, 0x1000);
-    func_8002675C(g_Menu->resources, (pArg[0x23] + 1) % 10,
-                  (POLY_FT4*)((u8*)g_Menu->pPrimBuffer + 0x2D6C),
+    func_8002675C(g_Menu->resources, (pSave->index + 1) % 10, ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->unk2C7C[3],
                   g_Menu->renderContext, 0x18, 0x6E, 0x1000);
 }
 
 extern u32 g_MenuSlotSpriteX[];
 extern u32 g_MenuSlotSpriteY[];
 
-void MenuDrawSlotSprite(u8 arg0, u8* pArg1) {
-    u8* pPrims;
-    u32 offset;
-
-    offset = sizeof(MenuSlotQuads) + arg0 * MENU_SLOT_PRIM_STRIDE;
-    pPrims = (u8*)(offset + (u32)g_Menu->pPrimBuffer);
-    func_8002675C(g_Menu->resources, (pArg1 + arg0)[0x1C] + MENU_TEX_CHARACTER_PORTRAITS_SMALL, pPrims,
-                  g_Menu->renderContext, g_MenuSlotSpriteX[arg0], g_MenuSlotSpriteY[arg0], 0x1000);
+void MenuDrawSlotSprite(u8 slot, MenuSaveSlot* pSave) {
+    func_8002675C(g_Menu->resources, pSave->characterIds[slot] + MENU_TEX_CHARACTER_PORTRAITS_SMALL,
+                  ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[slot].portrait, g_Menu->renderContext,
+                  g_MenuSlotSpriteX[slot], g_MenuSlotSpriteY[slot], 0x1000);
 }

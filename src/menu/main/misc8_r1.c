@@ -56,11 +56,12 @@ void MenuSetPolySemiTransGrey(P_TAG* pTag);
 
 s32 MenuBeginCardOperation(void) {
     MenuUnk2* pMenu;
-    s32 result = 1;
+    u_char result = 1;
 
     MenuCreateWindow2Strings(0x20);
     g_Menu->pManager->window2StringsActive = 1;
-    for (; g_Menu->transitionEffectState != 0; MenuRenderFrame()) {
+    while (g_Menu->transitionEffectState != 0) {
+        MenuRenderFrame();
     }
     g_Menu->menuUnk2->unk4FE7 = 1;
     MenuRenderFrame();

@@ -12,7 +12,7 @@
 
 void MenuParseNumberToDigits(u32 number);
 
-// A window's tween state, one per window: &((MenuWindowTween*)g_Menu->windowTweens)[index].
+// A window's tween state, one per window: see MenuWindowTweens.
 typedef struct {
     /* 0x00 */ s32 startX; // the window's x at offsetX == 0
     /* 0x04 */ s32 endX; // where the tween stops
@@ -27,6 +27,11 @@ typedef struct {
     /* 0x22 */ u8 stepCount; // steps taken per update
     /* 0x23 */ u8 isComplete; // set once the offset reaches its end
 } MenuWindowTween; // Size: 0x24
+
+// What g_Menu->windowTweens (declared as bytes in system/menu.h) holds.
+typedef struct {
+    /* 0x00 */ MenuWindowTween tweens[3];
+} MenuWindowTweens; // Size: 0x6C
 
 // The gear window's prim buffer (g_Menu->pGearWindowPrims): this unit only needs the copy
 // of the render context at its tail.
@@ -102,7 +107,6 @@ void MenuSetGearWindowWideNumber2Prims(u_char index, u_char characterId);
 void func_801D7884(u_char index, u_char characterId);
 
 void MenuSetCharacterWindowContents(u_char index, u_char characterId) {
-    MenuWindowTween* pTween;
     MenuCharacterWindow* pWindow;
     s32 x;
     s32 y;
@@ -110,10 +114,9 @@ void MenuSetCharacterWindowContents(u_char index, u_char characterId) {
     if (index == CHARACTER_ID_NONE) {
         return;
     }
-    pTween = &((MenuWindowTween*)(void*)g_Menu->windowTweens)[index];
     pWindow = g_Menu->characterWindows[index];
-    x = pTween->offsetX / 256 + pTween->startX;
-    y = pTween->offsetY / 256 + pTween->startY;
+    x = ((MenuWindowTweens*)g_Menu->windowTweens)->tweens[index].offsetX / 256 + ((MenuWindowTweens*)g_Menu->windowTweens)->tweens[index].startX;
+    y = ((MenuWindowTweens*)g_Menu->windowTweens)->tweens[index].offsetY / 256 + ((MenuWindowTweens*)g_Menu->windowTweens)->tweens[index].startY;
     MenuSetCharacterPortraitPrims(index, characterId, x, y);
     MenuSetCharacterWindowIcons(index, x, y);
     MenuSetCharacterHpDigits(index, characterId, x, y);
@@ -121,7 +124,7 @@ void MenuSetCharacterWindowContents(u_char index, u_char characterId) {
     MenuSetCharacterWideNumberDigits(index, characterId, x, y);
     MenuSetCharacterLevelDigits(index, characterId, x, y);
     g_Menu->pManager->shouldRenderCharacterWindows[index] = 1;
-    pWindow->renderContext = *(u8*)&g_Menu->renderContext;
+    pWindow->renderContext = g_Menu->renderContext;
 }
 // Gold window prims (g_Menu->pGoldWindow): the nine digit quads, the 'G' glyph quad
 // per render context and the digit count the quads are packed from.

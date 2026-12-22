@@ -1,14 +1,14 @@
 #include "common.h"
 
+#include "menu/gear_window.h"
+#include "menu/stat_prims.h"
 #include "psyq/libapi.h"
 #include "system/menu.h"
 #include "system/graphics.h"
 #include "psyq/libcd.h"
 
 #define MENU_STAT_BAR_WIDTH_MAX 6400 // width a stat value is scaled into, see the stat bar quads
-#define MENU_STAT_LABEL_ROW_COUNT 7 // stat rows in one stat group, and the ids each group of labels owns
 #define MENU_STAT_LABEL_SHADE 0x40 // grey the labels of every other stat row are shaded with
-#define MENU_STAT_LABEL_PRIM_STRIDE (sizeof(POLY_FT4) * 2) // one prim per render context, so a row of them is two prims apart
 #define MENU_STAT_BAR_QUAD_HEIGHT 6 // height of one stat bar quad
 // Digits MenuParseNumberToDigits leaves in the tail of g_Menu->digits that the
 // stat bar value and the delta beside it are drawn from.
@@ -101,72 +101,62 @@ void MenuSetQuadVertices(SVECTOR* pVertices, u16 x, u16 y, u16 width, u16 height
 void MenuSetPolySemiTransGrey(P_TAG* pTag);
 void ResourceHelperGetTexCoords(MenuResourceDirectory* pDir, u32 index, s32* pDirentCount, s32* pTexPageId, s32* pClutX, s32* pClutY, s32* pTexPageX, s32* pTexPageY);
 
-/* The two address shapes the gear window block needs, both measured:
-   the `tpage |= 0x20` read-modify-write only takes retail's base-first `addu`
-   with the double-negated offset (lever c-a-double-negated-offset-flips), and the
-   loop's four vertex reads only with a base pointer kept apart from the scaled
-   offset (lever b-pointer-local-holding-base). Spelling the block as a typed
-   POLY_FT4 struct measures 64.37% (592 bytes) - the pointer becomes a hoisted
-   loop-invariant - so the byte offsets stay casts here. */
 void MenuSetGearWindowQuads(s32 arg0, u_char arg1, u_char arg2) {
     u_char selected = (arg2 == 0);
-    u8* pEntry;
-    u8* pBase;
-    s32 off;
     s32 i;
 
-    ((u8*)g_Menu->pGearWindowPrims)[0x2AED] = 0;
+    GEAR_PRIMS->shoulderButtonPrimCount = 0;
     if (arg1 != 0) {
         for (i = 0; i < 2; i++) {
             func_8002675C(g_Menu->resources, g_MenuShoulderButtonIconTexIds[i],
-                          (POLY_FT4*)((u8*)g_Menu->pGearWindowPrims + 0x1E00 + i * 0x50),
-                          g_Menu->renderContext, 0x78 + i * 0x20, 0x5A, 0x1000);
-            off = (g_Menu->renderContext + i * MENU_RENDER_CONTEXT_COUNT) * 0x28;
-            pBase = (u8*)g_Menu->pGearWindowPrims;
-            pEntry = pBase + off;
-            MenuSetQuadVertices((SVECTOR*)((u8*)g_Menu->pGearWindowPrims + 0x2AA0 + i * 0x20),
-                          *(u16*)(pEntry + 0x1E08), *(u16*)(pEntry + 0x1E0A),
-                          *(u16*)(pEntry + 0x1E10) - *(u16*)(pEntry + 0x1E08),
-                          *(u16*)(pEntry + 0x1E22) - *(u16*)(pEntry + 0x1E0A));
+                          &GEAR_PRIMS->shoulderButtonPrims[i * 2], g_Menu->renderContext, 0x78 + i * 0x20, 0x5A,
+                          0x1000);
+            MenuSetQuadVertices(GEAR_PRIMS->shoulderButtonVerts[i],
+                                GEAR_PRIMS->shoulderButtonPrims[i * 2 + g_Menu->renderContext].x0,
+                                GEAR_PRIMS->shoulderButtonPrims[i * 2 + g_Menu->renderContext].y0,
+                                GEAR_PRIMS->shoulderButtonPrims[i * 2 + g_Menu->renderContext].x1 -
+                                    GEAR_PRIMS->shoulderButtonPrims[i * 2 + g_Menu->renderContext].x0,
+                                GEAR_PRIMS->shoulderButtonPrims[i * 2 + g_Menu->renderContext].y3 -
+                                    GEAR_PRIMS->shoulderButtonPrims[i * 2 + g_Menu->renderContext].y0);
         }
-        MenuSetPolySemiTransGrey((P_TAG*)((u8*)g_Menu->pGearWindowPrims + 0x1E00 + (g_Menu->renderContext + selected * MENU_RENDER_CONTEXT_COUNT) * 0x28));
-        *(u16*)((u8*)g_Menu->pGearWindowPrims - -((g_Menu->renderContext + selected * MENU_RENDER_CONTEXT_COUNT) * sizeof(POLY_FT4)) + 0x1E16) |= 0x20;
-        *(u8*)((u8*)g_Menu->pGearWindowPrims + (g_Menu->renderContext + selected * MENU_RENDER_CONTEXT_COUNT) * 0x28 + 0x1E04) = 0x20;
-        *(u8*)((u8*)g_Menu->pGearWindowPrims + (g_Menu->renderContext + selected * MENU_RENDER_CONTEXT_COUNT) * 0x28 + 0x1E05) = 0x20;
-        *(u8*)((u8*)g_Menu->pGearWindowPrims + (g_Menu->renderContext + selected * MENU_RENDER_CONTEXT_COUNT) * 0x28 + 0x1E06) = 0x20;
-        ((u8*)g_Menu->pGearWindowPrims)[0x2AEE] = *(u8*)&g_Menu->renderContext;
-        ((u8*)g_Menu->pGearWindowPrims)[0x2AED] = 2;
+        MenuSetPolySemiTransGrey((P_TAG*)&GEAR_PRIMS->shoulderButtonPrims[selected * 2 + g_Menu->renderContext]);
+        GEAR_PRIMS->shoulderButtonPrims[selected * 2 + g_Menu->renderContext].tpage |= 0x20;
+        setRGB0(&GEAR_PRIMS->shoulderButtonPrims[selected * 2 + g_Menu->renderContext], 0x20, 0x20, 0x20);
+        GEAR_PRIMS->shoulderButtonRenderContext = g_Menu->renderContext;
+        GEAR_PRIMS->shoulderButtonPrimCount = 2;
     }
 }
 
 void MenuSetStatRowLabelQuads(s32 x, s32 y, u_char statGroup) {
     s32 texCoords[6]; // Filled and ignored
-    s32 primOffset;
     s32 start;
     s32 i;
     s32 j;
 
-    ResourceHelperGetTexCoords(g_Menu->resources, MENU_TEX_STRING_DEFENSE, &texCoords[0], &texCoords[1], &texCoords[2], &texCoords[3], &texCoords[4], &texCoords[5]);
-    ((u8*)g_Menu->unk35C)[0x32F3] = 0;
+    ResourceHelperGetTexCoords(g_Menu->resources, MENU_TEX_STRING_DEFENSE, &texCoords[0], &texCoords[1], &texCoords[2],
+                               &texCoords[3], &texCoords[4], &texCoords[5]);
+    STAT_PRIMS->labelPrimCount = 0;
     for (i = 0; i < MENU_STAT_LABEL_ROW_COUNT - statGroup; i++) {
-        start = ((u8*)g_Menu->unk35C)[0x32F3];
-        ((u8*)g_Menu->unk35C)[0x32F3] += func_8002675C(g_Menu->resources, g_MenuStatRowLabelTexIds[statGroup * MENU_STAT_LABEL_ROW_COUNT + i], (POLY_FT4*)((u8*)g_Menu->unk35C + start * MENU_STAT_LABEL_PRIM_STRIDE), g_Menu->renderContext, x + g_MenuStatRowLabelOffsetX[i], y + g_MenuStatRowLabelOffsetY[i], 0x1000);
+        start = STAT_PRIMS->labelPrimCount;
+        STAT_PRIMS->labelPrimCount += func_8002675C(
+            g_Menu->resources, g_MenuStatRowLabelTexIds[statGroup * MENU_STAT_LABEL_ROW_COUNT + i],
+            &STAT_PRIMS->labelPrims[start * 2], g_Menu->renderContext, x + g_MenuStatRowLabelOffsetX[i],
+            y + g_MenuStatRowLabelOffsetY[i], 0x1000);
         if (i & 1) {
-            for (j = start; j < ((u8*)g_Menu->unk35C)[0x32F3]; j++) {
-                SetShadeTex((POLY_FT4*)((u8*)g_Menu->unk35C + (g_Menu->renderContext + j * MENU_RENDER_CONTEXT_COUNT) * sizeof(POLY_FT4)), 0);
-                ((POLY_FT4*)((u8*)g_Menu->unk35C + (g_Menu->renderContext + j * MENU_RENDER_CONTEXT_COUNT) * sizeof(POLY_FT4)))->r0 = MENU_STAT_LABEL_SHADE;
-                ((POLY_FT4*)((u8*)g_Menu->unk35C + (g_Menu->renderContext + j * MENU_RENDER_CONTEXT_COUNT) * sizeof(POLY_FT4)))->g0 = MENU_STAT_LABEL_SHADE;
-                ((POLY_FT4*)((u8*)g_Menu->unk35C + (g_Menu->renderContext + j * MENU_RENDER_CONTEXT_COUNT) * sizeof(POLY_FT4)))->b0 = MENU_STAT_LABEL_SHADE;
+            for (j = start; j < STAT_PRIMS->labelPrimCount; j++) {
+                SetShadeTex(&STAT_PRIMS->labelPrims[j * 2 + g_Menu->renderContext], 0);
+                setRGB0(&STAT_PRIMS->labelPrims[j * 2 + g_Menu->renderContext], MENU_STAT_LABEL_SHADE,
+                        MENU_STAT_LABEL_SHADE, MENU_STAT_LABEL_SHADE);
             }
         }
     }
-    for (i = 0; i < ((u8*)g_Menu->unk35C)[0x32F3]; i++) {
-        primOffset = (g_Menu->renderContext + i * MENU_RENDER_CONTEXT_COUNT) * sizeof(POLY_FT4);
-        MenuSetQuadVertices((SVECTOR*)((u8*)g_Menu->unk35C + 0x2420) + i * 4,
-                      ((POLY_FT4*)((u8*)g_Menu->unk35C + primOffset))->x0,
-                      ((POLY_FT4*)((u8*)g_Menu->unk35C + primOffset))->y0,
-                      ((POLY_FT4*)((u8*)g_Menu->unk35C + primOffset))->x1 - ((volatile POLY_FT4*)(primOffset + (u32)g_Menu->unk35C))->x0,
-                      ((POLY_FT4*)((u8*)g_Menu->unk35C + primOffset))->y3 - ((volatile POLY_FT4*)(primOffset + (u32)g_Menu->unk35C))->y0);
+    for (i = 0; i < STAT_PRIMS->labelPrimCount; i++) {
+        MenuSetQuadVertices(STAT_PRIMS->labelVerts[i], STAT_PRIMS->labelPrims[i * 2 + g_Menu->renderContext].x0,
+                            STAT_PRIMS->labelPrims[i * 2 + g_Menu->renderContext].y0,
+                            STAT_PRIMS->labelPrims[i * 2 + g_Menu->renderContext].x1 -
+                                STAT_PRIMS->labelPrims[i * 2 + g_Menu->renderContext].x0,
+                            STAT_PRIMS->labelPrims[i * 2 + g_Menu->renderContext].y3 -
+                                STAT_PRIMS->labelPrims[i * 2 + g_Menu->renderContext].y0);
     }
 }
 
@@ -262,7 +252,7 @@ void MenuSetStatBarValues(u_short arg0, u_short arg1, s32 arg2) {
     g_MenuStatBarDeltaWidth = MENU_STAT_BAR_WIDTH_MAX * (100 * g_MenuStatBarDelta / arg2) / 10000;
 }
 
-s32 MenuMaxStatValue(s32 unusedArg, volatile u16* p0, volatile u16* p1) {
+s32 MenuMaxStatValue(s32 unusedArg, u16* p0, u16* p1) {
     SVECTOR unusedFrame[3]; // original allocates a 0x18 frame it never writes
     u16 max = 0;
     s32 i;
@@ -282,30 +272,6 @@ s32 MenuMaxStatValue(s32 unusedArg, volatile u16* p0, volatile u16* p1) {
 
     return max;
 }
-
-// The stat value panel prims in g_Menu->unk35C (HeapAlloc(0x32F4) in misc10).
-typedef struct {
-    /* 0x0000 */ u8 unk0[0xEB0];
-    /* 0x0EB0 */ POLY_FT4 valuePrims[7][8];
-    /* 0x1770 */ POLY_FT4 deltaPrims[7][8];
-    /* 0x2030 */ POLY_G4 valueColors[7][2];
-    /* 0x2228 */ POLY_G4 deltaColors[7][2];
-    /* 0x2420 */ u8 unk2420[0x5E0];
-    /* 0x2A00 */ SVECTOR valueVerts[7][4][4];
-    /* 0x2D80 */ SVECTOR deltaVerts[7][4][4];
-    /* 0x3100 */ SVECTOR valueBar[7][4];
-    /* 0x31E0 */ SVECTOR deltaBar[7][4];
-    /* 0x32C0 */ u8 valueCount[7];
-    /* 0x32C7 */ u8 valueContext[7];
-    /* 0x32CE */ u8 deltaCount[7];
-    /* 0x32D5 */ u8 deltaContext[7];
-    /* 0x32DC */ u8 valueBarContext[7];
-    /* 0x32E3 */ u8 deltaBarContext[7];
-    /* 0x32EA */ u8 built[7];
-    /* 0x32F1 */ u8 unk32F1;
-    /* 0x32F2 */ u8 deltaDrawn;
-} MenuStatValuePrims;
-#define STAT_PRIMS ((MenuStatValuePrims*)g_Menu->unk35C)
 
 // Draws the stat bars of a stat panel: each row's value bar and digits and, when
 // arg3 is set, the delta bar and signed delta digits beside it. max is an array so
@@ -430,7 +396,7 @@ void MenuDrawStatTable(s32 arg0, u_char arg1, s32 arg2, s32 arg3) {
     MenuSetStatRowLabelQuads(width, height, value);
     func_801D8644(arg0, width, height, arg2, value);
     g_Menu->pManager->shouldRenderUnk35C = 1;
-    g_Menu->unk35C->renderContext = *(u_char*)&g_Menu->renderContext;
+    STAT_PRIMS->labelContext = g_Menu->renderContext;
 }
 
 void func_801D8EA4(u_char arg0, u_char arg1, u_char arg2, u_char arg3) {
@@ -532,14 +498,9 @@ void func_801D8EA4(u_char arg0, u_char arg1, u_char arg2, u_char arg3) {
             ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].polys[g_Menu->renderContext].tpage = GetTPage(0, 0, 0x180, 0);
             ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].polys[g_Menu->renderContext].clut =
                 ((g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].gearId + 0xB) & 1) ? g_SystemPalette2 : g_SystemPalette1;
-            ((POLY_FT4*)(g_Menu->renderContext * sizeof(POLY_FT4) + (u32)(((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings + i)))->u0 = D_801EA584[arg0] * 4;
-            ((POLY_FT4*)(g_Menu->renderContext * sizeof(POLY_FT4) + (u32)(((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings + i)))->v0 = g_MenuGlyphSjisTable[arg0 * 4];
-            ((POLY_FT4*)(g_Menu->renderContext * sizeof(POLY_FT4) + (u32)(((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings + i)))->u1 = D_801EA584[arg0] * 4 + 0x60;
-            ((POLY_FT4*)(g_Menu->renderContext * sizeof(POLY_FT4) + (u32)(((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings + i)))->v1 = g_MenuGlyphSjisTable[arg0 * 4];
-            ((POLY_FT4*)(g_Menu->renderContext * sizeof(POLY_FT4) + (u32)(((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings + i)))->u2 = D_801EA584[arg0] * 4;
-            ((POLY_FT4*)(g_Menu->renderContext * sizeof(POLY_FT4) + (u32)(((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings + i)))->v2 = g_MenuGlyphSjisTable[arg0 * 4] + FONT_LETTER_HEIGHT;
-            ((POLY_FT4*)(g_Menu->renderContext * sizeof(POLY_FT4) + (u32)(((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings + i)))->u3 = D_801EA584[arg0] * 4 + 0x60;
-            ((POLY_FT4*)(g_Menu->renderContext * sizeof(POLY_FT4) + (u32)(((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings + i)))->v3 = g_MenuGlyphSjisTable[arg0 * 4] + FONT_LETTER_HEIGHT;
+            setUV4(&((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].polys[g_Menu->renderContext],
+                   D_801EA584[arg0] * 4, g_MenuGlyphSjisTable[arg0 * 4], D_801EA584[arg0] * 4 + 0x60, g_MenuGlyphSjisTable[arg0 * 4],
+                   D_801EA584[arg0] * 4, g_MenuGlyphSjisTable[arg0 * 4] + FONT_LETTER_HEIGHT, D_801EA584[arg0] * 4 + 0x60, g_MenuGlyphSjisTable[arg0 * 4] + FONT_LETTER_HEIGHT);
             ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].width = 0x60;
         }
         MenuSetQuadVertices(((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].vertices, rowX,
