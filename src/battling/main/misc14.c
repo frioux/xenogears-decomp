@@ -4,6 +4,7 @@
 #include "system/memory.h"
 #include "system/archive.h"
 #include "system/model.h"
+#include "battling/actor.h"
 #include "battling/model.h"
 
 // .bss/.sdata of the overlay (supplied by splat's asm segments)
@@ -249,42 +250,42 @@ void BattleAttachActorPrims(BattleOrderingTablePair *pWork) {
     AddPrim(g_BattleRootOrderingTable, &pWork->drawAreas[g_BattleDrawBufferIndex]);
 }
 
-typedef struct {
-    /* 0x00 */ u32 pPartList;  // count word followed by the 0x10-byte part descriptors
-    /* 0x04 */ u32 pModelData; // base of the 0x38-byte model part records the descriptors index
-    /* 0x08 */ u32 pPointerList;
-    /* 0x0C */ u32 pImage;
-    /* 0x10 */ u32 pScript;      // installed as the actor's pScript (BattleInitActor)
-    /* 0x14 */ u32 pPartTimings; // installed as the actor's pPartTimings
-    /* 0x18 */ u32 pActions;     // installed as the actor's pActions
-    /* 0x1C */ u32 pSelf;
-    /* 0x20 */ u32 unk20;
-    /* 0x24 */ u32 unk24;
-} BattleModelBlockHeader; // Size: 0x28
+// BattleModelBlock.pPartList: a count word and that many part descriptors.
+typedef struct BattlePartSet {
+    /* 0x0 */ u32 count;
+    /* 0x4 */ BattlePartDesc descs[1];
+} BattlePartSet; // Size: 0x14
+
+// BattleModelBlock.pAnimScripts: a count word and that many script pointers, each
+// of which BattleDecodePartAnim decodes into one animation of the model.
+typedef struct BattleScriptTable {
+    /* 0x0 */ u32 count;
+    /* 0x4 */ void *pScripts[1];
+} BattleScriptTable; // Size: 0x8
 
 extern void BattleLoadImageWithTpageClut(void *pImg);
 
-BattleModelBlockHeader *BattleRelocateBlockPointers(BattleModelBlockHeader *pData) {
+BattleModelBlock *BattleRelocateBlockPointers(BattleModelBlock *pData) {
     s32 delta = (s32)pData - (s32)pData->pSelf;
     u32 *pSlot;
     u32 i;
 
-    pData->pSelf = (u32)pData;
-    pData->pPartList += delta;
+    pData->pSelf = pData;
+    pData->pPartList = (BattlePartSet *)((s32)pData->pPartList + delta);
     pData->pModelData += delta;
-    pData->pScript += delta;
-    pData->pPartTimings += delta;
-    pData->pActions += delta;
-    pData->unk20 += delta;
+    pData->pScript = (BattleActorScript *)((s32)pData->pScript + delta);
+    pData->pPartTimings = (BattlePartTiming *)((s32)pData->pPartTimings + delta);
+    pData->pActions = (BattleActionSlot *)((s32)pData->pActions + delta);
+    pData->pImage += delta;
     pData->unk24 += delta;
-    if (pData->pImage != 0) {
-        pData->pImage += delta;
-        BattleLoadImageWithTpageClut((void *)pData->pImage);
+    if (pData->pTimImage != NULL) {
+        pData->pTimImage += delta;
+        BattleLoadImageWithTpageClut(pData->pTimImage);
     }
-    if (pData->pPointerList != 0) {
-        pData->pPointerList += delta;
-        for (i = 1; i < ((u32 *)pData->pPointerList)[0] + 1; i++) {
-            pSlot = (u32 *)(i * 4 + pData->pPointerList);
+    if (pData->pAnimScripts != NULL) {
+        pData->pAnimScripts = (BattleScriptTable *)((s32)pData->pAnimScripts + delta);
+        for (i = 1; i < pData->pAnimScripts->count + 1; i++) {
+            pSlot = (u32 *)(i * 4 + (s32)pData->pAnimScripts);
             if (*pSlot != 0) {
                 *pSlot += delta;
             }
@@ -317,19 +318,6 @@ void BattleResetPartAnim(BattleAnim *pAnim) {
         pTrack++;
     }
 }
-
-// BattleModelBlockHeader::pPartList: a count word and that many part descriptors.
-typedef struct {
-    /* 0x0 */ u32 count;
-    /* 0x4 */ BattlePartDesc descs[1];
-} BattlePartSet; // Size: 0x14
-
-// BattleModelBlockHeader::pPointerList: a count word and that many script pointers, each
-// of which BattleDecodePartAnim decodes into one animation entry of the list.
-typedef struct {
-    /* 0x0 */ u32 count;
-    /* 0x4 */ void *pScripts[1];
-} BattleScriptTable; // Size: 0x8
 
 void BattleDecodePartAnim(BattleAnimSpec *pScript, BattleAnim *pAnim, BattleModelNode *pNode) {
     u32 base = (u32)pScript;
@@ -425,11 +413,11 @@ extern BattleModelPart *BattleCreateModelPart(void);
 extern void BattleAttachModelPart(BattleModelPart *pPart, ModelPart *pModelPart);
 extern void BattleDecodePartAnim(BattleAnimSpec *pScript, BattleAnim *pAnim, BattleModelNode *pNode);
 
-BattleModelNode *BattleCreateModelTree(BattleModelBlockHeader *pBlock) {
+BattleModelNode *BattleCreateModelTree(BattleModelBlock *pBlock) {
     BattleModelNode *pRoot;
     void *pData = pBlock->pModelData;
-    BattlePartSet *pParts = (BattlePartSet *)pBlock->pPartList;
-    BattleScriptTable *pScripts = (BattleScriptTable *)pBlock->pPointerList;
+    BattlePartSet *pParts = pBlock->pPartList;
+    BattleScriptTable *pScripts = pBlock->pAnimScripts;
     u32 count = pParts->count;
     BattlePartDesc *pDesc = pParts->descs;
     BattleModel *pModel;

@@ -4,6 +4,7 @@
 #include "psyq/inline_c.h"
 #include "system/memory.h"
 #include "battling/vblank.h"
+#include "battling/actor.h"
 
 // Packet word stores, as include/system/font.h's setXY0Fast / setUV0Fast family.
 #define Misc6SetXY0(p, _x0, _y0) *(u32*)&(p)->x0 = (_x0) | ((_y0) << 0x10)
@@ -53,8 +54,6 @@ extern s32 g_BattleTextEntryCursor;
 extern s32 g_BattleTextScale;
 extern s16 g_BattleTextCursorX;
 extern s16 g_BattleTextCursorY;
-extern u8 g_BattleActor0DustStepTimer;
-extern u8 g_BattleActor1DustStepTimer;
 extern u8 g_BattleTextSprite0Prim[];
 extern s32 g_BattleFrameCounter;
 
@@ -86,20 +85,11 @@ typedef struct {
 
 extern BattleDrawRecord g_BattleTextSpriteRecords[];
 
-// 0x20-byte entry of the g_BattleFighterActionRows table; BattleBuildFighterList reads only the s16 at 0x4.
-typedef struct {
-    /* 0x00 */ s16 scale;
-    /* 0x02 */ u8 pad2[2];
-    /* 0x04 */ s16 requiredProgress; // entry is queued once g_GameState.fieldScriptMemory[0] reaches it
-    /* 0x06 */ u8 unk6[0x1A];
-} BattleFilterEntry; // Size: 0x20
-
 // 0xC-byte record of one fighter; BattleBuildFighterList queues their addresses into g_BattleEntries.
 typedef struct {
     /* 0x00 */ u8 unk0[0xC];
 } BattleFighterRecord; // Size: 0xC
 
-extern BattleFilterEntry* g_BattleFighterActionRows;
 extern BattleFighterRecord g_BattleFighterRecords[];
 extern s32** g_BattleEntries;
 extern s32 g_BattleEntryCount;
@@ -298,8 +288,8 @@ void BattleClearSpriteTables(void) {
         g_BattleParticleSlots[i].y = 0;
         g_BattleParticleSlots[i].x = 0;
     }
-    g_BattleActor0DustStepTimer = 0;
-    g_BattleActor1DustStepTimer = 0;
+    g_BattleActor0.dustStepTimer = 0;
+    g_BattleActor1.dustStepTimer = 0;
     for (i = 0; i < BATTLE_SPRITE_ENTRY_MAX; i++) {
         g_BattleSpriteEntries[i].life = 0;
         g_BattleSpriteEntries[i].z = 0;

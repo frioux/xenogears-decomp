@@ -3,6 +3,7 @@
 #include "psyq/inline_c.h"
 #include "battling/vblank.h"
 #include "battling/option.h"
+#include "battling/actor.h"
 
 #define BATTLE_SPU_ADDR_BASE 0x60000
 #define BATTLE_SOUND_ID_NONE 0xFF
@@ -90,85 +91,6 @@ typedef struct {
     /* 0x10 */ BattleSoundPosition position;
     /* 0x20 */ u32* pPosition;
 } BattleSoundSlot; // Size: 0x24
-
-struct BattleActor;
-
-// The flags word at +0x2C of a BattleWork (see src/battling/main/misc18.c).
-typedef union {
-    /* 0x0 */ u32 flags;
-    /* 0x0 */ struct {
-        /* 0x0 */ u32 random : 8;
-        /* 0x0 */ u32 unk2C_8 : 1;
-        /* 0x0 */ u32 actionChance0Roll : 1;
-        /* 0x0 */ u32 actionChance1Roll : 1;
-        /* 0x0 */ u32 actionChance2Roll : 1;
-        /* 0x0 */ u32 attackRoll : 1;
-        /* 0x0 */ u32 setFlag2 : 1;
-        /* 0x0 */ u32 pad2C : 18;
-    } bits;
-    /* 0x0 */ struct {
-        /* 0x0 */ u16 pad2C;
-        /* 0x2 */ u8 effectReactCount;
-        /* 0x3 */ u8 pad2F;
-    } bytes;
-} BattleWorkFlags; // Size: 0x4
-
-// The per-slot action state the battle main loop runs on. +0x04 counts down to
-// the next state change and is stored as a byte elsewhere, so it is read
-// through a u16 here and compared signed. The names are the ones the same
-// struct carries in src/battling/main/misc18.c, which writes it.
-typedef struct {
-    /* 0x00 */ struct BattleActor* pOwner;
-    /* 0x04 */ u16 delay;
-    /* 0x06 */ u16 pad6;
-    /* 0x08 */ u8 state;
-    /* 0x09 */ u8 ticks;
-    /* 0x0A */ s16 targetAngle;
-    /* 0x0C */ s16 maxDistance;
-    /* 0x0E */ u8 setFlag8000;
-    /* 0x0F */ u8 difficulty;
-    /* 0x10 */ s32 actionChance0;
-    /* 0x14 */ s32 actionChance1;
-    /* 0x18 */ s32 actionChance2;
-    /* 0x1C */ s32 actionChance3;
-    /* 0x20 */ s32 phase;
-    /* 0x24 */ s32 breakThreshold;
-    /* 0x28 */ s32 actionDistance;
-    /* 0x2C */ BattleWorkFlags flags;
-    /* 0x30 */ u16 savedHitsTaken;
-    /* 0x32 */ u16 pad32;
-} BattleWork; // Size: 0x34
-
-// A battle participant as this unit drives it. Same layout as the BattleActor
-// in src/battling/main/misc18.c; the fields this unit does not read stay
-// opaque.
-typedef struct BattleActor {
-    /* 0x000 */ u8 unk0[0x48];
-    /* 0x048 */ s32 distance;
-    /* 0x04C */ u8 unk4C[0xC];
-    /* 0x058 */ s32 angle;
-    /* 0x05C */ u8 unk5C[0x3C];
-    /* 0x098 */ s32 stepForward;
-    /* 0x09C */ s32 stepBack;
-    /* 0x0A0 */ u8 unkA0[0x14];
-    /* 0x0B4 */ s16 gaugeValue;
-    /* 0x0B6 */ s16 gaugePoints;
-    /* 0x0B8 */ s16 prevGaugeValue;
-    /* 0x0BA */ s16 gaugeLevel;
-    /* 0x0BC */ s16 gaugeMax;
-    /* 0x0BE */ s16 breakThresholdOffset;
-    /* 0x0C0 */ u8 unkC0[0xC];
-    /* 0x0CC */ u16 sideBaseAngle;
-    /* 0x0CE */ s16 facingOffset;
-    /* 0x0D0 */ u32 flags;
-    /* 0x0D4 */ u8 unkD4[0x835];
-    /* 0x909 */ u8 typeId;
-    /* 0x90A */ u8 unk90A[0xCF2];
-    /* 0x15FC */ BattleWork* pWork;
-    /* 0x1600 */ u8 unk1600[0x64];
-    /* 0x1664 */ u8* pSoundTable;
-    /* 0x1668 */ u16 hitsTaken;
-} BattleActor; // Size: 0x166A
 
 extern BattleSoundSlot g_BattleSoundSlots[];
 
@@ -571,8 +493,8 @@ void BattleUpdateActorApproach(BattleActor* pActor, s16 targetAngle, s16 maxDist
     s32 canAdvance;
     s32 i;
 
-    step = pActor->stepForward;
-    backStep = pActor->stepBack;
+    step = pActor->inputRampStep;
+    backStep = pActor->inputDecayStep;
     if (pActor->flags & 0x100) {
         backStep = backStep * 2 / 3;
         canAdvance = 0;
@@ -592,7 +514,7 @@ void BattleUpdateActorApproach(BattleActor* pActor, s16 targetAngle, s16 maxDist
             }
         }
     }
-    pActor->angle = BattleStepAngleToward(pActor->angle, targetAngle, 0x40);
+    pActor->targetAngle = BattleStepAngleToward(pActor->targetAngle, targetAngle, 0x40);
     pActor->facingOffset = 0;
 }
 void BattleCheckStateAndSetDelay60(BattleActor* pActor, BattleWork* pWork) {
@@ -639,7 +561,7 @@ void BattleSetRandomFacingAround800(BattleActor* pActor, BattleWork* pWork) {
         return;
     }
     pWork->delay -= 1;
-    if ((s16)pWork->delay != -1) {
+    if (pWork->delay != -1) {
         return;
     }
     pWork->targetAngle = rand() % 0x600 + 0x500;
@@ -656,7 +578,7 @@ void BattleSetRandomFacingAround0(BattleActor* pActor, BattleWork* pWork) {
         return;
     }
     pWork->delay -= 1;
-    if ((s16)pWork->delay != -1) {
+    if (pWork->delay != -1) {
         return;
     }
     pWork->targetAngle = rand() % 0x600 - 0x300;
@@ -697,7 +619,7 @@ void BattleRunActorStateHandler(BattleActor* pActor) {
         break;
     default:
         pWork->delay -= 1;
-        if ((s16)pWork->delay != -1) {
+        if (pWork->delay != -1) {
             return;
         }
         break;

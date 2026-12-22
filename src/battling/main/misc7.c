@@ -3,7 +3,6 @@
 #include "system/archive.h"
 #include "psyq/libgpu.h"
 #include "system/controller.h"
-#include "battle/actor.h"
 #include "battling/actor.h"
 #include "battling/option.h"
 
@@ -65,14 +64,7 @@ extern u32 g_BattleDifficultyNames[];
 extern s32* g_BattleCurrentTextList;
 extern u8 g_BattleRubberBandEnabled;
 extern s32 g_BattleScreenCopyRequest;
-/* The actor, down to the one field this unit writes. */
-typedef struct {
-    /* 0x00 */ u8 pad0[0xD4];
-    /* 0xD4 */ ActorStateBits stateFlags;
-} Misc7Actor;
 
-extern Misc7Actor g_BattleActor0;
-extern Misc7Actor g_BattleActor1;
 extern s32 g_BattleRoundNumber;
 extern u8* g_BattleAiBehaviorNames[];
 extern u8 g_BattleFrameRateTable[];
@@ -142,8 +134,8 @@ void BattleResumeFromTextWindow(void) {
     BattleSetScreenMode(1);
     g_BattleCurrentTextList = 0;
     BattleClearTextSpriteEntries();
-    g_BattleActor1.stateFlags.prevMode = 3;
-    g_BattleActor0.stateFlags.prevMode = 3;
+    ((ActorStateBits*)&g_BattleActor1.stateFlags)->prevMode = 3;
+    ((ActorStateBits*)&g_BattleActor0.stateFlags)->prevMode = 3;
 }
 
 void BattleResetTextListState(void) {

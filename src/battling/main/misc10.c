@@ -62,8 +62,6 @@ extern u8* g_BattleSlotEntryBuffers[];
 extern s32 g_BattleSedsEntryId;
 extern s32 g_BattleAudioManagerEnabled;
 extern s32 g_BattlingAudioManager;
-extern u8 g_BattleSlot1EntryId;
-extern u8 g_BattleSlot0EntryId;
 extern u8 g_BattleRotatedPartModel[];
 extern u8 g_BattleControlFlags;
 extern s32 g_BattleMotionSpeedScale;
@@ -99,262 +97,9 @@ extern void BattleAttachActorPrims(void* pData);
 extern s32 BattleCheckActorBelowBreakThreshold(s32 arg0, s32 arg1);
 void BattleAddSharedPrim(void);
 
-// The header at the start of the block pData->pHeader points at, once
-// BattleRelocateBlockPointers has fixed up its +0x30 offset. It is the block the
-// actor's script pointer (+0x8FC) addresses, so the fields the units that read
-// the script name carry their names: src/battling/main/misc2.c's ActorScript (the
-// part indices, the two scales, the facing) and misc1.c's BattleActorScriptHeader (the
-// render pair).
-typedef struct {
-    /* 0x00 */ u8 basePartIndex;
-    /* 0x01 */ u8 partIndex0;
-    /* 0x02 */ u8 partIndex1;
-    /* 0x03 */ u8 radius;
-    /* 0x04 */ s16 vertexIndex0;
-    /* 0x06 */ s16 vertexIndex1;
-    /* 0x08 */ s16 baseVertexIndex;
-    /* 0x0A */ u8 pad0A[0x2];
-    /* 0x0C */ u16 speedScale; // 8.8 speed, copied into the actor's moveSpeed/moveSpeedBase
-    /* 0x0E */ u8 visiblePartCount;
-    /* 0x0F */ u8 stepScale; // copied into the actor's stepScale by misc2's BattleActorResetForRound
-    /* 0x10 */ u8 effectColorR;
-    /* 0x11 */ u8 effectColorG;
-    /* 0x12 */ u8 effectColorB;
-    /* 0x13 */ u8 pad13;
-    /* 0x14 */ s16 angleX;
-    /* 0x16 */ s16 angleYStep;
-    /* 0x18 */ s16 offsetY;
-    /* 0x1A */ s16 offsetZ;
-    /* 0x1C */ s16 modelColor;
-    /* 0x1E */ u16 angleY;
-    /* 0x20 */ u16 facing;
-    /* 0x22 */ u8 pad22[0x2];
-    // The actor's camera rig (misc2's BattleInitCameraAroundActor copies these into the
-    // g_BattleRender* globals BattleUpdateCameraPosition feeds to rcos/rsin).
-    /* 0x24 */ s16 cameraAngleOffset;
-    /* 0x26 */ s16 cameraYOffset;
-    /* 0x28 */ s16 cameraTargetYOffset;
-    /* 0x2A */ s16 cameraRadius;
-    /* 0x2C */ u8 pad2C[0x4];
-    /* 0x30 */ s32 visiblePartIndicesOffset; // byte offset of the sprite table from the block start
-} Misc10SpriteHeader; // Size: 0x34
-STATIC_ASSERT_SIZEOF(Misc10SpriteHeader, 0x34);
 
-// One 4-byte action slot of the block's +0x18 array; only the flag byte is read.
-typedef struct {
-    /* 0x0 */ u8 modelOffset;
-    /* 0x1 */ u8 lunge;
-    /* 0x2 */ u8 drawTrail;
-    /* 0x3 */ u8 flags;
-} Misc10ActionSlot; // Size: 0x4
 
-// One 0x20-byte entry of the g_BattleFighterActionRows table (the same table src/battling/
-// main/misc6.c calls BattleFilterEntry); +0xA holds one flag byte per action
-// slot and this unit counts 14 of them. The actor's pActionRow (+0x1600) is
-// &g_BattleFighterActionRows[typeId] (retail asm, BattleInitActor), so the fields misc2 and
-// misc18 read through their own pActionData at that same offset are this one.
-typedef struct {
-    /* 0x00 */ s16 scale; // the multiplier misc2's BattleActorBeginFrame applies to an action's points byte
-    /* 0x02 */ u8 pad02[0x2];
-    /* 0x04 */ s16 requiredProgress; // the word src/battling/main/misc6.c reads as the entry's progress gate
-    /* 0x06 */ u8 actionChances[0x4]; // one probability byte per action, copied out by misc18's BattleLoadWorkActionChances
-    /* 0x0A */ u8 slotFlags[0xE];
-    /* 0x18 */ u8 percent; // stored verbatim into the slot gauge's percent byte, and message 3 only swaps in its model while it is non-zero (misc2's BattleActionData)
-    /* 0x19 */ u8 pad19[0x7];
-} Misc10ActionRow; // Size: 0x20
 
-// The relocated resource block pData points at: the layout
-// BattleRelocateBlockPointers in src/battling/main/misc14.c fixes up, so each
-// pointer below is a byte offset from the block start before that call. The
-// three pointers at 0x00-0x08 are what that file's BattleCreateModelTree walks to
-// build the actor's nodes: the part descriptors, the model data they index and
-// the per-part animation list.
-typedef struct {
-    /* 0x00 */ u8* pPartList; // count word followed by 0x10-byte part descriptors
-    /* 0x04 */ u8* pModelData; // base of the 0x38-byte model part records
-    /* 0x08 */ u8* pAnimList; // count word followed by 0x14-byte entries
-    /* 0x0C */ u8* pTimImage; // TIM uploaded with the battle-wide tpage/clut (misc14's BattleRelocateBlockPointers)
-    /* 0x10 */ Misc10SpriteHeader* pHeader;
-    /* 0x14 */ u8* pPartTimings;
-    /* 0x18 */ Misc10ActionSlot* pActions;
-    /* 0x1C */ u32 pSelf; // the block's own address, the base every pointer above is rebased against
-    /* 0x20 */ u8* pImage;
-} Misc10Block; // Size: 0x24
-
-// A 32-bit component vector; the actor's position blocks are this wide.
-typedef struct {
-    /* 0x0 */ s32 x;
-    /* 0x4 */ s32 y;
-    /* 0x8 */ s32 z;
-    /* 0xC */ s32 w;
-} Vec4; // Size: 0x10
-STATIC_ASSERT_SIZEOF(Vec4, 0x10);
-
-// One of the actor's eight 0x44-byte effect slots; the layout and the names are
-// src/battling/main/misc2.c's, the unit that drives its fields.
-typedef struct {
-    /* 0x00 */ VECTOR pos;
-    /* 0x10 */ VECTOR prevPos;
-    /* 0x20 */ SVECTOR velocity;
-    /* 0x28 */ SVECTOR direction;
-    /* 0x30 */ u8 active;
-    /* 0x31 */ u8 scale;
-    /* 0x32 */ u8 drawKind;
-    /* 0x33 */ u8 mode;
-    /* 0x34 */ u8 pad34[0x4];
-    /* 0x38 */ s32 key;
-    /* 0x3C */ s16 percent;
-    /* 0x3E */ s16 dirWeight;
-    /* 0x40 */ s16 life;
-    /* 0x42 */ u8 pad42[0x2];
-} BattleEffectSlot; // Size: 0x44
-STATIC_ASSERT_SIZEOF(BattleEffectSlot, 0x44);
-
-// The model chain the actor's +0x5C pointer heads. That node's +0x4 is the
-// model record (src/battling/main/misc2.c reads the same field as the model),
-// the record's own +0x4 leads to the part data, and the part data's +0x30 is the
-// list of part nodes a created draw object joins.
-typedef struct {
-    /* 0x00 */ u8 unk00[0x30];
-    /* 0x30 */ void* pPartList;
-} Misc10PartData; // Size: 0x34
-
-typedef struct {
-    /* 0x0 */ u32 unk00;
-    /* 0x4 */ Misc10PartData* pPartData;
-} Misc10ModelRecord; // Size: 0x8
-
-typedef struct {
-    /* 0x0 */ u32 state; // which payload the node carries: 1 a model part, 2 an entry list, 5 a work block (misc13's BattleModelNode, whose BattleSetNode* helpers set it)
-    /* 0x4 */ Misc10ModelRecord* pModel;
-} Misc10ModelNode; // Size: 0x8
-
-// The per-frame display work the actor group owns (the pointer it carries at
-// +0x284): one ordering-table pointer per draw buffer. src/battling/main/misc9.c
-// declares the same block as Misc9DisplayWork.
-typedef struct {
-    /* 0x0 */ s32 unk0;
-    /* 0x4 */ u_long* pOt[2];
-} Misc10DisplayWork; // Size: 0xC
-
-// A battle participant as this unit drives it. The offsets are those of
-// src/battling/main/misc2.c's Actor, and the fields below carry its names.
-typedef struct {
-    /* 0x000 */ Vec4 position;
-    /* 0x010 */ s32 vx;
-    /* 0x014 */ s32 vy;
-    /* 0x018 */ s32 vz;
-    /* 0x01C */ u8 pad1C[0x4];
-    /* 0x020 */ s32 pushVx;
-    /* 0x024 */ s32 pushVy;
-    /* 0x028 */ s32 pushVz;
-    /* 0x02C */ u8 pad2C[0x4];
-    /* 0x030 */ s32 steerVx;
-    /* 0x034 */ s32 steerVy;
-    /* 0x038 */ s32 steerVz;
-    /* 0x03C */ u8 pad3C[0x4];
-    /* 0x040 */ s32 stepDistance;
-    /* 0x044 */ s32 steerSpeed;
-    /* 0x048 */ s32 distance;
-    /* 0x04C */ u8 modelIndex;
-    /* 0x04D */ u8 pad4D;
-    /* 0x04E */ u8 prevPartIndex;
-    /* 0x04F */ u8 animSpeed;
-    /* 0x050 */ s16 lastFrame;
-    /* 0x052 */ u8 animSpeedBonus;
-    /* 0x053 */ u8 pad53;
-    /* 0x054 */ s32 angle; // the actor's facing, added to the script's camera angle before rcos/rsin (misc2)
-    /* 0x058 */ u8* pTimData;
-    /* 0x05C */ Misc10ModelNode* pModelLink;
-    /* 0x060 */ u8* pObject;
-    /* 0x064 */ u8 pad64[0x8];
-    /* 0x06C */ Vec4 prevPosition; // the position x,y,z,pad copied here before the frame's movement
-    /* 0x07C */ u8* pPartTimings;
-    /* 0x080 */ Misc10ActionSlot* pActions;
-    /* 0x084 */ u8* pActionEntry; // the entry the move in progress selected (src/battling/main/misc2.c)
-    // Ramped 0..0x100 deflection of one input direction each: misc2's BattleUpdateActorMoveInput
-    // charges the direction the input selects and decays the other three.
-    /* 0x088 */ s32 inputLeft;
-    /* 0x08C */ s32 inputUp;
-    /* 0x090 */ s32 inputRight;
-    /* 0x094 */ s32 inputDown;
-    /* 0x098 */ s32 inputRampStep;
-    /* 0x09C */ s32 inputDecayStep;
-    /* 0x0A0 */ u8 padA0[0x8];
-    /* 0x0A8 */ s32 unkA8;
-    /* 0x0AC */ u8 padAC[0x4];
-    /* 0x0B0 */ s32 floorY;
-    /* 0x0B4 */ s16 gaugeValue;
-    /* 0x0B6 */ s16 gaugePoints;
-    /* 0x0B8 */ s16 prevGaugeValue;
-    /* 0x0BA */ s16 gaugeLevel;
-    /* 0x0BC */ s16 gaugeMax;
-    /* 0x0BE */ s16 breakThresholdOffset;
-    /* 0x0C0 */ u8 gaugeWidth;
-    /* 0x0C1 */ u8 prevGaugeWidth;
-    /* 0x0C2 */ u8 flashTimer;
-    /* 0x0C3 */ u8 actionPhaseTimer;
-    /* 0x0C4 */ u8 state;
-    /* 0x0C5 */ u8 actionPhase;
-    /* 0x0C6 */ u8 prevState;
-    /* 0x0C7 */ u8 padC7;
-    /* 0x0C8 */ s16 hitReactionTimer;
-    /* 0x0CA */ s16 knockbackTimer;
-    /* 0x0CC */ u16 sideBaseAngle;
-    /* 0x0CE */ s16 facingOffset;
-    /* 0x0D0 */ u32 flags;
-    /* 0x0D4 */ u32 stateFlags; // masked and tested by the movement code (src/battling/main/misc2.c)
-    /* 0x0D8 */ u8* pTarget;
-    /* 0x0DC */ u8 unk0DC[0x1A8];
-    /* 0x284 */ Misc10DisplayWork* pDisplayWork;
-    /* 0x288 */ u8 pad288[0x3BC];
-    /* 0x644 */ s32 gaugePercent;
-    /* 0x648 */ s32 facingAngle;
-    /* 0x64C */ BattleEffectSlot effectSlots[8];
-    /* 0x86C */ u8 pad86C[0x90];
-    /* 0x8FC */ u8* pScript;
-    /* 0x900 */ s16* pModelScriptOffsets; // one script offset per model index, the table right after the header
-    /* 0x904 */ u8* pVisiblePartIndices;
-    /* 0x908 */ u8 visiblePartCount;
-    /* 0x909 */ u8 typeId;
-    /* 0x90A */ u8 typeFlags;
-    /* 0x90B */ u8 timer; // counted down by the ground-effect pass (src/battling/main/misc2.c)
-    /* 0x90C */ s16 actionAngle; // latched when actionPhase 2 starts, copied into `angle` each frame (misc2's BattleActorUpdateVelocity)
-    /* 0x90E */ u8 savedModelIndex;
-    /* 0x90F */ u8 pad90F;
-    /* 0x910 */ u8 soundTimer; // frames left before the gauge sound repeats (src/battling/main/misc2.c)
-    /* 0x911 */ u8 flaggedActionCount;
-    /* 0x912 */ u8 unflaggedActionCount;
-    // 0x914..0x15D0 hold the action timers, the four bound/mid points, the part
-    // animation state, the message queue and the 0xC00 state record misc2's
-    // BattleActor names; this unit's own code stops at 0x912.
-    /* 0x913 */ u8 unk913[0xCC1];
-    /* 0x15D4 */ u8 effectColorR;
-    /* 0x15D5 */ u8 effectColorG;
-    /* 0x15D6 */ u8 effectColorB;
-    /* 0x15D7 */ u8 pad15D7;
-    /* 0x15D8 */ u8 pad15D8[0x10];
-    /* 0x15E8 */ s16 unk15E8;
-    /* 0x15EA */ s16 unk15EA;
-    /* 0x15EC */ s16 unk15EC; // read as two 16-bit words by misc2's BattleComputeScaledFieldDelta
-    /* 0x15EE */ s16 unk15EE;
-    /* 0x15F0 */ s16 stepScale; // from the script header's stepScale; multiplies the distance into stepDistance
-    /* 0x15F2 */ s16 moveSpeed;
-    /* 0x15F4 */ s16 moveSpeedBase;
-    /* 0x15F6 */ s16 unk15F6; // the round reset sets 0x100 here and 0 at the next word (misc2)
-    /* 0x15F8 */ s16 unk15F8;
-    /* 0x15FA */ u8 pad15FA[0x2];
-    /* 0x15FC */ void* pWork; // the per-slot work record the state handlers run on (misc17/misc18's pWork)
-    /* 0x1600 */ Misc10ActionRow* pActionRow;
-} Misc10Actor; // Size: 0x1604
-STATIC_ASSERT_SIZEOF(Misc10Actor, 0x1604);
-
-typedef struct {
-    /* 0x00 */ u8 unk00[0x44];
-    /* 0x44 */ s16 rotX;
-    /* 0x46 */ s16 rotY;
-    /* 0x48 */ s16 rotZ;
-} Misc10Draw; // Size: unknown
 
 typedef struct {
     /* 0x0 */ u16 entryIndex;
@@ -391,7 +136,7 @@ typedef struct {
 typedef struct {
     /* 0x0 */ u32 pointerCount; // ResolveArchiveEntryPointers fixes up this many relative pointers, the two below them
     /* 0x4 */ u8* pMessageStrings;
-    /* 0x8 */ Misc10ActionRow* pActionRows;
+    /* 0x8 */ BattleActionRow* pActionRows;
 } Misc10ArchiveHeader; // Size: 0xC
 
 // The battle texture archive BattleMain decompresses just before it calls the
@@ -407,9 +152,6 @@ typedef struct {
     /* 0x58 */ u_long* pHudTim[6];
 } Misc10TextureArchive; // Size: 0x70, the head of misc11's 0x94-byte archive
 
-extern Misc10ActionRow* g_BattleFighterActionRows;
-extern Misc10Actor g_BattleActor1;
-extern Misc10Actor g_BattleActor0;
 extern Misc10Resource g_BattleLoadResources[];
 extern Misc10Prim g_BattleSharedPrimBuffer[];
 
@@ -425,12 +167,7 @@ extern u8 g_BattleRubberBandEnabled;
 extern s32 g_BattleStateAdvanceRequested;
 extern s32 g_BattleSavedScreenMode;
 extern s32 g_BattleFrameCounter;
-extern s32 g_BattleActor1PosY;
-extern s32 g_BattleActor0PosY;
-extern s32 g_BattleActor1PosZ;
 extern s32 g_BattleResultSide;
-extern s16 g_BattleCombatant0DownCount;
-extern s16 g_BattleCombatant1DownCount;
 extern u8 g_BattleMessageWindow[];
 extern u16 g_C1ButtonState;
 extern u16 g_C2ButtonState;
@@ -446,12 +183,9 @@ extern s32 g_BattleStartEntry0;
 extern s32 g_BattleStartEntry1;
 extern void* g_BattleSlotEntryBuffer1;
 extern s32 g_BattleFloorOutlineArc;
-extern void* g_BattleActor0Node;
-extern void* g_BattleActor1Node;
-extern s32 g_BattleActor0PosZ;
 
-extern void* BattleCreateOrderingTablePair(s32 count);
-extern void* BattleCreateLightGroup(void* pParent);
+extern BattleOrderingTablePair* BattleCreateOrderingTablePair(s32 count);
+extern BattleLightGroup* BattleCreateLightGroup(BattleOrderingTablePair* pParent);
 extern void ModelPartResolvePointers(void* pModelPart);
 extern void ArchiveStartStreamQueue(void* pQueue, s32 arg1, s32 arg2);
 extern void BattleSetScreenResolution(s32 width, s32 height);
@@ -494,14 +228,14 @@ extern void BattleUpdateTextWindow(void);
 extern void ControllerMergeStates(void);
 extern void BattleYieldTask(void);
 extern void SystemStringUpdateAndDraw(void* pString, void* pOt, s32 arg);
-extern void BattleUpdateFight(void* pActor1, void* pActor0);
-extern void BattleOrbitCameraAroundCombatants(void* pActor1, void* pActor0);
-extern void BattleUpdateReplay(void* pActor1, void* pActor0);
-extern void BattleUpdateResultScreen(void* pActor1, void* pActor0);
-extern void BattleRenderCameraFrame(void* pScene);
-extern void BattleRenderLightGroupFrame(void* pScene);
-extern void BattleUpdateWinnerStatsScreen(void* pScene);
-extern void BattleClearLightGroupOrderingTable(void* pScene);
+extern void BattleUpdateFight(BattleActor* pActor1, BattleActor* pActor0);
+extern void BattleOrbitCameraAroundCombatants(BattleActor* pActor1, BattleActor* pActor0);
+extern void BattleUpdateReplay(BattleActor* pActor1, BattleActor* pActor0);
+extern void BattleUpdateResultScreen(BattleActor* pActor1, BattleActor* pActor0);
+extern void BattleRenderCameraFrame(BattleLightGroup* pScene);
+extern void BattleRenderLightGroupFrame(BattleLightGroup* pScene);
+extern void BattleUpdateWinnerStatsScreen(BattleLightGroup* pScene);
+extern void BattleClearLightGroupOrderingTable(BattleLightGroup* pScene);
 extern void BattleUpdateTutorialScreen(void);
 extern void BattleUpdateSpinCamera(s32 arg);
 extern void SetGeomScreen(long distance);
@@ -509,22 +243,22 @@ extern void FontSetColor(s32 red, s32 green, s32 blue);
 extern void FontSetPositionsByOffsetClamped(s32 offsetX, s32 offsetY);
 extern void BattleSetScreenTileBlack(void);
 extern void BattleSetScreenTileGrey(void);
-extern void BattleClearAndQueueActorPrims(void* pScene);
+extern void BattleClearAndQueueActorPrims(BattleLightGroup* pScene);
 extern char BattleResetForNextRound(void);
-extern void BattleEffectUploadClut(u8* pColor0, u8* pColor1);
-extern void BattleInitActor(Misc10Actor* pActor, Misc10Block* pData, s32 side);
+extern void BattleEffectUploadClut(CVECTOR* pColor0, CVECTOR* pColor1);
+extern void BattleInitActor(BattleActor* pActor, BattleModelBlock* pData, s32 side);
 
 extern void BattleSetTpageAndClut(s16 x, s16 y, s16 clutX, s16 clutY);
 extern void BattleClearTpageAndClut(void);
 extern void* BattleRelocateBlockPointers(void* pData);
-extern u8* BattleCreateModelTree(u8* pArg);
-extern u8* BattleSetActorSoundTable(Misc10Actor* pActor);
+extern BattleModelNode* BattleCreateModelTree(BattleModelBlock* pBlock);
+extern u8* BattleSetActorSoundTable(BattleActor* pActor);
 
-s32 BattleQueueActorPrims(Misc10Actor* pActor) {
-    Misc10DisplayWork* pWork = pActor->pDisplayWork;
+s32 BattleQueueActorPrims(BattleLightGroup* pGroup) {
+    BattleOrderingTablePair* pWork = pGroup->pOrderingTables;
 
-    BattleDrawEffectImage((u8*)pWork->pOt[g_BattleDrawBufferIndex] + 8, 0xC0, 0);
-    BattleDrawTextPrims((u8*)pWork->pOt[g_BattleDrawBufferIndex] + 4);
+    BattleDrawEffectImage(&pWork->pOt[g_BattleDrawBufferIndex][2], 0xC0, 0);
+    BattleDrawTextPrims(&pWork->pOt[g_BattleDrawBufferIndex][1]);
     BattleAttachActorPrims(pWork);
     BattleAddSharedPrim();
     return 0;
@@ -561,28 +295,28 @@ void BattleUpdateEffectTimer(void) {
     }
 }
 
-void BattleActorCreateRotatedPart(Misc10Actor* pActor) {
-    void* pPartList;
-    Misc10Draw* pObject;
-    u8* pModelPart;
+void BattleActorCreateRotatedPart(BattleActor* pActor) {
+    BattleModelNode* pParent;
+    BattleModelNode* pNode;
+    BattleModelPart* pModelPart;
 
-    pPartList = pActor->pModelLink->pModel->pPartData->pPartList;
-    pObject = BattleCreateObject();
+    pParent = pActor->pModelNode->payload.pModel->pNodes[12];
+    pNode = BattleCreateObject();
     pModelPart = BattleCreateModelPart();
-    BattleSetNodeModelPart(pObject, pModelPart);
+    BattleSetNodeModelPart(pNode, pModelPart);
     BattleAttachModelPart(pModelPart, g_BattleRotatedPartModel);
-    BattleAppendListEntry(pPartList, pObject);
-    pObject->rotY = BATTLE_ANGLE_THREE_QUARTER_TURN;
-    pObject->rotX = 0;
-    pObject->rotZ = BATTLE_ANGLE_QUARTER_TURN;
+    BattleAppendListEntry(pParent, pNode);
+    pNode->rotation.vy = BATTLE_ANGLE_THREE_QUARTER_TURN;
+    pNode->rotation.vx = 0;
+    pNode->rotation.vz = BATTLE_ANGLE_QUARTER_TURN;
 }
 
-void BattleInitActor(Misc10Actor* pActor, Misc10Block* pData, s32 side) {
+void BattleInitActor(BattleActor* pActor, BattleModelBlock* pData, s32 side) {
     RECT rect;
-    Misc10SpriteHeader* pHeader;
-    Misc10ActionSlot* pActions;
-    u8* pObj;
-    u8* pBuf;
+    BattleActorScript* pScript;
+    BattleActionSlot* pActions;
+    BattleModelNode* pObject;
+    void* pBuf; // the model tree, then the mirrored image
     u8* pSrc;
     u8* pRead;
     s32 col;
@@ -592,17 +326,17 @@ void BattleInitActor(Misc10Actor* pActor, Misc10Block* pData, s32 side) {
     ((ActorFlagBits*)&pActor->flags)->side = side;
     if (side != 0) {
         BattleSetTpageAndClut(0x380, 0, 0, 0x1FE);
-        pActor->pTarget = (u8*)&g_BattleActor1;
+        pActor->pTarget = &g_BattleActor1;
     } else {
         BattleSetTpageAndClut(0x3C0, 0, 0, 0x1FF);
-        pActor->pTarget = (u8*)&g_BattleActor0;
+        pActor->pTarget = &g_BattleActor0;
     }
     BattleRelocateBlockPointers(pData);
-    pBuf = (u8*)BattleCreateModelTree((u8*)pData);
-    pObj = (u8*)BattleCreateObject();
-    pActor->pObject = pObj;
-    BattleAppendListEntry(pObj, pBuf);
-    pActor->pModelLink = (Misc10ModelNode*)pBuf;
+    pBuf = BattleCreateModelTree(pData);
+    pObject = BattleCreateObject();
+    pActor->pObject = pObject;
+    BattleAppendListEntry(pObject, pBuf);
+    pActor->pModelNode = pBuf;
     pActor->pActionRow = &g_BattleFighterActionRows[pActor->typeId];
     pActor->typeFlags = 0;
     switch (pActor->typeId) {
@@ -628,21 +362,21 @@ void BattleInitActor(Misc10Actor* pActor, Misc10Block* pData, s32 side) {
         break;
     }
     BattleSetActorSoundTable(pActor);
-    pHeader = pData->pHeader;
-    pActor->pScript = (u8*)pHeader;
+    pScript = pData->pScript;
+    pActor->pScript = pScript;
     pActor->pPartTimings = pData->pPartTimings;
     pActions = pData->pActions;
-    pActor->pModelScriptOffsets = (s16*)&pHeader[1];
+    pActor->pModelScriptOffsets = (s16*)&pScript[1];
     pActor->pActions = pActions;
-    pActor->pVisiblePartIndices = (u8*)(pHeader->visiblePartIndicesOffset + (s32)pHeader);
-    pActor->visiblePartCount = pHeader->visiblePartCount;
-    pActor->effectColorR = pHeader->effectColorR;
-    pActor->effectColorG = pHeader->effectColorG;
-    pActor->effectColorB = pHeader->effectColorB;
+    pActor->pHiddenPartIndices = (u8*)(pScript->hiddenPartIndicesOffset + (s32)pScript);
+    pActor->hiddenPartCount = pScript->hiddenPartCount;
+    pActor->effectColor.r = pScript->effectColorR;
+    pActor->effectColor.g = pScript->effectColorG;
+    pActor->effectColor.b = pScript->effectColorB;
     pActor->flaggedActionCount = 0;
     pActor->unflaggedActionCount = 0;
-    for (i = 0; i < 0xE; i++) {
-        if (pActor->pActionRow->slotFlags[i] != 0) {
+    for (i = 0; i < BATTLE_ACTION_SLOT_COUNT; i++) {
+        if (pActor->pActionRow->actionPercents[i] != 0) {
             if (pActor->pActions[i].flags != 0) {
                 pActor->flaggedActionCount++;
             } else {
@@ -663,7 +397,7 @@ void BattleInitActor(Misc10Actor* pActor, Misc10Block* pData, s32 side) {
         LoadImage(&rect, (u_long*)(pData->pImage + 0x200));
     } else {
         pSrc = pData->pImage + 0x200;
-        pBuf = (u8*)HeapAlloc(0x1E4, 0);
+        pBuf = HeapAlloc(0x1E4, 0);
         pDst = pBuf;
         for (i = 0; i < 0x16; i++) {
             for (col = 0; col < 0x16; col++) {
@@ -711,9 +445,9 @@ void BattleSetBothSidesUser(void) {
 
 void BattleLoadSlotEntry(s32 slot, s32 entryId) {
     if (slot != 0) {
-        g_BattleSlot1EntryId = entryId;
+        g_BattleActor0.typeId = entryId;
     } else {
-        g_BattleSlot0EntryId = entryId;
+        g_BattleActor1.typeId = entryId;
     }
     if (g_BattleSlotEntryBuffers[slot] != NULL) {
         HeapFree(g_BattleSlotEntryBuffers[slot]);
@@ -764,7 +498,7 @@ s32 BattleCheckModeOver(void) {
 
 
 s32 BattleMain(void) {
-    void* pScene;
+    BattleLightGroup* pScene;
     Misc10ArchiveHeader* pArchive;
     Misc10Resource* pRes;
     u8* pBuf;
@@ -800,8 +534,8 @@ s32 BattleMain(void) {
     BattleEffectClearResourcePointers();
     g_BattleSlotEntryBuffer1 = NULL;
     g_BattleSlotEntryBuffers[0] = NULL;
-    g_BattleActor0Node = NULL;
-    g_BattleActor1Node = NULL;
+    g_BattleActor0.pObject = NULL;
+    g_BattleActor1.pObject = NULL;
     BattleFreeScreenBuffer(1);
     ArchiveCdDataSync(0);
     SoundAddSedsEntry(g_BattleSedsEntryId);
@@ -852,8 +586,8 @@ audioManagerReady:
 reinit:
     HeapFreeAllDelayedBlocks();
     idleTimer = BATTLE_IDLE_TIMEOUT;
-    BattleFreeNodeTree(g_BattleActor1Node);
-    BattleFreeNodeTree(g_BattleActor0Node);
+    BattleFreeNodeTree(g_BattleActor1.pObject);
+    BattleFreeNodeTree(g_BattleActor0.pObject);
     HeapFreeAllDelayedBlocks();
     BattleInitTextWindow();
     g_BattleEffectFrameTimer = 0xFF;
@@ -958,7 +692,7 @@ runLoop:
             }
             break;
         }
-        BattleQueueActorPrims((Misc10Actor*)pScene);
+        BattleQueueActorPrims(pScene);
         BattleYieldTask();
     }
 
@@ -978,11 +712,11 @@ done:
     HeapFree(g_BattleSlotEntryBuffer1);
     g_BattleSlotEntryBuffer1 = pBuf;
     BattleDrawEffectFrame();
-    BattleInitActor(&g_BattleActor1, (Misc10Block*)g_BattleSlotEntryBuffers[0], 0);
+    BattleInitActor(&g_BattleActor1, (BattleModelBlock*)g_BattleSlotEntryBuffers[0], 0);
     BattleDrawEffectFrame();
-    BattleInitActor(&g_BattleActor0, (Misc10Block*)g_BattleSlotEntryBuffer1, 1);
+    BattleInitActor(&g_BattleActor0, (BattleModelBlock*)g_BattleSlotEntryBuffer1, 1);
     BattleDrawEffectFrame();
-    BattleEffectUploadClut(&g_BattleActor1.effectColorR, &g_BattleActor0.effectColorR);
+    BattleEffectUploadClut(&g_BattleActor1.effectColor, &g_BattleActor0.effectColor);
     BattleSetScreenTileGrey();
     if (g_BattleEffectFrameTimer != 0) {
         g_BattleEffectImageActive = (u8*)1;
@@ -993,12 +727,12 @@ done:
 
 newRound:
     BattleResetForNextRound();
-    g_BattleActor1.position.x = 0x3E80;
-    g_BattleActor1PosY = 0;
-    g_BattleActor1PosZ = 0x3F80;
-    g_BattleActor0.position.x = 0x4080;
-    g_BattleActor0PosY = 0;
-    g_BattleActor0PosZ = 0x3F80;
+    g_BattleActor1.position.vx = 0x3E80;
+    g_BattleActor1.position.vy = 0;
+    g_BattleActor1.position.vz = 0x3F80;
+    g_BattleActor0.position.vx = 0x4080;
+    g_BattleActor0.position.vy = 0;
+    g_BattleActor0.position.vz = 0x3F80;
     for (;;) {
         FontSetColor(0, 0xFF, 0);
         g_BattleFrameWaitCount = 2;
@@ -1069,9 +803,9 @@ newRound:
             if (count == 0) {
                 goto romMatchOver;
             }
-            if (g_BattleCombatant1DownCount == count) {
+            if (g_BattleActor1.downCount == count) {
                 count = g_BattleOptionBytes.player1ComControlled;
-            } else if (g_BattleCombatant0DownCount == count) {
+            } else if (g_BattleActor0.downCount == count) {
                 count = g_BattleOptionBytes.player2ComControlled;
             } else {
                 goto romMatchOver;

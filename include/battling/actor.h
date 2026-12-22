@@ -2,10 +2,13 @@
 #define _XENO_BATTLING_ACTOR_H
 
 #include "common.h"
+#include "psyq/libgte.h"
+#include "psyq/libgpu.h"
+#include "battling/model.h"
+#include "battling/work.h"
 
 // The two flag words of a combatant (g_BattleActor0/g_BattleActor1): `flags` at +0xD0 and
-// `stateFlags` at +0xD4. Each unit declares the actor with the fields it uses; the words are
-// described here, as masks and as bitfields. A copy between fields and most constant field
+// `stateFlags` at +0xD4, as masks and as bitfields. A copy between fields and most constant field
 // writes only compile to retail's code when written as bitfield assignments.
 
 // flags bit 12: a new modelIndex was picked.
@@ -72,5 +75,411 @@ typedef struct {
     u32 litByAttacker : 1;
     u32 dashExhausted : 1;
 } ActorStateBits;
+
+// One action an actor can take, a row of its model block's action table.
+typedef struct {
+    /* 0x0 */ u8 modelOffset; // the animation is 0x12 + this; 0: no such action
+    /* 0x1 */ u8 lunge;
+    /* 0x2 */ u8 drawTrail;
+    /* 0x3 */ u8 flags;
+} BattleActionSlot; // Size: 0x4
+
+#define BATTLE_ACTION_SLOT_COUNT 14
+
+// What a fighter's actions do, one row per fighter type (g_BattleFighterActionRows).
+typedef struct {
+    /* 0x00 */ s16 scale; // the percentage actionPercents are scaled by
+    /* 0x02 */ u8 unk2[0x2];
+    /* 0x04 */ s16 requiredProgress; // the fighter is offered once g_GameState.fieldScriptMemory[0] reaches it
+    /* 0x06 */ u8 actionChances[4]; // copied into the BattleWork by BattleLoadWorkActionChances
+    /* 0x0A */ u8 actionPercents[BATTLE_ACTION_SLOT_COUNT]; // gauge percent action n + 1 takes; 0: not available
+    // The percent of the message 3 action, whose hits are effect slots; message 3 only swaps in
+    // its model while this is non-zero.
+    /* 0x18 */ u8 percent;
+    /* 0x19 */ u8 unk19[0x7];
+} BattleActionRow; // Size: 0x20
+
+extern BattleActionRow* g_BattleFighterActionRows;
+
+typedef struct {
+    /* 0x0 */ u8 frameLimit;
+    /* 0x1 */ u8 animSpeed;
+} BattlePartTiming; // Size: 0x2
+
+// The head of the script block of an actor's model block. One s16 script offset per model index
+// follows it (BattleActor.pModelScriptOffsets).
+typedef struct {
+    /* 0x00 */ u8 basePartIndex;
+    /* 0x01 */ u8 partIndex0;
+    /* 0x02 */ u8 partIndex1;
+    /* 0x03 */ u8 radius;
+    /* 0x04 */ s16 vertexIndex0;
+    /* 0x06 */ s16 vertexIndex1;
+    /* 0x08 */ s16 baseVertexIndex;
+    /* 0x0A */ u8 unkA[0x2];
+    /* 0x0C */ u16 speedScale; // 8.8, copied into the actor's speedScale and baseSpeedScale
+    /* 0x0E */ u8 hiddenPartCount;
+    /* 0x0F */ u8 stepScale;
+    /* 0x10 */ u8 effectColorR;
+    /* 0x11 */ u8 effectColorG;
+    /* 0x12 */ u8 effectColorB;
+    /* 0x13 */ u8 hitRadius; // of the hit tests in BattleActorResolveHits
+    // The result screen's view of the actor: BattleInitRenderScene copies these into the
+    // g_BattleRender* globals.
+    /* 0x14 */ s16 renderAngleX;
+    /* 0x16 */ s16 renderAngleYStep;
+    /* 0x18 */ s16 renderOffsetY;
+    /* 0x1A */ s16 renderOffsetZ;
+    /* 0x1C */ s16 renderModelScale;
+    /* 0x1E */ u16 renderAngleY;
+    /* 0x20 */ u16 modelScale; // BattleModel.scale during a round
+    /* 0x22 */ u8 unk22[0x2];
+    // The actor's camera rig: BattleInitCameraAroundActor copies these into the
+    // g_BattleCameraRig* globals, which BattleUpdateCameraPosition feeds to rcos/rsin to orbit the
+    // camera around the actor.
+    /* 0x24 */ s16 cameraAngleOffset;
+    /* 0x26 */ s16 cameraYOffset;
+    // The camera's look-at height: BattleUpdateCameraPosition subtracts it from the actor's y.
+    /* 0x28 */ s16 cameraTargetYOffset;
+    /* 0x2A */ s16 cameraRadius;
+    // Tested for zero to pick the scratch slot in BattleResetResultScene.
+    /* 0x2C */ s16 flags;
+    /* 0x2E */ u8 unk2E[0x2];
+    /* 0x30 */ s32 hiddenPartIndicesOffset; // from the start of this block
+} BattleActorScript; // Size: 0x34
+
+// One archive entry of a fighter: BattleRelocateBlockPointers rebases its pointers, which are
+// stored against the address in pSelf.
+typedef struct BattleModelBlock {
+    /* 0x00 */ struct BattlePartSet* pPartList;
+    /* 0x04 */ u8* pModelData; // the 0x38-byte ModelPart records the part descriptors index
+    /* 0x08 */ struct BattleScriptTable* pAnimScripts;
+    /* 0x0C */ u8* pTimImage; // a TIM, uploaded to the tpage and clut BattleSetTpageAndClut set
+    /* 0x10 */ BattleActorScript* pScript;
+    /* 0x14 */ BattlePartTiming* pPartTimings;
+    /* 0x18 */ BattleActionSlot* pActions;
+    /* 0x1C */ struct BattleModelBlock* pSelf;
+    /* 0x20 */ u8* pImage; // a 256-colour clut, then the 4bpp images BattleInitActor uploads
+    /* 0x24 */ u8* unk24;
+} BattleModelBlock; // Size: 0x28
+
+// The ring buffer of pending battle messages (32 entries): writeIdx advances on
+// a push, readIdx on a pop, and count holds the number queued.
+typedef struct {
+    /* 0x00 */ u8 buf[0x20];
+    /* 0x20 */ u8 writeIdx;
+    /* 0x21 */ u8 readIdx;
+    /* 0x22 */ u8 count;
+} BattleMessageQueue; // Size: 0x23
+
+// A projectile the message 3 action launches (BattleSpawnEffectSlot).
+typedef struct {
+    /* 0x00 */ VECTOR pos;
+    /* 0x10 */ VECTOR prevPos;
+    /* 0x20 */ SVECTOR velocity;
+    /* 0x28 */ SVECTOR direction;
+    /* 0x30 */ u8 active;
+    /* 0x31 */ u8 scale;
+    /* 0x32 */ u8 drawKind;
+    /* 0x33 */ u8 mode;
+    /* 0x34 */ s32 distance; // to the target's mid position
+    /* 0x38 */ s32 key;
+    /* 0x3C */ s16 percent;
+    /* 0x3E */ s16 dirWeight;
+    /* 0x40 */ s16 life;
+    /* 0x42 */ u8 pad42[0x2];
+} BattleEffectSlot; // Size: 0x44
+
+typedef union {
+    /* 0x0 */ u32 flags;
+    struct {
+        /* 0x0 */ u8 flags;
+        /* 0x1 */ u8 state;
+        /* 0x2 */ u8 actionId;
+        /* 0x3 */ u8 gaugePercent;
+    } byte;
+} BattleHitSlotFlags; // Size: 0x4
+
+// The edge an attack script entry sweeps through the air, between two model vertices, this frame
+// and the last (BattleActorProcessScriptAttack). The target tests the swept quad for a hit.
+typedef struct {
+    /* 0x00 */ VECTOR pos;
+    /* 0x10 */ VECTOR prevPos;
+    /* 0x20 */ VECTOR endPos;
+    /* 0x30 */ VECTOR prevEndPos;
+    /* 0x40 */ s16 soundId;
+    /* 0x42 */ u8 unk42;
+    /* 0x43 */ u8 partIndex;
+    /* 0x44 */ BattleHitSlotFlags slotFlags;
+    /* 0x48 */ u8 updatedFrame;
+    /* 0x4C */ s32 key;
+    /* 0x50 */ BattleActionSlot* pActionEntry;
+} BattleHitSlot; // Size: 0x54
+
+// One frame of an actor as a replay plays it back: BattleActor.pState and pNextState point at the
+// two records g_BattleStateSlotIndex selects.
+typedef struct {
+    /* 0x0 */ s16 x;
+    /* 0x2 */ s16 y;
+    /* 0x4 */ s16 z;
+    /* 0x6 */ s16 angle : 12;
+    /* 0x7 */ s16 modelChange : 1; // the animation restarts
+    /* 0x7 */ s16 dashing : 1;
+    /* 0x7 */ s16 spawningVertexEffects : 1;
+    /* 0x7 */ s16 shotFired : 1; // the message 3 attack launched its effect slot
+    /* 0x8 */ u8 index;
+    /* 0x9 */ u8 frameDelta;
+    /* 0xA */ u8 frameLimit;
+    /* 0xB */ s16 guarding : 1;
+} BattleReplayFrame; // Size: 0xC
+
+// The 0x10-byte block the reset zeroes at p + 0x15D8.
+typedef struct {
+    /* 0x0 */ s16 unk0;
+    /* 0x2 */ s16 unk2;
+    /* 0x4 */ s16 unk4;
+    /* 0x6 */ s16 unk6;
+    /* 0x8 */ s16 unk8;
+    /* 0xA */ s16 unkA;
+    /* 0xC */ s16 unkC;
+} UnkStruct1; // Size: 0xE
+
+// What the battle knows of each fighter type besides its action row, indexed by BattleActor.typeId.
+typedef struct {
+    /* 0x0 */ char* pName;
+    /* 0x4 */ s32 unk4;
+    /* 0x8 */ s32 unk8;
+} BattleResultRecord; // Size: 0xC
+
+extern BattleResultRecord g_BattleResultRecords[];
+
+typedef struct BattleActor {
+    /* 0x0000 */ VECTOR position;
+    // The three VECTOR triples below carry the Psy-Q VECTOR's unused fourth word at
+    // 0x1C/0x2C/0x3C: nothing in any binary accesses those, so they are pad.
+    /* 0x0010 */ s32 vx;
+    /* 0x0014 */ s32 vy;
+    /* 0x0018 */ s32 vz;
+    /* 0x001C */ u8 pad1C[0x4];
+    /* 0x0020 */ s32 pushVx;
+    /* 0x0024 */ s32 pushVy;
+    /* 0x0028 */ s32 pushVz;
+    /* 0x002C */ u8 pad2C[0x4];
+    /* 0x0030 */ s32 steerVx;
+    /* 0x0034 */ s32 steerVy;
+    /* 0x0038 */ s32 steerVz;
+    /* 0x003C */ u8 pad3C[0x4];
+    /* 0x0040 */ s32 stepDistance;
+    /* 0x0044 */ s32 steerSpeed;
+    /* 0x0048 */ s32 distance;
+    /* 0x004C */ u8 modelIndex;
+    /* 0x004D */ u8 pad4D;
+    /* 0x004E */ u8 prevPartIndex;
+    /* 0x004F */ u8 animSpeed;
+    /* 0x0050 */ s16 lastFrame;
+    // Added to animSpeed when the part animation advances (BattleActorUpdateAnimation);
+    // the movement sets it from the distance and the speed scale.
+    /* 0x0052 */ u8 animSpeedBonus;
+    /* 0x0053 */ u8 pad53;
+    /* 0x0054 */ s32 angle;
+    /* 0x0058 */ s32 targetAngle;
+    // The root node of the actor's model: BattleActorSetPartTransform copies the actor's
+    // position and angle into it every frame.
+    /* 0x005C */ BattleModelNode* pModelNode;
+    // The node BattleInitActor creates as pModelNode's parent: its local matrix is the camera's.
+    /* 0x0060 */ BattleModelNode* pObject;
+    /* 0x0064 */ u8 pad64[0x8];
+    /* 0x006C */ VECTOR prevPosition;
+    // The part timing table indexed by partIndex: a frame limit and a per-frame
+    // step per part, from the actor's model block (BattleInitActor).
+    /* 0x007C */ BattlePartTiming* pPartTimings;
+    /* 0x0080 */ BattleActionSlot* pActions;
+    /* 0x0084 */ BattleActionSlot* pActionEntry; // the action in progress
+    // Ramped 0..0x100 deflection of one input direction each: BattleUpdateActorMoveInput
+    // charges the direction a 0xF000 flag bit or the stick axis selects and
+    // decays the other three; (right - left, up - down) give distance and
+    // targetAngle.
+    /* 0x0088 */ s32 inputLeft;
+    /* 0x008C */ s32 inputUp;
+    /* 0x0090 */ s32 inputRight;
+    /* 0x0094 */ s32 inputDown;
+    // Per-frame charge and decay applied to those four ramps (BattleUpdateActorMoveInput).
+    /* 0x0098 */ s32 inputRampStep;
+    /* 0x009C */ s32 inputDecayStep;
+    /* 0x00A0 */ u8 padA0[0x8];
+    // The round reset stores 0x60 here; read nowhere.
+    /* 0x00A8 */ s32 unkA8;
+    /* 0x00AC */ u8 padAC[0x4];
+    /* 0x00B0 */ s32 floorY;
+    /* 0x00B4 */ s16 gaugeValue;
+    /* 0x00B6 */ s16 gaugePoints;
+    /* 0x00B8 */ s16 prevGaugeValue;
+    /* 0x00BA */ s16 gaugeLevel;
+    /* 0x00BC */ s16 gaugeMax;
+    /* 0x00BE */ s16 breakThresholdOffset;
+    /* 0x00C0 */ u8 gaugeWidth;
+    /* 0x00C1 */ u8 prevGaugeWidth;
+    /* 0x00C2 */ u8 flashTimer;
+    /* 0x00C3 */ u8 actionPhaseTimer;
+    /* 0x00C4 */ u8 state;
+    /* 0x00C5 */ u8 actionPhase;
+    /* 0x00C6 */ u8 prevState;
+    /* 0x00C7 */ u8 padC7;
+    // Frames of hit reaction left: BattleActorResolveHits sets it from the hit's amount,
+    // BattleUpdateActorStatus counts it down, and at zero hitReactionFrames is cleared and
+    // hitDir set to BATTLE_ACTOR_HIT_DIR_STOP.
+    /* 0x00C8 */ s16 hitReactionTimer;
+    /* 0x00CA */ s16 knockbackTimer;
+    // A 12-bit angle pair: facingOffset is always derived from sideBaseAngle (its
+    // negated value when the camera spin direction flips, itself otherwise, or
+    // sideBaseAngle + 0x800 in the round reset, which sets sideBaseAngle to
+    // -0x400/0x400 for the two sides) and BattleUpdateActorMoveInput adds facingOffset to the
+    // facings it computes.
+    /* 0x00CC */ s16 sideBaseAngle;
+    /* 0x00CE */ s16 facingOffset;
+    /* 0x00D0 */ u32 flags;
+    /* 0x00D4 */ u32 stateFlags;
+    /* 0x00D8 */ struct BattleActor* pTarget;
+    /* 0x00DC */ u8 padDC[0xC];
+    /* 0x00E8 */ s32 stateTimer;
+    /* 0x00EC */ u8 padEC[0x4];
+    /* 0x00F0 */ s16 hitReactionFrames;
+    // Rounds this actor was knocked out in; BattleUpdateWinnerStatsScreen prints it.
+    /* 0x00F2 */ s16 downCount;
+    // The round reset stores 1 here; read nowhere.
+    /* 0x00F4 */ s32 unkF4;
+    /* 0x00F8 */ u8 padF8[0x4];
+    /* 0x00FC */ s32 angleOffset;
+    /* 0x0100 */ s32 hitType;
+    /* 0x0104 */ BattleHitSlot slots[16];
+    /* 0x0644 */ s32 gaugePercent;
+    /* 0x0648 */ s32 facingAngle;
+    /* 0x064C */ BattleEffectSlot effectSlots[8];
+    /* 0x086C */ u8 pad86C[0x88];
+    // The distance from the actor to the nearest active effect slot and that slot,
+    // recorded every frame by BattleActorUpdateEffectSlots (0x10000 when none is active); the state
+    // handlers read the target's distance to tell whether it stands in an effect.
+    /* 0x08F4 */ s32 nearestEffectDistance;
+    /* 0x08F8 */ BattleEffectSlot* pNearestEffect;
+    /* 0x08FC */ BattleActorScript* pScript;
+    // One script offset per model index, the table right after the header: the part
+    // animation BattleActorRunModelScript indexes it with modelIndex to find the model's entry
+    // list in pScript.
+    /* 0x0900 */ s16* pModelScriptOffsets;
+    // The model nodes BattleUpdatePartDrawFlags hides, one byte each, from the script block.
+    /* 0x0904 */ u8* pHiddenPartIndices;
+    /* 0x0908 */ u8 hiddenPartCount;
+    /* 0x0909 */ u8 typeId;
+    // One bit per actor type (BattleInitActor stores them): bit 1 makes the
+    // actor queue message 5, bit 2 quadruples the gauge drain.
+    /* 0x090A */ u8 typeFlags;
+    // Set to 0xF while the flags word's 0x60000000 bits read 3 and counted down
+    // by BattleActorUpdateVertexPositionsAndEffects, which spawns the ground effect while it runs.
+    /* 0x090B */ u8 dustStepTimer;
+    // The angle held while actionPhase 2 plays: BattleActorUpdateVelocity latches the facing
+    // target here when the phase starts and copies it into `angle` every frame.
+    /* 0x090C */ s16 actionAngle;
+    // The model index in effect the last time it was recorded; the model's own
+    // animation decides when the actor may start moving.
+    /* 0x090E */ u8 savedModelIndex;
+    /* 0x090F */ u8 pad90F;
+    /* 0x0910 */ u8 soundTimer;
+    // The enabled actions whose action slot has flags set, and the others (BattleInitActor).
+    /* 0x0911 */ u8 flaggedActionCount;
+    /* 0x0912 */ u8 unflaggedActionCount;
+    /* 0x0913 */ u8 pad913;
+    // Counts down after an action entry was rejected; while it runs the queue is
+    // flushed each frame and no action is entered.
+    /* 0x0914 */ s16 actionWaitTimer;
+    // Set to 0x28 with stateTimer when a knockback begins (BattleActorBeginKnockback) and
+    // advanced by the same step as stateTimer in BattleActorResolveHits, but decremented
+    // per frame instead: while it reads >= 0x26 another hit knocks the actor back again
+    // (BattleActorUpdateHitReaction).
+    /* 0x0916 */ s16 knockbackReentryTimer;
+    // The actor's stage-light intensity, set when a hit lands on the actor and drained
+    // 0x18 a frame by BattleFadeActorLights.
+    /* 0x0918 */ u8 lightAlpha;
+    /* 0x0919 */ u8 pad919[0x3];
+    // The point the hit effect spawned at: BattleActorResolveHits stores the same words it
+    // copies into g_BattleEffectPos/Y/Z here.
+    /* 0x091C */ VECTOR effectPosition;
+    // One of the two world points whose y words bound the actor; 0x93C is the
+    // other of the pair.
+    /* 0x092C */ VECTOR baseVertexPos;
+    /* 0x093C */ VECTOR edgeMidPos;
+    // The midpoint of the two bound points above, word for word
+    // (BattleActorUpdateVertexPositionsAndEffects computes it on the way to prevEdgeMidPos).
+    /* 0x094C */ VECTOR midPosition;
+    /* 0x095C */ VECTOR prevEdgeMidPos;
+    // The y of the vertex each bound point came from, last frame
+    // (BattleActorUpdateVertexPositionsAndEffects compares them with a 6-unit tolerance).
+    /* 0x096C */ s16 prevVertex1Y;
+    /* 0x096E */ s16 prevVertex0Y;
+    /* 0x0970 */ s32 damage;
+    // Where the current hit landed, copied from the hit point or slot by
+    // BattleActorResolveHits; the actor is pushed away from it.
+    /* 0x0974 */ VECTOR hitPosition;
+    /* 0x0984 */ u8 pad984[0x14];
+    // The part animation's current frame and its per-call step, handed to
+    // BattleActorRunModelScript (BattleActorInitModelState).
+    /* 0x0998 */ s16 animFrame;
+    /* 0x099A */ s16 animFrameStep;
+    // The part animation's frame limit for this part and its 12.4 frame
+    // accumulator (BattleActorUpdateAnimation sets both).
+    /* 0x099C */ s16 frameLimit;
+    /* 0x099E */ s16 frameAccum;
+    /* 0x09A0 */ BattleMessageQueue messageQueue;
+    /* 0x09C3 */ u8 actionIndex;
+    /* 0x09C4 */ u8 pad9C4[0x8];
+    // One record per state the actor can be put in; g_BattleStateSlotIndex walks it
+    // a record at a time as the battle advances.
+    /* 0x09CC */ BattleReplayFrame stateSlots[256];
+    /* 0x15CC */ BattleReplayFrame* pState;
+    // The record after pState's, the one BattleUpdateReplay sets up for the next state.
+    /* 0x15D0 */ BattleReplayFrame* pNextState;
+    // The effect tint, copied from the script block's +0x10..+0x12 by BattleInitActor
+    // (handed to BattleEffectSetColor).
+    /* 0x15D4 */ CVECTOR effectColor;
+    /* 0x15D8 */ UnkStruct1 unk15D8;
+    /* 0x15E6 */ u8 pad15E6[0x2];
+    /* 0x15E8 */ s16 unk15E8;
+    /* 0x15EA */ s16 unk15EA;
+    // Read as two 16-bit words by BattleComputeScaledFieldDelta.
+    /* 0x15EC */ s16 unk15EC;
+    /* 0x15EE */ s16 unk15EE;
+    // The actor's step scale, copied from its script's byte at +0xF: it multiplies
+    // the distance into stepDistance.
+    /* 0x15F0 */ s16 stepScale;
+    /* 0x15F2 */ s16 speedScale;
+    /* 0x15F4 */ s16 baseSpeedScale;
+    // The round reset sets 0x100 here and 0 at the next word.
+    /* 0x15F6 */ s16 unk15F6;
+    /* 0x15F8 */ s16 unk15F8;
+    /* 0x15FA */ u8 pad15FA[0x2];
+    /* 0x15FC */ BattleWork* pWork;
+    /* 0x1600 */ BattleActionRow* pActionRow;
+    // The two 0x28-byte semi-transparent flat-textured quad packets
+    // BattleInitSemiTransQuadPacket fills, the second a copy of the first.
+    /* 0x1604 */ POLY_FT4 quadPackets[2];
+    // The gauge levels this actor gained in each of two categories:
+    // BattleAccumulateGaugePoints adds the levels it gains to the one its mode
+    // argument selects (1 or 2).
+    /* 0x1654 */ s32 gaugeLevelsMode1;
+    /* 0x1658 */ s32 gaugeLevelsMode2;
+    // Counters the input handler bumps as it queues messages: message12Count for
+    // each message 1 or 2, message3Count for each message 3. No reader in this
+    // overlay.
+    /* 0x165C */ s32 message3Count;
+    /* 0x1660 */ s32 message12Count;
+    // The sound table BattleSetActorSoundTable picks by typeId, indexed by
+    // sound id.
+    /* 0x1664 */ u8* pSoundTable;
+    // Bumped by BattleActorResolveHits for every frame in which a hit lands on the actor;
+    // the round reset clears it (BattleWork.savedHitsTaken is compared with it).
+    /* 0x1668 */ s16 hitsTaken;
+} BattleActor; // Size: 0x166C
+
+extern BattleActor g_BattleActor0;
+extern BattleActor g_BattleActor1;
 
 #endif

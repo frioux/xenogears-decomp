@@ -35,6 +35,8 @@
 #include "psyq/inline_c.h"
 #include "system/controller.h"
 #include "system/memory.h"
+#include "battling/model.h"
+#include "battling/actor.h"
 
 extern s32 g_BattleSavedScreenMode;
 extern s32 g_BattleCameraAngle;
@@ -62,75 +64,15 @@ extern s32 g_BattleCameraAngleStep;
 extern s32 g_BattleScreenMode;
 extern s32 g_BattleCameraSpinStep;
 extern s32 g_BattleTransitionFrames;
-extern s16 g_BattleCombatant0DownCount;
-extern s16 g_BattleCombatant1DownCount;
 
 extern int rand(void);
 
 extern s32 g_BattleElapsedFrames;
 extern void BattleDrawTextLeft(char* p);
 
-// The light payload ModelSetDirectionalLight normalizes into the light vector table: a
-// direction and its colour (the same 0x14-byte record as misc13's Misc13Sprite).
-typedef struct {
-    /* 0x00 */ s32 dirX;
-    /* 0x04 */ s32 dirY;
-    /* 0x08 */ s32 dirZ;
-    /* 0x0C */ s16 r;
-    /* 0x0E */ s16 g;
-    /* 0x10 */ s16 b;
-} Misc9Light; // Size: unknown
 
-// A model node of a light group (src/battling/main/misc13.c's BattleModelNode): the
-// state tag, the light payload BattleSetNodeLight gives the lit nodes and the
-// local matrix the group copies into the renderer.
-typedef struct Misc9Node {
-    /* 0x00 */ s32 state;
-    /* 0x04 */ Misc9Light* pLight;
-    /* 0x08 */ void (*pUpdate)(void);
-    /* 0x0C */ MATRIX localMatrix;
-} Misc9Node; // Size: unknown (the whole node is 0x9C)
-
-typedef struct {
-    /* 0x0000 */ s32 pos[3];
-    /* 0x000C */ u8 pad0C[0x15C8];
-    /* 0x15D4 */ u8 effectColorR;
-    /* 0x15D5 */ u8 effectColorG;
-    /* 0x15D6 */ u8 effectColorB;
-} BattlerData;
-
-// The per-frame display work an actor group owns (the pointer it carries at
-// +0x284): a double-buffered ordering table, one per draw buffer. misc14.c
-// declares the whole block; this unit only reaches the two table pointers.
-typedef struct {
-    /* 0x0 */ s32 unk0;
-    /* 0x4 */ u_long* pOt[2];
-} Misc9DisplayWork; // Size: 0xC
-
-typedef struct {
-    /* 0x000 */ s32 x;
-    /* 0x004 */ s32 y;
-    /* 0x008 */ s32 z;
-    /* 0x00C */ u8 pad0C[0xC8];
-    /* 0x0D4 */ u32 stateFlags;
-    /* 0x0D8 */ BattlerData* pTarget;
-    /* 0x0DC */ u8 padDC[0x1A8];
-    /* 0x284 */ Misc9DisplayWork* pDisplayWork;
-    /* 0x288 */ u8 pad288[0x690];
-    /* 0x918 */ u8 lightAlpha;
-} Battler9;
-
-// The 0x28C-byte container BattleCreateLightGroup builds: four nodes, the first
-// of them the group's own, the three lit ones the light table follows, then the
-// ordering-table pair it was created for.
-typedef struct {
-    /* 0x000 */ s32 unk000;
-    /* 0x004 */ Misc9Node* pCameraNode;
-    /* 0x008 */ Misc9Node* pNodes[3];
-    /* 0x014 */ u8 pad014[0x270];
-    /* 0x284 */ Misc9DisplayWork* pWork;
-} Misc9LightGroup; // Size: unknown (0x28C; the display work is at 0x284)
-
+extern BattleModelNode* g_BattleActor0Node; // g_BattleActor0.pObject
+extern BattleModelNode* g_BattleActor1Node; // g_BattleActor1.pObject
 extern u8* g_BattleStageLightRow;
 
 // The two full-screen gradient quads the battle tile is drawn with. misc8's
@@ -139,11 +81,11 @@ extern u8* g_BattleStageLightRow;
 extern POLY_G4 g_BattleBackdropQuads[2];
 
 extern s32 BattleClearOrderingTable();
-extern void ModelSetDirectionalLight(s32 index, Misc9Light* pPoly);
+extern void ModelSetDirectionalLight(s32 index, BattleLight* pPoly);
 extern void BattleUpdateSpinCamera(s32 isSmooth);
 extern void BattleStartReplay(s32);
 extern void BattleRestoreSavedPositions(void);
-extern void BattleInitRenderScene(s16* p);
+extern void BattleInitRenderScene(BattleActor* pActor);
 extern void BattleSetScreenTileBlack(void);
 extern void BattleDrawTextPrims(void* p);
 extern void BattleAttachActorPrims(void* p);
@@ -162,18 +104,14 @@ extern DR_TPAGE g_BattleDimTpagePrims[];
 extern DR_TPAGE g_BattleDimTpagePrim2[];
 // The node pointers the light group's matrices are copied into, and the two
 // effect node trees walked after them.
-extern Misc9Node* g_BattleEffectNode;
-extern Misc9Node* g_BattleActor0Node;
-extern Misc9Node* g_BattleActor1Node;
-extern Misc9Node* g_BattleEffectPool;
 
-extern void BattleSetCameraLookAt(Misc9LightGroup* pGroup, VECTOR* pFrom, VECTOR* pTo);
+extern void BattleSetCameraLookAt(BattleLightGroup* pGroup, VECTOR* pFrom, VECTOR* pTo);
 extern void BattleResetTextPrimQueue(void);
 extern void BattleDisableBackColor(void);
 extern void BattleEffectQueuePrims(s32 pOt);
 extern void BattleEffectQueueMatrixPrims(MATRIX* pMatrix, s32 pOt);
 extern void BattleEffectSetMatrix(s32 pOt, MATRIX* pMatrix);
-extern void BattleUpdateNodeTree(Misc9Node* pNode);
+extern void BattleUpdateNodeTree(BattleModelNode* pNode);
 extern void BattleUpdateSoundSlotPositions(void);
 extern void BattleSetStageFogColors(void);
 extern void BattleClearSpanTables(void);
@@ -691,15 +629,13 @@ void BattleRotateCamera(s32 buttons) {
 
 extern s32 g_BattleResultSide;
 extern s32 g_BattleTransitionCountdown;
-extern Battler9 g_BattleActor0;
-extern Battler9 g_BattleActor1;
 extern s32 BattleGetFloorHeightAtPosition(VECTOR* pPos, s32 fixHeights);
 void BattleUpdateSpinCamera(s32 isSmooth) {
     VECTOR pos;
     VECTOR delta;
     VECTOR focus;
-    Battler9* pFocusActor;
-    Battler9* pOtherActor;
+    BattleActor* pFocusActor;
+    BattleActor* pOtherActor;
     s32 temp; // the angles, the scale and the floor height share it
     SVECTOR padEnd[3];
 
@@ -710,7 +646,7 @@ void BattleUpdateSpinCamera(s32 isSmooth) {
         pFocusActor = &g_BattleActor1;
         pOtherActor = &g_BattleActor0;
     }
-    temp = ratan2(pFocusActor->x - pOtherActor->x, pFocusActor->z - pOtherActor->z);
+    temp = ratan2(pFocusActor->position.vx - pOtherActor->position.vx, pFocusActor->position.vz - pOtherActor->position.vz);
     if (g_BattleTransitionCountdown >= 0xB1) {
         temp = 0x100;
     } else if (g_BattleTransitionCountdown >= 0xA1) {
@@ -718,21 +654,21 @@ void BattleUpdateSpinCamera(s32 isSmooth) {
     } else {
         temp = 0;
     }
-    focus.vx = pOtherActor->x;
-    focus.vy = pOtherActor->y;
-    focus.vz = pOtherActor->z;
-    focus.vx -= pFocusActor->x;
-    focus.vy -= pFocusActor->y;
-    focus.vz -= pFocusActor->z;
+    focus.vx = pOtherActor->position.vx;
+    focus.vy = pOtherActor->position.vy;
+    focus.vz = pOtherActor->position.vz;
+    focus.vx -= pFocusActor->position.vx;
+    focus.vy -= pFocusActor->position.vy;
+    focus.vz -= pFocusActor->position.vz;
     focus.vx = focus.vx * temp;
     focus.vy = focus.vy * temp;
     focus.vz = focus.vz * temp;
     focus.vx = focus.vx / 256;
     focus.vy = focus.vy / 256;
     focus.vz = focus.vz / 256;
-    focus.vx += pFocusActor->x;
-    focus.vy += pFocusActor->y;
-    focus.vz += pFocusActor->z;
+    focus.vx += pFocusActor->position.vx;
+    focus.vy += pFocusActor->position.vy;
+    focus.vz += pFocusActor->position.vz;
     focus.vy -= 0xA0;
     focus.vx -= g_BattleCameraTarget.vx;
     focus.vy -= g_BattleCameraTarget.vy;
@@ -859,11 +795,6 @@ void BattleClearScreen(s32 isDoubleWidth) {
 }
 
 void BattleSetScreenMode(s32 mode) {
-    s16* pCount1;
-    s16* pCount0;
-    s16 count1;
-    s16 count0;
-
     g_BattleScreenMode = mode;
     switch (mode) {
     case BATTLE_SCREEN_MODE_TILE_BLACK:
@@ -876,11 +807,11 @@ void BattleSetScreenMode(s32 mode) {
         BattleRestoreSavedPositions();
         break;
     case BATTLE_SCREEN_MODE_INIT_SCENE:
-        pCount1 = &g_BattleCombatant1DownCount;
-        pCount0 = &g_BattleCombatant0DownCount;
-        count1 = *pCount1;
-        count0 = *pCount0;
-        BattleInitRenderScene(count1 < count0 ? pCount0 - 0x79 : pCount1 - 0x79);
+        if (g_BattleActor1.downCount >= g_BattleActor0.downCount) {
+            BattleInitRenderScene(&g_BattleActor1);
+        } else {
+            BattleInitRenderScene(&g_BattleActor0);
+        }
         break;
     }
 }
@@ -904,8 +835,8 @@ void BattleDrawElapsedTime(void) {
     BattleDrawTextLeft(buf);
 }
 
-void BattleFadeActorLights(Misc9LightGroup* pGroup, Battler9* pActor, s32 lightIndex) {
-    Misc9Node* pNode;
+void BattleFadeActorLights(BattleLightGroup* pGroup, BattleActor* pActor, s32 lightIndex) {
+    BattleModelNode* pNode;
     u8 alpha;
     u8 faded;
     s32 level;
@@ -913,7 +844,7 @@ void BattleFadeActorLights(Misc9LightGroup* pGroup, Battler9* pActor, s32 lightI
 
     alpha = pActor->lightAlpha;
     level = alpha;
-    pNode = pGroup->pNodes[lightIndex];
+    pNode = pGroup->pLightNodes[lightIndex];
     if (level != 0) {
         faded = alpha - BATTLE_LIGHT_ALPHA_FADE_STEP;
         pActor->lightAlpha = faded;
@@ -922,51 +853,51 @@ void BattleFadeActorLights(Misc9LightGroup* pGroup, Battler9* pActor, s32 lightI
         }
     }
     if (pActor->stateFlags & BATTLE_ACTOR_STATE_EFFECT_COLOR) {
-        pNode->pLight->r = (pActor->pTarget->effectColorR * level) / 16;
-        pNode->pLight->g = (pActor->pTarget->effectColorG * level) / 16;
-        pNode->pLight->b = (pActor->pTarget->effectColorB * level) / 16;
+        pNode->payload.pLight->r = (pActor->pTarget->effectColor.r * level) / 16;
+        pNode->payload.pLight->g = (pActor->pTarget->effectColor.g * level) / 16;
+        pNode->payload.pLight->b = (pActor->pTarget->effectColor.b * level) / 16;
     } else {
-        pNode->pLight->r = level << 4;
-        pNode->pLight->g = level << 3;
-        pNode->pLight->b = 0;
+        pNode->payload.pLight->r = level << 4;
+        pNode->payload.pLight->g = level << 3;
+        pNode->payload.pLight->b = 0;
     }
     if (g_BattleStageLightRow[0x10] != 0) {
-        pNode->pLight->r /= 2;
-        pNode->pLight->g /= 2;
-        pNode->pLight->b /= 2;
+        pNode->payload.pLight->r /= 2;
+        pNode->payload.pLight->g /= 2;
+        pNode->payload.pLight->b /= 2;
     }
-    pNode->pLight->dirX = pActor->x;
-    pNode->pLight->dirY = pActor->y;
-    pNode->pLight->dirZ = pActor->z;
-    pNode->pLight->dirX -= pActor->pTarget->pos[0];
-    pNode->pLight->dirY -= pActor->pTarget->pos[1];
-    pNode->pLight->dirZ -= pActor->pTarget->pos[2];
-    ModelSetDirectionalLight(lightIndex, pNode->pLight);
-    pNode = pGroup->pNodes[2];
-    pNode->pLight->r = pNode->pLight->g = pNode->pLight->b = 0;
-    pNode->pLight->dirX = pActor->x;
-    pNode->pLight->dirY = pActor->y;
-    pNode->pLight->dirZ = pActor->z;
-    pNode->pLight->dirX -= g_BattleCameraPos.vx;
-    pNode->pLight->dirY -= g_BattleCameraPos.vy;
-    pNode->pLight->dirZ -= g_BattleCameraPos.vz;
-    ModelSetDirectionalLight(2, pNode->pLight);
+    pNode->payload.pLight->dirX = pActor->position.vx;
+    pNode->payload.pLight->dirY = pActor->position.vy;
+    pNode->payload.pLight->dirZ = pActor->position.vz;
+    pNode->payload.pLight->dirX -= pActor->pTarget->position.vx;
+    pNode->payload.pLight->dirY -= pActor->pTarget->position.vy;
+    pNode->payload.pLight->dirZ -= pActor->pTarget->position.vz;
+    ModelSetDirectionalLight(lightIndex, pNode->payload.pLight);
+    pNode = pGroup->pLightNodes[2];
+    pNode->payload.pLight->r = pNode->payload.pLight->g = pNode->payload.pLight->b = 0;
+    pNode->payload.pLight->dirX = pActor->position.vx;
+    pNode->payload.pLight->dirY = pActor->position.vy;
+    pNode->payload.pLight->dirZ = pActor->position.vz;
+    pNode->payload.pLight->dirX -= g_BattleCameraPos.vx;
+    pNode->payload.pLight->dirY -= g_BattleCameraPos.vy;
+    pNode->payload.pLight->dirZ -= g_BattleCameraPos.vz;
+    ModelSetDirectionalLight(2, pNode->payload.pLight);
 }
 
 // The camera/floor phase of the battle frame: the camera matrix and the two HUD
 // frames, the light group's node matrices, the reference matrix the shadows and
 // the effect prims are drawn with, the floor outline and the shaded spans.
-s32 BattleRenderCameraFrame(Misc9LightGroup* pGroup) {
+s32 BattleRenderCameraFrame(BattleLightGroup* pGroup) {
     MATRIX floorMtx; // the base matrix translated to the view origin
     MATRIX viewMtx; // the light group's own node matrix
     VECTOR pad; // unused: the original's frame carries this slot after the two matrices
-    Misc9DisplayWork* pWork;
-    Misc9Node* pNodeA;
-    Misc9Node* pNodeB;
-    Misc9Light* pLight;
+    BattleOrderingTablePair* pWork;
+    BattleModelNode* pNodeA;
+    BattleModelNode* pNodeB;
+    BattleLight* pLight;
     VECTOR* pCamPos;
 
-    pWork = pGroup->pWork;
+    pWork = pGroup->pOrderingTables;
     BattleClearOrderingTable(pWork);
     BattleSetCameraLookAt(pGroup, &g_BattleCameraPos, &g_BattleCameraTarget);
     // The test chain jumps forward to the two shared bodies; as an if/else chain gcc
@@ -999,16 +930,16 @@ done:
     pNodeB = g_BattleActor1Node;
     pNodeA->localMatrix = viewMtx;
     pNodeB->localMatrix = pNodeA->localMatrix;
-    pLight = pGroup->pNodes[0]->pLight;
+    pLight = pGroup->pLightNodes[0]->payload.pLight;
     pLight->b = 0x800;
     pLight->g = 0x800;
     pLight->r = 0x800;
-    ModelSetDirectionalLight(0, pGroup->pNodes[0]->pLight);
+    ModelSetDirectionalLight(0, pGroup->pLightNodes[0]->payload.pLight);
     gte_SetBackColor(g_BattleBackColorA, g_BattleBackColorG, g_BattleBackColorB);
     BattleFadeActorLights(pGroup, &g_BattleActor1, 1);
-    BattleUpdateNodeTree(g_BattleEffectPool);
+    BattleUpdateNodeTree(g_BattleActor1.pModelNode);
     BattleFadeActorLights(pGroup, &g_BattleActor0, 1);
-    BattleUpdateNodeTree(g_BattleEffectNode);
+    BattleUpdateNodeTree(g_BattleActor0.pModelNode);
     gte_SetRotTransMatrix_gpr(&viewMtx);
     BattleUpdateSoundSlotPositions();
     BattleEffectQueueMatrixPrims(&viewMtx, pWork->pOt[g_BattleDrawBufferIndex]);
@@ -1039,16 +970,16 @@ done:
     return 0;
 }
 
-s32 BattleRenderLightGroupFrame(Misc9LightGroup* pGroup) {
+s32 BattleRenderLightGroupFrame(BattleLightGroup* pGroup) {
     VECTOR padA[2]; // unused: the original's frame carries this slot before the matrix
-    Misc9DisplayWork* pWork;
+    BattleOrderingTablePair* pWork;
     MATRIX viewMtx;
     s32 padB[4]; // unused: the original's frame carries this slot after the matrix
-    Misc9Node* pNodeA;
-    Misc9Node* pNodeB;
-    Misc9Light* pLight;
+    BattleModelNode* pNodeA;
+    BattleModelNode* pNodeB;
+    BattleLight* pLight;
 
-    pWork = pGroup->pWork;
+    pWork = pGroup->pOrderingTables;
     BattleClearOrderingTable(pWork);
     BattleSetCameraLookAt(pGroup, &g_BattleCameraPos, &g_BattleCameraTarget);
     BattleResetTextPrimQueue();
@@ -1058,16 +989,16 @@ s32 BattleRenderLightGroupFrame(Misc9LightGroup* pGroup) {
     pNodeA->localMatrix = viewMtx;
     pNodeB->localMatrix = pNodeA->localMatrix;
     BattleDisableBackColor();
-    pLight = pGroup->pNodes[0]->pLight;
+    pLight = pGroup->pLightNodes[0]->payload.pLight;
     pLight->b = 0x800;
     pLight->g = 0x800;
     pLight->r = 0x800;
-    ModelSetDirectionalLight(0, pGroup->pNodes[0]->pLight);
+    ModelSetDirectionalLight(0, pGroup->pLightNodes[0]->payload.pLight);
     gte_SetBackColor(g_BattleBackColorA, g_BattleBackColorG, g_BattleBackColorB);
     BattleFadeActorLights(pGroup, &g_BattleActor1, 1);
-    BattleUpdateNodeTree(g_BattleEffectPool);
+    BattleUpdateNodeTree(g_BattleActor1.pModelNode);
     BattleFadeActorLights(pGroup, &g_BattleActor0, 1);
-    BattleUpdateNodeTree(g_BattleEffectNode);
+    BattleUpdateNodeTree(g_BattleActor0.pModelNode);
     gte_SetRotMatrixRows_gpr(&viewMtx);
     gte_SetTransMatrix_gpr(&viewMtx);
     BattleEffectSetMatrix(pWork->pOt[g_BattleDrawBufferIndex], &pGroup->pCameraNode->localMatrix);
@@ -1082,10 +1013,10 @@ s32 BattleRenderLightGroupFrame(Misc9LightGroup* pGroup) {
     return 0;
 }
 
-s32 BattleClearAndQueueActorPrims(Battler9* pOwner) {
-    Misc9DisplayWork* pWork;
+s32 BattleClearAndQueueActorPrims(BattleLightGroup* pGroup) {
+    BattleOrderingTablePair* pWork;
 
-    pWork = pOwner->pDisplayWork;
+    pWork = pGroup->pOrderingTables;
     BattleClearOrderingTable(pWork);
     // the table's first word is its terminator, the prims start after it
     BattleDrawTextPrims(&pWork->pOt[g_BattleDrawBufferIndex][1]);
@@ -1094,6 +1025,6 @@ s32 BattleClearAndQueueActorPrims(Battler9* pOwner) {
     return 0;
 }
 
-s32 BattleClearLightGroupOrderingTable(Battler9* pOwner) {
-    return BattleClearOrderingTable(pOwner->pDisplayWork);
+s32 BattleClearLightGroupOrderingTable(BattleLightGroup* pGroup) {
+    return BattleClearOrderingTable(pGroup->pOrderingTables);
 }

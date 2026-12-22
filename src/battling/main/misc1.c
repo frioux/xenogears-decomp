@@ -5,15 +5,22 @@
 #include "battling/actor.h"
 #include "battling/option.h"
 
-// The tutorial message window: the SystemString the tutorial text is pushed into,
-// then the glyph delay BattleInitTutorialMessage sets at +0x68. 0x90 bytes; the
-// g_BattleCameraPos VECTOR follows it.
+// The two windows the tutorial and the battle script write their text into. Each is a
+// SystemString, which src/slus_006.64/system/system.c declares.
 typedef struct {
-    /* 0x00 */ u8 unk0[0x68];
-    /* 0x68 */ u8 glyphDelay; // SystemString's frames per glyph
-} BattleTutorialWindow; // Size: 0x90
+    /* 0x00 */ s16 lineWidth;
+    /* 0x02 */ s16 curRow;
+    /* 0x04 */ s16 x;
+    /* 0x06 */ s16 y;
+    /* 0x08 */ s16 spriteWidth;
+    /* 0x0A */ s16 maxWidth;
+    /* 0x0C */ s16 maxRows;
+    /* 0x0E */ u8 unkE[0x5A];
+    /* 0x68 */ u8 glyphsPerStep;
+    /* 0x69 */ u8 unk69[0x27];
+} BattleTextWindow; // Size: 0x90
 
-extern BattleTutorialWindow g_BattleTutorialWindow;
+extern BattleTextWindow g_BattleTutorialWindow;
 
 extern void BattleSetScreenMode(int mode);
 extern void SystemStringFree(void* pString);
@@ -67,52 +74,7 @@ void BattleMoveCameraPosTowardVector(VECTOR* pVec, s32 step) {
     g_BattleCameraPos.vz += delta.vz;
 }
 
-// The battling overlay's battle state (g_BattleActor0/g_BattleActor1): the anchor
-// position every effect vector is placed against, the model index and gauge words
-// at +0x4C..+0xB6 (the same record src/battling/main/misc2 names), and
-// the frame flags the effect cells below are switched on through. Its position is
-// a VECTOR: three sites copy 16 bytes out of it, and the two actors are the
-// VECTORs the camera is aimed between.
-typedef struct BattleStateTag {
-    /* 0x000 */ VECTOR position;
-    /* 0x010 */ u8 unk10[0x38];
-    // Reset by BattleStartScript, and set to 0xFF when
-    // BattleActorSteerTowardMapCenter rebuilds a facing.
-    /* 0x048 */ u32 distance;
-    /* 0x04C */ u8 modelIndex;
-    /* 0x04D */ u8 pad4D;
-    /* 0x04E */ u8 prevPartIndex;
-    /* 0x04F */ u8 animSpeed;
-    /* 0x050 */ s16 lastFrame;
-    /* 0x052 */ u8 animSpeedBonus;
-    /* 0x053 */ u8 pad53;
-    /* 0x054 */ s32 angle;
-    // The facing BattleActorSteerTowardMapCenter rebuilds, and the idle turn the
-    // battle script's wait opcodes start.
-    /* 0x058 */ s32 targetAngle;
-    /* 0x05C */ u8 unk5C[0x54];
-    // The height BattleGetFloorHeightAtPosition reports for the actor's position, refreshed every
-    // frame by the grid walk below and by BattleActorUpdateGroundMovement.
-    /* 0x0B0 */ s32 floorY;
-    /* 0x0B4 */ s16 gaugeValue;
-    /* 0x0B6 */ s16 gaugePoints;
-    /* 0x0B8 */ s16 prevGaugeValue;
-    /* 0x0BA */ s16 gaugeLevel;
-    /* 0x0BC */ s16 gaugeMax;
-    /* 0x0BE */ u8 unkBE[0x10];
-    // Offset added to every facing this actor computes; cleared when a script
-    // turn opcode takes the facing over.
-    /* 0x0CE */ s16 facingOffset;
-    /* 0x0D0 */ u32 flags;
-    /* 0x0D4 */ u32 stateFlags;
-    // The record the script's two gauge opcodes mirror into.
-    /* 0x0D8 */ struct BattleStateTag* pTarget;
-    /* 0x0DC */ u8 padDC[0xC];
-    /* 0x0E8 */ s32 stateTimer;
-} BattleState; // Size: 0xEC
 
-extern BattleState g_BattleActor0;
-extern BattleState g_BattleActor1;
 extern VECTOR g_BattleScriptCameraFocus;
 // The actors' angle, +0x54: as a member of g_BattleActor0/1, BattleUpdateScriptCamera does not match.
 extern s32 g_BattleActor1Angle;
@@ -257,29 +219,7 @@ void BattleStartScript(s32 script) {
 
 extern s32 g_BattleFacingAngle;
 
-typedef struct BattleActorScriptHeader BattleActorScriptHeader;
-
-// Partial view of the battle actor record these functions receive; only the
-// fields src/battling/main/misc1 reads are named. The record is far larger
-// than this (it holds the actor's script pointer at +0x8FC).
-typedef struct {
-    /* 0x000 */ VECTOR position;
-    /* 0x010 */ u8 unk10[0x24];
-    /* 0x034 */ VECTOR nodePosition; // of the model node BattleComposeCameraMatrix is given
-    /* 0x044 */ s32 steerSpeed;
-    /* 0x048 */ u32 distance;
-    /* 0x04C */ u8 unk4C[0xC];
-    /* 0x058 */ s32 targetAngle;
-    /* 0x05C */ s32 pModelLink;
-    /* 0x060 */ u8 unk60[0x6E];
-    // Offset added to every facing this actor computes; zeroed when
-    // BattleActorSteerTowardMapCenter rebuilds one.
-    /* 0x0CE */ s16 facingOffset;
-    /* 0x0D0 */ u8 unkD0[0x82C];
-    /* 0x8FC */ BattleActorScriptHeader* pScript;
-} BattleActorView; // Size: unknown
-
-s32 BattleActorSteerTowardMapCenter(BattleState* pActor) {
+s32 BattleActorSteerTowardMapCenter(BattleActor* pActor) {
     VECTOR fromCenter;
     s32 angle;
 
@@ -297,25 +237,8 @@ s32 BattleActorSteerTowardMapCenter(BattleState* pActor) {
     return 0;
 }
 
-// The battle message window the tutorial text is drawn into: the box rectangle
-// SystemStringInit fills in, the line count at +0xC and the glyph delay at +0x68.
-// The record is a SystemString (src/slus_006.64/system/system.c owns it, and the
-// global is 0x90 bytes up to g_BattleCameraPos), so +0x0/+0x2/+0x8 are that
-// struct's lineWidth/charIndex/spriteWidth.
-typedef struct {
-    /* 0x00 */ s16 lineWidth;
-    /* 0x02 */ s16 charIndex;
-    /* 0x04 */ s16 x;
-    /* 0x06 */ s16 y;
-    /* 0x08 */ s16 spriteWidth;
-    /* 0x0A */ s16 flags;
-    /* 0x0C */ s16 lineCount;
-    /* 0x0E */ u8 unkE[0x5A];
-    /* 0x68 */ u8 glyphDelay; // frames each glyph takes to draw
-} BattleMessageWindow; // Size: 0x69
-
-extern BattleMessageWindow g_BattleMessageWindow;
-extern BattleState* g_pBattleScriptActor;
+extern BattleTextWindow g_BattleMessageWindow;
+extern BattleActor* g_pBattleScriptActor;
 extern s16 g_BattleScriptGaugePoints;
 extern s32 g_BattleActorDistance2D;
 extern s32 g_BattleScriptCameraMode;
@@ -327,8 +250,8 @@ extern s32 g_BattleWindowPosX;
 extern s32 g_BattleWindowTargetY;
 extern s32 g_BattleWindowPosY;
 extern u8 g_BattleWindowPrimsEnabled;
-extern void BattleResetMessageQueue(BattleState* pActor);
-extern void BattleQueueMessage(BattleState* pActor, s32 index);
+extern void BattleResetMessageQueue(BattleActor* pActor);
+extern void BattleQueueMessage(BattleActor* pActor, s32 index);
 extern s32 BattleCheckPositionPastMapCenter(VECTOR* pPos);
 extern s32 SystemStringGetStopCode(void* pString);
 extern void SystemStringClearStateFlags(void* pString);
@@ -350,7 +273,7 @@ extern s32 BattleRunScriptSubcommand(s32 mode);
 // The battle script interpreter: runs commands until one has to wait for a later frame.
 // No value is returned, but the return type has to be int.
 int BattleRunScript(void) {
-    BattleState* pActor;
+    BattleActor* pActor;
     s32 stopCode;
 
     pActor = g_pBattleScriptActor;
@@ -618,40 +541,15 @@ extern s32 g_BattleWindowPosY;
 extern u8 g_BattleDrawBufferIndex;
 extern DR_TPAGE g_BattleTpagePrims[];
 
-// The packet BattleQueueSpriteAndTpagePrims fills and queues: its primitive tag
-// sits at +0x74, the word the battle stores alongside it at +0x7C.
-typedef struct {
-    // Its clip and ofs are what src/battling/main/misc14.c hands to SetDrawArea and SetDrawOffset.
-    /* 0x00 */ DRAWENV drawEnv;
-    /* 0x5C */ DISPENV dispEnv;
-    /* 0x70 */ u_long ot;
-    /* 0x74 */ u_long tag;
-    /* 0x78 */ u8 r0, g0, b0, code;
-    /* 0x7C */ s32 xy;
-} BattleSpritePacket; // Size: unknown
-
-extern BattleSpritePacket* g_BattleDrawSlot;
-
 void BattleQueueSpriteAndTpagePrims(void* pOt) {
-    BattleSpritePacket* pPacket;
+    BattleDrawBuffer* pBuffer;
 
-    pPacket = g_BattleDrawSlot;
-    pPacket->xy = g_BattleWindowPosX | (g_BattleWindowPosY << 16);
-    AddPrim(pOt, &pPacket->tag);
+    pBuffer = g_BattleDrawSlot;
+    *(s32*)&pBuffer->sprite.x0 = g_BattleWindowPosX | (g_BattleWindowPosY << 16);
+    AddPrim(pOt, &pBuffer->sprite);
     AddPrim(pOt, &g_BattleTpagePrims[g_BattleDrawBufferIndex]);
 }
 
-/* 0x10-byte texture primitive template: tag, colour/code, xy, then UV and CLUT */
-typedef struct {
-    /* 0x0 */ u_long tag;
-    /* 0x4 */ u_char r0, g0, b0, code;
-    /* 0x8 */ s16 x0, y0;
-    /* 0xC */ u_char u0, v0;
-    /* 0xE */ u16 clut;
-} BattleTexBlock; // Size: 0x10
-
-extern BattleTexBlock g_BattleTexturePrim;
-extern BattleTexBlock g_BattleTexturePrimCopy;
 
 // The battle texture archive. This unit only reads the TIM at 0x60.
 typedef struct {
@@ -679,10 +577,10 @@ void BattleLoadTextureTimAndPrims(BattleTextureArchive* pArchive) {
     SetDrawTPage(g_BattleTpagePrims, 0, 0, tpage);
     g_BattleTpagePrims[1] = g_BattleTpagePrims[0];
     vramX = *(u16*)tim.prect;
-    g_BattleTexturePrim.u0 = (vramX & 0x3F) * 4;
-    g_BattleTexturePrim.v0 = ((u16*)tim.prect)[1];
-    g_BattleTexturePrim.clut = GetClut(tim.crect->x, tim.crect->y);
-    g_BattleTexturePrimCopy = g_BattleTexturePrim;
+    g_BattleDrawBuffers[0].sprite.u0 = (vramX & 0x3F) * 4;
+    g_BattleDrawBuffers[0].sprite.v0 = ((u16*)tim.prect)[1];
+    g_BattleDrawBuffers[0].sprite.clut = GetClut(tim.crect->x, tim.crect->y);
+    g_BattleDrawBuffers[1].sprite = g_BattleDrawBuffers[0].sprite;
 }
 extern s32 g_BattleMessageIndex;
 extern s32 g_BattleMessageShownIndex;
@@ -752,7 +650,7 @@ void BattleInitTutorialMessage(void) {
     g_BattleRubberBandEnabled = 0;
     SystemStringInit(&g_BattleTutorialWindow, 0x140, 0x70, 0xA2, 0x2A, 0x1C, 8);
     SystemStringPushBuffer(&g_BattleTutorialWindow, GetStringEntry(g_BattleMessageStringTable, 0x42));
-    g_BattleTutorialWindow.glyphDelay = 0x1E;
+    g_BattleTutorialWindow.glyphsPerStep = 0x1E;
     D_800925DC = 0;
     BattleStartScript(&g_BattleTutorialScript[0]);
     g_BattleTutorialLineOffset = 0;
@@ -784,7 +682,7 @@ extern void BattleUpdateFight(void* pActor1, void* pActor0);
    cast rather than through a typed cursor.
 */
 void BattleUpdateTutorialScreen(void) {
-    BattleMessageWindow* pMsg;
+    BattleTextWindow* pMsg;
     u8* pWindow;
     u8* pOpcode;
 
@@ -830,7 +728,7 @@ void BattleUpdateTutorialScreen(void) {
         SystemStringUpdateAndDraw(&g_BattleTutorialWindow, g_BattleRootOrderingTable, g_BattleDrawBufferIndex);
     }
     if (g_BattleMessageIndex != g_BattleMessageShownIndex) {
-        pMsg->glyphDelay = 3;
+        pMsg->glyphsPerStep = 3;
         SystemStringReset(pMsg);
         SystemStringPushBuffer(pMsg, GetStringEntry(g_BattleMessageStringTable, g_BattleMessageIndex));
         g_BattleMessageShownIndex = g_BattleMessageIndex;
@@ -869,8 +767,8 @@ extern u32 BattleGetGridCellAtPosition(VECTOR* pPos);
    the height and cell type it ended on. pActor and pStepZ are the two copies
    retail keeps of a pointer it also needs outside the loop.
 */
-void BattleActorWalkDownGrid(BattleState* pWalker) {
-    BattleState* pActor;
+void BattleActorWalkDownGrid(BattleActor* pWalker) {
+    BattleActor* pActor;
     s32* pStepZ;
     VECTOR neighbourPos;
     s32 lowestIndex;
@@ -911,7 +809,7 @@ extern s32 g_BattleActorDistance2D;
 extern s32 g_BattlingAudioManager;
 extern void SoundStopAudioManager(s32 arg);
 extern void SoundStopAllElements(void);
-extern void BattleActorWalkDownGrid(BattleState* p);
+extern void BattleActorWalkDownGrid(BattleActor* p);
 
 #define BATTLE_CAMERA_POS_Y_MIN (-1536)
 
@@ -985,28 +883,6 @@ void BattleStartEvent(void) {
     g_BattleActor1.stateTimer = 0;
 }
 
-typedef struct {
-    /* 0x00 */ u8 unk0[0x60];
-    /* 0x60 */ s32 x;
-    /* 0x64 */ s32 y;
-    /* 0x68 */ s32 z;
-} BattleEffectOrigin; // Size: 0x6C
-
-// The origins a burst is jittered around: the number of entries and the array
-// of per-sprite origins, reached through the pool g_BattleEffectPool points at.
-typedef struct {
-    /* 0x0 */ s16 count;
-    /* 0x2 */ u16 pad2;
-    /* 0x4 */ BattleEffectOrigin** pOrigins;
-} BattleEffectPool; // Size: 0x8
-
-typedef struct {
-    /* 0x0 */ u8 unk0[0x4];
-    /* 0x4 */ BattleEffectPool* pPool;
-} BattleEffectPoolRef; // Size: 0x8
-
-extern BattleEffectPoolRef* g_BattleEffectPool;
-
 extern s32 g_BattleEventStep;
 extern s32 g_BattleScriptCameraMode;
 extern u8* g_BattleRootOrderingTable;
@@ -1029,9 +905,9 @@ extern void BattleUpdateScriptCamera(s32 mode);
    screen and keeps the tutorial message text in step. */
 
 void BattleUpdateEvent(void) {
-    BattleState* pActor;
-    BattleMessageWindow* pMsg;
-    BattleEffectOrigin* pOrigin;
+    BattleActor* pActor;
+    BattleTextWindow* pMsg;
+    BattleModelNode* pOrigin;
     VECTOR vec;
     s32 i;
     s32 originCount;
@@ -1050,10 +926,10 @@ void BattleUpdateEvent(void) {
     case 1:
         for (i = 0; i < BATTLE_EFFECT_CELL_COUNT; i++) {
             if (--g_BattleEffectCells[i].frames == -1) {
-                pOrigin = g_BattleEffectPool->pPool->pOrigins[rand() % g_BattleEffectPool->pPool->count];
-                g_BattleEffectCells[i].x = pOrigin->x + g_BattleActor1.position.vx;
-                g_BattleEffectCells[i].y = pOrigin->y + g_BattleActor1.position.vy;
-                g_BattleEffectCells[i].z = pOrigin->z + g_BattleActor1.position.vz;
+                pOrigin = g_BattleActor1.pModelNode->payload.pModel->pNodes[rand() % g_BattleActor1.pModelNode->payload.pModel->nodeCount];
+                g_BattleEffectCells[i].x = pOrigin->rotMatrix.t[0] + g_BattleActor1.position.vx;
+                g_BattleEffectCells[i].y = pOrigin->rotMatrix.t[1] + g_BattleActor1.position.vy;
+                g_BattleEffectCells[i].z = pOrigin->rotMatrix.t[2] + g_BattleActor1.position.vz;
                 g_BattleEffectCells[i].frames = rand() % 16 + 8;
             }
             if (g_BattleEffectCells[i].frames & 1) {
@@ -1078,11 +954,11 @@ fade:
         pActor->gaugePoints = 0x1000;
         pActor->flags |= 0x400;
         if (rand() & 1) {
-            originCount = g_BattleEffectPool->pPool->count;
-            pOrigin = g_BattleEffectPool->pPool->pOrigins[rand() % originCount];
-            vec.vx = pOrigin->x + g_BattleActor1.position.vx;
-            vec.vy = pOrigin->y + g_BattleActor1.position.vy;
-            vec.vz = pOrigin->z + g_BattleActor1.position.vz;
+            originCount = g_BattleActor1.pModelNode->payload.pModel->nodeCount;
+            pOrigin = g_BattleActor1.pModelNode->payload.pModel->pNodes[rand() % originCount];
+            vec.vx = pOrigin->rotMatrix.t[0] + g_BattleActor1.position.vx;
+            vec.vy = pOrigin->rotMatrix.t[1] + g_BattleActor1.position.vy;
+            vec.vz = pOrigin->rotMatrix.t[2] + g_BattleActor1.position.vz;
             BattleEffectAddSlotFromVector(&vec, 0xB);
             BattleEffectAddSlotFromVector(&vec, 8);
         }
@@ -1100,10 +976,10 @@ fade:
     }
     BattleRunScript();
     if (g_BattleMessageIndex != g_BattleMessageShownIndex) {
-        pMsg->glyphDelay = 1;
+        pMsg->glyphsPerStep = 1;
         SystemStringFreeBufferStack(pMsg);
         SystemStringPushBuffer(pMsg, GetStringEntry(g_BattleMessageStringTable, g_BattleMessageIndex));
-        pMsg->lineCount = 2;
+        pMsg->maxRows = 2;
         pMsg->y = 0xB4;
         g_BattleMessageShownIndex = g_BattleMessageIndex;
     }
@@ -1117,46 +993,33 @@ fade:
 void BattleEmptyFunction(void) {
 }
 
-extern void* BattleCreateOrderingTablePair(s32 a0);
-extern void* BattleCreateLightGroup(void* p);
-extern void* BattleInitShadowTree(s32 a0);
-extern void BattleActorResetForRound(void* p);
+extern BattleOrderingTablePair* BattleCreateOrderingTablePair(s32 count);
+extern BattleLightGroup* BattleCreateLightGroup(BattleOrderingTablePair* pOrderingTables);
+extern BattleModelNode* BattleInitShadowTree(BattleModelNode* pSource);
+extern void BattleActorResetForRound(BattleActor* p);
 extern s16 g_BattleDebugFlags;
-extern void* g_BattleRenderActor;
+extern BattleActor* g_BattleRenderActor;
 extern VECTOR g_BattleViewOrigin;
 extern u8 g_BattleRenderToggleCount;
 extern s32 g_BattleRenderAngleX;
 extern s32 g_BattleRenderAngleYStep;
 extern s32 g_BattleRenderOffsetY;
 extern s32 g_BattleRenderOffsetZ;
-extern s32 g_BattleRenderModelColor;
+extern s32 g_BattleRenderModelScale;
 extern s16 g_BattleRenderAngleY;
-extern void* g_BattleLightGroup;
-extern void* g_BattleNodeTree;
+extern BattleLightGroup* g_BattleLightGroup;
+extern BattleModelNode* g_BattleNodeTree;
 
-// The block the actor's script pointer (+0x8FC) addresses: the five signed
-// halfwords and the unsigned one BattleInitRenderScene copies into the render
-// state at g_BattleRenderToggleCount..g_BattleRenderAngleY.
-struct BattleActorScriptHeader {
-    /* 0x00 */ u8 unk00[0x14];
-    /* 0x14 */ s16 angleX;
-    /* 0x16 */ s16 angleYStep;
-    /* 0x18 */ s16 offsetY;
-    /* 0x1A */ s16 offsetZ;
-    /* 0x1C */ s16 modelColor;
-    /* 0x1E */ u16 angleY;
-};
-
-void BattleInitRenderScene(BattleActorView* pActor) {
-    BattleActorScriptHeader* pScript;
-    void* pLightGroup;
-    s32 modelLink;
+void BattleInitRenderScene(BattleActor* pActor) {
+    BattleActorScript* pScript;
+    BattleLightGroup* pLightGroup;
+    BattleModelNode* pModelNode;
 
     ModelSetEnvMapUvTransform(5, 4, 0x40, 0x40);
     pLightGroup = BattleCreateLightGroup(BattleCreateOrderingTablePair(0x10));
-    modelLink = pActor->pModelLink;
+    pModelNode = pActor->pModelNode;
     g_BattleLightGroup = pLightGroup;
-    g_BattleNodeTree = BattleInitShadowTree(modelLink);
+    g_BattleNodeTree = BattleInitShadowTree(pModelNode);
     BattleSetScreenResolution(0x280, 0xDA);
     SetGeomScreen(0x400);
     g_BattleDebugFlags = 0;
@@ -1167,12 +1030,12 @@ void BattleInitRenderScene(BattleActorView* pActor) {
     g_BattleViewOrigin.vx = 0;
     pScript = pActor->pScript;
     g_BattleRenderToggleCount = 1;
-    g_BattleRenderAngleX = pScript->angleX;
-    g_BattleRenderAngleYStep = pScript->angleYStep;
-    g_BattleRenderOffsetY = pScript->offsetY;
-    g_BattleRenderOffsetZ = pScript->offsetZ;
-    g_BattleRenderModelColor = pScript->modelColor;
-    g_BattleRenderAngleY = pScript->angleY;
+    g_BattleRenderAngleX = pScript->renderAngleX;
+    g_BattleRenderAngleYStep = pScript->renderAngleYStep;
+    g_BattleRenderOffsetY = pScript->renderOffsetY;
+    g_BattleRenderOffsetZ = pScript->renderOffsetZ;
+    g_BattleRenderModelScale = pScript->renderModelScale;
+    g_BattleRenderAngleY = pScript->renderAngleY;
 }
 
 extern void BattleYieldTask(void);
@@ -1184,8 +1047,6 @@ extern void BattleSetScreenResolution(s32 a0, s32 a1);
 extern void BattleSetScreenMode(s32 mode);
 extern void BattleSetTextScale(s32 value);
 extern void BattleResetTextPrimQueue(void);
-extern void* g_BattleLightGroup;
-extern void* g_BattleNodeTree;
 
 void BattleFreeRenderScene(void) {
     BattleYieldTask();
@@ -1202,14 +1063,14 @@ void BattleFreeRenderScene(void) {
 
 extern MATRIX g_BattleBaseMatrix;
 
-void BattleComposeCameraMatrix(BattleActorView* pNode, MATRIX* pCameraMatrix, MATRIX* pOut) {
+void BattleComposeCameraMatrix(BattleModelNode* pNode, MATRIX* pCameraMatrix, MATRIX* pOut) {
     MATRIX mtx;
 
     *pOut = *pCameraMatrix;
     mtx = g_BattleBaseMatrix;
-    mtx.t[0] = pNode->nodePosition.vx - g_BattleViewOrigin.vx;
+    mtx.t[0] = pNode->position.vx - g_BattleViewOrigin.vx;
     mtx.t[1] = -g_BattleViewOrigin.vy;
-    mtx.t[2] = pNode->nodePosition.vz - g_BattleViewOrigin.vz;
+    mtx.t[2] = pNode->position.vz - g_BattleViewOrigin.vz;
     CompMatrix(pCameraMatrix, &mtx, &mtx);
     pOut->t[0] = mtx.t[0];
     pOut->t[1] = mtx.t[1];
@@ -1224,50 +1085,6 @@ extern s32 g_BattleRoundNumber;
 extern u8 g_BattleTextPadIndex;
 extern MATRIX g_BattleScaleMatrix;
 
-// A 0xC-byte record of the table the result screen's name comes from, one per
-// actor type.
-typedef struct {
-    /* 0x0 */ char* pName;
-    /* 0x4 */ s32 unk4;
-    /* 0x8 */ s32 unk8;
-} BattleResultRecord; // Size: 0xC
-
-extern BattleResultRecord g_BattleResultRecords[];
-
-// The model block a node's payload points at; only the colour is written here.
-typedef struct {
-    /* 0x00 */ u8 unk0[0x10];
-    /* 0x10 */ s16 color[3];
-} BattleRenderModel; // Size: unknown
-
-typedef struct {
-    /* 0x00 */ s32 state;
-    /* 0x04 */ BattleRenderModel* pModel;
-    /* 0x08 */ void (*pUpdate)(void);
-    /* 0x0C */ MATRIX localMatrix;
-    /* 0x2C */ SVECTOR sourcePos;
-    /* 0x34 */ VECTOR position;
-    /* 0x44 */ SVECTOR rotation;
-} BattleRenderNode; // Size: unknown
-
-// The fields of the actor record the result screen reads.
-typedef struct BattleRenderActor {
-    /* 0x000 */ u8 unk0[0x5C];
-    /* 0x05C */ BattleRenderNode* pPart;
-    /* 0x060 */ BattleRenderNode* pObject;
-    /* 0x064 */ u8 unk64[0x74];
-    /* 0x0D8 */ struct BattleRenderActor* pOpponent;
-    /* 0x0DC */ u8 unkDC[0x16];
-    /* 0x0F2 */ s16 downCount;
-    /* 0x0F4 */ u8 unkF4[0x815];
-    /* 0x909 */ u8 typeId;
-} BattleRenderActor; // Size: unknown
-
-typedef struct {
-    /* 0x000 */ u8 unk0[0x284];
-    /* 0x284 */ void* pDisplayWork;
-} BattleRenderScene; // Size: unknown
-
 extern s32 Sprintf(char*, char*, ...);
 extern void BattleSetTextCursor(s32 x, s32 y);
 extern void BattleDrawTextLeft(char* pText);
@@ -1276,21 +1093,21 @@ extern void BattleDrawElapsedTime(void);
 extern void BattleDrawTextPrims(u8* pOt);
 extern void BattleClearOrderingTable(void* pWork);
 extern void BattleAttachActorPrims(void* pWork);
-extern void BattleActorInitModelState(BattleRenderActor* p, u8 unk4C);
+extern void BattleActorInitModelState(BattleActor* p, u8 unk4C);
 extern void BattleUpdateNodeTree(void* pNode);
 extern void BattleDrawShadowTree(void* pNode);
 
 // The frame of screen mode 6: the winner's model turning under the pad, with the
 // match statistics that pad 0x1 toggles and Circle leaves.
-void BattleUpdateWinnerStatsScreen(BattleRenderScene* pScene) {
+void BattleUpdateWinnerStatsScreen(BattleLightGroup* pScene) {
     // retail's frame keeps a matrix-sized slot either side of mtx
     MATRIX unused;
     MATRIX mtx;
     MATRIX unused2;
     char text[0x40];
-    BattleRenderActor* pActor;
-    BattleRenderNode* pNode;
-    BattleRenderModel* pModel;
+    BattleActor* pActor;
+    BattleModelNode* pNode;
+    BattleModel* pModel;
     SVECTOR* pRot;
     u8 textY;
 
@@ -1347,7 +1164,7 @@ void BattleUpdateWinnerStatsScreen(BattleRenderScene* pScene) {
             BattleDrawTextLeft(text);
         }
         Sprintf(text, "%d/%d VS %s", pActor->downCount, g_BattleRoundNumber,
-                g_BattleResultRecords[pActor->pOpponent->typeId].pName);
+                g_BattleResultRecords[pActor->pTarget->typeId].pName);
         BattleDrawTextLeft(text);
         BattleDrawElapsedTime();
     }
@@ -1361,21 +1178,21 @@ void BattleUpdateWinnerStatsScreen(BattleRenderScene* pScene) {
     mtx.t[0] = 0;
     mtx.t[1] = g_BattleRenderOffsetY;
     mtx.t[2] = g_BattleRenderOffsetZ;
-    BattleClearOrderingTable(pScene->pDisplayWork);
+    BattleClearOrderingTable(pScene->pOrderingTables);
     BattleActorInitModelState(pActor, 0);
-    pActor->pPart->position.vx = pActor->pPart->position.vy = pActor->pPart->position.vz = 0;
-    pActor->pPart->rotation.vy = 0;
-    pModel = pActor->pPart->pModel;
-    pModel->color[0] = pModel->color[1] = pModel->color[2] = g_BattleRenderModelColor;
+    pActor->pModelNode->position.vx = pActor->pModelNode->position.vy = pActor->pModelNode->position.vz = 0;
+    pActor->pModelNode->rotation.vy = 0;
+    pModel = pActor->pModelNode->payload.pModel;
+    pModel->scale.vx = pModel->scale.vy = pModel->scale.vz = g_BattleRenderModelScale;
     pActor->pObject->localMatrix = mtx;
-    BattleUpdateNodeTree(pActor->pPart);
-    BattleAttachActorPrims(pScene->pDisplayWork);
-    BattleClearOrderingTable(((BattleRenderScene*)g_BattleLightGroup)->pDisplayWork);
-    BattleComposeCameraMatrix((BattleActorView*)pActor->pPart, &mtx, &((BattleRenderNode*)g_BattleNodeTree)->localMatrix);
+    BattleUpdateNodeTree(pActor->pModelNode);
+    BattleAttachActorPrims(pScene->pOrderingTables);
+    BattleClearOrderingTable(g_BattleLightGroup->pOrderingTables);
+    BattleComposeCameraMatrix(pActor->pModelNode, &mtx, &g_BattleNodeTree->localMatrix);
     BattleUpdateNodeTree(g_BattleNodeTree);
     pNode = g_BattleNodeTree;
     gte_SetRotMatrixRows_gpr(&pNode->localMatrix);
     gte_SetTransMatrix_gpr(&pNode->localMatrix);
     BattleDrawShadowTree(pNode);
-    BattleAttachActorPrims(((BattleRenderScene*)g_BattleLightGroup)->pDisplayWork);
+    BattleAttachActorPrims(g_BattleLightGroup->pOrderingTables);
 }

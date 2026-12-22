@@ -78,58 +78,11 @@ extern long MathGetLargestVectorComponent(long, long, long);
 extern void BattleCopyWords(void *, void *, s32);
 extern void BattleDrawGridSpans(s32, s32, s32);
 
-typedef struct {
-    /* 0x00 */ s16 vx;
-    /* 0x02 */ s16 vy;
-    /* 0x04 */ s16 vz;
-    /* 0x06 */ u8 pad6[0x62];
-} BattlingCrossCenter; // Size: 0x68
-
-extern BattlingCrossCenter g_BattleTargetCross0Pos[];
 
 typedef union {
     /* 0x0 */ u32 word;
     /* 0x0 */ u8 bytes[4];
 } BattlingPacketWord;
-
-// One world point of the pair the shadow under an actor is built from: the
-// first three words are read, the fourth is the Psy-Q VECTOR's unused one.
-typedef struct {
-    /* 0x0 */ s32 x;
-    /* 0x4 */ s32 y;
-    /* 0x8 */ s32 z;
-    /* 0xC */ s32 w;
-} BattlingVec4; // Size: 0x10
-
-typedef struct {
-    /* 0x00 */ u8 pad0[0x3];
-    /* 0x03 */ u8 tagLength;
-    /* 0x04 */ BattlingPacketWord color;
-    /* 0x08 */ u8 pad8[0x4];
-    /* 0x0C */ u16 uv0;
-    /* 0x0E */ u16 clut;
-    /* 0x10 */ u8 pad10[0x4];
-    /* 0x14 */ u16 uv1;
-    /* 0x16 */ u16 tpage;
-    /* 0x18 */ u8 pad18[0x4];
-    /* 0x1C */ u16 uv2;
-    /* 0x1E */ u8 pad1E[0x2];
-    /* 0x20 */ u16 x3;
-    /* 0x22 */ u16 y3;
-    /* 0x24 */ u16 uv3;
-    /* 0x26 */ u8 pad26[0x2];
-} BattlingPacket; // Size: 0x28
-
-typedef struct {
-    /* 0x0000 */ u8 pad0[0xD0];
-    /* 0x00D0 */ u32 flags;
-    /* 0x00D4 */ u8 padD4[0x858];
-    // The two world points the actor's ground shadow is derived from.
-    /* 0x092C */ BattlingVec4 baseVertexPos;
-    /* 0x093C */ BattlingVec4 centerPosition;
-    /* 0x094C */ u8 pad94C[0xCB8];
-    /* 0x1604 */ BattlingPacket packet[2];
-} BattlingPacketOwner; // Size: 0x1654
 
 extern u16 g_BattleQuadTexPage;
 extern u16 g_BattleQuadClut;
@@ -144,29 +97,11 @@ extern POLY_FT4 g_BattleHudQuads[16];
 extern POLY_FT4 g_BattleGaugeBarPacket1[];
 extern DR_TPAGE g_BattleHudTpagePrims[4];
 extern u8 g_BattleBarTexV;
-extern u8 g_BattleGaugeFill0;
-extern u8 g_BattleGaugeFill1;
 
-// The gauge state of one battle side: where the bar sits (10.6 fixed point), how
-// far it is filled and how faded it is.
-typedef struct {
-    /* 0x000 */ u8 unk000[0xB6];
-    /* 0x0B6 */ u16 gaugePoints;
-    /* 0x0B8 */ s16 prevGaugeValue;
-    /* 0x0BA */ s16 gaugeLevel;
-    /* 0x0BC */ s16 gaugeMax;
-    /* 0x0BE */ s16 breakThresholdOffset;
-    /* 0x0C0 */ u8 gaugeWidth;
-    /* 0x0C1 */ u8 prevGaugeWidth;
-    /* 0x0C2 */ u8 flashTimer;
-    /* 0x0C3 */ u8 unk0C3[0x2F];
-    /* 0x0F2 */ s16 downCount;
-} BattlingGaugeState; // Size: 0xF4
-
-extern s32 BattleSetGaugeBarPrimColor(BattlingGaugeState *pState, POLY_F4 *pPrim);
+extern s32 BattleSetGaugeBarPrimColor(BattleActor *pActor, POLY_F4 *pPrim);
 extern void BattleQueueGaugeBarPrims(u8 *pOt, void *pBase, s32 value, s32 flag);
 
-void BattleQueueGaugePrims(BattlingGaugeState *pState0, BattlingGaugeState *pState1) {
+void BattleQueueGaugePrims(BattleActor *pActor0, BattleActor *pActor1) {
     BattlingGaugeEnv *pEnv;
     POLY_FT4 *pBarQuad;
     s32 i;
@@ -177,7 +112,7 @@ void BattleQueueGaugePrims(BattlingGaugeState *pState0, BattlingGaugeState *pSta
 
     pEnv = &g_BattleDrawEnvPair[g_BattleDrawBufferIndex];
 
-    i = pState0->downCount;
+    i = pActor0->downCount;
     if (i > 0) {
         AddPrim(g_BattleRootOrderingTable, &pEnv->gauge[0]);
     }
@@ -188,7 +123,7 @@ void BattleQueueGaugePrims(BattlingGaugeState *pState0, BattlingGaugeState *pSta
         AddPrim(g_BattleRootOrderingTable, &pEnv->gauge[2]);
     }
 
-    i = pState1->downCount;
+    i = pActor1->downCount;
     if (i > 0) {
         AddPrim(g_BattleRootOrderingTable, &pEnv->gauge[3]);
     }
@@ -199,10 +134,10 @@ void BattleQueueGaugePrims(BattlingGaugeState *pState0, BattlingGaugeState *pSta
         AddPrim(g_BattleRootOrderingTable, &pEnv->gauge[5]);
     }
 
-    if (BattleSetGaugeBarPrimColor(pState0, &pEnv->meter[2]) != 0) {
+    if (BattleSetGaugeBarPrimColor(pActor0, &pEnv->meter[2]) != 0) {
         AddPrim(g_BattleRootOrderingTable, &pEnv->meter[2]);
     }
-    if (BattleSetGaugeBarPrimColor(pState1, &pEnv->meter[3]) != 0) {
+    if (BattleSetGaugeBarPrimColor(pActor1, &pEnv->meter[3]) != 0) {
         AddPrim(g_BattleRootOrderingTable, &pEnv->meter[3]);
     }
 
@@ -221,25 +156,25 @@ void BattleQueueGaugePrims(BattlingGaugeState *pState0, BattlingGaugeState *pSta
     AddPrim(g_BattleRootOrderingTable, &pEnv->background[0]);
     AddPrim(g_BattleRootOrderingTable, &pEnv->background[2]);
 
-    BattleQueueGaugeBarPrims(g_BattleRootOrderingTable, &pEnv->barPrim[0], g_BattleGaugeFill0, 0);
-    BattleQueueGaugeBarPrims(g_BattleRootOrderingTable, &pEnv->barPrim[3], g_BattleGaugeFill1, 1);
+    BattleQueueGaugeBarPrims(g_BattleRootOrderingTable, &pEnv->barPrim[0], g_BattleActor1.gaugeWidth, 0);
+    BattleQueueGaugeBarPrims(g_BattleRootOrderingTable, &pEnv->barPrim[3], g_BattleActor0.gaugeWidth, 1);
 
-    i = ((s16)pState0->gaugePoints) >> 6;
+    i = pActor0->gaugePoints >> 6;
     pBarQuad = &g_BattleHudQuads[g_BattleDrawBufferIndex + 12];
     pBarQuad->r0 = (i >= 0x39) ? (g_PlayTimeVBlanks << 3) : 0xFF;
     pBarQuad->y0 = pBarQuad->y1 = 0x60 - i;
     pBarQuad->v0 = pBarQuad->v1 = g_BattleBarTexV - (i - 0x40);
 
-    i = ((s16)pState1->gaugePoints) >> 6;
+    i = pActor1->gaugePoints >> 6;
     pBarQuad = g_BattleGaugeBarPacket1 + g_BattleDrawBufferIndex;
     pBarQuad->r0 = (i >= 0x39) ? (g_PlayTimeVBlanks << 3) : 0xFF;
     pBarQuad->y0 = pBarQuad->y1 = 0x60 - i;
     pBarQuad->v0 = pBarQuad->v1 = g_BattleBarTexV - (i - 0x40);
 
-    if (pState0->flashTimer != 0) {
-        fade = 0x100 - pState0->flashTimer;
+    if (pActor0->flashTimer != 0) {
+        fade = 0x100 - pActor0->flashTimer;
         for (i = 0; i < 3; i++) {
-            u8 fadeByte = pState0->flashTimer;
+            u8 fadeByte = pActor0->flashTimer;
             bright = (fade * 3) >> 3;
             barBright = bright;
             half = fade >> 1;
@@ -247,13 +182,13 @@ void BattleQueueGaugePrims(BattlingGaugeState *pState0, BattlingGaugeState *pSta
             pEnv->barBack[i].b0 = half;
             pEnv->barBack[i].r0 = bright + ((fadeByte * 0xFF) >> 8);
         }
-        BattleQueueGaugeBarPrims(g_BattleRootOrderingTable, &pEnv->barBack[0], pState0->prevGaugeWidth, 0);
+        BattleQueueGaugeBarPrims(g_BattleRootOrderingTable, &pEnv->barBack[0], pActor0->prevGaugeWidth, 0);
     }
 
-    if (pState1->flashTimer != 0) {
-        fade = 0x100 - pState1->flashTimer;
+    if (pActor1->flashTimer != 0) {
+        fade = 0x100 - pActor1->flashTimer;
         for (i = 3; i < 6; i++) {
-            u8 fadeByte = pState1->flashTimer;
+            u8 fadeByte = pActor1->flashTimer;
             bright = (fade * 3) >> 3;
             barBright = bright;
             half = fade >> 1;
@@ -261,7 +196,7 @@ void BattleQueueGaugePrims(BattlingGaugeState *pState0, BattlingGaugeState *pSta
             pEnv->barBack[i].b0 = half;
             pEnv->barBack[i].r0 = bright + ((fadeByte * 0xFF) >> 8);
         }
-        BattleQueueGaugeBarPrims(g_BattleRootOrderingTable, &pEnv->barBack[3], pState1->prevGaugeWidth, 1);
+        BattleQueueGaugeBarPrims(g_BattleRootOrderingTable, &pEnv->barBack[3], pActor1->prevGaugeWidth, 1);
     }
 
     for (i = 0; i < 6; i++) {
@@ -418,31 +353,31 @@ void BattlingLoadTextureArchive(BattlingTextureArchive *pArchive) {
     }
 }
 
-void BattleInitSemiTransQuadPacket(BattlingPacketOwner *pOwner) {
-    BattlingPacket *p = pOwner->packet;
+void BattleInitSemiTransQuadPacket(BattleActor *pActor) {
+    POLY_FT4 *p = pActor->quadPackets;
 
-    p->color.word = 0x2C101010;
-    p->tagLength = 9;
-    p->color.bytes[3] |= 2;
+    *(u32 *)&p->r0 = 0x2C101010;
+    setlen(p, 9);
+    setSemiTrans(p, 1);
     p->clut = g_BattleQuadClut;
     p->tpage = g_BattleQuadTexPage;
-    p->uv0 = g_BattleQuadTexU | (g_BattleQuadTexV << 8);
-    p->uv1 = (g_BattleQuadTexU + 0x3F) | (g_BattleQuadTexV << 8);
-    p->uv2 = g_BattleQuadTexU | ((g_BattleQuadTexV + 0x3F) << 8);
-    p->uv3 = (g_BattleQuadTexU + 0x3F) | ((g_BattleQuadTexV + 0x3F) << 8);
-    pOwner->packet[1] = pOwner->packet[0];
+    *(u16 *)&p->u0 = g_BattleQuadTexU | (g_BattleQuadTexV << 8);
+    *(u16 *)&p->u1 = (g_BattleQuadTexU + 0x3F) | (g_BattleQuadTexV << 8);
+    *(u16 *)&p->u2 = g_BattleQuadTexU | ((g_BattleQuadTexV + 0x3F) << 8);
+    *(u16 *)&p->u3 = (g_BattleQuadTexU + 0x3F) | ((g_BattleQuadTexV + 0x3F) << 8);
+    pActor->quadPackets[1] = pActor->quadPackets[0];
 }
 
 // The ground shadow under one actor: a square on the plane under the pair of
 // world points the actor stands on, squashed flat by a rotation matrix whose Y
 // row is that plane's normal and added to the ordering table at its depth.
-void BattleDrawActorShadow(BattlingPacketOwner *pOwner, u_long *pOt, MATRIX *pMatrix) {
+void BattleDrawActorShadow(BattleActor *pActor, u_long *pOt, MATRIX *pMatrix) {
     SVECTOR quad[4];
     VECTOR center;
     VECTOR unusedCenter; // retail's frame has a slot here that nothing stores into
     SVECTOR normal;
     MATRIX shadowMatrix;
-    BattlingPacket *pPacket;
+    POLY_FT4 *pPacket;
     s32 otIndex;
     s32 depth0;
     s32 depth1;
@@ -451,15 +386,15 @@ void BattleDrawActorShadow(BattlingPacketOwner *pOwner, u_long *pOt, MATRIX *pMa
     s32 size;
     s32 shadowDepth;
 
-    if ((pOwner->flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) == 0x20000000) {
+    if ((pActor->flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) == 0x20000000) {
         return;
     }
-    size = (pOwner->centerPosition.y + pOwner->baseVertexPos.y) / 32 + 144;
+    size = (pActor->edgeMidPos.vy + pActor->baseVertexPos.vy) / 32 + 144;
     if (size <= 0) {
         return;
     }
-    center.vx = (pOwner->centerPosition.x + pOwner->baseVertexPos.x) / 2;
-    center.vz = (pOwner->centerPosition.z + pOwner->baseVertexPos.z) / 2;
+    center.vx = (pActor->edgeMidPos.vx + pActor->baseVertexPos.vx) / 2;
+    center.vz = (pActor->edgeMidPos.vz + pActor->baseVertexPos.vz) / 2;
     center.vy = 0;
     // The four corners are assigned a value at a time: gcc emits a chained
     // assignment in reverse, which is the order retail's twelve stores come out in.
@@ -468,7 +403,7 @@ void BattleDrawActorShadow(BattlingPacketOwner *pOwner, u_long *pOt, MATRIX *pMa
     quad[0].vy = quad[1].vy = quad[2].vy = quad[3].vy = 0;
 
     shadowMatrix.t[0] = center.vx - g_BattleViewOrigin.vx;
-    pPacket = &pOwner->packet[g_BattleDrawBufferIndex];
+    pPacket = &pActor->quadPackets[g_BattleDrawBufferIndex];
     shadowMatrix.t[1] = BattleGetFloorHeightAtPosition(&center, 0);
     shadowMatrix.t[2] = center.vz - g_BattleViewOrigin.vz;
     BattleCopyPlaneNormal(&normal);
@@ -514,18 +449,6 @@ void BattleDrawActorShadow(BattlingPacketOwner *pOwner, u_long *pOt, MATRIX *pMa
     AddPrim(pOt + otIndex, pPacket);
 }
 
-void BattleAddTargetCross(s32 *pPos) {
-    s32 count = g_BattleTargetCrossCount;
-
-    if (count < 0x1F) {
-        BattlingCrossCenter *pBase = g_BattleTargetCross0Pos;
-        BattlingCrossCenter *p = pBase + count;
-        p->vx = pPos[0];
-        p->vy = pPos[1];
-        p->vz = pPos[2];
-        g_BattleTargetCrossCount = count + 1;
-    }
-}
 // One flat line of a battle target's cross, colour and code written as the
 // single packed word the tag length and colour live in.
 typedef struct {
@@ -551,6 +474,27 @@ typedef struct {
 
 extern BattlingCrossEntry g_BattleTargetCrosses[];
 
+// The same array taken from the first entry's centre on, which is how BattleAddTargetCross
+// steps through it: indexing g_BattleTargetCrosses there computes a different base address.
+typedef struct {
+    /* 0x00 */ SVECTOR pos;
+    /* 0x08 */ BattlingCrossPrims nextPrims[2];
+} BattlingCrossCenter; // Size: 0x68
+
+extern BattlingCrossCenter g_BattleTargetCross0Pos[];
+
+void BattleAddTargetCross(VECTOR *pPos) {
+    s32 count = g_BattleTargetCrossCount;
+
+    if (count < 0x1F) {
+        BattlingCrossCenter *pBase = g_BattleTargetCross0Pos;
+        BattlingCrossCenter *p = pBase + count;
+        p->pos.vx = pPos->vx;
+        p->pos.vy = pPos->vy;
+        p->pos.vz = pPos->vz;
+        g_BattleTargetCrossCount = count + 1;
+    }
+}
 void BattleDrawTargetCrosses(u8 *pOt) {
     SVECTOR vtx[6];
     BattlingCrossEntry *pEntry;
@@ -802,8 +746,6 @@ void BattleClearSlotBit(s32 slot) {
 
 // The options that are saved with the game.
 
-// Slot bits g_BattleSlotBits holds: BattleEnableExtraEntryIfAllSlotBitsSet tests every one.
-#define BATTLE_SLOT_BIT_COUNT 49
 // Bit of g_BattleOptionFlags that enables the extra entry BattleAppendExtraQueueEntry queues.
 #define BATTLE_OPTION_EXTRA_ENTRY 0x10000
 
