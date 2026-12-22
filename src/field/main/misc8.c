@@ -1481,11 +1481,6 @@ s32 func_80083288(int actorIndex, FieldActorModelBounds* pBounds, int refX, int 
     FieldPolyCheckScratch* pScratch;
     FieldModelCommandWord* pCmd;
     ActorData* pActorData;
-    MATRIX* pSourceMatrix;
-    FieldActor* pSlot;
-    FieldActor* pSlots;
-    s32 slotOffset;
-    MATRIX* pMatrix;
     u32 command;
     int numPrimitives;
     int i;
@@ -1512,41 +1507,32 @@ s32 func_80083288(int actorIndex, FieldActorModelBounds* pBounds, int refX, int 
         pScratch->rotation.vx = 0;
         pScratch->rotation.vy = 0;
         pScratch->rotation.vz = g_FieldActors[actorIndex].pActorData->hideModeParam;
+    rotate:
+        RotMatrix(&pScratch->rotation, &pScratch->workMatrix);
+        MulMatrix2(&g_FieldActors[actorIndex].transformMatrix, &pScratch->workMatrix);
+        pScratch->workMatrix.t[0] = g_FieldActors[actorIndex].transformMatrix.t[0];
+        pScratch->workMatrix.t[1] = g_FieldActors[actorIndex].transformMatrix.t[1];
+        pScratch->workMatrix.t[2] = g_FieldActors[actorIndex].transformMatrix.t[2];
+        CompMatrix(&g_Scene.worldRotationMatrix, &pScratch->workMatrix, &pScratch->screenMatrix);
         break;
     default:
-        goto parent;
+        pScratch->screenMatrix.t[2] = 0;
+        pScratch->screenMatrix.t[1] = 0;
+        pScratch->screenMatrix.t[0] = 0;
+        pScratch->parentMatrix.t[2] = 0;
+        pScratch->parentMatrix.t[1] = 0;
+        pScratch->parentMatrix.t[0] = 0;
+        if (g_FieldActors[actorIndex].pActorData->parentActorId != ACTOR_ID_INVALID) {
+            CompMatrix(&g_Scene.worldRotationMatrix, &D_800AFC30, &pScratch->parentMatrix);
+            CompMatrix(&pScratch->parentMatrix,
+                &g_FieldActors[g_FieldActors[actorIndex].pActorData->parentActorId].childMatrix, &pScratch->workMatrix);
+            CompMatrix(&pScratch->workMatrix, &g_FieldActors[actorIndex].transformMatrix, &pScratch->screenMatrix);
+        } else {
+            CompMatrix(&g_Scene.worldRotationMatrix, &D_800AFC30, &pScratch->parentMatrix);
+            CompMatrix(&pScratch->parentMatrix, &g_FieldActors[actorIndex].transformMatrix, &pScratch->screenMatrix);
+        }
+        break;
     }
-rotate:
-    RotMatrix(&pScratch->rotation, &pScratch->workMatrix);
-    MulMatrix2(&g_FieldActors[actorIndex].transformMatrix, &pScratch->workMatrix);
-    pScratch->workMatrix.t[0] = g_FieldActors[actorIndex].transformMatrix.t[0];
-    pScratch->workMatrix.t[1] = g_FieldActors[actorIndex].transformMatrix.t[1];
-    pScratch->workMatrix.t[2] = g_FieldActors[actorIndex].transformMatrix.t[2];
-    CompMatrix(&g_Scene.worldRotationMatrix, &pScratch->workMatrix, &pScratch->screenMatrix);
-    goto setMatrices;
-parent:
-    pScratch->screenMatrix.t[2] = 0;
-    pScratch->screenMatrix.t[1] = 0;
-    pScratch->screenMatrix.t[0] = 0;
-    pScratch->parentMatrix.t[2] = 0;
-    pScratch->parentMatrix.t[1] = 0;
-    pScratch->parentMatrix.t[0] = 0;
-    slotOffset = actorIndex * sizeof(FieldActor);
-    pSlot = (FieldActor*)(slotOffset + (u32)g_FieldActors);
-    pSourceMatrix = &pScratch->parentMatrix;
-    if (g_FieldActors[actorIndex].pActorData->parentActorId != ACTOR_ID_INVALID) {
-        CompMatrix(&g_Scene.worldRotationMatrix, &D_800AFC30, pSourceMatrix);
-        pSlots = g_FieldActors;
-        pMatrix = pSourceMatrix;
-        pSourceMatrix = &pScratch->workMatrix;
-        CompMatrix(pMatrix,
-            &pSlots[pSlots[actorIndex].pActorData->parentActorId].childMatrix, pSourceMatrix);
-    } else {
-        CompMatrix(&g_Scene.worldRotationMatrix, &D_800AFC30, pSourceMatrix);
-    }
-    pSlot = (FieldActor*)((u32)g_FieldActors + slotOffset);
-    CompMatrix(pSourceMatrix, &pSlot->transformMatrix, &pScratch->screenMatrix);
-setMatrices:
     SetRotMatrix(&pScratch->screenMatrix);
     SetTransMatrix(&pScratch->screenMatrix);
 
@@ -2874,9 +2860,11 @@ void FieldActorWorldToScreenPosition(int actorIndex, int* pScreenX, int* pScreen
     long sxy;
     long p;
     long flag;
+    FieldActor* pActor;
 
     FieldScriptVMGetActorIndex(1);
-    CompMatrix(&g_Scene.worldToScreenMatrix, &g_FieldActors[actorIndex].transformMatrix, &transformMatrix);
+    pActor = &g_FieldActors[actorIndex];
+    CompMatrix(&g_Scene.worldToScreenMatrix, &pActor->transformMatrix, &transformMatrix);
     vertex.vx = 0;
     vertex.vy = 0;
     vertex.vz = 0;

@@ -1741,10 +1741,6 @@ extern s32 g_FieldSceneReloadFlags;
 extern s32 g_FieldP2RenderToggle;
 extern s32 g_GfxOTDepthShift;
 
-// The actor array pointer viewed as a lone global rather than as the FieldActorTable member:
-// through the member cc1 keeps the table's address in a register across the loop, which
-// retail does not do here.
-
 // Draws every field actor's sprite, or places its gear model.
 void func_80075B44(u_long* pOt, s32 renderContextIndex) {
     SVECTOR offset;
@@ -1765,7 +1761,6 @@ void func_80075B44(u_long* pOt, s32 renderContextIndex) {
     s32 scaleX;
     s32 scaleY;
     s32 scaleZ;
-    FieldActor* pActor;
     ActorData* pData;
     SpriteData* pSprite;
     u16 status;
@@ -1786,15 +1781,14 @@ void func_80075B44(u_long* pOt, s32 renderContextIndex) {
 
     gearIndex = 0;
     for (i = 0; i < g_FieldActiveActorCount; i++) {
-        pActor = (FieldActor*)(i * sizeof(FieldActor) + (mem_addr)g_FieldActors);
-        status = pActor->status;
+        status = g_FieldActors[i].status;
         if (!(status & 0x40)) {
             continue;
         }
-        pData = pActor->pActorData;
-        pSprite = pActor->pSpriteData;
+        pData = g_FieldActors[i].pActorData;
+        pSprite = g_FieldActors[i].pSpriteData;
         flags = pData->flags;
-        pActor->childMatrix = pActor->transformMatrix;
+        g_FieldActors[i].childMatrix = g_FieldActors[i].transformMatrix;
         if (!(flags & 0x2000)) {
             gte_SetRotMatrixRows_gpr(&g_Scene.worldToScreenMatrix);
             gte_ldclmv(&g_FieldActors[i].transformMatrix.m[0][0]);
