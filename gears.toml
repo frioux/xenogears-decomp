@@ -103,6 +103,9 @@ build_variables = {
 }
 paths = [ "member_change_menu/main/misc." ]
 
+# The sprite and graphics library, one run of files from 0xD0DC to 0x1789C: cdk compiler,
+# and an ASPSX new enough to turn `li` into addiu. Div expansion must stay off:
+# func_8001FBE4, SpriteUpdateMoveStep and func_80023538 have divisions without the trap.
 [[build_preset]]
 name = "XenoGraphics"
 build_variables = {
@@ -110,9 +113,16 @@ build_variables = {
     maspsx_flags = "--aspsx-version=2.67 --use-comm-section --run-assembler"
 }
 paths = [
+    "{binary}/system/work_list.",
+    "{binary}/system/rendering.",
+    "{binary}/system/rendering_atfree.",
+    "{binary}/system/rendering_b.",
+    "{binary}/system/rendering_pause_text.",
     "{binary}/system/animation_scripts.",
+    "{binary}/system/graphics.",
     "{binary}/system/temp1.",
-    "{binary}/system/temp2."
+    "{binary}/system/temp2.",
+    "{binary}/system/temp2_b.",
 ]
 
 [[build_preset]]
@@ -149,41 +159,6 @@ build_variables = {
 }
 paths = [ "lib_gear/main/main." ]
 
-# system/graphics' original object expands small positive `li` constants with addiu,
-# not maspsx's ori (its only two `li` are GfxLoadImageAccelerated's), so let the
-# assembler do the expansion.
-[[build_preset]]
-name = "XenoGraphics"
-build_variables = {
-    gcc = "gcc-2.7.2-cdk-psx",
-    maspsx_flags = "--dont-expand-li --use-comm-section --run-assembler"
-}
-paths = [ "{binary}/system/graphics." ]
-
-# system/rendering is a cdk -O2 -G8 TU with assembler-expanded `li`. Its three files
-# (rendering, rendering_atfree, rendering_b) are one run of that TU; they are separate
-# only because earlier rounds built them with different presets.
-[[build_preset]]
-name = "XenoRendering"
-build_variables = {
-    gcc = "gcc-2.7.2-cdk-psx",
-    gp_flag = "-G8",
-    maspsx_flags = "--dont-expand-li --use-comm-section --run-assembler"
-}
-paths = [ "{binary}/system/rendering.", "{binary}/system/rendering_b.", "{binary}/system/rendering_atfree." ]
-
-# The tail of system/rendering (GraphicsDrawPauseLetters, func_8001FB30) came from
-# a TU built with the cdk compiler: the same C is byte-identical under
-# gcc-2.7.2-cdk-psx and stops at 98.81% under 2.7.2-psx, while the rest of the
-# unit does the opposite. Kept as a separate path so the two presets can differ.
-[[build_preset]]
-name = "XenoPauseText"
-build_variables = {
-    gcc = "gcc-2.7.2-cdk-psx",
-    maspsx_flags = "--aspsx-version=2.67 --use-comm-section --run-assembler"
-}
-paths = [ "{binary}/system/rendering_pause_text." ]
-
 # world_map's original object is addiu-dominant (2483 `addiu $r,$zero,imm` vs 23
 # `ori`), so ASPSX >= 2.50 left `li` to the assembler: maspsx must not expand it.
 #
@@ -214,7 +189,7 @@ paths = [
 # 17-117 vs 0-12 `ori`), while misc1..misc25 are the opposite (0 addiu, 43-153
 # ori). So one emitter boundary sits inside the overlay at function 625: the
 # tail was assembled by ASPSX >= 2.50, which leaves `li` to the assembler, and
-# maspsx must not expand it there. Same class as XenoWorldMap/XenoRendering.
+# maspsx must not expand it there. Same class as XenoWorldMap.
 [[build_preset]]
 name = "XenoBattleTail"
 build_variables = {
@@ -278,14 +253,6 @@ paths = [
     "world_map/main/misc14.",
     "world_map/main/misc16."
 ]
-
-[[build_preset]]
-name = "XenoGraphicsDiv"
-build_variables = {
-    gcc = "gcc-2.7.2-cdk-psx",
-    maspsx_flags = "--aspsx-version=2.67 --expand-div --use-comm-section --run-assembler"
-}
-paths = [ "slus_006.64/system/temp2.", "slus_006.64/system/temp2_b." ]
 
 # battle/main/misc20 is a gcc-2.6.0 unit, proven the way section 5 asks for:
 # func_8009E410 is 100.0% under gcc-2.6.0 -O2 -G8 and 99.68% under Default, and the
@@ -522,19 +489,6 @@ build_variables = {
     maspsx_flags = "--expand-div --use-comm-section --run-assembler"
 }
 paths = [ "movie/main/misc2.", "movie/main/misc1." ]
-
-# slus_006.64/system/work_list (round 426): every one of the unit's 25 C functions
-# scores 100.00 under gcc-2.7.2-cdk-psx with maspsx leaving `li` to the assembler, and
-# the unit's park func_8001D2B0 comes out at 100.00 there against 97.53 under the
-# Default flags - the last 0.74 is maspsx expanding `li 1` as `ori` where the original
-# has `addiu r,zero,1`. Same shape as XenoRendering/XenoBattleTailCdk.
-[[build_preset]]
-name = "XenoWorkList"
-build_variables = {
-    gcc = "gcc-2.7.2-cdk-psx",
-    maspsx_flags = "--dont-expand-li --use-comm-section --run-assembler"
-}
-paths = [ "{binary}/system/work_list." ]
 
 # battling/main/misc12 is mixed (round 554): func_80089330's parked body is
 # instruction-identical under gcc-2.6.0 -G0 (99.53, only relocation naming differs)
