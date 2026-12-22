@@ -33,7 +33,7 @@ OUT = os.path.join(ROOT, "reports", "probes.tsv")
 LEXEME = re.compile(r"/\*.*?\*/|//[^\n]*|\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'", re.S)
 DEFINE = re.compile(r"^[ \t]*#[ \t]*define[ \t]+(\w+)(\([^)]*\))?(.*)$", re.M)
 DIRECTIVE = re.compile(r"^[ \t]*#.*$", re.M)
-TOKEN = re.compile(r"[A-Za-z_]\w*|0[xX][0-9A-Fa-f]+\w*|\d[\w.]*|\"\"|''|<<=|>>=|->|\+\+|--|<<|>>|<=|>=|==|!=|&&|\|\|"
+TOKEN = re.compile(r"[A-Za-z_]\w*|0[xX][0-9A-Fa-f]+\w*|\d[\w.]*|\"\w*\"|<<=|>>=|->|\+\+|--|<<|>>|<=|>=|==|!=|&&|\|\|"
                    r"|[-+*/%&|^]=|\S")
 ASSIGN = {"=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>=", "++", "--"}
 OPEN, CLOSE = {"(", "[", "{"}, {")", "]", "}"}
@@ -43,9 +43,10 @@ FROM_MACRO = "\x01"  # suffixed to the `do` of an expanded macro
 
 
 def clean(text):
-    """The default build's code with comments, strings and backslash-newlines gone."""
+    """The default build's code with comments and backslash-newlines gone."""
     text = park.strip_parks(text).replace("\\\n", " ")
-    return LEXEME.sub(lambda m: '""' if m.group(0)[0] == '"' else "''" if m.group(0)[0] == "'" else " ", text)
+    # a literal becomes one word-like token, still distinct from other literals
+    return LEXEME.sub(lambda m: " " if m.group(0)[0] == "/" else '"%s"' % m.group(0).encode().hex(), text)
 
 
 def match(toks, i):
