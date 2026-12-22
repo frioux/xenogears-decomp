@@ -54,7 +54,7 @@ s32 SoundEnvelopeStepTriangleHalfRate(AudioEnvelope* pEnvelope);
 #define SOUND_MANAGER_FLAG_PLAYING          (1 << 15)
 #define SOUND_MANAGER_FLAG_SEQUENCE_LOADED  (1 << 0)  // pSeqHeader has been read into the manager's fields
 #define SOUND_MANAGER_FLAG_BACKUP_SAVED     (1 << 4)  // pBackup holds a snapshot of the manager
-#define SOUND_MANAGER_FLAG_STOP_PENDING     (1 << 5)  // stop at stopBar, the elements are not mixed meanwhile
+#define SOUND_MANAGER_FLAG_SEEKING     (1 << 5)  // fast-forwarding to seekBar, the elements are not mixed meanwhile
 #define SOUND_MANAGER_FLAG_NEEDS_ACTIVATION (1 << 8)  // playback resumes once a non-zero volume arrives
 // SoundTransferCommand.commandType, the rest of the family is SOUND_SPU_COMMAND_WRITE/READ in sound.h
 #define SOUND_SPU_COMMAND_READ_DECODED_ALL      0x3
@@ -2394,8 +2394,8 @@ void SoundSeekAudioManagerToBar(AudioManager* pManager, u16 bar) {
     s32 tempoScale = SOUND_MANAGER_SEEK_TEMPO_SCALE;
     u_long event = g_SoundTimerEvent;
 
-    pManager->flags |= SOUND_MANAGER_FLAG_STOP_PENDING;
-    pManager->stopBar = bar;
+    pManager->flags |= SOUND_MANAGER_FLAG_SEEKING;
+    pManager->seekBar = bar;
     DisableEvent(event);
     SoundReleaseAllVoices(pManager);
     EnableEvent(g_SoundTimerEvent);
@@ -2413,7 +2413,7 @@ void SoundSeekAudioManagerToBar(AudioManager* pManager, u16 bar) {
     s32 tempoScale = 0x7F00;
 
     pManager->flags |= 0x20;
-    pManager->stopBar = bar;
+    pManager->seekBar = bar;
     DisableEvent(g_SoundTimerEvent);
     SoundReleaseAllVoices(pManager);
     EnableEvent(g_SoundTimerEvent);
@@ -3187,10 +3187,10 @@ s32 SoundTimerInterruptHandler(void) {
                         pManager->flags |= SOUND_MANAGER_FLAG_NEEDS_ACTIVATION;
                     }
 
-                    if ((u16)pManager->barCount == pManager->stopBar) {
-                        pManager->flags &= ~SOUND_MANAGER_FLAG_STOP_PENDING;
+                    if ((u16)pManager->barCount == pManager->seekBar) {
+                        pManager->flags &= ~SOUND_MANAGER_FLAG_SEEKING;
                         SoundSetAudioManagerMasterVolumeWithFade(pManager, 0, 0);
-                        pManager->stopBar = 0;
+                        pManager->seekBar = 0;
                     }
                 } else {
                     pManager->flags &= ~SOUND_MANAGER_FLAG_PLAYING;
@@ -4931,7 +4931,7 @@ void SoundApplyElementStatusFlags(AudioManager* pManager, AudioElement* pElement
     s32 left;
     s32 right;
 
-    if (pManager->flags & SOUND_MANAGER_FLAG_STOP_PENDING) {
+    if (pManager->flags & SOUND_MANAGER_FLAG_SEEKING) {
         return;
     }
 

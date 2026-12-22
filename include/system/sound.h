@@ -276,7 +276,7 @@ typedef struct AudioManager {
     /* 0x1A */ u8 unk_0x1a; // accumulated by the script's set/add handlers, read by nobody
     /* 0x1B */ u8 unk_0x1b; // compared with a script byte in SoundScriptConditionalSaveIP; its only setter has no callers
     /* 0x1C */ u16 noiseClock;
-    /* 0x1E */ u16 stopBar; // barCount this sequence stops at
+    /* 0x1E */ u16 seekBar; // barCount being fast-forwarded to; 0 when not seeking
     /* 0x20 */ s32 unk_0x20; // SoundTimerInterruptHandler increments it as a tick counter; SoundCopyPercussionTable reads its low half as the percussion map's byte offset
     /* 0x24 */ s32 playTicks; // ticks driven while elements are active, the tick part of the play time
     /* 0x28 */ s32 playTime; // 1/256 s, seconds/minutes come out of it
