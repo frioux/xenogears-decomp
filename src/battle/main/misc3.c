@@ -2,6 +2,7 @@
 #include "psyq/libgpu.h"
 #include "battle/battle_work.h"
 #include "battle/actor.h"
+#include "battle/command_queue.h"
 #include "battle/state.h"
 #include "battle/menu.h"
 
@@ -105,7 +106,6 @@ extern s32 g_BattlePrimStartIndex[];
 extern u8 g_BattleAllySpriteOverride;
 extern u8 *g_BattleSpriteArchive;
 extern BattleGraphicsWork *g_BattleGraphicsWork;
-extern u8 *g_BattleCommandQueue;
 extern BattleWork *g_BattleDisplayState;
 extern BattleCommandTile g_BattleCommandArgValues[];
 extern s32 g_SystemSemiTransMode;
@@ -724,21 +724,21 @@ void BattleResetSlotCountdowns(u8 *pOutFlags) {
     } while (i < BATTLE_ACTOR_SLOT_COUNT);
 }
 void BattleCommitQueuedCommand(u8 actorSlotId, u8 argIndex) {
-    u8 *pQueue;
+    BattleCommandQueue *pQueue;
     u16 param;
 
     param = (g_BattleCommandArgValues[argIndex].valueHi << 8) | g_BattleCommandArgValues[argIndex].valueLo;
-    g_BattleCommandRecords[g_BattleCommandQueue[0x2DA]].actorSlot = actorSlotId;
+    g_BattleCommandRecords[g_BattleCommandQueue->count].actorSlot = actorSlotId;
     pQueue = g_BattleCommandQueue;
-    g_BattleCommandRecords[pQueue[0x2DA]].param = param;
-    pQueue[0x2DA]++;
+    g_BattleCommandRecords[pQueue->count].param = param;
+    pQueue->count++;
 }
 // A slot is only taken while g_BattleTextSlotCount is below this, the number of
 // rows the buffer has room for.
 #define BATTLE_TEXT_SLOT_MAX 9
 
 void BattleQueueCommandFA(u8 argIndex, u8 actorSlotId) {
-    u8 *pQueue;
+    BattleCommandQueue *pQueue;
 
     if (g_BattleTextSlotCount < BATTLE_TEXT_SLOT_MAX) {
         g_BattleTextSlotRects[g_BattleTextSlotCount].textWidth =
@@ -748,19 +748,19 @@ void BattleQueueCommandFA(u8 argIndex, u8 actorSlotId) {
                                     g_BattleTextSlotCount & 1);
         BattleLoadImageAndSync(&g_BattleTextSlotRects[g_BattleTextSlotCount].rect,
                                g_BattleTextSlotRects[g_BattleTextSlotCount].pBuf);
-        g_BattleCommandRecords[g_BattleCommandQueue[0x2DA]].actorSlot = actorSlotId;
-        g_BattleCommandRecords[g_BattleCommandQueue[0x2DA]].command = 0xFA;
+        g_BattleCommandRecords[g_BattleCommandQueue->count].actorSlot = actorSlotId;
+        g_BattleCommandRecords[g_BattleCommandQueue->count].command = 0xFA;
         pQueue = g_BattleCommandQueue;
-        g_BattleCommandRecords[pQueue[0x2DA]].param = g_BattleTextSlotCount++;
-        pQueue[0x2DA]++;
+        g_BattleCommandRecords[pQueue->count].param = g_BattleTextSlotCount++;
+        pQueue->count++;
     }
 }
 void BattleQueueCommandF7(u8 param, u8 actorSlotId) {
-    u8 *pQueue;
+    BattleCommandQueue *pQueue;
 
-    g_BattleCommandRecords[g_BattleCommandQueue[0x2DA]].actorSlot = actorSlotId;
-    g_BattleCommandRecords[g_BattleCommandQueue[0x2DA]].command = 0xF7;
+    g_BattleCommandRecords[g_BattleCommandQueue->count].actorSlot = actorSlotId;
+    g_BattleCommandRecords[g_BattleCommandQueue->count].command = 0xF7;
     pQueue = g_BattleCommandQueue;
-    g_BattleCommandRecords[pQueue[0x2DA]].param = param;
-    pQueue[0x2DA]++;
+    g_BattleCommandRecords[pQueue->count].param = param;
+    pQueue->count++;
 }

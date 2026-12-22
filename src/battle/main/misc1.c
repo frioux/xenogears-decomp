@@ -1,6 +1,7 @@
 #include "common.h"
 #include "psyq/libgpu.h"
 #include "battle/actor.h"
+#include "battle/command_queue.h"
 #include "battle/battle_work.h"
 #include "battle/state.h"
 #include "battle/combat.h"
@@ -45,32 +46,11 @@ typedef struct {
 // Frames BattleRenderActionMessage keeps drawing after it puts the skip text up.
 #define BATTLE_SKIP_WAIT_FRAMES 3
 
-typedef struct {
-    /* 0x00 */ u8 unk00[0x3C];
-    /* 0x3C */ u8 targetRow; // head of the slot's target candidate list
-    /* 0x3D */ u8 unk3D[3];
-} BattleTargetRow; // Size: 0x40
-
-// The command queue block g_BattleCommandQueue points at (the 0x2F8 bytes
-// BattleRunScene allocates for it), as in misc4.c's view of the same block.
-typedef struct {
-    /* 0x000 */ BattleTargetRow rows[0xB]; // one per actor slot
-    /* 0x2C0 */ u8 unk2C0[0x13];
-    /* 0x2D3 */ u8 actorIndex; // the slot the queued command is being built for
-    /* 0x2D4 */ u8 unk2D4[6];
-    /* 0x2DA */ u8 count; // queued commands
-    /* 0x2DB */ u8 commandFinished; // 0 while a queued command runs
-    /* 0x2DC */ u8 unk2DC[0xE];
-    /* 0x2EA */ u8 advanceClock; // while set, BattleRunSlotTurn counts the battle clock up when it starts the slot's actor
-    /* 0x2EB */ u8 charRedrawFlags[3]; // per party slot: copied into BattleWork.statRedrawPending
-} BattleCommandQueueState; // Size: 0x2F8
-
 extern u8 g_BattleOverlayEnabled;
 extern u8 g_BattleExitState;
 // The same byte again as an array: its decay is a real address value, so cc1 keeps
 // one `la` for the mode test and the write-back instead of a symbol access each.
 extern u8 g_BattleExitState_bytes[] __asm__("g_BattleExitState");
-extern BattleCommandQueueState *g_BattleCommandQueue;
 extern BattleWork *g_BattleDisplayState;
 extern u8 g_BattleTextSlotVisible[];
 extern s32 g_BattleOverlayHeapBlock1;
@@ -256,7 +236,7 @@ void BattleRunScene(void) {
     nextMode = 1;
     g_BattleGraphicsWork = (u8 *)BattleAllocHeapBlock(0xA2B4, 0);
     g_BattleDisplayState = (BattleWork *)BattleAllocHeapBlock(0x10C, 0);
-    g_BattleCommandQueue = (BattleCommandQueueState *)BattleAllocHeapBlock(0x2F8, 0);
+    g_BattleCommandQueue = (BattleCommandQueue *)BattleAllocHeapBlock(0x2F8, 0);
     bzero(g_BattleGraphicsWork, 0xA2B4);
     bzero((u8 *)g_BattleDisplayState, 0x10C);
     bzero((u8 *)g_BattleCommandQueue, 0x2F8);
@@ -518,7 +498,7 @@ void BattleClearCharRedrawFlags(void) {
     s32 i;
 
     for (i = 0; i < 3; i++) {
-        g_BattleCommandQueue->charRedrawFlags[i] = 0;
+        g_BattleCommandQueue->statRedrawFlags[i] = 0;
     }
 }
 
@@ -526,7 +506,7 @@ void BattleApplyCharRedrawFlags(void) {
     s32 i;
 
     for (i = 0; i < 3; i++) {
-        g_BattleDisplayState->statRedrawPending[i] = g_BattleCommandQueue->charRedrawFlags[i];
+        g_BattleDisplayState->statRedrawPending[i] = g_BattleCommandQueue->statRedrawFlags[i];
     }
     BattleUpdateFrame();
 }
@@ -637,7 +617,7 @@ void BattleRunSlotTurn(u8 commandsPrepared) {
             } else {
                 BattleRunAutoSlotCommand(g_BattleCommandQueue->actorIndex);
             }
-            if (g_BattleCommandQueue->advanceClock != 0) {
+            if (g_BattleCommandQueue->menuRunning != 0) {
                 g_BattleClock++;
             }
             g_BattleLastMenuActorSlot = g_BattleCommandQueue->actorIndex;
@@ -659,9 +639,9 @@ void BattleRunSlotTurn(u8 commandsPrepared) {
     BattleRestartRevivedSlotCountdowns();
     ((BattleDrawWorkBlock *)g_BattleGraphicsWork)->visible = 0;
     for (i = 0, offset = 0; i < 0xB; i++, offset += 0x1C) {
-        g_BattleCommandQueue->rows[i].targetRow = BattleBuildTargetCandidateListByArea(i);
+        g_BattleCommandQueue->slots[i].targetSlot = BattleBuildTargetCandidateListByArea(i);
         g_BattleSlotRecordSideFlags[offset] =
-            BattleActorPosXGreaterThan(i, g_BattleCommandQueue->rows[i].targetRow);
+            BattleActorPosXGreaterThan(i, g_BattleCommandQueue->slots[i].targetSlot);
     }
     BattleLoadActorSlotAnimation(BattleFindLowestCountdownOtherSlot(g_BattleCommandQueue->actorIndex));
     BattleClearCharRedrawFlags();

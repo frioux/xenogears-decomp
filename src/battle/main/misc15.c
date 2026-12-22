@@ -1,5 +1,6 @@
 #include "common.h"
 #include "main/game.h"
+#include "battle/command_queue.h"
 #include "battle/state.h"
 #include "battle/menu.h"
 #include "battle/scene.h"
@@ -50,29 +51,6 @@ typedef struct {
     /* 0x002 */ u8 unk2[0x16E];
 } BattleCommandRow; // Size: 0x170
 
-// Command slot descriptor: one 0x40-byte entry per battle actor slot, in the
-// head array of the block g_BattleCommandQueue points at.
-typedef struct {
-    /* 0x00 */ u8 unk0[0x3C];
-    /* 0x3C */ u8 targetSlot; // the actor slot this entry targets
-    /* 0x3D */ u8 pad3D[3];
-} BattleCommandSlot; // Size: 0x40
-
-// Partial view of the battle command queue (g_BattleCommandQueue): the head slot array
-// and the queued-command counter. src/battle/main/misc4.c holds the same block
-// under the same name.
-typedef struct {
-    /* 0x000 */ BattleCommandSlot slots[4];
-    /* 0x100 */ u8 unk100[0x1C4];
-    /* 0x2C4 */ u8 queuedActionIds[8];
-    /* 0x2CC */ u8 unk2CC[0xE];
-    /* 0x2DA */ u8 count; // queued commands
-    /* 0x2DB */ u8 commandFinished; // cleared while a queued command runs, set once it has finished
-    /* 0x2DC */ u8 commandCostIndex;
-    /* 0x2DD */ u8 unk2DD[9];
-    /* 0x2E6 */ u8 commandId; // the picked command: indexes the 0x10-byte g_BattleCommandEntries rows
-} BattleCommandQueue; // Size: 0x2E7
-
 // Partial view of the per-frame battle display state (g_BattleDisplayState); the shared
 // type is BattleWork in include/battle/battle_work.h.
 typedef struct {
@@ -94,7 +72,6 @@ typedef struct {
     /* 0x0CB */ u8 primListsPending;
 } BattleDisplayState; // Size: 0xCC
 
-extern BattleCommandQueue *g_BattleCommandQueue;
 extern u8 g_BattleNumberDigits[];
 extern BattleDisplayState *g_BattleDisplayState;
 extern int ArchiveDataSync(void);
@@ -223,13 +200,13 @@ void BattleQueueOneActorCommand(u8 actorSlot) {
         g_BattleCommandRecords[i].command = 0xFF;
     }
     if (g_BattleSlotMenuStatus[actorSlot].inGear == 0) {
-        g_BattleCommandQueue->commandCostIndex = g_BattleCommandQueue->commandId + 0x17;
+        g_BattleCommandQueue->actionRowPlus1 = g_BattleCommandQueue->commandId + 0x17;
         off = (g_BattleCommandQueue->commandId + 0x16) * sizeof(BattleActionRow) +
               actorSlot * BATTLE_CELL_ACTION_BLOCK_SIZE;
         pRow = (BattleActionRow *)(g_BattleCharacterActionRows + off);
         targetMode = pRow->targetFlags & BATTLE_COMMAND_TARGET_MODE_MASK;
     } else {
-        g_BattleCommandQueue->commandCostIndex = g_BattleCommandQueue->commandId + 0x16;
+        g_BattleCommandQueue->actionRowPlus1 = g_BattleCommandQueue->commandId + 0x16;
         off = (g_BattleCommandQueue->commandId + 0x15) * sizeof(BattleActionRow) +
               actorSlot * BATTLE_ACTION_BLOCK_SIZE;
         pRow = (BattleActionRow *)(g_BattleGearActionRows + off);
@@ -242,7 +219,7 @@ void BattleQueueOneActorCommand(u8 actorSlot) {
     }
     BattleQueueCommandF3WithSlotMask(mask, actorSlot);
     BattleClearQueuedCommandAmounts();
-    BattleBeginActorAction(actorSlot, mask, g_BattleCommandQueue->commandCostIndex - 1);
+    BattleBeginActorAction(actorSlot, mask, g_BattleCommandQueue->actionRowPlus1 - 1);
     BattleResolveQueuedCommand(g_BattleCommandQueue->count);
     mask = BattleSlotBitMask(actorSlot);
     BattleFocusCameraOnSlots(g_BattleActionSlotMask[0] | mask);
@@ -778,13 +755,13 @@ u8 BattleRunQueuedSlotCommands(u8 actorSlot) {
         }
         for (i = 0; i < BATTLE_COMBO_STEP_MAX; i++) {
             if (g_BattleCommandQueue->queuedActionIds[i] != BATTLE_COMMAND_NONE) {
-                g_BattleCommandQueue->commandCostIndex = g_BattleCommandQueue->queuedActionIds[i] + 8;
-                BattleBeginActorAction(actorSlot, BattleSlotBitMask(g_BattleCommandQueue->slots[actorSlot].targetSlot), g_BattleCommandQueue->commandCostIndex - 1);
+                g_BattleCommandQueue->actionRowPlus1 = g_BattleCommandQueue->queuedActionIds[i] + 8;
+                BattleBeginActorAction(actorSlot, BattleSlotBitMask(g_BattleCommandQueue->slots[actorSlot].targetSlot), g_BattleCommandQueue->actionRowPlus1 - 1);
                 BattleResolveQueuedCommand(g_BattleCommandQueue->count);
                 // The queue count is re-read for each of the two records: the store between
                 // them can alias the queue, so the second index is not the first one's value.
                 off = g_BattleCommandQueue->count * sizeof(BattleCommandRecord);
-                g_BattleCommandSlotIds[off] = g_BattleCommandQueue->commandCostIndex - 1;
+                g_BattleCommandSlotIds[off] = g_BattleCommandQueue->actionRowPlus1 - 1;
                 off = g_BattleCommandQueue->count * sizeof(BattleCommandRecord);
                 g_BattleCommandCodes[off] = actorSlot;
                 g_BattleCommandRecords[g_BattleCommandQueue->count].slotMask = g_BattleActionSlotMask[0];

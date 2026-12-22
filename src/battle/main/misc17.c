@@ -1,6 +1,7 @@
 #include "common.h"
 #include "main/game.h"
 #include "battle/actor.h"
+#include "battle/command_queue.h"
 #include "battle/battle_work.h"
 #include "psyq/libgpu.h"
 #include "battle/draw.h"
@@ -149,7 +150,6 @@ extern u_long *g_BattleDigitImageBuffers[];
 void BattleBuildMenuColumnPackages(u8, u8 *);
 extern void* bzero(u_char* pDst, int size);
 extern u_int HeapFree(void* pMem);
-extern u8 *g_BattleCommandQueue;
 extern u8 *g_BattleCurSlotState;
 extern BattleSlotState *g_BattleActingSlotState;
 extern u16 g_BattleActionSlotMask[]; // the array view keeps its address in a register across both guard reads, as retail does
@@ -645,7 +645,7 @@ void BattleDrawComboGauge(u8 slot, u8 remaining) {
     keyIndex = -1;
     iconX = 0x2A << 16;
 drawSlotCell:
-    if (((u8 *)g_BattleCommandQueue + i)[0x2C4] == BATTLE_QUEUED_ACTION_NONE) {
+    if (g_BattleCommandQueue->queuedActionIds[i] == BATTLE_QUEUED_ACTION_NONE) {
         goto cellsDone;
     }
     g_BattleDisplayState->spriteColumnPackageCount += BattleDrawSpritePackage(g_BattleComboPickedCells[keyIndex + 1] + 0x39,

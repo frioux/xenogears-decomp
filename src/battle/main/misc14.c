@@ -2,6 +2,7 @@
 #include "psyq/libgpu.h"
 #include "libgear/main.h"
 #include "battle/actor.h"
+#include "battle/command_queue.h"
 #include "battle/battle_work.h"
 #include "system/controller.h"
 #include "battle/state.h"
@@ -149,14 +150,6 @@ typedef struct {
     /* 0x1 */ u8 last;
 } BattleMenuEventHistory; // Size: 0x2
 
-// Partial view of the command queue header (BattleCommandQueue in src/battle/main/misc4.c):
-// only the byte that says a queued command has run is named here.
-typedef struct {
-    /* 0x000 */ u8 unk0[0x2DB];
-    /* 0x2DB */ u8 commandFinished;
-} BattleCommandQueueTail; // Size: 0x2DC
-
-extern BattleCommandQueueTail* g_BattleCommandQueue;
 extern BattleTableEntry g_BattleWorkBlock[];
 extern BattleMenuEventHistory g_BattleMenuEventHistory;
 extern u8 g_DebugPageIndex;

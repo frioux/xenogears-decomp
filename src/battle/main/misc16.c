@@ -4,7 +4,7 @@
 #include "battle/battle_work.h"
 #include "psyq/libgpu.h"
 #include "battle/draw.h"
-#include "battle/menu_row.h"
+#include "battle/command_queue.h"
 #include "battle/menu.h"
 
 // The sound the battle menu plays when it refuses an input: the branch that found
@@ -76,7 +76,6 @@ typedef struct {
 extern u8 *g_BattleItemDescStringTable;
 extern BattleGraphicsWork *g_BattleGraphicsWork;
 #define BATTLE_GRAPHICS_BYTES ((u8 *)g_BattleGraphicsWork)
-extern u8 *g_BattleCommandQueue;
 extern s32 g_BattlePrimStartIndex[];
 
 extern BattleWork *g_BattleDisplayState;
@@ -255,7 +254,7 @@ u8 BattleRunSlotCommandMenu(u8 slot) {
         case 4:
             if (BattleTryUseSlotCommand(slot, cursor) != 0) {
                 result = 1;
-                g_BattleCommandQueue[0x2E6] = cursor + 0x10;
+                g_BattleCommandQueue->commandId = cursor + 0x10;
             }
             break;
         case 1:
@@ -313,11 +312,11 @@ void BattleFadeTilePrimLists(void) {
                 if (color != 0) {
                     stillLit = 1;
                     ((POLY_FT4 *)(BATTLE_GRAPHICS_BYTES + j * BATTLE_TILE_PRIM_LIST_STRIDE + BATTLE_TILE_PRIM_LIST_BASE +
-                                  (i + g_BattleDisplayState->primStart) * sizeof(POLY_FT4)))->r0 = color - (*(u8 *)(g_BattleCommandQueue + 0x2E0) << 4);
+                                  (i + g_BattleDisplayState->primStart) * sizeof(POLY_FT4)))->r0 = color - (g_BattleCommandQueue->colorShift << 4);
                     ((POLY_FT4 *)(BATTLE_GRAPHICS_BYTES + j * BATTLE_TILE_PRIM_LIST_STRIDE + BATTLE_TILE_PRIM_LIST_BASE +
-                                  (i + g_BattleDisplayState->primStart) * sizeof(POLY_FT4)))->g0 = color - (*(u8 *)(g_BattleCommandQueue + 0x2E0) << 4);
+                                  (i + g_BattleDisplayState->primStart) * sizeof(POLY_FT4)))->g0 = color - (g_BattleCommandQueue->colorShift << 4);
                     ((POLY_FT4 *)(BATTLE_GRAPHICS_BYTES + j * BATTLE_TILE_PRIM_LIST_STRIDE + BATTLE_TILE_PRIM_LIST_BASE +
-                                  (i + g_BattleDisplayState->primStart) * sizeof(POLY_FT4)))->b0 = color - (*(u8 *)(g_BattleCommandQueue + 0x2E0) << 4);
+                                  (i + g_BattleDisplayState->primStart) * sizeof(POLY_FT4)))->b0 = color - (g_BattleCommandQueue->colorShift << 4);
                 }
             }
         }
@@ -339,12 +338,6 @@ typedef struct {
     /* 0x2 */ u8 codes[2];
 } BattleTilePage; // Size: 0x4
 extern BattleTilePage *g_BattleMenuPages[];
-
-// The command queue as the tile pages read it.
-typedef struct {
-    /* 0x000 */ BattleSlotMenuRow rows[11];
-    /* 0x2C0 */ u8 drawnGlyphs[4]; // the row bytes the last page resolved, by the command's low two bits
-} BattleTileQueue;
 
 // The two tile-prim lists as a member of the draw work block.
 typedef struct {
@@ -381,8 +374,8 @@ s32 BattleBuildMenuPagePrims(u8 slot, u8 page, u8 colorShift) {
         offset = 0;
         while ((command = g_BattleMenuTileLists[tileListIds[i]][offset]) != 0xFFFF) {
             if (command >= 0x4000) {
-                ((BattleTileQueue *)g_BattleCommandQueue)->drawnGlyphs[command & 3] = ((BattleTileQueue *)g_BattleCommandQueue)->rows[slot].glyphs[command & 0xFF];
-                spriteId = ((BattleTileQueue *)g_BattleCommandQueue)->rows[slot].glyphs[command & 0xFF];
+                g_BattleCommandQueue->drawnGlyphs[command & 3] = g_BattleCommandQueue->slots[slot].glyphs[command & 0xFF];
+                spriteId = g_BattleCommandQueue->slots[slot].glyphs[command & 0xFF];
                 if (spriteId == 0xFF) {
                     offset += BATTLE_TILE_RECORD_SIZE;
                     continue;
@@ -398,7 +391,7 @@ s32 BattleBuildMenuPagePrims(u8 slot, u8 page, u8 colorShift) {
             shade = (g_BattleMenuTileLists[tileListIds[i]][offset + 3] & 0xFF) >> 1;
             if (g_BattleMenuTileLists[tileListIds[i]][offset + 3] >= 0x2000) {
                 shade = 0x10;
-                if (((BattleTileQueue *)g_BattleCommandQueue)->rows[slot].commandDisabled[g_BattleMenuTileLists[tileListIds[i]][offset + 3] & 0xF] == 0) {
+                if (g_BattleCommandQueue->slots[slot].commandDisabled[g_BattleMenuTileLists[tileListIds[i]][offset + 3] & 0xF] == 0) {
                     shade = (g_BattleMenuTileLists[tileListIds[i]][offset + 3] & 0xF0) >> 1;
                 }
             }

@@ -1,5 +1,6 @@
 #include "common.h"
 #include "battle/actor.h"
+#include "battle/command_queue.h"
 #include "battle/state.h"
 #include "battle/menu.h"
 #include "battle/scene.h"
@@ -29,26 +30,6 @@ typedef struct {
     /* 0x6 */ u16 slotMask;
 } BattleCommandArg; // Size: 0x8
 
-// The head of the block g_BattleCommandQueue points at: one descriptor per battle actor
-// slot, indexed by the actor slot the command is being built for.
-typedef struct {
-    /* 0x00 */ u8 unk00[0x3C];
-    /* 0x3C */ u8 targetSlot; // the slot this descriptor's queued command targets
-    /* 0x3D */ u8 unk3D[0x3];
-} BattleCommandSlot; // Size: 0x40
-
-// The command queue header g_BattleCommandQueue points at. Only the tail this unit fills
-// is named.
-typedef struct {
-    /* 0x000 */ BattleCommandSlot slots[BATTLE_ACTOR_SLOT_COUNT];
-    /* 0x2C0 */ u8 unk2C0[0x13];
-    /* 0x2D3 */ u8 actorIndex; // the slot whose command is being built, as in misc11's view of this block
-    /* 0x2D4 */ u8 unk2D4[6];
-    /* 0x2DA */ u8 count; // queued commands
-    /* 0x2DB */ u8 commandFinished; // 0 while a queued command runs: cleared before BattleRunActorCommands, which spins on it
-    /* 0x2DC */ u8 actionSlotIndexPlus1; // BattleBeginActorAction takes one less as g_BattleActionRowIndex
-} BattleCommandQueue; // Size: 0x2DD
-
 extern u8 g_BattleActionOperands[];
 extern BattleCommandArg g_BattleCommandArgs[];
 extern BattleSlotRegs g_BattleSlotRegs[];
@@ -68,7 +49,6 @@ extern BattleSlotScriptFlags g_BattleSlotScriptFlags[];
 extern BattleTableEntry g_BattleSlotEntries[];
 extern u16 g_BattleActionSlotMask[];
 extern s32* g_DebuggerState;
-extern BattleCommandQueue *g_BattleCommandQueue;
 extern void BattleQueueCommandF8(u8 actorSlot);
 extern void BattleDispatchCommandRecords(u8 actorSlot);
 extern void BattleQueueCommand1BAndFE(u8 actorSlot);
@@ -108,7 +88,7 @@ void BattleBeginActionAndPatchQueueMask(u8 actorSlot, u8 argIndex, u8 targetSlot
     s32 n;
 
     BattleQueueArgMessage(argIndex, actorSlot);
-    g_BattleCommandQueue->actionSlotIndexPlus1 = g_BattleCommandArgs[argIndex].index + 1;
+    g_BattleCommandQueue->actionRowPlus1 = g_BattleCommandArgs[argIndex].index + 1;
     BattleBeginActorAction(actorSlot, g_BattleCommandArgs[argIndex].slotMask, g_BattleCommandArgs[argIndex].actionParam);
     BattleResolveQueuedCommand(g_BattleCommandQueue->count);
     g_BattleCommandSlotIds[g_BattleCommandQueue->count * 72] = g_BattleCommandArgs[argIndex].actionParam;
