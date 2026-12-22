@@ -3527,238 +3527,30 @@ void SoundTickTempoAndElementRamps(AudioManager* pManager, AudioElement* pElemen
         pElement++;
     } while (--count != 0);
 }
-// ROUND 553 re-park, best of this lane. 76.01% / 1440 bytes / 360 insns against retail's
-// 1436 / 359 (ONE instruction long), 246 differing lines. Un-parked, compiled clean, re-measured
-// (75.84 for this body without the width probe in item 2), so the number is live.
-// WHAT IS RIGHT: the element loop, the note path, the gate/duration arithmetic, the envelope reset
-// and the frame (0x48, s0-s8+ra) are instruction for instruction right.
-// NAMED RESIDUAL, TWO CAUSES: (a) BLOCK ORDER in the scan loop. Retail places the handler block
-// (.L8003C8A0), the clear-channel-mask block (.L8003C90C) and the 0x80/0x81 arms (.L8003C928/C93C)
-// OUT OF LINE between the note path and .L8003C950, and makes the 0x90 arm a TAKEN branch to the
-// shared latch (`bnez s1,.L8003CA48`); ours inlines those arms and re-emits the latch behind the
-// 0x90 test, and that duplication IS the +1 instruction. (b) CALLEE-SAVED HAND-OUT: retail
-// `li s7,1` / `li s8,0x90` and saves its parameters in the order s4(a0), s6(a2), s2(a1); ours has
-// the two constants and the two saves swapped, and 51 of the 246 differing lines are only that
-// rename. Declaration order of the locals, of the two `1`s (status_flags and envelope count) and of
-// the pScript assignment were tried in rounds 442/429 and do not move it.
-// NEW IN 553, do not re-derive:
-//  1. The scan value that the 0x90/0x80/0x81/0xB0/0x99/0x9A chain compares is HImode canonicalised
-//     from SImode - retail emits `sll v1,a2,0x10` in the loop tests' delay slots and
-//     `sra v1,v1,0x10` at the loop top - so it was NOT born as a u8 local. That closes the round-442
-//     `u8 cmd` / `s16 cmd` / `int cmd` question from the other side: no declaration of the script
-//     byte produces that pair (measured 75.02 / 74.51 / folded respectively).
-//  2. WIDTH PROBE, 0.17%: retail reads octave (0x66) with `lbu` although sound.h declares it u16,
-//     and durationBias (0x60) with `lbu` + `sll 24`/`sra 24` although sound.h declares it s8. The
-//     two cast reads in the body below are that probe, NOT a shipping spelling (75.84 -> 76.01).
-//     That is FIELD evidence for a header round, and worth almost nothing on this function.
-//  3. Preset is settled: gcc-2.7.2 74.47 and breaks already-matched neighbours, cdk rejects the
-//     unit (cc1 exit 33). twins: none (twin_for.py). No jtbl and no dlabel in this stub, so it is
-//     convertible once the C is right (convertible.py: no data owned).
-// MEASURED DEAD on this body, do not repeat: `while (1) { if (cmd < 0x80) break; ... }` 48.89
-// (reorders every block); `u8 note` 75.02; `u8 cmd` / `s16 cmd` 75.02 / 74.51; selector advance
-// moved before the note add 75.53; `cmd == 0x80 || (cmd >= 0xB0 && cmd <= 0xB1)` merged 71.94;
-// `*(volatile u16 *)&pElement->active_flag` at the second read 75.67; `s16 handlerIndex = cmd - 0x80`
-// inside the else arm is identical to the cast; an explicit `continue` in the 0x90 arm is identical.
-// ROUND 601 re-measured this body live: 76.01% / 1440 bytes / 360 insns (the note below is current).
-// NEW, do not re-derive: the HImode canonicalisation of the scan value is UNREACHABLE from any
-// spelling of a byte read into a local. `s16 cmd` (74.94) makes gcc move the value and compare the
-// MOVE (`slti v0,v1,128`), so the raw `slti v0,a2,128` test retail has comes out wrong and still no
-// `sll 16`/`sra 16`; `(s16)cmd` on each chain compare folds away completely (74.08, no extension
-// emitted). gcc 2.6.0's nonzero_bits knows an `lbu` result is < 0x100, so every cast of it folds -
-// retail's chain value must be an HImode pseudo gcc cannot bound. `tools/scripts/cc1_probe.sh`
-// confirms the fold on a standalone loop in ~10 s, so this is a compiler-side wall, not a spelling.
-// Also measured: a goto-shaped scan loop (`scan:`/`goto scanLatch`/`if (c) goto scan`, the loop.c
-// no-hoist spelling) gives 73.47% / 345 insns - gcc drops the duplicated latch but loses the shared
-// 0x80/0x81 arms' placement, so the do-while below stays.
-// The semantic notes from earlier rounds still hold: the 0x80/0x81/0xB0-0xB1 arms set and clear
-// 0x200 on ACTIVE_FLAG (element 0x0), not on status_flags; the script loop's continue test is
-// `active_flag & 0x500`; the `cmd < 0x80` mark at the end sets/clears 0x1000 on active_flag;
-// gateRatio is tested 0xF first and 0x10 second; the envelope loop reads flags once into a local.
-// ROUND 638 measured this body live again and closed two of its differences, 76.01 -> 76.28%
-// (246 -> 241 differing lines, 1444 bytes against retail's 1436, 361 insns against 359):
-//  1. retail RELOADS active_flag for activeFlags (`lhu v0,0(s2)` ... `lhu s3,0(s2)`) while any plain
-//     second read is cse'd into the branch's value. A volatile first read reproduces the reload
-//     (probe spelling, not shipping C) - the realistic spelling is still unfound.
-//  2. the note parser increments right after reading the selector: `selector = *pScript++;`
-//     (retail's `addiu s1,s1,1` sits between the pitch-offset and duration table lookups).
-// What remains is one cascade plus the two documented-unreachable sign-extend pairs (levers
-// e-a-sign-extend-pair-implied-by-casts and e-a-sll16-sra15-index-pair-needs-an-unknown-sign-halfword,
-// both written from this function): the handler index (retail `sll 16`/`sra 14`, ours `sll 2`) and
-// durationBias (retail `lbu`+`sll 24`/`sra 24`, ours `lb`; the `(s8)(u8)` cast folds too, measured
-// this round). The second is not fixable by a cast - see lever e-only-a-cast-around-the-shift.
-// PARKED 76.28%.
-// ROUND 639: the two 'compiler-side walls' above are a DECLARATION effect, not casts.
-// Re-measured live, same body otherwise: s32 cmd (this park) 76.28 / 1444 B / 361 insns.
-// s16 cmd 75.22 / 1468 / 367 - and it fixes what the casts could not: retail's 'li s7,0x1'
-// appears (1 gets the lower saved reg) and BOTH HImode pairs come out, the handler index as
-// addiu v0,a2,-0x80 / sll 16 / sra 14 and a sll 16 / sra 16 in the scan chain. It costs ~6
-// extension insns elsewhere and drops 0x90 out of s8 (s8 is not even saved), so it is a
-// starting point, not a win. s16 cmd + u8 note 74.26 / 1480 / 370; s32 cmd with a separate
-// s16 for the scan chain only 74.87 / 1464 / 366; s32 selector 76.20 / 1440 / 360.
-// NEXT ROUND: start from s16 cmd and fix what the extra extensions cost (the note-parser arm
-// first), do not spend more casts. Unfixed in every variant: the prologue copies count (s6)
-// after pElement (s2) where retail copies count first, and the note parser's selector comes
-// out with an extra andi 0xff and no 'move' copy of the index.
-// PARKED 76.28% (round 646 redo lane re-measured this body live: 1444 B / 361 insns against retail 1436 / 359).
-// Four more declarations measured on this exact body, no new best:
-//   s16 cmd                     75.22% / 1468 B / 367 insns (the HImode pairs do appear, as round 639 said)
-//   u8 note (retail's andi)     75.32% / 1456 B / 364
-//   s32 selector                76.20% / 1440 B / 360  <- SMALLEST: +1 insn only, so this is the resize base
-//   do-while-0 after 'selector = *pScript++;'   76.28% / 1444 B / 361 - byte-identical to the body below
-// ROOT CAUSE OF THE BYTE-COUNT GAP (new): retail keeps the chain's 0x80 / 0x81 constants in a3 / a1,
-// loaded ONCE per chain entry (sll v1,a2,16 ; li a3,0x80 ; li a1,0x81 ; sra v1,v1,16, then beq v1,a3
-// and beq v1,a1 are one insn each on every iteration), while every spelling here rematerialises them as
-// li v0,0x80 ; beq a2,v0 ; li v0,0x81 ; beq a2,v0 (+2 insns). The other -1 is ours being SHORTER on the
-// handler index (sll 2 against addiu / sll 16 / sra 14). With s32 selector the total is +1 insn, so
-// fixing only those two constant loads makes the size exact; what would be left is register ties
-// (retail s7=0x1 / s8=0x90, ours swapped) and the note parser's move a0,a1 index copy, which the s32
-// selector spelling does not emit at all. NEXT ROUND: join that observation to the s16 body - the s16
-// run is the only one that reproduces both HImode pairs AND retail's s7=0x1 tie.
-// ROUND 657 completed that join and it does NOT pay off; measured live on this body:
-//   s16 cmd + u8 selector        75.22% / 1468 B / 367 insns  <- prologue `li s7,0x1` now matches,
-//     the handler index comes out addiu/sll 16/sra 14 and the script loop's `slti v0,a2,128` matches,
-//     BUT the chain re-forms the HImode with a `move v1,a2` before every test instead of retail's
-//     per-entry sll 16/sra 16, which is +6 insns on its own and also loses the shared 0x80-arm.
-//   s16 cmd + s32 selector       75.14% / 1464 B / 366
-//   s16 cmd, active_flag read non-volatile  75.03% / 1468 B / 367
-//   u16 cmd                      73.48% / 1476 B / 369  (andi 0xffff per use, retail's is sra)
-// CONCLUSION: the two constants are NOT a separate fix - `li a3,0x80` / `li a1,0x81` only exist
-// because retail compares a HImode value, and loop.c then hoists them; the whole +2 is the same
-// cause as the HImode pair, and the s16 body pays more for it than it gains. The residual is one
-// construct: gcc 2.6.0 needs a chain `cmd` whose range it cannot bound (retail emits the sll/sra
-// where ours proves 0..255 and emits a `move`), and no declaration of a value assigned from an
-// `lbu` gives that. Keep the s32 body; this function needs a compiler-side idea, not a 10th lane.
-// REDO LANE (this round): body re-measured live (76.28% / 1444 B / 361 insns, 241 differing lines),
-// then the scan chain rewritten as a `switch (cmd) { case 0x90/0x80/0x81/0xB0/0xB1: ... default: }`
-// to see whether gcc's balanced case tree would give retail's 0x90-first, 0x80, 0x81, B0-B1-range
-// order and the loop.c-hoisted `li a3,0x80` / `li a1,0x81`: measured 49.46% / 1396 B / 349 insns.
-// gcc 2.6.0 expands FIVE sparse case values to a 50-entry jump table (`la fp,$L763`,
-// `sltu v0,v0,50`, `jr`), never a chain, so retail's chain is NOT a switch statement and the
-// park's if/else-if order was already right. Do not retry a switch here.
-// ROUND 687: THE CHAIN-COMPARE `sll 16`/`sra 16` PAIR IS REACHABLE - round 686's 'not a declaration
-// question' is wrong, and the difference is the LOOP FORM, not the type. cc1_probe.sh on this unit's
-// own cc1 (a standalone snippet) gives retail's chain verbatim for
-//   s16 c;  c = *p++;  while (c >= 0x80) { ...; c = *p++; }
-// i.e. `lbu` + raw `slt`/`bne` + `sll r,r,16` IN THE DELAY SLOT, then `li 0x90 / li 0x80 / li 0x81`
-// hoisted before the head and `sra r,r,16` + one-insn compares at the head, and the widening again in
-// the latch's delay slot. The `s16 cmd` parks measured a `move` per compare because they wrote the
-// chain as a `do { } while ((cmd = *pScript) >= 0x80)`: with the test at the BOTTOM gcc keeps the
-// HImode view in a move. Applying the while-at-top form to this body, measured live:
-//   s16 cmd, chain `while ((cmd = *pScript) >= 0x80)`   48.47% / 1420 B / 355 insns - the chain comes
-//     out retail's exactly (delay-slot `sll 3,6,16`, fp=0x90, li 0x80/0x81, `sra 3,3,16` head, latch
-//     `sll 3,6,16`), but objdiff's fuzzy score FALLS from 76.28: the scan loop and note parser lose
-//     their register homes (a2 -> v1/v6) and 239 lines differ against the park's 241, so the score is
-//     not the judge here, the instruction diff is.
-//   s32 cmd kept + a separate `s16 chainCmd` for the chain only  48.17% / 1416 B / 354 insns, frame
-//     88 (vars= 32) instead of retail's 72 - the split spills, so the width has to be on the shared
-//     local (same conclusion as round 639).
-// NEXT ROUND: start from the s16 + while-at-top body (4 insns UNDER retail, chain exact) and recover
-// the scan loop / note parser register homes, which is now the whole residual; do not re-park the s32
-// body as the base. Both s16 variants measured this round also lose retail's `li s7,0x1` (s7 becomes
-// 0x90 and s8 0x80).
-// Body below is the 76.28% s32 cmd / u8 selector / s32 note spelling.
-// ROUND 686 redo lane: re-measured live at 76.28% / 1444 B / 361 insns (retail 1436 / 359, 241 differing lines). Two more spellings measured, no new best:
-//   s16 code (a SEPARATE HImode local for the chain compares, s32 cmd kept): 73.63% / 1460 B /
-//     365 insns. gcc coalesces it back with cmd (the truncation is free) and still folds, so the
-//     two-pseudo split is not the mechanism either.
-//   s16 cmd (round 657's recommendation), re-measured in this exact file: 75.22% / 1468 B / 367.
-// CORRECTION TO LEVER e-a-sign-extend-pair-implied-by-casts (its round-639 paragraph): with s16 cmd
-// this body does NOT get retail's chain-compare sll/sra 16 pair. Read the generated .s: the 16/16
-// pair it produces is the LENGTHS index (the same pair the s32 body already has, '(s16)(cmd-0x80)'),
-// the handler index does gain retail's addiu/sll 16/sra 14, and every chain compare is a 'move'
-// copy with a rematerialised li. So the only extension that s16 buys is the handler index, and it
-// costs +6 elsewhere.
-// SHARPEST FORM OF THE WALL (686): retail extends at three sites - chain compares (16/16 of the raw
-// byte), handler index (addiu -0x80, 16/14) and lengths index (addiu -0x80, 16/16). The last two are
-// explainable: '(s16)(cmd - 0x80)' has range -128..127, sign bit unknown, so gcc must extend. The
-// chain-compare extension is of the RAW byte, whose sign bit gcc proves zero after any lbu, so NO
-// declaration of a variable assigned from '*pScript' can produce it - the source compared a HImode
-// value whose sign it could not bound, and this C has no such value. Not a switch (round 685: a
-// 50-entry jump table), not a preset (2.7.2 74.47, cdk cc1 exit 33), no twin (twin_for). Keep the
-// s32 body.
-// ROUND 728 redo lane: this body measures 76.28% / 1444 B / 361 insns live (retail 1436 / 359). Its
-// callee-saved homes ARE retail's for s0-s6 (pElement+2, pScript, pElement, activeFlags, pManager,
-// noteStarted, count); only the two hoisted constants are swapped (retail s7=1 / fp=0x90, this body
-// s7=0x90 / fp=1). Four spellings measured this round, none better:
-//   u8 note (proves retail's note local is u8-width - it reproduces retail's 'andi a2,v0,0xff', which
-//     feeds BOTH the percussion argument and 'note << 8'): 75.32% / 1456 / 364. gcc then homes the
-//     local in a2 ('move a2,v0' + 'sb a2,99(s0)' where retail has a bare 'sb v0,99(s0)') and the
-//     body grows 3 insns, so it lands on the wrong side of the tie.
-//   u32 selector (for the u8 one): 76.20% / 1440 / 360 - removes this body's spurious
-//     'andi v1,v1,0xff' (retail instead copies the index with 'move a0,a1') but loses elsewhere.
-//   s16 cmd: 75.22% / 1468 / 367 (round 686's number reproduced); s16 cmd + u8 note: 74.26% / 1480.
-//   the chain written 'while (cmd >= 0x80) { arms; cmd = *pScript; }' instead of do-while:
-//     49.40% / 1400 / 350 insns - the do-while (test-at-bottom, assignment in the condition) is the
-//     right form and must be kept.
-//   AudioElement.durationBias declared u8 in include/system/sound.h with 'ticks = (s8)pElement->
-//     durationBias + fermataDuration': no change at all (still 'lb' plus the extra bias copy), so the
-//     header's signedness is not the lever; the header was left alone.
-// WHERE THE RESIDUAL IS, per instruction: (1) the handler index - retail
-//   'addiu v0,a2,-0x80; sll v0,v0,16; sra v0,v0,14' vs this body's 'addu v0,a2,-128; sll v0,v0,2'
-//   (needs a HImode value, i.e. s16 cmd, which costs more than it buys); (2) the 0x90 arm duplicates
-//   the loop-bottom test ('lbu a2,0(s1); slti; bnez; bne') - exactly the 2 insns this body is over;
-//   (3) the durationBias block: retail 'lbu a2,0x5e; lhu v1,0x5a; sll 24; sra 24; addu a0' plus a
-//   ticks copy 'addu a1,a0,zero', this body 'lb' plus a bias copy; (4) the gateRatio if-chain is laid
-//   out in the opposite order (retail 'beq v1,v0' to the 0xF arm which sits after the 0x10 arm).
-// (5) LARGEST ITEM, block order: retail puts the 0x80 / 0x81 / activeElementMask arm bodies OUT OF
-//   LINE BEFORE the chain's loop head and shares a single latch (.L8003CA48); this body inlines the
-//   arms with 'j's. That is why an LCS cannot align ~66 instructions of the chain at all, which is
-//   most of the 76% - attack the block order, not the register allocation.
-// PARKED 76.28% / 1444 B / 361 insns (retail 1436 / 359).
-// ROUND 756 redo lane: re-measured this body live at exactly 76.28% / 1444 / 361, then ran the two
-// recorded chain forms to settle the round-687 lead for good. THE s16 ROUTE IS CLOSED BY THE FRAME,
-// NOT BY TASTE, and that is new and objective:
-//   s16 cmd + chain 'while (cmd >= 0x80) { arms; cmd = *pScript; }' (round 687's body, rebuilt here
-//     from scratch with the 0x99/0x9A arms restructured so no 'continue' skips the reload):
-//     48.47% / 1420 B / 355 insns - reproduces round 687 exactly (chain verbatim: delay-slot
-//     'sll 6,6,16', fp=0x90, 'sra 3,3,16' at the head, latch reload), BUT the frame grows to 88
-//     (vars 32 vs retail's 16) because the HImode and SImode views of cmd are both live and gcc
-//     spills four locals. Retail keeps the dual view in 72 bytes, so the dual view is not the C's
-//     fault alone: this body carries MORE live values than retail did.
-//   s32 cmd with the SAME while-at-top chain: 49.40% / 1400 B / 350 insns - the number round 728
-//     recorded; 9 insns UNDER retail, so the do-while form (this body, +2) is much closer in size.
-// NEXT ROUND, if anyone comes back: the s16 body is the only one with retail's chain, and it is
-// short by 4 insns and over budget by 16 bytes of stack. Since its chain is right and its size is
-// nearly right, the work is the SCAN loop's live set: this body declares length, selector, note,
-// ticks, delta, gateTicks, i, next, envelopeFlags, activeFlags, noteStarted, pLoop, pEnvelope and
-// an unused 'u32 spare[2]'; retail's 16-byte var area says its source held fewer live temporaries
-// at once (note and length are the two most likely to be folded into their single use). Do not
-// re-measure the switch form (round 685: 50-entry jump table), the separate s16 chain local
-// (round 686: coalesces back), or the preset (2.7.2 74.47, cdk cc1 exit 33).
-// ROUND 772 redo lane: re-measured this body live (76.28% / 1444 B / 361 insns, 241 differing lines)
-// and measured ONE new chain form: the same arms written as
-//   if (cmd >= 0x80) { for (;;) { arms; chainDone: cmd = *pScript; if (cmd < 0x80) break; } }
-// with a `goto chainDone` from the 0x99/0x9A arms instead of the do-while condition. IDENTICAL
-// output: 76.28% / 1444 B / 361 insns. So the extra dispatch block is NOT loop rotation of the
-// preheader: gcc emits the 0x90 / 0x80 / 0x81 test block TWICE (once from the guard, once on the
-// back edge) for both loop forms, while retail shares one head between the guard's fall-through
-// (.L8003C968 -> sll16 / li a3 / li a1) and the latch (.L8003CA48 -> beqz -> .L8003C998).
-// Two observations for whoever comes back: (a) that duplication plus retail's tighter slots (its
-// `bnez s1,.L8003CA48` delay slot holds `slti v0,a2,0x80` on the reloaded byte, ours leaves nops)
-// is the whole +2 instructions; (b) retail compares the SIGN-EXTENDED HImode (`beq v1,a3`), this
-// body the raw byte (`bne a2,s7`), so the chain's `li a3,0x80` / `li a1,0x81` still follow from the
-// HImode decision, as round 657 concluded. Body below unchanged.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003C6E8);
-#else
-void func_8003C6E8(AudioManager* pManager, AudioElement* pElement, s32 count) {
+// Per-element note step, run from the timer interrupt: reads the script of each element
+// whose note has ended, then sets up the next note's length, gate, slide and envelopes.
+// Spellings the match depends on: the volatile first read of active_flag, the unprototyped
+// call from SoundTimerInterruptHandler (count is s16 here, passed unextended), and the same
+// two reads in both arms of the `cmd < 0x80` test.
+void func_8003C6E8(AudioManager* pManager, AudioElement* pElements, s16 count) {
+    AudioElement* pElement;
     u8* pScript;
     AudioLoop* pLoop;
     AudioEnvelope* pEnvelope;
     u32 activeFlags;
     s32 noteStarted;
-    s32 cmd;
-    u8 selector;
+    s16 cmd;
     s32 note;
-    u8 length;
+    s16 length;
+    u8 bias;
+    s32 duration;
     u16 envelopeFlags;
     s32 ticks;
     s32 delta;
     u16 gateTicks;
     s32 i;
-    s32 next;
-    u32 spare[2];
 
+    pElement = pElements;
     do {
         if (*(volatile u16*)&pElement->active_flag != 0) {
             if (pElement->fermataDuration == 0) {
@@ -3767,7 +3559,7 @@ void func_8003C6E8(AudioManager* pManager, AudioElement* pElement, s32 count) {
                 pScript = (u8*)pElement->pScriptIP;
                 pElement->active_flag = activeFlags & ~0x700;
 
-                for (;;) {
+                do {
                     cmd = *pScript++;
                     if (cmd < 0x80) {
                         if (!(pElement->active_flag & 0x8)) {
@@ -3775,11 +3567,10 @@ void func_8003C6E8(AudioManager* pManager, AudioElement* pElement, s32 count) {
                         }
                         pElement->status_flags |= SOUND_STATUS_VOLUME_CHANGE;
 
-                        selector = *pScript++;
-                        note = *(u8*)&pElement->octave + g_SoundNoteTypePitchOffsets[selector];
-                        pElement->nextNote = note;
+                        length = *pScript++;
+                        note = pElement->nextNote = *(u8*)&pElement->octave + g_SoundNoteTypePitchOffsets[length];
 
-                        length = g_SoundNoteDefaultDurations[selector];
+                        length = g_SoundNoteDefaultDurations[length];
                         if (length == 0) {
                             length = *pScript++;
                         }
@@ -3809,92 +3600,98 @@ void func_8003C6E8(AudioManager* pManager, AudioElement* pElement, s32 count) {
                     } else {
                         pScript = g_SoundScriptHandlers[(s16)(cmd - 0x80)](pScript, pManager, pElement);
                         if (pElement->active_flag == 0) {
-                            pManager->activeElementMask &= ~(1 << pElement->elementIndex);
+                            pManager->activeElementMask &= ~(1 << *(u8*)&pElement->elementIndex);
                             break;
                         }
                     }
-
-                    if (pElement->active_flag & (SOUND_CHANNEL_HOLD_NOTE | SOUND_CHANNEL_REST_NOTE)) {
-                        break;
-                    }
-                }
+                } while (!(pElement->active_flag & (SOUND_CHANNEL_HOLD_NOTE | SOUND_CHANNEL_REST_NOTE)));
 
                 pElement->pScriptIP = (u32)pScript;
 
-                if (pElement->active_flag != 0) {
+                if (pElement->active_flag == 0) {
+                    noteStarted = 0;
+                    continue;
+                }
+                {
                     if (pElement->active_flag & 0x800) {
                         pElement->active_flag |= 0x200;
                     }
 
                     pLoop = &pElement->loops[pElement->loopIndex];
-                    cmd = *pScript;
-                    if (cmd >= 0x80) {
-                        do {
-                            if (cmd == 0x90) {
-                                pScript = pElement->savedScriptIP;
-                                if (pScript == NULL) {
-                                    break;
-                                }
-                            } else if (cmd == 0x80) {
-                                pElement->active_flag &= ~SOUND_CHANNEL_NTOE;
-                                break;
-                            } else if (cmd == 0x81) {
-                                pElement->active_flag |= SOUND_CHANNEL_NTOE;
-                                break;
-                            } else if (cmd >= 0xB0 && cmd <= 0xB1) {
-                                pElement->active_flag &= ~SOUND_CHANNEL_NTOE;
-                                break;
-                            } else {
-                                if (cmd == 0x99) {
-                                    if (pLoop->count != 0) {
-                                        pScript = pLoop->start;
-                                        continue;
-                                    }
-                                    pLoop--;
-                                }
-
-                                if (cmd == 0x9A && pLoop->count == 0) {
-                                    pScript = pLoop->end;
-                                    pLoop--;
-                                } else {
-                                    pScript += g_SoundScriptCommandLengths[(s16)(cmd - 0x80)];
-                                }
+                    while ((cmd = *pScript) >= 0x80) {
+                        if (cmd == 0x90) {
+                            pScript = pElement->savedScriptIP;
+                            if (pScript != NULL) {
+                                continue;
                             }
-                        } while ((cmd = *pScript) >= 0x80);
+                            break;
+                        } else if (cmd == 0x80) {
+                            pElement->active_flag &= ~SOUND_CHANNEL_NTOE;
+                            break;
+                        } else if (cmd == 0x81) {
+                            pElement->active_flag |= SOUND_CHANNEL_NTOE;
+                            break;
+                        } else if (cmd >= 0xB0 && cmd <= 0xB1) {
+                            pElement->active_flag &= ~SOUND_CHANNEL_NTOE;
+                            break;
+                        } else if (cmd == 0x99 && pLoop->count != 0) {
+                            pScript = pLoop->start;
+                        } else {
+                            if (cmd == 0x99) {
+                                pLoop--;
+                            }
+                            if (cmd == 0x9A && pLoop->count == 0) {
+                                pScript = pLoop->end;
+                                pLoop--;
+                            } else {
+                                pScript += g_SoundScriptCommandLengths[(s16)(cmd - 0x80)];
+                            }
+                        }
                     }
                     if (cmd < 0x80) {
                         pElement->active_flag |= 0x1000;
+                        bias = *(u8*)&pElement->durationBias;
+                        duration = pElement->fermataDuration;
                     } else {
                         pElement->active_flag &= ~0x1000;
+                        bias = *(u8*)&pElement->durationBias;
+                        duration = pElement->fermataDuration;
                     }
-
-                    ticks = (s8)*(u8*)&pElement->durationBias + pElement->fermataDuration;
+                    ticks = (s8)bias + duration;
+                    length = ticks;
                     if ((s16)ticks <= 0) {
-                        ticks = pElement->fermataDuration + ticks;
-                        pElement->durationBias = pElement->durationBias + (u8)pElement->fermataDuration;
+                        length = pElement->fermataDuration + ticks;
+                        pElement->durationBias = bias + (u8)pElement->fermataDuration;
                     }
 
                     if (pElement->active_flag & 0x600) {
                         gateTicks = 0x7FFF;
-                    } else if (pElement->gateRatio == 0xF) {
-                        gateTicks = ticks - 1;
-                    } else if (pElement->gateRatio == 0x10) {
-                        gateTicks = ticks;
                     } else {
-                        gateTicks = (u32)((s16)ticks * pElement->gateRatio) >> 4;
-                        if (gateTicks == 0) {
-                            gateTicks = 1;
+                        switch (pElement->gateRatio) {
+                            case 0x10:
+                                gateTicks = length;
+                                break;
+                            case 0xF:
+                                gateTicks = length - 1;
+                                goto check;
+                            default:
+                                gateTicks = (u32)((s16)length * pElement->gateRatio) >> 4;
+                            check:
+                                if ((u16)gateTicks == 0) {
+                                    gateTicks = 1;
+                                }
+                                break;
                         }
                     }
 
-                    *(u32*)&pElement->fermataDuration = (s16)ticks + (gateTicks << 16);
+                    *(u32*)&pElement->fermataDuration = (s16)length + (gateTicks << 16);
 
                     if (noteStarted != 0) {
                         if (pElement->rampFlags & 0x4) {
                             delta = (pElement->nextNote - pElement->currentNote) << 24;
                             if (delta != 0) {
-                                pElement->rampFlags |= 0x1;
                                 pElement->noteFrames = pElement->slideFrames;
+                                pElement->rampFlags |= 0x1;
                                 pElement->note = ((pElement->currentNote << 8) + pElement->detune + pElement->toneTune) << 16;
                                 pElement->noteStep = delta / pElement->slideFrames;
                             }
@@ -3927,20 +3724,8 @@ void func_8003C6E8(AudioManager* pManager, AudioElement* pElement, s32 count) {
             }
         }
 
-        pElement++;
-        next = count - 1;
-        count = next;
-    } while ((s16)next != 0);
+    } while (pElement++, --count != 0);
 }
-#endif
-
-
-
-
-
-
-
-
 
 void SoundSetElementPercussionTone(AudioManager* pAudioManager, AudioElement* pElement, u8 percussionIndex) {
     SoundPercussionTone* pTone;
