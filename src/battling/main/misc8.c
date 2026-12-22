@@ -53,14 +53,14 @@ typedef struct {
     /* 0x4  */ u8 *pData;
     /* 0x8  */ void (*pCallback)(void *p);
     /* 0xC  */ void *pCallbackArg;
-    /* 0x10 */ u8 unk10[2];
+    /* 0x10 */ u8 pad10[2];
     /* 0x12 */ s16 xOffset;
 } BattleTextEntry; // Size: 0x14
 
 typedef struct {
-    /* 0x0 */ u8 unk0[3];
-    /* 0x3 */ u8 code;
-    /* 0x4 */ u32 mode;
+    /* 0x0 */ u8 tagAddr[3];
+    /* 0x3 */ u8 len;
+    /* 0x4 */ u32 colorCode;
     /* 0x8 */ u16 x;
     /* 0xA */ u16 y;
     /* 0xC */ u16 w;
@@ -69,16 +69,16 @@ typedef struct {
 
 typedef struct {
     /* 0x00 */ u8 extraWidth;
-    /* 0x01 */ u8 unk1[3];
+    /* 0x01 */ u8 pad1[3];
     /* 0x04 */ BattleTextEntry *pEntries;
     /* 0x08 */ s16 count;
     /* 0x0A */ s16 nextListIndex;
     /* 0x0C */ void (*pCallback)(void *p);
-    /* 0x10 */ u8 unk10[2];
+    /* 0x10 */ u8 pad10[2];
     /* 0x12 */ s16 row;
     /* 0x14 */ u16 y;
     /* 0x16 */ u16 x;
-    /* 0x18 */ u8 unk18[4];
+    /* 0x18 */ u8 pad18[4];
     /* 0x1C */ BattleTextFrame frames[2]; /* current, saved */
 } BattleTextList; // Size: 0x3C
 
@@ -100,7 +100,7 @@ extern int ControllerGetType(int controllerIndex);
 // +0xE8.
 typedef struct {
     /* 0x00 */ RECT rect;
-    /* 0x08 */ u8 unk8[0xE0];
+    /* 0x08 */ u8 pad8[0xE0];
     /* 0xE8 */ TILE tile;
 } Misc8SlotEntry; // Size: 0xF8
 
@@ -392,13 +392,13 @@ void BattleLayoutTextWindowList(BattleTextList *pList) {
         maxHalfWidth = maxHalfWidth < halfWidth ? halfWidth : maxHalfWidth;
     }
     i = 0;
-    pList->frames[0].code = 3;
+    pList->frames[0].len = 3;
     pList->frames[0].w = maxHalfWidth * 2 + 0x14;
     pList->frames[0].x = 0x96 - maxHalfWidth;
     pList->row = 0;
-    pList->frames[0].mode = 0x60102020;
+    pList->frames[0].colorCode = 0x60102020;
     pList->y = 0x6D - pList->count * 10;
-    ((u8 *)&pList->frames[0].mode)[3] |= 2;
+    ((u8 *)&pList->frames[0].colorCode)[3] |= 2;
     pList->frames[0].h = pList->count * 20 + 0x14;
     pList->frames[0].y = pList->y - 0xA;
     pFrame = &pList->frames[0];

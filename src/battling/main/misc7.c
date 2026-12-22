@@ -13,11 +13,11 @@
    because retail reads them with `lh`. Owed a shared header. */
 typedef struct {
     /* 0x0 */ u8 flags;
-    /* 0x1 */ u8 unk1[0x13];
+    /* 0x1 */ u8 pad1[0x13];
 } BattleTextEntry; // Size: 0x14
 
 typedef struct {
-    /* 0x0 */ u8 unk0[8];
+    /* 0x0 */ u8 pad0[8];
     /* 0x8 */ s16 x;
     /* 0xA */ s16 y;
     /* 0xC */ s16 w;
@@ -26,14 +26,14 @@ typedef struct {
 
 typedef struct {
     /* 0x00 */ u8 extraWidth;
-    /* 0x01 */ u8 unk1[3];
+    /* 0x01 */ u8 pad1[3];
     /* 0x04 */ BattleTextEntry* pEntries;
     /* 0x08 */ s16 count;
     /* 0x0A */ s16 nextListIndex;
-    /* 0x0C */ u8 unkC[6];
+    /* 0x0C */ u8 padC[6];
     /* 0x12 */ s16 row;
     /* 0x14 */ s16 y;
-    /* 0x16 */ u8 unk16[6];
+    /* 0x16 */ u8 pad16[6];
     /* 0x1C */ BattleTextFrame frames[2]; /* current, saved */
 } BattleTextList; // Size: 0x3C
 
@@ -47,7 +47,7 @@ typedef struct {
     /* 0x04 */ u8* pText;
     /* 0x08 */ void (*pHandler)(void);
     /* 0x0C */ u32 pCallbackArg;
-    /* 0x10 */ u32 unk10;
+    /* 0x10 */ u32 pad10;
 } BattleOptionRow; // Size: 0x14
 
 typedef struct {
