@@ -630,7 +630,7 @@ void LibGearSetModelAnimation(u16, u16, s32);
 // This unit reads the 0x12C word whole; the ActorData bitfields there make gcc
 // narrow the load to a byte.
 typedef struct {
-    /* 0x0   */ u8 unk0[0x12C];
+    /* 0x0   */ u8 pad0[0x12C];
     /* 0x12C */ u_int flags12C;
 } ActorFlags12CView; // Size: 0x130
 
@@ -667,13 +667,13 @@ void FieldSetActorAnimation(int pSprite, int animationId, FieldActor* pFieldActo
 // Rectangular trigger zone given as a centre and per-axis half-extents, unlike
 // the quad-corner FieldTriggerZone.
 typedef struct {
-    /* 0x0  */ u8 unk0[0x18];
+    /* 0x0  */ u8 pad0[0x18];
     /* 0x18 */ u_short halfExtentX;
-    /* 0x1A */ u16 unk1A;
+    /* 0x1A */ u16 pad1A;
     /* 0x1C */ u_short halfExtentZ;
-    /* 0x1E */ u8 unk1E[0x4];
+    /* 0x1E */ u8 pad1E[0x4];
     /* 0x22 */ s16 centerX;
-    /* 0x24 */ u8 unk24[0x6];
+    /* 0x24 */ u8 pad24[0x6];
     /* 0x2A */ s16 centerZ;
 } FieldExtentZone; // Size: 0x2C
 
@@ -763,12 +763,11 @@ int FieldGetActorDistance2D(int actorIndexA, int actorIndexB) {
 extern u_short g_FieldMaterialAngles[];
 extern s16 g_FieldMaterialSpeeds[];
 
-// This unit writes one word at SpriteData+0x10, which include/field/actor.h
-// splits into two 16-bit texture coordinates.
+// SpriteData as far as its step.y and gravity.
 typedef struct {
-    /* 0x00 */ u8 unk0[0x10];
-    /* 0x10 */ s32 unk10;
-    /* 0x14 */ u8 unk14[0x8];
+    /* 0x00 */ u8 pad0[0x10];
+    /* 0x10 */ s32 stepY;
+    /* 0x14 */ u8 pad14[0x8];
     /* 0x1C */ s32 gravity;
 } SpritePhysicsView; // Size: 0x20
 
@@ -778,9 +777,9 @@ typedef struct {
     /* 0x0 */ u_short rotationX;
     /* 0x2 */ u_short rotationY;
     /* 0x4 */ u_short rotationZ;
-    /* 0x6 */ u_short unk6;
+    /* 0x6 */ u_short pad6;
     /* 0x8 */ s16 distance;
-    /* 0xA */ u_short unkA;
+    /* 0xA */ u_short padA;
 } FieldActorTargetTrack; // Size: 0xC
 
 void FieldUpdateActorExternalMovement(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
@@ -849,7 +848,7 @@ void FieldUpdateActorExternalMovement(int actorIndex, FieldActor* pFieldActor, A
             } else {
                 pActor->fallSpeed += pSprite->gravity;
             }
-            pSprite->unk10 = pActor->fallSpeed >> 1;
+            pSprite->stepY = pActor->fallSpeed >> 1;
         }
         if (triMaterial & 0x400000) {
             pActor->move.vx += stepX;
@@ -1160,7 +1159,7 @@ typedef struct {
     /* 0x80 */ MATRIX parentMatrix;
     /* 0xA0 */ s32 minHeight;
     /* 0xA4 */ SVECTOR* pVertices;
-    /* 0xA8 */ undefined32 unkA8;
+    /* 0xA8 */ undefined32 padA8;
     /* 0xAC */ u32 command; // opcode of the command being walked
     /* 0xB0 */ SVECTOR rotation;
 } FieldPolyCheckScratch; // Size: 0xB8
@@ -2360,7 +2359,7 @@ void FieldReleaseWdsEntry(void) {
 typedef struct {
     /* 0x0 */ u_short actorIndex;
     /* 0x2 */ u_short soundElement;
-    /* 0x4 */ u_short unk4;
+    /* 0x4 */ u_short pad4;
 } FieldActorSoundSlot; // Size: 0x6
 
 extern FieldActorSoundSlot g_FieldActorSoundSlots[FIELD_SOUND_SLOT_COUNT];
