@@ -2354,196 +2354,13 @@ typedef struct {
 
 extern MATRIX D_800AFC30;
 
-// Returns 0 and the height of the lowest polygon under (refX, refZ) in *pHeight,
-// -1 when the actor's model has no polygon there.
-/* PARKED 90.12% (454 insns / 1816 bytes vs retail 451 / 1804, i.e. 3 over).
-   The register permutation is retail's (s3 scratch, s4 pCmd, s5 actorIndex,
-   s6 pBounds, s2 base) and the prologue, the switch dispatch, the rotate block
-   and the parent block are retail's apart from scheduling.
-   What got here, in order of what each bought (all measured):
-   83.18 base (see the older history below).
-   85.30 the 0x6C gap in the parent/rotate block was ONE base register: retail
-   loads `lui/addiu &g_FieldActors` into s2 and reaches &g_Scene.worldRotationMatrix
-   as `addiu a0,s2,-0x6C` (0x800AFB10-0x6C = 0x800AFAA4 = g_Scene+0x114), and that
-   long-lived base is what pushes scratch/pCmd/actorIndex/pBounds from s2..s5 to
-   s3..s6. Reached with `ppActorSlots = (FieldActor**)((u8*)&g_Scene + 0x180)`
-   (g_FieldActors IS g_Scene+0x180) plus plain `&g_Scene.worldRotationMatrix`; gcc
-   then shares the high half and emits the relative addiu itself. Writing
-   `&g_FieldActors` and `(MATRIX*)((u8*)&g_FieldActors - 0x6C)` does NOT work:
-   gcc folds both to `la` and emits two independent lui/addiu pairs (83.18).
-   This is the misc3.c mechanism (casts off &g_Scene buy the relative addiu).
-   88.49 the first CompMatrix of the parent block must be written in BOTH arms of
-   the parentActorId test, not once before it; that is what puts retail's second
-   `lui/addiu g_Scene+0x114 / lui/addiu D_800AFC30` pair inside the else arm and
-   keeps the argument setup out of the shared tail.
-   89.25 (454, 1816) gives case 1 a pActorData local: the switch test reads
-   `pActorData->flags12C_0` and case 1 reads `pActorData->hideModeParam`, so gcc
-   reuses the dispatch's loaded pointer for case 1 the way retail does
-   (`lhu v0,112(a1)`), -5 insns. Cases 2 and 3 keep `g_FieldActors[...].pActorData`
-   spelled out, which is what makes retail re-form the whole chain there too.
-   90.12 (same size) case 1's arms are assigned vx (the value read) FIRST, then
-   vy, then vz: retail's block is lhu / sh vy / sh vz / j / sh vx.
-   Region accounting of the remaining 3 insns, measured from the diff:
-   (a) rotate block is 4 SHORT: retail re-loads `g_FieldActors` (`lui`/`lw`/`nop`)
-   for EACH of the three `workMatrix.t[k] = g_FieldActors[actorIndex]
-   .transformMatrix.t[k]` copies; this body lets gcc merge two of the three
-   loads, which is also what loses retail's two load-delay nops there.
-   (b) parent tail is 5 OVER: retail keeps the scaled actor offset in s1 across
-   the parentActorId test and the CompMatrix calls and ends `addu a1,a1,s1`, this
-   body rematerialises `sll/addu/sll/subu/sll` from actorIndex at the join (the
-   same offset IS in s1, live and untouched; gcc just chooses remat there).
-   (c) the dispatch is 1 OVER: gcc copies the switch value into a1 for the case-3
-   test (`move a1,v1` in the first beq's delay slot) where retail tests v1.
-   (a) and (b) are the same CSE/remat coin flip in opposite directions, so a
-   match needs all three at once; neither `FieldActor* pActor` nor a `MATRIX*
-   pTransform` local hoisted before the test reproduces (b) - the hoisted pointer
-   spelling loses retail's `lui`/`lw g_FieldActors` reload and measures 88.99 at
-   449 insns, 8 bytes SHORT - and no plain spelling makes gcc keep the offset.
-   Also tried and rejected: u16 refX/refZ (74.01), duplicating the rotate tail per
-   case (66.81), `(MATRIX*)((u8*)ppActorSlots - 0x6C)` from a &g_FieldActors base
-   (83.18, folds to la). Older history, still valid: 62 -> 75.91 the min-height
-   tail must be `if (minHeight == NONE) { free; return -1; }` then
-   store/free/return 0; 75.91 -> 78.75 refX/refZ are int, not u16; 78.75 -> 83.18
-   the parent block must be emitted AFTER the rotate block (so the switch is
-   `switch (flags12C_0 & 3)` with cases 1,2,3 and `default: goto parent`). */
-/* R567 95.35% (451 insns / 1804 bytes = retail's EXACT size, 60 differing
-   lines; the park was 90.12 / 1816 / 454). FOUR edits, each measured, each
-   load-bearing:
-   (1) 90.12 -> 91.98 and the rotate block becomes retail's instruction stream:
-   `do { } while (0);` after each of the three `workMatrix.t[k] =
-   g_FieldActors[actorIndex].transformMatrix.t[k]` copies. This is lever
-   h-a-barrier-per-volatile-reload-puts-the-load-delay-nops-back: g_FieldActors
-   is `FieldActor* volatile`, so each read reloads, and without the blocks cc1
-   fills each reload's delay slot with the NEXT statement's `lui`/`lw` of the
-   same global - retail's three base-load `nop`s only exist because its
-   statements could not cross. Cost: +4 insns elsewhere (the parent tail then
-   rematerialised the slot offset).
-   (2) the parent tail's offset remat (retail `addu a1,a1,s1` against this body's
-   five-instruction `sll/addu/sll/subu/sll` recompute from actorIndex) is NOT
-   cse-across-a-join to be fixable by spelling: the join block has two
-   predecessors, so cse1 flushes its table. It is a LOCAL: `s32 slotOffset =
-   actorIndex * sizeof(FieldActor);` assigned at the head of the parent block and
-   used at both later sites keeps the value in $s1 across the join exactly as
-   retail does (91.98 -> 92.24, 454 -> 450).
-   (3) 92.24 -> 93.91 and retail's exact size: retail reads the g_FieldActors
-   base ONCE per parent arm and uses it for both `g_FieldActors[actorIndex]` and
-   `g_FieldActors[parentActorId]` (`addu v0,s1,a1` then `addu a1,a1,v0`), so the
-   if-arm needs one volatile read, not two. A local `FieldActor* pSlots =
-   g_FieldActors;` inside the arm, indexed `&pSlots[pSlots[actorIndex]
-   .pActorData->parentActorId].childMatrix`, gives that (the first spelling tried
-   here, `pSlot[pSlot->...]`, is WRONG CODE - it indexes off the actor slot
-   instead of the array base and only ties because the base is reused).
-   (4) 93.91 -> 95.35 and the dispatch becomes retail's: the switch index is the
-   2-bit bitfield `pActorData->flags12C_0`, so `switch (pActorData->flags12C_0)`
-   is the source; the redundant `& 3` makes cc1 copy the index for the case-3
-   test (`move a1,v1` in the first beq's delay slot) and that copy then steals
-   $a1 for the whole function (pActorData lands in a2, the parent head's addu
-   mirrors). Removing it fixed the dispatch AND case 2's value register.
-   Plus one barrier in case 3 only: `do { } while (0);` after `rotation.vy = 0;`
-   restores the base-load `nop` there (without it the body is 1 insn short at
-   450; with the same barrier in case 2 it is 1 insn over at 452).
-   RESIDUAL (60 lines, 20 of them branch offsets, all register/order):
-   (a) case 2's `sh zero,0xb4` is emitted with the other zero store instead of
-   after the pActorData load (retail: sh 0xb0 / chain / sh 0xb4 / j / sh vy).
-   Case 3 is exact, so this is case 2's own schedule; a barrier after
-   `rotation.vx = 0` is the one untried position.
-   (b) the rotate block's `addiu a0,s2,-0x6c` (CompMatrix's g_Scene argument)
-   sits 3 slots late, after the t[2] base load instead of in the t[1] load slot.
-   (c) the parent head's base `lui/lw g_FieldActors` + `sll s1,v0,2` are hoisted
-   above the six zero stores; a barrier after the six measured 92.90 (worse).
-   (d) the parent if-arm builds `addiu s0,s3,0x60` / `addiu a0,s3,0x80` where
-   retail reuses $s0 for 0x80 then 0x60 (`addu a0,s0,zero`), so ours spends $s1.
-   (e) the parent tail's addu is offset-first here and base-first in retail; the
-   `(u8*)g_FieldActors + slotOffset` spelling flips it (62 lines, same size).
-   Measured dead this round: `switch` on an int local (93.70 / 450), no `& 3`
-   plus no case-2 barrier and no case-3 barrier (94.54 / 450 / 127). Presets were
-   screened in R441/R432: cdk 69.55, gcc 2.6.0 70.98, -O3 75.58, Default -O2 is
-   right, and 2.6.0 drops seven already-matched unit functions.
-   R568, four more variants measured on the 95.35 body, all dead:
-   (f) `ppActorSlots = &g_FieldActors;` - retail's own base symbol for $s2 - is
-   92.79 / 451 / 330 lines: the `%hi(g_FieldActors)` form appears, but then
-   `g_Scene+0x114` can no longer be derived as s2-0x6C and the whole hand-out
-   rotates. So the residual `lui s2,%hi(g_Scene) / addiu s2,s2,384` against
-   retail's `%hi(g_FieldActors)` is a RELOCATION SPELLING difference, not code:
-   g_FieldActors sits at g_Scene+0x180, both name 0x800AFB10 and link to the same
-   bytes. Do not chase it.
-   (g) an empty do-while after case 2's `rotation.vx = 0` (and, measured
-   separately, after `rotation.vz = 0`) is 95.71 / 452 / 113: the score rises but
-   the body is one instruction over retail and the registers rotate - unlinkable.
-   (h) `(FieldActor*)((u32)g_FieldActors + slotOffset)` (base-first) at the parent
-   TAIL gives retail's `addu a1,a1,s1` and costs two lines elsewhere (95.34 / 62);
-   at the parent HEAD it changes no instruction shape (95.33 / 60).
-   (i) PARKED BODY IS NOW 95.42 / 451 / 1804 / 60 lines: `pScratch->minHeight`
-   moved in front of `pCmd` (sibling of the misc7 lever: a constant's register and
-   materialisation point follow the position of its FIRST use in the source), worth
-   +0.07 and no instruction. Measured beside it on the same body and worse:
-   `minHeight` then `pVertices` then `pCmd` = 95.10 / 452 / 127 lines. The
-   constant still lands in `$v1` where retail has `$a0`, and the three
-   pBounds/refX/refZ loads interleave differently, so the head row is not closed.
-   What is left is 60 lines, 20 of them branch offsets; each survivor is a
-   register number or a two-slot schedule (retail's `addiu a0,s2,-0x6C` fills the
-   `lw v0,36(v0)` load slot where this body has a nop and the addiu later).
-*/
-// R607 park: 96.22% / 1808 bytes / 452 insns = retail 1804/451 PLUS ONE (unlinkable until the nop below is filled).
-//    NEW LEVER, measured this round: case 2's arm is now INSTRUCTION-EXACT
-//    (sh vx / lui+lw g_FieldActors / nop / addu / lw / nop / lhu / sh vz / j / sh vy).
-//    What produced it: retail's global reload sits BETWEEN the two zero stores, which
-//    no straight-line statement order emits because cc1 emits the whole vy chain before
-//    the stores. An empty do-while between `rotation.vx = 0` and the vy statement is a
-//    block boundary that keeps the reload from being hoisted above the vx store:
-//    `vx = 0; do { } while (0); vy = g_FieldActors[...].hideModeParam; vz = 0;`.
-//    (Source order vx,vz,vy scores 95.87/1804/451 - retail's exact size - with case 2's
-//    two zero stores in the wrong place; vx,vy,vz WITHOUT the barrier is 95.42/1804/451.
-//    So the barrier is the load-barrier lever h-an-empty-do-while applied to a GLOBAL
-//    RELOAD, not to a following test.)
-//    THE ONE SURVIVING INSTRUCTION: the rotate block. Retail's t[1] group is
-//    `lw v0,36(v0) / addiu a0,s2,-0x6C / sw v0,120(s3)` - the CompMatrix a0 (=
-//    &g_Scene.worldRotationMatrix, derived as s2-0x6C off &g_FieldActors) fills that
-//    load-delay slot. Our body puts the same addiu in the t[2] base-load slot instead
-//    and leaves a nop after the t[1] value load => 452. Everything else in the rotate
-//    block, the head, the two loops and the tail is unchanged from 95.87.
-//    Measured dead this round (all on the body above): pSourceMatrix = &g_Scene.worldRotationMatrix
-//    as its own statement before the t[1] store is copy-propagated (byte-identical);
-//    the same with a barrier after it; dropping the barrier between t[1] and t[2] is
-//    94.54/1800/450 (one SHORT); an s16 temp local for the case-2 hideModeParam is
-//    byte-identical to the inline expression.
-//    Head is still a pure reorder (lui v1,0x7fff/ori adjacent and the minHeight store
-//    first, where retail splits lui a0 off right after the jal, stores minHeight after
-//    the pVertices load in $a0); (a) of the older note is closed.
-// R616 re-park: same body, 96.22% / 1808 bytes / 452 insns against retail 1804/451; the one extra
-// instruction is the same rotate-block nop R607 left. WHY it cannot fill (measured from
-// build/src/field/main/misc8.c.s this round): retail's CompMatrix a0 setup fills the slot after the t1
-// value load, and reorg cannot pull it up from the call setup because the t2 statement's 'lw
-// $2,g_FieldActors' DEFINES $2 and stops the forward scan. So the a0 setup must be emitted between the t1
-// store and the t2 base load, i.e. from a statement there that cc1 will not copy-propagate. Measured this
-// round on this body: (1) 'pSourceMatrix = &g_Scene.worldRotationMatrix;' between the t1 barrier and the t2
-// statement = 96.22 / 452 / 111 lines, copy-propagated, byte-identical; (2) the same statement with the t1
-// barrier removed = 94.54 / 1800 / 123 (it also hoists the t2 base load into $3); (3)
-// CompMatrix((MATRIX*)((u8*)ppActorSlots - 0x6C), ...) in the rotate block = 96.22 / 452 / 111,
-// instruction-identical, and it is unreal C so it was dropped. Do not re-run these three.
-// R643 re-measure: body is 96.22 / 1808 / 452 against retail 1804 / 451; the one extra
-// instruction is still the rotate block's nop. Dropping the t1-to-t2 barrier again
-// localises the mirror case: 94.54 / 1800 / 450, and the instruction that goes missing
-// there is retail's load-delay nop after 'lw v0,%lo(g_FieldActors)' in the t1 group,
-// because the t2 base pair (lui v1 / lw v1) moves up into that slot. So the barrier buys
-// exactly that nop and costs retail's in-slot 'addiu a0,s2,-0x6C': with the barrier the
-// addiu lands after the t2 base load, where reorg cannot pull it back because the t2
-// 'lw v1,g_FieldActors' defines the register the delay slot would need. One instruction
-// either side of retail, no spelling found this round.
-// R664 re-park: 96.29% / 1808 bytes / 452 insns = retail 1804/451 plus the SAME rotate-block nop R607/R616/R643 left (unlinkable until it fills). NEW LEVER, +0.07 and 4 fewer differing lines: `pScratch->minHeight = FIELD_POLY_HEIGHT_NONE;` written LAST (after pCmd/pVertices/sxyRef) instead of first puts the 0x7fffffff constant in $a0 (retail's register) and retail's ori/ sw a0,160(s3) pair; minHeight-first gives $v1 (96.22 / 452 / 111 lines) and, placed after pCmd only, 96.15 / 452 / 111 lines - so the statement belongs at the END of the four. Remaining head rows are then a pure reorder inside one block: retail's `lui a0,0x7fff` is its 2nd insn (before move s3) and ours lands 6 slots later, retail's g_FieldActors pActorData load is after the sll/addu s5 chain and ours is 5 slots early. Re-measured with the new head: dropping the t1-to-t2 barrier is 94.61 / 1800 / 450 (still one SHORT, retail's t1 load-delay nop is what goes missing) - the barrier still buys exactly that nop and still costs the in-slot addiu a0,s2,-0x6C.
-// R690 re-park: 96.29% / 1808 bytes / 452 insns against retail 1804 / 451; unchanged from R664. NEW measurement on the one open seam: an s32 temp for the t[2] copy (the t[2] group's base load defining $v0 is what stops reorg's forward scan from reaching the a0 LEA) is byte-identical to the inline expression - 452 / 96.29 - so the t[2] base register is not reachable from C either. Do not re-run that one. The remaining seam is still the single rotate-block nop behind the t[1] value load, with retail's addiu a0,s2,-108 in that slot.
-// R699 re-park: 97.05% / 1808 bytes / 452 insns against retail 1804 / 451 - a NEW BEST over R664/R690's 96.29, from the HEAD's actor lookup: 'pSlot = (FieldActor*)(actorIndex * sizeof(FieldActor) + (u32)g_FieldActors); pActorData = pSlot->pActorData;' (the cast-sum spelling the parent path already uses) instead of the indexed 'g_FieldActors[actorIndex].pActorData'. It moves BOTH register ties in the first four stores onto retail's side (the 0x7fffffff constant and the pBounds->unk8 value swap / no more) and leaves exactly two head rows: the 'lui/lw g_FieldActors' base load sits 6 insns early (retail has it after the sll/subu index chain) and the sum's destination is $a1 (retail reuses the dying $v1). The rotate-block seam is unchanged: 452/1808 is retail plus the ONE load-delay nop behind the t[1] value load where retail has 'addiu a0,s2,-0x6C'. MEASURED this round and dead: the same two statements placed ABOVE the scratch stores gives retail's EXACT 451 / 1804 but 93.22 - the whole actor lookup then schedules to the top of the block, before the jal's delay slot, so the correct size is reachable and the head is what pays for it; minHeight written FIRST in this head is 95.79 / 1816 / 454. Preset screen this round: gcc-2.6.0 91.27, gcc-2.7.2-cdk 93.04 (and cdk drops the already-matched FieldActorGetWalkmeshTriMaterial to 65.77, so no unit switch).
-// R733 re-park: 97.05% / 1808 bytes / 452 insns against retail 1804 / 451 -- unchanged from R699,
-// still unlinkable by the SAME single rotate-block nop (retail's 'addiu a0,s2,-0x6C' fills the slot
-// behind the t1 value load; ours emits a nop there and the addiu after the t2 base load).
-// MEASURED this round on the R699 head (the one with the cast-sum actor lookup) and dead -- the R664
-// head lever does NOT transfer to it: 'minHeight' moved 3rd (between pVertices and sxyRef) is
-// 95.71 / 452 / 125, and sxyRef before pVertices is 96.37 / 452 / 117. Under this head the 0x7fffffff
-// constant lands in $v1 and the pBounds->unk8 value in $a0 (retail: $a0 constant, $v1 value) in BOTH
-// the 'minHeight last' and 'minHeight 3rd' positions, so the head row is a real allocator tie, not the
-// statement position R664 found. R699's own numbers stand: minHeight FIRST under this head is
-// 95.79 / 1816 / 454. Head residual is then: the g_FieldActors base load sits 6 insns early and the
-// index sum's destination is $a1 where retail reuses the dying $v1.
+// PARKED (98.37%, retail size 451 insns). Highest floor height of the actor's model polygons
+// under (refX, refZ). Left: in the rotated case cc1 loads g_FieldActors for t[2] before
+// storing t[1] (retail pads the load slot with a nop and puts the 'addiu a0' of the
+// CompMatrix call after it); the parent case's g_FieldActors load lands in v0 with the
+// 'sll s1' ahead of the zero stores; two register picks (a1 for v1 at entry, v0 for a1
+// before the last CompMatrix). A do-while around the t[2] read reaches 99.09 but is two
+// instructions long.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80083288);
 #else
@@ -2556,6 +2373,7 @@ s32 func_80083288(int actorIndex, FieldActorModelBounds* pBounds, int refX, int 
     FieldActor* pSlot;
     FieldActor* pSlots;
     s32 slotOffset;
+    MATRIX* pMatrix;
     u32 command;
     int numPrimitives;
     int i;
@@ -2566,6 +2384,8 @@ s32 func_80083288(int actorIndex, FieldActorModelBounds* pBounds, int refX, int 
     pScratch->pVertices = ((SVECTOR**)pBounds->unk8)[0];
     pScratch->sxyRef = (refX << 16) + refZ;
     pScratch->minHeight = FIELD_POLY_HEIGHT_NONE;
+    do {
+    } while (0);
     pSlot = (FieldActor*)(actorIndex * sizeof(FieldActor) + (u32)g_FieldActors);
     pActorData = pSlot->pActorData;
     switch (pActorData->flags12C_0) {
@@ -2599,8 +2419,6 @@ rotate:
     do {
     } while (0);
     pScratch->workMatrix.t[1] = g_FieldActors[actorIndex].transformMatrix.t[1];
-    do {
-    } while (0);
     pScratch->workMatrix.t[2] = g_FieldActors[actorIndex].transformMatrix.t[2];
     CompMatrix(&g_Scene.worldRotationMatrix, &pScratch->workMatrix, &pScratch->screenMatrix);
     goto setMatrices;
@@ -2612,13 +2430,16 @@ parent:
     pScratch->parentMatrix.t[1] = 0;
     pScratch->parentMatrix.t[0] = 0;
     slotOffset = actorIndex * sizeof(FieldActor);
+    do {
+    } while (0);
     pSlot = (FieldActor*)(slotOffset + (u32)g_FieldActors);
     pSourceMatrix = &pScratch->parentMatrix;
     if (pSlot->pActorData->parentActorId != ACTOR_ID_INVALID) {
         CompMatrix(&g_Scene.worldRotationMatrix, &D_800AFC30, pSourceMatrix);
-        pSourceMatrix = &pScratch->workMatrix;
         pSlots = g_FieldActors;
-        CompMatrix(&pScratch->parentMatrix,
+        pMatrix = pSourceMatrix;
+        pSourceMatrix = &pScratch->workMatrix;
+        CompMatrix(pMatrix,
             &pSlots[pSlots[actorIndex].pActorData->parentActorId].childMatrix, pSourceMatrix);
     } else {
         CompMatrix(&g_Scene.worldRotationMatrix, &D_800AFC30, pSourceMatrix);
