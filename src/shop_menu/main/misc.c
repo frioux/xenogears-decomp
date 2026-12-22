@@ -421,7 +421,7 @@ void ShopMenuResetRenderContext(void) {
     g_Menu->renderContext = 0;
 }
 
-static inline void MenuSetSystemPalette(void* pPrim, u8 flag) {
+static inline void ShopMenuSetSystemPalette(void* pPrim, u8 flag) {
     POLY_FT4* pPoly = pPrim;
     pPoly->clut = flag ? g_SystemPalette2 : g_SystemPalette1;
 }
@@ -480,7 +480,7 @@ void ShopMenuSetStringPrimitives(MenuString* pString, int index, s32 texVOffset,
             #undef texCoordU
         }
 
-        MenuSetSystemPalette(pPoly, pString->palette);
+        ShopMenuSetSystemPalette(pPoly, pString->palette);
     }
 
     pString->hasVertices = 0;

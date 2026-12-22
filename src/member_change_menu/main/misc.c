@@ -81,7 +81,7 @@ extern u8 g_MenuDebugEnabled;
 extern u16 g_SystemPalette1;
 extern u16 g_SystemPalette2;
 
-static inline void MenuSetSystemPalette(void* pPrim, u8 flag) {
+static inline void MemberChangeMenuSetSystemPalette(void* pPrim, u8 flag) {
     POLY_FT4* pPoly_ = pPrim;
     pPoly_->clut = flag ? g_SystemPalette2 : g_SystemPalette1;
 }
@@ -324,7 +324,7 @@ void MemberChangeMenuSetStringPrimitives(MenuString* pString, int index, s32 tex
             #undef texCoordU
         }
 
-        MenuSetSystemPalette(pPoly, pString->palette);
+        MemberChangeMenuSetSystemPalette(pPoly, pString->palette);
     }
 
     pString->hasVertices = 0;
