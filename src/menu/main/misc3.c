@@ -763,70 +763,12 @@ void func_801C9EF4(s32 a0, s32 a1) {
 
 
 
-// Best attempt: 96.84% / 684 bytes / 171 insns = retail's EXACT size and count (50 differing
-// lines) under XenoMenu260 (gcc-2.6.0 -O2). Structure is settled: each case is a step-3 search over
-// the one s32 table D_801E9810/9818/9820/9828 (indices +0/+2/+4/+6) whose hit stores i - 3 (i - 1
-// in phase 2), followed -- only when that search found nothing -- by a step-1 search, each phase
-// guarded by BOTH `i >= 0` and `i - 1 >= 0` because retail emits both compares at all three sites.
-// Case 2 is a flag test on cardStatus[i / MENU_CARD_SLOT_COUNT] plus the same clamp. func_801C9EF4
-// is the ascending mirror (D_801E9828/9820, +3 then +1, `slti 0x1E`).
-// Retail's own shapes are all in place; the two residuals are one allocator contest:
-// (a) case 1's pMenu/value pair is MIRRORED - retail {value a0, pMenu a2, biv a3} in phase 1 and
-//     {value a0, pMenu a1, biv a2} in phase 2, this build {value a2, pMenu a0, biv a3} and
-//     {value a0, pMenu a2, biv a1}. Same class as the sibling func_801CA480's 26-line residual
-//     (levers.md a-three-way-rotation / an-exact-refs-and-live-tie): the derived 'i - 3' giv and
-//     the in-loop-loaded pMenu trade a0, and neither statement order nor a second pseudo moves it.
-// (b) case 0 phase 2's hit block ('j end; sw v0,0x4F7C(a0)', 8 bytes) is emitted after case 2's
-//     positive-arm store instead of just before case 2's head, so case 2 starts at +0x22C here
-//     against retail's +0x234 and every branch target below it shifts by 8. Every variant measured
-//     (with and without case 0's pointer local, with case 1 inline) places it there.
-// ROUND 631 - THE PERMUTER FOUND A 97.37% BODY AND IT IS UNDEFINED BEHAVIOUR: base=257 best=167,
-// 1412 iterations, one edit - wrap case 1's 'i = a1;' in `if (pMenu || g_Menu->menuUnk2) { i = a1; }
-// else { i = a1; }`. That reads pMenu BEFORE its first assignment (an uninitialised local), gcc
-// deletes the condition entirely (stream stays 171/684, no extra insn) but the pseudo's live range
-// now starts above the loop, which drops its global-alloc priority below the counter's - and case 1
-// PHASE 1 becomes INSTRUCTION-IDENTICAL (26 differing lines, 97.37%). Every honest substitute for
-// that condition costs instructions and is worse: `g_Menu->menuUnk2 != NULL` 94.74 / 688 / 172,
-// `a1 || g_Menu->menuUnk2` 90.99 / 724 / 181. So retail's phase-1 hand-out is reachable only
-// through the UB read; do not ship it.
-// MEASURED DEAD THIS ROUND on the 96.84 body (all XenoMenu260 = 2.6.0 -O2, retail 684/171):
-// block-scoped `s32 value = a1 - 3` as case 1's own counter (the levers.md round-591 lever for the
-// sibling) = 95.79 / 680 / 170 - loses the loop-inversion 'addiu v0,a1,-3' + 'move a0,v0' copy, the
-// same instruction the sibling's split loses; a 'do { } while (0)' wrapper around case 1's
-// assignment + loop = 95.82 / 688 / 172; the plain `for (i = a1; i - 3 >= 0; i -= 3)` form (which
-// case 0 uses and matches with) = 91.32 / 676 / 169. Still standing from earlier rounds: per-case
-// pointer locals byte-identical, declaration order byte-identical, case 0 phase 2 pointer-first
-// 94.47, case 1 with no pointer local 95.97 / 688 / 172, gcc-2.7.2-cdk and plain 2.7.2 both worse,
-// preset screened (2.6.0 -O2 is right).
-// ROUND 641 re-measured 96.84% / 684 bytes / 171 insns = retail's EXACT size and count (XenoMenu260),
-// 50 differing lines: (a) case 1 mirrored, (b) case 0 phase 2's exit block emitted after case 2
-// instead of just before case 2's head, so every target below it shifts by 8 (same as the sibling).
-// NEW EVIDENCE (this round): the mirror is CROSS-FUNCTION CONSISTENT, which is what makes it a
-// source shape and not a tie - in case 0 phase 2 retail also keeps the STORE VALUE in a0
-// ('addiu v0,a1,-3 / bltz v0 / move a0,v0' then 'sw a0,20348(a2)') with pMenu in a2 and the biv in
-// a3, while this build gives the value a2 and pMenu a0. Retail puts the store value in the lowest
-// caller-saved register in every loop of these two functions that was read (func_801C9EF4 case 0
-// and case 1 x 2 phases, here case 0 and case 1 x 2 phases); a qty that local-alloc has already
-// placed in a2 in an earlier block keeps
-// a2 while it is free, so the value's reg is fixed before the loop's own block is reached. The
-// sibling func_801C9EF4's -dg dump (its park note) shows the same pinning.
-// 97.37% was reachable only through an uninitialised-local read (permuter find) - UB, not shippable.
-// ROUND 661 re-parked unchanged: un-parked and re-measured 96.84% / 684 bytes / 171 insns (retail 684 / 171,
-//  50 differing lines), so every number above still holds. ONE NEW SPELLING MEASURED, chasing the UB find's
-//  mechanism (lengthen pMenu's live range above the loop so global-alloc demotes it below the value): case 1
-//  phase 1 with `pMenu = g_Menu->menuUnk2;` hoisted ABOVE the while and the in-loop assignment dropped =
-//  93.15% / 688 / 172, 91 differing lines. gcc keeps the hoisted load (one extra insn), so the range does grow
-//  but the load is no longer inside the loop, which is what retail has; the UB read was free only because gcc
-//  deleted the whole `if`. Direction closed - do not retry a hoisted pMenu load.
-// ROUND 693 re-measured 96.84% / 684 bytes / 171 insns, retail's exact size and count (XenoMenu260), 50
-//  differing lines: both residuals unchanged, and the case-1 mirror is now the SAME closed class as the
-//  sibling func_801C9EF4's (retail {value a0, pMenu a2, biv a3} in phase 1, {value a0, pMenu a1, biv a2} in
-//  phase 2, against {value a2, pMenu a0, biv a3} and {value a2, pMenu a0, biv a1} here; this build copies the
-//  guard's `i - 3` into a2 where retail copies it into a0). Case 0 of both functions keeps retail's registers,
-//  so the contest is case 1's pMenu-vs-value global-alloc order, which -dg evidence in the sibling note shows
-//  is cross-block retention, not priority. Residual (b), case 0 phase 2's hit block emitted after case 2
-//  instead of before its head, is 2 instructions of block placement and has survived every body shape.
-// ROUND 733 re-measured 96.84% / 684 bytes / 171 insns = retail's EXACT size and count (XenoMenu260). Both residuals unchanged: (a) case 1's {value,pMenu,biv} triple rotated (retail {value a0, pMenu a2, biv a3} phase 1 and {value a0, pMenu a1, biv a2} phase 2, this build {value a2, pMenu a0, biv a3} / {value a2, pMenu a0, biv a1}); (b) case 0 phase 2's hit block placed after case 2 instead of before its head. The rotation is a global-alloc quotient, not a qty-order tie: -da in round 641 prints the phase-2 preheader RTL already in retail's order (a3=a0 g_Menu, a2=v1+4 store value, a1=v0+v1 biv) with a0 free, so the value giv loses a0 to the in-loop pMenu reload because pMenu's live_length inside the loop body is the shorter one and its quotient (floor_log2(refs)*refs/live_length) is the higher - raising the giv or shortening pMenu both need an instruction retail does not have. Measured dead across rounds 631-693 and not retried: block-scoped value counter (95.79), hoisted pMenu load (93.15), no pointer local (95.97), per-case pointer locals (byte-identical), declaration order (byte-identical), derived-count for-loop (91.32), cdk / plain 2.7.2 / 2.6.0 screens, 4-minute permuter (PERMUTER_NONE base=200 best=200; its 97.37 find reads an uninitialised pMenu - UB, not shippable).
+// PARKED 96.84%, 684 bytes / 171 insns = retail's size. Residual: in case 1 the {i - 3 value,
+// menuUnk2 pointer} registers are swapped (retail value a0, pointer a2 then a1; ours value a2,
+// pointer a0), and case 0 phase 2's hit block is placed after case 2 instead of before it.
+// Ruled out: separate or no pointer locals, for / while / if-else loop shapes, an explicit k =
+// i - 3, a pointer local in case 0 or case 2 (those cross-jump and lose 2 insns); permuter 5
+// min found nothing legitimate.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA1D4);
 #else
