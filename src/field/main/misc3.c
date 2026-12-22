@@ -102,7 +102,7 @@ extern void HeapFreeIfNotNull(void* pData);
 
 typedef struct {
     s16 numLineScrolls;
-    s16 unk2;
+    s16 pad2;
     void* pLineScrolls[32]; // 0x4
     u8* pDatas[32];         // 0x84
     s16 lengths[32];        // 0x104
@@ -487,14 +487,14 @@ void FieldResetState(void) {
 
 extern s16 g_FieldPortraitSlots[3][3];
 // g_FieldPortraitSlots[i].state (0x800B06A4 + 2)
-extern s16 D_800B06A6[3][3];
+extern s16 g_FieldPortraitSlotStates[3][3];
 
 void FieldResetPortraitSlots(void) {
     int i;
 
     for (i = 0; i < 3; i++) {
         g_FieldPortraitSlots[i][0] = 0xFF;
-        D_800B06A6[i][0] = 0xFF;
+        g_FieldPortraitSlotStates[i][0] = 0xFF;
     }
 
     g_FieldPortraitSlotCursor = 0;
@@ -540,12 +540,12 @@ typedef struct {
     /* 0xC */ s32 pad;
 } FieldVector3; // Size: 0x10
 
-// The default spawn orientation the loader copies onto the stack for the actors it creates
+// FieldLoad copies this onto the stack and never reads the copy
 const FieldVector3 D_8006FAF4 = {0, -100, 2000, 0};
 
 // The 0x100-byte block the loader copies into the sprite placement table
 typedef struct {
-    /* 0x00 */ u8 unk0[0x100];
+    /* 0x00 */ u8 spritePlacements[0x100];
 } FieldSceneFileHeader; // Size: 0x100
 
 // Per-sprite-id placement table, stride 8 (the table misc2.c walks too)
@@ -561,7 +561,7 @@ extern FieldSpritePlacement g_FieldSpritePlacements[];
 // Quad table the field renders its table-mode primitives from: the 4x4 grid
 // FieldLoad fills by index, then 5 fixed quads at ids 4..8
 typedef struct {
-    /* 0x0 */ u8 unk0[0x70];
+    /* 0x0 */ Quad quad;
 } FieldTableQuad; // Size: 0x70
 
 extern FieldTableQuad g_FieldCompassQuads[];

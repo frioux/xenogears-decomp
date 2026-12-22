@@ -532,15 +532,15 @@ void FieldCreateActorSprites(void) {
                               g_FieldActors[i].pActorData->spriteSource,
                               ACTOR_BITS(g_FieldActors[i].pActorData)->skipAnimTick);
 
-            switch (g_FieldActors[i].pActorData->flags12C_0x10) {
+            switch (g_FieldActors[i].pActorData->clutRectCount) {
             case 1:
                 SpriteAllocClutRect(g_FieldActors[i].pSpriteData, 2, 0);
-                SPRITE_CLUT(i)[2] = g_FieldActors[i].pActorData->flags12C_0x12;
+                SPRITE_CLUT(i)[2] = g_FieldActors[i].pActorData->clutRow0;
                 SPRITE_CLUT(i)[3] = ACTOR_BITS(g_FieldActors[i].pActorData)->clutSource0;
                 break;
             case 2:
                 SpriteAllocClutRect(g_FieldActors[i].pSpriteData, 3, 0);
-                SPRITE_CLUT(i)[2] = g_FieldActors[i].pActorData->flags12C_0x12;
+                SPRITE_CLUT(i)[2] = g_FieldActors[i].pActorData->clutRow0;
                 SPRITE_CLUT(i)[3] = ACTOR_BITS(g_FieldActors[i].pActorData)->clutSource0;
                 SPRITE_CLUT(i)[4] = ACTOR_BITS(g_FieldActors[i].pActorData)->clutRow1;
                 SPRITE_CLUT(i)[5] = ACTOR_BITS(g_FieldActors[i].pActorData)->clutSource1;

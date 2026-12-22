@@ -148,11 +148,11 @@ void FieldResetActor(int actorIndex) {
     pActor->red = 0x80;
     pActor->attachedGearJoint = 0xFFFF;
 
-    pActor->flags12C_0x10 = 0;
-    ((ActorFlags130*)&pActor->flags130)->unk13 = 0;
-    ((ActorFlags130*)&pActor->flags130)->unk0 = 0;
-    ((ActorFlags130*)&pActor->flags130)->unk9 = 0;
-    pActor->flags12C_0x12 = 0;
+    pActor->clutRectCount = 0;
+    ((ActorFlags130*)&pActor->flags130)->clutSource1 = 0;
+    ((ActorFlags130*)&pActor->flags130)->clutSource0 = 0;
+    ((ActorFlags130*)&pActor->flags130)->clutRow1 = 0;
+    pActor->clutRow0 = 0;
 
     for (i = 0; i < ACTOR_MAX_NUM_SCRIPTS; i++) {
         pActor->scripts[i].waitTimer = 0;
@@ -182,7 +182,7 @@ void FieldResetActor(int actorIndex) {
     pActor->flags12C_0x6 = 0;
     pActor->direction = 0;
     pActor->hasScriptArgs = 0;
-    ((ActorFlags134*)&pActor->flags134)->unk5 = 0;
+    ((ActorFlags134*)&pActor->flags134)->spriteClipMode = 0;
 
     pActor->frameCounter = rand();
     pActor->scaleX = 0x1000;
@@ -380,12 +380,12 @@ typedef struct {
     /* 0x08 */ s16 positionX;
     /* 0x0A */ s16 positionY;
     /* 0x0C */ s16 positionZ;
-    /* 0x0E */ s16 unk0E;
+    /* 0x0E */ s16 pad0E;
     /* 0x10 */ u_short groundY;
     /* 0x12 */ s16 animationId;
     /* 0x14 */ s16 rotation;
     /* 0x16 */ u_short walkmeshTriIds[4];
-    /* 0x1E */ u_short unk1E;
+    /* 0x1E */ u_short pad1E;
     /* 0x20 */ VECTOR step;
     /* 0x30 */ VECTOR normal;
     /* 0x40 */ u_int walkmeshTriMaterial;
@@ -610,7 +610,7 @@ void FieldSetSpriteStepFromAngle(SpriteData* pSprite, s16 angle, FieldActor* pAc
                 pSprite->step.x = (rsin(a) * scale >> 12) * (s16)pActor->pActorData->scaleX;
                 pSprite->step.z = (-(rcos(a) * scale) >> 12) * (s16)pActor->pActorData->scaleZ;
             } else {
-                u_int modelSlot = pActor->pActorData->flags12C_0xE;
+                u_int modelSlot = pActor->pActorData->gearModelSlot;
 
                 pSprite->step.x = -((s32*)g_LibGearModels[modelSlot])[0x128 / 4] << 16;
                 pSprite->step.z = -((s32*)g_LibGearModels[modelSlot])[0x130 / 4] << 16;
@@ -630,7 +630,7 @@ void LibGearSetModelAnimation(u16, u16, s32);
 // This unit reads the 0x12C word whole; the ActorData bitfields there make gcc
 // narrow the load to a byte.
 typedef struct {
-    /* 0x0   */ u8 unk0[0x12C];
+    /* 0x0   */ u8 pad0[0x12C];
     /* 0x12C */ u_int flags12C;
 } ActorFlags12CView; // Size: 0x130
 
@@ -655,25 +655,25 @@ void FieldSetActorAnimation(int pSprite, int animationId, FieldActor* pFieldActo
         return;
     }
     if (animationId < FIELD_GEAR_ANIMATION_ID_BASE) {
-        LibGearSetModelAnimation(pFieldActor->pActorData->flags12C_0xE, 0, g_FieldModelAnimationIdsByActor[animationId]);
-        g_FieldModelAnimationIds[pFieldActor->pActorData->flags12C_0xE] = g_FieldModelAnimationIdsByActor[animationId];
+        LibGearSetModelAnimation(pFieldActor->pActorData->gearModelSlot, 0, g_FieldModelAnimationIdsByActor[animationId]);
+        g_FieldModelAnimationIds[pFieldActor->pActorData->gearModelSlot] = g_FieldModelAnimationIdsByActor[animationId];
     } else {
         animationId -= FIELD_GEAR_ANIMATION_ID_BASE;
-        LibGearSetModelAnimation(pFieldActor->pActorData->flags12C_0xE, 0, animationId);
-        g_FieldModelAnimationIds[pFieldActor->pActorData->flags12C_0xE] = animationId;
+        LibGearSetModelAnimation(pFieldActor->pActorData->gearModelSlot, 0, animationId);
+        g_FieldModelAnimationIds[pFieldActor->pActorData->gearModelSlot] = animationId;
     }
 }
 
 // Rectangular trigger zone given as a centre and per-axis half-extents, unlike
 // the quad-corner FieldTriggerZone.
 typedef struct {
-    /* 0x0  */ u8 unk0[0x18];
+    /* 0x0  */ u8 pad0[0x18];
     /* 0x18 */ u_short halfExtentX;
-    /* 0x1A */ u16 unk1A;
+    /* 0x1A */ u16 pad1A;
     /* 0x1C */ u_short halfExtentZ;
-    /* 0x1E */ u8 unk1E[0x4];
+    /* 0x1E */ u8 pad1E[0x4];
     /* 0x22 */ s16 centerX;
-    /* 0x24 */ u8 unk24[0x6];
+    /* 0x24 */ u8 pad24[0x6];
     /* 0x2A */ s16 centerZ;
 } FieldExtentZone; // Size: 0x2C
 
@@ -763,12 +763,11 @@ int FieldGetActorDistance2D(int actorIndexA, int actorIndexB) {
 extern u_short g_FieldMaterialAngles[];
 extern s16 g_FieldMaterialSpeeds[];
 
-// This unit writes one word at SpriteData+0x10, which include/field/actor.h
-// splits into two 16-bit texture coordinates.
+// SpriteData as far as its step.y and gravity.
 typedef struct {
-    /* 0x00 */ u8 unk0[0x10];
-    /* 0x10 */ s32 unk10;
-    /* 0x14 */ u8 unk14[0x8];
+    /* 0x00 */ u8 pad0[0x10];
+    /* 0x10 */ s32 stepY;
+    /* 0x14 */ u8 pad14[0x8];
     /* 0x1C */ s32 gravity;
 } SpritePhysicsView; // Size: 0x20
 
@@ -778,9 +777,9 @@ typedef struct {
     /* 0x0 */ u_short rotationX;
     /* 0x2 */ u_short rotationY;
     /* 0x4 */ u_short rotationZ;
-    /* 0x6 */ u_short unk6;
+    /* 0x6 */ u_short pad6;
     /* 0x8 */ s16 distance;
-    /* 0xA */ u_short unkA;
+    /* 0xA */ u_short padA;
 } FieldActorTargetTrack; // Size: 0xC
 
 void FieldUpdateActorExternalMovement(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
@@ -849,7 +848,7 @@ void FieldUpdateActorExternalMovement(int actorIndex, FieldActor* pFieldActor, A
             } else {
                 pActor->fallSpeed += pSprite->gravity;
             }
-            pSprite->unk10 = pActor->fallSpeed >> 1;
+            pSprite->stepY = pActor->fallSpeed >> 1;
         }
         if (triMaterial & 0x400000) {
             pActor->move.vx += stepX;
@@ -1160,7 +1159,7 @@ typedef struct {
     /* 0x80 */ MATRIX parentMatrix;
     /* 0xA0 */ s32 minHeight;
     /* 0xA4 */ SVECTOR* pVertices;
-    /* 0xA8 */ undefined32 unkA8;
+    /* 0xA8 */ undefined32 padA8;
     /* 0xAC */ u32 command; // opcode of the command being walked
     /* 0xB0 */ SVECTOR rotation;
 } FieldPolyCheckScratch; // Size: 0xB8
@@ -1177,7 +1176,7 @@ s32 FieldGetModelFloorHeight(int actorIndex, FieldActorModelBounds* pBounds, int
 
     pScratch = (FieldPolyCheckScratch*)FieldAllocScratchpad(sizeof(FieldPolyCheckScratch));
     pCmd = (FieldModelCommandWord*)pBounds->pCommands;
-    pScratch->pVertices = ((SVECTOR**)pBounds->unk8)[0];
+    pScratch->pVertices = pBounds->pVertices;
     pScratch->sxyRef = (refX << 16) + refZ;
     pScratch->minHeight = FIELD_POLY_HEIGHT_NONE;
     pActorData = g_FieldActors[actorIndex].pActorData;
@@ -2143,7 +2142,7 @@ void FieldFreeSedsFile(void) {
 
 // WDS files are streamed in 0x800-byte blocks; the header occupies the first four.
 typedef struct {
-    /* 0x0 */ u_long unk0[0x200];
+    /* 0x0 */ u_long data[0x200];
 } FieldWdsBlock; // Size: 0x800
 
 extern FieldWdsBlock* g_FieldWdsBlocks;
@@ -2360,7 +2359,7 @@ void FieldReleaseWdsEntry(void) {
 typedef struct {
     /* 0x0 */ u_short actorIndex;
     /* 0x2 */ u_short soundElement;
-    /* 0x4 */ u_short unk4;
+    /* 0x4 */ u_short pad4;
 } FieldActorSoundSlot; // Size: 0x6
 
 extern FieldActorSoundSlot g_FieldActorSoundSlots[FIELD_SOUND_SLOT_COUNT];

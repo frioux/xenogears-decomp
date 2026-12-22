@@ -125,7 +125,7 @@ typedef struct {
     /* 0x38 */ void* pNextSpriteData;
     /* 0x3C */ u8 offsetX;
     /* 0x3D */ u8 offsetY;
-    /* 0x3E */ s16 field_0x3E;
+    /* 0x3E */ s16 pad3E;
 } SpriteDataI1;
 
 typedef struct {
@@ -222,7 +222,7 @@ typedef struct {
     /* 0xA0 */ s16 targetX;
     /* 0xA2 */ s16 targetY;
     /* 0xA4 */ s16 targetZ;
-    /* 0xA6 */ s16 field_0xA6;
+    /* 0xA6 */ s16 padA6;
     /* 0xA8 */ s32 flags_0xA8;
     /* 0xAC */ SpriteFlagWord flags_0xAC;
     /* 0xB0 */ SpriteFlagWord flags_0xB0;
@@ -237,7 +237,7 @@ typedef struct {
 // whole word (`(x & ~m) | (y & m)`) does not compile to the same code. A field here may
 // be several original fields: split it when a function needs the finer one.
 typedef struct {
-    u8 unk0[0x3C];
+    u8 pad0[0x3C];
     u32 type : 2;
     u32 hidden : 1;
     u32 flipX : 1;
@@ -257,7 +257,7 @@ typedef struct {
     u32 unk40_17 : 1;
     u32 unk40_18 : 1;
     u32 unk40_19 : 13;
-    u8 unk44[0x64];
+    u8 pad44[0x64];
     u32 unkA8_0 : 1;
     u32 unkA8_1 : 10;
     u32 unkA8_11 : 6;
@@ -316,19 +316,19 @@ typedef union {
 // Layouts of ActorData::flags130 and ActorData::flags134. The members themselves are plain words
 // because most of the overlay masks and shifts them whole.
 typedef struct {
-    u_int unk0: 9;
-    u_int unk9: 10;
-    u_int unk13: 9;
+    u_int clutSource0: 9;
+    u_int clutRow1: 10;
+    u_int clutSource1: 9;
     u_int modelKind: 2;
-    u_int unk1E: 2;
+    u_int pad1E: 2;
 } ActorFlags130;
 
 typedef struct {
     u_int clutIndex: 4;
     u_int skipAnimTick: 1;
-    u_int unk5: 2; // Set by FieldScriptVMHandlerSetActorSpriteClip
+    u_int spriteClipMode: 2; // Which side of spriteClipY is drawn: 1 the top, 2 the bottom in the second colour
     u_int hasTargetTrack: 1; // pTargetTrack is allocated
-    u_int unk8: 24;
+    u_int pad8: 24;
 } ActorFlags134;
 
 // Snapshot of the script arguments, allocated on the heap behind
@@ -399,7 +399,7 @@ typedef struct {
     /* 0xF4  */ u_short scaleX;
     /* 0xF6  */ u_short scaleY;
     /* 0xF8  */ u_short scaleZ;
-    /* 0xFA  */ short unkFA;
+    /* 0xFA  */ short padFA;
     /* 0xFC  */ u_char red;
     /* 0xFD  */ u_char green;
     /* 0xFE  */ u_char blue;
@@ -421,7 +421,7 @@ typedef struct {
     /* 0x126 */ u_char spriteSource; // Bit 0x80: index into g_FieldSpriteData, else a party index into g_PartyDataBuffers
     /* 0x127 */ u_char spriteId;
     /* 0x128 */ u_short attachedGearJoint; // Model slot << 12 | animation id, 0xFFFF = none
-    /* 0x12A */ u_short unk12A;
+    /* 0x12A */ u_short pad12A;
 
 
     // 0x1C0 => Stack index, bit 0x100 is not used since there's only four elements in the stack
@@ -431,9 +431,9 @@ typedef struct {
     u_int flags12C_0x6: 3; // Keeps track of recursion level in scripts - inc on call, dec on ret
     /* flags12C_0x9 */ u_int direction: 3;
     u_int hasScriptArgs: 1;
-    u_int flags12C_0xE: 3;
-    u_int flags12C_0x10: 2;
-    u_int flags12C_0x12: 10; // Model type << 6
+    u_int gearModelSlot: 3; // g_LibGearModels slot
+    u_int clutRectCount: 2; // 1: the sprite has one replaced CLUT, 2: two
+    u_int clutRow0: 10; // CLUT type << 6
     u_int flags12C_0x1C: 4;
 
 
@@ -457,11 +457,12 @@ typedef struct {
 // Model space bounding box the actor's model data keeps a pointer to; the same
 // block holds the model's render command list below offset 0x20
 typedef struct {
-    /* 0x00 */ undefined8 unk0[0x6];
+    /* 0x00 */ undefined8 pad0[0x6];
     /* 0x06 */ u16 numCommands;
-    /* 0x08 */ undefined8 unk8[0x8];
+    /* 0x08 */ SVECTOR* pVertices;
+    /* 0x0C */ u32 pNormals;
     /* 0x10 */ u32* pCommands; // each word is (primitiveCount << 16 | opcode), then 2 words per primitive
-    /* 0x14 */ undefined8 unk14[0xC];
+    /* 0x14 */ undefined8 pad14[0xC];
     /* 0x20 */ SVECTOR min;
     /* 0x28 */ SVECTOR max;
 } FieldActorModelBounds; // Size: 0x30
@@ -473,7 +474,7 @@ typedef struct {
     /* 0x4  */ s32 target;
     /* 0x8  */ s32 value;
     /* 0xC  */ s32 step;
-    /* 0x10 */ undefined8 unk10[0x10];
+    /* 0x10 */ undefined8 pad10[0x10];
 } FieldActorModelScript; // Size: 0x20
 
 // Built by ModelPartCreatePose, which saves the part's arrays before repacking its
@@ -489,10 +490,10 @@ typedef struct {
 
 // FieldActor::pModelData
 typedef struct {
-    /* 0x00 */ undefined8 unk0[0x4];
+    /* 0x00 */ undefined8 pad0[0x4];
     /* 0x04 */ FieldActorModelBounds* pBounds;
     /* 0x08 */ u8* pPrimitiveBuffers[2]; // one built-primitive buffer per g_FieldCurRenderContextIndex
-    /* 0x10 */ undefined8 unk10[2];
+    /* 0x10 */ undefined8 pad10[2];
     /* 0x12 */ s16 renderMode; // Passed to ModelRenderPacket as its 4th argument
     /* 0x14 */ FieldActorModelScriptTable* pScripts;
     /* 0x18 */ s16 centerX;
@@ -500,7 +501,7 @@ typedef struct {
     /* 0x1C */ s16 centerZ;
     /* 0x1E */ s16 pad1E; // centerX is read as one SVECTOR, so this is its pad
     /* 0x20 */ s16 size;
-    /* 0x22 */ undefined16 unk22;
+    /* 0x22 */ undefined16 pad22;
 } FieldActorModelData; // Size: 0x24
 
 typedef struct {
@@ -547,7 +548,7 @@ typedef struct {
     /* 0x118 */ u_int spriteDataSize;
     /* 0x11C */ u_int clutDataSize;
     /* 0x120 */ u_int scriptsSize;
-    /* 0x124 */ u_int unk3Size;
+    /* 0x124 */ u_int skinRecordsSize;
     /* 0x128 */ u_int dialogsSize;
     /* 0x12C */ u_int triggersSize;
 
@@ -558,7 +559,7 @@ typedef struct {
     /* 0x13C */ u_int spriteDataOffset;
     /* 0x140 */ u_int clutDataOffset;
     /* 0x144 */ u_int scriptsOffset;
-    /* 0x148 */ u_int pUnk3Data;
+    /* 0x148 */ u_int skinRecordsOffset;
     /* 0x14C */ u_int dialogsOffset;
     /* 0x150 */ u_int triggersOffset;
     /* 0x154 */ FieldLightFileData lightData;

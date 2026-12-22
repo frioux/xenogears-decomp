@@ -24,25 +24,25 @@ typedef struct {
 
 // The text box's SystemString. system.c owns the full layout.
 typedef struct {
-    /* 0x00 */ undefined8 unk0[0x10];
+    /* 0x00 */ undefined8 pad0[0x10];
     /* 0x10 */ u16 flags;
-    /* 0x12 */ undefined8 unk12[0x56];
-    /* 0x68 */ u8 unk68;
-    /* 0x69 */ undefined8 unk69[0x3];
-    /* 0x6C */ u8 unk6C;
-    /* 0x6D */ undefined8 unk6D[0x3];
+    /* 0x12 */ undefined8 pad12[0x56];
+    /* 0x68 */ u8 glyphsPerStep;
+    /* 0x69 */ undefined8 pad69[0x3];
+    /* 0x6C */ u8 endPending;
+    /* 0x6D */ undefined8 pad6D[0x3];
     /* 0x70 */ s32 args[4];
     /* 0x80 */ s16 stringRef;
-    /* 0x82 */ s16 unk82;
-    /* 0x84 */ s16 unk84;
-    /* 0x86 */ undefined8 unk86[0xA];
+    /* 0x82 */ s16 bufferCount;
+    /* 0x84 */ s16 waitFrames;
+    /* 0x86 */ undefined8 pad86[0xA];
     /* 0x90 */ void* pBuffer;
 } FieldTextBoxString; // Size: 0x94
 
 // The window of a text box: its rect, the backdrop and the ten border pieces per context
 typedef struct {
     /* 0x000 */ RECT rect;
-    /* 0x008 */ undefined8 unk8[0x10];
+    /* 0x008 */ undefined8 pad8[0x10];
     /* 0x018 */ DR_MODE drawModes[2];
     /* 0x030 */ TILE tiles[2];
     /* 0x050 */ DR_MODE borderDrawModes[2][10];

@@ -33,7 +33,7 @@ extern s16 D_800AFD20;
 extern u16 g_FieldP1ButtonsHeld;
 extern u16 g_FieldP1ButtonsNewlyPressed;
 // Write-only: the party trail index when a jump starts
-extern s32 D_800ADB28;
+extern s32 g_FieldJumpStartTrailIndex;
 extern u16 g_FieldPadFacingAngles[]; // Camera-relative facing angle per d-pad direction
 extern u16 g_FieldAlternatePadFacingAngles[];
 // The four shorts at 0x800B2340 are one object (see field/party/stats.c).
@@ -680,7 +680,7 @@ void FieldScriptVMHandlerUpdatePlayerControl(void) {
         jump:
             if (!FieldActorTestMaterialScriptMask(g_FieldScriptVMCurActor)) {
                 g_FieldScriptVMCurActor->scriptFlags.flags |= 0x800;
-                D_800ADB28 = g_FieldPartyTrailIndices[0];
+                g_FieldJumpStartTrailIndex = g_FieldPartyTrailIndices[0];
             }
             goto buttons;
         action:
@@ -689,7 +689,7 @@ void FieldScriptVMHandlerUpdatePlayerControl(void) {
                 && !FieldActorTestMaterialScriptMask(g_FieldScriptVMCurActor)) {
                 pActor = g_FieldScriptVMCurActor;
                 pActor->scriptFlags.flags |= 0x800;
-                D_800ADB28 = g_FieldPartyTrailIndices[0];
+                g_FieldJumpStartTrailIndex = g_FieldPartyTrailIndices[0];
                 pActor->curAnimationId = 0xFF;
                 g_FieldState.jumpButtonCooldownTimer = g_FieldState.jumpButtonCooldownFrames;
             }
@@ -1171,21 +1171,21 @@ void FieldScriptVMHandlerStepStream(void) {
 // points at from +0x4. This unit only touches the scale, the y and the two x/z
 // words.
 typedef struct {
-    /* 0x00 */ u8 unk0[0x5C];
+    /* 0x00 */ u8 pad0[0x5C];
     /* 0x5C */ s32 x;
-    /* 0x60 */ u8 unk60[4];
+    /* 0x60 */ u8 pad60[4];
     /* 0x64 */ s32 z;
 } FieldActorModelPlacement;
 
 typedef struct {
-    /* 0x00 */ u32 unk0;
+    /* 0x00 */ u32 pMesh;
     /* 0x04 */ FieldActorModelPlacement* pPlacement;
-    /* 0x08 */ u8 unk8[0x14];
+    /* 0x08 */ u8 pad8[0x14];
     /* 0x1C */ s16 scale;
-    /* 0x1E */ u8 unk1E[0x16];
-    /* 0x34 */ u8 visible;
-    /* 0x35 */ u8 unk35[0x2B];
-    /* 0x60 */ s16 y;
+    /* 0x1E */ u8 pad1E[0x16];
+    /* 0x34 */ u8 doUpdate;
+    /* 0x35 */ u8 pad35[0x2B];
+    /* 0x60 */ s16 groundY;
 } FieldActorModel;
 
 extern FieldActorModel* g_LibGearModels[];
@@ -1196,15 +1196,15 @@ void FieldScriptVMHandlerReleaseActorModel(void) {
     s32 nModelIndex;
 
     pActor = g_FieldScriptVMCurActor;
-    nModelIndex = pActor->flags12C_0xE;
+    nModelIndex = pActor->gearModelSlot;
     pActor->flags &= ~0x2000;
     switch (SCRIPT_READ_U8_REL(1)) {
         case 0:
-            g_LibGearModels[nModelIndex]->visible = 0;
+            g_LibGearModels[nModelIndex]->doUpdate = 0;
             g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
             break;
         case 1:
-            LibGearFreeModel(pActor->flags12C_0xE);
+            LibGearFreeModel(pActor->gearModelSlot);
             g_FieldActorModelSlotCount--;
             g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
             break;
@@ -1238,18 +1238,18 @@ void FieldScriptVMHandlerUpdateActorModelSlot(void) {
     }
 
     pActor = g_FieldScriptVMCurActor;
-    nSlot = pActor->flags12C_0xE;
+    nSlot = pActor->gearModelSlot;
     pActor->flags &= ~0x2000;
     ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
 
     switch (SCRIPT_READ_U8_REL(1)) {
         case 0:
-            g_LibGearModels[nSlot]->visible = 0;
+            g_LibGearModels[nSlot]->doUpdate = 0;
             g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
             break;
 
         case 1:
-            LibGearFreeModel(g_FieldScriptVMCurActor->flags12C_0xE);
+            LibGearFreeModel(g_FieldScriptVMCurActor->gearModelSlot);
             modelId = FieldScriptVMGetArgument(5);
             g_FieldActorModelSlotArchiveBase[nSlot] = modelId * FIELD_ARCHIVE_MODEL_ENTRY_COUNT;
             g_FieldModelStreamQueue[0].archiveIndex = modelId * FIELD_ARCHIVE_MODEL_ENTRY_COUNT + FIELD_ARCHIVE_MODEL_ENTRY;
@@ -1285,7 +1285,7 @@ void FieldScriptVMHandlerUpdateActorModelSlot(void) {
                 // The y is a fixed-point half-word: an int local keeps the sign-extending load.
                 pModel = g_LibGearModels[nSlot];
                 nPositionY = pPosition[3];
-                pModel->y = nPositionY;
+                pModel->groundY = nPositionY;
                 g_LibGearModels[nSlot]->pPlacement->x = pPosition[1];
                 g_LibGearModels[nSlot]->pPlacement->z = pPosition[5];
             } else {
@@ -1315,7 +1315,7 @@ void FieldScriptVMHandlerAllocateActorModelSlot(void) {
     g_FieldScriptVMCurActor->flags &= ~0x800;
     g_FieldActorModelSlotArchiveBase[g_FieldActorModelSlotCount] = archiveBase;
     g_FieldActorModelSpriteRow[g_FieldActorModelSlotCount] = 0;
-    g_FieldScriptVMCurActor->flags12C_0xE = g_FieldActorModelSlotCount & 7;
+    g_FieldScriptVMCurActor->gearModelSlot = g_FieldActorModelSlotCount & 7;
     g_FieldActorModelSlotCount++;
 }
 

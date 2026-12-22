@@ -220,14 +220,14 @@ void FieldPartyFreeSkinDataBuffers(void) {
     HeapFree(g_PartyDataBuffers[2]);
 }
 
-extern s32 D_800ADB9C;
+extern s32 g_FieldProfileStartTime;
 
 // The last string of its original object: the byte after the terminator is linker garbage,
 // not the zero cc1 would pad a literal with, so it has to be spelled out.
 const char g_StrFieldClearOtagTag[0xC] = { 'C', 'l', 'e', 'a', 'r', ' ', 'O', 'T', 'A', 'G', 0, 0x6B };
 
 void FieldUpdateFrame(void) {
-    D_800ADB9C = Vsync(1);
+    g_FieldProfileStartTime = Vsync(1);
     FieldClearAndSwapOTag();
     FieldPollControllers();
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
