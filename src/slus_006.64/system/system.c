@@ -7,13 +7,13 @@
 #include "system/font.h"
 
 // SystemString.flags bits
-#define SYSTEM_STRING_FLAG_PERSISTENT 0x2    // the only flag a reset keeps
+#define SYSTEM_STRING_FLAG_NO_BACKDROP 0x2   // no tile behind the text; the only flag a reset keeps
 #define SYSTEM_STRING_FLAG_STOPPED 0x8       // rendering stopped, stopCode says why
 #define SYSTEM_STRING_FLAG_DATA_OVERRIDE 0x80 // pCur is an override of pPrev
-#define SYSTEM_STRING_FLAG_WAITING 0x200     // a wait opcode is running
-#define SYSTEM_STRING_FLAG_BUFFER_POP 0x4    // a buffer pop has happened; skip the next
-#define SYSTEM_STRING_FLAG_UPLOAD_HOLD 0x40  // do not upload the rows to VRAM yet
-// The row count passed maxChars, so the oldest row of the window moves up
+#define SYSTEM_STRING_FLAG_SKIPPABLE_WAIT 0x200     // the running wait can be cut short, see SystemStringClearStateFlags
+#define SYSTEM_STRING_FLAG_ACTIVE 0x4    // a pushed buffer is being typed out
+#define SYSTEM_STRING_FLAG_PAGE_BREAK 0x40  // stop code 2: hold until resumed, then clear the rows
+// The text passed the last row, so the oldest row of the window moves up
 #define SYSTEM_STRING_FLAG_ROW_OVERFLOW 0x1
 
 // The string index a game state string id maps to when it names no string
@@ -29,17 +29,17 @@
 // A row's image rect is this many width units wider than the row it holds
 #define SYSTEM_STRING_IMAGE_PAD_WIDTH 3
 
-// The clear tile a string is erased with overhangs its text box: this far left
+// The backdrop tile drawn behind a string overhangs its text box: this far left
 // and up, and this much wider and taller
-#define SYSTEM_STRING_CLEAR_MARGIN_X 7
-#define SYSTEM_STRING_CLEAR_MARGIN_Y 5
-#define SYSTEM_STRING_CLEAR_PAD_WIDTH 0xD
-#define SYSTEM_STRING_CLEAR_PAD_HEIGHT 0xA
+#define SYSTEM_STRING_BACKDROP_MARGIN_X 7
+#define SYSTEM_STRING_BACKDROP_MARGIN_Y 5
+#define SYSTEM_STRING_BACKDROP_PAD_WIDTH 0xD
+#define SYSTEM_STRING_BACKDROP_PAD_HEIGHT 0xA
 
-// lineOffset value that means no offset
-#define SYSTEM_STRING_LINE_OFFSET_NONE 0xFF
+// highlightRow value that means no offset
+#define SYSTEM_STRING_HIGHLIGHT_ROW_NONE 0xFF
 
-// Primitive code of the free-size tile a rendered string's text is erased with
+// Primitive code of the free-size backdrop tile
 #define SYSTEM_STRING_TILE_CODE 0x60
 
 // The tile's packet length in words past its tag word: the tag, the color/code
@@ -100,7 +100,7 @@ extern s16 g_SystemPalette1;
 extern s16 g_SystemPalette2;
 
 // Header at the start of the font file. Glyph bitmaps are 0x16 bytes each
-// (0x16 * code is how func_80034FFC addresses one) and start at 0x2's offset.
+// (0x16 * code is how SystemFontDrawGlyph addresses one) and start at 0x2's offset.
 typedef struct {
     /* 0x0 */ u16 unk0;
     /* 0x2 */ u16 glyphDataOffset;
@@ -135,11 +135,11 @@ typedef struct {
     /* 0x50 */ RECT imageRect;   // VRAM rect the row's glyphs are uploaded to
     /* 0x58 */ s16 rowWidth;  // right edge of the row in units of 4 VRAM units
     /* 0x5A */ u8 paletteIndex;  // picks g_SystemPalette1 or g_SystemPalette2
-    /* 0x5B */ u8 unk5B;
+    /* 0x5B */ u8 stripSlot;
     /* 0x5C */ u8 textureV;      // VRAM y of this row's glyphs
     /* 0x5D */ u8 unk5D;
     /* 0x5E */ s16 clut;         // g_SystemPalette1 or g_SystemPalette2
-} SystemStringChar; // Size: 0x60
+} SystemStringRow; // Size: 0x60
 
 // Free-size tile (code 0x60) whose r,g,b,code word the game writes in one
 // store; spelling the colour as setRGB0's three byte stores plus setcode gives
@@ -162,33 +162,33 @@ typedef struct SystemStringNode {
 // the renderer walks.
 typedef struct {
     /* 0x00 */ s16 lineWidth;
-    /* 0x02 */ s16 charIndex;
+    /* 0x02 */ s16 curRow;
     /* 0x04 */ s16 x;
     /* 0x06 */ s16 y;
     /* 0x08 */ s16 spriteWidth;  // (maxWidth | 1) * 4, the width of a row's sprites
     /* 0x0A */ s16 maxWidth;     // lineWidth wraps here
-    /* 0x0C */ s16 maxChars;
+    /* 0x0C */ s16 maxRows;
     /* 0x0E */ s16 textureY;     // VRAM y the rows' glyph strips start at
     /* 0x10 */ u16 flags;
     /* 0x12 */ s16 imageWidth;   // LoadImage RECT width of a row's glyph strip
     /* 0x14 */ s16 lineHeight;
-    /* 0x16 */ s16 scrollRow;   // first row shown; charIndex - scrollRow is the row
-    /* 0x18 */ s16 rowCount;    // rows started so far, taken mod maxChars + 1 for the palette
+    /* 0x16 */ s16 scrollRow;   // first row shown; curRow - scrollRow is the row
+    /* 0x18 */ s16 rowsStarted;    // rows started so far, taken mod maxRows + 1 for the palette
     /* 0x1A */ undefined8 unk1A[2];
     /* 0x1C */ void* pCur;
     /* 0x20 */ void* pPrev;
     /* 0x24 */ undefined8 unk24[4];
-    /* 0x28 */ SystemStringChar* pChars;
+    /* 0x28 */ SystemStringRow* pRows;
     /* 0x2C */ void* pCharBuffer;
     /* 0x30 */ DR_MODE drawMode[2];
-    /* 0x48 */ SystemStringTile clearTile[2];
-    /* 0x68 */ u8 unk68;
-    /* 0x69 */ u8 unk69;
-    /* 0x6A */ u8 unk6A;
+    /* 0x48 */ SystemStringTile backdropTile[2];
+    /* 0x68 */ u8 glyphsPerStep;    // codes SystemStringTypeText processes per call
+    /* 0x69 */ u8 glyphBudget;      // the count for this frame
+    /* 0x6A */ u8 savedGlyphsPerStep;
     /* 0x6B */ u8 stopCode;     // why rendering stopped: 1 end of text, 2/3 a stop code
-    /* 0x6C */ u8 waiting;      // a wait opcode ran; the next draw consumes it and stops advancing
+    /* 0x6C */ u8 endPending;      // the entry is over: the next call drops SYSTEM_STRING_FLAG_ACTIVE instead of typing
     /* 0x6D */ undefined8 unk6D;
-    /* 0x6E */ u8 lineOffset;
+    /* 0x6E */ u8 highlightRow;
     /* 0x6F */ undefined8 unk6F;
     /* 0x70 */ s32 args[4];      // values the number opcodes format into the text
     /* 0x80 */ s16 stringRef;    // bank in the high byte, entry index in the low byte
@@ -204,12 +204,12 @@ typedef struct {
 // and the single row of glyph sprites it uses as that string's char buffer
 // (SystemStringInit allocates one instead; this path must not).
 extern SystemString g_SystemString;
-extern SystemStringChar g_SystemStringChars;
-// g_SystemString.pChars, named separately because the typed store comes out 0x28(a0)
+extern SystemStringRow g_SystemStringRow;
+// g_SystemString.pRows, named separately because the typed store comes out 0x28(a0)
 // off the live base pointer, 4 bytes short of retail (232 vs 236).
-extern void* D_8005A000;
+extern void* g_SystemStringRowsAlias;
 
-void SystemStringInit(SystemString* pString, s16 vramX, s16 vramY, s16 x, s16 y, s16 maxWidth, s16 maxChars) {
+void SystemStringInit(SystemString* pString, s16 vramX, s16 vramY, s16 x, s16 y, s16 maxWidth, s16 maxRows) {
     int i;
     int row;
     int odd;
@@ -220,70 +220,70 @@ void SystemStringInit(SystemString* pString, s16 vramX, s16 vramY, s16 x, s16 y,
     pString->pBufferStack = NULL;
     pString->bufferCount = 0;
     pString->lineHeight = SYSTEM_STRING_LINE_HEIGHT;
-    pString->unk68 = 1;
-    pString->unk69 = 1;
+    pString->glyphsPerStep = 1;
+    pString->glyphBudget = 1;
     pString->maxWidth = maxWidth;
-    pString->waiting = 0;
-    pString->unk6A = 0;
+    pString->endPending = 0;
+    pString->savedGlyphsPerStep = 0;
     pString->unk6D = 0;
     pString->stopCode = 0;
-    pString->lineOffset = SYSTEM_STRING_LINE_OFFSET_NONE;
+    pString->highlightRow = SYSTEM_STRING_HIGHLIGHT_ROW_NONE;
     pString->textureY = vramY;
     pString->y = y;
-    pString->maxChars = maxChars;
+    pString->maxRows = maxRows;
     pString->maxWidth |= 1;
     pString->spriteWidth = pString->maxWidth << 2;
     pString->imageWidth = pString->maxWidth + SYSTEM_STRING_IMAGE_PAD_WIDTH;
 
     HeapSetCurrentContentType(HEAP_CONTENT_MES_WORK);
-    pString->pChars = HeapAlloc(pString->maxChars * sizeof(SystemStringChar), HEAP_ALLOC_BEST_FIT);
+    pString->pRows = HeapAlloc(pString->maxRows * sizeof(SystemStringRow), HEAP_ALLOC_BEST_FIT);
     HeapSetCurrentContentType(HEAP_CONTENT_MES_IMAGE);
     pString->pCharBuffer = HeapAlloc(pString->imageWidth * SYSTEM_STRING_CHAR_BUFFER_UNIT_BYTES, HEAP_ALLOC_BEST_FIT);
 
-    setlen(&pString->clearTile[0], SYSTEM_STRING_TILE_TAG_LEN);
-    pString->clearTile[0].colorCode = SYSTEM_STRING_TILE_CODE << 24; // r,g,b = 0, code in the top byte
-    setXY0Fast(&pString->clearTile[0], pString->x - SYSTEM_STRING_CLEAR_MARGIN_X, pString->y - SYSTEM_STRING_CLEAR_MARGIN_Y);
-    setWHFast(&pString->clearTile[0],
-              pString->maxWidth * SYSTEM_STRING_VRAM_UNITS_PER_WIDTH + SYSTEM_STRING_CLEAR_PAD_WIDTH,
-              pString->maxChars * pString->lineHeight + SYSTEM_STRING_CLEAR_PAD_HEIGHT);
-    SetSemiTrans(&pString->clearTile[0], 1);
-    pString->clearTile[1] = pString->clearTile[0];
+    setlen(&pString->backdropTile[0], SYSTEM_STRING_TILE_TAG_LEN);
+    pString->backdropTile[0].colorCode = SYSTEM_STRING_TILE_CODE << 24; // r,g,b = 0, code in the top byte
+    setXY0Fast(&pString->backdropTile[0], pString->x - SYSTEM_STRING_BACKDROP_MARGIN_X, pString->y - SYSTEM_STRING_BACKDROP_MARGIN_Y);
+    setWHFast(&pString->backdropTile[0],
+              pString->maxWidth * SYSTEM_STRING_VRAM_UNITS_PER_WIDTH + SYSTEM_STRING_BACKDROP_PAD_WIDTH,
+              pString->maxRows * pString->lineHeight + SYSTEM_STRING_BACKDROP_PAD_HEIGHT);
+    SetSemiTrans(&pString->backdropTile[0], 1);
+    pString->backdropTile[1] = pString->backdropTile[0];
 
-    for (i = 0; i < pString->maxChars; i++) {
-        setXY0Fast(&pString->pChars[i].sprt[0][0], pString->x, pString->y + pString->lineHeight * i);
-        setXY0Fast(&pString->pChars[i].sprt[0][1], pString->x + SYSTEM_TEXTURE_PAGE_WIDTH, pString->y + pString->lineHeight * i);
+    for (i = 0; i < pString->maxRows; i++) {
+        setXY0Fast(&pString->pRows[i].sprt[0][0], pString->x, pString->y + pString->lineHeight * i);
+        setXY0Fast(&pString->pRows[i].sprt[0][1], pString->x + SYSTEM_TEXTURE_PAGE_WIDTH, pString->y + pString->lineHeight * i);
         row = i / 2;
         odd = i & 1;
 
-        setWHFast(&pString->pChars[i].sprt[0][0],
+        setWHFast(&pString->pRows[i].sprt[0][0],
                   pString->spriteWidth > SYSTEM_TEXTURE_PAGE_WIDTH ? SYSTEM_TEXTURE_PAGE_WIDTH
                                                                  : pString->spriteWidth,
                   SYSTEM_GLYPH_STRIP_HEIGHT);
-        setWHFast(&pString->pChars[i].sprt[0][1],
+        setWHFast(&pString->pRows[i].sprt[0][1],
                   pString->spriteWidth <= SYSTEM_TEXTURE_PAGE_WIDTH
                       ? 0 : pString->spriteWidth - (SYSTEM_TEXTURE_PAGE_WIDTH - 0x10),
                   SYSTEM_GLYPH_STRIP_HEIGHT);
 
-        setUV0Fast(&pString->pChars[i].sprt[0][0], (vramX & 0x3F) * 4, (vramY + row * SYSTEM_GLYPH_STRIP_HEIGHT) & 0xFF);
-        setUV0Fast(&pString->pChars[i].sprt[0][1], (vramX & 0x3F) * 4, (vramY + row * SYSTEM_GLYPH_STRIP_HEIGHT) & 0xFF);
+        setUV0Fast(&pString->pRows[i].sprt[0][0], (vramX & 0x3F) * 4, (vramY + row * SYSTEM_GLYPH_STRIP_HEIGHT) & 0xFF);
+        setUV0Fast(&pString->pRows[i].sprt[0][1], (vramX & 0x3F) * 4, (vramY + row * SYSTEM_GLYPH_STRIP_HEIGHT) & 0xFF);
 
-        setSprt(&pString->pChars[i].sprt[0][0]);
-        setSprt(&pString->pChars[i].sprt[0][1]);
-        setShadeTex(&pString->pChars[i].sprt[0][0], 1);
-        setShadeTex(&pString->pChars[i].sprt[0][1], 1);
+        setSprt(&pString->pRows[i].sprt[0][0]);
+        setSprt(&pString->pRows[i].sprt[0][1]);
+        setShadeTex(&pString->pRows[i].sprt[0][0], 1);
+        setShadeTex(&pString->pRows[i].sprt[0][1], 1);
 
-        pString->pChars[i].sprt[1][0] = pString->pChars[i].sprt[0][0];
-        pString->pChars[i].sprt[1][1] = pString->pChars[i].sprt[0][1];
+        pString->pRows[i].sprt[1][0] = pString->pRows[i].sprt[0][0];
+        pString->pRows[i].sprt[1][1] = pString->pRows[i].sprt[0][1];
 
-        pString->pChars[i].imageRect.x = vramX;
-        pString->pChars[i].imageRect.y = vramY + row * SYSTEM_GLYPH_STRIP_HEIGHT;
-        pString->pChars[i].imageRect.w = pString->imageWidth;
-        pString->pChars[i].imageRect.h = SYSTEM_GLYPH_STRIP_HEIGHT;
-        pString->pChars[i].rowWidth = 0;
-        pString->pChars[i].clut = odd ? g_SystemPalette2 : g_SystemPalette1;
-        pString->pChars[i].textureV = vramY + row * SYSTEM_GLYPH_STRIP_HEIGHT;
-        pString->pChars[i].paletteIndex = odd;
-        pString->pChars[i].unk5B = i;
+        pString->pRows[i].imageRect.x = vramX;
+        pString->pRows[i].imageRect.y = vramY + row * SYSTEM_GLYPH_STRIP_HEIGHT;
+        pString->pRows[i].imageRect.w = pString->imageWidth;
+        pString->pRows[i].imageRect.h = SYSTEM_GLYPH_STRIP_HEIGHT;
+        pString->pRows[i].rowWidth = 0;
+        pString->pRows[i].clut = odd ? g_SystemPalette2 : g_SystemPalette1;
+        pString->pRows[i].textureV = vramY + row * SYSTEM_GLYPH_STRIP_HEIGHT;
+        pString->pRows[i].paletteIndex = odd;
+        pString->pRows[i].stripSlot = i;
     }
 
     SetDrawMode(&pString->drawMode[0], 0, 0, GetTPage(0, 0, vramX, vramY), NULL);
@@ -588,50 +588,50 @@ int SystemStringGetUnk6B(SystemString* pString) {
     return 0;
 }
 
-void SystemFormatNumberGlyphs(int value, int glyphOffset, int flag) {
+void SystemFormatNumberGlyphs(int value, int glyphSetBase, int showSign) {
     u32 divisor = SYSTEM_NUMBER_GLYPH_FIRST_DIVISOR;
     u16* pDigit = g_SystemNumberGlyphBuffer;
     u16* pEnd;
     u16* pScan;
     int i;
-    int sign = flag;
-    s32 v;
+    int sign = showSign;
+    s32 remaining;
 
-    v = value;
-    glyphOffset *= SYSTEM_NUMBER_GLYPH_SET_STRIDE;
+    remaining = value;
+    glyphSetBase *= SYSTEM_NUMBER_GLYPH_SET_STRIDE;
 
     if (sign != 0) {
-        if (v >= 0) {
+        if (remaining >= 0) {
             sign = SYSTEM_NUMBER_GLYPH_PLUS;
         } else {
-            v = -v;
+            remaining = -remaining;
             sign = SYSTEM_NUMBER_GLYPH_MINUS;
         }
     }
 
     for (i = 0; i < SYSTEM_NUMBER_GLYPH_DIGIT_COUNT; i++) {
-        pDigit[i] = v / divisor + glyphOffset;
-        v %= divisor;
+        pDigit[i] = remaining / divisor + glyphSetBase;
+        remaining %= divisor;
         divisor /= 10;
     }
 
     pEnd = &g_SystemNumberGlyphBuffer[SYSTEM_NUMBER_GLYPH_DIGIT_COUNT];
     pScan = pEnd - SYSTEM_NUMBER_GLYPH_SLOT_COUNT;
     pEnd[0] = SYSTEM_GLYPH_CODE_END;
-    pEnd[-SYSTEM_NUMBER_GLYPH_SLOT_COUNT] = glyphOffset;
+    pEnd[-SYSTEM_NUMBER_GLYPH_SLOT_COUNT] = glyphSetBase;
 
     /* pEnd keeps the scan start so the end is re-formed as pEnd + 10 inside
        the loop; hoisting it here makes cse fold it to pEnd - 2 and reorg
        steal it into the bne delay slot. */
     pEnd = pScan;
 
-    if ((glyphOffset & 0xFFF0) == glyphOffset) {
+    if ((glyphSetBase & 0xFFF0) == glyphSetBase) {
         for (;;) {
             if (pScan == pEnd + SYSTEM_NUMBER_GLYPH_DIGIT_COUNT) {
                 goto scanDone;
             }
             pScan++;
-            if (*pScan != glyphOffset) {
+            if (*pScan != glyphSetBase) {
                 goto scanDone;
             }
         }
@@ -639,7 +639,7 @@ void SystemFormatNumberGlyphs(int value, int glyphOffset, int flag) {
 scanDone:
 
     if (sign != 0) {
-        *--pScan = sign + glyphOffset;
+        *--pScan = sign + glyphSetBase;
     }
 
     SystemDecodeGlyphCodes(pScan);
@@ -653,7 +653,7 @@ void SystemStringSetCurrentData(SystemString* pString, void* pData) {
     pString->flags |= SYSTEM_STRING_FLAG_DATA_OVERRIDE;
 }
 
-void func_80033DF0(SystemString* pString) {
+void SystemStringTypeText(SystemString* pString) {
     s32 count;
     u16 code;
     u16 secondByte;
@@ -661,46 +661,46 @@ void func_80033DF0(SystemString* pString) {
     u16 width;
     s32 byte;
     s32 row;
-    s32 charIndex;
+    s32 curRow;
     s16 stringRef;
     s32 sign;
     s32 plus;
     u8* pCur;
 
-    count = pString->unk69;
+    count = pString->glyphBudget;
 
     // The line is full: move to the next row of the window
     if (pString->lineWidth > pString->maxWidth) {
         pString->lineWidth = 0;
-        pString->charIndex++;
-        pString->rowCount++;
+        pString->curRow++;
+        pString->rowsStarted++;
 
-        if (pString->charIndex >= pString->maxChars) {
-            pString->charIndex = 0;
+        if (pString->curRow >= pString->maxRows) {
+            pString->curRow = 0;
             pString->flags |= SYSTEM_STRING_FLAG_ROW_OVERFLOW;
         }
 
         if (pString->flags & SYSTEM_STRING_FLAG_ROW_OVERFLOW) {
-            pString->pChars[pString->scrollRow].rowWidth = 0;
+            pString->pRows[pString->scrollRow].rowWidth = 0;
             pString->scrollRow++;
 
-            if (pString->scrollRow >= pString->maxChars) {
+            if (pString->scrollRow >= pString->maxRows) {
                 pString->scrollRow = 0;
             }
         }
 
-        row = pString->rowCount % (pString->maxChars + 1);
-        charIndex = pString->charIndex;
-        pString->pChars[charIndex].textureV = row / 2 * SYSTEM_GLYPH_STRIP_HEIGHT + pString->textureY;
-        pString->pChars[charIndex].clut = (row & 1) ? g_SystemPalette2 : g_SystemPalette1;
-        pString->pChars[charIndex].paletteIndex = row & 1;
-        pString->pChars[charIndex].unk5B = row;
-        pString->pChars[charIndex].imageRect.y = pString->textureY + row / 2 * SYSTEM_GLYPH_STRIP_HEIGHT;
+        row = pString->rowsStarted % (pString->maxRows + 1);
+        curRow = pString->curRow;
+        pString->pRows[curRow].textureV = row / 2 * SYSTEM_GLYPH_STRIP_HEIGHT + pString->textureY;
+        pString->pRows[curRow].clut = (row & 1) ? g_SystemPalette2 : g_SystemPalette1;
+        pString->pRows[curRow].paletteIndex = row & 1;
+        pString->pRows[curRow].stripSlot = row;
+        pString->pRows[curRow].imageRect.y = pString->textureY + row / 2 * SYSTEM_GLYPH_STRIP_HEIGHT;
     }
 
-    if (pString->waiting != 0) {
-        pString->waiting = 0;
-        pString->flags &= ~SYSTEM_STRING_FLAG_BUFFER_POP;
+    if (pString->endPending != 0) {
+        pString->endPending = 0;
+        pString->flags &= ~SYSTEM_STRING_FLAG_ACTIVE;
         return;
     }
 
@@ -719,7 +719,7 @@ void func_80033DF0(SystemString* pString) {
 
             pString->flags |= SYSTEM_STRING_FLAG_STOPPED;
             pString->stopCode = 1;
-            pString->waiting = 1;
+            pString->endPending = 1;
             return;
         } else if (code == 0x3) {
             // end of the entry
@@ -733,18 +733,18 @@ void func_80033DF0(SystemString* pString) {
                 pString->waitFrames = ((u8*)pString->pCur)[2];
                 pString->pCur = (u8*)pString->pCur + 3;
                 return;
-            case 0x1: // set the delay one glyph is drawn with
+            case 0x1: // set how many codes a step types, 0 restores
                 code = ((u8*)pString->pCur)[2];
 
                 if (code != 0) {
                     count += code;
-                    pString->unk6A = pString->unk68;
-                    pString->unk68 = code;
-                    pString->unk69 = code;
+                    pString->savedGlyphsPerStep = pString->glyphsPerStep;
+                    pString->glyphsPerStep = code;
+                    pString->glyphBudget = code;
                 } else {
-                    pString->unk68 = pString->unk6A;
-                    pString->unk69 = pString->unk6A;
-                    pString->unk6A = 0;
+                    pString->glyphsPerStep = pString->savedGlyphsPerStep;
+                    pString->glyphBudget = pString->savedGlyphsPerStep;
+                    pString->savedGlyphsPerStep = 0;
                 }
 
                 pString->pCur = (u8*)pString->pCur + 3;
@@ -752,7 +752,7 @@ void func_80033DF0(SystemString* pString) {
             case 0x2: // end of the entry: wait, then resume after these three bytes
                 pString->waitFrames = ((u8*)pString->pCur)[2];
                 pString->pCur = (u8*)pString->pCur + 3;
-                pString->waiting = 1;
+                pString->endPending = 1;
                 return;
             case 0x3: // render a string of the bank the next byte names
                 code = ((u8*)pString->pCur)[2];
@@ -831,7 +831,7 @@ void func_80033DF0(SystemString* pString) {
                 pCur = (u8*)pString->pCur;
                 plus = 0;
                 goto formatNumber;
-            case 0xB: // set the offset a row is drawn at
+            case 0xB:
                 pString->unk6D = ((u8*)pString->pCur)[2];
                 pString->pCur = (u8*)pString->pCur + 2;
                 break;
@@ -849,13 +849,13 @@ void func_80033DF0(SystemString* pString) {
             case 0xD: // end of the entry: wait on the upload before going on
                 pString->waitFrames = ((u8*)pString->pCur)[2];
                 pString->pCur = (u8*)pString->pCur + 3;
-                pString->waiting = 1;
-                pString->flags |= SYSTEM_STRING_FLAG_WAITING;
+                pString->endPending = 1;
+                pString->flags |= SYSTEM_STRING_FLAG_SKIPPABLE_WAIT;
                 return;
             case 0xE: // set the delay between two glyphs
-                pString->unk6A = pString->unk68;
-                pString->unk68 = 1;
-                pString->unk69 = 1;
+                pString->savedGlyphsPerStep = pString->glyphsPerStep;
+                pString->glyphsPerStep = 1;
+                pString->glyphBudget = 1;
                 pString->charDelay = pString->charDelayReload = ((u8*)pString->pCur)[2];
                 pString->pCur = (u8*)pString->pCur + 3;
                 return;
@@ -870,7 +870,7 @@ void func_80033DF0(SystemString* pString) {
         } else if (code == 0x2) {
             // stop, and let the caller decide what to do with the string
             pString->stopCode = 2;
-            pString->flags |= SYSTEM_STRING_FLAG_STOPPED | SYSTEM_STRING_FLAG_UPLOAD_HOLD;
+            pString->flags |= SYSTEM_STRING_FLAG_STOPPED | SYSTEM_STRING_FLAG_PAGE_BREAK;
             pString->pCur = (u8*)pString->pCur + 1;
 
             if (((u8*)pString->pCur)[0] == 1) {
@@ -903,11 +903,11 @@ void func_80033DF0(SystemString* pString) {
                 return;
             }
 
-            func_80034FFC(code, secondByte, (u16*)pString->pCharBuffer + pString->lineWidth, pString->imageWidth,
-                          pString->pChars[pString->charIndex].paletteIndex);
+            SystemFontDrawGlyph(code, secondByte, (u16*)pString->pCharBuffer + pString->lineWidth, pString->imageWidth,
+                          pString->pRows[pString->curRow].paletteIndex);
             pString->pCur = (void*)(advance + (mem_addr)pString->pCur);
             pString->lineWidth += width;
-            pString->pChars[pString->charIndex].rowWidth = pString->lineWidth;
+            pString->pRows[pString->curRow].rowWidth = pString->lineWidth;
         }
     }
 }
@@ -931,17 +931,17 @@ void func_80033DF0(SystemString* pString) {
 void SystemStringClearStateFlags(SystemString* pString) {
     pString->flags &= ~SYSTEM_STRING_FLAG_STOPPED;
 
-    if (pString->flags & SYSTEM_STRING_FLAG_WAITING) {
+    if (pString->flags & SYSTEM_STRING_FLAG_SKIPPABLE_WAIT) {
         pString->waitFrames = 0;
-        pString->waiting = 0;
-        pString->flags &= ~SYSTEM_STRING_FLAG_WAITING;
+        pString->endPending = 0;
+        pString->flags &= ~SYSTEM_STRING_FLAG_SKIPPABLE_WAIT;
     }
 }
 
 void SystemStringResetIfIdle(SystemString* pString) {
     if (pString->waitFrames == 0) {
-        pString->waiting = 0;
-        pString->flags &= SYSTEM_STRING_FLAG_PERSISTENT;
+        pString->endPending = 0;
+        pString->flags &= SYSTEM_STRING_FLAG_NO_BACKDROP;
     }
 }
 
@@ -966,15 +966,15 @@ void SystemStringFreeBufferStack(SystemString* pString) {
 }
 
 void SystemStringReset(SystemString* pString) {
-    pString->waiting = 0;
+    pString->endPending = 0;
     pString->waitFrames = 0;
-    pString->flags &= SYSTEM_STRING_FLAG_PERSISTENT;
+    pString->flags &= SYSTEM_STRING_FLAG_NO_BACKDROP;
     SystemStringFreeBufferStack(pString);
 }
 
 void SystemStringFree(SystemString* pString) {
     SystemStringReset(pString);
-    HeapFree(pString->pChars);
+    HeapFree(pString->pRows);
     HeapFree(pString->pCharBuffer);
 }
 
@@ -1007,43 +1007,43 @@ int SystemStringGetColumnOffset(SystemString* pString) {
 }
 
 int SystemStringGetRowOffset(SystemString* pString) {
-    int row = pString->charIndex - pString->scrollRow;
+    int row = pString->curRow - pString->scrollRow;
 
     if (row < 0) {
-        row = pString->maxChars - 1;
+        row = pString->maxRows - 1;
     }
 
     return pString->y + row * pString->lineHeight;
 }
 
 void SystemStringSetColor(SystemString* pString, u8 red, u8 green, u8 blue) {
-    SystemStringChar* pChar;
+    SystemStringRow* pRow;
     int i;
 
-    for (i = 0; i < pString->maxChars; i++) {
-        pChar = &pString->pChars[i];
+    for (i = 0; i < pString->maxRows; i++) {
+        pRow = &pString->pRows[i];
 
-        pChar->sprt[1][1].r0 = red;
-        pChar->sprt[1][0].r0 = red;
-        pChar->sprt[0][1].r0 = red;
-        pChar->sprt[0][0].r0 = red;
-        pChar->sprt[1][1].g0 = green;
-        pChar->sprt[1][0].g0 = green;
-        pChar->sprt[0][1].g0 = green;
-        pChar->sprt[0][0].g0 = green;
-        pChar->sprt[1][1].b0 = blue;
-        pChar->sprt[1][0].b0 = blue;
-        pChar->sprt[0][1].b0 = blue;
-        pChar->sprt[0][0].b0 = blue;
+        pRow->sprt[1][1].r0 = red;
+        pRow->sprt[1][0].r0 = red;
+        pRow->sprt[0][1].r0 = red;
+        pRow->sprt[0][0].r0 = red;
+        pRow->sprt[1][1].g0 = green;
+        pRow->sprt[1][0].g0 = green;
+        pRow->sprt[0][1].g0 = green;
+        pRow->sprt[0][0].g0 = green;
+        pRow->sprt[1][1].b0 = blue;
+        pRow->sprt[1][0].b0 = blue;
+        pRow->sprt[0][1].b0 = blue;
+        pRow->sprt[0][0].b0 = blue;
     }
 }
 
-void SystemStringSetLineOffset(SystemString* pString, u8 value) {
-    pString->lineOffset = value;
+void SystemStringSetLineOffset(SystemString* pString, u8 row) {
+    pString->highlightRow = row;
 }
 
 void SystemStringClearLineOffset(SystemString* pString) {
-    pString->lineOffset = SYSTEM_STRING_LINE_OFFSET_NONE;
+    pString->highlightRow = SYSTEM_STRING_HIGHLIGHT_ROW_NONE;
 }
 
 // Width, in the units a row's width is counted in (4 VRAM units), at which the
@@ -1051,11 +1051,11 @@ void SystemStringClearLineOffset(SystemString* pString) {
 #define SYSTEM_STRING_PAGE_SPLIT_WIDTH 0x40
 
 // A rendered string's flag bits that this unit only sets and clears
-#define SYSTEM_STRING_FLAG_WRAPPED 0x20     // the row wrapped: relayout from the top
-#define SYSTEM_STRING_FLAG_PALETTE_DOUBLE 0x100 // the palette holds two codes per glyph
+#define SYSTEM_STRING_FLAG_CLEAR_ROWS 0x20     // restart at the top with every row empty
+#define SYSTEM_STRING_FLAG_FAST_FORWARD 0x100 // type three times the glyphs this frame
 #define SYSTEM_STRING_FLAG_UPLOAD_WAIT 0x10 // an upload is in flight a frame longer
 
-// AddPrim inlined: the clear tile goes into the ordering table through the
+// AddPrim inlined: the backdrop tile goes into the ordering table through the
 // two-word link below, the row sprites through func_80031798 and the draw mode
 // through the AddPrim function itself.
 #define SystemLinkPrim(pOt, pPrim)                                                             \
@@ -1070,7 +1070,7 @@ void func_80034888(SystemString* pString, u_long* pOt, int context) {
     int i;
     int row;
 
-    if (!(pString->flags & SYSTEM_STRING_FLAG_BUFFER_POP)) {
+    if (!(pString->flags & SYSTEM_STRING_FLAG_ACTIVE)) {
         if (pString->bufferCount == 0) {
             return;
         }
@@ -1081,61 +1081,61 @@ void func_80034888(SystemString* pString, u_long* pOt, int context) {
         HeapFree(pNode);
 
         pString->bufferCount--;
-        pString->flags = (pString->flags & SYSTEM_STRING_FLAG_PERSISTENT) | 0x24;
-        if (pString->unk6A != 0) {
-            pString->unk68 = pString->unk6A;
-            pString->unk69 = pString->unk6A;
-            pString->unk6A = 0;
+        pString->flags = (pString->flags & SYSTEM_STRING_FLAG_NO_BACKDROP) | 0x24;
+        if (pString->savedGlyphsPerStep != 0) {
+            pString->glyphsPerStep = pString->savedGlyphsPerStep;
+            pString->glyphBudget = pString->savedGlyphsPerStep;
+            pString->savedGlyphsPerStep = 0;
         }
-        pString->unk69 = pString->unk68;
+        pString->glyphBudget = pString->glyphsPerStep;
         pString->charDelayReload = 0;
         pString->charDelay = 0;
     }
 
-    if (pString->flags & SYSTEM_STRING_FLAG_PALETTE_DOUBLE) {
-        pString->unk69 = pString->unk68 * 3;
+    if (pString->flags & SYSTEM_STRING_FLAG_FAST_FORWARD) {
+        pString->glyphBudget = pString->glyphsPerStep * 3;
     } else {
-        pString->unk69 = pString->unk68;
+        pString->glyphBudget = pString->glyphsPerStep;
     }
 
-    if (pString->flags & SYSTEM_STRING_FLAG_UPLOAD_HOLD) {
+    if (pString->flags & SYSTEM_STRING_FLAG_PAGE_BREAK) {
         if (!(pString->flags & SYSTEM_STRING_FLAG_STOPPED)) {
-            pString->flags = (pString->flags & ~SYSTEM_STRING_FLAG_UPLOAD_HOLD) | SYSTEM_STRING_FLAG_WRAPPED;
+            pString->flags = (pString->flags & ~SYSTEM_STRING_FLAG_PAGE_BREAK) | SYSTEM_STRING_FLAG_CLEAR_ROWS;
         }
     }
 
-    if (pString->flags & SYSTEM_STRING_FLAG_WRAPPED) {
+    if (pString->flags & SYSTEM_STRING_FLAG_CLEAR_ROWS) {
         pString->scrollRow = 0;
-        pString->rowCount = 0;
-        pString->charIndex = 0;
+        pString->rowsStarted = 0;
+        pString->curRow = 0;
         pString->lineWidth = 0;
-        pString->pChars[0].textureV = pString->textureY;
-        pString->pChars[0].clut = g_SystemPalette1;
-        pString->pChars[0].paletteIndex = 0;
-        pString->pChars[0].imageRect.y = pString->textureY;
-        for (row = 0; row < pString->maxChars; row++) {
-            pString->pChars[row].rowWidth = 0;
+        pString->pRows[0].textureV = pString->textureY;
+        pString->pRows[0].clut = g_SystemPalette1;
+        pString->pRows[0].paletteIndex = 0;
+        pString->pRows[0].imageRect.y = pString->textureY;
+        for (row = 0; row < pString->maxRows; row++) {
+            pString->pRows[row].rowWidth = 0;
         }
-        pString->flags &= ~(SYSTEM_STRING_FLAG_WRAPPED | 0x1);
+        pString->flags &= ~(SYSTEM_STRING_FLAG_CLEAR_ROWS | 0x1);
     }
 
     row = pString->scrollRow;
-    for (i = 0; i < pString->maxChars; i++) {
-        if (row >= pString->maxChars) {
+    for (i = 0; i < pString->maxRows; i++) {
+        if (row >= pString->maxRows) {
             row = 0;
         }
 
-        setShadeTex(&pString->pChars[row].sprt[context][1], pString->lineOffset != i);
+        setShadeTex(&pString->pRows[row].sprt[context][1], pString->highlightRow != i);
 
         // The second half of the row is only drawn when the row is wider than
         // one texture page
-        if (pString->pChars[row].rowWidth > SYSTEM_STRING_PAGE_SPLIT_WIDTH) {
-            pString->pChars[row].sprt[context][1].v0 = pString->pChars[row].textureV;
-            pString->pChars[row].sprt[context][1].clut = pString->pChars[row].clut;
-            pString->pChars[row].sprt[context][1].y0 = pString->y + pString->lineHeight * i;
-            pString->pChars[row].sprt[context][1].w =
-                (pString->pChars[row].rowWidth - SYSTEM_STRING_PAGE_SPLIT_WIDTH) * 4;
-            func_80031798(pOt, &pString->pChars[row].sprt[context][1]);
+        if (pString->pRows[row].rowWidth > SYSTEM_STRING_PAGE_SPLIT_WIDTH) {
+            pString->pRows[row].sprt[context][1].v0 = pString->pRows[row].textureV;
+            pString->pRows[row].sprt[context][1].clut = pString->pRows[row].clut;
+            pString->pRows[row].sprt[context][1].y0 = pString->y + pString->lineHeight * i;
+            pString->pRows[row].sprt[context][1].w =
+                (pString->pRows[row].rowWidth - SYSTEM_STRING_PAGE_SPLIT_WIDTH) * 4;
+            func_80031798(pOt, &pString->pRows[row].sprt[context][1]);
         }
         row++;
     }
@@ -1143,25 +1143,25 @@ void func_80034888(SystemString* pString, u_long* pOt, int context) {
     AddPrim(pOt, &pString->drawMode[1]);
 
     row = pString->scrollRow;
-    for (i = 0; i < pString->maxChars; i++) {
-        if (row >= pString->maxChars) {
+    for (i = 0; i < pString->maxRows; i++) {
+        if (row >= pString->maxRows) {
             row = 0;
         }
 
-        setShadeTex(&pString->pChars[row].sprt[context][0], pString->lineOffset != i);
+        setShadeTex(&pString->pRows[row].sprt[context][0], pString->highlightRow != i);
 
         // The first half of a row is a whole texture page wide as soon as the
         // row's width passes the split
-        if (pString->pChars[row].rowWidth != 0) {
-            pString->pChars[row].sprt[context][0].v0 = pString->pChars[row].textureV;
-            pString->pChars[row].sprt[context][0].clut = pString->pChars[row].clut;
-            pString->pChars[row].sprt[context][0].y0 = pString->y + pString->lineHeight * i;
-            if (pString->pChars[row].rowWidth > SYSTEM_STRING_PAGE_SPLIT_WIDTH) {
-                pString->pChars[row].sprt[context][0].w = SYSTEM_TEXTURE_PAGE_WIDTH;
+        if (pString->pRows[row].rowWidth != 0) {
+            pString->pRows[row].sprt[context][0].v0 = pString->pRows[row].textureV;
+            pString->pRows[row].sprt[context][0].clut = pString->pRows[row].clut;
+            pString->pRows[row].sprt[context][0].y0 = pString->y + pString->lineHeight * i;
+            if (pString->pRows[row].rowWidth > SYSTEM_STRING_PAGE_SPLIT_WIDTH) {
+                pString->pRows[row].sprt[context][0].w = SYSTEM_TEXTURE_PAGE_WIDTH;
             } else {
-                pString->pChars[row].sprt[context][0].w = pString->pChars[row].rowWidth * 4;
+                pString->pRows[row].sprt[context][0].w = pString->pRows[row].rowWidth * 4;
             }
-            func_80031798(pOt, &pString->pChars[row].sprt[context][0]);
+            func_80031798(pOt, &pString->pRows[row].sprt[context][0]);
         }
         row++;
     }
@@ -1173,10 +1173,10 @@ void func_80034888(SystemString* pString, u_long* pOt, int context) {
     } else {
         pString->charDelay = pString->charDelayReload;
 
-        if (!(pString->flags & (SYSTEM_STRING_FLAG_UPLOAD_HOLD | SYSTEM_STRING_FLAG_STOPPED |
+        if (!(pString->flags & (SYSTEM_STRING_FLAG_PAGE_BREAK | SYSTEM_STRING_FLAG_STOPPED |
                                 SYSTEM_STRING_FLAG_UPLOAD_WAIT))) {
-            func_80033DF0(pString);
-            LoadImage(&pString->pChars[pString->charIndex].imageRect, pString->pCharBuffer);
+            SystemStringTypeText(pString);
+            LoadImage(&pString->pRows[pString->curRow].imageRect, pString->pCharBuffer);
         }
     }
 
@@ -1186,15 +1186,15 @@ void func_80034888(SystemString* pString, u_long* pOt, int context) {
         }
     }
 
-    if (!(pString->flags & SYSTEM_STRING_FLAG_PERSISTENT)) {
-        setXY0Fast(&pString->clearTile[context], pString->x - SYSTEM_STRING_CLEAR_MARGIN_X,
-                   pString->y - SYSTEM_STRING_CLEAR_MARGIN_Y);
-        setWHFast(&pString->clearTile[context], (pString->maxWidth | 1) * 4 + SYSTEM_STRING_CLEAR_PAD_WIDTH,
-                  pString->maxChars * pString->lineHeight + SYSTEM_STRING_CLEAR_PAD_HEIGHT);
-        addPrim(pOt, &pString->clearTile[context]);
+    if (!(pString->flags & SYSTEM_STRING_FLAG_NO_BACKDROP)) {
+        setXY0Fast(&pString->backdropTile[context], pString->x - SYSTEM_STRING_BACKDROP_MARGIN_X,
+                   pString->y - SYSTEM_STRING_BACKDROP_MARGIN_Y);
+        setWHFast(&pString->backdropTile[context], (pString->maxWidth | 1) * 4 + SYSTEM_STRING_BACKDROP_PAD_WIDTH,
+                  pString->maxRows * pString->lineHeight + SYSTEM_STRING_BACKDROP_PAD_HEIGHT);
+        addPrim(pOt, &pString->backdropTile[context]);
     }
 
-    pString->flags &= ~SYSTEM_STRING_FLAG_PALETTE_DOUBLE;
+    pString->flags &= ~SYSTEM_STRING_FLAG_FAST_FORWARD;
     AddPrim(pOt, &pString->drawMode[0]);
 }
 
@@ -1204,56 +1204,56 @@ void func_80034888(SystemString* pString, u_long* pOt, int context) {
 
 
 
-// Primitive code of the free-size textured rects a rendered row's sprites are
-#define SYSTEM_STRING_RECT_CODE 0x64
+// Glyph budget that types a whole entry in one SystemStringTypeText call
+#define SYSTEM_STRING_ENTRY_GLYPH_BUDGET 100
 
 // Render string entry to a buffer
-int SystemRenderStringEntry(void* pCur, void* pCharBuffer, int mode, int flag) {
+int SystemRenderStringEntry(void* pCur, void* pCharBuffer, int maxWidth, int plane) {
     SystemString* pString = &g_SystemString;
-    int primitiveCode;
+    int glyphBudget;
 
-    g_SystemString.maxWidth = mode;
-    g_SystemString.maxChars = 1;
-    g_SystemString.maxWidth = mode | 1;
-    g_SystemString.spriteWidth = (s16)(mode | 1) * SYSTEM_STRING_VRAM_UNITS_PER_WIDTH;
-    primitiveCode = SYSTEM_STRING_RECT_CODE;
+    g_SystemString.maxWidth = maxWidth;
+    g_SystemString.maxRows = 1;
+    g_SystemString.maxWidth = maxWidth | 1;
+    g_SystemString.spriteWidth = (s16)(maxWidth | 1) * SYSTEM_STRING_VRAM_UNITS_PER_WIDTH;
+    glyphBudget = SYSTEM_STRING_ENTRY_GLYPH_BUDGET;
     g_SystemString.pCur = pCur;
-    g_SystemString.imageWidth = (mode | 1) + SYSTEM_STRING_IMAGE_PAD_WIDTH;
-    g_SystemString.unk68 = 1;
+    g_SystemString.imageWidth = (maxWidth | 1) + SYSTEM_STRING_IMAGE_PAD_WIDTH;
+    g_SystemString.glyphsPerStep = 1;
     do {
         g_SystemString.waitFrames = 0;
-        g_SystemString.waiting = 0;
-        g_SystemString.unk6A = 0;
+        g_SystemString.endPending = 0;
+        g_SystemString.savedGlyphsPerStep = 0;
         g_SystemString.pCharBuffer = pCharBuffer;
         g_SystemString.flags = 0;
-        g_SystemString.charIndex = 0;
+        g_SystemString.curRow = 0;
         g_SystemString.lineWidth = 0;
-        g_SystemString.unk69 = primitiveCode;
+        g_SystemString.glyphBudget = glyphBudget;
     } while (0);
-    D_8005A000 = &g_SystemStringChars;
-    g_SystemStringChars.rowWidth = 0;
-    g_SystemStringChars.paletteIndex = flag & 1;
+    g_SystemStringRowsAlias = &g_SystemStringRow;
+    g_SystemStringRow.rowWidth = 0;
+    g_SystemStringRow.paletteIndex = plane & 1;
 
     // The do/while block above and the two hoisted locals are load-bearing:
     // without them gcc hoists the constant stores above the group (28.31%), and
     // pString is what puts the group's lui/addiu for $a0 at its head.
-    func_80033DF0(pString);
+    SystemStringTypeText(pString);
 
-    return g_SystemString.pChars->rowWidth * SYSTEM_STRING_VRAM_UNITS_PER_WIDTH;
+    return g_SystemString.pRows->rowWidth * SYSTEM_STRING_VRAM_UNITS_PER_WIDTH;
 }
 
 
-int SystemGetGlyphWidth(u16 first, u16 second) {
-    if (first == 0) {
-        if (second - g_SystemFontSingleByteCodeBase < g_SystemFontNarrowGlyphCount) {
+int SystemGetGlyphWidth(u16 firstByte, u16 secondByte) {
+    if (firstByte == 0) {
+        if (secondByte - g_SystemFontSingleByteCodeBase < g_SystemFontNarrowGlyphCount) {
             return SYSTEM_GLYPH_WIDTH_NARROW;
         }
 
         return SYSTEM_GLYPH_WIDTH_WIDE;
     }
 
-    if (first == g_SystemFontLeadByte) {
-        if (second < g_SystemFontNarrowTrailByteCount) {
+    if (firstByte == g_SystemFontLeadByte) {
+        if (secondByte < g_SystemFontNarrowTrailByteCount) {
             return SYSTEM_GLYPH_WIDTH_NARROW;
         }
     }
@@ -1331,7 +1331,7 @@ extern u16 g_SystemFontDummyGlyph[];
 // bitmap row over the row above and the row below it. pDest points one row into
 // the buffer, rowStride is the buffer's row width in pixels and plane picks
 // which of the two glyph sets of the page the pixels belong to.
-void func_80034FFC(u16 firstByte, u16 secondByte, u16* pDest, s16 rowStride, int plane) {
+void SystemFontDrawGlyph(u16 firstByte, u16 secondByte, u16* pDest, s16 rowStride, int plane) {
     u16* pGlyph;
     u16 word;
     u16 bits;

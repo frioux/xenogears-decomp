@@ -182,7 +182,7 @@ void SpriteSetFrameFromAnimIndex(SpriteData* pSpriteData) {
 extern void AnimScriptTick(SpriteData* pSpriteData);
 
 // K&R definition: AnimTaskCountedTimerTick below calls it with no arguments, as the original does.
-void func_80022DF4(pEntry) WorkListEntry* pEntry;
+void AnimTaskTimerTick(pEntry) WorkListEntry* pEntry;
 {
     SpriteData* pSpriteData = pEntry->unk4;
 
@@ -201,12 +201,12 @@ void func_80022DF4(pEntry) WorkListEntry* pEntry;
 
 void AnimTaskCountedTimerTick(void) {
     g_AnimTimerTickCount++;
-    func_80022DF4();
+    AnimTaskTimerTick();
 }
 
 extern void GfxQueueSpriteTileData(void* pData);
 extern void WorkListsRemoveEntriesForData(WorkListEntry* pTask);
-extern void TimerWorkListClearDataField70(WorkListEntry* pTask);
+extern void TimerWorkListClearParentSprites(WorkListEntry* pTask);
 
 void AnimTaskFree(AnimTask* pAnimTask) {
     WorkListEntry* pTask = &pAnimTask->task1;
@@ -226,7 +226,7 @@ void AnimTaskFree(AnimTask* pAnimTask) {
         WorkListsRemoveEntriesForData(pTask);
     }
     if (((u32)pSpriteData->flags_0xB0.flags >> 11) & 1) {
-        TimerWorkListClearDataField70(pTask);
+        TimerWorkListClearParentSprites(pTask);
     }
     if ((pSpriteData->field_0x3C_0 & 3) == 1) {
         SpriteAnimFrameListRemove(pSpriteData);
@@ -291,18 +291,18 @@ s32 SpriteComputeAngleFromPoints(SLineEnds line) {
     return -ratan2(deltas[1].x, deltas[0].x) & 0xFFF;
 }
 
-void SpriteSetFrameAndFlips(SpriteData* pSpriteData, s32 arg1, s32 arg2, s32 arg3) {
+void SpriteSetFrameAndFlips(SpriteData* pSpriteData, s32 frame, s32 flipX, s32 flipY) {
     // both flip bits change together, so the word is copied out, edited and stored back
     SpriteFlagsWord flags = g_SpriteFlags0x3C(pSpriteData);
 
-    flags.fields.flipY = arg3 & 1;
-    flags.fields.flipX = arg2 & 1;
+    flags.fields.flipY = flipY & 1;
+    flags.fields.flipX = flipX & 1;
     g_SpriteFlags0x3C(pSpriteData) = flags;
     pSpriteData->animScriptWaitTimer = 0;
     pSpriteData->flags_0xA8 &= ~0x300000;
     pSpriteData->flags_0xA8 &= ~0xE0000;
-    // arg1 is passed through in a1, which is what keeps a1 out of the mask allocation above
-    SpriteAnimFrameListSetFrame(pSpriteData, arg1);
+    // frame is passed through in a1, which is what keeps a1 out of the mask allocation above
+    SpriteAnimFrameListSetFrame(pSpriteData, frame);
 }
 // Blocks whose data table sits at a self-relative byte offset stored at 0xC
 typedef struct {
@@ -393,7 +393,7 @@ AnimTask* AnimTaskAlloc(void* pData, int dataSize) {
     func_80023804(&pEntry->spriteData);
     pTask1->unk4 = &pEntry->spriteData;
     pTask2->unk4 = &pEntry->spriteData;
-    TimerWorkListSetTaskCallback(pEntry, &func_80022DF4);
+    TimerWorkListSetTaskCallback(pEntry, &AnimTaskTimerTick);
     WorkListTaskSetOnFreeCallback(pEntry, &AnimTaskFree);
     return pEntry;
 }
@@ -411,12 +411,12 @@ s32 AnimEntryGetNumDirections(u16* pFlags) {
 // objdiff stops at 99.41% because its table reference is `jtbl_80018664` and ours is `.rodata`;
 // `tools/scripts/check_bin.sh slus_006.64` prints OK, so this definition is byte-identical.
 // K&R style so func_80023FD8 can call it with the single argument retail passes.
-s32 func_80023468(index, value) u_int index;
-s32 value;
+s32 SpriteGetTypeForAnimType(animType, fallback) u_int animType;
+s32 fallback;
 {
-    s32 result = value;
+    s32 result = fallback;
 
-    switch (index) {
+    switch (animType) {
     case 0:
     case 5:
     case 6:
@@ -634,7 +634,7 @@ extern u8 g_SpriteAnimPackageDirs5[];
 extern u8 g_SpriteAnimPackageDirs6[];
 extern s32 SpriteAnimPackageGetFrameCount(u16* pFlags);
 
-AnimTask* AnimTaskCreate(s32 arg0, s32 type, void* pAnimPackage, s32 size, void* pData) {
+AnimTask* AnimTaskCreate(s32 animType, s32 type, void* pAnimPackage, s32 size, void* pOwner) {
     AnimTask* pEntry;
     SpriteData* pSpriteData;
     s32 dataSize;
@@ -642,26 +642,26 @@ AnimTask* AnimTaskCreate(s32 arg0, s32 type, void* pAnimPackage, s32 size, void*
     switch (type) {
     case 0:
         dataSize = 0;
-        pEntry = AnimTaskAlloc(pData, dataSize + size);
+        pEntry = AnimTaskAlloc(pOwner, dataSize + size);
         SpriteClearBase(&pEntry->spriteData);
         break;
     case 1:
         // indexed, not plain &g_SpriteAnimPackageDirs5: the index makes gcc build the address as
         // lui v0,%hi + addiu s2,v0,%lo (a temp for the high half) as the original does
-        if (arg0 == 5) {
+        if (animType == 5) {
             pAnimPackage = &g_SpriteAnimPackageDirs5[0];
         }
-        if (arg0 == 6) {
+        if (animType == 6) {
             pAnimPackage = &g_SpriteAnimPackageDirs6[0];
         }
         dataSize = (SpriteAnimPackageGetFrameCount(((SpriteAnimPackage*)pAnimPackage)->pFrames) - 1) *
                        sizeof(SpriteFrameData) + 0x58;
-        pEntry = AnimTaskAlloc(pData, dataSize + size);
+        pEntry = AnimTaskAlloc(pOwner, dataSize + size);
         SpriteInitBaseWithRenderFrames(&pEntry->spriteData);
         break;
     case 2:
         dataSize = 0x54;
-        pEntry = AnimTaskAlloc(pData, dataSize + size);
+        pEntry = AnimTaskAlloc(pOwner, dataSize + size);
         SpriteInitBaseAndClearInner3(&pEntry->spriteData);
         break;
     }
@@ -675,7 +675,7 @@ AnimTask* AnimTaskCreate(s32 arg0, s32 type, void* pAnimPackage, s32 size, void*
 
 extern u8 g_FlagTimerWorkListAdds;
 extern void func_80023538(SpriteData* pSpriteData, u16* pAnimEntry);
-extern void func_80024730(AnimTask* pAnimTask);
+extern void AnimTaskSetupForAnimType(AnimTask* pAnimTask);
 
 // The 4-bit blend value is split across 0xA8 and 0xAC.
 static inline s32 GetSpriteBlend(SpriteBitsView* pBits) {
@@ -708,7 +708,7 @@ SpriteData* func_80023B84(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimP
     if (numDirections == 3) {
         numDirections = pSrc->animType;
     }
-    type = func_80023468(numDirections);
+    type = SpriteGetTypeForAnimType(numDirections);
     pAnimTask = AnimTaskCreate(numDirections, type, pAnimPackage, 0, pSpriteData->field_0x6C);
     pAnimTask->task1.unk14_1 = 1;
     pTarget = &pAnimTask->spriteData;
@@ -769,7 +769,7 @@ SpriteData* func_80023B84(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimP
         pTarget->pBase->scale.z = pSpriteData->pBase->scale.z;
     }
     func_80023538(pTarget, pAnimEntry);
-    func_80024730(pAnimTask);
+    AnimTaskSetupForAnimType(pAnimTask);
     g_FlagTimerWorkListAdds = savedWorkListAdds;
     return pTarget;
 }
@@ -787,7 +787,7 @@ AnimTask* func_80023FD8(s32 index, void* pAnimFile, ActorRotation* pOffset, s32 
     pAnimationOffsets = *(u8**)((u8*)pAnimFile + 0x10);
     pAnimEntry = (void*)(((u16*)pAnimationOffsets)[index + 1] + (mem_addr)pAnimationOffsets);
     numDirections = AnimEntryGetNumDirections((u16*)pAnimEntry);
-    type = func_80023468(numDirections);
+    type = SpriteGetTypeForAnimType(numDirections);
     pAnimTask = AnimTaskCreate(numDirections, type, pAnimFile, jointTaskSize, NULL);
     pAnimTask->task1.unk14_1 = 1;
     pSpriteData = &pAnimTask->spriteData;
@@ -830,7 +830,7 @@ AnimTask* func_80023FD8(s32 index, void* pAnimFile, ActorRotation* pOffset, s32 
     pSpriteData->position.y = pOffset->vy << 16;
     pSpriteData->position.z = pOffset->vz << 16;
     func_80023538(pSpriteData, pAnimEntry);
-    func_80024730(pAnimTask);
+    AnimTaskSetupForAnimType(pAnimTask);
     return pAnimTask;
 }
 
@@ -838,26 +838,26 @@ AnimTask* func_80023FD8(s32 index, void* pAnimFile, ActorRotation* pOffset, s32 
 
 
 
-extern void SpriteAllocFromAnimFile(void* pAnimFile, s16 arg1, s16 arg2, s16 arg3, s16 arg4, s16 arg5);
+extern void SpriteAllocFromAnimFile(void* pAnimFile, s16 clutX, s16 arg2, s16 arg3, s16 arg4, s16 arg5);
 
-void SpriteAllocFromAnimFileWithClut(void* pAnimFile, s16 arg1, s16 arg2, s16 arg3, s16 arg4, s16 arg5, s32 arg6) {
-    g_SpritePendingClut = arg6;
-    SpriteAllocFromAnimFile(pAnimFile, arg1, arg2, arg3, arg4, arg5);
+void SpriteAllocFromAnimFileWithClut(void* pAnimFile, s16 clutX, s16 clutY, s16 texX, s16 texY, s16 unused, s32 pendingClut) {
+    g_SpritePendingClut = pendingClut;
+    SpriteAllocFromAnimFile(pAnimFile, clutX, clutY, texX, texY, unused);
     g_SpritePendingClut = 0;
 }
 
-extern SpriteData* func_8002435C(SpriteData* pSpriteData, void* pAnimFile, s16 arg2, s16 arg3, s16 arg4,
-                                 s16 arg5, s16 arg6);
+extern SpriteData* SpriteInitFromAnimFile(SpriteData* pSpriteData, void* pAnimFile, s16 clutX, s16 clutY, s16 texX,
+                                 s16 texY, s16 unused);
 
-void SpriteInitFromAnimFileWithClut(SpriteData* pSpriteData, void* pAnimFile, s16 arg2, s16 arg3, s16 arg4, s16 arg5,
-                   s16 arg6, s32 arg7) {
-    g_SpritePendingClut = arg7;
-    func_8002435C(pSpriteData, pAnimFile, arg2, arg3, arg4, arg5, arg6);
+void SpriteInitFromAnimFileWithClut(SpriteData* pSpriteData, void* pAnimFile, s16 clutX, s16 clutY, s16 texX, s16 texY,
+                   s16 unused, s32 pendingClut) {
+    g_SpritePendingClut = pendingClut;
+    SpriteInitFromAnimFile(pSpriteData, pAnimFile, clutX, clutY, texX, texY, unused);
     g_SpritePendingClut = 0;
 }
 
-SpriteData* func_8002435C(SpriteData* pSpriteData, void* pAnimFile, s16 arg2, s16 arg3, s16 arg4,
-                          s16 arg5, s16 arg6) {
+SpriteData* SpriteInitFromAnimFile(SpriteData* pSpriteData, void* pAnimFile, s16 clutX, s16 clutY, s16 texX,
+                          s16 texY, s16 unused) {
     SpriteDataI1* pBase;
     void* pFramesData;
     u8* pAnimations;
@@ -889,10 +889,10 @@ SpriteData* func_8002435C(SpriteData* pSpriteData, void* pAnimFile, s16 arg2, s1
     pBase = pSprite->pBase;
     pBase->pFramesData = pFramesData;
     pBase->pCurRenderFramesData = pFramesData;
-    ((SpriteAnimPackage*)pSprite->pVramData)->tex.x = arg4;
-    ((SpriteAnimPackage*)pSprite->pVramData)->tex.y = arg5;
-    ((SpriteAnimPackage*)pSprite->pVramData)->clut.x = arg2;
-    ((SpriteAnimPackage*)pSprite->pVramData)->clut.y = arg3;
+    ((SpriteAnimPackage*)pSprite->pVramData)->tex.x = texX;
+    ((SpriteAnimPackage*)pSprite->pVramData)->tex.y = texY;
+    ((SpriteAnimPackage*)pSprite->pVramData)->clut.x = clutX;
+    ((SpriteAnimPackage*)pSprite->pVramData)->clut.y = clutY;
     pSprite->pDefaultAnimFile = pAnimFile;
     SpriteSetAnimFile(pSprite, pAnimFile);
     pAnimations = ((SpriteAnimPackage*)pSprite->pVramData)->pAnimations;
@@ -902,12 +902,12 @@ SpriteData* func_8002435C(SpriteData* pSpriteData, void* pAnimFile, s16 arg2, s1
 }
 
 
-void SpriteAllocFromAnimFile(void* pAnimFile, s16 arg1, s16 arg2, s16 arg3, s16 arg4, s16 arg5) {
+void SpriteAllocFromAnimFile(void* pAnimFile, s16 clutX, s16 clutY, s16 texX, s16 texY, s16 unused) {
     SpriteData* pSpriteData;
 
     pSpriteData = HeapAlloc(sizeof(SpriteData), 0);
     pSpriteData->allocatedDataSize = sizeof(SpriteData);
-    func_8002435C(pSpriteData, pAnimFile, arg1, arg2, arg3, arg4, arg5);
+    SpriteInitFromAnimFile(pSpriteData, pAnimFile, clutX, clutY, texX, texY, unused);
 }
 
 extern void SpriteSetAnimFile(SpriteData* pSpriteData, void* pAnimFile);
@@ -959,7 +959,7 @@ extern void SpriteSetTaskHandler(WorkListEntry* pTask, s32 handlerIndex);
 extern IVEC3 g_BattleAnimPositionGroupA;
 extern IVEC3 g_BattleAnimPositionGroupB;
 
-void func_80024730(AnimTask* pAnimTask) {
+void AnimTaskSetupForAnimType(AnimTask* pAnimTask) {
     WorkListEntry* pTimerTask = &pAnimTask->task1;
     SpriteData* pSpriteData = &pAnimTask->spriteData;
     WorkListEntry* pTask = &pAnimTask->task2;

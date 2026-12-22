@@ -30,11 +30,11 @@ void KernelMenuInitialize(void) {
     KernelMenuInitializeCursor(1);
 }
 
-extern char D_800182B0; // "%02d:%02d:%02d"
-extern char D_800182C0; // " XENOGEARS Kernel MENU\n  %s %s MODE\n\n"
-extern char D_800182F0; // "CD EMU"
-extern char D_800182E8; // "PC HDD"
-extern char D_800182F8; // "    Field\n    Battle\n    Worldmap\n    Battling\n    Menu\n    Movie\n\n"
+extern char g_StrKernelMenuClockFormat; // "%02d:%02d:%02d"
+extern char g_StrKernelMenuTitle; // " XENOGEARS Kernel MENU\n  %s %s MODE\n\n"
+extern char g_StrKernelMenuCdEmu; // "CD EMU"
+extern char g_StrKernelMenuPcHdd; // "PC HDD"
+extern char g_StrKernelMenuChoices; // "    Field\n    Battle\n    Worldmap\n    Battling\n    Menu\n    Movie\n\n"
 void KernelMenuUpdate(void) {
     char sBuffer[24];
     char* pMode;
@@ -61,15 +61,15 @@ void KernelMenuUpdate(void) {
     }
 
     // Version?
-    Sprintf(&sBuffer, &D_800182B0, g_PlayTimeHours, g_PlayTimeMinutes, (s32) g_PlayTimeSeconds);
+    Sprintf(&sBuffer, &g_StrKernelMenuClockFormat, g_PlayTimeHours, g_PlayTimeMinutes, (s32) g_PlayTimeSeconds);
 
     // Get mode / device
-    pMode = &D_800182F0;
+    pMode = &g_StrKernelMenuCdEmu;
     if (g_DebugTable)
-        pMode = &D_800182E8;
+        pMode = &g_StrKernelMenuPcHdd;
     
-    FontPrintf(&D_800182C0, &sBuffer, pMode);
-    FontPrintf(&D_800182F8);
+    FontPrintf(&g_StrKernelMenuTitle, &sBuffer, pMode);
+    FontPrintf(&g_StrKernelMenuChoices);
 
     // Set cursor position
     nOffsetY = g_KernelMenuCurChoice * 8;
@@ -85,8 +85,8 @@ void KernelMenuMain(void) {
     g_KernelMenuIsRunning = 1;
     g_RenderContextIndex = 0;
     while (g_KernelMenuIsRunning || !g_RenderContextIndex) {
-        D_800592C4++;
-        g_RenderContextIndex = D_800592C4 & 1; // Render context
+        g_KernelMenuFrameCount++;
+        g_RenderContextIndex = g_KernelMenuFrameCount & 1; // Render context
         g_KernelMenuCurRenderEnvironment = &g_KernelMenuRenderEnvironments[g_RenderContextIndex];
         pOtag = &g_KernelMenuCurRenderEnvironment->ot;
         TermPrim(pOtag);

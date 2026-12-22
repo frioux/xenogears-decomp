@@ -21,10 +21,10 @@ extern void* g_MenuResourcesFile;    // Menu resources file
 extern void* g_MenuGearShopHeapAnchorBlock;
 extern void* g_MenuGearShopHeapReserve;
 extern void* g_MenuGfxEnvOtBuffer0;
-extern void* D_8005A4B0;
+extern void* g_MenuGfxEnvOtBuffer1;
 extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
 extern void ArchiveCdDataSync(int mode);
-extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flags);
+extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 channel, u32 flags);
 extern void ChangeGameState(unsigned int state);
 
 // Menu overlay entry points, loaded at 0x801C5000. func_801C62A8 is MenuOverlayMain in the
@@ -256,7 +256,7 @@ void MenuExecute(void) {
             ArchiveCdDataSync(0);
             ArchiveSetIndex(0x10, 0);
             g_MenuGfxEnvOtBuffer0 = HeapAlloc(0x4000, 0);
-            D_8005A4B0 = HeapAlloc(0x4000, 0);
+            g_MenuGfxEnvOtBuffer1 = HeapAlloc(0x4000, 0);
         }
         // Reserve the rest of the heap, up to where the menu overlay is loaded
         pBlockReserve = HeapAlloc(4, 1);
@@ -296,7 +296,7 @@ void MenuExecute(void) {
             HeapFree(g_MenuGearShopHeapAnchorBlock);
             HeapFree(g_MenuGearShopHeapReserve);
             HeapFree(g_MenuGfxEnvOtBuffer0);
-            HeapFree(D_8005A4B0);
+            HeapFree(g_MenuGfxEnvOtBuffer1);
         }
         g_MenuDebugEnabled = 1;
         MainLoop(0);

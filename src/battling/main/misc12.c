@@ -293,7 +293,7 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc12", func_80088BFC);
    become C. Retail's first word is 0x800852C4 = &BattleMain (file 0x1910C);
    the code starts at +4 and is `g_BattleGpuTime = Vsync(1)` (10 insns), the
    DrawSyncCallback that BattleInitGraphics installs below. BattleRunMainLoop reads
-   the label as a pointer array (%lo(func_80088BFC)(%at) indexed by D_80050618)
+   the label as a pointer array (%lo(func_80088BFC)(%at) indexed by g_BattlingMainTaskIndex)
    and BattleInitGraphics takes its address plus 4. No C statement emits that
    word inside a code range, and splat will not split the span: a symbol at
    0x80088C00 comes out as a nested glabel inside this stub's .s (measured round
@@ -386,7 +386,7 @@ void BattleInitGraphics(void) {
 }
 
 extern u_long* g_BattleRootOrderingTable;
-extern s32 D_80050618;
+extern s32 g_BattlingMainTaskIndex;
 extern s32 g_BattleFramePolyCount;
 extern s32 g_BattleEmittedPacketCount;
 extern char g_BattlePolygonCountFormat[];
@@ -415,7 +415,7 @@ void BattleRunMainLoop(void) {
     u8 drawIndex;
 
     BattleInitGraphics();
-    pWork = BattleCreateTask(func_80088BFC[D_80050618], 0, 0x801FE000, 0x400);
+    pWork = BattleCreateTask(func_80088BFC[g_BattlingMainTaskIndex], 0, 0x801FE000, 0x400);
     startTick = g_SpuChannelMask; // never used: prevTick is uninitialised on the first pass
 loop:
     frameNumber = g_BattleFrameCounter;

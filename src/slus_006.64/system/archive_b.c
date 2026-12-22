@@ -43,15 +43,15 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive_b", func_800379C8);
 void ArchiveNoOp(void) {
 }
 
-extern StreamDataQueueEntry D_8005A1DC[];
-extern void* D_8005A1E0;
-extern u16 D_8005A1E4;
+extern StreamDataQueueEntry g_ArchiveFilePairQueue[];
+extern void* g_ArchiveFilePairQueueFirstData;
+extern u16 g_ArchiveFilePairQueueSecondIndex;
 extern u8* g_ArchiveStreamHeader;
-extern u16 D_8005A1EC;
-extern void* D_8005A1F0;
+extern u16 g_ArchiveFilePairQueueEndIndex;
+extern void* g_ArchiveFilePairQueueEndData;
 extern void* g_BattleStageData;
 /* archive.c declares two parameters; retail's callers pass a third (always 0). */
-extern void ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, s32 channel, s32 arg2);
+extern void ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, s32 channel, s32 mode);
 
 /* The bare block below is load-bearing: written as `do { ... } while (0)` gcc
    swaps $s1/$s2 between nSecondSize and pSecond (99.68%, same instruction stream). */
@@ -87,13 +87,13 @@ int ArchiveStartStreamedFilePair(int nIndex, int nBaseIndex, void** pOut1, void*
             pSecond = HeapAlloc(ArchiveDecodeAlignedSize(nSecondSize), 1);
         }
         HeapPinBlock(pSecond);
-        pQueue = D_8005A1DC;
+        pQueue = g_ArchiveFilePairQueue;
         pQueue->archiveIndex = nSecondSize;
-        D_8005A1E0 = pSecond;
-        D_8005A1E4 = nQueueIndex + 7 + nBaseIndex;
+        g_ArchiveFilePairQueueFirstData = pSecond;
+        g_ArchiveFilePairQueueSecondIndex = nQueueIndex + 7 + nBaseIndex;
         g_ArchiveStreamHeader = pFirst;
-        D_8005A1EC = 0;
-        D_8005A1F0 = NULL;
+        g_ArchiveFilePairQueueEndIndex = 0;
+        g_ArchiveFilePairQueueEndData = NULL;
         ArchiveStartStreamQueue(pQueue, 0, 0);
         *pOut1 = pSecond;
         *pOut2 = NULL;

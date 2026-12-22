@@ -15,15 +15,15 @@ extern u_short g_C1ButtonState;
 
 extern s32 g_SoundWdsEntryFile3;
 extern s32 g_GameWdsEntrySlot3;
-extern u_char D_8004FE44;
-extern u_char D_8004FE45;
-extern u_char D_8004FE46;
-extern u_char D_8004FE47;
+extern u_char g_MovieRequestSection;
+extern u_char g_MovieRequestFile;
+extern u_char g_MovieReturnGameState;
+extern u_char g_MovieRequestStreamMode;
 extern u_char g_BuiltinArchiveTable[];
 extern u_char g_BuiltinArchiveHeader[];
 
 extern void ControllerUpdate(void);
-extern int ModelGetHeapStart(void);
+extern int SystemGetHeapStart(void);
 extern void SoundGetPendingSpuCommandType(int);
 extern void SystemResetGlobalState(void);
 extern void GameStartSelectedSkinLoad(void);
@@ -72,7 +72,7 @@ void MainSystemInit(void) {
     StartCARD();
     _bu_init();
     VSyncCallback(ControllerUpdate);
-    HeapInit((void*)ModelGetHeapStart(), 0x801FC000);
+    HeapInit((void*)SystemGetHeapStart(), 0x801FC000);
     SpuInit();
     ArchiveInit(g_BuiltinArchiveTable, g_BuiltinArchiveHeader, g_DebugTable);
     SoundInitialize(0);
@@ -122,11 +122,11 @@ void MainSystemInit(void) {
 
     g_CurGameStateOverlayID = -1;
     g_CurGameStateOverlayBuffer = NULL;
-    D_8004FE44 = 1;
-    D_8004FE46 = 1;
-    D_8004FE47 = 0;
+    g_MovieRequestSection = 1;
+    g_MovieReturnGameState = 1;
+    g_MovieRequestStreamMode = 0;
     discNumber = ArchiveGetDiscNumber();
-    D_8004FE45 = discNumber == 1 ? 0x10 : 0x7;
+    g_MovieRequestFile = discNumber == 1 ? 0x10 : 0x7;
 
     if (ControllerGetType(0) != 0) {
         while (g_C1ButtonState == 0x90C) {

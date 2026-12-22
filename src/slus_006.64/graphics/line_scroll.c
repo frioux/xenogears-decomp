@@ -12,276 +12,277 @@ typedef struct {
     POLY_FT4 ft4[16];  // 0x000
     POLY_F4 f4[4];     // 0x280
     POLY_G4 g4[2];     // 0x2E0
-    s32 unk328;        // 0x328
-    s32 unk32C;        // 0x32C
-    s32 unk330;        // 0x330
-    s16 unk334;        // 0x334
-    s16 unk336;        // 0x336
-    s16 unk338;        // 0x338
-    u16 unk33A;        // 0x33A
-    u16 unk33C;        // 0x33C
-    s16 unk33E;        // 0x33E
-    s16 unk340;        // 0x340
+    s32 imageWidth;      // 0x328: texels; the strips wrap here
+    s32 imageHeight;        // 0x32C
+    s32 repeatsPerTurn;  // 0x330: images per full turn of the view; negated for a negative distance
+    s16 vramX;        // 0x334
+    s16 vramY;        // 0x336
+    s16 colorMode;        // 0x338
+    u16 texV;        // 0x33A
+    u16 offsetX;         // 0x33C: stored, never read here
+    s16 worldY;        // 0x33E
+    s16 distance;        // 0x340
     u16 unk342;        // 0x342
-    s16 unk344;        // 0x344
-    s16 unk346;        // 0x346
-    s16 unk348;        // 0x348
-    s16 unk34A;        // 0x34A
+    s16 hasBackdrop;        // 0x344
+    s16 floorScale;      // 0x346: 0x100 = 1.0; scales the second projected point
+    s16 shrinkDistance;  // 0x348: view distance per shrink step; 0 keeps full size
+    s16 shrinkStart;        // 0x34A
 } GfxQuadBanks; // Size: 0x34C
 
-void* func_8002709C(s32 width, s32 height, s32 arg2, s32 arg3, s32 clutX,
-                    s32 clutY, s32 arg7, s32 arg8, VECTOR* pVec, u8* pColors,
-                    u16 arg11, u16 arg12, u16 arg13) {
+void* func_8002709C(s32 vramX, s32 vramY, s32 imageWidth, s32 imageHeight, s32 clutX,
+                    s32 clutY, s32 colorMode, s32 repeatsPerTurn, VECTOR* pPlacement, u8* pColors,
+                    u16 floorScale, u16 shrinkDistance, u16 shrinkStart) {
     DRAWENV env;
-    GfxQuadBanks* pBlock;
+    GfxQuadBanks* pPanorama;
     s32 i;
 
     HeapChangeCurrentUser(4, 0);
-    pBlock = HeapAlloc(sizeof(GfxQuadBanks), 0);
-    if (pBlock == NULL) {
+    pPanorama = HeapAlloc(sizeof(GfxQuadBanks), 0);
+    if (pPanorama == NULL) {
         return NULL;
     }
     GetDrawEnv(&env);
-    pBlock->unk328 = arg2;
-    pBlock->unk32C = arg3;
-    pBlock->unk33C = pVec->vx;
-    pBlock->unk33E = pVec->vy;
-    pBlock->unk340 = pVec->vz;
-    pBlock->unk346 = arg11;
-    pBlock->unk348 = arg12;
-    pBlock->unk34A = arg13;
-    if (pVec->vz >= 0) {
-        pBlock->unk330 = arg8;
+    pPanorama->imageWidth = imageWidth;
+    pPanorama->imageHeight = imageHeight;
+    pPanorama->offsetX = pPlacement->vx;
+    pPanorama->worldY = pPlacement->vy;
+    pPanorama->distance = pPlacement->vz;
+    pPanorama->floorScale = floorScale;
+    pPanorama->shrinkDistance = shrinkDistance;
+    pPanorama->shrinkStart = shrinkStart;
+    if (pPlacement->vz >= 0) {
+        pPanorama->repeatsPerTurn = repeatsPerTurn;
     } else {
-        pBlock->unk330 = -arg8;
+        pPanorama->repeatsPerTurn = -repeatsPerTurn;
     }
-    pBlock->unk334 = width;
-    pBlock->unk336 = height;
-    pBlock->unk338 = arg7;
-    pBlock->unk33A = height % 256;
+    pPanorama->vramX = vramX;
+    pPanorama->vramY = vramY;
+    pPanorama->colorMode = colorMode;
+    pPanorama->texV = vramY % 256;
     for (i = 0; i < 16; i++) {
-        SetPolyFT4(&pBlock->ft4[i]);
-        SetShadeTex(&pBlock->ft4[i], 1);
-        pBlock->ft4[i].clut = GetClut(clutX, clutY);
+        SetPolyFT4(&pPanorama->ft4[i]);
+        SetShadeTex(&pPanorama->ft4[i], 1);
+        pPanorama->ft4[i].clut = GetClut(clutX, clutY);
     }
     if (pColors != NULL) {
-        pBlock->unk344 = 1;
+        pPanorama->hasBackdrop = 1;
         for (i = 0; i < 2; i++) {
-            SetPolyF4(&pBlock->f4[i]);
-            pBlock->f4[i].r0 = pColors[0];
-            pBlock->f4[i].g0 = pColors[1];
-            pBlock->f4[i].b0 = pColors[2];
-            pBlock->f4[i].x0 = 0;
-            pBlock->f4[i].y0 = 0;
-            pBlock->f4[i].x1 = 0x140;
-            pBlock->f4[i].y1 = 0;
-            pBlock->f4[i].x2 = 0;
-            pBlock->f4[i].x3 = 0x140;
+            SetPolyF4(&pPanorama->f4[i]);
+            pPanorama->f4[i].r0 = pColors[0];
+            pPanorama->f4[i].g0 = pColors[1];
+            pPanorama->f4[i].b0 = pColors[2];
+            pPanorama->f4[i].x0 = 0;
+            pPanorama->f4[i].y0 = 0;
+            pPanorama->f4[i].x1 = 0x140;
+            pPanorama->f4[i].y1 = 0;
+            pPanorama->f4[i].x2 = 0;
+            pPanorama->f4[i].x3 = 0x140;
         }
         pColors += 4;
         for (i = 0; i < 2; i++) {
-            pBlock->g4[i].r0 = pColors[0];
-            pBlock->g4[i].g0 = pColors[1];
-            pBlock->g4[i].b0 = pColors[2];
-            pBlock->g4[i].r1 = pColors[0];
-            pBlock->g4[i].g1 = pColors[1];
-            pBlock->g4[i].b1 = pColors[2];
+            pPanorama->g4[i].r0 = pColors[0];
+            pPanorama->g4[i].g0 = pColors[1];
+            pPanorama->g4[i].b0 = pColors[2];
+            pPanorama->g4[i].r1 = pColors[0];
+            pPanorama->g4[i].g1 = pColors[1];
+            pPanorama->g4[i].b1 = pColors[2];
             pColors += 4;
-            pBlock->g4[i].r2 = pColors[0];
-            pBlock->g4[i].g2 = pColors[1];
-            pBlock->g4[i].b2 = pColors[2];
-            pBlock->g4[i].r3 = pColors[0];
-            pBlock->g4[i].g3 = pColors[1];
-            pBlock->g4[i].b3 = pColors[2];
+            pPanorama->g4[i].r2 = pColors[0];
+            pPanorama->g4[i].g2 = pColors[1];
+            pPanorama->g4[i].b2 = pColors[2];
+            pPanorama->g4[i].r3 = pColors[0];
+            pPanorama->g4[i].g3 = pColors[1];
+            pPanorama->g4[i].b3 = pColors[2];
             pColors -= 4;
-            SetPolyG4(&pBlock->g4[i]);
-            pBlock->g4[i].x0 = 0;
-            pBlock->g4[i].x1 = 0x140;
-            pBlock->g4[i].x2 = 0;
-            pBlock->g4[i].x3 = 0x140;
+            SetPolyG4(&pPanorama->g4[i]);
+            pPanorama->g4[i].x0 = 0;
+            pPanorama->g4[i].x1 = 0x140;
+            pPanorama->g4[i].x2 = 0;
+            pPanorama->g4[i].x3 = 0x140;
         }
         pColors += 4;
         for (i = 2; i < 4; i++) {
-            SetPolyF4(&pBlock->f4[i]);
-            pBlock->f4[i].r0 = pColors[0];
-            pBlock->f4[i].g0 = pColors[1];
-            pBlock->f4[i].b0 = pColors[2];
-            pBlock->f4[i].x0 = 0;
-            pBlock->f4[i].x1 = 0x140;
-            pBlock->f4[i].x2 = 0;
-            pBlock->f4[i].y2 = 0xF0;
-            pBlock->f4[i].x3 = 0x140;
-            pBlock->f4[i].y3 = 0xF0;
+            SetPolyF4(&pPanorama->f4[i]);
+            pPanorama->f4[i].r0 = pColors[0];
+            pPanorama->f4[i].g0 = pColors[1];
+            pPanorama->f4[i].b0 = pColors[2];
+            pPanorama->f4[i].x0 = 0;
+            pPanorama->f4[i].x1 = 0x140;
+            pPanorama->f4[i].x2 = 0;
+            pPanorama->f4[i].y2 = 0xF0;
+            pPanorama->f4[i].x3 = 0x140;
+            pPanorama->f4[i].y3 = 0xF0;
         }
     } else {
-        pBlock->unk344 = 0;
+        pPanorama->hasBackdrop = 0;
     }
-    return pBlock;
+    return pPanorama;
 }
 
-extern void func_800278F8(GfxQuadBanks* pBlock, s32 left, s32 top, s32 span,
+extern void GfxDrawPanoramaStrips(GfxQuadBanks* pBlock, s32 left, s32 top, s32 shrink,
                           u_long* pOT, s32 bank);
 
-// Projects the eye and at points into the block's two banks: the first row of
-// flat quads and the gouraud row are placed at the projected eye height, the
-// second flat row at the projected at height. `span` is the distance between
-// the two points scaled into 0..0x100. Returns the projected eye y.
-s32 GfxProjectQuadBanks(GfxQuadBanks* pBlock, SVECTOR* pFrom, SVECTOR* pTo,
-                  MATRIX* pMatrix, u_long* pOT, s32 band) {
-    SVECTOR proj1;
-    SVECTOR proj2;
+// Projects the point ahead of the camera's target and lays one bank of the block
+// out around it: the image strips end at its screen y, the first flat row fills
+// above them, and the gouraud and second flat rows fill below, split at a second
+// projection scaled by floorScale. The strips shrink as the eye moves away from
+// the target (0..0x100 past shrinkStart). Returns the first projected y.
+s32 GfxProjectQuadBanks(GfxQuadBanks* pBlock, SVECTOR* pEye, SVECTOR* pAt,
+                  MATRIX* pMatrix, u_long* pOT, s32 bank) {
+    SVECTOR eyeScreen;
+    SVECTOR floorScreen;
     VECTOR delta;
     SVECTOR work;
     SVECTOR normal;
     s32 angle;
-    s16 level;
+    s16 shrink;
     s16 y;
 
     if (pBlock == NULL) {
         return 0;
     }
 
-    delta.vx = pTo->vx - pFrom->vx;
+    delta.vx = pAt->vx - pEye->vx;
     delta.vy = 0;
-    delta.vz = pTo->vz - pFrom->vz;
+    delta.vz = pAt->vz - pEye->vz;
     VectorNormalS(&delta, &normal);
 
     // The normal is scaled by how far the eye sits from the plane and added to
     // the point, so the quad row follows the camera.
-    work.vx = (normal.vx * pBlock->unk340) / 0x1000 + (u16)pTo->vx;
-    work.vy = pBlock->unk33E;
-    work.vz = (normal.vz * pBlock->unk340) / 0x1000 + (u16)pTo->vz;
+    work.vx = (normal.vx * pBlock->distance) / 0x1000 + (u16)pAt->vx;
+    work.vy = pBlock->worldY;
+    work.vz = (normal.vz * pBlock->distance) / 0x1000 + (u16)pAt->vz;
 
     SetRotMatrix(pMatrix);
     SetTransMatrix(pMatrix);
     gte_ldv0(&work);
     gte_rtps();
-    gte_stsxy(&proj1);
+    gte_stsxy(&eyeScreen);
 
-    if (pBlock->unk348 != 0) {
-        delta.vx = pTo->vx - pFrom->vx;
-        delta.vy = pTo->vy - pFrom->vy;
-        delta.vz = pTo->vz - pFrom->vz;
-        level = (SquareRoot0(delta.vx * delta.vx + delta.vy * delta.vy +
+    if (pBlock->shrinkDistance != 0) {
+        delta.vx = pAt->vx - pEye->vx;
+        delta.vy = pAt->vy - pEye->vy;
+        delta.vz = pAt->vz - pEye->vz;
+        shrink = (SquareRoot0(delta.vx * delta.vx + delta.vy * delta.vy +
                              delta.vz * delta.vz) -
-                 pBlock->unk34A) /
-                pBlock->unk348;
-        if (level < 0) {
-            level = 0;
+                 pBlock->shrinkStart) /
+                pBlock->shrinkDistance;
+        if (shrink < 0) {
+            shrink = 0;
         }
-        if (level > 0x100) {
-            level = 0x100;
+        if (shrink > 0x100) {
+            shrink = 0x100;
         }
     } else {
-        level = 0;
+        shrink = 0;
     }
 
-    angle = pBlock->unk328 * pBlock->unk330 * (ratan2(delta.vx, delta.vz) & 0xFFF);
-    func_800278F8(pBlock, angle / 0x1000, proj1.vy, level, pOT, band);
+    angle = pBlock->imageWidth * pBlock->repeatsPerTurn * (ratan2(delta.vx, delta.vz) & 0xFFF);
+    GfxDrawPanoramaStrips(pBlock, angle / 0x1000, eyeScreen.vy, shrink, pOT, bank);
 
-    if (pBlock->unk344 > 0) {
-        proj1.vx = proj1.vy - (u16)pBlock->unk32C;
-        if (proj1.vx > 0xF0) {
-            proj1.vx = 0xF0;
+    if (pBlock->hasBackdrop > 0) {
+        eyeScreen.vx = eyeScreen.vy - (u16)pBlock->imageHeight;
+        if (eyeScreen.vx > 0xF0) {
+            eyeScreen.vx = 0xF0;
         }
-        if (proj1.vx > 0) {
-            pBlock->f4[band].y2 = proj1.vx;
-            pBlock->f4[band].y3 = proj1.vx;
-            addPrim(pOT, &pBlock->f4[band]);
+        if (eyeScreen.vx > 0) {
+            pBlock->f4[bank].y2 = eyeScreen.vx;
+            pBlock->f4[bank].y3 = eyeScreen.vx;
+            addPrim(pOT, &pBlock->f4[bank]);
         }
 
-        // The at point is projected a second time, this one scaled by unk346.
-        work.vx = ((normal.vx * pBlock->unk340) / 0x1000 * pBlock->unk346) /
+        // The at point is projected a second time, this one scaled by floorScale.
+        work.vx = ((normal.vx * pBlock->distance) / 0x1000 * pBlock->floorScale) /
                       0x100 +
-                  (u16)pTo->vx;
-        work.vy = (pBlock->unk33E * pBlock->unk346) / 0x100;
-        work.vz = ((normal.vz * pBlock->unk340) / 0x1000 * pBlock->unk346) /
+                  (u16)pAt->vx;
+        work.vy = (pBlock->worldY * pBlock->floorScale) / 0x100;
+        work.vz = ((normal.vz * pBlock->distance) / 0x1000 * pBlock->floorScale) /
                       0x100 +
-                  (u16)pTo->vz;
+                  (u16)pAt->vz;
         gte_ldv0(&work);
         gte_rtps();
-        gte_stsxy(&proj2);
+        gte_stsxy(&floorScreen);
 
-        if (proj2.vy - proj1.vy > 0xF0) {
-            proj2.vy = proj1.vy + 0xF0;
+        if (floorScreen.vy - eyeScreen.vy > 0xF0) {
+            floorScreen.vy = eyeScreen.vy + 0xF0;
         }
-        if (proj2.vy >= 0) {
-            if (proj1.vy < 0xF0) {
-                pBlock->g4[band].y0 = proj1.vy;
-                pBlock->g4[band].y1 = proj1.vy;
-                pBlock->g4[band].y2 = proj2.vy;
-                pBlock->g4[band].y3 = proj2.vy;
-                addPrim(pOT, &pBlock->g4[band]);
+        if (floorScreen.vy >= 0) {
+            if (eyeScreen.vy < 0xF0) {
+                pBlock->g4[bank].y0 = eyeScreen.vy;
+                pBlock->g4[bank].y1 = eyeScreen.vy;
+                pBlock->g4[bank].y2 = floorScreen.vy;
+                pBlock->g4[bank].y3 = floorScreen.vy;
+                addPrim(pOT, &pBlock->g4[bank]);
             }
         }
-        if (proj2.vy < 0) {
+        if (floorScreen.vy < 0) {
             y = 0;
         } else {
-            y = proj2.vy;
+            y = floorScreen.vy;
         }
         if (y < 0xF0) {
-            pBlock->f4[band + 2].y0 = y;
-            pBlock->f4[band + 2].y1 = y;
-            addPrim(pOT, &pBlock->f4[band + 2]);
+            pBlock->f4[bank + 2].y0 = y;
+            pBlock->f4[bank + 2].y1 = y;
+            addPrim(pOT, &pBlock->f4[bank + 2]);
         }
     }
-    return proj1.vy;
+    return eyeScreen.vy;
 }
 
 // Fills one bank of the block's textured quads: up to eight strips of the panorama
 // starting at `left`, wrapped at its width and scaled by `span`.
-void func_800278F8(GfxQuadBanks* pBlock, s32 left, s32 top, s32 span, u_long* pOT, s32 bank) {
+void GfxDrawPanoramaStrips(GfxQuadBanks* pBlock, s32 left, s32 top, s32 shrink, u_long* pOT, s32 bank) {
     POLY_FT4* pPrim;
     s32 half;
-    s16 x;
-    s16 rows;
-    s16 col;
+    s16 screenX;
+    s16 drawHeight;
+    s16 column;
     s16 texX;
     s16 uOffset;
     s16 u;
-    s16 width;
-    s16 height;
+    s16 texWidth;
+    s16 drawWidth;
     s32 i;
     s16 y;
 
-    half = (0x140 - (pBlock->unk328 << 8) / (span + 0x100)) / 2;
-    half += half * span / 0x100;
-    col = (s16)(left - half) % pBlock->unk328;
-    if (col < 0) {
-        col += pBlock->unk328;
+    half = (0x140 - (pBlock->imageWidth << 8) / (shrink + 0x100)) / 2;
+    half += half * shrink / 0x100;
+    column = (s16)(left - half) % pBlock->imageWidth;
+    if (column < 0) {
+        column += pBlock->imageWidth;
     }
-    if (top < 0 || top > pBlock->unk32C + 0xF0) {
-        rows = 0;
+    if (top < 0 || top > pBlock->imageHeight + 0xF0) {
+        drawHeight = 0;
     } else {
-        rows = (pBlock->unk32C << 8) / (span + 0x100);
+        drawHeight = (pBlock->imageHeight << 8) / (shrink + 0x100);
     }
-    x = 0;
+    screenX = 0;
     pPrim = &pBlock->ft4[(bank & 1) * 8];
-    if (rows <= 0) {
+    if (drawHeight <= 0) {
         return;
     }
-    uOffset = (pBlock->unk334 - pBlock->unk334 / 64 * 64) << (2 - pBlock->unk338);
+    uOffset = (pBlock->vramX - pBlock->vramX / 64 * 64) << (2 - pBlock->colorMode);
     for (i = 0; i < 8; i++) {
-        texX = pBlock->unk334 + (col >> (2 - pBlock->unk338));
-        u = (col + uOffset) & ((0x100 >> pBlock->unk338) - 1);
-        width = 0x100 - u;
-        if (col + width > pBlock->unk328) {
-            width = pBlock->unk328 - col;
+        texX = pBlock->vramX + (column >> (2 - pBlock->colorMode));
+        u = (column + uOffset) & ((0x100 >> pBlock->colorMode) - 1);
+        texWidth = 0x100 - u;
+        if (column + texWidth > pBlock->imageWidth) {
+            texWidth = pBlock->imageWidth - column;
         }
-        height = (width << 8) / (span + 0x100);
-        if (x + height > 0x140) {
-            height = 0x140 - x;
-            width = height * (span + 0x100) / 0x100;
+        drawWidth = (texWidth << 8) / (shrink + 0x100);
+        if (screenX + drawWidth > 0x140) {
+            drawWidth = 0x140 - screenX;
+            texWidth = drawWidth * (shrink + 0x100) / 0x100;
         }
-        col = (s16)(col + width) % pBlock->unk328;
+        column = (s16)(column + texWidth) % pBlock->imageWidth;
         y = top;
-        setXY4(pPrim, x, top - rows, x + height, top - rows, x, y, x + height, y);
-        setUV4(pPrim, u, pBlock->unk33A, u + width - 1, pBlock->unk33A, u, pBlock->unk33A + pBlock->unk32C,
-               u + width - 1, pBlock->unk33A + pBlock->unk32C);
-        pPrim->tpage = GetTPage(pBlock->unk338, 0, texX / 64 * 64, pBlock->unk336 / 256 * 256);
+        setXY4(pPrim, screenX, top - drawHeight, screenX + drawWidth, top - drawHeight, screenX, y, screenX + drawWidth, y);
+        setUV4(pPrim, u, pBlock->texV, u + texWidth - 1, pBlock->texV, u, pBlock->texV + pBlock->imageHeight,
+               u + texWidth - 1, pBlock->texV + pBlock->imageHeight);
+        pPrim->tpage = GetTPage(pBlock->colorMode, 0, texX / 64 * 64, pBlock->vramY / 256 * 256);
         addPrim(pOT, pPrim);
-        x += height;
-        if (x >= 0x140) {
+        screenX += drawWidth;
+        if (screenX >= 0x140) {
             break;
         }
         pPrim++;
@@ -295,7 +296,7 @@ void HeapFreeIfNotNull(void* pData) {
 }
 
 LineScroll* GfxLineScrollInitialize(LineScroll* pLineScroll, 
-    u16 x, u16 y, u16 modulus, s16 width, s16 numLines, u16 destX, u16 destY, s8* pData
+    u16 x, u16 y, u16 modulus, s16 width, s16 numLines, u16 destX, u16 destY, s8* pSpeeds
 ) {
     u_short* pWork;
     int i;
@@ -308,16 +309,16 @@ LineScroll* GfxLineScrollInitialize(LineScroll* pLineScroll,
     pLineScroll->numLines = numLines;
     pLineScroll->destX = destX;
     pLineScroll->destY = destY;
-    pLineScroll->pData = pData;
+    pLineScroll->pSpeeds = pSpeeds;
     pLineScroll->height = width / numLines;
     
     pWork = HeapAlloc(numLines * sizeof(u_short), 0);
-    pLineScroll->unk14 = pWork;
+    pLineScroll->pPositions = pWork;
     if (pWork == 0) {
         pLineScroll = NULL;
     } else {
         for (i = 0; i < numLines; i++) {
-            pLineScroll->unk14[i] = 0;
+            pLineScroll->pPositions[i] = 0;
         }
     }
     return pLineScroll;
@@ -330,7 +331,7 @@ void GfxLineScrollUpdate(LineScroll* pLineScroll) {
     u16 offset;
     u16 remainder;
 
-    if (!pLineScroll->unk14) {
+    if (!pLineScroll->pPositions) {
         return;
     }
 
@@ -339,10 +340,10 @@ void GfxLineScrollUpdate(LineScroll* pLineScroll) {
     destY = pLineScroll->destY;
     
     for (i = 0; i < pLineScroll->numLines; i++) {
-        pLineScroll->unk14[i] += pLineScroll->pData[i];
+        pLineScroll->pPositions[i] += pLineScroll->pSpeeds[i];
 
-        // Divide pLineScroll->unk14[i] by 0x10 and modulo it
-        remainder = (u32) (((pLineScroll->unk14[i] << 0x10) >> 0x14) & 0xFFFF) % pLineScroll->modulus;
+        // Divide pLineScroll->pPositions[i] by 0x10 and modulo it
+        remainder = (u32) (((pLineScroll->pPositions[i] << 0x10) >> 0x14) & 0xFFFF) % pLineScroll->modulus;
         
         offset = pLineScroll->modulus - remainder;
         
@@ -360,8 +361,8 @@ void GfxLineScrollUpdate(LineScroll* pLineScroll) {
 }
 
 void GfxLineScrollFree(LineScroll* pLineScroll) {
-    if (pLineScroll->unk14) {
-        HeapFree(pLineScroll->unk14);
-        pLineScroll->unk14 = NULL;
+    if (pLineScroll->pPositions) {
+        HeapFree(pLineScroll->pPositions);
+        pLineScroll->pPositions = NULL;
     }
 }

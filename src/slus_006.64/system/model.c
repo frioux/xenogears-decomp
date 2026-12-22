@@ -6,10 +6,10 @@
 #include "psyq/inline_c.h"
 
 extern u8 g_NearColor;
-extern u8 D_80059599;
-extern u8 D_8005959A;
-extern u32 D_800500F8;
-extern u32 D_800500FC;
+extern u8 g_NearColorG;
+extern u8 g_NearColorB;
+extern u32 g_ModelClipRight;
+extern u32 g_ModelClipBottom;
 extern u8 D_8006FAF0;
 extern s32 g_ModelTextureMode;
 extern s32 g_ModelClutMode;
@@ -23,17 +23,17 @@ extern void* g_pCurModelPacket;
 extern SVECTOR* g_pCurModelNormals;
 extern SVECTOR* g_pCurModelVertices;
 
-extern u8* D_80059538;
+extern u8* g_pCurModelPrimData;
 extern s32 g_ModelRenderTestFlags;
 extern s32 g_BattleFramePolyCount;
 extern s32 g_BattleEmittedPacketCount;
 extern s32 g_GfxOTDepthShift;
-extern u32* g_BattleCurOrderingTableCursor;
-extern UnknownObject* g_BattlePacketNodeCursor;
+extern u32* g_pCurModelOt;
+extern ModelPacketNode* g_pCurModelPacketNode;
 
 typedef int (*ModelPrimInitFn_t)(void* pPrim, short* pIndices, int flags);
 
-extern int func_8003101C(ModelPart* pModelPart, s32 testFlags);
+extern int ModelPartIsCulled(ModelPart* pModelPart, s32 testFlags);
 
 // The vertex indices of one quad, packed two to a word.
 typedef struct {
@@ -41,8 +41,8 @@ typedef struct {
     /* 0x4 */ u32 indices23;
 } ModelQuadIndices; // Size: 0x8
 
-extern MATRIX D_80059F64;
-extern MATRIX D_80059F84;
+extern MATRIX g_ModelLightDirections;
+extern MATRIX g_ModelLightColors;
 
 // A directional light: the vector it travels along and its colour.
 typedef struct {
@@ -178,8 +178,8 @@ int ModelPartTrimHeapBlock(ModelPart* pModelPart) {
 
 void SetNearColor(u_char r, u_char g, u_char b) {
     g_NearColor = r;
-    D_80059599 = g;
-    D_8005959A = b;
+    g_NearColorG = g;
+    g_NearColorB = b;
 }
 
 // Render a model part's packet.
@@ -187,50 +187,50 @@ void SetNearColor(u_char r, u_char g, u_char b) {
 // vertices are converted from local to screen space, clipping is performed,
 // and the primitives in the packet is added to the OT provided.
 int ModelRenderPacket(ModelPart* pModelPart, void* pPacket, u32* pOt, u32 renderMode) {
-    UnknownObject* pNode;
-    UnknownHandlerBlock* pBlock;
-    UnknownHandler_t pFnRender;
+    ModelPacketNode* pNode;
+    ModelPacketType* pType;
+    ModelPacketRenderFn pFnRender;
     int i;
 
-    if (g_ModelRenderTestFlags != 0 && func_8003101C(pModelPart, g_ModelRenderTestFlags) != 0) {
+    if (g_ModelRenderTestFlags != 0 && ModelPartIsCulled(pModelPart, g_ModelRenderTestFlags) != 0) {
         return 0;
     }
 
     i = pModelPart->nodeCount;
     g_pCurModelPacket = pPacket;
-    g_BattleCurOrderingTableCursor = pOt;
-    g_BattlePacketNodeCursor = (UnknownObject*)pModelPart->pNodes;
+    g_pCurModelOt = pOt;
+    g_pCurModelPacketNode = (ModelPacketNode*)pModelPart->pNodes;
     g_pCurModelLightData = pModelPart->pLightData;
     g_pCurModelNormals = (SVECTOR*)pModelPart->pNormals;
     g_pCurModelVertices = pModelPart->pVertices;
     g_BattleFramePolyCount += pModelPart->polyCount;
 
     while (--i != -1) {
-        pNode = g_BattlePacketNodeCursor;
-        pBlock = &g_UnknownHandlerBlocks[pNode->flags];
+        pNode = g_pCurModelPacketNode;
+        pType = &g_ModelPacketTypes[pNode->flags];
         switch (renderMode) {
             case 0:
-                pFnRender = pBlock->handlers[0];
+                pFnRender = pType->handlers[0];
                 break;
             case 1:
-                pFnRender = pBlock->handlers[1];
+                pFnRender = pType->handlers[1];
                 break;
             case 2:
-                pFnRender = pBlock->handlers[2];
+                pFnRender = pType->handlers[2];
                 break;
             case 3:
-                pFnRender = pBlock->handlers[3];
+                pFnRender = pType->handlers[3];
                 break;
             case 4:
-                pFnRender = pBlock->handlers[4];
+                pFnRender = pType->handlers[4];
                 break;
             case 5:
-                pFnRender = pBlock->handlers[5];
+                pFnRender = pType->handlers[5];
                 break;
         }
-        g_BattlePacketNodeCursor++;
-        pFnRender(g_BattlePacketNodeCursor, pNode->count);
-        g_BattlePacketNodeCursor = (UnknownObject*)((u8*)g_BattlePacketNodeCursor + pNode->count * pBlock->nodeStride);
+        g_pCurModelPacketNode++;
+        pFnRender(g_pCurModelPacketNode, pNode->count);
+        g_pCurModelPacketNode = (ModelPacketNode*)((u8*)g_pCurModelPacketNode + pNode->count * pType->nodeStride);
     }
 
     return 1;
@@ -240,8 +240,8 @@ int ModelRenderPacket(ModelPart* pModelPart, void* pPacket, u32* pOt, u32 render
 // This involves setting primitive code and len, color (which can include light computation),
 // and UVs, texture page and clut for textured primitives.
 void ModelInitializePacket(ModelPart* pModelPart, void* pPacket, int mode) {
-    UnknownObject* pNode;
-    UnknownHandlerBlock* pBlock;
+    ModelPacketNode* pNode;
+    ModelPacketType* pType;
     ModelPrimInitFn_t pFnInit;
     int numNodes;
     int count;
@@ -255,8 +255,8 @@ void ModelInitializePacket(ModelPart* pModelPart, void* pPacket, int mode) {
         pModelPart->flags |= MODEL_FLAG_HAS_LIGHT_DATA;
     }
 
-    g_BattlePacketNodeCursor = (UnknownObject*)pModelPart->pNodes;
-    D_80059538 = (u8*)pModelPart->pColors;
+    g_pCurModelPacketNode = (ModelPacketNode*)pModelPart->pNodes;
+    g_pCurModelPrimData = (u8*)pModelPart->pColors;
     g_pCurModelNormals = (SVECTOR*)pModelPart->pNormals;
     g_pCurModelVertices = pModelPart->pVertices;
     g_pCurModelLightData = pModelPart->pLightData;
@@ -297,18 +297,18 @@ void ModelInitializePacket(ModelPart* pModelPart, void* pPacket, int mode) {
     g_BattleFramePolyCount += pModelPart->polyCount;
 
     while (--numNodes != -1) {
-        pNode = g_BattlePacketNodeCursor;
+        pNode = g_pCurModelPacketNode;
         count = pNode->count;
-        g_BattlePacketNodeCursor++;
-        pBlock = &g_UnknownHandlerBlocks[pNode->flags];
-        pFnInit = (ModelPrimInitFn_t)pBlock->pFnInitPrims;
+        g_pCurModelPacketNode++;
+        pType = &g_ModelPacketTypes[pNode->flags];
+        pFnInit = (ModelPrimInitFn_t)pType->pFnInitPrims;
         while (--count != -1) {
-            if (pFnInit(D_80059538, (short*)g_BattlePacketNodeCursor, (s16)initFlags)) {
-                g_BattlePacketNodeCursor = (UnknownObject*)((u8*)g_BattlePacketNodeCursor + pBlock->nodeStride);
-                g_pCurModelPacket += pBlock->packetStride;
-                D_80059538 += pBlock->primStride;
+            if (pFnInit(g_pCurModelPrimData, (short*)g_pCurModelPacketNode, (s16)initFlags)) {
+                g_pCurModelPacketNode = (ModelPacketNode*)((u8*)g_pCurModelPacketNode + pType->nodeStride);
+                g_pCurModelPacket += pType->packetStride;
+                g_pCurModelPrimData += pType->primStride;
             } else {
-                D_80059538 += 4;
+                g_pCurModelPrimData += 4;
                 count++;
             }
         }
@@ -338,8 +338,8 @@ void ModelPacketSetBaseTexPage(u_short x, u_short y) {
     g_ModelTextureMode = 1;
 }
 
-void ModelPacketSetTexPageOverride(u_short arg0) {
-    g_ModelBaseTexPage = arg0;
+void ModelPacketSetTexPageOverride(u_short tpage) {
+    g_ModelBaseTexPage = tpage;
     g_ModelTextureMode = 2;
 }
 
@@ -985,13 +985,13 @@ int func_8002DDE4(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s
     return 0;
 }
 
-void* ModelGetHeapStart(void) {
+void* SystemGetHeapStart(void) {
     return &D_8006FAF0;
 }
 
-void ModelSetScreenSize(u32 arg0, u32 arg1) {
-    D_800500FC = (arg1 - 1) << 0x10;
-    D_800500F8 = arg0;
+void ModelSetScreenSize(u32 width, u32 height) {
+    g_ModelClipBottom = (height - 1) << 0x10;
+    g_ModelClipRight = width;
 }
 
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_8002E010);
@@ -1024,29 +1024,29 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_8002FCFC);
 
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_8002FF0C);
 
-// A value that eases toward unk4 by unkC per call, clamped so that it never
-// overshoots it.
+// A value that eases toward target by step per call, clamped so that it never
+// overshoots it. It is the state ModelLodWeight keeps after its callback.
 typedef struct {
-    /* 0x0 */ u32 unk0;
-    /* 0x4 */ s32 unk4;
-    /* 0x8 */ s32 unk8;
-    /* 0xC */ s32 unkC;
+    /* 0x0 */ u32 pFn;
+    /* 0x4 */ s32 target;
+    /* 0x8 */ s32 value;
+    /* 0xC */ s32 step;
 } ModelRampValue; // Size: 0x10
 
 s32 ModelStepRampValue(ModelRampValue* pRamp) {
-    if (pRamp->unk8 > pRamp->unk4) {
-        pRamp->unk8 -= pRamp->unkC;
-        if (pRamp->unk8 < pRamp->unk4) {
-            pRamp->unk8 = pRamp->unk4;
+    if (pRamp->value > pRamp->target) {
+        pRamp->value -= pRamp->step;
+        if (pRamp->value < pRamp->target) {
+            pRamp->value = pRamp->target;
         }
     }
-    if (pRamp->unk8 < pRamp->unk4) {
-        pRamp->unk8 += pRamp->unkC;
-        if (pRamp->unk4 < pRamp->unk8) {
-            pRamp->unk8 = pRamp->unk4;
+    if (pRamp->value < pRamp->target) {
+        pRamp->value += pRamp->step;
+        if (pRamp->target < pRamp->value) {
+            pRamp->value = pRamp->target;
         }
     }
-    return pRamp->unk8;
+    return pRamp->value;
 }
 
 // Vertex data as the packet renderer touches it: three unsigned 16-bit
@@ -1122,7 +1122,7 @@ typedef struct {
 // by whatever state that callback keeps.
 typedef struct ModelLodWeight {
     /* 0x0  */ s32 (*pGetWeight)(struct ModelLodWeight* pWeight);
-    /* 0x4  */ u32 unk4[7];
+    /* 0x4  */ u32 state[7];
 } ModelLodWeight; // Size: 0x20
 
 // A model part to re-pose this frame, its base vertex source, and the weights
@@ -1179,9 +1179,9 @@ ModelPoseState* func_800303C8(ModelPart* pModelPart, int allocFlags) {
 
     for (i = 0; i < pPose->numLods; i++) {
         pWeights->pGetWeight = (s32 (*)(ModelLodWeight*))ModelStepRampValue;
-        pWeights->unk4[0] = 0;
-        pWeights->unk4[1] = 0;
-        pWeights->unk4[2] = 0;
+        pWeights->state[0] = 0;
+        pWeights->state[1] = 0;
+        pWeights->state[2] = 0;
         pWeights++;
     }
 
@@ -1222,7 +1222,7 @@ void ModelUpdatePartPose(ModelPoseState* pPose) {
 typedef struct {
     /* 0x0 */ ModelPart* pModelPart;
     /* 0x4 */ SVECTOR* pVertices;
-    /* 0x8 */ u32 unkC;
+    /* 0x8 */ u32 pNormals;
 } ModelPartVertexBackup;
 
 void ModelRestorePartVertices(ModelPartVertexBackup* pBackup) {
@@ -1235,7 +1235,7 @@ void ModelRestorePartVertices(ModelPartVertexBackup* pBackup) {
             HeapFree(pModelPart->pNormals);
         }
         pModelPart->pVertices = pBackup->pVertices;
-        pModelPart->pNormals = pBackup->unkC;
+        pModelPart->pNormals = pBackup->pNormals;
         HeapFree(pBackup);
     }
 }
@@ -1256,17 +1256,17 @@ void func_80030A30(u16 index, ModelLight* pLight) {
     direction.vx = -pLight->x;
     direction.vy = -pLight->y;
     direction.vz = -pLight->z;
-    VectorNormalS(&direction, (SVECTOR*)D_80059F64.m[index]);
-    D_80059F84.m[0][index] = pLight->r;
-    D_80059F84.m[1][index] = pLight->g;
-    D_80059F84.m[2][index] = pLight->b;
-    gte_SetColorMatrixRows_gpr(&D_80059F84);
+    VectorNormalS(&direction, (SVECTOR*)g_ModelLightDirections.m[index]);
+    g_ModelLightColors.m[0][index] = pLight->r;
+    g_ModelLightColors.m[1][index] = pLight->g;
+    g_ModelLightColors.m[2][index] = pLight->b;
+    gte_SetColorMatrixRows_gpr(&g_ModelLightColors);
 }
 
 void func_80030B14(MATRIX* pMatrix) {
     MATRIX light;
 
-    gte_SetRotMatrixRows_gpr(&D_80059F64);
+    gte_SetRotMatrixRows_gpr(&g_ModelLightDirections);
     gte_ldclmv(pMatrix);
     gte_mvmva(1, 0, 3, 3, 0);
     gte_stclmv(&light);
@@ -1283,12 +1283,12 @@ void func_80030C40(u16 r, u16 g, u16 b) {
     gte_SetBackColor(r >> 4, g >> 4, b >> 4);
 }
 
-void func_80030C78(int r, int g, int b) {
+void ModelSetBackColor(int r, int g, int b) {
     gte_SetBackColor(r, g, b);
 }
 
 // Transforms, lights and adds to the ordering table a run of flat-shaded quads.
-void func_80030C98(ModelQuadIndices* pQuads, int count) {
+void ModelDrawFlatQuads(ModelQuadIndices* pQuads, int count) {
     s32 gteResult;
     s32 sz0;
     s32 sz1;
@@ -1326,7 +1326,7 @@ void func_80030C98(ModelQuadIndices* pQuads, int count) {
                 gte_strgb(&pPoly->r0);
                 setPolyF4(pPoly);
                 otz >>= g_GfxOTDepthShift;
-                addPrim(g_BattleCurOrderingTableCursor + otz, pPoly);
+                addPrim(g_pCurModelOt + otz, pPoly);
                 g_BattleEmittedPacketCount++;
             }
         }
@@ -1338,7 +1338,7 @@ void func_80030C98(ModelQuadIndices* pQuads, int count) {
 
 // Projects the three loaded vertices and reports whether any of them lands on
 // screen with a usable depth.
-int func_80030EE8(void) {
+int ModelIsTriangleOnScreen(void) {
     s32 sz0;
     s32 sz1;
     s32 sz2;
@@ -1347,15 +1347,15 @@ int func_80030EE8(void) {
     gte_rtpt();
     gte_stsz3(&sz0, &sz1, &sz2);
     gte_stsxy0(&sxy);
-    if ((u16)(sz0 + 1) >= 2 && sxy < D_800500FC && (sxy & 0xFFFF) < D_800500F8) {
+    if ((u16)(sz0 + 1) >= 2 && sxy < g_ModelClipBottom && (sxy & 0xFFFF) < g_ModelClipRight) {
         return 1;
     }
     gte_stsxy1(&sxy);
-    if ((u16)(sz1 + 1) >= 2 && sxy < D_800500FC && (sxy & 0xFFFF) < D_800500F8) {
+    if ((u16)(sz1 + 1) >= 2 && sxy < g_ModelClipBottom && (sxy & 0xFFFF) < g_ModelClipRight) {
         return 1;
     }
     gte_stsxy2(&sxy);
-    if ((u16)(sz2 + 1) >= 2 && sxy < D_800500FC && (sxy & 0xFFFF) < D_800500F8) {
+    if ((u16)(sz2 + 1) >= 2 && sxy < g_ModelClipBottom && (sxy & 0xFFFF) < g_ModelClipRight) {
         return 1;
     }
     return 0;
@@ -1368,7 +1368,7 @@ int func_80030EE8(void) {
 // Frustum-culls a model part by projecting points of its bounding box: the
 // centre and corners (testFlags & 1), then the edge midpoints (testFlags & 2).
 // Returns 1 if none of them is visible.
-int func_8003101C(ModelPart* pModelPart, s32 testFlags) {
+int ModelPartIsCulled(ModelPart* pModelPart, s32 testFlags) {
     SVECTOR point;
     u16 flags = testFlags;
 
@@ -1379,7 +1379,7 @@ int func_8003101C(ModelPart* pModelPart, s32 testFlags) {
         point.vy = MODEL_PART_BOUNDS(pModelPart)[0].vy + (MODEL_PART_BOUNDS(pModelPart)[1].vy - MODEL_PART_BOUNDS(pModelPart)[0].vy) / 2;
         point.vz = MODEL_PART_BOUNDS(pModelPart)[0].vz + (MODEL_PART_BOUNDS(pModelPart)[1].vz - MODEL_PART_BOUNDS(pModelPart)[0].vz) / 2;
         gte_ldv2(&point);
-        if (func_80030EE8()) {
+        if (ModelIsTriangleOnScreen()) {
             return 0;
         }
         point.vx = MODEL_PART_BOUNDS(pModelPart)[1].vx;
@@ -1394,7 +1394,7 @@ int func_8003101C(ModelPart* pModelPart, s32 testFlags) {
         point.vy = MODEL_PART_BOUNDS(pModelPart)[1].vy;
         point.vz = MODEL_PART_BOUNDS(pModelPart)[0].vz;
         gte_ldv2(&point);
-        if (func_80030EE8()) {
+        if (ModelIsTriangleOnScreen()) {
             return 0;
         }
         point.vx = MODEL_PART_BOUNDS(pModelPart)[0].vx;
@@ -1409,7 +1409,7 @@ int func_8003101C(ModelPart* pModelPart, s32 testFlags) {
         point.vy = MODEL_PART_BOUNDS(pModelPart)[1].vy;
         point.vz = MODEL_PART_BOUNDS(pModelPart)[1].vz;
         gte_ldv2(&point);
-        if (func_80030EE8()) {
+        if (ModelIsTriangleOnScreen()) {
             return 0;
         }
     }
@@ -1426,7 +1426,7 @@ int func_8003101C(ModelPart* pModelPart, s32 testFlags) {
         point.vy = MODEL_PART_BOUNDS(pModelPart)[0].vy + (MODEL_PART_BOUNDS(pModelPart)[1].vy - MODEL_PART_BOUNDS(pModelPart)[0].vy) / 2;
         point.vz = MODEL_PART_BOUNDS(pModelPart)[0].vz;
         gte_ldv2(&point);
-        if (func_80030EE8()) {
+        if (ModelIsTriangleOnScreen()) {
             return 0;
         }
         point.vx = MODEL_PART_BOUNDS(pModelPart)[1].vx;
@@ -1441,7 +1441,7 @@ int func_8003101C(ModelPart* pModelPart, s32 testFlags) {
         point.vy = MODEL_PART_BOUNDS(pModelPart)[1].vy;
         point.vz = MODEL_PART_BOUNDS(pModelPart)[0].vz + (MODEL_PART_BOUNDS(pModelPart)[1].vz - MODEL_PART_BOUNDS(pModelPart)[0].vz) / 2;
         gte_ldv2(&point);
-        if (func_80030EE8()) {
+        if (ModelIsTriangleOnScreen()) {
             return 0;
         }
         point.vx = MODEL_PART_BOUNDS(pModelPart)[0].vx;
@@ -1456,7 +1456,7 @@ int func_8003101C(ModelPart* pModelPart, s32 testFlags) {
         point.vy = MODEL_PART_BOUNDS(pModelPart)[1].vy;
         point.vz = MODEL_PART_BOUNDS(pModelPart)[1].vz;
         gte_ldv2(&point);
-        if (func_80030EE8()) {
+        if (ModelIsTriangleOnScreen()) {
             return 0;
         }
         point.vx = MODEL_PART_BOUNDS(pModelPart)[1].vx;
@@ -1471,7 +1471,7 @@ int func_8003101C(ModelPart* pModelPart, s32 testFlags) {
         point.vy = MODEL_PART_BOUNDS(pModelPart)[0].vy + (MODEL_PART_BOUNDS(pModelPart)[1].vy - MODEL_PART_BOUNDS(pModelPart)[0].vy) / 2;
         point.vz = MODEL_PART_BOUNDS(pModelPart)[1].vz;
         gte_ldv2(&point);
-        if (func_80030EE8()) {
+        if (ModelIsTriangleOnScreen()) {
             return 0;
         }
     }

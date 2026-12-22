@@ -5,7 +5,7 @@
 #include "system/memory.h"
 
 // screen printf
-extern int func_80036718(char* pUnused, const char* pFormat, va_list ap);
+extern int SystemVPrintf(char* pUnused, const char* pFormat, va_list ap);
 
 extern void* g_FontClutData;
 extern RECT g_FontClutDest;
@@ -64,7 +64,7 @@ void FontSetColor(int red, int green, int blue) {
         g_Font->primitiveCode |= 1;
 }
 
-void FontLoadClut(short arg0, short arg1) {
+void FontLoadClut(short color, short clearColor) {
     short* pClutData;
     int i;
     int j;
@@ -72,35 +72,35 @@ void FontLoadClut(short arg0, short arg1) {
     pClutData = &g_FontClutData;
     
     for (i = 0; i < 8; i++) {
-        *pClutData++ = arg1;
-        *pClutData++ = arg0;
+        *pClutData++ = clearColor;
+        *pClutData++ = color;
     }
     
     if (i < 0xC) {
         while (i < 0xC) {
-            *pClutData++ = arg1;
-            *pClutData++ = arg1;
-            *pClutData++ = arg0;
-            *pClutData++ = arg0;
+            *pClutData++ = clearColor;
+            *pClutData++ = clearColor;
+            *pClutData++ = color;
+            *pClutData++ = color;
             i++;
         };
     }
     
     while (i < 0xE) {
         for (j = 3; j >= 0; j--)
-            *pClutData++ = arg1;
+            *pClutData++ = clearColor;
 
         for (j = 3; j >= 0; j--)
-            *pClutData++ = arg0;
+            *pClutData++ = color;
         
         i++;
     }
 
     for (j = 7; j >= 0; j--)
-        *pClutData++ = arg1;
+        *pClutData++ = clearColor;
 
     for (j = 8; j < 0x10; j++)
-        *pClutData++ = arg0;
+        *pClutData++ = color;
 
     LoadImage(&g_FontClutDest, &g_FontClutData);
 }
@@ -142,7 +142,7 @@ void FontPrintf(char* pFormat, ...) {
     
     if (g_Font) {
         va_start(args, pFormat);
-        func_80036718(0, pFormat, args);
+        SystemVPrintf(0, pFormat, args);
         va_end(args);
     }
 }

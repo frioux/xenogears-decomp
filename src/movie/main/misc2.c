@@ -832,7 +832,7 @@ extern void func_801D3F7C(void);
 extern void func_801D4318(void);
 extern void GameCheckAndHandleSoftReset(void);
 extern s32 D_80077020;
-extern u8 D_8004FE46;
+extern u8 g_MovieReturnGameState;
 extern void MovieRequestFrame(u16 arg0, s32 arg1, u16 arg2);
 
 typedef struct {
@@ -872,7 +872,7 @@ s32 MoviePlayStream(void) {
     }
     if (ArchiveDecodeSize(index) == 0x18) {
         SetDispMask(1);
-        D_8004FE46 = 0;
+        g_MovieReturnGameState = 0;
         return;
     }
     Vsync(0);

@@ -30,7 +30,7 @@ typedef struct {
 
     u32 unk14: 29;
     u32 unk14_1: 1;
-    u32 unk14_2: 1;
+    u32 keptOnOwnerRemoval: 1; // WorkListsRemoveEntriesForData skips the entry
     u32 unk14_3 : 1;
 
     struct WorkListEntry* pNext;
@@ -43,7 +43,7 @@ typedef struct {
 } AnimTask;
 
 extern u8 g_TaskHeapAllocFlags;
-extern void func_80022DF4();
+extern void AnimTaskTimerTick();
 extern void AnimTaskFree();
 extern void* g_GfxWorkBuffer2;
 extern MATRIX g_GfxBaseMatrix;

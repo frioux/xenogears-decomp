@@ -20,7 +20,7 @@ extern void ArchiveReadFileToBuffer(s32, void*, u32, u32);
 
 extern s32 g_DebugTable;
 extern s8 g_StrHeapDumpPath;
-extern char** D_8004F0C0;
+extern char** g_KernelErrorMessagesByCode;
 extern u32 g_GameErrorCount;
 
 /*
@@ -298,7 +298,7 @@ void GameHandleError(unsigned int errorCode, unsigned int sourceAddress) {
         
         if (errorCode & ERR_KERNEL) {
             /*
-            D_8004F0C0:
+            g_KernelErrorMessagesByCode:
             0x80: "LsKernel:Program Not Defined
             0x81: LsKernel:PC File Not Found
             0x82: LsGetMem:Memory Not Enough
@@ -306,7 +306,7 @@ void GameHandleError(unsigned int errorCode, unsigned int sourceAddress) {
             0x84: LsGetMem:MCB Broken
             0x85: LsFreeMem:This_ptr_isn't MCB
             */
-            FontPrintf(&g_StrErrorDescription, *(&D_8004F0C0 + errorCode) );
+            FontPrintf(&g_StrErrorDescription, *(&g_KernelErrorMessagesByCode + errorCode) );
             
             if (errorCode == ERR_HEAP_OUT_OF_MEMORY) {
                 HeapGetAllocInformation(&allocSourceAddress, &allocSize);

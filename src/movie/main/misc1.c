@@ -361,7 +361,7 @@ extern s32 g_MoviePrevPadButtons;
 extern u8 g_MovieStreamReleaseData[];
 extern s32 g_MovieStreamReleaseSection;
 extern u32* ArchiveReadStreamSector(void);
-extern s32 func_80028F30(u8* pArg0, s32* pArg1);
+extern s32 ArchiveGetStreamBlock(u8* pArg0, s32* pArg1);
 extern void ArchiveReleaseStreamBlock(u32* pStream);
 extern void ArchiveReleaseStreamSection(s32 arg0);
 extern s32 ArchiveDecodeAlignedSize(u32 entryIndex);
@@ -423,7 +423,7 @@ void MovieUpdateStream(void) {
         }
     }
     if (g_MovieStreamMode == 2) {
-        if (func_80028F30(g_MovieStreamReleaseData, &g_MovieStreamReleaseSection) == 0) {
+        if (ArchiveGetStreamBlock(g_MovieStreamReleaseData, &g_MovieStreamReleaseSection) == 0) {
             ArchiveReleaseStreamSection(g_MovieStreamReleaseSection);
         }
     }
@@ -1266,10 +1266,10 @@ void MovieUpdateGlowPoly(POLY_G4* pPoly0, POLY_G4* pPoly1, s32 x, s32 y, s32 w, 
     addPrim(pPoly0, pPoly1);
 }
 
-extern u_char D_8004FE44[];
-extern u_char D_8004FE45;
-extern u_char D_8004FE46;
-extern u_char D_8004FE47;
+extern u_char g_MovieRequestSection[];
+extern u_char g_MovieRequestFile;
+extern u_char g_MovieReturnGameState;
+extern u_char g_MovieRequestStreamMode;
 extern s16 D_8005A4B8;
 extern u16 D_80062514;
 extern s32 D_801E89D4;
@@ -1388,21 +1388,21 @@ void MovieMain(void) {
         g_MoviePadButtons = 0;
     }
 
-    if (D_8004FE44[0] != 0xFF && (g_MoviePadButtons & 0x100) == 0) {
+    if (g_MovieRequestSection[0] != 0xFF && (g_MoviePadButtons & 0x100) == 0) {
         g_MovieIsDebugMenu = 0;
         g_MovieStreamChannel = 1;
         g_MovieStartFrame = 1;
-        g_MovieStreamArchiveSection = D_8004FE44[0] & 0x7F;
-        g_MovieStreamFileIndex = D_8004FE45;
-        if (D_8004FE44[0] & 0x80) {
+        g_MovieStreamArchiveSection = g_MovieRequestSection[0] & 0x7F;
+        g_MovieStreamFileIndex = g_MovieRequestFile;
+        if (g_MovieRequestSection[0] & 0x80) {
             g_MovieTotalFrames = D_80062514;
         } else {
             g_MovieTotalFrames = 0xE9;
         }
-        MovieStartStreamWithMode(D_8004FE47);
+        MovieStartStreamWithMode(g_MovieRequestStreamMode);
         func_801D43B0();
         HeapFree(pReserved);
-        ChangeGameState(D_8004FE46);
+        ChangeGameState(g_MovieReturnGameState);
         MainLoop(0);
     }
 

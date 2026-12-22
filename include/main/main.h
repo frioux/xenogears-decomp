@@ -12,12 +12,12 @@ typedef struct {
     int hasOverlay;
 } MainGameState;
 
-// Header of one entry of the packet-node stream at g_BattlePacketNodeCursor.
+// Header of one entry of the packet-node stream at g_pCurModelPacketNode.
 typedef struct {
     u_char flags;
     u_char pad1;
     short count; // passed to the handler as its second argument
-} UnknownObject;
+} ModelPacketNode;
 
 // The leading 0x1C bytes of include/system/model.h's ModelPart, as
 // ModelRenderPacket/ModelInitializePacket read a model part.
@@ -28,25 +28,25 @@ typedef struct {
     /* 0x06 */ u_short nodeCount;
     /* 0x08 */ void *pVertices;
     /* 0x0C */ void *pNormals;
-    /* 0x10 */ UnknownObject *pNodes;
+    /* 0x10 */ ModelPacketNode *pNodes;
     /* 0x14 */ void *pColors;
     /* 0x18 */ void *pLightData;
-} UnknownObjectContainer; // size: 0x1C
+} ModelPartHeader; // size: 0x1C
 
 
-typedef void (*UnknownHandler_t)(UnknownObject *, short);
+typedef void (*ModelPacketRenderFn)(ModelPacketNode *, short);
 
 // One packet-node type: ModelRenderPacket picks handlers[renderMode] and calls it per
 // node; ModelInitializePacket calls pFnInitPrims per node and then advances the three
 // cursors (packet-node stream, model packet, primitive list) by the strides below.
 // The packet node's first byte picks the entry (0 = triangles, 8 = quads).
 typedef struct {
-    /* 0x00 */ UnknownHandler_t handlers[6];
+    /* 0x00 */ ModelPacketRenderFn handlers[6];
     /* 0x18 */ int pFnInitPrims; // ModelPacketInit*: fills the node's primitives in the packet
-    /* 0x1C */ int nodeStride; // bytes to advance g_BattlePacketNodeCursor per node
+    /* 0x1C */ int nodeStride; // bytes to advance g_pCurModelPacketNode per node
     /* 0x20 */ int primStride; // bytes to advance the primitive list handed to pFnInitPrims
     /* 0x24 */ int packetStride; // bytes to advance g_pCurModelPacket per primitive
-} UnknownHandlerBlock;
+} ModelPacketType;
 
 /*
  * Entry 0:
@@ -62,7 +62,7 @@ typedef struct {
  * packetStride = 0x00000014
  */
 
-extern UnknownHandlerBlock g_UnknownHandlerBlocks[17];
+extern ModelPacketType g_ModelPacketTypes[17];
 
 extern void* g_MainGameStateOverlayBuffer;
 extern MainGameState g_MainGameStates[];

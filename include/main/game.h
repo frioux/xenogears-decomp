@@ -30,7 +30,7 @@
 // Length of g_WorldMapTrail: the ring the per-actor trail buffer is walked in, indexed by
 // the carry-masked g_WorldMapTrailCursor.
 #define WORLD_MAP_TRAIL_COUNT 32
-// Length of the zone entry ring D_8009BE6C: WorldMapQueueZoneEntry wraps the count at it,
+// Length of the zone entry ring g_WorldMapZoneEntries: WorldMapQueueZoneEntry wraps the count at it,
 // and the table's entries run exactly up to g_WorldMapStepTriangleIndex.
 #define WORLD_MAP_ZONE_ENTRY_COUNT 32
 #define GEAR_ID_NONE 0xFF
@@ -335,7 +335,7 @@ typedef struct {
     // and WorldMapInitializePlayerSlot reads back when the map is entered again.
     /* 0x1838 */ u16 pad1838[2];
     /* 0x183C */ u16 savedGearRide[MAX_PARTY_MEMBERS]; // g_GameState.gearRide[] saved while a mode-4 map runs, compared back by WorldMapSyncGearRideActors
-    /* 0x1842 */ u16 hideTileLayer; // toggled by a SELECT press; while 0, WorldMapMainLoop calls func_800740B8, which draws the map's tile layer
+    /* 0x1842 */ u16 hideTileLayer; // toggled by a SELECT press; while 0, WorldMapMainLoop calls WorldMapDrawMinimap, which draws the map's tile layer
     /* 0x1844 */ u16 playerMapPosX; // the player actor's WorldMapPlayer.x in map units, saved across a map change
     /* 0x1846 */ u16 playerMapPosZ;
     /* 0x1848 */ u16 playerTileIndex; // WorldMapPlayer.unk50, the index into the tile coordinate tables, saved with them

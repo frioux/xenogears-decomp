@@ -26,7 +26,7 @@ extern char g_PlayTimeSeconds;
 // Is Debug?
 extern int g_DebugTable;
 
-extern int D_800592C4;
+extern int g_KernelMenuFrameCount;
 extern int g_RenderContextIndex; // current menu render context
 
 #endif

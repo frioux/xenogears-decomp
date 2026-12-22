@@ -134,7 +134,7 @@ void ArchiveInit(u32 pArchiveTable, u32 pHeaderTable, u32 pDebugTable) {
         CdDataCallback(0);
         CdSyncCallback(NULL);
         CdReadyCallback(NULL);
-        CdControl(CdlStandby, 0, &D_80059F1C);
+        CdControl(CdlStandby, 0, &g_ArchiveCdResult);
         ArchiveCdSetMode(CdlModeSpeed | CdlModeSize1);
         ArchiveCdDataSync(0);
         Vsync(3);
@@ -168,7 +168,7 @@ void ArchiveReset(void) {
     ArchiveStopTransfer(0);
     ArchiveCdDataSync(0);
     if (g_ArchiveDebugTable == 0) {
-        while (CdControlB(CdlPause, 0, &D_80059F1C) == 0);
+        while (CdControlB(CdlPause, 0, &g_ArchiveCdResult) == 0);
         ArchiveCdSetMode(CdlModeSpeed | CdlModeSize1);
         ArchiveCdDataSync(0);
         Vsync(3);
@@ -473,7 +473,7 @@ int ArchiveClearStreamFileSections(void) {
         pCurSectionHeader[i].state = 0;
         pCurSectionHeader[i].id = 0;
         pCurSectionHeader[i].size = 0;
-        pCurSectionHeader[i].unk2 = 0;
+        pCurSectionHeader[i].blockCount = 0;
         i++;
     }
     pSectionHeaderStart->size = nEntries;
@@ -647,7 +647,7 @@ void ArchiveConsolidateStreamFileEntry(int sectionIndex) {
     }
 }
 
-s32 func_80028F30(s32* pDataOut, s32* pSectionOut) {
+s32 ArchiveGetStreamBlock(s32* ppData, s32* ppBlock) {
     u16* pSection; // an ArchiveStreamFileSectionHeader: [0] state, [1] id, [2] size
     ArchiveStreamFileSectionHeader* pHeaders;
     u8* pData;
@@ -744,7 +744,7 @@ s32 func_80028F30(s32* pDataOut, s32* pSectionOut) {
     }
 
 fail:
-    *pSectionOut = 0;
+    *ppBlock = 0;
 
     for (i = 0; i < nSections; i++, pHeaders++) {
         if (pHeaders->state == ARCHIVE_STREAM_FILE_READY && pHeaders->id == g_ArchiveStreamReadSectionId) {
@@ -756,8 +756,8 @@ fail:
     }
 
     pBlock = (ArchiveDebugSectorHeader*)(pData + i * CD_SECTOR_SIZE);
-    *pSectionOut = (s32)pBlock;
-    *pDataOut = (s32)pBlock + pBlock->blockCount * ARCHIVE_DEBUG_BLOCK_HEADER_SIZE;
+    *ppBlock = (s32)pBlock;
+    *ppData = (s32)pBlock + pBlock->blockCount * ARCHIVE_DEBUG_BLOCK_HEADER_SIZE;
     if (ArchiveCheckStreamFileSectionStates(i, pBlock->blockCount, ARCHIVE_STREAM_FILE_READY)) {
         return 1;
     }
@@ -805,7 +805,7 @@ u_short ArchiveReleaseStreamSection(ArchiveStreamFileSectionHeader* pSection) {
         return 0;
     }
 
-    nCount = pSection->unk2;
+    nCount = pSection->blockCount;
     pSectionHeader = pStream->sections;
     pStreamData = (u_char*)pStream + pStream->sectionCount * sizeof(ArchiveStreamFileSectionHeader) + STREAM_FILE_HEADER_SIZE;
     nIndex = (u32)((u_char*)pSection - pStreamData) / CD_SECTOR_SIZE;
@@ -821,7 +821,7 @@ u_short ArchiveReleaseStreamSection(ArchiveStreamFileSectionHeader* pSection) {
     return nState;
 }
 
-s32 ArchiveReadFileFromCdSector(s32 sector, void* pDestBuffer, s32 fileSize, s32 arg3, u32 flags) {
+s32 ArchiveReadFileFromCdSector(s32 sector, void* pDestBuffer, s32 fileSize, s32 channel, u32 flags) {
     if (g_ArchiveDebugTable) {
         return -1;
     }
@@ -829,10 +829,10 @@ s32 ArchiveReadFileFromCdSector(s32 sector, void* pDestBuffer, s32 fileSize, s32
     ArchiveCdDataSync(0);
     g_ArchiveCurFileSector = sector;
     g_ArchiveCurFileSize = fileSize;
-    return ArchiveReadFile(0, pDestBuffer, arg3, flags);
+    return ArchiveReadFile(0, pDestBuffer, channel, flags);
 }
 
-s32 ArchiveReadFileToBuffer(s32 index, u8* pBuffer, u32 arg2, u32 flags) {
+s32 ArchiveReadFileToBuffer(s32 index, u8* pBuffer, u32 channel, u32 flags) {
     if ((index <= 0) || (ArchiveDecodeSize(index) <= 0) || (pBuffer == NULL)) {
         return -3;
     }
@@ -840,5 +840,5 @@ s32 ArchiveReadFileToBuffer(s32 index, u8* pBuffer, u32 arg2, u32 flags) {
     g_ArchiveHeaderOffsetBase = g_CurArchiveOffset;
     g_ArchiveCurFileSector = ArchiveDecodeSector(index);
     g_ArchiveCurFileSize = ArchiveDecodeAlignedSize(index);
-    return ArchiveReadFile(index, pBuffer, arg2, flags);
+    return ArchiveReadFile(index, pBuffer, channel, flags);
 }

@@ -490,7 +490,7 @@ void GfxQueueImageTransfer(u_long* addr, int x, int y, int width, s16 height) {
 
 // Handler table of the sprite work task, indexed by its handler id:
 // SpriteDrawProjected, SpriteTaskNoOp, SpriteDrawModelParts, NULL, NULL, SpriteDrawProjected,
-// SpriteDrawProjected, SpriteDrawModelParts, SpriteDrawTile, func_80025544, NULL, NULL,
+// SpriteDrawProjected, SpriteDrawModelParts, SpriteDrawTile, SpriteDrawScaledTile, NULL, NULL,
 // NULL, NULL, SpriteDrawProjected, SpriteDrawLitModelParts.
 extern WorkListCallback_t g_SpriteTaskHandlers[];
 
@@ -501,7 +501,7 @@ void SpriteSetTaskHandler(WorkListEntry* pTask, int handlerIndex) {
 
 extern s32 g_GfxOTDepthShift;
 extern u8 D_800C3664;
-extern void func_8001E3D8(SpriteData* pSpriteData, void* pArg);
+extern void SpriteDrawFrameQuads(SpriteData* pSpriteData, void* pArg);
 extern void SpriteDrawFrame(SpriteData* pSpriteData, void* pArg);
 
 // SpriteData as this unit reads it: the per-context frames-data pair at 0x2C
@@ -574,7 +574,7 @@ void SpriteDrawProjected(WorkListEntry* pTask) {
             nOTOffset = pSpriteData->field_0x30;
         }
         if ((u32)(nOTOffset - 1) < 0xFFF) {
-            func_8001E3D8(pSpriteData, &g_GfxCurOT[nOTOffset]);
+            SpriteDrawFrameQuads(pSpriteData, &g_GfxCurOT[nOTOffset]);
         }
     } else {
         if (pSpriteData->field_0x3C_5 & 1) {
@@ -633,7 +633,7 @@ void SpriteDrawTile(WorkListEntry* pTask) {
 
 // Draws a sprite whose current frame is 0 as a square tile: its size is the screen-space
 // length of the sprite's horizontal offset, centred on the projected position.
-void func_80025544(WorkListEntry* pTask) {
+void SpriteDrawScaledTile(WorkListEntry* pTask) {
     SpriteData* pSpriteData;
     TILE* pPrim;
     DR_TPAGE* pPrimTPage;
@@ -890,10 +890,10 @@ typedef struct {
     /* 0x14 */ GfxGpfResult result; // GPF output
 } GfxBlendWork; // Size: 0x20
 
-void func_80025C04(s32 count, s32 intensity, u16 *pDst, u16 *pSrc) {
+void GfxScaleColorsClamped(s32 count, s32 scale, u16 *pDst, u16 *pSrc) {
     GfxBlendWork *pWork = (GfxBlendWork *)PSX_SCRATCH;
 
-    gte_lddp(intensity << 7);
+    gte_lddp(scale << 7);
     while (--count != -1) {
         pWork->src[0] = *pSrc & 0x1F;
         pWork->src[1] = *pSrc & 0x3E0;
@@ -1408,8 +1408,8 @@ s32 ResourceHelperBuildSprites(MenuResourceDirectory* dir, u32 index, SPRT* pSpr
     MenuResourceTextureMetadata* pData;
     u16 x0;
     u16 y0;
-    u16 u0;
-    u16 v0;
+    u16 texU;
+    u16 texV;
     u16 w;
     u16 h;
     int i = 0;
@@ -1425,14 +1425,14 @@ s32 ResourceHelperBuildSprites(MenuResourceDirectory* dir, u32 index, SPRT* pSpr
             SetShadeTex(pPrim, 1);
             x0 = x + pData->x;
             y0 = y + pData->y;
-            u0 = pData->u;
-            v0 = pData->v;
+            texU = pData->u;
+            texV = pData->v;
             w = pData->width;
             h = pData->height;
             pPrim->x0 = x0;
             pPrim->y0 = y0;
-            pPrim->u0 = u0;
-            pPrim->v0 = v0;
+            pPrim->u0 = texU;
+            pPrim->v0 = texV;
             pPrim->w = w;
             pPrim->h = h;
         }
