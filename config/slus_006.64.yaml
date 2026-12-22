@@ -1,3 +1,15 @@
+# Compiler configurations, in address order (counts of differing functions decide each one):
+#   main .. temp3              gcc 2.7.2, -G0
+#   battle_scene, temp3_b      gcc 2.6.3, -G8 (battle_scene compiles the same under 2.7.2)
+#   menu                       gcc 2.7.2 (-G0 and -G8 compile the same)
+#   work_list .. temp2_b       gcc 2.7.2-cdk, -G8, `li` left to the assembler
+#   line_scroll .. archive     gcc 2.6.3, -G0, division trap
+#   model                      gcc 2.7.2, -G0
+#   memory, heap_debug         gcc 2.7.2, -G8
+#   system .. archive_b        gcc 2.7.2, -G0
+#   sound                      gcc 2.6.3, -G8
+#   psyq/                      gcc 2.7.2, -O3 -G0, `li` left to the assembler, division trap
+# A 4-byte initialized global in .data, or a short string in .rodata, means its object is -G0.
 name: Xenogears (USA)
 sha1: 560bbdbeb9264c935294ecad5a3d4ab230a006a9
 options:
