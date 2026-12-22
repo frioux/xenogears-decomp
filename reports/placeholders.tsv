@@ -5,7 +5,9 @@ field	data	11
 field	locals	1	
 include/battle	unk_fields	12	
 include/battle	unk_unused	94	
-include/battling	unk_unused	3	
+include/battling	unk_fields	29	
+include/battling	unk_unused	18	
+include/battling	unk_types	1	UnkStruct1
 include/field	unk_fields	46	
 include/field	unk_unused	24	
 include/libgear	unk_fields	2	
@@ -20,9 +22,7 @@ include/system	unk_types	1	MenuUnk7
 slus_006.64	main_data	18	battle 1, field 1, slus_006.64 15, world_map 2
 src/battle	unk_fields	14	
 src/battle	unk_unused	249	
-src/battling	unk_fields	37	
-src/battling	unk_unused	103	
-src/battling	unk_types	1	UnkStruct1
+src/battling	unk_unused	7	
 src/field	unk_unused	23	
 src/lib_gear	unk_unused	4	
 src/menu	unk_fields	2	
