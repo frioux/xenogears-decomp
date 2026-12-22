@@ -934,45 +934,6 @@ void FieldSetSpriteStepFromAngle(SpriteData*, s16, FieldActor*);
 // This unit only tests the party slot against zero, and the original loads it signed.
 extern s16 g_FieldPlayerActorPartySlot;
 
-/* R542 88.19% (1664 bytes / 416 insns; retail 1636 / 409). The parked body did
-//    NOT COMPILE as stored (every ring decl - FieldActorRenderPacket, g_FieldSpriteUpdateRing,
-//    g_FieldSpriteUpdateIndex, FieldPlayerActorPartySlotView - sat BELOW the stub,
-//    between it and func_80081C54's park); they are now moved above the stub, no
-//    other change, and the honest re-measure is the 80.80 the R430 note claimed.
-//    TWO EDITS SINCE, both kept:
-//    (1) 80.80 -> 84.68: drop the 'volatile s32* pUpdateIndex' local and write
-//        g_FieldSpriteUpdateIndex[partyId] inline at all 18 ring sites, as the R430
-//        note recommended. Retail re-forms the 3-insn index address per access.
-//    (2) 84.68 -> 88.19: the second animation sync loads the ring animationId ONCE
-//        into a block-local ('{ s16 animId = g_FieldSpriteUpdateRing[...].animationId; if (animId
-//        != pActorData->curAnimationId) ... }'). The old form re-read the ring inside
-//        the arm, and since the index is volatile that second read could not be CSE'd:
-//        +7 insns and a whole extra address form. This is retail's a0 (load) / v1
-//        (copy for the sh) / bgez a0 shape.
-//    RESIDUAL NOW: exactly 7 instructions, and SIX of them are the step+normal group
-//    (the only remaining 'lui at,%hi(D_800B1520) / addu at,at,v0 / lw %lo(at)' sites,
-//    6 accesses = +6). Retail la's D_800B1520 into fp at the loop preheader and
-//    D_800B1510 into t1 at first use, then 'addu v0,v0,<base>' + 'lw 0/4/8(v0)'; this
-//    body gets the  macro form per access, i.e. it is the loop.c GIV REDUCTION of
-//    lever a-loop-hoists-a-symbolic-table-base-but-straight-line-code-does-not, not a
-//    spelling of the load: both are the same address, and the reason this build
-//    declines the hoist is that it spends the register on the constant 1 for
-//    'g_FieldPartyMoveInProgress == 1' ('li s8,0x1' + 'bne v1,s8' where retail has
-//    'ori t1,zero,0x1' inline). Round 471's alias trick (two __asm__ aliases of the
-//    same symbol to bend the per-decl use count) is the next probe; the ring would
-//    need aliases for BOTH the 0x20 and 0x30 offsets.
-//    Also still differing, all register/order and none of them bytes: retail copies
-//    the loop's pFieldActor into s4 and pActorData into s0 in the guards' delay slots
-//    ('move s4,a2' / 'move s0,a0') where this body colours them s1/s0 from birth;
-//    retail loads pActorData->curWalkmeshTriMaterial (0x14) before the
-//    moveInProgress test, ours after it; retail's frame is 0x60, ours 0x58; and the
-//    'curAnimationId == 6' arm is a 'beq' to a block retail placed after the other arm
-//    where ours is a 'bne' over it (retail's block order, not a different test).
-//    Preset screens carried over from R432 and unchanged: whole unit Default is best
-//    (this function alone -O3 90.1, -G0 no change, 2.7.2-cdk 93.99, 2.6.0 93.29) and
-//    2.6.0 drops seven already-matched unit functions, so no preset lead. */
-/* R542b 89.40% (1644 bytes / 411 insns; retail 1636 / 409) - supersedes the
-
 // PARKED (95.75%, 407 insns against retail 409). Replays the leader's recorded frames for
 // the other party actors. The do-while after pSlot keeps the guard block apart from the
 // prologue. Left: retail forms g_FieldPlayerActorPartySlot's address with la and reads it
