@@ -1061,12 +1061,12 @@ void FieldScriptSetCharacterWeight(void) {
     int partyId = FieldPartySlotToCharacter(FieldScriptVMGetArgument(3));
 
     if (partyId != CHARACTER_ID_NONE) {
-        int value = FieldScriptVMGetArgument(1) - g_pGameState->characters[partyId].statBase;
+        int value = FieldScriptVMGetArgument(1) - g_pGameState->characters[partyId].weightBase;
 
         if (value < 0) {
             value = 0;
         }
-        g_pGameState->characters[partyId].statBonus = value;
+        g_pGameState->characters[partyId].weightBonus = value;
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }
@@ -1075,7 +1075,7 @@ void FieldScriptWriteCharacterWeight(void) {
     int partyId = FieldPartySlotToCharacter(FieldScriptVMGetArgument(3));
 
     if (partyId != CHARACTER_ID_NONE) {
-        int value = g_pGameState->characters[partyId].statBase + g_pGameState->characters[partyId].statBonus;
+        int value = g_pGameState->characters[partyId].weightBase + g_pGameState->characters[partyId].weightBonus;
 
         FieldScriptMemoryWriteU16(FieldScriptVMGetInstructionArgument(1) & 0xFFFF, value);
     } else {

@@ -540,7 +540,7 @@ void SpriteDrawProjected(WorkListEntry* pTask) {
     MATRIX* pMatrix;
     s32 nOTOffset;
 
-    pSpriteData = pTask->unk4;
+    pSpriteData = pTask->pData;
     if ((((u32)pSpriteData->flags_0xB0.flags >> 8) & 1) && D_800C3664) {
         return;
     }
@@ -597,7 +597,7 @@ void SpriteDrawTile(WorkListEntry* pTask) {
     SpriteData* pSpriteData;
     MATRIX* pMatrix;
 
-    pSpriteData = pTask->unk4;
+    pSpriteData = pTask->pData;
     if (((SpriteDataView*)pSpriteData)->curSpriteFrame == 0) {
         pPrim = g_GfxCurWorkBuffer;
         pNewBufferHead = pPrim + 1;
@@ -647,7 +647,7 @@ void SpriteDrawScaledTile(WorkListEntry* pTask) {
     s32 nHalf;
     s32 nOTOffset;
 
-    pSpriteData = pTask->unk4;
+    pSpriteData = pTask->pData;
     if (((SpriteDataView*)pSpriteData)->curSpriteFrame != 0) {
         return;
     }
@@ -729,7 +729,7 @@ void SpriteDrawModelParts(WorkListEntry* pTask) {
     VECTOR vec;
     SpriteData* pSpriteData;
 
-    pSpriteData = pTask->unk4;
+    pSpriteData = pTask->pData;
     SpriteUpdateTransformMatrix(pSpriteData);
     if (pSpriteData->pBase->pDirTransforms) {
         vec.vx = pSpriteData->position.x >> 16;
@@ -777,7 +777,7 @@ void SpriteDrawLitModelParts(WorkListEntry* pTask) {
     SpriteData* pSpriteData;
     s32 oldShift;
 
-    pSpriteData = pTask->unk4;
+    pSpriteData = pTask->pData;
     SpriteUpdateTransformMatrix(pSpriteData);
     if (pSpriteData->pBase->pDirTransforms) {
         if ((pSpriteData->field_0x40 >> 1) & 1) {
@@ -845,7 +845,7 @@ void SpriteDrawModelPartsInBaseMatrix(WorkListEntry* pTask) {
     SpriteData* pSpriteData;
     s32 oldShift;
 
-    pSpriteData = pTask->unk4;
+    pSpriteData = pTask->pData;
     SpriteUpdateTransformMatrix(pSpriteData);
     if (pSpriteData->pBase->pDirTransforms) {
         vec.vx = pSpriteData->position.x >> 16;

@@ -401,7 +401,7 @@ void WorldMapMainLoop(void) {
         }
         g_WorldMapExpiredEncounterTimerCount = 0;
         if ((g_WorldMapPad1Released & CTRL_BTN_SELECT) != 0) {
-            g_GameState.hideTileLayer ^= 1;
+            g_GameState.hideMinimap ^= 1;
         }
         if (g_WorldMapFadeActive == 0 && g_WorldMapMode4EntryTriggered != 0 && g_WorldMapLoopActive != 0) {
             if (g_WorldMapMode > 0) {
@@ -485,7 +485,7 @@ s32 WorldMapUpdateRoamingFrame(void) {
     WorldMapDrawSky();
     WorldMapDrawBackdrop();
     WorldMapDrawClouds();
-    if (g_GameState.hideTileLayer == 0) {
+    if (g_GameState.hideMinimap == 0) {
         WorldMapDrawMinimap();
     }
     return 1;

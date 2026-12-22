@@ -98,7 +98,7 @@ void BattleStartSpriteColorPulse(void) {
     if (g_FlagTimerWorkListAdds != 0) {
         g_NumFlaggedTimerWorkListEntries--;
     }
-    pTask->entry.unk14_3 = 0; // clears the flagged bit the work list just set
+    pTask->entry.isCounted = 0; // clears the flagged bit the work list just set
     pSpriteData = pWork->slotSprites[pWork->pulseSlot];
     pTask->pSpriteData = pSpriteData;
     pTask->slot = pWork->pulseSlot;
@@ -172,7 +172,7 @@ void BattleDrawSlotMarker(WorkListEntry *pEntry) {
     s32 depth;
     s32 scale;
 
-    pData = (BattleSlotMarker *)pEntry->unk4;
+    pData = (BattleSlotMarker *)pEntry->pData;
     TransMatrix(&mtx, (VECTOR *)&pData->posX);
     RotMatrix((SVECTOR *)&pData->rotX, &mtx);
     CompMatrix(&g_GfxBaseMatrix, &mtx, &mtx);
@@ -250,7 +250,7 @@ void BattleStartSlotMarker(BattleSlotTask *pRecord) {
     if (g_FlagTimerWorkListAdds != 0) {
         g_NumFlaggedTimerWorkListEntries--;
     }
-    pData->timerEntry.unk14_3 = 0; // clears the flagged bit the work list just set
+    pData->timerEntry.isCounted = 0; // clears the flagged bit the work list just set
     SpriteSetSVec((SVECTOR *)&pData->rotX, 0, 0, 0);
     size = BattleGetPrimitiveBufferSize(BattleGetFrame(D_8001C76C, 0));
     pBuffer = HeapAlloc(size * 2, 0);
@@ -626,7 +626,7 @@ void BattleDrawEffectSpriteTask(WorkListEntry *pEntry) {
     s32 i;
     BattleSpritePart *pPart;
 
-    pTask = (BattleNumberPopup *)pEntry->unk4;
+    pTask = (BattleNumberPopup *)pEntry->pData;
     g_BattleGeomMatrix.geomScreen = ReadGeomScreen();
     vec.vx = pTask->pos.vx >> 16;
     vec.vy = pTask->pos.vy >> 16;
@@ -762,7 +762,7 @@ void BattleDrawNumberSpriteTask(WorkListEntry *pEntry) {
     s32 ofy;
     s32 i;
 
-    pTask = (BattleNumberTask *)pEntry->unk4;
+    pTask = (BattleNumberTask *)pEntry->pData;
     ReadGeomOffset(&ofx, &ofy);
     GfxDrawResourceSprites(g_BattleSpriteArchive, 0x81, pTask->x, pTask->y, g_GfxCurOT);
     pos[0] = (0xA0 - ofx) * 2;
@@ -804,8 +804,8 @@ void BattleInitNumberSpriteTask(void) {
     WorkListTaskSetOnFreeCallback(&pTask->timerEntry, BattleFreeNumberSpriteTask);
     pTask->x = 0x90;
     pTask->y = 0x2A;
-    pTask->timerEntry.unk4 = pTask;
-    pTask->workEntry.unk4 = pTask;
+    pTask->timerEntry.pData = pTask;
+    pTask->workEntry.pData = pTask;
     pTask->partCount = 0;
     g_BattleNumberSpriteValue = -1;
 }

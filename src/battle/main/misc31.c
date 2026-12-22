@@ -186,8 +186,8 @@ void BattleCreateModelActorSprite(u32 slot) {
                               BattleUpdateActorSpriteDepth, BattleFreeActorSpriteTask);
     pSprite = &pTask->spriteData;
     pSprite->field_0x6C = pTask;
-    pTask->task1.unk4 = pSprite;
-    pTask->task2.unk4 = pSprite;
+    pTask->task1.pData = pSprite;
+    pTask->task2.pData = pSprite;
     SpriteDataInit(pSprite);
     SpriteInitBaseWithInternalStorage(pSprite);
     ((SpriteBitsView *)pSprite)->animType = 4;
@@ -473,7 +473,7 @@ void BattleUpdateCamera(void) {
 void BattleFreeCameraTask(AnimTask *pTask) {
     SpriteData *pSprite;
 
-    pSprite = pTask->task1.unk4;
+    pSprite = pTask->task1.pData;
     if ((pSprite->field_0x40 >> 13 & 0xF) == 0xA) {
         if (g_BattleCameraEyeTask == pTask) {
             g_BattleCameraEyeTask = NULL;
@@ -505,7 +505,7 @@ void BattleFreeCameraTask(AnimTask *pTask) {
 void BattleCameraTaskTick(AnimTask *pTask) {
     SpriteData *pSprite;
 
-    pSprite = pTask->task1.unk4;
+    pSprite = pTask->task1.pData;
     AnimScriptTick(pSprite);
     SpriteApplyMovementStep(pSprite);
     if ((pSprite->field_0x40 >> 13 & 0xF) == 0xA) {

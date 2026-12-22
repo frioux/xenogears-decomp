@@ -184,7 +184,7 @@ extern void AnimScriptTick(SpriteData* pSpriteData);
 // K&R definition: AnimTaskCountedTimerTick below calls it with no arguments, as the original does.
 void AnimTaskTimerTick(pEntry) WorkListEntry* pEntry;
 {
-    SpriteData* pSpriteData = pEntry->unk4;
+    SpriteData* pSpriteData = pEntry->pData;
 
     AnimScriptTick(pSpriteData);
     SpriteApplyMovementStep(pSpriteData);
@@ -210,7 +210,7 @@ extern void TimerWorkListClearParentSprites(WorkListEntry* pTask);
 
 void AnimTaskFree(AnimTask* pAnimTask) {
     WorkListEntry* pTask = &pAnimTask->task1;
-    SpriteData* pSpriteData = pTask->unk4;
+    SpriteData* pSpriteData = pTask->pData;
 
     if (pSpriteData->pBase) {
         if (pSpriteData->pBase->pFramesData) {
@@ -391,8 +391,8 @@ AnimTask* AnimTaskAlloc(void* pData, int dataSize) {
     TimerWorkListAddTask(pData, pTask1);
     WorkListAddTask(pEntry, pTask2);
     SpriteDataInit(&pEntry->spriteData);
-    pTask1->unk4 = &pEntry->spriteData;
-    pTask2->unk4 = &pEntry->spriteData;
+    pTask1->pData = &pEntry->spriteData;
+    pTask2->pData = &pEntry->spriteData;
     TimerWorkListSetTaskCallback(pEntry, &AnimTaskTimerTick);
     WorkListTaskSetOnFreeCallback(pEntry, &AnimTaskFree);
     return pEntry;
@@ -710,7 +710,7 @@ SpriteData* SpriteSpawnChild(SpriteData* pSpriteData, u16* pAnimEntry, void* pAn
     }
     type = SpriteGetTypeForAnimType(numDirections);
     pAnimTask = AnimTaskCreate(numDirections, type, pAnimPackage, 0, pSpriteData->field_0x6C);
-    pAnimTask->task1.unk14_1 = 1;
+    pAnimTask->task1.clearsParentSprite = 1;
     pTarget = &pAnimTask->spriteData;
     pDst = (SpriteBitsView*)pTarget;
     pDst->animType = numDirections;
@@ -789,7 +789,7 @@ AnimTask* AnimTaskSpawnAt(s32 index, void* pAnimFile, ActorRotation* pOffset, s3
     numDirections = AnimEntryGetNumDirections((u16*)pAnimEntry);
     type = SpriteGetTypeForAnimType(numDirections);
     pAnimTask = AnimTaskCreate(numDirections, type, pAnimFile, jointTaskSize, NULL);
-    pAnimTask->task1.unk14_1 = 1;
+    pAnimTask->task1.clearsParentSprite = 1;
     pSpriteData = &pAnimTask->spriteData;
     pAnimFile = pSpriteData->pVramData;
     pSpriteData->field_0x70 = NULL;

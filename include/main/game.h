@@ -132,14 +132,14 @@ typedef struct {
     /* 0x6A */ undefined8 weaponId[0x5];
     /* 0x6F */ undefined8 extraWeaponIds[0x5]; // Billy's four guns are summed, so all four slots are weapons
     /* 0x74 */ undefined8 accessorySlots[0x3];
-    // FieldScriptSetCharacterField78 stores argument - statBase in statBonus and
-    // FieldScriptWriteCharacterFieldSum reads back their sum, so statBase is the value
+    // FieldScriptSetCharacterWeight stores argument - weightBase in weightBonus and
+    // FieldScriptWriteCharacterWeight reads back their sum, so weightBase is the value
     // the script cannot set below.
-    /* 0x77 */ u8 statBase;
-    /* 0x78 */ u8 statBonus;
-    // The tenths digit of the statBase + statBonus total: the gear window's stat row
+    /* 0x77 */ u8 weightBase;
+    /* 0x78 */ u8 weightBonus;
+    // The tenths digit of the weightBase + weightBonus total: the gear window's stat row
     // scales that sum by ten and adds this, see MenuSetGearWindowWeightDigits in src/menu/main/misc7.c.
-    /* 0x79 */ u8 statFraction;
+    /* 0x79 */ u8 weightTenths;
     /* 0x7A */ u16 conditionFlags; // one bit per condition, at the offset and under the name the battle copy of this record gives it (BattleTableEntry.conditionFlags)
     /* 0x7C */ u16 activeEffectFlags1; // starts the active/accessory word grid below, as in GameGear and BattleTableEntry
     // One flag word per accessory effectType: the OR of the effectFlags of the
@@ -335,7 +335,7 @@ typedef struct {
     // and WorldMapInitializePlayerSlot reads back when the map is entered again.
     /* 0x1838 */ u16 pad1838[2];
     /* 0x183C */ u16 savedGearRide[MAX_PARTY_MEMBERS]; // g_GameState.gearRide[] saved while a mode-4 map runs, compared back by WorldMapSyncGearRideActors
-    /* 0x1842 */ u16 hideTileLayer; // toggled by a SELECT press; while 0, WorldMapMainLoop calls WorldMapDrawMinimap, which draws the map's tile layer
+    /* 0x1842 */ u16 hideMinimap; // toggled by a SELECT press; while 0, WorldMapMainLoop calls WorldMapDrawMinimap
     /* 0x1844 */ u16 playerMapPosX; // the player actor's WorldMapPlayer.x in map units, saved across a map change
     /* 0x1846 */ u16 playerMapPosZ;
     /* 0x1848 */ u16 playerTileIndex; // WorldMapPlayer.unk50, the index into the tile coordinate tables, saved with them

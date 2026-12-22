@@ -797,14 +797,14 @@ s32 MenuUseItemOnCharacter(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 ite
     }
     if (pItem->effectFlags & 2) {
         if (pItem->statFlags & 0x8000) {
-            pChar->statBonus += (u8)pItem->statFlags;
-            if (pChar->statBonus > 200) {
-                pChar->statBonus = 200;
+            pChar->weightBonus += (u8)pItem->statFlags;
+            if (pChar->weightBonus > 200) {
+                pChar->weightBonus = 200;
             }
-        } else if (pChar->statBonus < (pItem->statFlags & 0xFF)) {
-            pChar->statBonus = 0;
+        } else if (pChar->weightBonus < (pItem->statFlags & 0xFF)) {
+            pChar->weightBonus = 0;
         } else {
-            pChar->statBonus -= (u8)pItem->statFlags;
+            pChar->weightBonus -= (u8)pItem->statFlags;
         }
     }
     if (pItem->effectFlags & 1) {
