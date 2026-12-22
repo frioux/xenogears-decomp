@@ -125,37 +125,26 @@ extern s32 D_800AFB44[];
 extern int func_8007B1C4(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pNormal);
 extern int rand(void);
 
-// PARKED (89.61%, retail size 308 insns). Resets an actor's runtime state and drops it on
-// the walkmesh. What moved it from 87.1: the triangle count is read as
-// g_FieldWalkmesh.triCount, waitTimer is cleared before currentIP, positionOffset.z and
-// rotation.vy are written first, and pNormals is set behind a do-while.
-// Left: retail seeds both walkmesh induction variables from sp+0x18 (points at offset
-// 0x40) where ours walks points from sp+0x58; the four flags12C/flags130 masks land in
-// other registers, and retail splits the flags12C clears into two load/store pairs (the
-// order flags12C_0x10, flags130 x3, flags12C_0x12 splits them but is two insns long); the
-// curTriNormal.vy store sits one slot early.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80080A74);
-#else
+// Bitfield views of ActorData::flags130 and flags134
+typedef struct { u_int a: 9; u_int b: 10; u_int c: 9; u_int d: 4; } Flags130;
+typedef struct { u_int a: 5; u_int f5: 2; u_int f7: 1; u_int d: 24; } Flags134;
+
+// Resets an actor's runtime state and drops it on the walkmesh
 void func_80080A74(int actorIndex) {
     ActorData* pActor;
-    FieldActor* pFieldActor;
     VECTOR normals[4];
     SVECTOR points[4];
-    VECTOR* pNormals;
     s32 i;
     s16 tri;
 
     pActor = g_FieldActors[actorIndex].pActorData;
 
     pActor->scriptFlags.flags = 0xB0;
-    pActor->flags = 0x800;
     pActor->width = 0x10;
+    pActor->flags = 0x800;
     pActor->zWidth = 0x10;
     pActor->height = 0x60;
     pActor->canInteract = 0xFF;
-    pActor->parentActorId = 0xFF;
-
     pActor->move.vx = 0;
     pActor->move.vy = 0;
     pActor->move.vz = 0;
@@ -170,44 +159,44 @@ void func_80080A74(int actorIndex) {
     pActor->moveStep.vz = 0;
     pActor->defaultAnimationId = 0;
     pActor->animationOverride = 0xFF;
+    pActor->parentActorId = 0xFF;
     pActor->curDoorStep = 0;
     pActor->scriptInstructionPointer = 0;
     pActor->stuckFrameCount = 0;
-
     pActor->flags12C_0x5 = 0;
     pActor->updateAngle = 0x200;
     pActor->solidRange = pActor->width;
     pActor->flags12C_0 = 0;
+
     pActor->blue2 = 0x80;
     pActor->green2 = 0x80;
     pActor->red2 = 0x80;
     pActor->blue = 0x80;
     pActor->green = 0x80;
     pActor->red = 0x80;
-    pActor->modelAnimation = -1;
+    *(u_short*)&pActor->modelAnimation = 0xFFFF;
 
     pActor->flags12C_0x10 = 0;
+    ((Flags130*)&pActor->flags130)->c = 0;
+    ((Flags130*)&pActor->flags130)->a = 0;
+    ((Flags130*)&pActor->flags130)->b = 0;
     pActor->flags12C_0x12 = 0;
-    pActor->flags130 &= ~0xFF80000;
-    pActor->flags130 &= ~0x1FF;
-    pActor->flags130 &= ~0x7FE00;
 
     for (i = 0; i < ACTOR_MAX_NUM_SCRIPTS; i++) {
         pActor->scripts[i].waitTimer = 0;
-        pActor->scripts[i].currentIP = 0xFFFF;
-        pActor->scripts[i].scriptId = 0xFF;
         pActor->scripts[i].state = 0;
         pActor->scripts[i].isInUse = 0;
         pActor->scripts[i].flags_0x17 = 0;
         pActor->scripts[i].flags_0x12 = 0xF;
         pActor->scripts[i].flags_0 = 0xFFFF;
+        pActor->scripts[i].currentIP = 0xFFFF;
+        pActor->scripts[i].scriptId = 0xFF;
     }
 
     pActor->pSpecialAnimFile = NULL;
     pActor->characterId = 0xFF;
     pActor->moveSpeed = 0x100;
-    pActor->flags12C_0x6 = 0;
-    pActor->flags134 &= ~0x80;
+    ((Flags134*)&pActor->flags134)->f7 = 0;
     pActor->dialogHeight = 0;
     pActor->dialogWidth = 0;
     pActor->dialogPixelHeight = 0;
@@ -218,9 +207,10 @@ void func_80080A74(int actorIndex) {
     pActor->curAnimationId = 0;
     pActor->walkmeshId = 0;
     pActor->scriptYPos = 0;
+    pActor->flags12C_0x6 = 0;
     pActor->direction = 0;
     pActor->flags12C_0xD = 0;
-    pActor->flags134 &= ~0x60;
+    ((Flags134*)&pActor->flags134)->f5 = 0;
 
     pActor->frameCounter = rand();
     pActor->scaleX = 0x1000;
@@ -239,51 +229,29 @@ void func_80080A74(int actorIndex) {
     pActor->walkmeshTriIds[1] = 0;
     pActor->walkmeshTriIds[0] = 0;
 
-    do {
-    } while (0);
-    pNormals = normals;
     for (i = 0; i < g_FieldWalkmesh.triCount - 1; i++) {
-        pFieldActor = (FieldActor*)(actorIndex * sizeof(FieldActor) + (u32)g_FieldActors);
-        tri = func_8007B1C4((s16)pFieldActor->transformMatrix.t[0], (s16)pFieldActor->transformMatrix.t[2],
-                            i, &points[i], &pNormals[i]);
+        tri = func_8007B1C4((s16)g_FieldActors[actorIndex].transformMatrix.t[0], (s16)g_FieldActors[actorIndex].transformMatrix.t[2],
+                            i, &points[i], &normals[i]);
         pActor->walkmeshTriIds[i] = tri;
         if (tri != -1 && (u32)tri >= D_800AFB44[i]) {
             D_800AFB44[i] = 0;
-            pNormals[i].vx = 0;
-            do {
-                pNormals[i].vy = 0;
-                pNormals[i].vz = 0;
-            } while (0);
-            points[i].vx = 0;
-            points[i].vy = 0;
-            points[i].vz = 0;
+            setVector(&normals[i], 0, 0, 0);
+            setVector(&points[i], 0, 0, 0);
         }
     }
 
     pActor->curWalkmeshTriMaterial = FieldActorGetWalkmeshTriMaterial(pActor);
-    pActor->curTriNormal.vx = ((VECTOR*)(pActor->walkmeshId * sizeof(VECTOR) + (u32)normals))->vx;
-    pActor->curTriNormal.vy = ((VECTOR*)(pActor->walkmeshId * sizeof(VECTOR) + (u32)normals))->vy;
-    do {
-        pActor->curTriNormal.vz = ((VECTOR*)(pActor->walkmeshId * sizeof(VECTOR) + (u32)normals))->vz;
-    } while (0);
-    pFieldActor = (FieldActor*)(actorIndex * sizeof(FieldActor) + (u32)g_FieldActors);
-    if (!(pFieldActor->status & 0x80)) {
-        pFieldActor->transformMatrix.t[1] = points[pActor->walkmeshId].vy;
+    pActor->curTriNormal.vx = (pActor->walkmeshId + normals)->vx;
+    pActor->curTriNormal.vy = (pActor->walkmeshId + normals)->vy;
+    pActor->curTriNormal.vz = (pActor->walkmeshId + normals)->vz;
+    if (!(g_FieldActors[actorIndex].status & 0x80)) {
+        g_FieldActors[actorIndex].transformMatrix.t[1] = points[pActor->walkmeshId].vy;
     }
-    do {
-        pActor->position.vx = g_FieldActors[actorIndex].transformMatrix.t[0] << 16;
-    } while (0);
-    do {
-        pActor->position.vy = g_FieldActors[actorIndex].transformMatrix.t[1] << 16;
-    } while (0);
-    do {
-        pActor->position.vz = g_FieldActors[actorIndex].transformMatrix.t[2] << 16;
-    } while (0);
-    do {
-        pActor->curYPos = g_FieldActors[actorIndex].transformMatrix.t[1];
-    } while (0);
+    pActor->position.vx = g_FieldActors[actorIndex].transformMatrix.t[0] << 16;
+    pActor->position.vy = g_FieldActors[actorIndex].transformMatrix.t[1] << 16;
+    pActor->position.vz = g_FieldActors[actorIndex].transformMatrix.t[2] << 16;
+    pActor->curYPos = g_FieldActors[actorIndex].transformMatrix.t[1];
 }
-#endif
 
 
 
