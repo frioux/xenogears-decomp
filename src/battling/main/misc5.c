@@ -3,46 +3,10 @@
 #include "psyq/libgte.h"
 #include "psyq/inline_c.h"
 #include "system/memory.h"
+#include "battling/particle.h"
 
 // Entries in the 0xA-byte sprite-entry table and in each 0xC-byte primitive template buffer.
 #define BATTLE_SPRITE_ENTRY_MAX 255
-
-typedef struct {
-    /* 0x0 */ u8 r;
-    /* 0x1 */ u8 g;
-    /* 0x2 */ u8 b;
-    /* 0x3 */ u8 a;
-} Color4; // Size: 0x4
-
-// Same layout as a POLY_FT4 (include/psyq/libgpu.h): tag, colour/code, then four
-// vertices of x/y plus u/v, with the clut/tpage pair at the first two vertices.
-typedef struct {
-    /* 0x00 */ u32 tag;
-    /* 0x04 */ u8 r;
-    /* 0x05 */ u8 g;
-    /* 0x06 */ u8 b;
-    /* 0x07 */ u8 code;
-    /* 0x08 */ s16 x0;
-    /* 0x0A */ s16 y0;
-    /* 0x0C */ u8 u0;
-    /* 0x0D */ u8 v0;
-    /* 0x0E */ u16 clut;
-    /* 0x10 */ s16 x1;
-    /* 0x12 */ s16 y1;
-    /* 0x14 */ u8 u1;
-    /* 0x15 */ u8 v1;
-    /* 0x16 */ u16 tpage;
-    /* 0x18 */ s16 x2;
-    /* 0x1A */ s16 y2;
-    /* 0x1C */ u8 u2;
-    /* 0x1D */ u8 v2;
-    /* 0x1E */ u16 pad1E;
-    /* 0x20 */ s16 x3;
-    /* 0x22 */ s16 y3;
-    /* 0x24 */ u8 u3;
-    /* 0x25 */ u8 v3;
-    /* 0x26 */ u16 pad26;
-} BattleSlotPacket; // Size: 0x28
 
 // One entry of the effect action table g_BattleEffectActions: the two per-frame texture
 // offset tables, the texel size of the quad and the CLUT/tpage it draws with.
@@ -59,69 +23,62 @@ typedef struct {
     /* 0x12 */ u16 pad12;
 } BattleAction; // Size: 0x14
 
-typedef struct {
-    /* 0x0 */ u16 vx;
-    /* 0x2 */ u16 vy;
-    /* 0x4 */ u16 vz;
-    /* 0x6 */ u16 pad6;
-} SVector; // Size: 0x8
+// An effect slot. The type says which of the three states below it keeps.
+#define BATTLE_EFFECT_SLOT_SPRITE 0 // an animated sprite at one point
+#define BATTLE_EFFECT_SLOT_LINE 1   // a point of a trail, joined to the previous tick's point
+#define BATTLE_EFFECT_SLOT_BEAM 2   // an edge of a trail, joined to the previous tick's edge
+
+struct BattleSlot;
 
 typedef struct {
-    /* 0x00 */ BattleSlotPacket packets[2];
+    /* 0x0 */ BattleAction *pAction;
+    /* 0x4 */ u16 yAccel;
+    /* 0x6 */ u16 vy;
+} BattleSpriteState; // Size: 0x8
+
+typedef struct {
+    // The two projected corners of this end of the quad, then the projected point itself.
+    /* 0x00 */ s16 x0;
+    /* 0x02 */ s16 y0;
+    /* 0x04 */ s16 x1;
+    /* 0x06 */ s16 y1;
+    /* 0x08 */ s16 screenX;
+    /* 0x0A */ s16 screenY;
+    /* 0x0C */ struct BattleSlot *pPartner; // the previous tick's slot of the same key
+    /* 0x10 */ u16 spawnTick;
+    /* 0x12 */ s16 spawnFrame; // g_BattleFrameCounter at creation, to spot a duplicate in the same pass
+    /* 0x14 */ s32 halfWidth; // perpendicular offset of the quad's two sides, g_BattleEffectHalfWidths[effect]
+    /* 0x18 */ u32 key; // BattleEffectPackKey of the vertex the trail follows
+} BattleLineState; // Size: 0x1C
+
+typedef struct {
+    /* 0x00 */ struct BattleSlot *pPartner;
+    /* 0x04 */ u16 endX; // the edge runs from the slot's position to here
+    /* 0x06 */ u16 endY;
+    /* 0x08 */ u16 endZ;
+    /* 0x0A */ u16 spawnTick;
+    /* 0x0C */ s16 spawnFrame;
+    /* 0x10 */ u32 key;
+} BattleBeamState; // Size: 0x14
+
+typedef struct BattleSlot {
+    /* 0x00 */ POLY_FT4 packets[2];
     /* 0x50 */ u8 active;
     /* 0x51 */ s8 frame;
     /* 0x52 */ u8 frameCount;
     /* 0x53 */ u8 type;
-    /* 0x54 */ u16 x;
-    /* 0x56 */ u16 y;
-    /* 0x58 */ u16 z;
-    // 0x5A..0x78 is reused per `type`, which is why most of it stays unk: type 0
-    // keeps its BattleAction at 0x60, type 1 a partner pointer at 0x6C with the
-    // creation tick at 0x70 and the projected screen points at 0x60..0x6A (the
-    // four corners at 0x60..0x66, the far end at 0x68/0x6A), type 2 the second end
-    // of its beam at 0x64/0x66/0x68 and the key at 0x70. Only fields that mean one
-    // thing to every writer are named.
-    /* 0x5A */ u16 pad5A;
-    /* 0x5C */ u16 pad5C;
-    /* 0x5E */ u16 pad5E;
-    /* 0x60 */ u32 unk60;
-    /* 0x64 */ u16 unk64;
-    /* 0x66 */ u16 vy;
-    /* 0x68 */ u16 unk68;
-    /* 0x6A */ u16 unk6A;
-    /* 0x6C */ u32 unk6C;
-    /* 0x70 */ u16 unk70;
-    /* 0x72 */ s16 drawFlags; // g_BattleFrameCounter at creation, to spot a duplicate in the same pass
-    /* 0x74 */ s32 halfWidth; // perpendicular offset of the quad's two sides, g_BattleEffectHalfWidths[effect]
-    /* 0x78 */ u32 key; // BattleEffectPackKey of the pair, so the second vertex finds the first
+    /* 0x54 */ SVECTOR position;
+    /* 0x5C */ u8 unk5C[0x4];
+    /* 0x60 */ union {
+        BattleSpriteState sprite;
+        BattleLineState line;
+        BattleBeamState beam;
+    } state;
 } BattleSlot; // Size: 0x7C
-
-// 0xC-byte primitive template BattleInitSpriteEntryBuffers allocates at g_BattleSpritePrimTemplates, one array per draw buffer:
-// a 0x68 tile prim, whose tag word is the OT link plus the prim's length.
-typedef struct {
-    /* 0x0 */ u8 tagAddr[3];
-    /* 0x3 */ u8 len;
-    /* 0x4 */ u32 colorCode; // r0,g0,b0,code: retail stores the literal as one word
-    /* 0x8 */ s16 x; // projected screen position, written when the prim is queued
-    /* 0xA */ s16 y;
-} BattlePrimTemplate; // Size: 0xC
-
-// 0xA-byte entry table BattleInitSpriteEntryBuffers allocates at g_BattleSpriteEntries: where
-// BattleSpawnSpriteEntries put an entry on the grid and how long it lives.
-typedef struct {
-    /* 0x0 */ u16 x;
-    /* 0x2 */ u16 y;
-    /* 0x4 */ u16 z;
-    /* 0x6 */ s8 life; // 0 marks a free entry; set to the entry's frame countdown
-    /* 0x7 */ s8 vy; // added to y every frame and itself gains 2: gravity
-    /* 0x8 */ s16 groundY; // the y the entry falls back to: it dies once y >= groundY
-} BattleSpriteEntry; // Size: 0xA
 
 extern BattleSlot g_BattleEffectSlots[];
 extern BattleAction g_BattleEffectActions[];
-extern Color4 g_BattleEffectColor;
-extern u8 g_BattleEffectColorG;
-extern u8 g_BattleEffectColorB;
+extern CVECTOR g_BattleEffectColor;
 extern u32 g_BattleEffectSpawnTick;
 extern u32 g_BattleLineQuadQueueCount;
 extern u32 g_BattleLineQuadDrawCount;
@@ -141,35 +98,7 @@ extern u8 g_BattleEffectClutY[];
 extern s32 g_BattleFrameCounter;
 extern VECTOR g_BattleViewOrigin;
 
-// 0xC-byte entry table BattleInitSpriteBuffers allocates at g_BattleParticleSlots:
-// one particle's position, its per-frame movement and its remaining frames.
-typedef struct {
-    /* 0x0 */ u16 x;
-    /* 0x2 */ s16 y;
-    /* 0x4 */ s16 z;
-    /* 0x6 */ s16 life; // 0 marks a free entry; counts down every frame
-    /* 0x8 */ s8 vx; // per-frame step added to x
-    /* 0x9 */ s8 vz; // per-frame step added to z
-    /* 0xA */ s16 vy; // added to y every frame and itself gains 2: gravity
-} BattleSpriteSlot; // Size: 0xC
-
-// 0x10-byte primitive template BattleInitSpriteBuffers allocates at g_BattleSpritePrimBuffers/g_BattleSpritePrimBufferCopy:
-// a 0x60 tile prim, whose tag word is the OT link plus the prim's length.
-typedef struct {
-    /* 0x0 */ u8 tagAddr[3];
-    /* 0x3 */ u8 len;
-    /* 0x4 */ u32 colorCode; // r0,g0,b0,code: retail stores the literal as one word
-    /* 0x8 */ s16 x; // projected screen position, written when the prim is queued
-    /* 0xA */ s16 y;
-    /* 0xC */ u16 w;
-    /* 0xE */ u16 h;
-} BattlePrimTemplate16; // Size: 0x10
-
-extern u8 *g_BattleSpriteEntries;
-extern BattlePrimTemplate *g_BattleSpritePrimTemplates[];
-extern u8 *g_BattleParticleSlots;
-extern u8 *g_BattleSpritePrimBuffers;
-extern u8 *g_BattleSpritePrimBufferCopy;
+extern TILE_1 *g_BattleSpritePrimTemplates[];
 extern u8 *g_BattleGridCells;
 extern u8 g_BattleDrawBufferIndex;
 
@@ -210,7 +139,7 @@ extern void BattleResetLineQuadQueue(void);
 extern int rand(void);
 
 extern void BattleDrawLineQuads(s32);
-extern void BattleEffectJitterSVector(SVector *pVec);
+extern void BattleEffectJitterSVector(SVECTOR *pVec);
 extern s32 BattleVectorLength(s32 *pVec);
 extern s32 BattleVectorLength2D(s32 *pVec);
 extern void BattleQueueLineQuad(s32 *pPos, s32 *pPos2, u8 *pColor);
@@ -264,7 +193,7 @@ void BattleEffectInitTextures(BattleEffectTimArchive *pArchive) {
     RECT rect; // unused: retail's frame has 8 bytes of slack under the TIM image
     BattleAction *pAction;
     BattleSlot *pSlot;
-    BattleSlotPacket *pPacket;
+    POLY_FT4 *pPacket;
     u16 *pPal;
     u16 u;
     u16 v;
@@ -374,8 +303,8 @@ void BattleEffectInitTextures(BattleEffectTimArchive *pArchive) {
     pSlot = g_BattleEffectSlots;
     for (i = 0; i < 0x3C; i++, pSlot++) {
         pPacket = &pSlot->packets[0];
-        ((u8 *)&pPacket->tag)[3] = 9;
-        *(u32 *)&pPacket->r = 0x2C808080;
+        setlen(pPacket, 9);
+        *(u32 *)&pPacket->r0 = 0x2C808080;
         pPacket->code |= 2;
         pSlot->packets[1] = *pPacket;
         pSlot->active = 0;
@@ -431,9 +360,9 @@ void BattleEffectUpdateSlots(void) {
                 pSlot->active = 0;
             } else {
                 pSlot->frame++;
-                if (pSlot->type == 0) {
-                    pSlot->vy += pSlot->unk64;
-                    pSlot->y += pSlot->vy;
+                if (pSlot->type == BATTLE_EFFECT_SLOT_SPRITE) {
+                    pSlot->state.sprite.vy += pSlot->state.sprite.yAccel;
+                    pSlot->position.vy += pSlot->state.sprite.vy;
                 }
             }
         }
@@ -446,14 +375,12 @@ void BattleEffectUpdateSlots(void) {
 }
 
 void BattleEffectClearSlots(void) {
-    u8 *pSlotBytes = (u8 *)g_BattleEffectSlots;
-    s32 i = 0x3B;
+    BattleSlot *pSlot = g_BattleEffectSlots;
+    s32 i;
 
-    do {
-        pSlotBytes[0x50] = 0;
-        i--;
-        pSlotBytes += 0x7C;
-    } while (i >= 0);
+    for (i = 0; i < 0x3C; i++, pSlot++) {
+        pSlot->active = 0;
+    }
 }
 
 // Draws every type 0 effect slot as a screen-aligned textured quad of one of three sizes.
@@ -462,7 +389,7 @@ void BattleEffectDrawSpriteSlots(MATRIX *pMatrix, MATRIX *pRotMatrix, u32 *pOt) 
     SVECTOR *pVec;
     BattleSlot *pSlot;
     BattleAction *pAction;
-    BattleSlotPacket *pPacket;
+    POLY_FT4 *pPacket;
     u32 *pLink;
     u32 link;
     u32 value;
@@ -513,15 +440,15 @@ void BattleEffectDrawSpriteSlots(MATRIX *pMatrix, MATRIX *pRotMatrix, u32 *pOt) 
         if (pSlot->active == 0) {
             continue;
         }
-        if (pSlot->type != 0) {
+        if (pSlot->type != BATTLE_EFFECT_SLOT_SPRITE) {
             continue;
         }
-        pAction = (BattleAction *)pSlot->unk60;
+        pAction = pSlot->state.sprite.pAction;
         pPacket = &pSlot->packets[g_BattleDrawBufferIndex];
 
-        ((SVECTOR *)(pScratch + 0x10))->vx = pSlot->x - *(s32 *)(pScratch + 0x00);
-        ((SVECTOR *)(pScratch + 0x10))->vy = pSlot->y - *(s32 *)(pScratch + 0x04);
-        ((SVECTOR *)(pScratch + 0x10))->vz = pSlot->z - *(s32 *)(pScratch + 0x08);
+        ((SVECTOR *)(pScratch + 0x10))->vx = pSlot->position.vx - *(s32 *)(pScratch + 0x00);
+        ((SVECTOR *)(pScratch + 0x10))->vy = pSlot->position.vy - *(s32 *)(pScratch + 0x04);
+        ((SVECTOR *)(pScratch + 0x10))->vz = pSlot->position.vz - *(s32 *)(pScratch + 0x08);
         *(SVECTOR *)(pScratch + 0x20) = *(SVECTOR *)(pScratch + 0x10);
 
         // Widen the projected point by the pre-rotated corner of this size.
@@ -586,14 +513,14 @@ void BattleEffectDrawSpriteSlots(MATRIX *pMatrix, MATRIX *pRotMatrix, u32 *pOt) 
     }
 }
 
-void BattleEffectSetColor(Color4 *pColor) {
+void BattleEffectSetColor(CVECTOR *pColor) {
     g_BattleEffectColor = *pColor;
 }
 
-void BattleEffectAddSlot(SVector *pVec, s32 action) {
+void BattleEffectAddSlot(SVECTOR *pVec, s32 action) {
     BattleSlot *pSlot = g_BattleEffectSlots;
     BattleAction *pAction;
-    BattleSlotPacket *pPacket;
+    POLY_FT4 *pPacket;
     s32 i;
 
     for (i = 0; i < 0x3C; i++, pSlot++) {
@@ -606,22 +533,22 @@ void BattleEffectAddSlot(SVector *pVec, s32 action) {
     }
     pSlot->active = 1;
     pAction = &g_BattleEffectActions[action];
-    pSlot->type = 0;
+    pSlot->type = BATTLE_EFFECT_SLOT_SPRITE;
     pSlot->frame = 0;
-    pSlot->unk60 = (u32)pAction;
+    pSlot->state.sprite.pAction = pAction;
     pSlot->frameCount = pAction->frameCount;
-    pSlot->unk64 = pAction->yAccel;
-    pSlot->vy = 0;
-    pSlot->x = pVec->vx;
-    pSlot->y = pVec->vy;
-    pSlot->z = pVec->vz;
+    pSlot->state.sprite.yAccel = pAction->yAccel;
+    pSlot->state.sprite.vy = 0;
+    pSlot->position.vx = pVec->vx;
+    pSlot->position.vy = pVec->vy;
+    pSlot->position.vz = pVec->vz;
     pPacket = &pSlot->packets[0];
     pPacket->tpage = pAction->tpage;
     if (action == 2) {
         pPacket->code &= 0xFE;
-        pPacket->r = g_BattleEffectColor.r;
-        pPacket->g = g_BattleEffectColorG;
-        pPacket->b = g_BattleEffectColorB;
+        pPacket->r0 = g_BattleEffectColor.r;
+        pPacket->g0 = g_BattleEffectColor.g;
+        pPacket->b0 = g_BattleEffectColor.b;
     } else {
         pPacket->code |= 1;
     }
@@ -638,8 +565,8 @@ void BattleEffectDrawLineSlots(MATRIX *pMatrix, MATRIX *pRotMatrix, u32 *pOt) {
     u8 *pScratch = (u8 *)0x1F800000;
     BattleSlot *pSlot;
     BattleSlot *pPartner;
-    BattleSlotPacket *pPacket;
-    s16 *pCorner;
+    POLY_FT4 *pPacket;
+    BattleLineState *pCorner;
     u32 *pLink;
     u32 link;
     s32 value;
@@ -658,28 +585,28 @@ void BattleEffectDrawLineSlots(MATRIX *pMatrix, MATRIX *pRotMatrix, u32 *pOt) {
 
     pSlot = g_BattleEffectSlots;
     for (i = 0, pV0 = (SVECTOR *)0x1F800010; i < 0x3C; i++, pSlot++) {
-        if (pSlot->active == 0 || pSlot->type != 1) {
+        if (pSlot->active == 0 || pSlot->type != BATTLE_EFFECT_SLOT_LINE) {
             continue;
         }
-        ((SVECTOR *)(pScratch + 0x10))->vx = pSlot->x - *(s32 *)(pScratch + 0x00);
-        ((SVECTOR *)(pScratch + 0x10))->vy = pSlot->y - *(s32 *)(pScratch + 0x04);
-        ((SVECTOR *)(pScratch + 0x10))->vz = pSlot->z - *(s32 *)(pScratch + 0x08);
+        ((SVECTOR *)(pScratch + 0x10))->vx = pSlot->position.vx - *(s32 *)(pScratch + 0x00);
+        ((SVECTOR *)(pScratch + 0x10))->vy = pSlot->position.vy - *(s32 *)(pScratch + 0x04);
+        ((SVECTOR *)(pScratch + 0x10))->vz = pSlot->position.vz - *(s32 *)(pScratch + 0x08);
         pPacket = &pSlot->packets[g_BattleDrawBufferIndex];
         *(SVECTOR *)(pScratch + 0x20) = *(SVECTOR *)(pScratch + 0x10);
         gte_ldv0(pV0);
         gte_rtps();
         gte_stsxy(&pPacket->x0);
 
-        pSlot->unk68 = pPacket->x0;
-        pSlot->unk6A = pPacket->y0;
-        pPartner = (BattleSlot *)pSlot->unk6C;
-        if (pPartner != 0) {
-            dx = (s16)pSlot->unk68 - (s16)pPartner->unk68;
-            dy = (s16)pSlot->unk6A - (s16)pPartner->unk6A;
-            pCorner = (s16 *)&pPartner->unk60;
+        pSlot->state.line.screenX = pPacket->x0;
+        pSlot->state.line.screenY = pPacket->y0;
+        pPartner = pSlot->state.line.pPartner;
+        if (pPartner != NULL) {
+            dx = pSlot->state.line.screenX - pPartner->state.line.screenX;
+            dy = pSlot->state.line.screenY - pPartner->state.line.screenY;
+            pCorner = &pPartner->state.line;
             value = SquareRoot0(dx * dx + dy * dy);
-            offsetX = dx * pSlot->halfWidth / value;
-            offsetY = dy * pSlot->halfWidth / value;
+            offsetX = dx * pSlot->state.line.halfWidth / value;
+            offsetY = dy * pSlot->state.line.halfWidth / value;
 
             ((SVECTOR *)(pScratch + 0x10))->vz = 0;
             ((SVECTOR *)(pScratch + 0x10))->vy = -offsetX;
@@ -695,18 +622,18 @@ void BattleEffectDrawLineSlots(MATRIX *pMatrix, MATRIX *pRotMatrix, u32 *pOt) {
             gte_mvmva(1, 0, 0, 3, 0);
             gte_stlvnl(pScratch + 0x60);
 
-            ((SVECTOR *)(pScratch + 0x10))->vx = pSlot->x - *(s32 *)(pScratch + 0x00);
-            ((SVECTOR *)(pScratch + 0x10))->vy = pSlot->y - *(s32 *)(pScratch + 0x04);
-            ((SVECTOR *)(pScratch + 0x10))->vz = pSlot->z - *(s32 *)(pScratch + 0x08);
+            ((SVECTOR *)(pScratch + 0x10))->vx = pSlot->position.vx - *(s32 *)(pScratch + 0x00);
+            ((SVECTOR *)(pScratch + 0x10))->vy = pSlot->position.vy - *(s32 *)(pScratch + 0x04);
+            ((SVECTOR *)(pScratch + 0x10))->vz = pSlot->position.vz - *(s32 *)(pScratch + 0x08);
             *(SVECTOR *)(pScratch + 0x20) = *(SVECTOR *)(pScratch + 0x10);
         } else {
             gte_SetRotMatrixRows_gpr(pRotMatrix);
-            ((SVECTOR *)(pScratch + 0x18))->vy = -pSlot->halfWidth;
+            ((SVECTOR *)(pScratch + 0x18))->vy = -pSlot->state.line.halfWidth;
             gte_ldv0((SVECTOR *)(pScratch + 0x18));
             gte_mvmva(1, 0, 0, 3, 0);
             gte_stlvnl(pScratch + 0x50);
 
-            ((SVECTOR *)(pScratch + 0x18))->vy = pSlot->halfWidth;
+            ((SVECTOR *)(pScratch + 0x18))->vy = pSlot->state.line.halfWidth;
             gte_ldv0((SVECTOR *)(pScratch + 0x18));
             gte_mvmva(1, 0, 0, 3, 0);
             gte_stlvnl(pScratch + 0x60);
@@ -726,38 +653,38 @@ void BattleEffectDrawLineSlots(MATRIX *pMatrix, MATRIX *pRotMatrix, u32 *pOt) {
         gte_stsxy01(&pPacket->x0, &pPacket->x1);
         gte_stsz2(pScratch + 0xB0);
 
-        ((s16 *)&pSlot->unk60)[0] = pPacket->x0;
-        ((s16 *)&pSlot->unk60)[1] = pPacket->y0;
-        pSlot->unk64 = pPacket->x1;
-        pSlot->vy = pPacket->y1;
-        if (pSlot->unk6C == 0) {
+        pSlot->state.line.x0 = pPacket->x0;
+        pSlot->state.line.y0 = pPacket->y0;
+        pSlot->state.line.x1 = pPacket->x1;
+        pSlot->state.line.y1 = pPacket->y1;
+        if (pSlot->state.line.pPartner == NULL) {
             continue;
         }
 
         // Which side of the line through both ends this end's first corner is on decides
         // the winding of the partner's two corners.
-        partnerSideOfLine = ((pCorner[5] - (s16)pSlot->unk6A) * ((s16 *)&pSlot->unk60)[0]) +
-            (((s16)pSlot->unk68 - pCorner[4]) * ((s16 *)&pSlot->unk60)[1]) +
-            pCorner[4] * (s16)pSlot->unk6A - (s16)pSlot->unk68 * pCorner[5];
-        cornerSideOfLine = ((pCorner[5] - (s16)pSlot->unk6A) * pCorner[0]) +
-            (((s16)pSlot->unk68 - pCorner[4]) * pCorner[1]) +
-            pCorner[4] * (s16)pSlot->unk6A - (s16)pSlot->unk68 * pCorner[5];
+        partnerSideOfLine = ((pCorner->screenY - pSlot->state.line.screenY) * pSlot->state.line.x0) +
+            ((pSlot->state.line.screenX - pCorner->screenX) * pSlot->state.line.y0) +
+            pCorner->screenX * pSlot->state.line.screenY - pSlot->state.line.screenX * pCorner->screenY;
+        cornerSideOfLine = ((pCorner->screenY - pSlot->state.line.screenY) * pCorner->x0) +
+            ((pSlot->state.line.screenX - pCorner->screenX) * pCorner->y0) +
+            pCorner->screenX * pSlot->state.line.screenY - pSlot->state.line.screenX * pCorner->screenY;
         if (partnerSideOfLine * cornerSideOfLine > 0) {
-            pPacket->x2 = pCorner[0];
-            pPacket->y2 = pCorner[1];
-            pPacket->x3 = pCorner[2];
-            pPacket->y3 = pCorner[3];
+            pPacket->x2 = pCorner->x0;
+            pPacket->y2 = pCorner->y0;
+            pPacket->x3 = pCorner->x1;
+            pPacket->y3 = pCorner->y1;
         } else {
-            pPacket->x3 = pCorner[0];
-            pPacket->y3 = pCorner[1];
-            pPacket->x2 = pCorner[2];
-            pPacket->y2 = pCorner[3];
+            pPacket->x3 = pCorner->x0;
+            pPacket->y3 = pCorner->y0;
+            pPacket->x2 = pCorner->x1;
+            pPacket->y2 = pCorner->y1;
         }
 
         value = 0x40 - pSlot->frame * 8;
-        pPacket->r = value;
-        pPacket->g = value;
-        pPacket->b = value;
+        pPacket->r0 = value;
+        pPacket->g0 = value;
+        pPacket->b0 = value;
 
         pLink = (u32 *)((*(s32 *)(pScratch + 0xB0) >> 4) * 4 + (s32)pOt);
         link = *pLink;
@@ -773,7 +700,7 @@ void BattleEffectDrawLineSlots(MATRIX *pMatrix, MATRIX *pRotMatrix, u32 *pOt) {
 void BattleEffectAddLineSlot(s32 side, VECTOR *pVec, u32 key, s32 widthIndex) {
     BattleSlot *pSlot;
     BattleSlot *pEntry;
-    BattleSlotPacket *pPacket;
+    POLY_FT4 *pPacket;
     u16 clutId;
     s32 u;
     s32 v;
@@ -782,8 +709,8 @@ void BattleEffectAddLineSlot(s32 side, VECTOR *pVec, u32 key, s32 widthIndex) {
     pEntry = g_BattleEffectSlots;
     for (i = 0; i < 0x3C; i++, pEntry++) {
         if (pEntry->active != 0) {
-            if (pEntry->key == key) {
-                if (pEntry->drawFlags == g_BattleFrameCounter) {
+            if (pEntry->state.line.key == key) {
+                if (pEntry->state.line.spawnFrame == g_BattleFrameCounter) {
                     return;
                 }
             }
@@ -819,23 +746,23 @@ void BattleEffectAddLineSlot(s32 side, VECTOR *pVec, u32 key, s32 widthIndex) {
     pSlot->packets[1] = *pPacket;
 
     pSlot->frameCount = 7;
-    pSlot->type = 1;
+    pSlot->type = BATTLE_EFFECT_SLOT_LINE;
     v = 1;
     pSlot->active = v;
     pSlot->frame = 0;
-    pSlot->x = pVec->vx;
-    pSlot->y = pVec->vy;
-    pSlot->z = pVec->vz;
-    pSlot->drawFlags = g_BattleFrameCounter;
-    pSlot->key = key;
-    pSlot->unk6C = 0;
-    pSlot->unk70 = g_BattleEffectSpawnTick;
-    pSlot->halfWidth = g_BattleEffectHalfWidths[widthIndex];
+    pSlot->position.vx = pVec->vx;
+    pSlot->position.vy = pVec->vy;
+    pSlot->position.vz = pVec->vz;
+    pSlot->state.line.spawnFrame = g_BattleFrameCounter;
+    pSlot->state.line.key = key;
+    pSlot->state.line.pPartner = NULL;
+    pSlot->state.line.spawnTick = g_BattleEffectSpawnTick;
+    pSlot->state.line.halfWidth = g_BattleEffectHalfWidths[widthIndex];
 
     pEntry = g_BattleEffectSlots;
     for (i = 0; i < 0x3C; i++, pEntry++) {
-        if (pEntry->active != 0 && pEntry->key == key && pEntry != pSlot && pEntry->type == 1 && pEntry->unk70 == (u16)(g_BattleEffectSpawnTick - 1)) {
-            pSlot->unk6C = (u32)pEntry;
+        if (pEntry->active != 0 && pEntry->state.line.key == key && pEntry != pSlot && pEntry->type == BATTLE_EFFECT_SLOT_LINE && pEntry->state.line.spawnTick == (u16)(g_BattleEffectSpawnTick - 1)) {
+            pSlot->state.line.pPartner = pEntry;
         }
     }
 }
@@ -848,7 +775,7 @@ void BattleEffectAddLineSlot(s32 side, VECTOR *pVec, u32 key, s32 widthIndex) {
 void BattleEffectDrawBeamSlots(MATRIX *pMatrix, MATRIX *pRotMatrix, u32 *pOt) {
     u8 *pScratch = (u8 *)0x1F800000;
     BattleSlot *pSlot;
-    BattleSlotPacket *pPacket;
+    POLY_FT4 *pPacket;
     u32 *pLink;
     u32 link;
     u32 value;
@@ -859,24 +786,24 @@ void BattleEffectDrawBeamSlots(MATRIX *pMatrix, MATRIX *pRotMatrix, u32 *pOt) {
     gte_SetRotMatrix_gpr(pMatrix);
     pSlot = g_BattleEffectSlots;
     for (i = 0; i < 0x3C; i++, pSlot++) {
-        if (pSlot->active == 0 || pSlot->type != 2 || pSlot->unk60 == 0) {
+        if (pSlot->active == 0 || pSlot->type != BATTLE_EFFECT_SLOT_BEAM || pSlot->state.beam.pPartner == NULL) {
             continue;
         }
         pV0 = (SVECTOR *)0x1F800010;
         pV1 = (SVECTOR *)0x1F800018;
-        ((SVECTOR *)(pScratch + 0x10))->vx = pSlot->x - *(s32 *)(pScratch + 0x00);
-        ((SVECTOR *)(pScratch + 0x10))->vy = pSlot->y - *(s32 *)(pScratch + 0x04);
-        ((SVECTOR *)(pScratch + 0x10))->vz = pSlot->z - *(s32 *)(pScratch + 0x08);
-        ((SVECTOR *)(pScratch + 0x18))->vx = pSlot->unk64 - *(s32 *)(pScratch + 0x00);
-        ((SVECTOR *)(pScratch + 0x18))->vy = pSlot->vy - *(s32 *)(pScratch + 0x04);
-        ((SVECTOR *)(pScratch + 0x18))->vz = pSlot->unk68 - *(s32 *)(pScratch + 0x08);
-        ((SVECTOR *)(pScratch + 0x20))->vx = ((BattleSlot *)pSlot->unk60)->x - *(s32 *)(pScratch + 0x00);
+        ((SVECTOR *)(pScratch + 0x10))->vx = pSlot->position.vx - *(s32 *)(pScratch + 0x00);
+        ((SVECTOR *)(pScratch + 0x10))->vy = pSlot->position.vy - *(s32 *)(pScratch + 0x04);
+        ((SVECTOR *)(pScratch + 0x10))->vz = pSlot->position.vz - *(s32 *)(pScratch + 0x08);
+        ((SVECTOR *)(pScratch + 0x18))->vx = pSlot->state.beam.endX - *(s32 *)(pScratch + 0x00);
+        ((SVECTOR *)(pScratch + 0x18))->vy = pSlot->state.beam.endY - *(s32 *)(pScratch + 0x04);
+        ((SVECTOR *)(pScratch + 0x18))->vz = pSlot->state.beam.endZ - *(s32 *)(pScratch + 0x08);
+        ((SVECTOR *)(pScratch + 0x20))->vx = pSlot->state.beam.pPartner->position.vx - *(s32 *)(pScratch + 0x00);
         pPacket = &pSlot->packets[g_BattleDrawBufferIndex];
-        ((SVECTOR *)(pScratch + 0x20))->vy = ((BattleSlot *)pSlot->unk60)->y - *(s32 *)(pScratch + 0x04);
-        ((SVECTOR *)(pScratch + 0x20))->vz = ((BattleSlot *)pSlot->unk60)->z - *(s32 *)(pScratch + 0x08);
-        ((SVECTOR *)(pScratch + 0x28))->vx = ((BattleSlot *)pSlot->unk60)->unk64 - *(s32 *)(pScratch + 0x00);
-        ((SVECTOR *)(pScratch + 0x28))->vy = ((BattleSlot *)pSlot->unk60)->vy - *(s32 *)(pScratch + 0x04);
-        ((SVECTOR *)(pScratch + 0x28))->vz = ((BattleSlot *)pSlot->unk60)->unk68 - *(s32 *)(pScratch + 0x08);
+        ((SVECTOR *)(pScratch + 0x20))->vy = pSlot->state.beam.pPartner->position.vy - *(s32 *)(pScratch + 0x04);
+        ((SVECTOR *)(pScratch + 0x20))->vz = pSlot->state.beam.pPartner->position.vz - *(s32 *)(pScratch + 0x08);
+        ((SVECTOR *)(pScratch + 0x28))->vx = pSlot->state.beam.pPartner->state.beam.endX - *(s32 *)(pScratch + 0x00);
+        ((SVECTOR *)(pScratch + 0x28))->vy = pSlot->state.beam.pPartner->state.beam.endY - *(s32 *)(pScratch + 0x04);
+        ((SVECTOR *)(pScratch + 0x28))->vz = pSlot->state.beam.pPartner->state.beam.endZ - *(s32 *)(pScratch + 0x08);
 
         gte_ldv3(pV0, pV1, (SVECTOR *)(pScratch + 0x20));
         gte_rtpt();
@@ -887,9 +814,9 @@ void BattleEffectDrawBeamSlots(MATRIX *pMatrix, MATRIX *pRotMatrix, u32 *pOt) {
         gte_stsxy(&pPacket->x3);
 
         value = 0x40 - pSlot->frame * 8;
-        pPacket->r = value;
-        pPacket->g = value;
-        pPacket->b = value;
+        pPacket->r0 = value;
+        pPacket->g0 = value;
+        pPacket->b0 = value;
 
         pLink = (u32 *)((*(s32 *)(pScratch + 0xB0) >> 4) * 4 + (s32)pOt);
         link = *pLink;
@@ -903,21 +830,12 @@ s32 BattleEffectPackKey(s32 side, s32 partIndex, s32 vertexIndex, s32 tag) {
     return (tag & 0x7F) | ((side << 7) & 0x80) | (partIndex << 24) | ((vertexIndex << 8) & 0xFFFF00);
 }
 
-// The beam (type 2) view of a slot's 0x6C..0x73: draw flags at 0x6C and the pair's key at 0x70.
-typedef struct {
-    /* 0x00 */ u8 pad0[0x6C];
-    /* 0x6C */ s16 drawFlags;
-    /* 0x6E */ u16 pad6E;
-    /* 0x70 */ u32 key;
-} BattleBeamSlot;
-
 // Adds a beam end: nothing if this key already has a slot from this pass, else a new type 2
-// slot that links to the previous tick's slot of the same key. The key is written through
-// the struct view: written as a cast store, the scheduler hoists it above the v stores.
+// slot that links to the previous tick's slot of the same key.
 void BattleEffectAddBeamSlot(s32 side, VECTOR *pStart, VECTOR *pEnd, u32 key) {
     BattleSlot *pSlot = g_BattleEffectSlots;
     BattleSlot *pEntry = g_BattleEffectSlots;
-    BattleSlotPacket *pPacket;
+    POLY_FT4 *pPacket;
     u16 prevTick;
     s32 u;
     s32 endZ;
@@ -927,8 +845,8 @@ void BattleEffectAddBeamSlot(s32 side, VECTOR *pStart, VECTOR *pEnd, u32 key) {
 
     for (i = 0; i < 0x3C; i++, pEntry++) {
         if (pEntry->active != 0) {
-            if (((BattleBeamSlot *)pEntry)->key == key) {
-                if (((BattleBeamSlot *)pEntry)->drawFlags == g_BattleFrameCounter) {
+            if (pEntry->state.beam.key == key) {
+                if (pEntry->state.beam.spawnFrame == g_BattleFrameCounter) {
                     return;
                 }
             }
@@ -946,17 +864,17 @@ void BattleEffectAddBeamSlot(s32 side, VECTOR *pStart, VECTOR *pEnd, u32 key) {
     }
 
     pSlot->frameCount = 7;
-    pSlot->type = 2;
+    pSlot->type = BATTLE_EFFECT_SLOT_BEAM;
     pSlot->active = 1;
     pSlot->frame = 0;
-    pSlot->x = pStart->vx;
-    pSlot->y = pStart->vy;
-    pSlot->z = pStart->vz;
-    ((BattleBeamSlot *)pSlot)->drawFlags = g_BattleFrameCounter;
-    pSlot->unk64 = pEnd->vx;
+    pSlot->position.vx = pStart->vx;
+    pSlot->position.vy = pStart->vy;
+    pSlot->position.vz = pStart->vz;
+    pSlot->state.beam.spawnFrame = g_BattleFrameCounter;
+    pSlot->state.beam.endX = pEnd->vx;
     pPacket = &pSlot->packets[0];
     u = g_BattleEffectClutX[0] * 4 + 8;
-    pSlot->vy = pEnd->vy;
+    pSlot->state.beam.endY = pEnd->vy;
     endZ = pEnd->vz;
     tick = g_BattleEffectSpawnTick;
     u += side * 4;
@@ -971,10 +889,10 @@ void BattleEffectAddBeamSlot(s32 side, VECTOR *pStart, VECTOR *pEnd, u32 key) {
     pPacket->v1 = v;
     pPacket->v0 = v;
 
-    ((BattleBeamSlot *)pSlot)->key = key;
-    pSlot->unk60 = 0;
-    pSlot->unk6A = tick;
-    pSlot->unk68 = endZ;
+    pSlot->state.beam.key = key;
+    pSlot->state.beam.pPartner = NULL;
+    pSlot->state.beam.spawnTick = tick;
+    pSlot->state.beam.endZ = endZ;
     pPacket->tpage = g_BattleEffectTpage;
     pPacket->clut = g_BattleEffectClutId;
     pPacket->code &= 0xFE;
@@ -983,8 +901,8 @@ void BattleEffectAddBeamSlot(s32 side, VECTOR *pStart, VECTOR *pEnd, u32 key) {
     prevTick = g_BattleEffectSpawnTick - 1;
     pEntry = g_BattleEffectSlots;
     for (i = 0; i < 0x3C; i++, pEntry++) {
-        if (pEntry->active != 0 && ((BattleBeamSlot *)pEntry)->key == key && pEntry != pSlot && pEntry->type == 2 && pEntry->unk6A == prevTick) {
-            pSlot->unk60 = (u32)pEntry;
+        if (pEntry->active != 0 && pEntry->state.beam.key == key && pEntry != pSlot && pEntry->type == BATTLE_EFFECT_SLOT_BEAM && pEntry->state.beam.spawnTick == prevTick) {
+            pSlot->state.beam.pPartner = pEntry;
         }
     }
 }
@@ -1010,7 +928,7 @@ void BattleEffectQueuePrims(s32 pOt) {
     BattleDrawLineQuads(pOt);
 }
 
-void BattleEffectJitterSVector(SVector *pVec) {
+void BattleEffectJitterSVector(SVECTOR *pVec) {
     u8 offset = 0x18;
 
     pVec->vx = (pVec->vx - offset) + rand() % 0x30;
@@ -1021,7 +939,7 @@ void BattleEffectJitterSVector(SVector *pVec) {
 // s32, not void: retail keeps a nop in the switch guard's delay slot, which gcc
 // 2.7.2 only emits for a non-void return type.
 s32 BattleEffectAddSlotFromVector(VECTOR *pVec, s32 action) {
-    SVector vec;
+    SVECTOR vec;
 
     vec.vx = pVec->vx;
     vec.vy = pVec->vy;
@@ -1155,14 +1073,14 @@ void BattleInitSpriteEntryBuffers(void) {
     s32 i;
 
     g_BattleSpriteEntries = HeapAlloc(BATTLE_SPRITE_ENTRY_MAX * sizeof(BattleSpriteEntry), 0);
-    g_BattleSpritePrimTemplates[0] = HeapAlloc(BATTLE_SPRITE_ENTRY_MAX * sizeof(BattlePrimTemplate), 0);
-    g_BattleSpritePrimTemplates[1] = HeapAlloc(BATTLE_SPRITE_ENTRY_MAX * sizeof(BattlePrimTemplate), 0);
-    pEntry = (BattleSpriteEntry *)g_BattleSpriteEntries;
+    g_BattleSpritePrimTemplates[0] = HeapAlloc(BATTLE_SPRITE_ENTRY_MAX * sizeof(TILE_1), 0);
+    g_BattleSpritePrimTemplates[1] = HeapAlloc(BATTLE_SPRITE_ENTRY_MAX * sizeof(TILE_1), 0);
+    pEntry = g_BattleSpriteEntries;
     for (i = 0; i < BATTLE_SPRITE_ENTRY_MAX; i++) {
-        g_BattleSpritePrimTemplates[0][i].len = 2;
-        g_BattleSpritePrimTemplates[0][i].colorCode = 0x6880B0F0;
-        g_BattleSpritePrimTemplates[1][i].len = 2;
-        g_BattleSpritePrimTemplates[1][i].colorCode = 0x6880B0F0;
+        setlen(&g_BattleSpritePrimTemplates[0][i], 2);
+        *(u32 *)&g_BattleSpritePrimTemplates[0][i].r0 = 0x6880B0F0;
+        setlen(&g_BattleSpritePrimTemplates[1][i], 2);
+        *(u32 *)&g_BattleSpritePrimTemplates[1][i].r0 = 0x6880B0F0;
         pEntry->z = 0;
         pEntry->y = 0;
         pEntry->x = 0;
@@ -1176,7 +1094,7 @@ void BattleInitSpriteEntryBuffers(void) {
 
 
 void BattleSpawnSpriteEntries(VECTOR *pSrc, s32 count) {
-    BattleSpriteEntry *pEntry = (BattleSpriteEntry *)g_BattleSpriteEntries;
+    BattleSpriteEntry *pEntry = g_BattleSpriteEntries;
     u16 vx;
     u16 vz;
     s32 xShifted;
@@ -1212,7 +1130,7 @@ void BattleSpawnSpriteEntries(VECTOR *pSrc, s32 count) {
 }
 
 void BattleDrawSpriteEntries(u32 *pOt) {
-    BattlePrimTemplate *pTemplate;
+    TILE_1 *pTemplate;
     BattleSpriteEntry *pEntry;
     u8 *pScratch = (u8 *)0x1F800000;
     u32 *pLink;
@@ -1229,8 +1147,8 @@ void BattleDrawSpriteEntries(u32 *pOt) {
     camY = *(s32 *)(pScratch + 0x04);
     camZ = *(s32 *)(pScratch + 0x08);
     buffer = g_BattleDrawBufferIndex;
-    pEntry = (BattleSpriteEntry *)(g_BattleSpriteEntries + buffer * sizeof(BattleSpriteEntry));
-    pTemplate = (BattlePrimTemplate *)g_BattleSpritePrimTemplates[buffer];
+    pEntry = &g_BattleSpriteEntries[buffer];
+    pTemplate = g_BattleSpritePrimTemplates[buffer];
     loadedCount = 0;
     for (i = buffer; i < 0xFC; i += 2, pEntry += 2) {
         if (pEntry->life == 0) {
@@ -1249,7 +1167,7 @@ void BattleDrawSpriteEntries(u32 *pOt) {
             gte_ldv2((SVECTOR *)(pScratch + 0x10));
             gte_rtpt();
             loadedCount = 0;
-            gte_stsxy3(&pTemplate[0].x, &pTemplate[1].x, &pTemplate[2].x);
+            gte_stsxy3(&pTemplate[0].x0, &pTemplate[1].x0, &pTemplate[2].x0);
             gte_stsz1(pScratch + 0xB0);
             pLink = (u32 *)((*(s32 *)(pScratch + 0xB0) >> 4) * 4 + (u32)pOt);
             link = *pLink;
@@ -1293,20 +1211,20 @@ void BattleDrawSpriteEntries(u32 *pOt) {
 
 
 void BattleInitSpriteBuffers(void) {
-    u8 *pTemplateBuf;
-    BattleSpriteSlot *pSlot;
-    BattlePrimTemplate16 *pTemplate;
+    TILE *pTemplateBuf;
+    BattleParticle *pSlot;
+    TILE *pTemplate;
     s32 i;
 
     g_BattleParticleSlots = HeapAlloc(0x1950, 0);
     pTemplateBuf = HeapAlloc(0x21C0, 0);
-    g_BattleSpritePrimBuffers = pTemplateBuf;
-    g_BattleSpritePrimBufferCopy = HeapAlloc(0x21C0, 0);
-    pSlot = (BattleSpriteSlot *)g_BattleParticleSlots;
-    pTemplate = (BattlePrimTemplate16 *)pTemplateBuf;
+    g_BattleSpritePrimBuffers[0] = pTemplateBuf;
+    g_BattleSpritePrimBuffers[1] = HeapAlloc(0x21C0, 0);
+    pSlot = g_BattleParticleSlots;
+    pTemplate = pTemplateBuf;
     for (i = 0; i < 0x21C; i++, pSlot++, pTemplate++) {
-        pTemplate->len = 3;
-        pTemplate->colorCode = 0x60FFD0A0;
+        setlen(pTemplate, 3);
+        *(u32 *)&pTemplate->r0 = 0x60FFD0A0;
         pTemplate->w = rand() % 3 + 2;
         pTemplate->h = rand() % 3 + 2;
         pSlot->z = 0;
@@ -1317,7 +1235,7 @@ void BattleInitSpriteBuffers(void) {
         pSlot->vy = 0;
         pSlot->vx = 0;
     }
-    BattleCopyWords(g_BattleSpritePrimBufferCopy, g_BattleSpritePrimBuffers, 0x21C0);
+    BattleCopyWords(g_BattleSpritePrimBuffers[1], g_BattleSpritePrimBuffers[0], 0x21C0);
 }
 
 
@@ -1325,7 +1243,7 @@ void BattleInitSpriteBuffers(void) {
 // distance to pB, thrown along the line across pA -> pB and up by the height difference.
 void BattleSpawnParticleSlots(VECTOR *pA, VECTOR *pB) {
     VECTOR vec;
-    BattleSpriteSlot *pSlot;
+    BattleParticle *pSlot;
     s32 nx;
     s32 nz;
     u32 life;
@@ -1340,7 +1258,7 @@ void BattleSpawnParticleSlots(VECTOR *pA, VECTOR *pB) {
         return;
     }
 
-    pSlot = (BattleSpriteSlot *)g_BattleParticleSlots;
+    pSlot = g_BattleParticleSlots;
     vec.vz = pB->vx - pA->vx;
     vec.vx = pA->vz - pB->vz;
     vec.vy = pA->vy - pB->vy;

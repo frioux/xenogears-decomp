@@ -5,6 +5,7 @@
 #include "system/memory.h"
 #include "battling/vblank.h"
 #include "battling/actor.h"
+#include "battling/particle.h"
 
 // Packet word stores, as include/system/font.h's setXY0Fast / setUV0Fast family.
 #define Misc6SetXY0(p, _x0, _y0) *(u32*)&(p)->x0 = (_x0) | ((_y0) << 0x10)
@@ -94,30 +95,6 @@ extern BattleFighterRecord g_BattleFighterRecords[];
 extern s32** g_BattleEntries;
 extern s32 g_BattleEntryCount;
 
-// 0xC-byte entry of the slot table BattleInitSpriteBuffers (main/misc5) allocates
-// at g_BattleParticleSlots; this file only clears the head of an entry.
-typedef struct {
-    /* 0x0 */ u16 x;
-    /* 0x2 */ s16 y; // clamped with a signed compare by the particle drawer
-    /* 0x4 */ u16 z;
-    /* 0x6 */ s16 life; // 0 marks an unused entry; counts down every frame
-    /* 0x8 */ s8 vx; // per-frame step added to x
-    /* 0x9 */ s8 vz; // per-frame step added to z
-    /* 0xA */ u16 vy; // added to y every frame and itself gains 2: gravity
-} BattleSpriteSlot; // Size: 0xC
-
-// 0xA-byte entry of the table BattleInitSpriteEntryBuffers (main/misc5) allocates at g_BattleSpriteEntries.
-typedef struct {
-    /* 0x0 */ u16 x;
-    /* 0x2 */ u16 y;
-    /* 0x4 */ u16 z;
-    /* 0x6 */ s8 life; // 0 marks a free entry
-    /* 0x7 */ s8 vy; // added to y every frame: gravity
-    /* 0x8 */ u16 groundY; // the y the entry falls back to
-} BattleSpriteEntry; // Size: 0xA
-
-extern BattleSpriteSlot* g_BattleParticleSlots;
-extern BattleSpriteEntry* g_BattleSpriteEntries;
 
 // The first 0x10 bytes are a flat-shaded LINE_F2: the tag word (its low 24 bits
 // are the OT link, so only the length byte is a field of its own), the r/g/b word
@@ -187,25 +164,15 @@ typedef struct {
     /* 0xB0 */ s32 otz;
 } BattleGteScratch; // Size: 0xB4
 
-// 0x10-byte 2D primitive the particle renderer links three at a time; only the
-// tag word and the projected XY at 0x8 are written here.
-typedef struct {
-    u32 tag; // 0x0
-    u32 colorCode; // 0x4
-    u32 xy; // 0x8
-    u32 wh; // 0xC
-} BattleParticleQuad; // Size: 0x10
-
-extern BattleParticleQuad* g_BattleSpritePrimBuffers[];
 
 
 // Projects the live particles three at a time with RTPT and links one screen
 // prim per particle into the OT by its projected Z.
 void BattleDrawParticleSlots(u32* pOt) {
     BattleGteScratch* pScratch;
-    BattleParticleQuad* pQuad;
+    TILE* pQuad;
     s32* pOtz;
-    BattleSpriteSlot* pParticle;
+    BattleParticle* pParticle;
     u32* pLink;
     u32 link;
     u32 value;
@@ -220,7 +187,7 @@ void BattleDrawParticleSlots(u32* pOt) {
     viewY = pScratch->viewY;
     viewZ = pScratch->viewZ;
     pParticle = g_BattleParticleSlots;
-    pQuad = (BattleParticleQuad*)g_BattleSpritePrimBuffers[g_BattleDrawBufferIndex];
+    pQuad = g_BattleSpritePrimBuffers[g_BattleDrawBufferIndex];
     loadedCount = 0;
     for (i = 0; i < 0x218; i++, pParticle++) {
         if (pParticle->life == 0) {
@@ -242,7 +209,7 @@ void BattleDrawParticleSlots(u32* pOt) {
             gte_ldv2(&pScratch->vec);
             gte_rtpt();
             loadedCount = 0;
-            gte_stsxy3(&pQuad[0].xy, &pQuad[1].xy, &pQuad[2].xy);
+            gte_stsxy3(&pQuad[0].x0, &pQuad[1].x0, &pQuad[2].x0);
             gte_stsz1(pOtz);
             pLink = (u32*)(((pScratch->otz >> 4) << 2) + (u32)pOt);
             link = *pLink;
