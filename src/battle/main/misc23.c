@@ -209,7 +209,7 @@ extern void BattleCreateSpritePool(u8 *, s32);
 extern void BattleClearBlockSlots(void);
 extern void BattleFreeModelMesh(void *, s32);
 extern void SoundRemoveSedsEntry(void *);
-extern void BattleFreeAllSpriteBlocks(u8 *);
+extern void BattleFreeAllSpriteBlocks(u8 *, void *);
 extern void BattleFreeSpriteBlocksByTag(u8 *, void *, s32);
 extern void BattleFreeModelSkeleton(void *);
 extern void BattleFreeActorBuffer(void *);
@@ -2008,78 +2008,6 @@ void BattleFreeAllModelSlots(void) {
     BattleFreeSpritePool(g_BattleSpritePool);
 }
 
-/* 99.90% (816 bytes = retail's exact size, 204 of 204 instructions, unit preset
-   gcc 2.6.0 --expand-div -G0): whole body recovered, retail's frame (0x48) and
-   saved set ($s0-$s5) exact, every call/load/store and both loop rotations equal.
-   The sound-bank read is typed through Temp8 (byte-identical to the raw
-   (void**) cast form, 99.90).
-   91.39 -> 99.90 came from the FIRST HALF's address shape: retail keeps
-   &g_BattleActors[arg0] in $s1 and reloads *($s1) at every use, so the slot
-   pointer is a local, built in TWO statements -
-   "ppActors = g_BattleActors; ppSlot = &ppActors[arg0];" - which is what emits
-   "lui/addiu %hi(g_BattleActors)" BEFORE the "sll s4,2". The one-statement form
-   "ppSlot = &g_BattleActors[arg0];" emits sll first (98.80), and indexing the
-   global inline everywhere is 91.39. The second half (0x10C up) reaches
-   g_BattleActors[arg0] inline instead: that split is retail's own.
-   The only difference left is a dead-load register tie at the two pSprites
-   null tests: retail loads the compare operand into $a1 ("lw v0,0(s1);
-   lw a1,4(v0); beqz a1") where cc1 reuses the dying base register
-   ("lw v0,4(v0); beqz v0") - same size, same instruction count, and the value
-   only feeds the branch. The tie IS reachable from C: lib_gear's
-   LibGearFreeModel (this function's twin, matched 100.00% under XenoLibrary)
-   has the identical "lw a1,4(v0); beqz a1" at both sites, so it is a
-   whole-function local-alloc tie set by the function's pseudo numbering, not
-   by the spelling at the site. Measured, none of it moves the tie: embedded
-   assignment in each test (99.90); a pSprites local declared inside each arm
-   before the test (99.90, byte-identical output - cc1 cse-replaces the local
-   with the field); a pSprites local assigned before the range test (95.68, 792
-   bytes - gcc hoists the load); u8 *pPool =
-   g_BattleBlockPool declared in each arm, the twin's pool-local shape (99.90,
-   byte-identical); all six declaration orders of ppActors/ppSlot/i (99.90,
-   byte-identical); the twin's whole body ported verbatim, i.e. inline
-   g_BattleActors[arg0] everywhere (98.90, 12 differing lines: the $a1 pair
-   twice PLUS "sw zero,0(s0)" relocated into the recursion tail's delay slot,
-   so the tail's inline/pointer split is genuinely retail's); that twin body
-   under -G8 (98.90); this split body under -G8 (99.90); -O3 (82.98); gcc
-   2.7.2 (99.63); gcc 2.7.2-cdk (92.67); a 1745-iteration permuter run
-   (base=20 best=20, PERMUTER_NONE).
-   Re-measured in round 417: 99.90 again, 204/204 insns, 816 bytes (so this note
-   is not stale); the bare truthiness test - if ((*ppSlot)->pSprites) - with no
-   != NULL is byte-identical at 99.90. New evidence on the tie itself: retail
-   DOES reuse a dying $v0 for a dead load elsewhere in this same function
-   (0x800AA1BC: lw v0,0(s0); lbu v0,0x10E(v0); beqz v0), so the two pSprites
-   sites are not a general allocator rule but a function-wide preference that
-   handed those two qtys $a1; and no local can hold that value because retail
-   saves exactly $s0-$s5 (a pseudo live across the two calls would add one).
-   Round 540 (re-measured, not stale): 99.90 again, 204/204 insns, 816 bytes. A
-   second permuter run (1619 iterations, base=20 best=20) found nothing, so both
-   runs now agree with the 20 measured spellings. New negatives: spelling
-   ppSlot as "BattleActor * volatile *ppSlot" to force the *ppSlot reloads is
-   94.55 / 856 bytes / 214 insns, and it splits the pModelFile chain too, so it
-   is wrong on every site rather than just these two. The twin's ORIGINAL asm
-   does carry "lw a1,4(v0) / beqz a1" at both sites under this same cc1
-   (asm/lib_gear/matchings/main/main/LibGearFreeModel.s, 0x801E8104/0x801E816C),
-   so the pattern is reachable in that function's pseudo numbering, not in this
-   one's.
-   Round 563 (re-un-parked and re-measured, not stale): 99.90 again, 204/204 insns,
-   816 bytes = retail's exact size. A third permuter run (2303 iterations,
-   base=20 best=20, PERMUTER_NONE) agrees with the other two. New evidence that
-   the residual is the function's pseudo numbering and not the construct: an
-   isolated cc1_probe snippet with just the two-arm shape (range test, pSprites
-   test, FreeAll/ByTag/HeapFree, calls kept) emits the dying-base reuse at BOTH
-   sites - "lw $2,0($16) / lw $2,4($3) / beq $2,$0" - under this same cc1, so no
-   amount of respelling the site can hand that compare qty $a1; it was decided
-   earlier in the function. Park on this shape.
-   Round 649 (re-un-parked and re-measured; body compiles, not a stale object):
-   99.90 again, 816 bytes = retail exact, 204/204 insns, and the only residual is the
-   two dead-load compare registers (lw a1,4(v0)/beqz a1 vs lw v0,4(v0)/beqz v0). Twin
-   reachability re-confirmed at LibGearFreeModel 0x801E8104/0x801E816C. levers.md entry
-   l-a-volatile-pointer-to-pointer-forces-a-reload-of-every-element-read classes this as
-   park-after-one-run; 20 spellings and 3 permuter runs already agree. Re-parked.
-*/
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A9FF0);
-#else
 void func_800A9FF0(s32 arg0) {
     BattleActor **ppActors;
     BattleActor **ppSlot;
@@ -2100,7 +2028,7 @@ void func_800A9FF0(s32 arg0) {
         }
         if ((u32)(arg0 - 0x13) >= 0xC) {
             if ((*ppSlot)->pSprites != NULL) {
-                BattleFreeAllSpriteBlocks(g_BattleBlockPool);
+                BattleFreeAllSpriteBlocks(g_BattleBlockPool, (*ppSlot)->pSprites);
                 BattleFreeSpriteBlocksByTag(g_BattleBlockPool, (*ppSlot)->pSprites, 0xFF);
                 BattleFreeModelSkeleton((*ppSlot)->pSprites);
                 (*ppSlot)->pMesh = NULL;
@@ -2108,7 +2036,7 @@ void func_800A9FF0(s32 arg0) {
             }
             BattleFreeActorBuffer(*ppSlot);
         } else if ((*ppSlot)->pSprites != NULL) {
-            BattleFreeAllSpriteBlocks(g_BattleBlockPool);
+            BattleFreeAllSpriteBlocks(g_BattleBlockPool, (*ppSlot)->pSprites);
             BattleFreeSpriteBlocksByTag(g_BattleBlockPool, (*ppSlot)->pSprites, 0xFF);
             HeapFree((*ppSlot)->pSprites);
         }
@@ -2135,7 +2063,6 @@ void func_800A9FF0(s32 arg0) {
         func_800A9FF0(arg0 * 2 + 0xE);
     }
 }
-#endif
 
 void BattleQueueActorCommand(u16 arg0, u16 arg1, void *arg2) {
     g_BattleCurrentActorSlot = arg0;
