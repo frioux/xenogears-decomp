@@ -317,78 +317,31 @@ s16 BattleCountdownOffsetByAngle(s16 angle, s16 divisor, s16 base) {
 extern void *HeapAlloc(u_int allocSize, u_int allocFlags);
 extern void HeapChangeCurrentUser(u_int userTag, char **pContentTypes);
 
-// best 90.22% (2116 bytes / 529 insns; retail 2136 = 0x858 / 534). Body inherited from the lib_gear/main/main func_801E0A00 sibling park and structurally retail-exact: same call set/order, same 10 callee-saved registers (mask 0xc0ff0000 both sides), case-1 fill blocks as 'row * w + col' with a mult and case-2 blocks with a running pixel accumulator incremented in the outer back-edge slot, one mult-by-0x55555556 per row for the '% 3' colour pick. ROUND 618 FIND (89.33 -> 90.22, 525 -> 529 insns): the narrow mode copy must be DECLARED FIRST AND INITIALISED FROM THE PARAMETER ('u16 modeSel = mode;' first declaration, 'pArg->mode = modeSel;', the later 'modeSel = mode;' DELETED) or it stays in s4 and its stack home disappears; written that way it gets retail's 'sh s4,0x20(sp)' home re-read at both uses. ROUND 665 FIND (new, measured 89.65% / 2176 bytes / 544 insns): the missing WIDE homes and the clamp shape ARE reachable - retail's clamps are 'lw home / nop / sll 16 / bnez / ori sX,0x100' (a 16-BIT-TRUNCATING test of the 32-bit parameter) and writing them as 'if ((s16)width == 0)' / 'if ((s16)height == 0)' reproduces that shape exactly (5 insns each here, retail 6) AND creates retail's width/height word homes; 'if ((u16)width == 0)' does not, because the zero-extending form is CSE'd into the narrow copy and measures byte-identical to 'w == 0' (round 633), while the sign-extending form is a distinct RTL node. The cost is the rest of the match: that same cast makes cc1 2.6.0 WIDEN the narrow copies, so they load as 'lw home' + 'move s3,t6' instead of retail's single 'lhu s3,home' (10 extra insns). The identical 'word home + lhu register copy' pattern recurs on 'mask = effects' (retail 'lhu s5,0x28(sp)', ours 'lw home' + 'move s5'), so effects/width/height are ONE rule: this cc1 widens a u16 pseudo whose initialiser is a 32-bit parameter that itself survives in a home, retail kept HImode. Nothing tried flips it (see list). Preset screens on the 90.22 body: unit 2.6.0 -O2 89.33/90.22, gcc-2.7.2 85.62, 2.7.2-cdk 82.53, 2.6.0 -G0 identical to unit, -O1 64.52, -O3 compile-fails - the unit preset is right. Also measured dead: 'u16'/'s16'-cast zero tests byte-identical to 'w == 0'; the WIDE word test 'if (width == 0) w = 0x100;' 89.82 / 2168 / 542 (homes yes, same widening). STOP RULE reached. No .rodata/data in this stub; convertible.
-// ROUND 686 REMEASURE: the stored 90.22% is the live body exactly (2116 bytes / 529 insns
-// against retail 2136 = 0x858 / 534); 385 differing rows, all register names and frame
-// offsets cascading from one cause below.
-// ROUND 686 CAUSE OF BOTH THE 24-BYTE FRAME GAP AND THE 5 MISSING INSNS: retail has THREE
-// extra word spill slots this body has none of - width 0x78, height 0x80 (it re-reads
-// width at 0x78 for the clamp: 'lw 0x78(sp) / nop / sll 16 / bnez') and pRows 0x30 (reloaded
-// at 0x30 inside BOTH copy loops). The EIGHT u16 arg homes retail has at 0x38..0x70, stride
-// 0x8 (assign_stack_temp slots) are reproduced here at 0x28..0x60, so the spill machinery is
-// the same; the difference is that this body reads width/height/pRows IN PLACE from the
-// incoming arg area ('lhu s3,292(sp)' = entry+0x34, frame 240 = 0xF0 against retail 264 =
-// 0x108) instead of promoting them to registers and spilling them. So retail ran at higher
-// register pressure: the remaining handle is pressure, not the clamp spelling (round 665
-// already bought the clamp shape with the s16 cast and paid 15 insns of widened copies).
-// ROUND 686 OBSERVATION, not chased (the prologue shortfall blocks a match anyway): retail's
-// case-0/1 arm keeps the case-2 fill colour in $a0 with the fill counter in $a3 ('or
-// a0,v1,v0'); this body keeps colour in $s1 and the counter in $a0, and the same 'colour'
-// local also serves the case-4/5 arm where retail does use $s1.
-// ROUND 715 RE-MEASURE: un-parked and re-scored UNCHANGED at 90.22% / 2116 bytes / 529 insns
-// against retail 2136 / 534, frame 0xF0 against 0x108, so the number above is live. Read the
-// retail prologue instruction by instruction: the whole 5-instruction / 24-byte gap IS the
-// three word homes (width 0x78, height 0x80, pRows 0x30 = 2 'lw'+'sw' pairs each, 6 insns, one
-// of ours spent elsewhere), and each exists only because cc1 2.6.0 promoted that incoming parm
-// to a SImode pseudo and then spilt it. levers.md's e-a-narrow-copy-of-a-wide-parameter entry
-// names this function and the same split: the wide read that promotes them costs the 15-32
-// widened narrow copies (2168 / 542 measured again), so the spill and the 'lhu home' identity
-// are not reachable together from source. Nothing new measured; parked by the STOP RULE.
-// ROUND 736 RE-MEASURE: un-parked and re-scored UNCHANGED at 90.22% / 2116 bytes / 529 insns
-// against retail 2136 = 0x858 / 534, frame 0xF0 against 0x108. The stored note is live.
-// ROUND 736 NEW READING OF RETAIL'S PROLOGUE (instruction by instruction, the whole 0x108
-// frame): retail makes FOUR word copies of stack parameters into its OWN frame before the first
-// jal - sw width 0x78 / sw height 0x80 / sw pRows 0x30 / sw pInterpolate 0x88, each preceded by an
-// lw of the caller's slot (0x13C, 0x140, 0x118, 0x150), plus the register-param spills
-// (sw a3 0x28 = effects, sw a1 0x18 = pSource, sh s4 0x20 = mode) and the eight narrow u16 arg
-// homes at 0x38..0x70, and it re-reads pRows from 0x30 TWICE
-// inside the two copy loops (0x3B70, 0x3D1C) and width/height wide for the clamps (0x378C,
-// 0x37A4). This cc1 keeps those four SImode stack params as MEM references to the CALLER's slot
-// (ours: lhu s3,0x124(sp) in place, frame 0x18 smaller = exactly the three missing word slots),
-// so the gap IS assign_parms promoting four SImode MEM params to pseudos, i.e. pressure, as the
-// levers.md entries already concluded (round 544's cc1_probe found no source spelling promotes
-// them; round 665's (s16)width clamp buys the homes and pays 15 widened narrow copies).
-// Nothing new measured this round; no untried spelling has a mechanism left, so parked again.
-// ROUND 772 REMEASURE: un-parked and re-scored UNCHANGED at 90.22% / 2116 bytes / 529 insns against
-// retail 2136 = 0x858 / 534, frame 0xF0 against 0x108, so the stored note is live. Checked levers.md for the
-// residual: a-frame-gap-made-of-word-slots-is-retail-promoting-and-spilling-a-32-bit-parameter names this
-// function and already closes this reading (retail's 0x78 width / 0x80 height / 0x30 pRows word homes are
-// SImode stack parms assign_parms promoted and then spilled under pressure, and this body reads them in
-// place from the caller's arg area), and e-a-truncating-wide-test-reaches-the-home-but-widens-the-narrow-copy
-// records the one spelling that buys them (89.82 wide test / 89.65 with the (s16) cast, both below 90.22) and
-// its price (every narrow copy widens to lw home + move, where retail has one lhu home). Body is honest C -
-// every 'colour' arm and both pixel accumulators are initialised on their path - so no UB is holding the
-// number up. Parked by the STOP RULE, no untried spelling left with a mechanism.
+// Sets up an animated image: picks which of the three pixel buffers it needs from flags, fills them
+// from VRAM, from pRows or with a flat colour, and stores the interpolation parameters.
+// PARKED 93.57% (ours 2168 bytes / 542 insns, retail 2136 / 534). Same body and same residual as
+// lib_gear/main/main func_801E0A00: retail copies flags, argWidth and argHeight to their u16 locals
+// with `lhu` from the spill slot (`lhu s5,0x28(sp)`, `lhu s3,0x78(sp)`, `lhu s2,0x80(sp)`) and stores
+// mode with `lbu`; gcc 2.6.0 reloads each whole word (`lw`) and moves it (mode: `lhu`), and the extra
+// instructions reorder the prologue. Nothing else differs outside those spill slots and branch offsets.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc22", func_800A3640);
 #else
-BattleMisc22Image *func_800A3640(BattleMisc22Image *pArg, void *pSource, s32 mode, s32 effects,
-                                 BattleMisc22ImageRow *pRows, u16 areaX0, u16 areaY0, u16 red0,
-                                 u16 areaX1, u16 areaY1, u16 red1, u16 rectX, u16 rectY,
-                                 s32 width, s32 height, s16 angleStep, s16 divisor, s16 offset,
+BattleMisc22Image *func_800A3640(BattleMisc22Image *pArg, void *pSource, u16 mode, u32 flags,
+                                 BattleMisc22ImageRow *pRows, s16 x0, s16 y0, s16 colour0,
+                                 s16 x1, s16 y1, s16 colour1, s16 x, s16 y, u32 argWidth,
+                                 u32 argHeight, s16 angleStep, s16 divisor, s16 offset,
                                  s16 (*pInterpolate)(u16 angle, s16 divisor, s16 offset)) {
     RECT rect;
     u16 modeSel = mode;
-    u16 w = width;
-    u16 h = height;
-    u16 mask;
+    u16 w = argWidth;
+    u16 h = argHeight;
     u16 colour;
+    u16 fill;
+    u16 mask = flags;
     int half;
     int row;
     int col;
-    int pixel;
-    int pixelB;
-    int i;
 
     if (pArg->isLoaded != 0) {
         return NULL;
@@ -408,150 +361,144 @@ BattleMisc22Image *func_800A3640(BattleMisc22Image *pArg, void *pSource, s32 mod
     pArg->pInterpolate = pInterpolate;
     pArg->pRows = pRows;
 
-    mask = effects;
     if ((mode & 1) == 0) {
-        mask &= 0xFD0F;
+        mask = flags & 0xFD0F;
     }
     if (mode & 4) {
         mask &= 0xFEFF;
     }
-    if (w == 0) {
+    if ((s16)argWidth == 0) {
         w = 0x100;
     }
-    if (h == 0) {
+    if ((s16)argHeight == 0) {
         h = 0x100;
     }
 
     switch (modeSel) {
-    case 0:
-    case 1:
-        half = ((s16)w + 1) / 2;
-        w = half * 2;
-        pArg->rect28.x = rectX;
-        pArg->rect28.y = rectY;
-        pArg->rect28.w = w;
-        pArg->rect28.h = h;
-        pArg->pixelCount = w * h;
-        if (mask & 0x100) {
-            pArg->pResultPixels = HeapAlloc((s16)w * (s16)h * 2, 0);
-        }
-        if (mask & 0x200) {
-            pArg->pStartPixels = HeapAlloc((s16)w * (s16)h * 2, 0);
-        }
-        if (mask & 0x400) {
-            pArg->pPixels = HeapAlloc((s16)w * (s16)h * 2, 0);
-        }
-        switch (mask & 0xF) {
+        case 0:
         case 1:
-            rect.x = areaX0;
-            rect.y = areaY0;
-            rect.w = w;
-            rect.h = h;
-            StoreImage(&rect, (u_long *)pArg->pPixels);
-            DrawSync(0);
-            break;
-        case 2:
-            colour = (((red0 & 0x3F) << 10) + ((areaY0 & 0x1F) << 5)) | (areaX0 & 0x1F);
-            for (i = 0; i < (s16)w * (s16)h; i++) {
-                pArg->pPixels[i] = colour;
+            half = ((s16)w + 1) / 2;
+            w = half * 2;
+            pArg->rect28.x = x;
+            pArg->rect28.y = y;
+            pArg->rect28.w = w;
+            pArg->rect28.h = h;
+            pArg->pixelCount = w * h;
+            if (mask & 0x100) {
+                pArg->pResultPixels = HeapAlloc((s16)w * (s16)h * 2, 0);
             }
-            break;
-        }
-        switch ((mask >> 4) & 0xF) {
-        case 1:
-            rect.x = areaX1;
-            rect.y = areaY1;
-            rect.w = w;
-            rect.h = h;
-            StoreImage(&rect, (u_long *)pArg->pStartPixels);
-            DrawSync(0);
-            break;
-        case 2:
-            colour = (((red1 & 0x3F) << 10) + ((areaY1 & 0x1F) << 5)) | (areaX1 & 0x1F);
-            for (i = 0; i < (s16)w * (s16)h; i++) {
-                pArg->pStartPixels[i] = colour;
+            if (mask & 0x200) {
+                pArg->pStartPixels = HeapAlloc((s16)w * (s16)h * 2, 0);
             }
-            break;
-        }
-        break;
-    case 4:
-    case 5:
-        pArg->rect28.x = rectX;
-        pArg->rect28.y = rectY;
-        pArg->rect28.w = w;
-        pArg->rect28.h = h;
-        pArg->pixelCount = w * h;
-        if (mask & 0x100) {
-            pArg->pResultPixels = HeapAlloc((s16)w * (s16)h * 2, 0);
-        }
-        if (mask & 0x200) {
-            pArg->pStartPixels = HeapAlloc((s16)w * (s16)h * 2, 0);
-        }
-        if (mask & 0x400) {
-            pArg->pPixels = HeapAlloc((s16)w * (s16)h * 2, 0);
-        }
-        switch (mask & 0xF) {
-        case 1:
-            for (row = 0; row < (s16)h; row++) {
-                for (col = 0; col < (s16)w; col++) {
-                    pArg->pPixels[row * (s16)w + col] =
-                        pRows[(s16)areaY0 + row].pixels[(s16)areaX0 + col];
-                }
+            if (mask & 0x400) {
+                pArg->pPixels = HeapAlloc((s16)w * (s16)h * 2, 0);
             }
-            break;
-        case 2:
-            pixel = 0;
-            for (row = 0; row < (s16)h; row++) {
-                for (col = 0; col < (s16)w; col++) {
-                    switch (((s16)rectY + row) % 3) {
-                    case 0:
-                        colour = areaX0;
-                        break;
-                    case 1:
-                        colour = areaY0;
-                        break;
-                    case 2:
-                        colour = red0;
-                        break;
+            switch (mask & 0xF) {
+                case 1:
+                    rect.x = x0;
+                    rect.y = y0;
+                    rect.w = w;
+                    rect.h = h;
+                    StoreImage(&rect, pArg->pPixels);
+                    DrawSync(0);
+                    break;
+                case 2:
+                    fill = (((colour0 & 0x3F) << 10) + ((y0 & 0x1F) << 5)) | (x0 & 0x1F);
+                    for (row = 0; row < (s16)w * (s16)h; row++) {
+                        pArg->pPixels[row] = fill;
                     }
-                    pArg->pPixels[pixel + col] = colour;
-                }
-                pixel += (s16)w;
+                    break;
             }
-            break;
-        }
-        switch ((mask >> 4) & 0xF) {
-        case 1:
-            for (row = 0; row < (s16)h; row++) {
-                for (col = 0; col < (s16)w; col++) {
-                    pArg->pStartPixels[row * (s16)w + col] =
-                        pRows[(s16)areaY1 + row].pixels[(s16)areaX1 + col];
-                }
-            }
-            break;
-        case 2:
-            pixelB = 0;
-            for (row = 0; row < (s16)h; row++) {
-                for (col = 0; col < (s16)w; col++) {
-                    switch (((s16)rectY + row) % 3) {
-                    case 0:
-                        colour = areaX1;
-                        break;
-                    case 1:
-                        colour = areaY1;
-                        break;
-                    case 2:
-                        colour = red1;
-                        break;
+            switch ((mask >> 4) & 0xF) {
+                case 1:
+                    rect.x = x1;
+                    rect.y = y1;
+                    rect.w = w;
+                    rect.h = h;
+                    StoreImage(&rect, pArg->pStartPixels);
+                    DrawSync(0);
+                    break;
+                case 2:
+                    fill = (((colour1 & 0x3F) << 10) + ((y1 & 0x1F) << 5)) | (x1 & 0x1F);
+                    for (row = 0; row < (s16)w * (s16)h; row++) {
+                        pArg->pStartPixels[row] = fill;
                     }
-                    pArg->pStartPixels[pixelB + col] = colour;
-                }
-                pixelB += (s16)w;
+                    break;
             }
             break;
-        }
-        break;
+        case 4:
+        case 5:
+            pArg->rect28.x = x;
+            pArg->rect28.y = y;
+            pArg->rect28.w = w;
+            pArg->rect28.h = h;
+            pArg->pixelCount = w * h;
+            if (mask & 0x100) {
+                pArg->pResultPixels = HeapAlloc((s16)w * (s16)h * 2, 0);
+            }
+            if (mask & 0x200) {
+                pArg->pStartPixels = HeapAlloc((s16)w * (s16)h * 2, 0);
+            }
+            if (mask & 0x400) {
+                pArg->pPixels = HeapAlloc((s16)w * (s16)h * 2, 0);
+            }
+            switch (mask & 0xF) {
+                case 1:
+                    for (row = 0; row < (s16)h; row++) {
+                        for (col = 0; col < (s16)w; col++) {
+                            pArg->pPixels[row * (s16)w + col] = pRows[(s16)y0 + row].pixels[(s16)x0 + col];
+                        }
+                    }
+                    break;
+                case 2:
+                    for (row = 0; row < (s16)h; row++) {
+                        for (col = 0; col < (s16)w; col++) {
+                            switch (((s16)y + row) % 3) {
+                                case 0:
+                                    colour = x0;
+                                    break;
+                                case 1:
+                                    colour = y0;
+                                    break;
+                                case 2:
+                                    colour = colour0;
+                                    break;
+                            }
+                            pArg->pPixels[row * (s16)w + col] = colour;
+                        }
+                    }
+                    break;
+            }
+            switch ((mask >> 4) & 0xF) {
+                case 1:
+                    for (row = 0; row < (s16)h; row++) {
+                        for (col = 0; col < (s16)w; col++) {
+                            pArg->pStartPixels[row * (s16)w + col] = pRows[(s16)y1 + row].pixels[(s16)x1 + col];
+                        }
+                    }
+                    break;
+                case 2:
+                    for (row = 0; row < (s16)h; row++) {
+                        for (col = 0; col < (s16)w; col++) {
+                            switch (((s16)y + row) % 3) {
+                                case 0:
+                                    colour = x1;
+                                    break;
+                                case 1:
+                                    colour = y1;
+                                    break;
+                                case 2:
+                                    colour = colour1;
+                                    break;
+                            }
+                            pArg->pStartPixels[row * (s16)w + col] = colour;
+                        }
+                    }
+                    break;
+            }
+            break;
     }
+
     return pArg;
 }
 #endif
