@@ -1229,9 +1229,26 @@ typedef struct {
     /* 0x04 */ u8 unk4[0x1C];
 } BattleSpot; // Size: 0x20
 
+// Where a tag's slot stands, on the party side and on the enemy side.
+typedef struct {
+    /* 0x0 */ u16 x;
+    /* 0x2 */ u16 z;
+    /* 0x4 */ u16 enemyX;
+    /* 0x6 */ u16 enemyZ;
+} BattleSlotHome; // Size: 0x8
+
+// g_BattleCharSlotUsage, one record per (tag + side offset).
+typedef struct {
+    /* 0x0 */ u8 users;
+    /* 0x1 */ u8 spots; // mask of taken spots
+    /* 0x2 */ u8 unk2[2];
+} BattleCharSlot; // Size: 0x4
+
+extern BattleCharSlot g_BattleCharSlots[] __asm__("g_BattleCharSlotUsage");
+
 typedef struct {
     /* 0x000 */ BattleSpot spots[8];
-    /* 0x100 */ u8 home[8][8];
+    /* 0x100 */ BattleSlotHome home[8]; // indexed by tag
     /* 0x140 */ u8 paths[8][8][8]; // [from tag][to tag][step], 0xFF ends a path
 } BattleSlotLayout;
 
@@ -1479,54 +1496,47 @@ void func_80087EDC(u8 arg0, u8 arg1) {
 }
 #endif
 
-// PARKED 98.64%, 504 bytes / 126 insns (retail 500 / 125). One extra load-delay nop before
-// `sltiu s0,s0,3`, and the ladder's second test lands in $v0 where retail uses $v1. The
-// empty do/while (0) is a probe: without it the second record reload moves above the usage
-// store (89.2, 500 bytes). The home table typed as x/y/x2/y2 rows was the step from 97.8.
+// PARKED 88.8%, 500 bytes / 125 insns (retail 500 / 125), no probe. Typed slot, character-slot and
+// layout views give retail's size. Residual: retail stores 'users' before it reloads the tag for
+// 'spots' (ours hoists the reload above the store), and the ladder's second test is in v1 (ours
+// v0). A do/while (0) between the two stores fixes the order.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_800881B8);
 #else
-typedef struct { u16 x; u16 y; u16 x2; u16 y2; } SlotHomeRow;
-typedef struct { u8 pad[0x100]; SlotHomeRow row[1]; } SlotHomeTable;
 void func_800881B8(s32 arg0, s32 arg1) {
     u8 sel;
     u8 slot;
-    s32 ofsA;
-    s32 ofsB;
-    u16 param;
+    u8 other;
+    u8 to;
 
-    if (g_BattleSlotRecords[(u8)arg0 * 0x1C] == g_BattleSlotRecords[SlotRecordOffset(arg1)]) {
+    slot = arg0;
+    other = arg1;
+    if (g_BattleSlotPlaces[slot].tag == g_BattleSlotPlaces[other].tag) {
         return;
     }
-    if ((u8)arg1 < 3) {
+    if (other < 3) {
         sel = 0x18;
-        if ((u8)arg0 < 3) {
+        if (slot < 3) {
             sel = 0x10;
         }
     } else {
         sel = 0x10;
     }
-    ofsB = SlotRecordOffset(arg1);
-    if (g_BattleCharSlotUsage[(g_BattleSlotRecords[ofsB] + sel) << 2] != 0) {
+    if (g_BattleCharSlots[g_BattleSlotPlaces[other].tag + sel].users != 0) {
         return;
     }
-    slot = (u8)arg0;
     BattleReleaseCharSlot(slot);
-    ofsA = slot * 0x1C;
-    g_BattleSlotRecords[ofsA] = g_BattleSlotRecords[ofsB];
-    D_800C3EB5[ofsA] = 0;
-    g_BattleCharSlotUsage[(g_BattleSlotRecords[ofsA] + sel) << 2] = 1;
-    do {
-    } while (0);
-    D_800D301D[(g_BattleSlotRecords[ofsA] + sel) << 2] = 1;
+    g_BattleSlotPlaces[slot].tag = g_BattleSlotPlaces[other].tag;
+    g_BattleSlotPlaces[slot].spot = 0;
+    g_BattleCharSlots[g_BattleSlotPlaces[slot].tag + sel].users = 1;
+    g_BattleCharSlots[g_BattleSlotPlaces[slot].tag + sel].spots = 1;
     if (slot < 3) {
-        *(u16 *)(g_BattleSlotPositions + ofsA) = ((SlotHomeTable *)g_BattleSlotParamTable)->row[g_BattleSlotRecords[ofsA]].x;
-        param = ((SlotHomeTable *)g_BattleSlotParamTable)->row[g_BattleSlotRecords[ofsA]].y;
+        g_BattleSlotPlaces[slot].x = ((BattleSlotLayout *)g_BattleSlotParamTable)->home[g_BattleSlotPlaces[slot].tag].x;
+        g_BattleSlotPlaces[slot].z = ((BattleSlotLayout *)g_BattleSlotParamTable)->home[g_BattleSlotPlaces[slot].tag].z;
     } else {
-        *(u16 *)(g_BattleSlotPositions + ofsA) = ((SlotHomeTable *)g_BattleSlotParamTable)->row[g_BattleSlotRecords[ofsA]].x2;
-        param = ((SlotHomeTable *)g_BattleSlotParamTable)->row[g_BattleSlotRecords[ofsA]].y2;
+        g_BattleSlotPlaces[slot].x = ((BattleSlotLayout *)g_BattleSlotParamTable)->home[g_BattleSlotPlaces[slot].tag].enemyX;
+        g_BattleSlotPlaces[slot].z = ((BattleSlotLayout *)g_BattleSlotParamTable)->home[g_BattleSlotPlaces[slot].tag].enemyZ;
     }
-    *(u16 *)(D_800C3EC0 + ofsA) = param;
 }
 #endif
 
