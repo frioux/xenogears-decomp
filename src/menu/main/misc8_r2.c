@@ -270,81 +270,8 @@ void MenuFreeUnk42CPanel(void) {
     HeapFree(g_Menu->pDressingRoom->pItemsData);
 }
 
-/* 94.65% under this unit's XenoMenu260 (gcc 2.6.0): 996 vs retail 1004 bytes, 249 vs
-   251 insns, round 428. THE HEADLINE USED TO READ 97.17 - that number is gcc 2.7.2
-   (Default) and this unit was moved to 2.6.0 on purpose in round 421, trading this park
-   for MenuSetAllPrimsShadingMode (100.00 only on 2.6.0). 94.65 is the number to work from here; see
-   SPLIT below if the trade is ever revisited.
-   Body shape is settled: nested if (outer test POSITIVE, inner test `!= 0`) so
-   the two fail paths sit out of line where retail has them.
-   SOLVED in round 406, each measured, and all still in the live body:
-   - `(u16)(u16)(x + 0x28) & 0xFFF8` gives retail's SINGLE `andi a1,a1,0xfff8`. A bare
-     `(u16)(x + 0x28) & 0xFFF8` inside a loop whose trip count bounds x lets cc1 prove
-     the sum is 16-bit, so it emits `li t0,-8` + `and` AND a second `andi` for
-     the u16 parameter truncation (4 surplus insns, 95.44). The cast on the SUM
-     defeats the fold; a u16 local holding the sum works too, a u16 local
-     holding x does not (the subreg is seen through).
-   - `(i / 2) * 0x10 | 0xE` (not `+ 0xE`) gives retail's `ori s0,s0,0xe`, and
-     the `andi s0,s0,0xffff` truncation stays 0xffff.
-   - separate `displayFlags` and `itemShade` locals instead of mutating one flag
-     variable: retail keeps the byte in $v1 and writes the masked value to $s0
-     (`andi s0,v1,0x80`); one mutable variable gives `andi s0,s0,0x80`.
-   RESIDUAL, all measured on this body:
-   a) one surplus `nop`: after `lw v1,0x42C(v1)` retail fills the load-delay
-      slot with the /10 magic `lui a0,0xcccc` and keeps it in $a0 with the
-      dividend in $v0, coalescing `mfhi v0`; this body materialises the magic
-      later in $v0 and lands the HI in $t0. permute.sh 1447 iterations,
-      base=715 best=715, so not a register shuffle.
-   b) eight `addu` operand flips, consistently MIRRORED: retail is base-first at
-      the four `rows[k].field` store sites and index-first at the four
-      `&rows[k]` argument sites; this body is the exact opposite in both groups,
-      so no single spelling flips them together. A pointer local for
-      g_Menu->pItemRows is the known trap (it hoists the pool load, lever
-      b-inplace round 396); the double-negated offset moves only the store group.
-   c) `andi a1,a1,0xfff8` comes one instruction early: retail emits it after the
-      y `sll`/`ori` pair, here before.
-   UNDER 2.6.0 THE RESIDUAL IS REGISTER ALLOCATION, NOT SPELLING. Retail keeps arg0 in
-   $s6 and recomputes the row index twice per iteration (`sll v0,s6,1; addu v1,v0,s2` at
-   0x15620, then `sll s1,s6,1; addu s1,s1,s2` at 0x156C8); 2.6.0 keeps arg0 in $s0 and
-   strength-reduces the index into $s4 (`sll s4,s0,1` in the preheader, `addiu s4,s4,1`
-   in the latch delay slot), which is exactly where the two missing instructions are.
-   That one choice also reorders the prologue saves (retail: s6 first, then s8..s0
-   descending; 2.6.0: s0 first, then s8..s2 with s1 last in the HeapAlloc delay slot)
-   and cascades into every temp register, so it is not a spelling the source can reach.
-   MEASURED THIS ROUND: gcc-2.7.2-cdk-psx 92.76 (worse), 2.6.0 -O1 59.62, -O3 94.65
-   (identical to -O2, so no -O level helps), and `x = (i & 1) * 0x88` - copying the
-   `andi v1,s2,0x1` retail uses for rect.x - is WORSE at 93.75% / 245 insns, because it
-   derives x and y from one index and loses four instructions.
-   RESIDUAL beyond the allocation:
-   a) eight addu operand swaps, consistently MIRRORED: retail is base-first at the four
-      `rows[k].field` store sites and index-first at the four `&rows[k]` argument sites;
-      this body is the reverse in both groups. Lever a-empty-do-while-block-nudges
-      records the same cc1 2.6.0 behaviour for `base + i * STRIDE` with a base loaded at
-      the use site and lists six spellings that all stay offset-first, so this is cc1's
-      address legitimisation, not the source. A pointer local for g_Menu->pItemRows is
-      the known trap (it hoists the pool load). The one spelling NOT yet measured for the
-      four store sites is lever c-pointer-from-memory-paren-sum-is-base-first, i.e.
-      `((MenuString*)((u8*)g_Menu->pItemRows + i * sizeof(MenuString)))->width`; start
-      there. It cannot make this function match on its own, see below.
-   b) `andi a1,a1,0xfff8` comes one instruction early: retail emits it after the y
-      `sll`/`ori` pair, here before.
-   Under 2.7.2 (round 406) the same body was 97.17% with only (a) plus one surplus nop,
-   and permute.sh ran 1447 iterations to base=715 best=715, so neither residual is a
-   register shuffle.
-   SPLIT: under Default (2.7.2) this body scores 97.17 and the register set matches
-   retail's, i.e. this function really is 2.7.2 code sitting in a 2.6.0 unit. Splitting
-   its range out of config/menu.yaml like menu/main/misc11_r2_260 would buy 2.5 points
-   but not a match, so it is not worth a unit split on its own.
-*/
-
-// 94.84% (996 b vs retail 1004, 249 vs 251 insns). Residual: cse1 shares one 'arg0 * 2' pseudo across
-// the loop, so loop.c hoists it and reduces 'arg0 * 2 + i' to a biv (sll s4,s0,1 / addiu s4,s4,1);
-// retail re-forms 'sll _,s6,1; addu _,_,s2' twice per iteration and keeps one register fewer for it.
-// An empty do { } while (0) before the '>= 0x64' clamp gives 251 insns but 89.72% (still hoisted).
-// Single- or two-local index variables, ternary/if spellings and dead code are all worse or inert.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc8_r2", func_801DA5BC);
-#else
+// Builds the strings and quads of the sixteen item rows shown from row `arg0` on, and clears
+// the id or the quantity of an inventory slot whose other half is zero.
 void func_801DA5BC(s32 arg0) {
     u8 digitCodes[4];
     u8 text[8];
@@ -354,6 +281,7 @@ void func_801DA5BC(s32 arg0) {
     u8 itemShade;
     u8 displayFlags;
     s32 x;
+    s32 y;
     s32 i;
 
     pWorkspace = HeapAlloc(0x3F6, 0);
@@ -362,40 +290,42 @@ void func_801DA5BC(s32 arg0) {
     for (i = 0; i < 0x10; i++) {
         if (g_GameState.itemIDs[arg0 * 2 + i] != 0) {
             if (g_GameState.itemQuantities[arg0 * 2 + i] != 0) {
-                    if (g_GameState.itemQuantities[arg0 * 2 + i] >= 0x64) {
-                        g_GameState.itemQuantities[arg0 * 2 + i] = 0x63;
-                    }
-                    g_Menu->pItemRows->itemNameStrings[i].width =
-                        SystemRenderStringEntry(GetItemName(g_GameState.itemIDs[arg0 * 2 + i]), pWorkspace, 0x24, 0);
-                    tens = g_GameState.itemQuantities[arg0 * 2 + i] / 10;
-                    digitCodes[0] = tens != 0 ? tens + 0x10 : 0xC3;
-                    digitCodes[2] = g_GameState.itemQuantities[arg0 * 2 + i] % 10 + 0x10;
-                    SystemDecodeGlyphCodesN((u16*)digitCodes, text, 2);
-                    g_Menu->pItemRows->itemQuantityStrings[i].width =
-                        SystemRenderStringEntry(text, pWorkspace, 0x24, 1);
-                    rect.x = 0x180 + (i & 1) * 0x18;
-                    rect.y = 0x80 + (i / 2) * FONT_LETTER_HEIGHT;
-                    rect.w = 0x28;
-                    rect.h = FONT_LETTER_HEIGHT;
-                    LoadImage(&rect, (u_long*)pWorkspace);
-                    DrawSync(0);
-                    displayFlags = g_Menu->pDressingRoom->pItemsData[g_GameState.itemIDs[arg0 * 2 + i]].displayFlags;
-                    if ((displayFlags & 0x20) && (g_ShopIndex == 0)) {
-                        itemShade = 0;
-                    } else {
-                        itemShade = displayFlags & 0x80;
-                    }
-                    MenuSetStringPrimitives(&g_Menu->pItemRows->itemNameStrings[i], i, 0x80, itemShade | 1);
-                    MenuSetStringPrimitives(&g_Menu->pItemRows->itemQuantityStrings[i], i, 0x80, itemShade | 2);
-                    x = (i % 2) * 0x88;
-                    MenuSetQuadVertices(g_Menu->pItemRows->itemNameStrings[i].vertices, (u16)(x + 0x28) & 0xFFF8,
-                                        (i / 2) * 0x10 | 0xE, g_Menu->pItemRows->itemNameStrings[i].width,
-                                        FONT_LETTER_HEIGHT);
-                    MenuSetQuadVertices(g_Menu->pItemRows->itemQuantityStrings[i].vertices, (u16)(x + 0x90) & 0xFFF8,
-                                        (i / 2) * 0x10 | 0xE, g_Menu->pItemRows->itemQuantityStrings[i].width,
-                                        FONT_LETTER_HEIGHT);
-                    g_Menu->pItemRows->itemNameStrings[i].renderContext = *(u8*)&g_Menu->renderContext;
-                    g_Menu->pItemRows->itemQuantityStrings[i].renderContext = *(u8*)&g_Menu->renderContext;
+                if (g_GameState.itemQuantities[arg0 * 2 + i] >= 0x64) {
+                    g_GameState.itemQuantities[arg0 * 2 + i] = 0x63;
+                }
+                g_Menu->pItemRows->itemNameStrings[i].width =
+                    SystemRenderStringEntry(GetItemName(g_GameState.itemIDs[arg0 * 2 + i]), pWorkspace, 0x24, 0);
+                tens = g_GameState.itemQuantities[arg0 * 2 + i] / 10;
+                digitCodes[0] = tens != 0 ? tens + 0x10 : 0xC3;
+                digitCodes[2] = g_GameState.itemQuantities[arg0 * 2 + i] % 10 + 0x10;
+                SystemDecodeGlyphCodesN((u16*)digitCodes, text, 2);
+                g_Menu->pItemRows->itemQuantityStrings[i].width =
+                    SystemRenderStringEntry(text, pWorkspace, 0x24, 1);
+                rect.x = 0x180 + (i & 1) * 0x18;
+                rect.y = 0x80 + (i / 2) * FONT_LETTER_HEIGHT;
+                rect.w = 0x28;
+                rect.h = FONT_LETTER_HEIGHT;
+                LoadImage(&rect, (u_long*)pWorkspace);
+                DrawSync(0);
+                displayFlags = g_Menu->pDressingRoom->pItemsData[g_GameState.itemIDs[arg0 * 2 + i]].displayFlags;
+                if ((displayFlags & 0x20) && (g_ShopIndex == 0)) {
+                    itemShade = 0;
+                } else {
+                    itemShade = displayFlags & 0x80;
+                }
+                MenuSetStringPrimitives(&g_Menu->pItemRows->itemNameStrings[i], i, 0x80, itemShade | 1);
+                MenuSetStringPrimitives(&g_Menu->pItemRows->itemQuantityStrings[i], i, 0x80, itemShade | 2);
+                y = i / 2;
+                x = (i % 2) * 0x88;
+                y = y * 0x10 | 0xE;
+                MenuSetQuadVertices(g_Menu->pItemRows->itemNameStrings[i].vertices, ((x + 0x28) >> 3) << 3,
+                                    y, g_Menu->pItemRows->itemNameStrings[i].width,
+                                    FONT_LETTER_HEIGHT);
+                MenuSetQuadVertices(g_Menu->pItemRows->itemQuantityStrings[i].vertices, ((x + 0x90) >> 3) << 3,
+                                    y, g_Menu->pItemRows->itemQuantityStrings[i].width,
+                                    FONT_LETTER_HEIGHT);
+                g_Menu->pItemRows->itemNameStrings[i].renderContext = *(u8*)&g_Menu->renderContext;
+                g_Menu->pItemRows->itemQuantityStrings[i].renderContext = *(u8*)&g_Menu->renderContext;
                 g_Menu->pItemRows->shouldRenderRows[i] = 1;
             } else {
                 g_GameState.itemIDs[arg0 * 2 + i] = 0;
@@ -409,16 +339,6 @@ void func_801DA5BC(s32 arg0) {
     HeapFree(pWorkspace);
     g_Menu->pManager->shouldRenderUnk42C = 1;
 }
-#endif
-
-
-
-
-
-
-
-
-
 
 void MenuBuildItemPrims(s32 arg0, s32 arg1) {
     MenuShopItem* pItem;
