@@ -11,11 +11,12 @@ used; macros from include/ are not looked at. The planner
 
 Kinds (AGENTS.md section 6); only what can be told mechanically, so a dead store
 or a dead conditional assignment is not found:
-  empty-do-while        do { } while (0);
+  empty-do-while        do { } while (0); with nothing, or only comments, inside
   nested-do-while       a do-while(0) whose whole body is another one (one per chain)
-  single-stmt-do-while  do { one assignment; } while (0), written outside a macro
-  identical-arms        if (c) S; else S;
-  volatile-cast         *(volatile T*)x, except a hardware register address
+  single-stmt-do-while  do { one statement; } while (0) with no break or continue, written
+                        outside a macro
+  identical-arms        if (c) S; else S; also without the else when S leaves and follows again
+  volatile-cast         *(volatile T*)x or *(T *volatile *)x, except a hardware register address
   double-negate         -(-x), - -x, and subtraction of a negation such as p - (-(i * 4))
   volatile-decl-read    a variable declared volatile, read as a statement: x; or (void)x;
   volatile-decl         a volatile RAM symbol declared in a .c file (not a pointer to volatile);
@@ -38,10 +39,7 @@ DEFINE = re.compile(r"^[ \t]*#[ \t]*define[ \t]+(\w+)(\([^)]*\))?(.*)$", re.M)
 DIRECTIVE = re.compile(r"^[ \t]*#.*$", re.M)
 TOKEN = re.compile(r"[A-Za-z_]\w*|0[xX][0-9A-Fa-f]+\w*|\d[\w.]*|\"\w*\"|<<=|>>=|->|\+\+|--|<<|>>|<=|>=|==|!=|&&|\|\|"
                    r"|[-+*/%&|^]=|\S")
-ASSIGN = {"=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>=", "++", "--"}
 OPEN, CLOSE = {"(", "[", "{"}, {")", "]", "}"}
-# inside a do-while body these mean it is more than one simple assignment
-KEYWORDS = {"if", "for", "while", "do", "switch", "return", "goto", "break", "continue"}
 FROM_MACRO = "\x01"  # suffixed to the `do` of an expanded macro
 
 
@@ -114,15 +112,17 @@ def only_do_while(body):
     return None
 
 
-def is_assignment(body):
-    if body.count(";") != 1 or body[-1] != ";" or "{" in body or KEYWORDS & {t.rstrip(FROM_MACRO) for t in body}:
-        return False
-    depth = 0
-    for t in body:
-        depth += (t in OPEN) - (t in CLOSE)
-        if depth == 0 and t in ASSIGN:
-            return True
-    return False
+def is_single_statement(body):
+    words = {t.rstrip(FROM_MACRO) for t in body}
+    return end_of_statement(body, 0) == len(body) and not words & {"break", "continue"}
+
+
+def leaves(arm):
+    """Whether the statement list `arm` ends in a jump."""
+    i = last = 0
+    while i < len(arm):
+        last, i = i, end_of_statement(arm, i)
+    return arm[last:last + 1] in (["return"], ["break"], ["continue"], ["goto"])
 
 
 def double_negation(toks, i):
@@ -188,11 +188,13 @@ def discarded_reads(toks, names):
 
 
 def volatile_cast(toks, i):
-    """toks[i:] is `(volatile T*)operand` and the operand is not a hardware register."""
-    if toks[i:i + 2] != ["(", "volatile"]:
-        return False
+    """toks[i:] is a cast to a pointer type with `volatile` anywhere in it, `(volatile T*)` or
+    `(T *volatile *)`, and its operand is not a hardware register."""
     j = match(toks, i)
-    if toks[j - 1] != "*" or j + 1 >= len(toks) or not re.match(r"[\w(&*]", toks[j + 1]):
+    cast = toks[i + 1:j]
+    if "volatile" not in cast or not all(re.match(r"[A-Za-z_]\w*$|\*$", t) for t in cast):
+        return False
+    if toks[j - 1] not in ("*", "volatile") or "*" not in cast or j + 1 >= len(toks) or not re.match(r"[\w(&*]", toks[j + 1]):
         return False
     operand = toks[j + 1:j + 3]
     return not any(re.match(r"0[xX][1Bb][Ff]80[1-9A-Fa-f][0-9A-Fa-f]{3}$", t) for t in operand)
@@ -216,15 +218,17 @@ def probes(toks):
                     j += 1
             elif all(x in (";", "{", "}") for x in body):
                 found.append("empty-do-while")
-            elif not t.endswith(FROM_MACRO) and is_assignment(body):
+            elif not t.endswith(FROM_MACRO) and is_single_statement(body):
                 found.append("single-stmt-do-while")
         elif t == "if" and toks[i + 1:i + 2] == ["("]:
             a = match(toks, i + 1) + 1
             b = end_of_statement(toks, a)
+            arm = unbraced(toks[a:b])
             if toks[b:b + 1] == ["else"]:
-                arm = unbraced(toks[a:b])
                 if arm not in ([], [";"]) and arm == unbraced(toks[b + 1:end_of_statement(toks, b + 1)]):
                     found.append("identical-arms")
+            elif leaves(arm) and toks[b:b + len(arm)] == arm:
+                found.append("identical-arms")
         elif t == "(" and volatile_cast(toks, i):
             found.append("volatile-cast")
         elif t in ("-", "-=") and double_negation(toks, i):

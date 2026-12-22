@@ -296,6 +296,7 @@ void GpuMemset(void *p, int value, int n) {
         *pByte++ = value;
 }
 
+// BIOS call stub.
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu_c", GPU_cw);
 
 int OpenTIM(u_long *addr) {
@@ -875,5 +876,6 @@ void SetFogNearFar(long a, long b, long h) {
     SetDQA(n);
     SetDQB(f);
 }
+// Two data words, not code.
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu_c", D_80048BBC);
 

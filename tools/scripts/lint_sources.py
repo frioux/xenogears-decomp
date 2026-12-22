@@ -28,6 +28,9 @@ Checks, all of which have cost real time in this repo:
    - an error that names neither the symbol nor the file.
 6. A `NON_MATCHING` block that is not the shape park.py writes: the tools would
    read its body as matched C.
+7. Inline assembly in a `.c` file (live or parked): an `asm volatile` block or a
+   register pinned with `asm("$N")`. Assembly belongs in a header macro that
+   reproduces a macro of the original source (AGENTS.md, section 6).
 
 Exit status is 1 if anything is found, so it can gate a commit.
 """
@@ -49,6 +52,8 @@ STUB_RE = re.compile(r'INCLUDE_ASM\(\s*"[^"]+"\s*,\s*(\w+)\s*\)')
 # helper has no symbol in retail, so splat never names it).
 EXTERN_DEF_RE = re.compile(
     r"^(?!static)[A-Za-z_][A-Za-z0-9_ \*]*?\b(\w+)\s*\([^;{(]*\)\s*\{", re.M)
+ASM_RE = re.compile(r"\b(?:__)?asm(?:__)?\s+(?:__)?volatile(?:__)?\b")
+PIN_RE = re.compile(r'\bregister\b[^;{}()=]*?\b(?:__)?asm(?:__)?\s*\(\s*"\$')
 ENTRY_RE = re.compile(r"(?m)^(\w+)\s*=\s*(0x[0-9A-Fa-f]+);")
 
 
@@ -64,7 +69,7 @@ def strip_comments(text):
                 unterminated = True
                 out.append(" " * (n - i))
                 break
-            out.append(" " * (j + 2 - i))
+            out.append(re.sub(r"[^\n]", " ", text[i:j + 2]))
             i = j + 2
         elif text.startswith("//", i):
             j = text.find("\n", i)
@@ -109,6 +114,13 @@ def main():
                   f"one INCLUDE_ASM line, '#else' (see tools/scripts/park.py)")
         code, unterminated = strip_comments(park.strip_parks(text))
         rel = src.relative_to(ROOT)
+        # 7. inline assembly, parked bodies included
+        source = strip_comments(text)[0]
+        for pattern, what in ((ASM_RE, "an inline asm block"), (PIN_RE, "a register pinned with asm")):
+            for m in pattern.finditer(source):
+                problems += 1
+                print(f"{rel}:{source.count(chr(10), 0, m.start()) + 1}: {what} "
+                      f"(match it as C, leave it INCLUDE_ASM, or use an original-source header macro)")
         if unterminated:
             problems += 1
             print(f"{rel}: a /* block comment never closes")

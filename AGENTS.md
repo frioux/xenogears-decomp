@@ -70,7 +70,7 @@ for running splat and the scripts on the host; the container has its own.
 | `tools/rounds/clone.sh` + `tools/rounds/brief.js` | the parallel-round harness: clone pool (`new`/`reset`/`merge`/`clean`) and the worker brief that carries the playbook and the mandatory gates. See section 7. |
 | `tools/scripts/not_c.py` | regenerate `config/not_c.tsv`, the functions that are not C (hand-written or SDK assembly, padding, data), by instruction evidence; splat's `Handwritten function` comment is not evidence (every GTE function has it). The planner skips them and the progress site reports a second "decompilable" figure without them. `make check` fails if the file is stale. |
 | `tools/scripts/probes.py` | list the live functions that hold a compiler-steering probe (section 6) that can be told mechanically (empty, nested or single-assignment `do { } while (0)`, identical `if`/`else` arms, `volatile` casts, `-(-x)`) in `reports/probes.tsv`; `--check` fails if the file is stale. The planner offers them as its `probe` class. Dead stores still need a reader. |
-| `tools/scripts/lint_sources.py` | scan `src/` for the two source mistakes that only surface as a confusing link error: a function that is both `INCLUDE_ASM`'d and defined in C, and an unclosed block comment. Run it before committing. |
+| `tools/scripts/lint_sources.py` | scan `src/` for source mistakes that only surface as a confusing link error (a function both `INCLUDE_ASM`'d and defined in C, an unclosed block comment, ...) and for inline assembly in `.c` files. `make check` runs it. |
 | `tools/scripts/check_bin.sh <bin>` | rebuild in matching mode and byte-check one output (~35 s). Use it when objdiff refuses to reach 100% for a function whose only difference is a relocation the linker resolves identically (a section-relative `.rodata` jump table against a named `jtbl_`). Leaves the tree in matching mode. |
 | `tools/scripts/permute.sh <unit> <Func> [--minutes N] [-j N]` | run [decomp-permuter](https://github.com/simonlindholm/decomp-permuter) on one function, parked or live: thousands of small random edits to the C, each compiled with the unit's compiler and scored against the original (0 = identical). For a body that is structurally right and a register or delay slot off. Prints `RESULT PERMUTER_ZERO\|BETTER\|NONE` and the best candidate's diff; port the change by hand and confirm with `diff_func.sh`. Fetches the permuter into `tools/decomp-permuter` (gitignored) on first use; needs report mode. `--minutes 0` only scores the body. On an arm64 host it runs native builds of the same `cc1`s (`tools/permuter-native/`, image built on first use) at about 7x the Rosetta speed on a 670-instruction function and 10-20x on smaller ones (roughly 70-250 candidates a second), so a 10-minute run is 40,000 to 150,000. `-j` defaults to every VM core; pass a smaller one when sharing the machine. |
 | `tools/scripts/cc1_equiv.py` | prove the permuter's native compilers emit byte for byte what `tools/gcc-*` emit, over every unit, parked body and a sample of mutated candidates. Run after changing `tools/permuter-native/`, a preset or a compiler. |
@@ -78,6 +78,7 @@ for running splat and the scripts on the host; the container has its own.
 | `tools/scripts/own_rodata.py <bin>/<unit>` | give an overlay unit its own switch jump tables so a C `switch` links (section "Switch jump tables in overlays"). |
 | `tools/scripts/ghidra_info.py <Func\|addr>` | whole-program facts from a headless Ghidra pass: inferred prototype, callers across all eleven binaries with the constants they pass, callees, globals, strings, and the struct offsets reached through each parameter or global. `--struct <global>` / `--struct-of <Func> paramN` aggregate offsets over every function touching that base; `--leaves [--bin B]` lists unmatched functions leaf-first; `--c` appends Ghidra's C (reading aid only). Reads `~/xw/ghidra-out` (`GHIDRA_OUT`), keyed by address, and re-resolves names from the current `symbol_addrs`, so it survives renames. |
 | `tools/ghidra/run.sh [bin ...]` | regenerate that database (~80 s for all eleven; needs Ghidra, `brew install ghidra`, and `build/out/*.elf` from a matching build). Only needed after a splat boundary change or a new overlay, not after renames. |
+| `tools/scripts/variants.py <unit> <Func> <dir-or-file>` | score many candidate bodies of one function (live or parked) against retail in one compiler run, with the unit's preset: one `*.c` file per variant, or one file with `//== name` markers. Exact matches first. Needs report mode; 900 variants of a small function take about 5 s. |
 | `tools/scripts/cc1_probe.sh <unit> <snippet.c> [--gcc NAME] [--opt -O2] [--gp -G0]` | compile a self-contained snippet with one unit's real cc1 and flags (parsed out of `build.ninja`, so it needs report mode) and print the assembly, then one `PROBE <sym> high=<reg> low=<reg>` line per symbol address the snippet takes. Answers "which register does this spelling put the `%hi` in?" in ~10 s without editing the unit; `tools/scripts/probe_example.c` is a worked example. |
 | `make shell` | bash inside the build container with the repo mounted |
 | `make extract DISC=...` | pull binaries out of a disc image |
@@ -345,6 +346,8 @@ tools/scripts/try_flags.sh slus_006.64/system/sound SoundSpuMemoryAllocateBlock 
     --gcc gcc-2.7.2-psx --opt -O3 --gp -G0
 ```
 
+A parked function is screened as parked; no need to un-park it.
+
 Pick a *discriminating* function — one that already matches 100% — and see whether
 the candidate reproduces it. This is how the scene establishes a toolchain
 (Crash 2's `docs/COMPILER.md` states the method; a version counts only when a
@@ -545,8 +548,12 @@ arguments after the GTE command and gcc materialises them in the entry block.
 - No inline assembly in game code, no `#pragma`s, no per-function compiler flags.
   A function either matches as C or stays `INCLUDE_ASM`. Assembly is allowed only
   inside a header macro that reproduces a macro of the original source: the Psy-Q
-  GTE macros (`include/psyq/inline_c.h`, `inline_o.h`) and the stack switch pair
-  `SetTempStack` / `ResetTempStack` (`include/system/temp_stack.h`).
+  GTE macros (`include/psyq/inline_c.h`, `inline_o.h`), the debug break
+  `pollhost()` (`include/psyq/libsn.h`), the stack switch pair `SetTempStack` /
+  `ResetTempStack` (`include/system/temp_stack.h`) and `STORE_RETURN_ADDRESS`
+  (`include/system/return_address.h`). Hand-written SDK assembly is never
+  transcribed into C. `lint_sources.py` (part of `make check`) rejects
+  `asm volatile` blocks and `register ... asm("$N")` locals in `src/`.
 - The source must be plausible: something a programmer could have written,
   directly or through a macro. `make check` passing is necessary, not sufficient.
   A construct whose only purpose is to steer the compiler is a probe: nested
@@ -630,15 +637,15 @@ and what the planner excludes and why. `INCLUDE_ASM` stubs by area in December 2
 
 | Area | Stubs | of which not C (`config/not_c.tsv`) |
 |---|---|---|
-| `src/slus_006.64/system` | 100 | 39 |
-| `src/battle` | 78 | 0 |
-| `src/field` | 63 | 0 |
-| `src/slus_006.64/psyq` | 51 | 35 |
-| `src/battling` | 49 | 7 |
-| `src/world_map` | 45 | 1 |
-| `src/menu` | 32 | 0 |
-| `src/lib_gear` | 13 | 0 |
-| `src/movie` | 9 | 0 |
+| `src/slus_006.64/psyq` | 85 | 81 |
+| `src/slus_006.64/system` | 68 | 42 |
+| `src/battle` | 49 | 0 |
+| `src/field` | 38 | 0 |
+| `src/battling` | 37 | 10 |
+| `src/world_map` | 26 | 2 |
+| `src/movie` | 5 | 0 |
+| `src/menu` | 4 | 0 |
+| `src/lib_gear` | 1 | 0 |
 | `src/gear_shop_menu` | 1 | 0 |
 
 `src/shop_menu` and `src/member_change_menu` have none. Beyond matching: recover names for

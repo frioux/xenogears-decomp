@@ -1,6 +1,7 @@
 #include "common.h"
 #include "main/main.h"
 #include "system/memory.h"
+#include "system/return_address.h"
 #include "system/archive.h"
 #include "system/controller.h"
 
@@ -87,10 +88,7 @@ void MainLoop(int errorCode) {
 
     // Error handler
     if (errorCode) {
-        asm volatile(
-            "move $t7, %0\n\t"
-            "sw $ra, 0($t7)\n\t"
-        :: "r"(&nCallerAddr));
+        STORE_RETURN_ADDRESS(&nCallerAddr);
         GameHandleError(errorCode, nCallerAddr);
     }
     

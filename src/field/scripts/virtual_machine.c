@@ -242,6 +242,12 @@ void FieldScriptVMHandlerExtendInstructionLimit(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
+// 99.28%, exact size: only the loop's closing branch differs (retail leaves a nop in its delay slot
+// and branches one instruction earlier). It matched only with an empty asm("") at the top of the
+// loop body. Lead: the original had something there that stopped loop.c, e.g. a debug-build macro.
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", FieldScriptVMRun);
+#else
 void FieldScriptVMRun(int maxInstructionCount) {
     int nInstructionCount;
     u_short nInstructionPointer;
@@ -251,15 +257,6 @@ void FieldScriptVMRun(int maxInstructionCount) {
     g_FieldScriptMaxInstructionCount = maxInstructionCount;
 
     for (nInstructionCount = 0; nInstructionCount < g_FieldScriptMaxInstructionCount; nInstructionCount++) {
-        /* TODO: delete this asm() when we hit 100% matching.
-         *
-         * The current working theory is that there was some debugging code injected here, most likely a break
-         * instruction, and they just changed the define to an empty string for the release build. This caused
-         * the loop optimization for this function to break, which is why you see a noop in the jump's delay
-         * slot. From all testing done with code structure and compiler arguments, this appears to be the only
-         * way to make the function match.
-         */
-        asm(ASM_BREAKPOINT);
         if (nInstructionCount > FIELD_SCRIPT_VM_INSTRUCTION_LIMIT) {
             if (g_FieldSystemMode == SYSTEM_PC_HARDDRIVE) {
                 func_800379C8(g_FieldScriptVMEventLoopErrorFormat, g_FieldCurActorIndex); // Error printing
@@ -286,6 +283,7 @@ void FieldScriptVMRun(int maxInstructionCount) {
     }
 
 }
+#endif
 
 // Two spellings are load-bearing for this match (100.00%, retail's exact 636 bytes / 159 insns):
 // 1. the loop pointer is a `volatile FieldActor*` - retail loads pActorData (0x4C) twice, a dead

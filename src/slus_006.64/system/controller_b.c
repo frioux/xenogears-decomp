@@ -4,6 +4,7 @@
 #include "psyq/libgpu.h"
 #include "psyq/pc.h"
 #include "system/memory.h"
+#include "psyq/libsn.h"
 
 extern u_char D_8005938C;
 extern int g_DebugTable;
@@ -210,7 +211,7 @@ void ControllerUpdate(void) {
     if (g_ControllerFrameCallback != 0)
         ((void (*)(void))g_ControllerFrameCallback)();
     if (g_DebugTable != -1 && g_ControllerDebugBreakEnabled != 0)
-        asm("break 0x400");
+        pollhost();
 }
 
 void ControllerSetDebugBreak(int value) {

@@ -942,7 +942,7 @@ void FieldUpdateActorRenderModes(void) {
 
 void FieldClearAndSwapOTagInternal(void) {
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD)
-        asm("break 0x400");
+        pollhost();
 
     g_FieldCurRenderContextIndex = (g_FieldCurRenderContextIndex + 1) % FIELD_RENDER_CONTEXT_COUNT;
     g_FieldCurRenderContext = &g_FieldRenderContexts[g_FieldCurRenderContextIndex];

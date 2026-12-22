@@ -14,8 +14,10 @@
 # flags are parsed out of build.ninja. Requires report mode
 # (`make objdiff-config`) for the reference object in expected/asm/.
 # Prints `<variant> <match %>` per candidate and exits 0 if one is 100.
+# A parked function is screened as parked (compiled with NON_MATCHING), as
+# diff_func.sh does; there is no need to un-park it first.
 set -euo pipefail
-[ $# -ge 2 ] || { sed -n '2,16p' "$0" >&2; exit 2; }
+[ $# -ge 2 ] || { sed -n '2,18p' "$0" >&2; exit 2; }
 unit=$1 func=$2; shift 2
 all=0; [ "$func" = "--all" ] && { all=1; func=; }
 gcc=''; opt=''; gp=''; cpu=''; maspsx=''; sweep=0
@@ -61,16 +63,22 @@ fi
 march() { case $1 in r*) echo $1 ;; *) echo "r$1" ;; esac; }
 
 obj=build/.try_flags.o
+# A parked function is only compiled under NON_MATCHING.
+defines=-DSKIP_ASM
+if [ -n "$func" ] && python3 -c 'import sys; sys.path.insert(0, "tools/scripts"); import park
+sys.exit(park.find(open(sys.argv[1]).read(), sys.argv[2]) is None)' "src/$unit.c" "$func"; then
+    defines="$defines -DNON_MATCHING"
+fi
 compile() { # gcc opt gp cpu maspsx
     docker run --rm -i --platform=linux/amd64 -v"$PWD":/xenogears-decomp ethos:latest /bin/bash -c '
         . /.venv/bin/activate
         set -e
-        mips-linux-gnu-cpp -Iinclude -I build -DSKIP_ASM $1 -o build/.try_flags.i "src/$2.c"
+        mips-linux-gnu-cpp -Iinclude -I build ${10} $1 -o build/.try_flags.i "src/$2.c"
         "tools/$3/cc1" $4 $5 $(echo $6 | sed "s/-mcpu=[^ ]*//") -o build/.try_flags.s build/.try_flags.i
         python3 tools/maspsx/maspsx.py $7 $8 -Iinclude -I build $4 $5 -march=$9 -mtune=$9 \
             -no-pad-sections -o build/.try_flags.o build/.try_flags.s >/dev/null 2>&1' -- \
         "$cpp_flags" "$unit" "$1" "$2" "$3" "$cc_flags" "$5" "$endian" "$(march "$4")" \
-        2>/dev/null || return 1
+        "$defines" </dev/null 2>/dev/null || return 1
 }
 score() {   # $1 = json path
     if [ $all -eq 1 ]; then

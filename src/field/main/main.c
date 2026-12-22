@@ -10,6 +10,7 @@
 #include "field/particles.h"
 #include "field/script_vm.h"
 #include "main/game.h"
+#include "psyq/libsn.h"
 
 extern int g_FrameDeltaTime;
 
@@ -520,7 +521,7 @@ void FieldMain(void) {
     GamePartySyncStreamedData();
     g_FieldStreamDataSize = HeapAlloc(4, 1);
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
-        asm("break 0x400");
+        pollhost();
         FieldInitializeDefaultParticleBanks(g_PlayerActorIndex);
         g_FieldDefaultParticleBanks[0].unk0 = 1;
         g_FieldDefaultParticleBanks[0].max = 0x10;
