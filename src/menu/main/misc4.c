@@ -7,10 +7,10 @@
 
 extern u8 g_MenuOverlayIndex;
 extern u_char MenuLoadGameFromCard(void);
-extern u_char MenuSaveGameToCard(u_char arg0);
+extern u_char MenuSaveGameToCard(u_char saveOnce);
 extern u_char MenuCopyCardSaveFile(void);
 extern u_char MenuEraseCardSaveFile(void);
-extern void MenuSetupPointerCursors(s32 arg0);
+extern void MenuSetupPointerCursors(s32 mode);
 extern void MenuHidePointerCursors(void);
 
 extern void MenuResetSlotSelection(void);
@@ -123,7 +123,7 @@ u_char MenuEraseCardSaveFile(void) {
     g_Menu->soundEffectsEnabled = 1;
     return result;
 }
-s32 MenuUpdateSubMenuChoice(u_char arg0) {
+s32 MenuUpdateSubMenuChoice(u_char saveOnce) {
     u_char result = 1;
     u8 choice;
 
@@ -146,7 +146,7 @@ s32 MenuUpdateSubMenuChoice(u_char arg0) {
         case 2:
             if (g_MenuOverlayIndex != choice) {
                 g_Menu->unk334 = 3;
-                if (MenuSaveGameToCard(arg0)) {
+                if (MenuSaveGameToCard(saveOnce)) {
                     result = 0;
                 }
             } else {
@@ -181,48 +181,48 @@ void MenuInitializePolyFt4(POLY_FT4* pPoly);
 void MenuSetFt4QuadVertices(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
 
 // Character info window: the LV/HP/MP label glyphs and the small portrait, then
-// the prim that holds them. arg5 picks the glyph/UV row, the prim width and the
+// the prim that holds them. isGear picks the glyph/UV row, the prim width and the
 // palette source (the character's own parity or its gear's).
-void MenuBuildCharacterLabelsAndPortrait(MenuCharacter* pCharacter, u_char characterIndex, u_char localIndex, s32 arg3, s32 arg4, u_char arg5) {
+void MenuBuildCharacterLabelsAndPortrait(MenuCharacter* pCharacter, u_char characterIndex, u_char localIndex, s32 positionsX, s32 positionsY, u_char isGear) {
     POLY_FT4* pPoly;
-    s32* pPositionsX = (s32*)arg3;
+    s32* pPositionsX = (s32*)positionsX;
     s32 i;
     u_short width;
     s32 textureX;
 
     pCharacter->descriptionStringsLength = 0;
     for (i = 0; i < MENU_LABEL_GLYPH_COUNT; i++) {
-        if (g_MenuCharacterLabelGlyphIds[arg5 * MENU_LABEL_GLYPH_COUNT + i] != MENU_LABEL_GLYPH_NONE) {
+        if (g_MenuCharacterLabelGlyphIds[isGear * MENU_LABEL_GLYPH_COUNT + i] != MENU_LABEL_GLYPH_NONE) {
             pCharacter->descriptionStringsLength += func_8002675C(
-                g_Menu->resources, g_MenuCharacterLabelGlyphIds[arg5 * MENU_LABEL_GLYPH_COUNT + i],
+                g_Menu->resources, g_MenuCharacterLabelGlyphIds[isGear * MENU_LABEL_GLYPH_COUNT + i],
                 &pCharacter->polysDescriptionStrings[pCharacter->descriptionStringsLength * 2],
                 g_Menu->renderContext,
                 pPositionsX[i],
-                localIndex * 0x38 + ((s32*)arg4)[i],
+                localIndex * 0x38 + ((s32*)positionsY)[i],
                 0x1000);
         }
     }
     func_8002675C(g_Menu->resources, localIndex + MENU_TEX_PORTRAIT_PARTY_MEMBER_1, pCharacter->polysPortraitSmall,
-                  g_Menu->renderContext, pPositionsX[9], localIndex * 0x38 + ((s32*)arg4)[9], 0x1000);
+                  g_Menu->renderContext, pPositionsX[9], localIndex * 0x38 + ((s32*)positionsY)[9], 0x1000);
     MenuInitializePolyFt4(&pCharacter->polysName[g_Menu->renderContext]);
     pCharacter->polysName[g_Menu->renderContext].tpage = GetTPage(0, 0, 0x180, 0);
-    if (arg5 == 0) {
+    if (isGear == 0) {
         pCharacter->polysName[g_Menu->renderContext].clut = characterIndex % 2 ? g_SystemPalette2 : g_SystemPalette1;
     } else {
         pCharacter->polysName[g_Menu->renderContext].clut =
             g_GameState.characters[characterIndex].gearId & 1 ? g_SystemPalette1 : g_SystemPalette2;
     }
-    width = arg5 * 24 + 0x48;
-    textureX = g_MenuNameTextureX[arg5 * 3 + localIndex];
+    width = isGear * 24 + 0x48;
+    textureX = g_MenuNameTextureX[isGear * 3 + localIndex];
     pPoly = &pCharacter->polysName[g_Menu->renderContext];
     MenuSetFt4QuadVertices(pPoly,
-                           pPositionsX[16], ((s32*)arg4)[16] + localIndex * 0x38,
+                           pPositionsX[16], ((s32*)positionsY)[16] + localIndex * 0x38,
                            (textureX << 2) & 0xFC,
-                           g_MenuNameTextureY[(arg5 * 3 + localIndex) * 4],
+                           g_MenuNameTextureY[(isGear * 3 + localIndex) * 4],
                            width, FONT_LETTER_HEIGHT);
 }
-void MenuBuildCharacterLevelDigits(MenuCharacter* pCharacter, u_char characterIndex, u_char localIndex, s32 arg3, s32 arg4) {
-    s32* pPositionsY = (s32*)arg4;
+void MenuBuildCharacterLevelDigits(MenuCharacter* pCharacter, u_char characterIndex, u_char localIndex, s32 positionsX, s32 positionsY) {
+    s32* pPositionsY = (s32*)positionsY;
     s32 i;
     u_short width;
     s32 textureX;
@@ -237,7 +237,7 @@ void MenuBuildCharacterLevelDigits(MenuCharacter* pCharacter, u_char characterIn
                 g_Menu->resources, digit,
                 &pCharacter->polysLevelString[pCharacter->levelStringLength * 2],
                 g_Menu->renderContext,
-                i * MENU_DIGIT_SPACING + ((s32*)arg3)[10],
+                i * MENU_DIGIT_SPACING + ((s32*)positionsX)[10],
                 localIndex * 0x38 + pPositionsY[10],
                 0x1000);
         }
@@ -246,15 +246,15 @@ void MenuBuildCharacterLevelDigits(MenuCharacter* pCharacter, u_char characterIn
     pCharacter->polys5F0PrimCount = 0;
 }
 
-void MenuBuildCharacterHpMpDigits(MenuCharacter* pCharacter, u_char characterIndex, u_char localIndex, s32 arg3, s32 arg4, u_char arg5) {
-    s32* pY = (s32*)arg4;
+void MenuBuildCharacterHpMpDigits(MenuCharacter* pCharacter, u_char characterIndex, u_char localIndex, s32 positionsX, s32 positionsY, u_char isGear) {
+    s32* pY = (s32*)positionsY;
     s32 glyphCount;
     s32 glyphBase;
     s32 i;
     s32 j;
     u_char digit;
 
-    if (arg5 == 0) {
+    if (isGear == 0) {
         MenuParseNumberToDigits(g_GameState.characters[characterIndex].hp);
         glyphCount = 3;
         glyphBase = 6;
@@ -269,10 +269,10 @@ void MenuBuildCharacterHpMpDigits(MenuCharacter* pCharacter, u_char characterInd
         if (digit != MENU_DIGIT_NONE) {
             pCharacter->hpStringLength += func_8002675C(g_Menu->resources, digit,
                 &pCharacter->polysHpString[pCharacter->hpStringLength * 2], g_Menu->renderContext,
-                i * MENU_DIGIT_SPACING + ((s32*)arg3)[12], localIndex * 0x38 + pY[12], 0x1000);
+                i * MENU_DIGIT_SPACING + ((s32*)positionsX)[12], localIndex * 0x38 + pY[12], 0x1000);
         }
     }
-    if (arg5 == 0) {
+    if (isGear == 0) {
         MenuParseNumberToDigits(g_GameState.characters[characterIndex].maxHp);
     } else {
         MenuParseNumberToDigits(g_GameState.gears[g_GameState.characters[characterIndex].gearId].maxHp);
@@ -283,11 +283,11 @@ void MenuBuildCharacterHpMpDigits(MenuCharacter* pCharacter, u_char characterInd
         if (digit != MENU_DIGIT_NONE) {
             pCharacter->maxHpStringLength += func_8002675C(g_Menu->resources, digit,
                 &pCharacter->polysMaxHpString[pCharacter->maxHpStringLength * 2], g_Menu->renderContext,
-                j * MENU_DIGIT_SPACING + ((s32*)arg3)[13], localIndex * 0x38 + pY[13], 0x1000);
+                j * MENU_DIGIT_SPACING + ((s32*)positionsX)[13], localIndex * 0x38 + pY[13], 0x1000);
             j++;
         }
     }
-    if (arg5 == 0) {
+    if (isGear == 0) {
         MenuParseNumberToDigits(g_GameState.characters[characterIndex].mp);
         pCharacter->mpStringLength = 0;
         for (i = 0; i < 2; i++) {
@@ -295,7 +295,7 @@ void MenuBuildCharacterHpMpDigits(MenuCharacter* pCharacter, u_char characterInd
             if (digit != MENU_DIGIT_NONE) {
                 pCharacter->mpStringLength += func_8002675C(g_Menu->resources, digit,
                     &pCharacter->polysMpString[pCharacter->mpStringLength * 2], g_Menu->renderContext,
-                    i * MENU_DIGIT_SPACING + ((s32*)arg3)[14], localIndex * 0x38 + pY[14], 0x1000);
+                    i * MENU_DIGIT_SPACING + ((s32*)positionsX)[14], localIndex * 0x38 + pY[14], 0x1000);
             }
         }
         MenuParseNumberToDigits(g_GameState.characters[characterIndex].maxMp);
@@ -305,17 +305,17 @@ void MenuBuildCharacterHpMpDigits(MenuCharacter* pCharacter, u_char characterInd
             if (digit != MENU_DIGIT_NONE) {
                 pCharacter->maxMpStringLength += func_8002675C(g_Menu->resources, digit,
                     &pCharacter->polysMaxMpString[pCharacter->maxMpStringLength * 2], g_Menu->renderContext,
-                    j * MENU_DIGIT_SPACING + ((s32*)arg3)[15], localIndex * 0x38 + pY[15], 0x1000);
+                    j * MENU_DIGIT_SPACING + ((s32*)positionsX)[15], localIndex * 0x38 + pY[15], 0x1000);
                 j++;
             }
         }
     }
 }
 
-void MenuBuildCharacterPrims(MenuCharacter* pCharacter, u_char arg1, u_char arg2, s32 arg3, s32 arg4, u_char arg5) {
-    MenuBuildCharacterLabelsAndPortrait(pCharacter, arg1, arg2, arg3, arg4, arg5);
-    MenuBuildCharacterLevelDigits(pCharacter, arg1, arg2, arg3, arg4);
-    MenuBuildCharacterHpMpDigits(pCharacter, arg1, arg2, arg3, arg4, arg5);
+void MenuBuildCharacterPrims(MenuCharacter* pCharacter, u_char characterId, u_char partySlot, s32 positionsX, s32 positionsY, u_char isGear) {
+    MenuBuildCharacterLabelsAndPortrait(pCharacter, characterId, partySlot, positionsX, positionsY, isGear);
+    MenuBuildCharacterLevelDigits(pCharacter, characterId, partySlot, positionsX, positionsY);
+    MenuBuildCharacterHpMpDigits(pCharacter, characterId, partySlot, positionsX, positionsY, isGear);
     pCharacter->shouldRender = 1;
     pCharacter->renderContext = g_Menu->renderContext;
 }

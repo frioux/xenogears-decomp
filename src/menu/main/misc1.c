@@ -12,7 +12,7 @@ extern u_char g_MenuMainTitleStringIds[]; // String IDs of the menu strings
 
 void MenuUploadStringTextures(MenuString* pStringList, u_char* pStringIdList, s32 yOffset, s32 count);
 
-u_char MenuRunSelectedChoice(u_char arg0);
+u_char MenuRunSelectedChoice(u_char choiceBase);
 void MenuRenderFrame(void);
 void MenuPlaySoundEffect(u_char soundEffectId);
 void MenuResetSelectionCursorFlags(void);
@@ -24,9 +24,9 @@ void MenuLoadStringsFromIds(s32 arg0, void* pArg1, void* pArg2, void* pArg3);
 void MenuRevealSelectionMenu(s32 arg0, void* pArg1);
 extern int ArchiveGetDiscNumber(void);
 void MenuWaitForDiscChange(u_char arg0);
-s32 MenuLoadWindow2Text(u_char a0, u_char a1, u_char a2);
+s32 MenuLoadWindow2Text(u_char textId, u_char secondTextId, u_char waitForChoice);
 void MenuStartOpenAnimation(void);
-void MenuSetupPointerCursors(s32 arg0);
+void MenuSetupPointerCursors(s32 mode);
 
 extern s32 g_MenuMainSelectionResourceIds[];
 extern u8 g_MenuMainRowStringIds[];
@@ -52,25 +52,25 @@ extern u8 g_MenuSavedMainMenuChoice;
 void MenuTweenCharacterWindows(s32 arg0, s32 arg1);
 
 void MenuStartCloseAnimation(void);
-void MenuFreeSubMenuPanels(u8 arg0);
+void MenuFreeSubMenuPanels(u8 choiceBase);
 void MenuFreeShoulderButtonUi(void);
-s32 MenuRunAbilityMenu(u_char arg0, u_char arg1);
-int MenuRunEquipMenu(u8 arg0, u8 arg1);
+s32 MenuRunAbilityMenu(u_char partySlot, u_char playOpenAnimation);
+int MenuRunEquipMenu(u8 partySlot, u8 playOpenAnimation);
 u8 MenuRunCharacterDressingRoomLoop(void);
-s32 MenuRunSubMenuChoiceLoop(s32 arg0, s32 arg1);
+s32 MenuRunSubMenuChoiceLoop(s32 cancelFails, s32 saveOnce);
 s32 MenuRunSoundModeMenu(void);
 u8 MenuRunGearScreen(void);
 s32 MenuRunItemMenu(void);
 void func_8001B970(void);
 
-u_char MenuRunSelectedChoice(u_char arg0) {
+u_char MenuRunSelectedChoice(u_char choiceBase) {
     u_char result;
     u_char shouldContinue;
 
     g_MenuCardChangeDetectionEnabled = 1;
     shouldContinue = 1;
     result = 1;
-    switch (g_Menu->mainMenuChoice + arg0) {
+    switch (g_Menu->mainMenuChoice + choiceBase) {
         case 7:
             result = MenuRunSoundModeMenu();
             break;
@@ -117,7 +117,7 @@ u_char MenuRunSelectedChoice(u_char arg0) {
             g_Menu->pCursorPrims->shadeWidth = 0x4C;
         }
     }
-    MenuFreeSubMenuPanels(arg0);
+    MenuFreeSubMenuPanels(choiceBase);
     MenuFreeShoulderButtonUi();
     g_Menu->pSelectionMenu->isDisabled = 0;
     g_Menu->pSelectionMenu->isDisabledRendered = 1;

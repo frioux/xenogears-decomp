@@ -52,7 +52,7 @@ extern void SoundEnableAllSpuChannels(void);
 extern void SoundMuteAllSpuChannels(void);
 extern int ControllerIsStateStackFull(void);
 void MenuStartOpenAnimation(void);
-void MenuSetupPointerCursors(s32 arg0);
+void MenuSetupPointerCursors(s32 mode);
 void MenuHidePointerCursors(void);
 s32 MenuCreateWindow2Strings(u8 arg0);
 s32 MenuFreeWindow2Strings(void);

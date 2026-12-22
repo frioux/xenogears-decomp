@@ -24,7 +24,7 @@ void MenuAddScreen2Prims(void);
 void MenuAddScreen6Prims(void);
 s32 func_8002675C(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
 void MenuPlaySoundEffect(u_char soundEffectId);
-void MenuCreateWindow(u_char a0, u_short a1, u_short a2, u_short a3, u_short a4, u_char a5, u_char a6, s32 a7, u_char a8);
+void MenuCreateWindow(u_char index, u_short x, u_short y, u_short width, u_short height, u_char animateOpen, u_char useDefaultMatrix, s32 zIndex, u_char hasScrollBar);
 void MenuInitializeWindowGraphics(u_char a0);
 void MenuFreeWindow(u_char a0);
 void MenuSetGoldDigits(u_char a0, u_char a1);
@@ -166,11 +166,11 @@ void MenuResetSelectionCursorFlags(void) {
     g_Menu->pManager->shouldRenderPointerCursor = 0;
     g_Menu->pManager->unk3 = 0;
 }
-void MenuSetupPointerCursors(u_char a0) {
+void MenuSetupPointerCursors(u_char mode) {
     s32 i;
 
     g_Menu->pManager->shouldRenderCursors = 0;
-    switch (a0) {
+    switch (mode) {
         case 0:
             g_Menu->pManager->shouldRenderCursors = 1;
             g_Menu->pCursors->shouldUpdatePosition[0] = 1;
@@ -200,10 +200,10 @@ extern u16 g_MenuSubMenuChoiceLabelY[];
 
 void MenuUploadStringTextures(MenuString* pStringList, u_char* pStringIdList, s32 yOffset, s32 count);
 
-void MenuLoadSubMenuChoiceStrings(u_char a0) {
+void MenuLoadSubMenuChoiceStrings(u_char show) {
     s32 i;
 
-    if (a0 != 0) {
+    if (show != 0) {
         MenuUploadStringTextures(g_Menu->subMenuChoiceStrings, g_MenuSubMenuChoiceLabelStringIds, 4, 6);
         for (i = 0; i < 3; i++) {
             MenuSetQuadVertices(g_Menu->subMenuChoiceStrings[i + 3].vertices, g_MenuSubMenuChoiceLabelX[i * 2], g_MenuSubMenuChoiceLabelY[i * 2], g_Menu->subMenuChoiceStrings[i + 3].width, FONT_LETTER_HEIGHT);
@@ -372,13 +372,13 @@ void MenuCreateMainMenu(void) {
     MenuCreatePlayTimeWindow();
 }
 
-void MenuDrawGearScreen(u_char a0, u_char a1) {
-    MenuSetGearWindowContents(a0, a1);
-    MenuSetGearWindowQuads(a0, a1, g_GameState.gearRide[a0]);
+void MenuDrawGearScreen(u_char partySlot, u_char isGear) {
+    MenuSetGearWindowContents(partySlot, isGear);
+    MenuSetGearWindowQuads(partySlot, isGear, g_GameState.gearRide[partySlot]);
     MenuRenderFrame();
-    MenuDrawStatTable(a0, 0, 0, a1);
+    MenuDrawStatTable(partySlot, 0, 0, isGear);
     MenuRenderFrame();
-    MenuBuildEquipmentRows(a0, 0, 0, a1);
+    MenuBuildEquipmentRows(partySlot, 0, 0, isGear);
 }
 void MenuCreateWindow2Strings(u_char stringIndex) {
     MenuWindowParameters* pWindowParams;
@@ -444,13 +444,13 @@ void MenuFreeWindow2Strings(void) {
     }
     MenuRenderFrame();
 }
-void MenuCreateScrollHandle(s32 a0, s32 a1, s32 a2) {
+void MenuCreateScrollHandle(s32 x, s32 y, s32 height) {
     if (g_Menu->pManager->scrollHandleActive == 0) {
         g_Menu->pScrollHandle = HeapAlloc(0x74, 0);
         bzero(g_Menu->pScrollHandle, 0x74);
     }
-    func_8002675C(g_Menu->resources, MENU_TEX_SCROLL_BAR_HANDLE, (POLY_FT4*)g_Menu->pScrollHandle, g_Menu->renderContext, a0, a1, 0x1000);
-    MenuSetQuadVertices(g_Menu->pScrollHandle->vertices, a0, a1, 8, a2);
+    func_8002675C(g_Menu->resources, MENU_TEX_SCROLL_BAR_HANDLE, (POLY_FT4*)g_Menu->pScrollHandle, g_Menu->renderContext, x, y, 0x1000);
+    MenuSetQuadVertices(g_Menu->pScrollHandle->vertices, x, y, 8, height);
     // the original reads renderContext as a byte here, but as a word for the arg above
     g_Menu->pScrollHandle->renderContext = (u_char)g_Menu->renderContext;
     g_Menu->pManager->scrollHandleActive = 1;
@@ -459,10 +459,10 @@ void MenuFreeScrollHandle(void) {
     g_Menu->pManager->scrollHandleActive = 0;
     HeapFree(g_Menu->pScrollHandle);
 }
-void MenuCreateShoulderButtonUi(u_char a0, u_char a1) {
+void MenuCreateShoulderButtonUi(u_char position, u_char forGears) {
     s32 i;
 
-    if ((a1 == 0 ? g_Menu->availableCharacterCount : g_Menu->gearCharacterCount) == 1) {
+    if ((forGears == 0 ? g_Menu->availableCharacterCount : g_Menu->gearCharacterCount) == 1) {
         return;
     }
 
@@ -473,7 +473,7 @@ void MenuCreateShoulderButtonUi(u_char a0, u_char a1) {
     }
 
     for (i = 0; i < 2; i++) {
-        func_8002675C(g_Menu->resources, MENU_TEX_L1_RED_ARROW + i, &g_Menu->pShoulderButtonUi->polys[i * 4], g_Menu->renderContext, g_MenuShoulderButtonArrowX[i], g_MenuShoulderButtonArrowY[a0], 0x1000);
+        func_8002675C(g_Menu->resources, MENU_TEX_L1_RED_ARROW + i, &g_Menu->pShoulderButtonUi->polys[i * 4], g_Menu->renderContext, g_MenuShoulderButtonArrowX[i], g_MenuShoulderButtonArrowY[position], 0x1000);
     }
 
     for (i = 0; i < 4; i++) {
@@ -496,7 +496,7 @@ void MenuFreeShoulderButtonUi(void) {
         HeapFree(g_Menu->pShoulderButtonUi);
     }
 }
-void MenuSetStringTexturePrims(MenuString* pString, u_char index, u_char isGlyph, u_char row) {
+void MenuSetStringTexturePrims(MenuString* pString, u_char index, u_char isGear, u_char row) {
     s32 originY;
     s32 u;
     s32 width;
@@ -508,7 +508,7 @@ void MenuSetStringTexturePrims(MenuString* pString, u_char index, u_char isGlyph
     // The FT4 call is duplicated per arm and only the vertices quad is shared: with
     // both shared, gcc keeps FONT_LETTER_HEIGHT in a callee-saved register across
     // the first call and the frame costs an instruction.
-    if (isGlyph == 0) {
+    if (isGear == 0) {
         width = 0x48;
         pString->polys[g_Menu->renderContext].clut =
             (g_Menu->pManager->currentCharacterIDs[index] & 1) ? g_SystemPalette2 : g_SystemPalette1;
@@ -529,34 +529,34 @@ void MenuSetStringTexturePrims(MenuString* pString, u_char index, u_char isGlyph
     pString->renderContext = (u_char)g_Menu->renderContext;
 }
 
-void MenuCreateWindow(u_char a0, u_short a1, u_short a2, u_short a3, u_short a4, u_char a5, u_char a6, s32 a7, u_char a8) {
+void MenuCreateWindow(u_char index, u_short x, u_short y, u_short width, u_short height, u_char animateOpen, u_char useDefaultMatrix, s32 zIndex, u_char hasScrollBar) {
     MenuWindowParameters* pParams;
 
-    if (a0 >= 2) {
-        g_Menu->windows[a0] = HeapAlloc(sizeof(MenuWindow), 0);
-        bzero(g_Menu->windows[a0], sizeof(MenuWindow));
-        g_Menu->windowParameters[a0] = HeapAlloc(sizeof(MenuWindowParameters), 0);
-        bzero(g_Menu->windowParameters[a0], sizeof(MenuWindowParameters));
-        MenuInitializeWindowGraphics(a0);
+    if (index >= 2) {
+        g_Menu->windows[index] = HeapAlloc(sizeof(MenuWindow), 0);
+        bzero(g_Menu->windows[index], sizeof(MenuWindow));
+        g_Menu->windowParameters[index] = HeapAlloc(sizeof(MenuWindowParameters), 0);
+        bzero(g_Menu->windowParameters[index], sizeof(MenuWindowParameters));
+        MenuInitializeWindowGraphics(index);
     }
 
-    pParams = g_Menu->windowParameters[a0];
-    if (a5 != 0) {
-        pParams->index = a0;
+    pParams = g_Menu->windowParameters[index];
+    if (animateOpen != 0) {
+        pParams->index = index;
         pParams->isOpen = 0;
-        pParams->x = a1;
-        pParams->y = a2;
-        pParams->width = a3;
-        pParams->height = a4;
+        pParams->x = x;
+        pParams->y = y;
+        pParams->width = width;
+        pParams->height = height;
         pParams->curWidth = 0;
         pParams->curHeight = 0;
-        g_Menu->pManager->isWindowOpening[a0] = 1;
-        pParams->useDefaultMatrix = a6;
-        pParams->zIndex = a7;
+        g_Menu->pManager->isWindowOpening[index] = 1;
+        pParams->useDefaultMatrix = useDefaultMatrix;
+        pParams->zIndex = zIndex;
         return;
     }
 
-    MenuSetWindow(a0, a1, a2, a3, a4, a6, a7, a8);
+    MenuSetWindow(index, x, y, width, height, useDefaultMatrix, zIndex, hasScrollBar);
 }
 
 void MenuUpdateWindowAnimations(void) {

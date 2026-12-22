@@ -30,11 +30,11 @@ extern void MenuRenderFrame(void);
 extern u_char MenuLoadWindow2Text(u_char, u_char, u_char);
 extern void SystemDecodeGlyphCodesN(u16* pInput, u8* pOutput, int count);
 extern s32 g_MenuCardSlotTotals[];
-extern void MenuMoveSlotCursorRight(s32 a0, s32 a1);
-extern void MenuMoveSlotCursorLeft(s32 a0, s32 a1);
-extern void MenuMoveSlotCursorDown(s32 a0, s32 a1);
-extern void MenuMoveSlotCursorUp(s32 a0, s32 a1);
-extern void MenuUpdateCharacterWindow(s32 arg0, u_char arg1);
+extern void MenuMoveSlotCursorRight(s32 filter, s32 slot);
+extern void MenuMoveSlotCursorLeft(s32 filter, s32 slot);
+extern void MenuMoveSlotCursorDown(s32 filter, s32 slot);
+extern void MenuMoveSlotCursorUp(s32 filter, s32 slot);
+extern void MenuUpdateCharacterWindow(s32 chunkIndex, u_char drawSlots);
 
 // The memory card directory prefix a slot's filename is appended to: g_MenuCardPathPrefix0
 // reads "bu00:", g_MenuCardPathPrefix1 "bu10:".
@@ -53,20 +53,20 @@ extern MenuCardPrefix g_MenuCardPathPrefix1;
    `if` gcc swaps $s1 and $s2.
    The only remaining diff is a relocation: retail names D_801C50AC for prefix's
    s16, this reaches g_MenuCardPathPrefix0 + 4, the same address. */
-int MenuEnumerateCardSaveFiles(u_char a0) {
+int MenuEnumerateCardSaveFiles(u_char card) {
     struct DIRENTRY dir;
     MenuCardPrefix prefix;
     u_char count;
     s32 retry;
     s32 i;
 
-    g_MenuCardSlotTotals[a0] = 0;
+    g_MenuCardSlotTotals[card] = 0;
     retry = 5;
     for (i = 0; i < MENU_CARD_RECORD_COUNT; i++) {
-        g_Menu->pCardData->slotRecordIndexes[a0 * MENU_CARD_RECORD_COUNT + i] = MENU_SLOT_NONE;
-        g_MenuCardChunkInUse[a0][i] = 0;
+        g_Menu->pCardData->slotRecordIndexes[card * MENU_CARD_RECORD_COUNT + i] = MENU_SLOT_NONE;
+        g_MenuCardChunkInUse[card][i] = 0;
     }
-    if (a0 == 0) {
+    if (card == 0) {
         memcpy(&prefix, &g_MenuCardPathPrefix0, 6);
     } else {
         memcpy(&prefix, &g_MenuCardPathPrefix1, 6);
@@ -75,11 +75,11 @@ int MenuEnumerateCardSaveFiles(u_char a0) {
         count = 0;
         if (firstfile((char*)&prefix, &dir) == &dir) {
             do {
-                strcpy(g_Menu->pCardData->records[a0 * MENU_CARD_RECORD_COUNT + count].ids, dir.name);
+                strcpy(g_Menu->pCardData->records[card * MENU_CARD_RECORD_COUNT + count].ids, dir.name);
                 count++;
             } while (nextfile(&dir) == &dir);
         }
-        g_Menu->pCardData->cardSlotCounts[a0] = count;
+        g_Menu->pCardData->cardSlotCounts[card] = count;
         break;
     }
     return count;
@@ -144,34 +144,34 @@ extern u8 g_MenuWindowTextBackPressed;
    6-byte 4-aligned type cannot be declared in C), so it is a memcpy of 6; a
    field-wise copy cross-jumps the two arms. A struct assignment reads the 6-byte
    prefix as two `lw` and stores `sw` where retail has `sh`. */
-void MenuLoadCardChunk(u_char a0, u_char a1) {
+void MenuLoadCardChunk(u_char card, u_char file) {
     MenuCardPrefix prefix;
     char path[0x40];
     s32 retry = 1;
     s32 i;
 
-    if (a0 == 0) {
+    if (card == 0) {
         memcpy(&prefix, &g_MenuCardPathPrefix0, 6);
     } else {
         memcpy(&prefix, &g_MenuCardPathPrefix1, 6);
     }
     strcpy(path, (char*)&prefix);
-    strcat(path, g_Menu->pCardData->records[a0 * MENU_CARD_RECORD_COUNT + a1].ids);
+    strcat(path, g_Menu->pCardData->records[card * MENU_CARD_RECORD_COUNT + file].ids);
     while (1) {
-        if (MenuReadFileChunk((u8*)path, g_Menu->pCardData->chunks[a0 * MENU_CARD_RECORD_COUNT + a1].pad0) != -1) {
+        if (MenuReadFileChunk((u8*)path, g_Menu->pCardData->chunks[card * MENU_CARD_RECORD_COUNT + file].pad0) != -1) {
             break;
         }
         if (--retry == 0) {
             break;
         }
-        MenuWaitCardOperationFrames(a0);
+        MenuWaitCardOperationFrames(card);
     }
-    for (i = 0; i < g_Menu->pCardData->chunks[a0 * MENU_CARD_RECORD_COUNT + a1].pad0[3]; i++) {
-        g_Menu->pCardData->slotRecordIndexes[a0 * MENU_CARD_RECORD_COUNT + g_Menu->pCardData->slotWriteCursor] = a0 * MENU_CARD_RECORD_COUNT + a1;
+    for (i = 0; i < g_Menu->pCardData->chunks[card * MENU_CARD_RECORD_COUNT + file].pad0[3]; i++) {
+        g_Menu->pCardData->slotRecordIndexes[card * MENU_CARD_RECORD_COUNT + g_Menu->pCardData->slotWriteCursor] = card * MENU_CARD_RECORD_COUNT + file;
         g_Menu->pCardData->slotWriteCursor++;
     }
 }
-void MenuMarkSlotsWithGameSave(int a0) {
+void MenuMarkSlotsWithGameSave(int card) {
     MenuCardSaveChunk* pChunk;
     int i;
     int j;
@@ -179,23 +179,23 @@ void MenuMarkSlotsWithGameSave(int a0) {
     int matched;
 
     for (i = 0; i < MENU_CARD_RECORD_COUNT; i++) {
-        g_Menu->pCardData->slotHasGameSave[a0 * MENU_CARD_RECORD_COUNT + i] = 0;
+        g_Menu->pCardData->slotHasGameSave[card * MENU_CARD_RECORD_COUNT + i] = 0;
     }
     for (j = 0; j < MENU_CARD_SLOT_COUNT; j++) {
         /* matched=1 in the for-init is what puts retail's li t1,1 after the
            hoisted record base; as a separate statement it lands above it. */
         for (i = 0, matched = 1; i < 0xC; i++) {
-            if (g_Menu->pCardData->records[g_Menu->pCardData->slotRecordIndexes[a0 * MENU_CARD_RECORD_COUNT + j]].ids[i] != g_Menu->pCardData->gameSerialCode[i]) {
+            if (g_Menu->pCardData->records[g_Menu->pCardData->slotRecordIndexes[card * MENU_CARD_RECORD_COUNT + j]].ids[i] != g_Menu->pCardData->gameSerialCode[i]) {
                 matched = 0;
                 break;
             }
         }
         if (matched) {
-            g_Menu->pCardData->slotHasGameSave[a0 * MENU_CARD_RECORD_COUNT + j] = 1;
-            idx = g_Menu->pCardData->slotRecordIndexes[a0 * MENU_CARD_RECORD_COUNT + j];
+            g_Menu->pCardData->slotHasGameSave[card * MENU_CARD_RECORD_COUNT + j] = 1;
+            idx = g_Menu->pCardData->slotRecordIndexes[card * MENU_CARD_RECORD_COUNT + j];
             pChunk = &g_Menu->pCardData->chunks[idx];
             g_MenuCardChunkData = pChunk->data;
-            g_MenuCardChunkInUse[a0][pChunk->index] = 1;
+            g_MenuCardChunkInUse[card][pChunk->index] = 1;
         }
     }
 }
@@ -365,13 +365,13 @@ u_char func_801C93A8(void) {
 
 
 
-s32 MenuIsSlotUsable(s32 a0) {
+s32 MenuIsSlotUsable(s32 filter) {
     MenuCardData* pMenu = g_Menu->pCardData;
     s32 result = 1;
     s32 j;
     s32 idx = pMenu->selectedSlot;
 
-    switch (a0) {
+    switch (filter) {
     case 0:
         if (pMenu->cardSlotCounts[0] != 0 || pMenu->cardSlotCounts[1] != 0) {
             j = g_MenuCardSlotOrder[idx];
@@ -411,7 +411,7 @@ s32 MenuIsSlotUsable(s32 a0) {
     return result;
 }
 
-s32 MenuFindFirstValidSlot(s32 a0) {
+s32 MenuFindFirstValidSlot(s32 filter) {
     s32 result = MENU_SLOT_NONE;
     s32 searching = 1;
     s32 start;
@@ -428,7 +428,7 @@ s32 MenuFindFirstValidSlot(s32 a0) {
         if (!searching) {
             break;
         }
-        switch (a0) {
+        switch (filter) {
         case 0:
             if (g_Menu->pCardData->cardSlotCounts[0] != 0 || g_Menu->pCardData->cardSlotCounts[1] != 0) {
                 j = g_MenuCardSlotOrder[i];
@@ -464,14 +464,14 @@ s32 MenuFindFirstValidSlot(s32 a0) {
     g_Menu->cardSlotState = MENU_CARD_SLOT_STATE_READY;
     return result;
 }
-void MenuMoveSlotCursorRight(s32 a0, s32 a1) {
+void MenuMoveSlotCursorRight(s32 filter, s32 slot) {
     MenuCardData* pMenu;
     s32 i;
     s32 j;
 
-    switch (a0) {
+    switch (filter) {
     case 0:
-        for (i = a1; i + 3 < 0x1E; i += 3) {
+        for (i = slot; i + 3 < 0x1E; i += 3) {
             j = g_MenuCardSlotRightNeighbors[i];
             if (g_Menu->pCardData->slotRecordIndexes[j] != 0xFF) {
                 g_Menu->pCardData->selectedSlot = i + 3;
@@ -492,7 +492,7 @@ void MenuMoveSlotCursorRight(s32 a0, s32 a1) {
         }
         break;
     case 1:
-        i = a1;
+        i = slot;
         while (i + 3 < 0x1E) {
             pMenu = g_Menu->pCardData;
             if (pMenu->slotRecordIndexes[g_MenuCardSlotRightNeighbors[i]] == 0xFF || pMenu->slotHasGameSave[g_MenuCardSlotRightNeighbors[i]] == 0) {
@@ -518,9 +518,9 @@ void MenuMoveSlotCursorRight(s32 a0, s32 a1) {
         }
         break;
     case 2:
-        if (g_Menu->pCardData->cardStatus[(a1 + 3) / 15] != 0) {
+        if (g_Menu->pCardData->cardStatus[(slot + 3) / 15] != 0) {
             // The same scans as cases 0 and 1, taking the first slot without a test.
-            for (i = a1; i + 3 < 0x1E; i += 3) {
+            for (i = slot; i + 3 < 0x1E; i += 3) {
                 g_Menu->pCardData->selectedSlot = i + 3;
                 break;
             }
@@ -552,14 +552,14 @@ void MenuMoveSlotCursorRight(s32 a0, s32 a1) {
 
 
 
-void MenuMoveSlotCursorLeft(s32 a0, s32 a1) {
+void MenuMoveSlotCursorLeft(s32 filter, s32 slot) {
     MenuCardData* pMenu;
     s32 i;
     s32 j;
 
-    switch (a0) {
+    switch (filter) {
     case 0:
-        for (i = a1; i - 3 >= 0; i -= 3) {
+        for (i = slot; i - 3 >= 0; i -= 3) {
             j = g_MenuCardSlotLeftNeighbors[i];
             if (g_Menu->pCardData->slotRecordIndexes[j] != MENU_SLOT_NONE) {
                 g_Menu->pCardData->selectedSlot = i - 3;
@@ -581,7 +581,7 @@ void MenuMoveSlotCursorLeft(s32 a0, s32 a1) {
         }
         break;
     case 1:
-        i = a1;
+        i = slot;
         while (i - 3 >= 0) {
             if (g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotLeftNeighbors[i]] == MENU_SLOT_NONE || g_Menu->pCardData->slotHasGameSave[g_MenuCardSlotLeftNeighbors[i]] == 0) {
                 i -= 3;
@@ -607,9 +607,9 @@ void MenuMoveSlotCursorLeft(s32 a0, s32 a1) {
         }
         break;
     case 2:
-        if (g_Menu->pCardData->cardStatus[(a1 - 3) / MENU_CARD_SLOT_COUNT] != 0) {
+        if (g_Menu->pCardData->cardStatus[(slot - 3) / MENU_CARD_SLOT_COUNT] != 0) {
             // The same scans as cases 0 and 1, taking the first slot without a test.
-            for (i = a1; i - 3 >= 0; i -= 3) {
+            for (i = slot; i - 3 >= 0; i -= 3) {
                 g_Menu->pCardData->selectedSlot = i - 3;
                 break;
             }
@@ -630,14 +630,14 @@ void MenuMoveSlotCursorLeft(s32 a0, s32 a1) {
 
 // Moves the card-slot cursor down one slot. Cases 0 and 2 index the table and g_Menu->pCardData
 // inline: a local there rotates the case 1 registers.
-void MenuMoveSlotCursorDown(s32 a0, s32 a1) {
+void MenuMoveSlotCursorDown(s32 filter, s32 slot) {
     MenuCardData* pMenu;
     s32 i;
     s32 j;
 
-    switch (a0) {
+    switch (filter) {
     case 0:
-        for (i = a1; i + 1 < 0x1E; i++) {
+        for (i = slot; i + 1 < 0x1E; i++) {
             if (g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotLowerNeighbors[i]] != MENU_SLOT_NONE) {
                 g_Menu->pCardData->selectedSlot = i + 1;
                 break;
@@ -645,7 +645,7 @@ void MenuMoveSlotCursorDown(s32 a0, s32 a1) {
         }
         break;
     case 1:
-        i = a1;
+        i = slot;
         while (i + 1 < 0x1E) {
             pMenu = g_Menu->pCardData;
             j = g_MenuCardSlotLowerNeighbors[i];
@@ -658,8 +658,8 @@ void MenuMoveSlotCursorDown(s32 a0, s32 a1) {
         }
         break;
     case 2:
-        if (g_Menu->pCardData->cardStatus[(a1 + 1) / MENU_CARD_SLOT_COUNT] != 0) {
-            i = a1 + 1;
+        if (g_Menu->pCardData->cardStatus[(slot + 1) / MENU_CARD_SLOT_COUNT] != 0) {
+            i = slot + 1;
             if (i < 0x1E) {
                 g_Menu->pCardData->selectedSlot = i;
             }
@@ -690,15 +690,15 @@ void MenuMoveSlotCursorDown(s32 a0, s32 a1) {
 
 // Moves the card-slot cursor up one slot. Case 0 indexes through the table inline:
 // a `j` local there rotates the case 1 registers.
-void MenuMoveSlotCursorUp(s32 a0, s32 a1) {
+void MenuMoveSlotCursorUp(s32 filter, s32 slot) {
     MenuCardData* pMenu;
     MenuCardData* pMenuFirst;
     s32 j;
     s32 i;
 
-    switch (a0) {
+    switch (filter) {
     case 0:
-        for (i = a1; i - 1 >= 0; i--) {
+        for (i = slot; i - 1 >= 0; i--) {
             pMenuFirst = g_Menu->pCardData;
             if (pMenuFirst->slotRecordIndexes[g_MenuCardSlotUpperNeighbors[i]] != MENU_SLOT_NONE) {
                 pMenuFirst->selectedSlot = i - 1;
@@ -707,7 +707,7 @@ void MenuMoveSlotCursorUp(s32 a0, s32 a1) {
         }
         break;
     case 1:
-        i = a1;
+        i = slot;
         while (i - 1 >= 0) {
             pMenu = g_Menu->pCardData;
             j = g_MenuCardSlotUpperNeighbors[i];
@@ -720,8 +720,8 @@ void MenuMoveSlotCursorUp(s32 a0, s32 a1) {
         }
         break;
     case 2:
-        if (g_Menu->pCardData->cardStatus[(a1 - 1) / MENU_CARD_SLOT_COUNT] != 0) {
-            i = a1 - 1;
+        if (g_Menu->pCardData->cardStatus[(slot - 1) / MENU_CARD_SLOT_COUNT] != 0) {
+            i = slot - 1;
             if (i >= 0) {
                 g_Menu->pCardData->selectedSlot = i;
             }
@@ -746,7 +746,7 @@ void MenuMoveSlotCursorUp(s32 a0, s32 a1) {
 
 
 
-s32 MenuHandleCardSlotInput(s32 a0) {
+s32 MenuHandleCardSlotInput(s32 filter) {
     s32 result;
 
     result = 0;
@@ -758,16 +758,16 @@ s32 MenuHandleCardSlotInput(s32 a0) {
         result = 2;
         break;
     case MENU_INPUT_RIGHT:
-        MenuMoveSlotCursorRight(a0, g_Menu->pCardData->selectedSlot);
+        MenuMoveSlotCursorRight(filter, g_Menu->pCardData->selectedSlot);
         break;
     case MENU_INPUT_LEFT:
-        MenuMoveSlotCursorLeft(a0, g_Menu->pCardData->selectedSlot);
+        MenuMoveSlotCursorLeft(filter, g_Menu->pCardData->selectedSlot);
         break;
     case MENU_INPUT_DOWN:
-        MenuMoveSlotCursorDown(a0, g_Menu->pCardData->selectedSlot);
+        MenuMoveSlotCursorDown(filter, g_Menu->pCardData->selectedSlot);
         break;
     case MENU_INPUT_UP:
-        MenuMoveSlotCursorUp(a0, g_Menu->pCardData->selectedSlot);
+        MenuMoveSlotCursorUp(filter, g_Menu->pCardData->selectedSlot);
         break;
     }
     if (g_Menu->pCardData->selectedSlot != g_Menu->pCardData->previousSelectedSlot) {
@@ -778,11 +778,11 @@ s32 MenuHandleCardSlotInput(s32 a0) {
     return result;
 }
 
-void MenuBuildSaveTitleSlotNumber(u_char a0) {
+void MenuBuildSaveTitleSlotNumber(u_char saveIndex) {
     s32 n;
     s32 tens;
 
-    n = a0 + 1;
+    n = saveIndex + 1;
     memcpy(g_Menu->pCardData->saveTitle, g_MenuSaveTitleTemplate, 0x1B);
     g_Menu->pCardData->saveTitle[0x1A] = 0x82;
     tens = n / 10;
@@ -797,7 +797,7 @@ void MenuBuildSaveTitleSlotNumber(u_char a0) {
 }
 // Waits up to MENU_CARD_CHANGE_WAIT_FRAMES frames for the two card status bytes to
 // change, rendering a frame each pass, and returns the confirm/back result.
-u_char MenuWaitWindowInputOrCardChange(u_char a0) {
+u_char MenuWaitWindowInputOrCardChange(u_char waitForChoice) {
     u_char cardStatus[2];
     u_char result;
     u_char looping;
@@ -813,7 +813,7 @@ u_char MenuWaitWindowInputOrCardChange(u_char a0) {
     result = 0;
     frames = MENU_CARD_CHANGE_WAIT_FRAMES;
     while (1) {
-        if (a0 == 0) {
+        if (waitForChoice == 0) {
             g_Menu->pCursors->shouldRender[2] = 0;
             g_Menu->pCursors->shouldRender[3] = 0;
             if (g_Menu->input != MENU_INPUT_IDLE) {
@@ -825,7 +825,7 @@ u_char MenuWaitWindowInputOrCardChange(u_char a0) {
             }
         }
         MenuRenderFrame();
-        if (a0 != 0 && g_MenuCardChangeDetectionEnabled != 0) {
+        if (waitForChoice != 0 && g_MenuCardChangeDetectionEnabled != 0) {
             if (cardStatus[0] != g_Menu->pCardData->cardStatus[0]) {
                 g_Menu->pCardData->cardEnumerated[0] = 0;
                 g_Menu->input = MENU_INPUT_BACK;
@@ -868,17 +868,17 @@ u_char MenuWaitWindowInputOrCardChange(u_char a0) {
     g_Menu->pCardData->cardPollMode = 0;
     return result;
 }
-u_char MenuLoadWindow2Text(u_char a0, u_char a1, u_char a2) {
+u_char MenuLoadWindow2Text(u_char textId, u_char secondTextId, u_char waitForChoice) {
     u_char result;
 
-    MenuCreateWindow2Strings(a0);
+    MenuCreateWindow2Strings(textId);
     g_Menu->pCursors->shouldRender[3] = 1;
-    result = MenuWaitWindowInputOrCardChange(a2);
+    result = MenuWaitWindowInputOrCardChange(waitForChoice);
     MenuFreeWindow2Strings();
-    if (a1 != MENU_WINDOW_TEXT_NONE && result != 0) {
-        MenuCreateWindow2Strings(a1);
+    if (secondTextId != MENU_WINDOW_TEXT_NONE && result != 0) {
+        MenuCreateWindow2Strings(secondTextId);
         g_Menu->pCursors->shouldRender[3] = 1;
-        result = MenuWaitWindowInputOrCardChange(a2);
+        result = MenuWaitWindowInputOrCardChange(waitForChoice);
         MenuFreeWindow2Strings();
     }
     return result;
@@ -1148,7 +1148,7 @@ u_char MenuLoadGameFromCard(void) {
 
 
 
-u_char MenuWaitForCardStatusChange(u_char a0) {
+u_char MenuWaitForCardStatusChange(u_char card) {
     MenuCardData* pMenu;
     u8 prev[2];
     u_char changed;
@@ -1156,7 +1156,7 @@ u_char MenuWaitForCardStatusChange(u_char a0) {
 
     prev[0] = g_Menu->pCardData->cardStatus[0];
     prev[1] = g_Menu->pCardData->cardStatus[1];
-    MenuCreateWindow2Strings(a0 * 3 + 0x29);
+    MenuCreateWindow2Strings(card * 3 + 0x29);
     g_Menu->input = MENU_INPUT_IDLE;
     g_Menu->pCardData->cardPollMode = 2;
     result = 0;
@@ -1175,21 +1175,21 @@ u_char MenuWaitForCardStatusChange(u_char a0) {
     }
     return result;
 }
-u_char MenuFindFreeChunkIndex(u_char a0, u_char a1) {
+u_char MenuFindFreeChunkIndex(u_char card, u_char chunkIndex) {
     u_char found;
     int i;
 
     found = 0;
-    if (a1 == MENU_CHUNK_INDEX_NONE) {
+    if (chunkIndex == MENU_CHUNK_INDEX_NONE) {
         for (i = 0; i < MENU_CARD_SLOT_COUNT; i++) {
-            if (g_MenuCardChunkInUse[a0][i] == 0) {
+            if (g_MenuCardChunkInUse[card][i] == 0) {
                 found = i;
                 break;
             }
         }
         return found;
     }
-    return a1;
+    return chunkIndex;
 }
 
 extern int ArchiveGetDiscNumber(void);
@@ -1329,12 +1329,12 @@ void MenuBuildSaveData(MenuSaveSlotHeader* pSlot, s32 unused, u8 index) {
 // The card submenu's save routine: writes the game under a temp name, then renames
 // it over the slot's file. The reopen and rename retry loops must not erase inside
 // the loop: a second use of &path there gets it hoisted into a register.
-u_char MenuSaveGameToCard(u_char a0) {
+u_char MenuSaveGameToCard(u_char saveOnceArg) {
     char newPath[0x40];
     char path[0x40];
     MenuCardPrefix prefix;
     char chunkDigit[0x10];
-    u_char arg0;
+    u_char saveOnce;
     s32 repeat;
     s32 fileFd;
     u_char ready;
@@ -1355,7 +1355,7 @@ u_char MenuSaveGameToCard(u_char a0) {
     u_char sum;
     s32 count;
 
-    arg0 = a0;
+    saveOnce = saveOnceArg;
     chunkIndex = MENU_CHUNK_INDEX_NONE;
     ready = 1;
     repeat = 1;
@@ -1595,7 +1595,7 @@ u_char MenuSaveGameToCard(u_char a0) {
         updateCursor:
             g_Menu->pCursors->shouldUpdatePosition[0] = 1;
             g_Menu->soundEffectsEnabled = 1;
-            if (arg0 != 0) {
+            if (saveOnce != 0) {
                 break;
             }
         case 2:

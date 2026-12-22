@@ -96,13 +96,13 @@ void MenuDrawStatTable(u8, u8, u8, u8);
 void MenuDrawGearScreen(u_char, u_char);
 void MenuSetSubMenuChoicePrims(u8);
 
-int MenuRunEquipMenu(u8 arg0, u8 arg1) {
+int MenuRunEquipMenu(u8 partySlot, u8 playOpenAnimation) {
     g_Menu->pStatPrims = HeapAlloc(0x32F4, 0);
     bzero(g_Menu->pStatPrims, 0x32F4);
     g_Menu->pEquipmentPanel = HeapAlloc(0x2AC, 0);
     bzero(g_Menu->pEquipmentPanel, 0x2AC);
     MenuLoadResourceSet(3);
-    MenuRunEquipScreen(arg0, arg1, 0);
+    MenuRunEquipScreen(partySlot, playOpenAnimation, 0);
     MenuLoadResourceSet(3 | MENU_PANEL_FREE_OFFSET);
     return 1;
 }
@@ -438,8 +438,8 @@ u8 MenuInitializeGearScreenBuffers(void) {
     MenuCreateShoulderButtonUi(0, 1);
     return i;
 }
-void MenuLoadGearChoiceStrings(u8 arg0) {
-    MenuLoadStringsFromIds(6, g_Menu->gearChoiceStrings, g_MenuGearChoiceStringIdSets + arg0, g_Menu->pManager->shouldRenderGearChoiceStrings);
+void MenuLoadGearChoiceStrings(u8 stringSet) {
+    MenuLoadStringsFromIds(6, g_Menu->gearChoiceStrings, g_MenuGearChoiceStringIdSets + stringSet, g_Menu->pManager->shouldRenderGearChoiceStrings);
 }
 void MenuFreeGearScreenBuffers(void) {
     HeapFree(g_Menu->pGearWindowPrims);
@@ -719,8 +719,8 @@ u8 MenuRunCharacterDressingRoomLoop(void) {
     return 1;
 }
 
-void MenuFreeSubMenuPanels(u8 arg0) {
-    switch (g_Menu->mainMenuChoice + arg0) {
+void MenuFreeSubMenuPanels(u8 choiceBase) {
+    switch (g_Menu->mainMenuChoice + choiceBase) {
     case 0:
     case 7:
     case 9:

@@ -74,7 +74,7 @@ extern s32 ArchiveReadFileFromCdSector(s32 sector, void* pDestBuffer, s32 fileSi
 
 void MenuClearGlyphTexture(void);
 void MenuBuildGlyphTexture(s32 arg0);
-void MenuDrawCharacterSlots(s32 arg0);
+void MenuDrawCharacterSlots(s32 chunkIndex);
 void MenuSetStringPrimitives(MenuString* pStringList, s32 index, s32 yOffset, s32 flags);
 extern void* GetStringEntry(void* pStringData, u32 index);
 extern u16 g_SystemPalette1;
@@ -86,7 +86,7 @@ void MenuDrawSlotSprite(u8 index, MenuSaveSlot* pSave);
 void MenuDrawSlotResourceSprites(u8 index, MenuSaveSlot* pSave);
 void MenuBuildSlotHpDigits(u8 index, MenuSaveSlot* pSave);
 void MenuBuildSlotMpDigits(u8 index, MenuSaveSlot* pSave);
-void MenuLoadSlotCharacterNameTexture(s32 index, MenuSaveSlot* pSave, s32 arg2);
+void MenuLoadSlotCharacterNameTexture(s32 index, MenuSaveSlot* pSave, s32 chunkIndex);
 void MenuInitializeIconQuads(void);
 
 extern s32 g_MenuSubMenuChoiceIds[];
@@ -177,7 +177,7 @@ void MenuBuildSlotMpDigits(u8 index, MenuSaveSlot* pSave) {
     }
 }
 
-void MenuLoadSlotCharacterNameTexture(s32 index, MenuSaveSlot* pSave, s32 arg2) {
+void MenuLoadSlotCharacterNameTexture(s32 index, MenuSaveSlot* pSave, s32 chunkIndex) {
     RECT rect;
     u8 pairs[0x14];
     u8 text[0x18];
@@ -191,7 +191,7 @@ void MenuLoadSlotCharacterNameTexture(s32 index, MenuSaveSlot* pSave, s32 arg2) 
     i = 0;
     // From here characterIds[0] is this slot's character.
     pSave = (MenuSaveSlot*)((u8*)pSave + (u_char)index);
-    pTable = g_Menu->pCardData->chunks[arg2].data;
+    pTable = g_Menu->pCardData->chunks[chunkIndex].data;
     pValue = pairs + 1;
     pKey = pairs;
     for (; i < 0x14; i += 2) {
@@ -235,11 +235,11 @@ void MenuInitializeIconQuads(void) {
     }
 }
 
-void MenuDrawCharacterSlots(s32 arg0) {
+void MenuDrawCharacterSlots(s32 chunkIndex) {
     s32 i = 0;
     MenuSaveSlot* pSave;
 
-    pSave = (MenuSaveSlot*)g_Menu->pCardData->chunks[arg0].data;
+    pSave = (MenuSaveSlot*)g_Menu->pCardData->chunks[chunkIndex].data;
     MenuBuildSlotLabelPrims();
     for (; i < MAX_PARTY_MEMBERS; i++) {
         if (pSave->characterIds[i] != CHARACTER_ID_NONE) {
@@ -248,7 +248,7 @@ void MenuDrawCharacterSlots(s32 arg0) {
             MenuDrawSlotResourceSprites(i, pSave);
             MenuBuildSlotHpDigits(i, pSave);
             MenuBuildSlotMpDigits(i, pSave);
-            MenuLoadSlotCharacterNameTexture((u_char)i, pSave, arg0);
+            MenuLoadSlotCharacterNameTexture((u_char)i, pSave, chunkIndex);
         } else {
             g_Menu->pPrimBuffer->slots[i].enabled = 0;
         }
@@ -258,15 +258,15 @@ void MenuDrawCharacterSlots(s32 arg0) {
     MenuInitializeIconQuads();
 }
 
-void MenuUpdateCharacterWindow(s32 arg0, u_char arg1) {
+void MenuUpdateCharacterWindow(s32 chunkIndex, u_char drawSlots) {
     MenuClearGlyphTexture();
-    if (arg0 != MENU_SLOT_NONE) {
-        if (arg1 != 0) {
-            MenuDrawCharacterSlots(arg0);
-            MenuBuildGlyphTexture(arg0);
+    if (chunkIndex != MENU_SLOT_NONE) {
+        if (drawSlots != 0) {
+            MenuDrawCharacterSlots(chunkIndex);
+            MenuBuildGlyphTexture(chunkIndex);
             g_Menu->pPrimBuffer->slotPrimsBuilt = 1;
         } else {
-            MenuBuildGlyphTexture(arg0);
+            MenuBuildGlyphTexture(chunkIndex);
             g_Menu->pPrimBuffer->slotPrimsBuilt = 0;
         }
         g_Menu->pManager->characterWindowBuilt = 1;
@@ -640,20 +640,20 @@ void MenuSetSubMenuChoicePrims(u_char selected) {
     MenuMovePointerCursor(g_Menu->subMenuChoice + 7, 1);
     g_Menu->pManager->shouldRenderPointerCursor = 1;
 }
-void MenuLoadCharacterNameTexture(s32 arg0, s32 arg1) {
+void MenuLoadCharacterNameTexture(s32 nameId, s32 textureSlot) {
     RECT rect;
     u8* pBuf;
     s32 nameIndex;
 
     pBuf = HeapAlloc(MENU_STRING_IMAGE_BUFFER_SIZE, 0);
     bzero(pBuf, MENU_STRING_IMAGE_BUFFER_SIZE);
-    if ((u_char)arg0 != CHARACTER_ID_NONE) {
-        nameIndex = (u_char)arg0 >> 1;
+    if ((u_char)nameId != CHARACTER_ID_NONE) {
+        nameIndex = (u_char)nameId >> 1;
         SystemRenderStringEntry((u8*)&g_GameState.strings[nameIndex * 2], pBuf, 0x24, 0);
         SystemRenderStringEntry((u8*)&g_GameState.strings[nameIndex * 2 + 1], pBuf, 0x24, 1);
     }
-    rect.x = g_MenuNameTextureX[((arg1 * 2) & 0x1FC) / sizeof(MenuTexturePos)].pos + 0x180;
-    rect.y = g_MenuNameTextureY[((arg1 * 2) & 0x1FC) / sizeof(MenuTexturePos)].pos;
+    rect.x = g_MenuNameTextureX[((textureSlot * 2) & 0x1FC) / sizeof(MenuTexturePos)].pos + 0x180;
+    rect.y = g_MenuNameTextureY[((textureSlot * 2) & 0x1FC) / sizeof(MenuTexturePos)].pos;
     rect.w = 0x28;
     rect.h = FONT_LETTER_HEIGHT;
     LoadImage(&rect, (u_long*)pBuf);
@@ -680,39 +680,39 @@ void MenuSetPrimShadingMode(POLY_FT4* pPoly, u_char mode) {
     }
 }
 
-void MenuSetWindowBorderShading(u8 arg0, u8 arg1) {
+void MenuSetWindowBorderShading(u8 windowIndex, u8 isShaded) {
     s32 i;
 
-    if (arg1) {
-        arg1 = 3;
+    if (isShaded) {
+        isShaded = 3;
     } else {
-        arg1 = 2;
+        isShaded = 2;
     }
     for (i = 0; i < 4; i++) {
         MenuSetPrimShadingMode(
-            &g_Menu->windows[arg0]->polysWindowBorderCorners[i * 2 + g_Menu->windows[arg0]->renderContext], arg1);
+            &g_Menu->windows[windowIndex]->polysWindowBorderCorners[i * 2 + g_Menu->windows[windowIndex]->renderContext], isShaded);
     }
     for (i = 0; i < 4; i++) {
         MenuSetPrimShadingMode(
-            &g_Menu->windows[arg0]->polysWindowBorderTop[i * 2 + g_Menu->windows[arg0]->renderContext], arg1);
+            &g_Menu->windows[windowIndex]->polysWindowBorderTop[i * 2 + g_Menu->windows[windowIndex]->renderContext], isShaded);
     }
     for (i = 0; i < 4; i++) {
         MenuSetPrimShadingMode(
-            &g_Menu->windows[arg0]->polysWindowBorderBottom[i * 2 + g_Menu->windows[arg0]->renderContext], arg1);
+            &g_Menu->windows[windowIndex]->polysWindowBorderBottom[i * 2 + g_Menu->windows[windowIndex]->renderContext], isShaded);
     }
     for (i = 0; i < 4; i++) {
         MenuSetPrimShadingMode(
-            &g_Menu->windows[arg0]->polysWindowBorderLeft[i * 2 + g_Menu->windows[arg0]->renderContext], arg1);
+            &g_Menu->windows[windowIndex]->polysWindowBorderLeft[i * 2 + g_Menu->windows[windowIndex]->renderContext], isShaded);
     }
     for (i = 0; i < 4; i++) {
         MenuSetPrimShadingMode(
-            &g_Menu->windows[arg0]->polysWindowBorderRight[i * 2 + g_Menu->windows[arg0]->renderContext], arg1);
+            &g_Menu->windows[windowIndex]->polysWindowBorderRight[i * 2 + g_Menu->windows[windowIndex]->renderContext], isShaded);
     }
     for (i = 0; i < 2; i++) {
         MenuSetPrimShadingMode(
-            &g_Menu->windows[arg0]->polysScrollBarEnds[i * 2 + g_Menu->windows[arg0]->renderContext], arg1);
+            &g_Menu->windows[windowIndex]->polysScrollBarEnds[i * 2 + g_Menu->windows[windowIndex]->renderContext], isShaded);
     }
-    MenuSetPrimShadingMode(&g_Menu->windows[arg0]->polysScrollBarEmpty[g_Menu->windows[arg0]->renderContext], arg1);
+    MenuSetPrimShadingMode(&g_Menu->windows[windowIndex]->polysScrollBarEmpty[g_Menu->windows[windowIndex]->renderContext], isShaded);
 }
 void MenuSetPolySemiTransGrey(P_TAG* pTag) {
     SetSemiTrans(pTag, 1);
