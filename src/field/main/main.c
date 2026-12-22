@@ -407,125 +407,22 @@ void FieldUpdateFrame(void) {
 
 // FieldMain-related predicate used by callers in misc6; returns -1 while the
 // player actor's script flags have 0x800 set and the field is idle.
-// 96.67% (permuter score 240): the early-return shape is right and the whole
-// tail (gcc 2.7.2 gives the original's negu in $v0) matches; only the first
-// two compares differ. The original allocates result=0 in $v0 at entry, the
-// literal 1 in $v1 and the g_FieldWdsBankReloadPending load in $a0, and keeps $v0=0 live across
-// the second bnez (whose delay slot is a nop, not the extra move v0,zero this
-// body emits). That means local-alloc saw the result pseudo live over the load;
-// gcc's sched2 only moves that move v0,zero down into the first bne delay slot.
-// Not a preset problem: gcc 2.6.0 gives the identical 96.33 shape and
-// 2.7.2-cdk 85.67.
-// The dead 'new_var' assignment above is load-bearing: it shifts the load from
-// $v1 to $v0 (96.33 -> 96.67); a second dead var does nothing more.
-// 15th-16th attempts, same shape family, both worse: one merged
-// return -(a == 1 && b == 0 && flags) scores 87.50% (the && forces the sltu into
-// $a0 and leaves negu v0,a0, the coalescing wall), and if (a == 1 && b == 0)
-// return -(...); return 0; scores 91.50% (extra j, the zero return lands after
-// the compute block instead of being the branch target).
-// Tried and all <= this (13 attempts): s32 result = 0; if (a && b) result =
-// ...; return result; (96.00%, leaves negu a0,v0; move v0,a0), two separate
-// return 0; early exits, nested ifs (91.50%, extra j), a flags local, a mode
-// local, goto out with a result local (95.33%), (u32) and 1 != x operand
-// forms, a helper function (44.30%), and a ?: return (91.50%, 128 bytes).
-// Permuter: 3 min / 2076 iterations from this body, base 240 best 240 - the
-// shape family is exhausted, the next idea has to materialise the 0 before the
-// first compare without constant-folding it away.
-// Round 450 re-measure: un-parked the body above, still 96.67% / 120 bytes (retail's size). 's32 result = 0; ... return result;' on the guard path is 96.33% (worse: the zero return lands in $v0 but the compute rematerialises), so the new_var body stays the best.
-// Round 463 re-measured the if/else form (it IS retail's block shape: 'if (a != 1 || b != 0) result = 0; else result = ...; return result;' puts the 0 in the first bne delay slot exactly as retail does) but the guard's registers come out swapped: retail has the g_FieldWdsBankReloadPending load in $a0 and the constant 1 in $v1, this shape has the load in $v1 and the 1 in $v0 (96.33%, 120 bytes, 16 differing lines). 's32 mode = g_FieldWdsBankReloadPending;' as a statement above the test is byte-identical to it, and the 'result = 0; if (a == 1 && b == 0) return -(...); return result;' two-return form costs an extra j (91.50 / 128 bytes). So the guard's allocation is the whole residual, not the exit-block shape.
-// Round 571: 's32 result = 0; if (bad) return result; return -(...);' keeps the tail exact but is
-// also 96.33 (gcc folds 'return result' to 'return 0', so $v0 is free for the guard again), and the
-// value=input/const=1 allocno order is fixed by which of the two is allocated first - it was never
-// reversed by any source shape. Parked at the best measured body.
-// 96.67%
-// ROUND 620 re-measured 96.67% / 120 bytes / 30 insns (best; unchanged). Three untried shapes, none a new best:
-// - single-exit 's32 result; result = 0; nested ifs; result = tern; return result;' with '? -1 : 0' = 96.00% / 120 bytes, 20 differing lines, BUT it is the only body that reproduces retail's DELAY SLOTS exactly ('move v0,zero' in the first bne slot and 'nop' in the second bnez slot, against this park's second 'move v0,zero'); its whole allocation is rotated one place (guards in v1/v0, result in a0 against retail's result v0, guards a0/v1) and the arm costs 'negu a0,v0 / move v0,a0'. Same body with '-(...)' instead of the ternary = 96.00% / 20 lines with the extra second move back.
-// - the same with 'return <tern>' in the arm (direct return, so the tail lands in v0 exactly): 91.50% / 128 bytes / 32 insns, a second exit and its 'j'.
-// So the source is a single-exit result local whose arm is a TERNARY, and the residual is that cc1 gives result the LAST of v0/v1/a0 instead of the first. For the next lane: the 6-register rotation question here is a caller-saved one, so the 'written into the else arm' direction of the levers.md entry 'a-flag-defaulted-before-an-ifelse-vs-set-in-both-arms' is the untested axis (the ternary park defaults before the if; putting 'result = 0' in an else arm is the other spelling).
-// ROUND 629 redo: re-measured 96.67% / 120 bytes / 30 insns (retail's exact size and count).
-// The residual is ONE register hand-out in the entry block: retail's two guard loads land in $a0 and $v1
-// (the constant 1 in $v1, the default 0 held in $v0), ours in $v0 and $v0, so the 0 has to be
-// re-materialised in the second bnez slot and that delay slot differs too ('move v0,zero' vs retail's 'nop').
-// Read it as: retail's v0 is occupied across both guards by the zero, i.e. the guard loads saw v0 and v1 taken.
-// Measured this round, all 120 bytes / 30 insns unless noted:
-// - plain two-return 'if (a != 1 || b != 0) return 0; return -(...);' WITHOUT the dead new_var: 96.33%.
-//   So the dead store above is worth +0.34% by changing pseudo numbering; it is load-bearing, not decoration.
-// - single-exit 's32 result = 0; if (a == 1 && b == 0) result = -(...); return result;': 96.00%, and it is
-//   the only body that reproduces retail's two delay slots exactly, at the price of 'negu a0,v0 / move v0,a0'
-//   (result gets $a0, not $v0). These two bodies split retail's properties between them and neither has both.
-// - the same shape with a USED predicate local ('failed = a != 1 || b != 0; if (failed) return 0;'):
-//   86.00% / 132 bytes / 33 insns - gcc materialises the boolean and re-branches, dead end, do not retry.
-// Why the hand-out cannot be steered: cc1 2.7.2 runs local-alloc (the entry block's short-lived loads and the
-// 'li 1') before global-alloc (the cross-block result), so the guards always take v0/v1 first and the result
-// pseudo is left with a0. Every source shape that keeps a single zero in v0 makes the guards take a0/v1 the
-// other way round. Permuter: 2076 iterations from this body, base 240 best 240.
-// ROUND 689 re-measured 96.67% / 120 bytes / 30 insns (best; retail's exact size and count). The body above
-// is unchanged and still the best of ~17 shapes. NEW, and the whole residual in one sentence: retail is
-// EXACTLY this file's single-exit-candidate register set with the default zero's pseudo moved from a0 to v0
-// - nothing else changes. Measured maps (retail, then each body):
-//   retail           load1=a0 const=v1 zero=v0 load2=v1 tail 'negu v0,v0'    (zero's slot: bne1 slot, bnez2 slot nop)
-//   96.67 this body  load1=v0 const=v1 zero=v0 load2=v0 TWO zero copies
-//   96.33 's32 result = 0; if (a == 1 && b == 0) result = -(...); return result;'
-//                    load1=v0 const=v1 zero=a0 load2=v0 tail 'negu a0,v0 / move v0,a0' (kills the second copy)
-//     + a dead new_var above the test: same map, only bne1's slot changes -> 96.33, 18 lines
-//   96.00 the same result-local WITHOUT the dead new_var: load1=v1 const=v0 zero=a0 load2=v0, 20 lines
-//   91.50 'if (good) result = -(...); else result = 0;' (tested this round, the untried axis from round 620):
-//         128 bytes / 32 insns - it DOES put the zero in bne1's slot but each arm gets its own exit and its 'j'.
-//   91.50 ternary '? -1 : 0' as a return
-// So: retail's zero (the only one) lands in v0, i.e. its pseudo is allocated BEFORE block 0's load and the
-// constant 1. Every source shape we can write hands the three caller-saved registers out with the zero LAST.
-// try_flags -O3 on this unit does not even compile, so that axis is closed too. Permuter ran 2076 iterations
-// from the 96.67 body (base 240 best 240). No shape is left that changes the allocno order, so this is parked
-// as a blocker: a 3-register hand-out in a 30-insn function, second best is 0.34% away.
-// ROUND 699 redo lane: un-parked and re-measured 96.67% / 120 bytes / 30 insns (best; retail's exact
-// size and count - the round's brief said "0.34%", which was a stale reading, not a new body).
-// Two untried shapes, neither a new best, both 120 bytes / 30 insns:
-// - the if/else form WITH the dead new_var (round 620's untried axis combined): compiles BYTE-IDENTICALLY
-//   to the two-return+dead-var body below (96.67%, same 14 differing lines), so the if/else write-up in the
-//   round-463 note ("the 0 in the bne1 slot exactly, guards v1/v0") is really this same map: load1=v0,
-//   const=v1, load2=v0, TWO zero copies. Nothing to choose between them.
-// - the ternary arm ('? -1 : 0') WITH the dead new_var: 96.00%, 20 differing lines. Retail's two delay
-//   slots come out exact ('move v1,zero' in the bne slot, 'nop' in the bnez slot) but the hand-out is
-//   load1=v0, const=a0, zero=v1, load2=v0 and the tail costs 'negu v1,v0 / move v0,v1'.
-// The invariant across every body measured in five rounds: load1 gets $v0 in ours and $a0 in retail, so
-// retail's result pseudo is allocated BEFORE block 0's load. cc1 2.7.2's local-alloc runs first and cannot
-// see a cross-block allocno's register, so the only way retail's zero can win $v0 is that its value is not
-// an allocno at all in block 0 (a hard-reg-2 write, i.e. a `return 0`-shaped construct in that block),
-// which the two-return bodies show cc1 will not merge into the predecessor (two zero copies, 96.33).
-// Parked as a genuine blocker; second best is 0.34% away. The registered twin (FieldGetPlayerActorDirection,
-// field/main/misc7) is only a 0.60 loose match, no body to port.
-// ROUND 708 redo lane: un-parked and re-measured the 96.67 body (120 bytes / 30 insns = retail's exact size and count); it is still the best of the shapes measured this round. The residual is unchanged: retail allocates ONE zero (v0) across both guards (load1=a0, const=v1, load2=v1, tail negu v0,v0, first bne's delay slot 'move v0,zero', second 'nop'), ours folds 'result = 0' into the two exit paths (TWO zero copies, load1=v0, load2=v0). Measured this round, all 120 bytes / 30 insns, none a new best:
-// - an empty 'do { } while (0);' between the dead new_var and the if: BYTE-IDENTICAL to the park (96.67, same 14 differing lines) - a barrier governs scheduling, and this residual is a register tie (levers.md h-the-barrier-does-not-move-a-load-that-carries-its-own-register-tie), so that lever is closed here.
-// - nested 'if (a == 1) { if (b == 0) result = ...; }' with a result local: 96.00, 20 lines (result gets a0, tail 'negu a0,v0 / move v0,a0').
-// - the same nested shape + the dead new_var: 96.33, 18 lines.
-// - a guard block 'do { if (a != 1) break; if (b != 0) break; result = ...; } while (0); return result;': 96.00, 20 lines - the do/while note does NOT stop the constant 0 being propagated into the two break exits either.
-// Presets screened on this body: gcc-2.6.0 96.67, gcc-2.7.2-cdk 86.00, -G0 96.67 - the preset axis is closed, not the source.
-// The realistic spelling of this function ('if (a != 1) return 0; if (b != 0) return 0; return -(...);', no dead local) is 96.33; the park keeps the 96.67 dead-new_var body only because it is the higher number.
-// ROUND 728 redo lane: un-parked, re-measured 96.67% / 120 bytes / 30 insns (retail's exact size and
-// count); still the best of ~21 shapes over seven rounds. One new shape measured, not a new best:
-// - two 'return result;' guards off an 's32 result = 0;' (never tried: the pseudo is READ on both exits,
-//   not just written): 96.33%, 16 differing lines. gcc propagates the constant into both exits anyway
-//   (two 'move v0,zero' delay-slot copies) and the hand-out becomes load1=v1, const=v0, load2=v0.
-// The residual is unchanged and is a three-caller-saved hand-out: retail's ONE zero/result pseudo owns v0
-// ACROSS both guards (its copy sits in the first bne's delay slot and the second bnez's is a nop), so
-// retail's entry load takes a0 and load2 takes v1; every body we can write hands result a0 or splits the
-// zero into two hard-reg-2 writes. Registered twin FieldGetPlayerActorDirection is only a 0.60 loose match.
-// ROUND 769 redo lane: un-parked and re-measured 96.67% / 120 bytes / 30 insns (retail's exact size and
-// count); still the best of ~23 shapes over eight rounds, so the note below stands unchanged. twin_for gave
-// only the 0.60 loose FieldGetPlayerActorDirection (no body), m2c's draft ('s32 var_v0 = 0; if (a == 1 &&
-// b == 0) var_v0 = -(...); return var_v0;') is the already-measured 96.00 single-exit shape. One body measured
-// this round, not a new best: 's32 result = 0;' guards with 'return result;' in BOTH and the compute in a
-// direct 'return -(...)' - 96.33, 16 lines, the zero reaching a0 as in every cross-block spelling.
+// 96.33%, 120 bytes = retail. Retail keeps the zero result in v0 across both guards (delay slot of
+// the first bne) and loads them through a0 and v1; every spelling with a result local here hands it
+// a0 or zeroes v0 on both paths. A dead assignment of the condition to a second local reaches
+// 96.67% but is a probe.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/main", func_80077E10);
 #else
 s32 func_80077E10(void) {
-    int new_var;
-    new_var = (g_FieldWdsBankReloadPending != 1) || (g_Unknown_800B2344 != 0);
+    s32 result;
+
     if (g_FieldWdsBankReloadPending != 1 || g_Unknown_800B2344 != 0) {
-        return 0;
+        result = 0;
+    } else {
+        result = -((g_FieldActors[g_PlayerActorIndex].pActorData->scriptFlags.flags & 0x800) != 0);
     }
-    return -((g_FieldActors[g_PlayerActorIndex].pActorData->scriptFlags.flags & 0x800) != 0);
+    return result;
 }
 #endif
 

@@ -90,115 +90,15 @@ extern s32 g_FieldSpecialAnimLoadPending;
 extern s32 g_FieldPartyModelLoadState;
 
 
-/* Best: 87.57% / 148 bytes / 37 insns - retail's exact size and insn count, and
-   the byte diff is a pure TWO-PSEUDO MIRROR. Retail holds the shared -1 in $v0
-   and copies the ArchiveDataSync result to $v1 ('addu v1,v0,zero'); ours
-   coalesces the call-return pseudo into $v0, so nResult takes $v1 and pays
-   'move v0,v1' in guards 3-5's delay slots plus 'negu v1,v0; move v0,v1' at the
-   end. Frame, block order, which guard gets the -1 in its slot and the final
-   xori/sltu/negu are all exact.
-   The body below is the only C-expressible shape that reaches 148 bytes:
-   'nSyncStatus = ArchiveDataSync(); nResult = -1;' then four 'if (guard) goto
-   done;' and 'done: return nResult;' - the -1 store has to be unconditional and
-   before the first test.
-   ROUND 676 (redo lane) re-measured 87.57 un-parked and then READ THE cc1 RTL
-   instead of guessing, which closes both halves:
-   `tools/gcc-2.7.2-psx/cc1` with this unit's cc_flags + -O2 -G8 -dl on the body
-   shows the post-call copy IS NOT IN THE RTL AT ALL: expand_call sets
-   '(reg:SI 2 v0) (call ArchiveDataSync)' and the single use was folded, so the
-   test is literally '(ne:SI (reg:SI 2 v0) (const_int 0))'. Retail's
-   'addu v1,v0,zero' is the hard-reg-to-pseudo copy local-alloc emits when a
-   call-result pseudo survives, so any body that tests the sync result ONCE
-   compiles without it and is 36 insns at best - no spelling can buy the byte.
-   A SECOND USE cannot exist either: jumpopt has already proved the value 0 on
-   the fall-through of that test, so a repeated test is deleted (measured: a
-   duplicated 'if (nSyncStatus != 0) goto done;' is byte-identical to one).
-   The other half is the -dl hand-out: pseudo 73 (nResult, "used 3 times across
-   10 insns", live at the start of blocks 3,4,5,7) LOSES $v0 to the four
-   single-block 2-ref guard-load pseudos ("used 2 times across 4 insns in block
-   N", each printed ';; Register 75 in 2' etc.), so it takes $v1 and every
-   epilogue jump pays a move. Flipping that order is the mirror of the same
-   fact: it needs nSyncStatus to hold $v1, which needs the copy that is folded.
-   Probed in a standalone snippet (same cc1, same flags) and all NEGATIVE, none
-   produces a 'move $3,$2' after the jal: 5 separate 'return -1' (a
-   re-materialised li $2,-1 in three slots, guard 1 and guard 5 flipped), the
-   '||' chain (identical to that), a do/while(0)+break chain (5 li's),
-   'switch (nSyncStatus)' with case 0/default, 'while (nSyncStatus != 0) goto
-   done', 'if (ArchiveDataSync() != 0)' with no variable, and moving the -1
-   store after guard 2's test (that one spills nResult to $s0 and grows the
-   frame to 'sw ra,20(sp); sw s0,16(sp)').
-   Measured earlier on this body: 90.68% / 144 for the if-else-if chain whose -1
-   is re-materialised in three slots (36 insns, one short, cannot link), 77.70
-   with the tail 'return -(...)' computed straight into $v0 (that DOES give
-   retail's tail and -1-in-$v0, and loses the three guard moves' worth of
-   bytes), 77.27 / 160 for 's32 nResult = -1;' at declaration, 78.38 for five
-   separate returns, 87.57 under -O3, 84.49 from a 4-minute permuter run.
-   Presets: 2.6.0 90.68, 2.7.2-cdk 80.81, -G0 90.68. Do not re-derive.
-   ROUND 685 (redo lane) re-measured this body at 87.57 (37/37 insns) with the
-   diff in front of it and re-screened the presets on THIS body: 2.6.0 87.57,
-   2.7.2-cdk 80.81 (the note's 90.68/80.81 were the if-else variant, so the
-   preset wall holds on the goto body too). One shape the note did not list,
-   also NEGATIVE: the -1 store moved to before the call (unconditional, above
-   ArchiveDataSync) makes nResult live across the jal, so global-alloc keeps it
-   in $s0 - 74.46% / 156 bytes / 39 insns, frame 'sw ra,20(sp); sw s0,16(sp)'
-   and 'li s0,-1' after the call. Local-alloc gives the three single-block guard
-   loads $v0 before the cross-block nResult gets anything, which is the whole
-   mirror; nothing in C changes that order.
-   ROUND 705 (redo lane) re-measured the goto body un-parked at 87.57% (37/37,
-   148 bytes) and scored four shapes the note above did not list - all WORSE, so
-   nothing here contradicts the -dl finding: the '&&' chain with one trailing
-   'return -1' is 79.73% / 144 / 36 insns (still one short), the hybrid
-   'if (ArchiveDataSync() != 0) return -1;' followed by a shared nResult is
-   77.57% / 148 / 37, m2c's draft ('nResult = -1;' before the '&&' chain, so the
-   -1 is live across the jal) is 74.46% / 156 / 39, and the same draft with the
-   tail written as a single 'return -(partyModel != 0xFF);' is 79.73% / 144.
-   The copy 'addu v1,v0,zero' needs the call-result pseudo to survive, which no
-   single-use body allows, so this is final until a different compiler shows up.
-   ROUND 725 (redo lane) re-measured 87.57 on the hand-unparked body. park.py
-   cannot read this park's shape (the braces are indented, so DEF_STAR ends the
-   body at the first `}` line): unpark and repark by hand. New screens, all
-   NEGATIVE: gcc-2.6.0 87.57, gcc-2.7.2-cdk 80.81, -O1 69.73, -G0 87.57, so the
-   compiler-version hypothesis is closed. twin_for.py: no twin. -1 assigned
-   BEFORE the call (live across the jal) is 74.46% / 156 / 39 - the spill the note
-   predicted. A `do { } while (0);` barrier between the call and `nResult = -1;`
-   is byte-identical at 87.57 / 37 insns, so this is not a scheduling barrier.
-   ROUND 769 (redo lane) re-measured this body un-parked at 87.57% / 148 /
-   37 insns (identical mirror) and scored two shapes the notes above do not
-   list, both NEGATIVE and both BYTE-IDENTICAL to the body above at 87.57:
-   (a) a single nBusy variable assigned from each guard and from the sync
-   result, so every guard read is one cross-block pseudo (that makes the
-   guard reads global-alloc's job, which is the only way they could lose $v0
-   to nResult - they do not: nBusy takes $v0 and nResult keeps $v1, so the
-   guard loads are not the tie, the -1 pseudo's own hand-out is);
-   (b) 'if (nSyncStatus != 0 || nSyncStatus < 0)' as a forced second use of the
-   call result - jumpopt folds it back to the single test, so the copy
-   'addu v1,v0,zero' still cannot be written. twin_for.py: no twin.
-   m2c's draft is the already-measured 74.46% shape ('nResult = -1;' before the
-   '&&' chain).
-*/
-/* Parked body (87.57%):  ROUND 779 re-measured 87.57 / 148 / 37 insns.
-Retail's register picture, read off the diff: $v0 holds the RETURN value (live
-across guards 2-4, which is why their loads take $v1 and their exits need no
-instruction) and the sync test is on a COPY in $v1 ('move v1,v0; bnez v1'), with
--1 materialised in exactly TWO slots. Round 779 scored four new shapes:
-'return nSyncStatus' on guards 2-4 80.54 / 144 / 36 (folded to 'move v0,zero');
-'nResult=call; nSyncStatus=nResult;' 80.54 (coalesced, same fold);
-'nResult=-1' inside the sync-fail branch + goto 83.51 / 160 / 40 - the ONLY
-shape so far that emits retail's 'move v1,v0' (two locals for the call result),
-but it puts nResult in $v1 and copies v1->v0 at every exit. No body gets $v0
-live AND a $v1 test copy: gcc 2.7.2 folds the known-zero call result through the
-branch, so the guard exits always materialise a value. All earlier screens
-(2.6.0, cdk, -O1, -O3, -G0, permuter 84.49) still stand. */
-// Lane s3-f4: 90.68% / 144 bytes (retail 148), was 87.57. The tail after the stream test as a static inline helper returning -1
-// gives retail's exits and the -1 in the first delay slot. Residual: retail copies the sync result ('move v1,v0'), sets v0 = -1
-// once, and loads the three guards through v1; this body keeps them in v0 and rematerialises 'li v0,-1' in each delay slot.
-// The same body with the guards inline in the caller is 78.38, the old goto-done body inside the helper 87.57.
+// 90.68%, 144 bytes vs 148. Retail copies the sync result ('move v1,v0'), sets v0 = -1 once in that
+// branch's delay slot and loads the three guards through v1, so v0 is live across them; here they
+// load through v0 and every exit re-materialises -1. A result = -1 local is retail's 148 bytes but
+// puts the result in v1 (87.57%). Same shape of residual as func_80077E10.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_80078BC8);
 #else
-static inline s32 FieldIsLoadBusy(void) {
-    if (ArchiveDataSync() != 0 || g_GameWdsBankLoadState != 0 || g_FieldSpecialAnimLoadPending != 0 ||
-        g_FieldScreenImageStored != 0) {
+static inline s32 FieldIsLoadBusy(s32 status) {
+    if (status != 0 || g_GameWdsBankLoadState != 0 || g_FieldSpecialAnimLoadPending != 0 || g_FieldScreenImageStored != 0) {
         return -1;
     }
     return -(g_FieldPartyModelLoadState != 0xFF);
@@ -208,7 +108,7 @@ s32 func_80078BC8(void) {
     if (g_FieldArchiveStreamActive != 0) {
         return -1;
     }
-    return FieldIsLoadBusy();
+    return FieldIsLoadBusy(ArchiveDataSync());
 }
 #endif
 
