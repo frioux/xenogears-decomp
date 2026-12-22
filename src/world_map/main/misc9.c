@@ -1439,6 +1439,8 @@ extern u16 g_WorldMapCloudUvs[];
 // Ruled out: the configuration (-G0/-G8, 2.6.3), the scope of xy, pairs, arrays and unions for xy, a
 // single do-while(0) macro around any statement group, and separate variables for the tile offset or
 // the packed edge corner (both also break the pinned match).
+// Clobber lists cannot do it either: j (t1) and pPrim (t3) are live wherever xy0-xy3 are, so a macro that
+// kept xy out of t0-t3 would evict them too, and retail's macros there write only t4 and t5.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc9", WorldMapDrawClouds);
 #else
