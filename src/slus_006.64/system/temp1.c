@@ -474,52 +474,6 @@ extern u32 g_GfxWorkListCapacity;
 extern u8 g_IsBattle;
 extern SpriteData* D_800C3E1C;
 
-// SpriteData's flag words (0x3C, 0x40, 0xA8, 0xAC, 0xB0) as the bitfields this
-// unit copies between a sprite and the sprite it spawns.
-typedef struct {
-    u8 unk0[0x3C];
-    u32 type : 2;
-    u32 hidden : 1;
-    u32 flipX : 1;
-    u32 flipY : 1;
-    u32 unk3C_5 : 3;
-    u32 unk3C_8 : 8;
-    u32 unk3C_16 : 4;
-    u32 unk3C_20 : 4;
-    u32 unk3C_24 : 1;
-    u32 unk3C_25 : 1;
-    u32 unk3C_26 : 1;
-    u32 unk3C_27 : 5;
-    u32 unk40_0 : 2;
-    u32 unk40_2 : 6;
-    u32 unk40_8 : 5;
-    u32 animType : 4;
-    u32 unk40_17 : 1;
-    u32 unk40_18 : 1;
-    u32 unk40_19 : 13;
-    u8 unk44[0x64];
-    u32 unkA8_0 : 1;
-    u32 unkA8_1 : 10;
-    u32 unkA8_11 : 6;
-    u32 unkA8_17 : 3;
-    u32 unkA8_20 : 2;
-    u32 unkA8_22 : 6;
-    u32 unkA8_28 : 2;
-    u32 unkA8_30 : 2;
-    u32 unkAC_0 : 2;
-    u32 unkAC_2 : 1;
-    u32 unkAC_3 : 3;
-    u32 unkAC_6 : 1;
-    u32 unkAC_7 : 12;
-    u32 unkAC_19 : 13;
-    u32 unkB0_0 : 8;
-    u32 unkB0_8 : 1;
-    u32 unkB0_9 : 1;
-    u32 unkB0_10 : 1;
-    u32 unkB0_11 : 1;
-    u32 unkB0_12 : 20;
-} SpriteBitsView;
-
 void func_80023538(SpriteData* pSpriteData, u16* pAnimEntry) {
     SpriteDataI1* pBase;
     SpriteDataI1* pSpriteBase;
