@@ -5,6 +5,11 @@
     tools/scripts/park.py repark src/battle/main/misc28.c func_800B63F0 \\
         --note "register swap in the loop guard under cdk."
 
+`repark --note` replaces the park note above the function (also on a body that is still parked)
+and `unpark` removes it, printing what it removed. The note is the run of `//` lines directly above
+the park from the first one that opens like a note (PARKED, a percentage, `Best:`, `ROUND n`; see
+NOTE_START); comment lines before that document the function and stay.
+
 A *park* is a near-miss C body kept next to its stub as real code:
 
     // notes
@@ -27,11 +32,22 @@ import argparse
 import collections
 import re
 import sys
+import textwrap
 
 OPEN = re.compile(r'^#ifndef NON_MATCHING\n(INCLUDE_ASM\("[^"]*",\s*(\w+)\);)\n#else\n', re.M)
 DIRECTIVE = re.compile(r"^[ \t]*#[ \t]*(if|ifdef|ifndef|endif)\b.*(?:\n|$)", re.M)
 BROKEN = re.compile(r"\A// PARK_BROKEN: (.*)\n#if 0\n((?s:.*\n))#endif\n\Z")
 DEF = r"^[A-Za-z_][\w \t*]*?\b%s\s*\([^;{}]*\)\s*\{\n(?:.*?\n)*?\}[ \t]*(?=\n|$)"
+
+# The line a park note opens with. Anything else above a park may be documentation, so it stays.
+NOTE_START = re.compile(r"""//[ \t]*(?:\*[ \t]*)?(?:func_\w+:[ \t]*)?(?:
+    PARKED\b | PARK(?::|\ +\d) | [Pp]arked(?:\ at\ +\d|:) | Parked\ \( | Parking\ note\b |
+    Round-\d | Screened\ \d | [Rr]e-parked\b | REDO\b |
+    (?:BEST(?:-SHAPE)?|[Bb]est(?:\ attempt|\ C\ match)?)[:,]?[ \t]+(?:objdiff[ \t]+)?\d |
+    (?:objdiff[ \t]+)?\d+\.\d+(?:%|\ percent\b) |
+    (?:ROUND|[Rr]ound)[ \t]+R?\d | R\d{3}\ re-?measured |
+    Retail's\ (?:exact\ )?size\b)""", re.X)
+WIDTH = 100
 
 # start/end: the whole #ifndef...#endif block; body: the text of the #else branch
 Park = collections.namedtuple("Park", "name start end asm_line body broken")
@@ -75,12 +91,25 @@ def note(text, start):
     return text[len(blank.rstrip()):start].strip()
 
 
+def split_note(head):
+    """`head`, the text above a function, cut into (what stays, its park note)."""
+    lines = head.splitlines(True)
+    i = len(lines)
+    while i and lines[i - 1].startswith("//"):
+        i -= 1
+    j = next((j for j in range(i, len(lines)) if NOTE_START.match(lines[j])), len(lines))
+    # an empty // line that separated the documentation from the note goes with the note
+    while j < len(lines) and j > i and lines[j - 1].strip() == "//":
+        j -= 1
+    return "".join(lines[:j]), "".join(lines[j:])
+
+
 def unpark(text, name):
     """The text with `name`'s body live in place of its park, or None."""
     p = find(text, name)
     if p is None:
         return None
-    return text[:p.start] + p.body + text[p.end:]
+    return split_note(text[:p.start])[0] + p.body + text[p.end:]
 
 
 def existing_asm_line(text, name):
@@ -104,16 +133,33 @@ def asm_line_for(text, name, source):
 
 
 def comment(note_text):
-    """A note written as free text must not land in the file as live C."""
-    lines = [l if l.lstrip().startswith(("//", "/*")) else "// " + l for l in note_text.splitlines()]
-    return "".join(l + "\n" for l in lines)
+    """A note as wrapped `//` lines: free text must not land in the file as live C. It is made to
+    open like a park note, so that the next unpark or repark finds it again."""
+    if not note_text or note_text.lstrip().startswith("/*"):
+        return "".join(l + "\n" for l in note_text.splitlines())
+    lines = [re.sub(r"^\s*// ?", "", l).rstrip() for l in note_text.strip("\n").splitlines()]
+    if not NOTE_START.match("// " + lines[0]):
+        lines[0] = "PARKED: " + lines[0].lstrip()
+    out = []
+    for line in lines:
+        indent = line[:len(line) - len(line.lstrip())]
+        wrapped = textwrap.wrap(line.lstrip(), WIDTH - 3, initial_indent=indent, subsequent_indent=indent,
+                                break_long_words=False, break_on_hyphens=False)
+        out += ["// " + w for w in wrapped] or ["//"]
+    return "".join(l + "\n" for l in out)
 
 
 def repark(text, name, asm_line, note_text=""):
-    """Wrap the live definition of `name` in a park, or None if there is none."""
+    """Wrap the live definition of `name` in a park, or None if there is none. A note replaces
+    the old one; on a function that is already parked, that is all it does."""
+    p = find(text, name)
+    if p:
+        if not note_text:
+            return None
+        return split_note(text[:p.start])[0] + comment(note_text) + text[p.start:]
     # A stale stub for the function would leave it both stubbed and defined.
     stale = existing_asm_line(text, name)
-    if stale and not find(text, name):
+    if stale:
         text = text.replace(stale + "\n", "")
     m = re.search(DEF % re.escape(name), strip_parks(text), re.M)
     if not m:
@@ -123,7 +169,10 @@ def repark(text, name, asm_line, note_text=""):
     first = strip_parks(text).count("\n", 0, m.start())
     last = first + m.group(0).count("\n")
     body = "".join(lines[first:last + 1]).rstrip("\n") + "\n"
-    return "".join(lines[:first]) + "%s#ifndef NON_MATCHING\n%s\n#else\n%s#endif\n" % (
+    head = "".join(lines[:first])
+    if note_text:
+        head = split_note(head)[0]
+    return head + "%s#ifndef NON_MATCHING\n%s\n#else\n%s#endif\n" % (
         comment(note_text), asm_line, body) + "".join(lines[last + 1:])
 
 
@@ -133,12 +182,16 @@ def main():
     ap.add_argument("action", choices=["unpark", "repark"])
     ap.add_argument("source", help="src/<bin>/<unit>.c")
     ap.add_argument("function")
-    ap.add_argument("--note", default="", help="comment lines to put above the re-parked body")
+    ap.add_argument("--note", default="", help="the park note: replaces the old one, wrapped to %d columns" % WIDTH)
     a = ap.parse_args()
 
     text = open(a.source).read()
     if a.action == "unpark":
+        p = find(text, a.function)
         out = unpark(text, a.function)
+        removed = p and split_note(text[:p.start])[1]
+        if removed:
+            print("removed the park note:\n" + removed, end="", file=sys.stderr)
     else:
         out = repark(text, a.function, asm_line_for(text, a.function, a.source), a.note)
     if out is None:
