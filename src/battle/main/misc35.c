@@ -7,10 +7,12 @@
 #include "field/actor.h"
 #include "battle/actor.h"
 #include "psyq/inline_c.h"
+#include "battle/sprite.h"
+#include "battle/state.h"
+#include "psyq/libetc.h"
 
 // The word g_DebugTable names, read through its fixed address: as a literal address the
 // load stays inside the wait loop below, where a symbol's would be hoisted out of it.
-#define BATTLE_DEBUG_TABLE (*(s32 *)0x80010000)
 
 extern void SoundFreeWdsEntry(SoundWDSEntry *pWds);
 extern void SoundRemoveSedsEntry(void *pSoundFile);
@@ -303,7 +305,6 @@ void BattleRemoveSedsEntries(s32 *pArg) {
 }
 
 extern u8 g_AnimScriptCommandLengths[]; // per-opcode instruction length, indexed by the opcode byte
-extern u8 g_BattleStateWork[];
 extern s32 g_BattleCommandRowIndex;
 extern SpriteData *D_800C3E1C;
 extern s16 g_BattleActorListCount;
@@ -384,29 +385,6 @@ typedef struct {
 
 #define SPRITE_BITS(pSprite) ((SpriteBitsView *)(pSprite))
 #define SCRIPT_BITS(pSprite) ((AnimScriptBits *)(pSprite))
-
-// The actor slot of a battle sprite is one 4-bit field that straddles the flag words at
-// 0xA8 and 0xAC.
-typedef struct {
-    /* 0x00 */ u32 unk0[0x2A];
-    /* 0xA8 */ u32 unkA8_0 : 30;
-    /* 0xAB */ u32 slot : 4 __attribute__((packed));
-    /* 0xAC */ u32 unkAC_2 : 30;
-} SpriteSlotView; // Size: 0xB0
-
-#define SPRITE_SLOT(pSprite) (((SpriteSlotView *)(pSprite))->slot)
-
-// A 0x48-byte command row addressed from g_BattleStateWork's base: the byte each battle
-// slot has in the row, which opcode 0xF8 branches on.
-typedef struct {
-    /* 0x000 */ u8 unk0[0x150];
-    /* 0x150 */ u8 slotCodes[BATTLE_ACTOR_SLOT_COUNT];
-} BattleCommandRowCodes; // Size: 0x15B
-
-typedef struct {
-    /* 0x0000 */ u8 unk0[0x8C58];
-    /* 0x8C58 */ u16 flags; // opcode 0x9E waits for bit 0x100
-} BattleRenderFlags;
 
 void func_800C11CC(SpriteData *pSpriteData) {
     u8 *pArgs;
@@ -601,7 +579,7 @@ dispatch:
         }
         case 0x9E:
             pSpriteData->animScriptWaitTimer = 1;
-            if ((((BattleRenderFlags *)g_BattleStateWork)->flags & 0x100) == 0) {
+            if ((g_BattleStateWork.padCurrent[0] & PADselect) == 0) {
                 return;
             }
             break;
@@ -623,14 +601,12 @@ dispatch:
             SPRITE_BITS(pSpriteData)->unkA8_28 = 0;
             return;
         case 0xF8: {
-            u8 *pWork;
-            BattleCommandRowCodes *pRow;
+            BattleStateWork *pWork;
             s16 slotCode;
             s32 result;
 
-            pWork = g_BattleStateWork;
-            pRow = (BattleCommandRowCodes *)(pWork + (g_BattleCommandRowIndex - 1) * 0x48);
-            slotCode = pRow->slotCodes[SPRITE_SLOT(pSpriteData->pTargetEntitySprite)];
+            pWork = &g_BattleStateWork;
+            slotCode = pWork->commands[g_BattleCommandRowIndex - 1].kinds[SPRITE_SLOT(pSpriteData->pTargetEntitySprite)];
             switch (pArgs[2] & 0x7F) {
             case 8:
                 result = D_800C4928 != 0;
