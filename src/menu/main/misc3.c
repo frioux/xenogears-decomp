@@ -199,8 +199,11 @@ extern u16 g_MenuCellPrimYs[];
 // the last test (9 insns short), so waited's 0 is not a constant to cse: it is an expression that
 // only combine proves zero. Probe that matches: 'waited = <u8 field> >> 8; rebuildWindow = waited;'
 // before the test, waited u_char (also '*(u16*)cardStatus >> 16'); the load is deleted, so retail
-// does not show the operand. s8/u16 waited, '& 0x100', '<< 8', '/ 0x100' and '> 0xFF' miss. Also
-// ruled out: constants in any type, an else arm, switch, enclosing loops.
+// does not show the operand. No source for it was found: every use of cardStatus, cardPollMode and
+// g_MenuCardEventsOpen in menu/ is a plain store, test or compare, never a shift, and the
+// libapi/libmcrd/libpad/kernel headers have no such field macro. s8/u16 waited, '& 0x100', '<< 8',
+// '/ 0x100' and '> 0xFF' miss. Also ruled out: constants in any type, an else arm, switch, enclosing
+// loops, compiled-out debug macros and do-while(0) groups around the opening statements.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", MenuReadCardSaves);
 #else

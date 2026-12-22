@@ -483,23 +483,19 @@ typedef struct {
 
 // PARKED 97.91%, 592 bytes = retail. Only residual: retail's 'move s1,s0' (the script base loop 2 adds)
 // sits after HeapAlloc returns; here it is before HeapSetCurrentContentType.
-// Likely cause: retail had two 'if's whose bodies were dead, each ending a basic block and deleted by the last
-// jump pass: one at the very top, before pNodes is read, and one right after HeapAlloc. It matches
-// exactly with
-//     if (pNode == NULL) { i = 1; }
+// Lead: it matches exactly with two statements that emit nothing, one before pNodes is read and one right
+// after HeapAlloc, and with this order between them:
 //     pNodes = ((Misc14EntryList *)pNode->pData)->pNodes;
 //     pCfg = (BattleAnimConfig *)pScript;
 //     pAnim->pConfig = pCfg;
 //     base = (u32)pScript;
-//     HeapSetCurrentContentType(0x10);
-//     pEntry = HeapAlloc(...);
-//     if (pEntry == NULL) { i = 1; }
-// and the rest as below. These look like checks whose handling did nothing, but the dead assignment is
-// a probe. The assigned variable must be one the function also reads: an empty body, a __LINE__ local,
-// an empty inline handler or an error variable never read is removed too early (30 forms of check
-// macro). After HeapAlloc an empty do-while(0) macro does the same as the second 'if'; nothing but an
-// 'if' has been found for the first. A test of pScript or pAnim at the top does not match.
-// func_80099AC0 (field misc12.c) shows the same trace.
+// First: 'if (pNode == NULL) { i = 1; }' or any 'if (0) { while (1); }'. Second: the same dead 'if' on pEntry, or
+// an empty loop ('do { } while (0);', 'while (0);'); 'if (0) { while (1); }' fails there. So no compiled-out
+// macro tried serves both places, and nothing in the tree says what they were: no HeapAlloc result is tested
+// in battling, field or menu, and BattleCreateModelTree, the caller, checks neither its allocations nor the
+// node. POSSIBLE_DEBUG_CODE is no evidence either: its four uses match without it.
+// Also ruled out: do-while(0) around any group of these statements (best 2 lines off, with the 'if (0)'),
+// and inline helpers for the node list or the allocation.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", BattleDecodePartAnim);
 #else
