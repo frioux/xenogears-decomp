@@ -170,80 +170,6 @@ void MenuFreeUnk438Panel(void) {
     MenuLoadResourceSet(4 | MENU_PANEL_FREE_OFFSET);
     HeapFree(g_Menu->unk438);
 }
-// Averages, over the seven stats, how far the character in party slot `slot` is
-// towards the values of row `index` of the stat table, weighted per character.
-// The loop is a goto: a for/while lets loop.c hoist the table address.
-// 99.40%, retail's size (75 insns). Only residual: i and pWeight swap $t1/$t2. Probe that matches:
-// identical `if (i) count++; else count++;` arms for the last count++ (one more reference to i).
-// Lead: i needs more references than pWeight. Ruled out: pWeight[i] indexing, ++i in the test,
-// pWeight++ before i++, u32 i, do/while loop.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc10", func_801E1418);
-#else
-u32 func_801E1418(u8 slot, u8 index) {
-    int i;
-    u32 total;
-    u32 count;
-    u32 charId;
-    u32 row;
-    u16* pWeight;
-    u16* pTable;
-    u16* pCharTable;
-    u32 iByte;
-    u32 weight;
-    u32 value;
-    u32 pct;
-
-    total = 0;
-    if (index >= 7 && (g_GameState.unk22B6 & 0x4000) == 0) {
-        return 0;
-    }
-    i = 0;
-    count = 0;
-    row = index;
-    charId = g_Menu->pManager->currentCharacterIDs[slot];
-    pWeight = g_GameState.characters[charId].statWeights;
-    pTable = *(u16**)((u8*)g_Menu->unk438 + 0x2578);
-row:
-    iByte = i * 2;
-    pCharTable = (u16*)((u8*)pTable + charId * 0x110);
-    value = *(u16*)(iByte + (row * 0xE + (u32)pCharTable));
-    weight = *pWeight;
-    if (weight != 0) {
-        if (value != 0) {
-            if (value == 0xFFFF) {
-                count++;
-            } else {
-                pct = weight * 100 / value;
-                if (pct >= 100) {
-                    total += 100;
-                } else {
-                    total += pct;
-                }
-                count++;
-            }
-        }
-    } else if (value != 0) {
-        count++;
-    }
-    i++;
-    pWeight++;
-    if (i < 7) {
-        goto row;
-    }
-    if (count == 0) {
-        return 0;
-    }
-    return total / count;
-}
-#endif
-
-
-
-
-
-
-
 // The 0x25C0-byte block g_Menu->unk438 points at, as far as this unit reaches:
 // one record per dressing-room row (13 of them), each with the MenuString for its
 // number and the digit prims the number is built from, then the per-row state
@@ -257,13 +183,20 @@ typedef struct {
     /* 0x12 */ u8 unk12[0x16];
 } MenuEquipmentSlot; // Size: 0x28
 
+// Target values of one character for the dressing room, seven stats per row; 0 marks
+// a stat the row does not have.
+typedef struct {
+    /* 0x000 */ u16 values[19][7];
+    /* 0x10A */ u16 unk10A[3];
+} MenuCharacterStatTable; // Size: 0x110
+
 typedef struct {
     /* 0x0000 */ MenuString slotStrings[MENU_DRESSING_ROOM_ROW_COUNT]; // polys[]: the row's leading character, one per render context
     /* 0x0680 */ MenuString numberStrings[MENU_DRESSING_ROOM_ROW_COUNT]; // polys[]: the number's quad, one per render context
     /* 0x0D00 */ MenuString unk0D00;
     /* 0x0D80 */ POLY_FT4 digitPrims[MENU_DRESSING_ROOM_ROW_COUNT][5][2]; // per digit: one prim per render context
     /* 0x21D0 */ POLY_G4 bars[MENU_DRESSING_ROOM_ROW_COUNT][2];
-    /* 0x2578 */ u16* pStatTable; // stat values per character and row, see func_801E1418
+    /* 0x2578 */ MenuCharacterStatTable* pStatTable; // one entry per character, see func_801E1418
     /* 0x257C */ u8 digitPrimCount[MENU_DRESSING_ROOM_ROW_COUNT]; // digit prims used so far in digitPrims[]
     /* 0x2589 */ u8 rowRenderContext[MENU_DRESSING_ROOM_ROW_COUNT]; // render context the row's digit prims were built with
     /* 0x2596 */ u8 shouldRender[MENU_DRESSING_ROOM_ROW_COUNT];
@@ -271,6 +204,51 @@ typedef struct {
     /* 0x25B0 */ u8 barPrimIndex[MENU_DRESSING_ROOM_ROW_COUNT]; // which of the row's bars to add
     /* 0x25BD */ u8 unk25BD[3];
 } MenuDressingRoomRowBlock; // Size: 0x25C0
+
+// Averages, over the seven stats, how far the character in party slot `slot` is
+// towards the values of row `index` of the stat table, weighted per character.
+u32 func_801E1418(u8 slot, u8 index) {
+    int i;
+    u32 total;
+    u32 count;
+    u32 pct;
+    u32 weight;
+    u32 value;
+    MenuCharacterStatTable* pTables;
+    MenuCharacterStatTable* pTable;
+
+    total = 0;
+    if (index >= 7 && (g_GameState.unk22B6 & 0x4000) == 0) {
+        return 0;
+    }
+    i = 0;
+    count = 0;
+    for (; i < 7; i++) {
+        weight = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[slot]].statWeights[i];
+        pTables = ((MenuDressingRoomRowBlock*)g_Menu->unk438)->pStatTable;
+        pTable = &pTables[g_Menu->pManager->currentCharacterIDs[slot]];
+        value = pTable->values[index][i];
+        if (weight != 0) {
+            if (value != 0) {
+                if (value != 0xFFFF) {
+                    pct = weight * 100 / value;
+                    if (pct >= 100) {
+                        total += 100;
+                    } else {
+                        total += pct;
+                    }
+                }
+                count++;
+            }
+        } else if (value != 0) {
+            count++;
+        }
+    }
+    if (count == 0) {
+        return 0;
+    }
+    return total / count;
+}
 
 void MenuBuildDressingRoomRowPrims(u8 slot, u8 mode, u8* pWorkspace, u32 value) {
     u8 digitCodes[8];
@@ -527,16 +505,6 @@ void MenuFreeGearScreenBuffers(void) {
 }
 // The gear screen's loop: redraws when the selected party slot changes and runs
 // the sub-menu choices (gear parts, engine, frame, ride on/off).
-// 99.66%, retail's size (453 insns). Only residual: retail keeps `slot` in $s2 and `lastSlot` in
-// $s1, ours is the mirror (global.c hands out by refs weighted by loop depth over live length, and
-// slot ranks higher). Probe that matches: each of the four `lastSlot = 0xFF;` stores wrapped in
-// five nested do {} while (0) (commit 460ba0d19). Lead: lastSlot needs more references or a deeper
-// loop, e.g. a real macro or inline "force redraw" used in a loop, or a variable shared with it.
-// slot is a local that retail reads uninitialised at the entry call; MenuInitializeGearScreenBuffers
-// returns u8. Ruled out: declaration order, other widths for slot/lastSlot, other presets, permuter.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc10", func_801E23CC);
-#else
 u8 func_801E23CC(void) {
     u8 active;
     u8 lastSlot;
@@ -554,9 +522,9 @@ u8 func_801E23CC(void) {
     while (active != 0) {
         MenuRenderFrame();
         if (slot != lastSlot) {
+            MenuUpdateDressingRoomTotals(slot);
+            MenuDrawGearScreen(slot, 1);
             lastSlot = slot;
-            MenuUpdateDressingRoomTotals(lastSlot);
-            MenuDrawGearScreen(lastSlot, 1);
             stringSet = (g_GameState.gearRide[slot] != 0) ? 6 : 0;
             MenuLoadUnk18E0Strings(stringSet);
             MenuSetRowQuadVertices(6, (u8*)g_Menu + 0x18E0, D_801EA56E, g_MenuGearStringIdTable, (u8*)g_Menu->pManager + 0x54, 4, 7, 6);
@@ -673,7 +641,6 @@ u8 func_801E23CC(void) {
     g_Menu->pManager->unk3 = 0;
     return 1;
 }
-#endif
 
 
 
@@ -843,30 +810,15 @@ void MenuFreeSubMenuPanels(u8 arg0) {
         break;
     }
 }
-// PARKED 99.75%, 1020 bytes (retail's size). One instruction differs: in the
-// final return tree retail has `andi v1,s1,0xff; beqz v1` testing hpFull, this
-// body `nop; beqz s1`. So retail's hpFull is narrow, but every narrow spelling
-// tried (u8/s8/char, casts, masks, ternaries, if/else and duplicated arms,
-// do/while(0), other return types) either makes jump.c merge the inner
-// `return 0` with the last one (99.69) or changes the size. The body's
-// `unsigned int hpFull` is the permuter's way round that. Permuter (8 min) from
-// the u8 body finds only that type change again.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc10", func_801E31C0);
-#else
-u16 func_801E31C0(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 itemIndex) {
+// Uses item `itemIndex` on character `charIndex`: heals hp/mp, adds the permanent stat gains.
+// Returns nonzero when the item restores hp and/or mp and everything it restores was already full.
+s32 func_801E31C0(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 itemIndex) {
     MenuShopItem* pItem;
-    s16 statFlags;
     GameCharacter* pChar;
-    // Two locals for the same 10: the li has to be emitted before the first if to
-    // fill retail's beqz delay slot, and the 0x4000 arm reads mpScale. One local
-    // measures 94.18, this pair 98.73.
     s32 mpGain;
-    unsigned int hpFull;
+    u8 hpFull;
     u8 mpFull;
-    s32 result;
     s32 hpScale;
-    s32 mpScale;
 
     hpFull = 0;
     mpFull = 0;
@@ -879,15 +831,14 @@ u16 func_801E31C0(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 itemIndex) {
             hpFull = 1;
         } else {
             hpScale = 50;
-            pChar->hp = pChar->hp + pItem->amount * hpScale;
+            pChar->hp += pItem->amount * hpScale;
         }
     }
-    mpScale = mpGain;
     if (pItem->effectFlags & 0x4000) {
         if (pChar->mp == pChar->maxMp) {
             mpFull = 1;
         } else {
-            pChar->mp = pChar->mp + mpScale * pItem->amount;
+            pChar->mp += mpGain * pItem->amount;
         }
     }
     if (pChar->hp > pChar->maxHp) {
@@ -898,22 +849,22 @@ u16 func_801E31C0(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 itemIndex) {
     }
     if (pItem->effectFlags & 4) {
         if (pItem->statFlags & 0x8000) {
-            pChar->attack = pChar->attack + pItem->amount;
+            pChar->attack += pItem->amount;
         }
         if (pItem->statFlags & 0x4000) {
-            pChar->defense = pChar->defense + pItem->amount;
+            pChar->defense += pItem->amount;
         }
         if (pItem->statFlags & 0x2000) {
-            pChar->ether = pChar->ether + pItem->amount;
+            pChar->ether += pItem->amount;
         }
         if (pItem->statFlags & 0x1000) {
-            pChar->etherDefense = pChar->etherDefense + pItem->amount;
+            pChar->etherDefense += pItem->amount;
         }
         if (pItem->statFlags & 0x800) {
-            pChar->maxHp = pChar->maxHp + pItem->amount;
+            pChar->maxHp += pItem->amount;
         }
         if (pItem->statFlags & 0x400) {
-            pChar->maxMp = pChar->maxMp + pItem->amount;
+            pChar->maxMp += pItem->amount;
         }
         if (pChar->attack > 200) {
             pChar->attack = 200;
@@ -935,16 +886,15 @@ u16 func_801E31C0(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 itemIndex) {
         }
     }
     if (pItem->effectFlags & 2) {
-        statFlags = pItem->statFlags;
-        if (statFlags & 0x8000) {
-            pChar->statBonus = pChar->statBonus + (u8)pItem->statFlags;
+        if (pItem->statFlags & 0x8000) {
+            pChar->statBonus += (u8)pItem->statFlags;
             if (pChar->statBonus > 200) {
                 pChar->statBonus = 200;
             }
-        } else if (pChar->statBonus < (statFlags & 0xFF)) {
+        } else if (pChar->statBonus < (pItem->statFlags & 0xFF)) {
             pChar->statBonus = 0;
         } else {
-            pChar->statBonus = pChar->statBonus - (u8)pItem->statFlags;
+            pChar->statBonus -= (u8)pItem->statFlags;
         }
     }
     if (pItem->effectFlags & 1) {
@@ -957,19 +907,20 @@ u16 func_801E31C0(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 itemIndex) {
             break;
         }
     }
-    if (pItem->effectFlags & 0x8000) {
-        if (pItem->effectFlags & 0x4000) {
-            if (hpFull) {
-                return mpFull;
-            } else {
-                return 0;
-            }
+    if ((pItem->effectFlags & 0x8000) && (pItem->effectFlags & 0x4000)) {
+        if (hpFull && mpFull) {
+            return 1;
         }
+        return 0;
+    }
+    if (pItem->effectFlags & 0x8000) {
         return hpFull;
     }
-    return (pItem->effectFlags & 0x4000) ? mpFull : 0;
+    if (pItem->effectFlags & 0x4000) {
+        return mpFull;
+    }
+    return 0;
 }
-#endif
 void MenuApplyDressingRoomSlotHpBonus(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 targetIndex, u8 slotIndex, u8 isGear) {
     GameCharacter* pChar;
     GameCharacter* pTarget;

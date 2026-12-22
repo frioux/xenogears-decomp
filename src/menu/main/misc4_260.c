@@ -93,15 +93,8 @@ void MenuBuildCharacterLevelDigits(MenuCharacter* pCharacter, u_char characterIn
     pCharacter->polys5F0PrimCount = 0;
 }
 
-// 99.29%, exact size (280 insns). Only residual: in the gear arm retail puts 'li s6,4' (glyphBase)
-// in the delay slot of the hp 'lw a0', ours schedules it first in the arm. Assignment orders,
-// a u32 type, per-arm MenuParseNumberToDigits calls and a 5 minute permuter run do not move it.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc4_260", func_801CDC6C);
-#else
 void func_801CDC6C(MenuCharacter* pCharacter, u_char characterIndex, u_char localIndex, s32 arg3, s32 arg4, u_char arg5) {
     s32* pY = (s32*)arg4;
-    u32 value;
     s32 glyphCount;
     s32 glyphBase;
     s32 i;
@@ -109,15 +102,14 @@ void func_801CDC6C(MenuCharacter* pCharacter, u_char characterIndex, u_char loca
     u_char digit;
 
     if (arg5 == 0) {
-        value = g_GameState.characters[characterIndex].hp;
+        MenuParseNumberToDigits(g_GameState.characters[characterIndex].hp);
         glyphCount = 3;
         glyphBase = 6;
     } else {
-        value = g_GameState.gears[g_GameState.characters[characterIndex].gearId].hp;
-        glyphBase = 4;
+        MenuParseNumberToDigits(g_GameState.gears[g_GameState.characters[characterIndex].gearId].hp);
         glyphCount = 5;
+        glyphBase = 4;
     }
-    MenuParseNumberToDigits(value);
     pCharacter->hpStringLength = 0;
     for (i = 0; i < glyphCount; i++) {
         digit = g_Menu->digits[glyphBase + i];
@@ -128,11 +120,10 @@ void func_801CDC6C(MenuCharacter* pCharacter, u_char characterIndex, u_char loca
         }
     }
     if (arg5 == 0) {
-        value = g_GameState.characters[characterIndex].maxHp;
+        MenuParseNumberToDigits(g_GameState.characters[characterIndex].maxHp);
     } else {
-        value = g_GameState.gears[g_GameState.characters[characterIndex].gearId].maxHp;
+        MenuParseNumberToDigits(g_GameState.gears[g_GameState.characters[characterIndex].gearId].maxHp);
     }
-    MenuParseNumberToDigits(value);
     pCharacter->maxHpStringLength = 0;
     for (i = 0, j = 0; i < glyphCount; i++) {
         digit = g_Menu->digits[glyphBase + i];
@@ -167,7 +158,6 @@ void func_801CDC6C(MenuCharacter* pCharacter, u_char characterIndex, u_char loca
         }
     }
 }
-#endif
 
 
 void MenuBuildCharacterPrims(MenuCharacter* pCharacter, u_char arg1, u_char arg2, s32 arg3, s32 arg4, u_char arg5) {

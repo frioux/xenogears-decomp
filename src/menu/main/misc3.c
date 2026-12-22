@@ -267,12 +267,15 @@ extern u16 g_MenuCellPrimYs[];
 extern s32 g_MenuCardSlotOrder[];
 
 // 99.70%, 2084 bytes = retail's size, 3 lines. Retail copies rebuildWindow = waited (move s6,s4)
-// before the first cardStatus test, in its delay slot, and still tests rebuildWindow at the end;
-// here the copy stays below that if block. Written before the test, cse folds the copy to 0 and
-// drops the later test (98.22). Ruled out: chained and separate assignments with all integer types
-// of both, != 0 / ?: / cast forms, assigning in the condition, copy in an else arm (folded too) or
-// in both arms, do-while(0) barriers. Lead: something hid waited == 0 from both cse passes, i.e. a
-// label between the two assignments that is gone in the output.
+// in the delay slot of the FIRST cardStatus test, right after waited = 0, and never sets s6
+// again: rebuildWindow is always 0 in retail and the characterWindowBuilt store at the end is
+// dead code. This body keeps the copy below that if block, which is not what retail does.
+// Written where retail has it, cse1 folds the copy to 'move s6,zero' and combine then drops the
+// final test (its nonzero bits are 0): 9 insns short. So cse must not know waited == 0 at the
+// copy, i.e. a label or a barrier sat between them and left no code. Ruled out: chained/separate
+// assignments in every integer type, assignment in the condition, the copy in an else arm of ==,
+// !=, &&, ||, nested ifs, switch or goto (all fold, or load the two status bytes separately), an
+// enclosing while (1) with break or return, a one-pass for, a do-while on the flag.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801C93A8);
 #else
@@ -1010,59 +1013,32 @@ void MenuSetCellGridPanelState(u_char mode) {
     }
 }
 
-// 90.38%, 272 bytes vs retail 264 (68 vs 66 insns). The natural nested loops give retail's
-// registers, frame and row loop; the whole residual is that loop.c hoists &g_GameState + 1
-// (retail's $t0) out of the row loop as well as the inner one, which costs an extra saved register.
-// Lead: with 8 more insns in the row loop at loop time (measured with 8 dummy stores) the hoist is
-// refused and everything else is byte-exact, so the original has about 8 loop insns that vanish
-// later, or one more twice-hoisted constant ahead of it. Ruled out: 1500 combinations of
-// pointer/index spelling for the five accesses, index types, separate counters. A goto row loop
-// scores 98.76 but mirrors $s0/$s1 and the buffers.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CB184);
-#else
+// Turns the 31 names in g_GameState.strings back from u16 glyph codes into text, up to the
+// first zero code of each.
 void func_801CB184(void) {
     u8 inBuf[0x14];
     u8 outBuf[0x14];
-    u8* pText;
-    StringEntry* pStrings;
+    u8* pSrc;
+    u8* pDest;
     s32 i;
     s32 j;
 
-    pStrings = g_GameState.strings;
     for (i = 0; i < 0x1F; i++) {
-        pText = (u8*)&pStrings[i];
+        pSrc = (u8*)&g_GameState.strings[i];
         for (j = 0; j < 0x14; j += 2) {
-            inBuf[j] = pText[j];
-            inBuf[j + 1] = ((u8*)&g_GameState)[i * 0x14 + j + 1];
-            if (pText[j] == 0 && ((u8*)&g_GameState)[i * 0x14 + j + 1] == 0) {
+            inBuf[j] = pSrc[j];
+            inBuf[j + 1] = ((u8*)&g_GameState.strings[i])[j + 1];
+            if (pSrc[j] == 0 && ((u8*)&g_GameState.strings[i])[j + 1] == 0) {
                 break;
             }
         }
         SystemDecodeGlyphCodesN((u16*)inBuf, outBuf, j / 2);
+        pDest = (u8*)&g_GameState.strings[i];
         for (j = 0; j < 0x14; j++) {
-            ((u8*)&pStrings[i])[j] = outBuf[j];
+            pDest[j] = outBuf[j];
         }
     }
 }
-#endif
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 void MenuApplySaveSlot(u32* pSrc) {
     int i;
