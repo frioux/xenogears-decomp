@@ -35,7 +35,7 @@ typedef struct {
     /* 0x10 */ s16 unk10;
 } FieldScreenEffectParams; // Size: 0x12
 
-// The full-screen effect. func_800A3F4C saves the whole record for the world map in one copy.
+// The full-screen effect. FieldSaveStateToSaveBlock saves the whole record for the world map in one copy.
 typedef struct {
     /* 0x00 */ void* pQuadBanks;
     /* 0x04 */ FieldScreenEffectConfig config;

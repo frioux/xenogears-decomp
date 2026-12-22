@@ -565,7 +565,7 @@ void FieldScriptVMHandlerMoveActorAtSpeed(s32 arg0) {
 
 
 // Fills walkmeshTriIds[0..g_FieldWalkmeshTriCount-2] with the walkmesh triangle the actor stands on
-extern int func_8007B1C4(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pNormal);
+extern int FieldWalkmeshFindTriangle(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pNormal);
 extern int FieldGetVec2Angle(IVEC3* pVec);
 extern long FieldGetVec2Magnitude(long, long);
 
@@ -603,7 +603,7 @@ walk:
             arg3 = FieldScriptArgument3(6, SCRIPT_READ_U8_REL(0xA));
         } else {
             walkmesh = FieldScriptArgument3(6, SCRIPT_READ_U8_REL(0xA));
-            func_8007B1C4(arg1, arg2, walkmesh, &points[walkmesh], &normals[walkmesh]);
+            FieldWalkmeshFindTriangle(arg1, arg2, walkmesh, &points[walkmesh], &normals[walkmesh]);
             arg3 = points[walkmesh].vy;
             g_FieldScriptVMCurActor->walkmeshId = walkmesh;
         }
@@ -643,7 +643,7 @@ walk:
     case 3:
         if (SCRIPT_READ_U8_REL(1) == 0xF) {
             for (walkmesh = 0; walkmesh < g_FieldWalkmeshTriCount - 1; walkmesh++) {
-                g_FieldScriptVMCurActor->walkmeshTriIds[walkmesh] = func_8007B1C4(
+                g_FieldScriptVMCurActor->walkmeshTriIds[walkmesh] = FieldWalkmeshFindTriangle(
                     ((s16*)&g_FieldScriptVMCurActor->position)[1],
                     ((s16*)&g_FieldScriptVMCurActor->position)[5],
                     walkmesh, &points[walkmesh], &normals[walkmesh]);
@@ -672,7 +672,7 @@ walk:
             if ((SCRIPT_READ_U8_REL(1) & 0x80) != 0) {
                 walkmesh = FieldScriptArgument3(6, SCRIPT_READ_U8_REL(0xA));
                 g_FieldScriptVMCurActor->walkmeshTriIds[walkmesh] =
-                    func_8007B1C4(arg1, arg2, walkmesh, &points[walkmesh], &normals[walkmesh]);
+                    FieldWalkmeshFindTriangle(arg1, arg2, walkmesh, &points[walkmesh], &normals[walkmesh]);
                 arg3 = points[walkmesh].vy;
             } else {
                 arg3 = FieldScriptArgument3(6, SCRIPT_READ_U8_REL(0xA));

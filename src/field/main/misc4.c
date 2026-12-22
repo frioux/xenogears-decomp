@@ -93,7 +93,7 @@ extern s32 g_FieldPartyModelLoadState;
 
 
 // Returns 0 once every field load has finished, -1 while one is still running
-s32 func_80078BC8(void) {
+s32 FieldCheckLoadsPending(void) {
     if (g_FieldArchiveStreamActive != 0) {
         return -1;
     }
@@ -173,7 +173,7 @@ extern void FieldZoomFadeEffectUpdate(void);
 extern void FieldDisplay(void);
 extern void FieldFadeToBlack(int duration);
 extern void FieldUpdateFrame(void);
-extern void func_8007554C(void);
+extern void FieldRenderWorldFrame(void);
 extern void FieldFreePendingAudioManager(void);
 extern void FieldStartWdsBankLoad(int arg0, int arg1);
 extern void FieldScriptUpdateMemoryEachFrame(void);
@@ -312,7 +312,7 @@ void FieldLoadSceneAndRun(void) {
             for (i = 0; i < FIELD_FADE_FRAME_COUNT; i++) {
                 FieldUpdateFrame();
                 FieldZoomFadeEffectUpdate();
-                func_8007554C();
+                FieldRenderWorldFrame();
                 FieldTickSkipCounter();
                 if (g_GameDiscChangeRequest != 1) {
                     FieldZoomFadeEffectSetPolygonColor(nFadeColor >> 16);
@@ -332,7 +332,7 @@ void FieldLoadSceneAndRun(void) {
         for (i = 0; i < FIELD_DISC_CHANGE_FRAME_COUNT; i++) {
             FieldUpdateFrame();
             FieldZoomFadeEffectUpdate();
-            func_8007554C();
+            FieldRenderWorldFrame();
             FieldTickSkipCounter();
         }
     }
@@ -609,10 +609,10 @@ extern s32 g_GamePartyQueuedSkinKind;
 extern void* g_PartyDataBuffers[MAX_PARTY_MEMBERS];
 extern u_char g_FieldDisableActorRender;
 extern u_long* g_MenuGfxEnvOtBuffer0[2];
-extern u16 D_8006BE2C[MAX_PARTY_MEMBERS];
+extern u16 g_FieldPartyGearRideSnapshot[MAX_PARTY_MEMBERS];
 // x,y pairs: the source and VRAM corner of each strip
-extern s16 D_800ADCB0[FIELD_FRAMEBUFFER_STRIP_COUNT * 2];
-extern s16 D_800ADCC8[FIELD_FRAMEBUFFER_STRIP_COUNT * 2];
+extern s16 g_FieldMenuVramStripSources[FIELD_FRAMEBUFFER_STRIP_COUNT * 2];
+extern s16 g_FieldMenuVramStripBackups[FIELD_FRAMEBUFFER_STRIP_COUNT * 2];
 extern void ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, s32 arg1, s32 arg2);
 extern int ArchiveDecodeAlignedSize(u32 entryIndex);
 extern void ArchiveReadFileToBuffer(s32 fileIndex, void* pBuffer, u32 arg2, u32 flags);
@@ -628,7 +628,7 @@ extern void GamePartySyncStreamedData(void);
 
 // Loads everything a field map needs: the palette and stream data, the frame
 // buffer it was entered from, the render contexts and the party skin data
-void func_800799D4(void) {
+void FieldRunMenu(void) {
     RECT rect;
     StreamDataQueueEntry queue[5];
     s32 nRequestCode;
@@ -693,9 +693,9 @@ void func_800799D4(void) {
     rect.w = 0x40;
     rect.h = 0x20;
     for (i = 0; i < FIELD_FRAMEBUFFER_STRIP_COUNT; i++) {
-        rect.x = D_800ADCB0[i * 2];
-        rect.y = D_800ADCB0[i * 2 + 1];
-        MoveImage(&rect, D_800ADCC8[i * 2], D_800ADCC8[i * 2 + 1]);
+        rect.x = g_FieldMenuVramStripSources[i * 2];
+        rect.y = g_FieldMenuVramStripSources[i * 2 + 1];
+        MoveImage(&rect, g_FieldMenuVramStripBackups[i * 2], g_FieldMenuVramStripBackups[i * 2 + 1]);
         DrawSync(0);
     }
     FieldMoveImageAndSync(0x40, 0x100, 0x3C0, 0x100, 0x300, 0);
@@ -724,7 +724,7 @@ void func_800799D4(void) {
     g_MenuDebugEnabled = 0;
     g_MenuOverlayIndex = g_FieldRequestCode & FIELD_REQUEST_CODE_MASK;
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
-        D_8006BE2C[i] = g_pGameState->gearRide[i];
+        g_FieldPartyGearRideSnapshot[i] = g_pGameState->gearRide[i];
     }
     FieldUpdatePlayerWalkmeshMaterial();
     g_MenuGfxEnvOtBuffer0[0] = g_FieldRenderContexts[0].ot1;
@@ -791,9 +791,9 @@ void func_800799D4(void) {
     for (i = 0; i < FIELD_FRAMEBUFFER_STRIP_COUNT; i++) {
         rect.w = 0x40;
         rect.h = 0x20;
-        rect.x = D_800ADCC8[i * 2];
-        rect.y = D_800ADCC8[i * 2 + 1];
-        MoveImage(&rect, D_800ADCB0[i * 2], D_800ADCB0[i * 2 + 1]);
+        rect.x = g_FieldMenuVramStripBackups[i * 2];
+        rect.y = g_FieldMenuVramStripBackups[i * 2 + 1];
+        MoveImage(&rect, g_FieldMenuVramStripSources[i * 2], g_FieldMenuVramStripSources[i * 2 + 1]);
         DrawSync(0);
     }
 
@@ -1216,7 +1216,7 @@ void FieldGetTrianglePlaneHeight(SVECTOR* pA, SVECTOR* pB, SVECTOR* pC, SVECTOR*
 }
 
 // Returns the index of the walkmesh triangle containing (x, z), writing the point on it to pOut
-int func_8007B1C4(int x, int z, int nWalkmesh, SVECTOR* pOut, VECTOR* pNormal) {
+int FieldWalkmeshFindTriangle(int x, int z, int nWalkmesh, SVECTOR* pOut, VECTOR* pNormal) {
     VECTOR unusedWork[3]; // the original reserves 0x30 bytes here that nothing touches
     SVECTOR v[3];
     SVECTOR ref;
@@ -1383,7 +1383,7 @@ int FieldGetWallEdgeDirection(s16 angle, SVECTOR* pPoints, VECTOR* pOut, s32 nFl
 
     return nResult;
 }
-int func_8007C694(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoints, SVECTOR* pOut, int nMode);
+int FieldWalkmeshTraceMove(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoints, SVECTOR* pOut, int nMode);
 int FieldGetWallEdgeDirection(s16 angle, SVECTOR* pPoints, VECTOR* pOut, s32 nFlags);
 extern s32 g_FieldWalkOverrideActive;
 
@@ -1396,7 +1396,7 @@ int FieldProbeWalkmeshAtAngle(VECTOR* pVec, ActorData* pActor, SVECTOR* pPoints,
     nAngle = angle & FIELD_ANGLE_MASK;
     v.vx = pVec->vx + rsin(nAngle) * 64;
     v.vz = pVec->vz - rcos(nAngle) * 64;
-    if (func_8007C694(&v, &pActor->position, pActor, pPoints, &out, -1) == -1) {
+    if (FieldWalkmeshTraceMove(&v, &pActor->position, pActor, pPoints, &out, -1) == -1) {
         v.vx = pVec->vx;
         v.vy = pVec->vy;
         v.vz = pVec->vz;
@@ -1406,7 +1406,7 @@ int FieldProbeWalkmeshAtAngle(VECTOR* pVec, ActorData* pActor, SVECTOR* pPoints,
         nAngle &= FIELD_ANGLE_MASK;
         v.vx = pVec->vx + rsin(nAngle) * 64;
         v.vz = pVec->vz - rcos(nAngle) * 64;
-        if (func_8007C694(&v, &pActor->position, pActor, pPoints, &out, -1) == -1) {
+        if (FieldWalkmeshTraceMove(&v, &pActor->position, pActor, pPoints, &out, -1) == -1) {
             v.vx = pVec->vx;
             v.vy = pVec->vy;
             v.vz = pVec->vz;
@@ -1416,7 +1416,7 @@ int FieldProbeWalkmeshAtAngle(VECTOR* pVec, ActorData* pActor, SVECTOR* pPoints,
             nAngle &= FIELD_ANGLE_MASK;
             v.vx = pVec->vx + rsin(nAngle) * 64;
             v.vz = pVec->vz - rcos(nAngle) * 64;
-            if (func_8007C694(&v, &pActor->position, pActor, pPoints, &out, -1) == -1) {
+            if (FieldWalkmeshTraceMove(&v, &pActor->position, pActor, pPoints, &out, -1) == -1) {
                 v.vx = pVec->vx;
                 v.vy = pVec->vy;
                 v.vz = pVec->vz;
@@ -1429,7 +1429,7 @@ int FieldProbeWalkmeshAtAngle(VECTOR* pVec, ActorData* pActor, SVECTOR* pPoints,
         }
     }
 
-    if (func_8007C694(&v, &pActor->position, pActor, pPoints, &out, 0) == -1) {
+    if (FieldWalkmeshTraceMove(&v, &pActor->position, pActor, pPoints, &out, 0) == -1) {
         return -1;
     }
     if (pActor->scriptFlags.flags & 0x40000) {
@@ -1462,7 +1462,7 @@ int FieldProbeWalkmeshSlideAlongWall(VECTOR* pVec, ActorData* pActor, SVECTOR* p
     nAngle &= 0xFFF;
     v.vx = pVec->vx + rsin(nAngle) * 64;
     v.vz = pVec->vz - rcos(nAngle) * 64;
-    if (func_8007BEF4(&v, &pActor->position, pActor, pPoints, &out, -1, &nFlags) == -1) {
+    if (FieldWalkmeshTraceMoveWithFlags(&v, &pActor->position, pActor, pPoints, &out, -1, &nFlags) == -1) {
         v.vx = pVec->vx;
         v.vy = pVec->vy;
         v.vz = pVec->vz;
@@ -1472,7 +1472,7 @@ int FieldProbeWalkmeshSlideAlongWall(VECTOR* pVec, ActorData* pActor, SVECTOR* p
         nAngle &= 0xFFF;
         v.vx = pVec->vx + rsin(nAngle) * 64;
         v.vz = pVec->vz - rcos(nAngle) * 64;
-        if (func_8007BEF4(&v, &pActor->position, pActor, pPoints, &out, -1, &nFlags) == -1) {
+        if (FieldWalkmeshTraceMoveWithFlags(&v, &pActor->position, pActor, pPoints, &out, -1, &nFlags) == -1) {
             v.vx = pVec->vx;
             v.vy = pVec->vy;
             v.vz = pVec->vz;
@@ -1481,7 +1481,7 @@ int FieldProbeWalkmeshSlideAlongWall(VECTOR* pVec, ActorData* pActor, SVECTOR* p
             nAngle = angle & 0xFFF;
             v.vx = pVec->vx + rsin(nAngle) * 64;
             v.vz = pVec->vz - rcos(nAngle) * 64;
-            if (func_8007BEF4(&v, &pActor->position, pActor, pPoints, &out, -1, &nFlags) == -1) {
+            if (FieldWalkmeshTraceMoveWithFlags(&v, &pActor->position, pActor, pPoints, &out, -1, &nFlags) == -1) {
                 v.vx = pVec->vx;
                 v.vy = pVec->vy;
                 v.vz = pVec->vz;
@@ -1494,7 +1494,7 @@ int FieldProbeWalkmeshSlideAlongWall(VECTOR* pVec, ActorData* pActor, SVECTOR* p
         }
     }
 
-    if (func_8007BEF4(&v, &pActor->position, pActor, pPoints, &out, 0, &nFlags) == -1) {
+    if (FieldWalkmeshTraceMoveWithFlags(&v, &pActor->position, pActor, pPoints, &out, 0, &nFlags) == -1) {
         return -1;
     }
 
@@ -1517,7 +1517,7 @@ int FieldProbeWalkmeshSlideAlongWall(VECTOR* pVec, ActorData* pActor, SVECTOR* p
         v.vx = -(nMagnitude * normal.vx) >> 4;
         v.vy = (nMagnitude * normal.vy) >> 4;
         v.vz = -(nMagnitude * normal.vz) >> 4;
-        if (func_8007BEF4(&v, &pActor->position, pActor, pPoints, &out, 0, &nFlags) == -1) {
+        if (FieldWalkmeshTraceMoveWithFlags(&v, &pActor->position, pActor, pPoints, &out, 0, &nFlags) == -1) {
             return -1;
         }
         pActor->scriptFlags.flags |= 0x4000000;
@@ -1549,7 +1549,7 @@ storeback:
 }
 
 
-int func_8007BEF4(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoints, SVECTOR* pOut, int nMode, s32* pFlags) {
+int FieldWalkmeshTraceMoveWithFlags(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoints, SVECTOR* pOut, int nMode, s32* pFlags) {
     FieldWalkmeshTriangle* pTri;
     SVECTOR* pVerts;
     VECTOR normal;
@@ -1726,7 +1726,7 @@ int FieldSetRangeByDelta(int* pCur, int* pNext, int n) {
     return value;
 }
 
-int func_8007C694(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoints, SVECTOR* pRef, int nMode) {
+int FieldWalkmeshTraceMove(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoints, SVECTOR* pRef, int nMode) {
     FieldWalkmeshTriangle* pTri;
     SVECTOR* pVerts;
     VECTOR normal;
@@ -1891,7 +1891,7 @@ void FieldFreeScratchpad(int size) {
 
 // Walks the walkmesh from pPos clamped to the scroll limits towards pPos. Returns -1 when the walk
 // leaves the mesh, with the crossed edge in pPoints and the two positions in pOut
-int func_8007CD80(VECTOR* pPos, SVECTOR* pPoints, SVec4* pOut) {
+int FieldCameraFindBoundaryEdge(VECTOR* pPos, SVECTOR* pPoints, SVec4* pOut) {
     SVECTOR ground;
     VECTOR normal;
     long nOpz;
@@ -1937,7 +1937,7 @@ int func_8007CD80(VECTOR* pPos, SVECTOR* pPoints, SVec4* pOut) {
     }
     nRef = (clampX << 16) + clampZ;
 
-    nTri = func_8007B1C4(clampX, clampZ, g_FieldWalkmeshTriCount - 1, &ground, &normal);
+    nTri = FieldWalkmeshFindTriangle(clampX, clampZ, g_FieldWalkmeshTriCount - 1, &ground, &normal);
 
     for (i = 0; i < 0xF0; i++) {
         nSavedTri = nTri;
@@ -2061,7 +2061,7 @@ int func_8007CD80(VECTOR* pPos, SVECTOR* pPoints, SVec4* pOut) {
     return 0;
 }
 
-s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s16* pTriIndex, s32* pYMax) {
+s32 FieldWalkmeshTraceHeight(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s16* pTriIndex, s32* pYMax) {
     FieldWalkmeshTriangle* pTri;
     SVECTOR* pVerts;
     SVECTOR out;
@@ -2196,14 +2196,14 @@ s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s1
       0x50..0x57 that NOTHING in the function references (the whole .s touches
       0x18,0x1A,0x1C,0x20,0x28,0x30,0x38,0x40,0x48,0x90,0x94 and no other sp
       offset), i.e. the original source held one more in-memory local than the
-      code uses - the sibling func_8007BEF4/func_8007C694 parks carry the same
+      code uses - the sibling FieldWalkmeshTraceMoveWithFlags/FieldWalkmeshTraceMove parks carry the same
       8-byte gap. A dead SCALAR leftover (`nSavedTri = nTri;`) allocates no slot
       (gcc keeps it in a register and drops the copy), but levers.md
       j-an-unused-local-array-is says an ARRAY local takes its slot at expand
       time: a dead 8-byte array (or a second SVECTOR) is the next thing to try.
    2. `(pActor->position.vx >> 16) << 16` comes out as `lh 0x22(a0); sll 16`
       (combine narrows it) where retail keeps the full word loaded for the x sum
-      and does `sra 16; sll 16`. Identical residual to func_8007BEF4's note.
+      and does `sra 16; sll 16`. Identical residual to FieldWalkmeshTraceMoveWithFlags's note.
    3. prologue: retail issues all four position/moveModified loads before the
       first store to `out`; here gcc stores out.vx first, and a store to an
       addressable local blocks the CSE of the later pos.vz/mod.vz loads.

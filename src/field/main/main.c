@@ -23,8 +23,8 @@ extern s32 g_FieldWdsBankReloadPending;
 extern s32 g_GameSceneMapNum;
 extern int ArchiveLoadStagedFileIfChanged(int fileIndex, s32 arg1);
 void FieldInitializeControllersAndMouse(void);
-void func_80077884(void);
-void func_80077AB4(void);
+void FieldStartObjectModelStream(void);
+void FieldCreateStreamedObjectModels(void);
 
 void FieldInitializeControllers(void) {
     HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
@@ -43,8 +43,8 @@ extern s16 D_800C2690;
 extern s16 D_800C2692;
 extern s16 D_800C38FC;
 extern s16 D_800C38FE;
-extern RECT D_800B004C[];
-extern u_long D_800AFC08[];
+extern RECT g_FieldCompassClutRect[];
+extern u_long g_FieldCompassClut[];
 
 extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
 extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flags);
@@ -53,7 +53,7 @@ extern void FieldLoadTIMWithClut(u_long* pTimData, short x, short y, short clutX
                                  short clutWidth, short clutHeight);
 
 // Six values per texture: x, y, clutX, clutY, clutWidth, clutHeight
-extern s16 D_800ADC44[];
+extern s16 g_FieldUITextureRects[];
 
 // Uploads the eight UI textures and their CLUTs, then keeps a copy of CLUT row 0xFB
 void FieldLoadUITextures(void) {
@@ -75,15 +75,15 @@ void FieldLoadUITextures(void) {
     ResolveArchiveEntryPointers(g_GameUITextureFileBuffer);
     pHeader = (u_long**)g_GameUITextureFileBuffer;
     for (i = 0; i < 8; i++) {
-        FieldLoadTIMWithClut(*++pHeader, D_800ADC44[i * 6], D_800ADC44[i * 6 + 1], D_800ADC44[i * 6 + 2],
-                             D_800ADC44[i * 6 + 3], D_800ADC44[i * 6 + 4], D_800ADC44[i * 6 + 5]);
+        FieldLoadTIMWithClut(*++pHeader, g_FieldUITextureRects[i * 6], g_FieldUITextureRects[i * 6 + 1], g_FieldUITextureRects[i * 6 + 2],
+                             g_FieldUITextureRects[i * 6 + 3], g_FieldUITextureRects[i * 6 + 4], g_FieldUITextureRects[i * 6 + 5]);
         DrawSync(0);
     }
-    D_800B004C[0].x = 0;
-    D_800B004C[0].y = 0xFB;
-    D_800B004C[0].w = 0x10;
-    D_800B004C[0].h = 1;
-    StoreImage(D_800B004C, D_800AFC08);
+    g_FieldCompassClutRect[0].x = 0;
+    g_FieldCompassClutRect[0].y = 0xFB;
+    g_FieldCompassClutRect[0].w = 0x10;
+    g_FieldCompassClutRect[0].h = 1;
+    StoreImage(g_FieldCompassClutRect, g_FieldCompassClut);
     DrawSync(0);
     HeapFree(g_GameUITextureFileBuffer);
 }
@@ -112,7 +112,7 @@ void FieldSetMatrix(s16* pOut, int x0, int x1, int x2, int x3, int x4, int x5, i
 
 extern s32 g_FieldActorModelSlotDataBuffers[];
 extern s32 g_FieldActorModelSlotSpriteBuffers[];
-extern StreamDataQueueEntry D_800B2394[];
+extern StreamDataQueueEntry g_FieldModelStreamQueue[];
 extern void* g_FieldArchiveQueueBuffer;
 extern s32 g_FieldStreamDataSize;
 extern s32 g_FieldSuppressStateChange;
@@ -121,7 +121,7 @@ extern void FieldMoveStoredImageToHeap(int nHeapType);
 extern void ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, int arg1, int arg2);
 
 // Starts the stream that reloads every model slot and the gear overlay
-void func_80077884(void) {
+void FieldStartObjectModelStream(void) {
     int i;
     int nStreamSize;
     void* pBuffer;
@@ -143,26 +143,26 @@ void func_80077884(void) {
     FieldMoveStoredImageToHeap(1);
 
     for (i = 0; i < g_FieldActorModelSlotCount; i++) {
-        D_800B2394[i * 2 + 1].archiveIndex = g_FieldActorModelSlotArchiveBase[i] + 0x6BB;
+        g_FieldModelStreamQueue[i * 2 + 1].archiveIndex = g_FieldActorModelSlotArchiveBase[i] + 0x6BB;
         pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(g_FieldActorModelSlotArchiveBase[i] + 0x6BB), 1);
         g_FieldActorModelSlotSpriteBuffers[i] = (s32)pBuffer;
-        D_800B2394[i * 2 + 1].pData = pBuffer;
+        g_FieldModelStreamQueue[i * 2 + 1].pData = pBuffer;
     }
 
     for (i = 0; i < g_FieldActorModelSlotCount; i++) {
-        D_800B2394[i * 2].archiveIndex = g_FieldActorModelSlotArchiveBase[i] + 0x6BA;
+        g_FieldModelStreamQueue[i * 2].archiveIndex = g_FieldActorModelSlotArchiveBase[i] + 0x6BA;
         pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(g_FieldActorModelSlotArchiveBase[i] + 0x6BA), 0);
         g_FieldActorModelSlotDataBuffers[i] = (s32)pBuffer;
-        D_800B2394[i * 2].pData = pBuffer;
+        g_FieldModelStreamQueue[i * 2].pData = pBuffer;
     }
 
-    D_800B2394[i * 2].archiveIndex = 0x6B9;
-    D_800B2394[i * 2].pData = g_FieldArchiveQueueBuffer;
-    D_800B2394[i * 2 + 1].archiveIndex = 0;
-    D_800B2394[i * 2 + 1].pData = NULL;
+    g_FieldModelStreamQueue[i * 2].archiveIndex = 0x6B9;
+    g_FieldModelStreamQueue[i * 2].pData = g_FieldArchiveQueueBuffer;
+    g_FieldModelStreamQueue[i * 2 + 1].archiveIndex = 0;
+    g_FieldModelStreamQueue[i * 2 + 1].pData = NULL;
 
     FieldWaitForArchiveSync();
-    ArchiveStartStreamQueue(D_800B2394, 0, 0);
+    ArchiveStartStreamQueue(g_FieldModelStreamQueue, 0, 0);
 }
 
 extern s32* D_801E8644;
@@ -174,7 +174,7 @@ extern void func_801E742C(s32 arg0, s32 arg1, s32 arg2, s32 arg3, s16 arg4, s32 
                           s32 arg7, SVECTOR* pVector);
 
 // Loads each model slot's gear model from the buffers the stream filled
-void func_80077AB4(void) {
+void FieldCreateStreamedObjectModels(void) {
     s32 i;
     SVECTOR* pVector;
 
@@ -200,8 +200,8 @@ void func_80077AB4(void) {
 }
 
 void FieldLoadAndCreateObjectModels(void) {
-    func_80077884();
-    func_80077AB4();
+    FieldStartObjectModelStream();
+    FieldCreateStreamedObjectModels();
 }
 
 extern void* g_PartyDataBuffers[];
@@ -230,21 +230,21 @@ extern s32 D_800ADB9C;
 // .rodata
 // Sized to the 0xC bytes splat assigns this unit's rodata subsegment. The last byte
 // (0x6B) sits past the string's terminator but is present in the original binary.
-const char D_8006FB80[0xC] = { 'C', 'l', 'e', 'a', 'r', ' ', 'O', 'T', 'A', 'G', 0, 0x6B };
+const char g_StrFieldClearOtagTag[0xC] = { 'C', 'l', 'e', 'a', 'r', ' ', 'O', 'T', 'A', 'G', 0, 0x6B };
 
 void FieldUpdateFrame(void) {
     D_800ADB9C = Vsync(1);
     FieldClearAndSwapOTag();
     FieldPollControllers();
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
-        func_80281B00(D_8006FB80);
+        func_80281B00(g_StrFieldClearOtagTag);
     }
     FieldScriptUpdateMemoryEachFrame();
 }
 
 // Returns -1 while a WDS bank reload is pending with no screen strip conversion requested and the
 // player actor's script flags have 0x800 set.
-s32 func_80077E10(void) {
+s32 FieldIsWdsReloadBlocked(void) {
     if (g_FieldWdsBankReloadPending == 1 && g_Unknown_800B2344 == 0) {
         if (g_FieldActors[g_PlayerActorIndex].pActorData->scriptFlags.flags & 0x800) {
             return -1;
@@ -330,13 +330,13 @@ extern void FieldAdvanceGameState(s32 state);
 extern void FieldFree(void);
 extern s32 FieldScriptMemoryWriteU16(s32 index, u16 value);
 extern void FieldStartWdsBankLoad(s16 bankIndex, s32 arg1);
-extern s32 func_80078BC8(void);
+extern s32 FieldCheckLoadsPending(void);
 extern void func_802811EC(void);
-extern void func_8007554C(void);
-extern void func_800A3F4C(void);
-extern void func_800799D4(void);
-extern void func_800ABA98(void);
-extern void func_800ACE90(void);
+extern void FieldRenderWorldFrame(void);
+extern void FieldSaveStateToSaveBlock(void);
+extern void FieldRunMenu(void);
+extern void FieldShowAreaMap(void);
+extern void FieldPartyToggleGears(void);
 extern void ControllerResetState(void);
 extern void GameCheckAndHandleSoftReset(void);
 extern void SoundMuteAllSpuChannels(void);
@@ -459,10 +459,10 @@ void FieldMain(void) {
         }
         GameCheckAndHandleSoftReset();
         FieldUpdateFrame();
-        func_8007554C();
+        FieldRenderWorldFrame();
         FieldRunScriptFadeEffect();
-        if (g_FieldCurRenderContextIndex == 1 && g_FieldMapChangeGate == 0 && func_80078BC8() == 0 &&
-            func_80077E10() == 0) {
+        if (g_FieldCurRenderContextIndex == 1 && g_FieldMapChangeGate == 0 && FieldCheckLoadsPending() == 0 &&
+            FieldIsWdsReloadBlocked() == 0) {
             if (g_GameStagedFileTag != -1) {
                 HeapUnpinBlock(g_GameStagedFileBuffer);
                 HeapFree(g_GameStagedFileBuffer);
@@ -489,7 +489,7 @@ void FieldMain(void) {
             } else {
                 if (g_FieldMapNumChanged == 0) {
                     g_GamePartySkinsInitialized += 1;
-                    func_800A3F4C();
+                    FieldSaveStateToSaveBlock();
                 }
                 advanceState = 0;
                 if (g_GameAudioManagerVolumeRestorePending == 1) {
@@ -510,7 +510,7 @@ void FieldMain(void) {
             ControllerResetState();
             g_FieldSceneLoaded = 1;
         }
-        if (g_FieldCurRenderContextIndex == 1 && g_FieldEntryStateGate == 0 && func_80078BC8() == 0) {
+        if (g_FieldCurRenderContextIndex == 1 && g_FieldEntryStateGate == 0 && FieldCheckLoadsPending() == 0) {
             ArchiveCdDataSync(0);
             advanceState = 1;
             if (g_GameStagedFileTag != -1) {
@@ -519,7 +519,7 @@ void FieldMain(void) {
             }
             break;
         }
-        if (g_FieldCurRenderContextIndex == 1 && g_FieldStagedFileSyncHold == 0 && func_80078BC8() == 0) {
+        if (g_FieldCurRenderContextIndex == 1 && g_FieldStagedFileSyncHold == 0 && FieldCheckLoadsPending() == 0) {
             ArchiveCdDataSync(0);
             if (g_GameStagedFileTag != -1) {
                 HeapUnpinBlock(g_GameStagedFileBuffer);
@@ -527,11 +527,11 @@ void FieldMain(void) {
             }
             g_GameStagedFileSyncCount += 1;
             advanceState = 2;
-            func_800A3F4C();
+            FieldSaveStateToSaveBlock();
             break;
         }
         if (g_FieldCurRenderContextIndex == 1 && g_FieldGameStateChangeRequest == 0 &&
-            func_80078BC8() == 0) {
+            FieldCheckLoadsPending() == 0) {
             ArchiveCdDataSync(0);
             if (g_GameStagedFileTag != -1) {
                 HeapUnpinBlock(g_GameStagedFileBuffer);
@@ -560,7 +560,7 @@ void FieldMain(void) {
             }
         }
         if (g_FieldGameStateChangeRequest == -1 && g_FieldMapChangeGate == -1 &&
-            g_FieldEntryStateGate == -1 && func_80078BC8() == 0 && g_FieldMapTransitionGate == -1) {
+            g_FieldEntryStateGate == -1 && FieldCheckLoadsPending() == 0 && g_FieldMapTransitionGate == -1) {
             if (!(g_FieldP1ButtonsPressed & 3)) {
                 walkmeshUpdateStarted = 0;
             }
@@ -571,11 +571,11 @@ void FieldMain(void) {
                 if (g_FieldRequestCode == 0xFF &&
                     !(g_FieldActors[g_PlayerActorIndex].pActorData->scriptFlags.flags & 0x1800) &&
                     g_FieldPlayerWalkmeshMaterial == 0) {
-                    func_800ACE90();
+                    FieldPartyToggleGears();
                 }
             }
             if ((g_FieldButtonsPressedOnce & 0x100) && g_FieldMapTransitionGate == -1 && g_FieldPlayerInputEnabled == 1) {
-                func_800ABA98();
+                FieldShowAreaMap();
             }
             if (g_FieldStreamSceneActive != 0 && g_FieldCurRenderContextIndex == 1) {
                 FieldRunStreamedSequence();
@@ -584,7 +584,7 @@ void FieldMain(void) {
             if (g_FieldRequestCode != 0xFF && g_FieldCurRenderContextIndex == 0 &&
                 !(g_FieldActors[g_PlayerActorIndex].pActorData->scriptFlags.flags & 0x1800)) {
                 FieldTextBoxFreeAll();
-                func_800799D4();
+                FieldRunMenu();
                 g_FieldRequestCode = 0xFF;
             }
             if ((g_FieldButtonsPressedOnce & 0x10) && g_FieldRandomEncounterFlag == 0 &&

@@ -249,7 +249,7 @@ extern void FieldRenderSync(void);
 extern void FieldFadeToBlack(int duration);
 extern void FieldFadeToWhite(int duration);
 extern void FieldUpdateFrame(void);
-extern void func_8007554C(void);
+extern void FieldRenderWorldFrame(void);
 extern void FieldTickSkipCounter(void);
 extern void FieldLoadFont(void);
 extern void FieldInitializeParticlePrimitives(void);
@@ -290,7 +290,7 @@ dispatch:
         for (i = 0; i < g_FieldScriptFadeDuration; i++) {
             FieldUpdateFrame();
             FieldAddParticlePrims();
-            func_8007554C();
+            FieldRenderWorldFrame();
             FieldTickSkipCounter();
             g_FieldParticleFadeDistance += FIELD_PARTICLE_FADE_DISTANCE_STEP;
         }
@@ -306,7 +306,7 @@ dispatch:
         for (i = 0; i < g_FieldScriptFadeDuration; i++) {
             FieldUpdateFrame();
             FieldZoomFadeEffectUpdate();
-            func_8007554C();
+            FieldRenderWorldFrame();
             FieldTickSkipCounter();
             FieldZoomFadeEffectSetPolygonColor(nColor >> 16);
             nColor -= FIELD_FADE_COLOR_MAX / g_FieldScriptFadeDuration;
@@ -327,7 +327,7 @@ dispatch:
         for (i = 0; i < g_FieldScriptFadeDuration; i++) {
             FieldUpdateFrame();
             FieldZoomFadeEffectUpdate();
-            func_8007554C();
+            FieldRenderWorldFrame();
             FieldTickSkipCounter();
             FieldZoomFadeEffectSetPolygonColor(nColor >> 16);
             nColor += FIELD_FADE_COLOR_MAX / g_FieldScriptFadeDuration;
@@ -343,7 +343,7 @@ dispatch:
         }
         FieldUpdateFrame();
         FieldZoomFadeEffectUpdate();
-        func_8007554C();
+        FieldRenderWorldFrame();
         FieldTickSkipCounter();
     }
     goto dispatch;
@@ -527,7 +527,7 @@ void FieldUnloadSceneAndFade(void) {
         for (i = 0; i < g_FieldFadeDuration; i++) {
             FieldUpdateFrame();
             FieldZoomFadeEffectUpdate();
-            func_8007554C();
+            FieldRenderWorldFrame();
             FieldTickSkipCounter();
             FieldZoomFadeEffectSetPolygonColor(nColor >> 16);
             nColor -= FIELD_FADE_COLOR_MAX / g_FieldFadeDuration;
@@ -560,7 +560,7 @@ void FieldUnloadSceneAndFade(void) {
         for (i = 0; i < 4; i++) {
             FieldUpdateFrame();
             FieldZoomFadeEffectUpdate();
-            func_8007554C();
+            FieldRenderWorldFrame();
             FieldTickSkipCounter();
         }
         break;
@@ -590,7 +590,7 @@ void FieldUnloadSceneAndFade(void) {
         for (i = 0; i < 4; i++) {
             FieldUpdateFrame();
             FieldZoomFadeEffectUpdate();
-            func_8007554C();
+            FieldRenderWorldFrame();
             FieldTickSkipCounter();
         }
         break;
@@ -981,13 +981,13 @@ void FieldStepStreamPlayback(int nFrames) {
 }
 
 extern void FieldUpdateFrame(void);
-extern void func_8007554C(void);
+extern void FieldRenderWorldFrame(void);
 extern int ArchiveDataSync(void);
 
 void FieldWaitForArchiveAndFrameSync(void) {
     do {
         FieldUpdateFrame();
-        func_8007554C();
+        FieldRenderWorldFrame();
     } while (ArchiveDataSync() != 0 || g_FieldCurRenderContextIndex != 0);
     CdDataSync(0);
 }
@@ -1170,7 +1170,7 @@ extern s32 g_FieldTextRenderEnabled;
 extern s32 D_801E89E0;
 extern void GameCheckAndHandleSoftReset(void);
 extern void FieldClearAndSwapOTagInternal(void);
-extern void func_800AC99C(void);
+extern void FieldDrawTextCrawl(void);
 extern void FieldLoadFontTIMAndClearRect(void);
 extern void FieldFreeTextRender(void);
 extern void FieldUpdateTextRender(void);
@@ -1218,7 +1218,7 @@ s32 func_800A7948(void) {
         GameCheckAndHandleSoftReset();
         FieldClearAndSwapOTagInternal();
         if (g_FieldStreamFramePosition < FIELD_TEXT_SEGMENT_DRAW_END_FRAME) {
-            func_800AC99C();
+            FieldDrawTextCrawl();
         }
         DrawSync(0);
         Vsync(2);
@@ -1273,8 +1273,8 @@ extern void FieldFreeScriptDataStream(void);
 extern void FieldStopSedsPlayback(void);
 extern void SoundSetCdVolumeWithFade(s32 targetVolume, s32 fadeFrames);
 extern void func_801D43B0(void);
-extern void func_80077AB4(void);
-extern void func_80077884(void);
+extern void FieldCreateStreamedObjectModels(void);
+extern void FieldStartObjectModelStream(void);
 extern void FieldLoadStreamSeds(void);
 
 void FieldRunStreamedSequence(void) {
@@ -1368,7 +1368,7 @@ void FieldRunStreamedSequence(void) {
                 break;
             case FIELD_MODE_STEP:
                 FieldUpdateFrame();
-                func_8007554C();
+                FieldRenderWorldFrame();
                 FieldStepStreamPlayback(9);
                 break;
         }
@@ -1419,7 +1419,7 @@ void FieldRunStreamedSequence(void) {
     HeapFree(pStreamData);
     HeapConsolidate();
     FieldSaveFramebuffers();
-    func_80077884();
+    FieldStartObjectModelStream();
 
     rect.x = 0;
     rect.y = g_FieldFrameBufferIndex << 8;
@@ -1458,7 +1458,7 @@ void FieldRunStreamedSequence(void) {
     } else {
         g_FieldScreenEffectSuppressed = 0;
     }
-    func_80077AB4();
+    FieldCreateStreamedObjectModels();
 
     if (g_FieldMode != FIELD_MODE_STEP) {
         ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);

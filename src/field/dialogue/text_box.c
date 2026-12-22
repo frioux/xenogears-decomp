@@ -172,15 +172,15 @@ typedef struct {
 extern FieldPortraitSlot g_FieldPortraitSlots[3];
 // Where the two TIMs of each portrait go in VRAM, eight shorts per slot:
 // x, y, clutX, clutY of the first and then of the second.
-extern s16 D_800AEAE4[];
-extern FieldArchiveRequest D_800B00C8[];
-extern u8 D_800AE1E0[]; // the two archive entry indices of each portrait face
-extern u_long* D_800ADB10;
-extern u_long* D_800ADB14;
+extern s16 g_FieldPortraitVramPositions[];
+extern FieldArchiveRequest g_FieldPortraitArchiveRequests[];
+extern u8 g_FieldPortraitArchiveEntries[]; // the two archive entry indices of each portrait face
+extern u_long* g_FieldPortraitTimData;
+extern u_long* g_FieldPortraitSecondTimData;
 extern s32 g_FieldPortraitSlotCursor; // which portrait slot the next allocation starts from
 
 // https://decomp.me/scratch/tL6mE
-s32 func_8009C154(s32 faceId) {
+s32 FieldTextBoxLoadPortrait(s32 faceId) {
     void* pBuffer;
     s32 entryIndex;
     int found;
@@ -190,22 +190,22 @@ s32 func_8009C154(s32 faceId) {
         if (g_FieldPortraitSlots[i].state == 1) {
             if (ArchiveCdDataSync(1) == 0) {
                 g_FieldPortraitSlots[i].state = 2;
-                FieldLoadTIMWithClut(D_800ADB10, D_800AEAE4[i * 8], D_800AEAE4[i * 8 + 1],
-                                     D_800AEAE4[i * 8 + 2], D_800AEAE4[i * 8 + 3], 0x100, 1);
+                FieldLoadTIMWithClut(g_FieldPortraitTimData, g_FieldPortraitVramPositions[i * 8], g_FieldPortraitVramPositions[i * 8 + 1],
+                                     g_FieldPortraitVramPositions[i * 8 + 2], g_FieldPortraitVramPositions[i * 8 + 3], 0x100, 1);
                 if (g_FieldPortraitSlots[i].hasSecondTexture == 0) {
-                    FieldLoadTIMWithClut(D_800ADB10, D_800AEAE4[i * 8 + 4], D_800AEAE4[i * 8 + 5],
-                                         D_800AEAE4[i * 8 + 6], D_800AEAE4[i * 8 + 7], 0x100, 1);
+                    FieldLoadTIMWithClut(g_FieldPortraitTimData, g_FieldPortraitVramPositions[i * 8 + 4], g_FieldPortraitVramPositions[i * 8 + 5],
+                                         g_FieldPortraitVramPositions[i * 8 + 6], g_FieldPortraitVramPositions[i * 8 + 7], 0x100, 1);
                 } else {
-                    FieldLoadTIMWithClut(D_800ADB14, D_800AEAE4[i * 8 + 4], D_800AEAE4[i * 8 + 5],
-                                         D_800AEAE4[i * 8 + 6], D_800AEAE4[i * 8 + 7], 0x100, 1);
+                    FieldLoadTIMWithClut(g_FieldPortraitSecondTimData, g_FieldPortraitVramPositions[i * 8 + 4], g_FieldPortraitVramPositions[i * 8 + 5],
+                                         g_FieldPortraitVramPositions[i * 8 + 6], g_FieldPortraitVramPositions[i * 8 + 7], 0x100, 1);
                 }
             }
             return -1;
         } else if (g_FieldPortraitSlots[i].state == 2) {
             g_FieldPortraitSlots[i].state = 0;
-            HeapFree(D_800ADB10);
+            HeapFree(g_FieldPortraitTimData);
             if (g_FieldPortraitSlots[i].hasSecondTexture == 1) {
-                HeapFree(D_800ADB14);
+                HeapFree(g_FieldPortraitSecondTimData);
             }
             return -1;
         }
@@ -242,28 +242,28 @@ s32 func_8009C154(s32 faceId) {
 
     // i counts the queued files.
     i = 0;
-    entryIndex = D_800AE1E0[faceId * 2];
+    entryIndex = g_FieldPortraitArchiveEntries[faceId * 2];
     entryIndex += 0x46;
-    D_800B00C8[i].archiveIndex = entryIndex;
+    g_FieldPortraitArchiveRequests[i].archiveIndex = entryIndex;
     pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(entryIndex), 0);
-    D_800ADB10 = pBuffer;
-    D_800B00C8[i].pBuffer = pBuffer;
+    g_FieldPortraitTimData = pBuffer;
+    g_FieldPortraitArchiveRequests[i].pBuffer = pBuffer;
 
     i++;
-    if (D_800AE1E0[faceId * 2 + 1] != D_800AE1E0[faceId * 2]) {
+    if (g_FieldPortraitArchiveEntries[faceId * 2 + 1] != g_FieldPortraitArchiveEntries[faceId * 2]) {
         g_FieldPortraitSlots[g_FieldPortraitSlotCursor].hasSecondTexture = 1;
-        entryIndex = D_800AE1E0[faceId * 2 + 1];
+        entryIndex = g_FieldPortraitArchiveEntries[faceId * 2 + 1];
         entryIndex += 0x46;
-        D_800B00C8[i].archiveIndex = entryIndex;
+        g_FieldPortraitArchiveRequests[i].archiveIndex = entryIndex;
         pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(entryIndex), 0);
-        D_800ADB14 = pBuffer;
-        D_800B00C8[i].pBuffer = pBuffer;
+        g_FieldPortraitSecondTimData = pBuffer;
+        g_FieldPortraitArchiveRequests[i].pBuffer = pBuffer;
         i = 2;
     }
 
-    D_800B00C8[i].archiveIndex = 0;
-    D_800B00C8[i].pBuffer = NULL;
-    ArchiveStartStreamQueue(D_800B00C8, 0, 0);
+    g_FieldPortraitArchiveRequests[i].archiveIndex = 0;
+    g_FieldPortraitArchiveRequests[i].pBuffer = NULL;
+    ArchiveStartStreamQueue(g_FieldPortraitArchiveRequests, 0, 0);
     return -1;
 }
 
@@ -298,13 +298,13 @@ extern FieldDialogData* g_FieldDialogs;
 extern int DialogGetWidth(FieldDialogData* pDialogData, int dialogIndex);
 extern int DialogGetHeight(FieldDialogData* pDialogData, int dialogIndex);
 extern s32 FieldArchiveTryDataSync(void);
-extern s32 func_8009C154(s32 faceId);
+extern s32 FieldTextBoxLoadPortrait(s32 faceId);
 extern int FieldTextBoxHasFreeSlot(void);
 extern int FieldTextBoxGetBottomIndex(void);
 extern int FieldTextBoxAllocateTop(void);
 extern void FieldTextBoxMarkInUse(int textBoxIndex);
 extern void FieldProjectActorPointToScreen(int actorIndex, int* pScreenX, int* pScreenY, int height);
-extern void func_8007F8DC(short x, short y, u16 dialogIndex, s32 textBoxIndex, s32 width,
+extern void FieldTextBoxSetUp(short x, short y, u16 dialogIndex, s32 textBoxIndex, s32 width,
                           s32 height, s32 curActorIndex, s32 actorIndex, s32 mode,
                           s32 flags, u32 faceFlags);
 
@@ -352,7 +352,7 @@ s32 FieldTextBoxOpen(s32 actorIndex, s32 mode) {
         return -1;
     }
 
-    if (g_FieldScriptVMCurActor->faceId != FIELD_FACE_ID_NONE && func_8009C154(g_FieldScriptVMCurActor->faceId) == -1) {
+    if (g_FieldScriptVMCurActor->faceId != FIELD_FACE_ID_NONE && FieldTextBoxLoadPortrait(g_FieldScriptVMCurActor->faceId) == -1) {
         g_FieldScriptVMStopFlag = 1;
         return -1;
     }
@@ -527,7 +527,7 @@ s32 FieldTextBoxOpen(s32 actorIndex, s32 mode) {
         flags = 0x400;
     }
 
-    func_8007F8DC(left, y, dialogIndex, textBoxIndex, width, height, g_FieldCurActorIndex, actorIndex,
+    FieldTextBoxSetUp(left, y, dialogIndex, textBoxIndex, width, height, g_FieldCurActorIndex, actorIndex,
         mode, flags, faceFlags);
     FieldTextBoxMarkInUse(textBoxIndex);
 

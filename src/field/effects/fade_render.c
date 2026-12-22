@@ -23,23 +23,23 @@ void FieldFadeInitializePrimitives(int index) {
     g_FieldEffects.fades[index].semitransparency = 2;
 }
 
-extern RECT D_800AFE3C[];
+extern RECT g_FieldFadeTextureWindows[];
 void FieldFadeDraw(u_long* ot, int renderContext) {
     int i;
     int ctx;
 
     for (i = 0; i < 2; i++) {
         if (g_FieldEffects.fades[i].isVisible) {
-            D_800AFE3C[i].w = 0x140;
-            D_800AFE3C[i].x = 0x0;
-            D_800AFE3C[i].y = 0x0;
-            D_800AFE3C[i].h = 0xE0;
+            g_FieldFadeTextureWindows[i].w = 0x140;
+            g_FieldFadeTextureWindows[i].x = 0x0;
+            g_FieldFadeTextureWindows[i].y = 0x0;
+            g_FieldFadeTextureWindows[i].h = 0xE0;
 
             SetDrawMode(
                 &g_FieldEffects.fades[i].drawModes[renderContext], 
                 0, 0, 
                 GetTPage(0, g_FieldEffects.fades[i].semitransparency, 0, 0), 
-                &D_800AFE3C[i]
+                &g_FieldFadeTextureWindows[i]
             );
 
             setRGB0(&g_FieldEffects.fades[i].tiles[renderContext],

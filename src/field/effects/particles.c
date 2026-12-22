@@ -9,10 +9,10 @@
 
 extern s32 g_FieldScreenImageStored;
 extern s32 g_FieldSystemMode;
-extern u8 D_8006FDC8[]; // "PARTICLE  "
+extern u8 g_StrFieldParticleFrameTag[]; // "PARTICLE  "
 extern s32 g_GfxOTDepthShift;
-extern u8 D_800AF474[8];
-extern s32 D_800B00B4;
+extern u8 g_FieldParticleDirectionByOctant[8];
+extern s32 g_FieldCameraPitch;
 
 static inline SetVector(SVECTOR* pVec, short value) {
     pVec->vx = value;
@@ -191,7 +191,7 @@ void FieldParticlesTickAndRender(void) {
         }
         
         if (g_FieldSystemMode == 0) {
-            func_80281B00(&D_8006FDC8);
+            func_80281B00(&g_StrFieldParticleFrameTag);
         }
     }
 }
@@ -460,7 +460,7 @@ void FieldParticleUpdateAndRender(ParticleBank* pParticleBank, ParticlePrimitive
         
         if (var_s5 == 1) {
             delta = PSX_DEGREES(90);
-            rotationVec.vx = D_800B00B4 - delta;
+            rotationVec.vx = g_FieldCameraPitch - delta;
             rotationVec.vy = -g_CamInterpolation.curAngleY;
             rotationVec.vz = 0;
             RotMatrixZYX(&rotationVec, &transformMatrix);
@@ -553,7 +553,7 @@ void FieldParticleStart(ParticleBank* pParticleBank, ParticlePrimitive* pPrim, i
     }
 
     rotation = g_CamInterpolation.curAngleY + PSX_ANGLE(g_FieldActors[pParticleBank->targetActorID].pActorData->rotation.vz);
-    direction = D_800AF474[rotation >> 9];
+    direction = g_FieldParticleDirectionByOctant[rotation >> 9];
     
     initialPosition.vx += pParticleBank->pos.vx + pParticleBank->directions[direction].x;
     initialPosition.vz += pParticleBank->pos.vz + pParticleBank->directions[direction].z;

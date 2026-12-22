@@ -18,7 +18,7 @@
 // g_FieldRequestCode while no request is pending; field/main/main.c arms one from here.
 #define FIELD_REQUEST_CODE_NONE 0xFF
 
-extern void func_80076AC0(s32, s32, void*, s32, s32, s32, s32);
+extern void FieldCreateActorSprite(s32, s32, void*, s32, s32, s32, s32);
 extern void FieldActorApplyPositionTransform();
 extern int ArchiveGetDiscNumber(void);
 extern void FieldScriptMemoryWriteU16(int, int);
@@ -315,7 +315,7 @@ void FieldScriptVMHandlerMoveActorToIndirectPosition(void) {
 }
 
 
-extern int func_8007B1C4(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pNormal);
+extern int FieldWalkmeshFindTriangle(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pNormal);
 extern u_int FieldActorGetWalkmeshTriMaterial(ActorData* pActor);
 
 // Puts the current actor at (nX, nY) on the walkmesh and clears its motion
@@ -328,7 +328,7 @@ void func_8009E574(s32 nX, s32 nY) {
 
     pSprite = g_FieldActors[g_FieldCurActorIndex].pSpriteData;
     for (i = 0; i < g_FieldWalkmesh.triCount - 1; i++) {
-        g_FieldScriptVMCurActor->walkmeshTriIds[i] = func_8007B1C4(nX, nY, i, &points[i], &normals[i]);
+        g_FieldScriptVMCurActor->walkmeshTriIds[i] = FieldWalkmeshFindTriangle(nX, nY, i, &points[i], &normals[i]);
     }
     g_FieldScriptVMCurActor->curWalkmeshTriMaterial = FieldActorGetWalkmeshTriMaterial(g_FieldScriptVMCurActor);
     pActor = g_FieldScriptVMCurActor;
@@ -841,26 +841,26 @@ void FieldScriptResetPartyMemberPosition(int partyMemberIndex) {
     }
 }
 
-extern void func_800AD4D4(int partyMemberIndex);
+extern void FieldPartyMemberBoardGear(int partyMemberIndex);
 
 void FieldScriptVMHandlerPartyMemberOnFoot(void) {
     int partyMemberIndex;
 
     partyMemberIndex = FieldGetPartySlotByActorIndex(g_FieldCurActorIndex);
     if (partyMemberIndex != 0xFF && g_pGameState->gearRide[partyMemberIndex] == 0) {
-        func_800AD4D4(partyMemberIndex);
+        FieldPartyMemberBoardGear(partyMemberIndex);
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
-extern void func_800ACFD0(void);
+extern void FieldPartyMemberLeaveGear(void);
 
 void FieldScriptVMHandlerPartyMemberInGear(void) {
     u8 index;
 
     index = SCRIPT_READ_U8_REL(1);
     if (g_GamePartyMembers[index] != CHARACTER_ID_NONE && g_pGameState->gearRide[index]) {
-        func_800ACFD0();
+        FieldPartyMemberLeaveGear();
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
 }
@@ -960,7 +960,7 @@ void FieldScriptVMHandlerSwitchPartyLeader(void) {
             nFlag = 0;
         }
         pFieldActor->status = (pFieldActor->status & 0xF07F) | 0x200;
-        func_80076AC0(g_FieldCurActorIndex, partyIndex, g_PartyDataBuffers[partyIndex], 1, 0, partyIndex, 1);
+        FieldCreateActorSprite(g_FieldCurActorIndex, partyIndex, g_PartyDataBuffers[partyIndex], 1, 0, partyIndex, 1);
         g_FieldActors[g_FieldCurActorIndex].status &= ~ACTOR_STATUS_INVISIBLE;
         if ((g_GameSceneMapNum & 0xFFF) != (nMapData & 0x3FFF)) {
             g_FieldScriptVMCurActor->walkmeshId = 0;
@@ -1022,7 +1022,7 @@ void FieldScriptVMHandlerSetActorModelFromPartyMember(void) {
     partyId = FieldCharacterIdToPartyId(FieldPartySlotToCharacter(FieldScriptVMGetArgument(1)));
     pFieldActor->status = (pFieldActor->status & 0xF07F) | 0x200;
     if (partyId != -1) {
-        func_80076AC0(g_FieldCurActorIndex, partyId, g_PartyDataBuffers[partyId], 2, 0, partyId, 1);
+        FieldCreateActorSprite(g_FieldCurActorIndex, partyId, g_PartyDataBuffers[partyId], 2, 0, partyId, 1);
         nStatus = g_FieldActors[g_FieldCurActorIndex].status;
         D_800AFD20 = -0xC0;
         g_FieldActors[g_FieldCurActorIndex].status = nStatus & ~ACTOR_STATUS_INVISIBLE;
@@ -1031,7 +1031,7 @@ void FieldScriptVMHandlerSetActorModelFromPartyMember(void) {
         g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x80;
         g_FieldActors[g_FieldCurActorIndex].status &= ~ACTOR_STATUS_INVISIBLE;
     } else {
-        func_80076AC0(g_FieldCurActorIndex, 0, g_PartyDataBuffers[0], 1, 0, 0, 1);
+        FieldCreateActorSprite(g_FieldCurActorIndex, 0, g_PartyDataBuffers[0], 1, 0, 0, 1);
         g_FieldScriptVMCurActor->scriptFlags.fields.scriptFlags_0x0 = 1;
         g_FieldScriptVMScriptEndFlag = 1;
         g_FieldScriptVMStopFlag = 1;
@@ -1075,7 +1075,7 @@ void FieldScriptVMHandlerSetActorModelFromPartySlot(void) {
             s32* pOffsets = &pSpriteData->offsets[g_FieldCharacterSpriteIndices[characterId]];
             s32 nByteOffset = nReloadFlags * 4;
             pSprite = (void*)(*(s32*)((u8*)pOffsets + nByteOffset) + (s32)pSpriteData);
-            func_80076AC0(g_FieldCurActorIndex, g_FieldCharacterSpriteIndices[characterId] + nReloadFlags, pSprite, 0, 0,
+            FieldCreateActorSprite(g_FieldCurActorIndex, g_FieldCharacterSpriteIndices[characterId] + nReloadFlags, pSprite, 0, 0,
                 (g_FieldCharacterSpriteIndices[characterId] + g_FieldSceneReloadFlags) | 0x80, 1);
             g_FieldScriptVMCurActor->scriptFlags.flags |= 0x400;
             g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x300;
@@ -1087,7 +1087,7 @@ void FieldScriptVMHandlerSetActorModelFromPartySlot(void) {
                 g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x500;
             }
         } else {
-            func_80076AC0(g_FieldCurActorIndex, partyId, g_PartyDataBuffers[partyId], 1, 0, partyId, 1);
+            FieldCreateActorSprite(g_FieldCurActorIndex, partyId, g_PartyDataBuffers[partyId], 1, 0, partyId, 1);
             g_FieldScriptVMCurActor->scriptFlags.flags |= 0x400;
             g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x300;
         }
@@ -1097,7 +1097,7 @@ void FieldScriptVMHandlerSetActorModelFromPartySlot(void) {
         FieldActorApplyPositionTransform();
         g_FieldScriptVMCurActor->flags &= ~0x800;
     } else {
-        func_80076AC0(g_FieldCurActorIndex, 0, g_PartyDataBuffers[0], 1, 0, 0, 1);
+        FieldCreateActorSprite(g_FieldCurActorIndex, 0, g_PartyDataBuffers[0], 1, 0, 0, 1);
         g_FieldScriptVMCurActor->scriptFlags.flags |= 0x1;
         g_FieldScriptVMScriptEndFlag = 1;
         g_FieldScriptVMStopFlag = 1;
@@ -1143,7 +1143,7 @@ void FieldScriptVMHandlerSetActorModelFromSpriteIndex0(void) {
     FieldSpriteDataBlob* pSpriteData;
 
     pSpriteData = g_FieldSpriteData;
-    func_80076AC0(g_FieldCurActorIndex, 0, (void*)(pSpriteData->offsets[0] + (s32)pSpriteData), 0, 0, 0x80, 1);
+    FieldCreateActorSprite(g_FieldCurActorIndex, 0, (void*)(pSpriteData->offsets[0] + (s32)pSpriteData), 0, 0, 0x80, 1);
     FieldActorApplyPositionTransform();
     g_FieldScriptVMCurActor->scriptFlags.fields.scriptFlags_0x8 = 0x1;
     g_FieldScriptVMCurActor->flags |= 0x800;
@@ -1236,7 +1236,7 @@ extern s32 ArchiveDecodeAlignedSize(u32 entryIndex);
 extern void ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, s32 arg1, s32 arg2);
 extern void func_801E742C(s32 arg0, s32 arg1, s32 arg2, s32 arg3, s16 arg4, s32 arg5,
                           s32 arg6, s32 arg7, SVECTOR* pVector);
-extern StreamDataQueueEntry D_800B2394[];
+extern StreamDataQueueEntry g_FieldModelStreamQueue[];
 extern s32 g_FieldActorModelSlotDataBuffers[];
 extern s32 g_FieldActorModelSlotSpriteBuffers[];
 
@@ -1273,17 +1273,17 @@ void FieldScriptVMHandlerUpdateActorModelSlot(void) {
             LibGearFreeModel(g_FieldScriptVMCurActor->flags12C_0xE);
             nArg = FieldScriptVMGetArgument(5);
             g_FieldActorModelSlotArchiveBase[nSlot] = nArg * FIELD_ARCHIVE_MODEL_ENTRY_COUNT;
-            D_800B2394[0].archiveIndex = nArg * FIELD_ARCHIVE_MODEL_ENTRY_COUNT + FIELD_ARCHIVE_MODEL_ENTRY;
+            g_FieldModelStreamQueue[0].archiveIndex = nArg * FIELD_ARCHIVE_MODEL_ENTRY_COUNT + FIELD_ARCHIVE_MODEL_ENTRY;
             pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(g_FieldActorModelSlotArchiveBase[nSlot] + FIELD_ARCHIVE_MODEL_ENTRY), 0);
             g_FieldActorModelSlotDataBuffers[nSlot] = (s32)pBuffer;
-            D_800B2394[0].pData = pBuffer;
-            D_800B2394[1].archiveIndex = g_FieldActorModelSlotArchiveBase[nSlot] + FIELD_ARCHIVE_MODEL_ENTRY + 1;
+            g_FieldModelStreamQueue[0].pData = pBuffer;
+            g_FieldModelStreamQueue[1].archiveIndex = g_FieldActorModelSlotArchiveBase[nSlot] + FIELD_ARCHIVE_MODEL_ENTRY + 1;
             pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(g_FieldActorModelSlotArchiveBase[nSlot] + FIELD_ARCHIVE_MODEL_ENTRY + 1), 1);
             g_FieldActorModelSlotSpriteBuffers[nSlot] = (s32)pBuffer;
-            D_800B2394[1].pData = pBuffer;
-            D_800B2394[2].archiveIndex = 0;
-            D_800B2394[2].pData = NULL;
-            ArchiveStartStreamQueue(D_800B2394, 0, 0);
+            g_FieldModelStreamQueue[1].pData = pBuffer;
+            g_FieldModelStreamQueue[2].archiveIndex = 0;
+            g_FieldModelStreamQueue[2].pData = NULL;
+            ArchiveStartStreamQueue(g_FieldModelStreamQueue, 0, 0);
             g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
             break;
 
@@ -1326,7 +1326,7 @@ void FieldScriptVMHandlerAllocateActorModelSlot(void) {
     pFieldActor->status = (pFieldActor->status & 0xF07F) | 0x200;
     arg = FieldScriptVMGetArgument(1);
     pSpriteData = g_FieldSpriteData;
-    func_80076AC0(g_FieldCurActorIndex, 0, (void*)(pSpriteData->offsets[0] + (s32)pSpriteData), 0, 0, 0x80, 1);
+    FieldCreateActorSprite(g_FieldCurActorIndex, 0, (void*)(pSpriteData->offsets[0] + (s32)pSpriteData), 0, 0, 0x80, 1);
     arg *= FIELD_ARCHIVE_MODEL_ENTRY_COUNT;
     FieldActorApplyPositionTransform();
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
@@ -1353,7 +1353,7 @@ void FieldScriptVMHandlerSetActorModelFromSpriteIndexWithFlags(void) {
     pSpriteData = g_FieldSpriteData;
     pSprite = (void*)(pSpriteData->offsets[arg] + (s32)pSpriteData);
     arg3 = FieldScriptVMGetArgument(3);
-    func_80076AC0(g_FieldCurActorIndex, arg, pSprite, 0, arg3, arg | 0x80, 1);
+    FieldCreateActorSprite(g_FieldCurActorIndex, arg, pSprite, 0, arg3, arg | 0x80, 1);
     FieldActorApplyPositionTransform();
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
     g_FieldScriptVMCurActor->scriptFlags.flags |= 0x100;
@@ -1371,7 +1371,7 @@ void FieldScriptVMHandlerSetActorModelFromSpriteIndex(void) {
     pFieldActor->status = (pFieldActor->status & 0xF07F) | 0x200;
     arg = FieldScriptVMGetArgument(1);
     pSpriteData = g_FieldSpriteData;
-    func_80076AC0(g_FieldCurActorIndex, arg, (void*)(pSpriteData->offsets[arg] + (s32)pSpriteData), 0, 0, arg | 0x80, 0);
+    FieldCreateActorSprite(g_FieldCurActorIndex, arg, (void*)(pSpriteData->offsets[arg] + (s32)pSpriteData), 0, 0, arg | 0x80, 0);
     FieldActorApplyPositionTransform();
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
     g_FieldScriptVMCurActor->scriptFlags.flags |= 0x100;

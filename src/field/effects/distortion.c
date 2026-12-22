@@ -4,7 +4,7 @@
 #include "field/main.h"
 
 extern int g_FieldDistortionBuffersAllocated;
-extern u_short D_800AEB24[30];
+extern u_short g_FieldDistortionStripPositions[30];
 
 /* buffer0/buffer1 and buffer2/buffer3 are the two render-context pages of the
    same pair of buffers, selected with the current context index. */
@@ -109,10 +109,10 @@ void FieldDistortionInitialize(int isResume) {
         rect.w = 0x40;
         rect.h = 0x10;
         for (i = 0; i < 15; i++) {
-            rect.x = D_800AEB24[i * 2];
-            rect.y = D_800AEB24[i * 2 + 1];
+            rect.x = g_FieldDistortionStripPositions[i * 2];
+            rect.y = g_FieldDistortionStripPositions[i * 2 + 1];
             SetDrawMove(&g_FieldEffects.distortion.buffer0[i + 1], &rect, 0x3C0, i * 16);
-            rect.y = D_800AEB24[i * 2 + 1] + 0x100;
+            rect.y = g_FieldDistortionStripPositions[i * 2 + 1] + 0x100;
             SetDrawMove(&g_FieldEffects.distortion.buffer1[i + 1], &rect, 0x3C0, i * 16);
         }
     }

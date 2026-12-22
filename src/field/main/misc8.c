@@ -105,7 +105,7 @@ u_int FieldPopActorScriptWorkWord(void) {
 }
 
 
-extern int func_8007B1C4(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pNormal);
+extern int FieldWalkmeshFindTriangle(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pNormal);
 extern int rand(void);
 
 
@@ -210,7 +210,7 @@ void func_80080A74(int actorIndex) {
     pActor->walkmeshTriIds[0] = 0;
 
     for (i = 0; i < g_FieldWalkmesh.triCount - 1; i++) {
-        tri = func_8007B1C4((s16)g_FieldActors[actorIndex].transformMatrix.t[0], (s16)g_FieldActors[actorIndex].transformMatrix.t[2],
+        tri = FieldWalkmeshFindTriangle((s16)g_FieldActors[actorIndex].transformMatrix.t[0], (s16)g_FieldActors[actorIndex].transformMatrix.t[2],
                             i, &points[i], &normals[i]);
         pActor->walkmeshTriIds[i] = tri;
         if (tri != -1 && (u32)tri >= g_FieldWalkmesh.numTriangles[i]) {
@@ -1197,7 +1197,7 @@ typedef struct {
     /* 0xB0 */ SVECTOR rotation;
 } FieldPolyCheckScratch; // Size: 0xB8
 
-extern MATRIX D_800AFC30;
+extern MATRIX g_FieldModelRotationMatrix;
 
 // Highest floor height of the actor's model polygons under (refX, refZ); -1 if none is there
 s32 func_80083288(int actorIndex, FieldActorModelBounds* pBounds, int refX, int refZ, s32* pHeight, VECTOR* pNormal) {
@@ -1246,12 +1246,12 @@ s32 func_80083288(int actorIndex, FieldActorModelBounds* pBounds, int refX, int 
         pScratch->parentMatrix.t[1] = 0;
         pScratch->parentMatrix.t[0] = 0;
         if (g_FieldActors[actorIndex].pActorData->parentActorId != ACTOR_ID_INVALID) {
-            CompMatrix(&g_Scene.worldRotationMatrix, &D_800AFC30, &pScratch->parentMatrix);
+            CompMatrix(&g_Scene.worldRotationMatrix, &g_FieldModelRotationMatrix, &pScratch->parentMatrix);
             CompMatrix(&pScratch->parentMatrix,
                 &g_FieldActors[g_FieldActors[actorIndex].pActorData->parentActorId].childMatrix, &pScratch->workMatrix);
             CompMatrix(&pScratch->workMatrix, &g_FieldActors[actorIndex].transformMatrix, &pScratch->screenMatrix);
         } else {
-            CompMatrix(&g_Scene.worldRotationMatrix, &D_800AFC30, &pScratch->parentMatrix);
+            CompMatrix(&g_Scene.worldRotationMatrix, &g_FieldModelRotationMatrix, &pScratch->parentMatrix);
             CompMatrix(&pScratch->parentMatrix, &g_FieldActors[actorIndex].transformMatrix, &pScratch->screenMatrix);
         }
         break;
@@ -1751,7 +1751,7 @@ extern s32 g_FieldWalkOverrideActive;
 extern u16 g_FieldButtonPollMask;
 extern void func_800379C8(char* pFormat, ...);
 extern s32 func_8008492C(ActorData* pActor);
-extern s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s16* pTriIndex,
+extern s32 FieldWalkmeshTraceHeight(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s16* pTriIndex,
                          s32* pYMax);
 extern void func_80081C54(int actorIndex);
 extern const char D_8006FC60[]; // "ERROR ID1 ACT=%d\n"
@@ -1805,7 +1805,7 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
         setRanges[k] = 0x7FFFFFFF;
     }
     for (i = 0; i < g_FieldWalkmesh.triCount - 1; i++) {
-        if (func_8007D3D4(pActor, i, &setHeights[i], &normals[i], &setIndices[i], &setRanges[i]) != 0) {
+        if (FieldWalkmeshTraceHeight(pActor, i, &setHeights[i], &normals[i], &setIndices[i], &setRanges[i]) != 0) {
             break;
         }
     }

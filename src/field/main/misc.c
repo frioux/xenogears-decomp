@@ -180,9 +180,9 @@ void FieldScriptSetGearStateFlag(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }
 
-extern s32 D_800C3A48;
-extern s32 D_800AF87C;
-extern RECT D_800AFC58[];
+extern s32 g_FieldSourceImageBuffer;
+extern s32 g_FieldFadedImageBuffer;
+extern RECT g_FieldFadedImageRect[];
 extern s32 g_FieldScreenRestorePending;
 extern void func_80026F44(s32 count, s32 level, u16* pDst, u16* pSrc);
 
@@ -198,13 +198,13 @@ void func_800871B0(void) {
         g_FieldScriptMaxInstructionCount += 0x20;
         y = FieldScriptVMGetArgument(2);
         h = FieldScriptVMGetArgument(4);
-        D_800C3A48 = HeapAlloc(h << 9, 0);
-        D_800AF87C = HeapAlloc(h << 9, 0);
-        D_800AFC58[0].x = 0;
-        D_800AFC58[0].y = y;
-        D_800AFC58[0].w = 0x100;
-        D_800AFC58[0].h = h;
-        StoreImage(&D_800AFC58[0], (void*)D_800C3A48);
+        g_FieldSourceImageBuffer = HeapAlloc(h << 9, 0);
+        g_FieldFadedImageBuffer = HeapAlloc(h << 9, 0);
+        g_FieldFadedImageRect[0].x = 0;
+        g_FieldFadedImageRect[0].y = y;
+        g_FieldFadedImageRect[0].w = 0x100;
+        g_FieldFadedImageRect[0].h = h;
+        StoreImage(&g_FieldFadedImageRect[0], (void*)g_FieldSourceImageBuffer);
         g_FieldScriptVMCurActor->scriptInstructionPointer += 6;
         g_FieldScriptVMStopFlag = 1;
         break;
@@ -213,15 +213,15 @@ void func_800871B0(void) {
         g_FieldScriptMaxInstructionCount += 0x20;
         offset = FieldScriptVMGetArgument(2);
         h = FieldScriptVMGetArgument(4);
-        func_80026F44(0x100, h, (u16*)(D_800AF87C + (offset << 9)),
-                      (u16*)(D_800C3A48 + (offset << 9)));
+        func_80026F44(0x100, h, (u16*)(g_FieldFadedImageBuffer + (offset << 9)),
+                      (u16*)(g_FieldSourceImageBuffer + (offset << 9)));
         g_FieldScreenRestorePending = 1;
         g_FieldScriptVMCurActor->scriptInstructionPointer += 6;
         break;
     }
     case 2:
-        HeapFree((void*)D_800C3A48);
-        HeapFree((void*)D_800AF87C);
+        HeapFree((void*)g_FieldSourceImageBuffer);
+        HeapFree((void*)g_FieldFadedImageBuffer);
         g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
         g_FieldScriptVMStopFlag = 1;
         break;
@@ -690,7 +690,7 @@ typedef struct {
     u32 unk130_28 : 4;
 } ActorClutBitsView;
 
-void func_800888A4(void) {
+void FieldScriptSetActorClut(void) {
     SpriteData* pSpriteData;
     ActorData* pCurActor;
     u16 type;
@@ -709,7 +709,7 @@ void func_800888A4(void) {
     pCurActor->scriptInstructionPointer += 5;
 }
 
-void func_800889BC(void) {
+void FieldScriptSetActorClutPair(void) {
     SpriteData* pSpriteData;
     u16 type;
     int value;
@@ -1454,7 +1454,7 @@ void FieldScriptSetCameraRotation(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 8;
 }
 
-void func_8008B5D4(void) {
+void FieldScriptScrollModelTextureUVs(void) {
     FieldActorModelData* pModel;
     FieldActorModelBounds* pBounds;
     u32* pData;
@@ -1551,14 +1551,14 @@ extern s32 g_FieldPartyModelLoadState;
 extern s32 g_FieldPartyModelLoadCharacter;
 extern s32 g_FieldPartyModelLoadPartyIndex;
 extern void LZSSDecompress(void*, void*);
-extern void func_8008B978(int);
+extern void FieldScriptRunPartyModelRoutine(int);
 
 void FieldScriptFinishPartyModelLoad(void) {
     if (g_FieldPartyModelLoadState != CHARACTER_ID_NONE && ArchiveDataSync() == 0) {
         ArchiveCdDataSync(0);
         LZSSDecompress(g_FieldPartyModelLoadBuffer, g_PartyDataBuffers[g_FieldPartyModelLoadPartyIndex]);
         HeapFree(g_FieldPartyModelLoadBuffer);
-        func_8008B978(g_FieldPartyModelLoadCharacter);
+        FieldScriptRunPartyModelRoutine(g_FieldPartyModelLoadCharacter);
         g_FieldPartyModelLoadState = CHARACTER_ID_NONE;
         g_FieldScriptVMStopFlag = 1;
         g_FieldScriptVMCurActor->scriptInstructionPointer += 1;
@@ -1579,7 +1579,7 @@ extern void FieldSnapPartyToPlayer(void);
 // argument is the character id that was just loaded.
 #define FIELD_SCRIPT_OPCODE_PARTY_MODEL 0x16
 
-void func_8008B978(int characterId) {
+void FieldScriptRunPartyModelRoutine(int characterId) {
     FieldActor* pPrevFieldActor;
     ActorData* pActor;
     FieldActor* pFieldActor;
@@ -1699,7 +1699,7 @@ extern void* g_FieldSavedFramebuffers[];
 extern void* g_FieldSavedFramebuffer1;
 extern s32 D_8005A448[];
 extern int g_GamePartyMemberSkins[MAX_PARTY_MEMBERS];
-extern void func_80076AC0(s32, s32, void*, s32, s32, s32, s32);
+extern void FieldCreateActorSprite(s32, s32, void*, s32, s32, s32, s32);
 
 // One 0x10 byte block of the 0x14000 byte party model buffers (a 320x128 image)
 typedef struct {
@@ -1742,10 +1742,10 @@ void FieldPartyShiftSlotDown(int partyIndex) {
 
     pActor = g_FieldActors[characterId].pActorData;
     if (!(pActor->spriteSource & 0x80)) {
-        func_80076AC0(characterId, partyIndex, g_PartyDataBuffers[partyIndex], 1, 0, partyIndex, 1);
+        FieldCreateActorSprite(characterId, partyIndex, g_PartyDataBuffers[partyIndex], 1, 0, partyIndex, 1);
     } else {
         pSpriteDataBlob = g_FieldSpriteData;
-        func_80076AC0(characterId, pActor->spriteId,
+        FieldCreateActorSprite(characterId, pActor->spriteId,
                       (void*)(pSpriteDataBlob->offsets[pActor->spriteSource & 0x7F] + (s32)pSpriteDataBlob),
                       ACTOR_BITS(pActor)->modelKind, ACTOR_BITS(pActor)->clutIndex,
                       g_FieldActors[characterId].pActorData->spriteSource,
@@ -1761,7 +1761,7 @@ extern FieldActor* g_FieldScriptVMCurFieldActor;
 extern void* g_PartyDataBuffers[];
 extern void func_80080A74(int actorIndex);
 
-void func_8008C180(int partyIndex) {
+void FieldPartyRemoveMemberActor(int partyIndex) {
     FieldActor** pFieldActors;
     FieldActor* pFieldActor;
     FieldActor* pPrevFieldActor;
@@ -1790,7 +1790,7 @@ void func_8008C180(int partyIndex) {
     pFieldActor = &(*pFieldActors)[characterId];
     pFieldActor->status = (pFieldActor->status & 0xF07F) | 0x200;
     g_FieldCurActorIndex = characterId;
-    func_80076AC0(characterId, 0, g_PartyDataBuffers[0], 1, 0, 0, 1);
+    FieldCreateActorSprite(characterId, 0, g_PartyDataBuffers[0], 1, 0, 0, 1);
 
     pActor = g_FieldScriptVMCurActor;
     pActor->scriptFlags.flags |= 1;
@@ -1809,7 +1809,7 @@ void func_8008C180(int partyIndex) {
 
 
 extern int FieldCharacterIdToPartyId(int characterId);
-extern void func_8008C180(int partyIndex);
+extern void FieldPartyRemoveMemberActor(int partyIndex);
 extern void FieldPartyShiftSlotDown(int partyIndex);
 
 // The three party slots held by g_GamePartyMembers / g_GamePartyMemberSkins.
@@ -1936,19 +1936,19 @@ void FieldScriptRemovePartyMemberSlot(void) {
                 g_pGameState->gearRide[0] = g_pGameState->gearRide[1];
                 g_pGameState->gearRide[1] = g_pGameState->gearRide[2];
                 g_pGameState->gearRide[2] = 0;
-                func_8008C180(0);
+                FieldPartyRemoveMemberActor(0);
                 FieldPartyShiftSlotDown(0);
                 FieldPartyShiftSlotDown(1);
                 break;
             case 1:
                 g_pGameState->gearRide[1] = g_pGameState->gearRide[2];
                 g_pGameState->gearRide[2] = 0;
-                func_8008C180(1);
+                FieldPartyRemoveMemberActor(1);
                 FieldPartyShiftSlotDown(1);
                 break;
             case 2:
                 g_pGameState->gearRide[2] = 0;
-                func_8008C180(2);
+                FieldPartyRemoveMemberActor(2);
                 break;
             }
             if (g_PartySlots->slot0 != FIELD_PARTY_SLOT_NONE && g_FieldPartyActorSlots[0] != FIELD_PARTY_SLOT_NONE) {
