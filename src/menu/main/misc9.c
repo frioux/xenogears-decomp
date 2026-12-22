@@ -1805,10 +1805,6 @@ void MenuReturnWeaponToInventory(u_char arg0, u_char arg1) {
     }
 }
 
-// 99.08%, 2468 bytes vs retail 2472. Two residuals: in the two list-closing arms retail loads 'closeList = 1' before the lui/lw of g_Menu and leaves a nop in the load hole, ours puts the li in the hole; and two prologue 'sb' spills of the 1-initialised flags are ordered differently. Tried: do-while(0) barriers and nesting on closeList, six statement orders in each arm, s32 closeList. Also: a C jump table here would leave main/misc9's rodata range 4 bytes short, so a match needs a rodata carve in the yaml.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801E05D0);
-#else
 void func_801E05D0(u_char arg0, u_char arg1, u_char arg2) {
     u8 active;
     u8 needsOpen;
@@ -2002,7 +1998,6 @@ void func_801E05D0(u_char arg0, u_char arg1, u_char arg2) {
                 break;
             case MENU_INPUT_CONFIRM:
                 equipResult = MenuEquipItemFromPanel(arg0, slot, group, kind);
-                prevChar = 0xFF;
                 if (equipResult != 0) {
                     group ^= 1;
                     needsOpen = 1;
@@ -2014,6 +2009,7 @@ void func_801E05D0(u_char arg0, u_char arg1, u_char arg2) {
                 g_Menu->pCursors->shouldRender[0] = 1;
                 closeList = 1;
                 MenuBuildArrowCursorPrim(0, row, 3, 0);
+                prevChar = 0xFF;
                 col = 0;
                 g_Menu->pManager->shouldRenderArrowCursor[0] = 0;
                 break;
@@ -2049,7 +2045,6 @@ void func_801E05D0(u_char arg0, u_char arg1, u_char arg2) {
     MenuHidePointerCursors();
     MenuFreeArrowCursor(0);
 }
-#endif
 
 
 /* Best: 98.88%, 2468 bytes (retail 2472), 617 vs 618 insns - 4 bytes short, so
