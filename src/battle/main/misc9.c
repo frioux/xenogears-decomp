@@ -34,7 +34,7 @@ extern u8 g_BattleNonPartySlotStates[];
 extern u8 g_BattlePendingCharIndex;
 extern u8 *g_BattlePrimPool;
 extern u8 *g_BattleSlotParamTable;
-extern BattleTableEntry g_BattleSlotStatusRows[];
+extern BattleTableEntry g_BattleSlotDisabledCommands[];
 extern u8 BattleSlotFlagsC000Clear(u8 arg0);
 extern u16 BattleStatusBitMask(u8 arg0);
 extern u8 BattleFindFirstMaskedSlot(u16 arg0);
@@ -283,15 +283,15 @@ void BattleWriteWorkBufferWord(BattleCommand **ppCmd) {
 
     ((u16 *)(g_BattlePrimPool + BATTLE_WORK_BUFFER_OFFSET))[pCmd->operand1] = pCmd->operand2;
 }
-void BattleSetPartyConditionBit(BattleCommand **ppCmd) {
+void BattleSetPartyCommandDisabled(BattleCommand **ppCmd) {
     u8 set = (*ppCmd)->operand2 != 0;
     s32 i;
 
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         if (set) {
-            g_BattleSlotStatusRows[i].flags |= BattleStatusBitMask((*ppCmd)->operand1 + 7);
+            g_BattleSlotDisabledCommands[i].flags |= BattleStatusBitMask((*ppCmd)->operand1 + 7);
         } else {
-            g_BattleSlotStatusRows[i].flags &= ~BattleStatusBitMask((*ppCmd)->operand1 + 7);
+            g_BattleSlotDisabledCommands[i].flags &= ~BattleStatusBitMask((*ppCmd)->operand1 + 7);
         }
     }
 }

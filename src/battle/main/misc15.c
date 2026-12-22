@@ -31,10 +31,10 @@
 #define BATTLE_COMBO_CELL_COUNT 8
 #define BATTLE_COMBO_STEP_MAX 7
 
-// One row of either action table: the flags word at +0, whose low bits pick the row's target
+// One row of either action table: the target flags at +0, whose low bits pick the row's target
 // mode and whose 0x1000/0x4000 bits pick the icon the menu draws.
 typedef struct {
-    /* 0x00 */ u16 flags;
+    /* 0x00 */ u16 targetFlags;
     /* 0x02 */ u8 unk2[0x15];
     /* 0x17 */ u8 comboCost;
     /* 0x18 */ u8 unk18[0x10];
@@ -161,7 +161,7 @@ extern u8 g_BattleRestorePilotStats;
 extern u8 g_BattleCommandCellRow;
 extern u8 g_BattleCommandCellColumn;
 
-// Partial view of the battle command cell state based at g_BattleCommandCellFlags: the command flags
+// Partial view of the battle command cell state based at g_BattleRevivedSlotFlags: the command flags
 // word, the per-cell use counters (g_BattleCommandCellUses) and the per-cell command ids
 // (D_800D2CE0, which the rest of the code reaches as g_BattleCommandGridIds), the last
 // two indexed by the cursor cell.
@@ -172,7 +172,7 @@ typedef struct {
     /* 0x42 */ u8 ids[0x10];
 } BattleCommandCellState; // Size: 0x52
 
-extern BattleCommandCellState g_BattleCommandCellFlags;
+extern BattleCommandCellState g_BattleRevivedSlotFlags;
 
 void BattlePlaySoundIfEnabled(u8 soundId) {
     if (g_BattleSoundEnabled != 0) {
@@ -267,13 +267,13 @@ void BattleQueueOneActorCommand(u8 actorSlot) {
         off = (g_BattleCommandQueue->commandId + 0x16) * sizeof(BattleActionRow) +
               actorSlot * BATTLE_CELL_ACTION_BLOCK_SIZE;
         pRow = (BattleActionRow *)(g_BattleCharacterActionRows + off);
-        targetMode = pRow->flags & BATTLE_COMMAND_TARGET_MODE_MASK;
+        targetMode = pRow->targetFlags & BATTLE_COMMAND_TARGET_MODE_MASK;
     } else {
         g_BattleCommandQueue->commandCostIndex = g_BattleCommandQueue->commandId + 0x16;
         off = (g_BattleCommandQueue->commandId + 0x15) * sizeof(BattleActionRow) +
               actorSlot * BATTLE_ACTION_BLOCK_SIZE;
         pRow = (BattleActionRow *)(g_BattleGearActionRows + off);
-        targetMode = pRow->flags & BATTLE_COMMAND_TARGET_MODE_MASK;
+        targetMode = pRow->targetFlags & BATTLE_COMMAND_TARGET_MODE_MASK;
     }
     if (targetMode != 0) {
         mask = g_BattleTargetSlotMask;
@@ -340,13 +340,13 @@ u8 BattleTrySpendSlotMp(u8 actorSlot, u8 column, u8 row) {
     if (g_BattleSlotMenuStatus[actorSlot].inGear == 0) {
         bitIndex = column + row * 2;
         off = (row * 2 + column + 0x16) * sizeof(BattleActionRow) + actorSlot * BATTLE_CELL_ACTION_BLOCK_SIZE;
-        targetFlags = ((BattleActionRow *)(g_BattleCharacterActionRows + off))->flags;
+        targetFlags = ((BattleActionRow *)(g_BattleCharacterActionRows + off))->targetFlags;
         mpCost = g_BattleCharacterRowCosts[off];
         known = BattleMaskHasStatusBit((u16)g_GameState.conditionRows[g_BattleActorCharIds[actorSlot]].characterConditionMask, bitIndex) != 0;
     } else {
         bitIndex = column + row * 2;
         off = (row * 2 + column + 0x15) * sizeof(BattleActionRow) + actorSlot * BATTLE_ACTION_BLOCK_SIZE;
-        targetFlags = ((BattleActionRow *)(g_BattleGearActionRows + off))->flags;
+        targetFlags = ((BattleActionRow *)(g_BattleGearActionRows + off))->targetFlags;
         mpCost = g_BattleGearRowCosts[off];
         if (BattleMaskHasStatusBit((u16)g_GameState.conditionRows[g_BattleActorCharIds[actorSlot]].gearConditionMask, bitIndex) != 0) {
             known = 1;
@@ -541,7 +541,7 @@ void BattleActivateSelectedCommand(u8 actorSlot) {
     BattleQueueCommandF3WithSlotMask(mask, actorSlot);
     BattleClearQueuedCommandAmounts();
     BattleBeginAction(actorSlot, mask, g_BattleCommandQueue->commandId);
-    pCell = &g_BattleCommandCellFlags;
+    pCell = &g_BattleRevivedSlotFlags;
     if ((pCell->flags & 0x8000) == 0) {
         pUses = pCell->uses;
         if (--pUses[g_BattleCommandCellRow * 2 + g_BattleCommandCellColumn] == 0) {

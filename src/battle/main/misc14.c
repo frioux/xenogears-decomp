@@ -108,15 +108,15 @@ extern u8 g_BattleLerpDone;
 extern BattleActorAnimFlags* D_800D32F8[];
 extern void func_801DF270(void);
 extern void func_801DF4C0(void);
-extern u8 g_BattleActionPenaltyPercent;
+extern u8 g_BattleGearDefensePenaltyPercent;
 extern u8 g_BattleValueDigits[];
 extern u8 D_800CDCB8[];
 extern u8 D_800CDCBC[];
 extern u8 D_800CDCD0[];
 extern u8 D_800CDCD4[];
-extern u8 g_BattleAlternateSpriteFlag;
+extern u8 g_BattleGearBoosterActive;
 extern u16 g_BattleStatusFlags;
-extern u16 g_BattleActionChanceAmount;
+extern u16 g_BattleHyperModeChance;
 extern s32 g_BattleCursorWanderDestinations[];
 extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
 extern void BattleSetupLinearMove(s32 arg0, s32 arg1, s32 arg2, s32 arg3);
@@ -327,7 +327,7 @@ void BattleBuildBlendedSprite(void) {
     s32 i;
 
     spriteId = 0xA0;
-    if (g_BattleAlternateSpriteFlag != 0) {
+    if (g_BattleGearBoosterActive != 0) {
         spriteId = 0xA1;
     }
     g_BattleSpriteColumnWork[0x5D75] = BattleDrawSpritePackage(spriteId, (s32)(g_BattleSpriteColumnWork + 0x3AC0), 0xA0, 0x64);
@@ -387,7 +387,7 @@ void BattleBuildGearChanceDigits(void) {
 
     columnBase = 0x4FB0;
     if (g_BattleGearAttackLevel < 4) {
-        BattleParseNumberToDigits(g_BattleActionChanceAmount);
+        BattleParseNumberToDigits(g_BattleHyperModeChance);
         i = 0;
         n = 0;
         pitch = 0x11A << 16;
@@ -418,7 +418,7 @@ void BattleBuildGearPenaltyDigits(void) {
     s32 off2;
 
     columnBase = 0x50A0;
-    BattleParseNumberToDigits(g_BattleActionPenaltyPercent);
+    BattleParseNumberToDigits(g_BattleGearDefensePenaltyPercent);
     for (i = 0; i < BATTLE_STATUS_DIGIT_COUNT; i++) {
         if (g_BattleValueDigits[i] != BATTLE_VALUE_DIGIT_NONE) {
             off = g_BattleSpriteColumnWork[0x5D7A] * BATTLE_SPRITE_PACKAGE_SIZE + 0x50A0;
@@ -584,7 +584,7 @@ void BattlePollMenuEvent(s32 unused) {
 
     pEvent = &g_BattleMenuEventHistory;
     pMenuExit = &g_BattleExitState;
-    pSlotState = &g_BattleWorkBlock[0].state.commandCounter;
+    pSlotState = &g_BattleWorkBlock[0].state.attackLevel;
     do {
         if (ControllerIsStateStackFull() != 0) {
             ControllerResetState();
@@ -657,7 +657,7 @@ void BattlePollMenuEvent(s32 unused) {
                         g_BattleSlotMenuStatus[1].storedGauge = BATTLE_SLOT_STORED_GAUGE_MAX;
                         g_BattleSlotMenuStatus[2].storedGauge = BATTLE_SLOT_STORED_GAUGE_MAX;
                         /* the three per-slot records run 0x170 apart, the stride of
-                           g_BattleWorkBlock's slots (BattleSetSlotFields148And162 in
+                           g_BattleWorkBlock's slots (BattleStartSlotHyperMode in
                            src/battle/main/misc19.c writes these same two bytes) */
                         pSlotState[0] = 4;
                         pSlotState[0x170] = 4;

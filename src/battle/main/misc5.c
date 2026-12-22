@@ -83,7 +83,7 @@ typedef struct {
     /* 0x066 */ u8 byteVar17;
     /* 0x067 */ u8 byteVar18;
     /* 0x068 */ u8 unk068[0x12];
-    /* 0x07A */ u16 conditionFlags; // as BattleTableEntry.conditionFlags
+    /* 0x07A */ u16 disabledCommands; // as BattleTableEntry.disabledCommands
     /* 0x07C */ u16 wordVar2;
     /* 0x07E */ u16 wordVar3;
     /* 0x080 */ u16 wordVar4;
@@ -114,9 +114,9 @@ typedef struct {
     /* 0x126 */ u16 wordVar18;
     /* 0x128 */ u16 wordVar19;
     /* 0x12A */ u16 wordVar20;
-    /* 0x12C */ u8 statusPenaltyPercent[0x10]; // as BattleSlotState.statusPenaltyPercent
+    /* 0x12C */ u8 accessoryResistances[0x10]; // as BattleSlotState.accessoryResistances
     /* 0x13C */ u8 byteVar19;
-    /* 0x13D */ u8 penaltyPercent; // as BattleSlotState.penaltyPercent
+    /* 0x13D */ u8 defensePenaltyPercent; // as BattleSlotState.defensePenaltyPercent
     /* 0x13E */ u8 unk13E[0x2];
     /* 0x140 */ u8 byteVar21;
     /* 0x141 */ u8 byteVar22;

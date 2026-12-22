@@ -92,7 +92,7 @@ void BattleAdvanceSlotMenuStateEventDisplay(u8 slot) {
         g_BattleCommandQueue->menuState = 5;
         break;
     case 1:
-        if (g_BattleCommandQueue->slot[slot].commandFlags[11] == 0) {
+        if (g_BattleCommandQueue->slot[slot].commandDisabled[11] == 0) {
             g_BattleCommandQueue->menuState = 2;
             break;
         }
@@ -102,13 +102,13 @@ void BattleAdvanceSlotMenuStateEventDisplay(u8 slot) {
         g_BattleCommandQueue->menuState = 3;
         break;
     case 3:
-        if (g_BattleCommandQueue->slot[slot].commandFlags[10] == 0) {
+        if (g_BattleCommandQueue->slot[slot].commandDisabled[10] == 0) {
             g_BattleCommandQueue->menuState = 4;
             break;
         }
         if (g_BattleCommandQueue->repeatPending != 0
             && g_BattleLastMenuEvent == 3) {
-            if (g_BattleCommandQueue->slot[slot].commandFlags[7] != 0) {
+            if (g_BattleCommandQueue->slot[slot].commandDisabled[7] != 0) {
                 BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
             } else {
                 g_BattleCommandQueue->menuState = 0xA;
@@ -120,7 +120,7 @@ void BattleAdvanceSlotMenuStateEventDisplay(u8 slot) {
         BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
         break;
     case 0:
-        if (g_BattleCommandQueue->slot[slot].commandFlags[5] == 0) {
+        if (g_BattleCommandQueue->slot[slot].commandDisabled[5] == 0) {
             g_BattleCommandQueue->menuState = 7;
             break;
         }
@@ -141,12 +141,12 @@ void BattleAdvanceSlotMenuStateEventActivate(u8 slot) {
         }
         break;
     case 0:
-        if (g_BattleCommandQueue->slot[slot].commandFlags[9] == 0) {
+        if (g_BattleCommandQueue->slot[slot].commandDisabled[9] == 0) {
             g_BattleCommandQueue->menuState = 1;
             break;
         }
         if (g_BattleCommandQueue->repeatPending != 0 && g_BattleLastMenuEvent == 0) {
-            if (g_BattleCommandQueue->slot[slot].commandFlags[5] != 0) {
+            if (g_BattleCommandQueue->slot[slot].commandDisabled[5] != 0) {
                 BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
             } else {
                 g_BattleCommandQueue->menuState = 7;
@@ -161,12 +161,12 @@ void BattleAdvanceSlotMenuStateEventActivate(u8 slot) {
         g_BattleCommandQueue->menuState = 3;
         break;
     case 3:
-        if (g_BattleCommandQueue->slot[slot].commandFlags[10] == 0) {
+        if (g_BattleCommandQueue->slot[slot].commandDisabled[10] == 0) {
             g_BattleCommandQueue->menuState = 4;
             break;
         }
         if (g_BattleCommandQueue->repeatPending != 0 && g_BattleLastMenuEvent == 3) {
-            if (g_BattleCommandQueue->slot[slot].commandFlags[7] != 0) {
+            if (g_BattleCommandQueue->slot[slot].commandDisabled[7] != 0) {
                 BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
             } else {
                 g_BattleCommandQueue->menuState = 0xA;
@@ -178,7 +178,7 @@ void BattleAdvanceSlotMenuStateEventActivate(u8 slot) {
         BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
         break;
     case 1:
-        if (g_BattleCommandQueue->slot[slot].commandFlags[11] == 0) {
+        if (g_BattleCommandQueue->slot[slot].commandDisabled[11] == 0) {
             g_BattleCommandQueue->menuState = 8;
             break;
         }
@@ -197,12 +197,12 @@ void BattleAdvanceSlotMenuStateEventExit(u8 slot) {
         g_BattleCommandQueue->eventHandled = 1;
         break;
     case 0:
-        if (g_BattleCommandQueue->slot[slot].commandFlags[9] == 0) {
+        if (g_BattleCommandQueue->slot[slot].commandDisabled[9] == 0) {
             g_BattleCommandQueue->menuState = 1;
             break;
         }
         if (g_BattleCommandQueue->repeatPending != 0 && g_BattleLastMenuEvent == 0) {
-            if (g_BattleCommandQueue->slot[slot].commandFlags[5] != 0) {
+            if (g_BattleCommandQueue->slot[slot].commandDisabled[5] != 0) {
                 BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
             } else {
                 g_BattleCommandQueue->menuState = 7;
@@ -214,19 +214,19 @@ void BattleAdvanceSlotMenuStateEventExit(u8 slot) {
         BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
         break;
     case 1:
-        if (g_BattleCommandQueue->slot[slot].commandFlags[11] == 0) {
+        if (g_BattleCommandQueue->slot[slot].commandDisabled[11] == 0) {
             g_BattleCommandQueue->menuState = 2;
             break;
         }
         BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
         break;
     case 3:
-        if (g_BattleCommandQueue->slot[slot].commandFlags[10] == 0) {
+        if (g_BattleCommandQueue->slot[slot].commandDisabled[10] == 0) {
             g_BattleCommandQueue->menuState = 4;
             break;
         }
         if (g_BattleCommandQueue->repeatPending != 0 && g_BattleLastMenuEvent == 3) {
-            if (g_BattleCommandQueue->slot[slot].commandFlags[7] != 0) {
+            if (g_BattleCommandQueue->slot[slot].commandDisabled[7] != 0) {
                 BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
             } else {
                 g_BattleCommandQueue->menuState = 0xA;
@@ -238,7 +238,7 @@ void BattleAdvanceSlotMenuStateEventExit(u8 slot) {
         BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
         break;
     case 2:
-        if (g_BattleCommandQueue->slot[slot].commandFlags[8] == 0) {
+        if (g_BattleCommandQueue->slot[slot].commandDisabled[8] == 0) {
             g_BattleCommandQueue->menuState = 9;
             break;
         }
@@ -260,12 +260,12 @@ void BattleAdvanceSlotMenuStateEventFourSlot(u8 slot) {
         }
         break;
     case 0:
-        if (g_BattleCommandQueue->slot[slot].commandFlags[9] == 0) {
+        if (g_BattleCommandQueue->slot[slot].commandDisabled[9] == 0) {
             g_BattleCommandQueue->menuState = 1;
             break;
         }
         if (g_BattleCommandQueue->repeatPending != 0 && g_BattleLastMenuEvent == 0) {
-            if (g_BattleCommandQueue->slot[slot].commandFlags[5] != 0) {
+            if (g_BattleCommandQueue->slot[slot].commandDisabled[5] != 0) {
                 BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
             } else {
                 g_BattleCommandQueue->menuState = 7;
@@ -277,7 +277,7 @@ void BattleAdvanceSlotMenuStateEventFourSlot(u8 slot) {
         BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
         break;
     case 1:
-        if (g_BattleCommandQueue->slot[slot].commandFlags[11] == 0) {
+        if (g_BattleCommandQueue->slot[slot].commandDisabled[11] == 0) {
             g_BattleCommandQueue->menuState = 2;
             break;
         }
@@ -287,7 +287,7 @@ void BattleAdvanceSlotMenuStateEventFourSlot(u8 slot) {
         g_BattleCommandQueue->menuState = 3;
         break;
     case 3:
-        if (g_BattleCommandQueue->slot[slot].commandFlags[7] == 0) {
+        if (g_BattleCommandQueue->slot[slot].commandDisabled[7] == 0) {
             g_BattleCommandQueue->menuState = 0xA;
             break;
         }
@@ -361,19 +361,19 @@ s32 BattleAdvanceSlotMenuStateEventCommand(u8 slot) {
         BattleCloseAmmoWindow(slot, 1);
         break;
     case 4:
-        if (g_BattleCommandQueue->slot[slot].commandFlags[2] != 0) {
+        if (g_BattleCommandQueue->slot[slot].commandDisabled[2] != 0) {
             g_BattleMenuEvent = 5;
             BattlePlaySoundWithBaseId(BATTLE_SOUND_MENU_DENIED);
         }
         break;
     case 7:
-        if (g_BattleCommandQueue->slot[slot].commandFlags[1] != 0) {
+        if (g_BattleCommandQueue->slot[slot].commandDisabled[1] != 0) {
             g_BattleMenuEvent = 5;
             BattlePlaySoundWithBaseId(BATTLE_SOUND_MENU_DENIED);
         }
         break;
     case 6:
-        if (g_BattleCommandQueue->slot[slot].commandFlags[0] != 0) {
+        if (g_BattleCommandQueue->slot[slot].commandDisabled[0] != 0) {
             g_BattleMenuEvent = 5;
             BattlePlaySoundWithBaseId(BATTLE_SOUND_MENU_DENIED);
         }
@@ -481,14 +481,14 @@ void BattleAdvanceSlotMenuStateEventQueue(u8 slot) {
         g_BattleCommandQueue->lastMenuState = 0xFF;
         break;
     case 1:
-        if (g_BattleCommandQueue->slot[slot].commandFlags[11] == 0) {
+        if (g_BattleCommandQueue->slot[slot].commandDisabled[11] == 0) {
             g_BattleCommandQueue->menuState = 8;
             break;
         }
         BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
         break;
     case 2:
-        if (g_BattleCommandQueue->slot[slot].commandFlags[8] == 0) {
+        if (g_BattleCommandQueue->slot[slot].commandDisabled[8] == 0) {
             g_BattleCommandQueue->menuState = 9;
             break;
         }
@@ -502,13 +502,13 @@ void BattleAdvanceSlotMenuStateEventQueue(u8 slot) {
         BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
         break;
     case 3:
-        if (g_BattleCommandQueue->slot[slot].commandFlags[7] == 0) {
+        if (g_BattleCommandQueue->slot[slot].commandDisabled[7] == 0) {
             g_BattleCommandQueue->menuState = 0xA;
             break;
         }
         if (g_BattleCommandQueue->repeatPending != 0
             && g_BattleLastMenuEvent == 3) {
-            if (g_BattleCommandQueue->slot[slot].commandFlags[10] != 0) {
+            if (g_BattleCommandQueue->slot[slot].commandDisabled[10] != 0) {
                 BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
             } else {
                 g_BattleCommandQueue->menuState = 4;
@@ -520,7 +520,7 @@ void BattleAdvanceSlotMenuStateEventQueue(u8 slot) {
         BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
         break;
     case 0:
-        if (g_BattleCommandQueue->slot[slot].commandFlags[9] == 0) {
+        if (g_BattleCommandQueue->slot[slot].commandDisabled[9] == 0) {
             g_BattleCommandQueue->menuState = 1;
             break;
         }
@@ -541,12 +541,12 @@ void BattleAdvanceSlotMenuStateEventSubMode(u8 slot) {
         }
         break;
     case 0:
-        if (g_BattleCommandQueue->slot[slot].commandFlags[5] == 0) {
+        if (g_BattleCommandQueue->slot[slot].commandDisabled[5] == 0) {
             g_BattleCommandQueue->menuState = 7;
             break;
         }
         if (g_BattleCommandQueue->repeatPending != 0 && g_BattleLastMenuEvent == 0) {
-            if (g_BattleCommandQueue->slot[slot].commandFlags[9] != 0) {
+            if (g_BattleCommandQueue->slot[slot].commandDisabled[9] != 0) {
                 BattlePlaySoundIfEnabled(0x4F);
             } else {
                 g_BattleCommandQueue->menuState = 1;
@@ -558,7 +558,7 @@ void BattleAdvanceSlotMenuStateEventSubMode(u8 slot) {
         BattlePlaySoundIfEnabled(0x4F);
         break;
     case 2:
-        if (g_BattleCommandQueue->slot[slot].commandFlags[8] == 0) {
+        if (g_BattleCommandQueue->slot[slot].commandDisabled[8] == 0) {
             g_BattleCommandQueue->menuState = 9;
             break;
         }
@@ -571,12 +571,12 @@ void BattleAdvanceSlotMenuStateEventSubMode(u8 slot) {
         BattlePlaySoundIfEnabled(0x4F);
         break;
     case 3:
-        if (g_BattleCommandQueue->slot[slot].commandFlags[7] == 0) {
+        if (g_BattleCommandQueue->slot[slot].commandDisabled[7] == 0) {
             g_BattleCommandQueue->menuState = 0xA;
             break;
         }
         if (g_BattleCommandQueue->repeatPending != 0 && g_BattleLastMenuEvent == 3) {
-            if (g_BattleCommandQueue->slot[slot].commandFlags[10] != 0) {
+            if (g_BattleCommandQueue->slot[slot].commandDisabled[10] != 0) {
                 BattlePlaySoundIfEnabled(0x4F);
             } else {
                 g_BattleCommandQueue->menuState = 4;
@@ -588,7 +588,7 @@ void BattleAdvanceSlotMenuStateEventSubMode(u8 slot) {
         BattlePlaySoundIfEnabled(0x4F);
         break;
     case 1:
-        if (g_BattleCommandQueue->slot[slot].commandFlags[11] == 0) {
+        if (g_BattleCommandQueue->slot[slot].commandDisabled[11] == 0) {
             g_BattleCommandQueue->menuState = 2;
             break;
         }
@@ -608,12 +608,12 @@ void BattleAdvanceSlotMenuStateEventEscape(u8 slot) {
         g_BattleCommandQueue->eventHandled = 1;
         break;
     case 0:
-        if (g_BattleCommandQueue->slot[slot].commandFlags[5] == 0) {
+        if (g_BattleCommandQueue->slot[slot].commandDisabled[5] == 0) {
             g_BattleCommandQueue->menuState = 7;
             break;
         }
         if (g_BattleCommandQueue->repeatPending != 0 && g_BattleLastMenuEvent == 0) {
-            if (g_BattleCommandQueue->slot[slot].commandFlags[9] != 0) {
+            if (g_BattleCommandQueue->slot[slot].commandDisabled[9] != 0) {
                 BattlePlaySoundIfEnabled(0x4F);
             } else {
                 g_BattleCommandQueue->menuState = 1;
@@ -625,19 +625,19 @@ void BattleAdvanceSlotMenuStateEventEscape(u8 slot) {
         BattlePlaySoundIfEnabled(0x4F);
         break;
     case 1:
-        if (g_BattleCommandQueue->slot[slot].commandFlags[11] == 0) {
+        if (g_BattleCommandQueue->slot[slot].commandDisabled[11] == 0) {
             g_BattleCommandQueue->menuState = 8;
             break;
         }
         BattlePlaySoundIfEnabled(0x4F);
         break;
     case 3:
-        if (g_BattleCommandQueue->slot[slot].commandFlags[7] == 0) {
+        if (g_BattleCommandQueue->slot[slot].commandDisabled[7] == 0) {
             g_BattleCommandQueue->menuState = 0xA;
             break;
         }
         if (g_BattleCommandQueue->repeatPending != 0 && g_BattleLastMenuEvent == 3) {
-            if (g_BattleCommandQueue->slot[slot].commandFlags[10] != 0) {
+            if (g_BattleCommandQueue->slot[slot].commandDisabled[10] != 0) {
                 BattlePlaySoundIfEnabled(0x4F);
             } else {
                 g_BattleCommandQueue->menuState = 4;

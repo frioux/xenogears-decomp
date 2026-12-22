@@ -40,7 +40,7 @@
 
 // One actor's block of the per-actor action-row table g_BattleGearActionRows: 42 rows per
 // actor (BattleRow, 0x28 bytes, actor.h), of which this unit reads flags (+0x0) and
-// commandPointCost (+0x24) of the four rows at +0x25. The offset stays an integer:
+// fuelCost (+0x24) of the four rows at +0x25. The offset stays an integer:
 // indexing a BattleRow array makes gcc form the actor term (slot * 0x690) before the
 // row term and reach both fields off one base register (464 bytes against retail's
 // 468, 87.56%), where retail forms the row term first and re-forms the symbol for
@@ -116,10 +116,10 @@ extern void *g_BattleSpriteArchive;
 extern u8 g_BattleDisplayMode;
 extern void BattleSetPrimGrey80BlendModeFromGlobal(POLY_FT4 *);
 extern s32 func_800263E4(void *, s32, void *, s32, s16, s16, s32, s32, s32);
-// g_BattleSlotStatusRows and g_BattleSlotFuels are two bases of the same per-slot table (stride
-// 0x170, actor.h's BattleTableEntry): the status mask sits at +0 of the g_BattleSlotStatusRows
+// g_BattleSlotDisabledCommands and g_BattleSlotFuels are two bases of the same per-slot table (stride
+// 0x170, actor.h's BattleTableEntry): the status mask sits at +0 of the g_BattleSlotDisabledCommands
 // base and the slot's counter at +0 of the g_BattleSlotFuels base, 0x62 bytes later.
-extern BattleTableEntry g_BattleSlotStatusRows[];
+extern BattleTableEntry g_BattleSlotDisabledCommands[];
 extern BattleTableEntry g_BattleSlotFuels[];
 extern u8 g_BattleActorCharIds[];
 extern u16 BattleMaskHasStatusBit(u16, u8);
@@ -208,12 +208,12 @@ u8 BattleTryUseSlotCommand(u8 slot, u8 command) {
     used = 0;
     denied = 1;
     rowOffset = (command + BATTLE_ACTION_ROW_FIRST) * sizeof(BattleRow) + slot * BATTLE_GEAR_ROW_STRIDE;
-    cost = *(u16 *)(g_BattleGearActionRows + rowOffset + 0x24); // row's commandPointCost
+    cost = *(u16 *)(g_BattleGearActionRows + rowOffset + 0x24); // row's fuelCost
     fuel = g_BattleSlotFuels[slot].flags;
     rowFlags = *(u16 *)(g_BattleGearActionRows + rowOffset); // row's flags
     if (fuel >= cost &&
         BattleMaskHasStatusBit((u16)g_GameState.conditionRows[g_BattleActorCharIds[slot]].statusFlags, command) != 0 &&
-        (g_BattleSlotStatusRows[slot].flags & statusMasks[command]) == 0) {
+        (g_BattleSlotDisabledCommands[slot].flags & statusMasks[command]) == 0) {
         BattleClearPrimFlagsThreeSlots(1);
         g_BattleDisplayState->pulseTriangleActive = 1;
         if (BattleRunTargetSlotSelection(rowFlags, slot, 0) != 0) {
@@ -265,7 +265,7 @@ u8 BattleRunSlotCommandMenu(u8 slot) {
     }
     for (i = 0; i < (commandCount = BATTLE_SLOT_COMMAND_COUNT); i++) {
         if (BattleMaskHasStatusBit((u16)g_GameState.conditionRows[g_BattleActorCharIds[slot]].statusFlags, i) != 0 &&
-            (g_BattleSlotStatusRows[slot].flags & statusMasks[i]) == 0) {
+            (g_BattleSlotDisabledCommands[slot].flags & statusMasks[i]) == 0) {
             codes[i] = g_BattleSlotGearIds[slot * 0x170] * BATTLE_SLOT_COMMAND_COUNT + i;
             firstRow = BATTLE_ACTION_ROW_FIRST;
             costs[i] = *(u16 *)((u8 *)g_BattleGearRowFuelCosts + (firstRow + i) * sizeof(BattleRow) + slot * BATTLE_GEAR_ROW_STRIDE);
@@ -435,7 +435,7 @@ s32 BattleBuildMenuPagePrims(u8 slot, u8 page, u8 colorShift) {
             shade = (g_BattleMenuTileLists[tileListIds[i]][offset + 3] & 0xFF) >> 1;
             if (g_BattleMenuTileLists[tileListIds[i]][offset + 3] >= 0x2000) {
                 shade = 0x10;
-                if (((BattleTileQueue *)g_BattleCommandQueue)->rows[slot].commandFlags[g_BattleMenuTileLists[tileListIds[i]][offset + 3] & 0xF] == 0) {
+                if (((BattleTileQueue *)g_BattleCommandQueue)->rows[slot].commandDisabled[g_BattleMenuTileLists[tileListIds[i]][offset + 3] & 0xF] == 0) {
                     shade = (g_BattleMenuTileLists[tileListIds[i]][offset + 3] & 0xF0) >> 1;
                 }
             }

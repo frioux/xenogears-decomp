@@ -124,7 +124,7 @@ extern u16 g_SystemPalette2;
 
 extern void *BattleAllocHeapBlock(s32, s32);
 extern s32 GetStringEntryFromBank12(s32);
-extern s32 BattleSelectActionRow(); // called without a prototype, so as returning int
+extern s32 BattleComputeTurnCountdown(); // called without a prototype, so as returning int
 extern void BattleInitPacketPrimitives(void);
 extern u_int HeapFree(void* pMem);
 extern u8 *GetStringEntry(u8 *, s32);
@@ -725,7 +725,7 @@ void BattleResetSlotDisplayValues(u8 *pOutFlags) {
     pCountdown = pValue + BATTLE_ACTOR_SLOT_COUNT;
     do {
         if (g_BattleSlotEnabledFlags[i] != 0) {
-            u16 value = BattleSelectActionRow(i, 0);
+            u16 value = BattleComputeTurnCountdown(i, 0);
 
             *pCountdown = value;
             *pValue = value;

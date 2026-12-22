@@ -294,7 +294,7 @@ extern void BattleStoreActorSlotMatchedTagMask(u8 **ppCommand, u8 slot);
 extern void BattleDwordRegAdd(u8 **ppCommand, u8 slot);
 extern void BattleDwordRegSub(u8 **ppCommand, u8 slot);
 extern void BattleDwordRegMulImm(u8 **ppCommand, u8 slot);
-extern void BattleSetPartyConditionBit(); // called without a prototype
+extern void BattleSetPartyCommandDisabled(); // called without a prototype
 
 extern void BattleScriptCursorSkipWord(u8 **ppCommand);
 // Comparison opcodes whose definitions live in misc9.c.
@@ -637,7 +637,7 @@ s32 BattleExecScriptOpcode(u8 **ppCommand, u8 slot, u8 row) {
         BattleWriteWorkBufferWord(ppCommand);
         break;
     case 0x71:
-        BattleSetPartyConditionBit(ppCommand, slot);
+        BattleSetPartyCommandDisabled(ppCommand, slot);
         break;
     case 0x72:
         BattleAreaPairValueStoreImm(ppCommand);

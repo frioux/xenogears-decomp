@@ -1,7 +1,8 @@
 #ifndef _XENO_BATTLE_ACTOR_H
 #define _XENO_BATTLE_ACTOR_H
 
-// mp and maxMp are percents times this, as hp and maxHp are percents times BATTLE_ACTOR_HP_SCALE.
+// An mp value is worth this much hp when it is turned into damage (BattleRollFormulaDamage), and an
+// item's mp power is multiplied by it.
 #define BATTLE_MP_SCALE 10
 // A row's action power is a rate in units of 1/BATTLE_ACTION_POWER_FULL of full power.
 #define BATTLE_ACTION_POWER_FULL 20
@@ -10,7 +11,7 @@
 // accessoryEffectFlags5 bit that doubles every condition timer the slot starts.
 #define BATTLE_ACCESSORY_TIMER_DOUBLE_FLAG 0x40
 // The accessoryEffectFlags5 bit that makes an action's amount be halved instead of
-// raised by half (BattleAdjustSlotAmountByCondition).
+// raised by half (BattleResolveGearSlotActionState).
 #define BATTLE_ACCESSORY_AMOUNT_HALVE_FLAG 0x80
 
 #include "psyq/libgte.h"
@@ -34,7 +35,7 @@
 #define BATTLE_ACTOR_SLOT_STRIDE 0x1C
 // activeSlotMask holds one bit per actor slot, low bit first: the low MAX_PARTY_MEMBERS bits are
 // the party slots and the bits above them up to bit 10 are the other actors. A row runs for one
-// group only, so BattleFilterSlotMaskByGroup narrows the mask within whichever group it touches.
+// group only, so BattleWidenSlotMaskToGroup narrows the mask within whichever group it touches.
 #define BATTLE_PARTY_SLOT_MASK 0x7
 #define BATTLE_OTHER_SLOT_MASK 0x7F8
 // The condition timer BattleApplyScriptConditionTimer arms instead of the row's power when the
@@ -84,11 +85,11 @@ extern BattleSlotMenuStatus g_BattleSlotMenuStatus[];
 #define BATTLE_ACTION_ROW_ICON_MASK 0xF
 // g_BattleActorCharIds holds this in a slot no character occupies.
 #define BATTLE_SLOT_CHARACTER_NONE 0x7F
-// The hp stat's cap: BattleRollFormulaDamage clamps maxHp to it.
+// What BattleRollFormulaDamage clamps maxHp to when the maximum itself is the damage.
 #define BATTLE_HP_MAX 9999
 // state.flags bit that selects the gear-side status word over the actor's.
 #define BATTLE_SLOT_GEAR_STATUS_FLAG 0x80
-// hp and maxHp are percents; state.hp/state.maxHp hold them times this.
+// The gear hp of character 7, who fights at gear size without a gear, per point of its own hp.
 #define BATTLE_ACTOR_HP_SCALE 50
 // BattleSlotState.hp and .maxHp are clamped to it once the scaled stat overflows.
 #define BATTLE_SCALED_HP_MAX 99999
@@ -96,17 +97,23 @@ extern BattleSlotMenuStatus g_BattleSlotMenuStatus[];
 #define BATTLE_ACTION_AMOUNT_MAX 9999
 // Bit of the BattleGetActorActionConditionMask result set while hp is under an eighth of maxHp.
 #define BATTLE_ACTION_CONDITION_LOW_HP 0x2
-// hp and maxHp are percents, so this is a stat at full; BattleResetActorStats
-// starts both there.
-#define BATTLE_STAT_PERCENT_MAX 100
-// conditionFlags as BattleResetActorStats sets it: the conditions a slot starts
-// with (bits 6 and 13-15 clear).
-#define BATTLE_CONDITION_FLAGS_RESET 0x1FBF
-// The one effect bit BattleSetSlotEntryFieldsTo1/To2000 act on, in whichever word a
-// slot carries it: the gear side's activeEffectFlags2 (state.flags bit 0x80 set) or
-// the actor's activeEffectFlags4.
-#define BATTLE_GEAR_EFFECT_FLAG 0x2000
-#define BATTLE_ACTOR_EFFECT_FLAG 0x400
+// disabledCommands as BattleResetActorStats sets it.
+#define BATTLE_DISABLED_COMMANDS_RESET 0x1FBF
+// The effect that makes the slot's next ether action reach the whole party: while it is set,
+// BattleSetEtherRowsTargetParty widens the target flags of the slot's ether rows, and
+// BattleRestoreEtherRowTargets narrows them again and takes the effect off when one is used.
+// It is a bit of state.activeEffectFlags2 in a gear and of activeEffectFlags4 on foot.
+#define BATTLE_GEAR_EFFECT2_PARTY_ETHER 0x2000
+#define BATTLE_EFFECT4_PARTY_ETHER 0x400
+// The target flags the two store in those rows (BattleSelectTargetCandidates reads them).
+#define BATTLE_ROW_TARGETS_PARTY 1
+#define BATTLE_ROW_TARGETS_ANY_ONE 0x2000
+// activeEffectFlags2 bit of a slot that acts on its own (BattleRunAutoSlotCommand): being hit clears it
+// most of the time.
+#define BATTLE_EFFECT2_AUTO_COMMAND 0x2000
+// accessoryEffectFlags4 bit that doubles the mp cost of every row, the ether value and the timers
+// of the conditions the slot inflicts.
+#define BATTLE_ACCESSORY4_DOUBLE_ETHER 0x2000
 // The row's actionFlags bit that makes the action an ether one: its amount is scaled from the
 // slot's ether (or its etherDefense), and the two active slots are left unswapped for it.
 #define BATTLE_ROW_FLAG_ETHER_ACTION 0x100
@@ -324,7 +331,7 @@ typedef struct {
 // it names.
 typedef struct {
     /* 0x00 */ u8 unk00[0x4];
-    /* 0x04 */ u8 extraWeaponIds[4]; // the gearWeapons record equipped in each weapon slot, as in GearState
+    /* 0x04 */ u8 extraWeaponIds[4]; // the gearAmmo record equipped in each weapon slot, as in GearState
     /* 0x08 */ u8 unk08[0x8];
     /* 0x10 */ GearWeaponData weaponData[3]; // sel == 3 lands in unk28, as in retail
     /* 0x28 */ u8 unk28[0x10];
@@ -335,7 +342,7 @@ typedef struct {
     /* 0x3C */ u8 engineOutput; // multiplied by attack to give the gear's attack (misc19's BattleBuildGearActionWork)
     /* 0x3D */ u8 pad3D;
     /* 0x3E */ u8 unk3E; // attackPower plus the accessory bonus, as attack
-    /* 0x3F */ u8 attack; // the multiplier engineOutput turns into the gear's attack (BattleComputeActionAttackValue)
+    /* 0x3F */ u8 attack; // the gear's attack is engineOutput times this (BattleComputeActionAttackValue)
     /* 0x40 */ u16 defenseFromEquipment;
     /* 0x42 */ u16 etherDefenseFromEquipment;
     /* 0x44 */ u16 weightFromEquipment;
@@ -344,17 +351,17 @@ typedef struct {
     /* 0x49 */ u8 pad49;
     /* 0x4A */ u8 weightPenalty; // subtracted from agility when the slot's stats are built (BattleInitPartyStats), as in GameGear
     /* 0x4B */ u8 pad4B;
-    /* 0x4C */ u8 damageReductionFromEquipment; // added into damageReduction (0x9C) when the slot's stats are built, as the other bonuses beside it are
+    /* 0x4C */ u8 guardReductionFromEquipment; // added into guardReduction when the slot's stats are built
     /* 0x4D */ u8 responsivenessFromEquipment; // added into responsiveness (0x9F) when the slot's stats are built
     /* 0x4E */ u8 agilityFromEquipment; // added into agility, minus weightPenalty
-    /* 0x4F */ u8 unk4F;
-    /* 0x50 */ u8 statBonuses[0x10]; // per-index bonus added back into a stat: [0..3] into agility (BattlePatchInitialPartyStats), [4] into amountMultiplier, [6] into the attack at 0x3E/0x3F
+    /* 0x4F */ u8 accessoryHealTenths; // tenths of maxHp the gear's repair row restores (BattleComputeGearAccessoryHealAmount); BattleInitPartyStats prices that row in fuel by it
+    /* 0x50 */ u8 statBonuses[0x10]; // [0..3] each offset the g_BattleAgilityPenalties entry of the same index, [4] is added to etherAmplification, [6] to attack, [7] is the fuel charge in units of the first row's cost
     /* 0x60 */ u32 hp; // scaled current hp
     /* 0x64 */ u32 maxHp; // scaled max hp
     /* 0x68 */ u16 weight; // weightFromEquipment and unk46 are added to it
     /* 0x6A */ u8 pad6A[0x6];
     /* 0x70 */ u16 baseDefense; // defenseFromEquipment is added to it
-    /* 0x72 */ u16 valueBonus; // added to the action's value, scaled by (100 - penaltyPercent) / 100
+    /* 0x72 */ u16 baseEtherDefense; // etherDefenseFromEquipment is added to it; added to the pilot's own against ether
     /* 0x74 */ u8 attackPower; // copied into unk3E and attack
     /* 0x75 */ u8 pad75[0x7];
     // The active/accessory effect word grid, at the same offsets as in GameCharacter
@@ -366,20 +373,19 @@ typedef struct {
     /* 0x82 */ u16 accessoryEffectFlags2;
     /* 0x84 */ u16 activeEffectFlags3;
     /* 0x86 */ u16 accessoryEffectFlags3;
-    /* 0x88 */ u8 statusPenaltyPercent[0x10]; // percent taken off an action, one entry per status bit, indexed by the highest set bit of BattleRow.statusMask
-// The status penalty percent that takes an action's whole value: an entry at or above it
-// zeroes the value, and one below it scales the value by what is left.
-#define BATTLE_STATUS_PENALTY_PERCENT_MAX 20
+    /* 0x88 */ u8 accessoryResistances[0x10]; // twentieths taken off an action whose BattleRow.statusMask has the bit, one entry per bit from the highest
+// An accessoryResistances entry at or above this takes an action's whole amount away.
+#define BATTLE_ACCESSORY_RESISTANCE_FULL 20
     /* 0x98 */ u8 agility; // copied from the slot entry's agility and clamped the same way: BattlePatchInitialPartyStats keeps it at most 0x10
-    /* 0x99 */ u8 penaltyPercent; // the slot's own value and the action's amount are scaled by (100 - it) / 100
+    /* 0x99 */ u8 defensePenaltyPercent; // taken off both gear defenses (BattleComputeGearDefenseValue); a condition and an item add to it
     /* 0x9A */ u8 unk9A[0x2];
-    /* 0x9C */ u8 damageReduction; // scales an action's amount by (BATTLE_ACTION_POWER_FULL / 2 - it) / BATTLE_ACTION_POWER_FULL, capped one below half
+    /* 0x9C */ u8 guardReduction; // a guarded hit deals (10 - it) / 20 of its amount; counts up to 9
     /* 0x9D */ u8 unk9D;
-    /* 0x9E */ u8 amountMultiplier; // quarter units the action's value is multiplied by, 4 = unchanged; BattleScaleValueByMultiplierByte uses 4 in place of a clear byte or an armed activeEffectFlags1 bit 0x100
+    /* 0x9E */ u8 etherAmplification; // quarters an ether action's value is multiplied by, 4 = unchanged, as in GameGear
     /* 0x9F */ s8 responsiveness; // the attacker adds all of it to its hit, the defender half of it to its evade
     /* 0xA0 */ u8 unkA0[0x4];
-    /* 0xA4 */ u8 commandCounter; // g_BattleCommandCounter points at it: advanced per row and set from g_BattleGearAttackLevel for the higher rows
-    /* 0xA5 */ u8 commandCounterMax; // what commandCounter is clamped to; BattleResetActorStats zeroes it
+    /* 0xA4 */ u8 attackLevel; // the gear's attack level, 0-3: the plain attacks raise it and the special ones spend it. 4 is hyper mode, a chance rolled at level 3 that lasts three turns
+    /* 0xA5 */ u8 attackLevelMax; // how far plain attacks can raise it: the highest group of gear commands the pilot has
     /* 0xA6 */ u8 unkA6[0x10];
     /* 0xB6 */ u8 flags; // bit 0x80 selects the gear-side status words (activeEffectFlags2) over the actor's (activeEffectFlags4)
     /* 0xB7 */ u8 conditionTimers[0x15]; // one countdown byte per armed condition flag bit; the flag clears when its timer runs out
@@ -410,14 +416,14 @@ typedef struct {
     /* 0x02B */ u8 etherFromEquipment;
     /* 0x02C */ u8 etherDefenseFromEquipment;
     /* 0x02D */ u8 defenseFromAccessories;
-    /* 0x02E */ u8 equipmentPercents[0x2]; // GameCharacter's hit and evade percentages from equipment, in that order; BattleInitPartyStats adds [0] to hit and [1] to evade
-    /* 0x030 */ u8 accessoryEffectFlags8; // as in GameCharacter: the type-8 accessory flag word, summed per accessory
-    /* 0x031 */ u8 mpPercentFromAccessories; // the character record's field of this offset and name: percent of maxMp added to both mp and maxMp at battle init
+    /* 0x02E */ u8 equipmentPercents[0x2]; // hit and evade from equipment, in that order
+    /* 0x030 */ u8 hpBonusTwentieths; // twentieths of maxHp added to hp and maxHp at battle start: the sum of the type-8 accessories
+    /* 0x031 */ u8 mpBonusTwentieths; // the same for mp and maxMp
     /* 0x032 */ u16 accessoryEffectFlags5; // the type-5 accessory flag word, as in GameCharacter: bit 0x40 doubles the condition timer, the 0x400/0x200 pair picks a drop rate
     /* 0x034 */ u16 blockFlags; // 0x4000/0x8000: the action is nullified; the row's actionFlags 0x100 picks which bit is tested
     /* 0x036 */ u16 affinityFlags; // element affinity: 0x8000 swaps damage and healing
     /* 0x038 */ u16 element; // the slot's own element mask in the low 6 bits, as the row's element: bit 0x40 raises the affinity multiplier from 15 to 18
-    /* 0x03A */ u16 actionCount; // the per-action counter of the character record at this offset: BattleResolveSlotActionState adds one per action that landed and clamps it at 0xFDE8
+    /* 0x03A */ u16 exactKillCount; // actions that dealt exactly the hp the target had left; stops at 65000
     // The four words GameCharacter keeps at these offsets (include/main/game.h): the two wide
     // numbers the gear window draws and the two a jump-table case of BattleApplyItemToSlot
     // stores 1 into. misc18 copies the first two into the work block as whole words.
@@ -426,10 +432,10 @@ typedef struct {
     /* 0x044 */ s32 unk44;
     /* 0x048 */ s32 unk48;
     /* 0x04C */ u16 hp;
-    /* 0x04E */ u16 maxHp; // both scaled by BATTLE_ACTOR_HP_SCALE into state.hp / state.maxHp
-    /* 0x050 */ u16 mp; // the same current/max pair as hp/maxHp: scaled by 10 into slotAmounts
-    /* 0x052 */ u16 maxMp; // drawn as a gauge target like maxHp; the growth copy caps mp and maxMp at 99
-    /* 0x054 */ u8 comboCount; // BattleAdjustSlotAmountByCondition raises it by the action's row and BattleBuildGearActionWork multiplies the amount by 5 + it
+    /* 0x04E */ u16 maxHp;
+    /* 0x050 */ u16 mp;
+    /* 0x052 */ u16 maxMp;
+    /* 0x054 */ u8 hyperChanceBonus; // raised by every special gear attack; the hyper mode chance is (tenths of hp lost) * (5 + it) percent
     /* 0x055 */ u8 statWeightBonus; // added into statWeights[rowIndex] beside accessoryEffectFlags10
     /* 0x056 */ u8 characterId; // indexes the per-character g_GameState table
     /* 0x057 */ u8 unk57;
@@ -439,16 +445,14 @@ typedef struct {
     /* 0x05B */ u8 ether; // the ether action's amount is ether * row->power
     /* 0x05C */ u8 etherDefense;
     /* 0x05D */ u8 unk5D;
-    /* 0x05E */ u8 hit;   // the attacker's hit percent
-    /* 0x05F */ u8 evade; // the defender's evasion percent
+    /* 0x05E */ u8 hit;   // percent: raises the chance of the slot's own actions landing
+    /* 0x05F */ u8 evade; // percent: lowers that of actions aimed at the slot
     /* 0x060 */ u8 conditionChance; // what chanceSource 0 reads: rolled against rand() % 100 in place of the row's own chance
     /* 0x061 */ u8 pad61;
-    // The points the slot has to spend on an action: BattleTryUseSlotCommand needs this word to reach the action
-    // row's commandPointCost before that row's action runs and then subtracts the cost, and
-    // BattleRenderActorValueDigits draws it as the slot's number.
-    /* 0x062 */ u16 commandPoints;
+    /* 0x062 */ u8 level; // hyper mode needs 50
+    /* 0x063 */ u8 unk63;
     /* 0x064 */ u8 pad64[0xB];
-    /* 0x06F */ u8 extraWeaponIds[5]; // the gearWeapons record index of each extra weapon slot, as in GameCharacter: BattleSpendAmmo spends the gear part count of [0] and [3]
+    /* 0x06F */ u8 extraWeaponIds[5]; // the ammo record index of each extra weapon slot, as in GameCharacter: BattleSpendAmmo spends the gear part count of [0] and [3]
     /* 0x074 */ u8 pad74[0x6]; // GameCharacter's accessorySlots[3] and the bytes after them
     // The effect words run in pairs: each activeEffectFlags word holds one bit per effect the slot
     // currently has, and the accessoryEffectFlags word right after it holds those same bits as
@@ -456,7 +460,7 @@ typedef struct {
     // has this effect"), and BattleDecrementSlotConditionTimers counts a timer in
     // BattleSlotState.conditionTimers down only for a bit the accessory word lacks, so an effect
     // the accessory grants never expires. BattleComputeReviveAmount clears all five active words.
-    /* 0x07A */ u16 conditionFlags; // one bit per condition, initialised to 0x1FBF at reset; a cleared bit makes the slot's status draw (BattleDrawSlotCommandDetail)
+    /* 0x07A */ u16 disabledCommands; // one bit per menu command (g_BattleCommandBitMasks): a set bit disables it
     /* 0x07C */ u16 activeEffectFlags1;
     /* 0x07E */ u16 accessoryEffectFlags1; // the accessory effect flag words of GameCharacter sit at these same offsets: a set bit makes the slot refuse the condition
     /* 0x080 */ u16 activeEffectFlags2;
@@ -493,17 +497,17 @@ typedef struct {
 // row currently in use is pointed to by g_BattleCurrentRow. The fields the battle
 // units read by name are the ones named here; +0x14 is read as a byte and +0x27 as an s8.
 typedef struct {
-    /* 0x00 */ u16 flags;
-    /* 0x02 */ u16 unk02;
+    /* 0x00 */ u16 targetFlags; // which slots the row can aim at (BattleSelectTargetCandidates)
+    /* 0x02 */ u16 actionParam; // published as the work block's actionParam
     /* 0x04 */ u8 pad04[0x4];
-    /* 0x08 */ u16 statusMask; // one bit per status; the highest set bit picks the slot's counter
+    /* 0x08 */ u16 statusMask; // the attributes accessoryResistances can resist, one bit each
     /* 0x0A */ u16 actionFlags;
     /* 0x0C */ u8 unk0C[0x4];
     /* 0x10 */ u8 weaponSlotFlags; // which weapon slots the row needs a gear part for (character 4, the one with four guns): bit 0x80 extraWeaponIds[0], 0x10 and 0x20 extraWeaponIds[3]
-    /* 0x11 */ u8 power; // multiplies the target's stat to give the action's amount
+    /* 0x11 */ u8 power; // twentieths for an attack; heals multiply or divide by it as each handler says
     /* 0x12 */ u8 unk12;
     /* 0x13 */ u8 mpCost;     // what selecting or running the row costs: BattleTrySpendSlotMp and misc11's queued-command handler compare it with the slot's command gauge (g_BattleSlotBlockFlags + 0x1C) and subtract it, misc17 draws it as the row's number, and BattleInitPartyStats doubles or halves it for every row of both tables
-    /* 0x14 */ u8 chanceBonus; // added to the acting slot's percent before the rand() % 100 roll
+    /* 0x14 */ u8 chanceBonus; // plus the slot's ether, the percent chance of character 1's ether running at full strength
     /* 0x15 */ u8 hitModifier; // read as s8, added to the attacker's hit in the hit-chance roll
     /* 0x16 */ u8 opcode; // selects the handler from the g_BattleRowOpcodeHandlers table
     /* 0x17 */ u8 comboCost; // what the row costs in the 7-cell combo menu: BattleRunComboMenu reads it per command and subtracts it from g_BattleSlotMenuStatus[slot].storedGauge when the command is picked
@@ -518,26 +522,24 @@ typedef struct {
     /* 0x21 */ u8 unk21;
     /* 0x22 */ u8 element; // attack element, low 6 bits; copied from the equipped weapon
     /* 0x23 */ u8 unk23;
-    /* 0x24 */ u16 commandPointCost; // the slot's commandPoints must reach it before the row's action runs; BattleTryUseSlotCommand then subtracts it
+    /* 0x24 */ u16 fuelCost; // gear rows: BattleTryUseSlotCommand takes it off state.fuel
     /* 0x26 */ u8 pad26;
     /* 0x27 */ s8 agilityOffset; // subtracted from the slot's agility in the action countdown,
-                                 // (agility - it) * 9 (BattleSelectActionRow); at or above it the countdown is a flat 9
+                                 // (agility - it) * 9 (BattleComputeTurnCountdown); at or above it the countdown is a flat 9
 } BattleRow; // Size: 0x28
 
-// One 0x14-byte record of the battle work block's two per-character gear
-// weapon tables: +0x5750 is the record a weapon slot is equipped from,
-// +0x5B38 the id list BattleGearHasWeaponId searches. Only the bytes those two
-// functions read are named.
+// One gear ammo type of the battle work block's table at +0x5B38. An ammo's item id is its index plus 50,
+// so code that has the item id counts from +0x5750.
 typedef struct {
     /* 0x0 */ u8 unk0[0xC];
-    /* 0xC */ u8 partId; // written to g_GameState.gearPartsIds for this weapon
+    /* 0xC */ u8 roundCount; // the rounds a load gives: written over the weapon's ammo count
     /* 0xD */ u8 unkD;
-    /* 0xE */ u8 attack; // BattleApplyGearWeaponRecord copies it over the equipped weapon's attack
+    /* 0xE */ u8 attack; // BattleLoadGearAmmo copies it over the equipped weapon's attack
     /* 0xF */ u8 weaponId; // matched against the equipped GearWeaponData's weapon id
-    /* 0x10 */ u8 chance; // BattleApplyGearWeaponRecord copies it over the weapon record's chance, which BattleTryApplyCondition reads as an s8 percent
-    /* 0x11 */ u8 conditionKind; // and over that record's kind word, the condition BattleTryApplyCondition applies
+    /* 0x10 */ u8 chance; // BattleLoadGearAmmo copies it over the weapon record's chance, which BattleTryApplyGearCondition reads as an s8 percent
+    /* 0x11 */ u8 conditionKind; // and over that record's kind word, the condition BattleTryApplyGearCondition applies
     /* 0x12 */ u8 unk12[0x2];
-} BattleGearWeaponRecord; // Size: 0x14
+} BattleGearAmmoRecord; // Size: 0x14
 
 // The battle work block (g_BattleCurWorkBlock): the three slot entries, the per-actor
 // action-row tables, and the per-slot action state the battle main loop runs
@@ -548,19 +550,22 @@ typedef struct {
     /* 0x1058 */ BattleRow actorRows[3][0x26];
     /* 0x2228 */ BattleRow gearRows[3][0x2A];
     /* 0x35D8 */ u8 unk35D8[0x2178];
-    /* 0x5750 */ BattleGearWeaponRecord gearWeapons[50];
-    /* 0x5B38 */ BattleGearWeaponRecord gearWeaponIds[50];
+    /* 0x5750 */ BattleGearAmmoRecord gearAmmoByItemId[50];
+    /* 0x5B38 */ BattleGearAmmoRecord gearAmmo[50];
     /* 0x5F20 */ u8 unk5F20[0x34];
-    /* 0x5F54 */ s32 characterAmounts[3]; // per-party-slot running total of slotAmounts for the slots whose state.flags lacks BATTLE_SLOT_GEAR_STATUS_FLAG
-    /* 0x5F60 */ s32 gearAmounts[3]; // and for the slots that have it
+    /* 0x5F54 */ s32 characterDamageTaken[3]; // per party slot, over the battle, while on foot; nothing reads either total
+    /* 0x5F60 */ s32 gearDamageTaken[3]; // and in a gear
     /* 0x5F6C */ s32 slotAmounts[BATTLE_SLOT_COUNT]; // the amount the current action deals to each slot; its state code is slotStates
     /* 0x5F9C */ u8 unk5F9C[4];
-    /* 0x5FA0 */ u8 slotStates[BATTLE_SLOT_COUNT]; // the state each slot's action reached; 0xFF = cleared
-    /* 0x5FAC */ u16 activeSlotMask; // the slots the current row runs for; BattleFilterSlotMaskByGroup narrows it
-    /* 0x5FAE */ u16 slotMask; // the same mask before that filter
-    /* 0x5FB0 */ u16 unk5FB0;
+    // What slotAmounts[slot] is: 0 hp damage, 1 mp damage, 2 hp healing, 3 mp healing, 4 a miss, 5 guarded
+    // hp damage, 6 nothing happened, 7 hp damage of a counterattack, 10 fuel loss, 11 fuel gain, 0xFF not a
+    // target. A queued command's kinds are the same codes, plus 8 and 9 for hp and mp lost over time.
+    /* 0x5FA0 */ u8 slotStates[BATTLE_SLOT_COUNT];
+    /* 0x5FAC */ u16 activeSlotMask; // the slots the current row runs for
+    /* 0x5FAE */ u16 livingSlotMask; // the living slots when the action began
+    /* 0x5FB0 */ u16 actionParam; // g_BattleActionParam: becomes the queued command's code or argument
     /* 0x5FB2 */ u8 unk5FB2[0x4];
-    /* 0x5FB6 */ u16 statusResetSlotMask; // one bit per slot, set for each slot whose status words the action's flag 0x100 wiped
+    /* 0x5FB6 */ u16 revivedSlotMask; // g_BattleRevivedSlotFlags: one bit per slot, and 0x8000 for an item that had no effect
     /* 0x5FB8 */ u8 unk5FB8[0x4];
     /* 0x5FBC */ u8 unk5FBC;
     /* 0x5FBD */ u8 unk5FBD;
@@ -570,7 +575,7 @@ typedef struct {
     /* 0x5FC1 */ u8 actorIndex; // selects the actor's row table (stride 0x690)
     /* 0x5FC2 */ u8 rowIndex; // selects the row in it (stride 0x28)
     /* 0x5FC3 */ u8 unk5FC3[4];
-    /* 0x5FC7 */ u8 commandCode;
+    /* 0x5FC7 */ u8 messageStringId; // g_BattleActionMessageId: the line shown after the action, 0 for none
 } BattleWorkBlock; // Size: 0x5FC8
 
 // One instruction of the bytecode a battle slot's handlers step through: the

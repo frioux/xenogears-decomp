@@ -33,7 +33,7 @@ extern s32 BattleFreeBlock(void *pPool, BattleBlock *pBlock);
 // field offsets, so only the fields read here are named.
 typedef struct {
     /* 0x00 */ u8 slotKinds[0x2F];
-    /* 0x2F */ u8 commandCode; // 0xF7: queued but not dispatched yet, 0xFF: end of the queue
+    /* 0x2F */ u8 messageStringId; // 0xF7: queued but not dispatched yet, 0xFF: end of the queue
     /* 0x30 */ u8 unk30[0x16];
     /* 0x46 */ u16 slotMask; // the slots the row's command acts on (misc33 BattleActorRow.slotMask)
 } BattleCommandRow; // Size: 0x48
@@ -170,7 +170,7 @@ u8 BattleGetQueuedCommandCode(s32 row) {
     u8 code;
 
     do {
-        code = g_BattleActorCommandIds[row].commandCode;
+        code = g_BattleActorCommandIds[row].messageStringId;
         row++;
     } while (code == pending);
     if (code == 0xFF) {
@@ -390,7 +390,7 @@ extern u16 g_BattleCameraTweenLookAtDistance;
 extern u16 g_BattleCameraTweenLookAtHeight;
 extern u16 g_BattleQueuedStageFileIndex;
 extern u8 g_BattleBlockPoolStepPending;
-extern u16 g_BattleSlotFlag8000Mask;
+extern u16 g_BattleDeadSlotMask;
 extern u8 g_BattleSlotRecords[][BATTLE_ACTOR_SLOT_STRIDE];
 extern SVECTOR g_BattleCameraEye;
 extern SVECTOR g_BattleCameraLookAt;
@@ -1275,7 +1275,7 @@ resume:
             break;
         case 0x3B:
             param = *pScript++;
-            if ((g_BattleSlotFlag8000Mask >> pActor->actorSlot) & 1) {
+            if ((g_BattleDeadSlotMask >> pActor->actorSlot) & 1) {
                 pScript = (s16 *)((s32)pStart + param);
             }
             break;

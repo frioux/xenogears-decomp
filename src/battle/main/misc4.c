@@ -64,7 +64,7 @@ typedef struct {
     /* 0x3 */ u8 removed;       // set by BattleQueueCommandF9: the slot no longer counts as active
 } BattleSlotScriptFlags; // Size: 0x4
 
-extern u16 g_BattleSlotFlag8000Mask;
+extern u16 g_BattleDeadSlotMask;
 extern u16 BattleSlotBitMask(u8 idx);
 extern u8 g_BattleActorCountdownState[];
 extern BattleSlotScriptFlags g_BattleSlotScriptFlags[];
@@ -390,7 +390,7 @@ void BattleSetSlotRegistersFromActor(u8 actorSlot, u8 targetSlot) {
         for (i = 0; i < 5; i++) {
             g_BattleSlotRegs[slot].byteRegs[9 + i] = D_800D2CA4[i];
         }
-        if (g_BattleSlotFlag8000Mask & BattleSlotBitMask(g_BattleCommandQueue->slots[actorSlot].targetSlot)) {
+        if (g_BattleDeadSlotMask & BattleSlotBitMask(g_BattleCommandQueue->slots[actorSlot].targetSlot)) {
             g_BattleSlotRegs[slot].byteRegs[0xE] = 1;
         } else {
             g_BattleSlotRegs[slot].byteRegs[0xE] = 0;

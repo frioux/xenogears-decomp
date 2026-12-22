@@ -9,7 +9,7 @@
 // words a slot's commands fill in, and the slot it is linked to.
 typedef struct {
     /* 0x00 */ u8 unk0[0x1C];
-    /* 0x1C */ u16 statusWords[0x10]; // the slot's status rows: the 16 masks the setup loop ANDs the slot's conditionFlags with, individual entries overwritten per command
+    /* 0x1C */ u16 commandDisabled[0x10]; // the slot's status rows: the 16 masks the setup loop ANDs the slot's disabledCommands with, individual entries overwritten per command
     /* 0x3C */ u8 targetSlotId; // slot id whose bitmask is applied with this slot's; 0xFF = none
     /* 0x3D */ u8 unk3D[0x3];
 } BattleCommandRow; // Size: 0x40
@@ -117,7 +117,7 @@ typedef struct {
     /* 0x0 */ u16 status;
     /* 0x2 */ u8 unk2[0x16E];
 } BattleSlotStatusRow; // Size: 0x170
-extern BattleSlotStatusRow g_BattleSlotStatusRows[];
+extern BattleSlotStatusRow g_BattleSlotDisabledCommands[];
 extern u16 g_BattleSlotEntries[];
 // Two rows of one u16 per slot: the display values, then the countdown timers
 // (g_BattleSlotCountdownTimers, row 1).
@@ -305,32 +305,32 @@ void BattleRunSlotTurnMenu(u8 slot) {
     BattlePlaySoundIfEnabled(0x5A);
     g_BattleSoundEnabled = 0;
     for (i = 0; i < 0x10; i++) {
-        SLOT_MENU->slot[slot].commandFlags[i] =
-            g_BattleSlotStatusRows[slot].status & g_BattleCommandBitMasks[i];
+        SLOT_MENU->slot[slot].commandDisabled[i] =
+            g_BattleSlotDisabledCommands[slot].status & g_BattleCommandBitMasks[i];
     }
     if (g_BattleActorCharIds[slot] == 7 && g_BattleSlotMenuStatus[slot].inGear != 0) {
-        SLOT_MENU->slot[slot].commandFlags[13] = g_BattleCommandBitMasks[13];
-        SLOT_MENU->slot[slot].commandFlags[4] = g_BattleCommandBitMasks[4];
+        SLOT_MENU->slot[slot].commandDisabled[13] = g_BattleCommandBitMasks[13];
+        SLOT_MENU->slot[slot].commandDisabled[4] = g_BattleCommandBitMasks[4];
     }
     if (g_BattleActorCharIds[slot] == 4) {
         if (g_BattleSlotMenuStatus[slot].inGear == 0) {
             if (((u8 *)&g_GameState + 0x2286)[g_GameState.characters[4].extraWeaponIds[0]] == 0) {
-                SLOT_MENU->slot[slot].commandFlags[0] = g_BattleCommandBitMasks[0];
+                SLOT_MENU->slot[slot].commandDisabled[0] = g_BattleCommandBitMasks[0];
             }
             if (((u8 *)&g_GameState + 0x2286)[g_GameState.characters[4].extraWeaponIds[3]] == 0) {
-                SLOT_MENU->slot[slot].commandFlags[2] = g_BattleCommandBitMasks[2];
+                SLOT_MENU->slot[slot].commandDisabled[2] = g_BattleCommandBitMasks[2];
             }
         } else {
             if (((u8 *)&g_GameState + 0x22B6)[g_GameState.gears[g_GameState.characters[4].gearId].extraWeaponIds[0]] == 0) {
-                SLOT_MENU->slot[slot].commandFlags[0] = g_BattleCommandBitMasks[0];
+                SLOT_MENU->slot[slot].commandDisabled[0] = g_BattleCommandBitMasks[0];
             }
             if (((u8 *)&g_GameState + 0x22B6)[g_GameState.gears[g_GameState.characters[g_BattleActorCharIds[slot]].gearId].extraWeaponIds[3]] == 0) {
-                SLOT_MENU->slot[slot].commandFlags[2] = g_BattleCommandBitMasks[2];
+                SLOT_MENU->slot[slot].commandDisabled[2] = g_BattleCommandBitMasks[2];
             }
         }
     }
     if (g_BattleSlotMenuStatus[slot].inGear == 0) {
-        if (SLOT_MENU->slot[slot].commandFlags[9] == 0) {
+        if (SLOT_MENU->slot[slot].commandDisabled[9] == 0) {
             SLOT_MENU->menuState = 1;
             g_BattleMenuEventHistory = 0;
         } else {
@@ -343,7 +343,7 @@ void BattleRunSlotTurnMenu(u8 slot) {
         }
         BattleAllocDrawBuffer();
     } else {
-        if (SLOT_MENU->slot[slot].commandFlags[9] == 0) {
+        if (SLOT_MENU->slot[slot].commandDisabled[9] == 0) {
             SLOT_MENU->menuState = 0x10;
             g_BattleMenuEventHistory = 0;
         } else {
@@ -533,7 +533,7 @@ void BattleRunAutoSlotCommand(u8 slot) {
     SLOT_MENU->menuRunning = 1;
     SLOT_MENU->eventHandled = 0;
     BattleClearSlotGuard(slot);
-    BattleRollAutoCommand(slot, action, (u8 *)&SLOT_MENU->slot[slot].commandFlags[7]);
+    BattleRollAutoCommand(slot, action, (u8 *)&SLOT_MENU->slot[slot].commandDisabled[7]);
     if (action[0] == 1 || action[0] == 2) {
         count = 0;
         for (i = 0; i < 0xB; i++) {
