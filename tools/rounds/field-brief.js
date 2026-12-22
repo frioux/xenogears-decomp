@@ -9,7 +9,7 @@
 //   hints:   optional 'FIELD Struct.unkN newName - evidence' lines earlier workers reported
 const HEADER = (w) => `You are naming struct fields in a PS1 matching decompilation (Xenogears, US). YOUR TREE: ${w.tree} - your own private copy of the repo; work only there. Read the 'Structs' and 'Names' paragraphs of AGENTS.md section 4 first.
 
-YOU OWN THE STRUCT DECLARATIONS IN ${w.file}${w.structs ? " (only these structs: " + w.structs + ")" : ""}. You may edit that file and, ONLY to follow a renamed field, any .c or .h under src/ and include/ that uses it. Change nothing else: no function bodies beyond the field spelling, no INCLUDE_ASM lines, no function or global names.
+YOU OWN THE STRUCT DECLARATIONS IN ${w.file}${w.structs ? " (only these structs: " + w.structs + ")" : ""}. You may edit that file and, ONLY to follow a renamed field, any .c or .h under src/ and include/ that uses it. Change nothing else: no function bodies beyond the field spelling, no INCLUDE_ASM lines, no function or global names (those are renamed with tools/scripts/rename_sym.py, not by you).
 
 THE JOB: a field declared \`unk<offset>\` (\`/* 0x4 */ u8 unk4[0x18];\`, \`s16 unk3D;\`) tells the reader nothing. Where the code shows what a field holds, give it the name a programmer would have typed.
 1. Read the declarations, then every use of each unk field: grep -rnE '(\\.|->)unk4\\b' src include, keeping only the lines where the object really is this struct (several structs have an unk4).
@@ -18,8 +18,9 @@ THE JOB: a field declared \`unk<offset>\` (\`/* 0x4 */ u8 unk4[0x18];\`, \`s16 u
 4. Rename it in the declaration and at every use, keeping the offset comment, the type and the size exactly as they are.
 ${w.hints ? "\nEARLIER WORKERS PROPOSED THESE. Each is a lead to check against the uses, not an instruction:\n" + w.hints + "\n" : ""}
 RULES
+EVIDENCE RULE (AGENTS.md section 4): a name needs a use in the code as evidence, and a wrong name is worse than a placeholder. Leave what you cannot name and list it in the report.
 - lowerCamelCase, in the style of the fields of this struct and its neighbours that already have names (\`pc\`, \`digits\`, \`x\`); a pointer field is prefixed p (\`pNext\`).
-- Name what the uses DEMONSTRATE. \`flags\` for a field that is only ever masked and tested, \`count\` for one a loop runs up to, \`pNext\` for one that is followed to the same struct type are true names. \`hp\` because the struct looks like an actor is a guess: a wrong name is worse than unk, so leave unk<offset> where the uses do not settle it and say so in the report.
+- Name what the uses DEMONSTRATE. \`flags\` for a field that is only ever masked and tested, \`count\` for one a loop runs up to, \`pNext\` for one that is followed to the same struct type are true names. \`hp\` because the struct looks like an actor is a guess: leave unk<offset>.
 - A name that repeats the offset or the type (\`field4\`, \`byte3D\`, \`data18\`) is not a name. Leave it unk.
 - An opaque span (\`u8 unk4[0x18]\`) that the code reaches into with casts (\`((u16 *)&p->unk4)[3]\`, \`*(s32 *)(p->unk4 + 8)\`) is several fields nobody declared. You own the declaration, so split it: one field per offset the code touches, typed by the width of the access (lhu/lh = 16-bit, lbu/lb = 8-bit, signedness from the load), \`unk<offset>\` or \`pad<offset>\` for the bytes nothing touches, the struct's total size unchanged, and every cast access rewritten as a plain field access. A span the code never reaches into, or uses whole as a buffer, gets one name or stays as it is.
 - Padding stays \`pad<offset>\`. Do not rename a field that already has a real name.

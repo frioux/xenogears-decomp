@@ -13,9 +13,11 @@ HOW
 4. For each D_<addr> global the file's live C uses (not one that only a parked body or a stub mentions), look at every use in this file and, with one grep, its users elsewhere (grep -rnw 'D_800XXXXX' src include | head): what is stored in it, what indexes it, which named functions read and write it, and for initialised data what the contents are.
 
 RULES
-- **Before naming a function, confirm it has a C DEFINITION in this repo, not just calls.** A jal in a matched .s, or an extern plus a call site, is not a definition: the body may still be an asm blob or a same-address twin in another overlay. grep the signature (func_800XXXXX() and look for the opening brace) and if there is no definition write NAME_UNKNOWN and say where the body really is - the rename tool skips those and the proposal is wasted. **Then check the ADDRESS is not also an INCLUDE_ASM stub in another overlay:** run grep -rn 'func_800XXXXX' src and if any OTHER file has an INCLUDE_ASM for the same address, the address means two different functions (each overlay has its own code at its own base) and the rename tool refuses both - so write NAME_UNKNOWN with the twin's file instead. Round 271 sent 15 proposals and landed 3; 10 were exactly this twin case.
+EVIDENCE RULE (AGENTS.md section 4): a name needs a use in the code as evidence, and a wrong name is worse than a placeholder. Leave what you cannot name and list it in the report.
+- **Name only functions that have a C DEFINITION here.** A jal in a matched .s, or an extern plus a call site, is not a definition. If there is none, write NAME_UNKNOWN and say where the body is.
+- Overlays load at overlapping addresses: func_800XXXXX or D_800XXXXX in another binary's src/ is usually something else. Take evidence only from your file's binary and the main exe. The names are applied with \`tools/scripts/rename_sym.py --bin <your binary, the directory under src/>\`, so a same-address twin elsewhere does not stop a proposal.
 - PascalCase with the area prefix the already-named functions of this file and its directory use.
-- Name what the code demonstrably DOES (BattleClearActorSlots, MenuDrawGoldDigits, WorldMapSetCameraTarget), not a guess at what the game uses it for. A dull true name beats a vivid wrong one.
+- Name what the code demonstrably DOES (BattleClearActorSlots, MenuDrawGoldDigits, WorldMapSetCameraTarget), not a guess at what the game uses it for.
 - If the purpose is opaque, name the mechanism (MenuCopyRect16, BattleSetActorFlag40) rather than leaving func_.
 - Names must be unique: check each with grep -rnw '<NewName>' src include config | head -1, and do not hand two functions the same name.
 - Under psyq/ only a real SDK name counts (tools/scripts/psyq_names.py); otherwise write NAME_UNKNOWN.
