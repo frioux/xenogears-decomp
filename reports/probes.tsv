@@ -41,10 +41,7 @@ field/main/misc	FieldScriptRemovePartyMemberSlot	volatile-cast	1
 field/main/misc	FieldScriptVMAdvanceInstruction	volatile-cast	1
 field/main/misc	FieldStreamStartImage	single-stmt-do-while	5
 field/main/misc2	FieldRenderActors	single-stmt-do-while	1
-field/main/misc6	-	volatile-decl	1
-field/main/misc6	FieldScriptVMHandlerReloadSceneMapData	single-stmt-do-while	1
 field/main/misc6	FieldScriptVMHandlerSwitchPartyLeader	single-stmt-do-while	1
-field/main/misc8	-	volatile-decl	1
 field/main/misc8	FieldActorWorldToScreenPosition	volatile-cast	1
 field/scripts/virtual_machine	FieldScriptMemoryWriteU16	identical-arms	1
 field/scripts/virtual_machine	FieldScriptRunActorRoutines	volatile-cast	1
