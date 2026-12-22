@@ -144,3 +144,4 @@ g_StrMovieCommandCounter = 0x8006FC98;
 g_StrMovieNow = 0x8006FCA4;
 g_StrMovieBefore = 0x8006FCAC;
 g_StrMoviePushStartToMenu = 0x8006FCD8;
+g_MovieStreamBufferSize = 0x80076E90;

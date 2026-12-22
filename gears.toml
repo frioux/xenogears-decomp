@@ -534,6 +534,9 @@ build_variables = {
 }
 paths = [ "movie/main/misc2." ]
 
+# movie/main/misc1 needs -G0 as well: with -G8, cc1 writes every string literal ahead
+# of all code (MIPS file switching), so they cannot sit between the jump tables as
+# retail has them. All its already-matched functions score the same under -G0.
 # movie/main/misc2 also wants gcc 2.6.0 (round 113): every live C function scores
 # identically under 2.6.0 and 2.7.2 at -O2 -G0, but the unit's park func_80076CA4 comes
 # out instruction-identical to retail under 2.6.0 (its `mflo` lands in $v0; 2.7.2 puts
@@ -545,7 +548,7 @@ build_variables = {
     gp_flag = "-G0",
     maspsx_flags = "--expand-div --use-comm-section --run-assembler"
 }
-paths = [ "movie/main/misc2." ]
+paths = [ "movie/main/misc2.", "movie/main/misc1." ]
 
 # slus_006.64/system/work_list (round 426): every one of the unit's 25 C functions
 # scores 100.00 under gcc-2.7.2-cdk-psx with maspsx leaving `li` to the assembler, and
