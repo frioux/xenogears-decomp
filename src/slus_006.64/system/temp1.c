@@ -973,14 +973,10 @@ extern void SpriteSetTaskHandler(WorkListEntry* pTask, s32 handlerIndex);
 extern IVEC3 g_BattleAnimPositionGroupA;
 extern IVEC3 g_BattleAnimPositionGroupB;
 
-// PARK 90.19% (400 bytes / 100 insns; retail 420 / 105). The arm type is a bitfield
-// (SpriteBitsView) stored through `newType`. Residual: retail copies the parameter to a2
-// at entry (`addu a2,a0`) and passes it to the four func_800BC158 calls with
-// `addu a0,a2`, while the two address computations and the case-7 call keep using a0;
-// ours leaves it in a0, so the arms have no copy and the mask/flags registers shift
-// (a1/v0 retail, v1 ours). An `AnimTask* pOwner` copy for the four calls gets the
-// registers the other way round (copy in a0, parameter in a1; 88.08%), with or without
-// the case-7 call using it, and in any declaration order.
+// PARKED 92.33 (400 bytes, retail 420). Residual: retail copies the parameter to a2 at entry and
+// passes it to the four func_800BC158 calls while the address computations keep a0; ours keeps a0
+// throughout. An AnimTask* owner copy (any position or type) gets the registers the wrong way
+// round.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80024730);
 #else
@@ -1010,10 +1006,10 @@ void func_80024730(AnimTask* pAnimTask) {
         pSpriteData->position.z = g_BattleAnimPositionGroupA.z;
         break;
     case 13:
-        pSpriteData->curSpriteFrame = 1;
         newType = (((SpriteBitsView*)pSpriteData)->animType - 2) & 0xF;
-        ((SpriteBitsView*)pSpriteData)->animType = newType;
         animType = newType;
+        pSpriteData->curSpriteFrame = 1;
+        ((SpriteBitsView*)pSpriteData)->animType = newType;
         func_800BC158(pAnimTask);
         pSpriteData->position.x = g_BattleAnimPositionGroupA.x;
         pSpriteData->position.y = g_BattleAnimPositionGroupA.y;
@@ -1051,4 +1047,3 @@ void func_80024730(AnimTask* pAnimTask) {
     SpriteSetTaskHandler(pTask, animType);
 }
 #endif
-
