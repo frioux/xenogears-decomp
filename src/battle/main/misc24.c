@@ -9,8 +9,8 @@
 #include "battle/scene.h"
 
 extern BattleActor *g_BattleActors[];
-extern Temp8 *g_BattleSoundBankMain;
-extern Temp8 *g_BattleSoundBankSecondary;
+extern LibGearTextureAnimation *g_BattleSoundBankMain;
+extern LibGearTextureAnimation *g_BattleSoundBankSecondary;
 extern u16 g_BattleCurrentActorSlot;
 extern void BattleStartOrQueueActorAction(BattleActor *pActor, BattleActor *pSource, void *pPool, s32 command);
 extern void BattleRunActorScript(BattleActor *pActor, void *pPool, s32 result, s32 frames, s32 steps);
@@ -403,8 +403,8 @@ extern s32 BattleQueueSpriteKeyframeTweens(void *pPool, BattleSprite *pSprites, 
 extern s32 BattleSetupSpriteKeyframeObjectsKeepPose(void *pPool, BattleSprite *pSprites, BattleAnimation *pFrame, u32 flags, s32 tag);
 extern int abs(int value);
 extern int rand(void);
-extern void BattleFreeTextureAnimation(Temp8 *pTexture);
-extern void BattleInitializeTextureAnimation(Temp8 *pTexture, Temp8 *pTarget, u16 mode, u32 effects, MATRIX *pRows, s16 x0, s16 y0,
+extern void BattleFreeTextureAnimation(LibGearTextureAnimation *pTexture);
+extern void BattleInitializeTextureAnimation(LibGearTextureAnimation *pTexture, LibGearTextureAnimation *pTarget, u16 mode, u32 effects, MATRIX *pRows, s16 x0, s16 y0,
                           s16 color0, s16 x1, s16 y1, s16 color1, s16 x, s16 y, u32 width, u32 height,
                           s16 angleStep, s16 divisor, s16 offset, s16 (*pInterpolate)(s16, s16, s16));
 void BattleUpdateActorFollowTarget(BattleActor *pActor);
@@ -846,7 +846,7 @@ resume:
         }
         case 0x1B:
             if (arg < pActor->numTextures) {
-                Temp8 *pSource;
+                LibGearTextureAnimation *pSource;
                 MATRIX *pRows;
                 s16 (*pInterpolate)(s16, s16, s16);
                 s16 x0;
@@ -1886,17 +1886,17 @@ void BattleSetupActorStepScript(BattleActor *pActor, BattleAnimation *pCommand, 
     }
 }
 s32 BattleGetSoundBankId(BattleActor *pActor, s32 bank) {
-    Temp8 *pBank;
+    LibGearTextureAnimation *pBank;
 
     if (bank == 0) {
         return g_BattleSoundBankMain->angle << 16;
     }
     if (bank == 1) {
-        pBank = ((Temp8 *)pActor->pSoundBank1)->pStartPixels;
+        pBank = ((LibGearTextureAnimation *)pActor->pSoundBank1)->pStartPixels;
         return pBank->angle << 16;
     }
     if (bank == 2) {
-        pBank = ((Temp8 *)pActor->pSoundBank2)->pStartPixels;
+        pBank = ((LibGearTextureAnimation *)pActor->pSoundBank2)->pStartPixels;
         return pBank->angle << 16;
     }
     if (bank == 3) {
@@ -2207,7 +2207,7 @@ void BattleRunActorStepScript(BattleActor *pActor, u8 *pPool, u8 *quadIndex) {
                 soundOffset = 0;
                 if (pSound->stageMode == 1 && g_BattleStageData->soundMode != 0) {
                     SoundPlaySoundEffectOnFreePair(
-                        (((Temp8 *)((Temp8 *)pActor->pSoundBank1)->pStartPixels)->angle << 16) |
+                        (((LibGearTextureAnimation *)((LibGearTextureAnimation *)pActor->pSoundBank1)->pStartPixels)->angle << 16) |
                         (g_BattleStageData->soundMode + 10));
                 }
                 bankId = BattleGetSoundBankId(pActor, pSound->bank);
@@ -2291,7 +2291,7 @@ void BattleRunActorStepScript(BattleActor *pActor, u8 *pPool, u8 *quadIndex) {
             break;
         }
         case 9: {
-            Temp8 *pSource;
+            LibGearTextureAnimation *pSource;
             MATRIX *pRows;
             s16 (*pInterpolate)(s16, s16, s16);
             s16 x0;

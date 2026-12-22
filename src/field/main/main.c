@@ -161,7 +161,7 @@ void FieldStartObjectModelStream(void) {
     ArchiveStartStreamQueue(g_FieldModelStreamQueue, 0, 0);
 }
 
-extern s32* D_801E8644;
+extern s32* g_LibGearColorMatrix;
 extern void* g_LibGearModels[];
 
 extern void LibGearInitialize(s16 arg0);
@@ -177,7 +177,7 @@ void FieldCreateStreamedObjectModels(void) {
         FieldWaitForArchiveSync();
         FieldRenderSyncAndFlush();
         LibGearInitialize(g_FieldGearObjectCapacity);
-        D_801E8644 = (s32*)&g_FieldLightColorMatrix;
+        g_LibGearColorMatrix = (s32*)&g_FieldLightColorMatrix;
         SetBackColor(g_FieldBackgroundR, g_FieldBackgroundG, g_FieldBackgroundB);
         for (i = 0; i < g_FieldActorModelSlotCount; i++) {
             pVector = &g_FieldState.modelSlotVectors[i];

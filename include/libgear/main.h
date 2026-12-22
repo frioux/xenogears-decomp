@@ -7,10 +7,10 @@
 #include "system/model.h"
 
 // Sentinel values for the fields below that carry a state rather than a quantity
-#define LIBGEAR_TRAIL_QUAD_AGE_FREE (-1)        // Vertex::age: the slot is free
+#define LIBGEAR_TRAIL_QUAD_AGE_FREE (-1)        // LibGearTrailQuad::age: the slot is free
 #define LIBGEAR_TRAIL_JOINT_NONE (-1) // LibGearTrail::jointIndex: the entry is free
 #define LIBGEAR_SCRIPT_FRAME_STOPPED (-1)   // Model::frame: nothing to run
-// LibGearJointObject::opcode, the value LibGearSetJointRotation / LibGearMoveJointToPoint queue
+// LibGearJointObject::opcode, the value LibGearSetJointRotation / LibGearTurnJointToPoint queue
 #define LIBGEAR_JOINT_OPCODE_INTERPOLATE 3
 #define LIBGEAR_JOINT_OPCODE_MOVE_BASE 7
 // ModelJoint::doRender / LibGearSetJointFlag's other bits
@@ -31,7 +31,7 @@ struct _ModelJoint {
     /* 0x06 */ u_char useRotOrderYXZ;
     /* 0x07 */ u_char doRender; // non-zero: the joint's packets are drawn (LibGearSetJointFlag's bit 0)
     /* 0x08 */ u_short partIndex;
-    /* 0x0A */ u_short numChildren; // the root holds the joint count, every other joint its own index
+    /* 0x0A */ u_short jointCountOrIndex; // the root holds the joint count, every other joint its own index
     /* 0x0c */ MATRIX localTransform;
 
     // Global transform matrix, where we've taken into account the
@@ -90,10 +90,10 @@ typedef struct {
     /* 0x28 */ short greenDelta;
     /* 0x2A */ short blueDelta;
     /* 0x2C */ POLY_FT4 polys[2];
-} Vertex;
+} LibGearTrailQuad;
 
 typedef struct {
-    /* 0x0 */ Vertex* pVertices;
+    /* 0x0 */ LibGearTrailQuad* pQuads;
     /* 0x4 */ short capacity;
     /* 0x6 */ short curIndex;
 } LibGearTrailPool;
@@ -149,14 +149,14 @@ typedef struct {
 
 // Per-model texture upload state, Model::unk118 entries. A battle sound-bank record
 // is also read through this type, where 0x8 holds its SEDS entry and 0x14 its base id.
-struct _Temp8;
-typedef struct _Temp8 {
-    /* 0x0  */ struct _Temp8* pSource;
+struct _LibGearTextureAnimation;
+typedef struct _LibGearTextureAnimation {
+    /* 0x0  */ struct _LibGearTextureAnimation* pTarget; // a second region the result is copied over, or NULL
     /* 0x4  */ u16* pPixels; // the region's own pixels: what a fade or blend reads, and what the upload writes back
     /* 0x8  */ void* pStartPixels; // the colours a blend starts from; the fourth argument of func_80026FE8
     /* 0xC  */ void* pResultPixels; // where a fade or blend writes: the third argument of func_80026F44/80026FE8, and what LoadImage uploads
     /* 0x10 */ u8 mode; // 0/1 raw copy, 4 fade, 5 blend
-    /* 0x11 */ u8 unk11;
+    /* 0x11 */ u8 isDirty; // set on the target once a copy has written into its pixels
     /* 0x12 */ s16 pixelCount; // pixels the upload writes; the GPF helpers loop this many times
     /* 0x14 */ u16 angle; // advanced by angleStep per frame, first argument of pInterpolate; a sound-bank record read through this type keeps its base id here
     /* 0x16 */ u16 angleStep;
@@ -167,7 +167,7 @@ typedef struct _Temp8 {
     /* 0x22 */ s16 offset; // third argument of pInterpolate
     /* 0x24 */ s16 (*pInterpolate)(u_short frame, s16 x, s16 y); // maps unk14 to the blend value; called with (unk14, divisor, offset)
     /* 0x28 */ RECT rect;
-} Temp8; // Size: 0x30
+} LibGearTextureAnimation; // Size: 0x30
 
 // Point record a LibGearCloth::pPoints entry addresses (stride 0x18); the cloth loop
 // of LibGearRenderFrame writes the projected x/y/z into the first of each column and
@@ -209,9 +209,9 @@ typedef struct {
     /* 0x0  */ s16 jointIndex; // negative: the entry is free
     /* 0x2  */ s16 unk2;
     /* 0x4  */ s16 numVectors; // SVECTORs pVectors holds
-    /* 0x6  */ s16 numSegments; // records pSegments holds, and the outer loop count of LibGearUpdateAndDrawCloth
+    /* 0x6  */ s16 numTriangles; // records pTriangles holds, and the outer loop count of LibGearUpdateAndDrawCloth
     /* 0x8  */ s16 numPoints; // point records pPoints[0] holds; the count its smoothing loops run to
-    /* 0xA  */ s16 numSections; // sections pSections holds
+    /* 0xA  */ s16 numSpheres; // sections pSpheres holds
     // Two RGB colours; LibGearUpdateAndDrawCloth feeds one of them to NCCS as the light colour
     /* 0xC  */ u8 red0;
     /* 0xD  */ u8 green0;
@@ -221,17 +221,17 @@ typedef struct {
     /* 0x11 */ u8 blue1;
     /* 0x12 */ u8 pad12[0x2];
     /* 0x14 */ SVECTOR* pVectors;
-    /* 0x18 */ LibGearClothSphere* pSections;
+    /* 0x18 */ LibGearClothSphere* pSpheres;
     /* 0x1C */ LibGearClothPoint** pPoints;
-    /* 0x20 */ LibGearClothTriangle* pSegments; // numSegments of them
+    /* 0x20 */ LibGearClothTriangle* pTriangles; // numTriangles of them
 } LibGearCloth; // Size: 0x24
 
 typedef struct {
     /* 0x0  */ s16 jointIndex; // joint whose matrix projects the two sources; negative = free
     /* 0x2  */ u8 is3D; // non-zero: the sources are projected in 3D and pass through the GTE
     /* 0x3  */ u8 isSemiTrans; // handed to LibGearAllocTrailQuad
-    /* 0x4  */ u32 pVertexBuffer; // the LibGearTrailPool the vertex below is allocated from
-    /* 0x8  */ u32 pVertex; // the Vertex this entry drives; 0 = none allocated yet
+    /* 0x4  */ u32 pQuadPool; // the LibGearTrailPool the quad below is allocated from
+    /* 0x8  */ u32 pQuad; // the LibGearTrailQuad this entry drives; 0 = none allocated yet
     /* 0xC  */ SVECTOR sourceA; // the two points the joint's matrix projects
     /* 0x14 */ SVECTOR sourceB;
     /* 0x1C */ u16 screenA[16]; // projected x/y, two 0x10-byte slots of four SXY quads
@@ -262,7 +262,7 @@ typedef struct {
     /* 0x0   */ ModelMesh* pMesh;
     /* 0x4   */ ModelJoint* pSkeleton; // Array of joints
     /* 0x8   */ u32* pScriptTable; // address of the entry table a queued animation id indexes
-    /* 0xC   */ Temp8* pSecondaryWad; // the record whose pPixels is the table of animation values for ids from 0x50 up, indexed id - 0x4E
+    /* 0xC   */ LibGearTextureAnimation* pSecondaryWad; // the record whose pPixels is the table of animation values for ids from 0x50 up, indexed id - 0x4E
     /* 0x10  */ u32 pScript; // the table entry that id selects
     /* 0x14  */ LibGearAnimation** pEntryTableLow; // entries for animation ids below 0x40 (indexed id + 1)
     /* 0x18  */ LibGearAnimation** pEntryTableHigh; // and from 0x40 up (indexed id - 0x3F)
@@ -302,7 +302,7 @@ typedef struct {
     /* 0x5C  */ u8 parentModelSlot; // g_LibGearModels slot whose transform this one inherits; 0xFF = none
     /* 0x5D  */ u8 isAttached;
     /* 0x5E  */ s16 parentJointIndex;
-    /* 0x60  */ s16 ground; // seems to be some kind of offset? maybe "below this point model will clip through the ground"?
+    /* 0x60  */ s16 groundY; // the ground height under the model: where its shadow is placed
     /* 0x62  */ u8 hasSedsEntry; // a SEDS entry is open for this model; LibGearFreeModel removes it
     /* 0x63  */ u8 hasSedsEntry2; // a SEDS entry is open for pSoundBank2; lib_gear only ever clears it
     /* 0x64  */ u16 targetOffsetX; // offset in the target joint's space, rotated into targetX/Y/Z
@@ -342,7 +342,7 @@ typedef struct {
     /* 0x10F */ u8 unk10F;
     /* 0x110 */ LibGearTrail* pTrails; // 0x70 sized array, numTrails entries
     /* 0x114 */ LibGearCloth* pCloths; // numCloths entries
-    /* 0x118 */ Temp8* pTextures; // numTextures entries
+    /* 0x118 */ LibGearTextureAnimation* pTextures; // numTextures entries
     /* 0x11C */ s32 prevPosX; // root joint translation before the step
     /* 0x120 */ s32 prevPosY;
     /* 0x124 */ s32 prevPosZ;
@@ -375,7 +375,7 @@ typedef struct {
 extern ModelMesh g_LibGearMeshes[MAX_MODEL_MESHES];
 extern LibGearLight g_LibGearLights[2];
 extern Model* g_LibGearModels[MAX_MODELS];
-extern s16* D_801E8644;
+extern s16* g_LibGearColorMatrix;
 extern LibGearJointObjectPool g_LibGearJointObjectPool;
 
 void LibGearInitialize(int);

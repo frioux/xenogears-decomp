@@ -458,6 +458,7 @@ extern void SpriteComputeTransformMatrix(SpriteData* pSpriteData);
 extern void SpriteSetScale(SpriteData* pSpriteData, s32 scale);
 extern u32 g_GfxWorkListCapacity;
 extern u8 g_IsBattle;
+// battle's g_BattleActingSprite
 extern SpriteData* D_800C3E1C;
 
 void SpriteSetAnimEntry(SpriteData* pSpriteData, u16* pAnimEntry) {

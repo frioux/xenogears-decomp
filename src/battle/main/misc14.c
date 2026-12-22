@@ -113,7 +113,7 @@ extern u8* g_BattleSpriteColumnWork;
 extern s32 BattleDrawSpritePackage(); // called without a prototype
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern void BattleSetPrimGrey80BlendAdd(u8* p);
-extern Temp8* g_BattleSoundBankMain;
+extern LibGearTextureAnimation* g_BattleSoundBankMain;
 extern void SoundPlaySoundEffectOnLastPair(s32 arg0);
 extern void BattleBuildStatusIconSprites(void);
 extern void BattleBuildBoosterSprite(void);

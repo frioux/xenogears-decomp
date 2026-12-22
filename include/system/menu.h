@@ -875,7 +875,7 @@ typedef struct {
     /* 0x230  */ MATRIX modelMatrix;
     /* 0x250  */ u8 unk250[0x48];
     /* 0x298  */ MATRIX viewMatrix; // Gear model view matrix, handed to LibGearRenderFrame beside modelMatrix and used as func_801DCEC8's pViewMatrix
-    /* 0x2B8  */ MATRIX colorMatrix; // Gear model colour matrix, handed to SetColorMatrix through D_801E8644
+    /* 0x2B8  */ MATRIX colorMatrix; // Gear model colour matrix, handed to SetColorMatrix through g_LibGearColorMatrix
     /* 0x2D8  */ u32 idleFrameCount;
     /* 0x2DC  */ MenuResourceDirectory *resources;
     /* 0x2E0  */ void* pStringBank; // Decompressed string bank, indexes through GetStringEntry

@@ -30,7 +30,7 @@ extern void BattleInitializeTextureAnimation(void *, s32, u16, u32, s32, s16, s1
 
 extern u8 *g_BattleStageActor;
 // The stage image the tint is applied to. Its unused byte at +0x11 is the "tint changed" flag.
-extern Temp8 g_BattleImage;
+extern LibGearTextureAnimation g_BattleImage;
 extern u8 *g_BattleColorTintBase;
 extern void *g_BattleColorTintWork;
 extern u8 g_BattleActorSwitchFlag;
@@ -337,7 +337,7 @@ extern s16 g_BattleStageImageY;
 extern s16 g_BattleStageImageHeight;
 
 void BattleInitColorTintTable(void) {
-    Temp8 *pTexture;
+    LibGearTextureAnimation *pTexture;
     u8 *pDst;
     s32 i;
 
@@ -348,7 +348,7 @@ void BattleInitColorTintTable(void) {
     for (i = 0; i < ((BattleActor *)g_BattleStageActor)->numTextures; i++) {
         if (pTexture->isLoaded != 0) {
             // Through void** so gcc reloads the image-list pointer and its count every iteration, as
-            // retail does; a typed store through pSource lets it hoist both (3 instructions short).
+            // retail does; a typed store through pTarget lets it hoist both (3 instructions short).
             *(void **)pTexture = &g_BattleImage;
         }
         pTexture++;
@@ -424,7 +424,7 @@ void BattleInitColorTintTable(void) {
 void BattleSetColorTint(s32 tintIndex, s32 mode, s32 weight, s32 red, s32 green, s32 blue) {
     if (tintIndex < 4) {
         if (mode >= 0) {
-            g_BattleImage.unk11 = 1;
+            g_BattleImage.isDirty = 1;
             g_BattleColorTintParams[tintIndex].isActive = 1;
             g_BattleColorTintParams[tintIndex].mode = mode;
             g_BattleColorTintParams[tintIndex].weight = weight;
@@ -583,13 +583,13 @@ void BattleApplyStageColorTints(void) {
     s32 i;
     s32 j;
 
-    if (g_BattleImage.unk11 == 0) {
+    if (g_BattleImage.isDirty == 0) {
         return;
     }
     if (g_BattleImage.isLoaded == 0) {
         return;
     }
-    g_BattleImage.unk11 = 0;
+    g_BattleImage.isDirty = 0;
     memcpy(g_BattleImage.pStartPixels, g_BattleImage.pPixels, g_BattleStageImageWidth * g_BattleStageImageHeight * 2);
     memcpy(g_BattleColorTintWork, g_BattleColorTintBase, 0x88);
     for (i = 0; i < 4; i++) {
@@ -644,14 +644,14 @@ void BattleApplyStageColorTints(void) {
 }
 
 void BattleFreeColorTint(void) {
-    Temp8 *pRecord;
+    LibGearTextureAnimation *pRecord;
     s32 i;
 
     if (g_BattleImage.isLoaded != 0) {
         pRecord = g_BattleActors[31]->pTextures;
         for (i = 0; i < g_BattleActors[31]->numTextures; i++) {
             if (pRecord->isLoaded != 0) {
-                pRecord->pSource = NULL;
+                pRecord->pTarget = NULL;
             }
             pRecord++;
         }
@@ -1090,7 +1090,7 @@ void BattleInitActorSystem(void) {
 typedef struct {
     /* 0x0 */ u32 pointerCount;
     /* 0x4 */ void **ppParts; // [1] is the part block BattleInitActorScript takes, [2] its address
-    /* 0x8 */ Temp8 *pSoundBank; // whose +8 SEDS entry becomes the actor's sound bank 1
+    /* 0x8 */ LibGearTextureAnimation *pSoundBank; // whose +8 SEDS entry becomes the actor's sound bank 1
 } BattleActorScriptFile;
 
 typedef struct {
@@ -1148,7 +1148,7 @@ void BattleCreateActor(s32 slot, u16 flags, BattleActorScriptFile *pPartBuffer, 
     u8 *pFileEnd;
     void **ppBlocks;
     void **ppParts;
-    Temp8 *pSoundBank;
+    LibGearTextureAnimation *pSoundBank;
     BattleCloth *pBlocks;
     u16 *pData;
     u8 *pModelFile;
@@ -1272,7 +1272,7 @@ void BattleCreateActor(s32 slot, u16 flags, BattleActorScriptFile *pPartBuffer, 
     BattleAllocActorTrails(pActor);
     pActor->numTextures = ((BattleModelHeader *)pData)->numTextures;
     if (pActor->numTextures != 0) {
-        pActor->pTextures = HeapAlloc(pActor->numTextures * sizeof(Temp8), 0);
+        pActor->pTextures = HeapAlloc(pActor->numTextures * sizeof(LibGearTextureAnimation), 0);
         for (i = 0; i < pActor->numTextures; i++) {
             pActor->pTextures[i].isLoaded = 0;
             pActor->pTextures[i].pPixels = NULL;
@@ -1656,7 +1656,7 @@ void BattleFreeActor(s32 actorSlot) {
             BattleFreeModelMesh((*ppSlot)->pMesh, 1);
         }
         if ((*ppSlot)->hasSedsEntry1 != 0) {
-            SoundRemoveSedsEntry(((Temp8 *)(*ppSlot)->pSoundBank1)->pStartPixels);
+            SoundRemoveSedsEntry(((LibGearTextureAnimation *)(*ppSlot)->pSoundBank1)->pStartPixels);
         }
         if ((*ppSlot)->pModelSource != NULL) {
             HeapFree((void *)(*ppSlot)->pModelSource);

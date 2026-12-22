@@ -317,7 +317,7 @@ typedef struct {
     /* 0x10F */ u8 unk10F;
     /* 0x110 */ mem_addr pTrails; // numTrails BattleTrail records
     /* 0x114 */ mem_addr pCloths; // numCloths entries, freed one by one with BattleFreeCloth
-    /* 0x118 */ Temp8* pTextures; // the libgear texture-upload records of the model: freed one by one with BattleFreeTextureAnimation
+    /* 0x118 */ LibGearTextureAnimation* pTextures; // the libgear texture-upload records of the model: freed one by one with BattleFreeTextureAnimation
 } BattleActor; // Size: 0x11C
 
 // The per-slot action state a slot entry carries at +0xA4 (0xCC bytes): the

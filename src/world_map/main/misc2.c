@@ -798,7 +798,7 @@ void WorldMapDrawLandmarkGear(void) {
         pSz = (s32*)0x1F800028;
         gte_stsz(pSz);
         if (*pSz < 0xD00) {
-            D_801E8644 = (s16*)&g_WorldMapColorMatrix;
+            g_LibGearColorMatrix = (s16*)&g_WorldMapColorMatrix;
             SetBackColor(0x40, 0x40, 0x40);
             LibGearRenderFrame(&g_WorldMapViewMatrix, (s32)&g_WorldMapLightMatrix,
                                g_WorldMapRenderContext->pOt, g_WorldMapPrimPacketIndex, 1);

@@ -106,7 +106,7 @@
 // Frames LibGearTrail::numFrames holds at most
 #define LIBGEAR_TRAIL_FRAME_MAX 7
 
-// Vertex entries LibGearInitialize creates the shared vertex buffer with
+// Quads LibGearInitialize creates the shared trail quad pool with
 #define LIBGEAR_VERTEX_BUFFER_CAPACITY 16
 
 // Degrees g_LibGearSwingAngle advances per stepped frame
@@ -123,7 +123,7 @@ s16 LibGearInterpolateRise(s16 a, s16 b, s16 c);
 s16 LibGearInterpolateFall(s16 a, s16 b, s16 c);
 s16 LibGearInterpolateFallClamped(s16 a, s16 b, s16 c);
 
-extern Temp8* g_BattleSoundBankMain;
+extern LibGearTextureAnimation* g_BattleSoundBankMain;
 extern u32 g_LibGearDirectKeyframes;
 extern u16 g_LibGearModelBitMask;
 extern u16 g_LibGearCurrentModelIndex;
@@ -201,7 +201,7 @@ ModelJoint* LibGearInitializeSkeleton(ModelMesh* pMesh, ModelJointEntry* pJointE
     pSkeleton[0].pParent = NULL;
     pSkeleton[0].doRender = 0;
     pSkeleton[0].partIndex = LIBGEAR_JOINT_INDEX_NONE;
-    pSkeleton[0].numChildren = numJoints;
+    pSkeleton[0].jointCountOrIndex = numJoints;
     pSkeleton[0].pModelPacketBuffer = NULL;
     pSkeleton[0].pCurModelPacket = NULL;
     pSkeleton[0].rotation.vx = 0;
@@ -221,7 +221,7 @@ ModelJoint* LibGearInitializeSkeleton(ModelMesh* pMesh, ModelJointEntry* pJointE
             pCurJoint->pParent = &pSkeleton[parentIndex] + 1;
         }
         
-        pCurJoint->numChildren = i++;
+        pCurJoint->jointCountOrIndex = i++;
         pCurJoint->doTransform = TRUE;
         pCurJoint->doRotate = TRUE;
         pCurJoint->doRender = 1;
@@ -278,13 +278,13 @@ unsigned LibGearComputeJointMatrices(ModelJoint* pJoint, int scale) {
     ModelJoint* pSkeleton = pJoint;
     MATRIX* pScratch = (MATRIX*)PSX_SCRATCH;
     unsigned i;
-    unsigned numChildren;
+    unsigned jointCount;
 
     pJoint->globalTransform.t[0] = pJoint->translation.x;
     pJoint->globalTransform.t[1] = pJoint->translation.y;
     pJoint->globalTransform.t[2] = pJoint->translation.z;
 
-    numChildren = pJoint->numChildren;
+    jointCount = pJoint->jointCountOrIndex;
 
     if (pJoint->useRotOrderYXZ != 0) {
         RotMatrixYXZ(&pJoint->rotation, &pJoint->globalTransform);
@@ -308,7 +308,7 @@ unsigned LibGearComputeJointMatrices(ModelJoint* pJoint, int scale) {
     pJoint->localTransform.t[1] = pJoint->globalTransform.t[1];
     pJoint->localTransform.t[2] = pJoint->globalTransform.t[2];
 
-    for (i = 1; i < numChildren; i++) {
+    for (i = 1; i < jointCount; i++) {
         pJoint++;
 
         if (pJoint->doRotate) {
@@ -338,25 +338,25 @@ unsigned LibGearComputeJointMatrices(ModelJoint* pJoint, int scale) {
         }
     }
 
-    for(i = 1; i < numChildren; i++) {
+    for(i = 1; i < jointCount; i++) {
         pSkeleton++;
         pSkeleton->doTransform = FALSE;
     }
 
-    return numChildren;
+    return jointCount;
 }
 
 unsigned LibGearComputeScaledJointMatrices(ModelJoint* pJoint, int scale) {
     ModelJoint* pSkeleton = pJoint;
     MATRIX* pScratch = (MATRIX*)PSX_SCRATCH;
     unsigned i;
-    unsigned numChildren;
+    unsigned jointCount;
 
     pJoint->globalTransform.t[0] = pJoint->translation.x;
     pJoint->globalTransform.t[1] = pJoint->translation.y;
     pJoint->globalTransform.t[2] = pJoint->translation.z;
 
-    numChildren = pJoint->numChildren;
+    jointCount = pJoint->jointCountOrIndex;
 
     if (pJoint->useRotOrderYXZ != 0) {
         RotMatrixYXZ(&pJoint->rotation, &pJoint->globalTransform);
@@ -380,7 +380,7 @@ unsigned LibGearComputeScaledJointMatrices(ModelJoint* pJoint, int scale) {
     pJoint->localTransform.t[1] = pJoint->globalTransform.t[1];
     pJoint->localTransform.t[2] = pJoint->globalTransform.t[2];
 
-    for (i = 1; i < numChildren; i++) {
+    for (i = 1; i < jointCount; i++) {
         pJoint++;
 
         if (pJoint->pParent != NULL) {
@@ -441,13 +441,13 @@ unsigned LibGearComputeScaledJointMatrices(ModelJoint* pJoint, int scale) {
         }
     }
 
-    for (i = 1; i < numChildren; i++) {
+    for (i = 1; i < jointCount; i++) {
         pSkeleton++;
         pSkeleton->doRotate = FALSE;
         pSkeleton->doTransform = FALSE;
     }
 
-    return numChildren;
+    return jointCount;
 }
 void LibGearNoOp(void) {}
 
@@ -456,16 +456,16 @@ void LibGearRenderModel(ModelMesh* pMesh, ModelJoint* pSkeleton, MATRIX* pViewMa
     MATRIX* pLightScratch = &pScratch[1];
     MATRIX* pViewScratch = &pScratch[2];
     MATRIX* pMatrix = pScratch;
-    u_int numChildren;
+    u_int jointCount;
     u_int i;
 
     MulMatrix0(pLightMatrix, &pSkeleton->globalTransform, pLightScratch);
     CompMatrix(pViewMatrix, &pSkeleton->localTransform, pViewScratch);
 
-    numChildren = pSkeleton->numChildren;
+    jointCount = pSkeleton->jointCountOrIndex;
     pSkeleton++;
 
-    for (i = 1; i < numChildren; i++) {
+    for (i = 1; i < jointCount; i++) {
         if (pSkeleton->partIndex != LIBGEAR_JOINT_INDEX_NONE) {
             ModelPart* pPart;
             void* pPacket;
@@ -490,7 +490,7 @@ void LibGearFreeModelSkeleton(ModelJoint* pSkeleton) {
     ModelJoint* pJoint = pSkeleton;
 
     if (pSkeleton != NULL) {
-        for (i = 0; i < pSkeleton->numChildren; i++) {
+        for (i = 0; i < pSkeleton->jointCountOrIndex; i++) {
             if (pJoint->pModelPacketBuffer != NULL) {
                 HeapFree(pJoint->pModelPacketBuffer);
                 pJoint->pModelPacketBuffer = NULL;
@@ -498,7 +498,7 @@ void LibGearFreeModelSkeleton(ModelJoint* pSkeleton) {
             }
             pJoint++;
         }
-        pSkeleton->numChildren = 0;
+        pSkeleton->jointCountOrIndex = 0;
         HeapFree(pSkeleton);
     }
 }
@@ -529,8 +529,8 @@ typedef struct {
     /* 0x00 */ s16 jointIndex; // joint whose transform projects the two sources; negative = free
     /* 0x02 */ u8 is3D; // non-zero: the sources are projected in 3D and pass through the GTE
     /* 0x03 */ u8 isSemiTrans; // handed to LibGearAllocTrailQuad
-    /* 0x04 */ LibGearTrailPool* pVertexBuffer; // buffer the vertex is allocated from
-    /* 0x08 */ Vertex* pVertex; // the vertex this entry drives; 0 = none allocated yet
+    /* 0x04 */ LibGearTrailPool* pQuadPool; // buffer the vertex is allocated from
+    /* 0x08 */ LibGearTrailQuad* pQuad; // the quad this entry drives; 0 = none allocated yet
     /* 0x0C */ SVECTOR sourceA;
     /* 0x14 */ SVECTOR sourceB;
     /* 0x1C */ u16 screenA[16]; // projected coordinates, two 0x10 byte slots of 4 quads
@@ -547,7 +547,7 @@ typedef struct {
     /* 0x6E */ u16 blueDelta;
 } LibGearTrailSlot; // Size: 0x70
 
-extern s32 LibGearUpdateTextureAnimation(Temp8* pTexture, s32 frameStep);
+extern s32 LibGearUpdateTextureAnimation(LibGearTextureAnimation* pTexture, s32 frameStep);
 extern void LibGearUpdateAndDrawCloth(LibGearCloth* pCloth, SVECTOR* pSway, MATRIX* pViewMatrix, u_long* pOt, s32 packetIndex, s32 scale, s16 ground);
 
 // Draws one model: ground shadow, joints, hanging strips (LibGearUpdateAndDrawCloth), animated textures and
@@ -556,7 +556,7 @@ void LibGearRenderModelWithEffects(Model* pModel, MATRIX* pViewMatrix, MATRIX* p
     ModelJoint* pSkeleton;
     ModelMesh* pMesh;
     LibGearCloth* pCloth;
-    Temp8* pTexture;
+    LibGearTextureAnimation* pTexture;
     LibGearTrailSlot* pTrail;
     LibGearClothSphere* pSphere;
     u8* pPointA;
@@ -577,7 +577,7 @@ void LibGearRenderModelWithEffects(Model* pModel, MATRIX* pViewMatrix, MATRIX* p
     MATRIX* pViewScratch = &pScratch[2];
     s32 shadowScale;
     u16 bank; // the quad bank the 2D/3D paths pick from the entry's slot
-    u_int numChildren;
+    u_int jointCount;
     s32 i;
     s32 j;
 
@@ -588,7 +588,7 @@ void LibGearRenderModelWithEffects(Model* pModel, MATRIX* pViewMatrix, MATRIX* p
     pSkeleton = pModel->pSkeleton;
     pMesh = pModel->pMesh;
     modelScale = pModel->scale;
-    numChildren = pSkeleton->numChildren;
+    jointCount = pSkeleton->jointCountOrIndex;
     pRoot = pModel->pSkeleton;
 
     CompMatrix(pViewMatrix, &pSkeleton->localTransform, pViewScratch);
@@ -618,7 +618,7 @@ void LibGearRenderModelWithEffects(Model* pModel, MATRIX* pViewMatrix, MATRIX* p
         RotMatrix(&svec, pLightScratch);
 
         pLightScratch->t[0] = trans.vx;
-        pLightScratch->t[1] = pModel->ground;
+        pLightScratch->t[1] = pModel->groundY;
         pLightScratch->t[2] = trans.vz;
 
         // Retail composes the view matrix with the shadow scratch in place, not
@@ -626,7 +626,7 @@ void LibGearRenderModelWithEffects(Model* pModel, MATRIX* pViewMatrix, MATRIX* p
         // materialised 0x1F800020 immediates (a1 and a2).
         CompMatrix(pViewMatrix, pLightScratch, pLightScratch);
 
-        shadowScale = pModel->scale - (pModel->ground - pModel->pSkeleton->translation.y) / 4;
+        shadowScale = pModel->scale - (pModel->groundY - pModel->pSkeleton->translation.y) / 4;
         if (shadowScale < 0) {
             shadowScale = 0;
         }
@@ -693,7 +693,7 @@ void LibGearRenderModelWithEffects(Model* pModel, MATRIX* pViewMatrix, MATRIX* p
     MulMatrix0(pLightMatrix, &pSkeleton->globalTransform, pLightScratch);
 
     pSkeleton++;
-    for (i = 1; i < numChildren; i++, pSkeleton++) {
+    for (i = 1; i < jointCount; i++, pSkeleton++) {
         if (pSkeleton->partIndex != LIBGEAR_JOINT_INDEX_NONE && pSkeleton->doRender != 0) {
             MulMatrix0(pLightScratch, &pSkeleton->globalTransform, pScratch);
             SetLightMatrix(pScratch);
@@ -757,8 +757,8 @@ void LibGearRenderModelWithEffects(Model* pModel, MATRIX* pViewMatrix, MATRIX* p
             pCloth->pPoints[j]->z = proj.vz;
         }
 
-        pSphere = pCloth->pSections;
-        for (j = 0; j < pCloth->numSections; j++, pSphere++) {
+        pSphere = pCloth->pSpheres;
+        for (j = 0; j < pCloth->numSpheres; j++, pSphere++) {
             CompMatrix(&pRoot->localTransform, &pRoot[pSphere->vector.pad].globalTransform, pScratch);
             SetRotMatrix(pScratch);
             SetTransMatrix(pScratch);
@@ -772,7 +772,7 @@ void LibGearRenderModelWithEffects(Model* pModel, MATRIX* pViewMatrix, MATRIX* p
             pSphere->z = proj.vz;
         }
 
-        LibGearUpdateAndDrawCloth(pCloth, &sway, pViewMatrix, pOt, packetIndex, modelScale, pModel->ground);
+        LibGearUpdateAndDrawCloth(pCloth, &sway, pViewMatrix, pOt, packetIndex, modelScale, pModel->groundY);
     }
 
     pTexture = pModel->pTextures;
@@ -803,30 +803,30 @@ void LibGearRenderModelWithEffects(Model* pModel, MATRIX* pViewMatrix, MATRIX* p
                     continue;
                 }
 
-                if (pTrail->numFrames < pTrail->age || pTrail->pVertex == NULL) {
+                if (pTrail->numFrames < pTrail->age || pTrail->pQuad == NULL) {
                     pTrail->age = 1;
-                    pTrail->pVertex = LibGearAllocTrailQuad(pTrail->pVertexBuffer, pTrail->isSemiTrans);
-                    pTrail->pVertex->is3D = 0;
-                    pTrail->pVertex->age = 0;
-                    pTrail->pVertex->lifetime = pTrail->lifetime;
-                    pTrail->pVertex->red = pTrail->red;
-                    pTrail->pVertex->green = pTrail->green;
-                    pTrail->pVertex->blue = pTrail->blue;
-                    pTrail->pVertex->redDelta = pTrail->redDelta;
-                    pTrail->pVertex->greenDelta = pTrail->greenDelta;
-                    pTrail->pVertex->blueDelta = pTrail->blueDelta;
+                    pTrail->pQuad = LibGearAllocTrailQuad(pTrail->pQuadPool, pTrail->isSemiTrans);
+                    pTrail->pQuad->is3D = 0;
+                    pTrail->pQuad->age = 0;
+                    pTrail->pQuad->lifetime = pTrail->lifetime;
+                    pTrail->pQuad->red = pTrail->red;
+                    pTrail->pQuad->green = pTrail->green;
+                    pTrail->pQuad->blue = pTrail->blue;
+                    pTrail->pQuad->redDelta = pTrail->redDelta;
+                    pTrail->pQuad->greenDelta = pTrail->greenDelta;
+                    pTrail->pQuad->blueDelta = pTrail->blueDelta;
 
                     oldSlot = (pTrail->slot + pTrail->age) & 7;
-                    pTrail->pVertex->x0 = ((DVECTOR*)pTrail->screenA)[oldSlot].vx;
-                    pTrail->pVertex->y0 = ((DVECTOR*)pTrail->screenA)[oldSlot].vy;
-                    pTrail->pVertex->x2 = ((DVECTOR*)pTrail->screenB)[oldSlot].vx;
-                    pTrail->pVertex->y2 = ((DVECTOR*)pTrail->screenB)[oldSlot].vy;
+                    pTrail->pQuad->x0 = ((DVECTOR*)pTrail->screenA)[oldSlot].vx;
+                    pTrail->pQuad->y0 = ((DVECTOR*)pTrail->screenA)[oldSlot].vy;
+                    pTrail->pQuad->x2 = ((DVECTOR*)pTrail->screenB)[oldSlot].vx;
+                    pTrail->pQuad->y2 = ((DVECTOR*)pTrail->screenB)[oldSlot].vy;
                 }
 
-                pTrail->pVertex->x1 = ((DVECTOR*)pTrail->screenA)[pTrail->slot].vx;
-                pTrail->pVertex->y1 = ((DVECTOR*)pTrail->screenA)[pTrail->slot].vy;
-                pTrail->pVertex->x3 = ((DVECTOR*)pTrail->screenB)[pTrail->slot].vx;
-                pTrail->pVertex->y3 = ((DVECTOR*)pTrail->screenB)[pTrail->slot].vy;
+                pTrail->pQuad->x1 = ((DVECTOR*)pTrail->screenA)[pTrail->slot].vx;
+                pTrail->pQuad->y1 = ((DVECTOR*)pTrail->screenA)[pTrail->slot].vy;
+                pTrail->pQuad->x3 = ((DVECTOR*)pTrail->screenB)[pTrail->slot].vx;
+                pTrail->pQuad->y3 = ((DVECTOR*)pTrail->screenB)[pTrail->slot].vy;
             } else {
                 CompMatrix(&pRoot->localTransform, &pRoot[pTrail->jointIndex].globalTransform, pScratch);
                 SetRotMatrix(pScratch);
@@ -849,36 +849,36 @@ void LibGearRenderModelWithEffects(Model* pModel, MATRIX* pViewMatrix, MATRIX* p
                     continue;
                 }
 
-                if (pTrail->numFrames < pTrail->age || pTrail->pVertex == NULL) {
+                if (pTrail->numFrames < pTrail->age || pTrail->pQuad == NULL) {
                     pTrail->age = 1;
-                    pTrail->pVertex = LibGearAllocTrailQuad(pTrail->pVertexBuffer, pTrail->isSemiTrans);
-                    pTrail->pVertex->is3D = 1;
-                    pTrail->pVertex->age = 0;
-                    pTrail->pVertex->lifetime = pTrail->lifetime;
-                    pTrail->pVertex->red = pTrail->red;
-                    pTrail->pVertex->green = pTrail->green;
-                    pTrail->pVertex->blue = pTrail->blue;
-                    pTrail->pVertex->redDelta = pTrail->redDelta;
-                    pTrail->pVertex->greenDelta = pTrail->greenDelta;
-                    pTrail->pVertex->blueDelta = pTrail->blueDelta;
+                    pTrail->pQuad = LibGearAllocTrailQuad(pTrail->pQuadPool, pTrail->isSemiTrans);
+                    pTrail->pQuad->is3D = 1;
+                    pTrail->pQuad->age = 0;
+                    pTrail->pQuad->lifetime = pTrail->lifetime;
+                    pTrail->pQuad->red = pTrail->red;
+                    pTrail->pQuad->green = pTrail->green;
+                    pTrail->pQuad->blue = pTrail->blue;
+                    pTrail->pQuad->redDelta = pTrail->redDelta;
+                    pTrail->pQuad->greenDelta = pTrail->greenDelta;
+                    pTrail->pQuad->blueDelta = pTrail->blueDelta;
 
                     pPrevA = &pTrail->screenA[8 * (1 - bank)];
                     pPrevB = &pTrail->screenB[8 * (1 - bank)];
 
-                    pTrail->pVertex->x0 = pPrevA[0];
-                    pTrail->pVertex->y0 = pPrevA[2];
-                    pTrail->pVertex->z0 = pPrevA[4];
-                    pTrail->pVertex->x2 = pPrevB[0];
-                    pTrail->pVertex->y2 = pPrevB[2];
-                    pTrail->pVertex->z2 = pPrevB[4];
+                    pTrail->pQuad->x0 = pPrevA[0];
+                    pTrail->pQuad->y0 = pPrevA[2];
+                    pTrail->pQuad->z0 = pPrevA[4];
+                    pTrail->pQuad->x2 = pPrevB[0];
+                    pTrail->pQuad->y2 = pPrevB[2];
+                    pTrail->pQuad->z2 = pPrevB[4];
                 }
 
-                pTrail->pVertex->x1 = *(u16*)(pPointA + 0);
-                pTrail->pVertex->y1 = *(u16*)(pPointA + 4);
-                pTrail->pVertex->z1 = *(u16*)(pPointA + 8);
-                pTrail->pVertex->x3 = *(u16*)(pPointB + 0);
-                pTrail->pVertex->y3 = *(u16*)(pPointB + 4);
-                pTrail->pVertex->z3 = *(u16*)(pPointB + 8);
+                pTrail->pQuad->x1 = *(u16*)(pPointA + 0);
+                pTrail->pQuad->y1 = *(u16*)(pPointA + 4);
+                pTrail->pQuad->z1 = *(u16*)(pPointA + 8);
+                pTrail->pQuad->x3 = *(u16*)(pPointB + 0);
+                pTrail->pQuad->y3 = *(u16*)(pPointB + 4);
+                pTrail->pQuad->z3 = *(u16*)(pPointB + 8);
             }
         }
         pTrail++;
@@ -923,7 +923,7 @@ s32 LibGearStepJointObjects(LibGearJointObjectPool* pList, ModelJoint* pSkeleton
     JointObject* pObject;
     LibGearJointObject* pTween; // pObject seen as an interpolation
     u32 i;
-    u32 numChildren;
+    u32 jointCount;
     s16 frame;
     u8* pCursor;
     u8 rotationOpcode;
@@ -942,9 +942,9 @@ s32 LibGearStepJointObjects(LibGearJointObjectPool* pList, ModelJoint* pSkeleton
     s32 value;
 
     result = 0;
-    numChildren = pSkeleton->numChildren;
+    jointCount = pSkeleton->jointCountOrIndex;
 
-    for (i = 0; i < numChildren; i++, pSkeleton++) {
+    for (i = 0; i < jointCount; i++, pSkeleton++) {
 
         // Rotation channel
         if (pSkeleton->pRotationObject != NULL) {
@@ -1480,7 +1480,7 @@ s32 LibGearApplyKeyframeFrame(ModelJoint* pSkeleton, s16* pFrame) {
         stride = numRotFrames + 1;
         pFrame += stride * 3;
     }
-    count = pSkeleton->numChildren - 1;
+    count = pSkeleton->jointCountOrIndex - 1;
     pJoint = pSkeleton;
     for (i = 0; i < count; i++) {
         pJoint++;
@@ -1561,7 +1561,7 @@ s32 LibGearSetupPoseTween(LibGearJointObjectPool* pList, ModelJoint* pSkeleton, 
         pKeyframe += (numRotFrames + 1) * 3;
     }
 
-    count = pSkeleton->numChildren - 1;
+    count = pSkeleton->jointCountOrIndex - 1;
 
     pJoint = pSkeleton;
     for (i = 0; i < count; i++) {
@@ -1705,7 +1705,7 @@ s32 LibGearSetupPoseTween(LibGearJointObjectPool* pList, ModelJoint* pSkeleton, 
 
 
 void LibGearReleaseJointObjects(LibGearJointObjectPool* pList, ModelJoint* pSkeleton, s32 jointIndex, s32 flags) {
-    if (jointIndex < pSkeleton->numChildren) {
+    if (jointIndex < pSkeleton->jointCountOrIndex) {
         pSkeleton += jointIndex;
 
         if (pSkeleton->pRotationObject != NULL && (flags & LIBGEAR_JOINT_RELEASE_ROTATION)) {
@@ -1829,7 +1829,7 @@ s32 LibGearSetupKeyframeObjectsKeepPose(LibGearJointObjectPool* pList, ModelJoin
 
     loops &= 0x1;
     numRotFrames = pKeyframes->numRotFrames;
-    numJoints = pSkeleton->numChildren;
+    numJoints = pSkeleton->jointCountOrIndex;
     numTransFrames = pKeyframes->numTransFrames;
     if (numRotFrames + 1 < numJoints) {
         numJoints = numRotFrames + 1;
@@ -1950,7 +1950,7 @@ s32 LibGearSetupKeyframeObjects(LibGearJointObjectPool* pList, ModelJoint* pSkel
     loops &= 0x1;
     numRotFrames = pKeyframes->numRotFrames;
     rotFrame = 0;
-    numJoints = pSkeleton->numChildren;
+    numJoints = pSkeleton->jointCountOrIndex;
     numTransFrames = pKeyframes->numTransFrames;
     transFrame = 0;
     if (numRotFrames + 1 < numJoints) {
@@ -2064,9 +2064,9 @@ s32 LibGearSetupKeyframeObjects(LibGearJointObjectPool* pList, ModelJoint* pSkel
 
 void LibGearReleaseSkeletonObjects(LibGearJointObjectPool* pList, ModelJoint* pSkeleton) {
     int i;
-    u16 numChildren = pSkeleton->numChildren;
+    u16 jointCount = pSkeleton->jointCountOrIndex;
 
-    for (i = 0; i < numChildren; i++) {
+    for (i = 0; i < jointCount; i++) {
         if (pSkeleton->pRotationObject != 0 && pSkeleton->pRotationObject->objectType != LIBGEAR_JOINT_OBJECT_TYPE_NONE) {
             LibGearFreeJointObject(pList, pSkeleton->pRotationObject);
             pSkeleton->pRotationObject = 0;
@@ -2088,9 +2088,9 @@ void LibGearReleaseSkeletonObjects(LibGearJointObjectPool* pList, ModelJoint* pS
 
 void LibGearReleaseSkeletonObjectsByType(LibGearJointObjectPool* pList, ModelJoint* pSkeleton, u8 type) {
     int i;
-    u16 numChildren = pSkeleton->numChildren;
+    u16 jointCount = pSkeleton->jointCountOrIndex;
 
-    for (i = 0; i < numChildren; i++) {
+    for (i = 0; i < jointCount; i++) {
         if (pSkeleton->pRotationObject != 0 && pSkeleton->pRotationObject->objectType == type) {
             LibGearFreeJointObject(pList, pSkeleton->pRotationObject);
             pSkeleton->pRotationObject = 0;
@@ -2110,48 +2110,48 @@ void LibGearReleaseSkeletonObjectsByType(LibGearJointObjectPool* pList, ModelJoi
     }
 }
 
-void* LibGearInitializeTrailPool(LibGearTrailPool* pVertexBuffer, u32 capacity) {
+void* LibGearInitializeTrailPool(LibGearTrailPool* pQuadPool, u32 capacity) {
     HeapChangeCurrentUser(HEAP_USER_MASA, HEAP_CONTENT_NULL);
-    pVertexBuffer->capacity = capacity;
-    pVertexBuffer->curIndex = 0;
-    pVertexBuffer->pVertices = HeapAlloc((capacity + 1) * sizeof(Vertex), 0x0);
+    pQuadPool->capacity = capacity;
+    pQuadPool->curIndex = 0;
+    pQuadPool->pQuads = HeapAlloc((capacity + 1) * sizeof(LibGearTrailQuad), 0x0);
     
-    if (pVertexBuffer->pVertices) {
-        LibGearInitializeTrailQuads(pVertexBuffer);
-        return pVertexBuffer;
+    if (pQuadPool->pQuads) {
+        LibGearInitializeTrailQuads(pQuadPool);
+        return pQuadPool;
     }
     
     return NULL;
 }
 
-void LibGearFreeTrailPool(LibGearTrailPool* pVertexBuffer) {
-    pVertexBuffer->capacity = 0;
-    pVertexBuffer->curIndex = 0;
-    if (pVertexBuffer->pVertices != NULL) {
-        HeapFree(pVertexBuffer->pVertices);
+void LibGearFreeTrailPool(LibGearTrailPool* pQuadPool) {
+    pQuadPool->capacity = 0;
+    pQuadPool->curIndex = 0;
+    if (pQuadPool->pQuads != NULL) {
+        HeapFree(pQuadPool->pQuads);
     }
-    pVertexBuffer->pVertices = NULL;
+    pQuadPool->pQuads = NULL;
 }
 
-void LibGearInitializeTrailQuads(LibGearTrailPool* pVertexBuffer) {
+void LibGearInitializeTrailQuads(LibGearTrailPool* pQuadPool) {
     int i;
     int j;
-    Vertex* pVertex;
+    LibGearTrailQuad* pQuad;
 
-    pVertex = pVertexBuffer->pVertices;
-    for (i = 0; i < pVertexBuffer->capacity + 1; i++) {
-        pVertex->age = LIBGEAR_TRAIL_QUAD_AGE_FREE;
-        pVertex->lifetime = 0;
+    pQuad = pQuadPool->pQuads;
+    for (i = 0; i < pQuadPool->capacity + 1; i++) {
+        pQuad->age = LIBGEAR_TRAIL_QUAD_AGE_FREE;
+        pQuad->lifetime = 0;
         
         for (j = 0; j < 2; j++) {
-            SetPolyFT4(&pVertex->polys[j]);
-            SetSemiTrans(&pVertex->polys[j], 1);
+            SetPolyFT4(&pQuad->polys[j]);
+            SetSemiTrans(&pQuad->polys[j], 1);
             
-            pVertex->polys[j].clut = GetClut(0, 0x1CD);
-            pVertex->polys[j].tpage = GetTPage(0, 1, 0x340, 0x100);
+            pQuad->polys[j].clut = GetClut(0, 0x1CD);
+            pQuad->polys[j].tpage = GetTPage(0, 1, 0x340, 0x100);
 
             setUV4(
-                &pVertex->polys[j],
+                &pQuad->polys[j],
                 0x0, 0xBD,
                 0x0, 0xBD,
                 0xF, 0xBD,
@@ -2159,112 +2159,112 @@ void LibGearInitializeTrailQuads(LibGearTrailPool* pVertexBuffer) {
             );
         }
 
-        pVertex++;
+        pQuad++;
     }
 }
 
-void* LibGearAllocTrailQuad(LibGearTrailPool* pVertexBuffer, short isSemiTrans) {
-    Vertex* pVertex;
+void* LibGearAllocTrailQuad(LibGearTrailPool* pQuadPool, short isSemiTrans) {
+    LibGearTrailQuad* pQuad;
     
-    if (pVertexBuffer->curIndex < pVertexBuffer->capacity) {
-        pVertex = &pVertexBuffer->pVertices[pVertexBuffer->curIndex];
-        if (pVertex->age == LIBGEAR_TRAIL_QUAD_AGE_FREE) {
+    if (pQuadPool->curIndex < pQuadPool->capacity) {
+        pQuad = &pQuadPool->pQuads[pQuadPool->curIndex];
+        if (pQuad->age == LIBGEAR_TRAIL_QUAD_AGE_FREE) {
             for (
-                pVertexBuffer->curIndex++; 
-                pVertexBuffer->curIndex < pVertexBuffer->capacity; 
-                pVertexBuffer->curIndex++
+                pQuadPool->curIndex++; 
+                pQuadPool->curIndex < pQuadPool->capacity; 
+                pQuadPool->curIndex++
             ) {
-                if (pVertexBuffer->pVertices[pVertexBuffer->curIndex].age == LIBGEAR_TRAIL_QUAD_AGE_FREE) {
+                if (pQuadPool->pQuads[pQuadPool->curIndex].age == LIBGEAR_TRAIL_QUAD_AGE_FREE) {
                     break;
                 }
             }
             
-            SetSemiTrans(&pVertex->polys[0], isSemiTrans);
-            SetSemiTrans(&pVertex->polys[1], isSemiTrans);
-            return pVertex;
+            SetSemiTrans(&pQuad->polys[0], isSemiTrans);
+            SetSemiTrans(&pQuad->polys[1], isSemiTrans);
+            return pQuad;
         }
     }
     
-    return &pVertexBuffer->pVertices[pVertexBuffer->capacity];
+    return &pQuadPool->pQuads[pQuadPool->capacity];
 }
 
-int LibGearFreeTrailQuad(LibGearTrailPool* pVertexBuffer, Vertex* pVertex) {
+int LibGearFreeTrailQuad(LibGearTrailPool* pQuadPool, LibGearTrailQuad* pQuad) {
     int index;
 
-    index = ((mem_addr)pVertex - (mem_addr)pVertexBuffer->pVertices) / sizeof(Vertex);
-    if (pVertexBuffer->curIndex >= index) {
-        pVertexBuffer->curIndex = index;
+    index = ((mem_addr)pQuad - (mem_addr)pQuadPool->pQuads) / sizeof(LibGearTrailQuad);
+    if (pQuadPool->curIndex >= index) {
+        pQuadPool->curIndex = index;
     }
     
-    pVertex->age = LIBGEAR_TRAIL_QUAD_AGE_FREE;
+    pQuad->age = LIBGEAR_TRAIL_QUAD_AGE_FREE;
     return index;
 }
 
-void LibGearRenderTrailQuads(LibGearTrailPool* pVertexBuffer, MATRIX* pViewMatrix, s32 numFrames, s32* pOT, s32 packetIndex) {
+void LibGearRenderTrailQuads(LibGearTrailPool* pQuadPool, MATRIX* pViewMatrix, s32 numFrames, s32* pOT, s32 packetIndex) {
     long otz;
     int i;
-    Vertex* pVertex;
+    LibGearTrailQuad* pQuad;
 
     SetRotMatrix(pViewMatrix);
     SetTransMatrix(pViewMatrix);
     
-    pVertex = pVertexBuffer->pVertices;
-    for (i = 0; i < pVertexBuffer->capacity; i++, pVertex++) {
-        if (pVertex->age == LIBGEAR_TRAIL_QUAD_AGE_FREE) {
+    pQuad = pQuadPool->pQuads;
+    for (i = 0; i < pQuadPool->capacity; i++, pQuad++) {
+        if (pQuad->age == LIBGEAR_TRAIL_QUAD_AGE_FREE) {
             continue;
         }
         
-        if (pVertex->age >= pVertex->lifetime) {
-            LibGearFreeTrailQuad(pVertexBuffer, pVertex);
+        if (pQuad->age >= pQuad->lifetime) {
+            LibGearFreeTrailQuad(pQuadPool, pQuad);
             continue;
         }
 
         // Does not match w/ setRGB0 macro
-        pVertex->polys[packetIndex].r0 = pVertex->red >> 6;
-        pVertex->polys[packetIndex].g0 = pVertex->green >> 6;
-        pVertex->polys[packetIndex].b0 = pVertex->blue >> 6;
+        pQuad->polys[packetIndex].r0 = pQuad->red >> 6;
+        pQuad->polys[packetIndex].g0 = pQuad->green >> 6;
+        pQuad->polys[packetIndex].b0 = pQuad->blue >> 6;
         
-        if (pVertex->is3D == 0) {
+        if (pQuad->is3D == 0) {
             setXY4(
-                &pVertex->polys[packetIndex],
-                pVertex->x0, pVertex->y0,
-                pVertex->x1, pVertex->y1,
-                pVertex->x2, pVertex->y2,
-                pVertex->x3, pVertex->y3
+                &pQuad->polys[packetIndex],
+                pQuad->x0, pQuad->y0,
+                pQuad->x1, pQuad->y1,
+                pQuad->x2, pQuad->y2,
+                pQuad->x3, pQuad->y3
             );
-            addPrim(pOT, &pVertex->polys[packetIndex]);
+            addPrim(pOT, &pQuad->polys[packetIndex]);
         } else {
             // RotTransPers3
             gte_ldv3(
-                (SVECTOR*) &pVertex->x0,
-                (SVECTOR*) &pVertex->x1,
-                (SVECTOR*) &pVertex->x2
+                (SVECTOR*) &pQuad->x0,
+                (SVECTOR*) &pQuad->x1,
+                (SVECTOR*) &pQuad->x2
             );
             gte_rtpt();
             gte_stsxy3(
-                (long*) &pVertex->polys[packetIndex].x0,
-                (long*) &pVertex->polys[packetIndex].x1,
-                (long*) &pVertex->polys[packetIndex].x2
+                (long*) &pQuad->polys[packetIndex].x0,
+                (long*) &pQuad->polys[packetIndex].x1,
+                (long*) &pQuad->polys[packetIndex].x2
             );
             gte_stszotz(&otz);
             otz >>= g_GfxOTDepthShift;
 
             // RotTransPers
-            gte_ldv0((SVECTOR*) &pVertex->x3);
+            gte_ldv0((SVECTOR*) &pQuad->x3);
             gte_rtps();
-            gte_stsxy((long*) &pVertex->polys[packetIndex].x3);
+            gte_stsxy((long*) &pQuad->polys[packetIndex].x3);
 
-            addPrim(&pOT[otz], &pVertex->polys[packetIndex]);
+            addPrim(&pOT[otz], &pQuad->polys[packetIndex]);
         }
         
-        pVertex->age += numFrames;
-        pVertex->red -= pVertex->redDelta * numFrames;
-        pVertex->green -= pVertex->greenDelta * numFrames;
-        pVertex->blue -= pVertex->blueDelta * numFrames;
+        pQuad->age += numFrames;
+        pQuad->red -= pQuad->redDelta * numFrames;
+        pQuad->green -= pQuad->greenDelta * numFrames;
+        pQuad->blue -= pQuad->blueDelta * numFrames;
     }
 }
 
-s32 LibGearInitializeTrail(LibGearTrail* pEntry, u32 pVertexBuffer, u16 jointIndex, u8 is3D, s16 numFrames, u16 lifetime, u8 red, u8 green, u8 blue, u8 endRed, u8 endGreen, u8 endBlue, u16 sourceAX, u16 sourceAY, u16 sourceAZ, u16 sourceBX, u16 sourceBY, u16 sourceBZ, u16 isSemiTrans) {
+s32 LibGearInitializeTrail(LibGearTrail* pEntry, u32 pQuadPool, u16 jointIndex, u8 is3D, s16 numFrames, u16 lifetime, u8 red, u8 green, u8 blue, u8 endRed, u8 endGreen, u8 endBlue, u16 sourceAX, u16 sourceAY, u16 sourceAZ, u16 sourceBX, u16 sourceBY, u16 sourceBZ, u16 isSemiTrans) {
     s16 duration;
 
     if (pEntry != NULL) {
@@ -2272,7 +2272,7 @@ s32 LibGearInitializeTrail(LibGearTrail* pEntry, u32 pVertexBuffer, u16 jointInd
         pEntry->age = -1;
         pEntry->jointIndex = jointIndex;
         pEntry->is3D = is3D;
-        pEntry->pVertexBuffer = pVertexBuffer;
+        pEntry->pQuadPool = pQuadPool;
         pEntry->sourceA.vx = sourceAX;
         pEntry->sourceA.vy = sourceAY;
         pEntry->sourceA.vz = sourceAZ;
@@ -2295,7 +2295,7 @@ s32 LibGearInitializeTrail(LibGearTrail* pEntry, u32 pVertexBuffer, u16 jointInd
         pEntry->blueDelta = (pEntry->blue - (endBlue << 6)) / duration;
 
         pEntry->lifetime = lifetime;
-        pEntry->pVertex = 0;
+        pEntry->pQuad = 0;
 
         return 0;
     }
@@ -2340,7 +2340,7 @@ typedef struct {
 
 // Sets up an animated texture: picks which of the three pixel buffers it needs from flags, fills
 // them from VRAM, from pRows or with a flat colour, and stores the interpolation parameters.
-Temp8* LibGearInitializeTextureAnimation(Temp8* pTexture, Temp8* pTarget, u16 mode, u32 flags, s16* pRows, s16 x0, s16 y0,
+LibGearTextureAnimation* LibGearInitializeTextureAnimation(LibGearTextureAnimation* pTexture, LibGearTextureAnimation* pTarget, u16 mode, u32 flags, s16* pRows, s16 x0, s16 y0,
                      s16 colour0, s16 x1, s16 y1, s16 colour1, s16 x, s16 y, u32 argWidth, u32 argHeight,
                      s16 angleStep, s16 divisor, s16 offset, s16 (*pInterpolate)(u_short, s16, s16)) {
     RECT rect;
@@ -2362,8 +2362,8 @@ Temp8* LibGearInitializeTextureAnimation(Temp8* pTexture, Temp8* pTarget, u16 mo
 
     pTexture->isLoaded = 1;
     pTexture->mode = modeSel;
-    pTexture->unk11 = 0;
-    pTexture->pSource = pTarget;
+    pTexture->isDirty = 0;
+    pTexture->pTarget = pTarget;
     pTexture->angle = 0;
     pTexture->prevFrame = 0xFFFF;
     pTexture->angleStep = angleStep;
@@ -2515,8 +2515,8 @@ Temp8* LibGearInitializeTextureAnimation(Temp8* pTexture, Temp8* pTarget, u16 mo
 
 // Advances an animated texture and redraws it when the interpolated frame changed, then copies the
 // part of it that overlaps pSource into that texture's pixels. Returns the frame, -1 when unused.
-s32 LibGearUpdateTextureAnimation(Temp8* pTexture, s32 frameStep) {
-    Temp8* pTarget;
+s32 LibGearUpdateTextureAnimation(LibGearTextureAnimation* pTexture, s32 frameStep) {
+    LibGearTextureAnimation* pTarget;
     RECT srcRect;
     RECT dstRect;
     s16 frame;
@@ -2545,14 +2545,14 @@ s32 LibGearUpdateTextureAnimation(Temp8* pTexture, s32 frameStep) {
         switch (pTexture->mode) {
             case 0:
                 func_80026F44(pTexture->pixelCount, frame, pTexture->pResultPixels, pTexture->pPixels);
-                if (pTexture->pSource == NULL) {
+                if (pTexture->pTarget == NULL) {
                     LoadImage(&pTexture->rect, (u_long*)pTexture->pResultPixels);
                 }
                 break;
             case 1:
                 pixelCount = pTexture->pixelCount;
                 func_80026FE8(pixelCount, frame, pTexture->pResultPixels, pTexture->pStartPixels, pTexture->pPixels);
-                if (pTexture->pSource == NULL) {
+                if (pTexture->pTarget == NULL) {
                     LoadImage(&pTexture->rect, (u_long*)pTexture->pResultPixels);
                 }
                 break;
@@ -2564,7 +2564,7 @@ s32 LibGearUpdateTextureAnimation(Temp8* pTexture, s32 frameStep) {
                 break;
         }
 
-        pTarget = pTexture->pSource;
+        pTarget = pTexture->pTarget;
         if (pTarget == NULL) {
             return frame;
         }
@@ -2594,7 +2594,7 @@ s32 LibGearUpdateTextureAnimation(Temp8* pTexture, s32 frameStep) {
         }
 
         if (dstRect.w > 0 && dstRect.h > 0) {
-            pTarget->unk11 = 1;
+            pTarget->isDirty = 1;
             pDstBase = pTarget->pPixels;
 
             if (pTarget->mode < 4) {
@@ -2633,7 +2633,7 @@ s32 LibGearUpdateTextureAnimation(Temp8* pTexture, s32 frameStep) {
 
 
 
-void LibGearFlushTexture(Temp8* pTexture) {
+void LibGearFlushTexture(LibGearTextureAnimation* pTexture) {
     if (pTexture->isLoaded != 0) {
         if (pTexture->pPixels != NULL) {
             if (pTexture->mode < 4) {
@@ -2657,7 +2657,7 @@ void LibGearFlushTexture(Temp8* pTexture) {
     }
 }
 
-void LibGearFadeColorMatrix(Temp8* pTexture, s16 scale) {
+void LibGearFadeColorMatrix(LibGearTextureAnimation* pTexture, s16 scale) {
     u16* pSrc = pTexture->pPixels;
     s16* pDst;
     int y;
@@ -2672,7 +2672,7 @@ void LibGearFadeColorMatrix(Temp8* pTexture, s16 scale) {
     }
 }
 
-void LibGearBlendColorMatrix(Temp8* pTexture, s16 scale) {
+void LibGearBlendColorMatrix(LibGearTextureAnimation* pTexture, s16 scale) {
     u16* pSrc = pTexture->pPixels;
     u16* pDelta = pTexture->pStartPixels;
     s16* pDst;
@@ -2726,7 +2726,7 @@ void LibGearTransformLights(Model** pModels) {
 // Builds one hanging strip: its points from the resource, two textured triangles per cell between
 // neighbouring point columns, and the spheres it is kept out of.
 void LibGearInitializeCloth(LibGearCloth* pCloth, u16* pCur, s32 gravityBase, s32 scale, s16 offsetX, s16 offsetY, s16 offsetZ,
-                   s32 numSections, s16 texX, s16 texY, s16 uWidth, s16 vHeight, s16 clutX, s16 clutY, u8 red0,
+                   s32 numSpheres, s16 texX, s16 texY, s16 uWidth, s16 vHeight, s16 clutX, s16 clutY, u8 red0,
                    u8 green0, u8 blue0, u8 red1, u8 green1, u8 blue1) {
     SVECTOR* pVector;
     LibGearClothPoint** pPoints;
@@ -2753,7 +2753,7 @@ void LibGearInitializeCloth(LibGearCloth* pCloth, u16* pCur, s32 gravityBase, s3
     s32 buffer;
 
     pCloth->numVectors = *pCur++;
-    pCloth->numSegments = *pCur++ << 1;
+    pCloth->numTriangles = *pCur++ << 1;
     HeapChangeCurrentUser(HEAP_USER_MASA, HEAP_CONTENT_NULL);
 
     pVector = HeapAlloc(pCloth->numVectors * sizeof(SVECTOR), 0);
@@ -2814,7 +2814,7 @@ void LibGearInitializeCloth(LibGearCloth* pCloth, u16* pCur, s32 gravityBase, s3
     }
 
     pNumLinks = pCur;
-    pTriangle = HeapAlloc(pCloth->numSegments * sizeof(LibGearClothTriangle), 0);
+    pTriangle = HeapAlloc(pCloth->numTriangles * sizeof(LibGearClothTriangle), 0);
     if (pTriangle == NULL) {
         pCloth->pVectors = NULL;
         HeapFree(NULL);
@@ -2822,7 +2822,7 @@ void LibGearInitializeCloth(LibGearCloth* pCloth, u16* pCur, s32 gravityBase, s3
         HeapFree(pPointData);
         return;
     }
-    pCloth->pSegments = pTriangle;
+    pCloth->pTriangles = pTriangle;
 
     pageX = texX / 64 * 64;
     pageY = texY / 256 * 256;
@@ -2869,14 +2869,14 @@ void LibGearInitializeCloth(LibGearCloth* pCloth, u16* pCur, s32 gravityBase, s3
     pCloth->red1 = red1;
     pCloth->green1 = green1;
     pCloth->blue1 = blue1;
-    pCloth->numSections = numSections;
-    if ((s16)numSections > 0) {
-        pSphere = HeapAlloc((s16)numSections * sizeof(LibGearClothSphere), 0);
+    pCloth->numSpheres = numSpheres;
+    if ((s16)numSpheres > 0) {
+        pSphere = HeapAlloc((s16)numSpheres * sizeof(LibGearClothSphere), 0);
         if (pSphere == NULL) {
-            pCloth->numSections = 0;
+            pCloth->numSpheres = 0;
         }
-        pCloth->pSections = pSphere;
-        for (i = 0; i < pCloth->numSections; i++) {
+        pCloth->pSpheres = pSphere;
+        for (i = 0; i < pCloth->numSpheres; i++) {
             pSphere->vector.vx = 0;
             pSphere->vector.vy = 0;
             pSphere->vector.vz = 0;
@@ -2888,7 +2888,7 @@ void LibGearInitializeCloth(LibGearCloth* pCloth, u16* pCur, s32 gravityBase, s3
             pSphere++;
         }
     } else {
-        pCloth->pSections = NULL;
+        pCloth->pSpheres = NULL;
     }
 }
 
@@ -2916,7 +2916,7 @@ void LibGearUpdateAndDrawCloth(LibGearCloth* pCloth, SVECTOR* pSway, MATRIX* pVi
     if (pCloth->pVectors == NULL) {
         return;
     }
-    color.cd = pCloth->pSegments->polys[0].code;
+    color.cd = pCloth->pTriangles->polys[0].code;
     for (i = 0; i < pCloth->numVectors; i++) {
         for (pPoint = pCloth->pPoints[i]; pPoint->linkLength != 0; pPoint++) {
             delta.vx = pPoint[1].x - pPoint->x + pSway->vx;
@@ -2938,7 +2938,7 @@ void LibGearUpdateAndDrawCloth(LibGearCloth* pCloth, SVECTOR* pSway, MATRIX* pVi
             if (ground < pPoint[1].y) {
                 pPoint[1].y = ground;
             }
-            for (flag = 0, pSphere = pCloth->pSections; flag < pCloth->numSections; flag++, pSphere++) {
+            for (flag = 0, pSphere = pCloth->pSpheres; flag < pCloth->numSpheres; flag++, pSphere++) {
                 delta.vx = pPoint[1].x - pSphere->x;
                 delta.vy = pPoint[1].y - pSphere->y;
                 delta.vz = pPoint[1].z - pSphere->z;
@@ -2983,9 +2983,9 @@ void LibGearUpdateAndDrawCloth(LibGearCloth* pCloth, SVECTOR* pSway, MATRIX* pVi
         pPoint->nz = 0;
     }
 
-    pTriangle = pCloth->pSegments;
+    pTriangle = pCloth->pTriangles;
     pPoint = pCloth->pPoints[0];
-    for (i = 0; i < pCloth->numSegments; i++, pTriangle++) {
+    for (i = 0; i < pCloth->numTriangles; i++, pTriangle++) {
         edgeA.vx = pPoint[pTriangle->pointIndex0].x - pPoint[pTriangle->pointIndex1].x;
         edgeA.vy = pPoint[pTriangle->pointIndex0].y - pPoint[pTriangle->pointIndex1].y;
         edgeA.vz = pPoint[pTriangle->pointIndex0].z - pPoint[pTriangle->pointIndex1].z;
@@ -3025,9 +3025,9 @@ void LibGearUpdateAndDrawCloth(LibGearCloth* pCloth, SVECTOR* pSway, MATRIX* pVi
 
     SetRotMatrix(pViewMatrix);
     SetTransMatrix(pViewMatrix);
-    pTriangle = pCloth->pSegments;
+    pTriangle = pCloth->pTriangles;
     pPoint = pCloth->pPoints[0];
-    for (i = 0; i < pCloth->numSegments; i++) {
+    for (i = 0; i < pCloth->numTriangles; i++) {
         gte_ldv3((SVECTOR*)&pPoint[pTriangle->pointIndex0].x, (SVECTOR*)&pPoint[pTriangle->pointIndex1].x,
                  (SVECTOR*)&pPoint[pTriangle->pointIndex2].x);
         gte_rtpt();
@@ -3102,10 +3102,10 @@ void LibGearFreeCloth(LibGearCloth* pCloth) {
         HeapFree(pCloth->pVectors);
         HeapFree(pCloth->pPoints[0]);
         HeapFree(pCloth->pPoints);
-        HeapFree(pCloth->pSegments);
+        HeapFree(pCloth->pTriangles);
 
-        if (pCloth->pSections != NULL) {
-            HeapFree(pCloth->pSections);
+        if (pCloth->pSpheres != NULL) {
+            HeapFree(pCloth->pSpheres);
         }
 
         pCloth->pVectors = NULL;
@@ -3296,7 +3296,7 @@ void LibGearQueueJointTransformCommand(Model* pModel, LibGearJointObjectPool* pL
                    s16 endX, s16 endY, s16 endZ, s16 numFrames);
 void LibGearSetJointFlag(Model* pModel, ModelJoint* pJoint, s32 flags);
 s16 LibGearProjectOntoAxis(VECTOR* pDelta, VECTOR* pAxisA, VECTOR* pAxisB, s32 scale);
-void LibGearMoveJointToPoint(LibGearJointObjectPool* pList, ModelJoint* pJoint, s32 yawOnly, s32 minTurn, s32 turnGain, s32 turnGainStep, s32 x, s32 y, s32 z);
+void LibGearTurnJointToPoint(LibGearJointObjectPool* pList, ModelJoint* pJoint, s32 yawOnly, s32 minTurn, s32 turnGain, s32 turnGainStep, s32 x, s32 y, s32 z);
 s32 LibGearGetSoundBankId(Model* pModel, s32 type);
 void LibGearSetJointRotation(LibGearJointObjectPool* pList, ModelJoint* pJoint, s32 numFrames, s32 x, s32 y, s32 z);
 int LibGearGetModelWidth(int modelIndex);
@@ -3370,7 +3370,7 @@ void LibGearRunModelScript(Model* pModel, LibGearJointObjectPool* pPool, s32 res
         ground.vx = pModel->pSkeleton->translation.x;
         ground.vy = 0;
         ground.vz = pModel->pSkeleton->translation.z;
-        ground.vy = pModel->ground;
+        ground.vy = pModel->groundY;
         if (ground.vy < pModel->pSkeleton->translation.y) {
             pModel->pSkeleton->translation.y = ground.vy;
             pScript = (s16*)pModel->pGroundScript;
@@ -3441,7 +3441,7 @@ resume:
             s32 n;
 
             LibGearReleaseSkeletonObjects(pPool, pJoint);
-            count = pJoint->numChildren - 1;
+            count = pJoint->jointCountOrIndex - 1;
             for (n = 0; n < count; n++) {
                 pJoint++;
                 pJoint->rotation.vx = 0;
@@ -3569,9 +3569,9 @@ resume:
             pNew->numCloths = 0;
             pNew->numTextures = 0;
             LibGearAllocateTrails(pNew);
-            pNewSkeleton = HeapAlloc(pModel->pSkeleton->numChildren * sizeof(ModelJoint), 1);
+            pNewSkeleton = HeapAlloc(pModel->pSkeleton->jointCountOrIndex * sizeof(ModelJoint), 1);
             pNew->pSkeleton = pNewSkeleton;
-            for (i = 0; i < pModel->pSkeleton->numChildren; i++) {
+            for (i = 0; i < pModel->pSkeleton->jointCountOrIndex; i++) {
                 pNewSkeleton[i] = pModel->pSkeleton[i];
                 if (pModel->pSkeleton[i].pParent != NULL) {
                     pNewSkeleton[i].pParent =
@@ -3916,14 +3916,14 @@ resume:
             param = *pScript++;
             low = (u8)param;
             high = param >> 8;
-            LibGearMoveJointToPoint(pPool, pModel->pSkeleton, 0, arg, low, high, pModel->targetX,
+            LibGearTurnJointToPoint(pPool, pModel->pSkeleton, 0, arg, low, high, pModel->targetX,
                                     pModel->targetY, pModel->targetZ);
             break;
         case 0x39:
             param = *pScript++;
             low = (u8)param;
             high = param >> 8;
-            LibGearMoveJointToPoint(pPool, pModel->pSkeleton, 1, arg, low, high, pModel->targetX,
+            LibGearTurnJointToPoint(pPool, pModel->pSkeleton, 1, arg, low, high, pModel->targetX,
                                     pModel->targetY, pModel->targetZ);
             break;
         case 0x3A:
@@ -4260,7 +4260,7 @@ void LibGearSetJointRotation(LibGearJointObjectPool* pList, ModelJoint* pJoint, 
     }
 }
 
-void LibGearMoveJointToPoint(LibGearJointObjectPool* pList, ModelJoint* pJoint, s32 yawOnly, s32 minTurn, s32 turnGain, s32 turnGainStep, s32 x, s32 y, s32 z) {
+void LibGearTurnJointToPoint(LibGearJointObjectPool* pList, ModelJoint* pJoint, s32 yawOnly, s32 minTurn, s32 turnGain, s32 turnGainStep, s32 x, s32 y, s32 z) {
     LibGearJointObject* pObject;
     int dx;
     int dy;
@@ -4318,17 +4318,17 @@ void LibGearPlayAnimationScript(Model* pModel, LibGearAnimation* pAnimation, s32
 // this arm order (the type == 1 arm must be the else, so its body is emitted last)
 // and lets cc1 fill the unknown-type branch's delay slot with arm 2's pointer load.
 s32 LibGearGetSoundBankId(Model* pModel, s32 type) {
-    Temp8* pBank;
+    LibGearTextureAnimation* pBank;
 
     if (type == 0) {
         return g_BattleSoundBankMain->angle << 16;
     } else if (type != 1) {
         if (type == 2) {
-            pBank = ((Temp8*)pModel->pSoundBank2)->pStartPixels;
+            pBank = ((LibGearTextureAnimation*)pModel->pSoundBank2)->pStartPixels;
             return pBank->angle << 16;
         }
     } else {
-        pBank = ((Temp8*)pModel->pSoundBank1)->pStartPixels;
+        pBank = ((LibGearTextureAnimation*)pModel->pSoundBank1)->pStartPixels;
         return pBank->angle << 16;
     }
 }
@@ -4367,14 +4367,14 @@ typedef struct {
 } ModelScriptCommand; // Size: 0x1C
 
 
-Temp8* LibGearInitializeTextureAnimation(Temp8* pTexture, Temp8* pTarget, u16 mode, u32 flags, s16* pRows, s16 x0, s16 y0,
+LibGearTextureAnimation* LibGearInitializeTextureAnimation(LibGearTextureAnimation* pTexture, LibGearTextureAnimation* pTarget, u16 mode, u32 flags, s16* pRows, s16 x0, s16 y0,
                      s16 colour0, s16 x1, s16 y1, s16 colour1, s16 x, s16 y, u32 argWidth, u32 argHeight,
                      s16 angleStep, s16 divisor, s16 offset, s16 (*pInterpolate)(u_short, s16, s16));
 void LibGearStepAnimationCommands(Model* pModel, s32 pPool, s32 packetIndex) {
     ModelScriptCommand* pCmd;
     ModelScriptCommand* pCommand;
     ModelScriptCommand* pLightCommand;
-    Temp8* pTarget;
+    LibGearTextureAnimation* pTarget;
     s16* pColorMatrix;
     s16 (*pInterpolate)(s16, s16, s16);
     s16 x0;
@@ -4409,9 +4409,9 @@ void LibGearStepAnimationCommands(Model* pModel, s32 pPool, s32 packetIndex) {
                             g_LibGearLights[index].modelSlot = pModel->modelSlot;
                         }
                         g_LibGearLights[pLightCommand->index].jointIndex = pLightCommand->flags;
-                        ((MATRIX*)D_801E8644)->m[0][pLightCommand->index + 1] = pLightCommand->unk7 * 16;
-                        ((MATRIX*)D_801E8644)->m[1][pLightCommand->index + 1] = pLightCommand->payload.light.green * 16;
-                        ((MATRIX*)D_801E8644)->m[2][pLightCommand->index + 1] = pLightCommand->payload.light.blue * 16;
+                        ((MATRIX*)g_LibGearColorMatrix)->m[0][pLightCommand->index + 1] = pLightCommand->unk7 * 16;
+                        ((MATRIX*)g_LibGearColorMatrix)->m[1][pLightCommand->index + 1] = pLightCommand->payload.light.green * 16;
+                        ((MATRIX*)g_LibGearColorMatrix)->m[2][pLightCommand->index + 1] = pLightCommand->payload.light.blue * 16;
                         g_LibGearLights[pLightCommand->index].offsetX = pLightCommand->unkA;
                         g_LibGearLights[pLightCommand->index].offsetY = pLightCommand->unkC;
                         g_LibGearLights[pLightCommand->index].offsetZ = pLightCommand->unkE;
@@ -4482,7 +4482,7 @@ void LibGearStepAnimationCommands(Model* pModel, s32 pPool, s32 packetIndex) {
                         }
                         pColorMatrix = NULL;
                         if ((pCmd->flags & 0x7F) >= 4) {
-                            pColorMatrix = D_801E8644;
+                            pColorMatrix = g_LibGearColorMatrix;
                         }
                         pInterpolate = LibGearGetInterpolationFunc(pCmd->unk7);
                         x0 = pCmd->payload.x0;
@@ -4628,11 +4628,11 @@ void LibGearUpdateModelTarget(Model* pModel) {
 
 void LibGearTransferJointSubtree(LibGearJointObjectPool* pList, s32 jointIndex, ModelJoint* pSkeleton, ModelJoint* pTargetSkeleton) {
     ModelJoint* pChild;
-    s32 numChildren;
+    s32 jointCount;
     s32 i;
 
     pChild = pSkeleton;
-    numChildren = pSkeleton->numChildren;
+    jointCount = pSkeleton->jointCountOrIndex;
     pSkeleton[jointIndex].doRender = 0;
     pTargetSkeleton[jointIndex].doRender = 1;
     LibGearFreeJointObject(pList, pSkeleton[jointIndex].pRotationObject);
@@ -4641,19 +4641,19 @@ void LibGearTransferJointSubtree(LibGearJointObjectPool* pList, s32 jointIndex, 
     pSkeleton[jointIndex].pTranslationObject = NULL;
     LibGearFreeJointObject(pList, pSkeleton[jointIndex].pScaleObject);
     pSkeleton[jointIndex].pScaleObject = NULL;
-    for (i = 1; i < numChildren; i++) {
+    for (i = 1; i < jointCount; i++) {
         pChild++;
         if (pChild->pParent == &pSkeleton[jointIndex]) {
-            LibGearTransferJointSubtree(pList, pChild->numChildren, pSkeleton, pTargetSkeleton);
+            LibGearTransferJointSubtree(pList, pChild->jointCountOrIndex, pSkeleton, pTargetSkeleton);
         }
     }
 }
 
 void LibGearTransferJointRenderFlags(ModelJoint* pSkeleton, ModelJoint* pTargetSkeleton) {
     int i;
-    u_short numChildren = pSkeleton->numChildren;
+    u_short jointCount = pSkeleton->jointCountOrIndex;
 
-    for (i = 1; i < numChildren; i++) {
+    for (i = 1; i < jointCount; i++) {
         pSkeleton++;
         pTargetSkeleton++;
 
@@ -4837,7 +4837,7 @@ void LibGearQueueJointTransformCommand(Model* pModel, LibGearJointObjectPool* pL
     }
     if (flags & LIBGEAR_JOINT_FLAG_RECURSE) {
         pChild = pModel->pSkeleton;
-        for (i = 1; i < pModel->pSkeleton->numChildren; i++) {
+        for (i = 1; i < pModel->pSkeleton->jointCountOrIndex; i++) {
             pChild++;
             if (pChild->pParent == pJoint) {
                 LibGearQueueJointTransformCommand(pModel, pList, pChild, flags & 0xFF, mode, objectType, loops,
@@ -4855,7 +4855,7 @@ void LibGearSetJointFlag(Model* pModel, ModelJoint* pJoint, s32 flags) {
 
     if (flags & LIBGEAR_JOINT_FLAG_RECURSE) {
         pChild = pModel->pSkeleton;
-        for (i = 1; i < pModel->pSkeleton->numChildren; i++) {
+        for (i = 1; i < pModel->pSkeleton->jointCountOrIndex; i++) {
             pChild++;
             if (pChild->pParent == pJoint) {
                 LibGearSetJointFlag(pModel, pChild, flags);
@@ -4948,7 +4948,7 @@ void LibGearJointTaskCallback(void* pTaskRaw) {
     gte_stlvnl(&position);
 
     if (pJointTask->useGroundY != 0) {
-        position.y = pJointTask->pModel->ground;
+        position.y = pJointTask->pModel->groundY;
     }
 
     pTask->spriteData.position.x = CONV_FROM_GTE(position.x);
@@ -4999,7 +4999,7 @@ void LibGearSetJointTransform(Model* pModel, ModelJoint* pJoint, u8 flags, s16 x
 
     if (flags & LIBGEAR_JOINT_FLAG_RECURSE) {
         pChild = pModel->pSkeleton;
-        for (i = 1; i < pModel->pSkeleton->numChildren; i++) {
+        for (i = 1; i < pModel->pSkeleton->jointCountOrIndex; i++) {
             pChild++;
             if (pChild->pParent == pJoint) {
                 LibGearSetJointTransform(pModel, pChild, flags, x, y, z);
@@ -5012,7 +5012,7 @@ void LibGearApplyGroundHeight(Model* pModel) {
     VECTOR unk;
     SVECTOR offset;
 
-    offset.vy = pModel->ground;
+    offset.vy = pModel->groundY;
     if (pModel->skipGroundSnap == 0) {
         pModel->pSkeleton->translation.y = offset.vy;
     }
@@ -5089,7 +5089,7 @@ typedef struct {
 typedef struct {
     u32 unk0; // 0x0
     u32* pAnimTables; // pAnimTables[1] is the entry table, pAnimTables[2] the first wad // 0x4
-    Temp8* pSoundBank; // 0x8
+    LibGearTextureAnimation* pSoundBank; // 0x8
 } ModelSource; // Size: 0xC
 
 // The archive entry a gear model is built from
@@ -5104,7 +5104,7 @@ typedef struct {
 void LibGearAllocateTrails(Model* pModel);
 void ModelLoadImageList(void* pImageData, s16 a1, s16 a2, s16 a3, s16 a4, s16 a5, s16 a6);
 void func_80030988(s16 a0, s16 a1, s32 a2, s32 a3);
-void LibGearInitializeCloth(LibGearCloth* pCloth, u16* pCur, s32 gravityBase, s32 scale, s16 offsetX, s16 offsetY, s16 offsetZ, s32 numSections, s16 texX, s16 texY, s16 uWidth, s16 vHeight, s16 clutX, s16 clutY, u8 red0, u8 green0, u8 blue0, u8 red1, u8 green1, u8 blue1);
+void LibGearInitializeCloth(LibGearCloth* pCloth, u16* pCur, s32 gravityBase, s32 scale, s16 offsetX, s16 offsetY, s16 offsetZ, s32 numSpheres, s16 texX, s16 texY, s16 uWidth, s16 vHeight, s16 clutX, s16 clutY, u8 red0, u8 green0, u8 blue0, u8 red1, u8 green1, u8 blue1);
 void ResolveArchiveEntryPointers(void* pTable);
 s32 SoundFindSedsEntry(void* pEntry, s16 bank);
 void SoundAddSedsEntry(void* pEntry);
@@ -5119,7 +5119,7 @@ void LibGearCreateModel(s32 modelSlot, u16 flags, ModelSource* pSource, ModelArc
     Model* pModel;
     ModelResource* pResource;
     ModelFileHeader* pModelFile;
-    Temp8* pSoundBank;
+    LibGearTextureAnimation* pSoundBank;
     u32* pAnimTables;
     void* pImageData;
     u8* pModelStart;
@@ -5266,7 +5266,7 @@ void LibGearCreateModel(s32 modelSlot, u16 flags, ModelSource* pSource, ModelArc
     pModel->numTextures = ((ModelResource*)pCur)->numTextures;
 
     if (pModel->numTextures != 0) {
-        pModel->pTextures = HeapAlloc(pModel->numTextures * sizeof(Temp8), 0x0);
+        pModel->pTextures = HeapAlloc(pModel->numTextures * sizeof(LibGearTextureAnimation), 0x0);
         for (i = 0; i < pModel->numTextures; i++) {
             pModel->pTextures[i].isLoaded = 0;
             pModel->pTextures[i].pPixels = NULL;
@@ -5312,11 +5312,11 @@ void LibGearCreateModel(s32 modelSlot, u16 flags, ModelSource* pSource, ModelArc
             pCur += 2;
 
             for (j = 0; j < numSpheres; j++) {
-                pCloth->pSections[j].vector.pad = *pCur++;
-                pCloth->pSections[j].radius = *pCur++;
-                pCloth->pSections[j].vector.vx = *pCur++;
-                pCloth->pSections[j].vector.vy = *pCur++;
-                pCloth->pSections[j].vector.vz = *pCur++;
+                pCloth->pSpheres[j].vector.pad = *pCur++;
+                pCloth->pSpheres[j].radius = *pCur++;
+                pCloth->pSpheres[j].vector.vx = *pCur++;
+                pCloth->pSpheres[j].vector.vy = *pCur++;
+                pCloth->pSpheres[j].vector.vz = *pCur++;
             }
             i++;
             pCloth++;
@@ -5405,7 +5405,7 @@ void LibGearRenderFrame(MATRIX* pViewMatrix, s32 pLightMatrix, s32* pOT, s32 pac
     }
 
     LibGearTransformLights(g_LibGearModels);
-    SetColorMatrix(D_801E8644);
+    SetColorMatrix(g_LibGearColorMatrix);
 
     for (i = 0; i < MAX_MODELS; i++) {
         if (g_LibGearModels[i] != NULL) {
@@ -5431,7 +5431,7 @@ void LibGearShutdown(void) {
 }
 
 // Frees every resource a model owns and clears its slot. The texture and list
-// entries are arrays of Temp8 / LibGearCloth structs, not byte blobs.
+// entries are arrays of LibGearTextureAnimation / LibGearCloth structs, not byte blobs.
 void LibGearFreeModel(s32 modelIndex) {
     s32 i;
 
@@ -5445,7 +5445,7 @@ void LibGearFreeModel(s32 modelIndex) {
     }
 
     if (g_LibGearModels[modelIndex]->hasSedsEntry != 0) {
-        SoundRemoveSedsEntry(((Temp8*)g_LibGearModels[modelIndex]->pSoundBank1)->pStartPixels);
+        SoundRemoveSedsEntry(((LibGearTextureAnimation*)g_LibGearModels[modelIndex]->pSoundBank1)->pStartPixels);
     }
 
     if (g_LibGearModels[modelIndex]->pModelSource != NULL) {
@@ -5557,7 +5557,7 @@ void LibGearAllocateTrails(Model* pModel) {
         pEntries = HeapAlloc(pModel->numTrails * sizeof(LibGearTrail), 0x0);
         for (i = 0; i < pModel->numTrails; i++) {
             pEntries[i].jointIndex = LIBGEAR_TRAIL_JOINT_NONE;
-            pEntries[i].pVertex = 0;
+            pEntries[i].pQuad = 0;
         }
         pModel->pTrails = pEntries;
     }

@@ -557,7 +557,7 @@ void GearShopMenuCreateGearModel(u8 modelIndex, u8 gearId) {
         &g_Menu->pGearModelArchiveData[modelIndex]->position
     );
 
-    g_LibGearModels[modelIndex]->ground = g_GearShopGearModelGround[gearId];
+    g_LibGearModels[modelIndex]->groundY = g_GearShopGearModelGround[gearId];
     g_LibGearModels[modelIndex]->scale = g_GearShopGearModelScale[gearId];
     g_LibGearModels[1]->pSkeleton->rotation.vy -= 0x400;
     g_LibGearModels[1]->pSkeleton->rotation.vx -= 0x20;
@@ -2541,7 +2541,7 @@ void GearShopMenuInitializeGearView(void) {
     g_Menu->colorMatrix.m[2][1] = 0;
     g_Menu->colorMatrix.m[2][2] = 0;
 
-    D_801E8644 = (s16*)&g_Menu->colorMatrix;
+    g_LibGearColorMatrix = (s16*)&g_Menu->colorMatrix;
     SetBackColor(0x3C, 0x3C, 0x3C);
 
     g_Menu->gfxEnvs[0].otBuffer = g_MenuGfxEnvOtBuffer0[0];

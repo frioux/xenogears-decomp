@@ -2204,7 +2204,7 @@ void GearShopMenuRenderDebugValues(void) {
         values[1] = g_Menu->cameraPosition.vy;
         values[2] = g_Menu->cameraPosition.vz;
         values[3] = g_LibGearModels[1]->pSkeleton->rotation.vy;
-        values[4] = g_LibGearModels[1]->ground;
+        values[4] = g_LibGearModels[1]->groundY;
         values[5] = g_LibGearModels[1]->scale;
 
         g_GearShopDebugPrimCount = 7; // poly count

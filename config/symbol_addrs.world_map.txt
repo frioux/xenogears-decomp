@@ -663,3 +663,4 @@ g_WorldMapSpawnPositionsY = 0x8009A5B6;
 g_WorldMapSpawnPositionsZ = 0x8009A5B8;
 g_WorldMapAreaSpawnPositionsZ = 0x8009A678;
 g_LibGearModels = 0x801E8670;
+g_LibGearColorMatrix = 0x801E8644;

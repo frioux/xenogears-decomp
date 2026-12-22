@@ -1151,3 +1151,4 @@ FieldInitSpriteSheetPrims = 0x800A8BA4;
 LibGearInitialize = 0x801E738C;
 LibGearCreateModel = 0x801E742C;
 g_LibGearModels = 0x801E8670;
+g_LibGearColorMatrix = 0x801E8644;

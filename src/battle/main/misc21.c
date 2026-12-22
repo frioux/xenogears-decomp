@@ -28,7 +28,7 @@ typedef struct {
 } BattleBlockPool; // Size: 0x8
 
 typedef struct {
-    /* 0x0 */ Vertex* pBlocks;
+    /* 0x0 */ LibGearTrailQuad* pBlocks;
     /* 0x4 */ s16 count;
     /* 0x6 */ u16 curIndex;
 } BattleTrailQuadPool; // Size: 0x8
@@ -565,7 +565,7 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pViewMatrix, MATRIX* pLightMat
     BattleModelPartList* pMesh;
     BattleSprite* pSprite;
     BattleSprite* pSprites;
-    Temp8* pTexture;
+    LibGearTextureAnimation* pTexture;
     u16 scale16;
     BattleScratchMatrices* pScratch = (BattleScratchMatrices*)PSX_SCRATCH;
     MATRIX* pRotMatrix = &pScratch->rot;
@@ -965,7 +965,7 @@ s32 BattleUpdateJointObjects(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 
     s32 value;
 
     result = 0;
-    numChildren = pSkeleton->numChildren;
+    numChildren = pSkeleton->jointCountOrIndex;
 
     for (i = 0; i < numChildren; i++, pSkeleton++) {
 
@@ -2048,7 +2048,7 @@ BattleTrailQuadPool* BattleCreateTrailQuadPool(BattleTrailQuadPool* pPool, s32 c
     HeapChangeCurrentUser(HEAP_USER_MASA, NULL);
     pPool->count = count;
     pPool->curIndex = 0;
-    pPool->pBlocks = HeapAlloc((count + 1) * sizeof(Vertex), 0);
+    pPool->pBlocks = HeapAlloc((count + 1) * sizeof(LibGearTrailQuad), 0);
     if (pPool->pBlocks != NULL) {
         BattleResetTrailQuadPool(pPool);
         return pPool;
@@ -2068,7 +2068,7 @@ void BattleFreeTrailQuadPool(BattleBlockPool* pPool) {
 void BattleResetTrailQuadPool(BattleTrailQuadPool* pPool) {
     int i;
     int j;
-    Vertex* pVertex;
+    LibGearTrailQuad* pVertex;
 
     pVertex = pPool->pBlocks;
     for (i = 0; i < pPool->count + 1; i++) {
