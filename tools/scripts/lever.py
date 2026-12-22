@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Look up measured C idioms and blockers in tools/rounds/levers.md.
 
+  lever.py --start        the "Start here" section, whole: read it first
   lever.py <keyword>...   levers matching ALL keywords (heading + keywords + text,
                           case-insensitive); if none match, levers ranked by how many
                           keywords they contain
@@ -14,6 +15,15 @@ import sys
 PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "rounds", "levers.md")
 
 
+START = "Start here"  # its `###` subsections are searched as levers
+
+
+def start_section():
+    """The text of the "Start here" section."""
+    text = open(PATH, encoding="utf-8").read()
+    return re.search(r"^## %s.*?(?=^## )" % START, text, re.M | re.S).group(0).rstrip()
+
+
 def load():
     sections = []  # {title, symptoms, try, levers: [{id, keywords, text, heading}]}
     cur = lever = None
@@ -24,6 +34,11 @@ def load():
             lever = None
         elif cur is None:
             continue
+        elif line.startswith("### ") and cur["title"].startswith(START):
+            title = line[4:].strip()
+            slug = re.sub(r"\W+", "-", title.split("(")[0].lower()).strip("-")
+            lever = {"id": "start-" + slug, "keywords": title.lower(), "lines": [], "heading": cur["title"]}
+            cur["levers"].append(lever)
         elif line.startswith("symptoms:"):
             cur["symptoms"] = line[9:].strip()
         elif line.startswith("try:"):
@@ -52,6 +67,9 @@ def main(argv):
     if not argv or argv[0] in ("-h", "--help"):
         print(__doc__)
         return 0 if argv else 2
+    if argv[0] == "--start":
+        print(start_section())
+        return 0
     sections = load()
     if argv[0] == "--index":
         for s in sections:
