@@ -42,7 +42,7 @@ extern u16 g_BattleActionSlotMask;
 extern s32 g_BattleCurveTargets[];
 extern u8 g_BattleCurveTargetModes[];
 extern s8 BattleTryApplyCondition(u8);
-extern s32 BattleComputeSlotActionAmount();
+extern s16 BattleComputeSlotActionAmount(void);
 extern s32 func_8009D3A0(void);
 extern void func_80096494(u16 *, u16 *, u8 *);
 extern void BattleSetSlotEntryFieldsTo2000(u8);

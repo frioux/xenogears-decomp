@@ -2,6 +2,7 @@
 #include "main/game.h"
 #include "battle/actor.h"
 #include "psyq/libgpu.h"
+#include "battle/menu_row.h"
 
 // Played when the pressed menu event has no command bound to it.
 #define BATTLE_SOUND_MENU_DENIED 0x4F
@@ -37,19 +38,19 @@ extern void BattleSetArchive20Entry3(void);
 extern void BattleReleaseEffectSlotIfChar4(u8);
 extern void BattleWaitForArchiveSync(void);
 extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
-extern void ArchiveReadFileToBuffer(s32 index, void *pBuffer, u32 arg2, u32 flags);
-extern void HeapFree(void *pMem);
-extern void bzero(void *p, s32 n);
+extern s32 ArchiveReadFileToBuffer(s32 index, u8* pBuffer, u32 arg2, u32 flags);
+extern u_int HeapFree(void* pMem);
+extern void* bzero(u_char* pDst, int size);
 extern u8 *g_BattlePulseTrianglePrims;
 extern u8 g_BattleCommandCharIndex;
 extern u8 BattleFindTargetSlotInDirection(u8 arg0, u8 arg1);
 extern void func_80093B08(u8 arg0);
 extern u16 BattleSlotBitMask(u8 arg0);
-extern void BattleBeginAnimTask(u16 arg0);
+extern void BattleBeginAnimTask(u8 *pEntry);
 extern void BattleApplySlotMaskToEffects(u16 arg0);
 extern void BattleAllocCharSlot(u8 arg0);
 extern void BattleResetSlotEffectWords(u8 arg0);
-extern void BattleFinishActorAnimationAndReleaseSlot(u8 arg0);
+extern void BattleFinishActorAnimationAndReleaseSlot(s32 index);
 extern void BattleReleaseCharSlot(u8 arg0);
 extern u8 g_BattleSlotConditions[];
 extern u8 g_BattleSlotReleasedFlags[][BATTLE_ACTOR_SLOT_STRIDE];
@@ -61,15 +62,15 @@ extern void BattleClearFlagC6(void);
 extern void BattleClearSlotFlagsIfChar4(u8 arg0, u8 arg1);
 extern u8 D_800D2C0C[];
 extern void func_8009A2D4(u8 arg0);
-extern void BattleBuildSpritePrimLists(u8 arg0);
+extern void BattleBuildSpritePrimLists(void);
 extern void BattleDrawSlotValueDigitColumns(u8 arg0);
-extern void BattleUpdateFrame(void);
+extern s32 BattleUpdateFrame(void);
 extern u8 BattlePairTargetable(u8 arg0, u8 arg1);
-extern void BattleClearSlotFlag15A1(u8 arg0);
+extern u8 BattleClearSlotFlag15A1(u8 arg0);
 extern void BattleRollActorActionCondition(u8 arg0, u8 *pInfo, u8 *pField);
-extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
+extern s32 GameRandomByteRange(u32 arg0, u32 arg1);
 extern void BattleInitSlotRowsForActor(s32 arg0, s32 arg1);
-extern s32 func_800877E0(s32 arg0, s32 arg1);
+extern s32 func_800877E0(u8 from, u8 to);
 extern void BattleInitActorSlotAnimation(s32 arg0, s32 arg1, s32 arg2, s32 arg3);
 extern s32 BattleAdvanceCommandStep(u8 arg0, u8 arg1);
 extern void BattlePlaySoundWithBaseId(u8 arg0);
@@ -99,19 +100,9 @@ extern u8 BattleRunTwoSlotCommandMenu(u8 arg0);
 extern u8 BattleRunQueuedSlotCommands(u8 arg0);
 extern void BattleActivateSelectedCommand(u8 arg0);
 
-typedef struct {
-    /* 0x00 */ u8 unk0[0x10];
-    /* 0x10 */ u8 statDigits[3][4];
-    // One word per command: the character's command bit for it, so nonzero means
-    // the slot may use it. The menu handlers test one word per menu event.
-    /* 0x1C */ u16 commandFlags[16];
-    /* 0x3C */ u8 targetSlot; // the slot this one targets, 0xFF for none
-    /* 0x3D */ u8 unk3D[0x3];
-} BattleActorSlot; // Size: 0x40
-
 // 0x2F8-byte block of actor slots plus the slot menu state that follows them.
 typedef struct {
-    /* 0x000 */ BattleActorSlot slot[0xB];
+    /* 0x000 */ BattleSlotMenuRow slot[0xB];
     /* 0x2C0 */ u8 unk2C0[0x4];
     /* 0x2C4 */ u8 queuedActionIds[0x7]; // 0xFF for no entry; BattleRunQueuedSlotCommands passes each to BattleBeginActorAction
     /* 0x2CB */ u8 unk2CB;

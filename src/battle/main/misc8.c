@@ -1,5 +1,6 @@
 #include "common.h"
 #include "main/game.h"
+#include "battle/state.h"
 
 // The battle script command these functions are handed (the pointer
 // BattleExecScriptOpcode switched on): the opcode at +0, then the slot to store
@@ -20,29 +21,6 @@ typedef struct {
     /* 0x30 */ u8 pad30[0x10]; // the head of the next slot's record, untouched here
 } BattleSlotRow; // Size: 0x40
 
-// One of the 0x170-byte battle slot entries, seen from g_BattleSlotEntriesBase (the
-// entry 0x4C in): the character record's hp at +0 and the state block's scaled hp at
-// +0xB8 are the two words the slot pickers minimise. The same bytes are
-// BattleTableEntry and its BattleSlotState (at +0x58 here) in include/battle/actor.h,
-// whose base is g_BattleWorkBlock; the spans left unk below are its unk57/unk61/unk90.
-typedef struct {
-    /* 0x000 */ u16 hp;
-    /* 0x002 */ u16 maxHp; // BattleResetActorStatDisplay copies it over hp
-    /* 0x004 */ u16 mp;
-    /* 0x006 */ u16 maxMp;
-    /* 0x008 */ u8 unk8[2];
-    /* 0x00A */ u8 tag;
-    /* 0x00B */ u8 unkB[0x23];
-    /* 0x02E */ u16 conditionFlags; // g_BattleSlotStatusRows is this word's own base
-    /* 0x030 */ u16 flags;
-    /* 0x032 */ u8 unk32[0x22];
-    /* 0x054 */ u8 gearId; // the gear the slot's character has equipped
-    /* 0x055 */ u8 unk55[0x63];
-    /* 0x0B8 */ u32 scaledHp;
-    /* 0x0BC */ u32 scaledMaxHp; // written with scaledHp by BattleSlotArgsStoreDwordFromReg, the pair func_80072F38 takes ratios of
-    /* 0x0C0 */ u8 unkC0[0xB0];
-} BattleSlotEntry; // Size: 0x170
-
 // Per-slot "can be picked" flag the slot-picking loops gate on, one 8-byte
 // record per battle slot.
 typedef struct {
@@ -50,21 +28,8 @@ typedef struct {
     /* 0x1 */ u8 unk1[7];
 } BattleSlotFlag; // Size: 0x8
 
-// Per-slot tag record: tag at +0, flag byte at +3, the slot's position at +0xA
-// (g_BattleSlotPositions is this +0xA, declared as the x/y row misc12.c reads).
-typedef struct {
-    /* 0x0 */ u8 tag;
-    /* 0x1 */ u8 unk1[2];
-    /* 0x3 */ u8 flags;
-    /* 0x4 */ u8 unk4[6];
-    /* 0xA */ u16 x;
-    /* 0xC */ u16 y;
-    /* 0xE */ u8 unkE[0xE];
-} BattleSlotRecord; // Size: 0x1C
-
 extern BattleSlotRow g_BattleSlotRows[];
-extern BattleSlotEntry g_BattleSlotEntriesBase[];
-extern BattleSlotRecord g_BattleSlotRecords[];
+extern BattleSlotStatEntry g_BattleSlotEntriesBase[];
 extern s16 g_BattleSlotCountdownTimers[];
 extern s16 D_800D2E0C[];
 extern u8 g_BattleRowStatValues[];
@@ -423,7 +388,7 @@ void BattlePickCharSlotByEntryFlags(BattleSlotArgs **ppArgs, u8 row) {
         u32 flags;
 
         if (tried == 0) {
-            flags = g_BattleSlotEntriesBase[idx].flags;
+            flags = g_BattleSlotEntriesBase[idx].activeEffects[0].active;
             if ((flags & 0x8000) && (flags & 0x4002) == 0) {
                 pLoopRow[(*ppArgs)->slot] = BattleSlotBitMask(idx);
                 break;
@@ -437,7 +402,7 @@ void BattleStoreCharSlotFlagsC000ClearCount(BattleSlotArgs **ppArgs, u8 row) {
     s32 i;
 
     for (i = 0; i < 3; i++) {
-        if ((g_BattleSlotEntriesBase[i].flags & 0xC000) == 0) {
+        if ((g_BattleSlotEntriesBase[i].activeEffects[0].active & 0xC000) == 0) {
             count++;
         }
     }
@@ -448,7 +413,7 @@ void BattleStoreActorSlotFlagsC000ClearCount(BattleSlotArgs **ppArgs, u8 row) {
     s32 i;
 
     for (i = 3; i < 0xB; i++) {
-        if (g_BattleSlotEnabledFlags[i] != 0 && (g_BattleSlotEntriesBase[i].flags & 0xC000) == 0 && g_BattleSlotRecords[i].flags == 0) {
+        if (g_BattleSlotEnabledFlags[i] != 0 && (g_BattleSlotEntriesBase[i].activeEffects[0].active & 0xC000) == 0 && g_BattleSlotRecords[i].flags == 0) {
             count++;
         }
     }

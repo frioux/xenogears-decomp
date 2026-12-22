@@ -1,5 +1,6 @@
 #include "common.h"
 #include "battle/actor.h"
+#include "battle/state.h"
 
 // One slot of the per-slot operator register block at g_BattleSlotRegs (stride 0x40):
 // the same arguments in 32-, 16- and 8-bit form (see src/battle/main/misc9.c, whose
@@ -44,27 +45,19 @@ typedef struct {
     /* 0x1 */ u8 unk1[7];
 } BattleSlotFlag; // Size: 0x8
 
-// One of the 0x1C-byte per-slot tag records at g_BattleSlotRecords; only the tag
-// byte is read here (misc8.c names the rest of the record).
-typedef struct {
-    /* 0x0 */ u8 tag;
-    /* 0x1 */ u8 unk1[0x1B];
-} BattleSlotRecord; // Size: 0x1C
-
-extern BattleSlotRecord g_BattleSlotRecords[];
 extern BattleSlotRow g_BattleSlotRows[];
 extern u16 g_BattleSlotWordRegs[][BATTLE_SLOT_REG_ROW_HALFWORDS];
 extern BattleSlotFlag g_BattleSlotFlags[];
 extern u8 g_BattleSlotByteRegs[][BATTLE_SLOT_REG_ROW_BYTES];
 extern BattleTableEntry g_BattleSlotStatusRows[];
 extern u8 D_800CD1B2[];
-extern u8 BattleSlotFlagsC000Clear(u8 arg0);
+extern u32 BattleSlotFlagsC000Clear(u8 arg0);
 extern u16 BattleStatusBitMask(u8 arg0);
-extern s32 BattleFindFirstFlagTableMatch(u16 arg0);
+extern u8 BattleFindFirstFlagTableMatch(u16 arg0);
 extern void BattleResetSlotDisplayValues(u8 *arg0);
-extern u8 BattleSlotFlagsC002ClearRecordIdle(u8 arg0, u8 arg1);
-extern s32 BattleSlotWordVarGetSet(u8 arg0, u8 arg1, s32 arg2, s32 arg3);
-extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
+extern u32 BattleSlotFlagsC002ClearRecordIdle(u8 arg0, u8 arg1);
+extern u16 BattleSlotWordVarGetSet(u8 slot, u8 reg, u16 value, u8 get);
+extern s32 GameRandomByteRange(u32 arg0, u32 arg1);
 extern u16 BattleSlotBitMask(u8 arg0);
 
 void BattleStoreActorSlotFlagMask(BattleCommand **ppCmd, u8 arg1) {

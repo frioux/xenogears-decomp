@@ -2,6 +2,7 @@
 #include "psyq/libgpu.h"
 #include "battle/battle_work.h"
 #include "battle/actor.h"
+#include "battle/state.h"
 
 // Size of the pool BattleAllocPacketPrimitives hands out (g_BattleGraphicsWork's
 // pPacketPrims): the 0x50-byte POLY_FT4 pairs BattleInitPacketPrimitives fills,
@@ -69,19 +70,6 @@ typedef struct {
     /* 0x02 */ u8 unk2[6];
 } BattleCommandTile; // Size: 0x8
 
-// One 0x48-byte row of the command record table at g_BattleCommandRecords, as the
-// queueing tail of this unit writes it: the actor slot at +0xD, the word the
-// command carries at +0x24 and the command byte at +0x31.
-typedef struct {
-    /* 0x00 */ u8 unk0[0xD];
-    /* 0x0D */ u8 actorSlot;
-    /* 0x0E */ u8 unkE[0x16];
-    /* 0x24 */ u16 param;
-    /* 0x26 */ u8 unk26[0xB];
-    /* 0x31 */ u8 command;
-    /* 0x32 */ u8 unk32[0x16];
-} BattleCommandRecord; // Size: 0x48
-
 // One row of a battle sub-image: 198 halfwords of texels, uploaded as a 198x1
 // RECT because StoreImage takes its size from the rect.
 #define BATTLE_SUB_IMAGE_ROW_HALFWORDS 198
@@ -125,7 +113,6 @@ extern u8 *g_BattleSpriteArchive;
 extern BattleGraphicsWork *g_BattleGraphicsWork;
 extern u8 *g_BattleCommandQueue;
 extern BattleWork *g_BattleDisplayState;
-extern BattleCommandRecord g_BattleCommandRecords[];
 extern BattleCommandTile g_BattleCommandTiles[];
 extern s32 g_SystemSemiTransMode;
 extern u8 g_BattleSlotEnabledFlags[];
@@ -142,13 +129,13 @@ extern s32 BattleAllocHeapBlock(s32, s32);
 extern s32 GetStringEntryFromBank12(s32);
 extern u16 BattleSelectActionRow(s32, s32);
 extern void BattleInitPacketPrimitives(void);
-extern void HeapFree(void *pMem);
+extern u_int HeapFree(void* pMem);
 extern u8 *GetStringEntry(u8 *, s32);
 extern s32 SystemRenderStringEntry(u8 *, void *, s32, s32);
 extern void BattleLoadImageAndSync(RECT *, u_long *);
 extern void ResourceHelperGetTexCoords(void *, u32, s32 *, s32 *, s32 *, s32 *, s32 *, s32 *);
-extern void bzero(void *p, s32 n);
-extern void BattleInitSlotGraphics(s32 arg0, u16 arg1, u16 arg2, u16 arg3, u16 arg4, u8 arg5, u8 arg6);
+extern void* bzero(u_char* pDst, int size);
+extern void BattleInitSlotGraphics(s32 arg0, s32 arg1, s32 arg2, s32 arg3, u16 arg4, u8 arg5, u8 arg6);
 extern void *BattleAllocTextBuffer(s32 arg0);
 extern u8 D_800D36C0[];
 extern u8 g_BattleTextSlotBuffers[];

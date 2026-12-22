@@ -4,6 +4,7 @@
 #include "battle/actor.h"
 #include "battle/battle_work.h"
 #include "system/controller.h"
+#include "battle/state.h"
 
 // The status and slot mask tables hold one entry per bit of a u16 mask word.
 #define BATTLE_MASK_BIT_COUNT 16
@@ -105,7 +106,6 @@ extern s32 g_BattleLerpStartY;
 extern s32 g_BattleLerpTargetY;
 extern u8 g_BattleLerpDone;
 extern BattleActorAnimFlags* D_800D32F8[];
-extern u8 g_BattleStateWork[];
 extern void func_801DF270(void);
 extern void func_801DF4C0(void);
 extern u8 D_800D2C36;
@@ -926,7 +926,7 @@ void BattleUpdatePauseAndEffectTimers(u8 arg0) {
         return;
     }
     done = 1;
-    pWork = g_BattleStateWork;
+    pWork = (u8 *)&g_BattleStateWork;
     pSlot = D_800D32F8;
     offset = 0;
     do {

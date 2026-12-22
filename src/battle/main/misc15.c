@@ -1,5 +1,6 @@
 #include "common.h"
 #include "main/game.h"
+#include "battle/state.h"
 
 // The sound the battle menu plays when it refuses an input; battle/main/misc12 holds the same
 // define for the units that do not include include/battle/actor.h either.
@@ -94,12 +95,12 @@ extern BattleDisplayState *g_BattleDisplayState;
 extern u8 g_BattleSoundEnabled;
 extern int ArchiveDataSync(void);
 extern void BattlePlaySoundWithBaseId(u8 arg0);
-extern void BattleUpdateFrame(void);
+extern s32 BattleUpdateFrame(void);
 extern void BattleFreePacketPrimitives(void);
 extern void BattleClearFlagC6(void);
-extern void BattleFreeSlotBuffers(s32 arg0);
+extern void BattleFreeSlotBuffers(u8 arg0);
 extern u16 BattleSlotBitMask(u8 arg0);
-extern void BattleBeginAnimTask(u16 arg0);
+extern void BattleBeginAnimTask(u8 *pEntry);
 extern void BattleApplySlotMaskToEffects(u16 arg0);
 extern u16 BattleMaskHasSlotBit(u16 arg0, u8 arg1);
 extern u16 BattleSlotBitMaskInverted(u8 arg0);
@@ -126,17 +127,7 @@ typedef struct {
 extern BattleCommandEntry g_BattleCommandEntries[];
 extern u8 g_BattleCommandGridAltUses[];
 extern u8 g_BattleCommandGridAltIds[];
-// One 0x48-byte row of the command record table g_BattleCommandRecords: the slot mask the
-// queued command covers at +0. src/battle/main/misc13 declares the rest of the same record
-// (the actor slot at +0xD, the argument word at +0x24 and the command byte at +0x31, which
-// this unit reaches through g_BattleCommandCodes / g_BattleCommandSlotIds).
-typedef struct {
-    /* 0x00 */ u16 slotMask;
-    /* 0x02 */ u8 unk2[0x46];
-} BattleCommandRecord; // Size: 0x48
-
-extern BattleCommandRecord g_BattleCommandRecords[];
-extern u8 BattleRunTargetSlotSelection(u16 arg0, u8 arg1, s32 arg2);
+extern u8 BattleRunTargetSlotSelection(u16 arg0, u8 arg1, u8 arg2);
 extern s32 BattleIsCharacterInParty(s32 arg0);
 extern s32 BattleMaskHasStatusBit(s32 mask, u8 idx);
 extern void BattleFillPartySlotWeaponRecord(u8 arg0);
@@ -161,10 +152,10 @@ extern void BattleQueueCommandFE(u8 arg0);
 extern void BattleApplySlotCurveAndStep(u8 arg0);
 extern void BattleBeginActorAction(u8 arg0, u16 arg1, u16 arg2);
 extern s32 BattleFindMinValueOtherSlot(u8 arg0);
-extern void BattleInitActorSlotAnimation(s32 arg0, u8 arg1, s32 arg2, s32 arg3);
+extern void BattleInitActorSlotAnimation(s32 arg0, s32 slot, s32 arg2, s32 arg3);
 extern u8 func_8008C81C(u8 arg0);
 extern void BattleNoOpCallback(s32 arg0, s32 arg1);
-extern void func_800877E0(u8 arg0, u8 arg1);
+extern s32 func_800877E0(u8 from, u8 to);
 extern void func_80087EDC(u8 arg0, u8 arg1);
 extern void BattleSetupActorSlotDisplay(u8 arg0);
 extern u8 D_800C4928;
@@ -404,7 +395,7 @@ extern u8 g_BattleMenuEvent;
 extern u8 g_BattleCursorScrollState;
 extern s32 g_BattleCursorScrollY;
 extern u8 BattleTrySpendSlotActionBudget(u8 arg0, u8 arg1, u8 arg2);
-extern void BattleInitSlotGraphics(s32 arg0, u16 arg1, u16 arg2, u16 arg3, u16 arg4, u8 arg5, u8 arg6);
+extern void BattleInitSlotGraphics(s32 arg0, s32 arg1, s32 arg2, s32 arg3, u16 arg4, u8 arg5, u8 arg6);
 extern void func_80091064(u8 arg0);
 extern void BattleInitPulseTrianglePrims(void);
 extern void BattleDrawCharStatusIfFlagged(u8 arg0, char arg1, u8 arg2);

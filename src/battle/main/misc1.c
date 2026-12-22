@@ -2,6 +2,7 @@
 #include "psyq/libgpu.h"
 #include "battle/actor.h"
 #include "battle/battle_work.h"
+#include "battle/state.h"
 
 typedef struct {
     /* 0x0 */ u8 unk0;
@@ -60,14 +61,6 @@ typedef struct {
     /* 0x2EB */ u8 charRedrawFlags[3]; // per party slot: copied into BattleWork.slotMarks
 } BattleCommandQueueState; // Size: 0x2F8
 
-// One 0x48-byte row of the command record table at g_BattleCommandRecords
-// (0x800C4000), as in misc13.c's view of it.
-typedef struct {
-    /* 0x00 */ u8 unk00[0x31];
-    /* 0x31 */ u8 command; // BATTLE_COMMAND_NONE when the row holds no command
-    /* 0x32 */ u8 unk32[0x16];
-} BattleCommandRecord; // Size: 0x48
-
 extern u8 g_BattleOverlayEnabled;
 extern u8 g_BattleExitState;
 // The same byte again as an array: its decay is a real address value, so cc1 keeps
@@ -77,7 +70,6 @@ extern s32 *g_BattleAudioManager;
 extern BattleCommandQueueState *g_BattleCommandQueue;
 extern BattleWork *g_BattleDisplayState;
 extern u8 g_BattleTextSlotVisible[];
-extern BattleCommandRecord g_BattleCommandRecords[];
 extern s32 g_BattleOverlayHeapBlock1;
 extern s32 g_BattleOverlayHeapBlock2;
 extern s32 *g_DebuggerState;
@@ -93,7 +85,7 @@ extern void func_801E879C(s32);
 extern void func_8028022C(void);
 extern void func_800BE790(void);
 extern void SoundSetAudioManagerVolumeWithFade(s32 *, s32, s32);
-extern void ArchiveReadFileToBuffer(s32, void *, u32, u32);
+extern s32 ArchiveReadFileToBuffer(s32 index, u8* pBuffer, u32 arg2, u32 flags);
 extern u8 g_BattleWaitSkipFlag;
 extern u16 g_BattleActionSlotMask;
 extern u16 g_BattleSlotFlag8000Mask;
@@ -130,12 +122,12 @@ extern u8 g_BattleCommandTiles;
 extern void BattleResetActorStatDisplay(u8);
 extern void func_80071B94(u8);
 extern u16 BattleSelectActionRow(s32, s32);
-extern void BattleSetSlotFlagB4(s32);
-extern void BattleClearSlotFlagB4(s32);
+extern void BattleSetSlotFlagB4(u8 arg0);
+extern void BattleClearSlotFlagB4(u8 arg0);
 extern s32 SystemRenderStringEntry(u8 *, void *, s32, s32);
 extern void BattleLoadImageAndSync(RECT *, u_long *);
 extern void BattleClearSlotCurveState(void);
-extern void BattleDecrementSlotConditionTimers(u8);
+extern u16 BattleDecrementSlotConditionTimers(u8 slot);
 extern void BattleScriptResetActorState(u8, u16);
 extern void BattleApplySlotMaskToEffects(u16);
 extern void BattleRunActiveSlotScripts(void);
@@ -228,7 +220,6 @@ extern u8 g_BattleLastMenuEvent;
 extern u8 g_BattleSoundEnabled;
 extern u8 g_BattleDisplayMode;
 extern s32 *g_BattleSlotParamTable;
-extern s32 *g_BattleStateWork;
 extern u8 g_BattleResumeAudioFadePending;
 extern u8 g_DebugPageIndex;
 extern u8 D_800C3D44;
@@ -255,16 +246,16 @@ extern BattleSlotLimits g_BattlePartyConditionMasks[3];
 
 extern void *bzero(u8 *, s32);
 extern void *memmove(u8 *, u8 *, s32);
-extern void ArchiveSetIndex(s32, s32);
+extern int ArchiveSetIndex(int directoryIndex, int entryIndex);
 extern void ArchiveCdDataSync(s32);
-extern void HeapFree(void *);
+extern u_int HeapFree(void* pMem);
 extern void func_801E0A34(void);
 extern void BattleLoadStage(s32);
 extern void BattleInitStageDisplay(s32);
-extern void BattleStartScreenFade(s32, u8, u8, u8, u8);
+extern void BattleStartScreenFade(s32 frames, s32 abr, u8 r, u8 g, u8 b);
 extern s32 *SoundCreateAndPlayAudioManager(u8 *, s32, s32);
 extern void func_80077990(void);
-extern void BattleBeginAnimTask(u16);
+extern void BattleBeginAnimTask(u8 *pEntry);
 extern void BattleInitTextSlotGraphics(void);
 extern void SoundStopElementsForSoundFile(s32 *);
 extern void SoundRemoveSedsEntry(s32 *);
@@ -395,7 +386,7 @@ void BattleRunScene(void) {
         g_BattleAudioManager = SoundCreateAndPlayAudioManager(g_SoundBankLoadBuffer, 0x7F, 0);
     }
     g_BattleSlotParamTable = g_SystemStreamedFileData;
-    g_BattleStateWork = g_SystemStreamedFileData;
+    g_BattleStateWork.pStreamedData = (s32 *)g_SystemStreamedFileData;
     func_80077990();
     animFlags = g_BattleStateFlags;
     g_BattleCountdownsEnabled = 1;
@@ -761,19 +752,7 @@ void func_80071B94(u8 arg0) {
     g_BattleCountdownsEnabled = 1;
 }
 
-/* 72.24% - body is exact except the flag store: gcc hoists `li s3,1` out of the
-   loop (loop.c invariant) and then schedules the g_BattleDisplayState store before the sh,
-   costing a callee-saved reg and a 40-byte frame vs the original 32; the original
-   re-materialises `li v0,1` inside the block. Tried: plain g_BattleDisplayState[i + 0x7C]
-   (index-first addu), g_BattleDisplayState->slotMarks[i] (base-first addu, now
-   identical - the cast is needed since g_BattleDisplayState became a typed pointer),
-   store order before/after *pDst = *pSrc (no effect), pFlag pointer local.
-   The pointer pair pDst = g_BattleSlotCountdownTimers, pSrc = pDst - 0xB reproduces the original
-   addiu s2,s1,-0x16 exactly. */
-/* 72.36% park note kept below:
-   gcc's loop.c hoists `li s3,1` for the flag store into a callee-saved register,
-   so the frame is 0x28 instead of 0x20 and the g_BattleDisplayState load lands after
-   the sh instead of before the lhu. */
+// Clears the countdown of, and marks, each party slot flagged in g_BattleCommandCellFlags.
 void BattleApplyCommandCellFlags(void) {
     s32 i;
 

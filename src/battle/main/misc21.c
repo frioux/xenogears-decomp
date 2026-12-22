@@ -161,7 +161,7 @@ extern void BattleResetSpritePool(BattleSpritePool* pPool);
 extern s32 BattleFreeBlock(BattleBlockPool* pPool, BattleBlock* pBlock);
 extern u32 ModelResolvePointers(void* pModel);
 extern void ModelPartFreeLightData(void* pLightData);
-extern void ModelRenderPacket(void* pPart, void* pPacket, u_long* pOT, int flags);
+extern int ModelRenderPacket(ModelPart* pModelPart, void* pPacket, u32* pOt, u32 renderMode);
 extern void ModelAllocatePackets(ModelPart* pPart, void** ppPacket, void** ppPacketCopy);
 extern void ModelInitializePacket(ModelPart* pPart, void* pPacket, s32 packetIndex);
 extern void ModelPacketSetBaseTexPage(s16 x, s16 y);

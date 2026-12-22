@@ -6,13 +6,13 @@
 #include "psyq/inline_c.h"
 #include "system/animation.h"
 #include "system/temp_stack.h"
+#include "battle/sprite.h"
+#include "battle/state.h"
 
 // The screen radius the slot projection keeps the group inside: under it the frame uses
 // the projection's own distance, over it the distance is scaled by radius / this.
 #define BATTLE_ANIM_RADIUS_MAX 120
 
-// Where the render/pad state block starts inside g_BattleStateWork.
-#define BATTLE_RENDER_STATE_OFFSET 0x8000
 
 // The 0x20-byte timer work-list task BattleQueueActorSlotTask and BattleAnimTaskAllocArchiveEntry
 // queue (TimerWorkListAllocateTask payload 4): a work-list entry followed by the
@@ -37,7 +37,7 @@ extern u8 g_BattleAnimCommandsSuppressed;
 extern u8 D_800C3688;
 
 extern void BattleSetAnimState(s32);
-extern void HeapFree(void *pMem);
+extern u_int HeapFree(void* pMem);
 extern void WorkListRemoveTask(void *pEntry);
 extern void TimerWorkListRemoveTask(void *pEntry);
 extern void func_8001F6B0(u8 *pEntry);
@@ -47,7 +47,7 @@ extern void SpriteSetIVec3(IVEC3 *pVector, s32 x, s32 y, s32 z);
 extern s32 BattleGetActorHeight(s32 arg0);
 extern s32 g_GfxOTDepthShift;
 extern MATRIX g_BattleViewMatrix;
-extern void TimerWorkListSetTaskCallback(void *pEntry, void *pCallback);
+extern void TimerWorkListSetTaskCallback(WorkListEntry* pTask, WorkListCallback_t callback);
 extern void func_800A9540(s32 arg0);
 extern void func_800BB620(BattleAnimWorkTask *pTask);
 extern void func_800BB6E0(BattleAnimWorkTask *pTask);
@@ -73,7 +73,7 @@ extern u16 g_BattleAnimGroupStatesB[];
 extern void WorkListsRemoveEntriesForData(void *pTask);
 extern void AnimScriptTick(SpriteData *pSprite);
 extern void SpriteApplyMovementStep(SpriteData *pSprite);
-extern void WorkListTaskSetOnFreeCallback(void *pEntry, void *pCallback);
+extern void WorkListTaskSetOnFreeCallback(WorkListEntry* pTask, WorkListCallback_t callback);
 extern u16 D_800C3CDC;
 extern u16 D_80059454;
 extern IVEC3 g_BattleAnimPositionGroupA;
@@ -82,8 +82,7 @@ extern void func_800BC460(u32 actorMask);
 extern s32 g_BattleAnimState;
 extern void func_800BB350(u32 slot);
 extern void BattleActorSyncPositionFromModel(AnimTask *pTask);
-extern AnimTask *WorkListsAddTasks(u32 allocSize, void *pData, void *pTimerCallback,
-                                  void *pWorkCallback, void *pOnFreeCallback);
+extern WorkListEntry* WorkListsAddTasks(u_int allocSize, void* pData, WorkListCallback_t pTimerCallback, WorkListCallback_t pWorkCallback, WorkListCallback_t pOnFreeCallback);
 extern void func_80023804(SpriteData *pSprite);
 extern void SpriteInitBaseWithInternalStorage(SpriteData *pSprite);
 extern void SpriteSetScale(SpriteData *pSprite, s16 scale);
@@ -97,7 +96,6 @@ extern SVECTOR g_BattleSlotVectorsB;
 extern SVECTOR D_800C3730;
 extern SVECTOR g_BattleDrawScaleX;
 extern u8 g_BattleSlotDrawSuppressed;
-extern u8 g_BattleStateWork[];
 
 extern IVEC3 *g_BattleAnimSweepPos;
 extern s32 g_BattleAnimSweepRadius;
@@ -117,14 +115,6 @@ typedef struct {
 
 extern BattleAnimFrame g_BattleAnimFrame;
 
-// The battle work block g_BattleStateWork + 0x8000 starts (misc29's BattleRenderState);
-// only the two words this function feeds the draw call are carried here.
-typedef struct {
-    /* 0x000 */ u8 unk0[0xC54];
-    /* 0xC54 */ s32 unkC54;
-    /* 0xC58 */ u8 unkC58[0x2C];
-    /* 0xC84 */ s32 unkC84;
-} BattleDrawState; // Size: 0xC88
 
 // The three actor-slot spawn positions the slot allocator hands out, one pair each.
 typedef struct {
@@ -152,28 +142,6 @@ typedef struct {
     /* 0xA8 */ u32 flags_0xA8;
     /* 0xAC */ u32 flags_0xAC;
 } BattleActorSprite; // Size: 0xB0
-// The 0x1C-byte per-slot records at the head of g_BattleStateWork, as this unit
-// reads them: the slot's spawn point in whole screen units.
-typedef struct {
-    /* 0x00 */ u8 unk0[0x7];
-    /* 0x07 */ u8 unk7; // nonzero: the slot is skipped by the frame fit
-    /* 0x08 */ u8 unk8; // nonzero: the slot's height is projected as well
-    /* 0x09 */ u8 unk9[0x5];
-    /* 0x0E */ u16 x;
-    /* 0x10 */ u16 z;
-    /* 0x12 */ u8 unk12[0xA];
-} BattleSlotWorkRow; // Size: 0x1C
-
-// The actor slot of a battle sprite is one 4-bit field that straddles the flag words at
-// 0xA8 and 0xAC.
-typedef struct {
-    /* 0x00 */ u32 unk0[0x2A];
-    /* 0xA8 */ u32 unkA8_0 : 30;
-    /* 0xAB */ u32 slot : 4 __attribute__((packed));
-    /* 0xAC */ u32 unkAC_2 : 30;
-} SpriteSlotView; // Size: 0xB0
-
-#define SPRITE_SLOT(pSprite) (((SpriteSlotView *)(pSprite))->slot)
 
 // The three position halves go through TWO temporaries: the first load lands in $v1
 // because $v0 still holds the height, and a single temp shared by all three costs the
@@ -215,15 +183,15 @@ void BattleFreeActorSpriteTask(u8 *pEntry) {
 // Creates the sprite of an empty actor slot, standing at the slot's spawn point.
 
 void func_800BB350(u32 slot) {
-    u8 *pBase;
+    BattleStateWork *pWork;
     AnimTask *pTask;
     SpriteData *pSprite;
     u8 saved;
     s32 scale;
     s32 dx;
     s32 dy;
-    pBase = g_BattleStateWork;
-    if (*(SpriteData **)(pBase + slot * 4 + 0x8C8C) != NULL) {
+    pWork = &g_BattleStateWork;
+    if (pWork->slotSprites[slot] != NULL) {
         return;
     }
     saved = g_FlagTimerWorkListAdds;
@@ -246,16 +214,16 @@ void func_800BB350(u32 slot) {
     // sprite's own scale below; the first store is dead but is in the object
     scale = 0x2000;
     pSprite->field_0x82 = g_GfxWorkListCapacity;
-    pSprite->position.x = ((BattleSlotWorkRow *)(pBase + slot * 0x1C))->x << 16;
-    pSprite->position.z = ((BattleSlotWorkRow *)(pBase + slot * 0x1C))->z << 16;
+    pSprite->position.x = pWork->slots[slot].x << 16;
+    pSprite->position.z = pWork->slots[slot].z << 16;
     pSprite->position.y = 0;
     pSprite->field_0x36 = BattleGetActorHeight(slot);
     pSprite->field_0x38 = (u16)pSprite->field_0x36 / 2;
     pSprite->field_0x82 = scale;
     SpriteSetScale(pSprite, scale);
     pSprite->pVramData = &g_SpriteAnimPackageDirs5;
-    *(SpriteData **)(pBase + slot * 4 + 0x8C8C) = pSprite;
-    *(AnimTask **)(pBase + slot * 4 + 0x8CB8) = pTask;
+    pWork->slotSprites[slot] = pSprite;
+    pWork->slotEffects[slot] = pTask;
     pSprite->pSpecialAnimFile = NULL;
     pSprite->pDefaultAnimFile = NULL;
     g_FlagTimerWorkListAdds = saved;
@@ -378,18 +346,9 @@ void BattleBuildMatrixFromThreeVectors(MATRIX *pMatrix, SVECTOR *pA, SVECTOR *pB
     PopMatrix();
 }
 // Rebuilds the battle view matrix from the three slot vectors, nudges its translation by the
-// draw scale, then hands it to the slot draw with the render state's depth and prim index.
-//
-// Two spellings here are load-bearing. The render state is reached in two steps
-// (u8 base, then base + BATTLE_RENDER_STATE_OFFSET) because one expression folds 0x8000 into
-// the symbol's la addend (220 bytes, 55 insns), and the two state words are read inline in the
-// call rather than through locals: with locals, the work base and the 0x8000 constant swap
-// registers against retail (89.98), while the call's own argument expansion gives retail's
-// base->$v1 / constant->$v0 and its load placement.
+// draw scale, then hands it to the slot draw with the state block's ordering table and buffer.
 void BattleDrawSlotVectors(void) {
     s32 *pViewTrans;
-    u8 *pStateBase;
-    BattleDrawState *pState;
 
     BattleBuildMatrixFromThreeVectors(&g_BattleViewMatrix, &g_BattleSlotVectors, &g_BattleSlotVectorsB,
                                       &D_800C3730);
@@ -400,9 +359,7 @@ void BattleDrawSlotVectors(void) {
     pViewTrans[0xE] += g_BattleDrawScaleX.vy;
     pViewTrans[0xF] += g_BattleDrawScaleX.vz;
     if (g_BattleSlotDrawSuppressed == 0) {
-        pStateBase = g_BattleStateWork;
-        pState = (BattleDrawState *)(pStateBase + BATTLE_RENDER_STATE_OFFSET);
-        func_800A4654(&g_BattleViewMatrix, NULL, NULL, pState->unkC54, pState->unkC84,
+        func_800A4654(&g_BattleViewMatrix, NULL, NULL, (s32)g_BattleStateWork.pOt, g_BattleStateWork.bufferIndex,
                       &g_BattleSlotVectors, &g_BattleSlotVectorsB, 0x1000);
     }
 }
@@ -693,12 +650,6 @@ void BattleSetAnimTaskShort(s16 value) {
     D_800C3740 = value;
 }
 
-// The battle sprite of each actor slot, at the tail of g_BattleStateWork.
-typedef struct {
-    /* 0x0000 */ u8 unk0[0x8C8C];
-    /* 0x8C8C */ SpriteData *sprites[BATTLE_ACTOR_SLOT_COUNT];
-} BattleSpriteSlots; // Size: 0x8CB8
-
 static inline void BattleCopyVector(SVECTOR *pDst, SVECTOR *pSrc) {
     pDst->vx = pSrc->vx;
     pDst->vy = pSrc->vy;
@@ -742,8 +693,8 @@ void func_800BC460(u32 actorMask) {
     distance = 0;
     g_BattleAnimStateId = actorMask;
     for (i = 0, spriteCount = 0, bit = actorMask; i != BATTLE_ACTOR_SLOT_COUNT; i++, bit >>= 1) {
-        if ((bit & 1) != 0 && ((BattleSlotWorkRow *)g_BattleStateWork)[i].unk7 == 0) {
-            pSprite = ((BattleSpriteSlots *)g_BattleStateWork)->sprites[i];
+        if ((bit & 1) != 0 && g_BattleStateWork.slots[i].flags == 0) {
+            pSprite = g_BattleStateWork.slotSprites[i];
             if (pSprite != NULL) {
                 spriteCount++;
                 total.vx += pSprite->position.x >> 1;
@@ -763,8 +714,8 @@ void func_800BC460(u32 actorMask) {
     maxY = minY = total.vy;
 
     for (i = 0, bit = actorMask; i != BATTLE_ACTOR_SLOT_COUNT; i++, bit >>= 1) {
-        if ((bit & 1) != 0 && ((BattleSlotWorkRow *)g_BattleStateWork)[i].unk7 == 0) {
-            pSprite = ((BattleSpriteSlots *)g_BattleStateWork)->sprites[i];
+        if ((bit & 1) != 0 && g_BattleStateWork.slots[i].flags == 0) {
+            pSprite = g_BattleStateWork.slotSprites[i];
             if (pSprite != NULL) {
                 if (maxX < pSprite->position.x) {
                     maxX = pSprite->position.x;
@@ -811,8 +762,8 @@ void func_800BC460(u32 actorMask) {
     SetRotMatrix(&frameMatrix);
     SetTransMatrix(&frameMatrix);
     for (i = 0, bit = actorMask; i != BATTLE_ACTOR_SLOT_COUNT; i++, bit >>= 1) {
-        if ((bit & 1) != 0 && ((BattleSlotWorkRow *)g_BattleStateWork)[i].unk7 == 0) {
-            pSprite = ((BattleSpriteSlots *)g_BattleStateWork)->sprites[i];
+        if ((bit & 1) != 0 && g_BattleStateWork.slots[i].flags == 0) {
+            pSprite = g_BattleStateWork.slotSprites[i];
             if (pSprite != NULL) {
                 vertex.vx = pSprite->position.x >> 16;
                 vertex.vy = pSprite->position.y >> 16;
@@ -828,7 +779,7 @@ void func_800BC460(u32 actorMask) {
                     distance = radius;
                 }
 
-                if (((BattleSlotWorkRow *)g_BattleStateWork)[i].unk8 != 0 && D_800C3688 == 0) {
+                if (g_BattleStateWork.slots[i].inUse != 0 && D_800C3688 == 0) {
                     vertex.vy -= pSprite->field_0x36;
                     RotTransPers(&vertex, (long *)&sxy, &gteOut[0], &gteOut[1]);
                     sxy.vx -= 160;

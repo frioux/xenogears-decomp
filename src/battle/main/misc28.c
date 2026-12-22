@@ -2,6 +2,9 @@
 #include "field/actor.h"
 #include "battle/actor.h"
 #include "psyq/libgpu.h"
+#include "battle/sprite.h"
+#include "battle/sprite.h"
+#include "battle/state.h"
 
 // An effect record is only drawn once its projected depth reaches this.
 #define BATTLE_EFFECT_MIN_DRAW_DEPTH 64
@@ -64,13 +67,6 @@ typedef struct {
     /* 0x4 */ BattleEffectTable *pTable;
 } BattleEffectTask; // Size: 0x8
 
-// The battle state block 0x8000 bytes into g_BattleStateWork, as misc29 types it:
-// only the field this unit reads is carried here.
-typedef struct {
-    /* 0x000 */ u8 unk0[0xC84];
-    /* 0xC84 */ s32 colorSetIndex; // selects the effect colour set
-} BattleRenderState;
-
 // What SpriteData.field_0x6C points at: first the sprite's timer entry, then at
 // 0x1C the entry the per-frame draw pass hangs its callback on.
 typedef struct {
@@ -78,17 +74,10 @@ typedef struct {
     /* 0x1C */ u8 drawEntry[0x1C];
 } BattleSpriteTask; // Size: 0x38
 
-// A view of g_BattleStateWork that reaches the per-slot sprite pointer table at
-// 0x8C8C; each entry is the slot's sprite, the one SpritePlayAnimation runs on.
-typedef struct {
-    /* 0x0000 */ u8 unk0000[0x8C8C];
-    /* 0x8C8C */ SpriteData *sprites[BATTLE_SLOT_COUNT];
-} BattleSpriteSlotTable;
-
 extern void WorkListSetTaskCallback(void *pEntry, void *pCallback);
 extern void WorkListRemoveTask(void *pEntry);
 extern void TimerWorkListRemoveTask(void *pEntry);
-extern void HeapFree(void *pMem);
+extern u_int HeapFree(void* pMem);
 extern void GfxQueueSpriteTileData(void *pArg);
 extern void SpritePlayAnimation(SpriteData *pSpriteData, s32 animId);
 extern SVECTOR D_800C3594[3];
@@ -105,7 +94,6 @@ extern void BattleDrawEffectTable(BattleEffectTask *pTask);
 extern u_long *g_GfxCurOT;
 extern u_long *g_BattleSavedGfxOT;
 extern void SpriteDrawModelPartsInBaseMatrix(void *pTask);
-extern u8 g_BattleStateWork[];
 extern long ratan2(long y, long x);
 extern void func_8002DDE4(void *pImg, s32 arg1, s32 arg2, s32 arg3);
 extern s32 WorkListsAddTasks(s32 arg0, s32 arg1, void *pFn1, void *pFn2, void *pFn3);
@@ -118,10 +106,9 @@ extern s16 SpriteComputeAngleFromPoints(DVECTOR from, DVECTOR to);
 extern s32 SpriteScaleValue(void *pSprite, s32 arg1);
 extern void func_801FC4C4(void *pArg0, void *pArg1, void *pBase, s32 arg3, s32 arg4, s32 arg5, s32 arg6, s32 arg7);
 extern void SpriteSetDirection(BattleSpriteState *pActor, s16 direction);
-extern void func_800223B0(BattleSpriteState *pActor, s16 direction);
+extern void func_800223B0(SpriteData* pSpriteData, s32 animId);
 extern void SpriteSetSVec(SVECTOR *pVector, s16 x, s16 y, s16 z);
 extern void func_801FC53C(void *pArg, s32 arg1, s32 arg2, s32 arg3, s32 arg4, s32 arg5, s32 arg6);
-extern u8 SpriteColorAddClamp(u8 arg0, s16 arg1);
 void BattleScriptLoadDataAtWordOffset(s32 arg0, u8 *p) {
     s32 pad[3];
     u8 *pData;
@@ -163,10 +150,7 @@ void BattleScriptOffsetFrameCluts(BattleSpriteState *pActor, u8 *p) {
     }
 }
 void BattleScriptPlaySpriteAnimation(s32 arg0, u8 *p) {
-    BattleSpriteSlotTable *pState;
-
-    pState = (BattleSpriteSlotTable *)g_BattleStateWork;
-    SpritePlayAnimation(pState->sprites[p[1]], p[0]);
+    SpritePlayAnimation(g_BattleStateWork.slotSprites[p[1]], p[0]);
 }
 // The actor's own position goes through s32 locals so the loads stay signed
 // (retail reads targetPosition with lhu and its own position with lh).
@@ -439,8 +423,7 @@ void BattleUpdateEffectTable(BattleEffectTask *pTask) {
     BattleEffectRow *pRows;
     BattleEffect *pEntry;
     BattleEffectColor *pColor;
-    BattleRenderState *pState;
-    u8 *pStateWork;
+    BattleStateWork *pState;
     SVECTOR vel;
     s32 vx;
     s32 vy;
@@ -461,9 +444,8 @@ void BattleUpdateEffectTable(BattleEffectTask *pTask) {
                     pEntry->timer--;
                     continue;
                 }
-                pStateWork = g_BattleStateWork;
-                pState = (BattleRenderState *)(pStateWork + 0x8000);
-                pColor = &pEntry->colors[pState->colorSetIndex];
+                pState = &g_BattleStateWork;
+                pColor = &pEntry->colors[pState->bufferIndex];
                 pColor->r = SpriteColorAddClamp(pColor->r, -BATTLE_EFFECT_FADE_STEP);
                 pColor->g = SpriteColorAddClamp(pColor->g, -BATTLE_EFFECT_FADE_STEP);
                 pColor->b = SpriteColorAddClamp(pColor->b, -BATTLE_EFFECT_FADE_STEP);
@@ -497,11 +479,9 @@ void BattleStoreGfxOrderingTable(BattleEffectTask *pTask) {
    colours[idx] prim (tag, r/g/b, then a screen pair per vertex at +8/+0x10/+0x18)
    is projected by RotTransPers3 and linked into the saved ordering table at
    depth >> 6.  A record whose posZ is nearer than 0x40 is skipped; the dimmer
-   index is the word at 0x8C84 of g_BattleStateWork, and i selects the vertex
+   index is the state block's bufferIndex, and i selects the vertex
    set D_800C3594 or D_800C35AC.
-   pStateWork holds the same base as g_BattleStateWork because retail's two-step
-   g_BattleStateWork + 0x8000 address formation only survives as two assignments;
-   otIndex likewise keeps the >> 6 ahead of the ordering-table load. */
+   otIndex keeps the >> 6 ahead of the ordering-table load. */
 
 void BattleDrawEffectTable(BattleEffectTask *pTask) {
     long geomOffset[2];
@@ -512,8 +492,7 @@ void BattleDrawEffectTable(BattleEffectTask *pTask) {
     BattleEffect *pEntry;
     BattleEffectColor *pColor;
     SVECTOR *pVertices;
-    BattleRenderState *pState;
-    u8 *pStateWork;
+    BattleStateWork *pState;
     s32 screen;
     s32 otIndex;
     s32 i;
@@ -529,9 +508,8 @@ void BattleDrawEffectTable(BattleEffectTask *pTask) {
         for (j = 0; j != 14; j++) {
             for (k = 0; k != 20; k++) {
                 pEntry = &pTable->entries[i][j][k];
-                pStateWork = g_BattleStateWork;
-                pState = (BattleRenderState *)(pStateWork + 0x8000);
-                pColor = &pEntry->colors[pState->colorSetIndex];
+                pState = &g_BattleStateWork;
+                pColor = &pEntry->colors[pState->bufferIndex];
                 if (pEntry->posZ < BATTLE_EFFECT_MIN_DRAW_DEPTH) {
                     continue;
                 }

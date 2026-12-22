@@ -3,6 +3,7 @@
 #include "psyq/libgpu.h"
 #include "psyq/inline_c.h"
 #include "system/temp_stack.h"
+#include "battle/sprite.h"
 
 // A timer work-list entry is stepped twice per frame, so an ease handed a frame
 // count runs twice that many steps.
@@ -128,7 +129,7 @@ extern BattleScaleTask *BattleGetScaleTask();
 extern void BattleStepScaleTask(BattleScaleTask *pTask);
 extern void BattleStartScreenFade(s32 frames, s32 abr, u8 r, u8 g, u8 b);
 extern void BattleSetActorRectParams(s32, s32, s32, s32, s32, s32);
-extern void* HeapAlloc(u32 allocSize, u32 allocFlags);
+extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
 extern BattleImageTask *WorkListsAddTasks(s32 allocSize, void *pData, void *pTimerCallback,
                                           void *pDrawCallback, void *pFreeCallback);
 extern void BattleStepImageTaskValue(BattleImageTask *pArg);
@@ -148,14 +149,13 @@ extern void WorkListAddTask(WorkListEntry *pData, WorkListEntry *pEntry);
 extern void TimerWorkListAddTask(WorkListEntry *pData, WorkListEntry *pEntry);
 extern void WorkListSetTaskCallback(WorkListEntry *pTask, void *pCallback);
 extern void BattleUploadAndFreeImageResources(void);
-extern WorkListEntry *TimerWorkListAllocateTask();
+extern WorkListEntry* TimerWorkListAllocateTask(void* pData, int dataSize);
 extern void TimerWorkListSetTaskCallback();
 extern void WorkListTaskSetOnFreeCallback();
 
 extern u8 *g_BattlePrimCursor;
 extern s32 g_BattlePrimCount;
 extern DR_TPAGE g_BattleDrawTPage;
-extern s32 SpriteColorAddClamp(s32 color, s32 value);
 
 // One 4-byte entry of a saved model primitive's trailing data: the per-vertex
 // texture coordinate and its clut on a textured record, or a vertex colour.

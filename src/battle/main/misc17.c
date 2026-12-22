@@ -3,6 +3,7 @@
 #include "battle/actor.h"
 #include "battle/battle_work.h"
 #include "psyq/libgpu.h"
+#include "battle/draw.h"
 
 // Owned by include/system/menu.h, which this unit does not include.
 #define MENU_ITEM_DESC_IMAGE_BUFFER_SIZE 0x618
@@ -106,15 +107,6 @@ typedef struct {
     /* 0x0FC */ s32 menuColumnPackageCount;
 } BattleSpriteWork;
 
-// The battle packet pool that g_BattleGraphicsWork->pPacketPrims points at, as far as
-// this unit reaches into it: the two Gouraud quads the frame border is drawn into and
-// the two flat quads its blanking rects use. The pool is 0x670 bytes.
-typedef struct {
-    /* 0x000 */ u8 unk0[0x5F0];
-    /* 0x5F0 */ POLY_G4 gouraudQuads[2];
-    /* 0x638 */ POLY_F4 flatQuads[2];
-    /* 0x668 */ u8 unk668[0x8];
-} BattlePacketPool; // Size: 0x670
 
 extern u8 g_BattleActorCharIds[];
 extern u16 g_BattleSavedSlotUnk7A[];
@@ -123,32 +115,9 @@ extern u8 g_BattleCurSlotIndex;
 extern BattleWorkBlock *g_BattleCurWorkBlock;
 extern BattleGraphicsWork *g_BattleGraphicsWork;
 extern u8 g_BattlePrimStartIndex[];
-// The draw state at g_BattleCurOT (battle/main/misc2 declares the same view): the prim index
-// g_BattlePrimStartIndex names is its member at 0x30.
-typedef struct {
-    /* 0x00 */ u8 *pOT;
-    /* 0x04 */ u8 unk4[0x2C];
-    /* 0x30 */ s32 primStart;
-} BattleDrawState; // Size: 0x34
 extern BattleDrawState g_BattleDrawState __asm__("g_BattleCurOT");
-// The word at g_BattlePrimStartIndex read as a struct member: the next free quad of the packet pool.
-typedef struct {
-    s32 index;
-} BattlePrimCursor;
 #define BATTLE_PRIM_CURSOR (((BattlePrimCursor *)g_BattlePrimStartIndex)->index)
 
-// The head of the packet pool as the text drawers below index it.
-typedef struct {
-    POLY_FT4 quads[16];
-} BattleQuads;
-// The packet pool as BattleDrawActionRowIcons draws into it, one quad per render context.
-typedef struct {
-    /* 0x000 */ u8 unk0[0x140];
-    /* 0x140 */ POLY_FT4 titleQuads[2];
-    /* 0x190 */ u8 unk190[0x190];
-    /* 0x320 */ POLY_FT4 rowIconQuads[2];
-    /* 0x370 */ POLY_FT4 targetIconQuads[2];
-} BattleActionIconPrims;
 
 // One status row's rendered name image.
 typedef struct {
@@ -203,8 +172,8 @@ extern u8 g_BattleSlotTextIndex[];
 extern u8 g_BattleTargetSlotIndex;
 extern u8 g_BattleAmountThirdFlag;
 extern s32 BattleRollHitResult(void);
-extern u16 BattleComputeActionAttackValue(void);
-extern u16 BattleComputeSlotActionAmount(void);
+extern s16 BattleComputeActionAttackValue(void);
+extern s16 BattleComputeSlotActionAmount(void);
 extern void func_80096494(u16 *, u16 *, u8 *);
 extern void BattleAllocPacketPrimitives(void);
 extern void BattleLoadActionRowGraphics(void);
@@ -214,8 +183,8 @@ extern u_long *GetStringEntryFromBank12(s32);
 extern u_long *g_BattleDigitImageBuffers[];
 void BattleBuildMenuColumnPackages(u8, u8 *);
 extern u_long *g_BattleTextWorkspace;
-extern void bzero(void *, s32);
-extern void HeapFree(void *);
+extern void* bzero(u_char* pDst, int size);
+extern u_int HeapFree(void* pMem);
 extern u8 *g_BattleCommandQueue;
 extern u8 D_800C3DE1[];
 extern u8 *g_BattleCurSlotState;
@@ -238,10 +207,10 @@ void BattleClearStatusWordsOnAction6E(void);
 void BattleResolveSlotActionState(void);
 extern void func_8008FC1C(s32, s32, s32, s32, u8);
 extern void BattleDrawCommandCellFrames(u8);
-extern void BattleUpdateFrame(void);
+extern s32 BattleUpdateFrame(void);
 extern void *GetStringEntryFromBank14(s32);
 extern void *GetWeaponName(s32);
-extern void BattleInitSlotGraphics(s32, u16, u16, u16, u16, u8, u8);
+extern void BattleInitSlotGraphics(s32 arg0, s32 arg1, s32 arg2, s32 arg3, u16 arg4, u8 arg5, u8 arg6);
 extern void *GetStringEntryFromBank30(s32);
 extern u8 g_BattleCharacterRowValues[];
 extern u8 g_BattleGearRowValues[];

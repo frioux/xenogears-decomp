@@ -1,5 +1,7 @@
 #include "common.h"
 #include "battle/battle_work.h"
+#include "battle/state.h"
+#include "battle/menu_row.h"
 
 // The sound played when the battle menu refuses an input (battle/main/misc11 and
 // misc16 call it with the same id; kept here because this unit does not include actor.h).
@@ -79,7 +81,6 @@ typedef struct {
 } BattleUnk1C; // Size: 0x1C
 
 extern BattleUnk1C g_BattleSlotPositions[];
-extern u8 g_BattleSlotRecords[][BATTLE_ACTOR_SLOT_STRIDE];
 extern u16 g_BattleTargetSlotMask;
 extern u8 g_BattleTargetSlot;
 extern u16 BattleMaskHasSlotBit(u16, u8);
@@ -122,14 +123,6 @@ typedef struct {
     /* 0x0AA */ u8 padAA[0xC6];
 } BattleUnk170; // Size: 0x170
 
-// The same entry seen from g_BattleSlotEntriesBase (+0x4C of it): only the hp the
-// candidate sort minimises is named here. BattleTableEntry's hp/maxHp sit at +0x4C/+0x4E
-// in include/battle/actor.h, and src/battle/main/misc8.c declares this block in full.
-typedef struct {
-    /* 0x000 */ u16 hp;
-    /* 0x002 */ u8 unk2[0x16E];
-} BattleSlotBaseEntry; // Size: 0x170
-
 extern u8 g_BattleSlotEnabledFlags[];
 extern u8 D_800C3EB7[][BATTLE_ACTOR_SLOT_STRIDE];
 extern u8 g_BattleSlotFlags[];
@@ -137,21 +130,11 @@ extern u8 *g_BattleSlotParamTable;
 extern BattleUnk170 g_BattleSlotEntries[];
 // The same slot table seen from +0xA4, so its `flags` is the entry's stateFlags.
 extern BattleUnk170 D_800CCE08[];
-extern BattleSlotBaseEntry g_BattleSlotEntriesBase[];
-
-typedef struct {
-    /* 0x00 */ u8 unk0[0x10];
-    /* 0x10 */ u8 statDigits[3][4]; // per stat, three font digit codes written left to right
-    // One word per command: the character's command bit for it (D_800C3234 holds the 16
-    // single-bit masks the slot setup ANDs into these), so nonzero means the slot may use it.
-    /* 0x1C */ u16 commandFlags[16];
-    /* 0x3C */ u8 targetSlot; // the slot this one targets, 0xFF for none
-    /* 0x3D */ u8 unk3D[0x3];
-} BattleActorSlot; // Size: 0x40
+extern BattleSlotStatEntry g_BattleSlotEntriesBase[];
 
 // 0x2F8-byte block of actor slots plus the slot menu state that follows them.
 typedef struct {
-    /* 0x000 */ BattleActorSlot slot[BATTLE_ACTOR_SLOT_COUNT];
+    /* 0x000 */ BattleSlotMenuRow slot[BATTLE_ACTOR_SLOT_COUNT];
     /* 0x2C0 */ u8 unk2C0[0x4];
     /* 0x2C4 */ u8 queuedActionIds[0x7]; // 0xFF for no entry; BattleRunQueuedSlotCommands passes each to BattleBeginActorAction
     /* 0x2CB */ u8 unk2CB;
@@ -724,7 +707,7 @@ extern u8 g_BattleCommandCharIndex;
 // The per-command cost/limit table read by the confirm handler: one u16 row per
 // character, three rows of the table before the scalar at g_BattleCommandCharIndex.
 extern u16 g_BattleCommandCost[];
-extern void BattleInitTargetSlotFlags(u8);
+extern void BattleInitTargetSlotFlags(s32 arg0);
 extern void BattleQueueCommandFE(u8);
 extern void BattleActorInitSpriteFromSlot(void);
 extern void BattleClearFlagC6(void);
@@ -733,7 +716,7 @@ extern void BattlePlaySoundWithBaseId(u8);
 extern int func_80086F98(u8, u8);
 extern u32 BattleCheckActorCommandAvailable(u8, u8);
 extern void BattleAppendCommandRecord(u8);
-extern void BattleAdvanceCommandStep(u8, u8);
+extern s32 BattleAdvanceCommandStep(u8 arg0, u8 arg1);
 extern void BattleDrawSlotValueDigitColumns(u8);
 // PARKED 99.76% (1708 bytes / 427 insns, retail's size), gcc 2.6.3. g_BattleCommandCost (0x800D2C0A)
 // and g_BattleCommandCharIndex (+0x2A) are one object: viewing them as one struct gives retail's
@@ -918,8 +901,8 @@ u8 BattlePairTargetable(u8 arg0, u8 arg1) {
     if (g_BattleSlotEnabledFlags[arg1] != 0) {
         if (D_800C3EB7[arg1][0] == 0) {
             if (g_BattleSlotFlags[arg1 * BATTLE_SLOT_FLAGS_STRIDE] == 0) {
-                if (*(g_BattleSlotParamTable + (g_BattleSlotRecords[arg0][0] * 0x40 +
-                                               g_BattleSlotRecords[arg1][0] * 8) + 0x140) == 0) {
+                if (*(g_BattleSlotParamTable + (g_BattleSlotRecords[arg0].tag * 0x40 +
+                                               g_BattleSlotRecords[arg1].tag * 8) + 0x140) == 0) {
                     ret = (g_BattleSlotEntries[arg1].flags & BATTLE_SLOT_FLAGS_UNTARGETABLE) == 0;
                 }
             } else if ((D_800CCE08[arg1].flags & BATTLE_SLOT_FLAGS_UNTARGETABLE) == 0) {
@@ -996,7 +979,7 @@ u8 BattleBuildTargetCandidateListByRow(u8 arg0) {
     }
     n = 0;
     for (i = 0; i < count; i++) {
-        if (g_BattleSlotRecords[arg0][0] == g_BattleSlotRecords[list[i]][0]) {
+        if (g_BattleSlotRecords[arg0].tag == g_BattleSlotRecords[list[i]].tag) {
             g_BattleTargetCandidates[n] = list[i];
             list[i] = BATTLE_SLOT_NONE;
             sameRow[n] = 1;
@@ -1200,7 +1183,7 @@ void BattleEnsureTargetSlotInCandidateList(u8 arg0) {
     s32 found;
     s32 i;
 
-    off = arg0 * sizeof(BattleActorSlot);
+    off = arg0 * sizeof(BattleSlotMenuRow);
     g_BattleCommandQueue[0x2E8] = (g_BattleCommandQueue + off)[0x3C];
     found = 0;
     BattleBuildTargetCandidateListByRow(arg0);
@@ -1214,9 +1197,9 @@ void BattleEnsureTargetSlotInCandidateList(u8 arg0) {
         g_BattleCommandQueue[0x2E8] = g_BattleTargetCandidates[0];
     }
 }
-extern void BattleBeginAnimTask(u16);
+extern void BattleBeginAnimTask(u8 *pEntry);
 extern void BattleApplySlotMaskToEffects(u16);
-extern void BattleUpdateFrame(void);
+extern s32 BattleUpdateFrame(void);
 extern u8 BattleFindTargetSlotInDirection(u8, u8);
 s32 BattleSelectTargetSlotLoop(u8 arg0) {
     u8 b;
@@ -1274,7 +1257,7 @@ u16 BattleGetSameRowSlotMask(void) {
     ret = 0;
     for (i = 0; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
         if (BattleMaskHasSlotBit(g_BattleTargetSlotMask, i) != 0) {
-            if (g_BattleSlotRecords[g_BattleTargetSlot][0] == g_BattleSlotRecords[i][0]) {
+            if (g_BattleSlotRecords[g_BattleTargetSlot].tag == g_BattleSlotRecords[i].tag) {
                 ret |= BattleSlotBitMask(i);
             }
         }

@@ -2,6 +2,7 @@
 #include "psyq/libgpu.h"
 #include "battle/battle_work.h"
 #include "battle/actor.h"
+#include "battle/draw.h"
 
 // Packages the panel list built at gfx+0x46A0 holds; BattleAddSpriteColumnPrimLists
 // adds all of them every frame.
@@ -124,13 +125,6 @@ extern BattleSlotGraphics *g_BattleSlotGraphics[];
 
 extern u8 g_BattlePrimBuffer[];
 
-// The draw state at g_BattleCurOT: the current ordering table and, 0x30 bytes in,
-// the prim index g_BattlePrimStartIndex names.
-typedef struct {
-    /* 0x00 */ u8 *pOT;
-    /* 0x04 */ u8 unk4[0x2C];
-    /* 0x30 */ s32 primStart;
-} BattleDrawState; // Size: 0x34
 extern BattleDrawState g_BattleDrawState __asm__("g_BattleCurOT");
 
 // The text slot table, 0x60 bytes per slot: the slot's two quads (from
@@ -245,21 +239,6 @@ void func_80073B64(void) {
         }
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 void BattleAddTwoPrimLists(void) {
     s32 i;
@@ -620,14 +599,6 @@ void func_8007500C(void) {
     }
 }
 
-
-
-
-
-
-
-
-
 void BattleBuildSlotGaugePrims(void) {
     s32 slot;
     u32 value;
@@ -730,70 +701,6 @@ void func_80075938(void) {
     }
 }
 
-
-
-
-
-// ROUND 704b2 (redo lane): 95.47 -> 96.33% / 2784 bytes / 696 insns (retail's exact size), 134 -> 88
-// differing lines. **THE GIV LEVER, and it retires the "allocator/qsort wall" reading above.** Writing
-// the two byte offsets as STATEMENTS at the top of the body instead of as for-clause IVs:
-//     for (slot = 0; slot < 3; slot++) { actorOff = slot * 0x1C; flagsOff = slot * 8; ...
-// makes loop.c strength-reduce BOTH products, so their init copies are emitted at the END of the
-// preheader (`move t6,zero` / `move t5,zero`, exactly retail's positions 20 and 23) instead of at
-// source position 2. With that one change the whole 33-instruction preheader AND the 8-IV loop bottom
-// (addiu t2,368 / t4,2 / a3,2 / t3,96 / t7,2 / t6,28 / t1,1 / t5,8 in the bnez slot) are now
-// byte-identical to retail, and the register hand-out that rounds 522/583/601/660/680 called a
-// priority-tie/qsort wall is identical too (0x1A $s0, 0x1E $s1, 0xC $s2, flagsOff $t5, actorOff $t6,
-// pLimit $t7, magic $t8). So "cc1 2.6.0 will not strength-reduce slot * 0x1C" (round 476, note above)
-// is true only while the product is written INLINE in the subscript.
-// WHAT IS LEFT: three constructs, all SCHEDULER placement at retail's instruction count and multiset.
-// (1) arm A: retail stores width[slot] before loading g_BattlePrimStartIndex and builds the poly index
-//     below the mult/mfhi chain; this body fills the mult latency hole with that load (so the index
-//     register is $a0 here, $v0 there). `do { } while (0);` between the width store and the first prim
-//     store MEASURED DEAD: 697 insns / 177 lines / 94.22 - barriers cost code in this body (same as the
-//     round-660(b) arm-B barrier), so do not re-try them.
-// (2) arm A: retail hoists the g_BattleDisplayState load for `panelActive[slot] = 1` above the clut
-//     index chain ($a0 + early `addu a0,a0,t1`); this body emits it after the volatile clut store ($v0).
-// (3) arm B: retail adds the panel quad's +6 to the prim INDEX (`addiu v1,v1,6`, then displacement
-//     0x5AE); gcc folds the 6*0x34 into the displacement (0x6E6). MEASURED DEAD: `s32 panelSlot =
-//     6 + g_BattlePrimStartIndexVolatile;` makes gcc hoist the whole index chain out of the loop and
-//     collapses the function to 569 insns / 76.71 - never spell it with a local.
-// (4) cosmetic leftovers: the texture-byte pair is $a0/$v0 swapped twice, and one reorg row
-//     (`sll a2,t1,0x2` in the beqz slot vs `li v0,0x7`).
-
-
-
-
-
-// ROUND 601 (redo lane): un-parked and re-measured 95.47 percent / 2784 bytes / 696 insns =
-// retail's exact size, 134 differing lines (54 diff rows, all but three a register NAME). Two
-// measured and one diagnostic, all against the body below:
-// (a) DEAD: an empty `do { } while (0);` between `g_BattleDisplayState->unk82 = 0;` and the `for`
-//     is byte-identical (95.47 / 134 lines). The 2.6.0 block barrier that closed battle/misc33 and
-//     world_map/misc6 has nothing to split here - the for-init already starts a block.
-// (b) DEAD: `for (slot = 0, actorOff = 0, flagsOff = 0; ...)` = 95.46 / 136 lines. Re-confirms
-//     round 522 on this body: the for-init order flagsOff-first is the one to keep.
-// (c) THE DIAGNOSTIC THAT CLOSES THE HAND-OUT: the caller-saved hand-out is the exact REVERSE of
-//     the preheader's def order. Retail's own preheader emits magic(0x68DB8BAD) at insn 2,
-//     pLimit(timerBase-0xB) at 12, actorOff's `move t6,zero` at 13, flagsOff's `move t5,zero` at
-//     15, and its hand-out is t5 flagsOff / t6 actorOff / t7 pLimit / t8 magic - a clean
-//     reversal. Ours emits the two source inits at preheader positions 2-3 and the loop.c
-//     invariants after them (magic 5, pLimit 13), so our IVs can never be born last: every
-//     for-init permutation moves WHICH of the two takes t8 and none can put flagsOff after magic.
-//     The only shape whose IV inits are born from strength_reduce instead of the source is already
-//     measured dead on the instruction count (rounds 501b/522(4): 693 insns, 3 short). Same
-//     reading for the 0x1A/0x1E/0xC set: their source birth order IS retail's emission order and
-//     the hand-out is a 3-cycle of it (qsort tie, all three 2-ref), i.e. not reachable from C.
-// (d) The three non-register rows, all at retail's size: arm B's clut store folds the +6 into the
-//     displacement where retail adds it to the index, and the panelActive address chain plus the
-//     `sll a2,t1,2` / `li v0,0x7` pair sit in each other's delay slots (reorg). Won't move the
-//     hand-out.
-
-
-
-
-
-
 void BattleDrawFrameScreenMode1(void) {
     if (g_BattleFrameDrawSuppressed == 0) {
         BattleExpandSlotRects();
@@ -813,7 +720,6 @@ void BattleDrawFrameScreenMode1(void) {
         BattleAddSpriteColumnPrimLists();
     }
 }
-
 
 void func_800764B4(void) {
     g_DebugPageIndex = 0;
@@ -944,23 +850,16 @@ void func_80076710(s32 slot) {
 }
 #endif
 
-
-
-
-
-
-
 void BattleLoadImageAndSync(RECT *pRect, u_long *pData) {
     LoadImage(pRect, pData);
     DrawSync(0);
 }
 
-
-void BattleDrawSpritePackage(s32 arg0, s32 arg1, s16 arg2, s16 arg3) {
-    func_8002675C(g_BattleSpriteArchive, arg0, arg1, g_BattlePrimStartIndex, arg2, arg3, 0x1000);
+s32 BattleDrawSpritePackage(s32 arg0, s32 arg1, s16 arg2, s16 arg3) {
+    return func_8002675C(g_BattleSpriteArchive, arg0, arg1, g_BattlePrimStartIndex, arg2, arg3, 0x1000);
 }
 
-void BattleDrawSpritePackageHalfScale(s32 arg0, s32 arg1, s16 arg2, s16 arg3) {
-    func_8002675C(g_BattleSpriteArchive, arg0, arg1, g_BattlePrimStartIndex, arg2, arg3, 0x800);
+s32 BattleDrawSpritePackageHalfScale(s32 arg0, s32 arg1, s16 arg2, s16 arg3) {
+    return func_8002675C(g_BattleSpriteArchive, arg0, arg1, g_BattlePrimStartIndex, arg2, arg3, 0x800);
 }
 

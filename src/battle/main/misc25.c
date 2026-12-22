@@ -38,12 +38,12 @@ extern s32 g_BattleCommandRowIndex;
 extern u8 g_BattleActorCommandIds[];
 extern void *g_BattleStageData;
 
-extern void HeapFree(void *pMem);
+extern u_int HeapFree(void* pMem);
 extern BattleBlock *BattleAllocBlock(u8 *pPool);
 extern void BattleFreeBlock(s32, u8 *);
-extern s16 BattleFindTriangleContainingPoint(s16 *);
-extern void BattleProjectPointOntoIndexedTriangle(s16 *, s16, void *);
-extern s32 BattleFindGroundTriangle(s16 *, s16, s32);
+extern s32 BattleFindTriangleContainingPoint(s32 arg0);
+extern s32 BattleProjectPointOntoIndexedTriangle(s32 arg0, s32 index, s32 arg2);
+extern s32 BattleFindGroundTriangle(s32 arg0, s32 arg1, s32 arg2);
 extern void SoundRemoveSedsEntry(s32);
 extern void BattleClearBlockSlots(void);
 extern u8 g_BattleBlockPool[];
@@ -371,7 +371,7 @@ typedef struct {
 
 extern BattlePartTask *func_80023FD8(s32 animIndex, void *pAnimFile, void *pOffset, s32 nodeSize);
 extern void SpriteSetDirection(SpriteData *pSprite, s16 direction);
-extern void func_800223B0(SpriteData *pSprite, s16 direction);
+extern void func_800223B0(SpriteData* pSpriteData, s32 animId);
 extern void SpriteSetScale(SpriteData *pSprite, s16 scale);
 extern BattleWorkCallback WorkListTaskGetTaskCallback(void *pTask);
 extern void TimerWorkListSetTaskCallback(void *pTask, BattleWorkCallback pCallback);

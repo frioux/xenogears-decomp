@@ -3,9 +3,10 @@
 #include "psyq/libgte.h"
 #include "psyq/libgpu.h"
 #include "system/temp_stack.h"
+#include "battle/sprite.h"
 
-extern void* HeapAlloc(u32 allocSize, u32 allocFlags);
-extern u32 HeapFree(void* pMem);
+extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
+extern u_int HeapFree(void* pMem);
 extern s16 g_BattleActorDelayCounter;
 extern u16 g_BattleActorSlotMask;
 extern SpriteData* D_800C3E1C;
@@ -16,12 +17,12 @@ extern void func_800BEE2C(s32 slot, s32 mask, s32 command);
 
 extern void TimerWorkListSetTaskCallback();
 extern void WorkListSetTaskCallback();
-extern void func_8001E148();
+extern void func_8001E148(SpriteData* pSpriteData);
 extern void AnimScriptTick(void* pSprite);
 extern s32 SpriteScaleValue(void* pSprite, s32 value);
 extern void BattleEmitTrailSegments();
 extern void func_800B3CD4();
-extern void BattleDrawTrailSegment();
+extern void BattleDrawTrailSegment(VECTOR* pFrom, VECTOR* pTo);
 extern void BattleIntegrateSpriteVelocityTask();
 extern void BattleDrawActorLinePrim();
 extern void BattleDrawLinkedActorLinePrim();
@@ -408,14 +409,12 @@ void func_800B626C(void) {
 }
 void func_800B62C8(s32 arg0, u8* pActor) {
     u8* pBlock;
-    u32 direction;
 
     pBlock = HeapAlloc(0x4000, 1);
     SetTempStack(pBlock + 0x3E00);
     if (pActor[0] == 2) {
         func_800A979C(0xB, 0x300, 0x100, 0, 0x1DB);
-        direction = (u32)D_800C3E1C->flags_0xA8 >> 30;
-        func_800BEE2C(0xB, 1 << ((((u32)D_800C3E1C->flags_0xAC.flags & 3) << 2) | direction), pActor[0]);
+        func_800BEE2C(0xB, 1 << SPRITE_SLOT(D_800C3E1C), pActor[0]);
     } else {
         func_800BEE2C(0xB, g_BattleActorSlotMask, pActor[0]);
     }

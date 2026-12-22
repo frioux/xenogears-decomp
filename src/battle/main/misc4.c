@@ -1,5 +1,6 @@
 #include "common.h"
 #include "battle/actor.h"
+#include "battle/state.h"
 
 // The command byte of a queue record that holds no command: the clear loops below fill the
 // whole record table with it (the same name battle/main/misc13 uses for the byte).
@@ -65,45 +66,29 @@ typedef struct {
 } BattleSlotScriptFlags; // Size: 0x4
 
 extern u16 g_BattleSlotFlag8000Mask;
-extern s32 BattleSlotBitMask(u8 arg0);
+extern u16 BattleSlotBitMask(u8 idx);
 extern u8 g_BattleActorCountdownState[];
 extern BattleSlotScriptFlags g_BattleSlotScriptFlags[];
 extern BattleTableEntry g_BattleSlotEntries[];
 extern u8 g_BattleSlotFlags[];
 extern u16 g_BattleActionSlotMask[];
-extern void BattleBeginActorAction(u8 arg0, u16 arg1, u8 arg2);
+extern void BattleBeginActorAction(u8 arg0, u16 arg1, u16 arg2);
 extern void BattleApplySlotCurveAndStep(u8 arg0);
 extern u8 g_BattleSoundEnabled;
 extern s32* g_DebuggerState;
 extern char g_StrSpace[];
 extern char g_StrLanguageError[];
 extern char g_StrActorNoFormat[];
-extern void func_800877E0(u8 arg0, u8 arg1);
+extern s32 func_800877E0(u8 from, u8 to);
 extern void func_80087EDC(u8 arg0, u8 arg1);
 extern void func_800881B8(u8 arg0, u8 arg1);
 extern void BattleBeginAnimTask(u16 arg0);
-// One 0x48-byte row of the command record table at g_BattleCommandRecords, as the queueing
-// commands below fill it: the slot mask the command applies to, the actor slot it was queued
-// for, the word the command carries and the command byte itself. (src/battle/main/misc3.c
-// carries the same view of this table.)
-typedef struct {
-    /* 0x00 */ u16 slotMask;
-    /* 0x02 */ u8 unk2[0xB];
-    /* 0x0D */ u8 actorSlot;
-    /* 0x0E */ u8 unkE[0x16];
-    /* 0x24 */ u16 unk24;
-    /* 0x26 */ u8 unk26[0xB];
-    /* 0x31 */ u8 command;
-    /* 0x32 */ u8 unk32[0x16];
-} BattleCommandRecord; // Size: 0x48
-
 // The clear loops below walk the table backwards by BYTE offset, which is what retail keeps in
 // its induction register (ori $v0,zero,0x8B8 / addiu $v0,$v0,-0x48), so they reach the command
 // byte through the field's own symbol: g_BattleCommandSlotIds is row +0x31. Rewriting such a loop as an
 // index walk over the rows (g_BattleCommandRecords[i].command) costs 8 bytes - 92.94%, 256
 // against retail's 248 - because gcc then synthesises the index times 0x48 in the preheader.
 extern u8 g_BattleTextSlotCount;
-extern BattleCommandRecord g_BattleCommandRecords[];
 extern BattleCommandQueue *g_BattleCommandQueue;
 extern u8 g_BattleCommandSlotIds[];
 extern void BattleQueueCommandSlotAndTile(u8 arg0, u8 arg1);
@@ -111,13 +96,13 @@ extern void BattleQueueCommandFA(u8 arg0, u8 arg1);
 extern void BattleQueueCommandF7(u8 arg0, u8 arg1);
 extern void BattleQueueCommandF8(u8 arg0);
 extern s32 BattleSlotWordVarGetSet(u8 arg0, u8 arg1, s32 arg2, s32 arg3);
-extern void BattleUpdateFrame(void);
+extern s32 BattleUpdateFrame(void);
 extern void BattleDispatchCommandRecords(u8 arg0);
 extern void BattleQueueCommand1BAndFE(u8 arg0);
 extern void BattleClearSlotCurveState(void);
 extern void BattleClearSlotCurveEntry(void);
 extern s32 BattleFindMinValueOtherSlot(u8 arg0);
-extern void BattleInitActorSlotAnimation(s32 arg0, u8 arg1, s32 arg2, s32 arg3);
+extern void BattleInitActorSlotAnimation(s32 arg0, s32 slot, s32 arg2, s32 arg3);
 extern s32 BattleSlotByteVarGetSet(u8 arg0, u8 arg1, u8 arg2, s32 arg3);
 extern u8 D_800D340C[];
 extern BattleTableEntry D_800CCD1C[];
@@ -137,7 +122,7 @@ void BattleQueueCommandF8(u8 arg0) {
     if (g_BattleTextSlotCount != 0) {
         g_BattleCommandRecords[g_BattleCommandQueue->count].actorSlot = arg0;
         g_BattleCommandRecords[g_BattleCommandQueue->count].command = 0xF8;
-        g_BattleCommandRecords[g_BattleCommandQueue->count].unk24 = g_BattleTextSlotCount - 1;
+        g_BattleCommandRecords[g_BattleCommandQueue->count].param = g_BattleTextSlotCount - 1;
         g_BattleCommandQueue->count = g_BattleCommandQueue->count + 1;
     }
 }
@@ -181,7 +166,7 @@ void BattleBeginActionAndPatchQueueMask(u8 arg0, u8 arg1, u8 arg2) {
 
 void BattleQueueCommandFD(u8 arg0, u8 arg1, u8 arg2) {
     g_BattleCommandRecords[g_BattleCommandQueue->count].command = 0xFD;
-    g_BattleCommandRecords[g_BattleCommandQueue->count].unk24 = 0;
+    g_BattleCommandRecords[g_BattleCommandQueue->count].param = 0;
     g_BattleCommandRecords[g_BattleCommandQueue->count].slotMask = g_BattleCommandArgs[arg1].slotMask;
     func_800877E0(arg0, arg2);
     if (g_BattleCommandArgs[arg1].unk4 != 1) {
@@ -242,7 +227,7 @@ void BattleQueueCommandFB(u8 arg0, u8 arg1, u8 arg2) {
     g_BattleSlotScriptFlags[arg0 - MAX_PARTY_MEMBERS].unk0 = g_BattleSlotScriptFlags[slot - MAX_PARTY_MEMBERS].unk0;
     g_BattleSlotScriptFlags[arg0 - MAX_PARTY_MEMBERS].unk1 = g_BattleSlotScriptFlags[slot - MAX_PARTY_MEMBERS].unk1;
     memmove(&g_BattleWorkBlock[arg0], &g_BattleWorkBlock[slot], sizeof(BattleTableEntry));
-    g_BattleCommandRecords[g_BattleCommandQueue->count].unk24 = slot;
+    g_BattleCommandRecords[g_BattleCommandQueue->count].param = slot;
     g_BattleCommandRecords[g_BattleCommandQueue->count].command = 0xFB;
     g_BattleCommandRecords[g_BattleCommandQueue->count].actorSlot = arg0;
     g_BattleCommandQueue->count = g_BattleCommandQueue->count + 1;
