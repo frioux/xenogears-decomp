@@ -197,7 +197,7 @@ extern s32 func_800987AC(WorldMapMisc16Point* p0, WorldMapMisc16Point* p1, World
    same for z goes to 0x1F800048 and its negation to 0x1F8000A4. Nine 8-byte points
    (vx, vy, vz: an SVECTOR layout) live at 0x1F8000A0 + 8*k, k = 0..8, a 3x3 grid: the vy
    of each is cleared first, in the descending order 0xE2, 0xDA ... 0xA2. Per cell: the
-   four grid corners (0xA0/0xA8/0xB0/0xB8) go to func_800987AC (the handwritten GTE clip
+   four grid corners (0xA0/0xA8/0xB0/0xB8) go to func_800987AC (the GTE clip
    test, 4 points -> -1/0/1) and, only when the first test returns 0, the five inner
    points 0xC0/0xC8/0xD0/0xD8/0xE0 are built and handed to four more tests, always in the
    order (top-left, top-right, bottom-left, bottom-right). The first result goes to
@@ -1231,4 +1231,6 @@ void func_80099708(u32* pSrc, u8* p1, u8* p2, WorldMapMisc16Rect* pRect) {
 
 
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_8009980C);
+// Hand-written assembly, not C: it saves $s0/$s1 at 4($sp)/8($sp) of an 8-byte frame,
+// the second of which is in the caller's frame.
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_80099BFC);
