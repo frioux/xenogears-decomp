@@ -171,7 +171,7 @@ extern void BattlePlaySoundIfEnabled(u8);
 extern u8 BattleRunTwoSlotCommandMenu(u8);
 extern void BattleActivateSelectedCommand(u8);
 extern u8 g_BattleLastMenuEvent;
-extern void BattleMarkSlotReleased(u8);
+extern void BattleCallInGear(u8);
 void BattleAdvanceSlotMenuState(u8 arg0) {
     u8 a;
 
@@ -180,7 +180,7 @@ void BattleAdvanceSlotMenuState(u8 arg0) {
     case BATTLE_MENU_EVENT_CIRCLE:
     case BATTLE_MENU_EVENT_SQUARE:
     case BATTLE_MENU_EVENT_TRIANGLE:
-        BattleMarkSlotReleased(a);
+        BattleCallInGear(a);
         ((BattleActorSlots *)g_BattleCommandQueue)->eventHandled = 1;
         break;
     case BATTLE_MENU_EVENT_CURSOR_RIGHT:

@@ -4,6 +4,7 @@
 #include "psyq/gtemac.h"
 #include "psyq/inline_c.h"
 #include "battling/actor.h"
+#include "battling/vblank.h"
 
 extern u8 g_BattleSlotBits[];
 extern u8 *g_BattleSpanTableMax;
@@ -146,7 +147,6 @@ extern u8 g_BattleQuadTexU;
 extern u8 g_BattleQuadTexV;
 
 extern u8 *g_BattleRootOrderingTable;
-extern s32 g_SpuChannelMask;
 
 // The bar primitives the gauge draws into, and the two texture rows the gauge
 // quads sample from.

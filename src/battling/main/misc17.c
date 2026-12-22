@@ -1,6 +1,7 @@
 #include "common.h"
 #include "psyq/libgpu.h"
 #include "psyq/inline_c.h"
+#include "battling/vblank.h"
 
 #define BATTLE_SPU_ADDR_BASE 0x60000
 #define BATTLE_SOUND_ID_NONE 0xFF
@@ -60,7 +61,6 @@
     *(s32*)&(p)->r0 = (_r0) | ((_g0) << 0x8) | ((_b0) << 0x10) | ((_code) << 0x18)
 
 // Counted up by the vblank callback.
-extern volatile s32 g_SpuChannelMask;
 extern s32 g_BattleEffectGrid;
 extern s32 g_BattleEffectGridNext;
 extern u_long* g_BattleEffectImage;

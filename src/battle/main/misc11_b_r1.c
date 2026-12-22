@@ -93,7 +93,7 @@ extern void BattlePlaySoundIfEnabled(u8 arg0);
 extern void BattleSetupActorSlotDisplay(u8 arg0);
 extern void BattleEnsureTargetSlotInCandidateList(u8 arg0);
 extern void BattleInitPulseTrianglePrims(void);
-extern void BattleMarkSlotReleased(u8 arg0); 
+extern void BattleCallInGear(u8 arg0); 
 extern u8 BattleRunTwoSlotCommandMenu(u8 arg0);
 extern u8 BattleRunQueuedSlotCommands(u8 arg0);
 extern void BattleActivateSelectedCommand(u8 arg0);

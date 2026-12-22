@@ -3,6 +3,7 @@
 #include "psyq/libgpu.h"
 #include "psyq/inline_c.h"
 #include "system/memory.h"
+#include "battling/vblank.h"
 
 // Packet word stores, as include/system/font.h's setXY0Fast / setUV0Fast family.
 #define Misc6SetXY0(p, _x0, _y0) *(u32*)&(p)->x0 = (_x0) | ((_y0) << 0x10)
@@ -50,7 +51,6 @@ extern u8 g_BattleTextSpriteEntry0;
 extern u8 g_BattleTextSpriteEntry1;
 extern s32 g_BattleTextEntryCursor;
 extern s32 g_BattleTextScale;
-extern volatile s32 g_SpuChannelMask; // counted up by the vblank callback
 extern s16 g_BattleTextCursorX;
 extern s16 g_BattleTextCursorY;
 extern u8 D_8009791B;

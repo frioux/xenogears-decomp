@@ -8,10 +8,13 @@ battling/main/misc14	func_8008BB00	handwritten	register-order,t0-scratch
 battling/main/misc14	func_8008BB1C	handwritten	register-order,t0-scratch
 battling/main/misc14	func_8008BB3C	handwritten	gp,k0/k1,negative-sp
 battling/main/misc15	func_8008BC04	handwritten	gp,k0/k1
+battling/main/misc15	func_8008C3A8	handwritten	t-register-arithmetic
 battling/main/misc15	func_8008C4B0	handwritten	at-operand
 battling/main/misc15	func_8008C620	handwritten	at-operand
+battling/main/misc16	BattleEffectRotateVectorByDepth	handwritten	t-register-in-jr-slot
 battling/main/misc16	func_8008DE54	handwritten	at-operand
 battling/main/misc2	func_8007313C	handwritten	add,addi
+battling/main/misc2	func_800731F8	handwritten	t-register-in-jr-slot
 battling/main/misc2	func_800732AC	handwritten	register-order,t0-scratch
 battling/main/misc2_grid	func_80072D18	handwritten	add,negative-sp
 slus_006.64/30CF4	SwEnterCriticalSection	handwritten	at-operand,mfc0,mtc0

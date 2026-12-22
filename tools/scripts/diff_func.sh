@@ -9,9 +9,10 @@
 # or `make clean`. It builds everything in "report" mode and leaves the original
 # objects in expected/asm/. This script then rebuilds just the one unit with ninja
 # and shows the diff. Verdicts:
-#   MATCH       the disassembly is identical (exit 0)
-#   RELOC-ONLY  instructions, registers, immediates and branch targets agree and only
-#               relocation symbols differ: not verified, check_bin.sh decides (exit 1)
+#   MATCH       identical once relocations are applied (asm_dump.py): the same registers,
+#               immediates, addresses, branch targets and jump tables (exit 0)
+#   RELOC-ONLY  identical but for a symbol whose address is unknown (a unit's own .rodata
+#               or .bss): not verified, check_bin.sh decides (exit 1)
 #   MISMATCH    anything else (exit 1)
 # A long function's diff is cut at 400 lines unless --full is given.
 # A parked function is diffed as parked (the NON_MATCHING build of the unit, under
@@ -25,7 +26,7 @@ set -euo pipefail
 
 full=
 if [ "${1:-}" = --full ]; then full=1; shift; elif [ "${3:-}" = --full ]; then full=1; set -- "$1" "$2"; fi
-[ $# -eq 2 ] || { sed -n '2,22p' "$0" >&2; exit 2; }
+[ $# -eq 2 ] || { sed -n '2,23p' "$0" >&2; exit 2; }
 unit=$1
 func=$2
 cd "$(dirname "$0")/../.."
@@ -37,11 +38,6 @@ if python3 -c 'import sys; sys.path.insert(0, "tools/scripts"); import park
 sys.exit(park.find(open(sys.argv[1]).read(), sys.argv[2]) is None)' "src/$unit.c" "$func"; then
     base=build/parks/src/$unit.c.o
 fi
-
-# Print one function's instructions (asm_dump.py says what is normalised away).
-dump() {
-    mips-linux-gnu-objdump -d -r --no-show-raw-insn "$1" | python3 tools/scripts/asm_dump.py "$2" || true
-}
 
 # Inside the container (or on linux/x86_64): build the unit and emit the diff.
 if [ "$(uname -s)-$(uname -m)" = "Linux-x86_64" ]; then
@@ -60,32 +56,37 @@ if [ "$(uname -s)-$(uname -m)" = "Linux-x86_64" ]; then
         exit 1
     fi
 
-    left=$(dump "$target" "$func")
-    right=$(dump "$base" "$func")
-    [ -n "$left" ] || { echo "$func not found in $target" >&2; exit 1; }
-    if [ -z "$right" ]; then
-        echo "$func is not defined in $base (still INCLUDE_ASM?)" >&2
-        printf '%s\n' "$left"
-        exit 1
-    fi
-    if [ "$left" = "$right" ]; then
-        echo "MATCH: $func ($(printf '%s\n' "$left" | grep -vc R_MIPS) instructions)"
-        exit 0
-    fi
+    # asm_dump.py applies the relocations and writes the two listings; its status is the verdict.
+    work=$(mktemp -d)
+    trap 'rm -rf "$work"' EXIT
+    for side in "target $target" "base $base"; do
+        cmd=$(python3 -c 'import sys; sys.path.insert(0, "tools/scripts"); import asm_dump
+print(asm_dump.dump_command(sys.argv[1]))' "${side#* }")
+        eval "$cmd" > "$work/${side%% *}.dump"
+    done
+    verdict=0
+    python3 tools/scripts/asm_dump.py "$work/target.dump" "$work/base.dump" "$unit" "$func" "$work/left" "$work/right" || verdict=$?
+    case $verdict in
+        5) echo "$func not found in $target" >&2; exit 1 ;;
+        6) echo "$func is not defined in $base (still INCLUDE_ASM?)" >&2; cat "$work/left"; exit 1 ;;
+        0) echo "MATCH: $func ($(grep -vc '^jump table' "$work/left") instructions)"; exit 0 ;;
+        3 | 4) ;;
+        *) exit 1 ;;
+    esac
     # Short functions: the whole side-by-side. Long ones: only the differing hunks with
     # three lines of context, so the output is read whole instead of piped through tail.
     # DIFF_FULL=1 forces the side-by-side.
-    if [ -n "${DIFF_FULL:-}" ] || [ "$(printf '%s\n' "$left" | wc -l)" -le 80 ]; then
-        diff --side-by-side --width="${COLUMNS:-160}" <(printf '%s\n' "$left") <(printf '%s\n' "$right") || true
+    if [ -n "${DIFF_FULL:-}" ] || [ "$(wc -l < "$work/left")" -le 80 ]; then
+        diff --side-by-side --width="${COLUMNS:-160}" "$work/left" "$work/right" || true
     else
-        diff -U3 --label original --label compiled <(printf '%s\n' "$left") <(printf '%s\n' "$right") | { if [ -n "$full" ]; then cat; else head -400; fi; } || true
+        diff -U3 --label original --label compiled "$work/left" "$work/right" | { if [ -n "$full" ]; then cat; else head -400; fi; } || true
     fi
-    if python3 tools/scripts/reloc_only.py "$target" "$base" "$unit" "$func"; then
-        echo "RELOC-ONLY: $func (only relocation symbols differ)"
+    if [ $verdict = 3 ]; then
+        echo "RELOC-ONLY: $func (equal but for symbols with no known address, spelled {name})"
         echo "The linked bytes decide: tools/scripts/check_bin.sh ${unit%%/*}"
         exit 1
     fi
-    echo "MISMATCH: $func  (left/- = original, right/+ = compiled; $(printf '%s\n' "$left" | grep -vc R_MIPS) vs $(printf '%s\n' "$right" | grep -vc R_MIPS) instructions, $(diff <(printf '%s\n' "$left") <(printf '%s\n' "$right") | grep -c '^[<>]') differing lines)"
+    echo "MISMATCH: $func  (left/- = original, right/+ = compiled; $(grep -vc '^jump table' "$work/left") vs $(grep -vc '^jump table' "$work/right") instructions, $(diff "$work/left" "$work/right" | grep -c '^[<>]') differing lines)"
     exit 1
 fi
 

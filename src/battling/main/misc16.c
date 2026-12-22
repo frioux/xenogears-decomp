@@ -490,31 +490,8 @@ void BattleEffectUpdate(u8* pArg0, u8* pArg1, MATRIX* pMat, Misc16Vec* pVec) {
     gte_SetTransRotMatrix_gpr(pMat);
     BattleEffectUpdateEntries(pWork, pArg0, pMat);
 }
-// Parked: 98.64%, 88 / 88 bytes. Retail reads IR1-IR3 back into $t0-$t2, this body into
-// $a3/$v0/$v1. Probably assembly, like func_8008DE54 right after it: cc1 can only fill the jr
-// delay slot with a store of its own, and its value would be in $v0/$v1/$a2/$a3, all free here.
-// gte_stir123_lh(pOut) has retail's registers but then jr gets a nop (92 bytes).
-#ifndef NON_MATCHING
+/* Hand-written assembly: IR1-IR3 go through $t0-$t2, one into the jr delay slot, with $v0/$v1/$a3 free. */
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc16", BattleEffectRotateVectorByDepth);
-#else
-void BattleEffectRotateVectorByDepth(SVECTOR* pIn, SVECTOR* pOut, s32 depth) {
-    s16 vx;
-    s16 vy;
-    s16 vz;
-
-    gte_ldv0(pIn);
-    gte_lddp_a2(depth);
-    gte_mvmva(1, 0, 0, 3, 0);
-    gte_stmac123_gpr_ldir123();
-    gte_nop();
-    gte_nop();
-    gte_gpf12_b();
-    gte_stir123_gpr(vx, vy, vz);
-    pOut->vx = vx;
-    pOut->vy = vy;
-    pOut->vz = vz;
-}
-#endif
 /* Retail's code is not compiler output: the GTE sequence at 0x8008DEC4 is
    lwc2 $0/lwc2 $1 then two nops and straight to swc2 $14 - there is no RTPS
    command word in the disc bytes (disc/battling.bin 0x1E3DC and 0x1E3E0 are

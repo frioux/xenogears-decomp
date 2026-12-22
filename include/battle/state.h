@@ -28,7 +28,7 @@ typedef struct {
     // Non-zero while the slot's actor fights in its gear: damage and healing go to the gear's
     // hp and fuel instead of the character's hp and mp, and the gear's archive is loaded.
     // Calling the gear in sets it together with GameState.gearRide.
-    /* 0x04 */ u8 isGear; // g_BattleSlotReleasedFlags
+    /* 0x04 */ u8 isGear; // g_BattleSlotIsGear
     /* 0x05 */ u8 unk5;
     /* 0x06 */ u8 sideFlag; // non-zero faces the slot's sprite 0x800 (half a turn)
     /* 0x07 */ u8 unk7[3];

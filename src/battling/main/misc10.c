@@ -4,6 +4,7 @@
 #include "system/archive.h"
 #include "battling/actor.h"
 #include "battling/option.h"
+#include "battling/vblank.h"
 
 // The pixel depth of the TIM a battle quad samples: GetTPage's tp argument, which
 // also says how many texels one halfword of the image holds.
@@ -67,7 +68,6 @@ extern u8 g_BattleRotatedPartModel[];
 extern u8 g_BattleControlFlags;
 extern u8 g_BattlePlayer1ComControlled;
 extern u8 g_BattlePlayer2ComControlled;
-extern s32 g_SpuChannelMask;
 extern s32 g_BattleMotionSpeedScale;
 extern u8* g_BattleRootOrderingTable;
 extern u8* g_BattleEffectImageActive;

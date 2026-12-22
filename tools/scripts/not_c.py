@@ -99,6 +99,7 @@ def signals(name, ops):
         out.add("t0-scratch")
     if skips_registers(ops):
         out.add("register-order")
+    out |= gte_t_registers(ops)
     if odd_ra_slot(ops):
         out.add("ra-slot")
     # cc1 ends every function in a jump
@@ -116,6 +117,32 @@ def skips_registers(ops):
             return False
         regs.update(re.findall(r"\$(\w+)", re.sub(r"/\*.*?\*/", "", args)))
     return bool(regs & {"t%d" % i for i in range(8)}) and len({"v0", "v1", "a1", "a2", "a3"} - regs) >= 2
+
+
+def gte_t_registers(ops):
+    """What still tells in a GTE leaf, where a macro's assembly may name any register, so that
+    t0_scratch and skips_registers leave them out: the compiler's own instructions working in
+    $t registers it takes only after $v0 and $v1."""
+    regs, gte = set(), False
+    for op, args in ops:
+        if op in ("jal", "jalr"):
+            return set()
+        gte = gte or op.endswith("c2") or op in COP2_COMMANDS
+        regs.update(re.findall(r"\$(\w+)", re.sub(r"/\*.*?\*/", "", args)))
+    if not gte:
+        return set()
+    out = set()
+    # no GTE macro multiplies or divides, so these are a compiler's or a person's
+    if (any(op in ("mult", "multu", "div", "divu") for op, _ in ops)
+            and regs & {"t0", "t1", "t2"} and not regs & {"v0", "v1"}):
+        out.add("t-register-arithmetic")
+    # a `jr` delay slot takes only the compiler's own store, never one out of a macro, and the
+    # compiler would have held that value in a register that is still free
+    last = ops[-2:]
+    if (len(last) == 2 and last[0][0] == "jr" and last[1][0] in ("sb", "sh", "sw")
+            and re.match(r"\$t\d,", last[1][1]) and len({"v0", "v1", "a1", "a2", "a3"} - regs) >= 2):
+        out.add("t-register-in-jr-slot")
+    return out
 
 
 def odd_ra_slot(ops):

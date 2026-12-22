@@ -6,9 +6,13 @@
         --note "register swap in the loop guard under cdk."
 
 `repark --note` replaces the park note above the function (also on a body that is still parked)
-and `unpark` removes it, printing what it removed. The note is the run of `//` lines directly above
-the park from the first one that opens like a note (PARKED, a percentage, `Best:`, `ROUND n`; see
-NOTE_START); comment lines before that document the function and stay.
+and `unpark` removes it, printing what it removed. The note is the comments directly above the park
+that talk about matching: `/* */` blocks and `//` paragraphs that mention parking, a percentage, the
+permuter and so on (NOTE_WORDS), and in a run of `//` lines everything from the first one that opens
+like a note (NOTE_START). Comments before that document the function and stay.
+
+`repark` takes into the park the declarations above the function that nothing else in the file uses,
+so that `unpark` followed by `repark` puts them back where they were.
 
 A *park* is a near-miss C body kept next to its stub as real code:
 
@@ -37,7 +41,9 @@ import textwrap
 OPEN = re.compile(r'^#ifndef NON_MATCHING\n(INCLUDE_ASM\("[^"]*",\s*(\w+)\);)\n#else\n', re.M)
 DIRECTIVE = re.compile(r"^[ \t]*#[ \t]*(if|ifdef|ifndef|endif)\b.*(?:\n|$)", re.M)
 BROKEN = re.compile(r"\A// PARK_BROKEN: (.*)\n#if 0\n((?s:.*\n))#endif\n\Z")
-DEF = r"^[A-Za-z_][\w \t*]*?\b%s\s*\([^;{}]*\)\s*\{\n(?:.*?\n)*?\}[ \t]*(?=\n|$)"
+# from a definition's parameter list to its brace, with the declarations of the K&R style between
+PARAMS = r"\s*\([^;{}]*\)(?:\s*[A-Za-z_][^;{}=]*;)*\s*\{"
+DEF = r"^[A-Za-z_][\w \t*]*?\b%s" + PARAMS + r"\n(?:.*?\n)*?\}[ \t]*(?=\n|$)"
 
 # The line a park note opens with. Anything else above a park may be documentation, so it stays.
 NOTE_START = re.compile(r"""//[ \t]*(?:\*[ \t]*)?(?:func_\w+:[ \t]*)?(?:
@@ -47,6 +53,10 @@ NOTE_START = re.compile(r"""//[ \t]*(?:\*[ \t]*)?(?:func_\w+:[ \t]*)?(?:
     (?:objdiff[ \t]+)?\d+\.\d+(?:%|\ percent\b) |
     (?:ROUND|[Rr]ound)[ \t]+R?\d | R\d{3}\ re-?measured |
     Retail's\ (?:exact\ )?size\b)""", re.X)
+# What a comment block says when it is about matching, not about what the function does.
+NOTE_WORDS = re.compile(r"""\d\.\d+\s?(?:%|percent\b) | \b[Pp][Aa][Rr][Kk](?:[Ee][Dd]|[Ii][Nn][Gg])?\b |
+    \b[Pp]ermuter\b | \bdiff_func\b | \bobjdiff\b | \binsns\b |
+    \b(?:[Bb]est|[Cc]losest)\ (?:C\ )?(?:match|attempt|body)\b | \b[Dd]o\ not\ (?:re-?brief|re-?hunt|retry)\b""", re.X)
 WIDTH = 100
 
 # start/end: the whole #ifndef...#endif block; body: the text of the #else branch
@@ -91,17 +101,159 @@ def note(text, start):
     return text[len(blank.rstrip()):start].strip()
 
 
-def split_note(head):
-    """`head`, the text above a function, cut into (what stays, its park note)."""
-    lines = head.splitlines(True)
+def last_comment(text):
+    """Where the comment that `text` ends in starts, if it is on lines of its own: a `/* */`
+    block, or the whole run of `//` lines. None if `text` ends in anything else."""
+    if text.endswith("*/"):
+        start = text.rfind("/*")
+        line = text.rfind("\n", 0, start) + 1
+        return line if start >= 0 and not text[line:start].strip() else None
+    lines = text.splitlines(True)
     i = len(lines)
     while i and lines[i - 1].startswith("//"):
         i -= 1
-    j = next((j for j in range(i, len(lines)) if NOTE_START.match(lines[j])), len(lines))
+    return len("".join(lines[:i])) if i < len(lines) else None
+
+
+def note_line(run):
+    """The index of the first line of a run of `//` lines that belongs to a park note."""
+    shaped = opens = next((j for j, line in enumerate(run) if NOTE_START.match(line)), len(run))
+    # paragraphs, from the bottom, that talk about matching
+    end = len(run)
+    while end:
+        start = end - 1
+        while start and run[start - 1].strip() != "//":
+            start -= 1
+        # (one with the opening line in it is a note from that line, not from its top)
+        if start <= shaped < end or not NOTE_WORDS.search("".join(run[start:end])):
+            break
+        opens = min(opens, start)
+        end = max(start - 1, 0)
     # an empty // line that separated the documentation from the note goes with the note
-    while j < len(lines) and j > i and lines[j - 1].strip() == "//":
-        j -= 1
-    return "".join(lines[:j]), "".join(lines[j:])
+    while 0 < opens < len(run) and run[opens - 1].strip() == "//":
+        opens -= 1
+    return opens
+
+
+def split_note(head):
+    """`head`, the text above a function, cut into (what stays, its park note)."""
+    cut = len(head)
+    while True:
+        above = head[:cut].rstrip()
+        start = last_comment(above)
+        if start is None:
+            break
+        if above.endswith("*/"):
+            if not NOTE_WORDS.search(above[start:]):
+                break
+            cut = start
+        else:
+            run = above[start:].splitlines(True)
+            j = note_line(run)
+            if j == len(run):
+                break
+            cut = start + len("".join(run[:j]))
+            if j:
+                break
+    return head[:cut], head[cut:]
+
+
+def uncommented(text):
+    return re.sub(r"/\*.*?\*/|//[^\n]*", " ", text, flags=re.S)
+
+
+def declared(item):
+    """The names a declaration introduces, or None if it is not one that could live in a park
+    (a definition of data or of a function, a directive other than #define)."""
+    code = uncommented(item).strip()
+    macro = re.match(r"#[ \t]*define[ \t]+(\w+)", code)
+    if macro:
+        return [macro.group(1)]
+    code = re.sub(r"__(?:asm|attribute)__\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)", "", code)
+    if not code.endswith(";") or "=" in code and not code.startswith(("typedef", "enum")):
+        return None
+    tag = re.match(r"(?:typedef\s+)?(?:struct|union|enum)\s+(\w+)\s*\{", code)
+    body = re.search(r"\{.*\}", code, re.S)
+    if body:
+        if not code.startswith(("typedef", "struct", "union", "enum")):
+            return None
+        names = re.findall(r"\w+", code[body.end():])
+        return names + ([tag.group(1)] if tag else [])
+    if not code.startswith(("extern", "typedef")) and not re.match(r"[A-Za-z_][\w \t*]*\w\s*\([^;]*\);$", code):
+        return None
+    pointer = re.search(r"\(\s*\*\s*(\w+)", code)
+    if pointer:
+        return [pointer.group(1)]
+    code = re.sub(r"\[[^\]]*\]", "", code[:-1])
+    if "(" in code:
+        return re.findall(r"(\w+)\s*\(", code)[:1]
+    return [re.findall(r"\w+", part)[-1] for part in code.split(",")]
+
+
+def last_item(head):
+    """Where the last declaration, directive or comment of `head` (no trailing space) starts."""
+    start = last_comment(head)
+    if start is not None:
+        return start
+    offsets = [0] + [m.end() for m in re.finditer("\n", head)]
+    for start in reversed(offsets):
+        if not re.match(r"[A-Za-z_#]", head[start:start + 1]):
+            continue
+        item = uncommented(head[start:]).strip()
+        if item.startswith("#"):
+            return start if all(line.endswith("\\") for line in item.split("\n")[:-1]) else None
+        if head[:start].rstrip().endswith("\\"):
+            continue
+        depth, ends = 0, []
+        for i, c in enumerate(item):
+            depth += (c == "{") - (c == "}")
+            if c == ";" and depth == 0:
+                ends.append(i)
+        if depth == 0 and ends == [len(item) - 1]:
+            return start
+        if depth < 0 or ends:
+            return None
+    return None
+
+
+def take_declarations(head, body, others):
+    """Cut out of `head` the declarations at its end that only `body` uses; `others` is the rest
+    of the file. A run of declarations that reaches up to the #includes is the file's own header
+    and stays. Returns (head, declarations)."""
+    used, end = uncommented(body), len(head)
+    cut = stop = len(head)  # the declarations taken are head[cut:stop]
+    while True:
+        above = head[:end].rstrip()
+        if not above or above[above.rfind("\n") + 1:].startswith("#include"):
+            return head, ""
+        start = last_item(above)
+        if start is None:
+            break
+        item = above[start:]
+        if not uncommented(item).strip():  # a comment: it goes only with the declaration below it
+            end = start
+            continue
+        names = declared(item)
+        rest = uncommented(head[:start] + "\n" + others)
+        if not names or not all(re.search(r"\b%s\b" % n, used) and not re.search(r"\b%s\b" % n, rest)
+                                for n in names):
+            break
+        if stop == len(head):
+            stop = len(above)
+        # the comment lines attached above a declaration are about it
+        while start and not head[:start].endswith("\n\n"):
+            attached = last_comment(head[:start - 1])
+            if attached is None:
+                break
+            start = attached
+        used += "\n" + item
+        cut = end = start
+    if cut == len(head):
+        return head, ""
+    if not head[stop:].strip():  # nothing between them and the function: take the spacing too
+        return head[:cut], head[cut:]
+    # a comment on the function stays above the park
+    return head[:cut] + head[stop:].lstrip("\n"), head[cut:stop] + "\n\n"
 
 
 def unpark(text, name):
@@ -109,7 +261,13 @@ def unpark(text, name):
     p = find(text, name)
     if p is None:
         return None
-    return split_note(text[:p.start])[0] + p.body + text[p.end:]
+    head = split_note(text[:p.start])[0]
+    # keep the function's comment apart from declarations of the park, so repark can tell them apart
+    definition = re.search(DEF % re.escape(name), p.body, re.M)
+    if definition and p.body[:definition.start()].strip() and last_comment(head.rstrip()) is not None \
+            and not head.endswith("\n\n"):
+        head += "\n"
+    return head + p.body + text[p.end:]
 
 
 def existing_asm_line(text, name):
@@ -169,11 +327,12 @@ def repark(text, name, asm_line, note_text=""):
     first = strip_parks(text).count("\n", 0, m.start())
     last = first + m.group(0).count("\n")
     body = "".join(lines[first:last + 1]).rstrip("\n") + "\n"
-    head = "".join(lines[:first])
+    head, tail = "".join(lines[:first]), "".join(lines[last + 1:])
     if note_text:
         head = split_note(head)[0]
-    return head + "%s#ifndef NON_MATCHING\n%s\n#else\n%s#endif\n" % (
-        comment(note_text), asm_line, body) + "".join(lines[last + 1:])
+    head, declarations = take_declarations(head, body, tail)
+    body = declarations + body
+    return head + "%s#ifndef NON_MATCHING\n%s\n#else\n%s#endif\n" % (comment(note_text), asm_line, body) + tail
 
 
 def main():

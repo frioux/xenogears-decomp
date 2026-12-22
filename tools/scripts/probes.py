@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """List the live functions that hold a compiler-steering probe, in reports/probes.tsv.
 
-    tools/scripts/probes.py            # rewrite reports/probes.tsv from src/
+    tools/scripts/probes.py            # rewrite reports/probes.tsv from src/ and include/
     tools/scripts/probes.py --check    # fail if it is not current
 
 Only live code counts: comments and parked bodies (`#ifndef NON_MATCHING` ...
 `#else`) are skipped. Macros defined in a .c file are expanded where they are
-used; macros from include/ are not looked at. The planner
+used; macros from include/ are not looked at, and include/ is read only for its volatile
+declarations. The planner
 (tools/rounds/next_round.py) offers the listed functions as its `probe` class.
 
 Kinds (AGENTS.md section 6); only what can be told mechanically, so a dead store
@@ -15,13 +16,21 @@ or a dead conditional assignment is not found:
   nested-do-while       a do-while(0) whose whole body is another one (one per chain)
   single-stmt-do-while  do { one statement; } while (0) with no break or continue, written
                         outside a macro
+  bare-do-while-block   do { two or more statements } while (0) written outside a macro: a
+                        scheduling barrier unless it is shown to be a macro of the original
+  param-copy            a local of a pointer parameter's own type, initialised from it (where
+                        declared, or by the first statement), the parameter not used otherwise
   identical-arms        if (c) S; else S; also without the else when S leaves and follows again
   volatile-cast         *(volatile T*)x or *(T *volatile *)x, except a hardware register address
   double-negate         -(-x), - -x, and subtraction of a negation such as p - (-(i * 4))
   volatile-decl-read    a variable declared volatile, read as a statement: x; or (void)x;
   volatile-decl         a volatile RAM symbol declared in a .c file (not a pointer to volatile);
-                        outside a function the row's function is "-", which the planner skips
+                        outside a function the row's function is "-", which the planner skips.
+                        Also one declared in a header, unless a comment on the same or previous
+                        line names the interrupt or callback that shares it: then volatile is
+                        the variable's true type
 """
+import argparse
 import collections
 import glob
 import os
@@ -41,6 +50,8 @@ TOKEN = re.compile(r"[A-Za-z_]\w*|0[xX][0-9A-Fa-f]+\w*|\d[\w.]*|\"\w*\"|<<=|>>=|
                    r"|[-+*/%&|^]=|\S")
 OPEN, CLOSE = {"(", "[", "{"}, {")", "]", "}"}
 FROM_MACRO = "\x01"  # suffixed to the `do` of an expanded macro
+# what a comment says when it explains who else writes a volatile variable
+SHARER = re.compile(r"interrupt|callback|handler|\bIRQ|vblank", re.I)
 
 
 def clean(text):
@@ -117,6 +128,70 @@ def is_single_statement(body):
     return end_of_statement(body, 0) == len(body) and not words & {"break", "continue"}
 
 
+def statements(toks):
+    """A statement list cut into its statements."""
+    out, i = [], 0
+    while i < len(toks):
+        end = end_of_statement(toks, i)
+        out.append(toks[i:end])
+        i = end
+    return out
+
+
+def split_commas(toks):
+    """`toks` cut at the commas that no bracket encloses."""
+    out, depth = [[]], 0
+    for t in toks:
+        depth += (t in OPEN) - (t in CLOSE)
+        if t == "," and depth == 0:
+            out.append([])
+        else:
+            out[-1].append(t)
+    return out
+
+
+def declarators(statement):
+    """[(name, type, initialiser)] if `statement` declares plain variables or pointers,
+    `T *a = x, b;`, else []."""
+    parts = split_commas(statement[:-1])
+    base, out = None, []
+    for part in parts:
+        eq = part.index("=") if "=" in part else len(part)
+        left = part[:eq]
+        if not left or not all(t == "*" or re.match(r"[A-Za-z_]\w*$", t) for t in left):
+            return []
+        if base is None:
+            if len(left) < 2 or left[0] in ("return", "goto", "else"):
+                return []
+            stars = left.index("*") if "*" in left else len(left) - 1
+            base, left = left[:stars], left[stars:]
+        out.append((left[-1], base + left[:-1], part[eq + 1:]))
+    return out
+
+
+def param_copies(params, body):
+    """How many pointer parameters only serve to initialise a local of their own type."""
+    pointers = {}
+    for part in split_commas(params):
+        if "*" in part and re.match(r"[A-Za-z_]\w*$", part[-1]) and "(" not in part:
+            pointers[part[-1]] = part[:-1]
+    if not pointers:
+        return 0
+    used = collections.Counter(t for i, t in enumerate(body) if i == 0 or body[i - 1] not in (".", "->"))
+    declared, copies = {}, []
+    for statement in statements(body):
+        found = declarators(statement) if statement[-1:] == [";"] else []
+        if found:
+            for name, kind, value in found:
+                declared[name] = kind
+                copies.append((kind, value))
+            continue
+        if statement[1:2] == ["="] and statement[3:] == [";"] and statement[0] in declared:
+            copies.append((declared[statement[0]], statement[2:3]))
+        break
+    return sum(len(value) == 1 and pointers.get(value[0]) == kind and used[value[0]] == 1 for kind, value in copies)
+
+
 def leaves(arm):
     """Whether the statement list `arm` ends in a jump."""
     i = last = 0
@@ -182,9 +257,24 @@ def discarded_reads(toks, names):
         if t not in names:
             continue
         start = i - 3 if toks[max(i - 3, 0):i] == ["(", "void", ")"] else i
-        if (start == 0 or toks[start - 1] in (";", "{", "}", ")")) and toks[operand_end(toks, i):][:1] == [";"]:
+        if starts_statement(toks, start) and toks[operand_end(toks, i):][:1] == [";"]:
             count += 1
     return count
+
+
+def starts_statement(toks, i):
+    """Whether toks[i] begins a statement. After a `)` it does only if that closes the condition
+    of an `if` or a loop; otherwise it is the operand of a cast."""
+    if i == 0 or toks[i - 1] in (";", "{", "}", "else", "do"):
+        return True
+    if toks[i - 1] != ")":
+        return False
+    depth = 0
+    for j in range(i - 1, 0, -1):
+        depth += (toks[j] == ")") - (toks[j] == "(")
+        if depth == 0:
+            return toks[j - 1] in ("if", "while", "for")
+    return False
 
 
 def volatile_cast(toks, i):
@@ -218,8 +308,11 @@ def probes(toks):
                     j += 1
             elif all(x in (";", "{", "}") for x in body):
                 found.append("empty-do-while")
-            elif not t.endswith(FROM_MACRO) and is_single_statement(body):
-                found.append("single-stmt-do-while")
+            elif not t.endswith(FROM_MACRO):
+                if is_single_statement(body):
+                    found.append("single-stmt-do-while")
+                elif len([s for s in statements(body) if s != [";"]]) > 1:
+                    found.append("bare-do-while-block")
         elif t == "if" and toks[i + 1:i + 2] == ["("]:
             a = match(toks, i + 1) + 1
             b = end_of_statement(toks, a)
@@ -273,7 +366,7 @@ def expand(toks, macros, active=()):
 
 
 def functions(text):
-    """[(name, body tokens)] of the live function definitions in one file's text, and the
+    """[(name, parameter tokens, body tokens)] of the live function definitions in one file's text, and the
     tokens outside them."""
     text = clean(text)
     macros = {}
@@ -296,12 +389,30 @@ def functions(text):
                 if depth == 0:
                     break
                 j -= 1
-            out.append((toks[j - 1], expand(toks[i + 1:end], macros)))
+            out.append((toks[j - 1], toks[j + 1:i - 1], expand(toks[i + 1:end], macros)))
             top.append(";")
         else:  # an initialiser or a type's members
             top += toks[i:end + 1]
         i = end + 1
     return out, top
+
+
+def unexplained_volatiles(text):
+    """How many volatile RAM symbols a header declares without a comment, on the same or the
+    previous line, naming the interrupt or callback that shares them."""
+    explained = set()  # the lines a comment naming one covers, and the line after
+    for m in LEXEME.finditer(text):
+        if m.group(0)[0] == "/" and SHARER.search(m.group(0)):
+            first = text.count("\n", 0, m.start())
+            explained.update(range(first, first + m.group(0).count("\n") + 2))
+    count = 0
+    code = DIRECTIVE.sub("", clean(text))
+    lines = text.split("\n")
+    for name, symbol in volatile_decls(TOKEN.findall(code), True):
+        declared = re.compile(r"\bvolatile\b[^;]*\b%s\b" % re.escape(name))
+        at = next((i for i, line in enumerate(lines) if declared.search(line)), None)
+        count += symbol and at not in explained
+    return count
 
 
 def scan():
@@ -316,13 +427,18 @@ def scan():
         symbols = sum(symbol for _, symbol in file_decls)
         if symbols:
             rows.append((unit, "-", collections.Counter({"volatile-decl": symbols})))
-        for name, body in bodies:
+        for name, params, body in bodies:
             decls = volatile_decls(body, False)
             found = probes(body)
+            found += ["param-copy"] * param_copies(params, body)
             found += ["volatile-decl"] * sum(symbol for _, symbol in decls)
             found += ["volatile-decl-read"] * discarded_reads(body, names | {n for n, _ in decls})
             if found:
                 rows.append((unit, name, collections.Counter(found)))
+    for path in glob.glob(os.path.join(ROOT, "include", "**", "*.h"), recursive=True):
+        count = unexplained_volatiles(open(path, errors="replace").read())
+        if count:
+            rows.append((os.path.relpath(path, ROOT)[:-2], "-", collections.Counter({"volatile-decl": count})))
     return sorted(rows, key=lambda r: r[:2])
 
 
@@ -336,6 +452,9 @@ def load(path=OUT):
 
 
 def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--check", action="store_true", help="fail if reports/probes.tsv is not current")
+    args = ap.parse_args()
     rows = scan()
     text = "# unit\tfunction\tkinds\tcount  (generated by tools/scripts/probes.py; do not edit)\n"
     text += "".join("%s\t%s\t%s\t%d\n" % (unit, name, ",".join(sorted(kinds)), sum(kinds.values()))
@@ -343,7 +462,7 @@ def main():
     total = sum((kinds for _, _, kinds in rows), collections.Counter())
     summary = "probes: %d functions, %d sites (%s)" % (
         sum(name != "-" for _, name, _ in rows), sum(total.values()), ", ".join("%s %d" % kv for kv in sorted(total.items())) or "none")
-    if "--check" in sys.argv[1:]:
+    if args.check:
         if not os.path.exists(OUT) or open(OUT).read() != text:
             sys.exit("probes: reports/probes.tsv is stale; run tools/scripts/probes.py")
     else:
