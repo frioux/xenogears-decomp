@@ -876,151 +876,79 @@ extern s32 D_8009D7DC;
 extern void func_80099708(u32* pSrc, u8* p1, u8* p2, WorldMapMisc16Rect* pRect);
 extern void func_8009980C(u32* pSrc, u8* p1, u8* p2);
 
-/* 95.05%, 988 bytes = retail's exact size (247 insns, .frame 0x38, saves
-   s0,s1,s2,s3,s4,s5,s6,s7,s8,ra - the SAME ten this body uses, no spills). Only two
-   kinds of difference remain:
-   (1) two addiu operands carry a reloc in retail that a raw constant cannot: the two
-       copy loops' pointer increment (retail names D_1F800002) and the CompMatrix
-       matrix pointer (retail names D_1F800370). Same linked bytes.
-   (2) a pure register rotation in the cell body: retail a0=x0(x0=808) v1=x2(808+0x400)
-       v0=y2(812-0x400) and an index chain accumulating in v0; this body a2=x0 a0=x1
-       v1=y1 and the chain accumulates in v1. All 247 instructions, all 4 volatile
-       scratchpad loads in retail's order (812, 808, 808, 812) and all six rect
-       stores in retail's order (330, 340, 334, 338, 33C, 344).
-   WHAT GOT THIS FROM 63.53 (the old park never compiled - it used D_8009D654 as a
-   second symbol and WorldMapMisc16Tex.unk2): everything scratchpad goes through ONE
-   u8* pScratch = (u8*)0x1F800000, so gcc keeps the base in s2 and uses 16-bit
-   displacements - with absolute literals it instead CSEs a separate lui+ori address
-   per site, puts 0x1F800328/0x1F80032C in saved registers and the body grows 37
-   instructions (64.71). The four rect targets must be plain stores: written volatile,
-   a chained A = B = expr reads B back and costs 2 loads (250 insns).
-   The scratchpad loads stay volatile - that is what makes retail reload 0x320 right
-   after storing it and read 0x328/0x32C twice per cell.
-   MEASURED DEAD this round: reading x1 before the index expression and x0 after the
-   image-pointer lookup (80 differing lines); the chained-store form without x1/y1
-   locals (reverses the 0x330/0x340 store order, same 95.04); a 4-minute permuter run
-   whose best candidate (626 vs 906) INSERTS a 0x32C = -0x320 store inside the cell
-   loop, which is wrong code - rejected, do not port. */
-// 95.05% re-measured (988 bytes = retail's exact size, 247 insns, .frame 0x38, same ten saves, no spills). Correct code. NAMED RESIDUAL, three parts: (1) RELOC: retail's four copy-loop/matrix args name symbols (addiu v1,v1,%lo(D_1F800002), addiu s0,s2,%lo(D_1F800370), the four addiu a3,s2,%lo(D_1F800328/330/338/340)) where this body has the folded constant - same linked bytes. (2) the four volatile coord reads: the multiset and the STORE order are retail's (0x330,0x340,0x334,0x338,0x33C,0x344) but sched1 HOISTS the second 0x328 read up next to the first pair, so this body's loads are 812,808,808,[chain],812 where retail has 812,808,[chain...tileId],808,[pointer],812. (3) a rotation in that region: retail y0=a1 x0=a0 x1=v1 y1=v0 with the id chain in v1->v0; this body y0=a1 x0=a2 x1=a0 y1=v1 with the chain in v0->v1. MEASURED DEAD this round (both byte-identical to the 95.05 body, 247/247/76 lines): writing the x1/y1 reads ABOVE the pImg statement instead of below it, and reversing the declaration order of the four coords (pseudo numbering follows first use, not the declaration list). Together with the note below (chained stores, one-pScratch base) that closes every cheap axis on the two remaining differences; the hoist is sched1's, and levers a-refs-are-three-times / a-global-allocno-priority-is say a body that emits these 247 instructions ranks the qtys the same way.
-/* ROUND 474 RE-MEASUREMENT (identical to the note above): 95.05%, 988 bytes = retail's exact size, 247/247 insns, 76 differing lines. Apart from the four RELOC-only rows (retail names D_1F800002 / D_1F800370 / D_1F800328/330/338/340 where this body has the folded constant - same linked bytes) the residual is two things: sched1 hoisting this body's second volatile 0x328 read up next to the first pair, and a register rotation in the cell body. Two levers were looked up this round and both are dead ends here: a-block-split-flips-a-caller-saved-pair and a-do-while-around-a-store-makes-an-sched2-barrier both need an empty do-while barrier, which the lever itself says is not shippable source (and here it would have to fix the hoist AND the rotation in one edit), and a-second-assignment-to-the-losers-promotes-it has no free second assignment in this body (every coord is dead right after its two stores). One more row visible in the tail: retail emits the two loop increments (s4, s3) BEFORE the volatile re-read of 0x328 and this body emits them after it - the same sched1 hoist, not a second residual. */
-// ROUND 487 re-measure: 95.05% / 988 bytes / 247 insns / 76 differing lines, exactly as the note
-// above describes. `cc1 -da` on this unit's .i gives this function's allocno order
-// (171 188 294 298 293 297 84 75 286 76 72 73 78 77 74 135; dispositions 171=a1 188=s0 294/298=v1
-// 293/297=a0 84=s1 75=s2 286=s3 76=s4 72=s5 73=s6 78=s7 77=fp 135=v0) - the saved set is already
-// retail's, so the
-// residual is only the two v0/v1 caller-saved coords and sched1's placement of the colOrigin load
-// and the 0x328 re-read. Priority there is floor_log2(n_refs)*1000/live_length, which is the
-// handle to pull if anyone wants to move the v0/v1 pair; the sched1 rows are not source-order.
-// ROUND 555 (park lane) re-measured: 95.05% / 988 bytes / 247 insns / 76 differing lines, identical to the note above.
-// Verified this round instruction by instruction in the cell body: our four volatile scratchpad reads ARE retail's
-// four in retail's order (812, 808, 808, 812) and our six rect stores are retail's six in retail's order
-// (0x330, 0x340, 0x334, 0x338, 0x33C, 0x344) with retail's values (x0+0x400 twice, y0, x0, y0-0x400 twice).
-// The only two differences left are (a) the SEVEN reloc pairs below and (b) sched1 sinking the row/col index chain
-// below the second 0x808 read instead of between the two 808 reads, which also cross-assigns the coords (ours
-// x0->a2 from the first read and x1->a0 from the second; retail keeps x0->a0 and stores it in place, x1->v1).
-// (a) is PERMANENT: linker/undefined_syms_auto.world_map.txt defines D_1F800002 ... D_1F800340, so splat renders
-// retail's literal addiu/sh immediates as %lo relocs and this function's objdiff ceiling is below 100.00 - a
-// perfect body here prints MATCH with an equal byte count and has to be proved by check_bin.sh, not objdiff.
-// ROUND 614 (park lane): re-measured 95.05% / 988 bytes = retail's exact size / 247-247 insns / 76 differing lines, identical to the note above. Correct code.
-// THE LOAD PLACEMENT IS sched1s AND NOT SOURCE ORDER - PROVED THIS ROUND by three spellings that compile BYTE-IDENTICALLY (95.05, 76 lines each): (a) the tile id split into a named s32 local with the x1 read written between the tileId statement and the pImg statement (retails exact read order lh tileId / lhu 808 / sll / lw pImg); (b) all four volatile coord reads written consecutively ABOVE the pImg chain; (c) the parked order. Swapping the x1/y1 statements is 94.92 / 84 lines, and wrapping the cell body in `if (g_WorldMapGridCellClipResult[k] != -1) { ... }` instead of the `continue` guard is byte-identical too (95.05, same 76 lines), so the block boundary is not it either. So the whole residual stays what the notes above say: our block gets THREE volatile loads at its head (812, 808, 808) where retail has two (812, 808) and keeps the second 808 read until after the tile-id load, and every register row (x0 a2 vs a0, x1 a0 vs v1, index chain v1 vs v0) follows from that extra hoisted load changing the block-local qty numbering.
-// NOT RETRIED (already closed by the notes above, do not spend a lane): four permuter runs (nothing), preset grid cdk 97.58 / 2.6.0 94.35 / -O3 = -O2, function-scope mask spelling, or-result-as-c, volatile pins (a volatile pin on one store rewrites the whole block schedule - round 483 lever). The D_1F800002/D_1F800370/D_1F800328/330/338/340 rows are reloc-only, but four rows here are real encodings, so check_bin.sh cannot pass a 95.05 park.
-// ROUND 645 (park lane): NEW BEST 95.05 -> 96.15 percent with the same body plus ONE change, and it is a NEW LEVER, not a spelling: a one-iteration do-while around the SECOND PAIR of volatile scratchpad reads (x1 and y1) stops sched1 from hoisting the 0x328 re-read up to the block head. 988 bytes = retail's exact size, 247-247 insns, 64 differing lines (was 76). Correct code.
-// WHAT IT FIXED: retail holds only TWO volatile loads at the cell body's head (812 then 808, filling the rowOrigin lh delay slot) and keeps the second 808 read down at the tileIds lh slot and the second 812 read at the pImg lw slot; the old body put THREE at the head (812, 808, 808) because sched1 hoisted the x1 read into the x0 lhu's delay slot. With the barrier, the load positions are retail's except that our x0 read lands in the tileIds slot and x1+p y1 land after lw pImg - i.e. ours is retail's schedule shifted one slot later for loads 2, 3 and 4. All four loads keep retail's ORDER (812, 808, 808, 812) and all six rect stores keep retail's order.
-// MEASURED THIS ROUND (every one a scored diff run, all correct code, listed by barrier placement), and every single-statement barrier COSTS ONE NOP, which is why only the pair-shaped barrier ships:
-//   no barrier (the old park body): 95.05 / 988 / 247 / 76 lines;
-//   barrier around x1+y1 (THE PARK): 96.15 / 988 / 247 / 64;
-//   barrier around y0+x0 only: 94.28 / 996 / 249 (the rowOrigin lh's delay slot has no load left in its block, so it becomes a nop);
-//   barrier around y0+x0+pImg PLUS x1+y1: 96.15 / 988 / 247 / 64, byte-identical to the shipped body, so the head barrier buys nothing;
-//   barrier around y1 ONLY: 96.60 / 992 / 248 - the best percentage yet and the only variant whose head pair is exactly retail's (812 then 808), but y1's own load then sits immediately above its addiu and needs a nop, so it is ONE INSTRUCTION OVER retail and cannot link; this is the handle for the next lane: give the y1 load retail's five-instruction gap to its addiu inside that same block;
-//   barrier around x1 ONLY: 95.34 / 996 / 249.
-// STOP RULE: four scored runs since the last linkable new best. The remaining residual is the same one the notes above describe (loads 2-4 one slot later than retail, hence x0 in a2 vs a0, x1 in a0 vs v1, the index chain in v1 vs v0) plus the seven reloc-only rows, and four of the register rows are real encodings, so check_bin.sh cannot pass a 96.15 park either.
-// ROUND 664 (redo lane): re-measured the park unchanged at 96.15% / 988 bytes = retail's exact size / 247-247 insns / 64 differing lines, then CLOSED the round-645 handle (the y1 load's gap). With the y1 read plus the four x1/y0/x0 stores inside one one-iteration do-while the function measures 96.60 / 992 / 248 with a head load pair exactly retail's - the best percentage yet - but the extra instruction is a NOP between the y1 load and its addiu: sched1 hoists y1's consumer above the store group inside that block. Writing the stores BETWEEN the load and 'y1 -= 0x400' in source is BYTE-IDENTICAL to writing them after it (96.60 / 992 / 63 lines), and leaving y1's consumer outside the barrier block puts the load last in its block and costs the same NOP, so the block's internal order is not source-reachable. 992 bytes cannot link; the 96.15 body (retail's exact 988) stays the park.
-// ALSO MEASURED (no note had it): the PRESET GRID FOR THIS FUNCTION - gcc-2.7.2-cdk 75.72, -O3 identical to -O2, gcc-2.6.0 does not compile. Unit flags are right; do not re-screen.
-// Remaining residual is unchanged and is (a) the seven reloc-only rows (D_1F800002 / D_1F800370 / D_1F800328/330/338/340) and (b) the -1 constant in a2 where retail keeps it in t0 plus the x0/y0 a0/a1 swap and x1's a0-vs-v1, all of which follow from where sched1 puts the second 0x328 and 0x32C reads.
-// ROUND 665 (park lane): NEW BEST 97.18% (was 96.15), 988 bytes = retail's exact .size, 247-247 insns, correct code. WHAT CLOSED THE LOAD PLACEMENT (six rounds called it sched1's, not source order - it was source order after all, in the right combination): (1) move the x1 read OUT of the x1+y1 barrier and put it BEFORE the pImg statement - it then lands in retail's exact slot ('lhu v1,808(s2)' immediately after the tileIds 'lh', with 'addiu v1,v1,1024' after 'lw s1'), and the head load pair becomes retail's (812 then 808); (2) read x1 RAW in that block ('x1 = *(volatile u16*)(pScratch + 0x328);') and do the 0x400 INSIDE the barrier ('x1 += 0x400;' first) so the addiu fills the y1 load's delay slot; (3) the barrier holds the y1 read plus the first FOUR stores only - putting y1's '-= 0x400' and its two stores OUTSIDE the barrier is what fixes the y1 addiu position (inside, sched1 hoists it next to the load and costs a nop: 96.62/992). Result: the whole cell body, the six stores and their order, the head pair and all four volatile reads are retail's; 247 instructions, retail's size. REMAINING RESIDUAL, three register hand-outs and one schedule row: (a) y0/x0 are in a0/a1 where retail has a1/a0 (source order of the two reads does not move it - y0-first 97.15, x0-first 97.18, declaration order of the four coords changes nothing); (b) every v0/v1 pair is swapped (retail: row/index chain in v1, tileId value in v0, x1 chain in v1, y1 in v0; ours the mirror); (c) the -1 constant is in a2 where retail keeps t0; (d) the loop latch's two increments ('addiu s4,s4,1 / addiu s3,s3,8') are emitted AFTER the trailing volatile RMW where retail has them BEFORE it - a do-while around the RMW does not move them (measured, identical 97.18), so it is sched1 on two independent addius, i.e. the same hand-out as (a)-(c).
-// MEASURED THIS ROUND (all scored, all correct code): x1 read before pImg + y1 read-and-sub in one barrier = 96.60/992 (nop between the y1 load and its addiu); y1 read in the first block with only the '- 0x400' in a barrier = 95.72 (goes back to three head loads); no barrier at all = 95.05/988 (three head loads, the old park); y1 read + first four stores in the barrier with the sub+2 stores inside it = 96.62/988 but the y1 addiu sits one slot early; the shipped body = 97.18/988. NEXT LEVER: the v0/v1 mirror is symmetric across four independent values, which is what local_alloc's first-free-register scan does when the block has one extra (or one fewer) live caller-saved qty at the head - find the qty that occupies v0 in retail but not in ours. The tail row (d) is the cheapest probe for it: a body that puts the two increments before the RMW has to be one block, i.e. a while-shaped loop with the increments written at the end of the body (the guard must be an if, not a continue, which round 614 measured byte-identical).
-// ROUND 695 (park lane): NEW BEST 97.70% (was 97.18), 988 bytes = retail's exact .size, 247-247 insns, 94 differing lines, correct code. WHAT CLOSED THE INNER-LOOP LATCH ROW (the round-665 "cheapest probe", until now only suggested, never measured): the inner cell loop is a rotated do-while with the guard as an if and the two increments WRITTEN AT THE END OF THE BODY, BEFORE the 0x328 volatile read-modify-write - i = 0; do { if (clipResult != -1) { body } i++; k++; *(volatile u16*)(pScratch + 0x328) += 0x800; } while (i < 5); - because retail's latch is [i++][k++][RMW][slti][bnez] while a for loop (continue or trailing if) emits [RMW][i++][k++]. The guard's branch target is the increments block in both bodies, which is why three rounds read this row as sched1's. Rows still differing in that latch: our k++ (addiu s7,s7,1) fills the volatile lhu's delay slot where retail has nop and moves it into the bnez slot, and our sll v0,s7,1 (the clipResult index) is hoisted into the bnez delay slot where retail recomputes it at the loop top - two sched1 rows riding the same allocator question as the cell body. MEASURED THIS ROUND, all full diffs: the round-642/664 park (for + continue) re-measured 97.18 / 988 / 247 / 92; the do-while latch above 97.70 (THE PARK); that body with the coord read order swapped to retail's (y0 at 0x32C first) 97.67 / 94 rows, so the source order of the two volatile reads still does not move the a0/a1 pair or the load order (confirms round 665); all four coords as s32 locals 95.88 / 996 bytes / 249 insns, two over retail's size and unlinkable (the HImode qty is what keeps the stream at 247). REMAINING RESIDUAL, unchanged in kind: the cell body's caller-saved hand-out is MIRRORED - retail puts rowOrigin + the 9x chain + tileId in v0 and x1/y1 in v1, ours the mirror; retail y0 in a1 and x0 in a0 (ours x0 a1, y0 a0); the -1 constant in t0 where ours has a2 - plus the seven reloc-only rows (D_1F800002 / D_1F800370 / D_1F800328/330/338/340). Both bodies emit the same 247 instructions, so the mirror is the barrier's global/local split: x1 (defined before the do-while, used inside) and y1 (defined inside, used after) are both global allocnos and ours are ranked the opposite way to retail's. Below 99 percent, so no permuter run per the lane brief.
-// ROUND 734 (park lane): re-measured unchanged at 97.70% / 988 bytes = retail's exact .size / 247-247 insns / 94 differing lines, correct code. NEW MEASUREMENTS THIS ROUND, both scored, both 988 bytes / 247 insns / 94 rows: (a) coord read order swapped to retail's literal stream (y0 at 0x32C read FIRST, x0 at 0x328 second) = 97.67 - the loads move to retail's addresses but the a0/a1 pair does NOT flip: the register mapping is attached to the VARIABLE (the 0x32C value lands in a0 and the 0x328 value in a1 in BOTH read orders, so retail's sh a1,820 / sh a0,824 needs something else than read order); (b) declaration order x0-before-y0 with retail's read order = byte-identical to (a), so declaration order is not the handle either (the round-695 note's claim holds, now measured on the round-695 body). Residual unchanged in kind: the cell body's caller-saved hand-out is MIRRORED (retail rowOrigin + 9x chain + tileId in v0/v1 alternating from v1, x1 in v1, y1 in v0; ours the exact mirror), retail keeps -1 in t0 where ours has a2, retail y0/x0 in a1/a0 vs ours a0/a1, plus the seven reloc-only rows (D_1F800002 x2 / D_1F800370 / D_1F800328/330/338/340 x7) and the latch rows (our k++ fills the volatile lhu delay slot where retail has nop + k++ in the bnez slot; our sll v0,s7,1 hoisted into the bnez delay slot where retail recomputes it at the loop top). Analysis this round: the mirror reduces to ONE global-alloc question - x1 (def in the pre-barrier block, use inside) and y1 (def inside, use after) are both global allocnos with equal floor_log2 buckets and near-equal live lengths, and ours ranks x1 first (x1 takes v0, y1 v1) while retail ranks y1 first (y1 v0, x1 v1); every spelling that changes either live length (moving a read or a store) breaks retail's load or store order first, so the ranking is not source-reachable from this schedule. Per the mirrored-caller-saved-pair lever (round 611/696), the next lane needs the -dl/-dg dispositions (qty order in the cell body's blocks) before trying more spellings. Below 99 percent, so no permuter run per the lane brief. NOT RETRIED (closed by earlier notes): preset grid (cdk 75.72 / 2.6.0 does not compile / -O3 = -O2), four permuter runs, barrier placements (six scored shapes in rounds 645/664/665), volatile pins, s32 coords (95.88 / 996 = unlinkable).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_8009932C);
-#else
+// the scratchpad while the ground grid is drawn
+typedef struct {
+    /* 0x000 */ u8 unk0[0x288];
+    /* 0x288 */ u16 clut[0x40];
+    /* 0x308 */ u16 tpage[8];
+    /* 0x318 */ VECTOR origin;
+    /* 0x328 */ SVECTOR corner[4]; // cell corners, x and z only
+    /* 0x348 */ u8 unk348[8];
+    /* 0x350 */ MATRIX grid;
+    /* 0x370 */ MATRIX composed;
+} WorldMapGridScratch;
+
+// Draws the 5x5 cells of ground around the camera: each unclipped cell is four tile quadrants, and
+// a quadrant is skipped when its corner is clipped.
 void func_8009932C(u8* p0, u8* p1, WorldMapMisc16Struct* p) {
-    u8* pScratch;
+    WorldMapGridScratch* pScratch;
     s32 i;
     s32 row;
     s32 k;
-    u16 y0;
-    u16 x0;
-    u16 x1;
-    u16 y1;
     s16 clip;
     u8* pImg;
 
-    pScratch = (u8*)0x1F800000;
+    pScratch = (WorldMapGridScratch*)0x1F800000;
     for (i = 0; i < 0x40; i++) {
-        *(u16*)(pScratch + 0x288 + i * 2) = g_WorldMapTileClutIds[i];
+        pScratch->clut[i] = g_WorldMapTileClutIds[i];
     }
     for (i = 0; i < 7; i++) {
-        *(u16*)(pScratch + 0x308 + i * 2) = g_WorldMapTpageIds[i];
+        pScratch->tpage[i] = g_WorldMapTpageIds[i];
     }
-    *(MATRIX*)(pScratch + 0x350) = g_WorldMapGridMatrix;
-    CompMatrix(&g_WorldMapViewMatrix, (MATRIX*)(pScratch + 0x350), (MATRIX*)(pScratch + 0x370));
-    SetRotMatrix((MATRIX*)(pScratch + 0x370));
-    SetTransMatrix((MATRIX*)(pScratch + 0x370));
-    *(s32*)(pScratch + 0x318) = -((p->x >> 12) & 0x7FF) - 0x1000;
-    *(volatile s32*)(pScratch + 0x320) = -((p->z >> 12) & 0x7FF) - 0x1000;
-    *(volatile u16*)(pScratch + 0x32C) = -*(volatile s32*)(pScratch + 0x320);
+    pScratch->grid = g_WorldMapGridMatrix;
+    CompMatrix(&g_WorldMapViewMatrix, &pScratch->grid, &pScratch->composed);
+    SetRotMatrix(&pScratch->composed);
+    SetTransMatrix(&pScratch->composed);
+    pScratch->origin.vx = -((p->x >> 12) & 0x7FF) - 0x1000;
+    pScratch->origin.vz = -((p->z >> 12) & 0x7FF) - 0x1000;
     D_8009D7DC = 0;
+    pScratch->corner[0].vz = -pScratch->origin.vz;
     k = 0;
     for (row = 0; row < 5; row++) {
-        *(volatile u16*)(pScratch + 0x328) = *(s32*)(pScratch + 0x318);
-        i = 0;
-        do {
+        pScratch->corner[0].vx = pScratch->origin.vx;
+        for (i = 0; i < 5; i++, k++) {
             if (g_WorldMapGridCellClipResult[k] != -1) {
-                x0 = *(volatile u16*)(pScratch + 0x328);
-                y0 = *(volatile u16*)(pScratch + 0x32C);
-                x1 = *(volatile u16*)(pScratch + 0x328);
                 pImg = g_WorldMapTileCellPointers[g_WorldMapGridTileIds.grid[(row + g_WorldMapGridOrigin.vz) * WORLD_MAP_GRID_WIDTH + i + g_WorldMapGridOrigin.vx]];
-                do {
-                    y1 = *(volatile u16*)(pScratch + 0x32C);
-                    x1 += 0x400;
-                    *(u16*)(pScratch + 0x330) = x1;
-                    *(u16*)(pScratch + 0x340) = x1;
-                    *(u16*)(pScratch + 0x334) = y0;
-                    *(u16*)(pScratch + 0x338) = x0;
-                } while (0);
-                y1 -= 0x400;
-                *(u16*)(pScratch + 0x33C) = y1;
-                *(u16*)(pScratch + 0x344) = y1;
+                pScratch->corner[3].vx = pScratch->corner[1].vx = pScratch->corner[0].vx + 0x400;
+                pScratch->corner[1].vz = pScratch->corner[0].vz;
+                pScratch->corner[2].vx = pScratch->corner[0].vx;
+                pScratch->corner[3].vz = pScratch->corner[2].vz = pScratch->corner[0].vz - 0x400;
                 clip = D_8009D650[k].corner[0] | D_8009D650[k].corner[1] | D_8009D650[k].corner[2] | D_8009D650[k].corner[3];
                 if (clip != -1) {
-                    func_80099708((u32*)pImg, p0, p1 + D_8009D7DC * 0x20, (WorldMapMisc16Rect*)(pScratch + 0x328));
-                    func_80099708((u32*)(pImg + 0x144), p0, p1 + D_8009D7DC * 0x20, (WorldMapMisc16Rect*)(pScratch + 0x330));
-                    func_80099708((u32*)(pImg + 0x288), p0, p1 + D_8009D7DC * 0x20, (WorldMapMisc16Rect*)(pScratch + 0x338));
-                    func_80099708((u32*)(pImg + 0x3CC), p0, p1 + D_8009D7DC * 0x20, (WorldMapMisc16Rect*)(pScratch + 0x340));
+                    func_80099708((u32*)pImg, p0, p1 + D_8009D7DC * 0x20, (WorldMapMisc16Rect*)&pScratch->corner[0]);
+                    func_80099708((u32*)(pImg + 0x144), p0, p1 + D_8009D7DC * 0x20, (WorldMapMisc16Rect*)&pScratch->corner[1]);
+                    func_80099708((u32*)(pImg + 0x288), p0, p1 + D_8009D7DC * 0x20, (WorldMapMisc16Rect*)&pScratch->corner[2]);
+                    func_80099708((u32*)(pImg + 0x3CC), p0, p1 + D_8009D7DC * 0x20, (WorldMapMisc16Rect*)&pScratch->corner[3]);
                 } else {
                     if (D_8009D650[k].corner[0] != clip) {
-                        func_80099708((u32*)pImg, p0, p1 + D_8009D7DC * 0x20, (WorldMapMisc16Rect*)(pScratch + 0x328));
+                        func_80099708((u32*)pImg, p0, p1 + D_8009D7DC * 0x20, (WorldMapMisc16Rect*)&pScratch->corner[0]);
                     }
                     if (D_8009D650[k].corner[1] != clip) {
-                        func_80099708((u32*)(pImg + 0x144), p0, p1 + D_8009D7DC * 0x20, (WorldMapMisc16Rect*)(pScratch + 0x330));
+                        func_80099708((u32*)(pImg + 0x144), p0, p1 + D_8009D7DC * 0x20, (WorldMapMisc16Rect*)&pScratch->corner[1]);
                     }
                     if (D_8009D650[k].corner[2] != clip) {
-                        func_80099708((u32*)(pImg + 0x288), p0, p1 + D_8009D7DC * 0x20, (WorldMapMisc16Rect*)(pScratch + 0x338));
+                        func_80099708((u32*)(pImg + 0x288), p0, p1 + D_8009D7DC * 0x20, (WorldMapMisc16Rect*)&pScratch->corner[2]);
                     }
                     if (D_8009D650[k].corner[3] != clip) {
-                        func_80099708((u32*)(pImg + 0x3CC), p0, p1 + D_8009D7DC * 0x20, (WorldMapMisc16Rect*)(pScratch + 0x340));
+                        func_80099708((u32*)(pImg + 0x3CC), p0, p1 + D_8009D7DC * 0x20, (WorldMapMisc16Rect*)&pScratch->corner[3]);
                     }
                 }
             }
-            i++;
-            k++;
-            *(volatile u16*)(pScratch + 0x328) += 0x800;
-        } while (i < 5);
-        *(volatile u16*)(pScratch + 0x32C) -= 0x800;
+            pScratch->corner[0].vx += 0x800;
+        }
+        pScratch->corner[0].vz -= 0x800;
     }
 }
-#endif
 
 
 
