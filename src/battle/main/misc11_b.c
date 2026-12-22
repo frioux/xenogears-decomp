@@ -14,13 +14,6 @@ extern u8 *g_BattleDisplayState;
 extern u8 g_BattleCommandCodes[];
 extern u8 g_BattleCommandSlotIds[];
 extern u8 g_BattleSoundEnabled;
-// One slot's 8-byte status record; g_BattleSlotFlags is its +0x1.
-typedef struct {
-    /* 0x0 */ u8 displayValue;
-    /* 0x1 */ u8 inUse;
-    /* 0x2 */ u8 unk2[6];
-} BattleSlotStatus; // Size: 0x8
-extern BattleSlotStatus g_BattleSlotDisplayValue[];
 // The per-slot digit panels in the graphics work block (BattleDigitPanel in misc2.c).
 typedef struct {
     /* 0x000 */ u8 unk0[0x1E1];
@@ -669,7 +662,7 @@ void BattleCallInGear(u8 slot) {
     BattleFinishActorAnimationAndReleaseSlot(slot);
     g_BattleSlotStateFlags[slot][0] |= 0x80;
     BattleLeaveSlotArea(slot);
-    g_BattleSlotDisplayValue[slot].inUse = 2;
+    g_BattleSlotMenuStatus[slot].inGear = 2;
     if (g_BattleActorCharIds[slot] != 7) {
         g_BattleGraphicsWork->digitPanels[slot].status = 2;
     }

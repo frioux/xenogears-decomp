@@ -21,12 +21,6 @@ typedef struct {
     /* 0x30 */ u8 pad30[0x10]; // the head of the next slot's record, untouched here
 } BattleSlotRow; // Size: 0x40
 
-// Per-slot "can be picked" flag the slot-picking loops gate on, one 8-byte
-// record per battle slot.
-typedef struct {
-    /* 0x0 */ u8 inUse;
-    /* 0x1 */ u8 unk1[7];
-} BattleSlotFlag; // Size: 0x8
 
 extern BattleSlotRow g_BattleSlotRows[];
 extern BattleSlotStatEntry g_BattleSlotEntriesBase[];
@@ -36,10 +30,11 @@ extern u8 g_BattleNonPartySlotStates[];
 extern u8 g_BattleCommandCellUses[];
 extern u8 g_BattleCommandGridIds[];
 extern u8 g_BattleSlotEnabledFlags[];
+// g_BattleSlotMenuStatus[0].inGear, for code that steps a byte offset
+extern u8 g_BattleSlotFlags[];
 extern u8 g_BattleSlotCharacterIds[];
 extern u8 D_800CCDEC[];
 extern u8 D_800C3EB7[];
-extern BattleSlotFlag g_BattleSlotFlags[];
 extern u8 *g_BattleSlotParamTable;
 extern u8 BattleSlotFlagsC002ClearRecordIdle(u8 arg0, u8 arg1);
 extern u16 BattleSlotBitMask(u8 arg0);
@@ -60,7 +55,7 @@ void BattlePickCharSlotWithDifferentTag(BattleSlotArgs **ppArgs, u8 row) {
         if (tried[partySlot] == 0) {
             if (BattleSlotFlagsC002ClearRecordIdle(partySlot, (*ppArgs)->tag) != 0
                 && g_BattleSlotRecords[row + 3].tag != g_BattleSlotRecords[partySlot].tag
-                && g_BattleSlotFlags[partySlot].inUse == 0) {
+                && g_BattleSlotMenuStatus[partySlot].inGear == 0) {
                 g_BattleSlotRows[row].wordRegs[(*ppArgs)->slot] = BattleSlotBitMask(partySlot);
                 break;
             }
@@ -80,7 +75,7 @@ void BattlePickActorSlotWithDifferentTag(BattleSlotArgs **ppArgs, u8 row) {
 
         if (BattleSlotFlagsC002ClearRecordIdle(candidate, (*ppArgs)->tag) != 0
             && g_BattleSlotRecords[row + 3].tag != g_BattleSlotRecords[i].tag
-            && g_BattleSlotFlags[i].inUse == 0) {
+            && g_BattleSlotMenuStatus[i].inGear == 0) {
             candidates[count++] = candidate;
         }
     }
@@ -171,7 +166,7 @@ void BattlePickCharSlotWithSameTag(BattleSlotArgs **ppArgs, u8 row) {
         u8 partySlot = picked;
 
         if (tried[partySlot] == 0) {
-            if (BattleSlotFlagsC002ClearRecordIdle(partySlot, (*ppArgs)->tag) != 0 && g_BattleSlotFlags[partySlot].inUse != 0
+            if (BattleSlotFlagsC002ClearRecordIdle(partySlot, (*ppArgs)->tag) != 0 && g_BattleSlotMenuStatus[partySlot].inGear != 0
                 && g_BattleSlotRecords[row + 3].tag == g_BattleSlotRecords[partySlot].tag) {
                 g_BattleSlotRows[row].wordRegs[(*ppArgs)->slot] = BattleSlotBitMask(partySlot);
                 break;
@@ -195,7 +190,7 @@ void BattlePickPartySlotInGear(BattleSlotArgs **ppArgs, u8 row) {
         u16 *pLoopWordRegs = g_BattleSlotRows[row].wordRegs;
 
         if (isTried == 0) {
-            if (BattleSlotFlagsC002ClearRecordIdle(partySlot, (*ppArgs)->tag) != 0 && g_BattleSlotFlags[partySlot].inUse != 0) {
+            if (BattleSlotFlagsC002ClearRecordIdle(partySlot, (*ppArgs)->tag) != 0 && g_BattleSlotMenuStatus[partySlot].inGear != 0) {
                 pLoopWordRegs[(*ppArgs)->slot] = BattleSlotBitMask(partySlot);
                 break;
             }
@@ -427,7 +422,7 @@ void BattlePickPartySlotByLowestGearHp(BattleSlotArgs **ppArgs, u8 row) {
     s32 i;
 
     for (i = 0; i < 3; i++) {
-        if (BattleSlotFlagsC002ClearRecordIdle(i, (*ppArgs)->tag) != 0 && g_BattleSlotFlags[i].inUse != 0
+        if (BattleSlotFlagsC002ClearRecordIdle(i, (*ppArgs)->tag) != 0 && g_BattleSlotMenuStatus[i].inGear != 0
             && best >= g_BattleSlotEntriesBase[i].scaledHp) {
             best = g_BattleSlotEntriesBase[i].scaledHp;
             bestSlot = i;
@@ -445,7 +440,7 @@ void BattlePickActorSlotByLowestHpInGear(BattleSlotArgs **ppArgs, u8 row) {
     s32 i;
 
     for (i = 3; i < 0xB; i++) {
-        if (BattleSlotFlagsC002ClearRecordIdle(i, (*ppArgs)->tag) != 0 && g_BattleSlotFlags[i].inUse != 0
+        if (BattleSlotFlagsC002ClearRecordIdle(i, (*ppArgs)->tag) != 0 && g_BattleSlotMenuStatus[i].inGear != 0
             && best >= g_BattleSlotEntriesBase[i].hp) {
             best = g_BattleSlotEntriesBase[i].hp;
             bestSlot = i;

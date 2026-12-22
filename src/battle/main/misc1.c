@@ -171,6 +171,7 @@ extern s32 BattleDrawSpritePackage(s32, s32, s16, s16);
 extern s32 BattleDrawSpritePackageHalfScale(s32, s32, s16, s16);
 extern void BattleSetPrimGrey40BlendSub(POLY_FT4 *);
 extern void *g_BattleSpriteArchive;
+// g_BattleSlotMenuStatus[0].inGear, for code that steps a byte offset
 extern u8 g_BattleSlotFlags[];
 extern u8 g_BattleSlotActorIds[];
 extern s32 func_80025FA8(void *pDir, s32 id, u8 *pPrim, s32 context, u16 x, u16 y, u16 u, u16 v, u16 w);
@@ -195,7 +196,6 @@ extern u8 D_800CCE44[];
 extern u16 D_800CCD68[];
 extern u16 g_BattleSlotCountdownToggles[];
 extern u8 g_BattleValueDigitSpriteIds[];
-extern u8 g_BattleSlotDisplayValue[];
 extern BattleTableEntry D_800CCDC4[]; // per-slot table family, stride 0x170
 extern void BattleParseNumberToDigits(u32);
 
@@ -1098,7 +1098,7 @@ void BattleRenderActorValueDigits(s32 slot) {
     pSlotGraphics = pSlotGraphics + off;
     // 0x853D is the slot's (0x1E4 stride) status byte in the graphics work block.
     if (pSlotGraphics[0x853D] == 1) {
-        amount = g_BattleSlotDisplayValue[slot * 8];
+        amount = g_BattleSlotMenuStatus[slot].storedGauge;
     } else {
         amount = D_800CCDC4[slot].flags;
     }
@@ -1119,8 +1119,6 @@ void BattleRenderActorValueDigits(s32 slot) {
 // g_BattleSlotActorIds viewed as its 0x1C-byte rows.
 extern u8 g_BattleSlotActorIdRows[][0x1C] __asm__("g_BattleSlotActorIds");
 
-// g_BattleSlotFlags viewed as its 8-byte rows.
-extern u8 g_BattleSlotFlagRows[][8] __asm__("g_BattleSlotFlags");
 
 // The panels' prims in g_BattleGraphicsWork: room for ten packages (a prim per frame buffer) for
 // each slot, and for the one panel drawn scaled.
@@ -1172,7 +1170,7 @@ void BattleUpdateSlotPanels(void) {
                 g_BattleDisplayState->scaledPanelPrimStart = g_BattlePrimStartIndex[0];
                 break;
             case 3:
-                if (g_BattleSlotFlagRows[i][0] != 0) {
+                if (g_BattleSlotMenuStatus[i].inGear != 0) {
                     if (g_BattleActorCharIds[i] != 7) {
                         g_BattleDisplayState->panelPending[i] = 0;
                     } else {
@@ -1185,7 +1183,7 @@ void BattleUpdateSlotPanels(void) {
                 // fall through
             case 2:
                 BattleStepPanelMove(i);
-                if (g_BattleSlotFlagRows[i][0] == 0 || g_BattleActorCharIds[i] == 7) {
+                if (g_BattleSlotMenuStatus[i].inGear == 0 || g_BattleActorCharIds[i] == 7) {
                     g_BattleDisplayState->panelActive[i] = 0;
                 }
                 break;

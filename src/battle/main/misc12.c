@@ -15,7 +15,7 @@
 // owned by include/battle/actor.h; this unit carries its own externs and cannot include it
 #define BATTLE_ACTOR_SLOT_STRIDE 0x1C
 
-// Byte stride of one slot's record in g_BattleSlotFlags, the 8-byte record misc7 walks.
+// Byte stride of one BattleSlotMenuStatus record.
 // Owned by include/battle/actor.h; duplicated here because this unit does not include it.
 #define BATTLE_SLOT_FLAGS_STRIDE 8
 
@@ -125,6 +125,7 @@ typedef struct {
 
 extern u8 g_BattleSlotEnabledFlags[];
 extern u8 D_800C3EB7[][BATTLE_ACTOR_SLOT_STRIDE];
+// g_BattleSlotMenuStatus[0].inGear, for code that steps a byte offset
 extern u8 g_BattleSlotFlags[];
 extern u8 *g_BattleSlotParamTable;
 extern BattleSlotMenuEntry g_BattleSlotEntries[];
@@ -859,7 +860,7 @@ u8 BattlePairTargetable(u8 actorSlot, u8 targetSlot) {
     targetable = 0;
     if (g_BattleSlotEnabledFlags[targetSlot] != 0) {
         if (D_800C3EB7[targetSlot][0] == 0) {
-            if (g_BattleSlotFlags[targetSlot * BATTLE_SLOT_FLAGS_STRIDE] == 0) {
+            if (g_BattleSlotMenuStatus[targetSlot].inGear == 0) {
                 if (*(g_BattleSlotParamTable + (g_BattleSlotRecords[actorSlot].tag * 0x40 +
                                                g_BattleSlotRecords[targetSlot].tag * 8) + 0x140) == 0) {
                     targetable = (g_BattleSlotEntries[targetSlot].activeEffectFlags1 & BATTLE_SLOT_FLAGS_UNTARGETABLE) == 0;
@@ -877,7 +878,7 @@ u8 BattleActorTargetableWithOverride(u8 targetSlot, u8 ignoreFlags) {
     targetable = 0;
     if (g_BattleSlotEnabledFlags[targetSlot] != 0) {
         if (D_800C3EB7[targetSlot][0] == 0) {
-            if (g_BattleSlotFlags[targetSlot * BATTLE_SLOT_FLAGS_STRIDE] == 0) {
+            if (g_BattleSlotMenuStatus[targetSlot].inGear == 0) {
                 if (ignoreFlags == 0) {
                     targetable = (g_BattleSlotEntries[targetSlot].activeEffectFlags1 & BATTLE_SLOT_FLAGS_UNTARGETABLE) == 0;
                 } else {

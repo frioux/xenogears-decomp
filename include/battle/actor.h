@@ -66,8 +66,18 @@
 #define BATTLE_GEAR_ROW_STRIDE 0x690
 // Byte stride of one icon record in the action-row icon tables.
 #define BATTLE_ACTION_ROW_ICON_STRIDE 4
-// Byte stride of one slot's record in g_BattleSlotFlags (the 8-byte BattleSlotFlag records).
+// Byte stride of BattleSlotMenuStatus, for the loops that step a byte offset.
 #define BATTLE_SLOT_FLAGS_STRIDE 8
+// One slot's record at g_BattleSlotMenuStatus.
+typedef struct {
+    /* 0x0 */ u8 storedGauge; // the saved gauge points, drawn as the slot's bar
+    /* 0x1 */ u8 inGear;      // non-zero while the slot is in its gear (calling it sets 2)
+    /* 0x2 */ u8 unk2[2];
+    /* 0x4 */ u8 gaugeMax;    // the command menu's gauge at the start of a turn
+    /* 0x5 */ u8 unk5[3];
+} BattleSlotMenuStatus; // Size: 0x8
+
+extern BattleSlotMenuStatus g_BattleSlotMenuStatus[];
 // The low nibble of an action row's flags is the id of the icon in the row's second icon
 // slot: BattleDrawAbilityIcons and BattleDrawActionRowIcons switch on it to pick the
 // icon out of the icon tables, and an id with no case of its own draws the first icon.
@@ -496,7 +506,7 @@ typedef struct {
     /* 0x14 */ u8 chanceBonus; // added to the acting slot's percent before the rand() % 100 roll
     /* 0x15 */ u8 evadeModifier; // read as s8, added to the defender's evade in the hit-chance roll
     /* 0x16 */ u8 opcode; // selects the handler from the g_BattleRowOpcodeHandlers table
-    /* 0x17 */ u8 comboCost; // what the row costs in the 7-cell combo menu: BattleRunComboMenu reads it per command and subtracts it from g_BattleSlotDisplayValue[slot] when the command is picked
+    /* 0x17 */ u8 comboCost; // what the row costs in the 7-cell combo menu: BattleRunComboMenu reads it per command and subtracts it from g_BattleSlotMenuStatus[slot].storedGauge when the command is picked
     /* 0x18 */ u8 chanceSource; // which field the condition chance is read from
     /* 0x19 */ u8 pad19;
     /* 0x1A */ u8 amountSource; // which stat the condition amount is scaled from

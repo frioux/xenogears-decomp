@@ -72,6 +72,7 @@ typedef struct {
 extern BattleSlotStatEntry g_BattleSlotEntriesBase[];
 extern u8 g_BattleSoundEnabled;
 extern u8 g_BattleAttackerMovedToArea;
+// g_BattleSlotMenuStatus[0].inGear, for code that steps a byte offset
 extern u8 g_BattleSlotFlags[];
 
 extern void BattleRecordCommandAmounts(u8);
@@ -1006,7 +1007,7 @@ s32 BattleAdvanceCommandStep(u8 actorSlot, u8 buttonIndex) {
 
     done = 0;
     if (g_BattleAttackerMovedToArea == 0) {
-        if (g_BattleSlotFlags[actorSlot * BATTLE_SLOT_FLAGS_STRIDE] == 0) {
+        if (g_BattleSlotMenuStatus[actorSlot].inGear == 0) {
             if (g_BattleActorCharIds[actorSlot] != 4) {
                 BattleMoveSlotToTargetArea(actorSlot, ((BattleQueueView *)g_BattleCommandQueue)->rows[actorSlot].targetSlot);
             }
@@ -1016,7 +1017,7 @@ s32 BattleAdvanceCommandStep(u8 actorSlot, u8 buttonIndex) {
         g_BattleAttackerMovedToArea = 1;
     }
     BattleClearQueuedCommandAmounts();
-    if (g_BattleSlotFlags[actorSlot * BATTLE_SLOT_FLAGS_STRIDE] == 0) {
+    if (g_BattleSlotMenuStatus[actorSlot].inGear == 0) {
         if (((BattleQueueView *)g_BattleCommandQueue)->step < BATTLE_COMMAND_STEP_MAX) {
             commandNo = buttonIndex;
             ((BattleQueueView *)g_BattleCommandQueue)->step = g_BattleCommandStepTable[((BattleQueueView *)g_BattleCommandQueue)->step][commandNo];
@@ -1093,7 +1094,7 @@ void BattleMoveSlotToTargetArea(u8 slot, u8 target) {
 }
 
 // The same move for a slot that needs a whole area (BattleAdvanceCommandStep calls it for the slots
-// whose g_BattleSlotFlags byte is set): only into an area nobody of its kind is in.
+// whose inGear byte is set): only into an area nobody of its kind is in.
 void BattleMoveGearSlotToTargetArea(u8 slot, u8 target) {
     u8 sel;
     s32 isParty;
@@ -1128,7 +1129,7 @@ void BattleLeaveSlotArea(u8 slot) {
     u8 sel;
 
     sel = (slot >= BATTLE_CHAR_SLOT_COUNT) * 8;
-    if (g_BattleSlotFlags[slot * BATTLE_SLOT_FLAGS_STRIDE] != 0) {
+    if (g_BattleSlotMenuStatus[slot].inGear != 0) {
         sel |= 0x10;
     }
     g_BattleCharSlots[g_BattleSlotRecords[slot].tag + sel].users--;

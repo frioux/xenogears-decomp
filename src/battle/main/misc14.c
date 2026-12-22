@@ -35,9 +35,9 @@
 #define BATTLE_MENU_EVENT_DEBUG_SLOT 0xC
 #define BATTLE_MENU_EVENT_SELECT 0xD
 #define BATTLE_MENU_EVENT_START 0xE
-// A slot's display value (g_BattleSlotDisplayValue) is clamped at it; the debug key in
+// A slot's stored gauge (BattleSlotMenuStatus.storedGauge) is clamped at it; the debug key in
 // BattlePollMenuEvent sets the first three slots to it.
-#define BATTLE_SLOT_DISPLAY_VALUE_MAX 28
+#define BATTLE_SLOT_STORED_GAUGE_MAX 28
 // The sub-image scroll BattleUpdateImageUpload animates: it steps up to the first of these,
 // then rewinds to the second and counts back down.
 #define BATTLE_UPLOAD_SCROLL_MAX 129
@@ -175,12 +175,9 @@ typedef struct {
 
 extern BattleCommandQueueTail* g_BattleCommandQueue;
 extern BattleTableEntry g_BattleWorkBlock[];
-extern u8 g_BattleSlotDisplayValue;
 extern BattleMenuEventHistory g_BattleMenuEventHistory;
 extern u8 g_DebugPageIndex;
 extern u8 g_BattleDebugFontLoaded;
-extern u8 D_800D32A8;
-extern u8 D_800D32B0;
 extern void BattlePlaySoundIfEnabled(u8 arg0);
 extern void FontSetExternalBuffer(void* pFont);
 extern void* FontLoadFont(s32 startX, s32 startY, s32 width, s32 height, s32 maxLetters, u32 flags, s32 texpageX, s32 texpageY, s32 clutX, s32 clutY, void* pCompressedFontFile);
@@ -656,9 +653,9 @@ void BattlePollMenuEvent(s32 unused) {
                 } else if ((g_C1ButtonStateReleased & CTRL_BTN_L2) != 0) {
                     event = BATTLE_MENU_EVENT_DEBUG_SLOT;
                     if (*g_DebuggerState != -1) {
-                        g_BattleSlotDisplayValue = BATTLE_SLOT_DISPLAY_VALUE_MAX;
-                        D_800D32A8 = BATTLE_SLOT_DISPLAY_VALUE_MAX;
-                        D_800D32B0 = BATTLE_SLOT_DISPLAY_VALUE_MAX;
+                        g_BattleSlotMenuStatus[0].storedGauge = BATTLE_SLOT_STORED_GAUGE_MAX;
+                        g_BattleSlotMenuStatus[1].storedGauge = BATTLE_SLOT_STORED_GAUGE_MAX;
+                        g_BattleSlotMenuStatus[2].storedGauge = BATTLE_SLOT_STORED_GAUGE_MAX;
                         /* the three per-slot records run 0x170 apart, the stride of
                            g_BattleWorkBlock's slots (BattleSetSlotFields148And162 in
                            src/battle/main/misc19.c writes these same two bytes) */

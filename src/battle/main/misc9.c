@@ -27,14 +27,8 @@ typedef struct {
 // g_BattlePrimPool points at (misc1.c writes word 0 of it).
 #define BATTLE_WORK_BUFFER_OFFSET 0x394
 
-// Per-slot "can be picked" flag the loops below gate on, one 8-byte record per battle slot.
-typedef struct {
-    /* 0x0 */ u8 inUse;
-    /* 0x1 */ u8 unk1[7];
-} BattleSlotFlag; // Size: 0x8
 
 extern BattleOpRegs g_BattleSlotRegs[];
-extern BattleSlotFlag g_BattleSlotFlags[];
 extern u32 D_800D2C60[];
 extern u8 g_BattleNonPartySlotStates[];
 extern u8 g_BattlePendingCharIndex;
@@ -93,7 +87,7 @@ void BattlePickPartySlotByWordVarBitsInGear(BattleCommand **ppCmd, u8 slot) {
 
     g_BattleSlotRegs[slot].wordRegs[(*ppCmd)->operand2] = 0;
     for (; i < MAX_PARTY_MEMBERS; i++) {
-        if (BattleSlotFlagsC002ClearRecordIdle(i, 0) && g_BattleSlotFlags[i].inUse != 0) {
+        if (BattleSlotFlagsC002ClearRecordIdle(i, 0) && g_BattleSlotMenuStatus[i].inGear != 0) {
             if (g_BattleSlotRegs[slot].wordRegs[(*ppCmd)->operand3] & BattleSlotWordVarGetSet(i, (*ppCmd)->operand1, 0, 1)) {
                 candidates[count++] = i;
             }
@@ -111,7 +105,7 @@ void BattlePickActorSlotByWordVarBitsInGear(BattleCommand **ppCmd, u8 slot) {
 
     g_BattleSlotRegs[slot].wordRegs[(*ppCmd)->operand2] = 0;
     for (; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
-        if (BattleSlotFlagsC002ClearRecordIdle(i, 0) && g_BattleSlotFlags[i].inUse != 0) {
+        if (BattleSlotFlagsC002ClearRecordIdle(i, 0) && g_BattleSlotMenuStatus[i].inGear != 0) {
             if (g_BattleSlotRegs[slot].wordRegs[(*ppCmd)->operand3] & BattleSlotWordVarGetSet(i, (*ppCmd)->operand1, 0, 1)) {
                 candidates[count++] = i;
             }
@@ -147,7 +141,7 @@ void BattlePickPartySlotByWordVarBitsInGearAnyEffect20(BattleCommand **ppCmd, u8
 
     g_BattleSlotRegs[slot].wordRegs[(*ppCmd)->operand2] = 0;
     for (; i < MAX_PARTY_MEMBERS; i++) {
-        if (BattleSlotFlagsC002ClearRecordIdle(i, 1) && g_BattleSlotFlags[i].inUse != 0) {
+        if (BattleSlotFlagsC002ClearRecordIdle(i, 1) && g_BattleSlotMenuStatus[i].inGear != 0) {
             if (g_BattleSlotRegs[slot].wordRegs[(*ppCmd)->operand3] & BattleSlotWordVarGetSet(i, (*ppCmd)->operand1, 0, 1)) {
                 candidates[count++] = i;
             }
@@ -180,12 +174,12 @@ void BattleStoreCharSlotFlagMask(BattleCommand **ppCmd, u8 slot) {
         if (BattleSlotFlagsC000Clear(i)) {
             switch ((*ppCmd)->operand2) {
             case BATTLE_SLOT_TEST_IN_USE:
-                if (g_BattleSlotFlags[i].inUse != 0) {
+                if (g_BattleSlotMenuStatus[i].inGear != 0) {
                     mask |= 1;
                 }
                 break;
             case BATTLE_SLOT_TEST_NOT_IN_USE:
-                if (g_BattleSlotFlags[i].inUse == 0) {
+                if (g_BattleSlotMenuStatus[i].inGear == 0) {
                     mask |= 1;
                 }
                 break;
@@ -207,12 +201,12 @@ void BattleStoreActorSlotFlagMask(BattleCommand **ppCmd, u8 slot) {
         if (BattleSlotFlagsC000Clear(i)) {
             switch ((*ppCmd)->operand2) {
             case BATTLE_SLOT_TEST_IN_USE:
-                if (g_BattleSlotFlags[i].inUse != 0) {
+                if (g_BattleSlotMenuStatus[i].inGear != 0) {
                     mask |= 1;
                 }
                 break;
             case BATTLE_SLOT_TEST_NOT_IN_USE:
-                if (g_BattleSlotFlags[i].inUse == 0) {
+                if (g_BattleSlotMenuStatus[i].inGear == 0) {
                     mask |= 1;
                 }
                 break;

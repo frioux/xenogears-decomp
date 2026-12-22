@@ -69,6 +69,7 @@ extern u16 BattleSlotBitMask(u8 idx);
 extern u8 g_BattleActorCountdownState[];
 extern BattleSlotScriptFlags g_BattleSlotScriptFlags[];
 extern BattleTableEntry g_BattleSlotEntries[];
+// g_BattleSlotMenuStatus[0].inGear, for code that steps a byte offset
 extern u8 g_BattleSlotFlags[];
 extern u16 g_BattleActionSlotMask[];
 extern void BattleBeginActorAction(u8 arg0, u16 arg1, u16 arg2);
@@ -161,7 +162,7 @@ void BattleQueueCommandFD(u8 actorSlot, u8 argIndex, u8 targetSlot) {
     g_BattleCommandRecords[g_BattleCommandQueue->count].slotMask = g_BattleCommandArgs[argIndex].slotMask;
     BattleBuildPathToSlotArea(actorSlot, targetSlot);
     if (g_BattleCommandArgs[argIndex].value != 1) {
-        if (g_BattleSlotFlags[actorSlot * 8] == 0) {
+        if (g_BattleSlotMenuStatus[actorSlot].inGear == 0) {
             BattleMoveSlotToTargetArea(actorSlot, targetSlot);
         } else {
             BattleMoveGearSlotToTargetArea(actorSlot, targetSlot);
@@ -360,7 +361,7 @@ void BattleDispatchCommandRecords(u8 actorSlot) {
     } while (i < BATTLE_COMMAND_ARG_COUNT || again);
 }
 void BattleQueueCommand1BAndFE(u8 actorSlot) {
-    if (g_BattleSlotFlags[actorSlot * 8] != 0) {
+    if (g_BattleSlotMenuStatus[actorSlot].inGear != 0) {
         g_BattleCommandRecords[g_BattleCommandQueue->count].actorSlot = actorSlot;
         g_BattleCommandRecords[g_BattleCommandQueue->count].command = 0x1B;
         g_BattleCommandQueue->count = g_BattleCommandQueue->count + 1;

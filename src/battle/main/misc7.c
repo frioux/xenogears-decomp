@@ -26,14 +26,7 @@ typedef struct {
 extern BattleOpRegs g_BattleSlotRegs[];
 extern u16 g_BattleWordTable[];
 
-// One of the 8-byte per-slot "can be picked" records at g_BattleSlotFlags; only
-// its first byte is read here.
-typedef struct {
-    /* 0x0 */ u8 inUse;
-    /* 0x1 */ u8 unk1[0x7];
-} BattleSlotFlag; // Size: 0x8
 
-extern BattleSlotFlag g_BattleSlotFlags[];
 
 // One slot of the per-slot operator argument block at g_BattleSlotFileCount (stride
 // 0x170): g_BattleWorkBlock + 0x100, i.e. the BattleTableEntry rows seen from
@@ -251,7 +244,7 @@ void BattlePickPartySlotOnFoot(BattleCommand **ppCommand, u8 actorIndex) {
         u8 partySlot = GameRandomByteRange(0, MAX_PARTY_MEMBERS - 1);
 
         if (tried[partySlot] == 0) {
-            if (BattleSlotFlagsC002ClearRecordIdle(partySlot, (*ppCommand)->operand2) != 0 && g_BattleSlotFlags[partySlot].inUse == 0) {
+            if (BattleSlotFlagsC002ClearRecordIdle(partySlot, (*ppCommand)->operand2) != 0 && g_BattleSlotMenuStatus[partySlot].inGear == 0) {
                 g_BattleSlotRegs[actorIndex].wordRegs[(*ppCommand)->operand1] = BattleSlotBitMask(partySlot);
                 break;
             }
@@ -270,7 +263,7 @@ void BattlePickPartySlotOnFootInSameArea(BattleCommand **ppCommand, u8 actorInde
         if (tried[partySlot] == 0) {
             if (BattleSlotFlagsC002ClearRecordIdle(partySlot, (*ppCommand)->operand2) != 0
                 && g_BattleSlotRecords[actorIndex + MAX_PARTY_MEMBERS].tag == g_BattleSlotRecords[partySlot].tag
-                && g_BattleSlotFlags[partySlot].inUse == 0) {
+                && g_BattleSlotMenuStatus[partySlot].inGear == 0) {
                 g_BattleSlotRegs[actorIndex].wordRegs[(*ppCommand)->operand1] = BattleSlotBitMask(partySlot);
                 break;
             }
@@ -287,7 +280,7 @@ void BattlePickActorSlotOnFootInSameArea(BattleCommand **ppCommand, u8 actorInde
     for (; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
         if (BattleSlotFlagsC002ClearRecordIdle(i, (*ppCommand)->operand2) != 0
             && g_BattleSlotRecords[actorIndex + MAX_PARTY_MEMBERS].tag == g_BattleSlotRecords[i].tag
-            && g_BattleSlotFlags[i].inUse == 0) {
+            && g_BattleSlotMenuStatus[i].inGear == 0) {
             candidates[count++] = i;
         }
     }

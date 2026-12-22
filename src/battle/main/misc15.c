@@ -116,8 +116,6 @@ extern u8 g_BattleCommandGridIds[];
 extern u8 D_80059468[];
 // One byte per command slot of the entry the four-slot menu queued (the cell it was picked at).
 extern u8 g_BattleComboPickedCells[];
-// One 8-byte row per actor slot: byte 0 is the slot's remaining command budget.
-extern u8 g_BattleSlotDisplayValue[];
 typedef struct {
     /* 0x0 */ u16 flags; // & 7 picks the target mode, 0xF and 0x1000/0x4000 pick the drawn icon
     /* 0x2 */ u8 pad2[0xE];
@@ -132,6 +130,7 @@ extern u16 BattleMaskHasStatusBit(u16 mask, u8 idx);
 extern void BattleLoadAmmo(); // called without a prototype
 extern u16 g_BattleActionSlotMask[]; // the array view keeps its address in a register, as retail does
 extern u16 g_BattleActionParam;
+// g_BattleSlotMenuStatus[0].inGear, for code that steps a byte offset
 extern u8 g_BattleSlotFlags[];
 extern u16 g_BattleTargetSlotMask;
 extern u8 g_BattleTargetSlot;
@@ -263,7 +262,7 @@ void BattleQueueOneActorCommand(u8 actorSlot) {
     for (i = 0; i < BATTLE_COMMAND_RECORD_COUNT; i++) {
         g_BattleCommandRecords[i].command = 0xFF;
     }
-    if (g_BattleSlotFlags[actorSlot * 8] == 0) {
+    if (g_BattleSlotMenuStatus[actorSlot].inGear == 0) {
         g_BattleCommandQueue->commandCostIndex = g_BattleCommandQueue->commandId + 0x17;
         off = (g_BattleCommandQueue->commandId + 0x16) * sizeof(BattleActionRow) +
               actorSlot * BATTLE_CELL_ACTION_BLOCK_SIZE;
@@ -338,7 +337,7 @@ u8 BattleTrySpendSlotMp(u8 actorSlot, u8 column, u8 row) {
     result = 0;
     refused = 1;
     known = 0;
-    if (g_BattleSlotFlags[actorSlot * 8] == 0) {
+    if (g_BattleSlotMenuStatus[actorSlot].inGear == 0) {
         bitIndex = column + row * 2;
         off = (row * 2 + column + 0x16) * sizeof(BattleActionRow) + actorSlot * BATTLE_CELL_ACTION_BLOCK_SIZE;
         targetFlags = ((BattleActionRow *)(g_BattleCharacterActionRows + off))->flags;
@@ -878,7 +877,7 @@ u8 BattleRunComboMenu(u8 actorSlot) {
     cursor = 0;
     dirty = 1;
     picked = 0;
-    remaining = g_BattleSlotDisplayValue[actorSlot * 8];
+    remaining = g_BattleSlotMenuStatus[actorSlot].storedGauge;
     primIndex = 4;
     primCount = 0;
     g_BattleDisplayState->primListsPending = 0;
@@ -939,7 +938,7 @@ u8 BattleRunComboMenu(u8 actorSlot) {
                     BattleFreeSlotPrims(0);
                     g_BattleDisplayState->pulseTriangleActive = 1;
                     if (BattleRunTargetSlotSelection(0x1000, actorSlot, 1) != 0) {
-                        g_BattleSlotDisplayValue[actorSlot * 8] = remaining;
+                        g_BattleSlotMenuStatus[actorSlot].storedGauge = remaining;
                         result = 1;
                     } else {
                         g_BattleDisplayState->pulseTriangleActive = 0;

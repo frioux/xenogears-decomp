@@ -133,6 +133,7 @@ extern u16 D_800C3250;
 extern u16 D_800C3252;
 extern u16 D_800C323A;
 extern BattleTableEntry *g_BattleActingSlot;
+// g_BattleSlotMenuStatus[0].inGear, for code that steps a byte offset
 extern u8 g_BattleSlotFlags[];
 extern u8 g_BattleValueDigits[];
 extern u16 g_SystemPalette1;
@@ -291,7 +292,7 @@ void BattleBuildAbilityMenu(u8 actorSlot) {
     bzero(g_BattleTextWorkspace, MENU_ITEM_DESC_IMAGE_BUFFER_SIZE);
     setRECT(&blankRect, 0x3C0, 0, 0x3C, 0xD);
     BattleLoadImageAndSync(&blankRect, g_BattleTextWorkspace);
-    if (g_BattleSlotFlags[actorSlot * 8] == 0) {
+    if (g_BattleSlotMenuStatus[actorSlot].inGear == 0) {
         i = 0;
         slot = actorSlot;
         slotOff = slot * 0x5F0;
@@ -333,7 +334,7 @@ void BattleBuildAbilityMenu(u8 actorSlot) {
         setRECT(&tileRect, 0x380 + (i % 2) * 0x1E, 0x100 + (i / 2) * 0x10, 0x1B, 0x10);
         BattleLoadImageAndSync(&tileRect, g_BattleTextWorkspace);
         if (learned[i] != 0) {
-            if (g_BattleSlotFlags[actorSlot * 8] == 0) {
+            if (g_BattleSlotMenuStatus[actorSlot].inGear == 0) {
                 pName = GetStringEntryFromBank14(g_BattleWorkBlock[actorSlot].characterId * 0x10 + i);
             } else {
                 pName = GetStringEntryFromBank30(g_BattleWorkBlock[actorSlot].gearId * 0x10 + i);
@@ -426,7 +427,7 @@ void BattleDrawAbilityIcons(u8 slot, u8 column, u8 line) {
     // The row index stays a named local and the slot term is summed inside the address: as
     // one expression cc1 puts the address addu's destination on the slot register, retail's
     // is on the row one.
-    if (g_BattleSlotFlags[slot * BATTLE_SLOT_FLAGS_STRIDE] == 0) {
+    if (g_BattleSlotMenuStatus[slot].inGear == 0) {
         abilityRow = line * BATTLE_STATUS_COLUMN_ENTRY_COUNT + column + BATTLE_STATUS_CHARACTER_ROW_FIRST;
         flags = *(u16 *)(g_BattleCharacterActionRows + abilityRow * sizeof(BattleRow) + slot * BATTLE_ACTOR_ROW_STRIDE);
     } else {
@@ -471,7 +472,7 @@ void BattleDrawAbilityDescription(u8 slot, u8 column, u8 line) {
     s32 width1;
     s32 width2;
 
-    if (g_BattleSlotFlags[slot * BATTLE_SLOT_FLAGS_STRIDE] == 0) {
+    if (g_BattleSlotMenuStatus[slot].inGear == 0) {
         stringId = g_BattleActorCharIds[slot] * 0x20 + (line * BATTLE_STATUS_COLUMN_ENTRY_COUNT + column) * BATTLE_STATUS_STRING_COUNT;
     } else {
         stringId = g_GameState.characters[g_BattleActorCharIds[slot]].gearId * 0x20 + (line * BATTLE_STATUS_COLUMN_ENTRY_COUNT + column) * BATTLE_STATUS_STRING_COUNT;
@@ -495,7 +496,7 @@ void BattleDrawAbilityDescription(u8 slot, u8 column, u8 line) {
 void BattleDrawAbilityDetailIfLearned(u8 slot, u8 column, u8 line) {
     u8 learned = 0;
 
-    if (g_BattleSlotFlags[slot * BATTLE_SLOT_FLAGS_STRIDE] == 0) {
+    if (g_BattleSlotMenuStatus[slot].inGear == 0) {
         learned = BattleMaskHasStatusBit(
                   (u16)g_GameState.conditionRows[g_BattleActorCharIds[slot]].characterConditionMask,
                   column + line * BATTLE_STATUS_COLUMN_ENTRY_COUNT) != 0;
@@ -924,7 +925,7 @@ void BattleOpenAmmoWindow(u8 slot) {
     if (g_BattleActorCharIds[slot] == 4 && g_BattleDisplayState->primState == 0) {
         places[0] = 100;
         places[1] = 10;
-        if (g_BattleSlotFlags[slot * 8] == 0) {
+        if (g_BattleSlotMenuStatus[slot].inGear == 0) {
             weaponIds[0] = g_GameState.characters[g_BattleActorCharIds[slot]].extraWeaponIds[0];
             weaponIds[1] = g_GameState.characters[g_BattleActorCharIds[slot]].extraWeaponIds[3];
             counts[0] = ((u8 *)&g_GameState)[0x2286 + weaponIds[0]];

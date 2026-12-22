@@ -69,11 +69,6 @@ typedef struct {
     /* 0x5DA2 */ u16 columnCounter;     // frames the 0x4CE0 list has been drawn for
 } BattleSpriteColumnWork; // Size: 0x5DA4
 
-// the slot's display value, one 8-byte record per slot
-typedef struct {
-    /* 0x0 */ u8 value;
-    /* 0x1 */ u8 unk1[7];
-} BattleSlotDisplayValue; // Size: 0x8
 
 extern u8 g_DebugPageIndex;
 extern BattleGraphicsWork *g_BattleGraphicsWork;
@@ -91,8 +86,8 @@ extern u8 g_BattleSlotPageIndex;
 extern u8 g_BattleActorCharIds[];
 extern BattleSpriteColumnWork *g_BattleSpriteColumnWork;
 extern u8 g_BattleSlotActorIds[];
+// g_BattleSlotMenuStatus[0].inGear, for code that steps a byte offset
 extern u8 g_BattleSlotFlags[];
-extern BattleSlotDisplayValue g_BattleSlotDisplayValue[];
 // the per-slot table family (stride 0x170) seen from the slot's value pair:
 // D_800CCDC4 is the slot's current value, D_800CCDC6 the value it is filled to
 extern BattleTableEntry D_800CCDC4[];
@@ -564,9 +559,9 @@ void BattleBuildSlotGaugePrims(void) {
             // a value bar: two pixels per unit of the slot's display value, drawn green
             setXY4(&HUD_PRIMS->gauges[slot * 2 + g_BattlePrimStartIndex[0]],
                    slot * 0x60 + (g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + slot] + 0x28), 0x22,
-                   slot * 0x60 + (g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + slot] + 0x28) + g_BattleSlotDisplayValue[slot].value * 2, 0x22,
+                   slot * 0x60 + (g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + slot] + 0x28) + g_BattleSlotMenuStatus[slot].storedGauge * 2, 0x22,
                    slot * 0x60 + (g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + slot] + 0x28), 0x26,
-                   slot * 0x60 + (g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + slot] + 0x28) + g_BattleSlotDisplayValue[slot].value * 2, 0x26);
+                   slot * 0x60 + (g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + slot] + 0x28) + g_BattleSlotMenuStatus[slot].storedGauge * 2, 0x26);
             setRGB0(&HUD_PRIMS->gauges[slot * 2 + g_BattlePrimStartIndex[0]], 0, 0xFF, 0);
             setRGB1(&HUD_PRIMS->gauges[slot * 2 + g_BattlePrimStartIndex[0]], 0, 0xFF, 0);
             break;
@@ -720,7 +715,7 @@ void BattleInitPanelMove(s32 slot) {
     g_BattleDisplayState->y = 0x1C;
     offset = originX + 0x48;
     g_BattleDisplayState->x = slot * 0x60 + offset;
-    if (g_BattleSlotFlags[slot * BATTLE_SLOT_FLAGS_STRIDE] != 0 && g_BattleActorCharIds[slot] != 7) {
+    if (g_BattleSlotMenuStatus[slot].inGear != 0 && g_BattleActorCharIds[slot] != 7) {
         offset2 = *pOriginX + 0x44;
         g_BattleDisplayState->y = 0x24;
         g_BattleDisplayState->x = slot * 0x60 + offset2;
