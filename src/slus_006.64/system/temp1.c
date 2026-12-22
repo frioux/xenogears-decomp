@@ -2,30 +2,6 @@
 #include "system/menu.h"
 #include "system/animation.h"
 
-// SpriteData's 0x3C flag word. The shared header only splits bits 20-31 into
-// fields (bits 3-7 sit inside its 20-bit field_0x3C_0), so the bits this unit
-// sets get names here; the word member is for the places that change two bits
-// with one read-modify-write.
-typedef union {
-    /* 0x0 */ u32 flags;
-    /* 0x0 */ u8 bytes[4];
-    struct {
-        /* 0x0 */ u32 unk0: 3;
-        /* 0x3 */ u32 flipX: 1;
-        /* 0x4 */ u32 flipY: 1;
-        /* 0x5 */ u32 direction: 3;
-        /* 0x8 */ u32 unk8: 24;
-    } fields;
-} SpriteFlagsWord;
-
-typedef struct {
-    /* 0x00 */ u8 unk0[0x3C];
-    /* 0x3C */ SpriteFlagsWord flags_0x3C;
-} SpriteDataFlagsView;
-
-#define g_SpriteFlags0x3C(pSpriteData) \
-    (((SpriteDataFlagsView*)(pSpriteData))->flags_0x3C)
-
 // Sprite / Animation functions
 
 // .sbss
@@ -100,7 +76,7 @@ extern void func_800BA8F4(SpriteData* pSpriteData);
 //    Read this as the local_alloc tie class (levers: a-two-use-sum-does-not-tie, b-swapping-a-compare-...) and
 //    park it: the remaining difference is which of two equally-dying inputs the compare result reuses.
 void SpriteApplyVerticalStep(SpriteData* pSpriteData) {
-    if (((g_SpriteFlags0x3C(pSpriteData).flags >> 26) & 1) == 0) {
+    if (!pSpriteData->ignoresGround) {
         func_800BA8F4(pSpriteData);
         if (pSpriteData->step.y > 0 && (s32)pSpriteData->gravity > 0) {
             if (((s16*)&pSpriteData->position)[3] != pSpriteData->groundY) {
@@ -110,7 +86,7 @@ void SpriteApplyVerticalStep(SpriteData* pSpriteData) {
                     return;
                 }
                 pSpriteData->position.y = pSpriteData->groundY << 16;
-                pSpriteData->step.y = -pSpriteData->step.y * ((SpriteBitsView*)pSpriteData)->unkA8_1 / 256;
+                pSpriteData->step.y = -pSpriteData->step.y * ((SpriteBitsView*)pSpriteData)->bounceFactor / 256;
                 if (abs(pSpriteData->step.y) < abs(pSpriteData->gravity)) {
                     pSpriteData->step.y = 0;
                 }
@@ -131,7 +107,7 @@ void SpriteApplyVerticalStep(SpriteData* pSpriteData) {
 
 
 s32 SpriteScaleValue(SpriteData* pSpriteData, s32 value) {
-    s32 scale = pSpriteData->field_0x3A;
+    s32 scale = pSpriteData->extraScale;
     s32 result = value;
 
     if (scale) {
@@ -163,8 +139,7 @@ void SpriteSetFrameFromAnimIndex(SpriteData* pSpriteData) {
     if (animIndex < 0) {
         animIndex = 0;
     }
-    // field_0x54 holds a raw address (animation_scripts.c stores one) to u16 frame entries
-    pAnimFlags = (u16*)(mem_addr)pSpriteData->field_0x54;
+    pAnimFlags = pSpriteData->pFrameList;
     animFlags = pAnimFlags[animIndex];
     frameIndex = animFlags & 0x1FF;
     if (animFlags & 0x200) {
@@ -174,7 +149,7 @@ void SpriteSetFrameFromAnimIndex(SpriteData* pSpriteData) {
     }
     // the direction bit is set from the pair of animation flags, so this stays a
     // single read-modify-write of the word's flip field
-    g_SpriteFlags0x3C(pSpriteData).fields.flipX = (((u32)pSpriteData->flags_0xAC.flags >> 3) & 1) ^
+    pSpriteData->flipX = (((u32)pSpriteData->flags_0xAC.flags >> 3) & 1) ^
                                                  (((u32)pSpriteData->flags_0xAC.flags >> 2) & 1);
     SpriteAnimFrameListSetFrame(pSpriteData, frameIndex);
 }
@@ -217,7 +192,7 @@ void AnimTaskFree(AnimTask* pAnimTask) {
             GfxQueueSpriteTileData(pSpriteData->pBase->pFramesData);
         }
     }
-    if ((pSpriteData->field_0x3C_0 & 3) == 1) {
+    if (pSpriteData->type == 1) {
         if (pSpriteData->pBase->pDirTransforms) {
             HeapFree(pSpriteData->pBase->pDirTransforms);
         }
@@ -228,7 +203,7 @@ void AnimTaskFree(AnimTask* pAnimTask) {
     if (((u32)pSpriteData->flags_0xB0.flags >> 11) & 1) {
         TimerWorkListClearParentSprites(pTask);
     }
-    if ((pSpriteData->field_0x3C_0 & 3) == 1) {
+    if (pSpriteData->type == 1) {
         SpriteAnimFrameListRemove(pSpriteData);
     }
     TimerWorkListRemoveTask(pTask);
@@ -250,10 +225,10 @@ void SpriteAllocFramesData(SpriteData* pSpriteData, s32 count, u_int allocFlags)
     pBase->pCurRenderFramesData = pFramesData;
 }
 
-void SpriteAllocClutRect(SpriteData* pSpriteData, s32 count, u_int allocFlags) {
-    ((SpriteDataI3*)pSpriteData->pAnimState)->field_0x18 = HeapAlloc(count * 4, allocFlags);
-    ((RECT*)((SpriteDataI3*)pSpriteData->pAnimState)->field_0x18)->y = ((RECT*)pSpriteData->pVramData)->h;
-    ((RECT*)((SpriteDataI3*)pSpriteData->pAnimState)->field_0x18)->x = ((RECT*)pSpriteData->pVramData)->w;
+void SpriteAllocTexPositions(SpriteData* pSpriteData, s32 count, u_int allocFlags) {
+    pSpriteData->pAnimState->pTexPositions = HeapAlloc(count * sizeof(SVEC2), allocFlags);
+    pSpriteData->pAnimState->pTexPositions[0].y = ((SpriteAnimPackage*)pSpriteData->pVramData)->tex.y;
+    pSpriteData->pAnimState->pTexPositions[0].x = ((SpriteAnimPackage*)pSpriteData->pVramData)->tex.x;
 }
 
 extern void SpriteAnimFrameListRemove(SpriteData* pSpriteData);
@@ -261,8 +236,8 @@ extern void SpriteAnimFrameListRemove(SpriteData* pSpriteData);
 void SpriteDestroy(SpriteData* pSpriteData) {
     switch (pSpriteData->flags_0xA8 & 1) {
     case 1:
-        if (((SpriteDataI3*)pSpriteData->pAnimState)->field_0x18) {
-            HeapFree(((SpriteDataI3*)pSpriteData->pAnimState)->field_0x18);
+        if (pSpriteData->pAnimState->pTexPositions) {
+            HeapFree(pSpriteData->pAnimState->pTexPositions);
         }
         break;
     }
@@ -292,12 +267,15 @@ s32 SpriteComputeAngleFromPoints(SLineEnds line) {
 }
 
 void SpriteSetFrameAndFlips(SpriteData* pSpriteData, s32 frame, s32 flipX, s32 flipY) {
-    // both flip bits change together, so the word is copied out, edited and stored back
-    SpriteFlagsWord flags = g_SpriteFlags0x3C(pSpriteData);
+    // both flip bits change in one copy of the word: SpriteData's own bitfields come out with
+    // the two registers swapped
+    u32 flags = ((SpriteFlagWordsView*)pSpriteData)->flags_0x3C.flags;
 
-    flags.fields.flipY = flipY & 1;
-    flags.fields.flipX = flipX & 1;
-    g_SpriteFlags0x3C(pSpriteData) = flags;
+    flags &= ~0x10;
+    flags |= (flipY & 1) << 4;
+    flags &= ~8;
+    flags |= (flipX & 1) << 3;
+    ((SpriteFlagWordsView*)pSpriteData)->flags_0x3C.flags = flags;
     pSpriteData->animScriptWaitTimer = 0;
     pSpriteData->flags_0xA8 &= ~0x300000;
     pSpriteData->flags_0xA8 &= ~0xE0000;
@@ -346,21 +324,22 @@ void AnimScriptTick(SpriteData* pSpriteData) {
     }
 }
 
-void SpriteSetDirectionAndRefreshFrames(SpriteData* pSpriteData, s32 direction) {
+void SpriteSetBlendMode(SpriteData* pSpriteData, s32 blendMode) {
     s32 animType;
-    s32 dir;
+    s32 mode;
 
-    g_SpriteFlags0x3C(pSpriteData).fields.direction = direction & 7;
-    if (direction & 7) {
+    pSpriteData->blendMode = blendMode & 7;
+    if (blendMode & 7) {
         pSpriteData->prim |= 2;
     } else {
         pSpriteData->prim &= ~2;
     }
-    animType = (pSpriteData->field_0x40 >> 13) & 0xF;
+    animType = pSpriteData->animType;
     if (animType == 8 || animType == 9) {
-        dir = g_SpriteFlags0x3C(pSpriteData).fields.direction;
-        if (dir) {
-            g_SpriteFlags0x3C(pSpriteData).fields.direction = (dir - 1) & 7;
+        // these two kinds keep the bare rate
+        mode = pSpriteData->blendMode;
+        if (mode) {
+            pSpriteData->blendMode = (mode - 1) & 7;
         }
     } else {
         SpriteRefreshFrameColors(pSpriteData);
@@ -445,7 +424,7 @@ s32 fallback;
 void SpriteClearDirTransforms(SpriteData* pSpriteData) {
     s32 i;
 
-    for (i = 0; i != NUM_8DIR_MOVEMENT_DIRECTIONS; i++) {
+    for (i = 0; i != SPRITE_DIR_TRANSFORM_COUNT; i++) {
         (i + pSpriteData->pBase->pDirTransforms->dirTransforms)->translationX = 0;
         (i + pSpriteData->pBase->pDirTransforms->dirTransforms)->translationY = 0;
         (i + pSpriteData->pBase->pDirTransforms->dirTransforms)->rotationX = 0;
@@ -478,9 +457,9 @@ void SpriteSetAnimEntry(SpriteData* pSpriteData, u16* pAnimEntry) {
     pSpriteData->pCurAnimation = pAnimEntry;
     offset = pAnimEntry[1] + 2;
     pSpriteData->pSpriteBytecode = (void*)(offset + (mem_addr)pAnimEntry);
-    ((SpriteBitsView*)pSpriteData)->unkA8_20 = pAnimEntry[0];
+    ((SpriteBitsView*)pSpriteData)->directionMode = pAnimEntry[0];
     offset = pAnimEntry[2] + 4;
-    pSpriteData->field_0x54 = offset + (mem_addr)pAnimEntry;
+    pSpriteData->pFrameList = (u16*)(offset + (mem_addr)pAnimEntry);
     speed = (pAnimEntry[0] >> 2) & 0x3F;
     if (speed & 0x20) {
         speed |= -0x40;
@@ -521,11 +500,11 @@ void SpriteSetAnimEntry(SpriteData* pSpriteData, u16* pAnimEntry) {
         if (g_IsBattle) {
             SpriteComputeTransformMatrix(pSpriteData);
         }
-        if ((pSpriteData->field_0x3C_0 & 3) == 1) {
+        if (pSpriteData->type == 1) {
             pSpriteBase = pSpriteData->pBase;
             pSpriteBase->offsetY = 0;
             pSpriteBase->offsetX = 0;
-            if (((pSpriteData->field_0x40 >> 20) & 1) == 0) {
+            if (pSpriteData->dirTransformsClearPending == 0) {
                 if (pSpriteData->pBase->pDirTransforms) {
                     SpriteClearDirTransforms(pSpriteData);
                 }
@@ -533,18 +512,18 @@ void SpriteSetAnimEntry(SpriteData* pSpriteData, u16* pAnimEntry) {
         }
     }
     pSpriteData->stackIndex = 0x10;
-    ((SpriteBitsView*)pSpriteData)->unkA8_1 = 0;
+    ((SpriteBitsView*)pSpriteData)->bounceFactor = 0;
     pSpriteData->animScriptWaitTimer = 1;
-    ((SpriteBitsView*)pSpriteData)->unkA8_22 = 0;
+    ((SpriteBitsView*)pSpriteData)->scriptIndex = 0;
     ((SpriteBitsView*)pSpriteData)->animScriptState = 2;
-    ((SpriteBitsView*)pSpriteData)->unkA8_11 = 0x3F;
+    ((SpriteBitsView*)pSpriteData)->frameListIndex = 0x3F;
     pSpriteData->otDepthOffset = 0;
     if (pSpriteData->pAnimState != NULL) {
-        if (((SpriteBitsView*)pSpriteData)->unkA8_0 == 1) {
+        if (((SpriteBitsView*)pSpriteData)->hasFieldAnimState == 1) {
             pOpaque = pSpriteData->pAnimState;
-            pOpaque->field_0x4 = 0;
-            pOpaque->field_0x0 = 0;
-            ((SpriteDataI3*)pSpriteData->pAnimState)->signal = 0;
+            pOpaque->gravityOverride = 0;
+            pOpaque->stepYOverride = 0;
+            pSpriteData->pAnimState->signal = 0;
         }
     }
 }
@@ -554,30 +533,30 @@ void SpriteDataInit(SpriteData* pSpriteData) {
     u32* pFlagsA8;
     s32 cycles;
 
-    *(u32*)((u8*)pSpriteData + 0x3C) = 0;
+    ((SpriteFlagWordsView*)pSpriteData)->flags_0x3C.flags = 0;
     pSpriteData->prim = 0x2D;
-    pSpriteData->field_0x40 = 0;
-    pSpriteData->field_0x3A = 0;
+    ((SpriteFlagWordsView*)pSpriteData)->flags_0x40.flags = 0;
+    pSpriteData->extraScale = 0;
     pSpriteData->otDepthOffset = 0;
     pSpriteData->direction = 0;
     pSpriteData->curSpriteFrame = 0;
     pSpriteData->flags_0xA8 = 0;
-    pBits->hidden = 0;
-    pBits->flipX = 0;
-    pBits->flipY = 0;
-    pBits->unk3C_20 = 0;
-    pBits->unk3C_24 = 0;
-    pBits->unk3C_16 = 0;
-    pBits->unk40_2 = 0;
-    pBits->unk40_8 = 0;
-    pBits->animType = 0;
+    pSpriteData->hasShadow = 0;
+    pSpriteData->flipX = 0;
+    pSpriteData->flipY = 0;
+    pSpriteData->paletteIndex = 0;
+    pSpriteData->ignoresBaseMatrix = 0;
+    pSpriteData->unk3C_16 = 0;
+    pSpriteData->quadCount = 0;
+    pSpriteData->coordShift = 0;
+    pSpriteData->animType = 0;
     pFlagsA8 = (u32*)&pSpriteData->flags_0xA8;
     pFlagsA8[1] = 0;
     pFlagsA8[2] = 0;
-    pBits->unkB0_0 = 0;
+    pBits->nextAnimId = 0;
     pSpriteData->flags_0xAC.bytes[3] = 0;
-    pBits->unkA8_17 = 0;
-    pBits->unkAC_7 = 0x100;
+    pBits->facingIndex = 0;
+    pBits->speed = 0x100;
     cycles = g_AnimScriptExtraTicks + 1;
     pSpriteData->gravity = (cycles * 0x4000) * cycles * pSpriteData->motionScale / 4096;
     pSpriteData->pSpriteBytecode = NULL;
@@ -610,7 +589,7 @@ void SpriteInitBaseAndClearInner3(SpriteData* pSpriteData) {
     SpriteResetBase(&pSpriteData->inner1);
     pSpriteData->pBase->pDirTransforms = NULL;
     // pBase points at inner1, so inner3 sits right after it
-    ((SpriteDataI3*)(pSpriteData->pBase + 1))->field_0x0 = 0;
+    ((SpriteDataI3*)(pSpriteData->pBase + 1))->stepYOverride = 0;
 }
 
 void SpriteInitBaseWithInternalStorage(SpriteData* pSpriteData) {
@@ -677,18 +656,6 @@ extern u8 g_FlagTimerWorkListAdds;
 extern void SpriteSetAnimEntry(SpriteData* pSpriteData, u16* pAnimEntry);
 extern void AnimTaskSetupForAnimType(AnimTask* pAnimTask);
 
-// The 4-bit blend value is split across 0xA8 and 0xAC.
-static inline s32 GetSpriteBlend(SpriteBitsView* pBits) {
-    s32 low = pBits->unkA8_30;
-
-    return (pBits->unkAC_0 << 2) | low;
-}
-
-static inline void SetSpriteBlend(SpriteBitsView* pBits, s32 blend) {
-    pBits->unkA8_30 = blend;
-    pBits->unkAC_0 = blend >> 2;
-}
-
 SpriteData* SpriteSpawnChild(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimPackage) {
     SpriteBitsView* pSrc = (SpriteBitsView*)pSpriteData;
     AnimTask* pAnimTask;
@@ -700,48 +667,48 @@ SpriteData* SpriteSpawnChild(SpriteData* pSpriteData, u16* pAnimEntry, void* pAn
     u32 flagBit;
 
     savedWorkListAdds = g_FlagTimerWorkListAdds;
-    pSrc->unkB0_11 = 1;
-    if (pSrc->unkB0_8) {
+    pSrc->hasSpawnedChildren = 1;
+    if (pSrc->hiddenWhileSuspended) {
         g_FlagTimerWorkListAdds = 0;
     }
     numDirections = AnimEntryGetNumDirections(pAnimEntry);
     if (numDirections == 3) {
-        numDirections = pSrc->animType;
+        numDirections = pSpriteData->animType;
     }
     type = SpriteGetTypeForAnimType(numDirections);
     pAnimTask = AnimTaskCreate(numDirections, type, pAnimPackage, 0, pSpriteData->pAnimTask);
     pAnimTask->task1.clearsParentSprite = 1;
     pTarget = &pAnimTask->spriteData;
     pDst = (SpriteBitsView*)pTarget;
-    pDst->animType = numDirections;
-    pDst->type = type;
+    pTarget->animType = numDirections;
+    pTarget->type = type;
     // Retail loads the new sprite's pVramData into the package parameter and never uses
     // it; only this re-store (which cc1 folds away) produces that load.
     pAnimPackage = pTarget->pVramData;
     pTarget->pVramData = pAnimPackage;
-    pDst->unk40_8 = pSrc->unk40_8;
-    pDst->flipX = pSrc->flipX;
-    pDst->flipY = pSrc->flipY;
-    pDst->unk3C_8 = pSrc->unk3C_8;
-    pDst->unk40_18 = pSrc->unk40_18;
-    pDst->unk3C_26 = 1;
-    pDst->hidden = 0;
+    pTarget->coordShift = pSpriteData->coordShift;
+    pTarget->flipX = pSpriteData->flipX;
+    pTarget->flipY = pSpriteData->flipY;
+    pTarget->hiddenPlanes = pSpriteData->hiddenPlanes;
+    pTarget->isFogged = pSpriteData->isFogged;
+    pTarget->ignoresGround = 1;
+    pTarget->hasShadow = 0;
     pTarget->moveSpeed = pSpriteData->moveSpeed;
     pTarget->direction = pSpriteData->direction;
     pTarget->scale = pSpriteData->scale;
     pTarget->curSpriteFrame = pSpriteData->curSpriteFrame;
-    pDst->unkB0_9 = flagBit = pSrc->unkB0_9;
+    pDst->childrenInheritExtraScale = flagBit = pSrc->childrenInheritExtraScale;
     if (flagBit) {
-        pTarget->field_0x3A = pSpriteData->field_0x3A;
-        pDst->unk40_8 = 3;
+        pTarget->extraScale = pSpriteData->extraScale;
+        pTarget->coordShift = 3;
     }
-    SetSpriteBlend(pDst, GetSpriteBlend(pSrc));
-    pDst->unkB0_8 = pSrc->unkB0_8;
-    pDst->unkAC_6 = pSrc->unkAC_6;
-    pDst->unkAC_7 = pSrc->unkAC_7;
-    pDst->unkAC_2 = pSrc->unkAC_2;
-    pDst->unkA8_0 = 0;
-    if (!pSrc->unkA8_0) {
+    pDst->slot = pSrc->slot;
+    pDst->hiddenWhileSuspended = pSrc->hiddenWhileSuspended;
+    pDst->ticksTwice = pSrc->ticksTwice;
+    pDst->speed = pSrc->speed;
+    pDst->mirrored = pSrc->mirrored;
+    pDst->hasFieldAnimState = 0;
+    if (!pSrc->hasFieldAnimState) {
         pTarget->pAnimState = pSpriteData->pAnimState;
     } else {
         pTarget->pAnimState = NULL;
@@ -803,28 +770,28 @@ AnimTask* AnimTaskSpawnAt(s32 index, void* pAnimFile, ActorRotation* pOffset, s3
             pSpriteData->pTargetEntitySprite = pTemplate->pTargetEntitySprite;
             pSpriteData->moveSpeed = pTemplate->moveSpeed;
             pSpriteData->direction = pTemplate->direction;
-            ((SpriteBitsView*)pSpriteData)->unk40_8 = pSrc->unk40_8;
-            ((SpriteBitsView*)pSpriteData)->flipX = pSrc->flipX;
-            ((SpriteBitsView*)pSpriteData)->flipY = pSrc->flipY;
-            ((SpriteBitsView*)pSpriteData)->unk3C_8 = pSrc->unk3C_8;
+            pSpriteData->coordShift = pTemplate->coordShift;
+            pSpriteData->flipX = pTemplate->flipX;
+            pSpriteData->flipY = pTemplate->flipY;
+            pSpriteData->hiddenPlanes = pTemplate->hiddenPlanes;
             pSpriteData->scale = pTemplate->scale;
-            ((SpriteBitsView*)pSpriteData)->unk3C_26 = 1;
-            ((SpriteBitsView*)pSpriteData)->hidden = 0;
-            ((SpriteBitsView*)pSpriteData)->unkAC_2 = pSrc->unkAC_2;
-            ((SpriteBitsView*)pSpriteData)->unkAC_7 = pSrc->unkAC_7;
+            pSpriteData->ignoresGround = 1;
+            pSpriteData->hasShadow = 0;
+            ((SpriteBitsView*)pSpriteData)->mirrored = pSrc->mirrored;
+            ((SpriteBitsView*)pSpriteData)->speed = pSrc->speed;
             pSpriteData->pAnimState = pTemplate->pAnimState;
             pSpriteData->pAnimState = pTemplate->pAnimState;
-            SetSpriteBlend((SpriteBitsView*)pSpriteData, GetSpriteBlend(pSrc));
+            ((SpriteBitsView*)pSpriteData)->slot = pSrc->slot;
             pSpriteData->pSedsFile = pTemplate->pSedsFile;
-            *(u8*)((u8*)pSpriteData + 0x8D) = *(u8*)((u8*)pTemplate + 0xAF);
+            pSpriteData->linkedAnimId = pTemplate->flags_0xAC.bytes[3];
         }
     }
     pSpriteData->pCurAnimFile = NULL;
     pSpriteData->pDefaultAnimFile = NULL;
     pSpriteData->curSpriteFrame = 0;
     pSpriteData->pVramData = pAnimFile;
-    ((SpriteBitsView*)pSpriteData)->animType = numDirections;
-    ((SpriteBitsView*)pSpriteData)->type = type;
+    pSpriteData->animType = numDirections;
+    pSpriteData->type = type;
     pSpriteData->motionScale = *(u16*)&g_GfxWorkListCapacity;
     pSpriteData->position.x = pOffset->vx << 16;
     pSpriteData->position.y = pOffset->vy << 16;
@@ -871,19 +838,19 @@ SpriteData* SpriteInitFromAnimFile(SpriteData* pSpriteData, void* pAnimFile, s16
     SpriteInitBaseWithInternalStorage(pSprite);
     SpriteSetScale(pSprite, 0x1000);
     isBattle = g_IsBattle;
-    ((SpriteBitsView*)pSprite)->animType = 0;
-    ((SpriteBitsView*)pSprite)->type = 1;
+    pSprite->animType = 0;
+    pSprite->type = 1;
     if (isBattle) {
-        ((SpriteBitsView*)pSprite)->unkA8_0 = 0;
-        ((SpriteDataI3*)pSprite->pAnimState)->field_0x8 = 0;
-        ((SpriteDataI3*)pSprite->pAnimState)->signal = 0;
+        ((SpriteBitsView*)pSprite)->hasFieldAnimState = 0;
+        pSprite->pAnimState->commandKind = 0;
+        pSprite->pAnimState->signal = 0;
     } else {
-        ((SpriteBitsView*)pSprite)->unkA8_0 = 1;
-        ((SpriteDataI3*)pSprite->pAnimState)->field_0x18 = NULL;
+        ((SpriteBitsView*)pSprite)->hasFieldAnimState = 1;
+        pSprite->pAnimState->pTexPositions = NULL;
     }
     pSprite->pAnimTask = pSprite;
-    ((SpriteBitsView*)pSprite)->unk3C_20 = g_SpritePendingClut;
-    ((SpriteBitsView*)pSprite)->unk3C_16 = g_SpritePendingClut;
+    pSprite->paletteIndex = g_SpritePendingClut;
+    pSprite->unk3C_16 = g_SpritePendingClut;
     pFramesData =
         HeapAlloc(SpriteAnimPackageGetFrameCount((u16*)(*(u32*)(pAnimFileData + 8) + (mem_addr)pAnimFileData)) * sizeof(SpriteFrameData), 0);
     pBase = pSprite->pBase;
@@ -896,7 +863,7 @@ SpriteData* SpriteInitFromAnimFile(SpriteData* pSpriteData, void* pAnimFile, s16
     pSprite->pDefaultAnimFile = pAnimFile;
     SpriteSetAnimFile(pSprite, pAnimFile);
     pAnimations = ((SpriteAnimPackage*)pSprite->pVramData)->pAnimations;
-    pSprite->field_0x60 = (u32)pAnimations + ((*(u16*)pAnimations & 0x3F) + 1) * 2;
+    pSprite->pFrameRemap = pAnimations + ((*(u16*)pAnimations & 0x3F) + 1) * 2;
     SpritePlayAnimation(pSprite, 0);
     return pSprite;
 }
@@ -939,7 +906,7 @@ void SpritePlayAnimation(SpriteData* pSpriteData, s32 animId) {
         SpriteSetAnimFile(pSpriteData, pSpriteData->pDefaultAnimFile);
         if (g_IsBattle) {
             ((SpriteAnimPackage*)pSpriteData->pVramData)->tex =
-                *(SVEC2*)&((SpriteDataI3*)pSpriteData->pAnimState)->texX;
+                *(SVEC2*)&pSpriteData->pAnimState->texX;
         }
     }
     pSpriteData->flags_0xAC.bytes[3] = (u8)animId;
@@ -948,7 +915,7 @@ void SpritePlayAnimation(SpriteData* pSpriteData, s32 animId) {
     }
     pAnimations = ((SpriteAnimPackage*)pSpriteData->pVramData)->pAnimations;
     animOffset = ((u16*)pAnimations)[animId + 1];
-    pSpriteData->field_0x40 |= 0x100000;
+    pSpriteData->dirTransformsClearPending = 1;
     pSpriteData->pCurAnimation = pAnimations + animOffset;
     SpriteSetAnimEntry(pSpriteData, pSpriteData->pCurAnimation);
     SpriteSetFacing(pSpriteData, pSpriteData->facingAngle);
@@ -965,11 +932,11 @@ void AnimTaskSetupForAnimType(AnimTask* pAnimTask) {
     WorkListEntry* pTask = &pAnimTask->task2;
     s32 animType;
 
-    animType = ((SpriteBitsView*)pSpriteData)->animType;
+    animType = pSpriteData->animType;
     switch (animType) {
     case 12:
         pSpriteData->curSpriteFrame = 1;
-        animType = ((SpriteBitsView*)pSpriteData)->animType = ((SpriteBitsView*)pSpriteData)->animType - 2;
+        animType = pSpriteData->animType = pSpriteData->animType - 2;
         func_800BC158(pAnimTask);
         pSpriteData->position.x = g_BattleCameraScriptEye.x;
         pSpriteData->position.y = g_BattleCameraScriptEye.y;
@@ -984,7 +951,7 @@ void AnimTaskSetupForAnimType(AnimTask* pAnimTask) {
         break;
     case 13:
         pSpriteData->curSpriteFrame = 1;
-        animType = ((SpriteBitsView*)pSpriteData)->animType = ((SpriteBitsView*)pSpriteData)->animType - 2;
+        animType = pSpriteData->animType = pSpriteData->animType - 2;
         func_800BC158(pAnimTask);
         pSpriteData->position.x = g_BattleCameraScriptEye.x;
         pSpriteData->position.y = g_BattleCameraScriptEye.y;

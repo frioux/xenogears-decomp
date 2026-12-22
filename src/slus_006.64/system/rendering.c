@@ -1,5 +1,5 @@
 #include "common.h"
-#include "field/actor.h"
+#include "system/sprite.h"
 #include "system/memory.h"
 #include "psyq/libgpu.h"
 
@@ -25,27 +25,6 @@ typedef struct {
     /* 0x6 */ u16 h;
 } SpriteFrameRect; // Size: 0x8
 
-// SpriteFrameData's flag word at 0x14, as the bitfields the original assigns.
-typedef struct {
-    u8 unk0[0x14];
-    u32 direction : 3;
-    u32 unk3 : 1;
-    u32 swapX : 1;
-    u32 swapY : 1;
-} SpriteFrameFlagsView;
-
-// Finer splits of SpriteData's 0x3C and 0x40 flag words than SpriteBitsView has.
-typedef struct {
-    u8 unk0[0x3C];
-    u32 unk3C_0 : 30;
-    u32 paletteDirty : 1;
-    u32 unk3C_31 : 1;
-    u32 unk40_0 : 17;
-    u32 frameQueued : 1; // set while the sprite waits on the frame list
-    u32 unk40_18 : 1;
-    u32 unk40_19 : 1;
-} SpriteDrawStateView;
-
 // Allocate directions array
 void SpriteEnsureDirTransforms(SpriteData* pSpriteData) {
     if (pSpriteData->pBase->pDirTransforms == 0) {
@@ -68,7 +47,7 @@ void SpriteBuildResidentFrame(SpriteData* pSpriteData, s32 frameIndex, SpriteAni
     u8* pEntry;
     u8* pSprite;
     u16 texX;
-    u16* pClutPair;
+    u16* pTexPosition;
     SVEC2* pTexEntry;
     u8 entryFlags;
     s32 scaled36;
@@ -78,7 +57,7 @@ void SpriteBuildResidentFrame(SpriteData* pSpriteData, s32 frameIndex, SpriteAni
     s16 tpageMode;
     s32 i;
     s16 rotZ;
-    u16* pOverride;
+    u16* pTexPositions;
     s32 spriteFlags;
 
     pFrames = pAnimPackage->pFrames;
@@ -93,14 +72,14 @@ void SpriteBuildResidentFrame(SpriteData* pSpriteData, s32 frameIndex, SpriteAni
     pSpriteData->height = scaled36 / 0x1000;
     pSpriteData->halfHeight = pBlock[1] * pSpriteData->scale / 0x1000;
     texY = (u8)pAnimPackage->tex.y;
-    defaultMode = ((SpriteBitsView*)pSpriteData)->unk3C_5;
+    defaultMode = pSpriteData->blendMode;
     color = *(u32*)&pSpriteData->red;
     dir = 4;
 
     for (i = 0; i != count; i++, pEntry += 3) {
         pFrameData[i].deltaHeight = 0;
         pFrameData[i].deltaWidth = 0;
-        ((SpriteFrameFlagsView*)&pFrameData[i])->swapY = 0;
+        pFrameData[i].swapY = 0;
     nextFlags:
         entryFlags = *pEntry;
         if (entryFlags & 0x80) {
@@ -123,7 +102,7 @@ void SpriteBuildResidentFrame(SpriteData* pSpriteData, s32 frameIndex, SpriteAni
                 }
             } else {
                 if (entryFlags & 4) {
-                    ((SpriteFrameFlagsView*)&pFrameData[i])->swapY = 1;
+                    pFrameData[i].swapY = 1;
                 }
                 if (entryFlags & 1) {
                     pFrameData[i].deltaWidth = *pEntry++;
@@ -138,10 +117,10 @@ void SpriteBuildResidentFrame(SpriteData* pSpriteData, s32 frameIndex, SpriteAni
         pSprite = (u8*)(*pOffsets++ + (mem_addr)pFrames);
         spriteFlags = *pSprite;
         if (spriteFlags & 1) {
-            ((SpriteFrameFlagsView*)&pFrameData[i])->unk3 = 1;
+            pFrameData[i].is8Bit = 1;
             texX = (pAnimPackage->tex.x & 0x3F) >> 1;
         } else {
-            ((SpriteFrameFlagsView*)&pFrameData[i])->unk3 = 0;
+            pFrameData[i].is8Bit = 0;
             texX = (pAnimPackage->tex.x & 0x3F) >> 2;
         }
 
@@ -164,12 +143,12 @@ void SpriteBuildResidentFrame(SpriteData* pSpriteData, s32 frameIndex, SpriteAni
             pFrameData[i].texPage = GetTPage(spriteFlags & 1, tpageMode, pTexEntry->x, pTexEntry->y);
             pFrameData[i].clutID = GetClut((spriteFlags >> 1) & 0xF0, ((spriteFlags >> 9) & 0xF) + 0x1CC);
         } else {
-            if (((SpriteBitsView*)pOwner)->unkA8_0 == 1 &&
-                (pOverride = *(u16**)((u8*)pOwner->pAnimState + 0x18)) != 0) {
-                pClutPair = (u16*)(((spriteFlags << 1) & 0x1C) + (mem_addr)pOverride);
-                texY = pClutPair[1] & 0xFF;
-                texX = (pClutPair[0] & 0x3F) >> 2;
-                pFrameData[i].texPage = getTPage(spriteFlags & 1, tpageMode, pClutPair[0], (s16)pClutPair[1]);
+            if (((SpriteBitsView*)pOwner)->hasFieldAnimState == 1 &&
+                (pTexPositions = (u16*)pOwner->pAnimState->pTexPositions) != 0) {
+                pTexPosition = (u16*)(((spriteFlags << 1) & 0x1C) + (mem_addr)pTexPositions);
+                texY = pTexPosition[1] & 0xFF;
+                texX = (pTexPosition[0] & 0x3F) >> 2;
+                pFrameData[i].texPage = getTPage(spriteFlags & 1, tpageMode, pTexPosition[0], (s16)pTexPosition[1]);
             } else {
                 pFrameData[i].texPage = getTPage(spriteFlags & 1, tpageMode,
                     pAnimPackage->tex.x + ((spriteFlags << 5) & 0x1C0), pAnimPackage->tex.y);
@@ -177,12 +156,12 @@ void SpriteBuildResidentFrame(SpriteData* pSpriteData, s32 frameIndex, SpriteAni
             pFrameData[i].clutID = getClut(pAnimPackage->clut.x + clutBase * 16, pAnimPackage->clut.y);
         }
 
-        ((SpriteFrameFlagsView*)&pFrameData[i])->direction = dir;
+        pFrameData[i].direction = dir;
         pFrameData[i].texX = texX + pSprite[1];
         pFrameData[i].texY = texY + pSprite[2];
         pFrameData[i].width = pSprite[3];
         pFrameData[i].height = pSprite[4];
-        ((SpriteFrameFlagsView*)&pFrameData[i])->swapX = *pEntry >> 6;
+        pFrameData[i].swapX = *pEntry >> 6;
 
         if (hasWideOffsets != 0) {
             pFrameData[i].tileX = pEntry[1] | ((s8)pEntry[2] << 8);
@@ -193,7 +172,7 @@ void SpriteBuildResidentFrame(SpriteData* pSpriteData, s32 frameIndex, SpriteAni
             pFrameData[i].tileY = (s8)pEntry[2];
         }
     }
-    ((SpriteBitsView*)pSpriteData)->unk40_2 = i;
+    pSpriteData->quadCount = i;
 }
 
 void SpriteBuildFrame(SpriteData* pSpriteData, s32 animFrame, SpriteAnimPackage* pAnimPackage) {
@@ -226,13 +205,13 @@ void SpriteBuildFrame(SpriteData* pSpriteData, s32 animFrame, SpriteAnimPackage*
     s32 i;
     s16 rotZ;
 
-    ((SpriteDrawStateView*)pSpriteData)->frameQueued = 0;
-    ((SpriteDrawStateView*)pSpriteData)->unk40_19 = 0;
+    pSpriteData->frameQueued = 0;
+    pSpriteData->skipsDroppedFrameTransforms = 0;
     pFrames = pAnimPackage->pFrames;
     pFrameData = pSpriteData->pBase->pCurRenderFramesData;
     if (animFrame < (*(u16*)pFrames & 0x1FF) + 1) {
-        if (((SpriteDrawStateView*)pSpriteData)->paletteDirty) {
-            ((SpriteDrawStateView*)pSpriteData)->paletteDirty = 0;
+        if (pSpriteData->paletteDirty) {
+            pSpriteData->paletteDirty = 0;
             pPalette = pAnimPackage->pPalette;
             if (*pPalette != 0) {
                 rect.x = pAnimPackage->clut.x;
@@ -240,7 +219,7 @@ void SpriteBuildFrame(SpriteData* pSpriteData, s32 animFrame, SpriteAnimPackage*
                 rect.w = *pPalette << 4;
                 rect.h = 1;
                 GfxQueueImageTransfer(
-                    (u_long*)&pPalette[*pPalette * (((SpriteBitsView*)pSpriteData)->unk3C_20 << 4) + 2],
+                    (u_long*)&pPalette[*pPalette * (pSpriteData->paletteIndex << 4) + 2],
                     pAnimPackage->clut.x, pAnimPackage->clut.y, (s16)(*pPalette << 4), 1);
             }
         }
@@ -250,7 +229,7 @@ void SpriteBuildFrame(SpriteData* pSpriteData, s32 animFrame, SpriteAnimPackage*
         }
         pBlock = (u8*)((mem_addr)((u16*)pFrames)[animFrame] + (mem_addr)pFrames);
         tex = ((SpriteAnimPackage*)pSpriteData->pVramData)->tex;
-        if (((SpriteBitsView*)pSpriteData)->animType == 0xE) {
+        if (pSpriteData->animType == 0xE) {
             SpriteNextVramSlot(&tex, pBlock[4]);
         }
         scaled36 = pBlock[3] * pSpriteData->scale;
@@ -260,7 +239,7 @@ void SpriteBuildFrame(SpriteData* pSpriteData, s32 animFrame, SpriteAnimPackage*
         pEntry = pBlock + (count * 4 + 6);
         pSpriteData->height = scaled36 / 0x1000;
         pSpriteData->halfHeight = pBlock[1] * pSpriteData->scale / 0x1000;
-        defaultMode = ((SpriteBitsView*)pSpriteData)->unk3C_5;
+        defaultMode = pSpriteData->blendMode;
         texX4 = (tex.x & 0x3F) << 2;
         texX8 = (tex.x & 0x3F) << 1;
         texY = (u8)tex.y;
@@ -270,7 +249,7 @@ void SpriteBuildFrame(SpriteData* pSpriteData, s32 animFrame, SpriteAnimPackage*
         for (i = 0; i != count; i++, pEntry += 3) {
             pFrameData[i].deltaHeight = 0;
             pFrameData[i].deltaWidth = 0;
-            ((SpriteFrameFlagsView*)&pFrameData[i])->swapY = 0;
+            pFrameData[i].swapY = 0;
         nextFlags:
             entryFlags = *pEntry;
             if (entryFlags & 0x80) {
@@ -293,7 +272,7 @@ void SpriteBuildFrame(SpriteData* pSpriteData, s32 animFrame, SpriteAnimPackage*
                     }
                 } else {
                     if (entryFlags & 4) {
-                        ((SpriteFrameFlagsView*)&pFrameData[i])->swapY = 1;
+                        pFrameData[i].swapY = 1;
                     }
                     if (entryFlags & 1) {
                         pFrameData[i].deltaWidth = *pEntry++;
@@ -314,18 +293,18 @@ void SpriteBuildFrame(SpriteData* pSpriteData, s32 animFrame, SpriteAnimPackage*
             if (spriteFlags & 1) {
                 vramWidth = pSprite[0] >> 1;
                 texX = texX8 + frameX * 2;
-                ((SpriteFrameFlagsView*)&pFrameData[i])->unk3 = 1;
+                pFrameData[i].is8Bit = 1;
             } else {
                 vramWidth = pSprite[0] >> 2;
                 texX = texX4 + frameX * 4;
-                ((SpriteFrameFlagsView*)&pFrameData[i])->unk3 = 0;
+                pFrameData[i].is8Bit = 0;
             }
             pFrameData[i].texX = texX;
-            ((SpriteFrameFlagsView*)&pFrameData[i])->direction = dir;
+            pFrameData[i].direction = dir;
             pFrameData[i].texY = rect.y + texY;
             pFrameData[i].width = pSprite[0];
             pFrameData[i].height = pSprite[1];
-            ((SpriteFrameFlagsView*)&pFrameData[i])->swapX = *pEntry >> 6;
+            pFrameData[i].swapX = *pEntry >> 6;
 
             tpageMode = (*pEntry >> 4) & 3;
             clutBase = *pEntry & 0xF;
@@ -350,7 +329,7 @@ void SpriteBuildFrame(SpriteData* pSpriteData, s32 animFrame, SpriteAnimPackage*
                 pFrameData[i].tileY = (s8)pEntry[2];
             }
         }
-        ((SpriteBitsView*)pSpriteData)->unk40_2 = i;
+        pSpriteData->quadCount = i;
         GfxQueueImageTransfer(0, tex.x, tex.y, pBlock[4], pBlock[5]);
     }
 }
@@ -371,11 +350,11 @@ void SpriteLoadGteTransform(SpriteData* pSpriteData) {
     }
 
     yOffset = (s8)pSpriteData->pBase->offsetY;
-    yOffset <<= ((SpriteBitsView*)pSpriteData)->unk40_8;
+    yOffset <<= pSpriteData->coordShift;
     xOffset = (s8)pSpriteData->pBase->offsetX;
-    xOffset <<= ((SpriteBitsView*)pSpriteData)->unk40_8;
+    xOffset <<= pSpriteData->coordShift;
 
-    if (((SpriteBitsView*)pSpriteData)->unkAC_2) {
+    if (((SpriteBitsView*)pSpriteData)->mirrored) {
         xOffset = -xOffset;
     }
 
@@ -398,7 +377,7 @@ void SpriteDrawFrame(SpriteData* pSpriteData, void* pOt) {
     SpriteLoadGteTransform(pSpriteData);
     SpriteDrawFrameQuads(pSpriteData, pOt);
 
-    if (((SpriteBitsView*)pSpriteData)->hidden) {
+    if (pSpriteData->hasShadow) {
         SpriteDrawShadow(pSpriteData, pOt);
     }
 }
@@ -407,7 +386,7 @@ void SpriteDrawFrameKeepTop(SpriteData* pSpriteData, void* pOt, void* depth) {
     SpriteLoadGteTransform(pSpriteData);
     SpriteDrawFrameQuadsTop(pSpriteData, pOt, depth);
 
-    if (((SpriteBitsView*)pSpriteData)->hidden) {
+    if (pSpriteData->hasShadow) {
         SpriteDrawShadow(pSpriteData, pOt);
     }
 }
@@ -416,35 +395,16 @@ void SpriteDrawFrameKeepBottom(SpriteData* pSpriteData, void* pOt, void* depth) 
     SpriteLoadGteTransform(pSpriteData);
     SpriteDrawFrameQuadsBottom(pSpriteData, pOt, depth);
 
-    if (((SpriteBitsView*)pSpriteData)->hidden) {
+    if (pSpriteData->hasShadow) {
         SpriteDrawShadow(pSpriteData, pOt);
     }
 }
-
-// The frame count in the low byte of SpriteData's 0x40 word, read with lbu.
-typedef struct {
-    u8 unk0[0x40];
-    u8 unk40_0 : 2;
-    u8 frameCount : 6;
-} SpriteQuadCountView;
 
 extern SVECTOR g_SpriteShadowCorners[4];
 extern SVECTOR g_SpriteQuadCorners[4];
 extern u16 g_SpritePlaneMasks[16];
 extern void* g_GfxCurWorkBuffer;
 extern void* g_GfxCurWorkBufferEnd;
-
-// SpriteData's two animation flag words are also read a byte at a time (the
-// frame count, the plane mask), which the bitfields in field/actor.h cannot say.
-typedef struct {
-    /* 0x00 */ u8 unk0[0x3C];
-    /* 0x3C */ SpriteFlagWord flags_0x3C;
-    /* 0x40 */ SpriteFlagWord flags_0x40;
-} SpriteRenderFlagWords; // Size: 0x44
-
-// The whole 0x3C flag word: its bit tests need the raw word, which the bitfields
-// in field/actor.h only expose as separate fields.
-#define SpriteFlags0x3C(pSpriteData) ((u32)((SpriteRenderFlagWords*)(pSpriteData))->flags_0x3C.flags)
 
 // Retail's frame has 12 unused bytes before the out-depth; `unused` and depth[0] stand in
 // for whatever the original declared there.
@@ -482,16 +442,16 @@ void SpriteDrawFrameQuads(SpriteData* pSpriteData, void* pOrderingEntry) {
     s32 texW;
     s32 texH;
 
-    flipX = ((SpriteBitsView*)pSpriteData)->unkAC_2;
+    flipX = ((SpriteBitsView*)pSpriteData)->mirrored;
     offsetY = (s8)pSpriteData->pBase->offsetY;
-    offsetY = offsetY << ((SpriteBitsView*)pSpriteData)->unk40_8;
+    offsetY = offsetY << pSpriteData->coordShift;
     offsetX = (s8)pSpriteData->pBase->offsetX;
-    offsetX = offsetX << ((SpriteBitsView*)pSpriteData)->unk40_8;
+    offsetX = offsetX << pSpriteData->coordShift;
     pFrameData = pSpriteData->pBase->pCurRenderFramesData;
     if (flipX) {
         offsetX = -offsetX;
     }
-    count = ((SpriteBitsView*)pSpriteData)->unk40_2;
+    count = pSpriteData->quadCount;
     lastDirection = -1;
     size = count * sizeof(POLY_FT4);
     if ((u8*)g_GfxCurWorkBuffer + size >= (u8*)g_GfxCurWorkBufferEnd) {
@@ -504,19 +464,19 @@ void SpriteDrawFrameQuads(SpriteData* pSpriteData, void* pOrderingEntry) {
     do {
         // frames are grouped by layer: only the first frame of a run re-picks the
         // direction transform (and so the matrix the rest of the run is drawn with)
-        if (lastDirection != (((SpriteFrameFlagsView*)&pFrameData[i])->direction)) {
-            lastDirection = ((SpriteFrameFlagsView*)&pFrameData[i])->direction;
-            visible = (g_SpritePlaneMasks[lastDirection] & ((SpriteBitsView*)pSpriteData)->unk3C_8) == 0;
+        if (lastDirection != pFrameData[i].direction) {
+            lastDirection = pFrameData[i].direction;
+            visible = (g_SpritePlaneMasks[lastDirection] & pSpriteData->hiddenPlanes) == 0;
             if (pSpriteData->pBase->pDirTransforms != NULL &&
                 (pTransform = (SpriteDirectionTransform*)(lastDirection * sizeof(SpriteDirectionTransform) +
                     (mem_addr)pSpriteData->pBase->pDirTransforms),
                  pTransform->translationX != 0 || pTransform->translationY != 0 || pTransform->rotationZ != 0)) {
-                n = ((SpriteBitsView*)pSpriteData)->unk40_8;
+                n = pSpriteData->coordShift;
                 transY = (s8)pTransform->translationY;
                 transX = (s8)pTransform->translationX;
                 transY <<= n;
                 transX <<= n;
-                if (((SpriteBitsView*)pSpriteData)->flipX) {
+                if (pSpriteData->flipX) {
                     transX = -transX;
                 }
                 transY = transY * pSpriteData->scale / 0x1000;
@@ -526,7 +486,7 @@ void SpriteDrawFrameQuads(SpriteData* pSpriteData, void* pOrderingEntry) {
                                                      (mem_addr)pSpriteData->pBase->pDirTransforms))->rotationY;
                 rot.vz = ((SpriteDirectionTransform*)(lastDirection * sizeof(SpriteDirectionTransform) +
                                                      (mem_addr)pSpriteData->pBase->pDirTransforms))->rotationZ;
-                if (((SpriteBitsView*)pSpriteData)->flipX) {
+                if (pSpriteData->flipX) {
                     rot.vz = -rot.vz;
                 }
                 RotMatrix(&rot, &mat);
@@ -550,24 +510,24 @@ void SpriteDrawFrameQuads(SpriteData* pSpriteData, void* pOrderingEntry) {
         *(u32*)&pPrim->r0 = pFrameData[i].colorAndCode;
         pPrim->tpage = pFrameData[i].texPage;
         pPrim->clut = pFrameData[i].clutID;
-        width = (s16)(pFrameData[i].width + (s8)pFrameData[i].deltaWidth) << ((SpriteBitsView*)pSpriteData)->unk40_8;
-        height = (s16)(pFrameData[i].height + (s8)pFrameData[i].deltaHeight) << ((SpriteBitsView*)pSpriteData)->unk40_8;
-        tileX = pFrameData[i].tileX << ((SpriteBitsView*)pSpriteData)->unk40_8;
-        tileY = pFrameData[i].tileY << ((SpriteBitsView*)pSpriteData)->unk40_8;
+        width = (s16)(pFrameData[i].width + (s8)pFrameData[i].deltaWidth) << pSpriteData->coordShift;
+        height = (s16)(pFrameData[i].height + (s8)pFrameData[i].deltaHeight) << pSpriteData->coordShift;
+        tileX = pFrameData[i].tileX << pSpriteData->coordShift;
+        tileY = pFrameData[i].tileY << pSpriteData->coordShift;
         drawWidth = width;
         drawHeight = height;
         drawTileX = tileX;
         drawTileY = tileY;
-        if (((SpriteBitsView*)pSpriteData)->flipX) {
+        if (pSpriteData->flipX) {
             drawWidth = -width;
             drawTileX = -tileX;
         }
-        if (((SpriteBitsView*)pSpriteData)->flipY) {
+        if (pSpriteData->flipY) {
             drawHeight = -height;
             drawTileY = -tileY;
         }
 
-        if (!((SpriteFrameFlagsView*)&pFrameData[i])->swapX) {
+        if (!pFrameData[i].swapX) {
             g_SpriteQuadCorners[0].vx = drawTileX;
             g_SpriteQuadCorners[1].vx = drawTileX + drawWidth;
             g_SpriteQuadCorners[2].vx = drawTileX + drawWidth;
@@ -579,7 +539,7 @@ void SpriteDrawFrameQuads(SpriteData* pSpriteData, void* pOrderingEntry) {
             g_SpriteQuadCorners[3].vx = drawTileX + drawWidth;
         }
 
-        if (!((SpriteFrameFlagsView*)&pFrameData[i])->swapY) {
+        if (!pFrameData[i].swapY) {
             g_SpriteQuadCorners[0].vy = drawTileY;
             g_SpriteQuadCorners[1].vy = drawTileY;
             g_SpriteQuadCorners[2].vy = drawTileY + drawHeight;
@@ -621,13 +581,13 @@ void SpriteDrawFrameQuads(SpriteData* pSpriteData, void* pOrderingEntry) {
         pPrim->u3 = texX + texW;
         pPrim->v3 = texY + texH;
 
-        if ((SpriteFlags0x3C(pSpriteData) >> 27) & 1) {
+        if (pSpriteData->offsetsOtByPlane) {
             pOt = (u_long*)((u8*)pOrderingEntry - lastDirection * 4);
             addPrim(pOt, pPrim);
         } else {
             addPrim((u_long*)pOrderingEntry, pPrim);
         }
-    } while (++i != ((SpriteQuadCountView*)pSpriteData)->frameCount);
+    } while (++i != pSpriteData->quadCount);
 }
 
 void SpriteDrawShadow(SpriteData* pSpriteData, u_long* pOt) {
@@ -671,7 +631,7 @@ void SpriteDrawShadow(SpriteData* pSpriteData, u_long* pOt) {
     SetRotMatrix(&mat);
     SetTransMatrix(&mat);
 
-    count = ((SpriteQuadCountView*)pSpriteData)->frameCount;
+    count = pSpriteData->quadCount;
     pFrameData = pSpriteData->pBase->pCurRenderFramesData;
     lastDirection = -1;
     if ((u8*)g_GfxCurWorkBuffer + count * sizeof(POLY_FT4) >= (u8*)g_GfxCurWorkBufferEnd) {
@@ -681,34 +641,34 @@ void SpriteDrawShadow(SpriteData* pSpriteData, u_long* pOt) {
         return;
     }
 
-    for (i = 0; i != ((SpriteQuadCountView*)pSpriteData)->frameCount; i++) {
-        if (lastDirection != ((SpriteFrameFlagsView*)&pFrameData[i])->direction) {
-            lastDirection = ((SpriteFrameFlagsView*)&pFrameData[i])->direction;
-            visible = (g_SpritePlaneMasks[lastDirection] & ((SpriteBitsView*)pSpriteData)->unk3C_8) == 0;
+    for (i = 0; i != pSpriteData->quadCount; i++) {
+        if (lastDirection != pFrameData[i].direction) {
+            lastDirection = pFrameData[i].direction;
+            visible = (g_SpritePlaneMasks[lastDirection] & pSpriteData->hiddenPlanes) == 0;
         }
         if (visible == 0) {
             continue;
         }
 
-        width = (s16)(pFrameData[i].width + (s8)pFrameData[i].deltaWidth) << ((SpriteBitsView*)pSpriteData)->unk40_8;
-        height = (s16)(pFrameData[i].height + (s8)pFrameData[i].deltaHeight) << ((SpriteBitsView*)pSpriteData)->unk40_8;
-        tileX = pFrameData[i].tileX << ((SpriteBitsView*)pSpriteData)->unk40_8;
-        tileY = pFrameData[i].tileY << ((SpriteBitsView*)pSpriteData)->unk40_8;
+        width = (s16)(pFrameData[i].width + (s8)pFrameData[i].deltaWidth) << pSpriteData->coordShift;
+        height = (s16)(pFrameData[i].height + (s8)pFrameData[i].deltaHeight) << pSpriteData->coordShift;
+        tileX = pFrameData[i].tileX << pSpriteData->coordShift;
+        tileY = pFrameData[i].tileY << pSpriteData->coordShift;
         drawWidth = width;
         drawHeight = height;
         drawTileX = tileX;
         drawTileY = tileY;
 
-        if (((SpriteBitsView*)pSpriteData)->flipX) {
+        if (pSpriteData->flipX) {
             drawWidth = -width;
             drawTileX = -tileX;
         }
-        if (((SpriteBitsView*)pSpriteData)->flipY != ((SpriteFrameFlagsView*)&pFrameData[i])->swapY) {
+        if (pSpriteData->flipY != pFrameData[i].swapY) {
             drawHeight = -height;
             drawTileY = -tileY;
         }
 
-        if (!((SpriteFrameFlagsView*)&pFrameData[i])->swapX) {
+        if (!pFrameData[i].swapX) {
             g_SpriteShadowCorners[0].vx = drawTileX;
             g_SpriteShadowCorners[1].vx = drawTileX + drawWidth;
             g_SpriteShadowCorners[2].vx = drawTileX + drawWidth;
@@ -720,7 +680,7 @@ void SpriteDrawShadow(SpriteData* pSpriteData, u_long* pOt) {
             g_SpriteShadowCorners[3].vx = drawTileX + drawWidth;
         }
 
-        if (!((SpriteFrameFlagsView*)&pFrameData[i])->swapY) {
+        if (!pFrameData[i].swapY) {
             g_SpriteShadowCorners[2].vz = drawTileY + drawHeight;
             g_SpriteShadowCorners[3].vz = drawTileY + drawHeight;
             g_SpriteShadowCorners[0].vz = drawTileY;
@@ -777,8 +737,8 @@ void SpriteDrawFrameQuadsTop(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     s32 texWidth;
     s32 texHeight;
 
-    depth <<= ((SpriteBitsView*)pSpriteData)->unk40_8;
-    count = ((SpriteBitsView*)pSpriteData)->unk40_2;
+    depth <<= pSpriteData->coordShift;
+    count = pSpriteData->quadCount;
     pFrameData = pSpriteData->pBase->pCurRenderFramesData;
     if ((u8*)g_GfxCurWorkBuffer + count * sizeof(POLY_FT4) >= (u8*)g_GfxCurWorkBufferEnd) {
         return;
@@ -798,20 +758,20 @@ void SpriteDrawFrameQuadsTop(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
         width = pFrameData[i].width + (s8)pFrameData[i].deltaWidth;
         tileY = pFrameData[i].tileY;
         height = pFrameData[i].height + (s8)pFrameData[i].deltaHeight;
-        width <<= ((SpriteBitsView*)pSpriteData)->unk40_8;
-        height <<= ((SpriteBitsView*)pSpriteData)->unk40_8;
-        tileX <<= ((SpriteBitsView*)pSpriteData)->unk40_8;
-        tileY <<= ((SpriteBitsView*)pSpriteData)->unk40_8;
-        if (((SpriteBitsView*)pSpriteData)->flipX) {
+        width <<= pSpriteData->coordShift;
+        height <<= pSpriteData->coordShift;
+        tileX <<= pSpriteData->coordShift;
+        tileY <<= pSpriteData->coordShift;
+        if (pSpriteData->flipX) {
             width = -width;
             tileX = -tileX;
         }
-        if (((SpriteBitsView*)pSpriteData)->flipY) {
+        if (pSpriteData->flipY) {
             height = -height;
             tileY = -tileY;
         }
 
-        if (!((SpriteFrameFlagsView*)&pFrameData[i])->swapX) {
+        if (!pFrameData[i].swapX) {
             g_SpriteQuadCorners[0].vx = tileX;
             g_SpriteQuadCorners[1].vx = tileX + width;
             g_SpriteQuadCorners[2].vx = tileX + width;
@@ -842,7 +802,7 @@ void SpriteDrawFrameQuadsTop(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
             tileY -= clip;
         }
 
-        if (!((SpriteFrameFlagsView*)&pFrameData[i])->swapY) {
+        if (!pFrameData[i].swapY) {
             g_SpriteQuadCorners[0].vy = tileY;
             g_SpriteQuadCorners[1].vy = tileY;
             g_SpriteQuadCorners[2].vy = tileY + height;
@@ -858,7 +818,7 @@ void SpriteDrawFrameQuadsTop(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
             &g_SpriteQuadCorners[3], (long*)&pPrim->x0, (long*)&pPrim->x1, (long*)&pPrim->x3,
             (long*)&pPrim->x2, &zDepth, &flag);
 
-        clip >>= ((SpriteBitsView*)pSpriteData)->unk40_8;
+        clip >>= pSpriteData->coordShift;
         texY = pFrameData[i].texY;
         if (height > 0) {
             texHeight = pFrameData[i].height;
@@ -879,7 +839,7 @@ void SpriteDrawFrameQuadsTop(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
         }
         setUVWH(pPrim, texX, texY, texWidth, texHeight);
         addPrim(pOt, pPrim);
-    } while (++i != ((SpriteQuadCountView*)pSpriteData)->frameCount);
+    } while (++i != pSpriteData->quadCount);
 }
 
 void SpriteDrawFrameQuadsBottom(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
@@ -901,8 +861,8 @@ void SpriteDrawFrameQuadsBottom(SpriteData* pSpriteData, u_long* pOt, s32 depth)
     s32 texWidth;
     s32 texHeight;
 
-    depth <<= ((SpriteBitsView*)pSpriteData)->unk40_8;
-    count = ((SpriteBitsView*)pSpriteData)->unk40_2;
+    depth <<= pSpriteData->coordShift;
+    count = pSpriteData->quadCount;
     pFrameData = pSpriteData->pBase->pCurRenderFramesData;
     if ((u8*)g_GfxCurWorkBuffer + count * sizeof(POLY_FT4) >= (u8*)g_GfxCurWorkBufferEnd) {
         return;
@@ -922,20 +882,20 @@ void SpriteDrawFrameQuadsBottom(SpriteData* pSpriteData, u_long* pOt, s32 depth)
         width = pFrameData[i].width + (s8)pFrameData[i].deltaWidth;
         tileY = pFrameData[i].tileY;
         height = pFrameData[i].height + (s8)pFrameData[i].deltaHeight;
-        width <<= ((SpriteBitsView*)pSpriteData)->unk40_8;
-        height <<= ((SpriteBitsView*)pSpriteData)->unk40_8;
-        tileX <<= ((SpriteBitsView*)pSpriteData)->unk40_8;
-        tileY <<= ((SpriteBitsView*)pSpriteData)->unk40_8;
-        if (((SpriteBitsView*)pSpriteData)->flipX) {
+        width <<= pSpriteData->coordShift;
+        height <<= pSpriteData->coordShift;
+        tileX <<= pSpriteData->coordShift;
+        tileY <<= pSpriteData->coordShift;
+        if (pSpriteData->flipX) {
             width = -width;
             tileX = -tileX;
         }
-        if (((SpriteBitsView*)pSpriteData)->flipY) {
+        if (pSpriteData->flipY) {
             height = -height;
             tileY = -tileY;
         }
 
-        if (!((SpriteFrameFlagsView*)&pFrameData[i])->swapX) {
+        if (!pFrameData[i].swapX) {
             g_SpriteQuadCorners[0].vx = tileX;
             g_SpriteQuadCorners[1].vx = tileX + width;
             g_SpriteQuadCorners[2].vx = tileX + width;
@@ -969,7 +929,7 @@ void SpriteDrawFrameQuadsBottom(SpriteData* pSpriteData, u_long* pOt, s32 depth)
             height += clip;
         }
 
-        if (!((SpriteFrameFlagsView*)&pFrameData[i])->swapY) {
+        if (!pFrameData[i].swapY) {
             g_SpriteQuadCorners[0].vy = tileY;
             g_SpriteQuadCorners[1].vy = tileY;
             g_SpriteQuadCorners[2].vy = tileY + height;
@@ -985,7 +945,7 @@ void SpriteDrawFrameQuadsBottom(SpriteData* pSpriteData, u_long* pOt, s32 depth)
             &g_SpriteQuadCorners[3], (long*)&pPrim->x0, (long*)&pPrim->x1, (long*)&pPrim->x3,
             (long*)&pPrim->x2, &zDepth, &flag);
 
-        clip >>= ((SpriteBitsView*)pSpriteData)->unk40_8;
+        clip >>= pSpriteData->coordShift;
         if (height > 0) {
             tileY = pFrameData[i].texY;
             tileY += clip;
@@ -1007,7 +967,7 @@ void SpriteDrawFrameQuadsBottom(SpriteData* pSpriteData, u_long* pOt, s32 depth)
         }
         setUVWH(pPrim, texX, tileY, texWidth, texHeight);
         addPrim(pOt, pPrim);
-    } while (++i != ((SpriteQuadCountView*)pSpriteData)->frameCount);
+    } while (++i != pSpriteData->quadCount);
 }
 
 // .sdata
@@ -1072,18 +1032,18 @@ void SpriteRefreshFrameColors(SpriteData* pSpriteData) {
     s32 i;
     SVEC2 tex;
 
-    if (((SpriteBitsView*)pSpriteData)->type != 1) {
+    if (pSpriteData->type != 1) {
         return;
     }
 
-    texPageBits = ((SpriteBitsView*)pSpriteData)->unk3C_5;
+    texPageBits = pSpriteData->blendMode;
     if (texPageBits != 0) {
         texPageBits--;
     }
     tex = ((SpriteAnimPackage*)pSpriteData->pVramData)->tex;
     pFrameData = pSpriteData->pBase->pCurRenderFramesData;
     color = *(u32*)&pSpriteData->red;
-    for (i = 0; i != ((SpriteQuadCountView*)pSpriteData)->frameCount; i++) {
+    for (i = 0; i != pSpriteData->quadCount; i++) {
         pFrameData[i].colorAndCode = color;
         pFrameData[i].texPage = ((u16)pFrameData[i].texPage & 0xFF9F) | (texPageBits << 5);
     }

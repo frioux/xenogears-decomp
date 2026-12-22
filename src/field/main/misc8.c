@@ -148,11 +148,11 @@ void FieldResetActor(int actorIndex) {
     pActor->red = 0x80;
     pActor->attachedGearJoint = 0xFFFF;
 
-    pActor->clutRectCount = 0;
-    ((ActorFlags130*)&pActor->flags130)->clutSource1 = 0;
-    ((ActorFlags130*)&pActor->flags130)->clutSource0 = 0;
-    ((ActorFlags130*)&pActor->flags130)->clutRow1 = 0;
-    pActor->clutRow0 = 0;
+    pActor->altTexCount = 0;
+    ((ActorFlags130*)&pActor->flags130)->altTexY1 = 0;
+    ((ActorFlags130*)&pActor->flags130)->altTexY0 = 0;
+    ((ActorFlags130*)&pActor->flags130)->altTexX1 = 0;
+    pActor->altTexX0 = 0;
 
     for (i = 0; i < ACTOR_MAX_NUM_SCRIPTS; i++) {
         pActor->scripts[i].waitTimer = 0;
@@ -354,7 +354,7 @@ void FieldUpdateActors(void) {
         }
         FieldUpdateActorHeight(i, 0x7FFFFFFF, pFieldActor, pActor, 0);
         pSprite = g_FieldActors[i].pSpriteData;
-        if (*(u_short*)&((SpriteDataI3*)pSprite->pAnimState)->signal == 1) {
+        if (*(u_short*)&pSprite->pAnimState->signal == 1) {
             pActor->scriptFlags.flags &= ~0x800;
         }
     }
@@ -1678,7 +1678,7 @@ void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, Acto
         FieldUpdateActorHeight(actorIndex, nearest, pFieldActor, pActor, hitCount);
     }
     pSprite = g_FieldActors[actorIndex].pSpriteData;
-    if (*(u_short*)&((SpriteDataI3*)pSprite->pAnimState)->signal == 1) {
+    if (*(u_short*)&pSprite->pAnimState->signal == 1) {
         ControllerResetState();
         pActor->scriptFlags.flags &= ~0x800;
     }

@@ -418,24 +418,24 @@ void SpriteAnimFrameListSetFrame(SpriteData* pSpriteData, u16 animFrame) {
     SpriteData* pOldHead;
     SpriteData* pCurSpriteData;
 
-    if ((pSpriteData->field_0x3C_0 & 3) != 1) {
+    if (pSpriteData->type != 1) {
         pSpriteData->curSpriteFrame = 0;
         return;
     }
-    if ((pSpriteData->field_0x40 >> 20) & 1) {
-        pSpriteData->field_0x40 &= ~0x100000;
+    if (pSpriteData->dirTransformsClearPending) {
+        pSpriteData->dirTransformsClearPending = 0;
         if (pSpriteData->pBase->pDirTransforms != NULL) {
             SpriteClearDirTransforms(pSpriteData);
         }
     }
-    if ((pSpriteData->field_0x40 >> 17) & 1) {
+    if (pSpriteData->frameQueued) {
         pCurSpriteData = g_SpriteAnimFrameListHead;
         while (pCurSpriteData != NULL) {
             if (pCurSpriteData == pSpriteData) {
                 if (
                     pSpriteData->pVramData != &g_SpriteAnimPackageDirs6 &&
                     pSpriteData->pVramData != &g_SpriteAnimPackageDirs5 &&
-                    ((pSpriteData->field_0x40 >> 19) & 1) == 0
+                    pSpriteData->skipsDroppedFrameTransforms == 0
                 ) {
                     SpriteApplyFrameDirTransforms(pSpriteData, *(u16*)&pSpriteData->curSpriteFrame, pSpriteData->pVramData);
                 }
@@ -448,7 +448,7 @@ void SpriteAnimFrameListSetFrame(SpriteData* pSpriteData, u16 animFrame) {
     pOldHead = g_SpriteAnimFrameListHead;
     pSpriteData->curSpriteFrame = animFrame;
     g_SpriteAnimFrameListHead = pSpriteData;
-    pSpriteData->field_0x40 |= 0x20000;
+    pSpriteData->frameQueued = 1;
     pSpriteData->pBase->pNextSpriteData = pOldHead;
 }
 
@@ -485,7 +485,7 @@ void SpriteAnimFrameListFlush(void) {
         // Read as unsigned: curSpriteFrame is s16 in the struct but -1 is a valid frame
         animFrame = (u16)pSpriteData->curSpriteFrame;
         if (animFrame == 0) {
-            pSpriteData->field_0x40 &= ~0xFC;
+            pSpriteData->quadCount = 0;
         } else {
             SpriteBuildFrame(pSpriteData, animFrame, pSpriteData->pVramData);
         }
