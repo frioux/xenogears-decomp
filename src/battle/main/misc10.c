@@ -106,10 +106,8 @@ s32 BattleByteRegTestReg(u8 **arg0, u8 arg1) {
 }
 s32 BattleWordRegTestReg(u8 **arg0, u8 arg1) {
     u8 *p = *arg0;
-    u16 a = g_BattleSlotRegs[arg1].wordRegs[p[1]];
-    u16 b = g_BattleSlotRegs[arg1].wordRegs[p[2]];
 
-    return (b & a) != 0;
+    return (g_BattleSlotRegs[arg1].wordRegs[p[1]] & g_BattleSlotRegs[arg1].wordRegs[p[2]]) != 0;
 }
 s32 BattleByteRegNeImm(u8 **arg0, u8 arg1) {
     u8 *p = *arg0;
