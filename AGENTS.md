@@ -645,7 +645,7 @@ and what the planner excludes and why. `INCLUDE_ASM` stubs by area in December 2
 | `src/slus_006.64/system` | 68 | 42 |
 | `src/battle` | 49 | 0 |
 | `src/field` | 38 | 0 |
-| `src/battling` | 37 | 10 |
+| `src/battling` | 37 | 18 |
 | `src/world_map` | 26 | 2 |
 | `src/movie` | 5 | 0 |
 | `src/menu` | 4 | 0 |

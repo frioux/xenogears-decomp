@@ -395,45 +395,8 @@ void BattleQueueNodePrims(ObjectNode* pNode) {
         BattleQueueNodePrims(pNode->pChild90);
 }
 // Projects n vertices along the shadow normal onto the ground plane.
-// Parked: 82.47%, 268 / 264 bytes. Probably assembly, like func_8008C4B0 and func_8008C620 right
-// after it: it works in $t0-$t9 with $v0, $v1 and $a3 never touched, puts the first arm's stores
-// at -8/-4 off a pointer it has already advanced, fits the counter and pointer steps between the
-// multiplies and the divide, and keeps a second copy of the loop end for the zero case. cc1 hands
-// out $v0/$v1/$a3 first and cross-jumps two equal loop ends.
-#ifndef NON_MATCHING
+// Hand-written assembly: a leaf that multiplies and divides in $t0-$t9 with $v0/$v1/$a3 never touched.
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", func_8008C3A8);
-#else
-void func_8008C3A8(SVECTOR* pSrc, SVECTOR* pDst, s32 n) {
-    s32 tx;
-    s32 ty;
-    s32 tz;
-    s32 x;
-    s32 y;
-    s32 z;
-    s32 den;
-
-    gte_ld3_gpr(tx, ty, tz, &g_BattleShadowPlaneNormal);
-    gte_ldv0(pSrc);
-    pSrc++;
-    do {
-        gte_nop();
-        gte_mvmva_b(1, 0, 0, 0, 0);
-        gte_nop();
-        gte_ldv0(pSrc);
-        gte_stmac2_val(y);
-        gte_stmac1_val(x);
-        den = ty - y;
-        if (den != 0) {
-            pDst->vx = (x * ty - tx * y) / den;
-            gte_stmac3_val(z);
-            pDst->vz = -(-z * ty + tz * y) / den;
-        }
-        n--;
-        pSrc++;
-        pDst++;
-    } while (n != 0);
-}
-#endif
 
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", func_8008C4B0);
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", func_8008C620);
