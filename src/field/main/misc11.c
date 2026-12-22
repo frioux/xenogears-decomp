@@ -11,6 +11,8 @@
 #include "field/particles.h"
 #include "system/graphics.h"
 #include "system/memory.h"
+#include "field/stream.h"
+#include "field/stream.h"
 
 // An actor script data word holds 12 bits; SetActorDataWord clamps to the maximum
 #define FIELD_ACTOR_DATA_WORD_MAX 0xFFF
@@ -51,10 +53,6 @@
 #define FIELD_INVENTORY_KIND_ACCESSORY 2
 #define FIELD_INVENTORY_KIND_GEAR_WEAPON 3
 #define FIELD_INVENTORY_KIND_GEAR_PARTS 4
-
-extern s32 g_FieldCurActorIndex;
-
-void FieldUpdateActorRenderModes(void);
 
 void FieldScriptVMHandlerSetFog(void) {
     g_FieldFogNearR = FieldScriptVMGetArgument(1);
@@ -218,8 +216,6 @@ void FieldScriptVMHandlerWriteLineScrollByte(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 7;
 }
 
-extern s32 g_FieldScriptRoutineRunning;
-
 void GfxLineScrollInitialize(LineScroll*, s16, s16, s16, s16, s16, s16, s16, u8*);
 
 void FieldScriptVMHandlerCreateLineScroll(void) {
@@ -362,14 +358,9 @@ void FieldScriptVMHandlerSetActorPositionOffsetFromRotation(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
-extern s32 g_FieldBattleGate;
-extern s32 g_FieldArchiveStreamActive;
-extern s32 g_FieldSpecialAnimLoadPending;
 extern s32 g_GameWdsBankLoadState;
 extern int g_GameSceneMapNum;
 
-long FieldGetVec1Magnitude(long);
-long FieldGetVec2Magnitude(long, long);
 s32 FieldGetVec2Angle(IVEC3*);
 void FieldSetActorAnimation(int, int, FieldActor*);
 
@@ -521,12 +512,6 @@ void FieldScriptVMHandlerMapTransitionOffset(void) {
     }
 }
 
-extern s32 g_FieldGameStateChangeRequest;
-extern s32 g_FieldNextGameState;
-
-int FieldGetPlayerActorDirection(void);
-int FieldGetCameraDirection(void);
-
 void FieldScriptVMSaveSceneState(void) {
     FieldScriptMemoryWriteU16(4, g_GameSceneMapNum & 0x3FFF);
     FieldScriptMemoryWriteU16(6, FieldGetPlayerActorDirection() & 0xFFFF);
@@ -542,8 +527,6 @@ void FieldScriptVMHandlerChangeGameState(void) {
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
-
-extern u8 g_FieldScriptMemoryUpdateLocked;
 
 void FieldScriptVMHandlerChangeToWorldMap(void) {
     int value;
@@ -574,9 +557,6 @@ void FieldScriptVMHandlerChangeToWorldMap(void) {
 void FieldScriptVMEmptyHook(void) {
 }
 
-extern s32 g_FieldFadeMode;
-extern s32 g_FieldFadeDuration;
-
 void FieldScriptVMHandlerChangeMapWithFade(void) {
     if (g_FieldBattleGate == 0 || g_FieldWorldMapGate == 0 || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == -1 || g_FieldSpecialAnimLoadPending != 0) {
         g_FieldScriptVMStopFlag = 1;
@@ -590,7 +570,6 @@ void FieldScriptVMHandlerChangeMapWithFade(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 4;
 }
 
-extern s32 g_FieldStreamSceneActive;
 void FieldScriptVMHandlerChangeMap(void) {
     int entryValue;
     int mapNum;
@@ -617,8 +596,6 @@ void FieldScriptVMHandlerChangeMap(void) {
 extern u8 g_SoundEffectBankIndex;
 extern u8 g_GameSelectedSkinIndex;
 extern u8 g_GameSelectedSkinLoadPending;
-extern s32 g_FieldTransitionBusyFlag;
-extern s32 g_FieldMapNumChanged;
 
 void FieldScriptVMHandlerStartBattleWithResumeMap(void) {
     int mapNum;
@@ -664,9 +641,7 @@ void FieldScriptVMHandlerStartBattle(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
-extern s32 g_FieldPendingRequestCount;
 extern s8 g_ShopIndex;
-extern s32 g_FieldRequestCode;
 extern u_short g_FieldScriptMainMenuMode;
 
 void FieldScriptVMHandlerWriteWalkmeshMaterialByte(void) {
@@ -935,9 +910,6 @@ void FieldScriptVMHandlerStepActorRotationOff(void) {
     FieldActorApplyRotationAndScale(g_FieldCurActorIndex);
 }
 
-extern void FieldActorApplyRotationAndScale(int);
-extern void FieldPlaySoundOnPair(int,int);
-
 void FieldScriptVMHandlerStepActorMoveOn() {
     ActorData* pActor;
     int angle;
@@ -1028,9 +1000,6 @@ void FieldScriptVMHandlerStepActorMoveOff(void) {
     }
     FieldActorApplyRotationAndScale(g_FieldCurActorIndex);
 }
-
-extern s32 g_FieldScriptWalkFrameCounter;
-extern s32 g_FieldScriptWalkFlags;
 
 void FieldScriptVMHandlerSetTimer(void) {
     g_FieldScriptWalkFrameCounter = 0;
@@ -1555,8 +1524,6 @@ void FieldProjectActorOriginToScreen(int* pScreenX, int* pScreenY) {
     *pScreenY = ((short*)&sxy)[1];
     *pScreenX = ((short*)&sxy)[0];
 }
-
-extern s32 g_FieldSkipCounter;
 
 void FieldScriptCheckActorOnScreenWithMargin(void) {
     int screenX;

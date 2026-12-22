@@ -2,7 +2,6 @@
 #include "field/actor.h"
 #include "field/script_vm.h"
 
-extern u16 g_FieldScriptButtonsLatched; // Held buttons state?
 extern u16 g_FieldP1ButtonsPressed; // Buttons pressed this frame
 
 void FieldScriptVMCheckControllerInput(u_short buttonState) {

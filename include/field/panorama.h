@@ -46,4 +46,7 @@ typedef struct {
 
 extern FieldPanorama g_FieldPanorama;
 
+// Shared by several field units
+extern s32 g_FieldPanoramaSuppressed;
+
 #endif

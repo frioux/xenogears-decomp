@@ -12,9 +12,8 @@
 #include "field/world.h"
 #include "field/state.h"
 #include "field/panorama.h"
-
-extern s32 g_FieldScriptVMScriptEndFlag;
-extern s32 g_FieldCurActorIndex; // Current actor index
+#include "field/camera.h"
+#include "field/text_box.h"
 
 extern void func_800379C8(char*, ...);
 extern char g_FieldScriptVMStackErrorFormat[]; // "STACKERR ACT=%d\n"
@@ -281,10 +280,6 @@ int FieldScriptVMRun(int maxInstructionCount) {
 }
 
 // Gives every actor a turn: its lowest-priority-number script slot runs until it yields.
-extern s32 g_FieldMode;
-extern s32 g_FieldActiveActorCount;
-extern s32 g_FieldPlayerInputEnabled;
-extern s32 g_FieldTextBoxOpenCount;
 extern s32 g_FieldPartyActorSlots[MAX_PARTY_MEMBERS];
 extern FieldActor* g_FieldScriptVMCurFieldActor;
 
@@ -398,7 +393,6 @@ void FieldScriptRunFirstActorRoutine(int scriptRoutineIndex) {
     HeapFree(pNewActor);
 }
 
-extern s32 g_FieldScriptRoutineRunning;
 extern void FieldPartyApplyGearRideChanges();
 void FieldScriptRunFirstActorRoutine3(void) {
     g_FieldScriptRoutineRunning = 1;
@@ -507,7 +501,6 @@ extern void FieldCreateActorSprite(int actorIndex, int spriteId, void* pAnimFile
 extern void SpriteAllocClutRect(SpriteData* pSpriteData, s32 count, u_int allocFlags);
 extern void* g_PartyDataBuffers[];
 extern s32 g_FieldPartyActorIndices[MAX_PARTY_MEMBERS];
-extern s32 g_FieldScriptSpritesBuilt;
 
 #define SPRITE_CLUT(i) \
     ((u_short*)((SpriteDataI3*)((SpriteData*)g_FieldActors[i].pSpriteData)->field_0x7C)->field_0x18)
@@ -665,8 +658,6 @@ extern u16 g_BattleClock;
 extern u_char g_GameDiscChangeRequest;
 extern s32 g_GameRequestedWdsBankIndex;
 extern s32 g_GameSceneMapNum;
-extern int FieldGetPlayerActorDirection(void);
-extern int FieldGetCameraDirection(void);
 void FieldScriptSyncMemoryWithGameState(void) {
     int i;
 
@@ -687,14 +678,10 @@ void FieldScriptSyncMemoryWithGameState(void) {
     }
 }
 
-extern u16 g_FieldScriptButtonsLatched;
 extern u16 g_FieldP1ButtonsPressed;
 extern char g_PlayTimeSeconds;
 extern char g_PlayTimeMinutes;
 extern char g_PlayTimeHours;
-extern u8 g_FieldScriptMemoryUpdateLocked;
-extern s32 g_FieldScriptWalkFrameCounter;
-extern s32 g_FieldScriptWalkFlags;
 extern s32 D_8004F2F4;
 extern void FieldScriptWritePartyMemberPosition(int actorIndex);
 

@@ -10,7 +10,6 @@
 #include "field/state.h"
 
 extern FieldActor* g_FieldScriptVMCurFieldActor;
-extern s32 g_FieldCurActorIndex;
 
 void FieldScriptVMHandlerStopVM(void) {
     g_FieldScriptVMStopFlag = 1;
@@ -555,9 +554,7 @@ void FieldScriptVMHandlerMoveActorAtSpeed(s32 hasFrameCount) {
 }
 
 // Fills walkmeshTriIds[0..g_FieldWalkmeshTriCount-2] with the walkmesh triangle the actor stands on
-extern int FieldWalkmeshFindTriangle(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pNormal);
 extern int FieldGetVec2Angle(IVEC3* pVec);
-extern long FieldGetVec2Magnitude(long, long);
 
 // Jumps the script actor to a target over a number of frames: the first byte's
 // low two bits pick how the duration is given, and case 3 steps the jump

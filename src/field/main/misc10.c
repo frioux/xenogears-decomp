@@ -37,7 +37,6 @@ void FieldScriptAddInventoryItem(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
-
 // Add one of an item to the inventory: bump its stack, or take a new slot
 // holding a single one.
 int FieldInventoryAddItem(u_int nItemId) {
@@ -69,7 +68,6 @@ int FieldInventoryAddItem(u_int nItemId) {
 done:
     ;
 }
-
 
 void FieldScriptRemoveInventoryItem(void) {
     int nItemId;

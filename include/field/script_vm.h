@@ -1,5 +1,5 @@
 #ifndef _XENO_FIELD_SCRIPT_VIRTUAL_MACHINE_H
-#define _XENO_FIELD_SCRIPT_VIRTUAL_MACHIEN_H
+#define _XENO_FIELD_SCRIPT_VIRTUAL_MACHINE_H
 
 #define FIELD_SCRIPT_VM_VAR_UNSIGNED -1
 #define FIELD_SCRIPT_VM_VAR_SIGNED 0
@@ -37,4 +37,19 @@ extern int FieldScriptVMGetVariableValue(int);
 extern short FieldScriptVMGetInstructionArgumentS16(int);
 extern ScriptVMHandler g_FieldScriptVMHandlers[];
 extern ScriptVMHandler g_FieldScriptVMHandlers2[];
+
+// Shared by several field units
+extern void FieldScriptSyncMemoryWithGameState(void);
+extern void FieldScriptUpdateMemoryEachFrame(void);
+extern u16 g_FieldScriptButtonsLatched; // Held buttons state?
+extern s32 g_FieldScriptFadeDuration;
+extern s32 g_FieldScriptFadeMode;
+extern u8 g_FieldScriptMemoryUpdateLocked;
+extern s32 g_FieldScriptRoutineRunning;
+extern s32 g_FieldScriptSpritesBuilt;
+extern s32 g_FieldScriptSuppressPanorama;
+extern s32 g_FieldScriptVMScriptEndFlag;
+extern s32 g_FieldScriptWalkFlags;
+extern s32 g_FieldScriptWalkFrameCounter;
+
 #endif

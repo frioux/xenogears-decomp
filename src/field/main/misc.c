@@ -79,7 +79,6 @@ void FieldScriptMemoryWriteU16(int, int);
 extern int rcos(int);
 extern int rsin(int);
 
-extern s32 g_FieldCurActorIndex;
 extern s32 g_FieldPartyActorSlots[MAX_PARTY_MEMBERS];
 
 void FieldSetScreenDimensions(void) {
@@ -97,8 +96,6 @@ void FieldScriptSetPauseDisabled(void) {
     g_FieldPauseDisabled = SCRIPT_READ_U8_REL(1);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
 }
-
-extern s16 g_FieldScreenStripSpritesEnabled;
 
 void FieldScriptSetScreenMode(void) {
     RECT rect;
@@ -178,8 +175,6 @@ void FieldScriptSetCharacterStatusFlags(void) {
 
 extern s32 g_FieldSourcePaletteBuffer;
 extern s32 g_FieldFadedPaletteBuffer;
-extern RECT g_FieldFadedPaletteRect;
-extern s32 g_FieldScreenRestorePending;
 extern void func_80026F44(s32 count, s32 level, u16* pDst, u16* pSrc);
 
 void FieldScriptRunPaletteFade(void) {
@@ -307,11 +302,7 @@ void FieldScriptWriteBattleResultCode(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
-extern s32 g_FieldBattleGate;
-extern int g_FieldArchiveStreamActive;
 extern s32 g_GameWdsBankLoadState;
-extern s32 g_FieldTransitionBusyFlag;
-extern s32 g_FieldBattlingGate;
 extern u8 g_BattleTransitionFlag;
 extern u8 g_BattleRequestedMode;
 extern u8 D_8005061E;
@@ -377,8 +368,6 @@ void FieldScriptWriteWorldMapScriptPosition(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 9;
 }
 
-extern s32 g_FieldTextRenderEnabled;
-
 void FieldScriptEnableTextRender(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 1;
     g_FieldTextRenderEnabled = 1;
@@ -431,8 +420,6 @@ void FieldScriptSetGearToggleBlockedOverride(void) {
     g_FieldGearToggleBlockedOverride = FieldScriptVMGetArgument(1);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
-
-extern s32 g_FieldActiveActorCount;
 
 // Switch the actor controlled by the player
 void FieldScriptSetPlayerActor(void) {
@@ -725,7 +712,6 @@ void FieldScriptSetActorClutPair(void) {
 
 // Start of particle handlers
 extern s32 g_FieldParticleTargetActor;
-extern s32 g_FieldScriptRoutineRunning;
 
 void FieldScriptSetParticleBankRangeMode(void) {
     int flags = 0;
@@ -918,8 +904,6 @@ void FieldScriptSetScreenShakeMode(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
-extern s32 g_FieldScriptSuppressPanorama;
-
 void FieldScriptSetSuppressPanorama(void) {
     g_FieldScriptSuppressPanorama = SCRIPT_READ_U8_REL(1);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
@@ -976,15 +960,12 @@ void FieldScriptWaitForTransitionBusyFlag(void) {
     g_FieldScriptVMStopFlag = 1;
 }
 
-extern s32 g_FieldStreamFramePosition;
-
 void FieldScriptWriteStreamFramePosition(void) {
     FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(1), g_FieldStreamFramePosition);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
 extern void* g_FieldScreenImageBuffer;
-extern void FieldStoreScreenImage(void);
 extern void FieldLoadTIMWithClut(u_long* pTimData, int x, int y, int clutX, int clutY, int clutWidth,
                                  int clutHeight);
 
@@ -1124,7 +1105,6 @@ extern int GameCharacterGetGearID(int characterId);
 extern s32 g_GameSceneMapNum;
 extern int g_GamePartyMemberSkins[MAX_PARTY_MEMBERS];
 extern void* g_FieldPartyModelLoadBuffer;
-extern s32 g_FieldPartyModelLoadState;
 extern s32 g_FieldPartyModelLoadCharacter;
 extern s32 g_FieldPartyModelLoadPartyIndex;
 
@@ -1178,8 +1158,6 @@ void FieldScriptSetInvertedAnimationIdAndClearFlag(void) {
     g_FieldScriptVMCurActor->flags &= 0xFFFEFFFF;
 }
 
-extern s32 g_FieldSpecialAnimLoadPending;
-
 void FieldScriptLoadSpecialAnimFile(void) {
     if (FieldArchiveTryDataSync() == 0) {
         g_FieldSpecialAnimLoadPending = 0;
@@ -1208,11 +1186,7 @@ extern s32 g_FieldWdsLoadSlotIndex;
 
 extern void* g_GameWdsEntries[];
 
-extern s32 g_FieldSavedWdsEntrySlot3;
-
 extern s32 g_GameWdsEntrySlot3;
-
-extern s32 g_FieldSuppressStateChange;
 
 extern void SoundGetPendingSpuCommandType(int);
 
@@ -1373,9 +1347,6 @@ void FieldScriptInitializeDistortion(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 0xF;
 }
 
-extern void FieldDistortionSetTarget(int, int, int, int, int, int, int);
-extern void FieldDistortionFree(void);
-
 void FieldScriptHandleDistortion(void) {
     switch (SCRIPT_READ_U8_REL(1)) {
         case 0:
@@ -1528,10 +1499,8 @@ void FieldScriptFinishPartyModelLoad(void) {
 
 extern FieldActor* g_FieldScriptVMCurFieldActor;
 extern s32 g_FieldPartyActorIndices[MAX_PARTY_MEMBERS];
-extern s32 g_FieldScriptVMScriptEndFlag;
 extern s32 FieldScriptGetBytecodeOffset(int scriptIndex, int routineIndex);
 extern int FieldScriptVMRun(int maxInstructionCount);
-extern void FieldSnapPartyToPlayer(void);
 
 // Bytecode opcode a party member's actor runs once its model file has loaded; its
 // argument is the character id that was just loaded.
@@ -1653,10 +1622,7 @@ void FieldScriptAddPartyMemberShort(void) {
     }
 }
 
-extern void* g_FieldSavedFramebuffers[];
-extern void* g_FieldSavedFramebuffer1;
 extern s32 g_FieldPartyActorSlots[];
-extern void FieldCreateActorSprite(s32, s32, void*, s32, s32, s32, s32);
 
 // One 0x10 byte block of the 0x14000 byte party model buffers (a 320x128 image)
 typedef struct {
@@ -1762,7 +1728,6 @@ void FieldPartyRemoveMemberActor(int partyIndex) {
     g_GamePartyMemberSkins[partyIndex] = ACTOR_ID_INVALID;
 }
 
-extern int FieldCharacterIdToPartySlot(int characterId);
 extern void FieldPartyRemoveMemberActor(int partyIndex);
 extern void FieldPartyShiftSlotDown(int partyIndex);
 
@@ -2052,8 +2017,6 @@ void FieldScriptSetPartyFrMaskBit(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
-extern int FieldPartySlotToCharacter(int);
-
 // Maps a party slot id (0xFC-0xFF) to the character in that slot.
 int FieldPartySlotToCharacter(int characterId) {
     if (characterId == CHARACTER_ID_NONE) {
@@ -2104,8 +2067,6 @@ void FieldScriptSetActorHidden(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
-extern void FieldActorApplyRotationAndScale(int);
-
 void FieldScriptSetActorScaleUniform(void) {
     unsigned int scale = FieldScriptVMGetArgument(1);
 
@@ -2147,8 +2108,6 @@ void FieldScriptWriteScriptU16(int value, int offset) {
     ((u8*)g_FieldScriptVMCurScriptData)[offset + 1] = value >> 8;
     ((u8*)g_FieldScriptVMCurScriptData)[offset] = value;
 }
-
-long FieldGetVec2Magnitude(long, long);
 
 int FieldActorsBeyondDistance(int dstActorId, int srcActorId) {
     FieldActor* actors = g_FieldActors;
@@ -2329,8 +2288,6 @@ int FieldPartyMemberDecreaseGearHp(int partyMemberIndex, unsigned int amount) {
         g_pGameState->gears[gearId].hp = newHp;
     }
 }
-
-extern s16 g_FieldNumPartyMembersMasks[4];
 
 void FieldScriptVMHandlerIncreasePartyGearHp(void) {
     int mask;
@@ -2625,8 +2582,6 @@ void FieldScriptSetActorMovementFlag(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
 }
 
-extern s32 g_FieldStreamReadyFlag;
-
 void FieldScriptWaitForStreamReady(void) {
     if (g_FieldStreamReadyFlag == 0) {
         g_FieldScriptVMCurActor->scriptInstructionPointer -= 1;
@@ -2636,10 +2591,6 @@ void FieldScriptWaitForStreamReady(void) {
     }
     g_FieldScriptVMStopFlag = 1;
 }
-
-extern s32 g_FieldStreamSceneActive;
-extern s32 g_FieldMode;
-extern s32 g_FieldStreamFlags;
 
 void FieldScriptStartStreamWithSeds(void) {
     if (g_FieldBattleGate == 0) {
@@ -2756,9 +2707,6 @@ void FieldScriptStartStepStream(void) {
     *pIp = ip + 0x13;
 }
 
-extern s32 g_FieldScriptFadeDuration;
-extern s32 g_FieldScriptFadeMode;
-
 void FieldScriptStartFade1(void) {
     g_FieldScriptFadeDuration = FieldScriptVMGetArgument(1);
     g_FieldScriptFadeMode = 1;
@@ -2828,9 +2776,6 @@ void FieldScriptSetSpriteDirection(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
-extern s32 g_FieldScreenScrollX;
-extern s32 g_FieldScreenScrollY;
-
 void FieldScriptSetScreenScroll(void) {
     g_FieldScreenScrollX = FieldScriptVMGetArgument(1);
     g_FieldScreenScrollY = FieldScriptVMGetArgument(3);
@@ -2891,8 +2836,6 @@ void FieldScriptWaitSoundElementStopped(void) {
     g_FieldScriptVMStopFlag = 1;
 }
 
-extern void FieldPlaySoundOnPair(int, int);
-
 void FieldScriptPlaySoundOnPair3(void) {
     FieldPlaySoundOnPair(FieldScriptVMGetArgument(1), 3);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
@@ -2926,7 +2869,6 @@ void FieldScriptLoadWdsBank(void) {
 }
 
 extern s32 g_GameWdsStreamInProgress;
-extern void FieldFreePendingAudioManager(void);
 extern void SoundFreeLoadedWdsAndAudioManager(void);
 extern void FieldStartWdsBankLoad(int, int);
 

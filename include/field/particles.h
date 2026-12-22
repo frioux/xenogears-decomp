@@ -127,4 +127,7 @@ typedef struct {
 
 extern FieldParticleScript g_FieldParticleScript;
 
+// Shared by several field units
+extern void FieldParticlesFreeAll(void);
+
 #endif

@@ -12,6 +12,16 @@
 #include "psyq/inline_c.h"
 #include "field/world.h"
 #include "field/state.h"
+#include "field/stream.h"
+#include "field/script_vm.h"
+#include "field/script_vm.h"
+#include "field/stream.h"
+#include "field/stream.h"
+#include "field/stream.h"
+#include "field/stream.h"
+#include "field/panorama.h"
+#include "field/script_vm.h"
+#include "field/script_vm.h"
 
 // The field fades between black and FIELD_FADE_COLOR_MAX, a 16.16 fixed point
 // polygon colour (so >> 16 is the 0..0xFF channel value), FIELD_FADE_COLOR_STEP
@@ -67,7 +77,6 @@
 extern int FieldUpdateWdsAndAudioLoad(s32 arg0);
 extern s32 g_GameWdsBankLoadState;
 extern s32 g_GameRequestedWdsBankIndex;
-extern s32 g_FieldSkipCounter;
 
 // Ticks down the countdown timer, returning the value it held after the tick
 int FieldTickSkipCounter(void) {
@@ -86,10 +95,6 @@ int FieldTickSkipCounter(void) {
 }
 
 extern int ArchiveDataSync(void);
-extern s32 g_FieldArchiveStreamActive;
-extern s32 g_FieldScreenImageStored;
-extern s32 g_FieldSpecialAnimLoadPending;
-extern s32 g_FieldPartyModelLoadState;
 
 // Returns 0 once every field load has finished, -1 while one is still running
 s32 FieldCheckLoadsPending(void) {
@@ -143,40 +148,20 @@ extern s32 g_GameStagedFileSyncCount;
 extern s32 g_GamePartySkinsInitialized;
 extern SoundWDSEntry* g_GameCurLoadedWDS;
 
-extern s32 g_FieldScreenSetupDone;
 extern s32 g_WorldMapAudioManagerLoaded;
 extern s32 g_GameLoadedWdsBankIndex;
 extern s32 g_GameReusePendingAudioManager;
 extern s32 g_SoundPendingAudioManager;
-extern s32 g_FieldTransitionActive;
-extern s32 g_FieldMapImageStreamActive;
-extern int* g_FieldMapImageStream; // buffer the field script data stream is read into
-extern s32 g_FieldZoomFadeScale;
 extern AudioManager* g_SoundAudioManager;
 
-extern void FieldLoadFont(void);
-extern void FieldStoreScreenImage(void);
 extern void FieldWaitForSceneMapFileLoad(void);
-extern void FieldRenderSync(void);
 extern void FieldImageConvert24BitTo15Bit(int nIndex);
 extern void FieldInitializeRenderContexts(void);
-extern void FieldCopyScreenToFadeTexture(void);
 extern void FieldCopyScreenToVram(int x, int y);
-extern void FieldClearAndSwapOTag(void);
 extern void FieldZoomFadeEffectLoadTextures(int nSemiTrans, int nABR);
-extern void FieldLoad(void);
-extern void FieldStartMapImageStream(void);
 extern void LibGearSetDirectKeyframes(u32 shouldRender);
 extern void FieldZoomFadeEffectSetPolygonColor(int color);
-extern void FieldZoomFadeEffectUpdate(void);
-extern void FieldDisplay(void);
-extern void FieldFadeIn(int duration);
-extern void FieldUpdateFrame(void);
-extern void FieldRenderWorldFrame(void);
-extern void FieldFreePendingAudioManager(void);
 extern void FieldStartWdsBankLoad(int arg0, int arg1);
-extern void FieldScriptUpdateMemoryEachFrame(void);
-extern void FieldRestoreScreenImage(void);
 extern void ControllerResetState(void);
 extern void SoundStopAudioManager(AudioManager* manager);
 extern void SoundDestroyAudioManager(AudioManager* pManager);
@@ -352,18 +337,13 @@ void FieldEnterScene(void) {
 #define FIELD_ENCOUNTER_COUNT 16
 
 extern u_char g_FieldEncounterWeights[]; // per-formation selection weight
-extern u_char g_FieldSceneLoaded;
-extern s32 g_FieldWdsBankReloadPending;
 extern u_char g_GameSelectedSkinIndex;
 extern u_char g_GameSelectedSkinLoadPending;
 extern void FieldScheduleRandomEncounters(void);
 extern void LoadGameStateOverlay(int);
 extern void func_80281204(int);
 extern int rand(void);
-extern s32 g_FieldBattleGate;
 extern s32 g_FieldWorldMapGate;
-extern s32 g_FieldMapTransitionGate;
-extern s32 g_FieldSuppressStateChange;
 
 // Counts the encounter slots down and, when one expires, picks a battle formation
 // by g_FieldEncounterWeights and starts the battle.
@@ -448,11 +428,7 @@ foundSlot:
     }
 }
 
-extern s32 g_FieldInitialWdsBankIndex;
 extern s16 g_GameWdsEntryReleased;
-extern s32 g_FieldNextGameState;
-extern void FieldScriptSyncMemoryWithGameState(void);
-extern void FieldBeginWdsFileLoad(void);
 extern void FieldFinishWdsFileLoad(void);
 extern void GameStartSelectedSkinLoad(void);
 extern void ArchiveCdDataSync(int);
@@ -543,8 +519,6 @@ void FieldRenderScreenFadeFrame(int color) {
     DrawOTag(g_FieldCurRenderContext->ot1 + 1);
 }
 
-extern u_char g_FieldPlayerWalkmeshMaterial;
-
 void FieldUpdateGearToggleBlocked(void) {
     if (g_FieldSceneReloadFlags != 0 && (g_FieldActors[g_PlayerActorIndex].pActorData->curWalkmeshTriMaterial & 0xC0) == 0) {
         g_FieldPlayerWalkmeshMaterial = 0;
@@ -586,23 +560,15 @@ void FieldRenderSyncAndFlush(void) {
 // The strip tables below cover the frame buffer in six 0x40 x 0x20 blocks
 #define FIELD_FRAMEBUFFER_STRIP_COUNT 6
 
-extern s32 g_FieldRequestCode;
-extern void* g_FieldGearOverlayBuffer;
-extern s32 g_pFieldHeapTopMarker;
 extern void* g_MenuResourcesFile;
 extern u_char g_MenuDebugEnabled;
 extern u_char g_MenuOverlayIndex;
 extern s32 g_GfxOTDepthShift;
 extern s32 g_GameSceneMapNum;
-extern u_char g_FieldScriptMemoryUpdateLocked;
-extern s32 g_FieldScriptSuppressPanorama;
-extern s32 g_FieldPanoramaSuppressed;
-extern s32 g_FieldPendingRequestCount;
 extern s32 g_GamePartyMemberSkins[MAX_PARTY_MEMBERS];
 extern s32 g_GamePartyUsesGearSkins;
 extern s32 g_GamePartyQueuedSkinKind;
 extern void* g_PartyDataBuffers[MAX_PARTY_MEMBERS];
-extern u_char g_FieldDisableActorRender;
 extern u_long* g_MenuGfxEnvOtBuffer0[2];
 extern u16 g_FieldPartyGearRideSnapshot[MAX_PARTY_MEMBERS];
 // x,y pairs: the source and VRAM corner of each strip
@@ -614,7 +580,6 @@ extern void ArchiveReadFileToBuffer(s32 fileIndex, void* pBuffer, u32 arg2, u32 
 extern void LZSSDecompress(void* pSrc, void* pDst);
 extern void MenuMain(void);
 extern void FieldScriptMemoryWriteU16(int index, int value);
-extern void FieldFinishMapImageStream(void);
 extern void FieldPartyFreeSkinDataBuffers(void);
 extern void FieldPartyAllocateSkinDataBuffers(void);
 extern void FieldScriptRunFirstActorRoutine3(void);
@@ -1338,8 +1303,6 @@ int FieldGetVec2Angle(IVEC3* pVec) {
     return -ratan2(pVec->z, pVec->x) & FIELD_ANGLE_MASK;
 }
 
-long FieldGetVec2Magnitude(long, long);
-
 int FieldSlideAlongWallEdge(s16 angle, SVECTOR* pPoints, VECTOR* pOut, s32 nFlags) {
     VECTOR v;
     VECTOR normal;
@@ -1380,7 +1343,6 @@ int FieldSlideAlongWallEdge(s16 angle, SVECTOR* pPoints, VECTOR* pOut, s32 nFlag
 }
 int FieldWalkmeshTraceMove(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoints, SVECTOR* pOut, int nMode);
 int FieldSlideAlongWallEdge(s16 angle, SVECTOR* pPoints, VECTOR* pOut, s32 nFlags);
-extern s32 g_FieldWalkOverrideActive;
 
 int FieldProbeWalkmeshAtAngle(VECTOR* pVec, ActorData* pActor, SVECTOR* pPoints, s16 angle) {
     VECTOR v;
@@ -1868,8 +1830,6 @@ int FieldWalkmeshTraceMove(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTO
     }
     return -1;
 }
-
-extern int g_FieldScratchpadOffset;
 
 // Pointer into the scratchpad area for the script VM
 int FieldAllocScratchpad(int size) {

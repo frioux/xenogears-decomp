@@ -9,7 +9,6 @@
 #include "field/world.h"
 #include "field/state.h"
 
-extern s32 g_FieldCurActorIndex;
 extern s32 g_FieldPartyTrailIndices[MAX_PARTY_MEMBERS];
 extern u16 g_FieldCameraRelativeAngleLUT[];
 extern u16 g_FieldFacingAngleLUT[];
@@ -542,8 +541,6 @@ void FieldSceneStartScreenZInterpolation(s32 start, s32 duration) {
     g_Scene.flags &= 0xDFFF;
 }
 
-long FieldGetVec1Magnitude(long);
-long FieldGetVec2Magnitude(long, long);
 int FieldGetVec2Angle(IVEC3*);
 void FieldScriptPlaceActorOnWalkmesh(int, int);
 

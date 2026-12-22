@@ -39,8 +39,6 @@ void FieldPartyMemberDecreaseMp(int partyMemberIndex, int amount) {
     g_pGameState->characters[characterId].mp = newMp;
 }
 
-extern s16 g_FieldNumPartyMembersMasks[4];
-
 void FieldScriptVMHandlerDecreasePartyHp(void) {
     int mask;
     int amount;

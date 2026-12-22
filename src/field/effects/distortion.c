@@ -3,7 +3,6 @@
 #include "field/effects.h"
 #include "field/main.h"
 
-extern int g_FieldDistortionBuffersAllocated;
 extern u_short g_FieldDistortionStripPositions[30];
 
 /* buffer0/buffer1 and buffer2/buffer3 are the two render-context pages of the
@@ -23,8 +22,6 @@ typedef struct {
 
 // Each context's element is g_FieldDrawModes[context][3], declared with the array's stride.
 extern DistortionDrawMode g_FieldDistortionDrawMode[2];
-
-void FieldDistortionSetTarget(int t1, int t2, int t3, int t4, int t5, int t6, int duration);
 
 void FieldDistortionFree(void) {
     g_FieldEffects.distortion.isActive = 0;

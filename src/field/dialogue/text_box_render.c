@@ -36,7 +36,6 @@ extern u_short g_FieldButtonsPressedOnce;
 // The clip rects of the sixteen draw modes below.
 extern RECT g_FieldDrawModeRects[];
 // Two render contexts of sixteen draw modes each.
-extern DR_MODE g_FieldDrawModes[2][0x10];
 extern int g_FieldTextBoxAllocationStates[4];
 
 // Cursor up/down input for the text box holding the top message; moves the

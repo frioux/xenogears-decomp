@@ -6,6 +6,9 @@
 #include "field/text_box.h"
 #include "field/world.h"
 #include "field/state.h"
+#include "field/camera.h"
+#include "field/stream.h"
+#include "field/stream.h"
 
 // ActorData::faceId while the actor has no portrait face.
 #define FIELD_FACE_ID_NONE 0xFF
@@ -16,7 +19,6 @@
 
 extern s32 g_FieldPartyActorSlots[MAX_PARTY_MEMBERS];
 extern s32 g_FieldPartyActorSlots[];
-extern s32 g_FieldCurActorIndex;
 
 void FieldScriptVMHandlerWaitForTextBoxClose(void) {
     int nTextBoxIndex;
@@ -176,7 +178,6 @@ extern FieldArchiveRequest g_FieldPortraitArchiveRequests[];
 extern u8 g_FieldPortraitArchiveEntries[]; // the two archive entry indices of each portrait face
 extern u_long* g_FieldPortraitTimData;
 extern u_long* g_FieldPortraitSecondTimData;
-extern s32 g_FieldPortraitSlotCursor; // which portrait slot the next allocation starts from
 
 // https://decomp.me/scratch/tL6mE
 s32 FieldTextBoxLoadPortrait(s32 faceId) {
@@ -283,20 +284,12 @@ int FieldTextBoxCheckPortraitIdAvailable(int targetId) {
     return 0;
 }
 
-
-extern s32 g_FieldArchiveStreamActive;
-extern s32 g_FieldRequestCode;
-extern s32 g_FieldStreamSceneActive;
-extern s32 g_FieldTransitionActive;
-extern s32 g_FieldTextBoxOpenCount;
-
 // The dialog data the two text size lookups read; system.c owns its layout.
 typedef struct FieldDialogData FieldDialogData;
 
 extern FieldDialogData* g_FieldDialogs;
 extern int DialogGetWidth(FieldDialogData* pDialogData, int dialogIndex);
 extern int DialogGetHeight(FieldDialogData* pDialogData, int dialogIndex);
-extern s32 FieldArchiveTryDataSync(void);
 extern s32 FieldTextBoxLoadPortrait(s32 faceId);
 extern int FieldTextBoxHasFreeSlot(void);
 extern int FieldTextBoxGetBottomIndex(void);
@@ -579,7 +572,6 @@ u32 FieldScriptVMGetActorIndex(int bytecodeOffset) {
     return actorID;
 }
 
-
 // Set up dialog window / text box
 void FieldScriptVMHandlerSetTextBoxLayoutFromBytes(void) {
     g_FieldScriptVMCurActor->dialogX = SCRIPT_READ_U8_REL(1) * 2;
@@ -588,7 +580,6 @@ void FieldScriptVMHandlerSetTextBoxLayoutFromBytes(void) {
     g_FieldScriptVMCurActor->dialogHeight = SCRIPT_READ_U8_REL(4);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }
-
 
 // Set up dialog window / text box
 void FieldScriptVMHandlerSetTextBoxLayoutFromArguments(void) {

@@ -55,10 +55,6 @@ s32 FieldActorModelComputeCenterAndSize(FieldActorModelData* pModel) {
     return maxDelta * 2 + 1;
 }
 
-extern MATRIX g_FieldModelScreenMatrix;
-extern s32 g_FieldScreenScrollX;
-extern s32 g_FieldScreenScrollY;
-
 // Project the two silhouette points of a model and check they are on screen
 s32 FieldActorModelIsOnScreen(FieldActorModelData* pModel) {
     VECTOR vec;
@@ -477,8 +473,6 @@ void FieldInitScreenStripSprites(void) {
     }
 }
 
-extern s16 g_FieldScreenStripSpritesEnabled;
-
 void FieldDrawScreenStripSprites(void) {
     int i;
 
@@ -599,7 +593,6 @@ extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
 extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flags);
 extern void ArchiveCdDataSync(int mode);
 
-extern s32 g_FieldTextRenderEnabled;
 extern void* g_FieldTextRenderData;
 extern void* g_FieldTextRenderCursor;
 extern s32 g_FieldTextRenderRow;

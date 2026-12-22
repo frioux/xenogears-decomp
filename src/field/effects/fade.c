@@ -3,7 +3,6 @@
 #include "field/effects.h"
 
 extern int D_800ADC04; // Fade Status?
-extern short g_FieldFadedOut;
 
 void FieldFadeInitialize(void) {
     FieldFadeInitializePrimitives(0);

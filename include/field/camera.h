@@ -31,6 +31,9 @@ typedef struct {
     /* 0xA */ s16 circleScale; // 0x1000 is 1.0 in 4.12; scales the scripted circle radius
 } FieldCameraState; // Size: 0xC
 
-
+// Shared by several field units
+extern int FieldGetCameraDirection(void);
+extern int g_FieldCameraAtYLatched;
+extern s32 g_FieldCameraPitch;
 
 #endif

@@ -45,7 +45,6 @@
 // subtracting the base.
 #define FIELD_GEAR_ANIMATION_ID_BASE 0x10
 
-extern int g_FieldActiveActorCount;
 void FieldFreeActorData(int actorIndex) {
     ActorData* pActor;
 
@@ -94,16 +93,12 @@ s32 FieldSumRampSteps(s32* pData) {
     return acc >> 16;
 }
 
-extern s32 g_FieldModelScriptActorIndex;
-extern s32 g_FieldModelScriptWordIndex;
-
 u_int FieldPopActorScriptWorkWord(void) {
     ActorData* pActor = g_FieldActors[g_FieldModelScriptActorIndex].pActorData;
 
     return ((u_int*)pActor->pScriptWorkWords)[g_FieldModelScriptWordIndex++];
 }
 
-extern int FieldWalkmeshFindTriangle(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pNormal);
 extern int rand(void);
 
 // Resets an actor's runtime state and drops it on the walkmesh
@@ -267,7 +262,6 @@ void FieldAllocActorData(int actorIndex) {
 // -1 when the leader left no trail entry this frame.
 extern s32 g_FieldLeaderTrailStalled;
 extern s32 g_FieldActorModelPointerIndex;
-extern s32 g_FieldActorUpdateComplete;
 void FieldScriptRunActorRoutines(void);
 void func_80281B00(const char* pName);
 void FieldUpdateActorExternalMovement(int actorIndex, FieldActor* pFieldActor, ActorData* pActor);
@@ -401,7 +395,6 @@ typedef struct {
 
 extern FieldPartyTrailEntry g_FieldPartyTrail[];
 extern s32 g_FieldPartyTrailIndices[];
-int FieldCharacterIdToPartySlot(int characterId);
 void FieldSetSpriteStepFromAngle(SpriteData*, s16, FieldActor*);
 
 // This unit only tests the party slot against zero, and the original loads it signed.
@@ -755,8 +748,6 @@ int FieldCheckActorInZone2D(IVEC3* pOffset, ActorData* pActor) {
     return -1;
 }
 
-long FieldGetVec2Magnitude(long, long);
-
 int FieldGetActorDistance2D(int actorIndexA, int actorIndexB) {
     FieldActor* pActors = g_FieldActors;
     ActorData* pActorB = pActors[actorIndexB].pActorData;
@@ -922,8 +913,6 @@ void FieldUpdateActorExternalMovement(int actorIndex, FieldActor* pFieldActor, A
 }
 
 extern s32 g_FieldUpdatingActorIndex;
-extern s32 g_FieldPlayerInputEnabled;
-extern s32 g_FieldWalkOverrideActive;
 extern s32 g_FieldPartyActorSlots[];
 extern u16 g_FieldP1ButtonsPressed;
 int FieldCheckActorAtRest(ActorData* pActor);
@@ -1175,8 +1164,6 @@ typedef struct {
     /* 0xAC */ u32 command; // opcode of the command being walked
     /* 0xB0 */ SVECTOR rotation;
 } FieldPolyCheckScratch; // Size: 0xB8
-
-extern MATRIX g_FieldModelRotationMatrix;
 
 // Highest floor height of the actor's model polygons under (refX, refZ); -1 if none is there
 s32 FieldGetModelFloorHeight(int actorIndex, FieldActorModelBounds* pBounds, int refX, int refZ, s32* pHeight, VECTOR* pNormal) {
@@ -1487,7 +1474,6 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
 int FieldAllocScratchpad(int size);
 void FieldFreeScratchpad(int size);
 extern void func_800379C8(char* pFormat, ...);
-extern s32 g_FieldWalkOverrideY;
 extern void ControllerResetState(void);
 s32 FieldGetModelFloorHeight(int actorIndex, FieldActorModelBounds* pBounds, int refX, int refZ, s32* pHeight,
                   VECTOR* pNormal);
@@ -1719,10 +1705,8 @@ int FieldCheckActorAtRest(ActorData* pActor) {
     return -1;
 }
 
-extern u16 g_FieldButtonPollMask;
 extern s32 FieldWalkmeshTraceHeight(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s16* pTriIndex,
                          s32* pYMax);
-extern void FieldRecordLeaderTrail(int actorIndex);
 extern const char g_StrFieldErrorId0Format[]; // "ERROR ID0 ACT=%d\n"
 
 s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pActor, s32 hitCount) {
@@ -1971,7 +1955,6 @@ finishWalk:
 }
 
 extern s32 g_FieldArchiveStreamStatus;
-extern s32 g_FieldArchiveStreamActive;
 extern void* g_FieldArchiveStreamBlock;
 extern void* g_FieldArchiveStreamCallback;
 int ArchiveReadStreamSector(void);
@@ -2033,7 +2016,6 @@ void FieldPlaySoundOnPair(int soundId, int pairIndex) {
 }
 
 extern s32 g_FieldSedsEntryIndex;
-extern s32 g_FieldStreamFramePosition;
 extern SoundFile* g_FieldSedsFile;
 void SoundPlaySoundEffectOnPair(s32 arg0, s32 arg1);
 
@@ -2254,7 +2236,6 @@ extern s32 g_GameHasLoadedWDS;
 extern u8 g_SoundBankLoadBuffer[];
 extern AudioManager* g_SoundAudioManager;
 extern AudioManager* g_SoundPendingAudioManager;
-void FieldBeginWdsFileLoad(void);
 int FieldFinishWdsFileLoad(void);
 int ArchiveDataSync(void);
 AudioManager* SoundCreateAudioManagerOnHeap(void* pData);
@@ -2685,7 +2666,6 @@ void FieldUpdateDistanceLights(void) {
     }
 }
 
-extern s32 g_FieldCurActorIndex;
 void FieldInitializeDefaultParticleBanks(int targetActorID);
 int FieldInitializeParticleBanks(int actorIndex);
 

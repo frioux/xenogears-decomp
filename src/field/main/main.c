@@ -13,17 +13,20 @@
 #include "psyq/libsn.h"
 #include "field/world.h"
 #include "field/state.h"
+#include "field/stream.h"
+#include "field/stream.h"
+#include "field/text_box.h"
+#include "field/stream.h"
+#include "field/stream.h"
+#include "field/stream.h"
 
 extern int g_FrameDeltaTime;
 
 extern void ArchiveCdDataSync(int mode);
-extern s32 g_FieldWdsBankReloadPending;
 
 extern s32 g_GameSceneMapNum;
 extern int ArchiveLoadStagedFileIfChanged(int fileIndex, s32 arg1);
 void FieldInitializeControllersAndMouse(void);
-void FieldStartObjectModelStream(void);
-void FieldCreateStreamedObjectModels(void);
 
 void FieldInitializeControllers(void) {
     HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
@@ -42,7 +45,6 @@ extern s16 D_800C2690;
 extern s16 D_800C2692;
 extern s16 D_800C38FC;
 extern s16 D_800C38FE;
-extern RECT g_FieldCompassClutRect[];
 extern u_long g_FieldCompassClut[];
 
 extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
@@ -109,14 +111,8 @@ void FieldSetMatrix(MATRIX* pOut, int x0, int x1, int x2, int x3, int x4, int x5
     pOut->m[2][2] = x8;
 }
 
-extern s32 g_FieldActorModelSlotDataBuffers[];
-extern s32 g_FieldActorModelSlotSpriteBuffers[];
 extern StreamDataQueueEntry g_FieldModelStreamQueue[];
-extern void* g_FieldGearOverlayBuffer;
-extern s32 g_pFieldHeapTopMarker;
-extern s32 g_FieldSuppressStateChange;
 extern void FieldWaitForArchiveSync(void);
-extern void FieldMoveStoredImageToHeap(int nHeapType);
 extern void ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, int arg1, int arg2);
 
 // Starts the stream that reloads every model slot and the gear overlay
@@ -167,7 +163,6 @@ void FieldStartObjectModelStream(void) {
 extern s32* D_801E8644;
 extern void* g_LibGearModels[];
 
-extern void FieldRenderSyncAndFlush(void);
 extern void LibGearInitialize(s16 arg0);
 extern void LibGearCreateModel(s32 arg0, s32 arg1, s32 arg2, s32 arg3, s16 arg4, s32 arg5, s32 arg6,
                           s32 arg7, SVECTOR* pVector);
@@ -256,18 +251,10 @@ extern s32 g_DebugTable;
 extern s32 g_FieldWdsFileEntry;
 extern s32 g_SoundWdsEntryFile3;
 extern s32 g_GameWdsEntrySlot3;
-extern s32 g_FieldSavedWdsEntrySlot3;
 extern s32 g_GamePartySkinsInitialized;
 extern s32 g_GamePartyMemberSkins[3];
-extern s32 g_FieldBattlingGate;
-extern s32 g_FieldBattleGate;
-extern s32 g_FieldGameStateChangeRequest;
 extern s32 g_GameWdsBankHeaderReadPending;
 extern s32 g_GameWdsStreamInProgress;
-extern s32 g_FieldScratchpadOffset;
-extern s32 g_FieldMapImageStreamActive;
-extern s32 g_FieldScreenImageStored;
-extern s32 g_FieldStreamReadyFlag;
 extern s32 D_800ADC04;
 extern u16 g_NextMapId;
 extern u16 g_NextMapFlags;
@@ -276,33 +263,20 @@ extern u16 g_GamePendingWdsBankIndex;
 extern s8 g_GameDiscChangeRequest;
 extern s32 g_GameRequestedWdsBankIndex;
 extern s32 g_GamePartyUsesGearSkins;
-extern s32 g_FieldInitialWdsBankIndex;
 extern u8 g_SoundEffectBankIndex;
 extern s32 g_GameLoadedWdsBankIndex;
 extern s32 g_GameReusePendingAudioManager;
 extern s32 g_GameWdsBankLoadState;
-extern s32 g_FieldMapNumChanged;
-extern s32 g_FieldPartyModelLoadState;
-extern s32 g_FieldSpecialAnimLoadPending;
-extern s32 g_FieldDisableCompassRender;
-extern s32 g_FieldP2RenderToggle;
-extern s32 g_FieldDisableGearRender;
 extern u16 g_FieldButtonsPressedOnce;
 extern u16 g_FieldP1ButtonsPressed;
 extern u16 g_FieldP2ButtonsPressedOnce;
-extern s32 g_FieldRequestCode;
 extern u16 g_FieldScriptMainMenuMode;
 extern s8 g_ShopIndex;
 extern s32 g_GameStagedFileTag;
 extern HeapBlock* g_GameStagedFileBuffer;
 extern s32 g_GameStagedFileSyncCount;
-extern s32 g_FieldStreamSceneActive;
-extern s32 g_FieldScreenSetupDone;
 extern s32 g_SoundAudioManager;
 extern s32 g_GamePartyQueuedSkinKind;
-extern u8 g_FieldPlayerWalkmeshMaterial;
-extern u8 g_FieldSceneLoaded;
-extern s32 g_FieldPlayerInputEnabled;
 extern s32 g_GameAudioManagerVolumeRestorePending;
 
 extern void FieldUpdateDeltaTime(void);
@@ -312,22 +286,14 @@ extern void FieldEnterScene(void);
 extern void FieldRunScriptFadeEffect(void);
 extern void FieldRunMapTransition(void);
 extern void FieldFreeSedsFile(void);
-extern void FieldScriptSyncMemoryWithGameState(void);
-extern void FieldTextBoxFreeAll(void);
-extern void FieldParticlesFreeAll(void);
-extern void FieldResetActorSoundSlots(void);
 extern void FieldUpdateGearToggleBlocked(void);
-extern void FieldRestoreScreenImage(void);
-extern void FieldScriptUpdateMemoryEachFrame(void);
 extern void FieldTickSkipCounter(void);
 extern void FieldRunStreamedSequence(void);
 extern void FieldAdvanceGameState(s32 state);
-extern void FieldFree(void);
 extern s32 FieldScriptMemoryWriteU16(s32 index, u16 value);
 extern void FieldStartWdsBankLoad(s16 bankIndex, s32 arg1);
 extern s32 FieldCheckLoadsPending(void);
 extern void func_802811EC(void);
-extern void FieldRenderWorldFrame(void);
 extern void FieldSaveStateToSaveBlock(void);
 extern void FieldRunMenu(void);
 extern void FieldShowAreaMap(void);
@@ -341,7 +307,6 @@ extern void SoundSetAudioManagerVolumeWithFade(s32 audioManager, s32 volume, s32
 extern void SoundFreeLoadedWdsAndAudioManager(void);
 extern s32 ArchiveDataSync(void);
 extern s32 ControllerGetType(s32 port);
-extern void FieldPollControllers(void);
 
 void FieldMain(void) {
     // Never touched: retail's frame spends 8 bytes below the saves (0x10-0x17) on

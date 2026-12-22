@@ -10,6 +10,8 @@
 #include "field/text_box.h"
 #include "field/main.h"
 #include "field/camera.h"
+#include "field/stream.h"
+#include "field/stream.h"
 
 // ActorData::flags bit 20, and a script slot's flags_0x12 while it holds no priority: the
 // same two names src/field/scripts/virtual_machine.c uses for this slot bookkeeping.
@@ -18,25 +20,18 @@
 // g_FieldRequestCode while no request is pending; field/main/main.c arms one from here.
 #define FIELD_REQUEST_CODE_NONE 0xFF
 
-extern void FieldCreateActorSprite(s32, s32, void*, s32, s32, s32, s32);
 extern void FieldActorApplyPositionTransform();
 extern int ArchiveGetDiscNumber(void);
 extern void FieldScriptMemoryWriteU16(int, int);
-extern s32 g_FieldCurActorIndex; // Current actor index
 extern int g_GameSceneMapNum;
 extern void GameWaitForCdData(void);
 extern void GamePartySyncSkinData(void);
 extern void GamePartySyncStreamedData(void);
-extern int FieldPartySlotToCharacter(int);
 extern void* g_PartyDataBuffers[];
-extern s32 g_FieldScriptVMScriptEndFlag;
 extern s16 D_800AFD20;
 extern u16 g_FieldP1ButtonsPressed;
 extern u16 g_FieldP1ButtonsReleased;
-extern s32 g_FieldRequestCode;
-extern s16 g_FieldJumpStandStillFrames; // Frames the player has gone without moving while interacting
 extern s32 D_800ADB28;
-extern s32 g_FieldPlayerInputEnabled;
 extern u16 g_FieldPadFacingAngles[]; // Camera-relative facing angle per d-pad direction
 extern u16 g_FieldAlternatePadFacingAngles[];
 // The four shorts at 0x800B2340 are one object (see field/party/stats.c).
@@ -314,7 +309,6 @@ void FieldScriptVMHandlerMoveActorToIndirectPosition(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 6;
 }
 
-extern int FieldWalkmeshFindTriangle(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pNormal);
 extern u_int FieldActorGetWalkmeshTriMaterial(ActorData* pActor);
 
 // Puts the current actor at (nX, nZ) on the walkmesh and clears its motion
@@ -838,8 +832,6 @@ void FieldScriptResetPartyMemberPosition(int partyMemberIndex) {
     }
 }
 
-extern void FieldPartyMemberBoardGear(int partyMemberIndex);
-
 void FieldScriptVMHandlerPartyMemberBoardGear(void) {
     int partyMemberIndex;
 
@@ -1158,8 +1150,6 @@ void FieldScriptVMHandlerStoreDiscNumber(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
-extern int g_FieldMode;
-
 void FieldScriptVMHandlerWaitWhileFieldModeSet(void) {
     if (g_FieldMode == 0) {
         g_FieldScriptVMCurActor->scriptInstructionPointer++;
@@ -1168,8 +1158,6 @@ void FieldScriptVMHandlerWaitWhileFieldModeSet(void) {
     }
     g_FieldScriptVMStopFlag = 1;
 }
-
-extern int g_FieldStreamStepRequests;
 
 void FieldScriptVMHandlerStepStream(void) {
     g_FieldScriptVMStopFlag = 1;
@@ -1222,16 +1210,12 @@ void FieldScriptVMHandlerReleaseActorModel(void) {
     g_FieldScriptVMStopFlag = 1;
 }
 
-extern s32 g_FieldArchiveStreamActive;
-extern s32 FieldArchiveTryDataSync(void);
 extern s32 ArchiveCdDataSync(s32 arg0);
 extern s32 ArchiveDecodeAlignedSize(u32 entryIndex);
 extern void ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, s32 arg1, s32 arg2);
 extern void LibGearCreateModel(s32 arg0, s32 arg1, s32 arg2, s32 arg3, s16 arg4, s32 arg5,
                           s32 arg6, s32 arg7, SVECTOR* pVector);
 extern StreamDataQueueEntry g_FieldModelStreamQueue[];
-extern s32 g_FieldActorModelSlotDataBuffers[];
-extern s32 g_FieldActorModelSlotSpriteBuffers[];
 
 void FieldScriptVMHandlerUpdateActorModelSlot(void) {
     ActorData* pActor;

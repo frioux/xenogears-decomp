@@ -13,6 +13,11 @@
 #include "main/game.h"
 #include "field/world.h"
 #include "field/state.h"
+#include "field/text_box.h"
+#include "field/panorama.h"
+#include "field/script_vm.h"
+#include "field/script_vm.h"
+#include "field/script_vm.h"
 
 // Zoom fade effect: five texture tiles, FIELD_ZOOM_FADE_TILE_WIDTH pixels
 // wide, two polygons each
@@ -237,29 +242,15 @@ void FieldZoomFadeEffectLoadTextures(void) {
     }
 }
 
-extern s32 g_FieldScriptFadeMode;
-extern s32 g_FieldScriptFadeDuration;
-extern s16 g_FieldFadedOut;
 extern int g_FieldScreenTileFadeRadius;
 extern void FontFree(void);
-extern void FieldResetPortraitSlots(void);
-extern void FieldCopyScreenToFadeTexture(void);
-extern void FieldClearAndSwapOTag(void);
-extern void FieldRenderSync(void);
-extern void FieldFadeIn(int duration);
 extern void FieldFadeOut(int duration);
-extern void FieldUpdateFrame(void);
-extern void FieldRenderWorldFrame(void);
 extern void FieldTickSkipCounter(void);
-extern void FieldLoadFont(void);
 extern void FieldInitScreenTiles(void);
 extern void FieldFreeScreenTiles(void);
-extern void FieldStoreScreenImage(void);
-extern void FieldRestoreScreenImage(void);
 extern void FieldZoomFadeEffectInitialize(int nSemiTrans, int nABR);
 
 extern void FieldAddScreenTilePrims(void);
-extern void FieldZoomFadeEffectUpdate(void);
 
 void FieldRunScriptFadeEffect(void) {
     int i;
@@ -354,31 +345,15 @@ end:
     FieldLoadFont();
 }
 
-extern s32 g_FieldFadeMode;
-extern s32 g_FieldFadeDuration;
-extern s32 g_FieldTransitionActive;
-extern s32 g_FieldMapImageStreamActive;
-extern int* g_FieldMapImageStream;
 extern int g_GameStagedFileSize;
 extern void* g_GameStagedFileBuffer;
 extern s32 g_GameWdsBankLoadState;
 extern s32 g_GameRequestedWdsBankIndex;
-extern int g_FieldZoomFadeScale;
-extern void FieldFree(void);
-extern void FieldParticlesFreeAll(void);
-extern void FieldResetActorSoundSlots(void);
-extern void FieldTextBoxFreeAll(void);
-extern void FieldMoveStoredImageToHeap(int arg0);
-extern void FieldBrightenVramCluts(void);
 extern void FieldStartWdsBankLoad(int arg0, int arg1);
 extern void FieldFadeUpdateAndDraw(u_long* pOt, int index);
-extern void FieldDisplay(void);
 extern int ArchiveDataSync(void);
 extern void GamePartySyncSkinData(void);
 extern void GamePartySyncStreamedData(void);
-extern void FieldLoad(void);
-extern void FieldStartMapImageStream(void);
-extern void FieldFinishMapImageStream(void);
 
 // Tears the field down, runs the exit fade the pending g_FieldFadeMode selects
 // and restores the screen. FieldLoad and the stream calls reset the fade state,
@@ -805,8 +780,6 @@ typedef struct {
     /* 0x7850 */ u_short cornerColor3[280];
 } FieldScreenTileSet; // Size: 0x7A80
 
-extern DR_MODE g_FieldDrawModes[2][0x10];
-
 void FieldAddScreenTilePrims(void) {
     POLY_GT4* pPoly;
     int i;
@@ -896,8 +869,6 @@ void FieldFreeScreenTiles(void) {
     HeapFree(g_FieldScreenTiles);
 }
 
-extern int g_FieldStreamPlayerInitialized;
-extern int g_FieldMode;
 extern int D_801D68B4;
 extern void func_801D3538(int, int, int, int, int, int, u16);
 
@@ -913,10 +884,8 @@ void FieldInitializeStreamPlayer(void) {
     HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
 }
 
-extern s32 g_FieldFrameBufferIndex;
 extern s32 g_FieldStreamTextSegmentActive;
 extern s32 g_FieldStreamFramePending;
-extern s32 g_FieldStreamFramePosition;
 
 typedef void (*FieldRenderContextCallback)(u_short, int, u_short);
 
@@ -938,7 +907,6 @@ void FieldSelectStreamRenderContext(u_short frame, int unused, u_short page) {
     }
 }
 
-extern s32 g_FieldStreamFlags;
 extern void func_801D37CC(int, int, int, int, int, int, u16, int, int, int, int, int, FieldRenderContextCallback);
 
 void FieldPlayStreamedSequence(void) {
@@ -981,9 +949,6 @@ void FieldWaitForArchiveAndFrameSync(void) {
     } while (ArchiveDataSync() != 0 || g_FieldCurRenderContextIndex != 0);
     CdDataSync(0);
 }
-
-extern void* g_FieldSavedFramebuffers[];
-extern void* g_FieldSavedFramebuffer1;
 
 void FieldRestoreFramebuffers(void) {
     RECT rect;
@@ -1156,7 +1121,6 @@ void FieldImageConvert24BitTo15Bit(int nIndex) {
     HeapFree(pImage15Bit);
 }
 
-extern s32 g_FieldTextRenderEnabled;
 extern s32 D_801E89E0;
 extern void GameCheckAndHandleSoftReset(void);
 extern void FieldClearAndSwapOTagInternal(void);
@@ -1239,24 +1203,13 @@ extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flag
 extern void ArchiveCdSeekOrPause(s32 sector);
 extern void FieldLoadTIMWithClut(u_long* pTimData, short x, short y, short clutX, short clutY, short clutWidth, short clutHeight);
 
-extern s32 g_FieldStreamStepRequests;
-extern s32 g_FieldStreamReadyFlag;
-extern s32 g_FieldSuppressStateChange;
-extern s32 g_FieldPanoramaSuppressed;
 extern u_short g_FieldButtonsPressedOnce;
-extern void* g_FieldGearOverlayBuffer;
-extern s32 g_pFieldHeapTopMarker;
-extern s32 g_FieldScriptSuppressPanorama;
 extern void LibGearShutdown(void);
-extern void FieldRenderSyncAndFlush(void);
 extern void FieldInitTextRender(void);
 extern void FieldRenderFrame(void);
-extern void FieldPollControllers(void);
 extern void FieldStopSedsPlayback(void);
 extern void SoundSetCdVolumeWithFade(s32 targetVolume, s32 fadeFrames);
 extern void func_801D43B0(void);
-extern void FieldCreateStreamedObjectModels(void);
-extern void FieldStartObjectModelStream(void);
 extern void FieldLoadStreamSeds(void);
 
 void FieldRunStreamedSequence(void) {
@@ -1517,7 +1470,6 @@ void FieldSetSpriteUVs(int nQuad, int uOffset, int vOffset) {
     FieldClampPolyFT4UVs(pPoly, u0, v1, u1, v1, u0, v0, u1, v0);
 }
 
-extern long FieldGetVec2Magnitude(long, long);
 extern long ratan2(long y, long x);
 extern s32 g_FieldSpriteAnimFrame;
 extern s32 g_FieldSpritePaletteRow;
@@ -1732,7 +1684,6 @@ void FieldInitializeParticlePrimitive(ParticlePrimitive* pParticle, int nShape, 
     *pPolyNext = *pPoly;
 }
 
-extern int g_FieldScreenImageStored;
 extern u_long* g_FieldStoredImageBuffer;
 
 typedef struct {

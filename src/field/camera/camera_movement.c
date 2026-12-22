@@ -57,7 +57,6 @@ void FieldScriptWaitForCameraMovement(void) {
     }
 }
 
-
 void FieldScriptSetSceneAngleY(void) {
     s16 angleY;
 

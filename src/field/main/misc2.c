@@ -13,6 +13,7 @@
 #include "psyq/libgte.h"
 #include "psyq/inline_c.h"
 #include "system/temp_stack.h"
+#include "field/script_vm.h"
 
 // FieldScene.flags: the two interpolations FieldCameraUpdateFromTarget steps, beside
 // FIELD_SCENE_INTERPOLATING_SCREEN_Z in include/field/main.h
@@ -254,7 +255,6 @@ void FieldUpdateSceneAngle(void) {
 }
 extern int FieldCameraFindBoundaryEdge(VECTOR* pPos, SVECTOR* pPoints, SVec4* pOut);
 extern void FieldRotateEyeAboutAt(VECTOR* pEye, VECTOR* pAt);
-extern int g_FieldCameraAtYLatched;
 
 // The non-void return type is retail's: declared void, reorg fills the final `bnez` delay slot.
 int FieldCameraUpdateFromTarget(VECTOR* pPos, int param) {
@@ -414,8 +414,6 @@ void FieldCameraInterpolateAndShake(void) {
 
 extern s32 g_FieldCameraStepDecayCounter;
 extern s32 g_FieldCameraDollyFrameCounter;
-extern int FieldWalkmeshFindTriangle(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pNormal);
-extern long FieldGetVec2Magnitude(long x, long z);
 
 // Frames the dolly camera (mode 2) runs for, and the at/eye distance under which it settles.
 #define FIELD_CAMERA_DOLLY_FRAME_COUNT 65
@@ -638,7 +636,6 @@ int FieldMathInterpolateAngle(int from, int to, int delta) {
 }
 
 // If 0, the angle will be updated in steps rather than directly set to the target
-extern s32 g_FieldSkipCounter;
 
 int FieldMathUpdateAngle(int curAngle, int targetAngle, int delta) {
     int result;
@@ -649,12 +646,6 @@ int FieldMathUpdateAngle(int curAngle, int targetAngle, int delta) {
     }
     return result;
 }
-
-extern MATRIX g_FieldModelRotationMatrix;
-extern MATRIX g_FieldPreviousViewMatrix;
-extern s32 g_FieldCameraPitch;
-extern u_char g_FieldDisableActorRender;
-extern s32 g_FieldActiveActorCount;
 
 extern void FieldUpdateActors(void);
 extern void FieldCameraUpdate(void);
@@ -823,15 +814,12 @@ void FieldMatrixCopyRotation(MATRIX* dest, MATRIX* source) {
 
 extern void FieldRenderQuad(u_long* ot, Quad* pQuad, MATRIX* pMatTransform, int renderContext);
 extern void FieldRenderQuadScreenRect(u_long* ot, Quad* pQuad, MATRIX* pMatTransform, int renderContext);
-extern s32 g_FieldDisableCompassRender;
 extern s16 g_FieldCompassAngle; // Compass angle, interpolated towards g_FieldCompassTargetAngle every frame
 extern s16 g_FieldCompassTargetAngle; // Compass angle the player actor's facing asks for
 extern u16 g_FieldCompassDirectionMasks[]; // Eight blockedDirections masks, then four x/y screen offsets for the compass
 extern u16 g_FieldCompassClut[]; // CLUT copied once per direction into g_FieldCompassDirectionCluts
 extern u16 g_FieldCompassDirectionCluts[]; // One CLUT per direction, black for a blocked one
-extern RECT g_FieldCompassClutRect[]; // LoadImage rect of those CLUTs
 extern Quad g_FieldCompassQuads[]; // The compass plate (0x0-0xF), its four markers, the needle (0x14), then the shadows
-extern DR_MODE g_FieldDrawModes[2][0x10];
 
 #define FIELD_COMPASS_CLUT_COUNT 8
 #define FIELD_COMPASS_CLUT_SIZE 16
@@ -973,8 +961,6 @@ extern u16 g_FieldP1ButtonsReleased; // Buttons released this frame (player 1)
 extern u16 g_FieldP2ButtonsReleased; // Buttons released this frame (player 2)
 extern u16 g_FieldButtonsPressedOnce; // Buttons pressed this frame, first press only (player 1)
 extern u16 g_FieldP2ButtonsPressedOnce; // Buttons pressed this frame, first press only (player 2)
-extern u16 g_FieldButtonPollMask; // Mask of buttons polled by the field
-extern s32 g_FieldBattleGate;
 extern int g_FieldMouseState[];
 extern int ControllerPopState(void);
 extern void ControllerResetState(void);
@@ -1023,8 +1009,6 @@ void FieldPollControllers(void) {
 extern s32 g_BattleEmittedPacketCount;
 extern s32 g_BattleFramePolyCount;
 extern s32 g_ModelRenderTestFlags;
-extern s32 g_FieldModelScriptActorIndex;
-extern s32 g_FieldModelScriptWordIndex;
 extern void LibGearGetJointMatrix(MATRIX* pMatrix, MATRIX* pOut, int index, int jointIndex);
 extern void ModelUpdatePartPose(void* pPose);
 extern s32 FieldActorModelIsOnScreen(FieldActorModelData* pModel);
@@ -1188,8 +1172,6 @@ void FieldRenderModels(void) {
     }
 }
 
-extern s32 g_FieldDisableGearRender;
-
 void FieldRenderGearFrame(void) {
     if (g_FieldDisableGearRender == 0) {
         if (g_FieldActorModelSlotCount != 0) {
@@ -1240,8 +1222,6 @@ void FieldSpliceOTag(u_long* ot, u_long* pPrimList, int size) {
     AddPrims(ot, pPrimList + size, pPrimList);
 }
 
-extern s32 g_FieldPanoramaSuppressed;
-
 void FieldRenderPanorama(void) {
     SVec4 eye;
     SVec4 at;
@@ -1267,9 +1247,6 @@ void FieldRenderPanorama(void) {
 
 extern s32 D_800ADB9C;
 extern s32 D_800ADBA0;
-extern s32 g_FieldScreenRestorePending;
-extern s32 g_FieldFadeMode;
-extern RECT g_FieldFadedPaletteRect;
 extern u_long* g_FieldFadedPaletteBuffer;
 extern void FieldUpdateProximitySoundSlots(void);
 extern void FieldFadeUpdateAndDraw(u_long* ot, s32 contextIndex);
@@ -1371,8 +1348,6 @@ void FieldRenderWorldFrame(void) {
     } while (now < vsync + wait);
 }
 
-extern s32 g_FieldFrameBufferIndex;
-
 void FieldRenderFrame(void) {
     RECT rect;
 
@@ -1452,13 +1427,11 @@ typedef struct {
 } FieldGearModel;
 
 extern FieldGearModel* g_LibGearModels[];
-extern int FieldGetCameraDirection(void);
 extern void SpriteSetColor(SpriteData* pSpriteData, u8 red, u8 green, u8 blue);
 extern void SpriteDrawFrame(SpriteData* pSpriteData, void* pOt);
 extern void SpriteDrawFrameKeepTop(SpriteData* pSpriteData, void* pOt, s32 top);
 extern void SpriteDrawFrameKeepBottom(SpriteData* pSpriteData, void* pOt, s32 bottom);
 extern CVECTOR g_NearColor;
-extern s32 g_FieldP2RenderToggle;
 extern s32 g_GfxOTDepthShift;
 
 // Draws every field actor's sprite, or places its gear model.
@@ -1804,7 +1777,6 @@ typedef struct {
 
 extern FieldSpritePlacement g_FieldSpritePlacements[];
 extern s32 g_GamePartySkinsInitialized;
-extern s32 g_FieldScriptSpritesBuilt;
 extern SpriteData* SpriteAllocFromAnimFile(void* pAnimFile, s16 arg1, s16 arg2, s16 arg3, s16 arg4, s16 arg5);
 extern SpriteData* SpriteAllocFromAnimFileWithClut(void* pAnimFile, s16 arg1, s16 arg2, s16 arg3, s16 arg4, s16 arg5,
                                                    s32 arg6);
@@ -1957,8 +1929,6 @@ void FieldLoadTIM(u_long* pTimData) {
 
 extern s32 g_FieldPartyTrailIndices[3];
 extern void FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pActor, ActorData* pData);
-extern int FieldCharacterIdToPartySlot(int characterId);
-extern void FieldRecordLeaderTrail(int actorIndex);
 
 void FieldSnapPartyToPlayer(void) {
     ActorData* pData;

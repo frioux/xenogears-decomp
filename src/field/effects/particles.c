@@ -7,10 +7,8 @@
 #include "field/particles.h"
 #include "field/world.h"
 
-extern s32 g_FieldScreenImageStored;
 extern s32 g_GfxOTDepthShift;
 extern u8 g_FieldParticleDirectionByOctant[8];
-extern s32 g_FieldCameraPitch;
 
 static inline SetVector(SVECTOR* pVec, short value) {
     pVec->vx = value;
