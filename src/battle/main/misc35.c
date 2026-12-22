@@ -425,11 +425,8 @@ void func_800C11CC(SpriteData *pSpriteData) {
     MATRIX mtx;
     VECTOR out;
 
-    if (pSpriteData->animScriptWaitTimer != 0) {
-        return;
-    }
 dispatch:
-    {
+    if (pSpriteData->animScriptWaitTimer == 0) {
         code = *(u8 *)pSpriteData->pSpriteBytecode;
         pArgs = (u8 *)pSpriteData->pSpriteBytecode + 1;
         if (code < 0x80) {
