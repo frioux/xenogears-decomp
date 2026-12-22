@@ -1369,136 +1369,8 @@ void SystemStringClearLineOffset(SystemString* pString) {
 extern void func_80031798(void* pOt, void* pPrim);
 
 
-// 99.97%, 1572 bytes / 393 instructions - retail's EXACT size, instruction count,
-// schedule AND register map. The residual is TWO instructions that differ only in
-// their addressing form: retail reads and writes the tile word as `lw/sw a0,72(a3)`
-// (base `a3` = pString + context*0x10, the array's 0x48 folded into the
-// displacement), where this body goes through the `pTileWord` local and so gets
-// `lw/sw a0,0(a1)` (a1 = the same address, materialised).
-// - ROUND 597: READING THE TILE WORD THROUGH THE POINTER BETWEEN THE TWO set*Fast
-//   CALLS IS THE SCHEDULE FIX, and it also hands back retail's register map (offset
-//   a1, mask a2, base a3, word a0, 0xFF000000 v1): `pTileWord = (u_long*)&
-//   pString->clearTile[context]; setXY0Fast(...); tag = *pTileWord; setWHFast(...);
-//   *pTileWord = (tag & 0xFF000000) | (*(u_long*)pOt & 0xFFFFFF);` measures 98.03 ->
-//   99.97 with 34 -> 4 differing lines. BOTH the load and the store have to go
-//   through the pointer: pointer load + typed store is 99.87 / 18 lines with the base
-//   in `$a2`, typed load + pointer store 98.65 / 34. The cost is the addressing form
-//   above - cse gives the mem the pointer's register where retail kept base+offset
-//   and used the materialised address only for the OT mask. Every spelling that keeps
-//   base+offset (`pString->clearTile[context].tag`, a `mem_addr` local holding the
-//   mask's address, `pTileWord[0]`) drops the schedule back to 98.0x, so the two
-//   halves are one trade-off, not two residuals. Permuter from the 99.97 body, 3 min
-//   / 1985 iterations: base=20 best=20, nothing found.
-// - THE 98.99 BODY THIS REPLACED (pTileWord assigned first, the tag read only inside
-//   the store statement) put the `lui 0xff00` in the `mult` window and the word load
-//   (`lw v1,0(a0)`) after the or chain, 34 differing lines; two earlier permuter runs
-//   (525 -> 485 on its own metric, no objdiff gain) found no better schedule and the
-//   second find measured 98.75, rejected.
-// - THE 2-INSTRUCTION GAP THAT HELD THIS AT 97.26 IS CLOSED BY AN EMPTY
-//   `do { } while (0);` BETWEEN THE unk69 STORE AND THE `if (flags & 0x40)` TEST: the
-//   loop note is a basic-block boundary, so sched2 can no longer steal the flags
-//   `lhu 0x10(s0)` into the preceding block's `lbu` delay slot. 97.26 -> 97.93 and
-//   retail's 393 instructions. A volatile lvalue does NOT work (measured,
-//   byte-identical at 97.26) - the empty loop is the barrier.
-// - THE FOUR `addu v1,s2,v1` SITES (the `code |= 1` / `&= ~1` flag writes) WANT THE
-//   CONTEXT TERM FIRST IN THE SOURCE SUM: addressing the row through a
-//   SystemStringChar view whose address is `context * sizeof(sprt row) +
-//   (u32)&pChars[row]` emits retail's operand order where the plain
-//   `pChars[row].sprt[context][1].code` subscript canonicalises index-first
-//   (97.93 -> 98.03). Retail has BOTH orders in this function - the sprite stores at
-//   0x34B2C are index-first, these flag writes at 0x34AA0 are not - so it is per
-//   site, and only the flags needed the flip.
-// - THE TAIL'S TILE-WORD POINTER LOCAL IS THE PERMUTER'S FIND (base 905 -> 525):
-//   assigning `pTileWord = (u_long*)&pString->clearTile[context]` and reading the tag
-//   through it moves the load to the position retail has; 98.03 -> 98.99.
-// - ROUND 473 RE-MEASURED THE THREE REALISTIC SPELLINGS OF THE LINK, all
-//   98.03% / 1572 / 393 with the SAME 34 differing lines: `SystemLinkPrim(pOt,
-//   &pString->clearTile[context])` (the macro above), the same with `.tag`, and two
-//   statements with a `u_long tag` local (copy-propagated away). They put the tag
-//   load at base+offset (`lw v1,72(a2)`) as retail has it, but then sched2 puts the
-//   `lui 0xff00` in the mult window instead of the load and the whole a-register
-//   map rotates one step (base a2, addr a0, mask a3, word v1 against retail's a3,
-//   a1, a2, a0). So the pTileWord local below is worth 0.96% for its SCHEDULE, not
-//   its spelling; any realistic rewrite has to recover that schedule first.
-// - ROUND 548: A NAMED `pOtLink = pOt[0] & 0xFFFFFF;` LOCAL IS A PARTIAL RECOVERY OF
-//   THAT SCHEDULE IN A REALISTIC SPELLING (round-473's three spellings were 98.03):
-//   it takes the typed body to 98.51% / 1572 / 393 with 36 differing lines, keeping
-//   retail's tag load shape (`lw v0,72(a2)` at base+offset) while moving the
-//   `0xFF000000` `lui` later than the un-named form does; still not retail's window
-//   (`lui a1,0xff00` early, tag load after the `sw v0,84(a2)`). Combining it with the
-//   `pTileWord` local below measures the same 98.99 as `pTileWord` alone but with 36
-//   differing lines instead of 34, so the plain `pTileWord` body is kept. Two more
-//   permuter runs from the 98.51 body: the first is the `pOtLink` find, the second
-//   (base 730 -> 567) proposes `tag = 0xFF000000; tag = (tag & tag) | pOtLink;` which
-//   DELETES the tile's tag bits - wrong code, rejected, so no further permuter run.
-//   A `do { } while (0)` around only the two link stores (base `$a3`) measures 32
-//   differing lines but 96.66%: the whole mult window empties and reorg refills it.
-// - ROUND 554, TWO MORE SPELLINGS OF THE LINK, both below the pTileWord body: taking
-//   the OT mask's address from the tile pointer as well (`pTileWord[0] = ...` and
-//   `(u_long)pTileWord & 0xFFFFFF`) measures 98.50% / 1572 / 393 with 40 differing
-//   lines - the mask `lui` then lands AFTER `sw v0,84(a2)` (retail has it just
-//   before) and `t0` is lost to `a3` at the two row stores; the `.tag` store plus a
-//   named address local for the OT mask measures 98.03% / 1572 / 393 / 34 lines, so
-//   naming the address does not buy back what the tile POINTER local buys. The
-//   residual is unchanged: which instruction fills the `mult` window.
-// - A `do { } while (0)` AROUND ONLY THE LINK puts the base in `$a3` (retail's) but
-//   the block boundary also keeps the mask `lui/ori` and the address out of the mult
-//   window: one load-delay nop appears, 394 insns / 1576 bytes, 96.87%. Around all
-//   three clear-tile statements: base back in `$a2`, 393 / 1572, 98.31%. Retail needs
-//   the base in `$a3` AND the hoist, i.e. no boundary, which is what the pTileWord
-//   body gets apart from the window's two occupants.
-// - THE REGISTER MAP IS RETAIL'S: s1 = row*0x60 (the derived giv), s2 =
-//   context*0x28, s3 = row, s4 = i - that follows from the reset loop counting with
-//   `row` (a local `j` there mirrors s3/s4).
-// - STILL VALID FROM THE EARLIER NOTE: no pChar/pSprite locals (retail re-reads
-//   pChars for every store and re-forms the sprite address each time); the row-reset
-//   loop counts with `row` itself (that is what puts row in s3 and i in s4); the
-//   buffer pop needs `pNode = pString->pBufferStack;` first; the unk6A block needs
-//   the second `unk69` store; the frame is 0x80; loop 2's width clamp must stay an
-//   if/else (a ternary costs 0.99%).
-// - ROUND 598 RE-ATTACKED THE "cse hands the mem the pointer's register" CLAIM BY
-//   FORCING THE STRUCT BASE TO STAY LIVE: three more bodies, all 98.03% / 1572 / 393
-//   with 34 differing lines, so the claim holds. (a) both tag accesses typed
-//   (`pString->clearTile[context].tag`, no pointer local) and (b) the same with
-//   `pTileWord` assigned after setXY0Fast and used only by the OT mask both put the
-//   load at retail's base+offset shape (`lw v1,72(a1)`) but place the tag LOAD after
-//   the `lui 0xff00` instead of in the mult window, and rotate the a-register map one
-//   step (base a1, addr a0, mask a3, word v1 against retail's a3, a1, a2, a0). A
-//   pointer whose only consumer is the mask does not hoist the address computation
-//   either - sched still places `addiu a0,a0,72` / `addu a0,s0,a0` after the mult
-//   window, so keeping the base live buys nothing.
-// - MECHANISM (why the two halves really are one trade): the load's placement is
-//   decided by whether its ADDRESS is a fresh pseudo. With the tile pointer local
-//   (`pTileWord` then, `pTile` in the parked body - the typing changes nothing here)
-//   the address
-//   chain `addiu a1,a1,72` / `addu a1,s0,a1` is defined inside the mult window and
-//   the load lands right after it (retail's slots); with the folded base+0x48
-//   operand the address is free, sched places the load as late as possible (right
-//   before the and/or chain), AND the allocator gives that late word `$v1`, which
-//   `mult v1,v0` reads - so even a hoist is then illegal. Retail has base+0x48 with
-//   its word in `$a0`, i.e. both at once; no body reached it, and a 3-minute
-//   permuter from the 99.97 body was already flat (base=20 best=20).
-// - ROUND 608: THE PARKED BODY IS NOW A TYPED SPELLING - `SystemStringTile* pTile`
-//   in place of the `u_long* pTileWord` cast - and it measures the SAME 99.97% / 1572
-//   bytes / 393 insns with the same 4 differing lines, so the cast bought nothing and
-//   is gone. Re-measured from this spelling: the FULLY typed body (no pointer local,
-//   `pString->clearTile[context].tag` for both the load and the store, the mask's
-//   address re-formed) is 98.02% / 1572 / 393 with 34 differing lines - retail's
-//   `72(a3)` addressing WITH the a-register map mirrored one step (base a1, addr a0,
-//   mask a3, 0xff00 a2 against retail's a3, a1, a2, v1) and the tag load sunk below
-//   the `or v0,v0,v1` chain, i.e. the same trade-off the note above records, not a
-//   new residual. Preset screens on the parked body: gcc-2.7.2-cdk 95.81, `-O3`
-//   99.97 (the -O2 body exactly), `-G0` compile-failed, so the preset is not it.
-//   Permuter from THIS body, 3 min / 1192 iterations: base=20 best=20, flat (the
-//   pTileWord body was flat too, over 1985 iterations).
-// PARKED 99.97% / 1572 bytes / 393 insns (retail's exact size, count and register map): the only residual is the tile word's addressing form, 0(a1) here against retail's 72(a3).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/system", func_80034888);
-#else
 void func_80034888(SystemString* pString, u_long* pOt, int context) {
     SystemStringNode* pNode;
-    SystemStringTile* pTile;
-    u_long tag;
     int i;
     int row;
 
@@ -1524,9 +1396,11 @@ void func_80034888(SystemString* pString, u_long* pOt, int context) {
         pString->charDelay = 0;
     }
 
-    pString->unk69 = (pString->flags & SYSTEM_STRING_FLAG_PALETTE_DOUBLE) ? pString->unk68 * 3 : pString->unk68;
-    do {
-    } while (0);
+    if (pString->flags & SYSTEM_STRING_FLAG_PALETTE_DOUBLE) {
+        pString->unk69 = pString->unk68 * 3;
+    } else {
+        pString->unk69 = pString->unk68;
+    }
 
     if (pString->flags & SYSTEM_STRING_FLAG_UPLOAD_HOLD) {
         if (!(pString->flags & SYSTEM_STRING_FLAG_STOPPED)) {
@@ -1555,11 +1429,7 @@ void func_80034888(SystemString* pString, u_long* pOt, int context) {
             row = 0;
         }
 
-        if (pString->lineOffset != i) {
-            ((SystemStringChar *)(context * sizeof(pString->pChars[0].sprt[0]) + (u32)&pString->pChars[row]))->sprt[0][1].code |= 1;
-        } else {
-            ((SystemStringChar *)(context * sizeof(pString->pChars[0].sprt[0]) + (u32)&pString->pChars[row]))->sprt[0][1].code &= ~1;
-        }
+        setShadeTex(&pString->pChars[row].sprt[context][1], pString->lineOffset != i);
 
         // The second half of the row is only drawn when the row is wider than
         // one texture page
@@ -1582,11 +1452,7 @@ void func_80034888(SystemString* pString, u_long* pOt, int context) {
             row = 0;
         }
 
-        if (pString->lineOffset != i) {
-            ((SystemStringChar *)(context * sizeof(pString->pChars[0].sprt[0]) + (u32)&pString->pChars[row]))->sprt[0][0].code |= 1;
-        } else {
-            ((SystemStringChar *)(context * sizeof(pString->pChars[0].sprt[0]) + (u32)&pString->pChars[row]))->sprt[0][0].code &= ~1;
-        }
+        setShadeTex(&pString->pChars[row].sprt[context][0], pString->lineOffset != i);
 
         // The first half of a row is a whole texture page wide as soon as the
         // row's width passes the split
@@ -1625,20 +1491,16 @@ void func_80034888(SystemString* pString, u_long* pOt, int context) {
     }
 
     if (!(pString->flags & SYSTEM_STRING_FLAG_PERSISTENT)) {
-        pTile = &pString->clearTile[context];
         setXY0Fast(&pString->clearTile[context], pString->x - SYSTEM_STRING_CLEAR_MARGIN_X,
                    pString->y - SYSTEM_STRING_CLEAR_MARGIN_Y);
-        tag = pTile->tag;
         setWHFast(&pString->clearTile[context], (pString->maxWidth | 1) * 4 + SYSTEM_STRING_CLEAR_PAD_WIDTH,
                   pString->maxChars * pString->lineHeight + SYSTEM_STRING_CLEAR_PAD_HEIGHT);
-        pTile->tag = (tag & 0xFF000000) | (*(u_long*)pOt & 0xFFFFFF);
-        *(u_long*)pOt = (*(u_long*)pOt & 0xFF000000) | ((u_long)pTile & 0xFFFFFF);
+        addPrim(pOt, &pString->clearTile[context]);
     }
 
     pString->flags &= ~SYSTEM_STRING_FLAG_PALETTE_DOUBLE;
     AddPrim(pOt, &pString->drawMode[0]);
 }
-#endif
 
 
 
