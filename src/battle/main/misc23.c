@@ -1134,10 +1134,8 @@ void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s32 t
 
 
 
-// 96.74%: first draft, residual not yet analysed.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A7948);
-#else
+// Swings the trail points of one model list entry, keeps them out of its spheres,
+// then lights and draws the triangles between them.
 void func_800A7948(Misc23Block *pEntry, SVECTOR *pVec, MATRIX *pMatrix, u_long *pOt, s32 bufferIndex, s32 scale,
                    s16 groundY) {
     VECTOR d;
@@ -1145,7 +1143,7 @@ void func_800A7948(Misc23Block *pEntry, SVECTOR *pVec, MATRIX *pMatrix, u_long *
     VECTOR a;
     VECTOR b;
     VECTOR c;
-    SVECTOR unused;
+    SVECTOR unused; // never read; its 8 bytes are part of the frame
     CVECTOR color;
     s32 flag;
     s32 opz;
@@ -1153,7 +1151,6 @@ void func_800A7948(Misc23Block *pEntry, SVECTOR *pVec, MATRIX *pMatrix, u_long *
     Misc23TrailPoint *pPoint;
     Misc23TrailSegment *pSeg;
     Misc23PartEntry *pSection;
-    POLY_GT3 *pPoly;
     s32 i;
     s32 len;
     s16 radius;
@@ -1183,8 +1180,7 @@ void func_800A7948(Misc23Block *pEntry, SVECTOR *pVec, MATRIX *pMatrix, u_long *
             if (groundY < pPoint[1].y) {
                 pPoint[1].y = groundY;
             }
-            for (flag = 0; flag < pEntry->numSections; flag++) {
-                pSection = &pEntry->pSections[flag];
+            for (flag = 0, pSection = pEntry->pSections; flag < pEntry->numSections; flag++, pSection++) {
                 d.vx = pPoint[1].x - pSection->x;
                 d.vy = pPoint[1].y - pSection->y;
                 d.vz = pPoint[1].z - pSection->z;
@@ -1222,11 +1218,11 @@ void func_800A7948(Misc23Block *pEntry, SVECTOR *pVec, MATRIX *pMatrix, u_long *
     }
 
     pPoint = pEntry->pPoints[0];
-    for (i = 0; i < pEntry->numPoints; i++) {
-        pPoint[i].numNormals = 0;
-        pPoint[i].nx = 0;
-        pPoint[i].ny = 0;
-        pPoint[i].nz = 0;
+    for (i = 0; i < pEntry->numPoints; pPoint++, i++) {
+        pPoint->numNormals = 0;
+        pPoint->nx = 0;
+        pPoint->ny = 0;
+        pPoint->nz = 0;
     }
 
     pSeg = pEntry->pSegments;
@@ -1263,85 +1259,85 @@ void func_800A7948(Misc23Block *pEntry, SVECTOR *pVec, MATRIX *pMatrix, u_long *
     }
 
     pPoint = pEntry->pPoints[0];
-    for (i = 0; i < pEntry->numPoints; i++) {
-        pPoint[i].nx /= pPoint[i].numNormals;
-        pPoint[i].ny /= pPoint[i].numNormals;
-        pPoint[i].nz /= pPoint[i].numNormals;
+    for (i = 0; i < pEntry->numPoints; i++, pPoint++) {
+        pPoint->nx /= pPoint->numNormals;
+        pPoint->ny /= pPoint->numNormals;
+        pPoint->nz /= pPoint->numNormals;
     }
 
     SetRotMatrix(pMatrix);
     SetTransMatrix(pMatrix);
     pSeg = pEntry->pSegments;
     pPoint = pEntry->pPoints[0];
-    for (i = 0; i < pEntry->numSegments; i++, pSeg++) {
+    for (i = 0; i < pEntry->numSegments; i++) {
         gte_ldv3((SVECTOR *)&pPoint[pSeg->unk0].x, (SVECTOR *)&pPoint[pSeg->unk2].x,
                  (SVECTOR *)&pPoint[pSeg->unk4].x);
         gte_rtpt();
         flag = 0;
         gte_stflg(&flag);
-        if (flag & 0x40000) {
-            continue;
+        if (!(flag & 0x40000)) {
+            gte_nclip();
+            gte_stopz(&opz);
+            gte_stsxy3(&pSeg->polys[bufferIndex].x0, &pSeg->polys[bufferIndex].x1, &pSeg->polys[bufferIndex].x2);
+            gte_nop();
+            gte_nop();
+            gte_avsz3_b();
+            gte_stotz(&otz);
+            otz >>= g_GfxOTDepthShift;
+            if (opz < 0) {
+                color.r = pEntry->red0;
+                color.g = pEntry->green0;
+                color.b = pEntry->blue0;
+                normal.vx = pPoint[pSeg->unk0].nx;
+                normal.vy = pPoint[pSeg->unk0].ny;
+                normal.vz = pPoint[pSeg->unk0].nz;
+            } else {
+                color.r = pEntry->red1;
+                color.g = pEntry->green1;
+                color.b = pEntry->blue1;
+                normal.vx = -pPoint[pSeg->unk0].nx;
+                normal.vy = -pPoint[pSeg->unk0].ny;
+                normal.vz = -pPoint[pSeg->unk0].nz;
+            }
+            gte_ldv0(&normal);
+            gte_ldrgb(&color);
+            gte_nop();
+            gte_nop();
+            gte_nccs_b();
+            gte_strgb(&pSeg->polys[bufferIndex].r0);
+            if (opz < 0) {
+                normal.vx = pPoint[pSeg->unk2].nx;
+                normal.vy = pPoint[pSeg->unk2].ny;
+                normal.vz = pPoint[pSeg->unk2].nz;
+            } else {
+                normal.vx = -pPoint[pSeg->unk2].nx;
+                normal.vy = -pPoint[pSeg->unk2].ny;
+                normal.vz = -pPoint[pSeg->unk2].nz;
+            }
+            gte_ldv0(&normal);
+            gte_nop();
+            gte_nop();
+            gte_nccs_b();
+            gte_strgb(&pSeg->polys[bufferIndex].r1);
+            if (opz < 0) {
+                normal.vx = pPoint[pSeg->unk4].nx;
+                normal.vy = pPoint[pSeg->unk4].ny;
+                normal.vz = pPoint[pSeg->unk4].nz;
+            } else {
+                normal.vx = -pPoint[pSeg->unk4].nx;
+                normal.vy = -pPoint[pSeg->unk4].ny;
+                normal.vz = -pPoint[pSeg->unk4].nz;
+            }
+            gte_ldv0(&normal);
+            gte_nop();
+            gte_nop();
+            gte_nccs_b();
+            gte_strgb(&pSeg->polys[bufferIndex].r2);
+            addPrim(&pOt[otz], &pSeg->polys[bufferIndex]);
+            pSeg++;
         }
-        pPoly = &pSeg->polys[bufferIndex];
-        gte_nclip();
-        gte_stopz(&opz);
-        gte_stsxy3(&pPoly->x0, &pPoly->x1, &pPoly->x2);
-        gte_avsz3();
-        gte_stotz(&otz);
-        otz >>= g_GfxOTDepthShift;
-        if (opz < 0) {
-            color.r = pEntry->red0;
-            color.g = pEntry->green0;
-            color.b = pEntry->blue0;
-            normal.vx = pPoint[pSeg->unk0].nx;
-            normal.vy = pPoint[pSeg->unk0].ny;
-            normal.vz = pPoint[pSeg->unk0].nz;
-        } else {
-            color.r = pEntry->red1;
-            color.g = pEntry->green1;
-            color.b = pEntry->blue1;
-            normal.vx = -pPoint[pSeg->unk0].nx;
-            normal.vy = -pPoint[pSeg->unk0].ny;
-            normal.vz = -pPoint[pSeg->unk0].nz;
-        }
-        gte_ldv0(&normal);
-        gte_ldrgb(&color);
-        gte_nop();
-        gte_nop();
-        gte_nccs_b();
-        gte_strgb(&pPoly->r0);
-        if (opz < 0) {
-            normal.vx = pPoint[pSeg->unk2].nx;
-            normal.vy = pPoint[pSeg->unk2].ny;
-            normal.vz = pPoint[pSeg->unk2].nz;
-        } else {
-            normal.vx = -pPoint[pSeg->unk2].nx;
-            normal.vy = -pPoint[pSeg->unk2].ny;
-            normal.vz = -pPoint[pSeg->unk2].nz;
-        }
-        gte_ldv0(&normal);
-        gte_nop();
-        gte_nop();
-        gte_nccs_b();
-        gte_strgb(&pPoly->r1);
-        if (opz < 0) {
-            normal.vx = pPoint[pSeg->unk4].nx;
-            normal.vy = pPoint[pSeg->unk4].ny;
-            normal.vz = pPoint[pSeg->unk4].nz;
-        } else {
-            normal.vx = -pPoint[pSeg->unk4].nx;
-            normal.vy = -pPoint[pSeg->unk4].ny;
-            normal.vz = -pPoint[pSeg->unk4].nz;
-        }
-        gte_ldv0(&normal);
-        gte_nop();
-        gte_nop();
-        gte_nccs_b();
-        gte_strgb(&pPoly->r2);
-        addPrim(&pOt[otz], pPoly);
     }
 }
-#endif
 
 void BattleFreeModelListEntryBuffers(Misc23Block *pBlock) {
     if (pBlock->pVectors != NULL) {
@@ -1767,7 +1763,7 @@ void func_800A8BF0(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23Mod
             pData += 2;
             for (k = 0; k < count; k++) {
                 pBlocks[i].pSections[k].unk6 = *pData++;
-                pBlocks[i].pSections[k].unkE = *pData++;
+                pBlocks[i].pSections[k].radius = *pData++;
                 pBlocks[i].pSections[k].unk0 = *pData++;
                 pBlocks[i].pSections[k].unk2 = *pData++;
                 pBlocks[i].pSections[k].unk4 = *pData++;
