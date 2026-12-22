@@ -64,6 +64,7 @@ for running splat and the scripts on the host; the container has its own.
 | `make build` | same without the checksum |
 | `make objdiff-config` | clean, build in *report* mode, assemble originals into `expected/`, write `objdiff.json`. Prerequisite for `diff_func.sh` |
 | `make report` | `objdiff-config` + `build/progress.json` |
+| `make parks` | `objdiff-config`, then compile every parked body and score it into `reports/parks.tsv` (section 3, Parks). Exit status 1 if a body does not compile |
 | `make progress` | `report` + render `build/progress-site/index.html` |
 | `make progress-publish` | `report` + render with history + push to `gh-pages` |
 | `tools/scripts/convertible.py <bin/unit>` | list the stubs of a unit that are safe to convert: it flags stubs whose `.s` has instructions after `.size` (padding that no C definition reproduces) or owns `dlabel` data. In `psyq/libgte` about 25 of 71 stubs are unlinkable for that reason, and they are invisible to objdiff. |
@@ -79,13 +80,16 @@ for running splat and the scripts on the host; the container has its own.
 | `make shell` | bash inside the build container with the repo mounted |
 | `make extract DISC=...` | pull binaries out of a disc image |
 
-Two build modes exist and they overwrite each other's `build.ninja`:
+Two build modes exist and they overwrite each other's `build.ninja` (`make parks`
+works on a copy of report mode's, under `build/parks/`):
 
 - **matching** (`make build` / `make check`): `INCLUDE_ASM` pulls the original
   assembly in, output must be byte-identical.
 - **report** (`make objdiff-config` / `make report`): `INCLUDE_ASM` expands to
   nothing, so each `.o` holds only the C we have written, and objdiff compares it
-  against `expected/`. This is the mode for iterating on a function.
+  against `expected/`. This is the mode for iterating on a function. Parked bodies
+  are not compiled here (`make objdiff-config` removes the `-DNON_MATCHING` that
+  gears adds), so they never count as progress.
 
 Every `make build|check|objdiff-config|report` starts with a clean, so `asm/`,
 `expected/` and `build/` are regenerated each time (~30 s). Inside a mode, use
@@ -109,8 +113,8 @@ globals are all `D_8xxxxxxx`, and Psy-Q SDK (`src/slus_006.64/psyq`) functions,
 where matching usually depends on finding the right library version rather than
 on writing C.
 
-The `C?` column marks stubs that already have a commented-out attempt below the
-`INCLUDE_ASM`. Those are often one small change from matching.
+The `C?` column marks parked stubs (below). Those are often one small change from
+matching; `reports/parks.tsv` says how close each one is.
 
 ### 3.2 Read the target
 
@@ -180,9 +184,34 @@ differ:
 - Repeated `&g_Symbol[index]` that the original re-forms with a fresh
   `lui`/`addiu` each iteration: gcc CSEs it. Keeping a pointer local makes it
   worse (gcc hoists the loads); this one is still unsolved.
-- A parked attempt left in a `/* ... */` block must not contain `*/` or `/*` in
-  its text (`Normal*/Color` has cost three broken builds this session), and two
-  attempt blocks must never nest.
+
+### Parks
+
+A body that does not match yet is kept as real code next to its stub:
+
+```c
+// what still differs, and what was tried
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/<bin>/nonmatchings/<unit>", Func);
+#else
+<declarations only this body needs>
+<the body>
+#endif
+```
+
+- The default build takes the `INCLUDE_ASM`. One body per park; other attempts are
+  comments in the note.
+- `tools/scripts/park.py repark <file> <Func> --note "..."` wraps a live definition;
+  `park.py unpark <file> <Func>` makes the body live again.
+- `diff_func.sh` and `permute.sh` work on a parked function as it is, so iterate
+  inside the `#else` branch and un-park once it matches.
+- `make parks` compiles every body and writes `reports/parks.tsv`: unit, function,
+  whether it compiles (and the first error), fuzzy percent, our size, retail's size,
+  whether they are equal. That file is the source of truth for how close a park is;
+  do not record percentages by hand. Run it after changing parks or a header they
+  use, and commit the file.
+- A body that cannot be made to compile goes under `// PARK_BROKEN: <error>` and
+  `#if 0` inside the `#else` branch.
 
 ### 3.5 Verify the whole build
 
@@ -283,8 +312,8 @@ modes, commands, resources), flag bits and sentinels.
 **Files**: `#include "common.h"` first. Data definitions are grouped under a
 section comment (`// .sbss`, `// .rodata`, `// .data`) in address order. Keep a
 matched function free of analysis debris: no commented-out alternatives, no
-"TODO match", no address banners. A commented-out attempt is acceptable only
-directly below an `INCLUDE_ASM` it has not yet replaced.
+"TODO match", no address banners. A near-miss body is kept as a park (section 3),
+never as a comment.
 
 **Macros**: `INCLUDE_ASM(FOLDER, NAME)` includes `FOLDER/NAME.s` through inline
 asm (`include/include_asm.h`). `INCLUDE_RODATA` exists but is unused. Both expand
@@ -339,7 +368,7 @@ Read the two lists side by side:
 - **every function 100.0 under the candidate** -> switch the unit: add a per-file key
   to the candidate's preset (`paths = [ "battle/main/misc28.", ... ]`) and move the
   path out of the old preset. No new files. Then un-park every body the switch made
-  exact — that is where the matches are, and no C needs writing.
+  exact (`tools/rounds/park_sweep.py <unit>` scores the parked ones per compiler) — that is where the matches are, and no C needs writing.
 - **some functions below 100.0 under the candidate** -> split the unit (below).
 
 Only *C-defined* functions constrain the split: an `INCLUDE_ASM` stub is retail asm
@@ -366,9 +395,8 @@ other):
 5. `make check` before touching any C: the split must be byte-identical. Then un-park.
 
 Parked bodies are usually already written, so the un-park is minutes per unit, not
-hours. Three traps: the same `/* body */` is often stored **twice** (before and after
-its stub) — keep one; a block can close as `}*/`; and a body whose compiled size is
-wrong still reads objdiff 100.00%, so the gate after un-parking is `make check`.
+hours. A body whose compiled size is wrong can still read objdiff 100.00%, so the
+gate after un-parking is `make check`.
 
 ## 5. Compiler presets (`gears.toml`)
 

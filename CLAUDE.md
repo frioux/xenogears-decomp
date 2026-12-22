@@ -21,7 +21,8 @@ If `disc/SLUS_006.64` is missing, the disc archives are on the Desktop
 1. Replace one `INCLUDE_ASM` with C.
 2. `tools/scripts/diff_func.sh <unit> <Func>` until it prints `MATCH`.
 3. Add names to `config/symbol_addrs.<bin>.txt` and declarations to `include/`.
-4. After a batch: `make check` (all eleven `OK`), then commit. `make check` leaves
+4. After a batch: `make check` (all eleven `OK`), then commit. If parks changed,
+   `make parks` and commit `reports/parks.tsv`. `make check` leaves
    the tree in matching mode, so run `make objdiff-config` again before diffing.
 
 ## Orchestration
@@ -31,7 +32,7 @@ Fan work out by unit (one `.c` file per worker) on
 `subagents.defaultModel`; the round scripts put two workers at a time on the
 foreground `lunaroute/deepseek-4.1-flash` (never name an `anthropic/*` or other non-lunaroute model:
 those route through OpenRouter and fail with a 402). Workers only run `ninja` and
-`diff_func.sh`, never `make build|check|objdiff-config`. The
+`diff_func.sh`, never `make build|check|objdiff-config|parks`. The
 orchestrator integrates, runs `make check`, commits, and runs
 `make progress-publish`. Do not use git worktrees in this repo; the build writes
 to fixed paths (`build/`, `asm/`, `expected/`) and `gears` locates the project by
