@@ -380,12 +380,12 @@ typedef struct {
     /* 0x08 */ s16 positionX;
     /* 0x0A */ s16 positionY;
     /* 0x0C */ s16 positionZ;
-    /* 0x0E */ s16 unk0E;
+    /* 0x0E */ s16 pad0E;
     /* 0x10 */ u_short groundY;
     /* 0x12 */ s16 animationId;
     /* 0x14 */ s16 rotation;
     /* 0x16 */ u_short walkmeshTriIds[4];
-    /* 0x1E */ u_short unk1E;
+    /* 0x1E */ u_short pad1E;
     /* 0x20 */ VECTOR step;
     /* 0x30 */ VECTOR normal;
     /* 0x40 */ u_int walkmeshTriMaterial;
