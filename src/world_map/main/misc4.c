@@ -888,27 +888,20 @@ void WorldMapExitToMap110(void) {
 
 s32 WorldMapInitActorSlotTimer40(s32 index) {
     WorldMapActor *p;
-    s32 scroll;
-    s32 timer;
 
     p = g_WorldMapSlots;
     g_WorldMapFadeLevel = WORLD_MAP_FADE_LEVEL_BASE;
     g_WorldMapCameraHeight = WORLD_MAP_CAMERA_HEIGHT_BASE;
     g_WorldMapRotationMatrixValid = 0;
     p = p + index;
-    scroll = -0xC0;
     p->state = 16;
     p->unk58 = 0;
-    // the do/while blocks decide the store order and where the 64 lands
-    do {
-        p->unk54 = 0;
-        p->unk50 = 0;
-        g_WorldMapCameraRot->vx = scroll;
-        do { g_WorldMapCameraRot->vy = 0x680; } while (0);
-        timer = 64;
-        g_WorldMapCameraRot->vz = 0;
-    } while (0);
-    p->stateTimer = timer;
+    p->unk54 = 0;
+    p->unk50 = 0;
+    g_WorldMapCameraRot->vx = -0xC0;
+    g_WorldMapCameraRot->vy = 0x680;
+    g_WorldMapCameraRot->vz = 0;
+    p->stateTimer = 64;
     p->scaleStep = 0;
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }

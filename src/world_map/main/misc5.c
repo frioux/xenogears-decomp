@@ -321,27 +321,17 @@ s32 WorldMapUpdateActorState(s32 idx) {
 
 int WorldMapInitActorScrollScale(int idx) {
     WorldMapPlayer *pPlayer;
-    s32 a;
-    s32 b;
-    s32 c;
 
-    a = g_WorldMapPlayerPosition.vx;
-    b = g_WorldMapPlayerPosition.vy;
-    c = g_WorldMapPlayerPosition.vz;
     g_WorldMapFadeLevel = WORLD_MAP_FADE_LEVEL_BASE;
     g_WorldMapCameraHeight = 0x1C0000;
     g_WorldMapCameraRot->vx = 0x40;
     g_WorldMapCameraRot->vy = 0x480;
     g_WorldMapCameraRot->vz = 0;
     pPlayer = g_WorldMapSlots + idx;
-    g_WorldMapCameraTarget.vx = a;
-    g_WorldMapScrollTarget.vx = a;
-    g_WorldMapCameraTarget.vy = b;
-    g_WorldMapScrollTarget.vy = b;
-    g_WorldMapCameraTarget.vz = c;
-    g_WorldMapScrollTarget.vz = c;
-    // volatile store pins the sw after the six copies, as retail has it
-    *(volatile s32 *)&pPlayer->unk50 = 0x1000;
+    g_WorldMapScrollTarget.vx = g_WorldMapCameraTarget.vx = g_WorldMapPlayerPosition.vx;
+    g_WorldMapScrollTarget.vy = g_WorldMapCameraTarget.vy = g_WorldMapPlayerPosition.vy;
+    g_WorldMapScrollTarget.vz = g_WorldMapCameraTarget.vz = g_WorldMapPlayerPosition.vz;
+    pPlayer->unk50 = 0x1000;
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 // PARKED 84.96% (1068 bytes / 267 insns = retail's EXACT size and instruction count;

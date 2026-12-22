@@ -273,7 +273,7 @@ void WorldMapDrawGridTiles(void) {
             }
             // the origin pair is addressed from the row; the column is the s16 below it
             id = g_WorldMapGridTileIds[(row + pRowOrigin[0]) * WORLD_MAP_GRID_WIDTH + i + pRowOrigin[-2]];
-            pEntry = pTable - (-id);
+            pEntry = (WorldMapTableEntry*)(id * sizeof(WorldMapTableEntry) + (s32)pTable);
             if (pEntry->count != 0) {
                 otHead = g_WorldMapRenderContext[0x1C];
                 func_80099BFC((u8*)pEntry->offset, pEntry->count, otHead,
@@ -1230,9 +1230,7 @@ s32 WorldMapInitializePlayerSlot(s32 index) {
 
         pSlot->y = 0xFFD80000;
         pSlot->x = mapX * 0x1000 + fracX;
-        do {
-            posZ = *(s16*)&g_GameState.mapPosZ * 0x1000 + g_GameState.mapPosZFraction;
-        } while (0);
+        posZ = *(s16*)&g_GameState.mapPosZ * 0x1000 + g_GameState.mapPosZFraction;
     }
     pSlot->z = posZ;
     do {

@@ -344,9 +344,7 @@ void WorldMapApproachViewRotation(WorldMapPlayer* pPlayer, WorldMapScrollDelta* 
         }
     }
     g_WorldMapCameraRot->vx = pPlayer->rotX >> 12;
-    // shortcut: the do/while block isolates this store so cc1 schedules it as a
-    // unit; without it gcc hoists the next load one slot early and is 3 insns short
-    do { g_WorldMapCameraRot->vy = pPlayer->rotY >> 12; } while (0);
+    g_WorldMapCameraRot->vy = pPlayer->rotY >> 12;
     g_WorldMapCameraRot->vz = pPlayer->rotZ >> 12;
 
 }
