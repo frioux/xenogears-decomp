@@ -215,7 +215,6 @@ extern u32 g_WorldMapFadeLevel;
 extern u32 g_WorldMapRotationMatrixValid;
 extern s32 g_WorldMapAreaIndex;
 
-// Not void here: an ignored int result is what makes func_8007FC8C load its own return value early.
 extern int WorldMapSetupPrimTemplates(void *, void *, int);
 extern void WorldMapSetSpriteSetParent(int, int);
 extern void WorldMapInitSpriteGroupSprites(int, void *, void *);

@@ -347,7 +347,9 @@ void BattleAdvanceSlotMenuStateEventRandom(u8 arg0) {
 }
 
 /* The `if` is wrapped in do/while(0) because sched1 otherwise sinks `g_BattleSlotFlags[arg0 * 8] = 2`
-   below the condition's lbu (10 differing lines at the same 340 bytes). */
+   below the condition's lbu (3 instructions move, same 340 bytes). It also matches with no
+   do/while when g_BattleActorCharIds and g_BattleSlotFlags are members of one struct, but
+   nothing else shows the two arrays (0x57D bytes apart) to be one object. */
 void BattleCallInGear(u8 arg0) {
     s32 i;
     u8 *pWork;

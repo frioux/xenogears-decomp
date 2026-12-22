@@ -1212,9 +1212,7 @@ extern void* BattleInitObjectTree(s32 a0);
 extern void func_80078F00(void* p);
 extern s16 g_BattleDebugFlags;
 extern void* g_BattleRenderActor;
-extern s32 g_BattleViewOriginZ;
-extern s32 g_BattleViewOriginY;
-extern s32 g_BattleViewOrigin;
+extern VECTOR g_BattleViewOrigin;
 extern u8 g_BattleRenderToggleCount;
 extern s32 g_BattleRenderAngleX;
 extern s32 g_BattleRenderAngleYStep;
@@ -1242,12 +1240,6 @@ void BattleInitRenderScene(BattleActorView* p) {
     BattleScriptBlock* pScript;
     void* pAnim;
     s32 id;
-    s32 x;
-    s32 y;
-    s32 z;
-    s32 w;
-    s32 u;
-    u16 v;
 
     func_80030988(5, 4, 0x40, 0x40);
     pAnim = BattleCreateLightGroup(BattleCreateOrderingTablePair(0x10));
@@ -1259,27 +1251,17 @@ void BattleInitRenderScene(BattleActorView* p) {
     g_BattleDebugFlags = 0;
     g_BattleRenderActor = p;
     func_80078F00(p);
-    // retail reads the script pointer after this cluster, not in front of it:
-    // the block stops cc1 hoisting the load over the three stores.
-    do {
-        g_BattleViewOriginZ = 0;
-        g_BattleViewOriginY = 0;
-        g_BattleViewOrigin = 0;
-    } while (0);
+    g_BattleViewOrigin.vz = 0;
+    g_BattleViewOrigin.vy = 0;
+    g_BattleViewOrigin.vx = 0;
     pScript = p->pScript;
-    x = pScript->angleX;
-    y = pScript->angleYStep;
-    z = pScript->offsetY;
-    w = pScript->offsetZ;
-    u = pScript->modelColor;
-    v = pScript->angleY;
     g_BattleRenderToggleCount = 1;
-    g_BattleRenderAngleX = x;
-    g_BattleRenderAngleYStep = y;
-    g_BattleRenderOffsetY = z;
-    g_BattleRenderOffsetZ = w;
-    g_BattleRenderModelColor = u;
-    g_BattleRenderAngleY = v;
+    g_BattleRenderAngleX = pScript->angleX;
+    g_BattleRenderAngleYStep = pScript->angleYStep;
+    g_BattleRenderOffsetY = pScript->offsetY;
+    g_BattleRenderOffsetZ = pScript->offsetZ;
+    g_BattleRenderModelColor = pScript->modelColor;
+    g_BattleRenderAngleY = pScript->angleY;
 }
 
 extern void func_8008BC04(void);
@@ -1314,9 +1296,9 @@ void BattleComposeCameraMatrix(BattleActorView* p, MATRIX* pIn, MATRIX* pOut) {
 
     *pOut = *pIn;
     mtx = g_BattleBaseMatrix;
-    mtx.t[0] = p->unk34.vx - g_BattleViewOrigin;
-    mtx.t[1] = -g_BattleViewOriginY;
-    mtx.t[2] = p->unk34.vz - g_BattleViewOriginZ;
+    mtx.t[0] = p->unk34.vx - g_BattleViewOrigin.vx;
+    mtx.t[1] = -g_BattleViewOrigin.vy;
+    mtx.t[2] = p->unk34.vz - g_BattleViewOrigin.vz;
     CompMatrix(pIn, &mtx, &mtx);
     pOut->t[0] = mtx.t[0];
     pOut->t[1] = mtx.t[1];

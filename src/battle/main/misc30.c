@@ -186,7 +186,7 @@ extern void SpriteApplyMovementStep(BattleActorSprite* pSprite);
 extern void SpritePlayAnimation(BattleActorSprite* pSprite, s32 arg1);
 void BattleActorTickAnimScript(AnimTask* pTask);
 void BattleActorDrawProjected(AnimTask* pTask);
-void BattleFreeActorAnimTask(AnimTask* pTask);
+void BattleFreeActorAnimTask(void* pArg);
 extern void SpriteSetDirection(BattleActorSprite* pSprite, s16 arg1);
 extern void SpriteApplyVerticalStep(BattleActorSprite* pSprite);
 extern s16 BattleAngleToPoint(BattleActorSprite *p0, BattleActorSprite *p1);
@@ -951,28 +951,21 @@ void BattleActorDrawProjected(AnimTask* pTask) {
     }
 }
 
-void BattleFreeActorAnimTask(AnimTask* pTask) {
-    AnimTask* pSelf;
+void BattleFreeActorAnimTask(void* pArg) {
+    AnimTask* pTask = pArg;
     SpriteData* pSprite;
-    SpriteData* pSpriteCopy;
-    SpriteData* pLoadSprite;
-    WorkListEntry* pTaskEntry2;
     void* pBlock;
 
-    pSelf = pTask;
-    pSprite = &pSelf->spriteData;
-    pSpriteCopy = pSprite;
-    pLoadSprite = pSpriteCopy;
-    pBlock = pLoadSprite->pBase->pFramesData;
+    pSprite = &pTask->spriteData;
+    pBlock = pSprite->pBase->pFramesData;
     if (pBlock != NULL) {
         HeapFree(pBlock);
     }
-    pTaskEntry2 = &pSelf->task2;
-    WorkListsRemoveEntriesForData(pSelf);
-    SpriteAnimFrameListRemove(pLoadSprite);
-    WorkListRemoveTask(pTaskEntry2);
-    TimerWorkListRemoveTask(pSelf);
-    HeapFree(pSelf);
+    WorkListsRemoveEntriesForData(pTask);
+    SpriteAnimFrameListRemove(pSprite);
+    WorkListRemoveTask(&pTask->task2);
+    TimerWorkListRemoveTask(pTask);
+    HeapFree(pTask);
 }
 
 void BattleActorTickAnimScript(AnimTask* pTask) {

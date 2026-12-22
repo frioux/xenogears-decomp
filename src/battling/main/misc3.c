@@ -717,28 +717,17 @@ typedef struct {
 extern BattleSlotGauge g_BattleSlotGauges[];
 
 void BattleUpdateSlotGaugeDisplay(BattleActor* p) {
-    u32 flags;
-    s32 prod;
     BattleActionData* pActionData;
 
     p->stepDistance = 0;
     p->movePhase = 0;
     if (BattleGetScreenMode() != 7) {
-        flags = p->flags;
-        flags &= 0xFFFF7FFF;
-        flags &= ~2;
-        p->flags = flags;
+        ((ActorFlagBits*)&p->flags)->unk15 = 0;
+        ((ActorFlagBits*)&p->flags)->unk1 = 0;
     }
-    // the do-block keeps the BATTLE_ACTOR_FLAG_PLAYER2 test out of the mult shadow
-    do {
-        prod = p->moveSpeedBase * g_BattleMotionSpeedScale;
-        flags = p->flags;
-        flags &= ~0x80000;
-        p->flags = flags;
-        p->moveSpeed = prod >> 8;
-    } while (0);
-    flags &= BATTLE_ACTOR_FLAG_PLAYER2;
-    if (!flags) {
+    p->moveSpeed = p->moveSpeedBase * g_BattleMotionSpeedScale >> 8;
+    ((ActorFlagBits*)&p->flags)->unk19 = 0;
+    if (!(p->flags & BATTLE_ACTOR_FLAG_PLAYER2)) {
         BattleSetTextCursor(0x28, 0x28);
     } else {
         BattleSetTextCursor(0xF0, 0x28);
@@ -1079,12 +1068,8 @@ extern s32 BattleCheckValueAboveScaledMax(BattleActor* p, s32 v);
 extern void BattlePlaySoundEffectById(s32 arg);
 
 /* Non-void return type with bare returns: as void gcc fills the beq delay slots
-   that retail leaves as nop. The two volatile flag stores are load-bearing: each
-   one stops gcc from forwarding the stored word into the next flags read, which
-   is why retail reloads 0xD0 three times here (99.06% without them). */
+   that retail leaves as nop. */
 s32 BattleUpdateActorStatus(BattleActor* p) {
-    u32 flags;
-
     if (p->flashTimer != 0) {
         p->flashTimer -= 0x10;
     }
@@ -1097,7 +1082,7 @@ s32 BattleUpdateActorStatus(BattleActor* p) {
     if (p->stateTimer != 0) {
         p->stateTimer--;
     } else {
-        p->flags &= ~0x1000;
+        ((ActorFlagBits*)&p->flags)->modelChange = 0;
     }
     if (p->moveReentryTimer != 0) {
         p->moveReentryTimer--;
@@ -1109,7 +1094,7 @@ s32 BattleUpdateActorStatus(BattleActor* p) {
         p->moveEndTimer--;
     } else {
         p->moveFrameCount = 0;
-        p->flags = (p->flags & ~BATTLE_ACTOR_MOVE_DIR_MASK) | BATTLE_ACTOR_MOVE_DIR_STOP;
+        ((ActorFlagBits*)&p->flags)->moveDir = BATTLE_ACTOR_MOVE_DIR_STOP >> 20;
     }
     if (p->actionPhaseTimer != 0) {
         p->actionPhase = 4;
@@ -1155,22 +1140,21 @@ s32 BattleUpdateActorStatus(BattleActor* p) {
             p->state &= ~1;
         }
     }
-    flags = p->flags;
-    if (flags & 0x800) {
+    if (((ActorFlagBits*)&p->flags)->unk11) {
         switch (p->savedModelIndex) {
         case 9:
             if (p->moveTimer == 0) {
-                p->flags = flags | 0x400;
+                ((ActorFlagBits*)&p->flags)->unk10 = 1;
             }
             break;
         case 0xF:
             if (p->actionPhase != 4) {
-                p->flags = flags | 0x400;
+                ((ActorFlagBits*)&p->flags)->unk10 = 1;
             }
             break;
         case 2:
             if (p->state & 2) {
-                p->flags = flags | 0x400;
+                ((ActorFlagBits*)&p->flags)->unk10 = 1;
             }
             break;
         }
@@ -1205,17 +1189,14 @@ s32 BattleUpdateActorStatus(BattleActor* p) {
     }
     p->gaugeLevel = 0;
     p->gaugeDrain = 0;
-    if (g_BattleMode != 4 && p->gaugeValue == 0 && g_BattleMode != 6 && !(p->flags & 0x800000)) {
-        // probably a macro's body: the flags are read again after the block
-        do {
-            p->modelIndex = 0xD;
-            p->prevPartIndex = BATTLE_PART_INDEX_NONE;
-            p->flags |= 0x1000;
-            p->state = 5;
-            p->actionPhase = 0;
-            p->flags |= 0x400;
-            p->vy -= 0x50;
-        } while (0);
+    if (g_BattleMode != 4 && p->gaugeValue == 0 && g_BattleMode != 6 && !((ActorFlagBits*)&p->flags)->unk23) {
+        p->modelIndex = 0xD;
+        p->prevPartIndex = BATTLE_PART_INDEX_NONE;
+        ((ActorFlagBits*)&p->flags)->modelChange = 1;
+        p->state = 5;
+        p->actionPhase = 0;
+        ((ActorFlagBits*)&p->flags)->unk10 = 1;
+        p->vy -= 0x50;
         if (p->flags & 0x8000000) {
             p->pushVx -= rcos(g_BattleFacingAngle) >> 9;
             p->pushVz -= rsin(g_BattleFacingAngle) >> 9;
@@ -1223,7 +1204,7 @@ s32 BattleUpdateActorStatus(BattleActor* p) {
             p->pushVx += rcos(g_BattleFacingAngle) >> 9;
             p->pushVz += rsin(g_BattleFacingAngle) >> 9;
         }
-        p->flags |= 0x800000;
+        ((ActorFlagBits*)&p->flags)->unk23 = 1;
         BattleUpdateControllerActuator(p, 0x14);
         p->movePhase = 0;
     }
@@ -1402,7 +1383,6 @@ extern u8 g_BattleCameraLerpFrames;
 
 void BattleUpdateActorState(BattleActor* p) {
     u8* pEntry;
-    u32 flags;
     s32 flag;
 
     if (p->state == 5) {
@@ -1417,11 +1397,11 @@ void BattleUpdateActorState(BattleActor* p) {
         BattleResetMessageQueue(p);
         return;
     }
-    p->flags &= ~1;
+    ((ActorFlagBits*)&p->flags)->unk0 = 0;
     if (p->actionWaitTimer != 0) {
         BattleResetMessageQueue(p);
     }
-    if (p->flags & 0x800) {
+    if (((ActorFlagBits*)&p->flags)->unk11) {
         if (p->actionPhase != 4) {
             p->actionPhase = 0;
         }
@@ -1445,12 +1425,11 @@ void BattleUpdateActorState(BattleActor* p) {
                 if (pEntry[0] != 0) {
                     p->modelIndex = pEntry[0] + 0x12;
                     p->prevPartIndex = BATTLE_PART_INDEX_NONE;
-                    flags = p->flags | 0x1000;
-                    p->flags = flags;
+                    ((ActorFlagBits*)&p->flags)->modelChange = 1;
                     if (pEntry[1] != 0) {
                         flag = 1;
                     }
-                    p->flags = flags | 1;
+                    ((ActorFlagBits*)&p->flags)->unk0 = 1;
                     p->actionPhase = 2;
                     p->pActionEntry = pEntry;
                     p->gaugePercent = p->pActionData->points[p->actionIndex] * p->pActionData->scale / BATTLE_PERCENT_SCALE;
@@ -1467,17 +1446,16 @@ void BattleUpdateActorState(BattleActor* p) {
             if (p->actionWaitTimer == 0 && p->pActionData->percent != 0 && p->typeId != 0x29) {
                 if (p->state & 2) {
                     p->modelIndex = 4;
+                    p->prevPartIndex = BATTLE_PART_INDEX_NONE;
+                    ((ActorFlagBits*)&p->flags)->modelChange = 1;
                 } else {
                     p->modelIndex = 3;
+                    p->prevPartIndex = BATTLE_PART_INDEX_NONE;
+                    ((ActorFlagBits*)&p->flags)->modelChange = 1;
                 }
-                p->prevPartIndex = BATTLE_PART_INDEX_NONE;
-                p->flags |= 0x1000;
-                // empty loop is a scheduling boundary: without it gcc hoists the
-                // constant above the flags read-modify-write (levers.md, round 433)
-                do { } while (0);
                 flag = 1;
                 p->actionPhase = 2;
-                p->flags |= 1;
+                ((ActorFlagBits*)&p->flags)->unk0 = 1;
             }
             break;
         case 4:
@@ -1495,7 +1473,7 @@ void BattleUpdateActorState(BattleActor* p) {
         case 5:
             p->modelIndex = 0xF;
             p->prevPartIndex = BATTLE_PART_INDEX_NONE;
-            p->flags |= 0x1000;
+            ((ActorFlagBits*)&p->flags)->modelChange = 1;
             BattlePlayActorSoundPair((u8*)p, 0xE, p, 2);
             p->actionPhaseTimer = 6;
             p->actionPhase = 4;
@@ -1503,18 +1481,18 @@ void BattleUpdateActorState(BattleActor* p) {
         }
     }
     p->animSpeedBonus = 0;
-    p->flags &= ~4;
+    ((ActorFlagBits*)&p->flags)->unk2 = 0;
     switch (p->state) {
     case 0:
         p->targetAngle = 0;
         switch (p->actionPhase) {
         case 0:
-            if (p->flags & 2) {
+            if (((ActorFlagBits*)&p->flags)->unk1) {
                 p->modelIndex = 0x11;
-                if ((p->flags & 0x38) == 0x10) {
-                    p->flags |= 4;
+                if (((ActorFlagBits*)&p->flags)->unk3 == 2) {
+                    ((ActorFlagBits*)&p->flags)->unk2 = 1;
                 } else {
-                    p->flags = (p->flags & ~0x38) | ((((p->flags >> 3) & 7) + 1) & 7) << 3;
+                    ((ActorFlagBits*)&p->flags)->unk3++;
                 }
             } else {
                 p->modelIndex = 0;
@@ -1548,7 +1526,7 @@ void BattleUpdateActorState(BattleActor* p) {
         }
         p->angleOffset = BattleStepAngleToward(p->angleOffset, p->targetAngle, BATTLE_ANGLE_STEP_PER_FRAME);
         if ((p->flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) == 0x20000000 && !(p->typeFlags & 2)) {
-            p->flags &= ~0x8000;
+            ((ActorFlagBits*)&p->flags)->unk15 = 0;
         }
         break;
     case 2:
@@ -1578,7 +1556,7 @@ void BattleUpdateActorState(BattleActor* p) {
                 p->stepDistance *= 2;
                 p->animSpeedBonus *= 2;
             } else {
-                p->flags &= ~0x8000;
+                ((ActorFlagBits*)&p->flags)->unk15 = 0;
                 p->stateFlags |= 0x40;
             }
             if (g_BattleCameraLerpFrames >= 2) {
@@ -1587,7 +1565,7 @@ void BattleUpdateActorState(BattleActor* p) {
         }
     }
     if (p->state == 0 || (p->stateFlags & 0x40)) {
-        p->flags &= ~0x8000;
+        ((ActorFlagBits*)&p->flags)->unk15 = 0;
     }
 }
 

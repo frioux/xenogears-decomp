@@ -644,24 +644,13 @@ int FieldScriptVMGetVariableValue(int index) {
     }
 }
 
-// The dead second test is what keeps the shift in its own register: a plain store coalesces
-// both shifts onto $a0 (a global.c allocno tie), while here the same store in two branches
-// gcc cross-jumps away emits no branch and leaves the shift to $a2.
+// The counterpart of FieldScriptVMGetVariableValue. A signed and an unsigned store are the same
+// instruction, so the compiler drops the test of the sign bit.
 void FieldScriptMemoryWriteU16(int index, int value) {
-    u_short uValue;
-    int nOffset;
-    int nStoreOffset;
-
-    uValue = value;
-    nOffset = index >> 1;
-    if (uValue) {
-        g_FieldScriptMemory[index >> 1] = uValue;
-    } else if (index || nStoreOffset) {
-        nStoreOffset = nOffset;
-        g_FieldScriptMemory[nStoreOffset] = uValue;
+    if (!(g_FieldCurScriptFile->signBits[index >> 6] & (1 << ((index >> 1) & 0x1F)))) {
+        ((s16*)g_FieldScriptMemory)[index >> 1] = value;
     } else {
-        nStoreOffset = nOffset;
-        g_FieldScriptMemory[nStoreOffset] = uValue;
+        g_FieldScriptMemory[index >> 1] = value;
     }
 }
 

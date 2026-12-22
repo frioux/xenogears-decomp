@@ -190,46 +190,42 @@ s16 (*BattleGetAngleOffsetFunction(s32 arg0))(s16 angle, s16 divisor, s16 base) 
     return BattleOffsetBySin;
 }
 
-// Resets an actor's script state and points it at its action tables. The stores are one
-// statement group, as a reset macro would expand (lib_gear func_801E3534 is the twin).
+// Resets an actor's script state and points it at its action tables.
+// (lib_gear func_801E3534 is the twin).
 void func_800AA898(BattleActor *pActor, s32 arg1, s32 arg2, s32 arg3) {
-    s16 negOne = -1;
-
-    do {
-        pActor->blockTag = 0xFFFF;
-        pActor->parentActorSlot = 0xFF;
-        pActor->depthShade = 0x6B;
-        pActor->pActionTable = arg2;
-        pActor->pBuffer = 0;
-        pActor->actionValue = 0;
-        pActor->pActionTableLow = arg3;
-        pActor->pActionTableHigh = 0;
-        pActor->commandCount = 0;
-        pActor->stepIndex = negOne;
-        pActor->followTargetId = 0;
-        pActor->unk35 = 0;
-        pActor->useScaledMatrices = 0;
-        pActor->isBusy = 0;
-        pActor->savedActorMask = negOne;
-        pActor->rotOffset[0] = 0;
-        pActor->rotOffset[1] = 0;
-        pActor->rotOffset[2] = 0;
-        pActor->rotStep[0] = 0;
-        pActor->rotStep[1] = 0;
-        pActor->rotStep[2] = 0;
-        pActor->posOffset[0] = 0;
-        pActor->posOffset[1] = 0;
-        pActor->posOffset[2] = 0;
-        pActor->posStep[0] = 0;
-        pActor->posStep[1] = 0;
-        pActor->posStep[2] = 0;
-        pActor->posX = 0;
-        pActor->posY = 0;
-        pActor->posZ = 0;
-        pActor->moveDistance = 1;
-        pActor->skipGroundSnap = 0;
-        pActor->groundTriangleIndex = negOne;
-    } while (0);
+    pActor->pActionTable = arg2;
+    pActor->pBuffer = 0;
+    pActor->actionValue = 0;
+    pActor->pActionTableLow = arg3;
+    pActor->pActionTableHigh = 0;
+    pActor->commandCount = 0;
+    pActor->stepIndex = -1;
+    pActor->followTargetId = 0;
+    pActor->unk35 = 0;
+    pActor->useScaledMatrices = 0;
+    pActor->isBusy = 0;
+    pActor->savedActorMask = -1;
+    pActor->blockTag = 0xFFFF;
+    pActor->parentActorSlot = 0xFF;
+    pActor->depthShade = 0x6B;
+    pActor->rotOffset[0] = 0;
+    pActor->rotOffset[1] = 0;
+    pActor->rotOffset[2] = 0;
+    pActor->rotStep[0] = 0;
+    pActor->rotStep[1] = 0;
+    pActor->rotStep[2] = 0;
+    pActor->posOffset[0] = 0;
+    pActor->posOffset[1] = 0;
+    pActor->posOffset[2] = 0;
+    pActor->posStep[0] = 0;
+    pActor->posStep[1] = 0;
+    pActor->posStep[2] = 0;
+    pActor->posX = 0;
+    pActor->posY = 0;
+    pActor->posZ = 0;
+    pActor->moveDistance = 1;
+    pActor->skipGroundSnap = 0;
+    pActor->groundTriangleIndex = -1;
 }
 
 // Appends one command byte to the actor's pending command queue, or, when the

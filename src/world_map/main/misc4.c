@@ -209,7 +209,7 @@ extern s32 g_WorldMapFadeLevel;
 extern s32 g_WorldMapCameraHeight;
 extern s32 g_WorldMapRotationMatrixValid;
 extern void WorldMapInitSpriteGroupSprites(s32, void *, s32);
-extern void WorldMapSetupPrimTemplates(WorldMapEntry *, POLY_FT4 *, s32);
+extern int WorldMapSetupPrimTemplates(WorldMapEntry *, POLY_FT4 *, s32);
 extern u8 *g_MenuSedsFile;
 extern void WorldMapWrapPosition(void *);
 extern s32 func_80093A5C(s32, s32);
@@ -362,20 +362,19 @@ void WorldMapExitToMap10E(void) {
 }
 s32 WorldMapResetActorSlotWithSound(s32 index) {
     WorldMapActor *p;
-    u8 *q;
 
-    p = g_WorldMapSlots;
+    p = g_WorldMapSlots + index;
     g_WorldMapFadeLevel = WORLD_MAP_FADE_LEVEL_BASE;
     g_WorldMapCameraHeight = WORLD_MAP_CAMERA_HEIGHT_BASE;
-    q = g_MenuSedsFile;
-    p = p + index;
     p->state = 0;
     p->unk58 = 0;
-    // do/while block makes cc1 schedule these stores after the actor cluster
-    do { p->unk54 = 0; p->unk50 = 0; g_WorldMapCameraRot->vz = 0; g_WorldMapCameraRot->vy = 0; } while (0);
+    p->unk54 = 0;
+    p->unk50 = 0;
+    g_WorldMapCameraRot->vz = 0;
+    g_WorldMapCameraRot->vy = 0;
     g_WorldMapCameraRot->vx = 0;
     g_WorldMapRotationMatrixValid = 1;
-    SoundPlaySoundEffectOnFreePair((((u16 *)q)[0xA] << 16) | 0xA4);
+    SoundPlaySoundEffectOnFreePair((((u16 *)g_MenuSedsFile)[0xA] << 16) | 0xA4);
     p->stateTimer = 24;
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
@@ -1327,7 +1326,8 @@ s32 func_80079778(s32 index) {
 }
 
 
-void WorldMapSetupPrimTemplates(WorldMapEntry *pEntry, POLY_FT4 *pPrim, s32 count) {
+// Returns nothing, but is not void: its caller func_8007FC8C is compiled against an int result.
+int WorldMapSetupPrimTemplates(WorldMapEntry *pEntry, POLY_FT4 *pPrim, s32 count) {
     s32 i;
 
     for (i = 0; i < count; i++) {

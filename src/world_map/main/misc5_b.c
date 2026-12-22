@@ -208,7 +208,7 @@ extern void WorldMapInitGroup16Actor(void);
 extern void WorldMapUpdateGroup16Actor(void);
 extern void WorldMapEnterNop(void);
 extern void WorldMapUpdateFrameWithParticles(void);
-extern void WorldMapSetupPrimTemplates(void *pBlock, s32 arg, s32 arg2);
+extern int WorldMapSetupPrimTemplates(void *pBlock, s32 arg, s32 arg2);
 
 // partial view of the scratchpad: the position handed to the sprite-group calls
 typedef struct {

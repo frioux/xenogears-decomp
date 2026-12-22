@@ -491,7 +491,9 @@ typedef struct {
 // and pScript used before it, the copy lands exactly where retail has it (but then pCfg and pScript
 // swap s0/t1). Needed: a use of pScript between the calls that survives cse while pCfg is copied
 // first. Ruled out: 1800 position/source mixes of base, all positions of the pCfg copy, loop notes
-// at every statement, a second config or cursor variable for loop 2.
+// at every statement, a second config or cursor variable for loop 2, a void* or Misc14AnimCfg*
+// parameter with its own cursor, chained assignments, and identical if/else arms around every run of
+// statements up to the first loop (5 differing lines at best).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008B13C);
 #else

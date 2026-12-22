@@ -456,7 +456,7 @@ extern u16 D_8009AD40[];
 // and the near block's y0 shift order are all that is left; k and l stay one variable each (split
 // per block is worse). Writing the tile address as i * sizeof(T) + (s32)buf fixes one addu order.
 // Ruled out: xy locals scoped to the block, nine spellings of the near block, cx/cz updated in
-// place.
+// place, xy as two 8-byte pairs or an array of four (they go to the stack), as unions or as long.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc9", func_80086798);
 #else

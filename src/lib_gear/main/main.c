@@ -3230,46 +3230,42 @@ s16 (*LibGearGetInterpolationFunc(s32 type))(s16, s16, s16) {
     }
 }
 
-// Resets a model's script state and points it at its animation tables. The stores are one
-// statement group, as a reset macro would expand (battle/misc24 func_800AA898 is the twin).
+// Resets a model's script state and points it at its animation tables.
+// (battle/misc24 func_800AA898 is the twin).
 void func_801E3534(Model* pModel, s32 arg1, u32 arg2, u32 arg3) {
-    s16 negOne = -1;
-
-    do {
-        pModel->objectType = 0xFFFF;
-        pModel->parentModelSlot = 0xFF;
-        pModel->depthShade = 0x6B;
-        pModel->pAnimTable = (u32*)arg2;
-        pModel->pSecondaryWad = 0;
-        pModel->animValue = 0;
-        pModel->pEntryTableLow = (Temp7**)arg3;
-        pModel->pEntryTableHigh = NULL;
-        pModel->commandCount = 0;
-        pModel->frame = negOne;
-        pModel->sourceModelSlot = 0;
-        pModel->unk35 = 0;
-        pModel->useScaledMatrices = 0;
-        pModel->isBusy = 0;
-        pModel->animationBitMask = negOne;
-        pModel->rotOffset[0] = 0;
-        pModel->rotOffset[1] = 0;
-        pModel->rotOffset[2] = 0;
-        pModel->rotStep[0] = 0;
-        pModel->rotStep[1] = 0;
-        pModel->rotStep[2] = 0;
-        pModel->posOffset[0] = 0;
-        pModel->posOffset[1] = 0;
-        pModel->posOffset[2] = 0;
-        pModel->posStep[0] = 0;
-        pModel->posStep[1] = 0;
-        pModel->posStep[2] = 0;
-        pModel->posX = 0;
-        pModel->posY = 0;
-        pModel->posZ = 0;
-        pModel->moveDistance = 1;
-        pModel->skipGroundSnap = 0;
-        pModel->groundTriangleIndex = negOne;
-    } while (0);
+    pModel->pAnimTable = (u32*)arg2;
+    pModel->pSecondaryWad = 0;
+    pModel->animValue = 0;
+    pModel->pEntryTableLow = (Temp7**)arg3;
+    pModel->pEntryTableHigh = NULL;
+    pModel->commandCount = 0;
+    pModel->frame = -1;
+    pModel->sourceModelSlot = 0;
+    pModel->unk35 = 0;
+    pModel->useScaledMatrices = 0;
+    pModel->isBusy = 0;
+    pModel->animationBitMask = -1;
+    pModel->objectType = 0xFFFF;
+    pModel->parentModelSlot = 0xFF;
+    pModel->depthShade = 0x6B;
+    pModel->rotOffset[0] = 0;
+    pModel->rotOffset[1] = 0;
+    pModel->rotOffset[2] = 0;
+    pModel->rotStep[0] = 0;
+    pModel->rotStep[1] = 0;
+    pModel->rotStep[2] = 0;
+    pModel->posOffset[0] = 0;
+    pModel->posOffset[1] = 0;
+    pModel->posOffset[2] = 0;
+    pModel->posStep[0] = 0;
+    pModel->posStep[1] = 0;
+    pModel->posStep[2] = 0;
+    pModel->posX = 0;
+    pModel->posY = 0;
+    pModel->posZ = 0;
+    pModel->moveDistance = 1;
+    pModel->skipGroundSnap = 0;
+    pModel->groundTriangleIndex = -1;
 }
 
 

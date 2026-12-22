@@ -166,7 +166,7 @@ extern u16 g_WorldMapFadeIds[];
 extern u16 g_WorldMapFadeFrameCounts[];
 extern s32 g_WorldMapRotationMatrixValid;
 extern s32 g_WorldMapFadeLevel;
-extern void WorldMapSetupPrimTemplates(WorldMapEntry *pEntry, POLY_FT4 *pPrim, s32 count);
+extern int WorldMapSetupPrimTemplates(WorldMapEntry *pEntry, POLY_FT4 *pPrim, s32 count);
 extern s32 g_WorldMapCameraHeight;
 extern SoundFile *g_MenuSedsFile;
 extern s16 g_NextMapId;
