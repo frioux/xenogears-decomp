@@ -667,139 +667,21 @@ extern Misc14ModelPart *BattleCreateModelPart(void);
 extern void BattleAttachModelPart(Misc14ModelPart *pPart, ModelPart *pModelPart);
 extern void func_8008B13C(u8 *pScript, Misc14Anim *pAnim, Misc14ModelNode *pNode);
 
-// Best attempt: objdiff 92.87%, 580 bytes / 145 insns against retail's 592 / 148 (round 510
-// permuter spelling; the 91.16 body described below is the same code in the typed form).
-// Everything matches except WHICH of two long-lived values gets $s4: retail spills
-// the script table to 0x18(sp) and keeps the model data in $s4, gcc spills the model
-// data to 0x10(sp) and keeps the script table in $s5. The prologue/epilogue (frame
-// 0x58, ten saves at 0x30..0x54), the whole first loop and the second loop's tail
-// are byte-identical, so this is one spill choice; it costs the `lw a3,0x10(sp)`
-// reload at the BattleAttachModelPart base and one more before the first call.
-// Retail also reloads the spilled table twice (`lw a3,0x18(sp)` for the null test,
-// `lw s4,0x18(sp)` in the loop preheader) and reaches the loop with
-// `move s0,a1` (pAnim held in $a1 up to the preheader), so its 3 extra instructions
-// are all consequences of the same spill.
-// Load-bearing spellings, keep them:
-//  - pDesc[i] instead of pDesc++ (with the pointer form gcc's combine_givs
-//    re-bases the induction register and every displacement shifts by 0x12);
-//  - the argument is a Misc14Reloc (misc10's func_80084C88 passes its pData
-//    straight in): pPartList / pModelData / pPointerList are {count, 0x10-byte part
-//    descriptors}, the 0x38-byte model part records and {count, script pointers};
-//  - the six halfword stores are the node's rotation (0x44) then sourcePos (0x2C)
-//    from six u16 descriptor fields;
-//  - `pAnim->pConfig = NULL;` for the null script, with `pAnim++` after the if/else.
-// Round 478 (four scored runs, none better than 91.16):
-//  - the script table declared INSIDE the `if (pBlock->pPointerList != NULL)` block:
-//    85.38 / 584 - gcc then keeps pBlock live to re-read the field and the whole
-//    prologue rotates, so the top-of-function load retail has is not reachable that
-//    way;
-//  - a separate `Misc14Anim *pEntry` cursor for the second loop: 90.01 / 576 -
-//    gcc coalesces it into $s0 with no `move s0,a1`, one instruction FEWER than the
-//    park, so retail's a1-to-s0 chain is not source-reachable by naming the cursor;
-//  - preset screen on this body: gcc-2.7.2-cdk 90.34, gcc-2.6.0 does not compile
-//    it, so the unit stays Default (do not switch on this function's account).
-// Round 510: un-parked and re-measured 91.16 / 580 / 145, then found a better
-// candidate and three facts:
-//  - dropping the `pParts` local (writing `((Misc14PartSet *)pBlock->pPartList)`
-//    twice at entry) is byte-identical 91.16 / 580 / 145, and so is declaring
-//    `pScripts` FIRST (pScripts, pModelData, pParts): entry register pressure and
-//    pseudo order are neither of them what picks the spill victim;
-//  - typing the model data pointer as ModelFileHeader* and writing retail's real
-//    field access `&pModel->modelParts[pDesc[i].modelIndex]` - include/system/model.h
-//    already has numModelParts at 0x0 and modelParts[0] at 0x10 and ModelPart is
-//    0x38, so that IS the original source's spelling - measures 91.16 / 580: cc1
-//    hoists `pModel + 0x10` into a loop-invariant pseudo and addresses the elements
-//    off that, which is where the `addiu a1,a1,16` (and the base register) go
-//    (re-measured round 523, see below);
-//  - the 92.87 body is the same address spelled
-//    `pModelData - (-((pDesc[i].modelIndex * 0x38) - -0x10))`, found by a 3-minute
-//    permuter run (base=1212 best=918, 1265 iterations). What it buys is not the
-//    arithmetic but the SLOT ORDER of the two spills: gcc hoists the loop-invariant
-//    `pModelData + 0x10` into its own pseudo, spills that to 0x18(sp) (retail's slot
-//    for the script table) and puts pNode in 0x10(sp) (retail's slot for pNode), so
-//    the prologue, the first loop's stores and the whole tail line up - at the price
-//    of retail's `addiu a1,a1,16`, which the hoist folds into the base.
-// Round 523 (redo lane): re-measured the parked body at 92.87 / 580 / 145, then
-// spelled the attach argument `pModelData + (pDesc[i].modelIndex * 0x38 + 0x10)`,
-// which DOES give retail's inner-loop arithmetic exactly - `sll/subu/sll`,
-// `addiu a1,a1,16`, `addu a1,base,a1` with no hoisted +0x10 - and measures
-// 91.16 / 580 / 145: gcc then spills the RAW model data pointer to 0x10(sp)
-// (`sw a3,16(sp)` at entry, `lw a3,16(sp)` every iteration before the attach) and
-// still keeps the script table in $s5. So the arithmetic half of the residual is
-// reachable and the remaining wall is purely the allocator's spill victim: retail
-// gave the register to a value with 3 static refs (load at entry, the
-// ModelResolvePointers argument, one in-loop addu) over one with 7 (four count
-// loads, the null test, the cursor), which no source spelling tried in rounds
-// 478/510/523 reproduces. A 4-minute permuter run from the 92.87 body this round
-// found nothing (base=918 best=918, 2033 iterations), so this is not a scheduling
-// or temporary-count question either. The 3 missing instructions are all the same
-// spill: two reloads of the table and retail's `move s0,a1` pAnim chain.
-// Do not re-route this function without a cc1 whose spill choice differs.
-// Round 564 redo: re-measured 92.87 / 580 / 145 (retail 592 / 148), unchanged. Two spellings
-// measured dead this round, keep the park: (1) the two findings above COMBINED - retail's inner
-// arithmetic `pModelData + (pDesc[i].modelIndex * 0x38 + 0x10)` with pScripts declared first -
-// is 91.16 / 580 / 145 and spills TWO values (pModelData to 0x10(sp), pNode to 0x18(sp)) against
-// retail's two (pNode 0x10, pScripts 0x18), so the arithmetic half costs a spill slot and the
-// declaration order is irrelevant (as round 510 measured); (2) splitting the HeapAlloc result
-// into a `void *pBuffer` plus `pAnim = pBuffer` to force retail's `move s0,a1` chain is 91.72 /
-// 576 / 144 - gcc coalesces the two pseudos and one instruction disappears the other way. The
-// residual stays what round 523 named: retail gave the callee-saved register to pModelData
-// (3 refs, one of them in loop 1) and kept pScripts (7 refs) in memory, and no source shape
-// flips that.
-// Round 578 redo, NEW BEST 93.14 / 580 / 145 (retail 592 / 148; was 92.87). The one lever that moved it is lever 1, a BLOCK BOUNDARY: wrap the BattleSetNodeModelPart call in the first loop as "do { BattleSetNodeModelPart(pPart, pModelPart); } while (0);" (found by a 4-minute permuter run, base 918 -> 893 on its own metric, 93.14 / 580 / 145 confirmed here). It does not touch the spill residual; it fixes the OTHER hunk: retail's 'move s0,v0' (the BattleCreateModelPart result) comes BEFORE 'move a0,s1', and the barrier is what puts it there. Keep it.
-// Still open, unchanged from the note above: the spill pair. Ours keeps pScripts in $s5 and spills the loop-invariant 'pModelData + 0x10' (addiu in the preheader, 0x18(sp)); retail spills pScripts to 0x18(sp) and keeps the model base in $s4, adding 0x10 per iteration. Spellings measured against that this round, all worse: base named as a local in both the typed (ModelFileHeader::modelParts) and u8* forms, 92.23 / 576 / 144 (the named base itself becomes the 0x10(sp) spill and the body loses an instruction); the full permuter-best body of this run (base taken through '&pModelData', a u16* position local, 2*(2*count)) is 90.24 / 596 / 149 in objdiff even though the permuter scored it 867 - its metric and objdiff's fuzzy % disagree on that shape, and the '&local' construct is not source a programmer would write, so it was rejected.
-// The function has 11 long-lived values for 9 callee-saved registers and two must spill; retail's pick is pScripts + pNode and no spelling yet makes gcc pick the same pair.
-// Round 637 redo: re-measured 93.14 / 580 / 145 (retail 592 / 148), unchanged, and read gcc own allocator dump (cc1 -dg on the built .i). The new fact is WHICH value is spilled: pModelData itself DOES get a callee-saved register (dump "81 in 17"), and the spilled pseudo is the DERIVED "pModelData + 0x10" that combine canonicalises out of the address (insn 419 addiu s1,s1,16 + insn 445 sw to 24(sp), reloaded into caller-saved a3 every iteration), where retail has no such pseudo (its +0x10 stays on the index side) and spills pScripts instead. So the two reachable spellings are "derived pseudo spilled" (this body, 580 / 145) and "raw pointer spilled" (the round 523 / 564 index-side forms, 576 / 144, 91-92%): with either, gcc prefers pScripts 7 tail refs to the model-data value, and no spelling reached in rounds 478-637 flips it.
-// Measured dead this round: volatile Misc14ScriptTable *pScripts (forces retail 24(sp) slot and its reloads, 90.94 / 588 / 147); declaration reorder (count/pDesc before pScripts, a different pseudo numbering) is BYTE-IDENTICAL to this park; presets gcc-2.6.0 92.50, 2.7.2-cdk 92.18, -O3 does not compile the unit, -G0 identical 93.14 (the function touches no globals).
-// A do-while barrier cannot move this residual: the spilled set is a global-alloc priority decision over the whole function, not a block-shape one, which is why the BattleSetNodeModelPart barrier bought the move order only. Do not re-route without a compiler whose spill pick differs.
-// Round 661 redo: un-parked and re-measured 93.14 / 580 bytes / 145 insns (retail 592 / 148), i.e. the round-578 best, unchanged. There is no untried spelling left to reach from here, so the park stands: the three missing instructions are (1) retail's 'lw v0,8(v0)' + 'sw v0,24(sp)' of pScripts at entry and its 'lw s4,24(sp)' reload before the tail loop, (2) retail's 'move s8,fp'/'move s5,s8' pairing in loop 1 (ours keeps the list in s4), and (3) retail's 'lw a3,24(sp)/beqz a3' tail guard reloading pScripts. Ours instead derives 'pModelData + 0x10' in the preheader, spills it to 24(sp) and reloads it per iteration, keeping pScripts live in $s5 - the exact spill-pick flip rounds 523/564/637 already measured dead from both directions (derived-pseudo spilled 580/145 here, raw-pointer spilled 576/144 at 91-92). Round 661 retried nothing new by hand: lever.py was re-read for the residual (g-which-four-invariants-are-hoisted, a-call-free-single-block-temp-in-t0-is-a-compiler-trait) and neither applies - the saved set here is a global_alloc priority decision over 11 long-lived values for 9 callee-saved registers, already probe-dumped with cc1 -dg in round 637. Do not re-route without a cc1 whose spill pick differs.
-// Lane redo: re-parked after re-measuring 93.14 / 580 / 145, byte-identical diff to round 661. Two facts pinned this round: (1) the compiled frame is $sp,88 vars=32 regs=10/0 args=16 - the SAME frame and the SAME nine callee-saved registers as retail, so the register COUNT is not the residual, exactly one hand-out differs; (2) the hand-out is pModelData -> $s1 (dead after the preheader, $s1 then reused for pPart), pScripts -> $s5, and the derived 'pModelData+0x10' spilled to 0x18(sp), where retail holds pModelData in $s4 (live through loop 1, adding 0x10 per iteration on the index side) and spills pScripts to its own 0x18(sp). So the residual is one swap in global_alloc's ranking of a 3-ref value against a 7-ref one, and both reachable states are measured: keep pScripts and spill the derived base (this body, 580/145), or keep pScripts and spill the raw pointer via the index-side +0x10 (round 523, 576/144, 91.16). No untried source axis is left - a spelling sweep cannot move global_alloc, and 2.6.0 / 2.7.2-cdk / -O3 / -G0 were all measured dead in rounds 637/661.
-// Round 702 redo: un-parked, read the whole first diff (no COMPILE FAILED), re-measured 93.14% / 580 bytes / 145 insns (retail 592 / 148) - park unchanged, 59 differing lines, all of them the pScripts/pModelData hand-out of the 11 long-lived values over 9 callee-saved registers.
-// Residual named: retail keeps pModelData in $s4 (live through loop 1 as the 'addu a1,s4,a1' base, with the +0x10 on the index side) and SPILLS pScripts to 0x18(sp) (its entry 'sw v0,24(sp)', the null-test 'lw a3,24(sp)', the reload 'lw s4,24(sp)' before loop 2), spilling pNode to 0x10(sp). Ours keeps pScripts in $s5 and spills pNode (0x10, same as retail) plus the DERIVED 'pModelData+0x10' pseudo (0x18), so the three missing instructions are exactly retail's two pScripts fetches and its 'move s0,a1' anim-buffer copy.
-// New this round, both dead: a second empty 'do { } while (0);' barrier AFTER the BattleSetNodeModelPart call (the round-578 barrier around it already fixes the loop-1 move order) is byte-identical 93.14 / 580 / 145; a barrier BETWEEN that call and the BattleAttachModelPart call likewise (measured in the same run, reverted).
-// Mechanism read off the two reachable RTL states, both measured in earlier rounds: with the +0x10 on the BASE side (this body) gcc derives 'pModelData+0x10', spills it and keeps pScripts (580/145); with the +0x10 on the INDEX side (round 523) the RAW pModelData is the spill victim and pScripts still keeps a register (576/144, 91.16). Retail's own ranking puts pModelData ABOVE pScripts, which no source shape reached in rounds 478-702, and the live ranges are the same in both states - so this is the global_alloc ranking, not a spelling. Presets 2.6.0 / 2.7.2-cdk / -O3 / -G0 and two permuter runs are already measured dead (rounds 429/455/637/661). Do not re-route without a cc1 whose spill ranking differs.
-// Quirk worth keeping: the retail tail loads the anim buffer into $a1 and then copies it to $s0 ('move a1,v0' / 'sw a1,8(s6)' / 'move s0,a1'), i.e. two pseudos; round 564 measured splitting it into pBuffer+pAnim at 91.72 / 576 / 144 because gcc coalesces them. 
-// Round 723 redo: un-parked, first output read whole (no COMPILE FAILED), re-measured 93.14 / 580 bytes / 145 insns (retail 592 / 148), byte-identical diff to rounds 661/702 (59 lines, same 3 groups).
-// One NEW axis measured this round, the two-pseudo split of the script table (the only source shape that could explain retail's
-// 'sw v0,24(sp)' at entry AND its 'lw s4,24(sp)' in-loop base): block 2 re-based through a second local, 'Misc14ScriptTable *pTable = pScripts;'
-// feeding the HeapAlloc count, animCount and the loop: gcc COALESCES pTable into the spilled pScripts (no second pseudo), the ranking
-// rotates wholesale, and the body measures 88.46 / 592 bytes / 148 insns - retail's exact size but pScripts in the 0x10 slot, pNode in
-// $s8 and count in $s6. Adding retail's index-side arithmetic on top ('pModelData + (idx*0x38 + 0x10)', run 523's form) is 87.07 / 596 / 149.
-// So retail's pScripts-in-a-register-while-spilled is not two source pseudos; the ranking flip stands as the residual. Park 93.14 stands.
-// Round 743 redo: un-parked, read the whole first output (no COMPILE FAILED), re-measured 93.14% / 580 bytes / 145 insns
-// (retail 592 / 148) - the same 59 differing lines in the same three groups (the spill pair, the loop-1 move pair, the
-// tail a1/s0 chain that follows from the spill). Two new measurements this round, both dead:
-//  - the embedded-assignment form 'BattleSetNodeModelPart(pPart, pModelPart = BattleCreateModelPart());' is 92.87 /
-//    580 / 145: the assignment temp does not move the a0/s0 pair, and it breaks the 'lh v0,2(s2)' / 'move a0,s0' order
-//    that follows the call;
-//  - dropping the round-578 'do { } while (0);' barrier is also 92.87 / 580 / 145. It DOES give retail's 'move a0,s1'
-//    before 'move s0,v0' - the round-578 line above has that direction inverted, WITH the barrier our order is s0-then-a0
-//    where retail is a0-then-s0 - but the two instructions after BattleSetNodeModelPart then swap instead, so the barrier
-//    stays as the better body for a different reason than round 578 recorded: it trades that move pair for one a single
-//    instruction later.
-// So the park is three hunks, and only the first is load-bearing: wholesale, pScripts stays in $s5 and the DERIVED
-// 'pModelData + 0x10' takes retail's 24(sp) slot, where retail spills pScripts to 24(sp) and keeps pModelData in $s4.
-// lever.py on 'regalloc callee-saved swapped tie spill global_alloc' returns only the two transient-local_alloc-occupant
-// entries (rounds 553, 623, 680) whose conclusion is the one this park already states: the flip needs an allocno that
-// retail's own instruction stream does not contain. Park 93.14 stands; do not re-route without a different cc1.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008B38C);
-#else
 Misc14ModelNode *func_8008B38C(Misc14Reloc *pBlock) {
-    u8 *pModelData = (u8 *)pBlock->pModelData;
+    Misc14ModelNode *pNode;
+    void *pData = pBlock->pModelData;
     Misc14PartSet *pParts = (Misc14PartSet *)pBlock->pPartList;
     Misc14ScriptTable *pScripts = (Misc14ScriptTable *)pBlock->pPointerList;
     u32 count = pParts->count;
     Misc14PartDesc *pDesc = pParts->descs;
     Misc14EntryList *pList;
     Misc14ModelNode **pNodes;
-    Misc14ModelNode *pNode;
     Misc14ModelNode *pPart;
     Misc14ModelPart *pModelPart;
     Misc14Anim *pAnim;
     u32 i;
 
-    ModelResolvePointers(pModelData);
+    ModelResolvePointers(pData);
     HeapSetCurrentContentType(0x12);
     pNodes = HeapAlloc(count * 4, 0);
     pList = BattleCreateEntryList();
@@ -813,8 +695,8 @@ Misc14ModelNode *func_8008B38C(Misc14Reloc *pBlock) {
         pNodes[i] = pPart;
         if (pDesc[i].modelIndex != -1) {
             pModelPart = BattleCreateModelPart();
-            do { BattleSetNodeModelPart(pPart, pModelPart); } while (0);
-            BattleAttachModelPart(pModelPart, (ModelPart *)(pModelData - (-((pDesc[i].modelIndex * 0x38) - -0x10))));
+            BattleSetNodeModelPart(pPart, pModelPart);
+            BattleAttachModelPart(pModelPart, &((ModelFileHeader *)pData)->modelParts[pDesc[i].modelIndex]);
         }
         if (pDesc[i].parent == -1) {
             BattleAppendListEntry(pNode, pPart);
@@ -829,22 +711,22 @@ Misc14ModelNode *func_8008B38C(Misc14Reloc *pBlock) {
         pPart->sourcePos.vz = pDesc[i].position[2];
     }
     if (pScripts != NULL) {
+        // pData, the model file above, carries the script table from here on.
+        pData = pScripts;
         HeapSetCurrentContentType(0x11);
-        pAnim = HeapAlloc(pScripts->count * sizeof(Misc14Anim), 0);
+        pAnim = HeapAlloc(((Misc14ScriptTable *)pData)->count * sizeof(Misc14Anim), 0);
         pList->pEntries = pAnim;
-        pList->animCount = pScripts->count;
-        for (i = 0; i < pScripts->count; i++) {
-            if (pScripts->pScripts[i] != NULL) {
-                func_8008B13C(pScripts->pScripts[i], pAnim, pNode);
+        pList->animCount = ((Misc14ScriptTable *)pData)->count;
+        for (i = 0; i < ((Misc14ScriptTable *)pData)->count; i++) {
+            if (((Misc14ScriptTable *)pData)->pScripts[i] != NULL) {
+                func_8008B13C(((Misc14ScriptTable *)pData)->pScripts[i], &pAnim[i], pNode);
             } else {
-                pAnim->pConfig = NULL;
+                pAnim[i].pConfig = NULL;
             }
-            pAnim++;
         }
     }
     return pNode;
 }
-#endif
 
 
 
