@@ -1,5 +1,7 @@
 #include "common.h"
 
+#include "menu/prim_buffer.h"
+#include "menu/save_slot.h"
 #include "system/menu.h"
 
 
@@ -16,32 +18,23 @@ void MenuParseNumberToDigits(u32 number);
 extern u32 g_MenuSlotDigitX;
 extern u32 g_MenuSlotDigitY;
 
-// pSlot and pCount re-derive pCounter's address: gcc emits retail's base-first
-// "addu d,base,offset" only when that sum is an assignment's own result.
-void MenuDrawSlotResourceSprites(u8 arg0, u8* pArg1) {
-    u8* pPrims;
-    u8* pCounter;
-    u8* pSlot;
-    u8* pCount;
-    s32 primOffset;
-    int i;
+#define SLOT_PRIMS (((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[slot])
 
-    MenuParseNumberToDigits((pArg1 + arg0)[0x16]);
-    pCounter = (u8*)g_Menu->pPrimBuffer + arg0 * MENU_SLOT_PRIM_STRIDE;
-    pCounter[0x1308] = 0;
+// Draws a party slot's level; the second stat (unk19) is parsed but none of its digits are drawn.
+void MenuDrawSlotResourceSprites(u8 slot, MenuSaveSlot* pSave) {
+    s32 i;
+
+    MenuParseNumberToDigits(pSave->level[slot]);
+    SLOT_PRIMS.statCount0 = 0;
     for (i = 0; i < MENU_SLOT_STAT_DIGIT_COUNT; i++) {
-        if (g_Menu->digits[MENU_SLOT_STAT_DIGIT_START + i] == MENU_DIGIT_NONE) {
-            continue;
+        if (g_Menu->digits[MENU_SLOT_STAT_DIGIT_START + i] != MENU_DIGIT_NONE) {
+            SLOT_PRIMS.statCount0 += func_8002675C(
+                g_Menu->resources, g_Menu->digits[MENU_SLOT_STAT_DIGIT_START + i],
+                SLOT_PRIMS.statGlyphs0[SLOT_PRIMS.statCount0],
+                g_Menu->renderContext, slot * 0x50 + g_MenuSlotDigitX + i * MENU_DIGIT_SPACING,
+                g_MenuSlotDigitY, 0x1000);
         }
-        primOffset = arg0 * MENU_SLOT_PRIM_STRIDE + 0xA98;
-        pPrims = (u8*)(primOffset + (u32)g_Menu->pPrimBuffer);
-        *((pSlot = (u8*)g_Menu->pPrimBuffer + arg0 * 0x87C) + 0x1308) += func_8002675C(
-            g_Menu->resources, g_Menu->digits[MENU_SLOT_STAT_DIGIT_START + i],
-            (POLY_FT4*)(pPrims + (*((pCount = (u8*)g_Menu->pPrimBuffer + arg0 * MENU_SLOT_PRIM_STRIDE) + 0x1308) * 0x50 + 0x320)),
-            g_Menu->renderContext, arg0 * 0x50 + g_MenuSlotDigitX + i * MENU_DIGIT_SPACING,
-            g_MenuSlotDigitY, 0x1000);
     }
-    MenuParseNumberToDigits((pArg1 + arg0)[0x19]);
-    pCounter = (u8*)g_Menu->pPrimBuffer + arg0 * MENU_SLOT_PRIM_STRIDE;
-    pCounter[0x1309] = 0;
+    MenuParseNumberToDigits(pSave->unk19[slot]);
+    SLOT_PRIMS.statCount1 = 0;
 }

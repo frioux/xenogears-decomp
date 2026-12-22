@@ -124,7 +124,7 @@ void MenuSetCharacterWindowContents(u_char index, u_char characterId) {
     MenuSetCharacterWideNumberDigits(index, characterId, x, y);
     MenuSetCharacterLevelDigits(index, characterId, x, y);
     g_Menu->pManager->shouldRenderCharacterWindows[index] = 1;
-    pWindow->renderContext = *(u8*)&g_Menu->renderContext;
+    pWindow->renderContext = g_Menu->renderContext;
 }
 // Gold window prims (g_Menu->pGoldWindow): the nine digit quads, the 'G' glyph quad
 // per render context and the digit count the quads are packed from.

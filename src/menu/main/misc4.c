@@ -46,7 +46,6 @@ u_char MenuEraseCardSaveFile(void) {
     s32 slot;
     s32 i;
     s32 recordIndex;
-    MenuUnk2Record* pRecord;
 
     MenuResetSlotSelection();
     do {
@@ -87,10 +86,7 @@ u_char MenuEraseCardSaveFile(void) {
                         memcpy(path, &g_MenuCardPathPrefix1, 6);
                     }
                     recordIndex = g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]];
-                    // The byte offset first: written as &records[recordIndex] gcc commutes
-                    // this sum and the menu base takes $a1 instead of the index.
-                    pRecord = (MenuUnk2Record *)(recordIndex * sizeof(MenuUnk2Record) + (u32)g_Menu->menuUnk2->records);
-                    strcat(path, pRecord->ids);
+                    strcat(path, g_Menu->menuUnk2->records[recordIndex].ids);
                     erase(path);
                     MenuFreeWindow2Strings();
                     g_Menu->soundEffectsEnabled = 1;
