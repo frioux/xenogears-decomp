@@ -290,89 +290,6 @@ void BattleFreeActorSpriteTask(u8 *pEntry) {
 // 2 insns, quotient 1.0 both, so creation order decides and the load is expanded first) stands on
 // its own. Closed.
 
-// R640 re-measured 98.10% at 496 bytes / 124 insns (un-parked, whole first output read): no drift, the
-// residual is the word/shift mirror above (lw v0 / sll a0 here against retail's lw a0 / sll v0), the sunk
-// 0xA8 store follows from it, and the mask stays $v1 in both. No new spelling was measured: levers.md's
-// a-global-allocno-priority-is entry already carries the arithmetic proof for this body (andsi3 forces the
-// mask's pseudo after expand_binop created the loaded word's, so the mask can never take $v0 and the word
-// can never lose it), and a permuter run from this exact body is on record. Below the 99% gate, so no
-// second run. Closed.
-// R660 re-measured 98.10% at 496 bytes / 124 insns (un-parked, whole first output read): no drift, the same
-// lw v0 / sll a0 mirror against retail's lw a0 / sll v0 and the same sunk 0xA8 store. One new spelling measured:
-// rerouting the OR through the shift (`slotBits = slot << 30; slotBits |= pSprite->flags_0xA8 & 0x3FFFFFFF;
-// store slotBits`) is 97.78% at the same 496 bytes, and it is informative rather than closer - the `|=` makes the
-// or in-place on the SHIFT's allocno, and sched1 then hoists that `sll` ~10 instructions up into the gap after
-// SpriteSetScale, so the shift's live range grows (2 refs over ~10 insns = 0.2 against the word's 1.0) and it can
-// never win $v0; the or follows the C expression's FIRST operand (`or a0,a0,v0` with $a0 = shift here, in-place on
-// the word in both retail and the base body), so operand order is confirmed as not a lever. That also explains why
-// every "create the shift first" spelling (this one, `slotBits` above the store, above the two NULL stores) lands
-// in a rotation: creating it first only makes sched1 move it, which lengthens exactly the live range that decides.
-// levers.md lookups this round: a-global-allocno-priority-is (and its successor an-allocno-sorts-on-refs-times-
-// log-refs-over-live-with-no-size-term, whose no-size-term rule kills a u8/u32 retype of `slot`) and
-// a-block-local-constant-beats-the-global-in-place-or-because-local-alloc-runs-first (its precondition is a
-// parameter-register preference; `slot` is in $s5 here, so it does not apply). The reachable threshold is a
-// strictly greater shift priority, i.e. 3 refs at a 2-insn live range - one instruction retail does not have - so
-// this stays parked. Below the 99% gate: no permuter run.
-// R682 re-measured 98.10% at 496 bytes / 124 insns (un-parked, whole first output read): no drift.
-// The -dl/-dg read (recipe: this unit's cc1 -O2 -G0 -da -dl -dg on build/src/battle/main/misc31.c.i) CORRECTS the
-// older framing of this park: the tie is not word-vs-shift. The flag region's block-local pseudos are
-// 155 = the flags_0xA8 load, 2 refs / 12 insns = 0.166; 156 = its and, 2/4 = 0.5; 158 = the slot<<30 sll, 2/3 = 0.667;
-// 159 = the OR result, 2/2 = 1.0; 160 = the flags_0xAC load, 2/8 = 0.25; 163 = the slot>>2 srl, 2/2 = 1.0.
-// Dispositions print 157 in 3, 158 in 4, 159 in 2, 160 in 3, 161 in 3, 163 in 2, so the OR RESULT (159) is processed
-// first at the top priority, takes $v0, and the load (155) and its and (156) are TIED onto 159's register - the word
-// sits in $v0 only because the or-result does. The shift (158) is processed second, finds $v0 taken and takes $a0.
-// Retail's map (or in-place on $a0 with the word, shift in $v0) therefore needs 158 processed BEFORE 159: either
-// 158's live range at 2 insns (it is 3 - the sll, the sched1-hoisted lw v1,172 and the or) or 159's at 4 (it is 2 -
-// the or and its store). Both counts are pinned by retail's own 124 instructions: the RTL-two-pseudos case of
-// a-three-way-rotation-is-closed-when-the-loser-needs-a-floor-log2-step (see the R682 paragraph, which reaches the
-// 2-insn adjacency and shows what it costs).
-// One spelling measured this round: reading pSprite->flags_0xAC.flags into a u32 local above the pair is
-// BYTE-IDENTICAL to the body below (creating the 0xAC load's def earlier does not move the RTL - sched1 puts it back
-// between the sll and the or). Levers read: the one above, the-dg-processing-order-is-not-the-hand-out-order-for-
-// caller-saved-allocnos (read the dispositions against what is free, do not argue from the quotients), and
-// a-pair-flip-needs-two-more-refs-on-the-losing-side. At 98.10, under the permuter gate (a 3-minute run from this
-// body is on record, R460), and closed on the arithmetic. Park.
-// R682 also measured the flip from the other side, and it says exactly where the residual lives: computing the whole
-// flags_0xA8 word into a u32 local, then the flags_0xAC statement, then storing the local, is 88.44% at the same
-// 496 bytes / 124 insns - and the register pair DOES flip there (`and v1,v1,a1` / `sll v0,s5,0x1e` / `or v1,v1,v0`
-// adjacent, i.e. the shift in $v0 and the word in $v1). Two things follow. (1) The tie at 1.0 is real: when the sll
-// ends up ADJACENT to its or (live 2), the shift wins $v0 on uid order against the or-result and the rest of retail's
-// map follows - so what the base body needs is not a different operand or a different local but the sched1 slot
-// between the sll and the or closed, and the 0xAC load (pseudo 160, `lw v1,172`) is what sched1 parks in it. (2) No
-// source order buys that slot alone: any body that gets the adjacency ends up putting the 0xAC store before the
-// 0xA8 one, which costs 22 differing lines (retail stores 168 before 172), because the interposing chain in retail's
-// own stream (`srl`, `lw v1,172`, `andi`) is scheduled, not stored. Park on that coupling rather than on the tie.
-// R703 re-measured 98.10% at 496 bytes / 124 insns (un-parked, whole first output read): no drift, the
-// word/shift mirror and the store position are the residual named above. One unmeasured spelling tried: BOTH
-// flag words in their own u32 locals (wordA8 = ...; wordAC = ...; store wordA8; store wordAC;), which is the
-// only ordering that keeps retail's 168-before-172 store order AND lengthens the word's live range across the
-// 0xAC chain - BYTE-IDENTICAL to the body below (cc1 folds both locals back, 98.10 / 496 / 124), so the store
-// position is sched1/sched2's and not reachable from the two-statement spelling. Below the 99% permuter gate;
-// closed. Re-parked.
-// R724 re-measured 98.10% at 496 bytes / 124 insns (un-parked, whole first output read): no drift, the
-// word/shift mirror plus the store it drags with it, exactly as R682 left it. Two spellings measured this round,
-// both from locals created above the pair (the only region no earlier round touched): creating the 0xAC statement's
-// HALFWORD (`hi = (slot >> 2) & 3;` above the pair, then `... | hi`) is 97.62% at the same 496 / 124 and rotates the
-// whole tail one register (v1 for the srl/andi/and/or chain against retail's v0), i.e. the srl's live range is what
-// moves, not the word/shift pair. Creating the 0xAC statement's MASKED WORD (`hi = pSprite->flags_0xAC.flags & ~3;`
-// above the pair, then `hi | ((slot >> 2) & 3)`) is BYTE-IDENTICAL to the body below - the `and` rides along with
-// the load, so R682's load-only result extends to the masked value. Also measured: the whole-function preset screen
-// `tools/scripts/try_flags.sh battle/main/misc31 func_800BB350 --gcc gcc-2.6.0-psx --gp -G0` is 79.19%, so this is
-// not a compiler question (cdk -O3 was already 98.10). Lever read: creating-the-rival-first-only-lets-sched1-
-// lengthen-its-live-range (this function, round 660) plus its R703 addendum - the closure stands, the reachable
-// threshold is still a strictly greater shift priority (3 refs at a 2-insn range) or an or-result live range of 4,
-// and retail's own 124 instructions pin both. Below the 99% permuter gate (a 3-minute run from this body, R460).
-// Closed.
-// R745 re-measured 98.10% at 496 bytes / 124 insns after un-parking (whole first output read): no
-// drift, the word/shift mirror and the store position it drags with it are the residual, exactly as
-// R473/R682 named them. One new spelling measured from this body: the merge as '+' instead of '|'
-// (`pSprite->flags_0xA8 = (flags & 0x3FFFFFFF) + (slot << 30)`) is 97.74% at the same 496 / 124 with
-// `addu v0,v0,a0` where retail has `or` - the instruction itself changes, so the arithmetic spelling
-// is ruled out and '|' is retail's. Re-verified the note's own 88.44% for the swapped-statement body
-// (22 differing lines). Still below the 99% permuter gate; closed.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc31", func_800BB350);
-#else
 void func_800BB350(u32 slot) {
     u8 *pBase;
     AnimTask *pTask;
@@ -395,10 +312,10 @@ void func_800BB350(u32 slot) {
     pTask->task2.unk4 = pSprite;
     func_80023804(pSprite);
     SpriteInitBaseWithInternalStorage(pSprite);
-    pSprite->field_0x40 = (pSprite->field_0x40 & 0xFFFE1FFF) | 0x8000;
-    *(u32 *)((u8 *)pSprite + 0x3C) &= ~3;
+    ((SpriteBitsView *)pSprite)->animType = 4;
+    ((SpriteBitsView *)pSprite)->type = 0;
     pSprite->field_0x6C = pTask;
-    pSprite->flags_0xA8 &= ~1;
+    ((SpriteBitsView *)pSprite)->unkA8_0 = 0;
     ((SpriteDataI3 *)pSprite->field_0x7C)->field_0x8 = 0;
     ((SpriteDataI3 *)pSprite->field_0x7C)->field_0xC = 0;
     // the original stores the work-list capacity here and overwrites it with the
@@ -421,10 +338,9 @@ void func_800BB350(u32 slot) {
     g_FlagTimerWorkListAdds = saved;
     // the slot index is carried across both flag words: its low two bits in the top
     // of flags_0xA8, its high two in the low bits of flags_0xAC
-    pSprite->flags_0xA8 = (pSprite->flags_0xA8 & 0x3FFFFFFF) | (slot << 30);
-    pSprite->flags_0xAC.flags = (pSprite->flags_0xAC.flags & ~3) | ((slot >> 2) & 3);
+    ((SpriteBitsView *)pSprite)->unkA8_30 = slot;
+    ((SpriteBitsView *)pSprite)->unkAC_0 = slot >> 2;
 }
-#endif
 
 
 
