@@ -26,7 +26,6 @@ extern u_long* g_GfxCurOT;
 extern void BattleIntegrateSpriteVelocityTask();
 extern void BattleDrawActorLinePrim();
 extern void BattleDrawLinkedActorLinePrim();
-extern void BattleGetActorJointOffset();
 extern void BattleUpdateDistanceWaitTask();
 extern u8* TimerWorkListAllocateTask();
 
