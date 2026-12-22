@@ -1148,52 +1148,16 @@ void func_80025C04(s32 count, s32 intensity, u16 *pDst, u16 *pSrc) {
 #endif
 
 
-/* Best parked version 87.89% (604 bytes, retail's exact size).
-Re-parked after a re-measure under this unit's preset (XenoGraphicsDiv, gcc
-2.7.2-cdk): the parked body below still scores 87.89% at retail's exact 604
-bytes and 150 instructions, identical to the gcc-2.6.0 number, so the preset is
-not the difference. Round 758 also measured the do-while block barrier around
-the whole switch (the lever that flips callee-saved hand-outs elsewhere):
-87.66% and 152 differing lines, i.e. it rotates the map away from retail, so
-that lever is spent on this body.
-The permuter cannot be pointed at this stub: its base source is the unit's
-preprocessed file and the GTE macros are inline asm, which the permuter's C
-parser rejects ('Syntax error in base.c ... mtc2').
-
-Un-park screen: best 87.89% (604 bytes, the original's exact size). This stub
-is NOT one of the unreachable "handwritten function" ones: gte_ldlvl (lwc2
-$9/$10/$11 off the long[3] scratch) and gte_stlvl_gpr (swc2 back into the same
-two words) from include/psyq/inline_c.h reproduce the GTE traffic exactly, and
-gte_gpf12 supplies the two nops plus GPF, so the instruction multiset is right.
-What is left is one allocator permutation plus the frame. Retail keeps redBias
-in s0, the shifted green/blue biases in t9/t8, mode in t6, and does the
-mode-3 mfhi into s1 (frame 0x18, two saved registers); this body needs a third
-saved register (s0 = greenBias, s1 = redBias, s2 = mfhi), hence a 0x20 frame,
-ships greenIn/blueIn in t6/t5 where retail has t3/t2, and puts the clamped red
-in t3 where retail has a0. Tried and no move: shifts inline in the body vs
-mutating the bias parameters, *pSrc++ vs a tail pSrc++, folding the average
-local into redIn, hoisted redValue/greenValue/blueValue locals (81.21%),
-a pDelta u16* local instead of the (u16*)d casts (81.65%, 624 bytes).
-Signature from the only caller, func_800A6AE8 in battle/main/misc23:
-(count = w * h, pSrc, pSrc2, pDst, redBias, greenBias, blueBias, mode, depth),
-src/src2/dst the same buffer there, mode 0..3, depth from the same record.
-Return: the blended colour is written only when the source colour is non-zero,
-and always with bit 15 set.
-// Shades count 16-bit colours of pSrc into pDst: the source colour is divided
-// down (mode 0 keeps it, 1 halves it, 2 quarters it, 3 replaces it with the
-// average of R, G and B) and biased per channel, then the GPF interpolates the
-// difference against pSrc2's colour by depth and the result is added back.
-
-Frame is the last structural gap, found this round: retail is 0x18 with TWO
-saved registers (s0 = redBias, s1 = the mode-3 average) and keeps greenBias<<5
-in t9 / blueBias<<10 in t8; this body needs THREE (s0 = greenBias, s1 =
-redBias, s2 = average), hence 0x20. Swapping the two bias shift statements
-(blueBias<<=10 first) changes nothing - 87.89 again - so retail's
-`j` frames slot holding the green shift while ours holds the blue one is
-allocator freedom, not statement order. Retail also builds the output word as
-(red-part | 0x8000) then green then blue with an `ori 0x8000`, where gcc 2.6.0
-hoists `li v1,-32768` into the beqz frames slot and ORs it at the end; that is
-a reassociation tie, not a source shape. */
+// Shades count 16-bit colours of pSrc into pDst: the source colour is divided down (mode 0
+// keeps it, 1 halves, 2 quarters, 3 averages R/G/B) and biased per channel, then GPF
+// interpolates the difference to pSrc2's colour by depth and the result is added back.
+// Parked at 90.44% (604 bytes, 150/150 insns = retail). Residual: retail saves only s0/s1
+// (frame 0x18; redBias in s0, mfhi in s1, green/blue bias in t9/t8) and keeps red/blue in
+// a0/a1, moving count and pSrc to t5/t7; this saves s0-s2 and pSrc stays in a1. Building the
+// output in an int in three statements is what gives retail's `ori 0x8000` and load order.
+// Closer on percentage but wrong size: `redIn = greenIn = blueIn = average expr` (+1 insn),
+// `(u32)0x8000` in one expression (91.72, -2 insns). No effect: decl order, for-loop form,
+// local copies of count/pSrc, clamp spelling, s16 bias parameter.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_80025D4C);
 #else
@@ -1209,6 +1173,7 @@ void func_80025D4C(s32 count, u16* pSrc, u16* pSrc2, u16* pDst,
     s32 blueIn;
     s32 average;
     u16 color;
+    u32 out;
 
     if (depth >= 0x21) {
         depth = 0x20;
@@ -1217,7 +1182,7 @@ void func_80025D4C(s32 count, u16* pSrc, u16* pSrc2, u16* pDst,
     greenBias <<= 5;
     blueBias <<= 10;
     while (--count != -1) {
-        color = *pSrc++;
+        color = *pSrc;
         switch (mode) {
         case 0:
             redIn = color & 0x1F;
@@ -1270,10 +1235,12 @@ void func_80025D4C(s32 count, u16* pSrc, u16* pSrc2, u16* pDst,
         gte_gpf12();
         gte_stlvl_gpr(d);
         if (color != 0) {
-            *pDst = 0x8000 | (red + (((u16*)d)[0] & 0x1F)) |
-                    (green + (((u16*)d)[2] & 0x3E0)) |
-                    (blue + (((u16*)d)[4] & 0x7C00));
+            out = (red + (((u16*)d)[0] & 0x1F)) | 0x8000;
+            out |= green + (((u16*)d)[2] & 0x3E0);
+            out |= blue + (((u16*)d)[4] & 0x7C00);
+            *pDst = out;
         }
+        pSrc++;
         pSrc2++;
         pDst++;
     }
