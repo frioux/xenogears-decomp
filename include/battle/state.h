@@ -102,6 +102,13 @@ typedef struct {
 } BattlePartyBuffer; // Size: 0xC
 
 typedef struct {
+    /* 0x0 */ u16 current;
+    /* 0x2 */ u16 pressed;
+    /* 0x4 */ u16 released;
+    /* 0x6 */ u16 vsyncCount; // D_800D30E4
+} BattlePadFrame; // Size: 0x8
+
+typedef struct {
     /* 0x0000 */ s32 *pStreamedData; // the streamed battle file (battle/main/misc1)
     /* 0x0004 */ BattleActorSlot slots[BATTLE_ACTOR_SLOT_COUNT];
     /* 0x0138 */ BattleQueuedCommand commands[BATTLE_COMMAND_RECORD_COUNT];
@@ -116,8 +123,11 @@ typedef struct {
     /* 0x0B70 */ BattleFrameBuffer buffers[2];
     /* 0x8C50 */ BattleFrameBuffer *pBuffer; // the buffer being built
     /* 0x8C54 */ u_long *pOt;                // its ordering table (g_BattleCurOT)
-    /* 0x8C58 */ u16 flags;                  // g_BattleStateFlags
-    /* 0x8C5A */ u8 unk8C5A[0x2A];
+    // The pad state of the two controllers (battle/main/misc33 BattleUpdatePadState).
+    /* 0x8C58 */ u16 padCurrent[2];
+    /* 0x8C5C */ u16 padPressed[2];
+    /* 0x8C60 */ u16 padReleased[2];
+    /* 0x8C64 */ BattlePadFrame padHistory[4]; // controller 0, newest first
     /* 0x8C84 */ s32 bufferIndex;            // which buffer: also g_BattlePrimStartIndex
     /* 0x8C88 */ u8 unk8C88[4];
     /* 0x8C8C */ SpriteData *slotSprites[BATTLE_ACTOR_SLOT_COUNT];

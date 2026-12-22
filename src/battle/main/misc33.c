@@ -2,13 +2,14 @@
 
 // Same value as include/battle/actor.h's BATTLE_ACTOR_SLOT_COUNT; duplicated here
 // because this unit does not include that header.
-#define BATTLE_ACTOR_SLOT_COUNT 11
 #include "system/memory.h"
 #include "psyq/libgte.h"
 #include "field/actor.h"
 #include "psyq/libetc.h"
 #include "psyq/libsn.h"
 #include "system/temp_stack.h"
+#include "battle/sprite.h"
+#include "battle/state.h"
 
 extern void BattleQueueActorCommand(u16 arg0, u16 arg1, void *arg2);
 
@@ -96,26 +97,6 @@ typedef struct {
 } BattleActorRow; // Size: 0x48
 
 extern BattleActorRow D_800C3FB8[];
-// The same row addressed from g_BattleStateWork's base (0x108 + 0x46). Reaching the
-// mask as a member lvalue of the cast row pointer is what leaves 0x14E in the load's
-// displacement; adding 0x14E to the address folds it into the symbol's %lo.
-typedef struct {
-    /* 0x000 */ u8 unk0[0x14E];
-    /* 0x14E */ u16 slotMask;
-} BattleCommandQueueRow; // Size: 0x150
-// One 0x1C-byte row of the sensor table the battle state work block starts with; a
-// sprite's row index is its animation direction (flags_0xA8>>30) and part key (flags&3).
-typedef struct {
-    /* 0x00 */ u8 unk0[0x7];
-    /* 0x07 */ u8 flags; // only masked and tested: bit 7 by BattleActorSlotHasFlag80, clear means idle
-    /* 0x08 */ u8 inUse; // set to 1 when the slot is claimed; every reader tests it against 0 (misc29/misc34 BattleActorSlot.inUse)
-    /* 0x09 */ u8 unk9;
-    /* 0x0A */ u8 sideFlag; // non-zero faces the slot's sprite 0x800 (half a turn); the angle misc30's BattleActorSetFacingFromSideFlag passes to func_800223B0
-    /* 0x0B */ u8 unkB[0x3];
-    /* 0x0E */ u16 x; // whole x the slot's sprite takes its 16.16 position from (misc29 BattleActorInitSpriteFromSlot)
-    /* 0x10 */ u16 z;
-    /* 0x12 */ u8 unk12[0xA];
-} BattleSpriteSensorRow; // Size: 0x1C
 extern BattleActorSprite *g_BattleActorList[];
 extern u8 g_BattleBlockingEffectActive;
 extern s16 g_BattleDigitTextureIds[];
@@ -129,7 +110,6 @@ extern s32 D_800C3E20;
 extern u16 g_BattleSlotBitMask;
 extern u8 g_BattleSedsLoaded;
 extern u8 g_BattleHexDigitTable[];
-extern u8 g_BattleStateWork[];
 extern u32 g_BattleDecimalDivisors[];
 extern u8 g_FlagTimerWorkListAdds;
 extern s32 g_NumFlaggedTimerWorkListEntries;
@@ -338,13 +318,13 @@ void BattleCreateNumberSpriteTask(s32 value) {
 void BattleAttachActorAnimScripts(s32 index, s32 arg1, s32 arg2, s32 arg3) {
     BattleActorSprite *pSprite;
     BattleMisc33State *pState;
-    u8 *pBase;
+    BattleStateWork *pWork;
     s32 anim;
 
     g_NumFlaggedTimerWorkListEntries = 0;
     g_FlagTimerWorkListAdds = 1;
-    pBase = g_BattleStateWork;
-    pSprite = *(BattleActorSprite **)(pBase + index * 4 + 0x8C8C);
+    pWork = &g_BattleStateWork;
+    pSprite = (BattleActorSprite *)pWork->slotSprites[index];
     g_BattleBlockingEffectActive = 1;
     if (pSprite != NULL) {
         anim = pSprite->flags.sbytes[3];
@@ -386,22 +366,6 @@ void BattleWriteHexDigits(s32 value, u8 *pBuf, s32 n, s32 base) {
     }
     pBuf[0] = n;
 }
-/* best 88.33%: everything matches but the loop-entry order.  Retail emits
-   `beqz a2` with `i = 0` in its delay slot, so its RTL had the `last = n - 1`
-   local hoisted AFTER the entry test; declaring `last` before the loop puts it
-   in front, and inlining `n - 1 - i` instead makes gcc hoist `n - 1` badly
-   (73.06%).  Two instructions differ, no missing or extra insn.
-void BattleWriteHexDigits(s32 arg0, u8 *p, s32 n, s32 arg3) {
-    s32 i;
-    s32 last;
-
-    last = n - 1;
-    for (i = 0; i != n; i++) {
-        p[i + 1] = g_BattleHexDigitTable[(arg0 >> ((last - i) * 4)) & 0xF] + arg3;
-    }
-    p[0] = n;
-}
-*/
 // Writes value as decimal digits into pBuf: pBuf[0] receives the number of
 // characters written and pBuf[1..] hold the digits (a leading '-' for a negative
 // value). n is the number of leading places leading zeros are suppressed in, so
@@ -456,23 +420,6 @@ typedef struct {
     /* 0x44 */ s32 drawEnd; // and again after DrawSync
     /* 0x48 */ s32 startVsync; // Vsync(-1) when the frame began
 } BattleFrameTiming; // Size: 0x4C
-typedef struct {
-    /* 0x00 */ DRAWENV drawEnv;
-    /* 0x5C */ DISPENV dispEnv;
-    /* 0x70 */ u_long ot[0x1000];
-} BattleFrameBuffer; // Size: 0x4070
-// The double-buffered frame state inside g_BattleStateWork: the two buffers the frame
-// loop flips between and what it draws the current one with.
-typedef struct {
-    /* 0x0000 */ u8 unk0[0xB70];
-    /* 0x0B70 */ BattleFrameBuffer buffers[2];
-    /* 0x8C50 */ BattleFrameBuffer *pBuffer; // the one being drawn into
-    /* 0x8C54 */ u_long *pOt;
-    /* 0x8C58 */ u8 unk8C58[0x2C];
-    /* 0x8C84 */ s32 bufferIndex;
-    /* 0x8C88 */ u8 unk8C88[0x124];
-    /* 0x8DAC */ s32 elapsedFrames;
-} BattleFrameState;
 extern BattleFrameTiming g_BattleAnimFrame;
 extern s32 D_800C37D0;
 extern s32 g_DebugTable;
@@ -506,14 +453,14 @@ extern void BattlePollPadAndSkipWaitOnStart(void);
 
 void func_800BE790(void) {
     BattleFrameBuffer *pBuffer;
-    BattleFrameState *pWork;
+    BattleStateWork *pWork;
     s32 i;
     s32 index;
 
     D_800C37D0++;
     GameCheckAndHandleSoftReset();
     g_BattleAnimFrame.startVsync = Vsync(-1);
-    pWork = (BattleFrameState *)g_BattleStateWork;
+    pWork = &g_BattleStateWork;
     pBuffer = &pWork->buffers[0];
     if (pWork->pBuffer == pBuffer) {
         pBuffer = &pWork->buffers[1];
@@ -561,16 +508,16 @@ void func_800BE790(void) {
     if ((s16)g_BattleWaitFrameCountdown >= 5) {
         g_BattleWaitFrameCountdown = 4;
     }
-    ((BattleFrameState *)g_BattleStateWork)->elapsedFrames = (s16)g_BattleWaitFrameCountdown + g_AnimScriptExtraTicks;
+    g_BattleStateWork.waitFrames = (s16)g_BattleWaitFrameCountdown + g_AnimScriptExtraTicks;
     if (g_AnimScriptExtraTicks != 0) {
         Vsync(g_AnimScriptExtraTicks + 1);
     } else {
         Vsync(0);
     }
-    PutDispEnv(&((BattleFrameState *)g_BattleStateWork)->pBuffer->dispEnv);
-    PutDrawEnv(&((BattleFrameState *)g_BattleStateWork)->pBuffer->drawEnv);
+    PutDispEnv(&g_BattleStateWork.pBuffer->dispEnv);
+    PutDrawEnv(&g_BattleStateWork.pBuffer->drawEnv);
     GfxFlushImageList();
-    DrawOTag(&((BattleFrameState *)g_BattleStateWork)->pBuffer->ot[0xFFF]);
+    DrawOTag(&g_BattleStateWork.pBuffer->ot[0xFFF]);
     BattleReloadStageFile();
     if (D_800C37D0 == 1) {
         if (g_BattleState != NULL) {
@@ -620,23 +567,6 @@ void BattleReloadStageFile(void) {
     }
     g_BattleStageFileLoadDone = 1;
 }
-typedef struct {
-    /* 0x00 */ u16 cur;
-    /* 0x02 */ u16 pressed;
-    /* 0x04 */ u16 released;
-    /* 0x06 */ u16 vsyncCount; // D_800D30E4, the vsync counter func_800BE790 records
-} BattlePadFrame; // Size: 0x8
-
-typedef struct {
-    /* 0x0000 */ u8 unk0[0xC50];
-    /* 0xC50 */ u8 *pRenderEnv; // one of the two double-buffered env blocks: DRAWENV at +0, DISPENV at +0x5C
-    /* 0xC54 */ u_long *pCurrentOT; // that block's ordering table at +0x70; what GfxSetCurrentOT is handed
-    /* 0x0C58 */ u16 cur[2];
-    /* 0xC5C */ u16 pressed[2];
-    /* 0xC60 */ u16 released[2];
-    /* 0xC64 */ BattlePadFrame history[4];
-} BattlePadState; // Size: 0xC84
-
 extern int ControllerGetButtonState(int controllerIndex);
 extern u16 D_800D30E4;
 
@@ -645,50 +575,45 @@ extern int Vsync(s32 mode);
 extern void BattleUpdatePadState(void);
 
 void BattlePollPadAndSkipWaitOnStart(void) {
-    u8 *pStateBase;
-    BattlePadState *pState;
+    BattleStateWork *pWork;
 
     BattleUpdatePadState();
-    pStateBase = g_BattleStateWork;
-    pState = (BattlePadState *)(pStateBase + 0x8000);
-    if (pState->cur[0] & PADselect) {
+    pWork = &g_BattleStateWork;
+    if (pWork->padCurrent[0] & PADselect) {
         Vsync(8);
         g_BattleWaitFrameCountdown = 0;
     }
 }
 void BattleUpdatePadState(void) {
-    u8 *pStateBase;
-    BattlePadState *pState;
+    BattleStateWork *pWork;
     s32 cur;
     u16 prev;
     u16 prev2;
 
     /* the mask is what makes gcc narrow the call result */
     cur = ControllerGetButtonState(0) & 0xFFFF;
-    /* a symbol plus literal folds into one lui/addiu; retail adds 0x8000 in a register */
-    pStateBase = g_BattleStateWork;
-    pState = (BattlePadState *)(pStateBase + 0x8000);
-    prev = pState->cur[0];
-    pState->cur[0] = cur;
-    pState->pressed[0] = ~prev & cur;
-    pState->released[0] = prev & ~cur;
+    pWork = &g_BattleStateWork;
+    prev = pWork->padCurrent[0];
+    pWork->padCurrent[0] = cur;
+    pWork->padPressed[0] = ~prev & cur;
+    pWork->padReleased[0] = prev & ~cur;
 
     cur = ControllerGetButtonState(1);
-    prev2 = pState->cur[1];
-    pState->pressed[1] = ~prev2 & cur;
-    pState->cur[1] = cur;
-    pState->released[1] = pState->cur[0] & ~cur;
+    prev2 = pWork->padCurrent[1];
+    pWork->padPressed[1] = ~prev2 & cur;
+    pWork->padCurrent[1] = cur;
+    pWork->padReleased[1] = pWork->padCurrent[0] & ~cur;
 
-    if (pState->cur[0] == pState->history[0].cur) {
+    if (pWork->padCurrent[0] == pWork->padHistory[0].current) {
         return;
     }
-    pState->history[3] = pState->history[2];
-    pState->history[2] = pState->history[1];
-    pState->history[1] = pState->history[0];
-    pState->history[0].cur = pState->cur[0];
-    pState->history[0].pressed = pState->pressed[0];
-    pState->history[0].released = pState->released[0];
-    pState->history[0].vsyncCount = D_800D30E4;
+    pWork->padHistory[3] = pWork->padHistory[2];
+    pWork->padHistory[2] = pWork->padHistory[1];
+    pWork->padHistory[1] = pWork->padHistory[0];
+    pWork->padHistory[0].current = pWork->padCurrent[0];
+    pWork->padHistory[0].pressed = pWork->padPressed[0];
+    pWork->padHistory[0].released = pWork->padReleased[0];
+    pWork->padHistory[0].vsyncCount = D_800D30E4;
 }
 
 void BattleResetStateGlobals(void) {
@@ -738,17 +663,17 @@ void func_800BEE2C(s32 slot, s32 mask, s32 command) {
     HeapFree(pBlock);
 }
 s32 BattleCollectMaskedSlotActors(u16 mask, void **pOut, s32 arg2) {
-    u8 *pBase;
+    BattleStateWork *pWork;
     BattleActorSprite *pSprite;
     s32 i;
     s32 count;
 
-    pBase = g_BattleStateWork;
+    pWork = &g_BattleStateWork;
     i = 0;
     count = 0;
     do {
         if ((mask & 1) != 0) {
-            pSprite = *(BattleActorSprite **)(pBase + i * 4 + 0x8C8C);
+            pSprite = (BattleActorSprite *)pWork->slotSprites[i];
             if (pSprite != NULL) {
                 pSprite->pTargetSprite = (void *)arg2;
                 pOut[count] = pSprite;
@@ -797,54 +722,26 @@ s16 BattleAngleToTarget(BattleActorSprite *p) {
     vec1.vy = c3;
     return SpriteComputeAngleFromPoints(vec1, vec0);
 }
-// The actor slot of a battle sprite is one 4-bit field that straddles the flag words at
-// 0xA8 and 0xAC.
-typedef struct {
-    /* 0x00 */ u32 unk0[0x2A];
-    /* 0xA8 */ u32 unkA8_0 : 30;
-    /* 0xAB */ u32 slot : 4 __attribute__((packed));
-    /* 0xAC */ u32 unkAC_2 : 30;
-} SpriteSlotView; // Size: 0xB0
-
-#define SPRITE_SLOT(pSprite) (((SpriteSlotView *)(pSprite))->slot)
-
 void BattleSetCurrentActorSprite(s32 actorIndex) {
     BattleActorSprite *pSprite;
-    u8 *pBase;
+    BattleStateWork *pWork;
 
     pSprite = g_BattleState->pCurSprite;
     if (pSprite != NULL && g_BattleState->actorIndex != actorIndex) {
-        if (((BattleSpriteSensorRow *)g_BattleStateWork)[SPRITE_SLOT(pSprite)].flags == 0) {
+        if (g_BattleStateWork.slots[SPRITE_SLOT(pSprite)].flags == 0) {
             SpritePlayAnimation(g_BattleState->pCurSprite, g_BattleState->pCurSprite->animId);
         }
     }
     g_BattleState->actorIndex = actorIndex;
-    pBase = g_BattleStateWork;
-    g_BattleState->pCurSprite = *(void **)(pBase + actorIndex * 4 + 0x8C8C);
+    pWork = &g_BattleStateWork;
+    g_BattleState->pCurSprite = (BattleActorSprite *)pWork->slotSprites[actorIndex];
 }
 
 void BattleSetStateStep(s32 arg0) {
     g_BattleState->stateStep = arg0;
 }
 
-// One 6-byte entry of the path-position list an actor walks: the point it moves to
-// and a flag that makes it face the point from further away.
-typedef struct {
-    /* 0x0 */ u16 x;
-    /* 0x2 */ u16 y;
-    /* 0x4 */ u8 blocked;
-} BattleTargetPosition; // Size: 0x6
-
-// The battle work buffer up to the path-position list an actor walks; the list runs on
-// past this view.
-typedef struct {
-    /* 0x0000 */ u8 unk0[0xA3C];
-    /* 0x0A3C */ BattleTargetPosition pathPositions[0];
-} BattleWorkPathPositions;
-
 #define BATTLE_TARGET_POSITION_NONE 0xFFFF
-#define BATTLE_PATH_POSITION(index) \
-    (((BattleWorkPathPositions *)g_BattleStateWork)->pathPositions[(index)])
 
 extern void BattleStepActorAlongPath(BattleActorSprite *p, void *pTarget);
 
@@ -856,8 +753,8 @@ void BattleSetActorTargetFromPathPosition(BattleActorSprite *p) {
     s32 posY;
     s32 faceArg;
 
-    if (BATTLE_PATH_POSITION(g_BattleState->pathIndex).x == BATTLE_TARGET_POSITION_NONE &&
-        BATTLE_PATH_POSITION(g_BattleState->pathIndex).y == BATTLE_TARGET_POSITION_NONE) {
+    if (g_BattleStateWork.path[g_BattleState->pathIndex].x == BATTLE_TARGET_POSITION_NONE &&
+        g_BattleStateWork.path[g_BattleState->pathIndex].z == BATTLE_TARGET_POSITION_NONE) {
         posX = p->x;
         posY = p->y;
         p->targetHeight = 0;
@@ -865,11 +762,11 @@ void BattleSetActorTargetFromPathPosition(BattleActorSprite *p) {
         p->targetY = posY;
         BattleStepActorAlongPath(p, p->pTargetSprite);
     } else {
-        p->targetX = BATTLE_PATH_POSITION(g_BattleState->pathIndex).x;
-        p->targetY = BATTLE_PATH_POSITION(g_BattleState->pathIndex).y;
+        p->targetX = g_BattleStateWork.path[g_BattleState->pathIndex].x;
+        p->targetY = g_BattleStateWork.path[g_BattleState->pathIndex].z;
         p->targetHeight = 0;
         faceArg = 2;
-        if (BATTLE_PATH_POSITION(g_BattleState->pathIndex).blocked != 0) {
+        if (g_BattleStateWork.path[g_BattleState->pathIndex].isLast != 0) {
             faceArg = 3;
         }
         BattleFaceTargetAndMeasureDistance(p, faceArg);
@@ -928,12 +825,12 @@ void BattleFreeSoundSeds(void) {
 
 void BattleCollectRowActorsAndLinkTarget(BattleActorSprite *p) {
     BattleActorSprite *pTarget;
-    u8 *pBase;
+    BattleStateWork *pWork;
     s32 slot;
 
-    pBase = g_BattleStateWork;
-    g_BattleActorSlotMask = ((BattleCommandQueueRow *)(pBase + g_BattleCommandRowIndex * 0x48))->slotMask;
-    g_BattleActorListCount = BattleCollectMaskedSlotActors(((BattleCommandQueueRow *)(pBase + g_BattleCommandRowIndex * 0x48))->slotMask, (void **)g_BattleActorList, (s32)p);
+    pWork = &g_BattleStateWork;
+    g_BattleActorSlotMask = pWork->commands[g_BattleCommandRowIndex].slotMask;
+    g_BattleActorListCount = BattleCollectMaskedSlotActors(pWork->commands[g_BattleCommandRowIndex].slotMask, (void **)g_BattleActorList, (s32)p);
     if (g_BattleActorListCount == 0) {
         g_BattleActorList[0] = p;
     }
