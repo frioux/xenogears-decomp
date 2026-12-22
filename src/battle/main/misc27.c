@@ -115,10 +115,22 @@ typedef struct {
     /* 0x14 */ u16 bankId;
 } BattleSoundBank;
 
-// The battle actor slot a sprite occupies: flags_0xA8 holds the high bits of the
-// index, flags_0xAC the low two.
-#define BATTLE_SCRIPT_SLOT_INDEX(pSpriteData)                                                    \
-    (((u32)(pSpriteData)->flags_0xA8 >> 30) | (((u32)(pSpriteData)->flags_0xAC.flags & 3) * 4))
+// The actor slot of a battle sprite is one 4-bit field that straddles the flag words at 0xA8 and
+// 0xAC. gcc reads it as `(0xA8 >> 30) | ((0xAC & 3) << 2)`, low half first with the high half on
+// the left of the `or`, which no expression over the two words gives.
+typedef struct {
+    /* 0x00 */ u32 unk0[0x2A];
+    /* 0xA8 */ u32 unkA8_0 : 30;
+    /* 0xAB */ u32 slot : 4 __attribute__((packed));
+    /* 0xAC */ u32 unkAC_2 : 30;
+} SpriteSlotView; // Size: 0xB0
+
+#define BATTLE_SCRIPT_SLOT_INDEX(pSpriteData) (((SpriteSlotView*)(pSpriteData))->slot)
+
+// g_DebugTable, the first word of the main executable, is -1 when the game runs without its debug
+// table. The original reads it through the literal address: a symbol gets its address and its value
+// in two registers here, where retail has both in $v1.
+#define BATTLE_DEBUG_TABLE (*(s32*)0x80010000)
 
 // One SVECTOR per trail corner: the direction-transform table, the corner array and the
 // segment count BattleEmitTrailSegments draws are all this long.
@@ -152,7 +164,6 @@ extern u8 D_800C3CAC;
 extern u8 D_800C3CB0[3];
 extern u16 D_800C3626;
 extern u16 D_80059454;
-extern s32 g_DebugTable;
 extern u8 g_BattleFrameDrawSuppressed;
 extern u8 g_BattleAudioFadeStarted;
 extern u8 g_BattleScreenFadeBlocked;
@@ -224,50 +235,8 @@ extern void BattleSetSpriteDrawWorkCallback(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleBeginAnimTask();
 extern void BattleClearRecordTable8(SpriteData* pSpriteData, u8* pArgs);
 
-// PARKED 99.36% / 4056 bytes (retail's exact size) / 1014 insns. objdiff's own row list is 36
-// substantive rows. Do NOT judge this function by diff_func.sh's differing-line count: objdump
-// renders retail's `j .L800B4EC4` against our `j func_800B3F04+0xfc0` (the SAME instruction after
-// linking) and counts every `.L800Bxxxx:` symbol line as a row, so the closer body reads a LARGER
-// count. Get the rows from objdiff itself:
-//   tools/objdiff/objdiff-cli diff -1 expected/asm/battle/main/misc27.s.o -2 <object> -o - \
-//       --format json func_800B3F04
-// THE RESIDUAL IS ONE MECHANISM AT FIVE SITES PLUS FOUR lui/load COALESCES, all allocator:
-// (a) THE SLOT-INDEX CHAIN, cases 97 / 96 / 85 / 7 / 65. Retail is `lw A8` / `lw AC` / `srl A8` /
-//     `andi AC` / `sll AC` / `or AC,AC,A8`: the flags_0xA8 half is EVALUATED first while the or's
-//     destination coalesces with the flags_0xAC half. One C expression gives only one of the two -
-//     AC-first gives the `or` right and the load/srl order wrong, A8-first gives the order right and
-//     mirrors the `or`. MEASURED on this body: macro A8-FIRST 99.36% / 36 rows (parked, the better
-//     body); macro AC-first 98.26% / 38 rows; A8-first throughout INCLUDING cases 96/97 spelled
-//     inline A8-first, 98.61% / 38 rows. Round 717 switched the macro to AC-first on a differing-
-//     line count and moved the wrong way on objdiff AND on real rows; the A8-first #define above is
-//     deliberate, and cases 96/97 stay inline AC-first because that is their closer spelling.
-// (b) The round-717 two-statement form (`u32 highBits = flags_0xA8 >> 30;` above an AC-first `or`)
-//     CLOSES cases 98 and 86 outright - they are instruction-exact, keep them. It does not transfer
-//     to 96/97: there it fixes the instruction order and mirrors the register pair (+2 rows).
-// (c) Four `lui %hi(sym)`/load rows where retail's load destination IS the address register
-//     (`lui v1,%hi(g_DebugTable)` / `lw v1,%lo(v1)`) and ours splits them into v0/v1: cases 68 and
-//     69, the D_800C3E1C load in case 85, and the pTargetEntitySprite load in case 7. Case 65 is
-//     the OPPOSITE direction (ours coalesces the address, retail splits it into a2), so the class
-//     reads as an honest allocator tie rather than a misspelling.
-// ALREADY CLOSED HERE, do not re-open: the 0x68 frame (a dead `u_long scratch[10];` declared before
-// vecA, levers.md j-an-unused-local-array-is); case 6's `goto animTask` shared tail
-// (c-a-switch-shared-tail-sits-at-a-label); case 97's block-scoped pSlotBase with arm-scoped
-// pAnimSprite/gravityStep/value and its `posX` local read before the slot-x statement; case 86's
-// arm-scoped slotIndex/pSlotBase pair; case 23's `s16` scale local; case 65's two `1 <<` operand
-// order (D_800C3E1C first); the macro's `* 4` (a multiply, not a shift).
-// MEASURED DEAD on this body: gcc-2.7.2-psx -O2 -G0 (85.84%, so the unit's cdk -G0 preset is
-// right); an arm-scoped `u32 slotIndex` local in case 96 (99.48); a `targetXWhole` local for case
-// 97's two compares and its add (4048 bytes / 1012 insns); a `pScriptSprite` local for case 65
-// (byte-identical); arm-scoped index locals in cases 85 and 65 (98.60); a `u8` local for case 96's
-// index; hoisting case 97's pSlot statement above its `value` (4044 / 1011).
-// SIX permuter runs over this body and its predecessors found only the round-676 pseudo merge (the
-// last: base 570, 3 min, -j 2, PERMUTER_NONE) - do not re-run one without a new idea.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc27", func_800B3F04);
-#else
 void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     u_long scratch[10];
-    BattleScriptActorSlot* pSlot;
     SpriteData* pAnimSprite;
     SpriteDataI1* pBase;
     WorkListEntry* pWork;
@@ -322,12 +291,9 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
             BATTLE_SCRIPT_FLAGS(pSpriteData) |= 0x10000000;
         }
         break;
-    case 98: {
-        u32 highBits = (u32)pSpriteData->flags_0xA8 >> 30;
-
-        BattleAttachCommandRowEffect((((u32)pSpriteData->flags_0xAC.flags & 3) * 4) | highBits);
+    case 98:
+        BattleAttachCommandRowEffect(BATTLE_SCRIPT_SLOT_INDEX(pSpriteData));
         break;
-    }
     case 97: {
         BattleScriptActorSlot* pSlotBase;
         SpriteData* pAnimSprite;
@@ -339,8 +305,7 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         value = (s8)pArgs[0] * pSpriteData->scale / 0x1000;
         posX = ((BattleSpriteState*)pAnimSprite)->position.xWhole;
         pSlotBase = (BattleScriptActorSlot*)g_BattleStateWork;
-        gravityStep = pSlotBase[(((u32)pAnimSprite->flags_0xAC.flags & 3) * 4) |
-                                ((u32)pAnimSprite->flags_0xA8 >> 30)].x;
+        gravityStep = pSlotBase[BATTLE_SCRIPT_SLOT_INDEX(pAnimSprite)].x;
         if (posX == gravityStep) {
             if (!(((u32)pSpriteData->flags_0xAC.flags >> 2) & 1)) {
                 value = -value;
@@ -360,8 +325,7 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         D_800C3564 = 1;
         break;
     case 96:
-        D_800C3564 = ((((u32)pSpriteData->flags_0xAC.flags & 3) * 4) |
-                      ((u32)pSpriteData->flags_0xA8 >> 30)) + 2;
+        D_800C3564 = BATTLE_SCRIPT_SLOT_INDEX(pSpriteData) + 2;
         break;
     case 89:
         g_BattleScreenFadeBlocked = 0;
@@ -378,11 +342,9 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     case 86: {
         BattleScriptActorSlot* pSlotBase;
         s32 slotIndex;
-        u32 highBits;
 
         if (g_BattleActorArchiveReady != 0) {
-            highBits = (u32)pSpriteData->flags_0xA8 >> 30;
-            slotIndex = (((u32)pSpriteData->flags_0xAC.flags & 3) * 4) | highBits;
+            slotIndex = BATTLE_SCRIPT_SLOT_INDEX(pSpriteData);
             pSlotBase = (BattleScriptActorSlot*)g_BattleStateWork;
             value = pSlotBase[slotIndex].unk6;
             if (value == 9) {
@@ -469,12 +431,12 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         func_800B62C8(pSpriteData, pArgs);
         break;
     case 68:
-        if (g_DebugTable != -1) {
+        if (BATTLE_DEBUG_TABLE != -1) {
             D_800C3568 = pSpriteData;
         }
         break;
     case 69:
-        if (g_DebugTable != -1) {
+        if (BATTLE_DEBUG_TABLE != -1) {
             D_800C3568 = NULL;
         }
         break;
@@ -765,22 +727,21 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         BattleSetSpriteDrawWorkCallback(pSpriteData, pArgs);
         break;
     case 6:
-        pAnimSprite = D_800C3E1C;
-        goto animTask;
+        BattleBeginAnimTask(1 << BATTLE_SCRIPT_SLOT_INDEX(D_800C3E1C));
+        break;
     case 85:
         BattleBeginAnimTask((1 << BATTLE_SCRIPT_SLOT_INDEX(D_800C3E1C)) | g_BattleActorSlotMask);
         break;
     case 7:
-        pAnimSprite = pSpriteData->pTargetEntitySprite;
-    animTask:
-        BattleBeginAnimTask(1 << BATTLE_SCRIPT_SLOT_INDEX(pAnimSprite));
+        BattleBeginAnimTask(1 << BATTLE_SCRIPT_SLOT_INDEX(pSpriteData->pTargetEntitySprite));
         break;
     case 101:
         BattleBeginAnimTask(g_BattleActorSlotMask);
         break;
     case 65:
-        BattleBeginAnimTask((1 << BATTLE_SCRIPT_SLOT_INDEX(D_800C3E1C)) |
-                            (1 << BATTLE_SCRIPT_SLOT_INDEX((SpriteData*)pSpriteData->pTargetEntitySprite)));
+        pAnimSprite = D_800C3E1C;
+        BattleBeginAnimTask((1 << BATTLE_SCRIPT_SLOT_INDEX(pSpriteData->pTargetEntitySprite)) |
+                            (1 << BATTLE_SCRIPT_SLOT_INDEX(pAnimSprite)));
         break;
     case 8:
         pSpriteData->field_0x40 |= 0x80000;
@@ -790,7 +751,6 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         break;
     }
 }
-#endif
 
 
 
@@ -860,49 +820,10 @@ void BattleSetActorDirectionMatrix(SpriteData* pSpriteData, s32 index, MATRIX* p
     pMatrix->t[2] = pSpriteData->pBase->transformMatrix.t[2];
     SetMulMatrix(pMatrix, &pSpriteData->pBase->transformMatrix);
 }
-// PARKED 94.64% at retail's exact 220 bytes / 55 insns (XenoBattleTailCdk0). The
-// single residual is the two induction pointers' REGISTER HAND-OUT: retail is
-// 'addu t0,a1,zero' (x base = a copy of pOut) hoisted into the FIRST guard's delay
-// slot plus 'addiu a1,a1,4' in the preheader (y/z base = pOut + 4, in the
-// parameter's own register), and every spelling gets the MIRROR (x base coalesced
-// onto $a1, y/z base 'addiu t0,a1,4') because coalescing the bare copy is one
-// instruction cheaper.
-// Measured on the honest body, all at 220 B / 55 insns / 94.64: the pX/pYz pair in
-// BOTH assignment orders (swapping the two statements changes nothing), and a third
-// pointer 'SVECTOR* pDst = pOut;' that both bases are cast from (pDst merges back
-// into $a1, same mirror).
-// Earlier, per levers.md [e-a-derived-base-beats-a-copy-of-the-parameter]: seven
-// spellings dead, including pX = pYz - 2, pYz = pX + 2, an SVECTOR* walker beside
-// s16* pYz, and the pOut[i].vx/vy/vz struct form (84.84 / 216 B). Assigning one
-// pointer before the guards and the other after reads 96.45 but 216 B - the +4
-// folds into a guard's delay slot and $a1 is never copied, so it cannot link. An
-// older park (pYz = pOut; pX = pYz - 2) read 95.27 but was WRONG CODE: it stores
-// before the array.
-// The y/z base at +4 with the y access at -2 is gcc's own base choice for that pair
-// (it anchors on &vz); the only difference left is which pseudo keeps $a1. Below
-// 99%, so no permuter run.
-// Round 627 addendum (all measured live this round, XenoBattleTailCdk0): the residual is NOT reachable by adding a pseudo or by a block boundary. (a) the park's own body re-measured 94.64 / 220 B / 55 insns; (b) the x store written as the subscript 'pOut[i].vx = x' instead of the pX pointer (i++) is 91.00 / 220 (same mirror, stores also sink below the i++), the y/z pair as subscripts 'pOut[i].vy/vz' with pX as the walker is 90.29 / 220 (gcc emits the copy for the +4 base - 'move a3,a1' - and still keeps the identity on $a1); (c) an empty 'do {} while (0);' between the two pointer inits is deleted before local-alloc (byte-identical 94.64); (d) pYz assigned before the guards with pX after is the known 96.45 / 216 B shape (+4 folds into the first guard's delay slot, $a1 never copied); (e) preset confirmed: gcc-2.6.0 73.07, plain gcc-2.7.2 with --gp -G0 compile-fails. The mechanism is named now: with -fschedule-insns the '+4' addiu reaches local-alloc BEFORE the identity copy, so combine_regs coalesces the identity onto $a1 (its source dies at the addiu) and the +4 base gets the fresh register; retail needs the copy first, which no source order survives because sched1 runs before local-alloc. Below 99%, so no permuter run.
-// Round 661 addendum (four more dead spellings, re-measured live on this body): the
-// two DECLARATIONS in the opposite order (byte-identical 94.64, so pseudo uid is not
-// the axis), the pair moved into the for-init clause - 'for (i = 0, pX = (s16*)pOut,
-// pYz = (s16*)pOut + 2; i != 5;)' - is 94.18 / 220 B / 20 differing lines, and the
-// bare copy 'pX = (s16*)pOut;' placed BEFORE the first guard, BETWEEN the first and
-// second guard, and (as parked) after all three all compile BYTE-IDENTICALLY to the
-// parked mirror. So the copy's block position is not the axis either: gcc merges the
-// identity copy into $a1's qty in every one of those blocks, which is why retail's
-// surviving 'move t0,a1' cannot be spelled - the merge, not the schedule, is what
-// deletes it. Left a stub.
-// Round 670 addendum (re-measured live): the parked body is still 94.64 / 220 B / 55 insns with 14 differing lines. Two more spellings tried and dead, both byte-identical to the park: BOTH pointer inits before the three guards with pYz first (96.45 / 216 B - the +4 folds into a guard delay slot and $a1 is never copied, 4 bytes short so it cannot link), and the yz base derived FROM the x walker, 'pYz = (s16*)pX + 2' (94.64 / 220 B). The conclusion is now precise: a copy is only materialised when the +4 pseudo takes $a1 FIRST and pOut dies at that addiu, so the copy must precede the addiu in the RTL stream; every source order tried in rounds 627, 661 and 670 lets combine_regs merge the identity into $a1 instead. Below 99%, so no permuter run.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc27", func_800B50D4);
-#else
 void func_800B50D4(SpriteData* pSpriteData, SVECTOR* pOut) {
-    s16* pX;
-    s16* pYz;
     s32 i;
     s32 x;
     s32 y;
-    s16 scale;
     BattleDirectionTransform* pTransform;
 
     if ((pSpriteData->field_0x3C_0 & 3) != 1) {
@@ -914,34 +835,21 @@ void func_800B50D4(SpriteData* pSpriteData, SVECTOR* pOut) {
     if (pSpriteData->pBase->pDirTransforms == NULL) {
         return;
     }
-    pX = (s16*)pOut;
-    pYz = (s16*)pOut + 2;
-    for (i = 0; i != BATTLE_TRAIL_SEGMENTS;) {
-        pTransform = (BattleDirectionTransform*)(D_800C356C[i] * sizeof(BattleDirectionTransform) + (mem_addr)pSpriteData->pBase->pDirTransforms);
+    for (i = 0; i != BATTLE_TRAIL_SEGMENTS; i++, pOut++) {
+        pTransform = (BattleDirectionTransform*)(D_800C356C[i] * sizeof(BattleDirectionTransform) +
+                                                 (mem_addr)pSpriteData->pBase->pDirTransforms);
         x = pTransform->translationX;
         y = pTransform->translationY;
-        if (((u32)pSpriteData->flags_0xAC.flags >> 2) & 1) {
+        if (((SpriteBitsView*)pSpriteData)->unkAC_2) {
             x = -x;
         }
-        scale = pSpriteData->scale;
-        x = (x * scale) / 0x2000;
-        y = (y * scale) / 0x2000;
-        i++;
-        pX[0] = x;
-        pYz[-1] = y;
-        pYz[0] = 0;
-        pYz += 4;
-        pX += 4;
+        x = (x * pSpriteData->scale) / 0x2000;
+        y = (y * pSpriteData->scale) / 0x2000;
+        pOut->vx = x;
+        pOut->vy = y;
+        pOut->vz = 0;
     }
 }
-#endif
-
-
-
-
-
-
-
 
 // The far screen edge of the last trail quad, which is the near edge of the next one:
 // two screen pairs, one per corner of that edge.
