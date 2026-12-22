@@ -8,45 +8,45 @@
 // to a 16-byte multiple -- and it is the `asm` subsegment at 0x3AD48 in
 // config/slus_006.64.yaml, which this file starts after at 0x3AD4C.
 
-void RotTransSV(SVECTOR *v0, SVECTOR *v1, long *flag) {
+void RotTransSV(SVECTOR *pVector, SVECTOR *pOut, long *flag) {
     long f;
 
-    gte_ldv0(v0);
+    gte_ldv0(pVector);
     gte_nop();
     gte_mvmva_b(1, 0, 0, 0, 0);
-    gte_stsv(v1);
+    gte_stsv(pOut);
     gte_stflg_val(f);
     *flag = f;
 }
 
-SVECTOR *SquareSS12(SVECTOR *v0, SVECTOR *v1) {
-    gte_ldsv(v0);
+SVECTOR *SquareSS12(SVECTOR *pVector, SVECTOR *pOut) {
+    gte_ldsv(pVector);
     gte_nop();
     gte_sqr12_b();
-    gte_stsv(v1);
-    return v1;
+    gte_stsv(pOut);
+    return pOut;
 }
 
-SVECTOR *SquareSS0(SVECTOR *v0, SVECTOR *v1) {
-    gte_ldsv(v0);
+SVECTOR *SquareSS0(SVECTOR *pVector, SVECTOR *pOut) {
+    gte_ldsv(pVector);
     gte_nop();
     gte_sqr0_b();
-    gte_stsv(v1);
-    return v1;
+    gte_stsv(pOut);
+    return pOut;
 }
 
-VECTOR *SquareSL12(SVECTOR *v0, VECTOR *v1) {
-    gte_ldsv(v0);
+VECTOR *SquareSL12(SVECTOR *pVector, VECTOR *pOut) {
+    gte_ldsv(pVector);
     gte_nop();
     gte_sqr12_b();
-    gte_stlvl(v1);
-    return v1;
+    gte_stlvl(pOut);
+    return pOut;
 }
 
-VECTOR *SquareSL0(SVECTOR *v0, VECTOR *v1) {
-    gte_ldsv(v0);
+VECTOR *SquareSL0(SVECTOR *pVector, VECTOR *pOut) {
+    gte_ldsv(pVector);
     gte_nop();
     gte_sqr0_b();
-    gte_stlvl(v1);
-    return v1;
+    gte_stlvl(pOut);
+    return pOut;
 }

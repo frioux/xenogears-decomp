@@ -51,7 +51,7 @@ typedef struct {
 /*
  * Entry 0:
  * handlers[0] = 0x8002E038
- * handlers[1] = func_8002ED20
+ * handlers[1] = ModelDrawLitPolyF3
  * handlers[2] = 0x8002E470
  * handlers[3] = 0x8002E8DC
  * handlers[4] = 0x8002E038

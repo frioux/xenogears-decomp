@@ -95,7 +95,7 @@ extern int g_ArchiveCurFileSize;
 extern s32 g_ArchivePendingReadCount;
 extern s32 g_ArchiveDebugFileHandle;
 extern u_char* g_ArchiveCdResult;
-extern s32 D_8005A49C;
+extern s32 g_ArchiveCdLessMemoryCount;
 extern s32 g_ArchiveCdReadRetryExhaustedCount;
 
 extern u32 g_ArchiveCdReadStartCount;

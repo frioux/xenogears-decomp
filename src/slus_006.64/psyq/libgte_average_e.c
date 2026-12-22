@@ -8,7 +8,7 @@
 // 0x3BB24 are an `asm` subsegment in config/slus_006.64.yaml and this file
 // covers 0x3BB2C-0x3BCAC. See psyq/libgte_average_d.
 
-extern short D_80057030[]; // atan table, one entry per table step
+extern short g_RatanTable[]; // atan table, one entry per table step
 
 long ratan2(long y, long x) {
     long a;
@@ -33,14 +33,14 @@ long ratan2(long y, long x) {
         } else {
             a = (y << 10) / x;
         }
-        c = D_80057030[a];
+        c = g_RatanTable[a];
     } else {
         if (x & 0x7fe00000) {
             a = x / (y >> 10);
         } else {
             a = (x << 10) / y;
         }
-        c = 0x400 - D_80057030[a];
+        c = 0x400 - g_RatanTable[a];
     }
     if (flag1) {
         c = 0x800 - c;

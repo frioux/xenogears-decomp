@@ -34,13 +34,13 @@
 #define MENU_FUEL_UNIT_AMOUNT 100
 #define MENU_FUEL_UNIT_PRICE 10
 
-// MenuUnk8.optionMarkerStates values
+// MenuGearStatusPanel.optionMarkerStates values
 #define MENU_MARKER_STATE_IDLE 0
 #define MENU_MARKER_STATE_HIGHLIGHTING 1
 #define MENU_MARKER_STATE_LOOPING 2
 #define MENU_MARKER_STATE_RETURNING 3
 
-// MenuUnk8.optionHighlightState values
+// MenuGearStatusPanel.optionHighlightState values
 #define MENU_HIGHLIGHT_STATE_IDLE 0
 #define MENU_HIGHLIGHT_STATE_HIGHLIGHTING 1
 #define MENU_HIGHLIGHT_STATE_LOOPING 2
@@ -196,28 +196,28 @@ void GearShopMenuRenderGearPanelStrings(void) {
     s32 i;
 
     if (g_Menu->pManager->isPanelActive[2] != 0) {
-        if (g_Menu->menuUnk8->sparklesActive != 0) {
-            GearShopMenuRenderString(g_Menu->menuUnk8->sparklePrimCount, g_Menu->menuUnk8->polysD0, g_Menu->menuUnk8->sparkleRenderContext);
-            GearShopMenuRenderString(g_Menu->menuUnk8->sparklePrimCount, &g_Menu->menuUnk8->polysD0[4], g_Menu->menuUnk8->sparkleRenderContext);
-            GearShopMenuRenderString(g_Menu->menuUnk8->sparklePrimCount, &g_Menu->menuUnk8->polysD0[8], g_Menu->menuUnk8->sparkleRenderContext);
+        if (g_Menu->pGearStatusPanel->sparklesActive != 0) {
+            GearShopMenuRenderString(g_Menu->pGearStatusPanel->sparklePrimCount, g_Menu->pGearStatusPanel->polysD0, g_Menu->pGearStatusPanel->sparkleRenderContext);
+            GearShopMenuRenderString(g_Menu->pGearStatusPanel->sparklePrimCount, &g_Menu->pGearStatusPanel->polysD0[4], g_Menu->pGearStatusPanel->sparkleRenderContext);
+            GearShopMenuRenderString(g_Menu->pGearStatusPanel->sparklePrimCount, &g_Menu->pGearStatusPanel->polysD0[8], g_Menu->pGearStatusPanel->sparkleRenderContext);
         }
         for(i = 0; i < 2; i++) {
-            if (g_Menu->menuUnk8->optionMarkerStates[i] != MENU_MARKER_STATE_IDLE) {
-                GearShopMenuRenderString(g_Menu->menuUnk8->optionMarkerPrimCounts[i], &g_Menu->menuUnk8->polys2B0[(i*0x16)], g_Menu->menuUnk8->optionMarkerRenderContexts[i]);
+            if (g_Menu->pGearStatusPanel->optionMarkerStates[i] != MENU_MARKER_STATE_IDLE) {
+                GearShopMenuRenderString(g_Menu->pGearStatusPanel->optionMarkerPrimCounts[i], &g_Menu->pGearStatusPanel->polys2B0[(i*0x16)], g_Menu->pGearStatusPanel->optionMarkerRenderContexts[i]);
             }
         }
-        if (g_Menu->menuUnk8->optionHighlightState != MENU_HIGHLIGHT_STATE_IDLE) {
-            GearShopMenuRenderString(g_Menu->menuUnk8->optionHighlightPrimCount, g_Menu->menuUnk8->polysD00, g_Menu->menuUnk8->optionHighlightRenderContext);
+        if (g_Menu->pGearStatusPanel->optionHighlightState != MENU_HIGHLIGHT_STATE_IDLE) {
+            GearShopMenuRenderString(g_Menu->pGearStatusPanel->optionHighlightPrimCount, g_Menu->pGearStatusPanel->polysD00, g_Menu->pGearStatusPanel->optionHighlightRenderContext);
         }
     }
     if (g_Menu->pManager->isPanelActive[3] != 0) {
-        GearShopMenuRenderString(1U, g_Menu->menuUnk8->unk0.polys, g_Menu->renderContext);
-        GearShopMenuRenderString(MENU_GEAR_STAT_LABEL_GLYPH_COUNT, g_Menu->menuUnk8->polys12A0, g_Menu->menuUnk8->gearStatStringsRenderContext);
-        GearShopMenuRenderString(g_Menu->menuUnk8->gearHpStrLen, g_Menu->menuUnk8->polys1700, g_Menu->menuUnk8->gearStatStringsRenderContext);
-        GearShopMenuRenderString(g_Menu->menuUnk8->gearMaxHpStrLen, g_Menu->menuUnk8->polys1890, g_Menu->menuUnk8->gearStatStringsRenderContext);
-        GearShopMenuRenderString(g_Menu->menuUnk8->gearFuelStrLen, g_Menu->menuUnk8->polys1A20, g_Menu->menuUnk8->gearStatStringsRenderContext);
-        GearShopMenuRenderString(g_Menu->menuUnk8->gearMaxFuelStrLen, g_Menu->menuUnk8->polys1BB0, g_Menu->menuUnk8->gearStatStringsRenderContext);
-        GearShopMenuRenderString(g_Menu->menuUnk8->gearWeightStrLen, g_Menu->menuUnk8->polys1D40, g_Menu->menuUnk8->gearStatStringsRenderContext);
+        GearShopMenuRenderString(1U, g_Menu->pGearStatusPanel->gearName.polys, g_Menu->renderContext);
+        GearShopMenuRenderString(MENU_GEAR_STAT_LABEL_GLYPH_COUNT, g_Menu->pGearStatusPanel->polys12A0, g_Menu->pGearStatusPanel->gearStatStringsRenderContext);
+        GearShopMenuRenderString(g_Menu->pGearStatusPanel->gearHpStrLen, g_Menu->pGearStatusPanel->polys1700, g_Menu->pGearStatusPanel->gearStatStringsRenderContext);
+        GearShopMenuRenderString(g_Menu->pGearStatusPanel->gearMaxHpStrLen, g_Menu->pGearStatusPanel->polys1890, g_Menu->pGearStatusPanel->gearStatStringsRenderContext);
+        GearShopMenuRenderString(g_Menu->pGearStatusPanel->gearFuelStrLen, g_Menu->pGearStatusPanel->polys1A20, g_Menu->pGearStatusPanel->gearStatStringsRenderContext);
+        GearShopMenuRenderString(g_Menu->pGearStatusPanel->gearMaxFuelStrLen, g_Menu->pGearStatusPanel->polys1BB0, g_Menu->pGearStatusPanel->gearStatStringsRenderContext);
+        GearShopMenuRenderString(g_Menu->pGearStatusPanel->gearWeightStrLen, g_Menu->pGearStatusPanel->polys1D40, g_Menu->pGearStatusPanel->gearStatStringsRenderContext);
     }
 }
 
@@ -229,8 +229,8 @@ void GearShopMenuAnimateOptionMarkers(void) {
 
     for(i = 0; i < 2; i++) {
         needsUpdate = FALSE;
-        if (g_Menu->menuUnk8->optionMarkerStates[i] != MENU_MARKER_STATE_IDLE) {
-            switch(g_Menu->menuUnk8->optionMarkerStates[i]) {
+        if (g_Menu->pGearStatusPanel->optionMarkerStates[i] != MENU_MARKER_STATE_IDLE) {
+            switch(g_Menu->pGearStatusPanel->optionMarkerStates[i]) {
             case MENU_MARKER_STATE_HIGHLIGHTING:
                 coords[0][i] = g_GearShopOptionMarkerX[i];
                 coords[1][i] = g_GearShopOptionMarkerY[(i * 6) + g_GearShopSubmenuRowIndex[(g_Menu->mainMenuChoice << 2) + g_Menu->subMenuChoice]];
@@ -246,51 +246,51 @@ void GearShopMenuAnimateOptionMarkers(void) {
             }
 
             if (needsUpdate) {
-                g_Menu->menuUnk8->optionMarkerX[i] = coords[0][i];
-                g_Menu->menuUnk8->optionMarkerY[i] = coords[1][i];
+                g_Menu->pGearStatusPanel->optionMarkerX[i] = coords[0][i];
+                g_Menu->pGearStatusPanel->optionMarkerY[i] = coords[1][i];
             }
 
-            if (g_Menu->menuUnk8->optionMarkerTimers[i] != 0) {
-                g_Menu->menuUnk8->optionMarkerTimers[i]--;
+            if (g_Menu->pGearStatusPanel->optionMarkerTimers[i] != 0) {
+                g_Menu->pGearStatusPanel->optionMarkerTimers[i]--;
                 continue;
             }
 
-            g_Menu->menuUnk8->optionMarkerPrimCounts[i] = 0;
+            g_Menu->pGearStatusPanel->optionMarkerPrimCounts[i] = 0;
             for(k = 0; k < 4; k++) {
-                if (g_GearShopOptionMarkerGlyphs[(i * 0x14) + ((g_Menu->menuUnk8->optionMarkerGlyphIndexes[i] << 2) + k)] != MENU_RESOURCE_NONE) {
-                    g_Menu->menuUnk8->optionMarkerPrimCounts[i] += MenuResourceBuildScaledPolys(
+                if (g_GearShopOptionMarkerGlyphs[(i * 0x14) + ((g_Menu->pGearStatusPanel->optionMarkerGlyphIndexes[i] << 2) + k)] != MENU_RESOURCE_NONE) {
+                    g_Menu->pGearStatusPanel->optionMarkerPrimCounts[i] += MenuResourceBuildScaledPolys(
                         g_Menu->resources,
-                        g_GearShopOptionMarkerGlyphs[(i * 0x14) + ((g_Menu->menuUnk8->optionMarkerGlyphIndexes[i] << 2) + k)],
-                        &g_Menu->menuUnk8->polys2B0[(i * 0x16) + (g_Menu->menuUnk8->optionMarkerPrimCounts[i] * 2)],
+                        g_GearShopOptionMarkerGlyphs[(i * 0x14) + ((g_Menu->pGearStatusPanel->optionMarkerGlyphIndexes[i] << 2) + k)],
+                        &g_Menu->pGearStatusPanel->polys2B0[(i * 0x16) + (g_Menu->pGearStatusPanel->optionMarkerPrimCounts[i] * 2)],
                         g_Menu->renderContext,
-                        g_Menu->menuUnk8->optionMarkerX[i],
-                        g_Menu->menuUnk8->optionMarkerY[i],
+                        g_Menu->pGearStatusPanel->optionMarkerX[i],
+                        g_Menu->pGearStatusPanel->optionMarkerY[i],
                         0x1000
                     );
                 }
             }
 
-            g_Menu->menuUnk8->optionMarkerRenderContexts[i] = g_Menu->renderContext;
+            g_Menu->pGearStatusPanel->optionMarkerRenderContexts[i] = g_Menu->renderContext;
 
-            switch(g_Menu->menuUnk8->optionMarkerStates[i]) {
+            switch(g_Menu->pGearStatusPanel->optionMarkerStates[i]) {
             case MENU_MARKER_STATE_HIGHLIGHTING:
-                if (++g_Menu->menuUnk8->optionMarkerGlyphIndexes[i] == 4) {
-                    g_Menu->menuUnk8->optionMarkerStates[i] = MENU_MARKER_STATE_LOOPING;
+                if (++g_Menu->pGearStatusPanel->optionMarkerGlyphIndexes[i] == 4) {
+                    g_Menu->pGearStatusPanel->optionMarkerStates[i] = MENU_MARKER_STATE_LOOPING;
                 }
-                g_Menu->menuUnk8->optionMarkerTimers[i] = 2;
+                g_Menu->pGearStatusPanel->optionMarkerTimers[i] = 2;
                 break;
             case MENU_MARKER_STATE_LOOPING:
-                if (++g_Menu->menuUnk8->optionMarkerGlyphIndexes[i] >= 5) {
-                    g_Menu->menuUnk8->optionMarkerGlyphIndexes[i] = 3;
+                if (++g_Menu->pGearStatusPanel->optionMarkerGlyphIndexes[i] >= 5) {
+                    g_Menu->pGearStatusPanel->optionMarkerGlyphIndexes[i] = 3;
                 }
-                g_Menu->menuUnk8->optionMarkerTimers[i] = 8;
+                g_Menu->pGearStatusPanel->optionMarkerTimers[i] = 8;
                 break;
             case MENU_MARKER_STATE_RETURNING:
-                if (--g_Menu->menuUnk8->optionMarkerGlyphIndexes[i] < 0) {
-                    g_Menu->menuUnk8->optionMarkerStates[i] = MENU_MARKER_STATE_IDLE;
-                    g_Menu->menuUnk8->sparklesActive = 0;
+                if (--g_Menu->pGearStatusPanel->optionMarkerGlyphIndexes[i] < 0) {
+                    g_Menu->pGearStatusPanel->optionMarkerStates[i] = MENU_MARKER_STATE_IDLE;
+                    g_Menu->pGearStatusPanel->sparklesActive = 0;
                 }
-                g_Menu->menuUnk8->optionMarkerTimers[i] = 2;
+                g_Menu->pGearStatusPanel->optionMarkerTimers[i] = 2;
                 break;
             }
         }
@@ -302,15 +302,15 @@ void GearShopMenuAnimateOptionHighlight(void) {
     u16 y;
     u16 x;
 
-    if (g_Menu->menuUnk8->optionHighlightState) {
+    if (g_Menu->pGearStatusPanel->optionHighlightState) {
         // update timer?
-        if (g_Menu->menuUnk8->optionHighlightTimer != 0) {
-            (s8)g_Menu->menuUnk8->optionHighlightTimer -= 1;
+        if (g_Menu->pGearStatusPanel->optionHighlightTimer != 0) {
+            (s8)g_Menu->pGearStatusPanel->optionHighlightTimer -= 1;
             return;
         }
 
         needsUpdate = FALSE;
-        switch(g_Menu->menuUnk8->optionHighlightState) {
+        switch(g_Menu->pGearStatusPanel->optionHighlightState) {
             case MENU_HIGHLIGHT_STATE_HIGHLIGHTING:
                 x = g_GearShopOptionHighlightX[g_GearShopSubmenuRowIndex[(g_Menu->mainMenuChoice * 4) + g_Menu->subMenuChoice]];
                 y = g_GearShopOptionHighlightY[g_GearShopSubmenuRowIndex[(g_Menu->mainMenuChoice * 4) + g_Menu->subMenuChoice]];
@@ -326,39 +326,39 @@ void GearShopMenuAnimateOptionHighlight(void) {
         }
 
         if(needsUpdate) {
-            g_Menu->menuUnk8->optionHighlightX = x;
-            g_Menu->menuUnk8->optionHighlightY = y;
+            g_Menu->pGearStatusPanel->optionHighlightX = x;
+            g_Menu->pGearStatusPanel->optionHighlightY = y;
         }
 
-        g_Menu->menuUnk8->optionHighlightPrimCount = MenuResourceBuildScaledPolys(g_Menu->resources,
-                      g_Menu->menuUnk8->optionHighlightGlyphIndex + MENU_TEX_OPTION_HIGHLIGHT_GLYPH_0,
-                      g_Menu->menuUnk8->polysD00,
+        g_Menu->pGearStatusPanel->optionHighlightPrimCount = MenuResourceBuildScaledPolys(g_Menu->resources,
+                      g_Menu->pGearStatusPanel->optionHighlightGlyphIndex + MENU_TEX_OPTION_HIGHLIGHT_GLYPH_0,
+                      g_Menu->pGearStatusPanel->polysD00,
                       g_Menu->renderContext,
-                      g_Menu->menuUnk8->optionHighlightX,
-                      g_Menu->menuUnk8->optionHighlightY,
+                      g_Menu->pGearStatusPanel->optionHighlightX,
+                      g_Menu->pGearStatusPanel->optionHighlightY,
                       0x1000);
 
-        g_Menu->menuUnk8->optionHighlightRenderContext = (u8) g_Menu->renderContext;
-        g_Menu->menuUnk8->optionHighlightTimer = 1;
+        g_Menu->pGearStatusPanel->optionHighlightRenderContext = (u8) g_Menu->renderContext;
+        g_Menu->pGearStatusPanel->optionHighlightTimer = 1;
 
-        switch (g_Menu->menuUnk8->optionHighlightState) {
+        switch (g_Menu->pGearStatusPanel->optionHighlightState) {
         case MENU_HIGHLIGHT_STATE_HIGHLIGHTING:
-            if (++g_Menu->menuUnk8->optionHighlightGlyphIndex >= 3) {
-                g_Menu->menuUnk8->optionHighlightState = MENU_HIGHLIGHT_STATE_LOOPING;
+            if (++g_Menu->pGearStatusPanel->optionHighlightGlyphIndex >= 3) {
+                g_Menu->pGearStatusPanel->optionHighlightState = MENU_HIGHLIGHT_STATE_LOOPING;
             }
             break;
         case MENU_HIGHLIGHT_STATE_LOOPING:
-            if (++g_Menu->menuUnk8->optionHighlightGlyphIndex >= 11) {
-                g_Menu->menuUnk8->optionHighlightGlyphIndex = 3;
+            if (++g_Menu->pGearStatusPanel->optionHighlightGlyphIndex >= 11) {
+                g_Menu->pGearStatusPanel->optionHighlightGlyphIndex = 3;
             }
             break;
         case MENU_HIGHLIGHT_STATE_REVERSING:
-            g_Menu->menuUnk8->optionHighlightGlyphIndex = 2;
-            g_Menu->menuUnk8->optionHighlightState = MENU_HIGHLIGHT_STATE_RETURNING;
+            g_Menu->pGearStatusPanel->optionHighlightGlyphIndex = 2;
+            g_Menu->pGearStatusPanel->optionHighlightState = MENU_HIGHLIGHT_STATE_RETURNING;
             break;
         case MENU_HIGHLIGHT_STATE_RETURNING:
-            if (--g_Menu->menuUnk8->optionHighlightGlyphIndex < 0) {
-                g_Menu->menuUnk8->optionHighlightState = MENU_HIGHLIGHT_STATE_IDLE;
+            if (--g_Menu->pGearStatusPanel->optionHighlightGlyphIndex < 0) {
+                g_Menu->pGearStatusPanel->optionHighlightState = MENU_HIGHLIGHT_STATE_IDLE;
             }
             break;
         }
@@ -366,38 +366,38 @@ void GearShopMenuAnimateOptionHighlight(void) {
 }
 
 void GearShopMenuAnimatePanelSparkles(void) {
-    MenuUnk8* pMenu;
+    MenuGearStatusPanel* pMenu;
     int i;
     short x, y;
 
-    pMenu = g_Menu->menuUnk8;
+    pMenu = g_Menu->pGearStatusPanel;
 
     if (pMenu->sparklesActive) {
         if(pMenu->sparkleTimer) {
-            g_Menu->menuUnk8->sparkleTimer--;
+            g_Menu->pGearStatusPanel->sparkleTimer--;
         } else {
             if(GameRandomByteRange(0, 0xFF) < 8) {
                 x = g_GearShopSparkleX[GameRandomByteRange(0, 5)];
                 y = g_GearShopSparkleY[GameRandomByteRange(0, 5)];
-                g_Menu->menuUnk8->sparkleX = x;
-                g_Menu->menuUnk8->sparkleY = y;
+                g_Menu->pGearStatusPanel->sparkleX = x;
+                g_Menu->pGearStatusPanel->sparkleY = y;
             }
 
             for(i = 0; i < MENU_SPARKLE_GLYPH_COUNT; i++) {
-                g_Menu->menuUnk8->sparklePrimCount = MenuResourceBuildScaledPolys(
+                g_Menu->pGearStatusPanel->sparklePrimCount = MenuResourceBuildScaledPolys(
                     g_Menu->resources,
-                    g_Menu->menuUnk8->sparkleGlyphIndex + MENU_TEX_SPARKLE_GLYPH_0,
-                    &g_Menu->menuUnk8->polysD0[i * 4],
+                    g_Menu->pGearStatusPanel->sparkleGlyphIndex + MENU_TEX_SPARKLE_GLYPH_0,
+                    &g_Menu->pGearStatusPanel->polysD0[i * 4],
                     g_Menu->renderContext,
-                    g_Menu->menuUnk8->sparkleX + i * 0x8,
-                    g_Menu->menuUnk8->sparkleY + i * 0xA,
+                    g_Menu->pGearStatusPanel->sparkleX + i * 0x8,
+                    g_Menu->pGearStatusPanel->sparkleY + i * 0xA,
                     0x1000
                 );
             }
 
-            g_Menu->menuUnk8->sparkleGlyphIndex ^= 1;
-            g_Menu->menuUnk8->sparkleRenderContext = g_Menu->renderContext;
-            g_Menu->menuUnk8->sparkleTimer = 4;
+            g_Menu->pGearStatusPanel->sparkleGlyphIndex ^= 1;
+            g_Menu->pGearStatusPanel->sparkleRenderContext = g_Menu->renderContext;
+            g_Menu->pGearStatusPanel->sparkleTimer = 4;
         }
     }
 }
@@ -435,7 +435,7 @@ void GearShopMenuBuildGearStatsGraphics(void) {
         MenuResourceBuildScaledPolys(
             g_Menu->resources,
             g_GearShopGearStatLabelGlyphs[j], // Resource ID
-            &g_Menu->menuUnk8->polys12A0[j * 2],
+            &g_Menu->pGearStatusPanel->polys12A0[j * 2],
             g_Menu->renderContext,
             g_GearShopGearStatLabelX[j], g_GearShopGearStatLabelY[j],
             0x1000
@@ -443,14 +443,14 @@ void GearShopMenuBuildGearStatsGraphics(void) {
     }
 
     GearShopMenuParseNumberToDigits(g_GameState.gears[g_gearShopCurrentGearId].hp);
-    g_Menu->menuUnk8->gearHpStrLen = 0;
+    g_Menu->pGearStatusPanel->gearHpStrLen = 0;
     for (i = 0, j = 0; i < MENU_GEAR_HP_DIGIT_COUNT; i++) {
 
         if (g_Menu->digits[i + 4] != MENU_DIGIT_NONE) {
-            g_Menu->menuUnk8->gearHpStrLen += MenuResourceBuildScaledPolys(
+            g_Menu->pGearStatusPanel->gearHpStrLen += MenuResourceBuildScaledPolys(
                 g_Menu->resources,
                 g_Menu->digits[i + 4],
-                &g_Menu->menuUnk8->polys1700[g_Menu->menuUnk8->gearHpStrLen * 2],
+                &g_Menu->pGearStatusPanel->polys1700[g_Menu->pGearStatusPanel->gearHpStrLen * 2],
                 g_Menu->renderContext,
                 g_GearShopGearHpX + (i * MENU_DIGIT_SPACING), g_GearShopGearHpY,
                 0x1000
@@ -459,13 +459,13 @@ void GearShopMenuBuildGearStatsGraphics(void) {
     }
 
     GearShopMenuParseNumberToDigits(g_GameState.gears[g_gearShopCurrentGearId].maxHp);
-    g_Menu->menuUnk8->gearMaxHpStrLen = 0;
+    g_Menu->pGearStatusPanel->gearMaxHpStrLen = 0;
     for (i = 0, j = 0; i < MENU_GEAR_HP_DIGIT_COUNT; i++) {
         if (g_Menu->digits[i + 4] != MENU_DIGIT_NONE) {
-            g_Menu->menuUnk8->gearMaxHpStrLen += MenuResourceBuildScaledPolys(
+            g_Menu->pGearStatusPanel->gearMaxHpStrLen += MenuResourceBuildScaledPolys(
                 g_Menu->resources,
                 g_Menu->digits[i + 4],
-                &g_Menu->menuUnk8->polys1890[g_Menu->menuUnk8->gearMaxHpStrLen * 2],
+                &g_Menu->pGearStatusPanel->polys1890[g_Menu->pGearStatusPanel->gearMaxHpStrLen * 2],
                 g_Menu->renderContext,
                 g_GearShopGearMaxHpX + (j * MENU_DIGIT_SPACING), g_GearShopGearMaxHpY,
                 0x1000
@@ -475,13 +475,13 @@ void GearShopMenuBuildGearStatsGraphics(void) {
     }
 
     GearShopMenuParseNumberToDigits(g_GameState.gears[g_gearShopCurrentGearId].fuel);
-    g_Menu->menuUnk8->gearFuelStrLen = 0;
+    g_Menu->pGearStatusPanel->gearFuelStrLen = 0;
     for (i = 0, j = 0; i < MENU_GEAR_FUEL_DIGIT_COUNT; i++) {
         if (g_Menu->digits[i + 5] != MENU_DIGIT_NONE) {
-            g_Menu->menuUnk8->gearFuelStrLen += MenuResourceBuildScaledPolys(
+            g_Menu->pGearStatusPanel->gearFuelStrLen += MenuResourceBuildScaledPolys(
                 g_Menu->resources,
                 g_Menu->digits[i + 5],
-                &g_Menu->menuUnk8->polys1A20[g_Menu->menuUnk8->gearFuelStrLen * 2],
+                &g_Menu->pGearStatusPanel->polys1A20[g_Menu->pGearStatusPanel->gearFuelStrLen * 2],
                 g_Menu->renderContext,
                 g_GearShopGearFuelX + (i * MENU_DIGIT_SPACING), g_GearShopGearFuelY,
                 0x1000
@@ -490,13 +490,13 @@ void GearShopMenuBuildGearStatsGraphics(void) {
     }
 
     GearShopMenuParseNumberToDigits(g_GameState.gears[g_gearShopCurrentGearId].maxFuel);
-    g_Menu->menuUnk8->gearMaxFuelStrLen = 0;
+    g_Menu->pGearStatusPanel->gearMaxFuelStrLen = 0;
     for (i = 0, j = 0; i < MENU_GEAR_FUEL_DIGIT_COUNT; i++) {
         if (g_Menu->digits[i + 5] != MENU_DIGIT_NONE) {
-            g_Menu->menuUnk8->gearMaxFuelStrLen += MenuResourceBuildScaledPolys(
+            g_Menu->pGearStatusPanel->gearMaxFuelStrLen += MenuResourceBuildScaledPolys(
                 g_Menu->resources,
                 g_Menu->digits[i + 5],
-                &g_Menu->menuUnk8->polys1BB0[g_Menu->menuUnk8->gearMaxFuelStrLen * 2],
+                &g_Menu->pGearStatusPanel->polys1BB0[g_Menu->pGearStatusPanel->gearMaxFuelStrLen * 2],
                 g_Menu->renderContext,
                 g_GearShopGearMaxFuelX + (j * MENU_DIGIT_SPACING), g_GearShopGearMaxFuelY,
                 0x1000
@@ -506,13 +506,13 @@ void GearShopMenuBuildGearStatsGraphics(void) {
     }
 
     GearShopMenuParseNumberToDigits(g_GameState.gears[g_gearShopCurrentGearId].weight);
-    g_Menu->menuUnk8->gearWeightStrLen = 0;
+    g_Menu->pGearStatusPanel->gearWeightStrLen = 0;
     for (i = 0; i < 5; i++) {
         if (g_Menu->digits[i + 4] != MENU_DIGIT_NONE) {
-            g_Menu->menuUnk8->gearWeightStrLen += MenuResourceBuildScaledPolys(
+            g_Menu->pGearStatusPanel->gearWeightStrLen += MenuResourceBuildScaledPolys(
                 g_Menu->resources,
                 g_Menu->digits[i + 4],
-                &g_Menu->menuUnk8->polys1D40[g_Menu->menuUnk8->gearWeightStrLen * 2],
+                &g_Menu->pGearStatusPanel->polys1D40[g_Menu->pGearStatusPanel->gearWeightStrLen * 2],
                 g_Menu->renderContext,
                 g_GearShopGearWeightX + (i * MENU_DIGIT_SPACING), g_GearShopGearWeightY,
                 0x1000
@@ -523,7 +523,7 @@ void GearShopMenuBuildGearStatsGraphics(void) {
     // Render the gear name
     GearShopMenuLoadGearNameTexture((g_gearShopCurrentGearId + MENU_GEAR_NAME_STRING_ID_FIRST));
 
-    g_Menu->menuUnk8->gearStatStringsRenderContext = g_Menu->renderContext;
+    g_Menu->pGearStatusPanel->gearStatStringsRenderContext = g_Menu->renderContext;
 }
 
 void GearShopMenuLoadGearModelFiles(u_char gearId, u8 modelIndex) {
@@ -584,39 +584,39 @@ void GearShopMenuOpenGearPanel(void) {
     g_gearShopTransitionState.target.gearY = g_GearShopGearRotationY[(g_Menu->mainMenuChoice * 4) + g_Menu->subMenuChoice];
     GearShopMenuComputeTransitionSteps();
     g_Menu->transitionEffectState = MENU_OPEN_ANIMATION|MENU_CLOSE_ANIMATION|MENU_CLOSE_ANIMATION_START;
-    g_Menu->menuUnk8->sparklesActive = 1;
-    g_Menu->menuUnk8->optionMarkerStates[0] = MENU_MARKER_STATE_HIGHLIGHTING;
-    g_Menu->menuUnk8->optionMarkerStates[1] = MENU_MARKER_STATE_HIGHLIGHTING;
-    g_Menu->menuUnk8->optionHighlightState = MENU_HIGHLIGHT_STATE_HIGHLIGHTING;
-    g_Menu->menuUnk8->sparkleTimer = 0;
-    g_Menu->menuUnk8->optionMarkerTimers[0] = 0;
-    g_Menu->menuUnk8->optionMarkerTimers[1] = 0;
-    g_Menu->menuUnk8->optionHighlightTimer = 0;
-    g_Menu->menuUnk8->sparkleGlyphIndex = 0;
-    g_Menu->menuUnk8->optionMarkerGlyphIndexes[0] = 0;
-    g_Menu->menuUnk8->optionMarkerGlyphIndexes[1] = 0;
-    g_Menu->menuUnk8->optionHighlightGlyphIndex = 0;
-    g_Menu->menuUnk8->sparkleX = 0x18;
-    g_Menu->menuUnk8->sparkleY = 0x6E;
+    g_Menu->pGearStatusPanel->sparklesActive = 1;
+    g_Menu->pGearStatusPanel->optionMarkerStates[0] = MENU_MARKER_STATE_HIGHLIGHTING;
+    g_Menu->pGearStatusPanel->optionMarkerStates[1] = MENU_MARKER_STATE_HIGHLIGHTING;
+    g_Menu->pGearStatusPanel->optionHighlightState = MENU_HIGHLIGHT_STATE_HIGHLIGHTING;
+    g_Menu->pGearStatusPanel->sparkleTimer = 0;
+    g_Menu->pGearStatusPanel->optionMarkerTimers[0] = 0;
+    g_Menu->pGearStatusPanel->optionMarkerTimers[1] = 0;
+    g_Menu->pGearStatusPanel->optionHighlightTimer = 0;
+    g_Menu->pGearStatusPanel->sparkleGlyphIndex = 0;
+    g_Menu->pGearStatusPanel->optionMarkerGlyphIndexes[0] = 0;
+    g_Menu->pGearStatusPanel->optionMarkerGlyphIndexes[1] = 0;
+    g_Menu->pGearStatusPanel->optionHighlightGlyphIndex = 0;
+    g_Menu->pGearStatusPanel->sparkleX = 0x18;
+    g_Menu->pGearStatusPanel->sparkleY = 0x6E;
     g_Menu->pManager->isPanelActive[2] = 1;
 
-    while (g_Menu->menuUnk8->optionMarkerStates[0] != MENU_MARKER_STATE_LOOPING) {
+    while (g_Menu->pGearStatusPanel->optionMarkerStates[0] != MENU_MARKER_STATE_LOOPING) {
         GearShopMenuUpdateAndRender();
     }
 
-    while (g_Menu->menuUnk8->optionHighlightState != MENU_HIGHLIGHT_STATE_LOOPING) {
+    while (g_Menu->pGearStatusPanel->optionHighlightState != MENU_HIGHLIGHT_STATE_LOOPING) {
         GearShopMenuUpdateAndRender();
     }
 }
 
 void GearShopMenuCloseGearPanel(void) {
-    g_Menu->menuUnk8->optionMarkerStates[0] = MENU_MARKER_STATE_RETURNING;
-    g_Menu->menuUnk8->optionMarkerStates[1] = MENU_MARKER_STATE_RETURNING;
-    g_Menu->menuUnk8->optionHighlightState = MENU_HIGHLIGHT_STATE_REVERSING;
-    g_Menu->menuUnk8->sparkleTimer = 0;
-    g_Menu->menuUnk8->optionMarkerTimers[0] = 0;
-    g_Menu->menuUnk8->optionMarkerTimers[1] = 0;
-    g_Menu->menuUnk8->optionHighlightTimer = 0;
+    g_Menu->pGearStatusPanel->optionMarkerStates[0] = MENU_MARKER_STATE_RETURNING;
+    g_Menu->pGearStatusPanel->optionMarkerStates[1] = MENU_MARKER_STATE_RETURNING;
+    g_Menu->pGearStatusPanel->optionHighlightState = MENU_HIGHLIGHT_STATE_REVERSING;
+    g_Menu->pGearStatusPanel->sparkleTimer = 0;
+    g_Menu->pGearStatusPanel->optionMarkerTimers[0] = 0;
+    g_Menu->pGearStatusPanel->optionMarkerTimers[1] = 0;
+    g_Menu->pGearStatusPanel->optionHighlightTimer = 0;
     g_Menu->pManager->isPanelActive[2] = 1;
 
     pushXYZ(
@@ -2443,7 +2443,7 @@ s32 GearShopMenuShopModeSubmenu(void) {
                 GearShopMenuSetSubMenuChoicePrims(0);
                 g_Menu->subMenuPrevChoice = g_Menu->subMenuChoice;
             }
-            if (g_Menu->menuUnk8->optionMarkerStates[0] == MENU_MARKER_STATE_IDLE) {
+            if (g_Menu->pGearStatusPanel->optionMarkerStates[0] == MENU_MARKER_STATE_IDLE) {
                 g_Menu->pManager->isPanelActive[3] = 1;
                 g_Menu->pManager->isPanelActive[2] = 0;
             }

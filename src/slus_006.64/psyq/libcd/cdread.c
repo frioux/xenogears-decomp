@@ -43,9 +43,9 @@ extern volatile ReadAttr_t ReadAttr;
  * Strings
  * TODO: Figure out what these are.
  */
-extern char* D_80018F44;
-extern char* D_80018F5C;
-extern char* D_80018F74;
+extern char* g_CdReadSectorErrorText;
+extern char* g_CdReadShellOpenText;
+extern char* g_CdReadRetryText;
 
 extern int Vsync(int mode);
 
@@ -72,7 +72,7 @@ void cb_read(u_char status, u_char res[2]) {
                 }
                 // Compare address to expected position.
                 if (CdPosToInt(&tmp_buf) != ReadAttr.sector_num) {
-                    puts((char*)&D_80018F44);
+                    puts((char*)&g_CdReadSectorErrorText);
                     ReadAttr.status = -1;
                 }
             }
@@ -155,7 +155,7 @@ int cd_read_retry(bool is_retry) {
     // Handle case where the drive tray is open.
     if (CdStatus() & CdlStatShellOpen) {
         if ((Vsync(-1) & 0x3F) == 0) {
-            puts((char*)&D_80018F5C);
+            puts((char*)&g_CdReadShellOpenText);
         }
         CdControlF(CdlNop, 0);
         ReadAttr.vb_read = Vsync(-1);
@@ -164,7 +164,7 @@ int cd_read_retry(bool is_retry) {
     }
 
     if (is_retry) {
-        puts((char*)&D_80018F74);
+        puts((char*)&g_CdReadRetryText);
         CdControl(CdlPause, 0, 0);
         if (!CdControl(CdlSetloc, CdLastPos(), 0)) {
             ReadAttr.status = -1;

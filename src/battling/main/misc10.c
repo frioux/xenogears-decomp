@@ -453,7 +453,7 @@ extern void ModelPartResolvePointers(void* pModelPart);
 extern void ArchiveStartStreamQueue(void* pQueue, s32 arg1, s32 arg2);
 extern void BattleSetScreenResolution(s32 width, s32 height);
 extern void BattleClearLineSlots(void);
-extern void func_80030988(s16 a0, s16 a1, s32 a2, s32 a3);
+extern void ModelSetEnvMapUvTransform(s16 a0, s16 a1, s32 a2, s32 a3);
 extern void ControllerSetFrameCallback(void (*pCallback)(void));
 extern void FontLoadClut(short xDest, u_short yDest);
 extern void SystemTransferPaletteToVRAM(short xDest, short yDest);
@@ -787,7 +787,7 @@ s32 BattleMain(void) {
     pAudioBlock = (u8*)g_BattleLoadResources[0].buffer;
     BattleSetScreenResolution(0x140, 0xDA);
     BattleClearLineSlots();
-    func_80030988(1, 1, 0x40, 0x40);
+    ModelSetEnvMapUvTransform(1, 1, 0x40, 0x40);
     g_BattleEffectImageActive = NULL;
     ControllerSetFrameCallback(BattleUpdateEffectImage);
     FontLoadClut(0x7FFF, 0x8000);

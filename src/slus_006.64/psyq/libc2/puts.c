@@ -1,14 +1,14 @@
 #include "common.h"
 #include "psyq/stdio.h"
 
-extern u32 D_8005A234;
+extern u32 g_PutcharColumn;
 extern u8 _ctype_[];
-extern char* D_80018F3C; // "<NULL>"
+extern char* g_NullPointerText; // "<NULL>"
 
 void puts(char* str) {
     char ch;
     if (!str)
-        str = (char*)&D_80018F3C;
+        str = (char*)&g_NullPointerText;
 
     while ((ch = *str++)) {
         putchar(ch);
@@ -19,19 +19,19 @@ void putchar(char ch) {
     if (ch != 0x9) {
         if (ch == 0xa) {
             putchar(0xd);
-            D_8005A234 = 0;
+            g_PutcharColumn = 0;
             write(1, &ch, 1);
             return;
         }
     } else {
         do {
             putchar(0x20);
-        } while (D_8005A234 & 0x7);
+        } while (g_PutcharColumn & 0x7);
         return;
     }
 
     if (_ctype_[ch] & 0x97) {
-        D_8005A234++;
+        g_PutcharColumn++;
     }
 
     write(1, &ch, 1);

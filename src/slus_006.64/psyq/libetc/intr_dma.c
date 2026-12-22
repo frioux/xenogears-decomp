@@ -19,8 +19,8 @@ void* startIntrDMA(void) {
     return &setIntrDMA;
 }
 
-extern char D_80019440; // "DMA bus error: code=%08x\n"
-extern char D_8001945C; // "MADR[%d]=%08x\n"
+extern char g_DmaBusErrorFormat; // "DMA bus error: code=%08x\n"
+extern char g_DmaMadrFormat; // "MADR[%d]=%08x\n"
 
 typedef struct {
     /* 0x0 */ volatile u_long madr;
@@ -29,7 +29,7 @@ typedef struct {
     /* 0xC */ u_long unkC;
 } DmaChannelRegs; // Size: 0x10
 
-extern DmaChannelRegs* D_8005898C; // channel 0's registers
+extern DmaChannelRegs* g_pDmaChannelRegisters; // channel 0's registers
 
 void trapIntrDMA(void) {
     int i;
@@ -49,9 +49,9 @@ void trapIntrDMA(void) {
     }
 
     if ((*g_pDMA_DICR & 0xFF000000) == 0x80000000 || (*g_pDMA_DICR & 0x8000)) {
-        printf(&D_80019440, *g_pDMA_DICR);
+        printf(&g_DmaBusErrorFormat, *g_pDMA_DICR);
         for (i = 0; i < DMA_CHANNEL_COUNT; ++i) {
-            printf(&D_8001945C, i, D_8005898C[i].madr);
+            printf(&g_DmaMadrFormat, i, g_pDmaChannelRegisters[i].madr);
         }
     }
 }

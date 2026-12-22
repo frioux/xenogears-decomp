@@ -34,20 +34,20 @@ void SetTransMatrix(MATRIX *m) {
 */
 
 
-void SetVertex0(SVECTOR *v0) {
-    gte_ldv0(v0);
+void SetVertex0(SVECTOR *pVertex) {
+    gte_ldv0(pVertex);
 }
 
-void SetVertex1(SVECTOR *v0) {
-    gte_ldv1(v0);
+void SetVertex1(SVECTOR *pVertex) {
+    gte_ldv1(pVertex);
 }
 
-void SetVertex2(SVECTOR *v0) {
-    gte_ldv2(v0);
+void SetVertex2(SVECTOR *pVertex) {
+    gte_ldv2(pVertex);
 }
 
-void SetVertexTri(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2) {
-    gte_ldv3(v0, v1, v2);
+void SetVertexTri(SVECTOR *pVertex0, SVECTOR *pVertex1, SVECTOR *pVertex2) {
+    gte_ldv3(pVertex0, pVertex1, pVertex2);
 }
 
 void SetRGBfifo(u_char *rgb0, u_char *rgb1, u_char *rgb2) {

@@ -8,8 +8,8 @@ void InitCARD(long val) {
     ChangeClearPAD(0);
     EnterCriticalSection();
     InitCARD2(val);
-    func_8004E8D8();
-    func_8004E990();
+    _patch_card();
+    _patch_card2();
     ExitCriticalSection();
 }
 
@@ -22,8 +22,8 @@ void StartCARD(void) {
 
 long StopCARD(void) {
     StopCARD2();
-    func_8004E990();
-    func_8004EA20();
+    _patch_card2();
+    _ExitCard();
 }
 
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libcard", InitCARD2);

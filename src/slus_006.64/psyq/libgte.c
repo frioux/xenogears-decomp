@@ -8,7 +8,7 @@
 // continues from 0x3977C.
 //
 // The stubs are Sony's hand-written vector.s. VectorNormal, VectorNormalS and
-// VectorNormalSS share func_80048DD8 and a private calling convention (operands
+// VectorNormalSS share VectorNormalCore and a private calling convention (operands
 // and results in $t0-$t2, $ra parked in $a3); VectorNormalS branches into the
 // middle of VectorNormalSS.
 
@@ -27,7 +27,7 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte", VectorNormal);
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte", VectorNormalSS);
 
 // Hand-written Psy-Q assembly.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte", func_80048DD8);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte", VectorNormalCore);
 
 // Hand-written Psy-Q assembly.
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte", MatrixNormal);

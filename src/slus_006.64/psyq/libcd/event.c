@@ -2,8 +2,8 @@
 #include "psyq/libapi.h"
 #include "psyq/libcd.h"
 
-extern char D_80018CE4; // "none"
-extern char D_80018CCC;
+extern char g_CdNoneText; // "none"
+extern char g_CdInitFailedText;
 
 void def_cbsync(void);
 void def_cbready(void);
@@ -33,7 +33,7 @@ int CdInit(void) {
             continue;
         }
 
-        printf(&D_80018CCC);
+        printf(&g_CdInitFailedText);
         nResult = 0;
         break;
     }

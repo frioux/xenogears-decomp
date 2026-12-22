@@ -104,7 +104,7 @@ void MainLoop(int errorCode) {
         ExitCriticalSection();
     }
     
-    func_80019548(); // Does nothing, likely a debug function
+    ResetStackPointer(); // the tail of start: resets sp, fp and gp
     HeapRelocate(pGameState->pHeapStart + 4);
     HeapReset();
     ControllerResetState();

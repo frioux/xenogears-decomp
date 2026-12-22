@@ -348,15 +348,15 @@ extern s32 g_SoundTimerCyclesElapsed;
 typedef struct {
     u16 active;      // 0x00, bit 0 = sequencer active
     u8 unk2[0x10];   // 0x02
-    u16 unk12;       // 0x12
+    u16 volume;       // 0x12
     u8 unk14[0x22];  // 0x14
-    s16 unk36;       // 0x36
-    s16 unk38;       // 0x38
-    s16 unk3A;       // 0x3A
+    s16 stream0VolumeChanged;       // 0x36
+    s16 stream0LeftVolume;       // 0x38
+    s16 stream0RightVolume;       // 0x3A
     u8 unk3C[0x26];  // 0x3C
-    s16 unk62;       // 0x62
-    s16 unk64;       // 0x64
-    s16 unk66;       // 0x66
+    s16 stream1VolumeChanged;       // 0x62
+    s16 stream1LeftVolume;       // 0x64
+    s16 stream1RightVolume;       // 0x66
 } SoundCdSeqState; // Size: 0x68
 extern SoundCdSeqState* g_SoundCdSequencerState;
 extern AudioManager* g_SoundEffectAudioManager;
@@ -808,22 +808,22 @@ void SoundSetVolumeMode(s32 mode) {
     pState = g_SoundCdSequencerState;
     if (pState != NULL) {
         if (pState->active & 0x1) {
-            volume = pState->unk12;
+            volume = pState->volume;
             if (SoundGetVolumeMode() != 0) {
                 volume <<= 7;
-                pState->unk38 = volume;
-                pState->unk3A = 0;
-                pState->unk64 = 0;
-                pState->unk66 = volume;
+                pState->stream0LeftVolume = volume;
+                pState->stream0RightVolume = 0;
+                pState->stream1LeftVolume = 0;
+                pState->stream1RightVolume = volume;
             } else {
                 volume <<= 6;
-                pState->unk38 = volume;
-                pState->unk3A = volume;
-                pState->unk64 = volume;
-                pState->unk66 = volume;
+                pState->stream0LeftVolume = volume;
+                pState->stream0RightVolume = volume;
+                pState->stream1LeftVolume = volume;
+                pState->stream1RightVolume = volume;
             }
-            pState->unk36 = 1;
-            pState->unk62 = 1;
+            pState->stream0VolumeChanged = 1;
+            pState->stream1VolumeChanged = 1;
         }
     }
 }
@@ -2251,16 +2251,16 @@ void SoundMuteElementsByFlags(AudioManager* pManager, u32 flags) {
     } while (--count != 0);
 }
 
-void SoundSetAudioManagerUnk1B(AudioManager* pManager, u8 value) {
-    pManager->unk_0x1b = value;
+void SoundSetAudioManagerScriptCondition(AudioManager* pManager, u8 value) {
+    pManager->scriptCondition = value;
 }
 
 // The play-time record SoundGetAudioManagerPlayTime fills.
 typedef struct {
     /* 0x0 */ u32 playTicks;
-    /* 0x4 */ u16 unk4; // total - field * 240
-    /* 0x6 */ u16 unk6; // field - index * 60
-    /* 0x8 */ u16 unk8; // index
+    /* 0x4 */ u16 ticks; // ticks past the last whole second
+    /* 0x6 */ u16 seconds; // seconds past the last whole minute
+    /* 0x8 */ u16 minutes;
 } SoundPlayTime; // Size: 0xA
 
 void SoundGetAudioManagerPlayTime(AudioManager* pManager, SoundPlayTime* pOut) {
@@ -2269,9 +2269,9 @@ void SoundGetAudioManagerPlayTime(AudioManager* pManager, SoundPlayTime* pOut) {
     u32 index = field / SOUND_SECONDS_PER_MINUTE;
 
     pOut->playTicks = pManager->playTicks;
-    pOut->unk4 = total - field * SOUND_TIMER_TICKS_PER_SECOND;
-    pOut->unk6 = field - index * SOUND_SECONDS_PER_MINUTE;
-    pOut->unk8 = index;
+    pOut->ticks = total - field * SOUND_TIMER_TICKS_PER_SECOND;
+    pOut->seconds = field - index * SOUND_SECONDS_PER_MINUTE;
+    pOut->minutes = index;
 }
 
 u16* SoundGetLowestActiveElementCounter(AudioManager* pManager) {
@@ -2297,16 +2297,16 @@ u16* SoundGetLowestActiveElementCounter(AudioManager* pManager) {
 // Header of an in-memory sequence file, reached through AudioManager::pSeqHeader.
 typedef struct {
     /* 0x00 */ u8 unk00[0x10];
-    /* 0x10 */ u16 unk10;
+    /* 0x10 */ u16 elementSoundId;
     /* 0x12 */ u16 unk12;
     /* 0x14 */ u8 elementCount;
     /* 0x15 */ u8 unk15;
-    /* 0x16 */ u16 unk16;
+    /* 0x16 */ u16 sndId;
     /* 0x18 */ u16 unk18;
-    /* 0x1A */ u8 unk1A;
-    /* 0x1B */ u8 unk1B;
-    /* 0x1C */ u8 unk1C;
-    /* 0x1D */ u8 unk1D;
+    /* 0x1A */ u8 reverbType;
+    /* 0x1B */ u8 reverbDepth;
+    /* 0x1C */ u8 reverbDelay;
+    /* 0x1D */ u8 reverbFeedback;
     /* 0x1E */ u16 unk1E;
 } SoundSeqHeader; // Size: 0x20
 
@@ -2568,14 +2568,14 @@ void SoundLoadAudioManagerSequenceHeader(AudioManager* pManager) {
     }
 
     pManager->flags |= SOUND_MANAGER_FLAG_SEQUENCE_LOADED;
-    pManager->unk_0x12 = pSeq->unk10;
+    pManager->unk_0x12 = pSeq->elementSoundId;
     pManager->elementCount = pSeq->elementCount;
-    pManager->sndId = pSeq->unk16;
+    pManager->sndId = pSeq->sndId;
     pManager->unk_0x18 = pSeq->unk18;
-    pManager->reverbType = pSeq->unk1A;
-    pManager->reverbDepth = pSeq->unk1B << 8;
-    pManager->reverbDelay = pSeq->unk1C;
-    pManager->reverbFeedback = pSeq->unk1D;
+    pManager->reverbType = pSeq->reverbType;
+    pManager->reverbDepth = pSeq->reverbDepth << 8;
+    pManager->reverbDelay = pSeq->reverbDelay;
+    pManager->reverbFeedback = pSeq->reverbFeedback;
 
     if (g_SoundControlFlags & SOUND_CTL_FLAG_REVERB_ENABLED) {
         SoundSetReverbModeWithAllocation((s8)pManager->reverbType, pManager->reverbDepth, pManager->reverbDelay, pManager->reverbFeedback);
@@ -2600,7 +2600,7 @@ void SoundInitializeAudioManager(AudioManager* manager) {
 
     manager->barCount = 1;
     manager->unk_0x1a = 0;
-    manager->unk_0x1b = 0;
+    manager->scriptCondition = 0;
     manager->lowestLoopCount = 0;
     manager->beatCount = 0;
     manager->beatsPerBar = SOUND_DEFAULT_BEATS_PER_BAR;
@@ -2671,7 +2671,7 @@ void SoundInitSequenceElements(AudioManager* pManager) {
             }
             pElement->status_flags = 0x170;
             pElement->rampFlags = 0;
-            pElement->soundId = pSeq->unk10;
+            pElement->soundId = pSeq->elementSoundId;
             pElement->requestFlags = 0x10;
             pElement->elementIndex = i;
             ip = (u32)pSeq + *pScriptOffset;
@@ -3171,7 +3171,7 @@ s32 SoundTimerInterruptHandler(void) {
                 if (count != 0) {
                     pElements = pManager->elements;
                     SoundTickTempoAndElementRamps(pManager, pElements, count);
-                    func_8003C6E8(pManager, pElements, count);
+                    SoundStepElementScripts(pManager, pElements, count);
                 }
 
                 if (cdVolume = pManager->activeElementMask != 0) {
@@ -3326,7 +3326,7 @@ void SoundTickTempoAndElementRamps(AudioManager* pManager, AudioElement* pElemen
 // Per-element note step, run from the timer interrupt: reads the script of each element whose note
 // has ended, then sets up the next note's length, gate, slide and envelopes. Its call in
 // SoundTimerInterruptHandler is unprototyped: a prototype with s16 count adds an andi there.
-void func_8003C6E8(AudioManager* pManager, void* pElements, s16 count) {
+void SoundStepElementScripts(AudioManager* pManager, void* pElements, s16 count) {
     AudioElement* pElement;
     u8* pScript;
     AudioLoop* pLoop;
@@ -3556,7 +3556,7 @@ u8* SoundScriptNop3(u8* pScript, AudioManager* pAudioManager, AudioElement* pAud
 u8* SoundScriptConditionalSaveIP(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     u8 value = *pScript++;
 
-    if (value == pAudioManager->unk_0x1b) {
+    if (value == pAudioManager->scriptCondition) {
         pAudioElements->savedScriptIP = pScript;
         pAudioElements->savedOctave = pAudioElements->octave;
     }

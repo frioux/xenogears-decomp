@@ -8,11 +8,11 @@
 // config/slus_006.64.yaml owns 0x3AE78 as an `asm` subsegment and this file
 // starts at 0x3AE4C, ends at 0x3AE78.
 
-long RotTransPers(SVECTOR *v0, long *sxy, long *p, long *flag) {
+long RotTransPers(SVECTOR *pVertex, long *sxy, long *p, long *flag) {
     long flg;
     long sz3;
 
-    gte_ldv0(v0);
+    gte_ldv0(pVertex);
     gte_nop();
     gte_rtps_b();
     gte_stsxy(sxy);

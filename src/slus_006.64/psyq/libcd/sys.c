@@ -1,7 +1,7 @@
 #include "common.h"
 #include "psyq/libcd.h"
 
-extern char D_80018CE4; // "none"
+extern char g_CdNoneText; // "none"
 
 /**
  * State
@@ -71,14 +71,14 @@ int CdSetDebug(int level) {
 
 char* CdComstr(u_char com) {
     if (com >= 0x1c) {
-        return &D_80018CE4;
+        return &g_CdNoneText;
     }
     return CD_comstr[com];
 }
 
 char* CdIntstr(u_char intr) {
     if (intr >= 7) {
-        return &D_80018CE4;
+        return &g_CdNoneText;
     }
     return CD_intstr[intr];
 }
@@ -111,7 +111,7 @@ CdlCB CdReadyCallback(CdlCB func) {
     return prevCallback;
 }
 
-static int CD_control(u8 com, u8* param, u8* result, int arg3) {
+static int CD_control(u8 com, u8* param, u8* result, int noWait) {
     int i;
     void* prev_cb = CD_cbsync;
 
@@ -125,7 +125,7 @@ static int CD_control(u8 com, u8* param, u8* result, int arg3) {
         if (param == 0 || setloc[com] == 0 ||
             CD_cw(CdlSetloc, param, result, 0) == 0) {
             CdSyncCallback(prev_cb);
-            if (CD_cw(com, param, result, arg3) == 0) {
+            if (CD_cw(com, param, result, noWait) == 0) {
                 return 0;
             }
         }

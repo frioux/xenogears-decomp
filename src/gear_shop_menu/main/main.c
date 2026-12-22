@@ -213,11 +213,11 @@ void GearShopMenuShopManager(u_char isInitialization) {
 
 void GearShopMenuMenuUnk8Manager(u_char isInitialization) {
     if (isInitialization) {
-        g_Menu->menuUnk8 = HeapAlloc(sizeof(MenuUnk8), 0);
-        bzero(g_Menu->menuUnk8, sizeof(MenuUnk8));
+        g_Menu->pGearStatusPanel = HeapAlloc(sizeof(MenuGearStatusPanel), 0);
+        bzero(g_Menu->pGearStatusPanel, sizeof(MenuGearStatusPanel));
         return;
     }
-    HeapFree(g_Menu->menuUnk8);
+    HeapFree(g_Menu->pGearStatusPanel);
 }
 
 #define FIELD_TEX_COUNT(_i) ((_i) * 6) + 0
@@ -697,26 +697,26 @@ void GearShopMenuLoadGearShopInventory(void) {
         g_Menu->pShop->shouldRenderPortraitHighlight[j] = 0;
     }
 
-    MenuResourceBuildScaledPolys(g_Menu->resources, 0x166, (POLY_FT4* ) g_Menu->menuUnk8->unk80, g_Menu->renderContext, 0x108, 0x18, 0x1000U);
+    MenuResourceBuildScaledPolys(g_Menu->resources, 0x166, (POLY_FT4* ) g_Menu->pGearStatusPanel->resource166Polys, g_Menu->renderContext, 0x108, 0x18, 0x1000U);
 
     for(j = 0; j < MENU_RENDER_CONTEXT_COUNT; j++) {
-        SetPolyFT4(&g_Menu->menuUnk8->unk0.polys[j]);
-        SetSemiTrans(&g_Menu->menuUnk8->unk0.polys[j], 0);
-        SetShadeTex(&g_Menu->menuUnk8->unk0.polys[j], 0);
+        SetPolyFT4(&g_Menu->pGearStatusPanel->gearName.polys[j]);
+        SetSemiTrans(&g_Menu->pGearStatusPanel->gearName.polys[j], 0);
+        SetShadeTex(&g_Menu->pGearStatusPanel->gearName.polys[j], 0);
 
-        setRGB0(&g_Menu->menuUnk8->unk0.polys[j], 0x80, 0x80, 0x80);
+        setRGB0(&g_Menu->pGearStatusPanel->gearName.polys[j], 0x80, 0x80, 0x80);
 
-        g_Menu->menuUnk8->unk0.polys[j].tpage = GetTPage(0, 0, 0x180, 0);
-        g_Menu->menuUnk8->unk0.polys[j].clut = g_SystemPalette1;
+        g_Menu->pGearStatusPanel->gearName.polys[j].tpage = GetTPage(0, 0, 0x180, 0);
+        g_Menu->pGearStatusPanel->gearName.polys[j].clut = g_SystemPalette1;
 
-        setUV4(&g_Menu->menuUnk8->unk0.polys[j],
+        setUV4(&g_Menu->pGearStatusPanel->gearName.polys[j],
                0, 0x48,
                0x60, 0x48,
                0, 0x55,
                0x60, 0x55
         );
 
-        setXY4(&g_Menu->menuUnk8->unk0.polys[j],
+        setXY4(&g_Menu->pGearStatusPanel->gearName.polys[j],
                0x10, 0x20,
                0x70, 0x20,
                0x10, 0x2D,
@@ -1890,7 +1890,7 @@ void GearShopMenuRender(void) {
         GearShopMenuAddSubMenuPrims();
         GearShopMenuRenderWindows();
         GearShopMenuRenderGearPanelStrings();
-        GearShopMenuRenderString(1, &g_Menu->menuUnk8->unk80, g_Menu->menuUnk8->unk80RenderContext);
+        GearShopMenuRenderString(1, &g_Menu->pGearStatusPanel->resource166Polys, g_Menu->pGearStatusPanel->resource166RenderContext);
         GearShopMenuRenderGearModel();
     }
     GearShopMenuRenderBackgroundDim();

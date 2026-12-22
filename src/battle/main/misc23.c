@@ -1127,7 +1127,7 @@ extern s32 g_BattleMeshSlotIndex;
 extern u8 *g_BattleModelFileBuffer;
 extern u8 g_BattleSlotRecordFlags[];
 extern void ResolveArchiveEntryPointers(u32 *);
-extern void func_80030988(s16, s16, s32, s32);
+extern void ModelSetEnvMapUvTransform(s16, s16, s32, s32);
 extern int ModelLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
 extern void BattleInitializeCloth(BattleCloth *, u16 *, s32, s32, s16, s16, s16, s32, s16, s16, s16, s16, s16, s16, u8,
                           u8, u8, u8, u8, u8);
@@ -1198,7 +1198,7 @@ void BattleCreateActor(s32 slot, u16 flags, BattleActorScriptFile *pPartBuffer, 
     pActor->commands[0] = ((BattleModelHeader *)pData)->command;
     pActor->flags4A = ((BattleModelHeader *)pData)->flags;
     if (pActor->flags4A & 0x200) {
-        func_80030988(2, 2, 0x40, 0x40);
+        ModelSetEnvMapUvTransform(2, 2, 0x40, 0x40);
     }
     if ((flags & 0x1) == 0) {
         i = 0;

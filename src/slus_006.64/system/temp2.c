@@ -499,8 +499,7 @@ void SpriteSetTaskHandler(WorkListEntry* pTask, int handlerIndex) {
 }
 
 extern s32 g_GfxOTDepthShift;
-// battle's g_BattleActorSpritesSuspended
-extern u8 D_800C3664;
+extern u8 g_BattleActorSpritesSuspended;
 extern void SpriteDrawFrameQuads(SpriteData* pSpriteData, void* pArg);
 extern void SpriteDrawFrame(SpriteData* pSpriteData, void* pArg);
 
@@ -541,7 +540,7 @@ void SpriteDrawProjected(WorkListEntry* pTask) {
     s32 nOTOffset;
 
     pSpriteData = pTask->pData;
-    if ((((u32)pSpriteData->flags_0xB0.flags >> 8) & 1) && D_800C3664) {
+    if ((((u32)pSpriteData->flags_0xB0.flags >> 8) & 1) && g_BattleActorSpritesSuspended) {
         return;
     }
 

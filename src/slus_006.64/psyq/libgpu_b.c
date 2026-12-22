@@ -4,21 +4,21 @@
 // GPU driver vtable, selected by the video mode (see libgpu.c)
 typedef struct {
     /* 0x00 */ char *version;
-    /* 0x04 */ void (*unk04)();
-    /* 0x08 */ int (*unk08)(u_long madr, void *p, int n, u_long param);
-    /* 0x0C */ u_long unk0C;
-    /* 0x10 */ void (*unk10)(u_long value);
-    /* 0x14 */ void (*unk14)(void *p, int n);
-    /* 0x18 */ u_long unk18;
-    /* 0x1C */ u_long unk1C;
-    /* 0x20 */ u_long unk20;
-    /* 0x24 */ void (*unk24)();
-    /* 0x28 */ u_long (*unk28)(int mode);
-    /* 0x2C */ void (*unk2C)(u_long *ot, int n);
-    /* 0x30 */ void (*unk30)();
-    /* 0x34 */ void (*unk34)(int mode);
-    /* 0x38 */ u_int (*unk38)();
-    /* 0x3C */ int (*unk3C)(int mode);
+    /* 0x04 */ void (*pFnAddQueue)();
+    /* 0x08 */ int (*pFnAddQueueWithArg)(u_long madr, void *p, int n, u_long param);
+    /* 0x0C */ u_long pFnClearImage;
+    /* 0x10 */ void (*pFnWriteGp1)(u_long value);
+    /* 0x14 */ void (*pFnSendWords)(void *p, int n);
+    /* 0x18 */ u_long pFnSendLinkedList;
+    /* 0x1C */ u_long pFnStoreImage;
+    /* 0x20 */ u_long pFnLoadImage;
+    /* 0x24 */ void (*pFnExecQueue)();
+    /* 0x28 */ u_long (*pFnGetOpcodeShadow)(int mode);
+    /* 0x2C */ void (*pFnSendOrderedTable)(u_long *ot, int n);
+    /* 0x30 */ void (*pFnGetInfo)();
+    /* 0x34 */ void (*pFnResetGraph)(int mode);
+    /* 0x38 */ u_int (*pFnReadStatus)();
+    /* 0x3C */ int (*pFnDrawSync)(int mode);
 } GpuSysFuncs; // Size: 0x40
 
 extern GpuSysFuncs *g_GpuSysFuncs;
@@ -49,7 +49,7 @@ extern u_long get_ofs(s16 x, s16 y);
 extern u_long GpuPackTexWindow(RECT *tw);
 
 int GetODE(void) {
-    return g_GpuSysFuncs->unk38() >> 31;
+    return g_GpuSysFuncs->pFnReadStatus() >> 31;
 }
 
 void SetTexWindow(DR_TWIN *p, RECT *tw) {
@@ -251,7 +251,7 @@ int GpuSendOrderedTable(u_long *ot, int n) {
 /* The clear-with-colour packet this GPU driver entry DMAs from a static buffer:
    the fill node, linked by its tag to the 3-word node that restores the draw area
    and offset the fill had to overwrite. g_GpuSysFuncsTable holds this function's
-   address in the g_GpuSysFuncs.unk0C slot that ClearImage/ClearImage2 pass to the
+   address in the g_GpuSysFuncs.pFnClearImage slot that ClearImage/ClearImage2 pass to the
    DMA sender. */
 extern u_long g_GpuClearPacket[9]; // tag + 8 words
 extern u_long g_GpuClearRestorePacket[4]; // tag + 3 words

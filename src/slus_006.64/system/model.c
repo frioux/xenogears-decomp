@@ -10,7 +10,7 @@ extern u8 g_NearColorG;
 extern u8 g_NearColorB;
 extern u32 g_ModelClipRight;
 extern u32 g_ModelClipBottom;
-extern u8 D_8006FAF0;
+extern u8 g_HeapStart;
 extern s32 g_ModelTextureMode;
 extern s32 g_ModelClutMode;
 extern u16 g_ModelTexPage;
@@ -987,7 +987,7 @@ int ModelLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clu
 }
 
 void* SystemGetHeapStart(void) {
-    return &D_8006FAF0;
+    return &g_HeapStart;
 }
 
 void ModelSetScreenSize(u32 width, u32 height) {
@@ -995,35 +995,35 @@ void ModelSetScreenSize(u32 width, u32 height) {
     g_ModelClipRight = width;
 }
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_8002E010);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelDrawPolysAverageZ);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_8002E448);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelDrawTrianglesFarZ);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_8002E64C);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelDrawQuadsFarZ);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_8002E8B4);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelDrawTrianglesNearZ);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_8002EAB8);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelDrawQuadsNearZ);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_8002ED20);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelDrawLitPolyF3);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_8002EEF8);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelDrawDepthCuedTrianglesAverageZ);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_8002F0E4);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelDrawDepthCuedPolyFT3FarZ);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_8002F2E0);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelDrawLitPolyFT3);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_8002F4B4);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelDrawLitPolyGT3);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_8002F6B4);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelDrawLitPolyG3);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_8002F8D0);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelDrawLitPolyF4);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_8002FAE8);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelDrawLitPolyFT4);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_8002FCFC);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelDrawDepthCuedPolyFT4AverageZ);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_8002FF0C);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelDrawDepthCuedPolyFT4FarZ);
 
 // A value that eases toward target by step per call, clamped so that it never
 // overshoots it. It is the state ModelLodWeight keeps after its callback.
@@ -1241,7 +1241,7 @@ void ModelRestorePartVertices(ModelPartVertexBackup* pBackup) {
     }
 }
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_80030750);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelDrawEnvMapPolyFT3);
 
 // Handwritten assembly like the rest of 0x80030988..0x80030C98. The original
 // masks a 16-bit field at D_800308D0 + {0x30,0x5C,0x7C} (a0) and + {0x3C,0x68,0x88}
@@ -1249,7 +1249,7 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_80030750);
 // C under gcc 2.7.2-cdk gives the same 42-instruction shape with the block address in $v1
 // and the scratch word in $v0, loaded with `lhu`. Retail has $t0 and $t1 with $v0 and $v1
 // free, which no local cc1 (gcc 2.6.0 to 2.8.0, -O0 to -O3) does in a leaf.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_80030988);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelSetEnvMapUvTransform);
 
 void ModelSetDirectionalLight(u16 index, ModelLight* pLight) {
     VECTOR direction;
