@@ -725,237 +725,108 @@ extern u8 g_FlagTimerWorkListAdds;
 extern void func_80023538(SpriteData* pSpriteData, u16* pAnimEntry);
 extern void func_80024730(AnimTask* pAnimTask);
 
-// ROUND 662 park at 90.45% -- retail 1108 bytes / 277 insns, this body 1108 / 277, instruction
-//   multiset IDENTICAL, 118 differing lines (was 214 at round 639's 89.50).
-// CLOSED the s1/s2 tie (pSpriteData / numDirections), and the arithmetic that proves why it was
-//   reachable: gcc ranks callee-saved allocnos by floor_log2(refs) * refs / live_length (the .greg
-//   "N regs to allocate" list is exactly that order). cc1 -dl on the round-639 body read
-//   numDirections 6 refs / 28 insns = 2*6/28 = 0.43 against pSpriteData 44 refs / 432 = 5*44/432 =
-//   0.51, so pSpriteData won and took s1. Splitting the fixup into TWO statements
-//   ("numDirections = pSpriteData->field_0x40 >> 13;" then "numDirections &= 0xF;") makes the value
-//   read AND written in place -- retail's "lw v0,0x40(s2) / nop / srl s1,v0,0xd / andi s1,s1,0xf" --
-//   which raises it to 8 refs, crosses the floor_log2 step (2 -> 3) and gives 3*8/28 = 0.86: it
-//   takes s1 and pSpriteData falls to s2, retail's map, for the same 4 instructions. -O3 measured
-//   86.88 on the 89.50 body, so the preset stays.
-// NAMED RESIDUAL, all of it caller-saved naming/schedule inside the post-AnimTaskCreate block: (1)
-//   retail materialises both 0x40 masks early and complete (lui/ori 0xFFFE1FFF in a1, 0xFFFBFFFF in
-//   a2) and REUSES a1 for -0x1F01, while this body puts mask1 in a0, mask2 in a1 and needs a fresh
-//   a2 for -0x1F01 (one more live caller-saved value, so -4/-5 land in t2/t1 instead of retail's
-//   t1/t0 and the 0x40 load takes t0 instead of retail's a0); (2) the 0xB0 read-modify-write of
-//   pTarget is hoisted in this body where retail hoists pSpriteData's (lw a0,176(s1) against
-//   retail's lw a0,176(s0) at 0x1450C), and the 0xAC block's three source re-reads schedule in the
-//   other order. Every row is a register name, not a different instruction, so no statement edit
-//   has moved it; the masks' own materialisation (lui a1,0xfffe / lui a1,0xfffb / li a2,-7937) is a
-//   consequence of (1), not a separate knob.
-// ROUND 639 note follows.
-// ROUND 639 park at 89.50% -- retail 1108 bytes / 277 insns, this body 1108 / 277, and the
-//   instruction MULTISET is now IDENTICAL to retail's (only the branch offsets differ, from the
-//   base address). The residual is register RENAMING plus the statement schedule inside the
-//   0xA8/0xAC read-modify-write block (same instructions, different order).
-// THE FIND: retail's eighth callee-saved register comes from the provably DEAD read
-//   `lw $s3,0x24($s0)` - nothing stores +0x24 anywhere. Spelled as the self-copy through a local
-//   (`pVramData = pTarget->pVramData; pTarget->pVramData = pVramData;`) gcc deletes the store but
-//   leaves the load DEAD in a caller-saved register, so no s3 and a 0x38 frame (86.26%). Spelled
-//   as a round-trip through the pAnimPackage PARAMETER --
-//   `pAnimPackage = pTarget->pVramData; pTarget->pVramData = pAnimPackage;` - cse still deletes
-//   the redundant store, but the load's destination is the parameter's allocno, so it lands in s3,
-//   regs_ever_live picks up s3, and the frame grows to retail's 0x40: 89.50% / 1108 / 277,
-//   multiset exact. That is the cheapest remaining win here, and it is what a later lane must not
-//   undo.
-// REAL FIX IN THIS BODY: the 0x3C read-modify-write is `(flags & ~3) | (type & 3)`, not
-//   `(flags & ~4) | (type & 3)` (the old mask ORs the low two flag bits with type's - different
-//   code, and it made gcc materialise -5 where retail shares one -4 between the 0x3C write and the
-//   0xAC write, exactly as retail's t1 does). With `~3` the run of 0x40/0x3C stores also takes
-//   retail's shape: one load of 0x40, retail's `move v1,a0` forwarding copy, no reload. Keeping
-//   the first 0x40 value in a variable (`flags = pTarget->field_0x40;`) is load-bearing: gcc 2.7.2
-//   cse does NOT forward a (mem) equivalence past an intervening store (probed with cc1_probe), so
-//   the bare re-read form reloads.
-// MEASURED, all with the ~3 fix: bare re-read form 86.28 / 1100 / 275 (reload AND no move);
-//   local self-copy 86.26 / 1100 / 275 (multiset exact, no s3); parameter round-trip 89.50 / 1108 /
-//   277 (this body); `pAnimPackage = pTarget->pVramData;` alone 87.11 / 1096 / 274 (delete_
-//   trivially_dead_insns deletes the load); splitting the shared `flags` into two locals 86.28 /
-//   1100 / 275 (reload returns, move lost); chained `flags = pTarget->field_0x40 = (...)` 84.99 /
-//   1096 / 274; pVramData declared first 86.26 (no change); the pair moved after the `flags`
-//   statement 86.26 (no change). Pre-fix measurements kept from earlier rounds: nine declaration
-//   permutations 85.47, -G0 84.35, gcc-2.7.2-psx 82.87, gcc-2.6.0 82.87.
-// PRESET: the unit is XenoGraphics = gcc-2.7.2-cdk -O2 -G8 (gears.toml); do not screen 2.6.0 again.
-// NEXT LANE: only the 0xA8/0xAC block's statement order and the s1/s2 (pSpriteData / savedWorkList
-//   Adds) hand-out are left. Everything that must stay is named above.
-// ROUND 662 park at 90.45% (was 89.50).
-// ROUND 671 re-measure of the ROUND 662 body: 90.45%, 1108 bytes / 277 insns = retail exact, 118
-// differing rows, instruction multiset exact; every row is a caller-saved register NAME.
-// MECHANISM (refined): the field_0x40 read-modify-write ties its AND result to different dying
-// operands - retail `and a0,a0,a1` ties it to the WORD register (a0, from `lw a0,64(s0)`), this
-// body `and $4,$8,$4` ties it to the MASK. That one tie is why mask1 (0xFFFE1FFF) lands in a0 here
-// and a1 in retail, and every later caller-saved hand-out shifts by one: mask2 in a1 (retail a2),
-// -7937 takes a fresh a2 (retail REUSES a1 once mask1 dies at the and), -4/-5 land t2/t1 (retail
-// t1/t0) and the 0x40 word takes t0 (retail a0).
-// MEASURED DEAD this round, best stayed 90.45: the 0x40 store chained through the local
-// (`flags = (...) | (...); pTarget->field_0x40 = flags;`) reads 90.68 percent but has 124 rows -
-// rejected, more rows is worse however objdiff scores it; OR operands swapped so the shift is
-// computed first 87.23 / 124 rows; the flags computation embedded inside the 0xA8 store
-// (pTarget->flags_0xA8 = (... & 0x3FFFFFFF) | ((flags = ...) << 30)) is byte-identical to this body
-// and does not change the A8 block load order; `0xFFFE1FFF & flags` byte-identical (gcc
-// canonicalises commutative operands), so the AND operand order is not a handle.
-// NEXT LANE: the residual is that one tie in local-alloc, and no source text tried here reaches it;
-// the untried direction is the 0xA8 block load order (retail loads tgt A8 first, then src A8, src
-// AC; every spelling tried here keeps src-first), not more 0x40 spellings.
-// ROUND 683 CLOSED BOTH of those untried directions, neither moves the score:
-//   - the 0xA8 load order IS reachable - `sharedA8 = pTarget->flags_0xA8 & 0x3FFFFFFF;` on its own
-//     statement before the `flags = ...` line makes retail's tgt-A8 load the block's first
-//     instruction exactly as retail has it (and the tgt-AC load stays after the `srl`) - but the
-//     0x40 tie's register cascade is unaffected: 90.45% / 1108 bytes / 277 insns, 118 rows, i.e.
-//     the same score and the same row count as this body. So the A8 order is NOT part of the
-//     residual; it shifts rows around inside the block and buys nothing. Keep this simpler body.
-//   - the 0x40 AND written in place (`flags &= 0xFFFE1FFF; pTarget->field_0x40 = flags | ...`) is
-//     worse: 87.88% / 1108 / 277 with 124 rows, because the mask still takes a0 and -7937 now also
-//     needs a fresh a2 hoisted to the block head. Confirms the tie is on the mask pseudo, not on
-//     the statement shape.
-// ROUND 716 park at 90.64 percent (was 90.45), and the AND tie MOVED, which the ROUND 671/683 notes said no spelling reaches.
-// The in-place two-statement form (flags &= 0xFFFE1FFF; flags |= (nd & 0xF) << 13; pTarget->field_0x40 = flags;) is the
-// a-in-place-update-of-a-load-temp lever: it turns the first RMW's AND into retail's shape (retail 'and a0,a0,a1' then
-// 'move v1,a0'; this body 'and t0,t0,a0' then 'move v1,t0') where the one-expression body had the AND tied to the MASK.
-// What it does not buy is the mask's own register: the 0x40 word lands in t0 and mask1 in a0, so the two are still mirrored
-// by one, and every later caller-saved hand-out follows (mask2 a1 vs retail a2, -7937 a2 vs retail a1, -4/-5 t2/t1 vs
-// retail t1/t0). Retail has the WORD in a0 and both 0x40 masks in a1/a2, i.e. the constant pseudo must LOSE the lowest free
-// register; per a-literal-constant-outranks-the-hand-out a 2-ref/2-insn constant owns the maximum floor_log2(refs)*refs/live
-// quotient, and that entry's escape (hoist the constant into a named local) is measured DEAD here: 'u32 keepMask =
-// 0xFFFE1FFF; flags &= keepMask;' is BYTE-IDENTICAL (cse's qty_const substitutes it back). 1108 bytes / 277 insns =
-// retail's exact size; 124 differing rows against the one-expression body's 90.45 / 118 rows - objdiff prefers this body and
-// it is the one with retail's AND shape, so keep it.
-// MEASURED DEAD this round, all at 1108 / 277: splitting flags into two variables (flags for the 0x40 word, a8Bits for the
-// 0xA8 shift result) is 89.02 percent / 122 rows, so one C variable across those two whole-block defs IS retail's source and
-// that split must not be re-run; the named keepMask local (above) is byte-identical.
-// NEXT: only the constant-vs-word contest for a0 inside this block is left, which both levers above call a wall.
-// ROUND 736 park at 90.68% (was 90.64), 118 differing rows (was 124), retail's exact 1108 bytes / 277
-// insns. WHAT CLOSED: the 0x7FF80 term of the flags_0xAC RMW broken into a statement of its own
-// (u32 tplFlags = pSpriteData->flags_0xAC.flags & 0x7FF80; before the or) - the same edit that closed the
-// unit's func_80023FD8 twin in round 721. It creates the 0x7FF80 pseudo first, so the two mask
-// constants stop mirroring inside this block.
-// NAMED RESIDUAL, ONE construct: the whole remaining diff is the register cascade that starts at the
-// field_0x40 read-modify-write. Retail: word in a0, masks 0xFFFE1FFF in a1 and 0xFFFBFFFF in a2, a1
-// REUSED for -7937, -4 in t1, -5 in t0. This body: mask1 a0, mask2 a1, -7937 a2, -4 t2, -5 t1, word
-// t0 - every caller-saved hand-out shifted one register because the word lost a0.
-// MECHANISM (cc1 -dg/-dl on this body, named for the first time here): ";; 12 regs to allocate:
-// 88 84 86 80 82 83 87 112 140 107 85 81" - 88 (the 0x40 word, 9 refs / 16 insns) is the FIRST
-// global allocno yet takes $8=t0, and its conflict list carries the block-local pseudos 4 5 6, i.e.
-// local-alloc already holds a0/a1/a2 with BLOCK-LOCAL quantities (the two mask constants are
-// force_reg'd block-local pseudos; local-alloc runs before global-alloc). Retail's word sits in a0,
-// so retail's word was itself a block-local quantity allocated ahead of the masks. The shared
-// 'flags' variable is why ours is global: it is reused for the later 0xA8/0xAC join.
-// MEASURED this round on this body, all at retail's exact 1108 / 277 unless noted: the 0xA8 in-place
-// two-statement chain (a8Flags = tgt & 0x3FFFFFFF; a8Flags |= flags << 30; store) that closed the
-// 23FD8 twin is BYTE-IDENTICAL here (90.64 / 124 rows on the pre-tplFlags body) - because 'flags' is
-// shared across the two blocks, unlike the twin's; splitting the 0x40 word into its own local
-// ('word40', leaving 'flags' to the 0xA8 join) does make it a local allocno but lands it in $3=v1,
-// losing retail's 'move v1,a0' for a reload: 90.25% / 116 rows (fewer rows, worse shape - extra lw).
-// Earlier rounds: 671/683 (0xA8 load order, mask materialisation), 686 (-dg/-dl of the twin),
-// 716 (the in-place chain, 90.45 -> 90.64; keepMask local byte-identical).
-// NEXT: give the 0x40 word a block-local allocno that is processed BEFORE the two mask constants -
-// nothing in the source tried so far reaches that order, and the -dg numbers above say why.
-// ROUND 745 re-measure of the R736 body after un-park: 90.68% / 1108 bytes / 277 insns, 118 differing
-// rows, no drift. The residual is unchanged and is ONE hand-out: retail's 0x40 word takes $a0, so the
-// two masks fall to $a1/$a2, -4/-5 to $t1/$t0 and -7937 is created LATE into
-// $a1 after mask1 dies; this body's word takes $t0, so the same constants land $a0/$a1/$a2/$t2/$t1 and
-// -7937 has to be materialised a slot early at the block head (that extra live value is the whole
-// register cascade). Give the word $a0 and every row below closes.
-// MEASURED DEAD this round, all at retail's exact 1108 / 277 unless noted - a block-scoped
-// `u32 word40 = pTarget->field_0x40;` placed between the 0x3C store and the 0x1F00 RMW and read back
-// from the local: 87.26% / 124 rows (local-alloc does give it a register of its own, $v1, so the
-// word's block-locality is NOT the knob); the load fused with the mask
-// (`flags = pTarget->field_0x40 & 0xFFFE1FFF;` then `|=`): 89.16% / 120 rows; the second 0x40
-// statement reading the LOCAL (`(flags & ~0x1F00) | (src & 0x1F00)`) instead of memory: 90.31% /
-// 1104 / 276 = one instruction SHORT and unlinkable - the load-bearing half of that statement is the
-// MEMORY read, whose cse forward of the just-stored word is what emits retail's `move v1,a0`.
-// Same family as the unit's func_80023804 park (lever a-flag-word-rmw-mask-can-never-take-v0): a
-// word-vs-mask register contest on a flag-word read-modify-write, closed by nothing tried in 9 rounds.
-// ROUND 772 re-measure after un-park: 90.68 percent, 1108 bytes / 277 insns = retail's exact .size and
-// instruction count, 118 differing rows, instruction multiset exact. No drift from the R736/R745 body.
-// THE WHOLE DIFF IS ONE HAND-OUT and every row derives from it. Retail: the 0x40 word takes $a0, so the
-// two mask constants fall to $a1/$a2 and -7937 is born LATE into $a1 (reusing it after mask1 dies at
-// its single use), leaving $t0/$t1 for -4/-5. This body: the word takes $t0, so mask1 holds $a0,
-// mask2 $a1 and -7937 is hoisted to the block head into $a2 (it is live from there to the flagBit arm),
-// which is the extra simultaneous live value the R686 -dg dump named; -4/-5 consequently land $t2/$t1.
-// THREE WAYS TO GIVE THE WORD $a0, ALL MEASURED DEAD HERE (checked this round against levers.md):
-// (1) a-mask-result-named-into-a-later-redefined-local is already satisfied by this body: the word IS the
-// shared 'flags' local redefined later in the A8/AC join, which is precisely what makes global-alloc
-// (not local-alloc) home it, and that is the wrong pool - the masks are local allocnos and take $a0/$a1
-// first. R736's 'word40' split (rolling it back to a block-local) lands $v1, 90.25 / 116 rows.
-// (2) the round-663 barrier route is a SIZE change: the -7937 constant is shared by the 0x1F00 RMW and
-// the flagBit arm, so splitting the block re-materialises the 32-bit constant (+2 insns, 1116 bytes,
-// unlinkable), and round 692's lever limit says a barrier cannot help a block whose residual is sched1
-// hoisting a constant word to its head.
-// (3) splitting -7937 into two C-level uses so the two constants get separate short-range local pseudos
-// would free $a0 for the word, but cse merges the two identical constants back into one, and if it did
-// not, the arm would materialise a second lui/ori (+2 insns, unlinkable) - the same trade as (2).
-// (4) MEASURED this round: the three masks named into u32 locals whose defs sit above a do{}while(0)
-// barrier and whose uses sit below it (the round-663 shape, aimed at moving them out of local-alloc's
-// pool so the word could claim $a0) reads 88.47 percent / 118 rows at the same 1108 / 277 - the masks
-// still take $a0/$a1 and the word still takes $t0, so that route is dead too.
-// Below the 99 percent permuter gate; this is the sixth lane on this function. Verdict: GIV_TIE on the
-// block-local constant count, not a spelling problem.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023B84);
-#else
+// SpriteData's flag words (0x3C, 0x40, 0xA8, 0xAC, 0xB0) as the bitfields this
+// unit copies between a sprite and the sprite it spawns.
+typedef struct {
+    u8 unk0[0x3C];
+    u32 type : 2;
+    u32 hidden : 1;
+    u32 flipX : 1;
+    u32 flipY : 1;
+    u32 unk3C_5 : 3;
+    u32 unk3C_8 : 8;
+    u32 unk3C_16 : 10;
+    u32 unk3C_26 : 1;
+    u32 unk3C_27 : 5;
+    u32 unk40_0 : 8;
+    u32 unk40_8 : 5;
+    u32 animType : 4;
+    u32 unk40_17 : 1;
+    u32 unk40_18 : 1;
+    u32 unk40_19 : 13;
+    u8 unk44[0x64];
+    u32 unkA8_0 : 1;
+    u32 unkA8_1 : 29;
+    u32 unkA8_30 : 2;
+    u32 unkAC_0 : 2;
+    u32 unkAC_2 : 1;
+    u32 unkAC_3 : 3;
+    u32 unkAC_6 : 1;
+    u32 unkAC_7 : 12;
+    u32 unkAC_19 : 13;
+    u32 unkB0_0 : 8;
+    u32 unkB0_8 : 1;
+    u32 unkB0_9 : 1;
+    u32 unkB0_10 : 1;
+    u32 unkB0_11 : 1;
+    u32 unkB0_12 : 20;
+} SpriteBitsView;
+
+// The 4-bit blend value is split across 0xA8 and 0xAC.
+static inline s32 GetSpriteBlend(SpriteBitsView* pBits) {
+    s32 low = pBits->unkA8_30;
+
+    return (pBits->unkAC_0 << 2) | low;
+}
+
+static inline void SetSpriteBlend(SpriteBitsView* pBits, s32 blend) {
+    pBits->unkA8_30 = blend;
+    pBits->unkAC_0 = blend >> 2;
+}
+
 SpriteData* func_80023B84(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimPackage) {
+    SpriteBitsView* pSrc = (SpriteBitsView*)pSpriteData;
     AnimTask* pAnimTask;
     SpriteData* pTarget;
+    SpriteBitsView* pDst;
     u8 savedWorkListAdds;
     s32 numDirections;
     s32 type;
-    u32 flags;
     u32 flagBit;
-    u32 tplFlags;
 
     savedWorkListAdds = g_FlagTimerWorkListAdds;
-    pSpriteData->flags_0xB0.flags |= 0x800;
-    if (((u32)pSpriteData->flags_0xB0.flags >> 8) & 1) {
+    pSrc->unkB0_11 = 1;
+    if (pSrc->unkB0_8) {
         g_FlagTimerWorkListAdds = 0;
     }
     numDirections = AnimEntryGetNumDirections(pAnimEntry);
     if (numDirections == 3) {
-        numDirections = pSpriteData->field_0x40 >> 13;
-        numDirections &= 0xF;
+        numDirections = pSrc->animType;
     }
     type = func_80023468(numDirections);
     pAnimTask = AnimTaskCreate(numDirections, type, pAnimPackage, 0, pSpriteData->field_0x6C);
     pAnimTask->task1.unk14_1 = 1;
     pTarget = &pAnimTask->spriteData;
-    flags = pTarget->field_0x40;
+    pDst = (SpriteBitsView*)pTarget;
+    pDst->animType = numDirections;
+    pDst->type = type;
+    // The dead load of pVramData through the parameter is what gives retail its
+    // eighth saved register.
     pAnimPackage = pTarget->pVramData;
     pTarget->pVramData = pAnimPackage;
-    flags &= 0xFFFE1FFF;
-    flags |= (numDirections & 0xF) << 13;
-    pTarget->field_0x40 = flags;
-    g_SpriteFlags0x3C(pTarget).flags = (g_SpriteFlags0x3C(pTarget).flags & ~3) | (type & 3);
-    pTarget->field_0x40 = (pTarget->field_0x40 & ~0x1F00) | (pSpriteData->field_0x40 & 0x1F00);
-    g_SpriteFlags0x3C(pTarget).flags =
-        (g_SpriteFlags0x3C(pTarget).flags & ~8) | (g_SpriteFlags0x3C(pSpriteData).flags & 8);
-    g_SpriteFlags0x3C(pTarget).flags =
-        (g_SpriteFlags0x3C(pTarget).flags & ~0x10) | (g_SpriteFlags0x3C(pSpriteData).flags & 0x10);
-    g_SpriteFlags0x3C(pTarget).bytes[1] = g_SpriteFlags0x3C(pSpriteData).bytes[1];
-    pTarget->field_0x40 = (pTarget->field_0x40 & ~0x40000) | (pSpriteData->field_0x40 & 0x40000);
-    g_SpriteFlags0x3C(pTarget).flags = (g_SpriteFlags0x3C(pTarget).flags | 0x4000000) & ~4;
+    pDst->unk40_8 = pSrc->unk40_8;
+    pDst->flipX = pSrc->flipX;
+    pDst->flipY = pSrc->flipY;
+    pDst->unk3C_8 = pSrc->unk3C_8;
+    pDst->unk40_18 = pSrc->unk40_18;
+    pDst->unk3C_26 = 1;
+    pDst->hidden = 0;
     pTarget->moveSpeed = pSpriteData->moveSpeed;
     pTarget->direction = pSpriteData->direction;
     pTarget->scale = pSpriteData->scale;
     pTarget->curSpriteFrame = pSpriteData->curSpriteFrame;
-    flagBit = ((u32)pSpriteData->flags_0xB0.flags >> 9) & 1;
-    pTarget->flags_0xB0.flags = (pTarget->flags_0xB0.flags & ~0x200) | (flagBit << 9);
+    pDst->unkB0_9 = flagBit = pSrc->unkB0_9;
     if (flagBit) {
         pTarget->field_0x3A = pSpriteData->field_0x3A;
-        pTarget->field_0x40 = (pTarget->field_0x40 & ~0x1F00) | 0x300;
+        pDst->unk40_8 = 3;
     }
-    flags = ((u32)pSpriteData->flags_0xA8 >> 30) | ((pSpriteData->flags_0xAC.flags & 3) << 2);
-    pTarget->flags_0xA8 = (pTarget->flags_0xA8 & 0x3FFFFFFF) | (flags << 30);
-    pTarget->flags_0xAC.flags = (pTarget->flags_0xAC.flags & ~3) | (flags >> 2);
-    pTarget->flags_0xB0.flags = (pTarget->flags_0xB0.flags & ~0x100) | (pSpriteData->flags_0xB0.flags & 0x100);
-    pTarget->flags_0xAC.flags = (pTarget->flags_0xAC.flags & ~0x40) | (pSpriteData->flags_0xAC.flags & 0x40);
-    tplFlags = pSpriteData->flags_0xAC.flags & 0x7FF80;
-    pTarget->flags_0xAC.flags = (pTarget->flags_0xAC.flags & 0xFFF8007F) | tplFlags;
-    pTarget->flags_0xA8 &= ~1;
-    pTarget->flags_0xAC.flags = (pTarget->flags_0xAC.flags & ~4) | (pSpriteData->flags_0xAC.flags & 4);
-    if (!(pSpriteData->flags_0xA8 & 1)) {
+    SetSpriteBlend(pDst, GetSpriteBlend(pSrc));
+    pDst->unkB0_8 = pSrc->unkB0_8;
+    pDst->unkAC_6 = pSrc->unkAC_6;
+    pDst->unkAC_7 = pSrc->unkAC_7;
+    pDst->unkAC_2 = pSrc->unkAC_2;
+    pDst->unkA8_0 = 0;
+    if (!pSrc->unkA8_0) {
         pTarget->field_0x7C = pSpriteData->field_0x7C;
     } else {
         pTarget->field_0x7C = NULL;
@@ -987,7 +858,6 @@ SpriteData* func_80023B84(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimP
     g_FlagTimerWorkListAdds = savedWorkListAdds;
     return pTarget;
 }
-#endif
 
 
 
