@@ -165,7 +165,7 @@ typedef struct _Temp8 {
     /* 0x1C */ s16* pRows; // region rows of 3 pixels, indexed by rect.y + row
     /* 0x20 */ s16 divisor; // second argument of pInterpolate
     /* 0x22 */ s16 offset; // third argument of pInterpolate
-    /* 0x24 */ s32 (*pInterpolate)(u_short frame, s16 x, s16 y); // maps unk14 to the blend value; called with (unk14, divisor, offset)
+    /* 0x24 */ s16 (*pInterpolate)(u_short frame, s16 x, s16 y); // maps unk14 to the blend value; called with (unk14, divisor, offset)
     /* 0x28 */ RECT rect;
 } Temp8; // Size: 0x30
 
@@ -175,20 +175,33 @@ typedef struct _Temp8 {
 typedef struct {
     /* 0x0  */ s16 swingWeight; // scales the displacement func_801E22F8 adds to the point's x/y/z; 0: the point is not moved, and the builder ends a run with it
     /* 0x2  */ s16 yOffset; // added to the point's y when func_801E22F8 measures it against a section; the builder stores a base from the resource plus one byte per point
-    /* 0x4  */ u16 x;
-    /* 0x6  */ u16 y;
-    /* 0x8  */ u16 z;
-    /* 0xA  */ u16 unkA[7];
+    /* 0x4  */ s16 x;
+    /* 0x6  */ s16 y;
+    /* 0x8  */ s16 z;
+    /* 0xA  */ s16 numNormals; // faces summed into nx/ny/nz
+    /* 0xC  */ s32 nx; // vertex normal
+    /* 0x10 */ s32 ny;
+    /* 0x14 */ s32 nz;
 } Temp9Point; // Size: 0x18
+
+// One textured trail triangle func_801E1A14 builds (stride 0x58): the indices of its three
+// points in Temp9::pPoints[0], then one Gouraud triangle per display buffer.
+typedef struct {
+    /* 0x0 */ s16 unk0;
+    /* 0x2 */ s16 unk2;
+    /* 0x4 */ s16 unk4;
+    /* 0x6 */ s16 unk6;
+    /* 0x8 */ POLY_GT3 polys[2];
+} LibGearTrailSegment; // Size: 0x58
 
 // One projected section of a model-list entry (stride 0x10): the source SVECTOR,
 // whose pad slot holds the joint the section rides, then the projected x/y/z.
 typedef struct {
     /* 0x0 */ SVECTOR vector;
-    /* 0x8 */ u16 x;
-    /* 0xA */ u16 y;
-    /* 0xC */ u16 z;
-    /* 0xE */ u16 radius; // func_801E22F8 keeps a trail point within radius * scale >> 12 of the section's position; the section record reads it from the resource
+    /* 0x8 */ s16 x;
+    /* 0xA */ s16 y;
+    /* 0xC */ s16 z;
+    /* 0xE */ s16 radius; // func_801E22F8 keeps a trail point within radius * scale >> 12 of the section's position; the section record reads it from the resource
 } Temp9Section; // Size: 0x10
 
 // Per-model list entry, Model::unk114 entries
@@ -210,7 +223,7 @@ typedef struct {
     /* 0x14 */ SVECTOR* pVectors;
     /* 0x18 */ Temp9Section* pSections;
     /* 0x1C */ Temp9Point** pPoints;
-    /* 0x20 */ void* pSegments; // numSegments 0x18 byte records; the first two s16 are indices into pPoints[0]
+    /* 0x20 */ LibGearTrailSegment* pSegments; // numSegments of them
 } Temp9; // Size: 0x24
 
 typedef struct {
@@ -276,7 +289,7 @@ typedef struct {
     /* 0x3C  */ u16 objectType; // joint objects whose type matches it set a bit of the step result
     /* 0x3E  */ u16 swingOffsetY; // vy of the swing offset LibGearRenderFrame displaces every trail point by; set by a script opcode
     /* 0x40  */ s16 frameTimer; // the wait opcode's frame counter: advanced by the frame count, reset at the operand
-    /* 0x42  */ s16 repeatCount; // the repeat opcode's counter: advanced per entry, reset at the operand
+    /* 0x42  */ u16 repeatCount; // the repeat opcode's counter: advanced per entry, reset at the operand
     /* 0x44  */ u16 waitTimer; // frames elapsed of the wait that resumes at pWaitScript
     /* 0x46  */ u16 waitFrames; // that wait's length
     /* 0x48  */ s16 arrivalDistance; // pArrivalScript resumes once LibGearGetModelDistance is within it
