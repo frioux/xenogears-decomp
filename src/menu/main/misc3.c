@@ -267,12 +267,15 @@ extern u16 g_MenuCellPrimYs[];
 extern s32 g_MenuCardSlotOrder[];
 
 // 99.70%, 2084 bytes = retail's size, 3 lines. Retail copies rebuildWindow = waited (move s6,s4)
-// before the first cardStatus test, in its delay slot, and still tests rebuildWindow at the end;
-// here the copy stays below that if block. Written before the test, cse folds the copy to 0 and
-// drops the later test (98.22). Ruled out: chained and separate assignments with all integer types
-// of both, != 0 / ?: / cast forms, assigning in the condition, copy in an else arm (folded too) or
-// in both arms, do-while(0) barriers. Lead: something hid waited == 0 from both cse passes, i.e. a
-// label between the two assignments that is gone in the output.
+// in the delay slot of the FIRST cardStatus test, right after waited = 0, and never sets s6
+// again: rebuildWindow is always 0 in retail and the characterWindowBuilt store at the end is
+// dead code. This body keeps the copy below that if block, which is not what retail does.
+// Written where retail has it, cse1 folds the copy to 'move s6,zero' and combine then drops the
+// final test (its nonzero bits are 0): 9 insns short. So cse must not know waited == 0 at the
+// copy, i.e. a label or a barrier sat between them and left no code. Ruled out: chained/separate
+// assignments in every integer type, assignment in the condition, the copy in an else arm of ==,
+// !=, &&, ||, nested ifs, switch or goto (all fold, or load the two status bytes separately), an
+// enclosing while (1) with break or return, a one-pass for, a do-while on the flag.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801C93A8);
 #else
