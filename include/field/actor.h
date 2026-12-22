@@ -572,10 +572,13 @@ typedef struct {
 #define SCRIPT_OFFSET_TABLE_SIZE 0x40
 
 typedef struct {
-    u_int signBits[0x20]; // Sign bits for variables
+    u_short offsets[SCRIPT_OFFSET_TABLE_SIZE / sizeof(u_short)]; // Bytecode offset of each routine
+} ScriptRoutineTable; // Size: 0x40
+
+typedef struct {
+    /* 0x00 */ u_int signBits[0x20]; // Sign bits for variables
     /* 0x80 */ u_int numScripts;
-    /* 0x84 */ void* metadata; // numScripts * 0x40 size of script metadata
-    // script instructions
+    /* 0x84 */ ScriptRoutineTable routines[0]; // numScripts entries, then the script instructions
 } ScriptsFile;
 
 extern int g_FieldNumActors;

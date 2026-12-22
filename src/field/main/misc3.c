@@ -709,10 +709,26 @@ extern MATRIX D_800AFC30;
 
 
 #define STAGED_FILE ((ActorFile*)((u8*)g_GameStagedFileBuffer + 0x10C))
-// The loader reads the file's sizes and offsets as words, not through ActorFile: a member read
-// would let cc1 move the stores to the plain globals across it, and retail keeps them in order.
-#define STAGED_WORD(member) (*(s32*)((u8*)g_GameStagedFileBuffer + 0x10C + (s32)&((ActorFile*)0)->member))
-#define STAGED_DATA(offsetMember) ((void*)(STAGED_WORD(offsetMember) + (s32)g_GameStagedFileBuffer))
+// The file's compressed sections, in the order of the two word tables that describe them:
+// each section's decompressed size (from 0x10C), then each section's file offset (from 0x130).
+enum FieldSceneSection {
+    SCENE_SECTION_TIM_PACKAGE,
+    SCENE_SECTION_WALKMESH,
+    SCENE_SECTION_MODELS,
+    SCENE_SECTION_SPRITES,
+    SCENE_SECTION_CLUTS,
+    SCENE_SECTION_SCRIPTS,
+    SCENE_SECTION_SKIN_RECORDS,
+    SCENE_SECTION_DIALOGS,
+    SCENE_SECTION_TRIGGERS,
+};
+
+// Read as plain words at a byte offset
+#define STAGED_WORD(offset) (*(s32*)((u8*)g_GameStagedFileBuffer + (offset)))
+#define STAGED_SIZE(section) STAGED_WORD(0x10C + (section) * 4)
+#define STAGED_OFFSET(section) STAGED_WORD(0x130 + (section) * 4)
+#define STAGED_DATA(section) ((void*)(STAGED_OFFSET(section) + (s32)g_GameStagedFileBuffer))
+
 void FieldLoad(void) {
     FieldActorModelData* pModel;
     u16* pSpawn;
@@ -721,7 +737,8 @@ void FieldLoad(void) {
     void* pClutData;
     s32 size;
     u8* pModelFile;
-    u8* pScript;
+    ScriptsFile* pScripts;
+    ScriptRoutineTable* pRoutines;
     s32* pFill;
     s32 count;
     s32 i;
@@ -745,9 +762,9 @@ void FieldLoad(void) {
     FieldInitTableQuad((Quad*)&D_800B0DBC[4], 8, 8, 1);
     func_8007A5C4();
 
-    size = STAGED_WORD(timPackageSize) + 0x10;
+    size = STAGED_SIZE(SCENE_SECTION_TIM_PACKAGE) + 0x10;
     pFile = HeapAlloc(size, 1);
-    FieldLZSSDecompress((void*)size, STAGED_DATA(timPackageOffset), pFile);
+    FieldLZSSDecompress((void*)size, STAGED_DATA(SCENE_SECTION_TIM_PACKAGE), pFile);
     pOffsets = pFile;
     count = *pOffsets;
     for (i = 0; i < count; i++) {
@@ -755,9 +772,9 @@ void FieldLoad(void) {
         FieldLoadTIM((u_long*)(*pOffsets + (s32)pFile));
     }
 
-    size = STAGED_WORD(clutDataSize) + 0x10;
+    size = STAGED_SIZE(SCENE_SECTION_CLUTS) + 0x10;
     pClutData = HeapAlloc(size, 0);
-    FieldLZSSDecompress((void*)size, STAGED_DATA(clutDataOffset), pClutData);
+    FieldLZSSDecompress((void*)size, STAGED_DATA(SCENE_SECTION_CLUTS), pClutData);
     pOffsets = pClutData;
     count = *pOffsets;
     for (i = 0; i < count; i++) {
@@ -774,9 +791,9 @@ void FieldLoad(void) {
     HeapFree(pFile);
     HeapFree(pClutData);
 
-    size = STAGED_WORD(modelDataSize) + 0x10;
+    size = STAGED_SIZE(SCENE_SECTION_MODELS) + 0x10;
     g_FieldModelFile = HeapAlloc(size, 0);
-    FieldLZSSDecompress((void*)size, STAGED_DATA(modelDataOffset), g_FieldModelFile);
+    FieldLZSSDecompress((void*)size, STAGED_DATA(SCENE_SECTION_MODELS), g_FieldModelFile);
     // An offset table: the count, then one file offset per model
     pFile = g_FieldModelFile;
     for (i = 0; i < *(s32*)g_FieldModelFile; i++) {
@@ -785,29 +802,29 @@ void FieldLoad(void) {
         ModelResolvePointers((ModelFileHeader*)pModelFile);
     }
 
-    FieldLZSSDecompress((void*)(STAGED_WORD(unk3Size) + 0x10),
-                        STAGED_DATA(pUnk3Data), g_GameSkinRecords);
+    FieldLZSSDecompress((void*)(STAGED_SIZE(SCENE_SECTION_SKIN_RECORDS) + 0x10),
+                        STAGED_DATA(SCENE_SECTION_SKIN_RECORDS), g_GameSkinRecords);
 
-    size = STAGED_WORD(scriptsSize) + 0x10;
+    size = STAGED_SIZE(SCENE_SECTION_SCRIPTS) + 0x10;
     g_FieldCurScriptFile = HeapAlloc(size, 0);
-    FieldLZSSDecompress((void*)size, STAGED_DATA(scriptsOffset), g_FieldCurScriptFile);
-    // ScriptsFile: the script count at 0x80, then 0x40 bytes of offsets per script
-    pScript = (u8*)g_FieldCurScriptFile;
-    g_FieldActiveActorCount = *(s32*)(pScript + 0x80);
-    pScript += 0x84;
-    g_FieldScriptVMCurScriptData = pScript + g_FieldActiveActorCount * 0x40;
+    FieldLZSSDecompress((void*)size, STAGED_DATA(SCENE_SECTION_SCRIPTS), g_FieldCurScriptFile);
+    pScripts = g_FieldCurScriptFile;
+    g_FieldActiveActorCount = pScripts->numScripts;
+    pRoutines = pScripts->routines;
+    // The bytecode follows the routine tables
+    g_FieldScriptVMCurScriptData = &pRoutines[g_FieldActiveActorCount];
 
-    size = STAGED_WORD(triggersSize) + 0x10;
+    size = STAGED_SIZE(SCENE_SECTION_TRIGGERS) + 0x10;
     g_pFieldTriggerZones = HeapAlloc(size, 0);
-    FieldLZSSDecompress((void*)size, STAGED_DATA(triggersOffset), g_pFieldTriggerZones);
+    FieldLZSSDecompress((void*)size, STAGED_DATA(SCENE_SECTION_TRIGGERS), g_pFieldTriggerZones);
 
-    size = STAGED_WORD(dialogsSize) + 0x10;
+    size = STAGED_SIZE(SCENE_SECTION_DIALOGS) + 0x10;
     g_FieldDialogs = HeapAlloc(size, 0);
-    FieldLZSSDecompress((void*)size, STAGED_DATA(dialogsOffset), g_FieldDialogs);
+    FieldLZSSDecompress((void*)size, STAGED_DATA(SCENE_SECTION_DIALOGS), g_FieldDialogs);
 
-    size = STAGED_WORD(walkmeshSize) + 0x10;
+    size = STAGED_SIZE(SCENE_SECTION_WALKMESH) + 0x10;
     g_FieldWalkmesh.pFile = HeapAlloc(size, 0);
-    FieldLZSSDecompress((void*)size, STAGED_DATA(walkmeshDataOffset), g_FieldWalkmesh.pFile);
+    FieldLZSSDecompress((void*)size, STAGED_DATA(SCENE_SECTION_WALKMESH), g_FieldWalkmesh.pFile);
 
     pFile = g_FieldWalkmesh.pFile;
     g_FieldWalkmeshTriCount = *(s32*)g_FieldWalkmesh.pFile;
@@ -822,9 +839,9 @@ void FieldLoad(void) {
     }
     D_800AFD10 = (u32*)g_FieldWalkmesh.pTriangles[0] - g_FieldWalkmesh.pMaterialFlags;
 
-    size = STAGED_WORD(spriteDataSize) + 0x10;
+    size = STAGED_SIZE(SCENE_SECTION_SPRITES) + 0x10;
     g_FieldSpriteData = HeapAlloc(size, 0);
-    FieldLZSSDecompress((void*)size, STAGED_DATA(spriteDataOffset), g_FieldSpriteData);
+    FieldLZSSDecompress((void*)size, STAGED_DATA(SCENE_SECTION_SPRITES), g_FieldSpriteData);
 
     g_Scene.scrollLimits[0] = 1;
     g_Scene.scrollLimits[1] = 1;

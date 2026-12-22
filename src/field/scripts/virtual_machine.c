@@ -754,7 +754,7 @@ u_short FieldScriptGetBytecodeOffset(int scriptIndex, int routineIndex) {
     u_short* pOffsets;
     int nOffset;
 
-    pOffsets = (u_short*)&g_FieldCurScriptFile->metadata;
+    pOffsets = g_FieldCurScriptFile->routines[0].offsets;
     nOffset = (scriptIndex * (SCRIPT_OFFSET_TABLE_SIZE / sizeof(u_short)) + routineIndex);
     return pOffsets[nOffset];
 }
