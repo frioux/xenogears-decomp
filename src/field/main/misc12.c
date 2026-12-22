@@ -94,15 +94,11 @@ extern s32 g_FieldPartyActorSlots[];
    1080 (58 rows), the same without the barrier is 97.93 / 1076 (unlinkable), and
    a SECOND barrier between the radius call and the `x = CONV_TO_GTE(...)` line is
    97.00 / 1084. */
-// ROUND 681 (redo lane) re-measured LIVE: 98.11% / 1080 / 270, same six-row case-2 residual.
-// Two spellings added to the dead list: two s16 range locals (targetRange, curRange) inside a
-// block under the barrier is 97.87 / 1076, and plain target-first operand order with NO barrier is
-// 97.72 / 1076 - in both the scheduler fills the `lw s0,0x4C(v1)` delay slot with the
-// g_FieldScriptVMCurActor lui, so target-first is 1076, or 1084 with the barrier (97.20). The
-// 1080th byte therefore exists ONLY in the cur-first order, and the placement of the two symbol
-// loads inside that block is sched2's, not the source's: leave this parked.
-// ROUND 659 (redo lane) re-measured the barrier body LIVE: 98.11% / 1080 / 270, same six-row case-2 residual. Three more spellings byte-identical or worse: target-first operand order re-confirmed 97.20 / 1084 (a second nop after the sunk cur load), the g_FieldActors() non-volatile lvalue at the case-2 table access byte-identical 98.11, and an incomplete-array asm-label alias for the cur global (extern ActorData* g_FieldScriptVMCurActorSlot[] __asm__("g_FieldScriptVMCurActor"); read as [0]->solidRange) byte-identical 98.11 - the cur pointer's pseudo still lands after lw s0, so the buy is cc1's expand order, not the declaration.
-// ROUND 742 (redo lane) re-measured the barrier body LIVE: 98.11% / 1080 / 270, same six-row case-2 residual. Two more spellings measured: target-first operand order with a barrier on BOTH sides of the pTargetActor statement is 97.20 / 1084 (identical to the single barrier - the second barrier is free), and in that target-first shape cc1 puts the target lhu in v1 (retail v0) and needs a nop after the sunk cur load, so retail's 1080 bytes exist only in the cur-first order. Nothing left; parked again.
+// 99.39%, 1076 bytes vs 1080. Case 2 only: retail has 'lw s0,0x4C(v1); nop; lhu v0,0x1E(s0); lhu
+// a0,0x1E(a1)', we fill the load delay slot with the current actor's lhu. Reading the current actor
+// into pTailActor first gives retail's two symbol loads ahead of that lw. Tried: either operand
+// order, inline range helpers, the index in a local; a 5-minute permuter run (12261 iterations)
+// only swapped the operands (99.43%, then v0/a0 are exchanged).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc12", func_80099AC0);
 #else
@@ -146,8 +142,8 @@ int func_80099AC0(int arg0) {
             return 0;
         }
         pTargetActor = g_FieldActors[FieldScriptVMGetActorIndex(1)].pActorData;
-        do { } while (0);
-        radius = FieldGetVec1Magnitude(g_FieldScriptVMCurActor->solidRange + pTargetActor->solidRange);
+        pTailActor = g_FieldScriptVMCurActor;
+        radius = FieldGetVec1Magnitude(pTargetActor->solidRange + pTailActor->solidRange);
         x = CONV_TO_GTE(pTargetActor->position.vx);
         z = CONV_TO_GTE(pTargetActor->position.vz);
         if (SCRIPT_READ_U8_REL(1) == g_PlayerActorIndex) {

@@ -581,137 +581,18 @@ extern int func_8007B1C4(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pN
 extern int FieldGetVec2Angle(IVEC3* pVec);
 extern long FieldGetVec2Magnitude(long, long);
 
-// Best attempt: 99.24%, 1896 bytes against retail's 1900 (one instruction short), 474 insns,
-// frame 0xC0 and the saved set exact, 93 differing lines. All but the walkmesh loop are register
-// rotations off one mirrored callee-saved pair (retail keeps frameCount in $s2 and arg3 in $s3;
-// gcc 2.7.2 gives arg3=$s2 / frameCount=$s3, and the case-1 xDelta/zDelta pair follows:
-// retail $s5/$s4, ours $s3/$s1); the loop's residue is the missing preheader copy, below.
-// TWO LEVERS ALREADY BOUGHT (do not re-derive):
-// - THE REBUILD-EXIT TAIL STORE ORDER IS SPELLABLE (96.45 -> 97.91): write
-//   scriptFlags.flags &= ~0x10000; flags &= ~0x200000; and scriptInstructionPointer += 0xD
-//   LAST - gcc emits the last-written statement's group last, which reproduces retail's
-//   lw 0/sw 0/lhu 204/sh 204/lw 4/sw 4 order. Any other order rotates the three groups.
-// - THE CASE-0xF WALKMESH LOOP COUNTER IS THE walkmesh VARIABLE, not a fresh int i
-//   (97.91 -> 97.99): retail reuses $s1 for the loop index and for the tail's walkmesh id,
-//   one pseudo with disjoint live ranges. The for(), the while with walkmesh++ at the bottom
-//   and the ++ in the header all compile byte-identically.
-// THE REMAINING INSTRUCTION IS loop.c NOT HOISTING THE a2 CALL-ARG COPY. Retail has
-// addu a2,s1,zero twice - once in the preheader (after addiu s0,sp,0x58) and once in the
-// back-edge branch's delay slot - i.e. the 'a2 = walkmesh' copy was moved out of the loop
-// head and re-emitted after the biv increment, leaving reorg the walkmeshTriIds store for
-// the slot. Form a (this body) keeps one copy at the loop head, so reorg sinks the sh into
-// the slot and the function is 4 bytes short. Rounds 455 MEASURED THE HOIST ITSELF: spelling
-// the test 'walkmesh + 1 <= g_FieldWalkmeshTriCount - 1' (or 'walkmesh + 1 < count') makes
-// loop.c hoist the copy exactly as retail has it (preheader + back-edge slot, sh back in the
-// block) but the extra +1 costs a second addu off the incremented counter and one callee-saved
-// register: 98.89%, 1904 bytes / 476 insns, frame 0xB8 instead of retail's 0xC0. The
-// '< count' bound variant is retail's exact 1900 bytes at 98.50% but its guard degenerates to
-// slt $t1,count / beq instead of addiu -1 / blez and it needs $t1. So the hoist and the
-// 3-insn 'slt s1,n-1' test are mutually exclusive under 2.7.2: the +1 is what creates the giv
-// loop.c keys on, and with the +1 the test can never be retail's. Also measured dead on this
-// body: test 'walkmesh <= count - 2' (97.71 / 1896, no hoist), an empty do-while after the
-// flag clears, an empty do-while around the store, splitting the call result into a local,
-// and a separate triIndex copy of the loop index (all 97.99 / 1896 / 474). One 3-minute
-// permuter run (973 iterations) found only the +1 test above. Presets: gcc-2.7.2-cdk 93.77,
-// gcc-2.6.0 92.89, -O3 does not compile.
-// ROUND 469 RE-MEASURED all three poles on this body (Default preset):
-//   walkmesh < count - 1                  -> 97.99%, 1896 bytes / 474 insns, frame 0xC0 = retail's
-//                                            (vars 136 exact), 141 diff lines: the a2 copy sits at the
-//                                            loop HEAD so reorg fills the bnez slot with the triIds sh.
-//   walkmesh + 1 <= count - 1             -> 98.89%, 1904 / 476, frame 0xB8. Hoist reproduced, +1 addu.
-//   walkmesh + 1 < g_FieldWalkmeshTriCount -> 98.50%, retail's EXACT 1900 / 475, frame 0xB8 (vars 128
-//                                            vs retail's 136), 148 diff lines. This form drops the
-//                                            '-1' so the size is right, but the preheader guard becomes
-//                                            li t1,1 / lh / slt t1,count / beq and steals $v0, so the
-//                                            switch root's li v0,1 moves to $t1 and cascades.
-// So the giv that buys retail's a2 hoist always costs the $v0/$t1 constant: the hoist and retail's
-// 'addiu v0,count,-1 / slt v0,s1,v0' test remain mutually exclusive under 2.7.2. A 3-minute permuter run
-// this round (644 iters, base=1098 best=657) found only those same two edits (the +1 test and an empty
-// if(1){} nudge) plus a VECTOR point/normal declaration swap - nothing new.
-// ROUND 482 re-measured the body and the loop's SOURCE FORM, all under Default:
-//   while (walkmesh < count - 1) { ...; walkmesh++; }             -> BYTE-IDENTICAL to the `for` form:
-//                                                                   97.99 / 1896 / 474, 141 diff lines.
-//   if (count - 1 > 0) { walkmesh = 0; do { ... } while (++walkmesh < count - 1); }
-//                                                                 -> 97.95 / 1896 / 474, 177 diff lines.
-//   for (...; count - 1 >= walkmesh + 1; ...)                     -> 97.66 / 1904 / 476 (the canonical
-//                                                                   operand order is the only shape cc1
-//                                                                   emits, so the <= form below is the floor).
-//   walkmesh + 1 <= count - 1 reconfirmed                        -> 98.89 / 1904 / 476: the preheader
-//                                                                   guard (addiu -1 / blez) and the sh's
-//                                                                   schedule are retail's, the loop
-//                                                                   residual is then ONLY the test - the
-//                                                                   giv's addiu v1,s1,1 + slt v0,v0,v1 +
-//                                                                   beqz against retail's slt v0,s1,v0 +
-//                                                                   bnez. So the a2 hoist is a
-//                                                                   sched2/reorg consequence of the
-//                                                                   allocator hand-out, not of the loop's
-//                                                                   source form; the honest `< count - 1`
-//                                                                   body stays the parked one.
-// Do not re-brief this as a hand job without a new compiler.
-// ROUND 550 re-measured the honest `< count - 1` body: 97.99%, 1896 bytes / 474 insns (retail 1900 / 475),
-// frame 0xB8 exact. The whole residual is ONE delay slot: retail keeps 'sh v0,8(v1)' inside the loop body
-// and fills the loop-bottom slot with 'addu a2,s1,zero'; cc1 sinks the sh into that slot instead and puts the
-// a2 copy at the loop head. Every one of the other 140 diff lines is the s2/s3 frameCount<->arg3 tie that
-// follows from it (swapping their declaration order does not move it). Compilers screened this round with
-// try_flags.sh, all on this same body: 2.6.0 94.43, 2.7.2-cdk 95.33, 2.7.2-cdk -G0 84.6, 2.7.2 -G0 97.99,
-// 2.7.2 -O3 97.99 -> Default -O2 -G8 stays the best, so the park is not a preset question. A store-through-
-// local ('value = func_8007B1C4(...); ...walkmeshTriIds[walkmesh] = value;') scores 97.85, same size.
-// ROUND 602: the block-boundary lever bites here. Wrapping ONLY the walkmesh-loop's STORE in a
-// 'do { ... } while (0);' body pulls the 'sh v0,8(v1)' back out of the loop-bottom branch delay slot
-// into the body exactly as retail has it (retail: sh in body, 'addu a2,s1,zero' in the slot), and the
-// loop-carried points-pointer increment 'addu s0,s0,8' takes the slot instead: 97.99 -> 98.99%,
-// 1896 bytes / 474 insns (retail 1900 / 475), 137 differing lines, frame 0xC0 exact. So the sh
-// POSITION was a statement-block question after all, not an allocator consequence - and the one
-// instruction still missing is the SAME one the earlier rounds named: the 'a2 = walkmesh' copy sits at
-// the loop HEAD in our RTL and retail has it in the latch (preheader + back-edge slot), i.e. loop.c
-// reduces it to a mult-1/add-0 giv in retail only. A do-while around the CALL alone with the result in
-// a local is 97.44 / 155 lines (worse: it rotates the whole arg setup). The s2/s3 frameCount<->arg3 tie
-// follows from the missing instruction.
-// ROUND 640 (this lane): re-measured the R602 body -> 98.99% / 1896 bytes / 474 insns, 137 diff lines
-// (retail 1900 / 475). The residual is EXACTLY ONE instruction and it is the a2 copy: retail's
-// 'addu a2,s1,zero' is a loop giv (init in the preheader at 0x29B34, then RE-EMITTED in the
-// loop-back branch's delay slot at 0x29B90), while ours has a single copy at the LOOP HEAD (0x29B34
-// is the loop entry, target of the bnez), so the
-// loop is 23 insns both ways and only the preheader copy is missing. Every other line agrees.
-// ONE PERMUTER RUN (391 iterations, base=488 best=368) found: reusing the case-0/1 zDelta local AS
-// walkmesh (same pseudo, different live ranges) -> 99.24% / 1896 / 474, 93 diff lines. Semantically
-// identical (zDelta and walkmesh live in different switch arms) and it closes 44 of the register-rotation
-// lines, but the missing preheader a2 copy stays: the byte count is what blocks the link, not the score.
-// What to try next: force the call's third argument into a pseudo of its OWN so loop.c records it as a
-// mult-1/add-0 giv (the round-497 'u8 idx = i' trick needs a width change here, and a 32-bit copy is
-// coalesced away). A truncating type on walkmesh itself costs the sll/sra retail does not have.
-// ROUND 658 (this lane): re-measured 99.24% / 1896 bytes / 474 insns (retail 1900 / 475), 93 diff
-// lines - the file already carried the zDelta/walkmesh-reuse body, so that number is live, not stale.
-// NEW MEASUREMENT OF THE MISSING INSTRUCTION: retail's a2 is a loop giv, and the giv's FORM is what
-// we cannot reach. Retail = 'move a2,s1' in the PREHEADER (0x29B34) + 'move a2,s1' in the bnez delay
-// slot (0x29B90), i.e. init + mult-1/add-0 update, so loop.c reduced the call's third value to the biv.
-// Ours = one 'move a2,s1' at the loop HEAD (the bnez target, 0x2330) and 'addiu s0,s0,8' in the slot.
-// Two shapes measured dead this round: a SECOND lockstep biv ('for (walkmesh = 0, i = 0; ...;
-// walkmesh++, i++)' passing i) puts the copy in the right PLACES (preheader + latch) but as
-// 'addiu s2,s2,1' with its own register, i.e. two bivs gcc never combines -> 98.23% / 1904 / 476;
-// a copy in the body ('i = walkmesh;' at the loop top, before and after the increment) is coalesced
-// away entirely and returns the identical 99.24 / 474. A second permuter run (1047 iterations,
-// base=368 best=368, 3 min) found nothing, so this is not a spelling the permuter can reach.
-// What to try next: a second pseudo that survives coalescing (different width or a use that makes it
-// live separately) so loop.c turns it into a giv instead of a biv; nothing in this unit's C shows one.
-// ROUND 678 (this lane): re-measured the live body -> 99.24% / 1896 bytes / 474 insns (retail 1900 / 475),
-// so the number in the note above is live, not stale. THREE new measurements:
-//  - `walkmesh + 1 < g_FieldWalkmeshTriCount` on THIS (do-while-store) body: 1896 / 474, 98.44%, 145 lines -
-//    the do-while store change of round 602 killed the `+1` lever's size match that round 455 measured on
-//    the pre-602 body, so the two levers are mutually exclusive here (do not re-derive: it is worse).
-//  - `walkmesh + 1 <= g_FieldWalkmeshTriCount - 1` on this body: retail's EXACT 1900 bytes / 475 insns,
-//    98.84% / 108 differing lines - it does reproduce the preheader+latch a2 pair, but the `+1` giv takes
-//    $t1, the frame goes 0xC0 -> 0xB8 and both case-0 divs read `mflo s3` / `mflo s1` where retail has
-//    `mflo a1` / `mflo v1`, i.e. it rotates the whole allocation (round 455/469 said the same of the
-//    pre-602 body: exact size is not progress here).
-//  - a third permuter run (911 iterations, -j 2, base=368 best=348): reusing `frameCount` as case 1's
-//    divisor (`frameCount = speed; frameCount = FieldGetVec2Magnitude(...) / frameCount;`) is 99.28% /
-//    1896 / 474, 87 differing lines - a dead-value copy that only lets the divisor keep a register; it
-//    closes 6 lines of the case-1 allocation tie and leaves the missing a2 instruction, which is what
-//    blocks the link. Not worth carrying in the parked text; one edit reproduces it if anyone continues.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc7", func_80099214);
-#else
+// g_FieldWalkmesh, up to the triangle count the loader copies out of the file.
+// The count has to be read as a member: a bare global s16 does not alias the
+// walkmeshTriIds store, so gcc would reorder them.
+typedef struct {
+    /* 0x00 */ u8 unk0[0x3C];
+    /* 0x3C */ s16 triCount;
+} FieldWalkmeshCount;
+
+extern FieldWalkmeshCount g_FieldWalkmeshView __asm__("g_FieldWalkmesh");
+
+// Jumps the script actor to a target over a number of frames: the first byte's
+// low two bits pick how the duration is given, and case 3 steps the jump
 void func_80099214(void) {
     VECTOR normals[4];
     SVECTOR points[4];
@@ -726,9 +607,8 @@ void func_80099214(void) {
     s32 walkmesh;
     s32 value;
     s32 angle;
-    s32 xDelta;
-    int i;
-
+    s32 stepX;
+    s32 stepZ;
 
     pSprite = g_FieldActors[g_FieldCurActorIndex].pSpriteData;
     g_FieldScriptVMCurActor->scriptFlags.flags |= 0x10000;
@@ -751,22 +631,22 @@ walk:
         }
         pSprite->step.y = -((s32)pSprite->gravity * frameCount / 2);
         pSprite->step.y += ((arg3 << 16) - g_FieldScriptVMCurActor->position.vy) / frameCount;
-        xDelta = ((arg1 << 16) - g_FieldScriptVMCurActor->position.vx) / (frameCount + 1);
-        walkmesh = ((arg2 << 16) - g_FieldScriptVMCurActor->position.vz) / (frameCount + 1);
+        stepX = ((arg1 << 16) - g_FieldScriptVMCurActor->position.vx) / (frameCount + 1);
+        stepZ = ((arg2 << 16) - g_FieldScriptVMCurActor->position.vz) / (frameCount + 1);
         g_FieldScriptVMCurActor->moveStep.vy = 0;
         g_FieldScriptVMCurActor->moveFrameTotal = frameCount;
         g_FieldScriptVMCurActor->frameCounter = 0;
         g_FieldScriptVMCurActor->scriptInstructionPointer += 0xB;
-        g_FieldScriptVMCurActor->moveStep.vx = xDelta;
-        g_FieldScriptVMCurActor->moveStep.vz = walkmesh;
+        g_FieldScriptVMCurActor->moveStep.vx = stepX;
+        g_FieldScriptVMCurActor->moveStep.vz = stepZ;
         break;
     case 1:
         arg1 = FieldScriptArgument1(2, SCRIPT_READ_U8_REL(0xA));
         arg2 = FieldScriptArgument2(4, SCRIPT_READ_U8_REL(0xA));
-        xDelta = (arg1 << 16) - g_FieldScriptVMCurActor->position.vx;
-        walkmesh = (arg2 << 16) - g_FieldScriptVMCurActor->position.vz;
-        speed = FieldScriptArgument4(8, SCRIPT_READ_U8_REL(0xA));
-        frameCount = FieldGetVec2Magnitude(xDelta >> 16, walkmesh >> 16) / speed;
+        arg1 = (arg1 << 16) - g_FieldScriptVMCurActor->position.vx;
+        arg2 = (arg2 << 16) - g_FieldScriptVMCurActor->position.vz;
+        frameCount = FieldScriptArgument4(8, SCRIPT_READ_U8_REL(0xA));
+        frameCount = FieldGetVec2Magnitude(arg1 >> 16, arg2 >> 16) / frameCount;
         goto walk;
     case 2:
         FieldScriptArgument1(2, SCRIPT_READ_U8_REL(0xA));
@@ -774,23 +654,21 @@ walk:
         arg3 = FieldScriptArgument3(6, SCRIPT_READ_U8_REL(0xA));
         value = -FieldScriptArgument4(8, SCRIPT_READ_U8_REL(0xA));
         speed = value * 2;
-        xDelta = (arg3 << 16) - g_FieldScriptVMCurActor->position.vy;
+        arg3 = (arg3 << 16) - g_FieldScriptVMCurActor->position.vy;
         pSprite->step.y = -CONV_FROM_GTE(SquareRoot0(((s16*)&pSprite->gravity)[1] * speed));
         SquareRoot0(value);
-        frameCount = SquareRoot0(abs(value - (xDelta >> 16)));
+        frameCount = SquareRoot0((angle = value - (arg3 >> 16)) >= 0 ? angle : -angle);
         if (frameCount < 0) {
             frameCount = -frameCount;
         }
         goto walk;
     case 3:
         if (SCRIPT_READ_U8_REL(1) == 0xF) {
-            for (walkmesh = 0; walkmesh < g_FieldWalkmeshTriCount - 1; walkmesh++) {
-                do {
-                    g_FieldScriptVMCurActor->walkmeshTriIds[walkmesh] = func_8007B1C4(
-                        ((s16*)&g_FieldScriptVMCurActor->position)[1],
-                        ((s16*)&g_FieldScriptVMCurActor->position)[5],
-                        walkmesh, &points[walkmesh], &normals[walkmesh]);
-                } while (0);
+            for (walkmesh = 0; walkmesh < g_FieldWalkmeshView.triCount - 1; walkmesh++) {
+                g_FieldScriptVMCurActor->walkmeshTriIds[walkmesh] = func_8007B1C4(
+                    ((s16*)&g_FieldScriptVMCurActor->position)[1],
+                    ((s16*)&g_FieldScriptVMCurActor->position)[5],
+                    walkmesh, &points[walkmesh], &normals[walkmesh]);
             }
             g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x10000;
             g_FieldScriptVMCurActor->flags &= ~0x200000;
@@ -840,7 +718,6 @@ walk:
     }
     g_FieldScriptVMStopFlag = 1;
 }
-#endif
 
 
 
