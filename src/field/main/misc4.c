@@ -90,28 +90,19 @@ extern s32 g_FieldSpecialAnimLoadPending;
 extern s32 g_FieldPartyModelLoadState;
 
 
-// 90.68%, 144 bytes vs 148. Retail copies the sync result ('move v1,v0'), sets v0 = -1 once in that
-// branch's delay slot and loads the three guards through v1, so v0 is live across them; here they
-// load through v0 and every exit re-materialises -1. A result = -1 local is retail's 148 bytes but
-// puts the result in v1 (87.57%). Same shape of residual as func_80077E10.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_80078BC8);
-#else
-static inline s32 FieldIsLoadBusy(s32 status) {
-    if (status != 0 || g_GameWdsBankLoadState != 0 || g_FieldSpecialAnimLoadPending != 0 || g_FieldScreenImageStored != 0) {
-        return -1;
-    }
-    return -(g_FieldPartyModelLoadState != 0xFF);
-}
-
+// Returns 0 once every field load has finished, -1 while one is still running
 s32 func_80078BC8(void) {
     if (g_FieldArchiveStreamActive != 0) {
         return -1;
     }
-    return FieldIsLoadBusy(ArchiveDataSync());
+    if (ArchiveDataSync() == 0 && g_GameWdsBankLoadState == 0 && g_FieldSpecialAnimLoadPending == 0
+        && g_FieldScreenImageStored == 0) {
+        if (g_FieldPartyModelLoadState == 0xFF) {
+            return 0;
+        }
+    }
+    return -1;
 }
-#endif
-
 
 extern s16 g_Unknown_800B2344;
 void FieldOrVramStripPixels(void) {

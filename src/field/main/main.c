@@ -303,52 +303,16 @@ void FieldUpdateFrame(void) {
     FieldScriptUpdateMemoryEachFrame();
 }
 
-// FieldMain-related predicate used by callers in misc6; returns -1 while the
-// player actor's script flags have 0x800 set and the field is idle.
-// 96.33%, 120 bytes = retail. Retail keeps the zero result in v0 across both guards (delay slot of
-// the first bne) and loads them through a0 and v1; every spelling with a result local here hands it
-// a0 or zeroes v0 on both paths. A dead assignment of the condition to a second local reaches
-// 96.67% but is a probe.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/main", func_80077E10);
-#else
+// Returns -1 while a WDS bank reload is pending with no screen strip conversion requested and the
+// player actor's script flags have 0x800 set.
 s32 func_80077E10(void) {
-    s32 result;
-
-    if (g_FieldWdsBankReloadPending != 1 || g_Unknown_800B2344 != 0) {
-        result = 0;
-    } else {
-        result = -((g_FieldActors[g_PlayerActorIndex].pActorData->scriptFlags.flags & 0x800) != 0);
+    if (g_FieldWdsBankReloadPending == 1 && g_Unknown_800B2344 == 0) {
+        if (g_FieldActors[g_PlayerActorIndex].pActorData->scriptFlags.flags & 0x800) {
+            return -1;
+        }
     }
-    return result;
+    return 0;
 }
-#endif
-
-
-
-
-
-
-// ROUND 660 re-measured 96.67% / 120 bytes / 30 insns (park intact, retail's exact size and count).
-// Three shapes measured, none a new best, all 120 bytes / 30 insns:
-// - if/else with the default in the THEN arm ('if (a != 1 || b != 0) result = 0; else result = -(compute);'):
-//   96.33, 16 differing lines. Its COMPUTE TAIL IS EXACT (negu v0,v0, no copy) because the else arm writes
-//   result straight into v0 - the first body to get the tail right - but each exit path carries its own
-//   'move v0,zero' (retail has one) and the guards take v1/v0.
-// - single-exit 'result = 0; if (a == 1 && b == 0) result = -(compute); return result;': 96.00, 20 lines.
-//   Reproduces retail's two delay slots, but result is handed $a0 (negu a0,v0 / move v0,a0).
-// - two separate 'if (...) return 0;' guards then the direct return: 96.33, 16 lines (guards v1/v0, two
-//   zero copies).
-// Diagnosis for the next lane: retail's entry block is load a0 / const v1 / zero v0 HELD across both guards
-// (its 'move v0,zero' is the first bne's delay slot and the second bnez slot is a nop), so the zero's pseudo
-// is allocated BEFORE the const and the load. Every cross-block result spelling hands it $a0; every direct
-// 'return 0' spelling duplicates the zero into both branch paths. The if/else body above already fixes the
-// tail, so the entire residual is that three-pseudo hand-out.
-
-
-
-
-
 
 // FieldMain's field-state globals; none of them have a home header yet.
 extern s32 g_DebugTable;
