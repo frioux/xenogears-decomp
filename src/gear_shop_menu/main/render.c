@@ -1518,12 +1518,16 @@ void GearShopMenuBuildGearPartNameGraphics(u8 itemType) {
     HeapFree(pWorkspace);
 }
 
+typedef struct {
+    /* 0x00 */ RECT rect;
+    /* 0x08 */ u8 codes[0x10]; // glyph codes of the price, two bytes each
+    /* 0x18 */ u8 text[0x10];
+    /* 0x28 */ s32 places[5];
+} GearShopRowWork; // Size: 0x3C
+
 // https://decomp.me/scratch/5HauM
 s32 func_801D2B74(s32 scrollOffset, s32 funds, u8* pItemAffordable) {
-    RECT rect;
-    u8 sp28[0xE];
-    u8 sp38[0xE];
-    int places[5]; // sp48
+    GearShopRowWork work;
     u32 polyColor;
     s32 quotient;
     u8 didRounding;
@@ -1538,25 +1542,25 @@ s32 func_801D2B74(s32 scrollOffset, s32 funds, u8* pItemAffordable) {
     s32 k;
     void* pWorkspace;
     s32 i;
-    RECT* pRect;
+    GearShopRowWork* pWork;
     GearArmor* pArmor;
     GearFrame* pFrame;
     GearEngine* pEngine;
     GearAccessory* pAccessory;
 
-    places[0] = 1;
-    places[1] = 10;
-    places[2] = 100;
-    places[3] = 1000;
-    places[4] = 10000;
+    work.places[0] = 1;
+    work.places[1] = 10;
+    work.places[2] = 100;
+    work.places[3] = 1000;
+    work.places[4] = 10000;
 
     pWorkspace = HeapAlloc(MENU_STRING_IMAGE_BUFFER_SIZE, 0);
     i = 0;
-    pRect = &rect;
+    pWork = &work;
 
     for (; i < 8; i++) {
         pItemAffordable[i] = 0;
-        bzero(sp28, 0xE);
+        bzero(work.codes, 0xE);
         g_Menu->pShop->inventoryPrimCounts[i] = 0;
         if (g_Menu->shopItemIDs[scrollOffset + i]) {
             itemType = g_Menu->shopItemTypes[scrollOffset + i];
@@ -1609,28 +1613,29 @@ s32 func_801D2B74(s32 scrollOffset, s32 funds, u8* pItemAffordable) {
             }
             didRounding = FALSE;
             for (j = 4, k = 0; j > 0; k++, j--) {
-                quotient = value / ((s32*)((u8*)pRect + 0x28))[j];
+                quotient = value / pWork->places[j];
                 if (quotient || didRounding) {
-                    ((u8*)pRect)[8 + k * 2] = quotient + 0x10;
+                    pWork->codes[k * 2] = quotient + 0x10;
                     didRounding = TRUE;
-                    value -= (quotient * ((s32*)((u8*)pRect + 0x28))[j]);
+                    value -= (quotient * pWork->places[j]);
                 } else {
-                    ((u8*)pRect)[8 + k * 2] = 0xC3;
+                    pWork->codes[k * 2] = 0xC3;
                 }
             }
-            ((u8*)pRect)[16] = (value % 10) + 0x10;
-            SystemDecodeGlyphCodesN((u16*)((u8*)&rect + 8), sp38, 5);
-            g_Menu->pShop->strItemQuantities[i].width = SystemRenderStringEntry(&sp38, pWorkspace, 0x24, 1);
-            setRECT(&rect, 0x180 + (i & 1) * 0x18, 0x80 + (i / 2) * FONT_LETTER_HEIGHT, 0x28, FONT_LETTER_HEIGHT);
-            LoadImage(pRect, pWorkspace);
+            pWork->codes[8] = (value % 10) + 0x10;
+            SystemDecodeGlyphCodesN((u16*)work.codes, work.text, 5);
+            g_Menu->pShop->strItemQuantities[i].width = SystemRenderStringEntry(work.text, pWorkspace, 0x24, 1);
+            setRECT(&work.rect, 0x180 + (i & 1) * 0x18, 0x80 + (i / 2) * FONT_LETTER_HEIGHT, 0x28, FONT_LETTER_HEIGHT);
+            LoadImage(&pWork->rect, pWorkspace);
             GearShopMenuInitializeMenuStringPolys(&g_Menu->pShop->strItemNames[i], i, 0x80, pItemAffordable[i] + 1);
             GearShopMenuSetVertices(g_Menu->pShop->strItemNames[i].vertices, 0x24, 0x32 + FONT_LETTER_HEIGHT * i, g_Menu->pShop->strItemNames[i].width, FONT_LETTER_HEIGHT);
-            setRECT(&rect, 0x180 + (i & 1) * 0x18, 0x80 + (i / 2) * FONT_LETTER_HEIGHT, 0x28, FONT_LETTER_HEIGHT);
-            LoadImage(pRect, pWorkspace);
+            setRECT(&work.rect, 0x180 + (i & 1) * 0x18, 0x80 + (i / 2) * FONT_LETTER_HEIGHT, 0x28, FONT_LETTER_HEIGHT);
+            LoadImage(&pWork->rect, pWorkspace);
             DrawSync(0);
             GearShopMenuInitializeMenuStringPolys(&g_Menu->pShop->strItemQuantities[i], i, 0x80, pItemAffordable[i] + 2);
             GearShopMenuSetVertices(g_Menu->pShop->strItemQuantities[i].vertices, 0x8C, 0x32 + FONT_LETTER_HEIGHT * i, g_Menu->pShop->strItemQuantities[i].width, FONT_LETTER_HEIGHT);
             g_Menu->pShop->strItemNames[i].renderContext = g_Menu->renderContext;
+            // stored twice in the original
             g_Menu->pShop->strItemNames[i].renderContext = g_Menu->renderContext;
             g_Menu->pShop->shouldRenderItemRows[i] = 1;
             if (g_Menu->pShop->curItemQuantities[scrollOffset + i]) {
