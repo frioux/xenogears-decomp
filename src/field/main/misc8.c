@@ -2501,77 +2501,18 @@ void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, Acto
 
 extern s32 g_FieldActorUpdateComplete;
 
-/* 96.01% (276 bytes / 69 insns = retail's exactly). Re-measured LIVE in round 461,
-   so the number is not a stale object. Every check matches; the residual is three
-   spots in the tail:
-   1. retail has a `nop` in the `beqz flags&2` delay slot where reorg steals this
-      body's `move a1,a0` (the `new_var = pActor;` copy - that copy is the lever:
-      91.16 -> 96.01; the same assignment at the top of the function 87.25/284,
-      dropped 91.16).
-   2. retail keeps `addiu v0,zero,-1` as a separate block (.L80084A34, reached by
-      the `beq v1,v0` whose delay slot is a `nop`) where every body here threads
-      `li v0,-1` into that delay slot.
-   3. retail threads `move v0,zero` into the `beqz flags&4` delay slot where this
-      body keeps a zero block.
-   Round 461 re-measured the inverted tail with the new_var copy in place
-   (`if (!(pActor->flags & 4)) return 0; return -(pActor->walkmeshId == 2);`):
-   90.07 / 268 / 67 - it HAS retail's `move v0,zero` slot and no zero block, and is
-   one instruction short (no out-of-line -1 block), so it cannot link.
-   Round 448: else-return-0 91.16/276/69, a nested `if` for the flags&2 test
-   compiles byte-identically to `&&`, and `s32 result = 0;` before the flags&4 test
-   puts the second flags load in retail's $v1 but allocates result to $a1
-   (86.74/280/70). Lever c-there-source-ordering-lever applies: there is no source
-   ordering lever for delay-slot fill, so the -1 block (a reorg fill decision) is
-   not reachable from source. Permuter run from 91.16 found the new_var copy
-   (base 461 -> 407). */
-// Best 96.01% (276 bytes / 69 insns = retail's exactly), re-measured LIVE in round
-// 462 from this body, and a full permuter run from it (1588 iterations) found
-// NOTHING (base 407, best 407), so the residual is not a source-order tie. The
-// three differences are all delay-slot/block placement in the tail:
-// 1. retail has `nop` in the `beqz flags&2` delay slot where this body's
-//    `new_var = pActor` copy gives `move a1,a0` (that copy is the lever that got
-//    the score here: 91.16 -> 96.01; the same assignment at the top of the
-//    function is 87.25/284/70, dropping it is 91.16).
-// 2. retail keeps `addiu v0,zero,-1` as its own block (.L80084A34, reached by the
-//    `beq v1,v0` whose delay slot is a `nop`) where this body threads `li v0,-1`
-//    into that delay slot.
-// 3. retail threads `move v0,zero` into the `beqz flags&4` delay slot where this
-//    body keeps the zero in an out-of-line block - i.e. the two returns swapped
-//    which one is out of line.
-// Round 461 measured the inverted tail (`if (!(pActor->flags & 4)) return 0;
-// return -(pActor->walkmeshId == 2);`) with the new_var copy: 90.07 / 268 / 67, so
-// it has retail's `move v0,zero` slot and no zero block but loses the out-of-line
-// -1 block and is one instruction short. Round 448: else-return-0 91.16/276/69, a
-// nested `if` for the flags&2 test compiles byte-identically to `&&`, and
-// `s32 result = 0;` before the flags&4 test puts the second flags load in retail's
-// $v1 but allocates result to $a1 (86.74/280/70). There is no source ordering lever
-// for reorg's delay-slot fill, so this park stays at 96.01%.
-// R562: re-measured LIVE from this body under Default, 96.01% / 276 bytes / 69 insns
-// (retail's exact size and insn count), unchanged since R462. No retry of the R448/R461
-// shapes: the residual is a reorg block-order tie (retail's out-of-line -1 block sits
-// after the j where ours is the branch's next block and gets stolen into the slot), and
-// the 1588-iteration permuter run from this body found nothing.
-// R612 re-measured the honest body (no new_var, else-return-0) LIVE at 91.16% / 276 bytes / 69
-// insns: its beqz flags&2 slot IS retail's nop, but cc1 then hoists li v0,1 ABOVE the lh
-// (retail: lh / li / beq / nop) and the tail still gives the zero block after the j. So the a1
-// copy is what pins the li/lh order; the park stays at 96.01.
-// R641: unparked and re-measured LIVE at 96.01% / 276 bytes / 69 insns (retail's exact size and count), unchanged. lever.py 'delay slot nop block order out-of-line reorg' returns only the join-copy and slot-priority levers, neither of which applies (no callee-saved copy, no call in this body). Decoded the residual instead: retail's THIRTEENTH -1 return (the flags&2 arm's beq) keeps its own block at .L80084A34 with a nop slot, while the other twelve put 'addiu v0,-1' in the branch slot and target the epilogue - so retail's RTL had 13 separate return blocks and reorg reduced 12, where ours reduces all 13 uniformly. That is a reorg/jump2 count question with no source handle (the 12 slot fills proved it is not cross-jumping). No new shape tried beyond that reading; the note below stands.
-// R663: re-measured LIVE at 96.01% / 276 bytes / 69 insns (retail's exact size and count),
-// unchanged since R462/R562/R612/R641. One new measured negative: reading the flags-and-4
-// test through pActor (the alias kept only on the flags-and-2 test) = 91.16 / 276 / 69,
-// i.e. byte-identical in score to dropping the alias entirely, so the alias also buys
-// retail's $a0-vs-$a1 second flags load and not just the lh/li order. Restating the
-// residual as a symmetry: both bodies are 69 insns because retail slot-fills the ZERO
-// return (beqz plus move v0,zero) and leaves its 13th -1 block out of line at .L80084A34,
-// while this body slot-fills the 13th -1 (beq plus li v0,-1) and leaves the zero block out
-// of line - one reorg block-placement swap with no size cost and no source handle.
-// PARKED R689 96.01% (276 bytes / 69 insns = retail's exact size and count), re-measured LIVE after unpark: unchanged since R462. New measurements this round, both negative: the flags&2 arm as one combined condition 'if ((new_var->flags & 2) && pActor->walkmeshId == 1) return -1;' is byte-identical (96.01/276/69) - so the nested if is not what pins the block order - and the tail as a single 'return (new_var->flags & 4) ? -(pActor->walkmeshId == 2) : 0;' is likewise byte-identical. Preset screen on this body (each a whole-unit compile, matched neighbours unaffected): cdk 91.88, 2.6.0 94.28, -O3 96.01, so Default stands. Residual restated from the live diff: both bodies are 69 insns and differ ONLY in which one-instruction return block is placed out of line - retail keeps the flags&2 arm's 'addiu v0,-1' at .L80084A34 after the j and folds the 'move v0,zero' of the flags&4 miss into that beqz's delay slot, while this body puts 'li v0,-1' in the beq slot and leaves 'move v0,zero' as the last block. One reorg block-placement swap, no size cost, no source handle found (lever.py 'delay slot nop block order out-of-line reorg return' returns only the cse/offset classes).
-// PARKED R732 96.01% (276 bytes / 69 insns = retail's exact size and count), re-measured LIVE after unpark: unchanged since R462. The live diff decoded exactly: our body's beqz-of-flags-and-2 delay slot holds the new_var copy ('move a1,a0', retail has 'nop' there) and the flags-and-2 arm's -1 block is delay-slot-filled into its own beq ('li v0,-1') leaving 'move v0,zero' as the last block, while retail leaves the -1 block out of line at .L80084A34 and puts the flags-and-4 miss's 'move v0,zero' in that beqz's slot. Everything else, including 'lh v1,16 / li v0,1 / beq' and the xori/sltiu/negu tail, is instruction-identical. THREE new negatives this round, all measured live: (a) nested tail 'if (flags&4) { if (walkmeshId != 2) return 0; return -1; } return 0;' is BYTE-IDENTICAL to the park (96.01/276/69) - jump2 merges the two return-0 sites the same way; (b) the same tail without the else is likewise byte-identical; (c) the early-return tail 'if (!(flags&4)) return 0; if (walkmeshId == 2) return -1; return 0;' is 94.93/268/67 (two insns short) and moving the new_var assignment one test earlier (before the flags-and-1 test) is 94.20/276/69 with 20 differing lines. So the residual is one reorg/slot-fill choice between two one-instruction return blocks at equal size, with no source handle found in seven rounds; do not reopen without a new lever.
+// PARKED (96.01%, 276 bytes / 69 insns = retail's size). One block-placement difference: retail
+// keeps the flags&2 arm's 'return -1' out of line at the very end and folds the flags&4 miss's
+// 'move v0,zero' into that beqz's delay slot; ours does the reverse, and its beqz flags&2 slot
+// holds the pointer copy where retail has a nop. Ruled out: goto to a shared fail label (65-67
+// insns), one || condition, result variable, switch on walkmeshId, static inline tail, if/else-if
+// chain (91.16%), ternary tail, -O3, 2.6.0 and cdk. Without the pointer copy the plain body scores
+// 91.16%.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_8008492C);
 #else
 int func_8008492C(ActorData* pActor) {
-    ActorData* new_var;
+    ActorData* pSelf;
 
     if (pActor->curWalkmeshTriMaterial & 0x420000) {
         return -1;
@@ -2600,13 +2541,13 @@ int func_8008492C(ActorData* pActor) {
     if (pActor->flags & 1 && pActor->walkmeshId == 0) {
         return -1;
     }
-    new_var = pActor;
-    if (new_var->flags & 2) {
+    pSelf = pActor;
+    if (pSelf->flags & 2) {
         if (pActor->walkmeshId == 1) {
             return -1;
         }
     }
-    if (new_var->flags & 4) {
+    if (pSelf->flags & 4) {
         return -(pActor->walkmeshId == 2);
     }
     return 0;
