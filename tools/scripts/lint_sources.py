@@ -20,7 +20,7 @@ Checks, all of which have cost real time in this repo:
    binary. Splat then names that function `func_<addr>`, so objdiff pairs the asm
    with nothing and the C with nothing: the function is matched and invisible
    (`FieldRunStreamedSequence`, `ArchiveCdSeekOrPause`, `ShopMenuSetPoly-
-   GradientColor`, three rounds of `name_addrs.py` renames lost this way).
+   GradientColor`, three rounds of renames lost this way).
 5. The same name or vram in an overlay's `symbol_addrs` file and in
    `symbol_addrs.slus_006.64.txt`, which every overlay yaml loads: splat aborts
    that binary with "Duplicate symbol detected", gears ignores the exit code,

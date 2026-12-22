@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""Count the placeholder names still owed a real one, in reports/placeholders.tsv.
+
+    tools/scripts/placeholders.py            # rewrite reports/placeholders.tsv from src/ and include/
+    tools/scripts/placeholders.py --check    # fail if it is not current
+
+Every count is of unique names (locals: of functions). Only live code counts, as in probes.py:
+comments and parked bodies are skipped.
+
+Kinds, per binary:
+  func_matched  func_<addr> functions defined in its C
+  func_stub     func_<addr> names that are only an INCLUDE_ASM stub or a park
+  data          D_<addr> globals its sources use, above the main exe (its own code, data, bss or
+                heap; an address in a library overlay it loads counts under the library)
+  main_data     D_<addr> globals in the main exe's range, each counted once under slus_006.64;
+                the detail column says how many of them each binary uses
+  locals        matched functions with a decompiler-default name among their parameters and
+                locals: temp_v0, var_s0, phi_x, new_var, sp10, arg0, a0-a3, v0, v1
+and per directory of declarations (include/<dir>, and src/<bin> for types private to a .c):
+  unk_fields    struct and union members called unk<offset> or field_<offset>
+  unk_types     types with Unk and a number in their name
+"""
+import argparse
+import collections
+import os
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "scripts"))
+import park  # noqa: E402
+import probes  # noqa: E402
+from rename_sym import MAIN, Tree  # noqa: E402
+
+OUT = ROOT / "reports" / "placeholders.tsv"
+KINDS = ["func_matched", "func_stub", "data", "main_data", "locals", "unk_fields", "unk_types"]
+
+FUNCTION = re.compile(r"(?m)^(?:[A-Za-z_][\w \t*]*?)?\b(func_[0-9A-F]{8})" + park.PARAMS)
+STUB = re.compile(r"INCLUDE_ASM\([^)]*,\s*(func_[0-9A-F]{8})\s*\)")
+DATA = re.compile(r"\bD_([0-9A-F]{8})\b")
+LOCAL = re.compile(r"(?:temp|var|phi)_\w+|new_var\d*|(?:unk)?sp[0-9A-F]{2,}|arg\d+|a[0-3]|v[01]")
+FIELD = re.compile(r"(?:unk|field_)(?:0x)?[0-9A-Fa-f]+(?:_\w+)?")
+# the parameter declarations of a K&R definition, which probes.functions does not step over
+KNR = re.compile(r"\)(?:\s*[A-Za-z_][^;{}=()]*;)+\s*\{")
+UNK_TYPE = re.compile(r"(?:\}\s*|\b(?:struct|union|enum)\s+|\btypedef\s[^;{}]*?)\b(\w*Unk\w*\d\w*)\b")
+
+
+def fields(toks):
+    """The placeholder names among the members declared in the structs and unions of `toks`."""
+    found, braces = [], []
+    for i, t in enumerate(toks):
+        if t == "{":
+            # `struct {` or `struct Name {`, or a brace nested in one of those
+            braces.append(bool({"struct", "union"} & set(toks[max(i - 2, 0):i])))
+        elif t == "}" and braces:
+            braces.pop()
+        elif any(braces) and FIELD.fullmatch(t) and toks[i - 1] not in (".", "->") \
+                and toks[i + 1:i + 2] and toks[i + 1] in ("[", ";", ",", ":", ")"):
+            found.append((i, t))
+    return found
+
+
+def has_default_local(params, body):
+    toks = params + [";"] + body
+    return any(LOCAL.fullmatch(t) and toks[i - 1] not in (".", "->") for i, t in enumerate(toks))
+
+
+def scan():
+    """[(binary or directory, kind, count, detail)], sorted."""
+    tree = Tree()
+    counts, data, main_data = {}, collections.defaultdict(set), collections.defaultdict(set)
+    unk_fields, unk_types = collections.Counter(), collections.defaultdict(set)
+    for b in tree.bins:
+        matched, stubs = set(), set()
+        counts[b, "locals"] = 0
+        for path in tree.src[b]:
+            raw = path.read_text(errors="replace")
+            text = probes.clean(raw)
+            matched |= set(FUNCTION.findall(text))
+            stubs |= set(STUB.findall(raw))
+            for address in DATA.findall(text):
+                value = int(address, 16)
+                if value < tree.base:
+                    main_data[b].add(address)
+                    continue
+                libraries = [x for x in tree.loads[b] - {b, MAIN} if value >= tree.vram[x]]
+                data[libraries[0] if libraries else b].add(address)
+            if path.suffix == ".c":
+                counts[b, "locals"] += sum(has_default_local(params, body)
+                                           for _, params, body in probes.functions(KNR.sub(") {", raw))[0])
+        counts[b, "func_matched"] = len(matched)
+        counts[b, "func_stub"] = len(stubs - matched)
+
+    declarations = [(os.path.relpath(p.parent, ROOT), p) for p in tree.headers]
+    declarations += [("src/" + b, p) for b in tree.bins for p in tree.src[b]]
+    for where, path in declarations:
+        text = probes.clean(path.read_text(errors="replace"))
+        toks = probes.TOKEN.findall(probes.DIRECTIVE.sub("", text))
+        unk_fields[where] += len(fields(toks))
+        unk_types[where] |= set(UNK_TYPE.findall(text))
+
+    for b in tree.bins:
+        counts[b, "data"] = len(data[b])
+    rows = [(where, kind, n, "") for (where, kind), n in counts.items()]
+    rows.append((MAIN, "main_data", len(set().union(*main_data.values())),
+                 ", ".join("%s %d" % (b, len(main_data[b])) for b in sorted(main_data))))
+    rows += [(where, "unk_fields", n, "") for where, n in unk_fields.items()]
+    rows += [(where, "unk_types", len(names), " ".join(sorted(names))) for where, names in unk_types.items()]
+    return sorted((r for r in rows if r[2]), key=lambda r: (r[0], KINDS.index(r[1])))
+
+
+def summary(rows):
+    total = collections.Counter()
+    for _, kind, n, _ in rows:
+        total[kind] += int(n)
+    return ("names: func_ %d matched + %d stub, D_ %d overlay + %d main, %d unk fields, %d Unk types, "
+            "%d functions with default locals" % (
+                total["func_matched"], total["func_stub"], total["data"], total["main_data"],
+                total["unk_fields"], total["unk_types"], total["locals"]))
+
+
+def load():
+    """The committed rows."""
+    if not OUT.is_file():
+        return []
+    return [line.split("\t") for line in OUT.read_text().splitlines() if not line.startswith("#")]
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--check", action="store_true", help="fail if reports/placeholders.tsv is not current")
+    args = ap.parse_args()
+    rows = scan()
+    text = "# where\tkind\tcount\tdetail  (generated by tools/scripts/placeholders.py; do not edit)\n"
+    text += "".join("%s\t%s\t%d\t%s\n" % row for row in rows)
+    if args.check:
+        if not OUT.exists() or OUT.read_text() != text:
+            sys.exit("placeholders: reports/placeholders.tsv is stale; run tools/scripts/placeholders.py")
+    else:
+        OUT.parent.mkdir(exist_ok=True)
+        OUT.write_text(text)
+    print(summary(rows))
+
+
+if __name__ == "__main__":
+    main()

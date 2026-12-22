@@ -17,9 +17,10 @@ THE JOB: matched C that says \`if (pRoom->statValues[1] > 0x63) { pRoom->statVal
 3. Otherwise add a #define at the top of the file, below the includes and above the externs, related ones together under a one-line comment, and use it at every place in the file that means the same thing.
 ${w.hints ? "\nEARLIER WORKERS PROPOSED THESE. Each is a lead to check against the uses, not an instruction:\n" + w.hints + "\n" : ""}
 RULES
+EVIDENCE RULE (AGENTS.md section 4): a name needs a use in the code as evidence, and a wrong name is worse than a placeholder. Leave what you cannot name and list it in the report.
 - Upper snake case with the area prefix the file's functions use (MENU_, BATTLE_, FIELD_): MENU_STAT_PERCENT_MAX, BATTLE_ACTOR_COUNT, FIELD_SCRIPT_OP_JUMP. Unique: grep -rnw '<NAME>' src include | head -1.
 - The #define carries the SAME value. Write it in the base a programmer would: decimal for quantities (99, 250, not 0x63, 0xFA), hex for bit masks and flag bits. A negative value is parenthesised: (-1).
-- Name what the uses DEMONSTRATE. A value a stat is clamped to is that stat's maximum; a number a loop over g_BattleActors runs to is the actor count. A guess at what the game means (calling 7 'BOSS_ID' because it looks special) is worse than the number: leave it.
+- Name what the uses DEMONSTRATE. A value a stat is clamped to is that stat's maximum; a number a loop over g_BattleActors runs to is the actor count. A guess at what the game means (calling 7 'BOSS_ID' because it looks special) is not evidence: leave the number.
 - A name that restates the value (VALUE_63, CONST_FA, NINETY_NINE, MASK_FF) is not a name. Leave the literal.
 - One constant per MEANING. The same 99 used as two unrelated limits is two constants; do not sweep every 0x63 in the file into one name.
 - A number that repeats a declared size is not a new constant: use sizeof(x) or the array's own dimension constant, and only where the code still matches.
