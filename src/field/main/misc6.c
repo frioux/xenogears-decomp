@@ -23,8 +23,6 @@ extern void FieldActorApplyPositionTransform();
 extern int ArchiveGetDiscNumber(void);
 extern void FieldScriptMemoryWriteU16(int, int);
 extern s32 g_FieldCurActorIndex; // Current actor index
-// Unbounded array so cc1 materialises the base in a register for a read-modify-write.
-// Unbounded array, as g_FieldActorModelSlotCount above, so the base stays in a register
 extern int g_GameSceneMapNum;
 extern void GameWaitForCdData(void);
 extern void GamePartySyncSkinData(void);
@@ -845,7 +843,6 @@ void FieldScriptResetPartyMemberPosition(int partyMemberIndex) {
 
 extern void func_800AD4D4(int partyMemberIndex);
 
-// 99.50%: gcc puts the index in $v1, the original uses $a0 (`move a0,v0`).
 void FieldScriptVMHandlerPartyMemberOnFoot(void) {
     int partyMemberIndex;
 
@@ -1123,9 +1120,6 @@ void FieldScriptVMHandlerSetActorModelFromPartySlot(void) {
 }
 
 
-
-
-
 void FieldPlayerSetMapTransitionFlag(void) {
     g_FieldActors[g_PlayerActorIndex].pActorData->scriptFlags.flags |= FIELD_SCRIPT_FLAG_MAP_TRANSITION;
 }
@@ -1257,15 +1251,6 @@ extern StreamDataQueueEntry D_800B2394[];
 extern s32 g_FieldActorModelSlotDataBuffers[];
 extern s32 g_FieldActorModelSlotSpriteBuffers[];
 
-// Per-slot scratch the loader fills: an SVECTOR per slot at +0x0, which the
-// sprite update reads back, and the animation id taken from the model at +0x20.
-typedef struct {
-    /* 0x00 */ SVECTOR vectors[4];
-    /* 0x20 */ s32 animationIds[8];
-} FieldModelSlotScratch;
-
-extern FieldModelSlotScratch g_FieldModelSlotScratch;
-
 void FieldScriptVMHandlerUpdateActorModelSlot(void) {
     ActorData* pActor;
     s32 nSlot;
@@ -1319,8 +1304,8 @@ void FieldScriptVMHandlerUpdateActorModelSlot(void) {
                 nOffset = nSlot + g_FieldActorModelSpriteRow[nSlot];
                 func_801E742C(nSlot, 0, g_FieldActorModelSlotDataBuffers[nSlot], g_FieldActorModelSlotSpriteBuffers[nSlot],
                     (s16)(0x240 - (nOffset << 6)), 0x100, 0,
-                    (s16)(nSlot + 0xFC), &g_FieldModelSlotScratch.vectors[nSlot]);
-                g_FieldModelSlotScratch.animationIds[nSlot] = g_FieldActorModelPointers[nSlot]->unk1C;
+                    (s16)(nSlot + 0xFC), &g_FieldState.modelSlotVectors[nSlot]);
+                g_FieldState.modelSlotScales[nSlot] = g_FieldActorModelPointers[nSlot]->unk1C;
                 HeapFree((void*)g_FieldActorModelSlotSpriteBuffers[nSlot]);
 
                 pSpriteActor = g_FieldScriptVMCurActor;

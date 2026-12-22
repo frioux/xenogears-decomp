@@ -69,8 +69,6 @@ void FieldFreeActorData(int actorIndex) {
 }
 
 
-
-
 u_int FieldActorGetWalkmeshTriMaterial(ActorData* pActor) {
     if ((pActor->flags >> (pActor->walkmeshId + 3)) & 1) {
         return 0;
@@ -235,148 +233,13 @@ void func_80080A74(int actorIndex) {
 }
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-/* 82.88% (1228 bytes against retail's 1232, 307 insns against 308; frame 0xA0
-   and the saved set s0-s6+ra are retail's exactly). Round 428 raised this from
-   77.88 by ONE edit: the four tail reads of g_FieldActors[actorIndex].transformMatrix
-   (position.vx / .vy / .vz / curYPos) each get their own `do { <read> = ...; } while (0)`
-   block. Before that gcc pipelined each statement's base load into the previous
-   statement's load-delay slot, so every chain lost its two `nop`s and the body was
-   8 insns short; inside a block cc1 cannot hoist the next base, and all four chains
-   come out retail's serial lui/lw/nop/addu/lw/nop/sll/sw with the byte count right.
-   THE SAME RECIPE DID NOT TRANSFER: wrapping the curTriNormal triple instead costs
-   2 insns (1240 bytes, 82.80 - it frees a0 for the stride but re-reads walkmeshId
-   one extra time), and wrapping the flags12C/flags130 block drops to 70.81
-   (the hoisted mask constants lose their registers). Measured at 77.88 and still
-   dead here: per-site `pFieldActor = &g_FieldActors[actorIndex];` pointer locals
-   (76.89, same 1200), a reused s32 local via a comma expression (77.40).
-   RESIDUE at 82.88 (all measured, none source-controllable by hand so far):
-   (a) one instruction / 4 bytes short. (b) The two hoisted flag masks land swapped:
-   retail a2 = 0xFFFCFFFF and a1 = 0xF007FFFF, ours a1/a2 (same for t6/t7 =
-   0x3C0000 / 0xFF); the same source order produces both, so it is the allocator's
-   numbering, not the statement order. (c) retail's flags12C clear / reload / second
-   clear block (`lw a0,0x12C / and a0,a0,a2 / and v1,a1 / and v1,v0 / sw a0 /
-   lw a0,0x12C / and v1,a3 / sw v1,0x130 / and a0,t0 / sw a0,0x12C`) against ours,
-   which re-stores the same register once. (d) the zero group
-   pActor->positionOffset stores 0x64, 0x60, 0x62 in retail (reordering the source
-   to vz,vx,vy measures 82.89 - noise, so it is reorg stealing, not source order).
-   (e) the walkmesh loop keeps retail's two walking pointers only at 75.14 (aggregate
-   struct) as recorded before this round.
-   Permuter: four runs total including this round's 4-minute run from the 82.88 body
-   (base 3818 -> 3413, PERMUTER_BETTER); its find moved dialogPixelHeight's store up
-   with an embedded assignment and scored 82.29 in objdiff, so it was not ported.
-
-ROUND 441 re-measure of the parked body above (REDO lane): reproduces 82.88 /
-1228 / 307 exactly, so the note is not stale. Four scored runs this round:
-- The script-slot loop's store order WAS source order after all: moving
-  `scripts[i].flags_0 = 0xFFFF;` from fourth to LAST in the loop body (after
-  state/isInUse/flags_0x17/flags_0x12) makes cc1 emit retail's
-  lw 0x90 / sb 0x8E / sh 0x8C / sb 0x8F / and,and,and,or / sw 0x90 / sh 0x90
-  order instead of sh 0x90 first. Only edit that helped: 82.88 -> 83.17
-  (1228 bytes, 307 insns). KEPT in this body.
-- The curTriNormal triple spelled as a cast over an offset-first sum,
-  ((VECTOR*)(pActor->walkmeshId * sizeof(VECTOR) + (u32)normals))->vx, gives
-  retail's 'addu v1,v1,a0' (offset in the destination) where the plain
-  'normals[pActor->walkmeshId].vx' subscript gives 'addu v1,a0,v1':
-  83.17 -> 83.39 but 1224 bytes / 306 insns, i.e. 8 bytes FURTHER from retail.
-  KEPT in this body (highest score measured); the 83.17 shape is the fallback
-  if the size is what matters.
-- Per-store do-while blocks around the six walkmesh-loop zero stores (the
-  round-428 recipe that closed the tail): 79.21 / 1216 / 304. Dead.
-- Broken-records measure of the same body under other presets: gcc 2.7.2-cdk
-  69.55, gcc 2.6.0 70.98, Default at -O3 75.58 - Default -O2 is the right
-  compiler, so the residual is not a preset question.
-RESIDUE (unchanged in kind, from the 83.39 body): still 2 instructions short
-and the flag-mask constants land swapped (retail a2 = 0xFFFCFFFF + a1 =
-0xF007FFFF + t7 = 0x3C0000 + t6 = 0xFF, ours a1/a2 and t6/t7), the same source
-order producing both, so it is allocator numbering; retail's flags12C clear /
-reload / second clear block keeps its lw in a0 where ours re-uses v1; and the
-tail recomputes actorIndex * 0x1C into a2 where retail uses a0.
-*/
-
-
-
-/* ROUND 552 redo lane (fresh measurement of the round-441 park below).
-   PARKED BEST 84.01% - 304 insns / 1216 bytes against retail's 308 / 1232, 190
-   differing lines. The live body above is that one; the three bodies measured this
-   round, all from the same 82.88 base, differ only in the two flag statements and
-   in how the curTriNormal triple is spelled:
-   | body | flags12C_0x10/0x12 vs the three flags130 ANDs | triple | score | bytes | lines |
-   |  B   | the two bitfield writes ADJACENT, then the 3 ANDs | cast  | 84.01 | 1216 | 190 |
-   |  A   | parked order (0x10, 3 ANDs, 0x12)                | cast  | 83.39 | 1224 | 152 |
-   |  C   | parked order                                     | subscr| 83.17 | 1228 | 157 |
-   |  D   | 0x130 AND first, then 0x10, then the other two    | cast  | 82.48 | 1232 | 168 |
-   B is parked because it scores highest (the redo rule), and it is the first body
-   measured at retail's 0x130 shape: ONE `lw 304` + three `and` + ONE `sw 304`
-   (retail 93/95/96/99/100). Its cost is that the two 0x12C bitfield writes merge
-   into one load/one store where retail splits them (retail 92/94/97/98/101/102 =
-   load/and/store/RELOAD/and/store), which is 2 of the 4 instructions B is short.
-   If a later lane wants the byte count instead of the score, C is 4 bytes short at
-   157 lines; D is the only body measured at retail's exact size (1232 / 308) and
-   shows that the three knobs are independent: D's `flags130` gets TWO store/reload
-   pairs. Retail needs BOTH the 0x12C split AND the single 0x130 chain, and only the
-   parked statement order (A) produces the split, so A is probably the original
-   source order and B trades it away for the scheduler's 0x130 shape.
-   REMAINING RESIDUAL, all named:
-   (1) TWO INSTRUCTIONS of the curTriNormal triple. Retail re-derives the address
-   THREE times (`lh v1,16(s0); sll; addu; lw 0(v1)` then `lh v0,16(s0); sll; addu;
-   lw 4(v0)` then again for `lw 8(v0)`), i.e. it reloads `pActor->walkmeshId` after
-   each `pActor->curTriNormal.*` store, and it carries the two load-delay `nop`s
-   (retail 252/253 and 257/258). Ours derives the address once and reuses it, so
-   the chain is 4 instructions and both nops short; the `(VECTOR*)(id*16 + normals)`
-   cast (body B/A) or the plain `normals[pActor->walkmeshId]` subscript (C) does not
-   change that - the reload needs gcc to believe the curTriNormal store aliases
-   walkmeshId, and no spelling tried makes it. The round-428 do-while recipe around
-   the triple was measured in round 441 at 1240 / 82.80, i.e. it frees $a0 but
-   re-reads walkmeshId twice more - 8 bytes too MANY.
-   (2) The final `flags12C` store and the walkmesh loop's counter init are swapped
-   against retail: retail is `... and v1,v1,v0 / sw v1,300 / lui+lh
-   g_FieldWalkmeshTriCount / nop / addiu / blez` with `move s3,zero` in the blez
-   slot; ours hoists the triCount load four slots, puts `sw a0,300` in the blez slot
-   and emits `move s3,zero` right after `rand` (154). That is the sched1
-   loop-init-in-a-branch-slot class (round 473), not a statement position.
-   (3) The prologue mask constants are mirrored: retail a2 = 0xFFFCFFFF / a1 =
-   0xF007FFFF / t6 = 0xFF / t7 = 0x3C0000, ours the other way round in every pair,
-   and the script-loop constant group is displaced (retail t5/t4/t3 = 0xFFFCFFFF /
-   0xFFBFFFFF / 0xFE7FFFFF, ours t4/t3 and 0xFFFCFFFF into t6). Pure allocator
-   numbering: the same source order produces both.
-   (4) The walkmesh loop keeps one walking pointer less: ours computes
-   `s1 = normals + i*16` inside the loop (`sll v1,s3,0x4 / addu s1,v0,v1`) where
-   retail pre-sets `move s1,s2` and bumps `addiu s1,s1,16`, and ours folds
-   `&points[i]` to `addiu s2,sp,88` + offsets 0/2/4 where retail keeps s2 = sp+24
-   (normals base) and offsets 64/66/68. Net instruction count identical.
-   Preset already screened in round 441: cdk 69.55, gcc 2.6.0 70.98, Default -O3
-   75.58, so Default -O2 is right.
-   Permuter: four runs before this round (last from the 82.88 body, base 3818 ->
-   3413 PERMUTER_BETTER, find not portable). Not re-run this round because the body
-   is at 84.01 with a NAMED structural residual rather than a register tie.
-*/
-
-
-
-
-
-// The offset-first cast sum gives retail's `addu` order, and the untouched 0x60-byte local
-// is retail's 0x88 frame.
+// The original's frame has 0x60 bytes nothing uses
 void FieldAllocActorData(int actorIndex) {
     int numWords = sizeof(ActorData) / sizeof(u_int);
     int i;
     u_int* pData;
     ActorData* pActor;
     FieldActorModelData* pModelData;
-    FieldActor* pFieldActor;
-    short actorStatus;
     u8 unused[0x60];
 
     if (actorIndex < g_FieldActiveActorCount) {
@@ -386,22 +249,20 @@ void FieldAllocActorData(int actorIndex) {
         for (i = 0; i < numWords; i++) {
             *pData++ = 0;
         }
-        pFieldActor = (FieldActor*)(actorIndex * sizeof(FieldActor) + (u32)g_FieldActors);
-        pFieldActor->spriteFlags = 0;
-        actorStatus = g_FieldActors[actorIndex].status;
-        pActor = pFieldActor->pActorData;
-        if (actorStatus & 0x2000) {
-                pModelData = g_FieldActors[actorIndex].pModelData;
-                pActor->pScriptWorkWords = HeapAlloc(0x80, 0);
-                if (pModelData->pScripts != NULL) {
-                    for (i = 0; i < pModelData->pScripts->numScripts; i++) {
-                        pModelData->pScripts->pScripts[i].pCallback = FieldPopActorScriptWorkWord;
-                        ((u_int*)pActor->pScriptWorkWords)[i] = 0;
-                    }
+        pActor = g_FieldActors[actorIndex].pActorData;
+        g_FieldActors[actorIndex].spriteFlags = 0;
+        if (g_FieldActors[actorIndex].status & 0x2000) {
+            pModelData = g_FieldActors[actorIndex].pModelData;
+            pActor->pScriptWorkWords = HeapAlloc(0x80, 0);
+            if (pModelData->pScripts != NULL) {
+                for (i = 0; i < pModelData->pScripts->numScripts; i++) {
+                    pModelData->pScripts->pScripts[i].pCallback = FieldPopActorScriptWorkWord;
+                    ((u_int*)pActor->pScriptWorkWords)[i] = 0;
                 }
             }
-            func_80080A74(actorIndex);
-            g_FieldActors[actorIndex].pShadow = HeapAlloc(0x70, 0);
+        }
+        func_80080A74(actorIndex);
+        g_FieldActors[actorIndex].pShadow = HeapAlloc(0x70, 0);
         FieldInitShadowQuad((Quad*)g_FieldActors[actorIndex].pShadow);
     }
 }
@@ -532,15 +393,6 @@ void func_8008110C(void) {
         func_80281B00(D_8006FC3C);
     }
 }
-
-
-
-
-
-
-
-
-
 
 
 typedef struct {
@@ -1088,23 +940,6 @@ void func_80082620(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
 }
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 extern s32 g_FieldUpdatingActorIndex;
 extern s32 g_FieldPlayerInputEnabled;
 extern s32 g_FieldWalkOverrideActive;
@@ -1332,14 +1167,6 @@ void func_800831F4(SpriteData* pSprite, ActorData* pActorData, FieldActor* pActo
 }
 
 
-
-
-
-
-
-
-
-
 void FieldGetTrianglePlaneHeight(SVECTOR* pA, SVECTOR* pB, SVECTOR* pC, SVECTOR* pOut, VECTOR* pNormal);
 
 // Height the polygon check starts from: no polygon was under the test point
@@ -1510,15 +1337,6 @@ s32 func_80083288(int actorIndex, FieldActorModelBounds* pBounds, int refX, int 
     FieldFreeScratchpad(sizeof(FieldPolyCheckScratch));
     return 0;
 }
-
-
-
-
-
-
-
-
-
 
 
 void FieldNoOp(void) {
@@ -1709,18 +1527,12 @@ typedef struct {
     /* 0x10 */ VECTOR squared;
 } FieldSquareScratch; // Size: 0x20
 
-// The other-actor contact test. The loop's guard reads `pActorData` through the
-// slot pointer and reads it AGAIN for the body: the repeated read is what makes
-// cc1 keep the pointer in a call-clobbered temp across the `bnez` and copy it
-// into $s0 after it (retail's `lw a2,0x4C(v0)` / `move s0,a2`, 4 bytes that no
-// single-read spelling emits). The slot address must be the offset-first cast
-// sum - a plain `&g_FieldActors[i]` mirrors that `addu` and scores 99.98.
+// The other-actor contact test
 void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
     FieldSquareScratch* pScratch;
     FieldActorModelData* pModelData;
     SpriteData* pSprite;
     ActorData* pOther;
-    FieldActor* pCurFieldActor;
     IVEC3 targetPos;
     SVECTOR ref;
     VECTOR normal;
@@ -1759,11 +1571,10 @@ void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, Acto
         if (i == actorIndex) {
             continue;
         }
-        pCurFieldActor = (FieldActor*)(i * sizeof(FieldActor) + (u32)g_FieldActors);
-        if (pCurFieldActor->pActorData->scriptFlags.fields.scriptFlags_0x0) {
+        if (g_FieldActors[i].pActorData->scriptFlags.fields.scriptFlags_0x0) {
             continue;
         }
-        pOther = pCurFieldActor->pActorData;
+        pOther = g_FieldActors[i].pActorData;
         otherFlags = pOther->scriptFlags.flags;
         pOther->flags &= ~0xC100;
         if (pOther->flags & 0x80) {
@@ -1939,19 +1750,6 @@ int func_8008492C(ActorData* pActor) {
     }
     return -1;
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 extern s32 g_FieldWalkOverrideActive;
@@ -2210,21 +2008,6 @@ finishWalk:
 }
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 extern s32 g_FieldArchiveStreamStatus;
 extern s32 g_FieldArchiveStreamActive;
 extern void* g_FieldArchiveStreamBlock;
@@ -2382,8 +2165,6 @@ void FieldLoadStreamSeds(void) {
         }
     }
 }
-
-
 
 
 extern void* g_MenuSedsFile;
@@ -2901,10 +2682,6 @@ void FieldUpdateNearestActorSounds(VECTOR* pPosition) {
         }
     }
 }
-
-
-
-
 
 
 void FieldUpdateProximitySoundSlots(void) {
