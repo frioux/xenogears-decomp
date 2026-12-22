@@ -6,7 +6,7 @@
 // The command queue (g_BattleCommandQueue) as the slot menu reads it: one 0x40-byte row
 // per actor slot.
 typedef struct {
-    /* 0x00 */ u8 unk0[0x10];
+    /* 0x00 */ u8 glyphs[0x10]; // sprite ids the tile pages pick from by index (func_8008D598), 0xFF for nothing
     /* 0x10 */ u8 statDigits[3][4]; // per stat, three font digit codes written left to right
     // One word per command: the character's command bit for it (D_800C3234 holds the 16
     // single-bit masks the slot setup ANDs into these), so nonzero means the slot may use it.
