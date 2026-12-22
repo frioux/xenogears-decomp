@@ -30,9 +30,10 @@ OUT = os.path.join(ROOT, "config", "not_c.tsv")
 INSN = re.compile(r"^\s+/\*\s*[0-9A-Fa-f]+\s+[0-9A-Fa-f]{8}\s+[0-9A-Fa-f]{8}\s*\*/\s*(\S+)[ \t]*(.*)")
 
 
-def signals(ops):
-    """The hand-written-assembly evidence in a list of (mnemonic, operands)."""
-    out, bios = set(), False
+def signals(name, ops):
+    """The hand-written-assembly evidence in a function's list of (mnemonic, operands)."""
+    out, bios, self_address = set(), False, False
+    scales = any(op == "sll" for op, _ in ops)  # a switch scales its index before `jr`
     for op, args in ops:
         args = re.sub(r"/\*.*?\*/", "", args).strip()
         regs = re.findall(r"\$(\w+)", args)
@@ -55,6 +56,14 @@ def signals(ops):
             bios = True
         elif bios and op in ("jr", "jalr") and regs == ["t2"]:
             out.add("bios-call")
+        # cc1 emits no tail calls: without a jump table only `jr $ra` comes from C
+        elif op == "jr" and regs != ["ra"] and not scales:
+            out.add("computed-jump")
+        # cc1 calls a function by name, even itself, never through its own address
+        if "%%lo(%s)" % name in args:
+            self_address = True
+        elif self_address and op == "jalr":
+            out.add("self-call")
     return out
 
 
@@ -108,7 +117,7 @@ def classify():
     hasm = hasm_units()
     rows = []
     for (unit, name), ops in sorted(funcs.items()):
-        evidence = signals(ops)
+        evidence = signals(name, ops)
         if unit in hasm:
             evidence.add("hasm-segment")
         if ops and all(op == "nop" for op, _ in ops):

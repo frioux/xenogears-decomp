@@ -26,10 +26,9 @@ is measured by `objdiff` and published at <https://frioux.github.io/xenogears-de
 | `tools/progress/` | progress site renderer and publisher |
 | `disc/` (gitignored) | `SLUS_006.64` and overlay `.bin` files extracted from the disc. Never commit these |
 
-Binaries and overlays currently built and checked: `slus_006.64`, `field.bin`,
-`member_change_menu.bin`, `shop_menu.bin`, `gear_shop_menu.bin`, `lib_gear.bin`.
-Extracted but not yet split: `battling.bin`, `world_map.bin`, `battle.bin`,
-`menu.bin`, `movie.bin` (movie has a splat config but is not in `gears.toml`).
+Binaries and overlays built and checked: `slus_006.64`, `field.bin`, `battling.bin`,
+`world_map.bin`, `battle.bin`, `menu.bin`, `movie.bin`, `member_change_menu.bin`,
+`shop_menu.bin`, `gear_shop_menu.bin`, `lib_gear.bin`.
 
 ## 2. Environment
 
@@ -317,7 +316,8 @@ matched function free of analysis debris: no commented-out alternatives, no
 never as a comment.
 
 **Macros**: `INCLUDE_ASM(FOLDER, NAME)` includes `FOLDER/NAME.s` through inline
-asm (`include/include_asm.h`). `INCLUDE_RODATA` exists but is unused. Both expand
+asm (`include/include_asm.h`). `INCLUDE_RODATA(FOLDER, NAME)`
+does the same for a `.rodata` symbol that no stub of the unit references. Both expand
 to nothing under `SKIP_ASM`, `M2CTX` and `PERMUTER`.
 
 
@@ -485,9 +485,16 @@ segment's file start: a yaml subsegment offset is a FILE offset, so vram `A` is 
 
 Limits: run it before converting (it finds tables through the stubs' `.s`; a converted
 stub's table is invisible, so an edge table would be left out of the range). Refused:
-`FOREIGN` (a string/data label sits inside the range: `battling/main/misc2`,
-`menu/main/misc1`, `movie/main/misc1`; needs hand work), `ORDER` (tables not in
-function-address order), `NOBLOB`. A converted stub's own string literals are untested.
+`FOREIGN` (a string/data label sits inside the range; needs hand work), `ORDER` (tables not
+in function-address order), `NOBLOB`. A converted stub's own string literals are untested.
+
+For `FOREIGN`, edit the yaml by hand: a unit's `.rodata` range is contiguous, so it must
+hold everything between its first and last table. A label some stub of the unit references
+travels in that stub's `.s` (`movie/main/misc1`). A label no stub of the unit references
+gets an `INCLUDE_RODATA` line between the two stubs whose tables surround it
+(`battling/main/misc2`). cc1 aligns every table to 8 within its object, so two tables whose
+retail offsets differ by a non-multiple of 8 need two units (`world_map/main/misc8_c`,
+`battle/main/misc29_b`).
 
 ### The GTE macros had the wrong DMPSX revision, twice (both fixed)
 
@@ -513,7 +520,7 @@ as `"=r"` outputs re-opens the wall. `gte_stlvnl` is deliberately left without t
 `$2` clobber because `lib_gear`'s matched code depends on that shape.
 
 Still out of reach: stubs whose `.s` is hand-written `mtc2`/`mfc2`/`addi` with no
-macro equivalent (`system/model`, several `system/temp2` GPF bodies), and the whole
+macro equivalent (most of `system/model`, several `system/temp2` GPF bodies), and the whole
 `NormalColor*3`/`ColorDpq*` family, where retail lazily loads incoming stack
 arguments after the GTE command and gcc materialises them in the entry block.
 
@@ -595,22 +602,23 @@ writes anything. Pass `model` explicitly only to override this.
 
 ## 8. Where the work is
 
-Remaining `INCLUDE_ASM` stubs by area at the time of writing (November 2026):
+`python3 tools/rounds/next_round.py --stats` prints the live pool: stubs and bytes by class,
+and what the planner excludes and why. `INCLUDE_ASM` stubs by area in December 2026:
 
-| Area | Stubs | Notes |
+| Area | Stubs | of which not C (`config/not_c.tsv`) |
 |---|---|---|
-| `src/field/main` | 483 | the bulk. `misc*.c` are unnamed groupings of field logic |
-| `src/slus_006.64/system` | 417 | engine: sound (large), menu, rendering, model, archive |
-| `src/slus_006.64/psyq` | 174 | SDK; match by identifying the library version |
-| `src/lib_gear/main` | 62 | gcc 2.6.0 unit |
-| `src/field/*` other | 38 | dialogue, camera, scripts, effects, party |
-| `src/shop_menu/main` | 22 | |
-| `src/member_change_menu/main` | 4 | nearly done |
-| `src/gear_shop_menu/main` | 3 | nearly done |
-| `src/slus_006.64/{main,graphics}` | 3 | |
+| `src/slus_006.64/system` | 100 | 39 |
+| `src/battle` | 78 | 0 |
+| `src/field` | 63 | 0 |
+| `src/slus_006.64/psyq` | 51 | 35 |
+| `src/battling` | 49 | 7 |
+| `src/world_map` | 45 | 1 |
+| `src/menu` | 32 | 0 |
+| `src/lib_gear` | 13 | 0 |
+| `src/movie` | 9 | 0 |
+| `src/gear_shop_menu` | 1 | 0 |
 
-Beyond matching: split the remaining overlays (`battling`, `world_map`, `battle`,
-`menu`, `movie`) following `config/overlay-template.yaml`, and recover names for
+`src/shop_menu` and `src/member_change_menu` have none. Beyond matching: recover names for
 `func_`/`D_` symbols in matched units.
 
 ## 9. Adding an overlay

@@ -45,6 +45,7 @@ slus_006.64/3C6C8	func_8004BEC8	padding	nops
 slus_006.64/9D24	start	handwritten	gp
 slus_006.64/9D60	ClearMemory	handwritten	hasm-segment
 slus_006.64/psyq/libapi	ChangeClearPAD	sdk	bios-call
+slus_006.64/psyq/libapi	EnablePAD	sdk	computed-jump
 slus_006.64/psyq/libapi	GetGp	sdk	gp
 slus_006.64/psyq/libapi	InitPAD2	sdk	bios-call
 slus_006.64/psyq/libapi	StartPAD2	sdk	bios-call
@@ -53,6 +54,7 @@ slus_006.64/psyq/libapi	SysDeqIntRP	sdk	bios-call
 slus_006.64/psyq/libapi	SysEnqIntRP	sdk	bios-call
 slus_006.64/psyq/libapi	_patch_pad	sdk	addi,bios-call
 slus_006.64/psyq/libapi	func_80040ABC	sdk	bios-call
+slus_006.64/psyq/libapi	func_80040B00	sdk	computed-jump
 slus_006.64/psyq/libapi/CloseEvent	CloseEvent	sdk	bios-call,hasm-segment
 slus_006.64/psyq/libapi/DeliverEvent	DeliverEvent	sdk	bios-call,hasm-segment
 slus_006.64/psyq/libapi/DisableEvent	DisableEvent	sdk	bios-call,hasm-segment
@@ -90,7 +92,9 @@ slus_006.64/psyq/libcard	StartCARD2	sdk	bios-call
 slus_006.64/psyq/libcard	StopCARD2	sdk	bios-call
 slus_006.64/psyq/libcard	_card_info	sdk	bios-call
 slus_006.64/psyq/libcard_b	D_8004EA88	padding	nops
+slus_006.64/psyq/libcard_b	func_8004E880	sdk	computed-jump
 slus_006.64/psyq/libcard_b	func_8004E8D8	sdk	bios-call
+slus_006.64/psyq/libcard_b	func_8004E960	sdk	self-call
 slus_006.64/psyq/libcard_b	func_8004E990	sdk	bios-call
 slus_006.64/psyq/libcard_b	func_8004EA20	sdk	bios-call
 slus_006.64/psyq/libgpu_c	GPU_cw	sdk	bios-call

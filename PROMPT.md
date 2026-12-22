@@ -365,9 +365,8 @@ a field of a shared header. Expect to bisect by reverting one worker's file at a
   default is high. Leave it unless a tracker row gives a measured reason.
 - The permuter sweep (`tools/rounds/permute_sweep.py`) was measured dry twice; do not
   restart it as a match source. Workers still have `permute.sh` for one function.
-- Never brief: `slus_006.64/system/model`, `psyq/{libgte,libgte_b,libapi,libapi_2,
-  libapi_3,libcard,libcard_b}`, `system/menu func_8001C76C` (not a function). The
-  planner knows.
+- Never brief a function listed in `config/not_c.tsv` or `tools/rounds/closed.tsv`. The
+  planner knows these and its other per-function exclusions.
 
 ## Ground rules
 
