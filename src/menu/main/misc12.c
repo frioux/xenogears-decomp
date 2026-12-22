@@ -163,7 +163,7 @@ void MenuLoadSlotCharacterNameTexture(s32 index, MenuSaveSlot* pSave, s32 chunkI
     i = 0;
     // From here characterIds[0] is this slot's character.
     pSave = (MenuSaveSlot*)((u8*)pSave + (u_char)index);
-    pTable = g_Menu->pCardData->chunks[chunkIndex].data;
+    pTable = g_Menu->pCardData->chunks[chunkIndex].body.save.data;
     pValue = pairs + 1;
     pKey = pairs;
     for (; i < 0x14; i += 2) {
@@ -211,7 +211,7 @@ void MenuBuildSavePreview(s32 chunkIndex) {
     s32 i = 0;
     MenuSaveSlot* pSave;
 
-    pSave = (MenuSaveSlot*)g_Menu->pCardData->chunks[chunkIndex].data;
+    pSave = (MenuSaveSlot*)g_Menu->pCardData->chunks[chunkIndex].body.save.data;
     MenuBuildSlotLabelPrims();
     for (; i < MAX_PARTY_MEMBERS; i++) {
         if (pSave->characterIds[i] != CHARACTER_ID_NONE) {
@@ -278,15 +278,15 @@ void MenuLoadSlotIcon(s32 index) {
     g_MenuSlotIconClutRect[0].y = index / 0x10 + 0x1C1;
     g_MenuSlotIconClutRect[0].w = 0x10;
     g_MenuSlotIconClutRect[0].h = 1;
-    memmove(g_MenuSlotIconClut, &g_Menu->pCardData->chunks[index].pad0[0x60], 0x20);
+    memmove(g_MenuSlotIconClut, g_Menu->pCardData->chunks[index].iconPalette, 0x20);
     LoadImage(g_MenuSlotIconClutRect, (u_long*)g_MenuSlotIconClut);
     DrawSync(0);
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < MENU_CARD_ICON_FRAME_COUNT; i++) {
         g_MenuSlotIconRect[0].y = i * 0x20 + (rowV = SLOT_ICON_V(0));
-        LoadImage(g_MenuSlotIconRect, (u_long*)&g_Menu->pCardData->chunks[index].pad0[0x80 + i * 0x80]);
+        LoadImage(g_MenuSlotIconRect, (u_long*)g_Menu->pCardData->chunks[index].body.iconFrames[i]);
         DrawSync(0);
     }
-    switch (g_Menu->pCardData->chunks[index].pad0[2]) {
+    switch (g_Menu->pCardData->chunks[index].iconDisplayFlag) {
         case 0x11:
             SLOT_ICON_RECORD.v[0] = SLOT_ICON_V(0);
             SLOT_ICON_RECORD.v[1] = SLOT_ICON_V(0);
@@ -315,7 +315,7 @@ void MenuLoadSlotIcon(s32 index) {
             SLOT_ICON_RECORD.v[5] = SLOT_ICON_V(2);
             break;
     }
-    g_MenuCardSlotTotals[index / 0x10] += g_Menu->pCardData->chunks[index].pad0[3];
+    g_MenuCardSlotTotals[index / 0x10] += g_Menu->pCardData->chunks[index].blockCount;
     if (shouldClear) {
         g_Menu->pCardData->records[index].hasIcon = 0;
     }

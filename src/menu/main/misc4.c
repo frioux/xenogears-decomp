@@ -589,7 +589,7 @@ void MenuBuildCellGlyphQuads(s32 start, s32 primIndex, s32 end) {
     prim = primIndex;
     for (; i < last; i++) {
         if (g_Menu->pCardData->records[i].hasIcon) {
-            for (j = 0; j < g_Menu->pCardData->chunks[i].pad0[3]; ) {
+            for (j = 0; j < g_Menu->pCardData->chunks[i].blockCount; ) {
                 pBlock = g_Menu->pCellPrimBlocks[prim];
                 setUV4(&pBlock->quads[g_Menu->renderContext],
                        i * 16, g_Menu->pCardData->records[i].iconFrameV[g_Menu->characterCellFrame * 4], i * 16 + 16, g_Menu->pCardData->records[i].iconFrameV[g_Menu->characterCellFrame * 4],

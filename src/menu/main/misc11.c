@@ -744,7 +744,7 @@ void MenuBuildGlyphTexture(s32 index) {
     pTexture = HeapAlloc(MENU_GLYPH_TEXTURE_SIZE, 1);
     bzero(pTexture, MENU_GLYPH_TEXTURE_SIZE);
     count = 0;
-    pSrc = &g_Menu->pCardData->chunks[index].pad0[4];
+    pSrc = g_Menu->pCardData->chunks[index].title;
     for (i = 0; i < 0x20; i++) {
         if (*pSrc == 0) {
             break;

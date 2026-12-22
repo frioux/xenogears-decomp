@@ -283,11 +283,27 @@ typedef struct {
     /* 0x59 */ u8 unk59[0x3];
 } MenuCardRecord; // Size: 0x5C
 
+#define MENU_CARD_ICON_FRAME_SIZE 0x80 // 16x16 at 4 bits per pixel
+#define MENU_CARD_ICON_FRAME_COUNT 3
+
+// The first 0x200 bytes of a memory card file: the card's standard header, which the game
+// writes from MenuCardData.saveFileMagic, and after its single icon frame the start of the
+// save data. Another game's file can have up to three icon frames there.
 typedef struct {
-    /* 0x000 */ u8 pad0[0x100];
-    /* 0x100 */ u8 data[0x23];
-    /* 0x123 */ u8 index;
-    /* 0x124 */ u8 pad124[0xDC];
+    /* 0x000 */ u8 magic[2]; // "SC"
+    /* 0x002 */ u8 iconDisplayFlag; // 0x11, 0x12 or 0x13: one, two or three icon frames
+    /* 0x003 */ u8 blockCount; // card blocks the file fills
+    /* 0x004 */ u8 title[0x5C]; // Shift-JIS
+    /* 0x060 */ u8 iconPalette[0x20];
+    union {
+        /* 0x080 */ u8 iconFrames[MENU_CARD_ICON_FRAME_COUNT][MENU_CARD_ICON_FRAME_SIZE];
+        struct {
+            /* 0x080 */ u8 iconFrame[MENU_CARD_ICON_FRAME_SIZE];
+            /* 0x100 */ u8 data[0x23]; // the head of the MenuSaveSlot
+            /* 0x123 */ u8 index; // MenuSaveSlot.index
+            /* 0x124 */ u8 names[0xDC]; // MenuSaveSlot.characterNames
+        } save;
+    } body;
 } MenuCardSaveChunk; // Size: 0x200
 
 typedef struct {

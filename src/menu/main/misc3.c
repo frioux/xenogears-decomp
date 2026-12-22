@@ -145,7 +145,7 @@ void MenuLoadCardChunk(u_char card, u_char file) {
     strcpy(path, (char*)&prefix);
     strcat(path, g_Menu->pCardData->records[card * MENU_CARD_RECORD_COUNT + file].ids);
     while (1) {
-        if (MenuReadFileChunk((u8*)path, g_Menu->pCardData->chunks[card * MENU_CARD_RECORD_COUNT + file].pad0) != -1) {
+        if (MenuReadFileChunk((u8*)path, g_Menu->pCardData->chunks[card * MENU_CARD_RECORD_COUNT + file].magic) != -1) {
             break;
         }
         if (--retry == 0) {
@@ -153,7 +153,7 @@ void MenuLoadCardChunk(u_char card, u_char file) {
         }
         MenuWaitCardOperationFrames(card);
     }
-    for (i = 0; i < g_Menu->pCardData->chunks[card * MENU_CARD_RECORD_COUNT + file].pad0[3]; i++) {
+    for (i = 0; i < g_Menu->pCardData->chunks[card * MENU_CARD_RECORD_COUNT + file].blockCount; i++) {
         g_Menu->pCardData->slotRecordIndexes[card * MENU_CARD_RECORD_COUNT + g_Menu->pCardData->slotWriteCursor] = card * MENU_CARD_RECORD_COUNT + file;
         g_Menu->pCardData->slotWriteCursor++;
     }
@@ -181,8 +181,8 @@ void MenuMarkSlotsWithGameSave(int card) {
             g_Menu->pCardData->slotHasGameSave[card * MENU_CARD_RECORD_COUNT + j] = 1;
             idx = g_Menu->pCardData->slotRecordIndexes[card * MENU_CARD_RECORD_COUNT + j];
             pChunk = &g_Menu->pCardData->chunks[idx];
-            g_MenuCardChunkData = pChunk->data;
-            g_MenuCardChunkInUse[card][pChunk->index] = 1;
+            g_MenuCardChunkData = pChunk->body.save.data;
+            g_MenuCardChunkInUse[card][pChunk->body.save.index] = 1;
         }
     }
 }
@@ -1295,7 +1295,7 @@ u_char MenuSaveGameToCard(u_char saveOnceArg) {
                             strcpy(path, (char*)&prefix);
                             strcat(path, (char*)g_Menu->pCardData->records[g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]]].ids);
                             erase(path);
-                            chunkIndex = (g_Menu->pCardData->chunks + g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]])->index;
+                            chunkIndex = (g_Menu->pCardData->chunks + g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]])->body.save.index;
                         } else {
                             ok = 0;
                             g_Menu->pCardData->previousSelectedSlot = MENU_SLOT_NONE;
