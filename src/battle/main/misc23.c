@@ -1,7 +1,9 @@
 #include "common.h"
+#include "psyq/libgte.h"
+#include "psyq/libgpu.h"
+#include "psyq/inline_c.h"
 #include "battle/actor.h"
 #include "libgear/main.h"
-#include "psyq/libgpu.h"
 #include "system/memory.h"
 
 extern u8 *g_BattleColorSourceA;
@@ -92,28 +94,32 @@ typedef struct {
     /* 0x2E4 */ BattleColorBlock unk2E4[2];
 } BattlePartColorView; // Size: 0x32C
 
-// One 0x10-byte record of Misc23Block::pRecords: the five section counts and
-// offsets the model-list renderer reads back out of the part stream.
+// One 0x10-byte record of Misc23Block::pSections: a sphere the trail points are
+// pushed out of.
 typedef struct {
     /* 0x0 */ u16 unk0;
     /* 0x2 */ u16 unk2;
     /* 0x4 */ u16 unk4;
     /* 0x6 */ u16 unk6;
-    /* 0x8 */ u16 unk8;
-    /* 0xA */ u16 unkA;
-    /* 0xC */ u16 unkC;
-    /* 0xE */ u16 unkE;
+    /* 0x8 */ s16 x;
+    /* 0xA */ s16 y;
+    /* 0xC */ s16 z;
+    /* 0xE */ s16 radius; // 4096 = its own size
 } Misc23PartEntry; // Size: 0x10
 
 // One 0x18-byte point of a model-list entry's trail (stride 0x18): the scaled
-// part-stream value, the row it sits on, then the position the vertex takes.
+// part-stream value, the row it sits on, then the position the vertex takes and
+// the sum of the face normals around it.
 typedef struct {
     /* 0x0  */ s16 unk0;
     /* 0x2  */ s16 unk2;
     /* 0x4  */ s16 x;
     /* 0x6  */ s16 y;
     /* 0x8  */ s16 z;
-    /* 0xA  */ u8 padA[0xE];
+    /* 0xA  */ s16 numNormals;
+    /* 0xC  */ s32 nx;
+    /* 0x10 */ s32 ny;
+    /* 0x14 */ s32 nz;
 } Misc23TrailPoint; // Size: 0x18
 
 // One 0x58-byte textured trail segment func_800A7064 builds: the point indices
@@ -190,6 +196,7 @@ typedef struct {
 
 extern BattleModelPartList D_800C3ACC[];
 
+extern s32 g_GfxOTDepthShift;
 extern s32 g_BattleActorStepTimer;
 extern u16 g_BattleTweenVectorAngle;
 extern u8 g_BattleExtraMatrixFlag;
@@ -1105,10 +1112,10 @@ void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s32 t
                 pSection[i].unk2 = 0;
                 pSection[i].unk4 = 0;
                 pSection[i].unk6 = 0;
-                pSection[i].unk8 = 0;
-                pSection[i].unkA = 0;
-                pSection[i].unkC = 0;
-                pSection[i].unkE = 0;
+                pSection[i].x = 0;
+                pSection[i].y = 0;
+                pSection[i].z = 0;
+                pSection[i].radius = 0;
                 i++;
             } while (i < pEntry->numSections);
         }
@@ -1127,7 +1134,214 @@ void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s32 t
 
 
 
+// 96.74%: first draft, residual not yet analysed.
+#ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A7948);
+#else
+void func_800A7948(Misc23Block *pEntry, SVECTOR *pVec, MATRIX *pMatrix, u_long *pOt, s32 bufferIndex, s32 scale,
+                   s16 groundY) {
+    VECTOR d;
+    SVECTOR normal;
+    VECTOR a;
+    VECTOR b;
+    VECTOR c;
+    SVECTOR unused;
+    CVECTOR color;
+    s32 flag;
+    s32 opz;
+    s32 otz;
+    Misc23TrailPoint *pPoint;
+    Misc23TrailSegment *pSeg;
+    Misc23PartEntry *pSection;
+    POLY_GT3 *pPoly;
+    s32 i;
+    s32 len;
+    s16 radius;
+
+    if (pEntry->pVectors == NULL) {
+        return;
+    }
+    color.cd = pEntry->pSegments->polys[0].code;
+    for (i = 0; i < pEntry->numVectors; i++) {
+        for (pPoint = pEntry->pPoints[i]; pPoint->unk0 != 0; pPoint++) {
+            d.vx = pPoint[1].x - pPoint->x + pVec->vx;
+            d.vy = pPoint[1].y - pPoint->y + pVec->vy + pPoint->unk2;
+            d.vz = pPoint[1].z - pPoint->z + pVec->vz;
+            len = SquareRoot0(d.vx * d.vx + d.vy * d.vy + d.vz * d.vz);
+            if (len != 0) {
+                d.vx = (d.vx << 8) / len;
+                d.vy = (d.vy << 8) / len;
+                d.vz = (d.vz << 8) / len;
+            } else {
+                d.vx = 0;
+                d.vy = 0;
+                d.vz = 0;
+            }
+            pPoint[1].x = pPoint->x + pPoint->unk0 * d.vx * scale / 0x100000;
+            pPoint[1].y = pPoint->y + pPoint->unk0 * d.vy * scale / 0x100000;
+            pPoint[1].z = pPoint->z + pPoint->unk0 * d.vz * scale / 0x100000;
+            if (groundY < pPoint[1].y) {
+                pPoint[1].y = groundY;
+            }
+            for (flag = 0; flag < pEntry->numSections; flag++) {
+                pSection = &pEntry->pSections[flag];
+                d.vx = pPoint[1].x - pSection->x;
+                d.vy = pPoint[1].y - pSection->y;
+                d.vz = pPoint[1].z - pSection->z;
+                len = SquareRoot0(d.vx * d.vx + d.vy * d.vy + d.vz * d.vz);
+                radius = pSection->radius * scale / 4096;
+                if (len < radius) {
+                    if (len != 0) {
+                        d.vx = pSection->x + radius * d.vx / len;
+                        d.vy = pSection->y + radius * d.vy / len;
+                        d.vz = pSection->z + radius * d.vz / len;
+                    } else {
+                        d.vx = pSection->x;
+                        d.vy = pSection->y;
+                        d.vz = pSection->z;
+                    }
+                    d.vx -= pPoint->x;
+                    d.vy -= pPoint->y;
+                    d.vz -= pPoint->z;
+                    len = SquareRoot0(d.vx * d.vx + d.vy * d.vy + d.vz * d.vz);
+                    if (len != 0) {
+                        d.vx = (d.vx << 8) / len;
+                        d.vy = (d.vy << 8) / len;
+                        d.vz = (d.vz << 8) / len;
+                    } else {
+                        d.vx = 0;
+                        d.vy = 0;
+                        d.vz = 0;
+                    }
+                    pPoint[1].x = pPoint->x + pPoint->unk0 * d.vx * scale / 0x100000;
+                    pPoint[1].y = pPoint->y + pPoint->unk0 * d.vy * scale / 0x100000;
+                    pPoint[1].z = pPoint->z + pPoint->unk0 * d.vz * scale / 0x100000;
+                }
+            }
+        }
+    }
+
+    pPoint = pEntry->pPoints[0];
+    for (i = 0; i < pEntry->numPoints; i++) {
+        pPoint[i].numNormals = 0;
+        pPoint[i].nx = 0;
+        pPoint[i].ny = 0;
+        pPoint[i].nz = 0;
+    }
+
+    pSeg = pEntry->pSegments;
+    pPoint = pEntry->pPoints[0];
+    for (i = 0; i < pEntry->numSegments; i++, pSeg++) {
+        a.vx = pPoint[pSeg->unk0].x - pPoint[pSeg->unk2].x;
+        a.vy = pPoint[pSeg->unk0].y - pPoint[pSeg->unk2].y;
+        a.vz = pPoint[pSeg->unk0].z - pPoint[pSeg->unk2].z;
+        b.vx = pPoint[pSeg->unk0].x - pPoint[pSeg->unk4].x;
+        b.vy = pPoint[pSeg->unk0].y - pPoint[pSeg->unk4].y;
+        b.vz = pPoint[pSeg->unk0].z - pPoint[pSeg->unk4].z;
+        gte_ldopv1_gpr(&a);
+        gte_ldopv2(&b);
+        gte_nop();
+        gte_nop();
+        gte_op0_b();
+        gte_stlvnl(&c);
+        c.vx /= 8;
+        c.vy /= 8;
+        c.vz /= 8;
+        VectorNormal(&c, &a);
+        pPoint[pSeg->unk0].nx += a.vx;
+        pPoint[pSeg->unk0].ny += a.vy;
+        pPoint[pSeg->unk0].nz += a.vz;
+        pPoint[pSeg->unk0].numNormals++;
+        pPoint[pSeg->unk2].nx += a.vx;
+        pPoint[pSeg->unk2].ny += a.vy;
+        pPoint[pSeg->unk2].nz += a.vz;
+        pPoint[pSeg->unk2].numNormals++;
+        pPoint[pSeg->unk4].nx += a.vx;
+        pPoint[pSeg->unk4].ny += a.vy;
+        pPoint[pSeg->unk4].nz += a.vz;
+        pPoint[pSeg->unk4].numNormals++;
+    }
+
+    pPoint = pEntry->pPoints[0];
+    for (i = 0; i < pEntry->numPoints; i++) {
+        pPoint[i].nx /= pPoint[i].numNormals;
+        pPoint[i].ny /= pPoint[i].numNormals;
+        pPoint[i].nz /= pPoint[i].numNormals;
+    }
+
+    SetRotMatrix(pMatrix);
+    SetTransMatrix(pMatrix);
+    pSeg = pEntry->pSegments;
+    pPoint = pEntry->pPoints[0];
+    for (i = 0; i < pEntry->numSegments; i++, pSeg++) {
+        gte_ldv3((SVECTOR *)&pPoint[pSeg->unk0].x, (SVECTOR *)&pPoint[pSeg->unk2].x,
+                 (SVECTOR *)&pPoint[pSeg->unk4].x);
+        gte_rtpt();
+        flag = 0;
+        gte_stflg(&flag);
+        if (flag & 0x40000) {
+            continue;
+        }
+        pPoly = &pSeg->polys[bufferIndex];
+        gte_nclip();
+        gte_stopz(&opz);
+        gte_stsxy3(&pPoly->x0, &pPoly->x1, &pPoly->x2);
+        gte_avsz3();
+        gte_stotz(&otz);
+        otz >>= g_GfxOTDepthShift;
+        if (opz < 0) {
+            color.r = pEntry->red0;
+            color.g = pEntry->green0;
+            color.b = pEntry->blue0;
+            normal.vx = pPoint[pSeg->unk0].nx;
+            normal.vy = pPoint[pSeg->unk0].ny;
+            normal.vz = pPoint[pSeg->unk0].nz;
+        } else {
+            color.r = pEntry->red1;
+            color.g = pEntry->green1;
+            color.b = pEntry->blue1;
+            normal.vx = -pPoint[pSeg->unk0].nx;
+            normal.vy = -pPoint[pSeg->unk0].ny;
+            normal.vz = -pPoint[pSeg->unk0].nz;
+        }
+        gte_ldv0(&normal);
+        gte_ldrgb(&color);
+        gte_nop();
+        gte_nop();
+        gte_nccs_b();
+        gte_strgb(&pPoly->r0);
+        if (opz < 0) {
+            normal.vx = pPoint[pSeg->unk2].nx;
+            normal.vy = pPoint[pSeg->unk2].ny;
+            normal.vz = pPoint[pSeg->unk2].nz;
+        } else {
+            normal.vx = -pPoint[pSeg->unk2].nx;
+            normal.vy = -pPoint[pSeg->unk2].ny;
+            normal.vz = -pPoint[pSeg->unk2].nz;
+        }
+        gte_ldv0(&normal);
+        gte_nop();
+        gte_nop();
+        gte_nccs_b();
+        gte_strgb(&pPoly->r1);
+        if (opz < 0) {
+            normal.vx = pPoint[pSeg->unk4].nx;
+            normal.vy = pPoint[pSeg->unk4].ny;
+            normal.vz = pPoint[pSeg->unk4].nz;
+        } else {
+            normal.vx = -pPoint[pSeg->unk4].nx;
+            normal.vy = -pPoint[pSeg->unk4].ny;
+            normal.vz = -pPoint[pSeg->unk4].nz;
+        }
+        gte_ldv0(&normal);
+        gte_nop();
+        gte_nop();
+        gte_nccs_b();
+        gte_strgb(&pPoly->r2);
+        addPrim(&pOt[otz], pPoly);
+    }
+}
+#endif
 
 void BattleFreeModelListEntryBuffers(Misc23Block *pBlock) {
     if (pBlock->pVectors != NULL) {
