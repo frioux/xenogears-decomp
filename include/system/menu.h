@@ -612,7 +612,7 @@ typedef struct {
     /* 0x460 */ POLY_FT4 polysPortraitSmall[2];
     /* 0x4B0 */ POLY_FT4 polysName[2];
     /* 0x500 */ POLY_FT4 polysLevelString[6];
-    /* 0x5F0 */ POLY_FT4 polys5F0[6];
+    /* 0x5F0 */ POLY_FT4 polysUnk63Digits[6]; // digits of GameCharacter.unk63
     /* 0x6E0 */ POLY_FT4 polysHpString[6];
     /* 0x7D0 */ u8 unk7D0[0xA0];
     /* 0x870 */ POLY_FT4 polysMaxHpString[6];
@@ -622,7 +622,7 @@ typedef struct {
     /* 0xAF0 */ POLY_FT4 polysMaxMpString[4];
     /* 0xB90 */ u8 unkB90[0x50];
     /* 0xBE0 */ u_char levelStringLength;
-    /* 0xBE1 */ u8 polys5F0PrimCount;
+    /* 0xBE1 */ u8 unk63DigitsPrimCount;
     /* 0xBE2 */ u_char hpStringLength;
     /* 0xBE3 */ u_char maxHpStringLength;
     /* 0xBE4 */ u_char mpStringLength;

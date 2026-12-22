@@ -1753,13 +1753,13 @@ void MemberChangeMenuSetCharacterLevelStrings(MenuCharacter* pCharacter, u_char 
     }
 
     MemberChangeMenuParseNumberToString(g_GameState.characters[characterIndex].unk63);
-    pCharacter->polys5F0PrimCount = 0;
+    pCharacter->unk63DigitsPrimCount = 0;
     for (i = 0, j = 0; i < MENU_LEVEL_DIGIT_COUNT; i++) {
         digit = g_Menu->digits[i + 6];
         if (digit != MENU_DIGIT_NONE) {
-            pCharacter->polys5F0PrimCount += MenuResourceBuildScaledPolys(
+            pCharacter->unk63DigitsPrimCount += MenuResourceBuildScaledPolys(
                 g_Menu->resources, digit,
-                &pCharacter->polys5F0[pCharacter->polys5F0PrimCount * 2], g_Menu->renderContext,
+                &pCharacter->polysUnk63Digits[pCharacter->unk63DigitsPrimCount * 2], g_Menu->renderContext,
                 pPositionsX[11] + j * MENU_DIGIT_SPACING,
                 pPositionsY[11] + verticalSpacing * localIndex,
                 0x1000
@@ -1768,9 +1768,9 @@ void MemberChangeMenuSetCharacterLevelStrings(MenuCharacter* pCharacter, u_char 
         }
     }
 
-    for (i = 0; i < pCharacter->polys5F0PrimCount; i++) {
-        SetShadeTex(&pCharacter->polys5F0[i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext], 0);
-        setRGB0(&pCharacter->polys5F0[i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext], 0, 128, 0);
+    for (i = 0; i < pCharacter->unk63DigitsPrimCount; i++) {
+        SetShadeTex(&pCharacter->polysUnk63Digits[i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext], 0);
+        setRGB0(&pCharacter->polysUnk63Digits[i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext], 0, 128, 0);
     }
 }
 

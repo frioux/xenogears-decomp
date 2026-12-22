@@ -240,7 +240,7 @@ void MenuBuildCharacterLevelDigits(MenuCharacter* pCharacter, u_char characterIn
         }
     }
     MenuParseNumberToDigits(g_GameState.characters[characterIndex].unk63);
-    pCharacter->polys5F0PrimCount = 0;
+    pCharacter->unk63DigitsPrimCount = 0;
 }
 
 void MenuBuildCharacterHpMpDigits(MenuCharacter* pCharacter, u_char characterIndex, u_char localIndex, s32 positionsX, s32 positionsY, u_char isGear) {

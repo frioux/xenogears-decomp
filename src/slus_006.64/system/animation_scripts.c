@@ -102,6 +102,8 @@ extern s32 g_AnimScriptExtraTicks;
 extern s32 g_WorkListCurTimer;
 extern BattleSoundBank* g_BattleSoundBankMain;
 extern MATRIX g_GfxBaseMatrix;
+// battle's g_BattleActingSprite; the main exe names overlay addresses as splat does, its symbol
+// table being loaded by every overlay.
 extern SpriteData* D_800C3E1C;
 extern SpriteData* g_BattleActorList[];
 extern IVEC3 g_BattleCameraScriptEye;
@@ -123,7 +125,7 @@ extern void func_800B2AEC(ModelPart* pModelPart, void* pPacket, void* pPacketCop
     (pVec)->vz = (pSprite)->position.z >> 16
 
 // Run one opcode of a sprite's animation script: every opcode that neither moves the script
-// pointer nor waits. The interpreters (SpriteAnimScriptRun, battle's func_800C11CC) handle those
+// pointer nor waits. The interpreters (SpriteAnimScriptRun, battle's BattleRunAnimScript) handle those
 // and pass the rest on, with pArgs at the instruction's operands.
 void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, u8 code, u8* pArgs) {
     SVECTOR vec;

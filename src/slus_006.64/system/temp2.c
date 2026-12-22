@@ -60,6 +60,7 @@ typedef struct {
 extern u8 g_IsBattle;
 extern u8 g_AnimScriptCommandLengths[];  // per-opcode instruction length, indexed by the opcode byte
 extern s32 g_WorkListCurTimer;
+// battle's BattleRunAnimScript
 extern void func_800C11CC(SpriteData* pSpriteData);
 extern void SpriteAnimFrameListSetFrame(SpriteData* pSpriteData, s32 frame);
 extern void SpriteSetFrameFromAnimIndex(SpriteData* pSpriteData);
@@ -72,7 +73,7 @@ extern s32 AnimScriptStackPopU8(SpriteData* pSpriteData);
 extern void AnimScriptStackPushU8(SpriteData* pSpriteData, u8 value);
 
 // Sprite-script interpreter: a goto dispatch loop over the opcode byte, one arm per
-// opcode. Ported from the func_800C11CC park in src/battle/main/misc35.c (the battle
+// opcode. Ported from the BattleRunAnimScript park in src/battle/main/misc35.c (the battle
 // twin of this interpreter, same arm order) with the field SpriteData spelling of
 // src/slus_006.64/system/temp1.c / animation_scripts.c. Retail's exact 403 insns.
 // Three spellings that are load-bearing: the dispatch must be a goto loop (a switch in
@@ -500,6 +501,7 @@ void SpriteSetTaskHandler(WorkListEntry* pTask, int handlerIndex) {
 }
 
 extern s32 g_GfxOTDepthShift;
+// battle's g_BattleActorSpritesSuspended
 extern u8 D_800C3664;
 extern void SpriteDrawFrameQuads(SpriteData* pSpriteData, void* pArg);
 extern void SpriteDrawFrame(SpriteData* pSpriteData, void* pArg);
@@ -747,6 +749,7 @@ void SpriteDrawModelParts(WorkListEntry* pTask) {
     }
 }
 
+// battle's BattleDrawModelPrims
 extern void func_800B1F6C(void* pDirTransforms, void* pFramesData, u_long* pOT,
                           int flags, s32 arg4, s32 arg5);
 extern MATRIX g_GfxColorMatrix;
