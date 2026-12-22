@@ -5,7 +5,7 @@ slus_006.64/psyq/libcd/bios	-	volatile-decl	2
 slus_006.64/psyq/libcd/cdread	-	volatile-decl	1
 slus_006.64/psyq/libgpu	-	volatile-decl	1
 slus_006.64/psyq/libgpu_c	-	volatile-decl	7
-slus_006.64/system/model	func_8002DDE4	bare-do-while-block	1
+slus_006.64/system/model	ModelLoadImageList	bare-do-while-block	1
 slus_006.64/system/sound	SoundGetPendingSpuCommandType	volatile-cast	1
 slus_006.64/system/sound	SoundScriptLoopExitIfDone	param-copy	1
 slus_006.64/system/sound	SoundStepElementEnvelopes	param-copy	1

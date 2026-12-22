@@ -1,9 +1,9 @@
 unit	func	compiles	error	fuzzy	bytes	insns	retail_bytes	retail_insns	exact_size
 battling/main/misc14	BattleDecodePartAnim	yes		98.04	592	148	592	148	yes
-field/main/misc12	func_80099AC0	yes		99.43	1076	269	1080	270	no
+field/main/misc12	FieldScriptVMStepActorWalk	yes		99.43	1076	269	1080	270	no
 menu/main/misc3	MenuReadCardSaves	yes		99.74	2084	521	2084	521	yes
-slus_006.64/system/archive_b	func_80037878	yes		99.94	316	79	316	79	yes
-slus_006.64/system/sound	func_8003B424	yes		98.53	544	136	544	136	yes
+slus_006.64/system/archive_b	SystemSelectionSort	yes		99.94	316	79	316	79	yes
+slus_006.64/system/sound	SoundInitSequenceElements	yes		98.53	544	136	544	136	yes
 slus_006.64/system/sound	func_8003C6E8	yes		98.63	1440	360	1436	359	no
-slus_006.64/system/temp3_b	func_8001B970	yes		93.46	416	104	412	103	no
-world_map/main/misc9	WorldMapDrawClouds	yes		98.53	3960	990	3960	990	yes
+slus_006.64/system/temp3_b	GameLoadDefaultState	yes		93.46	416	104	412	103	no
+world_map/main/misc9	WorldMapDrawClouds	yes		98.55	3960	990	3960	990	yes
