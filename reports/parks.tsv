@@ -1,4 +1,2 @@
 unit	func	compiles	error	fuzzy	bytes	insns	retail_bytes	retail_insns	exact_size
-battling/main/misc14	BattleDecodePartAnim	yes		98.04	592	148	592	148	yes
 field/main/misc12	FieldScriptVMStepActorWalk	yes		99.43	1076	269	1080	270	no
-menu/main/misc3	MenuReadCardSaves	yes		99.74	2084	521	2084	521	yes
