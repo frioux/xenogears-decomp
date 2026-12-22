@@ -840,7 +840,7 @@ extern s16 D_800ADB4A; // Compass angle the player actor's facing asks for
 extern u16 D_800ADC24[]; // Eight dollyStop masks, then four x/y screen offsets for the compass
 extern u16 D_800AFC08[]; // Sprite sheet whose rows are copied into D_800AFD24
 extern u16 D_800AFD24[]; // Sprite sheet uploaded to VRAM once every direction mask is resolved
-extern RECT D_800B004C; // LoadImage rect of the sprite sheet
+extern RECT D_800B004C[]; // LoadImage rect of the sprite sheet
 extern Quad D_800B06BC[]; // Trigger zone quads, then the compass and screen overlay quads
 extern u8 D_800B1E00[];
 
@@ -880,8 +880,8 @@ void func_80074108(void) {
         }
     }
 
-    D_800B004C.w = FIELD_SPRITE_SHEET_WIDTH;
-    LoadImage(&D_800B004C, D_800AFD24);
+    D_800B004C[0].w = FIELD_SPRITE_SHEET_WIDTH;
+    LoadImage(D_800B004C, D_800AFD24);
     SetGeomScreen(FIELD_SPRITE_SHEET_WIDTH);
     SetGeomOffset(0x10A, 0xA6);
 

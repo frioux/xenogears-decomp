@@ -638,9 +638,9 @@ int FieldScriptVMGetVariableSign(int index) {
 
 int FieldScriptVMGetVariableValue(int index) {
     if (!(g_FieldCurScriptFile->signBits[index >> 6] & (1 << ((index >> 1) & 0x1F)))) {
-        return ((short*)&g_FieldScriptMemory)[index >> 1];
+        return (s16)g_FieldScriptMemory[index >> 1];
     } else {
-        return ((u_short*)&g_FieldScriptMemory)[index >> 1];
+        return g_FieldScriptMemory[index >> 1];
     }
 }
 
@@ -655,13 +655,13 @@ void FieldScriptMemoryWriteU16(int index, int value) {
     uValue = value;
     nOffset = index >> 1;
     if (uValue) {
-        ((u_short*)&g_FieldScriptMemory)[index >> 1] = uValue;
+        g_FieldScriptMemory[index >> 1] = uValue;
     } else if (index || nStoreOffset) {
         nStoreOffset = nOffset;
-        ((u_short*)&g_FieldScriptMemory)[nStoreOffset] = uValue;
+        g_FieldScriptMemory[nStoreOffset] = uValue;
     } else {
         nStoreOffset = nOffset;
-        ((u_short*)&g_FieldScriptMemory)[nStoreOffset] = uValue;
+        g_FieldScriptMemory[nStoreOffset] = uValue;
     }
 }
 
@@ -704,7 +704,7 @@ void FieldScriptSyncMemoryWithGameState(void) {
     FieldScriptWritePartyMemberIDs();
 
     for (i = 0; i < 0x200; i++) {
-        g_pGameState->fieldScriptMemory[i] = ((u_short*)&g_FieldScriptMemory)[i];
+        g_pGameState->fieldScriptMemory[i] = g_FieldScriptMemory[i];
     }
 }
 
@@ -798,7 +798,6 @@ void FieldRestoreStateFromSaveBlock(void) {
     int i;
     void* pScriptWorkWords;
     ActorData* pActorData;
-    void** pScriptMemory;
     FieldActor* pFieldActor;
     int nStatus;
 
@@ -847,8 +846,7 @@ void FieldRestoreStateFromSaveBlock(void) {
         }
     }
 
-    pScriptMemory = &g_FieldScriptMemory;
-    memcpy(pScriptMemory, g_WorldMapSaveCursor, 0x800);
+    memcpy(g_FieldScriptMemory, g_WorldMapSaveCursor, sizeof(g_FieldScriptMemory));
     g_WorldMapSaveCursor += 0x800;
 }
 
@@ -902,8 +900,6 @@ void func_800A3C8C(void) {
 // Push the field state the world map overwrites into the save block, one memcpy per
 // block, then the actors' animation state and the script memory. func_800A3C8C
 // pulls it back.
-extern u8 g_FieldScriptMemoryBytes[0x800] __asm__("g_FieldScriptMemory");
-
 void func_800A3F4C(void) {
     ActorData* pActorData;
     u8* pDst;
@@ -957,7 +953,7 @@ void func_800A3F4C(void) {
         }
     }
 
-    memcpy(g_WorldMapSaveCursor, g_FieldScriptMemoryBytes, 0x800);
+    memcpy(g_WorldMapSaveCursor, g_FieldScriptMemory, sizeof(g_FieldScriptMemory));
     g_WorldMapSaveCursor += 0x800;
 
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {

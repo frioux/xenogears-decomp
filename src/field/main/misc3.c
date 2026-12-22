@@ -301,7 +301,6 @@ extern s32 g_FieldScriptCounter;
 extern s32 g_FieldStreamReadyFlag;
 extern s32 g_FieldScriptRoutineRunning;
 extern s32 g_FieldRequestCode;
-extern u_short g_FieldScriptMemoryWords[] __asm__("g_FieldScriptMemory");
 extern s32 g_FieldPartyModelLoadState;
 extern s32 g_FieldStreamPlayerInitialized;
 extern s32 g_FieldMapTransitionGate;
@@ -503,8 +502,8 @@ void FieldResetState(void) {
     g_GfxOTDepthShift = 2;
 
     for (i = 0; i < 0x200; i++) {
-        g_FieldScriptMemoryWords[i] = g_pGameState->fieldScriptMemory[i];
-        g_FieldScriptMemoryWords[i + 0x200] = 0;
+        g_FieldScriptMemory[i] = g_pGameState->fieldScriptMemory[i];
+        g_FieldScriptMemory[i + 0x200] = 0;
     }
 
     SetGeomScreen(0x200);

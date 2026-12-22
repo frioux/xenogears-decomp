@@ -43,7 +43,7 @@ extern s16 D_800C2690;
 extern s16 D_800C2692;
 extern s16 D_800C38FC;
 extern s16 D_800C38FE;
-extern RECT D_800B004C;
+extern RECT D_800B004C[];
 extern u_long D_800AFC08[];
 
 extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
@@ -54,8 +54,6 @@ extern void FieldLoadTIMWithClut(u_long* pTimData, short x, short y, short clutX
 
 // Six values per texture: x, y, clutX, clutY, clutWidth, clutHeight
 extern s16 D_800ADC44[];
-// The array view keeps the rect's address in a register, as the calls want it
-extern RECT D_800B004CView[] __asm__("D_800B004C");
 
 // Uploads the eight UI textures and their CLUTs, then keeps a copy of CLUT row 0xFB
 void FieldLoadUITextures(void) {
@@ -81,11 +79,11 @@ void FieldLoadUITextures(void) {
                              D_800ADC44[i * 6 + 3], D_800ADC44[i * 6 + 4], D_800ADC44[i * 6 + 5]);
         DrawSync(0);
     }
-    D_800B004CView->x = 0;
-    D_800B004C.y = 0xFB;
-    D_800B004C.w = 0x10;
-    D_800B004C.h = 1;
-    StoreImage(D_800B004CView, D_800AFC08);
+    D_800B004C[0].x = 0;
+    D_800B004C[0].y = 0xFB;
+    D_800B004C[0].w = 0x10;
+    D_800B004C[0].h = 1;
+    StoreImage(D_800B004C, D_800AFC08);
     DrawSync(0);
     HeapFree(g_GameUITextureFileBuffer);
 }

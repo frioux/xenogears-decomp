@@ -531,7 +531,7 @@ void FieldSwapRenderContext(void) {
     PutDrawEnv(&g_FieldCurRenderContext->drawEnvs[0]);
 }
 
-extern RECT g_FieldColorFillRect;
+extern RECT g_FieldColorFillRect[];
 extern TILE g_FieldColorFillTiles[];
 extern DR_MODE g_FieldColorFillDrawModes[];
 	
@@ -541,7 +541,7 @@ void FieldRenderColorFill(int color) {
     addPrim(g_FieldCurRenderContext->ot1, &g_FieldColorFillTiles[g_FieldCurRenderContextIndex]);
     addPrim(g_FieldCurRenderContext->ot1, &g_FieldColorFillDrawModes[g_FieldCurRenderContextIndex]);
     FieldRenderSync();
-    MoveImage(&g_FieldColorFillRect, 0, g_FieldCurRenderContextIndex * 0x100);
+    MoveImage(g_FieldColorFillRect, 0, g_FieldCurRenderContextIndex * 0x100);
     PutDispEnv(&g_FieldCurRenderContext->dispEnv);
     PutDrawEnv(&g_FieldCurRenderContext->drawEnvs[0]);
     DrawOTag(g_FieldCurRenderContext->ot1 + 1);
@@ -626,10 +626,6 @@ extern void FieldScriptRunFirstActorRoutine3(void);
 extern void GamePartySyncSkinData(void);
 extern void GamePartySyncStreamedData(void);
 
-// The array form makes the rect's address a value the allocator can keep in a
-// callee-saved register across the MoveImage calls, as retail does.
-extern RECT g_FieldColorFillRectAddr[] __asm__("g_FieldColorFillRect");
-
 // Loads everything a field map needs: the palette and stream data, the frame
 // buffer it was entered from, the render contexts and the party skin data
 void func_800799D4(void) {
@@ -643,9 +639,6 @@ void func_800799D4(void) {
     void* pImageA;
     void* pImageB;
     void* pSkinData;
-    RECT* pFadeRect;
-    RECT* pLeaveRect;
-    RECT* pReturnRect;
     int i;
 
     if (g_FieldRequestCode == FIELD_REQUEST_RANDOM_ENCOUNTER && g_FieldRandomEncounterFlag != 0) {
@@ -708,24 +701,22 @@ void func_800799D4(void) {
     FieldMoveImageAndSync(0x40, 0x100, 0x3C0, 0x100, 0x300, 0);
     FieldMoveImageAndSync(0x40, 0x100, 0x2C0, 0x100, 0x280, 0);
 
-    pFadeRect = g_FieldColorFillRectAddr;
-    pFadeRect->x = 0x2C0;
-    g_FieldColorFillRect.y = 0x100;
-    g_FieldColorFillRect.w = SCREEN_WIDTH;
-    g_FieldColorFillRect.h = SCREEN_HEIGHT;
+    g_FieldColorFillRect[0].x = 0x2C0;
+    g_FieldColorFillRect[0].y = 0x100;
+    g_FieldColorFillRect[0].w = SCREEN_WIDTH;
+    g_FieldColorFillRect[0].h = SCREEN_HEIGHT;
     FieldCopyScreenToFadeTexture();
-    MoveImage(pFadeRect, 0, 0x100);
+    MoveImage(g_FieldColorFillRect, 0, 0x100);
     DrawSync(0);
     for (i = 0; i < 0x20; i++) {
         FieldRenderColorFill(i);
     }
     FieldRenderSync();
-    pLeaveRect = g_FieldColorFillRectAddr;
-    pLeaveRect->x = 0;
-    g_FieldColorFillRect.y = 0;
+    g_FieldColorFillRect[0].x = 0;
+    g_FieldColorFillRect[0].y = 0;
     FieldSwapRenderContext();
     FontFree();
-    MoveImage(pLeaveRect, 0, 0xE0);
+    MoveImage(g_FieldColorFillRect, 0, 0xE0);
     FieldRenderSync();
 
     ArchiveCdDataSync(0);
@@ -764,22 +755,21 @@ void func_800799D4(void) {
     }
 
     FieldRenderSync();
-    pReturnRect = g_FieldColorFillRectAddr;
-    pReturnRect->x = 0;
-    g_FieldColorFillRect.y = 0xE0;
-    g_FieldColorFillRect.w = SCREEN_WIDTH;
-    g_FieldColorFillRect.h = SCREEN_HEIGHT;
-    MoveImage(pReturnRect, 0x140, 0);
+    g_FieldColorFillRect[0].x = 0;
+    g_FieldColorFillRect[0].y = 0xE0;
+    g_FieldColorFillRect[0].w = SCREEN_WIDTH;
+    g_FieldColorFillRect[0].h = SCREEN_HEIGHT;
+    MoveImage(g_FieldColorFillRect, 0x140, 0);
     FieldRenderSync();
-    pReturnRect->x = 0x140;
-    g_FieldColorFillRect.y = 0;
-    MoveImage(pReturnRect, 0, 0);
-    MoveImage(pReturnRect, 0, 0x100);
+    g_FieldColorFillRect[0].x = 0x140;
+    g_FieldColorFillRect[0].y = 0;
+    MoveImage(g_FieldColorFillRect, 0, 0);
+    MoveImage(g_FieldColorFillRect, 0, 0x100);
     FieldRenderSync();
     PutDispEnv(&g_FieldCurRenderContext->dispEnv);
     PutDrawEnv(g_FieldCurRenderContext);
-    pReturnRect->x = 0x2C0;
-    g_FieldColorFillRect.y = 0x100;
+    g_FieldColorFillRect[0].x = 0x2C0;
+    g_FieldColorFillRect[0].y = 0x100;
     FieldRenderColorFill(0x1F);
     FieldRenderColorFill(0x1F);
 

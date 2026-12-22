@@ -584,7 +584,7 @@ typedef struct {
 extern ActorData* g_FieldScriptVMCurActor;
 extern void* g_FieldScriptVMCurScriptData;
 extern int g_FieldScriptMaxInstructionCount;
-extern void* g_FieldScriptMemory;
+extern u16 g_FieldScriptMemory[0x400]; // the script variables; the first 0x200 are saved
 extern ScriptsFile* g_FieldCurScriptFile;
 extern int g_FieldScriptVMStopFlag; // Stop script VM exection?
 

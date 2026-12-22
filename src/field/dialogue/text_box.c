@@ -174,9 +174,6 @@ extern FieldPortraitSlot g_FieldPortraitSlots[3];
 // x, y, clutX, clutY of the first and then of the second.
 extern s16 D_800AEAE4[];
 extern FieldArchiveRequest D_800B00C8[];
-// The queue under a second name for the ArchiveStartStreamQueue call: with one name cse keeps the
-// base in a register and stores entry 0 through it, where retail forms each address by itself.
-extern FieldArchiveRequest D_800B00C8_queue[] __asm__("D_800B00C8");
 extern u8 D_800AE1E0[]; // the two archive entry indices of each portrait face
 extern u_long* D_800ADB10;
 extern u_long* D_800ADB14;
@@ -243,29 +240,30 @@ s32 func_8009C154(s32 faceId) {
     g_FieldPortraitSlots[g_FieldPortraitSlotCursor].state = 1;
     g_FieldPortraitSlots[g_FieldPortraitSlotCursor].hasSecondTexture = 0;
 
+    // i counts the queued files.
+    i = 0;
     entryIndex = D_800AE1E0[faceId * 2];
     entryIndex += 0x46;
-    D_800B00C8[0].archiveIndex = entryIndex;
+    D_800B00C8[i].archiveIndex = entryIndex;
     pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(entryIndex), 0);
     D_800ADB10 = pBuffer;
-    D_800B00C8[0].pBuffer = pBuffer;
+    D_800B00C8[i].pBuffer = pBuffer;
 
-    // i now counts the queued files.
-    i = 1;
+    i++;
     if (D_800AE1E0[faceId * 2 + 1] != D_800AE1E0[faceId * 2]) {
         g_FieldPortraitSlots[g_FieldPortraitSlotCursor].hasSecondTexture = 1;
         entryIndex = D_800AE1E0[faceId * 2 + 1];
         entryIndex += 0x46;
-        D_800B00C8[1].archiveIndex = entryIndex;
+        D_800B00C8[i].archiveIndex = entryIndex;
         pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(entryIndex), 0);
         D_800ADB14 = pBuffer;
-        D_800B00C8[1].pBuffer = pBuffer;
+        D_800B00C8[i].pBuffer = pBuffer;
         i = 2;
     }
 
     D_800B00C8[i].archiveIndex = 0;
     D_800B00C8[i].pBuffer = NULL;
-    ArchiveStartStreamQueue(D_800B00C8_queue, 0, 0);
+    ArchiveStartStreamQueue(D_800B00C8, 0, 0);
     return -1;
 }
 
