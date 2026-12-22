@@ -87,11 +87,11 @@ typedef struct {
 extern WorldMapActor *g_WorldMapSlots;
 extern s32 g_WorldMapMode;
 extern s16 g_WorldMapZoneEntryCount;
-extern WorldMapEntry D_8009BE6C[];
-extern s16 D_8009B18C[];
-extern s16 D_8009B194[];
-extern s16 D_8009B19C[];
-extern s16 D_8009B1A4[];
+extern WorldMapEntry g_WorldMapZoneEntries[];
+extern s16 g_WorldMapGearSpriteClutX[];
+extern s16 g_WorldMapGearSpriteClutY[];
+extern s16 g_WorldMapGearSpriteTexX[];
+extern s16 g_WorldMapGearSpriteTexY[];
 extern void *g_WorldMapActorAnimFiles[];
 extern void *g_WorldMapCharacterAnimFiles;
 extern void *g_WorldMapCharacter2AnimFiles;
@@ -112,7 +112,7 @@ extern void WorldMapWrapPosition(void *);
 extern s32 rcos(s32);
 extern s32 rsin(s32);
 extern void WorldMapBuildDirectionFromPositions(WorldMapPos *, WorldMapPos *, s32 *, s16 *);
-extern void WorldMapAddSlotPosition(s16, s32 *);
+extern void WorldMapAddShadow(s16, s32 *);
 extern s32 WorldMapStartSlot(s32, s32);
 extern s32 g_WorldMapPlayerRotation;
 extern WorldMapTrail g_WorldMapTrail[];
@@ -122,9 +122,9 @@ extern s16 g_WorldMapTrailCursor;
 extern s32 WorldMapUpdateSlotTurnAndAreaEntry(WorldMapActor *);
 extern s32 WorldMapUpdateSlotTurnAndZoneEntry(WorldMapActor *);
 extern s16 WorldMapGetTileKindValue(s16, s16);
-extern s32 func_80095414(s32 *, s32 *, s32 *, s32, s32);
+extern s32 WorldMapResolveStep(s32 *, s32 *, s32 *, s32, s32);
 extern s32 WorldMapSelectAreaAtPosition(WorldMapPos *, s32);
-extern void WorldMapUpdateRandomTimers(void);
+extern void WorldMapUpdateEncounterTimers(void);
 extern s32 g_WorldMapQueuedCharacterCount;
 extern u16 g_WorldMapZoneTrailFlags[];
 extern s32 g_WorldMapLoopActive;
@@ -350,11 +350,11 @@ int WorldMapUpdatePartyActorTrail(int index) {
                     }
                     WorldMapUpdateSpriteGroupFromActor(0x2C, pActor, (WorldMapScreenPos *)pScratch);
                 }
-                j = func_80095414(&pActor->x, &pActor->dirX, &pScratch[0x24], pActor->moveSpeed << 12,
+                j = WorldMapResolveStep(&pActor->x, &pActor->dirX, &pScratch[0x24], pActor->moveSpeed << 12,
                                   g_WorldMapMode);
                 if (j == 0) {
                     *(WorldMapVec *)&pActor->dirX = *(WorldMapVec *)&pScratch[0x24];
-                    j = func_80095414(&pActor->x, &pActor->dirX, &pScratch[0x24], pActor->moveSpeed << 12,
+                    j = WorldMapResolveStep(&pActor->x, &pActor->dirX, &pScratch[0x24], pActor->moveSpeed << 12,
                                       g_WorldMapMode);
                     if (j == 0) {
                         pActor->dirZ = 0;
@@ -376,7 +376,7 @@ int WorldMapUpdatePartyActorTrail(int index) {
                             g_WorldMapTrailCursor = i;
                             pTrail->vec = *(WorldMapVec *)&pActor->x;
                             pTrail->angle = pActor->angle;
-                            WorldMapUpdateRandomTimers();
+                            WorldMapUpdateEncounterTimers();
                         }
                     }
                 } else {
@@ -577,7 +577,7 @@ int WorldMapUpdatePartyActorTrail(int index) {
     }
 
     if ((pActor->state != 2) && ((g_WorldMapMode == 2) || (g_GameState.partyMembers[0] != 7))) {
-        WorldMapAddSlotPosition(1, &pActor->x);
+        WorldMapAddShadow(1, &pActor->x);
     }
     g_GameState.fieldScriptMemory[0x16] = pActor->x >> 12;
     g_GameState.fieldScriptMemory[0x17] = pActor->z >> 12;

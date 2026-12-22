@@ -3,7 +3,7 @@
 
 #include "psyq/libgte.h"
 
-// The view WorldMapBuildPathFrame fills and func_80097244 turns into the view
+// The view WorldMapBuildPathFrame fills and WorldMapBuildViewMatrix turns into the view
 // matrix: the eye, the point looked at, and the up vector.
 typedef struct {
     /* 0x00 */ SVECTOR eye;

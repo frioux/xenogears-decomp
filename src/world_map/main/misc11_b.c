@@ -94,7 +94,7 @@ extern WorldMapSprite *SpriteAllocFromAnimFile(void *, s16, s16, s16, s16, s16);
 extern void SpritePlayAnimation(void *, s32);
 extern void SpriteSetScale(void *, s16);
 extern void WorldMapBuildDirectionFromPositions(WorldMapPos *, WorldMapPos *, s32 *, s16 *);
-extern void WorldMapAddSlotPosition(s16, s32 *);
+extern void WorldMapAddShadow(s16, s32 *);
 extern s32 WorldMapStartSlot(s32, s32);
 extern void WorldMapUpdateSpriteGroupFromActor(s32, WorldMapActor *, WorldMapScreenPos *);
 extern s32 WorldMapMoveActorTowardTarget(WorldMapActor *);
@@ -292,7 +292,7 @@ int WorldMapUpdateGearActorSlot(int index) {
     }
     if (pActor->state != 2 &&
         (g_WorldMapMode == 2 || g_GameState.partyMembers[index - 4] != 7)) {
-        WorldMapAddSlotPosition(1, &pActor->x);
+        WorldMapAddShadow(1, &pActor->x);
     }
     slot = index - 4;
     g_GameState.fieldScriptMemory[0x16 + slot * 3] = pActor->x >> 12;

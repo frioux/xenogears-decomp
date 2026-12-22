@@ -46,7 +46,7 @@
 #define WORLD_MAP_COORD_MASK 0x7FFFFF
 
 // WorldMapLoadClutAndTpageIds scales the clut block it pulls out of VRAM into an image of
-// WORLD_MAP_CLUT_COUNT rows, a row per clut; each func_800931D8 call takes half of the rows.
+// WORLD_MAP_CLUT_COUNT rows, a row per clut; each WorldMapBuildFadedCluts call takes half of the rows.
 #define WORLD_MAP_CLUT_COUNT 64
 #define WORLD_MAP_CLUT_BLOCK_SIZE 0x400
 #define WORLD_MAP_CLUT_IMAGE_SIZE 0x8000
@@ -104,9 +104,9 @@ extern Misc15Slot *g_WorldMapSlots;
 extern void *g_WorldMapTileCellPointers[];
 extern MATRIX g_WorldMapIdentityMatrix;
 extern MATRIX g_WorldMapGridMatrix;
-extern u32 D_8009C580[];
-extern s32 g_WorldMapGridAngle;
-extern s32 g_WorldMapGridShadePhase;
+extern u32 g_WorldMapTileCellPointersLast[];
+extern s32 g_WorldMapWaveAngle;
+extern s32 g_WorldMapWavePhase;
 extern u8 *g_WorldMapTilePrimBuffer;
 extern u8 *g_WorldMapTilePrimBufferCopy;
 extern s32 g_WorldMapLoadQueueHead;
@@ -414,7 +414,7 @@ extern MATRIX g_WorldMapViewMatrix;
 #define LOOK_AT_ROTATION ((MATRIX *)0x1F800048)
 
 // Builds g_WorldMapViewMatrix so the camera at p->eye looks at p->at.
-void func_80097244(WorldMapPathFrame *p) {
+void WorldMapBuildViewMatrix(WorldMapPathFrame *p) {
     LOOK_AT_DELTA->vx = -p->eye.vx + p->at.vx;
     LOOK_AT_DELTA->vy = -p->eye.vy + p->at.vy;
     LOOK_AT_DELTA->vz = -p->eye.vz + p->at.vz;
@@ -612,7 +612,7 @@ void WorldMapInitTilePrimBuffers(void) {
 
 extern void *LZSSHeapDecompress(void *pCompressedData, int flags);
 extern void ModelLoadTextureBlock(void *pBlock);
-extern void func_800931D8(u8 *pSrc, u8 *pDst, s32 count, u8 *pFactors);
+extern void WorldMapBuildFadedCluts(u8 *pSrc, u8 *pDst, s32 count, u8 *pFactors);
 
 extern u8 *g_WorldMapTexturePackData;
 extern u8 g_WorldMapColorFactors[];
@@ -648,8 +648,8 @@ void WorldMapLoadClutAndTpageIds(void) {
     StoreImage(&rect, (u_long *)pData);
     DrawSync(0);
     pFactors = g_WorldMapColorFactors;
-    func_800931D8(pData, pDst, WORLD_MAP_CLUT_TRANSFER_ROW_COUNT, pFactors);
-    func_800931D8(pData + WORLD_MAP_CLUT_BLOCK_SIZE / 2, pDst + WORLD_MAP_CLUT_IMAGE_SIZE / 2,
+    WorldMapBuildFadedCluts(pData, pDst, WORLD_MAP_CLUT_TRANSFER_ROW_COUNT, pFactors);
+    WorldMapBuildFadedCluts(pData + WORLD_MAP_CLUT_BLOCK_SIZE / 2, pDst + WORLD_MAP_CLUT_IMAGE_SIZE / 2,
                   WORLD_MAP_CLUT_TRANSFER_ROW_COUNT, pFactors);
     rect.x = 0;
     rect.y = 0x1B0;
@@ -686,15 +686,15 @@ void WorldMapSetGridPosition(VECTOR *p) {
 
     g_WorldMapGridMatrix = g_WorldMapIdentityMatrix;
     i = 0xFF;
-    pEnd = D_8009C580;
+    pEnd = g_WorldMapTileCellPointersLast;
     for (; i >= 0; i--) {
         *pEnd-- = 0;
     }
     g_WorldMapScroll.vx = p->vx & WORLD_MAP_COORD_MASK;
     g_WorldMapScroll.vy = 0;
     g_WorldMapScroll.vz = p->vz & WORLD_MAP_COORD_MASK;
-    g_WorldMapGridAngle = 0;
-    g_WorldMapGridShadePhase = 0x400;
+    g_WorldMapWaveAngle = 0;
+    g_WorldMapWavePhase = 0x400;
     g_WorldMapGridOrigin.vx = 2;
     g_WorldMapGridOrigin.vy = 0;
     g_WorldMapGridOrigin.vz = 2;
@@ -708,12 +708,12 @@ void WorldMapRefreshGrid(s32 arg0) {
 
     g_WorldMapGridMatrix = g_WorldMapIdentityMatrix;
     i = 0xFF;
-    pEnd = D_8009C580;
+    pEnd = g_WorldMapTileCellPointersLast;
     for (; i >= 0; i--) {
         *pEnd-- = 0;
     }
-    g_WorldMapGridAngle = 0;
-    g_WorldMapGridShadePhase = 0x400;
+    g_WorldMapWaveAngle = 0;
+    g_WorldMapWavePhase = 0x400;
     WorldMapBuildTileIdGrid(arg0);
     WorldMapSubmitGridImageLoads();
 }

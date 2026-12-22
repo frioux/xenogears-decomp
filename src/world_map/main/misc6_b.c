@@ -38,13 +38,13 @@ extern u16 g_WorldMapScriptStateIds[];
 extern u16 g_WorldMapScriptStateFrames[];
 extern SoundSedsBank *g_MenuSedsFile;
 extern s32 g_WorldMapTpageAbr;
-extern s32 g_WorldMapDrawMode;
+extern s32 g_WorldMapFadeStep;
 extern s32 g_WorldMapLoopActive;
 extern s32 g_WorldMapAreaMode;
 extern void WorldMapStartSlot(s32, s32);
 extern void SoundPlaySoundEffectOnFreePair(s32);
 extern u32 g_WorldMapRotationMatrixValid;
-extern u32 g_WorldMapFadeLevel;
+extern u32 g_WorldMapScreenCenterY;
 extern s32 g_WorldMapCameraHeight;
 extern int rand(void);
 extern void WorldMapBuildPathFrame(void *, void *, s32, void *);
@@ -78,14 +78,14 @@ int WorldMapUpdateSlotActorScriptState(int index) {
     case 4:
         WorldMapStartSlot(0, 0xD);
         g_WorldMapTpageAbr = 1;
-        g_WorldMapDrawMode = 0x80;
+        g_WorldMapFadeStep = 0x80;
         pActor->state = 1;
         break;
     case 5:
         WorldMapStartSlot(0, 0xC);
         WorldMapStartSlot(4, 1);
         g_WorldMapTpageAbr = 1;
-        g_WorldMapDrawMode = 0x80;
+        g_WorldMapFadeStep = 0x80;
         pActor->state = 1;
         break;
     case 6:
@@ -95,7 +95,7 @@ int WorldMapUpdateSlotActorScriptState(int index) {
     case 7:
         WorldMapStartSlot(0, 0xD);
         g_WorldMapTpageAbr = 2;
-        g_WorldMapDrawMode = 4;
+        g_WorldMapFadeStep = 4;
         pActor->state = 1;
         break;
     case 8:
@@ -120,7 +120,7 @@ int WorldMapInitCameraTargetsAtPlayerPosition(int index) {
 
     g_WorldMapRotationMatrixValid = 0;
     pActor->unk7C = 0x1000;
-    g_WorldMapFadeLevel = 0x78;
+    g_WorldMapScreenCenterY = 0x78;
     g_WorldMapScrollTarget.vx = g_WorldMapCameraTarget.vx = g_WorldMapPlayerPosition.vx;
     g_WorldMapScrollTarget.vy = g_WorldMapCameraTarget.vy = g_WorldMapPlayerPosition.vy;
     g_WorldMapScrollTarget.vz = g_WorldMapCameraTarget.vz = g_WorldMapPlayerPosition.vz;

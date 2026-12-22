@@ -24,7 +24,7 @@ typedef struct {
 } WorldMapRect; // Size: 0x10
 
 
-extern s32 func_80095414(s32 *pPos, s32 *pRot, s32 *pOut, s32 nSpeed, s32 nMode);
+extern s32 WorldMapResolveStep(s32 *pPos, s32 *pRot, s32 *pOut, s32 nSpeed, s32 nMode);
 extern void WorldMapSetSpriteSetParent(int, int);
 extern s32 g_WorldMapProjectionDistance;
 extern s32 g_WorldMapPathPointHeights[];
@@ -40,16 +40,16 @@ extern s16 g_WorldMapAreaId;
 extern u8 g_WorldMapZoneProximity;
 extern WorldMapRect *g_WorldMapAreaRect;
 extern u32 g_WorldMapZoneAreaRects[3];
-extern u16 D_8009B6D0;
-extern u32 D_8009B6D4[3];
-extern u16 D_8009B6E0;
+extern u16 g_WorldMapZone15AreaId;
+extern u32 g_WorldMapZone16AreaRect[3];
+extern u16 g_WorldMapZone16AreaId;
 extern u16 g_WorldMapPad1Held;
 extern s32 g_WorldMapL2R2Pressed;
 extern s32 g_WorldMapL2R2PressedLast;
 extern s32 g_WorldMapL2R2PressEdge;
-extern s32 g_WorldMapFadeLevel;
+extern s32 g_WorldMapScreenCenterY;
 extern s32 g_WorldMapMode;
-extern s32 D_8009C5A8;
+extern s32 g_WorldMapSceneId;
 extern s32 g_WorldMapPlayerRotation;
 extern s32 g_WorldMapQueuedCharacterCount;
 extern s32 WorldMapGetTilePlaneHeight(s32 x, s32 z);
@@ -60,7 +60,7 @@ extern s16 g_WorldMapCameraPathAnglesMode7[];
 extern s16 g_WorldMapCameraPathHeightsModes1To5[];
 extern s16 g_WorldMapCameraPathHeightsMode7[];
 extern s32 g_WorldMapRotationMatrixValid;
-extern s32 func_80091FF8(s32 nLimit, u16 *pIn, s16 *pOfs);
+extern s32 WorldMapSelectCameraHeightLevel(s32 nLimit, u16 *pIn, s16 *pOfs);
 
 typedef struct {
     /* 0x00 */ u8 unk0[0x4];
@@ -272,7 +272,7 @@ s32 WorldMapUpdateSlotTurnAndPressEntry(WorldMapPlayer *pPlayer) {
 // Mode 1's per-frame slot update: ramps the slot's yaw (unk58, 12.12 fixed point, with unk5C as
 // its angular velocity) toward the pad direction, tilts the pitch accumulator unk70, and rebuilds
 // the slot's forward vector from both. unk64 is the phase: 0 seeds the ramp, 1 runs it.
-s32 func_80090FB4(WorldMapPlayer *pPlayer) {
+s32 WorldMapUpdateFlightControls(WorldMapPlayer *pPlayer) {
     s16 *pRotY;
     s16 *pRotZ;
     s16 nAngle;
@@ -484,7 +484,7 @@ extern void WorldMapStartSlot(s32, s32);
 
 #define WORLD_MAP_SCROLL_SNAP_STEP 64
 
-s32 func_800914D0(s32 idx) {
+s32 WorldMapUpdateFollowCamera(s32 idx) {
     WorldMapPlayer *pPlayer;
     WorldMapScrollDelta delta;
     s16 nCommand;
@@ -767,7 +767,7 @@ s32 WorldMapModeUpdateCameraPath(s32 idx) {
     pPath = (s16 *)pPlayer->unk64;
     switch (pPlayer->state) {
     case 0:
-        nPoint = func_80091FF8(pPlayer->unk50, pPath, pPlayer->pCameraPathHeights);
+        nPoint = WorldMapSelectCameraHeightLevel(pPlayer->unk50, pPath, pPlayer->pCameraPathHeights);
         if (pPlayer->unk50 != nPoint) {
             pPlayer->state = 1;
             pPlayer->stateTimer = 0;
@@ -780,7 +780,7 @@ s32 WorldMapModeUpdateCameraPath(s32 idx) {
         break;
     case 1:
         if (pPlayer->stateTimer >= 5) {
-            nPoint = func_80091FF8(pPlayer->unk50, pPath, pPlayer->pCameraPathHeights);
+            nPoint = WorldMapSelectCameraHeightLevel(pPlayer->unk50, pPath, pPlayer->pCameraPathHeights);
             if (pPlayer->unk50 != nPoint) {
                 pPlayer->unk50 = nPoint;
                 pPlayer->unk54 = g_WorldMapPathPointHeights[nPoint];
@@ -848,7 +848,7 @@ s32 WorldMapModeUpdateCameraPath(s32 idx) {
 // Picks the camera path point: for each of the three points it builds the path frame, samples a
 // 6x6 patch of tile heights around the camera position, and stops at the first point that clears
 // them; the previous point nLimit is kept when its height is within 0x40.
-s32 func_80091FF8(s32 nLimit, u16 *pIn, s16 *pOfs) {
+s32 WorldMapSelectCameraHeightLevel(s32 nLimit, u16 *pIn, s16 *pOfs) {
     s32 *pTrack;
     u8 *pScratch;
     s32 nBase;
@@ -929,13 +929,13 @@ s32 WorldMapModeInitValue50(s32 idx) {
     nMode = g_WorldMapMode;
     if (nMode > 0) {
         if (nMode < 6) {
-            g_WorldMapFadeLevel = 0x8C;
+            g_WorldMapScreenCenterY = 0x8C;
         } else if (nMode < 8) {
-            g_WorldMapFadeLevel = 0x78;
+            g_WorldMapScreenCenterY = 0x78;
             pPlayer->state = 1;
         }
     }
-    pPlayer->unk50 = g_WorldMapFadeLevel << 12;
+    pPlayer->unk50 = g_WorldMapScreenCenterY << 12;
     return 1;
 }
 s32 WorldMapModeUpdateValue50(s32 idx) {
@@ -957,18 +957,18 @@ s32 WorldMapModeUpdateValue50(s32 idx) {
         break;
     case 1:
         pPlayer->unk50 -= 0x1000;
-        g_WorldMapFadeLevel = pPlayer->unk50 >> 12;
-        if (g_WorldMapFadeLevel < 0x78) {
-            g_WorldMapFadeLevel = 0x78;
+        g_WorldMapScreenCenterY = pPlayer->unk50 >> 12;
+        if (g_WorldMapScreenCenterY < 0x78) {
+            g_WorldMapScreenCenterY = 0x78;
             pPlayer->unk50 = 0x78000;
             pPlayer->state = 0;
         }
         break;
     case 2:
         pPlayer->unk50 += 0x1000;
-        g_WorldMapFadeLevel = pPlayer->unk50 >> 12;
-        if (g_WorldMapFadeLevel >= 0x8C) {
-            g_WorldMapFadeLevel = 0x8C;
+        g_WorldMapScreenCenterY = pPlayer->unk50 >> 12;
+        if (g_WorldMapScreenCenterY >= 0x8C) {
+            g_WorldMapScreenCenterY = 0x8C;
             pPlayer->unk50 = 0x8C000;
             pPlayer->state = 0;
         }
@@ -1028,7 +1028,7 @@ typedef struct {
 
 extern WorldMapRenderContext *g_WorldMapRenderContext;
 extern s32 g_WorldMapPrimPacketIndex;
-extern s32 g_WorldMapDrawMode;
+extern s32 g_WorldMapFadeStep;
 extern s32 g_WorldMapFadeActive;
 // Address taken as array decay in the fade-rect update (&symbol folds to the %hi/%lo macro
 // form; the decayed array stays in a register).
@@ -1042,7 +1042,7 @@ extern DR_TPAGE g_WorldMapFadeTpageArr[] __asm__("g_WorldMapFadeTpage");
 // command 0xC fades the level down and 0xD fades it up, and the return value drops to 3
 // once the fade has finished.  The primitives are re-linked into the ordering table
 // every frame because the level is a Gouraud colour.
-s32 func_800925A0(s32 idx) {
+s32 WorldMapUpdateScreenFade(s32 idx) {
     WorldMapPlayer *pPlayer;
     u_short nTpage;
     s32 nRet;
@@ -1073,7 +1073,7 @@ s32 func_800925A0(s32 idx) {
         setRGB3(&g_WorldMapFadePrims[g_WorldMapPrimPacketIndex], pPlayer->unk50, pPlayer->unk50, pPlayer->unk50);
         addPrim(g_WorldMapRenderContext->pOt[0], &g_WorldMapFadePrims[g_WorldMapPrimPacketIndex]);
         addPrim(g_WorldMapRenderContext->pOt[0], g_WorldMapFadeTpageArr);
-        pPlayer->unk50 -= g_WorldMapDrawMode;
+        pPlayer->unk50 -= g_WorldMapFadeStep;
         if (pPlayer->unk50 < 0) {
             nRet = 3;
             pPlayer->unk50 = 0;
@@ -1088,7 +1088,7 @@ s32 func_800925A0(s32 idx) {
         setRGB3(&g_WorldMapFadePrims[g_WorldMapPrimPacketIndex], pPlayer->unk50, pPlayer->unk50, pPlayer->unk50);
         addPrim(g_WorldMapRenderContext->pOt[0], &g_WorldMapFadePrims[g_WorldMapPrimPacketIndex]);
         addPrim(g_WorldMapRenderContext->pOt[0], g_WorldMapFadeTpageArr);
-        pPlayer->unk50 += g_WorldMapDrawMode;
+        pPlayer->unk50 += g_WorldMapFadeStep;
         if (pPlayer->unk50 >= WORLD_MAP_FADE_LEVEL_MAX) {
             pPlayer->unk50 = WORLD_MAP_FADE_LEVEL_MAX;
             g_WorldMapFadeActive = 0;

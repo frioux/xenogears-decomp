@@ -152,8 +152,8 @@ extern u8 g_WorldMapAreaNameString[];
 extern u8 g_WorldMapMode4AreaNameString[];
 extern WorldMapTileKindRow g_WorldMapTileKindTable[];
 extern WorldMapTileShapeAxis g_WorldMapTileShapeAxis[];
-extern s32 g_WorldMapGridAngle;
-extern s32 g_WorldMapGridShadePhase;
+extern s32 g_WorldMapWaveAngle;
+extern s32 g_WorldMapWavePhase;
 extern WorldMapTileShapeAxis g_WorldMapTileDiagonalAxes[2];
 extern WorldMapTileCell* g_WorldMapTileCellPointers[];
 extern s32 g_WorldMapTileShapeHalfAxis[];
@@ -228,7 +228,7 @@ void WorldMapFreeAreaNameString(void) {
     SystemStringFree(g_WorldMapAreaNameString);
 }
 
-s32 func_80092DF8(void) {
+s32 WorldMapInitMode4AreaNameString(void) {
     // The array-typed alias keeps one address register across the read-modify-write.
     extern u16 g_WorldMapMode4AreaNamePanelFlags[] __asm__("g_WorldMapAreaNamePanelFlags");
     u16 flags;
@@ -340,7 +340,7 @@ void WorldMapFreeMode4AreaNameString(void) {
 
 // Writes count shades of the 256-colour palette pSrc to pDst, each one a step nearer the tint
 // in pFactors. Colour 0 is the transparent one and is copied as it is.
-void func_800931D8(u8* pSrc, u8* pDst, s32 count, u8* pFactors) {
+void WorldMapBuildFadedCluts(u8* pSrc, u8* pDst, s32 count, u8* pFactors) {
     s32 i;
     s32 j;
     u32 t;
@@ -557,7 +557,7 @@ s32 WorldMapGetTilePlaneHeight(s32 x, s32 z) {
     return a.y << 3;
 }
 
-s32 func_80093A5C(s32 x, s32 z) {
+s32 WorldMapGetWaveHeight(s32 x, s32 z) {
     WorldMapTileZoneCell* pCell;
     WorldMapTileGridScratch* pScratch;
     s32 xa;
@@ -577,24 +577,24 @@ s32 func_80093A5C(s32 x, s32 z) {
     za = ((u32)z >> 19) % 8;
     z0 = za << 9;
 
-    angle = g_WorldMapGridAngle + x0;
-    phase = (rcos(g_WorldMapGridShadePhase + z0) << 4) >> 3;
+    angle = g_WorldMapWaveAngle + x0;
+    phase = (rcos(g_WorldMapWavePhase + z0) << 4) >> 3;
     WORLD_MAP_TILE_POS[0].vy = (rcos(angle) * phase >> 20) + (pCell[0].height * 8);
 
     xa = xa + 1;
     xa <<= 9;
-    angle = g_WorldMapGridAngle + xa;
-    phase = (rcos(g_WorldMapGridShadePhase + z0) << 4) >> 3;
+    angle = g_WorldMapWaveAngle + xa;
+    phase = (rcos(g_WorldMapWavePhase + z0) << 4) >> 3;
     WORLD_MAP_TILE_POS[1].vy = (rcos(angle) * phase >> 20) + (pCell[1].height * 8);
 
     za = za + 1;
     za <<= 9;
-    angle = g_WorldMapGridAngle + x0;
-    phase = (rcos(g_WorldMapGridShadePhase + za) << 4) >> 3;
+    angle = g_WorldMapWaveAngle + x0;
+    phase = (rcos(g_WorldMapWavePhase + za) << 4) >> 3;
     WORLD_MAP_TILE_POS[2].vy = (rcos(angle) * phase >> 20) + (pCell[9].height * 8);
 
-    angle = g_WorldMapGridAngle + xa;
-    phase = (rcos(g_WorldMapGridShadePhase + za) << 4) >> 3;
+    angle = g_WorldMapWaveAngle + xa;
+    phase = (rcos(g_WorldMapWavePhase + za) << 4) >> 3;
     WORLD_MAP_TILE_POS[3].vy = (rcos(angle) * phase >> 20) + (pCell[10].height * 8);
 
     subX = (u16)(x / 8);

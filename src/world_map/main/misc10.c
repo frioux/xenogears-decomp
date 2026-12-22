@@ -25,7 +25,7 @@ extern void WorldMapSetSpriteSetParent(s32 arg0, s32 arg1);
 extern void SpriteSetScale(void* pSprite, s16 scale);
 extern void WorldMapQueueZoneEntry(s32 arg0, s32* pVec, s32 arg2, s32 arg3);
 extern s32 WorldMapGetTilePlaneHeight(s32 x, s32 z);
-extern void func_80089580(void);
+extern void WorldMapUpdateTrailEntries(void);
 
 #define WORLD_MAP_PRIM_TEMPLATE_COUNT 0x100
 #define WORLD_MAP_PRIM_TEMPLATE_POOL_SIZE (WORLD_MAP_PRIM_TEMPLATE_COUNT * sizeof(POLY_FT4))
@@ -617,7 +617,7 @@ void WorldMapDeactivateSpriteGroup(s32 groupIndex) {
     }
 }
 
-void WorldMapClearGroupEntryFlag(s32 groupIndex) {
+void WorldMapExpireGroupTrailEntries(s32 groupIndex) {
     WorldMapTrailEntry* pEntry;
     s32 i;
     s32 j;
@@ -636,7 +636,7 @@ void WorldMapClearGroupEntryFlag(s32 groupIndex) {
 
 // color holds the active half of the flags word, then the colour; flags holds the live half, then
 // the colour step.
-void func_80089580(void) {
+void WorldMapUpdateTrailEntries(void) {
     SVECTOR unusedVec; // unused: retail's frame has the 8 bytes
     WorldMapTrailEntry* pEntry;
     WorldMapSprite* pSprite;
@@ -885,7 +885,7 @@ void WorldMapEmitSpriteTrailEntries(void) {
     storeLifeTimer:
         pSprite->lifeTimer = (high << 16) | low;
     }
-    func_80089580();
+    WorldMapUpdateTrailEntries();
 }
 
 
@@ -905,8 +905,8 @@ typedef struct {
 } WorldMapTrailScratch; // Size: 0xB4
 
 // Per trail sprite: the texture coordinates (u in the low byte) and position of its four corners.
-extern u16 D_8009AFF0[];
-extern SVECTOR D_8009B040[][4];
+extern u16 g_WorldMapTrailEntryUvs[];
+extern SVECTOR g_WorldMapTrailEntryQuads[][4];
 
 typedef struct {
     /* 0x00 */ u8 unk00[0x70];
@@ -925,7 +925,7 @@ extern void WorldMapWrapDeltaScaled(s32* pDelta);
 #define WORLD_MAP_TRAIL_SZ_MAX 0xC00
 
 // Draws the trail sprites: each entry's quad is scaled, rotated and moved into view, then textured.
-void func_80089C78(void) {
+void WorldMapDrawTrailEntries(void) {
     WorldMapTrailScratch* pScratch;
     WorldMapTrailEntry* pEntry;
     POLY_FT4* pPrim;
@@ -952,10 +952,10 @@ void func_80089C78(void) {
             RotMatrixZ(pEntry->angle, &pScratch->sprite);
         }
         ScaleMatrix(&pScratch->sprite, (VECTOR*)&pScratch->scale[0]);
-        pScratch->quad[0] = D_8009B040[pEntry->trailFlags.status.active][0];
-        pScratch->quad[1] = D_8009B040[pEntry->trailFlags.status.active][1];
-        pScratch->quad[2] = D_8009B040[pEntry->trailFlags.status.active][2];
-        pScratch->quad[3] = D_8009B040[pEntry->trailFlags.status.active][3];
+        pScratch->quad[0] = g_WorldMapTrailEntryQuads[pEntry->trailFlags.status.active][0];
+        pScratch->quad[1] = g_WorldMapTrailEntryQuads[pEntry->trailFlags.status.active][1];
+        pScratch->quad[2] = g_WorldMapTrailEntryQuads[pEntry->trailFlags.status.active][2];
+        pScratch->quad[3] = g_WorldMapTrailEntryQuads[pEntry->trailFlags.status.active][3];
         pScratch->wrap[0] = (pEntry->x >> 12) - camX;
         pScratch->wrap[2] = (pEntry->z >> 12) - camZ;
         WorldMapWrapDeltaScaled(pScratch->wrap);
@@ -992,10 +992,10 @@ void func_80089C78(void) {
                     pPrim->g0 = ((u8*)&pEntry->color)[1];
                     pPrim->b0 = ((u8*)&pEntry->color)[2];
                     pPrim->tpage = pEntry->tpage;
-                    *(u16*)&pPrim->u0 = D_8009AFF0[pEntry->trailFlags.status.active * 4 + 0];
-                    *(u16*)&pPrim->u1 = D_8009AFF0[pEntry->trailFlags.status.active * 4 + 1];
-                    *(u16*)&pPrim->u2 = D_8009AFF0[pEntry->trailFlags.status.active * 4 + 2];
-                    *(u16*)&pPrim->u3 = D_8009AFF0[pEntry->trailFlags.status.active * 4 + 3];
+                    *(u16*)&pPrim->u0 = g_WorldMapTrailEntryUvs[pEntry->trailFlags.status.active * 4 + 0];
+                    *(u16*)&pPrim->u1 = g_WorldMapTrailEntryUvs[pEntry->trailFlags.status.active * 4 + 1];
+                    *(u16*)&pPrim->u2 = g_WorldMapTrailEntryUvs[pEntry->trailFlags.status.active * 4 + 2];
+                    *(u16*)&pPrim->u3 = g_WorldMapTrailEntryUvs[pEntry->trailFlags.status.active * 4 + 3];
                     addPrim(&g_WorldMapRenderContext->pOt[0][pScratch->otz >> 4], (P_TAG*)pPrim);
                     pPrim++;
                 }
