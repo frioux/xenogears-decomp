@@ -1177,7 +1177,7 @@ s32 FieldGetModelFloorHeight(int actorIndex, FieldActorModelBounds* pBounds, int
 
     pScratch = (FieldPolyCheckScratch*)FieldAllocScratchpad(sizeof(FieldPolyCheckScratch));
     pCmd = (FieldModelCommandWord*)pBounds->pCommands;
-    pScratch->pVertices = ((SVECTOR**)pBounds->unk8)[0];
+    pScratch->pVertices = pBounds->pVertices;
     pScratch->sxyRef = (refX << 16) + refZ;
     pScratch->minHeight = FIELD_POLY_HEIGHT_NONE;
     pActorData = g_FieldActors[actorIndex].pActorData;

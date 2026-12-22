@@ -457,11 +457,12 @@ typedef struct {
 // Model space bounding box the actor's model data keeps a pointer to; the same
 // block holds the model's render command list below offset 0x20
 typedef struct {
-    /* 0x00 */ undefined8 unk0[0x6];
+    /* 0x00 */ undefined8 pad0[0x6];
     /* 0x06 */ u16 numCommands;
-    /* 0x08 */ undefined8 unk8[0x8];
+    /* 0x08 */ SVECTOR* pVertices;
+    /* 0x0C */ u32 pNormals;
     /* 0x10 */ u32* pCommands; // each word is (primitiveCount << 16 | opcode), then 2 words per primitive
-    /* 0x14 */ undefined8 unk14[0xC];
+    /* 0x14 */ undefined8 pad14[0xC];
     /* 0x20 */ SVECTOR min;
     /* 0x28 */ SVECTOR max;
 } FieldActorModelBounds; // Size: 0x30
