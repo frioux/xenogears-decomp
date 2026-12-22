@@ -16,7 +16,7 @@ extern volatile long g_InterruptStatusMasks[4];
 
 extern long g_InitPadFlag;
 extern u_char *g_pJoyDataRegister;
-extern u_long *D_8005641C;
+extern volatile u_long *D_8005641C; // I_STAT, then I_MASK
 extern u_long g_PadIntrEntry;
 extern u_long D_8005A204;
 extern u_long D_8005A208;
@@ -215,17 +215,17 @@ masked value itself (`andi v0,v0,1`), because the condition is known to be 0..1.
 Tried, all identical: nested if, if/else-if/else, goto, %2, `int ret` plus one
 return, do/while, `&&` bare and via a local, bitfield struct, inverted (two
 `return 0` then `return 1`), long/1L return type; also gcc-2.6.0 and -O2. */
+// The verifier of the pad interrupt entry: true when a vertical blank is both
+// enabled (I_MASK) and pending (I_STAT).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi", func_80040A4C);
 #else
 int func_80040A4C(void) {
-    u_long *pEntry = D_8005641C;
+    u_char pending = 0;
 
-    if ((pEntry[1] & 1) == 0)
-        return 0;
-    if (pEntry[0] & 1)
+    if ((D_8005641C[1] & 1) && (D_8005641C[0] & 1))
         return 1;
-    return 0;
+    return pending;
 }
 #endif
 

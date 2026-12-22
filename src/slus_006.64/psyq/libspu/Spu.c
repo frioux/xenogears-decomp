@@ -312,12 +312,10 @@ s32 _spu_Fr(s32 addr, s32 size) {
 void _spu_FsetRXX(u32 offset, u32 value, u32 mode)
 {
     if (mode == 0) {
-        volatile u16* pRegs = (volatile u16*)_spu_RXX;
-        pRegs[offset] = value;
+        _spu_RXX->raw[offset] = value;
     }
     else {
-        volatile u16* pRegs = (volatile u16*)_spu_RXX;
-        pRegs[offset] = value >> _spu_mem_mode_plus;
+        _spu_RXX->raw[offset] = value >> _spu_mem_mode_plus;
     }
 }
 

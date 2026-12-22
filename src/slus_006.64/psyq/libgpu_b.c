@@ -39,7 +39,7 @@ extern u_long *g_GpuDmaDpcr;
 
 extern u_char g_GpuOpcodeShadow[]; // one byte per GP0 command
 
-extern void _addque2(u_long *p, int x, int y, int w);
+extern int _addque2(void (*pFunc)(u_long *p0, u_long *p1), u_long *p, int n, u_long *arg);
 extern void GpuStartTimeout(void);
 extern int GpuCheckTimeout(void);
 extern u_long get_cs(s16 x, s16 y);
@@ -415,6 +415,6 @@ u_long GpuGetInfo(u_long value) {
     return *g_GpuGp0Port & 0xFFFFFF;
 }
 
-void siocons(u_long *p, int x, int y) {
-    _addque2(p, x, 0, y);
+int _addque(void (*pFunc)(u_long *p0, u_long *p1), u_long *p, u_long *arg) {
+    return _addque2(pFunc, p, 0, arg);
 }
