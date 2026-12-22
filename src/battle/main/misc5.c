@@ -469,13 +469,9 @@ void BattleByteRegSubImmClamp(BattleCommand **pCommand, u8 arg1) {
     pRow[p->operand1] = res;
 }
 // Second entry with the same effect.
-// gcc 2.6.0 (this unit's preset): the row must be indexed first so the
-// commutative multiply's operands stay in retail's order.
-extern u8 g_BattleSlotByteRegs[][0x40];
-
 void func_8007AA60(BattleCommand **pCommand, u8 arg1) {
+    u8 *pRow = g_BattleSlotRegs[arg1].byteRegs;
     BattleCommand *p = *pCommand;
-    u8 *pRow = g_BattleSlotByteRegs[arg1];
     s16 v = pRow[p->operand1] * p->operand2;
 
     if (v > 0xFF) {
@@ -513,4 +509,13 @@ void BattleByteRegXorImm(BattleCommand **pCommand, u8 arg1) {
     u8 *pRow = g_BattleSlotRegs[arg1].byteRegs;
 
     pRow[p->operand1] ^= p->operand2;
+}
+void BattleWordRegAddImmClamp(BattleCommand **p, u8 index) {
+    BattleCommand *pCmd = *p;
+    s32 value = g_BattleSlotRegs[index].wordRegs[pCmd->operand1] + ((pCmd->operand3 << 8) + pCmd->operand2);
+
+    if (value > 0xFFFF) {
+        value = 0xFFFF;
+    }
+    g_BattleSlotRegs[index].wordRegs[pCmd->operand1] = value;
 }
