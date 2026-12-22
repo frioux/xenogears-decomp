@@ -1253,100 +1253,96 @@ s32 func_801DE5CC(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
         g_DressingRoomItemQuantities[i] = 0;
     }
 
-    i = 0;
     count = page == 5;
-    if (limit != 0) {
-        do {
-            if (arg4 == 0) {
-                pAccessory = &g_Menu->pDressingRoom->pAccessoriesData[g_GameState.accessoryIDs[i]];
-                pWeapon = &g_Menu->pDressingRoom->pWeaponsData[g_GameState.weaponIDs[i]];
-            } else {
-                pGearWeapon = &g_Menu->pDressingRoom->pGearWeapons[g_GameState.gearWeaponsIds[i]];
-                pGearAccessory = &g_Menu->pDressingRoom->pGearAccessories[g_GameState.gearPartsIds[i]];
-            }
-            flag = 0;
-            if (arg4 == 0) {
-                switch (page) {
-                case 0:
-                    if (MenuAndBitMaskLsbFirst(pWeapon->equipFlags, g_Menu->pManager->currentCharacterIDs[arg0]) != 0
-                        && pWeapon->equipGroup < 5 && g_GameState.weaponIDs[i] < 0x32) {
-                        flag = 1;
-                    }
-                    break;
-                case 1:
-                case 2:
-                case 3:
-                case 4:
-                    if (MenuAndBitMaskLsbFirst(pWeapon->equipFlags, g_Menu->pManager->currentCharacterIDs[arg0]) != 0
-                        && pWeapon->equipGroup == pSlotWeapon->equipGroup && g_GameState.weaponIDs[i] >= 0x32) {
-                        flag = 1;
-                    }
-                    break;
-                case 5:
-                    if (MenuAndBitMaskLsbFirst(pAccessory->equipFlags, g_Menu->pManager->currentCharacterIDs[arg0]) != 0) {
-                        if (pAccessory->equipGroup == 0) {
-                            flag = 1;
-                        } else if (slotGroup & pAccessory->equipGroup) {
-                            flag = 1;
-                        } else if ((groupMask & pAccessory->equipGroup) == 0) {
-                            flag = 1;
-                        }
-                    }
-                    break;
+    for (i = 0; i < limit; i++) {
+        if (arg4 == 0) {
+            pAccessory = &g_Menu->pDressingRoom->pAccessoriesData[g_GameState.accessoryIDs[i]];
+            pWeapon = &g_Menu->pDressingRoom->pWeaponsData[g_GameState.weaponIDs[i]];
+        } else {
+            pGearWeapon = &g_Menu->pDressingRoom->pGearWeapons[g_GameState.gearWeaponsIds[i]];
+            pGearAccessory = &g_Menu->pDressingRoom->pGearAccessories[g_GameState.gearPartsIds[i]];
+        }
+        flag = 0;
+        if (arg4 == 0) {
+            switch (page) {
+            case 0:
+                if (MenuAndBitMaskLsbFirst(pWeapon->equipFlags, g_Menu->pManager->currentCharacterIDs[arg0]) != 0
+                    && pWeapon->equipGroup < 5 && g_GameState.weaponIDs[i] < 0x32) {
+                    flag = 1;
                 }
-            } else {
-                switch (page) {
-                case 0:
-                    if (MenuAndBitMaskLsbFirst32(pGearWeapon->equipFlags, g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].gearId) != 0
-                        && pGearWeapon->equipGroup < 5 && g_GameState.gearWeaponsIds[i] < 0x32) {
-                        flag = 1;
-                    }
-                    break;
-                case 1:
-                case 2:
-                case 3:
-                case 4:
-                    if (MenuAndBitMaskLsbFirst32(pGearWeapon->equipFlags, g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].gearId) != 0
-                        && pGearWeapon->equipGroup == pSlotGearWeapon->equipGroup && g_GameState.gearWeaponsIds[i] >= 0x32) {
-                        flag = 1;
-                    }
-                    break;
-                case 5:
-                    if (MenuAndBitMaskLsbFirst32(pGearAccessory->equipFlags, g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].gearId) != 0) {
-                        if (pGearAccessory->equipGroup == 0) {
-                            flag = 1;
-                        } else if (slotGroup & pGearAccessory->equipGroup) {
-                            flag = 1;
-                        } else if ((groupMask & pGearAccessory->equipGroup) == 0) {
-                            flag = 1;
-                        }
-                    }
-                    break;
+                break;
+            case 1:
+            case 2:
+            case 3:
+            case 4:
+                if (MenuAndBitMaskLsbFirst(pWeapon->equipFlags, g_Menu->pManager->currentCharacterIDs[arg0]) != 0
+                    && pWeapon->equipGroup == pSlotWeapon->equipGroup && g_GameState.weaponIDs[i] >= 0x32) {
+                    flag = 1;
                 }
+                break;
+            case 5:
+                if (MenuAndBitMaskLsbFirst(pAccessory->equipFlags, g_Menu->pManager->currentCharacterIDs[arg0]) != 0) {
+                    if (pAccessory->equipGroup == 0) {
+                        flag = 1;
+                    } else if (slotGroup & pAccessory->equipGroup) {
+                        flag = 1;
+                    } else if ((groupMask & pAccessory->equipGroup) == 0) {
+                        flag = 1;
+                    }
+                }
+                break;
             }
+        } else {
+            switch (page) {
+            case 0:
+                if (MenuAndBitMaskLsbFirst32(pGearWeapon->equipFlags, g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].gearId) != 0
+                    && pGearWeapon->equipGroup < 5 && g_GameState.gearWeaponsIds[i] < 0x32) {
+                    flag = 1;
+                }
+                break;
+            case 1:
+            case 2:
+            case 3:
+            case 4:
+                if (MenuAndBitMaskLsbFirst32(pGearWeapon->equipFlags, g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].gearId) != 0
+                    && pGearWeapon->equipGroup == pSlotGearWeapon->equipGroup && g_GameState.gearWeaponsIds[i] >= 0x32) {
+                    flag = 1;
+                }
+                break;
+            case 5:
+                if (MenuAndBitMaskLsbFirst32(pGearAccessory->equipFlags, g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].gearId) != 0) {
+                    if (pGearAccessory->equipGroup == 0) {
+                        flag = 1;
+                    } else if (slotGroup & pGearAccessory->equipGroup) {
+                        flag = 1;
+                    } else if ((groupMask & pGearAccessory->equipGroup) == 0) {
+                        flag = 1;
+                    }
+                }
+                break;
+            }
+        }
 
-            if (flag != 0) {
-                if (arg4 == 0) {
-                    if (page != 5) {
-                        g_DressingRoomItemIds[count] = g_GameState.weaponIDs[i];
-                        g_DressingRoomItemQuantities[count] = g_GameState.weaponQuantities[i];
-                    } else {
-                        g_DressingRoomItemIds[count] = g_GameState.accessoryIDs[i];
-                        g_DressingRoomItemQuantities[count] = g_GameState.accessoryQuantities[i];
-                    }
+        if (flag != 0) {
+            if (arg4 == 0) {
+                if (page != 5) {
+                    g_DressingRoomItemIds[count] = g_GameState.weaponIDs[i];
+                    g_DressingRoomItemQuantities[count] = g_GameState.weaponQuantities[i];
                 } else {
-                    if (page != 5) {
-                        g_DressingRoomItemIds[count] = g_GameState.gearWeaponsIds[i];
-                        g_DressingRoomItemQuantities[count] = g_GameState.gearWeaponsQty[i];
-                    } else {
-                        g_DressingRoomItemIds[count] = g_GameState.gearPartsIds[i];
-                        g_DressingRoomItemQuantities[count] = g_GameState.gearPartsQty[i];
-                    }
+                    g_DressingRoomItemIds[count] = g_GameState.accessoryIDs[i];
+                    g_DressingRoomItemQuantities[count] = g_GameState.accessoryQuantities[i];
                 }
-                count++;
+            } else {
+                if (page != 5) {
+                    g_DressingRoomItemIds[count] = g_GameState.gearWeaponsIds[i];
+                    g_DressingRoomItemQuantities[count] = g_GameState.gearWeaponsQty[i];
+                } else {
+                    g_DressingRoomItemIds[count] = g_GameState.gearPartsIds[i];
+                    g_DressingRoomItemQuantities[count] = g_GameState.gearPartsQty[i];
+                }
             }
-            i++;
-        } while (i < limit);
+            count++;
+        }
     }
 
     pWorkspace = HeapAlloc(0x3F6, 0);
