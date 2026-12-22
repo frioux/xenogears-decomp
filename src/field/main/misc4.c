@@ -1000,20 +1000,17 @@ extern u_short D_800ADE30[]; // X0,Z0 -> X3,Z3 positions per direction
 extern u_char D_800ADE70[];  // U0,V0 -> U3,V3s per direction
 extern Quad D_800B0FEC[];
 
-// 85.70%, 548 bytes vs 560, without the empty do-while the old body had before setRGB0 (87.53%, a
-// probe). Retail walks a quad pointer and a poly pointer 0x70 apart plus two walkers each into the
-// position and uv tables. Indexing D_800B0FEC[i] (73-79%), pointer locals for the tables (63-75%)
-// and setting the pointers in the for header do not give that set of induction variables.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007A5C4);
-#else
 void func_8007A5C4(void) {
     int i;
     Quad* pQuad;
     POLY_FT4* pPoly;
+    POLY_FT4* pNextPoly;
 
-    for (i = 0, pPoly = D_800B0FEC[0].polys; i < 4; i++, pPoly = (POLY_FT4*)((u8*)pPoly + sizeof(Quad))) {
-        pQuad = (Quad*)((u8*)pPoly - sizeof(SVECTOR) * 4);
+    for (i = 0; i < 4; i++) {
+        pQuad = &D_800B0FEC[i];
+        pPoly = &D_800B0FEC[i].polys[0];
+        pNextPoly = &D_800B0FEC[i].polys[1];
+
         SetPolyFT4(pPoly);
         pQuad->vertices[0].vx = D_800ADE30[i * 8 + 0];
         pQuad->vertices[0].vy = 0;
@@ -1039,16 +1036,9 @@ void func_8007A5C4(void) {
         pPoly->tpage = GetTPage(0, 2, 0x280, 0x1C0);
         pPoly->clut = GetClut(0x100, 0xF2);
 
-        pPoly[1] = pPoly[0];
+        *pNextPoly = *pPoly;
     }
 }
-#endif
-
-
-
-
-
-
 
 extern SVec4 g_FieldTableQuadVertexXs[]; // X0 -> X3 positions
 extern SVec4 g_FieldTableQuadVertexZs[]; // Y0 -> Y3 positions

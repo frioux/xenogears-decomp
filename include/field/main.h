@@ -132,7 +132,7 @@ typedef struct {
 typedef struct {
     short isRandomEncountersEnabled;
     short angle; // Script control angle, added to a walkmesh material angle
-    short controllerBtnMask;
+    u_short controllerBtnMask;
 } FieldControl;
 
 extern FieldControl g_FieldControl;

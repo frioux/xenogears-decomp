@@ -7,6 +7,7 @@
 #include "field/effects.h"
 #include "field/graphics.h"
 #include "field/particles.h"
+#include "field/stream.h"
 #include "system/archive.h"
 #include "system/controller.h"
 #include "main/game.h"
@@ -74,7 +75,7 @@
 #define FIELD_SAVED_FRAMEBUFFER_VRAM_X 0x200
 #define FIELD_SAVED_FRAMEBUFFER_HEIGHT 0x80
 
-// g_FieldStreamId value when the field is not playing a streamed sequence
+// FieldStream::id value when the field is not playing a streamed sequence
 #define FIELD_STREAM_ID_NONE 0xFF
 
 // Stream frames the text segment is shown on, the frame it stops drawing text
@@ -907,9 +908,8 @@ void FieldFreeParticlePrimitives(void) {
 
 extern int g_FieldStreamPlayerInitialized;
 extern int g_FieldMode;
-extern u_short g_FieldStreamRgb24;
 extern int D_801D68B4;
-extern void func_801D3538(int, int, int, int, int, int, int);
+extern void func_801D3538(int, int, int, int, int, int, u16);
 
 void FieldInitializeStreamPlayer(void) {
     HeapChangeCurrentUser(HEAP_USER_MASA, NULL);
@@ -918,7 +918,7 @@ void FieldInitializeStreamPlayer(void) {
     } else {
         D_801D68B4 = 0;
     }
-    func_801D3538(SCREEN_WIDTH, SCREEN_HEIGHT, 0x80, 0x10, 0x20, 0x800, g_FieldStreamRgb24);
+    func_801D3538(SCREEN_WIDTH, SCREEN_HEIGHT, 0x80, 0x10, 0x20, 0x800, g_FieldStream.rgb24);
     g_FieldStreamPlayerInitialized = 0;
     HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
 }
@@ -942,25 +942,14 @@ void FieldSelectStreamRenderContext(u_short arg0, int arg1, u_short arg2) {
     if (g_FieldMode == FIELD_MODE_PLAIN && g_FieldStreamTextSegmentActive == 0) {
         DrawSync(0);
         g_FieldCurRenderContext = &g_FieldRenderContexts[g_FieldFrameBufferIndex];
-        // Read as signed here, unsigned in FieldInitializeStreamPlayer, matching the original loads
-        if (*(s16*)&g_FieldStreamRgb24 == 1) {
+        if (g_FieldStream.rgb24 == 1) {
             g_FieldRenderContexts[g_FieldFrameBufferIndex & 1].dispEnv.isrgb24 = 1;
         }
     }
 }
 
 extern s32 g_FieldStreamFlags;
-extern s16 g_FieldStreamFileIndex;
-extern u16 g_FieldStreamImageX1;
-extern u16 g_FieldStreamImageY1;
-extern u16 g_FieldStreamImageX2;
-extern u16 g_FieldStreamImageY2;
-extern u16 D_800C3A2A;
-extern u16 g_FieldStreamFrameBase;
-extern u16 g_FieldStreamTotalFrames;
-extern u16 g_FieldStreamLoopPlayback;
-extern s16 g_FieldStreamId;
-extern void func_801D37CC(int, int, int, int, int, int, int, int, int, int, int, int, FieldRenderContextCallback);
+extern void func_801D37CC(int, int, int, int, int, int, u16, int, int, int, int, int, FieldRenderContextCallback);
 
 void FieldPlayStreamedSequence(void) {
     int nMode;
@@ -970,11 +959,11 @@ void FieldPlayStreamedSequence(void) {
     if (g_FieldStreamPlayerInitialized == 0) {
         ArchiveSetIndex(ARCHIVE_DIR_MOVIES, 1);
         nMode = 1;
-        if (g_FieldStreamId != FIELD_STREAM_ID_NONE || (g_FieldStreamFlags & 0x40)) {
+        if (g_FieldStream.id != FIELD_STREAM_ID_NONE || (g_FieldStreamFlags & 0x40)) {
             nMode = 3;
         }
-        func_801D37CC(g_FieldStreamFileIndex + 2, D_800C3A2A, g_FieldStreamFrameBase, g_FieldStreamTotalFrames, 1, nMode,
-            g_FieldStreamLoopPlayback, g_FieldStreamImageX1, g_FieldStreamImageY1, g_FieldStreamImageX2, g_FieldStreamImageY2, SCREEN_HEIGHT, FieldSelectStreamRenderContext);
+        func_801D37CC(g_FieldStream.fileIndex + 2, g_FieldStream.unkA, g_FieldStream.frameBase, g_FieldStream.totalFrames, 1, nMode,
+            g_FieldStream.loopPlayback, g_FieldStream.imageX1, g_FieldStream.imageY1, g_FieldStream.imageX2, g_FieldStream.imageY2, SCREEN_HEIGHT, FieldSelectStreamRenderContext);
         ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
     }
     HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
@@ -1299,7 +1288,6 @@ void FieldRunStreamedSequence(void) {
     RenderContext* pRenderContext;
     void* pImage;
     void* pStreamData;
-    s16* pStreamInfo;
     s32 nSize;
     s32 nStreamSize;
     s32 nSuppressStateChange;
@@ -1314,7 +1302,7 @@ void FieldRunStreamedSequence(void) {
     g_FieldStreamTextSegmentActive = 0;
     FieldWaitForArchiveAndFrameSync();
     ArchiveSetIndex(ARCHIVE_DIR_MOVIES, 0);
-    ArchiveCdSeekOrPause(g_FieldStreamFileIndex);
+    ArchiveCdSeekOrPause(g_FieldStream.fileIndex);
     ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
     FieldWaitForArchiveAndFrameSync();
 
@@ -1364,7 +1352,6 @@ void FieldRunStreamedSequence(void) {
         FieldStepStreamPlayback(3);
     } while (g_FieldStreamFramePending != 0);
 
-    pStreamInfo = (s16*)&g_FieldStreamLoopPlayback;
     while (1) {
         switch (g_FieldMode) {
             case FIELD_MODE_PLAYBACK:
@@ -1422,9 +1409,7 @@ void FieldRunStreamedSequence(void) {
         if (g_FieldMode == FIELD_MODE_STEP && g_FieldScriptCounter != 0) {
             break;
         }
-        // The stream state words: g_FieldStreamTotalFrames sits six words below
-        // g_FieldStreamLoopPlayback, and the original reaches it off the same base
-        if (pStreamInfo[0] == 0 && g_FieldStreamFramePosition >= ((u16*)pStreamInfo)[-6]) {
+        if (g_FieldStream.loopPlayback == 0 && g_FieldStreamFramePosition >= g_FieldStream.totalFrames) {
             break;
         }
     }
@@ -1491,7 +1476,7 @@ void FieldRunStreamedSequence(void) {
         g_FieldScriptFadeMode = 1;
     }
     FieldStopSedsPlayback();
-    g_FieldStreamId = FIELD_STREAM_ID_NONE;
+    g_FieldStream.id = FIELD_STREAM_ID_NONE;
     g_FieldMode = FIELD_MODE_PLAIN;
     g_FieldStreamPlayerInitialized = -1;
 }
@@ -1649,132 +1634,23 @@ void FieldUpdateSpriteSheetPrims(void) {
     g_FieldSpriteAnimFrame++;
 }
 
-// PARKED 85.21% - 784 bytes / 196 insns against retail's 772 / 194 (0x800A8BA4 - 0x800A8EAC).
-// Round 495: re-measured live twice. (a) The stored body is still the best known: 85.21 / 784 / 196.
-// (b) The one lead round 454 left unmeasured - spelling the quad table with its real name
-// g_FieldSpriteSheetQuads (0x800AEF14) instead of D_800AEF16 (its +2, in u_short units), so all four
-// record fields are non-negative offsets: SAME code and SAME size, 85.19% (the 0.02 is
-// only the reloc symbol name - retail names D_800AEF16 and both link to the same bytes). Kept below
-// because it is the realistic spelling and matches the matched FieldSetSpriteUVs next door; retail's
-// two preheader bases (0x800AEF16 and 0x800AEF10, its -6) come out either way - ours hoists
-// g_FieldSpriteSheetQuads+2 into the same address.
-// THE CAUSE IN THE ROUND-454 NOTE IS WRONG, and the correction is the useful part: "the original had no
-// register to give a giv" is not the mechanism. tools/scripts/probe_misc5_giv.c (cc1_probe.sh with this
-// unit's real cc1) reproduces the three-base quad access over a biv, and cc1 makes POINTER givs even
-// with all nine callee-saved registers already used inside the loop and even with ONE use of the product
-// (ProbeGivFew emits addu $17,$17,8 / lhu $2,0($17)). loop.c allocates givs before global.c ever sees
-// the pressure, so retail's recomputed sll $s2,3 cannot come from a plain nQuad * 4 index at all: the
-// original must have had something that stops the mult giv, and the counter retail leaves alive in $s2
-// (used only by its own products) is exactly what a reduced body cannot keep. So residual 1 is not a
-// spelling question - do not spend another lane on index spellings before solving that.
-// Residual 2 (three of the five FieldClampPolyFT4UVs stack stores sunk into case 0's body where retail
-// has them in the one shared tail) is downstream of residual 1, the same register shift; the call
-// argument list itself is already retail's, verified instruction by instruction.
-// Settled facts: 0x6D POLY_FT4 prims (HeapAlloc(FIELD_SPRITE_POLY_COUNT * sizeof(POLY_FT4)) = 0x1108
-// twice); the quad record is four u_short (x, y, rectIndex, flags), flags read twice at
-// g_FieldSpriteSheetQuads[nQuad * 4 + 1] (ABR = (flags >> 4) and 0xF, UV orientation = flags and 0xF,
-// cases 0-3, no default); the rect record is x, y, w, h at g_FieldSpriteSheetRects (0x800AEB68), read
-// through the pRect = D_800AEB6C local (a measured win: lhu a3,-4(t0) for x, 0/2 for w and h) plus
-// D_800AEB6A for y, which retail re-forms with its own lui/addiu inside the loop; nABR stays live
-// across the loop in a callee-saved register; *pPolyNext = *pPoly is the last statement and gives the
-// 2x unrolled 0x28-byte copy. Presets ruled out: gcc-2.6.0 85.46, gcc-2.7.2-cdk 83.45. Permuter round
-// 440 found only wrong code (it overwrote the quad counter) - rejected.
-// Round 571 (fresh clone, re-measured live): 85.19 / 784 bytes / 196 insns against retail 772 / 194. The 85.21 in the round-495 note is the D_800AEF16 spelling of the same body - identical code, the 0.02 is the reloc name only. Residual is single-caused and the diff is 154 lines of fallout from it: ours reduces the quad base to a pointer giv (extra addiu s1/s4/s2, 8 in the latch, no sll) where retail recomputes sll s2,3 twice per iteration and adds three bases off s7 = D_800AEF10, so the register set, the three stack stores sunk into case 0 and the loop-tail offsets all shift. -O1 61.76, and the round-495 note already rules out 2.6.0 (85.46) and cdk (83.45); its probe evidence says a plain nQuad * 4 index always gets a giv, so the next attempt has to explain why retail's recompute survives strength reduction, not restate the index. Best lead found this round: lever g-invariant-addend-keeps-mul (an invariant additive term in the index keeps the multiply alive because the giv becomes a sum of two induction quantities) - nobody has looked for the invariant addend retail's quad index would need (nQuad starts at 0 here, so it is not the obvious `+ start`).
-// Round 582 (fresh clone): old body re-measured live at 85.19 / 784 / 196, unchanged. m2c_draft printed
-// the same structure it always had (`var_s2 * 8 + &D_800AEF16`), so there was nothing to port.
-// THE MULT GIV IS DODGED AFTER ALL - lever g-qimode-index-blocks-the-mult-giv does apply here, and the
-// round-495 note's "circularity" is only about spellings that keep nQuad an s32: declaring the counter
-// `u8 nQuad` (or `s16 nQuad`, same score and size) makes loop.c refuse the `nQuad * 4` mult giv, and the
-// diff's address shapes become retail's own: `sll a2,s2,0x3` + three `addu` off the quad base, then
-// `sll v1,v1,0x3` + three `addu` off D_800AEB6C, `lhu a3,-4`. 85.19 -> 86.51 percent, 796 bytes / 199
-// insns against retail 772 / 194 (was 784 / 196). The body below is that one. Its residual is the price
-// of the kill - `andi a2,s2,0xff` before the sll, which retail does not have (so retail's counter is not
-// a narrow type) - plus ~4 more insns of fallout (the D_800AEB6A read still goes through $at rather than
-// retail's `addu v0,v0,t3`, and the three case-0 stack stores are not sunk). Next attempt starts HERE and
-// has to kill the giv without the andi: a copy of the counter at ONE index site only (levers
-// a-loaded-byte-in-its-own-local-breaks-an-index-cse / g-power-of-2-mult-giv...) is the untested form.
-// -fno-strength-reduce DIAGNOSTIC (throwaway build.ninja edit, restored): the givs go and the quad shapes
-// are retail's, but the poly pointer's own `i * 0x28` giv goes too, so the body is 84.48 / 780 / 195;
-// with a source byte-offset accumulator for the polys (`nPolyOffset += sizeof(POLY_FT4)`) it is 87.07 /
-// 788 / 197. NOT SHIPPABLE as a preset: under the flag 10 of this unit's 35 matched C functions drop
-// below 100 (FieldZoomFadeEffectInitialize 63.57, FieldZoomFadeEffectUpdate 77.20,
-// FieldInitializeParticlePrimitives 84.18, FieldZoomFadeEffectSetPolygonColor 85.71,
-// FieldUpdateSpriteSheetPrims 86.71, FieldSaveFramebuffers 88.50, FieldSetVRAMTextureSemiTrans 90.62,
-// FieldImageConvert24BitTo15Bit 91.76, FieldAddParticlePrims 95.79, FieldUnloadSceneAndFade 99.98), so
-// PRESET_NO_STRENGTH_REDUCE is dead for field/main/misc5 - do not propose it again on this unit.
-// The body keeps a byte-offset accumulator for the two poly pointers (identical code to
-// `&g_FieldSpritePolys[0][i]` under the unit flags, 85.21 vs 85.19, and load-bearing under the flag), so
-// it is ROUGH at those two lines: the honest spelling is the array subscript.
-// PARKED 92.01% - 772 bytes / 193 insns against retail's 772 / 194: SIZE-EXACT, and the loop latch, the eight vertex stores, the clamp argument list and both switch shapes now match retail instruction for instruction (the remaining 135 differing lines are register names plus the three residuals below).
-// ROUND 583 FOUND THE PARK WAS WRONG CODE in its last two clamp arms: retail's shared tail stores a2 into 0x10(sp), and a2 is the SAME register as its second argument, so every arm passes the UV rect as (u0, v0, u1, v0, u0, v1, u1, v1) - cases 2 and 3 pass nSrcY + nH - 1 as the fifth argument where the old body passed nSrcY - 1. With that fixed, gcc full-cross-jumps all four arms into retail's single 5-store tail. Also moved nQuad++ before nPolyOffset += sizeof(POLY_FT4) so the lattice order is retail's (its addiu s1,s1,40 is the bnez delay slot). 86.51 -> 92.01. Lesson: check a park's argument list against the shared tail's register reuse before trusting its percentage.
-// Residual 1, two andi on the quad index: the price of the u8 nQuad that lever g-qimode-index-blocks-the-mult-giv uses to stop the mult giv. Retail has NEITHER the andi NOR an sltiu test, so per that lever's own judge rule retail's counter was not narrow, and the honest s32 body pays the giv (measured 90.55 / 760 / 190, three addiu sN,sN,8 pointer givs and no sll).
-// Residual 2, D_800AEB6A[nRect] goes through $at instead of retail's lui/addiu into t3 + addu reused across all four rect reads. Reading y off the shared pRect base instead (pRect[nRect - 1]) scores 93.72 but is 764 bytes, 8 short, so it cannot be retail's spelling.
-// Residual 3, three register swaps with no instruction difference: the flags base vs the x/y/rect base (retail s8/s7, ours s7/s6) and polycopy vs the rect table (retail s6/s5, ours s5/s6), plus a0/v1 and t0/t1 in the quad and rect loads.
-// No dlabel data in the stub (convertible.py: linkable). Presets: 2.6.0 85.46 and cdk 83.45 were measured on the OLD body; the only preset question left is whether any compiler emits retail's sll without the andi, and the g-qimode lever says no.
-// ROUND 630 (fresh clone): un-parked and re-measured live at 92.01 / 772 bytes (size-exact), unchanged. Three measured attempts this round, all aimed at residual 1+2 (the two andi from the u8 counter, and D_800AEB6A's $at form): (a) pRectY pointer local for the y read (`pRectY = D_800AEB6A; nSrcY = pRectY[nRect];`) - NO CHANGE, 92.01 identical code: gcc 2.7.2 folds symbol+reg back into its symbolic addressing mode, so a pointer local can never produce retail's la-into-t3, the address has to reach the add as an opaque integer value, which is ROUGH; (b) int nQuad plus two base pointer locals pQuadRect = &g_FieldSpriteSheetQuads[-2] / pQuadFlags = &g_FieldSpriteSheetQuads[1] (retail's s7/s8 pair) - 87.05 / 732 bytes / 183 insns, the mult giv comes back exactly as the 90.55 measurement said; (c) u8 nQuad plus the same two base locals - 91.41 / 764 / 191, i.e. the base-pointer pair alone COSTS 2 insns, so the park's single g_FieldSpriteSheetQuads spelling is the better one. NEW STRUCTURAL FACT: retail's rect block is 19 insns (sll, THREE addu off the w base for the three reads, lui+addiu la into t3, 3 lhu, sll, three addu off the w base, addu idx+base for y, 4 lhu) against our 17 - retail does NOT CSE its three identical `addu s5+v0` and its y base is a full la used as a value, so the last 2 insns of the size are unreachable from any typing of the reads; combined with the 2 andi that is why this body cannot be closed by spelling (measured, not assumed).
-// ROUND 659 (fresh clone, redo lane): un-parked and re-measured live at 92.01 / 772 bytes / 193 insns (size-exact), unchanged. Two new
-// measured attempts, both aimed at residual 1 (the two andi): (a) the loop.c goto form (`if (i < FIELD_SPRITE_POLY_COUNT) { scan: ...;
-// i++; if (i < FIELD_SPRITE_POLY_COUNT) goto scan; }`) with an honest `int nQuad` - no NOTE_INSN_LOOP_BEG, so loop.c neither makes the
-// mult giv NOR hoists the three symbol bases: the andi and the giv are BOTH gone and the quad/rect addresses take retail's `sll + addu`
-// shapes, but every base is re-formed in the loop through $at: 84.85 / 756 / 189. (b) the same goto form with the two quad bases hoisted
-// by the SOURCE (`pQuad = &g_FieldSpriteSheetQuads[-2]; pQuadFlags = &g_FieldSpriteSheetQuads[1];`): 91.79 / 756 / 189 - retail's
-// per-iteration sll with NO andi is reachable after all, but the body is 16 bytes short: cse folds retail's three identical
-// `addu base,idx` sums into one addu plus three displacements (4 insns) and our D_800AEB6A read is one insn shorter than retail's in-loop
-// la. So retail's six duplicate adds are a post-cse (reload or loop.c) artifact no spelling reproduces, and the size-exact 92.01 body
-// that pays the two andi stays the best. Do not re-run the goto form: it trades the andi for a 16-byte hole.
-// ROUND 679 (redo lane): re-measured live at 92.01% / 772 bytes / 193 insns. THE 'SIZE-EXACT' CLAIM IN EVERY NOTE BELOW IS WRONG: retail is 0x800A8BA4..0x800A8EAC = 0x308 = 776 bytes / 194 insns, so the park is 4 bytes SHORT (one instruction) and can never link. The size ledger, reconciled instruction by instruction this round: park = retail - 1 (the y read is lui/addu/at + lhu instead of lui/addiu/la + addu + lhu), - 2 (cse merges retail's THREE identical 'addu pRect+nRect' into one add plus three displacements), + 2 (the two andi the u8 counter pays for). Retail's redundant triple add is POST-CSE (three byte-identical instructions in one basic block with no store between them - cse1 cannot emit that), so it is not reachable from any source spelling; the park's arithmetic is otherwise retail's own. New measurements this round on the CURRENT body (not the 85% one the old notes screened): -G0 92.01 identical, gcc-2.6.0 90.32, gcc-2.7.2-cdk compile-fails, -O3 compile-fails. Also read the exact register rotation for the next lane: both bodies save ra+fp+s0-s7 and use the same NINE values (pPoly s0, poly offset, nQuad, loop counter, nABR, pRect base, polycopy, quad base, flags base), so the diff's 135 lines are one cyclic shift of that set - retail [fp=flags, s7=quad, s6=polycopy, s5=pRect], ours [fp=pRect, s7=flags, s6=quad, s5=polycopy] - not a missing value. Park stands: closed by the andi/cse ledger above, not by a spelling nobody tried.
-// BODY BELOW: best known, 92.01% / 772 bytes / 193 insns against retail's 776 / 194 (0x800A8BA4..0x800A8EAC =
-// 0x308) - one instruction SHORT, so it cannot link as C; only the parking keeps the unit's bytes.
-// ROUND 700 (park lane): un-parked and re-measured live at 92.01 / 772 / 193, unchanged; no spelling tried, on purpose.
-// The residual is closed by two entries in tools/rounds/levers.md, not by a spelling nobody tried:
-//  - the two / three duplicate `addu base,idx` per iteration (retail re-forms them, we cse them to one) is exactly
-//    lever a-duplicated-source-level-sum-is-folded-before-loop-c-sees-it: for a source-level `base + offset` cse1
-//    folds the sum before loop.c runs and -fno-rerun-cse-after-loop / -fno-strength-reduce leave the body
-//    byte-identical (measured there on field/main/main FieldLoadUITextures and twice more in this repo).
-//  - the y read's la-into-a-register shape is lever a-pointer-local-to-a-scalar-global-always-folds: a pointer
-//    local to a symbol folds unless the BASE OBJECT is declared with a struct type, and here the rect table's
-//    u_short spelling (g_FieldSpriteSheetRects, 0x800AEB68) is shared with the already-matched FieldSetSpriteUVs
-//    above, so retyping it is out of bounds for this function (it would move a matched neighbour). None of the
-//    other levers apply: -G0 92.01 identical, 2.6.0 90.32, cdk and -O3 do not compile the body (round 679).
-// ROUND 720 (park lane): the round-700 note's "merged duplicate adds" verdict was WRONG, and so was the
-// `a-duplicated-source-level-sum-is-folded` reading of it: what makes cse fold the rect block is the pRect
-// POINTER LOCAL, not the arithmetic. Retail writes the rect table's SYMBOL at each use, and so does the
-// already-matched FieldSetSpriteUVs just above (`nY = D_800AEB6A[nRect]; nW = D_800AEB6C[nRect];`), so the
-// honest spelling is the symbol; with `pRect` dropped, gcc emits retail's THREE `addu base,idx` off the rect
-// base (and the quad block already had its three). 92.01 / 772 / 193 -> 94.71% / 788 bytes / 197 insns, 83
-// differing lines (from 135). Retail is 776 / 194, so the body is now 3 insns OVER, ledgered exactly:
-//   +2 the two `andi 0xff` the u8 nQuad pays (retail's counter is masked nowhere),
-//   +2 the srcX read: `D_800AEB6C[nRect - 2]` folds its -2 into a SYMBOL (la D_800AEB68, 2 insns) where retail
-//      keeps it as the -4 displacement off its 6C base, so we carry one extra own-symbol la pair,
-//   -1 the y read goes through `$at` (lui at / addu at,at,v0 / lhu %lo(at), 3 insns) where retail la's
-//      D_800AEB6A into t3 and does `addu v0,v0,t3` (4). Both are one read each, and the -1 half is the ROUGH
-//      cast-and-offset form the earlier notes measured; the +2 half wants the y base as a VALUE while srcX
-//      wants it as a DISPLACEMENT, which no one spelling of the same table reaches.
-// Measured this round on the 94.71 body: a `u_short* pRect` local for the srcX read ALONE 93.55 / 796 / 199
-// (gcc then splits BOTH rect symbols, la 6C and la 6E), and `nH = D_800AEB6E[nRect]` 92.72 / 792 / 198.
-// Presets re-screened this round on the live body: gcc-2.7.2-cdk 89.94, cdk -G0 86.74, unit flags with -G0
-// 92.01 identical, so the preset is not the answer either (-O3/cdk had been 'compile fails' on the older body).
-// To reach 776 exactly three things must all land at once: no andi (an int counter costs the mult giv, measured
-// 87.05 / 732 / 183), srcX as a -4 displacement, and the y read as an la+addu - the first and third have each
-// been measured unreachable in isolation, so this stays parked at 94.71. Below 99%, so no permuter run.
-// ROUND 729 (park lane): un-parked and re-measured live at 94.71 / 788 bytes / 197 insns (retail 776 / 194); three measured attempts, none a new best, so the body below is unchanged. (1) lever g-source-local-holding-the-doubled-index applied with a source int local for the product, both placements: `int quadIndex = nQuad * 4;` after SetPolyFT4 with the u8 counter is 92.62 / 800 / 200 (the local itself becomes a biv - two extra `addiu sN,sN,8` latches), and `int nQuad` + the same local as the loop body's FIRST statement is 90.93 / 776 / 194 - SIZE-EXACT with retail but 136 differing lines, because the givs come back (s2/s4 stepped by 8, no per-iteration sll) and the register set shifts; so that lever does not transfer to a product that is also a symbol address in this unit. (2) the y read moved onto the srcX base symbol (`nSrcY = g_FieldSpriteSheetRects[nRect + 1]`, i.e. one la instead of two intended) is BYTE-IDENTICAL in size and score to the park: 94.71 / 788 / 197, gcc re-forms the symbol+index as ONE memory operand (`lhu t0,2(at)`, the assembler's $at macro) instead of reusing the hoisted t3 base it already has for srcX - lever g-at-symbol-plus-register-is-assembler-only, whose only remaining trace is the reloc name (g_FieldSpriteSheetRects instead of D_800AEB6A, same linked bytes). Reverted to the D_800AEB6A spelling, which is the matched neighbour's. (3) the re-measure of the park body itself: 94.71 / 788 / 197, identical to rounds 700/720. Ledger to link is still exactly +2 andi (u8 counter, retail masks nowhere), +2 srcX own-symbol la, -1 y \$at; the first and third are each measured unreachable in isolation, so this stays parked. Below 99%, so no permuter run.
+// 98.37%, 776 bytes = retail. Only the loop bookkeeping differs: retail zeroes the table index after
+// the hoisted table addresses and does 'addiu s2,s2,1' just before i++; this copies i into it. A plain
+// 'T[i * 4 + k]' (or a separate n++) makes loop.c reduce the table addresses, which retail does not
+// (94.8%). The permuter found nothing.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc5", func_800A8BA4);
 #else
+extern u16 g_FieldSpriteCells[] __asm__("D_800AEF10");
+
 void func_800A8BA4(void) {
     POLY_FT4* pPoly;
     POLY_FT4* pPolyNext;
     int i;
-    u8 nQuad;
+    int n;
     int nRect;
-    int nX;
-    int nY;
-    int nW;
-    int nH;
-    int nSrcX;
-    int nSrcY;
+    int nX, nY, nW, nH, nSrcX, nSrcY;
     int nABR;
-    int nPolyOffset;
 
     FieldLoadSpriteSheetTIM();
     nABR = 0;
@@ -1783,19 +1659,14 @@ void func_800A8BA4(void) {
     g_FieldSpritePolys[0] = HeapAlloc(FIELD_SPRITE_POLY_COUNT * sizeof(POLY_FT4), 0);
     g_FieldSpritePolysCopy = HeapAlloc(FIELD_SPRITE_POLY_COUNT * sizeof(POLY_FT4), 0);
 
-    nQuad = 0;
-    nPolyOffset = 0;
-    for (i = 0; i < FIELD_SPRITE_POLY_COUNT; i++) {
-        pPoly = (POLY_FT4*)((u8*)g_FieldSpritePolys[0] + nPolyOffset);
-        pPolyNext = (POLY_FT4*)((u8*)g_FieldSpritePolysCopy + nPolyOffset);
+    for (n = i = 0; i < FIELD_SPRITE_POLY_COUNT; i++, n = i) {
+        pPoly = &g_FieldSpritePolys[0][i];
+        pPolyNext = &((POLY_FT4*)g_FieldSpritePolysCopy)[i];
         SetPolyFT4(pPoly);
+        setRGB0(pPoly, 0x80, 0x80, 0x80);
 
-        pPoly->r0 = 0x80;
-        pPoly->g0 = 0x80;
-        pPoly->b0 = 0x80;
         pPoly->clut = GetClut(0, 0xE8);
-
-        switch ((g_FieldSpriteSheetQuads[nQuad * 4 + 1] >> 4) & 0xF) {
+        switch ((g_FieldSpriteCells[n * 4 + 3] >> 4) & 0xF) {
         case 0:
             nABR = 1;
             break;
@@ -1805,15 +1676,13 @@ void func_800A8BA4(void) {
         }
         pPoly->tpage = GetTPage(0, nABR, 0x380, 0);
         SetSemiTrans(pPoly, 1);
-
-        nX = g_FieldSpriteSheetQuads[nQuad * 4 - 2];
-        nY = g_FieldSpriteSheetQuads[nQuad * 4 - 1];
-        nRect = g_FieldSpriteSheetQuads[nQuad * 4] * 4;
-        nW = D_800AEB6C[nRect];
-        nH = D_800AEB6C[nRect + 1];
-        nSrcX = D_800AEB6C[nRect - 2];
-        nSrcY = D_800AEB6A[nRect];
-
+        nX = g_FieldSpriteCells[n * 4 + 0];
+        nY = g_FieldSpriteCells[n * 4 + 1];
+        nRect = g_FieldSpriteCells[n * 4 + 2];
+        nW = g_FieldSpriteSheetRects[nRect * 4 + 2];
+        nH = g_FieldSpriteSheetRects[nRect * 4 + 3];
+        nSrcX = g_FieldSpriteSheetRects[nRect * 4 + 0];
+        nSrcY = g_FieldSpriteSheetRects[nRect * 4 + 1];
         pPoly->x0 = nX;
         pPoly->y0 = nY;
         pPoly->x1 = nX + nW;
@@ -1823,7 +1692,7 @@ void func_800A8BA4(void) {
         pPoly->x3 = nX + nW;
         pPoly->y3 = nY + nH;
 
-        switch (g_FieldSpriteSheetQuads[nQuad * 4 + 1] & 0xF) {
+        switch (g_FieldSpriteCells[n * 4 + 3] & 0xF) {
         case 0:
             FieldClampPolyFT4UVs(pPoly, nSrcX, nSrcY, nSrcX + nW, nSrcY,
                 nSrcX, nSrcY + nH, nSrcX + nW, nSrcY + nH);
@@ -1842,54 +1711,30 @@ void func_800A8BA4(void) {
             break;
         }
         *pPolyNext = *pPoly;
-        nQuad++;
-        nPolyOffset += sizeof(POLY_FT4);
     }
     g_FieldSpritePrimsAllocated = 1;
 }
 #endif
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// One rectangle (x0,y0,x1,y1) plus one texture rectangle (u0..v3) per shape.
 extern ParticleShape D_800AF27C[];
-
 
 void FieldInitializeParticlePrimitive(ParticlePrimitive* pParticle, int nShape, int nTextureMode) {
     POLY_FT4* pPoly;
     POLY_FT4* pPolyNext;
-    int x0;
-    int y0;
-    int x1;
-    int y1;
-    int w;
-    int h;
+    int halfWidth;
+    int halfHeight;
+    int centerX;
+    int centerY;
     char _pad[0x58]; // unused, reproduces the original 0x98 frame
 
     pPoly = &pParticle->poly[0];
     pPolyNext = &pParticle->poly[1];
     SetPolyFT4(pPoly);
 
-    x0 = D_800AF27C[nShape].x0;
-    y0 = D_800AF27C[nShape].y0;
-    x1 = D_800AF27C[nShape].x1;
-    y1 = D_800AF27C[nShape].y1;
+    halfWidth = D_800AF27C[nShape].halfWidth;
+    halfHeight = D_800AF27C[nShape].halfHeight;
+    centerX = D_800AF27C[nShape].centerX;
+    centerY = D_800AF27C[nShape].centerY;
 
     pParticle->vertices[0].vz = 0;
     pParticle->vertices[1].vz = 0;
@@ -1898,27 +1743,15 @@ void FieldInitializeParticlePrimitive(ParticlePrimitive* pParticle, int nShape, 
 
     setRGB0(pPoly, 0x80, 0x80, 0x80);
 
-    // Difference and sum of the two corners, in 1/16 units
-    x1 <<= 4;
-    w = x0 << 4;
-    w = -w;
-    w += x1;
-    y1 <<= 4;
-    h = y0 << 4;
-    h = -h;
-    h += y1;
-    x0 <<= 4;
-    x0 += x1;
-    y0 <<= 4;
-    y0 += y1;
-    pParticle->vertices[0].vx = w;
-    pParticle->vertices[0].vy = h;
-    pParticle->vertices[1].vx = x0;
-    pParticle->vertices[1].vy = h;
-    pParticle->vertices[2].vx = w;
-    pParticle->vertices[2].vy = y0;
-    pParticle->vertices[3].vx = x0;
-    pParticle->vertices[3].vy = y0;
+    // The four corners, in 1/16 units
+    pParticle->vertices[0].vx = (centerX << 4) + (-halfWidth << 4);
+    pParticle->vertices[0].vy = (centerY << 4) + (-halfHeight << 4);
+    pParticle->vertices[1].vx = (halfWidth << 4) + (centerX << 4);
+    pParticle->vertices[1].vy = (centerY << 4) + (-halfHeight << 4);
+    pParticle->vertices[2].vx = (centerX << 4) + (-halfWidth << 4);
+    pParticle->vertices[2].vy = (halfHeight << 4) + (centerY << 4);
+    pParticle->vertices[3].vx = (halfWidth << 4) + (centerX << 4);
+    pParticle->vertices[3].vy = (halfHeight << 4) + (centerY << 4);
 
     FieldClampPolyFT4UVs(pPoly,
         D_800AF27C[nShape].u0, D_800AF27C[nShape].v0 + 0x40,

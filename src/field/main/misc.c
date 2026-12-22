@@ -10,6 +10,7 @@
 #include "field/text_box.h"
 #include "field/particles.h"
 #include "field/effects.h"
+#include "field/stream.h"
 
 // The field's display window: 10 lines in from the top of the 320x224
 // framebuffer, and narrower than it.
@@ -2932,154 +2933,97 @@ void FieldScriptWaitForFlagADB7C(void) {
     g_FieldScriptVMStopFlag = 1;
 }
 
-extern s16 g_FieldStreamFileIndex;
-extern s16 g_FieldStreamImageX1;
-extern s16 g_FieldStreamImageY1;
-extern s16 g_FieldStreamImageX2;
-extern s16 g_FieldStreamImageY2;
-extern s16 D_800C3A2A;
-extern s16 g_FieldStreamFrameBase;
-extern s16 g_FieldStreamTotalFrames;
-extern u16 g_FieldStreamType;
-extern u16 D_800C3A32;
-extern u16 D_800C3A34;
-extern u16 g_FieldStreamRgb24;
-extern u16 g_FieldStreamId;
-extern u16 g_FieldStreamLoopPlayback;
 extern s32 g_FieldStreamSceneActive;
 extern s32 g_FieldMode;
 extern s32 g_FieldStreamFlags;
 
 void FieldStreamStartImage(void) {
     ActorData* pActor;
-    s16 value;
-    u16 ip;
     u16 streamType;
-    u16* pIp;
+    u16 ip;
 
     if (g_FieldMapChangeGate.value == 0) {
         g_FieldScriptVMStopFlag = 1;
         g_FieldScriptVMCurActor->scriptInstructionPointer -= 1;
     } else {
-        value = FieldScriptArgument1(1, SCRIPT_READ_U8_REL(0xB));
-        pActor = g_FieldScriptVMCurActor;
-        g_FieldStreamFileIndex = value;
-        ip = pActor->scriptInstructionPointer;
-        do {
-            value = FieldScriptArgument2(3, SCRIPT_READ_U8(ip + 0xB));
-        } while (0);
-        pActor = g_FieldScriptVMCurActor;
-        D_800C3A2A = value;
-        do {
-            value = FieldScriptArgument3(5, SCRIPT_READ_U8(pActor->scriptInstructionPointer + 0xB));
-        } while (0);
-        pActor = g_FieldScriptVMCurActor;
-        g_FieldStreamFrameBase = value;
-        do {
-            value = FieldScriptArgument4(7, SCRIPT_READ_U8(pActor->scriptInstructionPointer + 0xB));
-        } while (0);
-        pActor = g_FieldScriptVMCurActor;
-        g_FieldStreamTotalFrames = value;
-        do {
-            value = FieldScriptArgument5(9, SCRIPT_READ_U8(pActor->scriptInstructionPointer + 0xB));
-        } while (0);
-        g_FieldStreamId = value;
-        D_800C3A32 = 0x140;
+        g_FieldStream.fileIndex = FieldScriptArgument1(1, SCRIPT_READ_U8_REL(0xB));
+        g_FieldStream.unkA = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(0xB));
+        g_FieldStream.frameBase = FieldScriptArgument3(5, SCRIPT_READ_U8_REL(0xB));
+        g_FieldStream.totalFrames = FieldScriptArgument4(7, SCRIPT_READ_U8_REL(0xB));
+        g_FieldStream.id = FieldScriptArgument5(9, SCRIPT_READ_U8_REL(0xB));
+        g_FieldStream.unk12 = 0x140;
         g_FieldStreamFlags = 0x40;
-        g_FieldStreamRgb24 = 1;
-        streamType = g_FieldStreamType;
-        pIp = &g_FieldScriptVMCurActor->scriptInstructionPointer;
-        D_800C3A34 = 0x100;
+        g_FieldStream.rgb24 = 1;
         do {
-            g_FieldStreamImageX2 = 0;
-            g_FieldStreamImageY1 = 0;
-            g_FieldStreamImageX1 = 0;
+            streamType = g_FieldStream.type;
+            pActor = g_FieldScriptVMCurActor;
+            g_FieldStream.unk14 = 0x100;
+            g_FieldStream.imageX2 = 0;
+            g_FieldStream.imageY1 = 0;
+            g_FieldStream.imageX1 = 0;
+            g_FieldStream.imageY2 = 0x100;
+            g_FieldStream.loopPlayback = 0;
+            g_FieldStream.type = streamType & 0xF;
         } while (0);
-        g_FieldStreamImageY2 = 0x100;
-        g_FieldStreamLoopPlayback = 0;
-        do {
-            g_FieldStreamType = streamType & 0xF;
-        } while (0);
-        ip = *pIp;
+        ip = pActor->scriptInstructionPointer;
         g_FieldMode = 0;
         g_FieldStreamSceneActive = 1;
         g_FieldScriptVMStopFlag = 1;
-        *pIp = ip + 0xC;
+        do {
+            pActor->scriptInstructionPointer = ip + 12;
+        } while (0);
     }
 }
 
-// 95.24% (480 bytes vs 484). Retail copies the GetArgument(7) result to v1 before masking v0 in
-// place with 0xF, stores raw v1 to g_FieldStreamType, then masks v1 with 0xC0. We store from v0
-// and lose that 'move v1,v0'. Ruled out: int/u16/s16/u32 value and type locals, chained
-// assignment, re-reading the global for the flags, '&=' inside the switch expression; other
-// presets are further off.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_8008EC30);
-#else
 void func_8008EC30(void) {
     int value;
-    int type;
 
     if (g_FieldMapChangeGate.value == 0) {
         g_FieldScriptVMStopFlag = 1;
         g_FieldScriptVMCurActor->scriptInstructionPointer -= 1;
     } else {
-        g_FieldStreamFileIndex = FieldScriptVMGetArgument(1);
-        D_800C3A2A = FieldScriptVMGetArgument(3);
-        g_FieldStreamTotalFrames = FieldScriptVMGetArgument(5);
-        value = FieldScriptVMGetArgument(7);
-        g_FieldStreamType = value;
+        g_FieldStream.fileIndex = FieldScriptVMGetArgument(1);
+        g_FieldStream.unkA = FieldScriptVMGetArgument(3);
+        g_FieldStream.totalFrames = FieldScriptVMGetArgument(5);
+        value = g_FieldStream.type = FieldScriptVMGetArgument(7);
+        g_FieldStream.unk12 = 0x140;
+        g_FieldStream.unk14 = 0x100;
+        g_FieldStream.type &= 0xF;
         g_FieldStreamFlags = value & 0xC0;
-        D_800C3A32 = 0x140;
-        D_800C3A34 = 0x100;
-        g_FieldStreamType &= 0xF;
-        g_FieldStreamFrameBase = 1;
-        switch (g_FieldStreamType) {
+        g_FieldStream.frameBase = 1;
+        switch (g_FieldStream.type) {
             case 0:
-                g_FieldStreamImageX1 = 0x140;
-                g_FieldStreamImageY1 = 0;
-                g_FieldStreamImageX2 = 0x140;
-                g_FieldStreamImageY2 = 0x100;
+                g_FieldStream.imageX1 = 0x140;
+                g_FieldStream.imageY1 = 0;
+                g_FieldStream.imageX2 = 0x140;
+                g_FieldStream.imageY2 = 0x100;
                 g_FieldMode = 1;
-                g_FieldStreamRgb24 = 0;
+                g_FieldStream.rgb24 = 0;
                 break;
             case 1:
-                g_FieldStreamImageX2 = 0;
-                g_FieldStreamImageY1 = 0;
-                g_FieldStreamImageX1 = 0;
-                g_FieldStreamImageY2 = 0x100;
+                g_FieldStream.imageX2 = 0;
+                g_FieldStream.imageY1 = 0;
+                g_FieldStream.imageX1 = 0;
+                g_FieldStream.imageY2 = 0x100;
                 g_FieldMode = 0;
-                g_FieldStreamRgb24 = 0;
+                g_FieldStream.rgb24 = 0;
                 break;
             case 2:
-                g_FieldStreamImageX2 = 0;
-                g_FieldStreamImageY1 = 0;
-                g_FieldStreamImageX1 = 0;
-                g_FieldStreamImageY2 = 0x100;
+                g_FieldStream.imageX2 = 0;
+                g_FieldStream.imageY1 = 0;
+                g_FieldStream.imageX1 = 0;
+                g_FieldStream.imageY2 = 0x100;
                 g_FieldMode = 0;
-                g_FieldStreamRgb24 = 1;
+                g_FieldStream.rgb24 = 1;
                 break;
         }
-        g_FieldStreamId = 0xFF;
-        g_FieldStreamLoopPlayback = 0;
+        g_FieldStream.id = 0xFF;
+        g_FieldStream.loopPlayback = 0;
         g_FieldStreamSceneActive = 1;
         g_FieldScriptVMStopFlag = 1;
         g_FieldScriptVMCurActor->scriptInstructionPointer += 9;
     }
 }
-#endif
-
-
-
-
-
-
-
-
-
-
-
-
 
 void FieldStreamStartImageFromScript(void) {
     u16 value;
@@ -3088,31 +3032,31 @@ void FieldStreamStartImageFromScript(void) {
     u16 ip;
     u16 *pIp;
 
-    g_FieldStreamFileIndex = FieldScriptVMGetArgument(1);
-    D_800C3A2A = FieldScriptVMGetArgument(3);
-    g_FieldStreamFrameBase = FieldScriptVMGetArgument(5);
-    g_FieldStreamTotalFrames = FieldScriptVMGetArgument(7);
+    g_FieldStream.fileIndex = FieldScriptVMGetArgument(1);
+    g_FieldStream.unkA = FieldScriptVMGetArgument(3);
+    g_FieldStream.frameBase = FieldScriptVMGetArgument(5);
+    g_FieldStream.totalFrames = FieldScriptVMGetArgument(7);
     value = FieldScriptVMGetArgument(9);
-    g_FieldStreamType = value;
+    g_FieldStream.type = value;
     type = value;
     if (type == 0xFE) {
-        g_FieldStreamLoopPlayback = 1;
+        g_FieldStream.loopPlayback = 1;
     } else {
-        g_FieldStreamLoopPlayback = 0;
+        g_FieldStream.loopPlayback = 0;
     }
     pos = FieldScriptVMGetArgument(0xB);
-    g_FieldStreamImageX1 = pos;
-    g_FieldStreamImageX2 = pos;
+    g_FieldStream.imageX1 = pos;
+    g_FieldStream.imageX2 = pos;
     pos = FieldScriptVMGetArgument(0xD);
-    g_FieldStreamImageY1 = pos;
-    g_FieldStreamImageY2 = pos;
-    D_800C3A32 = FieldScriptVMGetArgument(0xF);
-    D_800C3A34 = FieldScriptVMGetArgument(0x11);
+    g_FieldStream.imageY1 = pos;
+    g_FieldStream.imageY2 = pos;
+    g_FieldStream.unk12 = FieldScriptVMGetArgument(0xF);
+    g_FieldStream.unk14 = FieldScriptVMGetArgument(0x11);
     g_FieldStreamFlags = type & 0x40;
-    g_FieldStreamId = 0xFF;
+    g_FieldStream.id = 0xFF;
     g_FieldMode = 2;
-    g_FieldStreamRgb24 = 0;
-    g_FieldStreamType &= 0xF;
+    g_FieldStream.rgb24 = 0;
+    g_FieldStream.type &= 0xF;
     pIp = &g_FieldScriptVMCurActor->scriptInstructionPointer;
     ip = *pIp;
     g_FieldStreamSceneActive = 1;

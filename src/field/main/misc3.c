@@ -6,6 +6,7 @@
 #include "field/actor.h"
 #include "field/camera.h"
 #include "field/effects.h"
+#include "field/stream.h"
 #include "main/game.h"
 #include "psyq/libgpu.h"
 #include "psyq/libgte.h"
@@ -293,7 +294,6 @@ extern s16 g_FieldP1ButtonsReleased;
 extern s16 g_FieldP2ButtonsReleased;
 extern s16 g_FieldButtonsPressedOnce;
 extern s16 g_FieldP2ButtonsPressedOnce;
-extern s16 g_FieldStreamId;
 extern s32 g_FieldScreenScrollY;
 extern s32 g_FieldScreenScrollX;
 extern s32 g_FieldMode;
@@ -361,7 +361,6 @@ extern void FieldInitScreenStripSprites(void);
 void FieldResetState(void) {
     u_long unknownLocals[4]; // retail reserves these 16 bytes below `rotation`; nothing reads them
     SVECTOR rotation;
-    u_short buttonMask; // the member is declared signed, retail stores the unsigned constant
     int i;
 
     if (g_FieldSystemMode == 0) {
@@ -382,7 +381,7 @@ void FieldResetState(void) {
     g_FieldCurrentModelAnimationId = 3;
     g_FieldGearObjectCapacity = 0x40;
     g_FieldPlayerWalkmeshMaterialOverride = 0xFF;
-    g_FieldStreamId = 0xFF;
+    g_FieldStream.id = 0xFF;
     g_FieldScreenScrollY = 0;
     g_FieldScreenScrollX = 0;
     g_FieldScreenShakeOffsetX = 0;
@@ -498,8 +497,7 @@ void FieldResetState(void) {
     g_FieldPendingWdsBankIndex = 0x1D;
     g_FieldMapTransitionGate = -1;
     g_FieldCameraSnapFrames = 2;
-    buttonMask = 0xFFFF;
-    g_FieldControl.controllerBtnMask = buttonMask;
+    g_FieldControl.controllerBtnMask = 0xFFFF;
     g_FieldFogNearB = 0x80;
     g_FieldFogNearG = 0x80;
     g_FieldFogNearR = 0x80;

@@ -308,87 +308,54 @@ s32 FieldCheckSpriteSlotFlag(s32 index) {
     return -1;
 }
 
-extern RECT g_FieldSpriteSlotRects[5];
+// Texture page rectangle of each sprite slot, one flat table of x, y, w, h (x and w in 8-bit texels)
+extern s16 g_FieldSpriteSlotRects[];
+#define SPRITE_SLOT_COUNT 5
+#define SPRITE_SLOT_X(slot) (g_FieldSpriteSlotRects[(slot) * 4])
+#define SPRITE_SLOT_Y(slot) (g_FieldSpriteSlotRects[(slot) * 4 + 1])
+#define SPRITE_SLOT_W(slot) (g_FieldSpriteSlotRects[(slot) * 4 + 2])
+#define SPRITE_SLOT_H(slot) (g_FieldSpriteSlotRects[(slot) * 4 + 3])
+
+// The sprite slot sheet, and the 32-bit words in one of its rows
+#define SPRITE_SLOT_SHEET_FILE 0x802
+#define SPRITE_SLOT_SHEET_PITCH 80
 
 // Load the sprite slot sheet and copy each slot without its flag set into VRAM.
-// Parked at 84.34% (624 bytes / 156 insns, retail 668 / 164; frame and spills differ).
-// Retail keeps slot*8 in a register and indexes g_FieldSpriteSlotRects[slot] for x,
-// strength-reducing .y/.w/.h; the plain indexed source does that too but allocates
-// eight fewer stack words and scores 70.32% (592 bytes), so the hand-walked pY/pW/pH
-// body below is kept for its score. No compiler in ~/xw/gcc-extra does better.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800AB808);
-#else
 void func_800AB808(void) {
     TIM_IMAGE tim;
     u_long* pFile;
     u_long* pImage;
     u_long* pDst;
-    RECT* pRect;
-    s16* pH;
-    s16* pW;
-    s16* pY;
-    s16* pSlotW;
-    s16* pSlotY;
-    u_long* pSrc;
     s32 slot;
     s32 j;
 
-    pFile = HeapAlloc(ArchiveDecodeAlignedSize(0x802), 0);
-    ArchiveReadFileToBuffer(0x802, pFile, 0, 0x80);
+    pFile = HeapAlloc(ArchiveDecodeAlignedSize(SPRITE_SLOT_SHEET_FILE), 0);
+    ArchiveReadFileToBuffer(SPRITE_SLOT_SHEET_FILE, pFile, 0, 0x80);
     ArchiveCdDataSync(0);
     pImage = HeapAlloc(0xF20, 0);
     OpenTIM(pFile);
     if (ReadTIM(&tim) != 0) {
-        pH = &g_FieldSpriteSlotRects[0].h;
-        pW = &g_FieldSpriteSlotRects[0].w;
-        pY = &g_FieldSpriteSlotRects[0].y;
-        pRect = &g_FieldSpriteSlotRects[0];
-        slot = 0;
-        do {
+        for (slot = 0; slot < SPRITE_SLOT_COUNT; slot++) {
             if (FieldCheckSpriteSlotFlag(slot) == -1 && tim.paddr != NULL) {
-                pSlotW = pW;
-                pSlotY = pY;
                 pDst = pImage;
-                pSrc = tim.paddr;
-                for (j = 0; j < *pH; j++) {
-                    memcpy(pDst, pSrc + (j + *pSlotY) * 0x50 + g_FieldSpriteSlotRects[slot].x / 4, *pSlotW);
-                    pDst += *pSlotW / 4;
+                for (j = 0; j < SPRITE_SLOT_H(slot); j++) {
+                    memcpy(pDst, &tim.paddr[SPRITE_SLOT_X(slot) / 4 + (SPRITE_SLOT_Y(slot) + j) * SPRITE_SLOT_SHEET_PITCH],
+                           SPRITE_SLOT_W(slot));
+                    pDst += SPRITE_SLOT_W(slot) / 4;
                 }
-                tim.prect->x = pRect->x / 2 + 0x300;
-                tim.prect->y = *pY + 0x100;
-                tim.prect->w = *pW / 2;
-                tim.prect->h = *pH;
+                tim.prect->x = SPRITE_SLOT_X(slot) / 2 + 0x300;
+                tim.prect->y = SPRITE_SLOT_Y(slot) + 0x100;
+                tim.prect->w = SPRITE_SLOT_W(slot) / 2;
+                tim.prect->h = SPRITE_SLOT_H(slot);
                 LoadImage(tim.prect, pImage);
                 DrawSync(0);
             }
-            pRect++;
-            pH += 4;
-            pW += 4;
-            pY += 4;
-            slot++;
-        } while (slot < 5);
+        }
     }
 
     HeapFree(pFile);
     HeapFree(pImage);
 }
-#endif
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 // One flat word table, eight words per map; map number 0xFFFF ends it
 enum {

@@ -27,11 +27,12 @@
 // 3: 0.5*Bk + 0.5*Fw
 #define PARTICLE_FLAG_COLOR_MODE(flags) (flags >> 8) & 3
 
+// Shape of a particle quad: its half extents and centre, and its texture rectangle per corner
 typedef struct {
-    /* 0x0  */ u_short x0;
-    /* 0x2  */ u_short y0;
-    /* 0x4  */ u_short x1;
-    /* 0x6  */ u_short y1;
+    /* 0x0  */ u_short halfWidth;
+    /* 0x2  */ u_short halfHeight;
+    /* 0x4  */ u_short centerX;
+    /* 0x6  */ u_short centerY;
     /* 0x8  */ u_short u0;
     /* 0xA  */ u_short v0;
     /* 0xC  */ u_short u1;
