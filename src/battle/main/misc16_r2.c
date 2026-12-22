@@ -186,71 +186,10 @@ void BattleExpandSlotRects(void) {
     }
 }
 
-// ROUND 446 RE-MEASURE: 89.25% at retail's EXACT 452 bytes / 113 insns under the unit's gcc-2.6.0 (the 86.50 this note used to carry was measured under 2.7.2; 2.7.2 re-measures 86.50 now, -O3 89.25, -G0 and 2.7.2-cdk do not compile). The callee-saved SET is already retail's (s0-s5 + ra, frame 0x50) and every instruction of the body and epilogue is retail's; the whole residual is the ENTRY BLOCK's ORDER, 21 diff lines. Retail: lui/lw g_BattleDisplayState BEFORE 'addiu sp,sp,-0x50', then sw s1/move s1,zero (i=0), sw s3/move s3,a0, sw s4/move s4,a1, sw ra, sw s5, sw s2, sw s0, sw zero,0xFC(v0), lbu s2,0x60(sp)+nop (the load-delay slot), beqz s2 with 'move s5,a2' in its delay slot, and 'move s0,a3' AFTER the branch in the fall-through preheader. Ours: 'addiu sp' first, lbu s2 at the very top, then the lui/lw, then the a0/a1/a2/a3 copies, i=0 last, and 'sw zero,0xFC(v0)' pushed into the beqz delay slot. So retail's incoming-stack-arg load is NOT the BB_HEAD insertion that global-alloc makes (that is why it keeps a load-delay nop and sits after the store) - it looks like a reload at its use, and our body makes 2.6.0 hoist it every time. PROBED, not guessed: a cc1_probe of this exact body shape (probe_fc1c.c: one global store, then the same 4-arg loop with a s32 arg3 offset) reproduces OUR entry order under 2.6.0 AND under 2.7.2 AND under 2.7.2-cdk (all three emit 'subu sp; lbu; lw g_State; sw/move pairs'), so no compiler in the repo turns this body into retail's entry. Measured dead this round: 's32 i = 0;'/statement order for i, a 'u8 count; count = arg4;' local (88.84, 456 bytes - adds 'move s2,v1'), 'arg3 += 8' in the for-increment instead of the offset local (89.25 identical).
-// ROUND 471 RE-MEASURE: 89.25% again, retail's exact 452 bytes / 113 insns, compiles on the first run under the unit's gcc-2.6.0 (XenoBattle260 - NOT the cdk preset this round's brief named).
-// Two new facts measured this round, both narrowing the entry block further.
-// (1) IT IS NOT SCHED1: the built build/src/battle/main/misc16_r2.c.i recompiled with the unit's cc1 plus -fno-schedule-insns emits the SAME entry order (subu / sw s2 / lbu s2,0x60(sp) / lw g_BattleDisplayState / copies / i=0 / beq with the store in the delay slot), so the residual is in the RTL stream, as the round-446 note concluded.
-// (2) RETAIL'S HOISTED 'lui/lw' ABOVE THE FRAME ADJUST IS REACHABLE IN THIS cc1 - the matched neighbour BattleDrawColumnSpriteCells emits 'lw $2,g_BattleDisplayState' BEFORE 'subu $sp,$sp,32' in this very compile - and the difference between the two is that BattleDrawColumnSpriteCells' entry block has NO incoming-stack-argument load. So the whole residual (the hoisted state load, the store before the lbu, the load-delay nop) hangs on cc1's assign_parms placing the 5th parameter's 'lbu 0x60(sp)' at BB_HEAD, which is exactly what the j-the-callers-single-sw lever below rules out as an aggregate.
-// ROUND 485 RE-MEASURE: 89.25% again, retail's exact 452 bytes / 113 insns, first run, no edits needed -
-// the ROUND 446 and 471 notes above stand. Lever j-the-callers-single-sw-rules-out-the-aggregate-parameter
-// names this function by address and says park on it: the matched caller BattleInitMenuColumnPrims passes
-// the 5th argument with a bare 'ori v0,zero,0xE' + 'sw v0,0x10(sp)' in the jal delay slot, so the 5th
-// parameter is a SCALAR and the late 'lbu s2,0x60(sp)' cannot be the 4-byte-aggregate shape that moves a
-// narrow stack load out of the prologue (and the two in-unit call sites forbid changing the signature
-// anyway). Re-parked with no new measurements: nothing is left that rounds 446/471 did not already
-// measure (s32/u8 locals, statement orders, -O3, -G0, 2.7.2-cdk, -fno-schedule-insns).
-// ROUND 551 re-measure: 89.25% again, retail's exact 452 bytes / 113 insns, first run under the unit's gcc-2.6.0. Residual unchanged and still the ONLY one: the entry block's insn order (21 diff lines, retail 114 insns vs our 113 - the extra one is maspsx's load-delay nop after retail's 'lbu s2,0x60(sp)'). Three NEW facts measured this round in cc1 directly (tools/gcc-2.6.0-psx/cc1 on build/src/battle/main/misc16_r2.c.i): (1) -fschedule-insns2 and -fschedule-insns explicitly ENABLED change NOTHING - the .s is byte-identical to the build's, so no scheduler is the mechanism (this supersedes round 471's -fno-schedule-insns result in the same direction); (2) the entry block's saves come out one-per-register immediately BEFORE the insn that first writes that register (sw 18; lbu 18; sw 19; move 19; ...), with assign_parms' 'lbu 18,96(sp)' right after the frame adjust, where retail defers the arg2/arg3 copies (s5's lands in the beqz delay slot, s0's after the branch) and the lbu to the END of the entry block - so the residual is assign_parms' placement, not statement order; (3) the NOTE ABOVE IS WRONG that 2.7.2-cdk -G0 does not compile this body: it does, but it reallocates to NINE callee-saved (.mask 0x80ff0000, vars=0, s0-s7) against retail's seven + vars=8, so it is not the missing flag set. A flag sweep of {2.6.0,2.7.2,2.7.2-cdk} x {-O2,-O3} x {-G8,-G0} gives our entry order in every combination that keeps retail's callee-saved set (2.6.0 and 2.7.2 both, all four flag pairs), so it is the source shape and it is stuck at a lever the notes already name (j-the-callers-single-sw-rules-out-the-aggregate-parameter: the 5th arg is a scalar per the matched caller BattleInitMenuColumnPrims' 'ori v0,zero,0xE' + 'sw v0,0x10(sp)'). Measured dead earlier and standing: s32/u8 local copies, statement orders, -O3, -G0, 2.7.2-cdk, -fno-schedule-insns.
-// ROUND 595 re-measure: 89.25% again, retail's exact 452 bytes / 113 insns, first run under the unit's gcc-2.6.0. The residual is unchanged and is the only one: the 21-line entry block (state load hoisted above the frame adjust in retail, lbu s2,0x60(sp) deferred to the branch, a2/a3 copies deferred into the delay slot and the fall-through) which the round-446/471/485/551 notes below measure exhaustively. NEW this round: swapping the two leading statements ('i = 0;' before the menuColumnPackageCount store, retail's save order starts with s1/move s1,zero) is no change at all - identical 89.25 / 21 lines / 113 insns, so the pseudo order does not follow statement order here either.
-// ROUND 658 re-measure: 89.25% again, retail's EXACT 452 bytes / 113 insns, first run under the unit's gcc-2.6.0, body unchanged from rounds 446/471/485/551/595 - every note below stands (not schedulers, not -O3/-G0/2.7.2/2.7.2-cdk, not statement order, and the 5th parameter is a scalar per the caller).
-// NEW STRUCTURAL READING THIS ROUND, from the .s alone, which explains why no source spelling moved it: retail's two later parameter copies are NOT in the entry block at all. Its entry block ends at the 'beqz s2,.L8008FCD0' with 'addu s5,a2,zero' in the DELAY SLOT, and 'addu s0,a3,zero' is the first insn of the fall-through block (0x8008FC64, immediately before the loop head at .L8008FC68 with 'ori a0,zero,0x65'). A delay slot filled from the fall-through IS a cross-block move (reorg fill_slots_from_thread), so retail's RTL had arg2's copy and arg3's copy AFTER the branch, while our build has all four copies in the entry block (per the entry-order diff: ours is lbu s2, move s3, move s4, move s5, move s0, move s1, sw ra, beqz; retail is move s1, move s3, move s4, sw ra, sw s5, sw s2, sw s0, store, lbu, beqz). So the residual is PARM-COPY PLACEMENT per basic block, which neither a statement order nor a do-while barrier can produce (the barrier would have to sit between the parm copies and the branch, and the copies are emitted before the body RTL exists).
-// Do not re-brief the measured-dead list: s32/u8 count locals (88.84/456, adds move s2,v1), arg3+=8 in the for-increment (identical), i=0 statement order (identical 89.25/21 lines/113), -fno-schedule-insns and explicitly ENABLED schedulers (byte-identical), the {2.6.0,2.7.2,2.7.2-cdk} x {-O2,-O3} x {-G8,-G0} grid (our entry order in every combination that keeps retail's callee-saved set).
-// ROUND 678 re-measure: 89.25% again, retail's EXACT 452 bytes, 21 differing lines = the entry block only, first run under the unit's gcc-2.6.0, body unchanged (all notes below stand; not schedulers, not -O3/-G0/2.7.2/2.7.2-cdk, not statement order, 5th parm is a scalar per the matched caller). THIS ROUND's full entry diff, for whoever picks it up: ours = 'subu sp' / 'sw s2' / 'lbu s2,0x60(sp)' / state load / s3,s4,s5,s0 copies / 'sw s1'+'move s1,zero' / 'sw ra' / beqz with the count store IN the delay slot; retail = state load / 'subu sp' / saves+copies s1,s3,s4 / 'sw ra' / 'sw s5' / 'sw s2' / 'sw s0' / count store / 'lbu s2,0x60(sp)' / maspsx nop / beqz with 'move s5,a2' in the slot and 'move s0,a3' as the preheader's first insn. So the single cause is assign_parms' EAGER load of the 5th (stack) parm at BB_HEAD, which pushes the state load below the frame adjust and pulls the a2/a3 copies into the entry block; retail's compiler defers that load to the pre-loop guard at the end of the entry block. Same evidence the round-471 note drew from the matched neighbour BattleDrawColumnSpriteCells (no incoming stack arg -> it DOES hoist the state load above the frame adjust). Dead and measured, do not retry: u8/s32 count locals (88.84/456), offset/i=0 statement orders (identical), -fno-schedule-insns and schedulers enabled (byte-identical), the {2.6.0,2.7.2,2.7.2-cdk} x {-O2,-O3} x {-G8,-G0} grid (our entry order whenever retail's callee-saved set is kept).\n
-// ROUND 699 re-measure: 89.25% again, retail's EXACT 452 bytes / 113 insns (retail 114), first run
-// under the unit's gcc-2.6.0, body unchanged. Residual unchanged and still entry-block-only (21 lines).
-// NEW THIS ROUND, and it closes the last axis: a minimal cc1_probe snippet with the same signature
-// (four register parms + one u8 stack parm used only as a loop bound) emits
-// 'subu sp / lbu $2,24(sp) / sw $0,g_Count / andi / blez' - gcc 2.6.0 places the stack parm's load
-// IMMEDIATELY after the frame adjust at BB_HEAD for ANY source shape, so retail's deferred
-// 'lbu s2,0x60(sp)' (at the END of the entry block, after the count store) is unreachable from C on
-// this compiler. Together with the round-471/658 fact that this same cc1 DOES hoist a global load
-// above the frame adjust when there is no incoming stack parm (matched neighbour
-// BattleDrawColumnSpriteCells), the whole residual - the hoisted state load, the a2/a3 copies left in
-// the entry block, the count store in the beqz delay slot - is that one assign_parms artefact.
-// Do not re-brief the measured-dead list of the notes above: s32/u8 count locals, statement and
-// declaration order, -O1/-O3/-G0, the 2.6.0/2.7.2/2.7.2-cdk grid, schedulers explicitly on and off.
-// Lever j-the-callers-single-sw-rules-out-the-aggregate-parameter names this function by address and
-// says park on it (the 5th argument is a scalar: the matched caller passes 'ori v0,zero,0xE').
-// ROUND 718 re-measure: 89.25% again, retail's EXACT 452 bytes, 114 vs our 113 insns, 21 differing
-// lines = the entry block only, first run under the unit's gcc-2.6.0, body unchanged since round 446.
-// NEW THIS ROUND: the aggregate route of lever j-a-narrow-stack-argument-is was measured on THIS
-// unit's compiler with cc1_probe.sh on the same body shape. With the 5th parameter a 4-byte BLKmode
-// aggregate, cc1 2.6.0 emits 'subu sp' then the count store then 'lbu $2,0x40(sp)' - retail's
-// deferred order, past the store - while the scalar u8 variant of the same snippet loads at BB_HEAD
-// before the store, which is exactly our build. So retail's entry block IS reachable from C, and the
-// only thing barring it is the signature: that route needs the 5th parameter declared a 4-byte
-// struct, and BOTH call sites in this unit are already matched 100% and hand the argument over as a
-// bare word - BattleInitMenuColumnPrims 'ori v0,zero,0xE' + 'sw v0,0x10(sp)' in the jal delay slot,
-// and BattleBuildCommandGridText the same 'ori' + 'sw v0,0x10(sp)' pair before its jal. Measured
-// this round with cc1_probe.sh on the unit's flags: a 4-byte struct passed on from a struct
-// parameter is handed over as 'sw $4,0x20(sp)' + 'lwl/lwr' + 'swl/swr' (four insns), never one
-// 'ori' + 'sw'; levers.md also records 'sh' + 'sh' from a braced compound literal. Taking the route
-// would cost two matched callers to buy at most this one, so it is a SIGNATURE CONFLICT: park here
-// and keep the scalar parameter.
-// Measured dead earlier and still standing: s32/u8 count locals, statement and declaration order,
-// -O1/-O3/-G0, the 2.6.0/2.7.2/2.7.2-cdk grid, schedulers explicitly enabled and disabled, and
-// every scalar parm spelling loads at BB_HEAD (assign_parms, not a schedule).
-// ROUND 739 re-measure: 89.25% again, retail's EXACT 452 bytes / 113 insns (retail 114),
-// 21 differing lines = the entry block only, first run under the unit's gcc-2.6.0, body unchanged
-// since round 446. One NEW spelling measured this round and dead: a WORD bound local
-// ('s32 n; ... n = arg4; for (offset = arg3; i < n; i++)') is 88.84% / 456 bytes / 114 insns - it
-// loads 'lbu v1,96(sp)' then 'andi s2,v1,0xff' and 'blez', i.e. exactly the extra 4 bytes the
-// 'u8 count; count = arg4;' local cost in round 446, so widening the copy does not defer the load
-// either. Every note below stands: the residual is assign_parms' eager BB_HEAD load of the narrow
-// 5th (stack) parameter, which is why retail's lui/lw g_BattleDisplayState hoists above the frame
-// adjust and its a2/a3 copies land in the beqz delay slot / after the branch. Round 718 proved the
-// only reachable route (a 4-byte BLKmode aggregate parameter) costs both matched callers their
-// 'ori v0,zero,0xE' + 'sw v0,0x10(sp)', so this is a SIGNATURE CONFLICT: park, keep the scalar.
-// ROUND 771 re-measure: 89.25% / retail's EXACT 452 bytes / 113 insns (retail 114), 21 differing lines = the entry block only, first run under the unit's gcc-2.6.0, body unchanged since round 446. Every note below stands; the residual is assign_parms' eager BB_HEAD load of the narrow 5th (stack) parameter (round 699 cc1_probe proved it for any source shape) and round 718 measured the only reachable route (a 4-byte BLKmode aggregate parameter) as a SIGNATURE CONFLICT: it would cost both matched callers in this unit their 'ori v0,zero,0xE' + 'sw v0,0x10(sp)'. Do not re-brief.
+// PARKED 90.96% (452 bytes, retail's size; 113 insns vs 114), gcc 2.6.3. Residual is the entry block
+// only: retail loads g_BattleDisplayState before the frame is set up, stores the zero count, then
+// reads arg4 and fills the parameter moves; ours reads arg4 first and fills the beqz delay slot.
+// Ruled out: loop initialiser spellings, '+=' forms.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc16_r2", func_8008FC1C);
 #else
@@ -260,11 +199,9 @@ void func_8008FC1C(s32 arg0, s32 arg1, s32 arg2, s32 arg3, u8 arg4) {
     s32 size;
 
     g_BattleDisplayState->menuColumnPackageCount = 0;
-    i = 0;
-    for (offset = arg3; i < arg4; i++) {
-        size = BattleDrawSpritePackage(0x65, (u8 *)g_BattleGraphicsWork + (g_BattleDisplayState->menuColumnPackageCount * 0x50 + 0x1E68), arg0, offset);
+    for (i = 0; i < arg4; i++) {
+        size = BattleDrawSpritePackage(0x65, (u8 *)g_BattleGraphicsWork + (g_BattleDisplayState->menuColumnPackageCount * 0x50 + 0x1E68), arg0, arg3 + i * 8);
         g_BattleDisplayState->menuColumnPackageCount = size + g_BattleDisplayState->menuColumnPackageCount;
-        offset += 8;
     }
     size = BattleDrawSpritePackage(0x64, (u8 *)g_BattleGraphicsWork + (g_BattleDisplayState->menuColumnPackageCount * 0x50 + 0x1E68), arg0, arg1);
     g_BattleDisplayState->menuColumnPackageCount = size + g_BattleDisplayState->menuColumnPackageCount;
