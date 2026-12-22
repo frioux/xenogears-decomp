@@ -484,8 +484,8 @@ typedef struct {
 } MenuUnk7; // Size: 0xDEC
 
 typedef struct {
-    /* 0x0000 */ MenuString unk0;
-    /* 0x0080 */ POLY_FT4 unk80[2];
+    /* 0x0000 */ MenuString gearName;
+    /* 0x0080 */ POLY_FT4 resource166Polys[2];
     /* 0x00D0 */ POLY_FT4 polysD0[0x6 * 2];
     /* 0x02B0 */ POLY_FT4 polys2B0[11 * 2 * 2];
     /* 0x0990 */ POLY_FT4 polys990[11 * 2];
@@ -509,7 +509,7 @@ typedef struct {
     /* 0x1EDD */ u8 optionMarkerTimers[2];
     /* 0x1EDF */ u8 optionHighlightTimer;
     /* 0x1EE0 */ u8 sparkleGlyphIndex;
-    /* 0x1EE1 */ u8 unk80RenderContext; // Render context of the unk80 prims
+    /* 0x1EE1 */ u8 resource166RenderContext; // Render context of resource166Polys
     /* 0x1EE2 */ s16 optionHighlightGlyphIndex;
     /* 0x1EE4 */ s16 optionMarkerGlyphIndexes[2];
     /* 0x1EE8 */ u8 gearHpStrLen;
@@ -526,7 +526,7 @@ typedef struct {
     /* 0x1EF8 */ u16 optionMarkerY[2];
     /* 0x1EFC */ u16 optionHighlightX;
     /* 0x1EFE */ u16 optionHighlightY;
-} MenuUnk8; /* size: 1F00 */
+} MenuGearStatusPanel; /* size: 1F00 */
 
 // Second selection-menu-like object (0x1198 bytes, freed on menu exit)
 typedef struct {
@@ -926,7 +926,7 @@ typedef struct {
     /* 0x444  */ MenuArrowCursor* arrowCursors[MENU_MAX_NUM_ARROW_CURSORS];
     /* 0x44C  */ void* pCardProgressBar; // MenuCardProgressBar, allocated in MenuSetCardProgressBarState
     /* 0x450  */ MenuShop* pShop;
-    /* 0x454  */ MenuUnk8* menuUnk8;
+    /* 0x454  */ MenuGearStatusPanel* pGearStatusPanel;
     /* 0x458  */ SystemMenuArchiveData *pGearModelArchiveData[2]; // Per gear-model slot: its two archive files, load position and isModelCreated
     /* 0x460  */ u8 unk460[0x8];
     /* 0x468  */ u8 unk468;
