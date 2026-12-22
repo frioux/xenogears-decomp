@@ -552,8 +552,8 @@ void BattleStepAnimatedCursorPrim(s32 arg0, s32 arg1, s32 *pIndex, u8 *pCount) {
     // above this store, which costs retail's load-delay nop (180 bytes -> 172).
     *(s32 *)((u8 *)g_BattleDisplayState + 0x100) =
         BattleDrawSpritePackage(*pIndex + 0xE0, (u8 *)g_BattleGraphicsWork + 0x27C8, arg0, arg1);
-    g_BattleDisplayState->cursorPrimStart = ((u8 *)g_BattlePrimStartIndex)[0];
-    *(volatile u8 *)&g_BattleDisplayState->cursorPending = 1;
+    g_BattleDisplayState->cursorPrimStart = g_BattlePrimStartIndex[0];
+    g_BattleDisplayState->cursorPending = 1;
 }
 // The two ones-digit blocks keep the digit in the argument expression instead of a `d`
 // local: storing it in the reused u16 local makes local-alloc put the remainder's `subu`
