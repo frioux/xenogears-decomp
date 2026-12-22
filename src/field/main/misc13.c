@@ -53,12 +53,11 @@ void func_800ACE90(void) {
 }
 
 
-// 98.34%, retail's size (321 insns). Only residual: $s1/$s2 swap (the &g_FieldPartyActorIndices[i]
-// base). Probes that match: a do {} while (0) around flags &= ~1 .. the rotation.vz copy, an empty one
-// before `leader =` in the rotation.vy copy, one around the last FieldSetGearModelAnimationForActor, and
-// reading the actor table through a `FieldActor* volatile*`. Lead: the source behind them ends blocks
-// there (inline per-step helpers or macros). Ruled out: direct member expressions for the rotation
-// copies, an inline position copy, &g_FieldActors[i] for the leader pointers.
+// 93.40% (1244 bytes vs 1284) with g_FieldActors as a plain struct member: cc1 keeps the table
+// pointer across steps where retail reloads it. Probes that reach 98.34% (1284 bytes): read the
+// table through a `FieldActor* volatile` alias of g_FieldActors and take ppActors through an array
+// alias (`extern FieldActor* g_FieldActorsTable[]`). Lead: retail's source ends a block at each
+// step (inline per-step helpers or macros).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc13", func_800ACFD0);
 #else
@@ -129,11 +128,10 @@ void func_800ACFD0(s32 partyIndex) {
 }
 #endif
 
-// 98.67%, one instruction short of retail's 241: retail stores position.z (with a nop before it)
-// ahead of the next g_FieldActors load, ours moves the store past it. Probes that match: an empty
-// do {} while (0) after the three position copies, plus reading the actor table through a
-// `FieldActor* volatile*`. Lead: the three copies are probably one inline or macro that ends a block.
-// Ruled out: an inline position copy, &g_FieldActors[i] for the leader pointers.
+// 92.72% (936 bytes vs 964) with g_FieldActors as a plain struct member. Probes that reach 98.67%
+// (960 bytes): read the table through a `FieldActor* volatile` alias of g_FieldActors and take
+// ppActors through an array alias (`extern FieldActor* g_FieldActorsTable[]`). Lead: the three
+// position copies are probably one inline or macro that ends a block.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc13", func_800AD4D4);
 #else

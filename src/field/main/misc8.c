@@ -934,6 +934,9 @@ void func_800815F0(void) {
 //      the raw 'D_800B1510'-style spelling reproduces the expected relocations, and the function
 //      still cannot link until a body reaches retail's 776 bytes, so no conversion was attempted.
 
+// 93.99% (764 bytes vs 776). Retail reloads g_FieldSpriteUpdateIndex with a fresh lui/lw before
+// each ring store; ours keeps its address in a register. The volatile casts were removed at the
+// same score.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80081C54);
 #else
