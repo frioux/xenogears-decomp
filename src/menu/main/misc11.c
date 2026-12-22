@@ -184,9 +184,9 @@ u8 MenuGetGearWeightClassExcess(u8 gearId) {
 // One 0x28-byte action record of pDressingRoom->pGearBlocks[], as far as this unit
 // reaches (misc9 walks the same records; battle has them as BattleRow).
 typedef struct {
-    /* 0x00 */ u8 unk0[0x24];
+    /* 0x00 */ u8 pad0[0x24];
     /* 0x24 */ u16 fuelCost;
-    /* 0x26 */ u8 unk26[0x2];
+    /* 0x26 */ u8 pad26[0x2];
 } MenuEquipmentSlotRecord; // Size: 0x28
 
 // Sets record 37's fuel cost to 1/45 of the gear's maxHp, rounded down to a multiple of ten.
@@ -233,10 +233,10 @@ void MenuSaveSlotWriteGameState(MenuSaveSlot* pSlot) {
     pSlot->namesB =
         *(MenuSaveNamesB*)&g_GameState.strings[sizeof(MenuSaveNamesA) / sizeof(StringEntry)];
     pSlot->unk1648 = *(MenuSaveBlob0x78*)g_GameState.unk1648;
-    pSlot->unk16C0 = *(MenuSaveBlob0x160*)&g_GameState.skillRows[0].commandMask;
-    pSlot->unk1820 = *(MenuSaveBlob0x100*)&g_GameState.worldMapPosX;
-    size = sizeof(pSlot->unk1920);
-    memcpy(&pSlot->unk1920, (u8*)&g_GameState + 0x1920, size);
+    pSlot->skillRowBlock = *(MenuSaveBlob0x160*)&g_GameState.skillRows[0].commandMask;
+    pSlot->worldMapBlock = *(MenuSaveBlob0x100*)&g_GameState.worldMapPosX;
+    size = sizeof(pSlot->partyInventoryBlock);
+    memcpy(&pSlot->partyInventoryBlock, (u8*)&g_GameState + 0x1920, size);
 }
 
 void MenuApplyGearFrame(MenuDressingRoom*, u8);
@@ -255,7 +255,7 @@ void MenuSaveSlotReadGameState(MenuSaveSlot* pSlot, MenuDressingRoom* pDressingR
         pSaveCharacter = &pSlot->characters[i];
         *(MenuSaveCharacter*)&g_GameState.characters[i] = *pSaveCharacter;
     }
-    *(MenuSaveBlob0x160*)&g_GameState.skillRows[0].commandMask = pSlot->unk16C0;
+    *(MenuSaveBlob0x160*)&g_GameState.skillRows[0].commandMask = pSlot->skillRowBlock;
     for (i = 0; i < MAX_GAME_GEARS; i++) {
         pGear = &g_GameState.gears[i];
         pSaveGear = &pSlot->gears[i];
@@ -276,9 +276,9 @@ void MenuSaveSlotReadGameState(MenuSaveSlot* pSlot, MenuDressingRoom* pDressingR
     *(MenuSaveNamesB*)&g_GameState.strings[sizeof(MenuSaveNamesA) / sizeof(StringEntry)] =
         pSlot->namesB;
     *(MenuSaveBlob0x78*)g_GameState.unk1648 = pSlot->unk1648;
-    *(MenuSaveBlob0x100*)&g_GameState.worldMapPosX = pSlot->unk1820;
-    size = sizeof(pSlot->unk1920);
-    memcpy((u8*)&g_GameState + 0x1920, &pSlot->unk1920, size);
+    *(MenuSaveBlob0x100*)&g_GameState.worldMapPosX = pSlot->worldMapBlock;
+    size = sizeof(pSlot->partyInventoryBlock);
+    memcpy((u8*)&g_GameState + 0x1920, &pSlot->partyInventoryBlock, size);
 }
 
 void MenuFillInventoryTables(void) {
@@ -492,9 +492,6 @@ typedef struct {
 void MenuInitializePolyFt4(POLY_FT4* pPoly);
 void MenuSetQuadVertices(SVECTOR* pVertices, u16 x, u16 y, u16 width, u16 height);
 
-extern u16 g_MenuCellPrimXs[];
-extern u16 g_MenuCellPrimYs[];
-
 void MenuInitializeCellQuadPrims(s32 index) {
     MenuCellPrimBlock* pBlock;
     u16* pX;
@@ -503,8 +500,8 @@ void MenuInitializeCellQuadPrims(s32 index) {
     s32 i = 0;
 
     pBlock = g_Menu->pCellPrimBlocks[index];
-    pX = &g_MenuCellPrimXs[index * 2];
-    pY = &g_MenuCellPrimYs[index * 2];
+    pX = (u16*)&g_MenuCellPrimXs[index];
+    pY = (u16*)&g_MenuCellPrimYs[index];
     for (; i < MENU_RENDER_CONTEXT_COUNT; i++) {
         MenuInitializePolyFt4(&pBlock->quads[i]);
         setXY4(&pBlock->quads[i], pX[0], pY[0], pX[0] + MENU_CELL_SIZE, pY[0],
@@ -532,8 +529,8 @@ void MenuInitializeCellLinePrims(s32 index) {
     s32 i;
 
     pBlock = g_Menu->pCellPrimBlocks[index];
-    pX = &g_MenuCellPrimXs[index * 2];
-    pY = &g_MenuCellPrimYs[index * 2];
+    pX = (u16*)&g_MenuCellPrimXs[index];
+    pY = (u16*)&g_MenuCellPrimYs[index];
     for (i = 0; i < MENU_RENDER_CONTEXT_COUNT; i++) {
         SetLineF3(&pBlock->lines[0][i]);
         setRGB0(&pBlock->lines[0][i], 0, 0xFF, 0);

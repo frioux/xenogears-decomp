@@ -53,14 +53,14 @@ extern s32 SystemRenderStringEntry(u8* pSrc, void* pDst, s32 length, s32 mode);
 typedef struct {
     /* 0x000 */ MenuString strings[MENU_EQUIPMENT_ROW_COUNT];
     /* 0x280 */ u16 statValues[MENU_STAT_VALUE_COUNT];
-    /* 0x292 */ u8 unk292[0x2];
+    /* 0x292 */ u8 pad292[0x2];
     /* 0x294 */ u8 builtRows[MENU_EQUIPMENT_ROW_COUNT]; // one flag per row MenuBuildEquipmentRows drew
     /* 0x299 */ u8 renderContext; // renderContext the string prims were built for
-    /* 0x29A */ u8 unk29A[0x2];
+    /* 0x29A */ u8 pad29A[0x2];
     /* 0x29C */ u8 weaponIds[MENU_EQUIPMENT_ROW_COUNT];
     /* 0x2A1 */ u8 extraWeaponIds[MENU_EQUIPMENT_ROW_COUNT];
     /* 0x2A6 */ u8 accessoryIds[MENU_EQUIPMENT_ROW_COUNT];
-    /* 0x2AB */ u8 unk2AB;
+    /* 0x2AB */ u8 pad2AB;
 } MenuEquipmentPanel; // Size: 0x2AC
 
 void MenuSetupPointerCursors(s32 mode);

@@ -31,8 +31,8 @@ extern s32 g_MenuCardSlotTotals[];
 // The memory card directory prefix a slot's filename is appended to: g_MenuCardPathPrefix0
 // reads "bu00:", g_MenuCardPathPrefix1 "bu10:".
 typedef struct {
-    /* 0x0 */ u32 unk0;
-    /* 0x4 */ s16 unk4;
+    /* 0x0 */ u32 deviceName;
+    /* 0x4 */ s16 separator;
 } MenuCardPrefix; // Size: 0x6
 
 extern MenuCardPrefix g_MenuCardPathPrefix0;
@@ -190,8 +190,6 @@ void MenuMarkSlotsWithGameSave(int card) {
 extern void MenuOpenCardEvents(void);
 extern void Vsync(s32 count);
 extern u8 g_MenuCardCheckInterval;
-extern s32 g_MenuCellPrimXs[];
-extern s32 g_MenuCellPrimYs[];
 
 // Parked: 99.70%, 2084 bytes = retail's size. One residual: retail copies rebuildWindow = waited
 // (move s6,s4) right after waited = 0, before the first cardStatus test, and never sets s6 again;
@@ -822,11 +820,11 @@ typedef struct {
     /* 0x000 */ POLY_F4 quads[2];          // The bar quad, one per render context
     /* 0x030 */ POLY_FT4 captionGlyphs[12][2];  // A twelve glyph string, one prim per render context
     /* 0x3F0 */ POLY_FT4 blinkingGlyphs[2][2];    // A two glyph string
-    /* 0x490 */ u8 unk490[0x320];
+    /* 0x490 */ u8 pad490[0x320];
     /* 0x7B0 */ s32 fillWidth;        // Grows by fillStep per frame while filling, wraps past 0x100
     /* 0x7B4 */ s32 fillStep;
     /* 0x7B8 */ u_char renderContext; // Picks this frame's prim out of every pair above
-    /* 0x7B9 */ u8 unk7B9[3];
+    /* 0x7B9 */ u8 pad7B9[3];
 } MenuCardProgressBar; // Size: 0x7BC
 
 extern s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, u16 x, u16 y, u16 scale);
@@ -1119,7 +1117,7 @@ typedef struct {
     /* 0x19 */ u8 unk19[3];
     /* 0x1C */ u8 characterIds[3];
     /* 0x1F */ u8 unk1F;
-    /* 0x20 */ u8 unk20[3];
+    /* 0x20 */ u8 pad20[3];
     /* 0x23 */ u8 index; // The chunk index this save is stored at on the card, as in MenuCardSaveChunk.index
 } MenuSaveSlotHeader; // Size: 0x24
 
