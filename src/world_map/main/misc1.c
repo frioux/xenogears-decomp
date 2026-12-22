@@ -158,7 +158,19 @@ extern s32 g_WorldMapFadeLevel;
 extern s16 g_WorldMapAreaId;
 extern s16 g_WorldMapMode4AreaId;
 extern s32 g_WorldMapAreaMode;
-extern void* g_WorldMapAreaRect;
+// The area record g_WorldMapAreaRect points at: the layout src/world_map/main/misc14 walks.
+typedef struct {
+    /* 0x0 */ s16 left;
+    /* 0x2 */ s16 top;
+    /* 0x4 */ s16 width;
+    /* 0x6 */ s16 height;
+    /* 0x8 */ s16 kind;
+    /* 0xA */ s16 unkA;
+    /* 0xC */ u16 value;
+    /* 0xE */ s16 mode;
+} WorldMapRect; // Size: 0x10
+
+extern WorldMapRect* g_WorldMapAreaRect;
 extern u8 g_SoundEffectBankIndex;
 extern u8 g_MenuOverlayIndex;
 extern u8 g_ShopIndex;
@@ -183,7 +195,174 @@ extern void GfxFlushImageList(void);
 extern void SpriteAnimFrameListFlush(void);
 extern void GameCheckAndHandleSoftReset(void);
 
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_80070CFC);
+typedef struct {
+    /* 0x0 */ void (*pQueueLoads)(void);
+    /* 0x4 */ void (*pInit)(void);
+    /* 0x8 */ void (*pFree)(void);
+} WorldMapAreaHandlers; // Size: 0xC
+
+extern WorldMapAreaHandlers D_8009A058[];
+extern s32 g_WorldMapInitModeIndex;
+extern s32 g_WorldMapExitFlag;
+extern s32 D_8009BD0C;
+extern s32 D_8009C5A8;
+extern s32 g_WorldMapAreaIndex;
+extern u16 g_WorldMapViewRotationY;
+extern u16 g_WorldMapWaypointTileX[8];
+extern u16 g_WorldMapWaypointTileZ[8];
+extern u8 g_GfxSpritesUseBaseMatrix;
+extern u8 g_GameSelectedSkinLoadPending;
+extern u8 g_SoundBankLoadBuffer[];
+extern void* g_SoundPendingAudioManager;
+extern void* g_SoundAudioManager;
+extern s32 g_WorldMapExtraFileIndex;
+extern void* g_WorldMapExtraFileBuffer;
+
+extern void ControllerUpdate(void);
+extern void ControllerResetState(void);
+extern void WorldMapInitLoadQueues(void);
+extern void WorldMapAllocWorkBuffers(void);
+extern void func_80073300(void);
+extern void WorldMapSetLevelFileIndices(s32 flags, s32 scriptValue);
+extern s32 WorldMapFindAreaOfModeAtPosition(void* pPosition, s32 index, s32 mode);
+extern void LoadGameStateOverlay(s32 state);
+extern void ChangeGameState(s32 state);
+extern void* SoundCreateAudioManagerOnHeap(void* pFile);
+extern void SoundPlayAudioManager(void* pManager, s32 volume, s32 arg2);
+extern void SoundStopAllAudioManagers(void);
+
+// The overlay's entry point: sets up the hardware and the level the game state asks for,
+// runs the area handlers and the frame loop, then hands over to the next game state.
+void func_80070CFC(void) {
+    RECT rect;
+    s32 i;
+    void* pBank;
+    WorldMapRect* pRect;
+
+    WorldMapFlushDrawAndCache();
+    DrawSync(0);
+    Vsync(0);
+    VSyncCallback(ControllerUpdate);
+    InitGeom();
+    g_GfxSpritesUseBaseMatrix = 1;
+    if (g_GameState.nextMapFlags == 0) {
+        // a debug start: nothing asked for a map
+        g_GameState.mapNum = 0x400;
+        g_GameState.unk231E = 0xFFF;
+        g_GameState.entryAngle = 0xC00;
+        g_GameState.nextMapFlags = 1;
+        g_GameState.worldMapState = 0x4003;
+        g_GameState.scriptPosX = 0x6680;
+        *(u16*)&g_GameState.scriptPosY = 0xFF00;
+        g_GameState.scriptPosZ = 0x2A00;
+        g_GameState.worldMapMenuActive = 1;
+        g_GameState.scriptAngle = 0;
+        g_GameState.worldMapPosX = 0x7580;
+        g_GameState.worldMapPosZ = 0x2C00;
+        g_GameState.worldMapPlayerRotation = 0;
+        g_GameState.partyMembers[0] = 0;
+        g_GameState.partyMembers[1] = 0xA;
+        g_GameState.partyMembers[2] = 5;
+        g_GameState.gearRide[0] = 0;
+        g_GameState.gearRide[1] = 0;
+        g_GameState.gearRide[2] = 0;
+        g_GameState.characters[0].gearId = 0xF;
+        g_GameState.characters[1].gearId = 2;
+        g_GameState.characters[2].gearId = 3;
+        g_GameState.characters[3].gearId = 4;
+        g_GameState.characters[4].gearId = 5;
+        g_GameState.characters[5].gearId = 6;
+        g_GameState.characters[6].gearId = 9;
+        g_GameState.characters[7].gearId = 7;
+        g_GameState.characters[8].gearId = 8;
+        g_GameState.characters[9].gearId = 3;
+        g_GameState.characters[10].gearId = 9;
+        g_GameState.fieldScriptMemory[0x15] = 0x400;
+        g_GameState.fieldScriptMemory[0x16] = 0x7500;
+        g_GameState.fieldScriptMemory[0x17] = 0x2E58;
+        g_GameState.fieldScriptMemory[0x18] = 0x400;
+        g_GameState.fieldScriptMemory[0x19] = 0x7580;
+        g_GameState.fieldScriptMemory[0x1A] = 0x2E58;
+        g_GameState.fieldScriptMemory[0x1B] = 0x400;
+        g_GameState.fieldScriptMemory[0x1C] = 0x7600;
+        g_GameState.fieldScriptMemory[0x1D] = 0x2E58;
+        g_GameState.playerTileIndex = 1;
+        g_GameState.playerMapPosX = g_WorldMapWaypointTileX[g_GameState.playerMapPosZ];
+        *(s32*)&g_GameState.fieldScriptMemory[0xFE] = 0x07FFFFFF;
+        g_GameState.playerMapPosZ = g_WorldMapWaypointTileZ[g_GameState.playerMapPosZ];
+    }
+    HeapChangeCurrentUser(3, NULL);
+    ArchiveSetIndex(0x24, 0);
+    WorldMapInitLoadQueues();
+    WorldMapAllocWorkBuffers();
+    func_80073300();
+    if (g_GameState.nextMapFlags & 0x8000) {
+        g_WorldMapInitModeIndex = 1;
+    } else {
+        g_WorldMapInitModeIndex = 0;
+    }
+    g_WorldMapExitFlag = 0;
+    D_8009BD0C = (g_GameState.mapNum & 0x3FFF) - 0x400;
+    g_WorldMapAreaIndex = g_GameState.unk231E;
+    g_WorldMapPlayerRotation = g_GameState.entryAngle;
+    D_8009C5A8 = g_GameState.nextMapFlags & 0x7FFF;
+    g_GameState.nextMapFlags = D_8009C5A8;
+    WorldMapSetLevelFileIndices(D_8009C5A8, g_GameState.fieldScriptMemory[0]);
+
+    if (D_8009A058[D_8009C5A8].pQueueLoads != NULL) {
+        D_8009A058[D_8009C5A8].pQueueLoads();
+    }
+    while (g_WorldMapAreaMode >= 2) {
+        D_8009A058[D_8009C5A8].pInit();
+        WorldMapUpdateSlots();
+        DrawSync(0);
+        Vsync(0);
+        ControllerResetState();
+        g_WorldMapInitModeIndex = g_WorldMapAreaMode;
+        WorldMapMainLoop();
+        D_8009A058[D_8009C5A8].pFree();
+    }
+
+    switch (g_WorldMapAreaMode) {
+    case 0:
+        LoadGameStateOverlay(1);
+        ChangeGameState(1);
+        if (g_WorldMapExitFlag == 0) {
+            if (g_WorldMapAreaRect->mode == 3) {
+                WorldMapFindAreaOfModeAtPosition(&g_WorldMapScrollTargetX, 3, g_GameState.fieldScriptMemory[0]);
+            }
+            pRect = g_WorldMapAreaRect;
+            g_GameState.mapNum = pRect->kind;
+            g_GameState.entryAngle = g_WorldMapViewRotationY;
+            g_GameState.nextMapFlags = pRect->unkA;
+        }
+        g_GameState.fieldScriptMemory[2] = D_8009BD0C + 0x400;
+        break;
+    case 1:
+        LoadGameStateOverlay(2);
+        ChangeGameState(2);
+        g_GameSelectedSkinLoadPending = 0;
+        for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
+            g_GameState.savedGearRide[i] = g_GameState.gearRide[i];
+        }
+        SoundStopAllAudioManagers();
+        pBank = g_WorldMapExtraFileBuffer;
+        memcpy(g_SoundBankLoadBuffer, pBank, ArchiveDecodeAlignedSize(g_WorldMapExtraFileIndex));
+        g_SoundPendingAudioManager = g_SoundAudioManager;
+        g_SoundAudioManager = SoundCreateAudioManagerOnHeap(g_SoundBankLoadBuffer);
+        SoundPlayAudioManager(g_SoundAudioManager, 0x7F, 0);
+        break;
+    default:
+        ChangeGameState(0);
+        setRECT(&rect, 0, 0, 0x13F, 0x1AF);
+        ClearImage(&rect, 0, 0, 0x40);
+        DrawSync(0);
+        break;
+    }
+    g_GfxSpritesUseBaseMatrix = 0;
+    WorldMapFlushDrawAndCache();
+    MainLoop(0);
+}
 
 // The world map's frame loop: each pass reads the pads, drains the streaming load queue,
 // flips the swap buffer and draws a frame, until something sets g_WorldMapLoopActive to 0.
@@ -303,7 +482,7 @@ void WorldMapMainLoop(void) {
                 } else if (g_WorldMapMode < 8) {
                     g_WorldMapLoopActive = 0;
                     g_WorldMapAreaMode = 0;
-                    g_WorldMapAreaRect = g_WorldMapMode4AreaRect;
+                    g_WorldMapAreaRect = (WorldMapRect*)g_WorldMapMode4AreaRect;
                     g_GameState.worldMapState |= 0x2000;
                 }
             }
@@ -677,43 +856,9 @@ extern s32 WorldMapSetLevelSpriteSetParents();
 extern s32 WorldMapSetSceneLayerTPages();
 extern s32 WorldMapHideSpriteSetGroups();
 
-/* best: 99.81% (1892 bytes = retail exact size), 42 differing lines. Retail's store group is
-   li v1,1 / li v0,2 / sw g_WorldMapTpageAbr / li v0,4 / sw g_WorldMapDrawMode / lui+addiu the
-   callback address / five zero stores / sw v1 g_AnimScriptExtraTicks / sw v1
-   g_WorldMapFadeActive / sw v0 callback. This body emits the AnimScriptExtraTicks store right
-   after the callback address, before the zeros. Measured (every body below is 1892 bytes, so
-   this is an ordering tie in one 3-instruction cluster, not a size problem):
-   - parked body, re-measured: 99.81.
-   - both `= 1` stores cast to `*(volatile s32 *)&`: NO effect, byte-identical output - gcc
-     2.7.2's pre-reload scheduler does not treat a volatile store as a barrier against plain
-     stores, so volatile is not the escape here.
-   - callback assignment moved before the zeros: 99.32 - the callback store then follows its la.
-   - the two `= 1` stores wrapped in `do { } while (0)`: THE DO-WHILE IS THE BARRIER, the pair
-     stays after the five zero stores exactly as retail has them (99.46). What is then left is
-     the `li`, which lands after the DrawMode store in v0 where retail has it at the head in v1,
-     and the callback address takes v1 instead of retail's v0.
-   - that body plus `void* pCallback` (assigned before the zeros, stored last): the lui/addiu is
-     then early like retail's, still 99.46 with the same li/register residual.
-   - an `s32 nActive = 1` local used by both stores: 99.46, identical body; where it is
-     established (before or after the matrix copy) changes nothing, sched places the li.
-   - permute.sh 3 min, 1242 iterations, from the do-while body: PERMUTER_NONE base=250.
-   So every instruction but that cluster is identical here, and the cluster is one sched1
-   decision: which of the constant `li` and the address `la` it hoists first, and therefore
-   which of them gets v0.
-   Earlier rounds: retail's own source order (zeros, then both `= 1`, then the callback) 98.88 -
-   cc1 hoists both `= 1` stores above the zeros; do-while 0 with the two `= 1` last: check_bin
-   MISMATCH. Two permuter runs (8 min 2989 iters, 3 min 1116 iters) stop at 80 and 70 by
-   chaining two zero stores into one assignment, which reverses them - rejected as wrong code.
-   Kept from an earlier permuter run: `pLoadBuffer = g_SoundBankLoadBuffer;` at the head of the
-   0-branch, used as memcpy dst (memcpy otherwise keeps &g_SoundBankLoadBuffer in a saved
-   register where retail rematerialises the address into a0).
-   Reloc-only differences on the same diff: g_WorldMapSlotInitEntries[nSlot].pUpdateHandler
-   prints as an addend-4 access on the table base where retail names D_80099E90 (identical
-   linked bytes), and the switch table operand prints .rodata where retail names jtbl_8006FAF4.
-   This function owns jtbl_8006FAF4 (6 words), so an un-park must land check_bin.sh world_map. */
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_80072238);
-#else
+// Sets the area up (textures, map data, sprites, sound) and adds its slot handlers: the
+// area's own set on entering, or new enter handlers when coming back from another mode.
+// Owns jtbl_8006FAF4.
 void func_80072238(void) {
     RECT rect;
     void* pBankBuffer;
@@ -738,14 +883,14 @@ void func_80072238(void) {
     WorldMapDecompressMapTables();
     WorldMapAllocSlotPool();
     g_WorldMapModeMatrix = g_WorldMapIdentityMatrix;
-    g_AnimScriptExtraTicks = 1;
-    g_WorldMapTpageAbr = 2;
-    g_WorldMapDrawMode = 4;
     g_WorldMapMode4EntryTriggered = 0;
     g_WorldMapL2R2Pressed = 0;
     g_WorldMapL2R2PressedLast = 0;
     g_WorldMapL2R2PressEdge = 0;
     g_WorldMapRotationMatrixValid = 0;
+    g_AnimScriptExtraTicks = 1;
+    g_WorldMapTpageAbr = 2;
+    g_WorldMapDrawMode = 4;
     g_WorldMapFadeActive = 1;
     g_WorldMapWrapPositionsCallback = (s32)WorldMapWrapTileVertexPositions;
     WorldMapComputeClipPlaneVectors();
@@ -888,7 +1033,6 @@ void func_80072238(void) {
     }
     SystemTransferPaletteToVRAM(0x130, 0x1E0);
 }
-#endif
 
 extern u16 g_NextMapFlags[];
 extern void* g_WorldMapTilePrimBuffer;
@@ -1709,169 +1853,20 @@ void WorldMapSetupMapPrims(void) {
     tw.h = 0;
     SetTexWindow(&g_WorldMapTileDrawModes[1], &tw);
 }
-// The two tile prims this frame draws are POLY_FT4s out of g_WorldMapTilePrims, and their
-// corner u/v words scroll with the map's rotation: retail writes each u/v byte pair as one u16
-// word, 20 words per prim (one pair every 4 words), the second prim of the frame's pair two
-// prims further along. D_8009C750 is g_WorldMapTilePrims[0].u0, the first of those words.
-extern u16 D_8009C750[];
 
-// 79.63% (744 bytes against retail's 812, 41 differing instructions). Everything that is not
-// the u/v block matches, including the RotMatrixYXZ/CompMatrix/SetRotMatrix/SetTransMatrix
-// prologue, the 2-iteration RotTransPers4 loop and the four addPrim calls, so the residual is
-// the uv block plus the 8-byte frame and prologue order it drags in.
-//
-// The block is at retail's exact address set: retail keeps ONE register (t0 = &D_8009C750) and
-// emits, per store, `addiu v1,t0,<const>; addu v1,v0,v1; sh` with v0 = g_WorldMapPrimPacketIndex
-// * 0x28 computed separately and RELOADED per pair (four `lw g_WorldMapPrimPacketIndex`), and it
-// never folds a constant into the `sh` displacement. Measured dead spellings, all of which give
-// gcc a folded `sh a3,80(v0)` (8 of them, 716-744 bytes) or a `lui $at` MASPSX macro per store:
-//   - D_8009C750[idx * 0x14 + off]              (the body below: 3 addiu/addu, 1 folded)
-//   - D_8009C750[idx + 2].uvN / [idx].uvN on a 0x28-byte uv struct (symbol displacements)
-//   - pUv = D_8009C750; pUv[idx*0x14 + off]      (probeF: folds everything into one address)
-//   - *(u16 *)(idx * 0x28 + (0x50 + (s32)pUv))   (probeG: folds to `sh 80(v0)`)
-//   - the same with a volatile store lvalue       (probeH: still folds)
-//   - pointer locals for the base and for base+0x50, and the same in both source orders
-// A cc1 probe with the +0 store FIRST does give retail's `la $4,D_8009C750` plus three
-// addiu/addu stores, so the fold is only defeated for the stores whose constant does not match
-// the `la` constant; retail has none folded, which no spelling reached here. Next lever to try:
-// make the u/v words' base a value cc1 cannot constant-fold (a pointer loaded from a global).
-// ROUND 399: re-measured this body at 79.63% (744 bytes vs retail's 812; 186 vs 203 insns - it
-// lacks retail's four index reloads and two `move` copies). The missing 17 instructions are, in
-// order: retail RELOADS g_WorldMapPrimPacketIndex and recomputes idx*0x28 for every store pair
-// (4 x lui/lw + sll/addu/sll) plus two `move` copies (a2 = uv, a2 = uvFlip); cc1 instead hoists
-// the load above the whole block and CSEs the scaling, because it folds each store's constant
-// into a symbol of its own (D_8009C750 + 0x50 = D_8009C7A0) and two distinct symbols are proved
-// disjoint from g_WorldMapPrimPacketIndex. A spelling with ONE base symbol plus non-folded
-// offsets is what would force the reloads; none reached it. Reading the index through
-// *(volatile s32*)&g_WorldMapPrimPacketIndex does force the four reloads but overshoots to
-// 221 insns / 72.51% (it blocks the loop and addPrim CSE too). Preset is not the answer: cdk
-// 53.20, -O3 79.63, -G0 79.63, all measured on this body.
-// best 79.63%, 744 bytes against retail 812, 186 insns against 203, frame 72 against retail 64
-// (ROUND 412 re-measured: unchanged). The tail matches - the RotMatrixYXZ/CompMatrix/SetRot
-// Matrix/SetTransMatrix prologue, the 2-iteration RotTransPers4 loop and the four addPrim calls
-// (DR_MODE[1], TilePrims[idx], TilePrims[idx+2], DR_MODE[0]) are instruction-identical.
-// The whole residual is the eight uv stores (D_8009C750 is g_WorldMapTilePrims[0].u0, so the
-// offsets 0/8/0x10/0x18 are prim idx u0v0/u1v1/u2v2/u3v3 and 0x50/0x58/0x60/0x68 the same four
-// of prim idx+2). Retail, per pair: reload g_WorldMapPrimPacketIndex (lui+lw), sll/addu/sll to
-// idx*0x28, then addiu t0,CONST and addu addr,scaled,that - so EVERY store is sh val,0(reg), no
-// displacement anywhere - and it reloads the index FOUR times for eight stores, i.e. one read per
-// pair. This compile reloads it once (cse keeps it: nothing provably clobbers it) and folds the
-// +0x50 base into a second symbol, D_8009C7A0, formed with its own la at the top (hence
-// addiu v0,a2,-80 later); that fold plus one load instead of four is the 17 instructions.
-// Dead spellings measured earlier: index-first vs base-first, pointer locals for the base and for
-// base+0x50, a 0x28-byte uv struct, volatile on the index (forces the four reloads but overshoots
-// to 221 insns / 72.51 - it blocks the loop and addPrim cse too). Preset: cdk 53.20, -O3 79.63,
-// -G0 79.63. UNTRIED LEAD for the next lane: retail one-load-per-pair plus its two `move` copies
-// fits a CHAINED assignment, uv = .. written as *(u16 *)(pOff + idx * 0x28) = value, where one
-// statement holds both addresses and cse folds the single index read into both.
-// ROUND 426: the +0-store-FIRST variant (each pair written low-address first) gets retail's
-// ADDRESSING shape - la of the BARE symbol plus one `addiu reg,base,CONST; addu reg,scaled,reg`
-// per store, where the retail-order body gives la of D_8009C750+80 and addu reg,base,-80 - but it
-// scores the same 79.63% (186 insns, 744 bytes): the first store in the pair then goes out as
-// `lui at; addu at,at,scaled; sh`, and the index is still loaded ONCE. So load-hoisting is not a
-// consequence of the fold shape; the four reloads need cc1 to believe the stores may alias
-// g_WorldMapPrimPacketIndex, which no source spelling reaches in 2.7.2. Preset screen this round:
-// 2.6.0 -O2 = 73.71 (cdk 53.20, -O3 79.63, -G0 79.63 as before).
-// ROUND 551 (redo lane): the chained-assignment lead recorded above is real but not sufficient -
-// 80.23% (736 vs retail 812 bytes, 184 vs 203 insns), up from 79.63. Writing each pair as one
-// statement (pUv[i*0x14] = pUv[i*0x14 + 0x28] = uv, four of them) gives retail's ADDRESSING
-// exactly: addiu tXX,t0,CONST then addu addr,scaled,tXX per store with no displacement, retail's
-// store order and grouping, and the four oris. The residual is now only WHO OWNS THE INDEX LOAD:
-// retail reloads g_WorldMapPrimPacketIndex once per pair (4 loads, each after the previous pair's
-// stores) and 2.7.2 loads it once and hoists that load above the scratchpad sh zero,4(at) as
-// well; i.e. 2.7.2's cse proves the u16 stores into D_8009C750 cannot alias the s32 index global
-// and retail's compiler does not. Reading it as *(volatile s32*)&g_WorldMapPrimPacketIndex per
-// statement does force the four reloads but overshoots (219 insns / 69.65% re-measured on the
-// chained body: it also blocks the loop and addPrim cse). Remaining 8-byte frame overshoot and
-// s-register rotation (s0/s3 vs s2/s3) ride on the same load.
-// ROUND 596 (redo lane): the BLOCK-BOUNDARY lever (an empty `do { } while (0);` between each of
-// the four chained uv statements) does not reach it: 74.09%, 740 bytes, 185 insns - one extra
-// instruction and no second `lw g_WorldMapPrimPacketIndex`, so the barrier moves statements but
-// cannot break the cse that keeps the single index load. Body below is still the 80.23% one.
-// best 80.23% (736 vs 812 bytes, 184 vs 203 insns): see note above.
-// ROUND 628 (redo lane, was 80.23, re-measured live at 80.23 first): body below is 80.34% -
-// 808 bytes / 202 insns against retail's 812 / 203. THE INDEX LOAD IS SOLVED and the uv block now
-// has retail's shape: four `lw g_WorldMapPrimPacketIndex`, four sll/addu/sll recomputes, and per
-// store `addiu t0,CONST; addu addr,scaled,that; sh` with no displacement. The mechanism: the
-// per-statement volatile read above overshoots (8 loads) only because the CHAINED statement names
-// the index twice, so read it once per pair into a temp - `nIdx = *(volatile s32*)&
-// g_WorldMapPrimPacketIndex;` followed by the chained store gives exactly one load and one scaled
-// recompute per pair. The same trick applies to the second `lhu g_WorldMapViewRotationY` (retail
-// re-reads it after the uv stores; 2.7.2 cse's it otherwise).
-// REMAINING, all in the prologue: (1) retail copies the uv value per pair (`move a2,a3` then two
-// `sh a2,`, `move a2,t1` then two `sh a2,`) where this body stores t0/t1 directly - 2 insns, and
-// with them the whole register rotation (retail uv in a3, uvFlip in t1; ours t0/t1/t2);
-// (2) the volatile re-read re-forms the rotationY address (`lui v0,%hi`) where retail keeps it in
-// t2 across the block - 1 insn. That is the 1-insn/4-byte gap.
-// ALSO MEASURED this round, do not re-derive: (a) the same body WITHOUT the volatile rotationY read
-// = 80.63%, 199 insns / 796 bytes (one index load per pair but the rotY read cse'd, and one
-// instruction SHORT); (b) the eight stores as eight separate statements (same volatile temp per
-// pair) = 83.49%, 204 insns / 816 bytes - a HIGHER fuzzy score but structurally farther: it folds
-// the +0x50 base into a second symbol (D_8009C7A0), emits one `lui $at; addu $at,$at,v0` store and
-// grows the frame to 72, so objdiff's percentage is not monotone here.
-// An array alias of the rotation angle, so cc1 holds its address in a register: a read of the
-// scalar `g_WorldMapViewRotationY` is rematerialised as lui/addiu at each use.
+// best 95.54% (816 bytes / 204 insns vs retail 812 / 203, 67 differing lines).
+// The four reloads of g_WorldMapPrimPacketIndex need no volatile: storing through
+// `*(u16*)&g_WorldMapTilePrims[i].uN` (the u,v pair) produces them, and `s32 uv, uvFlip` kills
+// both in place as retail does (ori a3,a3,0x3f00 / ori t1,t1,0x3f00).
+// Residual: retail holds uv in a3, uvFlip in t1 and the chained-store copy in a2; here uvFlip and
+// the copy share a register, so `ori X,uv,0x80` lands after the first store pair (+1 insn) and
+// `move s1,zero` sits in the prologue instead of the RotMatrixYXZ delay slot (a nop here).
+// Measured: u16/s16 locals = 93.69% at the exact 812 bytes, but combine folds uvFlip|0x3F00 into
+// `ori X,uv,0x3f80`; u16 temps for the stored value, declaration order and the scalar rotation
+// angle are all no better.
+// The array alias of the rotation angle makes cc1 hold its address in a register, as retail does.
 extern volatile u16 g_WorldMapViewRotationYWords[] __asm__("g_WorldMapViewRotationY");
 
-// ROUND 644 (redo lane, was 80.23): best 87.81% - 812 bytes / 203 insns = retail's EXACT size and instruction count, 124 differing lines that are one
-// caller-saved register PERMUTATION plus three shape rows. Body: the four uv store pairs as chained assignments with the
-// index read once per pair through *(volatile s32*)&g_WorldMapPrimPacketIndex (that is what gives retail's four reloads),
-// uv |= 0x3F00 / uvFlip |= 0x3F00 between pairs 3 and 4 (that is what gives retail's per-pair `move` copy for pair 1 and
-// the in-place chain), and the rotation angle read through an ARRAY ALIAS
-// (`extern volatile u16 g_WorldMapViewRotationYWords[] __asm__("g_WorldMapViewRotationY")`) instead of the scalar, which
-// is what made cc1 hold its address in a register across the whole uv block (retail: `la t2` at the top, `lhu a3,0(t2)`
-// ... `lhu v0,0(t2)`) - that single change moved the body 84.09 -> 87.81 and closed the 8-byte/1-insn gap.
-// RESIDUAL, all one hand-out: retail {t2 rotYaddr, t0 base, a3 uv, t1 uvFlip, a2 copy}; this body {t0, a3, a2, t3, t2}
-// over the same six call-clobbered registers, our index in t1 where retail uses v1/v0, plus (a) pair 2's `move a2,t1`
-// copy missing (ours stores the uvFlip register twice), (b) uvFlip|0x3F00 folds to `ori X,a2,0x3f80` off uv where retail
-// does the two-step `ori t1,t1,0x3f00` - the fold keeps uv live past pair 3 and that is what stops uv's own `|= 0x3F00`
-// from being the in-place `ori a3,a3,0x3f00` retail has, and (c) `move s1,zero` sits in the prologue where retail has it
-// in the RotMatrixYXZ delay slot (ours a `nop` there).
-// MEASURED THIS ROUND, do not re-derive: 2.6.0 = 78.17, 2.7.2 -O3 = 84.09, cdk = compile-fail (all on this body);
-// 4-value (no |=) pair 3/4 = 80.34 / 808 bytes; separate i = 0; nOffset = 0; before the loop = byte-identical; naming the
-// pair value in a shared `u16 u` temp (to force the second `move`) = byte-identical; moving `*(u16*)0x1F800004 = 0;`
-// above the uv block = byte-identical. The PERMUTER CANNOT BE USED: permute.sh rejects the base with 'conversion to
-// non-scalar type requested' (the array alias decl), so the remaining knob is hand spelling only.
-// Also: our `addiu v0,s2,88` against retail's `addiu v0,s2,%lo(D_1F800058)` is the same bytes after linking
-// (lever a-constant-derived-address-folds-into-a-live-high-half), not a residual.
-// ROUND 645 (re-measured live: still 87.81%, 812 bytes / 203 insns = retail's exact size and count; 124 differing lines, ALL of them in the uv block, prologue and the two 0x1F8000 store positions - the loop, the CompMatrix/RotMatrixYXZ/SetRotMatrix/SetTransMatrix block and the four inlined addPrim chains are already exact).
-// ROOT CAUSE I DERIVED THIS ROUND (new, the previous note only named the symptoms):
-// (1) uv is the six-register problem. Retail kills uv in place at pair 3 (ori a3,a3,0x3f00) so its original value is dead and the pair-4 value CANNOT be folded - and because uv dies it needs only 3 live payload registers {a3 uv, t1 uvFlip, a2 chained-copy}, leaving t3 spare. This body's uvFlip |= 0x3F00 is folded to ori t3,a2,0x3f80 off uv, which keeps uv (a2) live past pair 3, so the block needs 6 live registers (a3 base, t0 rotYaddr, t1 idx, a2 uv, t2 copy, t3 uvFlip) and gcc pins v0 for the pair-1 base+0x50 constant (addiu v0,a3,80 hoisted into the prologue) - retail computes that addiu inline, which is what frees v1 to hold the index load (lw v1) where this body has to use t1.
-// (2) So the residual is ONE problem, not five: break the uvFlip fold and the whole rotation should fall in (retail order: base t0, rotYaddr t2, uv a3, uvFlip t1, chained copy a2, index in v0/v1).
-// (3) Not tried yet (next lane): a spelling that makes uvFlip's value opaque to cse/combine while keeping ori t1,t1,0x3f00 - e.g. keeping the pre-OR value in a local that the pair-4 statement reads through a different lvalue.
-// DO NOT RE-DERIVE (measured earlier): 2.6.0 = 78.17, 2.7.2 -O3 = 84.09, cdk compile-fail; 4-value (no |=) pairs = 80.34 / 808 bytes; separate i = 0; nOffset = 0; = byte-identical; a shared u16 temp for the pair value = byte-identical; moving the 0x1F800004 store above the uv block = byte-identical. The permuter cannot parse this body ('conversion to non-scalar type requested', from the array-alias decl), so this park is hand-spelling only.
-// The array alias of the rotation angle is load-bearing: a read of the scalar g_WorldMapViewRotationY is rematerialised as lui/addiu at each use, the alias makes cc1 hold its address in a register (that change was 84.09 -> 87.81).
-// addiu v0,s2,88 against retail's addiu v0,s2,%lo(D_1F800058) is the same bytes after linking (lever a-constant-derived-address-folds-into-a-live-high-half), not a residual.
-// Round 663: re-measured live - 87.81%, 812 bytes / 203 insns on BOTH sides (frame, loop, GTE block and the
-//    four addPrim chains exact); every differing line is in the uv block or the prologue. No new lever tried: the
-//    untried item (3) above needs a spelling that hides uvFlip's value from combine while still emitting
-//    'ori t1,t1,0x3f00', and combine tracks it through the defining insn for every spelling tried so far.
-// ROUND 672 (redo lane, re-measured live at 87.81% first, 812 bytes / 203 insns = retail's exact size and count; same body, unchanged).
-// NEW MEASUREMENTS this round, do not re-derive: (a) the two OR updates written INLINE in the store statements
-// ('D[i+8] = D[i+0x30] = (uv |= 0x3F00);') are BYTE-IDENTICAL to the separate statements - object cmp is equal, so the
-// source position of an '|=' is not the knob (the embedded-assignment lever does not reach it here).
-// (b) 'uvFlip += 0x3F00;' (+= instead of |=) DOES defeat the fold: the pair-4 instruction becomes 'ori <uvFlip reg>,...'
-// sourced off the uvFlip register, i.e. retail's shape, BUT it costs one extra 'move' (a second copy of uv|0x80 kept live
-// for the pair-2 stores) so the body is 204 insns / 816 bytes and scores 87.29%; uv is still not killed in place at
-// pair 3 ('ori t3,a2,0x3f00' off the pre-OR register). So breaking the fold alone is NOT sufficient - the +1 insn it
-// costs cancels the rotation it buys. Untried: a spelling that both kills uv in place at pair 3 and sources pair 4 from
-// uvFlip without a copy; every combination measured so far trades one for the other.
-// Still the best 87.81% body below (uv/uvFlip |='s, one '(volatile s32*)&g_WorldMapPrimPacketIndex' read per pair, the
-// rotation angle read through the volatile array alias).
-// ROUND 692 (redo lane, re-measured live at 87.81% first: 812 bytes / 203 insns, 124 differing lines, unchanged).
-// Three new spellings, none a new best: (a) the pair-3 value through a separate local ('uvLo = uv | 0x3F00;')
-// so that uv DIES at that insn and combine's value record for uv is useless - 85.39% / 812 / 203: cc1 instead
-// hoists the ori to the top of the uv block and still folds pair 4, so liveness is not the knob either;
-// (b) 's32 nIdx;' declared before uv/uvFlip = BYTE-IDENTICAL to the body below (declaration order of the index
-// is not a knob); (c) 'nOffset = 0;' as a statement after SetTransMatrix instead of in the for-init =
-// 87.66% / 812 / 203 / 132 differing lines (worse - the move stays in the prologue and one more row shifts).
-// The two fixpoints, stated once: retail kills uv in place at pair 3 ('ori a3,a3,0x3f00'), after which
-// uvFlip's recorded value ((a3|0x80)) can no longer be substituted, so pair 4 keeps its two-step
-// 'ori t1,t1,0x3f00'; every spelling measured here keeps uv live (combine folds pair 4 to 'ori X,a2,0x3f80'),
-// which is why pair 3 cannot be in place. Same story in the prologue: our compile hoists the pair-1 constant
-// ('addiu v0,a3,80') into the prologue, retail emits 'addiu v1,t0,80' inline and computes pair 2's +0x58 from
-// the BARE base ('addiu t0,88') - that pinned v0 is what pushes the index load out of v1 into t1 and rotates
-// the whole six-register hand. So it is one fixpoint, not four defects.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_80073B04);
 #else
@@ -1884,22 +1879,19 @@ void func_80073B04(void) {
     s32 i;
     s32 nOtz;
     s32 nOffset;
-    u16 uv;
-    u16 uvFlip;
-    s32 nIdx;
+    s32 uv;
+    s32 uvFlip;
 
     uv = (g_WorldMapViewRotationYWords[0] >> 2) & 0x7F;
     uvFlip = uv | 0x80;
-    nIdx = *(volatile s32*)&g_WorldMapPrimPacketIndex;
-    D_8009C750[nIdx * 0x14] = D_8009C750[nIdx * 0x14 + 0x28] = uv;
-    nIdx = *(volatile s32*)&g_WorldMapPrimPacketIndex;
-    D_8009C750[nIdx * 0x14 + 4] = D_8009C750[nIdx * 0x14 + 0x2C] = uvFlip;
-    uv |= 0x3F00;
-    nIdx = *(volatile s32*)&g_WorldMapPrimPacketIndex;
-    D_8009C750[nIdx * 0x14 + 8] = D_8009C750[nIdx * 0x14 + 0x30] = uv;
-    uvFlip |= 0x3F00;
-    nIdx = *(volatile s32*)&g_WorldMapPrimPacketIndex;
-    D_8009C750[nIdx * 0x14 + 0xC] = D_8009C750[nIdx * 0x14 + 0x34] = uvFlip;
+    *(u16*)&g_WorldMapTilePrims[g_WorldMapPrimPacketIndex].u0 =
+        *(u16*)&g_WorldMapTilePrims[g_WorldMapPrimPacketIndex + 2].u0 = uv;
+    *(u16*)&g_WorldMapTilePrims[g_WorldMapPrimPacketIndex].u1 =
+        *(u16*)&g_WorldMapTilePrims[g_WorldMapPrimPacketIndex + 2].u1 = uvFlip;
+    *(u16*)&g_WorldMapTilePrims[g_WorldMapPrimPacketIndex].u2 =
+        *(u16*)&g_WorldMapTilePrims[g_WorldMapPrimPacketIndex + 2].u2 = uv |= 0x3F00;
+    *(u16*)&g_WorldMapTilePrims[g_WorldMapPrimPacketIndex].u3 =
+        *(u16*)&g_WorldMapTilePrims[g_WorldMapPrimPacketIndex + 2].u3 = uvFlip |= 0x3F00;
     pScratch = (WorldMapProjectionScratch*)PSX_SCRATCH;
     *(u16*)0x1F800004 = 0;
     pScratch->viewRotation.vx = 0;
@@ -1946,6 +1938,9 @@ void func_80073B04(void) {
 // The world map's two full-screen textured quads; the second is a copy of the first.
 extern POLY_FT4 g_WorldMapOverlayQuads[2];
 extern DR_TPAGE g_WorldMapOverlayDrawTpage;
+// Seen as an array of unknown size, so it is not small data and cc1 keeps its address in a
+// register across the addPrim, as retail does.
+extern DR_TPAGE g_WorldMapOverlayDrawTpages[] __asm__("g_WorldMapOverlayDrawTpage");
 extern TILE g_WorldMapOverlayTiles[0x40];
 
 // A projected map triangle, in GPU packet order: colour, screen pair, colour, pair, colour,
@@ -2069,103 +2064,14 @@ extern SVECTOR D_8009A340[];
 extern WorldMapTilePos D_8009B6F4[0x20];
 extern s32 g_WorldMapFadeLevel;
 
-// ROUND 761: 91.48% / 1248 bytes (retail's exact size) / 311 insns against retail's 310, from
-// 90.31 / 1236 / 308. Two changes, both new measurements:
-// (a) TWO 2-APART TILE-POSITION POINTERS ARE REACHABLE from C, and they are the missing 2 insns:
-//     `u16* pPosX = &D_8009B6F4[0].x; u16* pPosY = &D_8009B6F4[0].y;` with `pPosX += 2; pPosY += 2;`
-//     in the loop tail emits retail's `addiu t3,t3,4 / addiu t4,t4,4` (the `+= 2` is 2 u16 = 4
-//     bytes, so it reads as one element of the {x,y} table). 90.31 -> 91.16, 308 -> 310 insns.
-// (b) THE TILE-POSITION/FLAGS BLOCK COMES *AFTER* THE TILE-TABLE addPrim IN RETAIL: moving
-//     `addPrim(ot, &g_WorldMapOverlayDrawTpage)` above the nTileFlags load and the pTile base takes
-//     the byte count to retail's exact 1248 and the percentage to 91.48 (311 insns - the extra one
-//     is the tpage address, below). Dropping the DR_TPAGE* local for the symbol in the macro is
-//     byte-identical, so the local is gone.
-// RESIDUAL now: the tpage ADDRESS costs us 4 insns where retail spends 2. Retail keeps `a1 =
-// &g_WorldMapOverlayDrawTpage` in a register and uses it for the tag load, the tag store AND the
-// `(u32)p & 0xFFFFFF` term (`and a1,a1,a3`); we emit `lui %hi; lw`, then the bare symbol store
-// macro (`lui $at; sw`) and a fresh `lui/addiu` for the value - 6 insns. Re-measured dead this
-// round: the DR_TPAGE* local (byte-identical), so gcc 2.7.2 folds a constant-address store to the
-// symbol macro whatever the spelling. The 4 insns are paid back by 3 mask-constant copies that
-// retail keeps and we do not, hence only one insn net.
-// PRESET SCREEN this round: gcc-2.7.2-cdk-psx COMPILE-FAILS on this body, gcc-2.6.0-psx scores
-// 90.5 (below 91.48), so the unit's XenoWorldMap flags are right.
-// Everything below is the older map of the same body; items 1 and 5 are now answered.
-// ROUND 757: 90.31% (1236 bytes against retail's 1248, 308 vs 310 insns) - up from 82.80, and the
-// body is now SEMANTICALLY correct where every earlier park read the wrong fields.
-// SEMANTIC FIX: the three pinned tiles read three (x,z) pairs in g_GameState, and the old park had
-// two of them one field off (it read playerMapPosX+4 = playerTileIndex and mapPosX+2 =
-// mapPosZFraction). Retail: case 0x18 = scriptPosX @0x182C / scriptPosZ @0x1830, case 0x19 =
-// mapPosX @0x184E / mapPosZ @0x1852, case 0x1A = playerMapPosX @0x1844 / playerMapPosZ @0x1846 -
-// which is also why retail forms three separate bases off g_GameState+0x1B2C (+0x182C, +0x184E,
-// +0x1844) and does UNSIGNED division by 315/341 (lhu -> multu 0xA01A01A1 / 0x80601807).
-// LEVER (new, the 82.80 -> 90.31 step): the old body kept the y value in a shared `u16 y` and stored
-// it after the switch; every arm then ended in the same /341 suffix and cross_jump merged the three
-// divisions into ONE copy (12 insns, 1176 bytes). Writing BOTH stores INSIDE each arm (retail's own
-// shape: x-div, sh x, y-div, sh y) leaves no shared suffix to merge and retail's three /341 copies
-// come out; 1236 bytes, 308 insns. Case order 0x19 / slti 0x1A / 0x18 tree and the 0xCF/0x77 vs
-// 0xD0/0x78 offsets are retail's.
-// RESIDUAL (2 insns / 12 bytes), all codegen placement, measured this round:
-// 1. retail keeps TWO tile-position pointers, t3 = D_8009B6F4 and t4 = t3+2, each +4 per iteration
-//    (two addiu in the loop tail); ours uses one WorldMapTilePos* and `->y` as displacement 2. That
-//    is retail's extra insn; no natural C spelling of a {x,y} struct gives two 2-apart bases.
-// 2. addPrim(ot, &g_WorldMapOverlayDrawTpage): retail keeps the ADDRESS in a1 and uses it for both
-//    the tag store and the OT link (`and a1,a1,a3`); ours folds the store to `lui $at; sw` and
-//    re-forms the address with a second lui/addiu. Both spellings (symbol and DR_TPAGE* local) were
-//    measured in round 374 and fold identically.
-// 3. Prologue save order is sched2 (retail s3,s2,s1,s5,s7,s4,s6,ra,s0 - neither ascending nor
-//    descending), and the loop-1 tail order (addiu s2,s2,24 / addiu s1,s1,1 around the jal) is the
-//    scheduler too; this unit runs with insn scheduling on.
-// 4. The doubled constants land in different registers (retail 0xA01A01A1 s0 / 0x80601807 t7 /
-//    0xFFFFFF t5+a3 / 0xFF000000 s2+t0; ours t7 / t6 / t4+a2 / s0+a3) - allocator, and with 9
-//    callee-saved registers live this is where the last percent will be.
-// 5. `addiu a0,s3,184` vs retail's `addiu a0,s3,%lo(D_1F8000B8)`: retail reached &rotation through
-//    the scratchpad-base symbol; links identically, ours is the cheaper form.
-// BEST 91.91% / 1248 bytes (retail's exact size) / 311 insns against retail's 310.
-// ROUND 762 - two gains over the round-761 91.48 body, both are ORDER OF ASSIGNMENT only,
-// no new construct; the five-item list above is what is left.
-// (a) 91.48 -> 91.77: assign the +0x1B2C visibility word FIRST, as a pointer
-//     (pTileFlags = (u32*)&g_GameState.fieldScriptMemory[0xFE]), so gcc anchors the
-//     g_GameState base at +0x1B2C and forms the three positions as retail's NEGATIVE addiu
-//     (addiu s5,a3,-768 / s4,-734 / s3,-744). With the three positive bases written first gcc
-//     anchored at +0x182C and the +0x1B2C word paid its own lui/addiu; 176 -> 130 differing lines.
-// (b) 91.77 -> 91.91: pTile++ belongs in the for-UPDATE, and the tail is
-//     nTileFlags >>= 1; pPosY += 2; pPosX += 2;  (pPosY BEFORE pPosX - retail's tail is
-//     addiu t4,t4,4 then addiu t3,t3,4 and t4 is the y pointer). The whole loop-2 tail is now
-//     instruction-identical to retail: srl, addiu t4, addiu t3, addiu s1, addiu t1, slti, bnez,
-//     addiu t2 (pTile) in the delay slot.
-// RESIDUAL is now only the caller-saved permutation plus item 1. Retail's loop 2 uses
-// t2 tile / t1 tile+0xA / t3+t4 positions / t6 ctx / a2 flags / a1 tpage address / a3+t5 the two
-// 0xFFFFFF copies / s2+t0 the two 0xFF000000; mine has the same instructions in the same order
-// with t2+t1 tile, t3+t6 positions, t5 ctx, a3 flags, a2+t4 0xFFFFFF. A pure permutation, driven
-// by the order gcc's local_alloc meets the pseudos in the preheader, which the C does not set.
-// 1. addPrim(ot, &g_WorldMapOverlayDrawTpage) costs 6 address insns against retail's 2: retail
-//    keeps a1 = &symbol in a register and uses it for the tag load, the tag store AND the
-//    & 0xFFFFFF term (and a1,a1,a3); gcc folds the store to the bare symbol macro (lui $at; sw)
-//    and re-forms the address for the mask. Measured dead in round 374 (the DR_TPAGE* local is
-//    byte-identical) and again in round 761.
-// 2. addiu a0,s3,184 beats retail's addiu a0,s3,%lo(D_1F8000B8); retail reached the scratchpad
-//    rotation through a symbol, ours is the cheaper form, and both link to the same bytes.
-// PRESET_G0 REJECTED for this unit (screen run this round, gcc-2.7.2 -O2 -G0): func_800740B8
-// 91.91 -> 93.47, but WorldMapQueueFileLoads 87.93, WorldMapQueueTwoFileLoads 96.83,
-// WorldMapInitGfxEnv 97.98, WorldMapInitSemiTransPrims 98.52, WorldMapQueueThreeFileLoads 99.52,
-// WorldMapSetPositionFromState 99.77, WorldMapQueuePartyActorAnimLoads 99.85, func_800737EC
-// 99.91, WorldMapDrawFadeFrames 99.94, WorldMapMainLoop 99.96. The XenoWorldMap flags are right.
-// gcc-2.7.2-cdk-psx still COMPILE-FAILS on this body (cc1 exit 33), and gcc-2.6.0-psx scored
-// 90.5 in round 761, so neither is the preset.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_800740B8);
-#else
+// Draws the map's tile layer over the four projected map triangles: each set bit of the
+// visibility word places one tile of the grid.
 void func_800740B8(void) {
     WorldMapScratch* pScratch;
     WorldMapTriPrim* pTri;
     TILE* pTile;
     SVECTOR* pVertex;
     s32* pTarget;
-    u16* pScriptPos;
-    u16* pMapPos;
-    u16* pPlayerPos;
-    u16* pPosX;
-    u16* pPosY;
     u32* pTileFlags;
     MATRIX* pGteMatrix;
     u32 nTileFlags;
@@ -2173,12 +2079,10 @@ void func_800740B8(void) {
     s32 i;
 
     pScratch = (WorldMapScratch*)0x1F800000;
-    pGteMatrix = (MATRIX*)0x1F8000F0;
-    // the scroll the camera follows is one x/y/z triple, so both ends come off one base
-    pTarget = &g_WorldMapScrollTargetX;
-    pTri = &g_WorldMapOverlayTriPrims[g_WorldMapPrimPacketIndex * 4];
     pVertex = D_8009A340;
-    for (i = 0; i < 4; i++) {
+    pTri = &g_WorldMapOverlayTriPrims[g_WorldMapPrimPacketIndex * 4];
+    // the scroll the camera follows is one x/y/z triple, so both ends come off one base
+    for (i = 0, pGteMatrix = (MATRIX*)0x1F8000F0, pTarget = &g_WorldMapScrollTargetX; i < 4; i++, pVertex += 3, pTri++) {
         pScratch->rotation.vy = 0;
         pScratch->rotation.vx = 0;
         pScratch->rotation.vz = g_WorldMapViewRotationY;
@@ -2187,96 +2091,48 @@ void func_800740B8(void) {
         pScratch->matrixTransZ = g_WorldMapProjectionDistance;
         nTransY = (pTarget[2] >> 12) / 341 + 0x78;
         pScratch->matrixTransY = nTransY - g_WorldMapFadeLevel;
-        gte_SetRotTransMatrix_gpr(pGteMatrix);
+        gte_SetRotMatrixRows_gpr(pGteMatrix);
+        gte_SetTransMatrix_gpr(pGteMatrix);
         gte_ldv3(pVertex, pVertex + 1, pVertex + 2);
         gte_rtpt();
         gte_stsxy3(&pTri->x0, &pTri->x1, &pTri->x2);
-        pVertex += 3;
         addPrim(g_WorldMapRenderContext->pOt[0], pTri);
-        pTri++;
     }
 
-    // one bit per tile of this frame's grid; the state base below is formed off this word
+    // one bit per tile of this frame's grid
     pTileFlags = (u32*)&g_GameState.fieldScriptMemory[0xFE];
-    // three tiles of the grid are pinned to a world position instead of the tile table:
-    // the script position, the position a script set, and the player's saved position.
-    pScriptPos = (u16*)&g_GameState.scriptPosX;
-    pMapPos = (u16*)&g_GameState.mapPosX;
-    pPlayerPos = (u16*)&g_GameState.playerMapPosX;
-    pPosX = &D_8009B6F4[0].x;
-    pPosY = &D_8009B6F4[0].y;
-    addPrim(g_WorldMapRenderContext->pOt[0], &g_WorldMapOverlayDrawTpage);
+    addPrim(g_WorldMapRenderContext->pOt[0], g_WorldMapOverlayDrawTpages);
     nTileFlags = *pTileFlags;
     pTile = &g_WorldMapOverlayTiles[g_WorldMapPrimPacketIndex * 0x20];
     for (i = 0; i < 0x20; i++, pTile++) {
         if (nTileFlags & 1) {
             switch (i) {
+            // three tiles of the grid are pinned to a world position instead of the tile table:
+            // the script position, the position a script set, and the player's saved position.
             case 0x18:
-                pTile->x0 = pScriptPos[0] / 315 + 0xCF;
-                pTile->y0 = pScriptPos[2] / 341 + 0x77;
+                pTile->x0 = *(u16*)&g_GameState.scriptPosX / 315 + 0xCF;
+                pTile->y0 = *(u16*)&g_GameState.scriptPosZ / 341 + 0x77;
                 break;
             case 0x19:
-                pTile->x0 = pMapPos[0] / 315 + 0xCF;
-                pTile->y0 = pMapPos[2] / 341 + 0x77;
+                pTile->x0 = g_GameState.mapPosX / 315 + 0xCF;
+                pTile->y0 = g_GameState.mapPosZ / 341 + 0x77;
                 break;
             case 0x1A:
-                pTile->x0 = pPlayerPos[0] / 315 + 0xCF;
-                pTile->y0 = pPlayerPos[1] / 341 + 0x77;
+                pTile->x0 = g_GameState.playerMapPosX / 315 + 0xCF;
+                pTile->y0 = g_GameState.playerMapPosZ / 341 + 0x77;
                 break;
             default:
-                pTile->x0 = *pPosX + 0xD0;
-                pTile->y0 = *pPosY + 0x78;
+                pTile->x0 = ((u16*)D_8009B6F4)[i * 2] + 0xD0;
+                pTile->y0 = ((u16*)D_8009B6F4)[i * 2 + 1] + 0x78;
                 break;
             }
             addPrim(g_WorldMapRenderContext->pOt[0], pTile);
         }
         nTileFlags >>= 1;
-        pPosY += 2;
-        pPosX += 2;
     }
     addPrim(g_WorldMapRenderContext->pOt[0], &g_WorldMapOverlayQuads[g_WorldMapPrimPacketIndex]);
 }
-#endif
 
-
-
-
-
-/* DECODE NOTE (round 374). Its 82.80% / 1176-byte best is superseded: the round-757 note above
-   reads retail's real g_GameState fields and scores 90.31% / 1236 bytes. Every fact below is
-   confirmed against the .s.
-
-   What the function is: per frame it builds the map's GTE matrix in the scratchpad (rotY
-   from g_WorldMapViewRotationY -> RotMatrix at 0x1F8000F0, then the three translation
-   words at 0x1F800104/108/10C), projects 4 triangles of 3 vertices each with RTPT out of
-   D_8009A340 into the 8 Gouraud packets at g_WorldMapOverlayTriPrims (0x1C bytes, GPU packet order:
-   tag, colour, x0y0, colour, x1y1, colour, x2y2), and then writes the visible tiles'
-   screen positions into TILE g_WorldMapOverlayTiles[0x20 per buffer half], one bit of the 32-bit
-   visibility word at g_GameState+0x1B2C per tile, adding the DR_TPAGE g_WorldMapOverlayDrawTpage first and
-   the POLY_FT4 pair g_WorldMapOverlayQuads[packetIndex] last.
-   The divisors are 315 for x and 341 for y (0xD00D00D1 / 0x300C0301 signed, 0xA01A01A1 /
-   0x80601807 unsigned); offsets 0xCF/0x77 for the three script-set tiles and 0xD0/0x78 for
-   the table tiles, which is where the -1 comes from.
-
-   Remaining differences, in order of size:
-   1. The three switch arms jump into ONE shared copy of the y division (12 insns saved);
-      retail has the whole /341 sequence duplicated per arm. Tried: x0 stored inside the
-      arms with a shared y (this version), both stores inside the arms, four separate
-      if/else arms, and each arm with its own u16 local - gcc's cross_jump merges the
-      identical tails every time. The case-body ORDER is already retail's (0x18, 0x19,
-      0x1A with the 0x19 test first), and the case values are 0x18/0x19/0x1A.
-   2. addPrim(ot, &g_WorldMapOverlayDrawTpage) and addPrim(ot, pTile) use a base register in retail but
-      gcc folds the symbol into `lui $at; sw` for the first store (both with the symbol
-      spelled directly and through a DR_TPAGE* local).
-   3. Frame is 0x30 where retail has 0x38 (one fewer callee-saved register: retail keeps
-      both 0x1F8000F0 in $s5 and the 0x1F800000 base in $s3; mine rematerialises the
-      0x1F8000F0 constant into $t8 after the RotMatrix call).
-   4. Register-allocation ties: retail's 0xFFFFFF/0xFF000000 pairs are duplicated (t5/a3
-      and s2/t0) and my scratchpad base and tile pointers land in different registers.
-   The tail-end of loop 2 advances nTileFlags (>>= 1), pTile (0x10) and the packed
-   position table pointer (4) while retail keeps TWO position pointers 2 bytes apart;
-   that one is cosmetic now that pPos is a pointer local.
-*/
 
 
 extern void* g_WorldMapSlotPositions;
