@@ -8,6 +8,7 @@
 #include "libgear/main.h"
 
 #include "gear_shop/gear_shop.h"
+#include "psyq/libsn.h"
 
 // Options of the Tune up / Buy / Sell / Exit menu, i.e. the range mainMenuChoice runs over
 #define MENU_GEAR_SHOP_MAIN_MENU_COUNT 4
@@ -2250,7 +2251,7 @@ void GearShopMenuRenderDebugValues(void) {
 
 void GearShopMenuUpdateAndRender(void) {
     if (*g_DebuggerState != -1) {
-        asm("break 0x400");
+        pollhost();
     }
 
     GearShopMenuPollInput();

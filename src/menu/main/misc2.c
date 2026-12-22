@@ -5,6 +5,7 @@
 #include "psyq/libgpu.h"
 #include "system/controller.h"
 #include "system/menu.h"
+#include "psyq/libsn.h"
 
 // Size of the selection menu's framebuffer rect; MenuRenderFrame copies it to the other
 // display buffer one MENU_SCREEN_HEIGHT further down in VRAM.
@@ -93,7 +94,7 @@ void MenuRenderFrame(void) {
 
     // Debugging
     if (*g_DebuggerState != -1) {
-        asm("break 0x400");
+        pollhost();
     }
 
     MenuPollInput();

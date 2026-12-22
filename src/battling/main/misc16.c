@@ -562,10 +562,15 @@ void BattleEffectUpdate(u8* pArg0, u8* pArg1, MATRIX* pMat, Misc16Vec* pVec) {
     gte_SetTransRotMatrix_gpr(pMat);
     BattleEffectUpdateEntries(pWork, pArg0, pMat);
 }
+// 98.64%, exact size: retail reads IR1-IR3 back into t0-t2, this body into a3/v0/v1. Lead: a header
+// macro of the original that stores through t0-t2.
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc16", BattleEffectRotateVectorByDepth);
+#else
 void BattleEffectRotateVectorByDepth(SVECTOR* pIn, SVECTOR* pOut, s32 depth) {
-    register s16 vx asm("$8");
-    register s16 vy asm("$9");
-    register s16 vz asm("$10");
+    s16 vx;
+    s16 vy;
+    s16 vz;
 
     gte_ldv0(pIn);
     gte_lddp_a2(depth);
@@ -579,6 +584,7 @@ void BattleEffectRotateVectorByDepth(SVECTOR* pIn, SVECTOR* pOut, s32 depth) {
     pOut->vy = vy;
     pOut->vz = vz;
 }
+#endif
 /* Retail's code is not compiler output: the GTE sequence at 0x8008DEC4 is
    lwc2 $0/lwc2 $1 then two nops and straight to swc2 $14 - there is no RTPS
    command word in the disc bytes (disc/battling.bin 0x1E3DC and 0x1E3E0 are

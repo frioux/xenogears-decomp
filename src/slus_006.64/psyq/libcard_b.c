@@ -8,6 +8,7 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libcard_b", func_8004E960);
 
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libcard_b", func_8004E990);
 
+// Hand-written delay loop.
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libcard_b", func_8004E9FC);
 
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libcard_b", func_8004EA20);

@@ -196,9 +196,8 @@ proved repo-wide rather than per-opcode: retail's `addi $a1,$zero,0x20` and
   - `bne $zero,$reg` occurs in exactly ONE stub of the whole repo
     (a grep for 'bne zero,' over every nonmatchings tree: this file only) and in ZERO of
     the 4537 matched functions; `addi` (non-addiu) is in 15 nonmatchings, all
-    15 carrying splat's Handwritten marker, and in 3 matched functions, all
-    three psyq/libgte bodies transcribed as inline __asm__ (PushMatrix,
-    PopMatrix, func_80048DD8).
+    15 carrying splat's Handwritten marker (and in three more psyq/libgte stubs:
+    PushMatrix, PopMatrix, func_80048DD8).
 So no spelling reaches 100% and the four nops retail keeps in its branch delay
 slots are the author's, not reorg's. Parked for good; do not re-brief this
 function as a C target. */
@@ -273,8 +272,7 @@ maspsx.py contains no `addi` at all (its li expansion is addiu; the aspsx<2.30
 switch is named addiu_at) and GAS's `li` macro expands to addiu/ori, while
 cc1_probe with this unit's real flags emits addu (never add) for the `+` in
 the re-add. Repo-wide: `addi` (non-addiu) appears in 15 nonmatchings, all
-marked Handwritten, and in 3 matched functions, all inline __asm__
-transcriptions in psyq/libgte. So the 64.58 residual is a floor, not a park.
+marked Handwritten, and in the hand-written psyq/libgte stubs. So the 64.58 residual is a floor, not a park.
 Do not re-brief this function as a C target. */
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2_b", func_80026FE8);

@@ -6,6 +6,7 @@
 #include "system/math.h"
 #include "system/menu.h"
 #include "main/game.h"
+#include "psyq/libsn.h"
 
 // Confirmation window choices
 #define MENU_CHOICE_NO 0
@@ -2101,7 +2102,7 @@ void ShopMenuUpdateAndRender(void) {
 
     // Debugging
     if (*g_DebuggerState != -1) {
-        asm("break 0x400");
+        pollhost();
     }
 
     ShopMenuPollInput();

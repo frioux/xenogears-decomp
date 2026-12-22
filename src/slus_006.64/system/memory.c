@@ -1,5 +1,6 @@
 #include "common.h"
 #include "system/memory.h"
+#include "system/return_address.h"
 #include "psyq/pc.h"
 
 // .sbss
@@ -174,10 +175,7 @@ void* HeapAlloc(u_int allocSize, u_int allocFlags) {
     HeapBlock* pCurBlock;
 
     // Save address the called HeapAlloc
-    asm volatile(
-        "move $t7, %0\n\t"
-        "sw $ra, 0($t7)\n\t"
-    :: "r"(&nCallerAddr));
+    STORE_RETURN_ADDRESS(&nCallerAddr);
     
     nCallerAddr -= 8;
     g_HeapLastAllocSrcAddr = nCallerAddr;
@@ -368,10 +366,7 @@ u_int HeapFree(void* pMem) {
             return 1;
         }
         
-        asm volatile(
-            "move $t7, %0\n\t"
-            "sw $ra, 0($t7)\n\t"
-        :: "r"(&nCallerAddr));
+        STORE_RETURN_ADDRESS(&nCallerAddr);
         g_HeapLastAllocSize = 0;
         g_HeapLastAllocSrcAddr = nCallerAddr - 8;
         MainLoop(ERR_HEAP_FREE_NULL);
@@ -755,10 +750,7 @@ void HeapDelayedFree(void* pMem, u_int delay) {
     mem_addr nCallerAddr;
     
     if (pMem == NULL) {
-        asm volatile(
-            "move $t7, %0\n\t"
-            "sw $ra, 0($t7)\n\t"
-        :: "r"(&nCallerAddr));
+        STORE_RETURN_ADDRESS(&nCallerAddr);
         g_HeapLastAllocSize = 0;
         g_HeapLastAllocSrcAddr = nCallerAddr - 8;
         MainLoop(ERR_HEAP_FREE_NULL);

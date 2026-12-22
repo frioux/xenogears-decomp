@@ -1,25 +1,17 @@
 #include "common.h"
 
-extern void (*g_PadSendHook)();
 extern long D_80062640;
 extern long D_80062644;
 
 extern int DMACallback(int id, void (*pCallbackFn)());
 extern void _SendPAD();
 
-// PARKED 97.80% (40 bytes = retail). Hand-written assembly, part of the PAD tail-hook region:
-// retail takes g_PadSendHook into $t1 (gcc: $v0) and saves $ra at 0x14 of a 0x18 frame
-// (gcc: 0x10, and the 4 bytes below are never touched). Same under gcc 2.6.0, 2.7.2, 2.7.2-cdk.
-#ifndef NON_MATCHING
+// Hand-written Psy-Q assembly.
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi_b", _SendPAD);
-#else
-void _SendPAD(void) {
-    (*g_PadSendHook)();
-}
-#endif
 
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi_b", func_80040BA4);
 
+// A one-instruction patch blob, not a function.
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi_b", func_80040C20);
 
 void SendPAD(void) {

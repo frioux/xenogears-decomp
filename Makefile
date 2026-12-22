@@ -128,6 +128,7 @@ probes:
 check: clean build
 	@$(SHA256SUM) --check $(CONFIG_DIR)/checksum.sha
 	@$(PYTHON) tools/scripts/not_c.py --check
+	@$(PYTHON) tools/scripts/lint_sources.py -q
 
 # Static progress site (build/progress-site/index.html) from the objdiff report.
 progress: report

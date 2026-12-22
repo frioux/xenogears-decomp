@@ -3,6 +3,7 @@
 #include "system/memory.h"
 #include "psyq/libgpu.h"
 #include "system/archive.h"
+#include "psyq/libsn.h"
 
 /*
  * This unit's retail object materialises absolute symbol addresses into allocated
@@ -768,7 +769,7 @@ void BattleInitActorSlotAnimation(s32 arg0, s32 slot, s32 arg2, s32 arg3) {
     BattleSetAnimTaskDoneState(0);
     if (g_BattleState != NULL) {
         while (1) {
-            asm("break 0x400");
+            pollhost();
         }
     }
     func_800BE790();
