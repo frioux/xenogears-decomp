@@ -199,5 +199,5 @@ slus_006.64/system/temp2_b	func_80026F44	handwritten	addi
 slus_006.64/system/temp2_b	func_80026FE8	handwritten	add,addi
 slus_006.64/util/lzss	LZSSDecompress	handwritten	hasm-segment,register-order
 slus_006.64/util/lzss	LZSSHeapDecompress	handwritten	hasm-segment,negative-sp,no-return
-world_map/main/misc16	func_8009980C	handwritten	addi,save-outside-frame
-world_map/main/misc16	func_80099BFC	handwritten	save-outside-frame
+world_map/main/misc16	WorldMapEmitGridSprites	handwritten	save-outside-frame
+world_map/main/misc16	WorldMapEmitTerrainBlockPrims	handwritten	addi,save-outside-frame
