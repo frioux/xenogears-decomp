@@ -848,7 +848,131 @@ void MovieUpdateFrameCounter(void) {
     }
 }
 
-INCLUDE_ASM("asm/movie/nonmatchings/main/misc1", func_80072480);
+extern s32 ArchiveGetDiscNumber(void);
+extern s32 func_80072A08(s32 discNumber, s32 step, s32* pResult, s32* pCdResult);
+
+#define MOVIE_DISC_CHANGE_STEPS 9
+#define MOVIE_DISC_CHANGE_NOT_PLAYSTATION 1
+#define MOVIE_DISC_CHANGE_NOT_XENOGEARS 2
+#define MOVIE_DISC_CHANGE_SAME_DISC 3
+#define MOVIE_DISC_CHANGE_RETRY 4
+#define MOVIE_PAD_ACTION_LEAVE 2
+
+// The debug screen that walks the drive through a disc swap, one step at a time.
+void func_80072480(void) {
+    MovieDrawBuffer* pNext;
+    s32 action;
+    s32 result;
+    s32 cdResult;
+    s32 frames;
+    s32 step;
+    s32 i;
+
+    frames = 0;
+    step = 0;
+    result = 0;
+    cdResult = 1;
+    for (;; frames++) {
+        pNext = &g_MovieDebugDrawBuffers[0];
+        if (g_MovieDebugDrawBuffer == pNext) {
+            pNext = &g_MovieDebugDrawBuffers[1];
+        }
+        g_MovieDebugDrawBuffer = pNext;
+        g_MovieDebugBufferParity = 1 - g_MovieDebugBufferParity;
+        ClearOTagR(pNext->ot, 0x20);
+        FontPrintf("\n[ DISC CHANGE TEST NOW DISC %2d ]\n\n", ArchiveGetDiscNumber());
+        MovieUpdatePadCursor(0, 0, &action);
+        FontPrintf("  STATUS ");
+        if (result == MOVIE_DISC_CHANGE_NOT_PLAYSTATION) {
+            FontPrintf("[ IT IS NOT PLAY STATION DISC ]\n");
+        } else if (result == MOVIE_DISC_CHANGE_NOT_XENOGEARS) {
+            FontPrintf("[ NOT XENOGEARS DISC ]\n");
+        } else if (result == MOVIE_DISC_CHANGE_SAME_DISC) {
+            FontPrintf("[ NO CHANGE DISC ]\n");
+        } else if (result == MOVIE_DISC_CHANGE_RETRY) {
+            FontPrintf("[ RETRY SET DISC ]\n");
+        } else {
+            FontPrintf("[ NOP ]\n");
+        }
+        FontPrintf(D_8006FC6C);
+        for (i = 0; i < MOVIE_DISC_CHANGE_STEPS; i++) {
+            if (i < step) {
+                switch (i) {
+                case 0:
+                    FontPrintf("  1 : NORMAL SPEED\n");
+                    break;
+                case 1:
+                    FontPrintf("  2 : CD STOPED\n");
+                    break;
+                case 2:
+                    FontPrintf("  3 : CD OPENED\n");
+                    break;
+                case 3:
+                    FontPrintf("  4 : CD CLOSED\n");
+                    break;
+                case 4:
+                    FontPrintf("  5 : SPINDLE OK\n");
+                    break;
+                case 5:
+                    FontPrintf("  6 : TOC OK\n");
+                    break;
+                case 6:
+                    FontPrintf("  7 : SET LOCATION OK\n");
+                    break;
+                case 7:
+                    FontPrintf("  8 : PLAY STATION DISC OK\n");
+                    break;
+                case 8:
+                    FontPrintf("  9 : XENOGEARS %2d DISC OK\n", ArchiveGetDiscNumber());
+                    break;
+                }
+            } else {
+                FontPrintf(" %2d :\n", i + 1);
+            }
+        }
+        if (cdResult != 0) {
+            FontPrintf("\n MODE %1d : NO ERROR  COUNT %6d\n", step, frames);
+        } else {
+            FontPrintf("\n MODE %1d : %2d ERROR COUNT %6d\n", step, 0, frames);
+        }
+        FontPrintf(" RESULT %02x %02x %02x %02x %02x %02x %02x %02x\n", g_MovieCdControlResult[0],
+                   g_MovieCdControlResult[1], g_MovieCdControlResult[2], g_MovieCdControlResult[3],
+                   g_MovieCdControlResult[4], g_MovieCdControlResult[5], g_MovieCdControlResult[6],
+                   g_MovieCdControlResult[7]);
+        FontPrintf("\n\n PUSH START TO TEST.\n");
+        FontPrintf(" PUSH CIRCLE BUTTON TO MENU.\n");
+        if (step > 0) {
+            step = func_80072A08(3 - ArchiveGetDiscNumber(), step, &result, &cdResult);
+        }
+        if ((g_MoviePadButtons & 0x40) != 0 && (g_MoviePrevPadButtons & 0x40) == 0) {
+            if (step >= 1 && step <= 7) {
+                step++;
+            }
+        }
+        if ((g_MoviePadButtons & 0x800) != 0 && (g_MoviePrevPadButtons & 0x800) == 0) {
+            if (step == 0 || step == MOVIE_DISC_CHANGE_STEPS || result != 0) {
+                result = 0;
+                step = 2;
+                MoviePauseCdDrive();
+            }
+        }
+        if (g_MovieHeapDebugEnabled > 0) {
+            g_MovieHeapDebugEnabled = 0;
+        }
+        FontDrawLetters(g_MovieDebugDrawBuffer->ot);
+        func_80072F98((POLY_G4*)g_MovieDebugDrawBuffer->ot, &g_MovieDebugDrawBuffer->polyG4[0], 8, 0x14, 0x130, 0xC0);
+        MovieUpdateGlowPoly((POLY_G4*)g_MovieDebugDrawBuffer->ot, &g_MovieDebugDrawBuffer->polyG4[1], 7, 0x13, 0x132,
+                            0xC2);
+        DrawSync(0);
+        Vsync(0);
+        PutDrawEnv(&g_MovieDebugDrawBuffer->drawEnv);
+        PutDispEnv(&g_MovieDebugDrawBuffer->dispEnv);
+        DrawOTag(&g_MovieDebugDrawBuffer->ot[0x1F]);
+        if (action == MOVIE_PAD_ACTION_LEAVE) {
+            break;
+        }
+    }
+}
 
 void MoviePauseCdDrive(void) {
     if (ArchiveGetDebugTable() == 0) {
@@ -895,9 +1019,6 @@ extern u32 g_ArchiveDebugTable;
 extern void MovieReadPcFile(char* pName, char* pBuffer, int len);
 
 // Exact under gcc 2.6.0 -G0: movie.bin checks OK with this body. Blocked only by the unit's -G8: cc1 then writes every string and constant ahead of all code (MIPS file switching), so they land before the stubs' asm rodata instead of between the jump tables. Needs movie/main/misc1 on the XenoMovie260G0 preset (branch round-s1-movie-g0).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/movie/nonmatchings/main/misc1", func_80072A08);
-#else
 s32 func_80072A08(s32 discNumber, s32 step, s32* pResult, s32* pCdResult) {
     MovieDiscHeader header = { 0 };
     CdlLOC loc;
@@ -998,7 +1119,6 @@ s32 func_80072A08(s32 discNumber, s32 step, s32* pResult, s32* pCdResult) {
     }
     return step;
 }
-#endif
 
 void MovieInitDarkPoly(POLY_G4* pPoly0, POLY_G4* pPoly1, s32 x, s32 y, s32 w, s32 h) {
     s32 i;
