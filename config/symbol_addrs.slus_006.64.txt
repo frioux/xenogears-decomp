@@ -1870,3 +1870,4 @@ SoundScriptSetEnvelope2 = 0x8003E04C;
 SoundScriptRestartEnvelope = 0x8003E360;
 SoundFlushVoiceRegisters = 0x8003E900;
 g_SoundErrorSedsIdAlias = 0x80050924;
+g_BattlingMainTaskIndex = 0x80050618;
