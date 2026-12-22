@@ -1221,60 +1221,23 @@ void func_800A3C8C(void) {
 }
 #endif
 
-
-
-
-
-
-// Pushes the field state the world map is about to overwrite into the save block,
-// one memcpy per block, then the actors' animation state and the script memory.
-// func_800A3C8C pulls it back.
-// PARKED 99.94% at retail's exact 2044 bytes (511 insns both sides, 8 differing lines).
-// The cursor advances must be spelled as a COMPOUND ASSIGNMENT ON THE GLOBAL, with the
-// global as the memcpy argument:
-//     g_WorldMapSaveCursor += N;
-//     memcpy(g_WorldMapSaveCursor, src, N);
-// at the four state-chunk sites AND the actor loop's +0x30 site, and the head as
-//     g_WorldMapSaveCursor = g_WorldMapSaveBlock;
-//     g_WorldMapSaveBlock[0] = g_FieldNumActors;
-//     g_WorldMapSaveCursor += 4;
-//     memcpy(g_WorldMapSaveCursor, g_FieldScreenEffectData, 0x38);
-// That is what makes the sum reuse the loaded pointer's $2 (retail's addiu v0,v0,N);
-// the `pDst = g_WorldMapSaveCursor + N; g_WorldMapSaveCursor = pDst;` copy spelling
-// always takes a fresh $3 and parks at 99.26 (the a-memcpy-dst-sum-tie lever calls that
-// unreachable - the += is a different RTL and wins it). 99.26 -> 99.94%.
-// Left, two ties only:
-//  1. the script-memory copy at the tail prints `or v0,a2,a3` where retail has
-//     `or v0,a3,a2` - same registers and same roles (a3 = cursor/dst, a2 = src), only
-//     the commutative IOR operand order.
-//  2. the tail's `&g_WorldMapSaveBlock` lands in $v1; retail keeps it in $s1
-//     (lui s1 / addiu s1 / subu a1,a1,s1). Round 421 measured why this is a CLASS
-//     difference rather than a spelling: $s1 is callee-saved, and local_alloc hands out
-//     REG_ALLOC_ORDER's caller-saved registers first to a value that lives in one block,
-//     so retail's address was a global allocno live across a call. The one spelling that
-//     makes it one - pSaveBlock assigned at the head and used again at the tail -
-//     measures 99.04% / 2044 bytes with the frame at 0x34: it buys $s2 and an extra
-//     save/restore instead of reusing the $s1 the actor and gear index already saves,
-//     i.e. the free reuse retail shows is not reachable by sharing one variable.
-// Round 421 re-measured this body: 99.94% / 2044 bytes / 511 insns, unchanged, and the
-// permuter from it is again base=30 best=30 (1375 iterations, 3 min). Also rejected this
-// round: a pSaveBlock local for the tail subtraction alone (2044, identical code), and
-// do { } while (0) around the tail (2044, identical code).
-// Measured and rejected earlier: nSaveSize passed to the SAVESIZE printf twice
-// (2048 bytes), &g_FieldScriptMemory inlined at the copy (2060), pScriptMemory moved
-// down to its use (2060), u8* pScriptMemory (no change), pActorData hoisted above the
-// 0x30 cursor update (2052), pDst defined before the base store (2040), embedded cursor
-// store (2040), a pSave local for the head only, cursor store moved after the memcpy
-// (2024), gcc-2.6.0 (98.88), gcc-2.7.2-cdk (compile fails). Seven earlier permuter runs
-// (3-12 min) empty, six of them from the 99.26 body.
-// ROUND 540 re-measure of this exact body: 99.94% / 2044 bytes / 511 insns both sides, 8 differing lines (the two residual tails below), unchanged since round 421. An eighth permuter run (--minutes 4 -j 2, 1482 iterations) on it is base=30 best=30, so the residual is not a register shuffle the permuter can find either. Two new measurements on the tail block: (1) the dead `nSaveSize = g_WorldMapSaveCursor - g_WorldMapSaveBlock;` assignment IS load-bearing and must stay - with it deleted sched2 sinks the cursor and block-base loads INTO the taken branch (bnez delay slot becomes nop) and the body is 513 insns / 2052 bytes / 98.17%, two instructions long; (2) the `nSystemMode` local is not needed - `if (g_FieldSystemMode == 0)` inline is byte-identical at 2044 / 511, so the parked body below drops that local. Residual 1 is the movstrsi alignment test at the tail: every other copy in this function prints (src, dst) as or v0,a2,a3 in BOTH objects, and only retail's tail copy prints the reverse (dst, src) with the same two registers in the same roles, so the operand order lives inside the builtin block-move expansion and no source spelling reaches it.
-// Round 558 screen (99.94 body): cdk 97.27, gcc-2.6.0 99.57, cdk -G0 82.89 - the movstrsi operand-order residual is preset-independent.
+// Push the field state the world map overwrites into the save block, one memcpy per
+// block, then the actors' animation state and the script memory. func_800A3C8C
+// pulls it back.
+// Parked at 99.65% (2048 bytes, retail 2044): retail keeps &g_WorldMapSaveBlock in
+// s1 for the size subtraction and passes one result to both printf arguments; cc1
+// puts the address in a temporary and uses one more instruction.
+// Lead: computing nSaveSize and then writing the expression out again in both
+// arguments (nSaveSize unread) gives 99.96% at 2044 bytes, leaving only s1; a dead
+// store, so something else must read the size. Permuter's only gain is a probe
+// (identical if/else around the call).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", func_800A3F4C);
 #else
+extern u8 g_FieldScriptMemoryBytes[0x800] __asm__("g_FieldScriptMemory");
+
 void func_800A3F4C(void) {
     ActorData* pActorData;
-    void** pScriptMemory;
     u8* pDst;
     SVECTOR* pRot;
     s32 nStatus;
@@ -1286,7 +1249,6 @@ void func_800A3F4C(void) {
     g_WorldMapSaveCursor += 4;
     memcpy(g_WorldMapSaveCursor, g_FieldScreenEffectData, 0x38);
 
-    pScriptMemory = &g_FieldScriptMemory;
     g_WorldMapSaveCursor += 0x38;
     memcpy(g_WorldMapSaveCursor, (u8*)&g_Scene + 0xC4, 0x74);
 
@@ -1309,7 +1271,7 @@ void func_800A3F4C(void) {
         memcpy(pDst, &nStatus, 4);
 
         pDst = (g_WorldMapSaveCursor = g_WorldMapSaveCursor + 4);
-        SpriteSaveAnimState((g_FieldActors + i)->pSpriteData, pDst);
+        SpriteSaveAnimState(g_FieldActors[i].pSpriteData, pDst);
 
         g_WorldMapSaveCursor += 0x30;
         memcpy(g_WorldMapSaveCursor, g_FieldActors[i].pActorData, sizeof(ActorData));
@@ -1327,7 +1289,7 @@ void func_800A3F4C(void) {
         }
     }
 
-    memcpy(g_WorldMapSaveCursor, pScriptMemory, 0x800);
+    memcpy(g_WorldMapSaveCursor, g_FieldScriptMemoryBytes, 0x800);
     g_WorldMapSaveCursor += 0x800;
 
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
@@ -1336,7 +1298,7 @@ void func_800A3F4C(void) {
 
     nSaveSize = g_WorldMapSaveCursor - g_WorldMapSaveBlock;
     if (g_FieldSystemMode == 0) {
-        func_800379C8(D_8006FD9C, g_WorldMapSaveCursor - g_WorldMapSaveBlock, g_WorldMapSaveCursor - g_WorldMapSaveBlock);
+        func_800379C8(D_8006FD9C, nSaveSize, nSaveSize);
     }
 }
 #endif
