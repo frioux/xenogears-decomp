@@ -1,6 +1,7 @@
 #include "common.h"
 #include "battle/battle_work.h"
 #include "battle/state.h"
+#include "battle/menu_row.h"
 
 // The sound played when the battle menu refuses an input (battle/main/misc11 and
 // misc16 call it with the same id; kept here because this unit does not include actor.h).
@@ -131,19 +132,9 @@ extern BattleUnk170 g_BattleSlotEntries[];
 extern BattleUnk170 D_800CCE08[];
 extern BattleSlotStatEntry g_BattleSlotEntriesBase[];
 
-typedef struct {
-    /* 0x00 */ u8 unk0[0x10];
-    /* 0x10 */ u8 statDigits[3][4]; // per stat, three font digit codes written left to right
-    // One word per command: the character's command bit for it (D_800C3234 holds the 16
-    // single-bit masks the slot setup ANDs into these), so nonzero means the slot may use it.
-    /* 0x1C */ u16 commandFlags[16];
-    /* 0x3C */ u8 targetSlot; // the slot this one targets, 0xFF for none
-    /* 0x3D */ u8 unk3D[0x3];
-} BattleActorSlot; // Size: 0x40
-
 // 0x2F8-byte block of actor slots plus the slot menu state that follows them.
 typedef struct {
-    /* 0x000 */ BattleActorSlot slot[BATTLE_ACTOR_SLOT_COUNT];
+    /* 0x000 */ BattleSlotMenuRow slot[BATTLE_ACTOR_SLOT_COUNT];
     /* 0x2C0 */ u8 unk2C0[0x4];
     /* 0x2C4 */ u8 queuedActionIds[0x7]; // 0xFF for no entry; BattleRunQueuedSlotCommands passes each to BattleBeginActorAction
     /* 0x2CB */ u8 unk2CB;
@@ -1192,7 +1183,7 @@ void BattleEnsureTargetSlotInCandidateList(u8 arg0) {
     s32 found;
     s32 i;
 
-    off = arg0 * sizeof(BattleActorSlot);
+    off = arg0 * sizeof(BattleSlotMenuRow);
     g_BattleCommandQueue[0x2E8] = (g_BattleCommandQueue + off)[0x3C];
     found = 0;
     BattleBuildTargetCandidateListByRow(arg0);

@@ -3,6 +3,7 @@
 #include "main/game.h"
 #include "psyq/libgpu.h"
 #include "battle/state.h"
+#include "battle/menu_row.h"
 
 // One slot's command row (g_BattleCommandQueue + slot * 0x40): the 16 status
 // words a slot's commands fill in, and the slot it is linked to.
@@ -152,19 +153,9 @@ extern void BattleAdvanceSlotMenuStateSubMode(u8 arg0);
 extern void BattleAdvanceSlotMenuStateRandom(u8 arg0);
 extern void BattleAdvanceSlotMenuStateText(u8 arg0);
 
-typedef struct {
-    /* 0x00 */ u8 unk0[0x10];
-    /* 0x10 */ u8 statDigits[3][4];
-    // One word per command: the character's command bit for it, so nonzero means
-    // the slot may use it. The menu handlers test one word per menu event.
-    /* 0x1C */ u16 commandFlags[16];
-    /* 0x3C */ u8 targetSlot; // the slot this one targets, 0xFF for none
-    /* 0x3D */ u8 unk3D[0x3];
-} BattleActorSlot; // Size: 0x40
-
 // 0x2F8-byte block of actor slots plus the slot menu state that follows them.
 typedef struct {
-    /* 0x000 */ BattleActorSlot slot[0xB];
+    /* 0x000 */ BattleSlotMenuRow slot[0xB];
     /* 0x2C0 */ u8 unk2C0[0x4];
     /* 0x2C4 */ u8 queuedActionIds[0x7]; // 0xFF for no entry; BattleRunQueuedSlotCommands passes each to BattleBeginActorAction
     /* 0x2CB */ u8 unk2CB;
