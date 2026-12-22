@@ -96,8 +96,13 @@ name = "XenoMain"
 build_variables = {
     gp_flag = "-G0"
 }
-# system/controller: its short format strings are in .rodata, which -G8 moves to .sdata.
-paths = [ "{binary}/main/main_loop.", "{binary}/system/controller." ]
+# main_loop, kernel_menu and controller keep short format strings in .rodata, which -G8 moves to
+# .sdata, and main_loop and kernel_menu keep a 4-byte initialized global in .data.
+paths = [
+    "{binary}/main/main_loop.",
+    "{binary}/system/kernel_menu.",
+    "{binary}/system/controller."
+]
 
 # XenoLibrary with the division trap: lib_gear is full of `break` sequences around its
 # divisions, and 11 of its 81 functions miss without them.

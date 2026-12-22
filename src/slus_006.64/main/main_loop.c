@@ -19,20 +19,6 @@ extern u8 g_PublishedByLogoCompressed[];
 extern void ArchiveReadFileToBuffer(s32, void*, u32, u32);
 
 extern s32 g_DebugTable;
-extern s8 g_StrHeapDumpPath;
-extern char** g_KernelErrorMessagesByCode;
-extern u32 g_GameErrorCount;
-
-/*
-char** g_KernelErrorDescriptions = {
-    "LsKernel:Program Not Defined",
-    "LsKernel:PC File Not Found",
-    "LsGetMem:Memory Not Enough",
-    "LsFreeMem:Can't Release NULL Pointer",
-    "LsGetMem:MCB Broken",
-    "LsFreeMem:This ptr isn't MCB"
-};
-*/
 
 void ChangeGameState(unsigned int state) {
     g_CurGameState = state;
@@ -127,12 +113,11 @@ void MainLoop(int errorCode) {
     MainLoop(0);
 }
 
-extern char g_StrCoreDumpPath; // "c:\\core"
 void GameCreateCoreDump(void) {
   int hFile;
   
   PCinit();
-  hFile = PCcreate(&g_StrCoreDumpPath, 0);
+  hFile = PCcreate("c:\\core", 0);
   PCwrite(hFile, 0x80000000, 0x200000);
   PCclose(hFile);
 }
@@ -221,17 +206,17 @@ void GameShowSplashScreen(void) {
     HeapFree(pImage);
 }
 
-// These are all in .rodata, indicating -G0?
-extern char g_StrSystemErrorNo; // "System Error No %d\n"
-extern char g_StrErrorSourceFrom; // "From  %08x\n"
-extern char g_StrErrorCount; // "Count %d\n"
-extern char g_StrErrorFrame; // "Frame %d\n"
-extern char g_StrMcbLogPath; // "MCBlog -> c:\\lserrmem.txt\n"
-extern char g_StrNewline; // "\n"
-extern char g_StrErrorDescription; // "%s\n"
-extern char g_StrErrorProgramFrom; // "Program From %08x\n"
-extern char g_StrErrorFailureSize; // "Failure Size %d (%xh) byte \n"
-extern char g_StrErrorFailurePointer; // "Failure Pointer %p\n"
+u32 g_GameErrorCount = 0;
+
+// Indexed by error code - ERR_KERNEL
+char* g_KernelErrorDescriptions[] = {
+    "LsKernel:Program Not Defined",
+    "LsKernel:PC File Not Found",
+    "LsGetMem:Memory Not Enough",
+    "LsFreeMem:Can't Release NULL Pointer",
+    "LsGetMem:MCB Broken",
+    "LsFreeMem:This ptr isn't MCB",
+};
 
 void GameHandleError(unsigned int errorCode, unsigned int sourceAddress) {
     DRAWENV* pDrawEnv;
@@ -247,7 +232,7 @@ void GameHandleError(unsigned int errorCode, unsigned int sourceAddress) {
     nFrame = 0;
     
     if ((u32) (g_DebugTable + 1) >= 0x2) {
-        HeapDumpToFile(&g_StrHeapDumpPath);
+        HeapDumpToFile("c:\\lserrmem.txt");
     } else {
         rect.w = 0x280;
         rect.x = 0;
@@ -289,35 +274,26 @@ void GameHandleError(unsigned int errorCode, unsigned int sourceAddress) {
         PutDispEnv(pDispEnv);
         
         FontDrawLetters(0);
-        FontPrintf(&g_StrSystemErrorNo, errorCode);
-        FontPrintf(&g_StrErrorSourceFrom, sourceAddress);
-        FontPrintf(&g_StrErrorCount, g_GameErrorCount);
-        FontPrintf(&g_StrErrorFrame, nFrame);
-        FontPrintf(&g_StrMcbLogPath);
-        FontPrintf(&g_StrNewline);
+        FontPrintf("System Error No %d\n", errorCode);
+        FontPrintf("From  %08x\n", sourceAddress);
+        FontPrintf("Count %d\n", g_GameErrorCount);
+        FontPrintf("Frame %d\n", nFrame);
+        FontPrintf("MCBlog -> c:\\lserrmem.txt\n");
+        FontPrintf("\n");
         
         if (errorCode & ERR_KERNEL) {
-            /*
-            g_KernelErrorMessagesByCode:
-            0x80: "LsKernel:Program Not Defined
-            0x81: LsKernel:PC File Not Found
-            0x82: LsGetMem:Memory Not Enough
-            0x83: LsFreeMem:Can't Release NULL Pointer
-            0x84: LsGetMem:MCB Broken
-            0x85: LsFreeMem:This_ptr_isn't MCB
-            */
-            FontPrintf(&g_StrErrorDescription, *(&g_KernelErrorMessagesByCode + errorCode) );
+            FontPrintf("%s\n", g_KernelErrorDescriptions[errorCode - ERR_KERNEL]);
             
             if (errorCode == ERR_HEAP_OUT_OF_MEMORY) {
                 HeapGetAllocInformation(&allocSourceAddress, &allocSize);
-                FontPrintf(&g_StrErrorProgramFrom, allocSourceAddress);
-                FontPrintf(&g_StrErrorFailureSize, allocSize, allocSize);
+                FontPrintf("Program From %08x\n", allocSourceAddress);
+                FontPrintf("Failure Size %d (%xh) byte \n", allocSize, allocSize);
             }
             
             if (errorCode == 0x85) {
                 HeapGetAllocInformation(&allocSourceAddress, &allocSize);
-                FontPrintf(&g_StrErrorProgramFrom, allocSourceAddress);
-                FontPrintf(&g_StrErrorFailurePointer, allocSize);
+                FontPrintf("Program From %08x\n", allocSourceAddress);
+                FontPrintf("Failure Pointer %p\n", allocSize);
             }
         }
         

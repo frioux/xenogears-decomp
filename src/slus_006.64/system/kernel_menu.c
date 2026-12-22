@@ -4,6 +4,18 @@
 #include "system/controller.h"
 #include "system/font.h"
 
+int g_KernelMenuCurChoice = 0;
+
+// One name (or list of names) per menu choice, apparently the staff responsible. Nothing reads it.
+char* g_KernelMenuChoiceStaff[] = {
+    "YOSHII",
+    "HIGUCHI,MIYAGAWA,MASAKI",
+    "KAZUMI",
+    "SUGIMOTO",
+    "HIGUCHI",
+    "MASAKI",
+};
+
 void KernelMenuInitializeCursor(int index) {
     KernelMenuRenderEnvironment* pCursor;
 
@@ -30,14 +42,8 @@ void KernelMenuInitialize(void) {
     KernelMenuInitializeCursor(1);
 }
 
-extern char g_StrKernelMenuClockFormat; // "%02d:%02d:%02d"
-extern char g_StrKernelMenuTitle; // " XENOGEARS Kernel MENU\n  %s %s MODE\n\n"
-extern char g_StrKernelMenuCdEmu; // "CD EMU"
-extern char g_StrKernelMenuPcHdd; // "PC HDD"
-extern char g_StrKernelMenuChoices; // "    Field\n    Battle\n    Worldmap\n    Battling\n    Menu\n    Movie\n\n"
 void KernelMenuUpdate(void) {
     char sBuffer[24];
-    char* pMode;
     int nChoice;
     int nOffsetY;
 
@@ -61,15 +67,10 @@ void KernelMenuUpdate(void) {
     }
 
     // Version?
-    Sprintf(&sBuffer, &g_StrKernelMenuClockFormat, g_PlayTimeHours, g_PlayTimeMinutes, (s32) g_PlayTimeSeconds);
+    Sprintf(&sBuffer, "%02d:%02d:%02d", g_PlayTimeHours, g_PlayTimeMinutes, (s32) g_PlayTimeSeconds);
 
-    // Get mode / device
-    pMode = &g_StrKernelMenuCdEmu;
-    if (g_DebugTable)
-        pMode = &g_StrKernelMenuPcHdd;
-    
-    FontPrintf(&g_StrKernelMenuTitle, &sBuffer, pMode);
-    FontPrintf(&g_StrKernelMenuChoices);
+    FontPrintf(" XENOGEARS Kernel MENU\n  %s %s MODE\n\n", &sBuffer, g_DebugTable ? "PC HDD" : "CD EMU");
+    FontPrintf("    Field\n    Battle\n    Worldmap\n    Battling\n    Menu\n    Movie\n\n");
 
     // Set cursor position
     nOffsetY = g_KernelMenuCurChoice * 8;

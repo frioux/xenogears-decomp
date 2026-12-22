@@ -27,7 +27,7 @@ options:
   asm_jtbl_label_macro: jlabel
   asm_data_macro: dlabel
 
-  section_order: [".rodata", ".text", ".sdata", ".data", ".sbss", ".bss"]
+  section_order: [".rodata", ".text", ".data", ".sdata", ".sbss", ".bss"]
   # auto_link_sections: [".data", ".rodata", ".bss"]
 
   symbol_addrs_path: 
@@ -63,7 +63,9 @@ segments:
     align: 4
     subsegments:
       - [0x800, rodata]
-      - [0x8BA4, .rodata, system/menu]
+      - [0x88FC, .rodata, main/main_loop]
+      - [0x8A6C, .rodata, system/kernel_menu]
+      - [0x8B3C, .rodata, system/menu]
       - [0x8BD8, .rodata, system/animation_scripts]
       - [0x8E44, rodata]
       - [0x8E64, .rodata, system/temp1]
@@ -256,12 +258,16 @@ segments:
       - [0x3EF74, c, psyq/libspu/SpuGetReverbModeType] # S_GRMT
       - [0x3EF84, c, psyq/libcard]
       - [0x3F080, c, psyq/libcard_b] # Likely part of libcard
-      - [0x3F290, sdata]
+      - [0x3F290, data]
+      - [0x3FABC, .data, main/main_loop]
+      - [0x3FAD8, .data, system/kernel_menu]
+      - [0x3FAF4, data]
+      - [0x49970, sdata] # $gp points here
       #- [0x480A4, .sdata, psyq/libetc]
       #- [0x49140, sdata]
       - [0x49A48, .sdata, system/memory]
       - [0x49AB8, .sdata, system/heap_debug]
-      - [0x49ABC, data]
+      - [0x49ABC, sdata]
       - { vram: 0x800592C0, type: sbss }
       - { vram: 0x80059318, type: scommon, name: system/memory }
       - { vram: 0x80059348, type: scommon, name: system/heap_debug }
