@@ -125,156 +125,15 @@ extern s32 D_800AFB44[];
 extern int func_8007B1C4(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pNormal);
 extern int rand(void);
 
-// ROUND 633 park lane (from the round-552 body that carried 84.01%).
-// PARKED BEST 85.56% - 307 insns / 1228 bytes against retail's 308 / 1232, 173
-// differing lines. Three new measurements, all starting from the round-552 body:
-// (1) THE ROUND-428 DO-WHILE RECIPE DOES TRANSFER TO THE curTriNormal TRIPLE, but
-// only when applied to ONE statement: wrapping just the .vz read takes
-// 84.01 -> 85.49 (1216 -> 1228 bytes, 304 -> 307 insns) and is the first body that
-// gives retail's TWO load-delay nops at the triple (after "lh v0,16(s0)" and after
-// "lw v0,8(v0)"). Wrapping all three (round 441) or .vy alone (83.38 / 1236 / 309)
-// is worse.
-// (2) The .vy and .vz reads in ONE do-while block is the FIRST body ever measured
-// at retail's EXACT size, 1232 bytes / 308 insns (83.95%, 174 lines): the byte
-// count IS reachable, and what is left there is instruction order and register
-// numbering only. Not parked because the redo rule takes the highest score; a lane
-// that wants the size instead should start from that pair-block body.
-// (3) The offset-first cast for BOTH "pFieldActor = &g_FieldActors[actorIndex]"
-// sites (the spelling FieldAllocActorData's comment records as load-bearing) gives
-// retail's "addu v1,a0,v1" in the status / transformMatrix.t[1] block:
-// 85.49 -> 85.56, same size. Measured dead: flags order A (0x10, three ANDs, 0x12)
-// with the .vz wrap = 84.87 / 1236 / 309, but only 135 differing lines - the fewest
-// lines of any body measured here.
-// REMAINING RESIDUAL, unchanged in kind from round 552 and all named: exactly ONE
-// instruction short, split as walkmesh loop 1 short (retail keeps s2 = sp+24 with
-// points at offsets 64..72 off it and a separate s1 walking +16; ours reuses one
-// base) and the material / triple segment 1 short, against 1 EXTRA in the tail. The
-// mask constants still land mirrored (retail a2 = 0xFFFCFFFF, a1 = 0xF007FFFF,
-// t6 = 0xFF, t7 = 0x3C0000); retail splits the 0x12C read-modify-write into two
-// load/store pairs where we do one; and our .vy store is scheduled before the .vz
-// address derivation where retail puts it after it. The same source order produces
-// both shapes, so these are allocator / sched2 numbering, not statement order.
-// No permuter run this round: the lane rule allows one only at 99% or better.
-// ROUND 653 redo lane: the parked body re-measures 85.56 / 1228 / 307 / 173, so the
-// note is not stale. Three new measurements:
-// (1) the .vy+.vz PAIR block reproduces at 83.95 / 1232 / 308 / 174 - retail's EXACT
-// size, so the byte count is reachable, but its .vx chain gains load-delay nops
-// retail does not have (the block stops the pipelining the plain triple gets).
-// (2) flags order A (0x10, three ANDs, 0x12) is the FIRST body that materialises the
-// prologue masks in retail's order - 0xFFFCFFFF, 0xF007FFFF, 0xFFF801FF, 0xF003FFFF -
-// with no per-pair register swap, and it has the fewest differing lines of any body
-// measured (152) at 83.44 / 1224 / 306. Its 2-instruction deficit is now located
-// exactly: ONE is retail's SECOND `lw a0,300` for the 0x12 clear (ours forwards the
-// value already live from the 0x12C_0 clear and stores once), ONE is the loop
-// preheader `move s1,s2` - retail's two bivs share the base sp+0x18 (normals +16 off
-// it, points +8 off it with 0x40 added at the store), while ours bases the points
-// biv at sp+0x58, so gcc never forms the second biv.
-// (3) the obvious way to force that second biv, a walking `VECTOR* pNormal` local in
-// the loop (arg and normal zero-stores through it, points still indexed), costs 3 and
-// is dead: 84.05 / 1240 / 310 / 212.
-// R667 redo lane: the round-552 body re-measures 85.56% / 1228 bytes / 307 insns (retail 1232 / 308), so the note is not stale.
-// Three scored bodies this round:
-// (1) a local struct FieldWalkmeshVertices { VECTOR normals[4]; SVECTOR points[4]; } meant to give
-// both arrays ONE base pseudo (retail's two bivs share sp+0x18: normals walk +16 at disp 0 while
-// points walk +8 at disp 0x40, preheader 'addiu s2,sp,24' + 'move s1,s2'): 82.02% / 1252 bytes /
-// 313 insns, frame grew 0xA0 -> 0xA8. The single base pseudo is the right idea but the grouped
-// local costs a spill and two extra insns, so it is dead as written.
-// (2) instruction-level alignment of the 85.56 body (difflib over the mnemonic stream) shows the
-// whole 1-instruction deficit is scheduler/allocator coupling, not statement order: retail's
-// prologue masks land in a2/a1/a3/t0 where ours land a1/a2/a3/t0, and because gcc hoists the
-// flags12C_0x5 mask (li v1,-33) into the FUNCTION prologue where retail materialises it in the
-// script loop's preheader, v1 is taken early and retail's 'li v1,0x10 / sh 24 / sh 28 / li v1,0xff /
-// sb 116 / sb 117' block comes out with v0. Every other deficit line is a paired reorder (the two
-// 0x12C read-modify-writes merge, the rotation/position zero stores move, the walkmesh loop swaps
-// one per-iteration 'sll+addu' for retail's 'move+addiu').
-// (3) not retried: the flags statement orders (A/B/C/D) and both curTriNormal spellings are in the
-// two notes below, all measured 82.4-84.0 against this body's 85.56.
-// Permuter not run: the lane rule allows one only at 99% or better.
-// R68x lane: the 85.56 body re-measures 85.56 / 1228 / 307 (retail 1232 / 308), note not stale.
-// Preset settled again on the live body: Default -G0 85.56 (byte-identical score, gp irrelevant), cdk -G0 71.54.
-// Location of the deficit, read off the instruction diff: the curTriNormal triple is +1 (ours stores .vy
-// straight after its lw and needs a nop; retail keeps it in v1 and stores it after the .vz address
-// re-derivation, 6 insns to our 7), the walkmesh-loop preheader is -1 (retail's move s1,s2), and one more
-// -1 elsewhere. Not a source-order question any more: the mask constants' caller-saved hand-out and the
-// biv choice are the two remaining axes and both were measured in the notes below.
-// PARKED 85.56% / 1228 bytes / 307 insns against retail 1232 / 308, 173 differing
-//    lines (re-measured this round; the round-552 body, unpark/re-measure reproduces it).
-//    NEW THIS ROUND - the round-552 claim "order A = 83.44 / 1224 / 306" is STALE. Order A
-//    (flags12C_0x10 = 0; then the three flags130 ANDs then flags12C_0x12 = 0;) re-measures
-//    84.94% / 1236 bytes / 309 insns / 135 differing lines - the fewest differing lines of any
-//    body ever measured here, and the only one with BOTH of retail's flag shapes at once:
-//    (i) the 0x12C RMW SPLIT as retail has it (lw 300 / and / sw 300 / lw 300 / and / sw 300,
-//        11 instructions for the 12C+130 group, retail 11), which B trades away by writing the
-//        two bitfield clears adjacently (one load/store pair, 9), and
-//    (ii) the four prologue mask constants materialised in retail's order 0xFFFCFFFF,
-//         0xF007FFFF, 0xFFF801FF, 0xF003FFFF (B emits FFFCFFFF, F003FFFF, F007FFFF, FFF801FF).
-//    B parks only because the redo rule takes the highest percentage; a lane that wants
-//    retail's structure should start from A.
-//    MEASURED DEAD (this round): an empty do-while after flags12C_0x10 = 0; in order A, to
-//    force the split out of B's adjacency - 75.18% / 1236 / 309. The barrier stops sched1
-//    hoisting the four mask constants to the prologue, so they re-materialise in the second
-//    block; the split and the mask order are only reachable together through the plain
-//    statement order A. The two halves of this residual are one lever, not two.
-//    REMAINING RESIDUALS on A (allocator/scheduler, named from the instruction diff):
-//    (1) walkmesh-loop preheader -1: retail shares one base (addiu s2,sp,24 + move s1,s2,
-//        points at 64/66/68(s2), normals walked addiu s1,s1,16); ours bases points at sp+0x58
-//        (addiu s2,sp,88) and recomputes sp+0x18 + i*16 inside the loop
-//        (sll v1,s3,4 / addu s1,v0,v1), which is +1 in the body and -1 in the preheader.
-//    (2) curTriNormal triple +1: ours stores .vy in the load-delay slot (lw v0,4(v0) / nop /
-//        sw v0,84) where retail keeps it in v1 across the .vz address re-derivation and stores
-//        it after (lw v1,4(v0) / lh v0,16(s0) / nop / sll / addu / sw v1,84) - a store that has
-//        to move LATER, which the barrier levers cannot do.
-//    (3) the prologue masks still land a1/a2 mirrored against retail (a2/a1), and the loop
-//        entry swaps retail's lw g_FieldWalkmeshTriCount with move s3,zero (reorg puts our
-//        sw a0,300 in the blez slot).
-//    Not a preset question (round 441/552: cdk 69.55, 2.6.0 70.98, -O3 75.58, -G0 identical).
-//    No permuter run: the lane rule allows one only at 99% or better.
-// ROUND 716 park lane: the 85.56 body re-measures 85.56 / 1228 / 307 / 173.
-// NEW BEST 87.10% - 307 insns / 1228 bytes against retail 308 / 1232, 155 differing
-// lines (the body below). ONE edit from the 85.56 body: a function-scope pointer local
-// for the walkmesh loop's normal array - 'VECTOR* pNormals = normals;' before the loop,
-// used as '&pNormals[i]' in the func_8007B1C4 argument and as 'pNormals[i].vx/.vy/.vz'
-// in the zero group. That is the FIRST body in which gcc walks BOTH arrays instead of
-// re-deriving normals per iteration: the loop now has retail's 'addiu s1,s1,16' walker
-// for normals (the arg is 'sw s1,16(sp)') plus a second walker 'addiu s2,s2,8' for
-// points, where retail re-derives the points address per iteration
-// ('sll a3,s3,3 / addiu v0,sp,88 / addu a3,v0,a3'). The remaining ONE-instruction
-// deficit is the shared preheader: retail seeds BOTH bivs from one base
-// ('addiu s2,sp,24' = normals base, 'move s1,s2') and reaches points at disp 0x40 off
-// it, while our two bivs have separate inits ('addiu s2,sp,88' + 'addiu v1,sp,24' plus
-// 'move s1,v1').
-// Measured this round, all dead against 87.10:
-// (1) a single local struct 'wm' holding normals[4] then points[4] (the one-base-pseudo
-//     idea) plus pNormals: 81.55 / 1256 / 314, frame grows to 0xA8 - dead as in R667.
-// (2) flags order A (0x10, three flags130 ANDs, 0x12) plus pNormals: 86.48 / 1236 / 309
-//     with 117 differing lines - the FEWEST lines ever measured here, and the only body
-//     with BOTH retail's 0x12C load/and/store/RELOAD/and/store split AND retail's mask
-//     creation order (0xFFFCFFFF, 0xF007FFFF, 0xFFF801FF, 0xF003FFFF). Order A is the
-//     structure body if a lane wants line count; order B (parked) scores higher.
-// (3) the curTriNormal triple respelled as 'pNormals[pActor->walkmeshId].vx/.vy/.vz'
-//     (subscript instead of the offset-first cast): 84.40 / 1232 / 308 - retail's EXACT
-//     size and count for the first time with pNormals in place, but 202 differing lines;
-//     the cast spelling keeps retail's 'addu v1,v1,a0' operand order.
-// Still allocator/sched, not statement order: the hoisted mask constants land a1/a2
-// mirrored (retail a2 = 0xFFFCFFFF then a1 = 0xF007FFFF), the 0x12C RMW merges to one
-// load/store pair, and 'move t1,s0' is stolen into the script-loop block.
-// Preset settled again last round (Default -G0 85.56, cdk -G0 71.54). No permuter run:
-// the lane rule allows one only at 99% or better.
-// R725 redo lane: the 87.10 body re-measures 87.10 / 1228 / 307 (retail 1232 / 308), note not stale. Only
-// residual is still the one-instruction walkmesh-loop preheader deficit (ours: addiu s2,sp,88 for the
-// points iv plus addiu v1,sp,24 + move s1,v1 for normals; retail: addiu s2,sp,24 + move s1,s2, points at
-// 0x40(s2)). Three NEW spellings of the points z-group measured this round, all dead against 87.10:
-// (1) a pPoints local = (SVECTOR*)&normals[4] used only in the z-group, arg still &points[i]:
-//     83.86 / 1252 / 313.
-// (2) inline ((SVECTOR*)(normals + 4))[i].vx/vy/vz: 85.99 / 1236 / 309 but 153 differing lines - the
-//     FEWEST ever measured here and the only body that reproduces retail's 0x40-displacement z-group
-//     accesses; gcc still makes the loop index an i*8 value and re-adds sp+0x18 per iteration
-//     (addiu v0,sp,24 / addu v0,s2,v0) instead of walking one pointer by 8.
-// (3) inline ((SVECTOR*)(pNormals + 4))[i]: 84.25 / 1248 / 312.
-// Conclusion: retail's z-group base (sp+0x18, disp 0x40, walked +8) and its arg (re-derived as
-// sp+0x58 + i*8) cannot both fall out of two separate local arrays; only one aggregate local gives the
-// shared base, and that is measured dead twice (81.55 / 1256 / 314). Body (2) is the shape to restart
-// from if a lane wants differing-line count; this 87.10 body is the highest score.
+// PARKED (89.61%, retail size 308 insns). Resets an actor's runtime state and drops it on
+// the walkmesh. What moved it from 87.1: the triangle count is read as
+// g_FieldWalkmesh.triCount, waitTimer is cleared before currentIP, positionOffset.z and
+// rotation.vy are written first, and pNormals is set behind a do-while.
+// Left: retail seeds both walkmesh induction variables from sp+0x18 (points at offset
+// 0x40) where ours walks points from sp+0x58; the four flags12C/flags130 masks land in
+// other registers, and retail splits the flags12C clears into two load/store pairs (the
+// order flags12C_0x10, flags130 x3, flags12C_0x12 splits them but is two insns long); the
+// curTriNormal.vy store sits one slot early.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80080A74);
 #else
@@ -303,9 +162,9 @@ void func_80080A74(int actorIndex) {
     pActor->moveModified.vx = 0;
     pActor->moveModified.vy = 0;
     pActor->moveModified.vz = 0;
+    pActor->positionOffset.vz = 0;
     pActor->positionOffset.vx = 0;
     pActor->positionOffset.vy = 0;
-    pActor->positionOffset.vz = 0;
     pActor->moveStep.vx = 0;
     pActor->moveStep.vy = 0;
     pActor->moveStep.vz = 0;
@@ -334,8 +193,8 @@ void func_80080A74(int actorIndex) {
     pActor->flags130 &= ~0x7FE00;
 
     for (i = 0; i < ACTOR_MAX_NUM_SCRIPTS; i++) {
-        pActor->scripts[i].currentIP = 0xFFFF;
         pActor->scripts[i].waitTimer = 0;
+        pActor->scripts[i].currentIP = 0xFFFF;
         pActor->scripts[i].scriptId = 0xFF;
         pActor->scripts[i].state = 0;
         pActor->scripts[i].isInUse = 0;
@@ -369,8 +228,8 @@ void func_80080A74(int actorIndex) {
     pActor->scaleZ = 0x1000;
     pActor->soundState = 0xFF;
     pActor->faceId = 0xFF;
-    pActor->rotation.vx = -0x8000;
     pActor->rotation.vy = -0x8000;
+    pActor->rotation.vx = -0x8000;
     pActor->rotation.vz = -0x8000;
     pActor->specialAnimArchiveIndex = -1;
     pActor->flags12C_0x2 = 0;
@@ -380,8 +239,10 @@ void func_80080A74(int actorIndex) {
     pActor->walkmeshTriIds[1] = 0;
     pActor->walkmeshTriIds[0] = 0;
 
+    do {
+    } while (0);
     pNormals = normals;
-    for (i = 0; i < g_FieldWalkmeshTriCount - 1; i++) {
+    for (i = 0; i < g_FieldWalkmesh.triCount - 1; i++) {
         pFieldActor = (FieldActor*)(actorIndex * sizeof(FieldActor) + (u32)g_FieldActors);
         tri = func_8007B1C4((s16)pFieldActor->transformMatrix.t[0], (s16)pFieldActor->transformMatrix.t[2],
                             i, &points[i], &pNormals[i]);
