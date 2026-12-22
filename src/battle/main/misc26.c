@@ -5,6 +5,7 @@
 #include "system/temp_stack.h"
 #include "battle/sprite.h"
 #include "battle/model.h"
+#include "system/animation.h"
 #include "battle/scene.h"
 
 // A timer work-list entry is stepped twice per frame, so an ease handed a frame
@@ -18,19 +19,6 @@
 #define BATTLE_FADE_QUAD_WORK_SIZE 80
 // BattleModelFrame.flags: the part scales of this frame are already applied.
 #define BATTLE_MODEL_FLAG_VERTICES_SCALED 0x8000
-
-// WorkListEntry of include/system/animation.h; an overlay unit cannot include
-// that header (it holds tentative definitions of main-exe globals), so the
-// layout is repeated here.
-typedef struct WorkListEntry {
-    /* 0x00 */ void *pOwner;
-    /* 0x04 */ void *pData;
-    /* 0x08 */ void (*onTriggerCallback)(void *pTask);
-    /* 0x0C */ void (*onFreeCallback)(void *pTask);
-    /* 0x10 */ u32 taskId;
-    /* 0x14 */ u32 ownerTaskId;
-    /* 0x18 */ struct WorkListEntry *pNext;
-} WorkListEntry; // Size: 0x1C
 
 // A three-component offset as the timed shake task keeps it: signed, because the
 // offset it eases to can be negative and the step subtracts one from the other.
@@ -108,8 +96,6 @@ extern s16 g_BattleCameraShakeOffsetZ;
 extern u8 g_FlagTimerWorkListAdds;
 extern s32 g_NumFlaggedTimerWorkListEntries;
 
-extern u8 *g_GfxCurWorkBuffer;
-extern u8 *g_GfxCurWorkBufferEnd;
 extern u_long *g_GfxCurOT;
 
 extern BattleShakeTask *BattleGetShakeTask(void);
@@ -1393,7 +1379,7 @@ created:
     TimerWorkListAddTask(NULL, &pTask->timerEntry);
     pDraw = &pTask->drawEntry;
     WorkListAddTask(&pTask->timerEntry, pDraw);
-    pTask->timerEntry.ownerTaskId &= 0x7FFFFFFF; // clears the flagged bit the work list just set
+    pTask->timerEntry.isCounted = 0;
     if (g_FlagTimerWorkListAdds != 0) {
         g_NumFlaggedTimerWorkListEntries--;
     }

@@ -8,6 +8,7 @@
 #include "psyq/libsn.h"
 #include "battle/menu.h"
 #include "battle/model.h"
+#include "system/animation.h"
 #include "battle/scene.h"
 
 // The battle's display region; the second of the two frame buffers starts one height down.
@@ -34,22 +35,12 @@ extern void ArchiveStopTransfer(s32);
 /* The work-list entry a task block starts with: how WorkListEntry of
    include/system/animation.h lays out, repeated here, that header holding tentative
    definitions of main-exe globals an overlay unit cannot include. */
-typedef struct {
-    /* 0x00 */ void *pOwner; // the block the entry is added for (WorkListsAddTasks passes it)
-    /* 0x04 */ void *pData;
-    /* 0x08 */ void *onTriggerCallback;
-    /* 0x0C */ void *onFreeCallback;
-    /* 0x10 */ u32 taskId; // taken from work_list.c's counter on every add
-    /* 0x14 */ u32 ownerTaskId;
-    /* 0x18 */ void *pNext;
-} BattleTimerEntry; // Size: 0x1C
-
 /* The work buffer carved out at battle init: the timer and work list entries the
    task lists hang the block on (misc28's BattleCreateShatterTask removes both again),
    then the frame counter and pieces of misc28's BattleScreenShatter. */
 typedef struct {
-    /* 0x00000 */ BattleTimerEntry timerEntry; // the entry TimerWorkListRemoveTask takes
-    /* 0x0001C */ BattleTimerEntry workEntry;  // the entry WorkListRemoveTask takes
+    /* 0x00000 */ WorkListEntry timerEntry; // the entry TimerWorkListRemoveTask takes
+    /* 0x0001C */ WorkListEntry workEntry;  // the entry WorkListRemoveTask takes
     /* 0x00038 */ s32 frameCount;              // zeroed by BattleInitScreenShatter, raised once per update pass
     /* 0x0003C */ u8 pieces[0x10F40];   // misc28's BattleShatterPiece records, 0x7C bytes each
 } BattleScreenShatter; // Size: 0x10F7C
@@ -155,8 +146,8 @@ extern void SpriteSetupAnimPackage(SpriteAnimPackage *pAnimPackage, void *pAnimP
                                    u32 field_0x3C_1);
 extern void SpriteSetSpecialAnimFile(void *pSprite, void *pAnimFile);
 extern SpriteData *SpriteSpawnChild(SpriteData *pSprite, u8 *pAnimation, SpriteAnimPackage *pPackage);
-extern void TimerWorkListAddTask(void *pData, BattleTimerEntry *pEntry);
-extern void TimerWorkListRemoveTask(BattleTimerEntry *pEntry);
+extern void TimerWorkListAddTask(void *pData, WorkListEntry *pEntry);
+extern void TimerWorkListRemoveTask(WorkListEntry *pEntry);
 
 // Swaps the stage's actor animation in: rebuilds the shared animation package from the
 // archive BattleLoadStageActorArchive just loaded, then either starts the animation the current
@@ -165,7 +156,7 @@ extern void TimerWorkListRemoveTask(BattleTimerEntry *pEntry);
 s32 BattleStartStageActorAnimation(void) {
     SVEC2 tex;
     SVEC2 clut;
-    BattleTimerEntry timerEntry;
+    WorkListEntry timerEntry;
     SpriteAnimPackage packageCopy;
     SpriteAnimPackage *pPackage;
     SpriteData *pSprite;
@@ -508,25 +499,6 @@ void BattleFreeBattleResources(void) {
     HeapFree(g_BattleSceneResources);
 }
 
-/* Battle state pointed to by g_BattleState; the fields its state machine and this unit
-   read (the whole layout is misc33's BattleState). */
-typedef struct {
-    /* 0x00 */ u8 unk0[0x4];
-    /* 0x04 */ SpriteData *pSprite;
-    /* 0x08 */ void (*pUpdate)(); // the state machine's body; the frame loop calls through it
-    /* 0x0C */ u8 unkC[0x10];
-    /* 0x1C */ s32 stateStep; // the step BattlePostStateStep copies into pendingStep
-    /* 0x20 */ s32 initialActorIndex; // the actor index the init hands to BattleSetCurrentActorSprite
-    /* 0x24 */ s32 actorIndex;
-    /* 0x28 */ u32 partKey; // the actor's slot key: SPRITE_SLOT of the sprite
-    /* 0x2C */ s32 pathIndex; // cursor into the target-position path at g_BattleStateWork + 0xA3C
-    /* 0x30 */ s32 unk30;
-    /* 0x34 */ s32 timer; // what is left of the current step's wait
-    /* 0x38 */ u8 unk38[0x8];
-    /* 0x40 */ void *savedActorSlot; // an index, not a pointer: BattleTearDownState passes it to BattleLoadActorSlotAnimation
-} BattleUnitState; // Size: 0x44
-
-extern BattleUnitState *g_BattleState;
 extern void BattleActorUpdateGroundHeightAndTriangle(SpriteData *pSprite);
 
 extern u8 g_IsBattle;
@@ -604,10 +576,10 @@ extern void BattlePostStateStep(void);
 extern void BattleSetActorTargetFromPathPosition(SpriteData *pSprite);
 extern void BattleLoadActorArchiveFile(SpriteData *pSprite);
 extern void BattleCollectRowActorsAndLinkTarget(SpriteData *pSprite);
-extern BattleUnitState *BattleCreateState(void);
+extern BattleState *BattleCreateState(void);
 
 void BattleStartActorAction(s32 skipApproach, s32 slot, s32 slotMask, s32 returnSlot) {
-    BattleUnitState *pState;
+    BattleState *pState;
     SpriteData *pSprite;
     void *pBuffer;
     s32 step;
@@ -628,7 +600,7 @@ void BattleStartActorAction(s32 skipApproach, s32 slot, s32 slotMask, s32 return
     pState->initialActorIndex = slot;
     BattleCollectRowActorsAndLinkTarget(BattleSetCurrentActorSprite(slot));
     g_BattleActorAnimationIndex = 0;
-    pSprite = g_BattleState->pSprite;
+    pSprite = (SpriteData *)g_BattleState->pCurSprite;
     if (g_BattleStateWork.slots[slot].isGear == 0) {
         BattleFreeWdsEntry();
         g_BattleSoundArchiveLoaded = 0;
@@ -709,7 +681,7 @@ void BattleCancelActorAction(void) {
     }
     BattleSetCurrentActorSprite(g_BattleState->initialActorIndex);
     pWork = &g_BattleStateWork;
-    pSprite = g_BattleState->pSprite;
+    pSprite = (SpriteData *)g_BattleState->pCurSprite;
     index = SPRITE_SLOT(pSprite);
     if (pWork->slots[index].isGear != 0) {
         BattleQueueActorCommandOnTempStack(index, 0, 0x1F);
@@ -733,7 +705,7 @@ void BattleTearDownState(void) {
 
     // retail loads the sprite before testing the pointer, which is what keeps
     // g_BattleState's address in $s1 across the calls below.
-    pSprite = g_BattleState->pSprite;
+    pSprite = (SpriteData *)g_BattleState->pCurSprite;
     if (g_BattleState == NULL) {
         return;
     }

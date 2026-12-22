@@ -524,11 +524,11 @@ dispatch:
             if (SCRIPT_BITS(pSpriteData)->mirrored == 0) {
                 offset = -offset;
             }
-            targetX = ((BattleSpriteState *)pTarget)->position.xWhole;
-            ((BattleSpriteState *)pSpriteData)->targetPosition.x = targetX + offset;
-            targetZ = ((BattleSpriteState *)pTarget)->position.zWhole;
-            ((BattleSpriteState *)pSpriteData)->targetPosition.y = 0;
-            ((BattleSpriteState *)pSpriteData)->targetPosition.z = targetZ;
+            targetX = ((BattleActorSprite *)pTarget)->position.parts.xWhole;
+            ((BattleActorSprite *)pSpriteData)->targetPosition.x = targetX + offset;
+            targetZ = ((BattleActorSprite *)pTarget)->position.parts.zWhole;
+            ((BattleActorSprite *)pSpriteData)->targetPosition.y = 0;
+            ((BattleActorSprite *)pSpriteData)->targetPosition.z = targetZ;
             BattleActorUpdateFallMotion(pSpriteData);
             break;
         }
@@ -537,7 +537,7 @@ dispatch:
             DVECTOR self;
             DVECTOR target;
 
-            if (((BattleSpriteState *)pSpriteData)->position.yWhole < pSpriteData->groundY) {
+            if (((BattleActorSprite *)pSpriteData)->position.parts.yWhole < pSpriteData->groundY) {
                 pSpriteData->animScriptWaitTimer = 1;
                 return;
             }
@@ -749,13 +749,13 @@ dispatch:
             }
             goto dispatch;
         case 0x86:
-            if (((BattleSpriteState *)pSpriteData)->step.y < 0) {
+            if (((BattleActorSprite *)pSpriteData)->step.y < 0) {
                 pSpriteData->animScriptWaitTimer = 1;
                 return;
             }
             break;
         case 0x87:
-            if (((BattleSpriteState *)pSpriteData)->position.yWhole < pSpriteData->groundY) {
+            if (((BattleActorSprite *)pSpriteData)->position.parts.yWhole < pSpriteData->groundY) {
                 pSpriteData->animScriptWaitTimer = 1;
                 return;
             }
@@ -794,9 +794,9 @@ dispatch:
             if (pSpriteData->pCallback != NULL) {
                 ((SpriteScriptCallback)pSpriteData->pCallback)(pSpriteData);
             }
-            stepY = ((BattleSpriteState *)pSpriteData)->step.y;
+            stepY = ((BattleActorSprite *)pSpriteData)->step.y;
             SpritePlayAnimation(pSpriteData, (s8)pSpriteData->flags_0xAC.bytes[3]);
-            ((BattleSpriteState *)pSpriteData)->step.y = stepY;
+            ((BattleActorSprite *)pSpriteData)->step.y = stepY;
             pSpriteData->animScriptWaitTimer = 0;
             BattleRunAnimScript(pSpriteData);
             return;

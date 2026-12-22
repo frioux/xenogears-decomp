@@ -7,6 +7,7 @@
 #include "battle/sprite.h"
 #include "battle/state.h"
 #include "battle/model.h"
+#include "system/animation.h"
 #include "battle/scene.h"
 
 // x and y of the path position that ends the battle state's walk. The same value
@@ -18,7 +19,6 @@ extern s32 g_BattleActorList[];
 extern s32 g_BattleActorModelIds[];
 extern u16 g_BattleDelayCounter;
 extern u16 g_BattleActorDelayCounter;
-extern void *g_BattleState;
 extern s32 g_BattleSpriteAnimDoneCount;
 extern s32 g_BattleNumberSpriteTaskPtr;
 extern u8 g_FlagTimerWorkListAdds;
@@ -28,9 +28,9 @@ extern void *BattleFindAnimationTask(SpriteData *pSprite, s32 animId, s32 mode);
 extern void *g_TimerWorkList;
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern s32 BattleSpriteDistanceToTarget(SpriteData *pSpriteData);
-extern void BattleSetActorTargetFromPathPosition(BattleSpriteState *pActor);
+extern void BattleSetActorTargetFromPathPosition(BattleActorSprite *pActor);
 extern void BattleActorSnapToTargetAndFace(SpriteData *pSprite, SpriteData *pTarget);
-extern void BattleStartMoveToTargetPosition(BattleSpriteState *pActor, s32 animId);
+extern void BattleStartMoveToTargetPosition(BattleActorSprite *pActor, s32 animId);
 extern u8 *TimerWorkListAllocateTask(void *pList, s32 size);
 extern SpriteData *SpriteSpawnChild(SpriteData *pActor, u8 *pEntry, SpriteAnimPackage *pPackage);
 extern void TimerWorkListSetTaskCallback(void *pTask, void *pCallback);
@@ -55,25 +55,6 @@ extern u16 g_BattleActorSlotMask;
 extern void *SoundLoadWdsFile(void *pBuffer, s32 pUnk);
 extern s16 SoundGetPendingSpuCommandType(s32 flags);
 
-// WorkListEntry of include/system/animation.h; an overlay unit cannot include that
-// header (it holds tentative definitions of main-exe globals), so the layout is
-// repeated. The distance task's block starts with one of these.
-typedef struct WorkListEntry {
-    /* 0x00 */ void *pOwner;
-    /* 0x04 */ void *pData;
-    /* 0x08 */ void *onTriggerCallback;
-    /* 0x0C */ void (*onFreeCallback)(void *);
-    /* 0x10 */ u32 taskId: 29; // from a counter raised on every add
-    /* 0x10 */ u32 unk10_1: 1;
-    /* 0x10 */ u32 unk10_2: 1;
-    /* 0x10 */ u32 unk10_3: 1;
-    /* 0x14 */ u32 ownerTaskId: 29; // the taskId of the entry this one was added under
-    /* 0x14 */ u32 clearsParentSprite: 1;
-    /* 0x14 */ u32 keptOnOwnerRemoval: 1;
-    /* 0x14 */ u32 isCounted: 1;
-    /* 0x18 */ struct WorkListEntry *pNext;
-} WorkListEntry; // Size: 0x1C
-
 // The block BattleCreateActorDistanceTask adds after its timer entry: the actor to
 // watch, the animation it plays while waiting, the distance measured last frame,
 // the range that ends the wait and the callback run when the range is left.
@@ -87,36 +68,30 @@ typedef struct {
 } BattleDistanceTask; // Size: 0x30
 STATIC_ASSERT_SIZEOF(BattleDistanceTask, 0x30);
 
-// The battle state g_BattleState points at; only the field this unit reads.
-typedef struct {
-    /* 0x00 */ u8 unk00[0x2C];
-    /* 0x2C */ s32 pathIndex;
-} BattleStatePathCursor; // Size: 0x30
-
 // Walks the actor one frame along the battle state's target-position path: while the
 // path still has a point at the cursor the path step owns the actor, and once it ends
 // the actor is put on its target position and turned toward the target.
-void BattleStepActorAlongPath(BattleSpriteState *pActor, BattleSpriteState *pTarget) {
-    BattleStatePathCursor *pState;
+void BattleStepActorAlongPath(BattleActorSprite *pActor, BattleActorSprite *pTarget) {
+    BattleState *pState;
     s32 targetX;
     s32 targetZ;
 
-    pState = (BattleStatePathCursor *)g_BattleState;
+    pState = g_BattleState;
     if (g_BattleStateWork.path[pState->pathIndex].x == BATTLE_TARGET_POSITION_NONE &&
         g_BattleStateWork.path[pState->pathIndex].z == BATTLE_TARGET_POSITION_NONE) {
         *(s32 *)&pActor->position = pActor->targetPosition.x << 16;
-        *(s32 *)&pActor->position.zFrac = pActor->targetPosition.z << 16;
-        targetX = pTarget->position.xWhole;
-        if (pActor->position.xWhole < targetX) {
+        *(s32 *)&pActor->position.parts.zFrac = pActor->targetPosition.z << 16;
+        targetX = pTarget->position.parts.xWhole;
+        if (pActor->position.parts.xWhole < targetX) {
             pActor->targetPosition.x = targetX - 80;
         } else {
             pActor->targetPosition.x = targetX + 80;
         }
-        targetZ = pTarget->position.zWhole;
+        targetZ = pTarget->position.parts.zWhole;
         pActor->targetPosition.z = targetZ;
         pActor->targetPosition.y = 0;
-        if (pActor->targetPosition.x == pActor->position.xWhole) {
-            if (pActor->targetPosition.z == pActor->position.zWhole) {
+        if (pActor->targetPosition.x == pActor->position.parts.xWhole) {
+            if (pActor->targetPosition.z == pActor->position.parts.zWhole) {
                 BattleActorSnapToTargetAndFace((SpriteData *)pActor, (SpriteData *)pTarget);
                 return;
             }
@@ -448,12 +423,12 @@ void BattleResetActorSpritesAfterAction(void) {
             pSprite = g_BattleStateWork.slotSprites[i];
             if (pSprite != NULL && BattleGetActorConditionCode(i) != 8 &&
                 (s8)pSprite->flags_0xAC.bytes[3] != 0x15) {
-                if (BattleAbsDiff(((BattleSpriteState *)pSprite)->position.xWhole, g_BattleStateWork.slots[i].x) >= BATTLE_SLOT_SNAP_RANGE ||
-                    BattleAbsDiff(((BattleSpriteState *)pSprite)->position.zWhole, g_BattleStateWork.slots[i].z) >= BATTLE_SLOT_SNAP_RANGE) {
+                if (BattleAbsDiff(((BattleActorSprite *)pSprite)->position.parts.xWhole, g_BattleStateWork.slots[i].x) >= BATTLE_SLOT_SNAP_RANGE ||
+                    BattleAbsDiff(((BattleActorSprite *)pSprite)->position.parts.zWhole, g_BattleStateWork.slots[i].z) >= BATTLE_SLOT_SNAP_RANGE) {
                     ((SpriteBitsView *)pSprite)->unkAC_6 = 1;
-                    ((BattleSpriteState *)pSprite)->targetPosition.x = g_BattleStateWork.slots[i].x;
-                    ((BattleSpriteState *)pSprite)->targetPosition.z = g_BattleStateWork.slots[i].z;
-                    ((BattleSpriteState *)pSprite)->targetPosition.y = 0;
+                    ((BattleActorSprite *)pSprite)->targetPosition.x = g_BattleStateWork.slots[i].x;
+                    ((BattleActorSprite *)pSprite)->targetPosition.z = g_BattleStateWork.slots[i].z;
+                    ((BattleActorSprite *)pSprite)->targetPosition.y = 0;
                     SpritePlayAnimation(pSprite, 3);
                 }
             }

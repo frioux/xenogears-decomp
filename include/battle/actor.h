@@ -179,14 +179,32 @@ typedef struct {
     /* 0xA */ s16 zWhole;
 } BattleFixed16Vector; // Size: 0xC
 
-// Battle-side view of a battle actor's sprite (SpriteData in
-// include/field/actor.h). Battle code reads the integer half of the 16.16
-// position and does a whole-word read-modify-write on the 0x3C flag word, which
-// the shared header's IVEC3 and bitfield spelling cannot express; that spelling
-// is left alone because other units' matches depend on it. The fields from 0x28
-// down keep the spelling SpriteData gives the same bytes of the record.
-typedef struct {
-    /* 0x00 */ BattleFixed16Vector position;
+// A battle actor's 16.16 position, read as whole words by the code that moves
+// the actor and as integer halfwords by the code that projects it.
+typedef union {
+    /* 0x0 */ IVEC3 value;
+    /* 0x0 */ BattleFixed16Vector parts;
+} BattleActorPosition; // Size: 0xC
+
+// The 0xAC flag word: its low two bits are the high half of the actor slot and its top
+// byte is the animation id the callers compare against 0x15/0x16.
+typedef union {
+    /* 0x0 */ u32 flags;
+    struct {
+        /* 0x0 */ u8 unk0;
+        /* 0x1 */ u8 unk1;
+        /* 0x2 */ u8 unk2;
+        /* 0x3 */ s8 animId;
+    } bytes;
+} BattleActorFlagWord; // Size: 0x4
+
+// Battle-side view of a battle actor's SpriteData (include/field/actor.h). Battle code reads the
+// integer half of the 16.16 position and does a whole-word read-modify-write on the 0x3C flag
+// word, which the shared header's IVEC3 and bitfield spelling cannot express; that spelling is
+// left alone because other units' matches depend on it. The fields from 0x28 down keep the
+// spelling SpriteData gives the same bytes of the record.
+typedef struct BattleActorSprite {
+    /* 0x00 */ BattleActorPosition position;
     /* 0x0C */ IVEC3 step;
     /* 0x18 */ s32 moveSpeed;
     /* 0x1C */ u32 gravity;
@@ -219,10 +237,10 @@ typedef struct {
     /* 0x68 */ void* pCallback; // the slot SpriteSetCallback stores into
     /* 0x6C */ void* pAnimTask; // the AnimTask that owns the sprite
     /* 0x70 */ void* pLinkedSprite; // the sprite script op 0x98 waits on
-    /* 0x74 */ void* pTargetEntitySprite; // the sprite this one is pointed at
+    /* 0x74 */ struct BattleActorSprite* pTargetEntitySprite; // the sprite this one is pointed at
     /* 0x78 */ u32 groundTriangleIndex; // the stage triangle it stands on
-    /* 0x7C */ void* pAnimState; // the sprite's animation state record
-    /* 0x80 */ s16 unk80;
+    /* 0x7C */ SpriteDataI3* pAnimState; // the sprite's animation state record
+    /* 0x80 */ s16 facingAngle;
     /* 0x82 */ s16 motionScale; // 4.12 factor of its step speeds
     /* 0x84 */ s16 groundY; // the y the sprite settles against: its position is clamped to groundY << 16
     /* 0x86 */ u16 allocatedDataSize;
@@ -233,7 +251,11 @@ typedef struct {
     /* 0x9E */ s16 animScriptWaitTimer;
     /* 0xA0 */ SVEC targetPosition;
     /* 0xA6 */ u8 unkA6[0x2];
-} BattleSpriteState; // Size: 0xA8
+    /* 0xA8 */ u32 flags_0xA8; // its top two bits are the low half of the actor slot; see SPRITE_SLOT in battle/sprite.h
+    /* 0xAC */ BattleActorFlagWord flags_0xAC;
+    /* 0xB0 */ s8 animId; // animation id SpritePlayAnimation is handed
+    /* 0xB1 */ u8 unkB1[0x3];
+} BattleActorSprite; // Size: 0xB4
 
 // One queued trail, numTrails of them at BattleActor.pTrails: LibGearTrail with its pool, quad and
 // projected points typed.

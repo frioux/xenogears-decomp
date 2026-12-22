@@ -5,6 +5,7 @@
 #include "battle/sprite.h"
 #include "battle/sprite.h"
 #include "battle/state.h"
+#include "system/animation.h"
 #include "battle/scene.h"
 
 // An effect record is only drawn once its projected depth reaches this.
@@ -68,13 +69,6 @@ typedef struct {
     /* 0x4 */ BattleScreenShatter *pTable;
 } BattleShatterTask; // Size: 0x8
 
-// What SpriteData.pAnimTask points at: first the sprite's timer entry, then at
-// 0x1C the entry the per-frame draw pass hangs its callback on.
-typedef struct {
-    /* 0x00 */ u8 timerEntry[0x1C];
-    /* 0x1C */ u8 drawEntry[0x1C];
-} BattleSpriteTask; // Size: 0x38
-
 extern void WorkListSetTaskCallback(void *pEntry, void *pCallback);
 extern void WorkListRemoveTask(void *pEntry);
 extern void TimerWorkListRemoveTask(void *pEntry);
@@ -106,7 +100,7 @@ extern void BattleDestroyShatterTask(u8 *pTask);
 extern s16 SpriteComputeAngleFromPoints(DVECTOR from, DVECTOR to);
 extern s32 SpriteScaleValue(void *pSprite, s32 value);
 extern void func_801FC4C4(void *pArg0, void *pArg1, void *pBase, s32 arg3, s32 arg4, s32 arg5, s32 arg6, s32 arg7);
-extern void SpriteSetDirection(BattleSpriteState *pActor, s16 direction);
+extern void SpriteSetDirection(BattleActorSprite *pActor, s16 direction);
 extern void SpriteSetFacing(SpriteData* pSpriteData, s32 animId);
 extern void SpriteSetSVec(SVECTOR *pVector, s16 x, s16 y, s16 z);
 extern void func_801FC53C(void *pArg, s32 arg1, s32 arg2, s32 arg3, s32 arg4, s32 arg5, s32 arg6);
@@ -121,12 +115,12 @@ void BattleScriptUploadTextures(s32 unused, u8 *pArgs) {
     ModelLoadImageList(pData, 0, 0, 0);
 }
 void BattleSetSpriteModelPartsDraw(SpriteData *pSprite) {
-    BattleSpriteTask *pTask;
+    AnimTask *pTask;
 
     pTask = pSprite->pAnimTask;
-    WorkListSetTaskCallback(&pTask->drawEntry, SpriteDrawModelPartsInBaseMatrix);
+    WorkListSetTaskCallback(&pTask->task2, SpriteDrawModelPartsInBaseMatrix);
 }
-void BattleScriptOffsetFrameCluts(BattleSpriteState *pActor, u8 *pArgs) {
+void BattleScriptOffsetFrameCluts(BattleActorSprite *pActor, u8 *pArgs) {
     SpriteFrameData *pFrame;
     u8 frameCount;
     s16 i;
@@ -155,16 +149,16 @@ void BattleScriptPlaySpriteAnimation(s32 unused, u8 *pArgs) {
 }
 // The actor's own position goes through s32 locals so the loads stay signed
 // (retail reads targetPosition with lhu and its own position with lh).
-void BattleActorFaceTarget(BattleSpriteState *pActor) {
+void BattleActorFaceTarget(BattleActorSprite *pActor) {
     DVECTOR from;
     DVECTOR target;
     s32 x;
     s32 z;
     s16 angle;
 
-    x = pActor->position.xWhole;
+    x = pActor->position.parts.xWhole;
     from.vx = x;
-    z = pActor->position.zWhole;
+    z = pActor->position.parts.zWhole;
     from.vy = z;
     target.vx = pActor->targetPosition.x;
     target.vy = pActor->targetPosition.z;
@@ -173,7 +167,7 @@ void BattleActorFaceTarget(BattleSpriteState *pActor) {
     SpriteSetFacing(pActor, angle);
 }
 
-void BattleSteerActorStepTowardTarget(BattleSpriteState *pSprite, u8 *pArgs) {
+void BattleSteerActorStepTowardTarget(BattleActorSprite *pSprite, u8 *pArgs) {
     SVECTOR targetRot;
     SVECTOR curRot;
     VECTOR diff;
@@ -189,9 +183,9 @@ void BattleSteerActorStepTowardTarget(BattleSpriteState *pSprite, u8 *pArgs) {
     s16 delta;
     s16 turn;
 
-    diff.vx = pSprite->targetPosition.x - pSprite->position.xWhole;
-    diff.vy = pSprite->targetPosition.y - pSprite->position.yWhole;
-    diff.vz = pSprite->targetPosition.z - pSprite->position.zWhole;
+    diff.vx = pSprite->targetPosition.x - pSprite->position.parts.xWhole;
+    diff.vy = pSprite->targetPosition.y - pSprite->position.parts.yWhole;
+    diff.vz = pSprite->targetPosition.z - pSprite->position.parts.zWhole;
     Square0(&diff, &sq);
     targetLen = SquareRoot0(sq.vx + sq.vz);
     targetRot.vy = -ratan2(diff.vz, diff.vx);
@@ -239,7 +233,7 @@ void BattleSteerActorStepTowardTarget(BattleSpriteState *pSprite, u8 *pArgs) {
     pSprite->step.z = out.vz << 7;
 }
 
-void BattleActorSetStepTowardTarget(BattleSpriteState *pSprite) {
+void BattleActorSetStepTowardTarget(BattleActorSprite *pSprite) {
     SVECTOR rot;
     VECTOR diff;
     VECTOR sq;
@@ -250,9 +244,9 @@ void BattleActorSetStepTowardTarget(BattleSpriteState *pSprite) {
     s16 zero;
 
     zero = 0;
-    diff.vx = pSprite->targetPosition.x - pSprite->position.xWhole;
-    diff.vy = pSprite->targetPosition.y - pSprite->position.yWhole;
-    diff.vz = pSprite->targetPosition.z - pSprite->position.zWhole;
+    diff.vx = pSprite->targetPosition.x - pSprite->position.parts.xWhole;
+    diff.vy = pSprite->targetPosition.y - pSprite->position.parts.yWhole;
+    diff.vz = pSprite->targetPosition.z - pSprite->position.parts.zWhole;
     Square0(&diff, &sq);
     len = SquareRoot0(sq.vx + sq.vz);
     rot.vy = -ratan2(diff.vz, diff.vx);
@@ -340,15 +334,15 @@ void BattleStartScreenShatter(void) {
     MoveImage(&rect, 0x2C0, 0x100);
     BattleCreateShatterTask();
 }
-void BattleSetRotationZFromVelocity(BattleSpriteState *pSprite) {
+void BattleSetRotationZFromVelocity(BattleActorSprite *pSprite) {
     pSprite->pBase->rotation.z = ratan2(pSprite->step.y >> 8, pSprite->step.x >> 8);
     pSprite->flags |= 0x10000000;
 }
-void BattleSetRotationXFromVelocity(BattleSpriteState *pSprite) {
+void BattleSetRotationXFromVelocity(BattleActorSprite *pSprite) {
     pSprite->pBase->rotation.x = ratan2(pSprite->step.z >> 8, pSprite->step.x >> 8);
     pSprite->flags |= 0x10000000;
 }
-void BattleSetRotationFromVelocity(BattleSpriteState *pSprite) {
+void BattleSetRotationFromVelocity(BattleActorSprite *pSprite) {
     VECTOR vec;
     VECTOR sq;
     s32 len;
@@ -385,7 +379,7 @@ void BattleClearSpriteDirectionTransforms(SpriteData *pSprite) {
     pSprite->pBase->offsetX = 0;
     pSprite->pBase->offsetY = 0;
 }
-void BattleActorRotateStepZ(BattleSpriteState *pSprite, s8 *pArgs) {
+void BattleActorRotateStepZ(BattleActorSprite *pSprite, s8 *pArgs) {
     SVECTOR rotation;
     MATRIX mtx;
     VECTOR vec;

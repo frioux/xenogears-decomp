@@ -113,26 +113,10 @@ typedef struct {
 
 extern BattleActorSlotPos g_BattleActorSlotTexturePos[3];
 
-// Battle-side view of a battle actor's SpriteData (include/field/actor.h); the same
-// record src/battle/main/misc30.c views. Its 0x2E/0x30/0x36/0x38 fields are unnamed
-// spans in BattleSpriteState, which other battle units' matches depend on.
-typedef struct {
-    /* 0x00 */ BattleFixed16Vector position;
-    /* 0x0C */ u8 unkC[0x22];
-    /* 0x2E */ s16 otDepth; // projected depth + otDepthOffset, 0 when the projection clips
-    /* 0x30 */ s16 otDepthOffset;
-    /* 0x32 */ u8 unk32[0x4];
-    /* 0x36 */ u16 height;
-    /* 0x38 */ u16 halfHeight;
-    /* 0x3A */ u8 unk3A[0x6E];
-    /* 0xA8 */ u32 flags_0xA8;
-    /* 0xAC */ u32 flags_0xAC;
-} BattleActorSprite; // Size: 0xB0
-
 // The three position halves go through TWO temporaries: the first load lands in $v1
 // because $v0 still holds the height, and a single temp shared by all three costs the
 // register split (99.61%).
-void BattleUpdateActorSpriteDepth(u8 *pTask) {
+void BattleUpdateActorSpriteDepth(AnimTask *pTask) {
     BattleActorSprite *pSprite;
     SVECTOR vec;
     long sxy;
@@ -141,14 +125,14 @@ void BattleUpdateActorSpriteDepth(u8 *pTask) {
     s32 x;
     s32 yz;
 
-    pSprite = *(BattleActorSprite **)(pTask + 4);
+    pSprite = pTask->task1.pData;
     pSprite->height = BattleGetActorHeight(SPRITE_SLOT(pSprite));
     pSprite->halfHeight = pSprite->height / 2;
-    x = pSprite->position.xWhole;
+    x = pSprite->position.parts.xWhole;
     vec.vx = x;
-    yz = pSprite->position.yWhole;
+    yz = pSprite->position.parts.yWhole;
     vec.vy = yz;
-    yz = pSprite->position.zWhole;
+    yz = pSprite->position.parts.zWhole;
     vec.vz = yz;
     SetRotMatrix(&g_BattleViewMatrix);
     SetTransMatrix(&g_BattleViewMatrix);
@@ -160,11 +144,11 @@ void BattleUpdateActorSpriteDepth(u8 *pTask) {
     pSprite->otDepth = nOTOffset;
 }
 
-void BattleFreeActorSpriteTask(u8 *pEntry) {
+void BattleFreeActorSpriteTask(AnimTask *pTask) {
     u32 unused[2];
-    WorkListRemoveTask(pEntry + 0x1C);
-    TimerWorkListRemoveTask(pEntry);
-    HeapFree(pEntry);
+    WorkListRemoveTask(&pTask->task2);
+    TimerWorkListRemoveTask(&pTask->task1);
+    HeapFree(pTask);
 }
 // Creates the sprite of an empty actor slot, standing at the slot's spawn point.
 

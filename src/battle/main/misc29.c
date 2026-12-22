@@ -6,6 +6,7 @@
 #include "battle/state.h"
 #include "system/archive.h"
 #include "system/temp_stack.h"
+#include "system/animation.h"
 #include "battle/scene.h"
 
 // The battle's display region; the second of the two frame buffers starts one height down.
@@ -31,16 +32,6 @@ extern void ArchiveStopTransfer(s32);
 /* The work-list entry a task block starts with: how WorkListEntry of
    include/system/animation.h lays out, repeated here, that header holding tentative
    definitions of main-exe globals an overlay unit cannot include. */
-typedef struct {
-    /* 0x00 */ void *pOwner; // the block the entry is added for (WorkListsAddTasks passes it)
-    /* 0x04 */ void *pData;
-    /* 0x08 */ void *onTriggerCallback;
-    /* 0x0C */ void *onFreeCallback;
-    /* 0x10 */ u32 taskId; // taken from work_list.c's counter on every add
-    /* 0x14 */ u32 ownerTaskId;
-    /* 0x18 */ void *pNext;
-} BattleTimerEntry; // Size: 0x1C
-
 // One spawned effect sprite of the block BattleInitScreenShatter fills, the layout of misc28's
 // BattleShatterPiece: its rotation and spin, the 16.16 position the matrix pass measures, the
 // two textures it draws (POLY_FT3s of the same tile), and the matrix-transformed
@@ -74,8 +65,8 @@ typedef struct {
    task lists hang the block on (misc28's BattleCreateShatterTask removes both again),
    then the frame counter and pieces of misc28's BattleScreenShatter. */
 typedef struct {
-    /* 0x00000 */ BattleTimerEntry timerEntry; // the entry TimerWorkListRemoveTask takes
-    /* 0x0001C */ BattleTimerEntry workEntry;  // the entry WorkListRemoveTask takes
+    /* 0x00000 */ WorkListEntry timerEntry; // the entry TimerWorkListRemoveTask takes
+    /* 0x0001C */ WorkListEntry workEntry;  // the entry WorkListRemoveTask takes
     /* 0x00038 */ s32 frameCount;              // zeroed by BattleInitScreenShatter, raised once per update pass
     // misc28's BattleShatterPiece records: one per triangle, [upper left or lower right][row][column]
     /* 0x0003C */ BattleShatterPiece pieces[2][BATTLE_SHATTER_ROWS][BATTLE_SHATTER_COLS];
