@@ -2629,14 +2629,6 @@ void SoundInitializeAudioManager(AudioManager* manager) {
     manager->tickAccumulator = 0x00010000;
 }
 
-// PARKED: same size, one store out of place: retail keeps sh zero (rampFlags) up at the head of the
-// init block, here sched1 sinks it to the next zero stores. Ruled out: all 720 orders of the first
-// six statements, any one statement of the block moved anywhere in it, header fields through a struct or plain pointer, u8 i, loop forms, chained IP
-// stores. A do { } while (0) around the flag stores moves the difference to the li of 0x10 and is a
-// probe.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", SoundInitSequenceElements);
-#else
 void SoundInitSequenceElements(AudioManager* pManager) {
     s32 count = pManager->elementCount;
     SoundSeqHeader* pSeq;
@@ -2678,14 +2670,11 @@ void SoundInitSequenceElements(AudioManager* pManager) {
                 pElement->active_flag |= 4;
             }
             pElement->status_flags = 0x170;
+            pElement->rampFlags = 0;
             pElement->soundId = pSeq->unk10;
             pElement->requestFlags = 0x10;
             pElement->elementIndex = i;
             ip = (u32)pSeq + *pScriptOffset;
-            pElement->rampFlags = 0;
-            pElement->octave = 0x3C;
-            pElement->gateRatio = 0xF;
-            pElement->loopIndex = 0xFFFF;
             pElement->savedScriptIP = NULL;
             pElement->unk_0x1C = 0;
             pElement->loopCount = 0;
@@ -2694,6 +2683,9 @@ void SoundInitSequenceElements(AudioManager* pManager) {
             pElement->durationBias = 0;
             pElement->detune = 0;
             pElement->currentNote = 0;
+            pElement->octave = 0x3C;
+            pElement->gateRatio = 0xF;
+            pElement->loopIndex = 0xFFFF;
             pElement->volume = 0x6000;
             pElement->elementVolume = 0x7F000000;
             pElement->pan = 0x4000;
@@ -2732,7 +2724,6 @@ void SoundInitSequenceElements(AudioManager* pManager) {
 
     pManager->activeElementMask = aliveBits;
 }
-#endif
 
 void SoundStartEffectElements(s16 element, s32 soundId, u16 volume, s16 pan) {
     SoundFile* pSoundFile = g_SoundSedsLinkedList;
@@ -3019,7 +3010,10 @@ void SoundNop4(void) {}
 // command at the read index, or 0 when the queue is idle.
 s32 SoundGetPendingSpuCommandType(u32 flags) {
     if (flags & SOUND_CTL_FLAG_TRANSFER_BUSY) {
-        while (*(volatile u16*)&g_SoundControlFlags & SOUND_CTL_FLAG_TRANSFER_BUSY) {
+        // the transfer callback clears the flag
+    wait:
+        if (g_SoundControlFlags & SOUND_CTL_FLAG_TRANSFER_BUSY) {
+            goto wait;
         }
     }
 
@@ -3242,8 +3236,6 @@ void SoundTickInterpolator(AudioInterpolator* interpolator) {
 }
 
 //----------------------------------------------------------------------------------------------------------------------
-// `pFlags` holds &status_flags (the loop's offset-2 giv, $a0 in retail) and the volatile cast on the
-// rampFlags store keeps reorg from sinking that store into the `bne` delay slot.
 void SoundTickTempoAndElementRamps(AudioManager* pManager, AudioElement* pElement, u32 elementCount) {
     u16 activeFlags;
     s16 count = elementCount;
@@ -3253,7 +3245,6 @@ void SoundTickTempoAndElementRamps(AudioManager* pManager, AudioElement* pElemen
     s32 restTicks;
     u16 statusFlags;
     u16 elementFlags;
-    u16* pFlags;
 
     if (tickCounter != 0) {
         tickCounter--;
@@ -3267,13 +3258,12 @@ void SoundTickTempoAndElementRamps(AudioManager* pManager, AudioElement* pElemen
     }
 
     do {
-        pFlags = &pElement->status_flags;
         activeFlags = pElement->active_flag;
         if (activeFlags != 0) {
             fermataTimer = *(u32*)&pElement->fermataDuration;
             fermataTicks = fermataTimer & 0xFFFF;
             restTicks = fermataTimer >> 16;
-            statusFlags = *pFlags;
+            statusFlags = pElement->status_flags;
 
             if (fermataTicks != 0) {
                 elementFlags = pElement->rampFlags;
@@ -3312,20 +3302,22 @@ void SoundTickTempoAndElementRamps(AudioManager* pManager, AudioElement* pElemen
                     }
                     statusFlags |= SOUND_STATUS_VOLUME_CHANGE;
                 }
-                *(volatile u16*)(pFlags + 1) = elementFlags;
-                if (--fermataTicks == 1) {
+                pElement->rampFlags = elementFlags;
+                fermataTicks--;
+                restTicks--;
+                if (fermataTicks == 1) {
                     if (activeFlags & 0x1000) {
                         pElement->voice_data.releaseRate = 6;
                         pElement->voice_data.flags |= SOUND_VOICE_FLAG_RELEASE;
                     }
                 }
-                if (--restTicks == 0) {
+                if (restTicks == 0) {
                     pElement->active_flag |= SOUND_CHANNEL_REST_NOTE;
                     statusFlags |= SOUND_STATUS_REST_NOTE;
                 }
                 *(u32*)&pElement->fermataDuration = fermataTicks + (restTicks << 16);
             }
-            *pFlags = statusFlags;
+            pElement->status_flags = statusFlags;
         }
         pElement++;
     } while (--count != 0);
@@ -3334,16 +3326,6 @@ void SoundTickTempoAndElementRamps(AudioManager* pManager, AudioElement* pElemen
 // Per-element note step, run from the timer interrupt: reads the script of each element whose note
 // has ended, then sets up the next note's length, gate, slide and envelopes. Its call in
 // SoundTimerInterruptHandler is unprototyped: a prototype with s16 count adds an andi there.
-// PARKED: two leftovers. (1) After the script loop retail's stopped-element test is a bnez over a j
-// to the end of the outer loop, with the inner loops' exit blocks parked behind that j. A plain
-// continue is inverted by the first jump pass and loses the j; the else form here keeps it but also
-// keeps noteStarted = 0 (+1 insn, and that rotates s3/s4/s5). Any insn in the guard that flow
-// deletes gives retail's code (noteStarted = 0; continue; leaves only the next point), so look for
-// what stood there. (2) Retail stores active_flag before the lbu of durationBias, here after it;
-// the store has to follow the read in the source, or combine folds lbu/sll/sra to lb.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003C6E8);
-#else
 void func_8003C6E8(AudioManager* pManager, AudioElement* pElements, s16 count) {
     AudioElement* pElement;
     u8* pScript;
@@ -3354,9 +3336,6 @@ void func_8003C6E8(AudioManager* pManager, AudioElement* pElements, s16 count) {
     s16 cmd;
     s32 note;
     u16 envelopeFlags;
-    s32 ticks;
-    u8 bias;
-    u16 newFlags;
     s32 delta;
     s16 length;
     u16 gateTicks;
@@ -3421,80 +3400,77 @@ void func_8003C6E8(AudioManager* pManager, AudioElement* pElements, s16 count) {
                 pElement->pScriptIP = (u32)pScript;
 
                 if (pElement->active_flag == 0) {
-                    noteStarted = 0;
-                } else {
-                    if (pElement->active_flag & 0x800) {
-                        pElement->active_flag |= 0x200;
-                    }
-
-                    pLoop = &pElement->loops[pElement->loopIndex];
-                    while ((cmd = *pScript) >= 0x80) {
-                        if (cmd == 0x90) {
-                            pScript = pElement->savedScriptIP;
-                            if (pScript != NULL) {
-                                continue;
-                            }
-                            break;
-                        } else if (cmd == 0x80) {
-                            pElement->active_flag &= ~SOUND_CHANNEL_NTOE;
-                            break;
-                        } else if (cmd == 0x81) {
-                            pElement->active_flag |= SOUND_CHANNEL_NTOE;
-                            break;
-                        } else if (cmd >= 0xB0 && cmd <= 0xB1) {
-                            pElement->active_flag &= ~SOUND_CHANNEL_NTOE;
-                            break;
-                        } else if (cmd == 0x99 && pLoop->count != 0) {
-                            pScript = pLoop->start;
-                        } else {
-                            if (cmd == 0x99) {
-                                pLoop--;
-                            }
-                            if (cmd == 0x9A && pLoop->count == 0) {
-                                pScript = pLoop->end;
-                                pLoop--;
-                            } else {
-                                pScript += g_SoundScriptCommandLengths[(s16)(cmd - 0x80)];
-                            }
-                        }
-                    }
-                    if (cmd < 0x80) {
-                        newFlags = pElement->active_flag | 0x1000;
-                    } else {
-                        newFlags = pElement->active_flag & ~0x1000;
-                    }
-                    bias = pElement->durationBias;
-                    pElement->active_flag = newFlags;
-                    ticks = (s8)bias + pElement->fermataDuration;
-                    length = ticks;
-                    if (length <= 0) {
-                        length = pElement->fermataDuration + ticks;
-                        pElement->durationBias = bias + pElement->fermataDuration;
-                    }
-
-                    if (pElement->active_flag & 0x600) {
-                        gateTicks = 0x7FFF;
-                    } else {
-                        switch (pElement->gateRatio) {
-                            case 0x10:
-                                gateTicks = length;
-                                break;
-                            case 0xF:
-                                gateTicks = length - 1;
-                                goto check;
-                            default:
-                                gateTicks = (u32)((s16)length * pElement->gateRatio) >> 4;
-                            check:
-                                if ((u16)gateTicks == 0) {
-                                    gateTicks = 1;
-                                }
-                                break;
-                        }
-                    }
-
-                    *(u32*)&pElement->fermataDuration = (s16)length + (gateTicks << 16);
-
+                    pElement++;
+                    continue;
                 }
+
+                if (pElement->active_flag & 0x800) {
+                    pElement->active_flag |= 0x200;
+                }
+
+                pLoop = &pElement->loops[pElement->loopIndex];
+                while ((cmd = *pScript) >= 0x80) {
+                    if (cmd == 0x90) {
+                        pScript = pElement->savedScriptIP;
+                        if (pScript != NULL) {
+                            continue;
+                        }
+                        break;
+                    } else if (cmd == 0x80) {
+                        pElement->active_flag &= ~SOUND_CHANNEL_NTOE;
+                        break;
+                    } else if (cmd == 0x81) {
+                        pElement->active_flag |= SOUND_CHANNEL_NTOE;
+                        break;
+                    } else if (cmd >= 0xB0 && cmd <= 0xB1) {
+                        pElement->active_flag &= ~SOUND_CHANNEL_NTOE;
+                        break;
+                    } else if (cmd == 0x99 && pLoop->count != 0) {
+                        pScript = pLoop->start;
+                    } else {
+                        if (cmd == 0x99) {
+                            pLoop--;
+                        }
+                        if (cmd == 0x9A && pLoop->count == 0) {
+                            pScript = pLoop->end;
+                            pLoop--;
+                        } else {
+                            pScript += g_SoundScriptCommandLengths[(s16)(cmd - 0x80)];
+                        }
+                    }
+                }
+                if (cmd < 0x80) {
+                    pElement->active_flag |= 0x1000;
+                } else {
+                    pElement->active_flag &= ~0x1000;
+                }
+                length = pElement->fermataDuration + pElement->durationBias;
+                if (length <= 0) {
+                    pElement->durationBias += pElement->fermataDuration;
+                    length += pElement->fermataDuration;
+                }
+
+                if (pElement->active_flag & 0x600) {
+                    gateTicks = 0x7FFF;
+                } else {
+                    switch (pElement->gateRatio) {
+                        case 0x10:
+                            gateTicks = length;
+                            break;
+                        case 0xF:
+                            gateTicks = length - 1;
+                            goto check;
+                        default:
+                            gateTicks = (u32)((s16)length * pElement->gateRatio) >> 4;
+                        check:
+                            if ((u16)gateTicks == 0) {
+                                gateTicks = 1;
+                            }
+                            break;
+                    }
+                }
+
+                *(u32*)&pElement->fermataDuration = (s16)length + (gateTicks << 16);
 
                 if (noteStarted != 0) {
                     if (pElement->rampFlags & 0x4) {
@@ -3534,9 +3510,9 @@ void func_8003C6E8(AudioManager* pManager, AudioElement* pElements, s16 count) {
             }
         }
 
-    } while (pElement++, --count != 0);
+        pElement++;
+    } while (--count != 0);
 }
-#endif
 void SoundSetElementPercussionTone(AudioManager* pAudioManager, AudioElement* pElement, u8 percussionIndex) {
     SoundPercussionTone* pTone;
     s32 note;
@@ -3695,15 +3671,14 @@ u8* SoundScriptLoopEnd(u8* pScript, AudioManager* pAudioManager, AudioElement* p
 
 u8* SoundScriptLoopExitIfDone(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     AudioLoop* pLoop = &pAudioElements->loops[pAudioElements->loopIndex];
-    u8* pResult = pScript;
 
     if (pLoop->count == 0) {
-        pResult = pLoop->end;
+        pScript = pLoop->end;
         pAudioElements->octave = pLoop->endOctave;
         pAudioElements->loopIndex--;
     }
 
-    return pResult;
+    return pScript;
 }
 
 u8* SoundScriptSendCommandByIdWithLevels(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
@@ -5061,7 +5036,6 @@ void SoundStopVoiceOnChannel(SoundVoiceData* voiceData, u32 channelIndex) {
 }
 
 void SoundStepElementEnvelopes(AudioManager* pAudioManager, AudioElement* pElements, s32 count) {
-    AudioElement* pElement = pElements;
     AudioEnvelope* pEnvelope;
     u16 statusFlags;
     s16 numElements = count;
@@ -5069,14 +5043,14 @@ void SoundStepElementEnvelopes(AudioManager* pAudioManager, AudioElement* pEleme
     s32 i;
 
     do {
-        if (pElement->active_flag != 0) {
-            pElement->panOffset = 0;
-            pElement->volumeOffset = 0;
-            pElement->noteOffset = 0;
-            if (pElement->activeEnvelopeMask != 0) {
+        if (pElements->active_flag != 0) {
+            pElements->panOffset = 0;
+            pElements->volumeOffset = 0;
+            pElements->noteOffset = 0;
+            if (pElements->activeEnvelopeMask != 0) {
                 i = NUM_VOICE_ENVELOPES;
-                pEnvelope = pElement->envelopes;
-                statusFlags = pElement->status_flags;
+                pEnvelope = pElements->envelopes;
+                statusFlags = pElements->status_flags;
                 for (; i != 0; i--) {
                     if ((pEnvelope->flags & SOUND_ENVELOPE_FLAG_ENABLED) != 0) {
                         if (pEnvelope->delayCount != 0) {
@@ -5090,15 +5064,15 @@ void SoundStepElementEnvelopes(AudioManager* pAudioManager, AudioElement* pEleme
                             value >>= 16;
                             switch (pEnvelope->target) {
                             case 0:
-                                pElement->noteOffset += value;
+                                pElements->noteOffset += value;
                                 statusFlags |= SOUND_STATUS_PLAYING_NTOE;
                                 break;
                             case 1:
-                                pElement->volumeOffset += value;
+                                pElements->volumeOffset += value;
                                 statusFlags |= SOUND_STATUS_VOLUME_CHANGE;
                                 break;
                             case 2:
-                                pElement->panOffset += value;
+                                pElements->panOffset += value;
                                 statusFlags |= SOUND_STATUS_VOLUME_CHANGE;
                                 break;
                             }
@@ -5106,10 +5080,10 @@ void SoundStepElementEnvelopes(AudioManager* pAudioManager, AudioElement* pEleme
                     }
                     pEnvelope++;
                 }
-                pElement->status_flags = statusFlags;
+                pElements->status_flags = statusFlags;
             }
         }
-        pElement++;
+        pElements++;
     } while (--numElements != 0);
 }
 
