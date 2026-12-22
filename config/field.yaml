@@ -54,20 +54,33 @@ segments:
     subalign: 4
     subsegments:
       - [0x0, rodata]
+      # Where the original objects met. The linker aligned an object's .rodata to 4, cc1 aligns
+      # each jump table to 8 within its object (with a zero pad word), and the bytes after an
+      # object's last string are linker garbage. So:
+      #   main/main ends an object: garbage at 0x9B.
+      #   main/misc4 .. main/misc8: tables at 4 mod 8; main/misc8 ends an object, garbage at 0x196.
+      #   main/misc .. scripts/virtual_machine: tables at 0 mod 8. main/misc7 .. virtual_machine
+      #     are one object for certain: the pad at 0x23C, and the table at 0x268, which is not a
+      #     multiple of 8 past virtual_machine's own first string at 0x254.
+      #   main/misc5: a new object, its table at 4 mod 8.
+      #   effects/particles .. main/misc9: a new object, its table at 0 mod 8 after the pad at 0x2E4.
+      # The other file boundaries are ours: nothing in .rodata confirms or rules them out.
       - [0x4, .rodata, main/misc3]
       - [0x14, .rodata, main/misc2]
       - [0x90, .rodata, main/main]
       - [0x9C, .rodata, main/misc4]
-      - [0x11C, rodata]
+      - [0x11C, .rodata, main/misc8]
+      - [0x184, rodata]
       - [0x198, .rodata, main/misc]
       - [0x1B8, .rodata, main/misc11]
       - [0x22C, .rodata, main/misc7]
+      - [0x23C, rodata]
       - [0x240, .rodata, main/misc12]
       - [0x254, rodata]
       - [0x268, .rodata, scripts/virtual_machine]
-      - [0x294, rodata]
       - [0x2BC, .rodata, main/misc5]
-      - [0x2D8, rodata]
+      - [0x2D8, .rodata, effects/particles]
+      - [0x2E4, rodata]
       - [0x2E8, .rodata, main/misc9]
       - [0x2FC, c, main/misc3]
       - [0x1F74, c, effects/fade]

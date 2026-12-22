@@ -274,12 +274,6 @@ extern s32 g_FieldActorModelPointerIndex;
 extern s32 g_FieldActorUpdateComplete;
 void FieldScriptRunActorRoutines(void);
 void func_80281B00(const char* pName);
-// Profiler tags that are still defined by the unit's .rodata (0x11C).
-extern const char g_StrFieldEventCodeTag[];
-extern const char g_StrFieldMoveCheck0Tag[];
-extern const char g_StrFieldMoveCheck1Tag[];
-extern const char g_StrFieldMoveCheck2Tag[];
-extern const char g_StrFieldMoveCheck3Tag[];
 void FieldUpdateActorExternalMovement(int actorIndex, FieldActor* pFieldActor, ActorData* pActor);
 void FieldUpdateActorMovement(int actorIndex, FieldActor* pFieldActor, ActorData* pActor);
 void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, ActorData* pActor);
@@ -306,7 +300,7 @@ void FieldUpdateActors(void) {
         g_FieldActors[i].pActorData->prevPosition.z = CONV_TO_GTE(g_FieldActors[i].pActorData->position.vz);
     }
     if (g_FieldSystemMode == 0) {
-        func_80281B00(g_StrFieldEventCodeTag);
+        func_80281B00("EVENT CODE");
     }
     g_FieldActorModelPointerIndex = 0;
     for (i = 0; i < g_FieldActiveActorCount; i++) {
@@ -343,12 +337,12 @@ void FieldUpdateActors(void) {
         }
     }
     if (g_FieldSystemMode == 0) {
-        func_80281B00(g_StrFieldMoveCheck0Tag);
+        func_80281B00("MOV CHECK0");
     }
     pFieldActor = &g_FieldActors[g_PlayerActorIndex];
     FieldUpdatePlayerActorContact(g_PlayerActorIndex, pFieldActor, pFieldActor->pActorData);
     if (g_FieldSystemMode == 0) {
-        func_80281B00(g_StrFieldMoveCheck1Tag);
+        func_80281B00("MOV CHECK1");
     }
     for (i = 0; i < g_FieldActiveActorCount; i++) {
         if (!(g_FieldActors[i].status & 0xF00)) {
@@ -375,7 +369,7 @@ void FieldUpdateActors(void) {
         }
     }
     if (g_FieldSystemMode == 0) {
-        func_80281B00(g_StrFieldMoveCheck2Tag);
+        func_80281B00("MOV CHECK2");
     }
     if (g_FieldControl.isPlayerControlLocked == 0) {
         if (g_FieldPartyMoveInProgress == 0) {
@@ -386,7 +380,7 @@ void FieldUpdateActors(void) {
     g_FieldActorUpdateComplete = 1;
     FieldUpdatePartyFollowers();
     if (g_FieldSystemMode == 0) {
-        func_80281B00(g_StrFieldMoveCheck3Tag);
+        func_80281B00("MOV CHECK3");
     }
 }
 
@@ -1506,8 +1500,6 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
 int FieldAllocScratchpad(int size);
 void FieldFreeScratchpad(int size);
 extern void func_800379C8(char* pFormat, ...);
-extern const char g_StrFieldPolyCheckFormat[]; // "POLYCHECK %d\n"
-extern const char g_StrFieldHitOff[]; // "HITOFF\n"
 extern s32 g_FieldWalkOverrideY;
 extern s32 g_FieldWalkOverrideActive;
 extern void ControllerResetState(void);
@@ -1578,7 +1570,7 @@ void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, Acto
                 continue;
             }
             if (g_FieldSystemMode == 0) {
-                func_800379C8(g_StrFieldPolyCheckFormat, i);
+                func_800379C8("POLYCHECK %d\n", i);
             }
             pOther->flags |= 0x100;
             otherY = groundY + pOther->height;
@@ -1608,7 +1600,7 @@ void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, Acto
             }
             if (pActor->curWalkmeshTriMaterial & 0x400000) {
                 if (g_FieldSystemMode == 0) {
-                    func_800379C8(g_StrFieldHitOff);
+                    func_800379C8("HITOFF\n");
                 }
                 continue;
             }
@@ -1751,7 +1743,6 @@ extern s32 FieldCheckActorAtRest(ActorData* pActor);
 extern s32 FieldWalkmeshTraceHeight(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s16* pTriIndex,
                          s32* pYMax);
 extern void FieldRecordLeaderTrail(int actorIndex);
-extern const char g_StrFieldErrorId1Format[]; // "ERROR ID1 ACT=%d\n"
 extern const char g_StrFieldErrorId0Format[]; // "ERROR ID0 ACT=%d\n"
 
 s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pActor, s32 hitCount) {
@@ -1861,7 +1852,7 @@ s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, Actor
         material = FieldActorGetWalkmeshTriMaterial(pActor);
         if (pActor->scriptFlags.walkmesh.move & (material >> 5)) {
             if (g_FieldSystemMode == 0) {
-                func_800379C8(g_StrFieldErrorId1Format, actorIndex);
+                func_800379C8("ERROR ID1 ACT=%d\n", actorIndex);
             }
             if (actorIndex == g_PlayerActorIndex) {
                 g_FieldButtonPollMask = 0xFFF;
