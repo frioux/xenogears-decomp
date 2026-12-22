@@ -1274,171 +1274,21 @@ extern void SoundAddSedsEntry(void *);
 extern void BattleAllocActorEntryArray(BattleActor *);
 extern void BattleSnapActorToGround(BattleActor *);
 
-// ROUND 674 (best): 93.96% / 2380 bytes / 595 instructions against retail's 2384 / 596.
-// The ONE remaining size hole is the mode argument, and it is a signed-extension, not a
-// comparison: with `u16 mode` and the SELF-REFERENTIAL compare
-//     mode = 0; if ((flags & 0x40) == 0) { mode = 1; mode = (pActor->flags4A & 0x4) < mode; }
-// cc1 now emits retail's `andi v0,v0,0x4 / sltiu v0,v0,1` (that `u16` destination + the
-// self-compare is the lever d-combine-folds-mask-eq-zero, round 424/590) - 93.41 -> 93.96,
-// 459 -> 457 differing lines - but it writes `sltiu v0` and passes `move a1,v0`, where
-// retail has `sltiu s4,v0,1` then `sll a1,s4,0x10 / sra a1,a1,0x10`: gcc PROVES the joined
-// 0/1 value's range, so the sign extension to the call's s16 argument is free, and retail's
-// pseudo reached global-alloc with an unproven HImode range. Same wall as lib_gear's
-// func_801E742C (levers.md e-a-sign-extend-pair-implied-by-casts, round 590): no declaration
-// of the destination reaches it. `s16 mode` gives `slti` (signed) instead of `sltiu`, and a
-// `s32 sel` intermediate for the self-compare drops the sltiu back to `slti` (93.65 both).
-// Since the body is 4 bytes SHORT it cannot link, so this stays a park.
-// What closed 90.05 -> 93.41 (round 654): the scan loop as a goto loop (kills the peel), and
-// the pModelSource `&&` form. Earlier rounds kept here for the shapes they measured dead:
-// 90.05% (unit preset: gcc 2.6.0 -G0 --expand-div), 2400 bytes / 600 instructions
-// against retail's 2384 / 596.
-// WHAT CLOSED 89.84 -> 90.05 (round 507), keep it: the first HeapAlloc's result went
-// through the `pModelFile` local, which the final block REASSIGNS, so that one pseudo
-// needed a callee-saved register for the whole function. Retail keeps nothing there
-// (`jal HeapAlloc / move a0,v0 / sw a0,D_800C3B70 / jal memcpy`), i.e. the source stores
-// the call's result straight into D_800C3B70 and hands the global to memcpy. Dropping
-// the local: 2404 -> 2400 bytes, 601 -> 600 instructions.
-// Register map, ours vs retail - this IS the residual, everything else is a register name:
-//   retail s0 pFileEnd | s1 pHeader     | s2 pModelBuffer | s3 pActor  | s4 mode
-//          s5 pImage   | s6 pFile       | s7 pSpawnPos    | s8 flags
-//   ours   s0 pFileEnd | s1 pModelBuffer| s2 pActor      | s3 pImage  | s4 pFile
-//          s5 pSpawnPos| s6 mode        | s7 pHeader      | s8 flags
-// (the notes' old map was wrong about ours). Retail's pHeader outranks pModelBuffer in
-// global-alloc's order and ours ranks it last; retail then reuses $s2 for the poly loop's
-// actor copy where we reuse $s1, and so on down the line. Both hold the same COUNT of
-// long-lived values (8 plus flags in $s8, with ppBlocks spilled to 0x80(sp) in both).
-// Measured in round 507 and NOT the cause: the emission order of the pHeader/pImage/pFile/
-// pFileEnd loads (90.04, identical registers - the ranking decides, not the order), and
-// the `for (;;) { if (...) break; if (++i >= N) break; }` loop shape (byte-identical).
-// ppBlocks written as a re-read of pModelBuffer->ppBlocks at both sites instead of a
-// local is 87.38 / 2420: retail's 0x80(sp) slot is a genuinely spilled LOCAL, keep it.
-// WHAT CLOSED 84.71 -> 89.73 this round, keep it: the early block holds TWO VALUES IN
-// LOCALS ACROSS CALLS - `u8 **ppParts = pPartBuffer->ppParts;` used by both
-// ResolveArchiveEntryPointers calls, and `Temp8 *pSoundBank = pPartBuffer->pSoundBank;`
-// assigned AFTER them and used by the pStart/pResult test and both SEDS calls. Retail
-// keeps ppParts in $s1 and pSoundBank in $s0, and writing them as plain re-reads of the
-// struct makes gcc reload pPartBuffer->ppParts twice. The extra long-lived locals also
-// flip the allocation the old note called unreachable: pPartBuffer now spills to 0x58
-// (retail's `sw a2,88(sp)`, six reloads) and the flags word is copied by `move s8,s0`
-// into $s8 with five `andi v0,s8,...` tests, exactly retail. `s16 mode` (was s32) is
-// worth 0.11 more.
-// Remaining size, by jal-anchored instruction index (orig vs ours): equal at memcpy,
-// +4 at BattleInitializeMesh, +5 from SetPolyFT4 on. So:
-// (1) +4, the D_800C3B6C scan. Retail tests at the top and falls into the head; cc1
-//     forwards the `D_800C3B6C = 0` store and PEELS the first test as
-//     `lw v0,D_800C3ACC+0` before the head. Tried and BYTE-IDENTICAL: the
-//     `while (cond && ++i < COUNT)` form, so this is not the loop spelling.
-// (2) +1, the poly preamble (ours has no `move s4,zero` for mode, so the +1 is elsewhere
-//     in that block; retail's 6-instruction preamble is 5 here).
-// (3) -1, the mode computation: retail does `andi 0x4` + `sltiu s4,v0,1` into a 16-bit
-//     pseudo and then `sll a1,s4,0x10 / sra` to pass it; ours emits
-//     `srl 2 / xori 1 / andi a1,v0,1` straight into the argument register.
-//     `!(flags4A & 4)` is byte-identical to `(... & 4) == 0`, so the sltiu is not a
-//     spelling of the comparison.
-// (4) -1, pModelSource: retail has two `bnez` to ONE out-of-line `sw zero,172(s3)`; ours
-//     if-converts and leaves a dead `move s3,zero`. `if ((flags & 4) || (flags & 0x80))`
-//     is byte-identical to the if/else-if pair.
-// What is left is hand-out order, not pressure: see the register map at the top.
-// Preset ruled out on this body with try_flags.sh: 2.7.2 -G0 89.08, 2.7.2-cdk -G0
-// 77.34, 2.6.0 -O3 89.84 (identical), -O1 60.76.
-// ROUND 520 re-measured 90.05% / 2400 bytes / 600 insns and closed two more axes:
-// - the loop shape is NOT the +4. Three spellings measure byte-identical on this body: the
-//   `while (cond) { if (++i >= N) break; }` above, the retail-CFG `do { if (ptr == NULL)
-//   break; } while (++i < N);`, and `for (;;) { if (ptr == NULL) break; if (++i >= N) break; }`.
-//   gcc 2.6.0 always peels the entry test into the block after the `D_800C3B6C = 0` store
-//   (constant-addressed `lw`) and rotates the null test into the back edge; retail tests at
-//   the loop top and falls into the head, so retail's source could not be re-expressed here.
-// - the LOCAL DECLARATION ORDER is dead too: reordering the locals into retail's rank order
-//   (pHeader, pActor, mode, pImage, pFile, pFileEnd first) is byte-identical at 90.05.
-// Permuter (4 min, -j 2, from this body): base 6644 -> best 5970, three edits. Measured
-// separately: the `new_var = pHeader;` alias (used for the flags4A store) ALONE is 89.38 /
-// 2416 bytes, and the inverted `if (!((flags & 4) || (flags & 0x80)))` is provably identical
-// (see (4) above). The third edit is the find: `mode = 0xFE;` before the poly UV stores, with
-// `u1`/`v2`/`u3` storing `mode`, measures 90.26% / 2404 bytes / 601 insns / 465 differing
-// lines - one instruction MORE and 19 differing lines FEWER. It is not shippable source (it
-// reuses `mode` for a UV constant), but it proves `mode`'s LIVE LENGTH is load-bearing: the
-// pseudo it makes lives across the mesh/skeleton calls and the whole hand-out moves toward
-// retail's map. That is the axis to permute from next, not declaration order.
-// ROUND 533 re-unparked and re-measured this body: 90.05% / 2400 bytes / 600 instructions,
-// i.e. the note below is not stale and the body still compiles. Two NEW spellings on the
-// mode axis, both 603 instructions / 2412 bytes / 89.93% / 490 differing lines, worse:
-//   if ((flags & 0x40) == 0) { mode = ...; } else { mode = 0; }   and the one-statement
-//   ternary  mode = (flags & 0x40) ? 0 : (pActor->flags4A & 0x4) == 0;
-// are byte-identical to each other and both make cc1 emit srl 2 / xori 1 / andi 1 plus a dead
-// move v0,zero and a move a1,v0. So the default-before-if form above is the best one, and the
-// round-521 "default into the else arm" lever does NOT hold for this body.
-// WHY mode IS THE HAND-OUT, read off retail own stream: retail sltiu s4,v0,1 then
-// sll a1,s4,0x10 / sra a1,a1,0x10 says mode is a 16-bit variable that SURVIVES A CALL - it is
-// given a callee-saved register for a two-reference pseudo whose def and use are in one block -
-// and retail then reuses that same $s4 for the poly loop counter (move s4,zero, addiu s4,s4,1).
-// Ours folds mode into $a1, so every poly-loop constant sits one register lower (ours 0xB8 /
-// 0xFE / 0xC0 in $s4/$s5/$s6 against retail $s5/$s6/$s7) and $s7 falls to pHeader where retail
-// has it in $s1. The only source that would make mode call-crossing-live is one that uses it
-// after func_8002DDE4, and nothing in the body does: that is the blocker, not a spelling.
-// ROUND 544 re-measured 90.05% / 2400 bytes / 600 instructions (the parked body is live and
-// correct). Two NEW spellings on the +4 scan hole (1) above, both trying to stop cc1 forwarding
-// the `D_800C3B6C = 0` store into the loop's entry test, both WORSE:
-//   `extern volatile s32 D_800C3B6C;`           -> 89.44 / 2420 bytes / 605 insns. It does
-//   remove the peeled `lw D_800C3ACC` entry test but the volatile increment and the two later
-//   reads re-load around every store, +5 net.
-//   `D_800C3ACC[*(volatile s32 *)&D_800C3B6C]` (volatile read in the test only) -> 89.77 /
-//   2412 / 603. The peel is gone and the loop is entered by `j <head>`, but cc1 then keeps the
-//   incremented index in a register the loop test cannot use, +3 net.
-// So the scan's +4 is reachable only by a source that blocks the forward AND keeps the other
-// three holes; with the register hand-out also unreachable (above) this function is a park.
-// ROUND 632 re-measured 90.05% / 2400 bytes / 600 insns (park live, still compiles). One more spelling on
-// the mode hole, byte-identical to the parked body:
-//   mode = (u_int)(pActor->flags4A & 0x4) < 1;   (the unsigned compare that would give retail's sltiu)
-// cc1 still canonicalises it into the retail-absent `srl 2 / xori 1 / andi 0x1`, because the result is
-// materialised in HImode (mode is s16) and gcc then PROVES the range. That is also why ours has no sll/sra
-// sign-extension pair before the call where retail has one (ours is -2 there, +4 at the scan), so the
-// sltiu + sll/sra shape is not reachable from a comparison spelling here: retail's mode pseudo reached
-// global-alloc with an unproven HImode range. 90.05% is this function's park.
-// ROUND 654 re-ran this park from scratch and closed three holes the notes below called unreachable. Best now 93.41 percent / 2380 bytes / 595 insns (retail 2384 / 596).
-// (a) THE SCAN LOOP (the old +4 and the peel): the while form let cc1 forward D_800C3B6C = 0 into the entry test and ROTATE the loop (a peeled lw v0,D_800C3ACC before the store, null test at the bottom). Spelled as a goto loop - scanModelSlot: if (arr[idx].pParts == NULL) goto done; if (++idx < 20) goto scanModelSlot; done: - there is no NOTE_INSN_LOOP_BEG, loop.c hoists nothing, and cc1 emits retail's unrotated top-test loop instruction for instruction (sw zero / lbl: lw / sll / lw+at / beqz / addiu / sw / slti / bnez). Same lever as levers.md loop-hoist, here against a PEEL.
-// (b) blockSize = pFileEnd - pFile moved to the TOP of the if ((flags and 1) == 0) block: retail's subu s2,s0,s6 is the fill of the beqz in front of func_80030988, so it is computed before the mode block and lives across the func_8002DDE4 call. Retail's s2 is blockSize, not pModelBuffer.
-// (c) pModelSource written as if ((flags and 4) == 0 && (flags and 0x80) == 0) then pPartBuffer else NULL: retail has both bnez going to ONE out-of-line sw zero,0xAC(s3) with the non-null store in the j delay slot; the || form if-converts.
-// WHAT IS LEFT:
-// (1) -1 insn, mode: retail andi v0,0x4 / sltiu s4,v0,1 then sll a1,s4,16 / sra (an UNPROVEN HImode 0/1, hence the sign extension); ours srl 2 / xori 1 / andi a1,1 with mode folding into a1. !(flags4A and 4) measures BYTE-IDENTICAL to == 0, so the comparison spelling is not the axis (confirms round 632).
-// (2) -1 insn, the pModelSource test: retail's second bnez delay slot is a nop, ours fills it with lw 0x58(sp). THIS is why the parked body is 595/2380 and not retail's 596/2384, so it cannot link as it stands; the || spelling is the size-correct 92.44 percent base.
-// (3) the rest is the callee-saved hand-out, which follows from (1) and (2) (retail s1=pHeader, s4=mode; ours s7=pHeader, s4=blockSize).
-// ROUND 694 re-measured from scratch under XenoBattle260Div0 (2.6.0, -G0, --expand-div):
-// best 93.96% / 2380 bytes / 595 insns (retail 2384 / 596). The one instruction this body is
-// SHORT is the sign extension of mode: retail sll a1,s4,0x10 / sra a1,a1,0x10 before
-// func_8002DDE4, ours move a1,v0 with no widening. Everything else is equal-count placement
-// (retail puts 'subu s2,s0,s6' = blockSize in the beqz delay slot of the flags&0x200 test,
-// ours puts it before the flags&0x40 bnez), so the body cannot link until mode widens.
-// Measured this round on the mode axis, all with u16 mode unless noted:
-//   mode = (flags4A & 0x4) < mode  (mode pre-set to 1)  -> andi/sltiu, 93.96, NO sll/sra
-//   mode = (flags4A & 0x4) < 1                          -> srl 2/xori 1/andi, 93.41
-//   s16 mode + the '< mode' spelling                    -> andi/sltiu, 93.65, still no sll/sra
-// cc1 keeps the mode pseudo SImode (range [0,1] proven from the sltiu), so it drops the
-// widening; retail's mode pseudo reached global-alloc HImode with an UNPROVEN range. Confirms
-// round 632: a comparison spelling cannot produce sltiu + sll/sra together here.
-// ROUND 724 re-measured LIVE from scratch under XenoBattle260Div0: 93.96% / 2380 bytes / 595 insns (retail 2384 / 596) - the parked body still compiles and the note is current. The one instruction it is short is retail's sll a1,s4,0x10 / sra a1,a1,0x10 (ours move a1,v0): 12 rounds have now failed on it, and this round CLOSED the last named axis with a cc1_probe (tools/scripts/cc1_probe.sh battle/main/misc23, six spellings of the mode join in one snippet, all coalesced to move with no widening): u16 mode + the self-compare (the park), s16 mode with (s16) casts at the call, u16 with a s32 sel intermediate, u16 with a dedicated u16 held intermediate, s32 mode with (s16) casts, and the arm/else assignment order - every one gives andi / slt(u/s) / move. That is lever e-retails-sltiu-plus-sll-sra-on-a-0-1-flag-test-is-not-reachable-from-any-comparison-spelling, and its only remaining escape (a memory round trip or an opaque read, i.e. an HImode pseudo whose range cc1 cannot bound) costs sw+lw and retail's stream has neither, so no source reproduces this body at its own size. Do not re-open: the residual is the callee-saved hand-out that FOLLOWS from the missing sext (retail s1=pHeader, s4=mode; ours s7=pHeader, s4=blockSize).
-// ROUND 745 (park lane): un-parked and re-measured 93.96 percent / 2380 / 595 - the note was
-// current. ONE NEW AXIS MEASURED AND CLOSED: the extern's PARAMETER TYPES. misc34.c and
-// rendering_pause_text.c both declare func_8002DDE4 with s32/int formals, so the call was
-// re-measured with 'extern void func_8002DDE4(void *, s32, s32, s32, s32, s32, s32)' and s16
-// mode: 93.65 percent / 2380 / 595, still 'move a1,v0' with no widening (and the join drops to
-// 'slti', signed, because s16 mode makes the self-compare signed - retail's 'sltiu' is the
-// unsigned join the u16 park already has). A cc1_probe with all three prototypes side by side
-// (implicit declaration/default argument promotion, s16 formals, s32 formals) shows the same:
-// 'sltu/sltiu $2,$2,1' then 'move $5,$2', a1 = the same register, no sll/sra at any of them.
-// gcc substitutes the SImode join value for the HImode variable before the allocator sees it,
-// so the prototype is not the axis either. Also re-probed the lib_gear twin's exact spelling
-// ('s32 i' + a separate 'u16 flatBits' + 'i = flatBits < (u16)i'): same, and its join is
-// 'sltu $5,$2,1' where retail has 'sltiu $s4,$2,1'. Parked at 93.96; the missing sext stays
-// the single blocker.
+// 99.90%, retail's 596 instructions / 2384 bytes. One instruction differs: at
+// 'pActor->actorSlot = slot' retail reloads slot with 'lbu t0,80(sp)', ours with 'lw'.
+// Casts ((u8), (s8), (s16), & 0xFF), a byte-pointer store and chaining the store into the
+// D_800C3EB7 index do not move it; '*(u8 *)&slot' gives lbu but moves slot to its incoming
+// home (595 instructions, frame 0xC0). 5 minutes of permuter found nothing (5665 iterations).
+// What got the rest: one 'u16 *pData' holds the model header and then the list data; pBlocks
+// walks with the entry index; 'i' is the image mode before it is a loop counter; the five
+// leading stream arguments of func_800A7064 are signed.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A8BF0);
 #else
 void func_800A8BF0(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23ModelBuffer *pModelBuffer, s16 arg4,
                    s16 arg5, s16 arg6, s16 arg7, s16 *pSpawnPos) {
     BattleModelPartList *pPartList;
-    Misc23ModelHeader *pHeader;
     BattleActor *pActor;
-    u16 mode;
     u8 *pImage;
     u8 *pFile;
     u8 *pFileEnd;
@@ -1474,7 +1324,7 @@ void func_800A8BF0(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23Mod
         ResolveArchiveEntryPointers((u32 *)ppParts);
         ResolveArchiveEntryPointers((u32 *)ppParts[1]);
         pSoundBank = pPartBuffer->pSoundBank;
-        if (pSoundBank->pStartPixels != pSoundBank->pResultPixels) {
+        if (pSoundBank->pResultPixels != pSoundBank->pStartPixels) {
             if (SoundFindSedsEntry(pSoundBank->pStartPixels, 0) == 0) {
                 SoundAddSedsEntry(pSoundBank->pStartPixels);
                 pActor->hasSedsEntry1 = 1;
@@ -1482,27 +1332,27 @@ void func_800A8BF0(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23Mod
         }
     }
     ppBlocks = pModelBuffer->ppBlocks;
-    pHeader = (Misc23ModelHeader *)ppBlocks[1];
+    pData = (u16 *)ppBlocks[1];
     pImage = pModelBuffer->pImage;
     pFile = pModelBuffer->pFile;
     pFileEnd = pModelBuffer->pFileEnd;
     g_BattleActors[slot] = pActor;
-    pActor->height = pHeader->height;
-    pActor->width = pHeader->width;
-    pActor->depth = pHeader->depth;
-    pActor->commands[0] = pHeader->command;
-    pActor->flags4A = pHeader->flags;
+    blockSize = pFileEnd - pFile;
+    pActor->height = ((Misc23ModelHeader *)pData)->height;
+    pActor->width = ((Misc23ModelHeader *)pData)->width;
+    pActor->depth = ((Misc23ModelHeader *)pData)->depth;
+    pActor->commands[0] = ((Misc23ModelHeader *)pData)->command;
+    pActor->flags4A = ((Misc23ModelHeader *)pData)->flags;
     if (pActor->flags4A & 0x200) {
         func_80030988(2, 2, 0x40, 0x40);
     }
     if ((flags & 0x1) == 0) {
-        blockSize = pFileEnd - pFile;
-        mode = 0;
+        i = 0;
         if ((flags & 0x40) == 0) {
-            mode = 1;
-            mode = (pActor->flags4A & 0x4) < mode;
+            i = 1;
+            i = (u32)(pActor->flags4A & 0x4) < (u32)i;
         }
-        func_8002DDE4(pImage, mode, arg4, arg5, mode, arg6, arg7);
+        func_8002DDE4(pImage, (s16)i, arg4, arg5, (s16)i, arg6, arg7);
         D_800C3B70 = HeapAlloc(blockSize, 1);
         memcpy(D_800C3B70, pFile, blockSize);
         D_800C3B6C = 0;
@@ -1562,13 +1412,13 @@ void func_800A8BF0(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23Mod
         pActor->polys[i].v3 = 0xFE;
     }
     if ((flags & 0x40) == 0) {
-        pActor->scale = (pHeader->unk8 * g_BattleStageData->modelScale) >> 12;
+        pActor->scale = (((Misc23ModelHeader *)pData)->unk8 * g_BattleStageData->modelScale) >> 12;
     } else {
-        pActor->scale = pHeader->unk8;
+        pActor->scale = ((Misc23ModelHeader *)pData)->unk8;
     }
-    pActor->numEntries = pHeader->numEntries;
+    pActor->numEntries = ((Misc23ModelHeader *)pData)->numEntries;
     BattleAllocActorEntryArray(pActor);
-    pActor->numTextures = pHeader->numTextures;
+    pActor->numTextures = ((Misc23ModelHeader *)pData)->numTextures;
     if (pActor->numTextures != 0) {
         pActor->pTextures = HeapAlloc(pActor->numTextures * sizeof(Temp8), 0);
         for (i = 0; i < pActor->numTextures; i++) {
@@ -1578,31 +1428,32 @@ void func_800A8BF0(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23Mod
             pActor->pTextures[i].pResultPixels = NULL;
         }
     }
-    pActor->numModelListEntries = pHeader->numModelListEntries;
+    pActor->numModelListEntries = ((Misc23ModelHeader *)pData)->numModelListEntries;
     if (pActor->numModelListEntries != 0) {
-        pActor->pModelListEntries = HeapAlloc(pActor->numModelListEntries * sizeof(Misc23Block), 0);
-        pBlocks = (Misc23Block *)pActor->pModelListEntries;
-        pData = pHeader->data;
-        for (i = 0; i < pActor->numModelListEntries; i++) {
+        pData = ((Misc23ModelHeader *)pData)->data;
+        pBlocks = HeapAlloc(pActor->numModelListEntries * sizeof(Misc23Block), 0);
+        pActor->pModelListEntries = (void *)pBlocks;
+        for (i = 0; i < pActor->numModelListEntries; i++, pBlocks++) {
             count = (s16)pData[0x11];
-            pBlocks[i].unk0 = pData[0];
+            pBlocks->unk0 = pData[0];
             pData++;
-            func_800A7064(&pBlocks[i], ppBlocks[i + 2], *pData++, *pData++, *pData++, *pData++, *pData++,
+            func_800A7064(pBlocks, ppBlocks[i + 2], *(s16 *)pData++, *(s16 *)pData++, *(s16 *)pData++, *(s16 *)pData++,
+                          *(s16 *)pData++,
                           count, arg4 + *pData++, arg5 + *pData++, *pData++, *pData++, arg6 + *pData++, arg7,
                           *(u8 *)pData++, *(u8 *)pData++, *(u8 *)pData++, *(u8 *)pData++, *(u8 *)pData++,
-                          *(u8 *)pData++);
+                          *(u8 *)pData);
             pData += 2;
             for (k = 0; k < count; k++) {
-                pBlocks[i].pSections[k].unk6 = *pData++;
-                pBlocks[i].pSections[k].radius = *pData++;
-                pBlocks[i].pSections[k].unk0 = *pData++;
-                pBlocks[i].pSections[k].unk2 = *pData++;
-                pBlocks[i].pSections[k].unk4 = *pData++;
+                pBlocks->pSections[k].unk6 = *pData++;
+                pBlocks->pSections[k].radius = *pData++;
+                pBlocks->pSections[k].unk0 = *pData++;
+                pBlocks->pSections[k].unk2 = *pData++;
+                pBlocks->pSections[k].unk4 = *pData++;
             }
         }
     }
-    pActor->unk22 = 0;
     pActor->actorSlot = slot;
+    pActor->unk22 = 0;
     if (D_800C3EB7[slot * BATTLE_ACTOR_SLOT_STRIDE] != 0) {
         if (slot < BATTLE_ACTOR_SLOT_COUNT) {
             pActor->doUpdate = 0;
@@ -1613,17 +1464,18 @@ void func_800A8BF0(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23Mod
         pActor->doUpdate = 1;
     }
     if ((flags & 0x40) == 0) {
+        ppParts = pPartBuffer->ppParts;
         pActor->pSoundBank1 = (u8 *)pPartBuffer->pSoundBank;
-        func_800AA898(pActor, g_BattleBlockPool, &pPartBuffer->ppParts[2], pPartBuffer->ppParts[1]);
+        func_800AA898(pActor, g_BattleBlockPool, &ppParts[2], ppParts[1]);
         BattleAppendActorCommandBytes(pActor, pActor, g_BattleBlockPool, NULL);
         BattleSnapActorToGround(pActor);
     }
     if ((flags & 0x2) == 0) {
         ModelFileTrimHeapBlock(D_800C3B70);
         ModelUnresolvePointers(D_800C3B70);
-        blockSize = (s32)HeapGetNextBlockHeader((HeapBlock *)D_800C3B70);
-        pModelFile = HeapAlloc(blockSize, 0);
-        memcpy(pModelFile, D_800C3B70, blockSize);
+        pData = (u16 *)HeapGetNextBlockHeader((HeapBlock *)D_800C3B70);
+        pModelFile = HeapAlloc((s32)pData, 0);
+        memcpy(pModelFile, D_800C3B70, (s32)pData);
         HeapFree(D_800C3B70);
         BattleFreeModelMesh(pActor->pMesh, 0);
         BattleInitializeMesh(pModelFile, pActor->pMesh);
