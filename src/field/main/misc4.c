@@ -1863,34 +1863,28 @@ extern FieldWalkmeshTriangleRecord* g_FieldWalkmeshTriangles[];
 extern FieldWalkmeshVertexRecord* g_FieldWalkmeshVertices[];
 extern s32 D_800AFB44[];
 
-// (note below says "171 vs 170" - the object is 173 insns, one MORE than we emit)
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007B1C4);
-#else
+// Returns the index of the walkmesh triangle containing (x, z), writing the point on it to pOut
 int func_8007B1C4(int x, int z, int nWalkmesh, SVECTOR* pOut, VECTOR* pNormal) {
+    VECTOR unusedWork[3]; // the original reserves 0x30 bytes here that nothing touches
     SVECTOR v[3];
     SVECTOR ref;
     FieldWalkmeshTriangleRecord* pTri;
     FieldWalkmeshVertexRecord* pVerts;
-    u_short* pComp;
     int nCount;
     int nRef;
     int n0;
     int n1;
     int n2;
-    long nTemp;
-    long nTemp2;
-    long nTemp3;
+    long nOpz[8]; // the original reserves eight words and uses three
     int i;
 
     ref.vx = x;
     ref.vy = 0;
     ref.vz = z;
-    nRef = (x << 16) + z;
     pTri = g_FieldWalkmeshTriangles[nWalkmesh];
     nCount = D_800AFB44[nWalkmesh];
     pVerts = g_FieldWalkmeshVertices[nWalkmesh];
-    pComp = (u_short*)pVerts;
+    nRef = (x << 16) + z;
 
     for (i = 0; i < nCount; i++) {
         n0 = (pVerts[pTri[i].v0].vx << 16) + pVerts[pTri[i].v0].vz;
@@ -1899,32 +1893,32 @@ int func_8007B1C4(int x, int z, int nWalkmesh, SVECTOR* pOut, VECTOR* pNormal) {
 
         gte_ldsxy3(n0, n1, nRef);
         gte_nclip();
-        gte_stopz(&nTemp);
-        if (nTemp < 0) {
+        gte_stopz(&nOpz[0]);
+        if (nOpz[0] < 0) {
             continue;
         }
         gte_ldsxy3(n1, n2, nRef);
         gte_nclip();
-        gte_stopz(&nTemp2);
-        if (nTemp2 < 0) {
+        gte_stopz(&nOpz[1]);
+        if (nOpz[1] < 0) {
             continue;
         }
         gte_ldsxy3(n2, n0, nRef);
         gte_nclip();
-        gte_stopz(&nTemp3);
-        if (nTemp3 < 0) {
+        gte_stopz(&nOpz[2]);
+        if (nOpz[2] < 0) {
             continue;
         }
 
-        v[0].vx = pComp[pTri[i].v0 * 4 + 0];
-        v[0].vy = pComp[pTri[i].v0 * 4 + 1];
-        v[0].vz = pComp[pTri[i].v0 * 4 + 2];
-        v[1].vx = pComp[pTri[i].v1 * 4 + 0];
-        v[1].vy = pComp[pTri[i].v1 * 4 + 1];
-        v[1].vz = pComp[pTri[i].v1 * 4 + 2];
-        v[2].vx = pComp[pTri[i].v2 * 4 + 0];
-        v[2].vy = pComp[pTri[i].v2 * 4 + 1];
-        v[2].vz = pComp[pTri[i].v2 * 4 + 2];
+        v[0].vx = pVerts[pTri[i].v0].vx;
+        v[0].vy = pVerts[pTri[i].v0].vy;
+        v[0].vz = pVerts[pTri[i].v0].vz;
+        v[1].vx = pVerts[pTri[i].v1].vx;
+        v[1].vy = pVerts[pTri[i].v1].vy;
+        v[1].vz = pVerts[pTri[i].v1].vz;
+        v[2].vx = pVerts[pTri[i].v2].vx;
+        v[2].vy = pVerts[pTri[i].v2].vy;
+        v[2].vz = pVerts[pTri[i].v2].vz;
 
         FieldGetTrianglePlaneHeight(&v[0], &v[1], &v[2], &ref, pNormal);
         pOut->vx = ref.vx;
@@ -1941,23 +1935,6 @@ int func_8007B1C4(int x, int z, int nWalkmesh, SVECTOR* pOut, VECTOR* pNormal) {
     pNormal->vz = 0;
     return 0;
 }
-#endif
-
-// Best attempt: 96.31% (696 bytes, the original is 692; 171 vs 170 insns). Everything from
-//   the loop head down is instruction-identical: the three n0/n1/n2 halfword pairs, the three
-//   gte_ldsxy3/gte_nclip/gte_stopz triplets (mtc2 $12/$14/$13, the double nop, swc2 $24), the
-//   three bltz rejections, all nine halfword copies into v[3], the FieldGetTrianglePlaneHeight
-//   call and its delay slot, both exits. The residual is the FRAME, which no source shape
-//   reaches: retail allocates 0xA0 with v[3] at 0x48, ref at 0x60 and the three OPZ temps at
-//   0x68/0x6C/0x70, while the same body compiles to 0x60 with v[3] at 0x18. The 0x40 retail
-//   keeps extra is never touched by any instruction in the .s (all sp-relative accesses are
-//   listed above), so it cannot be locals the code uses; the second delta is prologue
-//   scheduling (gcc emits the three table loads vertices/counts/triangles, retail
-//   triangles/counts/vertices, and gcc hoists nRef out of the blez delay slot).
-//   Tried, in order: the three table assignments reordered to retail's load order (96.28);
-//   gcc 2.6.0 (96.31, same frame); gcc 2.7.2-cdk (88.28). A 0x40-of-dead-frame body cannot be
-//   spelled from C, so this is a park, not a permuter job.
-//   The typedefs and the three externs this body needs now sit above the stub, not below.
 
 // 1 when the triangle pA/pB/pC winds consistently seen from pRef, -1 when it folds back
 int FieldGetTriangleWindingSign(SVECTOR* pA, SVECTOR* pB, SVECTOR* pC, SVECTOR* pRef) {
