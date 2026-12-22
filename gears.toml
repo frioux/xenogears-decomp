@@ -148,28 +148,27 @@ build_variables = {
 }
 paths = [ "lib_gear/main/main." ]
 
-# system/rendering's original object expands small positive `li` constants with
-# addiu, not maspsx's ori, so let the assembler do the expansion. system/graphics is
-# the same: its only two `li` are GfxLoadImageAccelerated's, both addiu.
+# system/graphics' original object expands small positive `li` constants with addiu,
+# not maspsx's ori (its only two `li` are GfxLoadImageAccelerated's), so let the
+# assembler do the expansion.
+[[build_preset]]
+name = "XenoGraphics"
+build_variables = {
+    maspsx_flags = "--dont-expand-li --use-comm-section --run-assembler"
+}
+paths = [ "{binary}/system/graphics." ]
+
+# system/rendering is a cdk -O2 -G8 TU with assembler-expanded `li`. Its three files
+# (rendering, rendering_atfree, rendering_b) are one run of that TU; they are separate
+# only because earlier rounds built them with different presets.
 [[build_preset]]
 name = "XenoRendering"
 build_variables = {
-    maspsx_flags = "--dont-expand-li --use-comm-section --run-assembler"
-}
-paths = [ "{binary}/system/rendering.", "{binary}/system/rendering_b.", "{binary}/system/graphics." ]
-
-# The atfree run of system/rendering (func_8001E3D8 .. func_8001F1D4): four stubs
-# whose original object ends a `jal free` with the addiu in the delay slot, which
-# only a cdk -G0 build emits. config/slus_006.64.yaml carves them out as their own
-# TU (and the tail after them as rendering_b, on XenoRendering).
-[[build_preset]]
-name = "XenoRenderingAtfree"
-build_variables = {
     gcc = "gcc-2.7.2-cdk-psx",
-    gp_flag = "-G0",
+    gp_flag = "-G8",
     maspsx_flags = "--dont-expand-li --use-comm-section --run-assembler"
 }
-paths = [ "{binary}/system/rendering_atfree." ]
+paths = [ "{binary}/system/rendering.", "{binary}/system/rendering_b.", "{binary}/system/rendering_atfree." ]
 
 # The tail of system/rendering (GraphicsDrawPauseLetters, func_8001FB30) came from
 # a TU built with the cdk compiler: the same C is byte-identical under

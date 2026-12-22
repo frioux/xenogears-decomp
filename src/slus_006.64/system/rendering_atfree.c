@@ -40,10 +40,8 @@ typedef struct {
     u8 frameCount : 6;
 } SpriteQuadCountView;
 
-// The four contiguous atfree stubs func_8001E3D8 .. func_8001F1D4, split out of
-// system/rendering (config/slus_006.64.yaml) because their original object was built
-// with cdk -G0: only that emits the addiu in the delay slot of the `jal free` they end
-// with. SpriteAnimPackageTestFlag8000/GetFrameCount ride along - they sit inside the run.
+// func_8001E3D8 .. func_8001F1D4: the middle of the system/rendering TU (rendering.c
+// before it, rendering_b.c after), all built with one preset.
 extern MATRIX g_GfxBaseMatrix;
 extern SVECTOR g_SpriteQuadCorners[4];
 extern SVECTOR g_BattleSpriteQuadCorners[4];
@@ -63,13 +61,8 @@ typedef struct {
 // in field/actor.h only expose as separate fields.
 #define SpriteFlags0x3C(pSpriteData) ((u32)((SpriteRenderFlagWords*)(pSpriteData))->flags_0x3C.flags)
 
-// MATCHES (100%) with this body under gcc-2.7.2-cdk-psx -O2 -G8; needs this unit on -G8
-// (it is on -G0 in gears.toml). Under -G0: 98.90%, 1500 bytes of 1508.
-// The frame needs 12 bytes before the out-depth: `SVECTOR unused; long depth[2];` with
-// &depth[1] is a guess at those declarations; review it before calling this plausible.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001E3D8);
-#else
+// Retail's frame has 12 unused bytes before the out-depth; `unused` and depth[0] stand in
+// for whatever the original declared there.
 void func_8001E3D8(SpriteData* pSpriteData, void* pArg) {
     SpriteFrameData* pFrameData;
     SpriteDirectionTransform* pTransform;
@@ -251,13 +244,7 @@ void func_8001E3D8(SpriteData* pSpriteData, void* pArg) {
         }
     } while (++i != ((SpriteQuadCountView*)pSpriteData)->frameCount);
 }
-#endif
 
-// MATCHES (100%) with this body under gcc-2.7.2-cdk-psx -O2 -G8; needs this unit on -G8
-// (it is on -G0 in gears.toml). Under -G0: 98.29%, 1192 bytes of 1196.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001E9BC);
-#else
 void func_8001E9BC(SpriteData* pSpriteData, u_long* pOt) {
     MATRIX mat;
     SVECTOR vec;
@@ -377,7 +364,6 @@ void func_8001E9BC(SpriteData* pSpriteData, u_long* pOt) {
         addPrim(pOt, pPrim);
     }
 }
-#endif
 
 
 
@@ -398,11 +384,6 @@ s32 SpriteAnimPackageGetFrameCount(u16* pFlags) {
     return (*pFlags >> 9) & 0x3F;
 }
 
-// MATCHES (100%) with this body under gcc-2.7.2-cdk-psx -O2 -G8; needs this unit on -G8
-// (it is on -G0 in gears.toml). Under -G0: 98.14%, 840 bytes of 844.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001EE88);
-#else
 void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     SpriteFrameData* pFrameData;
     POLY_FT4* pPrim;
@@ -526,14 +507,7 @@ void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
         addPrim(pOt, pPrim);
     } while (++i != ((SpriteQuadCountView*)pSpriteData)->frameCount);
 }
-#endif
 
-// MATCHES (100%) with this body under gcc-2.7.2-cdk-psx -O2 -G8; needs this unit on -G8
-// (it is on -G0 in gears.toml). Under -G0: 98.18%, 856 bytes of 860 (g_GfxCurWorkBuffer's
-// address is shared between the load and the store).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001F1D4);
-#else
 void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     SpriteFrameData* pFrameData;
     POLY_FT4* pPrim;
@@ -661,7 +635,6 @@ void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
         addPrim(pOt, pPrim);
     } while (++i != ((SpriteQuadCountView*)pSpriteData)->frameCount);
 }
-#endif
 
 
 

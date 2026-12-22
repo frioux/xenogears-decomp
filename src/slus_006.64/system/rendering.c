@@ -381,11 +381,6 @@ extern MATRIX g_GfxBaseMatrix;
 extern u8 g_IsBattle;
 extern u8 g_GfxSpritesUseBaseMatrix;
 
-// MATCHES (100%) with this body under gcc-2.7.2-cdk-psx -O2 -G8; needs this unit on the
-// cdk compiler in gears.toml. Under 2.7.2-psx it cannot: the old 91% residual was the compiler.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001E148);
-#else
 void func_8001E148(SpriteData* pSpriteData) {
     SVECTOR position;
     VECTOR vec;
@@ -420,13 +415,12 @@ void func_8001E148(SpriteData* pSpriteData) {
     SetRotMatrix(pMatrix);
     SetTransMatrix(pMatrix);
 }
-#endif
 
 void SpriteDrawFrame(SpriteData* pSpriteData, void* pArg) {
     func_8001E148(pSpriteData);
     func_8001E3D8(pSpriteData, pArg);
 
-    if ((pSpriteData->field_0x3C_0 >> 2) & 1) {
+    if (((SpriteBitsView*)pSpriteData)->hidden) {
         func_8001E9BC(pSpriteData, pArg);
     }
 }
@@ -435,7 +429,7 @@ void SpriteDrawFrameKeepTop(SpriteData* pSpriteData, void* pArg1, void* pArg2) {
     func_8001E148(pSpriteData);
     func_8001EE88(pSpriteData, pArg1, pArg2);
 
-    if ((pSpriteData->field_0x3C_0 >> 2) & 1) {
+    if (((SpriteBitsView*)pSpriteData)->hidden) {
         func_8001E9BC(pSpriteData, pArg1);
     }
 }
@@ -444,7 +438,7 @@ void SpriteDrawFrameKeepBottom(SpriteData* pSpriteData, void* pArg1, void* pArg2
     func_8001E148(pSpriteData);
     func_8001F1D4(pSpriteData, pArg1, pArg2);
 
-    if ((pSpriteData->field_0x3C_0 >> 2) & 1) {
+    if (((SpriteBitsView*)pSpriteData)->hidden) {
         func_8001E9BC(pSpriteData, pArg1);
     }
 }

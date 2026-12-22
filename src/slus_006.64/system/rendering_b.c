@@ -50,12 +50,6 @@ SVEC2* SpriteNextVramSlot(SVEC2* pDest, s32 amount) {
     return pDest;
 }
 
-// MATCHES (100%) with this body under gcc-2.7.2-cdk-psx -O2 -G8; needs this unit on
-// the cdk compiler in gears.toml (with func_8001F6B0; the unit's other three C
-// functions also match under cdk). Under gcc-2.7.2-psx: 96.64%, 240 bytes of 244.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_b", func_8001F5BC);
-#else
 // Frame and animation tables are a u16 header followed by u16 byte offsets from the
 // table's start.
 static inline u16* SpriteOffsetTableEntry(u16* pTable, s32 index) {
@@ -87,7 +81,6 @@ void func_8001F5BC(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, s32* pO
     *pOutZ = ((u8*)pFrames)[1] * pSpriteData->scale / 0x1000;
     *pOutX = ((u8*)pFrames)[2] * pSpriteData->scale / 0x1000;
 }
-#endif
 
 // The low byte of SpriteData's 0x40 flag word: retail reads the frame count with
 // lbu, which a u8 bitfield gives and SpriteBitsView's u32 one does not.
@@ -97,12 +90,6 @@ typedef struct {
     u8 frameCount : 6;
 } SpriteFrameCountView;
 
-// MATCHES (100%) with this body under gcc-2.7.2-cdk-psx -O2 -G8; needs this unit on
-// the cdk compiler in gears.toml. Under gcc-2.7.2-psx: 95.50%, 164 bytes of 160 (the
-// pCurRenderFramesData load coalesces onto its base register, costing a move).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_b", func_8001F6B0);
-#else
 void func_8001F6B0(SpriteData* pSpriteData) {
     SpriteFrameData* pFrameData;
     u32 color;
@@ -126,7 +113,6 @@ void func_8001F6B0(SpriteData* pSpriteData) {
         pFrameData[i].texPage = ((u16)pFrameData[i].texPage & 0xFF9F) | (texPageBits << 5);
     }
 }
-#endif
 
 void SpriteApplyDirTransforms(SpriteData* pSpriteData, s32 index, SpriteAnimPackage* pAnimPackage) {
     u16* pFrameOffsets;
