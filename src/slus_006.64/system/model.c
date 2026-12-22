@@ -950,10 +950,14 @@ int ModelLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clu
                     rect.y = ((u16*)p)[1] + ((u16*)p)[3];
                     break;
             }
-        } else {
-            if (tag != 0x1101) {
-                return 1;
-            }
+            p += 8;
+            rect.w = *(u16*)p;
+            p += 2;
+            rect.h = *(u16*)p;
+            p += 2;
+            LoadImage(&rect, (u_long*)p);
+            p += rect.w * rect.h * 2;
+        } else if (tag == 0x1101) {
             switch (clutMode) {
                 case 1:
                     rect.x = clutX + ((u16*)p)[2];
@@ -968,9 +972,6 @@ int ModelLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clu
                     rect.y = ((u16*)p)[1] + ((u16*)p)[3];
                     break;
             }
-        }
-        // Loads the image block and steps over it.
-        do {
             p += 8;
             rect.w = *(u16*)p;
             p += 2;
@@ -978,7 +979,9 @@ int ModelLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clu
             p += 2;
             LoadImage(&rect, (u_long*)p);
             p += rect.w * rect.h * 2;
-        } while (0);
+        } else {
+            return 1;
+        }
     }
     return 0;
 }
