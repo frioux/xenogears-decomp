@@ -1626,42 +1626,35 @@ void FieldUpdateSpriteSheetPrims(void) {
     g_FieldSpriteAnimFrame++;
 }
 
-// 98.37%, 776 bytes = retail. Only the loop bookkeeping differs: retail zeroes the table index
-// after the hoisted table addresses and does 'addiu s2,s2,1' just before i++; this copies i into
-// it. So s2 is not a source counter (its zeroing would precede the hoists) but a copy of i that
-// loop.c reduced, while the 'index * 8 + table' addresses stayed unreduced. A plain 'T[i * 4 + k]',
-// T[i][k], a struct table, a separate n++ (also in each switch arm) makes loop.c reduce the table
-// addresses, which retail does not (94.8%); 'n = i' at the top of the body is propagated away. The
-// permuter found nothing.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc5", func_800A8BA4);
-#else
-extern u16 g_FieldSpriteCells[] __asm__("D_800AEF10");
+// The cells laid out from the sprite sheet: x, y, rectangle, then semi-transparency mode (bits 4-7) and
+// flip (bits 0-3).
+extern u16 D_800AEF10[];
 
 void func_800A8BA4(void) {
     POLY_FT4* pPoly;
     POLY_FT4* pPolyNext;
     int i;
-    int n;
+    int nFirstCell;
     int nRect;
     int nX, nY, nW, nH, nSrcX, nSrcY;
     int nABR;
 
     FieldLoadSpriteSheetTIM();
     nABR = 0;
+    nFirstCell = 0;
     g_FieldSpritePaletteRow = 0;
     HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
     g_FieldSpritePolys[0] = HeapAlloc(FIELD_SPRITE_POLY_COUNT * sizeof(POLY_FT4), 0);
     g_FieldSpritePolysCopy = HeapAlloc(FIELD_SPRITE_POLY_COUNT * sizeof(POLY_FT4), 0);
 
-    for (n = i = 0; i < FIELD_SPRITE_POLY_COUNT; i++, n = i) {
+    for (i = 0; i < FIELD_SPRITE_POLY_COUNT; i++) {
         pPoly = &g_FieldSpritePolys[0][i];
         pPolyNext = &((POLY_FT4*)g_FieldSpritePolysCopy)[i];
         SetPolyFT4(pPoly);
         setRGB0(pPoly, 0x80, 0x80, 0x80);
 
         pPoly->clut = GetClut(0, 0xE8);
-        switch ((g_FieldSpriteCells[n * 4 + 3] >> 4) & 0xF) {
+        switch ((D_800AEF10[(nFirstCell + i) * 4 + 3] >> 4) & 0xF) {
         case 0:
             nABR = 1;
             break;
@@ -1671,9 +1664,9 @@ void func_800A8BA4(void) {
         }
         pPoly->tpage = GetTPage(0, nABR, 0x380, 0);
         SetSemiTrans(pPoly, 1);
-        nX = g_FieldSpriteCells[n * 4 + 0];
-        nY = g_FieldSpriteCells[n * 4 + 1];
-        nRect = g_FieldSpriteCells[n * 4 + 2];
+        nX = D_800AEF10[(nFirstCell + i) * 4 + 0];
+        nY = D_800AEF10[(nFirstCell + i) * 4 + 1];
+        nRect = D_800AEF10[(nFirstCell + i) * 4 + 2];
         nW = g_FieldSpriteSheetRects[nRect * 4 + 2];
         nH = g_FieldSpriteSheetRects[nRect * 4 + 3];
         nSrcX = g_FieldSpriteSheetRects[nRect * 4 + 0];
@@ -1687,7 +1680,7 @@ void func_800A8BA4(void) {
         pPoly->x3 = nX + nW;
         pPoly->y3 = nY + nH;
 
-        switch (g_FieldSpriteCells[n * 4 + 3] & 0xF) {
+        switch (D_800AEF10[(nFirstCell + i) * 4 + 3] & 0xF) {
         case 0:
             FieldClampPolyFT4UVs(pPoly, nSrcX, nSrcY, nSrcX + nW, nSrcY,
                 nSrcX, nSrcY + nH, nSrcX + nW, nSrcY + nH);
@@ -1709,7 +1702,6 @@ void func_800A8BA4(void) {
     }
     g_FieldSpritePrimsAllocated = 1;
 }
-#endif
 
 extern ParticleShape D_800AF27C[];
 
