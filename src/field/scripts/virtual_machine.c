@@ -602,188 +602,27 @@ typedef struct {
 
 extern FieldActorTable g_FieldActorTable __asm__("g_FieldActors");
 
+// ActorData's words at 0x130/0x134 as the bitfields the sprite setup reads
+typedef struct {
+    u8 unk0[0x130];
+    u32 clutSource0 : 9;
+    u32 clutRow1 : 10;
+    u32 clutSource1 : 9;
+    u32 modelKind : 2;
+    u32 unk130_30 : 2;
+    u32 clutIndex : 4;
+    u32 unk134_4 : 1;
+} ActorSpriteBitsView;
+
+#define ACTOR_BITS(p) ((ActorSpriteBitsView*)(p))
+#define SPRITE_CLUT(i) \
+    ((u_short*)((SpriteDataI3*)((SpriteData*)FIELD_ACTORS[i].pSpriteData)->field_0x7C)->field_0x18)
+
 // Builds every actor's sprite from the source its script data selected, swaps the party's
-// riders onto their gear's sprites, then runs each actor's script VM.
-// PARKED at 90.87% (1744 bytes / 436 insns against retail's 1772 / 443, 179 differing lines).
-// THE STRUCTURE (round 499): retail calls func_80076AC0 inside BOTH arms of the spriteSource test,
-// with a different 3rd argument, and the CLUT switch lives in the `spriteSource & 0x80` arm ONLY -
-// the party-buffer arm ends with `j .L800A2BAC` (the loop tail) at 0x29B4, skipping the switch.
-// PARTY LOOP (residual 3, closed round 555): retail reads the volatile base FIVE times for the arm's
-// SEVEN statements - one read (0x2C28) serves the two scaled addresses of the swap's first three
-// statements, then the statement after the first store re-reads it (0x2C74/0x2CA0/0x2CE0/0x2D20). A
-// local `FieldActor* pActors = g_FieldActors;` inside the gearRide arm reproduces that read, and the
-// swap's statements must be ordered SLOT FIRST (`pSwap = pActors[slots[i]].pSpriteData;`,
-// `pSpriteData = pActors[indices[i]].pSpriteData;`, then the store back to the slot): retail scales the
-// SLOT index in the beqz delay slot and keeps that sum in $v1. 88.52 -> 90.87%, 214 -> 179 lines.
-// CLUT ARMS (residuals 1/5, closed round 555): every element base must be the OFFSET-FIRST CAST SUM
-// `(FieldActor*)(i * sizeof(FieldActor) + (u32)g_FieldActors)`; the typed `&g_FieldActors[i]` emits
-// base-first `addu a2,v0,s0` where retail has index-first `addu a0,s0,v0` (see
-// c-cast-sum-with-the-offset-term-first-flips-a-global-pointer-base).
-// WHAT IS LEFT, register hand-out only: (1) the cast sum's destination is $a2 while retail destroys the
-// base in place ($v0, so `lw v1,4(v0)` / `lw v0,76(v0)` follow it) - the nine switch statements; the
-// embedded-assignment temp was measured BYTE-IDENTICAL, so this is not an address-expression question.
-// (2) the else branch's first loop preheader: retail emits `blez count` BEFORE `lui/addiu s2`; this
-// body's `ppFieldActors = ...` sits before the `for`, so the materialisation comes first. (3) the body
-// is 7 instructions short of retail (436 vs 443), i.e. the missing hazard nops follow from (1).
-// KEPT: the else branch (both VM loops and the FieldScriptVMRun fallback) - retail's $s2 there is
-// `ppFieldActors = (FieldActor**)&g_FieldActors;` (one `lw v0,0(s2)` per use, the misc.c idiom).
-// ActorData::flags130 / flags134 are UNSIGNED in retail, so every shift needs its (u_int) cast; the
-// first VM loop's bytecode offset is a u16 local, the second stores the callee's return value directly.
-// Tried and reverted: cdk preset 83.51, gcc-2.6.0 will not compile the unit, a separate pCurActor
-// variable for the arms, six declaration orders, a local `j`, the embedded-assignment temp in the
-// six CLUT statements (byte-identical), a non-volatile g_FieldActors (402 insns, hoists the base).
-// Round 558 screen (90.87 body): cdk 86.82, gcc-2.6.0 86.83 (it DOES compile now - the older '2.6.0 will not compile the unit' line above is stale), cdk -G0 72.93 - no preset switch reaches retail.
-// Round 630 re-measure: still 90.87 / 1744 bytes. Assigning `ppFieldActors = (FieldActor**)&g_FieldActors;`
-// inside EVERY `for` (instead of once before the first) is WORSE: 90.30, 201 differing lines - gcc hoists
-// it to one preheader anyway, so residual (2) is not the assignment's position. New evidence for loop 3:
-// retail loads the blob as `lw a2,12(s2)` off the `&g_FieldActors` base (0x800AFB10 + 0xC = 0x800AFB1C,
-// g_FieldSpriteData: the two globals share a %hi page), so retail's base register is live across the
-// whole else branch and reused for both. Ours re-forms `lui %hi(g_FieldSpriteData)` - the residual is
-// that base's liveness, not the address expression; nothing in C reaches it.
-// Builds every actor's sprite from the source its script data selected, swaps the party's
-// riders onto their gear's sprites, then runs each actor's script VM.
-// PARKED at 94.93% (1760 bytes / 440 insns against retail's 1772 / 443, 177 differing lines).
-// ROUND 648 re-measured the park: 94.93 / 1760 / 440 / 177, unchanged, so the note below is honest.
-// What round 648 ADDED, so the next agent does not redo it:
-//  - tools/scripts/probe_clut.c (cc1_probe.sh) compiles ONE CLUT statement on its own, and the
-//    spelling this body uses already emits retail's exact shape there (`addu` in place, `lw v1,0x4C`,
-//    `lw a0,4`, `sh v0,4(v1)`). So the arm statements are NOT mis-spelled; the arm sum only loses the
-//    in-place tie under the whole function's register pressure. Not a spelling problem, so a census
-//    of spellings cannot fix it.
-//  - Splitting the shared pointer into one variable per case arm (pClutActor1 / pClutActor2) is
-//    BYTE-IDENTICAL (94.93, 177 lines): gcc already treats each arm's pointer as a block-local qty,
-//    so the SHARED-PSEUDO lever does not apply here.
-//  - The else branch written as `pFieldActor = &g_FieldActors[i]` (no ppFieldActors local) is WORSE:
-//    94.65% / 199 differing lines, and it does NOT move the `lui s2/addiu s2` pair after the `blez`,
-//    so residual (4) is not the assignment's spelling either.
-//  - Retail's dispatch pointer is `$a0` where ours is `$v1` - a qty live across the switch, i.e. a
-//    global.c assignment, not a local tie; retail's five arm sums are `$v0` in place.
-//  - The three missing instructions are: (a) retail's `move a0,s1` sits right after the `lw v0,76(v0)`
-//    of the first arm (ours emits it after `srl a3,a3,0x1c`), (b) the `nop` in the else branch's
-//    preheader, (c) retail's second `lui/addiu` of `&g_FieldActors` for the else-branch loops.
-// ROUND 640 WIN - BLOCK BOUNDARIES: an empty do-while(0) placed BETWEEN the CLUT arms' five
-// statements stopped gcc pipelining each statement one step into the next (the 90.87% body had the
-// sum's operand order right, but every statement's volatile base reload was hoisted into the middle
-// of the previous statement's use block). 90.87 -> 94.93, 1744 -> 1760 bytes, 179 -> 177 differing
-// lines, and the first loop's `addu v0,s0,v0` / `lw v1,76(v0)` now match as well. A barrier after the
-// func_80076AC0 call in the sprite arm is a no-op (measured byte-identical), so only the five arm
-// statements need one. These barriers are scaffolding: re-test without them once the ties below close.
-// THE STRUCTURE (round 499, still true): retail calls func_80076AC0 inside BOTH arms of the
-// spriteSource test, with a different 3rd argument, and the CLUT switch lives in the
-// `spriteSource & 0x80` arm ONLY - the party-buffer arm ends with `j .L800A2BAC`, the loop tail.
-// PARTY LOOP (closed round 555): a local `FieldActor* pActors = g_FieldActors;` inside the gearRide
-// arm reproduces retail's five reads of the volatile base, and the swap's statements must be ordered
-// SLOT FIRST. Byte-identical now, do not touch.
-// CLUT ARMS: every element base must be the OFFSET-FIRST CAST SUM
-// `(FieldActor*)(i * sizeof(FieldActor) + (u32)g_FieldActors)`; the typed `&g_FieldActors[i]` emits
-// base-first `addu` where retail has index-first.
-// WHAT IS LEFT - three instructions, allocator ties only, each measured against this body:
-// (1) the CLUT arms' sum lands in $v1 where retail puts it IN PLACE in $v0 (`addu v0,s0,v0`, then
-//     `lw v1,76(v0)` / `lw a0,4(v0)`); ours keeps the base in $v0 and destroys it with the first load.
-//     In-place `addu v0,v0,s0` IS reachable from C - the else branch's first loop now gets it - so this
-//     is a per-pseudo local-alloc tie, not a wall, but no spelling tried moves it.
-// (2) the dispatch block swaps two registers: ours sums into $v1 and masks into $a0, retail the reverse.
-// (3) the else branch's three loops sum into $v1/$a2 where retail keeps it in $v0 in place
-//     (`addu v0,v0,s0`); `*ppFieldActors + i` and `&(*ppFieldActors)[i]` are BYTE-IDENTICAL here.
-// (4) retail's preheader (`lui/addiu $s2`, the address of g_FieldActors) sits AFTER the `blez count`
-//     exit test in both else-branch loops; ours hoists it before the test. Round 630 tried the
-//     assignment inside every for: 90.30, gcc hoists it to one preheader anyway.
-// (5) the last loop's sprite blob: retail loads it as `lw a2,12(s2)` off the `&g_FieldActors` base
-//     (0x800AFB1C is g_FieldSpriteData; the two globals sit 12 bytes apart in one %hi page) with NO
-//     relocation, so retail's object proves cc1 folded two SYMBOLS - not reachable from C with two
-//     extern declarations, and this unit's data belongs to splat, so leave it.
-// Presets on this body: cdk 86.82, gcc-2.6.0 86.83, cdk -G0 72.93 (round 558) - no switch reaches retail.
-// ROUND 655, the else branch's single preheader: retail re-forms `&g_FieldActors` before EACH of the two
-// loops (two lui/addiu pairs, 443 insns); this body's `ppFieldActors` local keeps one $s2 live across both
-// (440). Deleting the local and spelling the three uses `&g_FieldActors[i]` (legal - the header has
-// `FieldActor* volatile`) and the cast form `&(*(FieldActor**)&g_FieldActors)[i]` BOTH still emit ONE
-// lui/addiu and score 94.65% / 1760 / 440 with 199 differing lines: loop.c does not re-hoist the address
-// per loop either way, so the missing 2 instructions are not source-reachable from this spelling, and the
-// shared local is the better body.
-// Tried and reverted: a separate pCurActor variable, six declaration orders, a local `j`, an
-// embedded-assignment temp in the six CLUT statements (byte-identical), a non-volatile g_FieldActors
-// (402 insns, hoists the base), cdk / gcc-2.6.0 / -G0 presets.
-// Best body: 94.93% / 1760 bytes / 440 insns (retail 1772 / 443), 177 differing lines. Everything left is
-// register choice and instruction placement; see the notes above for what round 648 ruled out.
-// ROUND 664 re-measured this park: 94.93% / 1760 bytes / 440 insns / 177 differing lines, unchanged and honest.
-// ROUND 664 - the residual set, re-derived by an LCS alignment of the two bodies instead of the paired diff:
-// every differing line is one of two shapes. (i) A symmetric two-quantity register swap: retail keeps the
-// summed actor pointer in $v0 IN PLACE (`lw v0,0(s2)` / `addu v0,v0,s0` / `lw v1,76(v0)` / store v0 = the
-// field actor, store v1 = its ActorData) where this body gets $v1 for the sum and $v0 for the ActorData, in
-// all five sites (both halves of VM loop 1, VM loop 3, the CLUT dispatch). (ii) In the sprite arm retail's
-// `move a0,s1` sits one instruction earlier, right after `lw v0,76(v0)`.
-// WHAT THE COUNTS ARE: 443 against 440. The three instructions this body does not emit are the second
-// `lui/addiu` pair of `&g_FieldActors` in VM loop 3's preheader (one base is CSE'd across both loops here),
-// the reorg `nop` at .L800A2EDC that the earlier `blez` branches to, and - in the other direction - retail
-// spends ONE instruction where this body spends two for the sprite blob.
-// WHY THAT BLOB LOAD CANNOT BE WRITTEN AS C HERE (new, round 664): retail loads it as `lw a2,12(s2)` off
-// s2 = `&g_FieldActors`, i.e. g_FieldSpriteData is reached as a DISPLACEMENT from the g_FieldActors base.
-// The whole block is contiguous - 0x800AFB0C g_FieldNumActors, +0x4 g_FieldActors, +0x8 g_FieldModelFile,
-// +0xC g_FieldWalkmesh, +0x10 g_FieldSpriteData - so retail's source reached `spriteData` as a member of ONE
-// base object. cc1 cannot fold two distinct extern SYMBOL_REFs that way, and include/field/actor.h owns
-// those externs (shared header, and this unit's data belongs to splat), so the last instruction needs a
-// field-state struct declared repo-wide - escalated in the round report, not attempted here.
-// Tried and reverted this round: a named local for the ActorData in VM loop 3
-// (`pActor = pFieldActor->pActorData;` before the two stores) is WORSE - 94.38% / 195 differing lines.
-// (Retail's per-loop `lui/addiu` also rules out every 'hoist the base out' spelling: that pair is NOT in
-// retail once, it is in retail twice.)
-// ROUND 687 - 94.93 -> 95.34% (1760 -> 1756 bytes, 440 -> 439 insns, 177 -> 150 differing
-// lines), and the whole VM-loop register swap closed. TWO edits, both from levers already in the book:
-// (1) lever b-base-plus-index-written-in-place-gets-both-the-order-and-v0 (round 540): the sum must be
-//     STORED INTO THE GLOBAL and the global re-read, so the sum has no pointer local to be copied out
-//     of and it takes the base's own register: `g_FieldScriptVMCurFieldActor = (FieldActor*)((u8*)
-//     pActorTable->actors + i * sizeof(FieldActor)); g_FieldCurActorIndex = i;
-//     g_FieldScriptVMCurActor = g_FieldScriptVMCurFieldActor->pActorData;` gives retail's
-//     `lw v0,0(s2) / addu v0,v0,s0 / lw v1,76(v0)` at all three VM loop sites. The integer cast sum
-//     `(FieldActor*)(i * sizeof(FieldActor) + (u32)g_FieldActors)` is WRONG once the ppFieldActors
-//     local is gone: it emits index-first `addu v0,s0,v0` there (94.75%, 181 lines). Retail's operand
-//     order in the VM loops is base-first, unlike the CLUT arms below.
-// (2) the field-state struct view: ppFieldActors -> `FieldActorTable* pActorTable` over
-//     `extern FieldActorTable g_FieldActorTable __asm__("g_FieldActors");` (members actors/modelFile/
-//     walkmesh/spriteData at 0/4/8/0xC). With the bases reached as a DISPLACEMENT off that one typed
-//     pointer, the sprite blob comes out `lui s2 / lw a2,12(s2)` (retail) instead of re-forming
-//     `%hi/%lo(g_FieldSpriteData)` - the item this park called "not reachable from C with two extern
-//     declarations". Spelling it as a bare `g_FieldActorTable.spriteData` (no pointer local) is
-//     NEUTRAL: 95.10 / 1760 / 153, cc1 forms `lui t0 / lw t0,12(t0)` off g_FieldActors without merging
-//     it into $s2, so the sharing needs the typed POINTER LOCAL.
-// THE RESIDUAL NOW: (a) the six CLUT-arm sites, unchanged - retail `addu v0,s0,v0` / `lw v1,76(v0)` /
-// `lw a0,4(v0)`, ours `addu v1,s0,v0` / `lw v0,76(v1)` / `lw v1,4(v1)`; lever (1) does not transfer
-// because those arms store through the sprite blob and never write the actor pointer to a global, so
-// there is no destination pseudo to fold the sum into. (b) loop 3's second `lui s2 / addiu s2` (2
-// insns) - one typed pointer local cannot be re-formed per loop. (c) the reorg `nop` at .L800A2EDC.
-// So the 4 missing instructions are (b) x2 + (c) + 1 more, all placement/CSE, not spelling.
-// PARKED 95.34% (1756 bytes / 439 insns, retail 1772 / 443; 150 differing lines). Six CLUT-arm `addu` destinations + loop 3's missing `lui/addiu` preheader + a reorg nop. See ROUND 687 above.
-// ROUND 695 re-measured this park unchanged: 95.34% / 1756 bytes / 439 insns / 150 differing lines (retail 1772 / 443), so the round-687 number is honest.
-// PERMUTER IS UNAVAILABLE ON THIS BODY: tools/scripts/permute.sh ... --minutes 3 prints 'Unable to compile
-// permuter/func_800A28D4/base.c' with seven 'conversion to non-scalar type requested' errors - the permuter's C
-// parser chokes on this unit's spellings (the FieldActorTable pointer view and the struct-typed cast sums), so
-// this 95% body cannot be searched by the permuter; do not re-run it.
-// twin_for.py reports NO TWIN for this function. The residual is the same six CLUT-arm 'addu' destinations,
-// loop 3's missing lui/addiu preheader and the reorg nop that rounds 640-687 measured; nothing in this lane moved
-// them, so treat the body as closed rather than one edit short.
-// ROUND 748 - CLOSED THE ONE SPELLING THE NOTES HAD NOT TRIED, un-parked and re-measured at 95.34 / 1756 / 439 /
-// 150 (honest, same as rounds 687/695). The lever reading was b-in-place-addu-flips-but-loads-base-early: the six
-// CLUT-arm statements want BOTH retail's in-place destination (`addu v0,s0,v0`) AND its index-first operand order,
-// and the two are mutually exclusive in this cc1. Measured both ways on the arm statements only (the dispatch and
-// the loops left alone):
-//  - two statements `pFieldActor = (FieldActor*)(u32)g_FieldActors; pFieldActor = (FieldActor*)(i *
-//    sizeof(FieldActor) + (u32)pFieldActor);` DOES buy the in-place tie (`addu v1,v1,s0` - dest on the base) but
-//    flips the operands to base-first: 95.00% / 1756 bytes / 439 insns / 174 differing lines.
-//  - the `pFieldActor = (FieldActor*)(u32)g_FieldActors; pFieldActor += i;` form is BYTE-IDENTICAL to it (95.00 /
-//    174 lines), so cc1 canonicalises the `+=` back into the cast sum; the one-statement cast sum above is the only
-//    spelling that keeps index-first, and it is the one that keeps a fresh $v1 destination.
-// So the arm residual is a choice between the right destination and the right operand order, not a spelling hunt;
-// the 4-instruction shortfall (2 preheader + reorg nop + 1) is untouched by it. Nothing else in this lane moved the
-// body, which is the 11th round to measure it unchanged: leave it parked.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", func_800A28D4);
-#else
+// riders onto their gear's sprites, then (on a fresh entry) runs each actor's script VM.
 void func_800A28D4(void) {
     ActorData* pActor;
     FieldSpriteDataBlob* pSpriteDataBlob;
-    FieldActor* pFieldActor;
-    FieldActorTable* pActorTable;
-    void* pAnimFile;
     void* pSwap;
     void* pSpriteData;
     u16 offset;
@@ -793,53 +632,31 @@ void func_800A28D4(void) {
         FieldRestoreStateFromSaveBlock();
 
         for (i = 0; i < g_FieldActiveActorCount; i++) {
-            pActor = g_FieldActors[i].pActorData;
+            pActor = FIELD_ACTORS[i].pActorData;
             if (!(pActor->spriteSource & 0x80)) {
                 func_80076AC0(i, pActor->spriteId, g_PartyDataBuffers[pActor->spriteSource],
-                              (u_int)pActor->flags130 >> 28, pActor->flags134 & 0xF,
-                              g_FieldActors[i].pActorData->spriteSource,
-                              (u_int)g_FieldActors[i].pActorData->flags134 >> 4 & 1);
+                              ACTOR_BITS(pActor)->modelKind, ACTOR_BITS(pActor)->clutIndex,
+                              FIELD_ACTORS[i].pActorData->spriteSource,
+                              ACTOR_BITS(FIELD_ACTORS[i].pActorData)->unk134_4);
             } else {
-                pSpriteDataBlob = g_FieldSpriteData;
                 func_80076AC0(i, pActor->spriteId,
-                              (void*)(pSpriteDataBlob->offsets[pActor->spriteSource & 0x7F] + (s32)pSpriteDataBlob),
-                              (u_int)pActor->flags130 >> 28, pActor->flags134 & 0xF,
-                              g_FieldActors[i].pActorData->spriteSource,
-                              (u_int)g_FieldActors[i].pActorData->flags134 >> 4 & 1);
+                              (void*)(((FieldSpriteDataBlob*)g_FieldSpriteData)->offsets[pActor->spriteSource & 0x7F] + (s32)g_FieldSpriteData),
+                              ACTOR_BITS(pActor)->modelKind, ACTOR_BITS(pActor)->clutIndex,
+                              FIELD_ACTORS[i].pActorData->spriteSource,
+                              ACTOR_BITS(FIELD_ACTORS[i].pActorData)->unk134_4);
 
-            pFieldActor = (FieldActor*)(i * sizeof(FieldActor) + (u32)g_FieldActors);
-            switch (pFieldActor->pActorData->flags12C_0x10) {
+            switch (FIELD_ACTORS[i].pActorData->flags12C_0x10) {
             case 1:
-                SpriteAllocClutRect(pFieldActor->pSpriteData, 2, 0);
-                pFieldActor = (FieldActor*)(i * sizeof(FieldActor) + (u32)g_FieldActors);
-                ((u_short*)((SpriteDataI3*)((SpriteData*)pFieldActor->pSpriteData)->field_0x7C)->field_0x18)[2] =
-                    pFieldActor->pActorData->flags12C_0x12;
-                do {
-                } while (0);
-                pFieldActor = (FieldActor*)(i * sizeof(FieldActor) + (u32)g_FieldActors);
-                ((u_short*)((SpriteDataI3*)((SpriteData*)pFieldActor->pSpriteData)->field_0x7C)->field_0x18)[3] =
-                    pFieldActor->pActorData->flags130 & 0x1FF;
+                SpriteAllocClutRect(FIELD_ACTORS[i].pSpriteData, 2, 0);
+                SPRITE_CLUT(i)[2] = FIELD_ACTORS[i].pActorData->flags12C_0x12;
+                SPRITE_CLUT(i)[3] = ACTOR_BITS(FIELD_ACTORS[i].pActorData)->clutSource0;
                 break;
             case 2:
-                SpriteAllocClutRect(pFieldActor->pSpriteData, 3, 0);
-                pFieldActor = (FieldActor*)(i * sizeof(FieldActor) + (u32)g_FieldActors);
-                ((u_short*)((SpriteDataI3*)((SpriteData*)pFieldActor->pSpriteData)->field_0x7C)->field_0x18)[2] =
-                    pFieldActor->pActorData->flags12C_0x12;
-                do {
-                } while (0);
-                pFieldActor = (FieldActor*)(i * sizeof(FieldActor) + (u32)g_FieldActors);
-                ((u_short*)((SpriteDataI3*)((SpriteData*)pFieldActor->pSpriteData)->field_0x7C)->field_0x18)[3] =
-                    pFieldActor->pActorData->flags130 & 0x1FF;
-                do {
-                } while (0);
-                pFieldActor = (FieldActor*)(i * sizeof(FieldActor) + (u32)g_FieldActors);
-                ((u_short*)((SpriteDataI3*)((SpriteData*)pFieldActor->pSpriteData)->field_0x7C)->field_0x18)[4] =
-                    (u_int)pFieldActor->pActorData->flags130 >> 9 & 0x3FF;
-                do {
-                } while (0);
-                pFieldActor = (FieldActor*)(i * sizeof(FieldActor) + (u32)g_FieldActors);
-                ((u_short*)((SpriteDataI3*)((SpriteData*)pFieldActor->pSpriteData)->field_0x7C)->field_0x18)[5] =
-                    (u_int)pFieldActor->pActorData->flags130 >> 19 & 0x1FF;
+                SpriteAllocClutRect(FIELD_ACTORS[i].pSpriteData, 3, 0);
+                SPRITE_CLUT(i)[2] = FIELD_ACTORS[i].pActorData->flags12C_0x12;
+                SPRITE_CLUT(i)[3] = ACTOR_BITS(FIELD_ACTORS[i].pActorData)->clutSource0;
+                SPRITE_CLUT(i)[4] = ACTOR_BITS(FIELD_ACTORS[i].pActorData)->clutRow1;
+                SPRITE_CLUT(i)[5] = ACTOR_BITS(FIELD_ACTORS[i].pActorData)->clutSource1;
                 break;
             }
             }
@@ -851,18 +668,18 @@ void func_800A28D4(void) {
             for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
                 if (g_FieldPartyActorSlots[i] != ACTOR_ID_INVALID) {
                     if (g_pGameState->gearRide[i]) {
-                        FieldActor* pActors = g_FieldActors;
+                        FieldActor* pActors = FIELD_ACTORS;
                         pSwap = pActors[g_FieldPartyActorSlots[i]].pSpriteData;
                         pSpriteData = pActors[g_FieldPartyActorIndices[i]].pSpriteData;
                         pActors[g_FieldPartyActorSlots[i]].pSpriteData = pSpriteData;
-                        g_FieldActors[g_FieldPartyActorIndices[i]].pSpriteData = pSwap;
+                        FIELD_ACTORS[g_FieldPartyActorIndices[i]].pSpriteData = pSwap;
 
-                        g_FieldActors[g_FieldPartyActorIndices[i]].pActorData->scriptFlags.flags |= 0x200;
-                        g_FieldActors[g_FieldPartyActorIndices[i]].pActorData->scriptFlags.flags &= ~0x500;
-                        g_FieldActors[g_FieldPartyActorIndices[i]].status |= ACTOR_STATUS_INVISIBLE;
+                        FIELD_ACTORS[g_FieldPartyActorIndices[i]].pActorData->scriptFlags.flags |= 0x200;
+                        FIELD_ACTORS[g_FieldPartyActorIndices[i]].pActorData->scriptFlags.flags &= ~0x500;
+                        FIELD_ACTORS[g_FieldPartyActorIndices[i]].status |= ACTOR_STATUS_INVISIBLE;
                     } else {
-                        g_FieldActors[g_FieldPartyActorIndices[i]].pActorData->scriptFlags.flags |= 0x400;
-                        g_FieldActors[g_FieldPartyActorIndices[i]].pActorData->scriptFlags.flags &= ~0x300;
+                        FIELD_ACTORS[g_FieldPartyActorIndices[i]].pActorData->scriptFlags.flags |= 0x400;
+                        FIELD_ACTORS[g_FieldPartyActorIndices[i]].pActorData->scriptFlags.flags &= ~0x300;
                     }
                 }
             }
@@ -870,10 +687,9 @@ void func_800A28D4(void) {
     } else {
         FieldScriptMemoryWriteU16(0x10, 0x0);
         FieldScriptWritePartyMemberIDs();
-        pActorTable = &g_FieldActorTable;
 
         for (i = 0; i < g_FieldActiveActorCount; i++) {
-            g_FieldScriptVMCurFieldActor = (FieldActor*)((u8*)pActorTable->actors + i * sizeof(FieldActor));
+            g_FieldScriptVMCurFieldActor = &g_FieldActorTable.actors[i];
             g_FieldCurActorIndex = i;
             g_FieldScriptVMCurActor = g_FieldScriptVMCurFieldActor->pActorData;
             offset = FieldScriptGetBytecodeOffset(i, 2);
@@ -882,14 +698,14 @@ void func_800A28D4(void) {
                 g_FieldScriptVMCurActor->flags |= 0x4000000;
             }
 
-            g_FieldScriptVMCurFieldActor = (FieldActor*)((u8*)pActorTable->actors + i * sizeof(FieldActor));
+            g_FieldScriptVMCurFieldActor = &g_FieldActorTable.actors[i];
             g_FieldCurActorIndex = i;
             g_FieldScriptVMCurActor = g_FieldScriptVMCurFieldActor->pActorData;
             g_FieldScriptVMCurActor->scriptInstructionPointer = FieldScriptGetBytecodeOffset(i, 0);
         }
 
         for (i = 0; i < g_FieldActiveActorCount; i++) {
-            g_FieldScriptVMCurFieldActor = (FieldActor*)((u8*)pActorTable->actors + i * sizeof(FieldActor));
+            g_FieldScriptVMCurFieldActor = &g_FieldActorTable.actors[i];
             g_FieldCurActorIndex = i;
             g_FieldScriptSpritesBuilt = 0;
             g_FieldScriptVMScriptEndFlag = 0;
@@ -898,14 +714,13 @@ void func_800A28D4(void) {
 
             // The script chose no sprite of its own, so the actor takes the blob's first one.
             if (g_FieldScriptSpritesBuilt == 0) {
-                pSpriteDataBlob = pActorTable->spriteData;
+                pSpriteDataBlob = g_FieldActorTable.spriteData;
                 func_80076AC0(i, 0, (void*)(pSpriteDataBlob->offsets[0] + (s32)pSpriteDataBlob), 0, 0, 0x80, 0);
                 g_FieldScriptVMCurActor->flags |= 0x800;
             }
         }
     }
 }
-#endif
 
 
 
