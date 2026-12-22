@@ -1257,85 +1257,31 @@ void WorldMapDrawFadeFrames(s32 count, s32 color, s32 colorStep, s32 abr) {
     HeapFree(pTpage);
 }
 
-
-// best: 93.68%, 144 bytes vs retail's 152. Round 435: the merge is in jump optimisation, not
-//    in the C - the compiled .s labels the shared block '$L83: $L84:' while the jump table keeps
-//    both words, so retail's two DISTINCT 3-insn arms (j .L80073388 + addiu v0,7, twice) need two
-//    different pseudos that regalloc later coalesced to v0; assigning one constant 7 to one local
-//    in both arms is one CONST_INT and one reg, so every spelling merges. Measured this round:
-//    if/else-if chain (hoping gcc's convert_to_switch builds the table): 66.53, no table emitted and
-//    the two 7 bodies still merged to one conditional target; try_flags --gcc gcc-2.6.0-psx: 93.68,
-//    same merge, so not a compiler-version question. Already measured in earlier rounds: separate
-//    arms, 'case 3: case 4:', temp copy, double assignment, reordered labels, default between them.
-//    Second residual, same cause: the value pseudo is a1 here, v0 in retail. The table itself is not
-//    the blocker - this stub's table is the middle object of the unit's own rodata range at +0x18
-//    (5 words + the 4-byte align pad), and a 5-word C table lands there exactly (range 0x4..0x50).
-// best 93.68% (144 bytes = 2 insns short of retail 152). Round 484: root cause confirmed as gcc's cross-jumping (jump.c) merging case 3 and case 4 - both are byte-identical 2-insn arms ('j .L80073388' + 'li v0,7') at DIFFERENT addresses, which only a compiler that does not cross-jump emits; every source-identical spelling of two equal body cases fuses to one 'li a1,7;j' block (the .s labels it '$L83: $L84:'). New measurements this round: -O3 93.68 (same merge), gcc-2.7.2-cdk compile-failed. Second residual is downstream of the merge: the value pseudo lands in a1 where retail uses v0. Needs -fno-cross-jumping (a per-function flag, not allowed) or a unit preset whose jump.c does not cross-jump; do not retry source shapes.
-// Round 583: re-measured on the live body - 93.68%, 144 bytes / 36 insns vs retail's 152 / 38, and the compiled .s prints the shared block as '$L114: $L115:' with the value in $5 (a1) in all three arms AND in the store ('sw a1') where retail has four separate 2-insn arms with the value in $2 (v0). The 2 missing instructions are exactly the second 7-arm, and the register residual is downstream: retail's 5th reference to the value is the arm ours merged away, so a1-vs-v0 is not a separate wall.
-//    NEW, and it closes the compiler route: 'strings tools/gcc-2.7.2-psx/cc1 | grep -i jumping' lists only cse-follow-jumps and thread-jumps, i.e. gcc 2.7.2 does not register -fcross-jumping either (round 550 established the same for 2.6.0 and for -fno-thread-jumps), so no preset, cc1 flag or compiler under tools/ can produce retail's duplicate arm. Do not reopen this stub without a compiler from outside this tree.
-//    Also: this stub owns the unit's jtbl_8006FB0C dlabel, so convertible.py counts it data-owning - converting it is a whole-unit rodata job, not a stub conversion.
-// Round 583 measured another shape: case 4 spelled 'goto setMode7;' with the label at the head of case 3's arm (the lever a-duplicated-tail-cross-jumped-by-gcc-allocates-its-registers-differently, which shares a duplicated block through a label) - still 144 bytes / 36 insns / 93.68%, gcc threads the goto back into the same block, so the label does not survive either.
-// Round 629: re-measured the live body at 93.68% / 144 bytes / 36 insns (unchanged). NEW measurement:
-//    an empty `do { } while (0);` after case 4's assignment - the block-boundary barrier that pins stores
-//    in levers h-an-empty-do-while / c-a-switch-shared-tail-sits-at-a-label - does NOT break this merge
-//    (still 144 / 36 with the labels printed as '$L114: $L115:'), so the identical-block merge is not
-//    reachable through a note. Also corrected: convertible.py reports this stub OK (5 convertible of 5),
-//    so the earlier claim that its dlabel blocks conversion is stale. Where the table goes is not a
-//    blocker either: cc1 emits a switch's table INLINE at the tablejump ('.rdata', '.align 3', the .words,
-//    then '.text'), i.e. in function-address order exactly like the asm includes, so a C table here lands
-//    at the unit rodata range's +0x18 (jtbl_8006FAF4 owns +0, the C WorldMapSetPositionFromState table
-//    +0x30) and 5 words + the 4-byte align pad tile [0x4,0x50) exactly.
-// Round 663: re-measured live at 93.68% / 144 bytes / 36 insns; nothing new, confirming the notes above.
-//    New datapoint: -O1 = 81.18 (still merges the arms), so the -O level is not the route either. Do not reopen.
-// Round 684: re-measured live at 93.68% / 144 bytes / 36 insns, and CORRECTED this note's claim that the a1-vs-v0
-//    residual is downstream of the merge - it is not, they are two independent walls. Two diagnostics (both reverted):
-//    (1) case 4 given a DIFFERENT constant (8, wrong code, never shipped) splits the two arms and measures 152 bytes /
-//    38 insns = retail's exact size at 98.79%, and the value is STILL $a1 in all four arms, in both else-branch
-//    assignments and in the store, so an unmerged body has the register residual too;
-//    (2) 's32 func_80073300(void)' + 'return nMode;' (no caller uses a value, ghidra says void) measures 88.42% /
-//    152 bytes: gcc emits 'move v0,a1' after the store and the quantity stays in $a1, so FUNCTION_VALUE/$2 is not
-//    the lever either - this cc1's local_alloc never hands $v0 to this quantity in any spelling measured.
-//    Both halves are therefore compiler properties (jump.c's unconditional tail merge; the register handed out by
-//    local_alloc), not source shapes. Nothing left to try from source on this stub in this tree.
-// Round 712: re-measured live at 93.68% / 144 bytes / 36 insns (unchanged) and closed one more route: dropping
-//    'case 0:' so the table's entry 0 is the default block measures 61.92% / 164 bytes / 41 insns - the table gets
-//    BIGGER, so the arm list above is retail's as written. Also note why the round-570 rtx-difference lever (give one
-//    copy of a duplicated tail a pointer local) cannot reach this stub: a constant arm's entire body IS the
-//    CONST_INT, so only a different VALUE makes the two arms rtx-different, and that is wrong code.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_80073300);
-#else
+// Picks the world map mode: the vehicle the state word names, or on foot / in gears.
 void func_80073300(void) {
-    s32 nMode;
-
     if (g_GameState.worldMapState & 0x4000) {
         switch (g_GameState.worldMapState & 0x1FFF) {
         case 0:
-            return;
+            break;
         case 1:
-            nMode = 4;
+            g_WorldMapMode = 4;
             break;
         case 2:
-            nMode = 5;
+            g_WorldMapMode = 5;
             break;
         case 3:
-            nMode = 7;
+            g_WorldMapMode = 7;
             break;
         case 4:
-            nMode = 7;
+            g_WorldMapMode = 7;
             break;
-        default:
-            return;
         }
+    } else if (g_GameState.gearRide[0] | g_GameState.gearRide[1] | g_GameState.gearRide[2]) {
+        g_WorldMapMode = 2;
     } else {
-        nMode = 2;
-        if (!(g_GameState.gearRide[0] | g_GameState.gearRide[1] | g_GameState.gearRide[2])) {
-            nMode = 1;
-        }
+        g_WorldMapMode = 1;
     }
-    g_WorldMapMode = nMode;
 }
-#endif
 
 
 
@@ -1547,7 +1493,7 @@ void func_800736DC(void) {
 
 
 extern MATRIX g_WorldMapViewMatrix;
-extern SVECTOR g_WorldMapQuadVertices[16];
+extern SVECTOR g_WorldMapQuadVertices[24];
 
 extern s32 g_WorldMapPrimPacketIndex;
 extern s32 g_GfxOTDepthShift;
@@ -1603,7 +1549,8 @@ void func_800737EC(void) {
     }
 }
 
-extern POLY_FT4 g_WorldMapTilePrims[];
+// Two quads, one packet per draw buffer.
+extern POLY_FT4 g_WorldMapTilePrims[2][2];
 extern DR_MODE g_WorldMapTileDrawModes[];
 
 void WorldMapSetupMapPrims(void) {
@@ -1615,7 +1562,7 @@ void WorldMapSetupMapPrims(void) {
 
     tpage = GetTPage(0, 1, WORLD_MAP_TEXTURE_VRAM_X, WORLD_MAP_TEXTURE_VRAM_Y);
     clut = GetClut(WORLD_MAP_TILE_CLUT_VRAM_X, WORLD_MAP_CLUT_VRAM_Y);
-    pPrim = g_WorldMapTilePrims;
+    pPrim = &g_WorldMapTilePrims[0][0];
     for (i = 0; i < WORLD_MAP_QUAD_COUNT; i++, pPrim++) {
         setPolyFT4(pPrim);
         pPrim->r0 = 0x30;
@@ -1645,49 +1592,32 @@ void WorldMapSetupMapPrims(void) {
     SetTexWindow(&g_WorldMapTileDrawModes[1], &tw);
 }
 
-// best 95.54% (816 bytes / 204 insns vs retail 812 / 203, 67 differing lines).
-// The four reloads of g_WorldMapPrimPacketIndex need no volatile: storing through
-// `*(u16*)&g_WorldMapTilePrims[i].uN` (the u,v pair) produces them, and `s32 uv, uvFlip` kills
-// both in place as retail does (ori a3,a3,0x3f00 / ori t1,t1,0x3f00).
-// Residual: retail holds uv in a3, uvFlip in t1 and the chained-store copy in a2; here uvFlip and
-// the copy share a register, so `ori X,uv,0x80` lands after the first store pair (+1 insn) and
-// `move s1,zero` sits in the prologue instead of the RotMatrixYXZ delay slot (a nop here).
-// Measured: u16/s16 locals = 93.69% at the exact 812 bytes, but combine folds uvFlip|0x3F00 into
-// `ori X,uv,0x3f80`; u16 temps for the stored value, declaration order and the scalar rotation
-// angle are all no better.
-
-// PARKED at 96.20% (objdiff), 812 bytes vs retail 816.
-// The missing instruction is a re-read of the camera pitch. Lead (probe, not used): reading
-// g_WorldMapCameraRot[0].vy through *(volatile u16 *) gives 97.46% at 816 bytes.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_80073B04);
-#else
+// Draws the two scrolling sky quads behind the map.
 void func_80073B04(void) {
     WorldMapProjectionScratch* pScratch;
     SVECTOR* pVec;
-    POLY_FT4* pBase;
     POLY_FT4* pPrim;
     P_TAG* pOt;
     s32 i;
     s32 nOtz;
-    s32 nOffset;
     s32 uv;
     s32 uvFlip;
 
-    uv = ((u16)g_WorldMapCameraRot[0].vy >> 2) & 0x7F;
+    // u in the low byte, v in the high one: the texture slides sideways with the camera's yaw
+    uv = (*(u16*)&g_WorldMapCameraRot[0].vy >> 2) & 0x7F;
     uvFlip = uv | 0x80;
-    *(u16*)&g_WorldMapTilePrims[g_WorldMapPrimPacketIndex].u0 =
-        *(u16*)&g_WorldMapTilePrims[g_WorldMapPrimPacketIndex + 2].u0 = uv;
-    *(u16*)&g_WorldMapTilePrims[g_WorldMapPrimPacketIndex].u1 =
-        *(u16*)&g_WorldMapTilePrims[g_WorldMapPrimPacketIndex + 2].u1 = uvFlip;
-    *(u16*)&g_WorldMapTilePrims[g_WorldMapPrimPacketIndex].u2 =
-        *(u16*)&g_WorldMapTilePrims[g_WorldMapPrimPacketIndex + 2].u2 = uv |= 0x3F00;
-    *(u16*)&g_WorldMapTilePrims[g_WorldMapPrimPacketIndex].u3 =
-        *(u16*)&g_WorldMapTilePrims[g_WorldMapPrimPacketIndex + 2].u3 = uvFlip |= 0x3F00;
+    *(u16*)&g_WorldMapTilePrims[0][g_WorldMapPrimPacketIndex].u0 =
+        *(u16*)&g_WorldMapTilePrims[1][g_WorldMapPrimPacketIndex].u0 = uv;
+    *(u16*)&g_WorldMapTilePrims[0][g_WorldMapPrimPacketIndex].u1 =
+        *(u16*)&g_WorldMapTilePrims[1][g_WorldMapPrimPacketIndex].u1 = uvFlip;
+    *(u16*)&g_WorldMapTilePrims[0][g_WorldMapPrimPacketIndex].u2 =
+        *(u16*)&g_WorldMapTilePrims[1][g_WorldMapPrimPacketIndex].u2 = uv + 0x3F00;
+    *(u16*)&g_WorldMapTilePrims[0][g_WorldMapPrimPacketIndex].u3 =
+        *(u16*)&g_WorldMapTilePrims[1][g_WorldMapPrimPacketIndex].u3 = uvFlip + 0x3F00;
     pScratch = (WorldMapProjectionScratch*)PSX_SCRATCH;
     *(u16*)0x1F800004 = 0;
     pScratch->viewRotation.vx = 0;
-    *(u16*)0x1F800002 = g_WorldMapCameraRot->vy;
+    *(u16*)0x1F800002 = *(u16*)&g_WorldMapCameraRot->vy;
     RotMatrixYXZ(&pScratch->viewRotation, (MATRIX*)0x1F800038);
     *(s32*)0x1F800054 = 0;
     *(s32*)0x1F800050 = 0;
@@ -1696,9 +1626,8 @@ void func_80073B04(void) {
     SetRotMatrix((MATRIX*)0x1F800018);
     SetTransMatrix((MATRIX*)0x1F800018);
     pVec = &g_WorldMapQuadVertices[16];
-    for (i = 0, nOffset = 0; i < 2; i++, pVec += 4, nOffset += 0x50) {
-        pBase = (POLY_FT4*)(g_WorldMapPrimPacketIndex * sizeof(POLY_FT4) + (s32)g_WorldMapTilePrims);
-        pPrim = (POLY_FT4*)(nOffset + (s32)pBase);
+    for (i = 0; i < 2; i++, pVec += 4) {
+        pPrim = &g_WorldMapTilePrims[i][g_WorldMapPrimPacketIndex];
         nOtz = RotTransPers4(pVec, pVec + 1, pVec + 2, pVec + 3,
                              (long*)&pPrim->x0, (long*)&pPrim->x1,
                              (long*)&pPrim->x2, (long*)&pPrim->x3,
@@ -1707,12 +1636,11 @@ void func_80073B04(void) {
     if (pScratch->tileOtzFlag >= 0) {
         pOt = (P_TAG*)((u32*)g_WorldMapRenderContext->pOt[0] + (nOtz >> g_GfxOTDepthShift));
         addPrim(pOt, (P_TAG*)&g_WorldMapTileDrawModes[1]);
-        addPrim(pOt, (P_TAG*)&g_WorldMapTilePrims[g_WorldMapPrimPacketIndex]);
-        addPrim(pOt, (P_TAG*)&g_WorldMapTilePrims[g_WorldMapPrimPacketIndex + 2]);
+        addPrim(pOt, (P_TAG*)&g_WorldMapTilePrims[0][g_WorldMapPrimPacketIndex]);
+        addPrim(pOt, (P_TAG*)&g_WorldMapTilePrims[1][g_WorldMapPrimPacketIndex]);
         addPrim(pOt, (P_TAG*)&g_WorldMapTileDrawModes[0]);
     }
 }
-#endif
 
 
 
