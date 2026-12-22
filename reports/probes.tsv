@@ -4,7 +4,6 @@ battle/main/misc11	BattleAllocDrawBuffer	volatile-cast	2
 battle/main/misc13	BattleAdvanceCommandStep	volatile-cast	2
 battle/main/misc13	BattleAllocCharSlot	empty-do-while	1
 battle/main/misc13	BattleReleaseCharSlot	single-stmt-do-while	1
-battle/main/misc13	func_80085618	volatile-cast	1
 battle/main/misc15	BattleQueueOneActorCommand	single-stmt-do-while,volatile-cast	2
 battle/main/misc16	BattleBuildTileRow0Prims	volatile-cast	32
 battle/main/misc16	BattleBuildTileRow1Prims	volatile-cast	32
@@ -13,7 +12,6 @@ battle/main/misc16	BattleBuildTileRow3Prims	volatile-cast	32
 battle/main/misc16_r2	BattleStepAnimatedCursorPrim	volatile-cast	1
 battle/main/misc17	BattleDrawSpriteColumnBorder	volatile-cast	16
 battle/main/misc18	BattleRollHitResult	volatile-cast	1
-battle/main/misc19	func_8009A258	identical-arms	1
 battle/main/misc2	BattleBuildSlotGaugePrims	volatile-cast	35
 battle/main/misc22	BattleSetupPositionTween	volatile-cast	3
 battle/main/misc32	BattleStepEffectColorFadeFromBase	volatile-cast	2
@@ -42,8 +40,6 @@ field/main/misc	FieldScriptWritePartySpriteFrame	empty-do-while	1
 field/main/misc	FieldStreamStartImage	single-stmt-do-while	5
 field/main/misc12	FieldScriptVMMovePartyToTargets	volatile-cast	1
 field/main/misc12	FieldWalkPartyActorToPoint	empty-do-while	1
-field/main/misc13	func_800ACFD0	empty-do-while	1
-field/main/misc13	func_800AD4D4	empty-do-while	1
 field/main/misc2	FieldSnapPartyToPlayer	volatile-cast	6
 field/main/misc6	FieldScriptVMHandlerCheckActorInteraction	volatile-cast	3
 field/main/misc6	FieldScriptVMHandlerReloadSceneMapData	single-stmt-do-while	1
@@ -54,8 +50,6 @@ field/main/misc8	FieldUpdateNearestActorSounds	empty-do-while	3
 field/scripts/virtual_machine	FieldRestoreStateFromSaveBlock	single-stmt-do-while	2
 field/scripts/virtual_machine	FieldScriptMemoryWriteU16	identical-arms	1
 field/scripts/virtual_machine	FieldScriptRunActorRoutines	empty-do-while,volatile-cast	2
-menu/main/misc10	func_801E1418	identical-arms	1
-menu/main/misc10	func_801E23CC	nested-do-while	4
 menu/main/misc11_r1	MenuSetGearHpScaled	volatile-cast	2
 menu/main/misc11_r2_260	MenuClearGlyphTexture	volatile-cast	1
 menu/main/misc11_r2_260	MenuFreePrimBuffer	volatile-cast	1
@@ -74,11 +68,9 @@ slus_006.64/psyq/libgpu	PutDispEnv	volatile-cast	8
 slus_006.64/psyq/libspu/Spu	_spu_FsetRXX	volatile-cast	2
 slus_006.64/system/archive	ArchiveStartStreamQueue	volatile-cast	1
 slus_006.64/system/archive	ArchiveStreamLoadSection	volatile-cast	1
-slus_006.64/system/model	func_8002DDE4	single-stmt-do-while	1
 slus_006.64/system/sound	SoundGetPendingSpuCommandType	volatile-cast	1
 slus_006.64/system/sound	SoundTickTempoAndElementRamps	volatile-cast	1
 slus_006.64/system/temp1	SpriteApplyVerticalStep	volatile-cast	1
-slus_006.64/system/temp1	func_80023538	empty-do-while	1
 slus_006.64/system/work_list	SpriteAnimFrameListSetFrame	identical-arms	1
 world_map/main/misc10	WorldMapInitPartyActorSlotTrail	volatile-cast	2
 world_map/main/misc11	WorldMapFindZoneAtPosition	identical-arms	1
