@@ -872,251 +872,8 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pLightMatrix, MATRIX* pViewMat
         pTween++;
     }
 }
-/* func_800A0838: 1238 insns, 8 calls (BattleFreeBlock x3, SquareRoot0 x2,
-   ratan2 x2, ApplyMatrix x1), 127 internal labels and 166 memory writes - a
-   state machine over the actor's queued blocks (include/battle/actor.h names
-   BattleActor.blockTag 0x3C as "func_800A0838 compares it with each queued
-   block's tag and sets that block's result bits"). It OWNS both of this unit's
-   .rodata tables, which start at the unit's rodata offset 0xA24:
-   jtbl_80070514 (9 case words + a trailing zero word, which is the .align 3 pad
-   of the NEXT table, so it is reproducible) and jtbl_8007053C at +0x28 (6
-   words). Convert it as C with real switch statements and judge with
-   check_bin.sh battle, not diff_func. */
-
-// Round 769 (family-leader lane): the body parked below is the R740 body with ONE change, and it
-// is the first source-shape finding in nine rounds: retail does NOT keep a separate `pJoint` local.
-// Its parameter home at 0x30(sp) is READ, INCREMENTED and STORED at the loop back edge
-// (`lw $t3,0x30(sp)` / `addiu $t3,$t3,0x7C` / `sw $t3,0x30(sp)`, .L800A1AF0), which only happens
-// when the SOURCE assigns the parameter, so the loop is `for (i = 0; i < numChildren; i++,
-// pSkeleton++)` with every `pJoint->` spelled `pSkeleton->`. Measured: 98.55% (was 98.53), 4876
-// bytes / 1218 insns (retail 4888 / 1222) and differing rows 668 -> 636, and it fixes the whole
-// frame layout the last five notes blamed on an allocator hand-out: the six homes now come out
-// a0->0x28, a1->0x30, a2->0x38, a3->0x40, i->0x48, numChildren->0x50 (retail's exactly) and the
-// back edge is instruction-for-instruction identical, so R718 fact 1 and R678 fact 3 are CLOSED -
-// the spill order was a source-shape difference, not a hand-out. The residual is unchanged and is
-// still only the register side: 8 `addu $s6,$s0` pObject copies + 1 `ori` against 5 body-only
-// instructions, and the 8-byte frame gap is dead space (retail's saves start at 0x90 against our
-// 0x88, so an extra var slot is allocated and unused - the same missing second allocno).
-// Also measured this round, dead: block-scoping `maxStep` inside the MOVE_BASE arm (gcc 2.6.0 with
-// `{ s32 maxStep; ... }`) is BYTE-IDENTICAL to the file-scope local - it was already block-local, so
-// the `local_alloc hands a block-local qty the lowest free callee-saved register` lever does not
-// reach retail's `addu $s0,...` maxStep.
-// Round 740 (battle family-leader lane): un-parked and re-measured the body below at
-// 98.53% / 4876 bytes / 1218 insns against retail's 4888 / 1222 - the R697/R734 numbers
-// are not stale, and this body is still the best known for BOTH units that carry this
-// function (twin_for.py func_800A0838 -> func_801DDBF8 ratio 1.000; the two .s files are
-// instruction-for-instruction identical apart from the free callee, LibGearFreeJointObject
-// there and BattleFreeBlock here, so the port is exactly the two substitutions in the
-// comment below and nothing else).
-// NEW THIS ROUND, the residual as an instruction census instead of a percentage: of 1304
-// diff rows only 12 differ in MNEMONIC, every other row is a register operand. Retail-only
-// instructions, nine: EIGHT `addu $s6,$s0` (the pObject second-allocno copies; four of the
-// eight sit in front of an `addu $a3,$a0` that this body also has) and ONE
-// `ori $v0,$zero,0x1` at 0x31440, the TRUE the merged `doRotate`/`doTransform` store pair
-// wants, which retail loads in a `beqz` delay slot. Body-only, five: the rotation
-// literal-site `sll $v1,$s2,0x10` + `sra $v1,$v1,0x10` pair (retail re-reads
-// `lh $v1,0x52($s1)` after the ratan2 jal instead - see the R734 note for why the s16
-// rotation field pays for the pair), the `move $a1,$v1` retail keeps in a `bnez` delay slot
-// and this body leaves a nop in, one `andi 0x10` + `bnez` pair in the rotation RELATIVE arm
-// (the next arm's test repeated), and one `j` that the diff pairs against this body's
-// arm-tail `sh`. Nine minus five is the 4 instructions / 12 bytes.
-// So the deficit stays one allocator decision: retail splits pObject into two allocnos (the
-// copies ARE that split) and keeps `result` in $s5; this body spends $s6 on `result` and
-// gives pObject one register. The undefined-behaviour check passes on this body (every local is
-// assigned before use on every path: `opcode`/`command` per channel, `delta`/`low`/`literal`
-// in the RELATIVE arms, `frame` in the INTERPOLATE arms, `turnAngle` in MOVE_BASE,
-// `vec.vx/vy/vz` in each `if`/`else` of the translation ADD arm, `result` initialised at
-// entry), so 98.53 is a real score. Three declaration orders were re-measured this round -
-// `result` first (shipped), `result` last, and pJoint/pObject swapped - all byte-identical
-// at 98.53 / 4876 / 1218, so local declaration order is not the knob.
-
-// Round 697: NEW BEST BODY below, 98.53% / 4876 bytes / 1218 insns against retail's
-// 4888 / 1222 - 12 bytes (3-4 instructions) SHORT, so it cannot link yet, but it is
-// retail's shape at the three sites the old body got wrong and the only thing left is
-// the register side. What changed, one thing: the ROTATION channel's three script-literal
-// sites now route the OR through an `s32 literal` temp (the round-602 lever
-// e-a-narrow-destination-narrows-the-shift-operand-of-an-or, measured on this function's
-// lib_gear twin). Retail has `lb / nop / sll 8` there; the old body had
-// `lbu / nop / sll 24 / sra 16` because the destination `pJoint->rotation.vx` is an s16
-// field and combine folds the sign-extend into the shift. Two false leads closed, do not
-// redo them: the `*(s8*)(pCursor + 1)` spelling (the translation channel's, which does
-// emit `lb` there) is BYTE-IDENTICAL at those three sites, and removing one surplus
-// instruction with a variable shift (`int new_var = 8; delta << new_var`, a permuter
-// candidate that is correct code) measures 98.26% / 4884 / 1220 - on a body at retail's
-// size, shrinking is the wrong direction.
-// THE WHOLE RESIDUAL IS NOW THE REGISTER SIDE, and where retail's second pObject register
-// lives is pinned (grep '($s6)' on the .s: 21 instructions of 1222, all of them the lerp's
-// target/start fields): the three LOOPED-ACCUMULATE zero triples (`sh $zero,0xA/0xC/0xE($s6)`
-// at 0x31504, 0x31BEC, 0x31FC8, each surrounded by $s0 accesses in the same block), the
-// MOVE_BASE arm's trailing curFrame block (0x3142C-0x31454) and the scale channel's STEP
-// arm (0x31E80-0x31EB8, the only arm that reads lerp startX/Y/Z instead of pJoint). Two
-// registers hold ONE pointer inside a single block there, so the source had a second
-// pointer variable live only in the tails; the ten `addu $s6,$s0` are the copies into it
-// and the 3-4 missing instructions are what a body which pays for them gets back. A
-// per-arm `pObject` copy was measured at 4912 bytes (4 OVER) in round 582's permuter run.
-// The previous body (98.25% / 4888 bytes = retail's exact size, no `literal` temp) is at
-// git HEAD before this round; it is the linkable-size fallback if the copies are found.
-// Round 697: re-measured the R658 body below at 98.25% / 4888 bytes / 1221 insns against
-// retail's 4888 / 1222 - the SIZE IS RETAIL'S EXACTLY, so nothing here is stale. Two new
-// measured facts, and the residual's full census at the mnemonic level (the 683 differing
-// lines reduce to exactly three things; everything else is a register operand):
-// 1. WHERE RETAIL'S SECOND pObject REGISTER IS USED, and it is one source construct. $s6
-//    appears in only 21 instructions of retail's 1222 (grep '($s6)' on the .s): the three
-//    LOOPED-ACCUMULATE zero triples (`sh $zero,0xA/0xC/0xE($s6)` at 0x31504, 0x31BEC,
-//    0x31FC8 - one per channel tail, each of whose surrounding instructions use $s0), the
-//    MOVE_BASE arm's trailing curFrame block (0x3142C-0x31454), and the scale channel's STEP
-//    arm (0x31E80-0x31EB8, the only arm that reads lerp startX/Y/Z instead of pJoint).
-//    Every one of those sites is a lerp-target read-modify-write, so the second pointer is
-//    the source's lerp-target view, live only inside the tail blocks - NOT a second pObject
-//    for the whole arm (a per-arm `pObject` copy was measured at 4912 bytes, 4 OVER retail).
-//    The ten `addu $s6,$s0` are the copies into that view; we have 8 and land on retail's
-//    byte count by way of 3 extra instructions at the sites in fact 2.
-// 2. THE ROTATION CHANNEL'S LITERAL BYTE CANNOT BE BOUGHT, and now we know why: writing it
-//    `*(s8*)(pCursor + 1)` (the spelling the translation channel already uses, which emits
-//    retail's `lb` there) is BYTE-IDENTICAL at the three rotation sites, because the target
-//    is an s16 field: combine sees the truncation and folds sign-extend+<<8 into
-//    `lbu / sll 24 / sra 16`, which is 1 instruction MORE than retail's `lb / nop / sll 8`.
-//    The translation channel gets `lb` only because its target is s32. So the 3 extra
-//    instructions are the price of an s16 store, and any body that removes them is 12 bytes
-//    SHORT of retail: measured 98.26% / 4884 / 1220 with the permuter candidate below, i.e.
-//    unlinkable. The 3 instructions have to be paid for by the copies of fact 1.
-// Permuter, run 4 (4 min, -j2, 931 iterations) from this body: base 4125 -> 3797, and its
-// only edit is `int new_var = 8; ... delta << new_var` at the vz site - correct code (a
-// variable shift of 8), but it measures 98.26% / 4884 bytes / 1220 insns, 4 bytes SHORT,
-// so it is rejected. (objdiff's fuzzy number moved 0.01% on a 4-byte shrink; do not read
-// PERMUTER_BETTER on this function as a find - measure the byte count.)
-// Round 678: un-parked and re-measured the R658 body below: it still reads 98.25% / 4888
-// bytes / 1221 insns against retail's 4888 / 1222, so the R658 numbers are not stale. No
-// new match. Three facts pinned this round, all from retail's `.s`, that narrow the one
-// residual further than the notes above:
-// 1. WHICH SITES NEED $s6. All ten `addu $s6,$s0` copies feed a block that reaches the
-//    same object through BOTH registers: the MOVE_BASE arm's trailing curFrame block
-//    (`.L800A0F1C: lh $v0,0x10($s6)`, there because maxStep has taken $s0); the
-//    LOOPED-ACCUMULATE `targetX/Y/Z = 0` triple (`sh $zero,0xA/0xC/0xE($s6)` three
-//    instructions after the same block does `sh $v0,0x10($s0)`, .L800A0FE0); and the SCALE
-//    STEP arm's lerp, where the whole `.L800A1970` block reads 0x4/0x6/0x8 through $s6 while
-//    its exit delay slot stores `sh $zero,0x10($s0)`. The rest of the function, including
-//    the merged tail at .L800A0F48, reads pObject straight out of $s0. So the copies are
-//    cross-jump's price for merging those three blocks, not a source-level second pointer.
-// 2. THE REGISTER THE COPIES TARGET IS `result` HERE. Retail keeps `result` in $s5
-//    (`addu $s5,$zero,$zero` in the prologue, `addu $v0,$s5,$zero` in the epilogue) and
-//    spends $s6 on the second pObject allocno; this body puts `result` in $s6, so the
-//    conflict is pObject-copy vs `result` for $s6 as much as maxStep vs pObject for $s0.
-// 3. THE STACK SLOTS ARE THE SAME SIX, only their occupants differ. Retail's 0x30(sp) is
-//    `pJoint`'s spill (the prologue's `sw $a1,0x30` is pJoint = pSkeleton, and the back
-//    edge does `lw $t3,0x30(sp)` / `addiu $t3,0x7C` / `sw $t3,0x30(sp)`), not an incoming
-//    arg home; pSkeleton itself has no home. Both bodies use {0x28 pPool, 0x30, 0x38
-//    objectType, 0x40, 0x48 i, 0x50 numChildren} and differ only in which of {pJoint,
-//    objectType, scale} takes 0x30/0x38/0x40. So the whole frame difference is the 8 unused
-//    bytes between our spills (top 0x54) and the saves, which start at 0x88 here and 0x90 in
-//    retail - R643 already measured that no dead local reaches that (it shifts every slot).
-// Round 658: NEW BEST 98.25% / 4888 bytes / 1221 insns (retail 4888 / 1222; was 97.43%).
-// The one measured gain: the SCALE channel's tail does NOT re-read `pObject->opcode`.
-// Retail caches the masked value at the channel entry and reuses it in the tail:
-// `andi $t2,$v0,0xF` (entry, 0x31C30), then in the tail `andi $v1,$t2,0xFF; li $v0,0x5;
-// bne $v1,$v0` (0x31FD8) - the redundant `andi 0xff` is a u8 local being re-truncated for
-// a comparison, and the cached value lands in a TEMP ($t2), not in the shared `opcode`
-// local ($fp in channel 1, $s2 in channel 2, both masked at the tail as `andi $v1,$reg,0xF`).
-// So the scale channel owns a separate u8 local (named `command` here) holding
-// `pObject->opcode & MASK`, used by its switch AND its tail. Writing the tail as
-// `(pObject->opcode & MASK)` inline costs 2 extra instructions (lbu + andi reload) and
-// reads 97.43%; assigning the shared `opcode` local instead is R593's rejected 4880-byte
-// body. The u8 local gives retail's shapes at both sites for a net 0 instructions.
-// Residual (unchanged, one allocator decision): retail carries pObject in BOTH $s0 and
-// $s6 (8 `addu $s6,$s0` copies at arm entries here; 10 counting channel 1-2 tails) and
-// spills objectType to 0x38(sp) where this body spills it to 0x30(sp), so retail's frame
-// is 0xB8 against 0xB0 and the register map differs in 319 rows (all register operands).
-// Cause is the one MOVE_BASE contest: retail gives maxStep $s0 (`.L800A0E64 addu $s0,...`),
-// which clobbers pObject's home mid-arm, hence the copies and $s6; this body gives maxStep
-// $s2 and keeps pObject in $s0, so it needs none and is exactly one instruction short.
-// Permuter on this 98.25% body (5 min, -j2, 1061 iters): PERMUTER_BETTER 4125 -> 3797, but
-// both edits are dead: the nested `targetZ=(targetY=(targetX=0))` assignment measures
-// 98.25% / 4888 / 683 lines exactly (identical), and the other is WRONG CODE - it stores
-// `8` into pJoint->rotation.vy and then shifts by `pJoint->rotation.vy`, an extra store
-// retail does not have (retail's literal site is `lbu $a0,0x1($v1)` / `lb $v0,0x2($v1)` /
-// `sll $v0,$v0,0x8` / `or`, i.e. a signed load, so it also changes the shift operand).
-// Round 633: the same body re-measured 97.43% / 4888 bytes / 1221 insns (retail
-// 4888 / 1222). New factual corrections to the notes above, all measured this round:
-// - The save set is IDENTICAL to retail's (ra + fp + s0-s7 = 10 words, .frame
-//   regs=10/0 both sides). The frame is 176 (0xB0) here against retail's 184 (0xB8)
-//   purely because retail's local-alloc left two extra DEAD slot words: retail's
-//   highest referenced slot is 0x50 and its saves start at 0x90, so 0x54..0x8F is
-//   unused. So the 8 bytes are not an extra saved register, as the R582 note guessed.
-// - WHY retail makes the ten `addu s6,s0` copies, now pinned: retail's tail block
-//   .L800A0F48 uses $s0 for pObject in every access EXCEPT the last group
-//   (`sh $zero,0xA($s6)` etc.), so retail carries pObject in two callee-saved
-//   registers and copies s0->s6 on every arm exit; the copies land in the load/branch
-//   delay slots my compile fills with nops (retail 180 nops, this body 172, no copies).
-//   In the MOVE_BASE arm the copy at 0x31314 exists because maxStep takes $s0 there -
-//   .L800A0E64 does `addu $s0,$v0,$v1` and clobbers the s0 copy of pObject - while this
-//   body gives maxStep $s2 (`addu $18,$2,$3`) and keeps pObject in $s0 for the whole arm.
-//   So the residual is one priority contest in global_alloc: pObject (long range, many
-//   refs, live from the arm entry to the tail) against maxStep (3 refs over a ~20-insn
-//   range that crosses two calls). Whichever wins $s0 decides the whole register map:
-//   retail then spills objectType to 0x38(sp)/reloads it as t3,t4 nine times and uses
-//   s7 for moveY, this body keeps objectType in a register and puts maxStep in s2.
-// - Round 593's permuter candidate (re-read `pObject->opcode` at the ROTATION channel
-//   tail) is WRONG CODE: retail's rotation looped arm compares `andi v1,$fp,0xF`
-//   (.L800A0FAC), i.e. the cached `opcode` local, not a re-read. Measured anyway:
-//   +1 insn, 4892 bytes, 97.38% - rejected.
-// - Measured dead this round: splitting the ratan2 out of the turnAngle expression
-//   (`angle = ratan2(-moveX,-moveZ); turnAngle = pJoint->rotation.vy; angle = (angle -
-//   turnAngle) & MASK;`) - it DOES buy retail's `lh v1,0x52(s1)` AFTER the jal (and the
-//   lhu->lh) and frees $s2, but the body drops to 97.20% / 4848 bytes / 1211 insns,
-//   40 bytes SHORT, so it cannot link.
-// - Preset screen on this body: 2.6.0 (unit flags) 97.43; 2.6.0 -O3 97.43; 2.6.0 -G0
-//   97.43; 2.6.0 -O1 75.65; 2.7.2 94.49; 2.7.2-cdk 91.82. The preset is right; this is
-//   not a compiler-version residual.
-
-// Parked body: 95.66% / 4876 bytes / 1218 insns against retail's 4888 / 1222
-// (12 bytes and 3 instructions SHORT). This is the body lib_gear/main/main parks
-// for func_801DDBF8 (twin_for.py ratio 1.000 - the same function, 1238 insns each
-// in the two .s files), ported here and re-measured: it scores the same 95.66% in
-// this unit, up from the 83.57% body that was parked here. Two substitutions only:
-// Temp4* pList -> BattleBlockPool* pPool, LibGearFreeJointObject(pList,
-// (Temp3*)pObject) -> BattleFreeBlock(pPool, (BattleBlock*)pObject). The whole
-// two-switch state machine, both owned jump tables and the ApplyMatrix site are
-// instruction-identical; everything left is register allocation.
-// Residual, and all of it is one cause: retail spills objectType (a2) into a home
-// slot at 0x38(sp) and reloads it as t3/t4 at nine sites, and it spills scale (a3)
-// at 0x40(sp); this body keeps objectType in $s8 and reaches the scale slot only
-// where it needs it. That is why the frame is 0xA0 here against retail's 0xB8
-// (24 bytes of dead stack on retail's side too) and why the prologue's four
-// parameter stores come out a0,a3,a1 here against retail's a0..a3.
-// Cause, per the twin's R521 measurement (it merged the twin's two residuals into
-// one): retail holds pObject in $s0 AND makes ten `addu s6,s0` copies at arm
-// entries - the cross-jump-merged channel tail wanting its input in a fixed
-// register, because in the MOVE_BASE arm retail runs maxStep in $s0. Two
-// callee-saved registers holding one pointer is what leaves objectType without a
-// register. This body's pObject stays in $s0 through the arm, so it needs no copy
-// and has $s8 free. Ten copies at ten entries is not a source pseudo, so the three
-// short instructions cannot be bought by adding one.
-// Measured here (4876 bytes unless noted): declaration order of the MOVE_BASE
-// locals (maxStep before dist) - 95.66%, identical. Measured on the twin in R500
-// and R521, not re-run here: three separate per-channel pointer locals
-// (pRotObject/pTransObject/pScaleObject) 95.46%, and the four SET/ADD arms' double
-// cursor advance, the RELATIVE arms' field-advance-before-read and the u8 `low`
-// local are already in this body (they are what took the twin 82.84 -> 95.66).
-// Known remaining diff in the RELATIVE arms of the rotation channel only: retail
-// reads the literal's high byte with `lb` + `sll 8`, this body with `lbu` +
-// `sll 24`/`sra 16` (the translation channel's 32-bit LVEC3 target matches).
-// Permuter (one 4-minute run, -j2, 219 iterations): PERMUTER_BETTER 7846 -> 7077.
-// Ported and measured, then rejected. The candidate's one substantive edit was a
-// second copy of pObject inside the scale channel's STEP arm (`pScale = pObject;`
-// before `curFrame = 0`, and the arm's tail then using pScale). It is real in
-// retail - the SCALE STEP arm does make its copy THERE (`addu s6,s0` at 0x31E30,
-// in the arm, not at the channel entry) - but porting it scores 96.04% with 4912
-// bytes / 1227 insns against retail's 4888 / 1222 and 781 differing lines, i.e.
-// four instructions OVER and 55 more lines than this body: gcc then also reshuffles
-// registers this body already has right. objdiff's fuzzy number is not monotone,
-// so this body stays. The candidate's other edit (`isLiteral = delta != -0x80`)
-// changes nothing on its own (identical score and line count).
 // The LIBGEAR_* constants and the JointObject view below duplicate
-// lib_gear/main/main.c's file-local spellings; they belong in include/libgear/main.h.
-// Temp3::opcode & this mask is the command the queued-object update dispatches on,
-// and the update's result bits below. The spellings are lib_gear/main/main.c's, where
-// this function also lives; they belong in include/libgear/main.h and are repeated
-// here only because that unit defines them file-locally.
+// lib_gear/main/main.c's file-local spellings, where func_800A0838's twin lives.
 #define LIBGEAR_JOINT_OPCODE_MASK 0xF
 #define LIBGEAR_JOINT_OBJECT_SET 0
 #define LIBGEAR_JOINT_OBJECT_RELATIVE 1
@@ -1167,102 +924,49 @@ typedef struct {
     /* 0x12 */ s16 endFrame;
 } JointObject; // Size: 0x14
 
-// Parked body: 97.43% / 4888 bytes / 1221 insns against retail's 4888 / 1222 - the
-// SIZE IS RETAIL'S EXACTLY and the one missing instruction is one of retail's ten
-// `addu s6,s0` pObject copies. (The same body without the second clamp site's reload
-// measures 97.50% / 4892 / 1223; that number is higher and its instruction list is
-// one worse, so this is the body kept - objdiff's fuzzy score is not monotone.)
-// Round 592: start is the R582 body lib_gear/main/main parks for func_801DDBF8
-// (twin_for.py ratio 1.000 - the same function, so the two lanes measure one body);
-// substitutions Temp4* pList -> BattleBlockPool* pPool and
-// LibGearFreeJointObject(pList, (Temp3*)pObject) -> BattleFreeBlock(pPool,
-// (BattleBlock*)pObject). New this round, each measured with diff_func.sh:
-// - BOTH `(angle < 0 ? -angle : angle) >= maxStep` clamps are retail's THREE-ARM
-//   form, `if ((angle < 0 ? -angle : angle) < maxStep) vy = turnAngle + angle;
-//   else if (angle >= 0) vy = turnAngle + maxStep; else vy = turnAngle - maxStep;`
-//   - retail adds turnAngle inside EACH arm (`addu v0,a1,a0` / `addu v0,a1,s0` /
-//   `subu v0,a1,s0`), so the clamp is not a phi. 96.86 -> 97.50, and it removes the
-//   two `nop`+`negu` pairs the twin listed as its residual 3.
-// - the SECOND clamp site (rotation.vx, inside MOVE_BASE) must NOT hold the angle in
-//   the `turnAngle` local: retail re-reads it with `lh v1,0x50(s1)` AFTER the two
-//   calls, so the body reads pJoint->rotation.vx inline at all three arms. Costs the
-//   0.07% the twin predicted and buys retail's exact 4888 bytes (97.50 -> 97.43).
-// Residual, one allocator decision: retail saves all nine callee-saved registers
-// (s0-s7, fp), spills objectType (a2) to 0x38(sp) and reloads it as t3/t4 at nine
-// sites while carrying pObject in BOTH $s0 and $s6 (ten `addu s6,s0` at arm entries),
-// so its frame is 0xB8; this body keeps objectType in $fp and pObject in $s0 only, so
-// it is 0xA8 and exactly one instruction short. That is one allocno hand-out, not a
-// spelling: the twin measured parameter-as-cursor, three per-channel pointer locals, a
-// re-read of the field after the switch, and declaration order, all dead, and its R582
-// permuter found only a per-arm pObject copy (4912 bytes, over). Third residual, 3
-// instructions: the rotation channel's literal high byte is `lbu`+`sll 24`+`sra 16`
-// here against retail's `lb`+`sll 8` (combine folds the sign-extend into the shift
-// because the target is s16). Measured dead: `((s8*)pCursor)[1]`, `pCursor[1]` into the
-// s8 local, and swapping the `|` operands - all byte-identical to the shipped text.
-// Preset note: this unit compiles with the same cc1 (gcc 2.6.0) as lib_gear/main/main,
-// so the twin's percentages port exactly.
-// Round 593: un-parked this body, re-measured 97.43% / 4888 bytes / 1221 insns = retail's
-// exact 4888 / 1222 (one nop stands where retail's tenth `addu s6,s0` copy is), then ran the
-// permuter on it (4 min, -j2, 1000 iterations): PERMUTER_BETTER 4926 -> 4546, and its one
-// substantive edit is CORRECT code - the scale channel's tail re-reads `pObject->opcode & 0xF`
-// where the rotation/translation channels keep their `opcode` local, so `opcode = pObject->opcode;`
-// before that switch and `(opcode & MASK)` in its tail is the symmetric spelling (opcode is not
-// written by any scale arm). Ported and measured: 97.75% (higher) but 4880 bytes / 1219 insns -
-// TWO instructions SHORT of retail, so it cannot link; rejected and this exact-size body kept.
-// Frame is 0xB0 here against retail's 0xB8 and the four parameter homes come out a0/a2/a3/a1
-// against retail's a0/a1/a2/a3, i.e. the same allocno hand-out that the residual below describes.
-// Round 718: re-measured this body at 98.53% / 4876 bytes / 1218 insns (retail 4888 / 1222) and
-// replaced the "668 differing lines" reading with objdiff's per-instruction census, which is the
-// whole residual in one line: 1069 instructions identical, 142 DIFF_ARG_MISMATCH (register
-// operands only), 5 DIFF_DELETE, 6 DIFF_REPLACE, 2 DIFF_INSERT. Only 13 rows are structural; every
-// other row is the allocno hand-out below. Two measurements are new:
-// - The five parameter/home slots are the same set, assigned in a different order: this body spills
-//   a0->0x28, a2->0x30, a3->0x38, a1->0x40, i->0x48 and has vars=120 (frame 0xB0); retail spills
-//   a0->0x28, a1->0x30, a2->0x38, a3->0x40, i->0x48, numChildren->0x50 with vars=128 (frame 0xB8).
-//   numChildren gets no home here (it stays in a register), so retail's 8 extra frame bytes and its
-//   nine `lw $t3,0x38(sp)` objectType reloads are one consequence of that hand-out, not a second
-//   residual. The ApplyMatrix site is the same shape on both sides (`lw $t4,<home of pSkeleton>` /
-//   `addiu $a0,$t4,0x2C`), so the source is equivalent there.
-// - turnAngle as a 32-bit local is the shape of retail's LOAD (`lh $v1,0x52($s1)`; the s16 local
-//   needs `lhu` + `sll` + `sra`), and that is what the permuter's only edit pointed at (u32
-//   turnAngle, base 3186 -> 3003 over 1027 iterations). MEASURED, s32 and u32 spellings both:
-//   98.46% / 4868 bytes / 1216 insns - the load becomes one instruction and the body then lacks two
-//   MORE than it already does, so it moves 8 bytes further from retail and cannot link. Rejected;
-//   the s16 spelling stays because it is the closer size. Same trap as R697's `literal` temp: on a
-//   body 12 bytes SHORT, any change that shortens is wrong by construction, and PERMUTER_BETTER on
-//   this function is a falling mismatch count, not a find.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A0838);
-#else
+// A JointObject read as an interpolation, its fields named without the union
+typedef struct {
+    /* 0x0  */ u8 inUse;
+    /* 0x1  */ u8 loops;
+    /* 0x2  */ u8 opcode;
+    /* 0x3  */ u8 type;
+    /* 0x4  */ s16 startX;
+    /* 0x6  */ s16 startY;
+    /* 0x8  */ s16 startZ;
+    /* 0xA  */ s16 targetX;
+    /* 0xC  */ s16 targetY;
+    /* 0xE  */ s16 targetZ;
+    /* 0x10 */ s16 curFrame;
+    /* 0x12 */ s16 endFrame;
+} JointObjectTween; // Size: 0x14
+
+// Steps every joint's queued rotation, translation and scale object by one frame. Returns the
+// LIBGEAR_JOINT_UPDATE_* bits: the low byte for objects of type objectType, the next for any.
 s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType, s32 scale) {
     s32 result;
     JointObject* pObject;
-    // R769: no pJoint local, the parameter itself is the induction variable
+    JointObjectTween* pTween; // pObject seen as an interpolation
     u32 i;
     u32 numChildren;
     s16 frame;
     u8* pCursor;
     u8 opcode;
+    u8 moveOpcode;
     u8 command;
     s8 delta;
     u8 low;
     SVECTOR vec;
     VECTOR out;
-    s16 dx;
-    s16 dy;
-    s16 dz;
     s32 dist;
     s32 angle;
     s32 maxStep;
     s32 moveX;
     s32 moveY;
     s32 moveZ;
-    s16 turnAngle;
-    s32 literal;
+    s32 value;
 
     result = 0;
     numChildren = pSkeleton->numChildren;
-    // R769: (pJoint = pSkeleton dropped)
 
     for (i = 0; i < numChildren; i++, pSkeleton++) {
 
@@ -1301,9 +1005,9 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                         pObject->value.step.pCursor++;
                         low = pCursor[0];
                         pObject->value.step.pCursor++;
-                        delta = pCursor[1];
-                        literal = low | (delta << 8);
-                        pSkeleton->rotation.vx = literal;
+                        delta = *(s8*)(pCursor + 1);
+                        value = low | (delta << 8);
+                        pSkeleton->rotation.vx = value;
                     }
                 }
                 if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_Y)) {
@@ -1315,9 +1019,9 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                         pObject->value.step.pCursor++;
                         low = pCursor[0];
                         pObject->value.step.pCursor++;
-                        delta = pCursor[1];
-                        literal = low | (delta << 8);
-                        pSkeleton->rotation.vy = literal;
+                        delta = *(s8*)(pCursor + 1);
+                        value = low | (delta << 8);
+                        pSkeleton->rotation.vy = value;
                     }
                 }
                 if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_Z)) {
@@ -1329,9 +1033,9 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                         pObject->value.step.pCursor++;
                         low = pCursor[0];
                         pObject->value.step.pCursor++;
-                        delta = pCursor[1];
-                        literal = low | (delta << 8);
-                        pSkeleton->rotation.vz = literal;
+                        delta = *(s8*)(pCursor + 1);
+                        value = low | (delta << 8);
+                        pSkeleton->rotation.vz = value;
                     }
                 }
                 break;
@@ -1356,24 +1060,30 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                 break;
 
             case LIBGEAR_JOINT_OPCODE_INTERPOLATE:
-                frame = pObject->curFrame + 1;
-                pSkeleton->rotation.vx = pObject->value.lerp.startX +
-                    (pObject->value.lerp.targetX * frame) / pObject->endFrame;
-                pSkeleton->rotation.vy = pObject->value.lerp.startY +
-                    (pObject->value.lerp.targetY * frame) / pObject->endFrame;
-                pSkeleton->rotation.vz = pObject->value.lerp.startZ +
-                    (pObject->value.lerp.targetZ * frame) / pObject->endFrame;
+                pTween = (JointObjectTween*)pObject;
+                frame = pTween->curFrame + 1;
+                pSkeleton->rotation.vx = pTween->startX +
+                    (pTween->targetX * frame) / pTween->endFrame;
+                pSkeleton->rotation.vy = pTween->startY +
+                    (pTween->targetY * frame) / pTween->endFrame;
+                pSkeleton->rotation.vz = pTween->startZ +
+                    (pTween->targetZ * frame) / pTween->endFrame;
                 break;
 
-            case LIBGEAR_JOINT_OBJECT_STEP:
-                dx = (pObject->value.lerp.targetX - pSkeleton->rotation.vx) / pObject->endFrame;
-                dy = (pObject->value.lerp.targetY - pSkeleton->rotation.vy) / pObject->endFrame;
-                dz = (pObject->value.lerp.targetZ - pSkeleton->rotation.vz) / pObject->endFrame;
+            case LIBGEAR_JOINT_OBJECT_STEP: {
+                s16 dx;
+                s16 dy;
+                s16 dz;
+
+                pTween = (JointObjectTween*)pObject;
+                dx = (pTween->targetX - pSkeleton->rotation.vx) / pTween->endFrame;
+                dy = (pTween->targetY - pSkeleton->rotation.vy) / pTween->endFrame;
+                dz = (pTween->targetZ - pSkeleton->rotation.vz) / pTween->endFrame;
                 if ((dx == 0) && (dy == 0) && (dz == 0)) {
-                    pObject->curFrame = pObject->endFrame;
-                    pSkeleton->rotation.vx = pObject->value.lerp.targetX;
-                    pSkeleton->rotation.vy = pObject->value.lerp.targetY;
-                    pSkeleton->rotation.vz = pObject->value.lerp.targetZ;
+                    pTween->curFrame = pTween->endFrame;
+                    pSkeleton->rotation.vx = pTween->targetX;
+                    pSkeleton->rotation.vy = pTween->targetY;
+                    pSkeleton->rotation.vz = pTween->targetZ;
                 } else {
                     pSkeleton->rotation.vx += dx;
                     pSkeleton->rotation.vy += dy;
@@ -1381,36 +1091,38 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                     pObject->curFrame = 0;
                 }
                 break;
+            }
 
             case LIBGEAR_JOINT_OBJECT_ACCUMULATE:
-                pObject->value.lerp.startX += pObject->value.lerp.targetX;
-                pSkeleton->rotation.vx += pObject->value.lerp.startX;
-                pObject->value.lerp.startY += pObject->value.lerp.targetY;
-                pSkeleton->rotation.vy += pObject->value.lerp.startY;
-                pObject->value.lerp.startZ += pObject->value.lerp.targetZ;
-                pSkeleton->rotation.vz += pObject->value.lerp.startZ;
+                pTween = (JointObjectTween*)pObject;
+                pTween->startX += pTween->targetX;
+                pSkeleton->rotation.vx += pTween->startX;
+                pTween->startY += pTween->targetY;
+                pSkeleton->rotation.vy += pTween->startY;
+                pTween->startZ += pTween->targetZ;
+                pSkeleton->rotation.vz += pTween->startZ;
                 break;
 
             case LIBGEAR_JOINT_OPCODE_MOVE_BASE:
             case LIBGEAR_JOINT_OPCODE_MOVE_BASE + 1:
-                moveX = pObject->value.lerp.targetX - pSkeleton->translation.x;
-                moveY = pObject->value.lerp.targetY - pSkeleton->translation.y;
-                moveZ = pObject->value.lerp.targetZ - pSkeleton->translation.z;
+                pTween = (JointObjectTween*)pObject;
+                moveX = pTween->targetX - pSkeleton->translation.x;
+                moveY = pTween->targetY - pSkeleton->translation.y;
+                moveZ = pTween->targetZ - pSkeleton->translation.z;
                 dist = SquareRoot0((moveX * moveX) + (moveY * moveY) + (moveZ * moveZ)) + 1;
-                turnAngle = pSkeleton->rotation.vy;
-                angle = (ratan2(-moveX, -moveZ) - turnAngle) & LIBGEAR_ANGLE_MASK;
+                angle = (ratan2(-moveX, -moveZ) - pSkeleton->rotation.vy) & LIBGEAR_ANGLE_MASK;
                 if (angle >= LIBGEAR_ANGLE_HALF_TURN) {
                     angle -= LIBGEAR_ANGLE_FULL_TURN;
                 }
-                maxStep = pObject->value.lerp.startY +
-                    ((dist + pObject->curFrame) * pObject->value.lerp.startZ) /
-                        pObject->value.lerp.startX;
+                maxStep = pTween->startY +
+                    ((dist + pTween->curFrame) * pTween->startZ) /
+                        pTween->startX;
                 if ((angle < 0 ? -angle : angle) < maxStep) {
-                    pSkeleton->rotation.vy = turnAngle + angle;
+                    pSkeleton->rotation.vy += angle;
                 } else if (angle >= 0) {
-                    pSkeleton->rotation.vy = turnAngle + maxStep;
+                    pSkeleton->rotation.vy += maxStep;
                 } else {
-                    pSkeleton->rotation.vy = turnAngle - maxStep;
+                    pSkeleton->rotation.vy -= maxStep;
                 }
                 if ((opcode & LIBGEAR_JOINT_OPCODE_MASK) == LIBGEAR_JOINT_OPCODE_MOVE_BASE) {
                     angle = (ratan2(moveY, SquareRoot0((moveX * moveX) + (moveZ * moveZ))) -
@@ -1427,10 +1139,10 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                         pSkeleton->rotation.vx = pSkeleton->rotation.vx - maxStep;
                     }
                 }
-                if (pObject->curFrame < LIBGEAR_JOINT_FRAME_ACCUMULATE_MAX) {
-                    pObject->curFrame += pObject->endFrame;
+                if (pTween->curFrame < LIBGEAR_JOINT_FRAME_ACCUMULATE_MAX) {
+                    pTween->curFrame += pTween->endFrame;
                 }
-                break;
+                goto rotationDone;
             }
 
             pObject->curFrame++;
@@ -1453,9 +1165,9 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                     } else {
                         pObject->curFrame = -1;
                         if ((opcode & LIBGEAR_JOINT_OPCODE_MASK) == LIBGEAR_JOINT_OBJECT_ACCUMULATE) {
-                            pObject->value.lerp.targetX = 0;
-                            pObject->value.lerp.targetY = 0;
-                            pObject->value.lerp.targetZ = 0;
+                            pTween->targetX = 0;
+                            pTween->targetY = 0;
+                            pTween->targetZ = 0;
                         }
                     }
                 }
@@ -1466,6 +1178,7 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                 result |= LIBGEAR_JOINT_UPDATE_ADVANCED_ANY;
             }
 
+        rotationDone:
             pSkeleton->doRotate = TRUE;
             pSkeleton->doTransform = TRUE;
         }
@@ -1473,22 +1186,22 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
         // Translation channel
         if (pSkeleton->pTranslationObject != NULL) {
             pObject = (JointObject*)pSkeleton->pTranslationObject;
-            opcode = pObject->opcode;
+            moveOpcode = pObject->opcode;
 
-            switch (opcode & LIBGEAR_JOINT_OPCODE_MASK) {
+            switch (moveOpcode & LIBGEAR_JOINT_OPCODE_MASK) {
             case LIBGEAR_JOINT_OBJECT_SET:
                 pCursor = pObject->value.step.pCursor;
-                if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_X)) {
+                if (!(moveOpcode & LIBGEAR_JOINT_OBJECT_NO_X)) {
                     pSkeleton->translation.x = *(s16*)pCursor;
                     pCursor += 2;
                     pObject->value.step.pCursor += 2;
                 }
-                if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_Y)) {
+                if (!(moveOpcode & LIBGEAR_JOINT_OBJECT_NO_Y)) {
                     pSkeleton->translation.y = *(s16*)pCursor;
                     pCursor += 2;
                     pObject->value.step.pCursor += 2;
                 }
-                if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_Z)) {
+                if (!(moveOpcode & LIBGEAR_JOINT_OBJECT_NO_Z)) {
                     pSkeleton->translation.z = *(s16*)pCursor;
                     pCursor += 2;
                     pObject->value.step.pCursor += 2;
@@ -1496,7 +1209,7 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                 break;
 
             case LIBGEAR_JOINT_OBJECT_RELATIVE:
-                if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_X)) {
+                if (!(moveOpcode & LIBGEAR_JOINT_OBJECT_NO_X)) {
                     delta = *(s8*)pObject->value.step.pCursor++;
                     if (delta != LIBGEAR_SCRIPT_LITERAL) {
                         pSkeleton->translation.x += delta;
@@ -1509,7 +1222,7 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                         pSkeleton->translation.x = low | (delta << 8);
                     }
                 }
-                if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_Y)) {
+                if (!(moveOpcode & LIBGEAR_JOINT_OBJECT_NO_Y)) {
                     delta = *(s8*)pObject->value.step.pCursor++;
                     if (delta != LIBGEAR_SCRIPT_LITERAL) {
                         pSkeleton->translation.y += delta;
@@ -1522,7 +1235,7 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                         pSkeleton->translation.y = low | (delta << 8);
                     }
                 }
-                if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_Z)) {
+                if (!(moveOpcode & LIBGEAR_JOINT_OBJECT_NO_Z)) {
                     delta = *(s8*)pObject->value.step.pCursor++;
                     if (delta != LIBGEAR_SCRIPT_LITERAL) {
                         pSkeleton->translation.z += delta;
@@ -1539,21 +1252,21 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
 
             case LIBGEAR_JOINT_OBJECT_ADD:
                 pCursor = pObject->value.step.pCursor;
-                if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_X)) {
+                if (!(moveOpcode & LIBGEAR_JOINT_OBJECT_NO_X)) {
                     vec.vx = *(u16*)pCursor;
                     pCursor += 2;
                     pObject->value.step.pCursor += 2;
                 } else {
                     vec.vx = 0;
                 }
-                if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_Y)) {
+                if (!(moveOpcode & LIBGEAR_JOINT_OBJECT_NO_Y)) {
                     vec.vy = *(u16*)pCursor;
                     pCursor += 2;
                     pObject->value.step.pCursor += 2;
                 } else {
                     vec.vy = 0;
                 }
-                if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_Z)) {
+                if (!(moveOpcode & LIBGEAR_JOINT_OBJECT_NO_Z)) {
                     vec.vz = *(u16*)pCursor;
                     pCursor += 2;
                     pObject->value.step.pCursor += 2;
@@ -1570,24 +1283,30 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                 break;
 
             case LIBGEAR_JOINT_OPCODE_INTERPOLATE:
-                frame = pObject->curFrame + 1;
-                pSkeleton->translation.x = pObject->value.lerp.startX +
-                    (pObject->value.lerp.targetX * frame) / pObject->endFrame;
-                pSkeleton->translation.y = pObject->value.lerp.startY +
-                    (pObject->value.lerp.targetY * frame) / pObject->endFrame;
-                pSkeleton->translation.z = pObject->value.lerp.startZ +
-                    (pObject->value.lerp.targetZ * frame) / pObject->endFrame;
+                pTween = (JointObjectTween*)pObject;
+                frame = pTween->curFrame + 1;
+                pSkeleton->translation.x = pTween->startX +
+                    (pTween->targetX * frame) / pTween->endFrame;
+                pSkeleton->translation.y = pTween->startY +
+                    (pTween->targetY * frame) / pTween->endFrame;
+                pSkeleton->translation.z = pTween->startZ +
+                    (pTween->targetZ * frame) / pTween->endFrame;
                 break;
 
-            case LIBGEAR_JOINT_OBJECT_STEP:
-                dx = (pObject->value.lerp.targetX - pSkeleton->translation.x) / pObject->endFrame;
-                dy = (pObject->value.lerp.targetY - pSkeleton->translation.y) / pObject->endFrame;
-                dz = (pObject->value.lerp.targetZ - pSkeleton->translation.z) / pObject->endFrame;
+            case LIBGEAR_JOINT_OBJECT_STEP: {
+                s16 dx;
+                s16 dy;
+                s16 dz;
+
+                pTween = (JointObjectTween*)pObject;
+                dx = (pTween->targetX - pSkeleton->translation.x) / pTween->endFrame;
+                dy = (pTween->targetY - pSkeleton->translation.y) / pTween->endFrame;
+                dz = (pTween->targetZ - pSkeleton->translation.z) / pTween->endFrame;
                 if ((dx == 0) && (dy == 0) && (dz == 0)) {
-                    pObject->curFrame = pObject->endFrame;
-                    pSkeleton->translation.x = pObject->value.lerp.targetX;
-                    pSkeleton->translation.y = pObject->value.lerp.targetY;
-                    pSkeleton->translation.z = pObject->value.lerp.targetZ;
+                    pTween->curFrame = pTween->endFrame;
+                    pSkeleton->translation.x = pTween->targetX;
+                    pSkeleton->translation.y = pTween->targetY;
+                    pSkeleton->translation.z = pTween->targetZ;
                 } else {
                     pSkeleton->translation.x += dx;
                     pSkeleton->translation.y += dy;
@@ -1595,14 +1314,16 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                     pObject->curFrame = 0;
                 }
                 break;
+            }
 
             case LIBGEAR_JOINT_OBJECT_ACCUMULATE:
-                pObject->value.lerp.startX += pObject->value.lerp.targetX;
-                pSkeleton->translation.x += pObject->value.lerp.startX;
-                pObject->value.lerp.startY += pObject->value.lerp.targetY;
-                pSkeleton->translation.y += pObject->value.lerp.startY;
-                pObject->value.lerp.startZ += pObject->value.lerp.targetZ;
-                pSkeleton->translation.z += pObject->value.lerp.startZ;
+                pTween = (JointObjectTween*)pObject;
+                pTween->startX += pTween->targetX;
+                pSkeleton->translation.x += pTween->startX;
+                pTween->startY += pTween->targetY;
+                pSkeleton->translation.y += pTween->startY;
+                pTween->startZ += pTween->targetZ;
+                pSkeleton->translation.z += pTween->startZ;
                 break;
             }
 
@@ -1620,15 +1341,15 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                         result |= LIBGEAR_JOINT_UPDATE_LOOPED;
                     }
                     result |= LIBGEAR_JOINT_UPDATE_LOOPED_ANY;
-                    if ((opcode & LIBGEAR_JOINT_OPCODE_MASK) < LIBGEAR_JOINT_OPCODE_INTERPOLATE) {
+                    if ((moveOpcode & LIBGEAR_JOINT_OPCODE_MASK) < LIBGEAR_JOINT_OPCODE_INTERPOLATE) {
                         pObject->curFrame = 0;
                         pObject->value.step.pCursor = pObject->value.step.pScript;
                     } else {
                         pObject->curFrame = -1;
-                        if ((opcode & LIBGEAR_JOINT_OPCODE_MASK) == LIBGEAR_JOINT_OBJECT_ACCUMULATE) {
-                            pObject->value.lerp.targetX = 0;
-                            pObject->value.lerp.targetY = 0;
-                            pObject->value.lerp.targetZ = 0;
+                        if ((moveOpcode & LIBGEAR_JOINT_OPCODE_MASK) == LIBGEAR_JOINT_OBJECT_ACCUMULATE) {
+                            pTween->targetX = 0;
+                            pTween->targetY = 0;
+                            pTween->targetZ = 0;
                         }
                     }
                 }
@@ -1648,45 +1369,53 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
             command = pObject->opcode & LIBGEAR_JOINT_OPCODE_MASK;
             switch (command) {
             case LIBGEAR_JOINT_OPCODE_INTERPOLATE:
-                frame = pObject->curFrame + 1;
-                pSkeleton->scale.vx = pObject->value.lerp.startX +
-                    (pObject->value.lerp.targetX * frame) / pObject->endFrame;
-                pSkeleton->scale.vy = pObject->value.lerp.startY +
-                    (pObject->value.lerp.targetY * frame) / pObject->endFrame;
-                pSkeleton->scale.vz = pObject->value.lerp.startZ +
-                    (pObject->value.lerp.targetZ * frame) / pObject->endFrame;
+                pTween = (JointObjectTween*)pObject;
+                frame = pTween->curFrame + 1;
+                pSkeleton->scale.vx = pTween->startX +
+                    (pTween->targetX * frame) / pTween->endFrame;
+                pSkeleton->scale.vy = pTween->startY +
+                    (pTween->targetY * frame) / pTween->endFrame;
+                pSkeleton->scale.vz = pTween->startZ +
+                    (pTween->targetZ * frame) / pTween->endFrame;
                 break;
 
-            case LIBGEAR_JOINT_OBJECT_STEP:
-                dx = (pObject->value.lerp.targetX - pObject->value.lerp.startX) /
-                    pObject->endFrame;
-                dy = (pObject->value.lerp.targetY - pObject->value.lerp.startY) /
-                    pObject->endFrame;
-                dz = (pObject->value.lerp.targetZ - pObject->value.lerp.startZ) /
-                    pObject->endFrame;
+            case LIBGEAR_JOINT_OBJECT_STEP: {
+                s16 dx;
+                s16 dy;
+                s16 dz;
+
+                pTween = (JointObjectTween*)pObject;
+                dx = (pTween->targetX - pTween->startX) /
+                    pTween->endFrame;
+                dy = (pTween->targetY - pTween->startY) /
+                    pTween->endFrame;
+                dz = (pTween->targetZ - pTween->startZ) /
+                    pTween->endFrame;
                 if ((dx == 0) && (dy == 0) && (dz == 0)) {
-                    pObject->curFrame = pObject->endFrame;
-                    pSkeleton->scale.vx = pObject->value.lerp.targetX;
-                    pSkeleton->scale.vy = pObject->value.lerp.targetY;
-                    pSkeleton->scale.vz = pObject->value.lerp.targetZ;
+                    pTween->curFrame = pTween->endFrame;
+                    pSkeleton->scale.vx = pTween->targetX;
+                    pSkeleton->scale.vy = pTween->targetY;
+                    pSkeleton->scale.vz = pTween->targetZ;
                 } else {
-                    pObject->value.lerp.startX += dx;
-                    pObject->value.lerp.startY += dy;
-                    pObject->value.lerp.startZ += dz;
-                    pSkeleton->scale.vx = pObject->value.lerp.startX;
-                    pSkeleton->scale.vy = pObject->value.lerp.startY;
-                    pSkeleton->scale.vz = pObject->value.lerp.startZ;
+                    pTween->startX += dx;
+                    pTween->startY += dy;
+                    pTween->startZ += dz;
+                    pSkeleton->scale.vx = pTween->startX;
+                    pSkeleton->scale.vy = pTween->startY;
+                    pSkeleton->scale.vz = pTween->startZ;
                     pObject->curFrame = 0;
                 }
                 break;
+            }
 
             case LIBGEAR_JOINT_OBJECT_ACCUMULATE:
-                pObject->value.lerp.startX += pObject->value.lerp.targetX;
-                pSkeleton->scale.vx += pObject->value.lerp.startX;
-                pObject->value.lerp.startY += pObject->value.lerp.targetY;
-                pSkeleton->scale.vy += pObject->value.lerp.startY;
-                pObject->value.lerp.startZ += pObject->value.lerp.targetZ;
-                pSkeleton->scale.vz += pObject->value.lerp.startZ;
+                pTween = (JointObjectTween*)pObject;
+                pTween->startX += pTween->targetX;
+                pSkeleton->scale.vx += pTween->startX;
+                pTween->startY += pTween->targetY;
+                pSkeleton->scale.vy += pTween->startY;
+                pTween->startZ += pTween->targetZ;
+                pSkeleton->scale.vz += pTween->startZ;
                 break;
             }
 
@@ -1706,9 +1435,9 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                     result |= LIBGEAR_JOINT_UPDATE_LOOPED_ANY;
                     pObject->curFrame = -1;
                     if (command == LIBGEAR_JOINT_OBJECT_ACCUMULATE) {
-                        pObject->value.lerp.targetX = 0;
-                        pObject->value.lerp.targetY = 0;
-                        pObject->value.lerp.targetZ = 0;
+                        pTween->targetX = 0;
+                        pTween->targetY = 0;
+                        pTween->targetZ = 0;
                     }
                 }
             } else {
@@ -1725,7 +1454,6 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
 
     return result;
 }
-#endif
 // Three load-bearing shapes: `i` carries the unk06 read (`i = (s16)pHeader->unk06;
 // skipFirst = i == 0;`) so one pseudo spans both uses and the loop counter reuses its
 // register; the (s16) cast is needed because unk06 is a u16 field; and the s32 return
