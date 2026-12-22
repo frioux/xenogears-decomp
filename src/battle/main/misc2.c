@@ -844,9 +844,15 @@ void BattleBuildSlotGaugePrims(void) {
 //     the for-clause into a statement above it (`actorOff = flagsOff = 0;` then `for (slot = 0; ...)`) = 95.46
 //     / 136 lines, so the in-clause order flagsOff, actorOff stays the best. No new best; residual unchanged:
 //     the qsort-tie hand-out read in 522(3)/601(c).
-// PARKED 96.31% / 2784 bytes / 696 insns (= retail's exact size), 90 differing lines. Only THREE constructs left, all scheduler placement (identical instruction multiset) - see the notes above and the ROUND note below the stub.
-// PARKED 96.33% / 2784 bytes / 696 insns (= retail's exact size), 88 differing lines. Only THREE constructs left, all scheduler placement (identical instruction multiset) - see the ROUND 704b2 note below the stub for what was measured.
-// ROUND 733 (redo lane): un-parked, re-measured 96.33 percent / 2784 bytes / 696 insns = retail's exact size, 88 differing lines - the same body and number as round 704b2. Three spellings measured dead on THIS body:
+// PARKED 96.31% / 2784 bytes / 696 insns (= retail's exact size), 90 differing lines. Only
+// THREE constructs left, all scheduler placement (identical instruction multiset) - see the
+// notes above and the ROUND note below the stub.
+// PARKED 96.33% / 2784 bytes / 696 insns (= retail's exact size), 88 differing lines. Only
+// THREE constructs left, all scheduler placement (identical instruction multiset) - see the
+// ROUND 704b2 note below the stub for what was measured.
+// ROUND 733 (redo lane): un-parked, re-measured 96.33 percent / 2784 bytes / 696 insns =
+// retail's exact size, 88 differing lines - the same body and number as round 704b2. Three
+// spellings measured dead on THIS body:
 // (a) DEAD: the u1/u3 texture sum written byte-first, '((((u8*)gfx)[0xA244] & 0x3F) + width[slot]) * 2', at all four sites, is BYTE-IDENTICAL (96.33 / 88 lines), so the lbu pair's $a0/$v0 mirror is not an operand-order question.
 // (b) DEAD: arm B's panel-quad index written 'g_BattlePrimStartIndexVolatile + 6' instead of '6 + ...' at all 17 sites is BYTE-IDENTICAL as well, so the +6-folded-into-the-displacement residual is not an operand-order question either.
 // (c) DEAD: hoisting arm A's 'pState = g_BattleDisplayState;' above the clut if/else chain (the obvious way to get retail's ds load in front of the index chain) makes gcc put the load in the beqz delay slot ABOVE the diamond and drops one instruction: 96.62 percent / 2780 bytes / 695 insns - cannot link. Do not retry it without a way to stop the hoist.
@@ -1150,192 +1156,57 @@ void BattleInitPanelMove(s32 slot) {
     g_BattleDisplayState->panelMode[slot]--;
 }
 
-/*
-97.94% at retail's exact 728 bytes (the body compiles to 724 - ONE instruction short).
-What it took, in order: (1) `extern s32 g_BattlePrimStartIndexTable[]
-__asm__("g_BattlePrimStartIndex");` plus `pCtx = g_BattlePrimStartIndexTable;` is
-what makes cc1 2.6.0 hold that address in $s0 across both func_80025FA8 calls
-(retail: `lui s0,%hi` / `addiu s0,%lo`, then `lw a3,0(s0)` twice). A scalar extern,
-a pointer local, `&g_...` through mem_addr and a `*(s32 *)` cast all rematerialise
-`lui/lw` per call site (95.90 for the whole body). The array type has to be a
-SEPARATE declaration with that asm label: retyping the shared scalar breaks the
-other functions in this file. This bought 95.90 -> 97.94; add the declaration back
-before un-parking.
-Residual is exactly two coupled reorg decisions, and both are the lever
-[g-rotated-entry-j-to-bottom-test]: retail evaluates the loop condition in the
-PREHEADER and `j`s straight to the SINGLE bottom test, so `lbu v0,0x77(state)` /
-`j .L80076908` / `sll v0,v0,1` (count*2 in the j delay slot) is the preheader's own
-evaluation, and the bottom test body is `lbu / addiu s0,s0,2 / sll v0,v0,1 / slt /
-bnez` with `ori a1,0x1` (SetSemiTrans' flag, re-materialised per iteration) in the
-bnez delay slot. Every loop spelling gives the ROTATED form instead - the entry's
-own inline branch, ONE count*2 (evaluated at the bottom only, which is the missing
-4 bytes), the j init `sll s0,s0,1` parked in the j delay slot, and `li a1,0x1`
-HOISTED into the preheader (where retail has `nop`). That lever records the shape as
-unreachable from any spelling under gcc 2.6.0, 2.7.2 and 2.7.2-cdk (round 398,
-battle/main/misc1 func_800723E0, probed with cc1_probe.sh), so the two residuals are
-one blocker, not two:
-(a) retail has the j init `sll s0,s0,1` BEFORE the second call (inside the arg
-setup, right after the second `lhu v0,0x104(v1)`) and `sll v0,v0,1` (the entry
-test's count*2) in the `j` delay slot; this body puts the j init in that delay slot
-and shares ONE sll between the entry test and the loop bottom, hence 4 bytes short.
-Writing `j = idx * 2;` as its own statement before the call puts the sll where
-retail has it but takes $s0 earlier, pushes the state pointer into $t0 and scores
-95.63 - retail's placement needs the insn at the END of the argument setup, which
-no statement order reaches (no scheduler in this unit's preset).
-(b) `li a1,0x1` (SetSemiTrans' flag) is re-materialised in the loop back-edge delay
-slot in retail; this body hoists it above the loop (the same 4 bytes), which also
-frees $a1 and makes the later sizeSteps counter $a1 instead of retail's $a3.
-(b) NOTE the third residual, the 2nd call's arg setup: retail emits `sll a2,a2,0x4`
-right after `addu a2,a2,s0` and `addiu a2,a2,14184` two slots later, with `sll
-s0,s0,0x1` in the slot this body uses for `addiu a2,a2,14184`. Same insn count,
-just interleaved - do not chase it before (a)/(b), which are 4 bytes short.
-Also tried and measured: `mem_addr primStart = (mem_addr)&g_BattlePrimStartIndex;`
-plus `*(s32 *)primStart` (95.90, identical - it folds), and `off` inlined into the
-call (identical 97.94 / 724). Two earlier sessions ran 4-minute permuter runs from
-91.53 and from this body; both were worthless under objdiff.
-   The do/while(0) unit around the two package calls and the 0x104/0x106 updates
-   is load-bearing too (permuter find, worth 2 points).
-*/
-// Re-measured this round after unpark: 97.94%, 724 bytes / 181 insns against retail's 728 / 182.
-// The single missing instruction is retail's SECOND count*2 shift. Retail computes 'j = idx * 2' in
-// the 2nd func_80025FA8 argument setup (sll s0,s0,1 before the jal) and then emits count*2 twice:
-// once in the 'j .L80076908' delay slot at loop entry and once at the loop bottom (sll v0,v0,1
-// before slt). This body emits the j init in the 'j' delay slot and the entry jumps INTO the
-// bottom's sll, so the two count*2 computations CSE into one: 4 bytes short, and the second
-// residual (retail's li a1,1 in the loop-back delay slot vs this body's hoisted copy) is the
-// same 4 bytes. Recorded unreachable from any spelling under gcc 2.6.0 / 2.7.2 / 2.7.2-cdk
-// (round 398 probe).
-// 97.94%, 724 bytes / 181 insns against retail 728 / 182 (re-measured this round after unpark; unchanged).
-// The single missing instruction is retail's SECOND count*2 shift, one blocker not two:
-// retail computes j = idx*2 inside the 2nd func_80025FA8 argument setup (sll s0,s0,1 mid
-// arg stores, at idx's death point) and then emits count*2 twice - once in the 'j .L80076908'
-// delay slot at loop entry and once at the loop bottom (sll v0,v0,1 before slt). This body
-// emits the j init in the 'j' delay slot and the entry jumps INTO the bottom's sll, so the
-// two count*2 computations CSE into one; retail's li a1,1 in the loop-back delay slot vs
-// this body's copy in the preheader is the same 4 bytes.
-// Tried this round, all identical 97.94 / 724: explicit if(j<count*2){do{...}while(...)}
-// preheader (gcc 2.6.0 collapses it back to the for form). Prior rounds, do not repeat:
-// j = idx*2 as its own statement before the call (95.63, takes s0 early and pushes the state
-// pointer into t0), mem_addr + *(s32 *) primStart (95.90), off inlined into the call (identical),
-// and two 4-minute permuter runs (worthless). Lever [g-rotated-entry-j-to-bottom-test] records
-// the rotated shape as unreachable from any spelling under gcc 2.6.0 / 2.7.2 / 2.7.2-cdk
-// (round 398 cc1_probe.sh).
-// 97.94%, 724 bytes / 181 insns against retail 728 / 182 (re-measured this lane, unpark + diff).
-// One missing instruction, one blocker: retail emits count*2 TWICE - in the 'j .L80076908' delay slot
-// (entry test) and again at the loop bottom before slt - while this body routes the entry 'j' INTO the
-// bottom's 'sll', so the two shifts share one block and CSE into one. Coupled to it: retail computes
-// 'j = idx * 2' inside the 2nd func_80025FA8 argument setup (sll s0,s0,1 between sll a2,a2,4 and
-// addiu a2,a2,14184) and its 'li a1,1' (SetSemiTrans flag) sits in the loop-back bnez delay slot, where
-// this body has it in the preheader and a 'nop' in that slot (same 4 bytes; also moves sizeSteps to a1
-// instead of retail's a3). Lever [g-rotated-entry-j-to-bottom-test]: probed unreachable from any spelling
-// under gcc 2.6.0 / 2.7.2 / 2.7.2-cdk (round 398, cc1_probe.sh). Prior rounds, do not repeat: j = idx*2
-// as its own statement before the call (95.63, takes s0 early, pushes the state pointer into t0),
-// mem_addr + *(s32 *)primStart (95.90), off inlined into the call (identical 97.94), do/while(0) unit
-// around the two package calls + the 0x104/0x106 updates (load-bearing, permuter find, +2 pts),
-// explicit if(j<count*2){do..}while preheader (byte-identical), two 4-minute permuter runs (worthless).
-// The array-typed extern for g_BattlePrimStartIndex must stay a SEPARATE declaration with that asm label;
-// retyping the shared scalar breaks the other functions in this file.
-// Round 641 re-measured: 97.94%, 724 bytes vs retail 728 (181 vs 182 insns) - one instruction short, so it cannot link as-is; the residual is retail's 'li a1,1' in the loop-back bnez delay slot plus 'sll s0,s0,1' hoisted before the call, i.e. the rotated-entry shape above. Park unchanged.\n
-// Round 662 re-measured (unpark + diff): 97.94%, 724 bytes / 181 insns against retail 728 / 182. The single
-// missing instruction is retail's SECOND count*2 shift: retail's entry test computes 'lbu count' then
-// 'sll v0,v0,1' in the 'j' delay slot and jumps to the shared 'slt' (target +0x1f8), while this body's
-// entry jumps to the shared 'sll' (target +0x1f0) and reuses it, so the two count*2 shifts CSE into one.
-// Same 4 bytes: retail re-materialises SetSemiTrans' 'li a1,1' in the loop-back bnez slot where this body
-// hoists it to the body top (and the sizeSteps counter is then a1 instead of retail's a3).
-// Tried THIS round, each scored: idx reused as the loop variable ('idx *= 2;' + 'for (; idx < ...; idx += 2)')
-// 96.70 / 724 (also moves the 2nd call's 'lw a3,0(s0)' one slot), 'while (j < ...) { ...; j += 2; }' identical
-// 97.94 / 724, an empty 'do { } while (0);' between 'off2 = ...' and the SetSemiTrans call inside the body
-// (aimed at loop.c's hoist of the constant argument) byte-identical 97.94 / 724, preset screens
-// try_flags.sh gcc-2.7.2 94.92 and gcc-2.7.2-cdk 90.64 (so the unit's 2.6.0 is right and a preset switch
-// cannot buy this). Lever [g-rotated-entry-j-to-bottom-test] stands: retail's shape is a duplicated exit-test
-// evaluation cross-jumped onto ONE comparison, which no source spelling reaches in 2.6.0 / 2.7.2 / cdk.
-// Round 681: 98.54%, 728 bytes = retail's EXACT size, 182 insns (16 differing lines, down from 29).
-// THE POPULATED-ENTRY WALL IS BEATABLE, and this body beats it: levers [g-rotated-entry-j-to-bottom-test]
-// records retail's rotated entry (preheader eval + 'j' straight to the single bottom 'slt', count*2 in the
-// j delay slot) as unreachable from any spelling - it is reachable. What did it: hoist the loop-index init
-// out of the 'for' header to its own statement BEFORE the second func_80025FA8 call, i.e.
-// 'k = state->scaledPanelPackageCount; off = k * 0x50 + 0x3768; j = k * 2;' then the call, then
-// 'for (; j < state->scaledPanelPackageCount * 2; j += 2)'. The multiply is then emitted before the jal and
-// the filler puts it inside the argument setup exactly where retail has 'sll s0,s0,1' (182 insns, 728 bytes);
-// with 'for (j = idx * 2; ...)' the init sinks into the preheader after the call and the entry test's
-// count*2 CSEs with the bottom one (181 insns, 724 bytes - the old 97.94 park).
-// Two edits from the permuter carried the rest of the way (base 655 -> 325 -> 255):
-//   (1) 'k = func_80025FA8(...); state->scaledPanelPackageCount += k;' instead of '+=' on the call (96.04),
-//   (2) 'unsigned short off' instead of 's32 off' for the idx*0x50+0x3768 package offset (98.18), then
-//       reusing that one temp for the count read instead of a separate 'idx' (98.54). off only ever holds
-//       idx*0x50+0x3768 <= 0x8718, so the u16 is value-preserving here, not a wrapper.
-// Remaining residual, two groups, both pure register choice at retail's exact size (so this body LINKS but
-// is not instruction-identical): (a) the count temp sits in $t0 here where retail coalesces it into the
-// loop index's callee-saved $s0 ('lbu s0,119(v1)' then in-place 'sll s0,s0,1'; here 'lbu t0,119(v1)' +
-// 'sll s0,t0,1'), which also makes the later sizeSteps counter $t0 instead of retail's $a3;
-// (b) the 2nd call's context arg 'lw a3,0(s0)' is emitted after the state-pointer 'lui/lw' instead of
-// before it (2 instructions displaced, no size change).
-// Dead on this body: 'j *= 2' in place (181 insns, the multiply sinks to the entry delay slot again),
-// 'for (; idx < ...; idx += 2)' reusing the index as the counter (181), a fourth permuter run from this
-// body (PERMUTER_NONE base=255 best=255), and every preset switch (2.7.2 94.92, cdk 90.64 vs 2.6.0 98.54).
-// Prior rounds, still dead: 'mem_addr + *(s32*)' primStart (95.90), off inlined into the call (97.94),
-// 'j = idx*2' before the call WITHOUT the permuter's two edits (95.63 - the same 182-byte shape, 4 wrong
-// registers), do/while(0) around the two package calls + the 0x104/0x106 updates (load-bearing, keep it).
+// Steps the panel move of the slot and draws the panel at its current scale and angle.
+// 96.40%, 728 bytes / 182 insns = retail's size. Residual: only the second func_80025FA8
+// setup. Retail loads the package count straight into s0 (lbu s0,0x77(v1)), forms a2 =
+// s0*80, and doubles s0 in place late in the argument setup (sll s0,s0,1 before lw
+// g_BattleGraphicsWork); ours loads it into v1 and emits sll s0,v1,1 first, so the state
+// pointer moves to t0. Ruled out: count*2 as statement/for-init/comma/inside do-while, count
+// in its own s32/u8 local, the call result in a temp, POLY_FT4 indexing for arg 3
+// (first*40); doubling after the call sinks into the entry-test delay slot (181 insns).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_80076710);
 #else
 void func_80076710(s32 slot) {
-    u16 v[8];
+    u16 x[4];
+    u16 y[4];
     s32 i;
-    s32 j;
-    s32 k;
-    unsigned short off;
-    s32 off2;
-    s32 *pCtx;
+    s32 first;
 
     for (i = 0; i < g_BattleDisplayState->moveSteps; i++) {
-        *(s32 *)((u8 *)g_BattleDisplayState + 0x64) -= *(s32 *)((u8 *)g_BattleDisplayState + 0x54);
-        *(s32 *)((u8 *)g_BattleDisplayState + 0x6C) += *(s32 *)((u8 *)g_BattleDisplayState + 0x5C);
-        v[0] = (*(u32 *)((u8 *)g_BattleDisplayState + 0x64) >> 8) + *(u16 *)((u8 *)g_BattleDisplayState + 0x34);
-        v[4] = (*(u32 *)((u8 *)g_BattleDisplayState + 0x6C) >> 8) + *(u16 *)((u8 *)g_BattleDisplayState + 0x44);
+        g_BattleDisplayState->xOffset -= g_BattleDisplayState->xStep;
+        g_BattleDisplayState->yOffset += g_BattleDisplayState->yStep;
+        x[0] = ((u32)g_BattleDisplayState->xOffset >> 8) + g_BattleDisplayState->x;
+        y[0] = ((u32)g_BattleDisplayState->yOffset >> 8) + g_BattleDisplayState->y;
     }
-
     g_BattleDisplayState->moveSteps = 0;
-    // a statement unit: this block is scheduled as one, which is what keeps retail's
-    // ordering of the two package calls and the 0x104/0x106 updates.
-    do {
-    pCtx = g_BattlePrimStartIndexTable;
-    *(u8 *)((u8 *)g_BattleDisplayState + 0x77) = 0;
 
-    *(u8 *)((u8 *)g_BattleDisplayState + 0x77) =
-        func_80025FA8(g_BattleSpriteArchive, 0x52, g_BattleGraphicsWork + 0x3768, *pCtx,
-                      v[0], v[4], *(u16 *)((u8 *)g_BattleDisplayState + 0x104),
-                      *(u16 *)((u8 *)g_BattleDisplayState + 0x104),
-                      *(u16 *)((u8 *)g_BattleDisplayState + 0x106));
-
-    k = *(u8 *)((u8 *)g_BattleDisplayState + 0x77);
-    off = k * 0x50 + 0x3768;
-    j = k * 2;
-    k = func_80025FA8(g_BattleSpriteArchive, 0x53, off + (s32)g_BattleGraphicsWork, *pCtx,
-                      v[0], v[4], *(u16 *)((u8 *)g_BattleDisplayState + 0x104),
-                      *(u16 *)((u8 *)g_BattleDisplayState + 0x104),
-                      *(u16 *)((u8 *)g_BattleDisplayState + 0x106));
-    *(u8 *)((u8 *)g_BattleDisplayState + 0x77) += k;
-
-    for (; j < *(u8 *)((u8 *)g_BattleDisplayState + 0x77) * 2; j += 2) {
-        off2 = (j + g_BattlePrimStartIndex) * 40 + 0x3768;
-        SetSemiTrans((u8 *)(off2 + (s32)g_BattleGraphicsWork), 1);
+    g_BattleDisplayState->scaledPanelPackageCount = 0;
+    g_BattleDisplayState->scaledPanelPackageCount = func_80025FA8(g_BattleSpriteArchive, 0x52,
+        HUD_PRIMS->panelLists[3], g_BattlePrimStartIndexTable[0], x[0], y[0], g_BattleDisplayState->panelScale,
+        g_BattleDisplayState->panelScale, g_BattleDisplayState->panelAngle);
+    first = g_BattleDisplayState->scaledPanelPackageCount * 2;
+    g_BattleDisplayState->scaledPanelPackageCount += func_80025FA8(g_BattleSpriteArchive, 0x53,
+        HUD_PRIMS->panelLists[3] + g_BattleDisplayState->scaledPanelPackageCount * 0x50, g_BattlePrimStartIndexTable[0],
+        x[0], y[0], g_BattleDisplayState->panelScale, g_BattleDisplayState->panelScale,
+        g_BattleDisplayState->panelAngle);
+    // Every package that is not a digit is drawn semi-transparent.
+    for (; first < g_BattleDisplayState->scaledPanelPackageCount * 2; first += 2) {
+        SetSemiTrans(&((POLY_FT4 *)HUD_PRIMS->panelLists[3])[first + g_BattlePrimStartIndexTable[0]], 1);
     }
+    g_BattleDisplayState->scaledPanelPrimStart = g_BattlePrimStartIndexTable[0];
 
-    *(u8 *)((u8 *)g_BattleDisplayState + 0x87) = *(u8 *)&g_BattlePrimStartIndex;
-
-    for (k = 0; k < g_BattleDisplayState->sizeSteps; k++) {
-        *(u16 *)((u8 *)g_BattleDisplayState + 0x104) += 0x66;
-        *(u16 *)((u8 *)g_BattleDisplayState + 0x106) += 0x80;
+    for (i = 0; i < g_BattleDisplayState->sizeSteps; i++) {
+        g_BattleDisplayState->panelScale += 0x66;
+        g_BattleDisplayState->panelAngle += 0x80;
     }
     g_BattleDisplayState->sizeSteps = 0;
 
-    if (v[0] <= *(u32 *)((u8 *)g_BattleDisplayState + 0x3C)) {
-        *(u8 *)((u8 *)g_BattleDisplayState + slot + 0x90) = 1;
+    if (x[0] <= (u32)g_BattleDisplayState->xTarget) {
+        g_BattleDisplayState->panelMode[slot] = 1;
     }
-    } while (0);
-    if (v[4] >= *(u32 *)((u8 *)g_BattleDisplayState + 0x4C)) {
-        *(u8 *)((u8 *)g_BattleDisplayState + slot + 0x90) = 1;
+    if (y[0] >= (u32)g_BattleDisplayState->yTarget) {
+        g_BattleDisplayState->panelMode[slot] = 1;
     }
 }
 #endif
