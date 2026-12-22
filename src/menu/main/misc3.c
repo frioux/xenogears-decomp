@@ -520,12 +520,6 @@ s32 MenuFindFirstValidSlot(s32 a0) {
     g_Menu->cardSlotState = MENU_CARD_SLOT_STATE_READY;
     return result;
 }
-// PARKED 97.80%, 736 bytes = retail's size. Same residual as func_801CA1D4: 10 lines, one 'j
-// end; sw selectedSlot' pair lands in the case 2 tail instead of after case 1's second loop.
-// Case 1 indexes the table and g_Menu->menuUnk2 inline (no j / pMenu locals).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801C9EF4);
-#else
 void func_801C9EF4(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
     s32 i;
@@ -545,12 +539,10 @@ void func_801C9EF4(s32 a0, s32 a1) {
         }
         i = g_Menu->menuUnk2->selectedSlot + 3;
         if (i < 0x1E) {
-            if (i + 1 < 0x1E) {
-                for (; i + 1 < 0x1E; i++) {
-                    if (g_Menu->menuUnk2->slotRecordIndexes[D_801E9820[i]] != 0xFF) {
-                        g_Menu->menuUnk2->selectedSlot = i + 1;
-                        break;
-                    }
+            for (; i + 1 < 0x1E; i++) {
+                if (g_Menu->menuUnk2->slotRecordIndexes[D_801E9820[i]] != 0xFF) {
+                    g_Menu->menuUnk2->selectedSlot = i + 1;
+                    break;
                 }
             }
         }
@@ -571,36 +563,37 @@ void func_801C9EF4(s32 a0, s32 a1) {
         }
         i = g_Menu->menuUnk2->selectedSlot + 3;
         if (i < 0x1E) {
-            if (i + 1 < 0x1E) {
-                while (i + 1 < 0x1E) {
-                    if (g_Menu->menuUnk2->slotRecordIndexes[D_801E9820[i]] == 0xFF || g_Menu->menuUnk2->slotHasGameSave[D_801E9820[i]] == 0) {
-                        i++;
-                        continue;
-                    }
+            while (i + 1 < 0x1E) {
+                if (g_Menu->menuUnk2->slotRecordIndexes[D_801E9820[i]] == 0xFF || g_Menu->menuUnk2->slotHasGameSave[D_801E9820[i]] == 0) {
+                    i++;
+                    continue;
+                }
+                g_Menu->menuUnk2->selectedSlot = i + 1;
+                break;
+            }
+        }
+        break;
+    case 2:
+        if (g_Menu->menuUnk2->cardStatus[(a1 + 3) / 15] != 0) {
+            // The same scans as cases 0 and 1, taking the first slot without a test.
+            for (i = a1; i + 3 < 0x1E; i += 3) {
+                g_Menu->menuUnk2->selectedSlot = i + 3;
+                break;
+            }
+            if (i + 3 < 0x1E) {
+                break;
+            }
+            i = g_Menu->menuUnk2->selectedSlot + 3;
+            if (i < 0x1E) {
+                for (; i + 1 < 0x1E; i++) {
                     g_Menu->menuUnk2->selectedSlot = i + 1;
                     break;
                 }
             }
         }
         break;
-    case 2:
-        if (g_Menu->menuUnk2->cardStatus[(a1 + 3) / 15] != 0) {
-            i = a1 + 3;
-            if (i < 0x1E) {
-                g_Menu->menuUnk2->selectedSlot = i;
-            } else {
-                i = g_Menu->menuUnk2->selectedSlot + 3;
-                if (i < 0x1E) {
-                    if (i + 1 < 0x1E) {
-                        g_Menu->menuUnk2->selectedSlot = i + 1;
-                    }
-                }
-            }
-        }
-        break;
     }
 }
-#endif
 
 
 
@@ -615,13 +608,6 @@ void func_801C9EF4(s32 a0, s32 a1) {
 
 
 
-// PARKED 97.63%, 684 bytes = retail's size. Residual: 10 lines, one 'j end; sw selectedSlot'
-// pair sits in the case 2 tail instead of after case 1's second loop (cross-jump picks the
-// other copy). Ruled out: case 2 shapes (break/return/negated guard), case 0 inner-loop
-// shapes, permuter 5 min flat.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA1D4);
-#else
 void func_801CA1D4(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
     s32 i;
@@ -678,22 +664,25 @@ void func_801CA1D4(s32 a0, s32 a1) {
         break;
     case 2:
         if (g_Menu->menuUnk2->cardStatus[(a1 - 3) / MENU_CARD_SLOT_COUNT] != 0) {
-            i = a1 - 3;
+            // The same scans as cases 0 and 1, taking the first slot without a test.
+            for (i = a1; i - 3 >= 0; i -= 3) {
+                g_Menu->menuUnk2->selectedSlot = i - 3;
+                break;
+            }
+            if (i - 3 >= 0) {
+                break;
+            }
+            i = g_Menu->menuUnk2->selectedSlot - 3;
             if (i >= 0) {
-                g_Menu->menuUnk2->selectedSlot = i;
-            } else {
-                i = g_Menu->menuUnk2->selectedSlot - 3;
-                if (i >= 0) {
-                    if (i - 1 >= 0) {
-                        g_Menu->menuUnk2->selectedSlot = i - 1;
-                    }
+                for (; i - 1 >= 0; i--) {
+                    g_Menu->menuUnk2->selectedSlot = i - 1;
+                    break;
                 }
             }
         }
         break;
     }
 }
-#endif
 
 // Moves the card-slot cursor down one slot. Cases 0 and 2 index the table and g_Menu->menuUnk2
 // inline: a local there rotates the case 1 registers.
