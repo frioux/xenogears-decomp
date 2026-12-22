@@ -553,150 +553,9 @@ extern s32 g_GfxOTDepthShift;
 #define BATTLE_MESH_OT_DEPTH_MIN 5
 #define BATTLE_MESH_OT_DEPTH_MAX 0x1000
 
-// Links a transformed packet into an ordering-table entry, keeping the top byte
-// (length and code) of both tag words.
-#define BattleLinkMeshPrim(pEntry, pPrim)                                                      \
-    (*(u_long *)(pPrim) = (*(u_long *)(pPrim) & 0xFF000000) | (*(u_long *)(pEntry) & 0xFFFFFF), \
-     *(u_long *)(pEntry) = (*(u_long *)(pEntry) & 0xFF000000) | ((u_long)(pPrim) & 0xFFFFFF))
+// A vertex or a normal of the record being read, by its place in the index array.
+#define BATTLE_MESH_VERTEX(pTable, i) ((SVECTOR *)((pRec->index[i] << 3) + (u32)(pTable)))
 
-// Parked at 97.45% (2940 bytes against retail's 2944: ONE instruction short).
-// Both switches in retail's body order, all sixteen vertex arms, the depth
-// pipeline, retail's TWO link tails, one BattleEmitDrawTPage call, the 0x88
-// frame with all twelve var slots, and both tags in registers the way retail has
-// them.
-// - THE DEPTH PIPELINE'S LAST FOUR COMMANDS WERE EMITTED AS DMPSX PSEUDO WORDS
-//   (round 382, 97.13 -> 97.45). gte_avsz3() in inline_c.h is the DMPSX spelling
-//   "nop; nop; .word 0x000011bf", and maspsx leaves a .word alone, so the object
-//   carried 0x000011BF where retail has the expanded command 0x4B58002D (objdiff
-//   printed it as dsra32 v0,zero,6). The spelling that matches is the psyq one:
-//   gte_nop(); gte_nop(); gte_avsz3_b(); - same three instructions, retail's word.
-//   gte_nclip()/gte_rtpt() next door are fine because the 3.x forms of those two
-//   are written as "c2 0x..." and maspsx DOES expand that. Any park that uses a
-//   gte_* 3.x macro ending in ".word 0x0000xxxx" has the same bug; the "_b" form
-//   of the same command carries the canonical word.
-// - THE MASK HOIST IS A REGISTER QUESTION, AND THE REGISTER COMES FROM THE CODE
-//   BYTE. Retail holds 0xFFFFFF in s4 and 0xFF000000 in $fp, both loaded once in
-//   the preheader. With the saved packet code byte in its own u8 (the previous
-//   park) there are TEN loop values for NINE callee-saved registers ($16-$23 and
-//   $fp); gcc then rematerialises the one-instruction 0xFF000000 at each of the
-//   eight link tails (seven li) and the tails cannot merge. Measured: freeing one
-//   register by hand (pV3 = pV2) does NOT hoist it, seven li and 86.71%, so it is
-//   not a cse cost rule either; freeing TWO (pV2 = pV1 as well) hoists both, one
-//   jal and retail's two tails. Retail itself shows where the tenth value goes:
-//   its code byte lives in s0, which is pV0's register - the two live ranges do
-//   not overlap, so the original compiler overlapped them. Expressing that in
-//   source is the four-arm edit below (pV0 carries the code byte across the
-//   NormalColor call); it is a register-allocation hint, not a style choice, and
-//   deleting it drops the function to 89.78%.
-// - THE LAST 4 BYTES ARE ONE COALESCED COPY. Retail's preheader starts with
-//   addu s2,s1,zero, i.e. pPacket = pDst, and reuses s1 for pRec; ours coalesces
-//   pPacket into pDst and has no copy, which is the whole shortfall and the
-//   reason the register file is cyclically shifted: ours pPacket=s0, pRec=s1,
-//   pPart=s2, 0xFFFFFF=s3, pV0/code=s4; retail pV0=s0, pRec=s1, pPacket=s2,
-//   pPart=s3, 0xFFFFFF=s4, with pV1/pV2/pV3 in s5/s6/s7 and 0xFF000000 in $fp in
-//   both. Fold the names in and every other instruction of the 736 is identical.
-//   Tried to force the copy back: declaration order of the locals; the copy
-//   before the SetDrawTPage branch, after it, and first/last among the field
-//   loads; a do while (0) wrapper around it (96.42, still no copy); an integer
-//   cast round trip; a pointer cast. gcc deletes it because pDst dies at it.
-// - Also measured dead: -O3 (82.77 on this body), the unit's gcc-2.7.2-psx
-//   (87.49), -G8 and gcc 2.6.0 (both reject the body), the decomp-permuter at
-//   96.80 for four minutes (RESULT PERMUTER_NONE, its score 3130 = base).
-// - THE COPY IS NOT DELETED BY ANY OPTIMISER, SO STOP LOOKING FOR ITS SPELLING.
-//   cc1's own RTL dump (cc1 ... -dr) has it in the final RTL, right after the
-//   shadeMode branch: (insn 44 (set (reg/v:SI 104) (reg/v:SI 81))), where 81 is
-//   pDst and 104 is pPacket. It disappears at the register allocator, because
-//   insn 44 is pDst's last use, so global.c's conflict scan records no conflict
-//   between the two pseudos and both are given $s0; the move then becomes a
-//   self-move and is dropped. That is the whole shortfall and the whole register
-//   shift. Retail kept the move, so its build had pDst live past the copy: a
-//   second use. Measured, a second use does force the move back, but pDst then
-//   needs a tenth callee-saved register and is spilled instead
-//   (sw $5,140($sp), 2960 bytes, 95.62). Further dead spellings, all 2940:
-//   chained pDst = pPacket = pDst; pPacket = pDst; pDst = pPacket;
-//   pPacket = pDst; pDst = pDst; two identical copies in a row; and the copy
-//   moved after all four preheader field loads.
-// - THE TIE IS REFUSED ONLY BY A CROSS-BLOCK USE, SO IT CANNOT BE CLOSED BY SOURCE
-//   (round 285). local_alloc merges pDst and pPacket into ONE quantity, so the copy
-//   is deleted at reload as a self-move and no spelling of it survives; what decides
-//   the merge is whether pDst is still live past the copy when local_alloc runs, not
-//   how the copy is written. Two shapes measured: a use in the copy's own block does
-//   not break it (if (pDst == NULL) return; written right after the copy gives 2948
-//   bytes, 96.72 - sched1 hoists the compare ABOVE the copy so pDst still dies there,
-//   and the guard then merges with the loop guard), and a use gcc can fold is
-//   invisible (if (pPacket != pDst) return;: 2940 bytes, 96.80, unchanged). Only a use
-//   in a LATER block keeps the copy, and that is the tenth callee-saved register that
-//   spills (2960 bytes, 95.62, above). So these 4 bytes cannot come from this body
-//   shape at all.
-//   Also dead this round: gcc 2.6.0 87.29; gcc 2.8.1 96.58 (maspsx
-//   --aspsx-version=2.79, also loses the copy); -O1 62.10; -O2 with
-//   -fno-schedule-insns and -fno-schedule-insns2 63.52 (so this unit's scheduler
-//   flags are right and are not the cause); -Os and -O3 reject the body. Every other
-//   instruction of the 736 is byte-identical apart from the register names of the
-//   cyclic shift, so there is no other line to fix.
-// - THE LAST 4 BYTES AND THE CYCLIC SHIFT ARE ONE ALLOCATOR DECISION, read out of
-//   cc1's own -dg dump rather than guessed at from spellings (round 375). All nine
-//   loop values need a callee-saved register, so global_alloc's sort order alone
-//   decides the assignment: pri = floor_log2(n_refs) * n_refs / live_length
-//   (allocno_compare in global.c), with the counts in the .lreg dump. Ours is
-//   104 pPacket 7*137/688, 86 pRec 7*131/684, 87 pPart 6*105/683, 80 mask 3*8/40,
-//   89 pV0 5*62/647, pV1, pV2, pV3, 0xFF000000 - so pPacket takes s0, pV0 only s4,
-//   and pDst (81, allocated 19th) lands on s0 too because it does not conflict with
-//   pPacket: the copy is then a self-move and reload deletes it. Retail's file needs
-//   pV0 s0, pRec s1, pPacket s2, pPart s3, mask s4, pV1 s5, pV2 s6, pV3 s7 and
-//   0xFF000000 in $fp, i.e. pV0 first (its priority has to triple: its live_length is
-//   the loop body itself) AND pRec above pPacket, where ours are 4 percent apart the
-//   other way. Two priority deltas that big are not reachable from any spelling of
-//   this C, which is why every spelling of the copy measured dead.
-//   Do not re-derive this: 2.6.0 and 2.7.2-psx each put their packet pointer first in
-//   their own -dg order and emit the same missing copy, and 2.8.1's allocno_compare
-//   and flow.c reg_n_refs / reg_live_length are the same code, so it cannot differ
-//   either. A future round needs a compiler whose sort ranks the vertex pointer
-//   first; check it with `cc1 -dg`, pV0's allocno at the head of "regs to allocate".
-// The vertex-table addresses must stay index first,
-// (SVECTOR *)((index << 3) + (u32)pPart), or every arm reverses its addu.
-// The typedef, the extern, the two defines and the macro above this park are
-// deliberately outside it: park.py unpark lifts only the function, so they have
-// to be live for the next unpark to compile at all.
-// - ROUND 383: THE DUMPS ARE NOT DEAD, THEY ARE FILES, AND THEY SETTLE IT. cc1's
-//   -dg/-dl output goes to <input>.greg and <input>.lreg NEXT TO THE INPUT FILE,
-//   never to stdout, which is why earlier rounds recorded "the dumps print
-//   nothing". Reproduce with:
-//     mips-linux-gnu-cpp -Iinclude -I build -D_LANGUAGE_C -DUSE_INCLUDE_ASM -P
-//       -undef -Wall -lang-c -nostdinc -DNON_MATCHING -DSKIP_ASM -o m.i <unit>.c
-//     tools/gcc-2.7.2-cdk-psx/cc1 -O2 -G0 -mips1 -mcpu=3000 -w -funsigned-char
-//       -fpeephole -ffunction-cse -fpcc-struct-return -fcommon -msoft-float
-//       -mgas -fgnu-linker -quiet -dg -dl -o m.s m.i
-//   The dump for this body, read this round:
-//     "27 regs to allocate: 103 105 440 479 518 557 577 104 86 87 80 89 91 90
-//      300 92 297 277 81 88 286 279 84 82 85 102 101"
-//   and "Register dispositions: 80 in 19  81 in 16  86 in 17  87 in 18  89 in 20
-//   90 in 22  91 in 21  92 in 23  104 in 16 ...", i.e. in register terms
-//   pPacket 104 to s0, pRec 86 to s1, pPart 87 to s2, the 0xFFFFFF mask 80 to s3,
-//   pV0 89 to s4, pV1 91 to s5, pV2 90 to s6, pV3 92 to s7; pDst 81 ALSO to s0,
-//   which is the coalescing of the copy made directly visible. Retail wants pV0
-//   first (s0), then pV0's free register handed down, pRec s1, pPacket s2,
-//   pPart s3, masks s4 and $fp, and its pDst in s1 (a block-local reuse that
-//   pRec later inherits). Only the four-way order {pV0, pPacket, pPart, pFrame}
-//   differs, rotated by one so that pV0 falls last, plus the coalesced copy.
-//   THAT ORDER IS ARITHMETIC, NOT A SPELLING: with n_refs 62 over the loop body's
-//   647 instructions (pV0's defs are all in the first switch and its last use is
-//   in the second, so its live range is the body by construction) its priority is
-//   0.48 against pPacket 1.39, pRec 1.34, pPart 0.92 and pFrame's short range.
-//   Being allocated first needs a live_length of 222 or less or 129 refs, and
-//   both are properties of the INSTRUCTION STREAM, which is retail's to the
-//   instruction; nothing that adds no instruction can add a reference (a folded
-//   use never reaches the RTL that life_analysis counts). Retail's pV0 sees the
-//   same RTL, so its cc1 simply sorted differently, and its pDst stayed a
-//   block-local quantity where ours is combined into pPacket: a compiler-version
-//   artefact, and the reason every spelling of the copy above measured dead.
-//   Newly measured this round and also dead: duplicating the copy into BOTH arms
-//   of the shadeMode test (to stop local_alloc treating pDst as block-local) is
-//   byte-for-byte the single copy at the join, because cross-jumping merges the
-//   two back before local_alloc runs - 2940 bytes, 97.45, identical diff.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc26", func_800B1F6C);
-#else
 void func_800B1F6C(BattleModelFrame *pFrame, u8 *pDst, u_long *pOT, s32 flags, s32 depthBias,
                    s32 shadeMode) {
     BattleModelMeshPrim *pRec;
@@ -718,7 +577,6 @@ void func_800B1F6C(BattleModelFrame *pFrame, u8 *pDst, u_long *pOT, s32 flags, s
     s32 i;
     s32 kind;
     u8 *pPacket;
-    u_long *pOtEntry;
 
     if (shadeMode != 0) {
         SetDrawTPage(&g_BattleDrawTPage, 0, 0, ((shadeMode - 1) & 3) << 5);
@@ -732,124 +590,128 @@ void func_800B1F6C(BattleModelFrame *pFrame, u8 *pDst, u_long *pOT, s32 flags, s
         kind = pRec->code & BATTLE_PRIM_KIND_MASK;
         kind |= ((pRec->flags ^ 1) & 1) << 8; // no colours: they come from the normals
         switch (kind) {
-        case 0: {
-            pV0 = (SVECTOR *)((pRec->index[0] << 3) + (u32)pPart);
-            pV1 = (SVECTOR *)((pRec->index[1] << 3) + (u32)pPart);
-            pV2 = (SVECTOR *)((pRec->index[2] << 3) + (u32)pPart);
+        case 0:
+            pV0 = BATTLE_MESH_VERTEX(pPart, 0);
+            pV1 = BATTLE_MESH_VERTEX(pPart, 1);
+            pV2 = BATTLE_MESH_VERTEX(pPart, 2);
             break;
-        }
-        case BATTLE_PRIM_GOURAUD: {
-            pV0 = (SVECTOR *)((pRec->index[4] << 3) + (u32)pPart);
-            pV1 = (SVECTOR *)((pRec->index[5] << 3) + (u32)pPart);
-            pV2 = (SVECTOR *)((pRec->index[6] << 3) + (u32)pPart);
+        case BATTLE_PRIM_GOURAUD:
+            pV0 = BATTLE_MESH_VERTEX(pPart, 4);
+            pV1 = BATTLE_MESH_VERTEX(pPart, 5);
+            pV2 = BATTLE_MESH_VERTEX(pPart, 6);
             break;
-        }
-        case BATTLE_PRIM_GOURAUD | BATTLE_PRIM_QUAD: {
-            pV0 = (SVECTOR *)((pRec->index[6] << 3) + (u32)pPart);
-            pV1 = (SVECTOR *)((pRec->index[7] << 3) + (u32)pPart);
-            pV2 = (SVECTOR *)((pRec->index[8] << 3) + (u32)pPart);
-            pV3 = (SVECTOR *)((pRec->index[9] << 3) + (u32)pPart);
+        case BATTLE_PRIM_GOURAUD | BATTLE_PRIM_QUAD:
+            pV0 = BATTLE_MESH_VERTEX(pPart, 6);
+            pV1 = BATTLE_MESH_VERTEX(pPart, 7);
+            pV2 = BATTLE_MESH_VERTEX(pPart, 8);
+            pV3 = BATTLE_MESH_VERTEX(pPart, 9);
             break;
-        }
-        case BATTLE_PRIM_QUAD: {
-            pV0 = (SVECTOR *)((pRec->index[0] << 3) + (u32)pPart);
-            pV1 = (SVECTOR *)((pRec->index[1] << 3) + (u32)pPart);
-            pV2 = (SVECTOR *)((pRec->index[2] << 3) + (u32)pPart);
-            pV3 = (SVECTOR *)((pRec->index[3] << 3) + (u32)pPart);
+        case BATTLE_PRIM_QUAD:
+            pV0 = BATTLE_MESH_VERTEX(pPart, 0);
+            pV1 = BATTLE_MESH_VERTEX(pPart, 1);
+            pV2 = BATTLE_MESH_VERTEX(pPart, 2);
+            pV3 = BATTLE_MESH_VERTEX(pPart, 3);
             break;
-        }
-        case BATTLE_PRIM_TEXTURED: {
-            pV0 = (SVECTOR *)((pRec->index[6] << 3) + (u32)pPart);
-            pV1 = (SVECTOR *)((pRec->index[7] << 3) + (u32)pPart);
-            pV2 = (SVECTOR *)((pRec->index[8] << 3) + (u32)pPart);
+        case BATTLE_PRIM_TEXTURED:
+            pV0 = BATTLE_MESH_VERTEX(pPart, 6);
+            pV1 = BATTLE_MESH_VERTEX(pPart, 7);
+            pV2 = BATTLE_MESH_VERTEX(pPart, 8);
             break;
-        }
-        case BATTLE_PRIM_TEXTURED | BATTLE_PRIM_GOURAUD: {
-            pV0 = (SVECTOR *)((pRec->index[10] << 3) + (u32)pPart);
-            pV1 = (SVECTOR *)((pRec->index[11] << 3) + (u32)pPart);
-            pV2 = (SVECTOR *)((pRec->index[12] << 3) + (u32)pPart);
+        case BATTLE_PRIM_TEXTURED | BATTLE_PRIM_GOURAUD:
+            pV0 = BATTLE_MESH_VERTEX(pPart, 10);
+            pV1 = BATTLE_MESH_VERTEX(pPart, 11);
+            pV2 = BATTLE_MESH_VERTEX(pPart, 12);
             break;
-        }
-        case BATTLE_PRIM_TEXTURED | BATTLE_PRIM_QUAD: {
-            pV0 = (SVECTOR *)((pRec->index[8] << 3) + (u32)pPart);
-            pV1 = (SVECTOR *)((pRec->index[9] << 3) + (u32)pPart);
-            pV2 = (SVECTOR *)((pRec->index[10] << 3) + (u32)pPart);
-            pV3 = (SVECTOR *)((pRec->index[11] << 3) + (u32)pPart);
+        case BATTLE_PRIM_TEXTURED | BATTLE_PRIM_QUAD:
+            pV0 = BATTLE_MESH_VERTEX(pPart, 8);
+            pV1 = BATTLE_MESH_VERTEX(pPart, 9);
+            pV2 = BATTLE_MESH_VERTEX(pPart, 10);
+            pV3 = BATTLE_MESH_VERTEX(pPart, 11);
             break;
-        }
-        case BATTLE_PRIM_TEXTURED | BATTLE_PRIM_GOURAUD | BATTLE_PRIM_QUAD: {
-            pV0 = (SVECTOR *)((pRec->index[14] << 3) + (u32)pPart);
-            pV1 = (SVECTOR *)((pRec->index[15] << 3) + (u32)pPart);
-            pV2 = (SVECTOR *)((pRec->index[16] << 3) + (u32)pPart);
-            pV3 = (SVECTOR *)((pRec->index[17] << 3) + (u32)pPart);
+        case BATTLE_PRIM_TEXTURED | BATTLE_PRIM_GOURAUD | BATTLE_PRIM_QUAD:
+            pV0 = BATTLE_MESH_VERTEX(pPart, 14);
+            pV1 = BATTLE_MESH_VERTEX(pPart, 15);
+            pV2 = BATTLE_MESH_VERTEX(pPart, 16);
+            pV3 = BATTLE_MESH_VERTEX(pPart, 17);
             break;
-        }
         case BATTLE_PRIM_UNLIT: {
-            pV0 = (SVECTOR *)(u32)((P_TAG *)pPacket)->code;
+            u8 code;
 
-            NormalColor((SVECTOR *)((pRec->index[0] << 3) + (u32)pNormals), (CVECTOR *)(pPacket + 4));
-            ((P_TAG *)pPacket)->code = (u8)(u32)pV0;
-            pV0 = (SVECTOR *)((pRec->index[1] << 3) + (u32)pPart);
-            pV1 = (SVECTOR *)((pRec->index[2] << 3) + (u32)pPart);
-            pV2 = (SVECTOR *)((pRec->index[3] << 3) + (u32)pPart);
+            pV0 = BATTLE_MESH_VERTEX(pNormals, 0);
+            code = ((P_TAG *)pPacket)->code;
+            NormalColor(pV0, (CVECTOR *)(pPacket + 4));
+            ((P_TAG *)pPacket)->code = code;
+            pV0 = BATTLE_MESH_VERTEX(pPart, 1);
+            pV1 = BATTLE_MESH_VERTEX(pPart, 2);
+            pV2 = BATTLE_MESH_VERTEX(pPart, 3);
             break;
         }
-        case BATTLE_PRIM_UNLIT | BATTLE_PRIM_GOURAUD: {
-            pV0 = (SVECTOR *)((pRec->index[4] << 3) + (u32)pPart);
-            pV1 = (SVECTOR *)((pRec->index[7] << 3) + (u32)pPart);
-            pV2 = (SVECTOR *)((pRec->index[9] << 3) + (u32)pPart);
+        case BATTLE_PRIM_UNLIT | BATTLE_PRIM_GOURAUD:
+            pV0 = BATTLE_MESH_VERTEX(pPart, 4);
+            pV1 = BATTLE_MESH_VERTEX(pPart, 7);
+            pV2 = BATTLE_MESH_VERTEX(pPart, 9);
             break;
-        }
         case BATTLE_PRIM_UNLIT | BATTLE_PRIM_QUAD: {
-            pV0 = (SVECTOR *)(u32)((P_TAG *)pPacket)->code;
+            u8 code;
 
-            NormalColor((SVECTOR *)((pRec->index[0] << 3) + (u32)pNormals), (CVECTOR *)(pPacket + 4));
-            ((P_TAG *)pPacket)->code = (u8)(u32)pV0;
-            pV0 = (SVECTOR *)((pRec->index[1] << 3) + (u32)pPart);
-            pV1 = (SVECTOR *)((pRec->index[2] << 3) + (u32)pPart);
-            pV2 = (SVECTOR *)((pRec->index[3] << 3) + (u32)pPart);
-            pV3 = (SVECTOR *)((pRec->index[4] << 3) + (u32)pPart);
+            pV0 = BATTLE_MESH_VERTEX(pNormals, 0);
+            code = ((P_TAG *)pPacket)->code;
+            NormalColor(pV0, (CVECTOR *)(pPacket + 4));
+            ((P_TAG *)pPacket)->code = code;
+            pV0 = BATTLE_MESH_VERTEX(pPart, 1);
+            pV1 = BATTLE_MESH_VERTEX(pPart, 2);
+            pV2 = BATTLE_MESH_VERTEX(pPart, 3);
+            pV3 = BATTLE_MESH_VERTEX(pPart, 4);
             break;
         }
         case BATTLE_PRIM_UNLIT | BATTLE_PRIM_TEXTURED: {
-            pV0 = (SVECTOR *)(u32)((P_TAG *)pPacket)->code;
+            u8 code;
 
-            NormalColor((SVECTOR *)((pRec->index[4] << 3) + (u32)pNormals), (CVECTOR *)(pPacket + 4));
-            ((P_TAG *)pPacket)->code = (u8)(u32)pV0;
-            pV0 = (SVECTOR *)((pRec->index[5] << 3) + (u32)pPart);
-            pV1 = (SVECTOR *)((pRec->index[6] << 3) + (u32)pPart);
-            pV2 = (SVECTOR *)((pRec->index[7] << 3) + (u32)pPart);
+            pV0 = BATTLE_MESH_VERTEX(pNormals, 4);
+            code = ((P_TAG *)pPacket)->code;
+            NormalColor(pV0, (CVECTOR *)(pPacket + 4));
+            ((P_TAG *)pPacket)->code = code;
+            pV0 = BATTLE_MESH_VERTEX(pPart, 5);
+            pV1 = BATTLE_MESH_VERTEX(pPart, 6);
+            pV2 = BATTLE_MESH_VERTEX(pPart, 7);
             break;
         }
         case BATTLE_PRIM_UNLIT | BATTLE_PRIM_TEXTURED | BATTLE_PRIM_GOURAUD: {
-            pV0 = (SVECTOR *)(u32)((P_TAG *)pPacket)->code;
+            u8 code;
 
-            NormalColor3((SVECTOR *)((pRec->index[4] << 3) + (u32)pNormals), (SVECTOR *)((pRec->index[6] << 3) + (u32)pNormals),
-                         (SVECTOR *)((pRec->index[8] << 3) + (u32)pNormals), (CVECTOR *)(pPacket + 4), (CVECTOR *)(pPacket + 0x10),
-                         (CVECTOR *)(pPacket + 0x1C));
-            ((P_TAG *)pPacket)->code = (u8)(u32)pV0;
-            pV0 = (SVECTOR *)((pRec->index[5] << 3) + (u32)pPart);
-            pV1 = (SVECTOR *)((pRec->index[7] << 3) + (u32)pPart);
-            pV2 = (SVECTOR *)((pRec->index[9] << 3) + (u32)pPart);
+            pV0 = BATTLE_MESH_VERTEX(pNormals, 4);
+            pV1 = BATTLE_MESH_VERTEX(pNormals, 6);
+            pV2 = BATTLE_MESH_VERTEX(pNormals, 8);
+            code = ((P_TAG *)pPacket)->code;
+            NormalColor3(pV0, pV1, pV2, (CVECTOR *)(pPacket + 4),
+                         (CVECTOR *)(pPacket + 0x10), (CVECTOR *)(pPacket + 0x1C));
+            ((P_TAG *)pPacket)->code = code;
+            pV0 = BATTLE_MESH_VERTEX(pPart, 5);
+            pV1 = BATTLE_MESH_VERTEX(pPart, 7);
+            pV2 = BATTLE_MESH_VERTEX(pPart, 9);
             break;
         }
-        case BATTLE_PRIM_UNLIT | BATTLE_PRIM_TEXTURED | BATTLE_PRIM_QUAD: {
-            pV0 = (SVECTOR *)((pRec->index[7] << 3) + (u32)pPart);
-            pV1 = (SVECTOR *)((pRec->index[8] << 3) + (u32)pPart);
-            pV2 = (SVECTOR *)((pRec->index[9] << 3) + (u32)pPart);
-            pV3 = (SVECTOR *)((pRec->index[10] << 3) + (u32)pPart);
+        case BATTLE_PRIM_UNLIT | BATTLE_PRIM_TEXTURED | BATTLE_PRIM_QUAD:
+            pV0 = BATTLE_MESH_VERTEX(pPart, 7);
+            pV1 = BATTLE_MESH_VERTEX(pPart, 8);
+            pV2 = BATTLE_MESH_VERTEX(pPart, 9);
+            pV3 = BATTLE_MESH_VERTEX(pPart, 10);
             break;
-        }
         case BATTLE_PRIM_UNLIT | BATTLE_PRIM_GOURAUD | BATTLE_PRIM_QUAD:
-        case BATTLE_PRIM_UNLIT | BATTLE_PRIM_GOURAUD | BATTLE_PRIM_QUAD | BATTLE_PRIM_TEXTURED: {
-            pV0 = (SVECTOR *)((pRec->index[7] << 3) + (u32)pPart);
-            pV1 = (SVECTOR *)((pRec->index[9] << 3) + (u32)pPart);
-            pV2 = (SVECTOR *)((pRec->index[11] << 3) + (u32)pPart);
-            pV3 = (SVECTOR *)((pRec->index[13] << 3) + (u32)pPart);
+            pV0 = BATTLE_MESH_VERTEX(pPart, 7);
+            pV1 = BATTLE_MESH_VERTEX(pPart, 9);
+            pV2 = BATTLE_MESH_VERTEX(pPart, 11);
+            pV3 = BATTLE_MESH_VERTEX(pPart, 13);
+            break;
+        case BATTLE_PRIM_UNLIT | BATTLE_PRIM_GOURAUD | BATTLE_PRIM_QUAD | BATTLE_PRIM_TEXTURED:
+            pV0 = BATTLE_MESH_VERTEX(pPart, 7);
+            pV1 = BATTLE_MESH_VERTEX(pPart, 9);
+            pV2 = BATTLE_MESH_VERTEX(pPart, 11);
+            pV3 = BATTLE_MESH_VERTEX(pPart, 13);
             break;
         }
-        }
-        switch (pRec->code & BATTLE_PRIM_KIND_MASK) {
+        kind = pRec->code & BATTLE_PRIM_KIND_MASK;
+        switch (kind) {
         case 0: {
             POLY_F3 *pPoly = (POLY_F3 *)pPacket;
 
@@ -874,10 +736,9 @@ void func_800B1F6C(BattleModelFrame *pFrame, u8 *pDst, u_long *pOT, s32 flags, s
             }
             if (otz < BATTLE_MESH_OT_DEPTH_MAX) {
                 gte_stsxy3((long *)&pPoly->x0, (long *)&pPoly->x1, (long *)&pPoly->x2);
-                pOtEntry = &pOT[otz];
-                BattleLinkMeshPrim(pOtEntry, (u_long *)pPacket);
+                addPrim(&pOT[otz], pPacket);
                 if (shadeMode != 0) {
-                    BattleEmitDrawTPage((u8 *)pOtEntry);
+                    BattleEmitDrawTPage((u8 *)&pOT[otz]);
                 }
             }
             break;
@@ -906,10 +767,9 @@ void func_800B1F6C(BattleModelFrame *pFrame, u8 *pDst, u_long *pOT, s32 flags, s
             }
             if (otz < BATTLE_MESH_OT_DEPTH_MAX) {
                 gte_stsxy3((long *)&pPoly->x0, (long *)&pPoly->x1, (long *)&pPoly->x2);
-                pOtEntry = &pOT[otz];
-                BattleLinkMeshPrim(pOtEntry, (u_long *)pPacket);
+                addPrim(&pOT[otz], pPacket);
                 if (shadeMode != 0) {
-                    BattleEmitDrawTPage((u8 *)pOtEntry);
+                    BattleEmitDrawTPage((u8 *)&pOT[otz]);
                 }
             }
             break;
@@ -938,8 +798,7 @@ void func_800B1F6C(BattleModelFrame *pFrame, u8 *pDst, u_long *pOT, s32 flags, s
             }
             if (otz < BATTLE_MESH_OT_DEPTH_MAX) {
                 gte_stsxy3((long *)&pPoly->x0, (long *)&pPoly->x1, (long *)&pPoly->x2);
-                pOtEntry = &pOT[otz];
-                BattleLinkMeshPrim(pOtEntry, (u_long *)pPacket);
+                addPrim(&pOT[otz], pPacket);
             }
             break;
         }
@@ -967,8 +826,7 @@ void func_800B1F6C(BattleModelFrame *pFrame, u8 *pDst, u_long *pOT, s32 flags, s
             }
             if (otz < BATTLE_MESH_OT_DEPTH_MAX) {
                 gte_stsxy3((long *)&pPoly->x0, (long *)&pPoly->x1, (long *)&pPoly->x2);
-                pOtEntry = &pOT[otz];
-                BattleLinkMeshPrim(pOtEntry, (u_long *)pPacket);
+                addPrim(&pOT[otz], pPacket);
             }
             break;
         }
@@ -989,10 +847,9 @@ void func_800B1F6C(BattleModelFrame *pFrame, u8 *pDst, u_long *pOT, s32 flags, s
                 break;
             }
             if (otz < BATTLE_MESH_OT_DEPTH_MAX) {
-                pOtEntry = &pOT[otz];
-                BattleLinkMeshPrim(pOtEntry, (u_long *)pPacket);
+                addPrim(&pOT[otz], pPacket);
                 if (shadeMode != 0) {
-                    BattleEmitDrawTPage((u8 *)pOtEntry);
+                    BattleEmitDrawTPage((u8 *)&pOT[otz]);
                 }
             }
             break;
@@ -1014,10 +871,9 @@ void func_800B1F6C(BattleModelFrame *pFrame, u8 *pDst, u_long *pOT, s32 flags, s
                 break;
             }
             if (otz < BATTLE_MESH_OT_DEPTH_MAX) {
-                pOtEntry = &pOT[otz];
-                BattleLinkMeshPrim(pOtEntry, (u_long *)pPacket);
+                addPrim(&pOT[otz], pPacket);
                 if (shadeMode != 0) {
-                    BattleEmitDrawTPage((u8 *)pOtEntry);
+                    BattleEmitDrawTPage((u8 *)&pOT[otz]);
                 }
             }
             break;
@@ -1039,8 +895,7 @@ void func_800B1F6C(BattleModelFrame *pFrame, u8 *pDst, u_long *pOT, s32 flags, s
                 break;
             }
             if (otz < BATTLE_MESH_OT_DEPTH_MAX) {
-                pOtEntry = &pOT[otz];
-                BattleLinkMeshPrim(pOtEntry, (u_long *)pPacket);
+                addPrim(&pOT[otz], pPacket);
             }
             break;
         }
@@ -1061,8 +916,7 @@ void func_800B1F6C(BattleModelFrame *pFrame, u8 *pDst, u_long *pOT, s32 flags, s
                 break;
             }
             if (otz < BATTLE_MESH_OT_DEPTH_MAX) {
-                pOtEntry = &pOT[otz];
-                BattleLinkMeshPrim(pOtEntry, (u_long *)pPacket);
+                addPrim(&pOT[otz], pPacket);
             }
             break;
         }
@@ -1071,7 +925,6 @@ void func_800B1F6C(BattleModelFrame *pFrame, u8 *pDst, u_long *pOT, s32 flags, s
         pRec = (BattleModelMeshPrim *)((u8 *)pRec + (pRec->len + 1) * 4);
     }
 }
-#endif
 
 // Applies the model's tint to the colour bytes of every packet a frame expands
 // to, one channel sum per vertex, and mirrors them into the packet copy the
