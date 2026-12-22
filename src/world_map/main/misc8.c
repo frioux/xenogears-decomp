@@ -125,9 +125,6 @@ extern WorldMapActor *g_WorldMapSlots; // actors, 0x80 apart
 extern WorldMapEntry *g_WorldMapGroups; // sprite sets, 0x54 apart
 extern s16 g_WorldMapSpriteSetCount; // g_WorldMapGroups entry count
 extern s32 g_WorldMapPrimPacketIndex;
-extern s16 g_WorldMapSpriteSetParams1[];
-extern s16 g_WorldMapSpriteSetParams2[];
-extern s16 g_WorldMapSpriteSetParams4[];
 typedef struct {
     /* 0x00 */ VECTOR scale;
     /* 0x10 */ u8 pad10[0x90];
@@ -142,7 +139,6 @@ typedef struct {
 } WorldMapModelOut; // Size: 0x40
 
 // Partial view of the GTE work area in the scratchpad at 0x1F800000.
-extern s16 g_WorldMapCandidateTriangles[];
 
 typedef struct {
     /* 0x00 */ VECTOR vert0; // first RotTrans output
@@ -179,12 +175,10 @@ typedef struct {
     /* 0x2 */ WorldMapSpriteSetDef defs[0];
 } WorldMapSpriteSetTable; // Size: 0x2
 
-extern u8 g_WorldMapSceneScript[];
 extern ModelFileHeader *g_WorldMapModelData;
 extern WorldMapSpriteSetTable *g_WorldMapSpriteSetTable;
 extern s32 *g_WorldMapModelRelocs;
 extern s16 g_WorldMapModelPointerCount;
-extern MATRIX g_WorldMapColorMatrix;
 extern MATRIX g_WorldMapLightMatrix;
 extern s32 g_GfxOTDepthShift;
 extern s32 g_WorldMapStepTriangleIndex;
@@ -215,8 +209,6 @@ extern s16 g_NextMapFlags;
 extern s32 g_WorldMapExitFlag;
 extern void SoundStopAllElements(void);
 extern void SoundRemoveSedsEntry(void *p);
-extern void WorldMapFreeCloudBuffers(void);
-extern void WorldMapFreeCloudPrimBuffers(void);
 extern void WorldMapFreeTileAnimEntries(void);
 extern void WorldMapFreeFrameAnimEntries(void);
 extern void WorldMapFreeSpriteGroupTable(void);
@@ -224,7 +216,6 @@ extern void WorldMapFreePrimTemplateBuffers(void);
 extern void WorldMapFreeSlotPool(void);
 extern void WorldMapFreeSpriteSets(void);
 extern void ModelLoadTextureBlock(void *pBlock);
-extern void WorldMapBuildFadedCluts(u8 *pSrc, u8 *pDst, s32 count, u8 *pFactors);
 extern void *g_WorldMapLoadedFileData;
 extern u16 g_WorldMapTextureClutIds[];
 extern FadeParams g_WorldMapClutFadeFactors;
@@ -232,10 +223,8 @@ extern FadeParams g_WorldMapClutFadeFactors;
 extern MATRIX g_WorldMapIdentityMatrix;
 extern MATRIX g_WorldMapModeMatrix;
 extern s32 g_WorldMapTpageAbr;
-extern s32 g_WorldMapFadeStep;
 extern s32 g_WorldMapMode4EntryTriggered;
 extern void (*g_WorldMapWrapPositionsCallback)(void);
-extern void WorldMapMoveClouds(void);
 extern void WorldMapInitGfxEnv(void);
 extern void WorldMapDrawFadeFrames(int, int, int, int);
 extern int ArchiveDataSync(void);
@@ -247,28 +236,20 @@ extern void WorldMapLoadSedsBank(void);
 extern void WorldMapLoadTextureClut(void);
 extern void WorldMapInitSpriteSets(void);
 extern void WorldMapLoadClutAndTpageIds(void);
-extern void WorldMapInitBackdropPrims(void);
-extern void WorldMapAllocCloudBuffers(void);
 extern void WorldMapInitTileAnimEntries(void);
 extern void WorldMapInitFrameAnimEntries(void);
-extern void WorldMapSetupSkyPrims(void);
 extern void WorldMapInitSpriteGroupTables(void);
 extern void SoundAddSedsEntry(void *);
 extern int ArchiveSetIndex(int, int);
 extern void WorldMapAddSlot(void *, void *);
 extern void WorldMapInitTilePrimBuffers(void);
 extern void WorldMapInitPrimTemplateBuffers(void);
-extern void WorldMapAllocCloudPrimBuffers(void);
-extern void WorldMapInitEncounterTimers(void);
 extern void WorldMapModeInitFadeRect(void);
 extern void WorldMapUpdateScreenFade(void);
 extern void WorldMapRunSlotScript(void);
 extern void WorldMapEnterNop(void);
 extern void WorldMapUpdateFrameWithParticles(void);
-extern s32 WorldMapSetSlotSceneScript(s32);
-extern s32 WorldMapInitSceneScriptCamera(s32);
 extern s32 WorldMapInterpolatePlaneHeight(WorldMapPos *p0, WorldMapPos *p1, WorldMapPos *p2);
-extern s32 WorldMapUpdateSceneScriptCamera(s32);
 extern void WorldMapBuildPathFrame(s16 *pOut, s32 *pSrc, s32 nHeight, u16 *pAngles);
 extern void WorldMapApproachViewRotation(WorldMapActor *pActor, void *pScratch);
 extern void WorldMapApproachHeight(WorldMapActor *pActor, void *pScratch);
@@ -283,7 +264,6 @@ extern MATRIX g_WorldMapViewMatrix;
 extern void WorldMapWrapDelta(void *pDelta);
 extern void WorldMapWrapDeltaScaled(WorldMapPos *pDelta);
 extern void ModelRenderPacket(ModelPart *pPart, void *pPacket, u_long *pOt, s32 mode);
-extern s16 g_WorldMapModelRenderModes[];
 extern s32 g_ModelRenderTestFlags;
 extern s32 g_BattleFramePolyCount;
 extern s32 g_BattleEmittedPacketCount;

@@ -6,6 +6,7 @@
 
 #include "system/memory.h"
 #include "psyq/libgte.h"
+#include "world_map/world_map.h"
 
 typedef struct {
     /* 0x0 */ s32 x;
@@ -541,7 +542,6 @@ typedef struct {
 extern WorldMapStepSpriteSet* g_WorldMapGroups;
 extern s32 g_WorldMapStepSpriteSet;   // sprite set the step is being resolved in, -1 when none
 extern s32 g_WorldMapStepTriangleIndex;   // current triangle of that set
-extern s16 g_WorldMapCandidateTriangles[]; // candidate triangles: a triangle index and its kind per pair
 extern s32 WorldMapGetTilePlaneHeight(s32 x, s32 z);
 extern s32 WorldMapFindSpriteSet(void* pPos, s16* pSet);
 extern s32 WorldMapGetTriangleClipCode(SVec* pPos, SVec* pRef, s32 setIndex, s32 triIndex);

@@ -2,6 +2,7 @@
 
 #include "psyq/libgpu.h"
 #include "psyq/libgte.h"
+#include "world_map/world_map.h"
 
 // Same sentinel as include/main/game.h's WORLD_MAP_AREA_NONE (this unit does not include
 // game.h); duplicated here so the name is used, not the literal.
@@ -152,8 +153,6 @@ extern u8 g_WorldMapAreaNameString[];
 extern u8 g_WorldMapMode4AreaNameString[];
 extern WorldMapTileKindRow g_WorldMapTileKindTable[];
 extern WorldMapTileShapeAxis g_WorldMapTileShapeAxis[];
-extern s32 g_WorldMapWaveAngle;
-extern s32 g_WorldMapWavePhase;
 extern WorldMapTileShapeAxis g_WorldMapTileDiagonalAxes[2];
 extern WorldMapTileCell* g_WorldMapTileCellPointers[];
 extern s32 g_WorldMapTileShapeHalfAxis[];

@@ -38,7 +38,6 @@ extern u16 g_WorldMapScriptStateIds[];
 extern u16 g_WorldMapScriptStateFrames[];
 extern SoundSedsBank *g_MenuSedsFile;
 extern s32 g_WorldMapTpageAbr;
-extern s32 g_WorldMapFadeStep;
 extern s32 g_WorldMapLoopActive;
 extern s32 g_WorldMapAreaMode;
 extern void WorldMapStartSlot(s32, s32);

@@ -40,16 +40,12 @@ extern s16 g_WorldMapAreaId;
 extern u8 g_WorldMapZoneProximity;
 extern void *g_WorldMapAreaRect;
 extern u32 g_WorldMapZoneAreaRects[3];
-extern u16 g_WorldMapZone15AreaId;
-extern u32 g_WorldMapZone16AreaRect[3];
-extern u16 g_WorldMapZone16AreaId;
 extern u16 g_WorldMapPad1Held;
 extern s32 g_WorldMapL2R2Pressed;
 extern s32 g_WorldMapL2R2PressedLast;
 extern s32 g_WorldMapL2R2PressEdge;
 extern s32 g_WorldMapScreenCenterY;
 extern s32 g_WorldMapMode;
-extern s32 g_WorldMapSceneId;
 extern s32 g_WorldMapPlayerRotation;
 extern s32 g_WorldMapQueuedCharacterCount;
 extern s32 WorldMapGetTilePlaneHeight(s32 x, s32 z);
@@ -60,7 +56,6 @@ extern s16 g_WorldMapCameraPathAnglesMode7[];
 extern s16 g_WorldMapCameraPathHeightsModes1To5[];
 extern s16 g_WorldMapCameraPathHeightsMode7[];
 extern s32 g_WorldMapRotationMatrixValid;
-extern s32 WorldMapSelectCameraHeightLevel(s32 nLimit, u16 *pIn, s16 *pOfs);
 
 typedef struct {
     /* 0x00 */ u8 unk0[0x4];
@@ -361,8 +356,6 @@ extern s32 WorldMapFindStepDirection(s32 *, s32 *, s32);
 extern void WorldMapFindZoneAtPosition(void *, s32, s32, u8 *, u8 *);
 extern s32 WorldMapSelectAreaAtPosition(void *, s32);
 extern void WorldMapQueueZoneEntry(s32, s32 *, s32, s32);
-extern void WorldMapAddShadow(s16, s32 *);
-extern void WorldMapInitEncounterTimers(void);
 extern s32 WorldMapMoveActorTowardTarget(WorldMapPlayer *pPlayer);
 extern void WorldMapBuildDirectionFromPositions(s32 *, s32 *, u32 *, s16 *);
 extern void WorldMapPlayBgmFromBuffer(s32, s32);
@@ -390,9 +383,7 @@ extern s16 g_WorldMapVehicleRoute2Z[];
 
 extern s32 WorldMapUpdateSlotTurnAndPressEntry(WorldMapPlayer *pPlayer);
 extern s32 WorldMapUpdateFlightControls(WorldMapPlayer *pPlayer);
-extern void WorldMapUpdateEncounterTimers(void);
 extern s32 g_WorldMapTpageAbr;
-extern s32 g_WorldMapFadeStep;
 
 typedef struct {
     /* 0x00 */ VECTOR pos;

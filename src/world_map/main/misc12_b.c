@@ -40,16 +40,12 @@ extern s16 g_WorldMapAreaId;
 extern u8 g_WorldMapZoneProximity;
 extern WorldMapRect *g_WorldMapAreaRect;
 extern u32 g_WorldMapZoneAreaRects[3];
-extern u16 g_WorldMapZone15AreaId;
-extern u32 g_WorldMapZone16AreaRect[3];
-extern u16 g_WorldMapZone16AreaId;
 extern u16 g_WorldMapPad1Held;
 extern s32 g_WorldMapL2R2Pressed;
 extern s32 g_WorldMapL2R2PressedLast;
 extern s32 g_WorldMapL2R2PressEdge;
 extern s32 g_WorldMapScreenCenterY;
 extern s32 g_WorldMapMode;
-extern s32 g_WorldMapSceneId;
 extern s32 g_WorldMapPlayerRotation;
 extern s32 g_WorldMapQueuedCharacterCount;
 extern s32 WorldMapGetTilePlaneHeight(s32 x, s32 z);
@@ -60,7 +56,6 @@ extern s16 g_WorldMapCameraPathAnglesMode7[];
 extern s16 g_WorldMapCameraPathHeightsModes1To5[];
 extern s16 g_WorldMapCameraPathHeightsMode7[];
 extern s32 g_WorldMapRotationMatrixValid;
-extern s32 WorldMapSelectCameraHeightLevel(s32 nLimit, u16 *pIn, s16 *pOfs);
 
 typedef struct {
     /* 0x00 */ u8 pad0[0x4];
@@ -1028,7 +1023,6 @@ typedef struct {
 
 extern WorldMapRenderContext *g_WorldMapRenderContext;
 extern s32 g_WorldMapPrimPacketIndex;
-extern s32 g_WorldMapFadeStep;
 extern s32 g_WorldMapFadeActive;
 // Address taken as array decay in the fade-rect update (&symbol folds to the %hi/%lo macro
 // form; the decayed array stays in a register).

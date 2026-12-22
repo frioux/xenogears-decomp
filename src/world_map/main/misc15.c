@@ -105,8 +105,6 @@ extern void *g_WorldMapTileCellPointers[];
 extern MATRIX g_WorldMapIdentityMatrix;
 extern MATRIX g_WorldMapGridMatrix;
 extern u32 g_WorldMapTileCellPointersLast[];
-extern s32 g_WorldMapWaveAngle;
-extern s32 g_WorldMapWavePhase;
 extern u8 *g_WorldMapTilePrimBuffer;
 extern u8 *g_WorldMapTilePrimBufferCopy;
 extern s32 g_WorldMapLoadQueueHead;
@@ -612,7 +610,6 @@ void WorldMapInitTilePrimBuffers(void) {
 
 extern void *LZSSHeapDecompress(void *pCompressedData, int flags);
 extern void ModelLoadTextureBlock(void *pBlock);
-extern void WorldMapBuildFadedCluts(u8 *pSrc, u8 *pDst, s32 count, u8 *pFactors);
 
 extern u8 *g_WorldMapTexturePackData;
 extern u8 g_WorldMapColorFactors[];

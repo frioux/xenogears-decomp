@@ -73,8 +73,6 @@ extern s32 g_WorldMapTileColumns;
 extern s32 g_WorldMapTileRows;
 
 extern WorldMapMisc16TblEntry D_800523F0[];
-extern s32 g_WorldMapWavePhase;
-extern s32 g_WorldMapWaveAngle;
 
 void WorldMapComputeClipPlaneVectors(void) {
     OuterProduct0(&g_WorldMapClipPlaneDirXNeg, &g_WorldMapClipPlaneAxisY, &g_WorldMapClipPlaneXZ0);

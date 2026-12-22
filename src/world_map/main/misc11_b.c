@@ -94,7 +94,6 @@ extern WorldMapSprite *SpriteAllocFromAnimFile(void *, s16, s16, s16, s16, s16);
 extern void SpritePlayAnimation(void *, s32);
 extern void SpriteSetScale(void *, s16);
 extern void WorldMapBuildDirectionFromPositions(WorldMapPos *, WorldMapPos *, s32 *, s16 *);
-extern void WorldMapAddShadow(s16, s32 *);
 extern s32 WorldMapStartSlot(s32, s32);
 extern void WorldMapUpdateSpriteGroupFromActor(s32, WorldMapActor *, WorldMapScreenPos *);
 extern s32 WorldMapMoveActorTowardTarget(WorldMapActor *);

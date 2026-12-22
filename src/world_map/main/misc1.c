@@ -149,7 +149,6 @@ extern u8 g_WorldMapMode4AreaRect[];
 extern s32 g_WorldMapL2R2PressEdge;
 extern s32 g_WorldMapFadeActive;
 extern s32 g_WorldMapMode4EntryTriggered;
-extern s32 g_WorldMapExpiredEncounterTimerCount;
 extern s32 g_WorldMapMode;
 extern s32 g_WorldMapScreenCenterY;
 extern s16 g_WorldMapAreaId;
@@ -202,7 +201,6 @@ extern WorldMapSceneHandlers g_WorldMapSceneHandlers[];
 extern s32 g_WorldMapInitModeIndex;
 extern s32 g_WorldMapExitFlag;
 extern s32 g_WorldMapMapIndex;
-extern s32 g_WorldMapSceneId;
 extern s32 g_WorldMapAreaIndex;
 extern u16 g_WorldMapWaypointTileX[8];
 extern u16 g_WorldMapWaypointTileZ[8];
@@ -511,12 +509,10 @@ int WorldMapModeInitNop(void) {
 
 extern s32 g_WorldMapRotationMatrixValid;
 extern s16 g_WorldMapGridWrapFlags;
-extern s32 g_WorldMapWaveAngle;
 
 extern void WorldMapBuildRotationMatrix(s32* p);
 extern void WorldMapBuildViewMatrix(s32* p);
 extern void WorldMapEmitSpriteTrailEntries(void);
-extern void WorldMapDrawTrailEntries(void);
 extern void WorldMapDrawSlotSprites(void);
 extern void WorldMapDrawGridTiles(void);
 extern void WorldMapDrawShadows(void);
@@ -524,11 +520,8 @@ extern void WorldMapDrawSpriteSets(void);
 extern void WorldMapUpdateGridOrigin(s32* p);
 extern void WorldMapBuildTileIdGrid(s32* p);
 extern void WorldMapWaitForLoadSlotFree(void);
-extern void WorldMapUpdateGridCells(void);
 extern void WorldMapClipGridCells(s32* p);
 extern void WorldMapDrawTerrain(u_long* pOt0, u_long* pOt1, s32* pState);
-extern void WorldMapDrawSky(void);
-extern void WorldMapDrawBackdrop(void);
 extern void func_80086798(void);
 extern void WorldMapDrawMinimap(void);
 
@@ -758,7 +751,6 @@ void WorldMapLoadSedsBank(void) {
 extern MATRIX g_WorldMapIdentityMatrix;
 extern MATRIX g_WorldMapModeMatrix;
 extern s32 g_WorldMapTpageAbr;
-extern s32 g_WorldMapFadeStep;
 extern s32 g_WorldMapMode4EntryTriggered;
 extern s32 g_WorldMapL2R2Pressed;
 extern s32 g_WorldMapL2R2PressedLast;
@@ -802,15 +794,12 @@ extern void WorldMapLoadState(void);
 extern void WorldMapSyncGearRideActors(void);
 extern void WorldMapLoadTextureClut(void);
 extern void WorldMapLoadClutAndTpageIds(void);
-extern void WorldMapInitBackdropPrims(void);
 extern void WorldMapInitMinimapPrims(void);
 extern void WorldMapRelocateMapEntryOffsets(void);
 extern void GfxAllocateWorkBuffers(s32 size, s32 flags);
 extern void WorldMapAllocShadowBuffers(void);
-extern void WorldMapAllocCloudBuffers(void);
 extern void WorldMapInitTileAnimEntries(void);
 extern void WorldMapInitFrameAnimEntries(void);
-extern void WorldMapSetupSkyPrims(void);
 extern void WorldMapInitSpriteGroupTables(void);
 extern void* SoundLoadWdsFile(void* pBuffer, s32 arg1);
 extern void WorldMapSetGridPosition(void* pPosition);
@@ -825,10 +814,7 @@ extern void SoundReloadAudioManagerSamples(void* pManager, s32 volume, s32 arg2)
 extern void WorldMapInitSpriteGroupSprites(s32 arg0, s32 arg1, s32 arg2);
 extern void WorldMapInitTilePrimBuffers(void);
 extern void WorldMapInitPrimTemplateBuffers(void);
-extern void WorldMapAllocCloudPrimBuffers(void);
 extern void WorldMapAllocSpritePrimBuffers(void);
-extern void WorldMapInitEncounterTimers(void);
-extern void WorldMapMoveClouds(void);
 extern void WorldMapSetSlotEnterHandler(WorldMapSlotHandler pHandler, s32 index);
 extern void WorldMapAddSlot(WorldMapSlotHandler pEnterHandler, WorldMapSlotHandler pUpdateHandler);
 
@@ -1043,8 +1029,6 @@ extern void WorldMapFreeMode4AreaNameString(void);
 extern void WorldMapFreeSpriteSets(void);
 extern void WorldMapFreeSpritePrimBuffers(void);
 extern void GfxFreeWorkBuffers(void);
-extern void WorldMapFreeCloudBuffers(void);
-extern void WorldMapFreeCloudPrimBuffers(void);
 extern void WorldMapFreeShadowBuffers(void);
 extern void WorldMapFreeTileAnimEntries(void);
 extern void WorldMapFreeFrameAnimEntries(void);
@@ -1857,7 +1841,6 @@ void WorldMapDrawMinimap(void) {
 extern void* g_WorldMapShadows;
 extern void* g_WorldMapShadowPrims;
 extern void* g_WorldMapShadowPrimsCopy;
-extern s32 g_WorldMapShadowCount;
 
 typedef struct {
     /* 0x0 */ s16 x;
