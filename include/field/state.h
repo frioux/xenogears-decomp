@@ -3,6 +3,7 @@
 
 #include "field/main.h"
 #include "field/actor.h"
+#include "psyq/libgte.h"
 
 #define FIELD_MODEL_SLOT_COUNT 4
 #define FIELD_MOTION_SLOT_COUNT 3
@@ -57,9 +58,8 @@ typedef struct {
     /* 0x070 */ s16 modelAnimationIds[FIELD_MODEL_SLOT_COUNT];
     /* 0x078 */ SVECTOR modelSlotVectors[FIELD_MODEL_SLOT_COUNT];
     /* 0x098 */ s32 modelSlotScales[FIELD_MODEL_SLOT_COUNT]; // The model's own scale, 0x1000 is 1.0
-    /* 0x0A8 */ SVEC lightMatrix[4];        // The GTE light matrix for the gear models, a direction per row
-    /* 0x0C0 */ undefined8 padC0[0x8];     // The rest of the MATRIX
-    /* 0x0C8 */ s16 lightColorMatrix[16];  // The GTE light color matrix, a light per column
+    /* 0x0A8 */ MATRIX lightMatrix;        // The GTE light matrix for the gear models, a direction per row
+    /* 0x0C8 */ MATRIX lightColorMatrix;   // The GTE light color matrix, a light per column
     /* 0x0E8 */ u8 backgroundR;
     /* 0x0E9 */ u8 backgroundG;
     /* 0x0EA */ u8 backgroundB;

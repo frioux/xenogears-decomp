@@ -566,7 +566,7 @@ extern void FieldCreateActorSprites(void);
 extern void func_802812A4(void);
 extern void FieldLoadTIM(u_long* pTimData);
 extern void FieldInitTableQuad(Quad* pPart, int x, int y, int tex);
-extern void FieldSetMatrix(s16* pOut, int x0, int x1, int x2, int x3, int x4, int x5, int x6, int x7, int x8);
+extern void FieldSetMatrix(MATRIX* pOut, int x0, int x1, int x2, int x3, int x4, int x5, int x6, int x7, int x8);
 extern void GfxLoadClutsAccelerated(u8* pData, int x, u16 y);
 extern void GfxAllocateWorkBuffers(int workBufferSize, unsigned int allocFlag);
 extern void WorkListsReset(void);
@@ -825,8 +825,8 @@ void FieldLoad(void) {
     GfxAllocateWorkBuffers(0x3C00, 0);
     WorkListsReset();
     HeapChangeCurrentUser(8, 0);
-    FieldSetMatrix(g_FieldLightColorMatrix, 0x800, 0, 0, 0x800, 0, 0, 0x800, 0, 0);
-    FieldSetMatrix((s16*)g_FieldState.lightMatrix, 0x1F8, -0xFC1, -0x1F8, 0, 0, 0, 0, 0, 0);
+    FieldSetMatrix(&g_FieldLightColorMatrix, 0x800, 0, 0, 0x800, 0, 0, 0x800, 0, 0);
+    FieldSetMatrix(&g_FieldState.lightMatrix, 0x1F8, -0xFC1, -0x1F8, 0, 0, 0, 0, 0, 0);
 
     g_FieldBackgroundR = g_FieldBackgroundG = g_FieldBackgroundB = 0x1E;
     g_FieldPanorama.config.panoramaWidth = 0x140;

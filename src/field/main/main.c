@@ -98,16 +98,16 @@ void FieldUpdateDeltaTime(void) {
     g_FrameDeltaTime = Vsync(1);
 }
 
-void FieldSetMatrix(s16* pOut, int x0, int x1, int x2, int x3, int x4, int x5, int x6, int x7, int x8) {
-    pOut[0] = x0;
-    pOut[1] = x1;
-    pOut[2] = x2;
-    pOut[3] = x3;
-    pOut[4] = x4;
-    pOut[5] = x5;
-    pOut[6] = x6;
-    pOut[7] = x7;
-    pOut[8] = x8;
+void FieldSetMatrix(MATRIX* pOut, int x0, int x1, int x2, int x3, int x4, int x5, int x6, int x7, int x8) {
+    pOut->m[0][0] = x0;
+    pOut->m[0][1] = x1;
+    pOut->m[0][2] = x2;
+    pOut->m[1][0] = x3;
+    pOut->m[1][1] = x4;
+    pOut->m[1][2] = x5;
+    pOut->m[2][0] = x6;
+    pOut->m[2][1] = x7;
+    pOut->m[2][2] = x8;
 }
 
 extern s32 g_FieldActorModelSlotDataBuffers[];
@@ -182,7 +182,7 @@ void FieldCreateStreamedObjectModels(void) {
         FieldWaitForArchiveSync();
         FieldRenderSyncAndFlush();
         func_801E738C(g_FieldGearObjectCapacity);
-        D_801E8644 = (s32*)g_FieldLightColorMatrix;
+        D_801E8644 = (s32*)&g_FieldLightColorMatrix;
         SetBackColor(g_FieldBackgroundR, g_FieldBackgroundG, g_FieldBackgroundB);
         for (i = 0; i < g_FieldActorModelSlotCount; i++) {
             pVector = &g_FieldState.modelSlotVectors[i];
