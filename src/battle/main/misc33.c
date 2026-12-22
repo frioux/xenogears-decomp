@@ -116,7 +116,7 @@ typedef struct {
     /* 0x10 */ u16 z;
     /* 0x12 */ u8 unk12[0xA];
 } BattleSpriteSensorRow; // Size: 0x1C
-extern BattleActorSprite *g_BattleActorList;
+extern BattleActorSprite *g_BattleActorList[];
 extern u8 g_BattleBlockingEffectActive;
 extern s16 g_BattleDigitTextureIds[];
 extern s32 g_BattleColorMode;
@@ -919,36 +919,33 @@ void BattleFreeSoundSeds(void) {
     }
 }
 
+static inline s32 BattleSpriteGetSlot(BattleActorSprite *pSprite) {
+    s32 high = ((SpriteBitsView *)pSprite)->unkA8_30;
+    s32 low = ((SpriteBitsView *)pSprite)->unkAC_0 << 2;
+
+    return low | high;
+}
+
 void BattleCollectRowActorsAndLinkTarget(BattleActorSprite *p) {
-    BattleActorSprite *pLast;
-    BattleActorSprite *pFirst;
-    BattleMisc33State *pState;
+    BattleActorSprite *pTarget;
     u8 *pBase;
-    s16 count;
-    u32 dir;
-    u32 partKey;
+    s32 slot;
 
     pBase = g_BattleStateWork;
     g_BattleActorSlotMask = ((BattleCommandQueueRow *)(pBase + g_BattleCommandRowIndex * 0x48))->slotMask;
-    count = BattleCollectMaskedSlotActors(((BattleCommandQueueRow *)(pBase + g_BattleCommandRowIndex * 0x48))->slotMask, (void **)&g_BattleActorList, (s32)p);
-    g_BattleActorListCount = count;
-    if (count == 0) {
-        g_BattleActorList = p;
+    g_BattleActorListCount = BattleCollectMaskedSlotActors(((BattleCommandQueueRow *)(pBase + g_BattleCommandRowIndex * 0x48))->slotMask, (void **)g_BattleActorList, (s32)p);
+    if (g_BattleActorListCount == 0) {
+        g_BattleActorList[0] = p;
     }
-    pLast = g_BattleActorList;
-    pState = g_BattleState;
-    p->pTargetSprite = pLast;
-    pLast->pTargetSprite = p;
-    do { } while (0);
-    pFirst = *(BattleActorSprite *volatile *)&g_BattleActorList;
-    dir = pLast->flags_0xA8 >> 30;
-    partKey = ((pLast->flags.word & 3) << 2) | dir;
-    do { } while (0);
-    pState->pTargetSprite = pFirst;
-    pState->partKey = partKey;
+    pTarget = g_BattleActorList[0];
+    p->pTargetSprite = pTarget;
+    pTarget->pTargetSprite = p;
+    slot = BattleSpriteGetSlot(pTarget);
+    g_BattleState->pTargetSprite = g_BattleActorList[0];
+    g_BattleState->partKey = slot;
     func_800223B0(p, BattleAngleToPoint(p, p->pTargetSprite));
-    if (pLast->flags.sbytes[3] != 0x15) {
-        func_800223B0(pLast, BattleAngleToPoint(p->pTargetSprite, p));
+    if (pTarget->flags.sbytes[3] != 0x15) {
+        func_800223B0(pTarget, BattleAngleToPoint(p->pTargetSprite, p));
     }
 }
 
