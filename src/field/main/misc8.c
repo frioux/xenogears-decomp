@@ -972,79 +972,13 @@ extern s16 g_FieldPlayerActorPartySlot;
 //    (this function alone -O3 90.1, -G0 no change, 2.7.2-cdk 93.99, 2.6.0 93.29) and
 //    2.6.0 drops seven already-matched unit functions, so no preset lead. */
 /* R542b 89.40% (1644 bytes / 411 insns; retail 1636 / 409) - supersedes the
-//    R542 note below, which measured 88.19 with the same body minus the last edit.
-//    (3) 88.19 -> 89.40: the step+normal group (the last six 'lui at,%hi(D_800B1520)
-//    / addu at,at,v0 / lw %lo(at)' sites, +6 insns) now goes through a pointer local
-//    'FieldActorRenderPacket* pRing = g_FieldSpriteUpdateRing;' assigned once before the loop,
-//    which makes cc1 keep the table base in a callee-saved register and emit retail's
-//    5-insn 'sll/addu/sll/addu reg,reg,base/lw reg,<disp>' sequence. The only form
-//    difference left there is the displacement split: retail la's the ADDRESS
-//    D_800B1520 (= g_FieldSpriteUpdateRing+0x30) and stores at 0/4/8, this body holds the table
-//    base and loads at 0x30/0x34/0x38 - same effective address, different immediate,
-//    so objdiff can never read 100 on those six even when everything else matches.
-//    Remaining: exactly 2 excess instructions, plus register/ordering diffs (retail
-//    pFieldActor in s4 / pActorData in s0 copied in the guards' delay slots; retail's
-//    curWalkmeshTriMaterial (0x14) load sits before the moveInProgress test; frame 0x60
-//    vs 0x58; the 'curAnimationId == 6' arm is a 'beq' to a block retail placed after
-//    the other arm where ours is a 'bne' over it; retail compares
-//    g_FieldPartyMoveInProgress against an inline 'ori t1,zero,0x1' where ours spends
-//    a callee-saved s8 on the constant). Preset screens unchanged from R432 (Default
-//    is the unit's preset; 2.6.0 drops seven matched neighbours). */
-// R549 91.60% (1608 bytes / 402 insns; retail 1636 / 409). NEW since R542b: the position block was +6 insns, not a register tie - retail calls each 't[i] << 16' ONCE into a temp and stores the product twice ('lw v0,t[0] / sll / sw v0,sprite.x / sw v0,actor.vx'), while the field-expression form reloads t[0] after the sprite store because pSpriteData->position may alias pFieldActor->transformMatrix. Three s32 temps (positionX/Y/Z) closed 6 insns and +2.20 points. Parked body is that one.
-//    The 6 step+normal sites are now the ONLY size residual and they are two different shapes: RETAIL HOISTS the normal base (preheader 'lui/addiu s8,D_800B1520' = &g_FieldSpriteUpdateRing[0].normal, then 'addu v0,v0,s8 / lw 0/4/8(v0)') and FORMS the step base inline once per iteration ('lui t1,%hi(D_800B1510); addiu' after the first index load, then 'addu v0,v0,t1 / lw 0/4/8'), because s8 is the last free callee-saved register. The parked 'FieldActorRenderPacket* pRing' local reproduces the hoisted 2-insn form but with base g_FieldSpriteUpdateRing and displacements 0x30/0x34/0x38 for the normals and 0x20/0x24/0x28 for the steps, which never links.
-//    MEASURED this round on that body: (a) 'u8* pRingNormal = (u8*)g_FieldSpriteUpdateRing + 0x30;' + '*(s32*)(pRingNormal + idx*sizeof(...))' gives retail's EXACT normal group ('addu v0,v0,s8 / lw 0x0/0x4/0x8(v0)', reloc g_FieldSpriteUpdateRing+0x30) but costs the pRingSteps; (b) the step group as 'IVEC3* p = &g_FieldSpriteUpdateRing[idx].step' reads the volatile index ONCE and shares the whole element address (392 insns, 88.27); (c) the step group as three plain 'g_FieldSpriteUpdateRing[idx].step.x/y/z' re-reads the index per access (retail's) but cc1 emits the $at form per access ('lui at,%hi(g_FieldSpriteUpdateRing+0x20); addu at,at,v0; lw %lo(at)') instead of hoisting the symbol part into t1 - 405 insns / 1620 bytes / 90.85, so the combined body (a)+(c) measures 90.85 and the pRing body 91.60 stays the best.
-//    Still unexplained vs retail: retail loads ringFlags ('lw a2,%lo(g_FieldSpriteUpdateRing)(at)') BEFORE the g_FieldPartyMoveInProgress lbu and hoists curWalkmeshTriMaterial (0x14) above the test; the parked body has those two in the other order. Preset screens re-run this round: Default 91.60 is best, cdk drops ~30 already-matched unit functions (FieldFreeActorData 98.65, FieldActorGetWalkmeshTriMaterial 65.77, FieldUpdateActorMovement 94.67...), so no unit switch.
-// R632 park lane, NEW BEST 93.59% (1616 bytes / 404 insns; retail 1636 / 409). Two edits over R549's 91.60 bought 1.99 points:
-//    (1) THE PARK WAS READING THE WRONG GLOBAL: retail tests g_FieldPlayerWalkForced (0x800B21CF, lbu) where the old body read g_FieldPartyMoveInProgress (0x800B21CC) - two different bytes. Fixed, and its extern (u8) is now declared above the stub.
-//    (2) retail loads pActorData->curWalkmeshTriMaterial (lw a0,0x14(s0)) BETWEEN the moveForced lbu and the bne, i.e. before the branch: hoisting it into a local ('walkmeshTriMaterial = pActorData->curWalkmeshTriMaterial;' right after the ringFlags read) reproduces that and 91.60 -> 93.52 on its own. Those two edits also cut the differing lines 243 -> 223.
-//    (3) 93.52 -> 93.59 (1616 bytes, +8 over the typed form, 205 lines): the step group spelled as an ADDRESS-OF ('*(s32*)&g_FieldSpriteUpdateRing[idx].step.x/.y/.z') makes cc1 compute the address instead of folding the displacement, so it emits retail's inline 'lui t1,%hi(D_800B1510); addiu t1' form - but ONCE PER ACCESS (addends 0x20/0x24/0x28 are three different constant expressions) where retail CSEs ONE la of sym+0x20 and uses lw 0/4/8, so it is still 5 insns short and the allocator moves pFieldActor from s1 to s4.
-//    MEASURED this round and worse: the same address-of idea with ONE shared constant base ('((IVEC3*)((u8*)&g_FieldSpriteUpdateRing[0].step + idx*0x48))->x/y/z' three times, 405 insns) 92.71 / 264 lines; a 'u8* pStep = (u8*)&g_FieldSpriteUpdateRing[0].step;' local + word stores 90.51 (gcc hoists the la and the reversed store order kills it); the typed 'pRing[idx].step.x' form (realistic C, 1608 bytes) 93.52.
-//    WHAT REMAINS is one unresolved shape plus allocation: retail's normal group is 2 insns/access off a PREHEADER la of sym+0x30 in fp (this body: 2 insns/access off s7 = g_FieldSpriteUpdateRing with disp 0x30/0x34/0x38, so equivalent) but its step group is 2 insns/access off ONE per-iteration la of sym+0x20 in t1, and no spelling found yet produces one shared constant base with per-access index re-evaluation. The buddy function func_80081C54 (same ring, write direction) has the mirror-image park at 93.17.
-// R665 93.59% (1616 bytes / 404 insns; retail 1636 / 409) - unchanged from R632 after unpark+re-measure. The whole 5-insn deficit is now located exactly, and it is two retail-only address forms, not a spelling of a load: (a) +3 in the prologue block - retail emits 'addiu sp,sp,-96 / lui v1 / addiu v1,%lo(g_FieldPlayerActorPartySlot) / <10 saves> / lh v0,0(v1) / nop / beqz / nop', i.e. a real la into a register plus both delay-slot nops, while this body gets the maspsx macro form 'lui v0 / lh v0,0(v0)' scheduled ABOVE the frame adjust with the saves filling both slots; measured this round: taking the address into a source pointer ('FieldPlayerActorPartySlotView* pPartySlot = &g_FieldPlayerActorPartySlot; if (pPartySlot->value != 0)') is BYTE-IDENTICAL to the field form (cc1 folds it back to the symbolic MEM), 93.59 / 404 / 1616; (b) +2 in the step group - retail la's D_800B1510 (ring+0x20) into t1 ONCE per iteration because fp is its last callee-saved register and holds ring+0x30 (the normal base), while this body holds the whole table base in s8 so both groups are 2 insns/access off displacements. Getting (b) needs TWO base registers to be live so one is rematerialised, which no measured spelling does (R632: address-of forms 90.85-93.52, shared-constant-base 92.71).
-// R674 94.02% (1612 bytes / 403 insns; retail 1636 / 409) - NEW BEST, +0.43 over the R665 93.59. TWO edits:
-//    (1) A SECOND ring base pointer split the two IVEC3 groups so each gets the address form retail uses: 'u8* pRingNormal = (u8*)&g_FieldSpriteUpdateRing[0].normal;' before the loop and 'u8* pRingStep = (u8*)&g_FieldSpriteUpdateRing[0].step;' + '*(s32*)(pRingStep + g_FieldSpriteUpdateIndex[partyId] * sizeof(FieldActorRenderPacket) + 0/4/8)' for the steps, with the 'pRing' whole-table local deleted so only one base competes for a callee-saved slot. Both groups are now INSTRUCTION-IDENTICAL to retail: preheader 'lui/addiu s8,%hi(g_FieldSpriteUpdateRing)+48' + 'addu v0,v0,s8' + 'lw 0/4/8' for the normals, and ONE in-loop 'lui/addiu t1,%hi(g_FieldSpriteUpdateRing)+32' reused by all three step accesses (retail's t1 = D_800B1510). The only residue there is the symbol spelling (retail names D_800B15xx, this body says base+disp), which diff_func folds.
-//    (2) SEMANTIC FIX: the forced-walk arm stores to g_FieldSpriteUpdateIndex[PARTYID], not [0] - retail loads index[0] ('lw v0,0x0(s6)') and stores through s1, which is &g_FieldSpriteUpdateIndex[partyId] (formed at the 'addu s1,v0,s6' after FieldCharacterIdToPartyId and unchanged until then), i.e. 'index[partyId] = (index[0] + 1) & 0x1F;'. The old body was wrong code.
-//    WHAT REMAINS, all compiler-side, 6 insns: (a) +3 prologue - retail emits a real 'la v1,%hi/%lo(g_FieldPlayerActorPartySlot)' (lui+addiu) then 'lh v0,0(v1) / nop / beqz / nop', this body gets the maspsx macro form 'lui v0 / lh v0,%lo(v0)' scheduled above the frame adjust with the saves filling both delay slots; re-measured this round: the (s16*)&global pointer spelling is folded back to the macro form (byte-identical), and a 'FieldPlayerActorPartySlotView*' pointer was already measured identical in R665, so no source spelling takes the address. (b) +2 - retail spends 'move s4,a2' (first loop) and 'move s4,a2' + 'lw s3,4(s4)' (second loop) because one value gets two pseudos; this body folds pFieldActor straight into the register it keeps, one insn shorter per loop. Both are allocator/scheduler outcomes, not spellings.
-//    Also still differing and NOT size: the 'curAnimationId == 6 arm' layout (retail 'beq' to a block placed after the other arm, this body 'bne' over an inlined arm - same 4 insns, R542 measured it as block order) and pFieldActor/pSpriteData colouring (retail s4/s3, this body s1/s4).
-// PARKED R685 94.02% (1612 bytes / 403 insns; retail 1636 / 409). SEMANTIC FIX this round, score unchanged: the arm-2 == test does NOT run on the forced-walk path. Retail's walkForced==1 arm is 'lw index0 / addiu / andi 0x1F / j .L8008191C / sw v0,0(s1)' - it jumps straight to the ringFlags&0x800 set/clear arm ('.L8008191C: andi v0,a2,0x800'), SKIPPING 'if (index[partyId] == index[0]) { ...; continue; }'. The R674 body had that arm falling into the == test (its j went to .L800818C8-equivalent) and cc1 then reused the delay-slot 'andi v0,a2,0x800' at the bne for the tail test, so the object carried ONE andi where retail has two. Spelling the walkForced arm as if/else with the whole 'if (!(ringFlags & 0x800)) {...}' block AND the == test nested inside the else is retail's CFG exactly, and the object now has retail's two andi (the second lands in the j delay slot where retail puts the 'sw', so the count is unchanged: 403 / 1612).
-// R726 94.74% (1620 bytes / 405 insns; retail 1636 / 409) - NEW BEST, +0.72 over the R674/R685
-//    94.02, differing lines 250 -> 160, and the register allocation now matches retail exactly
-//    (a2 = the guard address temp, s4 = the walker, s0 = pActorData, s3 = pSpriteData).
-//    THE TWO MISSING COPIES WERE A TWO-VARIABLE SOURCE: retail copies the iteration address into
-//    the callee-saved walker with a real insn (loop 1: move s4,a2 after the bnez; loop 2:
-//    move s4,a2 IN the bnez delay slot) because its guards read the actor through one pseudo and
-//    the body carries another one across the calls. Spelling loop 1/2 with a guard-only local
-//    (pLoopActor = (FieldActor*)(i * sizeof(FieldActor) + (int)g_FieldActors); for the three
-//    continue guards, then pFieldActor = pLoopActor; before pActorData/pSpriteData) gives both
-//    moves: 94.02 -> 94.74, 1612 -> 1620 bytes, +2 insns. Every earlier single-variable form
-//    folded the pair into one pseudo and was one insn short per loop. pLoopActor is multi-def
-//    (both loops define it), which is why copy propagation keeps the assignment.
-//    RESIDUAL, 4 insns, both reorg/address-form, both re-measured this round:
-//    (a) +3 prologue: retail emits a real la (lui v1 / addiu v1,%lo(g_FieldPlayerActorPartySlot))
-//        then lh v0,0(v1) / nop / beqz / nop AFTER the ten saves, while this body gets the maspsx
-//        folded form lui v0 / lh v0,%lo(v0) scheduled ABOVE the frame adjust with the saves
-//        filling both slots. MEASURED DEAD this round: an unbounded array extern
-//        (extern s16 g_FieldPlayerActorPartySlot[]; then g_FieldPlayerActorPartySlot[0]) is
-//        BYTE-IDENTICAL - a single-use read folds through an array decl too, the
-//        k-unbounded-array-extern lever needs the address to be a VALUE, not one load - and
-//        a volatile s16 deref of the symbol also folds AND reads lhu where retail is lh (wrong).
-//    (b) +1 second-loop preheader: retail has lw v0,g_FieldActiveActorCount / nop / blez with
-//        its la of the normal base (s8) after the blez; this body fills that load-delay slot
-//        with the la, one insn shorter. MEASURED: assigning pRingNormal at its first use INSIDE
-//        the loop is 93.40 / 1628 bytes / 407 insns (gcse does not hoist it to retail's place and
-//        the extra live value rotates the s-block), so the la placement is not a source handle either.
-//    Also differing, no size: the three D_800B15xx ring relocations are spelled
-//    g_FieldSpriteUpdateRing+disp (diff_func folds them, objdiff cannot - see R652 (C)), and the
-//    curAnimationId == 6 arm is a beq to a block retail placed after the other arm where this
-//    body is a bne over an inlined arm (block order, same insns). The function CANNOT link:
-//    1620 bytes against retail 1636, all four missing insns in reorg slots.
-// R736 94.74% (1620 bytes / 405 insns; retail 1636 / 409) - re-measured from the R726 body, unchanged. Six rounds (R632/R665/R674/R685/R726/R736) have measured this residual; it is compiler-side. Do not re-brief without a new mechanism.
-//    WHAT REMAINS, 4 insns: (a) +3 prologue - retail is 'addiu sp,-96 / lui v1,%hi(partySlot) / addiu v1,v1,%lo / 10 saves / lh v0,0(v1) / nop / beqz / nop', i.e. cc1 materialised the ADDRESS into a register; this body gets the folded macro form 'lui v0,%hi / lh v0,%lo(v0)' emitted FIRST (before the frame adjust) with the saves filling both delay slots. (b) +1 second-loop preheader - retail reloads g_FieldActiveActorCount and puts the normal-base la after the blez, this body fills that load-delay slot with it.
-//    R736 EVIDENCE THAT (a) IS UPSTREAM OF THE SOURCE SPELLING: build/src/field/main/misc8.c.s (cc1's own output) has 'lh $2,g_FieldPlayerActorPartySlot' as the FIRST instruction of the body, i.e. cc1 emits the bare macro load and maspsx expands it into the 2-instruction folded form; retail's object instead carries a cc1-emitted la pair plus a register-indirect lh. tools/scripts/cc1_probe.sh on this unit's real flags gives the same bare macro for 'if (g != 0)', 's16* p = &g; if (*p != 0)' and 's16 v = g; if (v != 0)', identical under -G8 and -G0, so every source spelling of a HImode global read folds.
-//    R736 NEW SPELLING MEASURED DEAD: the round-474 array-decay alias (extern s16 g_FieldPartySlotAlias[] __asm__("g_FieldPlayerActorPartySlot"); then 'pPartySlot = g_FieldPartySlotAlias; if (*pPartySlot != 0)') is BYTE-IDENTICAL at 94.74 / 1620 / 405 - a single deref copy-propagates back into the symbolic MEM, so the alias lever needs two accesses (it worked on a read-modify-write, not on one load).
-//    R736 PRESET SCREEN, all at or below the current 94.74: gcc-2.7.2-cdk 86.19, gcc-2.6.0 94.72, -O3 94.74, -G0 94.74. try_flags with a --maspsx variant (--expand-li, --aspsx-version=2.56 or 2.67, --dont-force-G0) fails to assemble, so the macro expansion cannot be re-shaped from the assembler flags either.
-//    Also differing, no size: the three D_800B15xx ring relocations are spelled g_FieldSpriteUpdateRing+disp (diff_func folds them, objdiff cannot - R652 (C)), and the curAnimationId == 6 arm is a beq to a block retail placed after the other arm where this body is a bne over an inlined arm.
-//    The function CANNOT LINK at 1620 against retail's 1636: all four missing insns sit in reorg slots.
+
+// PARKED (95.75%, 407 insns against retail 409). Replays the leader's recorded frames for
+// the other party actors. The do-while after pSlot keeps the guard block apart from the
+// prologue. Left: retail forms g_FieldPlayerActorPartySlot's address with la and reads it
+// through the register (ours reads the symbol directly), keeps one more copy of the actor
+// pointer in the second loop, and holds only the normal base (ring+0x30) in a saved
+// register while re-forming the step base (ring+0x20) each iteration (ours the reverse).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_800815F0);
 #else
@@ -1063,8 +997,12 @@ void func_800815F0(void) {
     s32 positionX;
     s32 positionY;
     s32 positionZ;
+    s16* pSlot;
 
-    if (g_FieldPlayerActorPartySlot != 0) {
+    pSlot = &g_FieldPlayerActorPartySlot;
+    do {
+    } while (0);
+    if (*pSlot != 0) {
         for (i = 0; i < g_FieldActiveActorCount; i++) {
             pLoopActor = (FieldActor*)(i * sizeof(FieldActor) + (int)g_FieldActors);
             if (!(pLoopActor->pActorData->scriptFlags.flags & 0x1000000)) {
