@@ -81,11 +81,7 @@ world_map/main/misc11_b	WorldMapInitPartyActor2	volatile-cast	5
 world_map/main/misc11_c	WorldMapInitPartyActor1	volatile-cast	5
 world_map/main/misc11_c	WorldMapInitPartyActorSlot	volatile-cast	2
 world_map/main/misc11_c	WorldMapInitPartyActorTrail	volatile-cast	5
-world_map/main/misc12_b	WorldMapModeInitFadeRect	volatile-cast	12
-world_map/main/misc12_b	WorldMapModeInitSlotPositionAngle	volatile-cast	1
-world_map/main/misc12_b	WorldMapModeUpdateCameraPath	empty-do-while	1
 world_map/main/misc15	WorldMapSetGridPosition	volatile-cast	8
-world_map/main/misc16	WorldMapUpdateSlotGridOrigin	volatile-cast	1
 world_map/main/misc3	WorldMapApproachViewRotation	single-stmt-do-while	1
 world_map/main/misc4	WorldMapInitActorSlotTimer40	single-stmt-do-while	1
 world_map/main/misc5	WorldMapInitActorScrollScale	volatile-cast	1
