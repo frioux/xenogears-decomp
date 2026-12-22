@@ -2259,6 +2259,10 @@ extern u_char g_FieldPartyMoveInProgress;
 // Round 746 park lane re-measured the parked body as-is: 94.08% / 1916 bytes (retail's exact size) / 211 differing lines, so the note above is current and nothing moved. NEW this round: the score is NOT the frame. The no-pad 0x88 body (round 693) keeps retail's slot map for every slot retail references and still reads 94.07% / 219 differing lines, and this round's full diff shows the residual spread over the whole 479 instruction body, not a shifted loop: the PROLOGUE keeps pVec in a call-clobbered t0 in retail (move t0,a0) while our body reads pVec->vx and pVec->vz straight off the parameter register and reloads pPos/pActor from their home slots in a different order; nPos's low half comes back as lh 10(pPos) against retail's lw 8(pPos) plus sra 16, because retail loads the vz word twice instead of narrowing it; and the nStop block stores zero and then one where retail stores one once per path. Those three plus the +8 spill shift are the 211 lines. Nothing new tried this round - the park's own measured-dead list already covers decl order, pad position, gcc 2.6.0 (94.04) and gcc 2.7.2-cdk (85.42), and a fifth spelling of a frame slot no source construct allocates is not worth another run.
 // Round 746 also measured one NEW spelling of the nStop residual and it is dead: writing the flag as one expression, `nStop = (nFlags & 0x400000) != 0 || nMode == 0x80;`, instead of the parked body's `nStop = 0; if ((nFlags & 0x400000) || nMode == 0x80) { nStop = 1; }` pair compiles BYTE-IDENTICALLY - same 1916 bytes, same 94.08%, same 211 differing lines, and build/src/field/main/misc4.c.s still holds `sw zero,96(sp)` before `sw t1,96(sp)` - so cc1 2.7.2 materialises the boolean only one way and retail's one-store-per-path shape is not a source choice. The nStop item stays closed.
 // (exact size; residual is retail's 8th stack slot)
+// Lane s3-f4: 97.37% / 1912 bytes (retail 1916; was 94.08 / 1916). Levers that moved it: the four-local position hoist, 'pOut->vz' written before
+// 'pOut->vy = 0', 'nStop' as if/else (not init-then-override), and case 6 as '< 0 {n1,2} else {n2,4}'. Residual: (1) retail reloads pPos from its spill
+// slot before reading pos->vx where this reads it through a1 (the one missing insn), (2) the two operands of the script-flag '&' load in the opposite
+// order, (3) retail has an unreferenced 8-byte slot above its reload spills; the dead array reproduces the 0x90 frame but below them (+8 offsets).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007BEF4);
 #else
@@ -2278,6 +2282,10 @@ int func_8007BEF4(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
     s32 vA;
     s32 vB;
     s32 vC;
+    s32 posX;
+    s32 movX;
+    s32 posZ;
+    s32 movZ;
     u_long unusedFrame[2];
 
     nTri = pActor->walkmeshTriIds[pActor->walkmeshId];
@@ -2287,20 +2295,25 @@ int func_8007BEF4(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
         goto returnMinusOne;
     }
 
-    nPos = ((pPos->vx >> 16) << 16) + (pPos->vz >> 16);
-    pOut->vx = (pPos->vx + pVec->vx) >> 16;
-    nRef = (pOut->vx << 16) + ((pPos->vz + pVec->vz) >> 16);
-    nFlagMask = 0;
-    pOut->vy = 0;
+    posX = pPos->vx;
+    movX = pVec->vx;
+    posZ = pPos->vz;
+    movZ = pVec->vz;
+    pOut->vx = (posX + movX) >> 16;
+    nRef = (pOut->vx << 16) + ((posZ + movZ) >> 16);
     pOut->vz = (pPos->vz + pVec->vz) >> 16;
+    pOut->vy = 0;
+    nPos = ((posX >> 16) << 16) + (posZ >> 16);
+    nFlagMask = 0;
     if (!((pActor->flags >> (pActor->walkmeshId + 3)) & 1)) {
         nFlagMask = -(g_FieldPartyMoveInProgress < 1);
     }
 
     nFlags = g_FieldWalkmeshMaterialFlags[pTri[nTri].material] & nFlagMask;
-    nStop = 0;
     if ((nFlags & 0x400000) || nMode == 0x80) {
         nStop = 1;
+    } else {
+        nStop = 0;
     }
 
     for (i = 0; i < 0x20; i++) {
@@ -2349,12 +2362,12 @@ int func_8007BEF4(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
             }
             break;
         case 6:
-            if (NormalClip(vC, nRef, nPos) >= 0) {
-                nTri = pTri[nTri].n2;
-                nClip = 4;
-            } else {
+            if (NormalClip(vC, nRef, nPos) < 0) {
                 nTri = pTri[nTri].n1;
                 nClip = 2;
+            } else {
+                nTri = pTri[nTri].n2;
+                nClip = 4;
             }
             break;
         case 7:
