@@ -4,9 +4,7 @@
 #include "field/state.h"
 #include "main/game.h"
 
-// Unsized on purpose: a sized (small data) declaration changes how its address
-// is formed.
-extern s16 g_FieldPartyGearRideSnapshot[];
+extern s16 g_FieldPartyGearRideSnapshot[MAX_PARTY_MEMBERS];
 extern s32 g_FieldPartyActorIndices[MAX_PARTY_MEMBERS];
 extern s32 g_FieldCurActorIndex;
 extern int GameCharacterGetGearID(int characterId);

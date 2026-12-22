@@ -1772,15 +1772,15 @@ void FieldMoveStoredImageToHeap(int nHeapType) {
     }
 }
 
-extern RECT g_FieldStoredImageDest[];
+extern RECT g_FieldStoredImageDest;
 
 void FieldStoreScreenImage(void) {
     if (g_FieldScreenImageStored != 1) {
         g_FieldScreenImageStored = 1;
         HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
         g_FieldStoredImageBuffer = HeapAlloc(sizeof(FieldStoredImage), 0x1);
-        setRECT(&g_FieldStoredImageDest[0], 0x3C0, 0x100, 0x40, 0x100);
-        StoreImage(&g_FieldStoredImageDest[0], g_FieldStoredImageBuffer);
+        setRECT(&g_FieldStoredImageDest, 0x3C0, 0x100, 0x40, 0x100);
+        StoreImage(&g_FieldStoredImageDest, g_FieldStoredImageBuffer);
         DrawSync(0);
     }
 }
@@ -1788,8 +1788,8 @@ void FieldStoreScreenImage(void) {
 void FieldRestoreScreenImage(void) {
     if (g_FieldScreenImageStored != 0) {
         g_FieldScreenImageStored = 0;
-        setRECT(&g_FieldStoredImageDest[0], 0x3C0, 0x100, 0x40, 0x100);
-        LoadImage(&g_FieldStoredImageDest[0], g_FieldStoredImageBuffer);
+        setRECT(&g_FieldStoredImageDest, 0x3C0, 0x100, 0x40, 0x100);
+        LoadImage(&g_FieldStoredImageDest, g_FieldStoredImageBuffer);
         DrawSync(0);
         HeapFree(g_FieldStoredImageBuffer);
     }

@@ -179,7 +179,7 @@ void FieldScriptSetGearStateFlag(void) {
 
 extern s32 g_FieldSourceImageBuffer;
 extern s32 g_FieldFadedImageBuffer;
-extern RECT g_FieldFadedImageRect[];
+extern RECT g_FieldFadedImageRect;
 extern s32 g_FieldScreenRestorePending;
 extern void func_80026F44(s32 count, s32 level, u16* pDst, u16* pSrc);
 
@@ -197,11 +197,11 @@ void FieldScriptRunImageFade(void) {
         h = FieldScriptVMGetArgument(4);
         g_FieldSourceImageBuffer = HeapAlloc(h << 9, 0);
         g_FieldFadedImageBuffer = HeapAlloc(h << 9, 0);
-        g_FieldFadedImageRect[0].x = 0;
-        g_FieldFadedImageRect[0].y = y;
-        g_FieldFadedImageRect[0].w = 0x100;
-        g_FieldFadedImageRect[0].h = h;
-        StoreImage(&g_FieldFadedImageRect[0], (void*)g_FieldSourceImageBuffer);
+        g_FieldFadedImageRect.x = 0;
+        g_FieldFadedImageRect.y = y;
+        g_FieldFadedImageRect.w = 0x100;
+        g_FieldFadedImageRect.h = h;
+        StoreImage(&g_FieldFadedImageRect, (void*)g_FieldSourceImageBuffer);
         g_FieldScriptVMCurActor->scriptInstructionPointer += 6;
         g_FieldScriptVMStopFlag = 1;
         break;
