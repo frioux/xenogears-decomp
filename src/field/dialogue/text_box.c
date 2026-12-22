@@ -51,8 +51,6 @@ void FieldScriptVMHandlerWaitForTextBoxClose(void) {
     g_FieldScriptVMStopFlag = 1;
 }
 
-extern int SystemStringGetStopCode(FieldTextBoxString* pString);
-extern void SystemStringSetColor(FieldTextBoxString* pString, u8 red, u8 green, u8 blue);
 
 #define TEXT_BOX_STRING(index) (&g_FieldTextBoxes[index].string)
 
