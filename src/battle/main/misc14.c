@@ -35,9 +35,9 @@
 #define BATTLE_MENU_EVENT_DEBUG_SLOT 0xC
 #define BATTLE_MENU_EVENT_SELECT 0xD
 #define BATTLE_MENU_EVENT_START 0xE
-// A slot's display value (g_BattleSlotDisplayValue) is clamped at it; the debug key in
+// A slot's stored gauge (BattleSlotMenuStatus.storedGauge) is clamped at it; the debug key in
 // BattlePollMenuEvent sets the first three slots to it.
-#define BATTLE_SLOT_DISPLAY_VALUE_MAX 28
+#define BATTLE_SLOT_STORED_GAUGE_MAX 28
 // The sub-image scroll BattleUpdateImageUpload animates: it steps up to the first of these,
 // then rewinds to the second and counts back down.
 #define BATTLE_UPLOAD_SCROLL_MAX 129
@@ -58,7 +58,7 @@ typedef struct {
     /* 0x0AA */ u8 frameCount; // incremented every update; the upload runs on odd values
     /* 0x0AB */ u8 sizeSteps; // size increment steps accumulated, 1 per frame
     /* 0x0AC */ u8 unkAC;
-    /* 0x0AD */ u8 actorDrawActive; // func_80088B80 returns unless set
+    /* 0x0AD */ u8 actorDrawActive; // BattleDrawGearPanelWanderingCursor returns unless set
     /* 0x0AE */ u8 unkAE[0x1C];
     /* 0x0CA */ u8 slotTimersActive; // set to tick the 0x10 prim pool timers down
     /* 0x0CB */ u8 unkCB[0x4];
@@ -81,17 +81,17 @@ typedef struct {
 // four animation-done flags at 0x15F8 are named here.
 typedef struct {
     /* 0x0000 */ u8 unk0[0x15F8];
-    /* 0x15F8 */ u8 unk15F8; // set while the slot has two counters to step, not one
-    /* 0x15F9 */ u8 unk15F9; // cleared once both of the slot's counters are done
-    /* 0x15FA */ u8 unk15FA; // first counter done
-    /* 0x15FB */ u8 unk15FB; // second counter done
+    /* 0x15F8 */ u8 hasSecondCounter; // set while the slot has two counters to step, not one
+    /* 0x15F9 */ u8 countersRunning; // cleared once both of the slot's counters are done
+    /* 0x15FA */ u8 firstCounterDone; // first counter done
+    /* 0x15FB */ u8 secondCounterDone; // second counter done
 } BattleActorAnimFlags; // Size: 0x15FC (lower bound, the actor continues past it)
 
 extern u16 g_BattleStatusBitMasks[];
 extern u16 g_BattleSlotBitMasks[];
 extern u8 g_BattleDisplayMode;
-extern u8 D_800CCDC4[];
-extern u8 D_800CCDC6[];
+extern u8 g_BattleSlotFuels[];
+extern u8 g_BattleSlotMaxFuels[];
 extern u8 g_BattleValueDigitSpriteIds[];
 extern s32 g_BattleLerpStepsPerFrame;
 extern u8 g_BattleLerpDirX;
@@ -108,16 +108,16 @@ extern u8 g_BattleLerpDone;
 extern BattleActorAnimFlags* D_800D32F8[];
 extern void func_801DF270(void);
 extern void func_801DF4C0(void);
-extern u8 D_800D2C36;
-extern u8 D_800C3CFA[];
+extern u8 g_BattleActionPenaltyPercent;
+extern u8 g_BattleValueDigits[];
 extern u8 D_800CDCB8[];
 extern u8 D_800CDCBC[];
 extern u8 D_800CDCD0[];
 extern u8 D_800CDCD4[];
 extern u8 g_BattleAlternateSpriteFlag;
 extern u16 g_BattleStatusFlags;
-extern u16 D_800D2C3A;
-extern s32 D_800C2054[];
+extern u16 g_BattleActionChanceAmount;
+extern s32 g_BattleCursorWanderDestinations[];
 extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
 extern void BattleSetupLinearMove(s32 arg0, s32 arg1, s32 arg2, s32 arg3);
 extern u16 BattleMaskHasStatusBit(u16 mask, u8 idx);
@@ -134,10 +134,10 @@ extern void BattleDrawSlotSpriteColumns(void);
 extern void BattleBuildFlaggedSlotSpriteColumn(void);
 extern void BattleBuildBlendedSprite(void);
 extern void BattleBuildGrey80BlendSpriteColumnPair(void);
-extern void BattleBuildGrey80BlendSpriteColumn5(void);
-extern void BattleBuildGrey80BlendSpriteColumn6(void);
-extern void BattleBuildGrey80BlendSpriteColumn7(void);
-extern void BattleBuildGrey80BlendSpriteColumn2(void);
+extern void BattleBuildGearAttackDigits(void);
+extern void BattleBuildGearChanceDigits(void);
+extern void BattleBuildGearPenaltyDigits(void);
+extern void BattleBuildGearAgilityDigits(void);
 extern void BattleUpdatePauseMenu(u8 arg0);
 extern void BattleUpdateImageUpload(u8 arg0);
 extern void BattleUpdatePauseAndEffectTimers(u8 arg0);
@@ -175,23 +175,20 @@ typedef struct {
 
 extern BattleCommandQueueTail* g_BattleCommandQueue;
 extern BattleTableEntry g_BattleWorkBlock[];
-extern u8 g_BattleSlotDisplayValue;
 extern BattleMenuEventHistory g_BattleMenuEventHistory;
 extern u8 g_DebugPageIndex;
 extern u8 g_BattleDebugFontLoaded;
-extern u8 D_800D32A8;
-extern u8 D_800D32B0;
 extern void BattlePlaySoundIfEnabled(u8 arg0);
 extern void FontSetExternalBuffer(void* pFont);
 extern void* FontLoadFont(s32 startX, s32 startY, s32 width, s32 height, s32 maxLetters, u32 flags, s32 texpageX, s32 texpageY, s32 clutX, s32 clutY, void* pCompressedFontFile);
-extern u8 D_800C3CF8[];
-extern u8 D_800C3CFB[];
+extern u8 g_BattleGearAttackDigits[];
+extern u8 g_BattleGearChanceDigits[];
 extern u8 g_BattleSceneRunning;
-extern u8 g_BattleCommandCharIndex;
-extern u8 D_800D2C35;
+extern u8 g_BattleGearAttackLevel;
+extern u8 g_BattleActionAgility;
 extern u8 g_BattleCursorScrollState;
 extern s32 g_BattleCursorScrollY;
-extern u16 D_800D2C2A;
+extern u16 g_BattleActionAttackAmount;
 extern void BattleTickSlotCountdowns(void);
 extern void BattlePollMenuEvent(s32 arg0);
 extern void BattleParseNumberToDigits(u32 arg0);
@@ -237,7 +234,7 @@ typedef struct {
 
 #define POS ((BattleColumnPosView*)g_BattleSpriteColumnWork)
 
-void func_80088B80(void) {
+void BattleDrawGearPanelWanderingCursor(void) {
     s32 i;
     s32 j;
     s32 sx;
@@ -252,7 +249,7 @@ void func_80088B80(void) {
     if (g_BattleLerpDone != 0) {
         if ((u8)GameRandomByteRange(0, 0x63) >= 0x60) {
             BattleSetupLinearMove(POS->x, POS->y,
-                D_800C2054[(u8)GameRandomByteRange(0, 4)], D_800C2054[(u8)GameRandomByteRange(0, 4) + 5]);
+                g_BattleCursorWanderDestinations[(u8)GameRandomByteRange(0, 4)], g_BattleCursorWanderDestinations[(u8)GameRandomByteRange(0, 4) + 5]);
         }
     }
     if (g_BattleLerpDone == 0) {
@@ -325,30 +322,30 @@ void BattleBuildFlaggedSlotSpriteColumn(void) {
     *(u16*)(g_BattleSpriteColumnWork + 0x5DA2) = 0;
 }
 void BattleBuildBlendedSprite(void) {
-    s32 arg0;
-    s32 pEntry;
+    s32 spriteId;
+    s32 primOffset;
     s32 i;
 
-    arg0 = 0xA0;
+    spriteId = 0xA0;
     if (g_BattleAlternateSpriteFlag != 0) {
-        arg0 = 0xA1;
+        spriteId = 0xA1;
     }
-    g_BattleSpriteColumnWork[0x5D75] = BattleDrawSpritePackage(arg0, (s32)(g_BattleSpriteColumnWork + 0x3AC0), 0xA0, 0x64);
+    g_BattleSpriteColumnWork[0x5D75] = BattleDrawSpritePackage(spriteId, (s32)(g_BattleSpriteColumnWork + 0x3AC0), 0xA0, 0x64);
     g_BattleSpriteColumnWork[0x5D84] = g_BattlePrimStartIndex;
     for (i = 0; i < g_BattleSpriteColumnWork[0x5D75]; i++) {
-        pEntry = (i * 2 + g_BattleSpriteColumnWork[0x5D84]) * sizeof(POLY_FT4) + 0x3AC0;
-        BattleSetPrimGrey80BlendAdd((u8*)(pEntry + (s32)g_BattleSpriteColumnWork));
+        primOffset = (i * 2 + g_BattleSpriteColumnWork[0x5D84]) * sizeof(POLY_FT4) + 0x3AC0;
+        BattleSetPrimGrey80BlendAdd((u8*)(primOffset + (s32)g_BattleSpriteColumnWork));
     }
 }
 void BattleBuildGrey80BlendSpriteColumnPair(void) {
-    u8 v;
+    u8 attackLevel;
     u8 slotA;
     u8 slotB;
     s32 i;
 
-    v = g_BattleCommandCharIndex;
-    slotA = v - 0x5D;
-    slotB = v - 0x25;
+    attackLevel = g_BattleGearAttackLevel;
+    slotA = attackLevel - 0x5D;
+    slotB = attackLevel - 0x25;
     g_BattleSpriteColumnWork[0x5D77] = BattleDrawSpritePackage(slotA, (s32)(g_BattleSpriteColumnWork + 0x3E80), 0xA0, 0x64);
     g_BattleSpriteColumnWork[0x5D86] = g_BattlePrimStartIndex;
     g_BattleSpriteColumnWork[0x5D7F] = BattleDrawSpritePackage(slotB, (s32)(g_BattleSpriteColumnWork + 0x43D0), 0xA0, 0x64);
@@ -360,18 +357,18 @@ void BattleBuildGrey80BlendSpriteColumnPair(void) {
         BattleSetPrimGrey80BlendSub(g_BattleSpriteColumnWork + ((i * 2 + g_BattleSpriteColumnWork[0x5D8E]) * sizeof(POLY_FT4) + 0x43D0));
     }
 }
-void BattleBuildGrey80BlendSpriteColumn5(void) {
+void BattleBuildGearAttackDigits(void) {
     s32 i = 0;
     s32 pitch = 0x11A << 16;
     s32 off;
     s32 off2;
 
-    BattleParseNumberToDigits(D_800D2C2A);
+    BattleParseNumberToDigits(g_BattleActionAttackAmount);
     while (i < 5) {
-        s32 slot = D_800C3CF8[i++];
-        if (slot != BATTLE_VALUE_DIGIT_NONE) {
+        s32 digit = g_BattleGearAttackDigits[i++];
+        if (digit != BATTLE_VALUE_DIGIT_NONE) {
             off = g_BattleSpriteColumnWork[0x5D78] * BATTLE_SPRITE_PACKAGE_SIZE + 0x4E70;
-            g_BattleSpriteColumnWork[0x5D78] += BattleDrawSpritePackage(slot + BATTLE_VALUE_DIGIT_SPRITE_BASE, (s32)(off + (s32)g_BattleSpriteColumnWork), pitch >> 16, 0x46);
+            g_BattleSpriteColumnWork[0x5D78] += BattleDrawSpritePackage(digit + BATTLE_VALUE_DIGIT_SPRITE_BASE, (s32)(off + (s32)g_BattleSpriteColumnWork), pitch >> 16, 0x46);
             pitch += 0x60000;
         }
     }
@@ -380,7 +377,7 @@ void BattleBuildGrey80BlendSpriteColumn5(void) {
         BattleSetPrimGrey80BlendAdd((u8*)((off2 = (i * 2 + g_BattleSpriteColumnWork[0x5D87]) * sizeof(POLY_FT4) + 0x4E70) + (s32)g_BattleSpriteColumnWork));
     }
 }
-void BattleBuildGrey80BlendSpriteColumn6(void) {
+void BattleBuildGearChanceDigits(void) {
     s32 i;
     s32 n;
     s32 pitch;
@@ -389,16 +386,16 @@ void BattleBuildGrey80BlendSpriteColumn6(void) {
     s32 off2;
 
     columnBase = 0x4FB0;
-    if (g_BattleCommandCharIndex < 4) {
-        BattleParseNumberToDigits(D_800D2C3A);
+    if (g_BattleGearAttackLevel < 4) {
+        BattleParseNumberToDigits(g_BattleActionChanceAmount);
         i = 0;
         n = 0;
         pitch = 0x11A << 16;
         while (i < 2) {
-            s32 slot = D_800C3CFB[i++];
-            if (slot != BATTLE_VALUE_DIGIT_NONE) {
+            s32 digit = g_BattleGearChanceDigits[i++];
+            if (digit != BATTLE_VALUE_DIGIT_NONE) {
                 off = g_BattleSpriteColumnWork[0x5D79] * BATTLE_SPRITE_PACKAGE_SIZE + 0x4FB0;
-                g_BattleSpriteColumnWork[0x5D79] += BattleDrawSpritePackage(slot + BATTLE_VALUE_DIGIT_SPRITE_BASE, (s32)(off + (s32)g_BattleSpriteColumnWork), pitch >> 16, 0x4E);
+                g_BattleSpriteColumnWork[0x5D79] += BattleDrawSpritePackage(digit + BATTLE_VALUE_DIGIT_SPRITE_BASE, (s32)(off + (s32)g_BattleSpriteColumnWork), pitch >> 16, 0x4E);
                 pitch += 0x60000;
                 n++;
             }
@@ -412,7 +409,7 @@ void BattleBuildGrey80BlendSpriteColumn6(void) {
         BattleSetPrimGrey80BlendAdd((u8*)((off2 = (i * 2 + g_BattleSpriteColumnWork[0x5D88]) * sizeof(POLY_FT4) + 0x4FB0) + (s32)g_BattleSpriteColumnWork));
     }
 }
-void BattleBuildGrey80BlendSpriteColumn7(void) {
+void BattleBuildGearPenaltyDigits(void) {
     s32 i = 0;
     s32 columnBase;
     s32 n = 0;
@@ -421,11 +418,11 @@ void BattleBuildGrey80BlendSpriteColumn7(void) {
     s32 off2;
 
     columnBase = 0x50A0;
-    BattleParseNumberToDigits(D_800D2C36);
+    BattleParseNumberToDigits(g_BattleActionPenaltyPercent);
     for (i = 0; i < BATTLE_STATUS_DIGIT_COUNT; i++) {
-        if (D_800C3CFA[i] != BATTLE_VALUE_DIGIT_NONE) {
+        if (g_BattleValueDigits[i] != BATTLE_VALUE_DIGIT_NONE) {
             off = g_BattleSpriteColumnWork[0x5D7A] * BATTLE_SPRITE_PACKAGE_SIZE + 0x50A0;
-            g_BattleSpriteColumnWork[0x5D7A] += BattleDrawSpritePackage(D_800C3CFA[i] + BATTLE_VALUE_DIGIT_SPRITE_BASE, (s32)(off + (s32)g_BattleSpriteColumnWork), pitch >> 16, 0x56);
+            g_BattleSpriteColumnWork[0x5D7A] += BattleDrawSpritePackage(g_BattleValueDigits[i] + BATTLE_VALUE_DIGIT_SPRITE_BASE, (s32)(off + (s32)g_BattleSpriteColumnWork), pitch >> 16, 0x56);
             pitch += 0x60000;
             n++;
         }
@@ -438,18 +435,18 @@ void BattleBuildGrey80BlendSpriteColumn7(void) {
     }
 }
 
-void BattleBuildGrey80BlendSpriteColumn2(void) {
+void BattleBuildGearAgilityDigits(void) {
     s32 i = 0;
     s32 pitch = 0x11A << 16;
     s32 off;
     s32 off2;
 
-    BattleParseNumberToDigits(D_800D2C35);
+    BattleParseNumberToDigits(g_BattleActionAgility);
     while (i < 2) {
-        s32 slot = D_800C3CFB[i++];
-        if (slot != BATTLE_VALUE_DIGIT_NONE) {
+        s32 digit = g_BattleGearChanceDigits[i++];
+        if (digit != BATTLE_VALUE_DIGIT_NONE) {
             off = g_BattleSpriteColumnWork[0x5D7B] * BATTLE_SPRITE_PACKAGE_SIZE + 0x51E0;
-            g_BattleSpriteColumnWork[0x5D7B] += BattleDrawSpritePackage(slot + BATTLE_VALUE_DIGIT_SPRITE_BASE, (s32)(off + (s32)g_BattleSpriteColumnWork), pitch >> 16, 0x5E);
+            g_BattleSpriteColumnWork[0x5D7B] += BattleDrawSpritePackage(digit + BATTLE_VALUE_DIGIT_SPRITE_BASE, (s32)(off + (s32)g_BattleSpriteColumnWork), pitch >> 16, 0x5E);
             pitch += 0x60000;
         }
     }
@@ -459,23 +456,23 @@ void BattleBuildGrey80BlendSpriteColumn2(void) {
     }
 }
 
-void BattleDrawSlotValueDigitColumns(u8 arg0) {
+void BattleBuildGearFuelDigits(u8 slot) {
     s32 i = 0;
     s32 pitch = 0x20 << 16;
 
     g_BattleSpriteColumnWork[0x5D7C] = 0;
-    BattleParseNumberToDigits(*(u16*)(D_800CCDC4 + arg0 * 0x170));
+    BattleParseNumberToDigits(*(u16*)(g_BattleSlotFuels + slot * 0x170));
     while (i < BATTLE_VALUE_DIGIT_COUNT) {
-        s32 slot = g_BattleValueDigitSpriteIds[i++];
-        if (slot != BATTLE_VALUE_DIGIT_NONE) {
+        s32 digit = g_BattleValueDigitSpriteIds[i++];
+        if (digit != BATTLE_VALUE_DIGIT_NONE) {
             s32 off = g_BattleSpriteColumnWork[0x5D7C] * BATTLE_SPRITE_PACKAGE_SIZE + 0x5280;
-            g_BattleSpriteColumnWork[0x5D7C] += BattleDrawSpritePackage(slot + BATTLE_VALUE_DIGIT_SPRITE_BASE, (s32)(off + (s32)g_BattleSpriteColumnWork), pitch >> 16, 0xCC);
+            g_BattleSpriteColumnWork[0x5D7C] += BattleDrawSpritePackage(digit + BATTLE_VALUE_DIGIT_SPRITE_BASE, (s32)(off + (s32)g_BattleSpriteColumnWork), pitch >> 16, 0xCC);
         }
         pitch += 0x80000;
     }
     g_BattleSpriteColumnWork[0x5D8B] = g_BattlePrimStartIndex;
     g_BattleSpriteColumnWork[0x5D7D] = 0;
-    BattleParseNumberToDigits(*(u16*)(D_800CCDC6 + arg0 * 0x170));
+    BattleParseNumberToDigits(*(u16*)(g_BattleSlotMaxFuels + slot * 0x170));
     i = 0;
     pitch = 0x48 << 16;
     for (; i < BATTLE_VALUE_DIGIT_COUNT; i++) {
@@ -497,30 +494,30 @@ void BattleBuildSpritePrimLists(void) {
     BattleBuildFlaggedSlotSpriteColumn();
     BattleBuildBlendedSprite();
     BattleBuildGrey80BlendSpriteColumnPair();
-    BattleBuildGrey80BlendSpriteColumn5();
-    BattleBuildGrey80BlendSpriteColumn6();
-    BattleBuildGrey80BlendSpriteColumn7();
-    BattleBuildGrey80BlendSpriteColumn2();
+    BattleBuildGearAttackDigits();
+    BattleBuildGearChanceDigits();
+    BattleBuildGearPenaltyDigits();
+    BattleBuildGearAgilityDigits();
 }
-u16 BattleRandomRange(u16 arg0, u16 arg1) {
+u16 BattleRandomRange(u16 low, u16 high) {
     s32 rem;
     s32 range;
 
-    if (arg0 == 0xFFFF) {
+    if (low == 0xFFFF) {
         return 0xFFFF;
     }
-    if (arg1 == 0) {
+    if (high == 0) {
         return 0;
     }
-    if (arg0 == arg1) {
-        return arg0;
+    if (low == high) {
+        return low;
     }
-    range = arg1 - arg0;
+    range = high - low;
     if (range > 0xFFFE) {
         return rand();
     }
     rem = (u16)rand() % (range + 1);
-    return (u16)(arg0 + rem);
+    return (u16)(low + rem);
 }
 u16 BattleStatusBitMask(u8 idx) {
     return g_BattleStatusBitMasks[idx];
@@ -554,7 +551,7 @@ u16 BattleMaskHasSlotBit(u16 mask, u8 idx) {
     }
     return flags;
 }
-void BattlePollMenuEvent(s32 arg0) {
+void BattlePollMenuEvent(s32 unused) {
     s32 channelMask;
     BattleMenuEventHistory* pEvent;
     u8* pMenuExit;
@@ -656,9 +653,9 @@ void BattlePollMenuEvent(s32 arg0) {
                 } else if ((g_C1ButtonStateReleased & CTRL_BTN_L2) != 0) {
                     event = BATTLE_MENU_EVENT_DEBUG_SLOT;
                     if (*g_DebuggerState != -1) {
-                        g_BattleSlotDisplayValue = BATTLE_SLOT_DISPLAY_VALUE_MAX;
-                        D_800D32A8 = BATTLE_SLOT_DISPLAY_VALUE_MAX;
-                        D_800D32B0 = BATTLE_SLOT_DISPLAY_VALUE_MAX;
+                        g_BattleSlotMenuStatus[0].storedGauge = BATTLE_SLOT_STORED_GAUGE_MAX;
+                        g_BattleSlotMenuStatus[1].storedGauge = BATTLE_SLOT_STORED_GAUGE_MAX;
+                        g_BattleSlotMenuStatus[2].storedGauge = BATTLE_SLOT_STORED_GAUGE_MAX;
                         /* the three per-slot records run 0x170 apart, the stride of
                            g_BattleWorkBlock's slots (BattleSetSlotFields148And162 in
                            src/battle/main/misc19.c writes these same two bytes) */
@@ -734,11 +731,11 @@ void BattleUploadImageFrame(void) {
         g_BattleDisplayState->sourceWordOffset = 0;
     }
 }
-void BattleUpdateImageUpload(u8 arg0) {
+void BattleUpdateImageUpload(u8 skipMenuPoll) {
     if (g_BattleSceneRunning != 0) {
         BattleTickSlotCountdowns();
     }
-    if (arg0 == 0) {
+    if (skipMenuPoll == 0) {
         BattlePollMenuEvent(0);
     }
     g_BattleDisplayState->moveSteps += 6;
@@ -771,7 +768,7 @@ void BattleUpdateImageUpload(u8 arg0) {
     BattleUploadImageFrame();
 }
 
-void BattleUpdatePauseMenu(u8 arg0) {
+void BattleUpdatePauseMenu(u8 unused) {
     s32 i;
     s32 channelMask;
     u8 muted;
@@ -856,7 +853,7 @@ void BattleUpdatePauseMenu(u8 arg0) {
     } while (g_BattlePauseActive != 0);
 }
 
-void BattleUpdatePauseAndEffectTimers(u8 arg0) {
+void BattleUpdatePauseAndEffectTimers(u8 unused) {
     u8* pWork;
     u8* pCounters;
     BattleActorAnimFlags** pSlot;
@@ -922,7 +919,7 @@ void BattleUpdatePauseAndEffectTimers(u8 arg0) {
     if (g_BattleDisplayState->effectTimersActive == 0) {
         return;
     }
-    if (D_800D32F8[0]->unk15F9 == 0) {
+    if (D_800D32F8[0]->countersRunning == 0) {
         return;
     }
     done = 1;
@@ -930,27 +927,27 @@ void BattleUpdatePauseAndEffectTimers(u8 arg0) {
     pSlot = D_800D32F8;
     offset = 0;
     do {
-        if ((*pSlot)->unk15FA == 0) {
+        if ((*pSlot)->firstCounterDone == 0) {
             if (*(s32*)(D_800CDCD0 + offset) == 0) {
-                (*pSlot)->unk15FA = done;
+                (*pSlot)->firstCounterDone = done;
             } else {
                 pCounters = (u8 *)(offset + (s32)pWork);
                 *(s32*)(pCounters + 0x9E20) = *(s32*)(D_800CDCD0 + offset) - 1;
                 *(s32*)(pCounters + 0x9E08) = *(s32*)(D_800CDCB8 + offset) + 1;
             }
         }
-        if ((*pSlot)->unk15FB == 0) {
+        if ((*pSlot)->secondCounterDone == 0) {
             if (*(s32*)(D_800CDCD4 + offset) == 0) {
-                (*pSlot)->unk15FB = done;
+                (*pSlot)->secondCounterDone = done;
             } else {
                 pCounters = (u8 *)(offset + (s32)pWork);
                 *(s32*)(pCounters + 0x9E24) = *(s32*)(D_800CDCD4 + offset) - 1;
                 *(s32*)(pCounters + 0x9E0C) = *(s32*)(D_800CDCBC + offset) + 1;
             }
         }
-        active &= (*pSlot)->unk15FA;
-        if (D_800D32F8[0]->unk15F8 != 0) {
-            active &= (*pSlot)->unk15FB;
+        active &= (*pSlot)->firstCounterDone;
+        if (D_800D32F8[0]->hasSecondCounter != 0) {
+            active &= (*pSlot)->secondCounterDone;
         }
         offset += BATTLE_EFFECT_SLOT_STRIDE;
         pSlot++;
@@ -959,22 +956,22 @@ void BattleUpdatePauseAndEffectTimers(u8 arg0) {
         func_801DF270();
         func_801DF4C0();
     } else {
-        D_800D32F8[0]->unk15F9 = 0;
+        D_800D32F8[0]->countersRunning = 0;
     }
 }
-void BattleUpdateEffectByScreenMode(u8 arg0) {
+void BattleUpdateFrameByScreenMode(u8 skipMenuPoll) {
     switch (g_BattleDisplayMode) {
     case 0:
-        BattleUpdatePauseAndEffectTimers(arg0);
+        BattleUpdatePauseAndEffectTimers(skipMenuPoll);
         break;
     case 1:
-        BattleUpdateImageUpload(arg0);
+        BattleUpdateImageUpload(skipMenuPoll);
         break;
     case 2:
-        BattleUpdatePauseMenu(arg0);
+        BattleUpdatePauseMenu(skipMenuPoll);
         break;
     }
 }
-void BattlePlaySoundWithBaseId(u8 arg0) {
-    SoundPlaySoundEffectOnLastPair((g_BattleSoundBankMain->angle << 16) | arg0);
+void BattlePlaySoundWithBaseId(u8 soundId) {
+    SoundPlaySoundEffectOnLastPair((g_BattleSoundBankMain->angle << 16) | soundId);
 }

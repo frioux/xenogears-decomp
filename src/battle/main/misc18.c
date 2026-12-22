@@ -6,7 +6,7 @@
 // The timer index the flag-to-timer mapping leaves when a condition flag owns no timer.
 #define BATTLE_CONDITION_TIMER_INDEX_NONE 0xF
 
-// The percent chance BattleRollPercentAndSwapActiveActor takes to swap the acting and the target
+// The percent chance BattleRollCounterAttack takes to swap the acting and the target
 // slot; a target whose characterId is 0 is rolled against the higher one.
 #define BATTLE_SWAP_CHANCE_PERCENT 50
 #define BATTLE_SWAP_CHANCE_PERCENT_CHARACTER_0 60
@@ -27,18 +27,18 @@
 
 // The row's power is in twentieths: `hp * power / this` leaves the action's amount unchanged.
 
-// The agility stat's cap: BattleResetSlotConditionCounters clamps an agility its equipment bonuses
+// The agility stat's cap: BattlePatchInitialPartyStats clamps an agility its equipment bonuses
 // pushed past it back down to it.
 
-// The agility BattleResetSlotConditionCounters puts character 8's stat back to.
+// The agility BattlePatchInitialPartyStats puts character 8's stat back to.
 #define BATTLE_STAT_AGILITY_RESET 7
 
-// The statBonuses indexes that feed agility: BattleResetSlotConditionCounters re-adds them for the
+// The statBonuses indexes that feed agility: BattlePatchInitialPartyStats re-adds them for the
 // weight deltas the slot is carrying.
 #define BATTLE_AGILITY_BONUS_COUNT 4
 
-// The g_BattleCommandCellFlags bit BattleApplyActionRowToSlot sets when a slot's script condition
-// skips the row, and BattleInitActiveSlotActions then reads to queue its own action instead.
+// The g_BattleCommandCellFlags bit BattleApplyItemToSlot sets when a slot's script condition
+// skips the row, and BattleRunItemAction then reads to queue its own action instead.
 #define BATTLE_COMMAND_CELL_SKIPPED_FLAG 0x8000
 
 // The two per-actor action row tables BattleWorkBlock carries (see BattleRow): the character one
@@ -47,7 +47,7 @@
 #define BATTLE_CHAR_ROW_OFFSET 0x1058
 #define BATTLE_GEAR_ROW_OFFSET 0x2228
 
-extern u16 g_BattleSavedSlotUnk7A[];
+extern u16 g_BattleSavedConditionFlags[];
 extern u8 g_BattleSlotUnk98Deltas[];
 extern u8 g_BattleActorCharIds[];
 extern BattleWorkBlock *g_BattleCurWorkBlock;
@@ -55,32 +55,32 @@ extern BattleRow *g_BattleCurrentRow;
 extern BattleTableEntry *g_BattleActingSlot;
 extern u8 g_BattleActorSlotFlagTestMode;
 extern BattleTableEntry *g_BattleTargetSlotEntry;
-extern u8 g_BattleTargetSlotIndex;
+extern u8 g_BattleActingSlotIndex;
 extern u8 g_BattleCurSlotIndex;
 extern u8 g_BattleAmountThirdFlag;
-extern BattleSlotState *g_BattleTargetSlotState;
+extern BattleSlotState *g_BattleActingSlotState;
 extern BattleSlotState *g_BattleCurSlotState;
 
-extern u8 D_800C34AE;
+extern u8 g_BattleOutOfAmmoFlag;
 
 extern u16 g_BattleActionParam;
 extern u16 g_BattleCommandCellFlags;
-extern s32 g_BattleCurveTargets[];
-extern u8 g_BattleCurveTargetModes[];
+extern s32 g_BattleSlotAmounts[];
+extern u8 g_BattleSlotStates[];
 
 // The per-slot byte at +0x56 of the same 0x170-byte slot family (BattleTableEntry.characterId),
-// which BattleApplyActionRowToSlot rebuilds from this base rather than reading through the entry it holds.
-extern u8 g_BattleSlotBank14TextRows[];
+// which BattleApplyItemToSlot rebuilds from this base rather than reading through the entry it holds.
+extern u8 g_BattleSlotCharacterIds[];
 // The byte just before g_BattleCommandCellUses, set to 0x30 with that word's 0x8000 bit.
-extern u8 g_BattleWaitSkipFlag;
+extern u8 g_BattleSkipStringId;
 extern void BattleSetSlotEntryFieldsTo2000(u8, u8);
 
 // The 0x170-byte per-slot condition table. Its flag word sits at +0x8A
 // (BattleTableEntry::accessoryEffectFlags4) and its timer bytes at +0x15C, which the original
 // reaches through a second base of its own.
 extern BattleTableEntry g_BattleWorkBlock[];
-extern u8 g_BattleSlotConditions[][0x170];
-extern u8 D_800CCE44[][0x170];
+extern u8 g_BattleSlotStateFlags[][0x170];
+extern u8 g_BattleSlotConditionTimer1[][0x170];
 // The per-slot byte at +0x02 of the same 0x170-byte slot family: BattleComputeActionAttackValue scales a
 // character 8 slot's action amount by it / 4.
 extern u8 g_BattleSlotAmountPercent[][0x170];
@@ -97,14 +97,14 @@ extern BattleSlotWordEntry D_800D220E[];
 extern s32 rand(void);
 extern s8 BattleTryApplySlotCondition(u8, u8, u16);
 extern void BattleSetSlotConditionTimer(u8, u8, u16, s32);
-extern void BattleApplyActionRowToSlot(u8, u8);
+extern void BattleApplyItemToSlot(u8, u8);
 extern void BattleRestoreSlotConditionFlags(void);
 extern u8 BattleTestActorSlotFlagsC002ByMode(void);
 extern void BattleSetCommandCodeForSlotKindFlag(u8, u16);
-extern void func_8009B46C(u16 *);
+extern void BattleBoostAmountByAllyHp(u16 *);
 
 void BattleApplyScriptConditionTimer(void) {
-    s8 ret = BattleTryApplySlotCondition(g_BattleCurrentRow->chance, g_BattleCurrentRow->conditionKind,
+    s8 applied = BattleTryApplySlotCondition(g_BattleCurrentRow->chance, g_BattleCurrentRow->conditionKind,
                            g_BattleCurrentRow->conditionFlags);
 
     if (g_BattleCurrentRow->actionFlags & 0x4000) {
@@ -112,26 +112,26 @@ void BattleApplyScriptConditionTimer(void) {
     } else {
         BattleSetSlotConditionTimer(g_BattleCurSlotIndex, g_BattleCurrentRow->conditionKind, g_BattleCurrentRow->conditionFlags,
                       g_BattleCurrentRow->power);
-        if (ret != 1) {
-            BattleWorkBlock *p = g_BattleCurWorkBlock;
+        if (applied != 1) {
+            BattleWorkBlock *pWork = g_BattleCurWorkBlock;
 
-            p->slotStates[g_BattleCurSlotIndex] = BATTLE_SLOT_STATE_SKIPPED;
+            pWork->slotStates[g_BattleCurSlotIndex] = BATTLE_SLOT_STATE_SKIPPED;
         }
     }
 }
 void BattleApplyActorConditionTimer(void) {
-    BattleTableEntry *p = g_BattleActingSlot;
+    BattleTableEntry *pActor = g_BattleActingSlot;
 
-    if (BattleTryApplySlotCondition(p->chance, p->conditionKind, p->flags) == 1) {
-        BattleRow *q = g_BattleCurrentRow;
+    if (BattleTryApplySlotCondition(pActor->chance, pActor->conditionKind, pActor->flags) == 1) {
+        BattleRow *pRow = g_BattleCurrentRow;
 
-        BattleSetSlotConditionTimer(g_BattleCurSlotIndex, q->conditionKind, q->conditionFlags, BATTLE_CONDITION_TIMER_FIXED_COUNT);
+        BattleSetSlotConditionTimer(g_BattleCurSlotIndex, pRow->conditionKind, pRow->conditionFlags, BATTLE_CONDITION_TIMER_FIXED_COUNT);
     }
 }
 void BattleRollAndClearTargetConditions(void) {
-    u8 t = g_BattleCurrentRow->chance;
+    u8 chance = g_BattleCurrentRow->chance;
 
-    if (t < rand() % BATTLE_PERCENT_ROLL_RANGE) {
+    if (chance < rand() % BATTLE_PERCENT_ROLL_RANGE) {
         g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = BATTLE_SLOT_STATE_SKIPPED;
     } else {
         if (g_BattleCurrentRow->conditionKind & 0x80) {
@@ -152,10 +152,10 @@ void BattleRollAndClearTargetConditions(void) {
         }
     }
 }
-void BattleRollSlotConditionAction(void) {
+void BattleRollDrainAction(void) {
     u8 chance;
-    u16 hp;
-    u16 dmg;
+    u16 base;
+    u16 amount;
 
     switch (g_BattleCurrentRow->chanceSource) {
     case 0:
@@ -173,32 +173,32 @@ void BattleRollSlotConditionAction(void) {
 
     switch (g_BattleCurrentRow->amountSource) {
     case 0:
-        hp = g_BattleActingSlot->maxHp;
+        base = g_BattleActingSlot->maxHp;
         break;
     case 1:
-        hp = g_BattleTargetSlotEntry->maxHp;
+        base = g_BattleTargetSlotEntry->maxHp;
         break;
     case 2:
-        hp = g_BattleActingSlot->maxMp;
+        base = g_BattleActingSlot->maxMp;
         break;
     case 3:
-        hp = g_BattleTargetSlotEntry->maxMp;
+        base = g_BattleTargetSlotEntry->maxMp;
         break;
     }
 
-    dmg = hp * g_BattleCurrentRow->power / BATTLE_ACTION_POWER_FULL;
+    amount = base * g_BattleCurrentRow->power / BATTLE_ACTION_POWER_FULL;
     if (g_BattleCurrentRow->amountSource == 5) {
-        dmg = g_BattleTargetSlotEntry->hp - 1;
+        amount = g_BattleTargetSlotEntry->hp - 1;
     }
 
     switch (g_BattleCurrentRow->amountSource) {
     case 0:
     case 1:
     case 5:
-        g_BattleCurWorkBlock->slotStates[g_BattleTargetSlotIndex] = 2;
+        g_BattleCurWorkBlock->slotStates[g_BattleActingSlotIndex] = 2;
         g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = 0;
-        g_BattleCurWorkBlock->slotAmounts[g_BattleTargetSlotIndex] = dmg;
-        g_BattleCurWorkBlock->slotAmounts[g_BattleCurSlotIndex] = dmg;
+        g_BattleCurWorkBlock->slotAmounts[g_BattleActingSlotIndex] = amount;
+        g_BattleCurWorkBlock->slotAmounts[g_BattleCurSlotIndex] = amount;
         break;
     case 2:
     case 3:
@@ -206,16 +206,16 @@ void BattleRollSlotConditionAction(void) {
             g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = BATTLE_SLOT_STATE_SKIPPED;
             return;
         }
-        g_BattleCurWorkBlock->slotStates[g_BattleTargetSlotIndex] = 3;
+        g_BattleCurWorkBlock->slotStates[g_BattleActingSlotIndex] = 3;
         g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = 1;
-        g_BattleCurWorkBlock->slotAmounts[g_BattleTargetSlotIndex] = dmg;
-        g_BattleCurWorkBlock->slotAmounts[g_BattleCurSlotIndex] = dmg;
+        g_BattleCurWorkBlock->slotAmounts[g_BattleActingSlotIndex] = amount;
+        g_BattleCurWorkBlock->slotAmounts[g_BattleCurSlotIndex] = amount;
         break;
     default:
         return;
     }
 }
-void BattleSetSlotConditionActionValue(void) {
+void BattleRollFormulaDamage(void) {
     u8 chance;
 
     switch (g_BattleCurrentRow->chanceSource) {
@@ -252,9 +252,9 @@ void BattleSetSlotConditionActionValue(void) {
         }
         break;
     case 2:
-        if (g_BattleCurWorkBlock->slots[g_BattleTargetSlotIndex].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) {
+        if (g_BattleCurWorkBlock->slots[g_BattleActingSlotIndex].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) {
             g_BattleCurWorkBlock->slotAmounts[g_BattleCurSlotIndex] =
-                g_BattleTargetSlotState->maxHp - g_BattleTargetSlotState->hp;
+                g_BattleActingSlotState->maxHp - g_BattleActingSlotState->hp;
         } else {
             g_BattleCurWorkBlock->slotAmounts[g_BattleCurSlotIndex] =
                 g_BattleActingSlot->maxHp - g_BattleActingSlot->hp;
@@ -296,127 +296,127 @@ void BattleSetSlotConditionActionValue(void) {
 // Scales the action's two power values by element: up when the attacker's element strengthens it or
 // meets the target's weakness, down when the target resists it. The element masks are 1, 2, 4 and 8,
 // and 1 opposes 2 as 4 opposes 8.
-void func_80096494(u16 *pA, u16 *pB, u8 *pFlag) {
-    u8 bitAtk;
-    u8 bitDef;
-    u8 elemAtk;
-    u8 elemDef;
-    s8 weak = 0;
-    u8 hitA = 0;
-    s8 hitB;
-    u8 elemEffect;
+void BattleApplyElementAffinity(u16 *pAttack, u16 *pDefense, u8 *pHitResult) {
+    u8 attackerInGear;
+    u8 defenderInGear;
+    u8 attackElement;
+    u8 defenseElement;
+    s8 isEther = 0;
+    u8 usesGrantedElement = 0;
+    s8 hasResist;
+    u8 grantedElement;
     u16 flags;
-    s8 mul;
-    u8 mul2;
+    s8 attackScale;
+    u8 defenseScale;
 
-    bitAtk = g_BattleCurWorkBlock->slots[g_BattleCurSlotIndex].state.flags >> 7;
-    elemAtk = g_BattleCurrentRow->element & 0x3F;
-    elemDef = g_BattleTargetSlotEntry->element & 0x3F;
-    bitDef = g_BattleCurWorkBlock->slots[g_BattleTargetSlotIndex].state.flags >> 7;
-    if (bitDef == 0) {
+    attackerInGear = g_BattleCurWorkBlock->slots[g_BattleCurSlotIndex].state.flags >> 7;
+    attackElement = g_BattleCurrentRow->element & 0x3F;
+    defenseElement = g_BattleTargetSlotEntry->element & 0x3F;
+    defenderInGear = g_BattleCurWorkBlock->slots[g_BattleActingSlotIndex].state.flags >> 7;
+    if (defenderInGear == 0) {
         flags = g_BattleActingSlot->activeEffectFlags7 | g_BattleActingSlot->accessoryEffectFlags7;
     } else {
-        flags = g_BattleTargetSlotState->activeEffectFlags3 | g_BattleTargetSlotState->accessoryEffectFlags3;
+        flags = g_BattleActingSlotState->activeEffectFlags3 | g_BattleActingSlotState->accessoryEffectFlags3;
     }
     flags >>= 12;
-    elemEffect = flags;
+    grantedElement = flags;
     if (g_BattleCurrentRow->actionFlags & 0x100) {
-        weak = 1;
+        isEther = 1;
     }
-    if (elemAtk == 0) {
-        if (elemEffect != 0) {
-            elemAtk = elemEffect;
+    if (attackElement == 0) {
+        if (grantedElement != 0) {
+            attackElement = grantedElement;
         }
     }
-    if (elemAtk & elemEffect) {
-        hitA = 1;
+    if (attackElement & grantedElement) {
+        usesGrantedElement = 1;
     }
-    mul = 10;
-    mul2 = 10;
-    if (elemAtk & elemDef) {
+    attackScale = 10;
+    defenseScale = 10;
+    if (attackElement & defenseElement) {
         if (g_BattleTargetSlotEntry->element & 0x40) {
-            mul = 0x12;
+            attackScale = 0x12;
         } else {
-            mul = 0xF;
+            attackScale = 0xF;
         }
-        if (hitA) {
-            mul += 2;
+        if (usesGrantedElement) {
+            attackScale += 2;
         }
     }
-    hitB = 0;
-    if (bitAtk == 0) {
-        elemDef = ((g_BattleTargetSlotEntry->activeEffectFlags7 | g_BattleTargetSlotEntry->accessoryEffectFlags7) & 0xF00) >> 8;
+    hasResist = 0;
+    if (attackerInGear == 0) {
+        defenseElement = ((g_BattleTargetSlotEntry->activeEffectFlags7 | g_BattleTargetSlotEntry->accessoryEffectFlags7) & 0xF00) >> 8;
         flags = g_BattleTargetSlotEntry->activeEffectFlags7 | g_BattleTargetSlotEntry->accessoryEffectFlags7;
         if (flags & 2) {
-            hitB = 1;
+            hasResist = 1;
         }
     } else {
-        elemDef = ((((BattleSlotState *)g_BattleCurSlotState)->activeEffectFlags3 |
+        defenseElement = ((((BattleSlotState *)g_BattleCurSlotState)->activeEffectFlags3 |
                     ((BattleSlotState *)g_BattleCurSlotState)->accessoryEffectFlags3) & 0xF00) >> 8;
         flags = ((BattleSlotState *)g_BattleCurSlotState)->activeEffectFlags3 |
                 ((BattleSlotState *)g_BattleCurSlotState)->accessoryEffectFlags3;
         if (flags & 2) {
-            hitB = 1;
+            hasResist = 1;
         }
     }
-    if (elemAtk & elemDef) {
-        if (weak) {
-            mul -= 3;
+    if (attackElement & defenseElement) {
+        if (isEther) {
+            attackScale -= 3;
             if (flags & 4) {
-                mul -= 3;
+                attackScale -= 3;
             }
             if (flags & 8) {
-                *pFlag = 4;
+                *pHitResult = 4;
             }
         }
     }
-    if (elemAtk & elemDef) {
-        if (hitB) {
-            mul -= 3;
+    if (attackElement & defenseElement) {
+        if (hasResist) {
+            attackScale -= 3;
             if (flags & 4) {
-                mul -= 3;
+                attackScale -= 3;
             }
             if (flags & 8) {
-                *pFlag = 4;
+                *pHitResult = 4;
             }
         }
     }
-    flags = elemDef << 8;
-    switch (elemAtk) {
+    flags = defenseElement << 8;
+    switch (attackElement) {
     case 8:
         if (flags & 0x400) {
-            mul += 3;
+            attackScale += 3;
         }
         break;
     case 4:
         if (flags & 0x800) {
-            mul += 3;
+            attackScale += 3;
         }
         break;
     case 2:
         if (flags & 0x100) {
-            mul += 3;
+            attackScale += 3;
         }
         break;
     case 1:
         if (flags & 0x200) {
-            mul += 3;
+            attackScale += 3;
         }
         break;
     }
-    if (mul < 1) {
-        mul = 1;
+    if (attackScale < 1) {
+        attackScale = 1;
     }
-    if (mul2 == 0) {
-        mul2 = 1;
+    if (defenseScale == 0) {
+        defenseScale = 1;
     }
-    *pA = *pA * mul / 10;
-    *pB = mul2 * *pB / 10;
+    *pAttack = *pAttack * attackScale / 10;
+    *pDefense = defenseScale * *pDefense / 10;
     if (g_BattleActingSlot->accessoryEffectFlags5 & 0x10) {
-        *pA += *pA / 5;
+        *pAttack += *pAttack / 5;
     }
     if (g_BattleTargetSlotEntry->accessoryEffectFlags5 & 0x10) {
-        *pB += *pB / 5;
+        *pDefense += *pDefense / 5;
     }
 }
 
@@ -434,79 +434,79 @@ void func_80096494(u16 *pA, u16 *pB, u8 *pFlag) {
 
 
 
-void BattleRollPercentAndSetState38(void) {
-    s32 t = g_BattleActingSlot->ether + g_BattleCurrentRow->chanceBonus;
+void BattleRollWeakenedEther(void) {
+    s32 percent = g_BattleActingSlot->ether + g_BattleCurrentRow->chanceBonus;
 
-    if (rand() % BATTLE_PERCENT_ROLL_RANGE >= t) {
+    if (rand() % BATTLE_PERCENT_ROLL_RANGE >= percent) {
         g_BattleCurWorkBlock->commandCode = 0x38;
         g_BattleAmountThirdFlag = 1;
     }
 }
-void BattleRollPercentAndSwapActiveActor(void) {
+void BattleRollCounterAttack(void) {
     BattleTableEntry *pTarget;
     u8 *pBase;
     BattleTableEntry *pActor;
-    BattleTableEntry *pOld;
-    u16 t;
-    u8 sel;
-    u8 s;
-    u8 tmp;
-    s32 lim;
+    BattleTableEntry *pOldActing;
+    u16 flags;
+    u8 actingIndex;
+    u8 oldActingIndex;
+    u8 targetIndex;
+    s32 chance;
 
     pTarget = g_BattleTargetSlotEntry;
     if (pTarget->activeEffectFlags1 & 0xA000) {
         return;
     }
-    t = pTarget->activeEffectFlags2;
-    if (t & 0x1000) {
+    flags = pTarget->activeEffectFlags2;
+    if (flags & 0x1000) {
         return;
     }
-    sel = g_BattleTargetSlotIndex;
-    if (sel < MAX_PARTY_MEMBERS && !(t & 0x2000)) {
+    actingIndex = g_BattleActingSlotIndex;
+    if (actingIndex < MAX_PARTY_MEMBERS && !(flags & 0x2000)) {
         return;
     }
     if (!(pTarget->activeEffectFlags4 & 0x1000)) {
         return;
     }
-    t = g_BattleCurrentRow->actionFlags;
-    if (t & 0x2000) {
+    flags = g_BattleCurrentRow->actionFlags;
+    if (flags & 0x2000) {
         return;
     }
-    if (t & BATTLE_ROW_FLAG_ETHER_ACTION) {
+    if (flags & BATTLE_ROW_FLAG_ETHER_ACTION) {
         return;
     }
     pBase = (u8 *)g_BattleCurWorkBlock->slots;
-    pActor = (BattleTableEntry *)(pBase + sel * sizeof(*pActor));
+    pActor = (BattleTableEntry *)(pBase + actingIndex * sizeof(*pActor));
     if (pActor->state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) {
         return;
     }
-    lim = BATTLE_SWAP_CHANCE_PERCENT;
+    chance = BATTLE_SWAP_CHANCE_PERCENT;
     if (pTarget->characterId == 0) {
-        lim = BATTLE_SWAP_CHANCE_PERCENT_CHARACTER_0;
+        chance = BATTLE_SWAP_CHANCE_PERCENT_CHARACTER_0;
     }
-    if (lim < rand() % BATTLE_PERCENT_ROLL_RANGE) {
+    if (chance < rand() % BATTLE_PERCENT_ROLL_RANGE) {
         return;
     }
     if (g_BattleCurrentRow->opcode == 2) {
         return;
     }
-    tmp = g_BattleCurSlotIndex;
-    s = g_BattleTargetSlotIndex;
-    pOld = g_BattleActingSlot;
-    g_BattleTargetSlotIndex = tmp;
+    targetIndex = g_BattleCurSlotIndex;
+    oldActingIndex = g_BattleActingSlotIndex;
+    pOldActing = g_BattleActingSlot;
+    g_BattleActingSlotIndex = targetIndex;
     g_BattleActingSlot = g_BattleTargetSlotEntry;
-    g_BattleTargetSlotEntry = pOld;
-    g_BattleCurSlotIndex = s;
+    g_BattleTargetSlotEntry = pOldActing;
+    g_BattleCurSlotIndex = oldActingIndex;
     // row table at +0x1378, 0x5F0 bytes per slot (inside BattleWorkBlock's
     // unk450, so it is reached by offset)
-    g_BattleCurrentRow = (BattleRow *)((u8 *)g_BattleCurWorkBlock + g_BattleTargetSlotIndex * BATTLE_ACTOR_ROW_STRIDE + 0x1378);
-    g_BattleCurWorkBlock->slotStates[g_BattleTargetSlotIndex] = 7;
-    g_BattleCurWorkBlock->slotAmounts[g_BattleTargetSlotIndex] = 0;
+    g_BattleCurrentRow = (BattleRow *)((u8 *)g_BattleCurWorkBlock + g_BattleActingSlotIndex * BATTLE_ACTOR_ROW_STRIDE + 0x1378);
+    g_BattleCurWorkBlock->slotStates[g_BattleActingSlotIndex] = 7;
+    g_BattleCurWorkBlock->slotAmounts[g_BattleActingSlotIndex] = 0;
     g_BattleCurWorkBlock->commandCode = 0x34;
 }
 s32 BattleRollHitResult(void) {
-    s16 evade;
     s16 hit;
+    s16 evade;
     s16 low;
     s16 high;
     u16 flags;
@@ -514,25 +514,25 @@ s32 BattleRollHitResult(void) {
     s16 roll;
     s16 limit;
 
-    evade = g_BattleActingSlot->evade;
-    hit = g_BattleTargetSlotEntry->hit;
+    hit = g_BattleActingSlot->hit;
+    evade = g_BattleTargetSlotEntry->evade;
     low = 0;
     high = 0;
 
     if ((g_BattleCurrentRow->actionFlags & 0x40) != 0 &&
-        (g_BattleSlotConditions[g_BattleCurSlotIndex][0] & 0x80) != 0) {
+        (g_BattleSlotStateFlags[g_BattleCurSlotIndex][0] & 0x80) != 0) {
         return 3;
     }
 
     if (g_BattleActingSlot->characterId == 4) {
         if ((g_BattleCurrentRow->weaponSlotFlags & 0x80) != 0 &&
             g_GameState.gearPartsIds[0x6C + g_BattleActingSlot->extraWeaponIds[0]] == 0) {
-            D_800C34AE = 1;
+            g_BattleOutOfAmmoFlag = 1;
             return 3;
         }
         if ((g_BattleCurrentRow->weaponSlotFlags & 0x10) != 0 &&
             g_GameState.gearPartsIds[0x6C + g_BattleActingSlot->extraWeaponIds[3]] == 0) {
-            D_800C34AE = 1;
+            g_BattleOutOfAmmoFlag = 1;
             return 3;
         }
     }
@@ -541,7 +541,7 @@ s32 BattleRollHitResult(void) {
         if ((g_BattleTargetSlotEntry->blockFlags & 0x8) != 0) {
             return 3;
         }
-        if ((g_BattleSlotConditions[g_BattleCurSlotIndex][0] & 0x80) != 0) {
+        if ((g_BattleSlotStateFlags[g_BattleCurSlotIndex][0] & 0x80) != 0) {
             return 3;
         }
     }
@@ -576,7 +576,7 @@ s32 BattleRollHitResult(void) {
         high += 50;
     }
 
-    diff = evade + (s8)g_BattleCurrentRow->evadeModifier - hit;
+    diff = hit + (s8)g_BattleCurrentRow->hitModifier - evade;
     if ((g_BattleCurWorkBlock->slots[g_BattleCurSlotIndex].state.flags & 1) != 0) {
         if (rand() % BATTLE_PERCENT_ROLL_RANGE < 95) {
             return 2;
@@ -617,13 +617,13 @@ s16 BattleComputeActionAttackValue(void) {
     u8 factor;
     u8 i;
 
-    if (g_BattleCurWorkBlock->slots[g_BattleTargetSlotIndex].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) {
+    if (g_BattleCurWorkBlock->slots[g_BattleActingSlotIndex].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) {
         for (i = 0; i < 3; i++) {
-            weaponAttacks[i] = g_BattleTargetSlotState->weaponData[i].attack;
+            weaponAttacks[i] = g_BattleActingSlotState->weaponData[i].attack;
         }
-        attack = g_BattleTargetSlotState->engineOutput * g_BattleTargetSlotState->attack;
-        if ((g_BattleTargetSlotState->activeEffectFlags2 | g_BattleTargetSlotState->accessoryEffectFlags2) & 0x1000) {
-            attack = attack + g_BattleTargetSlotState->engineOutput * 2;
+        attack = g_BattleActingSlotState->engineOutput * g_BattleActingSlotState->attack;
+        if ((g_BattleActingSlotState->activeEffectFlags2 | g_BattleActingSlotState->accessoryEffectFlags2) & 0x1000) {
+            attack = attack + g_BattleActingSlotState->engineOutput * 2;
         }
     } else {
         for (i = 0; i < 4; i++) {
@@ -665,7 +665,7 @@ s16 BattleComputeActionAttackValue(void) {
         if ((g_BattleActingSlot->activeEffectFlags4 | g_BattleActingSlot->accessoryEffectFlags4) & 0x2000) {
             ether = (u16)ether * 2;
         }
-    } else if ((g_BattleCurWorkBlock->slots[g_BattleTargetSlotIndex].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) == 0) {
+    } else if ((g_BattleCurWorkBlock->slots[g_BattleActingSlotIndex].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) == 0) {
         pair = g_BattleActingSlot->activeEffectFlags3 | g_BattleActingSlot->accessoryEffectFlags3;
         factor = BATTLE_ATTACK_FACTOR_FULL;
         if (pair & 0x2000) {
@@ -704,9 +704,9 @@ s16 BattleComputeActionAttackValue(void) {
         break;
     }
 
-    if (g_BattleTargetSlotIndex < MAX_PARTY_MEMBERS) {
+    if (g_BattleActingSlotIndex < MAX_PARTY_MEMBERS) {
         if (g_BattleActingSlot->characterId == 7) {
-            func_8009B46C(&amount);
+            BattleBoostAmountByAllyHp(&amount);
         }
         if (g_BattleActingSlot->characterId == 4 || (g_BattleCurrentRow->element & 0x20)) {
             if (g_BattleTargetSlotEntry->element & 0x20) {
@@ -716,9 +716,9 @@ s16 BattleComputeActionAttackValue(void) {
                 amount += (u16)amount >> 2;
             }
         }
-        if (g_BattleActingSlot->characterId == 8 && (g_BattleSlotConditions[g_BattleTargetSlotIndex][0] & 0x80) == 0 &&
+        if (g_BattleActingSlot->characterId == 8 && (g_BattleSlotStateFlags[g_BattleActingSlotIndex][0] & 0x80) == 0 &&
             (g_BattleCurrentRow->actionFlags & BATTLE_ROW_FLAG_ETHER_ACTION)) {
-            amount = amount * g_BattleSlotAmountPercent[g_BattleTargetSlotIndex][0] / 4;
+            amount = amount * g_BattleSlotAmountPercent[g_BattleActingSlotIndex][0] / 4;
         }
         if (g_BattleActingSlot->characterId == 10) {
             amount += amount / 5;
@@ -732,7 +732,7 @@ s16 BattleComputeActionAttackValue(void) {
     }
     return (s16)amount;
 }
-s16 BattleComputeSlotActionAmount(void) {
+s16 BattleComputeActionDefenseValue(void) {
     u16 value;
     u16 amount;
     u16 stat;
@@ -763,7 +763,7 @@ s16 BattleComputeSlotActionAmount(void) {
         amount = 0;
     }
 
-    switch (g_BattleCurrentRow->pad1B) {
+    switch (g_BattleCurrentRow->defenseSource) {
     case 0:
         result = value + amount;
         break;
@@ -929,9 +929,9 @@ void BattleClearAllSlotStates(void) {
 // added, and the two row tables behind it.
 typedef struct {
     u8 attack;
-    u8 evade;
-    u8 defense;
     u8 hit;
+    u8 defense;
+    u8 evade;
     u8 ether;
     u8 etherDefense;
     u8 agility;
@@ -952,11 +952,11 @@ typedef struct {
 
 #define WORK ((BattleSnapshotView *)g_BattleCurWorkBlock)
 
-void func_80097D5C(void) {
-    BattleTableEntry *pSlot;
+void BattleInitPartyStats(void) {
+    BattleTableEntry *pActor;
     u8 i;
     u8 j;
-    u8 *pFlags;
+    u8 *pCommandCounter;
     u16 effectFlags;
     u8 *pSlotBytes;
     u8 *pStats;
@@ -966,8 +966,8 @@ void func_80097D5C(void) {
             continue;
         }
         g_BattleActingSlot = &g_BattleCurWorkBlock->slots[i];
-        g_BattleTargetSlotState = &g_BattleActingSlot->state;
-        pFlags = &g_BattleActingSlot->state.commandCounter;
+        g_BattleActingSlotState = &g_BattleActingSlot->state;
+        pCommandCounter = &g_BattleActingSlot->state.commandCounter;
         if (g_BattleActorCharIds[i] == 9) {
             g_GameState.characters[9].characterId = 9;
             g_BattleActingSlot->characterId = 9;
@@ -981,32 +981,32 @@ void func_80097D5C(void) {
         } else {
             WORK->stats[i].attack = g_BattleActingSlot->attack + g_BattleActingSlot->weaponSlot0Attack;
         }
-        WORK->stats[i].evade = g_BattleActingSlot->evade;
-        WORK->stats[i].defense = g_BattleActingSlot->defense + g_BattleActingSlot->defenseFromAccessories;
         WORK->stats[i].hit = g_BattleActingSlot->hit;
+        WORK->stats[i].defense = g_BattleActingSlot->defense + g_BattleActingSlot->defenseFromAccessories;
+        WORK->stats[i].evade = g_BattleActingSlot->evade;
         WORK->stats[i].ether = g_BattleActingSlot->ether;
         WORK->stats[i].etherDefense = g_BattleActingSlot->etherDefense;
         WORK->stats[i].agility = g_BattleActingSlot->agility;
         WORK->words[i].unk3C = g_BattleActingSlot->unk3C;
         WORK->words[i].unk40 = g_BattleActingSlot->unk40;
         WORK->maxPoints[i].hp = g_BattleActingSlot->maxHp;
-        pSlot = g_BattleActingSlot;
+        pActor = g_BattleActingSlot;
         effectFlags = 0;
         WORK->maxPoints[i].mp = g_BattleActingSlot->maxMp;
         g_BattleActingSlot->attack += g_BattleActingSlot->attackFromEquipment;
-        pSlot->blockFlags = 0;
+        pActor->blockFlags = 0;
         g_BattleActingSlot->defense += g_BattleActingSlot->defenseFromEquipment;
         g_BattleActingSlot->agility += g_BattleActingSlot->agilityFromEquipment;
         g_BattleActingSlot->ether += g_BattleActingSlot->etherFromEquipment;
         g_BattleActingSlot->etherDefense += g_BattleActingSlot->etherDefenseFromEquipment;
-        g_BattleActingSlot->evade += g_BattleActingSlot->equipmentPercents[0];
-        g_BattleActingSlot->hit += g_BattleActingSlot->equipmentPercents[1];
+        g_BattleActingSlot->hit += g_BattleActingSlot->equipmentPercents[0];
+        g_BattleActingSlot->evade += g_BattleActingSlot->equipmentPercents[1];
         if (g_BattleActingSlot->agility >= 0x11) {
             g_BattleActingSlot->agility = 0x10;
         }
         if (g_BattleActingSlot->accessoryEffectFlags5 & 0x100) {
-            g_BattleActingSlot->evade += g_BattleActingSlot->evade >> 2;
             g_BattleActingSlot->hit += g_BattleActingSlot->hit >> 2;
+            g_BattleActingSlot->evade += g_BattleActingSlot->evade >> 2;
         }
         g_BattleActingSlot->hp = g_BattleActingSlot->hp + g_BattleActingSlot->maxHp * g_BattleActingSlot->accessoryEffectFlags8 / 20;
         g_BattleActingSlot->mp = g_BattleActingSlot->mp + g_BattleActingSlot->maxMp * g_BattleActingSlot->mpPercentFromAccessories / 20;
@@ -1027,70 +1027,70 @@ void func_80097D5C(void) {
         pSlotBytes = (u8 *)&g_BattleCurWorkBlock->slots[i];
         pSlotBytes[0x158] = 5;
         pSlotBytes[0x159] = 5;
-        pFlags[0] = 0;
-        g_BattleTargetSlotState->baseDefense += g_BattleTargetSlotState->defenseFromEquipment;
-        g_BattleTargetSlotState->valueBonus += g_BattleTargetSlotState->etherDefenseFromEquipment;
-        g_BattleTargetSlotState->weight += g_BattleTargetSlotState->weightFromEquipment
-                                          + g_BattleTargetSlotState->unk46;
-        g_BattleTargetSlotState->damageReduction += g_BattleTargetSlotState->damageReductionFromEquipment;
-        g_BattleTargetSlotState->responsiveness += g_BattleTargetSlotState->responsivenessFromEquipment;
-        g_BattleTargetSlotState->agility += g_BattleTargetSlotState->agilityFromEquipment - g_BattleTargetSlotState->weightPenalty;
-        g_BattleTargetSlotState->amountMultiplier += g_BattleTargetSlotState->statBonuses[4];
-        if (g_BattleTargetSlotState->unk4F != 0 && g_BattleActingSlot->gearId != 0x12) {
+        pCommandCounter[0] = 0;
+        g_BattleActingSlotState->baseDefense += g_BattleActingSlotState->defenseFromEquipment;
+        g_BattleActingSlotState->valueBonus += g_BattleActingSlotState->etherDefenseFromEquipment;
+        g_BattleActingSlotState->weight += g_BattleActingSlotState->weightFromEquipment
+                                          + g_BattleActingSlotState->unk46;
+        g_BattleActingSlotState->damageReduction += g_BattleActingSlotState->damageReductionFromEquipment;
+        g_BattleActingSlotState->responsiveness += g_BattleActingSlotState->responsivenessFromEquipment;
+        g_BattleActingSlotState->agility += g_BattleActingSlotState->agilityFromEquipment - g_BattleActingSlotState->weightPenalty;
+        g_BattleActingSlotState->amountMultiplier += g_BattleActingSlotState->statBonuses[4];
+        if (g_BattleActingSlotState->unk4F != 0 && g_BattleActingSlot->gearId != 0x12) {
             // The offset is formed by an assignment inside the address: cc1 then loads the
             // base before it materialises the /9 reciprocal, which is retail's order.
             WORK->gearRows[i][37].commandPointCost =
-                g_BattleTargetSlotState->maxHp / 10 * g_BattleTargetSlotState->unk4F * 2 / 9;
+                g_BattleActingSlotState->maxHp / 10 * g_BattleActingSlotState->unk4F * 2 / 9;
             WORK->gearRows[i][37].commandPointCost /= 10;
             WORK->gearRows[i][37].commandPointCost *= 10;
         }
-        pFlags[1] = 0;
+        pCommandCounter[1] = 0;
         if (g_GameState.conditionRows[g_BattleActingSlot->characterId].gearCommandMask & 0x1C00) {
-            pFlags[1] = 1;
+            pCommandCounter[1] = 1;
         }
         if (g_GameState.conditionRows[g_BattleActingSlot->characterId].gearCommandMask & 0x380) {
-            pFlags[1] = 2;
+            pCommandCounter[1] = 2;
         }
         if (g_GameState.conditionRows[g_BattleActingSlot->characterId].gearCommandMask & 0x70) {
-            pFlags[1] = 3;
+            pCommandCounter[1] = 3;
         }
-        g_BattleTargetSlotState->attack = g_BattleTargetSlotState->attackPower;
-        g_BattleTargetSlotState->unk3E = g_BattleTargetSlotState->attackPower;
-        g_BattleTargetSlotState->attack += g_BattleTargetSlotState->statBonuses[6];
-        g_BattleTargetSlotState->unk3E += g_BattleTargetSlotState->statBonuses[6];
+        g_BattleActingSlotState->attack = g_BattleActingSlotState->attackPower;
+        g_BattleActingSlotState->unk3E = g_BattleActingSlotState->attackPower;
+        g_BattleActingSlotState->attack += g_BattleActingSlotState->statBonuses[6];
+        g_BattleActingSlotState->unk3E += g_BattleActingSlotState->statBonuses[6];
         if (g_BattleActingSlot->accessoryEffectFlags4 & BATTLE_GEAR_EFFECT_FLAG) {
             for (j = 0; j < 0x26; j++) {
-                WORK->rows[i][j].budgetCost <<= 1;
+                WORK->rows[i][j].mpCost <<= 1;
             }
             for (j = 0; j < 0x2A; j++) {
-                WORK->gearRows[i][j].budgetCost <<= 1;
+                WORK->gearRows[i][j].mpCost <<= 1;
             }
         }
         if (g_BattleActingSlot->accessoryEffectFlags5 & 0x4000) {
             for (j = 0; j < 0x26; j++) {
-                WORK->rows[i][j].budgetCost =
-                    (WORK->rows[i][j].budgetCost + 1) >> 1;
+                WORK->rows[i][j].mpCost =
+                    (WORK->rows[i][j].mpCost + 1) >> 1;
             }
             for (j = 0; j < 0x2A; j++) {
-                WORK->gearRows[i][j].budgetCost =
-                    (WORK->gearRows[i][j].budgetCost + 1) >> 1;
+                WORK->gearRows[i][j].mpCost =
+                    (WORK->gearRows[i][j].mpCost + 1) >> 1;
             }
         }
         if (*(u8 *)&g_BattleActingSlot->commandPoints >= 50) {
             g_GameState.conditionRows[g_BattleActingSlot->characterId].gearCommandMask |= 8;
         }
         if (g_BattleActingSlot->characterId == 7) {
-            g_BattleTargetSlotState->hp = g_BattleActingSlot->hp * BATTLE_ACTOR_HP_SCALE;
-            g_BattleTargetSlotState->maxHp = g_BattleActingSlot->maxHp * BATTLE_ACTOR_HP_SCALE;
+            g_BattleActingSlotState->hp = g_BattleActingSlot->hp * BATTLE_ACTOR_HP_SCALE;
+            g_BattleActingSlotState->maxHp = g_BattleActingSlot->maxHp * BATTLE_ACTOR_HP_SCALE;
             pStats = &g_BattleActingSlot->unk57;
-            g_BattleTargetSlotState->engineOutput = pStats[1];
-            g_BattleTargetSlotState->baseDefense = g_BattleActingSlot->defense * 12;
-            g_BattleTargetSlotState->valueBonus = g_BattleActingSlot->etherDefense * 6;
-            g_BattleTargetSlotState->agility = g_BattleActingSlot->agility;
-            effectFlags = g_BattleTargetSlotState->accessoryEffectFlags1 | 0x3C4;
-            g_BattleTargetSlotState->accessoryEffectFlags1 = effectFlags;
+            g_BattleActingSlotState->engineOutput = pStats[1];
+            g_BattleActingSlotState->baseDefense = g_BattleActingSlot->defense * 12;
+            g_BattleActingSlotState->valueBonus = g_BattleActingSlot->etherDefense * 6;
+            g_BattleActingSlotState->agility = g_BattleActingSlot->agility;
+            effectFlags = g_BattleActingSlotState->accessoryEffectFlags1 | 0x3C4;
+            g_BattleActingSlotState->accessoryEffectFlags1 = effectFlags;
             if (g_BattleActingSlot->accessoryEffectFlags2 & BATTLE_GEAR_EFFECT_FLAG) {
-                g_BattleTargetSlotState->accessoryEffectFlags1 = effectFlags | 0x1000;
+                g_BattleActingSlotState->accessoryEffectFlags1 = effectFlags | 0x1000;
             }
         }
         if (g_BattleActingSlot->gearId == 0xF) {
@@ -1098,9 +1098,9 @@ void func_80097D5C(void) {
         }
         if (g_BattleActingSlot->gearId == 0x12) {
             g_BattleActingSlot->conditionFlags = 0x238;
-            g_BattleTargetSlotState->fuel = 0x26AC;
-            g_BattleTargetSlotState->maxFuel = 0x26AC;
-            pFlags[1] = 0;
+            g_BattleActingSlotState->fuel = 0x26AC;
+            g_BattleActingSlotState->maxFuel = 0x26AC;
+            pCommandCounter[1] = 0;
             g_GameState.conditionRows[3].statusFlags = 0x8000;
         }
         if (g_GameState.fieldScriptMemory[0] >= 0xE7) {
@@ -1124,37 +1124,37 @@ void func_80097D5C(void) {
 }
 
 
-void BattleResetSlotConditionCounters(void) {
+void BattlePatchInitialPartyStats(void) {
     u8 i;
     u8 j;
-    u8 v;
+    u8 delta;
     BattleTableEntry *pSlot;
-    u16 hp;
-    u16 flag;
+    u16 conditionFlags;
+    u16 statusFlags;
 
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         if (g_BattleActorCharIds[i] != BATTLE_SLOT_CHARACTER_NONE) {
             pSlot = &g_BattleCurWorkBlock->slots[i];
             g_BattleActingSlot = pSlot;
-            hp = pSlot->conditionFlags;
-            g_BattleTargetSlotState = &pSlot->state;
-            g_BattleSavedSlotUnk7A[i] = hp;
+            conditionFlags = pSlot->conditionFlags;
+            g_BattleActingSlotState = &pSlot->state;
+            g_BattleSavedConditionFlags[i] = conditionFlags;
             for (j = 0; j < BATTLE_AGILITY_BONUS_COUNT; j++) {
-                v = g_BattleSlotUnk98Deltas[j];
-                if (v != 0) {
-                    g_BattleTargetSlotState->agility -= v;
-                    g_BattleTargetSlotState->agility += g_BattleTargetSlotState->statBonuses[j];
+                delta = g_BattleSlotUnk98Deltas[j];
+                if (delta != 0) {
+                    g_BattleActingSlotState->agility -= delta;
+                    g_BattleActingSlotState->agility += g_BattleActingSlotState->statBonuses[j];
                 }
             }
-            if (g_BattleTargetSlotState->agility > BATTLE_AGILITY_MAX) {
-                g_BattleTargetSlotState->agility = BATTLE_AGILITY_MAX;
+            if (g_BattleActingSlotState->agility > BATTLE_AGILITY_MAX) {
+                g_BattleActingSlotState->agility = BATTLE_AGILITY_MAX;
             }
         }
     }
 
-    flag = (u16)g_GameState.conditionRows[8].statusFlags;
+    statusFlags = (u16)g_GameState.conditionRows[8].statusFlags;
     g_GameState.characters[8].agility = BATTLE_STAT_AGILITY_RESET;
-    if (flag & 0x2000) {
+    if (statusFlags & 0x2000) {
         g_GameState.conditionRows[8].characterConditionMask |= 0x800;
     }
     if (g_GameState.fieldScriptMemory[0] < 187) {
@@ -1176,59 +1176,59 @@ void BattleResetSlotConditionCounters(void) {
 // table. Each arm needs its OWN row-pointer local - with one shared local cc1 gives the second
 // arm's last add a fresh register (99.68%) instead of accumulating into the pointer as retail does.
 u8 BattleSelectActionRow(u8 sel) {
-    BattleWorkBlock *pBase = g_BattleCurWorkBlock;
-    BattleTableEntry *pActor = (BattleTableEntry *)(sel * sizeof(BattleTableEntry) + (s32)pBase);
+    BattleWorkBlock *pWork = g_BattleCurWorkBlock;
+    BattleTableEntry *pActor = (BattleTableEntry *)(sel * sizeof(BattleTableEntry) + (s32)pWork);
     BattleRow *pRow;
     BattleRow *pGearRow;
     s32 rowOffset;
-    s32 other;
-    s32 t;
-    s32 v;
-    s32 d;
+    s32 agility;
+    s32 rowOffsetAgility;
+    s32 countdown;
+    s32 jitter;
 
     g_BattleActingSlot = pActor;
-    g_BattleTargetSlotState = &pActor->state;
+    g_BattleActingSlotState = &pActor->state;
     rowOffset = BATTLE_CHAR_ROW_OFFSET;
 
     if (sel < MAX_PARTY_MEMBERS) {
         if ((pActor->state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) == 0) {
-            pRow = (BattleRow *)((u8 *)(sel * BATTLE_ACTOR_ROW_STRIDE + rowOffset) + (s32)pBase +
-                                 pBase->rowIndex * sizeof(BattleRow));
+            pRow = (BattleRow *)((u8 *)(sel * BATTLE_ACTOR_ROW_STRIDE + rowOffset) + (s32)pWork +
+                                 pWork->rowIndex * sizeof(BattleRow));
             g_BattleCurrentRow = pRow;
-            other = pActor->agility;
-            t = pRow->agilityOffset;
-            if (t < other) {
-                v = (other - t) * BATTLE_ACTION_COUNTDOWN_PER_AGILITY;
+            agility = pActor->agility;
+            rowOffsetAgility = pRow->agilityOffset;
+            if (rowOffsetAgility < agility) {
+                countdown = (agility - rowOffsetAgility) * BATTLE_ACTION_COUNTDOWN_PER_AGILITY;
             } else {
-                v = BATTLE_ACTION_COUNTDOWN_PER_AGILITY;
+                countdown = BATTLE_ACTION_COUNTDOWN_PER_AGILITY;
             }
         } else {
             rowOffset = BATTLE_GEAR_ROW_OFFSET;
-            pGearRow = (BattleRow *)((u8 *)(sel * BATTLE_GEAR_ROW_STRIDE + rowOffset) + (s32)pBase +
-                                     pBase->rowIndex * sizeof(BattleRow));
+            pGearRow = (BattleRow *)((u8 *)(sel * BATTLE_GEAR_ROW_STRIDE + rowOffset) + (s32)pWork +
+                                     pWork->rowIndex * sizeof(BattleRow));
             g_BattleCurrentRow = pGearRow;
-            other = pActor->state.agility;
-            t = pGearRow->agilityOffset;
-            if (t < other) {
-                v = (other - t) * BATTLE_ACTION_COUNTDOWN_PER_AGILITY;
+            agility = pActor->state.agility;
+            rowOffsetAgility = pGearRow->agilityOffset;
+            if (rowOffsetAgility < agility) {
+                countdown = (agility - rowOffsetAgility) * BATTLE_ACTION_COUNTDOWN_PER_AGILITY;
             } else {
-                v = BATTLE_ACTION_COUNTDOWN_PER_AGILITY;
+                countdown = BATTLE_ACTION_COUNTDOWN_PER_AGILITY;
             }
         }
     } else {
-        v = pActor->agility * BATTLE_ACTION_COUNTDOWN_PER_AGILITY;
+        countdown = pActor->agility * BATTLE_ACTION_COUNTDOWN_PER_AGILITY;
     }
 
-    if ((u16)v >= BATTLE_ACTION_COUNTDOWN_BASE + 1) {
-        v = BATTLE_ACTION_COUNTDOWN_BASE - BATTLE_ACTION_COUNTDOWN_MIN;
+    if ((u16)countdown >= BATTLE_ACTION_COUNTDOWN_BASE + 1) {
+        countdown = BATTLE_ACTION_COUNTDOWN_BASE - BATTLE_ACTION_COUNTDOWN_MIN;
     }
-    v = BATTLE_ACTION_COUNTDOWN_BASE - v;
-    d = rand() % (BATTLE_ACTION_COUNTDOWN_JITTER * 2) - BATTLE_ACTION_COUNTDOWN_JITTER;
-    v -= d;
+    countdown = BATTLE_ACTION_COUNTDOWN_BASE - countdown;
+    jitter = rand() % (BATTLE_ACTION_COUNTDOWN_JITTER * 2) - BATTLE_ACTION_COUNTDOWN_JITTER;
+    countdown -= jitter;
     BattleRestoreSlotConditionFlags();
-    return v;
+    return countdown;
 }
-void BattleInitActiveSlotActions(u8 sel) {
+void BattleRunItemAction(u8 row) {
     u8 i;
     u16 mask;
 
@@ -1237,12 +1237,12 @@ void BattleInitActiveSlotActions(u8 sel) {
     mask = 1;
     for (i = 0; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
         if (g_BattleCurWorkBlock->activeSlotMask & mask) {
-            BattleApplyActionRowToSlot(i, sel);
+            BattleApplyItemToSlot(i, row);
         }
         mask <<= 1;
     }
 
-    *(u16 *)((u8 *)g_BattleCurWorkBlock + 0x5FB0) = D_800D220E[sel].unk0;
+    *(u16 *)((u8 *)g_BattleCurWorkBlock + 0x5FB0) = D_800D220E[row].unk0;
 
     if (g_BattleCommandCellFlags & BATTLE_COMMAND_CELL_SKIPPED_FLAG) {
         g_BattleActionParam = 0xC2;
@@ -1261,44 +1261,44 @@ typedef struct {
     /* 0xE */ u8 unkE[0x2];
 } BattleActionEntry; // Size: 0x10
 
-// One slot's half of BattleInitActiveSlotActions: applies the row the action runs to `slot` -
-// the amount and curve target a damage row sets, the effect words each of its flag bits adds,
-// and the slot's own curve mode. A row that set a curve target needs nothing more from this
+// One slot's half of BattleRunItemAction: applies the row the action runs to `slot` -
+// the amount a damage row sets, the effect words each of its flag bits adds,
+// and the slot's own state. A row that set an amount needs nothing more from this
 // function, so the rest runs only for the rows that did not.
-void BattleApplyActionRowToSlot(u8 slot, u8 row) {
+void BattleApplyItemToSlot(u8 slot, u8 row) {
     BattleTableEntry *pSlot = &g_BattleWorkBlock[slot];
     BattleActionEntry *pAction = (BattleActionEntry *)((u8 *)g_BattleWorkBlock + 0x5518) + row;
     BattleSlotState *pState = &g_BattleWorkBlock[slot].state;
     BattleWorkBlock *pBase = (BattleWorkBlock *)g_BattleWorkBlock;
-    u8 curveCount = 0;
+    u8 amountCount = 0;
     u8 amountScale = 50;
-    u8 curveScale = 10;
+    u8 mpScale = 10;
     u8 i;
 
     if (pAction->flags & 0x8000) {
         s32 amount = pAction->power * amountScale;
         s32 *pAmounts;
-        g_BattleCurveTargetModes[slot] = 2;
+        g_BattleSlotStates[slot] = 2;
         pAmounts = pBase->slotAmounts;
         pAmounts[slot] = amount;
         if (pSlot->accessoryEffectFlags3 & 0x80) {
             g_BattleCurWorkBlock->slotAmounts[slot] *= 2;
         }
-        if (pSlot->unk36 & 0x8000) {
-            g_BattleCurveTargetModes[slot] = 0;
+        if (pSlot->affinityFlags & 0x8000) {
+            g_BattleSlotStates[slot] = 0;
         }
-        curveCount = 1;
+        amountCount = 1;
     }
     if (pAction->flags & 0x4000) {
-        curveCount++;
-        g_BattleCurveTargets[slot] = pAction->power * curveScale;
-        g_BattleCurveTargetModes[slot] = 3;
+        amountCount++;
+        g_BattleSlotAmounts[slot] = pAction->power * mpScale;
+        g_BattleSlotStates[slot] = 3;
     }
-    if (curveCount != 0) {
+    if (amountCount != 0) {
         return;
     }
-    if ((g_BattleSlotConditions[slot][0] & 0x80) && pAction->flags != 1) {
-        g_BattleWaitSkipFlag = 0x30;
+    if ((g_BattleSlotStateFlags[slot][0] & 0x80) && pAction->flags != 1) {
+        g_BattleSkipStringId = 0x30;
         g_BattleCommandCellFlags |= BATTLE_COMMAND_CELL_SKIPPED_FLAG;
         return;
     }
@@ -1310,7 +1310,7 @@ void BattleApplyActionRowToSlot(u8 slot, u8 row) {
         pSlot->conditionFlags &= ~0x20;
     }
     if (pAction->flags & 0x100) {
-        if (g_BattleSlotBank14TextRows[slot * sizeof(BattleTableEntry)] == 2) {
+        if (g_BattleSlotCharacterIds[slot * sizeof(BattleTableEntry)] == 2) {
             BattleSetSlotEntryFieldsTo2000(slot, 0);
         }
         pSlot->activeEffectFlags1 = 0;
@@ -1386,7 +1386,7 @@ void BattleApplyActionRowToSlot(u8 slot, u8 row) {
                 }
             } else {
                 pSlot->activeEffectFlags1 &= ~pAction->conditionFlags;
-                pSlot->conditionFlags = g_BattleSavedSlotUnk7A[slot];
+                pSlot->conditionFlags = g_BattleSavedConditionFlags[slot];
             }
         }
     }
@@ -1432,88 +1432,88 @@ void BattleApplyActionRowToSlot(u8 slot, u8 row) {
 
 u8 BattleTestActorSlotFlagsC002ByMode(void) {
     u8 i;
-    u8 n;
-    s32 ret = 0;
+    u8 count;
+    s32 allowed = 0;
     s32 mode = g_BattleActorSlotFlagTestMode;
 
     switch (mode) {
     case 1:
         break;
     case 2:
-        n = 0;
+        count = 0;
         for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
             if (g_BattleCurWorkBlock->slots[i].activeEffectFlags1 & 0xC002) {
-                n++;
+                count++;
             }
         }
-        if (n == 0) {
-            ret = 1;
+        if (count == 0) {
+            allowed = 1;
         }
         break;
     case 3:
-        n = 0;
+        count = 0;
         for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
             if (g_BattleCurWorkBlock->slots[i].activeEffectFlags1 & 0xC002) {
-                n++;
+                count++;
             }
         }
-        if (n != 2) {
-            ret = 1;
+        if (count != 2) {
+            allowed = 1;
         }
         break;
     default:
         break;
     }
-    return ret;
+    return allowed;
 }
 void BattleSetSlotConditionTimer(u8 slot, u8 kind, u16 flag, s32 count) {
     BattleTableEntry *pEntry;
     u8 *pTimer;
-    u8 idx = BATTLE_CONDITION_TIMER_INDEX_NONE;
-    u8 val = count;
+    u8 timerIndex = BATTLE_CONDITION_TIMER_INDEX_NONE;
+    u8 duration = count;
     u16 bits;
 
-    if (g_BattleWorkBlock[g_BattleTargetSlotIndex].accessoryEffectFlags4 & 0x2000) {
-        val *= 2;
+    if (g_BattleWorkBlock[g_BattleActingSlotIndex].accessoryEffectFlags4 & 0x2000) {
+        duration *= 2;
     }
     pEntry = &g_BattleWorkBlock[slot];
     if (kind == 0) {
         if (flag != 0x1000) {
-            idx = (flag == 0x2000) ? 0 : BATTLE_CONDITION_TIMER_INDEX_NONE;
+            timerIndex = (flag == 0x2000) ? 0 : BATTLE_CONDITION_TIMER_INDEX_NONE;
         } else {
-            idx = 1;
+            timerIndex = 1;
         }
     }
     if (kind == 2) {
         switch (flag) {
         case 0x1000:
-            idx = 2;
+            timerIndex = 2;
             break;
         case 0x800:
-            idx = 3;
+            timerIndex = 3;
             break;
         }
     }
     if (kind == 5) {
         switch (flag) {
         case 0x8000:
-            idx = 4;
+            timerIndex = 4;
             break;
         case 0x4000:
-            idx = 5;
+            timerIndex = 5;
             break;
         }
     }
     if (kind == 7) {
         switch (flag) {
         case 0x8000:
-            idx = 9;
+            timerIndex = 9;
             break;
         case 0x4000:
-            idx = 0xA;
+            timerIndex = 0xA;
             break;
         case 0x1000:
-            idx = 0xB;
+            timerIndex = 0xB;
             break;
         }
     }
@@ -1523,17 +1523,17 @@ void BattleSetSlotConditionTimer(u8 slot, u8 kind, u16 flag, s32 count) {
         case 0x2000:
         case 0x4000:
         case 0x8000:
-            idx = 0xC;
+            timerIndex = 0xC;
             break;
         case 0x100:
         case 0x200:
         case 0x400:
         case 0x800:
-            idx = 0xD;
+            timerIndex = 0xD;
             break;
         }
     }
-    if (idx == BATTLE_CONDITION_TIMER_INDEX_NONE) {
+    if (timerIndex == BATTLE_CONDITION_TIMER_INDEX_NONE) {
         return;
     }
     switch (kind) {
@@ -1542,10 +1542,10 @@ void BattleSetSlotConditionTimer(u8 slot, u8 kind, u16 flag, s32 count) {
     case 9:
         bits = g_BattleTargetSlotEntry->activeEffectFlags4 | g_BattleTargetSlotEntry->accessoryEffectFlags4;
         if (bits & 5) {
-            val *= 2;
+            duration *= 2;
         }
         if (bits & 0xA) {
-            val >>= 1;
+            duration >>= 1;
         }
         break;
     }
@@ -1554,12 +1554,12 @@ void BattleSetSlotConditionTimer(u8 slot, u8 kind, u16 flag, s32 count) {
         case 5:
         case 7:
         case 9:
-            val *= 2;
+            duration *= 2;
             break;
         }
     }
-    pTimer = D_800CCE44[slot];
-    pTimer[idx] = val;
+    pTimer = g_BattleSlotConditionTimer1[slot];
+    pTimer[timerIndex] = duration;
 }
 // Rolls one slot's condition timers down and returns the mask of the conditions
 // that expired this frame. Each armed flag word (0x7C..0x8E) owns one timer byte
@@ -1570,177 +1570,177 @@ void BattleSetSlotConditionTimer(u8 slot, u8 kind, u16 flag, s32 count) {
 u16 BattleDecrementSlotConditionTimers(u8 slot) {
     BattleTableEntry *pEntry = &g_BattleWorkBlock[slot];
     BattleSlotState *pState = (BattleSlotState *)(slot * sizeof(BattleTableEntry) + 0xA4 + (u32)g_BattleWorkBlock);
-    u8 *pCnt = (u8 *)(slot * sizeof(BattleTableEntry) + 0x15C + (u32)g_BattleWorkBlock);
-    u32 ret;
+    u8 *pTimers = (u8 *)(slot * sizeof(BattleTableEntry) + 0x15C + (u32)g_BattleWorkBlock);
+    u32 expired;
 
-    if (g_BattleSlotConditions[slot][0] & 0x80) {
-        BattleDecrementConditionTimers((BattleTableEntry *)pState, pEntry, pCnt);
+    if (g_BattleSlotStateFlags[slot][0] & 0x80) {
+        BattleDecrementConditionTimers((BattleTableEntry *)pState, pEntry, pTimers);
         return 0;
     }
-    ret = 0;
+    expired = 0;
     if (pEntry->activeEffectFlags1 & 0x1000) {
-        pCnt[1] = pCnt[1] + 0xFF;
-        if (pCnt[1] == 0) {
-            ret |= 0x4000;
+        pTimers[1] = pTimers[1] + 0xFF;
+        if (pTimers[1] == 0) {
+            expired |= 0x4000;
             pEntry->activeEffectFlags1 &= 0xEFFF;
         }
     }
     if (pEntry->activeEffectFlags2 & 0x1000) {
-        pCnt[2] = pCnt[2] + 0xFF;
-        if (pCnt[2] == 0) {
-            ret |= 0x2000;
+        pTimers[2] = pTimers[2] + 0xFF;
+        if (pTimers[2] == 0) {
+            expired |= 0x2000;
             pEntry->activeEffectFlags2 &= 0xEFFF;
         }
     }
     if (pEntry->activeEffectFlags2 & 0x800) {
-        pCnt[3] = pCnt[3] + 0xFF;
-        if (pCnt[3] == 0) {
-            ret |= 0x1000;
+        pTimers[3] = pTimers[3] + 0xFF;
+        if (pTimers[3] == 0) {
+            expired |= 0x1000;
             pEntry->activeEffectFlags2 &= 0xF7FF;
             pEntry->conditionFlags &= 0xFFDF;
         }
     }
     if ((pEntry->activeEffectFlags3 & 0x8000) && !(pEntry->accessoryEffectFlags3 & 0x8000)) {
-        pCnt[4] = pCnt[4] + 0xFF;
-        if (pCnt[4] == 0) {
-            ret |= 0x800;
+        pTimers[4] = pTimers[4] + 0xFF;
+        if (pTimers[4] == 0) {
+            expired |= 0x800;
             pEntry->activeEffectFlags3 &= 0x7FFF;
         }
     }
     if ((pEntry->activeEffectFlags3 & 0x4000) && !(pEntry->accessoryEffectFlags3 & 0x4000)) {
-        pCnt[5] = pCnt[5] + 0xFF;
-        if (pCnt[5] == 0) {
-            ret |= 0x400;
+        pTimers[5] = pTimers[5] + 0xFF;
+        if (pTimers[5] == 0) {
+            expired |= 0x400;
             pEntry->activeEffectFlags3 &= 0xBFFF;
         }
     }
     if ((pEntry->activeEffectFlags3 & 0x2000) && !(pEntry->accessoryEffectFlags3 & 0x2000)) {
-        pCnt[6] = pCnt[6] + 0xFF;
-        if (pCnt[6] == 0) {
-            ret |= 0x200;
+        pTimers[6] = pTimers[6] + 0xFF;
+        if (pTimers[6] == 0) {
+            expired |= 0x200;
             pEntry->activeEffectFlags3 &= 0xDFFF;
         }
     }
     if ((pEntry->activeEffectFlags3 & 0x1000) && !(pEntry->accessoryEffectFlags3 & 0x1000)) {
-        pCnt[7] = pCnt[7] + 0xFF;
-        if (pCnt[7] == 0) {
-            ret |= 0x100;
+        pTimers[7] = pTimers[7] + 0xFF;
+        if (pTimers[7] == 0) {
+            expired |= 0x100;
             pEntry->activeEffectFlags3 &= 0xEFFF;
         }
     }
     if ((pEntry->activeEffectFlags3 & 0x800) && !(pEntry->accessoryEffectFlags3 & 0x800)) {
-        pCnt[8] = pCnt[8] + 0xFF;
-        if (pCnt[8] == 0) {
-            ret |= 0x80;
+        pTimers[8] = pTimers[8] + 0xFF;
+        if (pTimers[8] == 0) {
+            expired |= 0x80;
             pEntry->activeEffectFlags3 &= 0xF7FF;
         }
     }
     if ((pEntry->activeEffectFlags4 & 0x8000) && !(pEntry->accessoryEffectFlags4 & 0x8000)) {
-        pCnt[9] = pCnt[9] + 0xFF;
-        if (pCnt[9] == 0) {
-            ret |= 0x40;
+        pTimers[9] = pTimers[9] + 0xFF;
+        if (pTimers[9] == 0) {
+            expired |= 0x40;
             pEntry->activeEffectFlags4 &= 0x7FFF;
         }
     }
     if ((pEntry->activeEffectFlags4 & 0x4000) && !(pEntry->accessoryEffectFlags4 & 0x4000)) {
-        pCnt[0xA] = pCnt[0xA] + 0xFF;
-        if (pCnt[0xA] == 0) {
-            ret |= 0x20;
+        pTimers[0xA] = pTimers[0xA] + 0xFF;
+        if (pTimers[0xA] == 0) {
+            expired |= 0x20;
             pEntry->activeEffectFlags4 &= 0xBFFF;
         }
     }
     if ((pEntry->activeEffectFlags4 & 0x1000) && !(pEntry->accessoryEffectFlags4 & 0x1000)) {
-        pCnt[0xB] = pCnt[0xB] + 0xFF;
-        if (pCnt[0xB] == 0) {
-            ret |= 0x10;
+        pTimers[0xB] = pTimers[0xB] + 0xFF;
+        if (pTimers[0xB] == 0) {
+            expired |= 0x10;
             pEntry->activeEffectFlags4 &= 0xEFFF;
         }
     }
     if (pEntry->activeEffectFlags7 & 0xF000) {
         if (!(pEntry->accessoryEffectFlags7 & 0xF000)) {
-            pCnt[0xC] = pCnt[0xC] + 0xFF;
-            if (pCnt[0xC] == 0) {
-                ret |= 8;
+            pTimers[0xC] = pTimers[0xC] + 0xFF;
+            if (pTimers[0xC] == 0) {
+                expired |= 8;
                 pEntry->activeEffectFlags7 &= 0xFFF;
             }
         }
     }
     if (pEntry->activeEffectFlags7 & 0xF00) {
         if (!(pEntry->accessoryEffectFlags7 & 0xF00)) {
-            pCnt[0xD] = pCnt[0xD] + 0xFF;
-            if (pCnt[0xD] == 0) {
-                ret |= 4;
+            pTimers[0xD] = pTimers[0xD] + 0xFF;
+            if (pTimers[0xD] == 0) {
+                expired |= 4;
                 pEntry->activeEffectFlags7 &= 0xF0FF;
             }
         }
     }
-    return ret;
+    return expired;
 }
-void BattleDecrementConditionTimers(BattleTableEntry *p, BattleTableEntry *pOther, u8 *pCnt) {
-    if (p->activeEffectFlags1 & 0x200) {
-        pCnt[1] = pCnt[1] + 0xFF;
-        if (pCnt[1] == 0) {
-            p->activeEffectFlags1 &= 0xFDFF;
+void BattleDecrementConditionTimers(BattleTableEntry *pState, BattleTableEntry *pEntry, u8 *pTimers) {
+    if (pState->activeEffectFlags1 & 0x200) {
+        pTimers[1] = pTimers[1] + 0xFF;
+        if (pTimers[1] == 0) {
+            pState->activeEffectFlags1 &= 0xFDFF;
         }
     }
-    if (p->activeEffectFlags1 & 0x100) {
-        pCnt[2] = pCnt[2] + 0xFF;
-        if (pCnt[2] == 0) {
-            p->activeEffectFlags1 &= 0xFEFF;
+    if (pState->activeEffectFlags1 & 0x100) {
+        pTimers[2] = pTimers[2] + 0xFF;
+        if (pTimers[2] == 0) {
+            pState->activeEffectFlags1 &= 0xFEFF;
         }
     }
-    if (p->activeEffectFlags1 & 0x80) {
-        pCnt[3] = pCnt[3] + 0xFF;
-        if (pCnt[3] == 0) {
-            p->activeEffectFlags1 &= 0xFF7F;
+    if (pState->activeEffectFlags1 & 0x80) {
+        pTimers[3] = pTimers[3] + 0xFF;
+        if (pTimers[3] == 0) {
+            pState->activeEffectFlags1 &= 0xFF7F;
         }
     }
-    if (p->activeEffectFlags1 & 0x20) {
-        pCnt[4] = pCnt[4] + 0xFF;
-        if (pCnt[4] == 0) {
-            p->activeEffectFlags1 &= 0xFFDF;
-            pOther->activeEffectFlags1 &= 0xEFFF;
+    if (pState->activeEffectFlags1 & 0x20) {
+        pTimers[4] = pTimers[4] + 0xFF;
+        if (pTimers[4] == 0) {
+            pState->activeEffectFlags1 &= 0xFFDF;
+            pEntry->activeEffectFlags1 &= 0xEFFF;
         }
     }
-    if (p->activeEffectFlags1 & 0x10) {
-        pCnt[5] = pCnt[5] + 0xFF;
-        if (pCnt[5] == 0) {
-            p->activeEffectFlags1 &= 0xFFEF;
+    if (pState->activeEffectFlags1 & 0x10) {
+        pTimers[5] = pTimers[5] + 0xFF;
+        if (pTimers[5] == 0) {
+            pState->activeEffectFlags1 &= 0xFFEF;
         }
     }
-    if (p->activeEffectFlags1 & 0xF000) {
-        pCnt[7] = pCnt[7] + 0xFF;
-        if (pCnt[7] == 0) {
-            p->activeEffectFlags1 &= 0x0FFF;
+    if (pState->activeEffectFlags1 & 0xF000) {
+        pTimers[7] = pTimers[7] + 0xFF;
+        if (pTimers[7] == 0) {
+            pState->activeEffectFlags1 &= 0x0FFF;
         }
     }
-    if (p->activeEffectFlags1 & 0xF00) {
-        pCnt[8] = pCnt[8] + 0xFF;
-        if (pCnt[8] == 0) {
-            p->activeEffectFlags1 &= 0xF0FF;
+    if (pState->activeEffectFlags1 & 0xF00) {
+        pTimers[8] = pTimers[8] + 0xFF;
+        if (pTimers[8] == 0) {
+            pState->activeEffectFlags1 &= 0xF0FF;
         }
     }
-    if (p->activeEffectFlags2 & 0x1000) {
-        pCnt[0xA] = pCnt[0xA] + 0xFF;
-        if (pCnt[0xA] == 0) {
-            p->activeEffectFlags2 &= 0xEFFF;
+    if (pState->activeEffectFlags2 & 0x1000) {
+        pTimers[0xA] = pTimers[0xA] + 0xFF;
+        if (pTimers[0xA] == 0) {
+            pState->activeEffectFlags2 &= 0xEFFF;
         }
     }
-    if (p->activeEffectFlags2 & 0x40) {
-        pCnt[0xB] = pCnt[0xB] + 0xFF;
-        if (pCnt[0xB] == 0) {
-            p->activeEffectFlags2 &= 0xFFBF;
+    if (pState->activeEffectFlags2 & 0x40) {
+        pTimers[0xB] = pTimers[0xB] + 0xFF;
+        if (pTimers[0xB] == 0) {
+            pState->activeEffectFlags2 &= 0xFFBF;
         }
     }
-    if (p->activeEffectFlags2 & 0x20) {
-        pCnt[0xC] = pCnt[0xC] + 0xFF;
-        if (pCnt[0xC] == 0) {
-            p->activeEffectFlags2 &= 0xFFDF;
+    if (pState->activeEffectFlags2 & 0x20) {
+        pTimers[0xC] = pTimers[0xC] + 0xFF;
+        if (pTimers[0xC] == 0) {
+            pState->activeEffectFlags2 &= 0xFFDF;
         }
     }
 }
 void BattleSaveScriptCommandOperandsFromActor(void) {
-    u16 ab = g_BattleActingSlot->activeEffectFlags7 | g_BattleActingSlot->accessoryEffectFlags7;
+    u16 grantedElement = g_BattleActingSlot->activeEffectFlags7 | g_BattleActingSlot->accessoryEffectFlags7;
 
     g_BattleCurWorkBlock->unk5FBC = g_BattleCurrentRow->unk20;
     g_BattleCurWorkBlock->unk5FBD = g_BattleCurrentRow->unk21;
@@ -1748,9 +1748,9 @@ void BattleSaveScriptCommandOperandsFromActor(void) {
     g_BattleCurWorkBlock->unk5FBF = g_BattleCurrentRow->unk23;
     g_BattleCurWorkBlock->savedRowIndex = g_BattleCurWorkBlock->rowIndex;
 
-    ab >>= 12;
+    grantedElement >>= 12;
     if ((g_BattleCurWorkBlock->element & BATTLE_ELEMENT_MASK) == 0) {
-        g_BattleCurWorkBlock->element |= ab;
+        g_BattleCurWorkBlock->element |= grantedElement;
     }
 }
 void BattleFilterSlotMaskByGroup(void) {

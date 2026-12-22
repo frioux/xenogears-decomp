@@ -56,8 +56,8 @@ void BattleCalcLookAtRotation(SVECTOR *pFrom, SVECTOR *pTo, u16 *pRot) {
 }
 typedef void (*BattleVectorCallback)(VECTOR *pFrom, VECTOR *pTo);
 
-extern void BattleAverageRotatedVectors(s32 group, s32 angle, SVECTOR *pPos, VECTOR *pOut);
-extern s32 D_800D2FCC;
+extern void BattleEvaluateSplinePoint(s32 group, s32 angle, SVECTOR *pPos, VECTOR *pOut);
+extern s32 g_BattleTrailSegmentCount;
 
 // Emits the trail segments for a direction-transform task: for each of the five
 // rotation groups it averages the four source positions under the group's eight
@@ -70,7 +70,7 @@ void BattleEmitTrailSegments(s32 partCount, SVECTOR *pVectors, BattleVectorCallb
     s32 i;
     s32 n;
 
-    D_800D2FCC = 0;
+    g_BattleTrailSegmentCount = 0;
     if (partCount < 5) {
         if (partCount < 3) {
             if (partCount < 2) {
@@ -102,67 +102,67 @@ void BattleEmitTrailSegments(s32 partCount, SVECTOR *pVectors, BattleVectorCallb
         }
         partCount = 5;
     }
-    BattleAverageRotatedVectors(0, 0, pVectors, &vecA);
+    BattleEvaluateSplinePoint(0, 0, pVectors, &vecA);
     n = 0;
     for (i = 1; i != 8; i++) {
         if (i & 1) {
-            BattleAverageRotatedVectors(0, i, &pVectors[n], &vecB);
+            BattleEvaluateSplinePoint(0, i, &pVectors[n], &vecB);
             pCallback(&vecA, &vecB);
         } else {
-            BattleAverageRotatedVectors(0, i, &pVectors[n], &vecA);
+            BattleEvaluateSplinePoint(0, i, &pVectors[n], &vecA);
             pCallback(&vecB, &vecA);
         }
     }
     if (partCount >= 6) {
         n = 1;
-        BattleAverageRotatedVectors(1, 0, &pVectors[n], &vecA);
+        BattleEvaluateSplinePoint(1, 0, &pVectors[n], &vecA);
         pCallback(&vecB, &vecA);
         for (i = 1; i != 8; i++) {
             if (i & 1) {
-                BattleAverageRotatedVectors(1, i, &pVectors[n], &vecB);
+                BattleEvaluateSplinePoint(1, i, &pVectors[n], &vecB);
                 pCallback(&vecA, &vecB);
             } else {
-                BattleAverageRotatedVectors(1, i, &pVectors[n], &vecA);
+                BattleEvaluateSplinePoint(1, i, &pVectors[n], &vecA);
                 pCallback(&vecB, &vecA);
             }
         }
     }
     for (n = 2; n < partCount - 5; n++) {
-        BattleAverageRotatedVectors(2, 0, &pVectors[n], &vecA);
+        BattleEvaluateSplinePoint(2, 0, &pVectors[n], &vecA);
         pCallback(&vecB, &vecA);
         for (i = 1; i != 8; i++) {
             if (i & 1) {
-                BattleAverageRotatedVectors(2, i, &pVectors[n], &vecB);
+                BattleEvaluateSplinePoint(2, i, &pVectors[n], &vecB);
                 pCallback(&vecA, &vecB);
             } else {
-                BattleAverageRotatedVectors(2, i, &pVectors[n], &vecA);
+                BattleEvaluateSplinePoint(2, i, &pVectors[n], &vecA);
                 pCallback(&vecB, &vecA);
             }
         }
     }
     if (partCount >= 7) {
         n = partCount - 5;
-        BattleAverageRotatedVectors(3, 0, &pVectors[n], &vecA);
+        BattleEvaluateSplinePoint(3, 0, &pVectors[n], &vecA);
         pCallback(&vecB, &vecA);
         for (i = 1; i != 8; i++) {
             if (i & 1) {
-                BattleAverageRotatedVectors(3, i, &pVectors[n], &vecB);
+                BattleEvaluateSplinePoint(3, i, &pVectors[n], &vecB);
                 pCallback(&vecA, &vecB);
             } else {
-                BattleAverageRotatedVectors(3, i, &pVectors[n], &vecA);
+                BattleEvaluateSplinePoint(3, i, &pVectors[n], &vecA);
                 pCallback(&vecB, &vecA);
             }
         }
     }
     n = partCount - 4;
-    BattleAverageRotatedVectors(4, 0, &pVectors[n], &vecA);
+    BattleEvaluateSplinePoint(4, 0, &pVectors[n], &vecA);
     pCallback(&vecB, &vecA);
     for (i = 1; i != 8; i++) {
         if (i & 1) {
-            BattleAverageRotatedVectors(4, i, &pVectors[n], &vecB);
+            BattleEvaluateSplinePoint(4, i, &pVectors[n], &vecB);
             pCallback(&vecA, &vecB);
         } else {
-            BattleAverageRotatedVectors(4, i, &pVectors[n], &vecA);
+            BattleEvaluateSplinePoint(4, i, &pVectors[n], &vecA);
             pCallback(&vecB, &vecA);
         }
     }
@@ -176,21 +176,21 @@ void BattleEmitTrailSegments(s32 partCount, SVECTOR *pVectors, BattleVectorCallb
 // One 16-byte row of the per-group direction matrix table: the four IR0 factors a
 // rotation group applies to its four source vectors in turn.
 typedef struct {
-    /* 0x0 */ s32 unk0;
-    /* 0x4 */ s32 unk4;
-    /* 0x8 */ s32 unk8;
-    /* 0xC */ s32 unkC;
+    /* 0x0 */ s32 weight0;
+    /* 0x4 */ s32 weight1;
+    /* 0x8 */ s32 weight2;
+    /* 0xC */ s32 weight3;
 } BattleDirectionMatrixRow; // Size: 0x10
 
-extern BattleDirectionMatrixRow *g_BattleDirectionMatrix;
+extern BattleDirectionMatrixRow *g_BattleSplineWeights;
 
 // Rotates one direction group's four source vectors, sums them into pOut and
 // quarters the sum - the average a trail segment is built from. Group numbers
 // eight matrix rows each, index picks the row inside the group.
-void BattleAverageRotatedVectors(s32 group, s32 index, SVECTOR *pPos, VECTOR *pOut) {
+void BattleEvaluateSplinePoint(s32 group, s32 index, SVECTOR *pPos, VECTOR *pOut) {
     s32 vec[3];
 
-    gte_lddp(g_BattleDirectionMatrix[group * 8 + index].unk0);
+    gte_lddp(g_BattleSplineWeights[group * 8 + index].weight0);
     vec[0] = pPos[0].vx;
     vec[1] = pPos[0].vy;
     vec[2] = pPos[0].vz;
@@ -198,7 +198,7 @@ void BattleAverageRotatedVectors(s32 group, s32 index, SVECTOR *pPos, VECTOR *pO
     gte_gpf12();
     gte_stlvl((s32 *)pOut);
 
-    gte_lddp(g_BattleDirectionMatrix[group * 8 + index].unk4);
+    gte_lddp(g_BattleSplineWeights[group * 8 + index].weight1);
     vec[0] = pPos[1].vx;
     vec[1] = pPos[1].vy;
     vec[2] = pPos[1].vz;
@@ -209,7 +209,7 @@ void BattleAverageRotatedVectors(s32 group, s32 index, SVECTOR *pPos, VECTOR *pO
     pOut->vy += vec[1];
     pOut->vz += vec[2];
 
-    gte_lddp(g_BattleDirectionMatrix[group * 8 + index].unk8);
+    gte_lddp(g_BattleSplineWeights[group * 8 + index].weight2);
     vec[0] = pPos[2].vx;
     vec[1] = pPos[2].vy;
     vec[2] = pPos[2].vz;
@@ -220,7 +220,7 @@ void BattleAverageRotatedVectors(s32 group, s32 index, SVECTOR *pPos, VECTOR *pO
     pOut->vy += vec[1];
     pOut->vz += vec[2];
 
-    gte_lddp(g_BattleDirectionMatrix[group * 8 + index].unkC);
+    gte_lddp(g_BattleSplineWeights[group * 8 + index].weight3);
     vec[0] = pPos[3].vx;
     vec[1] = pPos[3].vy;
     vec[2] = pPos[3].vz;
@@ -242,7 +242,7 @@ void BattleFreeWdsEntry(void) {
     g_BattleWdsEntry = 0;
 }
 
-SoundFile *func_800C0FAC(SoundArchiveBuffer *pBuffer) {
+SoundFile *BattleLoadArchiveChunks(SoundArchiveBuffer *pBuffer) {
     SVEC2 tex;
     SVEC2 clut;
     SoundFile *pSeds;
@@ -289,13 +289,13 @@ SoundFile *func_800C0FAC(SoundArchiveBuffer *pBuffer) {
     return pSeds;
 }
 
-void BattleRemoveSedsEntries(s32 *pArg) {
-    s32 *pEntry = pArg;
+void BattleRemoveSedsEntries(s32 *pBuffer) {
+    s32 *pEntry = pBuffer;
     s32 i = pEntry[0] - 3;
 
     pEntry += 4;
     for (; i > 0; i--) {
-        s32 *pChunk = (s32 *)(pEntry[0] + (s32)pArg);
+        s32 *pChunk = (s32 *)(pEntry[0] + (s32)pBuffer);
 
         if (*pChunk == 0x73646573) {
             SoundRemoveSedsEntry(pChunk);
@@ -306,16 +306,16 @@ void BattleRemoveSedsEntries(s32 *pArg) {
 
 extern u8 g_AnimScriptCommandLengths[]; // per-opcode instruction length, indexed by the opcode byte
 extern s32 g_BattleCommandRowIndex;
-extern SpriteData *D_800C3E1C;
+extern SpriteData *g_BattleActingSprite;
 extern s16 g_BattleActorListCount;
 extern s32 g_BattleActorList[];
-extern u8 D_800C4928;
+extern u8 g_BattleQueuedCommandsRunning;
 extern u8 g_BattleAnimScriptHalted;
 extern s32 g_WorkListCurTimer;
-extern SVECTOR g_BattleSlotVectors;
-extern SVECTOR g_BattleSlotVectorsB;
-extern SVEC D_800D30B0;
-extern u16 D_800D30B8;
+extern SVECTOR g_BattleCameraEye;
+extern SVECTOR g_BattleCameraLookAt;
+extern SVEC g_BattleCameraRotation;
+extern u16 g_BattleCameraDistance;
 extern s16 D_80059454;
 extern IVEC3 g_BattleAnimPositionGroupA;
 extern IVEC3 g_BattleAnimPositionGroupB;
@@ -328,18 +328,18 @@ extern s16 SpriteComputeAngleFromPoints(DVECTOR from, DVECTOR to);
 extern void SpriteSetDirection(SpriteData *pSpriteData, s16 direction);
 extern void func_800223B0(SpriteData* pSpriteData, s32 animId);
 extern void SpritePlayAnimation(SpriteData *pSpriteData, s32 animId);
-extern void func_800B3F04(SpriteData *pSpriteData, s32 arg1, void *pValue);
-extern s32 BattleGetActorFlag41(void);
+extern void BattleRunSpriteScriptOp(SpriteData *pSpriteData, s32 arg1, void *pValue);
+extern s32 BattleGetScreenFadeAbr(void);
 extern void BattleStartScreenFade(s32 frames, s32 abr, u8 r, u8 g, u8 b);
-extern void BattleCreateTimedScaleTask(SVECTOR *pTarget, s32 frames);
+extern void BattleCreateTimedShakeTask(SVECTOR *pTarget, s32 frames);
 extern void func_80023538(SpriteData *pSpriteData, u8 *pScript);
 extern void BattleCreateActorDistanceWaitTask(SpriteData *pSpriteData, s32 minDistance, void *pCallback);
 extern void BattleActorUpdateFallMotion(SpriteData *pSpriteData);
-extern void BattleActorComputeFallDirection(SpriteData *pSpriteData);
+extern void BattleActorStartJumpToTarget(SpriteData *pSpriteData);
 extern s32 ArchiveDataSync(void);
 extern void BattleUpdateCommandRows(void);
-extern s32 BattleFindTableEntryIndex(SpriteData *pSpriteData);
-extern void BattleRemapActorModelId(SpriteData *pSpriteData);
+extern s32 BattleFindTargetIndex(SpriteData *pSpriteData);
+extern void BattleAdvanceToNextTarget(SpriteData *pSpriteData);
 extern void GfxQueueSpriteTileData(void *pData);
 extern u8 *BattleGetFrame(u8 *pBase, s32 n);
 extern s32 BattleGetPrimitiveBufferSize(void *pFrame);
@@ -386,7 +386,7 @@ typedef struct {
 #define SPRITE_BITS(pSprite) ((SpriteBitsView *)(pSprite))
 #define SCRIPT_BITS(pSprite) ((AnimScriptBits *)(pSprite))
 
-void func_800C11CC(SpriteData *pSpriteData) {
+void BattleRunAnimScript(SpriteData *pSpriteData) {
     u8 *pArgs;
     u8 code;
     s32 frames;
@@ -426,13 +426,13 @@ dispatch:
         }
         switch (code) {
         case 0xE8:
-            func_800B3F04(pSpriteData, pArgs[0], AnimScriptResolveVariablePointer(pSpriteData, pArgs + 1));
+            BattleRunSpriteScriptOp(pSpriteData, pArgs[0], AnimScriptResolveVariablePointer(pSpriteData, pArgs + 1));
             break;
         case 0xCA: {
             u8 *pParams;
 
             pParams = (u8 *)(pArgs + SCRIPT_WORD_AT(pArgs));
-            BattleStartScreenFade(pParams[3] >> 1, pParams[4] != 0 ? pParams[4] - 1 : BattleGetActorFlag41(),
+            BattleStartScreenFade(pParams[3] >> 1, pParams[4] != 0 ? pParams[4] - 1 : BattleGetScreenFadeAbr(),
                                   pParams[0], pParams[1], pParams[2]);
             break;
         }
@@ -441,7 +441,7 @@ dispatch:
 
             pParams = (u8 *)(pArgs + SCRIPT_WORD_AT(pArgs));
             SpriteSetSVec(&vec, pParams[0], pParams[1], pParams[2]);
-            BattleCreateTimedScaleTask(&vec, pParams[3]);
+            BattleCreateTimedShakeTask(&vec, pParams[3]);
             break;
         }
         case 0xE3: {
@@ -461,29 +461,29 @@ dispatch:
         case 0xC3:
         case 0xEC:
         case 0xF9:
-            func_800B3F04(pSpriteData, pArgs[0], pArgs + 1);
+            BattleRunSpriteScriptOp(pSpriteData, pArgs[0], pArgs + 1);
             break;
         case 0x9D:
             if (SPRITE_BITS(pSpriteData)->animType == BATTLE_ANIM_GROUP_A) {
-                g_BattleSlotVectors.vx = pSpriteData->position.x >> 16;
-                g_BattleSlotVectors.vy = pSpriteData->position.y >> 16;
-                g_BattleSlotVectors.vz = pSpriteData->position.z >> 16;
+                g_BattleCameraEye.vx = pSpriteData->position.x >> 16;
+                g_BattleCameraEye.vy = pSpriteData->position.y >> 16;
+                g_BattleCameraEye.vz = pSpriteData->position.z >> 16;
             } else {
-                g_BattleSlotVectorsB.vx = pSpriteData->position.x >> 16;
-                g_BattleSlotVectorsB.vy = pSpriteData->position.y >> 16;
-                g_BattleSlotVectorsB.vz = pSpriteData->position.z >> 16;
+                g_BattleCameraLookAt.vx = pSpriteData->position.x >> 16;
+                g_BattleCameraLookAt.vy = pSpriteData->position.y >> 16;
+                g_BattleCameraLookAt.vz = pSpriteData->position.z >> 16;
             }
             break;
         case 0x99:
-            pSpriteData->pBase->rotation.x = D_800D30B0.x;
-            pSpriteData->pBase->rotation.y = D_800D30B0.y;
-            pSpriteData->pBase->rotation.z = D_800D30B0.z;
+            pSpriteData->pBase->rotation.x = g_BattleCameraRotation.x;
+            pSpriteData->pBase->rotation.y = g_BattleCameraRotation.y;
+            pSpriteData->pBase->rotation.z = g_BattleCameraRotation.z;
             break;
         case 0x9A: {
             SpriteDataI1 *pBase;
 
             pBase = pSpriteData->pBase;
-            vec.vx = D_800D30B8;
+            vec.vx = g_BattleCameraDistance;
             vec.vy = 0;
             vec.vz = 0;
             RotMatrix((SVECTOR *)&pBase->rotation, &mtx);
@@ -501,13 +501,13 @@ dispatch:
             break;
         }
         case 0x9B:
-            pSpriteData->scale = (D_80059454 << 12) / *(s32 *)&D_800D30B8;
+            pSpriteData->scale = (D_80059454 << 12) / *(s32 *)&g_BattleCameraDistance;
             break;
         case 0x9C:
             vec.vx = (D_80059454 << 12) / pSpriteData->scale;
             vec.vy = 0;
             vec.vz = 0;
-            RotMatrix((SVECTOR *)&D_800D30B0, &mtx);
+            RotMatrix((SVECTOR *)&g_BattleCameraRotation, &mtx);
             ApplyMatrix(&mtx, &vec, &out);
             if (SPRITE_BITS(pSpriteData)->animType == BATTLE_ANIM_GROUP_A) {
                 pSpriteData->position.x = g_BattleAnimPositionGroupB.x - (out.vx << 16);
@@ -593,7 +593,7 @@ dispatch:
             BattleActorUpdateFallMotion(pSpriteData);
             break;
         case 0x88:
-            BattleActorComputeFallDirection(pSpriteData);
+            BattleActorStartJumpToTarget(pSpriteData);
             break;
         case 0x8F:
             g_BattleAnimScriptHalted = 1;
@@ -609,10 +609,10 @@ dispatch:
             slotCode = pWork->commands[g_BattleCommandRowIndex - 1].kinds[SPRITE_SLOT(pSpriteData->pTargetEntitySprite)];
             switch (pArgs[2] & 0x7F) {
             case 8:
-                result = D_800C4928 != 0;
+                result = g_BattleQueuedCommandsRunning != 0;
                 break;
             case 9:
-                result = (SpriteData *)pSpriteData->pTargetEntitySprite == D_800C3E1C;
+                result = (SpriteData *)pSpriteData->pTargetEntitySprite == g_BattleActingSprite;
                 break;
             case 0:
                 result = slotCode == 0;
@@ -643,8 +643,8 @@ dispatch:
                 s32 listCount;
 
                 listCount = g_BattleActorListCount;
-                result = listCount > BattleFindTableEntryIndex(pSpriteData->pTargetEntitySprite) + 1;
-                BattleRemapActorModelId(pSpriteData);
+                result = listCount > BattleFindTargetIndex(pSpriteData->pTargetEntitySprite) + 1;
+                BattleAdvanceToNextTarget(pSpriteData);
                 break;
             }
             default:
@@ -806,7 +806,7 @@ dispatch:
             SpritePlayAnimation(pSpriteData, (s8)pSpriteData->flags_0xAC.bytes[3]);
             ((BattleSpriteState *)pSpriteData)->step.y = stepY;
             pSpriteData->animScriptWaitTimer = 0;
-            func_800C11CC(pSpriteData);
+            BattleRunAnimScript(pSpriteData);
             return;
         }
         case 0x81:

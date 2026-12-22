@@ -22,52 +22,52 @@ extern BattleOpRegs g_BattleSlotRegs[];
 // The immediate in a command's second and third operand bytes, low byte first.
 #define BATTLE_COMMAND_IMM16(pCmd) (((pCmd)->operand3 << 8) + (pCmd)->operand2)
 
-void BattleWordRegSubImmClamp(BattleCommand **p, u8 index) {
-    BattleCommand *pCmd = *p;
-    s32 value = g_BattleSlotRegs[index].wordRegs[pCmd->operand1] - BATTLE_COMMAND_IMM16(pCmd);
+void BattleWordRegSubImmClamp(BattleCommand **ppCommand, u8 slot) {
+    BattleCommand *pCmd = *ppCommand;
+    s32 value = g_BattleSlotRegs[slot].wordRegs[pCmd->operand1] - BATTLE_COMMAND_IMM16(pCmd);
 
     if (value < 0) {
         value = 0;
     }
-    g_BattleSlotRegs[index].wordRegs[pCmd->operand1] = value;
+    g_BattleSlotRegs[slot].wordRegs[pCmd->operand1] = value;
 }
-void BattleWordRegMulImmClamp(BattleCommand **p, u8 index) {
-    BattleCommand *pCmd = *p;
-    s32 value = g_BattleSlotRegs[index].wordRegs[pCmd->operand1] * BATTLE_COMMAND_IMM16(pCmd);
+void BattleWordRegMulImmClamp(BattleCommand **ppCommand, u8 slot) {
+    BattleCommand *pCmd = *ppCommand;
+    s32 value = g_BattleSlotRegs[slot].wordRegs[pCmd->operand1] * BATTLE_COMMAND_IMM16(pCmd);
 
     if (value > BATTLE_WORD_REG_MAX) {
         value = BATTLE_WORD_REG_MAX;
     }
-    g_BattleSlotRegs[index].wordRegs[pCmd->operand1] = value;
+    g_BattleSlotRegs[slot].wordRegs[pCmd->operand1] = value;
 }
-void BattleWordRegDivImm(BattleCommand **p, u8 index) {
-    BattleCommand *pCmd = *p;
+void BattleWordRegDivImm(BattleCommand **ppCommand, u8 slot) {
+    BattleCommand *pCmd = *ppCommand;
 
-    g_BattleSlotRegs[index].wordRegs[pCmd->operand1] /= BATTLE_COMMAND_IMM16(pCmd);
+    g_BattleSlotRegs[slot].wordRegs[pCmd->operand1] /= BATTLE_COMMAND_IMM16(pCmd);
 }
-void BattleWordRegModImm(BattleCommand **p, u8 index) {
-    BattleCommand *pCmd = *p;
+void BattleWordRegModImm(BattleCommand **ppCommand, u8 slot) {
+    BattleCommand *pCmd = *ppCommand;
 
-    g_BattleSlotRegs[index].wordRegs[pCmd->operand1] %= BATTLE_COMMAND_IMM16(pCmd);
+    g_BattleSlotRegs[slot].wordRegs[pCmd->operand1] %= BATTLE_COMMAND_IMM16(pCmd);
 }
-void BattleWordRegAndImm(BattleCommand **p, u8 index) {
-    BattleCommand *pCmd = *p;
+void BattleWordRegAndImm(BattleCommand **ppCommand, u8 slot) {
+    BattleCommand *pCmd = *ppCommand;
 
-    g_BattleSlotRegs[index].wordRegs[pCmd->operand1] &= BATTLE_COMMAND_IMM16(pCmd);
+    g_BattleSlotRegs[slot].wordRegs[pCmd->operand1] &= BATTLE_COMMAND_IMM16(pCmd);
 }
-void BattleWordRegOrImm(BattleCommand **p, u8 index) {
-    BattleCommand *pCmd = *p;
+void BattleWordRegOrImm(BattleCommand **ppCommand, u8 slot) {
+    BattleCommand *pCmd = *ppCommand;
 
-    g_BattleSlotRegs[index].wordRegs[pCmd->operand1] |= BATTLE_COMMAND_IMM16(pCmd);
+    g_BattleSlotRegs[slot].wordRegs[pCmd->operand1] |= BATTLE_COMMAND_IMM16(pCmd);
 }
-void BattleWordRegXorImm(BattleCommand **p, u8 index) {
-    BattleCommand *pCmd = *p;
+void BattleWordRegXorImm(BattleCommand **ppCommand, u8 slot) {
+    BattleCommand *pCmd = *ppCommand;
 
-    g_BattleSlotRegs[index].wordRegs[pCmd->operand1] ^= BATTLE_COMMAND_IMM16(pCmd);
+    g_BattleSlotRegs[slot].wordRegs[pCmd->operand1] ^= BATTLE_COMMAND_IMM16(pCmd);
 }
-void BattleByteRegAddClamp(BattleCommand **p, u8 index) {
-    u8 *pRegs = g_BattleSlotRegs[index].byteRegs;
-    BattleCommand *pCmd = *p;
+void BattleByteRegAddClamp(BattleCommand **ppCommand, u8 slot) {
+    u8 *pRegs = g_BattleSlotRegs[slot].byteRegs;
+    BattleCommand *pCmd = *ppCommand;
     s32 value = pRegs[pCmd->operand1] + pRegs[pCmd->operand2];
     u8 result = value;
 
@@ -76,9 +76,9 @@ void BattleByteRegAddClamp(BattleCommand **p, u8 index) {
     }
     pRegs[pCmd->operand3] = result;
 }
-void BattleByteRegSubClamp(BattleCommand **p, u8 index) {
-    u8 *pRegs = g_BattleSlotRegs[index].byteRegs;
-    BattleCommand *pCmd = *p;
+void BattleByteRegSubClamp(BattleCommand **ppCommand, u8 slot) {
+    u8 *pRegs = g_BattleSlotRegs[slot].byteRegs;
+    BattleCommand *pCmd = *ppCommand;
     s32 value = pRegs[pCmd->operand1] - pRegs[pCmd->operand2];
     u8 result = value;
 
@@ -87,9 +87,9 @@ void BattleByteRegSubClamp(BattleCommand **p, u8 index) {
     }
     pRegs[pCmd->operand3] = result;
 }
-void BattleByteRegMulClamp(BattleCommand **p, u8 index) {
-    u8 *pRegs = g_BattleSlotRegs[index].byteRegs;
-    BattleCommand *pCmd = *p;
+void BattleByteRegMulClamp(BattleCommand **ppCommand, u8 slot) {
+    u8 *pRegs = g_BattleSlotRegs[slot].byteRegs;
+    BattleCommand *pCmd = *ppCommand;
     s16 value = pRegs[pCmd->operand1] * pRegs[pCmd->operand2];
 
     if (value > 0xFF) {
@@ -97,39 +97,39 @@ void BattleByteRegMulClamp(BattleCommand **p, u8 index) {
     }
     pRegs[pCmd->operand3] = value;
 }
-void BattleByteRegDiv(BattleCommand **p, u8 index) {
-    u8 *pRegs = g_BattleSlotRegs[index].byteRegs;
-    BattleCommand *pCmd = *p;
+void BattleByteRegDiv(BattleCommand **ppCommand, u8 slot) {
+    u8 *pRegs = g_BattleSlotRegs[slot].byteRegs;
+    BattleCommand *pCmd = *ppCommand;
 
     pRegs[pCmd->operand3] = pRegs[pCmd->operand1] / pRegs[pCmd->operand2];
 }
-void BattleByteRegMod(BattleCommand **p, u8 index) {
-    u8 *pRegs = g_BattleSlotRegs[index].byteRegs;
-    BattleCommand *pCmd = *p;
+void BattleByteRegMod(BattleCommand **ppCommand, u8 slot) {
+    u8 *pRegs = g_BattleSlotRegs[slot].byteRegs;
+    BattleCommand *pCmd = *ppCommand;
 
     pRegs[pCmd->operand3] = pRegs[pCmd->operand1] % pRegs[pCmd->operand2];
 }
-void BattleByteRegAnd(BattleCommand **p, u8 index) {
-    u8 *pRegs = g_BattleSlotRegs[index].byteRegs;
-    BattleCommand *pCmd = *p;
+void BattleByteRegAnd(BattleCommand **ppCommand, u8 slot) {
+    u8 *pRegs = g_BattleSlotRegs[slot].byteRegs;
+    BattleCommand *pCmd = *ppCommand;
 
     pRegs[pCmd->operand3] = pRegs[pCmd->operand1] & pRegs[pCmd->operand2];
 }
-void BattleByteRegOr(BattleCommand **p, u8 index) {
-    u8 *pRegs = g_BattleSlotRegs[index].byteRegs;
-    BattleCommand *pCmd = *p;
+void BattleByteRegOr(BattleCommand **ppCommand, u8 slot) {
+    u8 *pRegs = g_BattleSlotRegs[slot].byteRegs;
+    BattleCommand *pCmd = *ppCommand;
 
     pRegs[pCmd->operand3] = pRegs[pCmd->operand1] | pRegs[pCmd->operand2];
 }
-void BattleByteRegXor(BattleCommand **p, u8 index) {
-    u8 *pRegs = g_BattleSlotRegs[index].byteRegs;
-    BattleCommand *pCmd = *p;
+void BattleByteRegXor(BattleCommand **ppCommand, u8 slot) {
+    u8 *pRegs = g_BattleSlotRegs[slot].byteRegs;
+    BattleCommand *pCmd = *ppCommand;
 
     pRegs[pCmd->operand3] = pRegs[pCmd->operand1] ^ pRegs[pCmd->operand2];
 }
-void BattleWordRegAddClamp(BattleCommand **p, u8 index) {
-    u16 *pRegs = g_BattleSlotRegs[index].wordRegs;
-    BattleCommand *pCmd = *p;
+void BattleWordRegAddClamp(BattleCommand **ppCommand, u8 slot) {
+    u16 *pRegs = g_BattleSlotRegs[slot].wordRegs;
+    BattleCommand *pCmd = *ppCommand;
     s32 value = pRegs[pCmd->operand1] + pRegs[pCmd->operand2];
 
     if (value > 0xFFFF) {
@@ -137,9 +137,9 @@ void BattleWordRegAddClamp(BattleCommand **p, u8 index) {
     }
     pRegs[pCmd->operand3] = value;
 }
-void BattleWordRegSubClamp(BattleCommand **p, u8 index) {
-    u16 *pRegs = g_BattleSlotRegs[index].wordRegs;
-    BattleCommand *pCmd = *p;
+void BattleWordRegSubClamp(BattleCommand **ppCommand, u8 slot) {
+    u16 *pRegs = g_BattleSlotRegs[slot].wordRegs;
+    BattleCommand *pCmd = *ppCommand;
     s32 value = pRegs[pCmd->operand1] - pRegs[pCmd->operand2];
 
     if (value < 0) {
@@ -147,9 +147,9 @@ void BattleWordRegSubClamp(BattleCommand **p, u8 index) {
     }
     pRegs[pCmd->operand3] = value;
 }
-void BattleWordRegMulClamp(BattleCommand **p, u8 index) {
-    u16 *pRegs = g_BattleSlotRegs[index].wordRegs;
-    BattleCommand *pCmd = *p;
+void BattleWordRegMulClamp(BattleCommand **ppCommand, u8 slot) {
+    u16 *pRegs = g_BattleSlotRegs[slot].wordRegs;
+    BattleCommand *pCmd = *ppCommand;
     s32 value = pRegs[pCmd->operand1] * pRegs[pCmd->operand2];
 
     if (value > 0xFFFF) {
@@ -157,46 +157,46 @@ void BattleWordRegMulClamp(BattleCommand **p, u8 index) {
     }
     pRegs[pCmd->operand3] = value;
 }
-void BattleWordRegDiv(BattleCommand **p, u8 index) {
-    u16 *pRegs = g_BattleSlotRegs[index].wordRegs;
-    BattleCommand *pCmd = *p;
+void BattleWordRegDiv(BattleCommand **ppCommand, u8 slot) {
+    u16 *pRegs = g_BattleSlotRegs[slot].wordRegs;
+    BattleCommand *pCmd = *ppCommand;
 
     pRegs[pCmd->operand3] = pRegs[pCmd->operand1] / pRegs[pCmd->operand2];
 }
-void BattleWordRegMod(BattleCommand **p, u8 index) {
-    u16 *pRegs = g_BattleSlotRegs[index].wordRegs;
-    BattleCommand *pCmd = *p;
+void BattleWordRegMod(BattleCommand **ppCommand, u8 slot) {
+    u16 *pRegs = g_BattleSlotRegs[slot].wordRegs;
+    BattleCommand *pCmd = *ppCommand;
 
     pRegs[pCmd->operand3] = pRegs[pCmd->operand1] % pRegs[pCmd->operand2];
 }
-void BattleWordRegAnd(BattleCommand **p, u8 index) {
-    BattleCommand *pCmd = *p;
+void BattleWordRegAnd(BattleCommand **ppCommand, u8 slot) {
+    BattleCommand *pCmd = *ppCommand;
 
-    g_BattleSlotRegs[index].wordRegs[pCmd->operand3] =
-        g_BattleSlotRegs[index].wordRegs[pCmd->operand1] & g_BattleSlotRegs[index].wordRegs[pCmd->operand2];
+    g_BattleSlotRegs[slot].wordRegs[pCmd->operand3] =
+        g_BattleSlotRegs[slot].wordRegs[pCmd->operand1] & g_BattleSlotRegs[slot].wordRegs[pCmd->operand2];
 }
 
-void BattleWordRegOr(BattleCommand **p, u8 index) {
-    BattleCommand *pCmd = *p;
+void BattleWordRegOr(BattleCommand **ppCommand, u8 slot) {
+    BattleCommand *pCmd = *ppCommand;
 
-    g_BattleSlotRegs[index].wordRegs[pCmd->operand3] =
-        g_BattleSlotRegs[index].wordRegs[pCmd->operand1] | g_BattleSlotRegs[index].wordRegs[pCmd->operand2];
+    g_BattleSlotRegs[slot].wordRegs[pCmd->operand3] =
+        g_BattleSlotRegs[slot].wordRegs[pCmd->operand1] | g_BattleSlotRegs[slot].wordRegs[pCmd->operand2];
 }
 
-void BattleWordRegXor(BattleCommand **p, u8 index) {
-    BattleCommand *pCmd = *p;
+void BattleWordRegXor(BattleCommand **ppCommand, u8 slot) {
+    BattleCommand *pCmd = *ppCommand;
 
-    g_BattleSlotRegs[index].wordRegs[pCmd->operand3] =
-        g_BattleSlotRegs[index].wordRegs[pCmd->operand1] ^ g_BattleSlotRegs[index].wordRegs[pCmd->operand2];
+    g_BattleSlotRegs[slot].wordRegs[pCmd->operand3] =
+        g_BattleSlotRegs[slot].wordRegs[pCmd->operand1] ^ g_BattleSlotRegs[slot].wordRegs[pCmd->operand2];
 }
 
-void BattleSlotSetByteField(u8 **p, u8 index) {
-    u8 *pArgs = *p;
+void BattleSlotSetByteField(u8 **ppCommand, u8 slot) {
+    u8 *pArgs = *ppCommand;
 
-    BattleSlotByteVarGetSet((u8)(index + 3), pArgs[1], pArgs[2], 0);
+    BattleSlotByteVarGetSet((u8)(slot + 3), pArgs[1], pArgs[2], 0);
 }
-void BattleSlotSetWordField(u8 **p, u8 index) {
-    u8 *pArgs = *p;
+void BattleSlotSetWordField(u8 **ppCommand, u8 slot) {
+    u8 *pArgs = *ppCommand;
 
-    BattleSlotWordVarGetSet((u8)(index + 3), pArgs[1], pArgs[2] | (pArgs[3] << 8), 0);
+    BattleSlotWordVarGetSet((u8)(slot + 3), pArgs[1], pArgs[2] | (pArgs[3] << 8), 0);
 }

@@ -18,14 +18,14 @@ extern s32 g_BattleActorModelIds[];
 extern u16 g_BattleDelayCounter;
 extern u16 g_BattleActorDelayCounter;
 extern void *g_BattleState;
-extern s32 g_BattlePendingCommand;
+extern s32 g_BattleStageActorAnimPending;
 extern s32 g_BattleWaitFrameCounter;
-extern s32 g_BattleTimerTask;
+extern s32 g_BattleNumberSpriteTaskPtr;
 extern u8 g_FlagTimerWorkListAdds;
 extern SpriteAnimPackage g_SpriteAnimPackageDirs5;
 
-extern void func_800A9FF0(s32);
-s32 BattleIsTimerTaskActive(void);
+extern void BattleFreeActor(s32);
+s32 BattleIsNumberSpriteTaskActive(void);
 extern void BattleUpdateCommandRows(void);
 extern void *BattleFindAnimationTask(SpriteData *pSprite, s32 arg1, s32 mode);
 extern void *g_TimerWorkList;
@@ -41,10 +41,10 @@ extern u16 g_BattleSlotBitMask;
 extern u16 g_BattleActorSlotDoneMask;
 extern u16 g_BattleConditionAnimIds[];
 extern s32 BattleGetActorConditionCode(); // called without a prototype
-extern void func_800C0564(void);
-extern s32 func_800C0314(void);
+extern void BattleWaitForActorAnimations(void);
+extern s32 BattlePlayNewDeathAnimations(void);
 extern void BattleActorSetFacingFromSideFlag(s32 index);
-extern u16 FieldScriptClearAnimationOverrideIfFlag16(); // called without a prototype
+extern u16 BattleGetActorStatusEffectBits(); // called without a prototype
 
 // An absolute difference, spelled with the subtraction duplicated so gcc folds the
 // negate into a reversed subu rather than emitting negu on a named difference.
@@ -57,7 +57,7 @@ static inline s32 BattleAbsDiff(s32 a, s32 b) {
     return BATTLE_ABS_DIFF(a - b);
 }
 
-extern SpriteData *D_800C3E1C;
+extern SpriteData *g_BattleActingSprite;
 extern u8 g_BattleActorSlotMode;
 extern s32 g_BattlePendingActorTaskCount;
 extern void *g_BattleWdsEntry;
@@ -150,12 +150,12 @@ void BattleIncFrameCounter(void) {
 extern void BattleLoadStageActorArchive(s32);
 extern void SpriteSetCallback(SpriteData *pSpriteData, void *pCallback);
 extern void SpritePlayAnimation(SpriteData *pSpriteData, s32 animId);
-extern void func_800BE790(void);
+extern void BattleRunFrame(void);
 
 // The animation the actor is playing is byte 3 of its 0xAC flag word.
-void BattleActorWaitFramesWithCallback(s32 arg0, SpriteData *pSpriteData) {
+void BattleActorLoadStageFileDuringAnim(s32 stageIndex, SpriteData *pSpriteData) {
     if (pSpriteData->pDefaultAnimFile == NULL) {
-        BattleLoadStageActorArchive(arg0);
+        BattleLoadStageActorArchive(stageIndex);
         return;
     }
     g_BattleWaitFrameCounter = 0;
@@ -163,31 +163,31 @@ void BattleActorWaitFramesWithCallback(s32 arg0, SpriteData *pSpriteData) {
         SpriteSetCallback(pSpriteData, BattleIncFrameCounter);
         SpritePlayAnimation(pSpriteData, (s8)pSpriteData->flags_0xAC.bytes[3]);
     }
-    BattleLoadStageActorArchive(arg0);
+    BattleLoadStageActorArchive(stageIndex);
     if ((s8)pSpriteData->flags_0xAC.bytes[3] != 0) {
         while (g_BattleWaitFrameCounter == 0) {
-            func_800BE790();
+            BattleRunFrame();
         }
         SpriteSetCallback(pSpriteData, 0);
     }
 }
 
-void BattleUpdateActorSlotsIfStateExists(void) {
+void BattleUpdateCommandRowsIfStateExists(void) {
     if (g_BattleState != 0) {
         BattleUpdateCommandRows();
     }
 }
 
-s32 BattleGetAdjustedWaitCountdown(void) {
-    return g_NumFlaggedTimerWorkListEntries - BattleIsTimerTaskActive();
+s32 BattleGetPendingTaskCount(void) {
+    return g_NumFlaggedTimerWorkListEntries - BattleIsNumberSpriteTaskActive();
 }
 
-s32 BattleIsTimerTaskActive(void) {
-    return g_BattleTimerTask != 0;
+s32 BattleIsNumberSpriteTaskActive(void) {
+    return g_BattleNumberSpriteTaskPtr != 0;
 }
 
-void BattleSetPendingCommand(SpriteData *pSprite) {
-    g_BattlePendingCommand = (s32)pSprite;
+void BattleRequestStageActorAnim(SpriteData *pSprite) {
+    g_BattleStageActorAnimPending = (s32)pSprite;
 }
 
 void BattleUpdateDistanceTask(BattleDistanceTask *pTask) {
@@ -221,24 +221,24 @@ void BattleCreateActorDistanceTask(SpriteData *pSpriteData, s32 minDistance,
     pTask->minDistance = minDistance;
     pSpriteData->flags_0xAC.flags |= 0x20;
 }
-// Makes the actor of slot arg0 the current battle sprite and makes the actor of slot
-// arg1 its target, which is also the only entry the model id table keeps.
-void BattleSetCurrentSpriteAndTarget(s32 arg0, s32 arg1) {
+// Makes the actor of one slot the current battle sprite and makes the actor of the
+// target slot its target, which is also the only entry the model id table keeps.
+void BattleSetCurrentSpriteAndTarget(s32 slot, s32 targetSlot) {
     BattleStateWork *pWork;
     SpriteData *pSprite;
 
     pWork = &g_BattleStateWork;
-    pSprite = pWork->slotSprites[arg0];
+    pSprite = pWork->slotSprites[slot];
     if (pSprite == NULL) {
         return;
     }
-    D_800C3E1C = pSprite;
-    pSprite->pTargetEntitySprite = pWork->slotSprites[arg1];
-    g_BattleActorSlotMask = 1 << arg1;
-    g_BattleActorList[0] = (s32)pWork->slotSprites[arg1];
+    g_BattleActingSprite = pSprite;
+    pSprite->pTargetEntitySprite = pWork->slotSprites[targetSlot];
+    g_BattleActorSlotMask = 1 << targetSlot;
+    g_BattleActorList[0] = (s32)pWork->slotSprites[targetSlot];
     g_BattleActorList[1] = 0;
 }
-void BattleRemapActorModelId(SpriteData *pActor) {
+void BattleAdvanceToNextTarget(SpriteData *pActor) {
     s32 i = 0;
     s32 *pEntry;
 
@@ -256,7 +256,7 @@ void BattleRemapActorModelId(SpriteData *pActor) {
         pActor->pTargetEntitySprite = (void *)g_BattleActorModelIds[i];
     }
 }
-s32 BattleFindTableEntryIndex(s32 arg0) {
+s32 BattleFindTargetIndex(s32 actor) {
     s16 count = g_BattleActorListCount;
     s32 i = 0;
 
@@ -264,7 +264,7 @@ s32 BattleFindTableEntryIndex(s32 arg0) {
         s32 *pEntry = g_BattleActorList;
 
         for (i = 0; i != count; i++) {
-            if (pEntry[i] == arg0) {
+            if (pEntry[i] == actor) {
                 break;
             }
         }
@@ -272,13 +272,13 @@ s32 BattleFindTableEntryIndex(s32 arg0) {
     return i;
 }
 void BattleTickCountersAndFreeUnitSlot(void) {
-    s16 first = g_BattleDelayCounter + 1;
-    s16 second = g_BattleActorDelayCounter + 1;
+    s16 delay = g_BattleDelayCounter + 1;
+    s16 actorDelay = g_BattleActorDelayCounter + 1;
 
-    g_BattleDelayCounter = first;
-    g_BattleActorDelayCounter = second;
-    if (first == 2) {
-        func_800A9FF0(0xB);
+    g_BattleDelayCounter = delay;
+    g_BattleActorDelayCounter = actorDelay;
+    if (delay == 2) {
+        BattleFreeActor(0xB);
     }
 }
 extern u8 g_BattleActorArchiveLoadPending;
@@ -297,7 +297,7 @@ void BattleLoadArchiveEntryFile(void) {
         ArchiveReadFileToBuffer(1, pBuffer, 0, 0x80);
         BattleWaitArchiveSync();
         func_8002DDE4(pBuffer, 0, 0, 0, 0, 0, 0);
-        func_800BE790();
+        BattleRunFrame();
         HeapFree(pBuffer);
         g_BattleActorArchiveLoadPending = 0;
     }
@@ -306,7 +306,7 @@ void BattleLoadArchiveEntryFile(void) {
 // task, except the slot the current battle state owns (state mode 2). The 4-bit slot
 // mode packs bits 30-31 of flags_0xA8 with bits 0-1 of flags_0xAC, so it is assembled
 // from two pieces.
-void BattleReleaseAllActorSlots(void) {
+void BattleReloadGearActorSlots(void) {
     s32 i;
     s32 slot;
     SpriteData *pSprite;
@@ -315,9 +315,9 @@ void BattleReleaseAllActorSlots(void) {
         return;
     }
     BattleFreeActorArchiveAndSoundSeds();
-    func_800BE790();
-    func_800BE790();
-    pSprite = D_800C3E1C;
+    BattleRunFrame();
+    BattleRunFrame();
+    pSprite = g_BattleActingSprite;
     slot = SPRITE_SLOT(pSprite);
     for (i = 0; i != MAX_PARTY_MEMBERS; i++) {
         if (g_BattleStateWork.slots[i].isGear != 0) {
@@ -329,7 +329,7 @@ void BattleReleaseAllActorSlots(void) {
         }
     }
     while (g_BattlePendingActorTaskCount != 0) {
-        func_800BE790();
+        BattleRunFrame();
     }
     g_BattleActorSlotMode = 0;
 }
@@ -351,7 +351,7 @@ void BattleLoadSoundWdsFile(void) {
         BattleFreeWdsEntry();
         g_BattleWdsEntry = SoundLoadWdsFile(pWds, 0);
         while (SoundGetPendingSpuCommandType(0) != 0) {
-            func_800BE790();
+            BattleRunFrame();
         }
         g_BattleSoundArchiveLoaded = 1;
         g_BattleActorArchiveReady = 0;
@@ -363,7 +363,7 @@ void BattleLoadSoundWdsFile(void) {
 // the fifth animation package. mode 0 only reports it (returns the sprite the task
 // draws, or NULL), mode 1 also runs the task's callback when the animation id matches
 // and mode 2 runs it whatever the animation id is.
-void *BattleFindAnimationTask(SpriteData *pSprite, s32 arg1, s32 mode) {
+void *BattleFindAnimationTask(SpriteData *pSprite, s32 animId, s32 mode) {
     WorkListEntry *pEntry;
     WorkListEntry *pOwner;
     WorkListEntry *pTask;
@@ -382,7 +382,7 @@ void *BattleFindAnimationTask(SpriteData *pSprite, s32 arg1, s32 mode) {
             continue;
         }
         if (mode != 2) {
-            if ((s8)pTaskSprite->flags_0xAC.bytes[3] != arg1) {
+            if ((s8)pTaskSprite->flags_0xAC.bytes[3] != animId) {
                 continue;
             }
             if (mode == 0) {
@@ -395,13 +395,13 @@ void *BattleFindAnimationTask(SpriteData *pSprite, s32 arg1, s32 mode) {
     return NULL;
 }
 
-void BattleInvokeSpriteCallbackForActor(void *arg0, s32 arg1) {
-    BattleFindAnimationTask(arg0, arg1, 1);
+void BattleInvokeSpriteCallbackForActor(void *pSprite, s32 animId) {
+    BattleFindAnimationTask(pSprite, animId, 1);
 }
 
-// Builds the animation task of slot arg1 from the fifth battle animation package and
+// Builds the task of animation animId from the fifth battle animation package and
 // makes the new sprite the actor's target for it.
-void BattleCreateSlotAnimationTask(SpriteData *pActor, s32 arg1) {
+void BattleCreateSlotAnimationTask(SpriteData *pActor, s32 animId) {
     SpriteAnimPackage *pPackage;
     u16 *pAnims;
     s32 offset;
@@ -413,26 +413,26 @@ void BattleCreateSlotAnimationTask(SpriteData *pActor, s32 arg1) {
     if (pActor->pDefaultAnimFile == NULL) {
         return;
     }
-    if (BattleFindAnimationTask(pActor, arg1, 0) != 0) {
+    if (BattleFindAnimationTask(pActor, animId, 0) != 0) {
         return;
     }
     pPackage = &g_SpriteAnimPackageDirs5;
     pAnims = pPackage->pAnimations;
     // The sum has to be spelled offset-first as integers: the pointer form
     // ((u8 *)pAnims + offset) makes gcc add the base first, which is 99.75%.
-    offset = pAnims[arg1 + 1];
+    offset = pAnims[animId + 1];
     pEntry = (u8 *)(offset + (s32)pAnims);
     saved = g_FlagTimerWorkListAdds;
     g_FlagTimerWorkListAdds = 0;
     pNew = func_80023B84(pActor, pEntry, pPackage);
     flags = pNew->flags_0xB0.flags;
-    pNew->flags_0xAC.bytes[3] = arg1;
+    pNew->flags_0xAC.bytes[3] = animId;
     pNew->pTargetEntitySprite = pActor;
     g_FlagTimerWorkListAdds = saved;
     pNew->flags_0xB0.flags = flags | 0x100;
 }
 
-void func_800BFE48(void) {
+void BattleResetActorSpritesAfterAction(void) {
     SpriteData *pSprite;
     s32 anim;
     s32 i;
@@ -461,7 +461,7 @@ void func_800BFE48(void) {
             }
         }
     }
-    func_800C0564();
+    BattleWaitForActorAnimations();
     for (i = 0; i != BATTLE_ACTOR_SLOT_COUNT; i++) {
         if (g_BattleStateWork.slots[i].isGear == 0) {
             pSprite = g_BattleStateWork.slotSprites[i];
@@ -478,7 +478,7 @@ void func_800BFE48(void) {
             }
         }
     }
-    func_800C0564();
+    BattleWaitForActorAnimations();
     for (i = 0; i != BATTLE_ACTOR_SLOT_COUNT; i++) {
         if (g_BattleStateWork.slotSprites[i] != NULL) {
             ((SpriteBitsView *)g_BattleStateWork.slotSprites[i])->unkAC_6 = 0;
@@ -491,7 +491,7 @@ void func_800BFE48(void) {
                 if ((s8)pSprite->flags_0xAC.bytes[3] != 0x15) {
                     BattleActorSetFacingFromSideFlag(i);
                 }
-                func_800C0314();
+                BattlePlayNewDeathAnimations();
                 if (BattleGetActorConditionCode(i) != 8) {
                     anim = g_BattleConditionAnimIds[BattleGetActorConditionCode(i)];
                     if (g_BattleStateWork.slots[i].isGear == 0 &&
@@ -504,7 +504,7 @@ void func_800BFE48(void) {
                         }
                     }
                 }
-                newBits = FieldScriptClearAnimationOverrideIfFlag16(i);
+                newBits = BattleGetActorStatusEffectBits(i);
                 oldBits = ((SpriteDataI3 *)pSprite->field_0x7C)->field_0xC;
                 ((SpriteDataI3 *)pSprite->field_0x7C)->field_0xC = newBits;
                 clearedBits = oldBits & ~newBits;
@@ -564,10 +564,10 @@ void func_800BFE48(void) {
 }
 
 extern BattleActor *g_BattleActors[];
-extern void func_800BEE2C(s32 slot, s32 mask, s32 command);
+extern void BattleQueueActorCommandOnTempStack(s32 slot, s32 mask, s32 command);
 extern void BattleWaitAndFreeActorBuffers(void);
 
-s32 func_800C0314(void) {
+s32 BattlePlayNewDeathAnimations(void) {
     SpriteData *slots[BATTLE_SLOT_COUNT];
     BattleStateWork *pWork;
     SpriteData *pSprite;
@@ -581,7 +581,7 @@ s32 func_800C0314(void) {
     flag = 0;
     i = BattleCollectMaskedSlotActors(pWork->deadSlotMask &
                                           (pWork->deadSlotMask ^ g_BattleSlotBitMask),
-                                      (void **)slots, (s32)D_800C3E1C);
+                                      (void **)slots, (s32)g_BattleActingSprite);
     if (i != 0) {
         for (i--; i >= 0; i--) {
             pSprite = slots[i];
@@ -593,7 +593,7 @@ s32 func_800C0314(void) {
             if (g_BattleStateWork.slots[SPRITE_SLOT(pSprite)].isGear != 0) {
                 flag = 1;
                 g_BattleActors[SPRITE_SLOT(pSprite)]->isBusy = 1;
-                func_800BEE2C(SPRITE_SLOT(pSprite), SPRITE_SLOT(pSprite), 0x15);
+                BattleQueueActorCommandOnTempStack(SPRITE_SLOT(pSprite), SPRITE_SLOT(pSprite), 0x15);
             } else if ((s8)pSprite->flags_0xAC.bytes[3] != 0x15) {
                 SpritePlayAnimation(pSprite, 0x15);
             }
@@ -613,7 +613,7 @@ s32 func_800C0314(void) {
             BattleLoadArchiveEntryFile();
         }
         if (pending != 0 && count != 0) {
-            func_800BE790();
+            BattleRunFrame();
         }
     } while (pending != 0);
     if (flag != 0) {
@@ -622,7 +622,7 @@ s32 func_800C0314(void) {
     return count;
 }
 
-void func_800C0564(void) {
+void BattleWaitForActorAnimations(void) {
     SpriteData *pSprite;
     s32 i;
     u8 needsWait;
@@ -662,7 +662,7 @@ void func_800C0564(void) {
             }
         }
         if (needsWait != 0) {
-            func_800BE790();
+            BattleRunFrame();
         }
     } while (needsWait != 0);
 }
