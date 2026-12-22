@@ -1335,12 +1335,7 @@ extern s32 g_FieldActiveActorCount;
 // .rodata: this stub owns g_StrFieldCharFrameTag, the HDD frame profiler tag (see FieldRenderGearFrame).
 const char g_StrFieldCharFrameTag[0xC] = "CHAR      ";
 
-// The per-actor animation tick is wrapped in a `do { } while (0);` on purpose: it
-// makes cc1 schedule the call as its own block, which is what keeps pActor in $a1
-// and pActor->pActorData in $a2 as the original does. Written as a plain statement
-// the body ties at 99.60% on the same 400 bytes (GIV_TIE, $a1/$a2 swapped).
 void FieldRenderActors(void) {
-    FieldActor* pActor;
     int i;
 
     if (g_FieldDisableActorRender == 1) {
@@ -1356,24 +1351,13 @@ void FieldRenderActors(void) {
     func_80075B44(g_FieldCurRenderContext->ot1, g_FieldCurRenderContextIndex);
 
     for (i = 0; i < g_FieldActiveActorCount; i++) {
-        pActor = (FieldActor*)(i * sizeof(FieldActor) + (mem_addr)g_FieldActors);
-        // The original reads status as a 32-bit word
-        if ((*(u_int*)&pActor->status & 0x60) == 0x40) {
-            if ((pActor->pActorData->flags & 0x600) == 0x200) {
-                continue;
+        if ((*(u_int*)&g_FieldActors[i].status & 0x60) == 0x40) {
+            if ((g_FieldActors[i].pActorData->flags & 0x600) != 0x200 && !(g_FieldActors[i].pActorData->flags & 0x1000) && !g_FieldActors[i].pActorData->scriptFlags.fields.scriptFlags_0x0) {
+                AnimScriptTick((SpriteData*)g_FieldActors[i].pSpriteData);
             }
-            if (pActor->pActorData->flags & 0x1000) {
-                continue;
-            }
-            if (pActor->pActorData->scriptFlags.fields.scriptFlags_0x0) {
-                continue;
-            }
-        } else if (!(pActor->pActorData->flags & 0x1000000)) {
-            continue;
+        } else if (g_FieldActors[i].pActorData->flags & 0x1000000) {
+            AnimScriptTick((SpriteData*)g_FieldActors[i].pSpriteData);
         }
-        do {
-            AnimScriptTick((SpriteData*)pActor->pSpriteData);
-        } while (0);
     }
 
     func_800764B4(g_FieldCurRenderContext->ot1, g_FieldCurRenderContextIndex);

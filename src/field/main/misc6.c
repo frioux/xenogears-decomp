@@ -966,11 +966,10 @@ void FieldScriptVMHandlerSwitchPartyLeader(void) {
             nY = 0;
             pCurActor->walkmeshId = 0;
         }
-        if (g_pGameState->gearRide[partyIndex] != 0 || g_GamePartyMembers[partyIndex] == 7) {
-            // gcc's register allocator needs this in its own block to keep nFlag in $s2
-            do {
-                nFlag = 0;
-            } while (0);
+        if (g_pGameState->gearRide[partyIndex] != 0) {
+            nFlag = 0;
+        } else if (g_GamePartyMembers[partyIndex] == 7) {
+            nFlag = 0;
         }
         pFieldActor->status = (pFieldActor->status & 0xF07F) | 0x200;
         func_80076AC0(g_FieldCurActorIndex, partyIndex, g_PartyDataBuffers[partyIndex], 1, 0, partyIndex, 1);
@@ -1060,10 +1059,6 @@ extern s32 g_FieldPartyActorIndices[];
 extern u8 g_FieldCharacterSpriteIndices[];
 extern s32 func_8009FA54(s32 nInstructionOffset);
 
-// Load-bearing spellings: the partyId == 0 stores and the scriptFlags read-modify-write
-// sit in do{}while(0) blocks (otherwise cc1 hoists the flags load above the stores),
-// and the sprite offset is a separate byte-offset local, which is what keeps the
-// scaled index and the offsets base in retail's two caller-saved registers.
 void FieldScriptVMHandlerSetActorModelFromPartySlot(void) {
     FieldActor* pFieldActor;
     s32 nReloadFlags;
@@ -1079,14 +1074,10 @@ void FieldScriptVMHandlerSetActorModelFromPartySlot(void) {
     pFieldActor->status = (pFieldActor->status & 0xF07F) | 0x200;
     if (partyId != -1) {
         if (partyId == 0) {
-            do {
-                g_PlayerActorIndex = g_FieldCurActorIndex;
-                g_FieldPlayerActorIndex16 = g_FieldCurActorIndex;
-            } while (0);
-            do {
-                g_FieldScriptVMCurActor->scriptFlags.flags |= 0x4400;
-                g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x80;
-            } while (0);
+            g_PlayerActorIndex = g_FieldCurActorIndex;
+            g_FieldPlayerActorIndex16 = g_FieldCurActorIndex;
+            g_FieldScriptVMCurActor->scriptFlags.flags |= 0x4400;
+            g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x80;
         }
         g_FieldPartyActorSlots[partyId] = g_FieldCurActorIndex;
         nReloadFlags = g_FieldSceneReloadFlags;
