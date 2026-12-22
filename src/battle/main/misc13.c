@@ -314,13 +314,6 @@ extern s32 BattleUpdateFrame(void);
 // Applies the amounts of queued command `row` to every slot: damage and healing of hp (the gear's when
 // the slot is in one), of the entry's +4/+6 pair and of its +0x90/+0x92 pair. A slot whose hp runs out
 // gets flag 0x8000 and its bit in the dead mask; a slot that already has the flag only gets the bit.
-// PARKED only for the unit's compiler preset. This body is byte-exact under gcc 2.6.3 (preset XenoLibrary;
-// try_flags.sh --gcc gcc-2.6.3-psx); under the current 2.7.2 it scores 95.77%, 1204 bytes against 1196:
-// cc1 keeps a separate store for the gear hp subtraction and reads the amount once in case 10.
-// Un-park when battle/main/misc13 moves to 2.6.3.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80085618);
-#else
 void func_80085618(u8 row) {
     s32 i;
     u8 slot;
@@ -410,7 +403,6 @@ void func_80085618(u8 row) {
         }
     }
 }
-#endif
 
 void BattleResetActorStatDisplay(s32 arg0) {
     s32 i = 2;
@@ -435,8 +427,6 @@ void BattleResetActorStatDisplay(s32 arg0) {
 void BattleBeginActorStatAnimation(u8 arg0) {
     s32 buf[BATTLE_EFFECT_AMOUNT_COUNT];
     s32 i;
-    u16 v;
-    u8 *p;
 
     buf[0] = buf[1] = buf[2] = 0;
     if (BattleFillSlotEffectAmounts(arg0, buf) != 0) {
@@ -445,10 +435,8 @@ void BattleBeginActorStatAnimation(u8 arg0) {
                 g_BattleCommandQueue[0x2DA] = 0;
                 BattleClearSlotCurveEntry();
                 g_BattleActorCommandIds[arg0] = i + 8;
-                v = buf[i];
-                p = g_BattleCommandQueue;
-                g_BattleCommandRows[arg0] = v;
-                func_80085618(p[0x2DA]);
+                g_BattleCommandRows[arg0] = buf[i];
+                func_80085618(g_BattleCommandQueue[0x2DA]);
             }
         }
         BattleAttachActorAnimScripts(arg0, buf[0], buf[1], buf[2]);
@@ -491,7 +479,6 @@ void BattleDrawCommandRowSprites(void) {
     u8 *pWork;
     u8 *pWork2;
     u8 *pWork3;
-    volatile u8 *pState;
 
     g_BattleDisplayState[0x7B] = 0;
     v = BattleDrawSpritePackage(g_BattleCommandQueue[0x2D4] + 0xF, (s32)((g_BattleDisplayState[0x7B] * 0x50) + (0x9C8 + (s32)(pWork = g_BattleGraphicsWork))), 0x2A, 0xD0);
@@ -500,8 +487,7 @@ void BattleDrawCommandRowSprites(void) {
     g_BattleDisplayState[0x7B] += v;
     v = BattleDrawSpritePackage(g_BattleCommandQueue[0x2D5] + 0xF, (s32)((g_BattleDisplayState[0x7B] * 0x50) + (0x9C8 + (s32)(pWork3 = g_BattleGraphicsWork))), 0x3A, 0xD0);
     g_BattleDisplayState[0x7B] += v;
-    pState = g_BattleDisplayState;
-    pState[0xA4] = g_BattlePrimStartIndex[0];
+    g_BattleDisplayState[0xA4] = g_BattlePrimStartIndex[0];
 }
 void BattleClearCommandSlots(void) {
     s32 i;
@@ -859,13 +845,6 @@ u8 BattleCheckActorCommandAvailable(s32 arg0, u8 arg1) {
     }
     return ok;
 }
-// PARKED only for the unit's compiler preset. This body is byte-exact under gcc 2.6.3 (preset XenoLibrary;
-// try_flags.sh --gcc gcc-2.6.3-psx); under the current 2.7.2 it scores 91.11%, 776 bytes against 784:
-// cc1 reduces the digit rect address and hoists differently in the digit loop.
-// Un-park when battle/main/misc13 moves to 2.6.3.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086C88);
-#else
 s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
     RECT rect;
     RECT digitRects[BATTLE_VALUE_DIGIT_COUNT];
@@ -930,15 +909,7 @@ s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
     arg1++;
     return arg1;
 }
-#endif
 
-// PARKED only for the unit's compiler preset. This body is byte-exact under gcc 2.6.3 (preset XenoLibrary;
-// try_flags.sh --gcc gcc-2.6.3-psx); under the current 2.7.2 it scores 99.70%, 2124 bytes against 2120:
-// cc1 leaves the delay slot after 'beqz' on isRepeat empty and puts 'i = 0' at the loop entry.
-// Un-park when battle/main/misc13 moves to 2.6.3.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086F98);
-#else
 s32 func_80086F98(u8 arg0, u8 arg1) {
     s32 i;
     u8 maskIdx;
@@ -1083,17 +1054,9 @@ s32 func_80086F98(u8 arg0, u8 arg1) {
     }
     return result;
 }
-#endif
 
 // Fills the movement path with the points a slot passes through on its way to another slot's area.
 // Returns 1 for character 4.
-// PARKED only for the unit's compiler preset. This body is byte-exact under gcc 2.6.3 (preset XenoLibrary;
-// try_flags.sh --gcc gcc-2.6.3-psx); under the current 2.7.2 it scores 94.03%, 444 bytes against 456:
-// cc1 reuses the first load of the path byte.
-// Un-park when battle/main/misc13 moves to 2.6.3.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_800877E0);
-#else
 s32 func_800877E0(u8 from, u8 to) {
     s32 i;
     s32 res;
@@ -1119,7 +1082,6 @@ s32 func_800877E0(u8 from, u8 to) {
     }
     return res;
 }
-#endif
 
 void BattleInitSlotRowsForActor(s32 arg0, s32 arg1) {
     s32 i;
@@ -1145,38 +1107,34 @@ void BattleSetupActorSlotDisplay(u8 arg0) {
     g_BattleSlotDisplayInitialized = 0;
 }
 // One step of the actor's command pick: advances the queue's step and records the action.
-// The two volatile reads are probes: gcc 2.7.2 reuses the first load of each byte. Under 2.6.3 (see the
-// parks above) the function matches without them.
 s32 BattleAdvanceCommandStep(u8 arg0, u8 arg1) {
     u8 slot;
     u8 count;
     s32 commandNo;
     s32 stepNo;
     u16 step; // u16, not s32: keeps the step byte in $a1 and masks it in place
-    u8 rawStep;
     s32 done;
 
     done = 0;
     if (g_BattleSlotDisplayInitialized == 0) {
-        if (g_BattleSlotFlags[(u8)arg0 * BATTLE_SLOT_FLAGS_STRIDE] == 0) {
-            if (g_BattleActorCharIds[(u8)arg0] != 4) {
-                            func_80087EDC((u8)arg0, ((BattleQueueView *)g_BattleCommandQueue)->rows[(u8)arg0].target);
+        if (g_BattleSlotFlags[arg0 * BATTLE_SLOT_FLAGS_STRIDE] == 0) {
+            if (g_BattleActorCharIds[arg0] != 4) {
+                func_80087EDC(arg0, ((BattleQueueView *)g_BattleCommandQueue)->rows[arg0].target);
             }
         } else {
-            func_800881B8((u8)arg0, ((BattleQueueView *)g_BattleCommandQueue)->rows[(u8)arg0].target);
+            func_800881B8(arg0, ((BattleQueueView *)g_BattleCommandQueue)->rows[arg0].target);
         }
         g_BattleSlotDisplayInitialized = 1;
     }
     BattleClearSlotCurveEntry();
-    if (g_BattleSlotFlags[(u8)arg0 * BATTLE_SLOT_FLAGS_STRIDE] == 0) {
+    if (g_BattleSlotFlags[arg0 * BATTLE_SLOT_FLAGS_STRIDE] == 0) {
         if (((BattleQueueView *)g_BattleCommandQueue)->step < BATTLE_COMMAND_STEP_MAX) {
-            commandNo = arg1 & 0xFF;
+            commandNo = arg1;
             ((BattleQueueView *)g_BattleCommandQueue)->step = g_BattleCommandStepTable[((BattleQueueView *)g_BattleCommandQueue)->step][commandNo];
         } else {
-            rawStep = *(volatile u8 *)&((BattleQueueView *)g_BattleCommandQueue)->step;
-            step = rawStep - BATTLE_COMMAND_STEP_MAX;
+            step = ((BattleQueueView *)g_BattleCommandQueue)->step - BATTLE_COMMAND_STEP_MAX;
             if ((u16)BattleMaskHasStatusBit(
-                           *(u16 *)((u8 *)&g_GameState + 0x16C0 + g_BattleActorCharIds[(u8)arg0] * 0x20),
+                           *(u16 *)((u8 *)&g_GameState + 0x16C0 + g_BattleActorCharIds[arg0] * 0x20),
                            step) != 0) {
                 done = 1;
             } else {
@@ -1186,7 +1144,7 @@ s32 BattleAdvanceCommandStep(u8 arg0, u8 arg1) {
     } else {
         ((BattleQueueView *)g_BattleCommandQueue)->step = ((BattleQueueView *)g_BattleCommandQueue)->step + 1;
     }
-    slot = (u8)arg0;
+    slot = arg0;
     if (D_800CCD1C[((BattleQueueView *)g_BattleCommandQueue)->rows[slot].target].flags & BATTLE_COMMAND_ROW_FLAG_QUEUED) {
         g_BattleCommandCodes[((BattleQueueView *)g_BattleCommandQueue)->numRecords * sizeof(BattleCommandRecord)] = arg0;
         g_BattleCommandSlotIds[((BattleQueueView *)g_BattleCommandQueue)->numRecords * sizeof(BattleCommandRecord)] = BATTLE_COMMAND_ID_SLOT;
@@ -1196,7 +1154,7 @@ s32 BattleAdvanceCommandStep(u8 arg0, u8 arg1) {
     }
     BattleBeginActorAction(slot, (u16)BattleSlotBitMask(((BattleQueueView *)g_BattleCommandQueue)->rows[slot].target),
                            ((BattleQueueView *)g_BattleCommandQueue)->step - 1);
-    count = *(volatile u8 *)&((BattleQueueView *)g_BattleCommandQueue)->numRecords;
+    count = ((BattleQueueView *)g_BattleCommandQueue)->numRecords;
     g_BattleCommandCodes[((BattleQueueView *)g_BattleCommandQueue)->numRecords * sizeof(BattleCommandRecord)] = arg0;
     g_BattleCommandRecords[((BattleQueueView *)g_BattleCommandQueue)->numRecords].slotMask = g_BattleActionSlotMask;
     g_BattleCommandSlotIds[((BattleQueueView *)g_BattleCommandQueue)->numRecords * sizeof(BattleCommandRecord)] = *(u8 *)&g_BattleActionParam;
@@ -1213,13 +1171,6 @@ s32 BattleAdvanceCommandStep(u8 arg0, u8 arg1) {
 }
 // Moves a slot into the target slot's area, onto the first of its four spots that is free. The +8 half of
 // g_BattleCharSlots is only used for an enemy in a party slot's area.
-// PARKED only for the unit's compiler preset. This body is byte-exact under gcc 2.6.3 (preset XenoLibrary;
-// try_flags.sh --gcc gcc-2.6.3-psx); under the current 2.7.2 it scores 96.45%, 720 bytes against 732:
-// cc1 reuses i for the spot reload (3 instructions short).
-// Un-park when battle/main/misc13 moves to 2.6.3.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80087EDC);
-#else
 void func_80087EDC(u8 slot, u8 target) {
     u8 sel;
     u8 side;
@@ -1251,7 +1202,6 @@ void func_80087EDC(u8 slot, u8 target) {
         g_BattleState.places[slot].z = g_BattleSlotLayout->spots[g_BattleState.places[slot].tag].enemy[g_BattleState.places[slot].spot].z;
     }
 }
-#endif
 
 // The same move for a slot that needs a whole area (BattleAdvanceCommandStep calls it for the slots
 // whose g_BattleSlotFlags byte is set): only into an area nobody of its kind is in.
