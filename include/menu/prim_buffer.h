@@ -32,7 +32,7 @@ typedef struct {
     /* 0x875 */ u8 statCount5;
     /* 0x876 */ u_char labelRenderContext;
     /* 0x877 */ u_char renderContext;
-    /* 0x878 */ u_char enabled; // Packed by MenuDrawCharacterSlots, 0 = the slot stays blank
+    /* 0x878 */ u_char enabled; // Packed by MenuBuildSavePreview, 0 = the slot stays blank
     /* 0x879 */ u_char highlightRenderContext;
     /* 0x87A */ u_char labelGlyphCount;
     /* 0x87B */ u8 pad87B;
@@ -47,7 +47,7 @@ typedef struct {
     /* 0x240C */ POLY_FT4 playTimeGlyphs[MENU_PLAY_TIME_GLYPH_COUNT][2];
     /* 0x277C */ POLY_FT4 iconQuads[MENU_ICON_COUNT * 2]; // Indexed [icon * 2 + renderContext]
     /* 0x2C7C */ POLY_FT4 saveNumberPrims[4][2];
-    /* 0x2DBC */ u8 slotPrimsBuilt; // Set by misc12's MenuUpdateCharacterWindow once the slots were packed
+    /* 0x2DBC */ u8 slotPrimsBuilt; // Set by misc12's MenuUpdateSavePreview once the slots were packed
 } MenuPrimBuffer; // Size: 0x2DC0
 
 // One character cell's prims, g_Menu->pCellPrimBlocks[] (allocated in misc11's

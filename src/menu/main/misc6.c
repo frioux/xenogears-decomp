@@ -2,6 +2,7 @@
 
 #include "system/memory.h"
 #include "system/menu.h"
+#include "menu/main.h"
 
 // Pixels a window grows by per frame while its opening tween runs
 #define MENU_WINDOW_OPEN_STEP 0x20
@@ -44,12 +45,7 @@ void MenuSetStringPrimitives(MenuString* pStringList, s32 index, s32 yOffset, s3
 
 extern u32 g_MenuMainSelectionResourceIds[];
 extern u32 g_MenuShoulderButtonArrowX[];
-extern s16 g_MenuSubMenuCursorXPositions[][2];
-extern s16 g_MenuSubMenuCursorYPositions[][2];
-extern s16 g_MenuSubMenuChoiceLabelXOffsets[][2];
 extern u32 g_MenuShoulderButtonArrowY[];
-extern u32 g_MenuPointerCursorX[];
-extern u32 g_MenuPointerCursorY[];
 extern u32 g_MenuCursorXPositions[9]; // Cursor x positions
 extern s32 g_MenuCursorYPositions[9]; // Cursor y positions
 
@@ -57,9 +53,6 @@ void MenuInitializePolyFt4(POLY_FT4* pPoly);
 void MenuSetFt4QuadVertices(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
 extern s32 g_MenuNameTextureX[];
 extern u8 g_MenuNameTextureY[];
-extern u8 g_MenuGlyphSjisTable[];
-extern s32 g_MenuPanelNameX[];
-extern s32 g_MenuGearNameTextureX[];
 extern u16 g_SystemPalette1;
 extern u16 g_SystemPalette2;
 
@@ -194,9 +187,6 @@ void MenuSetupPointerCursors(u_char mode) {
 void MenuHidePointerCursors(void) {
     g_Menu->pManager->shouldRenderCursors = 0;
 }
-extern u_char g_MenuSubMenuChoiceLabelStringIds[]; // String IDs of the menu strings
-extern u16 g_MenuSubMenuChoiceLabelX[];
-extern u16 g_MenuSubMenuChoiceLabelY[];
 
 void MenuUploadStringTextures(MenuString* pStringList, u_char* pStringIdList, s32 yOffset, s32 count);
 
@@ -522,7 +512,7 @@ void MenuSetStringTexturePrims(MenuString* pString, u_char index, u_char isGear,
             ((g_GameState.characters[g_Menu->pManager->currentCharacterIDs[index]].gearId + MENU_GEAR_NAME_TEXTURE_OFFSET) & 1) ? g_SystemPalette2 : g_SystemPalette1;
         originY = g_MenuPanelNameX[row] - 0x30;
         u = g_MenuGearNameTextureX[index] << 2;
-        v = g_MenuGlyphSjisTable[index * 4];
+        v = g_MenuGearNameTextureY[index * 4];
         MenuSetFt4QuadVertices(&pString->polys[g_Menu->renderContext], originY, g_MenuPanelNameY[row].x, u & 0xFC, v, width, FONT_LETTER_HEIGHT);
     }
     MenuSetQuadVertices(pString->vertices, originY, g_MenuPanelNameY[row].x, width, FONT_LETTER_HEIGHT);

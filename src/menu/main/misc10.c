@@ -2,6 +2,7 @@
 
 #include "system/menu.h"
 #include "main/game.h"
+#include "menu/main.h"
 
 // Percentage at or above which a dressing-room row gets its stat-value bar drawn.
 #define MENU_STAT_PERCENT_BAR_MIN 50
@@ -35,14 +36,8 @@
 #define MENU_ACCESSORY_STAT_EVADE_PERCENT 0x200
 #define MENU_ACCESSORY_STAT_DEFENSE_FLAT 0x100
 
-
-extern u8 g_MenuCommandHeadingStringIds[];
-extern u8 g_MenuGearChoiceStringIdSets[];
 extern u8 g_GearPilotIds[];
-extern u8 g_MenuGear9PilotId;
 extern u8 g_MenuPanelRowXOffsets[];
-extern u8 g_MenuGearRidingChoiceStringIds[];
-extern u32 g_MenuGearStringIdTable[];
 extern u8 g_FieldPlayerWalkmeshMaterial;
 extern u8 g_MenuRowDigitTextureIds[];
 
@@ -63,12 +58,7 @@ void MenuRenderFrame(void);
 void MenuClearBytes(u8, u8*);
 void MenuLoadSubMenuChoiceStrings(u8);
 void MenuCreateShoulderButtonUi(u8, u8);
-void MenuRunEquipScreen(u8, u8, u8);
 void MenuShutdown(void);
-void MenuFreeAbilityPanel(u8);
-void MenuFreeItemPanel(void);
-void MenuFreeCharacterSpriteRecords(void);
-void MenuFreeEquipMenu(void);
 void MenuClearSubMenuChoiceFlags(void);
 void MenuPlaySoundEffect(u8);
 s32 func_8002675C(MenuResourceDirectory*, u32, POLY_FT4*, s32, s32, s32, s32);
@@ -76,7 +66,6 @@ void SystemDecodeGlyphCodesN(u16*, u8*, int);
 s32 SystemRenderStringEntry(u8*, void*, s32, s32);
 void MenuSetStringPrimitives(MenuString*, s32, s32, s32);
 s32 MenuStepPartySlot(s32, u8, u8);
-void MenuInitializeCommandPanel(void);
 void MenuBuildDressingRoomRows(u8);
 void MenuSetRowQuadVertices(s32, void*, void*, void*, void*, u8, u8, u8);
 void MenuCreateWindow(u_char, u_char, u_char, u_char, u16, u_char, u_char, u32, u_char);
@@ -85,8 +74,7 @@ void MenuComputeCharacterStats(MenuDressingRoom*, u8);
 void MenuSetSubMenuChoiceStringVertices(void);
 void MenuTweenCharacterWindows(s32, s32);
 void MenuBuildEquipmentRows(u8, u8, u8, u8);
-void MenuRunAbilityScreen(u8, u8, u_short);
-void func_801E86C8(u8);
+void MenuRevealSubMenuChoicePrims(u8);
 void MenuStartOpenAnimation(void);
 void MenuResetSelectionCursorFlags(void);
 void MenuMovePointerCursor(s32, u8);
@@ -284,13 +272,6 @@ void MenuBuildDressingRoomRowPrims(u8 slot, u8 mode, u8* pWorkspace, u32 value) 
     }
 }
 
-
-
-
-
-
-
-
 void MenuBuildDressingRoomRows(u8 slot) {
     RECT rect;
     u8 code[2];
@@ -376,10 +357,6 @@ void MenuBuildDressingRoomRows(u8 slot) {
     g_Menu->pManager->shouldRenderPanel[3] = 1;
 }
 
-
-
-
-
 u8 MenuRunCommandPanelLoop(u8 slot) {
     u8 active;
     u8 lastSlot;
@@ -416,7 +393,6 @@ u8 MenuRunCommandPanelLoop(u8 slot) {
     MenuFreeCommandPanel();
     return 1;
 }
-
 
 u8 MenuInitializeGearScreenBuffers(void) {
     u32 i;
@@ -471,19 +447,19 @@ u8 MenuRunGearScreen(void) {
             lastSlot = slot;
             stringSet = (g_GameState.gearRide[slot] != 0) ? 6 : 0;
             MenuLoadGearChoiceStrings(stringSet);
-            MenuSetRowQuadVertices(6, (u8*)g_Menu + 0x18E0, g_MenuGearRidingChoiceStringIds, g_MenuGearStringIdTable, (u8*)g_Menu->pManager + 0x54, 4, 7, 6);
-            MenuSetRowQuadVertices(6, (u8*)g_Menu + 0x18E0, g_MenuGearRidingChoiceStringIds, g_MenuGearStringIdTable, (u8*)g_Menu->pManager + 0x54, 5, 7, 6);
+            MenuSetRowQuadVertices(6, (u8*)g_Menu + 0x18E0, g_MenuGearChoiceStringIdSets + 6, g_MenuGearChoiceRowXOffsets, (u8*)g_Menu->pManager + 0x54, 4, 7, 6);
+            MenuSetRowQuadVertices(6, (u8*)g_Menu + 0x18E0, g_MenuGearChoiceStringIdSets + 6, g_MenuGearChoiceRowXOffsets, (u8*)g_Menu->pManager + 0x54, 5, 7, 6);
             g_Menu->gearChoiceStrings[4].hasVertices = 1;
             g_Menu->gearChoiceStrings[5].hasVertices = 1;
             if (firstDraw != 0) {
                 MenuStartOpenAnimation();
                 firstDraw = 0;
                 MenuTweenCharacterWindows(0, 0);
-                func_801E86C8(0);
+                MenuRevealSubMenuChoicePrims(0);
             }
         }
         if (g_Menu->subMenuChoice != g_Menu->subMenuPrevChoice) {
-            MenuSetRowQuadVertices(4, (u8*)g_Menu + 0x18E0, g_MenuGearRidingChoiceStringIds, g_MenuGearStringIdTable + stringSet, (u8*)g_Menu->pManager + 0x54, g_Menu->subMenuChoice, 7, 0);
+            MenuSetRowQuadVertices(4, (u8*)g_Menu + 0x18E0, g_MenuGearChoiceStringIdSets + 6, g_MenuGearChoiceRowXOffsets + stringSet, (u8*)g_Menu->pManager + 0x54, g_Menu->subMenuChoice, 7, 0);
             MenuSetSubMenuChoicePrims(0);
             g_Menu->subMenuPrevChoice = g_Menu->subMenuChoice;
         }
@@ -501,7 +477,7 @@ u8 MenuRunGearScreen(void) {
                 if (g_Menu->pManager->currentCharacterIDs[slot] != 7) {
                     g_Menu->pManager->shouldRenderSubmenuStrings = 0;
                     MenuRunEquipScreen(slot, 0, 1);
-                    MenuFreeCharacterSpriteRecords();
+                    MenuFreeEquipList();
                     MenuDrawStatTable(slot, 0, 0, 1);
                     MenuBuildEquipmentRows(slot, 0, 0, 1);
                     g_Menu->pManager->shouldRenderSubmenuStrings = 1;
@@ -586,16 +562,6 @@ u8 MenuRunGearScreen(void) {
     return 1;
 }
 
-
-
-
-
-
-
-
-
-
-
 void MenuInitializeCharacterScreenBuffers(void) {
     MenuLoadSubMenuChoiceStrings(1);
     g_Menu->pGearWindowPrims = HeapAlloc(0x2AF0, 0);
@@ -646,7 +612,7 @@ u8 MenuRunCharacterDressingRoomLoop(void) {
                 MenuStartOpenAnimation();
                 firstDraw = 0;
                 MenuTweenCharacterWindows(0, 0);
-                func_801E86C8(0);
+                MenuRevealSubMenuChoicePrims(0);
             }
         }
         if (g_Menu->subMenuChoice != g_Menu->subMenuPrevChoice) {
@@ -666,7 +632,7 @@ u8 MenuRunCharacterDressingRoomLoop(void) {
                 lastSlot = slot;
                 g_Menu->pManager->shouldRenderSubmenuStrings = 0;
                 MenuRunEquipScreen(lastSlot, 0, 0);
-                MenuFreeCharacterSpriteRecords();
+                MenuFreeEquipList();
                 MenuDrawStatTable(lastSlot, 0, 0, 0);
                 MenuBuildEquipmentRows(lastSlot, 0, 0, 0);
                 g_Menu->pManager->shouldRenderSubmenuStrings = 1;
@@ -742,7 +708,7 @@ void MenuFreeSubMenuPanels(u8 choiceBase) {
         MenuFreeItemPanel();
         break;
     case 5:
-        MenuFreeCharacterSpriteRecords();
+        MenuFreeEquipList();
         MenuFreeEquipMenu();
         break;
     case 6:
@@ -865,7 +831,7 @@ s32 MenuUseItemOnCharacter(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 ite
     }
     return 0;
 }
-void MenuApplyDressingRoomSlotHpBonus(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 targetIndex, u8 slotIndex, u8 isGear) {
+void MenuApplyAbilityHeal(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 targetIndex, u8 slotIndex, u8 isGear) {
     GameCharacter* pChar;
     GameCharacter* pTarget;
     MenuEquipmentSlot* pSlots;
@@ -1051,7 +1017,7 @@ void MenuFillDressingRoomGearStats(MenuDressingRoom* pDressingRoom, u8 gearIndex
     u32 pilotId;
 
     if (g_GameState.unk22B6 & 0x1000) {
-        g_MenuGear9PilotId = 10;
+        g_GearPilotIds[9] = 10;
     }
     if (gearIndex == 7) {
         g_GameState.gears[7].hp = g_GameState.characters[7].hp * 50;
@@ -1167,7 +1133,6 @@ void MenuApplyGearFrame(MenuDressingRoom* pDressingRoom, u8 gearIndex) {
         pGear->hp = pGear->maxHp;
     }
 }
-
 
 void MenuApplyGearArmor(MenuDressingRoom* pDressingRoom, u8 gearIndex) {
     GameGear* pGear;

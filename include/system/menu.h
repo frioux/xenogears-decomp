@@ -334,7 +334,7 @@ typedef struct {
     /* 0x8  */ u8 shouldRenderStatTable;
     /* 0x9  */ u8 shouldRenderSelectionMenu;
     /* 0xA  */ u8 shouldRenderSubmenuStrings; // Gates MenuSubMenuPrims (pSubmenuPrims) string prims
-    /* 0xB  */ u8 characterWindowBuilt; // Set by MenuUpdateCharacterWindow once the window's strings are up; MenuAddCharacterSlotPrims's prims are added only while it is set, MenuClearGlyphTexture clears it
+    /* 0xB  */ u8 savePreviewBuilt; // Set by MenuUpdateSavePreview once the selected save's preview is up; MenuAddSavePreviewPrims's prims are added only while it is set, MenuClearGlyphTexture clears it
     /* 0xC  */ u8 shouldRenderStrings[0x8]; // One flag per g_Menu->optionStrings string
     /* 0x14 */ u8 shouldRenderSubMenuChoiceStrings[0x6]; // One flag per g_Menu->subMenuChoiceStrings
     /* 0x1A */ u8 shouldRenderChoiceStrings[0x6];
@@ -354,7 +354,7 @@ typedef struct {
     /* 0x4A */ u8 shouldRenderPanel[0x4]; // One flag per panel: ability, equipment, equip list, command
     /* 0x4E */ u8 shouldRenderCommandHeadingStrings[2];
     /* 0x50 */ u8 shouldRenderArrowCursor[MENU_MAX_NUM_ARROW_CURSORS]; // Should render arrow cursor (array, size 3?)
-    /* 0x52 */ u8 cellGridScrollState; // 0 off, 1 scrolling the cell grid one step per frame, 2 drawn but not advanced
+    /* 0x52 */ u8 cardProgressBarState; // 0 off, 1 filling one step per frame, 2 full
     /* 0x53 */ u_char shoulderButtonUiActive;
     /* 0x54 */ u8 shouldRenderGearChoiceStrings[0x6];
     /* 0x5A */ u8 shouldRenderShop; // Gates the shop's primitive batch
@@ -459,7 +459,7 @@ typedef struct {
     /* 0x18 */ GearWeapon *pGearWeapons;
     /* 0x1C */ MenuShopItem* pItemsData;
     /* 0x20 */ void* pCharacterSlots[MAX_GAME_CHARACTERS]; // Pointer per character id to its 0x28-stride equipment slot records
-    /* 0x4C */ void* pGearBlocks[MAX_GAME_GEARS]; // Pointer per gear id, see MenuSetGearHpScaled
+    /* 0x4C */ void* pGearBlocks[MAX_GAME_GEARS]; // Pointer per gear id, see MenuSetGearRepairFuelCost
     /* 0x9C */ int hp; // hp
     /* 0xA0 */ int maxHp; // maxHp
     /* 0xA4 */ u16 totalDefense; // totalDefense
@@ -539,39 +539,40 @@ typedef struct {
     /* 0x1195 */ u8 pad1195[0x3];
 } MenuItemRows; // Size: 0x1198
 
-// MenuString-shaped sprite records plus one visibility flag per record (0xA1C bytes, allocated in misc9)
+// The equip screen's candidate list: a name and quantity per row, the wearer's name and the
+// highlighted item's description (0xA1C bytes, allocated in MenuCreateEquipList)
 typedef struct {
     /* 0x0000 */ MenuString itemNameStrings[8];
     /* 0x0400 */ MenuString itemQuantityStrings[8];
     /* 0x0800 */ MenuString nameString;
-    /* 0x0880 */ MenuString slotStrings[3]; // The three strings of the equipment slot being shown
-    /* 0x0A00 */ void* pStringLists[4];
+    /* 0x0880 */ MenuString descriptionStrings[3]; // The highlighted item's description lines
+    /* 0x0A00 */ void* pDescriptionLists[4]; // weapon, accessory, gear weapon, gear accessory
     /* 0x0A10 */ u8 shouldRenderRows[8];
-    /* 0x0A18 */ u8 shouldRenderStrings880[3];
+    /* 0x0A18 */ u8 shouldRenderDescription[3];
     /* 0x0A1B */ u8 unkA1B;
-} MenuCharacterSpriteRecords; // Size: 0xA1C
+} MenuEquipList; // Size: 0xA1C
 
 // 0x1094-byte ability panel buffer built by MenuCreateAbilityPanel: one MenuString
-// sprite record per column, then the column heading string list and one flag per
+// sprite record per column, then the description string list and one flag per
 // column (read as a u8 array by MenuAddAbilityPanelPrims).
 typedef struct {
     /* 0x0000 */ MenuString strings[0x21];
-    /* 0x1080 */ void* pStringData; // String list the column headings are fetched from
+    /* 0x1080 */ void* pStringData; // String list the two description lines are fetched from
     /* 0x1084 */ u8 columnFlags[0xE]; // 0x80 = the column holds an item, see MenuRunAbilityScreen
-    /* 0x1092 */ u8 shouldRenderColumnHeadings;
+    /* 0x1092 */ u8 shouldRenderDescription;
     /* 0x1093 */ u8 pad1093;
 } MenuAbilityPanel; // Size: 0x1094
 
 #define MENU_PANEL_SHADED_ROW_STRING 0xE // first of the shaded copies of the ability panel's rows
 
 // The same panel's sprite records from MENU_PANEL_SHADED_ROW_STRING on, seen as their
-// own arrays: the shaded copy of the rows and the two heading strings, with the
+// own arrays: the shaded copy of the rows and the two description lines, with the
 // column string records between them.
 typedef struct {
     /* 0x0000 */ u8 unk0[0x700];
     /* 0x0700 */ MenuString shadedRowStrings[MENU_PANEL_SHADED_ROW_STRING];
     /* 0x0E00 */ MenuString columnStrings[2];
-    /* 0x0F00 */ MenuString headingStrings[2];
+    /* 0x0F00 */ MenuString descriptionStrings[2];
 } MenuAbilityPanelRowStrings; // Size: 0x1000
 
 // Dressing-room rows: one per stat the room shows, each with its own MenuString and
@@ -918,12 +919,12 @@ typedef struct {
     /* 0x428  */ MenuPointerCursors* pCursors;
     /* 0x42C  */ MenuItemRows* pItemRows; // Item name and quantity rows
     /* 0x430  */ MenuAbilityPanel* pAbilityPanel;
-    /* 0x434  */ MenuCharacterSpriteRecords* pCharacterSpriteRecords;
+    /* 0x434  */ MenuEquipList* pEquipList;
     /* 0x438  */ MenuDressingRoomRowBlock* pCommandPanel;
     /* 0x43C  */ MenuScrollBarHandle* pScrollHandle;
     /* 0x440  */ MenuShoulderButtonUi* pShoulderButtonUi;
     /* 0x444  */ MenuArrowCursor* arrowCursors[MENU_MAX_NUM_ARROW_CURSORS];
-    /* 0x44C  */ void* pCellGrid; // Cell grid panel block, allocated in MenuSetCellGridPanelState, drawn by MenuAddCellGridPrims
+    /* 0x44C  */ void* pCardProgressBar; // MenuCardProgressBar, allocated in MenuSetCardProgressBarState
     /* 0x450  */ MenuShop* pShop;
     /* 0x454  */ MenuUnk8* menuUnk8;
     /* 0x458  */ SystemMenuArchiveData *pGearModelArchiveData[2]; // Per gear-model slot: its two archive files, load position and isModelCreated

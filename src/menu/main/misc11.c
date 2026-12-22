@@ -2,6 +2,7 @@
 #include "system/menu.h"
 #include "menu/save_slot.h"
 #include "menu/prim_buffer.h"
+#include "menu/main.h"
 
 extern u8 g_GearPilotIds[];
 extern u8 MenuGetGearWeightClassExcess(u8 gearId);
@@ -189,7 +190,7 @@ typedef struct {
 } MenuEquipmentSlotRecord; // Size: 0x28
 
 // Sets record 37's fuel cost to 1/45 of the gear's maxHp, rounded down to a multiple of ten.
-void MenuSetGearHpScaled(MenuDressingRoom* pDressingRoom, u8 gearId) {
+void MenuSetGearRepairFuelCost(MenuDressingRoom* pDressingRoom, u8 gearId) {
     MenuEquipmentSlotRecord* pRecord;
 
     pRecord = (MenuEquipmentSlotRecord*)pDressingRoom->pGearBlocks[gearId];
@@ -556,7 +557,6 @@ void MenuCreateCellPrimBlocks(void) {
         MenuInitializeCellLinePrims(i);
     }
 }
-extern u16 g_MenuGlyphSjisTable[];
 extern u8 g_MenuGlyphIsDoubleByte;
 
 void MenuFreeCellPrimBlocks(void) {
@@ -597,9 +597,6 @@ void MenuInitializeGlyphQuadPrims(void) {
         }
     }
 }
-
-extern u16 g_MenuSlotHighlightX[];
-extern u16 g_MenuSlotHighlightY[];
 
 void MenuInitializeSlotHighlightPrims(void) {
     u16* pX;
@@ -678,7 +675,7 @@ void MenuAllocatePrimBuffer(void) {
 
 void MenuFreePrimBuffer(void) {
     HeapFree(g_Menu->pPrimBuffer);
-    g_Menu->pManager->characterWindowBuilt = FALSE;
+    g_Menu->pManager->savePreviewBuilt = FALSE;
 }
 void MenuClearGlyphTexture(void) {
     RECT rect;
@@ -688,7 +685,7 @@ void MenuClearGlyphTexture(void) {
     rect.w = MENU_GLYPH_TEXTURE_WIDTH;
     rect.h = MENU_GLYPH_TEXTURE_HEIGHT;
     ClearImage(&rect, 0, 0, 0);
-    g_Menu->pManager->characterWindowBuilt = FALSE;
+    g_Menu->pManager->savePreviewBuilt = FALSE;
 }
 void MenuCompressGlyphRows(u8* p) {
     int i;
@@ -717,8 +714,8 @@ s32 MenuGetGlyphKromAddress(u8* p) {
     g_MenuGlyphIsDoubleByte = TRUE;
     if (hi < MENU_GLYPH_SJIS_DOUBLE_BYTE_MIN) {
         if (hi >= MENU_GLYPH_SJIS_SINGLE_BYTE_MIN) {
-            lo = *(u8*)&g_MenuGlyphSjisTable[hi];
-            hi = g_MenuGlyphSjisTable[hi] >> 8;
+            lo = *(u8*)&g_MenuGlyphSjisTable[hi - MENU_GLYPH_SJIS_SINGLE_BYTE_MIN];
+            hi = g_MenuGlyphSjisTable[hi - MENU_GLYPH_SJIS_SINGLE_BYTE_MIN] >> 8;
             g_MenuGlyphIsDoubleByte = FALSE;
         } else {
             hi = 0x81;
@@ -795,7 +792,6 @@ s32 func_8002675C(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 
 void MenuSetPlayTimeDigits(u32 value);
 
 extern s32 g_MenuPlayTimeQuadXs[];
-extern s32 g_MenuPlayTimeSecondQuadX[];
 
 void MenuBuildPlayTimePrims(MenuSaveSlot* pSave) {
     s32 i;
@@ -803,7 +799,7 @@ void MenuBuildPlayTimePrims(MenuSaveSlot* pSave) {
     func_8002675C(g_Menu->resources, 0xEE, g_Menu->pPrimBuffer->playTimeGlyphs[0],
                   g_Menu->renderContext, g_MenuPlayTimeQuadXs[0], 0x7A, 0x1000);
     func_8002675C(g_Menu->resources, 0xEE, g_Menu->pPrimBuffer->playTimeGlyphs[2],
-                  g_Menu->renderContext, g_MenuPlayTimeSecondQuadX[0], 0x7A, 0x1000);
+                  g_Menu->renderContext, g_MenuPlayTimeQuadXs[1], 0x7A, 0x1000);
     MenuSetPlayTimeDigits(*(u32*)pSave);
     for (i = 0; i < (s32)ARRAY_COUNT(g_Menu->playTimeDigitIds); i++) {
         func_8002675C(g_Menu->resources, g_Menu->playTimeDigitIds[i], g_Menu->pPrimBuffer->playTimeGlyphs[i + 4],

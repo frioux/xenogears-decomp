@@ -6,6 +6,7 @@
 #include "system/graphics.h"
 #include "psyq/libcd.h"
 #include "main/game.h"
+#include "menu/main.h"
 
 #define MENU_STAT_BAR_WIDTH_MAX 6400 // width a stat value is scaled into, see the stat bar quads
 #define MENU_STAT_LABEL_SHADE 0x40 // grey the labels of every other stat row are shaded with
@@ -18,11 +19,8 @@
 #define MENU_STAT_DELTA_DIGIT_START (MENU_MAX_DIGITS - MENU_STAT_DELTA_DIGIT_COUNT)
 
 extern u8 g_MenuOverlayIndex; // Index of the menu overlay the menu was entered with
-extern u16 g_MenuSaveChoiceStringIds[]; // String IDs of the menu strings
-extern u16 g_MenuLoadChoiceStringIds[]; // String IDs of the menu strings
 extern u16 g_MenuItemRowStringIds[]; // String IDs of the menu strings
-extern s32 g_MenuCardSlotTotals;
-extern s32 g_MenuSecondCardSlotTotal;
+extern s32 g_MenuCardSlotTotals[];
 extern s32 g_MenuStatBarValue;
 extern s32 g_MenuStatBarSavedValue;
 extern s32 g_MenuStatBarDelta;
@@ -30,18 +28,11 @@ extern s32 g_MenuStatBarValueWidth;
 extern s32 g_MenuStatBarDeltaWidth;
 extern u8 g_MenuStatBarDeltaColorMode;
 extern u8 g_MenuStatBarDeltaSignTexId;
-extern s32 g_MenuStatBarX; // X offset of the stat bar value quads
-extern s32 g_MenuStatBarY; // Y offset of the stat bar value quad rows
-extern s32 g_MenuStatDigitsX; // X offset of the stat bar value digits
-extern s32 g_MenuStatDigitsY; // Y offset of the stat bar value digits
 extern CdlCB g_MenuSavedCdSyncCallback;
 extern CdlCB g_MenuSavedCdReadyCallback;
 extern CdlCB g_MenuSavedCdReadCallback;
 extern u8 g_MenuSoundModeStringIds[];
-extern u8 g_MenuGlyphSjisTable[]; // Glyph id of each character's name strip
-extern u16 g_MenuEquipmentRowY[][2]; // Y offset of each equipment row of the equipment panel
 extern s32 g_MenuNameTextureX[];
-extern s32 g_MenuGearNameTextureX[]; // name-strip texture X of the equipment rows
 extern u8 g_MenuSubMenuRowXOffsets[];
 extern s32 g_MenuShoulderButtonIconTexIds[]; // String IDs of the menu scroll bar textures
 extern s32 g_MenuStatRowLabelOffsetX[]; // X offset of each stat row of the stat table
@@ -77,10 +68,9 @@ void MenuFreeScrollHandle(void);
 void MenuFreeWindow(s32 index);
 void MenuLoadResourceSet(s32 index);
 void MenuSetStatRowLabelQuads(s32 x, s32 y, u_char statGroup);
-void MenuDrawStatBars(u_char partySlot, s32 x, s32 y, u_char showDelta, u_char statGroup);
 void MenuLoadStringsFromIds(s32 count, void* pStrings, void* pStringIds, void* pFlags);
 void MenuSetRowQuadVertices(s32 count, void* pRows, void* pStringIds, void* pXOffsets, void* pFlags, u8 row, u8 col, u8 mode);
-void func_801E86C8(s32 arg0);
+void MenuRevealSubMenuChoicePrims(s32 arg0);
 void MenuSetSubMenuChoicePrims(s32 selected);
 void MenuClearBytes(s32 count, void* pBuffer);
 s32 SoundGetVolumeMode(void);
@@ -91,7 +81,6 @@ void MenuFreePrimBuffer(void);
 void Vsync(s32 mode);
 void MenuCloseCardEvents(void);
 void MenuRenderFrame(void);
-u_char func_801C93A8(void);
 void MenuCreateWindow2Strings(s32 stringIndex);
 void MenuFreeWindow2Strings(void);
 void MenuSetPrimShadingMode(POLY_FT4* pPoly, u_char mode);
@@ -490,8 +479,8 @@ void MenuBuildEquipmentRows(u_char partySlot, u_char layout, u_char fromPanel, u
             ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].polys[g_Menu->renderContext].clut =
                 ((g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId + 0xB) & 1) ? g_SystemPalette2 : g_SystemPalette1;
             setUV4(&((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].polys[g_Menu->renderContext],
-                   g_MenuGearNameTextureX[partySlot] * 4, g_MenuGlyphSjisTable[partySlot * 4], g_MenuGearNameTextureX[partySlot] * 4 + 0x60, g_MenuGlyphSjisTable[partySlot * 4],
-                   g_MenuGearNameTextureX[partySlot] * 4, g_MenuGlyphSjisTable[partySlot * 4] + FONT_LETTER_HEIGHT, g_MenuGearNameTextureX[partySlot] * 4 + 0x60, g_MenuGlyphSjisTable[partySlot * 4] + FONT_LETTER_HEIGHT);
+                   g_MenuGearNameTextureX[partySlot] * 4, g_MenuGearNameTextureY[partySlot * 4], g_MenuGearNameTextureX[partySlot] * 4 + 0x60, g_MenuGearNameTextureY[partySlot * 4],
+                   g_MenuGearNameTextureX[partySlot] * 4, g_MenuGearNameTextureY[partySlot * 4] + FONT_LETTER_HEIGHT, g_MenuGearNameTextureX[partySlot] * 4 + 0x60, g_MenuGearNameTextureY[partySlot * 4] + FONT_LETTER_HEIGHT);
             ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].width = 0x60;
         }
         MenuSetQuadVertices(((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].vertices, rowX,
@@ -551,7 +540,7 @@ s32 MenuRunSoundModeMenu(void) {
         MenuRenderFrame();
         if (firstPass != 0) {
             MenuLoadStringsFromIds(sizeof(g_Menu->pManager->shouldRenderSoundModeStrings), g_Menu->soundModeStrings, g_MenuSoundModeStringIds, g_Menu->pManager->shouldRenderSoundModeStrings);
-            func_801E86C8(0);
+            MenuRevealSubMenuChoicePrims(0);
             g_Menu->subMenuPrevChoice = MENU_CHOICE_NONE;
             switch (SoundGetVolumeMode()) {
             case 0:
@@ -661,7 +650,7 @@ s32 MenuBeginCardOperation(void) {
     g_Menu->cardCheckTimer = MENU_CARD_CHECK_INTERVAL_FRAMES;
     MenuRenderFrame();
     MenuRenderFrame();
-    if (func_801C93A8() == 0) {
+    if (MenuReadCardSaves() == 0) {
         result = 0;
         if (g_Menu->pManager->window2StringsActive != 0) {
             MenuFreeWindow2Strings();
@@ -710,8 +699,8 @@ void MenuShutdown(void) {
     }
     g_Menu->pCardData->previousCardSlotCounts[0] = MENU_SLOT_NONE;
     g_Menu->pCardData->previousCardSlotCounts[1] = MENU_SLOT_NONE;
-    g_MenuSecondCardSlotTotal = 0;
-    g_MenuCardSlotTotals = 0;
+    g_MenuCardSlotTotals[1] = 0;
+    g_MenuCardSlotTotals[0] = 0;
     DrawSync(0);
     Vsync(0);
     EnterCriticalSection();
@@ -750,7 +739,7 @@ s32 MenuRunSubMenuChoiceLoop(u8 cancelFails, u8 saveOnce) {
     MenuLoadCardChoiceStrings();
     MenuRenderFrame();
     while (active != 0) {
-        g_Menu->pManager->characterWindowBuilt = 0;
+        g_Menu->pManager->savePreviewBuilt = 0;
         g_Menu->cardSlotState = 1;
         if (firstRun != 0) {
             MenuAllocatePrimBuffer();
@@ -771,7 +760,7 @@ s32 MenuRunSubMenuChoiceLoop(u8 cancelFails, u8 saveOnce) {
             case 3:
                 break;
             }
-            func_801E86C8(stringSet);
+            MenuRevealSubMenuChoicePrims(stringSet);
             g_Menu->pManager->playTimeDigitsActive = 0;
             firstRun = 0;
             g_Menu->pManager->shouldRenderWindow[1] = 0;
@@ -786,7 +775,7 @@ s32 MenuRunSubMenuChoiceLoop(u8 cancelFails, u8 saveOnce) {
         if (g_MenuCardSaveListStale != 0) {
             MenuCreateWindow2Strings(0x20);
         }
-        if (func_801C93A8() != 0) {
+        if (MenuReadCardSaves() != 0) {
             active = 0;
         }
         if (g_MenuCardSaveListStale != 0) {
@@ -841,7 +830,7 @@ s32 MenuRunSubMenuChoiceLoop(u8 cancelFails, u8 saveOnce) {
         result = 0;
     }
     g_Menu->pManager->isPanelActive[5] = 0;
-    g_Menu->pManager->characterWindowBuilt = 0;
+    g_Menu->pManager->savePreviewBuilt = 0;
     g_Menu->pManager->shouldRenderPointerCursor = 0;
     g_Menu->pManager->unk3 = 0;
     MenuClearBytes(6, g_Menu->pManager->shouldRenderChoiceStrings);
