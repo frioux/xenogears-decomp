@@ -12,27 +12,7 @@
 extern void ArchiveCdDataSync(int mode);
 
 
-// Best attempt, 98.45% at 668 bytes against retail's 672 (ONE instruction short,
-// so it can never link). Structure, every call and the whole instruction
-// multiset match; the residual is one scheduler placement. Levers that DID land,
-// and are in the parked body:
-//  - an empty `do { ... } while (0);` around each of the three trailing ambient
-//    read+store statements: sched1 otherwise hoists the third `lhu` into the
-//    second one's load-delay slot with a fresh $v1 (89.37 -> 95.24, and that
-//    whole block then matches retail instruction for instruction).
-//  - an empty `do { ... } while (0);` around the two 0x14-byte light copies:
-//    without it sched1 floats the 22-instruction copy block up into the third
-//    light's `lhu` load-delay slot (95.24 -> 98.45).
-// Give each light its own
-// pointer local (`pLight1 = &pLights[1]`) and use it for BOTH the `vx` store and
-// the func_80030A30 argument - that is what makes the store `sw $v0,332($s1)`
-// and the argument `addu` instead of a rematerialised `lui $at` + `sw
-// %lo(g_Scene+332)` (92.40 -> 93.66). Facts: the three 0x14-byte lights sit
-// directly after g_Scene at +0x138/+0x14C/+0x160 (g_WorldScale is g_Scene+0x134)
-// and the ambient colours at +0x174/+0x176/+0x178; the camera vectors retail
-// reaches as `addiu $a1,$s1,-0x110` are g_CameraEye/At/Up at g_Scene-0x110,
-// -0x100, -0xF0, and plain &g_CameraEye gives a separate lui/addiu pair that
-// cannot match, so the casts off &g_Scene stay.
+// One directional light, as func_80030A30 takes it
 typedef struct {
     s32 vx;
     s32 vy;
@@ -49,269 +29,76 @@ extern VECTOR g_CameraUp;
 extern void func_80030A30(int index, FieldLight* pLight);
 extern void func_80030B14(MATRIX* pMatrix);
 
-// .bss
-extern s32 D_800AFACC;
-extern s32 D_800AFAD0;
-extern s16 D_800AFAD4;
-extern s16 D_800AFAD6;
-extern s16 D_800AFAD8;
-extern s32 D_800AFAE0;
-extern s32 D_800AFAE4;
-extern s16 D_800AFAE8;
-extern s16 D_800AFAEA;
-extern s16 D_800AFAEC;
-extern s32 D_800AFAF4;
-extern s32 D_800AFAF8;
-extern s16 D_800AFAFC;
-extern s16 D_800AFAFE;
-extern s16 D_800AFB00;
-extern s16 D_800AFB04;
-extern s16 D_800AFB06;
-extern s16 D_800AFB08;
+// The scene and the lighting that follows it in memory: the lights and ambient
+// colour are reached off the same base as the scene matrices
+typedef struct {
+    /* 0x000 */ FieldScene scene;
+    /* 0x134 */ s32 worldScale; // g_WorldScale
+    /* 0x138 */ FieldLight lights[3];
+    /* 0x174 */ s16 ambientR;
+    /* 0x176 */ s16 ambientG;
+    /* 0x178 */ s16 ambientB;
+} FieldSceneLights;
 
-// Round 471: 98.45% / 668 bytes, ONE instruction short of retail's 672. The two
-// residuals round 394 left are both closed (see the lever list above), and the
-// remaining row is a three-way contest between the third light's `pData++` skip,
-// the call's `li a0,0x2` and `addiu a1,s1,352`, over one load-delay slot and the
-// jal slot. Retail: `lhu v0,0(s0) / nop / sll / sh` then the copies then
-// `jal / addiu s0,s0,4`, with `li a0,0x2` + `addiu a1,s1,352` hoisted to the head
-// of the light's block and the copies in $v0/$v1/$a2/$a3. The parked body has the
-// copies in retail's place but pays for it: the skip's `addiu s0,s0,4` fills the
-// `lhu` load-delay slot (retail's `nop`), which pushes `li a0,0x2` into the jal
-// slot and frees $a0, so the copies land in $v0/$v1/$a0/$a2. Measured this round,
-// all 668 bytes / 167 insns and all still short by one, i.e. each variant just
-// moves the missing slot around: the skip after the copy block (natural source
-// order, no barrier) 95.24 at 43 differing lines - the copies hoist and the skip
-// lands in the jal slot as retail has it; skip after the barrier block 97.26;
-// skip as the barrier block's last statement 97.26; skip as its first statement
-// 97.26 (there `addiu a1,s1,352` takes the load slot and `li a0,0x2` the jal
-// slot). build/src/field/main/misc3.c.i compiled with the unit cc1 plus
-// -fno-schedule-insns (and
-// -fno-schedule-insns2 on top) is retail's exact stream INCLUDING the load-delay
-// nops, so the mover is sched1's forward delay-slot fill, not the source order.
-// gcc-2.7.2-cdk measures the same 98.45 and 2.6.0 the same 93.66 as before, so it
-// is not a preset question. Dead earlier: element-wise field copies (70.00), a
-// volatile copy source (turns it into memcpy calls), a volatile D_800AFB00.
-// Next lever: something that gives those two call-argument insns a home before the
-// load slot, or closes the slot with a conflicting instruction.
-// Best 98.45% / 668 bytes against retail's 672 (one instruction short). Every
-// variant measured this round is in the Round 471 note above; the mover is sched1's
-// forward delay-slot fill.
-// Round 479: re-measured 98.45% / 668 bytes against retail's 672 (retail 168 insns,
-// this body 167), the same residual round 471 left, and the permuter is out: a
-// 3-minute run reports PERMUTER_NONE base=260 best=260 over 1624 iterations.
-// THE RESIDUAL IS ONE INSN, and its cause is register allocation, not statement order:
-// retail's third light block hoists the call's argument constant (`li a0,0x2`) to the
-// block head, which keeps a0 live across the 22-instruction light copy, so the copy
-// loads take a2/a3 and the pData skip fills the jal slot (`addiu s0,s0,4`) while the
-// third colour `lhu` pays a load-delay nop. This body sinks the constant to the jal slot
-// instead, which frees $a0 for the copy (loads in $v0/$v1/$a0/$a2), puts the skip in
-// the `lhu` load-delay slot and leaves the function 4 bytes short. cc1's own .s shows
-// the same split at -O2 (blocks 1 and 2 emit their `li $4` at the head, block 3 does
-// not) while `addu $5,$17,352` IS hoisted in block 3, so the hoist machinery works on the
-// second argument's computation and not on the constant: once local-alloc gives $a0 to a
-// copy load, sched2 can never move the constant above it (WAW). Round 479 measured dead
-// on this body, all 668 bytes / 167 insns and the same 21 differing lines: a named
-// `s32 lightIndex = 2;` passed to the call (copy-propagated, byte-identical), and a single
-// do-while barrier wrapping the copies AND the call (byte-identical). Round 471's four
-// skip-position variants (95.24 / 97.26 x3) stand. Not a preset question (round 471:
-// gcc-2.7.2-cdk 98.45, 2.6.0 93.66).
-// Round 552 re-measured 98.45% / 668 bytes (retail 672 / 168 insns, this body 167) and
-// corrected the -fno-schedule-insns claim above: build.ninja's cc1 arguments line does
-// not list the sched flags but BOTH are on at -O2 (each changes the output), and
-// -fno-schedule-insns is not retail - it rebuilds the frame as 48 bytes with s0-s4 saved
-// (mask 0x801f) against retail's 40 / 0x8007. -fno-schedule-insns2 keeps the frame and
-// only sinks `addu $5,$17,352`, so the residual survives it too. The real shape of the
-// block: gcc emits the `li $4,2` AFTER the `jal` (delay-slot fill) and `addu $5` before
-// it, so only a schedule that puts the constant above the 22-insn copy lets the copy
-// take a2/a3 and the copy's $4 load is what blocks it (WAW) - circular, as noted.
-// New variants measured dead this round, both aimed at making the third light's own
-// `pData++` disappear from the lhu load-delay slot (retail has a nop there):
-// third colour read as `pData[0]` with the advance as a separate `pData += 2` statement
-// after the copy barrier -> 97.26 / 668 / 167, the increment lands immediately BEFORE
-// the jal (never in it) and `addu $5,$17,352` falls into the lhu load-delay slot
-// instead; the same without the barrier -> 95.24 / 668 / 167, the copy loads float up
-// into the third light's block (the barrier is what pins them, and with it the
-// increment cannot reach the jal slot). Also dead: `pData += 4` for the same statement
-// (2 too many bytes, addiu +8, otherwise 98.45). Park on the tie.
-// Compiler screen: 98.45 under Default and under gcc-2.7.2-cdk (identical body,
-// -G8), 93.66 under gcc-2.6.0, 81.90 under cdk -G0 - the residual `li a0,0x2`
-// hoisted above the third light's block is the same gcc 2.7.2 scheduling wall in
-// every preset, so this park is not a compiler mismatch.
-// Round 597 (redo lane) re-measured the park body at 98.45% / 668 / 167 and closed the
-// BLOCK-BOUNDARY axis on it. What the stream needs is BOTH halves at once: a0 held by
-// the constant across the 20-insn copy (so the copy loads take v0/v1/a2/a3) AND the copy
-// group scheduled BELOW the third colour's `sll`/`lui`/`sh`. Every barrier position that
-// pins the copies also frees a0, and every body that blocks a0 lets the copies float up:
-// (1) plain `pLights[1] = pLights[0]; pLights[2] = pLights[0];` with NO barrier -> 95.24
-//     / 668 / 167. This is the closest structurally: the `li a0,0x2` IS hoisted to the
-//     block head and the skip IS in the jal slot, and the only residual is that sched2
-//     moves all ten copy insns above the last colour's `sll`/`sh` (copy loads in
-//     v1/a2/a3/t0 because v0 still holds the colour), i.e. 43 differing lines.
-// (2) empty `do { } while (0);` between the colour store and the copies, copies + call in
-//     the one block -> 97.26 / 668 / 167 (23 lines) with or without the `pData++` before
-//     the copies: a0 free again (copy loads v0/v1/a0/a2), skip in the lhu slot.
-// (3) the colour store moved INSIDE the barrier together with the copies and the call ->
-//     94.88 / 668 / 167 (45 lines): the li does hoist and a0 stays blocked (v1/a2/a3/t0),
-//     but the copies then float above the sll/sh from inside the same block.
-// So the pin and the register are exclusive through the barrier, and (1) is the one body
-// worth a fresh idea: something other than a block boundary that keeps the copy group
-// below the colour store (a scheduling dependency, not a label). Not the permuter
-// (round 479: PERMUTER_NONE base=260 best=260) and not a preset (screen above).
-// Round 638 (park lane) re-measured 98.45 / 668 / 167 and re-read the cause as a
-// LOCAL-ALLOC TIE, not a scheduling wall: every single-ref quantity in this block (the
-// call's const 2 and each of the copy loads) has priority floor_log2(1)*1/live = 0, so
-// local-alloc's qsort over equal keys is what decides whether a0 goes to the const
-// (retail: copies take v0/v1/a2/a3) or to a copy load (this body: v0/v1/a0/a2, and the
-// displaced const is what the jal slot then holds). That is why the barrier-free body
-// (95.24, a0 blocked, copies in v1/a2/a3/t0 above the colour store) and this one hold the
-// same order and differ by exactly the const's position. Four new spellings, all dead:
-// (a) `((volatile FieldLight*)pLights)[1] = ...` as an aliasing barrier to pin the copy
-//     group below the colour store -> the volatile struct copy becomes a `memcpy` CALL
-//     (161 insns / 644 / 76.35, s2-s4 saved), so volatility is not a pin here.
-// (b) chained `pLights[1] = pLights[2] = pLights[0];` -> 95.15 / 668 / 167: a0 IS blocked
-//     (copies v1/a2/a3/t0) but the group floats above the colour's sll/sh (43 lines) and
-//     the second group reads 0x160 rather than 0x138.
-// (c) a barrier around only the FIRST copy, the second left with the call -> 98.45 / 668 /
-//     167, byte-identical: gcc merges the label back, so block B (where the a0 contest is
-//     decided) cannot be shrunk without losing the pin.
-// (d) the three trailing colour `do { } while (0)` wrappers removed -> 95.23 / 656 / 164:
-//     they are load-bearing, they pin the read/shift/store order of D_800AFB04/06/08.
-// Left: only the block's quantity ORDER moves that tie, and no spelling reached it in five
-// rounds (permuter included). Not a preset (screen above).
-// Round 597 (redo): 98.45% / 668 bytes (retail 672 / 168 insns, this body 167).
-// Round 659 (park lane): 98.45% / 668 bytes / 167 insns re-measured (retail 672 / 168).
-// Three new boundary placements, closing the region-head axis on the a0 tie:
-// (A) the copies' barrier MOVED onto the last colour instead (barrier around `D_800AFB00 = (u_short)*pData++ << 3;`,
-//     skip + copies + call in one region) -> 98.21% / 672 bytes / 168 insns: retail's exact SIZE, the ten copy
-//     insns land exactly where retail has them (after the colour's sll/sh) and the copy loads are v0/v1/a0/a2,
-//     but the const can no longer reach the region head: it stays in the jal slot and the region's other hoist
-//     (the skip) takes the head instead (addiu s0,s0,4 above the copies where retail has it in the jal slot).
-//     So the pin works and the price is the const - the same exclusivity round 597 named, now measured from the
-//     other side. 20 differing rows.
-// (B) the barrier one statement earlier (between D_800AFAFE and D_800AFB00, so the region head is the FB00 lhu)
-//     -> the const DOES hoist (2nd insn of the region) and the copies float above the colour's sll/sh again
-//     (loads v1/a2/a3/t0), i.e. the (1) family: 32 differing rows.
-// (C) copies in reversed source order (pLights[2] then pLights[1]) with the last colour barriered -> 98.15% /
-//     672 / 168, 32 rows: the store order follows the source, so this spelling cannot match regardless of regs.
-// Still 98.45% and one instruction short: retail's needs the const live ACROSS the copies (a0 blocked, copies
-// v0/v1/a2/a3) and the copies inside one region below the last colour's sh, and a region boundary can only
-// give one of the two. gcc 2.7.2, -O2 (sched1+sched2 both on), Default preset.
-// Round 681 (park lane): 98.45% / 668 / 167 re-measured first, then the ALLOCNO-BIRTH axis, which is new and
-// is now closed too. Retail's `li a0,0x2` is a REMATERIALISED constant (single use, at the jal), so it only
-// reaches the region head when local-alloc leaves $a0 free; the copy loads win it because their pseudos are
-// born earlier (the copy statement precedes the call in source). Three spellings aimed at birthing the const
-// pseudo BEFORE the copies, all dead:
-// (a) the skip moved below the call (`func_80030A30(2, pLight2); pData++;`) -> 98.21% / 672 / 168: retail's
-//     SIZE, but the tie is untouched (copy still v0/v1/a0/a2) and the skip is now a second addiu, so the
-//     4 bytes are paid in the wrong place.
-// (b) an `s32 lightIndex` set to 2 before the third light and used twice (`pData += lightIndex;` + the call)
-//     -> 98.45 / 668 / 167: cse replaces BOTH uses with the constant (its qty_const tracking does not
-//     cost-check), the pseudo dies and the stream is the parked body's exactly (`addiu s0,s0,6` there was the
-//     probe's own arithmetic error, and it shows the fold happened). A single-use const local is
-//     copy-propagated (round 479), so no spelling gives a constant call argument a live range here.
-// (c) hence the tie is not reachable at all: retail's allocation needs $a0 free at local-alloc time and the
-//     only quantity that can hold it is the const itself, which the compiler cannot keep. Same conclusion as
-//     round 638, now measured from the pseudo-birth side. Not the permuter (round 479: PERMUTER_NONE) and not
-//     a preset (round 471 screen).
-// Round 742: NEW BEST 98.57% / 672 bytes / 168 insns (retail's exact size; was 98.45 / 668 / 167).
-// The 4 missing bytes and 16 of the 18 rows came from fixing where the skip sits: read the last colour as
-// `D_800AFB00 = (u_short)pData[0] << 3;` (NO bump, like the FB04/FB06/FB08 trio below it), put a
-// do{}while(0) barrier around THAT ONE STATEMENT, and write the merged skip as `pData += 2;` AFTER the call.
-// That leaves retail's nop in the FB00 `lhu` delay slot (nothing left to fill it) and hands the merged
-// `addiu s0,s0,4` to the jal slot, which is exactly retail's layout; every instruction in the light-2 tail
-// is now retail's except one register.
-// RESIDUAL (18 rows, all one cause): retail's `li a0,0x2` sits at the light-2 region head, so $a0 is held
-// across the two FieldLight copies and their third value loads into $a2/$a3; ours rematerialises the
-// constant in the jal slot, $a0 is free there and the copies take $a0/$a2.
-// Measured this round, all worse, closing the axis from both sides:
-// (i) NO barrier at all -> 95.24 / 668: the const DOES reach the region head and $a0/$a1 are reserved
-//     (copies v1/a2/a3/t0), but the copies then hoist ABOVE the FB00 sll/sh and $v0 still holds the lhu
-//     value, so their 4th value takes $t0;
-// (ii) copies written BEFORE the FB00 statement -> 89.88 / 672: sched2 leaves them there;
-// (iii) `func_80030A30(2, &pLights[2])` instead of the pLight2 local -> 97.52 / 676: the address is
-//     re-formed as `lui $at,%hi(g_Scene)` at the use, so pLight2 must stay a local.
-// So the barrier pins the copies and blocks the const, and only a whole block lets the const reach the head
-// and moves the copies: the two are still exclusive. Not the permuter (98.57 < 99, and round 479 was
-// PERMUTER_NONE), not a preset (round 471).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc3", func_8006FDEC);
-#else
+extern FieldSceneLights g_SceneLights __asm__("g_Scene");
+
+// Aims the camera and loads the map's three lights and ambient colour from pData.
+// The camera vectors g_CameraEye, g_CameraAt and g_CameraUp sit just below the scene.
 void func_8006FDEC(s16* pData) {
-    FieldLight* pLights;
-    FieldLight* pLight1;
-    FieldLight* pLight2;
     long flag;
-    u_short color;
 
     FieldMatrixLookAt(
-        &g_Scene.viewMatrix,
-        (VECTOR*)((u8*)&g_Scene - 0x110),
-        (VECTOR*)((u8*)&g_Scene - 0x100),
-        (VECTOR*)((u8*)&g_Scene - 0xF0)
+        &g_SceneLights.scene.viewMatrix,
+        (VECTOR*)((u8*)&g_SceneLights - 0x110),
+        (VECTOR*)((u8*)&g_SceneLights - 0x100),
+        (VECTOR*)((u8*)&g_SceneLights - 0xF0)
     );
-    RotMatrix(&g_Scene.worldRotation, &g_Scene.worldToScreenMatrix);
-    MulMatrix2(&g_Scene.viewMatrix, &g_Scene.worldToScreenMatrix);
+    RotMatrix(&g_SceneLights.scene.worldRotation, &g_SceneLights.scene.worldToScreenMatrix);
+    MulMatrix2(&g_SceneLights.scene.viewMatrix, &g_SceneLights.scene.worldToScreenMatrix);
 
-    pLights = (FieldLight*)((u8*)&g_Scene + 0x138);
-    pLight1 = &pLights[1];
-    pLight2 = &pLights[2];
-    pLights[0].vx = *pData++;
-    D_800AFACC = *pData++;
-    D_800AFAD0 = *pData++;
+    g_SceneLights.lights[0].vx = *pData++;
+    g_SceneLights.lights[0].vy = *pData++;
+    g_SceneLights.lights[0].vz = *pData++;
     pData++;
-    D_800AFAD4 = (u_short)*pData++ << 3;
-    D_800AFAD6 = (u_short)*pData++ << 3;
-    D_800AFAD8 = (u_short)*pData++ << 3;
+    g_SceneLights.lights[0].r = (u16)*pData++ << 3;
+    g_SceneLights.lights[0].g = (u16)*pData++ << 3;
+    g_SceneLights.lights[0].b = (u16)*pData++ << 3;
     pData++;
-    func_80030A30(0, &pLights[0]);
+    func_80030A30(0, &g_SceneLights.lights[0]);
 
-    pLight1->vx = *pData++;
-    D_800AFAE0 = *pData++;
-    D_800AFAE4 = *pData++;
+    g_SceneLights.lights[1].vx = *pData++;
+    g_SceneLights.lights[1].vy = *pData++;
+    g_SceneLights.lights[1].vz = *pData++;
     pData++;
-    D_800AFAE8 = (u_short)*pData++ << 3;
-    D_800AFAEA = (u_short)*pData++ << 3;
-    D_800AFAEC = (u_short)*pData++ << 3;
+    g_SceneLights.lights[1].r = (u16)*pData++ << 3;
+    g_SceneLights.lights[1].g = (u16)*pData++ << 3;
+    g_SceneLights.lights[1].b = (u16)*pData++ << 3;
     pData++;
-    func_80030A30(1, pLight1);
+    func_80030A30(1, &g_SceneLights.lights[1]);
 
-    pLight2->vx = *pData++;
-    D_800AFAF4 = *pData++;
-    D_800AFAF8 = *pData++;
+    g_SceneLights.lights[2].vx = *pData++;
+    g_SceneLights.lights[2].vy = *pData++;
+    g_SceneLights.lights[2].vz = *pData++;
     pData++;
-    D_800AFAFC = (u_short)*pData++ << 3;
-    D_800AFAFE = (u_short)*pData++ << 3;
-    do {
-        D_800AFB00 = (u_short)pData[0] << 3;
-    } while (0);
-    pLights[1] = pLights[0];
-    pLights[2] = pLights[0];
-    func_80030A30(2, pLight2);
-    pData += 2;
+    g_SceneLights.lights[2].r = (u16)*pData++ << 3;
+    g_SceneLights.lights[2].g = (u16)*pData++ << 3;
+    g_SceneLights.lights[2].b = (u16)*pData++ << 3;
+    pData++;
+    g_SceneLights.lights[1] = g_SceneLights.lights[0];
+    g_SceneLights.lights[2] = g_SceneLights.lights[0];
+    func_80030A30(2, &g_SceneLights.lights[2]);
 
-    do {
-        color = (u_short)pData[0] << 4;
-        D_800AFB04 = color;
-    } while (0);
-    do {
-        color = (u_short)pData[1] << 4;
-        D_800AFB06 = color;
-    } while (0);
-    do {
-        color = (u_short)pData[2] << 4;
-        D_800AFB08 = color;
-    } while (0);
-    pData += 3;
+    g_SceneLights.ambientR = (u16)pData[0] << 4;
+    g_SceneLights.ambientG = (u16)pData[1] << 4;
+    g_SceneLights.ambientB = (u16)pData[2] << 4;
 
-    SetRotMatrix(&g_Scene.viewMatrix);
-    SetTransMatrix(&g_Scene.viewMatrix);
-    RotTrans(&g_Scene.worldTranslation, &g_Scene.worldToScreenMatrix.t, &flag);
-    func_80030B14(&g_Scene.worldToScreenMatrix);
-    SetRotMatrix(&g_Scene.worldToScreenMatrix);
-    SetTransMatrix(&g_Scene.worldToScreenMatrix);
+    SetRotMatrix(&g_SceneLights.scene.viewMatrix);
+    SetTransMatrix(&g_SceneLights.scene.viewMatrix);
+    RotTrans(&g_SceneLights.scene.worldTranslation, &g_SceneLights.scene.worldToScreenMatrix.t, &flag);
+    func_80030B14(&g_SceneLights.scene.worldToScreenMatrix);
+    SetRotMatrix(&g_SceneLights.scene.worldToScreenMatrix);
+    SetTransMatrix(&g_SceneLights.scene.worldToScreenMatrix);
 }
-#endif
 
 
 
