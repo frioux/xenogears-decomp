@@ -446,7 +446,7 @@ extern u16 D_8009AD40[];
         s->otz = s->sz[3];                                                                     \
     }
 
-// PARKED at 98.53% (objdiff). Register allocation: retail keeps xy0-xy3 in t6-t9 and k/dx in a2;
+// PARKED at 98.44% (objdiff). Register allocation: retail keeps xy0-xy3 in t6-t9 and k/dx in a2;
 // here the xy values outrank the strength-reduced prim pointers. Pinning them (diagnostic only)
 // fixes every other register, leaving k/dx in t0 and the near block's y0 shift order. Writing the
 // tile address as i * sizeof(T) + (s32)buf fixes one addu order. Ruled out: xy locals scoped to the
