@@ -421,7 +421,7 @@ s32 func_80077E68(s32 index) {
     pScratch = (s32 *)PSX_SCRATCH;
     grid = p->unk50 >> 12;
     pPoint = &g_WorldMapCameraPathPoints[grid];
-    *(volatile s32 *)&p->unk54 = grid;
+    p->unk54 = grid;
     if (pPoint[2].unk6 != -1) {
         pVec = (SVECTOR *)((u8 *)pScratch + 0xA0);
         pVec[0].vx = pPoint[0].vx;
@@ -456,7 +456,7 @@ s32 func_80077E68(s32 index) {
             break;
         }
         p->unk58 = 0x80;
-        *(volatile u16 *)&p->state = p->state + 1;
+        p->state = p->state + 1;
         pVec = (SVECTOR *)((u8 *)pScratch + 0xA0);
         pVec->vy = -0x20D;
         pVec->vx = (g_WorldMapCameraTarget.vx >> 12) + 0x32;
@@ -512,11 +512,11 @@ s32 func_80077E68(s32 index) {
     p->unk50 = p->unk50 + p->unk58;
     if ((s16)p->state < 6) {
         pDst = (WorldMapPos4 *)pScratch;
-        *(volatile s32 *)&pDst[0].x = g_WorldMapPathFrame.at.vx << 12;
-        *(volatile s32 *)&pDst[0].y = g_WorldMapPathFrame.at.vy << 12;
-        *(volatile s32 *)&pDst[0].z = g_WorldMapPathFrame.at.vz << 12;
-        *(volatile s32 *)&pDst[1].x = g_WorldMapPathFrame.eye.vx << 12;
-        *(volatile s32 *)&pDst[1].y = g_WorldMapPathFrame.eye.vy << 12;
+        pDst[0].x = g_WorldMapPathFrame.at.vx << 12;
+        pDst[0].y = g_WorldMapPathFrame.at.vy << 12;
+        pDst[0].z = g_WorldMapPathFrame.at.vz << 12;
+        pDst[1].x = g_WorldMapPathFrame.eye.vx << 12;
+        pDst[1].y = g_WorldMapPathFrame.eye.vy << 12;
         pDst[1].z = g_WorldMapPathFrame.eye.vz << 12;
         dist = WorldMapGetTileDistance((s32 *)&pDst[0], (s32 *)&pDst[1]) >> 3;
         pScratch[8] = dist;
@@ -1044,11 +1044,11 @@ s32 func_80078EA4(s32 index) {
         WorldMapBuildPathFrame((s16 *)pFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, g_WorldMapCameraRot);
         *(u16 *)(pScratch + 0xA0) = rand() % 12 - 6;
         *(u16 *)(pScratch + 0xA2) = rand() % 12 - 6;
-        *pFrame += *(volatile u16 *)(pScratch + 0xA0);
-        g_WorldMapPathFrame.at.vx += *(volatile u16 *)(pScratch + 0xA0);
+        *pFrame += *(u16 *)(pScratch + 0xA0);
+        g_WorldMapPathFrame.at.vx += *(u16 *)(pScratch + 0xA0);
         do {
-            g_WorldMapPathFrame.eye.vy += *(volatile u16 *)(pScratch + 0xA2);
-            g_WorldMapPathFrame.at.vy += *(volatile u16 *)(pScratch + 0xA2);
+            g_WorldMapPathFrame.eye.vy += *(u16 *)(pScratch + 0xA2);
+            g_WorldMapPathFrame.at.vy += *(u16 *)(pScratch + 0xA2);
         } while (0);
         if ((s16)p->stateTimer > 0) {
             break;
@@ -1068,10 +1068,10 @@ s32 func_80078EA4(s32 index) {
         *(u16 *)(pScratch + 0xA0) = rand() % 4 - 2;
         *(u16 *)(pScratch + 0xA2) = rand() % 4 - 2;
         do {
-            *pFrame += *(volatile u16 *)(pScratch + 0xA0);
-            g_WorldMapPathFrame.eye.vy += *(volatile u16 *)(pScratch + 0xA2);
-            g_WorldMapPathFrame.at.vx += *(volatile u16 *)(pScratch + 0xA0);
-            g_WorldMapPathFrame.at.vy += *(volatile u16 *)(pScratch + 0xA2);
+            *pFrame += *(u16 *)(pScratch + 0xA0);
+            g_WorldMapPathFrame.eye.vy += *(u16 *)(pScratch + 0xA2);
+            g_WorldMapPathFrame.at.vx += *(u16 *)(pScratch + 0xA0);
+            g_WorldMapPathFrame.at.vy += *(u16 *)(pScratch + 0xA2);
         } while (0);
         if ((s16)p->stateTimer > 0) {
             break;
@@ -1122,7 +1122,7 @@ s32 func_80078EA4(s32 index) {
         g_WorldMapCameraHeight = 0x960000;
         g_WorldMapCameraRot->vx = -0x30;
         g_WorldMapCameraRot->vy = 0x40;
-        do { g_WorldMapCameraRot->vz = 0; } while (0);
+        g_WorldMapCameraRot->vz = 0;
         p->stateTimer = 0x10;
         p->state = p->state + 1;
         break;
