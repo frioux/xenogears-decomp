@@ -816,7 +816,11 @@ void MenuReadPcFile(char* pName, char* pBuffer, int len) {
     PCclose(fd);
 }
 
-// Parked: 98.39%, 768 bytes vs retail 772. Retail's success block keeps 'result = 0' (move s0,zero) although it returns in the same block; cse folds it here ('move v0,zero' at the jump). No change: narrow or unsigned result/return types, a dead if in the success block, goto to the common return (96.81). Also two argument-order swaps (move a1,zero before the CdStatus la; move a3,zero before the g_ArchiveTable load).
+// PARKED 98.96 (772 bytes, retail's size). Residual: one argument-order swap at CdControlB(0x15, 0,
+// pStat): retail sets a1 = 0 before forming the status address in s0, ours after. Ruled out: pStat
+// assigned inside the argument or in its own variable, the table or g_MenuCdStatus passed directly,
+// NULL spellings, moving the assignment out of the loop. Leads that fixed the rest: the success
+// path falls to the single return (nested if/else), 'result = 0' sits after the first file read.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E93A0);
 #else
@@ -879,19 +883,19 @@ s32 func_801E93A0(s32 disc) {
     Vsync(3);
     ArchiveReadFileFromCdSector(0x17, &header, 0x10, 0, 0);
     ArchiveCdDataSync(0);
-    result = 2;
     if (header.tag == 0x4E45585F) {
-        result = 3;
         if (((u8*)&header)[3] == disc + 0x30) {
-            result = 0;
             ArchiveReadFileFromCdSector(0x18, (void*)g_ArchiveTable, 0x8000, 0, 0);
+            result = 0;
             ArchiveCdDataSync(0);
             ArchiveReadFileFromCdSector(0x28, (void*)g_ArchiveHeader, 0x7A, 0, 0);
             ArchiveCdDataSync(0);
-            return result;
+        } else {
+            result = 3;
         }
+    } else {
+        result = 2;
     }
     return result;
 }
 #endif
-
