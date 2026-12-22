@@ -473,7 +473,7 @@ int ArchiveClearStreamFileSections(void) {
         pCurSectionHeader[i].state = 0;
         pCurSectionHeader[i].id = 0;
         pCurSectionHeader[i].size = 0;
-        pCurSectionHeader[i].unk2 = 0;
+        pCurSectionHeader[i].blockCount = 0;
         i++;
     }
     pSectionHeaderStart->size = nEntries;
@@ -805,7 +805,7 @@ u_short ArchiveReleaseStreamSection(ArchiveStreamFileSectionHeader* pSection) {
         return 0;
     }
 
-    nCount = pSection->unk2;
+    nCount = pSection->blockCount;
     pSectionHeader = pStream->sections;
     pStreamData = (u_char*)pStream + pStream->sectionCount * sizeof(ArchiveStreamFileSectionHeader) + STREAM_FILE_HEADER_SIZE;
     nIndex = (u32)((u_char*)pSection - pStreamData) / CD_SECTOR_SIZE;

@@ -955,14 +955,14 @@ void SoundSetReverbModeWithAllocation(s32 reverbType, s32 reverbDepth, s32 rever
 
 //----------------------------------------------------------------------------------------------------------------------
 void SoundInitiateReverbWorkAreaTransfer(s32 addr, s32 size) {
-    s32 temp_v0;
+    s32 pUploadBuffer;
 
     g_SoundUploadSourceAddr = addr;
     g_SoundUploadBytesRemaining = size;
     if (g_SoundUploadDestBuffer == 0) {
-        temp_v0 = SoundHeapAllocate(SOUND_UPLOAD_BUFFER_SIZE);
-        g_SoundUploadDestBuffer = temp_v0;
-        if (temp_v0 == 0) {
+        pUploadBuffer = SoundHeapAllocate(SOUND_UPLOAD_BUFFER_SIZE);
+        g_SoundUploadDestBuffer = pUploadBuffer;
+        if (pUploadBuffer == 0) {
             SoundHandleError(SOUND_ERR_HEAP_ALLOC_FAILED);
         }
     }

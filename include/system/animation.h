@@ -30,7 +30,7 @@ typedef struct {
 
     u32 unk14: 29;
     u32 unk14_1: 1;
-    u32 unk14_2: 1;
+    u32 keptOnOwnerRemoval: 1; // WorkListsRemoveEntriesForData skips the entry
     u32 unk14_3 : 1;
 
     struct WorkListEntry* pNext;

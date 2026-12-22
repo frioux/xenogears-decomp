@@ -99,7 +99,7 @@ void WorkListAddTask(WorkListEntry* pData, WorkListEntry* pEntry) {
     g_WorkList = pEntry;
     pEntry->unk14 = pData->unk10;
     pEntry->unk14_1 = 0;
-    pEntry->unk14_2 = 0;
+    pEntry->keptOnOwnerRemoval = 0;
     pEntry->unk14_3 = 0;
     pEntry->unk10 = g_WorkListNextTaskId++;
     pEntry->onTriggerCallback = NULL;
@@ -167,7 +167,7 @@ void TimerWorkListAddTask(WorkListEntry* pData, void* pEntry) {
     pTask->unk0 = pData;
     pTask->unk14 = pData->unk10;
     pTask->unk14_1 = 0;
-    pTask->unk14_2 = 0;
+    pTask->keptOnOwnerRemoval = 0;
     pTask->unk14_3 = 0;
     pTask->onTriggerCallback = NULL;
     pTask->onFreeCallback = TimerWorkListRemoveTask;
@@ -273,7 +273,7 @@ void WorkListsRemoveEntriesForData(WorkListEntry* pTargetEntry) {
     for (pCurEntry = g_WorkList; pCurEntry != NULL; pCurEntry = pCurEntry->pNext) {
         if (
             pCurEntry->unk0 == pTargetEntry &&
-            (pCurEntry->unk14_2 & 1) == 0 &&
+            (pCurEntry->keptOnOwnerRemoval & 1) == 0 &&
             pCurEntry->unk14 == pTargetEntry->unk10
         ) {
             if (pPrevEntry) {
@@ -298,7 +298,7 @@ void WorkListsRemoveEntriesForData(WorkListEntry* pTargetEntry) {
     for (pCurEntry = g_TimerWorkList; pCurEntry != NULL; pCurEntry = pCurEntry->pNext) {
         if (
             pCurEntry->unk0 == pTargetEntry &&
-            (pCurEntry->unk14_2 & 1) == 0 &&
+            (pCurEntry->keptOnOwnerRemoval & 1) == 0 &&
             (pCurEntry->unk14 & 0x1FFFFFFF) == pTargetEntry->unk10
         ) {
             if (pPrevEntry) {

@@ -142,26 +142,26 @@ void SoundLoadAndPlaySedsBank(void) {
 
 extern int rand(void);
 
-s32 GameRandomByteRange(u32 arg0, u32 arg1) {
-    u32 arg0Byte;
-    u32 arg1Byte;
+s32 GameRandomByteRange(u32 min, u32 max) {
+    u32 minByte;
+    u32 maxByte;
     s32 range;
     s32 result;
 
-    arg0Byte = arg0 & 0xFF;
-    if (arg0Byte == 0xFF) {
+    minByte = min & 0xFF;
+    if (minByte == 0xFF) {
         return 0xFF;
     }
-    arg1Byte = arg1 & 0xFF;
-    if (arg1Byte == 0) {
+    maxByte = max & 0xFF;
+    if (maxByte == 0) {
         return 0;
     }
-    if (arg0Byte == arg1Byte) {
-        return arg0Byte;
+    if (minByte == maxByte) {
+        return minByte;
     }
-    range = arg1Byte - arg0Byte;
+    range = maxByte - minByte;
     if (range < 0xFF) {
-        result = (arg0 + (rand() & 0xFF) % (range + 1)) & 0xFF;
+        result = (min + (rand() & 0xFF) % (range + 1)) & 0xFF;
     } else {
         result = rand() & 0xFF;
     }

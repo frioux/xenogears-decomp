@@ -401,10 +401,10 @@ void func_8001FBE4(SpriteData* pSpriteData, u8 code, u8* pArgs) {
                 vec.vy = 0;
                 break;
             case 0x24:
-                ((WorkListEntry*)pSpriteData->field_0x6C)->unk14_2 = 1;
+                ((WorkListEntry*)pSpriteData->field_0x6C)->keptOnOwnerRemoval = 1;
                 goto ownPosition;
             case 0x25:
-                ((WorkListEntry*)pSpriteData->field_0x6C)->unk14_2 = 0;
+                ((WorkListEntry*)pSpriteData->field_0x6C)->keptOnOwnerRemoval = 0;
                 goto ownPosition;
             case 0x17:
                 ReadGeomOffset(&out.vx, &out.vy);

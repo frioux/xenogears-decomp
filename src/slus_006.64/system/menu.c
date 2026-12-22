@@ -24,7 +24,7 @@ extern void* g_MenuGfxEnvOtBuffer0;
 extern void* g_MenuGfxEnvOtBuffer1;
 extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
 extern void ArchiveCdDataSync(int mode);
-extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flags);
+extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 channel, u32 flags);
 extern void ChangeGameState(unsigned int state);
 
 // Menu overlay entry points, loaded at 0x801C5000. func_801C62A8 is MenuOverlayMain in the

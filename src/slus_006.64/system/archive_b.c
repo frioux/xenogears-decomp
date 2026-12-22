@@ -51,7 +51,7 @@ extern u16 g_ArchiveFilePairQueueEndIndex;
 extern void* g_ArchiveFilePairQueueEndData;
 extern void* g_BattleStageData;
 /* archive.c declares two parameters; retail's callers pass a third (always 0). */
-extern void ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, s32 channel, s32 arg2);
+extern void ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, s32 channel, s32 mode);
 
 /* The bare block below is load-bearing: written as `do { ... } while (0)` gcc
    swaps $s1/$s2 between nSecondSize and pSecond (99.68%, same instruction stream). */

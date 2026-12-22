@@ -48,7 +48,7 @@ typedef struct {
     u_short state;
     u_short id;
     u_short size; // In # file sectors
-    u_short unk2;
+    u_short blockCount; // consecutive headers that releasing this section frees
 } ArchiveStreamFileSectionHeader;
 
 // Stream file: the section count, then a section table of `sectionCount` entries.
