@@ -186,7 +186,6 @@ extern void func_80026F44(s32 count, s32 level, u16* pDst, u16* pSrc);
 
 void func_800871B0(void) {
     u8 command = SCRIPT_READ_U8_REL(1);
-
     s32 h;
     s32 offset;
 
@@ -209,7 +208,6 @@ void func_800871B0(void) {
         break;
     }
     case 1: {
-
         g_FieldScriptMaxInstructionCount += 0x20;
         offset = FieldScriptVMGetArgument(2);
         h = FieldScriptVMGetArgument(4);
@@ -1716,9 +1714,6 @@ void FieldScriptSetCameraRotation(void) {
 // Measured dead this round: the same do-while barrier on the post-if 'pData++;' (byte-identical
 // 98.30), on both loop 'pData += 2;' (87.83 / 744 bytes), and dropping the ctx local (indexing
 // pPrimitiveBuffers with g_FieldCurRenderContextIndex twice, cse folds it) (byte-identical 98.75).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_8008B5D4);
-#else
 void func_8008B5D4(void) {
     FieldActorModelData* pModel;
     FieldActorModelBounds* pBounds;
@@ -1813,7 +1808,6 @@ void func_8008B5D4(void) {
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }
-#endif
 
 
 
