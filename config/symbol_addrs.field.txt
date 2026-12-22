@@ -845,6 +845,7 @@ g_FieldFrameBufferIndex = 0x800ADB78;
 g_FieldCameraAtYLatched = 0x800ADBA8;
 g_FieldScreenImageStored = 0x800ADB34;
 g_FieldSpriteSheetRects = 0x800AEB68;
+g_FieldSpriteCells = 0x800AEF10;
 g_FieldSpriteSheetQuads = 0x800AEF14;
 g_FieldSpritePolys = 0x800AFC60;
 g_FieldSpritePrimsAllocated = 0x800AF278;
