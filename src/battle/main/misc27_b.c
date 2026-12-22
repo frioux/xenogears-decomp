@@ -3,6 +3,7 @@
 #include "psyq/libgte.h"
 #include "psyq/libgpu.h"
 #include "system/temp_stack.h"
+#include "battle/sprite.h"
 
 extern void* HeapAlloc(u32 allocSize, u32 allocFlags);
 extern u32 HeapFree(void* pMem);
@@ -408,14 +409,12 @@ void func_800B626C(void) {
 }
 void func_800B62C8(s32 arg0, u8* pActor) {
     u8* pBlock;
-    u32 direction;
 
     pBlock = HeapAlloc(0x4000, 1);
     SetTempStack(pBlock + 0x3E00);
     if (pActor[0] == 2) {
         func_800A979C(0xB, 0x300, 0x100, 0, 0x1DB);
-        direction = (u32)D_800C3E1C->flags_0xA8 >> 30;
-        func_800BEE2C(0xB, 1 << ((((u32)D_800C3E1C->flags_0xAC.flags & 3) << 2) | direction), pActor[0]);
+        func_800BEE2C(0xB, 1 << SPRITE_SLOT(D_800C3E1C), pActor[0]);
     } else {
         func_800BEE2C(0xB, g_BattleActorSlotMask, pActor[0]);
     }

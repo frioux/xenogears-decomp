@@ -2,6 +2,7 @@
 #include "field/actor.h"
 #include "system/memory.h"
 #include "psyq/libgpu.h"
+#include "battle/sprite.h"
 #include "battle/state.h"
 #include "system/archive.h"
 #include "psyq/libsn.h"
@@ -106,7 +107,6 @@ void BattleLoadStageActorArchive(s32 stage) {
     s32 mode;
     s32 fileIndex;
     s32 streamIndex;
-    s32 slotIndexLow;
 
     if (stage == 0xE3) {
         pSpawnPos = g_BattleActorSlotSpawnPos;
@@ -147,10 +147,8 @@ void BattleLoadStageActorArchive(s32 stage) {
             BattleClearFinishedSlotSprites(-1);
             g_BattleActorSlotUsedMask = 0;
         } else {
-            g_BattleActorSlotUsedMask &=
-                ~(1 << ((((u32)pSprite->flags_0xAC.flags & 3) << 2) | ((u32)pSprite->flags_0xA8 >> 30)));
-            slotIndexLow = (u32)pSprite->flags_0xA8 >> 30;
-            BattleClearFinishedSlotSprites((((u32)pSprite->flags_0xAC.flags & 3) << 2) | slotIndexLow);
+            g_BattleActorSlotUsedMask &= ~(1 << SPRITE_SLOT(pSprite));
+            BattleClearFinishedSlotSprites(SPRITE_SLOT(pSprite));
         }
     }
     g_BattleStageStreamFile = ArchiveAllocStreamFile(8, 0);
@@ -564,7 +562,7 @@ typedef struct {
     /* 0x1C */ s32 stateStep; // the step BattleApplyStateStep copies into pendingStep
     /* 0x20 */ s32 initialActorIndex; // the actor index the init hands to BattleSetCurrentActorSprite
     /* 0x24 */ s32 actorIndex;
-    /* 0x28 */ u32 partKey; // the actor's slot key: ((sprite->flags_0xAC & 3) << 2) | (flags_0xA8 >> 30)
+    /* 0x28 */ u32 partKey; // the actor's slot key: SPRITE_SLOT of the sprite
     /* 0x2C */ s32 pathIndex; // cursor into the target-position path at g_BattleStateWork + 0xA3C
     /* 0x30 */ s32 unk30;
     /* 0x34 */ s32 timer; // what is left of the current step's wait
@@ -668,8 +666,6 @@ void BattleInitActorSlotAnimation(s32 arg0, s32 slot, s32 arg2, s32 arg3) {
     BattleUnitState *pState;
     SpriteData *pSprite;
     void *pBuffer;
-    u32 direction; // flags_0xA8 bits 30-31, one half of the archive part key
-    u32 part;      // flags_0xAC bits 0-1, the other half
     s32 step;
 
     BattleSetAnimTaskDoneState(0);
@@ -696,9 +692,7 @@ void BattleInitActorSlotAnimation(s32 arg0, s32 slot, s32 arg2, s32 arg3) {
         if (SpriteAnimPackageTestFlag8000(((SpriteAnimPackage *)pSprite->pVramData)->pFrames) == 0) {
             g_BattleActorArchiveReady = 0;
             if (g_BattleActorArchiveBuffer != NULL) {
-                direction = (u32)pSprite->flags_0xA8 >> 30;
-                part = (u32)pSprite->flags_0xAC.flags & 3;
-                if (((part << 2) | direction) == g_BattleActorArchivePartKey) {
+                if (SPRITE_SLOT(pSprite) == g_BattleActorArchivePartKey) {
                     goto done;
                 }
             }
@@ -766,7 +760,6 @@ extern void func_800BEE2C(u16 arg0, u16 arg1, s32 arg2);
 void BattleActorInitSpriteFromSlot(void) {
     BattleStateWork *pWork;
     SpriteData *pSprite;
-    u32 slotHigh;
     s32 index;
 
     if (g_BattleState == NULL) {
@@ -775,8 +768,7 @@ void BattleActorInitSpriteFromSlot(void) {
     BattleSetCurrentActorSprite(g_BattleState->initialActorIndex);
     pWork = &g_BattleStateWork;
     pSprite = g_BattleState->pSprite;
-    slotHigh = (u32)pSprite->flags_0xA8 >> 30;
-    index = ((pSprite->flags_0xAC.flags & 3) << 2) | slotHigh;
+    index = SPRITE_SLOT(pSprite);
     if (pWork->slots[index].inUse != 0) {
         func_800BEE2C(index, 0, 0x1F);
     } else {
