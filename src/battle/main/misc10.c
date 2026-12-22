@@ -297,7 +297,7 @@ extern void BattleDwordRegMulImm(u8 **ppCommand, u8 slot);
 extern void BattleSetStatusBitAllSlots(); // called without a prototype
 
 extern void BattleScriptCursorSkipWord(u8 **ppCommand);
-// Comparison opcodes whose definitions live in misc9_260.c.
+// Comparison opcodes whose definitions live in misc9.c.
 extern s32 BattleSetTextScale(u8 **ppCommand, u8 slot);
 extern s32 BattleWordRegEqImm(u8 **ppCommand, s32 slot);
 extern s32 BattleByteRegLeImm(u8 **ppCommand, u8 slot);

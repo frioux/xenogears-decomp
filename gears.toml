@@ -325,7 +325,6 @@ paths = [
     # `(u16)acc >> 1` into `andi v0,s0,0xfffe`). The tail was split into its own TU
     # at 0xE844 because func_8007E740's product (mult a0,v0 / mflo v0) is retail's
     # instruction stream only under 2.6.0.
-    "battle/main/misc9_260.",
     # battle/main/misc3 (round 426): all 18 matched functions stay 100.00 under 2.6.0
     # (the three at 99.09/99.39/99.23 score the same under both compilers - reloc form
     # only), and the unit's park func_80078310 comes out INSTRUCTION-IDENTICAL to retail
@@ -381,6 +380,7 @@ paths = [
     "battle/main/misc5.",
     "battle/main/misc6.",
     "battle/main/misc8.",
+    "battle/main/misc9.",
     "battle/main/misc10.",
     "battle/main/misc11.",
     "battle/main/misc12.",
