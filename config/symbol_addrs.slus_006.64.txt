@@ -1080,12 +1080,12 @@ GpuGetInfo = 0x80046638;
 siocons = 0x80046668;
 
 // psyq/libgpu_c
-func_8004668C = 0x8004668C;
-func_8004696C = 0x8004696C;
+_addque2 = 0x8004668C;
+_exeque = 0x8004696C;
 GpuResetGraph = 0x80046C58;
 GpuDrawSync = 0x80046DB4;
 GpuStartTimeout = 0x80046EFC;
-func_80046F30 = 0x80046F30;
+GpuCheckTimeout = 0x80046F30;
 GpuDetectGraphType = 0x8004709C;
 GpuMemset = 0x80047178;
 GPU_cw = 0x800471A4;

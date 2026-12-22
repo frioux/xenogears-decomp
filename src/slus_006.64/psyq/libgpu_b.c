@@ -39,9 +39,9 @@ extern u_long *g_GpuDmaDpcr;
 
 extern u_char g_GpuOpcodeShadow[]; // one byte per GP0 command
 
-extern void func_8004668C(u_long *p, int x, int y, int w);
+extern void _addque2(u_long *p, int x, int y, int w);
 extern void GpuStartTimeout(void);
-extern int func_80046F30(void);
+extern int GpuCheckTimeout(void);
 extern u_long get_cs(s16 x, s16 y);
 extern u_long get_ce(s16 x, s16 y);
 extern u_long DrawMode(int dfe, int dtd, u_short tpage);
@@ -242,7 +242,7 @@ int GpuSendOrderedTable(u_long *ot, int n) {
     *g_GpuDma6Chcr = 0x11000002;
     GpuStartTimeout();
     while (*g_GpuDma6Chcr & 0x1000000) {
-        if (func_80046F30())
+        if (GpuCheckTimeout())
             return -1;
     }
     return n;
@@ -321,7 +321,7 @@ int GpuLoadImageByDma(RECT *rect, u_long *p) {
     rest = size - rest * 16;
     blocks = size >> 4;
     while (!(*g_GpuGp1Port & 0x04000000)) {
-        if (func_80046F30())
+        if (GpuCheckTimeout())
             return -1;
     }
     *g_GpuGp1Port = 0x04000000;
@@ -362,7 +362,7 @@ int GpuStoreImageByDma(RECT *rect, u_long *p) {
     rest = size - rest * 16;
     blocks = size >> 4;
     while (!(*g_GpuGp1Port & 0x04000000)) {
-        if (func_80046F30())
+        if (GpuCheckTimeout())
             return -1;
     }
     *g_GpuGp1Port = 0x04000000;
@@ -371,7 +371,7 @@ int GpuStoreImageByDma(RECT *rect, u_long *p) {
     *g_GpuGp0Port = *(u_long *)&rect->x;
     *g_GpuGp0Port = *(u_long *)&rect->w;
     while (!(*g_GpuGp1Port & 0x08000000)) {
-        if (func_80046F30())
+        if (GpuCheckTimeout())
             return -1;
     }
     while (--rest != -1)
@@ -416,5 +416,5 @@ u_long GpuGetInfo(u_long value) {
 }
 
 void siocons(u_long *p, int x, int y) {
-    func_8004668C(p, x, 0, y);
+    _addque2(p, x, 0, y);
 }
