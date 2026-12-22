@@ -581,9 +581,10 @@ arguments after the GTE command and gcc materialises them in the entry block.
   `// RECONSTRUCTED:` comment (listed by `probes.py`) when every other instruction matches
   without help and the registers form a pattern the allocator cannot produce but a
   programmer plausibly would (consecutive registers in declaration order). The single
-  instance is `WorldMapDrawClouds`. Dead tests, dead stores and always-zero expressions
-  stay parked with their lead recorded (`FieldScriptVMStepActorWalk`,
-  `BattleDecodePartAnim`, `MenuReadCardSaves`).
+  instance is `WorldMapDrawClouds`. Dead tests, dead stores, always-zero expressions and
+  empty `do { } while (0)` barriers stay parked with their lead recorded
+  (`FieldScriptVMStepActorWalk`). A declaration initialiser beside its neighbours'
+  (`u_char waited = 0; u_char rebuildWindow = 0;`) is ordinary source, not a dead store.
 - Do not hard-code addresses in C; name the symbol in `symbol_addrs` instead.
 - Do not edit `tools/gcc-*`, `tools/maspsx` (submodule) or `tools/gears/prebuilt`.
   A maspsx fix upstream lacks goes in `tools/patches/maspsx-*.patch`, which
