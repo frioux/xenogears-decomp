@@ -36,7 +36,7 @@ typedef struct {
     /* 0x0C */ FieldWalkmeshTriangle* pTriangles[4];
     /* 0x1C */ SVECTOR* pVertices[4];
     /* 0x2C */ s32 numTriangles[4]; // Triangles in each walkmesh
-    /* 0x3C */ s16 triCount; // Walkmeshes in the file plus one
+    /* 0x3C */ s16 walkmeshCountPlusOne; // Walkmeshes in the file, plus one
 } FieldWalkmesh; // Size: 0x40
 
 // The sprite blob g_FieldSpriteData points at: one s32 offset per sprite, measured from the
@@ -64,7 +64,7 @@ typedef struct {
 // Retail derives the address of one member from another's across the whole range (eye vectors
 // from the scene's view matrix, the actor list from the scene's matrices, camera state from
 // &interpolation), which cc1 only does inside one symbol; and a member read is reloaded after
-// a store through a pointer, as every use of `actors` and `walkmesh.triCount` is.
+// a store through a pointer, as every use of `actors` and `walkmesh.walkmeshCountPlusOne` is.
 typedef struct {
     /* 0x000 */ VECTOR eye; // Camera vectors are 16.16
     /* 0x010 */ VECTOR at;
@@ -135,6 +135,6 @@ extern FieldWorld g_FieldWorld;
 #define g_FieldWalkmeshMaterialFlags (g_FieldWorld.walkmesh.pMaterialFlags)
 #define g_FieldWalkmeshTriangles (g_FieldWorld.walkmesh.pTriangles)
 #define g_FieldWalkmeshVertices (g_FieldWorld.walkmesh.pVertices)
-#define g_FieldWalkmeshTriCount (g_FieldWorld.walkmesh.triCount)
+#define g_FieldWalkmeshTriCount (g_FieldWorld.walkmesh.walkmeshCountPlusOne)
 
 #endif

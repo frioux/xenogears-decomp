@@ -695,7 +695,7 @@ void FieldLoad(void) {
         g_FieldWalkmesh.numTriangles[i] = (u32)*pFile++ / 14;
     }
     g_FieldWalkmesh.pMaterialFlags = (u32*)(*pFile++ + (s32)g_FieldWalkmesh.pFile);
-    for (i = 0; i < g_FieldWalkmesh.triCount; i++) {
+    for (i = 0; i < g_FieldWalkmesh.walkmeshCountPlusOne; i++) {
         g_FieldWalkmesh.pTriangles[i] = (FieldWalkmeshTriangle*)(*pFile++ + (s32)g_FieldWalkmesh.pFile);
         g_FieldWalkmesh.pVertices[i] = (SVECTOR*)(*pFile++ + (s32)g_FieldWalkmesh.pFile);
     }

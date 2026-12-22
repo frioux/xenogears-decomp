@@ -322,7 +322,7 @@ void FieldScriptPlaceActorOnWalkmesh(s32 nX, s32 nZ) {
     int i;
 
     pSprite = g_FieldActors[g_FieldCurActorIndex].pSpriteData;
-    for (i = 0; i < g_FieldWalkmesh.triCount - 1; i++) {
+    for (i = 0; i < g_FieldWalkmesh.walkmeshCountPlusOne - 1; i++) {
         g_FieldScriptVMCurActor->walkmeshTriIds[i] = FieldWalkmeshFindTriangle(nX, nZ, i, &points[i], &normals[i]);
     }
     g_FieldScriptVMCurActor->curWalkmeshTriMaterial = FieldActorGetWalkmeshTriMaterial(g_FieldScriptVMCurActor);

@@ -201,7 +201,7 @@ void FieldResetActor(int actorIndex) {
     pActor->walkmeshTriIds[1] = 0;
     pActor->walkmeshTriIds[0] = 0;
 
-    for (i = 0; i < g_FieldWalkmesh.triCount - 1; i++) {
+    for (i = 0; i < g_FieldWalkmesh.walkmeshCountPlusOne - 1; i++) {
         tri = FieldWalkmeshFindTriangle((s16)g_FieldActors[actorIndex].transformMatrix.t[0], (s16)g_FieldActors[actorIndex].transformMatrix.t[2],
                             i, &points[i], &normals[i]);
         pActor->walkmeshTriIds[i] = tri;
@@ -1756,7 +1756,7 @@ s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, Actor
         setHeights[k] = 0x7FFFFFFF;
         setRanges[k] = 0x7FFFFFFF;
     }
-    for (i = 0; i < g_FieldWalkmesh.triCount - 1; i++) {
+    for (i = 0; i < g_FieldWalkmesh.walkmeshCountPlusOne - 1; i++) {
         if (FieldWalkmeshTraceHeight(pActor, i, &setHeights[i], &normals[i], &setIndices[i], &setRanges[i]) != 0) {
             break;
         }
@@ -1789,27 +1789,27 @@ s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, Actor
             }
         }
     }
-    if (i == g_FieldWalkmesh.triCount - 1) {
-        for (k = 0; k < g_FieldWalkmesh.triCount - 1; k++) {
+    if (i == g_FieldWalkmesh.walkmeshCountPlusOne - 1) {
+        for (k = 0; k < g_FieldWalkmesh.walkmeshCountPlusOne - 1; k++) {
             pActor->walkmeshTriIds[k] = setIndices[k];
         }
         temp = ((s16*)&pActor->position)[3];
         if ((temp < floorY) || (pActor->scriptFlags.flags & 0x1800)) {
-            for (k = 0; k < g_FieldWalkmesh.triCount - 1; k++) {
+            for (k = 0; k < g_FieldWalkmesh.walkmeshCountPlusOne - 1; k++) {
                 if (setHeights[k] >= temp) {
                     pActor->walkmeshId = setTris[k];
                     break;
                 }
             }
         } else {
-            for (k = 0; k < g_FieldWalkmesh.triCount - 1; k++) {
+            for (k = 0; k < g_FieldWalkmesh.walkmeshCountPlusOne - 1; k++) {
                 if (pActor->walkmeshId == setTris[k]) {
                     break;
                 }
             }
         }
         if ((FieldActorGetWalkmeshTriMaterial(pActor) & 4) && k != 0 &&
-            pActor->walkmeshId <= g_FieldWalkmesh.triCount - 1) {
+            pActor->walkmeshId <= g_FieldWalkmesh.walkmeshCountPlusOne - 1) {
             k--;
             pActor->walkmeshId = setTris[k];
         }
@@ -1836,7 +1836,7 @@ s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, Actor
         }
         pActor->position.vx += pActor->moveModified.vx;
         pActor->position.vz += pActor->moveModified.vz;
-        for (k = 0; k < g_FieldWalkmesh.triCount - 1; k++) {
+        for (k = 0; k < g_FieldWalkmesh.walkmeshCountPlusOne - 1; k++) {
             if (pActor->walkmeshId == setTris[k]) {
                 pSprite->groundY = setHeights[k];
                 break;
@@ -1884,18 +1884,18 @@ s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, Actor
         pActor->position.vy = pSprite->groundY << 16;
     }
     pActor->scriptFlags.flags &= ~0x4000000;
-    for (k = 0; k < g_FieldWalkmesh.triCount - 1; k++) {
+    for (k = 0; k < g_FieldWalkmesh.walkmeshCountPlusOne - 1; k++) {
         if ((setHeights[k] < ((s16*)&pActor->position)[3]) && ((((s16*)&pActor->position)[3] - pActor->height) < setRanges[k])) {
             if (setHeights[k] != setRanges[k]) {
                 break;
             }
         }
     }
-    if (k == g_FieldWalkmesh.triCount - 1) {
+    if (k == g_FieldWalkmesh.walkmeshCountPlusOne - 1) {
         nStep = g_FieldWalkmesh.pTriangles[pActor->walkmeshId][pActor->walkmeshTriIds[pActor->walkmeshId]].stepHeight *
                 4;
     }
-    if (k == g_FieldWalkmesh.triCount - 1 &&
+    if (k == g_FieldWalkmesh.walkmeshCountPlusOne - 1 &&
         (nStep >= 0 || ((s16*)&pActor->position)[3] - pActor->height >= nStep + pSprite->groundY)) {
         pSprite->position.x = pActor->position.vx;
         pSprite->position.y = pActor->position.vy;

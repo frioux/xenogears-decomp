@@ -1868,8 +1868,8 @@ int FieldCameraFindBoundaryEdge(VECTOR* pPos, SVECTOR* pPoints, SVec4* pOut) {
 
     tx = ((s16*)&pPos->vx)[1];
     tz = ((s16*)&pPos->vz)[1];
-    pTri = g_FieldWalkmesh.pTriangles[g_FieldWalkmesh.triCount - 1];
-    pVerts = g_FieldWalkmesh.pVertices[g_FieldWalkmesh.triCount - 1];
+    pTri = g_FieldWalkmesh.pTriangles[g_FieldWalkmesh.walkmeshCountPlusOne - 1];
+    pVerts = g_FieldWalkmesh.pVertices[g_FieldWalkmesh.walkmeshCountPlusOne - 1];
     nPos = (tx << 16) + tz;
     x = tx;
     z = tz;
