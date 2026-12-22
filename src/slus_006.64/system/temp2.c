@@ -1086,34 +1086,21 @@ typedef union {
 } GfxGpfResult; // Size: 0xC
 
 typedef struct {
-    /* 0x00 */ volatile u16 color; // packed output, accumulated in place
+    /* 0x00 */ u16 color; // packed output, accumulated in place
     /* 0x02 */ u16 unk2;
     /* 0x04 */ s32 src[3]; // R, G and B of the source colour, staged for GPF
     /* 0x10 */ s32 unk10;
     /* 0x14 */ GfxGpfResult result; // GPF output
 } GfxBlendWork; // Size: 0x20
 
-// splat marks 80025C04, 80025D4C, 80026F44 and 80026FE8 "Handwritten
-// function", but only two of them really are: 80026F44 and 80026FE8 contain
-// trapping-immediate ALU ops that no gcc emits (80026F44 0x20050020 addi,
-// 80026FE8 three addi and three add). 80025C04 and 80025D4C are ordinary GTE
-// code and their mtc2/lwc2/swc2 all have macros in psyq/inline_c.h.
-// Best attempt below: 93.90% (332 bytes; retail's are 328). One GfxBlendWork
-// pointer with a volatile accumulator is what reproduces retail's shape: the
-// single $t0 base for every scratchpad access (a second typed pointer costs the
-// extra move), the store of the red part left where it is written, and the
-// RE-READ of the accumulator in all four channel arms. A plain u16 field lets
-// gcc 2.7.2 forward the stores through a register instead: 89.07% and 312
-// bytes, four stores short.
-// What is left is the two jump delay slots: retail holds each arm's accumulator
-// store in them (ori; j; sh) and this body cannot, because reorg will not put a
-// volatile insn in a delay slot, so each arm costs a nop (+2) against the one
-// nop after `lw result.w[1]` that retail keeps and this body fills (-1). Tried
-// and no move: plain field (89.07/312); volatile on the whole pointer target;
-// the red clamp as if/else instead of the ternary; a value local per stage.
-// objdiff can never score the two GTE buffer addresses either: splat renders
-// them addiu $v0,$t0,%lo(D_1F800004) / %lo(D_1F800014), so the expected object
-// carries an R_MIPS_LO16 reloc where a constant base emits addiu $v0,$t0,4.
+// Parked at 89.07% (312 bytes, retail 328). splat marks this "Handwritten", but it is plain
+// GTE code with psyq/inline_c.h macros (80026F44 / 80026FE8 really are handwritten).
+// Residual: retail re-reads the accumulator from the scratchpad after each store (lhu 0(t0)
+// in all four channel arms, four `sh`) where cc1 forwards the value in a register under all
+// three compilers. Lead: `volatile u16 color` in GfxBlendWork gives 93.90% (332 bytes: a
+// jump delay slot then cannot take the volatile store); not kept, it is a probe. Also no
+// help: a 5:5:5 bitfield view of the accumulator, a u16* or literal-address accumulator
+// (87.43).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_80025C04);
 #else
