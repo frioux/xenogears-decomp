@@ -1441,14 +1441,6 @@ extern u8 g_BattleSlotTextIndex[];
 extern u8 g_BattleSlotFileCount[];
 extern u8 D_800C3509[];
 
-// PARKED 99.89%, 372 bytes / 93 insns (retail 372 / 93), gcc 2.6.3 -G0. One instruction differs:
-// the second table read is 'addu v0,s1,s0' (index first), retail 'addu v0,s0,s1' (base first). The
-// entry struct is filled through a cursor over 8-byte {fileIndex, pBuffer} rows and fileIndex is
-// reused for the table index, which gives retail's registers. Ruled out: every spelling of the
-// pTable[fileIndex - 1] sum, inline accessor, 2-byte struct / [][2] table views, permuter 5 min.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A9540);
-#else
 // Misc23ArchiveEntry seen as the zero-terminated file list it is filled as.
 typedef struct {
     /* 0x0 */ u16 fileIndex;
@@ -1476,7 +1468,8 @@ void func_800A9540(s32 arg0) {
     }
     g_BattleArchiveEntry = HeapAlloc(0x20, 1);
     pFile = (Misc23ArchiveFile *)g_BattleArchiveEntry;
-    fileIndex = pTable[fileIndex - 1] + 1;
+    pTable--; // from the count byte of a two-byte row back to its first file index
+    fileIndex = pTable[fileIndex] + 1;
     pFile->fileIndex = fileIndex;
     pFile->pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(fileIndex), 1);
     pFile++;
@@ -1495,7 +1488,6 @@ void func_800A9540(s32 arg0) {
     ArchiveStartStreamQueue(g_BattleArchiveEntry, 0, 0);
     ArchiveSetIndex(pos.alignedIndex, pos.remainder);
 }
-#endif
 
 
 
