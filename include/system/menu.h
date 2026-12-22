@@ -25,7 +25,7 @@
 // g_Menu->subMenuPrevChoice while no submenu option has been selected yet: the setup
 // and the frame after a CONFIRM write it, so the next frame redraws the submenu.
 #define MENU_CHOICE_NONE 0xFF
-// Card slot bookkeeping, see MenuUnk2: a memory card holds 15 slots, so the second card's
+// Card slot bookkeeping, see MenuCardData: a memory card holds 15 slots, so the second card's
 // slots start at index MENU_CARD_SLOT_COUNT, and a slot with no record reads MENU_SLOT_NONE.
 #define MENU_CARD_SLOT_COUNT 15
 #define MENU_CARD_COUNT 2 // memory card slots, the dimension of cardStatus[]/cardEnumerated[]
@@ -34,7 +34,7 @@
 #define MENU_CARD_CHECK_INTERVAL_FRAMES 60
 #define MENU_WINDOW_TEXT_NONE 0xFF // MenuLoadWindow2Text's no-second-text argument
 #define MENU_CARD_SLOT_STATE_READY 2 // g_Menu->cardSlotState once the slot list is built
-// One card slot's save chunk, the size of MenuUnk2ImageChunk
+// One card slot's save chunk, the size of MenuCardSaveChunk
 #define MENU_IMAGE_CHUNK_SIZE 0x200
 // Scratch buffer one rendered string image is built in before LoadImage
 #define MENU_STRING_IMAGE_BUFFER_SIZE 0x3F6
@@ -236,8 +236,8 @@ typedef struct {
     /* 0x6 */ u8 equipGroup; // group id
     /* 0x7 */ u8 unk7;
     /* 0x8 */ u16 slotFlags; // Copied into GameCharacterSlot.flags
-    /* 0xA */ u8 unkA; // Copied into GameCharacterSlot.chance
-    /* 0xB */ u8 unkB; // Copied into GameCharacterSlot.conditionKind
+    /* 0xA */ u8 chance; // Copied into GameCharacterSlot.chance
+    /* 0xB */ u8 conditionKind; // Copied into GameCharacterSlot.conditionKind
     /* 0xC */ u8 attack;
     /* 0xD */ u8 unkD[3];
 } MenuShopWeapon; // Size: 0x10
@@ -273,27 +273,27 @@ typedef struct {
     /* 0x159 */ u8 drawModeRenderContext;
     /* 0x15A */ u8 unk15A;
     /* 0x15B */ u8 shadeWidth; // Width of the shaded rectangle behind the cursor
-} MenuUnk1; // Size: 0x15C
+} MenuSelectionCursorPrims; // Size: 0x15C
 
 typedef struct {
-    /* 0x00 */ u8 unk0[0x18];
+    /* 0x00 */ u8 iconFrameV[0x18];
     /* 0x18 */ u8 ids[0xC];
     /* 0x24 */ u8 unk24[0x34];
-    /* 0x58 */ u8 unk58;
+    /* 0x58 */ u8 hasIcon;
     /* 0x59 */ u8 unk59[0x3];
-} MenuUnk2Record; // Size: 0x5C
+} MenuCardRecord; // Size: 0x5C
 
 typedef struct {
     /* 0x000 */ u8 pad0[0x100];
     /* 0x100 */ u8 data[0x23];
     /* 0x123 */ u8 index;
     /* 0x124 */ u8 pad124[0xDC];
-} MenuUnk2ImageChunk; // Size: 0x200
+} MenuCardSaveChunk; // Size: 0x200
 
 typedef struct {
-    /* 0x0   */ MenuUnk2Record records[0x20];
+    /* 0x0   */ MenuCardRecord records[0x20];
     /* 0xB80 */ TIM_IMAGE tim;
-    /* 0xB94 */ MenuUnk2ImageChunk chunks[0x20];
+    /* 0xB94 */ MenuCardSaveChunk chunks[0x20];
     /* 0x4B94 */ u8 saveFileMagic[0x2];
     /* 0x4B96 */ u8 saveIconDisplayFlag;
     /* 0x4B97 */ u8 saveBlockCount;
@@ -319,10 +319,10 @@ typedef struct {
     /* 0x4FE8 */ u8 previousCardStatus[2];
     /* 0x4FEA */ u8 pad4FEA[0x2];
     /* 0x4FEC */ s32 cardEvents[4];
-    /* 0x4FFC */ u8 saveTitleSuffix[0x20]; // Text strcat'd onto saveTitle by MenuBuildSaveTitleSlotNumber, filled from the archive by func_801C6400
+    /* 0x4FFC */ u8 saveTitleSuffix[0x20]; // Text strcat'd onto saveTitle by MenuBuildSaveTitleSlotNumber, filled from the archive by MenuInitializeCardState
     /* 0x501C */ u8 discTwoGameSerialCode[0xD]; // "BASLUS-01160"; MenuLoadResourceFiles fills it beside gameSerialCode's "BASLUS-00664"
     /* 0x5029 */ u8 pad5029[0xB];
-} MenuUnk2; // Size: 0x5034
+} MenuCardData; // Size: 0x5034
 
 typedef struct {
     /* 0x0  */ u8 shouldRenderCharacterWindows[MENU_CHARACTER_WINDOW_COUNT]; // One flag per g_Menu->characterWindows entry
@@ -330,36 +330,36 @@ typedef struct {
     /* 0x4  */ u8 shouldRenderPointerCursor; // On the ball selection windows?
     /* 0x5  */ u8 goldDigitsActive; // Set by MenuSetGoldDigits, gates the gold digits in MenuAddGoldAndPlayTimePrims
     /* 0x6  */ u8 playTimeDigitsActive; // Set by MenuCreatePlayTimeWindow, gates the play time digits in MenuAddGoldAndPlayTimePrims
-    /* 0x7  */ u8 shouldRenderUnk358Prims; // Set by MenuSetGearWindowContents, gates the gear window prims in MenuAddUnk358Prims
-    /* 0x8  */ u8 shouldRenderUnk35C;
+    /* 0x7  */ u8 shouldRenderGearWindow; // Set by MenuSetGearWindowContents, gates the gear window prims in MenuAddGearWindowPrims
+    /* 0x8  */ u8 shouldRenderStatTable;
     /* 0x9  */ u8 shouldRenderSelectionMenu;
-    /* 0xA  */ u8 shouldRenderSubmenuStrings; // Gates MenuUnk5 (pSubmenuPrims) string prims
+    /* 0xA  */ u8 shouldRenderSubmenuStrings; // Gates MenuSubMenuPrims (pSubmenuPrims) string prims
     /* 0xB  */ u8 characterWindowBuilt; // Set by MenuUpdateCharacterWindow once the window's strings are up; MenuAddCharacterSlotPrims's prims are added only while it is set, MenuClearGlyphTexture clears it
     /* 0xC  */ u8 shouldRenderStrings[0x8]; // One flag per g_Menu->optionStrings string
     /* 0x14 */ u8 shouldRenderSubMenuChoiceStrings[0x6]; // One flag per g_Menu->subMenuChoiceStrings
-    /* 0x1A */ u8 shouldRenderStringsDE0[0x6];
+    /* 0x1A */ u8 shouldRenderChoiceStrings[0x6];
     /* 0x20 */ u8 shouldRenderWindow[MENU_MAX_NUM_WINDOWS];
     /* 0x27 */ u8 isWindowOpening[MENU_MAX_NUM_WINDOWS]; // Open tween runs while isOpen == 0
     /* 0x2E */ u8 shouldRenderModalStrings; // after isWindowOpening's MENU_MAX_NUM_WINDOWS flags, not 0x2B
     /* 0x2F */ u_char shouldRenderCursors;
     /* 0x30 */ u8 currentCharacterIDs[0x3];
     /* 0x33 */ u8 window2StringsActive; // Set once MenuBeginCardOperation has window-2 text up, cleared after MenuFreeWindow2Strings
-    /* 0x34 */ u8 shouldRenderStrings4E0[0x4];
-    /* 0x38 */ u8 shouldRenderStrings10E0[0x8];
-    /* 0x40 */ u8 shouldRenderStrings14E0[0x6];
+    /* 0x34 */ u8 shouldRenderTitleStrings[0x4];
+    /* 0x38 */ u8 shouldRenderItemRowStrings[0x8];
+    /* 0x40 */ u8 shouldRenderCharacterRowStrings[0x6];
     /* 0x46 */ u8 shouldRenderCharacters;
     /* 0x47 */ u8 unk47;
-    /* 0x48 */ u8 shouldRenderUnk42C;
+    /* 0x48 */ u8 shouldRenderItemPanel;
     /* 0x49 */ u_char scrollHandleActive;
-    /* 0x4A */ u8 shouldRenderPanel[0x4]; // One flag per 0x360/0x430/0x434/0x438 panel
-    /* 0x4E */ u8 shouldRenderStrings17E0[2];
+    /* 0x4A */ u8 shouldRenderPanel[0x4]; // One flag per panel: ability, equipment, equip list, command
+    /* 0x4E */ u8 shouldRenderCommandHeadingStrings[2];
     /* 0x50 */ u8 shouldRenderArrowCursor[MENU_MAX_NUM_ARROW_CURSORS]; // Should render arrow cursor (array, size 3?)
     /* 0x52 */ u8 cellGridScrollState; // 0 off, 1 scrolling the cell grid one step per frame, 2 drawn but not advanced
     /* 0x53 */ u_char shoulderButtonUiActive;
-    /* 0x54 */ u8 shouldRenderStrings18E0[0x6];
+    /* 0x54 */ u8 shouldRenderGearChoiceStrings[0x6];
     /* 0x5A */ u8 shouldRenderShop; // Gates the shop's primitive batch
     /* 0x5B */ u8 finalPriceRenderState; // 0 off, 1 drawn, 2 built but hidden under a modal
-    /* 0x5C */ u8 shouldRenderStrings1BE0[0x4]; // One flag per g_Menu->unk1BE0 string
+    /* 0x5C */ u8 shouldRenderSoundModeStrings[0x4]; // One flag per g_Menu->soundModeStrings string
     /* 0x60 */ u8 isGearScreenActive[0x3]; // Gear screen buffer slots, MenuInitializeGearScreenBuffers returns the first set one
     /* 0x63 */ u8 isPanelActive[0x9]; // One flag per panel built on demand: gear model, shop prices, gear stats/strings, shoulder button UI, card slots
 } MenuManager; // Size: 0x6C
@@ -387,7 +387,7 @@ typedef struct {
     /* 0x1409 */ u_char polys500RenderCtx;
     /* 0x140A */ u8 unk140A;
     /* 0x140B */ u8 unk140B;
-} MenuUnk5; // Size: 0x140C
+} MenuSubMenuPrims; // Size: 0x140C
 
 typedef struct {
     /* 0x00 */ int equipFlags;
@@ -444,8 +444,8 @@ typedef struct {
     /* 0x0C */ u16 unkC;
     /* 0x0E */ u8 attack;
     /* 0x0F */ u8 equipGroup; // A new weapon replaces the equipped one of the same group, see GearShopMenuComputeEquipStatDelta
-    /* 0x10 */ u8 unk10;
-    /* 0x11 */ u8 unk11;
+    /* 0x10 */ u8 chance; // Copied into GearWeaponData.chance
+    /* 0x11 */ u8 conditionKind; // Copied into GearWeaponData.conditionKind
     /* 0x12 */ u16 flags; // Copied into GearWeaponData.flags
 } GearWeapon; /* size: 0x14 */
 
@@ -537,13 +537,13 @@ typedef struct {
     /* 0x1184 */ u8 shouldRenderRows[0x10];
     /* 0x1194 */ u8 shouldRenderPrimGroup;
     /* 0x1195 */ u8 pad1195[0x3];
-} MenuUnk9; // Size: 0x1198
+} MenuItemRows; // Size: 0x1198
 
 // MenuString-shaped sprite records plus one visibility flag per record (0xA1C bytes, allocated in misc9)
 typedef struct {
-    /* 0x0000 */ MenuString unk0[8];
-    /* 0x0400 */ MenuString unk400[8];
-    /* 0x0800 */ MenuString unk800;
+    /* 0x0000 */ MenuString itemNameStrings[8];
+    /* 0x0400 */ MenuString itemQuantityStrings[8];
+    /* 0x0800 */ MenuString nameString;
     /* 0x0880 */ MenuString slotStrings[3]; // The three strings of the equipment slot being shown
     /* 0x0A00 */ void* pStringLists[4];
     /* 0x0A10 */ u8 shouldRenderRows[8];
@@ -551,18 +551,18 @@ typedef struct {
     /* 0x0A1B */ u8 unkA1B;
 } MenuCharacterSpriteRecords; // Size: 0xA1C
 
-// 0x1094-byte item panel buffer built by MenuCreateUnk430Panel: one MenuString
+// 0x1094-byte ability panel buffer built by MenuCreateAbilityPanel: one MenuString
 // sprite record per column, then the column heading string list and one flag per
-// column (read as a u8 array by MenuAddUnk430Prims).
+// column (read as a u8 array by MenuAddAbilityPanelPrims).
 typedef struct {
     /* 0x0000 */ MenuString strings[0x21];
     /* 0x1080 */ void* pStringData; // String list the column headings are fetched from
-    /* 0x1084 */ u8 columnFlags[0xE]; // 0x80 = the column holds an item, see func_801DDF24
+    /* 0x1084 */ u8 columnFlags[0xE]; // 0x80 = the column holds an item, see MenuRunAbilityScreen
     /* 0x1092 */ u8 shouldRenderColumnHeadings;
     /* 0x1093 */ u8 pad1093;
-} MenuUnk430Panel; // Size: 0x1094
+} MenuAbilityPanel; // Size: 0x1094
 
-#define MENU_PANEL_SHADED_ROW_STRING 0xE // first of the shaded copies of the 0x430 panel's rows
+#define MENU_PANEL_SHADED_ROW_STRING 0xE // first of the shaded copies of the ability panel's rows
 
 // The same panel's sprite records from MENU_PANEL_SHADED_ROW_STRING on, seen as their
 // own arrays: the shaded copy of the rows and the two heading strings, with the
@@ -572,7 +572,7 @@ typedef struct {
     /* 0x0700 */ MenuString shadedRowStrings[MENU_PANEL_SHADED_ROW_STRING];
     /* 0x0E00 */ MenuString columnStrings[2];
     /* 0x0F00 */ MenuString headingStrings[2];
-} MenuUnk430RowStrings; // Size: 0x1000
+} MenuAbilityPanelRowStrings; // Size: 0x1000
 
 // Dressing-room rows: one per stat the room shows, each with its own MenuString and
 // stat-value bar.
@@ -585,16 +585,16 @@ typedef struct {
     /* 0x10A */ u16 unk10A[3];
 } MenuCharacterStatTable; // Size: 0x110
 
-// The 0x25C0-byte block g_Menu->unk438 points at, // one record per dressing-room row (13 of them), each with the MenuString for its
+// The 0x25C0-byte block g_Menu->pCommandPanel points at, // one record per dressing-room row (13 of them), each with the MenuString for its
 // number and the digit prims the number is built from, then the per-row state
 // bytes and the stat-table pointer MenuComputeCharacterStats reads.
 typedef struct {
     /* 0x0000 */ MenuString slotStrings[MENU_DRESSING_ROOM_ROW_COUNT]; // polys[]: the row's leading character, one per render context
     /* 0x0680 */ MenuString numberStrings[MENU_DRESSING_ROOM_ROW_COUNT]; // polys[]: the number's quad, one per render context
-    /* 0x0D00 */ MenuString unk0D00;
+    /* 0x0D00 */ MenuString nameString;
     /* 0x0D80 */ POLY_FT4 digitPrims[MENU_DRESSING_ROOM_ROW_COUNT][5][2]; // per digit: one prim per render context
     /* 0x21D0 */ POLY_G4 bars[MENU_DRESSING_ROOM_ROW_COUNT][2];
-    /* 0x2578 */ MenuCharacterStatTable* pStatTable; // one entry per character, see func_801E1418
+    /* 0x2578 */ MenuCharacterStatTable* pStatTable; // one entry per character, see MenuGetCommandLearnPercent
     /* 0x257C */ u8 digitPrimCount[MENU_DRESSING_ROOM_ROW_COUNT]; // digit prims used so far in digitPrims[]
     /* 0x2589 */ u8 rowRenderContext[MENU_DRESSING_ROOM_ROW_COUNT]; // render context the row's digit prims were built with
     /* 0x2596 */ u8 shouldRender[MENU_DRESSING_ROOM_ROW_COUNT];
@@ -609,7 +609,7 @@ typedef struct {
     /* 0x2D0 */ POLY_FT4 polys2D0[2]; // Unknown if bigger or not
     /* 0x320 */ u8 unk320[0x140];
     /* 0x460 */ POLY_FT4 polysPortraitSmall[2];
-    /* 0x4B0 */ POLY_FT4 polys4B0[2];
+    /* 0x4B0 */ POLY_FT4 polysName[2];
     /* 0x500 */ POLY_FT4 polysLevelString[6];
     /* 0x5F0 */ POLY_FT4 polys5F0[6];
     /* 0x6E0 */ POLY_FT4 polysHpString[6];
@@ -891,7 +891,7 @@ typedef struct {
     /* 0x329  */ u_char transitionEffectState;
     /* 0x32A  */ u8 soundEffectsEnabled; // Sound effects enabled?
     /* 0x32B  */ u8 availableCharacterCount; // Party slots holding an available character, built in MenuBuildAvailableCharacters
-    /* 0x32C  */ MenuUnk2* menuUnk2;
+    /* 0x32C  */ MenuCardData* pCardData;
     /* 0x330  */ MenuDressingRoom* pDressingRoom;
     /* 0x334  */ u8 unk334;
     /* 0x335  */ u8 unk335;
@@ -904,22 +904,22 @@ typedef struct {
     /* 0x33C */ MenuManager* pManager;
     /* 0x340  */ void* pGoldWindow; // Gold-window prim block, see MenuGoldWindow in misc7
     /* 0x344  */ MenuPlayTimeDigits* pPlayTimeDigits;
-    /* 0x348  */ MenuUnk1* pCursorPrims; // Selection cursor prims and the shading behind them
+    /* 0x348  */ MenuSelectionCursorPrims* pCursorPrims; // Selection cursor prims and the shading behind them
     /* 0x34C  */ MenuPrimBuffer* pPrimBuffer; // Scratch prim buffer, see MenuAllocatePrimBuffer
     /* 0x350  */ MenuSelectionMenu* pSelectionMenu;
-    /* 0x354  */ MenuUnk5* pSubmenuPrims; // Submenu option cursor and text prims
+    /* 0x354  */ MenuSubMenuPrims* pSubmenuPrims; // Submenu option cursor and text prims
     /* 0x358  */ MenuGearWindowPrims* pGearWindowPrims;
-    /* 0x35C  */ MenuStatPrims* unk35C; // Stat table prims
+    /* 0x35C  */ MenuStatPrims* pStatPrims; // Stat table prims
     /* 0x360  */ void* pEquipmentPanel; // Stat values and the equipped weapon/accessory ids being edited
     /* 0x364  */ MenuWindow* windows[MENU_MAX_NUM_WINDOWS];
     /* 0x380  */ MenuWindowParameters* windowParameters[MENU_MAX_NUM_WINDOWS];
     /* 0x39C  */ MenuCharacterWindow* characterWindows[MENU_CHARACTER_WINDOW_COUNT];
     /* 0x3A8  */ MenuCellPrimBlock* pCellPrimBlocks[32]; // One prim block per character cell, see MenuCreateCellPrimBlocks
     /* 0x428  */ MenuPointerCursors* pCursors;
-    /* 0x42C  */ MenuUnk9* pItemRows; // Item name and quantity rows
-    /* 0x430  */ MenuUnk430Panel* unk430;
+    /* 0x42C  */ MenuItemRows* pItemRows; // Item name and quantity rows
+    /* 0x430  */ MenuAbilityPanel* pAbilityPanel;
     /* 0x434  */ MenuCharacterSpriteRecords* pCharacterSpriteRecords;
-    /* 0x438  */ MenuDressingRoomRowBlock* unk438;
+    /* 0x438  */ MenuDressingRoomRowBlock* pCommandPanel;
     /* 0x43C  */ MenuScrollBarHandle* pScrollHandle;
     /* 0x440  */ MenuShoulderButtonUi* pShoulderButtonUi;
     /* 0x444  */ MenuArrowCursor* arrowCursors[MENU_MAX_NUM_ARROW_CURSORS];
@@ -970,13 +970,13 @@ typedef struct {
     /* 0x4E0  */ MenuString titleStrings[4]; // The current menu screen's titles, uploaded with its title string ids
     /* 0x6E0  */ MenuString optionStrings[8]; // Option strings of the current screen
     /* 0xAE0  */ MenuString subMenuChoiceStrings[6];
-    /* 0xDE0  */ MenuString unkDE0[6];
+    /* 0xDE0  */ MenuString choiceStrings[6];
     // Three arrays of MenuString-shaped sprite records (0x80 each)
     /* 0x10E0 */ MenuString itemRowStrings[8]; // One string per inventory/item-list row, see g_MenuItemRowStringIds
     /* 0x14E0 */ MenuString characterRowStrings[6]; // One string per character panel row, see g_MenuCharacterRowStringIds
-    /* 0x17E0 */ MenuString unk17E0[2];
-    /* 0x18E0 */ MenuString unk18E0[6];
-    /* 0x1BE0 */ MenuString unk1BE0[4];
+    /* 0x17E0 */ MenuString commandHeadingStrings[2];
+    /* 0x18E0 */ MenuString gearChoiceStrings[6];
+    /* 0x1BE0 */ MenuString soundModeStrings[4];
     /* 0x1DE0 */ MenuString* modalStrings[4];
     /* 0x1DF0 */ MenuCharacter* benchedCharacters[MAX_BENCHED_PARTY_MEMBERS];
     /* 0x1E08 */ MenuCharacter* currentCharacters[MAX_PARTY_MEMBERS];

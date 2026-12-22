@@ -62,7 +62,7 @@ typedef struct {
 } MenuSaveBlob0xA38; // Size: 0xA38
 
 typedef struct {
-    // Save header: the per-party-slot summary func_801CBA4C fills in (the record
+    // Save header: the per-party-slot summary MenuBuildSaveData fills in (the record
     // src/menu/main/misc3.c declares as MenuSaveSlotHeader).
     /* 0x0000 */ u32 spuChannelMask; // g_SpuChannelMask, see MenuApplySaveSlot
     /* 0x0004 */ u16 hp[MAX_PARTY_MEMBERS];
@@ -77,7 +77,7 @@ typedef struct {
     // The slot builder clears unk1F; unk20 is read and written by nothing.
     /* 0x001F */ u8 unk1F;
     /* 0x0020 */ u8 unk20[3];
-    /* 0x0023 */ u8 index; // card chunk index, as in MenuUnk2ImageChunk.index
+    /* 0x0023 */ u8 index; // card chunk index, as in MenuCardSaveChunk.index
     /* 0x0024 */ MenuSaveNamesA namesA;
     /* 0x0100 */ MenuSaveNamesB namesB;
     /* 0x0290 */ MenuSaveCharacter characters[MAX_GAME_CHARACTERS];

@@ -46,7 +46,7 @@ typedef struct {
     /* 0x0A98 */ MenuSlotPrimBlock slots[MAX_PARTY_MEMBERS];
     /* 0x240C */ POLY_FT4 playTimeGlyphs[MENU_PLAY_TIME_GLYPH_COUNT][2];
     /* 0x277C */ POLY_FT4 iconQuads[MENU_ICON_COUNT * 2]; // Indexed [icon * 2 + renderContext]
-    /* 0x2C7C */ POLY_FT4 unk2C7C[4][2];
+    /* 0x2C7C */ POLY_FT4 saveNumberPrims[4][2];
     /* 0x2DBC */ u8 slotPrimsBuilt; // Set by misc12's MenuUpdateCharacterWindow once the slots were packed
 } MenuPrimBuffer; // Size: 0x2DC0
 

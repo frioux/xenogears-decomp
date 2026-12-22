@@ -3,7 +3,7 @@
 #include "system/menu.h"
 #include "psyq/libapi.h"
 
-// The arrays menuUnk2 indexes as card * MENU_CARD_RECORD_COUNT + record hold 16 records
+// The arrays pCardData indexes as card * MENU_CARD_RECORD_COUNT + record hold 16 records
 // per card, so a flat record index divides by it to get the card it is on.
 // MenuLoadWindow2Text's second text id when there is no second text to load.
 // MenuFindFreeChunkIndex's index argument when the caller has none and wants a free one.
@@ -13,10 +13,10 @@
 
 extern u8 g_MenuCardChunkInUse[][0x10];
 extern u8* g_MenuCardChunkData;
-extern s32 D_801E9810[];
-extern s32 D_801E9818[];
-extern s32 D_801E9820[];
-extern s32 D_801E9828[];
+extern s32 g_MenuCardSlotLeftNeighbors[];
+extern s32 g_MenuCardSlotUpperNeighbors[];
+extern s32 g_MenuCardSlotLowerNeighbors[];
+extern s32 g_MenuCardSlotRightNeighbors[];
 extern u16 g_BattleWordTable[0x10];
 extern u16 g_MenuBattleWordTableShadow[0x10];
 extern int g_SpuChannelMask;
@@ -24,17 +24,17 @@ extern int MenuSaveSlotReadGameState(u32*, void*);
 extern int MenuCreateWindow2Strings(u_char);
 extern u_char MenuWaitWindowInputOrCardChange(u_char);
 extern int MenuFreeWindow2Strings(void);
-extern void func_801CB184(void);
+extern void MenuDecodeGameStateStrings(void);
 extern int MenuEnumerateCardSaveFiles(u_char);
 extern void MenuRenderFrame(void);
 extern u_char MenuLoadWindow2Text(u_char, u_char, u_char);
 extern void SystemDecodeGlyphCodesN(u16* pInput, u8* pOutput, int count);
 extern s32 g_MenuCardSlotTotals[];
-extern void func_801C9EF4(s32 a0, s32 a1);
-extern void func_801CA1D4(s32 a0, s32 a1);
-extern void func_801CA480(s32 a0, s32 a1);
-extern void func_801CA5F0(s32 a0, s32 a1);
-extern void MenuUpdateCharacterWindow(s32 arg0, u_char arg1);
+extern void MenuMoveSlotCursorRight(s32 filter, s32 slot);
+extern void MenuMoveSlotCursorLeft(s32 filter, s32 slot);
+extern void MenuMoveSlotCursorDown(s32 filter, s32 slot);
+extern void MenuMoveSlotCursorUp(s32 filter, s32 slot);
+extern void MenuUpdateCharacterWindow(s32 chunkIndex, u_char drawSlots);
 
 // The memory card directory prefix a slot's filename is appended to: g_MenuCardPathPrefix0
 // reads "bu00:", g_MenuCardPathPrefix1 "bu10:".
@@ -53,20 +53,20 @@ extern MenuCardPrefix g_MenuCardPathPrefix1;
    `if` gcc swaps $s1 and $s2.
    The only remaining diff is a relocation: retail names D_801C50AC for prefix's
    s16, this reaches g_MenuCardPathPrefix0 + 4, the same address. */
-int MenuEnumerateCardSaveFiles(u_char a0) {
+int MenuEnumerateCardSaveFiles(u_char card) {
     struct DIRENTRY dir;
     MenuCardPrefix prefix;
     u_char count;
     s32 retry;
     s32 i;
 
-    g_MenuCardSlotTotals[a0] = 0;
+    g_MenuCardSlotTotals[card] = 0;
     retry = 5;
     for (i = 0; i < MENU_CARD_RECORD_COUNT; i++) {
-        g_Menu->menuUnk2->slotRecordIndexes[a0 * MENU_CARD_RECORD_COUNT + i] = MENU_SLOT_NONE;
-        g_MenuCardChunkInUse[a0][i] = 0;
+        g_Menu->pCardData->slotRecordIndexes[card * MENU_CARD_RECORD_COUNT + i] = MENU_SLOT_NONE;
+        g_MenuCardChunkInUse[card][i] = 0;
     }
-    if (a0 == 0) {
+    if (card == 0) {
         memcpy(&prefix, &g_MenuCardPathPrefix0, 6);
     } else {
         memcpy(&prefix, &g_MenuCardPathPrefix1, 6);
@@ -75,11 +75,11 @@ int MenuEnumerateCardSaveFiles(u_char a0) {
         count = 0;
         if (firstfile((char*)&prefix, &dir) == &dir) {
             do {
-                strcpy(g_Menu->menuUnk2->records[a0 * MENU_CARD_RECORD_COUNT + count].ids, dir.name);
+                strcpy(g_Menu->pCardData->records[card * MENU_CARD_RECORD_COUNT + count].ids, dir.name);
                 count++;
             } while (nextfile(&dir) == &dir);
         }
-        g_Menu->menuUnk2->cardSlotCounts[a0] = count;
+        g_Menu->pCardData->cardSlotCounts[card] = count;
         break;
     }
     return count;
@@ -91,29 +91,29 @@ int MenuEnumerateCardSaveFiles(u_char a0) {
 
 
 void MenuRunCardSlotOperations(void) {
-    switch (g_Menu->menuUnk2->cardPollMode) {
+    switch (g_Menu->pCardData->cardPollMode) {
     case 1:
-        if (g_Menu->menuUnk2->cardEnumerated[0] == 0) {
+        if (g_Menu->pCardData->cardEnumerated[0] == 0) {
             if ((u_char)MenuEnumerateCardSaveFiles(0) != 0) {
                 g_Menu->unk334 = 1;
             }
-            g_Menu->menuUnk2->cardEnumerated[0] = 1;
+            g_Menu->pCardData->cardEnumerated[0] = 1;
         }
-        if (g_Menu->menuUnk2->cardEnumerated[1] == 0) {
+        if (g_Menu->pCardData->cardEnumerated[1] == 0) {
             if ((u_char)MenuEnumerateCardSaveFiles(1) != 0) {
                 g_Menu->unk334 = 1;
             }
-            g_Menu->menuUnk2->cardEnumerated[1] = 1;
+            g_Menu->pCardData->cardEnumerated[1] = 1;
         }
         break;
     case 2:
-        if (g_Menu->menuUnk2->cardEnumerated[0] == 0) {
+        if (g_Menu->pCardData->cardEnumerated[0] == 0) {
             MenuEnumerateCardSaveFiles(0);
-            g_Menu->menuUnk2->cardEnumerated[0] = 1;
+            g_Menu->pCardData->cardEnumerated[0] = 1;
         }
-        if (g_Menu->menuUnk2->cardEnumerated[1] == 0) {
+        if (g_Menu->pCardData->cardEnumerated[1] == 0) {
             MenuEnumerateCardSaveFiles(1);
-            g_Menu->menuUnk2->cardEnumerated[1] = 1;
+            g_Menu->pCardData->cardEnumerated[1] = 1;
         }
         break;
     }
@@ -144,67 +144,67 @@ extern u8 g_MenuWindowTextBackPressed;
    6-byte 4-aligned type cannot be declared in C), so it is a memcpy of 6; a
    field-wise copy cross-jumps the two arms. A struct assignment reads the 6-byte
    prefix as two `lw` and stores `sw` where retail has `sh`. */
-void MenuLoadCardChunk(u_char a0, u_char a1) {
+void MenuLoadCardChunk(u_char card, u_char file) {
     MenuCardPrefix prefix;
     char path[0x40];
     s32 retry = 1;
     s32 i;
 
-    if (a0 == 0) {
+    if (card == 0) {
         memcpy(&prefix, &g_MenuCardPathPrefix0, 6);
     } else {
         memcpy(&prefix, &g_MenuCardPathPrefix1, 6);
     }
     strcpy(path, (char*)&prefix);
-    strcat(path, g_Menu->menuUnk2->records[a0 * MENU_CARD_RECORD_COUNT + a1].ids);
+    strcat(path, g_Menu->pCardData->records[card * MENU_CARD_RECORD_COUNT + file].ids);
     while (1) {
-        if (MenuReadFileChunk((u8*)path, g_Menu->menuUnk2->chunks[a0 * MENU_CARD_RECORD_COUNT + a1].pad0) != -1) {
+        if (MenuReadFileChunk((u8*)path, g_Menu->pCardData->chunks[card * MENU_CARD_RECORD_COUNT + file].pad0) != -1) {
             break;
         }
         if (--retry == 0) {
             break;
         }
-        MenuWaitCardOperationFrames(a0);
+        MenuWaitCardOperationFrames(card);
     }
-    for (i = 0; i < g_Menu->menuUnk2->chunks[a0 * MENU_CARD_RECORD_COUNT + a1].pad0[3]; i++) {
-        g_Menu->menuUnk2->slotRecordIndexes[a0 * MENU_CARD_RECORD_COUNT + g_Menu->menuUnk2->slotWriteCursor] = a0 * MENU_CARD_RECORD_COUNT + a1;
-        g_Menu->menuUnk2->slotWriteCursor++;
+    for (i = 0; i < g_Menu->pCardData->chunks[card * MENU_CARD_RECORD_COUNT + file].pad0[3]; i++) {
+        g_Menu->pCardData->slotRecordIndexes[card * MENU_CARD_RECORD_COUNT + g_Menu->pCardData->slotWriteCursor] = card * MENU_CARD_RECORD_COUNT + file;
+        g_Menu->pCardData->slotWriteCursor++;
     }
 }
-void MenuMarkSlotsWithGameSave(int a0) {
-    MenuUnk2ImageChunk* pChunk;
+void MenuMarkSlotsWithGameSave(int card) {
+    MenuCardSaveChunk* pChunk;
     int i;
     int j;
     int idx;
     int matched;
 
     for (i = 0; i < MENU_CARD_RECORD_COUNT; i++) {
-        g_Menu->menuUnk2->slotHasGameSave[a0 * MENU_CARD_RECORD_COUNT + i] = 0;
+        g_Menu->pCardData->slotHasGameSave[card * MENU_CARD_RECORD_COUNT + i] = 0;
     }
     for (j = 0; j < MENU_CARD_SLOT_COUNT; j++) {
         /* matched=1 in the for-init is what puts retail's li t1,1 after the
            hoisted record base; as a separate statement it lands above it. */
         for (i = 0, matched = 1; i < 0xC; i++) {
-            if (g_Menu->menuUnk2->records[g_Menu->menuUnk2->slotRecordIndexes[a0 * MENU_CARD_RECORD_COUNT + j]].ids[i] != g_Menu->menuUnk2->gameSerialCode[i]) {
+            if (g_Menu->pCardData->records[g_Menu->pCardData->slotRecordIndexes[card * MENU_CARD_RECORD_COUNT + j]].ids[i] != g_Menu->pCardData->gameSerialCode[i]) {
                 matched = 0;
                 break;
             }
         }
         if (matched) {
-            g_Menu->menuUnk2->slotHasGameSave[a0 * MENU_CARD_RECORD_COUNT + j] = 1;
-            idx = g_Menu->menuUnk2->slotRecordIndexes[a0 * MENU_CARD_RECORD_COUNT + j];
-            pChunk = &g_Menu->menuUnk2->chunks[idx];
+            g_Menu->pCardData->slotHasGameSave[card * MENU_CARD_RECORD_COUNT + j] = 1;
+            idx = g_Menu->pCardData->slotRecordIndexes[card * MENU_CARD_RECORD_COUNT + j];
+            pChunk = &g_Menu->pCardData->chunks[idx];
             g_MenuCardChunkData = pChunk->data;
-            g_MenuCardChunkInUse[a0][pChunk->index] = 1;
+            g_MenuCardChunkInUse[card][pChunk->index] = 1;
         }
     }
 }
 
 extern void MenuOpenCardEvents(void);
-extern void func_801E78C8(s32 index);
+extern void MenuLoadSlotIcon(s32 index);
 extern void Vsync(s32 count);
-extern u8 D_801C50B8[];
-extern u8 D_801EA6F8;
+extern u8 g_MenuCardTempFileName[];
+extern u8 g_MenuCardEventsOpen;
 extern u8 g_MenuCardCheckInterval;
 extern u16 g_MenuCellPrimXs[];
 extern u16 g_MenuCellPrimYs[];
@@ -229,16 +229,16 @@ u_char func_801C93A8(void) {
     u_char waited = 0;
     u_char rebuildWindow;
     u_char status;
-    MenuUnk2* pMenu;
+    MenuCardData* pMenu;
     s32 card;
     s32 i;
     s32 frames;
     s32 recordIndex;
 
-    D_801EA6F8 = 0;
-    g_Menu->menuUnk2->cardPollMode = 2;
+    g_MenuCardEventsOpen = 0;
+    g_Menu->pCardData->cardPollMode = 2;
     MenuRenderFrame();
-    if (*(u16*)g_Menu->menuUnk2->cardStatus == 0) {
+    if (*(u16*)g_Menu->pCardData->cardStatus == 0) {
         MenuFreeWindow2Strings();
         g_Menu->pManager->window2StringsActive = 0;
         g_Menu->pManager->characterWindowBuilt = 0;
@@ -246,9 +246,9 @@ u_char func_801C93A8(void) {
         MenuCreateWindow2Strings(0x23);
         g_Menu->cardSlotState = 1;
         g_Menu->pManager->shouldRenderCursors = 0;
-        g_Menu->menuUnk2->previousSelectedSlot = MENU_SLOT_NONE;
-        g_Menu->menuUnk2->selectedSlot = 0;
-        pMenu = g_Menu->menuUnk2;
+        g_Menu->pCardData->previousSelectedSlot = MENU_SLOT_NONE;
+        g_Menu->pCardData->selectedSlot = 0;
+        pMenu = g_Menu->pCardData;
         if (*(u16*)pMenu->cardStatus == 0) {
             pMenu->previousCardSlotCounts[1] = MENU_SLOT_NONE;
             pMenu->previousCardSlotCounts[0] = MENU_SLOT_NONE;
@@ -260,50 +260,50 @@ u_char func_801C93A8(void) {
         }
         if (waited == 0) {
             MenuOpenCardEvents();
-            pMenu = g_Menu->menuUnk2;
+            pMenu = g_Menu->pCardData;
             pMenu->previousCardStatus[1] = MENU_SLOT_NONE;
             pMenu->previousCardStatus[0] = MENU_SLOT_NONE;
-            g_Menu->menuUnk2->cardEnumerated[0] = 0;
-            g_Menu->menuUnk2->cardEnumerated[1] = 0;
+            g_Menu->pCardData->cardEnumerated[0] = 0;
+            g_Menu->pCardData->cardEnumerated[1] = 0;
             g_Menu->cardCheckTimer = 0x3C;
             MenuRenderFrame();
-            D_801EA6F8 = 1;
+            g_MenuCardEventsOpen = 1;
         }
         MenuFreeWindow2Strings();
     }
     rebuildWindow = waited;
     g_MenuCardCheckInterval = 1;
-    savedCardStatus[0] = g_Menu->menuUnk2->cardStatus[0];
-    savedCardStatus[1] = g_Menu->menuUnk2->cardStatus[1];
+    savedCardStatus[0] = g_Menu->pCardData->cardStatus[0];
+    savedCardStatus[1] = g_Menu->pCardData->cardStatus[1];
     if (waited == 0) {
         g_Menu->soundEffectsEnabled = 0;
         for (card = 0; card < MENU_CARD_COUNT; card++) {
             status = 0;
-            if (g_Menu->menuUnk2->cardSlotCounts[card] != g_Menu->menuUnk2->previousCardSlotCounts[card] &&
-                g_Menu->menuUnk2->cardSlotCounts[card] != 0) {
+            if (g_Menu->pCardData->cardSlotCounts[card] != g_Menu->pCardData->previousCardSlotCounts[card] &&
+                g_Menu->pCardData->cardSlotCounts[card] != 0) {
                 MenuOpenCardEvents();
                 for (i = 0; i < MENU_CARD_RECORD_COUNT; i++) {
-                    g_Menu->menuUnk2->slotRecordIndexes[card * MENU_CARD_RECORD_COUNT + i] = MENU_SLOT_NONE;
+                    g_Menu->pCardData->slotRecordIndexes[card * MENU_CARD_RECORD_COUNT + i] = MENU_SLOT_NONE;
                 }
                 if (card == 0) {
                     memcpy(path, &g_MenuCardPathPrefix0, 6);
                 } else {
                     memcpy(path, &g_MenuCardPathPrefix1, 6);
                 }
-                strcat(path, (char*)D_801C50B8);
+                strcat(path, (char*)g_MenuCardTempFileName);
                 erase(path);
-                g_Menu->menuUnk2->slotWriteCursor = 0;
+                g_Menu->pCardData->slotWriteCursor = 0;
                 g_MenuCardSlotTotals[card] = 0;
-                for (i = 0; i < g_Menu->menuUnk2->cardSlotCounts[card]; i++) {
-                    if (g_Menu->menuUnk2->cardStatus[card] != 0 &&
-                        savedCardStatus[0] == g_Menu->menuUnk2->cardStatus[0] &&
-                        savedCardStatus[1] == g_Menu->menuUnk2->cardStatus[1]) {
+                for (i = 0; i < g_Menu->pCardData->cardSlotCounts[card]; i++) {
+                    if (g_Menu->pCardData->cardStatus[card] != 0 &&
+                        savedCardStatus[0] == g_Menu->pCardData->cardStatus[0] &&
+                        savedCardStatus[1] == g_Menu->pCardData->cardStatus[1]) {
                         MenuLoadCardChunk(card, i);
                         recordIndex = card * MENU_CARD_RECORD_COUNT + i;
-                        func_801E78C8(recordIndex);
-                        g_Menu->menuUnk2->records[recordIndex].unk58 = 1;
+                        MenuLoadSlotIcon(recordIndex);
+                        g_Menu->pCardData->records[recordIndex].hasIcon = 1;
                         MenuRenderFrame();
-                        if (g_Menu->menuUnk2->cardEnumerated[card] != 0) {
+                        if (g_Menu->pCardData->cardEnumerated[card] != 0) {
                             continue;
                         }
                         status = card + 1;
@@ -316,16 +316,16 @@ u_char func_801C93A8(void) {
                 }
                 if (status == 0) {
                     for (; i < MENU_CARD_RECORD_COUNT; i++) {
-                        g_Menu->menuUnk2->records[card * MENU_CARD_RECORD_COUNT + i].unk58 = 0;
+                        g_Menu->pCardData->records[card * MENU_CARD_RECORD_COUNT + i].hasIcon = 0;
                     }
-                    g_Menu->menuUnk2->previousCardSlotCounts[card] = g_Menu->menuUnk2->cardSlotCounts[card];
+                    g_Menu->pCardData->previousCardSlotCounts[card] = g_Menu->pCardData->cardSlotCounts[card];
                 }
             }
-            if (status == 0 && g_Menu->menuUnk2->cardSlotCounts[card] == 0) {
+            if (status == 0 && g_Menu->pCardData->cardSlotCounts[card] == 0) {
                 for (i = 0; i < MENU_CARD_RECORD_COUNT; i++) {
-                    g_Menu->menuUnk2->records[card * MENU_CARD_RECORD_COUNT + i].unk58 = 0;
+                    g_Menu->pCardData->records[card * MENU_CARD_RECORD_COUNT + i].hasIcon = 0;
                 }
-                g_Menu->menuUnk2->previousCardSlotCounts[card] = MENU_SLOT_NONE;
+                g_Menu->pCardData->previousCardSlotCounts[card] = MENU_SLOT_NONE;
             }
         }
         if (status == 0) {
@@ -339,21 +339,21 @@ u_char func_801C93A8(void) {
         }
         if (g_Menu->pManager->shouldRenderCursors != 0 && g_Menu->pCursors->shouldUpdatePosition[0] != 0) {
             (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->x0 =
-                g_MenuCellPrimXs[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot] * 2] + 8;
+                g_MenuCellPrimXs[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot] * 2] + 8;
             (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->y0 =
-                (s16)g_MenuCellPrimYs[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot] * 2] - 6;
+                (s16)g_MenuCellPrimYs[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot] * 2] - 6;
             (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->x1 =
-                g_MenuCellPrimXs[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot] * 2] + 0x18;
+                g_MenuCellPrimXs[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot] * 2] + 0x18;
             (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->y1 =
-                (s16)g_MenuCellPrimYs[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot] * 2] - 6;
+                (s16)g_MenuCellPrimYs[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot] * 2] - 6;
             (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->x2 =
-                g_MenuCellPrimXs[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot] * 2] + 8;
+                g_MenuCellPrimXs[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot] * 2] + 8;
             (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->y2 =
-                g_MenuCellPrimYs[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot] * 2] + 0xA;
+                g_MenuCellPrimYs[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot] * 2] + 0xA;
             (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->x3 =
-                g_MenuCellPrimXs[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot] * 2] + 0x18;
+                g_MenuCellPrimXs[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot] * 2] + 0x18;
             (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->y3 =
-                g_MenuCellPrimYs[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot] * 2] + 0xA;
+                g_MenuCellPrimYs[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot] * 2] + 0xA;
         }
     }
     g_Menu->soundEffectsEnabled = 1;
@@ -365,13 +365,13 @@ u_char func_801C93A8(void) {
 
 
 
-s32 MenuIsSlotUsable(s32 a0) {
-    MenuUnk2* pMenu = g_Menu->menuUnk2;
+s32 MenuIsSlotUsable(s32 filter) {
+    MenuCardData* pMenu = g_Menu->pCardData;
     s32 result = 1;
     s32 j;
     s32 idx = pMenu->selectedSlot;
 
-    switch (a0) {
+    switch (filter) {
     case 0:
         if (pMenu->cardSlotCounts[0] != 0 || pMenu->cardSlotCounts[1] != 0) {
             j = g_MenuCardSlotOrder[idx];
@@ -411,7 +411,7 @@ s32 MenuIsSlotUsable(s32 a0) {
     return result;
 }
 
-s32 MenuFindFirstValidSlot(s32 a0) {
+s32 MenuFindFirstValidSlot(s32 filter) {
     s32 result = MENU_SLOT_NONE;
     s32 searching = 1;
     s32 start;
@@ -419,20 +419,20 @@ s32 MenuFindFirstValidSlot(s32 a0) {
     s32 i;
     s32 j;
 
-    start = (g_Menu->menuUnk2->cardStatus[0] == 0) ? MENU_CARD_SLOT_COUNT : 0;
+    start = (g_Menu->pCardData->cardStatus[0] == 0) ? MENU_CARD_SLOT_COUNT : 0;
     limit = MENU_CARD_COUNT * MENU_CARD_SLOT_COUNT;
-    if (g_Menu->menuUnk2->cardStatus[1] == 0) {
+    if (g_Menu->pCardData->cardStatus[1] == 0) {
         limit = MENU_CARD_SLOT_COUNT;
     }
     for (i = start; i < limit; i++) {
         if (!searching) {
             break;
         }
-        switch (a0) {
+        switch (filter) {
         case 0:
-            if (g_Menu->menuUnk2->cardSlotCounts[0] != 0 || g_Menu->menuUnk2->cardSlotCounts[1] != 0) {
+            if (g_Menu->pCardData->cardSlotCounts[0] != 0 || g_Menu->pCardData->cardSlotCounts[1] != 0) {
                 j = g_MenuCardSlotOrder[i];
-                if (g_Menu->menuUnk2->cardStatus[j / MENU_CARD_RECORD_COUNT] != 0 && g_Menu->menuUnk2->slotRecordIndexes[j] != MENU_SLOT_NONE) {
+                if (g_Menu->pCardData->cardStatus[j / MENU_CARD_RECORD_COUNT] != 0 && g_Menu->pCardData->slotRecordIndexes[j] != MENU_SLOT_NONE) {
                     result = i;
                     searching = 0;
                 }
@@ -441,10 +441,10 @@ s32 MenuFindFirstValidSlot(s32 a0) {
             }
             break;
         case 1:
-            if (g_Menu->menuUnk2->cardSlotCounts[0] != 0 || g_Menu->menuUnk2->cardSlotCounts[1] != 0) {
+            if (g_Menu->pCardData->cardSlotCounts[0] != 0 || g_Menu->pCardData->cardSlotCounts[1] != 0) {
                 j = g_MenuCardSlotOrder[i];
-                if (g_Menu->menuUnk2->cardStatus[j / MENU_CARD_RECORD_COUNT] != 0 && g_Menu->menuUnk2->slotRecordIndexes[j] != MENU_SLOT_NONE &&
-                    g_Menu->menuUnk2->slotHasGameSave[j] != 0) {
+                if (g_Menu->pCardData->cardStatus[j / MENU_CARD_RECORD_COUNT] != 0 && g_Menu->pCardData->slotRecordIndexes[j] != MENU_SLOT_NONE &&
+                    g_Menu->pCardData->slotHasGameSave[j] != 0) {
                     result = i;
                     searching = 0;
                 }
@@ -454,7 +454,7 @@ s32 MenuFindFirstValidSlot(s32 a0) {
             break;
         case 2:
             j = g_MenuCardSlotOrder[i];
-            if (g_Menu->menuUnk2->cardStatus[j / MENU_CARD_RECORD_COUNT] != 0) {
+            if (g_Menu->pCardData->cardStatus[j / MENU_CARD_RECORD_COUNT] != 0) {
                 result = i;
                 searching = 0;
             }
@@ -464,38 +464,38 @@ s32 MenuFindFirstValidSlot(s32 a0) {
     g_Menu->cardSlotState = MENU_CARD_SLOT_STATE_READY;
     return result;
 }
-void func_801C9EF4(s32 a0, s32 a1) {
-    MenuUnk2* pMenu;
+void MenuMoveSlotCursorRight(s32 filter, s32 slot) {
+    MenuCardData* pMenu;
     s32 i;
     s32 j;
 
-    switch (a0) {
+    switch (filter) {
     case 0:
-        for (i = a1; i + 3 < 0x1E; i += 3) {
-            j = D_801E9828[i];
-            if (g_Menu->menuUnk2->slotRecordIndexes[j] != 0xFF) {
-                g_Menu->menuUnk2->selectedSlot = i + 3;
+        for (i = slot; i + 3 < 0x1E; i += 3) {
+            j = g_MenuCardSlotRightNeighbors[i];
+            if (g_Menu->pCardData->slotRecordIndexes[j] != 0xFF) {
+                g_Menu->pCardData->selectedSlot = i + 3;
                 break;
             }
         }
         if (i + 3 < 0x1E) {
             break;
         }
-        i = g_Menu->menuUnk2->selectedSlot + 3;
+        i = g_Menu->pCardData->selectedSlot + 3;
         if (i < 0x1E) {
             for (; i + 1 < 0x1E; i++) {
-                if (g_Menu->menuUnk2->slotRecordIndexes[D_801E9820[i]] != 0xFF) {
-                    g_Menu->menuUnk2->selectedSlot = i + 1;
+                if (g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotLowerNeighbors[i]] != 0xFF) {
+                    g_Menu->pCardData->selectedSlot = i + 1;
                     break;
                 }
             }
         }
         break;
     case 1:
-        i = a1;
+        i = slot;
         while (i + 3 < 0x1E) {
-            pMenu = g_Menu->menuUnk2;
-            if (pMenu->slotRecordIndexes[D_801E9828[i]] == 0xFF || pMenu->slotHasGameSave[D_801E9828[i]] == 0) {
+            pMenu = g_Menu->pCardData;
+            if (pMenu->slotRecordIndexes[g_MenuCardSlotRightNeighbors[i]] == 0xFF || pMenu->slotHasGameSave[g_MenuCardSlotRightNeighbors[i]] == 0) {
                 i += 3;
                 continue;
             }
@@ -505,32 +505,32 @@ void func_801C9EF4(s32 a0, s32 a1) {
         if (i + 3 < 0x1E) {
             break;
         }
-        i = g_Menu->menuUnk2->selectedSlot + 3;
+        i = g_Menu->pCardData->selectedSlot + 3;
         if (i < 0x1E) {
             while (i + 1 < 0x1E) {
-                if (g_Menu->menuUnk2->slotRecordIndexes[D_801E9820[i]] == 0xFF || g_Menu->menuUnk2->slotHasGameSave[D_801E9820[i]] == 0) {
+                if (g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotLowerNeighbors[i]] == 0xFF || g_Menu->pCardData->slotHasGameSave[g_MenuCardSlotLowerNeighbors[i]] == 0) {
                     i++;
                     continue;
                 }
-                g_Menu->menuUnk2->selectedSlot = i + 1;
+                g_Menu->pCardData->selectedSlot = i + 1;
                 break;
             }
         }
         break;
     case 2:
-        if (g_Menu->menuUnk2->cardStatus[(a1 + 3) / 15] != 0) {
+        if (g_Menu->pCardData->cardStatus[(slot + 3) / 15] != 0) {
             // The same scans as cases 0 and 1, taking the first slot without a test.
-            for (i = a1; i + 3 < 0x1E; i += 3) {
-                g_Menu->menuUnk2->selectedSlot = i + 3;
+            for (i = slot; i + 3 < 0x1E; i += 3) {
+                g_Menu->pCardData->selectedSlot = i + 3;
                 break;
             }
             if (i + 3 < 0x1E) {
                 break;
             }
-            i = g_Menu->menuUnk2->selectedSlot + 3;
+            i = g_Menu->pCardData->selectedSlot + 3;
             if (i < 0x1E) {
                 for (; i + 1 < 0x1E; i++) {
-                    g_Menu->menuUnk2->selectedSlot = i + 1;
+                    g_Menu->pCardData->selectedSlot = i + 1;
                     break;
                 }
             }
@@ -552,74 +552,74 @@ void func_801C9EF4(s32 a0, s32 a1) {
 
 
 
-void func_801CA1D4(s32 a0, s32 a1) {
-    MenuUnk2* pMenu;
+void MenuMoveSlotCursorLeft(s32 filter, s32 slot) {
+    MenuCardData* pMenu;
     s32 i;
     s32 j;
 
-    switch (a0) {
+    switch (filter) {
     case 0:
-        for (i = a1; i - 3 >= 0; i -= 3) {
-            j = D_801E9810[i];
-            if (g_Menu->menuUnk2->slotRecordIndexes[j] != MENU_SLOT_NONE) {
-                g_Menu->menuUnk2->selectedSlot = i - 3;
+        for (i = slot; i - 3 >= 0; i -= 3) {
+            j = g_MenuCardSlotLeftNeighbors[i];
+            if (g_Menu->pCardData->slotRecordIndexes[j] != MENU_SLOT_NONE) {
+                g_Menu->pCardData->selectedSlot = i - 3;
                 break;
             }
         }
         if (i - 3 >= 0) {
             break;
         }
-        i = g_Menu->menuUnk2->selectedSlot - 3;
+        i = g_Menu->pCardData->selectedSlot - 3;
         if (i >= 0) {
             for (; i - 1 >= 0; i--) {
-                j = D_801E9818[i];
-                if (g_Menu->menuUnk2->slotRecordIndexes[j] != MENU_SLOT_NONE) {
-                    g_Menu->menuUnk2->selectedSlot = i - 1;
+                j = g_MenuCardSlotUpperNeighbors[i];
+                if (g_Menu->pCardData->slotRecordIndexes[j] != MENU_SLOT_NONE) {
+                    g_Menu->pCardData->selectedSlot = i - 1;
                     break;
                 }
             }
         }
         break;
     case 1:
-        i = a1;
+        i = slot;
         while (i - 3 >= 0) {
-            if (g_Menu->menuUnk2->slotRecordIndexes[D_801E9810[i]] == MENU_SLOT_NONE || g_Menu->menuUnk2->slotHasGameSave[D_801E9810[i]] == 0) {
+            if (g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotLeftNeighbors[i]] == MENU_SLOT_NONE || g_Menu->pCardData->slotHasGameSave[g_MenuCardSlotLeftNeighbors[i]] == 0) {
                 i -= 3;
                 continue;
             }
-            g_Menu->menuUnk2->selectedSlot = i - 3;
+            g_Menu->pCardData->selectedSlot = i - 3;
             break;
         }
         if (i - 3 >= 0) {
             break;
         }
-        pMenu = g_Menu->menuUnk2;
+        pMenu = g_Menu->pCardData;
         i = pMenu->selectedSlot - 3;
         if (i >= 0) {
             while (i - 1 >= 0) {
-                if (g_Menu->menuUnk2->slotRecordIndexes[D_801E9818[i]] == MENU_SLOT_NONE || g_Menu->menuUnk2->slotHasGameSave[D_801E9818[i]] == 0) {
+                if (g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotUpperNeighbors[i]] == MENU_SLOT_NONE || g_Menu->pCardData->slotHasGameSave[g_MenuCardSlotUpperNeighbors[i]] == 0) {
                     i--;
                     continue;
                 }
-                g_Menu->menuUnk2->selectedSlot = i - 1;
+                g_Menu->pCardData->selectedSlot = i - 1;
                 break;
             }
         }
         break;
     case 2:
-        if (g_Menu->menuUnk2->cardStatus[(a1 - 3) / MENU_CARD_SLOT_COUNT] != 0) {
+        if (g_Menu->pCardData->cardStatus[(slot - 3) / MENU_CARD_SLOT_COUNT] != 0) {
             // The same scans as cases 0 and 1, taking the first slot without a test.
-            for (i = a1; i - 3 >= 0; i -= 3) {
-                g_Menu->menuUnk2->selectedSlot = i - 3;
+            for (i = slot; i - 3 >= 0; i -= 3) {
+                g_Menu->pCardData->selectedSlot = i - 3;
                 break;
             }
             if (i - 3 >= 0) {
                 break;
             }
-            i = g_Menu->menuUnk2->selectedSlot - 3;
+            i = g_Menu->pCardData->selectedSlot - 3;
             if (i >= 0) {
                 for (; i - 1 >= 0; i--) {
-                    g_Menu->menuUnk2->selectedSlot = i - 1;
+                    g_Menu->pCardData->selectedSlot = i - 1;
                     break;
                 }
             }
@@ -628,27 +628,27 @@ void func_801CA1D4(s32 a0, s32 a1) {
     }
 }
 
-// Moves the card-slot cursor down one slot. Cases 0 and 2 index the table and g_Menu->menuUnk2
+// Moves the card-slot cursor down one slot. Cases 0 and 2 index the table and g_Menu->pCardData
 // inline: a local there rotates the case 1 registers.
-void func_801CA480(s32 a0, s32 a1) {
-    MenuUnk2* pMenu;
+void MenuMoveSlotCursorDown(s32 filter, s32 slot) {
+    MenuCardData* pMenu;
     s32 i;
     s32 j;
 
-    switch (a0) {
+    switch (filter) {
     case 0:
-        for (i = a1; i + 1 < 0x1E; i++) {
-            if (g_Menu->menuUnk2->slotRecordIndexes[D_801E9820[i]] != MENU_SLOT_NONE) {
-                g_Menu->menuUnk2->selectedSlot = i + 1;
+        for (i = slot; i + 1 < 0x1E; i++) {
+            if (g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotLowerNeighbors[i]] != MENU_SLOT_NONE) {
+                g_Menu->pCardData->selectedSlot = i + 1;
                 break;
             }
         }
         break;
     case 1:
-        i = a1;
+        i = slot;
         while (i + 1 < 0x1E) {
-            pMenu = g_Menu->menuUnk2;
-            j = D_801E9820[i];
+            pMenu = g_Menu->pCardData;
+            j = g_MenuCardSlotLowerNeighbors[i];
             if (pMenu->slotRecordIndexes[j] == MENU_SLOT_NONE || pMenu->slotHasGameSave[j] == 0) {
                 i++;
                 continue;
@@ -658,10 +658,10 @@ void func_801CA480(s32 a0, s32 a1) {
         }
         break;
     case 2:
-        if (g_Menu->menuUnk2->cardStatus[(a1 + 1) / MENU_CARD_SLOT_COUNT] != 0) {
-            i = a1 + 1;
+        if (g_Menu->pCardData->cardStatus[(slot + 1) / MENU_CARD_SLOT_COUNT] != 0) {
+            i = slot + 1;
             if (i < 0x1E) {
-                g_Menu->menuUnk2->selectedSlot = i;
+                g_Menu->pCardData->selectedSlot = i;
             }
         }
         break;
@@ -690,27 +690,27 @@ void func_801CA480(s32 a0, s32 a1) {
 
 // Moves the card-slot cursor up one slot. Case 0 indexes through the table inline:
 // a `j` local there rotates the case 1 registers.
-void func_801CA5F0(s32 a0, s32 a1) {
-    MenuUnk2* pMenu;
-    MenuUnk2* pMenuFirst;
+void MenuMoveSlotCursorUp(s32 filter, s32 slot) {
+    MenuCardData* pMenu;
+    MenuCardData* pMenuFirst;
     s32 j;
     s32 i;
 
-    switch (a0) {
+    switch (filter) {
     case 0:
-        for (i = a1; i - 1 >= 0; i--) {
-            pMenuFirst = g_Menu->menuUnk2;
-            if (pMenuFirst->slotRecordIndexes[D_801E9818[i]] != MENU_SLOT_NONE) {
+        for (i = slot; i - 1 >= 0; i--) {
+            pMenuFirst = g_Menu->pCardData;
+            if (pMenuFirst->slotRecordIndexes[g_MenuCardSlotUpperNeighbors[i]] != MENU_SLOT_NONE) {
                 pMenuFirst->selectedSlot = i - 1;
                 break;
             }
         }
         break;
     case 1:
-        i = a1;
+        i = slot;
         while (i - 1 >= 0) {
-            pMenu = g_Menu->menuUnk2;
-            j = D_801E9818[i];
+            pMenu = g_Menu->pCardData;
+            j = g_MenuCardSlotUpperNeighbors[i];
             if (pMenu->slotRecordIndexes[j] == MENU_SLOT_NONE || pMenu->slotHasGameSave[j] == 0) {
                 i--;
                 continue;
@@ -720,10 +720,10 @@ void func_801CA5F0(s32 a0, s32 a1) {
         }
         break;
     case 2:
-        if (g_Menu->menuUnk2->cardStatus[(a1 - 1) / MENU_CARD_SLOT_COUNT] != 0) {
-            i = a1 - 1;
+        if (g_Menu->pCardData->cardStatus[(slot - 1) / MENU_CARD_SLOT_COUNT] != 0) {
+            i = slot - 1;
             if (i >= 0) {
-                g_Menu->menuUnk2->selectedSlot = i;
+                g_Menu->pCardData->selectedSlot = i;
             }
         }
         break;
@@ -746,7 +746,7 @@ void func_801CA5F0(s32 a0, s32 a1) {
 
 
 
-s32 MenuHandleCardSlotInput(s32 a0) {
+s32 MenuHandleCardSlotInput(s32 filter) {
     s32 result;
 
     result = 0;
@@ -758,62 +758,62 @@ s32 MenuHandleCardSlotInput(s32 a0) {
         result = 2;
         break;
     case MENU_INPUT_RIGHT:
-        func_801C9EF4(a0, g_Menu->menuUnk2->selectedSlot);
+        MenuMoveSlotCursorRight(filter, g_Menu->pCardData->selectedSlot);
         break;
     case MENU_INPUT_LEFT:
-        func_801CA1D4(a0, g_Menu->menuUnk2->selectedSlot);
+        MenuMoveSlotCursorLeft(filter, g_Menu->pCardData->selectedSlot);
         break;
     case MENU_INPUT_DOWN:
-        func_801CA480(a0, g_Menu->menuUnk2->selectedSlot);
+        MenuMoveSlotCursorDown(filter, g_Menu->pCardData->selectedSlot);
         break;
     case MENU_INPUT_UP:
-        func_801CA5F0(a0, g_Menu->menuUnk2->selectedSlot);
+        MenuMoveSlotCursorUp(filter, g_Menu->pCardData->selectedSlot);
         break;
     }
-    if (g_Menu->menuUnk2->selectedSlot != g_Menu->menuUnk2->previousSelectedSlot) {
-        MenuUpdateCharacterWindow(g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]],
-            g_Menu->menuUnk2->slotHasGameSave[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]]);
-        g_Menu->menuUnk2->previousSelectedSlot = g_Menu->menuUnk2->selectedSlot;
+    if (g_Menu->pCardData->selectedSlot != g_Menu->pCardData->previousSelectedSlot) {
+        MenuUpdateCharacterWindow(g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]],
+            g_Menu->pCardData->slotHasGameSave[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]]);
+        g_Menu->pCardData->previousSelectedSlot = g_Menu->pCardData->selectedSlot;
     }
     return result;
 }
 
-void MenuBuildSaveTitleSlotNumber(u_char a0) {
+void MenuBuildSaveTitleSlotNumber(u_char saveIndex) {
     s32 n;
     s32 tens;
 
-    n = a0 + 1;
-    memcpy(g_Menu->menuUnk2->saveTitle, g_MenuSaveTitleTemplate, 0x1B);
-    g_Menu->menuUnk2->saveTitle[0x1A] = 0x82;
+    n = saveIndex + 1;
+    memcpy(g_Menu->pCardData->saveTitle, g_MenuSaveTitleTemplate, 0x1B);
+    g_Menu->pCardData->saveTitle[0x1A] = 0x82;
     tens = n / 10;
-    g_Menu->menuUnk2->saveTitle[0x1B] = tens + 0x4F;
-    g_Menu->menuUnk2->saveTitle[0x1C] = 0x82;
-    g_Menu->menuUnk2->saveTitle[0x1D] = n % 10 + 0x4F;
-    g_Menu->menuUnk2->saveTitle[0x1E] = 0x81;
-    g_Menu->menuUnk2->saveTitle[0x1F] = 0x40;
-    g_Menu->menuUnk2->saveTitle[0x20] = 0;
-    g_Menu->menuUnk2->saveTitle[0x21] = 0;
-    strcat(g_Menu->menuUnk2->saveTitle, g_Menu->menuUnk2->saveTitleSuffix);
+    g_Menu->pCardData->saveTitle[0x1B] = tens + 0x4F;
+    g_Menu->pCardData->saveTitle[0x1C] = 0x82;
+    g_Menu->pCardData->saveTitle[0x1D] = n % 10 + 0x4F;
+    g_Menu->pCardData->saveTitle[0x1E] = 0x81;
+    g_Menu->pCardData->saveTitle[0x1F] = 0x40;
+    g_Menu->pCardData->saveTitle[0x20] = 0;
+    g_Menu->pCardData->saveTitle[0x21] = 0;
+    strcat(g_Menu->pCardData->saveTitle, g_Menu->pCardData->saveTitleSuffix);
 }
 // Waits up to MENU_CARD_CHANGE_WAIT_FRAMES frames for the two card status bytes to
 // change, rendering a frame each pass, and returns the confirm/back result.
-u_char MenuWaitWindowInputOrCardChange(u_char a0) {
+u_char MenuWaitWindowInputOrCardChange(u_char waitForChoice) {
     u_char cardStatus[2];
     u_char result;
     u_char looping;
     u8 frames;
 
-    cardStatus[0] = g_Menu->menuUnk2->cardStatus[0];
-    cardStatus[1] = g_Menu->menuUnk2->cardStatus[1];
+    cardStatus[0] = g_Menu->pCardData->cardStatus[0];
+    cardStatus[1] = g_Menu->pCardData->cardStatus[1];
     looping = 1;
     if (g_MenuCardChangeDetectionEnabled != 0) {
-        g_Menu->menuUnk2->cardPollMode = 2;
+        g_Menu->pCardData->cardPollMode = 2;
     }
     g_MenuWindowTextBackPressed = 0;
     result = 0;
     frames = MENU_CARD_CHANGE_WAIT_FRAMES;
     while (1) {
-        if (a0 == 0) {
+        if (waitForChoice == 0) {
             g_Menu->pCursors->shouldRender[2] = 0;
             g_Menu->pCursors->shouldRender[3] = 0;
             if (g_Menu->input != MENU_INPUT_IDLE) {
@@ -825,14 +825,14 @@ u_char MenuWaitWindowInputOrCardChange(u_char a0) {
             }
         }
         MenuRenderFrame();
-        if (a0 != 0 && g_MenuCardChangeDetectionEnabled != 0) {
-            if (cardStatus[0] != g_Menu->menuUnk2->cardStatus[0]) {
-                g_Menu->menuUnk2->cardEnumerated[0] = 0;
+        if (waitForChoice != 0 && g_MenuCardChangeDetectionEnabled != 0) {
+            if (cardStatus[0] != g_Menu->pCardData->cardStatus[0]) {
+                g_Menu->pCardData->cardEnumerated[0] = 0;
                 g_Menu->input = MENU_INPUT_BACK;
                 g_MenuCardSaveListStale = 1;
             }
-            if (cardStatus[1] != g_Menu->menuUnk2->cardStatus[1]) {
-                g_Menu->menuUnk2->cardEnumerated[1] = 0;
+            if (cardStatus[1] != g_Menu->pCardData->cardStatus[1]) {
+                g_Menu->pCardData->cardEnumerated[1] = 0;
                 g_Menu->input = MENU_INPUT_BACK;
                 g_MenuCardSaveListStale = 1;
             }
@@ -865,30 +865,30 @@ u_char MenuWaitWindowInputOrCardChange(u_char a0) {
     }
     g_Menu->pCursors->shouldRender[2] = 0;
     g_Menu->pCursors->shouldRender[3] = 0;
-    g_Menu->menuUnk2->cardPollMode = 0;
+    g_Menu->pCardData->cardPollMode = 0;
     return result;
 }
-u_char MenuLoadWindow2Text(u_char a0, u_char a1, u_char a2) {
+u_char MenuLoadWindow2Text(u_char textId, u_char secondTextId, u_char waitForChoice) {
     u_char result;
 
-    MenuCreateWindow2Strings(a0);
+    MenuCreateWindow2Strings(textId);
     g_Menu->pCursors->shouldRender[3] = 1;
-    result = MenuWaitWindowInputOrCardChange(a2);
+    result = MenuWaitWindowInputOrCardChange(waitForChoice);
     MenuFreeWindow2Strings();
-    if (a1 != MENU_WINDOW_TEXT_NONE && result != 0) {
-        MenuCreateWindow2Strings(a1);
+    if (secondTextId != MENU_WINDOW_TEXT_NONE && result != 0) {
+        MenuCreateWindow2Strings(secondTextId);
         g_Menu->pCursors->shouldRender[3] = 1;
-        result = MenuWaitWindowInputOrCardChange(a2);
+        result = MenuWaitWindowInputOrCardChange(waitForChoice);
         MenuFreeWindow2Strings();
     }
     return result;
 }
 
 void MenuResetSlotSelection(void) {
-    g_Menu->menuUnk2->previousSelectedSlot = MENU_SLOT_NONE;
-    g_Menu->menuUnk2->selectedSlot = 0;
-    if (g_Menu->menuUnk2->cardStatus[0] == 0 && g_Menu->menuUnk2->cardStatus[1] != 0) {
-        g_Menu->menuUnk2->selectedSlot = MENU_CARD_SLOT_COUNT;
+    g_Menu->pCardData->previousSelectedSlot = MENU_SLOT_NONE;
+    g_Menu->pCardData->selectedSlot = 0;
+    if (g_Menu->pCardData->cardStatus[0] == 0 && g_Menu->pCardData->cardStatus[1] != 0) {
+        g_Menu->pCardData->selectedSlot = MENU_CARD_SLOT_COUNT;
     }
 }
 
@@ -952,7 +952,7 @@ void MenuSetCellGridPanelState(u_char mode) {
 
 // Turns the 31 names in g_GameState.strings back from u16 glyph codes into text, up to the
 // first zero code of each.
-void func_801CB184(void) {
+void MenuDecodeGameStateStrings(void) {
     u8 inBuf[0x14];
     u8 outBuf[0x14];
     u8* pSrc;
@@ -985,10 +985,10 @@ void MenuApplySaveSlot(u32* pSrc) {
     for (i = 0; i < 0x10; i++) {
         g_BattleWordTable[i] = g_MenuBattleWordTableShadow[i];
     }
-    func_801CB184();
+    MenuDecodeGameStateStrings();
 }
 
-u_char func_801CB304(void) {
+u_char MenuLoadGameFromCard(void) {
     char path[0x40];
     s32 ready;
     u_char result;
@@ -1022,7 +1022,7 @@ u_char func_801CB304(void) {
         }
         if (!MenuIsSlotUsable(1)) {
             slot = MenuFindFirstValidSlot(1);
-            g_Menu->menuUnk2->selectedSlot = slot;
+            g_Menu->pCardData->selectedSlot = slot;
             if (slot == MENU_SLOT_NONE) {
                 g_Menu->pManager->shouldRenderCursors = 0;
                 g_Menu->pManager->characterWindowBuilt = 0;
@@ -1037,17 +1037,17 @@ u_char func_801CB304(void) {
         switch (MenuHandleCardSlotInput(1)) {
         case 1:
             g_Menu->pCursors->shouldUpdatePosition[0] = 0;
-            g_Menu->menuUnk2->cardPollMode = 0;
+            g_Menu->pCardData->cardPollMode = 0;
             card = 0;
-            if (g_Menu->menuUnk2->selectedSlot < MENU_CARD_SLOT_COUNT) {
+            if (g_Menu->pCardData->selectedSlot < MENU_CARD_SLOT_COUNT) {
                 memcpy(path, &g_MenuCardPathPrefix0, 6);
             } else {
                 memcpy(path, &g_MenuCardPathPrefix1, 6);
                 card = 1;
             }
-            strcat(path, g_Menu->menuUnk2->records[g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]]].ids);
+            strcat(path, g_Menu->pCardData->records[g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]]].ids);
             if (MenuLoadWindow2Text(0x65, MENU_WINDOW_TEXT_NONE, 1) == 0) {
-                g_Menu->menuUnk2->previousSelectedSlot = MENU_SLOT_NONE;
+                g_Menu->pCardData->previousSelectedSlot = MENU_SLOT_NONE;
             } else {
                 MenuCreateWindow2Strings(0x3B);
                 retry = 5;
@@ -1083,7 +1083,7 @@ u_char func_801CB304(void) {
                         }
                         offset += 0x100;
                         pData += 0x100;
-                    } while (offset < (g_Menu->menuUnk2->saveBlockCount << 13));
+                    } while (offset < (g_Menu->pCardData->saveBlockCount << 13));
                     close(fd);
                     // The file's second 0x100 block starts the save; its last byte is the checksum.
                     do {
@@ -1114,13 +1114,13 @@ u_char func_801CB304(void) {
                     MenuLoadWindow2Text(0x5C, MENU_WINDOW_TEXT_NONE, 0);
                 } else {
                     MenuLoadWindow2Text(0x3E, MENU_WINDOW_TEXT_NONE, 0);
-                    g_Menu->menuUnk2->cardPollMode = 2;
+                    g_Menu->pCardData->cardPollMode = 2;
                 }
                 MenuSetCellGridPanelState(0);
-                g_Menu->menuUnk2->cardEnumerated[0] = 0;
-                g_Menu->menuUnk2->cardEnumerated[1] = 0;
-                g_Menu->menuUnk2->previousCardSlotCounts[0] = MENU_SLOT_NONE;
-                g_Menu->menuUnk2->previousCardSlotCounts[1] = MENU_SLOT_NONE;
+                g_Menu->pCardData->cardEnumerated[0] = 0;
+                g_Menu->pCardData->cardEnumerated[1] = 0;
+                g_Menu->pCardData->previousCardSlotCounts[0] = MENU_SLOT_NONE;
+                g_Menu->pCardData->previousCardSlotCounts[1] = MENU_SLOT_NONE;
             }
             g_Menu->pCursors->shouldUpdatePosition[0] = 1;
             break;
@@ -1131,7 +1131,7 @@ u_char func_801CB304(void) {
             break;
         }
     }
-    g_Menu->menuUnk2->cardPollMode = 1;
+    g_Menu->pCardData->cardPollMode = 1;
     g_Menu->unk334 = 1;
     return result;
 }
@@ -1148,22 +1148,22 @@ u_char func_801CB304(void) {
 
 
 
-u_char MenuWaitForCardStatusChange(u_char a0) {
-    MenuUnk2* pMenu;
+u_char MenuWaitForCardStatusChange(u_char card) {
+    MenuCardData* pMenu;
     u8 prev[2];
     u_char changed;
     u_char result;
 
-    prev[0] = g_Menu->menuUnk2->cardStatus[0];
-    prev[1] = g_Menu->menuUnk2->cardStatus[1];
-    MenuCreateWindow2Strings(a0 * 3 + 0x29);
+    prev[0] = g_Menu->pCardData->cardStatus[0];
+    prev[1] = g_Menu->pCardData->cardStatus[1];
+    MenuCreateWindow2Strings(card * 3 + 0x29);
     g_Menu->input = MENU_INPUT_IDLE;
-    g_Menu->menuUnk2->cardPollMode = 2;
+    g_Menu->pCardData->cardPollMode = 2;
     result = 0;
     changed = 0;
     while (g_Menu->input == MENU_INPUT_IDLE) {
         MenuRenderFrame();
-        pMenu = g_Menu->menuUnk2;
+        pMenu = g_Menu->pCardData;
         if (prev[0] != pMenu->cardStatus[0] || prev[1] != pMenu->cardStatus[1]) {
             changed = 1;
             break;
@@ -1175,21 +1175,21 @@ u_char MenuWaitForCardStatusChange(u_char a0) {
     }
     return result;
 }
-u_char MenuFindFreeChunkIndex(u_char a0, u_char a1) {
+u_char MenuFindFreeChunkIndex(u_char card, u_char chunkIndex) {
     u_char found;
     int i;
 
     found = 0;
-    if (a1 == MENU_CHUNK_INDEX_NONE) {
+    if (chunkIndex == MENU_CHUNK_INDEX_NONE) {
         for (i = 0; i < MENU_CARD_SLOT_COUNT; i++) {
-            if (g_MenuCardChunkInUse[a0][i] == 0) {
+            if (g_MenuCardChunkInUse[card][i] == 0) {
                 found = i;
                 break;
             }
         }
         return found;
     }
-    return a1;
+    return chunkIndex;
 }
 
 extern int ArchiveGetDiscNumber(void);
@@ -1209,7 +1209,7 @@ typedef struct {
     /* 0x1C */ u8 characterIds[3];
     /* 0x1F */ u8 unk1F;
     /* 0x20 */ u8 unk20[3];
-    /* 0x23 */ u8 index; // The chunk index this save is stored at on the card, as in MenuUnk2ImageChunk.index
+    /* 0x23 */ u8 index; // The chunk index this save is stored at on the card, as in MenuCardSaveChunk.index
 } MenuSaveSlotHeader; // Size: 0x24
 
 extern void MenuSaveSlotWriteGameState(MenuSaveSlotHeader* pSlot);
@@ -1256,7 +1256,7 @@ extern void MenuSaveSlotWriteGameState(MenuSaveSlotHeader* pSlot);
      register where retail uses $a1.
    Structure notes: MenuSaveSlotHeader* (a0), one dead parameter (a1) and a byte
    (a2) dropped into header 0x23; ends by writing the disc number to
-   g_GameState+0x19D4 and calling MenuSaveSlotWriteGameState + func_801CB184.
+   g_GameState+0x19D4 and calling MenuSaveSlotWriteGameState + MenuDecodeGameStateStrings.
    The text loop is over g_GameState.strings (31 entries of 0x14 = StringEntry),
    zero-filling a 0x14-byte out buffer (byte arrays, so the zero fill is sb),
    calling SystemEncodeGlyphCodes and copying the buffer back; the "id == 0xFF"
@@ -1265,7 +1265,7 @@ extern void MenuSaveSlotWriteGameState(MenuSaveSlotHeader* pSlot);
 // Fills the save-slot header from the party and writes the game state out. The name
 // strings are reached through a base pointer indexed per iteration: that makes the
 // walker a loop-reduced giv, initialised where retail has it.
-void func_801CBA4C(MenuSaveSlotHeader* pSlot, s32 unused, u8 index) {
+void MenuBuildSaveData(MenuSaveSlotHeader* pSlot, s32 unused, u8 index) {
     u8 inBuf[0x14];
     u8 outBuf[0x14];
     u8* pText;
@@ -1313,7 +1313,7 @@ void func_801CBA4C(MenuSaveSlotHeader* pSlot, s32 unused, u8 index) {
     }
     g_GameState.fieldScriptMemory[0x52] = discNumber;
     MenuSaveSlotWriteGameState(pSlot);
-    func_801CB184();
+    MenuDecodeGameStateStrings();
 }
 
 
@@ -1329,12 +1329,12 @@ void func_801CBA4C(MenuSaveSlotHeader* pSlot, s32 unused, u8 index) {
 // The card submenu's save routine: writes the game under a temp name, then renames
 // it over the slot's file. The reopen and rename retry loops must not erase inside
 // the loop: a second use of &path there gets it hoisted into a register.
-u_char func_801CBD90(u_char a0) {
+u_char MenuSaveGameToCard(u_char saveOnceArg) {
     char newPath[0x40];
     char path[0x40];
     MenuCardPrefix prefix;
     char chunkDigit[0x10];
-    u_char arg0;
+    u_char saveOnce;
     s32 repeat;
     s32 fileFd;
     u_char ready;
@@ -1355,7 +1355,7 @@ u_char func_801CBD90(u_char a0) {
     u_char sum;
     s32 count;
 
-    arg0 = a0;
+    saveOnce = saveOnceArg;
     chunkIndex = MENU_CHUNK_INDEX_NONE;
     ready = 1;
     repeat = 1;
@@ -1375,7 +1375,7 @@ u_char func_801CBD90(u_char a0) {
         }
         if (!MenuIsSlotUsable(2)) {
             slot = MenuFindFirstValidSlot(2);
-            g_Menu->menuUnk2->selectedSlot = slot;
+            g_Menu->pCardData->selectedSlot = slot;
             if (slot == MENU_SLOT_NONE) {
                 MenuLoadWindow2Text(0xAC, MENU_WINDOW_TEXT_NONE, 0);
                 break;
@@ -1385,16 +1385,16 @@ u_char func_801CBD90(u_char a0) {
         switch (MenuHandleCardSlotInput(2)) {
         case 1:
             g_Menu->pCursors->shouldUpdatePosition[0] = 0;
-            g_Menu->menuUnk2->cardPollMode = 0;
+            g_Menu->pCardData->cardPollMode = 0;
             ok = 1;
-            if (g_Menu->menuUnk2->selectedSlot < MENU_CARD_SLOT_COUNT) {
+            if (g_Menu->pCardData->selectedSlot < MENU_CARD_SLOT_COUNT) {
                 memcpy(&prefix, &g_MenuCardPathPrefix0, 6);
                 card = 0;
             } else {
                 memcpy(&prefix, &g_MenuCardPathPrefix1, 6);
                 card = 1;
             }
-            if (g_Menu->menuUnk2->cardErrorCodes[card] == -2) {
+            if (g_Menu->pCardData->cardErrorCodes[card] == -2) {
                 if (MenuWaitForCardStatusChange(card) == 0) {
                     g_Menu->pCursors->shouldUpdatePosition[0] = 1;
                     break;
@@ -1410,17 +1410,17 @@ u_char func_801CBD90(u_char a0) {
                 }
             }
             if (ok) {
-                recordIndex = g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot];
-                if (g_Menu->menuUnk2->slotRecordIndexes[recordIndex] != MENU_SLOT_NONE) {
-                    if (g_Menu->menuUnk2->slotHasGameSave[recordIndex] != 0) {
+                recordIndex = g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot];
+                if (g_Menu->pCardData->slotRecordIndexes[recordIndex] != MENU_SLOT_NONE) {
+                    if (g_Menu->pCardData->slotHasGameSave[recordIndex] != 0) {
                         if (MenuLoadWindow2Text(0x38, MENU_WINDOW_TEXT_NONE, 1)) {
                             strcpy(path, (char*)&prefix);
-                            strcat(path, (char*)g_Menu->menuUnk2->records[g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]]].ids);
+                            strcat(path, (char*)g_Menu->pCardData->records[g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]]].ids);
                             erase(path);
-                            chunkIndex = (g_Menu->menuUnk2->chunks + g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]])->index;
+                            chunkIndex = (g_Menu->pCardData->chunks + g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]])->index;
                         } else {
                             ok = 0;
-                            g_Menu->menuUnk2->previousSelectedSlot = MENU_SLOT_NONE;
+                            g_Menu->pCardData->previousSelectedSlot = MENU_SLOT_NONE;
                         }
                     } else {
                         MenuLoadWindow2Text(0xC4, MENU_WINDOW_TEXT_NONE, 0);
@@ -1429,7 +1429,7 @@ u_char func_801CBD90(u_char a0) {
                     }
                 } else if (MenuLoadWindow2Text(0x5F, MENU_WINDOW_TEXT_NONE, 1) == 0) {
                     ok = 0;
-                    g_Menu->menuUnk2->previousSelectedSlot = MENU_SLOT_NONE;
+                    g_Menu->pCardData->previousSelectedSlot = MENU_SLOT_NONE;
                 }
             }
             if (ok == 0) {
@@ -1437,23 +1437,23 @@ u_char func_801CBD90(u_char a0) {
             }
             g_Menu->pManager->shouldRenderCursors = 0;
             g_Menu->pManager->characterWindowBuilt = 0;
-            g_Menu->menuUnk2->previousSelectedSlot = MENU_SLOT_NONE;
-            g_Menu->menuUnk2->previousCardSlotCounts[0] = MENU_SLOT_NONE;
-            g_Menu->menuUnk2->previousCardSlotCounts[1] = MENU_SLOT_NONE;
+            g_Menu->pCardData->previousSelectedSlot = MENU_SLOT_NONE;
+            g_Menu->pCardData->previousCardSlotCounts[0] = MENU_SLOT_NONE;
+            g_Menu->pCardData->previousCardSlotCounts[1] = MENU_SLOT_NONE;
             freeChunk = MenuFindFreeChunkIndex(card, chunkIndex);
             chunkDigit[0] = freeChunk + 0x30;
             chunkDigit[1] = 0;
             strcpy(newPath, (char*)&prefix);
             strcpy(path, (char*)&prefix);
             retry = 3;
-            strcat(newPath, (char*)g_Menu->menuUnk2->gameSerialCode);
+            strcat(newPath, (char*)g_Menu->pCardData->gameSerialCode);
             strcat(newPath, chunkDigit);
-            strcat(path, (char*)D_801C50B8);
+            strcat(path, (char*)g_MenuCardTempFileName);
             MenuCreateWindow2Strings(0x32);
             g_Menu->soundEffectsEnabled = 0;
             erase(path);
             while (1) {
-                fd = open(path, (g_Menu->menuUnk2->saveBlockCount << 16) | 0x200);
+                fd = open(path, (g_Menu->pCardData->saveBlockCount << 16) | 0x200);
                 if (fd == -1) {
                     fd = 0;
                     MenuWaitCardOperationFrames(card);
@@ -1497,7 +1497,7 @@ u_char func_801CBD90(u_char a0) {
             MenuBuildSaveTitleSlotNumber(freeChunk);
             retry = 3;
             while (1) {
-                if (write(fd, g_Menu->menuUnk2->saveFileMagic, 0x100) == -1) {
+                if (write(fd, g_Menu->pCardData->saveFileMagic, 0x100) == -1) {
                     fd = 0;
                     MenuWaitCardOperationFrames(card);
                 }
@@ -1516,7 +1516,7 @@ u_char func_801CBD90(u_char a0) {
             copyFailed:
                 close(fileFd);
                 strcpy(path, (char*)&prefix);
-                strcat(path, (char*)D_801C50B8);
+                strcat(path, (char*)g_MenuCardTempFileName);
                 erase(path);
                 goto freeBuffer;
             }
@@ -1524,7 +1524,7 @@ u_char func_801CBD90(u_char a0) {
             pBuffer = HeapAlloc(0x1F00, 1);
             bzero(pBuffer, 0x1F00);
             pData = pBuffer;
-            func_801CBA4C((MenuSaveSlotHeader*)pBuffer, card, freeChunk);
+            MenuBuildSaveData((MenuSaveSlotHeader*)pBuffer, card, freeChunk);
             pSum = pBuffer;
             sum = 0;
             count = 0x1EFE;
@@ -1551,10 +1551,10 @@ u_char func_801CBD90(u_char a0) {
                 }
                 offset += 0x100;
                 pData += 0x100;
-            } while (offset < (g_Menu->menuUnk2->saveBlockCount << 13));
+            } while (offset < (g_Menu->pCardData->saveBlockCount << 13));
             close(fd);
             strcpy(path, (char*)&prefix);
-            strcat(path, (char*)D_801C50B8);
+            strcat(path, (char*)g_MenuCardTempFileName);
             retry = 3;
             while (1) {
                 if (rename(path, newPath) == 0) {
@@ -1586,16 +1586,16 @@ u_char func_801CBD90(u_char a0) {
                 MenuLoadWindow2Text(0x35, MENU_WINDOW_TEXT_NONE, 0);
             }
             MenuSetCellGridPanelState(0);
-            g_Menu->menuUnk2->cardPollMode = 2;
+            g_Menu->pCardData->cardPollMode = 2;
             while (g_Menu->cardCheckTimer != 1) {
                 MenuRenderFrame();
             }
-            g_Menu->menuUnk2->cardEnumerated[0] = 0;
-            g_Menu->menuUnk2->cardEnumerated[1] = 0;
+            g_Menu->pCardData->cardEnumerated[0] = 0;
+            g_Menu->pCardData->cardEnumerated[1] = 0;
         updateCursor:
             g_Menu->pCursors->shouldUpdatePosition[0] = 1;
             g_Menu->soundEffectsEnabled = 1;
-            if (arg0 != 0) {
+            if (saveOnce != 0) {
                 break;
             }
         case 2:
@@ -1603,18 +1603,18 @@ u_char func_801CBD90(u_char a0) {
             break;
         }
     }
-    g_Menu->menuUnk2->cardPollMode = 1;
+    g_Menu->pCardData->cardPollMode = 1;
     g_Menu->unk334 = 1;
     return result;
 }
 
 // The card submenu's save-copy routine: copies the selected slot's file to the
-// other card a 0x200 block at a time under D_801C50B8's temp name, then renames it.
+// other card a 0x200 block at a time under g_MenuCardTempFileName's temp name, then renames it.
 // The DESTINATION card is otherCard = (selected card == 0); fd doubles as the
 // success flag. ownCard is a two-word array because retail stores it with `sw` and
 // reads it with `lbu`. The `copyFailed` block sits after the reopen loop because
 // that is where retail lays it out.
-u_char func_801CC6D8(void) {
+u_char MenuCopyCardSaveFile(void) {
     char otherPath[0x40];
     MenuCardPrefix otherPrefix;
     char ownPath[0x40];
@@ -1663,7 +1663,7 @@ u_char func_801CC6D8(void) {
         }
         if (!MenuIsSlotUsable(0)) {
             slot = MenuFindFirstValidSlot(0);
-            g_Menu->menuUnk2->selectedSlot = slot;
+            g_Menu->pCardData->selectedSlot = slot;
             if (slot == MENU_SLOT_NONE) {
                 g_Menu->pCursors->shouldRender[0] = 0;
                 g_Menu->pManager->characterWindowBuilt = 0;
@@ -1675,8 +1675,8 @@ u_char func_801CC6D8(void) {
         switch (MenuHandleCardSlotInput(0)) {
         case 1:
             g_Menu->pCursors->shouldUpdatePosition[0] = 0;
-            g_Menu->menuUnk2->cardPollMode = 0;
-            otherCard = (g_Menu->menuUnk2->selectedSlot / MENU_CARD_SLOT_COUNT) == 0;
+            g_Menu->pCardData->cardPollMode = 0;
+            otherCard = (g_Menu->pCardData->selectedSlot / MENU_CARD_SLOT_COUNT) == 0;
             ok = 1;
             if (otherCard == 0) {
                 textId = 0x47;
@@ -1689,12 +1689,12 @@ u_char func_801CC6D8(void) {
             }
             if (MenuLoadWindow2Text(textId, MENU_WINDOW_TEXT_NONE, 1) == 0) {
                 ok = 0;
-                g_Menu->menuUnk2->previousSelectedSlot = MENU_SLOT_NONE;
+                g_Menu->pCardData->previousSelectedSlot = MENU_SLOT_NONE;
             }
             if (ok) {
-                if (g_Menu->menuUnk2->cardStatus[otherCard] == 0) {
+                if (g_Menu->pCardData->cardStatus[otherCard] == 0) {
                     MenuCreateWindow2Strings(createTextId);
-                    if (g_Menu->menuUnk2->cardStatus[otherCard] == 0) {
+                    if (g_Menu->pCardData->cardStatus[otherCard] == 0) {
                         for (i = 0xB3; i != 0; i--) {
                             Vsync(0);
                         }
@@ -1714,7 +1714,7 @@ u_char func_801CC6D8(void) {
                 }
             }
             if (ok) {
-                otherCard = (g_Menu->menuUnk2->selectedSlot / MENU_CARD_SLOT_COUNT) == 0;
+                otherCard = (g_Menu->pCardData->selectedSlot / MENU_CARD_SLOT_COUNT) == 0;
                 if (otherCard != 0) {
                     memcpy(&ownPrefix, &g_MenuCardPathPrefix0, 6);
                     memcpy(&otherPrefix, &g_MenuCardPathPrefix1, 6);
@@ -1724,7 +1724,7 @@ u_char func_801CC6D8(void) {
                     memcpy(&otherPrefix, &g_MenuCardPathPrefix0, 6);
                     ownCard[0] = 1;
                 }
-                if (g_Menu->menuUnk2->cardErrorCodes[otherCard] == -2) {
+                if (g_Menu->pCardData->cardErrorCodes[otherCard] == -2) {
                     if (MenuWaitForCardStatusChange(otherCard) != 0) {
                         MenuCreateWindow2Strings(0x26);
                         if (format((char*)&otherPrefix) != 0) {
@@ -1740,9 +1740,9 @@ u_char func_801CC6D8(void) {
                     }
                 }
                 if (ok) {
-                    for (i = 0; i < g_Menu->menuUnk2->cardSlotCounts[otherCard]; i++) {
-                            if (strcmp(g_Menu->menuUnk2->records[g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]]].ids,
-                                    g_Menu->menuUnk2->records[otherCard * MENU_CARD_RECORD_COUNT + i].ids) == 0) {
+                    for (i = 0; i < g_Menu->pCardData->cardSlotCounts[otherCard]; i++) {
+                            if (strcmp(g_Menu->pCardData->records[g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]]].ids,
+                                    g_Menu->pCardData->records[otherCard * MENU_CARD_RECORD_COUNT + i].ids) == 0) {
                                 i = MENU_SLOT_NONE;
                                 break;
                             }
@@ -1757,20 +1757,20 @@ u_char func_801CC6D8(void) {
                     g_Menu->soundEffectsEnabled = 0;
                     g_Menu->pManager->shouldRenderCursors = 0;
                     g_Menu->pManager->characterWindowBuilt = 0;
-                    g_Menu->menuUnk2->previousSelectedSlot = MENU_SLOT_NONE;
-                    g_Menu->menuUnk2->previousCardSlotCounts[0] = MENU_SLOT_NONE;
-                    g_Menu->menuUnk2->previousCardSlotCounts[1] = MENU_SLOT_NONE;
+                    g_Menu->pCardData->previousSelectedSlot = MENU_SLOT_NONE;
+                    g_Menu->pCardData->previousCardSlotCounts[0] = MENU_SLOT_NONE;
+                    g_Menu->pCardData->previousCardSlotCounts[1] = MENU_SLOT_NONE;
                     strcpy(ownPath, (char*)&ownPrefix);
                     strcpy(otherPath, (char*)&otherPrefix);
                     strcpy(pTempName, (char*)&otherPrefix);
-                    recordIndex = g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot];
-                    recordIndex = g_Menu->menuUnk2->slotRecordIndexes[recordIndex];
-                    strcat(ownPath, g_Menu->menuUnk2->records[recordIndex].ids);
+                    recordIndex = g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot];
+                    recordIndex = g_Menu->pCardData->slotRecordIndexes[recordIndex];
+                    strcat(ownPath, g_Menu->pCardData->records[recordIndex].ids);
                     retry = 3;
-                    recordIndex = g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot];
-                    recordIndex = g_Menu->menuUnk2->slotRecordIndexes[recordIndex];
-                    strcat(otherPath, g_Menu->menuUnk2->records[recordIndex].ids);
-                    strcat(pTempName, D_801C50B8);
+                    recordIndex = g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot];
+                    recordIndex = g_Menu->pCardData->slotRecordIndexes[recordIndex];
+                    strcat(otherPath, g_Menu->pCardData->records[recordIndex].ids);
+                    strcat(pTempName, g_MenuCardTempFileName);
                     while (1) {
                         fd = open(ownPath, 1);
                         if (fd == -1) {
@@ -1844,7 +1844,7 @@ u_char func_801CC6D8(void) {
                                 close(fileFd);
                                 close(destFd);
                                 strcpy(pTempName, (char*)&otherPrefix);
-                                strcat(pTempName, D_801C50B8);
+                                strcat(pTempName, g_MenuCardTempFileName);
                                 erase(pTempName);
                                 goto copyDone;
                             }
@@ -1918,7 +1918,7 @@ u_char func_801CC6D8(void) {
                             close(destFd);
                             close(fd);
                             strcpy(pTempName, (char*)&otherPrefix);
-                            strcat(pTempName, D_801C50B8);
+                            strcat(pTempName, g_MenuCardTempFileName);
                             rename(pTempName, otherPath);
                         }
                     }
@@ -1941,17 +1941,17 @@ u_char func_801CC6D8(void) {
                     MenuLoadWindow2Text(textId, MENU_WINDOW_TEXT_NONE, 0);
                 }
                 MenuSetCellGridPanelState(0);
-                g_Menu->menuUnk2->cardPollMode = 2;
+                g_Menu->pCardData->cardPollMode = 2;
                 while (g_Menu->cardCheckTimer != 1) {
                     MenuRenderFrame();
                 }
                 for (record = 0; record < MENU_CARD_RECORD_COUNT * MENU_CARD_COUNT; record++) {
-                    g_Menu->menuUnk2->slotRecordIndexes[record] = MENU_SLOT_NONE;
-                    g_Menu->menuUnk2->slotHasGameSave[record] = 0;
-                    g_Menu->menuUnk2->records[record].unk58 = 0;
+                    g_Menu->pCardData->slotRecordIndexes[record] = MENU_SLOT_NONE;
+                    g_Menu->pCardData->slotHasGameSave[record] = 0;
+                    g_Menu->pCardData->records[record].hasIcon = 0;
                 }
-                g_Menu->menuUnk2->cardEnumerated[0] = 0;
-                g_Menu->menuUnk2->cardEnumerated[1] = 0;
+                g_Menu->pCardData->cardEnumerated[0] = 0;
+                g_Menu->pCardData->cardEnumerated[1] = 0;
                 g_MenuCardSaveListStale = 1;
             }
                     g_Menu->pCursors->shouldUpdatePosition[0] = 1;
@@ -1961,7 +1961,7 @@ u_char func_801CC6D8(void) {
             break;
         }
     }
-    g_Menu->menuUnk2->cardPollMode = 1;
+    g_Menu->pCardData->cardPollMode = 1;
     g_Menu->unk334 = 1;
     return result;
 }

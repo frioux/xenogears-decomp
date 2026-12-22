@@ -135,17 +135,17 @@ void GearShopMenuParseNumberToString(u_int amount) {
 }
 
 /**
- * Manages the memory allocation for MenuUnk2 in the system menu (g_Menu).
+ * Manages the memory allocation for MenuCardData in the system menu (g_Menu).
  *
  * @param isInitialization determines action taken; valid values are either MENU_DATA_INITIALIZE or MENU_DATA_FREE
  */
 void GearShopMenuMenuUnk2Manager(u_char isInitialization) {
     if (isInitialization) {
-        g_Menu->menuUnk2 = HeapAlloc(sizeof(MenuUnk2), 0);
-        bzero(g_Menu->menuUnk2, sizeof(MenuUnk2));
+        g_Menu->pCardData = HeapAlloc(sizeof(MenuCardData), 0);
+        bzero(g_Menu->pCardData, sizeof(MenuCardData));
         return;
     }
-    HeapFree(g_Menu->menuUnk2);
+    HeapFree(g_Menu->pCardData);
 }
 
 void GearShopMenuMenuManagerManager(u_char isInitialization) {
@@ -168,8 +168,8 @@ void GearShopMenuSelectionMenuManager(u_char isInitialization) {
 
 void GearShopMenuMenuUnk5Manager(u_char isInitialization) {
     if (isInitialization) {
-        g_Menu->pSubmenuPrims = HeapAlloc(sizeof(MenuUnk5), 0);
-        bzero(g_Menu->pSubmenuPrims, sizeof(MenuUnk5));
+        g_Menu->pSubmenuPrims = HeapAlloc(sizeof(MenuSubMenuPrims), 0);
+        bzero(g_Menu->pSubmenuPrims, sizeof(MenuSubMenuPrims));
         return;
     }
     HeapFree(g_Menu->pSubmenuPrims);
@@ -186,8 +186,8 @@ void GearShopMenuDressingRoomManager(u_char isInitialization) {
 
 void GearShopMenuMenuUnk1Manager(u_char isInitialization) {
     if (isInitialization) {
-        g_Menu->pCursorPrims = HeapAlloc(sizeof(MenuUnk1), 0);
-        bzero(g_Menu->pCursorPrims, sizeof(MenuUnk1));
+        g_Menu->pCursorPrims = HeapAlloc(sizeof(MenuSelectionCursorPrims), 0);
+        bzero(g_Menu->pCursorPrims, sizeof(MenuSelectionCursorPrims));
         return;
     }
     HeapFree(g_Menu->pCursorPrims);
@@ -240,16 +240,16 @@ void GearShopMenuLoadResources(void) {
     ResolveArchiveEntryPointers(pFileHandle);
     pData = LZSSHeapDecompress((void *)pFileHandle[1], 1);
     OpenTIM((void *)pData);
-    ReadTIM(&g_Menu->menuUnk2->tim);
-    memcpy(&g_Menu->menuUnk2->gameSerialCode, "BISLPS-00800", sizeof("BISLPS-00800"));
-    g_Menu->menuUnk2->saveFileMagic[0] = 0x53;
-    g_Menu->menuUnk2->saveFileMagic[1] = 0x43;
-    g_Menu->menuUnk2->saveIconDisplayFlag = 0x11;
-    g_Menu->menuUnk2->saveBlockCount = 1;
-    bzero(g_Menu->menuUnk2->saveTitle, sizeof(g_Menu->menuUnk2->saveTitle));
+    ReadTIM(&g_Menu->pCardData->tim);
+    memcpy(&g_Menu->pCardData->gameSerialCode, "BISLPS-00800", sizeof("BISLPS-00800"));
+    g_Menu->pCardData->saveFileMagic[0] = 0x53;
+    g_Menu->pCardData->saveFileMagic[1] = 0x43;
+    g_Menu->pCardData->saveIconDisplayFlag = 0x11;
+    g_Menu->pCardData->saveBlockCount = 1;
+    bzero(g_Menu->pCardData->saveTitle, sizeof(g_Menu->pCardData->saveTitle));
 
-    memmove(g_Menu->menuUnk2->saveIconPalette, (u8* ) g_Menu->menuUnk2->tim.caddr, sizeof(g_Menu->menuUnk2->saveIconPalette));
-    memmove(g_Menu->menuUnk2->saveIconImage, (u8* ) g_Menu->menuUnk2->tim.paddr, sizeof(g_Menu->menuUnk2->saveIconImage));
+    memmove(g_Menu->pCardData->saveIconPalette, (u8* ) g_Menu->pCardData->tim.caddr, sizeof(g_Menu->pCardData->saveIconPalette));
+    memmove(g_Menu->pCardData->saveIconImage, (u8* ) g_Menu->pCardData->tim.paddr, sizeof(g_Menu->pCardData->saveIconImage));
     HeapFree(pData);
     pData = LZSSHeapDecompress((void *)pFileHandle[2], 1);
     ModelLoadTextureBlock(pData);
@@ -1674,14 +1674,14 @@ void GearShopMenuRenderPointerCursors(void) {
                 if (g_Menu->pCursors->shouldUpdatePosition[i]) {
                     setXY4(
                         &g_Menu->pCursors->polysCursor[i * 2 + g_Menu->pCursors->renderContexts[i]],
-                        g_GearShopPointerCursorBoxX[g_GearShopPointerCursorBoxSlot[g_Menu->menuUnk2->selectedSlot]] + 8,
-                        g_GearShopPointerCursorBoxY[g_GearShopPointerCursorBoxSlot[g_Menu->menuUnk2->selectedSlot]] - 6,
-                        g_GearShopPointerCursorBoxX[g_GearShopPointerCursorBoxSlot[g_Menu->menuUnk2->selectedSlot]] + 24,
-                        g_GearShopPointerCursorBoxY[g_GearShopPointerCursorBoxSlot[g_Menu->menuUnk2->selectedSlot]] - 6,
-                        g_GearShopPointerCursorBoxX[g_GearShopPointerCursorBoxSlot[g_Menu->menuUnk2->selectedSlot]] + 8,
-                        g_GearShopPointerCursorBoxY[g_GearShopPointerCursorBoxSlot[g_Menu->menuUnk2->selectedSlot]] + 10,
-                        g_GearShopPointerCursorBoxX[g_GearShopPointerCursorBoxSlot[g_Menu->menuUnk2->selectedSlot]] + 24,
-                        g_GearShopPointerCursorBoxY[g_GearShopPointerCursorBoxSlot[g_Menu->menuUnk2->selectedSlot]] + 10
+                        g_GearShopPointerCursorBoxX[g_GearShopPointerCursorBoxSlot[g_Menu->pCardData->selectedSlot]] + 8,
+                        g_GearShopPointerCursorBoxY[g_GearShopPointerCursorBoxSlot[g_Menu->pCardData->selectedSlot]] - 6,
+                        g_GearShopPointerCursorBoxX[g_GearShopPointerCursorBoxSlot[g_Menu->pCardData->selectedSlot]] + 24,
+                        g_GearShopPointerCursorBoxY[g_GearShopPointerCursorBoxSlot[g_Menu->pCardData->selectedSlot]] - 6,
+                        g_GearShopPointerCursorBoxX[g_GearShopPointerCursorBoxSlot[g_Menu->pCardData->selectedSlot]] + 8,
+                        g_GearShopPointerCursorBoxY[g_GearShopPointerCursorBoxSlot[g_Menu->pCardData->selectedSlot]] + 10,
+                        g_GearShopPointerCursorBoxX[g_GearShopPointerCursorBoxSlot[g_Menu->pCardData->selectedSlot]] + 24,
+                        g_GearShopPointerCursorBoxY[g_GearShopPointerCursorBoxSlot[g_Menu->pCardData->selectedSlot]] + 10
                     );
                 }
 
@@ -1699,7 +1699,7 @@ void GearShopMenuRenderStrings4E0(void) {
     int renderContext;
 
     for(i = 0; i < 4; i++) {
-        if(g_Menu->pManager->shouldRenderStrings4E0[i]) {
+        if(g_Menu->pManager->shouldRenderTitleStrings[i]) {
             renderContext = g_Menu->titleStrings[i].renderContext;
             AddPrim(&g_Menu->pGfxEnv->ot[4], &g_Menu->titleStrings[i].polys[renderContext]);
         }
@@ -1759,9 +1759,9 @@ void GearShopMenuRenderStringsDE0(void) {
     int renderContext;
 
     for(i = 0; i < 6; i++) {
-        if (g_Menu->pManager->shouldRenderStringsDE0[i]) {
-            renderContext = g_Menu->unkDE0[i].renderContext;
-            AddPrim(&g_Menu->pGfxEnv->ot[4], &g_Menu->unkDE0[i].polys[renderContext]);
+        if (g_Menu->pManager->shouldRenderChoiceStrings[i]) {
+            renderContext = g_Menu->choiceStrings[i].renderContext;
+            AddPrim(&g_Menu->pGfxEnv->ot[4], &g_Menu->choiceStrings[i].polys[renderContext]);
         }
     }
 }

@@ -138,7 +138,7 @@ typedef struct {
     /* 0x77 */ u8 statBase;
     /* 0x78 */ u8 statBonus;
     // The tenths digit of the statBase + statBonus total: the gear window's stat row
-    // scales that sum by ten and adds this, see func_801D7884 in src/menu/main/misc7.c.
+    // scales that sum by ten and adds this, see MenuSetGearWindowWeightDigits in src/menu/main/misc7.c.
     /* 0x79 */ u8 statFraction;
     /* 0x7A */ u16 conditionFlags; // one bit per condition, at the offset and under the name the battle copy of this record gives it (BattleTableEntry.conditionFlags)
     /* 0x7C */ u16 activeEffectFlags1; // starts the active/accessory word grid below, as in GameGear and BattleTableEntry
@@ -156,7 +156,7 @@ typedef struct {
     /* 0x8A */ u16 accessoryEffectFlags4;
     /* 0x8C */ u16 activeEffectFlags7;
     /* 0x8E */ u16 accessoryEffectFlags7; // also gains GameCharacterSlot.flags once that slot's conditionKind reads 0x64
-    /* 0x90 */ u16 statWeights[8]; // one weight per dressing-room stat row (7 read), weighed against a per-character table to make a percentage, see func_801E1418 in menu/main/misc10; BattleInitActiveSlotActions adds 10 to each of the first seven at battle init
+    /* 0x90 */ u16 statWeights[8]; // one weight per dressing-room stat row (7 read), weighed against a per-character table to make a percentage, see MenuGetCommandLearnPercent in menu/main/misc10; BattleInitActiveSlotActions adds 10 to each of the first seven at battle init
     /* 0xA0 */ u_char gearId;
     /* 0xA1 */ u8 accessoryEffectFlags10; // the type-10 accessory flag word, summed not OR'ed, see MenuApplyEquippedItemBonuses
     /* 0xA2 */ undefined8 unkA2[0x2];
@@ -264,7 +264,7 @@ typedef struct {
 // g_GameState.strings: the 0x14 bytes SystemRenderStringEntry renders for one
 // name. No code here reads a field of its own: the whole entry is passed as
 // text, and SystemEncodeGlyphCodes rewrites it in place into u16 glyph codes
-// (see the parked func_801CBA4C in src/menu/main/misc3.c).
+// (see the parked MenuBuildSaveData in src/menu/main/misc3.c).
 typedef struct {
     /* 0x00 */ u32 text[5];
 } StringEntry; /* size: 0x14 */
