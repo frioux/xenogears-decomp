@@ -1447,7 +1447,7 @@ void FieldSetSpriteColorRGB(SpriteData* pSpriteData, u_char* pColor) {
     }
 }
 
-// The gear model record g_FieldActorModelPointers holds and the placement record
+// The gear model record g_LibGearModels holds and the placement record
 // at +0x4, as far as FieldRenderActorSprites writes them.
 typedef struct {
     /* 0x00 */ u8 unk0[0x56];
@@ -1471,7 +1471,7 @@ typedef struct {
     /* 0x60 */ s16 y;
 } FieldGearModel;
 
-extern FieldGearModel* g_FieldActorModelPointers[];
+extern FieldGearModel* g_LibGearModels[];
 extern int FieldGetCameraDirection(void);
 extern void SpriteSetColor(SpriteData* pSpriteData, u8 red, u8 green, u8 blue);
 extern void SpriteDrawFrame(SpriteData* pSpriteData, void* pOt);
@@ -1657,24 +1657,24 @@ void FieldRenderActorSprites(u_long* pOt, s32 renderContextIndex) {
             }
             if (!(pData->scriptFlags.flags & 0x10000) && !(pData->curWalkmeshTriMaterial & 0x200002) &&
                 !(pData->flags & 0x800)) {
-                g_FieldActorModelPointers[gearIndex]->flags &= ~1;
+                g_LibGearModels[gearIndex]->flags &= ~1;
             } else {
-                g_FieldActorModelPointers[gearIndex]->flags |= 1;
+                g_LibGearModels[gearIndex]->flags |= 1;
             }
             if (!(status & 0x20)) {
-                g_FieldActorModelPointers[gearIndex]->visible = 1;
+                g_LibGearModels[gearIndex]->visible = 1;
             } else {
-                g_FieldActorModelPointers[gearIndex]->visible = 0;
+                g_LibGearModels[gearIndex]->visible = 0;
             }
             if (!(pData->flags & 0x20000)) {
-                g_FieldActorModelPointers[gearIndex]->pPlacement->rotationY = pData->rotation.vz + 0xC00;
+                g_LibGearModels[gearIndex]->pPlacement->rotationY = pData->rotation.vz + 0xC00;
             } else {
-                pData->rotation.vy = pData->rotation.vz = g_FieldActorModelPointers[gearIndex]->pPlacement->rotationY - 0xC00;
+                pData->rotation.vy = pData->rotation.vz = g_LibGearModels[gearIndex]->pPlacement->rotationY - 0xC00;
             }
-            g_FieldActorModelPointers[gearIndex]->scale = ((s16)pData->scaleX * g_FieldState.modelSlotScales[gearIndex]) >> 12;
-            g_FieldActorModelPointers[gearIndex]->y = pData->position.vy >> 16;
-            g_FieldActorModelPointers[gearIndex]->pPlacement->x = pData->position.vx >> 16;
-            g_FieldActorModelPointers[gearIndex]->pPlacement->z = pData->position.vz >> 16;
+            g_LibGearModels[gearIndex]->scale = ((s16)pData->scaleX * g_FieldState.modelSlotScales[gearIndex]) >> 12;
+            g_LibGearModels[gearIndex]->y = pData->position.vy >> 16;
+            g_LibGearModels[gearIndex]->pPlacement->x = pData->position.vx >> 16;
+            g_LibGearModels[gearIndex]->pPlacement->z = pData->position.vz >> 16;
             pData->flags &= ~0x200;
             gearIndex++;
         }

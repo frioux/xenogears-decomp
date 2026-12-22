@@ -582,7 +582,7 @@ int FieldActorTestMaterialScriptMask(ActorData* pActor) {
 
 // The pointer array of model records this unit's step blocks index; only
 // field/main/main.c had it declared in a header-less place, so declare it here.
-extern void* g_FieldActorModelPointers[];
+extern void* g_LibGearModels[];
 
 // Retail merges this function's two "step = 0" copies into one out-of-line block
 // placed after the model arm, so the zero case has to be written as the outer
@@ -625,8 +625,8 @@ void FieldSetSpriteStepFromAngle(SpriteData* pSprite, s16 angle, FieldActor* pAc
             } else {
                 u_int modelSlot = pActor->pActorData->flags12C_0xE;
 
-                pSprite->step.x = -((s32*)g_FieldActorModelPointers[modelSlot])[0x128 / 4] << 16;
-                pSprite->step.z = -((s32*)g_FieldActorModelPointers[modelSlot])[0x130 / 4] << 16;
+                pSprite->step.x = -((s32*)g_LibGearModels[modelSlot])[0x128 / 4] << 16;
+                pSprite->step.z = -((s32*)g_LibGearModels[modelSlot])[0x130 / 4] << 16;
             }
         } else {
             pSprite->step.x = 0;
@@ -921,9 +921,9 @@ void FieldUpdateActorExternalMovement(int actorIndex, FieldActor* pFieldActor, A
     }
 
     if ((pActor->flags & 0x22000) == 0x22000) {
-        pActor->move.vx -= (((s32*)g_FieldActorModelPointers[g_FieldActorModelPointerIndex])[0x128 / 4] << 16) /
+        pActor->move.vx -= (((s32*)g_LibGearModels[g_FieldActorModelPointerIndex])[0x128 / 4] << 16) /
             pActor->moveSpeed << 8;
-        pActor->move.vz -= (((s32*)g_FieldActorModelPointers[g_FieldActorModelPointerIndex])[0x130 / 4] << 16) /
+        pActor->move.vz -= (((s32*)g_LibGearModels[g_FieldActorModelPointerIndex])[0x130 / 4] << 16) /
             pActor->moveSpeed << 8;
         g_FieldActorModelPointerIndex++;
     }

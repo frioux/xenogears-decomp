@@ -1183,7 +1183,7 @@ void FieldScriptVMHandlerStepStream(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
-// The model record g_FieldActorModelPointers holds and the placement record it
+// The model record g_LibGearModels holds and the placement record it
 // points at from +0x4. This unit only touches the scale, the y and the two x/z
 // words.
 typedef struct {
@@ -1204,7 +1204,7 @@ typedef struct {
     /* 0x60 */ s16 y;
 } FieldActorModel;
 
-extern FieldActorModel* g_FieldActorModelPointers[];
+extern FieldActorModel* g_LibGearModels[];
 extern void LibGearFreeModel(int modelIndex);
 
 void FieldScriptVMHandlerReleaseActorModel(void) {
@@ -1216,7 +1216,7 @@ void FieldScriptVMHandlerReleaseActorModel(void) {
     pActor->flags &= ~0x2000;
     switch (SCRIPT_READ_U8_REL(1)) {
         case 0:
-            g_FieldActorModelPointers[nModelIndex]->visible = 0;
+            g_LibGearModels[nModelIndex]->visible = 0;
             g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
             break;
         case 1:
@@ -1265,7 +1265,7 @@ void FieldScriptVMHandlerUpdateActorModelSlot(void) {
 
     switch (SCRIPT_READ_U8_REL(1)) {
         case 0:
-            g_FieldActorModelPointers[nSlot]->visible = 0;
+            g_LibGearModels[nSlot]->visible = 0;
             g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
             break;
 
@@ -1294,7 +1294,7 @@ void FieldScriptVMHandlerUpdateActorModelSlot(void) {
                 LibGearCreateModel(nSlot, 0, g_FieldActorModelSlotDataBuffers[nSlot], g_FieldActorModelSlotSpriteBuffers[nSlot],
                     (s16)(0x240 - (nOffset << 6)), 0x100, 0,
                     (s16)(nSlot + 0xFC), &g_FieldState.modelSlotVectors[nSlot]);
-                g_FieldState.modelSlotScales[nSlot] = g_FieldActorModelPointers[nSlot]->scale;
+                g_FieldState.modelSlotScales[nSlot] = g_LibGearModels[nSlot]->scale;
                 HeapFree((void*)g_FieldActorModelSlotSpriteBuffers[nSlot]);
 
                 pSpriteActor = g_FieldScriptVMCurActor;
@@ -1302,13 +1302,13 @@ void FieldScriptVMHandlerUpdateActorModelSlot(void) {
                 pSpriteActor->flags |= 0x2000;
                 nScale = (s16)pSpriteActor->scaleX;
                 pPosition = (s16*)&pSpriteActor->position;
-                g_FieldActorModelPointers[nSlot]->scale = (nScale * 5) >> 6;
+                g_LibGearModels[nSlot]->scale = (nScale * 5) >> 6;
                 // The y is a fixed-point half-word: an int local keeps the sign-extending load.
-                pModel = g_FieldActorModelPointers[nSlot];
+                pModel = g_LibGearModels[nSlot];
                 nPositionY = pPosition[3];
                 pModel->y = nPositionY;
-                g_FieldActorModelPointers[nSlot]->pPlacement->x = pPosition[1];
-                g_FieldActorModelPointers[nSlot]->pPlacement->z = pPosition[5];
+                g_LibGearModels[nSlot]->pPlacement->x = pPosition[1];
+                g_LibGearModels[nSlot]->pPlacement->z = pPosition[5];
             } else {
                 g_FieldScriptVMCurActor->scriptInstructionPointer--;
             }

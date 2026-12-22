@@ -166,7 +166,7 @@ void FieldStartObjectModelStream(void) {
 }
 
 extern s32* D_801E8644;
-extern void* g_FieldActorModelPointers[];
+extern void* g_LibGearModels[];
 
 extern void FieldRenderSyncAndFlush(void);
 extern void LibGearInitialize(s16 arg0);
@@ -193,7 +193,7 @@ void FieldCreateStreamedObjectModels(void) {
                           (s16)(0x240 - (i + g_FieldActorModelSpriteRow[i]) * 0x40), 0x100, 0,
                           (s16)(i + 0xFC), pVector);
             HeapFree((void*)g_FieldActorModelSlotSpriteBuffers[i]);
-            g_FieldState.modelSlotScales[i] = *(s16*)((u8*)g_FieldActorModelPointers[i] + 0x1C);
+            g_FieldState.modelSlotScales[i] = *(s16*)((u8*)g_LibGearModels[i] + 0x1C);
         }
         HeapChangeCurrentUser(8, NULL);
     }
