@@ -369,89 +369,15 @@ extern s32 WorldMapAddFileLoadRequest(s32 x, s32 y, s32 z, s32 w);
 extern s32 WorldMapSubmitCdRequests(void);
 extern s32 WorldMapSubmitFileLoads(void);
 
-/* 97.46% re-measured this round - 1644 bytes (retail's exact size), 411 insns, 138
-//    differing lines. Un-parked, diffed and re-parked unchanged: the body below IS the
-//    97.46 one, and everything it earns still holds (free pass and all four nest bodies
-//    match instruction for instruction; the prologue, its save order and the epilogue
-//    match too, so the saved set is retail's ten).
-//    NAMED RESIDUAL, two allocator hand-outs, no structural difference left:
-//    (1) the tile-id walk index. -da/-dl on this body names it pseudo 78: 20 refs across
-//        24 insns, dies in 4 places, NO call crossed, and global.c gives it a preference
-//        for $v0, so it lands in $v0 in all eight places (li/sll pairs). Retail keeps the
-//        same value in $s0 even though its live range is three instructions and it is dead
-//        before the first loop call, which only a call-crossing or block-spanning allocno
-//        reaches - and every spelling that makes it span one changes the instruction count
-//        (assigning it above the ArchiveDecodeSector call: 409 insns / 1636 bytes, round
-//        405). -dg this round: 40 allocnos, hard regs 2-8 and 16-23 + 30, one spill of $t0,
-//        so the register file is retail's exactly.
-//    (2) the two 4-iteration corner loops are a 4-cycle of the same four saved registers:
-//        retail (s0,s1,s3,s4) = (cellPointers+id pointer, cornerIndices base, hasSector,
-//        id), ours (id, pointer, cornerIndices base, hasSector); ours also hoists the
-//        tileIds base into s6 (where our 'loaded' just died) where retail re-forms it
-//        through $at each iteration. Same instructions, permuted registers.
-//    MEASURED AND REJECTED, do not repeat: 'grid[idx++]' 413 insns / 1652 bytes 95.92;
-//    u32 idx and a separate stride-9 index variable both byte-identical; sharing i
-//    between the free pass and the nests 96.90; a separate id variable in a corner loop
-//    414 insns 92.86; declaration order of the loop locals changes nothing; presets cdk
-//    85.85, -O3 96.96, -G0 and 2.6.0 do not compile. Unit flags are right.
-//    NEXT LEVER if anyone retries: the $v0 *preference* on pseudo 78, not the allocator
-//    order - identify what gives it that preference (it is the only preferred allocno in
-//    the second half) and remove the source shape that creates it; a permuter run is
-//    pointless while the instruction stream is exact.
-// */
-// ROUND 557 re-measure (park lane): 97.46% / 1644 bytes (retail's exact size) / 411 insns / 138 differing lines, identical to every note above; un-parked, diffed and re-parked unchanged. NEW evidence this round from cc1 -da -dumpbase: the walk index is pseudo 78 with '78 preferences: 2' - gcc gives it a hard-reg preference for $v0, the only preferred allocno in the second half, and its conflict set does NOT contain 16, so $s0 is free and it is the preference (not the conflicts) that pins $v0. Verified instruction by instruction: the second corner loop (file-load path) is instruction-identical to retail apart from registers (both re-form the tileIds address per iteration as lui at, addu at,at,v0, lh reg,lo(at)); the only NON-register delta left is the first corner loop (CD path), where our body hoists the g_WorldMapGridTileIds base into s6 (lui+addiu in the preheader, addu inside) and retail re-forms it through $at per iteration. Two scored runs this round, no new best, STOP RULE. NEXT handle: the $v0 preference on pseudo 78 (in gcc 2.7.2 a hard-reg preference comes from a copy between the pseudo and a hard register; nothing in this body visibly copies $2, so the source shape that creates it is the thing to find) plus that first-loop address hoist.
-// ROUND 641 (park lane): re-measured 97.46% / 1644 bytes = retail's exact size / 411-411 insns / 138 differing lines, then TWO source splits of retail's own register fingerprint were measured and BOTH compile BYTE-IDENTICALLY (same 138 lines), so this is the ordered-allocno tie the notes above describe, not a missing variable:
-//  (a) the corner loops' id is a separate local (`cellId`, nests keep `id`) - retail's corner-loop id sits in $s4 while its nest id sits in $s0, which one shared allocno cannot produce: no change;
-//  (b) hasImage/hasSector declared per branch (retail: CD path $s5/$s3, file path $s3/$s1 - four allocnos, not two): no change either.
-// The reference can now be read off retail exactly, if anyone retries: nests are ours instruction for instruction except idx ($v0 vs $s0); corner loops are rotated by one saved register (ours s0=id s1=ptr s3=cornerIndices s4=hasSector s6=tileIds base, retail s0=ptr s1=cornerIndices s4=id s3=hasSector and the tileIds base re-formed through $at). Retail has THREE free saved regs (s6/s7/s8) in that loop and still re-forms the symbol base, so the hoist we get into $s6 is not register pressure - it is reload forming a SYMBOL_REF+reg address, which is the only non-register delta left in the whole body.
-// ROUND 607 re-measure (park lane): 97.46% / 1644 bytes (retail's exact size) / 411 insns / 138 differing lines, unchanged. One fresh -dl/-dg read CLOSES the $v0-preference handle from round 557: `.lreg` prints `Register 78 used 20 times across 24 insns; dies in 4 places` with NO `in block N`, so 78 is a GLOBAL allocno (not a local-alloc qty) - and its conflict set is only pseudos plus $sp/$29 and $64/$65/$66, i.e. it has ZERO conflicts with $2-$7, so nothing forces it out of a caller-saved register and the $2 preference decides. That inverts the retail reading: retail's index sits in $s0 BECAUSE at its `li` sites all six caller-saved registers are taken by conflicting allocnos, ours has none of those conflicts, so the knob is a conflict-set difference and not the preference itself. The whole hand-out is otherwise monotone and `Spilling reg 8` is the same single $t0 spill the note above records. Two scored runs, no new best, STOP RULE; below 99% so no permuter.
-// ROUND 642 (redo lane): base park re-measured 97.46 / 1644 / 411 / 138 lines, then a NEW BEST 98.11% /
-// 1640 bytes / 410 insns / 107 differing lines from the CD-path corner loop only - and that body is ONE
-// INSTRUCTION SHORT of retail's 411, so it is a reading aid, not a candidate: the parked body below is a
-// `k = 0; if (k < 4) { cdCorner: ... k++; if (k < 4) goto cdCorner; }` goto loop with an explicit
-// `u16* pCorner` walk. Two effects, both retail's: loop.c no longer hoists the g_WorldMapGridTileIds base
-// out of that loop (retail re-forms it through $at per iteration - the round-557/607/641 "only
-// non-register delta"), and it no longer strength-reduces the corner-array index.
-// MEASURED THIS ROUND, all scored, in address order of the change:
-//   both corner loops `for` (= the round-641 park, no pCorner): 97.46 / 1644 / 411 / 138 rows;
-//   CD goto + index form (no pCorner): 97.75 / 1644 / 411 / 130 rows - THE BEST SIZE-CORRECT BODY (retail's
-//     exact 1644 bytes): delete the `u16* pCorner` local, `pCorner = ...` and `pCorner++`, and spell the
-//     read `g_WorldMapGridTileIds.grid[g_WorldMapGridCornerTileIndices[k]]` again;
-//   CD goto + pCorner walk (the park): 98.11 / 1640 / 410 - 1 insn short;
-//   the same with `s16* pCorner`: 97.54 / 1640 / 410 (the `lh` spelling loses a row, so the array wants the
-//     unsigned pointer even though it is declared s16[]);
-//   CD goto + file loop goto (BOTH index form, no pCorner): 97.17 / 1648 / 412;
-//   CD pCorner walk + file loop goto = retail's exact asymmetry at retail's exact size (411 / 1644):
-//     97.52 / 188 rows - the file loop's goto re-allocates the whole function (the prologue and the
-//     free-pass loop move), so retail's asymmetry is not reachable from any source shape tried.
-// THE 4 BYTES ARE THE FILE-PATH CORNER LOOP'S PREHEADER, and that is the handle for the next lane: with a
-// `for` there, gcc strength-reduces it (`lui s3; addiu s3` + `addiu s3,s3,2` in the back-branch slot) where
-// retail has the plain INDEX form (`sll v0,s2,0x1; lui at; addu at,at,v0; lh v0,0(at)`); every spelling that
-// produces retail's index form there either leaves the function one instruction short or perturbs the
-// allocation. Everything else in the body (the nests, the free pass, the prologue, the tail) still matches
-// instruction for instruction apart from the idx-in-$v0 hand-out of rounds 557/607.
-// PARKED at the best SIZE-CORRECT body: 97.75% / 1644 bytes = retail's exact .size / 411-411 insns / 130 differing lines.
-// ROUND 664 (park lane) re-measured the round-642 park (CD goto + pCorner walk) at 98.11% / 1640 / 410 and
-// then measured FOUR more shapes on this body; the park below is now the CD-goto + INDEX form (no pCorner),
-// which is the only >=97.75 body that can LINK (the 98.11 one is one instruction short of retail, so it is a
-// reading aid, not a candidate). All four runs this round, in order, every one a full diff:
-//   corner fetched into a u16 local then indexed (file loop): 97.29 / 1640 / 410 - same size, register map rotates;
-//   BOTH corner loops for + index (the round-641 park): 97.46 / 1644 / 411 / 138 rows;
-//   BOTH corner loops pCorner walks (CD goto, file for): 96.08 / 1648 / 412 - the file loop's preheader gains
-//     lui+addiu and the loop body loses retail's sll, so 4 bytes over and the map rotates (untried before);
-//   CD goto + index (this park): 97.75 / 1644 / 411 / 130 rows - reproduces the round-642 number exactly.
-// WHAT IS STILL OPEN, unchanged from rounds 557/607/641/642 and now confirmed twice: (1) the nest walk index
-// in $v0 where retail has $s0 (pseudo 78, a global allocno with no conflict on $2-$7 and a $v0 hard-reg
-// preference - a conflict-set difference, not a preference to remove); (2) the file-path corner loop: retail
-// keeps the plain INDEX form there (sll in the bnez slot + lui $at/addu/lh in the body, no preheader hoist),
-// which is what a goto back edge gives - but with a goto there the loop also loses retail's rotation and the
-// function comes out at 412, and with a for loop.c strength-reduces the corner base into a saved register
-// (this park is that file loop: the CD loop is a goto, the file loop is a for). Getting loop.c to decline the
-// reduction while keeping the rotation is the remaining handle; nothing in the source spelling tried so far
-// (index vs pointer, goto vs for vs both, s16* vs u16*, separate local) separates the two.
-// ROUND 706 (park lane) re-measured 97.75 / 1644 bytes = retail's exact .size / 411-411 insns / 130 differing lines, correct code, and CLOSED the shape grid: the 130 rows are exactly three groups and nothing else. (1) EIGHT rows, the nest walk index: retail keeps it in s0 at all four entries (li s0,1 / li s0,73 / li s0,9 / li s0,17 then sll v0,s0,1) and this body has the same single allocno in v0 (li v0,N / sll v0,v0,N); id and the cellPointers element address are in s0/s1 in BOTH bodies, so that hand-out is the whole nest residual. (2) The CD corner loop: retail walks cornerIndices with a pointer biv in s1 (lui/addiu in the preheader, lh v0,0(s1), addiu s1,s1,2 in the bnez slot) and re-forms the tileIds base through lui at/addu at,at,v0/lh %lo(at); this body (goto + index) has the index form there. (3) The file corner loop is the mirror: retail is the INDEX form (sll v0,s2,1 in the preheader AND duplicated in the bnez slot, lui at/addu at,at,v0/lh per iteration, no pointer) while this body's for loop is strength-reduced to a pointer biv (lui/addiu in the preheader, lh v0,0(s3), addiu s3,s3,2 in the slot). Everything else - prologue, save order, free pass, both nest pairs, both div expansions, the tail - is instruction for instruction retail's at retail's size. NEW THIS ROUND, the one shape the round-642/664 grids did not have: CD loop as a for (so loop.c reduces it, retail's shape) PLUS file loop as a goto+index = 97.70 / 1648 bytes / 412-412 insns / 139 rows - ONE INSTRUCTION OVER retail, and the extra is not the file loop's entry test but the tileIds base: with the CD loop under loop.c the reduction drags lui s6/addiu s6 into the preheader and the body reads addu v0,v0,s6 + lh s0,0(v0), where retail re-forms the base through at. So retail has the corner-array reduction WITHOUT the tileIds hoist in the CD loop, a split no for/goto/pointer spelling of this body reached (this also re-reads round 642's 98.11 CD-pCorner body: its 1640 comes from losing that same hoist plus a preheader insn). Not retried, per the notes above: the CD-pCorner 1640/98.11 body (unlinkable), both-goto 1648, CD pCorner + file goto 1644/188 rows, preset grid cdk 75.72 / 2.6.0 does not compile / -O3 = -O2. Below 99 percent so no permuter run per the lane brief.
-// ROUND 715 (redo lane): re-measured 97.75% / 1644 bytes = retail's exact .size / 411-411 insns / 130 differing lines, correct code, unchanged. ONE NEW AXIS MEASURED AND CLOSED - the nest walk index allocno: splitting the single `idx` into four per-loop variables (idxA..idxD, disjoint live ranges, one per nest loop) is BYTE-IDENTICAL to the park (97.75 / 1644 / 411 / 130 rows), so gcc unified the four allocnos and the round-607 read stands: the tie is not the variable's whole-function live range. Read the tie off the emitted code instead: retail's `sll v0,s0,0x1` is NOT in place while this body's is `sll v0,v0,0x1`, i.e. idx dies in that shift in BOTH bodies (retail reduces grid[idx] to `addiu s3,s3,2` exactly as this body does) and only the register hand-out differs - so the knob is combine_regs' tie on a dying block-local qty, not the source spelling of the index. Two scored runs this round (baseline + the split), no new best; the remaining 130 rows are the three groups round 706 names (8 idx rows, the CD corner loop, the file corner loop). Not retried, all measured in rounds 642/664/706: for/goto/pointer combos, both-for-index (138 rows), CD-pCorner+file-goto (188 rows), preset grid cdk 75.72 / 2.6.0 does not compile / -O3 = -O2. Park is honest.
-// ROUND 741 (park lane): re-measured 97.75% / 1644 bytes = retail's exact .size / 411-411 insns / 130 differing lines, correct code, unchanged. ONE NEW AXIS MEASURED AND CLOSED - the do-while BARRIER lever on the round-706 (CD-loop-as-for + file-loop-as-goto) body, whose only defect is the tileIds base hoist: wrapping the CD corner fetch (`id = g_WorldMapGridTileIds.grid[g_WorldMapGridCornerTileIndices[k]];`) in a one-iteration do-while measures 97.60 / 1648 / 412-412 / 153 rows - the block split does NOT stop loop.c hoisting `lui s6,%hi(g_WorldMapGridTileIds)` into the preheader (still 4 bytes over retail), so a 411-instruction body with retail's CD reduction AND retail's file index form is not reachable through the barrier either. Two scored runs this round (baseline + the barrier), no new best. Park is honest.
+// Frees the tile images that left the grid, then queues loads for the cells that entered it,
+// from the CD or from files.
+// PARKED at 97.75% (objdiff), 1644 bytes / 411 insns = retail's size, XenoWorldMap, 130 differing
+// rows in three groups: (1) the load nests' walk index sits in v0 where retail has s0; (2) the
+// CD-path corner loop (goto + index here) is a pointer walk of cornerIndices in retail, with the
+// tileIds base still re-formed through at; (3) the file-path corner loop (for) is strength-reduced
+// here but indexed in retail. Ruled out: for/goto/while/pointer mixes of the two corner loops,
+// split idx locals, unsigned/short idx, idx set in the for-init, up-counting loops, a do-while
+// barrier, other presets.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_80098CC0);
 #else
