@@ -19,8 +19,17 @@ ask has stopped working.
 
 - **Do not ask questions and do not wait for approval.** Where this file does not settle
   a choice, take the option that is easiest to undo, say so in the tracker row, carry on.
-- **A finished round is followed by the next round.** Never end on a summary or an offer
-  of options.
+- **A finished round is followed by the next round, while rounds still match.** Never end
+  on an offer of options.
+- **Stop when the yield is at the floor.** After each round count the matches of the last
+  five tracker rows. If they total zero, or `next_round.py --stats` shows no eligible entry
+  in any matching class, do not start another round and do not fill the time with audit,
+  marker, const, name or field rounds: rounds 768-778 did exactly that for eleven rounds and
+  bought nothing a matcher needed. Instead write `~/xw/loop-stopped` (three lines: the
+  round, the five rows' totals, the `--stats` eligible line), add a tracker row saying so,
+  commit, push, and end the session. `pi_loop.sh` will not start another session while
+  that file exists; the operator deletes it after changing something (a new tool, a new
+  model, newly opened stubs).
 - **A blocker closes one path, not the session.** Diagnose it, work around it or revert
   that piece, note it, move on. If `make check` cannot be made green, restore the last
   green commit's version of the offending files and go on from there.
@@ -48,36 +57,43 @@ to end first.
 
 Count stubs with exactly that grep.
 
-## Where the project is (measured at round 387, 2026-11-21)
+## Where the project is
 
-3,687 of 4,601 functions matched (80%) but only 52% of the code bytes: what is left is
-757 stubs, 661 KB, and it is the large and the stubborn.
+Do not trust a number written in this file; measure:
 
-- **507 are parked** (an earlier body kept beside the stub, 362 KB). 135 sit at 97%+, 48 at
-  99.5%+; nearly every one of those names a register-allocation residual.
-- **250 were never written** (299 KB): 71 tiny SDK/handwritten ones, 98 of 350+
-  instructions (11 above 1,000).
-- **`config/not_c.tsv` lists what can never be C.** splat's `Handwritten function`
-  marker is not on that list: it only means the function uses the GTE.
-- The rate fell from 3.5 matches/hour (rounds 200-250) to 2.0 (350-387). Three measured
-  causes, and this file is organised around removing them:
-  1. **Lanes sat idle ~40% of every round** and target picking cost a median 4.4 minutes
-     per round. Fixed by the rolling queue and `next_round.py`.
-  2. **41% of lane time came after the lane's last improvement**; lanes over 20 minutes
-     yielded 0.6 matches/hour against 18 for lanes under 10. Fixed by the worker stop
-     rule (now in `brief.js`): a lane that stalls parks honestly and ends, and the queue
-     refills the slot. Short lanes and a long queue is the shape; do not lengthen
-     `minutes` to "give a worker room".
-  3. **A third of recent rounds were quality rounds with zero matches.** Quality work now
-     runs beside matching lanes, not instead of them (see "Quality lanes").
-- Two sources of matches nobody was using, both now tools that every worker is told to
-  run before writing a body:
-  - **Twins.** 35 stubs are near-copies of an already-matched function (12 near-exact,
-    several parked at 65-87% with notes that never mention the twin), and ~60 more sit in
-    stub-stub families where one match solves the rest. `tools/scripts/twin_for.py`.
-  - **First drafts.** Workers hand-transcribed disassembly. `tools/scripts/m2c_draft.sh
-    <unit> <Func>` prints an m2c draft with the unit's types in one second (m2c lives in
-    the gitignored `tools/m2c/`, which travels with every clone).
+    grep -rho 'INCLUDE_ASM(' src --include=*.c | wc -l   # stubs left
+    python3 tools/rounds/next_round.py --stats           # the pool by class, and what is excluded
+    awk -F'\t' 'NR>1 && $5>=99' reports/parks.tsv | wc -l   # parks at 99%+
+    tools/rounds/permute_sweep.py --report               # permuter leads waiting for an apply lane
+
+What is left is the large and the stubborn: about 440 stubs holding roughly 420 KB.
+
+- **About 310 are parks**: a near-miss body compiled under `NON_MATCHING` beside its stub.
+  `make parks` compiles and scores every one into `reports/parks.tsv`, which is the only
+  source of a park's percentage and size. A percentage in a prose note is history. About
+  190 parks are at retail's exact size; nearly every one of those names a
+  register-allocation residual, which is permuter work before it is lane work.
+- **About 130 were never written.** Most are reachable: the planner excludes a stub only
+  for a per-function reason it prints in `--stats`.
+- **`config/not_c.tsv` lists what can never be C** (hand-written assembly, SDK thunks,
+  padding), decided from the instructions by `tools/scripts/not_c.py`. splat's
+  `Handwritten function` marker is not evidence: it only means the function uses the GTE.
+- **"Cannot be C" has been wrong three times**, each time for a whole class that then sat
+  untouched for hundreds of rounds: GTE functions (the marker), stack switches (they are the
+  `SetTempStack`/`ResetTempStack` macro pair in `include/system/temp_stack.h`), and
+  "finished" directories (most of `system/model`'s remaining stubs are ordinary C). Before
+  adding an exclusion to the planner, find a matched function with the same feature; if
+  one exists the class is not closed.
+- **Configuration is yours, not a lane's.** A stub blocked by rodata ownership, a jump
+  table two units share, or a function hiding in an `asm` segment needs a yaml edit or a
+  unit split (`own_rodata.py`, `split_unit.py`, AGENTS.md section 5). Do it yourself with
+  no clones out, `make check`, commit; do not write a `DECISION:` line and move on.
+- Lanes are short: a lane that stalls parks honestly and ends, and the queue refills the
+  slot. Lanes over 20 minutes yielded 0.6 matches/hour against 18 for lanes under 10, so
+  do not lengthen `minutes` to "give a worker room".
+- Every worker runs two tools before writing a body: `tools/scripts/twin_for.py` (a
+  matched near-copy to port) and `tools/scripts/m2c_draft.sh <unit> <Func>` (a first
+  draft with the unit's types).
 
 ## The round
 
@@ -165,19 +181,21 @@ reached 84 KB and the tracker 1 MB.
 ### Reading the yield
 
 Every third round, read `python3 tools/rounds/next_round.py --stats` and the last three
-rows. **Rounds 617-623 measured the two bands apart:** 23 lanes on 96%+ parks produced one
-match, while four hand-built `redo` lanes on the lowest-percentage long-idle parks
-(80-86%) produced no match but moved 7.5 points and two mechanisms. So about one round in
-three should be hand-built with `--brief-file` on the low band (`redo` procedure: re-measure,
-fresh `m2c_draft.sh`, `twin_for.py`) rather than taken from the planner's 99%-first sort. Per class, over its last 20 lanes: under 0.1 matches per lane means that class is
-at its floor for now - pass `--kind` to the planner to leave it out for ten rounds and
-say so. Never run a round with no matching lanes while any class has eligible entries.
-When every class is exhausted or cooling down there is no `big` rescue: measured at round 673, ALL 8
-`big` stubs and ALL 90 `fresh` ones are excluded outright (4 handwritten - one 3186 instructions - 3
-`jtbl-not-owned`, 1 finished, 9 stack-switch, 7 `insn-after-size`, 2 jtbl, 1 literal-address), so the
-299 KB never-written figure is unreachable by C, not merely cooling. What is left is the park/redo band
-(~240 stubs) cycling through the 8-round cooldown, 8-15 lanes a round; spend the free lanes on quality
-work (const/name/field rounds) rather than hunting for a class that has entries.
+rows. Per class, over its last 20 lanes: under 0.1 matches per lane means that class is at
+its floor for now - pass `--kind` to the planner to leave it out for ten rounds and say so.
+
+- **The 96%+ park band is permuter work first.** Rounds 617-623 and 674-678 spent 63 lanes
+  there for one match. Before briefing such a park, look for its row in
+  `tools/rounds/permute_sweep.py --report`: a ZERO or BETTER row goes out as a
+  `permute-brief.js` apply lane; a NONE row after a long run (15+ minutes, tens of
+  thousands of iterations) means a lane needs a new idea, not another reading.
+- **The low band is where a lane pays.** A park under 95% is structurally wrong somewhere
+  and one insight jumps it; hand-build about one round in three with `--brief-file` on the
+  lowest-percentage long-idle parks (`redo` procedure: re-measure with `diff_func.sh`,
+  fresh `m2c_draft.sh`, `twin_for.py`).
+- Never run a round with no matching lanes while any class has eligible entries, and when
+  none has, stop (see "The operator is mostly absent"): quality lanes run beside matching
+  lanes, never instead of them.
 
 ## Second opinions: another model for stuck parks
 
