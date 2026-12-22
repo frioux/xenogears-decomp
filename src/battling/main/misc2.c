@@ -2,6 +2,7 @@
 #include "psyq/libgte.h"
 #include "psyq/gtemac.h"
 #include "psyq/inline_c.h"
+#include "psyq/rand.h"
 
 /* Entries of the effect context BattleEffectInitContext allocates. */
 #define BATTLE_EFFECT_ENTRY_COUNT 96
@@ -129,7 +130,7 @@ typedef struct {
     /* 0x31 */ u8 scale;
     /* 0x32 */ u8 drawKind;
     /* 0x33 */ u8 mode;
-    /* 0x34 */ u8 pad34[0x4];
+    /* 0x34 */ s32 distance; // to the target's mid position
     /* 0x38 */ s32 key;
     /* 0x3C */ s16 percent;
     /* 0x3E */ s16 dirWeight;
@@ -173,13 +174,19 @@ struct Actor {
     /* 0x644 */ u32 gaugePercent;
     /* 0x648 */ u8 pad648[0x4];
     /* 0x64C */ BattleEffectSlot effectSlots[8];
-    /* 0x86C */ u8 pad86C[0x98];
+    /* 0x86C */ u8 pad86C[0x88];
+    /* 0x8F4 */ s32 nearestEffectDistance;
+    /* 0x8F8 */ BattleEffectSlot *pNearestEffect;
+    /* 0x8FC */ u8 *pScript;
+    /* 0x900 */ s16 *pModelScriptOffsets; // one script offset per model index
     /* 0x904 */ u8 *pVisiblePartIndices;
     /* 0x908 */ u8 visiblePartCount;
     /* 0x909 */ u8 typeId;
     /* 0x90A */ u8 pad90A[0x4];
     /* 0x90E */ u8 savedModelIndex;
-    /* 0x90F */ u8 pad90F[0x89];
+    /* 0x90F */ u8 pad90F[0x3D];
+    /* 0x94C */ VECTOR midPosition;
+    /* 0x95C */ u8 pad95C[0x3C];
     /* 0x998 */ s16 animFrame;
     /* 0x99A */ s16 frameDelta;
     /* 0x99C */ s16 frameLimit;
@@ -490,7 +497,141 @@ void BattleSpawnEffectSlot(VECTOR *p0, VECTOR *p1, Actor *p2, s32 arg3, s32 arg4
     pSlot->prevPos = pSlot->pos;
     pSlot->active = 1;
 }
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_80073644);
+extern s32 g_BattleDrawFlags;
+extern void BattleEffectAddLineSlot(s32, void *, s32, s32);
+extern void BattleEffectAddSlotFromVector(void *, s32);
+
+/* BattleEffectSlot.drawKind: how an effect slot is moved and drawn. */
+#define BATTLE_EFFECT_DRAW_HALF_STEPS 0
+#define BATTLE_EFFECT_DRAW_SPRITE 1
+#define BATTLE_EFFECT_DRAW_TRAIL 2
+#define BATTLE_EFFECT_DRAW_LINE_SLOT 3
+#define BATTLE_EFFECT_DRAW_FLICKER_TRAIL 4
+#define BATTLE_EFFECT_DRAW_FLICKER_LINE 5
+/* BattleEffectSlot.mode: what changes over the slot's life. */
+#define BATTLE_EFFECT_MODE_FIXED 0
+#define BATTLE_EFFECT_MODE_GROW 1
+#define BATTLE_EFFECT_MODE_HOMING 2
+#define BATTLE_EFFECT_MODE_STRAIGHT 3
+
+extern void BattleEffectSetColor(u8 *);
+extern s32 BattleGetFloorHeightAtPosition(VECTOR *, s32);
+extern s32 BattleVectorLength(VECTOR *);
+extern void BattleQueueLineQuad(VECTOR *, VECTOR *, CVECTOR *);
+
+/* Returns nothing, but retail leaves the loop's branch delay slot empty, which
+   only a non-void return type reproduces. */
+s32 func_80073644(Actor *pActor) {
+    SVECTOR step;
+    VECTOR diff;
+    SVECTOR unit;
+    CVECTOR color;
+    BattleEffectSlot *pSlot;
+    Actor *pTarget = pActor->pTarget;
+    s32 distance;
+    s32 i;
+
+    pActor->nearestEffectDistance = 0x10000;
+    BattleEffectSetColor(&pActor->effectColor);
+    for (i = 0; i < 8; i++) {
+        pSlot = &pActor->effectSlots[i];
+        if (pSlot->active) {
+            if (--pSlot->life == -1) {
+                pSlot->active = 0;
+            } else if (BattleGetFloorHeightAtPosition(&pSlot->pos, 0) < pSlot->pos.vy) {
+                pSlot->active = 0;
+                BattleEffectAddSlotFromVector(pSlot, 1);
+                continue;
+            } else {
+                pSlot->prevPos = pSlot->pos;
+                diff.vx = pTarget->midPosition.vx - pSlot->pos.vx;
+                diff.vy = pTarget->midPosition.vy - pSlot->pos.vy;
+                diff.vz = pTarget->midPosition.vz - pSlot->pos.vz;
+                distance = BattleVectorLength(&diff);
+                pSlot->distance = distance;
+                if (distance < pActor->nearestEffectDistance) {
+                    pActor->nearestEffectDistance = distance;
+                    pActor->pNearestEffect = pSlot;
+                }
+                VectorNormalS(&diff, &unit);
+                LoadAverageShort12(&unit, &pSlot->direction, pSlot->dirWeight, 0x1000 - pSlot->dirWeight,
+                                   &pSlot->direction);
+                BattleScaleSVectorGpf12(&pSlot->direction, &pSlot->velocity, pSlot->scale);
+                switch (pSlot->drawKind) {
+                case BATTLE_EFFECT_DRAW_HALF_STEPS:
+                    step.vx = pSlot->velocity.vx;
+                    step.vy = pSlot->velocity.vy;
+                    step.vz = pSlot->velocity.vz;
+                    step.vx /= 2;
+                    step.vy /= 2;
+                    step.vz /= 2;
+                    pSlot->pos.vx += step.vx;
+                    pSlot->pos.vy += step.vy;
+                    pSlot->pos.vz += step.vz;
+                    BattleEffectAddSlotFromVector(&pSlot->pos, 0xA);
+                    pSlot->pos.vx += step.vx;
+                    pSlot->pos.vy += step.vy;
+                    pSlot->pos.vz += step.vz;
+                    BattleEffectAddSlotFromVector(&pSlot->pos, 0xA);
+                    break;
+                case BATTLE_EFFECT_DRAW_SPRITE:
+                    pSlot->pos.vx += pSlot->velocity.vx;
+                    pSlot->pos.vy += pSlot->velocity.vy;
+                    pSlot->pos.vz += pSlot->velocity.vz;
+                    BattleEffectAddSlotFromVector(&pSlot->pos, 2);
+                    break;
+                case BATTLE_EFFECT_DRAW_TRAIL:
+                    color.r = 0xFF;
+                    color.b = 0x40;
+                    color.g = ((g_BattleDrawFlags + i) << 6) - 1;
+                    pSlot->pos.vx += pSlot->velocity.vx;
+                    pSlot->pos.vy += pSlot->velocity.vy;
+                    pSlot->pos.vz += pSlot->velocity.vz;
+                    BattleQueueLineQuad(&pSlot->prevPos, &pSlot->pos, &color);
+                    break;
+                case BATTLE_EFFECT_DRAW_LINE_SLOT:
+                    pSlot->pos.vx += pSlot->velocity.vx;
+                    pSlot->pos.vy += pSlot->velocity.vy;
+                    pSlot->pos.vz += pSlot->velocity.vz;
+                    BattleEffectAddLineSlot((pActor->flags >> 27) & 1, &pSlot->pos, pSlot->key, 2);
+                    break;
+                case BATTLE_EFFECT_DRAW_FLICKER_TRAIL:
+                    color.r = color.g = rand() % 191 + 0x40;
+                    color.b = 0xFF;
+                    pSlot->pos.vx += pSlot->velocity.vx;
+                    pSlot->pos.vy += pSlot->velocity.vy;
+                    pSlot->pos.vz += pSlot->velocity.vz;
+                    BattleQueueLineQuad(&pSlot->prevPos, &pSlot->pos, &color);
+                    break;
+                case BATTLE_EFFECT_DRAW_FLICKER_LINE:
+                    color.r = color.g = rand() % 191 + 0x40;
+                    color.b = 0xFF;
+                    pSlot->pos.vx += pSlot->velocity.vx;
+                    pSlot->pos.vy += pSlot->velocity.vy;
+                    pSlot->pos.vz += pSlot->velocity.vz;
+                    BattleQueueLineQuad(&pSlot->prevPos, &pSlot->pos, &color);
+                    BattleEffectAddLineSlot((pActor->flags >> 27) & 1, &pSlot->pos, pSlot->key, 2);
+                    break;
+                }
+                switch (pSlot->mode) {
+                case BATTLE_EFFECT_MODE_FIXED:
+                    break;
+                case BATTLE_EFFECT_MODE_GROW:
+                    if (pSlot->scale < 0x70) {
+                        pSlot->scale += 0x10;
+                    }
+                    break;
+                case BATTLE_EFFECT_MODE_HOMING:
+                    pSlot->dirWeight = 0x600 - pSlot->life * 0x30;
+                    break;
+                case BATTLE_EFFECT_MODE_STRAIGHT:
+                    pSlot->dirWeight = 0;
+                    break;
+                }
+            }
+        }
+    }
+}
 
 void BattleTransformEntryVertex(Actor *p0, s32 arg1, s32 arg2, VECTOR *pOut) {
     BattlePart *pEntry = p0->pModelLink->pModel->pParts[arg1];
@@ -1082,7 +1223,112 @@ search:
 
 INCLUDE_RODATA("asm/battling/nonmatchings/main/misc2", D_8006FC10);
 
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_80074678);
+/* One step of a part's script timeline: the entry at offset is active from
+   frame start to frame end. A start of 0xFF ends the list. */
+typedef struct {
+    /* 0x0 */ u8 start;
+    /* 0x1 */ u8 end;
+    /* 0x2 */ s16 offset;
+} BattleScriptStep; // Size: 0x4
+
+#define BATTLE_SCRIPT_STEP_END 0xFF
+/* First byte of the script entry a step addresses. */
+#define BATTLE_SCRIPT_ATTACK 0
+#define BATTLE_SCRIPT_SOUNDS 1
+#define BATTLE_SCRIPT_EFFECT 2
+#define BATTLE_SCRIPT_CENTER 3
+#define BATTLE_SCRIPT_SHOW_PART 4
+#define BATTLE_SCRIPT_HIDE_PART 5
+/* Effect entries spawned once per call. */
+#define BATTLE_SCRIPT_EFFECT_MAX 20
+
+extern void BattlePlaySoundEffectByIdx(Actor *, s32, u8 *, s32);
+extern void BattleActorApplyCenterPosition(Actor *);
+extern void BattleCommitSlotStates(Actor *);
+void func_80073F34(Actor *p0, u8 *p1);
+void func_800740E4(Actor *pActor, u8 *p1, s32 arg2);
+
+/* Runs the part's script timeline over count frames from frame. i holds the
+   part index, then the script offset, then the list index: separate locals
+   allocate differently from retail. */
+void func_80074678(Actor *pActor, s16 frame, s16 count) {
+    struct {
+        u8 unk0[0x10]; // retail addresses the list 0x10 into a local record
+        u8 *pSpawned[BATTLE_SCRIPT_EFFECT_MAX];
+    } work;
+    u8 soundsPlayed;
+    BattleScriptStep *pStep;
+    u8 *pEntry;
+    s32 spawnedCount; /* never initialised in the retail code */
+    s32 i;
+
+    if (count == 0) {
+        count = 1;
+    }
+    if (pActor->lastFrame != frame) {
+        pActor->lastFrame = frame;
+        i = pActor->partIndex;
+        i = pActor->pModelScriptOffsets[i];
+        if (i != 0) {
+            soundsPlayed = 0;
+            g_BattleSlotStoreCount = 0;
+            pStep = (BattleScriptStep *)(pActor->pScript + i);
+            for (count--; count != -1; count--) {
+                BattleScriptStep *p = pStep;
+
+                while (p->start != BATTLE_SCRIPT_STEP_END) {
+                    if (frame >= p->start && p->end >= frame) {
+                        pEntry = pActor->pScript + p->offset;
+                        switch (pEntry[0]) {
+                        case BATTLE_SCRIPT_ATTACK:
+                            if (frame == p->start) {
+                                pActor->flags |= 0x4000000;
+                            }
+                            func_800740E4(pActor, pEntry, (pActor->flags >> 26) & 1);
+                            if (frame == p->end) {
+                                pActor->flags &= ~0x4000000;
+                            }
+                            break;
+                        case BATTLE_SCRIPT_SOUNDS:
+                            if (!soundsPlayed) {
+                                BattlePlaySoundEffectByIdx(pActor, pEntry[2], (u8 *)pActor, 2);
+                                soundsPlayed = 1;
+                                BattlePlaySoundEffectByIdx(pActor, pEntry[3], (u8 *)pActor, 2);
+                            }
+                            break;
+                        case BATTLE_SCRIPT_EFFECT:
+                            for (i = 0; i < spawnedCount; i++) {
+                                if (work.pSpawned[i] == pEntry) {
+                                    goto spawned;
+                                }
+                            }
+                            if (spawnedCount < BATTLE_SCRIPT_EFFECT_MAX) {
+                                work.pSpawned[spawnedCount++] = pEntry;
+                                func_80073F34(pActor, pEntry);
+                            }
+                        spawned:
+                            break;
+                        case BATTLE_SCRIPT_CENTER:
+                            BattleActorApplyCenterPosition(pActor);
+                            break;
+                        case BATTLE_SCRIPT_SHOW_PART:
+                            pActor->pModelLink->pModel->pParts[pEntry[1]]->pDraw->flags |= BATTLE_PART_DRAW_VISIBLE;
+                            break;
+                        case BATTLE_SCRIPT_HIDE_PART:
+                            pActor->pModelLink->pModel->pParts[pEntry[1]]->pDraw->flags &= ~BATTLE_PART_DRAW_VISIBLE;
+                            break;
+                        default:
+                            continue;
+                        }
+                    }
+                    p++;
+                }
+                frame++;
+            }
+        }
+        BattleCommitSlotStates(pActor);
+    }
+}
 
 void BattleUpdatePartDrawFlags(Actor *p0) {
     BattlePart **pParts = p0->pModelLink->pModel->pParts;
@@ -1107,7 +1353,7 @@ void BattleUpdatePartDrawFlags(Actor *p0) {
 
 
 
-extern void func_80074678(Actor *, s32, u8);
+extern void func_80074678(Actor *, s16, s16);
 extern void BattleResetPartAnim(BattlePartAnim *);
 extern s32 func_8008B730(BattlePartAnim *, s32, s32);
 extern BattlePartMode D_80091130[];
