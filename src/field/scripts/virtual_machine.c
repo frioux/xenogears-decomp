@@ -11,6 +11,7 @@
 #include "psyq/libcd.h"
 #include "field/world.h"
 #include "field/state.h"
+#include "field/screen_effect.h"
 
 extern s32 g_FieldScriptVMScriptEndFlag;
 extern s32 g_FieldCurActorIndex; // Current actor index
@@ -835,7 +836,6 @@ extern u8 g_WorldMapSaveBlock[];
 extern u8* g_WorldMapSaveCursor;
 extern s32 g_FieldActiveActorCount;
 extern s32 g_SavedGearRide[3];
-extern u8 g_FieldScreenEffectData[];
 extern char D_8006FD9C[]; // "SAVESIZE=%d %x\n"
 extern void SpriteSaveAnimState(SpriteData* pSpriteData, void* pState);
 
@@ -852,7 +852,7 @@ void FieldRestoreStateFromSaveBlock(void) {
     g_WorldMapSaveCursor = g_WorldMapSaveBlock;
     g_FieldNumActors = g_WorldMapSaveBlock[0];
     g_WorldMapSaveCursor += 4;
-    memcpy(g_FieldScreenEffectData, g_WorldMapSaveCursor, 0x38);
+    memcpy(&g_FieldScreenEffect, g_WorldMapSaveCursor, sizeof(FieldScreenEffect));
 
     g_WorldMapSaveCursor += 0x38;
     memcpy((u8*)&g_Scene + 0xC4, g_WorldMapSaveCursor, 0x74);
@@ -966,7 +966,7 @@ void func_800A3F4C(void) {
     g_WorldMapSaveCursor = g_WorldMapSaveBlock;
     g_WorldMapSaveBlock[0] = g_FieldNumActors;
     g_WorldMapSaveCursor += 4;
-    memcpy(g_WorldMapSaveCursor, g_FieldScreenEffectData, 0x38);
+    memcpy(g_WorldMapSaveCursor, &g_FieldScreenEffect, sizeof(FieldScreenEffect));
 
     g_WorldMapSaveCursor += 0x38;
     memcpy(g_WorldMapSaveCursor, (u8*)&g_Scene + 0xC4, 0x74);

@@ -113,4 +113,17 @@ extern short g_FieldParticleActorIDs[NUM_PARTICLES];
 extern u_char g_FieldParticleStatuses[NUM_PARTICLES];
 extern ParticleBank* g_FieldParticleBanks[NUM_PARTICLES];
 
+// The particle bank the script handlers are filling in, and the settings
+// FieldScriptInitializeParticleSystem gives every bank
+typedef struct {
+    /* 0x00 */ s32 targetActor;
+    /* 0x04 */ s32 modeBits;
+    /* 0x08 */ s32 unk72; // ParticleBank::unk72
+    /* 0x0C */ s32 unk74; // ParticleBank::unk74
+    /* 0x10 */ s32 bankIndex;
+    /* 0x14 */ undefined8 unk14[0xC];
+} FieldParticleScript; // Size: 0x20
+
+extern FieldParticleScript g_FieldParticleScript;
+
 #endif

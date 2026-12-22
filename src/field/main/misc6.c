@@ -865,13 +865,6 @@ void FieldScriptVMHandlerPartyMemberInGear(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
 }
 
-// Sprite data blob (g_FieldSpriteData). This unit only uses the offset table at
-// +4; each entry is a sprite offset relative to the blob itself.
-typedef struct {
-    /* 0x0 */ s32 unk0;
-    /* 0x4 */ s32 offsets[1];
-} FieldSpriteDataBlob;
-
 extern s32 g_FieldPartyActorSlots[];
 
 // The non-void return type is required: declared void, cc1 (reorg) moves `sll

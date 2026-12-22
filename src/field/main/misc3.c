@@ -7,6 +7,7 @@
 #include "field/camera.h"
 #include "field/effects.h"
 #include "field/stream.h"
+#include "field/screen_effect.h"
 #include "main/game.h"
 #include "psyq/libgpu.h"
 #include "psyq/libgte.h"
@@ -106,8 +107,6 @@ void FieldLZSSDecompress(void* _unused, void* pCompressed, void* pDecompressed) 
 // index-first, as the original's is.
 extern void* g_FieldArchiveQueueBuffer;
 extern void* g_FieldDialogs;
-extern s16 g_FieldScreenEffectEnabled;
-extern void* g_FieldScreenEffectData;
 
 
 
@@ -182,8 +181,8 @@ void FieldFree(void) {
     HeapFree(g_FieldModelFile);
     HeapFree(g_FieldSpriteData);
 
-    if (g_FieldScreenEffectEnabled != 0) {
-        HeapFreeIfNotNull(g_FieldScreenEffectData);
+    if (g_FieldScreenEffect.isEnabled != 0) {
+        HeapFreeIfNotNull(g_FieldScreenEffect.pQuadBanks);
     }
 
     for (i = 0; i < g_FieldLineScrolls.numLineScrolls; i++) {
@@ -589,8 +588,6 @@ extern s32 g_FieldSystemMode;
 extern s32 g_FieldEntryRoutineFinished;
 extern s32 g_FieldRenderContextUseOT2;
 extern s32 g_FieldActiveActorCount;
-extern s16 g_FieldScreenEffectEnabled;
-extern void* g_FieldScreenEffectData;
 extern void* g_FieldDialogs;
 extern u8 g_GameSkinRecords[];
 
@@ -657,53 +654,6 @@ extern FieldTableQuad D_800B0DBC[];
 
 // The header pointers the renderer reads (field/main/misc4.c uses the same names)
 extern s32 D_800AFD10;
-
-// The screen effect setup record at 0x800B0080 and the parameter record at
-// 0x800B00A0 that follows it (FieldScriptSetParams80 / FieldScriptSetParamsA0
-// fill the same memory a field at a time).
-typedef struct {
-    /* 0x00 */ s16 unk0;
-    /* 0x02 */ s16 unk2;
-    /* 0x04 */ s16 unk4;
-    /* 0x06 */ s16 unk6;
-    /* 0x08 */ s16 unk8;
-    /* 0x0A */ s16 unkA;
-    /* 0x0C */ s16 unkC;
-    /* 0x0E */ s16 unkE;
-    /* 0x10 */ s32 unk10;
-    /* 0x14 */ s32 unk14;
-    /* 0x18 */ s32 unk18;
-    /* 0x1C */ s32 pad1C;
-} FieldScreenEffectConfig; // Size: 0x20
-
-
-// The argument record at 0x800B00A0 (misc.c's FieldScriptSetParamsA0 fills it a
-// field at a time; 0x9C..0x9F is the hole between the two records)
-typedef struct {
-    /* 0x00 */ u8 unk0;
-    /* 0x01 */ u8 unk1;
-    /* 0x02 */ u8 unk2;
-    /* 0x03 */ u8 unk3;
-    /* 0x04 */ u8 unk4;
-    /* 0x05 */ u8 unk5;
-    /* 0x06 */ u8 unk6;
-    /* 0x07 */ u8 unk7;
-    /* 0x08 */ u8 unk8;
-    /* 0x09 */ u8 unk9;
-    /* 0x0A */ u8 unkA;
-    /* 0x0B */ u8 unkB;
-    /* 0x0C */ s16 unkC;
-    /* 0x0E */ s16 unkE;
-    /* 0x10 */ s16 unk10;
-} FieldScreenEffectParams; // Size: 0x12
-
-// Both records are one object: retail reaches the parameters from &config.unk4.
-typedef struct {
-    /* 0x00 */ FieldScreenEffectConfig config;
-    /* 0x20 */ FieldScreenEffectParams params;
-} FieldScreenEffect;
-
-extern FieldScreenEffect g_FieldScreenEffect __asm__("g_FieldScreenEffectConfig");
 
 extern MATRIX D_800AFC30;
 
@@ -914,19 +864,19 @@ void FieldLoad(void) {
 
     g_FieldBackgroundR = g_FieldBackgroundG = g_FieldBackgroundB = 0x1E;
     g_FieldScreenEffect.config.unk4 = 0x140;
-    g_FieldScreenEffect.config.unk10 = g_FieldScreenEffect.params.unk0 =
+    g_FieldScreenEffect.config.unk10.vx = g_FieldScreenEffect.params.unk0 =
         g_FieldScreenEffect.params.unk1 = g_FieldScreenEffect.params.unk2 =
         g_FieldScreenEffect.params.unk4 = g_FieldScreenEffect.params.unk5 =
         g_FieldScreenEffect.params.unk6 = g_FieldScreenEffect.params.unk8 =
         g_FieldScreenEffect.params.unk9 = g_FieldScreenEffect.config.unkE = 0;
-    g_FieldScreenEffect.config.unk18 = 0x1000;
-    g_FieldScreenEffect.config.unk0 = g_FieldScreenEffect.config.unk2 =
-        g_FieldScreenEffect.config.unk6 = g_FieldScreenEffect.config.unk8 =
-        g_FieldScreenEffect.config.unkA = g_FieldScreenEffect.config.unkC =
+    g_FieldScreenEffect.config.unk10.vz = 0x1000;
+    g_FieldScreenEffect.config.width = g_FieldScreenEffect.config.height =
+        g_FieldScreenEffect.config.unk6 = g_FieldScreenEffect.config.clutX =
+        g_FieldScreenEffect.config.clutY = g_FieldScreenEffect.config.unkC =
         g_FieldScreenEffect.params.unkC = g_FieldScreenEffect.params.unkE =
         g_FieldScreenEffect.params.unk10 = 0;
-    g_FieldScreenEffectEnabled = 0;
-    g_FieldScreenEffect.config.unk14 = 0;
+    g_FieldScreenEffect.isEnabled = 0;
+    g_FieldScreenEffect.config.unk10.vy = 0;
     g_FieldScreenEffect.params.unkA = 0x20;
     g_FieldEntryRoutineFinished = 0;
 
@@ -934,13 +884,13 @@ void FieldLoad(void) {
     g_FieldEntryRoutineFinished = 1;
     RotMatrix(&g_FieldRotationVector, &D_800AFC30);
     D_800AFC30.t[0] = D_800AFC30.t[1] = D_800AFC30.t[2] = 0;
-    if (g_FieldScreenEffectEnabled != 0) {
-        g_FieldScreenEffectData = func_8002709C(
-            g_FieldScreenEffect.config.unk0, g_FieldScreenEffect.config.unk2,
+    if (g_FieldScreenEffect.isEnabled != 0) {
+        g_FieldScreenEffect.pQuadBanks = func_8002709C(
+            g_FieldScreenEffect.config.width, g_FieldScreenEffect.config.height,
             g_FieldScreenEffect.config.unk4, g_FieldScreenEffect.config.unk6,
-            g_FieldScreenEffect.config.unk8, g_FieldScreenEffect.config.unkA,
+            g_FieldScreenEffect.config.clutX, g_FieldScreenEffect.config.clutY,
             g_FieldScreenEffect.config.unkC, g_FieldScreenEffect.config.unkE,
-            (VECTOR*)&g_FieldScreenEffect.config.unk10, &g_FieldScreenEffect.params,
+            &g_FieldScreenEffect.config.unk10, &g_FieldScreenEffect.params,
             g_FieldScreenEffect.params.unkC, g_FieldScreenEffect.params.unkE,
             g_FieldScreenEffect.params.unk10);
     }
@@ -960,7 +910,7 @@ void FieldLoad(void) {
     g_GameStagedFileIndex = -1;
     FieldUpdateActorRenderModes();
     FieldSnapPartyToPlayer();
-    if (g_FieldScreenEffectEnabled != 0) {
+    if (g_FieldScreenEffect.isEnabled != 0) {
         g_FieldRenderContextUseOT2 = 1;
     } else {
         g_FieldRenderContextUseOT2 = FieldAnyActorHasFlag8000();

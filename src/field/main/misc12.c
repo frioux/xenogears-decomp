@@ -550,7 +550,6 @@ void FieldSceneStartScreenZInterpolation(s32 start, s32 duration) {
     g_Scene.flags &= 0xDFFF;
 }
 
-typedef struct { s16 value; } FieldScriptGlobalS16;
 
 long FieldGetVec1Magnitude(long);
 long FieldGetVec2Magnitude(long, long);

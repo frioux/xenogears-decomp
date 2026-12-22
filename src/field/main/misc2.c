@@ -5,6 +5,7 @@
 #include "field/world.h"
 #include "field/state.h"
 #include "field/camera.h"
+#include "field/screen_effect.h"
 #include "system/math.h"
 #include "system/controller.h"
 #include "system/memory.h"
@@ -1266,15 +1267,13 @@ void FieldAddPrimitives(u_long* ot, u_long* pPrimList, int size) {
     AddPrims(ot, pPrimList + size, pPrimList);
 }
 
-extern s16 g_FieldScreenEffectEnabled;
 extern s32 g_FieldScreenEffectSuppressed;
-extern s32 g_FieldScreenEffectData;
 
 void FieldRenderScreenEffect(void) {
     SVec4 eye;
     SVec4 at;
 
-    if (g_FieldScreenEffectEnabled == 0) {
+    if (g_FieldScreenEffect.isEnabled == 0) {
         return;
     }
     if (g_FieldScreenEffectSuppressed != 0) {
@@ -1288,7 +1287,7 @@ void FieldRenderScreenEffect(void) {
     at.y = CONV_TO_GTE(g_CameraAt.vy);
     at.z = CONV_TO_GTE(g_CameraAt.vz);
 
-    GfxProjectQuadBanks(g_FieldScreenEffectData, &eye, &at, &g_Scene.worldToScreenMatrix,
+    GfxProjectQuadBanks(g_FieldScreenEffect.pQuadBanks, &eye, &at, &g_Scene.worldToScreenMatrix,
         (int*)(g_FieldScriptRenderContextIndex * 4 + (int)g_FieldCurRenderContext + 0x40CC),
         g_FieldCurRenderContextIndex);
 }
