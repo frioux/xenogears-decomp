@@ -80,13 +80,6 @@ paths = [
     "battle/main/misc19_r3.",
     # cc_sweep measured this whole unit: every already-matched function stays 100.00
     # under 2.6.0 and a park closes (battle/misc2 func_80073FB8 99.9 -> 100.00).
-    # battle/main/misc11_b is mixed by exactly one function: func_80081B58 is
-    # byte-identical only under 2.6.0 (99.32 under 2.7.2, where the gaugeSpent
-    # constant's `li` sinks past the countdown-timer store), while its neighbour
-    # BattleAppendCommandRecord is 100.00 under 2.7.2 and 99.91 under 2.6.0. The
-    # eight slot-menu switches are jtbl-operand-only under both. config/battle.yaml
-    # splits that one function out as main/misc11_b_r1.
-    "battle/main/misc11_b_r1.",
 ]
 
 # The one unit still on 2.6.0: MemberChangeMenuSwapCharacters matches there only with its
@@ -358,8 +351,8 @@ paths = [
 ]
 
 # The battle overlay is three compiler configurations, each one contiguous address range.
-# Every function in a range is byte-identical under its configuration. misc23 and
-# misc26 .. misc35 match only at -G0; the other units compile the same at -G8.
+# Every function in a range is byte-identical under its configuration. misc4,
+# misc23 and misc26 .. misc35 match only at -G0; the other units compile the same at -G8.
 #
 #   misc1  .. misc20   gcc 2.6.3
 #   misc21 .. misc25   gcc 2.6.3, with the ASPSX division trap (`break 7`, `break 6`)
@@ -385,6 +378,7 @@ paths = [
     "battle/main/misc9.",
     "battle/main/misc10.",
     "battle/main/misc11.",
+    "battle/main/misc11_b.",
     "battle/main/misc12.",
     "battle/main/misc13.",
     "battle/main/misc14.",

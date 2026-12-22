@@ -2,6 +2,7 @@
 #define _XENO_BATTLE_MENU_ROW_H
 
 #include "common.h"
+#include "battle/actor.h"
 
 // The command queue (g_BattleCommandQueue) as the slot menu reads it: one 0x40-byte row
 // per actor slot.
@@ -15,5 +16,39 @@ typedef struct {
     /* 0x3C */ u8 targetSlot; // the slot this one targets, 0xFF for none
     /* 0x3D */ u8 unk3D[0x3];
 } BattleSlotMenuRow; // Size: 0x40
+
+// 0x2F8-byte block of actor slots plus the slot menu state that follows them.
+typedef struct {
+    /* 0x000 */ BattleSlotMenuRow slot[BATTLE_ACTOR_SLOT_COUNT];
+    /* 0x2C0 */ u8 unk2C0[0x4];
+    /* 0x2C4 */ u8 queuedActionIds[0x7]; // 0xFF for no entry; BattleRunQueuedSlotCommands passes each to BattleBeginActorAction
+    /* 0x2CB */ u8 unk2CB;
+    /* 0x2CC */ u8 commandKey[7]; // matched against the 13 7-byte rows BattleCheckCommandKeyStatusBit walks
+    /* 0x2D3 */ u8 actorIndex; // the slot the queued command is being built for
+    /* 0x2D4 */ u8 gaugeValue; // the reading the menu spends, the second index of the g_BattleGaugeCountdownTable[max * 8 + value] pair
+    /* 0x2D5 */ u8 gaugeMax; // its value at menu entry, the first index of that pair and the row func_8007FBE0 draws
+    /* 0x2D6 */ u8 commandKeyLength; // commandKey bytes filled, 0 for no command
+    /* 0x2D7 */ u8 unk2D7[0x3];
+    /* 0x2DA */ u8 count; // queued commands, the row BattleClearSlotCurveEntry indexes
+    /* 0x2DB */ u8 commandFinished; // 0 while a queued command runs, 1 once it has; BattleWaitWhileStateIs8 and func_80079778 spin on it
+    /* 0x2DC */ u8 commandCostIndex; // one-based index into g_BattleCommandCost of the command just queued, so the confirm handler charges that row
+    /* 0x2DD */ u8 menuState; // the state each menu event handler switches to
+    /* 0x2DE */ u8 eventHandled; // handlers set it to release the update wait loop
+    /* 0x2DF */ u8 gaugeCost; // gauge points the confirmed command spends; BattleAdvanceCommandStep also uses it as the step index into the action-id table
+    /* 0x2E0 */ u8 colorShift; // subtracted from each colour byte of the slot's prims after << 4
+    /* 0x2E1 */ u8 commandQueued; // set when a handler queued its command, so its next call returns at once
+    /* 0x2E2 */ u8 lastMenuState; // the menuState the current frame was built for; the dispatcher rebuilds when it differs
+    /* 0x2E3 */ u8 gaugeSpent; // set when a confirmed command spent gauge; func_80080160 then folds the leftover reading into the slot display value
+    /* 0x2E4 */ u8 unk2E4;
+    /* 0x2E5 */ u8 unk2E5;
+    /* 0x2E6 */ u8 commandId; // the picked command: indexes the 0x10-byte g_BattleCommandEntries rows and is BattleBeginAction's third argument
+    /* 0x2E7 */ u8 unk2E7;
+    /* 0x2E8 */ u8 targetSlot; // the slot being selected, the menu's copy of slot[].targetSlot
+    /* 0x2E9 */ u8 commandAppended; // set once BattleAppendCommandRecord has run; both append paths return at once
+    /* 0x2EA */ u8 menuRunning; // 1 while a slot menu run is in progress; cleared together with eventHandled
+    /* 0x2EB */ u8 charRedrawFlags[BATTLE_ACTOR_SLOT_COUNT];
+    /* 0x2F6 */ u8 repeatPending; // the last event was this one, so take it as a repeat
+    /* 0x2F7 */ u8 unk2F7;
+} BattleActorSlots; // Size: 0x2F8
 
 #endif

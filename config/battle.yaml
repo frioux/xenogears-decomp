@@ -59,19 +59,9 @@ segments:
       - [0x8C, .rodata, main/misc5]
       - [0x14C, .rodata, main/misc10]
       - [0x38C, .rodata, main/misc11]
-      # The misc11 table block is 8 jump tables: func_80080160's 101-word table at
-      # +0x0, then seven 8-word tables from +0x194 on, at 4-mod-8 offsets. cc1
-      # emits `.align 3` (section-relative) before every jump table, so a switch
-      # converted inside the head can never land where retail has it (+4 bytes and
-      # the overlay grows). Starting the tail run's .rodata at 0x520 (abs
-      # 0x80070010, 8-aligned) makes every one of its tables 8-aligned, so they
-      # convert. See main/misc11_b.
+      # misc11 and misc11_b are two objects of the original: cc1 aligns every jump table to
+      # 8 within its object, and misc11's is at 4 mod 8 while misc11_b's are at 0 mod 8.
       - [0x520, .rodata, main/misc11_b]
-      # misc11_b's 7 tables are one 0x20-byte table per switch: the head's four
-      # (Display, Activate, Exit, FourSlot) at +0x0, the tail's three (Queue,
-      # SubMode, Random) at +0x80. The tail is its own TU (main/misc11_b_r2), so its
-      # tables have to travel with it or the whole block shifts.
-      - [0x5A0, .rodata, main/misc11_b_r2]
       - [0x600, .rodata, main/misc12]
       - [0x760, .rodata, main/misc13]
       - [0x824, .rodata, main/misc15]
@@ -117,11 +107,7 @@ segments:
       - [0xDDD0, c, main/misc9]
       - [0xEF18, c, main/misc10]
       - [0x100F0, c, main/misc11]
-      # Split at func_8008115C (the first of the table-owning tail functions); the
-      # split point is the yaml rodata split above, 0x520.
       - [0x1166C, c, main/misc11_b]
-      - [0x12068, c, main/misc11_b_r1]
-      - [0x125B4, c, main/misc11_b_r2]
       - [0x12D30, c, main/misc12]
       - [0x15B28, c, main/misc13]
       - [0x18EA0, c, main/misc14]
