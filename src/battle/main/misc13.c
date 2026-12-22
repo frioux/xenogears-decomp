@@ -130,7 +130,7 @@ extern u8 D_800C48F0[];
 extern void BattleApplySlotCurve(u8);
 extern void func_80085618(u8);
 extern void BattleInitActiveSlotActions(u16);
-extern void BattleRunCurrentActionRow(void);
+extern u8 BattleRunCurrentActionRow(void);
 extern s32 BattleSlotBitMask(u8);
 extern void BattleDrawCommandRowSprites(void);
 extern s32 func_800877E0(s32, s32);
