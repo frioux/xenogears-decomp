@@ -1248,56 +1248,53 @@ extern void BattleCommitSlotStates(Actor *);
 void func_80073F34(Actor *p0, u8 *p1);
 void func_800740E4(Actor *pActor, u8 *p1, s32 arg2);
 
-// WIP
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_80074678);
-#else
-void func_80074678(Actor *pActor, s32 frame, s16 count) {
+/* Runs the part's script timeline over count frames from frame. i holds the
+   part index, then the script offset, then the list index: separate locals
+   allocate differently from retail. */
+void func_80074678(Actor *pActor, s16 frame, s16 count) {
     struct {
-        u8 pad[0x10];
+        u8 unk0[0x10]; // retail addresses the list 0x10 into a local record
         u8 *pSpawned[BATTLE_SCRIPT_EFFECT_MAX];
     } work;
     u8 soundsPlayed;
     BattleScriptStep *pStep;
     u8 *pEntry;
-    s32 offset;
     s32 spawnedCount; /* never initialised in the retail code */
     s32 i;
 
     if (count == 0) {
         count = 1;
     }
-    if (pActor->lastFrame != (s16)frame) {
+    if (pActor->lastFrame != frame) {
         pActor->lastFrame = frame;
-        offset = pActor->pModelScriptOffsets[pActor->partIndex];
-        if (offset != 0) {
+        i = pActor->partIndex;
+        i = pActor->pModelScriptOffsets[i];
+        if (i != 0) {
             soundsPlayed = 0;
             g_BattleSlotStoreCount = 0;
-            pStep = (BattleScriptStep *)(pActor->pScript + offset);
-            while (--count != -1) {
+            pStep = (BattleScriptStep *)(pActor->pScript + i);
+            for (count--; count != -1; count--) {
                 BattleScriptStep *p = pStep;
 
                 while (p->start != BATTLE_SCRIPT_STEP_END) {
-                    if ((s16)frame >= p->start && p->end >= (s16)frame) {
+                    if (frame >= p->start && p->end >= frame) {
                         pEntry = pActor->pScript + p->offset;
                         switch (pEntry[0]) {
                         case BATTLE_SCRIPT_ATTACK:
-                            if ((s16)frame == p->start) {
+                            if (frame == p->start) {
                                 pActor->flags |= 0x4000000;
                             }
                             func_800740E4(pActor, pEntry, (pActor->flags >> 26) & 1);
-                            if ((s16)frame == p->end) {
+                            if (frame == p->end) {
                                 pActor->flags &= ~0x4000000;
                             }
-                            p++;
                             break;
                         case BATTLE_SCRIPT_SOUNDS:
                             if (!soundsPlayed) {
-                                soundsPlayed = 1;
                                 BattlePlaySoundEffectByIdx(pActor, pEntry[2], (u8 *)pActor, 2);
+                                soundsPlayed = 1;
                                 BattlePlaySoundEffectByIdx(pActor, pEntry[3], (u8 *)pActor, 2);
                             }
-                            p++;
                             break;
                         case BATTLE_SCRIPT_EFFECT:
                             for (i = 0; i < spawnedCount; i++) {
@@ -1310,24 +1307,21 @@ void func_80074678(Actor *pActor, s32 frame, s16 count) {
                                 func_80073F34(pActor, pEntry);
                             }
                         spawned:
-                            p++;
                             break;
                         case BATTLE_SCRIPT_CENTER:
                             BattleActorApplyCenterPosition(pActor);
-                            p++;
                             break;
                         case BATTLE_SCRIPT_SHOW_PART:
                             pActor->pModelLink->pModel->pParts[pEntry[1]]->pDraw->flags |= BATTLE_PART_DRAW_VISIBLE;
-                            p++;
                             break;
                         case BATTLE_SCRIPT_HIDE_PART:
                             pActor->pModelLink->pModel->pParts[pEntry[1]]->pDraw->flags &= ~BATTLE_PART_DRAW_VISIBLE;
-                            p++;
                             break;
+                        default:
+                            continue;
                         }
-                    } else {
-                        p++;
                     }
+                    p++;
                 }
                 frame++;
             }
@@ -1335,7 +1329,6 @@ void func_80074678(Actor *pActor, s32 frame, s16 count) {
         BattleCommitSlotStates(pActor);
     }
 }
-#endif
 
 void BattleUpdatePartDrawFlags(Actor *p0) {
     BattlePart **pParts = p0->pModelLink->pModel->pParts;
@@ -1360,7 +1353,7 @@ void BattleUpdatePartDrawFlags(Actor *p0) {
 
 
 
-extern void func_80074678(Actor *, s32, s16);
+extern void func_80074678(Actor *, s16, s16);
 extern void BattleResetPartAnim(BattlePartAnim *);
 extern s32 func_8008B730(BattlePartAnim *, s32, s32);
 extern BattlePartMode D_80091130[];
