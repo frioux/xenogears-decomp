@@ -2,6 +2,7 @@
 #include "system/memory.h"
 #include "system/model.h"
 #include "system/debug.h"
+#include "psyq/inline_c.h"
 
 extern u8 g_NearColor;
 extern u8 D_80059599;
@@ -20,6 +21,19 @@ extern void* g_pCurModelLightData;
 extern void* g_pCurModelPacket;
 extern SVECTOR* g_pCurModelNormals;
 extern SVECTOR* g_pCurModelVertices;
+
+extern MATRIX D_80059F64;
+extern MATRIX D_80059F84;
+
+// A directional light: the vector it travels along and its colour.
+typedef struct {
+    /* 0x0  */ s32 x;
+    /* 0x4  */ s32 y;
+    /* 0x8  */ s32 z;
+    /* 0xC  */ s16 r;
+    /* 0xE  */ s16 g;
+    /* 0x10 */ s16 b;
+} ModelLight; // Size: 0x14
 
 // When a model file has been loaded somewhere in memory, the relative pointers
 // in the file needs to be resolved to their concrete address.
@@ -982,17 +996,69 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_80030750);
 // the way the original does with $t0, so the instruction sequence cannot be produced.
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_80030988);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_80030A30);
+void func_80030A30(u16 index, ModelLight* pLight) {
+    VECTOR direction;
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_80030B14);
+    direction.vx = -pLight->x;
+    direction.vy = -pLight->y;
+    direction.vz = -pLight->z;
+    VectorNormalS(&direction, (SVECTOR*)D_80059F64.m[index]);
+    D_80059F84.m[0][index] = pLight->r;
+    D_80059F84.m[1][index] = pLight->g;
+    D_80059F84.m[2][index] = pLight->b;
+    gte_SetColorMatrixRows_gpr(&D_80059F84);
+}
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_80030C40);
+void func_80030B14(MATRIX* pMatrix) {
+    MATRIX light;
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_80030C78);
+    gte_SetRotMatrixRows_gpr(&D_80059F64);
+    gte_ldclmv(pMatrix);
+    gte_mvmva(1, 0, 3, 3, 0);
+    gte_stclmv(&light);
+    gte_ldclmv((u8*)pMatrix + 2);
+    gte_mvmva(1, 0, 3, 3, 0);
+    gte_stclmv((u8*)&light + 2);
+    gte_ldclmv((u8*)pMatrix + 4);
+    gte_mvmva(1, 0, 3, 3, 0);
+    gte_stclmv((u8*)&light + 4);
+    gte_SetLightMatrixRows_gpr(&light);
+}
+
+void func_80030C40(u16 r, u16 g, u16 b) {
+    gte_SetBackColor(r >> 4, g >> 4, b >> 4);
+}
+
+void func_80030C78(int r, int g, int b) {
+    gte_SetBackColor(r, g, b);
+}
 
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_80030C98);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_80030EE8);
+// Projects the three loaded vertices and reports whether any of them lands on
+// screen with a usable depth.
+int func_80030EE8(void) {
+    s32 sz0;
+    s32 sz1;
+    s32 sz2;
+    u32 sxy;
+
+    gte_rtpt();
+    gte_stsz3(&sz0, &sz1, &sz2);
+    gte_stsxy0(&sxy);
+    if ((u16)(sz0 + 1) >= 2 && sxy < D_800500FC && (sxy & 0xFFFF) < D_800500F8) {
+        return 1;
+    }
+    gte_stsxy1(&sxy);
+    if ((u16)(sz1 + 1) >= 2 && sxy < D_800500FC && (sxy & 0xFFFF) < D_800500F8) {
+        return 1;
+    }
+    gte_stsxy2(&sxy);
+    if ((u16)(sz2 + 1) >= 2 && sxy < D_800500FC && (sxy & 0xFFFF) < D_800500F8) {
+        return 1;
+    }
+    return 0;
+}
 
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_8003101C);
 
