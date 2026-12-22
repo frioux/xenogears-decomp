@@ -100,7 +100,6 @@ extern void *g_WorldMapTileCellPointers[];
 extern u32 g_WorldMapTileCellPointersLast[];
 extern s32 g_WorldMapCdReadRetryTimer;
 extern Misc15CdRequest *g_WorldMapCdRequestQueue[16];
-extern void WorldMapBuildTileIdGrid(s32);
 extern void WorldMapSubmitTileCellLoads(void);
 
 extern void WorldMapClearSlotPool(void);
@@ -318,12 +317,6 @@ extern SVECTOR D_1F8000A0;
 
 #define WORLD_MAP_ROT_VECTOR ((SVECTOR *)0x1F8000A0)
 
-// 99.98% (344 bytes / 86 insns = retail's exact size and count): the only difference is
-// the ENCODING of the first store, `D_1F8000A0.vx` (a relocation the linker resolves to
-// 0x1F8000A0) where retail's object holds the literal. Spelling that store with
-// WORLD_MAP_ROT_VECTOR like its neighbours makes cse keep the whole address in $s3 and
-// form it in the prologue instead of retail's `lui $at,0x1F80` + late `ori $s3` (96.91%),
-// so it stays the one symbol store. Everything else is instruction-identical.
 void WorldMapBuildPathFrame(Misc15Frame *pOut, WorldMapPos *pTarget, s32 height, u16 *pAngles) {
     MATRIX *pMtx;
     s16 *pScratch;
@@ -356,28 +349,22 @@ void WorldMapBuildPathFrame(Misc15Frame *pOut, WorldMapPos *pTarget, s32 height,
 
 
 
-typedef struct {
-    /* 0x0 */ s16 rotX;
-    /* 0x2 */ s16 rotY;
-    /* 0x4 */ s16 rotZ;
-} Misc15Rot; // Size: 0x6
-
-void WorldMapExtractRotationFromMatrix(MATRIX *pMtx, Misc15Rot *pRot) {
+void WorldMapExtractRotationFromMatrix(MATRIX *pMtx, SVECTOR *pRot) {
     u16 *pAngles = (u16 *)pMtx;
 
     if ((pAngles[6] | pAngles[8]) == 0) {
         return;
     }
-    pRot->rotY = ratan2((s16)pAngles[6], (s16)pAngles[8]) & WORLD_MAP_ANGLE_MASK;
+    pRot->vy = ratan2((s16)pAngles[6], (s16)pAngles[8]) & WORLD_MAP_ANGLE_MASK;
     *(MATRIX *)0x1F8000F0 = *pMtx;
     *(MATRIX *)0x1F800110 = g_WorldMapIdentityMatrix;
-    RotMatrixY(pRot->rotY, (MATRIX *)0x1F800110);
+    RotMatrixY(pRot->vy, (MATRIX *)0x1F800110);
     MulMatrix0((MATRIX *)0x1F8000F0, (MATRIX *)0x1F800110, (MATRIX *)0x1F800130);
-    pRot->rotX = ratan2(*(s16 *)0x1F80013A, *(s16 *)0x1F800138);
+    pRot->vx = ratan2(*(s16 *)0x1F80013A, *(s16 *)0x1F800138);
     *(MATRIX *)0x1F800110 = g_WorldMapIdentityMatrix;
-    RotMatrixX(pRot->rotX, (MATRIX *)0x1F800110);
+    RotMatrixX(pRot->vx, (MATRIX *)0x1F800110);
     MulMatrix0((MATRIX *)0x1F800130, (MATRIX *)0x1F800110, (MATRIX *)0x1F8000F0);
-    pRot->rotZ = -ratan2(*(s16 *)0x1F8000F6, *(s16 *)0x1F8000F8);
+    pRot->vz = -ratan2(*(s16 *)0x1F8000F6, *(s16 *)0x1F8000F8);
 }
 
 
@@ -426,7 +413,7 @@ void WorldMapBuildViewMatrix(WorldMapPathFrame *p) {
 
 
 
-void WorldMapBuildViewMatrixFromRotation(Misc15Rot *p) {
+void WorldMapBuildViewMatrixFromRotation(WorldMapPathFrame *p) {
     MATRIX *pMtx = (MATRIX *)0x1F8000F0;
 
     *pMtx = g_WorldMapIdentityMatrix;
@@ -437,9 +424,9 @@ void WorldMapBuildViewMatrixFromRotation(Misc15Rot *p) {
     RotMatrixZ(-g_WorldMapCameraRot.vz, (MATRIX *)0x1F800130);
     MulMatrix0(pMtx, (MATRIX *)0x1F800110, (MATRIX *)0x1F800150);
     MulMatrix0((MATRIX *)0x1F800130, (MATRIX *)0x1F800150, &g_WorldMapViewMatrix);
-    ((SVECTOR *)0x1F8000A0)->vx = -(u16)p->rotX;
-    ((SVECTOR *)0x1F8000A0)->vy = -(u16)p->rotY;
-    ((SVECTOR *)0x1F8000A0)->vz = -(u16)p->rotZ;
+    ((SVECTOR *)0x1F8000A0)->vx = -(u16)p->eye.vx;
+    ((SVECTOR *)0x1F8000A0)->vy = -(u16)p->eye.vy;
+    ((SVECTOR *)0x1F8000A0)->vz = -(u16)p->eye.vz;
     *pMtx = g_WorldMapViewMatrix;
     ApplyMatrix(pMtx, (SVECTOR *)0x1F8000A0, (VECTOR *)0x1F800000);
     TransMatrix(&g_WorldMapViewMatrix, (VECTOR *)0x1F800000);
@@ -649,11 +636,11 @@ void WorldMapSetGridPosition(VECTOR *p) {
     g_WorldMapGridOrigin.vx = 2;
     g_WorldMapGridOrigin.vy = 0;
     g_WorldMapGridOrigin.vz = 2;
-    WorldMapBuildTileIdGrid((s32)p);
+    WorldMapBuildTileIdGrid(p);
     WorldMapSubmitTileCellLoads();
 }
 
-void WorldMapRefreshGrid(s32 pPosition) {
+void WorldMapRefreshGrid(VECTOR *pPosition) {
     u32 *pEnd;
     s32 i;
 

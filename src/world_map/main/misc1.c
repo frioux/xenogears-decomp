@@ -452,18 +452,13 @@ int WorldMapModeInitNop(void) {
 extern s32 g_WorldMapRotationMatrixValid;
 extern s16 g_WorldMapGridWrapFlags;
 
-extern void WorldMapBuildViewMatrixFromRotation(s32* p);
 extern void WorldMapBuildViewMatrix(s32* p);
 extern void WorldMapDrawSlotSprites(void);
 extern void WorldMapDrawShadows(void);
-extern void WorldMapUpdateGridOrigin(s32* p);
-extern void WorldMapBuildTileIdGrid(s32* p);
-extern void WorldMapClipGridCells(s32* p);
-extern void WorldMapDrawTerrain(u_long* pOt0, u_long* pOt1, s32* pState);
 extern void WorldMapDrawMinimap(void);
 
 s32 WorldMapUpdateRoamingFrame(void) {
-    s32* pState;
+    VECTOR *pState;
     s32 pad[2];
 
     if (g_WorldMapRotationMatrixValid == 0) {
@@ -670,7 +665,6 @@ void WorldMapLoadSedsBank(void) {
     ArchiveReadFileToBuffer(g_WorldMapSedsBankFileIndex, g_MenuSedsFile, 0, 0);
 }
 
-extern s32 g_WorldMapMoveCloudsCallback;
 extern s32 g_WorldMapInitModeIndex;
 extern int g_AnimScriptExtraTicks;
 extern s16 g_SoundControlFlags;
@@ -706,10 +700,8 @@ extern void WorldMapInitMinimapPrims(void);
 extern void GfxAllocateWorkBuffers(s32 size, s32 flags);
 extern void WorldMapAllocShadowBuffers(void);
 extern void* SoundLoadWdsFile(void* pBuffer, s32 arg1);
-extern void WorldMapSetGridPosition(void* pPosition);
 extern s32 WorldMapUpdateLoadQueue(void);
 extern s32 WorldMapGetQueuedLoadCount(void);
-extern void WorldMapRefreshGrid(void* pTarget);
 extern void SoundAddSedsEntry(void* pFile);
 extern void* SoundCreateAudioManagerOnHeap(void* pFile);
 extern void SoundPlayAudioManager(void* pManager, s32 volume, s32 arg2);
@@ -770,7 +762,7 @@ void WorldMapInitializeRoamingMode(void) {
     g_WorldMapTpageAbr = 2;
     g_WorldMapFadeStep = 4;
     g_WorldMapFadeActive = 1;
-    g_WorldMapMoveCloudsCallback = (s32)WorldMapMoveClouds;
+    g_WorldMapMoveCloudsCallback = WorldMapMoveClouds;
     WorldMapComputeClipPlaneVectors();
     if (g_WorldMapInitModeIndex == 0) {
         SoundFreeLoadedWdsAndAudioManager();
@@ -925,8 +917,7 @@ extern void GfxFreeWorkBuffers(void);
 extern void WorldMapFreeShadowBuffers(void);
 extern void WorldMapFreeLoadQueues(void);
 
-// The 0x80-byte slot table at g_WorldMapSlots; misc9.c declares it in full as
-// WorldMapActor. This unit only reaches the sprite pointer.
+// A WorldMapSlot (world_map.h) of which this unit only reaches the sprite pointer.
 typedef struct {
     /* 0x00 */ u8 pad0[0x4C];
     /* 0x4C */ void* pSprite;
@@ -1552,21 +1543,6 @@ typedef struct {
 
 extern WorldMapTriPrim g_WorldMapMinimapArrowPrims[8];
 
-/* best: 97.23% (648 bytes, 162 insns = retail exactly). The store order and every per-field
-   symbol are right; the residual is WHERE the constant loads land, not a register tie.
-   Retail: `li t0,0xD0` right after `li v0,0x2C` and `li v1,0x137` after `li v0,0x78`, i.e. the
-   two-repeat constants are loaded ~8 instructions before their first store, so three
-   registers are live at once (v0=0x78/0xD7/0x80, t0=0xD0 then 0x7F, v1=0x137 then 0xFF).
-   Ours loads each constant at its first store and reuses $v0 for 0x78/0xD7/0xD0/0x137, then
-   v0=0x80, t0=0x7F, v1=0xFF - the same multiset in different registers. That is sched2
-   load placement (see levers c-two-loads-hoist-the / round 407: -fno-schedule-insns2 keeps a
-   constant at the block top, -fno-schedule-insns at the load), not statement order: six
-   source orders were measured in an earlier round, retail store order (below) is the best,
-   and the callee-save saves already sit mid-block exactly as retail has them, so the unit
-   flags are right. Not worth a permuter round (scheduler, per the lever).
-   The one cosmetic diff is the TILE loop base: retail forms %hi(D_8009C8A6) (the array seen
-   through tile->h) and stores at -0xB..0, ours forms g_WorldMapMinimapMarkerTiles+0xE; links identically.
-*/
 void WorldMapInitMinimapPrims(void) {
     POLY_FT4* pPrim;
     POLY_G3* pPoly;

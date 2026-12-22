@@ -18,12 +18,7 @@ extern u32 g_WorldMapScreenCenterY;
 extern int rand(void);
 extern void WorldMapBuildPathFrame(void *, void *, s32, void *);
 
-/* This unit exists to hold this function's 65-word jump table: the table must sit
-   at overlay 0x6F0, and misc6's .rodata starts at 0x29C, so there it would land at
-   object offset 0x454 (4 mod 8), which cc1's hardcoded `.align 3` cannot emit.
-   misc6_b's .rodata starts at 0x6F0 (8-aligned), so the table is at offset 0. The
-   explicit `case 0:` is what keeps the table's slot 0: without it gcc folds the
-   index to `state - 1` and emits 64 entries. */
+// `case 0:` is explicit because the jump table has a slot for it (65 entries).
 int WorldMapUpdateSlotActorScriptState(int index) {
     WorldMapSlot *pActor = &g_WorldMapSlots[index];
 
@@ -97,11 +92,6 @@ int WorldMapInitCameraTargetsAtPlayerPosition(int index) {
     pActor->state = 0;
     return 1;
 }
-/* The rand tail needs its own short-lived local (`nRand`, not the shared
-   `nValue`): reusing the function-wide nValue gave a 3-register rotation
-   that sat at 99.69% through three rounds and two permuter runs, while a
-   fresh local makes the tail allocnos come out in retail's order ($a1
-   value, $a3 D_8009BD42 base, $a2 scratch reload). */
 int WorldMapUpdateCameraSlot(int index) {
     u8 *pScratch = (u8 *)PSX_SCRATCH;
     WorldMapSlot *pActor = &g_WorldMapSlots[index];

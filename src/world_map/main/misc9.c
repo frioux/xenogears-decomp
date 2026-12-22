@@ -112,7 +112,6 @@ extern s32 g_GfxOTDepthShift;
 extern void ModelPartFreeLightData(void *pModelPart);
 extern int Vsync(int mode);
 extern void WorldMapUpdateLoadQueue(void);
-extern void WorldMapSetGridPosition(void *p);
 extern s32 WorldMapGetQueuedLoadCount(void);
 extern s32 WorldMapFindTrianglesAtPosition(WorldMapPos *pPos, s32 setIndex);
 extern void WorldMapBuildSpritePrims(WorldMapGroup *pEntry, POLY_FT3 *pPrim, s32 count, s32 abr);
@@ -127,7 +126,6 @@ extern s32 g_WorldMapExitFlag;
 extern void SoundStopAllElements(void);
 extern void SoundRemoveSedsEntry(void *p);
 extern void ModelLoadTextureBlock(void *pBlock);
-extern void (*g_WorldMapMoveCloudsCallback)(void);
 extern void WorldMapDrawFadeFrames(int, int, int, int);
 extern int ArchiveDataSync(void);
 extern int ArchiveCdDataSync(int);
@@ -736,50 +734,7 @@ void WorldMapDrawSpriteSets(void) {
     }
 }
 
-// Round 164: un-parked and repaired - the park did not compile (pScale and pB had
-// no declarations; both are the scale VECTOR at 0x1F800010, pB was pScale's
-// second name). It builds now and still measures 76.46%, 1060 bytes.
-// Best: 76.46% (1060 bytes vs 1036). Structure and every call/offset in the
-// head, the sprite-set copy and the tail (WrapDeltaScaled, ScaleMatrix,
-// CompMatrix, SetRot/TransMatrix, RTPS, FLAG, SZ3, ModelRenderPacket) already
-// agree; what is left is (a) gcc hoisting each scratchpad pointer into its own
-// saved register (s0=0xF0, s7=0xA0, s8=0x10, s6=0x110) where retail keeps ONE
-// base ($s1 = 0x1F800000) and derives 0xF0/0xF2/0xF4 from it, and (b) the GTE
-// halves of the chain loop: retail splits the rotation-matrix load around the
-// three column transforms and interleaves the translation ctc2s through
-// $12-$14 (gte_SetRotMatrix_gpr order), and its first matrix load reaches the
-// node through $t4-$t6, so gte_SetRotMatrix + gte_SetTransVector cannot
-// reproduce it as two macro calls.
 
-// Not attempted: 259 instructions, no C written, no percentage. splat already
-// labels the stub "Handwritten function" and the body is one GTE pipeline, so
-// this is the class AGENTS.md calls unmatchable blind; it needs the whole body
-// written before the first diff tells you anything.
-// Decode, for whoever picks it up (addresses are the scratchpad, all reached
-// through $s1 = 0x1F800028, i.e. write them as byte offsets off one base):
-//   head: 0x1F800018/0x14/0x10 = 0x800 (scale, vz/vy/vx order), g_ModelRenderTestFlags = 3,
-//         g_BattleFramePolyCount = 0, g_BattleEmittedPacketCount = 0, SVECTOR at 0x1F8000A0 = {0,0,0}.
-//   per sprite set i (s4 = i, s2 = i*0x54): skip if g_WorldMapGroups[i].hidden != 0;
-//         copy g_WorldMapGroups[i].mat (0x20..0x3C) to 0x1F8000F0..0x10C, then
-//         overwrite 0x1F800104/108/10C = unk8/unkC/-unk10;
-//   chain: while (p->unk50) { p = p->unk50; p->unk34/38/3C = unk8/unkC/-unk10;
-//         gte matrix load of p->unk20 into $0-$4, three MVMVA 1,0,3,3,0 rotations
-//         of the 3 shorts at 0x1F8000F0/F2/F4 (lh->mtc2 $9-$11, mfc2 $12-$14 stored
-//         back as shorts at stride 6), gte load of p->0x34..0x3C into $5-$7, then
-//         mtc2 $0 + lwc2 $1 8(...) and MVMVA 1,0,0,0,0 with swc2 $25/$26/$27 into
-//         0x1F800104..10C; }  -- the tail call is WorldMapWrapDeltaScaled.
-//   then: 0x1F800000 = 0x1F800104 - (g_WorldMapCameraTarget >> 12),
-//         0x1F800008 = -0x1F80010C - (g_WorldMapCameraTargetZ >> 12);
-//         ScaleMatrix(0x1F8000F0, 0x1F800010); CompMatrix(&g_WorldMapViewMatrix,
-//         0x1F8000F0, 0x1F800110); SetRotMatrix/SetTransMatrix(0x1F800110);
-//         RTPS on 0x1F8000A0, flag to 0x1F800020 (bltz skips), SZ3 to 0x1F800028
-//         (>= 0xD80 skips), then
-//         ModelRenderPacket(g_WorldMapGroups[i].pModel,
-//             *(u32 *)((u8 *)g_WorldMapGroups + g_WorldMapPrimPacketIndex * 4 + 0x48),
-//             *(u32 *)(g_WorldMapRenderContext + 0x70), g_WorldMapModelRenderModes[g_WorldMapGroups[i].flags]).
-// The GTE encodings are the DMPSX 4.3 spellings (interleaved ctc2 of $12-$14 for
-// the matrix load, nop;nop;.word for MVMVA), which inline_c.h still carries, so
-// this is a body to write, not a wall -- but it is a two-hour job, not a stub.
 s32 WorldMapFindSpriteSet(void *pArg, s16 *pOut) {
     WorldMapGroup *pEntry = g_WorldMapGroups;
     s16 result;
@@ -1252,19 +1207,6 @@ void WorldMapRelocateMapEntryOffsets(void) {
     }
 }
 
-// Best: 92.27% (324 bytes = retail's exact size). The ONLY delta is how
-// &g_WorldMapSpritePrims is materialised: retail computes it into s0 (lui/addiu), so
-// the store of HeapAlloc #1 fills the second call's delay slot (sw v0,0(s0)) and the
-// later reload is `lw v1,0(s0)`; we get the assembler's `lui $at / sw v0,sym` macro
-// plus a fresh `lui v1 / lw` - the same four instructions, but `li a1,1` takes the
-// delay slot instead, which shifts the whole tail. Measured non-solutions, all
-// 92.27: `u_char** pp = &g_WorldMapSpritePrims` (declaration initialiser AND
-// assigned form), `mem_addr pp = (mem_addr)&g_...` with *(u_char**)pp, and the
-// plain symbol below. The 0x200-iteration POLY_FT4 loop and the trailing 0x5000
-// copy are byte-exact (the copy must be typed: memcpy of `u_char*` globals emits
-// lwl/lwr and scores 60%). WorldMapAllocCloudPrimBuffers shows the identical idiom with
-// g_WorldMapCloudPrims. Screen: cdk 92.21, 2.6.0 92.27, best 92.27 here - not
-// a compiler miss.
 void WorldMapAllocSpritePrimBuffers(void) {
     POLY_FT4* pPrim;
     s32 i;
@@ -1294,19 +1236,6 @@ void WorldMapFreeSpritePrimBuffers(void) {
     HeapFree(g_WorldMapSpritePrims[0]);
 }
 
-// objdiff reads 99.97% / 644 bytes (retail's exact size, 161 insns) and the whole residual is
-// splat's hi/lo inference on the clut copy's loop-back `addiu $v1,$v1,2`: it paired that
-// addiu with the `lui $v1,0x1F80` above it and printed `%lo(D_1F800002)`, so the expected
-// object holds imm 0 plus an R_MIPS_LO16 to the absolute scratchpad symbol and ours holds the
-// literal 2 with no relocation. The linked word is 0x24030002 either way (tools/scripts/check_bin.sh
-// world_map: OK). What the body needed, after every round up to 442 blamed a compiler split:
-// the loop-invariant g_WorldMapRenderContext[0x1C] read hoisted into its own local (that is
-// what kept g_WorldMapGridCellClipResult's address out of a sixth callee-saved register and brought the frame
-// back to 0x28), `pDst[0x34 + i]` off the scratchpad base instead of `pDst = 0x1F800068`
-// (retail stores at 0x68 off 0x1F800000), the origin pair read as an s16 pointer based at
-// g_WorldMapGridTileRowOrigin (displacements 0 and -4, i.e. the column is the s16 below the
-// row), `pEntry = pTable - (-id)` for retail's in-place `addu v0,v0,s3`, and `row = 0;` before
-// the two pointer statements so the preheader emits `move s1,zero` first.
 void WorldMapDrawGridSprites(void) {
     WorldMapTableEntry* pEntry;
     WorldMapTableEntry* pTable;
@@ -1401,31 +1330,18 @@ void WorldMapFreeCloudBuffers(void) {
     HeapFree(g_WorldMapCloudPositions);
 }
 
-// The array form of the extern is deliberate: it is what makes gcc materialise the
-// global's ADDRESS into a callee-saved register (retail: lui/addiu into s0, store of
-// HeapAlloc #1 in the second call's delay slot, reload through s0) instead of the
-// assembler's lui $at / sw %lo(sym) macro. Same lever as WorldMapAllocSpritePrimBuffers above.
 void WorldMapAllocCloudPrimBuffers(void) {
     POLY_FT4* pPrim;
     s32 i;
-    s32 primCode;
-    s32 primShade;
-    s32 primLen;
+    s32 shade;
 
     g_WorldMapCloudPrims[0] = HeapAlloc(0x2D00, 1);
     g_WorldMapCloudPrims[1] = HeapAlloc(0x2D00, 1);
     pPrim = g_WorldMapCloudPrims[0];
-    // The three packet values are load-bearing locals: gcc hoists a value that is
-    // assigned in the loop into a callee-saved register, which is how retail gets
-    // 0x26/9/0x2C into s3/s5/s4 and a 0x30 frame; literals leave one of them as an
-    // in-loop li (frame 0x28, 53%).
-    primShade = 0x26;
+    shade = 0x26;
     for (i = 0; i < 0x120; i++, pPrim++) {
-        primLen = 9;
-        primCode = 0x2C;
-        setlen(pPrim, primLen);
-        setcode(pPrim, primCode);
-        setRGB0(pPrim, primShade, primShade, primShade);
+        setPolyFT4(pPrim);
+        setRGB0(pPrim, shade, shade, shade);
         pPrim->tpage = GetTPage(0, 1, 0x3C0, 0x100);
         pPrim->clut = GetClut(0x130, 0x1FE);
         SetSemiTrans(pPrim, 1);
@@ -1521,8 +1437,11 @@ extern u16 g_WorldMapCloudUvs[];
 // pointers (15200 here, about 21100 needed) to get a2. With xy pinned to t6-t9 (diagnostic only) k
 // and the near block's y0 shift order are all that is left; k and l stay one variable each (split
 // per block is worse). Writing the tile address as i * sizeof(T) + (s32)buf fixes one addu order.
-// Ruled out: xy locals scoped to the block, nine spellings of the near block, cx/cz updated in
+// Ruled out: nine spellings of the near block, cx/cz updated in
 // place, xy as two 8-byte pairs or an array of four (they go to the stack), as unions or as long.
+// The compiler configuration is not the cause: 184 differing lines at -G0 and at -G8, more under
+// 2.6.3. Under -G0 the best plain rewrites give 161-168: xy locals declared in each of the three
+// blocks (with the i * sizeof(T) address), or x1/z1 instead of k/l for the near quad's far corner.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc9", WorldMapDrawClouds);
 #else
@@ -2010,16 +1929,7 @@ s32 WorldMapSetWaypointModelParents(s32 index) {
 }
 
 void WorldMapWrapPosition(WorldMapPos* p);
-void WorldMapExtractRotationFromMatrix(MATRIX* pMtx, SVECTOR* pRot);
 
-// 99.92% and byte-identical (check_bin OK): the two differing rows are splat's
-// symbol names for the scratchpad addends (expected/ holds `addiu s0,s4,%lo(D_1F800150)`
-// where this body folds the same 0x150 into the immediate), and naming the symbols in C
-// costs a `lui`+`addiu` each. Two spellings here are load-bearing: the pPos assignment
-// comes first (that alone took the body from 96.81 to 99.75 by letting retail's `lui s4`
-// and the g_WorldMapSlots load sit in the prologue, and it is what leaves v0 live for the
-// branch-delay `addu s2`), and the sprite-group call passes its scratchpad address as
-// `(u32)pPos | 0xA0` because retail encodes `ori a1,s4,0xA0` there.
 s32 WorldMapUpdateWaypointSlot(s32 index) {
     WorldMapSlot* pSlot;
     WorldMapGroup* pLayer;
@@ -2394,27 +2304,6 @@ extern WorldMapTrail g_WorldMapTrail[];
 extern u16 g_WorldMapPlayerAngle;
 extern s16 g_WorldMapTrailCursor;
 
-// 100.00% (336 bytes, 84 insns). Two constraints are load-bearing:
-//  (1) the tail's layer pointer must be a STEP OF THE GROUP POINTER ITSELF - `pGroup += 0x45;`
-//      then `pGroup->pos.x = ...` - and not a second pointer local. With a second local
-//      (pLayer = &pGroup[0x45]; pLayer->pos.x) cc1 folds 0x16A4 into the store displacements
-//      (0x16AC/0x16B0/0x16B4), leaves a nop where retail has 'addiu a1,a1,0x16A4', and the
-//      group base loses the allocator contest to the actor (a1/a2 mirrored) - 95.56. The
-//      self-reassignment keeps cse's equivalence for that register circular, so the add
-//      survives. The same edit matched WorldMapCopyActorPosToSpriteSetLayer.
-//  (2) the first id loop must read its GUARD through the array and its WALK through a second,
-//      separately initialised pointer, as WorldMapHideSpriteSetGroups spells it. With the
-//      compact form (pIds = g_WorldMapSpriteSetIds; if (*pIds != END) ... *pIds++ ...) cse
-//      coalesces the base and the walk into ONE pseudo, so the base takes s0 and retail's
-//      duplicated 'sll v0,s2,0x7' on the loop backedge and the guard's 'move s0,a0' both
-//      disappear (89.25).
-// The 97.62% residual was the order of the walk loop's two preheader insns: retail hoists
-// 'li s1,-1' (the sentinel) BEFORE 'move s0,a0' (the walk pointer). loop.c appends a hoisted
-// invariant after the plain assignments of an existing preheader, so the sentinel has to be
-// an explicit statement ahead of the pointer init - as a BLOCK-SCOPED local (`s32 endId` at
-// the top of the guard block) so it is not live at the guard test either and retail's separate
-// 'li v0,-1' for the guard survives (a function-scope `endId` reuses one register for both,
-// 83 insns, 93.45).
 s32 WorldMapPlaceSlotInSpriteSetLayer(s32 slotIndex) {
     WorldMapGroup* pGroup;
     WorldMapSlot* pActor;
@@ -2474,11 +2363,6 @@ s32 WorldMapHideSpriteSetGroups(void) {
     return WORLD_MAP_SLOT_STATE_IDLE;
 }
 
-// 100.00%. The layer pointer MUST be a step of the group pointer itself (pGroup += 0x45),
-// not a second local: with `pLayer = &pGroup[0x45];` cc1 folds 0x16A4 into the store
-// displacements (0x16AC/0x16B0/0x16B4) and the schedule loses retail's
-// 'addiu a1,a1,0x16A4'. The self-reassignment makes cse's equivalence for that register
-// circular, so the add survives. The same constraint is parked under WorldMapPlaceSlotInSpriteSetLayer.
 s32 WorldMapCopyActorPosToSpriteSetLayer(s32 slotIndex) {
     WorldMapSlot* pActor;
     WorldMapGroup* pGroup;
@@ -2860,34 +2744,6 @@ pEntry->trailFlags.flags = 0;
     }
 }
 
-// 99.05% (456 bytes / 114 insns = retail's exact size and count), up from 94.32 / 452 / 113.
-// ROUND 732 CLOSED THE MISSING `sra`: retail materialises the sign extension of the flags word's
-// low half in the SAME block as the high-half test, so combine never sees the shift and the
-// compare adjacent and the fold to `blez` on the shifted value cannot fire. The spelling is the
-// idiom this unit's own WorldMapEmitSpriteTrailEntries uses - ONE variable for the packed pair,
-// the word first, then the high half, then the reassignment to the narrow half:
-//   flags = pEntry->trailFlags.flags;  count = flags >> 16;  flags = (s16)flags;
-//   if (count != 0) { if (flags > 0) {
-// That body alone is 456 / 114 (95.64). Measured dead on it: `s32 c = (s16)flags` above the test
-// makes cse re-read the halfword (`lh v1,0(a2)`, 448 bytes, 92.49); `s16 c = flags` is
-// byte-identical to the inline cast (94.29); the union fields `trailFlags.status.active` and
-// `.count` are two `lh` loads (448 bytes, 84.51), so the word load is what retail's stream shows.
-// Two permuter reuse-for-scratch edits took the rest, each 2 points at retail's 456: `flags =
-// pEntry->colorStep` in the arm (`flags` is dead after the two tests) and staging
-// `count = pEntry->accelZ` between the x and z sums (`count` is dead after the test).
-// RESIDUAL (register naming only - same 114 instructions, same bytes): the high-half temp is v1
-// against retail's t2, the arm's `color` load lands last where retail loads it seventh (right
-// after velZ), and the else arm's v0/v1 are swapped. Three 3-minute permuter runs stop here
-// (base 525 -> 320 -> 120 -> 120, PERMUTER_NONE), so this is an allocator naming tie, not a
-// missing construct. Moving the `count--` above the colorStep load reads 99.07 but grows the
-// frame to 0x18 (spill), so it cannot link.
-// HISTORY (superseded numbers): 82.36 and 94.29 both came from statement order; compound
-// `pEntry->x += pEntry->velX` reaches retail's exact 456 / 114 at 69.44; the unused `SVECTOR
-// unusedVec` reproduces retail's 8-byte frame slot (the cc1_probe `.frame` line shows `vars= 8`
-// for the counter local, and the 16-byte argument home area is separate), and the preset was
-// screened at the 94% body (2.6.0 58.47, 2.7.2-cdk 79.69, -G0 / -O3 79.72).
-// WorldMapEmitSpriteTrailEntries ENDS WITH A CALL to this function, so converting it is a
-// caller-shortening hazard: prove any future match with check_bin.sh world_map.
 
 
 
@@ -2899,28 +2755,6 @@ pEntry->trailFlags.flags = 0;
 
 
 
-/* 99.89% (1328 bytes / 332 insns = retail, all instructions identical). The only
-   residual is the scratchpad address form: retail's expected object spells the four
-   `addiu reg,s3,%lo(D_1F8000xx)` (0xF0, 0x20, 0x10) with a relocation because splat
-   named them, this body folds the same offsets into the immediate (+240/+32/+16) over
-   s3 = 0x1F800000, which links to the same bytes. Declaring the symbols instead is
-   wrong: misc14/misc7 measured that a named D_1F8000xx makes gcc form a fresh
-   lui+addiu. Verified with check_bin.sh world_map.
-   Three constructs are load-bearing and were found by measurement:
-   (1) `low = pSprite->lifeTimer; high = low >> 16; low = (s16)low;` - ONE variable for
-   the packed pair, which is why retail loads it straight into s5 and keeps the sprite
-   base in s6.
-   (2) the flags clear is reached by `goto clearSpriteFlags` to a label AFTER the scan
-   loop (its block is placed just before the store, so retail's scan exit has to `j`
-   over it and reorg duplicates the store's `sll` into that jump's delay slot). Writing
-   `pSprite->flags ^= 0x80; goto storeLifeTimer;` in the arm instead is 4 bytes short
-   (331 insns) at 97.08%.
-   (3) store pEntry->scaleStep BEFORE pEntry->tpage (permuter find from an earlier
-   round): it puts the strength-reduction base at retail's 0x48.
-   The uninitialised low/high read on the not-flags-0x10 path is RETAIL OWN: the
-   lifeTimer load sits inside the flags-0x10 block and the pack store at the loop tail
-   is shared, so those registers really are stale; zeroing them costs two instructions.
-*/
 void WorldMapEmitSpriteTrailEntries(void) {
     WorldMapSprite* pSprite;
     WorldMapTrailEntry* pEntry;
@@ -3135,9 +2969,6 @@ void WorldMapDrawTrailEntries(void) {
     }
 }
 
-// 100.00% (612 bytes, retail 612). The head's register contest (retail's `sll a2` /
-// base `v1` against the scalar spelling's `sll v0` / base `v0`) is decided by reading the
-// anim file as an ARRAY ELEMENT - see g_WorldMapPartyActorAnimFileSets' comment above.
 s32 WorldMapInitPartyActorSlotTrail(s32 index) {
     WorldMapSlot* pActor;
     WorldMapTrail* pTrail;
@@ -3209,11 +3040,6 @@ s32 WorldMapInitPartyActorSlotTrail(s32 index) {
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
-// 100.00%. The only residual the 76.69% park had was the head's allocation: retail hoists
-// `sll v1,a0,0x7` to insn 3 and sinks the sixth stack argument's store past `sw ra` (the
-// h-stack-arg-store-sink-is-a-war-tie family). Reading the anim file as an array ELEMENT
-// (g_WorldMapPartyActorAnimFiles[0]) instead of a scalar is what flips it, as in
-// misc11.c's g_WorldMapCharacterAnimFileSets - no source order reaches it.
 s32 WorldMapInitPartyActorSlotSprite(s32 slotIndex) {
     WorldMapSlot* pActor = &g_WorldMapSlots[slotIndex];
 
@@ -3226,11 +3052,6 @@ s32 WorldMapInitPartyActorSlotSprite(s32 slotIndex) {
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
-// 100.00% (372 bytes, retail 372). Two spellings are load-bearing: the anim file read as
-// an ARRAY ELEMENT (retail's `sll a2` and base `v1`; the scalar spelling tops out at
-// 92.63% however the slot address is written - see g_WorldMapPartyActorAnimFileSets), and
-// `nAngle` read into a local BEFORE the field-store group, which is what puts the
-// +0x1824 load after the WorldMapGetTilePlaneHeight call (inline, it is 91.24%).
 s32 WorldMapInitPartyActorSlotFromSavedState(s32 slotIndex) {
     WorldMapSlot* pActor;
     WorldMapTrail* pTrail;
@@ -3334,35 +3155,6 @@ extern void WorldMapFindZoneAtPosition(WorldMapPos *, s32, s32, u8 *, u8 *);
 extern void WorldMapUpdateSpriteGroupFromActor(s32, WorldMapSlot *, WorldMapScreenPos *);
 extern int WorldMapMoveActorTowardTarget(WorldMapSlot *);
 
-/* WorldMapUpdateLeaderActorSlot, WorldMapModeInitActorSlot, WorldMapModeInitActorSlot2, WorldMapInitPartyActorSlot and WorldMapUpdateLeaderGearActorSlot
-   each jr through a jtbl_ table of this unit; WorldMapUpdateActorSlot did too
-   and is now C. The unit owns its .rodata (config/world_map.yaml), and cc1 emits a
-   function's table where the function is in the file, so converting a stub keeps
-   every table in place - only that function's own instructions and its table
-   words change (proved with check_bin.sh for WorldMapUpdateActorSlot, whose table is
-   8-aligned in the range). Check the parity first: WorldMapInitPartyActorSlot's table is at
-   range+0x294, i.e. 4 mod 8, and converting it pads 4 bytes and shifts the whole
-   overlay (measured round 451, see its park note). The unit's two last tables
-   (WorldMapUpdateGearActorSlot's) sit at range+0x3BC, i.e. 4 mod 8, so they cannot be
-   cc1 tables from this range: that function and the tail after it are
-   src/world_map/main/misc11_b.c, whose .rodata range starts at 0xDE4. */
-// MATCH: byte-identical (check_bin.sh world_map OK), objdiff 99.97% - the only differing
-// row left is the second jump table's operand (retail names jtbl_80070620, this object
-// says .rodata+0x108: same address, and 0x108 is where retail's second table sits).
-// Two residuals closed here on top of the round-484/497 body (99.48%):
-//   (a) the shared s16 scratch is the SAME variable as the case-18/42 loop counter: using
-//       the existing "s16 i" for the WorldMapResolveStep result / zone index (no "zone" local at
-//       all) puts retail's $a2 at every site, 99.54%. A separate s16 local gets $v1 - the
-//       allocno's refs/live-length over the whole function decide its hand-out position.
-//   (b) case 40 spells the stores targetX, targetZ, hidden, then SpritePlayAnimation, which
-//       is what makes cc1 hoist the pSprite load (lw a0,0x4c(s0)) above the targetX store
-//       as retail has it; hidden before targetZ moves it 4 slots late (99.54%).
-// Also required, and still standing: "s32 result = 1;" declared FIRST (retail materialises
-// it at instruction 4 and pScratch's 0x1F800000 in the beq delay slot); pScratch + 0x24
-// written inline at each use (no pOut local) for retail's ori a0,s2,0x90 / lw v0,0x90(s2);
-// the chained angle = drawAngle assignment in case 40; pActor[1].targetSlot / pActor[2].targetSlot in cases 8/9/16/17; the
-// trailing "case 0x40: break;" that gives the state table retail's 65 entries; the
-// WorldMapVec write-back for WorldMapResolveStep's output.
 int WorldMapUpdateLeaderActorSlot(int index) {
     s32 result = WORLD_MAP_SLOT_STATE_UPDATE;
     s32 *pScratch = (s32 *)WORLD_MAP_SCRATCH_ADDRESS;
@@ -3986,18 +3778,6 @@ int WorldMapModeInitCharacterSprite2(int index) {
     return result;
 }
 
-// 93.37% (248 bytes, retail 248). Round 186: re-parked with the current field names
-// (pSprite, x, y, z, state, moveSpeed, trailDelay, angle) - it now builds, and
-// re-measured live it is still 93.37, so the number is real (the old park text used
-// unk4C/unk28/... and did not compile). Byte-identical apart from the same three
-// prologue insns as WorldMapInitCharacterSlotSprite: retail shifts the index into v1 between the 0x120
-// and 0x1E0 argument setup and keeps 0x40 in v0 until the sw in front of the jal; gcc
-// stores 0x40 right after li 0x40 and shifts into v0 afterwards. The tail is
-// byte-identical; -O2 sched2 post-reload makes this a whole-function context effect.
-// Round 402 measured the same wall from the other side: the residual is a WAR dependency - gcc
-// puts the index shift in v0 and that pins sw v0,0x14(sp) before it, where retail's shift is in
-// v1 and its store sits last. Re-measured live with a top-declared u16 angle (not the nested
-// block below): 93.37%, 62 insns, retail's 248 bytes. Park it.
 int WorldMapInitCharacter2SlotSprite(int index) {
     WorldMapSlot *pActor = &g_WorldMapSlots[index];
     u16 angle;

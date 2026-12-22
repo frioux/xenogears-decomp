@@ -241,11 +241,6 @@ s32 WorldMapInitVehicle(s32 idx) {
 
 
 
-// objdiff reads 99.80% here and always will: the two differences are both spellings of
-// retail's bytes, not different bytes (check_bin OK). One is the switch's table operand
-// (`jtbl_80070A30` against `.rodata`), the other is `addiu $s0,$s2,%lo(D_1F8000A0)`, which
-// this body writes as the folded literal 0xA0 off the same base register. Reaching the
-// reloc by naming the symbol costs the shared base (388 bytes, 93.12).
 s32 WorldMapModeInitVehicle(s32 idx) {
     WorldMapPlayer *pPlayer;
     u16 *pScratchPos;

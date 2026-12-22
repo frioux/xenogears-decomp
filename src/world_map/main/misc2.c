@@ -188,11 +188,7 @@ typedef struct {
 } WorldMapShadowScratch; // Size: 0x170
 
 // Draws a quad lying on the ground at every slot position added this frame, then
-// empties the list. The object differs from splat's only in the %lo(D_1F800xxx) names it
-// gave the scratchpad addiu immediates; the linked bytes are identical.
-// The load-bearing shapes: the empty case 0 (the switch's compare tree), pScratch set
-// inside the if (prologue order), and the composite matrix loaded as two macros (a third
-// use keeps 0x1F800110 in a register).
+// empties the list.
 void WorldMapDrawShadows(void) {
     long flag;
     WorldMapShadowScratch* pScratch;
@@ -692,9 +688,7 @@ void WorldMapSyncGearRideActors(void) {
 }
 
 // Weighted random pick from the 16 tile counts in the group's zone row: pick a value in
-// 1..sum, then decrement the next non-zero tile once per unit. The base/row split into two
-// statements is load-bearing (one expression lets gcc fold 0x200 and zone-1 into +0x1F0 and
-// lose the walk's addiu; separate variables also give retail's addu operand order).
+// 1..sum, then decrement the next non-zero tile once per unit.
 s32 WorldMapRollEncounter(s32 pPosition, s32 progress) {
     u8 buf[0x10];
     s32 zone;

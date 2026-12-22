@@ -150,13 +150,11 @@ typedef s32 (*WorldMapSlotFunc)(s32 index);
 
 extern void WorldMapDrawFadeFrames(s32 arg0, s32 arg1, s32 arg2, s32 arg3);
 extern s32 ArchiveDataSync(void);
-extern s32 g_WorldMapMoveCloudsCallback;
 extern void ArchiveCdDataSync(s32 arg0);
 extern void SoundFreeLoadedWdsAndAudioManager(void);
 extern void *g_GameCurLoadedWDS;
 extern void *SoundLoadWdsFile(void *pWdsFile, s32 arg1);
 extern void ArchiveSetIndex(s32 directoryIndex, s32 entryIndex);
-extern void WorldMapSetGridPosition(VECTOR *pPos);
 extern void WorldMapUpdateLoadQueue(void);
 extern s32 Vsync(s32 mode);
 extern s32 WorldMapGetQueuedLoadCount(void);
@@ -322,7 +320,6 @@ s32 WorldMapUpdateFadeGroups(s32 index) {
 // slot's init/update pair. Proposed name: WorldMapInitializeFadeMode.
 void WorldMapInitializeFadeMode(void) {
     RECT rect;
-    VECTOR *pPos;
 
     WorldMapInitGfxEnv();
     rect.x = 0;
@@ -341,12 +338,11 @@ void WorldMapInitializeFadeMode(void) {
     g_WorldMapFadeStep = 0x10;
     g_WorldMapMode4EntryTriggered = 0;
     g_WorldMapRotationMatrixValid = 0;
-    g_WorldMapMoveCloudsCallback = (s32)WorldMapMoveClouds;
+    g_WorldMapMoveCloudsCallback = WorldMapMoveClouds;
     WorldMapComputeClipPlaneVectors();
     ArchiveCdDataSync(0);
     SoundFreeLoadedWdsAndAudioManager();
-    pPos = &g_WorldMapPlayerPosition;
-    pPos->vx = 0x4000000;
+    g_WorldMapPlayerPosition.vx = 0x4000000;
     g_WorldMapPlayerPosition.vy = 0xFFF40000;
     g_WorldMapPlayerPosition.vz = 0x4000000;
     WorldMapInitSpriteSets();
@@ -362,7 +358,7 @@ void WorldMapInitializeFadeMode(void) {
     ArchiveCdDataSync(0);
     g_GameCurLoadedWDS = SoundLoadWdsFile(g_WorldMapWdsFileBuffer, 0);
     ArchiveSetIndex(WORLD_MAP_ARCHIVE_DIRECTORY_INDEX, 0);
-    WorldMapSetGridPosition(pPos);
+    WorldMapSetGridPosition(&g_WorldMapPlayerPosition);
     do {
         WorldMapUpdateLoadQueue();
         Vsync(0);
@@ -898,7 +894,6 @@ s32 WorldMapUpdateScanlineAmplitudes(s32 index) {
 // table is driven by a script and five sprite sets of its own.
 void WorldMapInitializeScriptMode(void) {
     RECT rect;
-    VECTOR *pPos;
     WorldMapSlotFunc pSpriteSetInit;
     WorldMapSlotFunc pSpriteSetUpdate;
 
@@ -919,12 +914,11 @@ void WorldMapInitializeScriptMode(void) {
     g_WorldMapFadeStep = 0x10;
     g_WorldMapMode4EntryTriggered = 0;
     g_WorldMapRotationMatrixValid = 0;
-    g_WorldMapMoveCloudsCallback = (s32)WorldMapMoveClouds;
+    g_WorldMapMoveCloudsCallback = WorldMapMoveClouds;
     WorldMapComputeClipPlaneVectors();
     ArchiveCdDataSync(0);
     SoundFreeLoadedWdsAndAudioManager();
-    pPos = &g_WorldMapPlayerPosition;
-    pPos->vx = 0x70A9000;
+    g_WorldMapPlayerPosition.vx = 0x70A9000;
     g_WorldMapPlayerPosition.vy = 0xFFEB8000;
     g_WorldMapPlayerPosition.vz = 0x42AA000;
     WorldMapInitSpriteSets();
@@ -941,7 +935,7 @@ void WorldMapInitializeScriptMode(void) {
     ArchiveCdDataSync(0);
     g_GameCurLoadedWDS = SoundLoadWdsFile(g_WorldMapWdsFileBuffer, 0);
     ArchiveSetIndex(WORLD_MAP_ARCHIVE_DIRECTORY_INDEX, 0);
-    WorldMapSetGridPosition(pPos);
+    WorldMapSetGridPosition(&g_WorldMapPlayerPosition);
     do {
         WorldMapUpdateLoadQueue();
         Vsync(0);
@@ -1002,23 +996,6 @@ s32 WorldMapExitToMap269(void) {
     return 1;
 }
 
-// The live body directly below this block matches 100% (index-then-symbol
-// order): the pointer local is what misallocates here.
-// Parked alternative: 51.67%. Instruction multiset is identical; the original computes the
-// slot pointer (sll/addu) before forming the address of g_WorldMapScriptModeScript, gcc forms
-// the address first. 46.11% for the slot-pointer-first order; declaring pData
-// before pSlot puts the symbol address first and reaches 51.67%. Also tried:
-// two separate statements, a s32 value temp, `g_WorldMapSlots + index`, and an
-// explicit offset local.
-/*
-s32 WorldMapSetSlotScriptTable(s32 index) {
-    u8 *pData = g_WorldMapScriptModeScript;
-    WorldMapSlot *pSlot = &g_WorldMapSlots[index];
-
-    pSlot->work.script.pc = (s32)pData;
-    return 1;
-}
-*/
 s32 WorldMapSetSlotScriptTable(s32 index) {
     g_WorldMapSlots[index].work.script.pc = (u32)g_WorldMapScriptModeScript;
     return 1;

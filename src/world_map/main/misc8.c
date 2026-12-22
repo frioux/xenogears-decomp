@@ -110,7 +110,6 @@ extern s32 g_GfxOTDepthShift;
 extern void ModelPartFreeLightData(void *pModelPart);
 extern int Vsync(int mode);
 extern void WorldMapUpdateLoadQueue(void);
-extern void WorldMapSetGridPosition(void *p);
 extern s32 WorldMapGetQueuedLoadCount(void);
 extern s32 WorldMapFindTrianglesAtPosition(WorldMapPos *pPos, s32 setIndex);
 extern void WorldMapBuildSpritePrims(WorldMapGroup *pEntry, POLY_FT3 *pPrim, s32 count, s32 abr);
@@ -128,7 +127,6 @@ extern void SoundStopAllElements(void);
 extern void SoundRemoveSedsEntry(void *p);
 extern void ModelLoadTextureBlock(void *pBlock);
 
-extern void (*g_WorldMapMoveCloudsCallback)(void);
 extern void WorldMapDrawFadeFrames(int, int, int, int);
 extern int ArchiveDataSync(void);
 extern int ArchiveCdDataSync(int);
@@ -301,7 +299,6 @@ s32 WorldMapUpdateGridReload(s32 slotIndex) {
 }
 void WorldMapInitializeScene(void) {
     RECT rect;
-    VECTOR *pVec;
 
     WorldMapInitGfxEnv();
     rect.x = 0;
@@ -324,8 +321,7 @@ void WorldMapInitializeScene(void) {
     WorldMapComputeClipPlaneVectors();
     ArchiveCdDataSync(0);
     WorldMapLoadSedsBank();
-    pVec = &g_WorldMapPlayerPosition;
-    pVec->vx = 0x1800000;
+    g_WorldMapPlayerPosition.vx = 0x1800000;
     g_WorldMapPlayerPosition.vy = 0xFFF00000;
     g_WorldMapPlayerPosition.vz = 0x1A00000;
     WorldMapInitSpriteSets();
@@ -340,7 +336,7 @@ void WorldMapInitializeScene(void) {
     ArchiveCdDataSync(0);
     SoundAddSedsEntry(g_MenuSedsFile);
     ArchiveSetIndex(WORLD_MAP_ARCHIVE_DIRECTORY_INDEX, 0);
-    WorldMapSetGridPosition(pVec);
+    WorldMapSetGridPosition(&g_WorldMapPlayerPosition);
     do {
         WorldMapUpdateLoadQueue();
         Vsync(0);

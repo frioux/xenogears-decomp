@@ -195,7 +195,6 @@ extern WorldMapAreaSfxIds g_WorldMapAreaSfxIds[];
 extern void WorldMapDeactivateSpriteGroup(s32);
 extern void WorldMapDrawFadeFrames(int, int, int, int);
 extern int ArchiveDataSync(void);
-extern void (*g_WorldMapMoveCloudsCallback)(void);
 extern int ArchiveCdDataSync(int);
 extern void SoundFreeLoadedWdsAndAudioManager(void);
 extern s16 g_WorldMapSpawnPositions[];
@@ -207,7 +206,6 @@ extern void WorldMapSetPrimColors(u8 *, s32, s32, s32, s32);
 extern void WorldMapBuildPolyFT4Templates(WorldMapGroup *, u8 *, int, int);
 extern void *g_GameCurLoadedWDS;
 extern void *SoundLoadWdsFile(void *, void *);
-extern void WorldMapSetGridPosition(s32 *);
 extern void WorldMapUpdateLoadQueue(void);
 extern int Vsync(int);
 extern int WorldMapGetQueuedLoadCount(void);
@@ -249,7 +247,7 @@ extern int WorldMapInitActorScript(int);
 extern int rand(void);
 extern void WorldMapBuildPathFrame(void *, void *, s32, void *);
 
-int WorldMapInitGroup12Actor(int index) {
+s32 WorldMapInitGroup12Actor(s32 index) {
     WorldMapGroup *pGroup;
     SVECTOR *pRot;
     MATRIX *pMatrix;
@@ -272,7 +270,7 @@ int WorldMapInitGroup12Actor(int index) {
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
-int WorldMapUpdateGroup12Actor(int index) {
+s32 WorldMapUpdateGroup12Actor(s32 index) {
     WorldMapSlot *pActor = &g_WorldMapSlots[index];
     WorldMapGroup *pRoot = g_WorldMapGroups;
 
@@ -306,7 +304,7 @@ int WorldMapUpdateGroup12Actor(int index) {
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
-int WorldMapInitGroup13Actor(int index) {
+s32 WorldMapInitGroup13Actor(s32 index) {
     WorldMapGroup *pGroup;
     SVECTOR *pRot;
     MATRIX *pMatrix;
@@ -329,7 +327,7 @@ int WorldMapInitGroup13Actor(int index) {
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
-int WorldMapUpdateGroup13Actor(int index) {
+s32 WorldMapUpdateGroup13Actor(s32 index) {
     WorldMapSlot *pActor = &g_WorldMapSlots[index];
     WorldMapGroup *pGroup = &g_WorldMapGroups[13];
     WorldMapScratchpad *pScratch = PSX_SCRATCH;
@@ -347,7 +345,7 @@ int WorldMapUpdateGroup13Actor(int index) {
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
-int WorldMapInitGroup16Actor(int index) {
+s32 WorldMapInitGroup16Actor(s32 index) {
     WorldMapGroup *pGroup;
     SVECTOR *pRot;
     MATRIX *pMatrix;
@@ -369,7 +367,7 @@ int WorldMapInitGroup16Actor(int index) {
     return WORLD_MAP_SLOT_STATE_IDLE;
 }
 
-int WorldMapUpdateGroup16Actor(int index) {
+s32 WorldMapUpdateGroup16Actor(s32 index) {
     WorldMapGroup *pGroup = &g_WorldMapGroups[16];
     WorldMapSlot *pActor = &g_WorldMapSlots[index];
     s32 nPos;
@@ -405,7 +403,6 @@ void WorldMapInitializeModeWithSlotActors(void) {
     RECT rect;
     s32 nIndex;
     s32 nOffset;
-    u32 *pPos;
 
     WorldMapInitGfxEnv();
     rect.x = 0;
@@ -429,13 +426,9 @@ void WorldMapInitializeModeWithSlotActors(void) {
     WorldMapComputeClipPlaneVectors();
     ArchiveCdDataSync(0);
     SoundFreeLoadedWdsAndAudioManager();
-    /* declared as an array (see the extern above) for the same reason as in
-       WorldMapInitializeModeWithActors: the pointer stays in $s0 across the
-       body, where a scalar's &g_WorldMapPlayerPosition is folded into every use. */
-    pPos = (u32 *)&g_WorldMapPlayerPosition;
     nIndex = g_WorldMapAreaIndex;
     nOffset = g_WorldMapSpawnPositions[nIndex * 4] << 12;
-    *pPos = nOffset;
+    g_WorldMapPlayerPosition.vx = nOffset;
     nOffset = g_WorldMapSpawnPositionsY[nIndex * 4] << 12;
     g_WorldMapPlayerPosition.vy = nOffset;
     /* split only here: with an inline << 12 the scheduler steals the slot */
@@ -455,7 +448,7 @@ void WorldMapInitializeModeWithSlotActors(void) {
     ArchiveCdDataSync(0);
     g_GameCurLoadedWDS = SoundLoadWdsFile(g_WorldMapWdsFileBuffer, 0);
     ArchiveSetIndex(WORLD_MAP_ARCHIVE_DIRECTORY_INDEX, 0);
-    WorldMapSetGridPosition(pPos);
+    WorldMapSetGridPosition(&g_WorldMapPlayerPosition);
     do {
         WorldMapUpdateLoadQueue();
         Vsync(0);
@@ -1422,7 +1415,6 @@ int WorldMapUpdateGroup9And10Actor(int index) {
 
 void WorldMapInitializeModeWithActors(void) {
     RECT rect;
-    u32 *pPos;
 
     WorldMapInitGfxEnv();
     rect.x = 0;
@@ -1446,11 +1438,7 @@ void WorldMapInitializeModeWithActors(void) {
     WorldMapComputeClipPlaneVectors();
     ArchiveCdDataSync(0);
     WorldMapLoadSedsBank();
-    /* declared as an array (see the extern above): the pointer then stays in
-       $s0 across the body, where a scalar's &g_WorldMapPlayerPosition is folded into every
-       use. Value reads are *(u32*)g_WorldMapPlayerPosition. */
-    pPos = (u32 *)&g_WorldMapPlayerPosition;
-    *pPos = 0x4100000;
+    g_WorldMapPlayerPosition.vx = 0x4100000;
     g_WorldMapPlayerPosition.vy = 0xFFF80000;
     g_WorldMapPlayerPosition.vz = 0x13C0000;
     WorldMapInitSpriteSets();
@@ -1466,7 +1454,7 @@ void WorldMapInitializeModeWithActors(void) {
     ArchiveCdDataSync(0);
     SoundAddSedsEntry(g_MenuSedsFile);
     ArchiveSetIndex(WORLD_MAP_ARCHIVE_DIRECTORY_INDEX, 0);
-    WorldMapSetGridPosition(pPos);
+    WorldMapSetGridPosition(&g_WorldMapPlayerPosition);
     do {
         WorldMapUpdateLoadQueue();
         Vsync(0);

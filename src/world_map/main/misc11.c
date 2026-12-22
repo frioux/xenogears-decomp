@@ -62,14 +62,6 @@ extern void WorldMapFindZoneAtPosition(WorldMapPos *, s32, s32, u8 *, u8 *);
 extern void WorldMapUpdateSpriteGroupFromActor(s32, WorldMapSlot *, WorldMapScreenPos *);
 extern int WorldMapMoveActorTowardTarget(WorldMapSlot *);
 
-// Tail of world_map/main/misc11, split at file 0x1C874 (config/world_map.yaml) so that
-// this run owns the .rodata range [0xCBC, 0xDE0) and its jump tables keep retail's
-// offsets.
-//
-// The two gotos pin retail's block order [dispatch][result = 3][case 1][shared 4-store
-// tail]; writing 'result = 3' inside case 1 instead lets cc1 cross-jump the tail and
-// keep the survivor there (95.87%). Case 7 shares case 5's body: retail's table sends 7
-// to the case-5 block, not to case 3's.
 s32 WorldMapInitPartyActorSlot(WorldMapSlot *pActor, s32 index) {
     s32 kind = g_GameState.partyMembers[index] != CHARACTER_ID_NONE;
     s32 result = 1;
@@ -119,11 +111,6 @@ s32 WorldMapInitPartyActorSlot(WorldMapSlot *pActor, s32 index) {
     return result;
 }
 
-// The gear arm sits AFTER the mode<8 test in retail, reached by a forward branch, and the
-// state arm after that, reached by a 'j' - so both arms are labelled and jumped to rather
-// than written as an else-if chain, which cc1 lays out arm-first (89.86%, 436 bytes).
-// The party angles are read through WorldMapPartyAngles: as a member access the load stays
-// after the three direction clears, as retail has it.
 s32 WorldMapInitPartyActor0(int index) {
     WorldMapSlot *pActor = &g_WorldMapSlots[index];
     s32 result = WorldMapInitPartyActorSlot(pActor, 0);
@@ -574,16 +561,6 @@ int WorldMapInitPartyActorSprite1(int index) {
     return 1;
 }
 
-// 100% (445 insns / 1780 bytes = retail's exact size; the only differing rows are the two
-// jtbl_/.rodata table operands, which is this overlay's owned-table form - check_bin OK).
-// Ported from the matched twin WorldMapUpdateActorSlot: same command/state machine family.
-// Measured constraints: the state switch is 65 entries only because case 64 (state 0x40) is a
-// live case whose body is the exit; the 0x30 arm (case 48) does NOT fall through into 49
-// (retail jumps to the shared state store); the countdowns are (s16)--pActor->stateTimer <= 0 (u16
-// field read with lhu, so the test is signed); slot = index - 4 must stay an s32 local
-// (folding it into the constant costs the addiu and adds an sll/sra pair). The scratchpad is
-// the one argument area: +0x0 is the WorldMapPos and WorldMapScreenPos the calls read, +0xA0
-// is the SVECTOR WorldMapInitSpriteGroupSprites takes.
 int WorldMapUpdateGearActorSlot(int index) {
     s32 *pScratch = (s32 *)PSX_SCRATCH;
     WorldMapSlot *pActor = &g_WorldMapSlots[index];

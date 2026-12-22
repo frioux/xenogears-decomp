@@ -53,9 +53,6 @@ typedef struct {
 
 extern u16 g_WorldMapSlotStateIds[];
 extern WorldMapTrackPoint g_WorldMapGroup0PathPoints[];
-// The three g_WorldMapCameraTarget words at 0x8009BE28 are one x/y/z triple. A field
-// address of a struct-typed symbol survives gcc's `*&x` fold where the address of the
-// plain global does not, and case 4 of WorldMapUpdateShakingCamera keeps that address in a register.
 extern WorldMapTrackPoint g_WorldMapCameraPathPoints[];
 extern void WorldMapWrapDelta(void *pVec);
 extern void WorldMapBuildPathFrame(void *, void *, s32, void *);
@@ -78,28 +75,19 @@ extern s32 WorldMapGetWaveHeight(s32, s32);
 extern void WorldMapDeactivateSpriteGroup(s32);
 extern void WorldMapInitSpriteGroupSprites(s32, void *, s32);
 extern void WorldMapStartSlot(s32, s32);
-extern void WorldMapExtractRotationFromMatrix(MATRIX *, SVECTOR *);
 extern void SoundPlaySoundEffectOnFreePair(s32);
 extern void SoundSendCommandConstant(s32);
-extern void (*g_WorldMapMoveCloudsCallback)(void);
 extern void WorldMapDrawFadeFrames(s32 arg0, s32 arg1, s32 arg2, s32 arg3);
 extern s32 ArchiveDataSync(void);
 extern s32 ArchiveCdDataSync(s32 arg0);
 extern void SoundAddSedsEntry(void *pSeds);
 extern s32 ArchiveSetIndex(s32 arg0, s32 arg1);
-extern void WorldMapSetGridPosition(void *pPos);
 extern s32 WorldMapGetQueuedLoadCount(void);
 extern void WorldMapUpdateLoadQueue(void);
 extern s32 Vsync(s32 arg0);
 extern void WorldMapAddSlot(void *p0, void *p1);
 extern void WorldMapModeInitFadeRect(void);
 extern void WorldMapUpdateScreenFade(void);
-extern void WorldMapInitGroup12Actor(void);
-extern void WorldMapUpdateGroup12Actor(void);
-extern void WorldMapInitGroup13Actor(void);
-extern void WorldMapUpdateGroup13Actor(void);
-extern void WorldMapInitGroup16Actor(void);
-extern void WorldMapUpdateGroup16Actor(void);
 extern void WorldMapEnterNop(void);
 extern void WorldMapUpdateFrameWithoutGridSprites(void);
 extern int WorldMapSetupPrimTemplates(void *pBlock, s32 arg, s32 arg2);
@@ -111,8 +99,7 @@ typedef struct {
 } WorldMapScratch;
 
 // The slot handler WorldMapAddSlot(WorldMapStartGroupModeSequence, WorldMapUpdateGroupModeSequence)
-// registers: switches on pPlayer->state (65 cases). Its table has to sit at an 8-aligned
-// rodata offset, which is the only reason this unit is split out of main/misc5.
+// registers: switches on pPlayer->state (65 cases).
 s32 WorldMapUpdateGroupModeSequence(s32 idx) {
     WorldMapSlot *pPlayer = g_WorldMapSlots + idx;
     WorldMapScratch *pScratch = (WorldMapScratch *)0x1F800000;
@@ -450,6 +437,7 @@ int WorldMapInitGroup5Actor(int idx) {
 int WorldMapUpdateGroup5Actor(int idx) {
     WorldMapSlot *pPlayer = g_WorldMapSlots + idx;
     WorldMapGroup *pLayer = &g_WorldMapGroups[5];
+    u8 *pScratch = (u8 *)0x1F800000;
 
     if (pPlayer->command == 1) {
         pPlayer->command = 0;
@@ -461,19 +449,15 @@ int WorldMapUpdateGroup5Actor(int idx) {
     pLayer->pos.x = pPlayer->x >> 12;
     pLayer->pos.y = pPlayer->y >> 12;
     pLayer->pos.z = pPlayer->z >> 12;
-    WORLD_MAP_TILE_POS->vx = pPlayer->x >> 12;
-    // retail holds the scratchpad address in a general register for the vz store;
-    // a fresh local folds back to the absolute-lui form (348 bytes, 95.72%), so the
-    // dead index parameter carries it
-    idx = 0x1F8000A0;
-    WORLD_MAP_TILE_POS->vy = pPlayer->y >> 12;
-    ((SVECTOR *)idx)->vz = pPlayer->z >> 12;
-    WorldMapInitSpriteGroupSprites(0x15, WORLD_MAP_TILE_POS, 0);
+    ((SVECTOR *)(pScratch + 0xA0))->vx = pPlayer->x >> 12;
+    ((SVECTOR *)(pScratch + 0xA0))->vy = pPlayer->y >> 12;
+    ((SVECTOR *)(pScratch + 0xA0))->vz = pPlayer->z >> 12;
+    WorldMapInitSpriteGroupSprites(0x15, ((SVECTOR *)(pScratch + 0xA0)), 0);
     if (pPlayer->state == 1) {
-        WORLD_MAP_TILE_POS->vx = pPlayer->x >> 12;
-        WORLD_MAP_TILE_POS->vy = pPlayer->y >> 12;
-        WORLD_MAP_TILE_POS->vz = pPlayer->z >> 12;
-        WorldMapInitSpriteGroupSprites(0x1E, WORLD_MAP_TILE_POS, 0);
+        ((SVECTOR *)(pScratch + 0xA0))->vx = pPlayer->x >> 12;
+        ((SVECTOR *)(pScratch + 0xA0))->vy = pPlayer->y >> 12;
+        ((SVECTOR *)(pScratch + 0xA0))->vz = pPlayer->z >> 12;
+        WorldMapInitSpriteGroupSprites(0x1E, ((SVECTOR *)(pScratch + 0xA0)), 0);
     }
     return 1;
 }

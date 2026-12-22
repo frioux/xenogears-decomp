@@ -222,10 +222,6 @@ g_WorldMapAreaNamePanelPrim->clut = GetClut(0x130, 0x1E4);
 
 // Twin of WorldMapUpdateAreaNameString above, over the Mode 4 area-name string and
 // slot id, plus the addPrim that links the name panel into the ordering table.
-// addPrim is load-bearing: the two P_TAG read-modify-writes spelled by hand measure 99.58%
-// (same 118 instructions) by putting the 0xFFFFFF mask in $a3 where retail has $a1, and
-// the macro's addr:24 bitfield write is what materialises that mask before the
-// g_WorldMapRenderContext load. Do not expand it.
 s32 WorldMapUpdateMode4AreaNameString(s32 index) {
     WorldMapMenuSlot* pSlot;
 
@@ -261,52 +257,6 @@ void WorldMapFreeMode4AreaNameString(void) {
     SystemStringFree(g_WorldMapMode4AreaNameString);
 }
 
-/* best 92.23% (380 bytes = retail's 380; 92 instructions = retail's 92; frame 40 and
-   the saved set s0-s4 identical). What closed 65.59 -> 92.23, all measured:
-   - The pixel loop is a GOTO loop: `j = 0; if (j < 0x100) { scan: ...; j++; if (j <
-     0x100) goto scan; }`. Without a LOOP_BEG note loop.c no longer hoists the three
-     invariant products fr*t / fg*t / fb*t into the row loop, which was the whole
-     24-byte / 6-insn gap. 65.59 -> 87.76.
-   - `full = 0x1000;` is its own local assigned before the outer loop and the weight is
-     `s = full - t` inside it: loop.c hoists the constant into the preheader and
-     global-alloc gives it callee-saved s2 (`li s2,4096` / `subu t3,s2,t1`), retail's
-     shape. As the literal `0x1000 - t` it stays a per-row caller-saved `li v0,4096`
-     (87.92). 87.76 -> 92.11.
-   - Loop increments written j++, pIn++, pOut++ (retail's order). 92.11 -> 92.23.
-   Residual is one whole-function register mirror, not a spelling: retail keeps i in t7,
-   j in t4 and pOut in t5 (its prologue `move t5,a1` survives) and so has a1/t6/t2/t0/
-   v1/s4 free for the three product pairs and the OR accumulator; this body coalesces
-   pOut into the a1 parameter and shifts everything (i=t5, j=t3, t=t0, s=t2, fg=a0,
-   accumulator=v1). Retail also fills the last lhu's load delay with `srl a1,a1,0xf`
-   where this body emits a nop - that nop plus retail's extra `move` is why the sizes
-   agree. Retail's OR order (mask, R, G, B) IS this body's.
-   Tried, all still 380 bytes / 92 insns / 92.23: the OR chain into a named `u16 out`
-   local; pOut assigned before the factor loads instead of after; `s = t; s = full - s;`;
-   `u16*` vs `u8*` parameters. Permuter 4 min -j 2: PERMUTER_BETTER base=881 best=602,
-   but its candidate reuses the `full` variable for the blue channel inside the loop (a
-   second row would then compute s from blue), so it is wrong code - rejected.
-   Not a preset question: gcc-2.7.2-cdk 72.72, -G0 92.23 (same body).
-   Round 616 re-measured, all at 380 bytes / 92 insns / 92.23 unless said otherwise:
-   the `i = 0; while (i < count)` outer form is byte-identical to the `for` (so the
-   while form is not how retail gets its `move t7,zero` into the `blez` delay slot);
-   the inner loop as `for (j = 0; j < 0x100; j++, pIn++, pOut++)` is 69.76% / 364
-   bytes / 89 insns - it loses the product hoist, so the goto loop is load-bearing;
-   a named single-use copy of the destination (`pPixel = pOut; *pPixel = ...`), which
-   is retail's `move t5,a1`, is copy-propagated away; putting the R term first in the
-   OR chain (`R | mask` instead of `mask | R`) reads 93.23% but at 368 bytes / 89 insns
-   - it too drops the hoist, so the higher score is the worse body.
-   NAMED CAUSE: retail's `move t5,a1` is a parm home, and gcc only puts a loop-live
-   pseudo in a register other than its parm's when local-alloc has already taken that
-   register for a loop-body pseudo; here the mult results land in t8/t7/t6/t4/t1 (and
-   the OR accumulator in v1) where retail has a1/t6/t2/t0/v1/a0 - a local-vs-global
-   allocator order tie that no C spelling has moved. Permuter this round: base=881
-   best=612 (1963 iterations, 241 s); the candidate is a `new_var = pOut` copy plus an
-   identical-in-both-arms `if (s) {...} else {...}` block barrier, and its codegen is a
-   different shape again (frame 32, s0/a0 swapped, still no copy), so no lead.
-   Earlier rounds' measurements on the pre-goto bodies: pFactors[k] inline in the pixel
-   loop 65.81, products into a u32 accumulator 65.59, t*fr order 65.59, s32 fr/fg/fb
-   locals 61.69, u8 factor locals 60.22, volatile destination 65.59 with the hoist still
-   present, gcc-2.6.0 58.52, gcc-2.7.2-cdk did not compile them. */
 
 // Writes count shades of the 256-colour palette pSrc to pDst, each one a step nearer the tint
 // in pFactors. Colour 0 is the transparent one and is copied as it is.
@@ -444,11 +394,7 @@ u8* WorldMapGetTileEntry(s32 x, s32 z) {
     return g_WorldMapTileCellPointers[idx]->zones +
            zone * (WORLD_MAP_TILE_ZONE_CELLS * WORLD_MAP_TILE_CELL_RECORD_SIZE) + sub * WORLD_MAP_TILE_CELL_RECORD_SIZE;
 }
-// Tile plane normal from the four zone-cell heights around the cell containing
-// (x, z). The two edge vectors and their cross product are built in scratchpad at
-// 0x1F800000 as absolute stores; pScratch/pEdge are deliberately the same value in
-// two variables, because the second copy is what makes gcc keep the base in a saved
-// register across the two calls (one variable is 95.81%).
+// Tile plane normal from the four zone-cell heights around the cell containing (x, z).
 void WorldMapBuildTilePlaneNormal(WorldMapPos* pNormal, s32 x, s32 z) {
     WorldMapTileZoneCell* pCell;
     VECTOR* pEdge;
