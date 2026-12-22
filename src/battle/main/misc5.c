@@ -342,17 +342,15 @@ u16 BattleSlotWordVarGetSet(u8 slot, u8 reg, u16 value, u8 get) {
 u32 BattleSlotFlagsC002ClearRecordIdle(u8 arg0, u8 arg1) {
     u8 res = 0;
 
-    if (g_BattleSlotEnabledFlags[arg0] != 0 && D_800C3E9C[arg0].flags == 0) {
-        do {
-            if ((g_BattleSlotEntries[arg0].flags & 0xC002) == 0) {
-                res = 1;
-                if (arg1 == 0) {
-                    u32 f = g_BattleSlotEntries[arg0].activeEffectFlags3 & 0x20;
+    if (g_BattleSlotEnabledFlags[arg0] != 0 && D_800C3E9C[arg0].flags == 0 &&
+        (g_BattleSlotEntries[arg0].flags & 0xC002) == 0) {
+        if (arg1 != 0) {
+            res = 1;
+        } else {
+            u32 blocked = g_BattleSlotEntries[arg0].activeEffectFlags3 & 0x20;
 
-                    res = f == 0;
-                }
-            }
-        } while (0);
+            res = blocked == 0;
+        }
     }
     return res;
 }

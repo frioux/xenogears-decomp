@@ -196,10 +196,7 @@ void BattleQueueCommandF9(u8 arg0, u8 arg1, u8 arg2) {
     g_BattleCommandRecords[g_BattleCommandQueue->count].command = 0xF9;
     BattleQueueCommandSlotAndTile(arg0, arg1);
     g_BattleActorCountdownState[arg0] = 0xFF;
-    // The empty-block wrapper keeps this store ahead of the g_BattleSlotEntries read-modify-write.
-    do {
-        g_BattleSlotScriptFlags[arg0 - MAX_PARTY_MEMBERS].unk3 = 1;
-    } while (0);
+    g_BattleSlotScriptFlags[arg0 - MAX_PARTY_MEMBERS].unk3 = 1;
     g_BattleSlotEntries[arg0].flags &= 0x8000;
 }
 

@@ -259,8 +259,8 @@ void BattleAllocDrawBuffer(void) {
     pBuffer = (u8 *)BattleAllocHeapBlock(0x5DA4, 0);
     g_BattleSpriteColumnWork = pBuffer;
     bzero(pBuffer, 0x5DA4);
-    *(volatile u16 *)(g_BattleSpriteColumnWork + 0x5D9C) = 0xA0;
-    *(volatile u16 *)(g_BattleSpriteColumnWork + 0x5D9E) = 0x64;
+    *(u16 *)(g_BattleSpriteColumnWork + 0x5D9C) = 0xA0;
+    *(u16 *)(g_BattleSpriteColumnWork + 0x5D9E) = 0x64;
 }
 
 
