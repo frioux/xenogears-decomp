@@ -534,6 +534,15 @@ arguments after the GTE command and gcc materialises them in the entry block.
   inside a header macro that reproduces a macro of the original source: the Psy-Q
   GTE macros (`include/psyq/inline_c.h`, `inline_o.h`) and the stack switch pair
   `SetTempStack` / `ResetTempStack` (`include/system/temp_stack.h`).
+- The source must be plausible: something a programmer could have written,
+  directly or through a macro. `make check` passing is necessary, not sufficient.
+  A construct whose only purpose is to steer the compiler is a probe: nested
+  `do { } while (0)`, a `do { } while (0)` that exists to raise one variable's
+  register priority, identical `if`/`else` arms, dead stores, `volatile` reads of
+  ordinary memory, `-(-x)`. A function that matches only with a probe stays parked
+  with its best plausible body, and the park note records the probe as a lead on
+  what the compiler needs (more references to a variable, a deeper loop, a
+  barrier), so the next attempt looks for the natural source that supplies it.
 - Do not hard-code addresses in C; name the symbol in `symbol_addrs` instead.
 - Do not edit `tools/gcc-*`, `tools/maspsx` (submodule) or `tools/gears/prebuilt`.
 - Do not commit anything from `disc/`.
