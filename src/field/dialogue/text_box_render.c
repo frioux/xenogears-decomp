@@ -730,213 +730,21 @@ extern void SystemStringInit(void* pString, s32 vramX, s32 vramY, s32 x, s32 y, 
 // Extra left inset the text takes when a portrait is drawn beside it.
 #define FIELD_TEXT_BOX_PORTRAIT_INDENT 0x44
 
-// 75.80%, 1748 bytes / 437 insns against retail's 1804 bytes / 451 insns. The body is
-// structurally complete (the allocation loop, the four script variable reads, the three
-// mode arms, the portrait, the rect and string seeding, both position offsets with their
-// two division arms, and the flags tail) and every call, branch and reloc matches.
-//  1. The flat store form is SOLVED, and round 457's note below was wrong about it. Retail
-//     never holds a box base in a register: every box access is
-//     lui $at,%hi(g_FieldTextBoxes+K) / addu $at,$at,<textBoxIndex*0x498> /
-//     op %lo(g_FieldTextBoxes+K)($at), i.e. gas expanding the flat sym+addend($reg)
-//     macro. That is NOT special to a typed MEMBER: gcc emits it for any access reached
-//     as a member or as a _pad[K] cast, and what defeated it here was the
-//     TEXT_BOX_STRING(i) pointer macro, whose value gcc CSEs into one callee-saved
-//     register (la $3,g_FieldTextBoxes+24 / addu $16,$16,$3) so that EVERY later box
-//     access came out off(reg) instead of flat. Probed with cc1_probe.sh on this unit's
-//     cc1: five typed member accesses share one index register and are all flat (exactly
-//     FieldTextBoxUpdateCursorInput's matched shape), and _pad[K] casts are flat too EXCEPT for
-//     CONTIGUOUS offsets, where gcc derives them from the first
-//     (la $17,g_FieldTextBoxes+136 / addu $3,$17,4 / addu $3,$16,$3). The body now spells
-//     the string fields as _pad[K] casts and keeps the macro only for the
-//     SystemStringInit argument, where retail also forms the address with la+addu;
-//     that alone took 73.38% to 75.80% (421 -> 437 insns).
-//  2. What is left is the frame and the register set: retail's frame is 112 to this
-//     body's 104 with the same ten saved registers. Retail spills x to a sh slot at 0x28
-//     and top at 0x30, reloads them with lhu+sll/sra at five uses, keeps dialogIndex at
-//     0x38 and leaves 0x2C/0x34/0x3C empty (its source declared more locals than survive);
-//     this body keeps top in $fp and x in a slot, so retail had live values this one does
-//     not. Rejected spellings below are all below 75.80 now, including the typed view
-//     struct.
-// Also measured and rejected: raw byte-offset stores 75.16 (1744 bytes), typed view
-// struct 73.29 (1688), s16-pair aggregate for x/top 67.48 (1664), dialogIndex as u16
-// (retail sws it, so s32 is right), branchless (faceFlags & 0x800) ? 1 : 0, and reading
-// dialogFlags straight from the field (gcc narrows >> 16 into lhu 0x86, so a local word
-// read is required and is in the body).
-// Confirmed correct, do NOT "fix" it: D_800ADF54 is indexed by textBoxIndex, not by the
-// allocation slot - retail copies the box index into $s5 right after the allocation loop,
-// so the loop's slot dies there. All 9 calls, every branch and every store match. The same
-// base-in-a-register blocker is shared by this unit's other box parks (FieldTextBoxDraw
-// 68.38, FieldTextBoxInitializePrimitives, FieldTextBoxInitialize 82.32).
-// Preset question closed: gcc-2.6.0 71.13, -O1 55.25, gcc-2.7.2-cdk fails to compile, so
-// Default (-O2 -G8) stands. twin_for.py has no twin.
-// Shipping mechanism 2 needs more live values in the source, not a header decision: 2.7.2
-// rejects an anonymous union, so _pad cannot sit beside a typed string member in the same
-// slot, and re-splitting it breaks text_box.c's TEXT_BOX_STRING macro.
-// Preset question closed (2.6.0 71.13, -O1 55.25, 2.7.2-cdk does not compile). twin_for.py: no twin.
-// Round 553: 75.55%, 1788 bytes / 447 insns against retail's 1804 / 451, frame 0x70 (MATCHES), and
-// the ten save slots (0x48..0x6C), anchor 0x20, and dialogIndex 0x38 all on retail's offsets.
-// Two finds, both measured (differing lines 453 -> 409 on a body whose instruction count and byte
-// count are 4 / 16 short of retail, the closest any round has come):
-// 1. The `scriptFlags` word is NOT a local: retail loads `lw a1,0x12C(a0)` INSIDE each `(flags &
-//    0x402)` arm off the pActorData pointer it already holds in a0. Keeping the local hoists one
-//    load plus a 4-insn g_FieldActors re-derivation into each arm (measured: 437 insns / 1748
-//    bytes, and the insn count is what moved: 75.80 -> 75.51 at 447 / 1788).
-// 2. The missing 8 bytes of frame are a STACK SLOT, not a live value: the note below claimed
-//    "retail's source carried more live values", but retail's var area 0x20..0x3F is exactly four
-//    objects (anchor 0x20, x 0x28, top 0x30, dialogIndex 0x38) and this body has three. A dead
-//    `u_long unusedFrame[2]` declared LAST in the declaration list takes the slot, the frame goes
-//    0x68 -> retail's 0x70 with all ten saves on retail's offsets, and x moves 0x28 -> 0x30 (so
-//    the dead slot sits where retail has x; declaring it FIRST is worse: 417 differing lines
-//    against 409). The honest fix is a spilled `top` (retail reloads it with lhu+sll/sra at five
-//    uses), i.e. retail's allocator ran out of callee-saved registers and this one does not.
-// Measured dead this round: arg stores as typed `TEXT_BOX_STRING(i)->args[n]` / `->stringRef`
-// (the macro's value CSEs into one base register, 73.34 / 1752 / 438); a source `pActorData`
-// pointer local (matches retail's shared load in the portrait block instruction-for-instruction
-// but collapses 22 more address re-forms: 75.81 / 1700 / 425, i.e. 26 insns SHORT of retail, so
-// do not keep the pointer in a local).
-// Residual, one cause: retail re-forms `lui $at / addu $at,<i*0x498> / op %lo(sym+K)($at)` for
-// EVERY box access (the four arg stores at 0x88..0x98, 0x40C, 0x408, 0x416, 0x418, 0x412), this
-// body derives the later ones from the first base it formed. Next idea: a spelling of the four
-// contiguous arg stores that makes gcc emit a fresh flat address per store.
-// Round 601 (re-do lane), re-measured unchanged: 75.55 / 1788 / 447 against retail's 1804 / 451,
-// frame 0x70 and all ten save slots on retail's offsets. The cause of the 409 differing lines is
-// ONE pseudo, not many, so the whole function follows if it is freed: retail's callee-saved map is
-// s1=textBoxIndex, s2=height, s3=flags|lower, s4=curActorIndex, s5=textBoxIndex copy (dies at the
-// D_800ADF54 index), s6=x and s7=top reloaded from the two sh slots, fp=width; this body spends
-// s1 on the box-base symbol (la $17,g_FieldTextBoxes+136 from the four contiguous arg stores, then
-// cse's fold_rtx re-expresses the later box stores as $17+0x68/$17+0x90 and the string base as a
-// second la $17,g_FieldTextBoxes+24 where retail has la $a0,sym+24 into a register that dies at
-// the SystemStringInit call). With s1 gone textBoxIndex takes s1, height s2 and width can hold fp,
-// which pushes top into its sh slot: retail's exact map. Measured this round, both no better:
-// the array-element spelling ((s32*)_pad)[0x1C..0x1F] for the four arg stores is byte-identical
-// (75.55 / 1788 / 447 - gcc normalises the index), and an empty do{}while(0) barrier between the
-// first and second arg store is worse (75.40, 413 differing lines). Preset re-closed with
-// try_flags.sh: -O3 65.17, -G0 65.17, Default stands. So the lever is still "stop cse from putting
-// a symbolic address in a register", which the contiguous-arg-store cluster triggers first.
-// PARKED 78.69% (round 601): 1796 bytes against retail's 1804, 449 insns against 451, frame 0x70 and vars=40 = retail's. New lever found: a local copy of width (`s32 boxWidth = width;` used at all four width sites) puts width in $fp exactly as retail, 75.55 -> 78.65, and dropping the dead `u_long unusedFrame[2]` the old body needed keeps the frame at 0x70 (78.69). Top and x now both sit in spilled halfword slots like retail. Residual is still the box-base symbol in $s1.
-// Round 659 probe (cc1_probe.sh): THREE adjacent `s32` stores to g_FieldTextBoxes[textBoxIndex]
-// make cse promote `sym+0x88` into a callee-saved register and derive +4/+8/+12 from it; TWO
-// stores, or three/four `short` stores (FieldTextBoxSetRect's shape), stay folded
-// `lui $at,%hi(sym+off)` / `addu $at,$at,idx` / `op %lo(sym+off)($at)`. The promotion is not
-// removable by a barrier, by offset spacing (probe: 0x38/0x3A/0x60/0x62 promotes too) or by a
-// pointer local; three per-word symbols at 0x800C2724/28/2C do remove it.
-// PARKED 78.69% (round 637 re-do lane, re-measured unchanged): 1796 bytes / 449 insns against retail 1804 / 451, frame 0x70 and all ten save slots on retail's offsets, 385 differing lines. Cause is ONE pseudo: gcc cse keeps the box-base symbol in s1 (la s1,g_FieldTextBoxes+136 for the four contiguous s32 arg stores, then s1+4/+8/+12, and a second la s1,g_FieldTextBoxes+24 for the string base) where retail re-forms lui at,%hi(sym+K) + addu at,at,s0 + op per access and forms the string base into a0. With s1 spent every callee-saved above it shifts (retail: s1=textBoxIndex, s2=height, s5=textBoxIndex copy, s6=x, s7=top, fp=width), hence the line count. Measured this round, all worse or identical: the four arg stores as inline (u_char*)g_FieldTextBoxes + textBoxIndex * sizeof(FieldTextBox) + 0x88 casts 77.76 / 1796 / 449; the same through a u_char pointer local 77.13 / 1760 / 440; SystemStringInit first arg as g_FieldTextBoxes[i]._pad instead of the TEXT_BOX_STRING macro is byte-identical 78.69; gcc-2.7.2-cdk 57.75 under try_flags, so Default stands. Measured dead in earlier rounds: do-while barrier between the arg stores 75.40, array-element spelling byte-identical, typed TEXT_BOX_STRING args and stringRef 73.34, pActorData pointer local 75.81 / 1700 / 425, raw byte-offset stores 75.16, typed view struct 73.29, -O3 and -G0 65.17, 2.6.0 71.13. Next idea: a spelling in which each box access stays a plus of a register and a symbolic operand (what retail cc1 emitted) instead of a materialised pointer value; cc1_probe.sh on a four-store snippet is the cheap screen.
-// PARKED 80.84% (round 659 re-do lane): 1788 bytes / 447 insns against retail 1804 / 451, 321
-// differing lines (was 78.69 / 1796 / 449 / 385). ROOT CAUSE FOUND AND REMOVED: gcc cse promotes
-// `g_FieldTextBoxes+0x88` into a callee-saved register when THREE adjacent s32 stores use it, then
-// derives +4/+8/+12 from that base - retail instead keeps every access a folded MEM
-// `lui $at,%hi(sym+off)` / `addu $at,$at,s0` / `op %lo(sym+off)($at)`. cc1_probe.sh shows the
-// threshold is exactly three WORD stores: two word stores, and any number of `short` stores (the
-// matched FieldTextBoxSetRect shape), stay folded, and neither a do-while barrier per statement nor
-// a non-adjacent offset set (0x38/0x3A/0x60/0x62) nor a pointer local avoids the promotion. Giving
-// each of the three words its own symbol (g_FieldTextBoxes+0x8C/0x90/0x94, declared D_800C2724/28/2C
-// here - they need entries in config/symbol_addrs.field.txt before this body can be live) removes
-// the base: only the TEXT_BOX_STRING base `la $18,g_FieldTextBoxes+24` is left, which retail
-// materialises too. What remains is the tail: mine reuses s0 = textBoxIndex*0x498 where retail
-// re-forms the multiply for the positionOffset block, and the frame is 0x68 against retail's 0x70
-// (one saved register short, s7) with the two spilled halfword slots swapped (0x28/0x30).
-// PARKED 81.48% (round 679 re-do lane): 1748 bytes (retail 1804) / 437 insns (retail 451) / 355
-// differing lines. NEW BEST over the round-659/677 park (78.69 / 1796 / 449 / 385), which was
-// re-measured unchanged first. One change, kept: an `ActorData *pActorData` local (declared with the
-// other locals, ASSIGNED just before the portrait test) used only for the faceId test and the two
-// FieldTextBoxSetPortraitUV arms, while portraitID re-spells the full
-// g_FieldActors[curActorIndex].pActorData expression exactly as retail does after that call. Retail
-// shares ONE `lw a0,0x4C(pActors)` across its two `if (flags & 0x402)` arms (each arm re-loads
-// scriptFlags from that a0) and re-forms the chain for portraitID; the expression form re-forms it
-// in both arms (-22 insns), so the local plus the re-spelled portraitID is 78.69 -> 81.48.
-// NAMED RESIDUAL, two halves, both the same axis - cc1 KEEPS a value retail REMATERIALISES:
-//  (1) the box stride textBoxIndex*0x498. Retail re-derives the whole 7-instruction sll/addu chain
-//      about eight times (into s0, v1, v0, a0, a1, once per region) and keeps only textBoxIndex in
-//      s1; this body keeps the stride in one callee-saved s0 for the whole function. That, plus the
-//      matching reloads, is most of the 14-instruction / 56-byte deficit.
-//  (2) g_FieldTextBoxes+0x88 promoted into a callee-saved register (la s1,sym+136 then +4/+8/+12)
-//      where retail folds all four stores into the 3-instruction $at triple. cc1_probe.sh this round
-//      pins the threshold exactly: THREE word stores to one symbol promote, TWO never do, and
-//      `volatile` casts, a typed struct-field view (a VarBlock typedef over the same offsets),
-//      -O1, -O3 and gcc-2.6.0 ALL still promote. So with the four required `sw` at
-//      0x88/0x8C/0x90/0x94 no source spelling avoids it; only one symbol per word does
-//      (D_800C2724/28/2C, 80.84 / 1788 / 447 / 321 measured in round 659), which changes the
-//      relocations and so can never read 100% in objdiff - not used here.
-// Measured dead this round: `volatile s32*` casts on the four stores and the VarBlock field view
-// (both still promote, the VarBlock cast is worse - a full box base in a register with 0x70
-// displacements); -O1 and -O3 (promote too). Dead in earlier rounds: one-dimensional cast stores
-// 77.76, u_char pointer local 77.13, do-while barrier between the stores 75.40, array-element
-// spelling byte-identical, typed TEXT_BOX_STRING 73.34, raw byte-offset stores 75.16, typed view
-// struct 73.29, -O3/-G0 65.17, 2.6.0 71.13, cdk 57.75, permuter PERMUTER_NONE (round 640).
-// Tried this round and rejected: assigning pActorData at the top of the function (or using it at
-// the inset site too) makes cc1 keep the pointer across every call and drops 22 instructions to
-// 80.30 / 427 insns - retail re-forms the chain at each of its four sites, so the local must be
-// scoped to the portrait block only.
-// PARKED 81.48% (round 688 re-do lane, re-measured unchanged first): 1748 bytes / 437 insns
-// against retail 1804 / 451, frame 0x70, 355 differing lines.
-// NEW MEASUREMENT, and the reason not to stack round 659's find on round 679's: the two finds do
-// NOT add, they OVERLAP - both buy the same callee-saved register back. pActorData local (679)
-// + one-symbol-per-word for the three words at 0x8C/0x90/0x94 (659) is 83.04 / 1728 bytes / 432
-// insns / 294 differing lines, i.e. the best PERCENTAGE this function has ever measured but 19
-// instructions and 76 bytes SHORT of retail, worse on size than either find alone (679: 1748 /
-// 437 / 355; 659: 1788 / 447, measured on the pre-679 body). Spelling the first store as
-// (u_char*)g_FieldTextBoxes + textBoxIndex * sizeof(FieldTextBox) + 0x88 as well measures
-// 82.99 / 1728 / 432 / 340 - the flat u_char base makes gcc hoist a full box base instead, so keep
-// the _pad[0x38] form. Both symbol variants need D_800C2724/28/2C and cannot link (they name
-// relocations retail does not have), so they are measurements, not routes.
-// What that leaves: with the +0x88 promotion gone the dominant residual flips from '14 insns too
-// few' to '19 insns too few' - the stride textBoxIndex*0x498 that retail re-derives about eight
-// times is still one callee-saved s0 here, and freeing s1 does not stop it. So the next attempt
-// should attack the STRIDE, not the base: 659 already proved no source spelling of the four word
-// stores avoids the promotion (volatile casts, VarBlock view, pointer local, barriers, -O1/-O3 and
-// 2.6.0 all promote) and 688 proves removing it is not sufficient either.
-// Pressures re-checked this round: retail's map needs all nine callee-saved (s1=textBoxIndex,
-// s2=height, s3=flags|lower, s4=curActorIndex, s5=textBoxIndex copy, s6=x, s7=top, fp=width, plus
-// s0 for nothing), so retail had no register for either the base or the stride - the whole gap is
-// one allocno over budget in cc1's priority list, not a spelling.
-// PARKED 81.48% (round 697 re-do lane, un-parked and re-measured unchanged): 1748 bytes / 437 insns
-// against retail 1804 / 451, frame 0x70, 355 differing lines. The 14 missing instructions are TWO
-// more stride re-derivations: retail forms textBoxIndex*0x498 at five sites and the ones this body
-// CSEs into one register are regions B/D/E (0x8007FB48, 0x8007FE10, 0x8007FF84). New measurement,
-// and the close of the 'split the stride' route round 688 left open: a second source name for the
-// position-offset region (`s32 boxIndex;` declared with the locals, `boxIndex = textBoxIndex;`
-// before positionOffsetX/Y, used for those two stores and both delta arms) is BYTE-IDENTICAL at
-// 81.48 / 1748 / 437, because cc1 copy-propagates a plain parameter copy - the round-490 lever
-// ('a loaded byte in its own local breaks an index cse') needs the two index TREES to differ, and
-// here both are the same parameter. No permuter run (81.48 < 99, and round 640 measured NONE).
-// PARKED 83.36% (round 706 re-do lane): 1740 bytes / 435 insns against retail 1804 / 451, 317 differing lines - NEW BEST over 81.48 / 1748 / 437 / 355, from ONE change: a second declaration of the same object, 'extern FieldTextBox g_FieldTextBoxWords[] __asm__("g_FieldTextBoxes");', used for the LAST two word stores of the 0x88 cluster and the halfword after them (_pad[0x3C], _pad[0x3E], _pad[0x40]) while _pad[0x38] and _pad[0x3A] keep the real name. Round 659's three-adjacent-word-stores promotion needs THREE word stores off ONE symbol_ref; splitting the cluster 2+2 makes each symbol_ref carry only two, so cc1 stops cse-ing g_FieldTextBoxes+0x88 into a callee-saved register and every store folds back to retail's lui $at / addu $at,$at,$s0 / op %lo(sym+off)($at) - round 690's lever ('a second extern of the same symbol stops cse hoisting its address') applied to the store cluster rather than to a base read. The alias declares the SAME symbol (__asm__ label), so relocations still name g_FieldTextBoxes+0x88/0x8C/0x90/0x94, unlike round 659's per-word D_800C2724/28/2C. Named residual, unchanged in kind: the stride textBoxIndex*0x498, which retail rematerialises at seven sites (0x10058, 0x100C0, 0x10124, 0x10258, 0x10320, 0x10490 plus 0xFEE0 into s0) but this body cse's into one callee-saved s0 for the whole function; retail's ninth callee-saved register holds a COPY of textBoxIndex (s5, 'addu s5,s1,zero' after the allocation loop, used only for the sll v0,s5,2 of the D_800ADF54[textBoxIndex] accesses), so retail is exactly one live-across-calls value ahead of this body and the stride loses the register - that extra copy is the quantity to attack, not a spelling of the stores. Also measured: the round-679 pActorData local plus this split is 1728/432 territory (round 688's overlap conclusion still holds). Frame here is 0x78 against retail's 0x70, the two spilled argument slots are swapped (top 0x38 vs retail 0x30, dialogIndex 0x30 vs retail 0x38 - no instruction cost), and the flags merge is 'andi $v0 / or $s3,$s3,$v0' against retail's 'andi $s3 / or $s3,$s3,$a0'.
-// PARKED 83.36% (round 715 re-do lane, un-parked and re-measured unchanged first): 1740 bytes / 435 insns against retail 1804 / 451, 317 differing lines.
-// NEW MEASUREMENT - the s5 copy IS reachable from source, and it is not the lever on its own: retail's
-// 'addu s5,s1,zero' at 0xFED4 is a multi-def pseudo, so the spelling that produces it is reusing the
-// ALLOCATION LOOP's variable for the D_800ADF54 index ('slot = textBoxIndex;' right after the loop,
-// D_800ADF54[slot].vramX/.vramY at SystemStringInit). A plain 's32 boxIndex = textBoxIndex;' is a
-// single-def pseudo and gets copy-propagated (round 697), but the loop's slot already has defs and cannot
-// be, so cc1 allocates it s5 and emits 'move s5,s1' at exactly retail's address. Measured: copy + this
-// alias split = 81.12 / 1764 bytes / 441 insns / 325 differing lines; copy WITHOUT the alias hack (one
-// plain g_FieldTextBoxes for all six stores) = 78.96 / 1772 / 443 / 407. Both worse than 83.36, because
-// the copy costs a spill slot (frame 0x80 against retail's 0x70 and this body's 0x78) and every
-// callee-saved register above it shifts. So the copy alone does not buy the stride re-formations: retail
-// has the copy AND a 0x70 frame, so its body is one spilled local LIGHTER than this one somewhere else.
-// That is the next thing to find - which of this body's slots retail does not have (candidates: the
-// dialogIndex arg spill at 0x30/0x38, 'value', 'boxWidth', 'slot' itself).
-// PARKED 83.36% (round 735 re-do lane, un-parked live and re-measured unchanged first): 1740 bytes / 435 insns against retail 1804 / 451, 317 differing lines, objdiff 83.36.
-// FRAME ACCOUNTING MEASURED THIS ROUND (answers round 715's open question 'which of this body's slots retail does not have'): cc1's own .frame line is vars=48, regs=10, args=32 -> 0x78; retail's object gives vars=40/0x28 -> 0x70, so the 8 surplus bytes are NOT a local slot - they are a REGISTER SPILL region. This body spills $s0 and $s1 to 0x48/0x4C (sw $17,76(sp) / sw $16,72(sp) and the two reloads at the end of that block) while retail has no such pair, i.e. one block of this body needs eleven callee-saved values and retail's body never exceeds ten. The spilled vars themselves are on retail's offsets modulo a swap: x sh 0x28 (retail 0x28), dialogIndex sw 0x38 (retail 0x30), top sh 0x38?/0x30 - see the round-706 note; anchor 0x20.
-// So the whole gap is ONE over-subscription, not a spilled local: retail's nine callee-saved registers hold eight long-lived values (textBoxIndex s1, its COPY s5, height s2, flags|lower s3, curActorIndex s4, width fp, plus x/top reloaded into s6/s7 after the two spills) and spend s0 on the box stride as scratch, re-deriving textBoxIndex*0x498 seven times; this body holds only seven long-lived values and therefore keeps the stride in a callee-saved s0 for the whole function, which is the 16-instruction / 64-byte deficit. Round 715 already measured the only source route to the eighth value (reuse the allocation loop's slot as 'slot = textBoxIndex;' -> s5, 81.12 / 1764 / 441) and it loses because the added value costs the very spill this note identifies.
-// Measured dead, do not retry: everything listed in the round-706/715 notes (alias split kept, pActorData local, per-word symbols, store-order and cast variants, presets -O3/-G0/2.6.0/cdk, permuter twice PERMUTER_NONE). No permuter run this round: 83.36 is far below the 99% gate.
-// PARKED 83.36% (round 751 repair lane): 1740 bytes / 435 insns against retail 1804 / 451, frame 0x78 against 0x70.
-// REPAIR (this round): the park did not compile at HEAD. Its body reads the box through a SECOND
-// symbol name for the same address ('extern FieldTextBox g_FieldTextBoxWords[] __asm__("g_FieldTextBoxes");',
-// which is what stops gcc CSE-ing every box access onto one base), and park.py drops every line above
-// the signature when it un-parks, so the alias extern vanished and cc1 failed with 'g_FieldTextBoxWords
-// undeclared'. The extern is now LIVE just above this note, outside the park, so park/unpark cycles keep
-// working; un-park, diff_func, re-park. Re-measured after the fix: 83.36 / 1740 / 435, i.e. the
-// round-735 number is confirmed, not stale.
-extern FieldTextBox g_FieldTextBoxWords[] __asm__("g_FieldTextBoxes");
-// ROUND 764 (re-do lane): un-parked, diffed live and re-measured UNCHANGED at 83.36 / 1740 bytes / 435 insns against retail 1804 / 451 (the round-706/751 body, alias split intact), then parked again with no edit. No spelling tried this round: the sibling FieldTextBoxInitializePrimitives proved in the same session that the family-granular alias route buys the INSTRUCTION COUNT without buying the row alignment (14 source names -> 490 insns / 1960 bytes vs retail 488 / 1952 but 71.65%), and this function's residual is the same anchor/stride lifetime question (tools/rounds/levers.md, a-shared-symbol-anchor-with-addiu-deltas-is-a-cse-reload). Every lever that file records for a re-formed stride has been measured on this body in rounds 697/706/715 and is in the notes below.
-// ROUND 788 (re-do lane): un-parked, diffed live and re-measured UNCHANGED at 83.36 / 1740 bytes / 435 insns against retail 1804 / 451, frame 0x78 against 0x70 (the round-706/751 body, alias split intact). twin_for.py: no twin. m2c_draft.sh prints the FLATTENED form (`&g_FieldTextBoxes->_pad[0x38] + temp_s0` with one shared stride temp), i.e. the spelling already measured dead at 81.03, so it was not written.
-// CENSUS THIS ROUND, and it CORRECTS the named residual above: the body does NOT hold the stride in one register for the whole function. Counting the seven-instruction chain (sll 3 / addu / sll 2 / addu / sll 2 / subu / sll 3 = index * 0x498) in both objects: retail 7 chains, this body 6. Retail's are at 0x8007F9D0 (top store cluster, into s0), twice in the portrait arms, 0x8007FC2C (cursor.visibility, into s0), 0x8007FD48 (after GetStringEntry, into a0), one in the SetRect/inset region and 0x8007FFA0 (tail). The one this body is missing is the post-GetStringEntry re-derivation at 0x8007FD48: there retail forms the stride into $a0 and writes ALL eight tail fields (0x28 flags read-modify-write, 0xA8 string, 0x40E, 0x416, 0x418, 0x408, 0x412) through the at-triple, while this body keeps the stride in $16 across that call and adds it to a base it ALSO keeps live (`la $18,g_FieldTextBoxes+24`, formed from the SystemStringInit first argument), so two of the tail stores come out one instruction cheaper ('sb $4,0($5)' and 'sw $2,0($3)' instead of retail's lui/addu/store).
-// Access census: retail 34 box accesses (28 stores + 6 loads), this body 32 (25 + 6, the two missing being exactly the sb 0x80 and sw 0xA8 above); retail 36 at-triples, this body 30. So the 16-instruction deficit splits as -7 (the missing chain) and -9 (per-store address form: retail re-forms the element base per store, this body keeps two bases live in $16/$18).
-// Not run: the permuter (83.36 is far below the 99 gate; rounds 640 and 751 measured PERMUTER_NONE on this body). Every lever tools/rounds/levers.md records for a re-formed stride is measured on this body in rounds 697/706/715 (the a-loaded-byte-in-its-own-local-breaks-an-index-cse limit is explicit there: a stride whose multiplicand is a live parameter cannot be split by naming it twice), and the alias split that does work here is already in the body. Next attempt should target the $18 base (the string/textBox base kept live across GetStringEntry) rather than the stride: killing that base is what should both return the two folded stores and force the post-call re-derivation.
-// ROUND 800 (re-do lane): un-parked, diffed live, re-measured UNCHANGED at 83.36 / 1740 / 435 against retail 1804 / 451. Three measurements this round, all dead.
-// (1) DISPROVES round 735's frame claim: the compiled prologue saves s0 and s1 exactly ONCE each (sw 17,84(sp), sw 16,80(sp)) and restores them once, so the 8 surplus frame bytes are NOT a spill region. Slot layout is identical to retail (anchor 0x20/0x24, x 0x28, dialogIndex 0x30, top 0x38 = 28 bytes of slots in both), same regs=10 and args=32, only vars differs (48 against 40). Cause not found; the only effect is that every incoming stack arg sits 8 bytes higher (retail width at 0x80, this body at 0x88).
-// (2) A THIRD alias of the same address (extern FieldTextBox g_FieldTextBoxTail[] asm label g_FieldTextBoxes) on the six post-GetStringEntry stores is BYTE-IDENTICAL at 83.36 / 1740 / 435: those stores were already at-triples (sh 0,g_FieldTextBoxes+1038(s16)), and the one shared base left, s18 = g_FieldTextBoxes+0x18+stride (TEXT_BOX_STRING's address, SystemStringInit's first argument), is reused for the 0xA8 string store (addu 3,18,144 / addu 3,16,3 / sw 2,0(3)) under ANY extern name, so an alias cannot kill it.
-// (3) 's32 boxIndex = textBoxIndex;' used for the two D_800ADF54[boxIndex] vram arguments (retail's s5 copy, addu s5,s1,zero after the allocation loop) = 83.12 / 1748 / 437, worse, and it does not stop the stride cse.
-// Still the whole gap: the stride textBoxIndex*0x498 is cse'd into one callee-saved s0 here and rematerialised at seven sites there, every one of them at a call boundary, which no C spelling of one index expression expresses (alias, index copy, pActorData local and all presets were measured in rounds 697-715).
+// The box seen with its SystemString as a member, and the text speed as an array: retail
+// stores through the box at constant offsets and reloads the divisor after each store.
+typedef struct {
+    DR_MODE drawModes[2];
+    FieldTextBoxString string;
+    u8 _padAC[sizeof(FieldTextBox) - 0x18 - sizeof(FieldTextBoxString)];
+} FieldTextBoxWithString;
+extern FieldTextBoxWithString g_FieldTextBoxStrings[] __asm__("g_FieldTextBoxes");
+extern s16 g_FieldTextScaleDivisorView[] __asm__("g_FieldTextScaleDivisor");
+
+// 98.05%: 451 instructions / 1804 bytes, same size as retail.
+// Residual: frame 0x68 against 0x70 (retail has one more 8-byte slot above the three spills of
+// x, y and dialogIndex; actorIndex, faceFlags, width or height narrowed to 16 bits gives 0x70
+// but adds instructions), and the schedule of the two width/height offset computations.
+// The permuter cannot parse the unit.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", func_8007F8DC);
 #else
@@ -945,26 +753,23 @@ s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s3
     FieldTextBoxAnchor anchor;
     u32 dialogFlags;
     u32 upperFlags;
-    u32 lowerFlags;
+    u32 boxFlags;
     s32 inset;
     s32 value;
-    s16 top;
     s32 i;
     s32 slot;
-    s32 boxWidth;
     ActorData* pActorData;
 
-    boxWidth = width;
-    top = y - FIELD_TEXT_BOX_BORDER_WIDTH;
+    y -= FIELD_TEXT_BOX_BORDER_WIDTH;
 
     dialogFlags = g_FieldActors[curActorIndex].pActorData->dialogFlags;
     upperFlags = dialogFlags >> 0x10;
     if (upperFlags == 0) {
-        lowerFlags = dialogFlags & 0xFFFF;
+        boxFlags = dialogFlags & 0xFFFF;
     } else {
-        lowerFlags = upperFlags & 0xFFFF;
+        boxFlags = upperFlags & 0xFFFF;
     }
-    flags |= lowerFlags;
+    boxFlags |= flags;
 
     for (i = 0; i < 4; i++) {
         slot = D_800ADE90 & 3;
@@ -974,79 +779,90 @@ s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s3
             break;
         }
     }
+    slot = textBoxIndex;
 
-    *(s32*)&g_FieldTextBoxes[textBoxIndex]._pad[0x38] = FieldScriptVMGetVariableValue(0x16);
-    *(s32*)&g_FieldTextBoxes[textBoxIndex]._pad[0x3A] = FieldScriptVMGetVariableValue(0x18);
-    *(s32*)&g_FieldTextBoxWords[textBoxIndex]._pad[0x3C] = FieldScriptVMGetVariableValue(0x1A);
+    g_FieldTextBoxStrings[textBoxIndex].string.args[0] = FieldScriptVMGetVariableValue(0x16);
+    g_FieldTextBoxStrings[textBoxIndex].string.args[1] = FieldScriptVMGetVariableValue(0x18);
+    g_FieldTextBoxStrings[textBoxIndex].string.args[2] = FieldScriptVMGetVariableValue(0x1A);
     value = FieldScriptVMGetVariableValue(0x1C);
-    *(s32*)&g_FieldTextBoxWords[textBoxIndex]._pad[0x3E] = value;
-    g_FieldTextBoxWords[textBoxIndex]._pad[0x40] = value;
+    g_FieldTextBoxStrings[textBoxIndex].string.args[3] = value;
+    g_FieldTextBoxStrings[textBoxIndex].string.stringRef = value;
 
-    if (mode == 2) {
+    switch (mode) {
+    case 2:
         anchor.x = FIELD_TEXT_BOX_CENTER_X;
-        anchor.y = top + 0x20;
-    } else if (mode == 3) {
-        anchor.x = x + FIELD_TEXT_BOX_BORDER_WIDTH + boxWidth * 2;
-        anchor.y = top + FIELD_TEXT_BOX_BORDER_WIDTH + height * 7;
-    } else {
+        anchor.y = y + 0x20;
+        break;
+    case 3:
+        anchor.x = x + FIELD_TEXT_BOX_BORDER_WIDTH;
+        anchor.x += width * 2;
+        anchor.y = y + FIELD_TEXT_BOX_BORDER_WIDTH;
+        anchor.y += height * 7;
+        break;
+    default:
         FieldProjectActorPointToScreen(actorIndex, &anchor.x, &anchor.y, -0x40);
+        break;
     }
 
     pActorData = g_FieldActors[curActorIndex].pActorData;
-    if (pActorData->faceId != 0xFF && !(flags & 0x2)) {
-        if (flags & 0x402) {
-            FieldTextBoxSetPortraitUV(textBoxIndex,
-                (((ActorScriptFlagWord*)pActorData)->scriptFlags >> 1) & 0xE);
-        } else {
+    if (pActorData->faceId != 0xFF && !(boxFlags & 0x2)) {
+        if (!(boxFlags & 0x402)) {
             FieldTextBoxSetPortraitUV(textBoxIndex,
                 ((((ActorScriptFlagWord*)pActorData)->scriptFlags >> 1) & 0xE) | 1);
+        } else {
+            FieldTextBoxSetPortraitUV(textBoxIndex,
+                (((ActorScriptFlagWord*)pActorData)->scriptFlags >> 1) & 0xE);
         }
-        g_FieldTextBoxes[textBoxIndex].portrait.shouldRenderPortrait = 1;
         g_FieldTextBoxes[textBoxIndex].portrait.portraitID =
             g_FieldActors[curActorIndex].pActorData->faceId;
+        g_FieldTextBoxes[textBoxIndex].portrait.shouldRenderPortrait = 1;
     } else {
         g_FieldTextBoxes[textBoxIndex].portrait.portraitID = 0x80;
         g_FieldTextBoxes[textBoxIndex].portrait.shouldRenderPortrait = 0;
     }
 
     g_FieldTextBoxes[textBoxIndex].cursor.visibility = -1;
-    FieldTextBoxSetRect(textBoxIndex, x, top, boxWidth * FIELD_TEXT_BOX_CHAR_WIDTH + FIELD_TEXT_BOX_BORDER_WIDTH * 2,
+    FieldTextBoxSetRect(textBoxIndex, x, y, width * FIELD_TEXT_BOX_CHAR_WIDTH + FIELD_TEXT_BOX_BORDER_WIDTH * 2,
                         height * FIELD_TEXT_BOX_LINE_HEIGHT + FIELD_TEXT_BOX_BORDER_WIDTH * 2);
 
     inset = 0;
     if (g_FieldActors[curActorIndex].pActorData->faceId != 0xFF) {
-        inset = (flags & 0x402) == 0 ? FIELD_TEXT_BOX_PORTRAIT_INDENT : 0;
+        inset = (boxFlags & 0x402) == 0 ? FIELD_TEXT_BOX_PORTRAIT_INDENT : 0;
     }
-    SystemStringInit(TEXT_BOX_STRING(textBoxIndex), D_800ADF54[textBoxIndex].vramX,
-                     D_800ADF54[textBoxIndex].vramY, x + FIELD_TEXT_BOX_BORDER_WIDTH + inset,
-                     top + FIELD_TEXT_BOX_BORDER_WIDTH, boxWidth, height);
+    SystemStringInit(TEXT_BOX_STRING(textBoxIndex), D_800ADF54[slot].vramX,
+                     D_800ADF54[slot].vramY, x + FIELD_TEXT_BOX_BORDER_WIDTH + inset,
+                     y + FIELD_TEXT_BOX_BORDER_WIDTH, width, height);
 
-    if (flags & 0x400) {
+    if (boxFlags & 0x400) {
         g_FieldTextBoxes[textBoxIndex].flags |= 0x20;
     }
-    *(u_char*)&g_FieldTextBoxes[textBoxIndex]._pad[0x34] = g_FieldTextScaleDivisor == 8 ? 1 : 2;
-    *(void**)&g_FieldTextBoxes[textBoxIndex]._pad[0x48] = GetStringEntry(g_FieldDialogs, dialogIndex);
+    if (g_FieldTextScaleDivisorView[0] == 8) {
+        g_FieldTextBoxStrings[textBoxIndex].string.unk68 = 1;
+    } else {
+        g_FieldTextBoxStrings[textBoxIndex].string.unk68 = 2;
+    }
+    g_FieldTextBoxStrings[textBoxIndex].string.pBuffer = GetStringEntry(g_FieldDialogs, dialogIndex);
     g_FieldTextBoxes[textBoxIndex].visibility = 0;
-    g_FieldTextBoxes[textBoxIndex]._pad[0x08] |= 0x2;
+    g_FieldTextBoxStrings[textBoxIndex].string.flags |= 0x2;
+    g_FieldTextBoxes[textBoxIndex].windowOpenTimer = g_FieldTextScaleDivisorView[0];
     g_FieldTextBoxes[textBoxIndex].ownerActorID = curActorIndex;
     g_FieldTextBoxes[textBoxIndex].talkingActorID = actorIndex;
-    g_FieldTextBoxes[textBoxIndex].windowOpenTimer = g_FieldTextScaleDivisor;
-    if (faceFlags & 0x800) {
-        g_FieldTextBoxes[textBoxIndex].unk412 = 1;
-    } else {
+    if (!(faceFlags & 0x800)) {
         g_FieldTextBoxes[textBoxIndex].unk412 = 0;
+    } else {
+        g_FieldTextBoxes[textBoxIndex].unk412 = 1;
     }
 
-    g_FieldTextBoxes[textBoxIndex].positionOffsetX =
-        (anchor.x - (boxWidth * 2 + FIELD_TEXT_BOX_BORDER_WIDTH) - x) << 16;
-    g_FieldTextBoxes[textBoxIndex].positionOffsetY =
-        (anchor.y - (height * 7 + FIELD_TEXT_BOX_BORDER_WIDTH) - top) << 16;
+    width = width * 2 + FIELD_TEXT_BOX_BORDER_WIDTH;
+    height = height * 7 + FIELD_TEXT_BOX_BORDER_WIDTH;
+    g_FieldTextBoxes[textBoxIndex].positionOffsetX = (anchor.x - width - x) << 16;
+    g_FieldTextBoxes[textBoxIndex].positionOffsetY = (anchor.y - height - y) << 16;
 
-    if (!(flags & 0x100)) {
+    if (!(boxFlags & 0x100)) {
         g_FieldTextBoxes[textBoxIndex].positionOffsetDeltaX =
-            -(g_FieldTextBoxes[textBoxIndex].positionOffsetX / g_FieldTextScaleDivisor);
+            -(g_FieldTextBoxes[textBoxIndex].positionOffsetX / g_FieldTextScaleDivisorView[0]);
         g_FieldTextBoxes[textBoxIndex].positionOffsetDeltaY =
-            -(g_FieldTextBoxes[textBoxIndex].positionOffsetY / g_FieldTextScaleDivisor);
+            -(g_FieldTextBoxes[textBoxIndex].positionOffsetY / g_FieldTextScaleDivisorView[0]);
     } else {
         g_FieldTextBoxes[textBoxIndex].windowOpenTimer = 1;
         g_FieldTextBoxes[textBoxIndex].positionOffsetDeltaX =
@@ -1055,7 +871,7 @@ s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s3
             -g_FieldTextBoxes[textBoxIndex].positionOffsetY;
     }
 
-    if ((g_FieldActors[actorIndex].pActorData->flags & 0x200) && !(flags & 0x1)) {
+    if ((g_FieldActors[actorIndex].pActorData->flags & 0x200) && !(boxFlags & 0x1)) {
         g_FieldTextBoxes[textBoxIndex].status = 0;
         return -1;
     }
