@@ -578,23 +578,52 @@ void BattleActorResetUnk15D8(UnkStruct1* p) {
     p->unkC = 0x30;
 }
 
-// Parked at 98.71% (780 bytes, 195 insns, both retail's). Residual: retail reloads flags for the
-// 0xFF7FFFFF mask right after the first flags store ('lw v0,208' before 'addiu/sh') and stores
-// stateFlags before flags; ours does the reload three instructions later and swaps the stores.
-// The gauge stores differ from retail only in relocation names. No match from statement order,
-// or from mixing bitfield and mask spellings of the flag updates (the bitfields that matched
-// func_8007920C).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc4", func_80078F00);
-#else
+// Bitfield views of Actor's flags and stateFlags words. The copies and single-field updates
+// below only compile to retail's code when written as bitfield assignments.
+typedef struct {
+    u32 : 1;
+    u32 unk1 : 1;
+    u32 unk2 : 1;
+    u32 unk3 : 3;
+    u32 comControlled : 1;
+    u32 : 5;
+    u32 unk12 : 1;
+    u32 : 2;
+    u32 bit15 : 1;
+    // bit15 as of the previous frame.
+    u32 prevBit15 : 1;
+    u32 unk17 : 1;
+    u32 : 5;
+    u32 unk23 : 1;
+    u32 : 1;
+    u32 unk25 : 1;
+} ActorFlagBits;
+
+typedef struct {
+    u32 mode : 2;
+    // mode as of the previous frame; a change restarts the mode's effects and sound.
+    u32 prevMode : 2;
+    u32 unk4 : 1;
+    u32 : 1;
+    u32 unk6 : 1;
+} ActorStateBits;
+
+// Empties one side's gauge display.
+#define RESET_SLOT_GAUGE(side)                                \
+    do {                                                      \
+        g_BattleSlotGauges[side].value = (u32)D_8006FC74;     \
+        g_BattleSlotGauges[side].prevValue = 0;               \
+        g_BattleSlotGauges[side].percent = 0;                 \
+        g_BattleSlotGauges[side].frameStart = 0;              \
+        g_BattleSlotGauges[side].frameCurrent = 0;            \
+    } while (0)
+
 void func_80078F00(Actor* p) {
     ActorPart* pPart;
     ActorPartRot* pRot;
     ActorScript* pScript;
     u16 face;
     s16 speed;
-    u32 stateFlags;
-    u32 clearMask;
     s32 i;
 
     pPart = p->pPart;
@@ -645,18 +674,15 @@ void func_80078F00(Actor* p) {
     p->unkF4 = 1;
     BattleResetMessageQueue(p);
     p->prevPartIndex = 0xFF;
-    stateFlags = p->stateFlags & ~0xC;
-    clearMask = 0xFF7FFFFF;
+    ((ActorFlagBits*)&p->flags)->unk12 = 0;
+    ((ActorFlagBits*)&p->flags)->unk25 = 1;
+    ((ActorFlagBits*)&p->flags)->unk17 = 1;
     p->modelIndex = 0;
     p->actionPhaseTimer = 0;
-    p->flags = (p->flags & ~0x1000) | 0x2000000;
-    p->flags |= 0x20000;
     p->facingOffset = p->sideBaseAngle + 0x800;
-    do {
-    } while (0);
-    p->flags &= clearMask;
-    stateFlags &= ~3;
-    p->stateFlags = stateFlags;
+    ((ActorStateBits*)&p->stateFlags)->prevMode = 0;
+    ((ActorStateBits*)&p->stateFlags)->mode = 0;
+    ((ActorFlagBits*)&p->flags)->unk23 = 0;
     p->stepScale = pScript->stepScale;
     speed = pScript->speedScale;
     p->unk15F6 = 0x100;
@@ -666,29 +692,22 @@ void func_80078F00(Actor* p) {
     p->message3Count = 0;
     p->message12Count = 0;
     p->timer = 0;
-    p->flags &= ~4;
-    p->flags &= ~2;
-    p->flags &= ~0x38;
+    ((ActorFlagBits*)&p->flags)->unk2 = 0;
+    ((ActorFlagBits*)&p->flags)->unk1 = 0;
+    ((ActorFlagBits*)&p->flags)->unk3 = 0;
     p->baseSpeedScale = speed;
     p->speedScale = speed;
-    p->stateFlags &= ~0x10;
+    ((ActorStateBits*)&p->stateFlags)->unk4 = 0;
     p->pActionEntry = D_8009264C;
     D_8009264E = 1;
-    do {
-    } while (0);
-    g_BattleSlotGauges[(p->flags >> 27) & 1].value = (u32)D_8006FC74;
-    g_BattleSlotGauges[(p->flags >> 27) & 1].prevValue = 0;
-    g_BattleSlotGauges[(p->flags >> 27) & 1].percent = 0;
-    g_BattleSlotGauges[(p->flags >> 27) & 1].frameStart = 0;
-    g_BattleSlotGauges[(p->flags >> 27) & 1].frameCurrent = 0;
+    RESET_SLOT_GAUGE((p->flags >> 27) & 1);
     BattleInitActorWork(p);
     BattleActorResetUnk15D8(&p->unk15D8);
     BattleInitSemiTransQuadPacket(p);
     p->actionWaitTimer = 0;
     p->moveCount = 0;
-    p->stateFlags &= ~0x40;
+    ((ActorStateBits*)&p->stateFlags)->unk6 = 0;
 }
-#endif
 
 
 
@@ -698,23 +717,6 @@ void func_80078F00(Actor* p) {
 
 
 
-
-// Bitfield views of Actor's flags and stateFlags words. The copies of one field into another
-// below only compile to retail's code when written as bitfield assignments.
-typedef struct {
-    u32 : 6;
-    u32 comControlled : 1;
-    u32 : 8;
-    u32 bit15 : 1;
-    // bit15 as of the previous frame.
-    u32 prevBit15 : 1;
-} ActorFlagBits;
-
-typedef struct {
-    u32 mode : 2;
-    // mode as of the previous frame; a change restarts the mode's effects and sound.
-    u32 prevMode : 2;
-} ActorStateBits;
 
 void func_8007920C(Actor* p) {
     ActorScript* pScript = p->pScript;
