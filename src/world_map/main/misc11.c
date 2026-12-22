@@ -905,7 +905,7 @@ void WorldMapFindZoneAtPosition(WorldMapPos *pPos, s32 arg1, s32 arg2, u8 *pOut,
     WorldMapEntry *pEntry = D_8009BE6C;
     s32 i;
     WorldMapPos diff;
-    s32 tmp[4]; /* unread; its stack slot is what gives retail's 96-byte frame */
+    WorldMapPos unused;
     s32 pos;
     s32 base;
     s32 dist;
@@ -916,13 +916,10 @@ void WorldMapFindZoneAtPosition(WorldMapPos *pPos, s32 arg1, s32 arg2, u8 *pOut,
         for (i = 0; i < g_WorldMapZoneEntryCount; i++, pEntry++) {
             pos = pPos->y;
             if (pos < pEntry->y) {
-                base = pos - arg2 * 0x1000;
+                base = pos - (arg2 << 12);
                 pos = pEntry->y;
-            } else if (pEntry->radius || pEntry->id) {
-                base = pEntry->y - pEntry->height * 0x1000;
             } else {
-                /* same value as the arm above; retail keeps the branch, so must we */
-                base = pEntry->y - pEntry->height * 0x1000;
+                base = pEntry->y - (pEntry->height << 12);
             }
             if (((pos - base) >> 12) < arg2 + pEntry->height) {
                 diff.x = (pEntry->x - pPos->x) >> 12;
@@ -931,13 +928,13 @@ void WorldMapFindZoneAtPosition(WorldMapPos *pPos, s32 arg1, s32 arg2, u8 *pOut,
                 dist = SquareRoot0(diff.x * diff.x + diff.z * diff.z);
                 if (dist < pEntry->radius + arg1) {
                     *pOut = WORLD_MAP_ZONE_PROXIMITY_INSIDE;
+                    *pOut2 = pEntry->id;
+                    break;
                 } else if (dist < pEntry->radius + arg1 + 0x10) {
                     *pOut = WORLD_MAP_ZONE_PROXIMITY_NEAR;
-                } else {
-                    continue;
+                    *pOut2 = pEntry->id;
+                    break;
                 }
-                *pOut2 = pEntry->id;
-                break;
             }
         }
     }
