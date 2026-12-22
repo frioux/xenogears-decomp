@@ -948,188 +948,6 @@ scanColumn:
 }
 
 
-// 86.30% (988 bytes / 247 insns against retail's 1008 / 252), re-measured by un-parking
-// and diffing in round 493 - unchanged, and the two residuals below are still the only ones.
-// 70.43 -> 86.30 came from three changes, each measured:
-// 1. THE TWO i==7 TESTS ARE WRITTEN `if (i != 7) {arg1 path} else {i==7 path}`: retail's
-//    `beq s1,v0` and its block order (then-block inline, else out of line) only appear in
-//    that orientation. 70.43 -> 84.62.
-// 2. pBufs[i] IS STORED THROUGH A SOURCE POINTER, `*(pSlot = pBufs + i) = pBuf;` --
-//    battle/main/misc3's BattleLoadActionRowGraphics, the same array-of-0x1B-buffers
-//    idiom. That is what removes the 4*i BIV (`addu s3,s4,(sp+16)` plus `addiu s4,s4,4`
-//    in the latch) and gives retail's fresh `sll v1,s1,2` / `addiu v0,sp,0x40` /
-//    `addu s3,v1,v0`, base-first.
-// 3. THE ONES DIGIT: retail tests arg1[i] BEFORE computing arg2[i] % 10, i.e. the modulus
-//    lives inside the if, not in a preceding statement.
-//
-// RESIDUAL 1, THE FRAME (0x98 against retail's 0x90): retail rematerialises
-// `addiu a0,sp,0x18` (the tens rect's address) in both tens blits; this body has loop.c
-// HOIST it (`addiu t0,sp,0x18` into the preheader) and reload spills it to 0x68(sp), so
-// with 10 live values for 9 registers `6` is rematerialised as three `li t0,6` and every
-// s-register is shifted. MEASURED CAUSE, the cleanest experiment of the round: write the
-// tens blit ONCE after the if/else with the source in a local (so the address has ONE
-// use) and the hoist disappears -- frame comes out 0x90 with retail's slots and a
-// rematerialised `addiu a0,sp,0x18` -- but the body collapses to 243 insns / 972 bytes,
-// one jal where retail has two. So retail has two tens blits AND no hoist, and 2.6.0's
-// loop.c move_movables hoists a 2-use invariant address. A pointer local for the second
-// use (`pRect = &tensRect;` then passing pRect) is copy-propagated away: identical 988.
-//
-// RESIDUAL 2, THE GLYPH TAIL: retail keeps all four glyphRect stores in BOTH arms (8
-// stores) and shares only the jal; this body cross-jumps the y/w/h stores plus the jal
-// into one tail, which is where 3 of the 5 missing instructions went, and it also makes
-// the i==7 arm fall into that shared tail instead of retail's own 4 stores + jal.
-// Breaking the merge by reordering the 7-arm's stores deviates from retail's address
-// order (x,y,w,h in both arms), so it was not taken.
-//
-// Tried and measured dead: pBufs[7] spelled literally in the i==7 arm (byte-identical;
-// gcc already folds pBufs[i] to 0x5C there), gcc-2.7.2 (82.35) and gcc-2.7.2-cdk
-// (74.51) on this body, so the preset is not the answer.
-//
-// ROUND 493 measurements on the same body:
-// 4. THE i==7 ARM'S GLYPH RECT WRITTEN AS LITERALS (glyphRect.x = 0x39E; y = 0x132) does
-//    break the x store's CSE (248 insns / 992 bytes) but the y/w/h stores STILL cross-jump
-//    into one shared tail, and the whole allocation rotates: 85.60%. So retail's special
-//    case is not literal-spelled, and the merge is not driven by the x store.
-// 5. THE TENS HOIST IS PER-SITE, NOT ALL-OR-NOTHING (the shape round 438 called exclusive):
-//    with both calls taking &tensRect the preheader gets `addu $8,sp,24` + `sw $8,104(sp)`,
-//    yet the i==7 arm REMATERIALISES `addu $4,sp,24` (its pressure is one value lower - arg1
-//    is dead there) while the then-arm does `lw $4,104($sp)`. Retail rematerialises at BOTH.
-//    So remat is reachable and the residual is one site's reload choice plus the frame.
-//    (Round 438 already measured the pointer-local spelling as byte-identical, so the only
-//    untried axis left is a spelling that raises the then-arm's pressure argument.)
-// 91.86% (996 bytes / 249 insns against retail's 1008 / 252), frame 0x98 against retail's 0x90.
-// ROUND 531, re-measured from the 86.30 park. WON (+5.56): the ONES DIGIT is a single
-// conditional expression in the pData assignment, `pData = arg1[i] != 0xFF ?
-// g_BattleDigitImageBuffers[arg2[i] % 10] : g_BattleTextWorkspace;`. That is what puts
-// retail's `lbu arg1[i] / li 0xFF / beq` BEFORE the `lui 0xcccc` modulus constant and
-// the multu chain (in the old body cc1 hoisted the workspace load above the branch and
-// ran the modulus unconditionally): +5.56, differing lines 148 -> 115, insns 247 -> 249.
-// MEASURED THIS ROUND, both worse, both kept for the next round:
-// A. GLYPH RECT LITERALS IN THE i==7 ARM (x = 0x39E, y = 0x132 - the values retail's
-//    else-arm stores, so retail's source really does spell them): 91.16% / 1000 / 250,
-//    120 differing lines. cc1 still cross-jumps the w/h stores + jal into one tail, so
-//    the literals do not break the merge; the shared-expression form scores higher.
-// B. SINGLE TENS BLIT SITE (both arms select the buffer into a pTens local, one
-//    BattleLoadImageAndSync(&tensRect, pTens) after the if/else): 89.07% / 976 / 244,
-//    87 differing lines - the FEWEST differing lines of any body this round, and it
-//    gives RETRALL'S EXACT PROLOGUE AND FRAME (first 50 diff lines empty, frame 0x90,
-//    no `addiu t0,sp,24` + `sw t0,104(sp)` spill) because with ONE use of &tensRect
-//    loop.c's move_movables leaves it rematerialisable. Its cost is the second tens jal
-//    (retail has two, one per arm) plus 7 more instructions, hence 8 short and a lower
-//    fuzzy score. So the frame residual and the missing jal are the SAME axis: retail
-//    has two `addiu a0,sp,0x18` sites AND no hoist, and 2.6.0 hoists a 2-use invariant
-//    address into a 10th value that has no callee-saved register left.
-// STILL OPEN, named: (1) the hoist/spill above, 3 instructions and the 8-byte frame;
-// (2) the glyph tail cross-jump (retail stores x,y,w,h in BOTH arms then shares only the
-// jal); (3) the allocator rotation - retail s0=pSlot / s1=i / s2=(i/2)*16 / s3=x base,
-// this body s3=pSlot / s2=x base / s0=(i/2)*16, with the pBufs slot address formed
-// `addiu v1,sp,64 / sll v0,s1,2 / addu s3,v1,v0` where retail is `sll v1,s1,2 /
-// addiu v0,sp,64 / addu s0,v0,v1`.
-// Earlier rounds on this function (still valid): the two i==7 tests must be written
-// `if (i != 7) {arg1 path} else {i==7 path}`; pBufs[i] must be stored through a source
-// pointer (`*(pSlot = pBufs + i) = pBuf;`); the tens digit must be one scalar local
-// `tensDigit = arg2[i] / 10` used in the ternary, not `arg2[i] % 10`.
-// ROUND 545: re-measured unchanged on un-park (91.86% / 996 bytes / 249 insns against retail's
-// 1008 / 252, frame 0x98, 115 differing lines), and closed two axes cheaply:
-// 6. -O LEVEL IS NOT IT: this body under gcc-2.6.0 -O1 scores 55.02 (round 493 already had
-//    2.7.2 82.35 and 2.7.2-cdk 74.51), so the residual is not a preset/-O question.
-// 7. THE HOIST IS NOT ATTACKABLE FROM THE SOURCE, so residual (1) stays terminal until the glyph
-//    merge changes: cse1 unifies every spelling of that address because each fold of
-//    `&tensRect` (`+ 0`, a cast through u8-star/u16-star, `[0]`, `&onesRect - 1`) collapses to the same
-//    `(plus sp 24)` rtx, and a pointer local is copy-propagated away (round 438). Retail must
-//    therefore have TWO separate 1-use address pseudos (it rematerialises at both sites on 9
-//    saved registers), which C cannot express here. The frame and the glyph tail are one axis:
-//    reload spills at the i!=7 tens site only because that arm carries one live value MORE than
-//    the i==7 arm (its arg1 is still live there), and the glyph arm's shape sets the pressure.
-// 94.33% (1020 bytes / 255 insns against retail's 1008 / 252), frame 0x98 against retail's 0x90.
-// NEW BEST this round, up from 91.86 / 996 / 249. WON (+2.47): the glyph blit is TWO source call
-// sites, one per arm, and the i==7 arm's destination is pBufs[7] (a stack read, retail's
-// lw a1,92(sp)) and its rect literals are 0x39E / 0x132. That is what stops cc1's cross_jump
-// from merging the w/h stores and the jal: with one shared site passing *pSlot plus the
-// computed rect values, the common suffix ran y,w,h,jal and the body lost 3 instructions
-// (115 -> 101 differing lines). So retail's source is the duplicated form, and the
-// i==7 arm's literals are the values (i%2)*0x1E+0x380 / (i/2)*16+0x102 happen to have at i==7.
-// STILL OPEN, unchanged and the whole remaining 12 bytes: the &tensRect hoist. This body's
-// then-arm blit reloads the hoisted address (preheader addiu t0,sp,24 / sw t0,104(sp), +8 frame,
-// then lw a0,104(sp)) where retail rematerialises addiu a0,sp,0x18 at BOTH sites (in the jal
-// delay slots); the i==7 arm already rematerialises here, so the two sites differ only in
-// pressure. Rounds 438/493/545 measured dead: a pointer local (copy-propagated), a single
-// tens blit site (244 insns), &onesRect-1 and every other cast of the address (cse1 folds
-// them all to (plus sp 24)), gcc -O1/2.7.2/2.7.2-cdk (55/82/74 on this body).
-// Cheap residual left, cosmetic only: the pBufs slot address is index-first
-// (addiu v1,sp,64 / sll v0,s1,2 / addu s0,v1,v0) where retail is base-first, and the
-// li t0,0x1e of both glyph arms is li v0,0x1e here.
-// 95.69% (1020 bytes against retail's 1008, 255 insns against 252) under this
-// unit's gcc 2.6.0. Best body so far. WON this round (+1.36 from 94.33): the
-// ones-digit blit is THREE source sites (one in the i==7 arm, and an if/else pair
-// on arg1[i] inside the i!=7 arm), not one shared site taking a pData local.
-// cross_jump then merges the three calls into the shared tail exactly as retail
-// has it: 'j .L80092AE0' delay slots carry 'addiu a0,sp,0x20' on both digit paths
-// and the shared jal's delay slot carries 'addiu s5,s5,1' (the old single site
-// formed a0 at the tail jal and had two nops in the j slots: 255 -> that cost 1
-// instruction; 101 -> 95 differing lines).
-// WHOLE REMAINING RESIDUAL, +3 instructions and +8 frame bytes, one cause: cc1
-// hoists '&tensRect' (plus sp 24, two uses, loop invariant) into the loop
-// preheader as a tenth value ('addiu t0,sp,24 / sw t0,104(sp)'), so the then-arm's
-// tens blit reloads 'lw a0,104(sp)' and keeps a nop in the jal delay slot, where
-// retail rematerialises 'addiu a0,sp,0x18' in BOTH tens delay slots (frame 0x90,
-// 252). Retail and this body otherwise use the same ten saved registers
-// (s0=arg2, s1=i, s2=(i/2)*16, s3=x base, s4=arg1 walk, s5=arg2 walk, s6=0xD,
-// s7=arg0, fp=0x6, ra), so the spill is not a pressure difference.
-// MEASURED DEAD THIS ROUND (each a fresh scored run): the goto-loop spelling above
-// ('i = 0; if (i < 8) { scan: ...; i++; if (i < 8) goto scan; }') removes the
-// LOOP_BEG note and with it the hoist, but also de-hoists the 0xD/0x6 constants
-// that retail DOES keep in s6/fp: 86.75% / 1004 / 251, 149 differing lines.
-// Spelling the six RECTs as one local array ('RECT rects[6];', rects[0..5] at the
-// retail offsets 0x10/0x18/0x20/0x28/0x30/0x38) scores 86.75% / 1004 bytes - the
-// same number as the goto-loop body, i.e. the array form is not a route to
-// retail's per-site remat either.
-// Earlier rounds (valid): the two 'i != 7' tests are if/else, not shared tails; the
-// glyph blit must be TWO source call sites (the i==7 arm's literals 0x39E/0x132,
-// its destination pBufs[7]); the tens digit is one scalar local used in the
-// ternary; pBufs[i] is stored through a source pointer ('*(pSlot = pBufs + i) =
-// pBuf;'). Rounds 438/493/545/585/601/614/627 measured dead: pointer locals, single
-// tens blit site, every cast of the address (&onesRect - 1 etc), -O1, 2.7.2,
-// 2.7.2-cdk, and four permuter runs (5255 -> 1482, that last candidate cached a
-// pointer before the loop and was WRONG CODE).
-// ROUND 648 re-measure, one new best.
-// Un-parked and scored fresh: 95.69% / 1020 bytes / 255 insns, frame 0x98 (matches the round-647 note below).
-// WON (+0.32, -8 bytes): an empty do {} while (0); BLOCK BARRIER before the tens blit in the i==7 arm ONLY (the else arm). It removes the 8-byte memory spill completely - the frame is now RETAIL'S EXACT 0x90 with the same ten saves and no 'addiu t0,sp,24' + 'sw t0,104(sp)' in the preheader - 96.01% / 1012 bytes / 253 insns against retail's 1008 / 252, 47 differing lines (was 95). The same barrier in the then arm alone has NO effect (95.69 / 1020 / 255, byte-identical to no barrier), and a third barrier before the tens store group changes nothing (96.01 again), so the else arm's block boundary is the whole of the win.
-// WHOLE REMAINING RESIDUAL, +1 instruction (4 bytes): with the spill gone, loop.c's combine_movables still merges the two arms' (plus sp 24) and now gets a CALLEE-SAVED register for it - 'addiu s8,sp,24' in the preheader and 'move a0,s8' at both tens sites, where retail rematerialises 'addiu a0,sp,24' in BOTH jal delay slots - which evicts the 0x6 constant from fp: retail has one 'li s8,0x6' in the preheader, this body rematerialises 'li v0,0x6' at each of the three w-stores per iteration. Ten callee-saved slots (ra + s0-s7 + fp) hold retail's nine values, so a tenth value cannot fit and one of the two must be rematerialised; gcc keeps the address. Retail rematerialising at both sites means retail's source never made the two arms share one address VALUE - the movable is created by combine_movables, not by the source, which is why every spelling of &tensRect (rounds 438/493/545/647) failed.
-// NEXT AXIS if this is picked up again: a spelling that keeps the two arms' tens-rect address out of combine_movables, i.e. two expressions that differ in rtx but name the same slot; every cast, pointer-local and array form measured so far folds to (plus sp 24).
-// Cosmetic residual left (operands, not count): the pBufs slot address is formed index-first ('addiu v1,sp,64 / sll v0,s1,2 / addu s0,v1,v0') where retail is base-first, the glyph arms' 'li t0,0x1e' is 'li v0,0x1e' here, and the HeapFree walk starts at 'addiu s0,sp,16 / lw a0,48(s0)' where retail forms 'addiu s0,sp,64 / lw a0,0(s0)' (source is an index loop 'HeapFree(pBufs[i])'; a pointer walk from pBufs is untried).
-// 96.02% (1012 bytes / 253 insns against retail's 1008 / 252, 43 differing lines, frame 0x90 exact) - round 655 best, up from 96.01 / 47 lines.
-// WON (+2 lines, +0.01): the HeapFree tail is a POINTER WALK with its own local, written as 'for (i = 0, pFree = pBufs; i < 8; i++) HeapFree(*pFree++);'. Three measured stages: 'HeapFree(pBufs[i])' = 47 lines with 'addiu s0,sp,16 / lw a0,48(s0)' against retail's 'addiu s0,sp,64 / lw a0,0(s0)'; the walk reusing 'pSlot' = 45 lines but it re-phases the LOOP's pBufs slot address (formed before 'move a0,v0' and base-first) - the a-tail-pointer-written-back-into-an-earlier-variable lever, 93.71%; a SEPARATE pFree local restores the loop and keeps retail's tail base = 45 lines / 95.22%; the comma-form for-init then puts 'move s1,zero' before 'addiu s0,sp,64' as retail has it = 43 lines / 96.02%. So the tail is now instruction-identical.
-// REMAINING, all named: (1) THE +1 INSTRUCTION, unchanged: loop.c's combine_movables merges the two arms' (plus sp 24) into one movable, it takes $fp ('addiu s8,sp,24' preheader, 'move a0,s8' at the then-arm site where retail rematerialises 'addiu a0,sp,24' in both jal delay slots), and the evicted 0x6 constant is rematerialised once ('li s2,0x6' in the bnez delay slot where retail has 'srl', plus 'li v0,0x6' before the ones store). (2) pBufs slot address index-first ('addiu v1,sp,64 / sll v0,s1,2 / addu s0,v1,v0' vs retail's 'sll v1,s1,2 / addiu v0,sp,64 / addu s0,v0,v1'). (3) the glyph arms' 'li t0,0x1e' is 'li v0,0x1e' here, with v0/y stored before x (4 lines, both arms).
-// MEASURED DEAD THIS ROUND: 0x6 as a u16 variable ('u16 digitWidth; digitWidth = 6;' used by all three w-stores) DOES win $fp - the preheader becomes 'li s8,0x6' as retail - but the address then spills to MEMORY instead of rematerialising (frame 0x98, 'addiu t0,sp,24 / sw t0,104(sp)', 'lw a0,104(sp)', a nop in the jal slot) and the else-arm barrier's win is lost: 94.65% / 1020 / 255 / 99 lines. So the two values are one axis: whichever loses the ninth callee-saved slot, the constant rematerialises for free-ish (one li in a filled slot) and the frame address costs a stack slot. Retail is the impossible third state (address rematerialised per site with no register and no slot), i.e. cse/loop never made it a movable there.
-// NEXT AXIS if picked up: a spelling where the address is used ONCE per iteration (loop.c then has no saving to hoist) while retail's two jal sites survive - the single-tens-blit-site form measured 89.07 / 976 / 244 (one jal short).
-// Best 96.02% (1012 bytes / 253 insns against retail's 1008 / 252, 43 differing lines), frame 0x90 exact. ROUND 664 re-measured live: unchanged, and the +1 instruction is still the whole blocker, i.e. THIS BODY CAN NEVER LINK.
-// The one axis, restated exactly: retail holds the constant 6 in $fp ('li s8,0x6' in the preheader, three 'sh s8' w-stores) and rematerialises the tensRect address 'addiu a0,sp,0x18' in BOTH tens-blit jal delay slots. Any body whose two arms both name &tensRect gets ONE movable: loop.c hoists it ('addiu s8,sp,24' in the preheader, 'move a0,s8' at both sites), the constant loses the register and is rematerialised twice per iteration ('li s2,0x6' in the bnez delay slot plus 'li v0,0x6' before the second w store) = +1. Nine values plus ra already fill every callee-saved slot, so neither side can be given up. Writing 6 as a local buys 'li s8,0x6' but then the address spills to a stack word (frame 0x98, +2 insns, 94.65%). Retail needs two expressions that differ in rtx and name one slot; every spelling measured over rounds 438/493/545/585/601/614/627/647/648/655 (casts, pointer locals, array subscripts, the empty do-while barrier in either arm or both) folds to (plus sp 24).
-// NEW, measured dead this round: the round-396 local-array embedded assignment '*(pSlot = pBufs + i) = BattleAllocTextBuffer(0x1B); bzero(*pSlot, 0x30C);' is BYTE-IDENTICAL to the separate pBuf local (same 43 lines, same index-first 'addiu v1,sp,64 / sll v0,s1,2 / addu s0,v1,v0', address still formed after 'move a0,v0'), so that lever's addu flip does not transfer to this 8-word u_long pointer array. Kept the shorter spelling. Remaining cosmetic: that addu order, and the two glyph arms' 'li v0,0x1e' where retail has 'li t0,0x1e' with x stored before y (4 lines).
-// ROUND 690 re-measured this body LIVE (un-parked, real compile): 96.02 percent / 1012 bytes / 253 insns against retail's 1008 / 252, 43 differing lines, frame 0x90 exact - unchanged, and the levers.md entry for this function (a-one-iteration-do-while-around-a-store-group-re-ranks-four-temps, round 648 text) still describes the whole axis, so nothing was retried there.
-//    NEW reading of WHY the onesRect address escapes the hoist while the tensRect one does not: BOTH arms pass &onesRect and it is rematerialised at both (j ... / addiu a0,sp,0x20), because cross_jump merges the two identical ones-blit jal tails and duplicates the argument setup into each arm's delay slot AFTER loop.c ran. The two tens blits cannot merge (their a1 differs: the then arm's selected digit buffer against the else arm's workspace), so their &tensRect stays a single movable. That makes the residual a CALL-FLOW property, not a spelling one - a single-site tens blit removes the movable at the price of retail's second jal (94.33 / 255, measured round 647), and every offset form of the address folds to (plus sp 24).
-//    Not retried this round: the two glyph-arm store orders (retail's 'li t0,0x1e' before x-then-y) and the pBufs addu order - 8 of the 43 lines, cosmetic, and each is a sched2 hand-out that the earlier rounds measured as fixed.
-// ROUND 726 re-measured this body LIVE again: 96.02 percent / 1012 bytes / 253 insns against
-// retail 1008 / 252, frame 0x90 exact, 43 differing lines - unchanged, and the +1 instruction
-// is the single li of the 6 constant in the else arm. New reading of the axis, sharper than
-// before: retail needs exactly NINE loop values plus ra (s0 slot pointer, s1 i, s2 i/2*16,
-// s3 (i mod 2)*0x1E+0x380, s4 arg1 walk, s5 arg2 walk, s6 0xD, s7 arg0, fp 6), which fills all
-// ten callee-saved slots, so unlike the previous note claimed the spill risk is not the point.
-// The point is that ANY body whose two tens-blit arms name one variable gets one (plus sp 24)
-// rtx, loop.c hoists it into a register, and that register is worth -1 instruction at each
-// site and +1 in the preheader, i.e. exactly retail each way: retail forms addiu a0,sp,0x18
-// inside both jal delay slots (free) while a register-held address must be materialised
-// before the loop (one instruction retail does not spend). So even giving the address a
-// register while keeping 6 in fp cannot reach 252 - it only trades the evicted li for the
-// preheader addiu. The only shape that links is retail rematerialising twice, which needs two
-// distinct rtxs for one slot, and every spelling of one slot folds to (plus sp 24).
-// Also confirmed from the disassembly this round: the then arm digit==0 path and the else arm
-// pass the SAME two arguments (&tensRect, g_BattleTextWorkspace) yet retail keeps two separate
-// jals, so the tens blit really is duplicated per arm in the source (the ones blits, by
-// contrast, are merged into one jal with the a0 setup duplicated into every path).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80092784);
-#else
 void func_80092784(u8 arg0, u8 *arg1, u8 *arg2) {
     RECT glyphRect;
     RECT tensRect;
@@ -1137,90 +955,71 @@ void func_80092784(u8 arg0, u8 *arg1, u8 *arg2) {
     RECT tileRect;
     RECT secondRect;
     RECT rect;
-    u_long *pBufs[8];
-    u_long **pSlot;
-    u_long **pFree;
-    u8 tensDigit;
+    u_long *bufs[8];
+    u_long **pBuf;
+    u_long *buf;
+    s32 bufOfs;
+    u8 digit;
     s32 i;
+    s32 nameWidth = 0x1E;
 
     BattleAllocPacketPrimitives();
     BattleLoadActionRowGraphics();
     g_BattleTextWorkspace = BattleAllocTextBuffer(0x39);
     bzero(g_BattleTextWorkspace, MENU_ITEM_DESC_IMAGE_BUFFER_SIZE);
-    rect.x = 0x3C0;
-    rect.y = 0;
-    rect.w = 0x3C;
-    rect.h = 0xD;
+    setRECT(&rect, 0x3C0, 0, 0x3C, 0xD);
     BattleLoadImageAndSync(&rect, g_BattleTextWorkspace);
     for (i = 0; i < 8; i++) {
-        *(pSlot = pBufs + i) = BattleAllocTextBuffer(0x1B);
-        bzero(*pSlot, 0x30C);
-        tileRect.x = (i % 2) * 0x1E + 0x380;
-        tileRect.y = (i / 2) * 16 + 0x100;
-        tileRect.w = 0x1B;
-        tileRect.h = 0x10;
+        buf = BattleAllocTextBuffer(0x1B);
+        bufOfs = i * sizeof(u_long *);
+        pBuf = (u_long **)((u8 *)bufs + bufOfs);
+        *pBuf = buf;
+        bzero(buf, 0x30C);
+        setRECT(&tileRect, (i % 2) * 0x1E + 0x380, (i / 2) * 16 + 0x100, 0x1B, 0x10);
         BattleLoadImageAndSync(&tileRect, g_BattleTextWorkspace);
         if (i != 7) {
-            if (arg1[i] == 0xFF) {
-                goto nextTile;
+            if (arg1[i] != 0xFF) {
+                SystemRenderStringEntry(GetStringEntryFromBank(g_BattleActorCharIds[arg0], arg1[i]), *pBuf, 0x1B, 0);
+                setRECT(&glyphRect, (i % 2) * 0x1E + 0x380, (i / 2) * 16 + 0x102, nameWidth, 0xD);
+                BattleLoadImageAndSync(&glyphRect, *pBuf);
             }
-            SystemRenderStringEntry(GetStringEntryFromBank(g_BattleActorCharIds[arg0], arg1[i]), *pSlot, 0x1B, 0);
-            glyphRect.x = (i % 2) * 0x1E + 0x380;
-            glyphRect.y = (i / 2) * 16 + 0x102;
-            glyphRect.w = 0x1E;
-            glyphRect.h = 0xD;
-            BattleLoadImageAndSync(&glyphRect, *pSlot);
         } else {
-            SystemRenderStringEntry(GetStringEntryFromBank12(0xA), pBufs[7], 0x1B, 0);
-            glyphRect.x = 0x39E;
-            glyphRect.y = 0x132;
-            glyphRect.w = 0x1E;
-            glyphRect.h = 0xD;
-            BattleLoadImageAndSync(&glyphRect, pBufs[7]);
+            SystemRenderStringEntry(GetStringEntryFromBank12(0xA), bufs[7], 0x1B, 0);
+            setRECT(&glyphRect, 0x39E, 0x132, nameWidth, 0xD);
+            BattleLoadImageAndSync(&glyphRect, bufs[7]);
         }
-nextTile:
         if ((i & 1) == 0) {
-            secondRect.x = 0x3C0;
-            secondRect.y = (i / 2) * 16 + 0x100;
-            secondRect.w = 0x1B;
-            secondRect.h = 0x10;
+            setRECT(&secondRect, 0x3C0, (i / 2) * 16 + 0x100, 0x1B, 0x10);
             BattleLoadImageAndSync(&secondRect, g_BattleTextWorkspace);
         }
-        tensRect.x = (i % 2) * 16 + 0x3C0;
-        tensRect.y = (i / 2) * 16 + 0x102;
-        tensRect.w = 6;
-        tensRect.h = 0xD;
+        setRECT(&tensRect, (i % 2) * 16 + 0x3C0, (i / 2) * 16 + 0x102, 6, 0xD);
         if (i != 7) {
-            tensDigit = arg2[i] / 10;
-            BattleLoadImageAndSync(&tensRect, tensDigit != 0 ? g_BattleDigitImageBuffers[tensDigit] : g_BattleTextWorkspace);
-            onesRect.x = (i % 2) * 16 + 0x3C2;
-            onesRect.y = (i / 2) * 16 + 0x102;
-            onesRect.w = 6;
-            onesRect.h = 0xD;
+            digit = arg2[i] / 10;
+            if (digit != 0) {
+                BattleLoadImageAndSync(&tensRect, g_BattleDigitImageBuffers[digit]);
+            } else {
+                BattleLoadImageAndSync(&tensRect, g_BattleTextWorkspace);
+            }
+            setRECT(&onesRect, (i % 2) * 16 + 0x3C2, (i / 2) * 16 + 0x102, 6, 0xD);
             if (arg1[i] != 0xFF) {
-                BattleLoadImageAndSync(&onesRect, g_BattleDigitImageBuffers[arg2[i] % 10]);
+                BattleLoadImageAndSync(&onesRect, g_BattleDigitImageBuffers[(u8)(arg2[i] % 10)]);
             } else {
                 BattleLoadImageAndSync(&onesRect, g_BattleTextWorkspace);
             }
         } else {
-            do {
-            } while (0);
             BattleLoadImageAndSync(&tensRect, g_BattleTextWorkspace);
-            onesRect.x = (i % 2) * 16 + 0x3C2;
-            onesRect.y = (i / 2) * 16 + 0x102;
-            onesRect.w = 6;
-            onesRect.h = 0xD;
+            setRECT(&onesRect, (i % 2) * 16 + 0x3C2, (i / 2) * 16 + 0x102, 6, 0xD);
             BattleLoadImageAndSync(&onesRect, g_BattleTextWorkspace);
         }
     }
     BattleBuildMenuColumnPackages(arg0, arg1);
-    for (i = 0, pFree = pBufs; i < 8; i++) {
-        HeapFree(*pFree++);
+    for (i = 0; i < 8; i++) {
+        pBuf = &bufs[i];
+        HeapFree(*pBuf);
     }
     HeapFree(g_BattleTextWorkspace);
     BattleDrawSlotStatusPanel();
 }
-#endif
 
 
 
