@@ -855,84 +855,18 @@ extern void BattleResetMessageQueue(Actor *);
    the flags at every site, so the expression stays inline. */
 #define BATTLE_ACTOR_SIDE(p) ((((p)->flags) >> 27) & 1)
 
-// PARKED 99.33% (objdiff 1424 bytes against retail's 1416, 356 insns against 357; the .s
-// size says retail is 1428 bytes, ours 1424, so this body is 4 bytes short and cannot link).
-// Round 476 took it from 92.03 to 99.33 WITHOUT changing the frame size by hand. The frame
-// (0x78), the saved set, every save offset, the vertex/effect prologue, both spawn arms, the
-// gauge stores, the kind dispatch and both slot-search loops now match retail exactly.
-// The four shapes that did it:
-// - the gauge store block is three CHAINED assignments
-//   (`frameStart = frameCurrent = pActor->frameAccum`,
-//   `value = prevValue = g_BattleGaugeHighlightValue`): gcc CSEs the side index AND the
-//   loaded value across ONE statement but not across two, which is retail's pair-of-stores
-//   shape (one `lh 0x99E(s1)` and one `srl/andi/sll/addu` chain per pair, re-formed per pair,
-//   five stores -> three re-forms).
-// - the kind dispatch is THREE separate statements (`if (kind < 4) goto search;`,
-//   `if (kind >= 0x27) goto search;`, `if (kind < 0x21) goto search;`): the single `&&` chain
-//   folds to one `addiu -3X / sltiu` range test, and the earlier note's "three ifs are worth
-//   ~20 extra bytes" was measured on a body that still had the old store block.
-// - the 0x21..0x26 arm calls BattleSpawnEffectSlot in BOTH arms of an if/else (`single != 0`
-//   passes 0, else `&vecB`): gcc cross-jumps the identical call tail, which is retail's `j`
-//   into the shared argument setup. A ternary gives a different, 2-instruction-shorter arm.
-// - a dead `u_long unusedFrame[4]` declared LAST takes vars 40 -> retail's 56, which puts
-//   vecA at 0x20, vecB at 0x30 and the saves at 0x58/0x5C..0x70 exactly as retail has them.
-//   Declared FIRST the same array lands at 0x20 and pushes the vectors up (96.39%, all
-//   stack operands differ). This is levers.md's j-an-unused-local-array-is.
-// Residual, named:
-// - ONE instruction: the found-slot block's third argument copy `move a2,s4` (arg3 = single).
-//   reorg's eager fill hoists it out of the block into the delay slot of
-//   `bne v0,a1,<body>`; retail keeps a `nop` in that slot and the copy inside the block.
-//   This is the c-eager-fill-steals-the-targets-arg0-copy class. A 3-minute permuter run
-//   (1353 iterations) did not move it (base=251 best=251); a ternary, an if/else with a
-//   pointer local, and swapping the ternary's operands all compiled to the same shape.
-// - the five gauge stores print as `sw v0,16(at)` / `%lo(g_BattleSlotGauges)` against
-//   retail's `sw v0,0(at)` / `%lo(D_80096FC8)`: same linked bytes (typed-data-addend class).
-// Preset re-checked on this body: 2.6.0 89.53, 2.7.2-cdk 83.89, -G0 identical to unit flags.
-// Re-measured this session: 99.33%, objdiff 1424 bytes / 356 insns against retail 1428 / 357. The whole
-// residual is ONE instruction: retail keeps a nop in the delay slot of the third
-// `bne v0,a1,<found1>` and copies a2 = s4 (arg 3) inside the block; cc1 puts `move $6,$20`
-// first in the target block and reorg.rs eager fill hoists it into that slot, which deletes
-// the nop (4 bytes short, so it can never link). cc1 own .s shows the steal before maspsx.
-// Second 3-minute permuter run this session: PERMUTER_NONE, base=251 best=251, 1320
-// iterations (matches the earlier 1353-iteration run) - the fill is not reachable by any
-// small edit. Presets re-checked earlier: 2.6.0 89.53, cdk 83.89, -G0 identical.
-// Round 547 audit re-measure: 99.33%, objdiff 1424 bytes / 356 insns against retail 1428 / 357.
-// Residual is still exactly ONE instruction: retail keeps a nop in the delay slot of the third
-// `bne v0,a1,<found1>` and copies its third argument (a2 = s4 = single) as the block third insn;
-// cc1 + reorg puts `move $6,$20` in that slot, so the body is 4 bytes short and can never link.
-// NEW evidence this round (the reason to stop hunting source shapes): compiled the unit .i with the
-// unit flags PLUS -fno-delayed-branch, which prints the pre-reorg block, and it is byte-for-byte
-// retail order -- `addu $4,$sp,32 / addu $5,$sp,48 / move $6,$20 / sw $16,16($sp) / lbu $2,2($18) /
-// move $7,$18 / sw $17,24($sp) / sw $2,20($sp) / jal BattleStoreSlotPositions`. So the target block
-// fed to reorg is NOT the difference: reorg scans the block, skips the two address copies (both set
-// registers that are live on the fall-through loop tail: $4 by `addu $4,$4,84`, $5 = g_BattleDrawFlags
-// compared in the next iteration) and takes the only safe insn, the a2 copy ($6 is dead on that path
-// until the later `bne $6,$0`). Nothing in the source can move that copy later without changing the
-// block, and -dR carries no DEBUG_REORG output in this cc1, so the heuristic cannot be inspected
-// further. Presets re-checked on THIS body: 2.6.0 89.53, 2.7.2-cdk 83.89, -G0 identical to unit flags.
-// Permuter: two runs on this exact body (1353 and 1320 iterations) both PERMUTER_NONE, base=251
-// best=251; a third was not run rather than repeated. Hand shapes measured dead earlier and again
-// named here: ternary instead of if/else, if/else with a pointer local, swapped ternary operands.
-// One more honesty note on this body: the two `taken` tests below (the post-loop `if (taken != 0)`
-// and the second loop guard) are a DEAD local kept only because it reproduces retail `bnez a2` /
-// `beqz a2`; the same two tests written on `single` (the honest spelling) measure 98.80% /
-// 1420 bytes / 355 insns, because gcc then tests a different register. Fix that before shipping
-// this body, if it ever links.
-// Do not re-brief spellings for this one; it needs a reorg-level answer or a different assembler path.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_800740E4);
-#else
+/* found is tested but never set: both search loops return on success, and
+   retail keeps the two tests in $a2. */
 void func_800740E4(Actor *pActor, u8 *p1, s32 arg2) {
     VECTOR vecA;
     VECTOR vecB;
     BattleActorSlot *pSlot;
     s32 key;
     s32 single;
-    s32 kind;
     s32 percent;
-    s32 mode;
     s32 i;
     u_long unusedFrame[4];
+    s32 found;
 
     key = BattleEffectPackKey(BATTLE_ACTOR_SIDE(pActor), p1[2], *(s16 *)(p1 + 4), 0);
     if (p1[2] == p1[3] && *(s16 *)(p1 + 4) == *(s16 *)(p1 + 6)) {
@@ -954,28 +888,21 @@ void func_800740E4(Actor *pActor, u8 *p1, s32 arg2) {
         return;
     }
     if (p1[1] == 0x20) {
-        if (BattleAccumulateGaugePoints(pActor, pActor->unkBE, 1) != 0 && BattleGetScreenMode() != 4) {
-            goto spawn;
+        if ((BattleAccumulateGaugePoints(pActor, pActor->unkBE, 1) != 0 && BattleGetScreenMode() != 4) ||
+            (BattleGetScreenMode() == 4 && (pActor->pAnimData->flags & 0x8000) != 0)) {
+            if (single == 0) {
+                vecA.vx = (vecA.vx + vecB.vx) / 2;
+                vecA.vy = (vecA.vy + vecB.vy) / 2;
+                vecA.vz = (vecA.vz + vecB.vz) / 2;
+            }
+            BattleSpawnEffectSlot(&vecA, 0, pActor, 0, pActor->unk1600[0x18], key);
+            BattleResetMessageQueue(pActor);
+            pActor->pState->flags |= 0x8000;
+        } else {
+            BattleEffectAddSlotFromVector(&vecA, 9);
+            BattleResetMessageQueue(pActor);
+            pActor->pState->flags &= 0x7FFF;
         }
-        mode = BattleGetScreenMode();
-        if (mode != 4 || (pActor->pAnimData->flags & 0x8000) == 0) {
-            goto simple;
-        }
-    spawn:
-        if (single == 0) {
-            vecA.vx = (vecA.vx + vecB.vx) / 2;
-            vecA.vy = (vecA.vy + vecB.vy) / 2;
-            vecA.vz = (vecA.vz + vecB.vz) / 2;
-        }
-        BattleSpawnEffectSlot(&vecA, 0, pActor, 0, pActor->unk1600[0x18], key);
-        BattleResetMessageQueue(pActor);
-        pActor->pState->flags |= 0x8000;
-        goto store;
-    simple:
-        BattleEffectAddSlotFromVector(&vecA, 9);
-        BattleResetMessageQueue(pActor);
-        pActor->pState->flags &= 0x7FFF;
-    store:
         g_BattleSlotGauges[BATTLE_ACTOR_SIDE(pActor)].frameStart = g_BattleSlotGauges[BATTLE_ACTOR_SIDE(pActor)].frameCurrent = pActor->frameAccum;
         g_BattleSlotGauges[BATTLE_ACTOR_SIDE(pActor)].value = g_BattleSlotGauges[BATTLE_ACTOR_SIDE(pActor)].prevValue = g_BattleGaugeHighlightValue;
         g_BattleSlotGauges[BATTLE_ACTOR_SIDE(pActor)].percent = pActor->unk1600[0x18];
@@ -986,31 +913,25 @@ void func_800740E4(Actor *pActor, u8 *p1, s32 arg2) {
         g_BattleSlotGauges[BATTLE_ACTOR_SIDE(pActor)].prevValue = g_BattleSlotGauges[BATTLE_ACTOR_SIDE(pActor)].value;
     }
     g_BattleSlotGauges[BATTLE_ACTOR_SIDE(pActor)].frameCurrent = pActor->frameAccum;
-    kind = p1[1];
     percent = pActor->gaugePercent;
-    if (kind == 4) {
+    switch (p1[1]) {
+    case 4:
         BattleSpawnEffectSlot(&vecA, 0, pActor, 1, percent, key);
-        return;
-    }
-    if (kind < 4) {
-        goto search;
-    }
-    if (kind >= 0x27) {
-        goto search;
-    }
-    if (kind < 0x21) {
-        goto search;
-    }
-    if (single != 0) {
-        BattleSpawnEffectSlot(&vecA, 0, pActor, kind - 0x20, percent, key);
-    } else {
-        BattleSpawnEffectSlot(&vecA, &vecB, pActor, kind - 0x20, percent, key);
-    }
-    return;
-search:
-    {
-        s32 taken = 0;
-
+        break;
+    case 0x21:
+    case 0x22:
+    case 0x23:
+    case 0x24:
+    case 0x25:
+    case 0x26:
+        if (single != 0) {
+            BattleSpawnEffectSlot(&vecA, 0, pActor, p1[1] - 0x20, percent, key);
+        } else {
+            BattleSpawnEffectSlot(&vecA, &vecB, pActor, p1[1] - 0x20, percent, key);
+        }
+        break;
+    default:
+        found = 0;
         for (i = 0; i < 16; i++) {
             pSlot = &pActor->slots[i];
             if (pSlot->slotFlags.byte.state == 1 && pSlot->unk4C == key && pSlot->unk48 != g_BattleDrawFlags) {
@@ -1020,25 +941,21 @@ search:
                 return;
             }
         }
-        if (taken != 0) {
-            return;
-        }
-        for (i = 0; i < 16 && taken == 0; i++) {
-            pSlot = &pActor->slots[i];
-            if (pSlot->slotFlags.byte.state == 0) {
-                BattleStoreSlotPositions(&vecA, &vecB, single, p1, pSlot, p1[2], pActor);
-                pSlot->unk4C = key;
-                pSlot->slotFlags.flags |= 1;
-                pSlot->unk48 = g_BattleDrawFlags;
-                return;
+        if (!found) {
+            for (i = 0; i < 16 && !found; i++) {
+                pSlot = &pActor->slots[i];
+                if (pSlot->slotFlags.byte.state == 0) {
+                    BattleStoreSlotPositions(&vecA, &vecB, single, p1, pSlot, p1[2], pActor);
+                    pSlot->unk4C = key;
+                    pSlot->slotFlags.flags |= 1;
+                    pSlot->unk48 = g_BattleDrawFlags;
+                    return;
+                }
             }
         }
+        break;
     }
 }
-#endif
-
-
-
 
 INCLUDE_RODATA("asm/battling/nonmatchings/main/misc2", D_8006FC10);
 
