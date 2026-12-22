@@ -919,38 +919,17 @@ s32 BattleEffectPackKey(s32 a0, s32 a1, s32 a2, s32 a3) {
     return (a3 & 0x7F) | ((a0 << 7) & 0x80) | (a1 << 24) | ((a2 << 8) & 0xFFFF00);
 }
 
-// PARK 98.51% (round 677 re-measure: un-parked, whole first output read, no compile errors;
-// 98.51% / 564 bytes / 141 insns = retail's EXACT size and count, 8 differing lines, one of
-// them the first scan's relocation-only anchor, where we name g_BattleEffectSlots+0x6C and
-// retail names D_80092B44 - same linked bytes).
-// RESIDUAL: exactly ONE displaced instruction, the 0x70 store. Retail emits
-// 'lbu clutY / addiu t2,t0,32 (delay slot) / sb v0 x4 / lhu tpage / move a2,t0 /
-// sw a3,112(t0) / sw zero,96(t0) / sh 0x6A / sh 0x68 / sh 0x16 / ...'; this body emits the
-// same delay-slot filler and the same bundle but sched2 hoists 'sw a3,112(t0)' into the slot
-// the four v sb's would take, pushing them one later. Both scan loops, both loop tails, the
-// 0x28-byte packets[0]->packets[1] block copy and the whole creation head are
-// instruction-identical.
-// DEAD, measured (do not repeat): 3-minute permuter run (PERMUTER_NONE, base=70 best=70,
-// 1609 iters); empty do-while barriers between the v group and the store (88.15% / 568 /
-// 142) and between the unk68 store and the tpage store (90.23% / 568 / 142) - both split
-// the copy loop and cost 'addiu t1,t0,40' its delay slot; the store moved +2 statements
-// later in source (BYTE-IDENTICAL, so +/-2 positions do not reach it) and moved up after the
-// u byte group (lands after the last u sb) - source position is clamped by sched2 priority
-// and never lands between those two; -G0 no change, gcc 2.6.0 84.5x, gcc-2.7.2-cdk does not
-// compile the body, -O3 is rejected by cc1. Round 677: '*(volatile u32 *)&pSlot->unk70 = arg3'
-// is BYTE-IDENTICAL, i.e. a volatile store is not a scheduling barrier in 2.7.2 either, and
-// the alias-set lead is dead by inspection (both spellings emit the same SImode MEM, and
-// -fno-strict-aliasing puts them in the same alias set).
-// STILL OWED if this is ever matched: the union over 0x6C..0x73 that the two slot views need
-// (line: u32 partner, u16 spawnTick, s16 drawFlags; beam: s16 drawFlags, u16 pad6E, u32 key),
-// since BattleSlot spells 0x6C u32 / 0x70 u16 / 0x72 s16 for the type-1 quad.
-// LOAD-BEARING in this body: the two beam values are READ into locals above the u group
-// ('vz = pVec->vz; tick = g_BattleEffectSpawnTick;') and STORED in the bundle
-// ('pSlot->unk6A = tick; pSlot->unk68 = vz;'), and 'pMotion->clut' must precede the
-// 'code &= 0xFE' set; one read+store statement each measures 90.81%.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc5", func_8007CD44);
-#else
+// The beam (type 2) view of a slot's 0x6C..0x73: draw flags at 0x6C and the pair's key at 0x70.
+typedef struct {
+    /* 0x00 */ u8 pad0[0x6C];
+    /* 0x6C */ s16 drawFlags;
+    /* 0x6E */ u16 pad6E;
+    /* 0x70 */ u32 key;
+} BattleBeamSlot;
+
+// Adds a beam end: nothing if this key already has a slot from this pass, else a new type 2
+// slot that links to the previous tick's slot of the same key. The key is written through
+// the struct view: written as a cast store, the scheduler hoists it above the v stores.
 void func_8007CD44(s32 arg0, VECTOR *pPos, VECTOR *pVec, u32 arg3) {
     BattleSlot *pSlot = g_BattleEffectSlots;
     BattleSlot *pEntry = g_BattleEffectSlots;
@@ -964,8 +943,8 @@ void func_8007CD44(s32 arg0, VECTOR *pPos, VECTOR *pVec, u32 arg3) {
 
     for (i = 0; i < 0x3C; i++, pEntry++) {
         if (pEntry->active != 0) {
-            if (*(u32 *)&pEntry->unk70 == arg3) {
-                if (*(s16 *)&pEntry->unk6C == g_BattleDrawFlags) {
+            if (((BattleBeamSlot *)pEntry)->key == arg3) {
+                if (((BattleBeamSlot *)pEntry)->drawFlags == g_BattleDrawFlags) {
                     return;
                 }
             }
@@ -989,7 +968,7 @@ void func_8007CD44(s32 arg0, VECTOR *pPos, VECTOR *pVec, u32 arg3) {
     pSlot->x = pPos->vx;
     pSlot->y = pPos->vy;
     pSlot->z = pPos->vz;
-    *(u16 *)&pSlot->unk6C = g_BattleDrawFlags;
+    ((BattleBeamSlot *)pSlot)->drawFlags = g_BattleDrawFlags;
     pSlot->unk64 = pVec->vx;
     pMotion = &pSlot->packets[0];
     u = g_BattleEffectClutX[0] * 4 + 8;
@@ -1008,7 +987,7 @@ void func_8007CD44(s32 arg0, VECTOR *pPos, VECTOR *pVec, u32 arg3) {
     pMotion->v1 = v;
     pMotion->v0 = v;
 
-    *(u32 *)&pSlot->unk70 = arg3;
+    ((BattleBeamSlot *)pSlot)->key = arg3;
     pSlot->unk60 = 0;
     pSlot->unk6A = tick;
     pSlot->unk68 = vz;
@@ -1020,23 +999,11 @@ void func_8007CD44(s32 arg0, VECTOR *pPos, VECTOR *pVec, u32 arg3) {
     id = g_BattleEffectSpawnTick - 1;
     pEntry = g_BattleEffectSlots;
     for (i = 0; i < 0x3C; i++, pEntry++) {
-        if (pEntry->active != 0 && *(u32 *)&pEntry->unk70 == arg3 && pEntry != pSlot && pEntry->type == 2 && pEntry->unk6A == id) {
+        if (pEntry->active != 0 && ((BattleBeamSlot *)pEntry)->key == arg3 && pEntry != pSlot && pEntry->type == 2 && pEntry->unk6A == id) {
             pSlot->unk60 = (u32)pEntry;
         }
     }
 }
-#endif
-
-
-
-
-
-
-
-
-
-
-
 
 void func_8007D918(u32 *pOt);
 
