@@ -66,7 +66,7 @@ extern void WorldMapUpdateTrailEntries(void);
 // these handlers leave on the slot while they run; state 1 runs the slot's update handler every
 // frame; state 2 counts stateTimer down and falls back to state 1 (misc15.c's
 // WorldMapSetSlotWaitFrames is what arms it); state 3 does nothing further, which is what the
-// no-op pair WorldMapIdleSlotEnter/B returns.
+// no-op pair WorldMapIdleSlotEnter/Update returns.
 #define WORLD_MAP_SLOT_STATE_ENTER 0
 #define WORLD_MAP_SLOT_STATE_UPDATE 1
 #define WORLD_MAP_SLOT_STATE_WAIT 2

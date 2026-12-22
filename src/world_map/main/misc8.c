@@ -46,16 +46,7 @@ typedef struct {
     /* 0x48 */ s16 angle;
     /* 0x4A */ u16 pad4A;
     /* 0x4C */ void *pSprite;
-    /* 0x50 */ s32 red; // sprite-set slots' tint red; script slots keep their command cursor here
-    /* 0x54 */ s32 green;
-    /* 0x58 */ s32 blue;
-    /* 0x5C */ s32 redStep; // sprite-set slots' red tint step; script slots keep the current facing angle here
-    /* 0x60 */ s32 greenStep;
-    /* 0x64 */ s32 pad64;
-    /* 0x68 */ s32 rotY;
-    /* 0x6C */ s32 scaleAngle;
-    /* 0x70 */ s32 scale;
-    /* 0x74 */ s32 scaleStep;
+    /* 0x50 */ WorldMapSlotWork work;
     /* 0x78 */ u32 pad78;
     /* 0x7C */ s32 pad7C;
 } WorldMapActor; // Size: 0x80
@@ -282,31 +273,31 @@ void WorldMapBuildActorModelMatrix(WorldMapActor *pActor, WorldMapModelOut *pOut
     {
         pModel->rot.vz = 0;
         pModel->rot.vx = 0;
-        pModel->rot.vy = pActor->rotY;
-        pModel->scale.vx = pActor->scale & 0x7FFF;
+        pModel->rot.vy = pActor->work.model.rotY;
+        pModel->scale.vx = pActor->work.model.scale & 0x7FFF;
         pModel->scale.vy = 0x1000;
-        pModel->scale.vz = rcos(pActor->scaleAngle) * 6;
+        pModel->scale.vz = rcos(pActor->work.model.scaleAngle) * 6;
         RotMatrix(&pModel->rot, &pModel->mat);
         ScaleMatrix(&pModel->mat, &pModel->scale);
         pOut->mat = pModel->mat;
-        pActor->red += pActor->redStep;
-        pActor->green += pActor->greenStep;
-        if (pActor->red >= 0x100) {
-            pActor->red = WORLD_MAP_TINT_CHANNEL_MAX;
-            pActor->redStep = -pActor->redStep;
-        } else if (pActor->red < WORLD_MAP_TINT_RED_MIN) {
-            pActor->red = WORLD_MAP_TINT_RED_MIN;
-            pActor->redStep = -pActor->redStep;
+        pActor->work.model.red += pActor->work.model.redStep;
+        pActor->work.model.green += pActor->work.model.greenStep;
+        if (pActor->work.model.red >= 0x100) {
+            pActor->work.model.red = WORLD_MAP_TINT_CHANNEL_MAX;
+            pActor->work.model.redStep = -pActor->work.model.redStep;
+        } else if (pActor->work.model.red < WORLD_MAP_TINT_RED_MIN) {
+            pActor->work.model.red = WORLD_MAP_TINT_RED_MIN;
+            pActor->work.model.redStep = -pActor->work.model.redStep;
         }
-        if (pActor->green >= 0x100) {
-            pActor->green = WORLD_MAP_TINT_CHANNEL_MAX;
-            pActor->greenStep = -pActor->greenStep;
-        } else if (pActor->green < WORLD_MAP_TINT_GREEN_MIN) {
-            pActor->green = WORLD_MAP_TINT_GREEN_MIN;
-            pActor->greenStep = -pActor->greenStep;
+        if (pActor->work.model.green >= 0x100) {
+            pActor->work.model.green = WORLD_MAP_TINT_CHANNEL_MAX;
+            pActor->work.model.greenStep = -pActor->work.model.greenStep;
+        } else if (pActor->work.model.green < WORLD_MAP_TINT_GREEN_MIN) {
+            pActor->work.model.green = WORLD_MAP_TINT_GREEN_MIN;
+            pActor->work.model.greenStep = -pActor->work.model.greenStep;
         }
-        pActor->scaleAngle = (pActor->scaleAngle + 8) & 0xFFF;
-        pActor->scale += pActor->scaleStep;
+        pActor->work.model.scaleAngle = (pActor->work.model.scaleAngle + 8) & 0xFFF;
+        pActor->work.model.scale += pActor->work.model.scaleStep;
     }
 }
 
@@ -348,7 +339,7 @@ s32 WorldMapUpdateSpriteSetPrims(s32 slotIndex) {
     case 0:
         break;
     case 1:
-        pParams = &pActor->red;
+        pParams = &pActor->work.model.red;
         pActor->state = 1;
         pActor->command = 0;
         pEntry->x = g_WorldMapSpriteSetParams1[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT];
@@ -359,7 +350,7 @@ s32 WorldMapUpdateSpriteSetPrims(s32 slotIndex) {
         }
         break;
     case 2:
-        pParams = &pActor->red;
+        pParams = &pActor->work.model.red;
         pActor->state = 1;
         pActor->command = 0;
         pEntry->x = g_WorldMapSpriteSetParams2[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT];
@@ -374,7 +365,7 @@ s32 WorldMapUpdateSpriteSetPrims(s32 slotIndex) {
         pActor->state = 0;
         break;
     case 4:
-        pParams = &pActor->red;
+        pParams = &pActor->work.model.red;
         pActor->state = 1;
         pActor->command = 0;
         pEntry->x = g_WorldMapSpriteSetParams4[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT];
@@ -388,7 +379,7 @@ s32 WorldMapUpdateSpriteSetPrims(s32 slotIndex) {
     WorldMapBuildActorModelMatrix(pActor, pEntry, (WorldMapModel *)PSX_SCRATCH);
     WorldMapSetSpritePrimColor(pEntry->pPackets[g_WorldMapPrimPacketIndex],
                                pEntry->pModel->polyCount,
-                               pActor->red, pActor->green, pActor->blue);
+                               pActor->work.model.red, pActor->work.model.green, pActor->work.model.blue);
     return 1;
 }
 
@@ -497,6 +488,6 @@ s32 WorldMapShutdownScene(void) {
 }
 
 s32 WorldMapSetSlotSceneScript(s32 slotIndex) {
-    g_WorldMapSlots[slotIndex].red = (u32)g_WorldMapSceneScript;
+    g_WorldMapSlots[slotIndex].work.script.pc = (u32)g_WorldMapSceneScript;
     return 1;
 }

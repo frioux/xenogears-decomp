@@ -145,20 +145,7 @@ typedef struct {
     /* 0x3C */ s32 dirY;
     /* 0x40 */ s32 dirZ;
     /* 0x44 */ u8 pad44[0xC];
-    // 0x50..0x64 are reused per slot mode, so no single name fits: the rotation
-    // handlers accumulate a 12-bit angle in 0x50 by 0x54 (mask 0xFFF, fed to
-    // RotMatrixYXZ) while the scroll handlers read 0x50 as a path position and
-    // 0x58 as the speed added to it.
-    /* 0x50 */ s32 unk50;
-    /* 0x54 */ s32 unk54;
-    /* 0x58 */ s32 unk58;
-    /* 0x5C */ s32 unk5C;
-    /* 0x60 */ s32 unk60;
-    /* 0x64 */ s32 unk64;
-    /* 0x68 */ u8 pad68[0x4];
-    /* 0x6C */ s32 scaleAngle; // 12-bit angle; rcos of it scales the model
-    /* 0x70 */ s32 scale;
-    /* 0x74 */ s32 scaleStep;
+    /* 0x50 */ WorldMapSlotWork work;
     /* 0x78 */ u8 pad78[0x8];
 } WorldMapActor; // Size: 0x80
 
@@ -174,7 +161,7 @@ typedef struct {
     /* 0x40 */ ModelPart *pModel;
     /* 0x44 */ u32 pad44;
     /* 0x48 */ void *pPackets[2];
-    /* 0x50 */ u32 unk50;
+    /* 0x50 */ u32 pad50;
 } WorldMapEntry; // Size: 0x54
 
 // g_WorldMapGroups seen as its WorldMapEntry table (stride 0x54); the entries this unit
@@ -353,9 +340,9 @@ s32 WorldMapInitCameraPathFlight(s32 index) {
     g_WorldMapScreenCenterY = WORLD_MAP_SCREEN_CENTER_Y;
     g_WorldMapCameraHeight = WORLD_MAP_CAMERA_HEIGHT_BASE;
     p->state = 0;
-    p->unk58 = 0;
-    p->unk54 = 0;
-    p->unk50 = 0;
+    p->work.pathFlight.speed = 0;
+    p->work.pathFlight.point = 0;
+    p->work.pathFlight.position = 0;
     g_WorldMapCameraRot->vz = 0;
     g_WorldMapCameraRot->vy = 0;
     g_WorldMapCameraRot->vx = 0;
@@ -376,9 +363,9 @@ s32 WorldMapUpdateCameraPathFlight(s32 index) {
     p = g_WorldMapSlots + index;
     pScratch = (s32 *)PSX_SCRATCH;
     pPoint = g_WorldMapCameraPathPoints;
-    grid = p->unk50 >> 12;
+    grid = p->work.pathFlight.position >> 12;
     pPoint += grid;
-    p->unk54 = grid;
+    p->work.pathFlight.point = grid;
     if (pPoint[2].endMarker != -1) {
         pVec = (SVECTOR *)((u8 *)pScratch + 0xA0);
         pVec[0].vx = pPoint[0].vx;
@@ -390,7 +377,7 @@ s32 WorldMapUpdateCameraPathFlight(s32 index) {
         pVec[0].vy = pPoint[0].vy;
         pVec[1].vy = pPoint[1].vy;
         pVec[2].vy = pPoint[2].vy;
-        WorldMapInterpolateQuadraticVector(p->unk50 & 0xFFF, (s16 *)pVec, (s16 *)&pVec[1],
+        WorldMapInterpolateQuadraticVector(p->work.pathFlight.position & 0xFFF, (s16 *)pVec, (s16 *)&pVec[1],
                                            (s16 *)&pVec[2], pScratch);
         // the interpolated position becomes the path frame's vx/vy/vz (16.16 -> 12.4)
         g_WorldMapPathFrame.at.vz = 0;
@@ -407,12 +394,12 @@ s32 WorldMapUpdateCameraPathFlight(s32 index) {
     WorldMapExtractRotationFromMatrix(&g_WorldMapViewMatrix, g_WorldMapCameraRot);
     switch ((s16)p->state) {
     case 0:
-        p->unk58 = p->unk58 + 5;
+        p->work.pathFlight.speed = p->work.pathFlight.speed + 5;
         p->stateTimer = p->stateTimer - 1;
         if ((s16)p->stateTimer >= 0) {
             break;
         }
-        p->unk58 = 0x80;
+        p->work.pathFlight.speed = 0x80;
         p->state = p->state + 1;
         pVec = (SVECTOR *)((u8 *)pScratch + 0xA0);
         pVec->vy = -0x20D;
@@ -421,39 +408,39 @@ s32 WorldMapUpdateCameraPathFlight(s32 index) {
         WorldMapInitSpriteGroupSprites(8, pVec, 0);
         break;
     case 1:
-        if (p->unk50 >= 0x6000) {
+        if (p->work.pathFlight.position >= 0x6000) {
             p->state = p->state + 1;
         }
         break;
     case 2:
-        p->unk58 = p->unk58 - 2;
-        if (p->unk58 >= 0x19) {
+        p->work.pathFlight.speed = p->work.pathFlight.speed - 2;
+        if (p->work.pathFlight.speed >= 0x19) {
             break;
         }
-        p->unk58 = 0x18;
+        p->work.pathFlight.speed = 0x18;
         p->state = p->state + 1;
         break;
     case 3:
-        if (p->unk50 > 0x7FFF) {
+        if (p->work.pathFlight.position > 0x7FFF) {
             p->state = p->state + 1;
         }
         break;
     case 4:
-        p->unk58 = p->unk58 - 1;
-        if (p->unk58 >= 5) {
+        p->work.pathFlight.speed = p->work.pathFlight.speed - 1;
+        if (p->work.pathFlight.speed >= 5) {
             break;
         }
-        p->unk58 = 4;
+        p->work.pathFlight.speed = 4;
         p->state = p->state + 1;
         break;
     case 5:
-        if (p->unk50 > 0x83FF) {
+        if (p->work.pathFlight.position > 0x83FF) {
             SoundFadeElementVolumeById((((u16 *)g_MenuSedsFile)[0xA] << 16) | 0xA4, 0, 0x100);
             WorldMapStartSlot(0, 0xD);
             g_WorldMapTpageAbr = 2;
             g_WorldMapFadeStep = 4;
             p->stateTimer = 0x50;
-            p->unk58 = 0;
+            p->work.pathFlight.speed = 0;
             p->state = p->state + 1;
         }
         break;
@@ -466,7 +453,7 @@ s32 WorldMapUpdateCameraPathFlight(s32 index) {
         g_WorldMapAreaMode = 0;
         break;
     }
-    p->unk50 = p->unk50 + p->unk58;
+    p->work.pathFlight.position = p->work.pathFlight.position + p->work.pathFlight.speed;
     if ((s16)p->state < 6) {
         pDst = (WorldMapPos4 *)pScratch;
         pDst[0].x = g_WorldMapPathFrame.at.vx << 12;
@@ -489,8 +476,8 @@ s32 WorldMapUpdateCameraPathFlight(s32 index) {
 // The 76 lines are 3 real residuals plus ~30 rows of label/jtbl NAMING (retail's .L80078194+0x2c vs our
 // <WorldMapUpdateCameraPathFlight+0x358>, jtbl_8006FB40 vs .rodata), which objdiff cannot fold.
 // NEW measurements this round:
-// - The entry two-read form 'pPoint = &g_WorldMapCameraPathPoints[p->unk50 >> 12];' + fence +
-//   'p->unk54 = p->unk50 >> 12;' (no grid local) is BYTE-IDENTICAL to the stored body: same 1060 bytes,
+// - The entry two-read form 'pPoint = &g_WorldMapCameraPathPoints[p->work.pathFlight.position >> 12];' + fence +
+//   'p->work.pathFlight.point = p->work.pathFlight.position >> 12;' (no grid local) is BYTE-IDENTICAL to the stored body: same 1060 bytes,
 //   so cc1 still merges the two field reads into ONE lw across the fence. Two consequences: the
 //   do{}while(0) fence does NOT split a block for cse, and the entry register-family rotation
 //   (retail grid v0 / base a0 / shifted v1 vs ours v1 / v0 / a0) is invariant to the two-read spelling as
@@ -543,13 +530,13 @@ s32 WorldMapUpdateCameraPathFlight(s32 index) {
 //     REMOVED, sched2 hoists `li a0,8 / ori a1,s1,0xa0 / move a2,zero` to the arm head exactly as
 //     retail does and keeps `li v0,-0x20D` late, but the state++ pair then sinks below the
 //     g_WorldMapCameraTarget load: 94.96% / 1060 / 262 insns / 75 differing lines. A barrier
-//     between `p->unk58 = 0x80;` and `p->state = p->state + 1;` instead is 93.71 / 84 lines. One
+//     between `p->work.pathFlight.speed = 0x80;` and `p->state = p->state + 1;` instead is 93.71 / 84 lines. One
 //     barrier buys the store positions and loses the arg hoist, the other way round is 93.71, so
 //     the two are exclusive from source; the barrier (95.49) is kept.
-//   - entry: the do{}while(0) before `p->unk54 = grid;` is the only spelling that keeps retail's
+//   - entry: the do{}while(0) before `p->work.pathFlight.point = grid;` is the only spelling that keeps retail's
 //     lw/sra/sll/addu/sw order and it costs the register family (retail grid=$v0, base=$a0,
 //     shifted=$v1; this body grid=$v1, base=$v0, shifted=$a0). WITHOUT the barrier, or with
-//     `pPoint = &g_WorldMapCameraPathPoints[grid = p->unk50 >> 12];`, the family IS retail's
+//     `pPoint = &g_WorldMapCameraPathPoints[grid = p->work.pathFlight.position >> 12];`, the family IS retail's
 //     (`lw v0 / lui v1 / sra v0 / sw v0,84 / sll v0 / addu a0,v0,v1`) but the sw moves above the
 //     sll: 94.83% / 70 differing lines with the case-0 barrier kept, 94.30% / 70 with both
 //     removed. So on this function judge by the differing-line count and the instruction diff,
@@ -566,17 +553,17 @@ s32 WorldMapUpdateCameraPathFlight(s32 index) {
 //     appended to this unit's cc_flags, WorldMapUpdateCameraPathFlight measures 95.49 with byte-identical
 //     output, so either 2.7.2 rejects it here or sched1 does not produce retail's order.
 //   - dropping the `grid` local and writing the field twice
-//     ('pPoint = &g_WorldMapCameraPathPoints[p->unk50 >> 12];' then
-//     'p->unk54 = p->unk50 >> 12;', no barrier) DOES give retail's grid in $v0, but sched2
+//     ('pPoint = &g_WorldMapCameraPathPoints[p->work.pathFlight.position >> 12];' then
+//     'p->work.pathFlight.point = p->work.pathFlight.position >> 12;', no barrier) DOES give retail's grid in $v0, but sched2
 //     then sinks the sw to straight after the sra (before the sll), so base lands in $v1 and
 //     the sll reuses $v0. That is the coupling in (1) below: the sw position IS what makes
 //     retail's sll need a fresh register, so the two cannot be fixed separately.
 // 95.49%, 1060 bytes = retail's exact size, 265 insns; no twin (twin_for.py). Structure is
 // decoded; three residuals left, all scheduler/allocator ties:
 //   (1) entry - the ORDER is retail's now (lw / lui+addiu / sra / sll / addu / sw) thanks to
-//       the do{}while(0) before the p->unk54 store, but the register family is rotated:
+//       the do{}while(0) before the p->work.pathFlight.point store, but the register family is rotated:
 //       retail grid=$v0, base=$a0, shifted=$v1; this body grid=$v1, base=$v0, shifted=$a0.
-//       Writing 'p->unk54 = grid;' BEFORE the pPoint assignment gives retail's grid in $v0
+//       Writing 'p->work.pathFlight.point = grid;' BEFORE the pPoint assignment gives retail's grid in $v0
 //       but sinks the sw back above the sll (93.50); a barrier before the address
 //       computation is 92.21 / 1064; the cast sum with the offset term first is
 //       byte-identical to this body.
@@ -584,7 +571,7 @@ s32 WorldMapUpdateCameraPathFlight(s32 index) {
 //       (94.16; without it 93.63), but sched2 then keeps the call's arg setup (li a0,8 /
 //       ori a1,s1 / move a2,zero) below the state stores where retail hoists it to the top
 //       of the arm, and li v0,-0x20D one load early. A second barrier after
-//       'p->unk58 = 0x80;' is 94.06 / 1064, one instruction over.
+//       'p->work.pathFlight.speed = 0x80;' is 94.06 / 1064, one instruction over.
 //   (3) tail - SOLVED as far as the loads: retail pairs each two globals' lh,lh,sll,sll,sw,sw
 //       and the body now does too, because the six stores are grouped in THREE PER-PAIR
 //       do{}while(0) blocks (one block around all six is 90.71; two blocks, leaving pair 3
@@ -677,9 +664,9 @@ s32 WorldMapUpdateActorScrollAndGroupRotations(s32 index) {
     WORLD_MAP_WORK_POS->z = p->z >> 12;
     ((WorldMapEntry *)g_WorldMapGroups)[0].pos = *WORLD_MAP_WORK_POS;
     g_WorldMapCameraTarget = *(VECTOR *)&p->x;
-    p->unk50 = (p->unk50 + p->unk54) & WORLD_MAP_ANGLE_MASK;
-    p->unk58 = (p->unk58 + p->unk5C) & WORLD_MAP_ANGLE_MASK;
-    p->unk60 = (p->unk60 + p->unk64) & WORLD_MAP_ANGLE_MASK;
+    p->work.spin.angle0 = (p->work.spin.angle0 + p->work.spin.step0) & WORLD_MAP_ANGLE_MASK;
+    p->work.spin.angle1 = (p->work.spin.angle1 + p->work.spin.step1) & WORLD_MAP_ANGLE_MASK;
+    p->work.spin.angle2 = (p->work.spin.angle2 + p->work.spin.step2) & WORLD_MAP_ANGLE_MASK;
     // the four RotMatrixYXZ source vectors, in scratchpad: 0xA0/A8/B0 are Y rotations,
     // 0xB8 a Z rotation
     pRot = WORLD_MAP_TILE_POS;
@@ -689,12 +676,12 @@ s32 WorldMapUpdateActorScrollAndGroupRotations(s32 index) {
     pRot[1].vx = 0;
     pRot[0].vz = 0;
     pRot[0].vx = 0;
-    pRot[0].vy = p->unk50;
-    pRot[1].vy = p->unk58;
-    pRot[2].vy = p->unk60;
+    pRot[0].vy = p->work.spin.angle0;
+    pRot[1].vy = p->work.spin.angle1;
+    pRot[2].vy = p->work.spin.angle2;
     pRot[3].vy = 0;
     pRot[3].vx = 0;
-    pRot[3].vz = p->unk60;
+    pRot[3].vz = p->work.spin.angle2;
     RotMatrixYXZ(pRot, (MATRIX *)0x1F8000F0);
     RotMatrixYXZ(pRot + 1, (MATRIX *)0x1F800110);
     RotMatrixYXZ(pRot + 2, (MATRIX *)0x1F800130);
@@ -851,14 +838,14 @@ s32 WorldMapInitCutsceneTimeline(s32 index) {
     g_WorldMapRotationMatrixValid = 0;
     p = p + index;
     p->state = 16;
-    p->unk58 = 0;
-    p->unk54 = 0;
-    p->unk50 = 0;
+    p->work.cutscene.unused58 = 0;
+    p->work.cutscene.unused54 = 0;
+    p->work.cutscene.unused50 = 0;
     g_WorldMapCameraRot->vx = -0xC0;
     g_WorldMapCameraRot->vy = 0x680;
     g_WorldMapCameraRot->vz = 0;
     p->stateTimer = 64;
-    p->scaleStep = 0;
+    p->work.model.scaleStep = 0;
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 s32 WorldMapUpdateCutsceneTimeline(s32 index) {
@@ -1261,21 +1248,21 @@ s32 WorldMapUpdateFallingModel(s32 index) {
         pMat[0].pos.z = p->z >> 12;
     }
     g_WorldMapCameraTarget = *(VECTOR *)&p->x;
-    p->unk50 = (p->unk50 + p->unk54) & WORLD_MAP_ANGLE_MASK;
-    p->unk58 = (p->unk58 + p->unk5C) & WORLD_MAP_ANGLE_MASK;
-    p->unk60 = (p->unk60 + p->unk64) & WORLD_MAP_ANGLE_MASK;
+    p->work.spin.angle0 = (p->work.spin.angle0 + p->work.spin.step0) & WORLD_MAP_ANGLE_MASK;
+    p->work.spin.angle1 = (p->work.spin.angle1 + p->work.spin.step1) & WORLD_MAP_ANGLE_MASK;
+    p->work.spin.angle2 = (p->work.spin.angle2 + p->work.spin.step2) & WORLD_MAP_ANGLE_MASK;
     *(s16 *)(pScratch + 0x0B4) = 0;
     *(s16 *)(pScratch + 0x0B0) = 0;
     *(s16 *)(pScratch + 0x0AC) = 0;
     *(s16 *)(pScratch + 0x0A8) = 0;
     *(s16 *)(pScratch + 0x0A4) = 0;
     *(s16 *)(pScratch + 0x0A0) = 0;
-    *(s16 *)(pScratch + 0x0A2) = p->unk50;
-    *(s16 *)(pScratch + 0x0AA) = p->unk58;
-    *(s16 *)(pScratch + 0x0B2) = p->unk60;
+    *(s16 *)(pScratch + 0x0A2) = p->work.spin.angle0;
+    *(s16 *)(pScratch + 0x0AA) = p->work.spin.angle1;
+    *(s16 *)(pScratch + 0x0B2) = p->work.spin.angle2;
     *(s16 *)(pScratch + 0x0BA) = 0;
     *(s16 *)(pScratch + 0x0B8) = 0;
-    *(s16 *)(pScratch + 0x0BC) = p->unk60;
+    *(s16 *)(pScratch + 0x0BC) = p->work.spin.angle2;
     pMtx = (MATRIX *)(pScratch + 0x0F0);
     RotMatrixYXZ((SVECTOR *)(pScratch + 0x0A0), pMtx);
     RotMatrixYXZ((SVECTOR *)(pScratch + 0x0A8), (MATRIX *)(pScratch + 0x110));
@@ -1335,8 +1322,8 @@ s32 WorldMapSetupGroup14And15Prims(s32 index) {
 
     p = g_WorldMapSlots + index;
     p->state = 0;
-    p->scale = 0;
-    p->scaleAngle = 0;
+    p->work.model.scale = 0;
+    p->work.model.scaleAngle = 0;
     WorldMapSetupPrimTemplates(&g_WorldMapGroups->entry14, g_WorldMapGroups->entry14.pPackets[0],
                   g_WorldMapGroups->entry14.pModel->polyCount);
     WorldMapSetupPrimTemplates(&g_WorldMapGroups->entry15, g_WorldMapGroups->entry15.pPackets[0],
@@ -1359,25 +1346,25 @@ s32 WorldMapUpdateGroup14And15Scale(s32 index) {
     result = WORLD_MAP_SLOT_STATE_UPDATE;
     pEntry[14].pos = pEntry[0].pos;
     pEntry[15].pos = pEntry[14].pos;
-    p->scaleAngle += WORLD_MAP_SCALE_ANGLE_STEP;
-    if (p->scaleAngle >= WORLD_MAP_SCALE_ANGLE_LIMIT) {
-        p->scale = (p->scale + WORLD_MAP_SCALE_STEP) & 0x7FFF;
+    p->work.model.scaleAngle += WORLD_MAP_SCALE_ANGLE_STEP;
+    if (p->work.model.scaleAngle >= WORLD_MAP_SCALE_ANGLE_LIMIT) {
+        p->work.model.scale = (p->work.model.scale + WORLD_MAP_SCALE_STEP) & 0x7FFF;
     }
-    if (p->scale >= WORLD_MAP_ACTOR_SCALE_MAX) {
+    if (p->work.model.scale >= WORLD_MAP_ACTOR_SCALE_MAX) {
         result = WORLD_MAP_SLOT_STATE_IDLE;
         p->command = 0;
-        p->scale = 0;
-        p->scaleAngle = 0;
+        p->work.model.scale = 0;
+        p->work.model.scaleAngle = 0;
     }
     pMtxA = (MATRIX *)&pScratch[0x3C];
     *pMtxA = g_WorldMapIdentityMatrix;
     pMtxB = (MATRIX *)&pScratch[0x44];
     *pMtxB = *pMtxA;
     // the second scale is loaded before the two 0x1000 stores, as retail does
-    angle = p->scaleAngle;
+    angle = p->work.model.scaleAngle;
     pScratch[2] = angle;
     pScratch[0] = angle;
-    scale = p->scale;
+    scale = p->work.model.scale;
     pScratch[5] = 0x1000;
     pScratch[1] = 0x1000;
     pScratch[6] = scale;
@@ -1564,8 +1551,8 @@ s32 WorldMapStartActorScript(s32 index) {
     WorldMapActor *p;
 
     p = g_WorldMapSlots + index;
-    p->unk50 = 0;
+    p->work.sequence.index = 0;
     p->state = g_WorldMapSlotStateIds;
-    p->stateTimer = g_WorldMapSlotStateFrames[p->unk50];
+    p->stateTimer = g_WorldMapSlotStateFrames[p->work.sequence.index];
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }

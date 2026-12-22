@@ -70,15 +70,8 @@ typedef struct {
     /* 0x44 */ u8 pad44[0x6];
     /* 0x4A */ u16 moveSpeed;
     /* 0x4C */ u8 pad4C[0x4];
-    // 0x50..0x5C are reused per slot mode, so no single name fits: the rotation
-    // handlers accumulate a 12-bit angle in 0x50 by 0x54 (mask 0xFFF, fed to
-    // RotMatrix), while the actor state machine reads 0x50/0x54 as a tile-space
-    // target and 0x58/0x5C as its trail index and draw angle.
-    /* 0x50 */ s32 unk50;
-    /* 0x54 */ s32 unk54;
-    /* 0x58 */ s32 unk58;
-    /* 0x5C */ s32 unk5C;
-    /* 0x60 */ u8 pad60[0x20];
+    /* 0x50 */ WorldMapSlotWork work;
+    /* 0x78 */ u8 pad78[0x8];
 } WorldMapPlayer; // Size: 0x80
 
 // 0x54-byte scene-layer entry in the g_WorldMapGroups table
@@ -141,7 +134,7 @@ extern int rand(void);
 extern u16 g_WorldMapWaypointTileX[8];
 extern u16 g_WorldMapWaypointTileZ[8];
 
-// 0x20 entries of the path direction the actor walks along, ring-indexed by unk54
+// 0x20 headings of the waypoint-following model, a ring its followers read behind it.
 extern WorldMapPathEntry g_WorldMapWaypointHeadings[];
 
 // 12.4 fixed point world map position
@@ -724,8 +717,8 @@ void WorldMapDrawClouds(void) {
 s32 WorldMapInitSlotAngleStep8(s32 index) {
     WorldMapPlayer* pSlot = &g_WorldMapSlots[index];
 
-    pSlot->unk50 = 0;
-    pSlot->unk54 = 8;
+    pSlot->work.spin.angle0 = 0;
+    pSlot->work.spin.step0 = 8;
     return 1;
 }
 s32 WorldMapUpdateSlotRotationMatrices(s32 index) {
@@ -735,13 +728,13 @@ s32 WorldMapUpdateSlotRotationMatrices(s32 index) {
     WorldMapSceneLayer* pLayers;
     u16 angle;
 
-    pSlot->unk50 = (pSlot->unk50 + pSlot->unk54) & WORLD_MAP_ANGLE_MASK;
+    pSlot->work.spin.angle0 = (pSlot->work.spin.angle0 + pSlot->work.spin.step0) & WORLD_MAP_ANGLE_MASK;
     pLayers = g_WorldMapGroups;
     pVec1->vx = 0;
     pVec0->vx = 0;
     pVec0->vy = pLayers[12].rot.vy;
     pVec1->vy = pLayers[14].rot.vy;
-    angle = pSlot->unk50;
+    angle = pSlot->work.spin.angle0;
     pVec1->vz = angle;
     pVec0->vz = angle;
     RotMatrix(pVec0, &pLayers[12].mat);
@@ -751,8 +744,8 @@ s32 WorldMapUpdateSlotRotationMatrices(s32 index) {
 s32 WorldMapInitSceneLayerRollStep(s32 index) {
     WorldMapPlayer* pSlot = &g_WorldMapSlots[index];
 
-    pSlot->unk50 = 0;
-    pSlot->unk54 = 8;
+    pSlot->work.spin.angle0 = 0;
+    pSlot->work.spin.step0 = 8;
     return 1;
 }
 s32 WorldMapUpdateSceneLayerRollMatrices(s32 index) {
@@ -768,14 +761,14 @@ s32 WorldMapUpdateSceneLayerRollMatrices(s32 index) {
     u16 angle;
     long tmp[2]; // unused: reproduces retail's 0x20-byte stack frame
 
-    pSlot->unk50 = (pSlot->unk50 + pSlot->unk54) & WORLD_MAP_ANGLE_MASK;
+    pSlot->work.spin.angle0 = (pSlot->work.spin.angle0 + pSlot->work.spin.step0) & WORLD_MAP_ANGLE_MASK;
     pLayer1 = &pLayers[index1];
     pVec1->vx = 0;
     pVec0->vx = 0;
     pVec0->vy = pLayer1->rot.vy;
     pLayer2 = &pLayers[index2];
     pVec1->vy = pLayer2->rot.vy;
-    angle = pSlot->unk50;
+    angle = pSlot->work.spin.angle0;
     pVec1->vz = angle;
     pVec0->vz = angle;
     RotMatrix(pVec0, &pLayer1->mat);
@@ -802,8 +795,8 @@ void WorldMapSetLayerTPages(WorldMapSceneLayer* pLayer, u8* pSrc, s32 count, s32
 s32 WorldMapInitSceneLayerYawStep(s32 index) {
     WorldMapPlayer* pSlot = &g_WorldMapSlots[index];
 
-    pSlot->unk50 = 0;
-    pSlot->unk54 = 0x10;
+    pSlot->work.spin.angle0 = 0;
+    pSlot->work.spin.step0 = 0x10;
     WorldMapSetSceneLayerTPages(index);
     return 1;
 }
@@ -834,12 +827,12 @@ s32 WorldMapUpdateSceneLayerYawMatrices(s32 index) {
     u16 angle;
     long tmp[2]; // unused: reproduces retail's 0x20-byte stack frame
 
-    pSlot->unk50 = (pSlot->unk50 + pSlot->unk54) & WORLD_MAP_ANGLE_MASK;
+    pSlot->work.spin.angle0 = (pSlot->work.spin.angle0 + pSlot->work.spin.step0) & WORLD_MAP_ANGLE_MASK;
     pVec1->vz = 0;
     pVec0->vz = 0;
     pVec1->vx = 0;
     pVec0->vx = 0;
-    angle = pSlot->unk50;
+    angle = pSlot->work.spin.angle0;
     pVec1->vy = angle;
     pVec0->vy = angle;
     pLayer2 = &pLayers[index2];
@@ -891,24 +884,24 @@ s32 WorldMapInitWaypointSlot(s32 index) {
     } else {
         if (g_GameState.playerSlotInitCount == 0) {
             g_GameState.playerSlotInitCount++;
-            pSlot->unk50 = 0;
-            pSlot->x = g_WorldMapWaypointTileX[pSlot->unk50] << 12;
-            pSlot->z = g_WorldMapWaypointTileZ[pSlot->unk50] << 12;
+            pSlot->work.waypoint.index = 0;
+            pSlot->x = g_WorldMapWaypointTileX[pSlot->work.waypoint.index] << 12;
+            pSlot->z = g_WorldMapWaypointTileZ[pSlot->work.waypoint.index] << 12;
             pSlot->y = WorldMapGetTilePlaneHeight(pSlot->x, pSlot->z);
         } else {
-            pSlot->unk50 = g_GameState.playerTileIndex;
+            pSlot->work.waypoint.index = g_GameState.playerTileIndex;
             pSlot->x = g_GameState.playerMapPosX << 12;
             pSlot->z = g_GameState.playerMapPosZ << 12;
             pSlot->y = WorldMapGetTilePlaneHeight(pSlot->x, pSlot->z);
         }
-        pPos->x = g_WorldMapWaypointTileX[pSlot->unk50] << 12;
-        pPos->z = g_WorldMapWaypointTileZ[pSlot->unk50] << 12;
+        pPos->x = g_WorldMapWaypointTileX[pSlot->work.waypoint.index] << 12;
+        pPos->z = g_WorldMapWaypointTileZ[pSlot->work.waypoint.index] << 12;
         dist = abs(WorldMapGetTileDistance(&pSlot->x, pPos));
         if (dist < 8) {
-            pSlot->unk50 = (pSlot->unk50 + 1) & 7;
+            pSlot->work.waypoint.index = (pSlot->work.waypoint.index + 1) & 7;
         }
-        pPos->x = g_WorldMapWaypointTileX[pSlot->unk50] - (pSlot->x >> 12);
-        pPos->z = g_WorldMapWaypointTileZ[pSlot->unk50] - (pSlot->z >> 12);
+        pPos->x = g_WorldMapWaypointTileX[pSlot->work.waypoint.index] - (pSlot->x >> 12);
+        pPos->z = g_WorldMapWaypointTileZ[pSlot->work.waypoint.index] - (pSlot->z >> 12);
         pPos->y = 0;
         WorldMapWrapDeltaScaled(pPos);
         VectorNormal((VECTOR*)pPos, (VECTOR*)pPos);
@@ -916,10 +909,10 @@ s32 WorldMapInitWaypointSlot(s32 index) {
             g_WorldMapWaypointHeadings[i].x = pPos->x;
             g_WorldMapWaypointHeadings[i].z = pPos->z;
         }
-        pSlot->unk58 = 1;
-        pSlot->unk54 = 0;
+        pSlot->work.waypoint.headingReadIndex = 1;
+        pSlot->work.waypoint.headingWriteIndex = 0;
         pSlot->dirX = g_WorldMapWaypointHeadings[1].x;
-        pSlot->dirZ = g_WorldMapWaypointHeadings[pSlot->unk58].z;
+        pSlot->dirZ = g_WorldMapWaypointHeadings[pSlot->work.waypoint.headingReadIndex].z;
         pSlot->dirY = 0;
     }
     return 1;
@@ -969,34 +962,34 @@ s32 WorldMapUpdateWaypointSlot(s32 index) {
         pLayer->z = pSlot->z >> 12;
     } else {
         pSlotPos = (WorldMapPos*)&pSlot->x;
-        pPos->x = g_WorldMapWaypointTileX[pSlot->unk50] << 12;
-        pPos->z = g_WorldMapWaypointTileZ[pSlot->unk50] << 12;
+        pPos->x = g_WorldMapWaypointTileX[pSlot->work.waypoint.index] << 12;
+        pPos->z = g_WorldMapWaypointTileZ[pSlot->work.waypoint.index] << 12;
         tileDist = WorldMapGetTileDistance(pSlotPos, pPos);
         if (tileDist < 0) {
             tileDist = -tileDist;
         }
         if (tileDist < 8) {
-            pSlot->unk50 = (pSlot->unk50 + 1) & 7;
+            pSlot->work.waypoint.index = (pSlot->work.waypoint.index + 1) & 7;
         }
-        pPos->x = g_WorldMapWaypointTileX[pSlot->unk50] - (pSlot->x >> 12);
-        pPos->z = g_WorldMapWaypointTileZ[pSlot->unk50] - (pSlot->z >> 12);
+        pPos->x = g_WorldMapWaypointTileX[pSlot->work.waypoint.index] - (pSlot->x >> 12);
+        pPos->z = g_WorldMapWaypointTileZ[pSlot->work.waypoint.index] - (pSlot->z >> 12);
         pPos->y = 0;
         WorldMapWrapDeltaScaled(pPos);
         VectorNormal((VECTOR*)pPos, (VECTOR*)pPos);
         pSlot->dirX = ((pPos->x + pSlot->dirX * 63) << 6) >> 12;
         pSlot->dirZ = ((pPos->z + pSlot->dirZ * 63) << 6) >> 12;
         VectorNormal((VECTOR*)&pSlot->dirX, (VECTOR*)&pSlot->dirX);
-        g_WorldMapWaypointHeadings[pSlot->unk54].x = pSlot->dirX;
-        g_WorldMapWaypointHeadings[pSlot->unk54].z = pSlot->dirZ;
-        pSlot->unk54 = (pSlot->unk54 + 1) & 0x1F;
+        g_WorldMapWaypointHeadings[pSlot->work.waypoint.headingWriteIndex].x = pSlot->dirX;
+        g_WorldMapWaypointHeadings[pSlot->work.waypoint.headingWriteIndex].z = pSlot->dirZ;
+        pSlot->work.waypoint.headingWriteIndex = (pSlot->work.waypoint.headingWriteIndex + 1) & 0x1F;
         pPos->x = pSlot->dirX;
         pPos->y = pSlot->dirY;
         pPos->z = -pSlot->dirZ;
         WorldMapBuildBasisMatrix((VECTOR*)pPos, (VECTOR*)0x1F800010, (MATRIX*)0x1F8000F0);
         pLayer->mat = *(MATRIX*)0x1F8000F0;
-        pSlot->x += g_WorldMapWaypointHeadings[pSlot->unk58].x * ((s16)pSlot->moveSpeed >> 12);
-        pSlot->z += g_WorldMapWaypointHeadings[pSlot->unk58].z * ((s16)pSlot->moveSpeed >> 12);
-        pSlot->unk58 = (pSlot->unk58 + 1) & 0x1F;
+        pSlot->x += g_WorldMapWaypointHeadings[pSlot->work.waypoint.headingReadIndex].x * ((s16)pSlot->moveSpeed >> 12);
+        pSlot->z += g_WorldMapWaypointHeadings[pSlot->work.waypoint.headingReadIndex].z * ((s16)pSlot->moveSpeed >> 12);
+        pSlot->work.waypoint.headingReadIndex = (pSlot->work.waypoint.headingReadIndex + 1) & 0x1F;
         WorldMapWrapPosition(pSlotPos);
         pSlot->y = WorldMapGetTilePlaneHeight(pSlot->x, pSlot->z);
         pLayer->x = pSlot->x >> 12;
@@ -1035,7 +1028,7 @@ s32 WorldMapUpdateWaypointSlot(s32 index) {
     }
     g_GameState.playerMapPosX = pSlot->x >> 12;
     g_GameState.playerMapPosZ = pSlot->z >> 12;
-    g_GameState.playerTileIndex = pSlot->unk50;
+    g_GameState.playerTileIndex = pSlot->work.waypoint.index;
     pPos->x = pSlot->x;
     pPos->y = pSlot->y + 0x30000;
     pPos->z = pSlot->z;
@@ -1047,11 +1040,11 @@ s32 WorldMapInitDriftModelSlot(s32 index) {
 
     WorldMapSetDriftModelParents();
     pSlot = &g_WorldMapSlots[index];
-    pSlot->unk54 = 4;
+    pSlot->work.spin.step0 = 4;
     pSlot->state = 0;
-    pSlot->unk50 = 0;
-    pSlot->unk58 = 0;
-    pSlot->unk5C = 0xC;
+    pSlot->work.spin.angle0 = 0;
+    pSlot->work.spin.angle1 = 0;
+    pSlot->work.spin.step1 = 0xC;
     if (g_GameState.playerPlaced == 0) {
         g_GameState.playerPlaced++;
         pSlot->x = 0;
@@ -1117,16 +1110,16 @@ s32 WorldMapUpdateDriftModelSlot(s32 index) {
 
     pSlot = &g_WorldMapSlots[index];
     tileIndex = g_WorldMapDriftModelIds[g_WorldMapLevelIndex];
-    pSlot->unk50 = (pSlot->unk50 + pSlot->unk54) & WORLD_MAP_ANGLE_MASK;
-    pSlot->unk58 = (pSlot->unk58 + pSlot->unk5C) & WORLD_MAP_ANGLE_MASK;
+    pSlot->work.spin.angle0 = (pSlot->work.spin.angle0 + pSlot->work.spin.step0) & WORLD_MAP_ANGLE_MASK;
+    pSlot->work.spin.angle1 = (pSlot->work.spin.angle1 + pSlot->work.spin.step1) & WORLD_MAP_ANGLE_MASK;
     // the two Y-rotation source vectors, in scratchpad
     pRot = (SVECTOR*)0x1F8000A0;
     pRot[0].vz = 0;
     pRot[0].vx = 0;
-    pRot[0].vy = pSlot->unk50;
+    pRot[0].vy = pSlot->work.spin.angle0;
     pRot[1].vz = 0;
     pRot[1].vx = 0;
-    pRot[1].vy = pSlot->unk58;
+    pRot[1].vy = pSlot->work.spin.angle1;
     RotMatrixYXZ(pRot, (MATRIX*)0x1F8000F0);
     RotMatrixYXZ(pRot + 1, (MATRIX*)0x1F800110);
     // the global is re-read per copy run: one pointer local makes gcc CSE the load

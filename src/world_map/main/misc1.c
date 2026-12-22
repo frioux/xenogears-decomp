@@ -1325,7 +1325,7 @@ void WorldMapSetPlayerPositionFromPoint(s32 pointId) {
 }
 
 // Header of the decompressed map data block: one offset per sub-block, relative to the start
-// of the block. The offsets are named after the D_ global the sub-block is stored into.
+// of the block.
 typedef struct {
     /* 0x00 */ s32 pad0;
     /* 0x04 */ s32 pointTableOffset;
@@ -1638,7 +1638,7 @@ void WorldMapDrawSky(void) {
 
 
 
-// The world map's two full-screen textured quads; the second is a copy of the first.
+// The minimap's two textured quads; the second is a copy of the first.
 extern POLY_FT4 g_WorldMapMinimapQuads[2];
 extern DR_TPAGE g_WorldMapMinimapDrawTpage;
 // Seen as an array of unknown size, so it is not small data and cc1 keeps its address in a
@@ -1757,7 +1757,7 @@ typedef struct {
 } WorldMapScratch; // Size: 0x110
 
 
-// The map-space position of one tile of the current grid.
+// The minimap position of one marker.
 typedef struct {
     /* 0x0 */ u16 x;
     /* 0x2 */ u16 y;
@@ -1767,8 +1767,8 @@ extern SVECTOR g_WorldMapMinimapArrowVertices[];
 extern WorldMapTilePos g_WorldMapMinimapMarkerPositions[0x20];
 extern s32 g_WorldMapScreenCenterY;
 
-// Draws the map's tile layer over the four projected map triangles: each set bit of the
-// visibility word places one tile of the grid.
+// Draws the minimap's arrows and markers: each set bit of the visibility word places one
+// marker.
 void WorldMapDrawMinimap(void) {
     WorldMapScratch* pScratch;
     WorldMapTriPrim* pTri;
@@ -1802,7 +1802,7 @@ void WorldMapDrawMinimap(void) {
         addPrim(g_WorldMapRenderContext->pOt[0], pTri);
     }
 
-    // one bit per tile of this frame's grid
+    // one bit per marker
     pTileFlags = (u32*)&g_GameState.fieldScriptMemory[0xFE];
     addPrim(g_WorldMapRenderContext->pOt[0], g_WorldMapOverlayDrawTpages);
     nTileFlags = *pTileFlags;
@@ -1810,7 +1810,7 @@ void WorldMapDrawMinimap(void) {
     for (i = 0; i < 0x20; i++, pTile++) {
         if (nTileFlags & 1) {
             switch (i) {
-            // three tiles of the grid are pinned to a world position instead of the tile table:
+            // three markers are pinned to a world position instead of the position table:
             // the script position, the position a script set, and the player's saved position.
             case 0x18:
                 pTile->x0 = *(u16*)&g_GameState.scriptPosX / 315 + 0xCF;

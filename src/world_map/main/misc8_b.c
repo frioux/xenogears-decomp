@@ -126,16 +126,7 @@ typedef struct {
     /* 0x48 */ s16 angle;
     /* 0x4A */ u16 pad4A;
     /* 0x4C */ void *pSprite;
-    /* 0x50 */ s32 red; // sprite-set slots' tint red; script slots keep their command cursor here
-    /* 0x54 */ s32 green;
-    /* 0x58 */ s32 blue;
-    /* 0x5C */ s32 redStep; // sprite-set slots' red tint step; script slots keep the current facing angle here
-    /* 0x60 */ s32 greenStep;
-    /* 0x64 */ s32 pad64;
-    /* 0x68 */ s32 rotY;
-    /* 0x6C */ s32 scaleAngle;
-    /* 0x70 */ s32 scale;
-    /* 0x74 */ s32 scaleStep;
+    /* 0x50 */ WorldMapSlotWork work;
     /* 0x78 */ u32 pad78;
     /* 0x7C */ s32 pad7C;
 } WorldMapActor; // Size: 0x80
@@ -1063,26 +1054,26 @@ void WorldMapDrawSlotSprites(void) {
     for (; i < WORLD_MAP_ACTOR_SLOT_COUNT; i++, pActor++) {
         if ((pActor->hidden == 0) & (pActor->pSprite != 0) & (pProj->depth[i] < WORLD_MAP_SPRITE_SZ_MAX)) {
             SpriteDrawFrame(pActor->pSprite, g_WorldMapRenderContext->pOt[0] + (pProj->depth[i] >> 4));
-            d = pActor->angle - pActor->redStep;
+            d = pActor->angle - pActor->work.script.facing;
             if (d < 0) {
                 d += WORLD_MAP_ANGLE_FULL_TURN;
             }
             if (d < WORLD_MAP_ANGLE_HALF_TURN_BOUND) {
                 if (d >= WORLD_MAP_ACTOR_TURN_STEP) {
-                    d = pActor->redStep + WORLD_MAP_ACTOR_TURN_STEP;
-                    pActor->redStep = d;
+                    d = pActor->work.script.facing + WORLD_MAP_ACTOR_TURN_STEP;
+                    pActor->work.script.facing = d;
                 } else {
                     d = pActor->angle;
-                    pActor->redStep = d;
+                    pActor->work.script.facing = d;
                 }
             } else {
                 d -= WORLD_MAP_ANGLE_FULL_TURN;
                 if (d < WORLD_MAP_ANGLE_BACKWARD_TURN_BOUND) {
-                    d = pActor->redStep - WORLD_MAP_ACTOR_TURN_STEP;
-                    pActor->redStep = d;
+                    d = pActor->work.script.facing - WORLD_MAP_ACTOR_TURN_STEP;
+                    pActor->work.script.facing = d;
                 } else {
                     d = pActor->angle;
-                    pActor->redStep = d;
+                    pActor->work.script.facing = d;
                 }
             }
             func_800223B0(pActor->pSprite, (d - *(u16 *)&g_WorldMapCameraRot->vy - WORLD_MAP_ANGLE_QUARTER_TURN) & WORLD_MAP_ANGLE_MASK);

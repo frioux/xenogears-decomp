@@ -17,6 +17,183 @@ typedef struct {
     u16 angle[3];
 } WorldMapPartyAngles; // Size: 0x6
 
+// The words from 0x50 of a slot, as each enter/update handler pair uses them.
+typedef union {
+    // State sequences: the next entry of a state-id/frame-count table.
+    struct {
+        /* 0x50 */ s32 index;
+        /* 0x54 */ u16 *pStateIds;
+        /* 0x58 */ u16 *pStateFrames;
+    } sequence;
+    // The party vehicle and its flight controls.
+    struct {
+        /* 0x50 */ s32 targetX;
+        /* 0x54 */ s32 targetZ;
+        /* 0x58 */ s32 heading;
+        /* 0x5C */ s32 turnRate;
+        /* 0x60 */ s32 speed;
+        /* 0x64 */ s32 turnState;
+        /* 0x68 */ s32 targetY;
+        /* 0x6C */ s32 pitchState;
+        /* 0x70 */ s32 pitch;
+        /* 0x74 */ u32 boardCount;
+    } vehicle;
+    // The camera that follows the player.
+    struct {
+        /* 0x50 */ s32 targetYaw;
+        /* 0x54 */ s32 orbitStep;
+        /* 0x58 */ s32 yaw;
+        /* 0x5C */ s32 orbitEndYaw;
+        /* 0x60 */ s32 isScrolling;
+    } follow;
+    // The camera path between height levels.
+    struct {
+        /* 0x50 */ s32 level;
+        /* 0x54 */ s32 targetHeight;
+        /* 0x58 */ s32 targetPitch;
+        u8 pad5C[0x4];
+        /* 0x60 */ s32 pitch;
+        /* 0x64 */ s16 *pAngles;
+        /* 0x68 */ s16 *pHeights;
+    } cameraPath;
+    // Cameras easing their height, pitch and yaw toward targets.
+    struct {
+        /* 0x50 */ s32 height;
+        /* 0x54 */ s32 targetPitch;
+        /* 0x58 */ s32 pitch;
+        /* 0x5C */ s32 targetYaw;
+        /* 0x60 */ s32 yaw;
+    } cameraEase;
+    // Script-driven cameras; read by the WorldMapApproach* helpers.
+    struct {
+        /* 0x50 */ s32 targetRotX;
+        /* 0x54 */ s32 targetRotY;
+        /* 0x58 */ s32 targetRotZ;
+        /* 0x5C */ s32 cameraHeight;
+    } scriptCamera;
+    // The scripted scroll camera. The two unused words are only written.
+    struct {
+        /* 0x50 */ s32 unused50;
+        u8 pad54[0x4];
+        /* 0x58 */ s32 unused58;
+        /* 0x5C */ s32 rate;
+        /* 0x60 */ s32 settleRate;
+    } scrollCamera;
+    // The screen-centre ramp.
+    struct {
+        /* 0x50 */ s32 centerY;
+    } screen;
+    // The screen fade.
+    struct {
+        /* 0x50 */ s32 level;
+    } fade;
+    // The scanline noise.
+    struct {
+        /* 0x50 */ s32 amplitude;
+    } scanline;
+    // Two angles whose rates ramp up and back down.
+    struct {
+        /* 0x50 */ s32 angleA;
+        /* 0x54 */ s32 angleB;
+        /* 0x58 */ s32 rateA;
+        /* 0x5C */ s32 rateB;
+    } ramp;
+    // One to three spinning parts: an angle and its step for each.
+    struct {
+        /* 0x50 */ s32 angle0;
+        /* 0x54 */ s32 step0;
+        /* 0x58 */ s32 angle1;
+        /* 0x5C */ s32 step1;
+        /* 0x60 */ s32 angle2;
+        /* 0x64 */ s32 step2;
+    } spin;
+    // The waypoint-following model and the ring of headings its followers read.
+    struct {
+        /* 0x50 */ s32 index;
+        /* 0x54 */ s32 headingWriteIndex;
+        /* 0x58 */ s32 headingReadIndex;
+    } waypoint;
+    // A flight along a point path, 12 fraction bits per point.
+    struct {
+        /* 0x50 */ s32 position;
+        /* 0x54 */ s32 point;
+        /* 0x58 */ s32 speed;
+    } pathFlight;
+    // The cutscene timeline clears these and never reads them.
+    struct {
+        /* 0x50 */ s32 unused50;
+        /* 0x54 */ s32 unused54;
+        /* 0x58 */ s32 unused58;
+    } cutscene;
+    // The shaking camera.
+    struct {
+        /* 0x50 */ s32 amplitude;
+        u8 pad54[0x4];
+        /* 0x58 */ s32 baseX;
+        /* 0x5C */ s32 baseZ;
+    } shake;
+    // Sprite groups scaling up.
+    struct {
+        /* 0x50 */ s32 scale;
+        /* 0x54 */ s32 secondScale;
+    } groupScale;
+    // The group 0 model on its point path.
+    struct {
+        /* 0x50 */ s32 position;
+        /* 0x54 */ s32 roll;
+        /* 0x58 */ s32 speed;
+    } pathActor;
+    // The camera walking a path.
+    struct {
+        /* 0x50 */ s32 position;
+        u8 pad54[0x4];
+        /* 0x58 */ s32 speed;
+        /* 0x5C */ s32 end;
+        /* 0x60 */ s32 decel;
+    } pathCamera;
+    // Where the group 1 model stops.
+    struct {
+        /* 0x50 */ s32 x;
+        /* 0x54 */ s32 z;
+    } stopPoint;
+    // A group spreading out while its shade fades.
+    struct {
+        /* 0x50 */ s32 scale;
+        /* 0x54 */ s32 spread;
+        /* 0x58 */ s32 shade;
+    } burst;
+    // A colour fading in.
+    struct {
+        /* 0x50 */ s32 red;
+        /* 0x54 */ s32 green;
+        /* 0x58 */ s32 blue;
+    } color;
+    // Scene script slots.
+    struct {
+        /* 0x50 */ s32 pc;
+        u8 pad54[0x8];
+        /* 0x5C */ s32 facing;
+    } script;
+    // Sprite-set and scaled models.
+    struct {
+        /* 0x50 */ s32 red;
+        /* 0x54 */ s32 green;
+        /* 0x58 */ s32 blue;
+        /* 0x5C */ s32 redStep;
+        /* 0x60 */ s32 greenStep;
+        u8 pad64[0x4];
+        /* 0x68 */ s32 rotY;
+        /* 0x6C */ s32 scaleAngle;
+        /* 0x70 */ s32 scale;
+        /* 0x74 */ s32 scaleStep;
+    } model;
+    // A model shrinking away.
+    struct {
+        u8 pad50[0xC];
+        /* 0x5C */ s32 scale;
+    } slotScale;
+} WorldMapSlotWork; // Size: 0x28
+
 // Positions are x/y/z with 12 fraction bits.
 extern VECTOR g_WorldMapScroll;
 // Pitch (vx), yaw (vy) and roll (vz) of the camera.

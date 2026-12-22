@@ -79,19 +79,7 @@ typedef struct {
     /* 0x48 */ s16 angle;
     /* 0x4A */ s16 moveSpeed;
     /* 0x4C */ void *pSprite;
-    /* 0x50 */ s32 unk50;
-    /* 0x54 */ s32 unk54;
-    /* 0x58 */ s32 unk58;
-    /* 0x5C */ s32 unk5C;
-    /* 0x60 */ s32 unk60;
-    // 0x64 is reused per slot mode: the mode 1 update (WorldMapMode1UpdateSlot) keeps the
-    // phase of its yaw ramp here and the camera-path modes store their angle track pointer
-    // in it, so no single type fits; the pointer spelling is cast at those two sites.
-    /* 0x64 */ s32 unk64;
-    /* 0x68 */ s16 *pCameraPathHeights;
-    /* 0x6C */ s32 unk6C;
-    /* 0x70 */ s32 unk70;
-    /* 0x74 */ u32 pad74;
+    /* 0x50 */ WorldMapSlotWork work;
     /* 0x78 */ s32 targetAngle;
     /* 0x7C */ s32 pathIndex;
 } WorldMapPlayer; // Size: 0x80
@@ -264,9 +252,9 @@ s32 WorldMapUpdateSlotTurnAndPressEntry(WorldMapPlayer *pPlayer) {
     return 0;
 }
 
-// Mode 1's per-frame slot update: ramps the slot's yaw (unk58, 12.12 fixed point, with unk5C as
-// its angular velocity) toward the pad direction, tilts the pitch accumulator unk70, and rebuilds
-// the slot's forward vector from both. unk64 is the phase: 0 seeds the ramp, 1 runs it.
+// Mode 1's per-frame slot update: ramps the slot's yaw (heading, 12 fraction bits, with turnRate as
+// its angular velocity) toward the pad direction, tilts the pitch, and rebuilds
+// the slot's forward vector from both. turnState is the phase: 0 seeds the ramp, 1 runs it.
 s32 WorldMapUpdateFlightControls(WorldMapPlayer *pPlayer) {
     s16 *pRotY;
     s16 *pRotZ;
@@ -282,11 +270,11 @@ s32 WorldMapUpdateFlightControls(WorldMapPlayer *pPlayer) {
     s32 nAbsVel;
     u32 nPad;
 
-    switch (pPlayer->unk64) {
+    switch (pPlayer->work.vehicle.turnState) {
     case 0:
-        pPlayer->unk64 = 1;
-        pPlayer->unk5C = 0;
-        pPlayer->unk58 = pPlayer->angle << 12;
+        pPlayer->work.vehicle.turnState = 1;
+        pPlayer->work.vehicle.turnRate = 0;
+        pPlayer->work.vehicle.heading = pPlayer->angle << 12;
         break;
     case 1:
         nVel = 0;
@@ -324,95 +312,95 @@ s32 WorldMapUpdateFlightControls(WorldMapPlayer *pPlayer) {
             }
             *pRotZ = (nAngle < nTurn) ? (nAngle + nStep) : (nAngle - nStep);
         }
-        if (pPlayer->unk5C != nVel) {
-            nDelta = pPlayer->unk5C - nVel;
+        if (pPlayer->work.vehicle.turnRate != nVel) {
+            nDelta = pPlayer->work.vehicle.turnRate - nVel;
             nAbsVel = __builtin_abs(nDelta);
             if (nAbsVel < nTol) {
                 nTol = nAbsVel;
             }
-            if (pPlayer->unk5C < nVel) {
-                pPlayer->unk5C += nTol;
+            if (pPlayer->work.vehicle.turnRate < nVel) {
+                pPlayer->work.vehicle.turnRate += nTol;
             } else {
-                pPlayer->unk5C -= nTol;
+                pPlayer->work.vehicle.turnRate -= nTol;
             }
         }
         break;
     }
-    pPlayer->unk58 += pPlayer->unk5C;
-    pPlayer->angle = (pPlayer->unk58 >> 12) & 0xFFF;
+    pPlayer->work.vehicle.heading += pPlayer->work.vehicle.turnRate;
+    pPlayer->angle = (pPlayer->work.vehicle.heading >> 12) & 0xFFF;
     g_WorldMapCameraRot->vy = pPlayer->angle;
-    switch (pPlayer->unk6C) {
+    switch (pPlayer->work.vehicle.pitchState) {
     case 0:
-        pPlayer->unk6C = 1;
-        pPlayer->unk70 = 0;
+        pPlayer->work.vehicle.pitchState = 1;
+        pPlayer->work.vehicle.pitch = 0;
         break;
     case 1:
-        if (pPlayer->unk70 != 0) {
-            if (pPlayer->unk70 < 0) {
-                pPlayer->unk70 += 0x2000;
+        if (pPlayer->work.vehicle.pitch != 0) {
+            if (pPlayer->work.vehicle.pitch < 0) {
+                pPlayer->work.vehicle.pitch += 0x2000;
             } else {
-                pPlayer->unk70 -= 0x2000;
+                pPlayer->work.vehicle.pitch -= 0x2000;
             }
         }
         if (g_WorldMapPad1Held & 0x4000) {
-            pPlayer->unk6C = 2;
+            pPlayer->work.vehicle.pitchState = 2;
         }
         if (g_WorldMapPad1Held & 0x1000) {
-            pPlayer->unk6C = 3;
+            pPlayer->work.vehicle.pitchState = 3;
         }
         break;
     case 2:
         if (g_WorldMapPad1Held & 0x4000) {
-            pPlayer->unk70 -= 0x4000;
-            if (pPlayer->unk70 < -0x80000) {
-                pPlayer->unk70 = -0x80000;
+            pPlayer->work.vehicle.pitch -= 0x4000;
+            if (pPlayer->work.vehicle.pitch < -0x80000) {
+                pPlayer->work.vehicle.pitch = -0x80000;
             }
         } else {
-            pPlayer->unk6C = 1;
+            pPlayer->work.vehicle.pitchState = 1;
         }
         break;
     case 3:
         if (g_WorldMapPad1Held & 0x1000) {
-            pPlayer->unk70 += 0x4000;
-            if (pPlayer->unk70 > 0x80000) {
-                pPlayer->unk70 = 0x80000;
+            pPlayer->work.vehicle.pitch += 0x4000;
+            if (pPlayer->work.vehicle.pitch > 0x80000) {
+                pPlayer->work.vehicle.pitch = 0x80000;
             }
         } else {
-            pPlayer->unk6C = 1;
+            pPlayer->work.vehicle.pitchState = 1;
         }
         break;
     }
     if (g_WorldMapPad1Held & 0x80) {
         if (g_WorldMapPad1Held & 0x2) {
-            pPlayer->unk60 -= 0x1000;
+            pPlayer->work.vehicle.speed -= 0x1000;
         } else {
-            pPlayer->unk60 += 0x1000;
+            pPlayer->work.vehicle.speed += 0x1000;
         }
         if (g_WorldMapPad1Held & 0x80) {
             nLimit = -pPlayer->moveSpeed << 12;
-            if (pPlayer->unk60 < nLimit) {
-                pPlayer->unk60 = nLimit;
+            if (pPlayer->work.vehicle.speed < nLimit) {
+                pPlayer->work.vehicle.speed = nLimit;
             }
             nRange = pPlayer->moveSpeed << 12;
-            if (nRange < pPlayer->unk60) {
-                pPlayer->unk60 = nRange;
+            if (nRange < pPlayer->work.vehicle.speed) {
+                pPlayer->work.vehicle.speed = nRange;
             }
         } else {
             goto decay;
         }
     } else {
     decay:
-        if (pPlayer->unk60 != 0) {
-            if (pPlayer->unk60 < 0) {
-                pPlayer->unk60 += 0x1000;
+        if (pPlayer->work.vehicle.speed != 0) {
+            if (pPlayer->work.vehicle.speed < 0) {
+                pPlayer->work.vehicle.speed += 0x1000;
             } else {
-                pPlayer->unk60 -= 0x1000;
+                pPlayer->work.vehicle.speed -= 0x1000;
             }
         }
     }
     pRotY = &g_WorldMapCameraRot->vy;
     pPlayer->dirX = rcos(pRotY[0]);
-    pPlayer->dirY = rcos(pPlayer->unk70 >> 12);
+    pPlayer->dirY = rcos(pPlayer->work.vehicle.pitch >> 12);
     pPlayer->dirZ = -rsin(pRotY[0]);
     VectorNormal((VECTOR *)&pPlayer->dirX, (VECTOR *)&pPlayer->dirX);
     if (g_WorldMapPad1Released & 0x20) {
@@ -421,7 +409,7 @@ s32 WorldMapUpdateFlightControls(WorldMapPlayer *pPlayer) {
         }
     }
     if (g_WorldMapPad1Released & 0x40) {
-        if ((pPlayer->unk60 == 0) & (g_WorldMapCameraRot->vz == 0)) {
+        if ((pPlayer->work.vehicle.speed == 0) & (g_WorldMapCameraRot->vz == 0)) {
             return 4;
         }
     }
@@ -450,8 +438,8 @@ s32 WorldMapModeInitFollowCamera(s32 idx) {
     *(VECTOR *)&pPlayer->x = g_WorldMapScrollTarget;
     g_WorldMapCameraRot->vz = 0;
     g_WorldMapViewRotationY[0] = g_WorldMapPlayerAngle;
-    pPlayer->unk50 = g_WorldMapPlayerAngle;
-    pPlayer->unk58 = (s16)g_WorldMapViewRotationY[0] << 12;
+    pPlayer->work.follow.targetYaw = g_WorldMapPlayerAngle;
+    pPlayer->work.follow.yaw = (s16)g_WorldMapViewRotationY[0] << 12;
     nMode = g_WorldMapMode;
     if (nMode < 8) {
         if (nMode >= 6) {
@@ -494,15 +482,15 @@ s32 WorldMapUpdateFollowCamera(s32 idx) {
     case 0:
         pPlayer->command = 0;
         pPlayer->state = 2;
-        pPlayer->unk50 = g_WorldMapPlayerAngle;
+        pPlayer->work.follow.targetYaw = g_WorldMapPlayerAngle;
         nRotY = g_WorldMapCameraRot->vy;
-        pPlayer->unk58 = nRotY << 12;
+        pPlayer->work.follow.yaw = nRotY << 12;
         break;
     case 1:
         pPlayer->command = 0;
         pPlayer->state = 0;
         nRotY = g_WorldMapCameraRot->vy;
-        pPlayer->unk50 = nRotY;
+        pPlayer->work.follow.targetYaw = nRotY;
         break;
     case 2:
     case 3:
@@ -512,17 +500,17 @@ s32 WorldMapUpdateFollowCamera(s32 idx) {
     case 6:
         pPlayer->state = 0x10;
         pPlayer->command = 0;
-        pPlayer->unk50 = 0x800;
+        pPlayer->work.follow.targetYaw = 0x800;
         break;
     case 7:
         pPlayer->state = 0x10;
         pPlayer->command = 0;
-        pPlayer->unk50 = 0xA00;
+        pPlayer->work.follow.targetYaw = 0xA00;
         break;
     case 8:
         pPlayer->state = 0x10;
         pPlayer->command = 0;
-        pPlayer->unk50 = 0xC00;
+        pPlayer->work.follow.targetYaw = 0xC00;
         break;
     }
     switch (pPlayer->state) {
@@ -532,21 +520,21 @@ s32 WorldMapUpdateFollowCamera(s32 idx) {
         case 1:
         case 3:
             pPlayer->state = 1;
-            pPlayer->unk54 = -0x40;
-            pPlayer->unk5C = (pPlayer->unk50 - 0x200) & 0xFFF;
+            pPlayer->work.follow.orbitStep = -0x40;
+            pPlayer->work.follow.orbitEndYaw = (pPlayer->work.follow.targetYaw - 0x200) & 0xFFF;
             break;
         case 2:
             pPlayer->state = 1;
-            pPlayer->unk54 = 0x40;
-            pPlayer->unk5C = (pPlayer->unk50 + 0x200) & 0xFFF;
+            pPlayer->work.follow.orbitStep = 0x40;
+            pPlayer->work.follow.orbitEndYaw = (pPlayer->work.follow.targetYaw + 0x200) & 0xFFF;
             break;
         }
     // States 0 and 1 both end by ramping the view yaw toward the slot's target yaw; the
     // label is the shared tail (retail has one copy of it, reached by a jump from state 1).
     ramp:
         nRotY = g_WorldMapCameraRot->vy;
-        if (nRotY != pPlayer->unk50) {
-            nDelta = pPlayer->unk50 - nRotY;
+        if (nRotY != pPlayer->work.follow.targetYaw) {
+            nDelta = pPlayer->work.follow.targetYaw - nRotY;
             nAbs = __builtin_abs(nDelta);
             if (nAbs >= 0xC01) {
                 if (nDelta < 0) {
@@ -555,21 +543,21 @@ s32 WorldMapUpdateFollowCamera(s32 idx) {
                     nDelta -= 0x1000;
                 }
             }
-            pPlayer->unk58 = (pPlayer->unk58 + ((nDelta << 12) >> 3)) & 0xFFFFFF;
-            g_WorldMapCameraRot->vy = pPlayer->unk58 >> 12;
+            pPlayer->work.follow.yaw = (pPlayer->work.follow.yaw + ((nDelta << 12) >> 3)) & 0xFFFFFF;
+            g_WorldMapCameraRot->vy = pPlayer->work.follow.yaw >> 12;
         } else {
-            pPlayer->unk58 = nRotY << 12;
+            pPlayer->work.follow.yaw = nRotY << 12;
         }
         break;
     case 1:
-        pPlayer->unk50 = (pPlayer->unk50 + pPlayer->unk54) & 0xFFF;
-        if (pPlayer->unk50 == pPlayer->unk5C) {
+        pPlayer->work.follow.targetYaw = (pPlayer->work.follow.targetYaw + pPlayer->work.follow.orbitStep) & 0xFFF;
+        if (pPlayer->work.follow.targetYaw == pPlayer->work.follow.orbitEndYaw) {
             pPlayer->state = 0;
         }
         goto ramp;
     case 2:
         nDelta = g_WorldMapCameraRot->vy;
-        nDelta = pPlayer->unk50 - nDelta;
+        nDelta = pPlayer->work.follow.targetYaw - nDelta;
         nAbs = __builtin_abs(nDelta);
         if (nAbs >= 0x801) {
             if (nDelta < 0) {
@@ -586,9 +574,9 @@ s32 WorldMapUpdateFollowCamera(s32 idx) {
                 nDelta = 0x180;
             }
         }
-        pPlayer->unk58 = (pPlayer->unk58 + ((nDelta << 12) >> 3)) & 0xFFFFFF;
-        g_WorldMapCameraRot->vy = pPlayer->unk58 >> 12;
-        if ((g_WorldMapCameraRot->vy == pPlayer->unk50) & (pPlayer->unk60 == 0)) {
+        pPlayer->work.follow.yaw = (pPlayer->work.follow.yaw + ((nDelta << 12) >> 3)) & 0xFFFFFF;
+        g_WorldMapCameraRot->vy = pPlayer->work.follow.yaw >> 12;
+        if ((g_WorldMapCameraRot->vy == pPlayer->work.follow.targetYaw) & (pPlayer->work.follow.isScrolling == 0)) {
             pPlayer->state = 3;
             WorldMapStartSlot(7, 0xB);
         }
@@ -609,7 +597,7 @@ s32 WorldMapUpdateFollowCamera(s32 idx) {
         break;
     case 0x10:
         nDelta = g_WorldMapCameraRot->vy;
-        nDelta = pPlayer->unk50 - nDelta;
+        nDelta = pPlayer->work.follow.targetYaw - nDelta;
         nAbs = __builtin_abs(nDelta);
         if (nAbs >= 0x801) {
             if (nDelta < 0) {
@@ -626,9 +614,9 @@ s32 WorldMapUpdateFollowCamera(s32 idx) {
                 nDelta = 0x180;
             }
         }
-        pPlayer->unk58 = (pPlayer->unk58 + ((nDelta << 12) >> 5)) & 0xFFFFFF;
-        g_WorldMapCameraRot->vy = pPlayer->unk58 >> 12;
-        if ((g_WorldMapCameraRot->vy == pPlayer->unk50) & (pPlayer->unk60 == 0)) {
+        pPlayer->work.follow.yaw = (pPlayer->work.follow.yaw + ((nDelta << 12) >> 5)) & 0xFFFFFF;
+        g_WorldMapCameraRot->vy = pPlayer->work.follow.yaw >> 12;
+        if ((g_WorldMapCameraRot->vy == pPlayer->work.follow.targetYaw) & (pPlayer->work.follow.isScrolling == 0)) {
             pPlayer->state = 3;
         }
         break;
@@ -648,13 +636,13 @@ s32 WorldMapUpdateFollowCamera(s32 idx) {
             delta.stepY = delta.y >> 3;
             delta.stepZ = delta.z >> 3;
             if ((__builtin_abs(delta.stepX) < WORLD_MAP_SCROLL_SNAP_STEP) & (__builtin_abs(delta.stepZ) < WORLD_MAP_SCROLL_SNAP_STEP)) {
-                pPlayer->unk60 = 0;
+                pPlayer->work.follow.isScrolling = 0;
                 g_WorldMapScroll.vx += delta.x;
                 g_WorldMapScroll.vz += delta.z;
                 pPlayer->x = (s32)g_WorldMapScrollTarget.vx;
                 pPlayer->z = g_WorldMapScrollTarget.vz;
             } else {
-                pPlayer->unk60 = 1;
+                pPlayer->work.follow.isScrolling = 1;
                 pPlayer->x += delta.stepX;
                 pPlayer->z += delta.stepZ;
                 g_WorldMapScroll.vx += delta.stepX;
@@ -695,20 +683,20 @@ s32 WorldMapModeInitCameraPath(s32 idx) {
     case 3:
     case 4:
     case 5:
-        pPlayer->unk50 = 3;
+        pPlayer->work.cameraPath.level = 3;
         g_WorldMapCameraHeight = 0x460000;
         g_WorldMapCameraRot->vx = -0x260;
-        pPlayer->unk64 = (s32)g_WorldMapCameraPathAnglesModes1To5;
-        pPlayer->pCameraPathHeights = g_WorldMapCameraPathHeightsModes1To5;
+        pPlayer->work.cameraPath.pAngles = g_WorldMapCameraPathAnglesModes1To5;
+        pPlayer->work.cameraPath.pHeights = g_WorldMapCameraPathHeightsModes1To5;
         break;
     case 6:
         break;
     case 7:
-        pPlayer->unk50 = 3;
+        pPlayer->work.cameraPath.level = 3;
         g_WorldMapCameraHeight = 0x280000;
         g_WorldMapCameraRot->vx = -0x260;
-        pPlayer->unk64 = (s32)g_WorldMapCameraPathAnglesMode7;
-        pPlayer->pCameraPathHeights = g_WorldMapCameraPathHeightsMode7;
+        pPlayer->work.cameraPath.pAngles = g_WorldMapCameraPathAnglesMode7;
+        pPlayer->work.cameraPath.pHeights = g_WorldMapCameraPathHeightsMode7;
         break;
     }
     return 1;
@@ -740,50 +728,50 @@ s32 WorldMapModeUpdateCameraPath(s32 idx) {
         g_WorldMapCameraHeight = 0x400000;
         pPlayer->state = 3;
         pPlayer->command = 0;
-        pPlayer->unk58 = -0x100;
+        pPlayer->work.cameraPath.targetPitch = -0x100;
         break;
     case 9:
-        pPlayer->unk64 = (s32)g_WorldMapCameraPathAnglesMode7;
+        pPlayer->work.cameraPath.pAngles = g_WorldMapCameraPathAnglesMode7;
         pPlayer->command = 0;
-        pPlayer->pCameraPathHeights = g_WorldMapCameraPathHeightsMode7;
-        if (pPlayer->unk50 == 0) {
-            pPlayer->unk50 = 1;
+        pPlayer->work.cameraPath.pHeights = g_WorldMapCameraPathHeightsMode7;
+        if (pPlayer->work.cameraPath.level == 0) {
+            pPlayer->work.cameraPath.level = 1;
         }
         break;
     case 10:
-        pPlayer->unk64 = (s32)g_WorldMapCameraPathAnglesModes1To5;
+        pPlayer->work.cameraPath.pAngles = g_WorldMapCameraPathAnglesModes1To5;
         pPlayer->command = 0;
-        pPlayer->pCameraPathHeights = g_WorldMapCameraPathHeightsModes1To5;
-        if (pPlayer->unk50 == 0) {
-            pPlayer->unk50 = 1;
+        pPlayer->work.cameraPath.pHeights = g_WorldMapCameraPathHeightsModes1To5;
+        if (pPlayer->work.cameraPath.level == 0) {
+            pPlayer->work.cameraPath.level = 1;
         }
         break;
     }
-    pPath = (s16 *)pPlayer->unk64;
+    pPath = pPlayer->work.cameraPath.pAngles;
     switch (pPlayer->state) {
     case 0:
-        nPoint = WorldMapSelectCameraHeightLevel(pPlayer->unk50, pPath, pPlayer->pCameraPathHeights);
-        if (pPlayer->unk50 != nPoint) {
+        nPoint = WorldMapSelectCameraHeightLevel(pPlayer->work.cameraPath.level, pPath, pPlayer->work.cameraPath.pHeights);
+        if (pPlayer->work.cameraPath.level != nPoint) {
             pPlayer->state = 1;
             pPlayer->stateTimer = 0;
-            pPlayer->unk50 = nPoint;
-            pPlayer->unk54 = g_WorldMapPathPointHeights[nPoint];
-            pPlayer->unk58 = pPath[pPlayer->unk50];
-            pPlayer->unk60 = g_WorldMapCameraRot->vx << 12;
+            pPlayer->work.cameraPath.level = nPoint;
+            pPlayer->work.cameraPath.targetHeight = g_WorldMapPathPointHeights[nPoint];
+            pPlayer->work.cameraPath.targetPitch = pPath[pPlayer->work.cameraPath.level];
+            pPlayer->work.cameraPath.pitch = g_WorldMapCameraRot->vx << 12;
         }
         WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, g_WorldMapCameraRot);
         break;
     case 1:
         if (pPlayer->stateTimer >= 5) {
-            nPoint = WorldMapSelectCameraHeightLevel(pPlayer->unk50, pPath, pPlayer->pCameraPathHeights);
-            if (pPlayer->unk50 != nPoint) {
-                pPlayer->unk50 = nPoint;
-                pPlayer->unk54 = g_WorldMapPathPointHeights[nPoint];
-                pPlayer->unk58 = pPath[pPlayer->unk50];
+            nPoint = WorldMapSelectCameraHeightLevel(pPlayer->work.cameraPath.level, pPath, pPlayer->work.cameraPath.pHeights);
+            if (pPlayer->work.cameraPath.level != nPoint) {
+                pPlayer->work.cameraPath.level = nPoint;
+                pPlayer->work.cameraPath.targetHeight = g_WorldMapPathPointHeights[nPoint];
+                pPlayer->work.cameraPath.targetPitch = pPath[pPlayer->work.cameraPath.level];
             }
             pPlayer->stateTimer = 0;
         }
-        nTarget = pPlayer->unk54;
+        nTarget = pPlayer->work.cameraPath.targetHeight;
         nHeight = g_WorldMapCameraHeight;
         if (nTarget != nHeight) {
             nDelta = nTarget - nHeight;
@@ -801,19 +789,19 @@ s32 WorldMapModeUpdateCameraPath(s32 idx) {
                 g_WorldMapCameraHeight = nHeight - 0x2000;
             }
         }
-        if (pPlayer->unk58 != g_WorldMapCameraRot->vx) {
-            nDelta = (pPlayer->unk58 - g_WorldMapCameraRot->vx) << 12;
+        if (pPlayer->work.cameraPath.targetPitch != g_WorldMapCameraRot->vx) {
+            nDelta = (pPlayer->work.cameraPath.targetPitch - g_WorldMapCameraRot->vx) << 12;
             if (nDelta < 0) {
-                pPlayer->unk60 += nDelta >> 5;
-            } else if (pPlayer->unk50 == 0) {
-                pPlayer->unk60 += 0xF32;
+                pPlayer->work.cameraPath.pitch += nDelta >> 5;
+            } else if (pPlayer->work.cameraPath.level == 0) {
+                pPlayer->work.cameraPath.pitch += 0xF32;
             } else {
-                pPlayer->unk60 += 0x799;
+                pPlayer->work.cameraPath.pitch += 0x799;
             }
-            g_WorldMapCameraRot->vx = pPlayer->unk60 >> 12;
+            g_WorldMapCameraRot->vx = pPlayer->work.cameraPath.pitch >> 12;
         }
         pRot = g_WorldMapCameraRot;
-        if ((pPlayer->unk54 == g_WorldMapCameraHeight) & (pPlayer->unk58 == *pRot)) {
+        if ((pPlayer->work.cameraPath.targetHeight == g_WorldMapCameraHeight) & (pPlayer->work.cameraPath.targetPitch == *pRot)) {
             pPlayer->state = 0;
         }
         WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, pRot);
@@ -825,7 +813,7 @@ s32 WorldMapModeUpdateCameraPath(s32 idx) {
         break;
     case 3:
         pRot = g_WorldMapCameraRot;
-        if (pPlayer->unk58 != *pRot) {
+        if (pPlayer->work.cameraPath.targetPitch != *pRot) {
             *pRot += 2;
         }
         WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, pRot);
@@ -930,7 +918,7 @@ s32 WorldMapInitScreenCenterY(s32 idx) {
             pPlayer->state = 1;
         }
     }
-    pPlayer->unk50 = g_WorldMapScreenCenterY << 12;
+    pPlayer->work.screen.centerY = g_WorldMapScreenCenterY << 12;
     return 1;
 }
 s32 WorldMapUpdateScreenCenterY(s32 idx) {
@@ -951,20 +939,20 @@ s32 WorldMapUpdateScreenCenterY(s32 idx) {
         nRet = 3;
         break;
     case 1:
-        pPlayer->unk50 -= 0x1000;
-        g_WorldMapScreenCenterY = pPlayer->unk50 >> 12;
+        pPlayer->work.screen.centerY -= 0x1000;
+        g_WorldMapScreenCenterY = pPlayer->work.screen.centerY >> 12;
         if (g_WorldMapScreenCenterY < 0x78) {
             g_WorldMapScreenCenterY = 0x78;
-            pPlayer->unk50 = 0x78000;
+            pPlayer->work.screen.centerY = 0x78000;
             pPlayer->state = 0;
         }
         break;
     case 2:
-        pPlayer->unk50 += 0x1000;
-        g_WorldMapScreenCenterY = pPlayer->unk50 >> 12;
+        pPlayer->work.screen.centerY += 0x1000;
+        g_WorldMapScreenCenterY = pPlayer->work.screen.centerY >> 12;
         if (g_WorldMapScreenCenterY >= 0x8C) {
             g_WorldMapScreenCenterY = 0x8C;
-            pPlayer->unk50 = 0x8C000;
+            pPlayer->work.screen.centerY = 0x8C000;
             pPlayer->state = 0;
         }
         break;
@@ -985,15 +973,15 @@ s32 WorldMapModeInitFadeRect(s32 idx) {
     u_short nTpage;
 
     pPlayer = g_WorldMapSlots + idx;
-    pPlayer->unk50 = 0xF8;
+    pPlayer->work.fade.level = 0xF8;
     nTpage = GetTPage(0, g_WorldMapTpageAbr, 0x380, 0x100);
     SetDrawTPage(&g_WorldMapFadeTpage, 1, 0, nTpage);
     pG4 = g_WorldMapFadePrims;
     setPolyG4(pG4);
-    setRGB0(pG4, pPlayer->unk50, pPlayer->unk50, pPlayer->unk50);
-    setRGB1(pG4, pPlayer->unk50, pPlayer->unk50, pPlayer->unk50);
-    setRGB2(pG4, pPlayer->unk50, pPlayer->unk50, pPlayer->unk50);
-    setRGB3(pG4, pPlayer->unk50, pPlayer->unk50, pPlayer->unk50);
+    setRGB0(pG4, pPlayer->work.fade.level, pPlayer->work.fade.level, pPlayer->work.fade.level);
+    setRGB1(pG4, pPlayer->work.fade.level, pPlayer->work.fade.level, pPlayer->work.fade.level);
+    setRGB2(pG4, pPlayer->work.fade.level, pPlayer->work.fade.level, pPlayer->work.fade.level);
+    setRGB3(pG4, pPlayer->work.fade.level, pPlayer->work.fade.level, pPlayer->work.fade.level);
     SetSemiTrans(pG4, 1);
     pG4[1] = pG4[0];
     g_WorldMapFadePrims[0].x0 = 0;
@@ -1061,30 +1049,30 @@ s32 WorldMapUpdateScreenFade(s32 idx) {
     }
     switch (pPlayer->state) {
     case 0:
-        setRGB0(&g_WorldMapFadePrims[g_WorldMapPrimPacketIndex], pPlayer->unk50, pPlayer->unk50, pPlayer->unk50);
-        setRGB1(&g_WorldMapFadePrims[g_WorldMapPrimPacketIndex], pPlayer->unk50, pPlayer->unk50, pPlayer->unk50);
-        setRGB2(&g_WorldMapFadePrims[g_WorldMapPrimPacketIndex], pPlayer->unk50, pPlayer->unk50, pPlayer->unk50);
-        setRGB3(&g_WorldMapFadePrims[g_WorldMapPrimPacketIndex], pPlayer->unk50, pPlayer->unk50, pPlayer->unk50);
+        setRGB0(&g_WorldMapFadePrims[g_WorldMapPrimPacketIndex], pPlayer->work.fade.level, pPlayer->work.fade.level, pPlayer->work.fade.level);
+        setRGB1(&g_WorldMapFadePrims[g_WorldMapPrimPacketIndex], pPlayer->work.fade.level, pPlayer->work.fade.level, pPlayer->work.fade.level);
+        setRGB2(&g_WorldMapFadePrims[g_WorldMapPrimPacketIndex], pPlayer->work.fade.level, pPlayer->work.fade.level, pPlayer->work.fade.level);
+        setRGB3(&g_WorldMapFadePrims[g_WorldMapPrimPacketIndex], pPlayer->work.fade.level, pPlayer->work.fade.level, pPlayer->work.fade.level);
         addPrim(g_WorldMapRenderContext->pOt[0], &g_WorldMapFadePrims[g_WorldMapPrimPacketIndex]);
         addPrim(g_WorldMapRenderContext->pOt[0], g_WorldMapFadeTpageArr);
-        pPlayer->unk50 -= g_WorldMapFadeStep;
-        if (pPlayer->unk50 < 0) {
+        pPlayer->work.fade.level -= g_WorldMapFadeStep;
+        if (pPlayer->work.fade.level < 0) {
             nRet = 3;
-            pPlayer->unk50 = 0;
+            pPlayer->work.fade.level = 0;
             g_WorldMapFadeActive = 0;
         }
         pPlayer->stateTimer++;
         break;
     case 1:
-        setRGB0(&g_WorldMapFadePrims[g_WorldMapPrimPacketIndex], pPlayer->unk50, pPlayer->unk50, pPlayer->unk50);
-        setRGB1(&g_WorldMapFadePrims[g_WorldMapPrimPacketIndex], pPlayer->unk50, pPlayer->unk50, pPlayer->unk50);
-        setRGB2(&g_WorldMapFadePrims[g_WorldMapPrimPacketIndex], pPlayer->unk50, pPlayer->unk50, pPlayer->unk50);
-        setRGB3(&g_WorldMapFadePrims[g_WorldMapPrimPacketIndex], pPlayer->unk50, pPlayer->unk50, pPlayer->unk50);
+        setRGB0(&g_WorldMapFadePrims[g_WorldMapPrimPacketIndex], pPlayer->work.fade.level, pPlayer->work.fade.level, pPlayer->work.fade.level);
+        setRGB1(&g_WorldMapFadePrims[g_WorldMapPrimPacketIndex], pPlayer->work.fade.level, pPlayer->work.fade.level, pPlayer->work.fade.level);
+        setRGB2(&g_WorldMapFadePrims[g_WorldMapPrimPacketIndex], pPlayer->work.fade.level, pPlayer->work.fade.level, pPlayer->work.fade.level);
+        setRGB3(&g_WorldMapFadePrims[g_WorldMapPrimPacketIndex], pPlayer->work.fade.level, pPlayer->work.fade.level, pPlayer->work.fade.level);
         addPrim(g_WorldMapRenderContext->pOt[0], &g_WorldMapFadePrims[g_WorldMapPrimPacketIndex]);
         addPrim(g_WorldMapRenderContext->pOt[0], g_WorldMapFadeTpageArr);
-        pPlayer->unk50 += g_WorldMapFadeStep;
-        if (pPlayer->unk50 >= WORLD_MAP_FADE_LEVEL_MAX) {
-            pPlayer->unk50 = WORLD_MAP_FADE_LEVEL_MAX;
+        pPlayer->work.fade.level += g_WorldMapFadeStep;
+        if (pPlayer->work.fade.level >= WORLD_MAP_FADE_LEVEL_MAX) {
+            pPlayer->work.fade.level = WORLD_MAP_FADE_LEVEL_MAX;
             g_WorldMapFadeActive = 0;
         }
         pPlayer->stateTimer++;
