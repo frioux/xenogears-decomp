@@ -195,25 +195,16 @@ typedef struct {
 
 #define WORLD_MAP_CLIP_POINT(n) ((WorldMapMisc16Point*)&pScratch->point[n])
 
-// PARKED at 92.73% (objdiff), 1056 bytes / 264 insns vs retail 1036 / 259, XenoWorldMap. New shape:
-// a typed scratchpad (VECTOR origin, SVECTOR point[9], chained vy = 0) gives retail's address
-// derivations and store order, replacing the raw-offset body (89.71%, 1040). Residual: retail keeps
-// pClip in s5 and spills the addresses of points 4 and 5 (0x38/0x40 sp); here the point 5 address
-// takes a saved register and pClip is spilled, which costs the 5 extra instructions, and the saved
-// registers rotate. Tried: pClip++ at end/after the store, index k, row * 5 + col, s32 nClip, pTex
-// set later.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_800983A0);
-#else
 void func_800983A0(WorldMapMisc16Struct* p) {
     WorldMapClipScratch* pScratch;
     WorldMapMisc16Tex* pTex;
-    WorldMapMisc16Tex* pMaskEntry;
-    s16* pClip;
+    s16* pCell;
     s16 nClip;
     s32 nPack;
     s32 row;
     s32 col;
+    s32 x;
+    s32 z;
 
     pScratch = (WorldMapClipScratch*)0x1F800000;
     pScratch->grid = g_WorldMapGridMatrix;
@@ -221,7 +212,7 @@ void func_800983A0(WorldMapMisc16Struct* p) {
     SetRotMatrix(&pScratch->composed);
     SetTransMatrix(&pScratch->composed);
 
-    pClip = g_WorldMapGridCellClipResult;
+    pCell = g_WorldMapGridCellClipResult;
     pTex = (WorldMapMisc16Tex*)D_8009D650;
 
     pScratch->origin.vx = -((p->x >> 12) & 0x7FF) - 0x1000;
@@ -241,7 +232,7 @@ void func_800983A0(WorldMapMisc16Struct* p) {
             pScratch->point[3].vx = pScratch->point[0].vx + 0x800;
             pScratch->point[3].vz = pScratch->point[0].vz - 0x800;
             nClip = func_800987AC(WORLD_MAP_CLIP_POINT(0), WORLD_MAP_CLIP_POINT(1), WORLD_MAP_CLIP_POINT(2), WORLD_MAP_CLIP_POINT(3));
-            *pClip++ = nClip;
+            *pCell = nClip;
             if (nClip == 0) {
                 pScratch->point[4].vx = pScratch->point[0].vx + 0x400;
                 pScratch->point[4].vz = pScratch->point[0].vz;
@@ -270,24 +261,27 @@ void func_800983A0(WorldMapMisc16Struct* p) {
             pTex->unk4 = nPack;
             pTex++;
             pScratch->point[0].vx += 0x800;
+            pCell++;
         }
         pScratch->point[0].vz -= 0x800;
     }
 
-    col = (((p->x >> 12) & 0x7FF) < 0x400) ^ 1;
-    if (((p->z >> 12) & 0x7FF) >= 0x400) {
+    x = (p->x >> 12) & 0x7FF;
+    z = (p->z >> 12) & 0x7FF;
+    col = x >= 0x400;
+    if (z >= 0x400) {
         col |= 2;
     }
-    pMaskEntry = D_8009B7A8[col].entry;
+    // the cells hidden by the quarter of the tile the viewer stands in
+    pCell = (s16*)D_8009B7A8[col].entry;
     pTex = D_8009D650;
     for (row = 0; row < 25; row++) {
-        pTex->unk0 |= pMaskEntry->unk0;
-        pTex->unk4 |= pMaskEntry->unk4;
-        pMaskEntry++;
+        pTex->unk0 |= ((WorldMapMisc16Tex*)pCell)->unk0;
+        pTex->unk4 |= ((WorldMapMisc16Tex*)pCell)->unk4;
+        pCell += 4;
         pTex++;
     }
 }
-#endif
 
 
 
