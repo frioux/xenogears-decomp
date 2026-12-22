@@ -340,9 +340,9 @@ typedef struct {
 typedef struct {
     /* 0x00 */ u_long tag;
     /* 0x04 */ TmdColor colors[4];
-    /* 0x14 */ u_short unk14;
-    /* 0x16 */ u_short unk16;
-    /* 0x18 */ u8 unk18[8];
+    /* 0x14 */ u_short tpage;
+    /* 0x16 */ u_short clut;
+    /* 0x18 */ u8 uv[8];
     /* 0x20 */ TmdVector verts[4];
     /* 0x40 */ TmdVector norms[4];
     /* 0x60 */ u_long vertBase;
@@ -532,14 +532,14 @@ int GpuMapTmdPrimitive(TmdPrimPacket *pPrim, TmdPrimObject *pObj) {
     case 0x24020507:
         if (GetGraphDebug() == 2)
             printf(g_StrPrimFT3L); // "FT3L "
-        pObj->unk14 = pPrim->shorts[0x5];
-        pObj->unk16 = pPrim->shorts[0x3];
-        pObj->unk18[0] = pPrim->bytes[0x4];
-        pObj->unk18[1] = pPrim->bytes[0x5];
-        pObj->unk18[2] = pPrim->bytes[0x8];
-        pObj->unk18[3] = pPrim->bytes[0x9];
-        pObj->unk18[4] = pPrim->bytes[0xC];
-        pObj->unk18[5] = pPrim->bytes[0xD];
+        pObj->tpage = pPrim->shorts[0x5];
+        pObj->clut = pPrim->shorts[0x3];
+        pObj->uv[0] = pPrim->bytes[0x4];
+        pObj->uv[1] = pPrim->bytes[0x5];
+        pObj->uv[2] = pPrim->bytes[0x8];
+        pObj->uv[3] = pPrim->bytes[0x9];
+        pObj->uv[4] = pPrim->bytes[0xC];
+        pObj->uv[5] = pPrim->bytes[0xD];
         pObj->vertIndex[0] = pPrim->shorts[0x9];
         pObj->vertIndex[1] = pPrim->shorts[0xA];
         pObj->vertIndex[2] = pPrim->shorts[0xB];
@@ -551,14 +551,14 @@ int GpuMapTmdPrimitive(TmdPrimPacket *pPrim, TmdPrimObject *pObj) {
     case 0x34020609:
         if (GetGraphDebug() == 2)
             printf(g_StrPrimGT3L); // "GT3L "
-        pObj->unk14 = pPrim->shorts[0x5];
-        pObj->unk16 = pPrim->shorts[0x3];
-        pObj->unk18[0] = pPrim->bytes[0x4];
-        pObj->unk18[1] = pPrim->bytes[0x5];
-        pObj->unk18[2] = pPrim->bytes[0x8];
-        pObj->unk18[3] = pPrim->bytes[0x9];
-        pObj->unk18[4] = pPrim->bytes[0xC];
-        pObj->unk18[5] = pPrim->bytes[0xD];
+        pObj->tpage = pPrim->shorts[0x5];
+        pObj->clut = pPrim->shorts[0x3];
+        pObj->uv[0] = pPrim->bytes[0x4];
+        pObj->uv[1] = pPrim->bytes[0x5];
+        pObj->uv[2] = pPrim->bytes[0x8];
+        pObj->uv[3] = pPrim->bytes[0x9];
+        pObj->uv[4] = pPrim->bytes[0xC];
+        pObj->uv[5] = pPrim->bytes[0xD];
         pObj->vertIndex[0] = pPrim->shorts[0x9];
         pObj->vertIndex[1] = pPrim->shorts[0xB];
         pObj->vertIndex[2] = pPrim->shorts[0xD];
@@ -604,14 +604,14 @@ int GpuMapTmdPrimitive(TmdPrimPacket *pPrim, TmdPrimObject *pObj) {
     case 0x25030607:
         if (GetGraphDebug() == 2)
             printf(g_StrPrimFT3); // "FT3 "
-        pObj->unk14 = pPrim->shorts[0x5];
-        pObj->unk16 = pPrim->shorts[0x3];
-        pObj->unk18[0] = pPrim->bytes[0x4];
-        pObj->unk18[1] = pPrim->bytes[0x5];
-        pObj->unk18[2] = pPrim->bytes[0x8];
-        pObj->unk18[3] = pPrim->bytes[0x9];
-        pObj->unk18[4] = pPrim->bytes[0xC];
-        pObj->unk18[5] = pPrim->bytes[0xD];
+        pObj->tpage = pPrim->shorts[0x5];
+        pObj->clut = pPrim->shorts[0x3];
+        pObj->uv[0] = pPrim->bytes[0x4];
+        pObj->uv[1] = pPrim->bytes[0x5];
+        pObj->uv[2] = pPrim->bytes[0x8];
+        pObj->uv[3] = pPrim->bytes[0x9];
+        pObj->uv[4] = pPrim->bytes[0xC];
+        pObj->uv[5] = pPrim->bytes[0xD];
         pObj->colors[0].r = pPrim->bytes[0x10];
         pObj->colors[0].g = pPrim->bytes[0x11];
         pObj->colors[0].b = pPrim->bytes[0x12];
@@ -629,14 +629,14 @@ int GpuMapTmdPrimitive(TmdPrimPacket *pPrim, TmdPrimObject *pObj) {
     case 0x35030809:
         if (GetGraphDebug() == 2)
             printf(g_StrPrimGT3); // "GT3 "
-        pObj->unk14 = pPrim->shorts[0x5];
-        pObj->unk16 = pPrim->shorts[0x3];
-        pObj->unk18[0] = pPrim->bytes[0x4];
-        pObj->unk18[1] = pPrim->bytes[0x5];
-        pObj->unk18[2] = pPrim->bytes[0x8];
-        pObj->unk18[3] = pPrim->bytes[0x9];
-        pObj->unk18[4] = pPrim->bytes[0xC];
-        pObj->unk18[5] = pPrim->bytes[0xD];
+        pObj->tpage = pPrim->shorts[0x5];
+        pObj->clut = pPrim->shorts[0x3];
+        pObj->uv[0] = pPrim->bytes[0x4];
+        pObj->uv[1] = pPrim->bytes[0x5];
+        pObj->uv[2] = pPrim->bytes[0x8];
+        pObj->uv[3] = pPrim->bytes[0x9];
+        pObj->uv[4] = pPrim->bytes[0xC];
+        pObj->uv[5] = pPrim->bytes[0xD];
         pObj->vertIndex[0] = pPrim->shorts[0xE];
         pObj->vertIndex[1] = pPrim->shorts[0xF];
         pObj->vertIndex[2] = pPrim->shorts[0x10];
@@ -704,16 +704,16 @@ int GpuMapTmdPrimitive(TmdPrimPacket *pPrim, TmdPrimObject *pObj) {
     case 0x2C020709:
         if (GetGraphDebug() == 2)
             printf(g_StrPrimFT4L); // "FT4L "
-        pObj->unk14 = pPrim->shorts[0x5];
-        pObj->unk16 = pPrim->shorts[0x3];
-        pObj->unk18[0] = pPrim->bytes[0x4];
-        pObj->unk18[1] = pPrim->bytes[0x5];
-        pObj->unk18[2] = pPrim->bytes[0x8];
-        pObj->unk18[3] = pPrim->bytes[0x9];
-        pObj->unk18[4] = pPrim->bytes[0xC];
-        pObj->unk18[5] = pPrim->bytes[0xD];
-        pObj->unk18[6] = pPrim->bytes[0x10];
-        pObj->unk18[7] = pPrim->bytes[0x11];
+        pObj->tpage = pPrim->shorts[0x5];
+        pObj->clut = pPrim->shorts[0x3];
+        pObj->uv[0] = pPrim->bytes[0x4];
+        pObj->uv[1] = pPrim->bytes[0x5];
+        pObj->uv[2] = pPrim->bytes[0x8];
+        pObj->uv[3] = pPrim->bytes[0x9];
+        pObj->uv[4] = pPrim->bytes[0xC];
+        pObj->uv[5] = pPrim->bytes[0xD];
+        pObj->uv[6] = pPrim->bytes[0x10];
+        pObj->uv[7] = pPrim->bytes[0x11];
         pObj->vertIndex[0] = pPrim->shorts[0xB];
         pObj->vertIndex[1] = pPrim->shorts[0xC];
         pObj->vertIndex[2] = pPrim->shorts[0xD];
@@ -727,16 +727,16 @@ int GpuMapTmdPrimitive(TmdPrimPacket *pPrim, TmdPrimObject *pObj) {
     case 0x3C02080C:
         if (GetGraphDebug() == 2)
             printf(g_StrPrimGT4L); // "GT4L "
-        pObj->unk14 = pPrim->shorts[0x5];
-        pObj->unk16 = pPrim->shorts[0x3];
-        pObj->unk18[0] = pPrim->bytes[0x4];
-        pObj->unk18[1] = pPrim->bytes[0x5];
-        pObj->unk18[2] = pPrim->bytes[0x8];
-        pObj->unk18[3] = pPrim->bytes[0x9];
-        pObj->unk18[4] = pPrim->bytes[0xC];
-        pObj->unk18[5] = pPrim->bytes[0xD];
-        pObj->unk18[6] = pPrim->bytes[0x10];
-        pObj->unk18[7] = pPrim->bytes[0x11];
+        pObj->tpage = pPrim->shorts[0x5];
+        pObj->clut = pPrim->shorts[0x3];
+        pObj->uv[0] = pPrim->bytes[0x4];
+        pObj->uv[1] = pPrim->bytes[0x5];
+        pObj->uv[2] = pPrim->bytes[0x8];
+        pObj->uv[3] = pPrim->bytes[0x9];
+        pObj->uv[4] = pPrim->bytes[0xC];
+        pObj->uv[5] = pPrim->bytes[0xD];
+        pObj->uv[6] = pPrim->bytes[0x10];
+        pObj->uv[7] = pPrim->bytes[0x11];
         pObj->vertIndex[0] = pPrim->shorts[0xB];
         pObj->vertIndex[1] = pPrim->shorts[0xD];
         pObj->vertIndex[2] = pPrim->shorts[0xF];
@@ -792,16 +792,16 @@ int GpuMapTmdPrimitive(TmdPrimPacket *pPrim, TmdPrimObject *pObj) {
     case 0x2D030709:
         if (GetGraphDebug() == 2)
             printf(g_StrPrimFT4); // "FT4 "
-        pObj->unk14 = pPrim->shorts[0x5];
-        pObj->unk16 = pPrim->shorts[0x3];
-        pObj->unk18[0] = pPrim->bytes[0x4];
-        pObj->unk18[1] = pPrim->bytes[0x5];
-        pObj->unk18[2] = pPrim->bytes[0x8];
-        pObj->unk18[3] = pPrim->bytes[0x9];
-        pObj->unk18[4] = pPrim->bytes[0xC];
-        pObj->unk18[5] = pPrim->bytes[0xD];
-        pObj->unk18[6] = pPrim->bytes[0x10];
-        pObj->unk18[7] = pPrim->bytes[0x11];
+        pObj->tpage = pPrim->shorts[0x5];
+        pObj->clut = pPrim->shorts[0x3];
+        pObj->uv[0] = pPrim->bytes[0x4];
+        pObj->uv[1] = pPrim->bytes[0x5];
+        pObj->uv[2] = pPrim->bytes[0x8];
+        pObj->uv[3] = pPrim->bytes[0x9];
+        pObj->uv[4] = pPrim->bytes[0xC];
+        pObj->uv[5] = pPrim->bytes[0xD];
+        pObj->uv[6] = pPrim->bytes[0x10];
+        pObj->uv[7] = pPrim->bytes[0x11];
         pObj->colors[0].r = pPrim->bytes[0x14];
         pObj->colors[0].g = pPrim->bytes[0x15];
         pObj->colors[0].b = pPrim->bytes[0x16];
@@ -823,16 +823,16 @@ int GpuMapTmdPrimitive(TmdPrimPacket *pPrim, TmdPrimObject *pObj) {
     case 0x3D030A0C:
         if (GetGraphDebug() == 2)
             printf(g_StrPrimGT4); // "GT4 "
-        pObj->unk14 = pPrim->shorts[0x5];
-        pObj->unk16 = pPrim->shorts[0x3];
-        pObj->unk18[0] = pPrim->bytes[0x4];
-        pObj->unk18[1] = pPrim->bytes[0x5];
-        pObj->unk18[2] = pPrim->bytes[0x8];
-        pObj->unk18[3] = pPrim->bytes[0x9];
-        pObj->unk18[4] = pPrim->bytes[0xC];
-        pObj->unk18[5] = pPrim->bytes[0xD];
-        pObj->unk18[6] = pPrim->bytes[0x10];
-        pObj->unk18[7] = pPrim->bytes[0x11];
+        pObj->tpage = pPrim->shorts[0x5];
+        pObj->clut = pPrim->shorts[0x3];
+        pObj->uv[0] = pPrim->bytes[0x4];
+        pObj->uv[1] = pPrim->bytes[0x5];
+        pObj->uv[2] = pPrim->bytes[0x8];
+        pObj->uv[3] = pPrim->bytes[0x9];
+        pObj->uv[4] = pPrim->bytes[0xC];
+        pObj->uv[5] = pPrim->bytes[0xD];
+        pObj->uv[6] = pPrim->bytes[0x10];
+        pObj->uv[7] = pPrim->bytes[0x11];
         pObj->vertIndex[0] = pPrim->shorts[0x12];
         pObj->vertIndex[1] = pPrim->shorts[0x13];
         pObj->vertIndex[2] = pPrim->shorts[0x14];
