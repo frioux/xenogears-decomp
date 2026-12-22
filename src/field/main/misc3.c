@@ -825,8 +825,8 @@ void FieldLoad(void) {
     GfxAllocateWorkBuffers(0x3C00, 0);
     WorkListsReset();
     HeapChangeCurrentUser(8, 0);
-    FieldSetMatrix(g_FieldMotionSlotSteps, 0x800, 0, 0, 0x800, 0, 0, 0x800, 0, 0);
-    FieldSetMatrix((s16*)g_FieldState.unkA8, 0x1F8, -0xFC1, -0x1F8, 0, 0, 0, 0, 0, 0);
+    FieldSetMatrix(g_FieldLightColorMatrix, 0x800, 0, 0, 0x800, 0, 0, 0x800, 0, 0);
+    FieldSetMatrix((s16*)g_FieldState.lightMatrix, 0x1F8, -0xFC1, -0x1F8, 0, 0, 0, 0, 0, 0);
 
     g_FieldBackgroundR = g_FieldBackgroundG = g_FieldBackgroundB = 0x1E;
     g_FieldScreenEffect.config.unk4 = 0x140;

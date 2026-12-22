@@ -182,7 +182,7 @@ void FieldCreateStreamedObjectModels(void) {
         FieldWaitForArchiveSync();
         FieldRenderSyncAndFlush();
         func_801E738C(g_FieldGearObjectCapacity);
-        D_801E8644 = (s32*)g_FieldMotionSlotSteps;
+        D_801E8644 = (s32*)g_FieldLightColorMatrix;
         SetBackColor(g_FieldBackgroundR, g_FieldBackgroundG, g_FieldBackgroundB);
         for (i = 0; i < g_FieldActorModelSlotCount; i++) {
             pVector = &g_FieldState.modelSlotVectors[i];

@@ -1341,22 +1341,22 @@ void FieldScriptSetFlag20000(void) {
 }
 
 
-void FieldScriptSetVectorTable221C(void) {
+void FieldScriptSetLightDirection(void) {
     int index = FieldScriptArgument1(1, SCRIPT_READ_U8_REL(9));
 
-    g_FieldState.unkA8[index].x = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(9));
-    g_FieldState.unkA8[index].y = FieldScriptArgument3(5, SCRIPT_READ_U8_REL(9));
-    g_FieldState.unkA8[index].z = FieldScriptArgument4(7, SCRIPT_READ_U8_REL(9));
+    g_FieldState.lightMatrix[index].x = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(9));
+    g_FieldState.lightMatrix[index].y = FieldScriptArgument3(5, SCRIPT_READ_U8_REL(9));
+    g_FieldState.lightMatrix[index].z = FieldScriptArgument4(7, SCRIPT_READ_U8_REL(9));
     g_FieldScriptVMCurActor->scriptInstructionPointer += 0xA;
 }
 
 
-void FieldScriptSetVectorTable223C(void) {
+void FieldScriptSetLightColor(void) {
     int index = FieldScriptArgument1(1, SCRIPT_READ_U8_REL(9));
 
-    g_FieldMotionSlotSteps[index] = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(9));
-    g_FieldMotionSlotSteps[index + 3] = FieldScriptArgument3(5, SCRIPT_READ_U8_REL(9));
-    g_FieldMotionSlotSteps[index + 6] = FieldScriptArgument4(7, SCRIPT_READ_U8_REL(9));
+    g_FieldLightColorMatrix[index] = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(9));
+    g_FieldLightColorMatrix[index + 3] = FieldScriptArgument3(5, SCRIPT_READ_U8_REL(9));
+    g_FieldLightColorMatrix[index + 6] = FieldScriptArgument4(7, SCRIPT_READ_U8_REL(9));
     g_FieldScriptVMCurActor->scriptInstructionPointer += 0xA;
 }
 

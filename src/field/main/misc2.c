@@ -1215,7 +1215,7 @@ void FieldRenderGearFrame(void) {
         if (g_FieldActorModelSlotCount != 0) {
             FieldUpdateMotionSlots();
             SetBackColor(g_FieldBackgroundR, g_FieldBackgroundG, g_FieldBackgroundB);
-            LibGearRenderFrame(&g_Scene.worldToScreenMatrix, (u8*)g_FieldState.unkA8,
+            LibGearRenderFrame(&g_Scene.worldToScreenMatrix, (u8*)g_FieldState.lightMatrix,
                 &g_FieldCurRenderContext->ot1, g_FieldCurRenderContextIndex, 1);
         }
         if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
