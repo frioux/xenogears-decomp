@@ -1,6 +1,8 @@
 #include "common.h"
 #include "system/memory.h"
 #include "field/main.h"
+#include "field/world.h"
+#include "field/state.h"
 #include "field/actor.h"
 #include "field/camera.h"
 #include "field/effects.h"
@@ -12,35 +14,10 @@
 extern void ArchiveCdDataSync(int mode);
 
 
-// One directional light, as func_80030A30 takes it
-typedef struct {
-    s32 vx;
-    s32 vy;
-    s32 vz;
-    s16 r;
-    s16 g;
-    s16 b;
-    s16 pad12;
-} FieldLight; // Size: 0x14
 
-extern VECTOR g_CameraEye;
-extern VECTOR g_CameraAt;
-extern VECTOR g_CameraUp;
 extern void func_80030A30(int index, FieldLight* pLight);
 extern void func_80030B14(MATRIX* pMatrix);
 
-// The scene and the lighting that follows it in memory: the lights and ambient
-// colour are reached off the same base as the scene matrices
-typedef struct {
-    /* 0x000 */ FieldScene scene;
-    /* 0x134 */ s32 worldScale; // g_WorldScale
-    /* 0x138 */ FieldLight lights[3];
-    /* 0x174 */ s16 ambientR;
-    /* 0x176 */ s16 ambientG;
-    /* 0x178 */ s16 ambientB;
-} FieldSceneLights;
-
-extern FieldSceneLights g_SceneLights __asm__("g_Scene");
 
 // Aims the camera and loads the map's three lights and ambient colour from pData.
 // The camera vectors g_CameraEye, g_CameraAt and g_CameraUp sit just below the scene.
@@ -48,56 +25,56 @@ void func_8006FDEC(s16* pData) {
     long flag;
 
     FieldMatrixLookAt(
-        &g_SceneLights.scene.viewMatrix,
-        (VECTOR*)((u8*)&g_SceneLights - 0x110),
-        (VECTOR*)((u8*)&g_SceneLights - 0x100),
-        (VECTOR*)((u8*)&g_SceneLights - 0xF0)
+        &g_Scene.viewMatrix,
+        &g_CameraEye,
+        &g_CameraAt,
+        &g_CameraUp
     );
-    RotMatrix(&g_SceneLights.scene.worldRotation, &g_SceneLights.scene.worldToScreenMatrix);
-    MulMatrix2(&g_SceneLights.scene.viewMatrix, &g_SceneLights.scene.worldToScreenMatrix);
+    RotMatrix(&g_Scene.worldRotation, &g_Scene.worldToScreenMatrix);
+    MulMatrix2(&g_Scene.viewMatrix, &g_Scene.worldToScreenMatrix);
 
-    g_SceneLights.lights[0].vx = *pData++;
-    g_SceneLights.lights[0].vy = *pData++;
-    g_SceneLights.lights[0].vz = *pData++;
+    g_FieldWorld.lights[0].vx = *pData++;
+    g_FieldWorld.lights[0].vy = *pData++;
+    g_FieldWorld.lights[0].vz = *pData++;
     pData++;
-    g_SceneLights.lights[0].r = (u16)*pData++ << 3;
-    g_SceneLights.lights[0].g = (u16)*pData++ << 3;
-    g_SceneLights.lights[0].b = (u16)*pData++ << 3;
+    g_FieldWorld.lights[0].r = (u16)*pData++ << 3;
+    g_FieldWorld.lights[0].g = (u16)*pData++ << 3;
+    g_FieldWorld.lights[0].b = (u16)*pData++ << 3;
     pData++;
-    func_80030A30(0, &g_SceneLights.lights[0]);
+    func_80030A30(0, &g_FieldWorld.lights[0]);
 
-    g_SceneLights.lights[1].vx = *pData++;
-    g_SceneLights.lights[1].vy = *pData++;
-    g_SceneLights.lights[1].vz = *pData++;
+    g_FieldWorld.lights[1].vx = *pData++;
+    g_FieldWorld.lights[1].vy = *pData++;
+    g_FieldWorld.lights[1].vz = *pData++;
     pData++;
-    g_SceneLights.lights[1].r = (u16)*pData++ << 3;
-    g_SceneLights.lights[1].g = (u16)*pData++ << 3;
-    g_SceneLights.lights[1].b = (u16)*pData++ << 3;
+    g_FieldWorld.lights[1].r = (u16)*pData++ << 3;
+    g_FieldWorld.lights[1].g = (u16)*pData++ << 3;
+    g_FieldWorld.lights[1].b = (u16)*pData++ << 3;
     pData++;
-    func_80030A30(1, &g_SceneLights.lights[1]);
+    func_80030A30(1, &g_FieldWorld.lights[1]);
 
-    g_SceneLights.lights[2].vx = *pData++;
-    g_SceneLights.lights[2].vy = *pData++;
-    g_SceneLights.lights[2].vz = *pData++;
+    g_FieldWorld.lights[2].vx = *pData++;
+    g_FieldWorld.lights[2].vy = *pData++;
+    g_FieldWorld.lights[2].vz = *pData++;
     pData++;
-    g_SceneLights.lights[2].r = (u16)*pData++ << 3;
-    g_SceneLights.lights[2].g = (u16)*pData++ << 3;
-    g_SceneLights.lights[2].b = (u16)*pData++ << 3;
+    g_FieldWorld.lights[2].r = (u16)*pData++ << 3;
+    g_FieldWorld.lights[2].g = (u16)*pData++ << 3;
+    g_FieldWorld.lights[2].b = (u16)*pData++ << 3;
     pData++;
-    g_SceneLights.lights[1] = g_SceneLights.lights[0];
-    g_SceneLights.lights[2] = g_SceneLights.lights[0];
-    func_80030A30(2, &g_SceneLights.lights[2]);
+    g_FieldWorld.lights[1] = g_FieldWorld.lights[0];
+    g_FieldWorld.lights[2] = g_FieldWorld.lights[0];
+    func_80030A30(2, &g_FieldWorld.lights[2]);
 
-    g_SceneLights.ambientR = (u16)pData[0] << 4;
-    g_SceneLights.ambientG = (u16)pData[1] << 4;
-    g_SceneLights.ambientB = (u16)pData[2] << 4;
+    g_FieldWorld.ambientR = (u16)pData[0] << 4;
+    g_FieldWorld.ambientG = (u16)pData[1] << 4;
+    g_FieldWorld.ambientB = (u16)pData[2] << 4;
 
-    SetRotMatrix(&g_SceneLights.scene.viewMatrix);
-    SetTransMatrix(&g_SceneLights.scene.viewMatrix);
-    RotTrans(&g_SceneLights.scene.worldTranslation, &g_SceneLights.scene.worldToScreenMatrix.t, &flag);
-    func_80030B14(&g_SceneLights.scene.worldToScreenMatrix);
-    SetRotMatrix(&g_SceneLights.scene.worldToScreenMatrix);
-    SetTransMatrix(&g_SceneLights.scene.worldToScreenMatrix);
+    SetRotMatrix(&g_Scene.viewMatrix);
+    SetTransMatrix(&g_Scene.viewMatrix);
+    RotTrans(&g_Scene.worldTranslation, &g_Scene.worldToScreenMatrix.t, &flag);
+    func_80030B14(&g_Scene.worldToScreenMatrix);
+    SetRotMatrix(&g_Scene.worldToScreenMatrix);
+    SetTransMatrix(&g_Scene.worldToScreenMatrix);
 }
 
 
@@ -126,27 +103,12 @@ void FieldLZSSDecompress(void* _unused, void* pCompressed, void* pDecompressed) 
 // is materialised once for the read and the store), and the actor loop indexes as
 // `i * sizeof(FieldActor) + base` because that is the spelling whose addu is
 // index-first, as the original's is.
-extern s32 g_FieldActorModelSlotCount[];
 extern void* g_FieldArchiveQueueBuffer;
 extern void* g_FieldDialogs;
-extern void* g_FieldModelFile;
 extern s16 g_FieldScreenEffectEnabled;
 extern void* g_FieldScreenEffectData;
 
-// The walkmesh file the loader decompresses and the views into it: its first
-// word is the triangle count, then the four counts and offsets it walks, then the
-// pointers the renderer reads (g_FieldWalkmeshTriangles etc.).
-typedef struct {
-    /* 0x00 */ void* pFile;
-    /* 0x04 */ void* pSpriteData;
-    /* 0x08 */ u32* pMaterialFlags;
-    /* 0x0C */ u32* pTriangles[4];
-    /* 0x1C */ u32* pVertices[4];
-    /* 0x2C */ s32 unk2C[4];
-    /* 0x3C */ s16 triCount;
-} FieldWalkmesh; // Size: 0x3E
 
-extern FieldWalkmesh g_FieldWalkmesh;
 
 extern void WorkListsFreeAllEntries(void);
 extern void GfxFlushImageList(void);
@@ -175,7 +137,6 @@ extern LineScrollTable g_FieldLineScrolls;
 
 void FieldFree(void) {
     FieldActor* pActor;
-    s32* pCount;
     FieldActorModelData* pModelData;
     u_short status;
     int i;
@@ -231,14 +192,13 @@ void FieldFree(void) {
     }
 
     FontFree();
-    pCount = g_FieldActorModelSlotCount;
     g_FieldLineScrolls.numLineScrolls = 0;
-    if (*pCount != 0) {
+    if (g_FieldActorModelSlotCount != 0) {
         LibGearShutdown();
         HeapFree(g_FieldArchiveQueueBuffer);
         FieldRenderSyncAndFlush();
     }
-    pCount[0] = 0;
+    g_FieldActorModelSlotCount = 0;
     HeapFreeBlocksWithFlag(3);
     FieldFreeSpritePrimitives();
 }
@@ -326,10 +286,6 @@ void FieldMatrixSetIdentity(MATRIX* dest) {
 // Puts the whole field system back into its power-on state: every field global
 // gets its default, the clip rectangle and the pad are reset, and the camera
 // matrices are rebuilt. FieldLoad calls it once while it builds a scene.
-// The 3-entry motion-slot actor id table sits 0x74 bytes below
-// g_FieldScriptSoundEffectBank (g_FieldMotionSlotActorIds); the 16-entry table
-// 0xBA bytes into g_FieldScriptRenderContextIndex and the 32-entry one ending at
-// D_800B22DE have no symbol of their own, so they are reached from those bases.
 extern u_short g_FieldButtonPollMask;
 extern s16 g_FieldP1ButtonsPressed;
 extern s16 g_FieldP2ButtonsPressed;
@@ -337,40 +293,9 @@ extern s16 g_FieldP1ButtonsReleased;
 extern s16 g_FieldP2ButtonsReleased;
 extern s16 g_FieldButtonsPressedOnce;
 extern s16 g_FieldP2ButtonsPressedOnce;
-extern u8 g_FieldScriptSoundEffectBank;
-extern u8 g_FieldScriptSoundEffectBankBytes[] __asm__("g_FieldScriptSoundEffectBank");
-extern s16 g_FieldCurrentModelAnimationId;
-extern s16 g_FieldGearObjectCapacity;
-extern s16 g_FieldPlayerWalkmeshMaterialOverride;
 extern s16 g_FieldStreamId;
 extern s32 g_FieldScreenScrollY;
 extern s32 g_FieldScreenScrollX;
-extern s32 g_FieldScreenShakeOffsetX;
-extern s32 g_FieldScreenShakeOffsetY;
-extern s32 g_FieldScreenShakeOffsetZ;
-extern s32 g_FieldSoundSlotId;
-extern u8 g_FieldCompassDisabled;
-extern u8 g_FieldRandomEncounterFlag;
-extern s32 g_FieldSceneReloadFlags;
-extern u8 g_FieldPartyMoveStepRan;
-extern s16 D_800B21B0;
-extern s16 D_800B21B2;
-extern SVECTOR g_FieldScreenShakeStep;
-extern s16 D_800B21A2;
-extern s16 D_800B21A4;
-extern s16 D_800B21A6;
-extern s16 D_800B21A8;
-extern s16 D_800B21AA;
-extern s16 D_800B2186;
-extern s16 D_800B2188;
-extern u8 g_FieldCameraAtFollowTargetY;
-extern u8 g_FieldPartySlotMask;
-extern u8 g_FieldClearColorB;
-extern u8 g_FieldClearColorG;
-extern u8 g_FieldClearColorR;
-extern u8 g_FieldPartyMoveInProgress;
-extern u8 g_FieldPlayerWalkForced;
-extern u8 g_FieldScreenShakeMode;
 extern s32 g_FieldMode;
 extern s32 g_FieldSpecialAnimLoadPending;
 extern s32 g_FieldDistortionBuffersAllocated;
@@ -389,71 +314,35 @@ extern s32 g_FieldActive;
 extern u8 g_FieldScriptMemoryUpdateLocked;
 extern s32 g_GameAudioManagerVolumeRestorePending;
 extern s32 g_FieldWdsBankReloadPending;
-extern s16 g_FieldSoundProximitySource;
-extern s16 g_FieldSoundElementMask;
 extern s32 D_800B14A4;
 extern s16 g_FieldScriptShopIndex;
 extern s32 g_FieldScriptFadeMode;
 extern s32 g_FieldScriptFadeDuration;
 extern s32 g_FieldFadeDuration;
 extern s32 g_FieldFadeMode;
-extern s16 g_FieldSoundMaxDistance;
 extern s32 g_FieldSkipCounter;
 extern s32 g_FieldParticleCurActor;
 extern s16 g_FieldTalkIdleFrames;
-extern s16 g_Unknown_800B2344;
 extern s16 D_800B2342;
-extern s16 g_FieldWalkAbortCount;
-extern s16 g_FieldPlayerActorPartySlot;
-extern u8 g_FieldWdsSoundEffectBankIndex;
 extern u8 g_FieldSceneLoaded;
 extern u8 g_FieldDisableActorRender;
-extern u8 g_FieldFogDisabled;
-extern u8 g_FieldAlternatePadAngles;
 extern s32 g_FieldScreenRestorePending;
-extern s32 g_FieldSavedPlayerScriptFlags;
 extern s16 g_FieldScreenStripSpritesEnabled;
-extern u8 g_FieldPauseDisabled;
 extern s32 g_FieldScriptCounter;
 extern s32 g_FieldStreamReadyFlag;
 extern s32 g_FieldScriptRoutineRunning;
 extern s32 g_FieldRequestCode;
-extern s16 g_CamInterpolationRate;
-extern s16 g_FieldScriptRenderContextIndex;
-extern void* g_FieldScriptMemoryArray[] __asm__("g_FieldScriptMemory");
-extern s16 g_FieldScriptRenderContextIndexSlots[] __asm__("g_FieldScriptRenderContextIndex");
-extern s16 g_FieldActorUpdateAngle;
-extern s16 g_FieldPolarVectorScale;
+extern u_short g_FieldScriptMemoryWords[] __asm__("g_FieldScriptMemory");
 extern s32 g_FieldPartyModelLoadState;
 extern s32 g_FieldStreamPlayerInitialized;
-extern s16 g_FieldPendingWdsBankIndex;
 extern s32 g_FieldMapTransitionGate;
-extern s32 g_FieldCameraSnapFrames;
-extern u8 g_FieldFogNearB;
-extern u8 g_FieldFogNearG;
-extern u8 g_FieldFogNearR;
-extern u8 g_FieldFogFarB;
-extern u8 g_FieldFogFarG;
-extern u8 g_FieldFogFarR;
-extern s16 g_FieldFogNearDistance;
-extern s16 g_FieldFogFarDistance;
 extern s32 g_FieldActorUpdateComplete;
-extern s32 g_PlayerActorIndex;
-extern s16 g_FieldTextBoxInUseMask;
-extern s32 g_FieldActorAllocCount;
-extern s32 g_FieldFrameDelay;
-extern s16 g_FieldFogEnabled;
-extern s16 g_FieldTextScaleDivisor;
 extern s32 g_GamePartySkinsInitialized;
 extern s32 g_FieldPartyActorSlots[];
 extern s32 g_FieldPartyActorIndices[];
-extern u_short D_800B22DE[];
-extern s32 g_FieldRandomSkinSlotPeriod;
-extern s32 D_800B229C;
 extern s32 g_GfxOTDepthShift;
 extern MATRIX g_FieldPreviousViewMatrix;
 extern MATRIX g_FieldModelScreenMatrix;
-extern SVECTOR g_FieldRotationVector;
 extern void func_8028125C(void);
 extern void func_8007254C(void);
 extern void FieldClearActorSoundSlots(void);
@@ -461,22 +350,9 @@ extern void FieldInitializeParticles(void);
 extern void FieldSetClipDimensions(short x, short y, short w, short h);
 extern void ControllerResetState(void);
 extern s16 g_FieldFadeIsWhite;
-extern u_short g_FieldPlayerActorIndex16;
 
 // The paired rotation op writes two 0x6-byte vectors, vx/vz/vy order (see
 // FieldScriptSetRotationVectorPair in misc.c).
-typedef struct {
-    /* 0x0 */ s16 vx;
-    /* 0x2 */ s16 vy;
-    /* 0x4 */ s16 vz;
-} FieldRotationVector; // Size: 0x6
-
-typedef struct {
-    /* 0x0 */ FieldRotationVector first;
-    /* 0x6 */ FieldRotationVector second;
-} FieldRotationVectorPair; // Size: 0xC
-
-extern FieldRotationVectorPair g_FieldRotationVectorPair;
 extern void FieldResetPortraitSlots(void);
 extern void FieldInitScreenStripSprites(void);
 // Order-sensitive: cc1 emits a constant's `li` where the assignment that produces it sits, so
@@ -485,18 +361,7 @@ extern void FieldInitScreenStripSprites(void);
 void FieldResetState(void) {
     u_long unknownLocals[4]; // retail reserves these 16 bytes below `rotation`; nothing reads them
     SVECTOR rotation;
-    u8* pBank;
-    s16* pIndex;
-    u_short* pMemory;
-    u_short* pZero;
-    u_short* pDest;
-    GameState* pState;
-    s16* pSlot;
-    s16* pRenderSlot;
-    s16 fillValue;
-    s16 renderFillValue;
-    u_short wordFillValue;
-    u_short buttonMask;
+    u_short buttonMask; // the member is declared signed, retail stores the unsigned constant
     int i;
 
     if (g_FieldSystemMode == 0) {
@@ -513,8 +378,7 @@ void FieldResetState(void) {
     g_FieldP2ButtonsReleased = 0;
     g_FieldButtonsPressedOnce = 0;
     g_FieldP2ButtonsPressedOnce = 0;
-    pBank = g_FieldScriptSoundEffectBankBytes;
-    *pBank = 5;
+    g_FieldScriptSoundEffectBank = 5;
     g_FieldCurrentModelAnimationId = 3;
     g_FieldGearObjectCapacity = 0x40;
     g_FieldPlayerWalkmeshMaterialOverride = 0xFF;
@@ -524,7 +388,7 @@ void FieldResetState(void) {
     g_FieldScreenShakeOffsetX = 0;
     g_FieldScreenShakeOffsetY = 0;
     g_FieldScreenShakeOffsetZ = 0;
-    g_FieldActorModelSlotCount[0] = 0;
+    g_FieldActorModelSlotCount = 0;
     g_FieldSoundSlotId = 0;
     g_FieldCompassDisabled = 0;
     g_FieldRandomEncounterFlag = 0;
@@ -538,9 +402,9 @@ void FieldResetState(void) {
     g_FieldEffects.distortion.unk38 = 0;
     g_FieldSceneReloadFlags = 0;
     g_FieldPartyMoveStepRan = 0;
-    D_800B21B0 = 0;
-    D_800B21B2 = 0;
-    g_FieldScreenShakeStep.vx = 0;
+    g_FieldState.screenShakeStepZ = 0;
+    g_FieldState.screenShakeStepY = 0;
+    g_FieldState.screenShakeStepX = 0;
     g_FieldEffects.distortion.isActive = 0;
     g_FieldCameraAtFollowTargetY = 0;
     g_FieldPartySlotMask = 0;
@@ -605,35 +469,30 @@ void FieldResetState(void) {
     rotation.vz = 0;
     RotMatrix(&rotation, &g_FieldModelScreenMatrix);
 
-    fillValue = -1;
-    pSlot = (s16*)(pBank - 0x74);
-    for (i = 2; i >= 0; i--) {
-        pSlot[i] = fillValue;
+    for (i = 0; i < FIELD_MOTION_SLOT_COUNT; i++) {
+        g_FieldMotionSlotActorIds[i] = -1;
     }
 
     g_CamInterpolationRate = 0x1000;
     g_FieldFadeIsWhite = 1;
-    pIndex = g_FieldScriptRenderContextIndexSlots;
-    *pIndex = 0x720;
+    g_FieldScriptRenderContextIndex = 0x720;
 
-    D_800B21A4 = 0x100;
-    D_800B21A2 = 0x100;
-    g_FieldRotationVectorPair.first.vx = 0x100;
-    D_800B21AA = 0x200;
-    D_800B21A8 = 0x200;
-    D_800B21A6 = 0x200;
+    g_FieldRotationVectorPair[0].z = 0x100;
+    g_FieldRotationVectorPair[0].y = 0x100;
+    g_FieldRotationVectorPair[0].x = 0x100;
+    g_FieldRotationVectorPair[1].z = 0x200;
+    g_FieldRotationVectorPair[1].y = 0x200;
+    g_FieldRotationVectorPair[1].x = 0x200;
     g_FieldActorUpdateAngle = 0x80;
     g_FieldPartyModelLoadState = 0xFF;
     g_FieldPolarVectorScale = 0x1000;
     g_FieldRotationVector.vx = 0;
-    D_800B2186 = 0;
-    D_800B2188 = 0;
+    g_FieldRotationVector.vy = 0;
+    g_FieldRotationVector.vz = 0;
     g_FieldStreamPlayerInitialized = -1;
 
-    renderFillValue = 0x1D;
-    pRenderSlot = pIndex + 0x4E;
-    for (i = 0xF; i >= 0; i--) {
-        pRenderSlot[i] = renderFillValue;
+    for (i = 0; i < 16; i++) {
+        g_FieldSkinWdsBankIndices[i] = 0x1D;
     }
 
     g_FieldPendingWdsBankIndex = 0x1D;
@@ -668,25 +527,17 @@ void FieldResetState(void) {
         }
     }
 
-    wordFillValue = 0xFFFF;
-    i = 0x1F;
-    pMemory = D_800B22DE;
-    for (; i >= 0; i--) {
-        *pMemory-- = wordFillValue;
+    for (i = 0; i < FIELD_SKIN_SLOT_COUNT; i++) {
+        g_FieldState.skinSlots[i] = 0xFFFF;
     }
 
-    D_800B229C = 0;
+    g_FieldState.skinSlotCount = 0;
     g_FieldRandomSkinSlotPeriod = 0;
     g_GfxOTDepthShift = 2;
 
-    i = 0;
-    pMemory = (u_short*)g_FieldScriptMemoryArray;
-    pZero = pMemory + 0x200;
-    pState = g_pGameState;
-    pDest = pMemory;
-    for (; i < 0x200; i++) {
-        pDest[i] = pState->fieldScriptMemory[i];
-        pZero[i] = 0;
+    for (i = 0; i < 0x200; i++) {
+        g_FieldScriptMemoryWords[i] = g_pGameState->fieldScriptMemory[i];
+        g_FieldScriptMemoryWords[i + 0x200] = 0;
     }
 
     SetGeomScreen(0x200);
@@ -740,18 +591,10 @@ extern s32 g_FieldSystemMode;
 extern s32 g_FieldEntryRoutineFinished;
 extern s32 g_FieldRenderContextUseOT2;
 extern s32 g_FieldActiveActorCount;
-extern u_short g_FieldPlayerActorIndex16;
 extern s16 g_FieldScreenEffectEnabled;
 extern void* g_FieldScreenEffectData;
-extern s16 g_FieldMotionSlotSteps[];
-extern void* g_FieldModelFile;
 extern void* g_FieldDialogs;
 extern u8 g_GameSkinRecords[];
-extern VECTOR g_CameraAt2;
-extern SVECTOR g_FieldRotationVector;
-extern u8 g_FieldBackgroundR;
-extern u8 g_FieldBackgroundG;
-extern u8 g_FieldBackgroundB;
 
 extern void FieldResetState(void);
 extern void func_8007A5C4(void);
@@ -787,12 +630,8 @@ typedef struct {
     /* 0xC */ s32 pad;
 } FieldVector3; // Size: 0x10
 
-// The default spawn orientation the loader copies onto the stack for the actors
-// it creates (misc3's only .rodata item). Only declared while FieldLoad is a stub,
-// because the stub's own .s supplies those 0x10 bytes; converting FieldLoad has to
-// replace this line with `const FieldVector3 D_8006FAF4 = {0, -100, 2000, 0};`
-// or the object loses the 0x10 bytes.
-extern const FieldVector3 D_8006FAF4;
+// The default spawn orientation the loader copies onto the stack for the actors it creates
+const FieldVector3 D_8006FAF4 = {0, -100, 2000, 0};
 
 // The 0x100-byte block the loader copies into the sprite placement table
 typedef struct {
@@ -819,10 +658,6 @@ extern FieldTableQuad D_800B06BC[];
 extern FieldTableQuad D_800B0DBC[];
 
 // The header pointers the renderer reads (field/main/misc4.c uses the same names)
-extern u32* g_FieldWalkmeshMaterialFlags;
-extern s16 g_FieldWalkmeshTriCount;
-extern u32* g_FieldWalkmeshTriangles[];
-extern u32* g_FieldWalkmeshVertices[];
 extern s32 D_800AFD10;
 
 // The screen effect setup record at 0x800B0080 and the parameter record at
@@ -843,7 +678,6 @@ typedef struct {
     /* 0x1C */ s32 pad1C;
 } FieldScreenEffectConfig; // Size: 0x20
 
-extern FieldScreenEffectConfig g_FieldScreenEffectConfig;
 
 // The argument record at 0x800B00A0 (misc.c's FieldScriptSetParamsA0 fills it a
 // field at a time; 0x9C..0x9F is the hole between the two records)
@@ -865,43 +699,35 @@ typedef struct {
     /* 0x10 */ s16 unk10;
 } FieldScreenEffectParams; // Size: 0x12
 
-extern FieldScreenEffectParams g_FieldScreenEffectParams;
+// Both records are one object: retail reaches the parameters from &config.unk4.
+typedef struct {
+    /* 0x00 */ FieldScreenEffectConfig config;
+    /* 0x20 */ FieldScreenEffectParams params;
+} FieldScreenEffect;
+
+extern FieldScreenEffect g_FieldScreenEffect __asm__("g_FieldScreenEffectConfig");
 
 extern MATRIX D_800AFC30;
-extern s32 D_800AFC44;
-extern s32 D_800AFC48;
-extern s32 D_800AFC4C;
 
 
 #define STAGED_FILE ((ActorFile*)((u8*)g_GameStagedFileBuffer + 0x10C))
-#define ACTOR(index) ((FieldActor*)((index) * sizeof(FieldActor) + (s32)g_FieldActors))
-// 87.69%, 3484 bytes = retail, 871 instructions both. Retail keeps the spawn cursor in $s5 across the
-// whole actor loop and reads the actor pointer afresh without caching its address; ours holds
-// &g_FieldActors there instead, which renames most saved registers from the first allocation on.
-// The last TIM loop also advances its offset pointer in the branch delay slot. Unparking needs
-// `const FieldVector3 D_8006FAF4 = {0, -100, 2000, 0};` live at file scope (the stub's asm owns it).
-// Tried without effect: array-element actor accesses, writing the three other FieldActorTable
-// members through the table, the staged-file offsets as array indexing, *pOffsets++ split in two.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc3", FieldLoad);
-#else
+// The loader reads the file's sizes and offsets as words, not through ActorFile: a member read
+// would let cc1 move the stores to the plain globals across it, and retail keeps them in order.
+#define STAGED_WORD(member) (*(s32*)((u8*)g_GameStagedFileBuffer + 0x10C + (s32)&((ActorFile*)0)->member))
+#define STAGED_DATA(offsetMember) ((void*)(STAGED_WORD(offsetMember) + (s32)g_GameStagedFileBuffer))
 void FieldLoad(void) {
-    FieldActor* pActor;
     FieldActorModelData* pModel;
-    ModelPart* pModelPart;
-    u8* pModelFile;
     u16* pSpawn;
     s32* pOffsets;
-    u32* pWord;
-    void* pTimData;
+    s32* pFile;
     void* pClutData;
     s32 size;
+    u8* pModelFile;
+    u8* pScript;
+    s32* pFill;
     s32 count;
     s32 i;
     s32 j;
-    s16* pSteps;
-    u16 value;
-    u16 status;
     FieldVector3 defaultVector;
 
     defaultVector = D_8006FAF4;
@@ -921,78 +747,86 @@ void FieldLoad(void) {
     FieldInitTableQuad((Quad*)&D_800B0DBC[4], 8, 8, 1);
     func_8007A5C4();
 
-    size = STAGED_FILE->timPackageSize + 0x10;
-    pTimData = HeapAlloc(size, 1);
-    FieldLZSSDecompress((void*)size, (u8*)g_GameStagedFileBuffer + STAGED_FILE->timPackageOffset, pTimData);
-    count = *(s32*)pTimData;
-    pOffsets = (s32*)pTimData + 1;
+    size = STAGED_WORD(timPackageSize) + 0x10;
+    pFile = HeapAlloc(size, 1);
+    FieldLZSSDecompress((void*)size, STAGED_DATA(timPackageOffset), pFile);
+    pOffsets = pFile;
+    count = *pOffsets;
     for (i = 0; i < count; i++) {
-        FieldLoadTIM((u_long*)((u8*)pTimData + *pOffsets++));
+        pOffsets++;
+        FieldLoadTIM((u_long*)(*pOffsets + (s32)pFile));
     }
 
-    size = STAGED_FILE->clutDataSize + 0x10;
+    size = STAGED_WORD(clutDataSize) + 0x10;
     pClutData = HeapAlloc(size, 0);
-    FieldLZSSDecompress((void*)size, (u8*)g_GameStagedFileBuffer + STAGED_FILE->clutDataOffset, pClutData);
-    count = *(s32*)pClutData;
-    pOffsets = (s32*)pClutData + 1;
+    FieldLZSSDecompress((void*)size, STAGED_DATA(clutDataOffset), pClutData);
+    pOffsets = pClutData;
+    count = *pOffsets;
     for (i = 0; i < count; i++) {
         u_short texX = g_FieldSpritePlacements[i].texX;
         s16 clutLoaded = g_FieldSpritePlacements[i].clutLoaded;
         u_short texY = g_FieldSpritePlacements[i].texY;
 
-        if (clutLoaded == 0) {
-            GfxLoadClutsAccelerated((u8*)pClutData + *pOffsets, texX, texY);
-        }
         pOffsets++;
+        if (clutLoaded == 0) {
+            GfxLoadClutsAccelerated((void*)(*pOffsets + (s32)pClutData), texX, texY);
+        }
     }
     DrawSync(0);
-    HeapFree(pTimData);
+    HeapFree(pFile);
     HeapFree(pClutData);
 
-    size = STAGED_FILE->modelDataSize + 0x10;
-    pModelFile = HeapAlloc(size, 0);
-    g_FieldModelFile = pModelFile;
-    FieldLZSSDecompress((void*)size, (u8*)g_GameStagedFileBuffer + STAGED_FILE->modelDataOffset, pModelFile);
+    size = STAGED_WORD(modelDataSize) + 0x10;
+    g_FieldModelFile = HeapAlloc(size, 0);
+    FieldLZSSDecompress((void*)size, STAGED_DATA(modelDataOffset), g_FieldModelFile);
+    // An offset table: the count, then one file offset per model
+    pFile = g_FieldModelFile;
     for (i = 0; i < *(s32*)g_FieldModelFile; i++) {
-        ModelResolvePointers((ModelFileHeader*)(pModelFile + ((s32*)pModelFile)[i + 1]));
+        pFile++;
+        pModelFile = (u8*)(*pFile + (s32)g_FieldModelFile);
+        ModelResolvePointers((ModelFileHeader*)pModelFile);
     }
 
-    FieldLZSSDecompress((void*)(STAGED_FILE->unk3Size + 0x10),
-                        (u8*)g_GameStagedFileBuffer + STAGED_FILE->pUnk3Data, g_GameSkinRecords);
+    FieldLZSSDecompress((void*)(STAGED_WORD(unk3Size) + 0x10),
+                        STAGED_DATA(pUnk3Data), g_GameSkinRecords);
 
-    size = STAGED_FILE->scriptsSize + 0x10;
+    size = STAGED_WORD(scriptsSize) + 0x10;
     g_FieldCurScriptFile = HeapAlloc(size, 0);
-    FieldLZSSDecompress((void*)size, (u8*)g_GameStagedFileBuffer + STAGED_FILE->scriptsOffset, g_FieldCurScriptFile);
-    g_FieldActiveActorCount = g_FieldCurScriptFile->numScripts;
-    g_FieldScriptVMCurScriptData = (u8*)g_FieldCurScriptFile->metadata + g_FieldActiveActorCount * 0x40;
+    FieldLZSSDecompress((void*)size, STAGED_DATA(scriptsOffset), g_FieldCurScriptFile);
+    // ScriptsFile: the script count at 0x80, then 0x40 bytes of offsets per script
+    pScript = (u8*)g_FieldCurScriptFile;
+    g_FieldActiveActorCount = *(s32*)(pScript + 0x80);
+    pScript += 0x84;
+    g_FieldScriptVMCurScriptData = pScript + g_FieldActiveActorCount * 0x40;
 
-    size = STAGED_FILE->triggersSize + 0x10;
+    size = STAGED_WORD(triggersSize) + 0x10;
     g_pFieldTriggerZones = HeapAlloc(size, 0);
-    FieldLZSSDecompress((void*)size, (u8*)g_GameStagedFileBuffer + STAGED_FILE->triggersOffset, g_pFieldTriggerZones);
+    FieldLZSSDecompress((void*)size, STAGED_DATA(triggersOffset), g_pFieldTriggerZones);
 
-    size = STAGED_FILE->dialogsSize + 0x10;
+    size = STAGED_WORD(dialogsSize) + 0x10;
     g_FieldDialogs = HeapAlloc(size, 0);
-    FieldLZSSDecompress((void*)size, (u8*)g_GameStagedFileBuffer + STAGED_FILE->dialogsOffset, g_FieldDialogs);
+    FieldLZSSDecompress((void*)size, STAGED_DATA(dialogsOffset), g_FieldDialogs);
 
-    size = STAGED_FILE->walkmeshSize + 0x10;
+    size = STAGED_WORD(walkmeshSize) + 0x10;
     g_FieldWalkmesh.pFile = HeapAlloc(size, 0);
-    FieldLZSSDecompress((void*)size, (u8*)g_GameStagedFileBuffer + STAGED_FILE->walkmeshDataOffset, g_FieldWalkmesh.pFile);
+    FieldLZSSDecompress((void*)size, STAGED_DATA(walkmeshDataOffset), g_FieldWalkmesh.pFile);
 
-    pWord = (u32*)g_FieldWalkmesh.pFile + 1;
+    pFile = g_FieldWalkmesh.pFile;
     g_FieldWalkmeshTriCount = *(s32*)g_FieldWalkmesh.pFile;
+    pFile++;
     for (i = 0; i < 4; i++) {
-        g_FieldWalkmesh.unk2C[i] = *pWord++ / 14;
+        g_FieldWalkmesh.numTriangles[i] = (u32)*pFile++ / 14;
     }
-    g_FieldWalkmesh.pMaterialFlags = (u32*)((u8*)g_FieldWalkmesh.pFile + *pWord++);
+    g_FieldWalkmesh.pMaterialFlags = (u32*)(*pFile++ + (s32)g_FieldWalkmesh.pFile);
     for (i = 0; i < g_FieldWalkmesh.triCount; i++) {
-        g_FieldWalkmesh.pTriangles[i] = (u32*)((u8*)g_FieldWalkmesh.pFile + *pWord++);
-        g_FieldWalkmesh.pVertices[i] = (u32*)((u8*)g_FieldWalkmesh.pFile + *pWord++);
+        g_FieldWalkmesh.pTriangles[i] = (FieldWalkmeshTriangle*)(*pFile++ + (s32)g_FieldWalkmesh.pFile);
+        g_FieldWalkmesh.pVertices[i] = (SVECTOR*)(*pFile++ + (s32)g_FieldWalkmesh.pFile);
     }
-    D_800AFD10 = g_FieldWalkmesh.pTriangles[0] - g_FieldWalkmesh.pMaterialFlags;
+    D_800AFD10 = (u32*)g_FieldWalkmesh.pTriangles[0] - g_FieldWalkmesh.pMaterialFlags;
 
-    size = STAGED_FILE->spriteDataSize + 0x10;
+    size = STAGED_WORD(spriteDataSize) + 0x10;
     g_FieldSpriteData = HeapAlloc(size, 0);
-    FieldLZSSDecompress((void*)size, (u8*)g_GameStagedFileBuffer + STAGED_FILE->spriteDataOffset, g_FieldSpriteData);
+    FieldLZSSDecompress((void*)size, STAGED_DATA(spriteDataOffset), g_FieldSpriteData);
 
     g_Scene.scrollLimits[0] = 1;
     g_Scene.scrollLimits[1] = 1;
@@ -1003,59 +837,50 @@ void FieldLoad(void) {
     count = STAGED_FILE->numEntitites;
     pSpawn = STAGED_FILE->actorData;
     g_FieldNumActors = count;
-    pWord = HeapAlloc(count * sizeof(FieldActor), 0);
-    g_FieldActors = (FieldActor*)pWord;
-    for (i = 0; i < count * (s32)(sizeof(FieldActor) / sizeof(s32)); i++) {
-        pWord[i] = 0;
+    pFill = HeapAlloc(count * sizeof(FieldActor), 0);
+    g_FieldActors = (FieldActor*)pFill;
+    size = count * (s32)(sizeof(FieldActor) / sizeof(s32));
+    for (i = 0; i < size; i++) {
+        *pFill++ = 0;
     }
 
     for (i = 0; i < g_FieldNumActors; i++) {
-        ACTOR(i)->status = *pSpawn++;
-        ACTOR(i)->rotation.x = pSpawn[0];
-        ACTOR(i)->rotation.y = pSpawn[1];
-        ACTOR(i)->rotation.z = pSpawn[2];
+        g_FieldActors[i].status = *pSpawn++;
+        g_FieldActors[i].rotation.x = pSpawn[0];
+        g_FieldActors[i].rotation.y = pSpawn[1];
+        g_FieldActors[i].rotation.z = pSpawn[2];
         pSpawn += 3;
-        value = pSpawn[0];
-        pActor = ACTOR(i);
-        pActor->transformMatrix.t[0] = value;
-        pActor->childMatrix.t[0] = value;
-        value = pSpawn[1];
-        pActor = ACTOR(i);
-        pActor->transformMatrix.t[1] = value;
-        pActor->childMatrix.t[1] = value;
-        value = pSpawn[2];
-        pActor = ACTOR(i);
-        pActor->transformMatrix.t[2] = value;
-        pActor->childMatrix.t[2] = value;
+        g_FieldActors[i].childMatrix.t[0] = g_FieldActors[i].transformMatrix.t[0] = pSpawn[0];
+        g_FieldActors[i].childMatrix.t[1] = g_FieldActors[i].transformMatrix.t[1] = pSpawn[1];
+        g_FieldActors[i].childMatrix.t[2] = g_FieldActors[i].transformMatrix.t[2] = pSpawn[2];
         pSpawn += 3;
-        pActor = ACTOR(i);
-        status = pActor->status;
-        if ((status & 0x40) == 0) {
-            j = *pSpawn;
+        if ((g_FieldActors[i].status & 0x40) == 0) {
             pModel = HeapAlloc(sizeof(FieldActorModelData), 0);
-            ACTOR(i)->pModelData = pModel;
-            pModelPart = (ModelPart*)((u8*)g_FieldModelFile + ((s32*)g_FieldModelFile)[j + 1] + 0x10);
-            pModel->pBounds = (FieldActorModelBounds*)pModelPart;
-            ModelAllocatePackets(pModelPart, (void**)&pModel->pPrimitiveBuffers[0],
+            g_FieldActors[i].pModelData = pModel;
+            pOffsets = (s32*)(*pSpawn * 4 + (s32)g_FieldModelFile);
+            pModelFile = (u8*)(pOffsets[1] + (s32)g_FieldModelFile);
+            pModel->pBounds = (FieldActorModelBounds*)(pModelFile + 0x10);
+            ModelAllocatePackets((ModelPart*)pModel->pBounds, (void**)&pModel->pPrimitiveBuffers[0],
                                  (void**)&pModel->pPrimitiveBuffers[1]);
             ModelInitializePacket((ModelPart*)pModel->pBounds, pModel->pPrimitiveBuffers[0],
-                                  (ACTOR(i)->status & 0xC) >> 2);
+                                  (g_FieldActors[i].status & 0xC) >> 2);
             memcpy(pModel->pPrimitiveBuffers[1], pModel->pPrimitiveBuffers[0],
                    ((ModelPart*)pModel->pBounds)->unk20[1].modelPacketSize);
-            if (ACTOR(i)->status & 0x2000) {
+            if (g_FieldActors[i].status & 0x2000) {
                 HeapChangeCurrentUser(3, 0);
                 pModel->pScripts = func_800303C8((ModelPart*)pModel->pBounds, 0);
                 HeapChangeCurrentUser(8, 0);
             }
             ModelFileTrimHeapBlock((ModelFileHeader*)pModel->pBounds);
+            FieldAllocActorData(i);
         } else {
-            pActor->status = status | ACTOR_STATUS_INVISIBLE;
-            ACTOR(i)->rotation.x = 0;
-            ACTOR(i)->rotation.y = 0;
-            ACTOR(i)->rotation.z = 0;
+            g_FieldActors[i].status |= ACTOR_STATUS_INVISIBLE;
+            g_FieldActors[i].rotation.x = 0;
+            g_FieldActors[i].rotation.y = 0;
+            g_FieldActors[i].rotation.z = 0;
+            FieldAllocActorData(i);
         }
         pSpawn++;
-        FieldAllocActorData(i);
     }
 
     if (g_FieldSystemMode == 0) {
@@ -1069,62 +894,49 @@ void FieldLoad(void) {
     GfxAllocateWorkBuffers(0x3C00, 0);
     WorkListsReset();
     HeapChangeCurrentUser(8, 0);
-    pSteps = g_FieldMotionSlotSteps;
-    FieldSetMatrix(pSteps, 0x800, 0, 0, 0x800, 0, 0, 0x800, 0, 0);
-    FieldSetMatrix(pSteps - 16, 0x1F8, -0xFC1, -0x1F8, 0, 0, 0, 0, 0, 0);
+    FieldSetMatrix(g_FieldMotionSlotSteps, 0x800, 0, 0, 0x800, 0, 0, 0x800, 0, 0);
+    FieldSetMatrix((s16*)g_FieldState.unkA8, 0x1F8, -0xFC1, -0x1F8, 0, 0, 0, 0, 0, 0);
 
-    g_FieldBackgroundB = 0x1E;
-    g_FieldBackgroundG = 0x1E;
-    g_FieldBackgroundR = 0x1E;
-    g_FieldScreenEffectConfig.unk4 = 0x140;
-    g_FieldScreenEffectConfig.unkE = 0;
-    g_FieldScreenEffectParams.unk9 = 0;
-    g_FieldScreenEffectParams.unk8 = 0;
-    g_FieldScreenEffectParams.unk6 = 0;
-    g_FieldScreenEffectParams.unk5 = 0;
-    g_FieldScreenEffectParams.unk4 = 0;
-    g_FieldScreenEffectParams.unk2 = 0;
-    g_FieldScreenEffectParams.unk1 = 0;
-    g_FieldScreenEffectParams.unk0 = 0;
-    g_FieldScreenEffectConfig.unk10 = 0;
-    g_FieldScreenEffectConfig.unk18 = 0x1000;
-    g_FieldScreenEffectParams.unk10 = 0;
-    g_FieldScreenEffectParams.unkE = 0;
-    g_FieldScreenEffectParams.unkC = 0;
-    g_FieldScreenEffectConfig.unkC = 0;
-    g_FieldScreenEffectConfig.unkA = 0;
-    g_FieldScreenEffectConfig.unk8 = 0;
-    g_FieldScreenEffectConfig.unk6 = 0;
-    g_FieldScreenEffectConfig.unk2 = 0;
-    g_FieldScreenEffectConfig.unk0 = 0;
+    g_FieldBackgroundR = g_FieldBackgroundG = g_FieldBackgroundB = 0x1E;
+    g_FieldScreenEffect.config.unk4 = 0x140;
+    g_FieldScreenEffect.config.unk10 = g_FieldScreenEffect.params.unk0 =
+        g_FieldScreenEffect.params.unk1 = g_FieldScreenEffect.params.unk2 =
+        g_FieldScreenEffect.params.unk4 = g_FieldScreenEffect.params.unk5 =
+        g_FieldScreenEffect.params.unk6 = g_FieldScreenEffect.params.unk8 =
+        g_FieldScreenEffect.params.unk9 = g_FieldScreenEffect.config.unkE = 0;
+    g_FieldScreenEffect.config.unk18 = 0x1000;
+    g_FieldScreenEffect.config.unk0 = g_FieldScreenEffect.config.unk2 =
+        g_FieldScreenEffect.config.unk6 = g_FieldScreenEffect.config.unk8 =
+        g_FieldScreenEffect.config.unkA = g_FieldScreenEffect.config.unkC =
+        g_FieldScreenEffect.params.unkC = g_FieldScreenEffect.params.unkE =
+        g_FieldScreenEffect.params.unk10 = 0;
     g_FieldScreenEffectEnabled = 0;
-    g_FieldScreenEffectConfig.unk14 = 0;
-    g_FieldScreenEffectParams.unkA = 0x20;
+    g_FieldScreenEffect.config.unk14 = 0;
+    g_FieldScreenEffect.params.unkA = 0x20;
     g_FieldEntryRoutineFinished = 0;
 
     func_800A28D4();
     g_FieldEntryRoutineFinished = 1;
-    RotMatrix((SVECTOR*)(pSteps - 92), &D_800AFC30);
-    D_800AFC4C = 0;
-    D_800AFC48 = 0;
-    D_800AFC44 = 0;
+    RotMatrix(&g_FieldRotationVector, &D_800AFC30);
+    D_800AFC30.t[0] = D_800AFC30.t[1] = D_800AFC30.t[2] = 0;
     if (g_FieldScreenEffectEnabled != 0) {
-        g_FieldScreenEffectData = func_8002709C(g_FieldScreenEffectConfig.unk0, g_FieldScreenEffectConfig.unk2, g_FieldScreenEffectConfig.unk4, g_FieldScreenEffectConfig.unk6,
-                                                g_FieldScreenEffectConfig.unk8, g_FieldScreenEffectConfig.unkA, g_FieldScreenEffectConfig.unkC, g_FieldScreenEffectConfig.unkE,
-                                                (VECTOR*)&g_FieldScreenEffectConfig.unk10, &g_FieldScreenEffectParams, g_FieldScreenEffectParams.unkC,
-                                                g_FieldScreenEffectParams.unkE, g_FieldScreenEffectParams.unk10);
+        g_FieldScreenEffectData = func_8002709C(
+            g_FieldScreenEffect.config.unk0, g_FieldScreenEffect.config.unk2,
+            g_FieldScreenEffect.config.unk4, g_FieldScreenEffect.config.unk6,
+            g_FieldScreenEffect.config.unk8, g_FieldScreenEffect.config.unkA,
+            g_FieldScreenEffect.config.unkC, g_FieldScreenEffect.config.unkE,
+            (VECTOR*)&g_FieldScreenEffect.config.unk10, &g_FieldScreenEffect.params,
+            g_FieldScreenEffect.params.unkC, g_FieldScreenEffect.params.unkE,
+            g_FieldScreenEffect.params.unk10);
     }
     HeapChangeCurrentUser(8, 0);
 
-    pActor = (FieldActor*)(g_FieldPlayerActorIndex16 * sizeof(FieldActor) + (s32)g_FieldActors);
-    g_CameraAt2.vx = pActor->transformMatrix.t[0] << 16;
-    g_CameraAt2.vy = pActor->transformMatrix.t[1] << 16;
-    g_CameraAt2.vz = pActor->transformMatrix.t[2] << 16;
+    g_CameraAt2.vx = g_FieldActors[g_FieldPlayerActorIndex16].transformMatrix.t[0] << 16;
+    g_CameraAt2.vy = g_FieldActors[g_FieldPlayerActorIndex16].transformMatrix.t[1] << 16;
+    g_CameraAt2.vz = g_FieldActors[g_FieldPlayerActorIndex16].transformMatrix.t[2] << 16;
     for (i = 0; i < g_FieldNumActors; i++) {
-        pActor = (FieldActor*)(i * sizeof(FieldActor) + (s32)g_FieldActors);
-        RotMatrix(&pActor->rotation, &pActor->transformMatrix);
-        pActor = (FieldActor*)(i * sizeof(FieldActor) + (s32)g_FieldActors);
-        pActor->childMatrix = pActor->transformMatrix;
+        RotMatrix(&g_FieldActors[i].rotation, &g_FieldActors[i].transformMatrix);
+        g_FieldActors[i].childMatrix = g_FieldActors[i].transformMatrix;
     }
 
     FieldLoadAndCreateObjectModels();
@@ -1133,21 +945,23 @@ void FieldLoad(void) {
     g_GameStagedFileIndex = -1;
     FieldUpdateActorRenderModes();
     FieldSnapPartyToPlayer();
-    g_FieldRenderContextUseOT2 = g_FieldScreenEffectEnabled ? 1 : FieldAnyActorHasFlag8000();
+    if (g_FieldScreenEffectEnabled != 0) {
+        g_FieldRenderContextUseOT2 = 1;
+    } else {
+        g_FieldRenderContextUseOT2 = FieldAnyActorHasFlag8000();
+    }
 
     for (i = 0; i < g_FieldActiveActorCount; i++) {
-        pActor = (FieldActor*)(i * sizeof(FieldActor) + (s32)g_FieldActors);
-        if (pActor->status & 0x40) {
-            if ((pActor->pActorData->flags & 0x1000000) == 0) {
-                func_800223B0(pActor->pSpriteData,
-                              (s16)((u16)pActor->pActorData->rotation.vz + (u16)g_CamInterpolation.curAngleY));
+        if (g_FieldActors[i].status & 0x40) {
+            if ((g_FieldActors[i].pActorData->flags & 0x1000000) == 0) {
+                func_800223B0(g_FieldActors[i].pSpriteData,
+                              (s16)(g_CamInterpolation.curAngleY + g_FieldActors[i].pActorData->rotation.vz));
             } else {
-                SpriteSetDirection(pActor->pSpriteData, pActor->pActorData->rotation.vz);
+                SpriteSetDirection(g_FieldActors[i].pSpriteData, g_FieldActors[i].pActorData->rotation.vz);
             }
         }
     }
 }
-#endif
 
 
 
