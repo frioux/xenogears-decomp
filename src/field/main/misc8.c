@@ -486,146 +486,9 @@ void func_800815F0(void);
 void FieldSetGearModelAnimationForActor(int arg0, int actorId, FieldActor* pActor);
 void SpritePlayAnimation(int, int);
 
-/* 98.13% (315 insns / 1260 bytes vs retail 313 / 1252: two instructions too
-   many). Everything structural matches - every branch, every call, both extra
-   loops, the five debug strings and the g_FieldActorUpdateComplete tail (retail materialises
-   the 1 in each of the three predecessors; a plain 'g_FieldActorUpdateComplete = 1;' does that
-   by itself). What is left is register assignment and two schedules:
-   (1) first loop: retail keeps the count in a1 and the byte-offset biv in a0 and
-       the actor-data pointer in v1; this body gets count a0 / biv v1 / actor v0-s0.
-   The THREE one-iteration do-while blocks there are load-bearing: without them
-       cc1 hoists the next statement's g_FieldActors load above the previous
-       lh/sh and the loop loses four load-delay nops. With them the loop is
-       instruction-for-instruction retail's (89.82 -> 93.18 just for the blocks,
-       and writing the copy as CONV_TO_GTE(x) - not a (s16*) cast - is what
-       makes the load 'lh' instead of 'lhu').
-   (2) arm 2 (flags & 0x1000000): the two volatile stores are load-bearing (they
-       keep the store ahead of the reload of g_FieldActors), the do-while is
-       there to keep the SpritePlayAnimation argument setup out of the pData
-       group; one extra nop remains after the sprite base load.
-   (3) arm 3 (flags & 0x200000): 'addu a2,s3,a2' (retail) vs 'addu a2,a2,s3'.
-   (4) func_8008399C's two g_FieldActors loads come out in the other order
-       (argument evaluation vs register priority).
-   Tried: the plain three statements, one do-while around all three, three
-   distinct pointer locals, the count as its own statement vs in the for-init,
-   the actor chain inline vs in a local at each site. Permuter: 1673 iterations,
-   base 751 -> best 591, but the candidate moves SpritePlayAnimation out of the
-   curAnimationId != animationOverride test, which retail does not do (its beq
-   jumps past the jal) - rejected as wrong code.
-*/
-/* PARKED R419 98.13% (315 insns / 1260 bytes vs retail 313 / 1252: two nops that
-   retail fills with an instruction it placed earlier). Both excess sites are +4
-   bytes, so every branch offset carries the +8 - that is why 40 of the 50 diff
-   hunks are offsets, not code. The real residuals, in diff order:
-   (1) loop 1 registers: retail count a1 / biv a0 / actor-data v1, ours a0 / v1 / s0
-       (same instruction shapes, pure allocation tie; the count local and the
-       for-init count were both measured).
-   (2) arm 2: retail's `lh a1,234(s0)` sits in the load-delay slot of the
-       `lw v0,0(v0)` that reloads g_FieldActors; ours loads it after
-       `addu v0,s3,v0` / `lw a0,4(v0)`, so that slot is a nop.
-   (3) arm 3: `addu a2,s3,a2` (retail, offset-first) vs ours `addu a2,a2,s3`; the
-       a0/a1 pair of the store is mirrored too.
-   (4) third loop: retail forms the walker in a temp (`addu a1,s3,v0`,
-       offset-first), reads status through it and copies `move s1,a1` into the
-       beqz slot; ours forms it in place (`addu s1,v0,s3`, base-first) and its
-       slot is a nop.
-   (5) func_8008399C: its two g_FieldActors loads come out in the other order.
-   R419 measured: (3) written as plain subexpressions (`g_FieldActors[i].pSpriteData,
-       g_FieldActors[i].pActorData->animationOverride, &g_FieldActors[i]`) is
-       96.35 / 319 - cc1 re-forms the table address per argument instead of CSEing
-       it, so the offset-first `addu` is not reachable that way; (4) written as the
-       assignment embedded in the condition
-       (`if (!((pFieldActor = &g_FieldActors[i])->status & 0xF00))`) is unchanged
-       98.13 / 315 - cc1 still coalesces the temp into the walker. Prior rounds:
-       splitting the status read onto `g_FieldActors[i]` (96.04 / 322), `while`
-       for the first loop (96.22 / 319), three pointer locals, the plain three
-       statements, one do-while around all three, permuter (best 591 but it moved
-       SpritePlayAnimation out of the curAnimationId test - wrong code).
-   Both excess instructions are scheduler slots (a load-delay nop retail fills
-   with an independent load), so this is not a source-shape job.
-   Since R432 the five debug strings are NOT needed in C: the unit's rodata is
-   linked as an anonymous blob (config/field.yaml [0x11C, rodata]), so defining
-   them here would duplicate the blob's symbols - keep them extern. */
-// PARKED R432 98.13% (315 insns / 1260 bytes vs retail 313 / 1252) - unchanged after
-// unpark and re-measure; the R419 analysis below stands, plus one new mechanism:
-// site A's nop is MASPSX LOAD-DELAY FILLING, not a scheduler slot. cc1 emits
-// lw $2,g_FieldActors / #nop / addu $2,$19,$2 / lw $4,4($2) / lh $5,234($16) / jal
-// (build/src/field/main/misc8.c.s, at the SpritePlayAnimation call), i.e. the second
-// argument is emitted LAST because expand_call loads a0 before a1; retail has
-// lw v0,0(v0) / lh a1,0xEA(s0) / addu v0,s3,v0 / lw a0,4(v0) / jal, so its toolchain
-// moved an independent instruction up into the load-delay slot and maspsx inserted a
-// nop instead. No source order produces retail's: a pre-call local for the second
-// argument puts the lh BEFORE the lui %hi(g_FieldActors) that opens the call, and
-// pSprite = g_FieldActors[i].pSpriteData; SpritePlayAnimation(pSprite, ...) is folded
-// back to the same 98.13 / 315 (both measured this round).
-// Site 2's move s1,a1 is the other two-pseudo CSE: retail's status test and the body
-// pointer are different pseudos (cse1 copies one into the other), while every spelling
-// of the address gives one pseudo allocated to $s1.
-// R432 preset screen (whole unit, try_flags --all): Default = every other C function
-// 100.00 and this one 98.13; gcc-2.6.0 = this 93.29 AND seven matched functions drop
-// (FieldSetGearModelAnimationForActor 95.51, FieldGetDistanceScaledValue 98.33,
-// FieldUpdateMotionSlotSteps 97.58, FieldUpdateMotionSlots 95.43,
-// FieldScriptConfigureDefaultParticleBank 96.29, FieldScriptSoftReset 77.50), so the
-// unit stays Default - no preset lead. This function alone: -O3 90.1, -G0 98.13 (no
-// change), 2.7.2-cdk 93.99, 2.6.0 93.29. Do not reopen without a new lever.
-// PARKED R553 98.55% (315 insns / 1260 bytes vs retail 313 / 1252). Two new mechanisms this round (park was 98.13):
-// (1) LOOP 1's actor-data pointer MUST BE ITS OWN LOCAL, separate from the walker the later loops use - retail
-// keeps it in caller-saved v1 there and reaches s0 only where the value is live across the calls in loop 2, so
-// one shared pActor variable forces s0 in loop 1 and rotates count/biv with it (98.13 -> 98.45; loop 1's
-// registers then match retail exactly).
-// (2) ARM 3 (flags & 0x200000): building pCurActor with the OFFSET-TERM-FIRST cast sum
-// (FieldActor*)(i * sizeof(FieldActor) + (u32)g_FieldActors) gives retail's offset-first addu a2,s3,a2 where
-// the typed &g_FieldActors[i] mirrors it (98.51); giving arm 3 its own actor-data local (pGearData, apart from
-// arm 2's pData) is worth 98.45 -> 98.51.
-// Residual is TWO load-delay nops: loop 1's addiu s2,s2,1 (retail fills the third lw v1,76(v0) slot and emits
-// the increment before the z group sh; ours emits it after the last sh) and the third loop's move s1,a1 (retail
-// forms the walker in an offset-first temp a1, reads status through it and copies into s1 in the beqz slot;
-// ours forms it in s1 base-first and leaves a nop).
-// Measured dead this round: the third loop's status test split onto g_FieldActors[i], and onto the same
-// offset-first cast sum with the pointer local also a cast sum - both 96.45 / 322 insns, the base load
-// duplicates (retail has ONE lui/lw g_FieldActors per iteration and two sums, i.e. a cse1 copy). Arm 2's
-// second-argument lh position is unchanged (see R432).
-// R562: re-measured LIVE, 98.55% / 1260 bytes / 315 insns against retail's 1252 / 313 - the two surplus
-// insns are exactly the two nops above, nothing else moved. Two more spellings measured dead: (a) the third
-// loop's status test re-written as `if (!(g_FieldActors[i].status & 0xF00)) continue;` BEFORE
-// `pFieldActor = &g_FieldActors[i];` - 96.45 / 1288 / 322, the g_FieldActors base load duplicates because
-// cse1 will not share the address sum across the `continue`'s branch; (b) loop 1 with the three do-while(0)
-// wrappers dropped (six plain statements) - 95.20 / 1232 / 308, cc1 folds the three pActorData groups back
-// together. So both rows are reorg/local_alloc, not a statement-order tie: retail's `move s1,a1` is a copy
-// of a caller-saved sum temp into the loop-live pFieldActor, and gcc computes the sum straight into $s1
-// here, which deletes the insn the beqz slot is filled from.
-// PARKED R602 98.55% (315 insns / 1260 bytes vs retail 313 / 1252). Re-measured after unpark: unchanged from R553/R562, so the note is accurate. NEW axis measured and closed this round: -fschedule-insns (cc1's sched1, the one scheduling pass the Default preset does not run and the only mechanism that fills a LOAD-delay slot rather than a branch slot - both residuals are exactly that). Same body, task-1 scheduling on: 98.55, byte-identical score, so the missing slot fills are not sched1's. Not usable as a unit preset either way since the note above already fixes the two residuals as maspsx nop insertion + a cse1 copy.
-// PARKED R637 98.58% (315 insns / 1260 bytes vs retail 313 / 1252; 82 differing lines). Body re-measured live after unpark: unchanged from R553/R602 (98.55) until the loop-3 spelling below. NEW R637, first improvement on this park in five rounds: loop 3's address written INDEX-FIRST as a cast - 'pFieldActor = (FieldActor*)(i * sizeof(FieldActor) + (u32)g_FieldActors);' instead of '&g_FieldActors[i]' - gives retail's addu operand order ('addu s1,s3,v0' against retail's 'a1,s3,v0'; the array form emits 'addu s1,v0,s3') and measures 98.58 / same 315 / 82 lines. Second new datapoint: a TWO-variable loop-3 form (status test through a temp, then pFieldActor = temp after the continue) DOES materialise the copy retail has ('move s1,a2' after the beqz) which confirms the missing instruction is reachable - but gcc keeps reading the later fields through the temp ('lw s0,76(a2)'), leaves a nop in the beqz slot, and the body measures 98.04 / 92 lines, so the copy and the reads-through-the-copy never come together. Residuals, all scheduler/local_alloc: (1) loop 1's counter increment - retail puts 'addiu s2,s2,1' in the load slot of the third group's 'lw v1,0x4C(v0)' (a nop in this body, +1 insn); (2) SpritePlayAnimation's second argument - retail reads 'lh a1,0xEA(s0)' in the load slot of 'lw v0,%lo(g_FieldActors)' where this body nops (+1 insn); (3) the loop-3 copy above; (4) the tail's two g_FieldActors loads differ only in their order (v1/a1). Do not re-run sched1 (R602 closed it) or the do-while unwrap (R562).
-// PARKED R659 98.58% (315 insns / 1260 bytes vs retail 313 / 1252; 82 differing lines). IMPORTANT: the body this round inherited measured 98.04 / 92 lines, i.e. R637's 98.58 spelling had been LOST - it had been re-parked with the two-variable loop-3 form (pCurActor temp plus 'pFieldActor = pCurActor', which materialises the copy but reads every later field through the temp: 'lw s0,76(a2)', 'move s1,a2', +1 insn). Restored: loop 3 forms the walker ONCE, index-first as a cast sum, in pFieldActor itself - 'pFieldActor = (FieldActor*)(i * sizeof(FieldActor) + (u32)g_FieldActors); if (!(pFieldActor->status & 0xF00)) continue; pActor = pFieldActor->pActorData;' - which gives retail's offset-first 'addu s1,s3,v0' and 98.58 / 82 lines. Two surplus insns remain, both delay-slot fills, nothing else moved: (1) loop 1's 'addiu s2,s2,1' - retail has it in the load-delay slot of the third group's 'lw v1,0x4C(v0)', this body emits it after the last 'sh' (a nop in that slot); (2) arm 2's second argument - retail reads 'lh a1,0xEA(s0)' in the load-delay slot of 'lw v0,%lo(g_FieldActors)' where this body nops (cc1's expand_call emits the a0 tree first, then the lh). Third residual, no size cost: arm 3 loads g_FieldActors into v0 where retail uses a2, and the tail's two g_FieldActors loads come out in the other order. Not re-opened this round: sched1 (R602), the do-while unwrap (R562), -O3/-G0/cdk/2.6.0 (R432). No permuter run: below the 99% gate for it, and R419's candidate was wrong code.
-// PARKED R668 99.09% (314 insns / 1256 bytes vs retail 313 / 1252; 71 differing lines). NEW THIS ROUND: loop 1's surplus instruction is CLOSED, 98.58 -> 99.09. Mechanism: the counter increment has to be a post-increment INSIDE the z group, in its OWN one-iteration do-while, i.e. 'do { pLoopActor = g_FieldActors[i++].pActorData; } while (0);' followed by 'do { pLoopActor->prevPosition.z = CONV_TO_GTE(pLoopActor->position.vz); } while (0);' with the for-header written 'for (i = 0; i < fieldActorCount;)'. Then cc1 emits 'lw v1,76(v0) / addiu s2,s2,1' and maspsx drops the load-delay nop, which is retail's slot fill exactly. Measured on the way (all worse): 'g_FieldActors[i++].pActorData' with the store in the SAME do-while is 97.81 / 1256 / 314 (the bump lands after the lh, so the slot still nops); the plain for-header increment is 98.58 / 1260 / 315. So the residual is now ONE instruction, site (2) only: arm 2's SpritePlayAnimation - retail is 'lw v0,%lo(g_FieldActors) / lh a1,234(s0) / addu v0,s3,v0 / lw a0,4(v0) / jal' and this body emits the lh AFTER 'lw a0,4(v0)', so the load slot of the g_FieldActors load keeps a nop. cc1's expand_call evaluates a0's whole tree before a1 (build/src/field/main/misc8.c.s), so the lh would have to belong to a statement that ends between the volatile load and the addu; a named 'FieldActor* pActors = g_FieldActors;' local (with and without a do-while barrier) is propagated back into the call and compiles byte-identically (99.09 / 314 unchanged), and a single-use temp cannot survive cse1. ALSO CLOSED THIS ROUND: -fschedule-insns2 and -fschedule-insns -fschedule-insns2 both score 99.09 for this function (identical to -O2 and to -fno-schedule-insns2), so the two slot fills are not sched2's either - R602 had closed sched1 only. Permuter: permute.sh cannot run this body at all ('conversion to non-scalar type requested', base.c does not compile) - the known parser wall, so no permuter candidate exists for this park.
-// PARKED R778 99.09% (314 insns / 1256 bytes vs retail 313 / 1252; 71 differing lines). Re-measured live after unpark: unchanged from R668/R677. The three residuals are each a named closed class:
-// (1) ARM 2 is the one size cost. Retail is 'lw v0,%lo(g_FieldActors) / lh a1,234(s0) / addu / lw a0,4(v0) / jal'; this body
-//     gets a maspsx nop in that load slot because cc1's own output (build/src/field/main/misc8.c.s, the SpritePlayAnimation
-//     call) is 'lw $2,g_FieldActors / #nop / addu / lw $4,4($2) / lh $5,234($16)' - expand_call emits the a0 tree first and
-//     the a1 lh last, and reorg fills a LOAD slot only from the immediately following insn, so retail's filler is not in our
-//     RTL at all (levers.md c-a-call-second-argument-is-emitted-last). Closed on the other axes too: a named table-pointer
-//     statement is deleted and re-emitted (R677), -fschedule-insns (R602) and -fschedule-insns2 (R668) score identically.
-// (2) LOOP 3 costs no bytes: retail is 'addu a1,s3,v0 / lhu v1,88(a1) / andi / beqz / addu s1,a1 (the copy, in the branch
-//     slot) / lw s0,76(s1)', this body forms the sum straight into s1 and nops that slot. The copy is the copy-propagation
-//     closure already proved on this unit's func_800831F4 (levers.md, round 659: a missing copy of a loaded value is
-//     closure, not a spelling) - the tested pseudo IS the value, so cse1 plus local-alloc copy propagation unify every
-//     two-variable spelling (R637 measured the surviving-copy form at 98.04).
-// (3) arm 2's pData block hand-out (here 'lw v0,76(v0) / lhu v1,234(v0)', retail 'lw v1,76(v0) / lhu v0,234(v1)') - same
-//     size, pure local-alloc tie.
-// NEW R778: the loop-3 status test written through the typed array FIRST (if (!(g_FieldActors[i].status & 0xF00)) continue;
-// above the cast-sum assignment) is 96.96 / 1284 bytes / 321 insns - cse1 does not share the address sum across the beqz,
-// re-confirming R562 on the cast-sum spelling. permute.sh re-tried and still cannot compile the body ('conversion to
-// non-scalar type requested', permuter/func_8008110C/log.txt), so no candidate exists for this park.
-// PARKED R677 99.09% (314 insns / 1256 bytes vs retail 313 / 1252; 71 differing lines). Re-measured live after unpark: unchanged from R668, so the note below is accurate. ONE measured addition this round, closing the last source-side handle on the arm-2 residual: the volatile table-pointer statement is NOT a pin. A named 'FieldActor* pActors = g_FieldActors;' statement followed by 'short animationId = pActor->animationOverride;' and the call written off the local ('((FieldActor*)(i * sizeof(FieldActor) + (u32)pActors))->pSpriteData') is still 99.09 / 1256 / 314 - cc1 deletes the statement's volatile load and re-emits a single 'lw $2,g_FieldActors' at the call, so the statement boundary between the base load and the addu does not exist. The lever c-a-call-second-argument-is-emitted-last names this residual as a closed wall (retail's assembler fills the slot; expand_call emits the a1 load last, cc1's own .s has the '#nop'). Permuter re-tried and still cannot run the body: 'Unable to compile .../base.c', 'conversion to non-scalar type requested' at two lines of the macro-randomised preprocess, so no candidate exists. Loop 3's move/nop and the tail's load order stay as R637 measured (equal size, unreachable).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_8008110C);
-#else
 void func_8008110C(void) {
     FieldActor* pFieldActor;
-    FieldActor* pCurActor;
-    ActorData* pLoopActor;
     ActorData* pActor;
-    ActorData* pData;
     ActorData* pGearData;
     SpriteData* pSprite;
     int fieldActorCount;
@@ -634,21 +497,10 @@ void func_8008110C(void) {
     D_800C3910 = -1;
     FieldScriptRunActorRoutines();
     fieldActorCount = g_FieldActiveActorCount;
-    for (i = 0; i < fieldActorCount;) {
-        do {
-            pLoopActor = g_FieldActors[i].pActorData;
-            pLoopActor->prevPosition.x = CONV_TO_GTE(pLoopActor->position.vx);
-        } while (0);
-        do {
-            pLoopActor = g_FieldActors[i].pActorData;
-            pLoopActor->prevPosition.y = CONV_TO_GTE(pLoopActor->position.vy);
-        } while (0);
-        do {
-            pLoopActor = g_FieldActors[i++].pActorData;
-        } while (0);
-        do {
-            pLoopActor->prevPosition.z = CONV_TO_GTE(pLoopActor->position.vz);
-        } while (0);
+    for (i = 0; i < fieldActorCount; i++) {
+        g_FieldActors[i].pActorData->prevPosition.x = CONV_TO_GTE(g_FieldActors[i].pActorData->position.vx);
+        g_FieldActors[i].pActorData->prevPosition.y = CONV_TO_GTE(g_FieldActors[i].pActorData->position.vy);
+        g_FieldActors[i].pActorData->prevPosition.z = CONV_TO_GTE(g_FieldActors[i].pActorData->position.vz);
     }
     if (g_FieldSystemMode == 0) {
         func_80281B00(D_8006FC0C);
@@ -671,12 +523,8 @@ void func_8008110C(void) {
         if (pActor->flags & 0x1000000) {
             if (!(pActor->scriptFlags.flags & 0x10000)) {
                 if (pActor->curAnimationId != pActor->animationOverride) {
-                    do {
-                        // volatile: the stores have to stay ahead of the reloads of g_FieldActors below
-                        *(volatile s16*)&pActor->animationOverride = 2;
-                        pData = g_FieldActors[i].pActorData;
-                        pData->curAnimationId = pData->animationOverride;
-                    } while (0);
+                    pActor->animationOverride = 2;
+                    g_FieldActors[i].pActorData->curAnimationId = g_FieldActors[i].pActorData->animationOverride;
                     SpritePlayAnimation(g_FieldActors[i].pSpriteData, pActor->animationOverride);
                 }
                 continue;
@@ -685,10 +533,9 @@ void func_8008110C(void) {
         if (pActor->flags & 0x200000) {
             pGearData = g_FieldActors[i].pActorData;
             if (pGearData->curAnimationId != pGearData->animationOverride) {
-                *(volatile s16*)&pGearData->curAnimationId = pGearData->animationOverride;
-                pCurActor = (FieldActor*)(i * sizeof(FieldActor) + (u32)g_FieldActors);
-                FieldSetGearModelAnimationForActor(pCurActor->pSpriteData,
-                    pCurActor->pActorData->animationOverride, pCurActor);
+                pGearData->curAnimationId = pGearData->animationOverride;
+                FieldSetGearModelAnimationForActor(g_FieldActors[i].pSpriteData,
+                    g_FieldActors[i].pActorData->animationOverride, &g_FieldActors[i]);
             }
         }
     }
@@ -701,10 +548,10 @@ void func_8008110C(void) {
         func_80281B00(D_8006FC24);
     }
     for (i = 0; i < g_FieldActiveActorCount; i++) {
-        pFieldActor = (FieldActor*)(i * sizeof(FieldActor) + (u32)g_FieldActors);
-        if (!(pFieldActor->status & 0xF00)) {
+        if (!(g_FieldActors[i].status & 0xF00)) {
             continue;
         }
+        pFieldActor = &g_FieldActors[i];
         pActor = pFieldActor->pActorData;
         if ((pActor->flags & 0x600) == 0x200) {
             continue;
@@ -739,7 +586,6 @@ void func_8008110C(void) {
         func_80281B00(D_8006FC3C);
     }
 }
-#endif
 
 
 
