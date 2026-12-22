@@ -531,7 +531,7 @@ extern s32* g_DebuggerState;
 extern u8 g_BattleExitState;
 extern u8 D_800D3338;
 extern u8 g_GameResumeScene;
-extern u8 g_GameSelectedSkinLoadPending;
+extern u8 g_GameEncounterLoadPending;
 extern u16 g_NextMapId;
 extern s16 g_NextMapRotationY;
 extern s16 D_8006F952;
@@ -580,7 +580,7 @@ void GameSetUpDisplayAndChangeState(void) {
     }
 
     if (g_GameResumeScene == 0) {
-        g_GameSelectedSkinLoadPending = 1;
+        g_GameEncounterLoadPending = 1;
     }
 
     MainLoop(0);

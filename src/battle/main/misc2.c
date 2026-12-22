@@ -498,7 +498,7 @@ void BattleAddPackagePrimAndString(void) {
     }
 
     if (g_BattleDisplayState->stringPending != 0) {
-        func_80034888(g_BattleRenderString, g_BattleCurOT[0] + 4, g_BattlePrimStartIndex[0]);
+        SystemStringUpdateAndDraw(g_BattleRenderString, g_BattleCurOT[0] + 4, g_BattlePrimStartIndex[0]);
     }
 }
 

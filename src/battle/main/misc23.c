@@ -1095,7 +1095,7 @@ typedef struct {
 
 typedef struct {
     /* 0x0  */ u32 pointerCount;
-    /* 0x4  */ u8 *pImage; // the model image func_8002DDE4 is given
+    /* 0x4  */ u8 *pImage; // the model image ModelLoadImageList is given
     /* 0x8  */ u8 *pFile; // the model file the actor keeps its own copy of
     /* 0xC  */ u8 *pFileEnd; // its end, and the entries BattleCreateModelSkeleton walks
     /* 0x10 */ void **ppBlocks; // [1] the model header, [2...] one block per cloth
@@ -1128,7 +1128,7 @@ extern u8 *g_BattleModelFileBuffer;
 extern u8 g_BattleSlotRecordFlags[];
 extern void ResolveArchiveEntryPointers(u32 *);
 extern void func_80030988(s16, s16, s32, s32);
-extern int func_8002DDE4(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
+extern int ModelLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
 extern void BattleInitializeCloth(BattleCloth *, u16 *, s32, s32, s16, s16, s16, s32, s16, s16, s16, s16, s16, s16, u8,
                           u8, u8, u8, u8, u8);
 extern void BattleInitActorScript(BattleActor *, u8 *, void *, void *);
@@ -1208,7 +1208,7 @@ void BattleCreateActor(s32 slot, u16 flags, BattleActorScriptFile *pPartBuffer, 
                 i = 0;
             }
         }
-        func_8002DDE4(pImage, (s16)i, textureX, textureY, (s16)i, clutX, clutY);
+        ModelLoadImageList(pImage, (s16)i, textureX, textureY, (s16)i, clutX, clutY);
         g_BattleModelFileBuffer = HeapAlloc(blockSize, 1);
         memcpy(g_BattleModelFileBuffer, pFile, blockSize);
         for (g_BattleMeshSlotIndex = 0; g_BattleMeshSlotIndex < BATTLE_MODEL_SLOT_COUNT; g_BattleMeshSlotIndex++) {
@@ -1456,7 +1456,7 @@ typedef struct {
 } BattleActorImageFile;
 
 extern void ResolveArchiveEntryPointers(u32 *);
-extern int func_8002DDE4(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
+extern int ModelLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
 extern void BattleCreateActor(s32, u16, BattleActorScriptFile *, BattleModelFiles *, s16, s16, s16, s16, s16 *);
 
 void BattleCreateActorFromArchive(s32 actorSlot, s16 textureX, s16 textureY, s16 clutX, s16 clutY) {
@@ -1500,7 +1500,7 @@ void BattleCreateActorFromArchive(s32 actorSlot, s16 textureX, s16 textureY, s16
                 g_BattleActors[slot]->attachOffsetZ = *pSrc++;
             }
         } else {
-            func_8002DDE4(pData->pBlockStart, 1, textureX, textureY, 1, clutX, clutY);
+            ModelLoadImageList(pData->pBlockStart, 1, textureX, textureY, 1, clutX, clutY);
         }
         HeapFree(pData);
     }

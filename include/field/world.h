@@ -5,7 +5,7 @@
 #include "field/actor.h"
 #include "field/camera.h"
 
-// One directional light, as func_80030A30 takes it
+// One directional light, as ModelSetDirectionalLight takes it
 typedef struct {
     /* 0x0  */ s32 vx;
     /* 0x4  */ s32 vy;

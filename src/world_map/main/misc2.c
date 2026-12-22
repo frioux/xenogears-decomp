@@ -124,7 +124,7 @@ extern s16 g_WorldMapTileGroupHalf4Remap[];
 extern u16 g_WorldMapEncounterProgressCutoffs[];
 extern u8* g_WorldMapTileGroupData[];
 extern u8 g_GameEncounterRecords[];
-extern u8 g_GameSelectedSkinIndex;
+extern u8 g_GameEncounterIndex;
 
 extern Vector16* g_WorldMapShadows;
 extern s32 g_WorldMapDecompressedMapData;
@@ -742,7 +742,7 @@ s32 WorldMapRollEncounter(s32 pPosition, s32 progress) {
         buf[i] = cell - 1;
     } while (zone > 0);
     memcpy(g_GameEncounterRecords, g_WorldMapTileGroupData[index], WORLD_MAP_TILE_GROUP_SIZE);
-    g_GameSelectedSkinIndex = i;
+    g_GameEncounterIndex = i;
     return 1;
 }
 

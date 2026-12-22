@@ -95,7 +95,7 @@ extern void BattleDrawShatter(BattleShatterTask *pTask);
 extern u_long *g_GfxCurOT;
 extern void SpriteDrawModelPartsInBaseMatrix(void *pTask);
 extern long ratan2(long y, long x);
-extern void func_8002DDE4(void *pImg, s32 arg1, s32 arg2, s32 arg3);
+extern void ModelLoadImageList(void *pImg, s32 arg1, s32 arg2, s32 arg3);
 extern s32 WorkListsAddTasks(s32 allocSize, s32 pData, void *pFn1, void *pFn2, void *pFn3);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern void BattleInitScreenShatter(s32 pWork);
@@ -118,7 +118,7 @@ void BattleScriptUploadTextures(s32 unused, u8 *pArgs) {
     pad[0] = 0;
     pad[1] = 0;
     pad[2] = 0;
-    func_8002DDE4(pData, 0, 0, 0);
+    ModelLoadImageList(pData, 0, 0, 0);
 }
 void BattleSetSpriteModelPartsDraw(SpriteData *pSprite) {
     BattleSpriteTask *pTask;

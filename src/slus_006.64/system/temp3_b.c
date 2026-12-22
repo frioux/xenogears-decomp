@@ -11,7 +11,7 @@ u8 D_8005946C;
 u32 g_SoundStreamReserveStart;
 u32 g_SoundStreamReserveBlock;
 u8 g_SystemBackdropColor[3];
-u8 g_GameSelectedSkinLoadPending;
+u8 g_GameEncounterLoadPending;
 u8 g_SoundEffectBankIndex;
 s32 g_SystemSemiTransMode;
 void* g_SoundStreamBuffer;
@@ -86,7 +86,7 @@ void ArchiveLoadStreamedFilePair(void) {
 }
 
 void GameStartSelectedSkinLoad(void) {
-    g_GameSelectedSkinLoadPending = 1;
+    g_GameEncounterLoadPending = 1;
     D_8005946C = 0;
     func_8001B970();
     ArchiveCdDataSync(0);

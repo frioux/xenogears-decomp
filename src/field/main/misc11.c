@@ -595,8 +595,8 @@ void FieldScriptVMHandlerChangeMap(void) {
 }
 
 extern u8 g_SoundEffectBankIndex;
-extern u8 g_GameSelectedSkinIndex;
-extern u8 g_GameSelectedSkinLoadPending;
+extern u8 g_GameEncounterIndex;
+extern u8 g_GameEncounterLoadPending;
 
 void FieldScriptVMHandlerStartBattleWithResumeMap(void) {
     int mapNum;
@@ -608,8 +608,8 @@ void FieldScriptVMHandlerStartBattleWithResumeMap(void) {
     }
 
     g_SoundEffectBankIndex = g_FieldScriptSoundEffectBank;
-    g_GameSelectedSkinIndex = FieldScriptVMGetArgument(1);
-    g_GameSelectedSkinLoadPending = 0;
+    g_GameEncounterIndex = FieldScriptVMGetArgument(1);
+    g_GameEncounterLoadPending = 0;
     g_FieldBattleGate = 0;
     g_FieldScriptBattleGate = 0;
     g_FieldTransitionBusyFlag = 1;
@@ -633,8 +633,8 @@ void FieldScriptVMHandlerStartBattle(void) {
     }
 
     g_SoundEffectBankIndex = g_FieldScriptSoundEffectBank;
-    g_GameSelectedSkinIndex = FieldScriptVMGetArgument(1);
-    g_GameSelectedSkinLoadPending = 0;
+    g_GameEncounterIndex = FieldScriptVMGetArgument(1);
+    g_GameEncounterLoadPending = 0;
     g_FieldBattleGate = 0;
     g_FieldScriptBattleGate = 0;
     g_FieldTransitionBusyFlag = 1;

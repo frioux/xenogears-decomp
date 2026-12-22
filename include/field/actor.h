@@ -476,7 +476,7 @@ typedef struct {
     /* 0x10 */ undefined8 unk10[0x10];
 } FieldActorModelScript; // Size: 0x20
 
-// Built by func_800303C8, which saves the part's arrays before repacking its
+// Built by ModelPartCreatePose, which saves the part's arrays before repacking its
 // vertices and normals; the field side reads pCallback's return value through
 // ActorData::pScriptWorkWords (FieldPopActorScriptWorkWord).
 typedef struct {

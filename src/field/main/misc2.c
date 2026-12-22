@@ -1006,15 +1006,15 @@ void FieldPollControllers(void) {
 
 // Composes every actor's model matrix (and its sprite's parent matrix), then
 // submits the models that are on screen.
-extern s32 g_BattleEmittedPacketCount;
-extern s32 g_BattleFramePolyCount;
+extern s32 g_ModelEmittedPacketCount;
+extern s32 g_ModelPolyCount;
 extern s32 g_ModelRenderTestFlags;
 extern void LibGearGetJointMatrix(MATRIX* pMatrix, MATRIX* pOut, int index, int jointIndex);
 extern void ModelUpdatePartPose(void* pPose);
 extern s32 FieldActorModelIsOnScreen(FieldActorModelData* pModel);
 extern void ModelRenderPacket(void* pPart, void* pPacket, u_long* pOT, int flags);
-extern void func_80030B14(MATRIX* pMatrix);
-extern void func_80030C40(s32 x, s32 y, s32 z);
+extern void ModelSetLightMatrix(MATRIX* pMatrix);
+extern void ModelSetBackColor12(s32 x, s32 y, s32 z);
 
 void FieldRenderModels(void) {
     SVECTOR rotation;
@@ -1028,8 +1028,8 @@ void FieldRenderModels(void) {
     FieldActorModelData* pModel;
     int i;
 
-    g_BattleEmittedPacketCount = 0;
-    g_BattleFramePolyCount = 0;
+    g_ModelEmittedPacketCount = 0;
+    g_ModelPolyCount = 0;
     if (g_FieldFogEnabled != 0) {
         SetNearColor(g_FieldFogNearR, g_FieldFogNearG, g_FieldFogNearB);
         SetFarColor(g_FieldFogFarR, g_FieldFogFarG, g_FieldFogFarB);
@@ -1144,8 +1144,8 @@ void FieldRenderModels(void) {
         if (pModel->renderMode == 1) {
             localMatrix = modelMatrix;
             ScaleMatrix(&localMatrix, &halfScale);
-            func_80030B14(&localMatrix);
-            func_80030C40(g_FieldWorld.ambientR, g_FieldWorld.ambientG, g_FieldWorld.ambientB);
+            ModelSetLightMatrix(&localMatrix);
+            ModelSetBackColor12(g_FieldWorld.ambientR, g_FieldWorld.ambientG, g_FieldWorld.ambientB);
         }
         g_ModelRenderTestFlags = 0;
         if (!(g_FieldActors[i].status & 0x20)) {

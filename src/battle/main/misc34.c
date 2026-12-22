@@ -266,7 +266,7 @@ void BattleTickCountersAndFreeExtraActor(void) {
 }
 extern int ArchiveDecodeAlignedSize(u32 entryIndex);
 extern s32 ArchiveReadFileToBuffer(s32 index, u8* pBuffer, u32 arg2, u32 flags);
-extern int func_8002DDE4(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
+extern int ModelLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
 
 void BattleLoadPendingImage(void) {
     void *pBuffer;
@@ -277,7 +277,7 @@ void BattleLoadPendingImage(void) {
         pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(1), 0);
         ArchiveReadFileToBuffer(1, pBuffer, 0, 0x80);
         BattleWaitArchiveSync();
-        func_8002DDE4(pBuffer, 0, 0, 0, 0, 0, 0);
+        ModelLoadImageList(pBuffer, 0, 0, 0, 0, 0, 0);
         BattleRunFrame();
         HeapFree(pBuffer);
         g_BattleImageLoadPending = 0;

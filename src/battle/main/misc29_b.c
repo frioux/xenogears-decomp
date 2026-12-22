@@ -80,7 +80,7 @@ extern int *g_BattleStageStreamFile;
 extern int ArchiveReadFileToBuffer(s32 fileIndex, void *pBuffer, u32 arg2, u32 arg3);
 extern int ArchiveDecodeAlignedSize(s32 fileIndex);
 extern int *ArchiveAllocStreamFile(int numEntries, int allocMode);
-extern int func_80029EB0(int index, u32* pStreamFile, int channel, int unused, u16 arg4, u16 arg5, u16 arg6, u16 arg7, u16 arg8, u16 arg9);
+extern int ArchiveStartImageStream(int index, u32* pStreamFile, int channel, int unused, u16 arg4, u16 arg5, u16 arg6, u16 arg7, u16 arg8, u16 arg9);
 
 void BattleLoadStageActorArchive(s32 stage) {
     RECT rect;
@@ -137,7 +137,7 @@ void BattleLoadStageActorArchive(s32 stage) {
     }
     g_BattleStageStreamFile = ArchiveAllocStreamFile(8, 0);
     if (ArchiveDecodeAlignedSize(streamIndex) >= 0x11) {
-        func_80029EB0(streamIndex, g_BattleStageStreamFile, 0, 0, 0, 0, 0, 0, 0, 0);
+        ArchiveStartImageStream(streamIndex, g_BattleStageStreamFile, 0, 0, 0, 0, 0, 0, 0, 0);
     }
     BattleWaitArchiveSync();
     DrawSync(0);

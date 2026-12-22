@@ -435,8 +435,8 @@ extern u16 g_C1ButtonStateReleased;
 extern u16 g_C1ButtonStatePressedOnce;
 extern s32 g_SoundAudioManager;
 extern u8 g_BattleRequestedMode;
-extern u8 D_8005061E;
-extern u8 D_8005061F;
+extern u8 g_BattlingRequestedStartEntry0;
+extern u8 g_BattlingRequestedStartEntry1;
 extern u8 g_BattleRequestedMatchCount;
 extern u8 g_BattleRequestedDifficultyLevel;
 extern s32 g_BattleStartEntry0;
@@ -490,7 +490,7 @@ extern void BattleReloadSlotEntries(void);
 extern void BattleUpdateTextWindow(void);
 extern void ControllerMergeStates(void);
 extern void func_8008BC04(void);
-extern void func_80034888(void* pString, void* pOt, s32 arg);
+extern void SystemStringUpdateAndDraw(void* pString, void* pOt, s32 arg);
 extern void BattleUpdateFight(void* pActor1, void* pActor0);
 extern void BattleOrbitCameraAroundCombatants(void* pActor1, void* pActor0);
 extern void BattleUpdateReplay(void* pActor1, void* pActor0);
@@ -875,8 +875,8 @@ reinit:
     g_BattleOptionBytes.matchCount = g_BattleRequestedMatchCount;
     g_BattleTransitionFlag = 0;
     BattleFreeSpriteArchive();
-    g_BattleStartEntry0 = D_8005061E;
-    g_BattleStartEntry1 = D_8005061F;
+    g_BattleStartEntry0 = g_BattlingRequestedStartEntry0;
+    g_BattleStartEntry1 = g_BattlingRequestedStartEntry1;
     g_BattleOptionBytes.player1ComControlled = 0;
     switch (g_BattleRequestedMode) {
     case 0:
@@ -1002,7 +1002,7 @@ newRound:
         g_BattleFloorOutlineArc = 0;
         g_BattleSavedScreenMode = g_BattleScreenMode;
         BattleUpdateEffectTimer();
-        func_80034888(g_BattleMessageWindow, g_BattleRootOrderingTable, g_BattleDrawBufferIndex);
+        SystemStringUpdateAndDraw(g_BattleMessageWindow, g_BattleRootOrderingTable, g_BattleDrawBufferIndex);
         switch (g_BattleSavedScreenMode) {
         case 1:
             BattleUpdateFight(&g_BattleActor1, &g_BattleActor0);

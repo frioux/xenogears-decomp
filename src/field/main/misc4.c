@@ -336,8 +336,8 @@ void FieldEnterScene(void) {
 #define FIELD_ENCOUNTER_COUNT 16
 
 extern u_char g_FieldEncounterWeights[]; // per-formation selection weight
-extern u_char g_GameSelectedSkinIndex;
-extern u_char g_GameSelectedSkinLoadPending;
+extern u_char g_GameEncounterIndex;
+extern u_char g_GameEncounterLoadPending;
 extern void FieldScheduleRandomEncounters(void);
 extern void LoadGameStateOverlay(int);
 extern void func_80281204(int);
@@ -414,8 +414,8 @@ foundSlot:
     if (nSum == 0) {
         return;
     }
-    g_GameSelectedSkinIndex = i;
-    g_GameSelectedSkinLoadPending = 0;
+    g_GameEncounterIndex = i;
+    g_GameEncounterLoadPending = 0;
     g_FieldPendingWdsBankIndex = g_FieldEncounterWdsBankIndices[i];
     if (g_FieldSuppressStateChange == 0) {
         LoadGameStateOverlay(2);

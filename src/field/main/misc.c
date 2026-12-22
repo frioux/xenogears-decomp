@@ -306,8 +306,8 @@ extern s32 g_GameWdsBankLoadState;
 extern u8 g_BattleTransitionFlag;
 extern u8 g_BattleRequestedMode;
 // The two entries battling copies to g_BattleStartEntry0/1
-extern u8 D_8005061E;
-extern u8 D_8005061F;
+extern u8 g_BattlingRequestedStartEntry0;
+extern u8 g_BattlingRequestedStartEntry1;
 extern u8 g_BattleRequestedMatchCount;
 extern u8 g_BattleRequestedDifficultyLevel;
 extern void func_800379B4(int);
@@ -320,8 +320,8 @@ void FieldScriptStartBattling(void) {
         func_800379B4(0);
         g_BattleTransitionFlag = FieldScriptVMGetArgument(1);
         g_BattleRequestedMode = FieldScriptVMGetArgument(3);
-        D_8005061E = FieldScriptVMGetArgument(5);
-        D_8005061F = FieldScriptVMGetArgument(7);
+        g_BattlingRequestedStartEntry0 = FieldScriptVMGetArgument(5);
+        g_BattlingRequestedStartEntry1 = FieldScriptVMGetArgument(7);
         g_BattleRequestedMatchCount = FieldScriptVMGetArgument(9);
         g_BattleRequestedDifficultyLevel = FieldScriptVMGetArgument(0xB);
         g_FieldTransitionBusyFlag = 1;

@@ -64,7 +64,7 @@ typedef struct {
 extern WorldMapMisc16Grid g_WorldMapPrevGridTileIds;
 extern WorldMapMisc16Grid g_WorldMapGridTileIds;
 
-extern WorldMapMisc16TblEntry D_800523F0[];
+extern WorldMapMisc16TblEntry g_SinCosTable[];
 
 void WorldMapComputeClipPlaneVectors(void) {
     OuterProduct0(&g_WorldMapClipPlaneDirXNeg, &g_WorldMapClipPlaneAxisY, &g_WorldMapClipPlaneXZ0);
@@ -558,7 +558,7 @@ void WorldMapDrawTerrainBlock(u32* pSrc, u_long* pOt, POLY_FT3* pPrims, WorldMap
     pPkt = (WorldMapMisc16Pkt*)0x1F800000;
     p = pSrc;
     oi = 8;
-    pTbl = D_800523F0;
+    pTbl = g_SinCosTable;
     col = g_WorldMapWavePhase;
     x = pRect->x;
     y = pRect->y;

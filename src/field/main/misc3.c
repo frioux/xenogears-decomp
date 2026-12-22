@@ -20,8 +20,8 @@
 
 extern void ArchiveCdDataSync(int mode);
 
-extern void func_80030A30(int index, FieldLight* pLight);
-extern void func_80030B14(MATRIX* pMatrix);
+extern void ModelSetDirectionalLight(int index, FieldLight* pLight);
+extern void ModelSetLightMatrix(MATRIX* pMatrix);
 
 // Aims the camera and loads the map's three lights and ambient colour from pData.
 // The camera vectors g_CameraEye, g_CameraAt and g_CameraUp sit just below the scene.
@@ -45,7 +45,7 @@ void FieldInitCameraAndLights(s16* pData) {
     g_FieldWorld.lights[0].g = (u16)*pData++ << 3;
     g_FieldWorld.lights[0].b = (u16)*pData++ << 3;
     pData++;
-    func_80030A30(0, &g_FieldWorld.lights[0]);
+    ModelSetDirectionalLight(0, &g_FieldWorld.lights[0]);
 
     g_FieldWorld.lights[1].vx = *pData++;
     g_FieldWorld.lights[1].vy = *pData++;
@@ -55,7 +55,7 @@ void FieldInitCameraAndLights(s16* pData) {
     g_FieldWorld.lights[1].g = (u16)*pData++ << 3;
     g_FieldWorld.lights[1].b = (u16)*pData++ << 3;
     pData++;
-    func_80030A30(1, &g_FieldWorld.lights[1]);
+    ModelSetDirectionalLight(1, &g_FieldWorld.lights[1]);
 
     g_FieldWorld.lights[2].vx = *pData++;
     g_FieldWorld.lights[2].vy = *pData++;
@@ -67,7 +67,7 @@ void FieldInitCameraAndLights(s16* pData) {
     pData++;
     g_FieldWorld.lights[1] = g_FieldWorld.lights[0];
     g_FieldWorld.lights[2] = g_FieldWorld.lights[0];
-    func_80030A30(2, &g_FieldWorld.lights[2]);
+    ModelSetDirectionalLight(2, &g_FieldWorld.lights[2]);
 
     g_FieldWorld.ambientR = (u16)pData[0] << 4;
     g_FieldWorld.ambientG = (u16)pData[1] << 4;
@@ -76,7 +76,7 @@ void FieldInitCameraAndLights(s16* pData) {
     SetRotMatrix(&g_Scene.viewMatrix);
     SetTransMatrix(&g_Scene.viewMatrix);
     RotTrans(&g_Scene.worldTranslation, &g_Scene.worldToScreenMatrix.t, &flag);
-    func_80030B14(&g_Scene.worldToScreenMatrix);
+    ModelSetLightMatrix(&g_Scene.worldToScreenMatrix);
     SetRotMatrix(&g_Scene.worldToScreenMatrix);
     SetTransMatrix(&g_Scene.worldToScreenMatrix);
 }
@@ -208,7 +208,7 @@ void FieldLoadTIMWithClut(u_long *pTimData, short x, short y, short clutX, short
 extern s32 g_GameSceneMapNum;
 
 extern int* ArchiveAllocStreamFile(int numEntries, int allocMode);
-extern void func_80029EB0(int, int*, int, int, short, short, short, short, short, short);
+extern void ArchiveStartImageStream(int, int*, int, int, short, short, short, short, short, short);
 
 void FieldStartMapImageStream(void) {
     int* pStreamFile;
@@ -217,7 +217,7 @@ void FieldStartMapImageStream(void) {
         g_FieldMapImageStreamActive = 1;
         pStreamFile = ArchiveAllocStreamFile(4, 1);
         g_FieldMapImageStream = pStreamFile;
-        func_80029EB0(((g_GameSceneMapNum & 0xFFF) * 2) + 0xB9, pStreamFile, 0, 0, 0, 0, 0, 0, 0, 0);
+        ArchiveStartImageStream(((g_GameSceneMapNum & 0xFFF) * 2) + 0xB9, pStreamFile, 0, 0, 0, 0, 0, 0, 0, 0);
     }
 }
 
@@ -531,7 +531,7 @@ extern void ModelResolvePointers(ModelFileHeader* pModelFile);
 extern void ModelAllocatePackets(ModelPart* pModelPart, void** pPacket1, void** pPacket2);
 extern void ModelInitializePacket(ModelPart* pPart, void* pPacket, s32 packetIndex);
 extern int ModelFileTrimHeapBlock(ModelFileHeader* pModelFile);
-extern void* func_800303C8(ModelPart* pModelPart, s32 arg1);
+extern void* ModelPartCreatePose(ModelPart* pModelPart, s32 arg1);
 
 typedef struct {
     /* 0x0 */ s32 vx;
@@ -745,7 +745,7 @@ void FieldLoad(void) {
                    ((ModelPart*)pModel->pBounds)->unk20[1].modelPacketSize);
             if (g_FieldActors[i].status & 0x2000) {
                 HeapChangeCurrentUser(3, 0);
-                pModel->pScripts = func_800303C8((ModelPart*)pModel->pBounds, 0);
+                pModel->pScripts = ModelPartCreatePose((ModelPart*)pModel->pBounds, 0);
                 HeapChangeCurrentUser(8, 0);
             }
             ModelFileTrimHeapBlock((ModelFileHeader*)pModel->pBounds);

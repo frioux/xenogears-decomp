@@ -147,7 +147,7 @@ extern s32 g_WorldMapInitModeIndex;
 extern s32 g_WorldMapExitFlag;
 extern s32 g_WorldMapMapIndex;
 extern u8 g_GfxSpritesUseBaseMatrix;
-extern u8 g_GameSelectedSkinLoadPending;
+extern u8 g_GameEncounterLoadPending;
 extern u8 g_SoundBankLoadBuffer[];
 extern void* g_SoundPendingAudioManager;
 extern void* g_SoundAudioManager;
@@ -277,7 +277,7 @@ void WorldMapMain(void) {
     case 1:
         LoadGameStateOverlay(2);
         ChangeGameState(2);
-        g_GameSelectedSkinLoadPending = 0;
+        g_GameEncounterLoadPending = 0;
         for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
             g_GameState.savedGearRide[i] = g_GameState.gearRide[i];
         }

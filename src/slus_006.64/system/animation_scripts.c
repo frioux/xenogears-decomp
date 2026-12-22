@@ -8,7 +8,7 @@
 #include "battle/sprite.h"
 
 extern void* LZSSHeapDecompress(void* pCompressedData, int flags);
-extern void func_8002DDE4(void* pImg, int arg1, int x, int y, int arg4, int arg5, int arg6);
+extern void ModelLoadImageList(void* pImg, int arg1, int x, int y, int arg4, int arg5, int arg6);
 extern u8 g_GfxPauseLettersCompressed[];
 // What SpriteUploadScriptImages uploads and where; SpriteAnimScriptExecCommand sets them.
 void* g_SpriteScriptImages;
@@ -19,7 +19,7 @@ void GraphicsDrawPauseLetters(int x, int y) {
     void* pImg;
 
     pImg = LZSSHeapDecompress(g_GfxPauseLettersCompressed, 0);
-    func_8002DDE4(pImg, 1, x, y, 0, 0, 0);
+    ModelLoadImageList(pImg, 1, x, y, 0, 0, 0);
     DrawSync(0);
     HeapFree(pImg);
 }
@@ -29,7 +29,7 @@ void SpriteUploadScriptImages(void) {
 
     pBuffer = HeapAlloc(0x2000, 1);
     SetTempStack(pBuffer + 0x1F00);
-    func_8002DDE4(g_SpriteScriptImages, 1, g_SpriteScriptImagesX, g_SpriteScriptImagesY, 0, 0, 0);
+    ModelLoadImageList(g_SpriteScriptImages, 1, g_SpriteScriptImagesX, g_SpriteScriptImagesY, 0, 0, 0);
     ResetTempStack();
     HeapFree(pBuffer);
 }

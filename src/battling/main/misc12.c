@@ -230,8 +230,8 @@ void BattleInitGraphics(void) {
 
 extern u_long* g_BattleRootOrderingTable;
 extern s32 g_BattlingMainTaskIndex;
-extern s32 g_BattleFramePolyCount;
-extern s32 g_BattleEmittedPacketCount;
+extern s32 g_ModelPolyCount;
+extern s32 g_ModelEmittedPacketCount;
 extern char g_BattleFrameRateFormat[];
 extern void* BattleCreateTask(void* pEntry, u32 arg1, u32 stackTop, s32 size);
 extern void func_8008BB3C(void* pWork);
@@ -259,8 +259,8 @@ void BattleRunMainLoop(void) {
     startTick = g_PlayTimeVBlanks; // never used: prevTick is uninitialised on the first pass
 loop:
     frameNumber = g_BattleFrameCounter;
-    g_BattleFramePolyCount = 0;
-    g_BattleEmittedPacketCount = 0;
+    g_ModelPolyCount = 0;
+    g_ModelEmittedPacketCount = 0;
     drawIndex = (frameNumber + 1) & 1;
     g_BattleDrawBufferIndex = drawIndex;
     g_BattleDisplaySlot = &g_BattleDrawBuffers[frameNumber & 1];
@@ -287,7 +287,7 @@ loop:
         BattleDebugScrollHeapDump();
     }
     if (g_BattleDebugFlags & 1) {
-        FontPrintf("POLYGON:%4d/%4d\n", g_BattleEmittedPacketCount, g_BattleFramePolyCount);
+        FontPrintf("POLYGON:%4d/%4d\n", g_ModelEmittedPacketCount, g_ModelPolyCount);
     }
     if (g_BattleDebugFlags & 2) {
         FontPrintf("CPU/GPU:%4d/%3d\n", cpuTime, g_BattleGpuTime);

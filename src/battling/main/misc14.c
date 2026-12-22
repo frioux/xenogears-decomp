@@ -18,7 +18,7 @@ extern s32 g_BattleShadowColorChanged;
 extern u8 *g_BattleRootOrderingTable;
 extern DRAWENV *g_BattleDrawSlot; // misc12's draw buffer record, which starts with its DRAWENV
 
-extern void func_80030A30(s32 index, void *pLight);
+extern void ModelSetDirectionalLight(s32 index, void *pLight);
 extern u32 GetGp(void);
 extern void func_8008BB3C(void *pCtx);
 
@@ -155,7 +155,7 @@ extern s32 g_BattleMultiplyNodeMatrices;
 // declares them the same way (one global per word, read through .vx).
 extern VECTOR g_BattleViewOrigin;
 extern VECTOR g_BattleViewOriginY;
-extern void func_80030B14(MATRIX* pMatrix);
+extern void ModelSetLightMatrix(MATRIX* pMatrix);
 extern void func_800731F8(MATRIX* pMatrix, SVECTOR* pVector);
 extern void BattleProjectShadowVerts(void* pSource, u8* pVerts);
 
@@ -194,7 +194,7 @@ void BattleUpdateNodeTree(BattleModelNode* pNode) {
             CompMatrix(&pNode->pParent->localMatrix, &pNode->localMatrix, &pNode->localMatrix);
         }
         if (pNode->state == 1 && (*(u32*)pNode->pData & 1) == 0) {
-            func_80030B14(&pNode->worldMatrix);
+            ModelSetLightMatrix(&pNode->worldMatrix);
             gte_SetRotMatrix_gpr(&pNode->localMatrix);
             BattleRenderActorModel(pNode->pData);
         }
@@ -220,9 +220,9 @@ void BattleUpdateNodeTree(BattleModelNode* pNode) {
 }
 
 void BattleSetModelLights(BattleModelNode **pNodes) {
-    func_80030A30(0, pNodes[0]->pData);
-    func_80030A30(1, pNodes[1]->pData);
-    func_80030A30(2, pNodes[2]->pData);
+    ModelSetDirectionalLight(0, pNodes[0]->pData);
+    ModelSetDirectionalLight(1, pNodes[1]->pData);
+    ModelSetDirectionalLight(2, pNodes[2]->pData);
 }
 
 // The per-frame display work of one battle actor group (the pointer the group

@@ -153,8 +153,8 @@ extern s32 *g_SystemStreamedFileData;
 extern u8 *g_BattlePrimPool;
 extern u8 g_SoundBankLoadBuffer[];
 extern u8 g_GameResumeScene;
-extern u8 g_GameSelectedSkinIndex;
-extern u8 g_GameSelectedSkinLoadPending;
+extern u8 g_GameEncounterIndex;
+extern u8 g_GameEncounterLoadPending;
 extern u8 g_GameDiscChangeRequest;
 extern u8 g_SoundEffectBankIndex;
 extern s32 *g_BattleSlotParamTable;
@@ -269,16 +269,16 @@ void BattleRunScene(void) {
     g_BattleAudioManager = pAudioManager;
 
     if (g_GameResumeScene != 0) {
-        g_GameSelectedSkinIndex = g_GameResumeScene - 1;
+        g_GameEncounterIndex = g_GameResumeScene - 1;
         if (g_BattleResumeAudioFadePending != 0) {
             g_BattleResumeAudioFadePending = 0;
             SoundSetAudioManagerVolumeWithFade(pAudioManager, 0x7F, 0x3C);
         }
-        if (g_GameSelectedSkinLoadPending == 0) {
+        if (g_GameEncounterLoadPending == 0) {
             g_GameResumeScene = 0;
         }
     }
-    if (g_GameSelectedSkinLoadPending != 0) {
+    if (g_GameEncounterLoadPending != 0) {
         ArchiveSetIndex(0x10, 2);
         skinBlock1 = BattleAllocHeapBlock(4, 1);
         skinBlock2 = BattleAllocHeapBlock(skinBlock1 + 0x7FE20000, 1);
@@ -289,7 +289,7 @@ void BattleRunScene(void) {
         if (g_GameResumeScene == 0) {
             func_801E0A34();
         } else {
-            g_GameSelectedSkinIndex = g_GameResumeScene - 1;
+            g_GameEncounterIndex = g_GameResumeScene - 1;
             g_GameResumeScene = 0;
         }
     }
@@ -299,7 +299,7 @@ void BattleRunScene(void) {
         ArchiveReadFileToBuffer(6, (void *)0x80280000, 0, 0x80);
         ArchiveCdDataSync(0);
     }
-    memmove(g_BattleSelectedSkinRecord, g_GameEncounterRecords + g_GameSelectedSkinIndex * 0x20, 0x20);
+    memmove(g_BattleSelectedSkinRecord, g_GameEncounterRecords + g_GameEncounterIndex * 0x20, 0x20);
     BattleLoadStage(g_SoundEffectBankIndex);
     BattleUpdateLivingSlotMask();
     display = g_BattleStageDisplayId;
@@ -309,7 +309,7 @@ void BattleRunScene(void) {
     if (g_BattleOverlayEnabled == 0) {
         BattleStartScreenFade(0x14, 2, 0, 0, 0);
     }
-    if (g_GameSelectedSkinLoadPending != 0) {
+    if (g_GameEncounterLoadPending != 0) {
         g_BattleAudioManager = SoundCreateAndPlayAudioManager(g_SoundBankLoadBuffer, 0x7F, 0);
     }
     g_BattleSlotParamTable = g_SystemStreamedFileData;

@@ -171,7 +171,7 @@ extern u_long* g_BattleCurrentOrderingTable;
 extern void* g_pCurModelPacket;
 extern void* g_pCurModelVertices;
 extern void* g_pCurModelOt;
-extern s32 g_BattleFramePolyCount;
+extern s32 g_ModelPolyCount;
 extern void* g_pCurModelPacketNode;
 extern void BattleSubmitShadowPackets(WorkData* pData, void* pPacket, void* pUnk, void* pVertices);
 extern void func_8008C620(VertexIndexSet* pVerts, s16 n);
@@ -227,7 +227,7 @@ void BattleSubmitShadowPackets(WorkData* pData, void* pPacket, void* pOt, void* 
 
     i = pData->nodeCount;
     g_pCurModelPacketNode = pData->pNodes;
-    g_BattleFramePolyCount += pData->polyCount;
+    g_ModelPolyCount += pData->polyCount;
     g_pCurModelPacket = pPacket;
     g_pCurModelOt = pOt;
     g_pCurModelVertices = pVertices;

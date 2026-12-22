@@ -339,7 +339,7 @@ int ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, s32 channel) {
 }
 
 
-int func_80029EB0(int index, u32* pStreamFile, int channel, int unused, u16 type0PlaceMode, u16 type0X, u16 type0Y, u16 type1PlaceMode, u16 type1X, u16 type1Y) {
+int ArchiveStartImageStream(int index, u32* pStreamFile, int channel, int unused, u16 type0PlaceMode, u16 type0X, u16 type0Y, u16 type1PlaceMode, u16 type1X, u16 type1Y) {
     s16 i;
     s16 nClose;
     char* pFilePath;

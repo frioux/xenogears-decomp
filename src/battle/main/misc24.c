@@ -582,7 +582,7 @@ resume:
                         ResolveArchiveEntryPointers(pFile);
                         pActor->pSoundBank2 = (u8 *)pFile;
                         if (pFile->entries[5] != pFile->entries[4]) {
-                            func_8002DDE4(pFile->entries[4], 1, 0x380, 0x100, 1, 0, 0x1D0);
+                            ModelLoadImageList(pFile->entries[4], 1, 0x380, 0x100, 1, 0, 0x1D0);
                         }
                         if (((BattleActorFile *)pActor->pSoundBank2)->entries[2] !=
                                 ((BattleActorFile *)pActor->pSoundBank2)->entries[1] &&
