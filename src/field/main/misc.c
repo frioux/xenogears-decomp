@@ -1611,7 +1611,7 @@ void FieldScriptRunPartyModelRoutine(int characterId) {
                     pFieldActor = g_FieldScriptVMCurFieldActor;
                     pActor = g_FieldScriptVMCurFieldActor->pActorData;
                     g_FieldScriptVMCurActor = pActor;
-                    func_80080A74(i);
+                    FieldResetActor(i);
                     pWriteActor = g_FieldActors[i].pActorData;
                     g_FieldCurActorIndex = i;
                     pWriteActor->scriptInstructionPointer = offset;
@@ -1626,7 +1626,7 @@ void FieldScriptRunPartyModelRoutine(int characterId) {
                         pFieldActor = &g_FieldActors[g_FieldPartyActorIndices[g_FieldPartyModelLoadPartyIndex]];
                         g_FieldScriptVMCurFieldActor = pFieldActor;
                         g_FieldScriptVMCurActor = pFieldActor->pActorData;
-                        func_80080A74(g_FieldPartyActorIndices[g_FieldPartyModelLoadPartyIndex]);
+                        FieldResetActor(g_FieldPartyActorIndices[g_FieldPartyModelLoadPartyIndex]);
                         g_FieldActors[i].pActorData->scriptInstructionPointer = offset;
                         g_FieldCurActorIndex = g_FieldPartyActorIndices[g_FieldPartyModelLoadPartyIndex];
                         g_FieldScriptVMCurActor->scriptInstructionPointer = FieldScriptGetBytecodeOffset(g_FieldPartyActorIndices[g_FieldPartyModelLoadPartyIndex], 0);
@@ -1759,7 +1759,7 @@ void FieldPartyShiftSlotDown(int partyIndex) {
 
 extern FieldActor* g_FieldScriptVMCurFieldActor;
 extern void* g_PartyDataBuffers[];
-extern void func_80080A74(int actorIndex);
+extern void FieldResetActor(int actorIndex);
 
 void FieldPartyRemoveMemberActor(int partyIndex) {
     FieldActor** pFieldActors;
@@ -1784,7 +1784,7 @@ void FieldPartyRemoveMemberActor(int partyIndex) {
     prevScriptPointer = g_FieldScriptVMCurActor->scriptInstructionPointer;
     g_FieldScriptVMCurFieldActor = pFieldActor;
     g_FieldScriptVMCurActor = pFieldActor->pActorData;
-    func_80080A74(g_FieldPartyActorSlots[partyIndex]);
+    FieldResetActor(g_FieldPartyActorSlots[partyIndex]);
 
     characterId = g_FieldPartyActorSlots[partyIndex];
     pFieldActor = &(*pFieldActors)[characterId];

@@ -663,7 +663,7 @@ extern s32 g_FieldCameraPitch;
 extern u_char g_FieldDisableActorRender;
 extern s32 g_FieldActiveActorCount;
 
-extern void func_8008110C(void);
+extern void FieldUpdateActors(void);
 extern void FieldCameraUpdate(void);
 extern void func_80281B00(const char* pName);
 extern void func_800223B0(SpriteData* pSpriteData, s16 direction);
@@ -678,7 +678,7 @@ void FieldUpdateCameraAndActorFacing(void) {
     int targetAngle;
     int updateAngle;
 
-    func_8008110C();
+    FieldUpdateActors();
     RotMatrix(&g_FieldRotationVector, &g_FieldModelRotationMatrix);
     g_FieldModelRotationMatrix.t[0] = g_FieldModelRotationMatrix.t[1] = g_FieldModelRotationMatrix.t[2] = 0;
 
@@ -1995,10 +1995,10 @@ void FieldLoadTIM(u_long* pTimData) {
 }
 
 
-extern s32 g_FieldSpriteUpdateIndex[3];
-extern void func_80084A40(int actorIndex, int y, FieldActor* pActor, ActorData* pData);
+extern s32 g_FieldPartyTrailIndices[3];
+extern void FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pActor, ActorData* pData);
 extern int FieldCharacterIdToPartyId(int characterId);
-extern void func_80081C54(int actorIndex);
+extern void FieldRecordLeaderTrail(int actorIndex);
 
 void FieldSnapPartyToPlayer(void) {
     ActorData* pData;
@@ -2007,7 +2007,7 @@ void FieldSnapPartyToPlayer(void) {
     FieldActor* pActor;
     int partyId;
 
-    func_80084A40(g_PlayerActorIndex,
+    FieldUpdateActorHeight(g_PlayerActorIndex,
                   ((s16*)&g_FieldActors[g_PlayerActorIndex].pActorData->position.vy)[1],
                   &g_FieldActors[g_PlayerActorIndex],
                   g_FieldActors[g_PlayerActorIndex].pActorData);
@@ -2026,7 +2026,7 @@ void FieldSnapPartyToPlayer(void) {
         if (partyId == 0) {
             continue;
         }
-        func_80084A40(i, ((s16*)&g_FieldActors[i].pActorData->position.vy)[1], pActor, pData);
+        FieldUpdateActorHeight(i, ((s16*)&g_FieldActors[i].pActorData->position.vy)[1], pActor, pData);
         pSpriteData->position.x = ((SpriteData*)g_FieldActors[g_PlayerActorIndex].pSpriteData)->position.x;
         pSpriteData->position.y = ((SpriteData*)g_FieldActors[g_PlayerActorIndex].pSpriteData)->position.y;
         pSpriteData->position.z = ((SpriteData*)g_FieldActors[g_PlayerActorIndex].pSpriteData)->position.z;
@@ -2035,11 +2035,11 @@ void FieldSnapPartyToPlayer(void) {
         pActor->transformMatrix.t[2] = g_FieldActors[g_PlayerActorIndex].transformMatrix.t[2];
     }
 
-    g_FieldSpriteUpdateIndex[2] = 0;
-    g_FieldSpriteUpdateIndex[1] = 0;
-    g_FieldSpriteUpdateIndex[0] = 0;
+    g_FieldPartyTrailIndices[2] = 0;
+    g_FieldPartyTrailIndices[1] = 0;
+    g_FieldPartyTrailIndices[0] = 0;
     for (i = 0; i < 32; i++) {
-        func_80081C54(g_PlayerActorIndex);
+        FieldRecordLeaderTrail(g_PlayerActorIndex);
     }
 }
 

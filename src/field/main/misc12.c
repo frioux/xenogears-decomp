@@ -11,7 +11,7 @@
 
 extern s32 g_FieldEntryRoutineFinished; // Is current actor a 2D actor (0) maybe?
 extern s32 g_FieldCurActorIndex;
-extern s32 g_FieldSpriteUpdateIndex[MAX_PARTY_MEMBERS];
+extern s32 g_FieldPartyTrailIndices[MAX_PARTY_MEMBERS];
 extern u16 g_FieldCameraRelativeAngleLUT[];
 extern u16 g_FieldFacingAngleLUT[];
 extern s16 g_FieldCameraDirectionDelta[];
@@ -637,13 +637,13 @@ void FieldScriptVMResetPartyMovement(void) {
 
     g_FieldPlayerWalkForced = 0;
     g_FieldPartyMoveInProgress = 0;
-    g_FieldSpriteUpdateIndex[2] = 0;
-    g_FieldSpriteUpdateIndex[1] = 0;
-    g_FieldSpriteUpdateIndex[0] = 0;
+    g_FieldPartyTrailIndices[2] = 0;
+    g_FieldPartyTrailIndices[1] = 0;
+    g_FieldPartyTrailIndices[0] = 0;
     g_FieldPartyMoveStepRan = 0;
 
     for (i = 0; i < 32; i++) {
-        func_80081C54(g_PlayerActorIndex);
+        FieldRecordLeaderTrail(g_PlayerActorIndex);
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
@@ -679,13 +679,13 @@ void FieldScriptVMMovePartyToLeader(void) {
 void FieldScriptVMResetActorHistory(void) {
     int i;
 
-    g_FieldSpriteUpdateIndex[2] = 0;
-    g_FieldSpriteUpdateIndex[1] = 0;
-    g_FieldSpriteUpdateIndex[0] = 0;
+    g_FieldPartyTrailIndices[2] = 0;
+    g_FieldPartyTrailIndices[1] = 0;
+    g_FieldPartyTrailIndices[0] = 0;
     g_FieldPartyMoveStepRan = 0;
 
     for (i = 0; i < 32; i++) {
-        func_80081C54(g_PlayerActorIndex);
+        FieldRecordLeaderTrail(g_PlayerActorIndex);
     }
 }
 

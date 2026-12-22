@@ -42,7 +42,7 @@ extern u16 g_FieldAlternatePadFacingAngles[];
 // The four shorts at 0x800B2340 are one object (see field/party/stats.c).
 // An array (or struct) member: a store through an actor may change it, so retail stores the
 // actor flag first. misc8 declares it as an array too.
-extern s32 g_FieldSpriteUpdateIndex[];
+extern s32 g_FieldPartyTrailIndices[];
 extern int FieldActorTestMaterialScriptMask(ActorData* pActor);
 extern void FieldUpdateRandomSkinSelection(void);
 
@@ -686,7 +686,7 @@ void FieldScriptVMHandlerCheckActorInteraction(void) {
         confirm:
             if (!FieldActorTestMaterialScriptMask(g_FieldScriptVMCurActor)) {
                 g_FieldScriptVMCurActor->scriptFlags.flags |= 0x800;
-                D_800ADB28 = g_FieldSpriteUpdateIndex[0];
+                D_800ADB28 = g_FieldPartyTrailIndices[0];
             }
             goto buttons;
         talk:
@@ -695,7 +695,7 @@ void FieldScriptVMHandlerCheckActorInteraction(void) {
                 && !FieldActorTestMaterialScriptMask(g_FieldScriptVMCurActor)) {
                 pActor = g_FieldScriptVMCurActor;
                 pActor->scriptFlags.flags |= 0x800;
-                D_800ADB28 = g_FieldSpriteUpdateIndex[0];
+                D_800ADB28 = g_FieldPartyTrailIndices[0];
                 pActor->curAnimationId = 0xFF;
                 g_FieldState.talkRepeatTimer = g_FieldState.talkRepeatFrames;
             }
