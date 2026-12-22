@@ -34,7 +34,7 @@ typedef struct {
     /* 0x6 */ u16 v3;
 } VertexIndexSet; // Size: 0x8
 
-// One entry of the packet list at g_BattlePacketNodeCursor: a flag byte and a count, then
+// One entry of the packet list at g_pCurModelPacketNode: a flag byte and a count, then
 // count 8-byte vertex runs immediately after this 4-byte header.
 typedef struct {
     /* 0x0 */ u8 flags;
@@ -170,9 +170,9 @@ extern u8 g_BattleDrawBufferIndex;
 extern u_long* g_BattleCurrentOrderingTable;
 extern void* g_pCurModelPacket;
 extern void* g_pCurModelVertices;
-extern void* g_BattleCurOrderingTableCursor;
+extern void* g_pCurModelOt;
 extern s32 g_BattleFramePolyCount;
-extern void* g_BattlePacketNodeCursor;
+extern void* g_pCurModelPacketNode;
 extern void BattleSubmitShadowPackets(WorkData* pData, void* pPacket, void* pUnk, void* pVertices);
 extern void func_8008C620(VertexIndexSet* pVerts, s16 n);
 extern void func_800732AC(void* pDst, void* pSrc, s32 n);
@@ -226,20 +226,20 @@ void BattleSubmitShadowPackets(WorkData* pData, void* pPacket, void* pOt, void* 
     PacketNode* pNode;
 
     i = pData->nodeCount;
-    g_BattlePacketNodeCursor = pData->pNodes;
+    g_pCurModelPacketNode = pData->pNodes;
     g_BattleFramePolyCount += pData->polyCount;
     g_pCurModelPacket = pPacket;
-    g_BattleCurOrderingTableCursor = pOt;
+    g_pCurModelOt = pOt;
     g_pCurModelVertices = pVertices;
     while (--i != -1) {
-        pNode = g_BattlePacketNodeCursor;
-        g_BattlePacketNodeCursor = pNode->verts;
+        pNode = g_pCurModelPacketNode;
+        g_pCurModelPacketNode = pNode->verts;
         if (pNode->flags & 8) {
             func_8008C620(pNode->verts, pNode->count);
         } else {
             func_8008C4B0(pNode->verts, pNode->count);
         }
-        g_BattlePacketNodeCursor = (VertexIndexSet*)g_BattlePacketNodeCursor + pNode->count;
+        g_pCurModelPacketNode = (VertexIndexSet*)g_pCurModelPacketNode + pNode->count;
     }
 }
 
@@ -260,7 +260,7 @@ void BattleInitShadowBuffers(BattleShadowBuffers* pBlock, WorkData* pData) {
     pBlock->polyCount = pData->polyCount;
     pBlock->pVertices = pData->pVertices;
     pBlock->pData = pData;
-    g_BattlePacketNodeCursor = pData->pNodes;
+    g_pCurModelPacketNode = pData->pNodes;
     HeapSetCurrentContentType(0x13);
     pShadowVerts = HeapAlloc(pBlock->vertexCount * sizeof(VertexIndexSet), 2);
     i = pBlock->vertexCount;
@@ -274,23 +274,23 @@ void BattleInitShadowBuffers(BattleShadowBuffers* pBlock, WorkData* pData) {
     quadCount = 0;
     i = pData->nodeCount;
     while (--i != -1) {
-        pNode = g_BattlePacketNodeCursor;
-        g_BattlePacketNodeCursor = pNode->verts;
+        pNode = g_pCurModelPacketNode;
+        g_pCurModelPacketNode = pNode->verts;
         if (pNode->flags & 8)
             quadCount += pNode->count;
         else
             triCount += pNode->count;
-        g_BattlePacketNodeCursor = (VertexIndexSet*)g_BattlePacketNodeCursor + pNode->count;
+        g_pCurModelPacketNode = (VertexIndexSet*)g_pCurModelPacketNode + pNode->count;
     }
     i = triCount * sizeof(POLY_F3) + quadCount * sizeof(POLY_F4);
     pPacket = HeapAlloc(i * 2, 2);
     pBlock->pPackets0 = pPacket;
     pBlock->pPackets1 = pPacket + i;
     j = pData->nodeCount;
-    g_BattlePacketNodeCursor = pData->pNodes;
+    g_pCurModelPacketNode = pData->pNodes;
     while (--j != -1) {
-        pNode = g_BattlePacketNodeCursor;
-        g_BattlePacketNodeCursor = pNode->verts;
+        pNode = g_pCurModelPacketNode;
+        g_pCurModelPacketNode = pNode->verts;
         if (pNode->flags & 8) {
             n = pNode->count;
             while (--n != -1) {
@@ -308,7 +308,7 @@ void BattleInitShadowBuffers(BattleShadowBuffers* pBlock, WorkData* pData) {
                 pPacket += sizeof(POLY_F3);
             }
         }
-        g_BattlePacketNodeCursor = (VertexIndexSet*)g_BattlePacketNodeCursor + pNode->count;
+        g_pCurModelPacketNode = (VertexIndexSet*)g_pCurModelPacketNode + pNode->count;
     }
     func_800732AC(pBlock->pPackets1, pBlock->pPackets0, i);
 }

@@ -23,7 +23,7 @@ extern u_char g_BuiltinArchiveTable[];
 extern u_char g_BuiltinArchiveHeader[];
 
 extern void ControllerUpdate(void);
-extern int ModelGetHeapStart(void);
+extern int SystemGetHeapStart(void);
 extern void SoundGetPendingSpuCommandType(int);
 extern void SystemResetGlobalState(void);
 extern void GameStartSelectedSkinLoad(void);
@@ -72,7 +72,7 @@ void MainSystemInit(void) {
     StartCARD();
     _bu_init();
     VSyncCallback(ControllerUpdate);
-    HeapInit((void*)ModelGetHeapStart(), 0x801FC000);
+    HeapInit((void*)SystemGetHeapStart(), 0x801FC000);
     SpuInit();
     ArchiveInit(g_BuiltinArchiveTable, g_BuiltinArchiveHeader, g_DebugTable);
     SoundInitialize(0);
