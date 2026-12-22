@@ -5,30 +5,30 @@
 #include "battle/state.h"
 
 typedef struct {
-    /* 0x0 */ u8 unk0;
-    /* 0x1 */ u8 unk1[3];
+    /* 0x0 */ u8 flag; // the byte of the slot's script flags the symbol starts at
+    /* 0x1 */ u8 pad1[3];
 } BattleStatusEntry; // Size: 0x4
 
 // One 0x170-byte row of the per-slot tables (BattleTableEntry in
 // include/battle/actor.h); only the words src/battle/main/misc1 reads are named.
 typedef struct {
     /* 0x000 */ u16 flags; // 0xC000 = the slot's action is nullified, 0x8000 selects which half
-    /* 0x002 */ u16 unk02;
-    /* 0x004 */ u16 unk04; // 0x1000: the slot has a pending slot-action
+    /* 0x002 */ u16 maxHp; // through g_BattleSlotEntriesBase, where flags is the hp beside it
+    /* 0x004 */ u16 activeEffectFlags2; // 0x1000 stops the slot's countdown
     /* 0x006 */ u8 unk06[2];
-    /* 0x008 */ u16 unk08; // the 0x8000 bit of this pair with unk0A doubles the countdown step
-    /* 0x00A */ u16 unk0A;
+    /* 0x008 */ u16 activeEffectFlags3; // 0x8000 in this or the accessory word doubles the countdown step
+    /* 0x00A */ u16 accessoryEffectFlags3;
     /* 0x00C */ u8 unk0C[0x7C];
-    /* 0x088 */ u32 effectFlags4Pair; // activeEffectFlags4 and accessoryEffectFlags4 as one word
+    /* 0x088 */ u32 gearHp; // the gear's hp (BattleSlotState.hp)
     /* 0x08C */ u8 unk8C[0x18];
-    /* 0x0A4 */ u16 stateFlags; // the first word of the row's BattleSlotState, 0xC000 as above
+    /* 0x0A4 */ u16 gearEffectFlags1; // BattleSlotState.activeEffectFlags1, 0xC000 as above
     /* 0x0A6 */ u8 unkA6[0x12];
     // The hp pair in 1/256ths that the display value ratios are taken of, as in
     // misc8.c's BattleSlotEntry.
     /* 0x0B8 */ s32 scaledHp;
     /* 0x0BC */ s32 scaledMaxHp;
     /* 0x0C0 */ u8 unkC0[0x20];
-    /* 0x0E0 */ u8 unkE0; // counted down while flags has 0x2000; the flag clears when it reaches 0
+    /* 0x0E0 */ u8 holdTimer; // counted down instead of the countdown while flags has 0x2000; the flag clears at 0
     /* 0x0E1 */ u8 unkE1[0x8F];
 } BattleSlotRow; // Size: 0x170
 
@@ -57,7 +57,7 @@ typedef struct {
     /* 0x2DA */ u8 count; // queued commands
     /* 0x2DB */ u8 commandFinished; // 0 while a queued command runs
     /* 0x2DC */ u8 unk2DC[0xE];
-    /* 0x2EA */ u8 unk2EA; // while set, func_80071B94 counts the battle clock up when it starts the slot's actor
+    /* 0x2EA */ u8 advanceClock; // while set, func_80071B94 counts the battle clock up when it starts the slot's actor
     /* 0x2EB */ u8 charRedrawFlags[3]; // per party slot: copied into BattleWork.slotMarks
 } BattleCommandQueueState; // Size: 0x2F8
 
@@ -121,8 +121,8 @@ extern u8 g_BattleCommandTiles;
 extern void BattleResetActorStatDisplay(u8);
 extern void func_80071B94(u8);
 extern s32 BattleSelectActionRow(); // called without a prototype, so as returning int
-extern void BattleSetSlotFlagB4(u8 arg0);
-extern void BattleClearSlotFlagB4(u8 arg0);
+extern void BattleSetSlotFlagB4(u8 slot);
+extern void BattleClearSlotFlagB4(u8 slot);
 extern s32 SystemRenderStringEntry(u8 *, void *, s32, s32);
 extern void BattleLoadImageAndSync(RECT *, u_long *);
 extern void BattleClearSlotCurveState(void);
@@ -234,11 +234,11 @@ extern u8 g_BattleSelectedSkinRecord[];
 extern u8 D_8006F9DD;
 extern u8 g_GameSkinRecords[];
 
-// What the battle reset copies a character's two limit words into: one 4-byte
+// What the battle reset copies a character's two condition masks into: one 4-byte
 // pair per party slot.
 typedef struct {
-    /* 0x0 */ u16 unk0;
-    /* 0x2 */ u16 unk2;
+    /* 0x0 */ u16 commandMask;
+    /* 0x2 */ u16 characterConditionMask;
 } BattleSlotLimits; // Size: 0x4
 
 extern BattleSlotLimits g_BattlePartyConditionMasks[3];
@@ -282,9 +282,9 @@ void BattleLoadOverlay(void) {
     }
 }
 
-void BattleSetOverlayArg(u8 arg0) {
+void BattleSetOverlayArg(u8 overlayArg) {
     if (g_BattleOverlayEnabled != 0) {
-        func_801E879C(arg0);
+        func_801E879C(overlayArg);
     }
 }
 
@@ -412,8 +412,8 @@ void BattleRunScene(void) {
 
     for (i = 0; i < 3; i++) {
         if (g_BattleActorCharIds[i] != 0x7F) {
-            g_BattlePartyConditionMasks[i].unk0 = g_GameState.conditionRows[g_BattleActorCharIds[i]].commandMask;
-            g_BattlePartyConditionMasks[i].unk2 = g_GameState.conditionRows[g_BattleActorCharIds[i]].characterConditionMask;
+            g_BattlePartyConditionMasks[i].commandMask = g_GameState.conditionRows[g_BattleActorCharIds[i]].commandMask;
+            g_BattlePartyConditionMasks[i].characterConditionMask = g_GameState.conditionRows[g_BattleActorCharIds[i]].characterConditionMask;
         }
     }
 
@@ -513,8 +513,8 @@ s32 BattleUpdateFrame(void) {
 }
 
 void BattleTickSlotCountdowns(void) {
-    u16 v;
-    s32 dec;
+    u16 toggle;
+    s32 step;
     s32 i;
 
     if (g_BattleCountdownsEnabled == 0) {
@@ -527,32 +527,32 @@ void BattleTickSlotCountdowns(void) {
         if (g_BattleActorCountdownState[i] != 0) {
             continue;
         }
-        dec = 1;
-        if ((g_BattleSlotEntries[i].unk08 | g_BattleSlotEntries[i].unk0A) & 0x8000) {
-            dec = 2;
+        step = 1;
+        if ((g_BattleSlotEntries[i].activeEffectFlags3 | g_BattleSlotEntries[i].accessoryEffectFlags3) & 0x8000) {
+            step = 2;
         }
         if (g_BattleSlotEntries[i].flags & 0x1000) {
-            v = g_BattleSlotCountdownToggles[i] ^ 1;
-            g_BattleSlotCountdownToggles[i] = v;
-            if (v != 0) {
+            toggle = g_BattleSlotCountdownToggles[i] ^ 1;
+            g_BattleSlotCountdownToggles[i] = toggle;
+            if (toggle != 0) {
                 continue;
             }
         }
         if (g_BattleSlotEntries[i].flags & 0x2000) {
-            if ((g_BattleSlotEntries[i].unkE0 -= dec) != 0) {
+            if ((g_BattleSlotEntries[i].holdTimer -= step) != 0) {
                 continue;
             }
-            g_BattleSlotEntries[i].unkE0 = 0;
+            g_BattleSlotEntries[i].holdTimer = 0;
             g_BattleSlotEntries[i].flags &= 0xDFFF;
             continue;
         }
         if (g_BattleSlotEntries[i].flags & 0x80) {
             continue;
         }
-        if (g_BattleSlotEntries[i].unk04 & 0x1000) {
+        if (g_BattleSlotEntries[i].activeEffectFlags2 & 0x1000) {
             continue;
         }
-        g_BattleSlotCountdownTimers[i] -= dec;
+        g_BattleSlotCountdownTimers[i] -= step;
         if ((s16)g_BattleSlotCountdownTimers[i] > 0) {
             continue;
         }
@@ -573,12 +573,12 @@ void BattleResetActorCountdown(void) {
 }
 
 void BattleShowWaitSkipText(void) {
-    u8 *pEntry;
+    u8 *pString;
     s32 i;
 
     if (g_BattleWaitSkipFlag != 0 && (g_BattleActionSlotMask & g_BattleSlotFlag8000Mask) == 0) {
-        pEntry = GetStringEntry(g_BattleSkipStringBank, g_BattleWaitSkipFlag);
-        D_800D39C6 = SystemRenderStringEntry(pEntry, D_800D39C0[0], BATTLE_TEXT_SLOT_BUFFER_SIZE, 1);
+        pString = GetStringEntry(g_BattleSkipStringBank, g_BattleWaitSkipFlag);
+        D_800D39C6 = SystemRenderStringEntry(pString, D_800D39C0[0], BATTLE_TEXT_SLOT_BUFFER_SIZE, 1);
         LoadImage((RECT *)&D_800D39C0[-2], D_800D39C0[0]);
         for (i = BATTLE_SKIP_WAIT_FRAMES; i != 0; i--) {
             BattleUpdateFrame();
@@ -647,15 +647,15 @@ typedef struct {
 
 // Sets up the turn of the queued slot: its stat quad or script state, its action
 // scripts, then the target lists and slot state for the next command.
-void func_80071B94(u8 arg0) {
-    u8 *pClear;
-    u8 *pFlags;
+void func_80071B94(u8 commandsPrepared) {
+    u8 *pByte;
+    u8 *pSkipFlag;
     s32 i;
     s32 offset;
 
     g_BattleTextSlotCount = 1;
-    pFlags = g_BattleWaitSkipFlag_bytes;
-    *pFlags = 0;
+    pSkipFlag = g_BattleWaitSkipFlag_bytes;
+    *pSkipFlag = 0;
     if (g_BattleCommandQueue->actorIndex == 0) {
         return;
     }
@@ -666,15 +666,15 @@ void func_80071B94(u8 arg0) {
     g_BattleSpriteColorTaskSlot = g_BattleCommandQueue->actorIndex;
     g_BattleCommandQueue->count = 0;
     g_BattleCommandQueue->commandFinished = 0;
-    for (i = 4, pClear = pFlags - 7; i >= 0; i--) {
-        *pClear-- = 0;
+    for (i = 4, pByte = pSkipFlag - 7; i >= 0; i--) {
+        *pByte-- = 0;
     }
     g_BattleActionSlotMask = 0;
     BattleDecrementSlotConditionTimers(g_BattleCommandQueue->actorIndex);
     if (g_BattleCommandQueue->actorIndex >= 3) {
-        if (arg0 == 0) {
+        if (commandsPrepared == 0) {
             BattleScriptResetActorState(g_BattleCommandQueue->actorIndex,
-                g_BattleSlotEntries[g_BattleCommandQueue->actorIndex].unk04 & 0x2000);
+                g_BattleSlotEntries[g_BattleCommandQueue->actorIndex].activeEffectFlags2 & 0x2000);
             if ((D_800C3EB7[g_BattleCommandQueue->actorIndex][0] & 0x80) == 0 &&
                 (D_800CCD1C[g_BattleCommandQueue->actorIndex].flags & 0x400) == 0) {
                 g_BattleDisplayState->textSlotStringDrawn = 1;
@@ -686,7 +686,7 @@ void func_80071B94(u8 arg0) {
             }
         }
         if ((g_BattleSlotEntries[g_BattleCommandQueue->actorIndex].flags & 0x2080) == 0 &&
-            (g_BattleSlotEntries[g_BattleCommandQueue->actorIndex].unk04 & 0x1000) == 0) {
+            (g_BattleSlotEntries[g_BattleCommandQueue->actorIndex].activeEffectFlags2 & 0x1000) == 0) {
             func_80079778(g_BattleCommandQueue->actorIndex);
             BattleClearAllSlotFlagB4();
             BattleShowWaitSkipText();
@@ -696,20 +696,20 @@ void func_80071B94(u8 arg0) {
         BattleSetOverlayArg(0);
     } else {
         for (i = 7; i >= 0; i--) {
-            D_800C3D1A[i].unk0 = 0;
+            D_800C3D1A[i].flag = 0;
         }
         setXYWH(&((BattleDrawWorkBlock *)g_BattleGraphicsWork)->polys[g_BattlePrimStartIndex[0]],
             g_BattleCommandQueue->actorIndex * 0x60 + (g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + g_BattleCommandQueue->actorIndex] + 0x10), 8, 0x18, 0x18);
         ((BattleDrawWorkBlock *)g_BattleGraphicsWork)->context = g_BattlePrimStartIndex[0];
         ((BattleDrawWorkBlock *)g_BattleGraphicsWork)->visible = 1;
         if ((g_BattleSlotEntries[g_BattleCommandQueue->actorIndex].flags & 0x2080) == 0 &&
-            (g_BattleSlotEntries[g_BattleCommandQueue->actorIndex].unk04 & 0x1000) == 0) {
-            if ((g_BattleSlotEntries[g_BattleCommandQueue->actorIndex].unk04 & 0x2000) == 0) {
+            (g_BattleSlotEntries[g_BattleCommandQueue->actorIndex].activeEffectFlags2 & 0x1000) == 0) {
+            if ((g_BattleSlotEntries[g_BattleCommandQueue->actorIndex].activeEffectFlags2 & 0x2000) == 0) {
                 func_80080160(g_BattleCommandQueue->actorIndex);
             } else {
                 func_80080C94(g_BattleCommandQueue->actorIndex);
             }
-            if (g_BattleCommandQueue->unk2EA != 0) {
+            if (g_BattleCommandQueue->advanceClock != 0) {
                 g_BattleClock++;
             }
             D_800D36C0 = g_BattleCommandQueue->actorIndex;
@@ -722,7 +722,7 @@ void func_80071B94(u8 arg0) {
         BattleSetOverlayArg(0);
         for (i = 0; i < 8; i++) {
             if (BattleMaskHasSlotBit(g_BattleActionSlotMask, (u8)(i + 3)) != 0) {
-                D_800C3D1A[i].unk0 = 1;
+                D_800C3D1A[i].flag = 1;
             }
         }
         BattleRunActiveSlotScripts();
@@ -766,18 +766,18 @@ void BattleApplyCommandCellFlags(void) {
 
 void BattleResetActorCommandSlots(void) {
     u8 *pBuf;
-    u8 *p;
+    u8 *pByte;
     u8 *pEnd;
     s32 i;
     s32 j;
 
     for (i = 3; i < 0xB; i++) {
         if (BattleMaskHasSlotBit(g_BattlePendingSlotMask, i) != 0) {
-            p = pBuf;
-            pEnd = p + 0x100;
+            pByte = pBuf;
+            pEnd = pByte + 0x100;
             do {
-                *p++ = 0;
-            } while (p < pEnd);
+                *pByte++ = 0;
+            } while (pByte < pEnd);
             for (j = 0; j < BATTLE_COMMAND_RECORD_COUNT; j++) {
                 g_BattleCommandRecords[j].command = 0xFF;
             }
@@ -790,8 +790,8 @@ void BattleResetActorCommandSlots(void) {
 }
 
 void func_800723E0(void) {
-    u8 *pCurrent;
-    s32 targetSlot;
+    u8 *pScanCursor;
+    s32 readySlot;
     s32 i;
     s32 count;
     s32 ready;
@@ -806,15 +806,15 @@ void func_800723E0(void) {
             g_BattleCommandQueue->actorIndex = 0;
             // the first ready slot from where the last scan stopped, going round once
             i = g_BattleTargetScan[0];
-            pCurrent = g_BattleTargetScan;
+            pScanCursor = g_BattleTargetScan;
             ready = 1;
             count = 0xB;
             do {
-                targetSlot = D_800D2DD8[i];
-                if (g_BattleActorCountdownState[targetSlot] == ready) {
-                    g_BattleCommandQueue->actorIndex = targetSlot + 1;
-                    if ((*pCurrent = i + 1) == count) {
-                        *pCurrent = 0;
+                readySlot = D_800D2DD8[i];
+                if (g_BattleActorCountdownState[readySlot] == ready) {
+                    g_BattleCommandQueue->actorIndex = readySlot + 1;
+                    if ((*pScanCursor = i + 1) == count) {
+                        *pScanCursor = 0;
                         break;
                     }
                 }
@@ -822,7 +822,7 @@ void func_800723E0(void) {
                 if (i == count) {
                     i = 0;
                 }
-            } while (i != *pCurrent);
+            } while (i != *pScanCursor);
         }
         func_80071B94(0);
     } else {
@@ -862,18 +862,18 @@ void func_8007252C(void) {
                     g_BattleSlotEntriesBase[i].flags = 0;
                     g_BattleActorCountdownState[i] = 0xFF;
                 }
-            } else if (D_800C3EB7[i][0] == 0 && D_800C3D1B[i - 3].unk0 == 0) {
+            } else if (D_800C3EB7[i][0] == 0 && D_800C3D1B[i - 3].flag == 0) {
                 g_BattleStateFlags |= BattleSlotBitMask(i);
             }
         } else {
-            if ((g_BattleSlotEntries[i].stateFlags & 0xC000) != 0) {
+            if ((g_BattleSlotEntries[i].gearEffectFlags1 & 0xC000) != 0) {
                 if (BattleMaskHasSlotBit(g_BattleActorSlotDoneMask, i) != 0) {
                     g_BattleStateFlags |= BattleSlotBitMask(i);
                 } else {
-                    g_BattleSlotEntries[i].effectFlags4Pair = 0;
+                    g_BattleSlotEntries[i].gearHp = 0;
                     g_BattleActorCountdownState[i] = 0xFF;
                 }
-            } else if (D_800C3EB7[i][0] == 0 && D_800C3D1B[i - 3].unk0 == 0) {
+            } else if (D_800C3EB7[i][0] == 0 && D_800C3D1B[i - 3].flag == 0) {
                 g_BattleStateFlags |= BattleSlotBitMask(i);
             }
         }
@@ -889,14 +889,14 @@ void func_8007252C(void) {
     }
     mask = g_BattleStateFlags;
     for (i = 0; i < 0xB; i++) {
-        if (BattleMaskHasSlotBit(mask, i) != 0 && (g_BattleSlotEntries[i].unk04 & 0x1000) != 0) {
+        if (BattleMaskHasSlotBit(mask, i) != 0 && (g_BattleSlotEntries[i].activeEffectFlags2 & 0x1000) != 0) {
             mask &= BattleSlotBitMaskInverted(i);
         }
     }
     if (mask == 0) {
         for (i = 0; i < 0xB; i++) {
-            if (BattleMaskHasSlotBit(g_BattleStateFlags, i) != 0 && (g_BattleSlotEntries[i].unk04 & 0x1000) != 0) {
-                g_BattleSlotEntries[i].unk04 &= 0xEFFF;
+            if (BattleMaskHasSlotBit(g_BattleStateFlags, i) != 0 && (g_BattleSlotEntries[i].activeEffectFlags2 & 0x1000) != 0) {
+                g_BattleSlotEntries[i].activeEffectFlags2 &= 0xEFFF;
                 break;
             }
         }
@@ -915,12 +915,12 @@ void BattleAddPrimListToOT(POLY_FT4 *pPrim, s32 count, s32 primStart) {
 
 // Retints every second prim of the run [first, last) of a digit group: yellow
 // when mode is 1, red otherwise.
-void func_80072938(POLY_FT4 *pPrim, s32 first, s32 last, s32 mode) {
+void func_80072938(POLY_FT4 *pPrim, s32 first, s32 last, s32 shadeMode) {
     s32 i;
 
     for (i = first; i < last; i++) {
         SetShadeTex(&pPrim[g_BattlePrimStartIndex[0] + i * 2], 0);
-        if ((mode & 0xFF) != 1) {
+        if ((shadeMode & 0xFF) != 1) {
             setRGB0(&pPrim[g_BattlePrimStartIndex[0] + i * 2], 0x80, 0, 0);
         } else {
             setRGB0(&pPrim[g_BattlePrimStartIndex[0] + i * 2], 0x80, 0x80, 0);
@@ -928,7 +928,7 @@ void func_80072938(POLY_FT4 *pPrim, s32 first, s32 last, s32 mode) {
     }
 }
 
-void BattleRenderActorSplitDigitPanel(s32 slot, u8 arg1) {
+void BattleRenderActorSplitDigitPanel(s32 slot, u8 shadeMode) {
     s32 first;
     s32 i;
     s32 xIndex;
@@ -960,12 +960,12 @@ void BattleRenderActorSplitDigitPanel(s32 slot, u8 arg1) {
             xIndex++;
         }
     }
-    if (arg1 != 0) {
+    if (shadeMode != 0) {
         func_80072938((POLY_FT4 *)(g_BattleGraphicsWork + (slot * 3200 + 0x3A88)), first,
-                      g_BattleDisplayState->statSpriteCount[slot], arg1);
+                      g_BattleDisplayState->statSpriteCount[slot], shadeMode);
     }
 }
-void BattleRenderActorStatDigits(s32 slot, u8 arg1) {
+void BattleRenderActorStatDigits(s32 slot, u8 shadeMode) {
     s32 first;
     s32 i;
 
@@ -979,15 +979,15 @@ void BattleRenderActorStatDigits(s32 slot, u8 arg1) {
                 0x10);
         }
     }
-    if (arg1 != 0) {
+    if (shadeMode != 0) {
         func_80072938((POLY_FT4 *)(g_BattleGraphicsWork + (slot * 3200 + 0x3A88)), first,
-                      g_BattleDisplayState->statSpriteCount[slot], arg1);
+                      g_BattleDisplayState->statSpriteCount[slot], shadeMode);
     }
 }
 
 // Splits the slot's hp, max hp and scaled hp into digit sprite ids and returns
 // the shade mode to draw them in.
-s32 func_80072F38(s32 slot, u8 arg1) {
+s32 func_80072F38(s32 slot, u8 inGear) {
     s16 hp;
     s16 maxHp;
     s32 scaledHp;
@@ -1000,10 +1000,10 @@ s32 func_80072F38(s32 slot, u8 arg1) {
     s32 scaledDigit1;
     s32 scaledDigit2;
     s32 scaledDigit3;
-    s32 result;
+    s32 shadeMode;
     s32 i;
 
-    maxHp = g_BattleSlotEntriesBase[slot].unk02;
+    maxHp = g_BattleSlotEntriesBase[slot].maxHp;
     hp = g_BattleSlotEntriesBase[slot].flags;
     scaledHp = g_BattleSlotEntriesBase[slot].scaledHp;
     scaledMaxHp = g_BattleSlotEntriesBase[slot].scaledMaxHp;
@@ -1018,17 +1018,17 @@ s32 func_80072F38(s32 slot, u8 arg1) {
     // 2 when the slot's value has run well ahead of its maximum, 1 when it is a
     // quarter of the way there, 0 below that; the digit renderers take it as their
     // shade mode.
-    result = 0;
-    if (arg1 != 0) {
+    shadeMode = 0;
+    if (inGear != 0) {
         if (scaledMaxHp / 8 >= scaledHp) {
-            result = 2;
+            shadeMode = 2;
         } else if (scaledMaxHp / 4 >= scaledHp) {
-            result = 1;
+            shadeMode = 1;
         }
     } else if (maxHp / 8 >= hp) {
-        result = 2;
+        shadeMode = 2;
     } else if (maxHp / 4 >= hp) {
-        result = 1;
+        shadeMode = 1;
     }
 
     // Split each value into its digits, leaving the remainder in the global.
@@ -1084,7 +1084,7 @@ s32 func_80072F38(s32 slot, u8 arg1) {
         g_BattleStatDigitSpriteIds[i] = 0xFF;
     }
 
-    return result;
+    return shadeMode;
 }
 
 void BattleRenderActorValueDigits(s32 slot) {

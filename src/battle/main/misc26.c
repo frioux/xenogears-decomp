@@ -190,13 +190,13 @@ typedef struct {
 
 // Current frame published to the rest of the battle code.
 typedef struct {
-    /* 0x0 */ mem_addr unk0;
-    /* 0x4 */ mem_addr unk4;
-    /* 0x8 */ mem_addr unk8;
+    /* 0x0 */ mem_addr parts;
+    /* 0x4 */ mem_addr partCount;
+    /* 0x8 */ mem_addr normals;
     /* 0xC */ mem_addr unkC;
-    /* 0x10 */ mem_addr unk10;
-    /* 0x14 */ s32 unk14;
-    /* 0x18 */ s32 unk18;
+    /* 0x10 */ mem_addr prims;
+    /* 0x14 */ s32 primCount;
+    /* 0x18 */ s32 flags;
 } BattleFrame; // Size: 0x1C
 
 typedef struct {
@@ -208,27 +208,27 @@ typedef struct {
 
 extern BattleFrame D_800C3BD0[];
 
-s32 BattleResolveFramePointers(u8 *p, s32 index) {
+s32 BattleResolveFramePointers(u8 *pData, s32 index) {
     BattleFrameTable *pTable;
     BattleFrame *pSrc;
     BattleFrame *pDst;
 
-    pTable = (BattleFrameTable *)p;
+    pTable = (BattleFrameTable *)pData;
     pSrc = &pTable->frames[index];
     pDst = D_800C3BD0;
     *pDst = *pSrc;
     if ((pTable->flags & 1) == 0) {
-        pDst->unk0 = pDst->unk0 + (mem_addr)pSrc;
-        pDst->unk8 = pDst->unk8 + (mem_addr)pSrc;
-        pDst->unk10 = pDst->unk10 + (mem_addr)pSrc;
+        pDst->parts = pDst->parts + (mem_addr)pSrc;
+        pDst->normals = pDst->normals + (mem_addr)pSrc;
+        pDst->prims = pDst->prims + (mem_addr)pSrc;
     }
     g_BattlePrimCount = 0;
-    g_BattlePrimCursor = (u8 *)pDst->unk10;
-    return pSrc->unk14;
+    g_BattlePrimCursor = (u8 *)pDst->prims;
+    return pSrc->primCount;
 }
 
-u8 *BattleGetFrame(u8 *pBase, s32 n) {
-    return &pBase[n * 0x1C + 0xC];
+u8 *BattleGetFrame(u8 *pBase, s32 index) {
+    return &pBase[index * 0x1C + 0xC];
 }
 
 s32 BattleGetPrimitiveBufferSize(BattleModelFrame *pFrame) {
@@ -1387,9 +1387,9 @@ void BattleDrawScreenFade(WorkListEntry *pEntry) {
     AddPrim(g_GfxCurOT + 2, pMode);
 }
 
-void BattleStartScreenFadeOwnBuffer(s32 a0, s32 a1, u8 a2, u8 a3, u8 a4) {
+void BattleStartScreenFadeOwnBuffer(s32 frames, s32 abr, u8 r, u8 g, u8 b) {
     g_BattleScreenFadeOwnBuffer = 1;
-    BattleStartScreenFade(a0, a1, a2, a3, a4);
+    BattleStartScreenFade(frames, abr, r, g, b);
     g_BattleScreenFadeOwnBuffer = 0;
 }
 
@@ -1464,23 +1464,23 @@ void BattleStepImageTaskValue(void *pArg) {
     BattleImageTask *pTask = pArg;
     void (*pOnFree)(void *);
     s32 timer;
-    s32 n;
-    s32 num;
-    s32 base;
+    s32 remaining;
+    s32 weight;
+    s32 end;
     s32 delta;
 
     timer = pTask->timer;
     if (timer != 0) {
-        n = timer - 1;
-        num = n * 0x20 / pTask->length;
-        pTask->timer = n;
-        base = pTask->end;
-        delta = (base - pTask->start);
+        remaining = timer - 1;
+        weight = remaining * 0x20 / pTask->length;
+        pTask->timer = remaining;
+        end = pTask->end;
+        delta = (end - pTask->start);
         // one statement per step: folding the multiply, the divide and the
         // subtraction together puts each result in a fresh register
-        delta = delta * num;
+        delta = delta * weight;
         delta = delta / 0x20;
-        delta = base - delta;
+        delta = end - delta;
         pTask->current = delta;
     } else if (pTask->current == 0) {
         pOnFree = pTask->timerEntry.onFreeCallback;
@@ -1539,8 +1539,8 @@ void func_800B3CD4(s32 end, s32 length, s32 blendMode, s16 r, s16 g, s16 b) {
     pTask->blendMode = blendMode;
     BattleStepImageTaskValue(pTask);
 }
-// Copies the three actor-slot spawn areas of VRAM to the columns at x = 0x280,
-// 0x240 and 0x200.
+// Copies the 64x256 VRAM areas at x = 0x280, 0x240 and 0x200, y = 0x100, to the three
+// actor-slot spawn positions.
 void func_800B3E04(void) {
     u8 *pBlock;
 

@@ -34,9 +34,9 @@ typedef struct {
     /* 0x002 */ u8 unk02[0x16E];
 } BattleTableEntry; // Size: 0x170
 
-// A 4-byte status entry; only the first byte is read here.
+// One area's occupancy record; only its user count is read here.
 typedef struct {
-    /* 0x0 */ u8 unk0;
+    /* 0x0 */ u8 users;
     /* 0x1 */ u8 unk1[3];
 } BattleStatusEntry; // Size: 0x4
 
@@ -48,132 +48,132 @@ extern BattleStatusEntry g_BattleCharSlotUsage[];
 extern u16 g_BattleStateFlags;
 extern BattleSlotRegs g_BattleSlotRegs[];
 
-s32 BattleWordRegLeImm(u8 **arg0, u8 arg1) {
-    u8 *p = *arg0;
-    u16 value = p[2] | (p[3] << 8);
+s32 BattleWordRegLeImm(u8 **ppCommand, u8 slot) {
+    u8 *pCommand = *ppCommand;
+    u16 value = pCommand[2] | (pCommand[3] << 8);
 
-    return value >= g_BattleSlotRegs[arg1].wordRegs[p[1]];
+    return value >= g_BattleSlotRegs[slot].wordRegs[pCommand[1]];
 }
-s32 BattleByteRegGeImm(u8 **arg0, u8 arg1) {
-    u8 *p = *arg0;
+s32 BattleByteRegGeImm(u8 **ppCommand, u8 slot) {
+    u8 *pCommand = *ppCommand;
 
-    return !(g_BattleSlotRegs[arg1].byteRegs[p[1]] < p[2]);
+    return !(g_BattleSlotRegs[slot].byteRegs[pCommand[1]] < pCommand[2]);
 }
-s32 BattleWordRegGeImm(u8 **arg0, u8 arg1) {
-    u8 *p = *arg0;
-    u16 value = p[2] | (p[3] << 8);
+s32 BattleWordRegGeImm(u8 **ppCommand, u8 slot) {
+    u8 *pCommand = *ppCommand;
+    u16 value = pCommand[2] | (pCommand[3] << 8);
 
-    return g_BattleSlotRegs[arg1].wordRegs[p[1]] >= value;
+    return g_BattleSlotRegs[slot].wordRegs[pCommand[1]] >= value;
 }
-s32 BattleByteRegEqReg(u8 **arg0, u8 arg1) {
-    u8 *p = *arg0;
+s32 BattleByteRegEqReg(u8 **ppCommand, u8 slot) {
+    u8 *pCommand = *ppCommand;
 
-    return g_BattleSlotRegs[arg1].byteRegs[p[1]] == g_BattleSlotRegs[arg1].byteRegs[p[2]];
+    return g_BattleSlotRegs[slot].byteRegs[pCommand[1]] == g_BattleSlotRegs[slot].byteRegs[pCommand[2]];
 }
-s32 BattleWordRegEqReg(u8 **arg0, u8 arg1) {
-    u8 *p = *arg0;
+s32 BattleWordRegEqReg(u8 **ppCommand, u8 slot) {
+    u8 *pCommand = *ppCommand;
 
-    return g_BattleSlotRegs[arg1].wordRegs[p[1]] == g_BattleSlotRegs[arg1].wordRegs[p[2]];
+    return g_BattleSlotRegs[slot].wordRegs[pCommand[1]] == g_BattleSlotRegs[slot].wordRegs[pCommand[2]];
 }
-s32 BattleByteRegLeReg(u8 **arg0, u8 arg1) {
-    u8 *p = *arg0;
+s32 BattleByteRegLeReg(u8 **ppCommand, u8 slot) {
+    u8 *pCommand = *ppCommand;
 
-    return g_BattleSlotRegs[arg1].byteRegs[p[1]] <= g_BattleSlotRegs[arg1].byteRegs[p[2]];
+    return g_BattleSlotRegs[slot].byteRegs[pCommand[1]] <= g_BattleSlotRegs[slot].byteRegs[pCommand[2]];
 }
-s32 BattleWordRegLeReg(u8 **arg0, u8 arg1) {
-    u8 *p = *arg0;
+s32 BattleWordRegLeReg(u8 **ppCommand, u8 slot) {
+    u8 *pCommand = *ppCommand;
 
-    return g_BattleSlotRegs[arg1].wordRegs[p[1]] <= g_BattleSlotRegs[arg1].wordRegs[p[2]];
+    return g_BattleSlotRegs[slot].wordRegs[pCommand[1]] <= g_BattleSlotRegs[slot].wordRegs[pCommand[2]];
 }
-s32 BattleByteRegTestImm(u8 **arg0, u8 arg1) {
-    u8 *p = *arg0;
-    s32 v = g_BattleSlotRegs[arg1].byteRegs[p[1]];
+s32 BattleByteRegTestImm(u8 **ppCommand, u8 slot) {
+    u8 *pCommand = *ppCommand;
+    s32 value = g_BattleSlotRegs[slot].byteRegs[pCommand[1]];
 
-    v &= p[2];
-    return v != 0;
+    value &= pCommand[2];
+    return value != 0;
 }
-s32 BattleWordRegTestImm(u8 **arg0, u8 arg1) {
-    u8 *p = *arg0;
-    u16 value = p[2] + (p[3] << 8);
+s32 BattleWordRegTestImm(u8 **ppCommand, u8 slot) {
+    u8 *pCommand = *ppCommand;
+    u16 value = pCommand[2] + (pCommand[3] << 8);
 
-    return (g_BattleSlotRegs[arg1].wordRegs[p[1]] & value) != 0;
+    return (g_BattleSlotRegs[slot].wordRegs[pCommand[1]] & value) != 0;
 }
-s32 BattleByteRegTestReg(u8 **arg0, u8 arg1) {
-    u8 *p = *arg0;
-    u8 lhs = g_BattleSlotRegs[arg1].byteRegs[p[1]];
+s32 BattleByteRegTestReg(u8 **ppCommand, u8 slot) {
+    u8 *pCommand = *ppCommand;
+    u8 lhs = g_BattleSlotRegs[slot].byteRegs[pCommand[1]];
 
-    return (g_BattleSlotRegs[arg1].byteRegs[p[2]] & lhs) != 0;
+    return (g_BattleSlotRegs[slot].byteRegs[pCommand[2]] & lhs) != 0;
 }
-s32 BattleWordRegTestReg(u8 **arg0, u8 arg1) {
-    u8 *p = *arg0;
+s32 BattleWordRegTestReg(u8 **ppCommand, u8 slot) {
+    u8 *pCommand = *ppCommand;
 
-    return (g_BattleSlotRegs[arg1].wordRegs[p[1]] & g_BattleSlotRegs[arg1].wordRegs[p[2]]) != 0;
+    return (g_BattleSlotRegs[slot].wordRegs[pCommand[1]] & g_BattleSlotRegs[slot].wordRegs[pCommand[2]]) != 0;
 }
-s32 BattleByteRegNeImm(u8 **arg0, u8 arg1) {
-    u8 *p = *arg0;
+s32 BattleByteRegNeImm(u8 **ppCommand, u8 slot) {
+    u8 *pCommand = *ppCommand;
 
-    return (g_BattleSlotRegs[arg1].byteRegs[p[1]] ^ p[2]) != 0;
+    return (g_BattleSlotRegs[slot].byteRegs[pCommand[1]] ^ pCommand[2]) != 0;
 }
-s32 BattleWordRegNeImm(u8 **arg0, u8 arg1) {
-    u8 *p = *arg0;
-    u16 value = p[2] | (p[3] << 8);
+s32 BattleWordRegNeImm(u8 **ppCommand, u8 slot) {
+    u8 *pCommand = *ppCommand;
+    u16 value = pCommand[2] | (pCommand[3] << 8);
 
-    return (g_BattleSlotRegs[arg1].wordRegs[p[1]] ^ value) != 0;
+    return (g_BattleSlotRegs[slot].wordRegs[pCommand[1]] ^ value) != 0;
 }
-s32 BattleByteRegNeReg(u8 **arg0, u8 arg1) {
-    u8 *p = *arg0;
+s32 BattleByteRegNeReg(u8 **ppCommand, u8 slot) {
+    u8 *pCommand = *ppCommand;
 
-    return (g_BattleSlotRegs[arg1].byteRegs[p[1]] ^ g_BattleSlotRegs[arg1].byteRegs[p[2]]) != 0;
+    return (g_BattleSlotRegs[slot].byteRegs[pCommand[1]] ^ g_BattleSlotRegs[slot].byteRegs[pCommand[2]]) != 0;
 }
-s32 BattleWordRegNeReg(u8 **arg0, u8 arg1) {
-    u8 *p = *arg0;
+s32 BattleWordRegNeReg(u8 **ppCommand, u8 slot) {
+    u8 *pCommand = *ppCommand;
 
-    return (g_BattleSlotRegs[arg1].wordRegs[p[1]] ^ g_BattleSlotRegs[arg1].wordRegs[p[2]]) != 0;
+    return (g_BattleSlotRegs[slot].wordRegs[pCommand[1]] ^ g_BattleSlotRegs[slot].wordRegs[pCommand[2]]) != 0;
 }
-s32 BattleDwordRegEqReg(u8 **arg0, u8 arg1) {
-    u8 *p = *arg0;
+s32 BattleDwordRegEqReg(u8 **ppCommand, u8 slot) {
+    u8 *pCommand = *ppCommand;
 
-    return (g_BattleSlotRegs[arg1].dwordRegs[p[1]] ^ g_BattleSlotRegs[arg1].dwordRegs[p[2]]) == 0;
+    return (g_BattleSlotRegs[slot].dwordRegs[pCommand[1]] ^ g_BattleSlotRegs[slot].dwordRegs[pCommand[2]]) == 0;
 }
-s32 BattleDwordRegLeReg(u8 **arg0, u8 arg1) {
-    u8 *p = *arg0;
+s32 BattleDwordRegLeReg(u8 **ppCommand, u8 slot) {
+    u8 *pCommand = *ppCommand;
 
-    return g_BattleSlotRegs[arg1].dwordRegs[p[1]] <= g_BattleSlotRegs[arg1].dwordRegs[p[2]];
+    return g_BattleSlotRegs[slot].dwordRegs[pCommand[1]] <= g_BattleSlotRegs[slot].dwordRegs[pCommand[2]];
 }
-s32 BattleTableEntryFlag8000(u8 **arg0) {
-    u8 *p = *arg0;
+s32 BattleTableEntryFlag8000(u8 **ppCommand) {
+    u8 *pCommand = *ppCommand;
 
-    return g_BattleSlotEntries[p[1]].flags >> 15;
+    return g_BattleSlotEntries[pCommand[1]].flags >> 15;
 }
-s32 BattleSlotCountIsZero(u8 **arg0) {
-    u8 *p = *arg0;
+s32 BattleSlotCountIsZero(u8 **ppCommand) {
+    u8 *pCommand = *ppCommand;
 
-    return g_BattleCharSlotUsage[p[1]].unk0 == 0;
+    return g_BattleCharSlotUsage[pCommand[1]].users == 0;
 }
 s32 BattleStateWordLowBitsClear(void) {
     return (g_BattleStateFlags & 3) == 0;
 }
 s32 func_8007EEE8(void) {
-    s32 ret = 1;
+    s32 result = 1;
     s32 i = 0;
-    s32 ofs = MAX_PARTY_MEMBERS * BATTLE_ACTOR_SLOT_STRIDE;
+    s32 flagOffset = MAX_PARTY_MEMBERS * BATTLE_ACTOR_SLOT_STRIDE;
 
     for (; i < BATTLE_OTHER_SLOT_COUNT; i++) {
         if ((g_BattleStateFlags >> 5) != 0) {
-            if ((D_800C3EB7[ofs] & 0x80) == 0) {
-                ret = 0;
+            if ((D_800C3EB7[flagOffset] & 0x80) == 0) {
+                result = 0;
                 break;
             }
         }
-        ofs += BATTLE_ACTOR_SLOT_STRIDE;
+        flagOffset += BATTLE_ACTOR_SLOT_STRIDE;
     }
 
-    return ret;
+    return result;
 }
-s32 BattleActorSlotHasFlag80(u8 arg0) {
-    s32 idx = arg0 + MAX_PARTY_MEMBERS;
+s32 BattleActorSlotHasFlag80(u8 actorIndex) {
+    s32 slot = actorIndex + MAX_PARTY_MEMBERS;
 
-    return D_800C3EB7[idx * BATTLE_ACTOR_SLOT_STRIDE] >> 7;
+    return D_800C3EB7[slot * BATTLE_ACTOR_SLOT_STRIDE] >> 7;
 }
 // The per-opcode handlers BattleExecScriptOpcode dispatches to. They live in misc4..misc9.c
 // and in the still-unmatched stubs of this overlay; the grid-write ones take the
@@ -282,12 +282,12 @@ extern void BattleStoreCommandBytes(u8 **ppCommand, u8 *pArgs, u8 row);
 extern void BattlePickRandomFreeCharSlot(u8 **ppCommand, u8 slot);
 extern void BattlePickFreeCharSlotWithSameTag(u8 **ppCommand, u8 slot);
 extern void BattlePickFreeActorSlotWithSameTag(u8 **ppCommand, u8 slot);
-extern void BattlePickSlotFromOperatorWord(u8 **arg0, s32 arg1);
-extern void BattlePickActorSlotFromOperatorWord(u8 **arg0, s32 arg1);
-extern void BattlePickPartySlotFromOperatorWordWithFlag(u8 **arg0, s32 arg1);
-extern void BattlePickSlotFromOperatorWordFlagged(u8 **arg0, s32 arg1);
-extern void BattlePickPartySlotFromOperatorWordTag1(u8 **arg0, s32 arg1);
-extern void BattlePickPartySlotFromOperatorWordWithFlagTag1(u8 **arg0, s32 arg1);
+extern void BattlePickSlotFromOperatorWord(u8 **ppCommand, s32 slot);
+extern void BattlePickActorSlotFromOperatorWord(u8 **ppCommand, s32 slot);
+extern void BattlePickPartySlotFromOperatorWordWithFlag(u8 **ppCommand, s32 slot);
+extern void BattlePickSlotFromOperatorWordFlagged(u8 **ppCommand, s32 slot);
+extern void BattlePickPartySlotFromOperatorWordTag1(u8 **ppCommand, s32 slot);
+extern void BattlePickPartySlotFromOperatorWordWithFlagTag1(u8 **ppCommand, s32 slot);
 extern void BattleStoreActorSlotFlagMask(u8 **ppCommand, u8 slot);
 extern void BattleStoreCharSlotMatchedTagMask(u8 **ppCommand, u8 slot);
 extern void BattleStoreActorSlotMatchedTagMask(u8 **ppCommand, u8 slot);
@@ -657,113 +657,113 @@ s32 BattleExecScriptOpcode(u8 **ppCommand, u8 slot, u8 row) {
     return row & 0xFF;
 }
 
-s32 func_8007F8C0(u8 **pCursor, u8 arg1) {
-    u8 ret = 0;
-    u8 cont = 0;
-    u8 acc = 0;
+s32 func_8007F8C0(u8 **pCursor, u8 slot) {
+    u8 result = 0;
+    u8 isOr = 0;
+    u8 anyTrue = 0;
 
     while (1) {
         switch ((*pCursor)[0]) {
         case 0x80:
         case 0x9A:
-            ret = 1;
+            result = 1;
             break;
         case 0x99:
-            cont = 1;
+            isOr = 1;
             break;
         case 0x81:
-            ret = BattleSetTextScale(pCursor, arg1);
+            result = BattleSetTextScale(pCursor, slot);
             break;
         case 0x82:
-            ret = BattleWordRegEqImm(pCursor, arg1);
+            result = BattleWordRegEqImm(pCursor, slot);
             break;
         case 0x83:
-            ret = BattleByteRegLeImm(pCursor, arg1);
+            result = BattleByteRegLeImm(pCursor, slot);
             break;
         case 0x84:
-            ret = BattleWordRegLeImm(pCursor, arg1);
+            result = BattleWordRegLeImm(pCursor, slot);
             break;
         case 0x85:
-            ret = BattleByteRegGeImm(pCursor, arg1);
+            result = BattleByteRegGeImm(pCursor, slot);
             break;
         case 0x86:
-            ret = BattleWordRegGeImm(pCursor, arg1);
+            result = BattleWordRegGeImm(pCursor, slot);
             break;
         case 0x87:
-            ret = BattleByteRegEqReg(pCursor, arg1);
+            result = BattleByteRegEqReg(pCursor, slot);
             break;
         case 0x88:
-            ret = BattleWordRegEqReg(pCursor, arg1);
+            result = BattleWordRegEqReg(pCursor, slot);
             break;
         case 0x89:
-            ret = BattleByteRegLeReg(pCursor, arg1);
+            result = BattleByteRegLeReg(pCursor, slot);
             break;
         case 0x8A:
-            ret = BattleWordRegLeReg(pCursor, arg1);
+            result = BattleWordRegLeReg(pCursor, slot);
             break;
         case 0x8B:
-            ret = BattleByteRegTestImm(pCursor, arg1);
+            result = BattleByteRegTestImm(pCursor, slot);
             break;
         case 0x8C:
-            ret = BattleWordRegTestImm(pCursor, arg1);
+            result = BattleWordRegTestImm(pCursor, slot);
             break;
         case 0x8D:
-            ret = BattleByteRegTestReg(pCursor, arg1);
+            result = BattleByteRegTestReg(pCursor, slot);
             break;
         case 0x8E:
-            ret = BattleWordRegTestReg(pCursor, arg1);
+            result = BattleWordRegTestReg(pCursor, slot);
             break;
         case 0x8F:
-            ret = BattleByteRegNeImm(pCursor, arg1);
+            result = BattleByteRegNeImm(pCursor, slot);
             break;
         case 0x90:
-            ret = BattleWordRegNeImm(pCursor, arg1);
+            result = BattleWordRegNeImm(pCursor, slot);
             break;
         case 0x91:
-            ret = BattleByteRegNeReg(pCursor, arg1);
+            result = BattleByteRegNeReg(pCursor, slot);
             break;
         case 0x92:
-            ret = BattleWordRegNeReg(pCursor, arg1);
+            result = BattleWordRegNeReg(pCursor, slot);
             break;
         case 0x93:
-            ret = BattleDwordRegEqReg(pCursor, arg1);
+            result = BattleDwordRegEqReg(pCursor, slot);
             break;
         case 0x94:
-            ret = BattleDwordRegLeReg(pCursor, arg1);
+            result = BattleDwordRegLeReg(pCursor, slot);
             break;
         case 0x95:
-            ret = BattleTableEntryFlag8000(pCursor);
+            result = BattleTableEntryFlag8000(pCursor);
             break;
         case 0x96:
-            ret = BattleSlotCountIsZero(pCursor);
+            result = BattleSlotCountIsZero(pCursor);
             break;
         case 0x97:
-            ret = BattleStateWordLowBitsClear();
+            result = BattleStateWordLowBitsClear();
             break;
         case 0x98:
-            ret = func_8007EEE8();
+            result = func_8007EEE8();
             break;
         case 0x9B:
-            ret = BattleActorSlotHasFlag80(arg1);
+            result = BattleActorSlotHasFlag80(slot);
             break;
         }
         BattleScriptCursorSkipWord(pCursor);
-        if (!cont) {
+        if (!isOr) {
             break;
         }
-        acc |= ret;
+        anyTrue |= result;
         if ((*pCursor)[0] < 0x80) {
-            ret = acc;
+            result = anyTrue;
             break;
         }
     }
-    return ret;
+    return result;
 }
 
 
 
-void BattleReleaseEffectSlotIfChar4(u8 arg0) {
-    if (g_BattleActorCharIds[arg0] == 4 && g_BattleDisplayState[0x8E] != 0) {
+void BattleReleaseEffectSlotIfChar4(u8 slot) {
+    if (g_BattleActorCharIds[slot] == 4 && g_BattleDisplayState[0x8E] != 0) {
         BattleFreeSlotBuffers(0);
         BattleFreePacketPrimitives();
         g_BattleDisplayState[0x8E] = 0;

@@ -29,7 +29,7 @@ typedef struct {
 typedef struct {
     /* 0x0 */ Vertex* pBlocks;
     /* 0x4 */ s16 count;
-    /* 0x6 */ u16 unk6;
+    /* 0x6 */ u16 curIndex;
 } BattleSpritePool; // Size: 0x8
 
 typedef struct {
@@ -45,10 +45,10 @@ typedef struct {
 typedef struct {
     /* 0x00 */ u8 unk00[0x4];
     /* 0x04 */ u16 flags;
-    /* 0x06 */ u16 unk06;
+    /* 0x06 */ u16 type; // 0: the frames are interpolated, else applied as they are
     /* 0x08 */ u8 unk08[0x4];
-    /* 0x0C */ u16 countA;
-    /* 0x0E */ u16 countB;
+    /* 0x0C */ u16 numRotFrames;
+    /* 0x0E */ u16 numTransFrames;
     /* 0x10 */ u8 unk10[0x8];
 } BattleAnimData; // Size: 0x18
 
@@ -476,7 +476,7 @@ s32 BattleUpdateScaledSpriteTransforms(BattleSprite* pSprites, s32 scale) {
 void BattleNoOp(void) {
 }
 void BattleRenderModel(BattleModelPartList* pMesh, BattleSprite* pSkeleton, MATRIX* pLightMatrix,
-                   MATRIX* pViewMatrix, s32 arg4, s32 arg5, s32 packetIndex) {
+                   MATRIX* pViewMatrix, s32 renderMode, s32 otAddress, s32 packetIndex) {
     BattleScratchMatrices* pScratch = (BattleScratchMatrices*)PSX_SCRATCH;
     MATRIX* pRotMatrix = &pScratch->rot;
     MATRIX* pTransMatrix = &pScratch->trans;
@@ -503,7 +503,7 @@ void BattleRenderModel(BattleModelPartList* pMesh, BattleSprite* pSkeleton, MATR
 
             pPart = pMesh->pParts[pSkeleton->jointIndex];
             pPacket = ((void**)&pSkeleton->pModelPacketBuffer)[packetIndex];
-            ModelRenderPacket(pPart, pPacket, (u_long*)arg5, arg4);
+            ModelRenderPacket(pPart, pPacket, (u_long*)otAddress, renderMode);
         }
         pSkeleton++;
     }
@@ -1454,9 +1454,9 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
 
     return result;
 }
-// Three load-bearing shapes: `i` carries the unk06 read (`i = (s16)pHeader->unk06;
+// Three load-bearing shapes: `i` carries the header type read (`i = (s16)pHeader->type;
 // skipFirst = i == 0;`) so one pseudo spans both uses and the loop counter reuses its
-// register; the (s16) cast is needed because unk06 is a u16 field; and the s32 return
+// register; the (s16) cast is needed because the field is a u16 field; and the s32 return
 // is what emits the epilogue's `andi v0,t3,0xFFFF`, which reorg pulls into the loop's
 // back-edge delay slot (it is dead on the looping path, so nothing else reproduces it).
 s32 BattleApplySpriteAnimFrame(BattleSprite* pSprites, s16* pFrame) {
@@ -1479,10 +1479,10 @@ s32 BattleApplySpriteAnimFrame(BattleSprite* pSprites, s16* pFrame) {
     pHeader = (BattleAnimData*)pFrame;
     numA = 0;
     numB = 0;
-    i = (s16)pHeader->unk06;
+    i = (s16)pHeader->type;
     skipFirst = i == 0;
-    countA = pHeader->countA;
-    countB = pHeader->countB;
+    countA = pHeader->numRotFrames;
+    countB = pHeader->numTransFrames;
     animFlags = pHeader->flags;
     pFrame += sizeof(BattleAnimData) / sizeof(*pFrame);
     if (skipFirst) {
@@ -1554,10 +1554,10 @@ s32 func_800A1CF4(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u
     numA = 0;
     numB = 0;
     blockFlags &= 1;
-    countA = ((BattleAnimData*)pFrame)->countA;
-    i = (s16)((BattleAnimData*)pFrame)->unk06;
+    countA = ((BattleAnimData*)pFrame)->numRotFrames;
+    i = (s16)((BattleAnimData*)pFrame)->type;
     skipFirst = i == 0;
-    countB = ((BattleAnimData*)pFrame)->countB;
+    countB = ((BattleAnimData*)pFrame)->numTransFrames;
     absolute &= 1;
     animFlags = ((BattleAnimData*)pFrame)->flags;
     pFrame += 12;
@@ -2083,7 +2083,7 @@ void BattleFreeSpriteBlocksByTag(BattleBlockPool* pPool, BattleSprite* pSprites,
 BattleSpritePool* BattleCreateSpritePool(BattleSpritePool* pPool, s32 count) {
     HeapChangeCurrentUser(HEAP_USER_MASA, NULL);
     pPool->count = count;
-    pPool->unk6 = 0;
+    pPool->curIndex = 0;
     pPool->pBlocks = HeapAlloc((count + 1) * sizeof(Vertex), 0);
     if (pPool->pBlocks != NULL) {
         BattleResetSpritePool(pPool);

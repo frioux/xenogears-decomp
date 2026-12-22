@@ -19,7 +19,7 @@ typedef struct {
     /* 0x0 */ struct _BattleMisc22Spr *pSprites;
     /* 0x4 */ s16 capacity;
     /* 0x6 */ s16 curIndex;
-} BattleMisc22Unk; // Size: 0x8
+} BattleSpriteSlotPool; // Size: 0x8
 
 typedef struct {
     /* 0x0 */ s16 vx;
@@ -78,7 +78,7 @@ typedef struct {
     /* 0x8 */ u16 *pStartPixels; // the colours a fade or blend starts from
     /* 0xC */ u16 *pResultPixels; // where a fade or blend writes; modes 0 and 1 upload this
     /* 0x10 */ u8 mode; // below 4 the region at pPixels is uploaded back to VRAM when freed
-    /* 0x11 */ u8 unk11;
+    /* 0x11 */ u8 isDirty; // set when another image copies pixels into this one
     /* 0x12 */ s16 pixelCount; // rect28.w * rect28.h: the count the pixel helpers loop over
     /* 0x14 */ u16 angle; // advanced by angleStep per step, first argument of pInterpolate
     /* 0x16 */ u16 angleStep;
@@ -163,42 +163,42 @@ extern void func_800A4DB8();
 extern s32 GfxProjectQuadBanks(void *pBlock, SVECTOR *pFrom, SVECTOR *pTo, MATRIX *pMatrix,
                                u_long *pOt, s32 band);
 
-s32 BattleAllocSpriteSlot(BattleMisc22Unk *pArg, s16 arg1) {
+s32 BattleAllocSpriteSlot(BattleSpriteSlotPool *pPool, s16 semiTrans) {
     BattleMisc22Spr *pSpr;
-    s16 i;
+    s16 index;
 
-    i = pArg->curIndex;
-    if (i < pArg->capacity) {
-        pSpr = &pArg->pSprites[i];
+    index = pPool->curIndex;
+    if (index < pPool->capacity) {
+        pSpr = &pPool->pSprites[index];
         if (pSpr->age == -1) {
-            pArg->curIndex = i + 1;
-            while (pArg->curIndex < pArg->capacity) {
-                BattleMisc22Spr *pNext = &pArg->pSprites[pArg->curIndex];
+            pPool->curIndex = index + 1;
+            while (pPool->curIndex < pPool->capacity) {
+                BattleMisc22Spr *pNext = &pPool->pSprites[pPool->curIndex];
 
                 if (pNext->age == -1) {
                     break;
                 }
-                pArg->curIndex++;
+                pPool->curIndex++;
             }
-            SetSemiTrans(&pSpr->polys[0], arg1);
-            SetSemiTrans(&pSpr->polys[1], arg1);
+            SetSemiTrans(&pSpr->polys[0], semiTrans);
+            SetSemiTrans(&pSpr->polys[1], semiTrans);
             return (s32)pSpr;
         }
     }
-    return (s32)&pArg->pSprites[pArg->capacity];
+    return (s32)&pPool->pSprites[pPool->capacity];
 }
 
-s32 BattleEndSpriteSlotList(BattleMisc22Unk *pArg, BattleMisc22Spr *pEnd) {
-    s32 count = ((mem_addr)pEnd - (mem_addr)pArg->pSprites) / sizeof(BattleMisc22Spr);
+s32 BattleEndSpriteSlotList(BattleSpriteSlotPool *pPool, BattleMisc22Spr *pEnd) {
+    s32 count = ((mem_addr)pEnd - (mem_addr)pPool->pSprites) / sizeof(BattleMisc22Spr);
 
-    if (pArg->curIndex >= count) {
-        pArg->curIndex = count;
+    if (pPool->curIndex >= count) {
+        pPool->curIndex = count;
     }
     pEnd->age = -1;
     return count;
 }
 
-void BattleRenderSpriteSlots(BattleMisc22Unk *pBuffer, MATRIX *pMatrix, s32 step, u_long *pOt, s32 packet) {
+void BattleRenderSpriteSlots(BattleSpriteSlotPool *pBuffer, MATRIX *pMatrix, s32 step, u_long *pOt, s32 packet) {
     BattleMisc22Spr *pSpr;
     long otz;
     s32 i;
@@ -245,40 +245,40 @@ void BattleRenderSpriteSlots(BattleMisc22Unk *pBuffer, MATRIX *pMatrix, s32 step
         pSpr->blue -= pSpr->blueDelta * step;
     }
 }
-s32 BattleSetupPositionTween(BattleMisc22Cmd *pCmd, void *pData, s16 arg2, s32 arg3, s16 count,
-                  u16 divisor, u8 a, u8 b, u8 c, u8 d, u8 e, u8 f,
-                  s16 w0, s16 w1, s16 w2, s16 w3, s16 w4, s16 w5, u16 b3) {
+s32 BattleSetupPositionTween(BattleMisc22Cmd *pCmd, void *pData, s16 spriteIndex, s32 project3D, s16 count,
+                  u16 divisor, u8 startRed, u8 startGreen, u8 startBlue, u8 endRed, u8 endGreen, u8 endBlue,
+                  s16 startVx, s16 startVy, s16 startVz, s16 endVx, s16 endVy, s16 endVz, u16 semiTrans) {
     if (pCmd != 0) {
-        pCmd->semiTrans = b3;
+        pCmd->semiTrans = semiTrans;
         pCmd->step = -1;
-        pCmd->spriteIndex = arg2;
-        pCmd->project3D = arg3;
+        pCmd->spriteIndex = spriteIndex;
+        pCmd->project3D = project3D;
         pCmd->pPool = pData;
-        pCmd->startVx = w0;
-        pCmd->startVy = w1;
-        pCmd->startVz = w2;
-        pCmd->endVx = w3;
-        pCmd->endVy = w4;
-        pCmd->endVz = w5;
+        pCmd->startVx = startVx;
+        pCmd->startVy = startVy;
+        pCmd->startVz = startVz;
+        pCmd->endVx = endVx;
+        pCmd->endVy = endVy;
+        pCmd->endVz = endVz;
         pCmd->slot = 0;
         if (count < BATTLE_TWEEN_STEP_MAX) {
             pCmd->count = count;
         } else {
             pCmd->count = BATTLE_TWEEN_STEP_MAX;
         }
-        pCmd->startX = a * 64;
-        pCmd->startY = b * 64;
-        pCmd->startZ = c * 64;
-        pCmd->deltaX = (pCmd->startX - d * 64) / (s16)divisor;
-        pCmd->deltaY = (pCmd->startY - e * 64) / (s16)divisor;
-        pCmd->deltaZ = (pCmd->startZ - f * 64) / (s16)divisor;
+        pCmd->startX = startRed * 64;
+        pCmd->startY = startGreen * 64;
+        pCmd->startZ = startBlue * 64;
+        pCmd->deltaX = (pCmd->startX - endRed * 64) / (s16)divisor;
+        pCmd->deltaY = (pCmd->startY - endGreen * 64) / (s16)divisor;
+        pCmd->deltaZ = (pCmd->startZ - endBlue * 64) / (s16)divisor;
         pCmd->divisor = divisor;
         pCmd->pSlot = 0;
         return 0;
     }
 }
-void BattleStoreMinusOneS16(s16 *pArg) {
-    *pArg = -1;
+void BattleStoreMinusOneS16(s16 *pSpriteIndex) {
+    *pSpriteIndex = -1;
 }
 s16 BattleOffsetBySin(s16 angle, s16 divisor, s16 base) {
     return base + (rsin(angle) + 0x1000) / divisor;
@@ -318,15 +318,15 @@ extern void HeapChangeCurrentUser(u_int userTag, char **pContentTypes);
 
 // Sets up an animated image: picks which of the three pixel buffers it needs from flags, fills them
 // from VRAM, from pRows or with a flat colour, and stores the interpolation parameters.
-BattleMisc22Image *func_800A3640(BattleMisc22Image *pArg, void *pSource, u16 mode, u32 flags,
+BattleMisc22Image *func_800A3640(BattleMisc22Image *pImage, void *pSource, u16 mode, u32 flags,
                                  BattleMisc22ImageRow *pRows, s16 x0, s16 y0, s16 colour0,
-                                 s16 x1, s16 y1, s16 colour1, s16 x, s16 y, u32 argWidth,
-                                 u32 argHeight, s16 angleStep, s16 divisor, s16 offset,
+                                 s16 x1, s16 y1, s16 colour1, s16 x, s16 y, u32 requestedWidth,
+                                 u32 requestedHeight, s16 angleStep, s16 divisor, s16 offset,
                                  s16 (*pInterpolate)(u16 angle, s16 divisor, s16 offset)) {
     RECT rect;
     u16 modeSel = mode;
-    u16 w = argWidth;
-    u16 h = argHeight;
+    u16 w = requestedWidth;
+    u16 h = requestedHeight;
     u16 colour;
     u16 fill;
     u16 mask = flags;
@@ -334,23 +334,23 @@ BattleMisc22Image *func_800A3640(BattleMisc22Image *pArg, void *pSource, u16 mod
     int row;
     int col;
 
-    if (pArg->isLoaded != 0) {
+    if (pImage->isLoaded != 0) {
         return NULL;
     }
 
     HeapChangeCurrentUser(4, 0);
 
-    pArg->isLoaded = 1;
-    pArg->mode = modeSel;
-    pArg->unk11 = 0;
-    pArg->pSource = pSource;
-    pArg->angle = 0;
-    pArg->prevFrame = 0xFFFF;
-    pArg->angleStep = angleStep;
-    pArg->divisor = divisor;
-    pArg->offset = offset;
-    pArg->pInterpolate = pInterpolate;
-    pArg->pRows = pRows;
+    pImage->isLoaded = 1;
+    pImage->mode = modeSel;
+    pImage->isDirty = 0;
+    pImage->pSource = pSource;
+    pImage->angle = 0;
+    pImage->prevFrame = 0xFFFF;
+    pImage->angleStep = angleStep;
+    pImage->divisor = divisor;
+    pImage->offset = offset;
+    pImage->pInterpolate = pInterpolate;
+    pImage->pRows = pRows;
 
     if ((mode & 1) == 0) {
         mask = flags & 0xFD0F;
@@ -358,10 +358,10 @@ BattleMisc22Image *func_800A3640(BattleMisc22Image *pArg, void *pSource, u16 mod
     if (mode & 4) {
         mask &= 0xFEFF;
     }
-    if ((s16)argWidth == 0) {
+    if ((s16)requestedWidth == 0) {
         w = 0x100;
     }
-    if ((s16)argHeight == 0) {
+    if ((s16)requestedHeight == 0) {
         h = 0x100;
     }
 
@@ -370,19 +370,19 @@ BattleMisc22Image *func_800A3640(BattleMisc22Image *pArg, void *pSource, u16 mod
         case 1:
             half = ((s16)w + 1) / 2;
             w = half * 2;
-            pArg->rect28.x = x;
-            pArg->rect28.y = y;
-            pArg->rect28.w = w;
-            pArg->rect28.h = h;
-            pArg->pixelCount = w * h;
+            pImage->rect28.x = x;
+            pImage->rect28.y = y;
+            pImage->rect28.w = w;
+            pImage->rect28.h = h;
+            pImage->pixelCount = w * h;
             if (mask & 0x100) {
-                pArg->pResultPixels = HeapAlloc((s16)w * (s16)h * 2, 0);
+                pImage->pResultPixels = HeapAlloc((s16)w * (s16)h * 2, 0);
             }
             if (mask & 0x200) {
-                pArg->pStartPixels = HeapAlloc((s16)w * (s16)h * 2, 0);
+                pImage->pStartPixels = HeapAlloc((s16)w * (s16)h * 2, 0);
             }
             if (mask & 0x400) {
-                pArg->pPixels = HeapAlloc((s16)w * (s16)h * 2, 0);
+                pImage->pPixels = HeapAlloc((s16)w * (s16)h * 2, 0);
             }
             switch (mask & 0xF) {
                 case 1:
@@ -390,13 +390,13 @@ BattleMisc22Image *func_800A3640(BattleMisc22Image *pArg, void *pSource, u16 mod
                     rect.y = y0;
                     rect.w = w;
                     rect.h = h;
-                    StoreImage(&rect, pArg->pPixels);
+                    StoreImage(&rect, pImage->pPixels);
                     DrawSync(0);
                     break;
                 case 2:
                     fill = (((colour0 & 0x3F) << 10) + ((y0 & 0x1F) << 5)) | (x0 & 0x1F);
                     for (row = 0; row < (s16)w * (s16)h; row++) {
-                        pArg->pPixels[row] = fill;
+                        pImage->pPixels[row] = fill;
                     }
                     break;
             }
@@ -406,38 +406,38 @@ BattleMisc22Image *func_800A3640(BattleMisc22Image *pArg, void *pSource, u16 mod
                     rect.y = y1;
                     rect.w = w;
                     rect.h = h;
-                    StoreImage(&rect, pArg->pStartPixels);
+                    StoreImage(&rect, pImage->pStartPixels);
                     DrawSync(0);
                     break;
                 case 2:
                     fill = (((colour1 & 0x3F) << 10) + ((y1 & 0x1F) << 5)) | (x1 & 0x1F);
                     for (row = 0; row < (s16)w * (s16)h; row++) {
-                        pArg->pStartPixels[row] = fill;
+                        pImage->pStartPixels[row] = fill;
                     }
                     break;
             }
             break;
         case 4:
         case 5:
-            pArg->rect28.x = x;
-            pArg->rect28.y = y;
-            pArg->rect28.w = w;
-            pArg->rect28.h = h;
-            pArg->pixelCount = w * h;
+            pImage->rect28.x = x;
+            pImage->rect28.y = y;
+            pImage->rect28.w = w;
+            pImage->rect28.h = h;
+            pImage->pixelCount = w * h;
             if (mask & 0x100) {
-                pArg->pResultPixels = HeapAlloc((s16)w * (s16)h * 2, 0);
+                pImage->pResultPixels = HeapAlloc((s16)w * (s16)h * 2, 0);
             }
             if (mask & 0x200) {
-                pArg->pStartPixels = HeapAlloc((s16)w * (s16)h * 2, 0);
+                pImage->pStartPixels = HeapAlloc((s16)w * (s16)h * 2, 0);
             }
             if (mask & 0x400) {
-                pArg->pPixels = HeapAlloc((s16)w * (s16)h * 2, 0);
+                pImage->pPixels = HeapAlloc((s16)w * (s16)h * 2, 0);
             }
             switch (mask & 0xF) {
                 case 1:
                     for (row = 0; row < (s16)h; row++) {
                         for (col = 0; col < (s16)w; col++) {
-                            pArg->pPixels[row * (s16)w + col] = pRows[(s16)y0 + row].pixels[(s16)x0 + col];
+                            pImage->pPixels[row * (s16)w + col] = pRows[(s16)y0 + row].pixels[(s16)x0 + col];
                         }
                     }
                     break;
@@ -455,7 +455,7 @@ BattleMisc22Image *func_800A3640(BattleMisc22Image *pArg, void *pSource, u16 mod
                                     colour = colour0;
                                     break;
                             }
-                            pArg->pPixels[row * (s16)w + col] = colour;
+                            pImage->pPixels[row * (s16)w + col] = colour;
                         }
                     }
                     break;
@@ -464,7 +464,7 @@ BattleMisc22Image *func_800A3640(BattleMisc22Image *pArg, void *pSource, u16 mod
                 case 1:
                     for (row = 0; row < (s16)h; row++) {
                         for (col = 0; col < (s16)w; col++) {
-                            pArg->pStartPixels[row * (s16)w + col] = pRows[(s16)y1 + row].pixels[(s16)x1 + col];
+                            pImage->pStartPixels[row * (s16)w + col] = pRows[(s16)y1 + row].pixels[(s16)x1 + col];
                         }
                     }
                     break;
@@ -482,7 +482,7 @@ BattleMisc22Image *func_800A3640(BattleMisc22Image *pArg, void *pSource, u16 mod
                                     colour = colour1;
                                     break;
                             }
-                            pArg->pStartPixels[row * (s16)w + col] = colour;
+                            pImage->pStartPixels[row * (s16)w + col] = colour;
                         }
                     }
                     break;
@@ -490,7 +490,7 @@ BattleMisc22Image *func_800A3640(BattleMisc22Image *pArg, void *pSource, u16 mod
             break;
     }
 
-    return pArg;
+    return pImage;
 }
 
 
@@ -505,7 +505,7 @@ extern void func_80026FE8(s32 count, s32 level, u16* pDst, u16* pSrc, u16* pSrc2
 
 // Advances an animated image and redraws it when the interpolated frame changed, then copies the
 // part of it that overlaps pSource into that image's pixels. Returns the frame, -1 when unused.
-s32 func_800A3E98(BattleMisc22Image *pArg, s32 arg1) {
+s32 func_800A3E98(BattleMisc22Image *pImage, s32 frameStep) {
     BattleMisc22Image *pSource;
     BattleMisc22Rect srcRect;
     BattleMisc22Rect dstRect;
@@ -517,44 +517,44 @@ s32 func_800A3E98(BattleMisc22Image *pArg, s32 arg1) {
     u16 *pDstBase;
     u16 *pSrcBase;
 
-    if (pArg->isLoaded == 0) {
+    if (pImage->isLoaded == 0) {
         return -1;
     }
 
-    pArg->angle += pArg->angleStep * (arg1 + 1);
-    frame = pArg->pInterpolate(pArg->angle, pArg->divisor, pArg->offset);
+    pImage->angle += pImage->angleStep * (frameStep + 1);
+    frame = pImage->pInterpolate(pImage->angle, pImage->divisor, pImage->offset);
     if (frame < 0) {
-        BattleFreeImageEntry(pArg);
+        BattleFreeImageEntry(pImage);
         return frame;
     }
 
-    result = pArg->prevFrame;
+    result = pImage->prevFrame;
     if (frame != result) {
-        pArg->prevFrame = frame;
+        pImage->prevFrame = frame;
 
-        switch (pArg->mode) {
+        switch (pImage->mode) {
         case 0:
-            func_80026F44(pArg->pixelCount, frame, pArg->pResultPixels, pArg->pPixels);
-            if (pArg->pSource == 0) {
-                LoadImage(&pArg->rect28, pArg->pResultPixels);
+            func_80026F44(pImage->pixelCount, frame, pImage->pResultPixels, pImage->pPixels);
+            if (pImage->pSource == 0) {
+                LoadImage(&pImage->rect28, pImage->pResultPixels);
             }
             break;
         case 1:
-            pixelCount = pArg->pixelCount;
-            func_80026FE8(pixelCount, frame, pArg->pResultPixels, pArg->pStartPixels, pArg->pPixels);
-            if (pArg->pSource == 0) {
-                LoadImage(&pArg->rect28, pArg->pResultPixels);
+            pixelCount = pImage->pixelCount;
+            func_80026FE8(pixelCount, frame, pImage->pResultPixels, pImage->pStartPixels, pImage->pPixels);
+            if (pImage->pSource == 0) {
+                LoadImage(&pImage->rect28, pImage->pResultPixels);
             }
             break;
         case 4:
-            BattleScaleImageRegion(pArg, frame);
+            BattleScaleImageRegion(pImage, frame);
             break;
         case 5:
-            BattleBlendImageRegion(pArg, frame);
+            BattleBlendImageRegion(pImage, frame);
             break;
         }
 
-        pSource = pArg->pSource;
+        pSource = pImage->pSource;
         if (pSource == 0) {
             return frame;
         }
@@ -563,41 +563,41 @@ s32 func_800A3E98(BattleMisc22Image *pArg, s32 arg1) {
         }
 
         // Clip the copy to the overlap of the two regions
-        if (pSource->rect28.x < pArg->rect28.x) {
-            dstRect.x = pArg->rect28.x - pSource->rect28.x;
+        if (pSource->rect28.x < pImage->rect28.x) {
+            dstRect.x = pImage->rect28.x - pSource->rect28.x;
             srcRect.x = 0;
-            dstRect.w = pSource->rect28.x + pSource->rect28.w - pArg->rect28.x;
+            dstRect.w = pSource->rect28.x + pSource->rect28.w - pImage->rect28.x;
         } else {
             dstRect.x = 0;
-            srcRect.x = pSource->rect28.x - pArg->rect28.x;
-            dstRect.w = pArg->rect28.x + pArg->rect28.w - pSource->rect28.x;
+            srcRect.x = pSource->rect28.x - pImage->rect28.x;
+            dstRect.w = pImage->rect28.x + pImage->rect28.w - pSource->rect28.x;
         }
-        if (pSource->rect28.y < pArg->rect28.y) {
-            dstRect.y = pArg->rect28.y - pSource->rect28.y;
+        if (pSource->rect28.y < pImage->rect28.y) {
+            dstRect.y = pImage->rect28.y - pSource->rect28.y;
             srcRect.y = 0;
-            dstRect.h = pSource->rect28.y + pSource->rect28.h - pArg->rect28.y;
+            dstRect.h = pSource->rect28.y + pSource->rect28.h - pImage->rect28.y;
         } else {
             dstRect.y = 0;
-            srcRect.y = pSource->rect28.y - pArg->rect28.y;
-            dstRect.h = pArg->rect28.y + pArg->rect28.h - pSource->rect28.y;
+            srcRect.y = pSource->rect28.y - pImage->rect28.y;
+            dstRect.h = pImage->rect28.y + pImage->rect28.h - pSource->rect28.y;
         }
 
         if (dstRect.w > 0 && dstRect.h > 0) {
-            pSource->unk11 = 1;
+            pSource->isDirty = 1;
             pDstBase = pSource->pPixels;
             if (pSource->mode < 4) {
-                pSrcBase = pArg->pResultPixels;
+                pSrcBase = pImage->pResultPixels;
                 for (y = 0; y < dstRect.h; y++) {
                     for (x = 0; x < dstRect.w; x++) {
                         (pDstBase + dstRect.x + x)[(dstRect.y + y) * pSource->rect28.w] =
-                            (pSrcBase + srcRect.x + x)[(srcRect.y + y) * pArg->rect28.w];
+                            (pSrcBase + srcRect.x + x)[(srcRect.y + y) * pImage->rect28.w];
                     }
                 }
             } else {
                 for (y = 0; y < dstRect.h; y++) {
                     for (x = 0; x < dstRect.w; x++) {
                         (pDstBase + dstRect.x + x)[(dstRect.y + y) * pSource->rect28.w] =
-                            pArg->pRows[srcRect.y + y].pixels[srcRect.x + x];
+                            pImage->pRows[srcRect.y + y].pixels[srcRect.x + x];
                     }
                 }
             }
@@ -618,51 +618,51 @@ s32 func_800A3E98(BattleMisc22Image *pArg, s32 arg1) {
 
 
 
-void BattleFreeImageEntry(BattleMisc22Image *pArg) {
-    if (pArg->isLoaded != 0) {
-        if (pArg->pPixels != 0) {
-            if (pArg->mode < BATTLE_IMAGE_MODE_ROW_BASED) {
-                LoadImage(&pArg->rect28, pArg->pPixels);
+void BattleFreeImageEntry(BattleMisc22Image *pImage) {
+    if (pImage->isLoaded != 0) {
+        if (pImage->pPixels != 0) {
+            if (pImage->mode < BATTLE_IMAGE_MODE_ROW_BASED) {
+                LoadImage(&pImage->rect28, pImage->pPixels);
             }
-            HeapFree(pArg->pPixels);
-            pArg->pPixels = 0;
+            HeapFree(pImage->pPixels);
+            pImage->pPixels = 0;
         }
-        if (pArg->pStartPixels != 0) {
-            HeapFree(pArg->pStartPixels);
-            pArg->pStartPixels = 0;
+        if (pImage->pStartPixels != 0) {
+            HeapFree(pImage->pStartPixels);
+            pImage->pStartPixels = 0;
         }
-        if (pArg->pResultPixels != 0) {
-            HeapFree(pArg->pResultPixels);
-            pArg->pResultPixels = 0;
+        if (pImage->pResultPixels != 0) {
+            HeapFree(pImage->pResultPixels);
+            pImage->pResultPixels = 0;
         }
-        pArg->isLoaded = 0;
+        pImage->isLoaded = 0;
     }
 }
-void BattleScaleImageRegion(BattleMisc22Image *pArg, s16 scale) {
+void BattleScaleImageRegion(BattleMisc22Image *pImage, s16 scale) {
     s32 i;
     s32 j;
-    u16 *pSrc = pArg->pPixels;
+    u16 *pSrc = pImage->pPixels;
 
-    for (i = 0; i < pArg->rect28.h; i++) {
-        for (j = 0; j < pArg->rect28.w; j++) {
-            s16 *pRow = pArg->pRows[pArg->rect28.y + i].pixels;
+    for (i = 0; i < pImage->rect28.h; i++) {
+        for (j = 0; j < pImage->rect28.w; j++) {
+            s16 *pRow = pImage->pRows[pImage->rect28.y + i].pixels;
 
-            pRow[pArg->rect28.x + j] = *pSrc * scale / BATTLE_INTERPOLATE_FRAME_MAX;
+            pRow[pImage->rect28.x + j] = *pSrc * scale / BATTLE_INTERPOLATE_FRAME_MAX;
             pSrc++;
         }
     }
 }
-void BattleBlendImageRegion(BattleMisc22Image *pArg, s16 scale) {
+void BattleBlendImageRegion(BattleMisc22Image *pImage, s16 scale) {
     s32 i;
     s32 j;
-    u16 *pSrc1 = pArg->pPixels;
-    u16 *pSrc2 = pArg->pStartPixels;
+    u16 *pSrc1 = pImage->pPixels;
+    u16 *pSrc2 = pImage->pStartPixels;
 
-    for (i = 0; i < pArg->rect28.h; i++) {
-        for (j = 0; j < pArg->rect28.w; j++) {
-            s16 *pRow = pArg->pRows[pArg->rect28.y + i].pixels;
+    for (i = 0; i < pImage->rect28.h; i++) {
+        for (j = 0; j < pImage->rect28.w; j++) {
+            s16 *pRow = pImage->pRows[pImage->rect28.y + i].pixels;
 
-            pRow[pArg->rect28.x + j] = *pSrc2 + (*pSrc1 - *pSrc2) * scale / BATTLE_INTERPOLATE_FRAME_MAX;
+            pRow[pImage->rect28.x + j] = *pSrc2 + (*pSrc1 - *pSrc2) * scale / BATTLE_INTERPOLATE_FRAME_MAX;
             pSrc1++;
             pSrc2++;
         }
@@ -684,7 +684,7 @@ typedef struct {
 extern BattleMisc22PartSlot g_BattlePartSlots[];
 extern u8 D_800D3330[];
 
-void BattleTransformPartPositions(BattleActor **pArg) {
+void BattleTransformPartPositions(BattleActor **ppActors) {
     u16 *pZ;
     u16 *pY;
     u16 *pX;
@@ -701,7 +701,7 @@ void BattleTransformPartPositions(BattleActor **pArg) {
             s16 index = g_BattlePartSlots[k].actorIndex;
             BattleActor *pActor;
 
-            if (index >= 0 && (pActor = pArg[index]) != 0) {
+            if (index >= 0 && (pActor = ppActors[index]) != 0) {
                 BattleSprite *pSprites = pActor->pSprites;
                 BattleSprite *pJoint = &pSprites[g_BattlePartSlots[k].jointIndex + 1];
                 s32 vec[4];
@@ -729,7 +729,7 @@ void BattleTransformPartPositions(BattleActor **pArg) {
 }
 // Draws the battle scene: advances the texture animations, rebuilds the colour
 // tint on the scratchpad stack, then draws the stage parts and ground layers.
-void func_800A4654(MATRIX *pMatrix, MATRIX *pLight, s32 arg2, u_long *pOt, s32 packetIndex,
+void func_800A4654(MATRIX *pMatrix, MATRIX *pLight, s32 unused, u_long *pOt, s32 packetIndex,
                    SVECTOR *pFrom, SVECTOR *pTo, s32 otIndex) {
     BattleMisc22ImageList *pList;
     BattleMisc22Image *pImage;
@@ -751,7 +751,7 @@ void func_800A4654(MATRIX *pMatrix, MATRIX *pLight, s32 arg2, u_long *pOt, s32 p
     }
     if (g_BattleSceneSpriteList != 0) {
         func_800A48EC(D_800C3E48, g_BattleSceneSpriteList, pMatrix,
-                      pLight, arg2, pOt, packetIndex, otIndex);
+                      pLight, unused, pOt, packetIndex, otIndex);
     }
     for (i = 0; i < 2; i++) {
         GfxProjectQuadBanks(g_BattlePartPrimBuffers[i], pFrom, pTo, pMatrix, pOt + otIndex - 1,
@@ -805,7 +805,7 @@ typedef struct {
 } BattleMisc22Mesh; // Size: 0x8
 
 void func_800A48EC(BattleMisc22Mesh *pMesh, BattleMisc22Sprite *pSkeleton, MATRIX *pMatrix,
-                   s32 arg3, s32 arg4, u_long *pOt, s32 packetIndex, s32 otIndex) {
+                   s32 unusedLight, s32 unused, u_long *pOt, s32 packetIndex, s32 otIndex) {
     MATRIX *pMat = (MATRIX *)((u8 *)PSX_SCRATCH + 0x40);
     s32 oldShift;
     u_int numChildren;
@@ -881,31 +881,31 @@ s32 BattlePushTargetOutOfCircles(u16 *pPos, s16 *pTarget) {
         s32 dx = *pSrc++ - pPos[0];
         s32 dz = *pSrc++ - pPos[2];
         s16 limit = *pSrc++;
-        s32 d0 = pTarget[0] - (s16)dx;
-        s32 d1 = pTarget[2] - (s16)dz;
-        s32 dist = SquareRoot0(d0 * d0 + d1 * d1) + 1;
+        s32 offsetX = pTarget[0] - (s16)dx;
+        s32 offsetZ = pTarget[2] - (s16)dz;
+        s32 dist = SquareRoot0(offsetX * offsetX + offsetZ * offsetZ) + 1;
 
         if (dist < limit) {
-            pTarget[0] = dx + d0 * limit / dist;
-            pTarget[2] = dz + d1 * limit / dist;
+            pTarget[0] = dx + offsetX * limit / dist;
+            pTarget[2] = dz + offsetZ * limit / dist;
             result = 1;
             break;
         }
     }
     return result;
 }
-void BattleSteerActorTowardCircles(void *pArg) {
-    s16 a;
-    s16 b;
-    s16 c;
+void BattleSteerActorTowardCircles(void *actor) {
+    s16 x;
+    s16 z;
+    s16 radius;
     u16 *pSrc = g_BattleCircles;
     s32 i;
 
     for (i = 0; i < g_BattleCircleCount; i++) {
-        a = *pSrc++;
-        b = *pSrc++;
-        c = *pSrc++;
-        BattlePushActorOutOfCircle(pArg, a, b, BattleGetActorRadius(pArg) + c);
+        x = *pSrc++;
+        z = *pSrc++;
+        radius = *pSrc++;
+        BattlePushActorOutOfCircle(actor, x, z, BattleGetActorRadius(actor) + radius);
     }
 }
 
@@ -1130,7 +1130,7 @@ s32 BattleFindTriangleContainingPoint(SVECTOR *pPoint) {
     return -1;
 }
 
-s32 BattleProjectPointOntoIndexedTriangle(s32 arg0, s32 index, s32 arg2) {
+s32 BattleProjectPointOntoIndexedTriangle(s32 pPoint, s32 index, s32 pNormal) {
     BattleMisc22Entry *pEntry;
 
     if (g_BattleTriangleVertices == 0 || g_BattleTriangles == 0 || index < 0) {
@@ -1139,6 +1139,6 @@ s32 BattleProjectPointOntoIndexedTriangle(s32 arg0, s32 index, s32 arg2) {
     pEntry = &g_BattleTriangles[index];
     BattleProjectPointOntoTriangle(&g_BattleTriangleVertices[pEntry->vertexIndex0],
                                    &g_BattleTriangleVertices[pEntry->vertexIndex1],
-                                   &g_BattleTriangleVertices[pEntry->vertexIndex2], arg0, arg2);
+                                   &g_BattleTriangleVertices[pEntry->vertexIndex2], pPoint, pNormal);
     return g_BattleTriangles[index].unkC;
 }

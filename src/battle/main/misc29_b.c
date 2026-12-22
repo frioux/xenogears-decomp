@@ -219,8 +219,8 @@ s32 BattleStartStageActorAnimation(void) {
     TimerWorkListRemoveTask(&timerEntry);
     return result;
 }
-void BattleSetSpriteTemplate(void *pArg) {
-    D_800C3E1C = pArg;
+void BattleSetSpriteTemplate(void *pSprite) {
+    D_800C3E1C = pSprite;
 }
 void BattleRequestStageLoad(s16 stage) {
     g_BattleStageFileIndex = stage;
@@ -236,8 +236,8 @@ void BattleLoadStageActor(s32 stage) {
    publishes as the anim group and slot vector state. */
 typedef struct {
     /* 0x000 */ u8 unk0[0x47C];
-    /* 0x47C */ SVEC unk47C;
-    /* 0x482 */ SVEC unk482;
+    /* 0x47C */ SVEC cameraTarget;
+    /* 0x482 */ SVEC cameraEye;
 } BattleStageData; // Size: 0x488
 
 extern void func_800B7870(void);
@@ -322,14 +322,14 @@ void BattleInitStageDisplay(s32 arg0) {
     func_801E62E0(arg0);
     SoundFreeWdsEntry((void *)g_GameWdsEntrySlot3);
 
-    SpriteSetSVec(&g_BattleAnimGroupStates[0].vec, g_BattleStageData->unk482.x, g_BattleStageData->unk482.y,
-                  g_BattleStageData->unk482.z);
-    SpriteSetSVec(&g_BattleSlotVectors[0].vec, g_BattleStageData->unk482.x, g_BattleStageData->unk482.y,
-                  g_BattleStageData->unk482.z);
-    SpriteSetSVec(&g_BattleAnimGroupStates[1].vec, g_BattleStageData->unk47C.x, g_BattleStageData->unk47C.y,
-                  g_BattleStageData->unk47C.z);
-    SpriteSetSVec(&g_BattleSlotVectorsB, g_BattleStageData->unk47C.x, g_BattleStageData->unk47C.y,
-                  g_BattleStageData->unk47C.z);
+    SpriteSetSVec(&g_BattleAnimGroupStates[0].vec, g_BattleStageData->cameraEye.x, g_BattleStageData->cameraEye.y,
+                  g_BattleStageData->cameraEye.z);
+    SpriteSetSVec(&g_BattleSlotVectors[0].vec, g_BattleStageData->cameraEye.x, g_BattleStageData->cameraEye.y,
+                  g_BattleStageData->cameraEye.z);
+    SpriteSetSVec(&g_BattleAnimGroupStates[1].vec, g_BattleStageData->cameraTarget.x, g_BattleStageData->cameraTarget.y,
+                  g_BattleStageData->cameraTarget.z);
+    SpriteSetSVec(&g_BattleSlotVectorsB, g_BattleStageData->cameraTarget.x, g_BattleStageData->cameraTarget.y,
+                  g_BattleStageData->cameraTarget.z);
     SetDispMask(1);
 }
 
@@ -402,7 +402,7 @@ extern void SoundPlaySoundEffectOnFreePair(s32 arg0);
 extern s32 SoundGetActiveElementMask(s32 arg0);
 extern s16 SoundGetPendingSpuCommandType(s32 arg0);
 
-void BattleLoadSoundEffectFilesAndPlay(s32 arg0, s32 arg1) {
+void BattleLoadSoundEffectFilesAndPlay(s32 entryIndex, s32 variant) {
     BattleArchiveRequest request;
     BattleArchiveEntry *pEntry;
     BattleArchiveEntry *pTable;
@@ -418,15 +418,15 @@ void BattleLoadSoundEffectFilesAndPlay(s32 arg0, s32 arg1) {
 
     // the table needs its own pointer local; spelling every site as g_BattleSoundEffectArchiveEntries[i] moves a register.
     pTable = g_BattleSoundEffectArchiveEntries;
-    pEntry = &pTable[arg0];
+    pEntry = &pTable[entryIndex];
     request.fileIndex1 = pEntry->fileIndex;
     pBuffer1 = HeapAlloc(ArchiveDecodeAlignedSize(request.fileIndex1), 0);
     request.pBuffer1 = pBuffer1;
-    if (arg0 == 8) {
+    if (entryIndex == 8) {
         request.fileIndex2 = pTable[8].fileIndex + 1;
     } else {
         fileIndex = pEntry->fileIndex + 1;
-        request.fileIndex2 = fileIndex + arg1;
+        request.fileIndex2 = fileIndex + variant;
     }
     pBuffer2 = HeapAlloc(ArchiveDecodeAlignedSize(request.fileIndex2), 0);
     request.pBuffer2 = pBuffer2;
@@ -440,7 +440,7 @@ void BattleLoadSoundEffectFilesAndPlay(s32 arg0, s32 arg1) {
     while (SoundGetPendingSpuCommandType(0) != 0) {
         func_800BE790();
     }
-    id = g_BattleSoundEffectArchiveEntries[arg0].soundId + arg1 + (*(u16 *)((u8 *)pBuffer1 + 0x14) << 16);
+    id = g_BattleSoundEffectArchiveEntries[entryIndex].soundId + variant + (*(u16 *)((u8 *)pBuffer1 + 0x14) << 16);
     SoundPlaySoundEffectOnFreePair(id);
     while (SoundGetActiveElementMask(id) != 0) {
         func_800BE790();
@@ -649,7 +649,7 @@ extern void BattleCollectRowActorsAndLinkTarget(SpriteData *pSprite);
 extern BattleUnitState *BattleCreateState(void);
 extern SpriteData *BattleSetCurrentActorSprite(s32 actorIndex);
 
-void BattleInitActorSlotAnimation(s32 arg0, s32 slot, s32 arg2, s32 arg3) {
+void BattleInitActorSlotAnimation(s32 startIdle, s32 slot, s32 slotMask, s32 returnSlot) {
     BattleUnitState *pState;
     SpriteData *pSprite;
     void *pBuffer;
@@ -667,7 +667,7 @@ void BattleInitActorSlotAnimation(s32 arg0, s32 slot, s32 arg2, s32 arg3) {
     g_BattleActorSlotDoneMask &= ~(1 << slot);
     pState = BattleCreateState();
     g_BattleState = pState;
-    pState->savedActorSlot = arg3;
+    pState->savedActorSlot = returnSlot;
     pState->initialActorIndex = slot;
     BattleCollectRowActorsAndLinkTarget(BattleSetCurrentActorSprite(slot));
     g_BattleActorAnimationIndex = 0;
@@ -704,11 +704,11 @@ void BattleInitActorSlotAnimation(s32 arg0, s32 slot, s32 arg2, s32 arg3) {
         BattleFreeActorArchiveAndSoundSeds();
         BattleLoadSoundWdsFile();
         BattleSetStateStep(8);
-        func_800BEE2C(slot, arg2, 0x1A);
+        func_800BEE2C(slot, slotMask, 0x1A);
         BattleSetAnimTaskShort(0xC0);
     }
 done:
-    if (arg0 == 0) {
+    if (startIdle == 0) {
         if (g_BattleStateWork.slots[slot].isGear != 0) {
             func_800BEE2C(slot, g_BattleStateWork.commands[g_BattleCommandRowIndex].slotMask, 2);
         } else {

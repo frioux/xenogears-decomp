@@ -58,7 +58,7 @@ typedef struct {
 } BattleQueryPoint; // Size: 0x6
 
 extern s32 BattleFindNearestActorForPoint(u16 *, BattleQueryPoint *);
-extern s16 func_800B0B14(s32 index);
+extern s16 func_800B0B14(s32 quadIndex);
 
 typedef struct BattleModelNode BattleModelNode;
 
@@ -67,17 +67,17 @@ typedef struct {
     /* 0x0 */ u8 pad0[0x4];
     /* 0x4 */ BattleModelNode *pNodes;
     /* 0x8 */ u8 pad8[0x58];
-    /* 0x60 */ s16 ground; // replaces the node offset's y when the part asks for it
+    /* 0x60 */ s16 groundY; // replaces the node offset's y when the part asks for it
 } BattleModel;
 
 struct BattleModelNode {
     /* 0x00 */ BattleModelNode *pParent;
-    /* 0x04 */ u8 unk4;
-    /* 0x05 */ u8 unk5;
+    /* 0x04 */ u8 doTransform;
+    /* 0x05 */ u8 doRotate;
     /* 0x06 */ u8 pad6;
-    /* 0x07 */ u8 unk7;
+    /* 0x07 */ u8 isVisible;
     /* 0x08 */ u8 pad8[0x2];
-    /* 0x0A */ u16 unkA;
+    /* 0x0A */ u16 count;
     /* 0x0C */ MATRIX localTransform;
     /* 0x2C */ MATRIX globalTransform;
     /* 0x4C */ u16 scale[3];
@@ -104,35 +104,35 @@ extern BattleSlotPosition g_BattleSlotPositions[];
 
 // Current frame published to the rest of the battle code.
 typedef struct {
-    /* 0x0 */ mem_addr unk0;
-    /* 0x4 */ mem_addr unk4;
-    /* 0x8 */ mem_addr unk8;
+    /* 0x0 */ mem_addr parts;
+    /* 0x4 */ mem_addr partCount;
+    /* 0x8 */ mem_addr normals;
     /* 0xC */ mem_addr unkC;
-    /* 0x10 */ mem_addr unk10;
-    /* 0x14 */ s32 unk14;
-    /* 0x18 */ s32 unk18;
+    /* 0x10 */ mem_addr prims;
+    /* 0x14 */ s32 primCount;
+    /* 0x18 */ s32 flags;
 } BattleFrame; // Size: 0x1C
 
 // Streamed battle data; only the fields this unit reads are named.
 typedef struct {
     /* 0x0 */ u8 pad0[0x34C];
-    /* 0x34C */ s16 unk34C;
-    /* 0x34E */ s16 unk34E;
-    /* 0x350 */ s16 unk350;
-    /* 0x352 */ s16 unk352;
+    /* 0x34C */ s16 maxX;
+    /* 0x34E */ s16 minX;
+    /* 0x350 */ s16 minZ;
+    /* 0x352 */ s16 maxZ;
 } BattleStreamData;
 
 extern BattleFrame D_800C3BD0[];
 
 s16 BattleComputeScaledSine(s32 *pAxis, VECTOR *pV0, VECTOR *pV1, s32 divisor) {
-    s32 vec[3];
+    s32 normal[3];
     s32 dot;
-    s32 len;
+    s32 length;
 
-    OuterProduct12(pV0, pV1, (VECTOR *)vec);
-    dot = vec[0] * pAxis[0] + vec[1] * pAxis[1] + vec[2] * pAxis[2];
-    len = SquareRoot0(vec[0] * vec[0] + vec[1] * vec[1] + vec[2] * vec[2]) + 1;
-    dot = (dot << 4) / len;
+    OuterProduct12(pV0, pV1, (VECTOR *)normal);
+    dot = normal[0] * pAxis[0] + normal[1] * pAxis[1] + normal[2] * pAxis[2];
+    length = SquareRoot0(normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]) + 1;
+    dot = (dot << 4) / length;
     dot = (dot << 8) / divisor;
     return dot;
 }
@@ -170,42 +170,42 @@ extern BattleTableEntry D_800CCD1E[];
 extern u8 BattleGetActorActionConditionMask(u8);
 
 s32 BattleGetActorActionEntry(BattleActor *pActor, u32 id, s32 *pOut) {
-    u32 sel = id;
-    u8 kind;
+    u32 code = id;
+    u8 conditions;
 
     *pOut = 0;
-    if ((sel & 0xFF) >= 0xFE) {
-        if ((sel & 0xFF) == 0xFF) {
-            kind = BattleGetActorActionConditionMask(pActor->actorSlot);
-            if ((kind & 4) && (pActor->flags4A & 0x100)) {
+    if ((code & 0xFF) >= 0xFE) {
+        if ((code & 0xFF) == 0xFF) {
+            conditions = BattleGetActorActionConditionMask(pActor->actorSlot);
+            if ((conditions & 4) && (pActor->flags4A & 0x100)) {
                 pActor->commands[0] = 0x1B;
-            } else if ((kind & BATTLE_ACTION_CONDITION_LOW_HP) && (pActor->flags4A & 0x80)) {
+            } else if ((conditions & BATTLE_ACTION_CONDITION_LOW_HP) && (pActor->flags4A & 0x80)) {
                 if (!(D_800CCD1E[pActor->actorSlot].flags & 1)) {
                     pActor->commands[0] = 6;
                 }
             } else if (!(pActor->flags4A & 0x400)) {
                 pActor->commands[0] = 1;
             }
-            if (kind & 1) {
+            if (conditions & 1) {
                 pActor->commands[0] |= 0x80;
             }
         }
-        sel = pActor->commands[0] & 0x7F;
+        code = pActor->commands[0] & 0x7F;
         *pOut = pActor->commands[0] & 0x80;
     }
-    if ((sel & 0xFF) < 0x40) {
-        return ((s32 *)(u32)pActor->pActionTableLow)[(sel & 0xFF) + 1];
+    if ((code & 0xFF) < 0x40) {
+        return ((s32 *)(u32)pActor->pActionTableLow)[(code & 0xFF) + 1];
     }
-    return ((s32 *)(u32)pActor->pActionTableHigh)[(sel & 0xFF) - 0x3F];
+    return ((s32 *)(u32)pActor->pActionTableHigh)[(code & 0xFF) - 0x3F];
 }
 // Queues a transform command on pNode (and, with flag 0x80, on every child) and
 // applies the command's target transform to the node when it is issued directly
 // (command < 2). flags & 7 selects which component the command drives: 0 rotation,
 // 1 position, otherwise scale; flags & 0x20 / & 0x40 add the node's current
 // component to the target / reference vector.
-void BattleModelQueueTransformCommand(BattleModel *pModel, u8 *pPool, BattleModelNode *pNode, u8 flags, u8 command, u8 unk3,
-                   u8 unk1, s16 x, s16 y, s16 z, s16 dx, s16 dy, s16 dz, s16 duration) {
-    u8 mode;
+void BattleModelQueueTransformCommand(BattleModel *pModel, u8 *pPool, BattleModelNode *pNode, u8 flags, u8 command, u8 tag,
+                   u8 blockFlags, s16 x, s16 y, s16 z, s16 dx, s16 dy, s16 dz, s16 duration) {
+    u8 component;
     BattleBlock *pBlock;
     BattleModelNode *pChild;
     u16 addX;
@@ -216,10 +216,10 @@ void BattleModelQueueTransformCommand(BattleModel *pModel, u8 *pPool, BattleMode
     u16 dstZ;
     s32 i;
 
-    mode = flags & BATTLE_NODE_COMPONENT_MASK;
-    if (mode == 0) {
+    component = flags & BATTLE_NODE_COMPONENT_MASK;
+    if (component == 0) {
         pBlock = pNode->p70;
-    } else if (mode == 1) {
+    } else if (component == 1) {
         pBlock = pNode->p74;
     } else {
         pBlock = pNode->p78;
@@ -229,15 +229,15 @@ void BattleModelQueueTransformCommand(BattleModel *pModel, u8 *pPool, BattleMode
     }
     if (pBlock != NULL) {
         pBlock->inUse = 1;
-        pBlock->flags = unk1;
+        pBlock->flags = blockFlags;
         pBlock->opcode = command + 3;
-        pBlock->tag = unk3;
+        pBlock->tag = tag;
         if (flags & BATTLE_NODE_OFFSET_ADD_CURRENT) {
-            if (mode == 0) {
+            if (component == 0) {
                 addX = pNode->rot[0];
                 addY = pNode->rot[1];
                 addZ = pNode->rot[2];
-            } else if (mode == 1) {
+            } else if (component == 1) {
                 addX = pNode->pos[0];
                 addY = pNode->pos[1];
                 addZ = pNode->pos[2];
@@ -252,11 +252,11 @@ void BattleModelQueueTransformCommand(BattleModel *pModel, u8 *pPool, BattleMode
             addZ = 0;
         }
         if (flags & BATTLE_NODE_OFFSET_ADD_TARGET) {
-            if (mode == 0) {
+            if (component == 0) {
                 dstX = pNode->rot[0];
                 dstY = pNode->rot[1];
                 dstZ = pNode->rot[2];
-            } else if (mode == 1) {
+            } else if (component == 1) {
                 dstX = pNode->pos[0];
                 dstY = pNode->pos[1];
                 dstZ = pNode->pos[2];
@@ -284,14 +284,14 @@ void BattleModelQueueTransformCommand(BattleModel *pModel, u8 *pPool, BattleMode
         }
         pBlock->curFrame = 0;
         pBlock->endFrame = duration;
-        if (mode == 0) {
+        if (component == 0) {
             if (command < 2) {
                 pNode->rot[0] = pBlock->startX;
                 pNode->rot[1] = pBlock->startY;
                 pNode->rot[2] = pBlock->startZ;
             }
             pNode->p70 = pBlock;
-        } else if (mode == 1) {
+        } else if (component == 1) {
             if (command < 2) {
                 pNode->pos[0] = pBlock->startX;
                 pNode->pos[1] = pBlock->startY;
@@ -309,10 +309,10 @@ void BattleModelQueueTransformCommand(BattleModel *pModel, u8 *pPool, BattleMode
     }
     if (flags & BATTLE_NODE_RECURSIVE) {
         pChild = pModel->pNodes;
-        for (i = 1; i < pModel->pNodes->unkA; i++) {
+        for (i = 1; i < pModel->pNodes->count; i++) {
             pChild++;
             if (pChild->pParent == pNode) {
-                BattleModelQueueTransformCommand(pModel, pPool, pChild, flags & 0xFF, command, unk3, unk1, x, y, z, dx, dy, dz,
+                BattleModelQueueTransformCommand(pModel, pPool, pChild, flags & 0xFF, command, tag, blockFlags, x, y, z, dx, dy, dz,
                               duration);
             }
         }
@@ -322,10 +322,10 @@ void BattleSetModelNodeFlagRecursive(BattleModel *pModel, BattleModelNode *pNode
     BattleModelNode *pChild;
     s32 i;
 
-    pNode->unk7 = flags & 1;
+    pNode->isVisible = flags & 1;
     if (flags & BATTLE_NODE_RECURSIVE) {
         pChild = pModel->pNodes;
-        for (i = 1; i < pModel->pNodes->unkA; i++) {
+        for (i = 1; i < pModel->pNodes->count; i++) {
             pChild++;
             if (pChild->pParent == pNode) {
                 BattleSetModelNodeFlagRecursive(pModel, pChild, flags);
@@ -358,7 +358,7 @@ typedef struct {
     /* 0xA  */ u16 offsetZ;
     /* 0xC  */ u8 useGroundY;
     /* 0xD  */ u8 padD[0x6];
-    /* 0x13 */ u8 unk13; // non-zero: installs BattlePartMatrixTask as the task callback
+    /* 0x13 */ u8 followPart; // non-zero: installs BattlePartMatrixTask as the task callback
 } BattlePartInfo; // Size: 0x14
 
 // Task func_80023FD8 allocates for one part: a SpriteData at +0x38 and, at the
@@ -391,7 +391,7 @@ void BattleCreateModelPartTask(void *pAnimFile, s32 animIndex, void *pOffset, s1
     pNode = (BattlePartNode *)((u8 *)pTask + pSprite->allocatedDataSize);
     pNode->pModel = pModel;
     pNode->partIndex = pInfo->partIndex;
-    if (pInfo->unk13 != 0) {
+    if (pInfo->followPart != 0) {
         pNode->pChainCallback = WorkListTaskGetTaskCallback(pTask);
         TimerWorkListSetTaskCallback(pTask, BattlePartMatrixTask);
         pNode->offset.vx = pInfo->offsetX;
@@ -422,7 +422,7 @@ void BattlePartMatrixTask(void *pTaskRaw) {
     gte_mvmva(1, 0, 0, 0, 0);
     gte_stlvnl(&vec);
     if (pNode->useGroundY != 0) {
-        vec.y = pNode->pModel->ground;
+        vec.y = pNode->pModel->groundY;
     }
     pTask->sprite.position.x = CONV_FROM_GTE(vec.x);
     pTask->sprite.position.y = CONV_FROM_GTE(vec.y);
@@ -433,11 +433,11 @@ void BattlePartMatrixTask(void *pTaskRaw) {
 
 void BattleApplyNodeOffset(BattleModel *pModel, BattleModelNode *pNode, char flags, s16 x, s16 y, s16 z) {
     BattleModelNode *pChild;
-    s32 mode;
+    s32 component;
     s32 i;
 
-    mode = flags & BATTLE_NODE_COMPONENT_MASK;
-    if (mode == 0) {
+    component = flags & BATTLE_NODE_COMPONENT_MASK;
+    if (component == 0) {
         if (flags & BATTLE_NODE_OFFSET_ADD_CURRENT) {
             pNode->rot[0] += x;
             pNode->rot[1] += y;
@@ -447,7 +447,7 @@ void BattleApplyNodeOffset(BattleModel *pModel, BattleModelNode *pNode, char fla
             pNode->rot[1] = y;
             pNode->rot[2] = z;
         }
-    } else if (mode == 1) {
+    } else if (component == 1) {
         if (flags & BATTLE_NODE_OFFSET_ADD_CURRENT) {
             pNode->pos[0] += x;
             pNode->pos[1] += y;
@@ -466,11 +466,11 @@ void BattleApplyNodeOffset(BattleModel *pModel, BattleModelNode *pNode, char fla
         pNode->scale[1] = y;
         pNode->scale[2] = z;
     }
-    pNode->unk4 = 1;
-    pNode->unk5 = 1;
+    pNode->doTransform = 1;
+    pNode->doRotate = 1;
     if (flags & BATTLE_NODE_RECURSIVE) {
         pChild = pModel->pNodes;
-        for (i = 1; i < pModel->pNodes->unkA; i++) {
+        for (i = 1; i < pModel->pNodes->count; i++) {
             pChild++;
             if (pChild->pParent == pNode) {
                 BattleApplyNodeOffset(pModel, pChild, flags, x, y, z);
@@ -480,23 +480,23 @@ void BattleApplyNodeOffset(BattleModel *pModel, BattleModelNode *pNode, char fla
 }
 
 void BattleSnapActorToGround(BattleActor *pActor) {
-    u8 unk10[0x10];
-    s16 vec[3];
+    u8 groundPoint[0x10];
+    s16 position[3];
     s16 index;
 
-    vec[0] = ((u16 *)pActor->pSprites->pos)[0];
-    vec[1] = ((u16 *)pActor->pSprites->pos)[2];
-    vec[2] = ((u16 *)pActor->pSprites->pos)[4];
-    index = BattleFindGroundTriangle(vec, pActor->groundTriangleIndex, 4);
+    position[0] = ((u16 *)pActor->pSprites->pos)[0];
+    position[1] = ((u16 *)pActor->pSprites->pos)[2];
+    position[2] = ((u16 *)pActor->pSprites->pos)[4];
+    index = BattleFindGroundTriangle(position, pActor->groundTriangleIndex, 4);
     pActor->groundTriangleIndex = index;
     if (index < 0) {
-        index = BattleFindTriangleContainingPoint(vec);
+        index = BattleFindTriangleContainingPoint(position);
         pActor->groundTriangleIndex = index;
     }
-    BattleProjectPointOntoIndexedTriangle(vec, pActor->groundTriangleIndex, unk10);
-    pActor->groundY = vec[1];
+    BattleProjectPointOntoIndexedTriangle(position, pActor->groundTriangleIndex, groundPoint);
+    pActor->groundY = position[1];
     if (pActor->skipGroundSnap == 0) {
-        pActor->pSprites->pos[1] = vec[1];
+        pActor->pSprites->pos[1] = position[1];
     }
 }
 
@@ -514,25 +514,25 @@ void BattleFreeActorBuffer(BattleActor *pActor) {
 
 void BattleClearBlockSlots(void) {
     s32 i = BATTLE_BLOCK_SLOT_COUNT - 1;
-    s32 *p = D_800C3BCC;
+    s32 *pSlot = D_800C3BCC;
 
     for (; i >= 0; i--) {
-        *p-- = 0;
+        *pSlot-- = 0;
     }
 }
 
-void BattleReleaseBlockSlots(s32 arg0) {
+void BattleReleaseBlockSlots(s32 pPool) {
     s32 i;
 
     for (i = 0; i < BATTLE_BLOCK_SLOT_COUNT; i++) {
         if (g_BattleBlockSlots[i] != NULL) {
-            BattleFreeBlock(arg0, g_BattleBlockSlots[i]);
+            BattleFreeBlock(pPool, g_BattleBlockSlots[i]);
         }
     }
     BattleClearBlockSlots();
 }
 
-void BattleSetBlockSlotCommand(u8 *pPool, s32 index, s32 unk2, s32 unk3, s16 x, s16 y, s16 z, s16 dx,
+void BattleSetBlockSlotCommand(u8 *pPool, s32 index, s32 opcode, s32 tag, s16 x, s16 y, s16 z, s16 dx,
                    s16 dy, s16 dz, s16 duration) {
     BattleBlock *pBlock;
 
@@ -544,8 +544,8 @@ void BattleSetBlockSlotCommand(u8 *pPool, s32 index, s32 unk2, s32 unk3, s16 x, 
         if (pBlock != NULL) {
             pBlock->inUse = 1;
             pBlock->flags = 0;
-            pBlock->opcode = unk2;
-            pBlock->tag = unk3;
+            pBlock->opcode = opcode;
+            pBlock->tag = tag;
             pBlock->startX = x;
             pBlock->startY = y;
             pBlock->startZ = z;
@@ -557,12 +557,12 @@ void BattleSetBlockSlotCommand(u8 *pPool, s32 index, s32 unk2, s32 unk3, s16 x, 
         }
     }
 }
-// Runs every queued movement command for arg1 frames. A block interpolates its sprite
+// Runs every queued movement command for `frames` frames. A block interpolates its sprite
 // position from its start to its target and publishes the result: slots 0..6 into their
 // own word, 7 and 8 into the two slot vectors. A block whose tag is D_800C3B84 reports
 // to D_800C3B88 - bit 1 while it still runs, bit 2 once it has finished and been freed.
-void func_800B026C(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
-    u16 vec[3];
+void func_800B026C(s32 pPool, s32 frames, s32 unused, s32 quadIndex) {
+    u16 eye[3];
     s32 i;
     u16 x;
     u16 y;
@@ -591,7 +591,7 @@ void func_800B026C(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
     BattleSprite *pTargetSprite;
 
     D_800C3B88 = 0;
-    for (i = 0; i < arg1; i++) {
+    for (i = 0; i < frames; i++) {
         for (slot = 0; slot < 9; slot++) {
             pSlotBlock = g_BattleBlockSlots[slot];
             if (pSlotBlock == NULL) {
@@ -643,14 +643,14 @@ void func_800B026C(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
                 x += (-orbitR * rcos(D_800C3B90)) / 4096;
                 y += -orbitY - D_800C3B9C;
                 z += (-orbitR * rsin(D_800C3B90)) / 4096;
-                vec[0] = x;
-                vec[1] = y;
-                vec[2] = z;
-                if (BattleSteerActorsTowardPoint((u16 *)&g_BattleSlotVectorsB, vec) != 0) {
-                    x = vec[0];
-                    z = vec[2];
+                eye[0] = x;
+                eye[1] = y;
+                eye[2] = z;
+                if (BattleSteerActorsTowardPoint((u16 *)&g_BattleSlotVectorsB, eye) != 0) {
+                    x = eye[0];
+                    z = eye[2];
                 }
-                height = func_800B0B14(arg3);
+                height = func_800B0B14(quadIndex);
                 if ((s16)y > (s16)height) {
                     y = height;
                 }
@@ -698,7 +698,7 @@ void func_800B026C(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
                     if (pBlock->tag == D_800C3B84) {
                         D_800C3B88 |= 2;
                     }
-                    BattleFreeBlock(arg0, (u8 *)pBlock);
+                    BattleFreeBlock(pPool, (u8 *)pBlock);
                     g_BattleBlockSlots[slot] = NULL;
                 }
             } else {
@@ -747,8 +747,8 @@ void func_800B026C(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
 s16 BattleIsPointWithinBounds(s16 *pPos) {
     BattleStreamData *pData = g_BattleStageData;
 
-    if (pPos[0] > pData->unk34E && pPos[0] < pData->unk34C && pPos[2] > pData->unk350 &&
-        pPos[2] < pData->unk352) {
+    if (pPos[0] > pData->minX && pPos[0] < pData->maxX && pPos[2] > pData->minZ &&
+        pPos[2] < pData->maxZ) {
         return 1;
     }
     return 0;
@@ -759,8 +759,8 @@ extern s16 D_800C3546;
 
 // The ground height 0x200 units ahead of the camera position, on the line to its target; the
 // last triangle found is kept as the next search's start.
-s16 func_800B0B14(s32 index) {
-    u8 work[0x10];
+s16 func_800B0B14(s32 quadIndex) {
+    u8 groundPoint[0x10];
     s16 vec[3];
     s16 result;
     s16 dx;
@@ -782,8 +782,8 @@ s16 func_800B0B14(s32 index) {
     vec[1] = g_BattleSlotVectors[0].vy + sy;
     vec[2] = g_BattleSlotVectors[0].vz + sz;
     result = -1;
-    if (BattleIsPointWithinBounds(vec) != 0 && index != D_800C3546) {
-        D_800C3546 = index;
+    if (BattleIsPointWithinBounds(vec) != 0 && quadIndex != D_800C3546) {
+        D_800C3546 = quadIndex;
         result = BattleFindGroundTriangle(vec, D_800C3542, 5);
         if (result < 0) {
             result = BattleFindTriangleContainingPoint(vec);
@@ -793,7 +793,7 @@ s16 func_800B0B14(s32 index) {
         }
     }
     if (result >= 0) {
-        BattleProjectPointOntoIndexedTriangle(vec, D_800C3542, work);
+        BattleProjectPointOntoIndexedTriangle(vec, D_800C3542, groundPoint);
         D_800C3544 = vec[1];
     } else {
         vec[1] = D_800C3544;
@@ -863,16 +863,16 @@ s32 BattleFindNearestActorForPoint(u16 *pPos, BattleQueryPoint *pOut) {
         return 0;
     }
 }
-s32 BattleSteerActorsTowardPoint(u16 *pA, u16 *pB) {
-    s16 vec[3];
+s32 BattleSteerActorsTowardPoint(u16 *pTarget, u16 *pPoint) {
+    s16 offset[3];
     s32 len;
 
-    vec[0] = pA[0] - pB[0];
-    vec[2] = pA[2] - pB[2];
-    len = SquareRoot0(vec[0] * vec[0] + vec[2] * vec[2]) + 1;
-    vec[0] = (vec[0] << 9) / len;
-    vec[2] = (vec[2] << 9) / len;
-    return BattleFindNearestActorForPoint(vec, pB);
+    offset[0] = pTarget[0] - pPoint[0];
+    offset[2] = pTarget[2] - pPoint[2];
+    len = SquareRoot0(offset[0] * offset[0] + offset[2] * offset[2]) + 1;
+    offset[0] = (offset[0] << 9) / len;
+    offset[2] = (offset[2] << 9) / len;
+    return BattleFindNearestActorForPoint(offset, pPoint);
 }
 void BattlePushActorOutOfCircle(s32 index, s32 x, s32 z, s32 dist) {
     BattleActor **pBase = g_BattleActors;
@@ -901,34 +901,34 @@ void BattlePushActorOutOfCircle(s32 index, s32 x, s32 z, s32 dist) {
     (*pp)->pSprites->pos[0] = x - dx * dist / len - rcos(angle) * rem / 4096;
     (*pp)->pSprites->pos[2] = z - dz * dist / len - rsin(angle) * rem / 4096;
 }
-s32 BattleTestActorCommandMask(s32 arg0, s32 arg1) {
+s32 BattleTestActorCommandMask(s32 slot, s32 mask) {
     s32 result = 0;
-    s32 v;
-    u8 *pRow = &g_BattleActorCommandIds[(g_BattleCommandRowIndex - 1) * 0x48];
-    u8 kind = pRow[arg0];
+    s32 matched;
+    u8 *pKinds = &g_BattleActorCommandIds[(g_BattleCommandRowIndex - 1) * 0x48];
+    u8 kind = pKinds[slot];
 
     if (kind < 6) {
         switch (kind) {
         case 0:
         case 1:
-            v = arg1 & 1;
+            matched = mask & 1;
             break;
         case 5:
-            v = arg1 & 2;
+            matched = mask & 2;
             break;
         case 4:
-            v = arg1 & 4;
+            matched = mask & 4;
             break;
         case 2:
         case 3:
-            v = arg1 & 8;
+            matched = mask & 8;
             break;
         }
-        if (v == 0) {
+        if (matched == 0) {
             result = 1;
         }
     }
-    if ((arg1 & 0xFF) == 0) {
+    if ((mask & 0xFF) == 0) {
         result = 1;
     }
     return result;
@@ -938,52 +938,52 @@ extern s32 ArchiveDataSync(void);
 extern void ArchiveStopTransfer(s32);
 
 void BattleWaitAndFreeActorBuffers(void) {
-    s32 flagB = 0;
+    s32 hasBuffer = 0;
     BattleActor **pBase = g_BattleActors;
-    s32 flagA = 0;
-    BattleActor *pEntry;
+    s32 isWaiting = 0;
+    BattleActor *pActor;
     s32 i;
-    BattleActor **pp;
+    BattleActor **ppActor;
     BattleActor **ppBase;
 
     for (;;) {
-        flagA = 0;
+        isWaiting = 0;
         for (i = 0; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
             if (pBase[i] != NULL) {
                 if (pBase[i]->isBusy != 0) {
-                    flagA = 1;
+                    isWaiting = 1;
                 }
                 if (pBase[i]->pBuffer != 0) {
-                    flagB = 1;
+                    hasBuffer = 1;
                 }
             }
         }
         if (BattleGetAdjustedWaitCountdown() != 0) {
-            flagA = 1;
+            isWaiting = 1;
         }
-        if (flagA != 0) {
+        if (isWaiting != 0) {
             func_800BE790();
             continue;
         }
         break;
     }
-    if (flagB == 0) {
+    if (hasBuffer == 0) {
         return;
     }
     ArchiveStopTransfer(0);
-    flagA = 1;
+    isWaiting = 1;
     ppBase = g_BattleActors;
-    while (flagA != 0) {
+    while (isWaiting != 0) {
         if (ArchiveDataSync() == 0) {
-            for (i = 0, pp = ppBase; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
-                pEntry = *pp++;
-                if (pEntry != NULL && pEntry->pBuffer != 0) {
-                    BattleFreeActorBuffer(pEntry);
+            for (i = 0, ppActor = ppBase; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
+                pActor = *ppActor++;
+                if (pActor != NULL && pActor->pBuffer != 0) {
+                    BattleFreeActorBuffer(pActor);
                 }
             }
-            flagA = 0;
+            isWaiting = 0;
         }
-        if (flagA == 0) {
+        if (isWaiting == 0) {
             break;
         }
         func_800BE790();
@@ -992,31 +992,31 @@ void BattleWaitAndFreeActorBuffers(void) {
 void BattleSetExtraMatrixFlag(void) {
     g_BattleExtraMatrixFlag = 1;
 }
-void BattleWaitForOtherActorAnimations(s32 arg0) {
+void BattleWaitForOtherActorAnimations(s32 slot) {
     s32 i;
-    s32 flag;
+    s32 isAnimating;
     BattleActor *pActor;
 
     for (i = 0; i < 3; i++) {
-        if (i != arg0) {
+        if (i != slot) {
             BattleAppendActorCommandBytes(g_BattleActors[i], g_BattleActors[i], g_BattleBlockPool, 5);
         }
     }
     do {
-        flag = 0;
+        isAnimating = 0;
         for (i = 0; i < 3; i++) {
-            if (i != arg0) {
+            if (i != slot) {
                 pActor = g_BattleActors[i];
                 if (pActor != NULL && (pActor->doUpdate != 0 || pActor->isBusy != 0)) {
-                    flag = 1;
+                    isAnimating = 1;
                 }
             }
         }
         func_800BE790();
-    } while (flag != 0);
+    } while (isAnimating != 0);
     func_800BE790();
     for (i = 0; i < 3; i++) {
-        if (i != arg0) {
+        if (i != slot) {
             func_800A9FF0(i);
         }
     }

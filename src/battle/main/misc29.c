@@ -45,27 +45,28 @@ typedef struct {
     /* 0x18 */ void *pNext;
 } BattleTimerEntry; // Size: 0x1C
 
-// One spawned effect sprite of the block func_800B7424 fills: the two textures it
-// draws (POLY_FT3s of the same tile), the 16.16 position the matrix pass measures,
-// and the matrix-transformed offset ApplyMatrixLV leaves at 0x68.
+// One spawned effect sprite of the block func_800B7424 fills, the layout of misc28's
+// BattleEffect: its rotation and spin, the 16.16 position the matrix pass measures, the
+// two textures it draws (POLY_FT3s of the same tile), and the matrix-transformed
+// velocity ApplyMatrixLV leaves at 0x68.
 typedef struct {
-    /* 0x00 */ s16 x;
-    /* 0x02 */ s16 y;
-    /* 0x04 */ s16 z;
-    /* 0x06 */ s16 unk6;
-    /* 0x08 */ s16 unk8; // the random tint offsets added to the flat colour
-    /* 0x0A */ s16 unkA;
-    /* 0x0C */ s16 unkC;
-    /* 0x0E */ s16 unkE;
-    /* 0x10 */ s32 unk10; // 16.16 position Square0 measures and ratan2 aims from
-    /* 0x14 */ s32 unk14;
-    /* 0x18 */ s32 unk18;
+    /* 0x00 */ s16 rotX;
+    /* 0x02 */ s16 rotY;
+    /* 0x04 */ s16 rotZ;
+    /* 0x06 */ s16 pad6;
+    /* 0x08 */ s16 rotStepX;
+    /* 0x0A */ s16 rotStepY;
+    /* 0x0C */ s16 rotStepZ;
+    /* 0x0E */ s16 padE;
+    /* 0x10 */ s32 posX; // 16.16 position Square0 measures and ratan2 aims from
+    /* 0x14 */ s32 posY;
+    /* 0x18 */ s32 posZ;
     /* 0x1C */ s32 unk1C;
     /* 0x20 */ s32 unk20;
     /* 0x24 */ POLY_FT3 polys[2];
-    /* 0x64 */ s32 unk64;
-    /* 0x68 */ s32 unk68[4];
-    /* 0x78 */ s32 unk78;
+    /* 0x64 */ s32 timer; // frames before the record starts to move
+    /* 0x68 */ s32 velocity[4];
+    /* 0x78 */ s32 gravity;
 } BattleEffectSprite; // Size: 0x7C
 
 // The effect sprites tile a 320x224 picture with 16x16 squares, two triangles each.
@@ -94,7 +95,7 @@ void BattleAllocWorkBuffer(void) {
 extern s32 g_BattleEffectSparkOffset[3]; // the offset ApplyMatrixLV rotates, its z jittered per sprite
 
 BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
-    VECTOR vec;
+    VECTOR squared;
     SVECTOR angles;
     MATRIX matrix;
     BattleEffectSprite *pSprite;
@@ -118,35 +119,35 @@ BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
             v = row * BATTLE_EFFECT_TILE_SIZE;
             for (col = 0; col != BATTLE_EFFECT_COLS; col++) {
                 pSprite = &pWork->effects[half][row][col];
-                pSprite->x = 0;
-                pSprite->y = 0;
-                pSprite->z = 0;
+                pSprite->rotX = 0;
+                pSprite->rotY = 0;
+                pSprite->rotZ = 0;
                 if (half == 0) {
-                    pSprite->unk10 = (col * BATTLE_EFFECT_TILE_SIZE - 0x9B) << 5;
-                    pSprite->unk14 = row * 0x200 - 0xD60;
-                    pSprite->unk18 = 0x4000;
+                    pSprite->posX = (col * BATTLE_EFFECT_TILE_SIZE - 0x9B) << 5;
+                    pSprite->posY = row * 0x200 - 0xD60;
+                    pSprite->posZ = 0x4000;
                 } else {
-                    pSprite->unk10 = (col * BATTLE_EFFECT_TILE_SIZE - 0x95) << 5;
-                    pSprite->unk14 = row * 0x200 - 0xCA0;
-                    pSprite->unk18 = 0x4000;
+                    pSprite->posX = (col * BATTLE_EFFECT_TILE_SIZE - 0x95) << 5;
+                    pSprite->posY = row * 0x200 - 0xCA0;
+                    pSprite->posZ = 0x4000;
                 }
                 g_BattleEffectSparkOffset[2] = -0x1F40000;
                 g_BattleEffectSparkOffset[2] += -(rand() % 1000) << 16;
-                Square0((VECTOR *)&pSprite->unk10, &vec);
-                pSprite->unk64 = (radius / 32 - (dist = SquareRoot0(vec.vx + vec.vy))) / 0x800;
-                pSprite->unk64 = dist / 0x400;
-                angle = ratan2(pSprite->unk14, pSprite->unk10) + (rand() % 1024 + 0x600);
+                Square0((VECTOR *)&pSprite->posX, &squared);
+                pSprite->timer = (radius / 32 - (dist = SquareRoot0(squared.vx + squared.vy))) / 0x800;
+                pSprite->timer = dist / 0x400;
+                angle = ratan2(pSprite->posY, pSprite->posX) + (rand() % 1024 + 0x600);
                 dist = (dist << 11) / radius;
                 dist += rand() % 64 - 0x20;
                 angles.vx = 0;
                 angles.vy = dist;
                 angles.vz = angle;
                 RotMatrixZYX(&angles, &matrix);
-                ApplyMatrixLV(&matrix, (VECTOR *)g_BattleEffectSparkOffset, (VECTOR *)pSprite->unk68);
-                pSprite->unk78 = 0x70800 - ((rand() % 1600) << 8);
-                pSprite->unk8 = (rand() & 0xFF) - 0x7F;
-                pSprite->unkA = (rand() & 0xFF) - 0x7F;
-                pSprite->unkC = (rand() & 0x1FF) - 0xFF;
+                ApplyMatrixLV(&matrix, (VECTOR *)g_BattleEffectSparkOffset, (VECTOR *)pSprite->velocity);
+                pSprite->gravity = 0x70800 - ((rand() % 1600) << 8);
+                pSprite->rotStepX = (rand() & 0xFF) - 0x7F;
+                pSprite->rotStepY = (rand() & 0xFF) - 0x7F;
+                pSprite->rotStepZ = (rand() & 0x1FF) - 0xFF;
                 for (i = 0; i != 2; i++) {
                     s32 texX = col * BATTLE_EFFECT_TILE_SIZE;
 
@@ -186,24 +187,24 @@ void func_800B7870(void) {
     BattleWorkBuffer *pWork;
     u16 *pImage;
     u16 *pPixel;
-    s32 frames;
-    s32 step;
-    s32 file;
+    s32 minFrames;
+    s32 loadStep;
+    s32 fileIndex;
     s32 i;
 
-    frames = 0x56;
+    minFrames = 0x56;
     WorkListsReset();
-    step = 1;
-    file = 0;
-    pImage = HeapAlloc(0x30000, step);
+    loadStep = 1;
+    fileIndex = 0;
+    pImage = HeapAlloc(0x30000, loadStep);
     pPixel = pImage;
     rect.x = 0;
     rect.y = 0;
     rect.w = 0x140;
     rect.h = 0xE0;
     StoreImage(&rect, (u_long *)pImage);
-    DrawSync(file);
-    for (i = file; i != 0x14000; i++) {
+    DrawSync(fileIndex);
+    for (i = fileIndex; i != 0x14000; i++) {
         *pPixel++ |= 0x8000;
     }
     rect.x = 0x2C0;
@@ -227,25 +228,25 @@ void func_800B7870(void) {
     g_BattleStateWork.buffers[1].drawEnv.b0 = 0xFF;
     pWork = ((BattleWorkBuffer *(*)(void))BattleAllocWorkBuffer)();
 
-    while (frames != 0 || step != 5) {
-        if (frames > 0) {
-            frames--;
+    while (minFrames != 0 || loadStep != 5) {
+        if (minFrames > 0) {
+            minFrames--;
         }
         BATTLE_FLIP_FRAME_BUFFER();
         g_BattleStateWork.bufferIndex = 1 - g_BattleStateWork.bufferIndex;
         g_BattleSavedGfxOT = g_BattleStateWork.pOt;
         if (ArchiveDataSync() == 0) {
-            switch (step) {
+            switch (loadStep) {
             case 2:
-                step++;
+                loadStep++;
                 ArchiveLoadStreamedFilePair();
                 break;
             case 1:
             case 3:
             case 4:
-                func_801E5840(file);
-                file++;
-                step++;
+                func_801E5840(fileIndex);
+                fileIndex++;
+                loadStep++;
                 break;
             case 0:
                 break;

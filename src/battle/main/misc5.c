@@ -142,23 +142,23 @@ extern BattleSlotRecord D_800C3E9C[];
 extern BattleSlotRegs g_BattleSlotRegs[];
 extern BattleSlotVarEntry g_BattleWorkBlock[];
 
-void BattleSetSlotFlagB4(u8 arg0) {
+void BattleSetSlotFlagB4(u8 slot) {
     g_BattleDisplayState[0xB4] = 1;
-    g_BattleTextSlotRects[arg0].enabled = 1;
+    g_BattleTextSlotRects[slot].enabled = 1;
 }
 
-void BattleClearSlotFlagB4(u8 arg0) {
+void BattleClearSlotFlagB4(u8 slot) {
     g_BattleDisplayState[0xB4] = 0;
-    g_BattleTextSlotRects[arg0].enabled = 0;
+    g_BattleTextSlotRects[slot].enabled = 0;
 }
 
 extern u16 BattleMaskHasSlotBit(u16, u8);
 
-u8 BattleFindFirstFlagTableMatch(u16 arg0) {
+u8 BattleFindFirstFlagTableMatch(u16 slotMask) {
     s32 i;
 
     for (i = 0; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
-        if (BattleMaskHasSlotBit(arg0, i) != 0) {
+        if (BattleMaskHasSlotBit(slotMask, i) != 0) {
             break;
         }
     }
@@ -339,109 +339,109 @@ s32 BattleSlotWordVarGetSet(u8 slot, u8 reg, u16 value, u8 get) {
     }
     return result;
 }
-u8 BattleSlotFlagsC002ClearRecordIdle(u8 arg0, u8 arg1) {
-    u8 res = 0;
+u8 BattleSlotFlagsC002ClearRecordIdle(u8 slot, u8 ignoreFlag20) {
+    u8 result = 0;
 
-    if (g_BattleSlotEnabledFlags[arg0] != 0 && D_800C3E9C[arg0].flags == 0 &&
-        (g_BattleSlotEntries[arg0].flags & 0xC002) == 0) {
-        if (arg1 != 0) {
-            res = 1;
+    if (g_BattleSlotEnabledFlags[slot] != 0 && D_800C3E9C[slot].flags == 0 &&
+        (g_BattleSlotEntries[slot].flags & 0xC002) == 0) {
+        if (ignoreFlag20 != 0) {
+            result = 1;
         } else {
-            u32 blocked = g_BattleSlotEntries[arg0].activeEffectFlags3 & 0x20;
+            u32 blocked = g_BattleSlotEntries[slot].activeEffectFlags3 & 0x20;
 
-            res = blocked == 0;
+            result = blocked == 0;
         }
     }
-    return res;
+    return result;
 }
-u8 BattleSlotFlagsC002Clear(u8 arg0, u8 arg1) {
-    u8 res = 0;
+u8 BattleSlotFlagsC002Clear(u8 slot, u8 ignoreFlag20) {
+    u8 result = 0;
 
-    if (g_BattleSlotEnabledFlags[arg0] != 0) {
-        if ((g_BattleSlotEntries[arg0].flags & 0xC002) == 0) {
-            res = 1;
-            if (arg1 == 0) {
-                u32 f = g_BattleSlotEntries[arg0].activeEffectFlags3 & 0x20;
+    if (g_BattleSlotEnabledFlags[slot] != 0) {
+        if ((g_BattleSlotEntries[slot].flags & 0xC002) == 0) {
+            result = 1;
+            if (ignoreFlag20 == 0) {
+                u32 blocked = g_BattleSlotEntries[slot].activeEffectFlags3 & 0x20;
 
-                res = f == 0;
+                result = blocked == 0;
             }
         }
     }
-    return res;
+    return result;
 }
-u8 BattleSlotFlagsC000Clear(u8 arg0) {
-    u8 res = 0;
+u8 BattleSlotFlagsC000Clear(u8 slot) {
+    u8 result = 0;
 
-    if (g_BattleSlotEnabledFlags[arg0] != 0 && D_800C3E9C[arg0].flags == 0) {
-        res = (g_BattleSlotEntries[arg0].flags & 0xC000) == 0;
+    if (g_BattleSlotEnabledFlags[slot] != 0 && D_800C3E9C[slot].flags == 0) {
+        result = (g_BattleSlotEntries[slot].flags & 0xC000) == 0;
     }
-    return res;
+    return result;
 }
-s32 BattleGridWriteOpcodeRow(BattleCommand **pCommand, u8 *arg1, u8 arg2, u8 arg3) {
-    u8 *pRow = (u8 *)(arg3 * 8 + (mem_addr)arg1);
+s32 BattleGridWriteOpcodeRow(BattleCommand **pCommand, u8 *pGrid, u8 arg2, u8 row) {
+    u8 *pRow = (u8 *)(row * 8 + (mem_addr)pGrid);
 
     pRow[0] = 0x80;
     pRow[1] = (*pCommand)->opcode;
     pRow[2] = (*pCommand)->operand1;
     pRow[3] = (*pCommand)->operand2;
     pRow[4] = (*pCommand)->operand3;
-    arg3++;
-    return arg3;
+    row++;
+    return row;
 }
-s32 BattleGridWriteByteAdvanceRow(BattleCommand **pCommand, u8 *arg1, u8 arg2) {
+s32 BattleGridWriteByteAdvanceRow(BattleCommand **pCommand, u8 *pGrid, u8 row) {
     BattleCommand *p = *pCommand;
 
-    arg1[arg2 * 8 + p->operand1] = p->operand2;
+    pGrid[row * 8 + p->operand1] = p->operand2;
     if ((*pCommand)->operand1 == 0) {
-        arg2++;
+        row++;
     }
-    return arg2;
+    return row;
 }
-void BattleGridWriteByteReg(BattleCommand **pCommand, u8 *arg1, u8 arg2, u8 arg3) {
+void BattleGridWriteByteReg(BattleCommand **pCommand, u8 *pGrid, u8 slot, u8 row) {
     BattleCommand *p = *pCommand;
-    s32 idx = arg3 * 8 + p->operand1;
-    u8 *pRow = g_BattleSlotRegs[arg2].byteRegs;
+    s32 index = row * 8 + p->operand1;
+    u8 *pRow = g_BattleSlotRegs[slot].byteRegs;
 
-    arg1[idx] = pRow[p->operand2];
+    pGrid[index] = pRow[p->operand2];
 }
-void BattleGridCopyRow(BattleCommand **pCommand, u8 *arg1) {
+void BattleGridCopyRow(BattleCommand **pCommand, u8 *pGrid) {
     BattleCommand *p;
     s32 i;
 
     for (i = 0; i < 8; i++) {
         p = *pCommand;
-        arg1[p->operand2 * 8 + i] = arg1[p->operand1 * 8 + i];
+        pGrid[p->operand2 * 8 + i] = pGrid[p->operand1 * 8 + i];
     }
 }
-void BattleByteRegSetImm(BattleCommand **pCommand, u8 arg1) {
+void BattleByteRegSetImm(BattleCommand **pCommand, u8 slot) {
     BattleCommand *p = *pCommand;
-    u8 *pRow = g_BattleSlotRegs[arg1].byteRegs;
+    u8 *pRow = g_BattleSlotRegs[slot].byteRegs;
 
     pRow[p->operand1] = p->operand2;
 }
-void BattleWordRegSetImm(BattleCommand **pCommand, u8 arg1) {
+void BattleWordRegSetImm(BattleCommand **pCommand, u8 slot) {
     BattleCommand *p = *pCommand;
     u16 val = p->operand2 | (p->operand3 << 8);
     mem_addr regFileBase;
 
     // separate assignment: gcc materialises the base before the value loads if it is an initializer
     regFileBase = (mem_addr)g_BattleSlotWordRegs;
-    *((u16 *)((p->operand1 << 1) + (arg1 * 0x40 + regFileBase))) = val;
+    *((u16 *)((p->operand1 << 1) + (slot * 0x40 + regFileBase))) = val;
 }
-void BattleDwordRegSetImm(BattleCommand **pCommand, u8 arg1) {
+void BattleDwordRegSetImm(BattleCommand **pCommand, u8 slot) {
     BattleCommand *p = *pCommand;
     u32 val = ((p->operand3 << 8) + p->operand2) * 0x10;
 
-    g_BattleSlotRegs[arg1].dwordRegs[p->operand1] = val;
+    g_BattleSlotRegs[slot].dwordRegs[p->operand1] = val;
 }
 void BattleWordTableStoreImm(BattleCommand **pCommand) {
     BattleCommand *p = *pCommand;
 
     g_BattleWordTable[p->operand1] = p->operand2;
 }
-void BattleByteRegAddImmClamp(BattleCommand **pCommand, u8 arg1) {
+void BattleByteRegAddImmClamp(BattleCommand **pCommand, u8 slot) {
     BattleCommand *p = *pCommand;
-    u8 *pRow = g_BattleSlotRegs[arg1].byteRegs;
+    u8 *pRow = g_BattleSlotRegs[slot].byteRegs;
     s32 v = pRow[p->operand1] + p->operand2;
     u8 res = v;
 
@@ -452,9 +452,9 @@ void BattleByteRegAddImmClamp(BattleCommand **pCommand, u8 arg1) {
 }
 
 // Subtracts operand2 from the slot's byte register operand1, clamping at 0.
-void BattleByteRegSubImmClamp(BattleCommand **pCommand, u8 arg1) {
+void BattleByteRegSubImmClamp(BattleCommand **pCommand, u8 slot) {
     BattleCommand *p = *pCommand;
-    u8 *pRow = g_BattleSlotRegs[arg1].byteRegs;
+    u8 *pRow = g_BattleSlotRegs[slot].byteRegs;
     s32 v = pRow[p->operand1] - p->operand2;
     u8 res = v;
 
@@ -463,9 +463,8 @@ void BattleByteRegSubImmClamp(BattleCommand **pCommand, u8 arg1) {
     }
     pRow[p->operand1] = res;
 }
-// Second entry with the same effect.
-void func_8007AA60(BattleCommand **pCommand, u8 arg1) {
-    u8 *pRow = g_BattleSlotRegs[arg1].byteRegs;
+void func_8007AA60(BattleCommand **pCommand, u8 slot) {
+    u8 *pRow = g_BattleSlotRegs[slot].byteRegs;
     BattleCommand *p = *pCommand;
     s16 v = pRow[p->operand1] * p->operand2;
 
@@ -475,42 +474,42 @@ void func_8007AA60(BattleCommand **pCommand, u8 arg1) {
     pRow[p->operand1] = v;
 }
 
-void BattleByteRegDivImm(BattleCommand **pCommand, u8 arg1) {
+void BattleByteRegDivImm(BattleCommand **pCommand, u8 slot) {
     BattleCommand *p = *pCommand;
-    u8 *pRow = g_BattleSlotRegs[arg1].byteRegs;
+    u8 *pRow = g_BattleSlotRegs[slot].byteRegs;
 
     pRow[p->operand1] /= p->operand2;
 }
-void BattleByteRegModImm(BattleCommand **pCommand, u8 arg1) {
+void BattleByteRegModImm(BattleCommand **pCommand, u8 slot) {
     BattleCommand *p = *pCommand;
-    u8 *pRow = g_BattleSlotRegs[arg1].byteRegs;
+    u8 *pRow = g_BattleSlotRegs[slot].byteRegs;
 
     pRow[p->operand1] %= p->operand2;
 }
-void BattleByteRegAndImm(BattleCommand **pCommand, u8 arg1) {
+void BattleByteRegAndImm(BattleCommand **pCommand, u8 slot) {
     BattleCommand *p = *pCommand;
-    u8 *pRow = g_BattleSlotRegs[arg1].byteRegs;
+    u8 *pRow = g_BattleSlotRegs[slot].byteRegs;
 
     pRow[p->operand1] &= p->operand2;
 }
-void BattleByteRegOrImm(BattleCommand **pCommand, u8 arg1) {
+void BattleByteRegOrImm(BattleCommand **pCommand, u8 slot) {
     BattleCommand *p = *pCommand;
-    u8 *pRow = g_BattleSlotRegs[arg1].byteRegs;
+    u8 *pRow = g_BattleSlotRegs[slot].byteRegs;
 
     pRow[p->operand1] |= p->operand2;
 }
-void BattleByteRegXorImm(BattleCommand **pCommand, u8 arg1) {
+void BattleByteRegXorImm(BattleCommand **pCommand, u8 slot) {
     BattleCommand *p = *pCommand;
-    u8 *pRow = g_BattleSlotRegs[arg1].byteRegs;
+    u8 *pRow = g_BattleSlotRegs[slot].byteRegs;
 
     pRow[p->operand1] ^= p->operand2;
 }
-void BattleWordRegAddImmClamp(BattleCommand **p, u8 index) {
-    BattleCommand *pCmd = *p;
-    s32 value = g_BattleSlotRegs[index].wordRegs[pCmd->operand1] + ((pCmd->operand3 << 8) + pCmd->operand2);
+void BattleWordRegAddImmClamp(BattleCommand **pCommand, u8 slot) {
+    BattleCommand *pCmd = *pCommand;
+    s32 value = g_BattleSlotRegs[slot].wordRegs[pCmd->operand1] + ((pCmd->operand3 << 8) + pCmd->operand2);
 
     if (value > 0xFFFF) {
         value = 0xFFFF;
     }
-    g_BattleSlotRegs[index].wordRegs[pCmd->operand1] = value;
+    g_BattleSlotRegs[slot].wordRegs[pCmd->operand1] = value;
 }

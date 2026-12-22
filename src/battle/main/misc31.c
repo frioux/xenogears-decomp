@@ -106,8 +106,8 @@ extern s16 g_BattleAnimSweepAngle;
 // difference and the distance between them.
 typedef struct {
     /* 0x00 */ s32 unk0;
-    /* 0x04 */ SVECTOR groupA;
-    /* 0x0C */ SVECTOR groupB;
+    /* 0x04 */ SVECTOR eye;
+    /* 0x0C */ SVECTOR target;
     /* 0x14 */ SVEC rotation;
     /* 0x1A */ u16 unk1A;
     /* 0x1C */ s32 distance;
@@ -152,18 +152,18 @@ void BattleUpdateActorSpriteDepth(u8 *pTask) {
     long sxy;
     long flag;
     s32 nOTOffset;
-    s32 whole;
-    s32 whole2;
+    s32 x;
+    s32 yz;
 
     pSprite = *(BattleActorSprite **)(pTask + 4);
     pSprite->height = BattleGetActorHeight(SPRITE_SLOT(pSprite));
     pSprite->halfHeight = pSprite->height / 2;
-    whole = pSprite->position.xWhole;
-    vec.vx = whole;
-    whole2 = pSprite->position.yWhole;
-    vec.vy = whole2;
-    whole2 = pSprite->position.zWhole;
-    vec.vz = whole2;
+    x = pSprite->position.xWhole;
+    vec.vx = x;
+    yz = pSprite->position.yWhole;
+    vec.vy = yz;
+    yz = pSprite->position.zWhole;
+    vec.vz = yz;
     SetRotMatrix(&g_BattleViewMatrix);
     SetTransMatrix(&g_BattleViewMatrix);
     nOTOffset = (RotTransPers(&vec, &sxy, &sxy, &flag) >> g_GfxOTDepthShift) +
@@ -186,7 +186,7 @@ void func_800BB350(u32 slot) {
     BattleStateWork *pWork;
     AnimTask *pTask;
     SpriteData *pSprite;
-    u8 saved;
+    u8 savedFlagAdds;
     s32 scale;
     s32 dx;
     s32 dy;
@@ -194,7 +194,7 @@ void func_800BB350(u32 slot) {
     if (pWork->slotSprites[slot] != NULL) {
         return;
     }
-    saved = g_FlagTimerWorkListAdds;
+    savedFlagAdds = g_FlagTimerWorkListAdds;
     g_FlagTimerWorkListAdds = 0;
     pTask = WorkListsAddTasks(sizeof(AnimTask), NULL, BattleActorSyncPositionFromModel,
                               BattleUpdateActorSpriteDepth, BattleFreeActorSpriteTask);
@@ -226,7 +226,7 @@ void func_800BB350(u32 slot) {
     pWork->slotEffects[slot] = pTask;
     pSprite->pSpecialAnimFile = NULL;
     pSprite->pDefaultAnimFile = NULL;
-    g_FlagTimerWorkListAdds = saved;
+    g_FlagTimerWorkListAdds = savedFlagAdds;
     SPRITE_SLOT(pSprite) = slot;
 }
 
@@ -290,11 +290,11 @@ void func_800BB6E0(BattleAnimWorkTask *pTask) {
 }
 
 void BattleQueueActorSlotTask(s32 index) {
-    u8 saved;
+    u8 savedFlagAdds;
     BattleAnimWorkTask *pTask;
     s32 pendingCount;
 
-    saved = g_FlagTimerWorkListAdds;
+    savedFlagAdds = g_FlagTimerWorkListAdds;
     g_FlagTimerWorkListAdds = 0;
     g_TaskHeapAllocFlags = 1;
     pTask = (BattleAnimWorkTask *)TimerWorkListAllocateTask(NULL, 4);
@@ -305,7 +305,7 @@ void BattleQueueActorSlotTask(s32 index) {
     pTask->payload = index;
     g_TaskHeapAllocFlags = 0;
     g_BattlePendingActorTaskCount = pendingCount + 1;
-    g_FlagTimerWorkListAdds = saved;
+    g_FlagTimerWorkListAdds = savedFlagAdds;
 }
 void BattleResetAnimState(void) {
     g_BattleGteDepthCueValue = 0x200;
@@ -314,32 +314,32 @@ void BattleResetAnimState(void) {
     g_BattleAnimStateFlags = 1;
     BattleSetAnimState(0);
 }
-void BattleBuildMatrixFromThreeVectors(MATRIX *pMatrix, SVECTOR *pA, SVECTOR *pB, SVECTOR *pC) {
+void BattleBuildMatrixFromThreeVectors(MATRIX *pMatrix, SVECTOR *pEye, SVECTOR *pTarget, SVECTOR *pUp) {
     VECTOR vTmp;
-    VECTOR vB;
-    VECTOR vC;
-    VECTOR vD;
+    VECTOR forward;
+    VECTOR right;
+    VECTOR down;
 
-    SpriteSetIVec3((IVEC3 *)&vTmp, pB->vx - pA->vx, pB->vy - pA->vy, pB->vz - pA->vz);
-    vD.vx = pC->vx;
-    vD.vy = pC->vy;
-    vD.vz = pC->vz;
-    VectorNormal(&vTmp, &vB);
-    OuterProduct12(&vD, &vB, &vTmp);
-    VectorNormal(&vTmp, &vC);
-    OuterProduct12(&vB, &vC, &vTmp);
-    VectorNormal(&vTmp, &vD);
-    pMatrix->m[0][0] = vC.vx;
-    pMatrix->m[0][1] = vC.vy;
-    pMatrix->m[0][2] = vC.vz;
-    pMatrix->m[1][0] = vD.vx;
-    pMatrix->m[1][1] = vD.vy;
-    pMatrix->m[1][2] = vD.vz;
-    pMatrix->m[2][0] = vB.vx;
-    pMatrix->m[2][1] = vB.vy;
-    pMatrix->m[2][2] = vB.vz;
+    SpriteSetIVec3((IVEC3 *)&vTmp, pTarget->vx - pEye->vx, pTarget->vy - pEye->vy, pTarget->vz - pEye->vz);
+    down.vx = pUp->vx;
+    down.vy = pUp->vy;
+    down.vz = pUp->vz;
+    VectorNormal(&vTmp, &forward);
+    OuterProduct12(&down, &forward, &vTmp);
+    VectorNormal(&vTmp, &right);
+    OuterProduct12(&forward, &right, &vTmp);
+    VectorNormal(&vTmp, &down);
+    pMatrix->m[0][0] = right.vx;
+    pMatrix->m[0][1] = right.vy;
+    pMatrix->m[0][2] = right.vz;
+    pMatrix->m[1][0] = down.vx;
+    pMatrix->m[1][1] = down.vy;
+    pMatrix->m[1][2] = down.vz;
+    pMatrix->m[2][0] = forward.vx;
+    pMatrix->m[2][1] = forward.vy;
+    pMatrix->m[2][2] = forward.vz;
     PushMatrix();
-    ApplyMatrix(pMatrix, pA, &vTmp);
+    ApplyMatrix(pMatrix, pEye, &vTmp);
     pMatrix->t[0] = -vTmp.vx;
     pMatrix->t[1] = -vTmp.vy;
     pMatrix->t[2] = -vTmp.vz;
@@ -401,19 +401,19 @@ void BattleUpdateAnimFrame(void) {
         break;
     case 3:
         {
-            SVECTOR vecA;
-            SVECTOR vecB;
+            SVECTOR target;
+            SVECTOR eye;
 
             pSource = g_BattleAnimSweepPos;
-            vecA.vx = pSource->x >> 16;
-            vecB.vx = vecA.vx;
-            vecA.vy = pSource->y >> 16;
-            vecA.vz = pSource->z >> 16;
+            target.vx = pSource->x >> 16;
+            eye.vx = target.vx;
+            target.vy = pSource->y >> 16;
+            target.vz = pSource->z >> 16;
             // the angle sweeps the second vector off the first along the y/z plane
-            vecB.vz = vecA.vz - rsin(g_BattleAnimSweepAngle) * g_BattleAnimSweepRadius / 4096;
-            vecB.vy = vecA.vy - rcos(g_BattleAnimSweepAngle) * g_BattleAnimSweepRadius / 4096;
-            g_BattleAnimFrame.groupA = vecB;
-            g_BattleAnimFrame.groupB = vecA;
+            eye.vz = target.vz - rsin(g_BattleAnimSweepAngle) * g_BattleAnimSweepRadius / 4096;
+            eye.vy = target.vy - rcos(g_BattleAnimSweepAngle) * g_BattleAnimSweepRadius / 4096;
+            g_BattleAnimFrame.eye = eye;
+            g_BattleAnimFrame.target = target;
         }
         break;
     }
@@ -423,9 +423,9 @@ void BattleUpdateAnimFrame(void) {
 
         // the depth cue value scales the gap, so a small gap does not move the slot
         gte_lddp(g_BattleGteDepthCueValue);
-        gap[0] = g_BattleAnimFrame.groupA.vx - g_BattleSlotVectors.vx;
-        gap[1] = g_BattleAnimFrame.groupA.vy - g_BattleSlotVectors.vy;
-        gap[2] = g_BattleAnimFrame.groupA.vz - g_BattleSlotVectors.vz;
+        gap[0] = g_BattleAnimFrame.eye.vx - g_BattleSlotVectors.vx;
+        gap[1] = g_BattleAnimFrame.eye.vy - g_BattleSlotVectors.vy;
+        gap[2] = g_BattleAnimFrame.eye.vz - g_BattleSlotVectors.vz;
         gte_ldlvl(gap);
         gte_gpf12();
         gte_stlvl(gap);
@@ -436,16 +436,16 @@ void BattleUpdateAnimFrame(void) {
         } else {
             // the group pointer is what keeps retail's second and third field reads on
             // the subobject address rather than on the frame's base register
-            SVECTOR *pGroupA;
+            SVECTOR *pEye;
 
-            pGroupA = &g_BattleAnimFrame.groupA;
-            g_BattleSlotVectors.vx = pGroupA->vx;
-            g_BattleSlotVectors.vy = pGroupA->vy;
-            g_BattleSlotVectors.vz = pGroupA->vz;
+            pEye = &g_BattleAnimFrame.eye;
+            g_BattleSlotVectors.vx = pEye->vx;
+            g_BattleSlotVectors.vy = pEye->vy;
+            g_BattleSlotVectors.vz = pEye->vz;
         }
-        gap[0] = g_BattleAnimFrame.groupB.vx - g_BattleSlotVectorsB.vx;
-        gap[1] = g_BattleAnimFrame.groupB.vy - g_BattleSlotVectorsB.vy;
-        gap[2] = g_BattleAnimFrame.groupB.vz - g_BattleSlotVectorsB.vz;
+        gap[0] = g_BattleAnimFrame.target.vx - g_BattleSlotVectorsB.vx;
+        gap[1] = g_BattleAnimFrame.target.vy - g_BattleSlotVectorsB.vy;
+        gap[2] = g_BattleAnimFrame.target.vz - g_BattleSlotVectorsB.vz;
         gte_ldlvl(gap);
         gte_gpf12();
         gte_stlvl(gap);
@@ -454,12 +454,12 @@ void BattleUpdateAnimFrame(void) {
             g_BattleSlotVectorsB.vy += gap[1];
             g_BattleSlotVectorsB.vz += gap[2];
         } else {
-            SVECTOR *pGroupB;
+            SVECTOR *pTarget;
 
-            pGroupB = &g_BattleAnimFrame.groupB;
-            g_BattleSlotVectorsB.vx = pGroupB->vx;
-            g_BattleSlotVectorsB.vy = pGroupB->vy;
-            g_BattleSlotVectorsB.vz = pGroupB->vz;
+            pTarget = &g_BattleAnimFrame.target;
+            g_BattleSlotVectorsB.vx = pTarget->vx;
+            g_BattleSlotVectorsB.vy = pTarget->vy;
+            g_BattleSlotVectorsB.vz = pTarget->vz;
         }
     }
 
@@ -646,8 +646,8 @@ void BattleBeginAnimTask(s32 slotMask) {
     }
     D_80059454 = D_800C3CDC;
 }
-void BattleSetAnimTaskShort(s16 value) {
-    D_800C3740 = value;
+void BattleSetAnimTaskShort(s16 pitch) {
+    D_800C3740 = pitch;
 }
 
 static inline void BattleCopyVector(SVECTOR *pDst, SVECTOR *pSrc) {
@@ -661,8 +661,8 @@ static inline void BattleCopyVector(SVECTOR *pDst, SVECTOR *pSrc) {
 // widest of them on screen.
 void func_800BC460(u32 actorMask) {
     VECTOR total;
-    SVECTOR groupA;
-    SVECTOR groupB;
+    SVECTOR eye;
+    SVECTOR target;
     MATRIX frameMatrix;
     VECTOR projected;
     SVECTOR vertex;
@@ -749,16 +749,16 @@ void func_800BC460(u32 actorMask) {
     zeroVec.vy = 0;
     zeroVec.vz = ReadGeomScreen() * 8;
     ApplyMatrix(&frameMatrix, &zeroVec, &projected);
-    groupA.vx = total.vx;
-    groupA.vy = total.vy;
-    groupA.vz = total.vz;
-    groupB.vx = total.vx;
-    groupB.vy = total.vy;
-    groupB.vz = total.vz;
-    groupA.vx -= projected.vx;
-    groupA.vy += projected.vy;
-    groupA.vz -= projected.vz;
-    BattleBuildMatrixFromThreeVectors(&frameMatrix, &groupA, &groupB, &D_800C3730);
+    eye.vx = total.vx;
+    eye.vy = total.vy;
+    eye.vz = total.vz;
+    target.vx = total.vx;
+    target.vy = total.vy;
+    target.vz = total.vz;
+    eye.vx -= projected.vx;
+    eye.vy += projected.vy;
+    eye.vz -= projected.vz;
+    BattleBuildMatrixFromThreeVectors(&frameMatrix, &eye, &target, &D_800C3730);
     SetRotMatrix(&frameMatrix);
     SetTransMatrix(&frameMatrix);
     for (i = 0, bit = actorMask; i != BATTLE_ACTOR_SLOT_COUNT; i++, bit >>= 1) {
@@ -804,17 +804,17 @@ void func_800BC460(u32 actorMask) {
         *(s32 *)&D_800C3CDC = ReadGeomScreen() * 2;
         // the projected vertex and its screen point are done with, and hold the result
         ApplyMatrix(&nearMatrix, &nearVec, (VECTOR *)&vertex);
-        groupA.vx = total.vx;
-        groupA.vy = total.vy;
-        groupA.vz = total.vz;
-        groupB.vx = total.vx;
-        groupB.vy = total.vy;
-        groupB.vz = total.vz;
-        groupA.vx -= ((VECTOR *)&vertex)->vx;
-        groupA.vy += ((VECTOR *)&vertex)->vy;
-        groupA.vz -= ((VECTOR *)&vertex)->vz;
-        BattleCopyVector(&g_BattleAnimFrame.groupA, &groupA);
-        BattleCopyVector(&g_BattleAnimFrame.groupB, &groupB);
+        eye.vx = total.vx;
+        eye.vy = total.vy;
+        eye.vz = total.vz;
+        target.vx = total.vx;
+        target.vy = total.vy;
+        target.vz = total.vz;
+        eye.vx -= ((VECTOR *)&vertex)->vx;
+        eye.vy += ((VECTOR *)&vertex)->vy;
+        eye.vz -= ((VECTOR *)&vertex)->vz;
+        BattleCopyVector(&g_BattleAnimFrame.eye, &eye);
+        BattleCopyVector(&g_BattleAnimFrame.target, &target);
     } else {
         scale = distance * 0x4000 / BATTLE_ANIM_RADIUS_MAX;
         scale *= 2;
@@ -826,17 +826,17 @@ void func_800BC460(u32 actorMask) {
         farVec.vy = 0;
         farVec.vz = scale;
         ApplyMatrix(&farMatrix, &farVec, &nearScreen);
-        groupA.vx = total.vx;
-        groupA.vy = total.vy;
-        groupA.vz = total.vz;
-        groupB.vx = total.vx;
-        groupB.vy = total.vy;
-        groupB.vz = total.vz;
-        groupA.vx -= nearScreen.vx;
-        groupA.vy += nearScreen.vy;
-        groupA.vz -= nearScreen.vz;
-        BattleCopyVector(&g_BattleAnimFrame.groupA, &groupA);
-        BattleCopyVector(&g_BattleAnimFrame.groupB, &groupB);
+        eye.vx = total.vx;
+        eye.vy = total.vy;
+        eye.vz = total.vz;
+        target.vx = total.vx;
+        target.vy = total.vy;
+        target.vz = total.vz;
+        eye.vx -= nearScreen.vx;
+        eye.vy += nearScreen.vy;
+        eye.vz -= nearScreen.vz;
+        BattleCopyVector(&g_BattleAnimFrame.eye, &eye);
+        BattleCopyVector(&g_BattleAnimFrame.target, &target);
     }
 }
 

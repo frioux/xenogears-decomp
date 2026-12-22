@@ -27,7 +27,7 @@ typedef struct {
     /* 0x00 */ u8 unk0[0x2];
     /* 0x02 */ s16 x; // the point BattleAngleToPoint/SpriteComputeAngleFromPoints measures from
     /* 0x04 */ u8 unk4[0x6];
-    /* 0x0A */ s16 y;
+    /* 0x0A */ s16 z;
     /* 0x0C */ void (*pCallback)(); // called with this record when countdown reaches 0
     /* 0x10 */ u8 unk10[0x2C];
     /* 0x3C */ u16 rotZ; // z angle RotMatrix is given; rotZStep is added to it every frame
@@ -47,9 +47,9 @@ typedef struct {
     /* 0x78 */ u8 unk78[0x4];
     /* 0x7C */ s32 *pArchiveEntryIndex; // the entry id BattleLoadActorArchiveFile loads
     /* 0x80 */ u8 unk80[0x20];
-    /* 0xA0 */ u16 targetX; // the point BattleAngleToTarget measures from x/y
-    /* 0xA2 */ u16 targetHeight; // the target's vertical: BattleSetActorTargetFromPathPosition zeroes it for a ground target, so the 2D angle ignores it
-    /* 0xA4 */ u16 targetY;
+    /* 0xA0 */ u16 targetX; // the point BattleAngleToTarget measures from x/z
+    /* 0xA2 */ u16 targetY; // the target's vertical: BattleSetActorTargetFromPathPosition zeroes it for a ground target, so the 2D angle ignores it
+    /* 0xA4 */ u16 targetZ;
     /* 0xA6 */ u8 unkA6[0x2];
     /* 0xA8 */ u32 flags_0xA8; // the flag word SpriteData (include/field/actor.h) and every battle unit spell flags_0xA8; this unit shifts out its top two bits as the sprite's animation direction
     // BattleCollectRowActorsAndLinkTarget reads byte 3 as a signed byte (\`lb 0xAF\`), so the 0xAC word and
@@ -185,16 +185,16 @@ extern s32 ArchiveReadFileToBuffer(s32 index, u8* pBuffer, u32 arg2, u32 flags);
 extern void *g_BattleActorArchiveBuffer;
 extern u32 g_BattleActorArchivePartKey;
 
-void BattleStepActorFadeOut(BattleActorSprite *p) {
-    p->rotZ = p->rotZ + p->rotZStep;
-    p->scaleX += 0x330;
-    p->scaleY += 0x330;
-    p->scaleZ += 0x330;
-    p->colorR = SpriteColorAddClamp(p->colorR, BATTLE_SPRITE_FADE_COLOR_STEP);
-    p->colorG = SpriteColorAddClamp(p->colorG, BATTLE_SPRITE_FADE_COLOR_STEP);
-    p->colorB = SpriteColorAddClamp(p->colorB, BATTLE_SPRITE_FADE_COLOR_STEP);
-    if (--p->countdown == 0) {
-        p->pCallback(p);
+void BattleStepActorFadeOut(BattleActorSprite *pTask) {
+    pTask->rotZ = pTask->rotZ + pTask->rotZStep;
+    pTask->scaleX += 0x330;
+    pTask->scaleY += 0x330;
+    pTask->scaleZ += 0x330;
+    pTask->colorR = SpriteColorAddClamp(pTask->colorR, BATTLE_SPRITE_FADE_COLOR_STEP);
+    pTask->colorG = SpriteColorAddClamp(pTask->colorG, BATTLE_SPRITE_FADE_COLOR_STEP);
+    pTask->colorB = SpriteColorAddClamp(pTask->colorB, BATTLE_SPRITE_FADE_COLOR_STEP);
+    if (--pTask->countdown == 0) {
+        pTask->pCallback(pTask);
     }
 }
 // The GTE geom-output block g_BattleGeomMatrix doubles as a matrix: CompMatrix writes
@@ -314,11 +314,11 @@ void BattleCreateNumberSpriteTask(s32 value) {
         }
     }
 }
-void BattleAttachActorAnimScripts(s32 index, s32 arg1, s32 arg2, s32 arg3) {
+void BattleAttachActorAnimScripts(s32 index, s32 amount0, s32 amount1, s32 amount2) {
     BattleActorSprite *pSprite;
     BattleMisc33State *pState;
     BattleStateWork *pWork;
-    s32 anim;
+    s32 savedAnimId;
 
     g_NumFlaggedTimerWorkListEntries = 0;
     g_FlagTimerWorkListAdds = 1;
@@ -326,18 +326,18 @@ void BattleAttachActorAnimScripts(s32 index, s32 arg1, s32 arg2, s32 arg3) {
     pSprite = (BattleActorSprite *)pWork->slotSprites[index];
     g_BattleBlockingEffectActive = 1;
     if (pSprite != NULL) {
-        anim = pSprite->flags.sbytes[3];
+        savedAnimId = pSprite->flags.sbytes[3];
         SpritePlayAnimation(pSprite, 0xA);
         pState = g_BattleState;
         g_BattleState = (BattleMisc33State *)1;
-        if (arg1 != 0) {
-            BattleAttachEffectSprite(pSprite, arg1, 0);
+        if (amount0 != 0) {
+            BattleAttachEffectSprite(pSprite, amount0, 0);
         }
-        if (arg2 != 0) {
-            BattleAttachEffectSprite(pSprite, arg2, 1);
+        if (amount1 != 0) {
+            BattleAttachEffectSprite(pSprite, amount1, 1);
         }
-        if (arg3 != 0) {
-            BattleAttachEffectSprite(pSprite, arg3, 0xA);
+        if (amount2 != 0) {
+            BattleAttachEffectSprite(pSprite, amount2, 0xA);
         }
         g_BattleState = pState;
         while (BattleGetAdjustedWaitCountdown() != 0) {
@@ -348,7 +348,7 @@ void BattleAttachActorAnimScripts(s32 index, s32 arg1, s32 arg2, s32 arg3) {
                 func_800BE790();
             }
         }
-        SpritePlayAnimation(pSprite, anim);
+        SpritePlayAnimation(pSprite, savedAnimId);
     }
     g_BattleBlockingEffectActive = 0;
     BattleFreeTimerTaskIfActive();
@@ -661,7 +661,7 @@ void func_800BEE2C(s32 slot, s32 mask, s32 command) {
     ResetTempStack();
     HeapFree(pBlock);
 }
-s32 BattleCollectMaskedSlotActors(u16 mask, void **pOut, s32 arg2) {
+s32 BattleCollectMaskedSlotActors(u16 mask, void **pOut, s32 pTarget) {
     BattleStateWork *pWork;
     BattleActorSprite *pSprite;
     s32 i;
@@ -674,7 +674,7 @@ s32 BattleCollectMaskedSlotActors(u16 mask, void **pOut, s32 arg2) {
         if ((mask & 1) != 0) {
             pSprite = (BattleActorSprite *)pWork->slotSprites[i];
             if (pSprite != NULL) {
-                pSprite->pTargetSprite = (void *)arg2;
+                pSprite->pTargetSprite = (void *)pTarget;
                 pOut[count] = pSprite;
                 count++;
             }
@@ -685,40 +685,40 @@ s32 BattleCollectMaskedSlotActors(u16 mask, void **pOut, s32 arg2) {
     pOut[count] = NULL;
     return count;
 }
-s16 BattleAngleToPoint(BattleActorSprite *p0, BattleActorSprite *p1) {
+s16 BattleAngleToPoint(BattleActorSprite *pFrom, BattleActorSprite *pTo) {
     DVECTOR vec0;
     DVECTOR vec1;
-    s32 c0;
-    s32 c1;
-    s32 c2;
-    s32 c3;
+    s32 fromX;
+    s32 fromZ;
+    s32 toX;
+    s32 toZ;
 
-    c0 = p0->x;
-    vec0.vx = c0;
-    c1 = p0->y;
-    vec0.vy = c1;
-    c2 = p1->x;
-    vec1.vx = c2;
-    c3 = p1->y;
-    vec1.vy = c3;
+    fromX = pFrom->x;
+    vec0.vx = fromX;
+    fromZ = pFrom->z;
+    vec0.vy = fromZ;
+    toX = pTo->x;
+    vec1.vx = toX;
+    toZ = pTo->z;
+    vec1.vy = toZ;
     return SpriteComputeAngleFromPoints(vec1, vec0);
 }
-s16 BattleAngleToTarget(BattleActorSprite *p) {
+s16 BattleAngleToTarget(BattleActorSprite *pSprite) {
     DVECTOR vec0;
     DVECTOR vec1;
-    s32 c0;
-    s32 c1;
-    s32 c2;
-    s32 c3;
+    s32 fromX;
+    s32 fromZ;
+    s32 toX;
+    s32 toZ;
 
-    c0 = p->x;
-    vec0.vx = c0;
-    c1 = p->y;
-    vec0.vy = c1;
-    c2 = p->targetX;
-    vec1.vx = c2;
-    c3 = p->targetY;
-    vec1.vy = c3;
+    fromX = pSprite->x;
+    vec0.vx = fromX;
+    fromZ = pSprite->z;
+    vec0.vy = fromZ;
+    toX = pSprite->targetX;
+    vec1.vx = toX;
+    toZ = pSprite->targetZ;
+    vec1.vy = toZ;
     return SpriteComputeAngleFromPoints(vec1, vec0);
 }
 SpriteData *BattleSetCurrentActorSprite(s32 actorIndex) {
@@ -736,8 +736,8 @@ SpriteData *BattleSetCurrentActorSprite(s32 actorIndex) {
     return (SpriteData *)(g_BattleState->pCurSprite = (BattleActorSprite *)pWork->slotSprites[actorIndex]);
 }
 
-void BattleSetStateStep(s32 arg0) {
-    g_BattleState->stateStep = arg0;
+void BattleSetStateStep(s32 step) {
+    g_BattleState->stateStep = step;
 }
 
 #define BATTLE_TARGET_POSITION_NONE 0xFFFF
@@ -747,51 +747,51 @@ extern void BattleStepActorAlongPath(BattleActorSprite *p, void *pTarget);
 // The last state of an actor's walk along the path-position list: while the list has a
 // point left it copies that point into the sprite and faces it, and once the list is
 // exhausted it aims the sprite at its own position.
-void BattleSetActorTargetFromPathPosition(BattleActorSprite *p) {
+void BattleSetActorTargetFromPathPosition(BattleActorSprite *pSprite) {
     s32 posX;
-    s32 posY;
-    s32 faceArg;
+    s32 posZ;
+    s32 animId;
 
     if (g_BattleStateWork.path[g_BattleState->pathIndex].x == BATTLE_TARGET_POSITION_NONE &&
         g_BattleStateWork.path[g_BattleState->pathIndex].z == BATTLE_TARGET_POSITION_NONE) {
-        posX = p->x;
-        posY = p->y;
-        p->targetHeight = 0;
-        p->targetX = posX;
-        p->targetY = posY;
-        BattleStepActorAlongPath(p, p->pTargetSprite);
+        posX = pSprite->x;
+        posZ = pSprite->z;
+        pSprite->targetY = 0;
+        pSprite->targetX = posX;
+        pSprite->targetZ = posZ;
+        BattleStepActorAlongPath(pSprite, pSprite->pTargetSprite);
     } else {
-        p->targetX = g_BattleStateWork.path[g_BattleState->pathIndex].x;
-        p->targetY = g_BattleStateWork.path[g_BattleState->pathIndex].z;
-        p->targetHeight = 0;
-        faceArg = 2;
+        pSprite->targetX = g_BattleStateWork.path[g_BattleState->pathIndex].x;
+        pSprite->targetZ = g_BattleStateWork.path[g_BattleState->pathIndex].z;
+        pSprite->targetY = 0;
+        animId = 2;
         if (g_BattleStateWork.path[g_BattleState->pathIndex].isLast != 0) {
-            faceArg = 3;
+            animId = 3;
         }
-        BattleFaceTargetAndMeasureDistance(p, faceArg);
+        BattleFaceTargetAndMeasureDistance(pSprite, animId);
         g_BattleState->pathIndex++;
     }
 }
-void BattleFaceTargetAndMeasureDistance(BattleActorSprite *p, s32 arg1) {
+void BattleFaceTargetAndMeasureDistance(BattleActorSprite *pSprite, s32 animId) {
     DVECTOR vec0;
     DVECTOR vec1;
-    s32 c0;
-    s32 c1;
-    s32 c2;
-    s32 c3;
+    s32 fromX;
+    s32 fromZ;
+    s32 toX;
+    s32 toZ;
 
-    c0 = p->x;
-    vec0.vx = c0;
-    c1 = p->y;
-    vec0.vy = c1;
-    c2 = p->targetX;
-    vec1.vx = c2;
-    c3 = p->targetY;
-    vec1.vy = c3;
+    fromX = pSprite->x;
+    vec0.vx = fromX;
+    fromZ = pSprite->z;
+    vec0.vy = fromZ;
+    toX = pSprite->targetX;
+    vec1.vx = toX;
+    toZ = pSprite->targetZ;
+    vec1.vy = toZ;
     g_BattleState->targetDistance = BattleComputeVectorDistance2D(vec0, vec1);
-    SpriteSetDirection(p, BattleAngleToTarget(p));
-    func_800223B0(p, BattleAngleToTarget(p));
-    SpritePlayAnimation(p, arg1);
+    SpriteSetDirection(pSprite, BattleAngleToTarget(pSprite));
+    func_800223B0(pSprite, BattleAngleToTarget(pSprite));
+    SpritePlayAnimation(pSprite, animId);
     BattleSetStateStep(6);
 }
 void BattleLoadActorArchiveFile(BattleActorSprite *pSprite) {
@@ -807,13 +807,13 @@ void BattleLoadActorArchiveFile(BattleActorSprite *pSprite) {
     g_BattleActorArchivePartKey = SPRITE_SLOT(pSprite);
 }
 s32 BattleLoadSoundSeds(void) {
-    s32 ret;
+    s32 seds;
 
     if (g_BattleSedsLoaded == 0) {
-        ret = func_800C0FAC(g_BattleActorArchiveBuffer);
+        seds = func_800C0FAC(g_BattleActorArchiveBuffer);
         g_BattleSedsLoaded = 1;
     }
-    return ret;
+    return seds;
 }
 void BattleFreeSoundSeds(void) {
     if (g_BattleSedsLoaded != 0) {
@@ -822,25 +822,25 @@ void BattleFreeSoundSeds(void) {
     }
 }
 
-void BattleCollectRowActorsAndLinkTarget(BattleActorSprite *p) {
+void BattleCollectRowActorsAndLinkTarget(BattleActorSprite *pSprite) {
     BattleActorSprite *pTarget;
     BattleStateWork *pWork;
     s32 slot;
 
     pWork = &g_BattleStateWork;
     g_BattleActorSlotMask = pWork->commands[g_BattleCommandRowIndex].slotMask;
-    g_BattleActorListCount = BattleCollectMaskedSlotActors(pWork->commands[g_BattleCommandRowIndex].slotMask, (void **)g_BattleActorList, (s32)p);
+    g_BattleActorListCount = BattleCollectMaskedSlotActors(pWork->commands[g_BattleCommandRowIndex].slotMask, (void **)g_BattleActorList, (s32)pSprite);
     if (g_BattleActorListCount == 0) {
-        g_BattleActorList[0] = p;
+        g_BattleActorList[0] = pSprite;
     }
     pTarget = g_BattleActorList[0];
-    p->pTargetSprite = pTarget;
-    pTarget->pTargetSprite = p;
+    pSprite->pTargetSprite = pTarget;
+    pTarget->pTargetSprite = pSprite;
     slot = SPRITE_SLOT(pTarget);
     g_BattleState->pTargetSprite = g_BattleActorList[0];
     g_BattleState->partKey = slot;
-    func_800223B0(p, BattleAngleToPoint(p, p->pTargetSprite));
+    func_800223B0(pSprite, BattleAngleToPoint(pSprite, pSprite->pTargetSprite));
     if (pTarget->flags.sbytes[3] != 0x15) {
-        func_800223B0(pTarget, BattleAngleToPoint(p->pTargetSprite, p));
+        func_800223B0(pTarget, BattleAngleToPoint(pSprite->pTargetSprite, pSprite));
     }
 }

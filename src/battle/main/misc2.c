@@ -129,7 +129,7 @@ typedef struct {
     /* 0x0D */ u8 padD[3];
     /* 0x10 */ u8 texPageY;
     /* 0x11 */ u8 pad11[3];
-    /* 0x14 */ s32 unk14;
+    /* 0x14 */ s32 direntCount; // as BattleTileTexture.direntCount
 } BattleTilePageCoords; // Size: 0x18
 
 // Partial view of g_BattleGraphicsWork as the HUD draws it. A "list" is packages of
@@ -164,9 +164,9 @@ extern u8 g_BattleSlotActorIdRows[][0x1C] __asm__("g_BattleSlotActorIds");
 extern s32 func_8002675C(void *pDir, s32 index, void *pPrims, s32 context, s16 x, s16 y, s16 scale);
 extern void BattleSetPolyFT4RectH13(POLY_FT4 *p, u16 x, u16 y, u8 u, u8 v, u8 dx);
 extern void BattleAddPrimListToOT(u8 *pDest, s32 packageCount, s32 primStart);
-extern void BattleRenderActorSplitDigitPanel(s32 index, u8 arg1);
-extern void BattleRenderActorStatDigits(s32 index, u8 arg1);
-extern s32 func_80072F38(s32 index, u8 arg1);
+extern void BattleRenderActorSplitDigitPanel(s32 index, u8 shadeMode);
+extern void BattleRenderActorStatDigits(s32 index, u8 shadeMode);
+extern s32 func_80072F38(s32 index, u8 inGear);
 extern void BattleRenderActorValueDigits(s32 index);
 extern s32 func_80025FA8(void *pDir, s32 id, u8 *pPrim, s32 context, u16 x, u16 y, u16 u, u16 v, u16 w);
 
@@ -297,7 +297,7 @@ void BattleRenderSlotStatDigits(void) {
     s32 flagOfs;
     s32 i;
     s32 offset;
-    s32 value;
+    s32 shadeMode;
 
     for (i = 0, offset = 0; i < MAX_PARTY_MEMBERS; i++, offset += BATTLE_ACTOR_SLOT_STRIDE) {
         if (g_BattleDisplayState->slotMarks[i] != 0) {
@@ -306,11 +306,11 @@ void BattleRenderSlotStatDigits(void) {
             flagOfs = i * BATTLE_SLOT_FLAGS_STRIDE; // also what keeps retail's sll in the 0x7F test's delay slot
             if (g_BattleSlotActorIds[offset] != BATTLE_SLOT_CHARACTER_NONE) {
                 BattleRenderActorValueDigits(i);
-                value = func_80072F38(i, g_BattleSlotFlags[flagOfs]);
+                shadeMode = func_80072F38(i, g_BattleSlotFlags[flagOfs]);
                 if (g_BattleSlotFlags[flagOfs] != 0) {
-                    BattleRenderActorStatDigits(i, value);
+                    BattleRenderActorStatDigits(i, shadeMode);
                 } else {
-                    BattleRenderActorSplitDigitPanel(i, value);
+                    BattleRenderActorSplitDigitPanel(i, shadeMode);
                 }
                 g_BattleDisplayState->statDigitPrimStart[i] = *(u8 *)&g_BattlePrimStartIndex[0];
                 g_BattleDisplayState->slotMarks[i] = 0;
@@ -703,25 +703,25 @@ void BattleDrawFrameByScreenMode(void) {
 
 void BattleInitPanelMove(s32 slot) {
     BattleWork *pWork;
-    u16 *pOrigin;
+    u16 *pOriginX;
     mem_addr origins;
     s32 index;
-    s32 base;
+    s32 originX;
     s32 offset;
     s32 offset2;
-    s32 height;
-    u32 divisor;
-    s32 scaled;
+    s32 xStart;
+    u32 yValue;
+    s32 slope;
 
     index = g_BattleSlotPageIndex * 3 + slot;
     origins = (mem_addr)g_BattleSlotScreenOrigins;
-    pOrigin = (u16 *)(index * 2 + origins);
-    base = *pOrigin;
+    pOriginX = (u16 *)(index * 2 + origins);
+    originX = *pOriginX;
     g_BattleDisplayState->y = 0x1C;
-    offset = base + 0x48;
+    offset = originX + 0x48;
     g_BattleDisplayState->x = slot * 0x60 + offset;
     if (g_BattleSlotFlags[slot * BATTLE_SLOT_FLAGS_STRIDE] != 0 && g_BattleActorCharIds[slot] != 7) {
-        offset2 = *pOrigin + 0x44;
+        offset2 = *pOriginX + 0x44;
         g_BattleDisplayState->y = 0x24;
         g_BattleDisplayState->x = slot * 0x60 + offset2;
     }
@@ -729,19 +729,19 @@ void BattleInitPanelMove(s32 slot) {
     g_BattleDisplayState->xTarget = 0x10;
     g_BattleDisplayState->yTarget = 0x98;
     pWork = g_BattleDisplayState;
-    height = pWork->x - 5;
-    pWork->xStep = height - pWork->xTarget;
-    divisor = pWork->y + 5;
-    pWork->yStep = pWork->yTarget - divisor;
-    divisor = pWork->yStep;
-    scaled = (pWork->xStep << 8) / divisor;
+    xStart = pWork->x - 5;
+    pWork->xStep = xStart - pWork->xTarget;
+    yValue = pWork->y + 5;
+    pWork->yStep = pWork->yTarget - yValue;
+    yValue = pWork->yStep;
+    slope = (pWork->xStep << 8) / yValue;
     pWork->panelScale = 0x800;
     g_BattleDisplayState->moveSteps = BATTLE_MOVE_STEPS_PER_FRAME;
     pWork->yStep = 0x100;
     pWork->xOffset = 0;
     pWork->yOffset = 0;
     pWork->panelAngle = 0;
-    pWork->xStep = scaled;
+    pWork->xStep = slope;
     g_BattleDisplayState->sizeSteps = 1;
     g_BattleDisplayState->panelMode[slot]--;
 }
@@ -796,11 +796,11 @@ void BattleLoadImageAndSync(RECT *pRect, u_long *pData) {
     DrawSync(0);
 }
 
-s32 BattleDrawSpritePackage(s32 arg0, s32 arg1, s16 arg2, s16 arg3) {
-    return func_8002675C(g_BattleSpriteArchive, arg0, arg1, g_BattlePrimStartIndex[0], arg2, arg3, 0x1000);
+s32 BattleDrawSpritePackage(s32 id, s32 pPrims, s16 x, s16 y) {
+    return func_8002675C(g_BattleSpriteArchive, id, pPrims, g_BattlePrimStartIndex[0], x, y, 0x1000);
 }
 
-s32 BattleDrawSpritePackageHalfScale(s32 arg0, s32 arg1, s16 arg2, s16 arg3) {
-    return func_8002675C(g_BattleSpriteArchive, arg0, arg1, g_BattlePrimStartIndex[0], arg2, arg3, 0x800);
+s32 BattleDrawSpritePackageHalfScale(s32 id, s32 pPrims, s16 x, s16 y) {
+    return func_8002675C(g_BattleSpriteArchive, id, pPrims, g_BattlePrimStartIndex[0], x, y, 0x800);
 }
 

@@ -153,9 +153,9 @@ extern void SpritePlayAnimation(SpriteData *pSpriteData, s32 animId);
 extern void func_800BE790(void);
 
 // The animation the actor is playing is byte 3 of its 0xAC flag word.
-void BattleActorWaitFramesWithCallback(s32 arg0, SpriteData *pSpriteData) {
+void BattleActorWaitFramesWithCallback(s32 stageIndex, SpriteData *pSpriteData) {
     if (pSpriteData->pDefaultAnimFile == NULL) {
-        BattleLoadStageActorArchive(arg0);
+        BattleLoadStageActorArchive(stageIndex);
         return;
     }
     g_BattleWaitFrameCounter = 0;
@@ -163,7 +163,7 @@ void BattleActorWaitFramesWithCallback(s32 arg0, SpriteData *pSpriteData) {
         SpriteSetCallback(pSpriteData, BattleIncFrameCounter);
         SpritePlayAnimation(pSpriteData, (s8)pSpriteData->flags_0xAC.bytes[3]);
     }
-    BattleLoadStageActorArchive(arg0);
+    BattleLoadStageActorArchive(stageIndex);
     if ((s8)pSpriteData->flags_0xAC.bytes[3] != 0) {
         while (g_BattleWaitFrameCounter == 0) {
             func_800BE790();
@@ -221,21 +221,21 @@ void BattleCreateActorDistanceTask(SpriteData *pSpriteData, s32 minDistance,
     pTask->minDistance = minDistance;
     pSpriteData->flags_0xAC.flags |= 0x20;
 }
-// Makes the actor of slot arg0 the current battle sprite and makes the actor of slot
-// arg1 its target, which is also the only entry the model id table keeps.
-void BattleSetCurrentSpriteAndTarget(s32 arg0, s32 arg1) {
+// Makes the actor of one slot the current battle sprite and makes the actor of the
+// target slot its target, which is also the only entry the model id table keeps.
+void BattleSetCurrentSpriteAndTarget(s32 slot, s32 targetSlot) {
     BattleStateWork *pWork;
     SpriteData *pSprite;
 
     pWork = &g_BattleStateWork;
-    pSprite = pWork->slotSprites[arg0];
+    pSprite = pWork->slotSprites[slot];
     if (pSprite == NULL) {
         return;
     }
     D_800C3E1C = pSprite;
-    pSprite->pTargetEntitySprite = pWork->slotSprites[arg1];
-    g_BattleActorSlotMask = 1 << arg1;
-    g_BattleActorList[0] = (s32)pWork->slotSprites[arg1];
+    pSprite->pTargetEntitySprite = pWork->slotSprites[targetSlot];
+    g_BattleActorSlotMask = 1 << targetSlot;
+    g_BattleActorList[0] = (s32)pWork->slotSprites[targetSlot];
     g_BattleActorList[1] = 0;
 }
 void BattleRemapActorModelId(SpriteData *pActor) {
@@ -256,7 +256,7 @@ void BattleRemapActorModelId(SpriteData *pActor) {
         pActor->pTargetEntitySprite = (void *)g_BattleActorModelIds[i];
     }
 }
-s32 BattleFindTableEntryIndex(s32 arg0) {
+s32 BattleFindTableEntryIndex(s32 actor) {
     s16 count = g_BattleActorListCount;
     s32 i = 0;
 
@@ -264,7 +264,7 @@ s32 BattleFindTableEntryIndex(s32 arg0) {
         s32 *pEntry = g_BattleActorList;
 
         for (i = 0; i != count; i++) {
-            if (pEntry[i] == arg0) {
+            if (pEntry[i] == actor) {
                 break;
             }
         }
@@ -272,12 +272,12 @@ s32 BattleFindTableEntryIndex(s32 arg0) {
     return i;
 }
 void BattleTickCountersAndFreeUnitSlot(void) {
-    s16 first = g_BattleDelayCounter + 1;
-    s16 second = g_BattleActorDelayCounter + 1;
+    s16 delay = g_BattleDelayCounter + 1;
+    s16 actorDelay = g_BattleActorDelayCounter + 1;
 
-    g_BattleDelayCounter = first;
-    g_BattleActorDelayCounter = second;
-    if (first == 2) {
+    g_BattleDelayCounter = delay;
+    g_BattleActorDelayCounter = actorDelay;
+    if (delay == 2) {
         func_800A9FF0(0xB);
     }
 }
@@ -363,7 +363,7 @@ void BattleLoadSoundWdsFile(void) {
 // the fifth animation package. mode 0 only reports it (returns the sprite the task
 // draws, or NULL), mode 1 also runs the task's callback when the animation id matches
 // and mode 2 runs it whatever the animation id is.
-void *BattleFindAnimationTask(SpriteData *pSprite, s32 arg1, s32 mode) {
+void *BattleFindAnimationTask(SpriteData *pSprite, s32 animId, s32 mode) {
     WorkListEntry *pEntry;
     WorkListEntry *pOwner;
     WorkListEntry *pTask;
@@ -382,7 +382,7 @@ void *BattleFindAnimationTask(SpriteData *pSprite, s32 arg1, s32 mode) {
             continue;
         }
         if (mode != 2) {
-            if ((s8)pTaskSprite->flags_0xAC.bytes[3] != arg1) {
+            if ((s8)pTaskSprite->flags_0xAC.bytes[3] != animId) {
                 continue;
             }
             if (mode == 0) {
@@ -395,13 +395,13 @@ void *BattleFindAnimationTask(SpriteData *pSprite, s32 arg1, s32 mode) {
     return NULL;
 }
 
-void BattleInvokeSpriteCallbackForActor(void *arg0, s32 arg1) {
-    BattleFindAnimationTask(arg0, arg1, 1);
+void BattleInvokeSpriteCallbackForActor(void *pSprite, s32 animId) {
+    BattleFindAnimationTask(pSprite, animId, 1);
 }
 
-// Builds the animation task of slot arg1 from the fifth battle animation package and
+// Builds the task of animation animId from the fifth battle animation package and
 // makes the new sprite the actor's target for it.
-void BattleCreateSlotAnimationTask(SpriteData *pActor, s32 arg1) {
+void BattleCreateSlotAnimationTask(SpriteData *pActor, s32 animId) {
     SpriteAnimPackage *pPackage;
     u16 *pAnims;
     s32 offset;
@@ -413,20 +413,20 @@ void BattleCreateSlotAnimationTask(SpriteData *pActor, s32 arg1) {
     if (pActor->pDefaultAnimFile == NULL) {
         return;
     }
-    if (BattleFindAnimationTask(pActor, arg1, 0) != 0) {
+    if (BattleFindAnimationTask(pActor, animId, 0) != 0) {
         return;
     }
     pPackage = &g_SpriteAnimPackageDirs5;
     pAnims = pPackage->pAnimations;
     // The sum has to be spelled offset-first as integers: the pointer form
     // ((u8 *)pAnims + offset) makes gcc add the base first, which is 99.75%.
-    offset = pAnims[arg1 + 1];
+    offset = pAnims[animId + 1];
     pEntry = (u8 *)(offset + (s32)pAnims);
     saved = g_FlagTimerWorkListAdds;
     g_FlagTimerWorkListAdds = 0;
     pNew = func_80023B84(pActor, pEntry, pPackage);
     flags = pNew->flags_0xB0.flags;
-    pNew->flags_0xAC.bytes[3] = arg1;
+    pNew->flags_0xAC.bytes[3] = animId;
     pNew->pTargetEntitySprite = pActor;
     g_FlagTimerWorkListAdds = saved;
     pNew->flags_0xB0.flags = flags | 0x100;

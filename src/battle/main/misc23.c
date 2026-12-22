@@ -79,24 +79,24 @@ typedef struct {
 // arrays it writes, at the two strides the renderer walks them with.
 typedef struct {
     /* 0x0000 */ u8 unk0[0x16E0];
-    /* 0x16E0 */ BattleColorSlot unk16E0[4];
-    /* 0x1740 */ BattleColorBlock unk1740[4];
+    /* 0x16E0 */ BattleColorSlot flatColors[4];
+    /* 0x1740 */ BattleColorBlock gradColors[4];
 } BattleSpriteColorView; // Size: 0x17D0
 
 // The same function's view of g_BattlePartPrimBuffers[0].
 typedef struct {
     /* 0x284 */ u8 unk0[0x284];
-    /* 0x284 */ BattleColorSlot unk284[4];
-    /* 0x2E4 */ BattleColorBlock unk2E4[2];
+    /* 0x284 */ BattleColorSlot flatColors[4];
+    /* 0x2E4 */ BattleColorBlock gradColors[2];
 } BattlePartColorView; // Size: 0x32C
 
 // One 0x10-byte record of Misc23Block::pSections: a sphere the trail points are
 // pushed out of.
 typedef struct {
-    /* 0x0 */ u16 unk0;
-    /* 0x2 */ u16 unk2;
-    /* 0x4 */ u16 unk4;
-    /* 0x6 */ u16 unk6;
+    /* 0x0 */ u16 sourceX; // the sphere centre in its joint's space; x/y/z below are it transformed
+    /* 0x2 */ u16 sourceY;
+    /* 0x4 */ u16 sourceZ;
+    /* 0x6 */ u16 jointIndex;
     /* 0x8 */ s16 x;
     /* 0xA */ s16 y;
     /* 0xC */ s16 z;
@@ -107,8 +107,8 @@ typedef struct {
 // part-stream value, the row it sits on, then the position the vertex takes and
 // the sum of the face normals around it.
 typedef struct {
-    /* 0x0  */ s16 unk0;
-    /* 0x2  */ s16 unk2;
+    /* 0x0  */ s16 segmentLength; // distance to the next point of the run; 0 ends the run
+    /* 0x2  */ s16 yPull; // added to the segment's y before it is normalised
     /* 0x4  */ s16 x;
     /* 0x6  */ s16 y;
     /* 0x8  */ s16 z;
@@ -121,10 +121,10 @@ typedef struct {
 // One 0x58-byte textured trail segment func_800A7064 builds: the point indices
 // the segment spans, then the two Gouraud triangles that cover them.
 typedef struct {
-    /* 0x0 */ s16 unk0;
-    /* 0x2 */ s16 unk2;
-    /* 0x4 */ s16 unk4;
-    /* 0x6 */ s16 unk6;
+    /* 0x0 */ s16 pointIndex0;
+    /* 0x2 */ s16 pointIndex1;
+    /* 0x4 */ s16 pointIndex2;
+    /* 0x6 */ s16 pad6;
     /* 0x8 */ POLY_GT3 polys[2];
 } Misc23TrailSegment; // Size: 0x58
 
@@ -132,7 +132,7 @@ typedef struct {
 // one 0x24-byte record of BattleActor.pModelListEntries, the same record misc21.c
 // declares as BattleModelListEntry.
 typedef struct {
-    /* 0x0  */ u16 unk0; // the first halfword of the record's part stream
+    /* 0x0  */ u16 spriteIndex; // the first halfword of the record's part stream
     /* 0x2  */ u16 pad2;
     /* 0x4  */ s16 numVectors; // SVECTOR count for pVectors
     /* 0x6  */ s16 numSegments; // trail segment count for pSegments
@@ -216,7 +216,7 @@ extern s32 g_BattleTriangles;
 extern u8 g_BattleTriangleVisitStamp;
 extern s32 BattleSearchTriangleTree(s32, s32, s32);
 
-s32 BattleFindGroundTriangle(s32 arg0, s32 arg1, s32 arg2) {
+s32 BattleFindGroundTriangle(s32 pPoint, s32 startIndex, s32 depth) {
     s32 result;
     s32 i;
 
@@ -226,11 +226,11 @@ s32 BattleFindGroundTriangle(s32 arg0, s32 arg1, s32 arg2) {
     if (g_BattleTriangles == 0) {
         return -1;
     }
-    if (arg1 >= g_BattleTriangleCount) {
+    if (startIndex >= g_BattleTriangleCount) {
         return -1;
     }
-    for (i = 0; i < arg2; i++) {
-        result = BattleSearchTriangleTree(arg0, arg1, arg2);
+    for (i = 0; i < depth; i++) {
+        result = BattleSearchTriangleTree(pPoint, startIndex, depth);
         if (result >= 0) {
             break;
         }
@@ -246,52 +246,52 @@ s32 BattleFindGroundTriangle(s32 arg0, s32 arg1, s32 arg2) {
     return result;
 }
 s32 BattleTestPointInTriangle(SVECTOR *pBase, SVECTOR *pA, SVECTOR *pB, SVECTOR *pC) {
-    VECTOR d1;
-    VECTOR d2;
+    VECTOR edge;
+    VECTOR toPoint;
     VECTOR n;
 
-    d1.vx = pA->vx - pBase->vx;
-    d1.vy = 0;
-    d1.vz = pA->vz - pBase->vz;
-    d2.vx = pC->vx - pBase->vx;
-    d2.vy = 0;
-    d2.vz = pC->vz - pBase->vz;
-    OuterProduct0(&d1, &d2, &n);
+    edge.vx = pA->vx - pBase->vx;
+    edge.vy = 0;
+    edge.vz = pA->vz - pBase->vz;
+    toPoint.vx = pC->vx - pBase->vx;
+    toPoint.vy = 0;
+    toPoint.vz = pC->vz - pBase->vz;
+    OuterProduct0(&edge, &toPoint, &n);
     if (n.vy < 0) {
         return 0;
     }
-    d1.vx = pB->vx - pA->vx;
-    d1.vy = 0;
-    d1.vz = pB->vz - pA->vz;
-    d2.vx = pC->vx - pA->vx;
-    d2.vy = 0;
-    d2.vz = pC->vz - pA->vz;
-    OuterProduct0(&d1, &d2, &n);
+    edge.vx = pB->vx - pA->vx;
+    edge.vy = 0;
+    edge.vz = pB->vz - pA->vz;
+    toPoint.vx = pC->vx - pA->vx;
+    toPoint.vy = 0;
+    toPoint.vz = pC->vz - pA->vz;
+    OuterProduct0(&edge, &toPoint, &n);
     if (n.vy < 0) {
         return 0;
     }
-    d1.vx = pBase->vx - pB->vx;
-    d1.vy = 0;
-    d1.vz = pBase->vz - pB->vz;
-    d2.vx = pC->vx - pB->vx;
-    d2.vy = 0;
-    d2.vz = pC->vz - pB->vz;
-    OuterProduct0(&d1, &d2, &n);
+    edge.vx = pBase->vx - pB->vx;
+    edge.vy = 0;
+    edge.vz = pBase->vz - pB->vz;
+    toPoint.vx = pC->vx - pB->vx;
+    toPoint.vy = 0;
+    toPoint.vz = pC->vz - pB->vz;
+    OuterProduct0(&edge, &toPoint, &n);
     return -(n.vy >= 0);
 }
 void BattleProjectPointOntoTriangle(SVECTOR *pBase, SVECTOR *pA, SVECTOR *pB, SVECTOR *pOut, VECTOR *pNormal) {
     VECTOR nA;
     VECTOR nB;
-    long d[3];
+    long delta[3];
 
-    d[0] = pA->vx - pBase->vx;
-    d[1] = pA->vy - pBase->vy;
-    d[2] = pA->vz - pBase->vz;
-    VectorNormal((VECTOR *)d, &nA);
-    d[0] = pB->vx - pBase->vx;
-    d[1] = pB->vy - pBase->vy;
-    d[2] = pB->vz - pBase->vz;
-    VectorNormal((VECTOR *)d, &nB);
+    delta[0] = pA->vx - pBase->vx;
+    delta[1] = pA->vy - pBase->vy;
+    delta[2] = pA->vz - pBase->vz;
+    VectorNormal((VECTOR *)delta, &nA);
+    delta[0] = pB->vx - pBase->vx;
+    delta[1] = pB->vy - pBase->vy;
+    delta[2] = pB->vz - pBase->vz;
+    VectorNormal((VECTOR *)delta, &nB);
     OuterProduct12(&nA, &nB, pNormal);
     if (pNormal->vy == 0) {
         pOut->vy = 0;
@@ -299,10 +299,10 @@ void BattleProjectPointOntoTriangle(SVECTOR *pBase, SVECTOR *pA, SVECTOR *pB, SV
         pOut->vy = pBase->vy + (-((pOut->vx - pBase->vx) * pNormal->vx) - (pOut->vz - pBase->vz) * pNormal->vz) / pNormal->vy;
     }
 }
-s32 BattleSearchTriangleTree(s32 arg0, s32 index, s32 depth) {
+s32 BattleSearchTriangleTree(s32 pPoint, s32 index, s32 depth) {
     s32 result;
-    s32 res2;
-    s32 res3;
+    s32 secondResult;
+    s32 thirdResult;
 
     if (index < 0) {
         return -1;
@@ -311,7 +311,7 @@ s32 BattleSearchTriangleTree(s32 arg0, s32 index, s32 depth) {
         ((Misc23TreeEntry *)(index * 14 + g_BattleTriangles))->visitStamp = g_BattleTriangleVisitStamp;
         result = BattleTestPointInTriangle((void *)(((Misc23TreeEntry *)(index * 14 + g_BattleTriangles))->vertexIndex0 * 8 + g_BattleTriangleVertices),
                                (void *)(((Misc23TreeEntry *)(index * 14 + g_BattleTriangles))->vertexIndex1 * 8 + g_BattleTriangleVertices),
-                               (void *)(((Misc23TreeEntry *)(index * 14 + g_BattleTriangles))->vertexIndex2 * 8 + g_BattleTriangleVertices), arg0);
+                               (void *)(((Misc23TreeEntry *)(index * 14 + g_BattleTriangles))->vertexIndex2 * 8 + g_BattleTriangleVertices), pPoint);
         if (result == -1) {
             return index;
         }
@@ -319,24 +319,24 @@ s32 BattleSearchTriangleTree(s32 arg0, s32 index, s32 depth) {
     if (depth <= 0) {
         return -1;
     }
-    result = BattleSearchTriangleTree(arg0, ((Misc23TreeEntry *)(index * 14 + g_BattleTriangles))->childIndex0, depth - 1);
+    result = BattleSearchTriangleTree(pPoint, ((Misc23TreeEntry *)(index * 14 + g_BattleTriangles))->childIndex0, depth - 1);
     if (result >= 0) {
         return result;
     }
-    res2 = BattleSearchTriangleTree(arg0, ((Misc23TreeEntry *)(index * 14 + g_BattleTriangles))->childIndex1, depth - 1);
-    if (res2 >= 0) {
-        return res2;
+    secondResult = BattleSearchTriangleTree(pPoint, ((Misc23TreeEntry *)(index * 14 + g_BattleTriangles))->childIndex1, depth - 1);
+    if (secondResult >= 0) {
+        return secondResult;
     }
-    res3 = BattleSearchTriangleTree(arg0, ((Misc23TreeEntry *)(index * 14 + g_BattleTriangles))->childIndex2, depth - 1);
-    if (res3 < 0) {
-        res3 = -1;
+    thirdResult = BattleSearchTriangleTree(pPoint, ((Misc23TreeEntry *)(index * 14 + g_BattleTriangles))->childIndex2, depth - 1);
+    if (thirdResult < 0) {
+        thirdResult = -1;
     }
-    return res3;
+    return thirdResult;
 }
 
-void BattleSetColorSources(s32 arg0, s32 arg1) {
-    g_BattleColorSourceA = (u8 *)arg0;
-    g_BattleColorSourceB = (u8 *)arg1;
+void BattleSetColorSources(s32 sourceA, s32 sourceB) {
+    g_BattleColorSourceA = (u8 *)sourceA;
+    g_BattleColorSourceB = (u8 *)sourceB;
 }
 
 extern s16 D_800D2D2C;
@@ -368,53 +368,53 @@ void BattleInitColorTintTable(void) {
     pDst = g_BattleColorTintBase;
     for (i = 0; i < 4; i++) {
         if (g_BattleSpriteRenderData != NULL) {
-            pDst[0] = ((BattleSpriteColorView *)g_BattleSpriteRenderData)->unk1740[i].colours[0].red;
-            pDst[1] = ((BattleSpriteColorView *)g_BattleSpriteRenderData)->unk1740[i].colours[0].green;
-            pDst[2] = ((BattleSpriteColorView *)g_BattleSpriteRenderData)->unk1740[i].colours[0].blue;
+            pDst[0] = ((BattleSpriteColorView *)g_BattleSpriteRenderData)->gradColors[i].colours[0].red;
+            pDst[1] = ((BattleSpriteColorView *)g_BattleSpriteRenderData)->gradColors[i].colours[0].green;
+            pDst[2] = ((BattleSpriteColorView *)g_BattleSpriteRenderData)->gradColors[i].colours[0].blue;
             pDst += 4;
-            pDst[0] = ((BattleSpriteColorView *)g_BattleSpriteRenderData)->unk1740[i].colours[1].red;
-            pDst[1] = ((BattleSpriteColorView *)g_BattleSpriteRenderData)->unk1740[i].colours[1].green;
-            pDst[2] = ((BattleSpriteColorView *)g_BattleSpriteRenderData)->unk1740[i].colours[1].blue;
+            pDst[0] = ((BattleSpriteColorView *)g_BattleSpriteRenderData)->gradColors[i].colours[1].red;
+            pDst[1] = ((BattleSpriteColorView *)g_BattleSpriteRenderData)->gradColors[i].colours[1].green;
+            pDst[2] = ((BattleSpriteColorView *)g_BattleSpriteRenderData)->gradColors[i].colours[1].blue;
             pDst += 4;
-            pDst[0] = ((BattleSpriteColorView *)g_BattleSpriteRenderData)->unk1740[i].colours[2].red;
-            pDst[1] = ((BattleSpriteColorView *)g_BattleSpriteRenderData)->unk1740[i].colours[2].green;
-            pDst[2] = ((BattleSpriteColorView *)g_BattleSpriteRenderData)->unk1740[i].colours[2].blue;
+            pDst[0] = ((BattleSpriteColorView *)g_BattleSpriteRenderData)->gradColors[i].colours[2].red;
+            pDst[1] = ((BattleSpriteColorView *)g_BattleSpriteRenderData)->gradColors[i].colours[2].green;
+            pDst[2] = ((BattleSpriteColorView *)g_BattleSpriteRenderData)->gradColors[i].colours[2].blue;
             pDst += 4;
-            pDst[0] = ((BattleSpriteColorView *)g_BattleSpriteRenderData)->unk1740[i].colours[3].red;
-            pDst[1] = ((BattleSpriteColorView *)g_BattleSpriteRenderData)->unk1740[i].colours[3].green;
-            pDst[2] = ((BattleSpriteColorView *)g_BattleSpriteRenderData)->unk1740[i].colours[3].blue;
+            pDst[0] = ((BattleSpriteColorView *)g_BattleSpriteRenderData)->gradColors[i].colours[3].red;
+            pDst[1] = ((BattleSpriteColorView *)g_BattleSpriteRenderData)->gradColors[i].colours[3].green;
+            pDst[2] = ((BattleSpriteColorView *)g_BattleSpriteRenderData)->gradColors[i].colours[3].blue;
             pDst += 4;
-            pDst[0] = ((BattleSpriteColorView *)g_BattleSpriteRenderData)->unk16E0[i].red;
-            pDst[1] = ((BattleSpriteColorView *)g_BattleSpriteRenderData)->unk16E0[i].green;
-            pDst[2] = ((BattleSpriteColorView *)g_BattleSpriteRenderData)->unk16E0[i].blue;
+            pDst[0] = ((BattleSpriteColorView *)g_BattleSpriteRenderData)->flatColors[i].red;
+            pDst[1] = ((BattleSpriteColorView *)g_BattleSpriteRenderData)->flatColors[i].green;
+            pDst[2] = ((BattleSpriteColorView *)g_BattleSpriteRenderData)->flatColors[i].blue;
             pDst += 4;
         } else {
             pDst += 0x14;
         }
         if (g_BattlePartPrimBuffersArray[0] != NULL) {
-            pDst[0] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk284[i].red;
-            pDst[1] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk284[i].green;
-            pDst[2] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk284[i].blue;
+            pDst[0] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->flatColors[i].red;
+            pDst[1] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->flatColors[i].green;
+            pDst[2] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->flatColors[i].blue;
         }
         pDst += 4;
     }
     for (i = 0; i < 2; i++) {
         if (g_BattlePartPrimBuffersArray[0] != NULL) {
-            pDst[0] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk2E4[i].colours[0].red;
-            pDst[1] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk2E4[i].colours[0].green;
-            pDst[2] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk2E4[i].colours[0].blue;
+            pDst[0] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[0].red;
+            pDst[1] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[0].green;
+            pDst[2] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[0].blue;
             pDst += 4;
-            pDst[0] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk2E4[i].colours[1].red;
-            pDst[1] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk2E4[i].colours[1].green;
-            pDst[2] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk2E4[i].colours[1].blue;
+            pDst[0] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[1].red;
+            pDst[1] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[1].green;
+            pDst[2] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[1].blue;
             pDst += 4;
-            pDst[0] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk2E4[i].colours[2].red;
-            pDst[1] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk2E4[i].colours[2].green;
-            pDst[2] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk2E4[i].colours[2].blue;
+            pDst[0] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[2].red;
+            pDst[1] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[2].green;
+            pDst[2] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[2].blue;
             pDst += 4;
-            pDst[0] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk2E4[i].colours[3].red;
-            pDst[1] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk2E4[i].colours[3].green;
-            pDst[2] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk2E4[i].colours[3].blue;
+            pDst[0] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[3].red;
+            pDst[1] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[3].green;
+            pDst[2] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[3].blue;
             pDst += 4;
         } else {
 
@@ -429,18 +429,18 @@ void BattleInitColorTintTable(void) {
     pDst[1] = g_BattleColorSourceB[1];
     pDst[2] = g_BattleColorSourceB[2];
 }
-void BattleSetActorRectParams(s32 arg0, s32 arg1, s32 arg2, s32 arg3, s32 arg4, s32 arg5) {
-    if (arg0 < 4) {
-        if (arg1 >= 0) {
+void BattleSetActorRectParams(s32 tintIndex, s32 mode, s32 weight, s32 red, s32 green, s32 blue) {
+    if (tintIndex < 4) {
+        if (mode >= 0) {
             g_BattleImage.unk11 = 1;
-            g_BattleColorTintParams[arg0].isActive = 1;
-            g_BattleColorTintParams[arg0].mode = arg1;
-            g_BattleColorTintParams[arg0].weight = arg2;
-            g_BattleColorTintParams[arg0].red = arg3;
-            g_BattleColorTintParams[arg0].green = arg4;
-            g_BattleColorTintParams[arg0].blue = arg5;
+            g_BattleColorTintParams[tintIndex].isActive = 1;
+            g_BattleColorTintParams[tintIndex].mode = mode;
+            g_BattleColorTintParams[tintIndex].weight = weight;
+            g_BattleColorTintParams[tintIndex].red = red;
+            g_BattleColorTintParams[tintIndex].green = green;
+            g_BattleColorTintParams[tintIndex].blue = blue;
         } else {
-            g_BattleColorTintParams[arg0].isActive = 0;
+            g_BattleColorTintParams[tintIndex].isActive = 0;
         }
     }
 }
@@ -452,53 +452,53 @@ void BattleCopyColorTintToRenderData(void) {
     pSrc = g_BattleColorTintBase;
     for (i = 0; i < 4; i++) {
         if (g_BattleSpriteRenderData != NULL) {
-            ((BattleSpriteColorView *)g_BattleSpriteRenderData)->unk1740[i].colours[0].red = pSrc[0];
-            ((BattleSpriteColorView *)g_BattleSpriteRenderData)->unk1740[i].colours[0].green = pSrc[1];
-            ((BattleSpriteColorView *)g_BattleSpriteRenderData)->unk1740[i].colours[0].blue = pSrc[2];
+            ((BattleSpriteColorView *)g_BattleSpriteRenderData)->gradColors[i].colours[0].red = pSrc[0];
+            ((BattleSpriteColorView *)g_BattleSpriteRenderData)->gradColors[i].colours[0].green = pSrc[1];
+            ((BattleSpriteColorView *)g_BattleSpriteRenderData)->gradColors[i].colours[0].blue = pSrc[2];
             pSrc += 4;
-            ((BattleSpriteColorView *)g_BattleSpriteRenderData)->unk1740[i].colours[1].red = pSrc[0];
-            ((BattleSpriteColorView *)g_BattleSpriteRenderData)->unk1740[i].colours[1].green = pSrc[1];
-            ((BattleSpriteColorView *)g_BattleSpriteRenderData)->unk1740[i].colours[1].blue = pSrc[2];
+            ((BattleSpriteColorView *)g_BattleSpriteRenderData)->gradColors[i].colours[1].red = pSrc[0];
+            ((BattleSpriteColorView *)g_BattleSpriteRenderData)->gradColors[i].colours[1].green = pSrc[1];
+            ((BattleSpriteColorView *)g_BattleSpriteRenderData)->gradColors[i].colours[1].blue = pSrc[2];
             pSrc += 4;
-            ((BattleSpriteColorView *)g_BattleSpriteRenderData)->unk1740[i].colours[2].red = pSrc[0];
-            ((BattleSpriteColorView *)g_BattleSpriteRenderData)->unk1740[i].colours[2].green = pSrc[1];
-            ((BattleSpriteColorView *)g_BattleSpriteRenderData)->unk1740[i].colours[2].blue = pSrc[2];
+            ((BattleSpriteColorView *)g_BattleSpriteRenderData)->gradColors[i].colours[2].red = pSrc[0];
+            ((BattleSpriteColorView *)g_BattleSpriteRenderData)->gradColors[i].colours[2].green = pSrc[1];
+            ((BattleSpriteColorView *)g_BattleSpriteRenderData)->gradColors[i].colours[2].blue = pSrc[2];
             pSrc += 4;
-            ((BattleSpriteColorView *)g_BattleSpriteRenderData)->unk1740[i].colours[3].red = pSrc[0];
-            ((BattleSpriteColorView *)g_BattleSpriteRenderData)->unk1740[i].colours[3].green = pSrc[1];
-            ((BattleSpriteColorView *)g_BattleSpriteRenderData)->unk1740[i].colours[3].blue = pSrc[2];
+            ((BattleSpriteColorView *)g_BattleSpriteRenderData)->gradColors[i].colours[3].red = pSrc[0];
+            ((BattleSpriteColorView *)g_BattleSpriteRenderData)->gradColors[i].colours[3].green = pSrc[1];
+            ((BattleSpriteColorView *)g_BattleSpriteRenderData)->gradColors[i].colours[3].blue = pSrc[2];
             pSrc += 4;
-            ((BattleSpriteColorView *)g_BattleSpriteRenderData)->unk16E0[i].red = pSrc[0];
-            ((BattleSpriteColorView *)g_BattleSpriteRenderData)->unk16E0[i].green = pSrc[1];
-            ((BattleSpriteColorView *)g_BattleSpriteRenderData)->unk16E0[i].blue = pSrc[2];
+            ((BattleSpriteColorView *)g_BattleSpriteRenderData)->flatColors[i].red = pSrc[0];
+            ((BattleSpriteColorView *)g_BattleSpriteRenderData)->flatColors[i].green = pSrc[1];
+            ((BattleSpriteColorView *)g_BattleSpriteRenderData)->flatColors[i].blue = pSrc[2];
             pSrc += 4;
         } else {
             pSrc += 0x14;
         }
         if (g_BattlePartPrimBuffersArray[0] != NULL) {
-            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk284[i].red = pSrc[0];
-            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk284[i].green = pSrc[1];
-            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk284[i].blue = pSrc[2];
+            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->flatColors[i].red = pSrc[0];
+            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->flatColors[i].green = pSrc[1];
+            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->flatColors[i].blue = pSrc[2];
         }
         pSrc += 4;
     }
     for (i = 0; i < 2; i++) {
         if (g_BattlePartPrimBuffersArray[0] != NULL) {
-            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk2E4[i].colours[0].red = pSrc[0];
-            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk2E4[i].colours[0].green = pSrc[1];
-            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk2E4[i].colours[0].blue = pSrc[2];
+            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[0].red = pSrc[0];
+            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[0].green = pSrc[1];
+            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[0].blue = pSrc[2];
             pSrc += 4;
-            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk2E4[i].colours[1].red = pSrc[0];
-            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk2E4[i].colours[1].green = pSrc[1];
-            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk2E4[i].colours[1].blue = pSrc[2];
+            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[1].red = pSrc[0];
+            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[1].green = pSrc[1];
+            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[1].blue = pSrc[2];
             pSrc += 4;
-            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk2E4[i].colours[2].red = pSrc[0];
-            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk2E4[i].colours[2].green = pSrc[1];
-            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk2E4[i].colours[2].blue = pSrc[2];
+            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[2].red = pSrc[0];
+            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[2].green = pSrc[1];
+            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[2].blue = pSrc[2];
             pSrc += 4;
-            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk2E4[i].colours[3].red = pSrc[0];
-            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk2E4[i].colours[3].green = pSrc[1];
-            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk2E4[i].colours[3].blue = pSrc[2];
+            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[3].red = pSrc[0];
+            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[3].green = pSrc[1];
+            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[3].blue = pSrc[2];
             pSrc += 4;
         } else {
             pSrc += 0x10;
@@ -517,8 +517,8 @@ void BattleApplyColorTint(u8 *pDst, s32 index, u8 *pSrc) {
     s32 r;
     s32 g;
     s32 b;
-    s32 t;
-    s32 k;
+    s32 average;
+    s32 weight;
 
     r = g_BattleColorTintParams[index].red * 8;
     g = g_BattleColorTintParams[index].green * 8;
@@ -541,10 +541,10 @@ void BattleApplyColorTint(u8 *pDst, s32 index, u8 *pSrc) {
             b += pSrc[2] >> 2;
             break;
         case 3:
-            t = (pSrc[0] + pSrc[1] + pSrc[2]) / 3;
-            r += t;
-            g += t;
-            b += t;
+            average = (pSrc[0] + pSrc[1] + pSrc[2]) / 3;
+            r += average;
+            g += average;
+            b += average;
             break;
         case 4:
             r = 0;
@@ -553,10 +553,10 @@ void BattleApplyColorTint(u8 *pDst, s32 index, u8 *pSrc) {
             break;
         }
     }
-    k = g_BattleColorTintParams[index].weight;
-    r += (pSrc[0] - r) * k / 32;
-    g += (pSrc[1] - g) * k / 32;
-    b += (pSrc[2] - b) * k / 32;
+    weight = g_BattleColorTintParams[index].weight;
+    r += (pSrc[0] - r) * weight / 32;
+    g += (pSrc[1] - g) * weight / 32;
+    b += (pSrc[2] - b) * weight / 32;
     if (r >= 0x100) {
         pSrc[0] = 0xFF;
     } else if (r < 0) {
@@ -754,15 +754,15 @@ void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s16 t
     for (i = 0; i < pEntry->numVectors; i++) {
         *pPoints = pPoint;
         for (j = 0; j < *pCount; j++) {
-            pPoint->unk0 = *pData++ * scale / 4096;
-            pPoint->unk2 = *pIndex++ + rowBase;
+            pPoint->segmentLength = *pData++ * scale / 4096;
+            pPoint->yPull = *pIndex++ + rowBase;
             pPoint->x = pVector->vx;
             pPoint->y = pVector->vy;
             pPoint->z = pVector->vz;
             pPoint++;
         }
-        pPoint->unk0 = 0;
-        pPoint->unk2 = 0;
+        pPoint->segmentLength = 0;
+        pPoint->yPull = 0;
         pPoint->x = pVector->vx;
         pPoint->y = pVector->vy;
         pPoint->z = pVector->vz;
@@ -795,9 +795,9 @@ void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s16 t
         numRows = pCount[0] < pCount[1] ? pCount[0] : pCount[1];
         rowStep = vSpan / numRows;
         for (j = 0; j < numRows; j++) {
-            pSeg->unk0 = row + j;
-            pSeg->unk2 = row + j + *pCount + 1;
-            pSeg->unk4 = row + j + 1;
+            pSeg->pointIndex0 = row + j;
+            pSeg->pointIndex1 = row + j + *pCount + 1;
+            pSeg->pointIndex2 = row + j + 1;
             for (k = 0; k < 2; k++) {
                 SetPolyGT3(&pSeg->polys[k]);
                 pSeg->polys[k].tpage = tpage;
@@ -806,9 +806,9 @@ void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s16 t
                        texV + rowStep * (j + 1));
             }
             pSeg++;
-            pSeg->unk0 = row + j + *pCount + 1;
-            pSeg->unk2 = row + j + *pCount + 2;
-            pSeg->unk4 = row + j + 1;
+            pSeg->pointIndex0 = row + j + *pCount + 1;
+            pSeg->pointIndex1 = row + j + *pCount + 2;
+            pSeg->pointIndex2 = row + j + 1;
             for (k = 0; k < 2; k++) {
                 SetPolyGT3(&pSeg->polys[k]);
                 pSeg->polys[k].tpage = tpage;
@@ -836,10 +836,10 @@ void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s16 t
         }
         pEntry->pSections = pSection;
         for (i = 0; i < pEntry->numSections; i++) {
-            pSection->unk0 = 0;
-            pSection->unk2 = 0;
-            pSection->unk4 = 0;
-            pSection->unk6 = 0;
+            pSection->sourceX = 0;
+            pSection->sourceY = 0;
+            pSection->sourceZ = 0;
+            pSection->jointIndex = 0;
             pSection->x = 0;
             pSection->y = 0;
             pSection->z = 0;
@@ -864,11 +864,11 @@ void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s16 t
 // then lights and draws the triangles between them.
 void func_800A7948(Misc23Block *pEntry, SVECTOR *pVec, MATRIX *pMatrix, u_long *pOt, s32 bufferIndex, s32 scale,
                    s16 groundY) {
-    VECTOR d;
+    VECTOR delta;
     SVECTOR normal;
-    VECTOR a;
-    VECTOR b;
-    VECTOR c;
+    VECTOR edgeOrNormal;
+    VECTOR edge;
+    VECTOR cross;
     SVECTOR unused; // never read; its 8 bytes are part of the frame
     CVECTOR color;
     s32 flag;
@@ -886,58 +886,58 @@ void func_800A7948(Misc23Block *pEntry, SVECTOR *pVec, MATRIX *pMatrix, u_long *
     }
     color.cd = pEntry->pSegments->polys[0].code;
     for (i = 0; i < pEntry->numVectors; i++) {
-        for (pPoint = pEntry->pPoints[i]; pPoint->unk0 != 0; pPoint++) {
-            d.vx = pPoint[1].x - pPoint->x + pVec->vx;
-            d.vy = pPoint[1].y - pPoint->y + pVec->vy + pPoint->unk2;
-            d.vz = pPoint[1].z - pPoint->z + pVec->vz;
-            len = SquareRoot0(d.vx * d.vx + d.vy * d.vy + d.vz * d.vz);
+        for (pPoint = pEntry->pPoints[i]; pPoint->segmentLength != 0; pPoint++) {
+            delta.vx = pPoint[1].x - pPoint->x + pVec->vx;
+            delta.vy = pPoint[1].y - pPoint->y + pVec->vy + pPoint->yPull;
+            delta.vz = pPoint[1].z - pPoint->z + pVec->vz;
+            len = SquareRoot0(delta.vx * delta.vx + delta.vy * delta.vy + delta.vz * delta.vz);
             if (len != 0) {
-                d.vx = (d.vx << 8) / len;
-                d.vy = (d.vy << 8) / len;
-                d.vz = (d.vz << 8) / len;
+                delta.vx = (delta.vx << 8) / len;
+                delta.vy = (delta.vy << 8) / len;
+                delta.vz = (delta.vz << 8) / len;
             } else {
-                d.vx = 0;
-                d.vy = 0;
-                d.vz = 0;
+                delta.vx = 0;
+                delta.vy = 0;
+                delta.vz = 0;
             }
-            pPoint[1].x = pPoint->x + pPoint->unk0 * d.vx * scale / 0x100000;
-            pPoint[1].y = pPoint->y + pPoint->unk0 * d.vy * scale / 0x100000;
-            pPoint[1].z = pPoint->z + pPoint->unk0 * d.vz * scale / 0x100000;
+            pPoint[1].x = pPoint->x + pPoint->segmentLength * delta.vx * scale / 0x100000;
+            pPoint[1].y = pPoint->y + pPoint->segmentLength * delta.vy * scale / 0x100000;
+            pPoint[1].z = pPoint->z + pPoint->segmentLength * delta.vz * scale / 0x100000;
             if (groundY < pPoint[1].y) {
                 pPoint[1].y = groundY;
             }
             for (flag = 0, pSection = pEntry->pSections; flag < pEntry->numSections; flag++, pSection++) {
-                d.vx = pPoint[1].x - pSection->x;
-                d.vy = pPoint[1].y - pSection->y;
-                d.vz = pPoint[1].z - pSection->z;
-                len = SquareRoot0(d.vx * d.vx + d.vy * d.vy + d.vz * d.vz);
+                delta.vx = pPoint[1].x - pSection->x;
+                delta.vy = pPoint[1].y - pSection->y;
+                delta.vz = pPoint[1].z - pSection->z;
+                len = SquareRoot0(delta.vx * delta.vx + delta.vy * delta.vy + delta.vz * delta.vz);
                 radius = pSection->radius * scale / 4096;
                 if (len < radius) {
                     if (len != 0) {
-                        d.vx = pSection->x + radius * d.vx / len;
-                        d.vy = pSection->y + radius * d.vy / len;
-                        d.vz = pSection->z + radius * d.vz / len;
+                        delta.vx = pSection->x + radius * delta.vx / len;
+                        delta.vy = pSection->y + radius * delta.vy / len;
+                        delta.vz = pSection->z + radius * delta.vz / len;
                     } else {
-                        d.vx = pSection->x;
-                        d.vy = pSection->y;
-                        d.vz = pSection->z;
+                        delta.vx = pSection->x;
+                        delta.vy = pSection->y;
+                        delta.vz = pSection->z;
                     }
-                    d.vx -= pPoint->x;
-                    d.vy -= pPoint->y;
-                    d.vz -= pPoint->z;
-                    len = SquareRoot0(d.vx * d.vx + d.vy * d.vy + d.vz * d.vz);
+                    delta.vx -= pPoint->x;
+                    delta.vy -= pPoint->y;
+                    delta.vz -= pPoint->z;
+                    len = SquareRoot0(delta.vx * delta.vx + delta.vy * delta.vy + delta.vz * delta.vz);
                     if (len != 0) {
-                        d.vx = (d.vx << 8) / len;
-                        d.vy = (d.vy << 8) / len;
-                        d.vz = (d.vz << 8) / len;
+                        delta.vx = (delta.vx << 8) / len;
+                        delta.vy = (delta.vy << 8) / len;
+                        delta.vz = (delta.vz << 8) / len;
                     } else {
-                        d.vx = 0;
-                        d.vy = 0;
-                        d.vz = 0;
+                        delta.vx = 0;
+                        delta.vy = 0;
+                        delta.vz = 0;
                     }
-                    pPoint[1].x = pPoint->x + pPoint->unk0 * d.vx * scale / 0x100000;
-                    pPoint[1].y = pPoint->y + pPoint->unk0 * d.vy * scale / 0x100000;
-                    pPoint[1].z = pPoint->z + pPoint->unk0 * d.vz * scale / 0x100000;
+                    pPoint[1].x = pPoint->x + pPoint->segmentLength * delta.vx * scale / 0x100000;
+                    pPoint[1].y = pPoint->y + pPoint->segmentLength * delta.vy * scale / 0x100000;
+                    pPoint[1].z = pPoint->z + pPoint->segmentLength * delta.vz * scale / 0x100000;
                 }
             }
         }
@@ -954,34 +954,34 @@ void func_800A7948(Misc23Block *pEntry, SVECTOR *pVec, MATRIX *pMatrix, u_long *
     pSeg = pEntry->pSegments;
     pPoint = pEntry->pPoints[0];
     for (i = 0; i < pEntry->numSegments; i++, pSeg++) {
-        a.vx = pPoint[pSeg->unk0].x - pPoint[pSeg->unk2].x;
-        a.vy = pPoint[pSeg->unk0].y - pPoint[pSeg->unk2].y;
-        a.vz = pPoint[pSeg->unk0].z - pPoint[pSeg->unk2].z;
-        b.vx = pPoint[pSeg->unk0].x - pPoint[pSeg->unk4].x;
-        b.vy = pPoint[pSeg->unk0].y - pPoint[pSeg->unk4].y;
-        b.vz = pPoint[pSeg->unk0].z - pPoint[pSeg->unk4].z;
-        gte_ldopv1_gpr(&a);
-        gte_ldopv2(&b);
+        edgeOrNormal.vx = pPoint[pSeg->pointIndex0].x - pPoint[pSeg->pointIndex1].x;
+        edgeOrNormal.vy = pPoint[pSeg->pointIndex0].y - pPoint[pSeg->pointIndex1].y;
+        edgeOrNormal.vz = pPoint[pSeg->pointIndex0].z - pPoint[pSeg->pointIndex1].z;
+        edge.vx = pPoint[pSeg->pointIndex0].x - pPoint[pSeg->pointIndex2].x;
+        edge.vy = pPoint[pSeg->pointIndex0].y - pPoint[pSeg->pointIndex2].y;
+        edge.vz = pPoint[pSeg->pointIndex0].z - pPoint[pSeg->pointIndex2].z;
+        gte_ldopv1_gpr(&edgeOrNormal);
+        gte_ldopv2(&edge);
         gte_nop();
         gte_nop();
         gte_op0_b();
-        gte_stlvnl(&c);
-        c.vx /= 8;
-        c.vy /= 8;
-        c.vz /= 8;
-        VectorNormal(&c, &a);
-        pPoint[pSeg->unk0].nx += a.vx;
-        pPoint[pSeg->unk0].ny += a.vy;
-        pPoint[pSeg->unk0].nz += a.vz;
-        pPoint[pSeg->unk0].numNormals++;
-        pPoint[pSeg->unk2].nx += a.vx;
-        pPoint[pSeg->unk2].ny += a.vy;
-        pPoint[pSeg->unk2].nz += a.vz;
-        pPoint[pSeg->unk2].numNormals++;
-        pPoint[pSeg->unk4].nx += a.vx;
-        pPoint[pSeg->unk4].ny += a.vy;
-        pPoint[pSeg->unk4].nz += a.vz;
-        pPoint[pSeg->unk4].numNormals++;
+        gte_stlvnl(&cross);
+        cross.vx /= 8;
+        cross.vy /= 8;
+        cross.vz /= 8;
+        VectorNormal(&cross, &edgeOrNormal);
+        pPoint[pSeg->pointIndex0].nx += edgeOrNormal.vx;
+        pPoint[pSeg->pointIndex0].ny += edgeOrNormal.vy;
+        pPoint[pSeg->pointIndex0].nz += edgeOrNormal.vz;
+        pPoint[pSeg->pointIndex0].numNormals++;
+        pPoint[pSeg->pointIndex1].nx += edgeOrNormal.vx;
+        pPoint[pSeg->pointIndex1].ny += edgeOrNormal.vy;
+        pPoint[pSeg->pointIndex1].nz += edgeOrNormal.vz;
+        pPoint[pSeg->pointIndex1].numNormals++;
+        pPoint[pSeg->pointIndex2].nx += edgeOrNormal.vx;
+        pPoint[pSeg->pointIndex2].ny += edgeOrNormal.vy;
+        pPoint[pSeg->pointIndex2].nz += edgeOrNormal.vz;
+        pPoint[pSeg->pointIndex2].numNormals++;
     }
 
     pPoint = pEntry->pPoints[0];
@@ -996,8 +996,8 @@ void func_800A7948(Misc23Block *pEntry, SVECTOR *pVec, MATRIX *pMatrix, u_long *
     pSeg = pEntry->pSegments;
     pPoint = pEntry->pPoints[0];
     for (i = 0; i < pEntry->numSegments; i++) {
-        gte_ldv3((SVECTOR *)&pPoint[pSeg->unk0].x, (SVECTOR *)&pPoint[pSeg->unk2].x,
-                 (SVECTOR *)&pPoint[pSeg->unk4].x);
+        gte_ldv3((SVECTOR *)&pPoint[pSeg->pointIndex0].x, (SVECTOR *)&pPoint[pSeg->pointIndex1].x,
+                 (SVECTOR *)&pPoint[pSeg->pointIndex2].x);
         gte_rtpt();
         flag = 0;
         gte_stflg(&flag);
@@ -1014,16 +1014,16 @@ void func_800A7948(Misc23Block *pEntry, SVECTOR *pVec, MATRIX *pMatrix, u_long *
                 color.r = pEntry->red0;
                 color.g = pEntry->green0;
                 color.b = pEntry->blue0;
-                normal.vx = pPoint[pSeg->unk0].nx;
-                normal.vy = pPoint[pSeg->unk0].ny;
-                normal.vz = pPoint[pSeg->unk0].nz;
+                normal.vx = pPoint[pSeg->pointIndex0].nx;
+                normal.vy = pPoint[pSeg->pointIndex0].ny;
+                normal.vz = pPoint[pSeg->pointIndex0].nz;
             } else {
                 color.r = pEntry->red1;
                 color.g = pEntry->green1;
                 color.b = pEntry->blue1;
-                normal.vx = -pPoint[pSeg->unk0].nx;
-                normal.vy = -pPoint[pSeg->unk0].ny;
-                normal.vz = -pPoint[pSeg->unk0].nz;
+                normal.vx = -pPoint[pSeg->pointIndex0].nx;
+                normal.vy = -pPoint[pSeg->pointIndex0].ny;
+                normal.vz = -pPoint[pSeg->pointIndex0].nz;
             }
             gte_ldv0(&normal);
             gte_ldrgb(&color);
@@ -1032,13 +1032,13 @@ void func_800A7948(Misc23Block *pEntry, SVECTOR *pVec, MATRIX *pMatrix, u_long *
             gte_nccs_b();
             gte_strgb(&pSeg->polys[bufferIndex].r0);
             if (opz < 0) {
-                normal.vx = pPoint[pSeg->unk2].nx;
-                normal.vy = pPoint[pSeg->unk2].ny;
-                normal.vz = pPoint[pSeg->unk2].nz;
+                normal.vx = pPoint[pSeg->pointIndex1].nx;
+                normal.vy = pPoint[pSeg->pointIndex1].ny;
+                normal.vz = pPoint[pSeg->pointIndex1].nz;
             } else {
-                normal.vx = -pPoint[pSeg->unk2].nx;
-                normal.vy = -pPoint[pSeg->unk2].ny;
-                normal.vz = -pPoint[pSeg->unk2].nz;
+                normal.vx = -pPoint[pSeg->pointIndex1].nx;
+                normal.vy = -pPoint[pSeg->pointIndex1].ny;
+                normal.vz = -pPoint[pSeg->pointIndex1].nz;
             }
             gte_ldv0(&normal);
             gte_nop();
@@ -1046,13 +1046,13 @@ void func_800A7948(Misc23Block *pEntry, SVECTOR *pVec, MATRIX *pMatrix, u_long *
             gte_nccs_b();
             gte_strgb(&pSeg->polys[bufferIndex].r1);
             if (opz < 0) {
-                normal.vx = pPoint[pSeg->unk4].nx;
-                normal.vy = pPoint[pSeg->unk4].ny;
-                normal.vz = pPoint[pSeg->unk4].nz;
+                normal.vx = pPoint[pSeg->pointIndex2].nx;
+                normal.vy = pPoint[pSeg->pointIndex2].ny;
+                normal.vz = pPoint[pSeg->pointIndex2].nz;
             } else {
-                normal.vx = -pPoint[pSeg->unk4].nx;
-                normal.vy = -pPoint[pSeg->unk4].ny;
-                normal.vz = -pPoint[pSeg->unk4].nz;
+                normal.vx = -pPoint[pSeg->pointIndex2].nx;
+                normal.vy = -pPoint[pSeg->pointIndex2].ny;
+                normal.vz = -pPoint[pSeg->pointIndex2].nz;
             }
             gte_ldv0(&normal);
             gte_nop();
@@ -1098,7 +1098,7 @@ void BattleInitializeStage(void) {
     BattleCreateSpritePool(g_BattleSpritePool, g_BattleStageData->spritePoolSize);
     BattleClearBlockSlots();
     j = 0x1F;
-    // clears the 0x80 bytes of slot parameter words that end at g_BattleImageList
+    // clears the 32 g_BattleActors words, from g_BattleImageList (the last of them) down
     pWord = (u32 *)&g_BattleImageList;
     for (; j >= 0; j--) {
         *pWord = 0;
@@ -1137,7 +1137,7 @@ typedef struct {
     /* 0x02 */ u16 height;
     /* 0x04 */ u16 width;
     /* 0x06 */ u16 depth;
-    /* 0x08 */ s16 unk8; // scaled by the stage's modelScale to give the actor's scale
+    /* 0x08 */ s16 scale; // scaled by the stage's modelScale to give the actor's scale
     /* 0x0A */ u8 command;
     /* 0x0C */ u16 flags; // copied into the actor's flags4A
     /* 0x0E */ u8 numEntries;
@@ -1169,8 +1169,8 @@ extern void SoundAddSedsEntry(void *);
 extern void BattleAllocActorEntryArray(BattleActor *);
 extern void BattleSnapActorToGround(BattleActor *);
 
-void func_800A8BF0(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23ModelBuffer *pModelBuffer, s16 arg4,
-                   s16 arg5, s16 arg6, s16 arg7, s16 *pSpawnPos) {
+void func_800A8BF0(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23ModelBuffer *pModelBuffer, s16 textureX,
+                   s16 textureY, s16 clutX, s16 clutY, s16 *pSpawnPos) {
     BattleModelPartList *pPartList;
     BattleActor *pActor;
     u8 *pImage;
@@ -1238,7 +1238,7 @@ void func_800A8BF0(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23Mod
                 i = 0;
             }
         }
-        func_8002DDE4(pImage, (s16)i, arg4, arg5, (s16)i, arg6, arg7);
+        func_8002DDE4(pImage, (s16)i, textureX, textureY, (s16)i, clutX, clutY);
         D_800C3B70 = HeapAlloc(blockSize, 1);
         memcpy(D_800C3B70, pFile, blockSize);
         for (D_800C3B6C = 0; D_800C3B6C < BATTLE_MODEL_SLOT_COUNT; D_800C3B6C++) {
@@ -1253,7 +1253,7 @@ void func_800A8BF0(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23Mod
         if (pActor->flags4A & 0x4) {
             pActor->pSprites = BattleCreateModelSkeleton(pActor->pMesh, pFileEnd, 2, 0, 0, 0, 0, 0);
         } else {
-            pActor->pSprites = BattleCreateModelSkeleton(pActor->pMesh, pFileEnd, 2, 1, arg4, arg5, arg6, arg7);
+            pActor->pSprites = BattleCreateModelSkeleton(pActor->pMesh, pFileEnd, 2, 1, textureX, textureY, clutX, clutY);
         }
     } else {
         pActor->pSprites = BattleCreateModelSkeleton(pActor->pMesh, pFileEnd, 0, 0, 0, 0, 0, 0);
@@ -1264,10 +1264,10 @@ void func_800A8BF0(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23Mod
         pActor->pSprites->pos[2] = pSpawnPos[2];
     }
     if ((flags & 0x1) == 0) {
-        pActor->textureOffsetX = arg4;
-        pActor->textureOffsetY = arg5;
-        pActor->blendOffsetX = arg6;
-        pActor->blendOffsetY = arg7;
+        pActor->textureOffsetX = textureX;
+        pActor->textureOffsetY = textureY;
+        pActor->blendOffsetX = clutX;
+        pActor->blendOffsetY = clutY;
     } else {
         pActor->textureOffsetX = -1;
     }
@@ -1294,9 +1294,9 @@ void func_800A8BF0(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23Mod
         pActor->polys[i].v3 = 0xFE;
     }
     if ((flags & 0x40) == 0) {
-        pActor->scale = (((Misc23ModelHeader *)pData)->unk8 * g_BattleStageData->modelScale) >> 12;
+        pActor->scale = (((Misc23ModelHeader *)pData)->scale * g_BattleStageData->modelScale) >> 12;
     } else {
-        pActor->scale = ((Misc23ModelHeader *)pData)->unk8;
+        pActor->scale = ((Misc23ModelHeader *)pData)->scale;
     }
     pActor->numEntries = ((Misc23ModelHeader *)pData)->numEntries;
     BattleAllocActorEntryArray(pActor);
@@ -1317,20 +1317,20 @@ void func_800A8BF0(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23Mod
         pActor->pModelListEntries = (void *)pBlocks;
         for (i = 0; i < pActor->numModelListEntries; i++, pBlocks++) {
             count = (s16)pData[0x11];
-            pBlocks->unk0 = pData[0];
+            pBlocks->spriteIndex = pData[0];
             pData++;
             func_800A7064(pBlocks, ppBlocks[i + 2], *(s16 *)pData++, *(s16 *)pData++, *(s16 *)pData++, *(s16 *)pData++,
                           *(s16 *)pData++,
-                          count, arg4 + *pData++, arg5 + *pData++, *pData++, *pData++, arg6 + *pData++, arg7,
+                          count, textureX + *pData++, textureY + *pData++, *pData++, *pData++, clutX + *pData++, clutY,
                           *(u8 *)pData++, *(u8 *)pData++, *(u8 *)pData++, *(u8 *)pData++, *(u8 *)pData++,
                           *(u8 *)pData);
             pData += 2;
             for (k = 0; k < count; k++) {
-                pBlocks->pSections[k].unk6 = *pData++;
+                pBlocks->pSections[k].jointIndex = *pData++;
                 pBlocks->pSections[k].radius = *pData++;
-                pBlocks->pSections[k].unk0 = *pData++;
-                pBlocks->pSections[k].unk2 = *pData++;
-                pBlocks->pSections[k].unk4 = *pData++;
+                pBlocks->pSections[k].sourceX = *pData++;
+                pBlocks->pSections[k].sourceY = *pData++;
+                pBlocks->pSections[k].sourceZ = *pData++;
             }
         }
     }
@@ -1392,9 +1392,9 @@ typedef struct {
     /* 0x10 */ u16 fileIndex3;
     /* 0x12 */ u16 pad12;
     /* 0x14 */ s32 pBuffer3;
-    /* 0x18 */ u16 unk18;
+    /* 0x18 */ u16 fileIndex4;
     /* 0x1A */ u16 pad1A;
-    /* 0x1C */ s32 unk1C;
+    /* 0x1C */ s32 pBuffer4;
 } Misc23ArchiveEntry; // Size: 0x20
 
 // The current archive position, saved around the index switch in
@@ -1421,7 +1421,7 @@ typedef struct {
     /* 0x4 */ void *pBuffer;
 } Misc23ArchiveFile; // Size: 0x8
 
-void func_800A9540(s32 arg0) {
+void func_800A9540(s32 slot) {
     Misc23ArchiveFile *pFile;
     Misc23ArchivePos pos;
     s32 count;
@@ -1432,8 +1432,8 @@ void func_800A9540(s32 arg0) {
     ArchiveGetArchiveOffsetIndices(&pos.alignedIndex, &pos.remainder);
     ArchiveSetIndex(0x28, 1);
     HeapChangeCurrentUser(4, NULL);
-    textIndex = g_BattleSlotTextIndex[arg0 * 0x170];
-    count = g_BattleSlotFileCount[arg0 * 0x170];
+    textIndex = g_BattleSlotTextIndex[slot * 0x170];
+    count = g_BattleSlotFileCount[slot * 0x170];
     pTable = D_800C3509;
     fileIndex = textIndex << 1;
     if (D_800C3509[fileIndex] < count) {
@@ -1464,7 +1464,7 @@ void func_800A9540(s32 arg0) {
 
 
 
-void BattleAllocateArchiveFilePair(s32 arg0) {
+void BattleAllocateArchiveFilePair(s32 pairIndex) {
     Misc23ArchiveEntry *pEntry;
     s32 alignedIndex;
     s32 remainder;
@@ -1475,12 +1475,12 @@ void BattleAllocateArchiveFilePair(s32 arg0) {
     HeapChangeCurrentUser(4, NULL);
     pEntry = HeapAlloc(0x18, 1);
     g_BattleArchiveEntry = pEntry;
-    arg0 *= 2;
-    entryIndex = arg0 + 1;
+    pairIndex *= 2;
+    entryIndex = pairIndex + 1;
     ArchiveGetFilePath(entryIndex);
     pEntry->fileIndex1 = entryIndex;
     pEntry->pBuffer1 = HeapAlloc(ArchiveDecodeAlignedSize(entryIndex), 1);
-    entryIndex = arg0 + 2;
+    entryIndex = pairIndex + 2;
     pEntry->fileIndex2 = entryIndex;
     pEntry->pBuffer2 = HeapAlloc(ArchiveDecodeAlignedSize(entryIndex), 1);
     pEntry->fileIndex3 = 0;
@@ -1502,7 +1502,7 @@ extern void ResolveArchiveEntryPointers(u32 *);
 extern int func_8002DDE4(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
 extern void func_800A8BF0(s32, u16, Misc23PartBuffer *, Misc23ModelBuffer *, s16, s16, s16, s16, s16 *);
 
-void func_800A979C(s32 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4) {
+void func_800A979C(s32 actorSlot, s16 textureX, s16 textureY, s16 clutX, s16 clutY) {
     s16 *pSrc;
     s32 i;
     Misc23ArchiveData *pData;
@@ -1513,9 +1513,9 @@ void func_800A979C(s32 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4) {
     s32 slot;
     s32 part;
 
-    func_800A8BF0(arg0, 0, g_BattleArchiveEntry->pBuffer2, g_BattleArchiveEntry->pBuffer1, arg1, arg2, arg3, arg4, 0);
-    g_BattleActors[arg0]->isBusy = 1;
-    g_BattleActors[arg0]->unk22 = 1;
+    func_800A8BF0(actorSlot, 0, g_BattleArchiveEntry->pBuffer2, g_BattleArchiveEntry->pBuffer1, textureX, textureY, clutX, clutY, 0);
+    g_BattleActors[actorSlot]->isBusy = 1;
+    g_BattleActors[actorSlot]->unk22 = 1;
     pData = (Misc23ArchiveData *)g_BattleArchiveEntry->pBuffer3;
     if (pData != NULL) {
         ResolveArchiveEntryPointers((u32 *)pData);
@@ -1532,10 +1532,10 @@ void func_800A979C(s32 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4) {
                     flags -= 2;
                 }
                 part = i + 0xD; // two part slots per actor, from slot 13 up
-                slot = arg0 * 2 + part;
-                func_800A8BF0(slot, flags, pBuf, pData->pBlockEnd, arg1, arg2, arg3, arg4, 0);
+                slot = actorSlot * 2 + part;
+                func_800A8BF0(slot, flags, pBuf, pData->pBlockEnd, textureX, textureY, clutX, clutY, 0);
                 g_BattleActors[slot]->parentJointIndex = *pSrc++;
-                g_BattleActors[slot]->parentActorSlot = arg0;
+                g_BattleActors[slot]->parentActorSlot = actorSlot;
                 g_BattleActors[slot]->isAttached = 2;
                 g_BattleActors[slot]->skipGroundSnap = 1;
                 g_BattleActors[slot]->attachOffsetX = *pSrc++;
@@ -1543,7 +1543,7 @@ void func_800A979C(s32 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4) {
                 g_BattleActors[slot]->attachOffsetZ = *pSrc++;
             }
         } else {
-            func_8002DDE4(pData->pBlockStart, 1, arg1, arg2, 1, arg3, arg4);
+            func_8002DDE4(pData->pBlockStart, 1, textureX, textureY, 1, clutX, clutY);
         }
         HeapFree(pData);
     }
@@ -1709,13 +1709,13 @@ void BattleFreeAllModelSlots(void) {
     BattleFreeSpritePool(g_BattleSpritePool);
 }
 
-void func_800A9FF0(s32 arg0) {
+void func_800A9FF0(s32 actorSlot) {
     BattleActor **ppActors;
     BattleActor **ppSlot;
     s32 i;
 
     ppActors = g_BattleActors;
-    ppSlot = &ppActors[arg0];
+    ppSlot = &ppActors[actorSlot];
     if (*ppSlot != NULL) {
         if ((*ppSlot)->pModelFile != NULL) {
             HeapFree((void *)(*ppSlot)->pModelFile);
@@ -1727,7 +1727,7 @@ void func_800A9FF0(s32 arg0) {
         if ((*ppSlot)->pModelSource != NULL) {
             HeapFree((void *)(*ppSlot)->pModelSource);
         }
-        if ((u32)(arg0 - 0x13) >= 0xC) {
+        if ((u32)(actorSlot - 0x13) >= 0xC) {
             if ((*ppSlot)->pSprites != NULL) {
                 BattleFreeAllSpriteBlocks(g_BattleBlockPool, (*ppSlot)->pSprites);
                 BattleFreeSpriteBlocksByTag(g_BattleBlockPool, (*ppSlot)->pSprites, 0xFF);
@@ -1741,67 +1741,67 @@ void func_800A9FF0(s32 arg0) {
             BattleFreeSpriteBlocksByTag(g_BattleBlockPool, (*ppSlot)->pSprites, 0xFF);
             HeapFree((*ppSlot)->pSprites);
         }
-        if (g_BattleActors[arg0]->numEntries != 0) {
-            HeapFree((void *)g_BattleActors[arg0]->pEntries);
+        if (g_BattleActors[actorSlot]->numEntries != 0) {
+            HeapFree((void *)g_BattleActors[actorSlot]->pEntries);
         }
-        if (g_BattleActors[arg0]->numTextures != 0) {
-            for (i = 0; i < g_BattleActors[arg0]->numTextures; i++) {
-                BattleFreeImageEntry(g_BattleActors[arg0]->pTextures + i);
+        if (g_BattleActors[actorSlot]->numTextures != 0) {
+            for (i = 0; i < g_BattleActors[actorSlot]->numTextures; i++) {
+                BattleFreeImageEntry(g_BattleActors[actorSlot]->pTextures + i);
             }
-            HeapFree(g_BattleActors[arg0]->pTextures);
+            HeapFree(g_BattleActors[actorSlot]->pTextures);
         }
-        if (g_BattleActors[arg0]->numModelListEntries != 0) {
-            for (i = 0; i < g_BattleActors[arg0]->numModelListEntries; i++) {
-                BattleFreeModelListEntryBuffers((Misc23Block *)g_BattleActors[arg0]->pModelListEntries + i);
+        if (g_BattleActors[actorSlot]->numModelListEntries != 0) {
+            for (i = 0; i < g_BattleActors[actorSlot]->numModelListEntries; i++) {
+                BattleFreeModelListEntryBuffers((Misc23Block *)g_BattleActors[actorSlot]->pModelListEntries + i);
             }
-            HeapFree((void *)g_BattleActors[arg0]->pModelListEntries);
+            HeapFree((void *)g_BattleActors[actorSlot]->pModelListEntries);
         }
-        HeapFree(g_BattleActors[arg0]);
-        g_BattleActors[arg0] = NULL;
+        HeapFree(g_BattleActors[actorSlot]);
+        g_BattleActors[actorSlot] = NULL;
     }
-    if (arg0 < 3) {
-        func_800A9FF0(arg0 * 2 + 0xD);
-        func_800A9FF0(arg0 * 2 + 0xE);
+    if (actorSlot < 3) {
+        func_800A9FF0(actorSlot * 2 + 0xD);
+        func_800A9FF0(actorSlot * 2 + 0xE);
     }
 }
 
-void BattleQueueActorCommand(u16 arg0, u16 arg1, void *arg2) {
-    g_BattleCurrentActorSlot = arg0;
-    g_BattleCommandActorMask = arg1;
-    ((u8 *)g_BattleActors[arg0])[0x35] = 0;
-    if (g_BattleActors[arg0] != NULL) {
-        BattleAppendActorCommandBytes(g_BattleActors[arg0], g_BattleActors[arg0], g_BattleBlockPool, arg2);
+void BattleQueueActorCommand(u16 actorSlot, u16 actorMask, void *command) {
+    g_BattleCurrentActorSlot = actorSlot;
+    g_BattleCommandActorMask = actorMask;
+    ((u8 *)g_BattleActors[actorSlot])[0x35] = 0;
+    if (g_BattleActors[actorSlot] != NULL) {
+        BattleAppendActorCommandBytes(g_BattleActors[actorSlot], g_BattleActors[actorSlot], g_BattleBlockPool, command);
     }
 }
 
-void BattleSwitchActorAndQueueCommand(u16 arg0, u16 arg1, void *arg2) {
-    g_BattleCurrentActorSlot = arg0;
-    g_BattleCommandActorMask = arg1;
+void BattleSwitchActorAndQueueCommand(u16 actorSlot, u16 actorMask, void *command) {
+    g_BattleCurrentActorSlot = actorSlot;
+    g_BattleCommandActorMask = actorMask;
     g_BattleActorSwitchFlag = 1;
-    ((u8 *)g_BattleActors[arg0])[0x35] = 1;
+    ((u8 *)g_BattleActors[actorSlot])[0x35] = 1;
     g_NumFlaggedTimerWorkListEntries = 0;
     g_FlagTimerWorkListAdds = 1;
-    BattleSetCurrentSpriteAndTarget(arg0, BattleFindFirstActorInMask());
+    BattleSetCurrentSpriteAndTarget(actorSlot, BattleFindFirstActorInMask());
     g_BattleCommandRowIndex = 1;
     g_BattleActorCommandIds[BattleFindFirstActorInMask()] = 0;
-    if (g_BattleActors[arg0] != NULL) {
-        BattleAppendActorCommandBytes(g_BattleActors[arg0], g_BattleActors[arg0], g_BattleBlockPool, arg2);
+    if (g_BattleActors[actorSlot] != NULL) {
+        BattleAppendActorCommandBytes(g_BattleActors[actorSlot], g_BattleActors[actorSlot], g_BattleBlockPool, command);
     }
 }
-void BattleQueueActorCommandPreservingSelection(u16 arg0, u16 arg1, void *arg2) {
-    u16 savedIdx;
-    u16 savedUnk;
+void BattleQueueActorCommandPreservingSelection(u16 actorSlot, u16 actorMask, void *command) {
+    u16 savedSlot;
+    u16 savedMask;
 
-    savedIdx = g_BattleCurrentActorSlot;
-    savedUnk = g_BattleCommandActorMask;
-    g_BattleCurrentActorSlot = arg0;
-    g_BattleCommandActorMask = arg1;
-    ((u8 *)g_BattleActors[arg0])[0x35] = 0;
-    if (g_BattleActors[arg0] != NULL) {
-        if ((s32)arg0 != BattleFindFirstActorInMask()) {
-            BattleAppendActorCommandBytes(g_BattleActors[arg0], g_BattleActors[arg0], g_BattleBlockPool, arg2);
+    savedSlot = g_BattleCurrentActorSlot;
+    savedMask = g_BattleCommandActorMask;
+    g_BattleCurrentActorSlot = actorSlot;
+    g_BattleCommandActorMask = actorMask;
+    ((u8 *)g_BattleActors[actorSlot])[0x35] = 0;
+    if (g_BattleActors[actorSlot] != NULL) {
+        if ((s32)actorSlot != BattleFindFirstActorInMask()) {
+            BattleAppendActorCommandBytes(g_BattleActors[actorSlot], g_BattleActors[actorSlot], g_BattleBlockPool, command);
         }
     }
-    g_BattleCurrentActorSlot = savedIdx;
-    g_BattleCommandActorMask = savedUnk;
+    g_BattleCurrentActorSlot = savedSlot;
+    g_BattleCommandActorMask = savedMask;
 }

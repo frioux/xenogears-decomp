@@ -31,12 +31,12 @@ extern void BattleUpdateDistanceWaitTask();
 extern u8* TimerWorkListAllocateTask();
 
 typedef struct {
-    /* 0x0 */ u8 unk0;
-    /* 0x1 */ s8 unk1;
-    /* 0x2 */ s8 unk2;
-    /* 0x3 */ u8 unk3;
-    /* 0x4 */ u8 unk4;
-    /* 0x5 */ u8 unk5;
+    /* 0x0 */ u8 r;
+    /* 0x1 */ s8 g;
+    /* 0x2 */ s8 b;
+    /* 0x3 */ u8 length;
+    /* 0x4 */ u8 blendMode;
+    /* 0x5 */ u8 end;
 } BattleScriptOp;
 
 // WorkListEntry of include/system/animation.h; an overlay unit cannot include that header
@@ -1025,7 +1025,7 @@ void BattleUpdateDirectionTransformTask(WorkListEntry* pWork) {
     BattleDirectionTask* pTask;
     SpriteData* pSpriteData;
     u16 radius;
-    u16 field2e;
+    u16 otDepth;
     u32 frame;
     u32 curFrame;
     s32 mode;
@@ -1036,12 +1036,12 @@ void BattleUpdateDirectionTransformTask(WorkListEntry* pWork) {
     D_800D2FD8 = pTask->pArgs;
     radius = pTask->radius;
     // Both halfwords are read unsigned: the struct declares them s16, retail uses `lhu`.
-    field2e = *(u16*)&pSpriteData->field_0x2e;
+    otDepth = *(u16*)&pSpriteData->field_0x2e;
     frame = *(u16*)&pSpriteData->curSpriteFrame;
     D_800C3E9C[0] = radius;
     D_800C3D4C[0] = pTask->semiTrans;
     curFrame = pTask->curSpriteFrame;
-    D_800D3334[0] = field2e;
+    D_800D3334[0] = otDepth;
     if (frame != curFrame) {
         pTask->curSpriteFrame = frame;
         func_800B50D4(pSpriteData, pTask->targetPos);
@@ -1095,35 +1095,35 @@ void BattleCreateDirectionTransformTask(SpriteData* pSpriteData, u8* pArgs) {
 }
 long BattleSpriteDistanceToTarget(SpriteData* pSpriteData) {
     BattleSpriteState* pSprite = (BattleSpriteState*)pSpriteData;
-    VECTOR v;
-    VECTOR out;
+    VECTOR delta;
+    VECTOR squared;
 
-    v.vx = pSprite->targetPosition.x - pSprite->position.xWhole;
-    v.vy = pSprite->targetPosition.y - pSprite->position.yWhole;
-    v.vz = pSprite->targetPosition.z - pSprite->position.zWhole;
-    Square0(&v, &out);
-    return SquareRoot0(out.vx + out.vz + out.vy);
+    delta.vx = pSprite->targetPosition.x - pSprite->position.xWhole;
+    delta.vy = pSprite->targetPosition.y - pSprite->position.yWhole;
+    delta.vz = pSprite->targetPosition.z - pSprite->position.zWhole;
+    Square0(&delta, &squared);
+    return SquareRoot0(squared.vx + squared.vz + squared.vy);
 }
 
 void BattleUpdateDistanceWaitTask(WorkListEntry* pWork) {
     BattleDistanceWaitTask* pTask = (BattleDistanceWaitTask*)pWork;
     SpriteData* pSpriteData = pTask->pSpriteData;
     s32 prevDistance = pTask->distance;
-    u8 flag = 0;
+    u8 isDone = 0;
 
     pTask->distance = BattleSpriteDistanceToTarget(pSpriteData);
     if (prevDistance < pTask->distance || pTask->distance < pTask->minDistance) {
-        flag = 1;
+        isDone = 1;
         pSpriteData->pSpriteBytecode = pTask->pSpriteBytecode;
         pSpriteData->animScriptWaitTimer = 1;
     }
     if (pSpriteData->animScriptWaitTimer == 0) {
-        flag = 1;
+        isDone = 1;
     }
     if ((s8)pSpriteData->flags_0xAC.bytes[3] != pTask->animId) {
-        flag = 1;
+        isDone = 1;
     }
-    if (flag) {
+    if (isDone) {
         pTask->timerEntry.onFreeCallback(pTask);
     }
 }
@@ -1176,19 +1176,19 @@ DVECTOR BattleGetActorJointPoint(SpriteData* pSpriteData, s32 index) {
 }
 
 void BattleUpdateSpriteFollowTask(BattleSpriteFollowTask* pTask) {
-    DVECTOR a;
-    DVECTOR b;
-    DVECTOR d;
+    DVECTOR sourcePoint;
+    DVECTOR targetPoint;
+    DVECTOR delta;
     SpriteData* pSpriteData;
     s32 mode;
 
     pSpriteData = pTask->pSpriteData->pTargetEntitySprite;
-    a = BattleGetActorJointPoint(pTask->pSpriteData, pTask->sourceJoint);
-    b = BattleGetActorJointPoint(pSpriteData, pTask->targetJoint);
-    d.vx = a.vx - b.vx;
-    d.vy = a.vy - b.vy;
-    pSpriteData->position.x += d.vx << 16;
-    pSpriteData->position.y += d.vy << 16;
+    sourcePoint = BattleGetActorJointPoint(pTask->pSpriteData, pTask->sourceJoint);
+    targetPoint = BattleGetActorJointPoint(pSpriteData, pTask->targetJoint);
+    delta.vx = sourcePoint.vx - targetPoint.vx;
+    delta.vy = sourcePoint.vy - targetPoint.vy;
+    pSpriteData->position.x += delta.vx << 16;
+    pSpriteData->position.y += delta.vy << 16;
     if (pTask->animId == (s8)pTask->pSpriteData->flags_0xAC.bytes[3]) {
         mode = ((u32)pTask->pSpriteData->flags_0xA8 >> 28) & 3;
         if (mode != 0) {
@@ -1217,28 +1217,28 @@ BattleSpriteFollowTask* BattleCreateSpriteFollowTask(SpriteData* pSpriteData, u8
     return pTask;
 }
 void BattleIntegrateSpriteVelocityTask(WorkListEntry* pWork) {
-    MATRIX m;
-    SVECTOR rot;
-    SVECTOR rot2;
-    VECTOR v;
+    MATRIX matrix;
+    SVECTOR forward;
+    SVECTOR angles;
+    VECTOR position;
     SpriteData* pSpriteData;
 
     pSpriteData = pWork->pData;
     AnimScriptTick(pSpriteData);
-    rot2.vy = pSpriteData->step.y >> 13;
-    rot2.vz = pSpriteData->step.z >> 13;
-    rot2.vx = 0;
-    rot.vx = SpriteScaleValue(pSpriteData, pSpriteData->step.x >> 13);
-    rot.vy = 0;
-    rot.vz = 0;
-    RotMatrix(&rot2, &m);
-    ApplyMatrix(&m, &rot, &v);
-    v.vx += pSpriteData->field_0xA0;
-    v.vy += pSpriteData->field_0xA2;
-    v.vz += pSpriteData->field_0xA4;
-    pSpriteData->position.x = v.vx << 16;
-    pSpriteData->position.y = v.vy << 16;
-    pSpriteData->position.z = v.vz << 16;
+    angles.vy = pSpriteData->step.y >> 13;
+    angles.vz = pSpriteData->step.z >> 13;
+    angles.vx = 0;
+    forward.vx = SpriteScaleValue(pSpriteData, pSpriteData->step.x >> 13);
+    forward.vy = 0;
+    forward.vz = 0;
+    RotMatrix(&angles, &matrix);
+    ApplyMatrix(&matrix, &forward, &position);
+    position.vx += pSpriteData->field_0xA0;
+    position.vy += pSpriteData->field_0xA2;
+    position.vz += pSpriteData->field_0xA4;
+    pSpriteData->position.x = position.vx << 16;
+    pSpriteData->position.y = position.vy << 16;
+    pSpriteData->position.z = position.vz << 16;
     if (pSpriteData->pSpriteBytecode == NULL) {
         pWork->onFreeCallback(pWork);
     }
@@ -1335,7 +1335,7 @@ void BattleDrawLinkedActorLinePrim(WorkListEntry* pWork) {
     LINE_F2* pLine;
     DR_TPAGE* pTpage;
     SVECTOR vec;
-    s32 p;
+    s32 interp;
     s32 flag;
     s32 otz;
     u32 abr;
@@ -1358,7 +1358,7 @@ void BattleDrawLinkedActorLinePrim(WorkListEntry* pWork) {
     g_GfxCurWorkBuffer = (u8*)(pLine + 1);
     SetRotMatrix(&g_GfxBaseMatrix);
     SetTransMatrix(&g_GfxBaseMatrix);
-    otz = RotTransPers(&vec, (s32*)&pLine->x0, &p, &p) >> g_GfxOTDepthShift;
+    otz = RotTransPers(&vec, (s32*)&pLine->x0, &interp, &interp) >> g_GfxOTDepthShift;
     pSpriteData->field_0x2e = otz;
     // Retail refills the same vertex from the sprite before overwriting it with
     // the linked sprite's, dead stores included. The first read keeps its own
@@ -1375,7 +1375,7 @@ void BattleDrawLinkedActorLinePrim(WorkListEntry* pWork) {
     vec.vy = coord;
     coord = ((BattleSpriteState*)pLinked)->position.zWhole;
     vec.vz = coord;
-    RotTransPers(&vec, (s32*)&pLine->x1, &p, &p);
+    RotTransPers(&vec, (s32*)&pLine->x1, &interp, &interp);
     setlen(pLine, 3);
     *(u32*)&pLine->r0 = ((BattleSpriteColorWord*)pSpriteData)->color;
     AddPrim(&g_GfxCurOT[otz], pLine);
@@ -1436,5 +1436,5 @@ void BattleScriptApplyRectParams(SpriteData* pSpriteData, u8* pArgs) {
     BattleScriptOp* pOp;
 
     pOp = (BattleScriptOp*)(pArgs + (((s8)pArgs[1] << 8) | pArgs[0]));
-    func_800B3CD4(pOp->unk5, pOp->unk3, pOp->unk4, (s8)pOp->unk0, pOp->unk1, pOp->unk2);
+    func_800B3CD4(pOp->end, pOp->length, pOp->blendMode, (s8)pOp->r, pOp->g, pOp->b);
 }

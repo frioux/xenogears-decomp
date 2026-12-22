@@ -176,10 +176,10 @@ void BattleEmitTrailSegments(s32 partCount, SVECTOR *pVectors, BattleVectorCallb
 // One 16-byte row of the per-group direction matrix table: the four IR0 factors a
 // rotation group applies to its four source vectors in turn.
 typedef struct {
-    /* 0x0 */ s32 unk0;
-    /* 0x4 */ s32 unk4;
-    /* 0x8 */ s32 unk8;
-    /* 0xC */ s32 unkC;
+    /* 0x0 */ s32 weight0;
+    /* 0x4 */ s32 weight1;
+    /* 0x8 */ s32 weight2;
+    /* 0xC */ s32 weight3;
 } BattleDirectionMatrixRow; // Size: 0x10
 
 extern BattleDirectionMatrixRow *g_BattleDirectionMatrix;
@@ -190,7 +190,7 @@ extern BattleDirectionMatrixRow *g_BattleDirectionMatrix;
 void BattleAverageRotatedVectors(s32 group, s32 index, SVECTOR *pPos, VECTOR *pOut) {
     s32 vec[3];
 
-    gte_lddp(g_BattleDirectionMatrix[group * 8 + index].unk0);
+    gte_lddp(g_BattleDirectionMatrix[group * 8 + index].weight0);
     vec[0] = pPos[0].vx;
     vec[1] = pPos[0].vy;
     vec[2] = pPos[0].vz;
@@ -198,7 +198,7 @@ void BattleAverageRotatedVectors(s32 group, s32 index, SVECTOR *pPos, VECTOR *pO
     gte_gpf12();
     gte_stlvl((s32 *)pOut);
 
-    gte_lddp(g_BattleDirectionMatrix[group * 8 + index].unk4);
+    gte_lddp(g_BattleDirectionMatrix[group * 8 + index].weight1);
     vec[0] = pPos[1].vx;
     vec[1] = pPos[1].vy;
     vec[2] = pPos[1].vz;
@@ -209,7 +209,7 @@ void BattleAverageRotatedVectors(s32 group, s32 index, SVECTOR *pPos, VECTOR *pO
     pOut->vy += vec[1];
     pOut->vz += vec[2];
 
-    gte_lddp(g_BattleDirectionMatrix[group * 8 + index].unk8);
+    gte_lddp(g_BattleDirectionMatrix[group * 8 + index].weight2);
     vec[0] = pPos[2].vx;
     vec[1] = pPos[2].vy;
     vec[2] = pPos[2].vz;
@@ -220,7 +220,7 @@ void BattleAverageRotatedVectors(s32 group, s32 index, SVECTOR *pPos, VECTOR *pO
     pOut->vy += vec[1];
     pOut->vz += vec[2];
 
-    gte_lddp(g_BattleDirectionMatrix[group * 8 + index].unkC);
+    gte_lddp(g_BattleDirectionMatrix[group * 8 + index].weight3);
     vec[0] = pPos[3].vx;
     vec[1] = pPos[3].vy;
     vec[2] = pPos[3].vz;
@@ -289,13 +289,13 @@ SoundFile *func_800C0FAC(SoundArchiveBuffer *pBuffer) {
     return pSeds;
 }
 
-void BattleRemoveSedsEntries(s32 *pArg) {
-    s32 *pEntry = pArg;
+void BattleRemoveSedsEntries(s32 *pBuffer) {
+    s32 *pEntry = pBuffer;
     s32 i = pEntry[0] - 3;
 
     pEntry += 4;
     for (; i > 0; i--) {
-        s32 *pChunk = (s32 *)(pEntry[0] + (s32)pArg);
+        s32 *pChunk = (s32 *)(pEntry[0] + (s32)pBuffer);
 
         if (*pChunk == 0x73646573) {
             SoundRemoveSedsEntry(pChunk);

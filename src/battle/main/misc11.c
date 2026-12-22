@@ -157,18 +157,18 @@ extern void BattleAdvanceSlotMenuStateText(u8 arg0);
 
 // Gauge marks: one line per point of the maximum below the top one, double
 // buffered, and the count lit (one fewer when the gauge is full).
-void func_8007FBE0(u8 arg0, u8 arg1) {
+void func_8007FBE0(u8 gaugeMax, u8 gaugeValue) {
     s32 i;
 
-    if (arg0 == arg1) {
-        arg1--;
+    if (gaugeMax == gaugeValue) {
+        gaugeValue--;
     }
-    for (i = 0; i < arg0 - 1; i++) {
+    for (i = 0; i < gaugeMax - 1; i++) {
         setXY2(&((LINE_F2 *)(g_BattleGraphicsWork + 0x908))[i * 2 + g_BattlePrimStartIndex[0]],
-               0xC, D_800C3202[arg0][i] + 0x5E,
-               0x12, D_800C3202[arg0][i] + 0x5E);
+               0xC, D_800C3202[gaugeMax][i] + 0x5E,
+               0x12, D_800C3202[gaugeMax][i] + 0x5E);
     }
-    g_BattleDisplayState[0x97] = arg1;
+    g_BattleDisplayState[0x97] = gaugeValue;
     g_BattleDisplayState[0x98] = *(u8 *)g_BattlePrimStartIndex;
 }
 
@@ -179,21 +179,21 @@ void BattleFreeStringTableAE(void) {
     }
 }
 
-void BattleLoadStringTableAE(u8 arg0) {
-    s32 type;
+void BattleLoadStringTableAE(u8 slot) {
+    s32 entryIndex;
 
     if (g_BattleDisplayState[0xAE] != 0) {
         return;
     }
     BattleWaitForArchiveSync();
-    if (g_BattleSlotFlags[arg0 * 8] == 0) {
-        type = 1;
+    if (g_BattleSlotFlags[slot * 8] == 0) {
+        entryIndex = 1;
     } else {
-        type = 2;
+        entryIndex = 2;
     }
     BattleSetArchive20Entry3();
-    g_BattleSlotStringTable = (void *)BattleAllocHeapBlock(ArchiveDecodeAlignedSize(type), 0);
-    ArchiveReadFileToBuffer(type, g_BattleSlotStringTable, 0, 0x80);
+    g_BattleSlotStringTable = (void *)BattleAllocHeapBlock(ArchiveDecodeAlignedSize(entryIndex), 0);
+    ArchiveReadFileToBuffer(entryIndex, g_BattleSlotStringTable, 0, 0x80);
     BattleWaitForArchiveSync();
     g_BattleDisplayState[0xAE] = 1;
 }
@@ -234,37 +234,37 @@ void BattleAllocDrawBuffer(void) {
 // its command row, 0xFF blank, 0x83 the digit zero.
 #define STAT_DIGITS(slot) (g_BattleCommandQueue + ((slot) << 6))
 
-void func_8007FF14(u8 arg0) {
+void func_8007FF14(u8 slot) {
     s32 i;
-    u8 v;
-    u8 n;
-    s32 digits;
+    u8 value;
+    u8 digit;
+    s32 digitCount;
 
-    func_8009A2D4(arg0);
+    func_8009A2D4(slot);
     for (i = 2; i < 5; i++) {
-        v = D_800D2C0C[i - 2];
-        STAT_DIGITS(arg0)[i * 4 + 8] = 0xFF;
-        STAT_DIGITS(arg0)[i * 4 + 9] = 0xFF;
-        STAT_DIGITS(arg0)[i * 4 + 10] = 0xFF;
-        n = v / 100;
-        digits = 0;
-        if (n != 0) {
-            v -= n * 100;
-            STAT_DIGITS(arg0)[i * 4 + 8] = n + 0x83;
-            digits = 1;
+        value = D_800D2C0C[i - 2];
+        STAT_DIGITS(slot)[i * 4 + 8] = 0xFF;
+        STAT_DIGITS(slot)[i * 4 + 9] = 0xFF;
+        STAT_DIGITS(slot)[i * 4 + 10] = 0xFF;
+        digit = value / 100;
+        digitCount = 0;
+        if (digit != 0) {
+            value -= digit * 100;
+            STAT_DIGITS(slot)[i * 4 + 8] = digit + 0x83;
+            digitCount = 1;
         }
-        n = v / 10;
-        if (n != 0 || digits != 0) {
-            v -= n * 10;
-            STAT_DIGITS(arg0)[i * 4 + digits++ + 8] = n + 0x83;
+        digit = value / 10;
+        if (digit != 0 || digitCount != 0) {
+            value -= digit * 10;
+            STAT_DIGITS(slot)[i * 4 + digitCount++ + 8] = digit + 0x83;
         }
-        STAT_DIGITS(arg0)[i * 4 + digits + 8] = v + 0x83;
+        STAT_DIGITS(slot)[i * 4 + digitCount + 8] = value + 0x83;
     }
     BattleAllocDrawBuffer();
-    if (g_BattleActorCharIds[arg0] != 7) {
-        BattleBuildSpritePrimLists(arg0);
+    if (g_BattleActorCharIds[slot] != 7) {
+        BattleBuildSpritePrimLists(slot);
         BattleUpdateFrame();
-        BattleDrawSlotValueDigitColumns(arg0);
+        BattleDrawSlotValueDigitColumns(slot);
         BattleUpdateFrame();
         g_BattleDisplayState[0xAD] = 1;
         g_BattleDisplayState[0xC7] = 1;
@@ -273,20 +273,20 @@ void func_8007FF14(u8 arg0) {
 
 
 
-void BattleResetActorDrawState(u8 arg0) {
+void BattleResetActorDrawState(u8 slot) {
     s32 index;
 
     g_BattleDisplayState[0xAD] = 0;
     g_BattleDisplayState[0xC7] = 0;
     g_BattleDisplayState[0xA8] = 0;
-    index = arg0 * 8;
+    index = slot * 8;
     if (g_BattleSlotFlags[index] == 2) {
         g_BattleSlotFlags[index] = 1;
     }
     HeapFree(g_BattleSpriteColumnWork);
 }
 
-void func_80080160(u8 arg0) {
+void func_80080160(u8 slot) {
     s32 i;
     u8 target;
 
@@ -299,83 +299,83 @@ void func_80080160(u8 arg0) {
     SLOT_MENU->gaugeSpent = 0;
     SLOT_MENU->unk2E4 = 0;
     SLOT_MENU->commandCostIndex = 0;
-    SLOT_MENU->gaugeValue = SLOT_MENU->gaugeMax = D_800D32A4[arg0 * 8];
-    ((BattleWork *)g_BattleDisplayState)->panelMode[arg0] = 3;
+    SLOT_MENU->gaugeValue = SLOT_MENU->gaugeMax = D_800D32A4[slot * 8];
+    ((BattleWork *)g_BattleDisplayState)->panelMode[slot] = 3;
     SLOT_MENU->unk2E7 = 0;
     g_BattleLastMenuEvent = 0xFF;
     g_BattleTaskListBusy = 0;
-    while (((BattleWork *)g_BattleDisplayState)->panelMode[arg0] != 1) {
+    while (((BattleWork *)g_BattleDisplayState)->panelMode[slot] != 1) {
         BattleUpdateFrame();
     }
     g_BattleSoundEnabled = 1;
     BattlePlaySoundIfEnabled(0x5A);
     g_BattleSoundEnabled = 0;
     for (i = 0; i < 0x10; i++) {
-        SLOT_MENU->slot[arg0].commandFlags[i] =
-            g_BattleSlotStatusRows[arg0].status & D_800C3234[i];
+        SLOT_MENU->slot[slot].commandFlags[i] =
+            g_BattleSlotStatusRows[slot].status & D_800C3234[i];
     }
-    if (g_BattleActorCharIds[arg0] == 7 && g_BattleSlotFlags[arg0 * 8] != 0) {
-        SLOT_MENU->slot[arg0].commandFlags[13] = D_800C3234[13];
-        SLOT_MENU->slot[arg0].commandFlags[4] = D_800C3234[4];
+    if (g_BattleActorCharIds[slot] == 7 && g_BattleSlotFlags[slot * 8] != 0) {
+        SLOT_MENU->slot[slot].commandFlags[13] = D_800C3234[13];
+        SLOT_MENU->slot[slot].commandFlags[4] = D_800C3234[4];
     }
-    if (g_BattleActorCharIds[arg0] == 4) {
-        if (g_BattleSlotFlags[arg0 * 8] == 0) {
+    if (g_BattleActorCharIds[slot] == 4) {
+        if (g_BattleSlotFlags[slot * 8] == 0) {
             if (((u8 *)&g_GameState + 0x2286)[g_GameState.characters[4].extraWeaponIds[0]] == 0) {
-                SLOT_MENU->slot[arg0].commandFlags[0] = D_800C3234[0];
+                SLOT_MENU->slot[slot].commandFlags[0] = D_800C3234[0];
             }
             if (((u8 *)&g_GameState + 0x2286)[g_GameState.characters[4].extraWeaponIds[3]] == 0) {
-                SLOT_MENU->slot[arg0].commandFlags[2] = D_800C3234[2];
+                SLOT_MENU->slot[slot].commandFlags[2] = D_800C3234[2];
             }
         } else {
             if (((u8 *)&g_GameState + 0x22B6)[g_GameState.gears[g_GameState.characters[4].gearId].extraWeaponIds[0]] == 0) {
-                SLOT_MENU->slot[arg0].commandFlags[0] = D_800C3234[0];
+                SLOT_MENU->slot[slot].commandFlags[0] = D_800C3234[0];
             }
-            if (((u8 *)&g_GameState + 0x22B6)[g_GameState.gears[g_GameState.characters[g_BattleActorCharIds[arg0]].gearId].extraWeaponIds[3]] == 0) {
-                SLOT_MENU->slot[arg0].commandFlags[2] = D_800C3234[2];
+            if (((u8 *)&g_GameState + 0x22B6)[g_GameState.gears[g_GameState.characters[g_BattleActorCharIds[slot]].gearId].extraWeaponIds[3]] == 0) {
+                SLOT_MENU->slot[slot].commandFlags[2] = D_800C3234[2];
             }
         }
     }
-    if (g_BattleSlotFlags[arg0 * 8] == 0) {
-        if (SLOT_MENU->slot[arg0].commandFlags[9] == 0) {
+    if (g_BattleSlotFlags[slot * 8] == 0) {
+        if (SLOT_MENU->slot[slot].commandFlags[9] == 0) {
             SLOT_MENU->menuState = 1;
             g_BattleMenuEventHistory = 0;
         } else {
             SLOT_MENU->menuState = 4;
             g_BattleMenuEventHistory = 3;
         }
-        if (g_BattleSlotEntries[arg0 * 0xB8] & 2) {
+        if (g_BattleSlotEntries[slot * 0xB8] & 2) {
             SLOT_MENU->menuState = 2;
             g_BattleMenuEventHistory = 1;
         }
         BattleAllocDrawBuffer();
     } else {
-        if (SLOT_MENU->slot[arg0].commandFlags[9] == 0) {
+        if (SLOT_MENU->slot[slot].commandFlags[9] == 0) {
             SLOT_MENU->menuState = 0x10;
             g_BattleMenuEventHistory = 0;
         } else {
             SLOT_MENU->menuState = 0x13;
             g_BattleMenuEventHistory = 3;
         }
-        func_8007FF14(arg0);
+        func_8007FF14(slot);
     }
     BattleClearCommandSlots();
-    BattleClearSlotFlag15A1(arg0);
-    BattleBeginAnimTask(BattleSlotBitMask(arg0) |
-        BattleSlotBitMask(SLOT_MENU->slot[arg0].targetSlot));
-    target = SLOT_MENU->slot[arg0].targetSlot;
-    if (SLOT_MENU->slot[arg0].targetSlot == 0xFF) {
+    BattleClearSlotFlag15A1(slot);
+    BattleBeginAnimTask(BattleSlotBitMask(slot) |
+        BattleSlotBitMask(SLOT_MENU->slot[slot].targetSlot));
+    target = SLOT_MENU->slot[slot].targetSlot;
+    if (SLOT_MENU->slot[slot].targetSlot == 0xFF) {
         target = 0;
     }
     BattleApplySlotMaskToEffects(BattleSlotBitMask(target));
     while (SLOT_MENU->eventHandled == 0 && g_BattleExitState == 0 && SLOT_MENU->commandFinished == 0) {
-        if (g_BattleSlotFlags[arg0 * 8] == 0) {
+        if (g_BattleSlotFlags[slot * 8] == 0) {
             func_8007FBE0(SLOT_MENU->gaugeMax, SLOT_MENU->gaugeValue);
         }
         if (SLOT_MENU->lastMenuState != SLOT_MENU->menuState) {
             SLOT_MENU->repeatPending = 0;
             SLOT_MENU->lastMenuState = SLOT_MENU->menuState;
             g_BattleDisplayState[0xCB] = 0;
-            g_BattleDisplayState[0xA3] = func_8008D598(arg0, SLOT_MENU->menuState, SLOT_MENU->colorShift);
+            g_BattleDisplayState[0xA3] = func_8008D598(slot, SLOT_MENU->menuState, SLOT_MENU->colorShift);
             g_BattleDisplayState[0xCB] = 1;
         }
         if (g_BattleMenuEvent == 0xFF) {
@@ -390,64 +390,64 @@ void func_80080160(u8 arg0) {
         }
         switch (SLOT_MENU->menuState) {
         case 0x1:
-            BattleAdvanceSlotMenuStateEventDisplay(arg0);
+            BattleAdvanceSlotMenuStateEventDisplay(slot);
             break;
         case 0x2:
-            BattleAdvanceSlotMenuStateEventActivate(arg0);
+            BattleAdvanceSlotMenuStateEventActivate(slot);
             break;
         case 0x3:
-            BattleAdvanceSlotMenuStateEventExit(arg0);
+            BattleAdvanceSlotMenuStateEventExit(slot);
             break;
         case 0x4:
-            BattleAdvanceSlotMenuStateEventFourSlot(arg0);
+            BattleAdvanceSlotMenuStateEventFourSlot(slot);
             break;
         case 0x64:
             SLOT_MENU->lastMenuState = 0xFF;
             // fallthrough
         case 0x5:
-            BattleAdvanceSlotMenuStateEventCommand(arg0);
+            BattleAdvanceSlotMenuStateEventCommand(slot);
             break;
         case 0x7:
-            BattleAdvanceSlotMenuStateEventQueue(arg0);
+            BattleAdvanceSlotMenuStateEventQueue(slot);
             break;
         case 0x8:
-            BattleAdvanceSlotMenuStateEventSubMode(arg0);
+            BattleAdvanceSlotMenuStateEventSubMode(slot);
             break;
         case 0x9:
-            BattleAdvanceSlotMenuStateEventRandom(arg0);
+            BattleAdvanceSlotMenuStateEventRandom(slot);
             break;
         case 0xA:
-            BattleAdvanceSlotMenuState(arg0);
+            BattleAdvanceSlotMenuState(slot);
             break;
         case 0x10:
-            BattleSetActorSlotDisplayMode(arg0);
+            BattleSetActorSlotDisplayMode(slot);
             break;
         case 0x11:
-            BattleSetActorSlotMenuMode(arg0);
+            BattleSetActorSlotMenuMode(slot);
             break;
         case 0x12:
-            BattleAdvanceSlotMenuStateCounter(arg0);
+            BattleAdvanceSlotMenuStateCounter(slot);
             break;
         case 0x13:
-            BattleAdvanceSlotMenuStateAE(arg0);
+            BattleAdvanceSlotMenuStateAE(slot);
             break;
         case 0x15:
-            BattleAdvanceSlotMenuStateSlotFlags(arg0);
+            BattleAdvanceSlotMenuStateSlotFlags(slot);
             break;
         case 0x16:
-            BattleAdvanceSlotMenuStateSubMode(arg0);
+            BattleAdvanceSlotMenuStateSubMode(slot);
             break;
         case 0x17:
-            BattleAdvanceSlotMenuStateRandom(arg0);
+            BattleAdvanceSlotMenuStateRandom(slot);
             break;
         case 0x18:
-            BattleAdvanceSlotMenuStateText(arg0);
+            BattleAdvanceSlotMenuStateText(slot);
             break;
         case 0x65:
             SLOT_MENU->lastMenuState = 0xFF;
             // fallthrough
         case 0x19:
-            func_80083948(arg0);
+            func_80083948(slot);
             break;
         default:
             break;
@@ -455,53 +455,53 @@ void func_80080160(u8 arg0) {
     }
     g_BattleDisplayState[0xCB] = 0;
     g_BattleDisplayState[0xAF] = 0;
-    ((BattleWork *)g_BattleDisplayState)->panelMode[arg0] = 0;
-    ((BattleWork *)g_BattleDisplayState)->panelActive[arg0] = 0;
+    ((BattleWork *)g_BattleDisplayState)->panelMode[slot] = 0;
+    ((BattleWork *)g_BattleDisplayState)->panelActive[slot] = 0;
     if (SLOT_MENU->gaugeSpent != 0) {
-        g_BattleSlotDisplayValue[arg0].value += SLOT_MENU->gaugeValue;
-        if (g_BattleSlotDisplayValue[arg0].value > 0x1C) {
-            g_BattleSlotDisplayValue[arg0].value = 0x1C;
+        g_BattleSlotDisplayValue[slot].value += SLOT_MENU->gaugeValue;
+        if (g_BattleSlotDisplayValue[slot].value > 0x1C) {
+            g_BattleSlotDisplayValue[slot].value = 0x1C;
         }
     }
     g_BattleSoundEnabled = 0;
-    BattleNoOpCallback(arg0, 0x100);
+    BattleNoOpCallback(slot, 0x100);
     if (SLOT_MENU->eventHandled != 0 || g_BattleExitState != 0) {
         BattleFreeStringTableAE();
         BattleFreeStringTable96();
-        BattleResetActorDrawState(arg0);
-        BattleReleaseEffectSlotIfChar4(arg0);
+        BattleResetActorDrawState(slot);
+        BattleReleaseEffectSlotIfChar4(slot);
     }
-    g_BattleSlotDisplayValues[1][arg0] = g_BattleSlotDisplayValues[0][arg0];
-    ((BattleWork *)g_BattleDisplayState)->slotMarks[arg0] = 1;
+    g_BattleSlotDisplayValues[1][slot] = g_BattleSlotDisplayValues[0][slot];
+    ((BattleWork *)g_BattleDisplayState)->slotMarks[slot] = 1;
     D_800C4928 = 0;
 }
 
-s32 BattleFindMinValueOtherSlot(u8 arg0) {
+s32 BattleFindMinValueOtherSlot(u8 slot) {
     s32 best = 0xFF;
     s32 i = g_BattleTargetScan.cursor;
-    s32 sel;
-    s32 idx;
+    s32 bestSlot;
+    s32 candidate;
     // g_BattleSlotCountdownTimers is 0x2F bytes past the ring; retail forms the
     // table off the ring base (addiu t3,v0,0x2F), so naming the symbol costs 4 bytes.
     s16 *pTimers = (s16 *)((u8 *)&g_BattleTargetScan + 0x2F);
 
     do {
-        idx = g_BattleTargetScan.order[i];
+        candidate = g_BattleTargetScan.order[i];
         i++;
-        if (pTimers[idx] < best && idx != arg0) {
-            sel = idx;
-            best = *(u8 *)&pTimers[idx];
+        if (pTimers[candidate] < best && candidate != slot) {
+            bestSlot = candidate;
+            best = *(u8 *)&pTimers[candidate];
         }
         if (i == sizeof(g_BattleTargetScan.order)) {
             i = 0;
         }
     } while (i != g_BattleTargetScan.cursor);
-    return sel;
+    return bestSlot;
 }
 
-void BattleQueueCommandFE(u8 color) {
+void BattleQueueCommandFE(u8 slot) {
     g_BattleCommandSlotIds[g_BattleCommandQueue[0x2DA] * 0x48] = 0xFE;
-    g_BattleCommandCodes[g_BattleCommandQueue[0x2DA] * 0x48] = color;
+    g_BattleCommandCodes[g_BattleCommandQueue[0x2DA] * 0x48] = slot;
     g_BattleSoundEnabled = 0;
 }
 
@@ -522,80 +522,80 @@ void BattleSetActorFlag34(u8 index) {
     pEntry[0x34] = 1;
 }
 
-void func_80080C94(u8 arg0) {
-    u8 info[8];
-    u8 buf[0xB];
-    u8 ret = 1;
+void func_80080C94(u8 slot) {
+    u8 action[8];
+    u8 targets[0xB];
+    u8 isDeclined = 1;
     u8 cost;
     s32 i;
     s32 count;
-    s32 row;
+    s32 actionRow;
     s32 result;
 
     BattleUpdateFrame();
     for (i = 0; i < 0xB; i++) {
-        buf[i] = 0xFF;
+        targets[i] = 0xFF;
     }
     SLOT_MENU->menuRunning = 1;
     SLOT_MENU->eventHandled = 0;
-    BattleClearSlotFlag15A1(arg0);
-    BattleRollActorActionCondition(arg0, info, (u8 *)&SLOT_MENU->slot[arg0].commandFlags[7]);
-    if (info[0] == 1 || info[0] == 2) {
+    BattleClearSlotFlag15A1(slot);
+    BattleRollActorActionCondition(slot, action, (u8 *)&SLOT_MENU->slot[slot].commandFlags[7]);
+    if (action[0] == 1 || action[0] == 2) {
         count = 0;
         for (i = 0; i < 0xB; i++) {
-            if (BattlePairTargetable(arg0, i) != 0) {
-                buf[count++] = i;
+            if (BattlePairTargetable(slot, i) != 0) {
+                targets[count++] = i;
             }
         }
-        while ((g_BattleTargetSlot = buf[GameRandomByteRange(0, 0xA)]) == 0xFF ||
-               g_BattleTargetSlot == arg0) {
+        while ((g_BattleTargetSlot = targets[GameRandomByteRange(0, 0xA)]) == 0xFF ||
+               g_BattleTargetSlot == slot) {
         }
     }
-    BattleInitSlotRowsForActor(arg0, g_BattleTargetSlot);
-    SLOT_MENU->slot[arg0].targetSlot = g_BattleTargetSlot;
-    BattleBeginAnimTask(BattleSlotBitMask(arg0) | BattleSlotBitMask(SLOT_MENU->slot[arg0].targetSlot));
+    BattleInitSlotRowsForActor(slot, g_BattleTargetSlot);
+    SLOT_MENU->slot[slot].targetSlot = g_BattleTargetSlot;
+    BattleBeginAnimTask(BattleSlotBitMask(slot) | BattleSlotBitMask(SLOT_MENU->slot[slot].targetSlot));
     BattleUpdateFrame();
     D_800C204C = 1;
-    switch (info[0]) {
+    switch (action[0]) {
     case 1:
         g_BattleSlotDisplayInitialized = 0;
-        if (g_BattleActorCharIds[arg0] != 4) {
-            g_BattleCommandCodes[SLOT_MENU->count * 0x48] = arg0;
+        if (g_BattleActorCharIds[slot] != 4) {
+            g_BattleCommandCodes[SLOT_MENU->count * 0x48] = slot;
             g_BattleCommandSlotIds[SLOT_MENU->count * 0x48] = 0xFD;
             g_BattleCommandSlotMasks[SLOT_MENU->count].mask = 0;
             g_BattleCommandRecords[SLOT_MENU->count].slotMask =
-                BattleSlotBitMask(SLOT_MENU->slot[arg0].targetSlot);
+                BattleSlotBitMask(SLOT_MENU->slot[slot].targetSlot);
             SLOT_MENU->count++;
         }
-        if (g_BattleSlotFlags[arg0 * 8] == 0) {
+        if (g_BattleSlotFlags[slot * 8] == 0) {
             SLOT_MENU->commandCostIndex = 0;
         } else {
-            SLOT_MENU->commandCostIndex = info[1];
+            SLOT_MENU->commandCostIndex = action[1];
         }
-        result = func_800877E0(arg0, SLOT_MENU->slot[arg0].targetSlot);
-        ret = 0;
-        BattleInitActorSlotAnimation(result, arg0, SLOT_MENU->slot[arg0].targetSlot, BattleFindMinValueOtherSlot(arg0));
-        BattleAdvanceCommandStep(arg0, info[1] + 1);
-        BattleQueueCommandFE(arg0);
+        result = func_800877E0(slot, SLOT_MENU->slot[slot].targetSlot);
+        isDeclined = 0;
+        BattleInitActorSlotAnimation(result, slot, SLOT_MENU->slot[slot].targetSlot, BattleFindMinValueOtherSlot(slot));
+        BattleAdvanceCommandStep(slot, action[1] + 1);
+        BattleQueueCommandFE(slot);
         break;
     case 2:
-        row = info[1] + 0x16;
-        cost = g_BattleCharacterRowValues[arg0 * 0x5F0 + row * 0x28];
-        if (D_800CCD38[arg0].points >= cost) {
-            D_800CCD38[arg0].points -= cost;
-            SLOT_MENU->commandId = info[1];
-            BattleQueueOneActorCommand(arg0);
-            ret = 0;
+        actionRow = action[1] + 0x16;
+        cost = g_BattleCharacterRowValues[slot * 0x5F0 + actionRow * 0x28];
+        if (D_800CCD38[slot].points >= cost) {
+            D_800CCD38[slot].points -= cost;
+            SLOT_MENU->commandId = action[1];
+            BattleQueueOneActorCommand(slot);
+            isDeclined = 0;
         }
         break;
     case 4:
-        BattleCallInGear(arg0);
-        ret = 0;
+        BattleCallInGear(slot);
+        isDeclined = 0;
         SLOT_MENU->eventHandled = 1;
         break;
     }
-    if (ret != 0) {
-        BattleSetSlotFlag15A1(arg0);
+    if (isDeclined != 0) {
+        BattleSetSlotFlag15A1(slot);
         SLOT_MENU->menuRunning = 0;
         SLOT_MENU->eventHandled = 1;
     }
