@@ -246,11 +246,11 @@ s32 WorldMapScriptOp00End(void) {
     return 0;
 }
 
-s32 WorldMapScriptOp01WaitFrames(WorldMapScriptSlot* pSlot, s32 arg1) {
+s32 WorldMapScriptOp01WaitFrames(WorldMapScriptSlot* pSlot, s32 frames) {
     s16 timer = pSlot->waitFrames;
 
     if (timer == 0) {
-        pSlot->waitFrames = arg1;
+        pSlot->waitFrames = frames;
         return 0;
     }
     timer--;
@@ -258,37 +258,37 @@ s32 WorldMapScriptOp01WaitFrames(WorldMapScriptSlot* pSlot, s32 arg1) {
     return (timer < 1) << 1;
 }
 
-s32 WorldMapScriptOp02StartSlot(s32 arg0, s32 arg1, s32 arg2) {
-    WorldMapStartSlot(arg1, arg2);
+s32 WorldMapScriptOp02StartSlot(s32 pSlot, s32 slotIndex, s32 command) {
+    WorldMapStartSlot(slotIndex, command);
     return WORLD_MAP_SCRIPT_CMD_STEP_LONG;
 }
 
-s32 WorldMapScriptOp03SetPosition(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
-    g_WorldMapPlayerPosition.vx = arg1 << 12;
-    g_WorldMapPlayerPosition.vy = arg2 << 12;
-    g_WorldMapPlayerPosition.vz = arg3 << 12;
+s32 WorldMapScriptOp03SetPosition(s32 pSlot, s32 x, s32 y, s32 z) {
+    g_WorldMapPlayerPosition.vx = x << 12;
+    g_WorldMapPlayerPosition.vy = y << 12;
+    g_WorldMapPlayerPosition.vz = z << 12;
     return WORLD_MAP_SCRIPT_CMD_STEP_LONG;
 }
 
-s32 WorldMapScriptOp04SetScratchPosition(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
-    *(u16*)0x1F8000A0 = arg1;
-    *(u16*)0x1F8000A2 = arg2;
-    *(u16*)0x1F8000A4 = arg3;
+s32 WorldMapScriptOp04SetScratchPosition(s32 pSlot, s32 x, s32 y, s32 z) {
+    *(u16*)0x1F8000A0 = x;
+    *(u16*)0x1F8000A2 = y;
+    *(u16*)0x1F8000A4 = z;
     return WORLD_MAP_SCRIPT_CMD_STEP_LONG;
 }
 
-s32 WorldMapScriptOp05ActivateSpriteGroup(s32 arg0, s32 arg1) {
-    WorldMapInitSpriteGroupSprites(arg1, (void*)0x1F8000A0, 0);
+s32 WorldMapScriptOp05ActivateSpriteGroup(s32 pSlot, s32 groupIndex) {
+    WorldMapInitSpriteGroupSprites(groupIndex, (void*)0x1F8000A0, 0);
     return WORLD_MAP_SCRIPT_CMD_STEP;
 }
 
-s32 WorldMapScriptOp06DeactivateSpriteGroup(s32 arg0, s32 arg1) {
-    WorldMapDeactivateSpriteGroup(arg1);
+s32 WorldMapScriptOp06DeactivateSpriteGroup(s32 pSlot, s32 groupIndex) {
+    WorldMapDeactivateSpriteGroup(groupIndex);
     return WORLD_MAP_SCRIPT_CMD_STEP;
 }
 
-s32 WorldMapScriptOp07ClearGroupEntries(s32 arg0, s32 arg1) {
-    WorldMapExpireGroupTrailEntries(arg1);
+s32 WorldMapScriptOp07ClearGroupEntries(s32 pSlot, s32 groupIndex) {
+    WorldMapExpireGroupTrailEntries(groupIndex);
     return WORLD_MAP_SCRIPT_CMD_STEP;
 }
 
@@ -297,19 +297,19 @@ s32 WorldMapScriptOp08FadeMasterVolume(void) {
     return WORLD_MAP_SCRIPT_CMD_STEP_LONG;
 }
 
-s32 WorldMapScriptOp09PlaySound(s32 arg0, s32 arg1) {
-    SoundPlaySoundEffectOnFreePair((g_MenuSedsFile->sedId << 16) | arg1);
+s32 WorldMapScriptOp09PlaySound(s32 pSlot, s32 soundId) {
+    SoundPlaySoundEffectOnFreePair((g_MenuSedsFile->sedId << 16) | soundId);
     return WORLD_MAP_SCRIPT_CMD_STEP;
 }
 
-s32 WorldMapScriptOp10FadeSound(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
-    SoundFadeElementVolumeById((g_MenuSedsFile->sedId << 16) | arg1, arg2, arg3);
+s32 WorldMapScriptOp10FadeSound(s32 pSlot, s32 soundId, s32 volume, s32 frames) {
+    SoundFadeElementVolumeById((g_MenuSedsFile->sedId << 16) | soundId, volume, frames);
     return WORLD_MAP_SCRIPT_CMD_STEP_LONG;
 }
 
-s32 WorldMapScriptOp11SetDrawMode(s32 arg0, s32 arg1, s32 arg2) {
-    g_WorldMapTpageAbr = arg1;
-    g_WorldMapFadeStep = arg2;
+s32 WorldMapScriptOp11SetDrawMode(s32 pSlot, s32 abr, s32 fadeStep) {
+    g_WorldMapTpageAbr = abr;
+    g_WorldMapFadeStep = fadeStep;
     return WORLD_MAP_SCRIPT_CMD_STEP_LONG;
 }
 
@@ -395,31 +395,31 @@ void WorldMapApproachScrollTarget(WorldMapPlayer* pPlayer, WorldMapScrollDelta* 
     }
     g_WorldMapCameraTarget = *(VECTOR *)&pPlayer->x;
 }
-s32 WorldMapApproachValue(s32 arg0, s32 arg1, s32 arg2) {
+s32 WorldMapApproachValue(s32 current, s32 target, s32 step) {
     s32 delta;
     s32 limit;
 
-    if (arg0 == arg1) {
-        return arg0;
+    if (current == target) {
+        return current;
     }
-    delta = arg1 - arg0;
+    delta = target - current;
     if (delta < 0) {
         delta = -delta;
     }
-    limit = arg2;
+    limit = step;
     if (limit < 0) {
         // shortcut: the no-op redefinitions keep cse from negating the parameter
         // (negu v1,a2) instead of the copy; without them this is 99.67%
-        arg2++;
-        arg2--;
+        step++;
+        step--;
         limit = -limit;
     }
     if (delta < limit) {
-        arg0 = arg1;
+        current = target;
     } else {
-        arg0 += arg2;
+        current += step;
     }
-    return arg0;
+    return current;
 }
 extern MATRIX g_WorldMapIdentityMatrix;
 extern MATRIX g_WorldMapModeMatrix;
@@ -553,8 +553,8 @@ s32 WorldMapExitMode(void) {
     g_NextMapRotationY = v;
     return 1;
 }
-s32 WorldMapInitLookAroundCamera(s32 arg0) {
-    WorldMapPlayer *pPlayer = &((WorldMapPlayer *)g_WorldMapSlots)[arg0];
+s32 WorldMapInitLookAroundCamera(s32 slotIndex) {
+    WorldMapPlayer *pPlayer = &((WorldMapPlayer *)g_WorldMapSlots)[slotIndex];
 
     g_WorldMapCameraRot->vx = -0x80;
     g_WorldMapCameraRot->vy = 0x200;
@@ -600,9 +600,9 @@ extern s32 g_WorldMapProjectionDistance;
 //    `sw v1,0x28(a1)` for both bounds, the compare is `(unk38 != unk28) | (unk3C != unk2C)`
 //    (xor/sltu/or with the first delta in the branch delay slot), and the 0x1F8000A0 name swap is
 //    an 8-byte struct move through the `u8 *` scratch base (lwl/lwr + swl/swr).
-s32 WorldMapUpdateLookAroundCamera(s32 arg0) {
+s32 WorldMapUpdateLookAroundCamera(s32 slotIndex) {
     u8* pScratch = (u8*)0x1F800000;
-    u8* pSlot = (u8*)g_WorldMapSlots + (arg0 << 7);
+    u8* pSlot = (u8*)g_WorldMapSlots + (slotIndex << 7);
     WorldMapName8* pName;
     s32* pTarget;
     s32 nPos;

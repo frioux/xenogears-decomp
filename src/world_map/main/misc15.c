@@ -702,7 +702,7 @@ void WorldMapSetGridPosition(VECTOR *p) {
     WorldMapSubmitGridImageLoads();
 }
 
-void WorldMapRefreshGrid(s32 arg0) {
+void WorldMapRefreshGrid(s32 pPosition) {
     u32 *pEnd;
     s32 i;
 
@@ -714,7 +714,7 @@ void WorldMapRefreshGrid(s32 arg0) {
     }
     g_WorldMapWaveAngle = 0;
     g_WorldMapWavePhase = 0x400;
-    WorldMapBuildTileIdGrid(arg0);
+    WorldMapBuildTileIdGrid(pPosition);
     WorldMapSubmitGridImageLoads();
 }
 

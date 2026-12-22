@@ -193,13 +193,13 @@ void WorldMapFreeShadowBuffers(void) {
     HeapFree(g_WorldMapShadows);
 }
 
-void WorldMapAddShadow(s16 arg0, s32* pVec) {
+void WorldMapAddShadow(s16 shape, s32* pPosition) {
     s32 index;
 
     index = g_WorldMapShadowCount;
-    g_WorldMapShadows[index].vx = pVec[0] >> 12;
-    g_WorldMapShadows[index].vz = pVec[2] >> 12;
-    g_WorldMapShadows[index].vy = arg0;
+    g_WorldMapShadows[index].vx = pPosition[0] >> 12;
+    g_WorldMapShadows[index].vz = pPosition[2] >> 12;
+    g_WorldMapShadows[index].vy = shape;
     g_WorldMapShadowCount = (index + 1) & 0xF;
 }
 
@@ -740,7 +740,7 @@ void WorldMapSyncGearRideActors(void) {
 // 1..sum, then decrement the next non-zero tile once per unit. The base/row split into two
 // statements is load-bearing (one expression lets gcc fold 0x200 and zone-1 into +0x1F0 and
 // lose the walk's addiu; separate variables also give retail's addu operand order).
-s32 WorldMapRollEncounter(s32 arg0, s32 arg1) {
+s32 WorldMapRollEncounter(s32 pPosition, s32 progress) {
     u8 buf[0x10];
     s32 zone;
     u16* pLimit;
@@ -754,13 +754,13 @@ s32 WorldMapRollEncounter(s32 arg0, s32 arg1) {
     s32 base;
     s32 i;
 
-    index = (s16)WorldMapGetTileGroup(arg0);
-    if ((s16)WorldMapGetTileHalfIndex(arg0) == 4) {
+    index = (s16)WorldMapGetTileGroup(pPosition);
+    if ((s16)WorldMapGetTileHalfIndex(pPosition) == 4) {
         index = g_WorldMapTileGroupHalf4Remap[index];
     }
     zone = 1;
     pLimit = g_WorldMapEncounterProgressCutoffs;
-    while (arg1 >= pLimit[zone]) {
+    while (progress >= pLimit[zone]) {
         zone++;
     }
     zone--;

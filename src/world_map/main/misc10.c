@@ -269,7 +269,7 @@ extern u16 g_WorldMapTrailCursor;
 // the top of the guard block) so it is not live at the guard test either and retail's separate
 // 'li v0,-1' for the guard survives (a function-scope `endId` reuses one register for both,
 // 83 insns, 93.45).
-s32 WorldMapPlaceSlotInSpriteSetLayer(s32 arg0) {
+s32 WorldMapPlaceSlotInSpriteSetLayer(s32 slotIndex) {
     WorldMapSceneLayer* pGroup;
     WorldMapPlayer* pActor;
     s16* pIds;
@@ -286,7 +286,7 @@ s32 WorldMapPlaceSlotInSpriteSetLayer(s32 arg0) {
         } while (*pWalk != endId);
     }
     pGroup = g_WorldMapGroups;
-    pActor = &g_WorldMapSlots[arg0];
+    pActor = &g_WorldMapSlots[slotIndex];
     pActor->state = WORLD_MAP_SLOT_STATE_ENTER;
     if (g_GameState.fieldScriptMemory[0] == 0x99) {
         pActor->x = 0x2000000;
@@ -335,12 +335,12 @@ s32 WorldMapHideSpriteSetGroups(void) {
 // displacements (0x16AC/0x16B0/0x16B4) and the schedule loses retail's
 // 'addiu a1,a1,0x16A4'. The self-reassignment makes cse's equivalence for that register
 // circular, so the add survives. The same constraint is parked under WorldMapPlaceSlotInSpriteSetLayer.
-s32 WorldMapCopyActorPosToSpriteSetLayer(s32 arg0) {
+s32 WorldMapCopyActorPosToSpriteSetLayer(s32 slotIndex) {
     WorldMapPlayer* pActor;
     WorldMapSceneLayer* pGroup;
 
     pGroup = g_WorldMapGroups;
-    pActor = &g_WorldMapSlots[arg0];
+    pActor = &g_WorldMapSlots[slotIndex];
     if (g_GameState.fieldScriptMemory[0] == 0x99) {
         pGroup += WORLD_MAP_PLAYER_SCENE_LAYER;
         pGroup->pos.x = pActor->x >> 12;
@@ -1088,8 +1088,8 @@ s32 WorldMapInitPartyActorSlotTrail(s32 index) {
 // h-stack-arg-store-sink-is-a-war-tie family). Reading the anim file as an array ELEMENT
 // (g_WorldMapPartyActorAnimFileSets[0]) instead of a scalar is what flips it, as in
 // misc11.c's g_WorldMapCharacterAnimFileSets - no source order reaches it.
-s32 WorldMapInitPartyActorSlotSprite(s32 arg0) {
-    WorldMapPlayer* pActor = &g_WorldMapSlots[arg0];
+s32 WorldMapInitPartyActorSlotSprite(s32 slotIndex) {
+    WorldMapPlayer* pActor = &g_WorldMapSlots[slotIndex];
 
     pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFileSets[0], WORLD_MAP_PLAYER_SPRITE_CLUT_X,
                                               WORLD_MAP_PLAYER_SPRITE_CLUT_Y, WORLD_MAP_PLAYER_SPRITE_TEX_X,
@@ -1107,12 +1107,12 @@ s32 WorldMapInitPartyActorSlotSprite(s32 arg0) {
 // 92.63% however the slot address is written - see g_WorldMapPartyActorAnimFileSets), and
 // `nAngle` read into a local BEFORE the field-store group, which is what puts the
 // +0x1824 load after the WorldMapGetTilePlaneHeight call (inline, it is 91.24%).
-s32 WorldMapInitPartyActorSlotFromSavedState(s32 arg0) {
+s32 WorldMapInitPartyActorSlotFromSavedState(s32 slotIndex) {
     WorldMapPlayer* pActor;
     WorldMapTrail* pTrail;
     s32 i;
 
-    pActor = &g_WorldMapSlots[arg0];
+    pActor = &g_WorldMapSlots[slotIndex];
     pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFileSets[0], WORLD_MAP_PLAYER_SPRITE_CLUT_X,
                                               WORLD_MAP_PLAYER_SPRITE_CLUT_Y, WORLD_MAP_PLAYER_SPRITE_TEX_X,
                                               WORLD_MAP_PLAYER_SPRITE_TEX_Y, 0x40);

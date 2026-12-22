@@ -414,8 +414,8 @@ extern void SpriteDrawFrame(void *p, u32 *pTbl);
 extern void GfxSetBaseMatrix(MATRIX *p);
 extern void AnimScriptTick(void *p);
 
-s32 WorldMapUpdateSlotSpriteGroups(s32 arg0) {
-    WorldMapActor *pActor = &g_WorldMapSlots[arg0];
+s32 WorldMapUpdateSlotSpriteGroups(s32 slotIndex) {
+    WorldMapActor *pActor = &g_WorldMapSlots[slotIndex];
     WorldMapEntry *pEntry = &g_WorldMapGroups[WORLD_MAP_SPRITE_GROUP7];
     u8 *pScratch = (u8 *)PSX_SCRATCH;
     s32 x;
@@ -612,8 +612,8 @@ void WorldMapFreeSpriteSets(void) {
     HeapFree(g_WorldMapGroups);
 }
 
-void WorldMapSetSpriteSetParent(s32 arg0, s32 arg1) {
-    g_WorldMapGroups[arg1].pParent = &g_WorldMapGroups[arg0];
+void WorldMapSetSpriteSetParent(s32 parentIndex, s32 childIndex) {
+    g_WorldMapGroups[childIndex].pParent = &g_WorldMapGroups[parentIndex];
 }
 void WorldMapDrawSpriteSets(void) {
     WorldMapCameraWork *pWork = (WorldMapCameraWork *)0x1F800000;

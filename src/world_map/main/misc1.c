@@ -588,25 +588,25 @@ extern s32 g_WorldMapTileColumns;
 extern s32 g_WorldMapGridColumnImageFileIndex;
 extern s32 g_WorldMapAreaMode;
 
-void WorldMapSetLevelFileIndices(s32 arg0, s32 arg1) {
+void WorldMapSetLevelFileIndices(s32 entryIndex, s32 scriptValue) {
     WorldMapTableEntry* pEntry;
     u16* pTable;
     s32 nLevel;
 
-    if (arg0 < 8) {
+    if (entryIndex < 8) {
         nLevel = 1;
         pTable = g_WorldMapLevelThresholds;
-        if (arg1 >= g_WorldMapLevelCutoffs) {
+        if (scriptValue >= g_WorldMapLevelCutoffs) {
             pTable++;
             do {
                 pTable++;
                 nLevel++;
-            } while (arg1 >= *pTable);
+            } while (scriptValue >= *pTable);
         }
         pEntry = (WorldMapTableEntry*)(nLevel * 8 + (s32)&g_WorldMapLevelTable);
         g_WorldMapLevelIndex = nLevel - 1;
     } else {
-        pEntry = (WorldMapTableEntry*)(arg0 * 8 + (s32)&g_WorldMapAreaTable);
+        pEntry = (WorldMapTableEntry*)(entryIndex * 8 + (s32)&g_WorldMapAreaTable);
     }
     g_WorldMapCompressedMapFileIndex = pEntry->fileIndex + 1;
     g_WorldMapTexturePackFileIndex = pEntry->fileIndex + 2;
@@ -1314,7 +1314,7 @@ void WorldMapSetPositionFromState(void) {
     }
 }
 
-void WorldMapSetPlayerPositionFromPoint(s32 arg0) {
+void WorldMapSetPlayerPositionFromPoint(s32 pointId) {
     WorldMapPoint* p;
     s32 nPos;
 
@@ -1325,7 +1325,7 @@ void WorldMapSetPlayerPositionFromPoint(s32 arg0) {
     } else {
         p = g_WorldMapPoints;
         while (*(s16*)&p->id != -1) {
-            if ((s16)p->id == arg0) {
+            if ((s16)p->id == pointId) {
                 nPos = p->x << 12;
                 g_WorldMapPlayerPosition.vy = 0;
                 g_WorldMapPlayerPosition.vx = nPos;

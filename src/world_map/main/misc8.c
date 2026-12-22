@@ -351,42 +351,42 @@ void WorldMapSetSpritePrimColor(POLY_FT3 *pPrim, s32 count, s32 r, s32 g, s32 b)
     }
 }
 
-s32 WorldMapSetupSpriteSetPrims(s32 arg0) {
-    WorldMapEntry *pEntry = &g_WorldMapGroups[arg0 + 78];
+s32 WorldMapSetupSpriteSetPrims(s32 slotIndex) {
+    WorldMapEntry *pEntry = &g_WorldMapGroups[slotIndex + 78];
 
     WorldMapBuildSpritePrims(pEntry, pEntry->pPackets[0], pEntry->pModel->polyCount, 3);
     return 1;
 }
-s32 WorldMapUpdateSpriteSetPrims(s32 arg0) {
-    s32 row = arg0 - 3;
-    WorldMapActor *pActor = &g_WorldMapSlots[arg0];
+s32 WorldMapUpdateSpriteSetPrims(s32 slotIndex) {
+    s32 row = slotIndex - 3;
+    WorldMapActor *pActor = &g_WorldMapSlots[slotIndex];
     WorldMapEntry *pEntry = &g_WorldMapGroups[row + 81];
-    s32 *pSlots;
+    s32 *pParams;
     s32 i;
 
     switch (pActor->command) {
     case 0:
         break;
     case 1:
-        pSlots = &pActor->red;
+        pParams = &pActor->red;
         pActor->state = 1;
         pActor->command = 0;
         pEntry->x = g_WorldMapSpriteSetParams1[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT];
         pEntry->y = g_WorldMapSpriteSetParams1[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT + 1];
         pEntry->z = g_WorldMapSpriteSetParams1[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT + 2];
         for (i = 3; i < WORLD_MAP_SPRITE_SET_PARAM_COUNT; i++) {
-            *pSlots++ = g_WorldMapSpriteSetParams1[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT + i];
+            *pParams++ = g_WorldMapSpriteSetParams1[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT + i];
         }
         break;
     case 2:
-        pSlots = &pActor->red;
+        pParams = &pActor->red;
         pActor->state = 1;
         pActor->command = 0;
         pEntry->x = g_WorldMapSpriteSetParams2[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT];
         pEntry->y = g_WorldMapSpriteSetParams2[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT + 1];
         pEntry->z = g_WorldMapSpriteSetParams2[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT + 2];
         for (i = 3; i < WORLD_MAP_SPRITE_SET_PARAM_COUNT; i++) {
-            *pSlots++ = g_WorldMapSpriteSetParams2[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT + i];
+            *pParams++ = g_WorldMapSpriteSetParams2[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT + i];
         }
         break;
     case 3:
@@ -394,14 +394,14 @@ s32 WorldMapUpdateSpriteSetPrims(s32 arg0) {
         pActor->state = 0;
         break;
     case 4:
-        pSlots = &pActor->red;
+        pParams = &pActor->red;
         pActor->state = 1;
         pActor->command = 0;
         pEntry->x = g_WorldMapSpriteSetParams4[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT];
         pEntry->y = g_WorldMapSpriteSetParams4[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT + 1];
         pEntry->z = g_WorldMapSpriteSetParams4[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT + 2];
         for (i = 3; i < WORLD_MAP_SPRITE_SET_PARAM_COUNT; i++) {
-            *pSlots++ = g_WorldMapSpriteSetParams4[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT + i];
+            *pParams++ = g_WorldMapSpriteSetParams4[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT + i];
         }
         break;
     }
@@ -416,8 +416,8 @@ s32 WorldMapReturnSuccess(void) {
     return 1;
 }
 
-s32 WorldMapUpdateGridReload(s32 arg0) {
-    WorldMapActor *pActor = &g_WorldMapSlots[arg0];
+s32 WorldMapUpdateGridReload(s32 slotIndex) {
+    WorldMapActor *pActor = &g_WorldMapSlots[slotIndex];
 
     if (pActor->command == 1) {
         pActor->command = 0;
@@ -516,7 +516,7 @@ s32 WorldMapShutdownScene(void) {
     return 1;
 }
 
-s32 WorldMapSetSlotSceneScript(s32 arg0) {
-    g_WorldMapSlots[arg0].red = (u32)g_WorldMapSceneScript;
+s32 WorldMapSetSlotSceneScript(s32 slotIndex) {
+    g_WorldMapSlots[slotIndex].red = (u32)g_WorldMapSceneScript;
     return 1;
 }

@@ -890,18 +890,18 @@ int WorldMapMoveActorTowardTarget(WorldMapActor *pActor) {
     pActor->y = WorldMapGetTilePlaneHeight(pActor->x, pActor->z);
     return result;
 }
-void WorldMapQueueZoneEntry(s16 arg0, s32 *pArray, s16 arg2, s16 arg3) {
+void WorldMapQueueZoneEntry(s16 slotIndex, s32 *pPosition, s16 radius, s16 height) {
     WorldMapEntry *pEntry = &g_WorldMapZoneEntries[g_WorldMapZoneEntryCount];
 
-    pEntry->id = arg0;
-    pEntry->x = pArray[0];
-    pEntry->y = pArray[1];
-    pEntry->z = pArray[2];
-    pEntry->height = arg3;
-    pEntry->radius = arg2;
+    pEntry->id = slotIndex;
+    pEntry->x = pPosition[0];
+    pEntry->y = pPosition[1];
+    pEntry->z = pPosition[2];
+    pEntry->height = height;
+    pEntry->radius = radius;
     g_WorldMapZoneEntryCount = (g_WorldMapZoneEntryCount + 1) & (WORLD_MAP_ZONE_ENTRY_COUNT - 1);
 }
-void WorldMapFindZoneAtPosition(WorldMapPos *pPos, s32 arg1, s32 arg2, u8 *pOut, u8 *pOut2) {
+void WorldMapFindZoneAtPosition(WorldMapPos *pPos, s32 radius, s32 height, u8 *pProximity, u8 *pZoneId) {
     WorldMapEntry *pEntry = g_WorldMapZoneEntries;
     s32 i;
     WorldMapPos diff;
@@ -910,36 +910,36 @@ void WorldMapFindZoneAtPosition(WorldMapPos *pPos, s32 arg1, s32 arg2, u8 *pOut,
     s32 base;
     s32 dist;
 
-    *pOut = 0;
-    *pOut2 = 0;
+    *pProximity = 0;
+    *pZoneId = 0;
     if (g_WorldMapZoneEntryCount > 0) {
         for (i = 0; i < g_WorldMapZoneEntryCount; i++, pEntry++) {
             pos = pPos->y;
             if (pos < pEntry->y) {
-                base = pos - (arg2 << 12);
+                base = pos - (height << 12);
                 pos = pEntry->y;
             } else {
                 base = pEntry->y - (pEntry->height << 12);
             }
-            if (((pos - base) >> 12) < arg2 + pEntry->height) {
+            if (((pos - base) >> 12) < height + pEntry->height) {
                 diff.x = (pEntry->x - pPos->x) >> 12;
                 diff.z = (pEntry->z - pPos->z) >> 12;
                 WorldMapWrapDeltaScaled(&diff);
                 dist = SquareRoot0(diff.x * diff.x + diff.z * diff.z);
-                if (dist < pEntry->radius + arg1) {
-                    *pOut = WORLD_MAP_ZONE_PROXIMITY_INSIDE;
-                    *pOut2 = pEntry->id;
+                if (dist < pEntry->radius + radius) {
+                    *pProximity = WORLD_MAP_ZONE_PROXIMITY_INSIDE;
+                    *pZoneId = pEntry->id;
                     break;
-                } else if (dist < pEntry->radius + arg1 + 0x10) {
-                    *pOut = WORLD_MAP_ZONE_PROXIMITY_NEAR;
-                    *pOut2 = pEntry->id;
+                } else if (dist < pEntry->radius + radius + 0x10) {
+                    *pProximity = WORLD_MAP_ZONE_PROXIMITY_NEAR;
+                    *pZoneId = pEntry->id;
                     break;
                 }
             }
         }
     }
 }
-void WorldMapUpdateSpriteGroupFromActor(s32 arg0, WorldMapActor *pActor, WorldMapScreenPos *pPos) {
+void WorldMapUpdateSpriteGroupFromActor(s32 groupIndex, WorldMapActor *pActor, WorldMapScreenPos *pPos) {
     if (WorldMapGetTileHalfIndex(&pActor->x) == 3) {
         pPos->x = pActor->x >> 12;
         pPos->y = pActor->y >> 12;
@@ -947,9 +947,9 @@ void WorldMapUpdateSpriteGroupFromActor(s32 arg0, WorldMapActor *pActor, WorldMa
         pPos->rotZ = 0;
         pPos->rotX = 0;
         pPos->rotY = pActor->drawAngle;
-        WorldMapInitSpriteGroupSprites(arg0, &pPos->x, &pPos->rotX);
+        WorldMapInitSpriteGroupSprites(groupIndex, &pPos->x, &pPos->rotX);
     } else {
-        WorldMapDeactivateSpriteGroup(arg0);
+        WorldMapDeactivateSpriteGroup(groupIndex);
     }
 }
 void WorldMapInitActorSpriteBySlot(WorldMapActor *pActor, int index) {

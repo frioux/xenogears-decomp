@@ -292,8 +292,8 @@ extern void SpriteDrawFrame(void *p, u32 *pTbl);
 extern void GfxSetBaseMatrix(MATRIX *p);
 extern void AnimScriptTick(void *p);
 
-s32 WorldMapInitSceneScriptCamera(s32 arg0) {
-    WorldMapActor *pActor = &g_WorldMapSlots[arg0];
+s32 WorldMapInitSceneScriptCamera(s32 slotIndex) {
+    WorldMapActor *pActor = &g_WorldMapSlots[slotIndex];
 
     pActor->unk7C = 0x1000;
     pActor->x = g_WorldMapScrollTarget.vx = g_WorldMapCameraTarget.vx = g_WorldMapPlayerPosition.vx;
@@ -314,9 +314,9 @@ s32 WorldMapInitSceneScriptCamera(s32 arg0) {
     return 1;
 }
 
-s32 WorldMapUpdateSceneScriptCamera(s32 arg0) {
+s32 WorldMapUpdateSceneScriptCamera(s32 slotIndex) {
     u8 *pScratch = (u8 *)PSX_SCRATCH;
-    WorldMapActor *pActor = &g_WorldMapSlots[arg0];
+    WorldMapActor *pActor = &g_WorldMapSlots[slotIndex];
     s32 shake;
 
     switch (pActor->command) {
@@ -438,8 +438,8 @@ s32 WorldMapUpdateSceneScriptCamera(s32 arg0) {
     return 1;
 }
 
-s32 WorldMapSetActorPosition(s32 arg0) {
-    WorldMapActor *pActor = &g_WorldMapSlots[arg0];
+s32 WorldMapSetActorPosition(s32 slotIndex) {
+    WorldMapActor *pActor = &g_WorldMapSlots[slotIndex];
     s32 x;
     s32 y;
     s32 z;
