@@ -4,6 +4,8 @@
 #include "psyq/libgpu.h"
 #include "psyq/libgte.h"
 #include "system/memory.h"
+#include "libgear/main.h"
+#include "psyq/inline_c.h"
 
 // the map display buffer the menu mode moves to and from the offscreen VRAM position
 // (same defines as misc4.c)
@@ -121,6 +123,22 @@ extern u_long* g_WorldMapSavedVramStrip;
 extern s32 g_WorldMapSavedModeFlag;
 extern s32 g_WorldMapMode4EntryTriggered;
 extern u_char g_FieldPlayerWalkmeshMaterial;
+
+// the gear library's model slots (g_LibGearModels in lib_gear)
+// 12.4 fixed point world map position (same type as misc13.c)
+typedef struct {
+    /* 0x0 */ s32 x;
+    /* 0x4 */ s32 y;
+    /* 0x8 */ s32 z;
+} WorldMapPos; // Size: 0xC
+
+extern void WorldMapWrapDeltaScaled(WorldMapPos* p);
+extern Model* D_801E8670[];
+extern MATRIX D_8009A140;
+extern MATRIX g_WorldMapLightMatrix;
+extern MATRIX g_WorldMapViewMatrix;
+extern MATRIX g_WorldMapIdentityMatrix;
+extern void LibGearRenderFrame(MATRIX* pMatrix, s32 arg1, s32* pOT, s32 arg3, s32 arg4);
 
 extern u32 g_WorldMapSaveBlock[];
 extern u8 g_WorldMapTrail[];
@@ -677,7 +695,55 @@ s32 WorldMapPickWeightedTile(s32 arg0, s32 arg1) {
 
 
 
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc2", func_80076098);
+// Draws the gear model at its wrapped position relative to the camera, when it projects
+// in front of it.
+void func_80076098(void) {
+    WorldMapPos* pDelta;
+    MATRIX* pLocal;
+    SVECTOR* pOrigin;
+    s32* pFlag;
+    s32* pSz;
+
+    pDelta = (WorldMapPos*)0x1F800000;
+    pDelta->y = 0xA0;
+    pDelta->x = 0x4E0E - (g_WorldMapCameraTarget >> 12);
+    pDelta->z = 0x1B68 - (g_WorldMapCameraTargetZ >> 12);
+    WorldMapWrapDeltaScaled(pDelta);
+
+    D_801E8670[0]->pSkeleton->translation.x = pDelta->x;
+    D_801E8670[0]->pSkeleton->translation.y = 0;
+    D_801E8670[0]->pSkeleton->translation.z = -pDelta->z;
+    D_801E8670[0]->pSkeleton->rotation.vx = D_801E8670[0]->pSkeleton->rotation.vy =
+        D_801E8670[0]->pSkeleton->rotation.vz = 0;
+    *(s16*)&D_801E8670[0]->parentModelSlot = -0x100;
+    D_801E8670[0]->scale = 0x40;
+
+    pLocal = (MATRIX*)0x1F8000F0;
+    *pLocal = g_WorldMapIdentityMatrix;
+    pLocal->t[0] = pDelta->x;
+    pLocal->t[1] = pDelta->y;
+    pLocal->t[2] = -pDelta->z;
+    CompMatrix(&g_WorldMapViewMatrix, pLocal, (MATRIX*)0x1F800110);
+    SetRotMatrix((MATRIX*)0x1F800110);
+    SetTransMatrix((MATRIX*)0x1F800110);
+
+    ((SVECTOR*)0x1F8000A0)->vx = ((SVECTOR*)0x1F8000A0)->vy = ((SVECTOR*)0x1F8000A0)->vz = 0;
+    pOrigin = (SVECTOR*)0x1F8000A0;
+    gte_ldv0(pOrigin);
+    gte_rtps();
+    pFlag = (s32*)0x1F800020;
+    gte_stflg(pFlag);
+    if (*pFlag >= 0) {
+        pSz = (s32*)0x1F800028;
+        gte_stsz(pSz);
+        if (*pSz < 0xD00) {
+            D_801E8644 = (s16*)&D_8009A140;
+            SetBackColor(0x40, 0x40, 0x40);
+            LibGearRenderFrame(&g_WorldMapViewMatrix, (s32)&g_WorldMapLightMatrix,
+                               *(s32**)(g_WorldMapRenderContext + 0x70), g_WorldMapPrimPacketIndex, 1);
+        }
+    }
+}
 void WorldMapFlushDrawAndCache(void) {
     DrawSync(0);
     Vsync(0);
