@@ -3,6 +3,7 @@
 #include "system/memory.h"
 #include "system/archive.h"
 #include "battling/actor.h"
+#include "battling/option.h"
 
 // The pixel depth of the TIM a battle quad samples: GetTPage's tp argument, which
 // also says how many texels one halfword of the image holds.
@@ -423,24 +424,6 @@ extern u8 g_BattleOptionOn;
 extern u8 g_BattleDifficultyLevel;
 extern u8 g_BattleMatchCount;
 
-// The battle option bytes as one block; most of them also have a symbol of their own.
-typedef struct {
-    /* 0x0 */ u8 difficultyLevel;
-    /* 0x1 */ u8 unk1;
-    /* 0x2 */ u8 frameRateLevel;
-    /* 0x3 */ u8 player1Vibration;
-    /* 0x4 */ u8 player2Vibration;
-    /* 0x5 */ u8 player1ComControlled;
-    /* 0x6 */ u8 player2ComControlled;
-    /* 0x7 */ u8 matchCount;
-    /* 0x8 */ u8 unk8;
-    /* 0x9 */ u8 motionSpeedLevel;
-    /* 0xA */ u8 aiBehaviorLevel;
-    /* 0xB */ u8 unkB;
-    /* 0xC */ u16 motionSpeedScale;
-} BattleOptionBytes; // Size: 0xE
-
-extern BattleOptionBytes g_BattleOptionBytes __asm__("g_BattleDifficultyLevel");
 extern u8 g_BattlePlayer1ComControlled;
 extern u8 g_BattlePlayer2ComControlled;
 extern s32 g_BattleStateAdvanceRequested;

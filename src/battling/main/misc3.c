@@ -1206,13 +1206,16 @@ s32 BattleUpdateActorStatus(BattleActor* p) {
     p->gaugeLevel = 0;
     p->gaugeDrain = 0;
     if (g_BattleMode != 4 && p->gaugeValue == 0 && g_BattleMode != 6 && !(p->flags & 0x800000)) {
-        p->modelIndex = 0xD;
-        p->prevPartIndex = BATTLE_PART_INDEX_NONE;
-        p->state = 5;
-        p->actionPhase = 0;
-        *(volatile u32 *)&p->flags |= 0x1000;
-        p->vy -= 0x50;
-        *(volatile u32 *)&p->flags |= 0x400;
+        // probably a macro's body: the flags are read again after the block
+        do {
+            p->modelIndex = 0xD;
+            p->prevPartIndex = BATTLE_PART_INDEX_NONE;
+            p->flags |= 0x1000;
+            p->state = 5;
+            p->actionPhase = 0;
+            p->flags |= 0x400;
+            p->vy -= 0x50;
+        } while (0);
         if (p->flags & 0x8000000) {
             p->pushVx -= rcos(g_BattleFacingAngle) >> 9;
             p->pushVz -= rsin(g_BattleFacingAngle) >> 9;

@@ -126,7 +126,7 @@ typedef struct {
 
 extern Misc16Kind g_BattleEffectKindTable[];
 extern s32 g_BattleEffectUpdateTable[];
-extern s32 g_BattleEffectHalveEntryCountFn;
+extern s32 g_BattleEffectHalveEntryCountFn[];
 
 typedef struct {
     /* 0x0 */ s32 x;
@@ -245,11 +245,10 @@ Misc16Work* BattleEffectCreateWorkKind(s32 arg0, s32 arg1) {
     pWork->halfRangeX = (s16)pWork->rangeX / 2;
     pWork->halfRangeY = (s16)pWork->rangeY / 2;
     pWork->halfRangeZ = (s16)pWork->rangeZ / 2;
-    /* volatile: a plain store lets gcc hoist the HalveEntryCountFn load above it */
-    *(volatile s32*)&pWork->pUpdate = g_BattleEffectUpdateTable[(s16)arg1];
+    pWork->pUpdate = g_BattleEffectUpdateTable[(s16)arg1];
+    pWork->pHalveEntryCountIfBelow = g_BattleEffectHalveEntryCountFn[0];
     pWork->pEntries = NULL;
     pWork->kindIndex = arg0;
-    pWork->pHalveEntryCountIfBelow = g_BattleEffectHalveEntryCountFn;
     pWork->unk64 = 0;
     pWork->entryLife = 100;
     pWork->r = 0xFF;

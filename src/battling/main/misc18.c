@@ -1,5 +1,6 @@
 #include "common.h"
 #include "battling/actor.h"
+#include "battling/option.h"
 
 // battle actor.h is not includable in this overlay, so the constants these
 // bodies share with the other battle units are spelled here again.
@@ -808,7 +809,6 @@ void BattleLoadWorkActionChances(BattleActor* pActor) {
 
 void BattleInitActorWork(BattleActor* pActor) {
     BattleWork* pWork;
-    s32 thr;
 
     pWork = &g_BattleWorkSlots;
     if ((pActor->flags & BATTLE_ACTOR_FLAG_PLAYER2) != 0) {
@@ -824,10 +824,8 @@ void BattleInitActorWork(BattleActor* pActor) {
     pWork->state = 0;
     pWork->ticks = 0;
     pActor->distance = 0;
-    thr = BattleGetActorBreakThreshold(pActor, pWork);
-    /* without the block cc1 sinks this store below the difficulty load */
-    do { pWork->breakThreshold = thr; } while (0);
-    pWork->difficulty = g_BattleDifficultyLevel;
+    pWork->breakThreshold = BattleGetActorBreakThreshold(pActor, pWork);
+    pWork->difficulty = g_BattleOptionBytes.difficultyLevel;
     BattleLoadWorkActionChances(pActor);
     switch (rand() % 3) {
     case 0:

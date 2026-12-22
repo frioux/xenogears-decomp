@@ -603,15 +603,11 @@ void BattleDrawTargetCrosses(u8 *pOt) {
                    &(g_BattleDrawBufferIndex + pEntry->prims)->line[2].x1);
 
         (g_BattleDrawBufferIndex + pEntry->prims)->line[0].tagLength = 3;
-        // The first two colour words have to be stored where they are written:
-        // their volatile lvalue is what keeps the following tag-length store
-        // from being scheduled ahead of them (the third store fills the call's
-        // delay slot, so it stays plain).
-        *(volatile u32 *)&(g_BattleDrawBufferIndex + pEntry->prims)->line[0].color.word = BATTLE_CROSS_LINE_RED;
+        *(u32 *)&(g_BattleDrawBufferIndex + pEntry->prims)->line[0].color.word = BATTLE_CROSS_LINE_RED;
         (g_BattleDrawBufferIndex + pEntry->prims)->line[1].tagLength = 3;
-        *(volatile u32 *)&(g_BattleDrawBufferIndex + pEntry->prims)->line[1].color.word = BATTLE_CROSS_LINE_GREEN;
+        *(u32 *)&(g_BattleDrawBufferIndex + pEntry->prims)->line[1].color.word = BATTLE_CROSS_LINE_GREEN;
         (g_BattleDrawBufferIndex + pEntry->prims)->line[2].tagLength = 3;
-        (g_BattleDrawBufferIndex + pEntry->prims)->line[2].color.word = BATTLE_CROSS_LINE_BLUE;
+        *(u32 *)&(g_BattleDrawBufferIndex + pEntry->prims)->line[2].color.word = BATTLE_CROSS_LINE_BLUE;
 
         func_800316C0(pOt, &(g_BattleDrawBufferIndex + pEntry->prims)->line[0]);
         func_800316C0(pOt, &(g_BattleDrawBufferIndex + pEntry->prims)->line[1]);

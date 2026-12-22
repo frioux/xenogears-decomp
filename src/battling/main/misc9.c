@@ -823,7 +823,7 @@ void BattleAimCameraAtCombatants(VECTOR* pA, VECTOR* pB) {
     VECTOR pos;
     VECTOR alt;
     VECTOR pad0[2]; // unused: the original's frame carries two more 0x10 slots
-    VECTOR* pCamPos;
+    s32* pCamPos;
     long* pBvz; // load-bearing: pB->vz read inline loses the original's load pairing
     s32* pTargetX;
     s32 angle;
@@ -873,15 +873,14 @@ void BattleAimCameraAtCombatants(VECTOR* pA, VECTOR* pB) {
     if (lenPos < pos.vy) {
         pos.vy = lenPos;
     }
-    pCamPos = (VECTOR*)&g_BattleCameraPos;
-    pos.vx = (pos.vx - pCamPos->vx) / g_BattleCameraLerpFrames;
+    pCamPos = &g_BattleCameraPos;
+    pos.vx = (pos.vx - *pCamPos) / g_BattleCameraLerpFrames;
     pos.vy = (pos.vy - g_BattleCameraPosY) / g_BattleCameraLerpFrames;
     pos.vz = (pos.vz - g_BattleCameraPosZ) / g_BattleCameraLerpFrames;
     g_BattleCameraOrbitAngle = angle;
     BattleMovePointInsideRadius(pCamPos, &pos, 0x3D00);
     g_BattleCameraLerpFrames = BATTLE_CAMERA_LERP_FRAMES;
-    // volatile: without it sched2 raises the g_BattleCameraPosY load above this store
-    *(volatile s32*)&pCamPos->vx += pos.vx;
+    *pCamPos += pos.vx;
     g_BattleCameraPosY += pos.vy;
     g_BattleCameraPosZ += pos.vz;
 }

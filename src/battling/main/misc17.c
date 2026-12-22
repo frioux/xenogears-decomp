@@ -59,7 +59,7 @@
 #define BattleSetRGBCFast(p, _r0, _g0, _b0, _code) \
     *(s32*)&(p)->r0 = (_r0) | ((_g0) << 0x8) | ((_b0) << 0x10) | ((_code) << 0x18)
 
-// volatile: retail schedules this load after the argument setup, not before it.
+// Counted up by the vblank callback.
 extern volatile s32 g_SpuChannelMask;
 extern s32 g_BattleEffectGrid;
 extern s32 g_BattleEffectGridNext;
@@ -388,8 +388,12 @@ void BattleAcquireSoundSlot(u8* p0, u32 idx, u8* pData, u32 flags) {
     pSlot = &g_BattleSoundSlots[0];
     for (i = 0; i < BATTLE_SOUND_SLOT_COUNT; i++) {
         pSlot = &g_BattleSoundSlots[i];
-        if (pSlot->active == 0 || (idx == 0 && pSlot->soundId == 0)) {
-            do { pSel = pSlot; } while (0); // the block keeps the copy out of the beq delay slot
+        if (pSlot->active == 0) {
+            pSel = pSlot;
+            break;
+        }
+        if (idx == 0 && pSlot->soundId == 0) {
+            pSel = pSlot;
             break;
         }
         if (best < pSlot->timer) {
@@ -495,39 +499,25 @@ void BattlePlaySoundEffectByIdx(BattleActor* pActor, s32 idx, u8* pData, s32 fla
     }
 }
 void BattlePlayActorSoundPair(BattleActor* pActor, s32 idx, u8* pData, s32 flags) {
-    s32 i;
-    s32 pad[2]; // unused: retail's frame is 0x30
-    u8* pTable;
+    s32 soundId;
 
     if (idx == 0) {
         idx = rand() % 6 + 1;
     }
-    idx = pActor->pSoundTable[idx];
-    i = idx << 1;
-    if (idx == BATTLE_SOUND_ID_NONE) {
+    soundId = pActor->pSoundTable[idx];
+    if (soundId == BATTLE_SOUND_ID_NONE) {
         return;
     }
-    // Load-bearing shapes: the duplicated read keeps the base in $s0 with the table
-    // index in $s1, `*(pTable + i + 1)` gives retail's base-first `addu`, and the
-    // do/while block schedules the tail as one unit. All three are worth 0.1-0.4%.
-    do {
-        if (idx) {
-            idx = g_BattleSoundElementIndexTable[i];
-            pTable = g_BattleSoundElementIndexTable;
-        } else {
-            idx = g_BattleSoundElementIndexTable[i];
-            pTable = g_BattleSoundElementIndexTable;
-        }
-        if (idx != 0) {
-            BattleAcquireSoundSlot((u8*)(idx | BATTLE_SPU_ADDR_BASE), flags, pData,
-                          (idx & 0x7F) | ((pActor->flags >> 20) & 0x80));
-        }
-        idx = *(pTable + i + 1);
-        if (idx != 0) {
-            BattleAcquireSoundSlot((u8*)(idx | BATTLE_SPU_ADDR_BASE), flags, pData,
-                          (idx & 0x7F) | ((pActor->flags >> 20) & 0x80));
-        }
-    } while (0);
+    idx = g_BattleSoundElementIndexTable[soundId * 2];
+    if (idx != 0) {
+        BattleAcquireSoundSlot((u8*)(idx | BATTLE_SPU_ADDR_BASE), flags, pData,
+                               (idx & 0x7F) | ((pActor->flags >> 20) & 0x80));
+    }
+    idx = g_BattleSoundElementIndexTable[soundId * 2 + 1];
+    if (idx != 0) {
+        BattleAcquireSoundSlot((u8*)(idx | BATTLE_SPU_ADDR_BASE), flags, pData,
+                               (idx & 0x7F) | ((pActor->flags >> 20) & 0x80));
+    }
 }
 void BattleStopSoundSlotsByFlags(u8 kind) {
     BattleSlot* pSlot;

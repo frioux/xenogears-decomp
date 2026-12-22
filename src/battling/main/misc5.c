@@ -96,7 +96,7 @@ typedef struct {
     /* 0x78 */ u32 key; // BattleEffectPackKey of the pair, so the second vertex finds the first
 } BattleSlot; // Size: 0x7C
 
-// 0xC-byte primitive template BattleInitSpriteEntryBuffers allocates at g_BattleSpritePrimTemplates/D_800926C4:
+// 0xC-byte primitive template BattleInitSpriteEntryBuffers allocates at g_BattleSpritePrimTemplates, one array per draw buffer:
 // a 0x68 tile prim, whose tag word is the OT link plus the prim's length.
 typedef struct {
     /* 0x0 */ u8 unk0[3];
@@ -167,7 +167,6 @@ typedef struct {
 
 extern u8 *g_BattleSpriteEntries;
 extern BattlePrimTemplate *g_BattleSpritePrimTemplates[];
-extern BattlePrimTemplate *D_800926C4;
 extern u8 *g_BattleSpriteSlots;
 extern u8 *g_BattleSpritePrimBuffers;
 extern u8 *g_BattleSpritePrimBufferCopy;
@@ -1169,24 +1168,17 @@ void BattleEffectQueueLineByType(s32 arg0, s32 arg1, s32 arg2) {
 
 void BattleInitSpriteEntryBuffers(void) {
     BattleSpriteEntry *pEntry;
-    s32 index;
     s32 i;
 
     g_BattleSpriteEntries = HeapAlloc(BATTLE_SPRITE_ENTRY_MAX * sizeof(BattleSpriteEntry), 0);
     g_BattleSpritePrimTemplates[0] = HeapAlloc(BATTLE_SPRITE_ENTRY_MAX * sizeof(BattlePrimTemplate), 0);
-    D_800926C4 = HeapAlloc(BATTLE_SPRITE_ENTRY_MAX * sizeof(BattlePrimTemplate), 0);
+    g_BattleSpritePrimTemplates[1] = HeapAlloc(BATTLE_SPRITE_ENTRY_MAX * sizeof(BattlePrimTemplate), 0);
     pEntry = (BattleSpriteEntry *)g_BattleSpriteEntries;
     for (i = 0; i < BATTLE_SPRITE_ENTRY_MAX; i++) {
-        index = i;
-        // The copy keeps the counter live; retail keeps both the counter and a copy.
-        g_BattleSpritePrimTemplates[0][index].len = 2;
-        g_BattleSpritePrimTemplates[0][index].colorCode = 0x6880B0F0;
-        // The empty block is load-bearing: it splits the basic block so the four
-        // template-pointer loads are not merged (retail loads each one separately).
-        do {
-        } while (0);
-        D_800926C4[index].len = 2;
-        D_800926C4[index].colorCode = 0x6880B0F0;
+        g_BattleSpritePrimTemplates[0][i].len = 2;
+        g_BattleSpritePrimTemplates[0][i].colorCode = 0x6880B0F0;
+        g_BattleSpritePrimTemplates[1][i].len = 2;
+        g_BattleSpritePrimTemplates[1][i].colorCode = 0x6880B0F0;
         pEntry->z = 0;
         pEntry->y = 0;
         pEntry->x = 0;

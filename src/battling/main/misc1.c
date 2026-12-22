@@ -168,7 +168,6 @@ void BattlePlaceEffectByMode(s32 mode) {
     s32* pTargetX;
     s32 offset;
     s32 delta;
-    s32 scale;
     s32 y;
 
     switch (mode) {
@@ -186,19 +185,11 @@ void BattlePlaceEffectByMode(s32 mode) {
         BattleStepCameraTargetTowardVector(&vec, 4);
         break;
     case 3:
-        scale = 0xA0;
+        g_BattleEffectPlaceYOffset = 0xA0;
         goto place_follow;
     case 4:
-        scale = 0x80;
+        g_BattleEffectPlaceYOffset = 0x80;
     place_follow:
-        // the block keeps the scale store in front of the vector copy
-        do {
-            if (mode) {
-                g_BattleEffectPlaceYOffset = scale;
-            } else {
-                g_BattleEffectPlaceYOffset = scale;
-            }
-        } while (0);
         vec = g_BattleEffectPlaceOrigin;
         pVec = &vec;
         vec.vy += g_BattleEffectPlaceYOffset;

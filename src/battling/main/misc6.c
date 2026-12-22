@@ -50,7 +50,7 @@ extern u8 g_BattleTextSpriteEntry0;
 extern u8 g_BattleTextSpriteEntry1;
 extern s32 g_BattleTextEntryCursor;
 extern s32 g_BattleTextScale;
-extern s32 g_SpuChannelMask;
+extern volatile s32 g_SpuChannelMask; // counted up by the vblank callback
 extern s16 g_BattleTextCursorX;
 extern s16 g_BattleTextCursorY;
 extern u8 D_8009791B;
@@ -730,14 +730,12 @@ void func_8007EE68(s32 arg) {
     s32 white = BATTLE_TEXT_COLOR_MAX;
 
     if (arg != 0) {
-        s32 channelMask;
         u_short blue;
 
-        channelMask = *(volatile s32*)&g_SpuChannelMask;
         blue = BATTLE_TEXT_COLOR_MAX;
         g_BattleTextBlue = blue;
-        g_BattleTextRed = white - channelMask * 20;
-        g_BattleTextGreen = white - *(volatile s32*)&g_SpuChannelMask * 20;
+        g_BattleTextRed = white - g_SpuChannelMask * 20;
+        g_BattleTextGreen = white - g_SpuChannelMask * 20;
     } else {
         g_BattleTextRed = white;
         g_BattleTextGreen = white;
