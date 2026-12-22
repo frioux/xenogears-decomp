@@ -280,9 +280,7 @@ void BattleQueueOneActorCommand(u8 actorSlot) {
     BattleApplySlotMaskToEffects(0);
     value = 0xFF;
     for (fillOff = 0x8B8; fillOff >= 0; fillOff -= 0x48) {
-        do {
-            g_BattleCommandSlotIds[fillOff] = value;
-        } while (0);
+        g_BattleCommandSlotIds[fillOff] = value;
     }
     if (g_BattleSlotFlags[actorSlot * 8] == 0) {
         g_BattleCommandQueue->unk2DC = g_BattleCommandQueue->commandId + 0x17;
@@ -304,9 +302,7 @@ void BattleQueueOneActorCommand(u8 actorSlot) {
     pActionMask = &g_BattleActionSlotMask;
     if (sel != 0) {
         pMask = pActionMask;
-        if (1) {
-            mask = g_BattleTargetSlotMask;
-        }
+        mask = g_BattleTargetSlotMask;
     } else {
         mask = BattleSlotBitMask(g_BattleTargetSlot);
     }
@@ -322,7 +318,7 @@ void BattleQueueOneActorCommand(u8 actorSlot) {
     g_BattleCommandCodes[g_BattleCommandQueue->count * sizeof(BattleCommandRecord)] = actorSlot;
     g_BattleCommandRecords[g_BattleCommandQueue->count].slotMask = *pMask;
     for (i = MAX_PARTY_MEMBERS; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
-        if (BattleMaskHasSlotBit(*(volatile u16 *)&g_BattleActionSlotMask, i) != 0) {
+        if (BattleMaskHasSlotBit(g_BattleActionSlotMask, i) != 0) {
             BattleSetSlotRegistersFromActor(actorSlot, i);
         }
     }
