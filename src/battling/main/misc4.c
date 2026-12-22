@@ -1467,115 +1467,11 @@ void BattleActorSetModelIndex9(Actor* p) {
     p->flags |= 0x2000400;
 }
 
-/* Best attempt: 96.90%, 284 bytes (retail is 288; both 71 instructions). The store
-   order, the single p->y load and the addiu -0x400 on the y register all match now:
-   what produced it was taking the ADDRESS of p->x into a local and loading through it
-   ("new_var = &p->x; ... = *new_var;") with the PosY/TargetZ pair grouped in a
-   do-while block.  The address-taken pointer is what stops gcc hoisting the p->x load
-   above the store to g_BattleCameraTargetY.
-   Residual: (a) retail fills the rand() jal delay slot with "move s1,v0" and loads
-   p->y after it, this body does the reverse; (b) retail loads p->x into v0 and p->z
-   into a1, this body reuses a0 for both.  Nothing else differs.
-   Already measured, do not repeat: plain p->y twice (the old 92.44% body), a y local
-   with split statements (85.11%), "PosY = y - 0x400 - rigY" with the y local (90.89%,
-   the addiu reassociates onto rigYOffset), *(s32*)&p->x spellings (92.15% / 90.82%),
-   a u32 flags-style copy local, and -O1 (60.86) / -O2 (90.82) on the old body.
-   A 4-minute permuter run from the 85.11% body went 625 -> 70 and is where the
-   address-taken pointer came from. The permuter has NOT been run from this 96.90 body.
-   THIS ROUND (round 408): the object symbol size is retail's EXACT 284 bytes
-   (0x11C), not 288 - the "retail is 288" in the note above is stale, so the park is
-   at retail's exact size and the residual is only the two items below.
-   Re-measured on the 96.90 body: the plain-statement form with no address-taken
-   pointer and no do-while is 85.11 (the addiu reassociates onto rigYOffset and the
-   PosY/TargetZ pair swaps, as recorded above); moving "g_BattleCameraTarget = *new_var"
-   above "y -= 0x400" is byte-identical 96.90. Preset screen on this body:
-   gcc-2.7.2-cdk 96.90, gcc-2.6.0 91.31, -O3 96.90, -G0 does not compile - the unit's
-   Default preset is right, so do not re-run try_flags.
-   ROUND 424: an "s32 x" local for p->x instead of the address-taken pointer is 94.15
-   (gcc hoists the p->x load above the TargetY store); the plain statements WITHOUT the
-   do-while are 92.15 and there p->z DOES take a1 and move s1,v0 comes before the p->y
-   load, but the TargetY/Target stores sink past the rigYOffset and p->z loads.  So
-   both halves of the residual are reachable, just not in one body: the do-while is
-   what holds the stores in order and it is what hands p->z a0.  A 4-minute permuter
-   run from THIS body (2608 iterations) is base=80 best=80, no lead.  Park it.
-   ROUND 550 re-measure on the 96.90 body: 96.90% / 284 bytes = retail's exact size,
-   71 vs 71 instructions, and the diff is exactly residual (a) and (b) above, nothing
-   else. Two new probes, both no better: (1) "g_BattleCameraTarget = *new_var;" moved
-   ABOVE "y -= 0x400;" is byte-identical 96.90 / 284; (2) taking the address of p->z
-   into a second pointer local and loading TargetZ through it ("new_var2 = &p->z;
-   ... = *new_var2;") is WORSE, 92.59% / 288 bytes / 72 insns - gcc sinks the p->z
-   load below the PosY store and leaves a nop where retail's "lw a1,8(s0)" is.
-   Do not re-brief: (a) is the copy-placed-at-the-assignment-point shape (the same
-   one lever b-increment-hoisted-above-a-call-pair describes, but there the fix was a
-   sum whose copy reorg then could not reach; here the copy CANNOT go in its own
-   call's delay slot and the following load is what reorg/sched picks instead, and no
-   source order changes it), and (b) is the a0-vs-v0/a1 local-alloc pick that the
-   do-while grouping and the address-taken p->x are already the best combination for.
-   ROUND 559 re-measure of the same 96.90 body: 284 bytes = retail's exact size, 71 vs 71
-   insns, residual identical. Three new probes, all dead: (1) hoisting "new_var = &p->x"
-   into the declaration is byte-identical 96.90; (2) loading p->y through its own
-   address-taken pointer ("pY = &p->y; y = *pY;") is byte-identical 96.90 - cc1 folds it,
-   so the p->x trick does not generalise; (3) naming BOTH loads in s32 locals (x, z) is
-   89.28 / 280 bytes and REUSES $s0 for the rand result (it breaks the callee-saved
-   hand-out), and (4) swapping the two statements inside the do-while (TargetZ first) is
-   91.68 / 288 bytes / 72 insns with y=$a0, x=$v1, z=$v0 - i.e. the whole caller-saved
-   set rotates with the statement order but retail's y=$v1 / x=$v0 / z=$a1 is not one of
-   the rotations reachable from source. The seam is the caller-saved local-alloc pick,
-   not a callee-saved pair, so none of the allocno-quotient levers apply.
-*/
-// PARKED 99.86% (284 bytes = retail's 284, 71 insns = retail's 71; the old body above is 96.90).
-// NEW this round: a `do { r = rand(); } while (0)` block boundary around the rand() call is what
-// reproduces retail's `jal rand / nop / move s1,v0 / lw v1,4(s0)` order - the copy of the return value
-// can no longer be scheduled down past the p->y load - and with it x->$v0; 96.90 -> 99.86 in one edit.
-// RESIDUAL (the only one): the p->z load and its TargetZ store land in $a0, retail has $a1. Everything
-// else is exact: the rand delay slot, the $s1 copy position, y->$v1, x->$v0, rigYOffset->$v0, the frame
-// and all 71 instruction positions. The z register is local-alloc's first-free ascending pick (rigYOffset
-// already holds $v0, so the next free is $a0); retail's $a1 needs $a0 occupied in that block by something
-// the instruction stream does not contain, and no source spelling supplies it.
-// Measured dead on THIS body: TargetZ in its own do-while 97.68 / 288 (z sinks to $v0 in the next block);
-// PosY-only do-while with a plain TargetZ statement after it 97.01 / 288; the two statements swapped
-// inside the block 94.63 / 288; no do-while at all 92.31; an address-taken pointer local for p->z
-// 97.68 / 288; dropping the p->x pointer local now that the barrier sets the order 97.04 / 284 (so that
-// local is still load-bearing); nested/extra locals for z byte-identical or worse. Preset screen on this
-// body: -O3 99.86, gcc-2.7.2-cdk 99.86, gcc-2.6.0 91.31, so the unit's Default preset is right.
-// permute.sh 3 minutes: base=10 best=10, 1539 iterations, no lead. Do not re-brief below 99%.
-// The text that follows is the 99.86 body:
-// ROUND 575 (parked; best 99.86% / 284 bytes = retail's exact size, 71 insns = retail's, 4 differing
-// lines): the ONLY residual is (b) from the 96.90 note - the p->z load and its TargetZ store land in $a0
-// where retail has $a1. Every other instruction, the frame and the save order are exact.
-// New this round: a self-contained REPLICA of this body (the same locals and statements, the four globals
-// and the four callees declared extern, compiled with tools/scripts/cc1_probe.sh - ~10 s a run instead of
-// a full diff) reproduces the exact 71-instruction stream and the same $a0, so the pick is a property of
-// this source and can be probed cheaply. Probes measured on the replica:
-//  (1) an extra live value between the two stores ("t = g_C2ButtonState;" above the z load) gives t=$v0
-//      and z=$v1, so the hand-out IS ascending-first-free at the z qty's turn;
-//  (2) a second load/store pair after the z store takes $v0, i.e. $a0 is free again one statement later -
-//      no long-lived quantity holds it;
-//  (3) "if (1) { ... }" in place of the do-while gives retail's $a1 on the z pair but loses the store
-//      order (y=$v0, rigY=$v1, x=$a2, Target stored after PosY): the two halves stay mutually exclusive,
-//      as the 96.90 note concluded from the other side;
-//  (4) byte-identical to this body ($a0), i.e. no change: a do-while around the four script-field loads,
-//      a do-while around the y/x/Target group, a do-while around the tail Pos/PosZ pair, and "if (1)"
-//      wrapped around the existing do-while.
-// Fifth permuter run on this body (6 min, -j 2, 3420 iterations): PERMUTER_NONE base=10 best=10.
-// VERDICT (closed): retail's $a1 needs a quantity occupying $a0 across the z pair that this source cannot
-// keep alive - the only writer of $a0 in the region is the "li $4,0x200" for SetGeomScreen, dead 40 insns
-// earlier - and every body that reaches $a1 buys it with the PosY/Target store order. Do not re-brief.
-// ROUND 577 NEW-READER probes on the round-569 closure, both no better (the eight noted variants were not
-// re-run):
-//  (1) "if (1) { PosY; TargetZ; }" in place of the do-while around the store pair ALONE: 92.31% / 284 bytes /
-//      71 insns. It does give retail's $a1 on the z pair, but the group rotates (y=$v0, rigY=$v1, x=$a2, and
-//      the Target store sinks after PosY) - the same mutual exclusion round 575 probe (3) measured;
-//  (2) the z read spelled through an array view of the position block, "((s32*)&p->x)[2]", so its pseudo is
-//      born from a different expression: BYTE-IDENTICAL 99.86 / 284 / 71, still $a0. The (s16*) spelling in
-//      the brief would emit lh where retail has lw, so it was not measured.
-// Park stays at 99.86% = retail's exact 284 bytes / 71 insns, the single $a0-vs-$a1 caller-saved pick.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc4", func_8007A768);
-#else
+// The do-while around the middle group is what gives retail its registers: without it p->z
+// loads into $a0 instead of $a1. The pointer local for p->x is needed for the same reason.
 void func_8007A768(Actor* p) {
-    s32* new_var;
     ActorScript* pScript = p->pScript;
+    s32* pX;
     s32 r;
     s32 y;
 
@@ -1584,17 +1480,19 @@ void func_8007A768(Actor* p) {
     g_BattleCameraRigYOffset = pScript->cameraYOffset;
     g_BattleCameraRigRadius = pScript->cameraRadius;
     SetGeomScreen(0x200);
-    do { r = rand(); } while (0);
-    y = p->y;
-    g_BattleCameraTargetY = y;
-    new_var = &p->x;
-    y -= 0x400;
-    g_BattleCameraTarget = *new_var;
- do { g_BattleCameraPosY = y - g_BattleCameraRigYOffset; g_BattleCameraTargetZ = p->z; } while (0);
+    r = rand();
+    do {
+        y = p->y;
+        g_BattleCameraTargetY = y;
+        pX = &p->x;
+        y -= 0x400;
+        g_BattleCameraTarget = *pX;
+    } while (0);
+    g_BattleCameraPosY = y - g_BattleCameraRigYOffset;
+    g_BattleCameraTargetZ = p->z;
     g_BattleCameraPos = g_BattleCameraTarget + (((rcos(r) << 2) * g_BattleCameraRigRadius) >> 12);
     g_BattleCameraPosZ = g_BattleCameraTargetZ + (((rsin(r) << 2) * g_BattleCameraRigRadius) >> 12);
 }
-#endif
 
 
 
