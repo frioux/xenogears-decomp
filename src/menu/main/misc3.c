@@ -2664,248 +2664,12 @@ u_char func_801CBD90(u_char a0) {
 }
 #endif
 
-
-
-
-
-
-
-
-
-
-
-/* Best attempt: 2936 bytes / 734 insns vs retail's 2960 bytes (objdiff 80.29% -- the
-   fuzzy score went DOWN from 81.46% while 51 fewer lines differ, so judge this one by
-   the byte count and the instruction diff, not the percentage). Frame 0x530 and the
-   saved set (ra, $fp, s0-s7 -- no $s8) now match retail exactly.
-   CLOSED THIS ROUND: the 8-byte frame gap and the $fp mystery. Retail's
-   `addiu $fp,$sp,0x98` right after MenuResetSlotSelection() is a POINTER LOCAL to
-   tempPath (`pTempName = tempPath;`), not a frame pointer: gcc 2.6.0 allocates $fp as
-   an ordinary callee-saved register, so the pointer is live from entry to exit. Retail
-   uses it at exactly the 3 places the temp name is REBUILT (the strcpy+strcat after the
-   prefixes, the two block-loop failure exits that end in the shared .L801CCF00, and the
-   rename before copyDone) and uses `addiu a0,$sp,0x98` at the 6 places that pass
-   tempPath to open/erase -- which is also why retail's open(tempPath,2) exhaust does not
-   cross-jump into .L801CCF00: different arriving register. +32 bytes, +10 insns, one
-   more $fp, 51 fewer differing lines.
-//    The save-COPY routine of the card submenu: it
-//    moves the record of the selected slot
-//    (records[slotRecordIndexes[g_MenuCardSlotOrder[selectedSlot]]]) from the card
-//    the slot lives on to the OTHER card -- read its file a 0x200 block at a time
-//    and write the blocks to that card's D_801C50B8 temp name, then rename it to
-//    prefix+ids. Everything below the first MenuHandleCardSlotInput arm keys off the
-//    DESTINATION card: retail's index is `sltiu` of selectedSlot / MENU_CARD_SLOT_COUNT,
-//    i.e. otherCard = (ownCard == 0), and that value indexes
-//    cardStatus/cardErrorCodes/g_MenuCardSlotTotals/cardSlotCounts and is the
-//    MenuWaitForCardStatusChange and write-arm MenuWaitCardOperationFrames argument,
-//    while the SOURCE-file retries (open(ownPath), read(headerBlock), the block-read
-//    arm) pass ownCard (`lbu a0,0x4E0($sp)` in retail). Those three now pass ownCard
-//    (+0.29%).
-//    FIXED THIS ROUND: the body did not compile at all -- `MenuWaitCardOperationFrames(card)`
-//    kept a name that no longer exists, so the old 81.86% note was measured against a
-//    STALE object. Now six waits with retail's arguments.
-//    FIXED THIS ROUND: the two block-loop failure exits are the ONE shared retail
-//    block `.L801CCF00` = close(fileFd); close(destFd); strcpy(tempPath, ownPath-slot);
-//    strcat(tempPath, D_801C50B8); erase(tempPath); goto copyDone (retail reaches it
-//    from both loops with `j`, i.e. gcc cross-jumped the two copies). Adding the
-//    strcpy/strcat rebuild before erase produced exactly that merge.
-//    Residuals, in order of what is left:
-//    (1) STILL 24 bytes / 23 insns short after the $fp pointer lever. The body is
-//        missing retail's SECOND evaluation of the destination-card test: at 0x310
-//        retail recomputes `lui a0,0x8888; lw v1,0x4F7C(menuUnk2); mult; subu;
-//        sltiu s4,s4,1` where this body reuses the `otherCard` local from the first
-//        arm, so `otherCard` cannot be a named local in the source. Related and
-//        measured on retail's side: ownCard is a WORD local at 0x4E0 stored only in
-//        the two prefix arms (`sw $zero,0x4E0($sp)` / `sw $a3,0x4E0($sp)`), never
-//        from the division, and `ok` lives in $s7 here (`move $s7,$zero`) while this
-//        body spills it to 0x500 ($s7 is free now that $fp has the temp pointer).
-//        That trio -- rename ownCard, drop/spell the second division, get `ok` into
-//        $s7 -- is the next thing to try; the `ok` spill is the bigger one because
-//        it is 6 extra sb/lbu pairs.
-//    (2) SEMANTICS QUESTION in the cardErrorCodes[otherCard] == -2 arm: retail is
-//        `beqz v0` straight off MenuWaitForCardStatusChange, i.e. the
-//        shouldUpdatePosition[0] = 1 block runs when the call returns NON-zero, so
-//        the honest spelling is `!= 0`. That spelling measures 81.46% while `== 0`
-//        (wrong code) measured 82.15%; with 82% of the body still off, do not read
-//        anything into the 0.7%, keep `!= 0`.
-//    (3) MenuIsSlotUsable(0) needs no `andi 0xff` in retail (`bnez v0` straight off
-//        the jal) but the u_char return type of this file's own definition forces
-//        one; the prototype is the thing to test, not the call.
-//    (4) MENU_CARD_PREFIX COPY IS A STRUCT ASSIGNMENT in retail (lw + lh, `sh` for
-//        the 2-byte tail) where `memcpy(&x, &g_MenuCardPathPrefix0, 6)` (the idiom
-//        MenuLoadCardChunk uses) emits a different shape; `ownPrefix =
-//        g_MenuCardPathPrefix0;` gives lw + lw + sw + sw (reads the struct as 8
-//        bytes), so neither spelling is proven here yet.
-//    (5) Every stack offset still differs by the 8-byte frame gap. Retail's array
-//        layout is sp+0x10 otherPath, sp+0x50 ownPath, sp+0x90 a prefix, sp+0x98
-//        tempPath ($fp), sp+0xE0 block, sp+0x2E0 headerBlock, sp+0x4E0 ownCard,
-//        0x4E8 ready, 0x4F0 result, 0x4F8 chunkMissing; finding which local this body
-//        is missing is what closes (1).
-//    Tried: card as the destination index and as the own-card index (2.4% worse),
-//    the read/write arms of the block loop in both orders (retail's read is the
-//    fall-through: +1.4%), a `slot` local for MenuFindFirstValidSlot, the own/other
-//    prefix swap folded out of the arm, the wait-argument assignment above, the
-//    shared-exit rebuild above, `== 0` vs `!= 0` in the -2 arm.
-//    Not tried: a pointer local for the temp path (residual 1), the permuter (81.5%
-//    is far below its floor: structure is still moving), the prefix copy spellings.
-//    Was 757 insns / 2960 bytes retail. */
-// Best attempt: 2992 bytes / 748 insns vs retail's 2960 bytes / 757 insns,
-// objdiff 81.57% (was 80.29% / 2936 / 734). Frame 0x530, the saved set
-// (ra, $fp, s0-s7) and the array layout (otherPath sp+0x10, ownPath sp+0x50,
-// a prefix sp+0x90, tempPath sp+0x98 = $fp, block sp+0xE0, headerBlock sp+0x2E0,
-// ownCard sp+0x4E0, ready 0x4E8, result 0x4F0, chunkMissing 0x4F8) match retail.
-// CLOSED THIS ROUND: retail's SECOND evaluation of the destination-card test
-// (the mult 0x88888889 chain at 0x310). gcc only re-derives it if the source
-// recomputes it, because the 'selectedSlot' load cannot be CSE'd across the
-// MenuLoadWindow2Text/MenuCreateWindow2Strings calls in between. Re-assigning
-//         otherCard = (g_Menu->menuUnk2->selectedSlot / MENU_CARD_SLOT_COUNT) == 0;
-// as the first statement of the third 'if (ok)' block (the own/other prefix one)
-// put retail's second chain back and bought +1.28% / +14 insns.
-// REMAINING RESIDUAL: 'ok' is spilled to sp+0x500 here (six sb/lbu pairs) where
-// retail keeps it in $s7; one value is live in this body that retail does not
-// keep, so the allocator has one fewer callee-saved register (otherCard lands in
-// $s5, retail's in $s4). Everything after that is the same code with registers
-// shifted, so this is one liveness difference, not structure.
-// MEASURED AND REVERTED: otherCard = (... / MENU_CARD_SLOT_COUNT) == 0 at the
-// first site with ownCard = otherCard in the two prefix arms (retail stores the
-// constants 0/1 to sp+0x4E0 in those arms, which only makes sense if ownCard is
-// assigned there, not from the division) -- 81.57% / 2996 / 749, no gain.
-// Earlier measured: the read/write arms of the block loop in both orders (retail's
-// read is the fall-through), a 'slot' local for MenuFindFirstValidSlot, the
-// own/other prefix swap folded out of the arm, '== 0' vs '!= 0' in the -2 arm
-// (the honest '!= 0' spelling stands), the prefix copy as a struct assignment vs
-// memcpy vs a byte copy, the shared-exit rebuild before erase.
-// NOT TRIED: the permuter (81.5% is far below its floor); the exact source of the
-// extra live value above.
-// SUPERSEDED by the PARKED 88.98% note below. 83.71%: retail is 3028 bytes / 757 insns; this body is 2992 / 748, so it is 9 instructions SHORT (the older notes below that say 'retail 2960 bytes' are stale: the stub .s spans 0x76D8..0x82AC = 3028 bytes).
-// Frame 0x530, the saved set (ra,$fp,s0-s7) and every stack slot match retail: otherPath 0x10, ownPath 0x50, readPath 0x58, tempPath 0x98 ($fp = pTempName), otherPrefix 0xD8, block 0xE0, headerBlock 0x2E0, ownCard 0x4E0, ready 0x4E8, result 0x4F0, chunkMissing 0x4F8.
-// RESIDUAL: 'ok' is spilled to 0x500 (6 sb + 6 lbu) where retail keeps it in $s7 (andi $v0,$s7,0xFF), so otherCard lands in $s5 against retail's $s4 and every later register is shifted; that spill alone is +12 bytes, so ~15 instructions are also missing somewhere.
-// CLOSED THIS ROUND (+2.14%): (1) ownCard takes literal 0/1 in the two prefix arms - retail never stores the selectedSlot/10 quotient, the first division is only 'otherCard = (selectedSlot / MENU_CARD_SLOT_COUNT) == 0;'; (2) the prefix copy is memcpy(&x, &g_MenuCardPathPrefixN, 6), this file's own idiom (lw+lh+sw+sh) - a struct assignment reads 8 bytes (lw+lw+sw+sw); (3) u8 block[0x200] must be declared BEFORE u8 headerBlock[0x200]; (4) the arms are spelled 'if (otherCard != 0) {prefix0, ownCard=0} else {prefix1, ownCard=1}' so retail's fall-through is the otherCard!=0 arm; (5) 'repeat = 1;' is the FIRST initialisation, before chunkMissing/ready/result.
-// ALSO SEEN: the tail's chunkMissing test has the opposite polarity in retail (its delay slot holds 0xAC and jumps over the 0x44 line) - flipping those if arms not tried.
-// NOT TRIED: where the 9 missing instructions are; any type or declaration-order change that gets 'ok' into $s7; the permuter (83.7% is below its floor while structure is still moving).
-// PARKED 88.98% (best). Retail 3028 bytes / 757 insns; this body 3008 bytes / 752,
-// so it is 5 instructions SHORT. Frame 0x530, the saved set (ra,$fp,s0-s7) and the
-// stack slots all match retail: otherPath 0x10, ownPath 0x50 (== otherPrefix, proven
-// by format(a0 = sp+0x50) in the -2 arm), pTempName 0x98 ($fp), ownPrefix 0xD8,
-// block 0xE0, headerBlock 0x2E0, ownCard 0x4E0, ready 0x4E8, result 0x4F0,
-// chunkMissing 0x4F8.
-// CLOSED THIS ROUND, 83.71 -> 88.98: (1) the headerBlock write loop's
-// retry-exhaustion does NOT goto copyDone in retail - at 0x7F80 it is close(fileFd),
-// close(destFd), erase(tempPath) and then FALLS THROUGH into
-// MenuSetCellGridPanelState(1) and the block-copy loop, so the source spelling is a
-// bare break (adding retail's 'destFd = 0' there measured 83.44 / 747, worse: that
-// store is an allocator artifact); (2) ownCard is a u8 - retail reads it with
-// 'lbu a0,0x4E0(sp)' where the s32 spelling loads a word and andis (+1.07);
-// (3) retail RE-DERIVES recordIndex at the second strcat (lw 0x4F7C, lw 812, the
-// g_MenuCardSlotOrder load, then 'addu v0,v1,v0' + 'lbu v0,20398(v0)' = the
-// slotRecordIndexes byte at 0x4FAE, then the x*0x5C+0x18 chain), so the source
-// recomputes g_MenuCardSlotOrder[selectedSlot] before the otherPath strcat (+3.87).
-// RESIDUAL 1 (regalloc): ok is spilled to 0x500 (6 sb + 6 lbu) where retail keeps it
-// in $s7; otherCard is $s5 here against retail's $s4, so every later register is
-// shifted. Retail gives i and retry ONE register ($s0: 'ori s0,0,3' in the read arm's
-// bnez delay slot, 'addiu s0,s0,-1' in both retry loops, i read as 'bnez s0'), this
-// body keeps them apart ($s0 = i, $s1 = retry), and that extra callee-saved value is
-// what spills ok. Retail's block write arm has NO retry init at all - its counter
-// starts at i = 1, so retail's write arm retries ONCE. The only source shape that
-// emits that is a missing 'retry = 3' in the write arm, i.e. UB by this body's
-// spelling, so it was not tried.
-// RESIDUAL 2 (5 insns): the final records-clearing loop. Retail keeps a byte offset
-// in a0 and a separate count in v1 ('addu v0,v0,a0; sb zero,88(v0); slti v0,v1,32;
-// bnez; addiu a0,a0,92'), this body indexes ('addiu s0,s0,1; addu v0,v0,v1'). Retail
-// strength-reduces the index to an offset, so its source likely walks a records
-// pointer (records[i].unk58 with i used elsewhere in the same iteration) while this
-// body only has the i form - untried direction.
-// ALSO SEEN: retail's tail chunkMissing test is NOT reversed. Retail tests fd != 0
-// first (0x80B4) and only then does 'lbu 0x4F8 / bnez' (0x80EC); this body already
-// has that shape, so the older note claiming the opposite polarity is stale, and the
-// 'li a0,0xac' / 'li a0,0x5c' line differences are only operand placement.
-// Earlier measured and reverted: the read/write arms in both orders (retail's read is
-// the fall-through), a 'slot' local for MenuFindFirstValidSlot, the own/other prefix
-// swap folded out of the arm, a struct assignment (reads 8 bytes) vs memcpy vs a byte
-// copy for the 6-byte prefix, '== 0' vs '!= 0' in the -2 arm, otherCard from the
-// division at the first site.
-// NOT TRIED: walking records by pointer in the final loop (residual 2), the permuter
-// (752 of retail's 757 instructions, so structure is still open).
-// PARKED 89.80% (best; REDO-lane re-measure). Retail 3028 bytes / 757 insns; this body
-// 3012 bytes / 753, so 4 instructions and 8 frame bytes (0x530 vs 0x528) SHORT - the
-// frame gap says retail owns one more stack local (its saves start at 0x508, ours at
-// 0x500), which is also where the missing instructions probably live.
-// CLOSED THIS ROUND, 88.98 -> 89.80 (+0.82):
-// (1) the final records-clearing loop uses its own local (record), not the function's
-// i: retail keeps i in a VOLATILE register there (v1) with a separate byte offset in
-// a0 ('addiu v1,v1,1 / addu v0,v0,a0 / sb zero,88(v0) / slti v0,v1,32 / addiu a0,a0,92'),
-// and only a variable whose live range is confined to that loop gets one - with the
-// shared i gcc kept i in $s0 and swapped the two roles (+0.67).  The loop is now
-// INSTRUCTION-IDENTICAL to retail.
-// (2) the headerBlock write-retry exhaustion does have retail's 'destFd = 0'
-// (0x7F90 'addu s2,zero,zero'): close(fileFd); close(destFd); destFd = 0;
-// erase(tempPath); break; (+0.15, 753 insns).
-// MEASURED AND REVERTED this round: ownCard as s32 ('sw' stores like retail at 0x4E0,
-// and 755 insns - closer to retail's 757) measures 88.79: the word store matches
-// retail's two 'sw' but the extra callee-saved/liveness reshuffles the whole register
-// assignment and loses more than the store wins.  ownCard stays u8.
-// RESIDUAL (all of it one register-assignment permutation, no structural diff left):
-// retail {s1 fd, s2 destFd, s3 offset, s4 otherCard, s5 0x200, s6 fileFd, s7 ok,
-// s8 pTempName}; this body {s1 destFd, s2 fd, s3 offset, s4 fileFd, s5 otherCard,
-// s6 0x200, s7 pTempName, s8 ok} - i.e. allocation priority puts destFd above fd,
-// fileFd above otherCard and pTempName above ok.  Register REUSE inside the first
-// arm (textCreateId/dupTextId in s1/s2, then fd/destFd in the same pair) is why the
-// textual diff overstates the mismatch.
-// Two other real (non-register) differences left: (a) gcc hoists &tempPath into s3
-// for the three tempPath uses ('addiu s3,sp,152' + 'move a0,s3' where retail re-forms
-// 'addiu a0,sp,0x98' each time, +1 insn); (b) the prefix copy reaches
-// g_MenuCardPathPrefix0 + 4 where retail names D_801C50AC (relocation only, same
-// bytes - the same accepted difference as MenuEnumerateCardSaveFiles above).
-// PARKED 89.80% (best; re-measured this lane). Retail 3028 bytes / 757 insns; this
-// body 3012 bytes / 753. Frame 0x528 vs retail 0x530.
-// NEW THIS LANE (each measured, then reverted; the numbers are the value here):
-// (1) ownCard as s32 DOES reproduce retail's two word stores at 0x4E0 ('sw zero' /
-//     'sw a3'), but all three reads then come out 'lw a3,1248(sp)' where retail has
-//     'lbu a0,1248(sp)'. That variant is 3024 bytes / 756 insns (2 closer than this
-//     body on BOTH counts) yet objdiff 88.73, i.e. 1.07 BELOW this body, because the
-//     extra callee-saved liveness reshuffles the whole permutation. So retail's
-//     object has a WORD store and BYTE loads on the same slot 0x4E0: 'u8 ownCard'
-//     cannot give the 'sw' and 's32 ownCard' cannot give the 'lbu'. Neither
-//     declaration is the original one - that is the real open question here.
-// (2) retail's 'blez $v0' at 0x7B60 (cardSlotCounts guard) against this body's
-//     'beqz' is NOT reachable by casting: 'if ((s32)...->cardSlotCounts[otherCard] > 0)'
-//     is folded away by cc1 and yields a byte-identical object (same 446 diff lines,
-//     same 89.80); an s8 cast would emit 'lb', not retail's 'lbu'.
-// (3) THE FRAME GAP IS A DEAD SLOT, not a live buffer. Retail's four byte locals sit
-//     8 bytes apart at 0x4E0/0x4E8/0x4F0/0x4F8, so its save area starting at 0x508
-//     means one more 8-byte slot at 0x500 than this body has - and nothing in retail
-//     touches 0x500 at all ('grep 0x500($sp)' on the stub .s: no hits). The fifth byte
-//     local is DEAD in the final code. Do not chase it by spilling 'ok' to 0x500: the
-//     83.71% note above did exactly that and lost $s7, where retail keeps ok.
-// (4) LEAD EXAMINED AND KILLED: this body emits a SECOND 'lui/lw g_Menu' (3 insns)
-//     before the duplicate-record loop where retail reuses the value it loaded at
-//     0x7B40 for the guard - a CSE miss on our side. It is NOT a cached-pointer
-//     opportunity: retail RELOADS g_Menu on the loop back-edge (0x7BDC, after the
-//     strcmp), so the source has no 'Menu *pMenu = g_Menu;' local there and that
-//     spelling was not worth a run.
-// NEW THIS LANE (each measured, then reverted):
-// (5) 's32 ownCard' -> 3024 bytes / 756 insns, objdiff 88.73. The word stores at 0x4E0
-//     DO appear ('sw $0' / 'sw $7'), but the three call-site reads then take TWO
-//     instructions, 'lw $7,1248($sp)' plus 'andi $4,$7,0xFF' in the jal delay slot,
-//     never retail's single 'lbu $a0'. gcc narrows a load to lbu only when the memory
-//     reference is already QImode: cc1_probe with 'void h(int *p) { g(*p); }' and
-//     g(u_char) gives 'lbu $4,0($4)' under 2.6.0, 2.7.2 and cdk, so the narrowing
-//     exists - it just cannot fire for an int-typed variable. That leaves retail's
-//     'sw' store plus 'lbu' load on ONE slot as two variables sharing slot 0x4E0
-//     (a dead word one plus the byte ownCard), which no C spelling reproduces.
-// (6) PRESET SCREENED AND DEAD: under gcc-2.7.2-psx the unit's matched functions do
-//     not hold (MenuEnumerateCardSaveFiles 92.23, MenuLoadCardChunk 99.82,
-//     MenuHandleCardSlotInput 99.89, MenuBuildSaveTitleSlotNumber 99.89) and this body
-//     scores 89.35 there against 88.73 on 2.6.0, so the preset is not the answer.
-// PARKED 89.80% (best; re-measured this lane). Retail 3028 bytes / 757 insns; this body 3012 / 753.
-// ROUND 757 redo lane: un-parked, re-measured 89.80% / 3012 bytes / 753 insns (retail 3028 / 757); unchanged. Two NEW readings from an opcode-normalised LCS diff of the two dumps (registers and immediates folded), both in the same allocator class as (5): (a) at the strcmp de-dup loop's guard retail has 'blez v0' where this body has 'beq v0,zero' - retail's C compared that u_char count as '> 0' in a shape gcc 2.6.0 did NOT fold to != 0, so the comparison is spelled differently from ours (one instruction either way, no size effect); (b) the 4 missing instructions are the same frame-address-vs-register family as func_801CB184: retail re-forms 'addiu a0,sp,80' at each call site (O501/O515/O519) and this body hoists that stack buffer's address into $s3 and 'move a0,s3's it, which is what shifts the whole callee-saved map by one ($s4/$s5 and $s7/$s8 mirrored throughout, retail's sp+152 in $s8 vs this body's $s7).
-// ROUND 772 park lane (89.80%, re-measured: 3012 bytes / 753 insns vs retail 3028 / 757, 446 differing rows; the note block above this line is the accumulated history - read it first, (1)-(6) are all still dead).
-// THE 8-BYTE FRAME GAP IS NOW CLOSED AS A QUESTION: levers.md j-the-frame-and-the-slot-offsets (round 414) says that when the real spills already sit on retail's offsets and only the frame is short, the missing bytes are a pseudo that alter_reg gave a slot and reload then rematerialised - 'no declaration closes it'. This body is exactly that case: ready/result/chunkMissing sit at retail's 0x4E8/0x4F0/0x4F8 and the frame is 0x528 where retail has 0x530 with all ten saves 8 low. MEASURED this lane: a dead 'u8 unusedFrame[8];' declared straight after 'headerBlock' (levers j-an-unused-local-array-is / round 445's XenoMenu260 win) DOES buy retail's exact 0x530 frame, its ten save offsets at 0x508..0x52C and costs no instruction - 3012 bytes / 753 insns / 426 differing rows - but it lands BELOW the spills and pushes ready/result/chunkMissing to 0x4F0/0x4F8/0x500, i.e. it trades 20 prologue/epilogue rows for three wrong local slots and reads 89.82% against 89.80%. Reverted: retail's 8 bytes are a FIFTH spilled pseudo (a value live across calls whose reload rematerialised), so the missing value is the cause of both the frame gap and part of the instruction gap, not the frame itself. Do not re-try the dead array, and do not try it in a nested block - expand-time objects always take the lowest free slot, below every spill.
-// THE 4 MISSING INSTRUCTIONS are the same family as this unit's own func_801CB184 (levers.md round 723, XenoMenu260): an sp-relative address that retail re-forms per site ('addiu a0,sp,0x98' in three jal delay slots at 0x7E40/0x7EEC/0x7F94, and 'addiu a0,sp,0x58' at 0x7DA4/0x7DDC) is an allocno gcc 2.6.0 keeps in a callee-saved register here. Retail holds BOTH spellings' worth: $fp = sp+0x98 for the 'pTempName' uses (strcpy/strcat/erase/rename) AND the raw re-forms for the 'tempPath' uses (open/erase), so the source already has the two-spelling split this body has - the extra register is not a missing local, it is the allocator refusing the re-form. That is why every 'ok'-to-0x500 or ownCard-as-s32 attempt (items (3) and (5) above) moved the saved map instead of closing the gap.
-// Remaining untried directions for a later lane: (a) find the FIFTH live-across-calls value retail keeps (a rematerialisable one - an address); it would fix the frame, the ten save offsets and possibly the register map in one edit, and the place to look is the de-dup/record region where retail keeps g_Menu in a register across loop iterations (0x7B40/0x7BDC) while this body re-loads it (2 extra insns, the offsetting CSE miss); (b) the 'blez' vs 'beq v0,zero' guard at 0x7B60 says that u_char count was compared as '> 0', one instruction either way.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CC6D8);
-#else
+// The card submenu's save-copy routine: copies the selected slot's file to the
+// other card a 0x200 block at a time under D_801C50B8's temp name, then renames it.
+// The DESTINATION card is otherCard = (selected card == 0); fd doubles as the
+// success flag. ownCard is a two-word array because retail stores it with `sw` and
+// reads it with `lbu`. The `copyFailed` block sits after the reopen loop because
+// that is where retail lays it out.
 u_char func_801CC6D8(void) {
     char otherPath[0x40];
     MenuCardPrefix otherPrefix;
@@ -2914,7 +2678,7 @@ u_char func_801CC6D8(void) {
     MenuCardPrefix ownPrefix;
     u8 block[0x200];
     u8 headerBlock[0x200];
-    u8 ownCard;
+    s32 ownCard[2];
     s32 otherCard;
     u_char ready;
     u_char result;
@@ -2935,9 +2699,9 @@ u_char func_801CC6D8(void) {
     char *pTempName;
     s32 record;
 
-    repeat = 1;
     chunkMissing = 0;
     ready = 1;
+    repeat = 1;
     result = 0;
     MenuResetSlotSelection();
     pTempName = tempPath;
@@ -2998,10 +2762,10 @@ u_char func_801CC6D8(void) {
                 if (ok) {
                     if (g_MenuCardSlotTotals[otherCard] >= MENU_CARD_SLOT_COUNT) {
                         g_MenuCardSlotTotals[otherCard] = 0;
-                        ok = 0;
-                        repeat = 0;
                         g_Menu->pManager->shouldRenderCursors = 0;
                         MenuLoadWindow2Text(0xAC, MENU_WINDOW_TEXT_NONE, 0);
+                        ok = 0;
+                        repeat = 0;
                     }
                 }
             }
@@ -3010,37 +2774,34 @@ u_char func_801CC6D8(void) {
                 if (otherCard != 0) {
                     memcpy(&ownPrefix, &g_MenuCardPathPrefix0, 6);
                     memcpy(&otherPrefix, &g_MenuCardPathPrefix1, 6);
-                    ownCard = 0;
+                    ownCard[0] = 0;
                 } else {
                     memcpy(&ownPrefix, &g_MenuCardPathPrefix1, 6);
                     memcpy(&otherPrefix, &g_MenuCardPathPrefix0, 6);
-                    ownCard = 1;
+                    ownCard[0] = 1;
                 }
                 if (g_Menu->menuUnk2->cardErrorCodes[otherCard] == -2) {
                     if (MenuWaitForCardStatusChange(otherCard) != 0) {
+                        MenuCreateWindow2Strings(0x26);
+                        if (format((char*)&otherPrefix) != 0) {
+                            MenuFreeWindow2Strings();
+                            MenuLoadWindow2Text(0x5C, MENU_WINDOW_TEXT_NONE, 0);
+                        } else {
+                            MenuFreeWindow2Strings();
+                            ok = 0;
+                        }
+                    } else {
                         g_Menu->pCursors->shouldUpdatePosition[0] = 1;
                         break;
                     }
-                    MenuCreateWindow2Strings(0x26);
-                    if (format((char*)&otherPrefix) != 0) {
-                        MenuFreeWindow2Strings();
-                        MenuLoadWindow2Text(0x5C, MENU_WINDOW_TEXT_NONE, 0);
-                    } else {
-                        MenuFreeWindow2Strings();
-                        ok = 0;
-                    }
                 }
                 if (ok) {
-                    i = 0;
-                    if (g_Menu->menuUnk2->cardSlotCounts[otherCard] > 0) {
-                        do {
+                    for (i = 0; i < g_Menu->menuUnk2->cardSlotCounts[otherCard]; i++) {
                             if (strcmp(g_Menu->menuUnk2->records[g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]]].ids,
                                     g_Menu->menuUnk2->records[otherCard * MENU_CARD_RECORD_COUNT + i].ids) == 0) {
                                 i = MENU_SLOT_NONE;
                                 break;
                             }
-                            i++;
-                        } while (i < g_Menu->menuUnk2->cardSlotCounts[otherCard]);
                     }
                     if (i == MENU_SLOT_NONE) {
                         MenuLoadWindow2Text(dupTextId, MENU_WINDOW_TEXT_NONE, 0);
@@ -3070,7 +2831,7 @@ u_char func_801CC6D8(void) {
                         fd = open(ownPath, 1);
                         if (fd == -1) {
                             fd = 0;
-                            MenuWaitCardOperationFrames(ownCard);
+                            MenuWaitCardOperationFrames(ownCard[0]);
                         }
                         if (fd != 0) {
                             break;
@@ -3084,9 +2845,9 @@ u_char func_801CC6D8(void) {
                         fileFd = fd;
                         retry = 3;
                         while (1) {
-                            if (read(fileFd, headerBlock, 0x200) == -1) {
+                            if (read(fd, headerBlock, 0x200) == -1) {
                                 fd = 0;
-                                MenuWaitCardOperationFrames(ownCard);
+                                MenuWaitCardOperationFrames(ownCard[0]);
                             }
                             if (fd != 0) {
                                 break;
@@ -3128,13 +2889,22 @@ u_char func_801CC6D8(void) {
                                 }
                                 retry--;
                                 if (retry == 0) {
-                                    close(fileFd);
-                                    erase(tempPath);
-                                    goto copyDone;
+                                    break;
                                 }
                             }
+                            if (fd == 0) {
+                                close(fileFd);
+                                erase(tempPath);
+                                goto copyDone;
+                            copyFailed:
+                                close(fileFd);
+                                close(destFd);
+                                strcpy(pTempName, (char*)&otherPrefix);
+                                strcat(pTempName, D_801C50B8);
+                                erase(pTempName);
+                                goto copyDone;
+                            }
                             retry = 3;
-                            offset = 0x200;
                             while (1) {
                                 if (write(destFd, headerBlock, 0x200) == -1) {
                                     fd = 0;
@@ -3152,29 +2922,28 @@ u_char func_801CC6D8(void) {
                                     break;
                                 }
                             }
-                            MenuSetCellGridPanelState(1);
+                            offset = 0x200;
                             i = 0;
+                            MenuSetCellGridPanelState(1);
                             while (1) {
                                 MenuRenderFrame();
                                 if (!i) {
                                     retry = 3;
                                     while (1) {
-                                        if (read(fileFd, block, 0x200) != 0x200) {
+                                        if (read(fd, block, 0x200) != 0x200) {
                                             fd = 0;
-                                            MenuWaitCardOperationFrames(ownCard);
+                                            MenuWaitCardOperationFrames(ownCard[0]);
                                         }
                                         if (fd != 0) {
                                             break;
                                         }
                                         retry--;
                                         if (retry == 0) {
-                                            close(fileFd);
-                                            close(destFd);
-                                            strcpy(pTempName, (char*)&otherPrefix);
-                                            strcat(pTempName, D_801C50B8);
-                                            erase(pTempName);
-                                            goto copyDone;
+                                            break;
                                         }
+                                    }
+                                    if (fd == 0) {
+                                        goto copyFailed;
                                     }
                                     i = 1;
                                 } else {
@@ -3189,23 +2958,21 @@ u_char func_801CC6D8(void) {
                                         }
                                         retry--;
                                         if (retry == 0) {
-                                            close(fileFd);
-                                            close(destFd);
-                                            strcpy(pTempName, (char*)&otherPrefix);
-                                            strcat(pTempName, D_801C50B8);
-                                            erase(pTempName);
-                                            goto copyDone;
+                                            break;
                                         }
                                     }
+                                    if (fd == 0) {
+                                        goto copyFailed;
+                                    }
+                                    i = 0;
                                     offset += 0x200;
                                     if (offset >= (headerBlock[3] << 13)) {
                                         break;
                                     }
-                                    i = 0;
                                 }
                             }
                             close(destFd);
-                            close(fileFd);
+                            close(fd);
                             strcpy(pTempName, (char*)&otherPrefix);
                             strcat(pTempName, D_801C50B8);
                             rename(pTempName, otherPath);
@@ -3221,13 +2988,14 @@ u_char func_801CC6D8(void) {
                     g_Menu->soundEffectsEnabled = 1;
                     MenuPlaySoundEffect(0x34);
                     g_Menu->soundEffectsEnabled = 0;
-                    textId = 0x5C;
-                } else if (chunkMissing) {
-                    textId = 0xAC;
+                    MenuLoadWindow2Text(0x5C, MENU_WINDOW_TEXT_NONE, 0);
                 } else {
-                    textId = 0x44;
+                    textId = 0xAC;
+                    if (!chunkMissing) {
+                        textId = 0x44;
+                    }
+                    MenuLoadWindow2Text(textId, MENU_WINDOW_TEXT_NONE, 0);
                 }
-                MenuLoadWindow2Text(textId, MENU_WINDOW_TEXT_NONE, 0);
                 MenuSetCellGridPanelState(0);
                 g_Menu->menuUnk2->cardPollMode = 2;
                 while (g_Menu->cardCheckTimer != 1) {
@@ -3242,8 +3010,7 @@ u_char func_801CC6D8(void) {
                 g_Menu->menuUnk2->cardEnumerated[1] = 0;
                 g_MenuCardSaveListStale = 1;
             }
-        updateCursor:
-            g_Menu->pCursors->shouldUpdatePosition[0] = 1;
+                    g_Menu->pCursors->shouldUpdatePosition[0] = 1;
             g_Menu->soundEffectsEnabled = 1;
         case 2:
             repeat = 0;
@@ -3254,6 +3021,5 @@ u_char func_801CC6D8(void) {
     g_Menu->unk334 = 1;
     return result;
 }
-#endif
 
 
