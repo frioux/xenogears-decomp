@@ -2629,23 +2629,11 @@ extern void SpriteSetCallback(SpriteData* pSpriteData, u_int (*pCallback)(Sprite
 extern void SpriteReallocFramesData(SpriteData* pSpriteData, s32 size);
 extern void func_8001F5BC(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, s32* pOutY, s32* pOutZ);
 
-// 96.21% (1784 bytes vs 1776) with g_FieldActors as a plain struct member and the one-statement
-// do-while removed. The body was shaped around the volatile declaration: with a `FieldActor*
-// volatile` alias of g_FieldActors the previous body measured 99.39% at retail's size. The unit is
-// -G0; -G8 was not better here (95.59%). Known residual from earlier rounds: texX/texY take
-// mirrored saved registers (retail s0/s5 the other way round).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_80076AC0);
-#else
 void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind, s32 clutIndex, s32 spriteVariant,
                    s32 skipAnimTick) {
-    s32 clutY;
-    FieldActor* pActor;
-    FieldActor* pTailActor;
+    s32 vramY;
     ActorData* pActorData;
     SpriteData* pSpriteData;
-    s32 actorOffset;
-    u16 texY;
     u16 texX;
     s32 frameWidth;
     s32 frameHeight;
@@ -2653,68 +2641,51 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
 
     HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
 
-    actorOffset = actorIndex * (s32)sizeof(FieldActor);
-
     g_FieldActors[actorIndex].pActorData->spriteId = spriteId;
-     
 
     g_FieldActors[actorIndex].pActorData->spriteSource = spriteVariant;
-     
 
     pActorData = g_FieldActors[actorIndex].pActorData;
     pActorData->flags134 = (pActorData->flags134 & ~0xF) | (clutIndex & 0xF);
-     
 
     pActorData = g_FieldActors[actorIndex].pActorData;
     pActorData->flags130 = (pActorData->flags130 & 0xCFFFFFFF) | ((modelKind & 3) << 28);
-     
 
     pActorData = g_FieldActors[actorIndex].pActorData;
     pActorData->flags134 = (pActorData->flags134 & ~0x10) | ((skipAnimTick & 1) << 4);
-     
 
     if (modelKind == 0) {
-        texY = g_FieldSpritePlacements[spriteId].texY;
+        vramY = g_FieldSpritePlacements[spriteId].texY;
         texX = g_FieldSpritePlacements[spriteId].texX;
         if (clutIndex == 0) {
-            FieldActor* pSlot = (FieldActor*)(actorOffset + (u32)g_FieldActors);
-            if (pSlot->spriteFlags & 1) {
-                SpriteDestroy(pSlot->pSpriteData);
+            if (g_FieldActors[actorIndex].spriteFlags & 1) {
+                SpriteDestroy(g_FieldActors[actorIndex].pSpriteData);
             }
-            pSpriteData = SpriteAllocFromAnimFile(pAnimFile, 0x100, (s16)(spriteId + 0x1E0), texX, texY, 0x40);
-            {
-                FieldActor* pStore = (FieldActor*)(actorOffset + (u32)g_FieldActors);
-                pStore->pSpriteData = pSpriteData;
-            }
+            pSpriteData = SpriteAllocFromAnimFile(pAnimFile, 0x100, (s16)(spriteId + 0x1E0), texX, vramY, 0x40);
+            g_FieldActors[actorIndex].pSpriteData = pSpriteData;
         } else {
-            FieldActor* pSlot = (FieldActor*)(actorOffset + (u32)g_FieldActors);
-            if (pSlot->spriteFlags & 1) {
-                SpriteDestroy(pSlot->pSpriteData);
+            if (g_FieldActors[actorIndex].spriteFlags & 1) {
+                SpriteDestroy(g_FieldActors[actorIndex].pSpriteData);
             }
             pSpriteData = SpriteAllocFromAnimFileWithClut(pAnimFile, clutIndex * 0x10 + 0x100, (s16)(spriteId + 0x1E0),
-                                                          texX, texY, 0x40, clutIndex);
-            {
-                FieldActor* pStore = (FieldActor*)(actorOffset + (u32)g_FieldActors);
-                pStore->pSpriteData = pSpriteData;
-            }
+                                                          texX, vramY, 0x40, clutIndex);
+            g_FieldActors[actorIndex].pSpriteData = pSpriteData;
         }
     } else {
-        FieldActor* pSlot = (FieldActor*)(actorOffset + (u32)g_FieldActors);
-        if (pSlot->spriteFlags & 1) {
-            SpriteDestroy(pSlot->pSpriteData);
+        if (g_FieldActors[actorIndex].spriteFlags & 1) {
+            SpriteDestroy(g_FieldActors[actorIndex].pSpriteData);
         }
         if (modelKind == 1) {
-            clutY = spriteId * 0x40 + 0x100;
-            pSpriteData = SpriteAllocFromAnimFile(pAnimFile, 0x100, (s16)(spriteId + 0xE0), 0x280,
-                                                  (s16)clutY, 8);
+            vramY = spriteId * 0x40 + 0x100;
+            pSpriteData = SpriteAllocFromAnimFile(pAnimFile, 0x100, (s16)(spriteId + 0xE0), 0x280, (s16)vramY, 8);
+            g_FieldActors[actorIndex].pSpriteData = pSpriteData;
+            SpriteReallocFramesData(pSpriteData, 0x20);
         } else {
-            clutY = spriteId * 0x40 + 0x100;
-            pSpriteData = SpriteAllocFromAnimFile(pAnimFile, 0x100, (s16)(spriteId + 0xE3), 0x2A0,
-                                                  (s16)clutY, 8);
+            vramY = spriteId * 0x40 + 0x100;
+            pSpriteData = SpriteAllocFromAnimFile(pAnimFile, 0x100, (s16)(spriteId + 0xE3), 0x2A0, (s16)vramY, 8);
+            g_FieldActors[actorIndex].pSpriteData = pSpriteData;
+            SpriteReallocFramesData(pSpriteData, 0x20);
         }
-        pActor = (FieldActor*)(actorOffset + (u32)g_FieldActors);
-        pActor->pSpriteData = pSpriteData;
-        SpriteReallocFramesData(pSpriteData, 0x20);
     }
 
     g_FieldActors[actorIndex].spriteFlags |= 1;
@@ -2726,11 +2697,8 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
 
     if (g_GamePartySkinsInitialized == 0) {
         pSpriteData->position.x = g_FieldActors[actorIndex].pActorData->position.vx;
-         
         pSpriteData->position.y = g_FieldActors[actorIndex].pActorData->position.vy;
-         
         pSpriteData->position.z = g_FieldActors[actorIndex].pActorData->position.vz;
-         
         pSpriteData->groundY = g_FieldActors[actorIndex].transformMatrix.t[1];
         pSpriteData->step.y = 0;
         pSpriteData->step.x = 0;
@@ -2760,67 +2728,26 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
         TimerWorkListUpdate();
         if (*(u_short*)&((SpriteDataI3*)pSpriteData->field_0x7C)->field_0xC == 0xFF) {
             g_FieldActors[actorIndex].pActorData->animationOverride = 0xFF;
-             
             g_FieldActors[actorIndex].pActorData->flags |= 0x1000000;
-             
             pSpriteData->position.x = g_FieldActors[actorIndex].pActorData->position.vx;
-             
             pSpriteData->position.y = g_FieldActors[actorIndex].pActorData->position.vy;
-             
             pSpriteData->position.z = g_FieldActors[actorIndex].pActorData->position.vz;
         }
     }
 
-    {
-        s32 tailOffset = actorIndex * (s32)sizeof(FieldActor);
-        FieldActor* pSlot = (FieldActor*)(tailOffset + (u32)g_FieldActors);
-        pSlot->transformMatrix.t[0] = ((s16*)&pSlot->pActorData->position)[1];
-        pSlot->childMatrix.t[0] = pSlot->transformMatrix.t[0];
-    }
-     
-    {
-        s32 tailOffset = actorIndex * (s32)sizeof(FieldActor);
-        FieldActor* pSlot = (FieldActor*)(tailOffset + (u32)g_FieldActors);
-        pSlot->transformMatrix.t[1] = ((s16*)&pSlot->pActorData->position)[3];
-        pSlot->childMatrix.t[1] = pSlot->transformMatrix.t[1];
-    }
-     
-    {
-        s32 tailOffset = actorIndex * (s32)sizeof(FieldActor);
-        FieldActor* pSlot = (FieldActor*)(tailOffset + (u32)g_FieldActors);
-        pSlot->transformMatrix.t[2] = ((s16*)&pSlot->pActorData->position)[5];
-        pSlot->childMatrix.t[2] = pSlot->transformMatrix.t[2];
-    }
-     
+    g_FieldActors[actorIndex].childMatrix.t[0] = g_FieldActors[actorIndex].transformMatrix.t[0] =
+        ((s16*)&g_FieldActors[actorIndex].pActorData->position)[1];
+    g_FieldActors[actorIndex].childMatrix.t[1] = g_FieldActors[actorIndex].transformMatrix.t[1] =
+        ((s16*)&g_FieldActors[actorIndex].pActorData->position)[3];
+    g_FieldActors[actorIndex].childMatrix.t[2] = g_FieldActors[actorIndex].transformMatrix.t[2] =
+        ((s16*)&g_FieldActors[actorIndex].pActorData->position)[5];
     pSpriteData->groundY = g_FieldActors[actorIndex].transformMatrix.t[1];
-     
     pSpriteData->position.x = g_FieldActors[actorIndex].pActorData->position.vx;
-     
     pSpriteData->position.y = g_FieldActors[actorIndex].pActorData->position.vy;
-     
     pSpriteData->position.z = g_FieldActors[actorIndex].pActorData->position.vz;
 
     g_FieldScriptSpritesBuilt++;
 }
-#endif
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 void FieldSetHalfwordFlag8000(u_int* pPrim, int size) {
     int i = size / 2;
