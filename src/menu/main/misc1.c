@@ -446,19 +446,14 @@ void MenuOverlayMain(void) {
     MenuFinalizeMenuData();
 }
 
-// 98.62%, exact size (125 insns). Only residual is a callee-saved rotation: retail pBuffer=s0, i=s1,
-// lineCount=s2; ours i=s0, lineCount=s1, pBuffer=s2. Separate counters for the init loops,
-// declaration order, plain lineCount--, pointer spellings and a 4 minute permuter run do not move it.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc1", func_801C6400);
-#else
+// Resets the memory card slot state and copies line fieldScriptMemory[0] of the text file into
+// the save title suffix.
 void func_801C6400(void) {
+    u8* pFile;
     u8* pBuffer;
     s32 i;
     s32 j;
     u16 lineCount;
-    s32 lineCountDelta;
-    u8* p;
     MenuUnk2* pInfo;
 
     for (i = 0; i < 2; i++) {
@@ -474,31 +469,24 @@ void func_801C6400(void) {
     lineCount = g_GameState.fieldScriptMemory[0];
     i = 0;
     ArchiveSetIndex(0x10, 1);
-    pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(1), 1);
-    ArchiveReadFileToBuffer(1, pBuffer, 0, 0x80);
+    pFile = HeapAlloc(ArchiveDecodeAlignedSize(1), 1);
+    ArchiveReadFileToBuffer(1, pFile, 0, 0x80);
     ArchiveCdDataSync(0);
-    if (lineCount != 0) {
-        lineCountDelta = 0xFFFF;
-        for (;;) {
+    pBuffer = pFile;
+    for (; lineCount != 0; lineCount--) {
+        while (1) {
             if (pBuffer[i] >= 0x80) {
-                i += 2;
-                continue;
-            }
-            if (pBuffer[i] != '\n') {
+                i += 2; // two-byte character
+            } else if (pBuffer[i] != '\n') {
                 i++;
-                continue;
+            } else {
+                i++;
+                break;
             }
-            lineCount += lineCountDelta;
-            i++;
-            if (lineCount != 0) {
-                continue;
-            }
-            break;
         }
     }
-    p = &pBuffer[i];
-    for (j = 0; j < 0x1E; j++) {
-        g_Menu->menuUnk2->saveTitleSuffix[j] = p[j];
+    for (j = 0; j < 0x1E; j++, i++) {
+        g_Menu->menuUnk2->saveTitleSuffix[j] = pBuffer[i];
     }
     pInfo = g_Menu->menuUnk2;
     pInfo->saveTitleSuffix[0x1F] = 0;
@@ -506,7 +494,6 @@ void func_801C6400(void) {
     ArchiveSetIndex(0x10, 0);
     HeapFree(pBuffer);
 }
-#endif
 
 #define FIELD_TEX_COUNT(_i) ((_i) * 6) + 0
 #define FIELD_TEX_PAGE(_i)  ((_i) * 6) + 1
