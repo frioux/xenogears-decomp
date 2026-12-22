@@ -905,91 +905,6 @@ s32 WorldMapInitActorSlotTimer40(s32 index) {
     p->scaleStep = 0;
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
-// 91.20%, 1584 bytes; retail is 1588 (396 vs 397 insns). Two source-order fixes this
-//    round took this from 85.84 to 91.20, and both corrections also invalidate part of the
-//    older note below:
-//    (1) cases 4 and 5 do 'p->stateTimer = p->stateTimer - 1;' BEFORE the
-//        WorldMapBuildPathFrame call, not after it. Retail's sh lands in that call's delay
-//        slot and its rand() delay slot is a bare nop; the previous body kept the RMW after
-//        the call, which is why its whole entry block came out one instruction short.
-//    (2) the two jitter stores must not be volatile-qualified stores: write
-//        '*(u16 *)(pScratch + 0xA0) = rand() % 12 - 6;' with volatile kept on the four
-//        READS only. With a volatile store reorg refuses to put it in the second rand()'s
-//        delay slot and emits 'sh; jal rand; nop' - one extra instruction per arm, 1592
-//        bytes (and 1596 with the timer fix alone).
-//    (3) the s32 'jitter' local the old note relied on is unnecessary: the plain statement
-//        order (store 0xA0, store 0xA2, then the four +=) is byte-identical to the local
-//        version (91.20 / 1584 / 187 differing lines either way), so the body below is the
-//        plain one.
-//    THE RESIDUAL, exactly -1 instruction. Retail leaves a load-delay nop in front of both
-//        tails' 'bgtz' ('lh v0,34(s2); nop; bgtz v0') and its sched2 pairs the four loads
-//        ('lhu v1,0(s0); lhu a1,0xA0(s3); lui a0; lhu a0; lhu a2,0xA0(s3); addu; addu;
-//        sh v1,0(s0)'). This body's schedule instead fills both branch slots (addu, lui at,
-//        sh) and leaves ONE unfilled load delay ('lhu a0,160(s3); nop'), so it ends up one
-//        instruction short with the two tails' registers rotated. Both halves are
-//        sched1+sched2 output on an identical statement stream; round 583 measured that
-//        disabling either scheduler drops the body to 86.07 / 73.40 / 63.15 percent.
-//    Measured dead this round: the volatile store (1592), the s32 jitter local (identical),
-//    and the timer RMW after the call (the 85.84 body).
-// best 97.83%, 1588 bytes = retail's exact size, 397 insns (2 displaced instructions).
-//    ROUND 664 SOLVED THE ARRANGEMENT: the two arms' four volatile read-modify-writes want a
-//    do{}while(0) BLOCK AROUND ONLY THE LAST TWO STATEMENTS (case 4: D_8009BD42 + D_8009BD4A;
-//    case 5: all four in ONE block). 91.20 -> 97.83 and the byte count reaches retail's 1588,
-//    because the barrier stops sched2 folding the block's loads into the rand() modulo chain
-//    above it. Measured on the same body: all four statements plain 94.58 / 150 differing lines
-//    (case-4 pair 2 lands after the 0xA2 store), one block around all four in case 4 too 93.36,
-//    block around the FIRST pair in case 4 instead 92.01, and in case 5 a block around only its
-//    last two 96.77. What is left is TWO displaced instructions, both a reorg load-slot fill:
-//    case 4's second `lhu a0,0xA2(s3)` sits after `lhu v1,D_8009BD4A` where retail puts it
-//    before `lui v1`, and case 5's second `lhu a0,0xA0(s3)` sits after `lhu v1,D_8009BD42`
-//    where retail puts it directly under `lhu v0,0(s0)`. Both pairs still group and both
-//    tails' `lh; nop; bgtz` are now retail's, so the sizes agree in every case.
-// best 98.33%, 1588 bytes = retail's exact size, 397 insns; the instruction MULTISET is retail's and
-//    three instructions are displaced (was 97.83 before this round). The jump-table operand
-//    (jtbl_8006FB60 against .rodata) and the .L branch labels are the only other differences, so this
-//    links byte-identically once the three are placed - prove any change with check_bin.sh world_map,
-//    diff_func.sh can never print MATCH in this table-owning unit.
-//    ROUND 673 FOUND ONE OF THE THREE: case 17's hoist. With no barrier sched2 hoists BOTH the
-//    arm's state load and the 0x10 constant above the g_WorldMapViewRotationZ store, in retail's
-//    ORDER (lhu v0,32(s2) then li v1,16) but two instructions too early. Wrapping that store in a
-//    one-iteration block - 'do { g_WorldMapViewRotationZ = 0; } while (0);' - pins the position to
-//    retail's (right after the four global stores) but the block then emits li v1,16 BEFORE the load
-//    where retail has the load first: 97.83 -> 98.33. So the arm's position and its internal order
-//    come from different block memberships and no single barrier gives both; the barrier is kept
-//    because objdiff scores the position (98.33) above the hoisted body (97.83).
-//    THE THREE LEFT, all sched2 delay-slot fills, group 2 of cases 4 and 5 only:
-//      case 4 - 'lhu a0,0xA2(s3)' sits after the next statement's 'lui v1,%hi(D_8009BD4A)' where
-//        retail puts it directly after 'lhu v0,D_8009BD42' (before that lui);
-//      case 5 - 'lhu a0,0xA0(s3)' likewise sits after 'lui v1,%hi(D_8009BD4A)' where retail puts it
-//        directly after 'lhu v0,g_WorldMapPathFrameCopy'.
-//    Both are the LAST store group of the block: group 1 of the same block (the 0xA0 reads) already
-//    comes out retail's byte for byte, so the difference is only which insn fills the load-delay of
-//    the group's first global load (mine 'lui v1', retail the volatile 'lhu a0'). Pre-reload those
-//    globals are single 'mem(symbol_ref)' loads, so the lui is reload's and only sched2's rank
-//    picks it - not reachable from statement order (see the 85.84/97.83 note below for the shapes
-//    already measured: all-plain 94.58, pair blocks 92.01/93.36, last-two-only 96.77 in case 5).
-// ROUND 697 re-measure: 98.33% / 1588 bytes = retail's exact size / 397 insns, THREE displaced
-//   instructions (case 4 group 2's 'lhu a0,0xA2(s3)', case 5 group 2's 'lhu a0,0xA0(s3)', and
-//   case 17's 'lhu v0,32(s2)' vs 'li v1,16'). Two more dead shapes this round, both in case 17:
-//   round-675's lever (volatile store instead of the barrier on g_WorldMapViewRotationZ) is
-//   97.83% / 1588 - it is the pre-barrier family, the li and the state load both hoist above the
-//   store again, so the barrier stays; and writing the arm as 'p->state = p->state + 1;' BEFORE
-//   'p->stateTimer = 0x10;' is 97.23% / 1596 (one extra instruction: reorg then cannot use the
-//   state store as the j delay slot). So case 17's position and its internal load/li order really
-//   do come from different block memberships, as round 673 concluded; do not re-brief it as an
-//   unmeasured shape.
-// ROUND 742 (park-lane re-measure): unparked and re-measured 98.33% / 1588 bytes = retail's exact
-//   size / 397 insns, THREE displaced instructions, unchanged from rounds 664 / 673 / 697.
-//   lever.py on 'delay-slot load reorder displaced volatile sched' returns the
-//   c-a-displaced-pointer-load-pair family, whose answer for this function is already recorded
-//   in the ROUND 583 probe above (-fno-schedule-insns2 86.07, -fno-schedule-insns 73.40, both
-//   off 63.15, so retail's final order is only reachable through sched1+sched2).
-//   One more dead shape this round: case 5's four read-modify-writes as TWO 2-statement blocks
-//   (the natural reading, splitting at the group boundary) is 96.74 / 1588 / 124 differing
-//   lines - keep the single 4-statement block. Parked below 99 percent, so no permuter run.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc4", func_80078EA4);
-#else
 s32 func_80078EA4(s32 index) {
     WorldMapActor *p;
     u8 *pScratch;
@@ -1038,18 +953,14 @@ s32 func_80078EA4(s32 index) {
         p->state = p->state + 1;
         break;
     case 4: {
-        u16 *pFrame = (u16 *)&g_WorldMapPathFrame;
-
         p->stateTimer = p->stateTimer - 1;
-        WorldMapBuildPathFrame((s16 *)pFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, g_WorldMapCameraRot);
-        *(u16 *)(pScratch + 0xA0) = rand() % 12 - 6;
-        *(u16 *)(pScratch + 0xA2) = rand() % 12 - 6;
-        *pFrame += *(u16 *)(pScratch + 0xA0);
-        g_WorldMapPathFrame.at.vx += *(u16 *)(pScratch + 0xA0);
-        do {
-            g_WorldMapPathFrame.eye.vy += *(u16 *)(pScratch + 0xA2);
-            g_WorldMapPathFrame.at.vy += *(u16 *)(pScratch + 0xA2);
-        } while (0);
+        WorldMapBuildPathFrame((s16 *)&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, g_WorldMapCameraRot);
+        ((SVECTOR *)(pScratch + 0xA0))->vx = rand() % 12 - 6;
+        ((SVECTOR *)(pScratch + 0xA0))->vy = rand() % 12 - 6;
+        g_WorldMapPathFrame.eye.vx += ((SVECTOR *)(pScratch + 0xA0))->vx;
+        g_WorldMapPathFrame.at.vx += ((SVECTOR *)(pScratch + 0xA0))->vx;
+        g_WorldMapPathFrame.eye.vy += ((SVECTOR *)(pScratch + 0xA0))->vy;
+        g_WorldMapPathFrame.at.vy += ((SVECTOR *)(pScratch + 0xA0))->vy;
         if ((s16)p->stateTimer > 0) {
             break;
         }
@@ -1061,18 +972,14 @@ s32 func_80078EA4(s32 index) {
         break;
     }
     case 5: {
-        u16 *pFrame = (u16 *)&g_WorldMapPathFrame;
-
         p->stateTimer = p->stateTimer - 1;
-        WorldMapBuildPathFrame((s16 *)pFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, g_WorldMapCameraRot);
-        *(u16 *)(pScratch + 0xA0) = rand() % 4 - 2;
-        *(u16 *)(pScratch + 0xA2) = rand() % 4 - 2;
-        do {
-            *pFrame += *(u16 *)(pScratch + 0xA0);
-            g_WorldMapPathFrame.eye.vy += *(u16 *)(pScratch + 0xA2);
-            g_WorldMapPathFrame.at.vx += *(u16 *)(pScratch + 0xA0);
-            g_WorldMapPathFrame.at.vy += *(u16 *)(pScratch + 0xA2);
-        } while (0);
+        WorldMapBuildPathFrame((s16 *)&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, g_WorldMapCameraRot);
+        ((SVECTOR *)(pScratch + 0xA0))->vx = rand() % 4 - 2;
+        ((SVECTOR *)(pScratch + 0xA0))->vy = rand() % 4 - 2;
+        g_WorldMapPathFrame.eye.vx += ((SVECTOR *)(pScratch + 0xA0))->vx;
+        g_WorldMapPathFrame.eye.vy += ((SVECTOR *)(pScratch + 0xA0))->vy;
+        g_WorldMapPathFrame.at.vx += ((SVECTOR *)(pScratch + 0xA0))->vx;
+        g_WorldMapPathFrame.at.vy += ((SVECTOR *)(pScratch + 0xA0))->vy;
         if ((s16)p->stateTimer > 0) {
             break;
         }
@@ -1143,7 +1050,6 @@ s32 func_80078EA4(s32 index) {
     }
     return 1;
 }
-#endif
 
 
 
