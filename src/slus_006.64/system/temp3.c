@@ -7,19 +7,49 @@
 #include "psyq/libgpu.h"
 #include "psyq/libcd.h"
 
-extern s32 g_GameStagedFileIndex;
-extern s32 g_GameStagedFileTag;
-extern s32 g_GamePartySkinsInitialized;
-extern s32 g_GamePartyUsesGearSkins;
-extern s32 g_GameSceneMapNum;
-extern s32 g_GamePartyQueuedSkinKind;
-extern s32 g_SoundSedsFileStaged;
-extern s32 g_GameUITextureFileStaged;
+// .data
+s32 D_8004F2F4 = 0;
+s32 g_FieldScreenSetupDone = 0;
+s32 g_SoundPendingAudioManager = 0;
+s32 g_FieldTextRenderEnabled = 0;
+s32 g_WorldMapAudioManagerLoaded = 0;
+s32 g_GameWdsBankLoadState = -1;
+s32 g_GamePartySkinsInitialized = 0;
+s32 g_GameStagedFileSyncCount = 0;
+s32 D_8004F314 = 0;
+s32 g_FieldScriptTimerFrameCounter = 0;
+s32 g_GamePartyQueuedSkinKind = 0;
+s32 g_GamePartyUsesGearSkins = 0;
+s32 g_GameRequestedWdsBankIndex = 255;
+s32 g_FieldScriptTimerFlags = 255;
+s32 g_SoundSedsFileStaged = -1;
+s32 g_GameStagedFileIndex = -1;
+s32 g_GameStagedFileTag = -1;
+s32 g_GameLoadedWdsBankIndex = -1;
+s32 g_GameLoadedWdsStreamId = -1;
+s32 g_GameAudioFadeInPending = -1;
+s32 g_GameUITextureFileStaged = 0;
+s32 g_GameReusePendingAudioManager = 0;
+s32 g_GameSceneMapNum = -1;
+s32 g_FieldPendingRequestCount = 0;
+s32 g_GameWdsStreamInProgress = 0;
+s32 g_GameWdsBankHeaderReadPending = 0;
+s32 g_GameAudioManagerRunning = 0;
+s32 g_GameHasLoadedWDS = 0;
+s32 g_GameWdsFileLoadState = 1;
+s32 g_GameWdsEntryFreed = 0;
+s32 g_GameAudioAndWdsLoaded = 0;
+s32 g_FieldSuppressStateChange = 0;
+s32 g_PartyIsWaitingForStreamData = 0;
+s32 g_FieldDisableCompassRender = 0;
+s32 g_FieldP2RenderToggle = 0;
+s32 g_FieldDisableGearRender = 0;
+s16 g_GameWdsEntryReleased = 0;
+
 extern void *g_GameUITextureFileBuffer;
 extern void *g_SoundSedsFileBuffer;
 extern StreamDataQueueEntry g_PartyStreamDataQueue[4];
 extern int g_GamePartyMemberSkins[3];
-extern int g_PartyIsWaitingForStreamData;
 extern void* g_PartyDataBuffers[];
 extern void* g_PartyStreamDataPointers[];
 
@@ -156,38 +186,8 @@ void SystemStepCellGrid(u_long* pOt) {
 }
 
 
-
-
-extern s32 g_GameWdsFileLoadState;
-extern s32 g_GameAudioAndWdsLoaded;
-extern s32 g_GameLoadedWdsStreamId;
-extern s32 g_GameLoadedWdsBankIndex;
-extern s32 g_FieldScriptTimerFlags;
-extern s32 g_GameRequestedWdsBankIndex;
-extern s32 g_SoundPendingAudioManager;
-extern s32 g_FieldScreenSetupDone;
-extern s32 D_8004F314;
-extern s32 g_GameStagedFileSyncCount;
-extern s32 g_FieldSuppressStateChange;
-extern s32 g_GameAudioManagerRunning;
-extern s32 g_GameHasLoadedWDS;
-extern s32 g_GameWdsBankHeaderReadPending;
-extern s32 g_GameWdsStreamInProgress;
-extern s32 g_FieldPendingRequestCount;
-extern s32 D_8004F2F4;
-extern s32 g_GameReusePendingAudioManager;
-extern s32 g_WorldMapAudioManagerLoaded;
-extern s32 g_GameWdsEntryFreed;
-extern s32 g_FieldTextRenderEnabled;
-extern s32 g_FieldDisableGearRender;
-extern s32 g_FieldP2RenderToggle;
-extern s32 g_FieldDisableCompassRender;
 extern u8 g_FieldDiscChangeFade;
 extern u8 g_GameDiscChangeRequest;
-extern s16 g_GameWdsEntryReleased;
-extern s32 g_FieldScriptTimerFrameCounter;
-extern s32 g_GameAudioFadeInPending;
-extern s32 g_GameWdsBankLoadState;
 extern s32 g_FieldPartyGearActorIndices[3];
 extern s32 g_FieldPartyActorSlots[3];
 extern void* g_GameWdsEntries[];
@@ -450,8 +450,6 @@ void GamePartySyncStreamedData(void) {
 extern int g_GameStagedFileSize; // File size
 extern void* g_GameStagedFileBuffer; // File buffer
 
-extern s32 g_GameStagedFileIndex;
-extern s32 g_GameStagedFileTag;
 
 int ArchiveLoadStagedFileIfChanged(int fileIndex, s32 tag) {
     if (g_GameStagedFileTag == tag && g_GameStagedFileIndex == fileIndex) {
@@ -479,7 +477,6 @@ void ArchiveLoadFileToPinnedBuffer(int index) {
     ArchiveReadFileToBuffer(index + 0xB8, g_GameStagedFileBuffer, 0, CdlModeSpeed);
 }
 
-extern int g_GameHasLoadedWDS;
 extern SoundWDSEntry* g_GameCurLoadedWDS;
 
 void GameFreeLoadedWdsEntry(void) {
@@ -489,10 +486,7 @@ void GameFreeLoadedWdsEntry(void) {
     }
 }
 
-extern s32 g_GameAudioManagerRunning;
 extern s32 g_SoundAudioManager;
-extern s32 g_GameReusePendingAudioManager;
-extern s32 g_SoundPendingAudioManager;
 
 extern void SoundStopAudioManager(s32);
 extern void SoundDestroyAudioManager(s32);
@@ -510,8 +504,6 @@ void SoundStopAndReleaseAudioManager(void) {
     }
 }
 
-extern s32 g_GameAudioAndWdsLoaded;
-extern s32 g_GameLoadedWdsStreamId;
 void SoundStopAndReleaseAudioManager(void);
 
 void SoundFreeLoadedWdsAndAudioManager(void) {
@@ -525,101 +517,3 @@ void SoundFreeLoadedWdsAndAudioManager(void) {
 }
 
 void SystemNop(void) {}
-
-extern u8 g_DebugPageIndex;
-extern s32* g_DebuggerState;
-extern u8 g_BattleExitState;
-extern u8 D_800D3338;
-extern u8 g_GameResumeScene;
-extern u8 g_GameEncounterLoadPending;
-extern u16 g_NextMapId;
-extern s16 g_NextMapRotationY;
-extern s16 D_8006F952;
-extern s16 g_NextMapFlags;
-extern void BattleRunScene(void) __asm__("func_80070F40"); // overlay entry: the main exe's bss label is the only definition in this link
-extern void ChangeGameState(unsigned int state);
-extern void MainLoop(s32 arg0);
-extern void* FontLoadFont(s32 startX, s32 startY, s32 width, s32 height, s32 maxLetters, u32 flags, s32 texpageX, s32 texpageY, s32 clutX, s32 clutY, void* pCompressedFontFile);
-extern void SystemInitializeDisplayEnvironments(void);
-
-void GameSetUpDisplayAndChangeState(void) {
-    int gameState;
-
-    g_DebugPageIndex = 1;
-    ArchiveCdDataSync(0);
-    ArchiveSetIndex(0xC, 0);
-
-    if (*g_DebuggerState != -1) {
-        FontSetExternalBuffer((void*)0x80200000);
-        FontLoadFont(0x10, 0x10, 0x140, 0x100, 0x3E8, 0, 0x340, 0, 0x340, 0x20, 0);
-    }
-
-    SystemInitializeDisplayEnvironments();
-    BattleRunScene();
-
-    if (g_BattleExitState == 1 || g_BattleExitState == 0x40 || g_BattleExitState == 0x21) {
-        if (D_800D3338 != 0) {
-            gameState = 6;
-        } else if (g_GameResumeScene == 0) {
-            if ((g_NextMapId & 0x7FF) < 0x400) {
-                gameState = 1;
-            } else {
-                gameState = 3;
-            }
-        } else {
-            gameState = 2;
-        }
-        ChangeGameState(gameState);
-    } else if (g_BattleExitState == 0x81) {
-        GamePartySignalReinitialize();
-        g_NextMapId = 0x1EA;
-        g_NextMapRotationY = 0;
-        D_8006F952 = 0;
-        g_NextMapFlags = 0;
-        ChangeGameState(1);
-    }
-
-    if (g_GameResumeScene == 0) {
-        g_GameEncounterLoadPending = 1;
-    }
-
-    MainLoop(0);
-}
-
-extern DISPENV D_800C4A7C;
-extern s32 ArchiveNoOp();
-
-void SystemInitializeDisplayEnvironments(void) {
-    u8* pEnv;
-    DRAWENV* pDrawEnv;
-
-    ResetGraph(1);
-    ArchiveNoOp(0x300, 0);
-    ArchiveNoOp(ArchiveNoOp(8, 0x10, 0x140, 0xF0, 0, 0x1000));
-    InitGeom();
-    SetGeomOffset(0xA0, 0xB4);
-    SetGeomScreen(0x200);
-
-    pEnv = (u8*)&D_800C4A7C;
-    SetDefDispEnv((DISPENV*)pEnv, 0, 0xE0, 0x140, 0xE0);
-    pDrawEnv = (DRAWENV*)pEnv - 1;
-    SetDefDrawEnv(pDrawEnv, 0, 0, 0x140, 0xE0);
-    SetDefDispEnv((DISPENV*)(pEnv + 0x4070), 0, 0, 0x140, 0xE0);
-    pEnv += 0x4014;
-    SetDefDrawEnv((DRAWENV*)pEnv, 0, 0xE0, 0x140, 0xE0);
-    SystemSetDrawEnvBackgroundColor(pDrawEnv);
-    SystemSetDrawEnvBackgroundColor((DRAWENV*)pEnv);
-}
-
-void SystemSetDrawEnvBackgroundColor(DRAWENV* pDrawEnv) {
-    pDrawEnv->isbg = 1;
-    pDrawEnv->dtd = 1;
-    pDrawEnv->r0 = 60;
-    pDrawEnv->g0 = 120;
-    pDrawEnv->b0 = 120;
-}
-
-
-// .bss
-u8 g_DebugPageIndex;
-

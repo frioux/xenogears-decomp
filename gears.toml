@@ -52,6 +52,7 @@ build_variables = {
 }
 paths = [
     "{binary}/system/sound.",
+    "{binary}/system/battle_scene.",
     "{binary}/system/temp3_b.",
     "shop_menu/main/misc.",
     "member_change_menu/main/misc.",
@@ -97,10 +98,11 @@ build_variables = {
     gp_flag = "-G0"
 }
 # main_loop, kernel_menu and controller keep short format strings in .rodata, which -G8 moves to
-# .sdata, and main_loop and kernel_menu keep a 4-byte initialized global in .data.
+# .sdata, and main_loop, kernel_menu and temp3 keep 4-byte initialized globals in .data.
 paths = [
     "{binary}/main/main_loop.",
     "{binary}/system/kernel_menu.",
+    "{binary}/system/temp3.",
     "{binary}/system/controller."
 ]
 

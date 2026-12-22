@@ -99,9 +99,11 @@ segments:
       - [0xA16C, c, main/main_loop]
       - [0xA9E4, c, system/kernel_menu]
       - [0xADCC, c, system/temp3]
-      # A separate object, built with gcc 2.6.3 where temp3 is 2.7.2: it defines g_GameResumeScene
-      # and g_GameEncounterLoadPending (%gp_rel here), which temp3's GameSetUpDisplayAndChangeState
-      # reaches with %hi/%lo.
+      # A separate object at -G8: it reaches its g_DebugPageIndex through $gp, while temp3's own small
+      # globals are in .data and .bss and are reached with %hi/%lo (-G0).
+      - [0xBEC4, c, system/battle_scene]
+      # A separate object: it defines g_GameResumeScene and g_GameEncounterLoadPending (%gp_rel
+      # here), which battle_scene reaches with %hi/%lo.
       - [0xC170, c, system/temp3_b]
       - [0xC5DC, c, system/menu]
       - [0xD0DC, c, system/work_list]
@@ -261,7 +263,8 @@ segments:
       - [0x3F290, data]
       - [0x3FABC, .data, main/main_loop]
       - [0x3FAD8, .data, system/kernel_menu]
-      - [0x3FAF4, data]
+      - [0x3FAF4, .data, system/temp3]
+      - [0x3FB88, data]
       - [0x49970, sdata] # $gp points here
       #- [0x480A4, .sdata, psyq/libetc]
       #- [0x49140, sdata]
