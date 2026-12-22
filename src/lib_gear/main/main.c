@@ -3230,55 +3230,47 @@ s16 (*LibGearGetInterpolationFunc(s32 type))(s16, s16, s16) {
     }
 }
 
-// Resets a model's script state and points it at its animation tables.
-// PARKED 94.87% (156 bytes, retail 156). Residual: one store, `frame = -1` sits at slot 8, retail 14.
-// Retail's order is this statement moved down to just before sourceModelSlot, but then the `li v1,-1`
-// follows it from slot 0 to slot 5: sched1 (birthing_insn_p) pulls a constant down to its first use
-// when its pseudo has exactly one set. Reusing the variable for a second constant does keep the li at
-// slot 0, but costs the register of the final 1; what sets it twice in retail is unknown. gcc 2.7.2
-// behaves the same here, so this one is a source question.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E3534);
-#else
+// Resets a model's script state and points it at its animation tables. The stores are one
+// statement group, as a reset macro would expand (battle/misc24 func_800AA898 is the twin).
 void func_801E3534(Model* pModel, s32 arg1, u32 arg2, u32 arg3) {
     s16 negOne = -1;
-    s16 one = 1;
 
-    pModel->frame = negOne;
-    pModel->objectType = 0xFFFF;
-    pModel->parentModelSlot = 0xFF;
-    pModel->depthShade = 0x6B;
-    pModel->pAnimTable = (u32*)arg2;
-    pModel->pSecondaryWad = 0;
-    pModel->animValue = 0;
-    pModel->pEntryTableLow = (Temp7**)arg3;
-    pModel->pEntryTableHigh = NULL;
-    pModel->commandCount = 0;
-    pModel->sourceModelSlot = 0;
-    pModel->unk35 = 0;
-    pModel->useScaledMatrices = 0;
-    pModel->isBusy = 0;
-    pModel->animationBitMask = negOne;
-    pModel->rotOffset[0] = 0;
-    pModel->rotOffset[1] = 0;
-    pModel->rotOffset[2] = 0;
-    pModel->rotStep[0] = 0;
-    pModel->rotStep[1] = 0;
-    pModel->rotStep[2] = 0;
-    pModel->posOffset[0] = 0;
-    pModel->posOffset[1] = 0;
-    pModel->posOffset[2] = 0;
-    pModel->posStep[0] = 0;
-    pModel->posStep[1] = 0;
-    pModel->posStep[2] = 0;
-    pModel->posX = 0;
-    pModel->posY = 0;
-    pModel->posZ = 0;
-    pModel->moveDistance = one;
-    pModel->skipGroundSnap = 0;
-    pModel->groundTriangleIndex = negOne;
+    do {
+        pModel->objectType = 0xFFFF;
+        pModel->parentModelSlot = 0xFF;
+        pModel->depthShade = 0x6B;
+        pModel->pAnimTable = (u32*)arg2;
+        pModel->pSecondaryWad = 0;
+        pModel->animValue = 0;
+        pModel->pEntryTableLow = (Temp7**)arg3;
+        pModel->pEntryTableHigh = NULL;
+        pModel->commandCount = 0;
+        pModel->frame = negOne;
+        pModel->sourceModelSlot = 0;
+        pModel->unk35 = 0;
+        pModel->useScaledMatrices = 0;
+        pModel->isBusy = 0;
+        pModel->animationBitMask = negOne;
+        pModel->rotOffset[0] = 0;
+        pModel->rotOffset[1] = 0;
+        pModel->rotOffset[2] = 0;
+        pModel->rotStep[0] = 0;
+        pModel->rotStep[1] = 0;
+        pModel->rotStep[2] = 0;
+        pModel->posOffset[0] = 0;
+        pModel->posOffset[1] = 0;
+        pModel->posOffset[2] = 0;
+        pModel->posStep[0] = 0;
+        pModel->posStep[1] = 0;
+        pModel->posStep[2] = 0;
+        pModel->posX = 0;
+        pModel->posY = 0;
+        pModel->posZ = 0;
+        pModel->moveDistance = 1;
+        pModel->skipGroundSnap = 0;
+        pModel->groundTriangleIndex = negOne;
+    } while (0);
 }
-#endif
 
 
 
