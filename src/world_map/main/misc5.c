@@ -622,23 +622,15 @@ int WorldMapInitReturnThree(void) {
 
 int WorldMapActivateSpriteGroup9Timed(int idx) {
     WorldMapPlayer *pPlayer = g_WorldMapSlots + idx;
-    s32 position;
     s16 timer;
     int nResult = WORLD_MAP_SLOT_STATE_UPDATE;
 
     if (pPlayer->command == 1) {
-        // the block keeps the pair ahead of the position loads; as plain statements
-        // reorg sinks both sh into the following lw delay slots (332 bytes)
-        do {
-            pPlayer->command = 0;
-            pPlayer->stateTimer = WORLD_MAP_SPRITE_GROUP9_TIMER;
-        } while (0);
-        position = g_WorldMapPlayerPosition.vx;
-        pPlayer->x = position;
-        position = g_WorldMapPlayerPosition.vy;
-        pPlayer->y = position;
-        position = g_WorldMapPlayerPosition.vz;
-        pPlayer->z = position;
+        pPlayer->command = 0;
+        pPlayer->stateTimer = WORLD_MAP_SPRITE_GROUP9_TIMER;
+        pPlayer->x = g_WorldMapPlayerPosition.vx;
+        pPlayer->y = g_WorldMapPlayerPosition.vy;
+        pPlayer->z = g_WorldMapPlayerPosition.vz;
     }
     timer = pPlayer->stateTimer;
     timer--;

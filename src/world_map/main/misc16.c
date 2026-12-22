@@ -558,21 +558,6 @@ void func_8009932C(u8* p0, u8* p1, WorldMapMisc16Struct* p) {
     }
 }
 
-// Writes one grid vertex, the height packed over the masked x.
-#define WORLD_MAP_SET_VERTEX(pVertex, x, high, z, tmp) \
-    do {                                               \
-        tmp = (x) & 0xFFFF;                            \
-        (pVertex)->vxy = (high) | tmp;                 \
-        (pVertex)->vz = (z);                           \
-    } while (0)
-
-#define WORLD_MAP_NEXT_VERTEX() \
-    do {                        \
-        xCur += 0x80;           \
-        pPkt++;                 \
-        p++;                    \
-    } while (0)
-
 // Lays out the 9x9 vertices of a tile in the scratchpad (a swell is added to the ones marked
 // 0x1000) and draws it.
 void func_80099708(u32* pSrc, u8* p1, u8* p2, WorldMapMisc16Rect* pRect) {
@@ -589,7 +574,6 @@ void func_80099708(u32* pSrc, u8* p1, u8* p2, WorldMapMisc16Rect* pRect) {
     s32 ii;
     s32 prod;
     u32 v;
-    s32 c;
     s32 sc;
 
     pPkt = (WorldMapMisc16Pkt*)0x1F800000;
@@ -608,12 +592,14 @@ void func_80099708(u32* pSrc, u8* p1, u8* p2, WorldMapMisc16Rect* pRect) {
             if (v & 0x1000) {
                 prod = pTbl[idx & 0xFFF].sin * iCol;
                 sc = (s8)v << 3;
-                c = ((prod >> 20) + sc) << 16;
+                pPkt->vxy = (((prod >> 20) + sc) << 16) | (xCur & 0xFFFF);
             } else {
-                c = (s8)v << 19;
+                pPkt->vxy = ((s8)v << 19) | (xCur & 0xFFFF);
             }
-            WORLD_MAP_SET_VERTEX(pPkt, xCur, c, y, v);
-            WORLD_MAP_NEXT_VERTEX();
+            pPkt->vz = y;
+            xCur += 0x80;
+            pPkt++;
+            p++;
             idx += 0x200;
         }
         y -= 0x80;

@@ -362,20 +362,19 @@ void WorldMapExitToMap10E(void) {
 }
 s32 WorldMapResetActorSlotWithSound(s32 index) {
     WorldMapActor *p;
-    u8 *q;
 
-    p = g_WorldMapSlots;
+    p = g_WorldMapSlots + index;
     g_WorldMapFadeLevel = WORLD_MAP_FADE_LEVEL_BASE;
     g_WorldMapCameraHeight = WORLD_MAP_CAMERA_HEIGHT_BASE;
-    q = g_MenuSedsFile;
-    p = p + index;
     p->state = 0;
     p->unk58 = 0;
-    // do/while block makes cc1 schedule these stores after the actor cluster
-    do { p->unk54 = 0; p->unk50 = 0; g_WorldMapCameraRot->vz = 0; g_WorldMapCameraRot->vy = 0; } while (0);
+    p->unk54 = 0;
+    p->unk50 = 0;
+    g_WorldMapCameraRot->vz = 0;
+    g_WorldMapCameraRot->vy = 0;
     g_WorldMapCameraRot->vx = 0;
     g_WorldMapRotationMatrixValid = 1;
-    SoundPlaySoundEffectOnFreePair((((u16 *)q)[0xA] << 16) | 0xA4);
+    SoundPlaySoundEffectOnFreePair((((u16 *)g_MenuSedsFile)[0xA] << 16) | 0xA4);
     p->stateTimer = 24;
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
