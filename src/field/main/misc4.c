@@ -1527,6 +1527,11 @@ extern Quad D_800B0FEC[];
 // largest add_val of the chain; the only shape that reaches it is one where loop.c records no dest givs for that biv
 // at all, which no struct-field spelling tried in rounds 426-774 produces.
 // (loop.c giv residual, see rounds 753-774)
+// New best 87.39% / 552 bytes (retail 560 / 140); was 81.94 / 596. pPoly is the only biv and pQuad is derived from it inside the loop,
+// so loop.c no longer builds the four quad-family registers. Residual: the block-copy limit (pPoly + 0x20) becomes a reduced giv and every store is a negative
+// displacement from it (s0), where retail stores vertices at 0..0x1C off s0 = pQuad and poly fields at 4..0x16 off s1 = pPoly and computes t0 = s1 + 0x20
+// inline. Measured: copy spelled via pPoly/pQuad/memcpy is byte-identical; a pNext local 86.46; D_800B0FEC[i] copy 81.5-84.6; 2D array spellings of
+// D_800ADE30/70 reach 140 insns but index through the symbol (59.8). The do/while(0) before setRGB0 is worth 1.7 points and is a probe, not source.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007A5C4);
 #else
@@ -1535,10 +1540,9 @@ void func_8007A5C4(void) {
     Quad* pQuad;
     POLY_FT4* pPoly;
 
-    for (i = 0, pQuad = D_800B0FEC, pPoly = pQuad->polys; i < 4;
-         i++, pQuad++, pPoly = (POLY_FT4*)((u8*)pPoly + sizeof(Quad))) {
+    for (i = 0, pPoly = D_800B0FEC[0].polys; i < 4; i++, pPoly = (POLY_FT4*)((u8*)pPoly + sizeof(Quad))) {
+        pQuad = (Quad*)((u8*)pPoly - sizeof(SVECTOR) * 4);
         SetPolyFT4(pPoly);
-
         pQuad->vertices[0].vx = D_800ADE30[i * 8 + 0];
         pQuad->vertices[0].vy = 0;
         pQuad->vertices[0].vz = D_800ADE30[i * 8 + 1];
@@ -1551,7 +1555,7 @@ void func_8007A5C4(void) {
         pQuad->vertices[3].vx = D_800ADE30[i * 8 + 6];
         pQuad->vertices[3].vy = 0;
         pQuad->vertices[3].vz = D_800ADE30[i * 8 + 7];
-
+        do { } while (0);
         setRGB0(pPoly, 0x80, 0x80, 0x80);
 
         FieldClampPolyFT4UVs(pPoly,
