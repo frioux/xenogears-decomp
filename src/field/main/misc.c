@@ -169,7 +169,7 @@ void FieldScriptSetCharacterStatusFlags(void) {
     int characterId = FieldScriptVMGetArgument(1);
     int value = FieldScriptVMGetArgument(3);
 
-    g_pGameState->conditionRows[characterId].statusFlags |= value;
+    g_pGameState->skillRows[characterId].statusFlags |= value;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }
 
@@ -263,8 +263,8 @@ void FieldScriptNoOp3(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
-void FieldScriptSetGameStateFlag4000(void) {
-    g_pGameState->unk22B6 |= 0x4000;
+void FieldScriptUnlockHyperMode(void) {
+    g_pGameState->progressFlags |= 0x4000;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 1;
 }
 
@@ -280,14 +280,14 @@ void FieldScriptCopyCharacter(void) {
     int destIndex = FieldScriptVMGetArgument(3);
 
     g_pGameState->characters[destIndex] = g_pGameState->characters[sourceIndex];
-    *(UnkGearState*)&g_pGameState->conditionRows[destIndex].commandMask =
-        *(UnkGearState*)&g_pGameState->conditionRows[sourceIndex].commandMask;
+    *(GameSkillRow*)&g_pGameState->skillRows[destIndex].commandMask =
+        *(GameSkillRow*)&g_pGameState->skillRows[sourceIndex].commandMask;
     pGameState = g_pGameState; // reused for the first flag write only; the second reloads it
     if (destIndex == 9) {
-        pGameState->unk22B6 |= 0x2000;
+        pGameState->progressFlags |= 0x2000;
     }
     if (destIndex == 10) {
-        g_pGameState->unk22B6 |= 0x1000;
+        g_pGameState->progressFlags |= 0x1000;
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }
@@ -330,15 +330,15 @@ void FieldScriptStartBattling(void) {
     }
 }
 
-void FieldScriptWriteWorldMapPlayerPosition(void) {
-    FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(1), g_pGameState->playerMapPosX);
-    FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(2), g_pGameState->playerMapPosZ);
+void FieldScriptWriteWaypointModelPosition(void) {
+    FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(1), g_pGameState->waypointModelX);
+    FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(2), g_pGameState->waypointModelZ);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }
 
-void FieldScriptWriteWorldMapPosition(void) {
-    FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(1), g_pGameState->mapPosX);
-    FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(2), g_pGameState->mapPosZ);
+void FieldScriptWriteDriftModelPosition(void) {
+    FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(1), g_pGameState->driftModelX);
+    FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(2), g_pGameState->driftModelZ);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }
 
@@ -352,11 +352,11 @@ void FieldScriptSetAlternatePadAngles(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
 }
 
-void FieldScriptSetWorldMapPosition(void) {
-    g_pGameState->mapPosX = FieldScriptArgument1(1, SCRIPT_READ_U8_REL(9));
-    g_pGameState->mapPosZ = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(9));
-    g_pGameState->playerPlaced = 0;
-    g_pGameState->mapPosZFraction = 0;
+void FieldScriptSetDriftModelPosition(void) {
+    g_pGameState->driftModelX = FieldScriptArgument1(1, SCRIPT_READ_U8_REL(9));
+    g_pGameState->driftModelZ = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(9));
+    g_pGameState->driftModelPlaced = 0;
+    g_pGameState->driftModelZFraction = 0;
     g_pGameState->unk1856 = 1;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 6;
 }

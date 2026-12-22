@@ -151,8 +151,8 @@ void MenuFreeCommandPanel(void) {
     MenuLoadResourceSet(4 | MENU_PANEL_FREE_OFFSET);
     HeapFree(g_Menu->pCommandPanel);
 }
-// Averages, over the seven stats, how far the character in party slot `slot` is
-// towards the values of row `index` of the stat table, weighted per character.
+// Averages, over the seven use counts, how far the character in party slot `slot` is
+// towards learning command `index` of its MenuCommandLearnTable.
 u32 MenuGetCommandLearnPercent(u8 slot, u8 index) {
     int i;
     u32 total;
@@ -160,17 +160,17 @@ u32 MenuGetCommandLearnPercent(u8 slot, u8 index) {
     u32 pct;
     u32 weight;
     u32 value;
-    MenuCharacterStatTable* pTables;
-    MenuCharacterStatTable* pTable;
+    MenuCommandLearnTable* pTables;
+    MenuCommandLearnTable* pTable;
 
     total = 0;
-    if (index >= 7 && (g_GameState.unk22B6 & 0x4000) == 0) {
+    if (index >= 7 && (g_GameState.progressFlags & 0x4000) == 0) {
         return 0;
     }
     i = 0;
     count = 0;
     for (; i < 7; i++) {
-        weight = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[slot]].statWeights[i];
+        weight = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[slot]].rowUseCounts[i];
         pTables = g_Menu->pCommandPanel->pStatTable;
         pTable = &pTables[g_Menu->pManager->currentCharacterIDs[slot]];
         value = pTable->values[index][i];
@@ -296,7 +296,7 @@ void MenuBuildDressingRoomRows(u8 slot) {
         g_Menu->pCommandPanel->hasBar[i] = 0;
         row = i;
         hit = MenuAndBitMaskMsbFirst(
-            g_GameState.conditionRows[g_Menu->pManager->currentCharacterIDs[slot]].commandMask, row);
+            g_GameState.skillRows[g_Menu->pManager->currentCharacterIDs[slot]].commandMask, row);
         if (hit != 0) {
             draw = 1;
             mode = 1;
@@ -873,8 +873,8 @@ void MenuApplyEquippedItemBonuses(MenuDressingRoom* pDressingRoom, u8 charIndex)
     pChar->etherDefenseFromEquipment = 0;
     pChar->hitPercentageFromEquipment = 0;
     pChar->evadePercentageFromEquipment = 0;
-    pChar->accessoryEffectFlags8 = 0;
-    pChar->mpPercentFromAccessories = 0;
+    pChar->hpBonusTwentieths = 0;
+    pChar->mpBonusTwentieths = 0;
     pChar->accessoryEffectFlags1 = 0;
     pChar->accessoryEffectFlags2 = 0;
     pChar->accessoryEffectFlags3 = 0;
@@ -909,7 +909,7 @@ void MenuApplyEquippedItemBonuses(MenuDressingRoom* pDressingRoom, u8 charIndex)
             break;
         case 8:
         case 9:
-            pChar->accessoryEffectFlags8 += pAccessory->effectFlags;
+            pChar->hpBonusTwentieths += pAccessory->effectFlags;
             break;
         case 10:
             pChar->accessoryEffectFlags10 += pAccessory->effectFlags;
@@ -1016,7 +1016,7 @@ void MenuFillDressingRoomGearStats(MenuDressingRoom* pDressingRoom, u8 gearIndex
     s32 value;
     u32 pilotId;
 
-    if (g_GameState.unk22B6 & 0x1000) {
+    if (g_GameState.progressFlags & 0x1000) {
         g_GearPilotIds[9] = 10;
     }
     if (gearIndex == 7) {
@@ -1044,11 +1044,11 @@ void MenuFillDressingRoomGearStats(MenuDressingRoom* pDressingRoom, u8 gearIndex
     } else {
         pDressingRoom->totalAttack = pGear->weaponData[0].attack + value;
     }
-    pDressingRoom->totalResponsiveness = pGear->responsivenessFromFrame + pGear->responsiveness;
+    pDressingRoom->totalResponsiveness = pGear->responsivenessFromFrame + pGear->responsivenessFromEquipment;
     pDressingRoom->totalAgility = pGear->agility - pGear->weightPenalty;
     pDressingRoom->totalEtherAmplification = pGear->etherAmplification + pGear->etherAmplificationFromEquipment;
     pDressingRoom->unkB5 = pGear->unk9D;
-    pDressingRoom->unkB6 = pGear->unk9C;
+    pDressingRoom->unkB6 = pGear->guardReduction;
 }
 void MenuCopyGearEquipmentSlots(MenuDressingRoom* pDressingRoom, u8 gearId) {
     u8 i;
@@ -1163,7 +1163,7 @@ void MenuApplyGearEngine(MenuDressingRoom* pDressingRoom, u8 gearIndex) {
     pGear->engineOutput = pEngine->powerOutput;
     pGear->unk3D = pEngine->unkD;
     pGear->unk3E = pEngine->unkE;
-    pGear->unk3F = pEngine->unkE;
+    pGear->attack = pEngine->unkE;
 
     if (pGear->maxFuel < fuel) {
         pGear->fuel = pGear->maxFuel;

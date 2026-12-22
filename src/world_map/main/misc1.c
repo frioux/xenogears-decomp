@@ -184,7 +184,7 @@ void WorldMapMain(void) {
     if (g_GameState.nextMapFlags == 0) {
         // a debug start: nothing asked for a map
         g_GameState.mapNum = 0x400;
-        g_GameState.unk231E = 0xFFF;
+        g_GameState.worldMapAreaIndex = 0xFFF;
         g_GameState.entryAngle = 0xC00;
         g_GameState.nextMapFlags = 1;
         g_GameState.worldMapState = 0x4003;
@@ -222,10 +222,10 @@ void WorldMapMain(void) {
         g_GameState.fieldScriptMemory[0x1B] = 0x400;
         g_GameState.fieldScriptMemory[0x1C] = 0x7600;
         g_GameState.fieldScriptMemory[0x1D] = 0x2E58;
-        g_GameState.playerTileIndex = 1;
-        g_GameState.playerMapPosX = g_WorldMapWaypointTileX[g_GameState.playerMapPosZ];
+        g_GameState.waypointModelIndex = 1;
+        g_GameState.waypointModelX = g_WorldMapWaypointTileX[g_GameState.waypointModelZ];
         *(s32*)&g_GameState.fieldScriptMemory[0xFE] = 0x07FFFFFF;
-        g_GameState.playerMapPosZ = g_WorldMapWaypointTileZ[g_GameState.playerMapPosZ];
+        g_GameState.waypointModelZ = g_WorldMapWaypointTileZ[g_GameState.waypointModelZ];
     }
     HeapChangeCurrentUser(3, NULL);
     ArchiveSetIndex(0x24, 0);
@@ -239,7 +239,7 @@ void WorldMapMain(void) {
     }
     g_WorldMapExitFlag = 0;
     g_WorldMapMapIndex = (g_GameState.mapNum & 0x3FFF) - 0x400;
-    g_WorldMapAreaIndex = g_GameState.unk231E;
+    g_WorldMapAreaIndex = g_GameState.worldMapAreaIndex;
     g_WorldMapPlayerRotation = g_GameState.entryAngle;
     g_WorldMapSceneId = g_GameState.nextMapFlags & 0x7FFF;
     g_GameState.nextMapFlags = g_WorldMapSceneId;
@@ -1673,12 +1673,12 @@ void WorldMapDrawMinimap(void) {
                 pTile->y0 = *(u16*)&g_GameState.scriptPosZ / 341 + 0x77;
                 break;
             case 0x19:
-                pTile->x0 = g_GameState.mapPosX / 315 + 0xCF;
-                pTile->y0 = g_GameState.mapPosZ / 341 + 0x77;
+                pTile->x0 = g_GameState.driftModelX / 315 + 0xCF;
+                pTile->y0 = g_GameState.driftModelZ / 341 + 0x77;
                 break;
             case 0x1A:
-                pTile->x0 = g_GameState.playerMapPosX / 315 + 0xCF;
-                pTile->y0 = g_GameState.playerMapPosZ / 341 + 0x77;
+                pTile->x0 = g_GameState.waypointModelX / 315 + 0xCF;
+                pTile->y0 = g_GameState.waypointModelZ / 341 + 0x77;
                 break;
             default:
                 pTile->x0 = ((u16*)g_WorldMapMinimapMarkerPositions)[i * 2] + 0xD0;

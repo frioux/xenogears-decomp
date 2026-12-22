@@ -521,7 +521,7 @@ void MenuBuildAbilityList(u_char partySlot, u_char panelKind) {
         switch (panelKind) {
         case 0:
             if (MenuAndBitMaskMsbFirst(
-                    g_GameState.conditionRows[g_Menu->pManager->currentCharacterIDs[partySlot]].characterConditionMask,
+                    g_GameState.skillRows[g_Menu->pManager->currentCharacterIDs[partySlot]].characterEtherMask,
                     i) != 0 ||
                 i >= MENU_PANEL_MASKED_COLUMN_COUNT) {
                 visible = 1;
@@ -529,7 +529,7 @@ void MenuBuildAbilityList(u_char partySlot, u_char panelKind) {
             break;
         case 1:
             if (MenuAndBitMaskMsbFirst(
-                    g_GameState.conditionRows[g_Menu->pManager->currentCharacterIDs[partySlot]].gearConditionMask, i) != 0 ||
+                    g_GameState.skillRows[g_Menu->pManager->currentCharacterIDs[partySlot]].gearEtherMask, i) != 0 ||
                 i >= MENU_PANEL_MASKED_COLUMN_COUNT) {
                 visible = 1;
             }
@@ -537,7 +537,7 @@ void MenuBuildAbilityList(u_char partySlot, u_char panelKind) {
         case 2:
             if ((i & 1) == 0) {
                 if (MenuAndBitMaskMsbFirst(
-                        g_GameState.conditionRows[g_Menu->pManager->currentCharacterIDs[partySlot]].statusFlags, i / 2) != 0 ||
+                        g_GameState.skillRows[g_Menu->pManager->currentCharacterIDs[partySlot]].statusFlags, i / 2) != 0 ||
                     i >= MENU_PANEL_MASKED_COLUMN_COUNT) {
                     visible = 1;
                 }

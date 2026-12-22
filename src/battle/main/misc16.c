@@ -176,7 +176,7 @@ u8 BattleTryUseSlotCommand(u8 slot, u8 command) {
     fuel = g_BattleSlotFuels[slot].flags;
     rowFlags = *(u16 *)(g_BattleGearActionRows + rowOffset); // row's flags
     if (fuel >= cost &&
-        BattleMaskHasStatusBit((u16)g_GameState.conditionRows[g_BattleActorCharIds[slot]].statusFlags, command) != 0 &&
+        BattleMaskHasStatusBit((u16)g_GameState.skillRows[g_BattleActorCharIds[slot]].statusFlags, command) != 0 &&
         (g_BattleSlotDisabledCommands[slot].flags & statusMasks[command]) == 0) {
         BattleClearPrimFlagsThreeSlots(1);
         g_BattleDisplayState->pulseTriangleActive = 1;
@@ -228,7 +228,7 @@ u8 BattleRunSlotCommandMenu(u8 slot) {
         costs[i] = 0;
     }
     for (i = 0; i < (commandCount = BATTLE_SLOT_COMMAND_COUNT); i++) {
-        if (BattleMaskHasStatusBit((u16)g_GameState.conditionRows[g_BattleActorCharIds[slot]].statusFlags, i) != 0 &&
+        if (BattleMaskHasStatusBit((u16)g_GameState.skillRows[g_BattleActorCharIds[slot]].statusFlags, i) != 0 &&
             (g_BattleSlotDisabledCommands[slot].flags & statusMasks[i]) == 0) {
             codes[i] = g_BattleSlotGearIds[slot * 0x170] * BATTLE_SLOT_COMMAND_COUNT + i;
             firstRow = BATTLE_ACTION_ROW_FIRST;

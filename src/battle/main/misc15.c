@@ -302,13 +302,13 @@ u8 BattleTrySpendSlotMp(u8 actorSlot, u8 column, u8 row) {
         off = (row * 2 + column + 0x16) * sizeof(BattleActionRow) + actorSlot * BATTLE_CELL_ACTION_BLOCK_SIZE;
         targetFlags = ((BattleActionRow *)(g_BattleCharacterActionRows + off))->targetFlags;
         mpCost = g_BattleCharacterRowCosts[off];
-        known = BattleMaskHasStatusBit((u16)g_GameState.conditionRows[g_BattleActorCharIds[actorSlot]].characterConditionMask, bitIndex) != 0;
+        known = BattleMaskHasStatusBit((u16)g_GameState.skillRows[g_BattleActorCharIds[actorSlot]].characterEtherMask, bitIndex) != 0;
     } else {
         bitIndex = column + row * 2;
         off = (row * 2 + column + 0x15) * sizeof(BattleActionRow) + actorSlot * BATTLE_ACTION_BLOCK_SIZE;
         targetFlags = ((BattleActionRow *)(g_BattleGearActionRows + off))->targetFlags;
         mpCost = g_BattleGearRowCosts[off];
-        if (BattleMaskHasStatusBit((u16)g_GameState.conditionRows[g_BattleActorCharIds[actorSlot]].gearConditionMask, bitIndex) != 0) {
+        if (BattleMaskHasStatusBit((u16)g_GameState.skillRows[g_BattleActorCharIds[actorSlot]].gearEtherMask, bitIndex) != 0) {
             known = 1;
         }
     }
@@ -839,7 +839,7 @@ u8 BattleRunComboMenu(u8 actorSlot) {
     }
     cellCount = 0;
     for (i = 0; i < BATTLE_COMBO_STEP_MAX; i++) {
-        if (BattleMaskHasStatusBit(g_GameState.conditionRows[D_80059468[actorSlot]].commandMask, i) != 0) {
+        if (BattleMaskHasStatusBit(g_GameState.skillRows[D_80059468[actorSlot]].commandMask, i) != 0) {
             pCost = &cmdCost[cellCount];
             cmdIdx[cellCount] = i;
             rowOff = (i + BATTLE_COMBO_STEP_MAX) * sizeof(BattleActionRow) + actorSlot * BATTLE_CELL_ACTION_BLOCK_SIZE;

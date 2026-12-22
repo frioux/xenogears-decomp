@@ -579,12 +579,12 @@ typedef struct {
 // stat-value bar.
 #define MENU_DRESSING_ROOM_ROW_COUNT 13
 
-// Target values of one character for the dressing room, seven stats per row; 0 marks
-// a stat the row does not have.
+// The use counts (GameCharacter.rowUseCounts) one character needs to learn each command:
+// seven per command; 0 marks a count the command does not ask for.
 typedef struct {
     /* 0x000 */ u16 values[19][7];
     /* 0x10A */ u16 unk10A[3];
-} MenuCharacterStatTable; // Size: 0x110
+} MenuCommandLearnTable; // Size: 0x110
 
 // The 0x25C0-byte block g_Menu->pCommandPanel points at, // one record per dressing-room row (13 of them), each with the MenuString for its
 // number and the digit prims the number is built from, then the per-row state
@@ -595,7 +595,7 @@ typedef struct {
     /* 0x0D00 */ MenuString nameString;
     /* 0x0D80 */ POLY_FT4 digitPrims[MENU_DRESSING_ROOM_ROW_COUNT][5][2]; // per digit: one prim per render context
     /* 0x21D0 */ POLY_G4 bars[MENU_DRESSING_ROOM_ROW_COUNT][2];
-    /* 0x2578 */ MenuCharacterStatTable* pStatTable; // one entry per character, see MenuGetCommandLearnPercent
+    /* 0x2578 */ MenuCommandLearnTable* pStatTable; // one entry per character, see MenuGetCommandLearnPercent
     /* 0x257C */ u8 digitPrimCount[MENU_DRESSING_ROOM_ROW_COUNT]; // digit prims used so far in digitPrims[]
     /* 0x2589 */ u8 rowRenderContext[MENU_DRESSING_ROOM_ROW_COUNT]; // render context the row's digit prims were built with
     /* 0x2596 */ u8 shouldRender[MENU_DRESSING_ROOM_ROW_COUNT];

@@ -176,7 +176,7 @@ extern u8 g_GameEncounterRecords[];
 // pair per party slot.
 typedef struct {
     /* 0x0 */ u16 commandMask;
-    /* 0x2 */ u16 characterConditionMask;
+    /* 0x2 */ u16 characterEtherMask;
 } BattleSlotLimits; // Size: 0x4
 
 extern BattleSlotLimits g_BattlePartyConditionMasks[3];
@@ -340,8 +340,8 @@ void BattleRunScene(void) {
 
     for (i = 0; i < 3; i++) {
         if (g_BattleActorCharIds[i] != 0x7F) {
-            g_BattlePartyConditionMasks[i].commandMask = g_GameState.conditionRows[g_BattleActorCharIds[i]].commandMask;
-            g_BattlePartyConditionMasks[i].characterConditionMask = g_GameState.conditionRows[g_BattleActorCharIds[i]].characterConditionMask;
+            g_BattlePartyConditionMasks[i].commandMask = g_GameState.skillRows[g_BattleActorCharIds[i]].commandMask;
+            g_BattlePartyConditionMasks[i].characterEtherMask = g_GameState.skillRows[g_BattleActorCharIds[i]].characterEtherMask;
         }
     }
 

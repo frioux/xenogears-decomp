@@ -541,7 +541,7 @@ void FieldScriptVMHandlerChangeToWorldMap(void) {
     g_FieldControl.isPlayerControlLocked = -1;
     g_FieldWorldMapGate = 0;
     g_pGameState->mapNum = FieldScriptArgument1(1, SCRIPT_READ_U8_REL(9));
-    g_pGameState->unk231E = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(9));
+    g_pGameState->worldMapAreaIndex = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(9));
     value = FieldScriptArgument3(5, SCRIPT_READ_U8_REL(9));
     if (((u_short)value == FIELD_ENTRY_ANGLE_NONE) | (value == -1)) {
         g_pGameState->entryAngle = (g_Scene.sceneAngle.vy + FIELD_ANGLE_HALF_TURN) & FIELD_ANGLE_MASK;

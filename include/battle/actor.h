@@ -436,7 +436,7 @@ typedef struct {
     /* 0x050 */ u16 mp;
     /* 0x052 */ u16 maxMp;
     /* 0x054 */ u8 hyperChanceBonus; // raised by every special gear attack; the hyper mode chance is (tenths of hp lost) * (5 + it) percent
-    /* 0x055 */ u8 statWeightBonus; // added into statWeights[rowIndex] beside accessoryEffectFlags10
+    /* 0x055 */ u8 rowUseCountBonus; // added into rowUseCounts[rowIndex] beside accessoryEffectFlags10
     /* 0x056 */ u8 characterId; // indexes the per-character g_GameState table
     /* 0x057 */ u8 unk57;
     /* 0x058 */ u8 attack;
@@ -471,7 +471,7 @@ typedef struct {
     /* 0x08A */ u16 accessoryEffectFlags4;
     /* 0x08C */ u16 activeEffectFlags7;
     /* 0x08E */ u16 accessoryEffectFlags7;
-    /* 0x090 */ u16 statWeights[8]; // the dressing-room stat weights of GameCharacter, at its offsets; BattleStoreSlotResults copies the first seven over
+    /* 0x090 */ u16 rowUseCounts[8]; // GameCharacter.rowUseCounts, at its offsets; BattleStoreSlotResults copies the first seven back
     /* 0x0A0 */ u8 gearId; // the gear the slot's character has equipped, as in GameCharacter
     /* 0x0A1 */ u8 accessoryEffectFlags10; // as in GameCharacter: the type-10 accessory flag word, summed per accessory
     /* 0x0A2 */ u8 unkA2[0x2];

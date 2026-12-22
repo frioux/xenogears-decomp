@@ -2584,7 +2584,7 @@ void GearShopMenuFillDressingRoomStats(MenuDressingRoom* pView, u_char gearId) {
     u_short ether;
     int etherModifier;
 
-    if(g_GameState.unk22B6 & 0x1000) {
+    if(g_GameState.progressFlags & 0x1000) {
         g_GearShopGearPilotIds[9] = 0xA;
     }
 
@@ -2610,11 +2610,11 @@ void GearShopMenuFillDressingRoomStats(MenuDressingRoom* pView, u_char gearId) {
         pView->totalAttack = pGear->weaponData[0].attack + ether;
     }
 
-    pView->totalResponsiveness = pGear->responsivenessFromFrame + pGear->responsiveness;
+    pView->totalResponsiveness = pGear->responsivenessFromFrame + pGear->responsivenessFromEquipment;
     pView->totalAgility = pGear->agility - pGear->weightPenalty;
     pView->totalEtherAmplification = pGear->etherAmplification;
     pView->unkB5 = pGear->unk9D;
-    pView->unkB6 = pGear->unk9C;
+    pView->unkB6 = pGear->guardReduction;
 }
 
 void GearShopMenuRecalculateGearStats(MenuDressingRoom* pDressingRoom, u8 gearId) {
@@ -2677,7 +2677,7 @@ void GearShopMenuApplyGearEngine(MenuDressingRoom* shopInfo, u8 gearId) {
     pGear->engineOutput = item->powerOutput;
     pGear->unk3D = item->unkD;
     pGear->unk3E = item->unkE;
-    pGear->unk3F = item->unkE;
+    pGear->attack = item->unkE;
 
     if (pGear->maxFuel < fuel) {
         pGear->fuel = pGear->maxFuel;
@@ -2696,26 +2696,26 @@ void GearShopMenuApplyGearAccessories(MenuDressingRoom* dressingRoom, u8 gearId)
     pGear = &g_GameState.gears[gearId];
     characterId = g_GearShopGearPilotIds[gearId];
 
-    pFlags1 = &g_GameState.conditionRows[characterId].gearCommandMask;
-    pFlags2 = &g_GameState.conditionRows[characterId].statusFlags;
+    pFlags1 = &g_GameState.skillRows[characterId].gearCommandMask;
+    pFlags2 = &g_GameState.skillRows[characterId].statusFlags;
 
     pGear->defenseFromEquipment = 0;
     pGear->etherDefenseFromEquipment = 0;
     pGear->weightFromEquipment = 0;
     pGear->accessoryEffectFlags9 = 0;
-    pGear->unk4C = 0;
-    pGear->responsiveness = 0;
-    pGear->unk4E = 0;
-    pGear->accessoryEffectFlags5 = 0;
+    pGear->guardReductionFromEquipment = 0;
+    pGear->responsivenessFromEquipment = 0;
+    pGear->agilityFromEquipment = 0;
+    pGear->accessoryHealTenths = 0;
     pGear->accessoryEffectFlags4 = 0;
 
 
     for(i = 0; i < 16; i++) {
-        pGear->accessoryEffectAmounts[i] = 0;
+        pGear->accessoryResistances[i] = 0;
     }
 
     for(i = 0; i < 4; i++) {
-        pGear->unk50[i] = 0;
+        pGear->agilityPenaltyOffsets[i] = 0;
     }
 
     for(i = 0; i < 3; i++) {
@@ -2735,11 +2735,11 @@ void GearShopMenuApplyGearAccessories(MenuDressingRoom* dressingRoom, u8 gearId)
         pGear->defenseFromEquipment += pAccessory->defense;
         pGear->etherDefenseFromEquipment += pAccessory->etherDefense;
         pGear->weightFromEquipment += pAccessory->weight;
-        pGear->unk4C += pAccessory->unk18;
-        pGear->responsiveness += pAccessory->responsiveness;
+        pGear->guardReductionFromEquipment += pAccessory->unk18;
+        pGear->responsivenessFromEquipment += pAccessory->responsiveness;
 
         for(i = 0; i < 4; i++) {
-            pGear->unk50[i] += pAccessory->unk10[i];
+            pGear->agilityPenaltyOffsets[i] += pAccessory->unk10[i];
         }
 
         switch(pAccessory->effectType) {
@@ -2756,12 +2756,12 @@ void GearShopMenuApplyGearAccessories(MenuDressingRoom* dressingRoom, u8 gearId)
                 for(i = 0; i < 16; i++) {
                     pGear->accessoryEffectFlags4 |= pAccessory->effectFlags;
                     if(pAccessory->effectFlags & (0x8000 >> i)) {
-                        pGear->accessoryEffectAmounts[i] += pAccessory->effectAmount;
+                        pGear->accessoryResistances[i] += pAccessory->effectAmount;
                     }
                 }
                 break;
             case 5:
-                pGear->accessoryEffectFlags5 += pAccessory->effectFlags;
+                pGear->accessoryHealTenths += pAccessory->effectFlags;
                 break;
             case 6:
                 if( (*pFlags1 & 0x1000) && (*pFlags1 & 0x800) )
@@ -2788,7 +2788,7 @@ void GearShopMenuApplyGearAccessories(MenuDressingRoom* dressingRoom, u8 gearId)
     }
 
     pGear->weightPenalty = GearShopMenuComputeEquipWeightPenalty(gearId);
-    if (pGear->accessoryEffectFlags5) {
+    if (pGear->accessoryHealTenths) {
         *pFlags2 |= 0x8000;
     }
     else if (gearId == g_GameState.characters[g_GearShopGearPilotIds[gearId]].gearId) {

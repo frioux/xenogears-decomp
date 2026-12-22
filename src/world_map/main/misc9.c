@@ -1882,16 +1882,16 @@ s32 WorldMapInitWaypointSlot(s32 index) {
         pLayer->mat = g_WorldMapIdentityMatrix;
         pSlot->y = WorldMapGetTilePlaneHeight(pSlot->x, pSlot->z);
     } else {
-        if (g_GameState.playerSlotInitCount == 0) {
-            g_GameState.playerSlotInitCount++;
+        if (g_GameState.waypointModelPlaced == 0) {
+            g_GameState.waypointModelPlaced++;
             pSlot->work.waypoint.index = 0;
             pSlot->x = g_WorldMapWaypointTileX[pSlot->work.waypoint.index] << 12;
             pSlot->z = g_WorldMapWaypointTileZ[pSlot->work.waypoint.index] << 12;
             pSlot->y = WorldMapGetTilePlaneHeight(pSlot->x, pSlot->z);
         } else {
-            pSlot->work.waypoint.index = g_GameState.playerTileIndex;
-            pSlot->x = g_GameState.playerMapPosX << 12;
-            pSlot->z = g_GameState.playerMapPosZ << 12;
+            pSlot->work.waypoint.index = g_GameState.waypointModelIndex;
+            pSlot->x = g_GameState.waypointModelX << 12;
+            pSlot->z = g_GameState.waypointModelZ << 12;
             pSlot->y = WorldMapGetTilePlaneHeight(pSlot->x, pSlot->z);
         }
         pPos->x = g_WorldMapWaypointTileX[pSlot->work.waypoint.index] << 12;
@@ -2015,9 +2015,9 @@ s32 WorldMapUpdateWaypointSlot(s32 index) {
             WorldMapDeactivateSpriteGroup(0x13);
         }
     }
-    g_GameState.playerMapPosX = pSlot->x >> 12;
-    g_GameState.playerMapPosZ = pSlot->z >> 12;
-    g_GameState.playerTileIndex = pSlot->work.waypoint.index;
+    g_GameState.waypointModelX = pSlot->x >> 12;
+    g_GameState.waypointModelZ = pSlot->z >> 12;
+    g_GameState.waypointModelIndex = pSlot->work.waypoint.index;
     pPos->x = pSlot->x;
     pPos->y = pSlot->y + 0x30000;
     pPos->z = pSlot->z;
@@ -2035,27 +2035,27 @@ s32 WorldMapInitDriftModelSlot(s32 index) {
     pSlot->work.spin.angle0 = 0;
     pSlot->work.spin.angle1 = 0;
     pSlot->work.spin.step1 = 0xC;
-    if (g_GameState.playerPlaced == 0) {
-        g_GameState.playerPlaced++;
+    if (g_GameState.driftModelPlaced == 0) {
+        g_GameState.driftModelPlaced++;
         pSlot->x = 0;
         pSlot->y = 0xFFD80000;
         pSlot->z = 0x4800000;
     } else {
-        s32 mapX = *(s16*)&g_GameState.mapPosX;
-        u32 fracX = g_GameState.mapPosXFraction;
+        s32 mapX = *(s16*)&g_GameState.driftModelX;
+        u32 fracX = g_GameState.driftModelXFraction;
 
         pSlot->y = 0xFFD80000;
         pSlot->x = mapX * 0x1000 + fracX;
-        pSlot->z = *(s16*)&g_GameState.mapPosZ * 0x1000 + g_GameState.mapPosZFraction;
+        pSlot->z = *(s16*)&g_GameState.driftModelZ * 0x1000 + g_GameState.driftModelZFraction;
     }
     pSlot->dirZ = 0xB50;
     pSlot->dirX = 0xB50;
     pSlot->dirY = 0;
     pSlot->moveSpeed = 1;
-    g_GameState.mapPosXFraction = pSlot->x;
-    g_GameState.mapPosX = pSlot->x >> 12;
-    g_GameState.mapPosZFraction = pSlot->z;
-    g_GameState.mapPosZ = pSlot->z >> 12;
+    g_GameState.driftModelXFraction = pSlot->x;
+    g_GameState.driftModelX = pSlot->x >> 12;
+    g_GameState.driftModelZFraction = pSlot->z;
+    g_GameState.driftModelZ = pSlot->z >> 12;
     return 1;
 }
 
@@ -2126,10 +2126,10 @@ s32 WorldMapUpdateDriftModelSlot(s32 index) {
     pEntry = (WorldMapGroup*)(tileIndex * sizeof(WorldMapGroup) + (u32)g_WorldMapGroups);
     pEntry[12].pos = *(WorldMapVec*)pPos;
     WorldMapQueueZoneEntry(index, (s32*)pSlotPos, 0x180, 0xC0);
-    g_GameState.mapPosXFraction = pSlot->x;
-    g_GameState.mapPosX = pSlot->x >> 12;
-    g_GameState.mapPosZFraction = pSlot->z;
-    g_GameState.mapPosZ = pSlot->z >> 12;
+    g_GameState.driftModelXFraction = pSlot->x;
+    g_GameState.driftModelX = pSlot->x >> 12;
+    g_GameState.driftModelZFraction = pSlot->z;
+    g_GameState.driftModelZ = pSlot->z >> 12;
     return 1;
 }
 
