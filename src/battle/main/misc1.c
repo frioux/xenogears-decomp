@@ -942,64 +942,13 @@ void BattleResetActorCommandSlots(void) {
     }
 }
 
-// 81.43% under 2.6.0 (356 bytes against retail's 332, 89 vs 83 insns; round 425
-// re-measured it, round 534 re-measured the same body unchanged). ROTATED_ENTRY and
-// CLOSED: see lever g-rotated-entry-j-to-bottom-test (round 398). Retail inverts the
-// loop with an entry jump - the preheader evaluates the state byte, then `j
-// .L800724CC` with `ori a3,zero,0xB` in the delay slot - so ONE compare (bne v0,t0)
-// at the bottom is shared by the entry and the back edge. gcc 2.6.0 duplicates the
-// exit test inline instead (`li v0,1` + `beq v0,t0 -> found`), which (a) costs the
-// extra constant, (b) makes the found handler a branch target and so costs it a fresh
-// `li v0,0xB` and a `nop` in the wrap-branch delay slot where retail reuses a3 and
-// the loop's `addiu a1,a1,1`. That is the whole 6-insn gap. cc1_probe.sh measured
-// while, for, do-while, guarded-do-while and goto-check shapes under 2.6.0, 2.7.2 and
-// 2.7.2-cdk: every one emits [preheader: eval; beq -> exit][body][eval; bne -> body]
-// and never retail's [preheader: eval; j bottom-test]. The threading needs a compiler
-// pass none of the three installed has (2.8+?); worth re-probing if a 2.8.x preset is
-// added. Everything below the entry is retail's: both call sites (func_80071B94(0) on
-// the wrapped-out path and after the scan, BattleResetActorCommandSlots on the
-// non-zero-mask arm, the if/else chain with the reset arm last), the charIndex arm and
-// every load/store shape. Folded since the round-411 park (77.55 -> 81.43): a `u8
-// targetSlot` local for the actor id in the condition removes the found handler's
-// D_800D2DD8[i] reload, and the embedded assignment `(*pCurrent = i + 1)` removes its
-// *pCurrent reload (`andi v1,v1,0xff` reuses the stored value, as retail does). Also
-// tried and worse: `i++; if (i == 0xB) i = 0; *pCurrent = i;` for the tail (79.51,
-// 352 bytes), the old post-loop fixup form (77.55), -G0 / 2.7.2 / cdk presets.
-// ROUND 630: 84.57% / 340 bytes / 85 insns (was 81.43 / 356 / 89 with 'u8 targetSlot').
-// ROUND 644 re-measured this body unchanged at 84.57% / 340 bytes / 85 insns (retail 332/83)
-// and re-tried the entry rotation under this unit's 2.6.0 preset. Measured:
-//   while form (this body)                        84.57% / 340 bytes / 85 insns
-//   guarded do-while (preheader if + do-while)     84.57% / 340 / 85 - gcc folds it back to the while form
-//   for (i = *pCurrent; cond; i++)                 83.36% / 332 / 83 = retail's EXACT byte and insn count.
-//     The for-increment lands in the cursor check's delay slot and needs no -1/+1
-//     pair, so its two surplus instructions are exactly retail's compensation pair.
-//     Its whole residual is the duplicated entry test plus a register rotation
-//     (i -> a0 where retail has a1, targetSlot -> a1 where retail has v1, the
-//     constant 1 -> v1 where retail has t0). Prefer it as a base if the entry
-//     test is ever closed.
-//   goto-test (goto test; scan: ...; test: if (cond) goto scan;)  80.66% / 304 / 76:
-//     it DOES emit retail's rotated entry (j test) but gcc then puts the whole
-//     condition inside the shared block (lbu D[i]; lbu state[v1]) where retail
-//     evaluates it on BOTH edges and the shared block is only nop; bne v0,t0, so
-//     the goto form comes out 7 insns short.
-// The residual is therefore the cross-jump of the two exit tests: retail evaluates
-// state(D[i]) in the preheader and at the body tail and shares the single
-// 'bne v0,t0'; 2.6.0 duplicates the test into the preheader instead. Six source
-// shapes now reproduce the duplicated form ('i++' in the body, in the for header,
-// as a for-init, guarded do-while, goto-test, post-loop fixup), which is why this
-// is parked rather than re-tried. Everything else in both bodies is retail's.
-// ROUND 6xx: re-measured live at 84.57% / 340 bytes / 85 insns; nothing new (retail hoists the 1 and 0xB test constants to before the else arm and SHARES one test between the entry j and the back edge, which no 2.6.0 body shape reproduces).
-// PARK LANE 674: re-measured live at 84.57% / 340 bytes / 85 insns against retail's 332 bytes / 83 insns (two instructions over). NEW this lane, a control-graph reading the older notes did not record: retail's FOUND path does not exit - after the two stores it ends with 'bne v0,a3,.L80072498' plus 'i++' in the delay slot, i.e. it RE-ENTERS the loop body (.L80072498 is the body, not the shared test at .L800724CC), so the source has an outer construct whose back edge lands on the body (a do-while whose body is the scan), and the found path's '-1/+1' pair that no 2.6.0 body emits is the compensation for the 'i++' the delay slot already did. NEW shape tried from that reading: 'for (;;) { if (state[D[i]] == 1) { stores; if (*pCur == 0xB) { *pCur = 0; break; } } i++; clamp; if (i == *pCur) break; }' = 74.27% / 376 bytes / 94 insns - gcc duplicates the two-load exit test instead of sharing it (same wall as the six shapes already listed) AND frees no register for the 0xB constant. Six earlier shapes plus this one reproduce the duplicated entry test.
-// PARK LANE 715: re-measured live at 84.57% / 340 bytes / 85 insns (the while body below is still the best). NEW shape tried this lane, from the lever's 'two evaluations cross-jumped onto one branch' reading: the goto-test form with the condition HOISTED into a `u8 state` local assigned at BOTH edges (`state = g_BattleActorCountdownState[targetSlot = D_800D2DD8[i]]; goto test; scan: i++; wrap; cursor check; state = ...; test: if (state != 1) goto scan;`) = 77.29% / 312 bytes / 78 insns, FIVE short: the local still does not produce a second evaluation at the shared test, so cc1 keeps one copy and the goto buys only the `j`. The wall stands.
-// PARK LANE 735: re-measured the while body live at 84.57% / 340 bytes / 85 insns (retail 332 / 83), unchanged. ONE new shape measured, the only one the notes' list left: the guarded do-while with the two condition SITES spelled differently so cse cannot fold it back to the while form - `if (g_BattleActorCountdownState[targetSlot = D_800D2DD8[i]] != 1) { do { i++; wrap; cursor check; targetSlot = D_800D2DD8[i]; } while (g_BattleActorCountdownState[targetSlot] != 1); }` = 84.57% / 340 / 85, BYTE-IDENTICAL to the while body: the entry test comes out as its own duplicated `li v0,1 / beq` again, so the difference from retail is not the fold (retail keeps both evaluations too) but that retail's entry compare is THREADED into the bottom one (`j .L800724CC` from the preheader, whose block holds only `nop; bne v0,t0`), i.e. jump.c's cross-jump of two identical compares with different targets. No source spelling reaches it: the goto forms emit the `j` but move the evaluation into the shared block, the two-site forms keep the evaluation split but duplicate the compare. The wall stands; the while body below stays the best.
-// ROUND 769 (park lane): re-measured live at 84.57% / 340 bytes / 85 insns against retail's 332 / 83; the residual is exactly what rounds 644/735 recorded (preheader duplicates the exit test as 'li v0,1 / beq v1,v0', the 1 and 0xB constants stay in v0/v1 where retail holds t0/a3, and the loop registers are rotated i -> a0 against retail's a1), and the 674 note's 'the found path re-enters the body' reading is the shared latch, not an outer loop: '*pCurrent = i + 1' is stored immediately before the re-entry, so the body's cursor check matches on the next block and exits. Shape list stays closed; the wall is jump.c cross-jump of the two exit tests.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_800723E0);
-#else
 void func_800723E0(void) {
     u8 *pCurrent;
     s32 targetSlot;
     s32 i;
+    u8 state;
+    s32 count;
+    s32 ready;
 
     if (g_BattlePendingSlotMask == 0) {
         if (g_BattlePendingCharIndex != 0) {
@@ -1009,21 +958,33 @@ void func_800723E0(void) {
             g_BattlePendingCharIndex = 0;
         } else {
             g_BattleCommandQueue->actorIndex = 0;
+            i = g_BattleTargetScan[0];
             pCurrent = g_BattleTargetScan;
-            i = *pCurrent;
-            while (g_BattleActorCountdownState[targetSlot = D_800D2DD8[i]] != 1) {
+            ready = 1;
+            state = g_BattleActorCountdownState[targetSlot = D_800D2DD8[i]];
+            count = 0xB;
+            // Probe: the loop note keeps the constant behind the load, which
+            // stops jump.c merging this test with the one at the loop's foot.
+            do {
+            } while (0);
+            goto test;
+            for (;;) {
                 i++;
-                if (i == 0xB) {
+                if (i == count) {
                     i = 0;
                 }
                 if (i == *pCurrent) {
-                    func_80071B94(0);
-                    return;
+                    break;
                 }
-            }
-            g_BattleCommandQueue->actorIndex = targetSlot + 1;
-            if ((*pCurrent = i + 1) == 0xB) {
-                *pCurrent = 0;
+                state = g_BattleActorCountdownState[targetSlot = D_800D2DD8[i]];
+            test:
+                if (state == ready) {
+                    g_BattleCommandQueue->actorIndex = targetSlot + 1;
+                    if ((*pCurrent = i + 1) == count) {
+                        *pCurrent = 0;
+                        break;
+                    }
+                }
             }
         }
         func_80071B94(0);
@@ -1031,7 +992,6 @@ void func_800723E0(void) {
         BattleResetActorCommandSlots();
     }
 }
-#endif
 
 
 
