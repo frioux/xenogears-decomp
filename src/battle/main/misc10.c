@@ -659,35 +659,11 @@ s32 BattleExecScriptOpcode(u8 **ppCommand, u8 slot, s32 row) {
     return row & 0xFF;
 }
 
-/* PARKED 99.80%, 688 bytes / 172 insns = retail's EXACT size. Residual is ONE cause, 3 rows in the
-   loop tail: retail has andi v0,s0,0xff (exit block, copied into the beqz delay slot) / lw v0,0(s1) /
-   or v1,s3,s0 / ... / beqz + addu s3,v1,zero / addu s0,s3,zero / andi v0,s0,0xff. This body (char ret +
-   the goto merge) gives or v1,v1,s3 / move s0,v1 with the andi landing in v1, because gcc CSEs the
-   zero-extension of the char with the return mask.
-   Round 431 measured the TWO-RETURN structure (if (!cont) return ret & 0xFF; ... } while(); return ret & 0xFF)
-   which does put retail's andi in the beqz delay slot: char ret 99.16/684, s32 ret 99.30/684 (then or v1,s3,s0
-   is raw, retail-faithful, but gcc folds acc and ret together: or s0,s3,s0 + move s3,s0, one insn short);
-   s32 ret with next = acc|ret, acc = next, ret = next 96.95/684 (reorg takes the OR into the delay slot and
-   drops the early andi); ret = acc 99.30/684 again. Retail's or v1 + TWO copies needs the OR's output allocated
-   to a fresh register, which this allocator will not do while both acc and ret die at the same place.
-   Permuter from this body: base 21 best 21, 1773 iterations, 3 minutes, nothing (5 rounds have now run on this
-   function across rounds). Every call site, all 28 switch cases, both returns and the table match. */
-/* PARKED 99.80%, 688 bytes / 172 insns = retail's EXACT size. ONE residual, 3 rows in the loop tail:
-   retail has andi v0,s0,0xff (the exit block's first instruction, duplicated into the cont beqz delay slot) /
-   lw v0,0(s1) / or v1,s3,s0 / lbu / sltiu / beqz + addu s3,v1,zero / addu s0,s3,zero / andi v0,s0,0xff.
-   This body (char ret + the goto merge) already gets retail's target-fill and the lw-then-or order; it gives
-   or v1,v1,s3 and move s0,v1 because gcc CSEs the zero-extension of the char with the return mask, so ONE
-   instruction (the andi in v1) serves both the return value and the OR operand.
-   Round 431 measured the TWO-RETURN structure (if (!cont) return ret & 0xFF; ... } while(); return ret & 0xFF),
-   which puts retail's andi in the delay slot: char ret 99.16/684; s32 ret 99.30/684 (the OR is then raw,
-   or v1,s3,s0 as retail, but gcc folds acc and ret together - or s0,s3,s0 + move s3,s0, one insn short);
-   next = acc|ret / acc = next / ret = next 96.95/684 (reorg takes the OR into the delay slot and sinks the
-   early andi to the shared exit); ret = acc 99.30/684. Also measured dead: an empty do { } while (0); after
-   case 0x99's cont = 1 (identical 96.95 - the c-an-empty-do-while-in-a-case barrier does not shift reorg here).
-   Retail's or v1 plus TWO copies needs the OR's output in a fresh register while both acc and ret die at the
-   same point, which this allocator will not do. Permuter from this body: base 21 best 21, 1773 iterations,
-   3 minutes, nothing (six rounds have now run on this function). All 28 cases, every call site, both return
-   paths and the table in jtbl_8006FE0C match. */
+// PARKED 99.80% (688 bytes, retail's size), gcc 2.7.2. One residual, 3 rows in the loop tail: retail
+// ORs into v1 and copies it twice (or v1,s3,s0; s3=v1; s0=s3; andi v0,s0,0xff), ours ORs into v1 and
+// moves once, sharing the char's zero-extension with the return mask. Ruled out: two returns, s32
+// ret, next/acc/ret orderings, ret = acc |= ret, u16 acc (99.83 with the permuter's spelling), gcc
+// 2.6.3, several permuter rounds.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc10", func_8007F8C0);
 #else
@@ -705,8 +681,6 @@ s32 func_8007F8C0(u8 **pCursor, u8 arg1) {
             break;
         case 0x99:
             cont = 1;
-            do {
-            } while (0);
             break;
         case 0x81:
             ret = BattleSetTextScale(pCursor, arg1);
