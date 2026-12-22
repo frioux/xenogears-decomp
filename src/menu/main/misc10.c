@@ -839,94 +839,14 @@ void MenuFreeSubMenuPanels(u8 arg0) {
         break;
     }
 }
-/* PARKED 99.75% (1020 bytes = retail's exact size; four differing lines, the
-   residual is ONE instruction: retail's `andi v1,s1,0xff; beqz v1` where this
-   body has `nop; beqz s1`). Applies one inventory item's stat effects to
-   g_GameState.characters[charIndex]; returns nonzero when the item could not do
-   anything (both bars already full), which is why its caller (misc9) consumes the
-   item only on 0.
-
-   Retail is 1020 bytes, not 1024: the next symbol (MenuApplyDressingRoomSlotHpBonus)
-   is at 0x801E35BC.
-
-   Settled, each measured (round 377 unless noted):
-   - the item record is MenuShopItem (include/system/menu.h): amount at 0x8,
-     effectFlags at 0xA, statFlags at 0xC.
-   - `pItem = pDressingRoom->pItemsData; pItem = pItem + itemIndex;` as TWO
-     statements: that is what puts `andi a2,a2,0xff; sll a2,a2,4` at the top of the
-     function and gives retail's `lw s0,28(a0)` plus the base-first `addu s0,s0,a2`
-     (the one-statement forms are 94-95%).
-   - the 0xA&2 block reads statFlags through a function-top `s16 statFlags;` local
-     that both the flag test and the compare use, while the add and subtract arms
-     re-read pItem->statFlags (retail's move/andi pair in the beqz delay slot).
-   - its compare is `pChar->statBonus < (statFlags & 0xFF)`: with `(u8)statFlags`
-     gcc emits `sltu` where retail has `slt`.
-   - the 0xA&1 block is a `switch (pItem->amount)` with case 1 / case 2.
-   - the return type is `u16`. With s32 the tail is 1028 bytes (two extra moves).
-   - mpGain = 10 before the 0x8000 if and mpScale = mpGain between the two ifs
-     (permuter find, 94.18 -> 98.73): the `li a1,0xa` has to be emitted before the
-     0x8000 test to fill its beqz delay slot.
-   - the closing block returns per arm (`hpFull ? mpFull : 0`, `hpFull`,
-     `(effectFlags & 0x4000) ? mpFull : 0`), not through one `result` variable
-     (98.82-99.51 at the same size).
-
-   THE TYPE OF hpFull DECIDES RETAIL'S TAIL LAYOUT. Retail's tail needs the
-   deep arm (`0xA&0x8000 && 0xA&0x4000 && hpFull == 0`) to materialise its 0 in the
-   beqz DELAY SLOT and mpFull in the j's. With `u8 hpFull` (a QI-mode compare)
-   cc1 2.6.0 cross-jumps that 0 onto the last arm's fall-through 0 and inverts the
-   branch instead (99.69, `beqz v0,<zero> / move v0,s2 / j / nop`). `unsigned int
-   hpFull` - the permuter's find - stops the cross-jump and gives retail's exact
-   tail (`nop` in the slot, `beqz s1,EXIT / move v0,zero / j EXIT / move v0,s2`),
-   but loses retail's QI `andi v1,s1,0xff` because hpFull is no longer narrowed:
-   99.75, 1020 bytes, 4 differing lines. The two levers are mutually exclusive in
-   this compiler:
-   - `(hpFull & 0xFF) == 0` gets the andi back and re-cross-jumps (99.69);
-   - `(u8)hpFull` in the test, or a `u8 hpDone = hpFull;` copy, gives 98.67 /
-     1012 (253 insns, the copy replaces the andi and the tail shrinks);
-   - `(hpFull & 0xFF) == 0` plus a following `if (hpFull)` return: 99.16 / 1028;
-   - last arm as `if (...) return mpFull; return 0;` or an `else if` chain:
-     98.18 / 1004 (251 insns, the mpFull copies merge too).
-   So whichever spelling narrows hpFull to QI gets the merge, and the merge is what
-   moves the 0 out of the delay slot. Two 4-minute permuter runs from the u8 body
-   had found only a do-while wrapper; a 3-minute run from the 99.69 body found this
-   type change (base 216 -> 205) and a re-run from the u8 body nothing better.
-   ROUND 405 (this lane), all measured at retail's 1020 bytes / 255 insns:
-   - every spelling that puts retail's `andi` in that slot also loses the tail
-     arrangement (99.69): `(hpFull & 0xFF) == 0`, `(hpFull & 0xFF) ? mpFull : 0`,
-     `(u8)hpFull`, and a QI-to-SI copy (`u8 hpFull; unsigned int hpFullW;
-     hpFullW = hpFull;`). The named cause is jump.c: the masked 0x4000 operand is a
-     fresh temp, and the deep arm's `return 0` block is then redirected onto the
-     last arm's trailing `move v0,zero` (the branch inverts, mpFull takes the delay
-     slot). With an SI compare on hpFull itself jump.c leaves the block alone, so
-     the tail is retail's and only the ANDI is missing. Retail's compile did neither
-     inversion: its deep branch targets the epilogue with 0 in the delay slot (reorg
-     threaded the block), and it kept the ANDI.
-   - permuter 3 min from the 99.69 (masked) body: base 216 -> best 124, its candidate
-     routes the deep arm through a local (`deepResult = ...; return deepResult;`)
-     which measures 99.51 / 1024 bytes, one instruction MORE than retail - rejected,
-     not a closer body.
-   So the residual is a jump.c redirect decision, not a source shape: any spelling
-   with the mask inverts, any spelling with retail's tail has no mask. Parked at
-   99.75 (the SI body) because that is the highest measured and the simplest source.
-   ROUND 418: screened as a compiler question and closed as far as a preset can reach.
-   - try_flags one function: gcc-2.7.2 -O2 -G8 91.96, gcc-2.7.2-cdk -O2 -G8 91.3,
-     gcc-2.6.0 -O3 -G8 99.75, gcc-2.6.0 -O2 -G0 99.75 - so 2.6.0 with this unit's
-     flags is the compiler and no flag variant of it moves the number.
-   - the block redirect is NOT flag_thread_jumps: cc1 2.6.0 -fno-thread-jumps
-     produces a .s identical to the -O2 one (diff of the two pre-maspsx files shows
-     only the option comment), so no preset can turn it off.
-   - a third 3-minute permuter run from this SI body: RESULT PERMUTER_NONE,
-     base=205 best=205, 797 iterations.
-   ROUND 546 (audit pick, own preset, 2.6.0): re-measured at 1020 bytes / 255 insns,
-   four differing lines = ONE instruction (retail's `andi v1,s1,0xff` in the beqz
-   delay slot, this body's `nop`). Two more spellings, both 99.6-99.7 with 8 differing
-   lines: `u8 hpFull` plus `return (hpFull == 0) ? 0 : mpFull;` = 99.69, and the whole
-   tail as one nested-ternary return = 99.71 (there the merge puts mpFull in the
-   beqz slot and the 0 in the j's slot, i.e. retail's two slots swapped). A fourth
-   3-minute permuter run from the u8 body: NONE, base 216 best 216, 1071 iterations.
-   Confirms lever i-qi-narrowing-causes-the-cross-jump from a third direction.
-   Do not reopen without a different compiler version.
-*/
+// PARKED 99.75%, 1020 bytes (retail's size). One instruction differs: in the
+// final return tree retail has `andi v1,s1,0xff; beqz v1` testing hpFull, this
+// body `nop; beqz s1`. So retail's hpFull is narrow, but every narrow spelling
+// tried (u8/s8/char, casts, masks, ternaries, if/else and duplicated arms,
+// do/while(0), other return types) either makes jump.c merge the inner
+// `return 0` with the last one (99.69) or changes the size. The body's
+// `unsigned int hpFull` is the permuter's way round that. Permuter (8 min) from
+// the u8 body finds only that type change again.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc10", func_801E31C0);
 #else
