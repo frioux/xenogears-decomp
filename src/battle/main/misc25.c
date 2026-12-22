@@ -41,7 +41,7 @@ extern void *g_BattleStageData;
 extern u_int HeapFree(void* pMem);
 extern BattleBlock *BattleAllocBlock(u8 *pPool);
 extern s32 BattleFreeBlock(s32, u8 *);
-extern s32 BattleFindTriangleContainingPoint(s32 arg0);
+extern s32 BattleFindTriangleContainingPoint(SVECTOR *pPoint);
 extern s32 BattleProjectPointOntoIndexedTriangle(s32 arg0, s32 index, s32 arg2);
 extern s32 BattleFindGroundTriangle(s32 arg0, s32 arg1, s32 arg2);
 extern void SoundRemoveSedsEntry(s32);

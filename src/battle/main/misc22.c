@@ -130,7 +130,7 @@ extern BattleMisc22SVec *g_BattleTriangleVertices; // vertex table the battle sc
 extern s32 g_GfxOTDepthShift;
 extern BattleMisc22Entry *g_BattleTriangles; // triangle table
 extern s32 g_BattleTriangleCount;
-extern s32 BattleTestPointInTriangle(void *, void *, void *, s32);
+extern s32 BattleTestPointInTriangle(SVECTOR *pBase, SVECTOR *pA, SVECTOR *pB, SVECTOR *pC);
 extern void BattleProjectPointOntoTriangle(void *, void *, void *, s32, s32);
 extern s16 g_BattleCircleCount;
 extern u16 *g_BattleCircles;
@@ -1113,7 +1113,7 @@ s32 BattleGetTriangleEntryTable(void) {
     return (s32)g_BattleTriangles;
 }
 
-s32 BattleFindTriangleContainingPoint(s32 arg0) {
+s32 BattleFindTriangleContainingPoint(SVECTOR *pPoint) {
     BattleMisc22Entry *pEntry;
     s32 i;
 
@@ -1122,7 +1122,7 @@ s32 BattleFindTriangleContainingPoint(s32 arg0) {
             pEntry = &g_BattleTriangles[i];
             if (BattleTestPointInTriangle(&g_BattleTriangleVertices[pEntry->vertexIndex0],
                                           &g_BattleTriangleVertices[pEntry->vertexIndex1],
-                                          &g_BattleTriangleVertices[pEntry->vertexIndex2], arg0) == -1) {
+                                          &g_BattleTriangleVertices[pEntry->vertexIndex2], pPoint) == -1) {
                 return i;
             }
         }

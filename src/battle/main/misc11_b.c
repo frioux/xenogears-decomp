@@ -31,7 +31,7 @@ extern u8 D_800C204C;
 extern u8 D_800C3202[];
 extern u8 *g_BattleGraphicsWork;
 
-extern s32 BattleAllocHeapBlock(s32, s32);
+extern void *BattleAllocHeapBlock(s32, s32);
 extern void BattleSetArchive20Entry3(void);
 extern void BattleReleaseEffectSlotIfChar4(u8);
 extern void BattleWaitForArchiveSync(void);
@@ -44,7 +44,7 @@ extern u8 g_BattleCommandCharIndex;
 extern u8 BattleFindTargetSlotInDirection(u8 arg0, u8 arg1);
 extern void func_80093B08(u8 arg0);
 extern u16 BattleSlotBitMask(u8 arg0);
-extern void BattleBeginAnimTask(u8 *pEntry);
+extern void BattleBeginAnimTask(s32 slotMask);
 extern void BattleApplySlotMaskToEffects(u16 arg0);
 extern void BattleAllocCharSlot(u8 arg0);
 extern void BattleResetSlotEffectWords(u8 arg0);

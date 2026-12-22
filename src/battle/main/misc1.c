@@ -77,7 +77,7 @@ extern u8 *g_BattleCurOT[];
 extern u8 *g_BattleGraphicsWork;
 
 extern void BattleSetArchive20Entry0(void);
-extern s32 BattleAllocHeapBlock(s32, s32);
+extern void *BattleAllocHeapBlock(s32, s32);
 extern void BattleWaitForArchiveSync(void);
 extern void func_801E5160(void);
 extern s32 func_801E563C(void);
@@ -120,7 +120,7 @@ extern u8 g_BattleCommandArgs;
 extern u8 g_BattleCommandTiles;
 extern void BattleResetActorStatDisplay(u8);
 extern void func_80071B94(u8);
-extern u16 BattleSelectActionRow(); // called without a prototype
+extern s32 BattleSelectActionRow(); // called without a prototype, so as returning int
 extern void BattleSetSlotFlagB4(u8 arg0);
 extern void BattleClearSlotFlagB4(u8 arg0);
 extern s32 SystemRenderStringEntry(u8 *, void *, s32, s32);
@@ -254,7 +254,7 @@ extern void BattleInitStageDisplay(s32);
 extern void BattleStartScreenFade(s32 frames, s32 abr, u8 r, u8 g, u8 b);
 extern s32 *SoundCreateAndPlayAudioManager(u8 *, s32, s32);
 extern void func_80077990(void);
-extern void BattleBeginAnimTask(u8 *pEntry);
+extern void BattleBeginAnimTask(s32 slotMask);
 extern void BattleInitTextSlotGraphics(void);
 extern void SoundStopElementsForSoundFile(s32 *);
 extern void SoundRemoveSedsEntry(s32 *);

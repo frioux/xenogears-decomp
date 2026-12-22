@@ -171,7 +171,7 @@ extern void BattleRemapActorModelId(SpriteData* pSpriteData);
 extern void BattleScriptApplyRectParams(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleScriptLoadDataAtWordOffset(SpriteData* pSpriteData, u8* pArgs);
 extern void SpritePlayAnimation(SpriteData* pSpriteData, u32 animId);
-extern void BattleSetPendingCommand(SpriteData* pSpriteData);
+extern void BattleSetPendingCommand(SpriteData *pSprite);
 extern void BattleSetTaskCallback(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleScriptOffsetFrameCluts(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleScriptPlaySpriteAnimation(SpriteData* pSpriteData, u8* pArgs);
@@ -203,7 +203,7 @@ extern void BattleUpdateSpriteFollowTask();
 extern void BattleSetLinkedSpriteDrawWorkCallback(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleStartSpriteMotionTask(SpriteData* pSpriteData);
 extern void BattleSetSpriteDrawWorkCallback(SpriteData* pSpriteData, u8* pArgs);
-extern void BattleBeginAnimTask(u8 *pEntry);
+extern void BattleBeginAnimTask(s32 slotMask);
 extern void BattleClearRecordTable8(SpriteData* pSpriteData, u8* pArgs);
 
 void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {

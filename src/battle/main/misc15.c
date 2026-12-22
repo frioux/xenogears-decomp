@@ -102,7 +102,7 @@ extern void BattleFreePacketPrimitives(void);
 extern void BattleClearFlagC6(void);
 extern void BattleFreeSlotBuffers(u8 arg0);
 extern u16 BattleSlotBitMask(u8 arg0);
-extern void BattleBeginAnimTask(u8 *pEntry);
+extern void BattleBeginAnimTask(s32 slotMask);
 extern void BattleApplySlotMaskToEffects(u16 arg0);
 extern u16 BattleMaskHasSlotBit(u16 arg0, u8 arg1);
 extern u16 BattleSlotBitMaskInverted(u8 arg0);
@@ -210,13 +210,13 @@ void BattleSetArchive20Entry2(void) {
 void BattleSetArchive20Entry3(void) {
     ArchiveSetIndex(0x20, 3);
 }
-s32 BattleAllocHeapBlock(s32 arg0, s32 arg1) {
+void *BattleAllocHeapBlock(s32 arg0, s32 arg1) {
     HeapChangeCurrentUser(2, 0);
-    return (s32)HeapAlloc(arg0, arg1);
+    return HeapAlloc(arg0, arg1);
 }
-s32 BattleAllocTextBuffer(s32 arg0) {
+void *BattleAllocTextBuffer(s32 arg0) {
     HeapChangeCurrentUser(2, 0);
-    return (s32)HeapAlloc((arg0 + 3) * 26, 0);
+    return HeapAlloc((arg0 + 3) * 26, 0);
 }
 void BattleWaitForArchiveSync(void) {
     while (ArchiveDataSync() != 0) {

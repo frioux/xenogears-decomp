@@ -1189,7 +1189,7 @@ void BattleEnsureTargetSlotInCandidateList(u8 arg0) {
         g_BattleCommandQueue[0x2E8] = g_BattleTargetCandidates[0];
     }
 }
-extern void BattleBeginAnimTask(u8 *pEntry);
+extern void BattleBeginAnimTask(s32 slotMask);
 extern void BattleApplySlotMaskToEffects(u16);
 extern s32 BattleUpdateFrame(void);
 extern u8 BattleFindTargetSlotInDirection(u8, u8);

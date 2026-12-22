@@ -721,7 +721,7 @@ s16 BattleAngleToTarget(BattleActorSprite *p) {
     vec1.vy = c3;
     return SpriteComputeAngleFromPoints(vec1, vec0);
 }
-void BattleSetCurrentActorSprite(s32 actorIndex) {
+SpriteData *BattleSetCurrentActorSprite(s32 actorIndex) {
     BattleActorSprite *pSprite;
     BattleStateWork *pWork;
 
@@ -733,7 +733,7 @@ void BattleSetCurrentActorSprite(s32 actorIndex) {
     }
     g_BattleState->actorIndex = actorIndex;
     pWork = &g_BattleStateWork;
-    g_BattleState->pCurSprite = (BattleActorSprite *)pWork->slotSprites[actorIndex];
+    return (SpriteData *)(g_BattleState->pCurSprite = (BattleActorSprite *)pWork->slotSprites[actorIndex]);
 }
 
 void BattleSetStateStep(s32 arg0) {

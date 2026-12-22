@@ -186,8 +186,8 @@ s32 BattleIsTimerTaskActive(void) {
     return g_BattleTimerTask != 0;
 }
 
-void BattleSetPendingCommand(s32 arg0) {
-    g_BattlePendingCommand = arg0;
+void BattleSetPendingCommand(SpriteData *pSprite) {
+    g_BattlePendingCommand = (s32)pSprite;
 }
 
 void BattleUpdateDistanceTask(BattleDistanceTask *pTask) {

@@ -81,7 +81,7 @@ extern char g_StrActorNoFormat[];
 extern s32 func_800877E0(u8 from, u8 to);
 extern void func_80087EDC(u8 arg0, u8 arg1);
 extern void func_800881B8(u8 arg0, u8 arg1);
-extern void BattleBeginAnimTask(u16 arg0);
+extern void BattleBeginAnimTask(s32 slotMask);
 extern u8 g_BattleTextSlotCount;
 extern BattleCommandQueue *g_BattleCommandQueue;
 extern u8 g_BattleCommandSlotIds[];
