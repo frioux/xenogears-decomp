@@ -36,17 +36,17 @@ typedef struct {
 extern BattlingSlot g_BattleLineSlots[];
 
 // The count word of a line slot, addressed through its own symbol: splat puts
-// D_80095968 0x30 bytes past g_BattleLineSlots, i.e. at slot 0's count, and the
+// g_BattleLineSlot0Count 0x30 bytes past g_BattleLineSlots, i.e. at slot 0's count, and the
 // original object reaches it with that symbol rather than off the slot base.
 typedef struct {
     /* 0x00 */ s16 count;
     /* 0x02 */ u8 pad2[0x32];
 } BattlingLineSlotCount; // Size: 0x34
 
-extern BattlingLineSlotCount D_80095968[];
+extern BattlingLineSlotCount g_BattleLineSlot0Count[];
 
 extern void *BattleAllocLineSlot();
-extern void func_80085EC8(void *);
+extern void BattleInitGaugeEnv(void *);
 
 // The gauge primitives of one draw buffer: the shared tpage/background prims first,
 // then the bar templates (barPrim), their two per-side copies, the gauge segments
@@ -64,7 +64,7 @@ typedef struct {
 
 extern BattlingGaugeEnv g_BattleDrawEnvPair[2];
 
-extern s32 g_BattleAppendEntryCount;
+extern s32 g_BattleTargetCrossCount;
 extern u32 g_NearColor;
 extern u8 g_BattleSpanLowerBound[];
 extern u8 g_BattleSpanUpperBound[];
@@ -82,7 +82,7 @@ typedef struct {
 } BattlingSpanParams; // Size: 0x30
 
 extern BattlingSpanParams g_BattleSpanRenderParams;
-extern u8 *D_80092854[];
+extern u8 *g_BattleSpanPrimPools[];
 extern u8 *g_BattleSpanBuffer;
 extern long MathGetLargestVectorComponent(long, long, long);
 extern void func_800732AC(void *, void *, s32);
@@ -95,7 +95,7 @@ typedef struct {
     /* 0x06 */ u8 pad6[0x62];
 } BattlingCrossCenter; // Size: 0x68
 
-extern BattlingCrossCenter D_8009A988[];
+extern BattlingCrossCenter g_BattleTargetCross0Pos[];
 
 typedef union {
     /* 0x0 */ u32 word;
@@ -150,9 +150,9 @@ extern u8 *g_BattleRootOrderingTable;
 
 // The bar primitives the gauge draws into, and the two texture rows the gauge
 // quads sample from.
-extern POLY_FT4 D_80095698[16];
+extern POLY_FT4 g_BattleHudQuads[16];
 extern POLY_FT4 g_BattleGaugeBarPacket1[];
-extern DR_TPAGE D_80095918[4];
+extern DR_TPAGE g_BattleHudTpagePrims[4];
 extern u8 g_BattleBarTexV;
 extern u8 g_BattleGaugeFill0;
 extern u8 g_BattleGaugeFill1;
@@ -212,16 +212,16 @@ void BattleQueueGaugePrims(BattlingGaugeState *pState0, BattlingGaugeState *pSta
         AddPrim(g_BattleRootOrderingTable, &pEnv->meter[3]);
     }
 
-    AddPrim(g_BattleRootOrderingTable, &D_80095698[g_BattleDrawBufferIndex]);
-    AddPrim(g_BattleRootOrderingTable, &D_80095698[g_BattleDrawBufferIndex + 2]);
-    AddPrim(g_BattleRootOrderingTable, &D_80095698[g_BattleDrawBufferIndex + 4]);
-    AddPrim(g_BattleRootOrderingTable, &D_80095698[g_BattleDrawBufferIndex + 6]);
-    AddPrim(g_BattleRootOrderingTable, &D_80095918[g_BattleDrawBufferIndex]);
-    AddPrim(g_BattleRootOrderingTable, &D_80095698[g_BattleDrawBufferIndex + 8]);
-    AddPrim(g_BattleRootOrderingTable, &D_80095698[g_BattleDrawBufferIndex + 10]);
-    AddPrim(g_BattleRootOrderingTable, &D_80095918[g_BattleDrawBufferIndex + 2]);
-    AddPrim(g_BattleRootOrderingTable, &D_80095698[g_BattleDrawBufferIndex + 14]);
-    AddPrim(g_BattleRootOrderingTable, &D_80095698[g_BattleDrawBufferIndex + 12]);
+    AddPrim(g_BattleRootOrderingTable, &g_BattleHudQuads[g_BattleDrawBufferIndex]);
+    AddPrim(g_BattleRootOrderingTable, &g_BattleHudQuads[g_BattleDrawBufferIndex + 2]);
+    AddPrim(g_BattleRootOrderingTable, &g_BattleHudQuads[g_BattleDrawBufferIndex + 4]);
+    AddPrim(g_BattleRootOrderingTable, &g_BattleHudQuads[g_BattleDrawBufferIndex + 6]);
+    AddPrim(g_BattleRootOrderingTable, &g_BattleHudTpagePrims[g_BattleDrawBufferIndex]);
+    AddPrim(g_BattleRootOrderingTable, &g_BattleHudQuads[g_BattleDrawBufferIndex + 8]);
+    AddPrim(g_BattleRootOrderingTable, &g_BattleHudQuads[g_BattleDrawBufferIndex + 10]);
+    AddPrim(g_BattleRootOrderingTable, &g_BattleHudTpagePrims[g_BattleDrawBufferIndex + 2]);
+    AddPrim(g_BattleRootOrderingTable, &g_BattleHudQuads[g_BattleDrawBufferIndex + 14]);
+    AddPrim(g_BattleRootOrderingTable, &g_BattleHudQuads[g_BattleDrawBufferIndex + 12]);
     AddPrim(g_BattleRootOrderingTable, &pEnv->meter[0]);
     AddPrim(g_BattleRootOrderingTable, &pEnv->meter[1]);
     AddPrim(g_BattleRootOrderingTable, &pEnv->background[0]);
@@ -231,7 +231,7 @@ void BattleQueueGaugePrims(BattlingGaugeState *pState0, BattlingGaugeState *pSta
     BattleQueueGaugeBarPrims(g_BattleRootOrderingTable, &pEnv->barPrim[3], g_BattleGaugeFill1, 1);
 
     i = ((s16)pState0->position) >> 6;
-    pBarQuad = &D_80095698[g_BattleDrawBufferIndex + 12];
+    pBarQuad = &g_BattleHudQuads[g_BattleDrawBufferIndex + 12];
     pBarQuad->r0 = (i >= 0x39) ? (g_SpuChannelMask << 3) : 0xFF;
     pBarQuad->y0 = pBarQuad->y1 = 0x60 - i;
     pBarQuad->v0 = pBarQuad->v1 = g_BattleBarTexV - (i - 0x40);
@@ -276,7 +276,7 @@ void BattleQueueGaugePrims(BattlingGaugeState *pState0, BattlingGaugeState *pSta
     AddPrim(g_BattleRootOrderingTable, &pEnv->tpage[0]);
 }
 void BattleInitDrawEnvPair(void) {
-    func_80085EC8(g_BattleDrawEnvPair);
+    BattleInitGaugeEnv(g_BattleDrawEnvPair);
     g_BattleDrawEnvPair[1] = g_BattleDrawEnvPair[0];
 }
 
@@ -357,15 +357,15 @@ void BattleInitSpanBuffers(void) {
 
     g_BattleSpanTableMax = (u8 *)0x1F800000;
     g_BattleSpanTableMin = (u8 *)0x1F800080;
-    D_80092854[0] = HeapAlloc(0xE100, 0);
+    g_BattleSpanPrimPools[0] = HeapAlloc(0xE100, 0);
     g_BattleSpanBuffer = HeapAlloc(0xE100, 0);
-    p = D_80092854[0] + 7;
+    p = g_BattleSpanPrimPools[0] + 7;
     for (i = 0; i < 0x708; i++) {
         p[-4] = 7;
         p[0] = 0x24;
         p += 0x20;
     }
-    func_800732AC(g_BattleSpanBuffer, D_80092854[0], 0xE100);
+    func_800732AC(g_BattleSpanBuffer, g_BattleSpanPrimPools[0], 0xE100);
 }
 /* The battle texture archive after LZSSHeapDecompress and
    ResolveArchiveEntryPointers: a pointer count, then one resolved pointer per
@@ -520,16 +520,16 @@ void BattleDrawActorShadow(BattlingPacketOwner *pOwner, u_long *pOt, MATRIX *pMa
     AddPrim(pOt + otIndex, pPacket);
 }
 
-void BattleAppendEntry(s32 *pPos) {
-    s32 count = g_BattleAppendEntryCount;
+void BattleAddTargetCross(s32 *pPos) {
+    s32 count = g_BattleTargetCrossCount;
 
     if (count < 0x1F) {
-        BattlingCrossCenter *pBase = D_8009A988;
+        BattlingCrossCenter *pBase = g_BattleTargetCross0Pos;
         BattlingCrossCenter *p = pBase + count;
         p->vx = pPos[0];
         p->vy = pPos[1];
         p->vz = pPos[2];
-        g_BattleAppendEntryCount = count + 1;
+        g_BattleTargetCrossCount = count + 1;
     }
 }
 // One flat line of a battle target's cross, colour and code written as the
@@ -563,7 +563,7 @@ void BattleDrawTargetCrosses(u8 *pOt) {
     s32 i;
     s32 j;
 
-    for (i = 0; i < g_BattleAppendEntryCount; i++) {
+    for (i = 0; i < g_BattleTargetCrossCount; i++) {
         pEntry = &g_BattleTargetCrosses[i];
 
         vtx[0].vx = pEntry->pos.vx - 0x20;
@@ -613,7 +613,7 @@ void BattleDrawTargetCrosses(u8 *pOt) {
         func_800316C0(pOt, &(g_BattleDrawBufferIndex + pEntry->prims)->line[1]);
         func_800316C0(pOt, &(g_BattleDrawBufferIndex + pEntry->prims)->line[2]);
     }
-    g_BattleAppendEntryCount = 0;
+    g_BattleTargetCrossCount = 0;
 }
 
 void *BattleAllocLineSlot(s32 *pStart, s32 *pEnd, s32 colorMask) {
@@ -654,7 +654,7 @@ void BattleClearLineSlots(void) {
 
     // A byte-offset walk: the original tests the offset itself, not an index.
     for (offset = 0x141C; offset >= 0; offset -= 0x34) {
-        *(s16 *)((u8 *)D_80095968 + offset) = 0;
+        *(s16 *)((u8 *)g_BattleLineSlot0Count + offset) = 0;
     }
 }
 
@@ -663,7 +663,7 @@ void BattleDrawLineSlots(void *pOt) {
     s32 i;
 
     for (i = 0; i < 0x64; i++) {
-        if (D_80095968[i].count != 0) {
+        if (g_BattleLineSlot0Count[i].count != 0) {
             BattlingSlot *pSlot = &g_BattleLineSlots[i];
 
             pSlot->count--;

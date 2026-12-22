@@ -90,7 +90,7 @@ extern void func_80031870(u8* pLink, u32 addr);
 
 Misc16Work* BattleEffectCreateWorkKind(s32 arg0, s32 arg1);
 void BattleEffectUpdateEntries(Misc16Work* pWork, u8* pArg1, MATRIX* pMat);
-void func_8008D680(Misc16Work* pWork, MATRIX* pMat, s32 count);
+void BattleEffectSpawnEntries(Misc16Work* pWork, MATRIX* pMat, s32 count);
 
 void BattleEffectNoop(void) {
 }
@@ -103,7 +103,7 @@ typedef struct {
 } BattleEffectKind; // Size: 0x10
 
 extern BattleEffectKind g_BattleEffectKindTable[];
-extern s32 g_BattleEffectUpdateTable[];
+extern s32 g_BattleEffectSpawnPositionTable[];
 extern s32 g_BattleEffectHalveEntryCountFn[];
 
 typedef struct {
@@ -112,7 +112,7 @@ typedef struct {
     /* 0x8 */ s32 z;
 } BattleLongVector; // Size: 0xC
 
-void BattleEffectInitEntry(u8* pEntry, Misc16Work* pWork) {
+void BattleEffectInitDotEntry(u8* pEntry, Misc16Work* pWork) {
     pEntry[0x13] = 2;
     pEntry[0x17] = 0x6A;
     pEntry[0x14] = pWork->r;
@@ -120,7 +120,7 @@ void BattleEffectInitEntry(u8* pEntry, Misc16Work* pWork) {
     pEntry[0x16] = pWork->b;
     *(BattleLongVector*)(pEntry + 0x1C) = *(BattleLongVector*)(pEntry + 0x10);
 }
-void BattleEffectAddEntryPrim(u8* pEntry, u8* pOt) {
+void BattleEffectAddDotPrim(u8* pEntry, u8* pOt) {
     s32 unused[2];
     u8* pPrim;
     s32 otz;
@@ -130,7 +130,7 @@ void BattleEffectAddEntryPrim(u8* pEntry, u8* pOt) {
     otz = otz >> 2;
     func_80031870(pOt + otz * 4, (u32)pPrim);
 }
-void FieldScriptSetActorFaceId(u8* pWork, u8* pEntry) {
+void BattleEffectComputeCenterPosition(u8* pWork, u8* pEntry) {
     *(SVECTOR*)pEntry = *(SVECTOR*)(pWork + 0x1C);
 }
 void BattleEffectComputeRandomRotatedPosition(Misc16Work* pWork, s16* pOut) {
@@ -223,7 +223,7 @@ Misc16Work* BattleEffectCreateWorkKind(s32 kindIndex, s32 spawnShape) {
     pWork->halfRangeX = (s16)pWork->rangeX / 2;
     pWork->halfRangeY = (s16)pWork->rangeY / 2;
     pWork->halfRangeZ = (s16)pWork->rangeZ / 2;
-    pWork->pUpdate = g_BattleEffectUpdateTable[(s16)spawnShape];
+    pWork->pUpdate = g_BattleEffectSpawnPositionTable[(s16)spawnShape];
     pWork->pHalveEntryCountIfBelow = g_BattleEffectHalveEntryCountFn[0];
     pWork->pEntries = NULL;
     pWork->kindIndex = kindIndex;
@@ -285,7 +285,7 @@ void BattleEffectAllocEntries(Misc16Work* pWork, s32 count) {
 }
 // Spawns up to count effect entries in the free slots: each gets a random direction inside
 // the work's angle and depth ranges, turned into the effect's frame, then the two callbacks.
-void func_8008D680(Misc16Work* pWork, MATRIX* pMat, s32 count) {
+void BattleEffectSpawnEntries(Misc16Work* pWork, MATRIX* pMat, s32 count) {
     SVECTOR vec;
     SVECTOR dir;
     MATRIX rotBase;
@@ -484,7 +484,7 @@ void BattleEffectUpdate(u8* pOt, u8* pObject, MATRIX* pMat, BattleLongVector* pP
         pWork->rotX = 0;
         pWork->rotY = 0;
         pWork->rotZ = BATTLE_ANGLE_HALF_TURN;
-        func_8008D680(pWork, &matRotation, g_BattleEffectSpawnTimer >> 4);
+        BattleEffectSpawnEntries(pWork, &matRotation, g_BattleEffectSpawnTimer >> 4);
         g_BattleEffectSpawnTimer -= 4;
     }
     gte_SetTransRotMatrix_gpr(pMat);

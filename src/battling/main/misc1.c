@@ -17,7 +17,7 @@ extern BattleTutorialWindow g_BattleTutorialWindow;
 extern void BattleSetScreenMode(int mode);
 extern void SystemStringFree(void* pString);
 
-void BattleFreeMessageString(void) {
+void BattleCloseTutorialWindow(void) {
     BattleSetScreenMode(3);
     SystemStringFree(&g_BattleTutorialWindow);
 }
@@ -41,7 +41,7 @@ s32 BattleRoundDivAwayFromZero(s32 target, s32 current, s32 divisor) {
 extern VECTOR g_BattleCameraTarget;
 extern s32 g_BattleCameraTargetY;
 extern s32 g_BattleCameraTargetZ;
-extern s32 g_BattleEffectPlaceYOffset;
+extern s32 g_BattleScriptCameraYOffset;
 extern s32 g_BattleScriptCursor;
 extern s32 g_BattleScriptWait;
 
@@ -55,7 +55,7 @@ void BattleStepCameraTargetTowardVector(VECTOR* pVec, s32 step) {
 
     *pTargetX += BattleRoundDivAwayFromZero(pVec->vx, *pTargetX, step);
     g_BattleCameraTargetZ += BattleRoundDivAwayFromZero(pVec->vz, g_BattleCameraTargetZ, step);
-    g_BattleCameraTargetY += BattleRoundDivAwayFromZero(*pSourceY, g_BattleCameraTargetY + g_BattleEffectPlaceYOffset, step);
+    g_BattleCameraTargetY += BattleRoundDivAwayFromZero(*pSourceY, g_BattleCameraTargetY + g_BattleScriptCameraYOffset, step);
 }
 extern VECTOR g_BattleCameraPos;
 extern s32 g_BattleCameraPosY;
@@ -88,8 +88,8 @@ void BattleMoveCameraPosTowardVector(VECTOR* pVec, s32 step) {
 typedef struct BattleStateTag {
     /* 0x000 */ VECTOR position;
     /* 0x010 */ u8 unk10[0x38];
-    // Reset by BattleSetValueAndClearFlags, and set to 0xFF when
-    // BattleSetFacingAngleFromVector rebuilds a facing.
+    // Reset by BattleStartScript, and set to 0xFF when
+    // BattleActorSteerTowardMapCenter rebuilds a facing.
     /* 0x048 */ u32 distance;
     /* 0x04C */ u8 modelIndex;
     /* 0x04D */ u8 unk4D[0x2];
@@ -97,7 +97,7 @@ typedef struct BattleStateTag {
     /* 0x050 */ u8 unk50[0x2];
     /* 0x052 */ u8 animSpeedBonus;
     /* 0x053 */ u8 unk53[0x5];
-    // The facing BattleSetFacingAngleFromVector rebuilds, and the idle turn the
+    // The facing BattleActorSteerTowardMapCenter rebuilds, and the idle turn the
     // battle script's wait opcodes start.
     /* 0x058 */ s32 targetAngle;
     /* 0x05C */ u8 unk5C[0x54];
@@ -122,11 +122,11 @@ typedef struct BattleStateTag {
 
 extern BattleState g_BattleActor0;
 extern BattleState g_BattleActor1;
-extern VECTOR g_BattleEffectPlaceOrigin;
-extern s32 D_80098780;
-extern s32 D_80097064;
-extern s32 g_BattleSceneOriginYMirror;
-extern s32 g_BattleSceneOriginZ;
+extern VECTOR g_BattleScriptCameraFocus;
+extern s32 g_BattleActor1Angle;
+extern s32 g_BattleActor0Angle;
+extern s32 g_BattleActor1PosY;
+extern s32 g_BattleActor1PosZ;
 
 extern void BattleStepCameraTargetTowardVector(VECTOR* pVec, s32 step);
 extern void BattleMoveCameraPosTowardVector(VECTOR* pVec, s32 step);
@@ -135,34 +135,34 @@ extern s32 BattleGetFloorHeightAtPosition(VECTOR* pVec, s32 mode);
 
 /* 92.82%: same size as retail and every statement/call/constant is right; the
    gaps are allocation and position. Remaining diffs, all in the case 3/4 tail:
-   (a) retail forms &vec (s0) after the g_BattleEffectPlaceOrigin copy, ours hoists the
+   (a) retail forms &vec (s0) after the g_BattleScriptCameraFocus copy, ours hoists the
    addiu s0 above it; (b) the BattleGetFloorHeightAtPosition delta keeps retail's -0x40 in $v0
    (the call result) while ours copies it to $a0 first; (c) case 5 keeps
    &g_BattleCameraTarget in $s0 across the rcos call (sw v0,0(s0), then lw v0,0(s0)) where
    ours rematerialises the symbol as a direct %lo store. A pointer local does
    not stop that. Do not re-derive the shape: the do-while around the
-   g_BattleEffectPlaceYOffset store is load-bearing (91.24 -> 92.82, and it restores retail's
+   g_BattleScriptCameraYOffset store is load-bearing (91.24 -> 92.82, and it restores retail's
    byte count), and the baseY local is what stops gcc folding
-   (g_BattleSceneOriginYMirror - 0x20) - g_BattleEffectPlaceYOffset into g_BattleSceneOriginYMirror - (g_BattleEffectPlaceYOffset + 0x20).
+   (g_BattleActor1PosY - 0x20) - g_BattleScriptCameraYOffset into g_BattleActor1PosY - (g_BattleScriptCameraYOffset + 0x20).
 */
 
 // Places the effect vector (a stack VECTOR) and the camera for the placement
-// mode g_BattleEffectPlaceMode names: recentres the tutorial message, or snaps
+// mode g_BattleScriptCameraMode names: recentres the tutorial message, or snaps
 // the camera onto the front actor.  objdiff 99.29%: the only difference left is
 // the switch's table operand (jtbl_ vs .rodata), check_bin.sh battling is OK.
 // Three spellings are load-bearing and look gratuitous:
 //  - the do-while plus its identical if/else arms: the arms are the same store,
-//    and the join is what puts &vec's addiu after the g_BattleEffectPlaceOrigin copy;
+//    and the join is what puts &vec's addiu after the g_BattleScriptCameraFocus copy;
 //  - the floorLimit/maxCameraY copy keeps the BattleGetFloorHeightAtPosition result in $v0 for the -0x40;
 //  - pTargetX is a pointer to the anchor's vx word: the plain field spelling
 //    folds the address into a %lo store, and retail keeps it in $s0 across the
 //    rcos call.
-// D_80098780/D_80097064 are +0x54 of g_BattleActor1/g_BattleActor0 (the angle the
+// g_BattleActor1Angle/g_BattleActor0Angle are +0x54 of g_BattleActor1/g_BattleActor0 (the angle the
 // two placement orbits start from). Typing them as actor fields is measured worse:
 // cse then shares the base with the actor's position reads, holds it in $s0 across
 // the calls and the frame grows to 0x30 (744 bytes, 96.71), where the splat-named
 // words are re-formed per use; a volatile read of the field measures the same.
-void BattlePlaceEffectByMode(s32 mode) {
+void BattleUpdateScriptCamera(s32 mode) {
     VECTOR vec;
     VECTOR* pVec;
     s32* pTargetX;
@@ -181,27 +181,27 @@ void BattlePlaceEffectByMode(s32 mode) {
         vec = g_BattleActor0.position;
     place_message:
         vec.vy -= 0xA0;
-        g_BattleEffectPlaceYOffset = 0;
+        g_BattleScriptCameraYOffset = 0;
         BattleStepCameraTargetTowardVector(&vec, 4);
         break;
     case 3:
-        g_BattleEffectPlaceYOffset = 0xA0;
+        g_BattleScriptCameraYOffset = 0xA0;
         goto place_follow;
     case 4:
-        g_BattleEffectPlaceYOffset = 0x80;
+        g_BattleScriptCameraYOffset = 0x80;
     place_follow:
-        vec = g_BattleEffectPlaceOrigin;
+        vec = g_BattleScriptCameraFocus;
         pVec = &vec;
-        vec.vy += g_BattleEffectPlaceYOffset;
+        vec.vy += g_BattleScriptCameraYOffset;
         BattleStepCameraTargetTowardVector(pVec, 0x10);
-        vec.vx = g_BattleActor1.position.vx + ((rcos(D_80098780 + 0xA80) * 0xD0) >> 12);
+        vec.vx = g_BattleActor1.position.vx + ((rcos(g_BattleActor1Angle + 0xA80) * 0xD0) >> 12);
         baseY = g_BattleActor1.position.vy - 0x20;
-        vec.vy = baseY - g_BattleEffectPlaceYOffset;
-        vec.vz = g_BattleActor1.position.vz + ((rsin(D_80098780 + 0xA80) * 0xD0) >> 12);
+        vec.vy = baseY - g_BattleScriptCameraYOffset;
+        vec.vz = g_BattleActor1.position.vz + ((rsin(g_BattleActor1Angle + 0xA80) * 0xD0) >> 12);
         BattleMoveCameraPosTowardVector(pVec, 0x46);
         floorLimit = BattleGetFloorHeightAtPosition(&g_BattleCameraPos, 0) - 0x40;
         maxCameraY = floorLimit;
-        maxCameraY -= g_BattleEffectPlaceYOffset;
+        maxCameraY -= g_BattleScriptCameraYOffset;
         if (maxCameraY < g_BattleCameraPos.vy) {
             g_BattleCameraPos.vy = maxCameraY;
         }
@@ -211,9 +211,9 @@ void BattlePlaceEffectByMode(s32 mode) {
         *pTargetX = g_BattleActor0.position.vx;
         g_BattleCameraTarget.vy = g_BattleActor0.position.vy - 0xC0;
         g_BattleCameraTarget.vz = g_BattleActor0.position.vz;
-        g_BattleCameraPos.vx = *pTargetX + ((rcos(D_80097064 + 0x900) * 0xE0) >> 12);
+        g_BattleCameraPos.vx = *pTargetX + ((rcos(g_BattleActor0Angle + 0x900) * 0xE0) >> 12);
         g_BattleCameraPos.vy = g_BattleActor0.position.vy - 0xD0;
-        g_BattleCameraPos.vz = g_BattleCameraTarget.vz + ((rsin(D_80097064 + 0x900) * 0xE0) >> 12);
+        g_BattleCameraPos.vz = g_BattleCameraTarget.vz + ((rsin(g_BattleActor0Angle + 0x900) * 0xE0) >> 12);
         break;
     }
 }
@@ -288,7 +288,7 @@ void BattleRecenterViewPositions(s32 mode) {
     BattleClearSpriteTables();
 }
 
-void BattleSetValueAndClearFlags(s32 script) {
+void BattleStartScript(s32 script) {
     g_BattleScriptCursor = script;
     g_BattleActor1.distance = 0;
     g_BattleActor0.distance = 0;
@@ -315,13 +315,13 @@ typedef struct {
     /* 0x05C */ s32 pModelLink;
     /* 0x060 */ u8 unk60[0x6E];
     // Offset added to every facing this actor computes; zeroed when
-    // BattleSetFacingAngleFromVector rebuilds one.
+    // BattleActorSteerTowardMapCenter rebuilds one.
     /* 0x0CE */ s16 facingOffset;
     /* 0x0D0 */ u8 unkD0[0x82C];
     /* 0x8FC */ BattleActorScriptHeader* pScript;
 } BattleActorView; // Size: unknown
 
-s32 BattleSetFacingAngleFromVector(BattleState* pActor) {
+s32 BattleActorSteerTowardMapCenter(BattleState* pActor) {
     VECTOR fromCenter;
     s32 angle;
 
@@ -357,11 +357,11 @@ typedef struct {
 } BattleMessageWindow; // Size: 0x69
 
 extern BattleMessageWindow g_BattleMessageWindow;
-extern BattleState* D_80092894;
+extern BattleState* g_pBattleScriptActor;
 extern s16 g_BattleScriptGaugePoints;
 extern s32 g_BattleActorDistance2D;
-extern s32 g_BattleEffectPlaceMode;
-extern s32 g_BattleStateStep;
+extern s32 g_BattleScriptCameraMode;
+extern s32 g_BattleEventStep;
 extern u16 g_C1ButtonStateReleased;
 extern s32 g_BattleMessageIndex;
 extern s32 g_BattleWindowTargetX;
@@ -375,7 +375,7 @@ extern s32 BattleCheckPositionPastMapCenter(VECTOR* pPos);
 extern s32 SystemStringGetUnk6B(void* pString);
 extern void SystemStringClearStateFlags(void* pString);
 extern void BattleRecenterViewPositions(s32 mode);
-extern s32 BattleRunBattleEndCommand(s32 mode);
+extern s32 BattleRunScriptSubcommand(s32 mode);
 
 // The battle script g_BattleScriptCursor walks: an opcode byte, then up to two
 // operand bytes. The two stop distances a turn opcode waits for, and the distance
@@ -391,11 +391,11 @@ extern s32 BattleRunBattleEndCommand(s32 mode);
 
 // The battle script interpreter: runs commands until one has to wait for a later frame.
 // No value is returned, but the return type has to be int.
-int func_8007107C(void) {
+int BattleRunScript(void) {
     BattleState* pActor;
     s32 stopCode;
 
-    pActor = D_80092894;
+    pActor = g_pBattleScriptActor;
     pActor->distance = 0;
     if (g_BattleScriptGaugePoints != 0) {
         if (g_BattleScriptGaugePoints < pActor->gaugePoints) {
@@ -419,11 +419,11 @@ int func_8007107C(void) {
             }
             break;
         case 2:
-            pActor = D_80092894 = &g_BattleActor1;
+            pActor = g_pBattleScriptActor = &g_BattleActor1;
             g_BattleScriptCursor++;
             break;
         case 3:
-            pActor = D_80092894 = &g_BattleActor0;
+            pActor = g_pBattleScriptActor = &g_BattleActor0;
             g_BattleScriptCursor++;
             break;
         case 4:
@@ -474,7 +474,7 @@ int func_8007107C(void) {
             break;
         case 13:
             if (BattleCheckPositionPastMapCenter(&pActor->position) != 0) {
-                BattleSetFacingAngleFromVector(pActor);
+                BattleActorSteerTowardMapCenter(pActor);
                 return;
             }
             if (g_BattleActorDistance2D < BATTLE_TURN_FAR_DISTANCE + 1) {
@@ -552,15 +552,15 @@ int func_8007107C(void) {
             g_BattleScriptCursor += 3;
             break;
         case 22:
-            BattleRunBattleEndCommand(((u8*)g_BattleScriptCursor)[BATTLE_SCRIPT_OPERAND0]);
+            BattleRunScriptSubcommand(((u8*)g_BattleScriptCursor)[BATTLE_SCRIPT_OPERAND0]);
             g_BattleScriptCursor += 2;
             break;
         case 23:
-            g_BattleEffectPlaceMode = ((u8*)g_BattleScriptCursor)[BATTLE_SCRIPT_OPERAND0];
+            g_BattleScriptCameraMode = ((u8*)g_BattleScriptCursor)[BATTLE_SCRIPT_OPERAND0];
             g_BattleScriptCursor += 2;
             break;
         case 24:
-            g_BattleStateStep = ((u8*)g_BattleScriptCursor)[BATTLE_SCRIPT_OPERAND0];
+            g_BattleEventStep = ((u8*)g_BattleScriptCursor)[BATTLE_SCRIPT_OPERAND0];
             g_BattleScriptCursor += 2;
             break;
         case 25:
@@ -609,7 +609,7 @@ int func_8007107C(void) {
             g_BattleScriptCursor += 2;
             break;
         case 30:
-            BattleFreeMessageString();
+            BattleCloseTutorialWindow();
             g_BattleScriptCursor++;
             break;
         case 31:
@@ -738,22 +738,22 @@ void BattleInitMessageWindow(void) {
 }
 
 extern u8 g_BattleTutorialWindowEnabled;
-extern s16 D_80098698;
-extern s16 D_80098692;
+extern s16 g_BattleMessageWindowLineCount;
+extern s16 g_BattleMessageWindowY;
 extern s32 g_BattleTutorialScriptEntryPoints[];
 extern s32 g_BattleWindowTargetX;
 extern s32 g_BattleWindowPosX;
 extern s32 g_BattleWindowTargetY;
 extern s32 g_BattleWindowPosY;
 extern s16 g_BattleScriptGaugePoints;
-extern s16 D_800987E0;
-extern s16 D_800987E8;
-extern s16 D_800970C4;
-extern s16 D_800970CC;
+extern s16 g_BattleActor1GaugeValue;
+extern s16 g_BattleActor1GaugeMax;
+extern s16 g_BattleActor0GaugeValue;
+extern s16 g_BattleActor0GaugeMax;
 extern void BattlePlaySoundEffectById(s32 id);
 
 // Selects the tutorial page's text window: page 0 plays the page sound and uses
-// its own two size words. The D_80098692 store is written per arm, not through a
+// its own two size words. The g_BattleMessageWindowY store is written per arm, not through a
 // shared local: gcc cross-jumps the two identical tails into retail's single
 // store, and a `value` local instead measures 89.15% (the else arm's constant is
 // then stolen into the bnez delay slot and the shared store lands after the call's
@@ -762,32 +762,32 @@ void BattleSelectTutorialPage(u32 page) {
     g_BattleTutorialWindowEnabled = page < 1;
     if (page == 0) {
         BattlePlaySoundEffectById(0x37);
-        D_80098698 = 2;
-        D_80098692 = 0xB4;
+        g_BattleMessageWindowLineCount = 2;
+        g_BattleMessageWindowY = 0xB4;
     } else {
-        D_80098698 = 4;
-        D_80098692 = 0x9A;
+        g_BattleMessageWindowLineCount = 4;
+        g_BattleMessageWindowY = 0x9A;
     }
-    BattleSetValueAndClearFlags(g_BattleTutorialScriptEntryPoints[page]);
+    BattleStartScript(g_BattleTutorialScriptEntryPoints[page]);
     g_BattleWindowTargetX = 0xA0;
     g_BattleWindowPosX = 0xA0;
     g_BattleWindowTargetY = 0x6D;
     g_BattleWindowPosY = 0x6D;
     g_BattleScriptGaugePoints = 0;
-    D_800987E0 = D_800987E8;
-    D_800970C4 = D_800970CC;
+    g_BattleActor1GaugeValue = g_BattleActor1GaugeMax;
+    g_BattleActor0GaugeValue = g_BattleActor0GaugeMax;
 }
 
 
 extern u8 g_BattlePlayer1ComControlled;
 extern u8 g_BattlePlayer2ComControlled;
 extern s32 g_BattleMode;
-extern u8 g_BattleOptionOn;
+extern u8 g_BattleRubberBandEnabled;
 extern u8* g_BattleMessageStringTable;
 extern s32 D_800925DC;
 extern u8 g_BattleTutorialLineOffset;
-extern s32 g_BattleEffectPlaceMode;
-extern s32 g_BattleStateStep;
+extern s32 g_BattleScriptCameraMode;
+extern s32 g_BattleEventStep;
 extern u8 g_BattleTutorialScript[];
 extern u8* GetStringEntry(u8* pData, s32 index);
 extern void SystemStringPushBuffer(void* pString, u8* pEntry);
@@ -797,20 +797,20 @@ void BattleInitTutorialMessage(void) {
     g_BattlePlayer2ComControlled = 0;
     BattleSetScreenMode(7);
     g_BattleMode = 5;
-    g_BattleOptionOn = 0;
+    g_BattleRubberBandEnabled = 0;
     SystemStringInit(&g_BattleTutorialWindow, 0x140, 0x70, 0xA2, 0x2A, 0x1C, 8);
     SystemStringPushBuffer(&g_BattleTutorialWindow, GetStringEntry(g_BattleMessageStringTable, 0x42));
     g_BattleTutorialWindow.glyphDelay = 0x1E;
     D_800925DC = 0;
-    BattleSetValueAndClearFlags(&g_BattleTutorialScript[0]);
+    BattleStartScript(&g_BattleTutorialScript[0]);
     g_BattleTutorialLineOffset = 0;
-    g_BattleEffectPlaceMode = 0;
-    g_BattleStateStep = 0;
+    g_BattleScriptCameraMode = 0;
+    g_BattleEventStep = 0;
     BattleSelectTutorialPage(9);
 }
 
 extern u8 g_BattleWindowPrimsEnabled;
-extern s32 g_BattleDrawFlags;
+extern s32 g_BattleFrameCounter;
 extern u8* g_BattleRootOrderingTable;
 extern u16 g_C1ButtonStatePressedOnce;
 extern u16 g_C1ButtonStateReleased;
@@ -819,7 +819,7 @@ extern void SystemStringSetColor(void* pString, s32 red, s32 green, s32 blue);
 extern void SystemStringSetLineOffset(void* pString, s32 lineOffset);
 extern void SystemStringReset(void* pString);
 extern void func_80034888(void* pString, void* pOt, s32 arg);
-extern void func_80079DF0(void* pActor1, void* pActor0);
+extern void BattleUpdateFight(void* pActor1, void* pActor0);
 
 // The tutorial text has this many lines; the pad scrolls the window's first line.
 #define BATTLE_TUTORIAL_LINE_COUNT 8
@@ -828,7 +828,7 @@ extern void func_80079DF0(void* pActor1, void* pActor0);
    unsigned byte (lbu/addiu/sb) and read back as a signed one when it is clamped
    and handed to SystemStringSetLineOffset (lb), so the three casts are what makes
    gcc choose the sign-extending load. g_BattleScriptCursor is held as an s32 by
-   BattleSetValueAndClearFlags, so the script byte it points at is read through a
+   BattleStartScript, so the script byte it points at is read through a
    cast rather than through a typed cursor.
 */
 void BattleUpdateTutorialScreen(void) {
@@ -837,7 +837,7 @@ void BattleUpdateTutorialScreen(void) {
     u8* pOpcode;
 
     if (g_BattleWindowPrimsEnabled != 0) {
-        if ((g_BattleDrawFlags & 4) != 0) {
+        if ((g_BattleFrameCounter & 4) != 0) {
             BattleQueueSpriteAndTpagePrims(g_BattleRootOrderingTable);
         }
     }
@@ -859,7 +859,7 @@ void BattleUpdateTutorialScreen(void) {
             g_BattleTutorialLineOffset = BATTLE_TUTORIAL_LINE_COUNT - 1;
         }
         pWindow = (u8*)&g_BattleTutorialWindow;
-        SystemStringSetColor(pWindow, (g_BattleDrawFlags * 7) & 0x3F, 0xC0, 0x10);
+        SystemStringSetColor(pWindow, (g_BattleFrameCounter * 7) & 0x3F, 0xC0, 0x10);
         SystemStringSetLineOffset(pWindow, (s8)g_BattleTutorialLineOffset);
         if (g_C1ButtonStateReleased & CTRL_BTN_CIRCLE) {
             BattlePlaySoundEffectById(0x21);
@@ -871,7 +871,7 @@ void BattleUpdateTutorialScreen(void) {
     if (*pOpcode == 0) {
         BattleSelectTutorialPage(0);
     }
-    func_8007107C();
+    BattleRunScript();
     g_BattleWindowPosX += BattleRoundDivAwayFromZero(g_BattleWindowTargetX, g_BattleWindowPosX, 4);
     g_BattleWindowPosY += BattleRoundDivAwayFromZero(g_BattleWindowTargetY, g_BattleWindowPosY, 4);
     if (g_BattleTutorialWindowEnabled != 0) {
@@ -883,8 +883,8 @@ void BattleUpdateTutorialScreen(void) {
         SystemStringPushBuffer(pMsg, GetStringEntry(g_BattleMessageStringTable, g_BattleMessageIndex));
         g_BattleMessageShownIndex = g_BattleMessageIndex;
     }
-    func_80079DF0(&g_BattleActor1, &g_BattleActor0);
-    BattlePlaceEffectByMode(g_BattleEffectPlaceMode);
+    BattleUpdateFight(&g_BattleActor1, &g_BattleActor0);
+    BattleUpdateScriptCamera(g_BattleScriptCameraMode);
 }
 
 #define BATTLE_GRID_NEIGHBOUR_COUNT 8
@@ -900,13 +900,13 @@ void BattleUpdateTutorialScreen(void) {
 // two-word stride. Retail reaches the x column through the symbol and keeps a
 // pointer to the z column, which it re-forms for the final step; that is the
 // shape the (i * 2) subscripts and pStepZ below reproduce (the same table spelled
-// as an array of a two-field struct measures 82.12%). D_80091088 is the z column
+// as an array of a two-field struct measures 82.12%). g_BattleGridNeighbourStepZ is the z column
 // (0x80091084 + 4) and cannot be folded into g_BattleGridNeighbourSteps: spelled
 // as &g_BattleGridNeighbourSteps[1] gcc derives it from the x-column base (one
 // addiu s8,s8,4 in the prologue) and stops re-forming it for the final step, which
 // is 96.31% at the exact 488 bytes against this spelling's 100.00%.
 extern s32 g_BattleGridNeighbourSteps[];
-extern s32 D_80091088[];
+extern s32 g_BattleGridNeighbourStepZ[];
 extern u32 BattleGetGridCellAtPosition(VECTOR* pPos);
 
 // Walks the actor's position down the battle grid, one grid cell at a time, as
@@ -928,7 +928,7 @@ void BattleActorWalkDownGrid(BattleState* pWalker) {
     s32 height;
 
     pActor = pWalker;
-    pStepZ = D_80091088;
+    pStepZ = g_BattleGridNeighbourStepZ;
     steps = 0;
     do {
         lowestY = pActor->position.vy = BattleGetFloorHeightAtPosition(&pActor->position, 1);
@@ -966,7 +966,7 @@ extern void BattleActorWalkDownGrid(BattleState* p);
 // The pointer to &g_BattleCameraPos.vy is load-bearing: it is what makes retail keep
 // the address in a register and store through it twice. The s32 return keeps reorg
 // from stealing the clamp's constant into the beqz delay slot (no value is returned).
-s32 BattleRunBattleEndCommand(s32 mode) {
+s32 BattleRunScriptSubcommand(s32 mode) {
     switch (mode) {
     case 0:
         SoundStopAudioManager(g_BattlingAudioManager);
@@ -974,7 +974,7 @@ s32 BattleRunBattleEndCommand(s32 mode) {
         break;
     case 1:
         BattleActorWalkDownGrid((u8*)&g_BattleActor1);
-        if (D_800987E0 * 0x100 / D_800987E8 > D_800970C4 * 0x100 / D_800970CC) {
+        if (g_BattleActor1GaugeValue * 0x100 / g_BattleActor1GaugeMax > g_BattleActor0GaugeValue * 0x100 / g_BattleActor0GaugeMax) {
             g_BattleMessageIndex = 0x43;
         } else {
             g_BattleMessageIndex = 0x44;
@@ -998,7 +998,7 @@ s32 BattleRunBattleEndCommand(s32 mode) {
 
 #define BATTLE_EFFECT_CELL_COUNT 3
 
-// One of the effect cells BattleStepDisplayState steps: the 16.16 origin a burst is
+// One of the effect cells BattleUpdateEvent steps: the 16.16 origin a burst is
 // placed at (a source actor's origin plus the battle state's anchor) and the
 // frames left before the next burst.
 typedef struct {
@@ -1010,28 +1010,28 @@ typedef struct {
 
 extern BattleEffectEmitter g_BattleEffectCells[];
 
-extern u8 g_BattleInitDone;
+extern u8 g_BattleEventStarted;
 
-void BattleClearInitFlag(void) {
-    g_BattleInitDone = 0;
+void BattleResetEvent(void) {
+    g_BattleEventStarted = 0;
 }
 
-extern u8 g_BattleInitScript;
+extern u8 g_BattleEventScript;
 extern u8 g_BattleInputEnabled;
 extern u8 g_BattlePlayer1ComControlled;
 extern u8 g_BattlePlayer2ComControlled;
-extern s32 g_BattleStateStep;
+extern s32 g_BattleEventStep;
 
-void BattleInitOnce(void) {
-    if (g_BattleInitDone != 0) {
+void BattleStartEvent(void) {
+    if (g_BattleEventStarted != 0) {
         return;
     }
-    BattleSetValueAndClearFlags((s32)&g_BattleInitScript);
-    g_BattleInitDone = 1;
+    BattleStartScript((s32)&g_BattleEventScript);
+    g_BattleEventStarted = 1;
     g_BattleInputEnabled = 0;
     g_BattlePlayer1ComControlled = 0;
     g_BattlePlayer2ComControlled = 0;
-    g_BattleStateStep = 0;
+    g_BattleEventStep = 0;
     g_BattleMessageIndex = 0;
     g_BattleMessageShownIndex = 0;
     g_BattleEffectCells[0].frames = 1;
@@ -1063,8 +1063,8 @@ typedef struct {
 
 extern BattleEffectPoolRef* g_BattleEffectPool;
 
-extern s32 g_BattleStateStep;
-extern s32 g_BattleEffectPlaceMode;
+extern s32 g_BattleEventStep;
+extern s32 g_BattleScriptCameraMode;
 extern u8* g_BattleRootOrderingTable;
 extern s16 g_BattleScreenFadeLevel;
 extern u8 g_BattleResultCode;
@@ -1077,8 +1077,8 @@ extern void SystemStringPushBuffer(void* pString, u8* pEntry);
 extern void BattleDrawEffectTile(u8* p0, s32 color, s32 flag);
 extern void BattleClearScreen(s32 arg);
 extern void BattleReturnToMainLoop(void);
-extern int func_8007107C(void);
-extern void BattlePlaceEffectByMode(s32 mode);
+extern int BattleRunScript(void);
+extern void BattleUpdateScriptCamera(s32 mode);
 
 /* Steps the battle display state machine for the current frame: plays the effect
    sound, places a burst from a random source actor on the effect cells, fades the
@@ -1087,8 +1087,8 @@ extern void BattlePlaceEffectByMode(s32 mode);
    is an operand the linker resolves to the same address - the switch's table
    (jtbl_ vs .rodata), the y/z stores naming g_BattleEffectCells+4/+8 where
    retail's object names D_800929F8/D_800929FC, the anchor words reached as
-   g_BattleActor1+4/+8 where retail names them g_BattleSceneOriginYMirror/
-   g_BattleSceneOriginZ, and the cell-walk bound reached as
+   g_BattleActor1+4/+8 where retail names them g_BattleActor1PosY/
+   g_BattleActor1PosZ, and the cell-walk bound reached as
    g_BattleEffectCells+BATTLE_EFFECT_CELL_COUNT*0x10+0xC where retail names the
    end symbol. The case-1 loop
    needs the base as a mem_addr local (a pointer local lets gcc address the cells
@@ -1102,7 +1102,7 @@ extern void BattlePlaceEffectByMode(s32 mode);
    interleaving them. Same family as the load-bearing cast store in battling/misc2.
 */
 
-void BattleStepDisplayState(void) {
+void BattleUpdateEvent(void) {
     BattleState* pActor;
     BattleMessageWindow* pMsg;
     VECTOR* pActorPos;
@@ -1115,17 +1115,17 @@ void BattleStepDisplayState(void) {
     s32 frames;
     s32 originCount;
 
-    if (g_BattleInitDone == 0) {
+    if (g_BattleEventStarted == 0) {
         return;
     }
     pActor = &g_BattleActor1;
     pMsg = &g_BattleMessageWindow;
-    switch (g_BattleStateStep) {
+    switch (g_BattleEventStep) {
     case 11:
         BattlePlaySoundEffectById(0x2A);
         BattlePlaySoundEffectById(0x2B);
         BattlePlaySoundEffectById(0x2C);
-        g_BattleStateStep = 1;
+        g_BattleEventStep = 1;
     case 1:
         pActorPos = &g_BattleActor1.position;
         base = (mem_addr)g_BattleEffectCells;
@@ -1153,7 +1153,7 @@ void BattleStepDisplayState(void) {
     case 2:
         pActor->gaugeValue = 1;
         g_BattleScreenFadeLevel = 0xFF;
-        g_BattleStateStep++;
+        g_BattleEventStep++;
     case 3:
         BattleDrawEffectTile(g_BattleRootOrderingTable, g_BattleScreenFadeLevel, 0);
         if (g_BattleScreenFadeLevel < 0) {
@@ -1187,7 +1187,7 @@ fade:
         BattleDrawEffectTile(g_BattleRootOrderingTable, g_BattleScreenFadeLevel, 1);
         goto fade;
     }
-    func_8007107C();
+    BattleRunScript();
     if (g_BattleMessageIndex != g_BattleMessageShownIndex) {
         pMsg->glyphDelay = 1;
         SystemStringFreeBufferStack(pMsg);
@@ -1196,7 +1196,7 @@ fade:
         pMsg->y = 0xB4;
         g_BattleMessageShownIndex = g_BattleMessageIndex;
     }
-    BattlePlaceEffectByMode(g_BattleEffectPlaceMode);
+    BattleUpdateScriptCamera(g_BattleScriptCameraMode);
     g_BattleActor1.distance = 0;
 }
 
@@ -1208,8 +1208,8 @@ void BattleEmptyFunction(void) {
 
 extern void* BattleCreateOrderingTablePair(s32 a0);
 extern void* BattleCreateLightGroup(void* p);
-extern void* BattleInitObjectTree(s32 a0);
-extern void func_80078F00(void* p);
+extern void* BattleInitShadowTree(s32 a0);
+extern void BattleActorResetForRound(void* p);
 extern s16 g_BattleDebugFlags;
 extern void* g_BattleRenderActor;
 extern VECTOR g_BattleViewOrigin;
@@ -1245,12 +1245,12 @@ void BattleInitRenderScene(BattleActorView* pActor) {
     pLightGroup = BattleCreateLightGroup(BattleCreateOrderingTablePair(0x10));
     modelLink = pActor->pModelLink;
     g_BattleLightGroup = pLightGroup;
-    g_BattleNodeTree = BattleInitObjectTree(modelLink);
+    g_BattleNodeTree = BattleInitShadowTree(modelLink);
     BattleSetScreenResolution(0x280, 0xDA);
     SetGeomScreen(0x400);
     g_BattleDebugFlags = 0;
     g_BattleRenderActor = pActor;
-    func_80078F00(pActor);
+    BattleActorResetForRound(pActor);
     g_BattleViewOrigin.vz = 0;
     g_BattleViewOrigin.vy = 0;
     g_BattleViewOrigin.vx = 0;
@@ -1306,15 +1306,15 @@ void BattleComposeCameraMatrix(BattleActorView* pNode, MATRIX* pCameraMatrix, MA
 }
 
 // The result screen's strings, in the overlay's shared rodata.
-extern char D_8006FBC8[]; // "WINNER"
-extern char D_8006FBD0[]; // "LEVEL"
-extern char D_8006FBD8[]; // "MATCHES"
-extern char D_8006FBE0[]; // "TIME"
-extern char D_8006FBE8[];
-extern char D_8006FBEC[];
+extern char g_StrBattleWinner[]; // "WINNER"
+extern char g_StrBattleLevel[]; // "LEVEL"
+extern char g_StrBattleMatches[]; // "MATCHES"
+extern char g_StrBattleTime[]; // "TIME"
+extern char g_StrBattleDifficultyFormat[];
+extern char g_StrBattleMatchupFormat[];
 // The rotation RotMatrix is given for the character on the result screen; its vy
 // is g_BattleRenderAngleY.
-extern SVECTOR D_80092630[];
+extern SVECTOR g_BattleResultModelRotation[];
 extern s32 g_BattleRoundNumber;
 extern u8 g_BattleTextPadIndex;
 extern MATRIX g_BattleScaleMatrix;
@@ -1373,11 +1373,11 @@ extern void BattleClearOrderingTable(void* pWork);
 extern void BattleAttachActorPrims(void* pWork);
 extern void BattleActorInitModelState(BattleRenderActor* p, u8 unk4C);
 extern void BattleUpdateNodeTree(void* pNode);
-extern void BattleQueueNodePrims(void* pNode);
+extern void BattleDrawShadowTree(void* pNode);
 
 // The frame of screen mode 6: the winner's model turning under the pad, with the
 // match statistics that pad 0x1 toggles and Circle leaves.
-void func_80072858(BattleRenderScene* pScene) {
+void BattleUpdateWinnerStatsScreen(BattleRenderScene* pScene) {
     // retail's frame keeps a matrix-sized slot either side of mtx
     MATRIX unused;
     MATRIX mtx;
@@ -1429,28 +1429,28 @@ void func_80072858(BattleRenderScene* pScene) {
         }
         BattleSetTextScale(0x1C0);
         BattleSetTextCursor(0x18, textY);
-        BattleDrawTextLeft(D_8006FBC8);
+        BattleDrawTextLeft(g_StrBattleWinner);
         if (g_BattleMode != 2 && g_BattleMode != 3) {
-            BattleDrawTextLeft(D_8006FBD0);
+            BattleDrawTextLeft(g_StrBattleLevel);
         }
-        BattleDrawTextLeft(D_8006FBD8);
-        BattleDrawTextLeft(D_8006FBE0);
+        BattleDrawTextLeft(g_StrBattleMatches);
+        BattleDrawTextLeft(g_StrBattleTime);
         BattleSetTextCursor(0xA8, textY);
         BattleDrawTextLeft(g_BattleResultRecords[pActor->typeId].pName);
         if (g_BattleMode != 2 && g_BattleMode != 3) {
-            Sprintf(text, D_8006FBE8, BattleGetDifficultyText());
+            Sprintf(text, g_StrBattleDifficultyFormat, BattleGetDifficultyText());
             BattleDrawTextLeft(text);
         }
-        Sprintf(text, D_8006FBEC, pActor->unkF2, g_BattleRoundNumber,
+        Sprintf(text, g_StrBattleMatchupFormat, pActor->unkF2, g_BattleRoundNumber,
                 g_BattleResultRecords[pActor->pOpponent->typeId].pName);
         BattleDrawTextLeft(text);
         BattleDrawElapsedTime();
     }
     BattleDrawTextPrims(g_BattleRootOrderingTable);
-    pRot = D_80092630;
+    pRot = g_BattleResultModelRotation;
     pRot->vx = g_BattleRenderAngleX;
     g_BattleRenderAngleY += g_BattleRenderAngleYStep;
-    D_80092630[0].vz = 0;
+    g_BattleResultModelRotation[0].vz = 0;
     RotMatrix(pRot, &mtx);
     MulMatrix2(&g_BattleScaleMatrix, &mtx);
     mtx.t[0] = 0;
@@ -1471,6 +1471,6 @@ void func_80072858(BattleRenderScene* pScene) {
     pNode = g_BattleNodeTree;
     gte_SetRotMatrixRows_gpr(&pNode->localMatrix);
     gte_SetTransMatrix_gpr(&pNode->localMatrix);
-    BattleQueueNodePrims(pNode);
+    BattleDrawShadowTree(pNode);
     BattleAttachActorPrims(((BattleRenderScene*)g_BattleLightGroup)->pDisplayWork);
 }

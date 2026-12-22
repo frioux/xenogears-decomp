@@ -10,7 +10,7 @@
 #define BATTLE_SLOT_BIT_COUNT 49
 
 #define BATTLE_OPTION_EXTRA_ENTRY 0x10000
-// Slot bits g_BattleSlotBits holds: BattleSetFlag10000IfAllSlotBitsSet tests every one.
+// Slot bits g_BattleSlotBits holds: BattleEnableExtraEntryIfAllSlotBitsSet tests every one.
 // The screen size BattleSetScaleMatrix scales a requested size from.
 #define BATTLE_SCREEN_BASE_WIDTH 320
 #define BATTLE_SCREEN_BASE_HEIGHT 240
@@ -76,7 +76,7 @@ typedef struct {
     /* 0xE8 */ BattleTilePacket tile;  // the tile BattleConfigureScreenDisplays sets to the screen size
 } BattleEntry; // Size: 0xF8
 
-// Sprite set up by BattleInitSpritePrims: a drawing-area and a drawing-offset draw
+// Sprite set up by BattleSetOrderingTableViewport: a drawing-area and a drawing-offset draw
 // mode per draw buffer (0/1), plus a tile per buffer. The head is the record
 // src/battling/main/misc14.c declares as Misc14DisplayWork (and misc13.c as
 // Misc13Buffer): the double-buffered ordering table, prim area and their length.
@@ -143,30 +143,30 @@ extern u8 g_BattleExtraEntries[];
 extern u8 g_BattleExtraEntryQueued;
 extern s32 g_BattleEntryCount;
 extern s32 g_BattleHeapDumpScroll;
-extern s32 D_800927F0;
+extern s32 g_BattleGpuTime;
 extern u8** g_BattleEntries;
 extern BattleEntry g_BattleDrawBuffers[];
 
 extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flags);
 
-extern u8 D_8009A134[];
-extern u16 D_8009A13C;
-extern s16 D_8009A13E;
-extern u16 D_8009A140;
-extern s16 D_8009A142;
-extern u8 D_8009A144;
-extern u16 D_8009A234;
-extern s16 D_8009A236;
-extern u16 D_8009A238;
-extern s16 D_8009A23A;
-extern u8 D_8009A23C;
-extern BattleTilePacket D_8009A1C0;
-extern BattleTilePacket D_8009A2B8;
+extern u8 g_BattleDispEnv0[];
+extern u16 g_BattleDispEnv0ScreenX;
+extern s16 g_BattleDispEnv0ScreenY;
+extern u16 g_BattleDispEnv0ScreenW;
+extern s16 g_BattleDispEnv0ScreenH;
+extern u8 g_BattleDispEnv0Interlace;
+extern u16 g_BattleDispEnv1ScreenX;
+extern s16 g_BattleDispEnv1ScreenY;
+extern u16 g_BattleDispEnv1ScreenW;
+extern s16 g_BattleDispEnv1ScreenH;
+extern u8 g_BattleDispEnv1Interlace;
+extern BattleTilePacket g_BattleClearTile0;
+extern BattleTilePacket g_BattleClearTile1;
 
 extern void BattleSetSlotBit(void);
 extern s32 BattleTestSlotBit(s32 slot);
 extern void BattleAppendExtraQueueEntry(void);
-extern s32 BattleSetFlag10000IfAllSlotBitsSet(void);
+extern s32 BattleEnableExtraEntryIfAllSlotBitsSet(void);
 extern void BattleConfigureScreenDisplays(s32, s32);
 extern void BattleInitDrawEnvs(s32, s32);
 extern BattleMisc12Obj* BattleResetObject(BattleMisc12Obj* p);
@@ -187,44 +187,44 @@ void BattleConfigureScreenDisplays(s32 w, s32 h) {
     DISPENV* pDisp;
 
     if (h >= 0x101) {
-        pDisp = (DISPENV*)D_8009A134;
+        pDisp = (DISPENV*)g_BattleDispEnv0;
         SetDefDispEnv(pDisp, 0, 0, w, h);
         SetDefDispEnv((DISPENV*)((u8*)pDisp + 0xF8), 0, 0, w, h);
-        D_8009A23C = 1;
-        D_8009A144 = 1;
-        D_8009A13C = 0;
-        D_8009A13E = 0x10;
-        D_8009A140 = 0x100;
-        D_8009A142 = 0xD4;
-        D_8009A234 = 0;
-        D_8009A236 = 0x10;
-        D_8009A238 = 0x100;
-        D_8009A23A = 0xD4;
+        g_BattleDispEnv1Interlace = 1;
+        g_BattleDispEnv0Interlace = 1;
+        g_BattleDispEnv0ScreenX = 0;
+        g_BattleDispEnv0ScreenY = 0x10;
+        g_BattleDispEnv0ScreenW = 0x100;
+        g_BattleDispEnv0ScreenH = 0xD4;
+        g_BattleDispEnv1ScreenX = 0;
+        g_BattleDispEnv1ScreenY = 0x10;
+        g_BattleDispEnv1ScreenW = 0x100;
+        g_BattleDispEnv1ScreenH = 0xD4;
     } else {
-        pDisp = (DISPENV*)D_8009A134;
+        pDisp = (DISPENV*)g_BattleDispEnv0;
         SetDefDispEnv(pDisp, 0, 0x100, w, h);
         SetDefDispEnv((DISPENV*)((u8*)pDisp + 0xF8), 0, 0, w, h);
-        D_8009A23C = 0;
-        D_8009A144 = 0;
-        D_8009A13C = 0;
-        D_8009A13E = 0xA;
-        D_8009A140 = 0x100;
-        D_8009A142 = h;
-        D_8009A234 = 0;
-        D_8009A236 = 0xA;
-        D_8009A238 = 0x100;
-        D_8009A23A = h;
+        g_BattleDispEnv1Interlace = 0;
+        g_BattleDispEnv0Interlace = 0;
+        g_BattleDispEnv0ScreenX = 0;
+        g_BattleDispEnv0ScreenY = 0xA;
+        g_BattleDispEnv0ScreenW = 0x100;
+        g_BattleDispEnv0ScreenH = h;
+        g_BattleDispEnv1ScreenX = 0;
+        g_BattleDispEnv1ScreenY = 0xA;
+        g_BattleDispEnv1ScreenW = 0x100;
+        g_BattleDispEnv1ScreenH = h;
     }
     g_BattleScreenWidth = w;
     g_BattleScreenHeight = h;
     BattleSetScaleMatrix((s16)w, (s16)h);
-    D_8009A1C0.len = 3;
-    D_8009A1C0.code = 0x60000000;
-    D_8009A1C0.w = w;
-    D_8009A1C0.x = 0;
-    D_8009A1C0.y = 0;
-    D_8009A1C0.h = h;
-    D_8009A2B8 = D_8009A1C0;
+    g_BattleClearTile0.len = 3;
+    g_BattleClearTile0.code = 0x60000000;
+    g_BattleClearTile0.w = w;
+    g_BattleClearTile0.x = 0;
+    g_BattleClearTile0.y = 0;
+    g_BattleClearTile0.h = h;
+    g_BattleClearTile1 = g_BattleClearTile0;
 }
 
 

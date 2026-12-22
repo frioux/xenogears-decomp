@@ -129,7 +129,7 @@ void BattleFreeNodeTree(Misc13Node* pNode) {
         BattleFreeEntryList(pNode->pData);
         break;
     case 5:
-        BattleFreeWorkBlock(pNode->pData);
+        BattleFreeShadowBuffers(pNode->pData);
         break;
     }
     if (pNode->pData != NULL) {
@@ -324,7 +324,7 @@ Misc13Buffer* BattleCreateOrderingTablePair(u16 count) {
 void BattlingNoOp(void) {
 }
 
-void BattleFreeNodeDelayed(Misc13Node* pNode) {
+void BattleFreeOrderingTablePair(Misc13Node* pNode) {
     HeapDelayedFree(pNode->pData, 3);
     HeapFree(pNode);
 }
@@ -395,6 +395,6 @@ void BattleFreeLightGroup(Misc13Group* pGroup) {
     HeapFree(pGroup->nodes[1].pData);
     HeapFree(pGroup->nodes[2].pData);
     HeapFree(pGroup->nodes[3].pData);
-    BattleFreeNodeDelayed(pGroup->pParent);
+    BattleFreeOrderingTablePair(pGroup->pParent);
     HeapFree(pGroup);
 }

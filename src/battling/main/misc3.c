@@ -24,7 +24,7 @@
 #define BATTLE_INPUT_DEAD_ZONE 0x30
 // The four input ramps run 0..this and their resultant distance is clamped to it.
 #define BATTLE_INPUT_RAMP_FULL 0x100
-// The lowest vy a step may reach: func_80077584 clamps the fall to it.
+// The lowest vy a step may reach: BattleActorApplyImpulse clamps the fall to it.
 #define BATTLE_ACTOR_VY_MIN (-0x82)
 
 extern void func_800379C8(char*, ...);
@@ -33,7 +33,7 @@ extern char g_StrMessageQueueValueFormat[];
 extern char g_StrMessageQueueFooter[];
 extern s32 g_BattleActorDistance2D;
 extern u8 g_BattleActionEntryIndices[];
-extern u8 D_80091179[];
+extern u8 g_BattleActionEntryCircleIndices[];
 extern s32 g_BattleHitPointX;
 extern s32 g_BattleHitPointZ;
 
@@ -60,7 +60,7 @@ typedef struct {
     /* 0x00 */ s16 scale;
     /* 0x02 */ u8 unk2[0x7];
     /* 0x09 */ u8 points[0xF];
-    // Stored verbatim into the slot gauge's percent byte (misc2 func_800740E4),
+    // Stored verbatim into the slot gauge's percent byte (misc2 BattleActorProcessScriptAttack),
     // and message 3 only swaps in its model while this is non-zero.
     /* 0x18 */ u8 percent;
 } BattleActionData; // Size: 0x19 (a lower bound)
@@ -139,7 +139,7 @@ typedef struct BattleActor {
     /* 0x004E */ u8 prevPartIndex;
     /* 0x004F */ u8 animSpeed;
     /* 0x0050 */ s16 lastFrame;
-    // Added to animSpeed when the part animation advances (misc2 func_80074BA4);
+    // Added to animSpeed when the part animation advances (misc2 BattleActorUpdateAnimation);
     // the movement sets it from the distance and the speed scale.
     /* 0x0052 */ u8 animSpeedBonus;
     /* 0x0053 */ u8 pad53;
@@ -148,8 +148,8 @@ typedef struct BattleActor {
     // The actor's model part (misc4's struct ActorPart): its BattleActorSetPartTransform
     // copies the actor's position and angle into it every frame.
     /* 0x005C */ void* pPart;
-    // The draw object func_80084C88 creates with BattleCreateObject and links into
-    // the part list; func_80072858 writes its local matrix (misc10's pObject).
+    // The draw object BattleInitActor creates with BattleCreateObject and links into
+    // the part list; BattleUpdateWinnerStatsScreen writes its local matrix (misc10's pObject).
     /* 0x0060 */ u8* pObject;
     /* 0x0064 */ u8 pad64[0x8];
     /* 0x006C */ Vec4 prevPosition;
@@ -189,7 +189,7 @@ typedef struct BattleActor {
     /* 0x00C5 */ u8 actionPhase;
     /* 0x00C6 */ u8 prevState;
     /* 0x00C7 */ u8 padC7;
-    // Frames left in the current step: BattleCommitActorMoveStep sets it from the move
+    // Frames left in the current step: BattleActorResolveHits sets it from the move
     // record when the step is taken, BattleUpdateActorStatus counts it down, and at zero
     // the move's frame count is cleared for the stop animation (0x300000).
     /* 0x00C8 */ s16 moveEndTimer;
@@ -208,7 +208,7 @@ typedef struct BattleActor {
     /* 0x00E8 */ s32 stateTimer;
     /* 0x00EC */ u8 unkEC[0x4];
     /* 0x00F0 */ s16 moveFrameCount;
-    // func_80072858 reads it as a signed halfword and prints it in the battle
+    // BattleUpdateWinnerStatsScreen reads it as a signed halfword and prints it in the battle
     // information screen; nothing writes it, so what it counts is unknown.
     /* 0x00F2 */ s16 unkF2;
     // misc4's round reset stores 1 here; read nowhere.
@@ -222,20 +222,20 @@ typedef struct BattleActor {
     /* 0x064C */ BattleEffectSlot effectSlots[8];
     /* 0x086C */ u8 unk86C[0x88];
     // The distance from the actor to the nearest active effect slot and that slot,
-    // recorded every frame by func_80073644 (0x10000 when none is active); the state
+    // recorded every frame by BattleActorUpdateEffectSlots (0x10000 when none is active); the state
     // handlers read the target's distance to tell whether it stands in an effect.
     /* 0x08F4 */ u32 nearestEffectDistance;
     /* 0x08F8 */ BattleEffectSlot* pNearestEffect;
-    // The model script block func_80084C88 stores the resource record's +0x10 here:
+    // The model script block BattleInitActor stores the resource record's +0x10 here:
     // its scale word (+0xC), step scale byte (+0xF) and a word at +0x20 are read, and
     // the byte at +0x13 is the radius the slot hit tests below take.
     /* 0x08FC */ u8* pScript;
     // One script offset per model index, the table right after the header: the part
-    // animation func_80074678 indexes it with modelIndex to find the model's entry
+    // animation BattleActorRunModelScript indexes it with modelIndex to find the model's entry
     // list in pScript.
     /* 0x0900 */ s16* pModelScriptOffsets;
     // The part indices BattleUpdatePartDrawFlags walks, one byte each (misc2);
-    // func_80084C88 points it into the script block and copies its count from +0xE.
+    // BattleInitActor points it into the script block and copies its count from +0xE.
     /* 0x0904 */ u8* pVisiblePartIndices;
     /* 0x0908 */ u8 visiblePartCount;
     /* 0x0909 */ u8 typeId;
@@ -243,7 +243,7 @@ typedef struct BattleActor {
     // actor queue message 5, bit 2 quadruples the gauge drain.
     /* 0x090A */ u8 typeFlags;
     // Set to 0xF while the flags word's 0x60000000 bits read 3 and counted down
-    // by misc4's func_8007920C, which spawns the ground effect while it runs.
+    // by misc4's BattleActorUpdatePointsAndEffects, which spawns the ground effect while it runs.
     /* 0x090B */ u8 timer;
     // The angle held while actionPhase 2 plays: BattleActorUpdateVelocity latches the facing
     // target here when the phase starts and copies it into `angle` every frame.
@@ -258,41 +258,41 @@ typedef struct BattleActor {
     // Counts down after an action entry was rejected; while it runs the queue is
     // flushed each frame and no action is entered.
     /* 0x0914 */ s16 actionWaitTimer;
-    // Set to 0x28 with stateTimer when a move begins (BattleActorBeginMove) and
-    // advanced by the same step as stateTimer in BattleCommitActorMoveStep, but decremented
+    // Set to 0x28 with stateTimer when a move begins (BattleActorBeginKnockback) and
+    // advanced by the same step as stateTimer in BattleActorResolveHits, but decremented
     // per frame instead: whenever it still reads >= 0x26 (the first frames after
-    // a move began) BattleUpdateActorMovement re-enters the move.
+    // a move began) BattleActorUpdateHitReaction re-enters the move.
     /* 0x0916 */ s16 moveReentryTimer;
     // The actor's stage-light intensity, set when a step starts here and drained
     // 0x18 a frame by misc9's light pass (BattleFadeActorLights).
     /* 0x0918 */ u8 lightAlpha;
     /* 0x0919 */ u8 pad919[0x3];
-    // The point the hit effect spawned at: BattleCommitActorMoveStep stores the same words it
-    // copies into g_BattleEffectPosX/Y/Z here.
+    // The point the hit effect spawned at: BattleActorResolveHits stores the same words it
+    // copies into g_BattleEffectPos/Y/Z here.
     /* 0x091C */ Vec4 effectPosition;
     // One of the two world points whose y words bound the actor; 0x93C is the
     // other (src/battling/main/misc4.c names the pair).
     /* 0x092C */ Vec4 baseVertexPos;
     /* 0x093C */ Vec4 centerPosition;
     // The midpoint of the two bound points above, word for word (misc4's
-    // func_8007920C computes it on the way to prevCenterPosition).
+    // BattleActorUpdatePointsAndEffects computes it on the way to prevCenterPosition).
     /* 0x094C */ Vec4 midPosition;
     /* 0x095C */ Vec4 prevCenterPosition;
     // The y of the vertex each bound point came from, last frame (misc4's
-    // func_8007920C compares them with a 6-unit tolerance).
+    // BattleActorUpdatePointsAndEffects compares them with a 6-unit tolerance).
     /* 0x096C */ s16 prevVertex1Y;
     /* 0x096E */ s16 prevVertex0Y;
     /* 0x0970 */ s32 gaugeDrain;
     // Position of the target slot the current step walks to, copied from the
-    // selected record by BattleCommitActorMoveStep.
+    // selected record by BattleActorResolveHits.
     /* 0x0974 */ Vec4 moveGoalPosition;
     /* 0x0984 */ u8 unk984[0x14];
     // The part animation's current frame and its per-call step, handed to
-    // func_80074678 (misc4 BattleActorInitModelState).
+    // BattleActorRunModelScript (misc4 BattleActorInitModelState).
     /* 0x0998 */ s16 animFrame;
     /* 0x099A */ s16 animFrameStep;
     // The part animation's frame limit for this part and its 12.4 frame
-    // accumulator (misc2's func_80074BA4, which sets both).
+    // accumulator (misc2's BattleActorUpdateAnimation, which sets both).
     /* 0x099C */ s16 frameLimit;
     /* 0x099E */ s16 frameAccum;
     /* 0x09A0 */ BattleMessageQueue messageQueue;
@@ -303,10 +303,10 @@ typedef struct BattleActor {
     // record's position and flags through it (its BattleActorState).
     /* 0x09CC */ u8 stateRecord[0xC00];
     /* 0x15CC */ void* pState;
-    // The animation record misc2's BattleActorAnimData names: BattleUpdateCombatantPair swaps its
+    // The animation record misc2's BattleActorAnimData names: BattleUpdateReplay swaps its
     // flags word (+6) and its two frame bytes (+9, +0xA) every frame.
     /* 0x15D0 */ void* pAnimData;
-    // The effect tint, copied from the script block's +0x10..+0x12 by func_80084C88
+    // The effect tint, copied from the script block's +0x10..+0x12 by BattleInitActor
     // (misc4 hands it to BattleEffectSetColor).
     /* 0x15D4 */ CVECTOR effectColor;
     /* 0x15D8 */ u8 unk15D8[0x10];
@@ -343,7 +343,7 @@ typedef struct BattleActor {
     // The sound table BattleSetActorSoundTable picks by typeId; misc17 indexes it
     // with a byte index.
     /* 0x1664 */ u8* pSoundTable;
-    // Bumped by BattleCommitActorMoveStep every time it commits a move for the actor; the
+    // Bumped by BattleActorResolveHits every time it commits a move for the actor; the
     // round reset clears it (misc18 reads it as its moveCount).
     /* 0x1668 */ u16 moveCount;
 } BattleActor; // Size: 0x166A
@@ -455,7 +455,7 @@ s32 BattleSegmentHitTestCircle(s32 x1, s32 y1, s32 x2, s32 y2, s32 x3, s32 y3, s
 
 extern s32 BattleSegmentHitsCircle(s32 x1, s32 y1, s32 x2, s32 y2, s32 x3, s32 y3, s32 r);
 
-s32 BattleActorHitTestCircle(BattleActor* pQuad, s32 x, s32 z, s32 radius) {
+s32 BattleSlotQuadHitTestCircle(BattleActor* pQuad, s32 x, s32 z, s32 radius) {
     s32 hit;
 
     g_BattleHitPointX = x;
@@ -484,9 +484,9 @@ done:
 extern s32 BattleSegmentHitTestCircle(s32 x1, s32 y1, s32 x2, s32 y2, s32 x3, s32 y3, s32 r);
 extern void BattleCommitSlotStates(BattleActor* p);
 extern s32 g_BattleEffectEntryCount;
-extern Vec4 g_BattleEffectPosX;
+extern Vec4 g_BattleEffectPos;
 
-s32 BattleCommitActorMoveStep(BattleActor* pActor) {
+s32 BattleActorResolveHits(BattleActor* pActor) {
     BattleEffectSlot* pShot;
     BattleActorSlot* pHitSlot;
     Vec4 centerPos;
@@ -564,7 +564,7 @@ s32 BattleCommitActorMoveStep(BattleActor* pActor) {
         if (amount) {
             hitCount++;
         }
-        g_BattleEffectPosX = hitPos;
+        g_BattleEffectPos = hitPos;
         g_BattleEffectEntryCount = 0x10;
         pActor->moveEndTimer = amount / 3 + 12;
         damage = amount;
@@ -596,7 +596,7 @@ s32 BattleCommitActorMoveStep(BattleActor* pActor) {
                 hitPos.x = (((amount * (basePos.x - centerPos.x))) >> 12) + centerPos.x;
                 hitPos.y = (((amount * (basePos.y - centerPos.y))) >> 12) + centerPos.y;
                 hitPos.z = (((amount * (basePos.z - centerPos.z))) >> 12) + centerPos.z;
-                hit = BattleActorHitTestCircle((BattleActor*)pHitSlot, hitPos.x, hitPos.z, pActor->pScript[0x13]);
+                hit = BattleSlotQuadHitTestCircle((BattleActor*)pHitSlot, hitPos.x, hitPos.z, pActor->pScript[0x13]);
             }
         }
         if (!hit) {
@@ -608,14 +608,14 @@ s32 BattleCommitActorMoveStep(BattleActor* pActor) {
         if (pActor->flags & 4) {
             BattlePlayActorSoundPair((u8*)pActor, 0xF, &hitPos, 1);
             amount = pHitSlot->slotFlags.byte.gaugePercent >> 1;
-            g_BattleEffectPosX = hitPos;
+            g_BattleEffectPos = hitPos;
             g_BattleEffectEntryCount = 4;
             pActor->lightAlpha = 0xC0;
             pActor->stateFlags |= 0x20;
         } else {
             BattlePlayActorSoundPair((u8*)pActor, *(s16*)pHitSlot->unk40, &hitPos, 1);
             BattleEffectAddSlotFromVector(&hitPos, 0);
-            g_BattleEffectPosX = hitPos;
+            g_BattleEffectPos = hitPos;
             g_BattleEffectEntryCount = 0x10;
             pActor->lightAlpha = 0xFF;
             pActor->stateFlags &= ~0x20;
@@ -709,14 +709,14 @@ typedef struct {
     // Last value drawn; a change restamps frameStart (misc4 names the same record).
     /* 0x08 */ u32 prevValue;
     // 12.4 animation frames, printed as FRAME:%d-%d: the frame the value last
-    // changed at, and the actor's current one (misc2 func_800740E4 writes both).
+    // changed at, and the actor's current one (misc2 BattleActorProcessScriptAttack writes both).
     /* 0x0C */ s32 frameStart;
     /* 0x10 */ s32 frameCurrent;
 } BattleSlotGauge; // Size: 0x14
 
 extern BattleSlotGauge g_BattleSlotGauges[];
 
-void BattleUpdateSlotGaugeDisplay(BattleActor* p) {
+void BattleActorBeginFrame(BattleActor* p) {
     BattleActionData* pActionData;
 
     p->stepDistance = 0;
@@ -786,7 +786,7 @@ void BattleDrawFrameHud(BattleActor* p) {
 
 /* non-void return type: as void gcc fills the beq delay slots that retail
    leaves as nop. */
-short BattleTryQueueMessage5(BattleActor* p) {
+short BattleActorTryBackstep(BattleActor* p) {
     u32 flags;
 
     if (g_BattleActorDistance2D >= 0x201) {
@@ -1044,7 +1044,7 @@ s32 BattleUpdateActorMoveInput(BattleActor* p) {
     }
     stickAngle &= 0xFFF;
     if ((u32)(stickAngle - 0x201) < 0x3FF) {
-        BattleTryQueueMessage5(p);
+        BattleActorTryBackstep(p);
         p->flags |= BATTLE_ACTOR_FLAG_FACING_AWAY;
     } else {
         p->flags &= ~BATTLE_ACTOR_FLAG_FACING_AWAY;
@@ -1062,9 +1062,9 @@ s32 BattleUpdateActorMoveInput(BattleActor* p) {
 
 
 
-extern u8 g_BattleFacingUpdateEnabled;
+extern u8 g_BattleIsEventBattle;
 extern s32 g_BattleFacingAngle;
-extern s32 BattleCheckValueAboveScaledMax(BattleActor* p, s32 v);
+extern s32 BattleIsGaugeAboveFraction(BattleActor* p, s32 v);
 extern void BattlePlaySoundEffectById(s32 arg);
 
 /* Non-void return type with bare returns: as void gcc fills the beq delay slots
@@ -1172,7 +1172,7 @@ s32 BattleUpdateActorStatus(BattleActor* p) {
     } else {
         p->soundTimer = 0;
     }
-    if (g_BattleFacingUpdateEnabled != 0 && BattleCheckValueAboveScaledMax(p, 0x50) == 0 && (p->flags & 0x8000000)) {
+    if (g_BattleIsEventBattle != 0 && BattleIsGaugeAboveFraction(p, 0x50) == 0 && (p->flags & 0x8000000)) {
         p->gaugeValue = p->gaugeMax * 0x50 / 0x100;
     }
     if (p->gaugeValue < 0) {
@@ -1211,10 +1211,10 @@ s32 BattleUpdateActorStatus(BattleActor* p) {
     return;
 }
 
-/* Old-style definition and a non-void return both matter: BattleActorBeginMove
+/* Old-style definition and a non-void return both matter: BattleActorBeginKnockback
    calls it with one argument, and as void gcc fills the beqz delay slot with the
    clamp's addiu where retail leaves a nop. */
-char func_80077584(p, angle, shift, lift)
+char BattleActorApplyImpulse(p, angle, shift, lift)
 BattleActor* p;
 s32 angle;
 s32 shift;
@@ -1230,7 +1230,7 @@ s32 lift;
     }
 }
 
-void BattleActorBeginMove(BattleActor* p, s32 angle, s32 shift, s32 lift) {
+void BattleActorBeginKnockback(BattleActor* p, s32 angle, s32 shift, s32 lift) {
     p->flags |= BATTLE_ACTOR_FLAG_MODEL_CHANGE;
     p->modelIndex = 8;
     p->prevPartIndex = BATTLE_PART_INDEX_NONE;
@@ -1241,7 +1241,7 @@ void BattleActorBeginMove(BattleActor* p, s32 angle, s32 shift, s32 lift) {
     p->actionPhase = 0;
     p->stateFlags &= ~0x10;
     p->flags &= ~0x400;
-    func_80077584(p, angle, shift, lift);
+    BattleActorApplyImpulse(p, angle, shift, lift);
 }
 
 /* non-void return type, bare returns: as void gcc fills the beqz/beq delay
@@ -1278,7 +1278,7 @@ s32 BattleUpdateControllerActuator(BattleActor* p, s32 duration) {
 
 /* Non-void return type: as void gcc fills the beq delay slots that retail
    leaves as nop. */
-short BattleUpdateActorMovement(BattleActor* p) {
+short BattleActorUpdateHitReaction(BattleActor* p) {
     s32 targetDistance;
     s32 pushAngle;
     s32 rumbleDuration;
@@ -1335,22 +1335,22 @@ short BattleUpdateActorMovement(BattleActor* p) {
         p->modelIndex = 6;
         p->prevPartIndex = BATTLE_PART_INDEX_NONE;
         p->flags |= BATTLE_ACTOR_FLAG_MODEL_CHANGE;
-        func_80077584(p, pushAngle, 0xC, 0x64);
+        BattleActorApplyImpulse(p, pushAngle, 0xC, 0x64);
         break;
     case 3:
-        BattleActorBeginMove(p, pushAngle, 0xB, 0x80);
+        BattleActorBeginKnockback(p, pushAngle, 0xB, 0x80);
         break;
     case 1:
         hasLift = 0;
         /* fallthrough */
     default:
         if (p->moveReentryTimer >= 0x26 || p->moveFrameCount >= 4) {
-            BattleActorBeginMove(p, pushAngle, 0xA, 0xA0);
+            BattleActorBeginKnockback(p, pushAngle, 0xA, 0xA0);
             rumbleDuration = 0xF;
             p->stateTimer = 0;
             p->moveReentryTimer = 0;
         } else {
-            func_80077584(p, pushAngle, 0xA, -hasLift & 0x1E);
+            BattleActorApplyImpulse(p, pushAngle, 0xA, -hasLift & 0x1E);
         }
         break;
     }
@@ -1365,12 +1365,12 @@ u8* BattleActorSelectActionEntry(BattleActor* p, s32 isTriangle) {
     if (isTriangle != 0) {
         p->actionIndex = g_BattleActionEntryIndices[idx];
     } else {
-        p->actionIndex = D_80091179[idx];
+        p->actionIndex = g_BattleActionEntryCircleIndices[idx];
     }
     return p->pActionEntries + p->actionIndex * 4;
 }
 
-void BattleActorSetFlag80000(BattleActor* p) {
+void BattleActorStartGroundTrail(BattleActor* p) {
     p->flags |= 0x80000;
 }
 
@@ -1389,7 +1389,7 @@ void BattleUpdateActorState(BattleActor* p) {
         return;
     }
     if (p->movePhase != 0) {
-        BattleUpdateActorMovement(p);
+        BattleActorUpdateHitReaction(p);
         return;
     }
     lunge = 0;
@@ -1504,7 +1504,7 @@ void BattleUpdateActorState(BattleActor* p) {
             }
             break;
         case 4:
-            BattleActorSetFlag80000(p);
+            BattleActorStartGroundTrail(p);
             break;
         }
         p->angleOffset = BattleStepAngleToward(p->angleOffset, p->targetAngle, BATTLE_ANGLE_STEP_PER_FRAME);
@@ -1521,7 +1521,7 @@ void BattleUpdateActorState(BattleActor* p) {
             }
             break;
         case 4:
-            BattleActorSetFlag80000(p);
+            BattleActorStartGroundTrail(p);
             break;
         }
         p->angleOffset = BattleStepAngleToward(p->angleOffset, p->targetAngle, BATTLE_ANGLE_STEP_PER_FRAME);
@@ -1579,7 +1579,7 @@ void BattleActorApplyCenterPosition(BattleActor* p) {
 
 
 extern s32 g_BattleAiTargetDistance;
-extern u8 g_BattleOptionOn;
+extern u8 g_BattleRubberBandEnabled;
 extern s32 BattleStepAngleToward(s32 value, s32 max, s32 step);
 extern u8 g_BattleCameraLerpFrames;
 
@@ -1675,7 +1675,7 @@ void BattleActorUpdateVelocity(BattleActor* p) {
         p->vy += p->steerVy;
         p->vz += p->steerVz;
     }
-    if (g_BattleAiTargetDistance >= 0x281 && g_BattleOptionOn != 0) {
+    if (g_BattleAiTargetDistance >= 0x281 && g_BattleRubberBandEnabled != 0) {
         Vec4 delta;
 
         delta.x = p->pTarget->position.x;

@@ -6,11 +6,11 @@
 // the battle tile grid is 128 rows by 128 columns of 4-byte cells
 #define BATTLE_GRID_CELL_COUNT 16384
 
-extern u16 D_800915BE;
-extern u16 D_80091636;
+extern u16 g_BattleTextList0Row;
+extern u16 g_BattleTextList2Row;
 extern u8 g_BattleScreenRestoreCount;
 extern u8 g_BattleScreenRestorePending;
-extern u16 D_80091762;
+extern u16 g_BattleTextList7Row;
 extern u8 g_BattleTextWindowVisible;
 extern u_long *g_BattleScreenImageBuffer;
 extern u8 g_BattleDrawBufferIndex;
@@ -29,8 +29,8 @@ extern s32 g_BattleSpriteArchiveFreed;
 extern s32 g_BattleSlotConfirmFlags;
 extern s32 g_BattleEntryCount;
 extern s32 g_BattleSlotConfirmLatched;
-extern u16 D_800916E2;
-extern u16 D_8009171E;
+extern u16 g_BattleOptionTextList0NextListIndex;
+extern u16 g_BattleOptionTextList1NextListIndex;
 extern u8 g_BattlePlayer1ComControlled;
 extern u8 g_BattlePlayer2ComControlled;
 
@@ -161,7 +161,7 @@ void BattleInitTextWindow(void) {
     g_BattleSpriteArchiveBuffer = BattleLoadArchiveEntry(6);
 }
 
-void BattleFreeTextArchive(void) {
+void BattleFreeSpriteArchive(void) {
     if (g_BattleSpriteArchiveFreed == 0) {
         ArchiveCdDataSync(0);
         HeapFree(g_BattleSpriteArchiveBuffer);
@@ -230,13 +230,13 @@ void BattleStartTextScreen(s32 screenKind) {
     if (screenKind == 1) {
         g_BattleCurrentTextList = 0;
         BattleSetCurrentTextList(0);
-        D_800915BE = 0;
-        D_80091636 = 1;
+        g_BattleTextList0Row = 0;
+        g_BattleTextList2Row = 1;
         OPEN_TEXT_WINDOW();
     } else if (screenKind == 2) {
         g_BattleCurrentTextList = 0;
         BattleSetCurrentTextList(7);
-        D_80091762 = 1;
+        g_BattleTextList7Row = 1;
         OPEN_TEXT_WINDOW();
     }
     else {
@@ -571,14 +571,14 @@ void BattleUpdateOptionTextInput(void) {
     case 2:
         g_BattleSlotConfirmLatched = 1;
         if (g_BattleSlotConfirmFlags & 1) {
-            D_800916E2 = 5;
+            g_BattleOptionTextList0NextListIndex = 5;
         } else {
-            D_800916E2 = 4;
+            g_BattleOptionTextList0NextListIndex = 4;
         }
         if (g_BattleSlotConfirmFlags & 2) {
-            D_8009171E = 5;
+            g_BattleOptionTextList1NextListIndex = 5;
         } else {
-            D_8009171E = 4;
+            g_BattleOptionTextList1NextListIndex = 4;
         }
         BattleUpdateTextPadInput(g_BattleOptionTextList, 0);
         BattleUpdateTextPadInput(g_BattleOptionTextList + 1, 1);
@@ -719,22 +719,22 @@ typedef struct {
 } Misc8DimSprites; // Size: 0x78
 
 extern Misc8BattleGrid *g_BattleGridCells;
-extern POLY_G4 D_80095580[2];
+extern POLY_G4 g_BattleBackdropQuads[2];
 extern DR_TPAGE g_BattleDimTpagePrims[4];
 extern u8 g_BattleFogColors;
-extern Misc8DimSprites D_800955F8;
+extern Misc8DimSprites g_BattleDimSprites;
 extern void BattleInitDrawEnvPair(void);
 extern void func_800732AC(void *pDst, void *pSrc, s32 n);
 extern void BattleInitSpanBuffers(void);
 
-void func_80081ECC(void) {
+void BattleInitDrawResources(void) {
     POLY_G4 *pQuad;
     Misc8DimSprites *pDim;
     s32 i;
 
     BattleInitDrawEnvPair();
 
-    pQuad = &D_80095580[0];
+    pQuad = &g_BattleBackdropQuads[0];
     setPolyG4(pQuad);
     // each corner below is written packed: r,g as one halfword, x,y as one word
     g_BattleFogColors = 0x10;
@@ -750,14 +750,14 @@ void func_80081ECC(void) {
     *(u32 *)&pQuad->x0 = 0;
     *(u32 *)&pQuad->x2 = 0x600000;
     *(u32 *)&pQuad->x3 = 0x600140;
-    D_80095580[1] = D_80095580[0];
+    g_BattleBackdropQuads[1] = g_BattleBackdropQuads[0];
 
     SetDrawTPage(&g_BattleDimTpagePrims[0], 0, 0, GetTPage(2, 2, 0, 0x100));
     SetDrawTPage(&g_BattleDimTpagePrims[1], 0, 0, GetTPage(2, 2, 0, 0));
     SetDrawTPage(&g_BattleDimTpagePrims[2], 0, 0, GetTPage(2, 2, 0x100, 0x100));
     SetDrawTPage(&g_BattleDimTpagePrims[3], 0, 0, GetTPage(2, 2, 0x100, 0));
 
-    pDim = &D_800955F8;
+    pDim = &g_BattleDimSprites;
     *(u32 *)&pDim->sprt.r0 = 0x64707070;
     setlen(&pDim->sprt, 4);
     *(u32 *)&pDim->sprt.x0 = 0;

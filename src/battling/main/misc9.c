@@ -138,12 +138,12 @@ extern u8* g_BattleStageLightRow;
 // The two full-screen gradient quads the battle tile is drawn with. misc8's
 // BattleSetScreenTileGrey writes their vertices and code byte; this unit writes
 // their corner colours (corner 0/1 near, corner 2/3 far).
-extern POLY_G4 D_80095580[2];
+extern POLY_G4 g_BattleBackdropQuads[2];
 
 extern s32 BattleClearOrderingTable();
 extern void func_80030A30(s32 index, Misc9Light* pPoly);
-extern void func_80083310(s32 isSmooth);
-extern void BattleSaveActorVectors(s32);
+extern void BattleUpdateSpinCamera(s32 isSmooth);
+extern void BattleStartReplay(s32);
 extern void BattleRestoreSavedPositions(void);
 extern void BattleInitRenderScene(s16* p);
 extern void BattleSetScreenTileBlack(void);
@@ -155,13 +155,13 @@ extern void AddPrim(void* pOt, void* pPrim);
 
 extern u8* g_BattleRootOrderingTable;
 // One draw-buffer pair of sprites and tpage prims, set up by misc8's
-// func_80081ECC; misc8.c declares the same 0x14-byte block as Misc8DimSprites.
+// BattleInitDrawResources; misc8.c declares the same 0x14-byte block as Misc8DimSprites.
 // the sprite block's fifth element: the name the original object uses for the
-// base of the three SPRT AddPrim calls (D_800955F8 + 5 sprites)
-extern SPRT D_80095648[];
+// base of the three SPRT AddPrim calls (g_BattleDimSprites + 5 sprites)
+extern SPRT g_BattleDimSpriteCopy3[];
 extern DR_TPAGE g_BattleDimTpagePrims[];
 // element 2 of g_BattleDimTpagePrims; the original object names the middle pair
-extern DR_TPAGE D_800955D8[];
+extern DR_TPAGE g_BattleDimTpagePrim2[];
 // The node pointers the light group's matrices are copied into, and the two
 // effect node trees walked after them.
 extern Misc9Node* g_BattleEffectNode;
@@ -169,7 +169,7 @@ extern Misc9Node* g_BattleActor0Node;
 extern Misc9Node* g_BattleActor1Node;
 extern Misc9Node* g_BattleEffectPool;
 
-extern void BattleSetMatrixFromPoints(Misc9LightGroup* pGroup, VECTOR* pFrom, VECTOR* pTo);
+extern void BattleSetCameraLookAt(Misc9LightGroup* pGroup, VECTOR* pFrom, VECTOR* pTo);
 extern void BattleResetTextPrimQueue(void);
 extern void BattleDisableBackColor(void);
 extern void BattleEffectQueuePrims(s32 pOt);
@@ -383,7 +383,7 @@ typedef struct {
     /* 0x6 */ u16 unk6;
 } BattleGridPosition; // Size: 0x8
 
-s16 BattleGetGridValueAtPosition(BattleGridPosition* pPos) {
+s16 BattleGetGridHeightAtPosition(BattleGridPosition* pPos) {
     s32 tmp[12]; // unused: an aggregate local is what gives the original's 0x30 frame
     s32 shiftedX;
     s32 shiftedZ;
@@ -464,9 +464,9 @@ extern u8 g_BattleStageLightTable[];
 extern s32 g_BattleBackColorA;
 extern s32 g_BattleBackColorG;
 extern s32 g_BattleBackColorB;
-extern u8 g_BattleFogColors; // D_80095580[0].r0; retail's object names this byte itself
-extern BattleRgb D_8009A1C4;
-extern BattleRgb D_8009A2BC;
+extern u8 g_BattleFogColors; // g_BattleBackdropQuads[0].r0; retail's object names this byte itself
+extern BattleRgb g_BattleClearTile0Color;
+extern BattleRgb g_BattleClearTile1Color;
 extern u32 g_NearColor;
 
 void BattleSetStageFogColors(void) {
@@ -493,45 +493,45 @@ void BattleSetStageFogColors(void) {
     farB = p[10];
     SetNearColor(p[0xC], p[0xD], p[0xE]);
     SetFarColor(farR, farG, farB);
-    D_80095580[0].g0 = nearG;
-    D_80095580[1].g0 = nearG;
+    g_BattleBackdropQuads[0].g0 = nearG;
+    g_BattleBackdropQuads[1].g0 = nearG;
     nearRG = nearR | (nearG << 8);
     g_BattleFogColors = nearR;
-    D_80095580[1].r0 = nearR;
+    g_BattleBackdropQuads[1].r0 = nearR;
     farRG = farR | (farG << 8);
-    D_80095580[0].b0 = nearB;
-    D_80095580[1].b0 = nearB;
+    g_BattleBackdropQuads[0].b0 = nearB;
+    g_BattleBackdropQuads[1].b0 = nearB;
     // each later corner's r,g is stored as one packed halfword
-    *(u16*)&D_80095580[0].r1 = nearRG;
-    D_80095580[0].b1 = nearB;
-    *(u16*)&D_80095580[1].r1 = nearRG;
-    D_80095580[1].b1 = nearB;
-    *(u16*)&D_80095580[0].r2 = farRG;
-    D_80095580[0].b2 = farB;
-    *(u16*)&D_80095580[1].r2 = farRG;
-    D_80095580[1].b2 = farB;
-    *(u16*)&D_80095580[0].r3 = farRG;
-    D_80095580[0].b3 = farB;
-    *(u16*)&D_80095580[1].r3 = farRG;
-    D_80095580[1].b3 = farB;
-    D_8009A1C4.r = farR;
-    D_8009A1C4.g = farG;
-    D_8009A1C4.b = farB;
-    D_8009A2BC.r = farR;
-    D_8009A2BC.g = farG;
-    D_8009A2BC.b = farB;
+    *(u16*)&g_BattleBackdropQuads[0].r1 = nearRG;
+    g_BattleBackdropQuads[0].b1 = nearB;
+    *(u16*)&g_BattleBackdropQuads[1].r1 = nearRG;
+    g_BattleBackdropQuads[1].b1 = nearB;
+    *(u16*)&g_BattleBackdropQuads[0].r2 = farRG;
+    g_BattleBackdropQuads[0].b2 = farB;
+    *(u16*)&g_BattleBackdropQuads[1].r2 = farRG;
+    g_BattleBackdropQuads[1].b2 = farB;
+    *(u16*)&g_BattleBackdropQuads[0].r3 = farRG;
+    g_BattleBackdropQuads[0].b3 = farB;
+    *(u16*)&g_BattleBackdropQuads[1].r3 = farRG;
+    g_BattleBackdropQuads[1].b3 = farB;
+    g_BattleClearTile0Color.r = farR;
+    g_BattleClearTile0Color.g = farG;
+    g_BattleClearTile0Color.b = farB;
+    g_BattleClearTile1Color.r = farR;
+    g_BattleClearTile1Color.g = farG;
+    g_BattleClearTile1Color.b = farB;
     SetFogNearFar(0x800, 0x1800, 0xC0);
     g_NearColor = (g_NearColor & 0xFFFFFF) | 0x28000000;
     gte_ldrgb(&g_NearColor);
 }
 
-extern u16 D_800927A0;
-extern u16 D_800927A4;
-extern u16 D_800927A8;
-extern POLY_FT4* D_8009278C;
+extern u16 g_BattleRingClut;
+extern u16 g_BattleRingTpage;
+extern u16 g_BattleRingTexV;
+extern POLY_FT4* g_BattleDrawPrimPool1;
 extern void func_800732AC(void* pDst, void* pSrc, s32 n);
 
-void func_80082C4C(u8* pArg) {
+void BattleInitViewOriginRing(u8* pArg) {
     TIM_IMAGE tim;
     POLY_FT4* p;
     u_short* pClut;
@@ -546,25 +546,25 @@ void func_80082C4C(u8* pArg) {
     }
     LoadImage(tim.crect, tim.caddr);
     LoadImage(tim.prect, tim.paddr);
-    D_800927A0 = GetClut(tim.crect->x, tim.crect->y);
-    D_800927A4 = GetTPage(1, 0, tim.prect->x, tim.prect->y);
-    D_800927A8 = (u8)tim.prect->y;
+    g_BattleRingClut = GetClut(tim.crect->x, tim.crect->y);
+    g_BattleRingTpage = GetTPage(1, 0, tim.prect->x, tim.prect->y);
+    g_BattleRingTexV = (u8)tim.prect->y;
     g_BattleDrawPrimPools[0] = HeapAlloc(0xA00, 0);
-    D_8009278C = HeapAlloc(0xA00, 0);
+    g_BattleDrawPrimPool1 = HeapAlloc(0xA00, 0);
     p = g_BattleDrawPrimPools[0];
     for (i = 0; i < BATTLE_SPRITE_PAIR_COUNT; i += 2) {
         setPolyFT4(p);
         setPolyFT4(p + 1);
-        p->clut = D_800927A0;
-        p->tpage = D_800927A4;
-        setUV4(p, 0x7F, D_800927A8 + 0x3F, 0x7F, D_800927A8, 0x3F, D_800927A8 + 0x3F, 0x3F, D_800927A8);
+        p->clut = g_BattleRingClut;
+        p->tpage = g_BattleRingTpage;
+        setUV4(p, 0x7F, g_BattleRingTexV + 0x3F, 0x7F, g_BattleRingTexV, 0x3F, g_BattleRingTexV + 0x3F, 0x3F, g_BattleRingTexV);
         p++;
-        p->clut = D_800927A0;
-        p->tpage = D_800927A4;
-        setUV4(p, 0x3F, D_800927A8 + 0x3F, 0x3F, D_800927A8, 0, D_800927A8 + 0x3F, 0, D_800927A8);
+        p->clut = g_BattleRingClut;
+        p->tpage = g_BattleRingTpage;
+        setUV4(p, 0x3F, g_BattleRingTexV + 0x3F, 0x3F, g_BattleRingTexV, 0, g_BattleRingTexV + 0x3F, 0, g_BattleRingTexV);
         p++;
     }
-    func_800732AC(D_8009278C, g_BattleDrawPrimPools[0], 0xA00);
+    func_800732AC(g_BattleDrawPrimPool1, g_BattleDrawPrimPools[0], 0xA00);
 }
 
 /* What this body cost to recover, all load-bearing:
@@ -704,7 +704,7 @@ extern s32 g_BattleTransitionCountdown;
 extern Battler9 g_BattleActor0;
 extern Battler9 g_BattleActor1;
 extern s32 BattleGetFloorHeightAtPosition(VECTOR* pPos, s32 fixHeights);
-void func_80083310(s32 isSmooth) {
+void BattleUpdateSpinCamera(s32 isSmooth) {
     VECTOR pos;
     VECTOR delta;
     VECTOR focus;
@@ -781,7 +781,7 @@ void BattleRandomizeCameraSpin(void) {
     if (rand() & 1) {
         g_BattleCameraSpinStep = -g_BattleCameraSpinStep;
     }
-    func_80083310(0);
+    BattleUpdateSpinCamera(0);
 }
 
 extern s32 g_BattleCameraOrbitAngle;
@@ -886,7 +886,7 @@ void BattleSetScreenMode(s32 mode) {
         BattleSetScreenTileBlack();
         break;
     case BATTLE_SCREEN_MODE_SAVE_VECTORS:
-        BattleSaveActorVectors(g_BattleTransitionFrames);
+        BattleStartReplay(g_BattleTransitionFrames);
         break;
     case BATTLE_SCREEN_MODE_RESTORE_POSITIONS:
         BattleRestoreSavedPositions();
@@ -984,7 +984,7 @@ s32 BattleRenderCameraFrame(Misc9LightGroup* pGroup) {
 
     pWork = pGroup->pWork;
     BattleClearOrderingTable(pWork);
-    BattleSetMatrixFromPoints(pGroup, &g_BattleCameraPos, &g_BattleCameraTarget);
+    BattleSetCameraLookAt(pGroup, &g_BattleCameraPos, &g_BattleCameraTarget);
     // The test chain jumps forward to the two shared bodies; as an if/else chain gcc
     // inlines the first arm and the block comes out in another order.
     if (g_BattleSavedScreenMode == BATTLE_SCREEN_MODE_SAVE_VECTORS) {
@@ -1051,7 +1051,7 @@ done:
     BattleRenderShadedSpans(pWork->pOt[g_BattleDrawBufferIndex], g_BattleCameraTarget.vx, g_BattleCameraTarget.vz);
     BattleAttachActorPrims(pWork);
     BattleAddSharedPrim();
-    func_80031678(g_BattleRootOrderingTable, &D_80095580[g_BattleDrawBufferIndex]);
+    func_80031678(g_BattleRootOrderingTable, &g_BattleBackdropQuads[g_BattleDrawBufferIndex]);
     return 0;
 }
 
@@ -1066,7 +1066,7 @@ s32 BattleRenderLightGroupFrame(Misc9LightGroup* pGroup) {
 
     pWork = pGroup->pWork;
     BattleClearOrderingTable(pWork);
-    BattleSetMatrixFromPoints(pGroup, &g_BattleCameraPos, &g_BattleCameraTarget);
+    BattleSetCameraLookAt(pGroup, &g_BattleCameraPos, &g_BattleCameraTarget);
     BattleResetTextPrimQueue();
     viewMtx = pGroup->pNode0->localMatrix;
     pNodeA = g_BattleActor0Node;
@@ -1090,11 +1090,11 @@ s32 BattleRenderLightGroupFrame(Misc9LightGroup* pGroup) {
     BattleEffectQueuePrims(pWork->pOt[g_BattleDrawBufferIndex]);
     BattleAttachActorPrims(pWork);
     BattleAddSharedPrim();
-    AddPrim(g_BattleRootOrderingTable, &D_80095648[g_BattleDrawBufferIndex]);
-    AddPrim(g_BattleRootOrderingTable, &D_800955D8[g_BattleDrawBufferIndex]);
-    AddPrim(g_BattleRootOrderingTable, &D_80095648[g_BattleDrawBufferIndex - 2]);
-    AddPrim(g_BattleRootOrderingTable, &D_80095648[g_BattleDrawBufferIndex - 4]);
-    AddPrim(g_BattleRootOrderingTable, &D_800955D8[g_BattleDrawBufferIndex - 2]);
+    AddPrim(g_BattleRootOrderingTable, &g_BattleDimSpriteCopy3[g_BattleDrawBufferIndex]);
+    AddPrim(g_BattleRootOrderingTable, &g_BattleDimTpagePrim2[g_BattleDrawBufferIndex]);
+    AddPrim(g_BattleRootOrderingTable, &g_BattleDimSpriteCopy3[g_BattleDrawBufferIndex - 2]);
+    AddPrim(g_BattleRootOrderingTable, &g_BattleDimSpriteCopy3[g_BattleDrawBufferIndex - 4]);
+    AddPrim(g_BattleRootOrderingTable, &g_BattleDimTpagePrim2[g_BattleDrawBufferIndex - 2]);
     return 0;
 }
 
@@ -1110,6 +1110,6 @@ s32 BattleClearAndQueueActorPrims(Battler9* pOwner) {
     return 0;
 }
 
-s32 func_80084A40(Battler9* pOwner) {
+s32 BattleClearGroupOrderingTable(Battler9* pOwner) {
     return BattleClearOrderingTable(pOwner->pDisplayWork);
 }

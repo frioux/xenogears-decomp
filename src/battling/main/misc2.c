@@ -107,7 +107,7 @@ typedef struct {
     /* 0x4 */ BattleModel *pModel;
 } BattleModelLink; // Size: 0x8
 
-/* Per-part entry of the sequence table at D_80091130: a mode and the part
+/* Per-part entry of the sequence table at g_BattlePartModeTable: a mode and the part
    that follows this one, -1 ending the sequence. */
 typedef struct {
     /* 0x0 */ u8 mode;
@@ -299,21 +299,21 @@ void BattleEffectInitContext(void) {
 
 extern s32 g_BattleEffectEntryCount;
 /* One vector; misc3 writes it whole. */
-extern VECTOR g_BattleEffectPosX;
+extern VECTOR g_BattleEffectPos;
 extern MATRIX g_BattleBaseMatrix;
-extern void func_8008D680(BattleEffect *, MATRIX *, s32);
+extern void BattleEffectSpawnEntries(BattleEffect *, MATRIX *, s32);
 extern void BattleEffectUpdateEntries(BattleEffect *, u8 *, MATRIX *);
 
 void BattleEffectSetMatrix(u8 *pOt, MATRIX *pMatrix) {
     BattleEffect *pEffect = g_BattleEffect;
 
-    pEffect->x = g_BattleEffectPosX.vx;
-    pEffect->y = g_BattleEffectPosX.vy;
-    pEffect->z = g_BattleEffectPosX.vz;
+    pEffect->x = g_BattleEffectPos.vx;
+    pEffect->y = g_BattleEffectPos.vy;
+    pEffect->z = g_BattleEffectPos.vz;
     pEffect->rotX = 0;
     pEffect->rotY = 0;
     pEffect->rotZ = 0;
-    func_8008D680(pEffect, &g_BattleBaseMatrix, g_BattleEffectEntryCount);
+    BattleEffectSpawnEntries(pEffect, &g_BattleBaseMatrix, g_BattleEffectEntryCount);
     gte_SetTransRotMatrix_gpr(pMatrix);
     BattleEffectUpdateEntries(pEffect, pOt, pMatrix);
 }
@@ -381,7 +381,7 @@ void BattleSpawnEffectSlot(VECTOR *pPos, VECTOR *pPrevPos, Actor *pActor, s32 ty
     pSlot->prevPos = pSlot->pos;
     pSlot->active = 1;
 }
-extern s32 g_BattleDrawFlags;
+extern s32 g_BattleFrameCounter;
 extern void BattleEffectAddLineSlot(s32, void *, s32, s32);
 extern void BattleEffectAddSlotFromVector(void *, s32);
 
@@ -405,7 +405,7 @@ extern void BattleQueueLineQuad(VECTOR *, VECTOR *, CVECTOR *);
 
 /* Returns nothing, but retail leaves the loop's branch delay slot empty, which
    only a non-void return type reproduces. */
-s32 func_80073644(Actor *pActor) {
+s32 BattleActorUpdateEffectSlots(Actor *pActor) {
     SVECTOR step;
     VECTOR diff;
     SVECTOR unit;
@@ -467,7 +467,7 @@ s32 func_80073644(Actor *pActor) {
                 case BATTLE_EFFECT_DRAW_TRAIL:
                     color.r = 0xFF;
                     color.b = 0x40;
-                    color.g = ((g_BattleDrawFlags + i) << 6) - 1;
+                    color.g = ((g_BattleFrameCounter + i) << 6) - 1;
                     pSlot->pos.vx += pSlot->velocity.vx;
                     pSlot->pos.vy += pSlot->velocity.vy;
                     pSlot->pos.vz += pSlot->velocity.vz;
@@ -572,7 +572,7 @@ void BattleStoreSlotPositions(BattleQuad *pPos, BattleQuad *pEndPos, s32 single,
     g_BattleSlotStoreCount++;
 }
 
-s32 func_80073DE4(Actor *pActor, s32 points) {
+s32 BattleActorCanAddGaugePoints(Actor *pActor, s32 points) {
     s32 total;
 
     total = (s16)pActor->gaugePoints + points;
@@ -637,7 +637,7 @@ s32 BattleAccumulateGaugePoints(Actor *pActor, s32 points, s32 category) {
     return 1;
 }
 
-void func_80073F34(Actor *pActor, u8 *pEntry) {
+void BattleActorSpawnScriptEffect(Actor *pActor, u8 *pEntry) {
     VECTOR posA;
     VECTOR posB;
     s32 key;
@@ -647,7 +647,7 @@ void func_80073F34(Actor *pActor, u8 *pEntry) {
     if (BattleEffectIsTwoVertexType(pEntry[1]) != 0) {
         BattleTransformEntryVertex(pActor, pEntry[3], *(s16 *)(pEntry + 6), &posB);
         if (pEntry[1] == 0x10) {
-            func_8007CD44(BATTLE_ACTOR_SIDE(pActor), &posA, &posB, key);
+            BattleEffectAddBeamSlot(BATTLE_ACTOR_SIDE(pActor), &posA, &posB, key);
         } else {
             BattleEffectQueueLineByType(&posA, &posB, pEntry[1]);
         }
@@ -670,7 +670,7 @@ void func_80073F34(Actor *pActor, u8 *pEntry) {
 
 
 
-extern s32 g_BattleDrawFlags;
+extern s32 g_BattleFrameCounter;
 extern s32 g_BattleGaugeHighlightValue;
 /* Per-side gauge record; the later fields are separate D_ symbols in the
    symbol table (0x80096FBC/FC0/FC4/FC8). misc3 and misc4 declare the same
@@ -686,7 +686,7 @@ typedef struct {
 
 extern BattleSlotGauge g_BattleSlotGauges[];
 extern s32 BattleEffectPackKey(s32, u8, s16, s32);
-extern void func_8007CD44(s32, void *, void *, s32);
+extern void BattleEffectAddBeamSlot(s32, void *, void *, s32);
 extern void BattleEffectQueueLineByType(VECTOR *, VECTOR *, s32);
 extern void BattleEffectAddLineSlot(s32, void *, s32, s32);
 extern void BattleEffectAddSlotFromVector(void *, s32);
@@ -694,7 +694,7 @@ extern void BattleResetMessageQueue(Actor *);
 
 /* found is tested but never set: both search loops return on success, and
    retail keeps the two tests in $a2. */
-void func_800740E4(Actor *pActor, u8 *pEntry, s32 active) {
+void BattleActorProcessScriptAttack(Actor *pActor, u8 *pEntry, s32 active) {
     VECTOR posA;
     VECTOR posB;
     BattleActorSlot *pSlot;
@@ -717,7 +717,7 @@ void func_800740E4(Actor *pActor, u8 *pEntry, s32 active) {
         BattleTransformEntryVertex(pActor, pEntry[2], *(s16 *)(pEntry + 4), &posA);
         BattleTransformEntryVertex(pActor, pEntry[3], *(s16 *)(pEntry + 6), &posB);
         if (((u8 *)pActor->pActionEntry)[2] != 0 && (pEntry[1] & 0x40) == 0) {
-            func_8007CD44(BATTLE_ACTOR_SIDE(pActor), &posA, &posB, key);
+            BattleEffectAddBeamSlot(BATTLE_ACTOR_SIDE(pActor), &posA, &posB, key);
         }
         single = 0;
     }
@@ -771,10 +771,10 @@ void func_800740E4(Actor *pActor, u8 *pEntry, s32 active) {
         found = 0;
         for (i = 0; i < 16; i++) {
             pSlot = &pActor->slots[i];
-            if (pSlot->slotFlags.byte.state == 1 && pSlot->unk4C == key && pSlot->unk48 != g_BattleDrawFlags) {
+            if (pSlot->slotFlags.byte.state == 1 && pSlot->unk4C == key && pSlot->unk48 != g_BattleFrameCounter) {
                 BattleStoreSlotPositions(&posA, &posB, single, pEntry, pSlot, pEntry[2], pActor);
                 pSlot->slotFlags.flags &= ~1;
-                pSlot->unk48 = g_BattleDrawFlags;
+                pSlot->unk48 = g_BattleFrameCounter;
                 return;
             }
         }
@@ -785,7 +785,7 @@ void func_800740E4(Actor *pActor, u8 *pEntry, s32 active) {
                     BattleStoreSlotPositions(&posA, &posB, single, pEntry, pSlot, pEntry[2], pActor);
                     pSlot->unk4C = key;
                     pSlot->slotFlags.flags |= 1;
-                    pSlot->unk48 = g_BattleDrawFlags;
+                    pSlot->unk48 = g_BattleFrameCounter;
                     return;
                 }
             }
@@ -794,7 +794,7 @@ void func_800740E4(Actor *pActor, u8 *pEntry, s32 active) {
     }
 }
 
-INCLUDE_RODATA("asm/battling/nonmatchings/main/misc2", D_8006FC10);
+INCLUDE_RODATA("asm/battling/nonmatchings/main/misc2", g_StrBattleEther);
 
 /* One step of a part's script timeline: the entry at offset is active from
    frame start to frame end. A start of 0xFF ends the list. */
@@ -818,13 +818,13 @@ typedef struct {
 extern void BattlePlaySoundEffectByIdx(Actor *, s32, u8 *, s32);
 extern void BattleActorApplyCenterPosition(Actor *);
 extern void BattleCommitSlotStates(Actor *);
-void func_80073F34(Actor *pActor, u8 *pEntry);
-void func_800740E4(Actor *pActor, u8 *pEntry, s32 active);
+void BattleActorSpawnScriptEffect(Actor *pActor, u8 *pEntry);
+void BattleActorProcessScriptAttack(Actor *pActor, u8 *pEntry, s32 active);
 
 /* Runs the part's script timeline over count frames from frame. i holds the
    part index, then the script offset, then the list index: separate locals
    allocate differently from retail. */
-void func_80074678(Actor *pActor, s16 frame, s16 count) {
+void BattleActorRunModelScript(Actor *pActor, s16 frame, s16 count) {
     struct {
         u8 unk0[0x10]; // retail addresses the list 0x10 into a local record
         u8 *pSpawned[BATTLE_SCRIPT_EFFECT_MAX];
@@ -857,7 +857,7 @@ void func_80074678(Actor *pActor, s16 frame, s16 count) {
                             if (frame == p->start) {
                                 pActor->flags |= 0x4000000;
                             }
-                            func_800740E4(pActor, pEntry, (pActor->flags >> 26) & 1);
+                            BattleActorProcessScriptAttack(pActor, pEntry, (pActor->flags >> 26) & 1);
                             if (frame == p->end) {
                                 pActor->flags &= ~0x4000000;
                             }
@@ -877,7 +877,7 @@ void func_80074678(Actor *pActor, s16 frame, s16 count) {
                             }
                             if (spawnedCount < BATTLE_SCRIPT_EFFECT_MAX) {
                                 work.pSpawned[spawnedCount++] = pEntry;
-                                func_80073F34(pActor, pEntry);
+                                BattleActorSpawnScriptEffect(pActor, pEntry);
                             }
                         spawned:
                             break;
@@ -926,10 +926,10 @@ void BattleUpdatePartDrawFlags(Actor *pActor) {
 
 
 
-extern void func_80074678(Actor *, s16, s16);
+extern void BattleActorRunModelScript(Actor *, s16, s16);
 extern void BattleResetPartAnim(BattlePartAnim *);
-extern s32 func_8008B730(BattlePartAnim *, s32, s32);
-extern BattlePartMode D_80091130[];
+extern s32 BattleStepPartAnim(BattlePartAnim *, s32, s32);
+extern BattlePartMode g_BattlePartModeTable[];
 
 void BattleActorApplyAnimationCommand(Actor *pActor) {
     BattleActorState *pState = pActor->pState;
@@ -946,13 +946,13 @@ void BattleActorApplyAnimationCommand(Actor *pActor) {
         BattleUpdatePartDrawFlags(pActor);
         BattleResetPartAnim(pAnim);
     }
-    func_80074678(pActor, pAnim->frame, pActor->pAnimData->frameDelta);
+    BattleActorRunModelScript(pActor, pAnim->frame, pActor->pAnimData->frameDelta);
     if (pData->frameLimit != 0) {
-        func_8008B730(pAnim, pData->frameDelta, pData->frameLimit);
+        BattleStepPartAnim(pAnim, pData->frameDelta, pData->frameLimit);
     }
 }
 
-void func_80074BA4(Actor *pActor) {
+void BattleActorUpdateAnimation(Actor *pActor) {
     BattleActorState *pState = pActor->pState;
     BattlePartMode *pMode;
     BattlePartAnim *pAnim;
@@ -971,12 +971,12 @@ void func_80074BA4(Actor *pActor) {
     pState->y = pActor->y;
     pState->z = pActor->z;
     pState->index = pActor->partIndex;
-    pMode = &D_80091130[pActor->partIndex];
+    pMode = &g_BattlePartModeTable[pActor->partIndex];
     pAnim = &pActor->pModelLink->pModel->pAnims[pActor->partIndex];
     pState->flags &= ~0x1000;
     partIndex = pActor->partIndex;
     if ((u8)partIndex != pActor->prevPartIndex || (pActor->flags & 0x10000000) != 0) {
-        pMode = &D_80091130[partIndex];
+        pMode = &g_BattlePartModeTable[partIndex];
         pActor->prevPartIndex = partIndex;
         pActor->flags = (pActor->flags | 0x1000) & ~0x800;
         if ((pActor->flags & 0x10000000) == 0) {
@@ -1019,7 +1019,7 @@ void func_80074BA4(Actor *pActor) {
     switch (pMode->mode) {
     case 0:
         if ((pActor->flags & 0x800) == 0) {
-            ended = func_8008B730(pAnim, frames, pActor->frameLimit);
+            ended = BattleStepPartAnim(pAnim, frames, pActor->frameLimit);
             stateFrameDelta = frames;
             stateFrameLimit = pActor->frameLimit;
             flags = pActor->flags;
@@ -1037,7 +1037,7 @@ void func_80074BA4(Actor *pActor) {
         break;
     case 1:
         pActor->flags &= ~0x1000;
-        ended = func_8008B730(pAnim, frames, pActor->frameLimit);
+        ended = BattleStepPartAnim(pAnim, frames, pActor->frameLimit);
         stateFrameDelta = frames;
         stateFrameLimit = pActor->frameLimit;
         flags = pActor->flags;
@@ -1054,7 +1054,7 @@ void func_80074BA4(Actor *pActor) {
     case 2:
         pActor->flags &= ~0x1000;
         if ((pActor->flags & 0x800) == 0) {
-            ended = func_8008B730(pAnim, frames, pActor->frameLimit);
+            ended = BattleStepPartAnim(pAnim, frames, pActor->frameLimit);
             stateFrameDelta = frames;
             stateFrameLimit = pActor->frameLimit;
             flags = pActor->flags;
@@ -1073,7 +1073,7 @@ void func_80074BA4(Actor *pActor) {
         break;
     case 3:
         if ((pActor->flags & 0x800) == 0) {
-            ended = func_8008B730(pAnim, frames, pActor->frameLimit);
+            ended = BattleStepPartAnim(pAnim, frames, pActor->frameLimit);
             stateFrameDelta = frames;
             stateFrameLimit = pActor->frameLimit;
             flags = pActor->flags;
@@ -1087,10 +1087,10 @@ void func_80074BA4(Actor *pActor) {
     pState->frameLimit = stateFrameLimit;
 }
 extern Actor g_BattleActor1;
-extern s32 D_80099D8C;
-extern s32 D_80099D88;
+extern s32 g_BattleActor1Message12Count;
+extern s32 g_BattleActor1Message3Count;
 extern u8 g_BattleResultCode;
-extern s32 BattleCheckValueAboveScaledMax(Actor *, s32);
+extern s32 BattleIsGaugeAboveFraction(Actor *, s32);
 
 void BattleSetResultCode(s32 won) {
     Actor *pActor = &g_BattleActor1;
@@ -1100,22 +1100,22 @@ void BattleSetResultCode(s32 won) {
     s32 lowThreshold;
 
     if (won != 0) {
-        if (BattleCheckValueAboveScaledMax(pActor, 0xE0) != 0) {
+        if (BattleIsGaugeAboveFraction(pActor, 0xE0) != 0) {
             g_BattleResultCode = 2;
             return;
         }
-        if (BattleCheckValueAboveScaledMax(pActor, 0x10) != 0) {
+        if (BattleIsGaugeAboveFraction(pActor, 0x10) != 0) {
             g_BattleResultCode = 1;
             return;
         }
         g_BattleResultCode = 3;
         return;
     }
-    if (D_80099D8C == 0 && D_80099D88 == 0) {
+    if (g_BattleActor1Message12Count == 0 && g_BattleActor1Message3Count == 0) {
         g_BattleResultCode = 0x88;
         return;
     }
-    if (D_80099D88 == 0) {
+    if (g_BattleActor1Message3Count == 0) {
         g_BattleResultCode = 0x82;
         return;
     }
@@ -1135,11 +1135,11 @@ void BattleSetResultCode(s32 won) {
         return;
     }
     pTarget = pActor->pTarget;
-    if (BattleCheckValueAboveScaledMax(pTarget, 0xE0) != 0) {
+    if (BattleIsGaugeAboveFraction(pTarget, 0xE0) != 0) {
         g_BattleResultCode = 0x86;
         return;
     }
-    if (BattleCheckValueAboveScaledMax(pTarget, 0x10) != 0) {
+    if (BattleIsGaugeAboveFraction(pTarget, 0x10) != 0) {
         g_BattleResultCode = 0x81;
         return;
     }
@@ -1152,7 +1152,7 @@ void BattleSetResultCode(s32 won) {
    a BattleQuad view - the raw `*(s32 *)(p + 0)` form makes gcc order the two x
    loads after the g_BattleActorDistance2D store. */
 extern s32 g_BattleTransitionFrames;
-extern u8 g_BattleFacingUpdateEnabled;
+extern u8 g_BattleIsEventBattle;
 extern u8 g_BattleReinitFlag;
 extern u8 g_BattleReinitValue;
 extern s32 g_BattleRoundOver;
@@ -1165,31 +1165,31 @@ extern u8 g_BattleTextPadIndex;
 extern s32 g_BattleMode;
 extern u16 g_BattleCombatant1DownCount[];
 extern s32 g_BattlePromptTimer;
-extern u8 g_BattleOptionOn;
+extern u8 g_BattleRubberBandEnabled;
 extern s32 g_BattleRoundNumber;
 extern s32 g_BattleAiTargetDistance;
 extern s32 g_BattleActorDistance2D;
 extern s32 g_BattleFacingAngle;
-extern u8 D_8006FC30[];
-extern u8 D_8006FC34[];
-extern u8 g_StrBattleMoveCheck3[];
-extern u8 D_8006FC48[];
-extern u8 D_8006FC54[];
-extern u8 D_8006FC58[];
-extern u8 D_8006FC5C[];
-extern u8 D_8006FC64[];
-extern u8 D_8006FC6C[];
-extern u8 D_8006FC74[];
-extern u8 D_8006FC78[];
-extern u8 D_8006FC8C[];
-extern u8 D_8006FC94[];
-extern u8 D_8006FCA8[];
-extern u8 D_8006FCB4[];
+extern u8 g_StrBattleDebugGm[];
+extern u8 g_StrBattleDebugFin[];
+extern u8 g_StrBattleDrawGame[];
+extern u8 g_StrBattleKnockOut[];
+extern u8 g_StrBattleDebug00[];
+extern u8 g_StrBattleDebug11[];
+extern u8 g_StrBattleDebugCtrl[];
+extern u8 g_StrBattleFight[];
+extern u8 g_StrBattleStart[];
+extern u8 g_StrBattleEmpty[];
+extern u8 g_StrBattleRubberBandMode[];
+extern u8 g_StrBattleReady[];
+extern u8 g_StrBattleRubberBandBattle[];
+extern u8 g_StrBattlePractice[];
+extern u8 g_StrBattleRoundFormat[];
 extern void BattleSetTextCursor(s32, s32);
 extern s32 BattleCheckPositionPastMapCenter(u8 *);
-extern void BattleInitOnce(void);
+extern void BattleStartEvent(void);
 extern void BattleSetScreenMode(s32);
-extern void BattleByteRegTestReg(u8 *);
+extern void BattleDrawTextCentered(u8 *);
 extern void BattleMarkSlotAndQueueIfAllMarked(s32);
 extern s32 BattleGetScreenMode(void);
 extern s32 Sprintf(char *, char *, ...);
@@ -1202,12 +1202,12 @@ void BattleUpdateRoundOverState(Actor *pFirst, Actor *pSecond) {
 
     g_BattleTransitionFrames++;
     BattleSetTextCursor(0xA0, 0x64);
-    if (!BattleCheckValueAboveScaledMax(pFirst, 0x60) || !BattleCheckValueAboveScaledMax(pSecond, 0x60)) {
-        if (g_BattleFacingUpdateEnabled != 0 && !BattleCheckPositionPastMapCenter(pFirst) &&
+    if (!BattleIsGaugeAboveFraction(pFirst, 0x60) || !BattleIsGaugeAboveFraction(pSecond, 0x60)) {
+        if (g_BattleIsEventBattle != 0 && !BattleCheckPositionPastMapCenter(pFirst) &&
             !BattleCheckPositionPastMapCenter(pSecond)) {
             g_BattleReinitFlag = 1;
             g_BattleReinitValue = 0xA;
-            BattleInitOnce();
+            BattleStartEvent();
         }
     }
     if (g_BattleRoundOver != 0) {
@@ -1218,14 +1218,14 @@ void BattleUpdateRoundOverState(Actor *pFirst, Actor *pSecond) {
                 screenMode = 4;
             }
             BattleSetScreenMode(screenMode);
-            printf(D_8006FC30);
+            printf(g_StrBattleDebugGm);
             HeapAlloc(1, 0);
-            printf(D_8006FC34);
+            printf(g_StrBattleDebugFin);
         }
         if (g_BattleResultSide == 2) {
-            BattleByteRegTestReg(g_StrBattleMoveCheck3);
+            BattleDrawTextCentered(g_StrBattleDrawGame);
         } else {
-            BattleByteRegTestReg(D_8006FC48);
+            BattleDrawTextCentered(g_StrBattleKnockOut);
         }
     } else if (pFirst->flags & 0x800000) {
         if (pSecond->flags & 0x800000) {
@@ -1256,51 +1256,51 @@ void BattleUpdateRoundOverState(Actor *pFirst, Actor *pSecond) {
         g_BattleTextPadIndex = 0;
         BattleSetResultCode(1);
         if ((pSecond->flags & 0x40) && g_BattleMode != 3) {
-            printf(D_8006FC54);
+            printf(g_StrBattleDebug00);
             HeapAlloc(1, 2);
-            printf(D_8006FC34);
+            printf(g_StrBattleDebugFin);
             BattleMarkSlotAndQueueIfAllMarked(pSecond->typeId);
-            printf(D_8006FC58);
+            printf(g_StrBattleDebug11);
             HeapAlloc(1, 2);
-            printf(D_8006FC5C);
+            printf(g_StrBattleDebugCtrl);
         }
     }
     if (g_BattlePromptTimer != 0) {
         if (g_BattlePromptTimer < 0x1E) {
             if (BattleGetScreenMode() != 7 && g_BattleMode != 4) {
-                BattleByteRegTestReg(D_8006FC64);
+                BattleDrawTextCentered(g_StrBattleFight);
             }
             g_BattleInputEnabled = 1;
         } else if (g_BattlePromptTimer < 0x3C) {
             if (BattleGetScreenMode() != 7) {
                 if (g_BattleMode == 4) {
-                    BattleByteRegTestReg(D_8006FC6C);
-                    if (g_BattleOptionOn != 0) {
-                        BattleByteRegTestReg(D_8006FC74);
-                        BattleByteRegTestReg(D_8006FC78);
+                    BattleDrawTextCentered(g_StrBattleStart);
+                    if (g_BattleRubberBandEnabled != 0) {
+                        BattleDrawTextCentered(g_StrBattleEmpty);
+                        BattleDrawTextCentered(g_StrBattleRubberBandMode);
                     }
                 } else {
-                    BattleByteRegTestReg(D_8006FC8C);
-                    if (g_BattleOptionOn != 0) {
-                        BattleByteRegTestReg(D_8006FC74);
-                        BattleByteRegTestReg(D_8006FC94);
+                    BattleDrawTextCentered(g_StrBattleReady);
+                    if (g_BattleRubberBandEnabled != 0) {
+                        BattleDrawTextCentered(g_StrBattleEmpty);
+                        BattleDrawTextCentered(g_StrBattleRubberBandBattle);
                     }
                 }
             }
         } else {
             if (BattleGetScreenMode() != 7) {
                 if (g_BattleMode == 4) {
-                    BattleByteRegTestReg(D_8006FCA8);
-                    if (g_BattleOptionOn != 0) {
-                        BattleByteRegTestReg(D_8006FC74);
-                        BattleByteRegTestReg(D_8006FC78);
+                    BattleDrawTextCentered(g_StrBattlePractice);
+                    if (g_BattleRubberBandEnabled != 0) {
+                        BattleDrawTextCentered(g_StrBattleEmpty);
+                        BattleDrawTextCentered(g_StrBattleRubberBandMode);
                     }
                 } else {
-                    Sprintf(text, D_8006FCB4, g_BattleRoundNumber);
-                    BattleByteRegTestReg(text);
-                    if (g_BattleOptionOn != 0) {
-                        BattleByteRegTestReg(D_8006FC74);
-                        BattleByteRegTestReg(D_8006FC94);
+                    Sprintf(text, g_StrBattleRoundFormat, g_BattleRoundNumber);
+                    BattleDrawTextCentered(text);
+                    if (g_BattleRubberBandEnabled != 0) {
+                        BattleDrawTextCentered(g_StrBattleEmpty);
+                        BattleDrawTextCentered(g_StrBattleRubberBandBattle);
                     }
                 }
             }

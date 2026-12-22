@@ -18,7 +18,7 @@
 // only apply while it is set, and message 5 needs both actors on the ground.
 #define BATTLE_ACTOR_FLAG_GROUNDED 0x40000
 // flags bits 20-22: the vertical direction of the step the actor is taking. It is
-// cleared and re-set to one of the two directions when BattleUpdateActorMovement
+// cleared and re-set to one of the two directions when BattleActorUpdateHitReaction
 // picks the step model for the goal it walks to, and cleared on the frame after.
 #define BATTLE_ACTOR_MOVE_DIR_MASK 0x700000
 #define BATTLE_ACTOR_MOVE_DIR_DOWN 0x100000
@@ -27,7 +27,7 @@
 // move timer runs out, the stop animation.
 #define BATTLE_ACTOR_MOVE_DIR_STOP 0x300000
 // flags bit 24: BattleUpdateActorMoveInput keeps it set while the input direction points into
-// the half-turn window behind the actor's facing; BattleTryQueueMessage5 refuses
+// the half-turn window behind the actor's facing; BattleActorTryBackstep refuses
 // while it is set.
 #define BATTLE_ACTOR_FLAG_FACING_AWAY 0x1000000
 // flags bit 27: the actor is on the second player's side, so it drives gauge record 1,

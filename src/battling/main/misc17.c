@@ -172,10 +172,10 @@ typedef struct BattleActor {
 
 extern BattleSoundSlot g_BattleSoundSlots[];
 
-extern u16 D_80096EA4;
-extern u16 D_80096EC8;
-extern u16 D_80096EEC;
-extern u16 D_80096F10;
+extern u16 g_BattleSoundSlot0Timer;
+extern u16 g_BattleSoundSlot1Timer;
+extern u16 g_BattleSoundSlot2Timer;
+extern u16 g_BattleSoundSlot3Timer;
 
 extern u8 g_BattleSoundElementIndexTable[];
 extern u8 g_BattleSoundTableType1D[];
@@ -185,7 +185,7 @@ extern u8 g_BattleSoundTableDefault[];
 extern u8 g_BattleSoundTableType9[];
 
 extern void BattleQueueMessage(BattleActor*, s32);
-extern void BattleTryQueueMessage5(BattleActor*, BattleWork*);
+extern void BattleActorTryBackstep(BattleActor*, BattleWork*);
 extern void BattleAcquireSoundSlot(u8*, u32, u8*, u32);
 extern s32 BattleStepAngleToward(s32, s16, s16);
 extern void SoundStopAllElements(void);
@@ -201,7 +201,7 @@ extern VECTOR g_BattleViewOrigin;
 
 // One step of the fire effect: seed the next grid's bottom two rows at random, then set every
 // cell above to the average of itself and the four diagonal cells one and two rows down, less 3.
-void func_8008E120(void) {
+void BattleEffectStepFire(void) {
     s16* pSrc;
     s16* pDst;
     s16* pUp;
@@ -344,14 +344,14 @@ void BattleIncrementSoundSlotTimers(void) {
     if (g_BattleSoundSlots[0].timer != BATTLE_SOUND_SLOT_TIMER_MAX) {
         g_BattleSoundSlots[0].timer++;
     }
-    if (D_80096EC8 != BATTLE_SOUND_SLOT_TIMER_MAX) {
-        D_80096EC8++;
+    if (g_BattleSoundSlot1Timer != BATTLE_SOUND_SLOT_TIMER_MAX) {
+        g_BattleSoundSlot1Timer++;
     }
-    if (D_80096EEC != BATTLE_SOUND_SLOT_TIMER_MAX) {
-        D_80096EEC++;
+    if (g_BattleSoundSlot2Timer != BATTLE_SOUND_SLOT_TIMER_MAX) {
+        g_BattleSoundSlot2Timer++;
     }
-    if (D_80096F10 != BATTLE_SOUND_SLOT_TIMER_MAX) {
-        D_80096F10++;
+    if (g_BattleSoundSlot3Timer != BATTLE_SOUND_SLOT_TIMER_MAX) {
+        g_BattleSoundSlot3Timer++;
     }
 }
 u8* BattleSetActorSoundTable(BattleActor* pActor) {
@@ -596,7 +596,7 @@ void BattleUpdateActorApproach(BattleActor* pActor, s16 targetAngle, s16 maxDist
     pActor->facingOffset = 0;
 }
 void BattleCheckStateAndSetDelay60(BattleActor* pActor, BattleWork* pWork) {
-    BattleTryQueueMessage5(pActor, pWork);
+    BattleActorTryBackstep(pActor, pWork);
     pWork->delay = BATTLE_ACTION_DELAY_LONG;
 }
 void BattleQueueRandomMessagesAndDelay(BattleActor* pActor, BattleWork* pWork, s32 longDelay) {
@@ -664,7 +664,7 @@ void BattleSetRandomFacingAround0(BattleActor* pActor, BattleWork* pWork) {
     pWork->maxDistance = 0xFF;
     pWork->delay = delay;
 }
-void BattleSetActionFieldFAndDispatch(BattleActor* pActor, BattleWork* pWork, u8 difficulty) {
+void BattleDispatchWorkStateAtDifficulty(BattleActor* pActor, BattleWork* pWork, u8 difficulty) {
     pWork->difficulty = difficulty;
     BattleDispatchWorkState(pActor);
 }
@@ -731,13 +731,13 @@ void BattleRunActorStateHandler(BattleActor* pActor) {
         BattleCheckStateAndSetDelay60(pActor, pWork);
         break;
     case 11:
-        BattleSetActionFieldFAndDispatch(pActor, pWork, 0);
+        BattleDispatchWorkStateAtDifficulty(pActor, pWork, 0);
         return;
     case 12:
-        BattleSetActionFieldFAndDispatch(pActor, pWork, 1);
+        BattleDispatchWorkStateAtDifficulty(pActor, pWork, 1);
         return;
     case 13:
-        BattleSetActionFieldFAndDispatch(pActor, pWork, 2);
+        BattleDispatchWorkStateAtDifficulty(pActor, pWork, 2);
         return;
     case 2:
         g_BattlePlayer2ComControlled = 0;
@@ -752,6 +752,6 @@ void BattleRunActorStateHandler(BattleActor* pActor) {
     }
     BattleUpdateActorApproach(pActor, pWork->targetAngle, pWork->maxDistance);
 }
-s32 BattleCheckValueAboveScaledMax(BattleActor* pActor, s32 fraction) {
+s32 BattleIsGaugeAboveFraction(BattleActor* pActor, s32 fraction) {
     return (pActor->gaugeMax * fraction) / BATTLE_GAUGE_FRACTION_SCALE < pActor->gaugeValue;
 }

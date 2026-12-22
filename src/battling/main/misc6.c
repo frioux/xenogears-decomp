@@ -53,10 +53,10 @@ extern s32 g_BattleTextEntryCursor;
 extern s32 g_BattleTextScale;
 extern s16 g_BattleTextCursorX;
 extern s16 g_BattleTextCursorY;
-extern u8 D_8009791B;
-extern u8 D_80099037;
+extern u8 g_BattleActor0DustStepTimer;
+extern u8 g_BattleActor1DustStepTimer;
 extern u8 D_800954E0[];
-extern s32 g_BattleDrawFlags;
+extern s32 g_BattleFrameCounter;
 
 u32 BattleDrawTextGlyph(s32 c);
 u8* BattleGetFontGlyph(s32 c);
@@ -86,19 +86,19 @@ typedef struct {
 
 extern BattleDrawRecord g_BattleTextSpriteRecords[];
 
-// 0x20-byte entry of the D_80092874 table; func_8007EEE8 reads only the s16 at 0x4.
+// 0x20-byte entry of the g_BattleFighterActionRows table; BattleBuildEntryList reads only the s16 at 0x4.
 typedef struct {
     /* 0x00 */ u8 unk0[4];
     /* 0x04 */ s16 requiredProgress; // entry is queued once g_GameState.fieldScriptMemory[0] reaches it
     /* 0x06 */ u8 unk6[0x1A];
 } BattleFilterEntry; // Size: 0x20
 
-// 0xC-byte record whose address func_8007EEE8 queues into g_BattleEntries.
+// 0xC-byte record whose address BattleBuildEntryList queues into g_BattleEntries.
 typedef struct {
     /* 0x00 */ u8 unk0[0xC];
 } BattleQueueRecord; // Size: 0xC
 
-extern BattleFilterEntry* D_80092874;
+extern BattleFilterEntry* g_BattleFighterActionRows;
 extern BattleQueueRecord g_BattleQueueRecords[];
 extern s32** g_BattleEntries;
 extern s32 g_BattleEntryCount;
@@ -184,7 +184,7 @@ typedef struct {
 
 // GTE scratch block at 0x1F800000: the three g_BattleViewOrigin words every
 // drawer subtracts, the pair BattleDrawLineQuads stages for its RTPT, and the SZ
-// read-back slot func_8007E020 reads at 0xB0.
+// read-back slot BattleDrawSpriteSlots reads at 0xB0.
 typedef struct {
     /* 0x00 */ s32 viewX;
     /* 0x04 */ s32 viewY;
@@ -211,7 +211,7 @@ extern BattleParticleQuad* g_BattleSpritePrimBuffers[];
 
 // Projects the live particles three at a time with RTPT and links one screen
 // prim per particle into the OT by its projected Z.
-void func_8007E020(u32* pOt) {
+void BattleDrawSpriteSlots(u32* pOt) {
     BattleGteScratch* pScratch;
     BattleParticleQuad* pQuad;
     s32* pOtz;
@@ -298,8 +298,8 @@ void BattleClearSpriteTables(void) {
         g_BattleSpriteSlots[i].y = 0;
         g_BattleSpriteSlots[i].x = 0;
     }
-    D_8009791B = 0;
-    D_80099037 = 0;
+    g_BattleActor0DustStepTimer = 0;
+    g_BattleActor1DustStepTimer = 0;
     for (i = 0; i < BATTLE_SPRITE_ENTRY_MAX; i++) {
         g_BattleSpriteEntries[i].life = 0;
         g_BattleSpriteEntries[i].z = 0;
@@ -388,7 +388,7 @@ void BattleSetSpriteTimer(s32 frames) {
 
 void BattleDrawTimedSpritePrims(void* pOt) {
     if (g_BattleSpriteTimer != 0) {
-        if (g_BattleDrawFlags & 2) {
+        if (g_BattleFrameCounter & 2) {
             AddPrim(pOt, &D_800954E0[g_BattleDrawBufferIndex * 0x1C]);
             AddPrim(pOt, &D_800954E0[g_BattleDrawBufferIndex * 0x1C - 8]);
         }
@@ -574,7 +574,7 @@ void BattleDrawTextLeft(u8* pText) {
     g_BattleTextCursorY += BATTLE_TEXT_LINE_HEIGHT;
 }
 
-void BattleByteRegTestReg(u8* pText) {
+void BattleDrawTextCentered(u8* pText) {
     s32 startX = g_BattleTextCursorX;
 
     g_BattleTextCursorX -= BattleGetTextWidth(pText) / 2;
@@ -726,7 +726,7 @@ void BattleSetTextColor(s32 highlighted) {
 //    mirrored li placement the round-662 note predicts; arms INVERTED (`if (highlighted == 0)` with the literal arm as the
 //    then block) = 14.53 / 128 / 32, branch polarity and both blocks swap; `(u8)white` for the blue store = 96.88 /
 //    124 / 31, cse folds the cast back to the SI constant.
-void func_8007EE68(s32 highlighted) {
+void BattleSetMarkedTextColor(s32 highlighted) {
     s32 white = BATTLE_TEXT_COLOR_MAX;
 
     if (highlighted != 0) {
@@ -744,7 +744,7 @@ void func_8007EE68(s32 highlighted) {
 }
 
 // Builds the queue of records the current story progress allows; filterByProgress 0 takes them all.
-void func_8007EEE8(s32 filterByProgress) {
+void BattleBuildEntryList(s32 filterByProgress) {
     s32 i;
     s32 progress;
     BattleQueueRecord* pRecord;
@@ -754,7 +754,7 @@ void func_8007EEE8(s32 filterByProgress) {
     g_BattleEntryCount = 0;
     for (i = 0; i < 0x31; i++) {
         pRecord = &g_BattleQueueRecords[i];
-        if (filterByProgress == 0 || D_80092874[i].requiredProgress <= progress) {
+        if (filterByProgress == 0 || g_BattleFighterActionRows[i].requiredProgress <= progress) {
             g_BattleEntries[g_BattleEntryCount++] = (s32*)pRecord;
         }
     }
@@ -870,8 +870,8 @@ typedef struct {
 } BattleCursorOffset; // Size: 0x8
 
 extern BattleCursorOffset g_BattleCursorArrowOffsets[];
-extern POLY_FT4 D_80099DA8[];
-extern u8 D_8006FE88[];
+extern POLY_FT4 g_BattleFighterSelectPrims[];
+extern u8 g_StrBattleVersus[];
 extern s32 g_BattleCursorIndex0;
 extern s32 g_BattleCursorIndex1;
 extern s32 g_BattleSlotConfirmFlags;
@@ -889,13 +889,13 @@ s32 BattleTestSlotBit(s32 slot);
 
 // Slides the two cursors (36 pixels, decaying to 0) after an index change, then draws each
 // cursor's entry sprite, its arrow parts and the two entries' names.
-void func_8007F258(void) {
+void BattleDrawEntrySelection(void) {
     POLY_FT4* pPkt;
     s32 tmp[8]; // unused: reproduces the original's 0x20 of stack locals
     s32 delta;
     s32 stepSign;
 
-    pPkt = &D_80099DA8[g_BattleDrawBufferIndex * 10];
+    pPkt = &g_BattleFighterSelectPrims[g_BattleDrawBufferIndex * 10];
 
     delta = g_BattlePrevCursorIndex0 - g_BattleCursorIndex0;
     if (delta != 0) {
@@ -977,21 +977,21 @@ void func_8007F258(void) {
     }
 
     BattleSetTextCursor(0xA0, 0x78);
-    BattleByteRegTestReg(D_8006FE88);
+    BattleDrawTextCentered(g_StrBattleVersus);
     BattleSetTextCursor(0x50, 0x78);
     if (BattleTestSlotBit(g_BattleEntries[g_BattleCursorIndex0][0]) != 0) {
-        func_8007EE68(g_BattleSlot0TextColor);
+        BattleSetMarkedTextColor(g_BattleSlot0TextColor);
     } else {
         BattleSetTextColor(g_BattleSlot0TextColor);
     }
-    BattleByteRegTestReg((u8*)g_BattleEntries[g_BattleCursorIndex0][2]);
+    BattleDrawTextCentered((u8*)g_BattleEntries[g_BattleCursorIndex0][2]);
     BattleSetTextCursor(0xF0, 0x78);
     if (BattleTestSlotBit(g_BattleEntries[g_BattleCursorIndex1][0]) != 0) {
-        func_8007EE68(g_BattleSlot1TextColor);
+        BattleSetMarkedTextColor(g_BattleSlot1TextColor);
     } else {
         BattleSetTextColor(g_BattleSlot1TextColor);
     }
-    BattleByteRegTestReg((u8*)g_BattleEntries[g_BattleCursorIndex1][2]);
+    BattleDrawTextCentered((u8*)g_BattleEntries[g_BattleCursorIndex1][2]);
     BattleSetTextColor(0);
 }
 

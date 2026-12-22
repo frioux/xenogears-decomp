@@ -4,7 +4,7 @@
 #include "psyq/inline_c.h"
 #include "system/memory.h"
 
-// The block BattleCreateWorkNode hangs off a heap node; BattleFreeWorkBlock releases it.
+// The block BattleCreateShadowData hangs off a heap node; BattleFreeShadowBuffers releases it.
 typedef struct WorkBlock WorkBlock;
 struct WorkBlock {
     /* 0x0 */ s16 count;
@@ -16,7 +16,7 @@ struct WorkBlock {
     /* 0x14 */ void* pDelayedMemEnd;
 }; // Size: 0x18
 
-// A 16-byte heap node allocated by BattleCreateWorkNode.
+// A 16-byte heap node allocated by BattleCreateShadowData.
 typedef struct HeapNode {
     /* 0x0 */ s32 type;
     /* 0x4 */ void* pOwner;
@@ -43,7 +43,7 @@ typedef struct {
     /* 0x4 */ VertexIndexSet verts[0];
 } PacketNode; // Size: 0x4
 
-// The work data a model block holds at +0x14: the counts BattleInitWorkBlock
+// The work data a model block holds at +0x14: the counts BattleInitShadowBuffers
 // turns into delayed prims, and the head of the packet list.
 typedef struct {
     /* 0x00 */ u8 unk0[0x2];
@@ -85,7 +85,7 @@ typedef struct {
     /* 0x14 */ WorkData* pWorkData;
 } ModelBlock; // Size: 0x18
 
-// A node of the object tree BattleInitObjectTree builds: its model block and
+// A node of the object tree BattleInitShadowTree builds: its model block and
 // the two children the tree is walked through.
 typedef struct ObjectNode ObjectNode;
 struct ObjectNode {
@@ -158,12 +158,12 @@ typedef struct {
     /* 0x76 */ u8 b0;
 } EffectSource; // Size: 0x77+
 
-extern s32 g_BattleObjectTreeNodeCount;
-extern void* g_BattleObjectTreeRoot;
-extern void* BattleCreateObjectTree(ObjectNode* pNode, void* pArg);
+extern s32 g_BattleShadowNodeCount;
+extern void* g_BattleShadowSourceRoot;
+extern void* BattleCreateShadowTree(ObjectNode* pNode, void* pArg);
 extern s32 BattleCreateObject(void);
 extern void BattleAppendListEntry(s32 handle, void* pNode);
-extern void BattleInitWorkBlock(WorkBlock* pBlock, WorkData* pData);
+extern void BattleInitShadowBuffers(WorkBlock* pBlock, WorkData* pData);
 extern s32 rand(void);
 extern u8 g_BattleDrawBufferIndex;
 extern u_long* g_BattleCurrentOrderingTable;
@@ -172,15 +172,15 @@ extern void* g_pCurModelVertices;
 extern void* g_BattleCurOrderingTableCursor;
 extern s32 g_BattleFramePolyCount;
 extern void* g_BattlePacketNodeCursor;
-extern void func_8008BD70(WorkData* pData, void* pPacket, void* pUnk, void* pVertices);
+extern void BattleSubmitShadowPackets(WorkData* pData, void* pPacket, void* pUnk, void* pVertices);
 extern void func_8008C620(VertexIndexSet* pVerts, s16 n);
 extern void func_800732AC(void* pDst, void* pSrc, s32 n);
 extern void func_8008C4B0(VertexIndexSet* pVerts, s16 n);
 extern void func_800316C0(void* pOT, void* pPrim);
 extern void func_80031750(void* pOT, void* pPrim);
 extern VECTOR g_BattleShadowPlaneNormal;
-extern s32 D_8009A2CC;
-extern s32 D_8009A2D0;
+extern s32 g_BattleShadowPlaneNormalY;
+extern s32 g_BattleShadowPlaneNormalZ;
 extern void func_8008C3A8(SVECTOR* pSrc, SVECTOR* pDst, s32 n);
 extern void func_80031804(void* pOT, void* pPrim);
 extern EffectVert* g_BattleScratchViewOrigin;
@@ -220,7 +220,7 @@ void BattleProjectShadowVerts(RenderRecord* pRecord, u8* pDst) {
 }
 
 // Submits every packet run of a model block, leaving the cursor after the last one.
-void func_8008BD70(WorkData* pData, void* pPacket, void* pOt, void* pVertices) {
+void BattleSubmitShadowPackets(WorkData* pData, void* pPacket, void* pOt, void* pVertices) {
     s32 i;
     PacketNode* pNode;
 
@@ -243,7 +243,7 @@ void func_8008BD70(WorkData* pData, void* pPacket, void* pOt, void* pVertices) {
 }
 
 
-void BattleInitWorkBlock(WorkBlock* pBlock, WorkData* pData) {
+void BattleInitShadowBuffers(WorkBlock* pBlock, WorkData* pData) {
     s32 i;
     s32 j;
     s32 n;
@@ -311,11 +311,11 @@ void BattleInitWorkBlock(WorkBlock* pBlock, WorkData* pData) {
     }
     func_800732AC(pBlock->pDelayedMemEnd, pBlock->pDelayedMem, i);
 }
-void BattleAttachWorkNode(HeapNode* pNode, void* pData) {
+void BattleSetNodeShadow(HeapNode* pNode, void* pData) {
     pNode->type = 5;
     pNode->pOwner = pData;
 }
-HeapNode* BattleCreateWorkNode(ObjectNode* pSourceNode) {
+HeapNode* BattleCreateShadowData(ObjectNode* pSourceNode) {
     HeapNode* pNode;
     s32 type;
     void* pRoot;
@@ -323,14 +323,14 @@ HeapNode* BattleCreateWorkNode(ObjectNode* pSourceNode) {
     HeapSetCurrentContentType(7);
     pNode = HeapAlloc(0x10, 2);
     type = pSourceNode->type;
-    pRoot = g_BattleObjectTreeRoot;
+    pRoot = g_BattleShadowSourceRoot;
     pNode->pOwner = pSourceNode;
     pNode->pBlock = NULL;
     pNode->type = type;
     pNode->pWork = pRoot;
     return pNode;
 }
-void BattleFreeWorkBlock(HeapNode* pNode) {
+void BattleFreeShadowBuffers(HeapNode* pNode) {
     WorkBlock* pBlock = pNode->pBlock;
 
     if (pBlock != NULL) {
@@ -341,7 +341,7 @@ void BattleFreeWorkBlock(HeapNode* pNode) {
         HeapFree(pBlock);
     }
 }
-void* BattleCreateObjectTree(ObjectNode* pSourceNode, void* pParent) {
+void* BattleCreateShadowTree(ObjectNode* pSourceNode, void* pParent) {
     void* pShadowNode;
     HeapNode* pShadow;
     WorkBlock* pBlock;
@@ -350,32 +350,32 @@ void* BattleCreateObjectTree(ObjectNode* pSourceNode, void* pParent) {
 
     HeapSetCurrentContentType(6);
     pShadowNode = (void*)BattleCreateObject();
-    pShadow = BattleCreateWorkNode(pSourceNode);
-    BattleAttachWorkNode(pShadowNode, pShadow);
+    pShadow = BattleCreateShadowData(pSourceNode);
+    BattleSetNodeShadow(pShadowNode, pShadow);
     if (pShadow->type == 1) {
         pData = pSourceNode->pModel->pWorkData;
         HeapSetCurrentContentType(5);
         pBlock = HeapAlloc(0x18, 2);
         pShadow->pBlock = pBlock;
-        BattleInitWorkBlock(pBlock, pData);
+        BattleInitShadowBuffers(pBlock, pData);
     }
     pChild = pSourceNode->pChild94;
-    g_BattleObjectTreeNodeCount++;
+    g_BattleShadowNodeCount++;
     if (pChild != NULL)
-        BattleAppendListEntry((s32)pShadowNode, BattleCreateObjectTree(pChild, pShadowNode));
+        BattleAppendListEntry((s32)pShadowNode, BattleCreateShadowTree(pChild, pShadowNode));
     if (pSourceNode->pChild90 != NULL)
-        BattleAppendListEntry((s32)pParent, BattleCreateObjectTree(pSourceNode->pChild90, pParent));
+        BattleAppendListEntry((s32)pParent, BattleCreateShadowTree(pSourceNode->pChild90, pParent));
     return pShadowNode;
 }
-void BattleResetObjectCountAndCreateTree(void* pRoot) {
-    g_BattleObjectTreeNodeCount = 0;
-    BattleCreateObjectTree(pRoot, NULL);
+void BattleResetShadowCountAndCreateTree(void* pRoot) {
+    g_BattleShadowNodeCount = 0;
+    BattleCreateShadowTree(pRoot, NULL);
 }
-void BattleInitObjectTree(void* pRoot) {
-    g_BattleObjectTreeRoot = pRoot;
-    BattleResetObjectCountAndCreateTree(pRoot);
+void BattleInitShadowTree(void* pRoot) {
+    g_BattleShadowSourceRoot = pRoot;
+    BattleResetShadowCountAndCreateTree(pRoot);
 }
-void BattleQueueNodePrims(ObjectNode* pNode) {
+void BattleDrawShadowTree(ObjectNode* pNode) {
     ModelBlock* pShadow;
     ModelPart* pSourceNode;
     RenderRecord* pBuffers;
@@ -385,14 +385,14 @@ void BattleQueueNodePrims(ObjectNode* pNode) {
         pSourceNode = pShadow->pPart;
         if ((*pSourceNode->pFlags & 1) == 0) {
             pBuffers = pShadow->pRender;
-            func_8008BD70(pBuffers->pData, pBuffers->pPackets[g_BattleDrawBufferIndex],
+            BattleSubmitShadowPackets(pBuffers->pData, pBuffers->pPackets[g_BattleDrawBufferIndex],
                           g_BattleCurrentOrderingTable + 1, pBuffers->pVerts);
         }
     }
     if (pNode->pChild94 != NULL)
-        BattleQueueNodePrims(pNode->pChild94);
+        BattleDrawShadowTree(pNode->pChild94);
     if (pNode->pChild90 != NULL)
-        BattleQueueNodePrims(pNode->pChild90);
+        BattleDrawShadowTree(pNode->pChild90);
 }
 // Projects n vertices along the shadow normal onto the ground plane.
 // Hand-written assembly: a leaf that multiplies and divides in $t0-$t9 with $v0/$v1/$a3 never touched.
@@ -400,7 +400,7 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", func_8008C3A8);
 
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", func_8008C4B0);
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", func_8008C620);
-void BattleShiftQuad4Verts(QuadTrail* pTrail) {
+void BattleResetQuad4Verts(QuadTrail* pTrail) {
     *(Bytes8*)&pTrail->v3 = *(Bytes8*)&pTrail->v0;
     *(Bytes8*)&pTrail->v2 = *(Bytes8*)&pTrail->v3;
     *(Bytes8*)&pTrail->v1 = *(Bytes8*)&pTrail->v2;
@@ -430,7 +430,7 @@ void BattleAddQuad4Prim(QuadTrail* pTrail, u8* pOT) {
     *(Bytes8*)&pTrail->v1 = *(Bytes8*)&pTrail->v0;
     func_80031750(pOT + ((otz >> 2) << 2), pPrim);
 }
-void BattleShiftTri3Verts(TriTrail* pTrail) {
+void BattleResetTri3Verts(TriTrail* pTrail) {
     *(Bytes8*)&pTrail->v2 = *(Bytes8*)&pTrail->v0;
     *(Bytes8*)&pTrail->v1 = *(Bytes8*)&pTrail->v2;
 }
@@ -471,7 +471,7 @@ void BattleAddTri3Prim(TriTrail* pTrail, u8* pOT) {
     gte_stszotz(&otz);
     func_80031708(pOT + ((otz >> 2) << 2), pPrim);
 }
-void BattleShiftLine2Verts(LineTrail* pTrail) {
+void BattleResetLine2Verts(LineTrail* pTrail) {
     *(Bytes8*)&pTrail->v1 = *(Bytes8*)&pTrail->v0;
 }
 void BattleInitLine2Prim(LineTrail* pTrail, EffectSource* pWork) {

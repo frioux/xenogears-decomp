@@ -7,14 +7,14 @@
 
 // .bss/.sdata of the overlay (supplied by splat's asm segments)
 extern u8 g_BattleDrawBufferIndex;
-extern u32 g_BattleDrawBufferColor[];
+extern u32 g_BattleShadowColor[];
 extern s32 g_BattleBackColorEnabled;
 extern s32 g_BattleTimerStartCount;
 extern u32 g_BattleCurrentOrderingTable;
 extern s32 g_GfxOTDepthShift;
 extern s32 g_ModelRenderTestFlags;
 extern s32 g_BattlePendingDisplayWork;
-extern s32 g_BattleEntryColorChanged;
+extern s32 g_BattleShadowColorChanged;
 extern u8 *g_BattleRootOrderingTable;
 extern DRAWENV *g_BattleDrawSlot; // misc12's draw buffer record, which starts with its DRAWENV
 
@@ -24,7 +24,7 @@ extern void func_8008BB3C(void *pCtx);
 
 typedef struct {
     /* 0x00 */ u32 unk0;
-    /* 0x04 */ u32 color; // the draw-buffer colour word BattleSetEntryColor copies into every entry
+    /* 0x04 */ u32 color; // the draw-buffer colour word BattleSetShadowPacketColor copies into every entry
     /* 0x08 */ u8 unk8[4];
     /* 0x0C */ s16 unkC;
     /* 0x0E */ s16 unkE;
@@ -70,19 +70,19 @@ void BattleRenderActorModel(Misc14ModelPart *pPart) {
     ModelRenderPacket(pPart->pModelPart, pPart->pPacket[g_BattleDrawBufferIndex], (u_long *)g_BattleCurrentOrderingTable, pPart->renderMode);
 }
 
-// The colour word BattleSetColorIfChanged copies in one move; the fourth byte
+// The colour word BattleSetShadowColor copies in one move; the fourth byte
 // of the destination word is the prim code and is written separately.
 typedef struct {
     u8 b[4];
 } BattleColorWord; // Size: 0x4
 
-void BattleSetColorIfChanged(u8 *pColor) {
-    u8 *pDst = (u8 *)&g_BattleDrawBufferColor[g_BattleDrawBufferIndex];
+void BattleSetShadowColor(u8 *pColor) {
+    u8 *pDst = (u8 *)&g_BattleShadowColor[g_BattleDrawBufferIndex];
 
     if (pColor[0] == pDst[0] && pColor[1] == pDst[1] && pColor[2] == pDst[2]) {
-        g_BattleEntryColorChanged = 0;
+        g_BattleShadowColorChanged = 0;
     } else {
-        g_BattleEntryColorChanged = 1;
+        g_BattleShadowColorChanged = 1;
         *(BattleColorWord *)pDst = *(BattleColorWord *)pColor;
         pDst[3] = 0x20;
     }
@@ -137,12 +137,12 @@ typedef struct {
     /* 0x0C */ Misc14RenderRecord* pRender;
 } Misc14State5Data; // Size: 0x10
 
-void BattleSetEntryColor(Misc14ModelNode *pNode) {
+void BattleSetShadowPacketColor(Misc14ModelNode *pNode) {
     s32 bufferIndex = g_BattleDrawBufferIndex;
     Misc14RenderRecord *pRender = ((Misc14State5Data *)pNode->pData)->pRender;
     s32 count = pRender->entryCount;
     Misc14Entry *pPacket = pRender->pEntries[bufferIndex];
-    u32 color = g_BattleDrawBufferColor[bufferIndex];
+    u32 color = g_BattleShadowColor[bufferIndex];
 
     while (--count != -1) {
         pPacket->color = color;
@@ -204,8 +204,8 @@ void BattleUpdateNodeTree(Misc14ModelNode* pNode) {
         if (((Misc14State5Data*)pNode->pData)->type == 1) {
             pNode->localMatrix = ((Misc14State5Data*)pNode->pData)->pMatrices->rotMatrix;
             gte_SetRotMatrix_gpr(&pNode->localMatrix);
-            if (g_BattleEntryColorChanged != 0) {
-                BattleSetEntryColor(pNode);
+            if (g_BattleShadowColorChanged != 0) {
+                BattleSetShadowPacketColor(pNode);
             }
             BattleProjectShadowVerts(((Misc14State5Data*)pNode->pData)->pRender->pData,
                                      ((Misc14State5Data*)pNode->pData)->pRender->pVerts);
@@ -335,7 +335,7 @@ typedef struct {
     /* 0x04 */ u32 pModelData; // base of the 0x38-byte model part records the descriptors index
     /* 0x08 */ u32 pPointerList;
     /* 0x0C */ u32 pImage;
-    /* 0x10 */ u32 pScript;      // installed as the actor's pScript (func_80084C88)
+    /* 0x10 */ u32 pScript;      // installed as the actor's pScript (BattleInitActor)
     /* 0x14 */ u32 pPartTimings; // installed as the actor's pPartTimings
     /* 0x18 */ u32 pActions;     // installed as the actor's pActions
     /* 0x1C */ u32 pSelf;
@@ -394,7 +394,7 @@ typedef struct {
 } BattleAnimSpec; // Size: 0x4
 
 // The animation a part plays (the record src/battling/main/misc15.c drives with
-// func_8008B730): the per-part channel config, the entry list and the tracks.
+// BattleStepPartAnim): the per-part channel config, the entry list and the tracks.
 typedef struct {
     /* 0x0 */ s16 length;
     /* 0x2 */ s16 unk2;
@@ -602,7 +602,7 @@ extern Misc14ModelPart *BattleCreateModelPart(void);
 extern void BattleAttachModelPart(Misc14ModelPart *pPart, ModelPart *pModelPart);
 extern void func_8008B13C(BattleAnimSpec *pScript, Misc14Anim *pAnim, Misc14ModelNode *pNode);
 
-Misc14ModelNode *func_8008B38C(Misc14Reloc *pBlock) {
+Misc14ModelNode *BattleCreateModelTree(Misc14Reloc *pBlock) {
     Misc14ModelNode *pRoot;
     void *pData = pBlock->pModelData;
     BattlePartSet *pParts = (BattlePartSet *)pBlock->pPartList;
@@ -680,10 +680,10 @@ Misc14ModelNode *func_8008B38C(Misc14Reloc *pBlock) {
 
 
 
-extern s32 func_8008B730(Misc14Anim *pAnim, s32 arg1, s32 arg2);
+extern s32 BattleStepPartAnim(Misc14Anim *pAnim, s32 arg1, s32 arg2);
 
-void BattleSetAnimPosition(void *pAnim, s32 frames) {
-    func_8008B730(pAnim, frames, 1);
+void BattleStepPartAnimSnap(void *pAnim, s32 frames) {
+    BattleStepPartAnim(pAnim, frames, 1);
 }
 
 s16 BattleInterpolateAngle(s32 angle, s32 target, s32 frames) {
@@ -749,7 +749,7 @@ s16 BattleStepAngleToward(s32 angle, s32 target, s32 step) {
 
 
 
-s32 func_8008B730(Misc14Anim *pAnim, s32 frames, s32 blendFrames) {
+s32 BattleStepPartAnim(Misc14Anim *pAnim, s32 frames, s32 blendFrames) {
     BattleAnimKey *pEntry;
     BattleAnimTrack *pTrack;
     u8 *pScript;
@@ -849,7 +849,7 @@ typedef struct {
     /* 0x80 */ u32 stackBase;
 } BattleTask; // Size: 0x84
 
-BattleTask *BattleCreateWorkBlock(u32 entry, u32 arg, u32 stackBase, s32 stackWords) {
+BattleTask *BattleCreateTask(u32 entry, u32 arg, u32 stackBase, s32 stackWords) {
     BattleTask *pTask;
     s32 i;
     u32 stackTop;
@@ -870,7 +870,7 @@ BattleTask *BattleCreateWorkBlock(u32 entry, u32 arg, u32 stackBase, s32 stackWo
     return pTask;
 }
 
-void BattleFreeWorkBuffer(void *pTask) {
+void BattleFreeTask(void *pTask) {
     HeapFree(pTask);
 }
 

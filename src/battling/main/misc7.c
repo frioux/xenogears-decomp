@@ -70,7 +70,7 @@ extern u8 g_BattleMatchCount[];
 extern u8 g_BattleAiBehaviorLevel[];
 extern u32 g_BattleDifficultyNames[];
 extern s32* g_BattleCurrentTextList;
-extern u8 g_BattleOptionOn;
+extern u8 g_BattleRubberBandEnabled;
 extern s32 g_BattleScreenCopyRequest;
 /* The actor, down to the one field this unit writes. */
 typedef struct {
@@ -118,12 +118,12 @@ extern BattleTextList g_BattleOptionTextList[];
 /* Three fields of the option pages keep their own symbol because retail forms
    each address with a fresh lui/%lo: naming them off the pList base makes gcc
    use the base register instead and BattleDrawVibrationOptions comes out 16
-   bytes short (588 against retail's 604). D_800916DC/D_80091718 are
-   g_BattleOptionTextList[0]/[1].pEntries, D_800916E2 is page 0's
+   bytes short (588 against retail's 604). g_BattleOptionTextList0Entries/g_BattleOptionTextList1Entries are
+   g_BattleOptionTextList[0]/[1].pEntries, g_BattleOptionTextList0NextListIndex is page 0's
    nextListIndex (its `[0]` spelling emits an extra `la`). */
-extern s16 D_800916E2;
-extern BattleTextEntry* D_800916DC;
-extern BattleTextEntry* D_80091718;
+extern s16 g_BattleOptionTextList0NextListIndex;
+extern BattleTextEntry* g_BattleOptionTextList0Entries;
+extern BattleTextEntry* g_BattleOptionTextList1Entries;
 extern s32 g_BattleSlot0TextColor;
 extern s32 g_BattleSlot1TextColor;
 extern s32 g_BattleSlotConfirmLatched;
@@ -143,15 +143,15 @@ void ArchiveCdDataSync(int mode);
 void BattleLoadSlotEntry(s32 index, s32 value);
 void BattleFreeSlotEntry(s32 index);
 s32 ArchiveReadFileFromCdSector(s32 sector, void* pDestBuffer, s32 fileSize, s32 arg3, u32 flags);
-s32 WorldMapInitializeModeWithActors(s32 value, s32 max, s32 flags);
+s32 BattleStepOptionValue(s32 value, s32 max, s32 flags);
 void BattleSetCurrentTextList(s32 arg);
-void BattleByteRegTestReg(u8* pText);
-void func_8007F258(void* pOt, s32 arg);
+void BattleDrawTextCentered(u8* pText);
+void BattleDrawEntrySelection(void* pOt, s32 arg);
 extern int ControllerGetType(int controllerIndex);
 
 // Sets both combatants' previous mode to 3, so the next frame restarts the current mode's
 // effects and sound.
-void func_8007F854(void) {
+void BattleResumeFromTextWindow(void) {
     s32 tmp[2]; // reproduces the original's unused 8-byte stack slot
 
     g_BattleScreenCopyRequest = 1;
@@ -267,10 +267,10 @@ void BattleDrawVibrationOptions(void) {
         if (isChoosing) {
             BattleSetRowTextColor(pList, 1);
         }
-        BattleByteRegTestReg((g_BattlePlayer1Vibration[0] & 1) ? g_StrVibrationOn : g_StrVibrationOff);
-        D_800916DC[1].flags &= ~4;
+        BattleDrawTextCentered((g_BattlePlayer1Vibration[0] & 1) ? g_StrVibrationOn : g_StrVibrationOff);
+        g_BattleOptionTextList0Entries[1].flags &= ~4;
     } else {
-        D_800916DC[1].flags |= 4;
+        g_BattleOptionTextList0Entries[1].flags |= 4;
     }
     BattleSetTextColor(0);
     isChoosing = !(g_BattleSlotConfirmFlags & 2);
@@ -288,13 +288,13 @@ void BattleDrawVibrationOptions(void) {
         if (isChoosing) {
             BattleSetRowTextColor(pList, 1);
         }
-        BattleByteRegTestReg((g_BattlePlayer2Vibration[0] & 1) ? g_StrVibrationOn : g_StrVibrationOff);
-        D_80091718[1].flags &= ~4;
+        BattleDrawTextCentered((g_BattlePlayer2Vibration[0] & 1) ? g_StrVibrationOn : g_StrVibrationOff);
+        g_BattleOptionTextList1Entries[1].flags &= ~4;
     } else {
-        D_80091718[1].flags |= 4;
+        g_BattleOptionTextList1Entries[1].flags |= 4;
     }
     BattleSetTextColor(0);
-    func_8007F258(g_BattleRootOrderingTable, 1);
+    BattleDrawEntrySelection(g_BattleRootOrderingTable, 1);
 }
 
 void BattleDrawOptionRows4To6(BattleTextList* pList) {
@@ -321,14 +321,14 @@ void BattleDrawOptionRows4To6(BattleTextList* pList) {
     BattleDrawTextRight((u8*)g_BattleDifficultyNames[g_BattleDifficultyLevel[0]]);
     BattleSetRowTextColor(pList, 6);
     pText = g_StrOff;
-    if (g_BattleOptionOn != 0) {
+    if (g_BattleRubberBandEnabled != 0) {
         pText = g_StrOn;
     }
     BattleDrawTextRight(pText);
     BattleSetTextColor(0);
 }
 
-s32 WorldMapInitializeModeWithActors(s32 value, s32 max, s32 flags) {
+s32 BattleStepOptionValue(s32 value, s32 max, s32 flags) {
     s32 step = 1;
     s32 moved;
     s32 buttons;
@@ -375,46 +375,46 @@ s32 WorldMapInitializeModeWithActors(s32 value, s32 max, s32 flags) {
 }
 
 void BattleMoveDifficultyCursor(void) {
-    g_BattleDifficultyLevel[0] = WorldMapInitializeModeWithActors(g_BattleDifficultyLevel[0], 2, 0);
+    g_BattleDifficultyLevel[0] = BattleStepOptionValue(g_BattleDifficultyLevel[0], 2, 0);
 }
 
 void BattleMoveSpeedCursor(void) {
-    g_BattleMotionSpeedLevel[0] = WorldMapInitializeModeWithActors(g_BattleMotionSpeedLevel[0], 7, 2);
+    g_BattleMotionSpeedLevel[0] = BattleStepOptionValue(g_BattleMotionSpeedLevel[0], 7, 2);
 }
 
 void BattleMoveFrameRateCursor(void) {
-    g_BattleFrameRateLevel[0] = WorldMapInitializeModeWithActors(g_BattleFrameRateLevel[0], 4, 2);
+    g_BattleFrameRateLevel[0] = BattleStepOptionValue(g_BattleFrameRateLevel[0], 4, 2);
 }
 
 void BattleMoveVibrationCursorPad0(void) {
-    g_BattlePlayer1Vibration[0] = WorldMapInitializeModeWithActors(g_BattlePlayer1Vibration[0], 1, 1);
+    g_BattlePlayer1Vibration[0] = BattleStepOptionValue(g_BattlePlayer1Vibration[0], 1, 1);
 }
 
 void BattleMoveVibrationCursorPad1(void) {
-    g_BattlePlayer2Vibration[0] = WorldMapInitializeModeWithActors(g_BattlePlayer2Vibration[0], 1, 1);
+    g_BattlePlayer2Vibration[0] = BattleStepOptionValue(g_BattlePlayer2Vibration[0], 1, 1);
 }
 
 void BattleMoveComCursorPad0(void) {
-    g_BattlePlayer1ComControlled[0] = WorldMapInitializeModeWithActors(g_BattlePlayer1ComControlled[0], 1, 1);
+    g_BattlePlayer1ComControlled[0] = BattleStepOptionValue(g_BattlePlayer1ComControlled[0], 1, 1);
 }
 
 void BattleMoveComCursorPad1(void) {
-    g_BattlePlayer2ComControlled[0] = WorldMapInitializeModeWithActors(g_BattlePlayer2ComControlled[0], 1, 1);
+    g_BattlePlayer2ComControlled[0] = BattleStepOptionValue(g_BattlePlayer2ComControlled[0], 1, 1);
 }
 
-void BattleMoveValueOptionCursor(void) {
-    g_BattleMatchCount[0] = WorldMapInitializeModeWithActors(g_BattleMatchCount[0], 3, 2);
+void BattleMoveMatchCountCursor(void) {
+    g_BattleMatchCount[0] = BattleStepOptionValue(g_BattleMatchCount[0], 3, 2);
 }
 
 s32 BattleMoveOnOffCursor(void) {
-    s32 value = WorldMapInitializeModeWithActors(g_BattleOptionOn, 1, 1);
+    s32 value = BattleStepOptionValue(g_BattleRubberBandEnabled, 1, 1);
 
-    g_BattleOptionOn = value;
+    g_BattleRubberBandEnabled = value;
     return value;
 }
 
 void BattleMoveComBehaviorCursor(void) {
-    g_BattleAiBehaviorLevel[0] = WorldMapInitializeModeWithActors(g_BattleAiBehaviorLevel[0], 0xD, 3);
+    g_BattleAiBehaviorLevel[0] = BattleStepOptionValue(g_BattleAiBehaviorLevel[0], 0xD, 3);
 }
 
 void BattleHandleSelectionInputPad0(void) {
@@ -430,7 +430,7 @@ void BattleHandleSelectionInputPad0(void) {
     if ((g_BattleSlotConfirmFlags & 1) == 0) {
         wasSame = (g_BattleCursorIndex0 == g_BattleCursorIndex1);
         do {
-            g_BattleCursorIndex0 = WorldMapInitializeModeWithActors(g_BattleCursorIndex0, g_BattleEntryCount - 1, 3);
+            g_BattleCursorIndex0 = BattleStepOptionValue(g_BattleCursorIndex0, g_BattleEntryCount - 1, 3);
         } while (g_BattleCursorIndex0 == g_BattleCursorIndex1 && (g_BattleButtonState & 1) == 0 && !wasSame);
         if (g_BattleCurrentTextPadIndex == 0) {
             if (g_C1ButtonStateReleased & 0x20) {
@@ -458,7 +458,7 @@ void BattleHandleSelectionInputPad1(void) {
     if ((g_BattleSlotConfirmFlags & 2) == 0) {
         wasSame = (g_BattleCursorIndex0 == g_BattleCursorIndex1);
         do {
-            g_BattleCursorIndex1 = WorldMapInitializeModeWithActors(g_BattleCursorIndex1, g_BattleEntryCount - 1, 3);
+            g_BattleCursorIndex1 = BattleStepOptionValue(g_BattleCursorIndex1, g_BattleEntryCount - 1, 3);
         } while (g_BattleCursorIndex0 == g_BattleCursorIndex1 && (g_BattleButtonState & 1) == 0 && !wasSame);
         if (g_BattleButtonStateReleased & 0x20) {
             g_BattleSlotConfirmFlags |= 2;
@@ -586,7 +586,7 @@ void BattleInitOptionsScreen(s32 mode) {
         g_BattleSpriteArchiveFreed = 1;
     }
     g_BattleMode = mode;
-    D_800916E2 = (mode == 4) ? 3 : 4;
+    g_BattleOptionTextList0NextListIndex = (mode == 4) ? 3 : 4;
     g_BattleOptionTextList[1].nextListIndex = 5;
     if (mode == 3) {
         g_BattleOptionPages[0].rows[0].messageId = 0x27;
