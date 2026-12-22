@@ -27,7 +27,7 @@ build_variables = {
 # the rest of the file wants 2.6.0 keeps only that run's key here (round 314, menu/misc7).
 # battle/main/misc19_c is the Default tail of misc19; everything before it
 # (main/misc19, misc19_r2, misc19_r3, misc19_b) is XenoLibrary.
-paths = [ "menu/main/misc7_r1.", "battle/main/misc19_c." ]
+paths = [ "battle/main/misc19_c." ]
 
 [[build_preset]]
 name = "PSY-Q"
@@ -439,7 +439,12 @@ paths = [ "menu/main/misc9.", "menu/main/misc5.", "menu/main/misc6.", "menu/main
     # delay slot). Its other park, func_801DA5BC, measures 97.17 on Default and 94.65
     # here: park progress traded for a match.
     "menu/main/misc8.",
+    "menu/main/misc8_r1.",
     "menu/main/misc8_r2.",
+    "menu/main/misc4.",
+    "menu/main/misc7_r1.",
+    "menu/main/misc11_r2.",
+    "menu/main/misc11_r2_b.",
 ]
 
 # battle/main/misc27 is function-mixed and cannot be a single-preset unit: its
@@ -511,7 +516,6 @@ build_variables = {
 paths = [
     "battle/main/misc6_r1.",
     "battle/main/misc5_r1.",
-    "menu/main/misc8_r1.",
 ]
 
 
