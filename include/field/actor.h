@@ -125,7 +125,7 @@ typedef struct {
     /* 0x38 */ void* pNextSpriteData;
     /* 0x3C */ u8 offsetX;
     /* 0x3D */ u8 offsetY;
-    /* 0x3E */ s16 field_0x3E;
+    /* 0x3E */ s16 pad3E;
 } SpriteDataI1;
 
 typedef struct {
@@ -222,7 +222,7 @@ typedef struct {
     /* 0xA0 */ s16 targetX;
     /* 0xA2 */ s16 targetY;
     /* 0xA4 */ s16 targetZ;
-    /* 0xA6 */ s16 field_0xA6;
+    /* 0xA6 */ s16 padA6;
     /* 0xA8 */ s32 flags_0xA8;
     /* 0xAC */ SpriteFlagWord flags_0xAC;
     /* 0xB0 */ SpriteFlagWord flags_0xB0;
@@ -237,7 +237,7 @@ typedef struct {
 // whole word (`(x & ~m) | (y & m)`) does not compile to the same code. A field here may
 // be several original fields: split it when a function needs the finer one.
 typedef struct {
-    u8 unk0[0x3C];
+    u8 pad0[0x3C];
     u32 type : 2;
     u32 hidden : 1;
     u32 flipX : 1;
@@ -257,7 +257,7 @@ typedef struct {
     u32 unk40_17 : 1;
     u32 unk40_18 : 1;
     u32 unk40_19 : 13;
-    u8 unk44[0x64];
+    u8 pad44[0x64];
     u32 unkA8_0 : 1;
     u32 unkA8_1 : 10;
     u32 unkA8_11 : 6;
