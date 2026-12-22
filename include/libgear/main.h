@@ -276,7 +276,7 @@ typedef struct {
     /* 0x3C  */ u16 objectType; // joint objects whose type matches it set a bit of the step result
     /* 0x3E  */ u16 swingOffsetY; // vy of the swing offset LibGearRenderFrame displaces every trail point by; set by a script opcode
     /* 0x40  */ s16 frameTimer; // the wait opcode's frame counter: advanced by the frame count, reset at the operand
-    /* 0x42  */ s16 repeatCount; // the repeat opcode's counter: advanced per entry, reset at the operand
+    /* 0x42  */ u16 repeatCount; // the repeat opcode's counter: advanced per entry, reset at the operand
     /* 0x44  */ u16 waitTimer; // frames elapsed of the wait that resumes at pWaitScript
     /* 0x46  */ u16 waitFrames; // that wait's length
     /* 0x48  */ s16 arrivalDistance; // pArrivalScript resumes once LibGearGetModelDistance is within it

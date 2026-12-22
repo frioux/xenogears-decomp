@@ -3,6 +3,7 @@
 #include "psyq/libgte.h"
 #include "psyq/gtemac.h"
 #include "psyq/inline_c.h"
+#include "psyq/rand.h"
 #include "system/memory.h"
 #include "libgear/main.h"
 #include "system/animation.h"
@@ -4516,7 +4517,931 @@ void LibGearUpdateModelAttachment(Model* pModel) {
     }
 }
 
-INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E39F0);
+int LibGearGetModelDistance(Model* pModel);
+void func_801E63A8(Model* pModel);
+void LibGearStopAnimationScript(Model* pModel);
+void LibGearPlayAnimationScript(Model* pModel, Temp7* pEntry, s32 arg2);
+int LibGearResolveModelSlot(Model* pModel, int type, s16* pMask);
+void* LibGearGetAnimationEntry(Model* pModel, u8 index, s32* pFlags);
+void LibGearAllocateColorEntries(Model* pModel);
+void LibGearFreeJointAndChildren(Temp4* pList, s32 jointIndex, ModelJoint* pSkeleton, ModelJoint* pTargetSkeleton);
+void LibGearTransferJointRenderFlags(ModelJoint* pSkeleton, ModelJoint* pTargetSkeleton);
+void LibGearFreeModel(s32 modelIndex);
+void LibGearQueueJointTransformCommand(Model* pModel, Temp4* pList, ModelJoint* pJoint, u8 flags,
+                   u8 arg4, u8 arg5, u8 arg6, s16 posX, s16 posY, s16 posZ,
+                   s16 offX, s16 offY, s16 offZ, s16 arg13);
+void LibGearSetJointFlag(Model* pModel, ModelJoint* pJoint, s32 flags);
+s16 LibGearComputeSignedAngle(VECTOR* pNormal, VECTOR* pVec0, VECTOR* pVec1, s32 divisor);
+void LibGearMoveJointToPoint(Temp4* pList, ModelJoint* pJoint, s32 arg2, s32 arg3, s32 arg4, s32 arg5, s32 x, s32 y, s32 z);
+s32 LibGearGetSoundBankId(Model* pModel, s32 type);
+void LibGearSetJointRotation(Temp4* pList, ModelJoint* pJoint, s32 numFrames, s32 x, s32 y, s32 z);
+int LibGearGetModelWidth(int modelIndex);
+void LibGearSetJointTransform(Model* pModel, ModelJoint* pJoint, u8 flags, s16 x, s16 y, s16 z);
+
+// The two keyframe starters take their last argument as a one-byte struct, which the
+// call sites pass as a plain word: they are called through an unprototyped pointer.
+s32 func_801DF0B4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s32 numFrames,
+                  s32 absolute, s32 unk6, JointObjectTypeArg typeArg);
+s32 func_801DF7F4(Temp4* pList, ModelJoint* pSkeleton, u16* pFrame, s32 flags, JointObjectTypeArg typeArg);
+
+// The model animation script interpreter: resumes the script whose condition was met, then
+// runs opcodes until one has to wait. A cut-down copy of battle's func_800AAD54; opcodes that
+// only make sense there are kept as empty cases.
+void func_801E39F0(Model* pModel, Temp4* pPool, s32 result, s32 frames, s32 steps) {
+    VECTOR moved;
+    SVECTOR offset;
+    s32 i;
+    s16 param;
+    Model* pSelf;
+    s32 isRunning;
+    s32 tickState;
+    s16* pScript;
+    s16* pStart;
+    Temp7* pEntry;
+    u8 opcode;
+    u8 arg;
+    u8 low;
+    u8 high;
+    u8 low2;
+    u8 high2;
+    // Never used. Their count matters: gcc 2.6.0's cse hashes pseudo register numbers, and
+    // with any other count case 0x5B extends `arg` twice.
+    s32 unused0;
+    s32 unused1;
+    s32 unused2;
+    s32 unused3;
+    if (frames == 0 || pModel->animValue == 0) {
+        return;
+    }
+    HeapChangeCurrentUser(HEAP_USER_MASA, HEAP_CONTENT_NULL);
+    tickState = 0;
+    pSelf = pModel;
+    for (i = 0; i < frames; i++) {
+        pModel->rotOffset[0] += pModel->rotStep[0];
+        pModel->rotOffset[1] += pModel->rotStep[1];
+        pModel->rotOffset[2] += pModel->rotStep[2];
+        pModel->posOffset[0] += pModel->posStep[0];
+        pModel->posOffset[1] += pModel->posStep[1];
+        pModel->posOffset[2] += pModel->posStep[2];
+        pModel->pSkeleton->rotation.vx += (s16)pModel->rotOffset[0] >> 3;
+        pModel->pSkeleton->rotation.vy += (s16)pModel->rotOffset[1] >> 3;
+        pModel->pSkeleton->rotation.vz += (s16)pModel->rotOffset[2] >> 3;
+        offset.vx = pModel->posOffset[0] * pModel->pSkeleton->scale.vx >> 12;
+        offset.vy = pModel->posOffset[1] * pModel->pSkeleton->scale.vy >> 12;
+        offset.vz = pModel->posOffset[2] * pModel->pSkeleton->scale.vz >> 12;
+        ApplyMatrix(&pModel->pSkeleton->globalTransform, &offset, &moved);
+        pModel->pSkeleton->translation.x += pModel->scale * moved.vx >> 12;
+        pModel->pSkeleton->translation.y += pModel->scale * moved.vy >> 12;
+        pModel->pSkeleton->translation.z += pModel->scale * moved.vz >> 12;
+    }
+    isRunning = TRUE;
+    pScript = (s16*)pModel->animValue;
+    if (pModel->pArrivalScript != 0 && LibGearGetModelDistance(pModel) <= pModel->arrivalDistance) {
+        pScript = (s16*)pModel->pArrivalScript;
+        pModel->pArrivalScript = 0;
+        goto resume;
+    }
+    if (pModel->pGroundScript != 0) {
+        VECTOR groundHit;
+        SVECTOR ground;
+
+        ground.vx = pModel->pSkeleton->translation.x;
+        ground.vy = 0;
+        ground.vz = pModel->pSkeleton->translation.z;
+        ground.vy = pModel->ground;
+        if (ground.vy < pModel->pSkeleton->translation.y) {
+            pModel->pSkeleton->translation.y = ground.vy;
+            pScript = (s16*)pModel->pGroundScript;
+            pModel->pGroundScript = 0;
+            goto resume;
+        }
+    }
+    if (pModel->pWaitScript != 0) {
+        pModel->waitTimer += frames;
+        if (pModel->waitTimer >= pModel->waitFrames) {
+            pScript = (s16*)pModel->pWaitScript;
+            pModel->pWaitScript = 0;
+        }
+    }
+resume:
+    if (pModel->sourceModelSlot != 0) {
+        func_801E63A8(pModel);
+    }
+    while (isRunning) {
+        pStart = pScript;
+        param = *pScript++;
+        opcode = param;
+        arg = param >> 8;
+        switch (opcode) {
+        case 0x00:
+            pScript = pStart;
+            isRunning = FALSE;
+            break;
+        case 0x01:
+            if (result != -1) {
+                param = *pScript++;
+                pModel->frameTimer += frames;
+                if (pModel->frameTimer < param) {
+                    pScript = pStart;
+                    isRunning = FALSE;
+                } else {
+                    pModel->frameTimer = 0;
+                    frames = 0;
+                }
+            } else {
+                pScript = pStart;
+                isRunning = FALSE;
+            }
+            break;
+        case 0x02:
+            tickState = 1;
+            break;
+        case 0x03:
+            tickState = 1;
+            break;
+        case 0x04:
+        case 0x05:
+        case 0x06:
+        case 0x07:
+            break;
+        case 0x08:
+            LibGearReleaseSkeletonObjects(pPool, pModel->pSkeleton);
+            LibGearStopAnimationScript(pModel);
+            break;
+        case 0x09:
+            break;
+        case 0x0A:
+            LibGearReleaseJointObjects(pPool, pModel->pSkeleton, arg, 7);
+            break;
+        case 0x0B: {
+            ModelJoint* pJoint = pModel->pSkeleton;
+            s32 count;
+            s32 n;
+
+            LibGearReleaseSkeletonObjects(pPool, pJoint);
+            count = pJoint->numChildren - 1;
+            for (n = 0; n < count; n++) {
+                pJoint++;
+                pJoint->rotation.vx = 0;
+                pJoint->rotation.vy = 0;
+                pJoint->rotation.vz = 0;
+                pJoint->translation.x = 0;
+                pJoint->translation.y = 0;
+                pJoint->translation.z = 0;
+                pJoint->doTransform = 1;
+                pJoint->doRotate = 1;
+            }
+            break;
+        }
+        case 0x0C:
+            pModel->rotOffset[0] = 0;
+            pModel->rotOffset[1] = 0;
+            pModel->rotOffset[2] = 0;
+            pModel->rotStep[0] = 0;
+            pModel->rotStep[1] = 0;
+            pModel->rotStep[2] = 0;
+            pModel->posOffset[0] = 0;
+            pModel->posOffset[1] = 0;
+            pModel->posOffset[2] = 0;
+            pModel->posStep[0] = 0;
+            pModel->posStep[1] = 0;
+            pModel->posStep[2] = 0;
+            break;
+        case 0x0D:
+            LibGearReleaseJointObjects(pPool, pModel->pSkeleton, arg, 1);
+            break;
+        case 0x0E:
+            LibGearReleaseJointObjects(pPool, pModel->pSkeleton, arg, 2);
+            break;
+        case 0x0F:
+            break;
+        case 0x10: {
+            Temp7* pEntry = LibGearGetAnimationEntry(pModel, arg, &i);
+
+            LibGearApplyKeyframeFrame(pModel->pSkeleton, pEntry);
+            break;
+        }
+        case 0x11:
+            pEntry = LibGearGetAnimationEntry(pModel, arg, &i);
+            param = *pScript++;
+            if (i == 0) {
+                u8 flags = param >> 8;
+
+                ((s32 (*)())func_801DF7F4)(pPool, pModel->pSkeleton, pEntry, flags, (u8)param);
+                result = -1;
+                pModel->moveDistance = abs(pEntry->moveDistance * (pModel->scale * pModel->pSkeleton->scale.vz >> 12) >> 12);
+                LibGearPlayAnimationScript(pModel, pEntry, flags);
+            }
+            break;
+        case 0x12:
+            break;
+        case 0x13:
+            param = *pScript++;
+            low = (u8)param;
+            high = param >> 8;
+            param = *pScript++;
+            low2 = (u8)param;
+            high2 = param >> 8;
+            pEntry = LibGearGetAnimationEntry(pModel, low, &i);
+            if (g_LibGearDirectKeyframes) {
+                LibGearApplyKeyframeFrame(pModel->pSkeleton, pEntry);
+            } else {
+                ((s32 (*)())func_801DF0B4)(pPool, pModel->pSkeleton, pEntry, high2, arg, low2, high);
+            }
+            result = -1;
+            LibGearStopAnimationScript(pModel);
+            break;
+        case 0x14: {
+            u8 sourceId;
+
+            param = *pScript++;
+            sourceId = param;
+            high = param >> 8;
+            high2 = LibGearResolveModelSlot(pModel, sourceId, &param);
+            LibGearResolveModelSlot(pModel, arg, &param);
+            low2 = pModel->commandCount;
+            if (arg == 0xFD) {
+                pModel->commandCount = 0;
+            }
+            for (i = 0; i < 8; i++) {
+                if ((param >> i) & 1) {
+                    if (sourceId == 0xFF) {
+                        LibGearSetAnimation(g_LibGearModels[i], g_LibGearModels[i], pPool, high);
+                    } else {
+                        LibGearSetAnimation(g_LibGearModels[i], g_LibGearModels[high2], pPool, high);
+                    }
+                }
+            }
+            pModel->commandCount = low2;
+            if (arg == 0xFD) {
+                return;
+            }
+            break;
+        }
+        case 0x15: {
+            Model* pNew;
+            ModelJoint* pNewSkeleton;
+
+            param = *pScript++;
+            for (i = 8; i < 10; i++) {
+                if (g_LibGearModels[i] == NULL) {
+                    pNew = HeapAlloc(sizeof(Model), 1);
+                    break;
+                }
+            }
+            *pNew = *pModel;
+            g_LibGearModels[i] = pNew;
+            pNew->frame = -1;
+            pNew->objectType = 0xFFFF;
+            pNew->parentModelSlot = LIBGEAR_MODEL_SLOT_NONE;
+            pNew->frameTimer = 0;
+            pNew->sourceModelSlot = 0;
+            pNew->textureOffsetX = -1;
+            pNew->hasSedsEntry = 0;
+            pNew->pModelFile = 0;
+            pNew->pModelSource = 0;
+            pNew->depthShade = 0x6B;
+            pNew->animValue = 0;
+            pNew->linkedModelSlot = pModel->modelSlot;
+            pNew->modelSlot = i;
+            pNew->numModelListEntries = 0;
+            pNew->numTextures = 0;
+            LibGearAllocateColorEntries(pNew);
+            pNewSkeleton = HeapAlloc(pModel->pSkeleton->numChildren * sizeof(ModelJoint), 1);
+            pNew->pSkeleton = pNewSkeleton;
+            for (i = 0; i < pModel->pSkeleton->numChildren; i++) {
+                pNewSkeleton[i] = pModel->pSkeleton[i];
+                if (pModel->pSkeleton[i].pParent != NULL) {
+                    pNewSkeleton[i].pParent =
+                        &pNewSkeleton[((u32)pModel->pSkeleton[i].pParent - (u32)pModel->pSkeleton) / sizeof(ModelJoint)];
+                }
+                pNewSkeleton[i].doRender = 0;
+                pNewSkeleton[i].pRotationObject = NULL;
+                pNewSkeleton[i].pTranslationObject = NULL;
+            }
+            LibGearFreeJointAndChildren(pPool, param, pModel->pSkeleton, pNewSkeleton);
+            if (arg != 0xFF) {
+                LibGearSetAnimation(pNew, pNew, pPool, arg);
+            }
+            break;
+        }
+        case 0x16:
+            LibGearTransferJointRenderFlags(pModel->pSkeleton, g_LibGearModels[pModel->linkedModelSlot]->pSkeleton);
+            LibGearFreeModel(pModel->modelSlot);
+            if (arg != 0xFF) {
+                LibGearSetAnimation(g_LibGearModels[pModel->linkedModelSlot],
+                                    g_LibGearModels[pModel->linkedModelSlot], pPool, arg);
+            }
+            return;
+        case 0x17:
+            LibGearFreeModel(pModel->modelSlot);
+            return;
+        case 0x18: {
+            Temp7* pEntry = LibGearGetAnimationEntry(pModel, arg, &i);
+
+            LibGearPlayAnimationScript(pModel, pEntry, *pScript++);
+            break;
+        }
+        case 0x19:
+            LibGearStopAnimationScript(pModel);
+            break;
+        case 0x1A: {
+            RECT rect;
+            s16 x;
+            s16 y;
+            s16 width;
+
+            rect.x = *pScript++;
+            rect.y = *pScript++;
+            x = *pScript++;
+            y = *pScript++;
+            width = *pScript++;
+            rect.w = (width + 1) / 2 * 2;
+            rect.h = *pScript++;
+            if (arg & 1) {
+                if (pModel->textureOffsetX < 0) {
+                    break;
+                }
+                rect.x += pModel->textureOffsetX;
+                rect.y += pModel->textureOffsetY;
+                x += pModel->textureOffsetX;
+                y += pModel->textureOffsetY;
+            }
+            MoveImage(&rect, x, y);
+            break;
+        }
+        case 0x1B:
+        case 0x1C:
+            break;
+        case 0x1D:
+            param = *pScript++;
+            low = (u8)param;
+            high = param >> 8;
+            param = *pScript++;
+            LibGearQueueJointTransformCommand(pModel, pPool, &pModel->pSkeleton[arg], low, high, (u8)param, param >> 8,
+                                              *pScript++, *pScript++, *pScript++, *pScript++, *pScript++, *pScript++,
+                                              *pScript++);
+            result = -1;
+            break;
+        case 0x1E:
+            pModel->useScaledMatrices = arg;
+            break;
+        case 0x1F: {
+            Model* pOther = g_LibGearModels[(u8)LibGearResolveModelSlot(pSelf, arg, &param)];
+
+            if (pOther != NULL) {
+                pModel = pOther;
+            }
+            break;
+        }
+        case 0x20:
+            if (result != -1) {
+                if (result & LIBGEAR_JOINT_UPDATE_ADVANCED_ANY) {
+                    pScript = pStart;
+                    isRunning = FALSE;
+                }
+            } else {
+                pScript = pStart;
+                isRunning = FALSE;
+            }
+            break;
+        case 0x21:
+            pModel->objectType = arg;
+            if (result != -1) {
+                if (result & LIBGEAR_JOINT_UPDATE_ADVANCED) {
+                    pScript = pStart;
+                    isRunning = FALSE;
+                }
+            } else {
+                pScript = pStart;
+                isRunning = FALSE;
+            }
+            break;
+        case 0x22:
+            if (result != -1) {
+                param = *pScript++;
+                if (arg == 0xFF) {
+                    if (!(result & LIBGEAR_JOINT_UPDATE_LOOPED_ANY)) {
+                        pScript = pStart;
+                        isRunning = FALSE;
+                    } else {
+                        pModel->repeatCount++;
+                        if (pModel->repeatCount < param) {
+                            pScript = pStart;
+                            isRunning = FALSE;
+                        } else {
+                            pModel->repeatCount = 0;
+                        }
+                    }
+                } else {
+                    pModel->objectType = arg;
+                    if (!(result & LIBGEAR_JOINT_UPDATE_LOOPED)) {
+                        pScript = pStart;
+                        isRunning = FALSE;
+                    } else {
+                        pModel->repeatCount++;
+                        if (pModel->repeatCount < param) {
+                            pScript = pStart;
+                            isRunning = FALSE;
+                        } else {
+                            pModel->repeatCount = 0;
+                        }
+                    }
+                }
+            } else {
+                pScript = pStart;
+                isRunning = FALSE;
+            }
+            break;
+        case 0x23:
+            LibGearSetJointFlag(pModel, &pModel->pSkeleton[*pScript++], arg);
+            break;
+        case 0x24:
+            if (pModel != NULL) {
+                pModel->doUpdate = arg & 1;
+            }
+            break;
+        case 0x25: {
+            VECTOR delta;
+            MATRIX identity;
+            VECTOR axisX;
+            VECTOR axisY;
+            VECTOR axisZ;
+            s16 axis[3];
+
+            u16 x;
+            u16 y;
+            u16 z;
+
+            param = *pScript++;
+            high = param >> 8;
+            LibGearResolveModelSlot(pModel, (u8)param, &param);
+            x = *pScript++;
+            y = *pScript++;
+            z = *pScript++;
+            for (i = 0; i < 8; i++) {
+                if (((param >> i) & 1) && g_LibGearModels[i] != NULL) {
+                    g_LibGearModels[i]->parentJointIndex = high;
+                    g_LibGearModels[i]->parentModelSlot = pModel->modelSlot;
+                    g_LibGearModels[i]->isAttached = arg & 2;
+                    g_LibGearModels[i]->skipGroundSnap = 1;
+                    if (arg & 1) {
+                        ModelJoint* pJoint = &pModel->pSkeleton[high];
+
+                        SetRotMatrix(&pJoint->globalTransform);
+                        identity.t[0] = 0;
+                        identity.t[1] = 0;
+                        identity.t[2] = 0;
+                        SetTransMatrix(&identity);
+                        axis[0] = 0x1000;
+                        axis[1] = 0;
+                        axis[2] = 0;
+                        gte_ldv0(axis);
+                        gte_mvmva(1, 0, 0, 0, 0);
+                        gte_stlvnl(&axisX);
+                        axis[0] = 0;
+                        axis[1] = 0x1000;
+                        gte_ldv0(axis);
+                        gte_mvmva(1, 0, 0, 0, 0);
+                        gte_stlvnl(&axisY);
+                        axis[1] = 0;
+                        axis[2] = 0x1000;
+                        gte_ldv0(axis);
+                        gte_mvmva(1, 0, 0, 0, 0);
+                        gte_stlvnl(&axisZ);
+                        delta.vx = g_LibGearModels[i]->pSkeleton->translation.x - pJoint->globalTransform.t[0];
+                        delta.vy = g_LibGearModels[i]->pSkeleton->translation.y - pJoint->globalTransform.t[1];
+                        delta.vz = g_LibGearModels[i]->pSkeleton->translation.z - pJoint->globalTransform.t[2];
+                        g_LibGearModels[i]->attachOffsetX =
+                            LibGearComputeSignedAngle(&delta, &axisY, &axisZ, pModel->scale);
+                        g_LibGearModels[i]->attachOffsetY =
+                            LibGearComputeSignedAngle(&delta, &axisZ, &axisX, pModel->scale);
+                        g_LibGearModels[i]->attachOffsetZ =
+                            LibGearComputeSignedAngle(&delta, &axisX, &axisY, pModel->scale);
+                    } else {
+                        g_LibGearModels[i]->attachOffsetX = x;
+                        g_LibGearModels[i]->attachOffsetY = y;
+                        g_LibGearModels[i]->attachOffsetZ = z;
+                    }
+                }
+            }
+            break;
+        }
+        case 0x26:
+            LibGearResolveModelSlot(pModel, arg, &param);
+            for (i = 0; i < 8; i++) {
+                // No braces: their block note alone makes loop.c hoist the 0xFF out of the main loop
+                if (((param >> i) & 1) && g_LibGearModels[i] != NULL)
+                    g_LibGearModels[i]->parentModelSlot = LIBGEAR_MODEL_SLOT_NONE;
+            }
+            break;
+        case 0x27:
+            if (pModel->useScaledMatrices != 0) {
+                LibGearComputeScaledJointMatrices(pModel->pSkeleton, pModel->scale);
+            } else {
+                LibGearComputeJointMatrices(pModel->pSkeleton, pModel->scale);
+            }
+            break;
+        case 0x28:
+        case 0x29: {
+            s32 distance = LibGearGetModelDistance(pModel);
+            s32 hasReached;
+            ModelJoint* pJoint;
+
+            if (pModel->moveDistance == 0) {
+                pModel->moveDistance = 1;
+            }
+            distance /= pModel->moveDistance;
+            param = *pScript++;
+            high = param >> 8;
+            hasReached = FALSE;
+            pJoint = &pModel->pSkeleton[(u8)param];
+            if (pJoint->pRotationObject != NULL) {
+                if (pJoint->pRotationObject->curFrame == high) {
+                    hasReached = TRUE;
+                }
+            } else if (pJoint->pTranslationObject != NULL && pJoint->pTranslationObject->curFrame == high) {
+                hasReached = TRUE;
+            }
+            if (hasReached) {
+                if (opcode == 0x28) {
+                    if (distance >= arg) {
+                        pScript = pStart;
+                        isRunning = FALSE;
+                    }
+                } else if (distance < arg) {
+                    pScript = pStart;
+                    isRunning = FALSE;
+                }
+            } else {
+                pScript = pStart;
+                isRunning = FALSE;
+            }
+            break;
+        }
+        case 0x2A:
+            if (LibGearGetModelDistance(pModel) >= pModel->moveDistance) {
+                pScript = pStart;
+                isRunning = FALSE;
+            }
+            break;
+        case 0x2B:
+            if (LibGearGetModelDistance(pModel) <= pModel->moveDistance) {
+                pScript = pStart;
+                isRunning = FALSE;
+            }
+            break;
+        case 0x2C:
+        case 0x2D:
+            break;
+        case 0x2E:
+            pModel->arrivalDistance = pModel->moveDistance;
+            param = *pScript++;
+            if (arg != 0) {
+                pModel->pArrivalScript = (s32)pStart + param;
+            } else {
+                pModel->pArrivalScript = 0;
+            }
+            break;
+        case 0x2F:
+            break;
+        case 0x30:
+            *pScript++ = 0;
+            break;
+        case 0x31: {
+            s16* pLoop;
+
+            param = *pScript++;
+            pLoop = (s16*)((s32)pStart + param);
+            param = *pLoop++;
+            high = param >> 8;
+            param = *pLoop + 1;
+            *pLoop++ = param;
+            if (param < high) {
+                pScript = pLoop;
+            }
+            break;
+        }
+        case 0x32:
+            param = *pScript;
+            pScript = (s16*)((s32)pStart + param);
+            break;
+        case 0x35:
+            param = *pScript++;
+            if (rand() >= 0x4000) {
+                pScript = (s16*)((s32)pStart + param);
+            }
+            break;
+        case 0x36:
+            pModel->waitTimer = 0;
+            pModel->waitFrames = *pScript++;
+            param = *pScript++;
+            if (arg != 0) {
+                pModel->pWaitScript = (s32)pStart + param;
+            } else {
+                pModel->pWaitScript = 0;
+            }
+            break;
+        case 0x37:
+            param = *pScript++;
+            if (arg != 0) {
+                pModel->pGroundScript = (s32)pStart + param;
+            } else {
+                pModel->pGroundScript = 0;
+            }
+            break;
+        case 0x38:
+            param = *pScript++;
+            low = (u8)param;
+            high = param >> 8;
+            LibGearMoveJointToPoint(pPool, pModel->pSkeleton, 0, arg, low, high, pModel->posX,
+                                    pModel->posY, pModel->posZ);
+            break;
+        case 0x39:
+            param = *pScript++;
+            low = (u8)param;
+            high = param >> 8;
+            LibGearMoveJointToPoint(pPool, pModel->pSkeleton, 1, arg, low, high, pModel->posX,
+                                    pModel->posY, pModel->posZ);
+            break;
+        case 0x3A:
+            break;
+        case 0x33:
+        case 0x34:
+        case 0x3B:
+            param = *pScript++;
+            break;
+        case 0x3C:
+            param = *pScript++;
+            low = (u8)param;
+            high = param >> 8;
+            SoundFadeElementVolumeById(low + LibGearGetSoundBankId(pModel, arg), 0, high);
+            break;
+        case 0x3D:
+            param = pModel->commandCount;
+            if (param >= 2) {
+                for (i = 1; i < param; i++) {
+                    if (pModel->commandArgs[i + 1] == arg) {
+                        goto runQueuedCommands;
+                    }
+                }
+            }
+            break;
+        case 0x3E:
+        case 0x3F:
+            break;
+        case 0x40: {
+            s16 x = *pScript++;
+            s16 y = *pScript++;
+            s16 z = *pScript++;
+
+            LibGearSetJointRotation(pPool, pModel->pSkeleton, arg, x, y, z);
+            result = -1;
+            break;
+        }
+        case 0x41: {
+            s16 x = pModel->pSkeleton->rotation.vx + *pScript++;
+            s16 y = pModel->pSkeleton->rotation.vy + *pScript++;
+            s16 z = pModel->pSkeleton->rotation.vz + *pScript++;
+
+            LibGearSetJointRotation(pPool, pModel->pSkeleton, arg, x, y, z);
+            result = -1;
+            break;
+        }
+        case 0x42:
+        case 0x43: {
+            s32 dx = pModel->posX - pModel->pSkeleton->translation.x;
+            s32 dy = pModel->posY - pModel->pSkeleton->translation.y;
+            s32 dz = pModel->posZ - pModel->pSkeleton->translation.z;
+            s16 pitch;
+            s16 yaw;
+            s16 roll;
+
+            if (opcode == 0x43) {
+                pitch = 0;
+                dy = 0;
+            } else {
+                pitch = ratan2(dy, SquareRoot0(dx * dx + dz * dz));
+            }
+            yaw = ratan2(-dx, -dz);
+            roll = 0;
+            if (dx != 0 || dy != 0 || dz != 0) {
+                LibGearSetJointRotation(pPool, pModel->pSkeleton, arg, pitch, yaw, roll);
+                result = -1;
+            }
+            break;
+        }
+        case 0x44:
+            pModel->rotOffset[0] = *pScript++;
+            pModel->rotOffset[1] = *pScript++;
+            pModel->rotOffset[2] = *pScript++;
+            break;
+        case 0x45:
+            pModel->rotOffset[0] += *pScript++;
+            pModel->rotOffset[1] += *pScript++;
+            pModel->rotOffset[2] += *pScript++;
+            break;
+        case 0x46:
+            pModel->rotStep[0] = *pScript++;
+            pModel->rotStep[1] = *pScript++;
+            pModel->rotStep[2] = *pScript++;
+            break;
+        case 0x47:
+            pModel->rotStep[0] += *pScript++;
+            pModel->rotStep[1] += *pScript++;
+            pModel->rotStep[2] += *pScript++;
+            break;
+        case 0x48:
+            pModel->skipGroundSnap = arg;
+            break;
+        case 0x49:
+            pModel->pSkeleton->translation.x = *pScript++;
+            pModel->pSkeleton->translation.y = *pScript++;
+            pModel->pSkeleton->translation.z = *pScript++;
+            break;
+        case 0x4A:
+            if (arg == 0xFB) {
+                s32 dx = pModel->pSkeleton->translation.x - pModel->posX;
+                s32 dy = pModel->pSkeleton->translation.y - pModel->posY;
+                s32 dz = pModel->pSkeleton->translation.z - pModel->posZ;
+                s32 distance = SquareRoot0(dx * dx + dy * dy + dz * dz) + 1;
+
+                pModel->pSkeleton->translation.x = pModel->posX + dx * pModel->moveDistance / distance;
+                pModel->pSkeleton->translation.y = pModel->posY + dy * pModel->moveDistance / distance;
+                pModel->pSkeleton->translation.z = pModel->posZ + dz * pModel->moveDistance / distance;
+            }
+            break;
+        case 0x4B:
+            pModel->posOffset[0] = *pScript++;
+            pModel->posOffset[1] = *pScript++;
+            pModel->posOffset[2] = *pScript++;
+            break;
+        case 0x4C:
+            pModel->posOffset[0] += *pScript++;
+            pModel->posOffset[1] += *pScript++;
+            pModel->posOffset[2] += *pScript++;
+            break;
+        case 0x4D:
+            pModel->posStep[0] = *pScript++;
+            pModel->posStep[1] = *pScript++;
+            pModel->posStep[2] = *pScript++;
+            break;
+        case 0x4E:
+            pModel->posStep[0] += *pScript++;
+            pModel->posStep[1] += *pScript++;
+            pModel->posStep[2] += *pScript++;
+            break;
+        case 0x4F: {
+            s32 dx = pModel->posX - pModel->pSkeleton->translation.x;
+            s32 dy = pModel->posY - pModel->pSkeleton->translation.y;
+            s32 dz = pModel->posZ - pModel->pSkeleton->translation.z;
+
+            if (arg == 0) {
+                arg = 1;
+            }
+            pModel->posOffset[2] = (SquareRoot0(dx * dx + dy * dy + dz * dz) / arg << 12) /
+                                   (pModel->scale * pModel->pSkeleton->scale.vz >> 12) / 2;
+            if (((ratan2(-dx, -dz) - (u16)pModel->pSkeleton->rotation.vy + 0x400) & 0xFFF) < 0x800) {
+                pModel->posOffset[2] = -pModel->posOffset[2];
+            }
+            break;
+        }
+        case 0x50:
+            pModel->sourceModelSlot = 0;
+            pModel->posX = *pScript++;
+            pModel->posY = *pScript++;
+            pModel->posZ = *pScript++;
+            break;
+        case 0x51:
+        case 0x52:
+        case 0x53:
+            break;
+        case 0x54:
+            pModel->moveDistance = *pScript++ * (pModel->scale * pModel->pSkeleton->scale.vz >> 12) >> 12;
+            break;
+        case 0x55:
+            pModel->moveDistance += *pScript++ * (pModel->scale * pModel->pSkeleton->scale.vz >> 12) >> 12;
+            break;
+        case 0x56:
+            pModel->moveDistance += *pScript++;
+            break;
+        case 0x57:
+            i = (u8)LibGearResolveModelSlot(pModel, arg, &param);
+            pModel->moveDistance += LibGearGetModelWidth(i);
+            break;
+        case 0x58:
+        case 0x59:
+        case 0x5A:
+            break;
+        case 0x5B:
+            param = pModel->commandCount;
+            if (arg != 1 || param < 2) {
+                pModel->commandCount = arg;
+                if (arg == 2) {
+                runQueuedCommands:
+                    pModel->commandCount = 0;
+                    if (param >= 2) {
+                        for (i = 1; i < param; i++) {
+                            LibGearSetAnimation(pModel, g_LibGearModels[pModel->commands[i + 1]], pPool,
+                                                pModel->commandArgs[i + 1]);
+                        }
+                        return;
+                    }
+                }
+            }
+            break;
+        case 0x5C:
+            param = *pScript++;
+            if (pModel->posX == pModel->pSkeleton->translation.x && pModel->posY == pModel->pSkeleton->translation.y &&
+                pModel->posZ == pModel->pSkeleton->translation.z) {
+                pScript = (s16*)((s32)pStart + param);
+            }
+            break;
+        case 0x5D:
+            param = *pScript++;
+            pModel->pSkeleton[param].scale.pad = arg;
+            break;
+        case 0x5E:
+            param = *pScript++;
+            pModel->scale = param;
+            break;
+        case 0x5F:
+            param = *pScript++;
+            pModel->flags = param;
+            break;
+        case 0x60:
+        case 0x61:
+            break;
+        case 0x62:
+            LibGearSetJointTransform(pModel, &pModel->pSkeleton[*pScript++], arg, *pScript++, *pScript++, *pScript++);
+            break;
+        case 0x63:
+            param = *pScript++;
+            pModel->frame = 0;
+            pModel->frameCount = -1;
+            pModel->commandIndex = 0;
+            pModel->numCommands = arg;
+            pModel->pScriptCursor = (u8*)pScript;
+            pScript = (s16*)((s32)pStart + param);
+            break;
+        case 0x64:
+            pModel->swingOffsetY = *pScript++;
+            break;
+        case 0x65:
+        case 0x66:
+        case 0x67:
+        case 0x68:
+        case 0x69:
+        case 0x6A:
+            break;
+        case 0x6B:
+            param = *pScript++;
+            pModel->pSkeleton[param].rotDirection = arg;
+            break;
+        case 0x6C:
+            if (ArchiveDataSync() != 0) {
+                pScript = pStart;
+                isRunning = FALSE;
+            }
+            break;
+        case 0x6D:
+            pModel->isBusy = arg & 1;
+            break;
+        case 0x6E: {
+            u8 slot = LibGearResolveModelSlot(pModel, arg, &param);
+
+            param = *pScript++;
+            if (g_LibGearModels[slot] != NULL && g_LibGearModels[slot]->isBusy == (param & 1)) {
+                pScript = pStart;
+                isRunning = FALSE;
+            }
+            break;
+        }
+        case 0x6F:
+            if (arg != 0) {
+                pModel->animationBitMask = g_LibGearModelBitMask;
+            } else {
+                pModel->animationBitMask = -1;
+            }
+            break;
+        case 0x70:
+            param = *pScript++;
+            if (pModel->animationBitMask == g_LibGearModelBitMask) {
+                pScript = (s16*)((s32)pStart + param);
+                isRunning = FALSE;
+            }
+            break;
+        default:
+            pScript--;
+            isRunning = FALSE;
+            break;
+        }
+    }
+    pModel->animValue = (u32)pScript;
+    if (tickState != 0) {
+        func_800796F4();
+    }
+}
 
 void LibGearSetJointRotation(Temp4* pList, ModelJoint* pJoint, s32 numFrames, s32 x, s32 y, s32 z) {
     Temp3* pObject;
