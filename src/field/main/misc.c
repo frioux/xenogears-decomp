@@ -2396,9 +2396,8 @@ int FieldActorsWithinDistance(int dstActorId, int srcActorId) {
     return -(distance >= FIELD_ACTOR_DISTANCE_THRESHOLD);
 }
 
-// Each of these re-reads the volatile g_FieldActors itself rather than taking
-// the array: retail re-reads that base once per copied field, and the one read
-// has to serve both operands. The field selector is a byte offset because the
+// Each of these reads g_FieldActors itself rather than taking the array: retail
+// re-reads that base once per copied field, and the one read serves both operands. The field selector is a byte offset because the
 // typed spellings let gcc hoist the `index * sizeof(FieldActor)` multiplies:
 // position.x/y/z as `((SpriteData*)pSpriteData)->position.x` is 93.47%/500,
 // transformMatrix.t[n] typed is 78.56%/492, all seven typed 80.43%/524,
