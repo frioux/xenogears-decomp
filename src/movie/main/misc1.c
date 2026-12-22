@@ -1148,208 +1148,48 @@ void MovieInitDarkPoly(POLY_G4* pPoly0, POLY_G4* pPoly1, s32 x, s32 y, s32 w, s3
     SetSemiTrans(pPoly1, 0);
     setXY4(pPoly1, x, y, x + w, y, x, y + h, x + w, y + h);
 }
-// PARKED at 98.67% under the unit's gcc 2.6.0 preset: retail's EXACT size (912
-// bytes) and instruction multiset. The only difference is the POSITION of two
-// prologue pairs and of one latch increment: retail forms `lui s3 / addiu s3,
-// g_MovieDarkFadeSteps` (and `addiu s3,s3,4`) BETWEEN the -1 colour pair and the
-// -2 pair, gcc at the end of the preheader / after the last source increment.
-// Everything else, including `i = 0` placed first (which retail also has, and
-// which is what made its twin MovieUpdateGlowPoly match), is identical.
-// Load-bearing, measured: the three `*(volatile u_char*)pColR` reads of the sums
-// are what reproduce retail's RE-READ of the current colour after the three
-// divisions (three lbu); the plain `*pColR` form lets gcc CSE the byte and lands
-// at 84 bytes short. An explicit `s32* pStep` local (to get the steps pointer
-// formed earlier) changes the durations access and lands at 880 bytes / 93.25%.
-// MEASURED (round 236, un-parked unchanged): 98.67%, 912 bytes, retail's exact
-// multiset. Re-measured negatives: `if (i == 0) { pColR = ...; pTargetR = ...; }`
-// 98.67% (no change - block notes do not move the insertion point); `s32* pStep =
-// g_MovieDarkFadeSteps;` with `pStep[i]` 91.72% / 932 bytes (the pointer takes s5
-// and pColB moves to s3, so every prologue row shifts); `s32* pStep` with `*pStep`
-// + `pStep++` 93.34% / 880 bytes (both arrays become pointer bivs and `i` moves to
-// s1). The biv is not reachable from the source, so retail's order would need
-// those two defs to be loop-hoisted movables, i.e. the assignments to live INSIDE
-// the loop - which no plausible source does. Preset screen: unit preset 98.67,
-// cdk 89.61.
-// ROUND 419 (new measurements, no new best): the residual IS source-reachable in
-// the TYPED form but not together with the re-reads. Writing all six colour walks
-// as `g_MovieDarkColours[i].r/.g/.b` and `g_MovieDarkTargetColours[i].r/.g/.b`
-// (no pointer locals) emits retail's EXACT preheader order - colours base at +2,
-// target base at +2, then the -1/-1 and -2/-2 derived givs AROUND the steps base,
-// and the same order in the latch - but scores 90.47% / 896 bytes / 222 insns
-// because gcc CSEs the three sum reads that retail re-reads (the 4 missing
-// insns). Making those three reads volatile on the typed form costs the giv
-// derivation entirely: 81.67% / 992 bytes / 246 insns. Dropping the two R pointer
-// locals and reading `pColB[-2]` / `pTargetB[-2]` instead folds the -2 offsets
-// inline as displacements with no derived giv: 95.77% / 904 bytes / 224 insns.
-// The hybrid (a source `s32* pStep` walking pointer kept, durations still indexed
-// by `i`) hoists the durations base into a register and shrinks the frame to
-// 0x48: 93.25% / 880 bytes / 218 insns. So the ordering is only produced by the
-// six-derived-giv shape, and that shape cannot also produce the re-reads.
-// ROUND 473 (re-measurements, no new best): 98.67% / 912 bytes confirmed, and the
-// three negatives above reproduce EXACTLY (typed 90.47 / 896 / 222, typed with
-// `*(volatile u_char*)&g_MovieDarkColours[i].r` sums 81.67 / 992 / 246, `pSteps`
-// walking pointer with `pSteps++` placed between `pTargetG += 4` and `pColR += 4`
-// - i.e. at retail's latch position - 93.34 / 880 / 218). Two facts pinned down:
-// (1) the typed form's 4 missing insns are the three sum re-reads PLUS the
-// `lw t0,0x18(sp)` reload of the spilled colour.g pointer (the typed form keeps
-// colour.g in a register), so no single plain read spelling can close it; (2) a
-// source steps pointer makes 2.6.0 hoist the DURATIONS base into a register and
-// shift every colour pointer by one, so retail's `lui/addiu` steps group cannot
-// be a source statement in this register budget. The park below is the best body.
-// ROUND 551 (re-measured 98.67% / 912 bytes, no new best): the whole residual is
-// the SLOT of ONE giv: retail emits the `g_MovieDarkFadeSteps` base init and its
-// `+4` between the -1 pair (pColG/pTargetG) and the -2 pair (pColR/pTargetR), this
-// body emits both after the -2 pair - preheader and latch agree, so it is the giv
-// list order, not the code. Moving the two -2 assignments in the SOURCE (after the
-// setXY4 call instead of before it) leaves the diff byte-identical, so the insert
-// order does not follow preheader statement order; nothing source-level reaches it.
-// ROUND 596 (un-parked, re-measured live: 98.67% / 912 bytes / 226 insns, retail's
-// exact multiset; 4 scored shapes, no new best): residual unchanged - the
-// g_MovieDarkFadeSteps giv init AND its latch +4 sit LAST in mine where retail has
-// them between the -1 pair (pColG/pTargetG) and the -2 pair (pColR/pTargetR); the
-// remaining head lines (D_80076F8E vs g_MovieDarkColours+2) are the same linked
-// bytes, a symbol-naming artifact of the expected object, not a residual. Two NEW
-// negatives this round, both byte-identical to the park: a `do { } while (0);`
-// barrier between the -1 and the -2 assignments, and deriving the -2 pair from the
-// -1 pair (pColR = pColG - 1, which folds back to addiu s7,s5,-2). Below 99%, so
-// no permuter run. Only the six-source-biv body reproduces retail's three sum
-// re-reads, and that body cannot carry the steps giv; the typed body has retail's
-// order but CSEs the re-reads. Both halves are exclusive - closed.
-// ROUND 636 (un-parked, re-measured live: 98.67% / 912 bytes / 226 insns, retail's
-// exact instruction multiset; 2 real hunks = 4 instruction slots, the rest is the
-// D_80076F8E-vs-g_MovieDarkColours+2 symbol display that links to the same bytes).
-// Residual, unchanged from rounds 551/596: retail's preheader is s5 colB / s4
-// targetB / t0 colG / s8 targetG / s3 STEPS / s7 colR / s6 targetR and its latch
-// s5,s4,s8,s3,s7,s6, while this body emits the whole s3 group last (latch too),
-// i.e. the s3 group belongs in slot 5 of 7. NEW datum this round, and it is the
-// reason the six colour slots DO agree: the hoisted-movable order is the REVERSE of
-// the six pointers' first use in the loop body (*pColR = *pTargetR; *pColG =
-// *pTargetG; *pColB = *pTargetB; gives targetR,colR,targetG,colG,targetB,colB ->
-// colB,targetB,colG,targetG,colR,targetR), so the six are movable hoists, whereas
-// the steps base is a loop.c giv INSERTION (see lever a-giv-init-loop-c-inserts-
-// lands-after-the-movable-base-hoists-so-a-source-accumulator-init-does-not) and an
-// insertion is emitted after every hoisted movable, never in source position - a
-// source pStep becomes a movable and goes FIRST in that list instead (91.72 /
-// 932, or 93.34 / 880 with pStep++, both measured in round 236/473). So the slot is
-// not reachable from the source in this register budget: park, do not re-brief.
-// ROUND 656 (un-parked, re-measured live: 98.67% / 912 bytes / 226 insns, retail's
-// exact instruction multiset; 1 diff run + 1 permuter run, no new best): residual
-// unchanged from rounds 551/596/636 - the g_MovieDarkFadeSteps base group sits after
-// the whole -2 pair in the preheader and last in the latch where retail has it in slot
-// 5 of 7 / slot 4 of 6, i.e. between the -1 pair and the -2 pair in BOTH places. lever.py
-// (a-giv-init-loop-c-inserts-... plus its round-636 corollary, which was measured on
-// this very function) records the movable/insertion split as giving head-or-tail only,
-// so retail's middle slot is not a source position. NEW negative this round: the
-// permuter (3 min, base=165) returned PERMUTER_BETTER 155 = swapping the two latch
-// increments pColR += 4 / pTargetR += 4; ported and measured it is 98.71% / 912 bytes
-// but 24 differing lines against this body's 22 and it INVERTS retail's latch order
-// (s6 before s7), so it is an objdiff-fuzzy artifact, not a find - reverted, this body
-// is the best. Below 99%, so no further permuter run.
-// ROUND 668 (un-parked, re-measured live: 98.67% / 912 bytes / 226 insns = retail's
-// exact multiset; 4 scored runs, no new best). Residual unchanged: the steps group
-// (lui/addiu g_MovieDarkFadeSteps in the preheader, addiu s3,s3,4 in the latch) is
-// emitted LAST where retail has it in slot 5 of 7 and 4 of 6, i.e. between the -1
-// pair (colG/targetG) and the -2 pair (colR/targetR).
-// NEW DATUM, and it explains why the slot is not a source position: this function's
-// twin is MovieUpdateGlowPoly (matched, same file). Its retail does NOT
-// strength-reduce either array - it recomputes both element pointers from i<<2 each
-// iteration - while THIS retail has BOTH arrays as loop bivs, steps in a register and
-// the durations byte offset in a spilled giv that re-forms symbol+offset at every use
-// (lw t0,0x20(sp) / lui at / addu at,at,t0 / lw lo(at)). The 98.67 body reproduces
-// the durations form EXACTLY (0x20(sp) spill, s1 scratch, per-use at), so the steps
-// base cannot be a preheader statement here: it is giv insert number one, and its slot
-// is the giv list's order, not the source's.
-// Three new negatives, each one scored run: a source s32* pStep in the -2 pair's slot
-// with *pStep and pStep += 4 (its slot IS retail's, but the source pointer makes the
-// durations giv register-allocated, so the 0x20 spill and the per-use at all vanish)
-// 93.34% / 880 / 218 - re-confirms round 473 and is the measured proof of the sentence
-// above; the -2 pair moved into the loop so gcc might hoist it (it cannot: pColB is a
-// biv) 90.97% / 920 / 228; pStep for the compare and the zero store with
-// g_MovieDarkFadeSteps[i] in the three divisions 92.72% / 908 / 225. Moving the insert
-// slot needs the durations giv created after a steps STATEMENT, which is exactly what
-// the 880-byte body cannot do. Below 99%, so no permuter run.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/movie/nonmatchings/main/misc1", func_80072F98);
-#else
+
 void func_80072F98(POLY_G4* pPoly0, POLY_G4* pPoly1, s32 x, s32 y, s32 w, s32 h) {
     s32 i;
-    s32 r;
-    s32 g;
-    s32 b;
-    s32 dr;
-    s32 dg;
-    s32 db;
-    u_char* pColR;
-    u_char* pColG;
-    u_char* pColB;
-    u_char* pTargetR;
-    u_char* pTargetG;
-    u_char* pTargetB;
-
-    i = 0;
-    pColB = &g_MovieDarkColours[0].b;
-    pTargetB = &g_MovieDarkTargetColours[0].b;
-    pColG = pColB - 1;
-    pTargetG = pTargetB - 1;
-    pColR = pColB - 2;
-    pTargetR = pTargetB - 2;
+    s16 r;
+    s16 g;
+    s16 b;
 
     setXY4(pPoly1, x, y, x + w, y, x, y + h, x + w, y + h);
 
-    for (; i < 4; i++) {
+    for (i = 0; i < 4; i++) {
         if (++g_MovieDarkFadeSteps[i] > g_MovieDarkFadeDurations[i]) {
             g_MovieDarkFadeSteps[i] = 0;
             g_MovieDarkFadeDurations[i] = (MovieGetRandomNumber() & 0xFF) + 0x20;
-            *pColR = *pTargetR;
-            *pColG = *pTargetG;
-            *pColB = *pTargetB;
-            *pTargetR = (MovieGetRandomNumber() & 0xFF) / 32 + 8;
-            *pTargetG = 8;
-            *pTargetB = (MovieGetRandomNumber() & 0xFF) / 3 + 0x10;
+            g_MovieDarkColours[i].r = g_MovieDarkTargetColours[i].r;
+            g_MovieDarkColours[i].g = g_MovieDarkTargetColours[i].g;
+            g_MovieDarkColours[i].b = g_MovieDarkTargetColours[i].b;
+            g_MovieDarkTargetColours[i].r = (MovieGetRandomNumber() & 0xFF) / 32 + 8;
+            g_MovieDarkTargetColours[i].g = 8;
+            g_MovieDarkTargetColours[i].b = (MovieGetRandomNumber() & 0xFF) / 3 + 0x10;
         }
 
-        dr = (*pTargetR - *pColR) * g_MovieDarkFadeSteps[i] / g_MovieDarkFadeDurations[i];
-        dg = (*pTargetG - *pColG) * g_MovieDarkFadeSteps[i] / g_MovieDarkFadeDurations[i];
-        db = (*pTargetB - *pColB) * g_MovieDarkFadeSteps[i] / g_MovieDarkFadeDurations[i];
-        r = *(volatile u_char*)pColR + dr;
-        g = *(volatile u_char*)pColG + dg;
-        b = *(volatile u_char*)pColB + db;
-
+        r = g_MovieDarkColours[i].r + (g_MovieDarkTargetColours[i].r - g_MovieDarkColours[i].r) * g_MovieDarkFadeSteps[i] / g_MovieDarkFadeDurations[i];
+        g = g_MovieDarkColours[i].g + (g_MovieDarkTargetColours[i].g - g_MovieDarkColours[i].g) * g_MovieDarkFadeSteps[i] / g_MovieDarkFadeDurations[i];
+        b = g_MovieDarkColours[i].b + (g_MovieDarkTargetColours[i].b - g_MovieDarkColours[i].b) * g_MovieDarkFadeSteps[i] / g_MovieDarkFadeDurations[i];
         switch (i) {
         case 0:
-            pPoly1->r0 = r;
-            pPoly1->g0 = g;
-            pPoly1->b0 = b;
+            setRGB0(pPoly1, r, g, b);
             break;
         case 1:
-            pPoly1->r1 = r;
-            pPoly1->g1 = g;
-            pPoly1->b1 = b;
+            setRGB1(pPoly1, r, g, b);
             break;
         case 2:
-            pPoly1->r2 = r;
-            pPoly1->g2 = g;
-            pPoly1->b2 = b;
+            setRGB2(pPoly1, r, g, b);
             break;
         case 3:
-            pPoly1->r3 = r;
-            pPoly1->g3 = g;
-            pPoly1->b3 = b;
+            setRGB3(pPoly1, r, g, b);
             break;
         }
-
-        pColB += 4;
-        pTargetB += 4;
-        pColG += 4;
-        pTargetG += 4;
-        pColR += 4;
-        pTargetR += 4;
     }
 
-    pPoly1->tag = (pPoly1->tag & 0xFF000000) | (pPoly0->tag & 0xFFFFFF);
-    pPoly0->tag = (pPoly0->tag & 0xFF000000) | ((u32)pPoly1 & 0xFFFFFF);
+    addPrim(pPoly0, pPoly1);
 }
-#endif
 
 
 
@@ -1391,81 +1231,44 @@ void MovieInitGlowPoly(POLY_G4* pPoly0, POLY_G4* pPoly1, s32 x, s32 y, s32 w, s3
 
 void MovieUpdateGlowPoly(POLY_G4* pPoly0, POLY_G4* pPoly1, s32 x, s32 y, s32 w, s32 h) {
     s32 i;
-    s32 r;
-    s32 g;
-    s32 b;
-    s32 dr;
-    s32 dg;
-    s32 db;
-    u_char* pColR;
-    u_char* pColG;
-    u_char* pColB;
-    u_char* pTargetR;
-    u_char* pTargetG;
-    u_char* pTargetB;
-
-    i = 0;
-    pColB = &g_MovieGlowColours[0].b;
-    pTargetB = &g_MovieGlowTargetColours[0].b;
-    pColG = pColB - 1;
-    pTargetG = pTargetB - 1;
-    pColR = pColB - 2;
-    pTargetR = pTargetB - 2;
+    s16 r;
+    s16 g;
+    s16 b;
 
     setXY4(pPoly1, x, y, x + w, y, x, y + h, x + w, y + h);
 
-    for (; i < 4; i++) {
+    for (i = 0; i < 4; i++) {
         if (++g_MovieGlowFadeSteps[i] > g_MovieGlowFadeDurations[i]) {
             g_MovieGlowFadeSteps[i] = 0;
             g_MovieGlowFadeDurations[i] = (MovieGetRandomNumber() & 0xFF) + 0x20;
-            *pColR = *pTargetR;
-            *pColG = *pTargetG;
-            *pColB = *pTargetB;
-            *pTargetR = 0xFF;
-            *pTargetG = 0xFF;
-            *pTargetB = (MovieGetRandomNumber() & 0x3F) - 0x42;
+            g_MovieGlowColours[i].r = g_MovieGlowTargetColours[i].r;
+            g_MovieGlowColours[i].g = g_MovieGlowTargetColours[i].g;
+            g_MovieGlowColours[i].b = g_MovieGlowTargetColours[i].b;
+            g_MovieGlowTargetColours[i].r = 0xFF;
+            g_MovieGlowTargetColours[i].g = 0xFF;
+            g_MovieGlowTargetColours[i].b = (MovieGetRandomNumber() & 0x3F) - 0x42;
         }
 
-        dr = (*pTargetR - *pColR) * g_MovieGlowFadeSteps[i] / g_MovieGlowFadeDurations[i];
-        dg = (*pTargetG - *pColG) * g_MovieGlowFadeSteps[i] / g_MovieGlowFadeDurations[i];
-        db = (*pTargetB - *pColB) * g_MovieGlowFadeSteps[i] / g_MovieGlowFadeDurations[i];
-        r = *(volatile u_char*)pColR + dr;
-        g = *(volatile u_char*)pColG + dg;
-        b = *(volatile u_char*)pColB + db;
-
+        r = g_MovieGlowColours[i].r + (g_MovieGlowTargetColours[i].r - g_MovieGlowColours[i].r) * g_MovieGlowFadeSteps[i] / g_MovieGlowFadeDurations[i];
+        g = g_MovieGlowColours[i].g + (g_MovieGlowTargetColours[i].g - g_MovieGlowColours[i].g) * g_MovieGlowFadeSteps[i] / g_MovieGlowFadeDurations[i];
+        b = g_MovieGlowColours[i].b + (g_MovieGlowTargetColours[i].b - g_MovieGlowColours[i].b) * g_MovieGlowFadeSteps[i] / g_MovieGlowFadeDurations[i];
         switch (i) {
         case 0:
-            pPoly1->r0 = r;
-            pPoly1->g0 = g;
-            pPoly1->b0 = b;
+            setRGB0(pPoly1, r, g, b);
             break;
         case 1:
-            pPoly1->r1 = r;
-            pPoly1->g1 = g;
-            pPoly1->b1 = b;
+            setRGB1(pPoly1, r, g, b);
             break;
         case 2:
-            pPoly1->r2 = r;
-            pPoly1->g2 = g;
-            pPoly1->b2 = b;
+            setRGB2(pPoly1, r, g, b);
             break;
         case 3:
-            pPoly1->r3 = r;
-            pPoly1->g3 = g;
-            pPoly1->b3 = b;
+            setRGB3(pPoly1, r, g, b);
             break;
         }
-
-        pColB += 4;
-        pTargetB += 4;
-        pColG += 4;
-        pTargetG += 4;
-        pColR += 4;
-        pTargetR += 4;
     }
 
-    pPoly1->tag = (pPoly1->tag & 0xFF000000) | (pPoly0->tag & 0xFFFFFF);
-    pPoly0->tag = (pPoly0->tag & 0xFF000000) | ((u32)pPoly1 & 0xFFFFFF);
+    addPrim(pPoly0, pPoly1);
 }
 
 extern u_char D_8004FE44[];
@@ -1531,17 +1334,6 @@ extern s32 MovieUpdatePadCursor(s32 arg0, s32 arg1, s32* pOut);
 
 // The movie overlay's entry point: plays the movie the main executable asked
 // for, or runs the movie debug menu.
-// 99.17% under gcc 2.6.0 -G0, retail's exact 4032 bytes (1008 insns), same instructions.
-// Residual: one scheduling slot. In the initialisation block retail loads the constant
-// 1 (li v1,1) after the SetDefDrawEnv arguments (li a3,0x140) and before the
-// D_80077450 store; ours loads it just after li s0,0xF0, before lui s1.
-// Tried: literal 1s / chained assignment (99.08), the assignment moved between the
-// stores (99.17), a user pointer for the draw buffers (99.13), do-while barriers,
-// permuter 8 min (no gain). Holding the 1 in frame is what gives 99.17.
-// Needs movie/main/misc1 on -G0 for its string literals.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/movie/nonmatchings/main/misc1", func_800737EC);
-#else
 void func_800737EC(void) {
     char name[8] = "trouble";
     MovieDrawBuffer* pNext;
@@ -1567,16 +1359,15 @@ void func_800737EC(void) {
     ArchiveCdDataSync(0);
     func_801D3538(0x140, 0x100, 0x80, 0x10, 0x20, 0x800, 3);
     D_80077450 = ArchiveGetDebugTable();
-    D_800773A0 = -1;
-    g_MovieTotalFrames = 0xC80;
     g_MovieHeapDebugEnabled = 0;
     g_MoviePadToggleFlag = 0;
-    frame = 1;
-    g_MovieStreamRgb24 = frame;
-    g_MovieStreamArchiveSection = frame;
+    g_MovieStreamRgb24 = 1;
+    D_800773A0 = -1;
+    g_MovieStreamArchiveSection = 1;
     g_MovieStreamFileIndex = 0;
-    D_800773A4 = frame;
-    D_80077398 = frame;
+    D_800773A4 = 1;
+    g_MovieTotalFrames = 0xC80;
+    D_80077398 = 1;
     D_80077444 = 2;
     D_8007743C = 0;
     D_800773A8 = 0;
@@ -1890,7 +1681,6 @@ void func_800737EC(void) {
         GameCheckAndHandleSoftReset();
     }
 }
-#endif
 
 extern int ControllerGetButtonState(int controllerIndex);
 extern s32 g_MovieCursorIndex;

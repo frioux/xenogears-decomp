@@ -446,11 +446,17 @@ extern u16 D_8009AD40[];
         s->otz = s->sz[3];                                                                     \
     }
 
-// PARKED at 98.44% (objdiff). Register allocation: retail keeps xy0-xy3 in t6-t9 and k/dx in a2;
-// here the xy values outrank the strength-reduced prim pointers. Pinning them (diagnostic only)
-// fixes every other register, leaving k/dx in t0 and the near block's y0 shift order. Writing the
-// tile address as i * sizeof(T) + (s32)buf fixes one addu order. Ruled out: xy locals scoped to the
-// block, nine spellings of the near block, cx/cz updated in place.
+// PARKED 98.44%, 3960 bytes = retail; register allocation only. From the global-alloc dump: here
+// xy0-xy3 have 48 refs over 164-187 insns (priority 12800-14600), above j (6970) and pPrim (4670),
+// so they take t1-t3 and t6. Retail gives them t6-t9 in declaration order, below pPrim but above
+// the &s->flag pointer (3650): that fits 48 refs over the whole ~520-insn tile loop, i.e. the four
+// values are live around the loop, not set afresh in each block. An in/out asm operand makes them
+// live from entry, across the calls, and is far worse. k also has to outrank the reduced prim
+// pointers (15200 here, about 21100 needed) to get a2. With xy pinned to t6-t9 (diagnostic only) k
+// and the near block's y0 shift order are all that is left; k and l stay one variable each (split
+// per block is worse). Writing the tile address as i * sizeof(T) + (s32)buf fixes one addu order.
+// Ruled out: xy locals scoped to the block, nine spellings of the near block, cx/cz updated in
+// place.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc9", func_80086798);
 #else

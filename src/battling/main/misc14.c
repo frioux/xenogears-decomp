@@ -482,13 +482,16 @@ typedef struct {
     /* 0x18 */ Misc14PartDesc *pPartDescs;
 } Misc14EntryList; // Size: 0x1C
 
-// Parked: 97.91% (jump-table labels included), 592 / 592 bytes. Only residual: retail's 'move s1,s0' (the script base loop 2
-// adds) sits after HeapAlloc returns; ours is before HeapSetCurrentContentType, which also moves
-// 'li a0,0x10' up. The parameter is reused as the spec cursor (that keeps it in $t1). Setting base
-// after HeapAlloc makes it cross no call, so it lands in a caller-saved register and the parameter
-// copy is combined away; setting it anywhere between (1800 mixes of position, source and which copy
-// the later reads use) sinks it to the loop guard. Lead: base crosses a call in retail, so it
-// probably has an earlier use.
+// PARKED 97.91%, 592 bytes = retail. Only residual: retail's 'move s1,s0' (the script base loop 2
+// adds) sits after HeapAlloc returns; ours is before HeapSetCurrentContentType. Mechanism (sched1
+// dump): base is set before the calls (that is why it gets a saved register) and sched1 should sink
+// it to just before 'pScript = pCfg->specs', which overwrites its source. It cannot, because the
+// parameter crosses no call: cse replaces its later uses by pCfg (whose last use is later), so
+// sched1 pins the copy above the next call. Proof: with 'pCfg = pScript' written after HeapAlloc
+// and pScript used before it, the copy lands exactly where retail has it (but then pCfg and pScript
+// swap s0/t1). Needed: a use of pScript between the calls that survives cse while pCfg is copied
+// first. Ruled out: 1800 position/source mixes of base, all positions of the pCfg copy, loop notes
+// at every statement, a second config or cursor variable for loop 2.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008B13C);
 #else
