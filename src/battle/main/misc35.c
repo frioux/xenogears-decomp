@@ -8,6 +8,10 @@
 #include "battle/actor.h"
 #include "psyq/inline_c.h"
 
+// The word g_DebugTable names, read through its fixed address: as a literal address the
+// load stays inside the wait loop below, where a symbol's would be hoisted out of it.
+#define BATTLE_DEBUG_TABLE (*(s32 *)0x80010000)
+
 extern void SoundFreeWdsEntry(SoundWDSEntry *pWds);
 extern void SoundRemoveSedsEntry(void *pSoundFile);
 extern SoundWDSEntry *g_BattleWdsEntry;
@@ -236,145 +240,21 @@ void BattleFreeWdsEntry(void) {
     g_BattleWdsEntry = 0;
 }
 
-// 94.06% (392 bytes / 98 insns against retail's 404 / 101): the wait loop, its debug break,
-// the switch, the frame and 8 of retail's 9 saved registers are exact; the whole residual is
-// one hoisted invariant and one register count.
-// THE 'break 0x400' DOES HAVE A C SPELLING: pollhost() (psyq/libsn.h: asm("break 1024"); controller_b.c
-// ControllerUpdate and field/scripts/virtual_machine.c both ship it at 100%). Round 274's park
-// claimed it had none, so the loop was parked with an empty if - with the statement in, the
-// beq into the loop head, the break and the j back edge all match retail.
-// THE LEFT OVER 3 INSTRUCTIONS = ONE HOISTED CONSTANT: retail hoists lui $s7,%hi(g_BattleWdsEntry)
-// into the OUTER loop preheader and stores through it (sw $v0,%lo(...)($s7)), keeps -1 in $s6 and
-// carries a DEAD lui $s5,0xFFFF0000 (saved and restored, never read); our compile hoists the
-// INNER loop's lui %hi(g_DebugTable) into $s6 instead, so s6/s5 swap, the WDS store re-forms its
-// %hi inline (2 insns where retail has 1) and we save 8 registers where retail saves 9
-// (+2 save/restore, +1 dead lui, +1 in-loop debug lui, -1 in-loop WDS lui = the 12 bytes).
-// So both invariant %hi halves are candidates to ONE of which gcse/loop.c moves, and retail moved
-// the outer-loop one. Retail's dead 0xFFFF0000 (li -0x10000 / & 0xFFFF0000, the constant that
-// pairs with a << 16) says its source had ONE MORE invariant constant than this body produces,
-// and that extra movable is what tipped the choice; nothing in the emitted code shows where it
-// came from.
-// MEASURED ON THIS BODY: *(volatile s32 *)&g_DebugTable for the read - identical (the %hi half is
-// hoisted whether or not the load is volatile); while ((SoundGetPendingSpuCommandType(0) << 16) != 0)
-// - identical (the sll is already there). Prior rounds, not repeated: a second reference to
-// g_BattleWdsEntry inside the loop 93.76/408 (both %hi hoisted, so retail's second ref must have
-// been cse'd away), pointer-to-global local 400, local copy of the load result 392, do/while 384,
-// 2.6.0 87.90, plain 2.7.2 87.95, -O3 91.39, if/else or continue guard 94.06. cc1 -dL on the
-// sibling func_800C11CC showed a single-use invariant %hi has savings 0, which is why no spelling
-// of this body moves it. All logs are 392 bytes: the body is honest (no UB park), it just cannot
-// be linked.
-//  94.34% (400 bytes / 100 insns against retail's 404 / 101): the SAVED SET is now
-//  retail's (9 saves, s0-s7 + ra), the wait loop, its break and the switch are exact, and
-//  the WDS store has retail's shape (sw %lo(g_BattleWdsEntry)(s7), not an inline %hi).
-//  THE FRAME IS STILL 8 BYTES LARGE (round 496): this body's .frame is $sp,88 with the saves
-//  at 0x30, retail's is $sp,80 with them at 0x28, so retail's args+vars = 0x28 and ours = 0x30
-//  with nothing in either body touching 0x28..0x2F. The 8 bytes are the STRUCT-ARGUMENT TEMP
-//  of the two SVEC2 arguments: cc1_probe.sh shows two SVEC2 locals alone at vars= 16 but the
-//  same two passed by value at vars= 24/args= 24 in every spelling tried. Passing them packed
-//  (u32 tex.x | tex.y << 16) instead yields retail's exact frame, 80 / vars= 16 / 9 regs, but
-//  gcc then folds the field loads it had just stored (380 bytes, 95 insns, 83.05%) - the frame
-//  and retail's lhu round-trip are mutually exclusive here. See lever
-//  j-two-4-byte-struct-arguments-cost-8-phantom-vars-bytes.
-//  THE REMAINING RESIDUAL IS TWO hoisting decisions in the preheader:
-//  1. retail's preheader holds only lui s7,%hi(g_BattleWdsEntry) and the store's offset is
-//     %lo; the pointer-to-global local here makes gcc materialise the FULL address
-//     (lui v0,%hi + addiu s7,v0,%lo, 1 instruction more than retail).
-//  2. retail carries a DEAD lui s5,0xFFFF0000 there (saved and restored, never read); the
-//     direct g_BattleWdsEntry spelling (94.06% / 392) has neither the dead constant nor the
-//     %hi hoist, it re-forms %hi inline per iteration.
-//  So retail's source had an invariant constant gcc hoisted and then deleted. MEASURED THIS
-//  ROUND, do not repeat: spelling the wait test as ((SoundGetPendingSpuCommandType(0) << 16)
-//  & 0xFFFF0000) != 0 DOES make gcc hoist lui 0xffff into a saved register, but cc1 2.7.2-cdk
-//  does NOT fold the redundant and (it stays 'and v0,v0,s3'), so the constant is read after
-//  all and that body scores 91.55 / 400 - and the extra invariant displaces the -1 hoist into
-//  the wds arm (li s0,-1 per iteration). So the fold retail's compile made happens after
-//  loop.c hoisted the constant, and no spelling of this loop test reaches it; the items the
-//  note above already lists stay measured dead.
-// 94.34% (400 bytes / 100 insns against retail's 404 / 101): the switch, the wait loop with its break, the WDS store shape and 9 saves are exact; the residual is the preheader's invariant choice PLUS an 8-byte frame the struct arguments cost.
-// ROUND r583-b35 (redo lane): re-measured this body at 94.34% / 400 / 100 - the note above is
-// current. THE FRAME HALF IS NOW CLOSED BY MEASUREMENT AND IT IS A COMPILER RESIDUAL, NOT A
-// SPELLING. Spelling the same four field stores into one `SVEC2 sv[2]` local and passing sv[0],
-// sv[1] measures 94.50% / 400 / 100 with retail's EXACT frame (`$sp,80`, args= 24, vars= 16, the
-// 9 saves at 0x28) and its prologue/epilogue - so the 8 bytes of THIS body are precisely the
-// two-struct argument temp, and nothing else is missing from the frame. Two struct LOCALS passed
-// as two struct ARGUMENTS report `vars= 24` under cdk, 2.7.2 AND 2.6.0 (cc1_probe.sh), while
-// vars= 16 needs the two values to be elements of one object, which puts the second struct on
-// 0x1C/0x1E instead of retail's 0x20/0x22 (4 sh/lhu operands off, 39 differing lines against this
-// body's 71). Two separate 8-byte slots with no temp is therefore not reachable from source under
-// any compiler in the tree: retail's build allocated no argument temp. Also measured on the exact
-// frame this round: the direct `g_BattleWdsEntry = SoundLoadWdsFile(...)` spelling is 94.02% / 392
-// / 98 (frame 0x48, 8 saves, BOTH %hi re-formed in the loop), so the pointer-to-global local stays.
-// What that leaves as the whole residual of this body is the preheader invariant choice - retail
-// hoists lui %hi(g_BattleWdsEntry) and stores through %lo, this body forms the full address
-// (2 insns) and hoists %hi(g_DebugTable) instead - which is the 1-instruction / 4-byte deficit and
-// the one extra saved register, unchanged by the frame fix.
-// ROUND r629-b35: re-measured both spellings of the two struct arguments, and the frame and the call operands cannot be had together (lever j-two-4-byte-struct-arguments-cost-8-phantom-vars-bytes).
-// - the parked body, SVEC2 sv[2] passed as sv[0]/sv[1]: 94.50% / 400 bytes / 100 insns (retail 404 / 101).
-// It has retail's EXACT frame and prologue/epilogue ($sp,80, vars= 16, the 9 saves at 0x28), so the
-// whole residual there is the preheader below plus 4 operands: sv[1] lands on 0x1C/0x1E where retail
-// has 0x20/0x22 (39 differing lines).
-// - two separate locals, SVEC2 tex; SVEC2 clut; DECLARED FIRST (above the pointer locals): 94.34% /
-// 400 / 100. The declaration order is what puts the slots on retail's 0x18/0x1A + 0x20/0x22 and makes
-// the entire default arm exact, but the 8 phantom argument-temp bytes keep vars= 24 and the frame at
-// $sp,88 (71 differing lines). Declared in the original order (pointers first) the same body puts the
-// slots 4 apart (0x18/0x1C) and is 8 operands off instead of 4.
-// - identical in both: the preheader residual is 1 instruction / 4 bytes plus one saved register.
-// Retail hoists lui %hi(g_BattleWdsEntry) and stores through %lo(s7) with a DEAD lui s5,0xffff beside
-// it; this body forms the full address in s7 (2 insns) and hoists %hi(g_DebugTable) into s6 instead,
-// so retail materialises the debug load with lui+lw in the inner loop where we use the hoisted s6.
-// Every source shape for that choice is already measured dead in the notes above.
-// ROUND r661-b35: re-measured the parked body at 94.50% / 400 bytes / 100 insns (retail 404 / 101) - note above is current, the whole residual is the preheader invariant choice plus sv[1] landing on 0x1C/0x1E.
-// THREE MORE SPELLINGS MEASURED THIS ROUND, all rejected, do not repeat:
-// - 'SVEC2 sv[4]' passing sv[0] and sv[2] (8-byte stride = retail's 0x18/0x1A + 0x20/0x22 arm exactly, 0 differing
-//   rows in the default arm): 94.34% / 400 / 100, but the frame is $sp,88 with the saves at 0x30 (retail $sp,80 /
-//   0x28). Identical result to the two separate locals below, so the 8-strided arm and the phantom 8 bytes are
-//   ONE trade: whenever the two 4-byte BLKmode arguments sit 8 apart cc1 also allocates them their own vars copy
-//   (vars= 24) on top of the outgoing-arg homes. The 94.50 array body has no phantom only because sv[0]/sv[1] are
-//   contiguous, i.e. it is the single 16-byte array object that is being passed, not two 8-aligned slots.
-// - two separate locals 'SVEC2 tex; SVEC2 clut;' declared first, four field stores, direct pass: re-confirmed
-//   94.34% / 400 / 100, frame $sp,88, default arm exact, 71 differing rows (the note's number was not stale).
-// - compound literals at the call, 'SpriteSetupAnimPackage(..., (SVEC2){0x380, 0x100}, (SVEC2){0, 0x1F4}, 0)':
-//   75.20% / 420 bytes / 105 insns, TEN saves (an $s8 appears) - much worse, rejected.
-// WHY 404 IS A CEILING FOR THIS FUNCTION: retail's 101st instruction is the dead 'lui $s5,0xFFFF0000', an invariant
-// that loop.c hoisted and then deleted nothing from - it is saved and restored and never read. It is also why retail
-// could leave '%hi(g_DebugTable)' to be re-formed inline (lui+lw, 2 insns) while every 400-byte body here hoists that
-// %hi into the freed pair, and why our g_BattleWdsEntry hoist is 'lui+addiu' (2 insns, the source has a pointer
-// local) against retail's 1. Drop the pointer local and nothing hoists at all (94.02 / 392). So the 4-byte deficit
-// IS the dead constant: no source shape in this body produces an invariant 0xFFFF0000, and without it the hoist
-// ranking lands one register and one instruction elsewhere. Parked as a compiler residual.
-// ROUND r688-b35: re-measured the parked body at 94.50% / 400 bytes / 100 insns (retail 404 / 101) - the note above is current.
-// ONE MEASUREMENT THIS ROUND CLOSED THE DEAD-CONSTANT ROUTE: putting the mask on the LEFT,
-// 'while ((0xFFFF0000 & (SoundGetPendingSpuCommandType(0) << 16)) != 0)', DOES make loop.c hoist lui 0xffff
-// into a callee-saved register exactly as retail's dead s5 - but cc1 2.7.2-cdk, 2.6.0 and plain 2.7.2 all KEEP
-// the 'and v0,v0,sN' (408 bytes / 102 insns, 91.76% under the unit preset, 88.93 / 88.83 under the other two).
-// So retail's AND was folded away AFTER the constant was hoisted: the constant can be produced from source here,
-// the fold cannot, and 101 insns stays out of reach. Parked as a compiler residual.
-// ROUND r726-b35: re-measured the parked body at 94.50% / 400 bytes / 100 insns (retail 404 / 101) - the note above is current. TWO BARRIER PLACEMENTS MEASURED THIS ROUND (lever a-one-iteration-do-while-around-a-store-group-re-ranks-four-temps), both no new best: an empty do{}while(0) between the two global stores and the WDS store = 88.55% / 400 / 100 (it splits the wds arm's head and moves the debug %hi hand-out the wrong way), and one between the WDS store and the wait loop = 94.50% / 400 / 100 with the identical 39 rows (gcc drops it, so the wait loop's block structure is not the lever's target). The residual is the preheader invariant choice plus sv[1] landing on 0x1C/0x1E, both closed by measurement in the rounds above. Parked as a compiler residual.
-// ROUND r746-b35: re-measured the parked body at 94.50% / 400 bytes / 100 insns (retail 404 / 101) - the note above is current.
-// THE PARK NOTES ABOVE ONLY RECORDED THE LEFT-HAND MASK FORM; the right-hand one, 'while (((SoundGetPendingSpuCommandType(0) << 16)
-// & 0xFFFF0000) != 0)', is the round-483 lever entry (91.55% / 400 on the 94.06 body) and was re-measured here on THIS 94.50 array
-// body: 91.76% / 408 bytes / 102 insns, frame 0x48, s5/s4/s3 all re-ranked - the same result as the left form, loop.c hoisting
-// lui 0xffff into a saved register and cc1 keeping 'and v0,v0,s3'. combine folds the redundant and under no compiler in the tree,
-// so the dead 0xFFFF0000 route is closed from both sides - do not repeat.
-// The residual is unchanged: the preheader invariant choice (1 insn / 4 bytes plus one saved register) and sv[1]'s 4 sh/lhu operands.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc35", func_800C0FAC);
-#else
 SoundFile *func_800C0FAC(SoundArchiveBuffer *pBuffer) {
-    SVEC2 sv[2];
+    SVEC2 tex;
+    SVEC2 clut;
     SoundFile *pSeds;
     SoundFile *pChunk;
-    SoundWDSEntry **pWdsSlot;
     s32 *pEntry;
+    SoundWDSEntry **pWdsEntry;
     s32 i;
 
     pSeds = NULL;
-    pWdsSlot = &g_BattleWdsEntry;
     pEntry = (s32 *)pBuffer;
     i = pEntry[0] - 3;
     pEntry += 4;
-    while (i > 0) {
-        pChunk = (SoundFile *)(pEntry[0] + (s32)pBuffer);
+    for (; i > 0; i--, pEntry++) {
+        pChunk = (SoundFile *)(*pEntry + (s32)pBuffer);
         switch (pChunk->magic) {
         case FILE_SIGNATURE('s', 'e', 'd', 's'):
             pSeds = pChunk;
@@ -384,30 +264,28 @@ SoundFile *func_800C0FAC(SoundArchiveBuffer *pBuffer) {
             BattleFreeWdsEntry();
             g_BattleSoundArchiveLoaded = 0;
             g_BattleActorArchiveReady = 0;
-            *pWdsSlot = SoundLoadWdsFile((SoundWDSEntry *)pChunk, 0);
-            while ((SoundGetPendingSpuCommandType(0) << 16) != 0) {
-                if (g_DebugTable != -1) {
+            pWdsEntry = &g_BattleWdsEntry;
+            *pWdsEntry = SoundLoadWdsFile((SoundWDSEntry *)pChunk, 0);
+            while (SoundGetPendingSpuCommandType(0) != 0) {
+                if (BATTLE_DEBUG_TABLE != -1) {
                     pollhost();
                 }
             }
             if (i == 1) {
-                HeapInsertAlloc((HeapBlock *)pBuffer, pEntry[0]);
+                HeapInsertAlloc((HeapBlock *)pBuffer, *pEntry);
             }
             break;
         default:
-            sv[0].x = 0x380;
-            sv[0].y = 0x100;
-            sv[1].x = 0;
-            sv[1].y = 0x1F4;
-            SpriteSetupAnimPackage(&g_SpriteAnimPackageDirs6, (SpriteAnimPackageFileHeader *)pChunk, sv[0], sv[1], 0);
+            tex.x = 0x380;
+            tex.y = 0x100;
+            clut.x = 0;
+            clut.y = 0x1F4;
+            SpriteSetupAnimPackage(&g_SpriteAnimPackageDirs6, (SpriteAnimPackageFileHeader *)pChunk, tex, clut, 0);
             break;
         }
-        i--;
-        pEntry++;
     }
     return pSeds;
 }
-#endif
 
 
 
