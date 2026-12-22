@@ -482,19 +482,20 @@ typedef struct {
     /* 0x18 */ Misc14PartDesc *pPartDescs;
 } Misc14EntryList; // Size: 0x1C
 
-// Parked: 97.55% fuzzy, 588 bytes against retail's 592 (147 / 148 insns). Residual: retail keeps the
-// script parameter in $t1 (copied to $s0 = pCfg, then $t1 is pSpec) and copies $s0 to $s1 after
-// HeapAlloc as the script base of the second loop; ours keeps the parameter itself in $s1.
-// Tried: a separate base local at each point before loop 2, the parameter reused as the spec cursor,
-// indexed pEntry[i]/pTrack[i], one local reused for the node's entry list and then the base (closest
-// shape, 588 bytes, $s1 copied too early), and static inline helpers for the track loop / whole body.
+// Parked: 97.91% (jump-table labels included), 592 / 592 bytes. Only residual: retail's 'move s1,s0' (the script base loop 2
+// adds) sits after HeapAlloc returns; ours is before HeapSetCurrentContentType, which also moves
+// 'li a0,0x10' up. The parameter is reused as the spec cursor (that keeps it in $t1). Setting base
+// after HeapAlloc makes it cross no call, so it lands in a caller-saved register and the parameter
+// copy is combined away; setting it anywhere between (1800 mixes of position, source and which copy
+// the later reads use) sinks it to the loop guard. Lead: base crosses a call in retail, so it
+// probably has an earlier use.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008B13C);
 #else
-void func_8008B13C(u8 *pScript, Misc14Anim *pAnim, Misc14ModelNode *pNode) {
+void func_8008B13C(Misc14AnimSpec *pScript, Misc14Anim *pAnim, Misc14ModelNode *pNode) {
+    u32 base = (u32)pScript;
     Misc14AnimCfg *pCfg = (Misc14AnimCfg *)pScript;
     Misc14ModelNode **pNodes = ((Misc14EntryList *)pNode->pData)->pNodes;
-    Misc14AnimSpec *pSpec;
     Misc14AnimEntry *pEntry;
     Misc14AnimTrack *pTrack;
     Misc14ModelNode *pPart;
@@ -506,11 +507,11 @@ void func_8008B13C(u8 *pScript, Misc14Anim *pAnim, Misc14ModelNode *pNode) {
     pAnim->pEntries = pEntry;
     pTrack = pEntry + pCfg->entryCount;
     pAnim->pTracks = pTrack;
-    pSpec = pCfg->specs;
+    pScript = pCfg->specs;
     for (i = 0; i < pCfg->entryCount; i++) {
-        pPart = pNodes[pSpec->nodeIndex];
-        pEntry->target = pSpec->value;
-        switch (pSpec->channel & 0x7F) {
+        pPart = pNodes[pScript->nodeIndex];
+        pEntry->target = pScript->value;
+        switch (pScript->channel & 0x7F) {
         case 3:
             pEntry->pValue = (u16 *)&pPart->rotation.vx;
             pEntry->isAngle = 1;
@@ -537,13 +538,13 @@ void func_8008B13C(u8 *pScript, Misc14Anim *pAnim, Misc14ModelNode *pNode) {
             break;
         }
         pEntry++;
-        pSpec++;
+        pScript++;
     }
     for (i = 0; i < pCfg->trackCount; i++) {
-        pPart = pNodes[pSpec->nodeIndex];
-        pTrack->pScript = (u8 *)(pSpec->value + (u32)pScript);
-        pTrack->pScriptStart = (u8 *)(pSpec->value + (u32)pScript);
-        switch (pSpec->channel & 0x7F) {
+        pPart = pNodes[pScript->nodeIndex];
+        pTrack->pScript = (u8 *)(pScript->value + base);
+        pTrack->pScriptStart = (u8 *)(pScript->value + base);
+        switch (pScript->channel & 0x7F) {
         case 3:
             pTrack->pValue = (u16 *)&pPart->rotation.vx;
             pTrack->isAngle = 1;
@@ -570,7 +571,7 @@ void func_8008B13C(u8 *pScript, Misc14Anim *pAnim, Misc14ModelNode *pNode) {
             break;
         }
         pTrack++;
-        pSpec++;
+        pScript++;
     }
     BattleResetPartAnim(pAnim);
 }
@@ -594,7 +595,7 @@ extern void BattleSetNodeEntryList(Misc14ModelNode *pNode, Misc14EntryList *pDat
 extern Misc14EntryList *BattleCreateEntryList(void);
 extern Misc14ModelPart *BattleCreateModelPart(void);
 extern void BattleAttachModelPart(Misc14ModelPart *pPart, ModelPart *pModelPart);
-extern void func_8008B13C(u8 *pScript, Misc14Anim *pAnim, Misc14ModelNode *pNode);
+extern void func_8008B13C(Misc14AnimSpec *pScript, Misc14Anim *pAnim, Misc14ModelNode *pNode);
 
 Misc14ModelNode *func_8008B38C(Misc14Reloc *pBlock) {
     Misc14ModelNode *pNode;
