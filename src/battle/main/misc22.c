@@ -956,59 +956,11 @@ typedef struct {
     /* 0x173C */ POLY_G4 gradQuads[4];
 } BattleMisc22RenderData; // Size: 0x17CC
 
-// best 90.76% (2492 bytes, 617 insns; retail 0x9C4 = 2500 bytes, 619 insns).
-// THE FRAME IS RETAIL'S EXACTLY NOW (0xE8, vars 0xB0, saves at 0xC0..0xE4): the old
-// note called it unreachable, and it took two edits, both in the body below:
-//   1. a DEAD `u_long unusedFrame[2]` as the first declaration (lever
-//      j-an-unused-local-array-is): retail's 0x10..0x17 is referenced nowhere and an
-//      array local gets its slot at expand time. That alone grew the frame 0xE0 -> 0xE8.
-//   2. the DECLARATIONS IN RETAIL'S SLOT ORDER - rotGrid, rotFlat, rot, vec, cornerSxy,
-//      faceSxy, dir, corner, normal, nclip - because 2.6.0 hands stack slots out in
-//      declaration order here (first declared = lowest). With the old order
-//      (vec, dir, normal, corner, ...) the +8 went in but the objects stayed permuted
-//      and the diff was not a uniform shift (522 -> 398 differing lines).
-// WHAT IS LEFT is one callee-saved pair whose hand-out is NOT quota-monotone, plus its
-// knock-on: retail keeps pArg in s3 and the addPrim 0xFF000000 mask in s2 (retail's
-// sites: 47 refs through s3, 18 through s2), this body mirrors them (pArg s2, mask s3),
-// and because a2 is spent on the mask the gradQuads[index] block loads cornerSxy.x one
-// time more than retail (three vs two) - that is the 2 missing instructions. The
-// quotient reading (floor_log2(refs)*refs/live: pArg 0.379, mask 0.116) says pArg must
-// take the LOWER register, which is this body's map and not retail's, and both bodies
-// emit the same references, so the pair is decided by something the quotient does not
-// see and no spelling tried so far moves it.
-// Measured and dead: three separate `rotFlat.t[0] = 0;` statements in place of the
-// chained assignment is worth 4 differing lines (398 -> 394) and 0.00 points - kept, it
-// is the shipped form; a `do { } while (0);` barrier (lever: do-while around a GTE run
-// clears a rotation) around the nearScale projection is byte-identical here, 394 lines;
-// permute.sh cannot parse the body at all (the gte_ inline asm macros are a syntax error
-// for its C parser), gcc-2.7.2 scores 89.50 on it, and the
-// earlier rounds' 8-byte screen-pos record and (x + 0xFF) >> 8 spellings are still worse.
-// ROUND 632 read the -da/-dl/-dg dumps for this body for the first time (recipe: cpp flags
-// from build.ninja, then tools/gcc-2.6.0-psx/cc1 with the unit's cc_flags plus -O2 -G8
-// -da -dl -dg on build/src/battle/main/misc22.c.i, dumping into a directory INSIDE the repo
-// because colima does not share /tmp): pArg is pseudo 71, "used 45 times across 531 insns",
-// disposition "71 in 18" ($s2); the two addPrim mask constants land "101 in 17" ($s1) and
-// "105 in 19"/"81 in 19" ($s3). Three facts follow, and they correct the note above rather
-// than extend it: (1) the hand-out is NOT monotone in floor_log2(refs)*refs/live here - 101
-// reads 7 refs / 148 insns = 0.142 and takes $s1 while pArg reads 0.42 and takes $s2 - so
-// the quotient paragraph above cannot be quoted as the cause, the order comes from the
-// conflict clusters (the constant is split into per-region allocnos: 101 7/148, 105 5/278,
-// 81 4/27, 499 8/44) and not from the two-term key; (2) pArg is still 3.3x above every mask
-// allocno, and retail's map (0x00FFFFFF $s1, 0xFF000000 $s2, pArg $s3) needs pArg BELOW a
-// 0.05-0.14 allocno, which no body emitting these 619 instructions does; (3) so the knob is
-// not a spelling but the cluster structure, i.e. how many regions cse splits the constant
-// into - and that is fixed by the addPrim sites, which are retail's own. Parked here: the
-// register pair is the whole remaining diff and this lane found no handle on it.
-// body below measured 90.76% / 2492 bytes; see the note above.
-// best 90.76% (2492 bytes, 617 insns; retail 0x9C4 = 2500 bytes, 619 insns).
-// THE FRAME IS RETAIL EXACTLY (0xE8, vars 0xB0): earned by a DEAD `u_long unusedFrame[2]` as the first declaration (retail 0x10..0x17 is referenced nowhere) plus the DECLARATIONS IN RETAIL SLOT ORDER (rotGrid, rotFlat, rot, vec, cornerSxy, faceSxy, dir, corner, normal, nclip) because 2.6.0 hands stack slots out in declaration order here.
-// WHAT IS LEFT IS ONE CALLEE-SAVED PAIR. Retail keeps pArg in s3 and the addPrim 0xFF000000 mask in s2 (47 refs through s3, 18 through s2); this body mirrors them (pArg s2, mask s3). The EMISSION ORDER is retail in both (lui 0x00FFFFFF, ori, sll-addu-sll index*12, lui 0xFF000000, both ands) and the first 200 instructions otherwise match instruction for instruction, so the residual is the hand-out, not the schedule. The knock-on: a2 is spent on the mask, so the gradQuads[index] block loads cornerSxy.y one time more than retail - that is the 2 missing instructions.
-// The quotient arithmetic off the -da -dl -dg dumps (round 632) closes it: pArg is pseudo 71 "used 45 times across 531 insns" with disposition "71 in 18" (s2), while the mask allocnos read 0.05-0.14 (101 7 refs/148 insns, 105 5/278, 81 4/27). A mask cannot outrank a 0.40 pointer, and retail map needs pArg BELOW one of them, so no body emitting these 619 instructions ranks them retail way; the order comes from the conflict-cluster split of the constant, which the addPrim sites themselves pin. gcc 2.x compares allocno priority through an int cast, so every allocno under 1.0 ties and the order falls out of qsort on equal keys - that is the "not quota-monotone" this pair shows.
-// PRESET SCREENED (round 664, this lane) and right: 2.6.0 -O2 -G8 = 90.76, 2.6.0 -G0 = 90.76, 2.6.0 -O3 = 90.76, gcc-2.7.2-cdk-psx = 90.44 (also 90.44 with -G0), gcc-2.7.2 = 89.50. No preset moves the pair.
-// Measured dead earlier: three separate rotFlat.t[0] = 0 statements instead of the chain (4 fewer differing lines, 0.00 points - kept, it is the shipped form); a "do while (0)" barrier around the nearScale projection is byte-identical; permute.sh cannot parse this body at all (the gte_ inline asm macros are a syntax error for its C parser); the earlier rounds 8-byte screen-pos record and (x + 0xFF) >> 8 spellings are worse.
-// ROUND 684 re-un-parked this body and re-scored it UNCHANGED: 90.76% / 2492 bytes / 617 insns, 394 differing lines against retail's 619, so the number above is live, not stale. The residual is still only the pArg/mask pair (and the 2-instruction knock-on), and re-reading the two streams confirms the allocno ORDER, not priority: the mask allocnos' priorities truncate to 0 exactly like pArg's 0.42, so the hand-out falls out of the allocno array and no spelling of the addPrim sites can move it. Parked again unmodified.
-// Parked: the pair is the whole remaining diff and three lanes found no source handle on it.
-// ROUND 716 (this lane) re-scored the body unchanged: 90.76% / 2492 bytes / 617 insns, 394 differing lines, so the note above is live. THEN MEASURED THE BARRIER LEVERS (rounds 637/660/666: a do/while(0) only moves the map when the wrapped group has a BRANCH, so the earlier straight-line GTE run was the wrong test) and they do not move the pArg/mask pair either: a do/while(0) inside the nclip if-arm is 90.85% / 380 lines (not bad code, but it leaves pArg in s2, so it is a different 14-line wobble and was not kept); inside the gradQuads[index] arm (cornerSxy.x < 0x1E0U) byte-identical to the park; around the faceSxy.y >= 0 group 87.83% / 2480 / 614; around the flatQuads[index+2] arm 89.44% / 458 lines; and computing vBase before uBase 89.38% / 2488 / 616. So the barrier axis is spent on this body too: the pair is the cluster split of the 0xFF000000 constant and four lanes have found no source handle on it.
+// PARKED 90.76% (2492 bytes / 617 insns, retail 2500 / 619). Frame matches (0xE8). Residual: one
+// callee-saved pair, retail pArg in $s3 and the addPrim 0xFF000000 mask in $s2, this body the
+// reverse; the mask then takes $a2 and the gradQuads[index] arm loads cornerSxy once less (the two
+// missing instructions). Ruled out: presets (2.7.2 89.50, cdk 90.44), do/while barriers, a local
+// copy of pArg or pOt, chained y0/y1 and y2/y3 stores (87.74).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc22", func_800A4DB8);
 #else
