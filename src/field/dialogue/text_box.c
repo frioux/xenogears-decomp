@@ -4,6 +4,8 @@
 #include "field/actor.h"
 #include "field/script_vm.h"
 #include "field/text_box.h"
+#include "field/world.h"
+#include "field/state.h"
 
 // ActorData::faceId while the actor has no portrait face.
 #define FIELD_FACE_ID_NONE 0xFF
@@ -48,19 +50,10 @@ void FieldScriptVMHandlerWaitForTextBoxClose(void) {
     g_FieldScriptVMStopFlag = 1;
 }
 
-// The text box keeps a SystemString at _pad[0]. system.c owns its full layout;
-// this unit only needs the pending-text state bytes.
-typedef struct {
-    /* 0x00 */ undefined8 unk0[0x6C];
-    /* 0x6C */ u8 unk6C;
-    /* 0x6D */ undefined8 unk6D[0x17];
-    /* 0x84 */ s16 unk84;
-} FieldTextBoxString;
-
 extern int SystemStringGetUnk6B(FieldTextBoxString* pString);
 extern void SystemStringSetColor(FieldTextBoxString* pString, u8 red, u8 green, u8 blue);
 
-#define TEXT_BOX_STRING(index) ((FieldTextBoxString*)g_FieldTextBoxes[index]._pad)
+#define TEXT_BOX_STRING(index) (&g_FieldTextBoxes[index].string)
 
 // Script command: lay out the cursor columns of the text box from the script byte.
 void FieldScriptVMHandlerSetTextBoxCursorColumns(void) {
@@ -181,9 +174,6 @@ extern FieldPortraitSlot g_FieldPortraitSlots[3];
 // x, y, clutX, clutY of the first and then of the second.
 extern s16 D_800AEAE4[];
 extern FieldArchiveRequest D_800B00C8[];
-// The queue under a second name for the ArchiveStartStreamQueue call: with one name cse keeps the
-// base in a register and stores entry 0 through it, where retail forms each address by itself.
-extern FieldArchiveRequest D_800B00C8_queue[] __asm__("D_800B00C8");
 extern u8 D_800AE1E0[]; // the two archive entry indices of each portrait face
 extern u_long* D_800ADB10;
 extern u_long* D_800ADB14;
@@ -250,29 +240,30 @@ s32 func_8009C154(s32 faceId) {
     g_FieldPortraitSlots[g_FieldPortraitSlotCursor].state = 1;
     g_FieldPortraitSlots[g_FieldPortraitSlotCursor].hasSecondTexture = 0;
 
+    // i counts the queued files.
+    i = 0;
     entryIndex = D_800AE1E0[faceId * 2];
     entryIndex += 0x46;
-    D_800B00C8[0].archiveIndex = entryIndex;
+    D_800B00C8[i].archiveIndex = entryIndex;
     pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(entryIndex), 0);
     D_800ADB10 = pBuffer;
-    D_800B00C8[0].pBuffer = pBuffer;
+    D_800B00C8[i].pBuffer = pBuffer;
 
-    // i now counts the queued files.
-    i = 1;
+    i++;
     if (D_800AE1E0[faceId * 2 + 1] != D_800AE1E0[faceId * 2]) {
         g_FieldPortraitSlots[g_FieldPortraitSlotCursor].hasSecondTexture = 1;
         entryIndex = D_800AE1E0[faceId * 2 + 1];
         entryIndex += 0x46;
-        D_800B00C8[1].archiveIndex = entryIndex;
+        D_800B00C8[i].archiveIndex = entryIndex;
         pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(entryIndex), 0);
         D_800ADB14 = pBuffer;
-        D_800B00C8[1].pBuffer = pBuffer;
+        D_800B00C8[i].pBuffer = pBuffer;
         i = 2;
     }
 
     D_800B00C8[i].archiveIndex = 0;
     D_800B00C8[i].pBuffer = NULL;
-    ArchiveStartStreamQueue(D_800B00C8_queue, 0, 0);
+    ArchiveStartStreamQueue(D_800B00C8, 0, 0);
     return -1;
 }
 
@@ -281,11 +272,11 @@ int FieldTextBoxCheckPortraitIdAvailable(int targetId) {
     int i;
     
     for (i = 0; i < FIELD_TEXTBOX_COUNT; i++) {
-        if (g_FieldTextBoxes[i].visibility || g_FieldTextBoxes[i].portrait.shouldRenderPortrait != 1) {
+        if (g_FieldTextBoxes[i].visibility || g_FieldTextBoxes[i].shouldRenderPortrait != 1) {
             continue;
         }
         
-        if (g_FieldTextBoxes[i].portrait.portraitID == targetId) {
+        if (g_FieldTextBoxes[i].portraitID == targetId) {
             return -1;
         }
     }
@@ -549,10 +540,9 @@ textBoxOpen:
     g_FieldTextBoxes[foundIndex].status = 0;
     return -1;
 }
-extern u16 g_FieldTextBoxInUseMask[];
 
 void FieldTextBoxMarkInUse(int arg0) {
-    g_FieldTextBoxInUseMask[0] |= 1 << arg0;
+    g_FieldTextBoxInUseMask |= 1 << arg0;
 }
 // find_first_unused()?
 int FieldTextBoxFindCurrentActorTextBox(int* pTextBoxIndex) {

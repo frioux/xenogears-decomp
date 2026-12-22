@@ -6,22 +6,15 @@
 #include "field/camera.h"
 #include "field/script_vm.h"
 #include "field/text_box.h"
+#include "field/world.h"
+#include "field/state.h"
 
 extern s32 g_FieldEntryRoutineFinished; // Is current actor a 2D actor (0) maybe?
 extern s32 g_FieldCurActorIndex;
-// An array (or struct) member: the script-pointer store may change it, so retail keeps the two
-// stores in source order.
-extern s8 g_FieldPartyMoveStepRan[];
-extern s8 g_FieldPlayerWalkForced[];
-extern s32 g_FieldCameraSnapFrames[];
-extern s32 g_FieldSpriteUpdateIndex;
-extern s32 D_800B2364;
-extern s32 D_800B2368;
+extern s32 g_FieldSpriteUpdateIndex[MAX_PARTY_MEMBERS];
 extern u16 g_FieldCameraRelativeAngleLUT[];
 extern u16 g_FieldFacingAngleLUT[];
 extern s16 g_FieldCameraDirectionDelta[];
-extern s8 g_FieldPartyMoveInProgress[];
-extern s32 g_PlayerActorIndex;
 extern s32 g_FieldPartyActorSlots[];
 
 #define FIELD_WALK_STUCK_FRAME_LIMIT 65
@@ -43,19 +36,16 @@ extern s32 g_FieldPartyActorSlots[];
 #define FIELD_WALK_DIRECTION_NONE 0xFF
 
 
-// 99.39%, 1076 bytes, retail 1080. One instruction short, in case 2 only: retail has
-// 'lw s0,0x4C(v1); nop; lhu v0,0x1E(s0); lhu a0,0x1E(a1)', and we fill the load delay slot with the
-// current actor's lhu. Reading the current actor into pTailActor first gives retail's two symbol
-// loads ahead of that lw.
-// Ruled out: either operand order; the ranges, their sum, the actor index or the element pointer in
-// locals of any width; reusing x, radius, pActorData or pFieldActor; inline range helpers; the
-// other compilers; the permuter (it only swaps the operands). An empty do-while between the two
-// statements gives the missing instruction, but not the order (98.11%), and is a probe.
+// 99.81%, 1080 bytes = retail: every instruction is retail's; four differ in one register. In case 2 the g_FieldActors value
+// is a0 in retail (v0 here) and the current actor a1 (a2 here). Retail's nop after 'lw s0,0x4C(v1)'
+// is a scheduling barrier between the two assignments and the call, which one do-while(0) around the
+// pair gives. Lead: 'n = index; pFieldActor = g_FieldActors; pTargetActor = pFieldActor[n].pActorData;
+// pActorData = g_FieldScriptVMCurActor;' gives a0 and a1, but only while both locals are also assigned
+// elsewhere, and assigning them in the prologue changes the prologue. The permuter found nothing.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc12", func_80099AC0);
 #else
 int func_80099AC0(int arg0) {
-    FieldActor* pFieldActor;
     ActorData* pActorData;
     SpriteData* pSpriteData;
     ActorData* pTargetActor;
@@ -71,9 +61,8 @@ int func_80099AC0(int arg0) {
     int z = 0;
     int x = 0;
 
-    pFieldActor = g_FieldActors;
-    pActorData = pFieldActor[g_FieldCurActorIndex].pActorData;
-    pSpriteData = pFieldActor[g_FieldCurActorIndex].pSpriteData;
+    pActorData = g_FieldActors[g_FieldCurActorIndex].pActorData;
+    pSpriteData = g_FieldActors[g_FieldCurActorIndex].pSpriteData;
     if (pActorData->flags & 0x2000) {
         pSpriteData->moveSpeed = 0x8000000 / g_FieldScriptVMCurActor->moveSpeed;
     } else if (pSpriteData->moveSpeed == 0) {
@@ -93,8 +82,10 @@ int func_80099AC0(int arg0) {
         if (FieldScriptVMGetActorIndex(1) == ACTOR_ID_INVALID) {
             return 0;
         }
-        pTargetActor = g_FieldActors[FieldScriptVMGetActorIndex(1)].pActorData;
-        pTailActor = g_FieldScriptVMCurActor;
+        do {
+            pTargetActor = g_FieldActors[FieldScriptVMGetActorIndex(1)].pActorData;
+            pTailActor = g_FieldScriptVMCurActor;
+        } while (0);
         radius = FieldGetVec1Magnitude(pTargetActor->solidRange + pTailActor->solidRange);
         x = CONV_TO_GTE(pTargetActor->position.vx);
         z = CONV_TO_GTE(pTargetActor->position.vz);
@@ -126,21 +117,13 @@ int func_80099AC0(int arg0) {
     if (pTailActor->scripts[pTailActor->curScriptIndex].flags_0 == 0
         || magnitude + radius >= distance) {
         if (arg0 != 0) {
-            u_short angle;
-
             if (!(pTailActor->scriptFlags.flags & 0x8000)) {
-                angle = (u_short)pTailActor->rotation.vy | 0x8000;
+                pTailActor->rotation.vy = pTailActor->rotation.vx = (u_short)pTailActor->rotation.vy | 0x8000;
             } else {
-                angle = (u_short)pTailActor->lockedRotationY | 0x8000;
+                pTailActor->rotation.vy = pTailActor->rotation.vx = (u_short)pTailActor->lockedRotationY | 0x8000;
             }
-            pTailActor->rotation.vx = angle;
-            pTailActor->rotation.vy = angle;
         } else {
-            int angle;
-
-            angle = FieldGetVec2Angle(&delta);
-            g_FieldScriptVMCurActor->rotation.vx = angle;
-            g_FieldScriptVMCurActor->rotation.vy = angle;
+            g_FieldScriptVMCurActor->rotation.vy = g_FieldScriptVMCurActor->rotation.vx = FieldGetVec2Angle(&delta);
         }
 
         g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 = 0xFFFF;
@@ -157,8 +140,6 @@ int func_80099AC0(int arg0) {
     return -1;
 }
 #endif
-
-
 
 void FieldScriptVMWriteCurCharacterID(void) {
     FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(1), g_FieldScriptVMCurActor->characterId);
@@ -256,7 +237,7 @@ void FieldScriptSetCurActorRotationTowardActor(void) {
 void FieldScriptSetSceneScaleInterpolation(void) {
     g_Scene.sceneScaleFrames = SCRIPT_READ_U8_REL(3);
     if (g_Scene.sceneScaleFrames == 0) {
-        g_FieldCameraSnapFrames[0] += FIELD_CAMERA_SNAP_FRAME_COUNT;
+        g_FieldCameraSnapFrames += FIELD_CAMERA_SNAP_FRAME_COUNT;
         g_Scene.sceneScaleFrames++;
     }
     g_Scene.sceneScaleStep = -((g_Scene.sceneScale - FieldScriptVMGetArgument(1)) << 16) / g_Scene.sceneScaleFrames;
@@ -267,7 +248,7 @@ void FieldScriptSetSceneScaleInterpolation(void) {
 
 void FieldSceneStartDIPInterpolation(int start, int duration) {
     if (duration == 0) {
-        g_FieldCameraSnapFrames[0] = FIELD_CAMERA_SNAP_FRAME_COUNT;
+        g_FieldCameraSnapFrames = FIELD_CAMERA_SNAP_FRAME_COUNT;
         duration = 1;
     }
     g_Scene.sceneDIPStep = -((g_Scene.sceneDIP - start) << 16) / duration;
@@ -546,15 +527,13 @@ void FieldSceneStartScreenZInterpolation(s32 start, s32 duration) {
         g_Scene.sceneScrZFrames = duration;
         g_Scene.sceneScrZCurrent = g_Scene.sceneScrZ << 16;
     } else {
-        g_FieldCameraSnapFrames[0] += 2;
+        g_FieldCameraSnapFrames += 2;
         g_Scene.sceneScrZ = start;
         g_Scene.sceneScrZFrames = 0;
     }
     g_Scene.flags &= 0xDFFF;
 }
 
-typedef struct { s16 value; } FieldScriptGlobalS16;
-extern FieldScriptGlobalS16 g_FieldWalkAbortCount;
 
 long FieldGetVec1Magnitude(long);
 long FieldGetVec2Magnitude(long, long);
@@ -563,31 +542,27 @@ void func_8009E574(int, int);
 extern s32 g_FieldCurActorIndex;
 
 int FieldWalkPartyActorToPoint(int actorSlotId, int x, int z, int direction) {
-    FieldActor* pFieldActor;
     ActorData* pActor;
     SpriteData* pSpriteData;
     ActorData* pCurActor;
     IVEC3 delta;
     int prevActorIndex;
     int actorIndex;
-    int rotation;
     int walkRotation;
     int distance;
     int magnitude;
     int positionX;
     int positionZ;
-    int flagsMask;
 
     actorIndex = g_FieldPartyActorSlots[actorSlotId];
     if (actorIndex == ACTOR_ID_INVALID) {
         return 0;
     }
-    pFieldActor = (FieldActor*)(actorIndex * sizeof(FieldActor) + (u32)g_FieldActors);
-    if (pFieldActor->status & ACTOR_STATUS_INVISIBLE) {
+    if (g_FieldActors[actorIndex].status & ACTOR_STATUS_INVISIBLE) {
         return 0;
     }
-    pSpriteData = pFieldActor->pSpriteData;
-    pActor = pFieldActor->pActorData;
+    pSpriteData = g_FieldActors[actorIndex].pSpriteData;
+    pActor = g_FieldActors[actorIndex].pActorData;
     if (pSpriteData->moveSpeed == 0) {
         pSpriteData->moveSpeed = 0x4000000 / pActor->moveSpeed;
     }
@@ -599,35 +574,24 @@ int FieldWalkPartyActorToPoint(int actorSlotId, int x, int z, int direction) {
     delta.z = z - positionZ;
     distance = FieldGetVec2Magnitude(delta.x, delta.z);
     pActor->scriptFlags.flags |= 0x400000;
-    // The goto keeps retail's block layout: the arrival tail is the fall-through and
-    // the walking body sits out of line, jumping back to it.
-    if (magnitude < distance) {
-        goto walking;
-    }
-
-tail:
-    if (!(pActor->scriptFlags.flags & 0x8000)) {
-        if (direction == FIELD_WALK_DIRECTION_NONE) {
-            rotation = (u_short)pActor->rotation.vy | 0x8000;
+    if (magnitude >= distance) {
+arrived:
+        if (!(pActor->scriptFlags.flags & 0x8000)) {
+            if (direction == FIELD_WALK_DIRECTION_NONE) {
+                pActor->rotation.vy = pActor->rotation.vx = (u_short)pActor->rotation.vy | 0x8000;
+            } else {
+                pActor->rotation.vy = pActor->rotation.vx = g_FieldAngleToDirectionLUT[direction] | 0x8000;
+            }
         } else {
-            rotation = g_FieldAngleToDirectionLUT[direction] | 0x8000;
+            pActor->rotation.vy = pActor->rotation.vx = (u_short)pActor->lockedRotationY | 0x8000;
         }
-    } else {
-        rotation = (u_short)pActor->lockedRotationY | 0x8000;
+        pActor->position.vx = x << 16;
+        pActor->position.vz = z << 16;
+        pActor->stuckFrameCount = 0;
+        pActor->scriptFlags.flags &= ~0x02200800;
+        return 0;
     }
-    pActor->rotation.vx = rotation;
-    pActor->rotation.vy = rotation;
-    do {
-    // A local, not the literal: sched1 would otherwise float the first position
-    // shift above the mask's lui/ori and sink the return's move below the flags load.
-    flagsMask = ~0x02200800;
-    pActor->position.vx = x << 16;
-    pActor->position.vz = z << 16;
-    pActor->stuckFrameCount = 0;
-    pActor->scriptFlags.flags &= flagsMask;
-    return 0;
 
-walking:
     if (pActor->prevPosition.x == CONV_TO_GTE(pActor->position.vx)
         && pActor->prevPosition.y == CONV_TO_GTE(pActor->position.vy)
         && pActor->prevPosition.z == CONV_TO_GTE(pActor->position.vz)) {
@@ -638,35 +602,35 @@ walking:
     walkRotation = FieldGetVec2Angle(&delta);
     pActor->rotation.vx = walkRotation;
     pActor->rotation.vy = walkRotation;
-    if ((short)pActor->stuckFrameCount < FIELD_WALK_STUCK_FRAME_LIMIT
-        && g_FieldWalkAbortCount.value == 0) {
-        return -1;
+
+    // Stuck for too long: take the step that is left, then settle on the target
+    if ((short)pActor->stuckFrameCount >= FIELD_WALK_STUCK_FRAME_LIMIT || g_FieldWalkAbortCount != 0) {
+        pCurActor = g_FieldScriptVMCurActor;
+        prevActorIndex = g_FieldCurActorIndex;
+        g_FieldScriptVMCurActor = pActor;
+        g_FieldCurActorIndex = g_FieldPartyActorSlots[actorSlotId];
+        func_8009E574(x, z);
+        g_FieldScriptVMCurActor = pCurActor;
+        g_FieldCurActorIndex = prevActorIndex;
+        goto arrived;
     }
-    pCurActor = g_FieldScriptVMCurActor;
-    prevActorIndex = g_FieldCurActorIndex;
-    g_FieldScriptVMCurActor = pActor;
-    g_FieldCurActorIndex = g_FieldPartyActorSlots[actorSlotId];
-    func_8009E574(x, z);
-    g_FieldScriptVMCurActor = pCurActor;
-    g_FieldCurActorIndex = prevActorIndex;
-    } while (0);
-    goto tail;
+    return -1;
 }
 
 void FieldScriptVMSetFlag21CF(void) {
-    g_FieldPlayerWalkForced[0] = 1;
+    g_FieldPlayerWalkForced = 1;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
 void FieldScriptVMResetPartyMovement(void) {
     int i;
 
-    g_FieldPlayerWalkForced[0] = 0;
-    g_FieldPartyMoveInProgress[0] = 0;
-    D_800B2368 = 0;
-    D_800B2364 = 0;
-    g_FieldSpriteUpdateIndex = 0;
-    g_FieldPartyMoveStepRan[0] = 0;
+    g_FieldPlayerWalkForced = 0;
+    g_FieldPartyMoveInProgress = 0;
+    g_FieldSpriteUpdateIndex[2] = 0;
+    g_FieldSpriteUpdateIndex[1] = 0;
+    g_FieldSpriteUpdateIndex[0] = 0;
+    g_FieldPartyMoveStepRan = 0;
 
     for (i = 0; i < 32; i++) {
         func_80081C54(g_PlayerActorIndex);
@@ -693,11 +657,11 @@ void FieldScriptVMMovePartyToLeader(void) {
     g_FieldScriptVMStopFlag = 1;
     if (mask == 7) {
         g_FieldScriptVMCurActor->scriptInstructionPointer++;
-        g_FieldPartyMoveInProgress[0] = 0;
-        g_FieldWalkAbortCount.value = 0;
+        g_FieldPartyMoveInProgress = 0;
+        g_FieldWalkAbortCount = 0;
         FieldScriptVMResetActorHistory();
     } else {
-        g_FieldPartyMoveInProgress[0] = 1;
+        g_FieldPartyMoveInProgress = 1;
         g_FieldScriptVMCurActor->scriptInstructionPointer--;
     }
 }
@@ -705,10 +669,10 @@ void FieldScriptVMMovePartyToLeader(void) {
 void FieldScriptVMResetActorHistory(void) {
     int i;
 
-    D_800B2368 = 0;
-    D_800B2364 = 0;
-    g_FieldSpriteUpdateIndex = 0;
-    g_FieldPartyMoveStepRan[0] = 0;
+    g_FieldSpriteUpdateIndex[2] = 0;
+    g_FieldSpriteUpdateIndex[1] = 0;
+    g_FieldSpriteUpdateIndex[0] = 0;
+    g_FieldPartyMoveStepRan = 0;
 
     for (i = 0; i < 32; i++) {
         func_80081C54(g_PlayerActorIndex);
@@ -723,7 +687,7 @@ void FieldScriptVMMovePartyToTargets(void) {
 
     if (FieldScriptArgument1(1, SCRIPT_READ_U8_REL(0xD)) == 0x7FFF) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 0x14;
-        g_FieldPartyMoveStepRan[0] = 1;
+        g_FieldPartyMoveStepRan = 1;
 
         for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
             if (g_FieldPartyActorSlots[i] != ACTOR_ID_INVALID) {
@@ -758,14 +722,14 @@ void FieldScriptVMMovePartyToTargets(void) {
         }
         g_FieldScriptVMStopFlag = 1;
         if (mask == 7) {
-            g_FieldWalkAbortCount.value = 0;
+            g_FieldWalkAbortCount = 0;
             g_FieldScriptVMCurActor->scriptInstructionPointer += 0x14;
-            g_FieldPartyMoveInProgress[0] = 0;
+            g_FieldPartyMoveInProgress = 0;
         } else {
-            g_FieldPartyMoveInProgress[0] = 1;
+            g_FieldPartyMoveInProgress = 1;
             g_FieldScriptVMCurActor->scriptInstructionPointer--;
         }
-        g_FieldPartyMoveStepRan[0] = 1;
+        g_FieldPartyMoveStepRan = 1;
     }
 }
 
@@ -786,7 +750,7 @@ void FieldSceneStartSceneAngleInterpolation(int direction, int duration) {
     int cameraDirection = FieldGetCameraDirection() & 0xFFFF;
 
     if (duration == 0) {
-        g_FieldCameraSnapFrames[0] += FIELD_CAMERA_SNAP_FRAME_COUNT;
+        g_FieldCameraSnapFrames += FIELD_CAMERA_SNAP_FRAME_COUNT;
         duration = 1;
     }
     g_Scene.sceneAngleStep = (g_FieldCameraDirectionDelta[cameraDirection * NUM_8DIR_MOVEMENT_DIRECTIONS + direction] * 0x2000000) / duration;
@@ -796,7 +760,7 @@ void FieldSceneStartSceneAngleInterpolation(int direction, int duration) {
 
 void FieldSceneStartSceneAngleRotation(int direction, int duration) {
     if (duration == 0) {
-        g_FieldCameraSnapFrames[0] += FIELD_CAMERA_SNAP_FRAME_COUNT;
+        g_FieldCameraSnapFrames += FIELD_CAMERA_SNAP_FRAME_COUNT;
         duration = 1;
     }
     if (direction == 0) {

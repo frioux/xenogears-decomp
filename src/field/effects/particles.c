@@ -5,6 +5,7 @@
 #include "field/actor.h"
 #include "field/camera.h"
 #include "field/particles.h"
+#include "field/world.h"
 
 extern s32 g_FieldScreenImageStored;
 extern s32 g_FieldSystemMode;

@@ -31,7 +31,6 @@ typedef struct {
     /* 0xA */ s16 circleScale; // 0x1000 is 1.0 in 4.12; scales the scripted circle radius
 } FieldCameraState; // Size: 0xC
 
-extern CameraInterpolation g_CamInterpolation;
 
 
 #endif

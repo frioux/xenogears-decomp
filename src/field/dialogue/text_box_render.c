@@ -9,6 +9,8 @@
 #include "psyq/libetc.h"
 #include "psyq/libcd.h"
 #include "system/controller.h"
+#include "field/world.h"
+#include "field/state.h"
 
 // Frame counter shared by every text box: it cycles 0..4 and picks the frame
 // rect the cursor and the continue arrow are drawn with.
@@ -20,7 +22,6 @@ extern s16 D_800ADE9C[];
 #define TEXT_BOX_CURSOR_RECT 8
 #define TEXT_BOX_ARROW_RECT 13
 
-extern s16 g_FieldTextScaleDivisor;
 extern int SystemStringGetColumnOffset(void* pString);
 extern int SystemStringGetRowOffset(void* pString);
 
@@ -37,59 +38,6 @@ extern RECT g_FieldTextBoxDrawModeRects[];
 // Two render contexts of sixteen draw modes each.
 extern DR_MODE D_800B1DF4[2][0x10];
 extern int g_FieldTextBoxAllocationStates[4];
-
-// The text box's SystemString. system.c owns the full layout; this
-// unit seeds its number arguments, the string ref and the buffer it pushes.
-typedef struct {
-    /* 0x00 */ undefined8 unk0[0x10];
-    /* 0x10 */ u_short flags;
-    /* 0x12 */ undefined8 unk12[0x56];
-    /* 0x68 */ u_char unk68;
-    /* 0x69 */ undefined8 unk69[0x7];
-    /* 0x70 */ s32 args[4];
-    /* 0x80 */ s16 stringRef;
-    /* 0x82 */ s16 unk82;
-    /* 0x84 */ undefined8 unk84[0xC];
-    /* 0x90 */ void* pBuffer;
-} FieldTextBoxString;
-
-// The window of a text box: its rect, the backdrop and the ten border pieces per context
-typedef struct {
-    /* 0x000 */ RECT rect;
-    /* 0x008 */ undefined8 unk8[0x10];
-    /* 0x018 */ DR_MODE drawModes[2];
-    /* 0x030 */ TILE tiles[2];
-    /* 0x050 */ DR_MODE borderDrawModes[2][10];
-    /* 0x140 */ SPRT borders[2][10];
-} FieldTextBoxWindow; // Size: 0x2D0
-
-// FieldTextBox with its string and window as members, which is how retail addresses them.
-// The portrait's primitives are members of the box itself.
-typedef struct {
-    /* 0x000 */ DR_MODE drawModes[2];
-    /* 0x018 */ FieldTextBoxString string;
-    /* 0x0AC */ FieldTextBoxWindow window;
-    /* 0x37C */ FieldTextBoxCursor cursor;
-    /* 0x3C4 */ FieldTextBoxContinueArrow continueArrow;
-    /* 0x408 */ s16 windowOpenTimer;
-    /* 0x40A */ s16 continueArrowTimer;
-    /* 0x40C */ s16 flags;
-    /* 0x40E */ s16 visibility;
-    /* 0x410 */ u16 order;
-    /* 0x412 */ s16 unk412;
-    /* 0x414 */ s16 status;
-    /* 0x416 */ s16 ownerActorID;
-    /* 0x418 */ s16 talkingActorID;
-    /* 0x41C */ s32 positionOffsetX;
-    /* 0x420 */ s32 positionOffsetY;
-    /* 0x424 */ s32 positionOffsetDeltaX;
-    /* 0x428 */ s32 positionOffsetDeltaY;
-    /* 0x42C */ DR_MODE portraitDrawModes[2];
-    /* 0x444 */ POLY_FT4 portraitPolys[2];
-    /* 0x494 */ u8 shouldRenderPortrait;
-    /* 0x495 */ u8 portraitID;
-} FieldTextBoxLayout; // Size: 0x498
-extern FieldTextBoxLayout g_FieldTextBoxLayouts[] __asm__("g_FieldTextBoxes");
 
 // Cursor up/down input for the text box holding the top message; moves the
 // cursor within maxPosition and forwards the line offset to the string.
@@ -109,10 +57,10 @@ void FieldTextBoxUpdateCursorInput(int index, u_long* pOt, int ctx) {
                         g_FieldTextBoxes[index].cursor.curPosition = g_FieldTextBoxes[index].cursor.maxPosition - 1;
                     }
                 }
-                SystemStringSetLineOffset(&g_FieldTextBoxes[index]._pad[0],
+                SystemStringSetLineOffset(&g_FieldTextBoxes[index].string,
                     g_FieldTextBoxes[index].cursor.curPosition + g_FieldTextBoxes[index].cursor.startPosition);
             } else {
-                SystemStringClearLineOffset(&g_FieldTextBoxes[index]._pad[0]);
+                SystemStringClearLineOffset(&g_FieldTextBoxes[index].string);
             }
         }
     }
@@ -153,17 +101,11 @@ void FieldTextBoxInitialize(void) {
     }
 }
 
-
-
-
-
-
-// _pad[0x4A] is possibly a RECT?
 void FieldTextBoxSetRect(int index, int arg1, int arg2, int arg3, s32 arg4) {
-    g_FieldTextBoxes[index]._pad[0x4A] = arg1;
-    g_FieldTextBoxes[index]._pad[0x4B] = arg2;
-    g_FieldTextBoxes[index]._pad[0x4C] = arg3;
-    g_FieldTextBoxes[index]._pad[0x4D] = arg4;
+    g_FieldTextBoxes[index].window.rect.x = arg1;
+    g_FieldTextBoxes[index].window.rect.y = arg2;
+    g_FieldTextBoxes[index].window.rect.w = arg3;
+    g_FieldTextBoxes[index].window.rect.h = arg4;
 }
 
 // Place a portrait quad: x - 1 and x + width when facing right, mirrored when
@@ -205,21 +147,21 @@ void func_8007E1C0(u_long* pOt, int ctx, int index) {
     RECT rect;
     int i;
 
-    if (g_FieldTextBoxLayouts[index].visibility != 0) {
+    if (g_FieldTextBoxes[index].visibility != 0) {
         return;
     }
 
-    x = g_FieldTextBoxLayouts[index].window.rect.x;
-    y = g_FieldTextBoxLayouts[index].window.rect.y;
-    w = g_FieldTextBoxLayouts[index].window.rect.w;
-    h = g_FieldTextBoxLayouts[index].window.rect.h;
+    x = g_FieldTextBoxes[index].window.rect.x;
+    y = g_FieldTextBoxes[index].window.rect.y;
+    w = g_FieldTextBoxes[index].window.rect.w;
+    h = g_FieldTextBoxes[index].window.rect.h;
 
     // While the window opens it grows out of the middle of its rect and the two
     // position offsets slide it the rest of the way.
-    if (g_FieldTextBoxLayouts[index].windowOpenTimer != 0) {
+    if (g_FieldTextBoxes[index].windowOpenTimer != 0) {
         scale = g_FieldTextScaleDivisor;
-        shrink = (((s16)w << 16) / (scale * 2)) * (scale - g_FieldTextBoxLayouts[index].windowOpenTimer);
-        shrinkH = (((s16)h << 16) / (scale * 2)) * (scale - g_FieldTextBoxLayouts[index].windowOpenTimer);
+        shrink = (((s16)w << 16) / (scale * 2)) * (scale - g_FieldTextBoxes[index].windowOpenTimer);
+        shrinkH = (((s16)h << 16) / (scale * 2)) * (scale - g_FieldTextBoxes[index].windowOpenTimer);
         x = x + w / 2 - (shrink >> 16);
         y = y + h / 2 - (shrinkH >> 16);
         w = (shrink * 2) >> 16;
@@ -232,70 +174,70 @@ void func_8007E1C0(u_long* pOt, int ctx, int index) {
             y -= (16 - h) / 2;
             h = 16;
         }
-        g_FieldTextBoxLayouts[index].positionOffsetX += g_FieldTextBoxLayouts[index].positionOffsetDeltaX;
-        g_FieldTextBoxLayouts[index].positionOffsetY += g_FieldTextBoxLayouts[index].positionOffsetDeltaY;
-        x += g_FieldTextBoxLayouts[index].positionOffsetX >> 16;
-        y += g_FieldTextBoxLayouts[index].positionOffsetY >> 16;
+        g_FieldTextBoxes[index].positionOffsetX += g_FieldTextBoxes[index].positionOffsetDeltaX;
+        g_FieldTextBoxes[index].positionOffsetY += g_FieldTextBoxes[index].positionOffsetDeltaY;
+        x += g_FieldTextBoxes[index].positionOffsetX >> 16;
+        y += g_FieldTextBoxes[index].positionOffsetY >> 16;
     }
 
     // The continue arrow is drawn only in a fully open top window that is not
     // waiting on the cursor; the timer is the frame delay before it appears.
-    if (g_FieldTextBoxLayouts[index].continueArrow.visibility == 0 &&
-        g_FieldTextBoxLayouts[index].order == 0 &&
-        g_FieldTextBoxLayouts[index].windowOpenTimer == 0 &&
-        !(g_FieldTextBoxLayouts[index].flags & 0x40) &&
-        g_FieldTextBoxLayouts[index].cursor.visibility != 0) {
-        if (g_FieldTextBoxLayouts[index].continueArrowTimer == 0) {
-            colOffset = SystemStringGetColumnOffset(&g_FieldTextBoxLayouts[index].string);
-            rowOffset = SystemStringGetRowOffset(&g_FieldTextBoxLayouts[index].string);
+    if (g_FieldTextBoxes[index].continueArrow.visibility == 0 &&
+        g_FieldTextBoxes[index].order == 0 &&
+        g_FieldTextBoxes[index].windowOpenTimer == 0 &&
+        !(g_FieldTextBoxes[index].flags & 0x40) &&
+        g_FieldTextBoxes[index].cursor.visibility != 0) {
+        if (g_FieldTextBoxes[index].continueArrowTimer == 0) {
+            colOffset = SystemStringGetColumnOffset(&g_FieldTextBoxes[index].string);
+            rowOffset = SystemStringGetRowOffset(&g_FieldTextBoxes[index].string);
             rect.x = D_800ADE9C[(TEXT_BOX_ARROW_RECT + g_FieldTextBoxFrameIndex) * 4];
             rect.y = D_800ADE9C[(TEXT_BOX_ARROW_RECT + g_FieldTextBoxFrameIndex) * 4 + 1];
             rect.w = D_800ADE9C[(TEXT_BOX_ARROW_RECT + g_FieldTextBoxFrameIndex) * 4 + 2];
             rect.h = D_800ADE9C[(TEXT_BOX_ARROW_RECT + g_FieldTextBoxFrameIndex) * 4 + 3];
-            SetDrawMode(&g_FieldTextBoxLayouts[index].continueArrow.drawModes[ctx], NULL, 0,
+            SetDrawMode(&g_FieldTextBoxes[index].continueArrow.drawModes[ctx], NULL, 0,
                         GetTPage(0, 0, 0x298, 0x1C0), &rect);
-            g_FieldTextBoxLayouts[index].continueArrow.sprites[ctx].x0 = colOffset;
-            g_FieldTextBoxLayouts[index].continueArrow.sprites[ctx].y0 = rowOffset + 4;
-            addPrim(pOt, (u_long*)&g_FieldTextBoxLayouts[index].continueArrow.sprites[ctx]);
-            addPrim(pOt, (u_long*)&g_FieldTextBoxLayouts[index].continueArrow.drawModes[ctx]);
+            g_FieldTextBoxes[index].continueArrow.sprites[ctx].x0 = colOffset;
+            g_FieldTextBoxes[index].continueArrow.sprites[ctx].y0 = rowOffset + 4;
+            addPrim(pOt, (u_long*)&g_FieldTextBoxes[index].continueArrow.sprites[ctx]);
+            addPrim(pOt, (u_long*)&g_FieldTextBoxes[index].continueArrow.drawModes[ctx]);
         } else {
-            g_FieldTextBoxLayouts[index].continueArrowTimer--;
+            g_FieldTextBoxes[index].continueArrowTimer--;
         }
     } else {
-        g_FieldTextBoxLayouts[index].continueArrowTimer = 2;
+        g_FieldTextBoxes[index].continueArrowTimer = 2;
     }
 
     // The window frame is eight sprites: four corners and the four edges
     // stretched between them.
     pieceHeight = h - 0x12;
 
-    g_FieldTextBoxLayouts[index].window.borders[ctx][0].x0 = x - 8;
-    g_FieldTextBoxLayouts[index].window.borders[ctx][0].y0 = y - 7;
-    g_FieldTextBoxLayouts[index].window.borders[ctx][2].x0 = x + w - 8;
-    g_FieldTextBoxLayouts[index].window.borders[ctx][2].y0 = y - 7;
-    g_FieldTextBoxLayouts[index].window.borders[ctx][4].x0 = x - 8;
-    g_FieldTextBoxLayouts[index].window.borders[ctx][4].y0 = y + h - 9;
-    g_FieldTextBoxLayouts[index].window.borders[ctx][6].x0 = x + w - 8;
-    g_FieldTextBoxLayouts[index].window.borders[ctx][6].y0 = y + h - 9;
-    g_FieldTextBoxLayouts[index].window.borders[ctx][3].x0 = x - 8;
-    g_FieldTextBoxLayouts[index].window.borders[ctx][3].y0 = y + 9;
-    g_FieldTextBoxLayouts[index].window.borders[ctx][1].x0 = x + w - 8;
-    g_FieldTextBoxLayouts[index].window.borders[ctx][1].y0 = y + 9;
+    g_FieldTextBoxes[index].window.borders[ctx][0].x0 = x - 8;
+    g_FieldTextBoxes[index].window.borders[ctx][0].y0 = y - 7;
+    g_FieldTextBoxes[index].window.borders[ctx][2].x0 = x + w - 8;
+    g_FieldTextBoxes[index].window.borders[ctx][2].y0 = y - 7;
+    g_FieldTextBoxes[index].window.borders[ctx][4].x0 = x - 8;
+    g_FieldTextBoxes[index].window.borders[ctx][4].y0 = y + h - 9;
+    g_FieldTextBoxes[index].window.borders[ctx][6].x0 = x + w - 8;
+    g_FieldTextBoxes[index].window.borders[ctx][6].y0 = y + h - 9;
+    g_FieldTextBoxes[index].window.borders[ctx][3].x0 = x - 8;
+    g_FieldTextBoxes[index].window.borders[ctx][3].y0 = y + 9;
+    g_FieldTextBoxes[index].window.borders[ctx][1].x0 = x + w - 8;
+    g_FieldTextBoxes[index].window.borders[ctx][1].y0 = y + 9;
     if (pieceHeight < 0) {
         pieceHeight = 0;
     }
-    g_FieldTextBoxLayouts[index].window.borders[ctx][3].h = pieceHeight;
-    g_FieldTextBoxLayouts[index].window.borders[ctx][1].h = pieceHeight;
-    g_FieldTextBoxLayouts[index].window.borders[ctx][5].x0 = x + 8;
-    g_FieldTextBoxLayouts[index].window.borders[ctx][5].y0 = y - 7;
-    g_FieldTextBoxLayouts[index].window.borders[ctx][5].w = w - 0x10;
-    g_FieldTextBoxLayouts[index].window.borders[ctx][7].x0 = x + 8;
-    g_FieldTextBoxLayouts[index].window.borders[ctx][7].y0 = y + h - 9;
-    g_FieldTextBoxLayouts[index].window.borders[ctx][7].w = w - 0x10;
-    if (!(g_FieldTextBoxLayouts[index].flags & 0x40)) {
+    g_FieldTextBoxes[index].window.borders[ctx][3].h = pieceHeight;
+    g_FieldTextBoxes[index].window.borders[ctx][1].h = pieceHeight;
+    g_FieldTextBoxes[index].window.borders[ctx][5].x0 = x + 8;
+    g_FieldTextBoxes[index].window.borders[ctx][5].y0 = y - 7;
+    g_FieldTextBoxes[index].window.borders[ctx][5].w = w - 0x10;
+    g_FieldTextBoxes[index].window.borders[ctx][7].x0 = x + 8;
+    g_FieldTextBoxes[index].window.borders[ctx][7].y0 = y + h - 9;
+    g_FieldTextBoxes[index].window.borders[ctx][7].w = w - 0x10;
+    if (!(g_FieldTextBoxes[index].flags & 0x40)) {
         for (i = 0; i < 8; i++) {
-            addPrim(pOt, (u_long*)&g_FieldTextBoxLayouts[index].window.borders[ctx][i]);
-            addPrim(pOt, (u_long*)&g_FieldTextBoxLayouts[index].window.borderDrawModes[ctx][i]);
+            addPrim(pOt, (u_long*)&g_FieldTextBoxes[index].window.borders[ctx][i]);
+            addPrim(pOt, (u_long*)&g_FieldTextBoxes[index].window.borderDrawModes[ctx][i]);
         }
     }
 
@@ -309,63 +251,50 @@ void func_8007E1C0(u_long* pOt, int ctx, int index) {
     }
     portraitX = x + 4;
     portraitY = y + 4;
-    if (g_FieldTextBoxLayouts[index].flags & 0x20) {
+    if (g_FieldTextBoxes[index].flags & 0x20) {
         portraitX = x + w - portraitWidth - 4;
     }
-    FieldTextBoxSetPortraitQuad(&g_FieldTextBoxLayouts[index].portraitPolys[ctx], portraitX, portraitY,
+    FieldTextBoxSetPortraitQuad(&g_FieldTextBoxes[index].portraitPolys[ctx], portraitX, portraitY,
                                portraitWidth, portraitHeight,
-                               g_FieldTextBoxLayouts[index].flags & 0x20);
-    if (g_FieldTextBoxLayouts[index].shouldRenderPortrait == 1) {
-        addPrim(pOt, (u_long*)&g_FieldTextBoxLayouts[index].portraitPolys[ctx]);
-        addPrim(pOt, (u_long*)&g_FieldTextBoxLayouts[index].portraitDrawModes[ctx]);
+                               g_FieldTextBoxes[index].flags & 0x20);
+    if (g_FieldTextBoxes[index].shouldRenderPortrait == 1) {
+        addPrim(pOt, (u_long*)&g_FieldTextBoxes[index].portraitPolys[ctx]);
+        addPrim(pOt, (u_long*)&g_FieldTextBoxes[index].portraitDrawModes[ctx]);
     }
 
     // The cursor sits inset from the window's left edge, or further in when a
     // portrait takes that side, and follows the current line down the box.
-    if (g_FieldTextBoxLayouts[index].cursor.visibility == 0 &&
-        g_FieldTextBoxLayouts[index].order == 0 &&
-        g_FieldTextBoxLayouts[index].windowOpenTimer == 0) {
-        if (g_FieldTextBoxLayouts[index].shouldRenderPortrait == 1 &&
-            !(g_FieldTextBoxLayouts[index].flags & 0x20)) {
-            g_FieldTextBoxLayouts[index].cursor.sprites[ctx].x0 = x + 0x5A;
+    if (g_FieldTextBoxes[index].cursor.visibility == 0 &&
+        g_FieldTextBoxes[index].order == 0 &&
+        g_FieldTextBoxes[index].windowOpenTimer == 0) {
+        if (g_FieldTextBoxes[index].shouldRenderPortrait == 1 &&
+            !(g_FieldTextBoxes[index].flags & 0x20)) {
+            g_FieldTextBoxes[index].cursor.sprites[ctx].x0 = x + 0x5A;
         } else {
-            g_FieldTextBoxLayouts[index].cursor.sprites[ctx].x0 = x + 0x16;
+            g_FieldTextBoxes[index].cursor.sprites[ctx].x0 = x + 0x16;
         }
-        g_FieldTextBoxLayouts[index].cursor.sprites[ctx].y0 =
-            (g_FieldTextBoxLayouts[index].cursor.curPosition +
-             g_FieldTextBoxLayouts[index].cursor.startPosition) * 14 + y + 8;
+        g_FieldTextBoxes[index].cursor.sprites[ctx].y0 =
+            (g_FieldTextBoxes[index].cursor.curPosition +
+             g_FieldTextBoxes[index].cursor.startPosition) * 14 + y + 8;
         rect.x = D_800ADE9C[(TEXT_BOX_CURSOR_RECT + g_FieldTextBoxFrameIndex) * 4];
         rect.y = D_800ADE9C[(TEXT_BOX_CURSOR_RECT + g_FieldTextBoxFrameIndex) * 4 + 1];
         rect.w = D_800ADE9C[(TEXT_BOX_CURSOR_RECT + g_FieldTextBoxFrameIndex) * 4 + 2];
         rect.h = D_800ADE9C[(TEXT_BOX_CURSOR_RECT + g_FieldTextBoxFrameIndex) * 4 + 3];
-        SetDrawMode(&g_FieldTextBoxLayouts[index].cursor.drawModes[ctx], NULL, 0,
+        SetDrawMode(&g_FieldTextBoxes[index].cursor.drawModes[ctx], NULL, 0,
                     GetTPage(0, 0, 0x288, 0x1C0), &rect);
-        addPrim(pOt, (u_long*)&g_FieldTextBoxLayouts[index].cursor.sprites[ctx]);
-        addPrim(pOt, (u_long*)&g_FieldTextBoxLayouts[index].cursor.drawModes[ctx]);
+        addPrim(pOt, (u_long*)&g_FieldTextBoxes[index].cursor.sprites[ctx]);
+        addPrim(pOt, (u_long*)&g_FieldTextBoxes[index].cursor.drawModes[ctx]);
     }
 
-    g_FieldTextBoxLayouts[index].window.tiles[ctx].x0 = x;
-    g_FieldTextBoxLayouts[index].window.tiles[ctx].y0 = y + 1;
-    g_FieldTextBoxLayouts[index].window.tiles[ctx].w = w;
-    g_FieldTextBoxLayouts[index].window.tiles[ctx].h = h - 2;
-    if (!(g_FieldTextBoxLayouts[index].flags & 0x40)) {
-        addPrim(pOt, (u_long*)&g_FieldTextBoxLayouts[index].window.tiles[ctx]);
-        addPrim(pOt, (u_long*)&g_FieldTextBoxLayouts[index].window.drawModes[ctx]);
+    g_FieldTextBoxes[index].window.tiles[ctx].x0 = x;
+    g_FieldTextBoxes[index].window.tiles[ctx].y0 = y + 1;
+    g_FieldTextBoxes[index].window.tiles[ctx].w = w;
+    g_FieldTextBoxes[index].window.tiles[ctx].h = h - 2;
+    if (!(g_FieldTextBoxes[index].flags & 0x40)) {
+        addPrim(pOt, (u_long*)&g_FieldTextBoxes[index].window.tiles[ctx]);
+        addPrim(pOt, (u_long*)&g_FieldTextBoxes[index].window.drawModes[ctx]);
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 extern u8 g_SystemBackdropColor;
 extern u8 D_800594D5;
@@ -375,49 +304,49 @@ void FieldTextBoxInitializePrimitives(int index) {
     int i;
 
     // Background
-    SetDrawMode(&g_FieldTextBoxLayouts[index].window.drawModes[0], NULL, 0, GetTPage(0, 2, 0x280, 0x1F0), NULL);
-    SetDrawMode(&g_FieldTextBoxLayouts[index].window.drawModes[1], NULL, 0, GetTPage(0, 2, 0x280, 0x1F0), NULL);
-    SetTile(&g_FieldTextBoxLayouts[index].window.tiles[0]);
-    setRGB0(&g_FieldTextBoxLayouts[index].window.tiles[0], g_SystemBackdropColor, D_800594D5, D_800594D6);
-    SetSemiTrans(&g_FieldTextBoxLayouts[index].window.tiles[0], 1);
-    g_FieldTextBoxLayouts[index].window.tiles[1] = g_FieldTextBoxLayouts[index].window.tiles[0];
+    SetDrawMode(&g_FieldTextBoxes[index].window.drawModes[0], NULL, 0, GetTPage(0, 2, 0x280, 0x1F0), NULL);
+    SetDrawMode(&g_FieldTextBoxes[index].window.drawModes[1], NULL, 0, GetTPage(0, 2, 0x280, 0x1F0), NULL);
+    SetTile(&g_FieldTextBoxes[index].window.tiles[0]);
+    setRGB0(&g_FieldTextBoxes[index].window.tiles[0], g_SystemBackdropColor, D_800594D5, D_800594D6);
+    SetSemiTrans(&g_FieldTextBoxes[index].window.tiles[0], 1);
+    g_FieldTextBoxes[index].window.tiles[1] = g_FieldTextBoxes[index].window.tiles[0];
 
     // Continue arrow
     rect.x = D_800ADE9C[TEXT_BOX_ARROW_RECT * 4];
     rect.y = D_800ADE9C[TEXT_BOX_ARROW_RECT * 4 + 1];
     rect.w = D_800ADE9C[TEXT_BOX_ARROW_RECT * 4 + 2];
     rect.h = D_800ADE9C[TEXT_BOX_ARROW_RECT * 4 + 3];
-    SetDrawMode(&g_FieldTextBoxLayouts[index].continueArrow.drawModes[0], NULL, 0, GetTPage(0, 0, 0x298, 0x1C0), &rect);
-    SetDrawMode(&g_FieldTextBoxLayouts[index].continueArrow.drawModes[1], NULL, 0, GetTPage(0, 0, 0x298, 0x1C0), &rect);
-    SetSprt(&g_FieldTextBoxLayouts[index].continueArrow.sprites[0]);
-    setRGB0(&g_FieldTextBoxLayouts[index].continueArrow.sprites[0], 0x80, 0x80, 0x80);
-    g_FieldTextBoxLayouts[index].continueArrow.sprites[0].clut = GetClut(0x100, 0xF6);
-    g_FieldTextBoxLayouts[index].continueArrow.sprites[0].u0 = 0x80;
-    g_FieldTextBoxLayouts[index].continueArrow.sprites[0].v0 = 0xC0;
-    g_FieldTextBoxLayouts[index].continueArrow.sprites[0].w = 0xC;
-    g_FieldTextBoxLayouts[index].continueArrow.sprites[0].h = 0x8;
-    g_FieldTextBoxLayouts[index].continueArrow.sprites[0].x0 = 0;
-    g_FieldTextBoxLayouts[index].continueArrow.sprites[0].y0 = 0;
-    g_FieldTextBoxLayouts[index].continueArrow.sprites[1] = g_FieldTextBoxLayouts[index].continueArrow.sprites[0];
+    SetDrawMode(&g_FieldTextBoxes[index].continueArrow.drawModes[0], NULL, 0, GetTPage(0, 0, 0x298, 0x1C0), &rect);
+    SetDrawMode(&g_FieldTextBoxes[index].continueArrow.drawModes[1], NULL, 0, GetTPage(0, 0, 0x298, 0x1C0), &rect);
+    SetSprt(&g_FieldTextBoxes[index].continueArrow.sprites[0]);
+    setRGB0(&g_FieldTextBoxes[index].continueArrow.sprites[0], 0x80, 0x80, 0x80);
+    g_FieldTextBoxes[index].continueArrow.sprites[0].clut = GetClut(0x100, 0xF6);
+    g_FieldTextBoxes[index].continueArrow.sprites[0].u0 = 0x80;
+    g_FieldTextBoxes[index].continueArrow.sprites[0].v0 = 0xC0;
+    g_FieldTextBoxes[index].continueArrow.sprites[0].w = 0xC;
+    g_FieldTextBoxes[index].continueArrow.sprites[0].h = 0x8;
+    g_FieldTextBoxes[index].continueArrow.sprites[0].x0 = 0;
+    g_FieldTextBoxes[index].continueArrow.sprites[0].y0 = 0;
+    g_FieldTextBoxes[index].continueArrow.sprites[1] = g_FieldTextBoxes[index].continueArrow.sprites[0];
 
     // Cursor
     rect.x = D_800ADE9C[TEXT_BOX_CURSOR_RECT * 4];
     rect.y = D_800ADE9C[TEXT_BOX_CURSOR_RECT * 4 + 1];
     rect.w = D_800ADE9C[TEXT_BOX_CURSOR_RECT * 4 + 2];
     rect.h = D_800ADE9C[TEXT_BOX_CURSOR_RECT * 4 + 3];
-    SetDrawMode(&g_FieldTextBoxLayouts[index].cursor.drawModes[0], NULL, 0, GetTPage(0, 0, 0x288, 0x1C0), &rect);
-    SetDrawMode(&g_FieldTextBoxLayouts[index].cursor.drawModes[1], NULL, 0, GetTPage(0, 0, 0x288, 0x1C0), &rect);
-    SetSprt(&g_FieldTextBoxLayouts[index].cursor.sprites[0]);
-    setRGB0(&g_FieldTextBoxLayouts[index].cursor.sprites[0], 0x80, 0x80, 0x80);
-    g_FieldTextBoxLayouts[index].cursor.sprites[0].clut = GetClut(0x100, 0xF6);
-    g_FieldTextBoxLayouts[index].cursor.sprites[0].u0 = 0x80;
-    g_FieldTextBoxLayouts[index].cursor.sprites[0].v0 = 0xC0;
-    g_FieldTextBoxLayouts[index].cursor.sprites[0].w = 0x8;
-    g_FieldTextBoxLayouts[index].cursor.sprites[0].h = 0xC;
-    g_FieldTextBoxLayouts[index].cursor.sprites[0].x0 = 0;
-    g_FieldTextBoxLayouts[index].cursor.sprites[0].y0 = 0;
-    g_FieldTextBoxLayouts[index].cursor.sprites[1] = g_FieldTextBoxLayouts[index].cursor.sprites[0];
-    g_FieldTextBoxLayouts[index].continueArrowTimer = 2;
+    SetDrawMode(&g_FieldTextBoxes[index].cursor.drawModes[0], NULL, 0, GetTPage(0, 0, 0x288, 0x1C0), &rect);
+    SetDrawMode(&g_FieldTextBoxes[index].cursor.drawModes[1], NULL, 0, GetTPage(0, 0, 0x288, 0x1C0), &rect);
+    SetSprt(&g_FieldTextBoxes[index].cursor.sprites[0]);
+    setRGB0(&g_FieldTextBoxes[index].cursor.sprites[0], 0x80, 0x80, 0x80);
+    g_FieldTextBoxes[index].cursor.sprites[0].clut = GetClut(0x100, 0xF6);
+    g_FieldTextBoxes[index].cursor.sprites[0].u0 = 0x80;
+    g_FieldTextBoxes[index].cursor.sprites[0].v0 = 0xC0;
+    g_FieldTextBoxes[index].cursor.sprites[0].w = 0x8;
+    g_FieldTextBoxes[index].cursor.sprites[0].h = 0xC;
+    g_FieldTextBoxes[index].cursor.sprites[0].x0 = 0;
+    g_FieldTextBoxes[index].cursor.sprites[0].y0 = 0;
+    g_FieldTextBoxes[index].cursor.sprites[1] = g_FieldTextBoxes[index].cursor.sprites[0];
+    g_FieldTextBoxes[index].continueArrowTimer = 2;
 
     // Borders
     for (i = 0; i < 8; i++) {
@@ -425,19 +354,19 @@ void FieldTextBoxInitializePrimitives(int index) {
         rect.y = D_800ADE9C[i * 4 + 1];
         rect.w = D_800ADE9C[i * 4 + 2];
         rect.h = D_800ADE9C[i * 4 + 3];
-        SetDrawMode(&g_FieldTextBoxLayouts[index].window.borderDrawModes[0][i], NULL, 0, GetTPage(0, 2, 0x280, 0x1F0), &rect);
-        SetDrawMode(&g_FieldTextBoxLayouts[index].window.borderDrawModes[1][i], NULL, 0, GetTPage(0, 2, 0x280, 0x1F0), &rect);
-        SetSprt(&g_FieldTextBoxLayouts[index].window.borders[0][i]);
-        setRGB0(&g_FieldTextBoxLayouts[index].window.borders[0][i], 0x80, 0x80, 0x80);
-        g_FieldTextBoxLayouts[index].window.borders[0][i].clut = GetClut(0x100, 0xF4);
-        SetSemiTrans(&g_FieldTextBoxLayouts[index].window.borders[0][i], 1);
-        g_FieldTextBoxLayouts[index].window.borders[0][i].u0 = 0x80;
-        g_FieldTextBoxLayouts[index].window.borders[0][i].v0 = 0xC0;
-        g_FieldTextBoxLayouts[index].window.borders[0][i].w = D_800ADE9C[i * 4 + 2];
-        g_FieldTextBoxLayouts[index].window.borders[0][i].h = D_800ADE9C[i * 4 + 3];
-        g_FieldTextBoxLayouts[index].window.borders[0][i].x0 = 0;
-        g_FieldTextBoxLayouts[index].window.borders[0][i].y0 = 0;
-        *(g_FieldTextBoxLayouts[index].window.borders[1] + i) = *(g_FieldTextBoxLayouts[index].window.borders[0] + i);
+        SetDrawMode(&g_FieldTextBoxes[index].window.borderDrawModes[0][i], NULL, 0, GetTPage(0, 2, 0x280, 0x1F0), &rect);
+        SetDrawMode(&g_FieldTextBoxes[index].window.borderDrawModes[1][i], NULL, 0, GetTPage(0, 2, 0x280, 0x1F0), &rect);
+        SetSprt(&g_FieldTextBoxes[index].window.borders[0][i]);
+        setRGB0(&g_FieldTextBoxes[index].window.borders[0][i], 0x80, 0x80, 0x80);
+        g_FieldTextBoxes[index].window.borders[0][i].clut = GetClut(0x100, 0xF4);
+        SetSemiTrans(&g_FieldTextBoxes[index].window.borders[0][i], 1);
+        g_FieldTextBoxes[index].window.borders[0][i].u0 = 0x80;
+        g_FieldTextBoxes[index].window.borders[0][i].v0 = 0xC0;
+        g_FieldTextBoxes[index].window.borders[0][i].w = D_800ADE9C[i * 4 + 2];
+        g_FieldTextBoxes[index].window.borders[0][i].h = D_800ADE9C[i * 4 + 3];
+        g_FieldTextBoxes[index].window.borders[0][i].x0 = 0;
+        g_FieldTextBoxes[index].window.borders[0][i].y0 = 0;
+        *(g_FieldTextBoxes[index].window.borders[1] + i) = *(g_FieldTextBoxes[index].window.borders[0] + i);
     }
 
     // Portrait
@@ -445,41 +374,14 @@ void FieldTextBoxInitializePrimitives(int index) {
     rect.x = 0;
     rect.h = 0xFF;
     rect.w = 0xFF;
-    SetDrawMode(&g_FieldTextBoxLayouts[index].portraitDrawModes[0], NULL, 0, GetTPage(1, 0, 0x2C0, 0x100), &rect);
-    SetDrawMode(&g_FieldTextBoxLayouts[index].portraitDrawModes[1], NULL, 0, GetTPage(1, 0, 0x2C0, 0x100), &rect);
-    SetPolyFT4(&g_FieldTextBoxLayouts[index].portraitPolys[0]);
-    setRGB0(&g_FieldTextBoxLayouts[index].portraitPolys[0], 0x80, 0x80, 0x80);
-    g_FieldTextBoxLayouts[index].portraitPolys[0].clut = GetClut(0, 0xE0);
-    g_FieldTextBoxLayouts[index].portraitPolys[0].tpage = GetTPage(1, 0, 0x2C0, 0x100);
-    g_FieldTextBoxLayouts[index].portraitPolys[1] = g_FieldTextBoxLayouts[index].portraitPolys[0];
+    SetDrawMode(&g_FieldTextBoxes[index].portraitDrawModes[0], NULL, 0, GetTPage(1, 0, 0x2C0, 0x100), &rect);
+    SetDrawMode(&g_FieldTextBoxes[index].portraitDrawModes[1], NULL, 0, GetTPage(1, 0, 0x2C0, 0x100), &rect);
+    SetPolyFT4(&g_FieldTextBoxes[index].portraitPolys[0]);
+    setRGB0(&g_FieldTextBoxes[index].portraitPolys[0], 0x80, 0x80, 0x80);
+    g_FieldTextBoxes[index].portraitPolys[0].clut = GetClut(0, 0xE0);
+    g_FieldTextBoxes[index].portraitPolys[0].tpage = GetTPage(1, 0, 0x2C0, 0x100);
+    g_FieldTextBoxes[index].portraitPolys[1] = g_FieldTextBoxes[index].portraitPolys[0];
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 // Each portrait is a 0x40 x 0x40 tile of the portrait texture; g_FieldTextBoxPortraitUVs holds
 // the top left U and V of each of the four portraits.
@@ -496,24 +398,22 @@ void FieldTextBoxSetPortraitUV(int index, int portraitID) {
     u_char* pV = &pVTable[portraitID * 4];
     u_short clut;
 
-    g_FieldTextBoxes[index].portrait.polys[1].u0 = pBox->portrait.polys[0].u0 = *pU;
-    g_FieldTextBoxes[index].portrait.polys[1].v0 = pBox->portrait.polys[0].v0 = *pV;
-    g_FieldTextBoxes[index].portrait.polys[1].u1 = pBox->portrait.polys[0].u1 = *pU + 0x40;
-    g_FieldTextBoxes[index].portrait.polys[1].v1 = pBox->portrait.polys[0].v1 = *pV;
-    g_FieldTextBoxes[index].portrait.polys[1].u2 = pBox->portrait.polys[0].u2 = *pU;
-    g_FieldTextBoxes[index].portrait.polys[1].v2 = pBox->portrait.polys[0].v2 = *pV + 0x40;
-    g_FieldTextBoxes[index].portrait.polys[1].u3 = pBox->portrait.polys[0].u3 = *pU + 0x40;
-    g_FieldTextBoxes[index].portrait.polys[1].v3 = pBox->portrait.polys[0].v3 = *pV + 0x40;
+    g_FieldTextBoxes[index].portraitPolys[1].u0 = pBox->portraitPolys[0].u0 = *pU;
+    g_FieldTextBoxes[index].portraitPolys[1].v0 = pBox->portraitPolys[0].v0 = *pV;
+    g_FieldTextBoxes[index].portraitPolys[1].u1 = pBox->portraitPolys[0].u1 = *pU + 0x40;
+    g_FieldTextBoxes[index].portraitPolys[1].v1 = pBox->portraitPolys[0].v1 = *pV;
+    g_FieldTextBoxes[index].portraitPolys[1].u2 = pBox->portraitPolys[0].u2 = *pU;
+    g_FieldTextBoxes[index].portraitPolys[1].v2 = pBox->portraitPolys[0].v2 = *pV + 0x40;
+    g_FieldTextBoxes[index].portraitPolys[1].u3 = pBox->portraitPolys[0].u3 = *pU + 0x40;
+    g_FieldTextBoxes[index].portraitPolys[1].v3 = pBox->portraitPolys[0].v3 = *pV + 0x40;
 
     clut = GetClut(0, portraitID + 0xE0);
-    pBox->portrait.polys[0].clut = clut;
-    g_FieldTextBoxes[index].portrait.polys[1].clut = clut;
+    pBox->portraitPolys[0].clut = clut;
+    g_FieldTextBoxes[index].portraitPolys[1].clut = clut;
 }
 
-extern u16 g_FieldTextBoxInUseMask[];
 
-// The string state helpers take a SystemString, which only system.c names; the
-// text box keeps one at _pad[0].
+// The string state helpers take a SystemString, which only system.c names.
 extern void SystemStringClearStateFlags(void* pString);
 extern void SystemStringResetIfIdle(void* pString);
 extern void SystemStringFree(void* pString);
@@ -521,16 +421,16 @@ extern void SystemStringFree(void* pString);
 // Bit per text box index, set while the box is in use.
 int FieldTextBoxFree(short index) {
     if (g_FieldTextBoxes[index].visibility == 0) {
-        SystemStringResetIfIdle(&g_FieldTextBoxes[index]._pad[0]);
-        SystemStringClearStateFlags(&g_FieldTextBoxes[index]._pad[0]);
-        SystemStringFree(&g_FieldTextBoxes[index]._pad[0]);
+        SystemStringResetIfIdle(&g_FieldTextBoxes[index].string);
+        SystemStringClearStateFlags(&g_FieldTextBoxes[index].string);
+        SystemStringFree(&g_FieldTextBoxes[index].string);
 
         g_FieldTextBoxes[index].cursor.visibility = -1;
         g_FieldTextBoxes[index].visibility = -1;
         g_FieldTextBoxes[index].status = -1;
         g_FieldTextBoxes[index].order = TEXT_BOX_UNINITIALIZED;
         g_FieldTextBoxAllocationStates[index] = -1;
-        g_FieldTextBoxInUseMask[0] &= (1 << index) ^ 0xFF;
+        g_FieldTextBoxInUseMask &= (1 << index) ^ 0xFF;
         g_FieldTextBoxes[index].ownerActorID = 0xFF;
         g_FieldTextBoxes[index].unk412 = 0;
 
@@ -559,8 +459,7 @@ void FieldProjectActorPointToScreen(int actorIndex, int* pScreenX, int* pScreenY
     *pScreenX = ((short*) &sxy)[0];
 }
 
-// The text box keeps its string at _pad[0], which is box + 0x18.
-#define TEXT_BOX_STRING(index) ((FieldTextBoxString*)g_FieldTextBoxes[index]._pad)
+#define TEXT_BOX_STRING(index) (&g_FieldTextBoxes[index].string)
 
 
 // The portrait index sits in bits 1-3 of ActorData's script flag word at 0x12C,
@@ -573,7 +472,6 @@ typedef struct {
 // The VRAM strip each text box uploads its glyph row to: x, y per box
 extern u_short D_800ADF54[];
 extern s32 D_800ADE90;
-extern s16 g_FieldTextScaleDivisor;
 // FieldDialogs is only ever handed straight back to GetStringEntry here.
 extern void* g_FieldDialogs;
 extern u_char* GetStringEntry(void* pDialogs, s32 dialogIndex);
@@ -591,9 +489,6 @@ extern void SystemStringInit(void* pString, s32 vramX, s32 vramY, s32 x, s32 y, 
 #define FIELD_TEXT_BOX_CENTER_X 0xA0
 // Extra left inset the text takes when a portrait is drawn beside it.
 #define FIELD_TEXT_BOX_PORTRAIT_INDENT 0x44
-
-// The text speed as an array: retail reloads the divisor after each store.
-extern s16 g_FieldTextScaleDivisorView[] __asm__("g_FieldTextScaleDivisor");
 
 s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s32 height,
                   s32 curActorIndex, s32 actorIndex, s32 mode, u32 flags, u32 faceFlags) {
@@ -629,12 +524,12 @@ s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s3
     }
     slot = textBoxIndex;
 
-    g_FieldTextBoxLayouts[textBoxIndex].string.args[0] = FieldScriptVMGetVariableValue(0x16);
-    g_FieldTextBoxLayouts[textBoxIndex].string.args[1] = FieldScriptVMGetVariableValue(0x18);
-    g_FieldTextBoxLayouts[textBoxIndex].string.args[2] = FieldScriptVMGetVariableValue(0x1A);
+    g_FieldTextBoxes[textBoxIndex].string.args[0] = FieldScriptVMGetVariableValue(0x16);
+    g_FieldTextBoxes[textBoxIndex].string.args[1] = FieldScriptVMGetVariableValue(0x18);
+    g_FieldTextBoxes[textBoxIndex].string.args[2] = FieldScriptVMGetVariableValue(0x1A);
     value = FieldScriptVMGetVariableValue(0x1C);
-    g_FieldTextBoxLayouts[textBoxIndex].string.args[3] = value;
-    g_FieldTextBoxLayouts[textBoxIndex].string.stringRef = value;
+    g_FieldTextBoxes[textBoxIndex].string.args[3] = value;
+    g_FieldTextBoxes[textBoxIndex].string.stringRef = value;
 
     switch (mode) {
     case 2:
@@ -661,12 +556,12 @@ s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s3
             FieldTextBoxSetPortraitUV(textBoxIndex,
                 (((ActorScriptFlagWord*)pActorData)->scriptFlags >> 1) & 0xE);
         }
-        g_FieldTextBoxes[textBoxIndex].portrait.portraitID =
+        g_FieldTextBoxes[textBoxIndex].portraitID =
             g_FieldActors[curActorIndex].pActorData->faceId;
-        g_FieldTextBoxes[textBoxIndex].portrait.shouldRenderPortrait = 1;
+        g_FieldTextBoxes[textBoxIndex].shouldRenderPortrait = 1;
     } else {
-        g_FieldTextBoxes[textBoxIndex].portrait.portraitID = 0x80;
-        g_FieldTextBoxes[textBoxIndex].portrait.shouldRenderPortrait = 0;
+        g_FieldTextBoxes[textBoxIndex].portraitID = 0x80;
+        g_FieldTextBoxes[textBoxIndex].shouldRenderPortrait = 0;
     }
 
     g_FieldTextBoxes[textBoxIndex].cursor.visibility = -1;
@@ -684,15 +579,15 @@ s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s3
     if (boxFlags & 0x400) {
         g_FieldTextBoxes[textBoxIndex].flags |= 0x20;
     }
-    if (g_FieldTextScaleDivisorView[0] == 8) {
-        g_FieldTextBoxLayouts[textBoxIndex].string.unk68 = 1;
+    if (g_FieldTextScaleDivisor == 8) {
+        g_FieldTextBoxes[textBoxIndex].string.unk68 = 1;
     } else {
-        g_FieldTextBoxLayouts[textBoxIndex].string.unk68 = 2;
+        g_FieldTextBoxes[textBoxIndex].string.unk68 = 2;
     }
-    g_FieldTextBoxLayouts[textBoxIndex].string.pBuffer = GetStringEntry(g_FieldDialogs, dialogIndex);
+    g_FieldTextBoxes[textBoxIndex].string.pBuffer = GetStringEntry(g_FieldDialogs, dialogIndex);
     g_FieldTextBoxes[textBoxIndex].visibility = 0;
-    g_FieldTextBoxLayouts[textBoxIndex].string.flags |= 0x2;
-    g_FieldTextBoxes[textBoxIndex].windowOpenTimer = g_FieldTextScaleDivisorView[0];
+    g_FieldTextBoxes[textBoxIndex].string.flags |= 0x2;
+    g_FieldTextBoxes[textBoxIndex].windowOpenTimer = g_FieldTextScaleDivisor;
     g_FieldTextBoxes[textBoxIndex].ownerActorID = curActorIndex;
     g_FieldTextBoxes[textBoxIndex].talkingActorID = actorIndex;
     if (!(faceFlags & 0x800)) {
@@ -708,9 +603,9 @@ s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s3
 
     if (!(boxFlags & 0x100)) {
         g_FieldTextBoxes[textBoxIndex].positionOffsetDeltaX =
-            -(g_FieldTextBoxes[textBoxIndex].positionOffsetX / g_FieldTextScaleDivisorView[0]);
+            -(g_FieldTextBoxes[textBoxIndex].positionOffsetX / g_FieldTextScaleDivisor);
         g_FieldTextBoxes[textBoxIndex].positionOffsetDeltaY =
-            -(g_FieldTextBoxes[textBoxIndex].positionOffsetY / g_FieldTextScaleDivisorView[0]);
+            -(g_FieldTextBoxes[textBoxIndex].positionOffsetY / g_FieldTextScaleDivisor);
     } else {
         g_FieldTextBoxes[textBoxIndex].windowOpenTimer = 1;
         g_FieldTextBoxes[textBoxIndex].positionOffsetDeltaX =
@@ -725,26 +620,6 @@ s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s3
     }
     return 0;
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 void FieldTextBoxFreeAll(void) {
     int i;
@@ -775,7 +650,6 @@ void func_8008004C(u_long* pOt, int ctx) {
     int i;
     int n;
     FieldTextBoxString* pString;
-    short* pBufferSlot;
 
     D_800ADE98++;
     if ((D_800ADE98 & 3) == 0) {
@@ -799,7 +673,7 @@ void func_8008004C(u_long* pOt, int ctx) {
 
     for (i = 0; i < 4; i++) {
         if (g_FieldTextBoxes[i].visibility == 0 && g_FieldTextBoxes[i].unk412 != 0) {
-            pString = (FieldTextBoxString*)g_FieldTextBoxes[i]._pad;
+            pString = &g_FieldTextBoxes[i].string;
             g_FieldTextBoxes[i].continueArrow.visibility = -1;
             if (g_FieldTextBoxes[i].windowOpenTimer == 0) {
                 if (SystemStringGetUnk6B(pString) != 0) {
@@ -815,8 +689,7 @@ void func_8008004C(u_long* pOt, int ctx) {
                     SystemStringClearStateFlags(pString);
                 }
                 if (pString->unk82 == 0) {
-                    pBufferSlot = &g_FieldTextBoxes[i]._pad[0x48];
-                    SystemStringPushBuffer(pString, *(void**)pBufferSlot);
+                    SystemStringPushBuffer(pString, g_FieldTextBoxes[i].string.pBuffer);
                 }
                 func_80034888(pString, pOt, ctx);
             }
@@ -831,7 +704,7 @@ void func_8008004C(u_long* pOt, int ctx) {
             if (g_FieldTextBoxes[i].order == n) {
                 order[i] = count++;
                 if (g_FieldTextBoxes[i].visibility == 0 && i != activeIndex) {
-                    pString = (FieldTextBoxString*)g_FieldTextBoxes[i]._pad;
+                    pString = &g_FieldTextBoxes[i].string;
                     g_FieldTextBoxes[i].continueArrow.visibility = -1;
                     if (g_FieldTextBoxes[i].windowOpenTimer == 0) {
                         if ((g_FieldP1ButtonsReleased & CTRL_BTN_CIRCLE) && g_FieldTextBoxes[i].order == 0) {
@@ -842,8 +715,7 @@ void func_8008004C(u_long* pOt, int ctx) {
                             SystemStringClearStateFlags(pString);
                         }
                         if (pString->unk82 == 0) {
-                            pBufferSlot = &g_FieldTextBoxes[i]._pad[0x48];
-                            SystemStringPushBuffer(pString, *(void**)pBufferSlot);
+                            SystemStringPushBuffer(pString, g_FieldTextBoxes[i].string.pBuffer);
                         }
                         func_80034888(pString, pOt, ctx);
                         if (SystemStringGetUnk6B(pString) != 0) {
@@ -870,25 +742,12 @@ void func_8008004C(u_long* pOt, int ctx) {
     addPrim(pOt, (u_long*)&D_800B1DF4[g_FieldCurRenderContextIndex][0]);
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
 void FieldTextBoxUpdate(void) {
     int i;
 
     for (i = 0; i < 4; i++) {
         if (!g_FieldTextBoxes[i].visibility) {
-            // TODO: _pad[0x8] is probably a short holding some flags
-            if (g_FieldTextBoxes[i].windowOpenTimer == 0 && !(g_FieldTextBoxes[i]._pad[0x8] & 4)) {
+            if (g_FieldTextBoxes[i].windowOpenTimer == 0 && !(g_FieldTextBoxes[i].string.flags & 4)) {
                 FieldTextBoxFree( (i*0x10000) >> 0x10);
             }
             if (g_FieldTextBoxes[i].status == 0) {

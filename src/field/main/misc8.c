@@ -13,6 +13,7 @@
 #include "psyq/libetc.h"
 #include "psyq/libcd.h"
 #include "field/particles.h"
+#include "field/stream.h"
 #include "psyq/inline_c.h"
 
 // Field-archive file ids this unit streams from: the WDS file it hands to SoundLoadWdsFile
@@ -28,7 +29,7 @@
 #define FIELD_SOUND_SLOT_COUNT 3
 #define FIELD_SOUND_SLOT_EMPTY 0xFFFF
 
-// g_FieldStreamId while no stream is playing (u_short, so the id never reaches 0xFF).
+// FieldStream::id while no stream is playing (u_short, so the id never reaches 0xFF).
 #define FIELD_STREAM_ID_NONE 0xFF
 
 // frameOffset of the entry that terminates g_FieldSedsEntries.
@@ -266,8 +267,6 @@ void FieldAllocActorData(int actorIndex) {
         FieldInitShadowQuad((Quad*)g_FieldActors[actorIndex].pShadow);
     }
 }
-
-
 
 // func_8008110C owns this unit's five debug strings in .rodata (EVENT CODE,
 // MOV CHECK0-3); converting it needs them defined here as const char[0xC].
@@ -1117,8 +1116,6 @@ tail:
     pActor->move.vz = 0;
 }
 
-
-
 int FieldClampAngleDelta(int angle, int limit) {
     if (angle < 0) {
         angle += 0x4000;
@@ -1728,8 +1725,6 @@ void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, Acto
     FieldFreeScratchpad(sizeof(FieldSquareScratch));
 }
 
-
-
 extern s32 g_FieldActorUpdateComplete;
 
 int func_8008492C(ActorData* pActor) {
@@ -2071,10 +2066,8 @@ void FieldSetSoundSlotElement(int arg0, int arg1) {
     }
 }
 
-extern u_short g_FieldStreamFrameBase;
 extern s32 g_FieldSedsEntryIndex;
 extern s32 g_FieldStreamFramePosition;
-extern s16 g_FieldStreamId;
 extern SoundFile* g_FieldSedsFile;
 void SoundPlaySoundEffectOnPair(s32 arg0, s32 arg1);
 
@@ -2093,13 +2086,13 @@ void FieldAdvanceSedsSequence(void) {
     u_short* pValue;
     u_short value;
 
-    if (g_FieldStreamId == FIELD_STREAM_ID_NONE) {
+    if (g_FieldStream.id == FIELD_STREAM_ID_NONE) {
         return;
     }
     pDuration = &g_FieldSedsEntries[0].frameOffset;
     pValue = &g_FieldSedsEntries[0].soundEffect;
 loop:
-    if (g_FieldStreamFramePosition < pDuration[g_FieldSedsEntryIndex * 2] + g_FieldStreamFrameBase) {
+    if (g_FieldStreamFramePosition < pDuration[g_FieldSedsEntryIndex * 2] + g_FieldStream.frameBase) {
         return;
     }
     value = pValue[g_FieldSedsEntryIndex * 2];
@@ -2109,7 +2102,7 @@ loop:
 }
 
 void FieldStopSedsPlayback(void) {
-    if (g_FieldStreamId != FIELD_STREAM_ID_NONE) {
+    if (g_FieldStream.id != FIELD_STREAM_ID_NONE) {
         SoundStopAllElements();
         SoundRemoveSedsEntry(g_FieldSedsFile);
         HeapFree(g_FieldSedsFile);
@@ -2128,7 +2121,7 @@ void FieldLoadStreamSeds(void) {
     FieldUnk800AE060* pTable;
     SoundFile* pSoundFile;
 
-    streamId = g_FieldStreamId;
+    streamId = g_FieldStream.id;
     if (streamId == FIELD_STREAM_ID_NONE) {
         return;
     }

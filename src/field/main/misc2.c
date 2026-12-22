@@ -5,6 +5,7 @@
 #include "field/world.h"
 #include "field/state.h"
 #include "field/camera.h"
+#include "field/screen_effect.h"
 #include "system/math.h"
 #include "system/controller.h"
 #include "system/memory.h"
@@ -257,8 +258,7 @@ extern int func_8007CD80(VECTOR* pPos, SVECTOR* pPoints, SVec4* pOut);
 extern void FieldRotateEyeAboutAt(VECTOR* pEye, VECTOR* pAt);
 extern int g_FieldCameraAtYLatched;
 
-// The non-void return type is load-bearing: with `void` gcc reorg steals the flag clear's
-// `andi` into the final `bnez` delay slot (99.52%).
+// The non-void return type is retail's: declared void, reorg fills the final `bnez` delay slot.
 int FieldCameraUpdateFromTarget(VECTOR* pPos, int param) {
     SVECTOR points[2];
     SVec4 line;
@@ -840,7 +840,7 @@ extern s16 D_800ADB4A; // Compass angle the player actor's facing asks for
 extern u16 D_800ADC24[]; // Eight dollyStop masks, then four x/y screen offsets for the compass
 extern u16 D_800AFC08[]; // Sprite sheet whose rows are copied into D_800AFD24
 extern u16 D_800AFD24[]; // Sprite sheet uploaded to VRAM once every direction mask is resolved
-extern RECT D_800B004C; // LoadImage rect of the sprite sheet
+extern RECT D_800B004C[]; // LoadImage rect of the sprite sheet
 extern Quad D_800B06BC[]; // Trigger zone quads, then the compass and screen overlay quads
 extern u8 D_800B1E00[];
 
@@ -880,8 +880,8 @@ void func_80074108(void) {
         }
     }
 
-    D_800B004C.w = FIELD_SPRITE_SHEET_WIDTH;
-    LoadImage(&D_800B004C, D_800AFD24);
+    D_800B004C[0].w = FIELD_SPRITE_SHEET_WIDTH;
+    LoadImage(D_800B004C, D_800AFD24);
     SetGeomScreen(FIELD_SPRITE_SHEET_WIDTH);
     SetGeomOffset(0x10A, 0xA6);
 
@@ -1266,15 +1266,13 @@ void FieldAddPrimitives(u_long* ot, u_long* pPrimList, int size) {
     AddPrims(ot, pPrimList + size, pPrimList);
 }
 
-extern s16 g_FieldScreenEffectEnabled;
 extern s32 g_FieldScreenEffectSuppressed;
-extern s32 g_FieldScreenEffectData;
 
 void FieldRenderScreenEffect(void) {
     SVec4 eye;
     SVec4 at;
 
-    if (g_FieldScreenEffectEnabled == 0) {
+    if (g_FieldScreenEffect.isEnabled == 0) {
         return;
     }
     if (g_FieldScreenEffectSuppressed != 0) {
@@ -1288,7 +1286,7 @@ void FieldRenderScreenEffect(void) {
     at.y = CONV_TO_GTE(g_CameraAt.vy);
     at.z = CONV_TO_GTE(g_CameraAt.vz);
 
-    GfxProjectQuadBanks(g_FieldScreenEffectData, &eye, &at, &g_Scene.worldToScreenMatrix,
+    GfxProjectQuadBanks(g_FieldScreenEffect.pQuadBanks, &eye, &at, &g_Scene.worldToScreenMatrix,
         (int*)(g_FieldScriptRenderContextIndex * 4 + (int)g_FieldCurRenderContext + 0x40CC),
         g_FieldCurRenderContextIndex);
 }
@@ -1997,9 +1995,7 @@ void FieldLoadTIM(u_long* pTimData) {
 }
 
 
-extern s32 g_FieldSpriteUpdateIndex;
-extern s32 D_800B2364;
-extern s32 D_800B2368;
+extern s32 g_FieldSpriteUpdateIndex[3];
 extern void func_80084A40(int actorIndex, int y, FieldActor* pActor, ActorData* pData);
 extern int FieldCharacterIdToPartyId(int characterId);
 extern void func_80081C54(int actorIndex);
@@ -2039,9 +2035,9 @@ void FieldSnapPartyToPlayer(void) {
         pActor->transformMatrix.t[2] = g_FieldActors[g_PlayerActorIndex].transformMatrix.t[2];
     }
 
-    D_800B2368 = 0;
-    D_800B2364 = 0;
-    g_FieldSpriteUpdateIndex = 0;
+    g_FieldSpriteUpdateIndex[2] = 0;
+    g_FieldSpriteUpdateIndex[1] = 0;
+    g_FieldSpriteUpdateIndex[0] = 0;
     for (i = 0; i < 32; i++) {
         func_80081C54(g_PlayerActorIndex);
     }

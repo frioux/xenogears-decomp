@@ -6,19 +6,16 @@
 #include "field/camera.h"
 #include "field/script_vm.h"
 #include "field/text_box.h"
+#include "field/world.h"
+#include "field/state.h"
 
 extern FieldActor* g_FieldScriptVMCurFieldActor;
 extern s32 g_FieldCurActorIndex;
-extern s32 g_PlayerActorIndex;
 // .rodata
 // Debug string for the variable print in FieldScriptVMHandlerDebugPrintVariable. Sized to the 0x14 bytes
 // splat assigned this unit's rodata subsegment, so the next unit's rodata still
 // starts at 0x240.
 const char g_StrFieldDebugVariableFormat[0x14] = "DEB=%xh %d \n";
-
-extern SVECTOR g_FieldScreenShakeStep;
-extern u8 g_FieldScreenShakeMode;
-
 
 void FieldScriptVMHandlerStopVM(void) {
     g_FieldScriptVMStopFlag = 1;
@@ -240,15 +237,11 @@ int FieldScriptVMStepActorMove(int arg0) {
         || magnitude + radius >= distance) {
         if (state == -1) {
             if (arg0 != 0) {
-                u_short rotation;
-
                 if (!(pTailActor->scriptFlags.flags & 0x8000)) {
-                    rotation = (u_short)pTailActor->rotation.vy | 0x8000;
+                    pTailActor->rotation.vy = pTailActor->rotation.vx = (u_short)pTailActor->rotation.vy | 0x8000;
                 } else {
-                    rotation = (u_short)pTailActor->lockedRotationY | 0x8000;
+                    pTailActor->rotation.vy = pTailActor->rotation.vx = (u_short)pTailActor->lockedRotationY | 0x8000;
                 }
-                pTailActor->rotation.vx = rotation;
-                pTailActor->rotation.vy = rotation;
             } else {
                 rotationAngle = FieldGetVec2Angle((IVEC3*)&move) | 0x8000;
                 g_FieldScriptVMCurActor->rotation.vx = rotationAngle;
@@ -344,16 +337,12 @@ void FieldScriptVMHandlerWalkToPosition(void) {
 }
 
 void func_800984EC(void) {
-    u_short* pIp;
-
-    g_FieldScreenShakeStep.vx = FieldScriptArgument1(1, SCRIPT_READ_U8_REL(7));
-    g_FieldScreenShakeStep.vy = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(7));
-    g_FieldScreenShakeStep.vz = FieldScriptArgument3(5, SCRIPT_READ_U8_REL(7));
+    g_FieldState.screenShakeStepX = FieldScriptArgument1(1, SCRIPT_READ_U8_REL(7));
+    g_FieldState.screenShakeStepZ = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(7));
+    g_FieldState.screenShakeStepY = FieldScriptArgument3(5, SCRIPT_READ_U8_REL(7));
     g_FieldScreenShakeMode |= 0x80;
-    pIp = &g_FieldScriptVMCurActor->scriptInstructionPointer;
-    *pIp += 8;
+    g_FieldScriptVMCurActor->scriptInstructionPointer += 8;
 }
-
 
 void FieldScriptVMHandlerDebugPrintVariable(void) {
     if (g_FieldSystemMode == 0) {
@@ -574,22 +563,11 @@ void FieldScriptVMHandlerMoveActorAtSpeed(s32 arg0) {
     FieldSetSpriteStepFromAngle(pSprite, g_FieldScriptVMCurActor->rotation.vx, g_FieldScriptVMCurFieldActor);
 }
 
-extern s16 g_FieldWalkmeshTriCount;
 
 // Fills walkmeshTriIds[0..g_FieldWalkmeshTriCount-2] with the walkmesh triangle the actor stands on
 extern int func_8007B1C4(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pNormal);
 extern int FieldGetVec2Angle(IVEC3* pVec);
 extern long FieldGetVec2Magnitude(long, long);
-
-// g_FieldWalkmesh, up to the triangle count the loader copies out of the file.
-// The count has to be read as a member: a bare global s16 does not alias the
-// walkmeshTriIds store, so gcc would reorder them.
-typedef struct {
-    /* 0x00 */ u8 unk0[0x3C];
-    /* 0x3C */ s16 triCount;
-} FieldWalkmeshCount;
-
-extern FieldWalkmeshCount g_FieldWalkmeshView __asm__("g_FieldWalkmesh");
 
 // Jumps the script actor to a target over a number of frames: the first byte's
 // low two bits pick how the duration is given, and case 3 steps the jump
@@ -664,7 +642,7 @@ walk:
         goto walk;
     case 3:
         if (SCRIPT_READ_U8_REL(1) == 0xF) {
-            for (walkmesh = 0; walkmesh < g_FieldWalkmeshView.triCount - 1; walkmesh++) {
+            for (walkmesh = 0; walkmesh < g_FieldWalkmeshTriCount - 1; walkmesh++) {
                 g_FieldScriptVMCurActor->walkmeshTriIds[walkmesh] = func_8007B1C4(
                     ((s16*)&g_FieldScriptVMCurActor->position)[1],
                     ((s16*)&g_FieldScriptVMCurActor->position)[5],
@@ -718,21 +696,6 @@ walk:
     }
     g_FieldScriptVMStopFlag = 1;
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 void FieldScriptVMHandlerWalkToPositionUnbounded(void) {
     g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0x17 = 0;

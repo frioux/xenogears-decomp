@@ -27,11 +27,12 @@
 // 3: 0.5*Bk + 0.5*Fw
 #define PARTICLE_FLAG_COLOR_MODE(flags) (flags >> 8) & 3
 
+// Shape of a particle quad: its half extents and centre, and its texture rectangle per corner
 typedef struct {
-    /* 0x0  */ u_short x0;
-    /* 0x2  */ u_short y0;
-    /* 0x4  */ u_short x1;
-    /* 0x6  */ u_short y1;
+    /* 0x0  */ u_short halfWidth;
+    /* 0x2  */ u_short halfHeight;
+    /* 0x4  */ u_short centerX;
+    /* 0x6  */ u_short centerY;
     /* 0x8  */ u_short u0;
     /* 0xA  */ u_short v0;
     /* 0xC  */ u_short u1;
@@ -111,5 +112,18 @@ extern ParticleBank g_FieldDefaultParticleBanks[NUM_PARTICLE_BANKS];
 extern short g_FieldParticleActorIDs[NUM_PARTICLES];
 extern u_char g_FieldParticleStatuses[NUM_PARTICLES];
 extern ParticleBank* g_FieldParticleBanks[NUM_PARTICLES];
+
+// The particle bank the script handlers are filling in, and the settings
+// FieldScriptInitializeParticleSystem gives every bank
+typedef struct {
+    /* 0x00 */ s32 targetActor;
+    /* 0x04 */ s32 modeBits;
+    /* 0x08 */ s32 unk72; // ParticleBank::unk72
+    /* 0x0C */ s32 unk74; // ParticleBank::unk74
+    /* 0x10 */ s32 bankIndex;
+    /* 0x14 */ undefined8 unk14[0xC];
+} FieldParticleScript; // Size: 0x20
+
+extern FieldParticleScript g_FieldParticleScript;
 
 #endif

@@ -9,6 +9,9 @@
 #include "system/debug.h"
 #include "psyq/libgpu.h"
 #include "psyq/libcd.h"
+#include "field/world.h"
+#include "field/state.h"
+#include "field/screen_effect.h"
 
 extern s32 g_FieldScriptVMScriptEndFlag;
 extern s32 g_FieldCurActorIndex; // Current actor index
@@ -278,18 +281,11 @@ int FieldScriptVMRun(int maxInstructionCount) {
 
 }
 
-// Two spellings are load-bearing for this match (100.00%, retail's exact 636 bytes / 159 insns):
-// 1. the loop pointer is a `volatile FieldActor*` - retail loads pActorData (0x4C) twice, a dead
-//    temp for the flags guard and a fresh one in the join block, and every non-volatile spelling
-//    lets gcc 2's extended-basic-block cse merge the two (628 bytes, 2 insns short).
-// 2. the "no free script slot" arm reads g_FieldScriptVMCurActor into its own local (pArmActor)
-//    instead of reusing pActor: one variable used on two disjoint paths is one global allocno,
-//    and reusing it kept pActorData in $a1 where retail has it in $a0.
+// Gives every actor a turn: its lowest-priority-number script slot runs until it yields.
 extern s32 g_FieldMode;
 extern s32 g_FieldActiveActorCount;
 extern s32 g_FieldPlayerInputEnabled;
 extern s32 g_FieldTextBoxOpenCount;
-extern u_char g_FieldPartyMoveInProgress[];
 extern s32 g_FieldPartyActorSlots[MAX_PARTY_MEMBERS];
 extern FieldActor* g_FieldScriptVMCurFieldActor;
 
@@ -300,10 +296,6 @@ void FieldScriptRunActorRoutines(void) {
     int nMinPriority;
     u_short nInstructionPointer;
     ActorData* pActor;
-    ActorData* pArmActor;
-    volatile FieldActor* pFieldActor;
-    u_char bSlotLocked;
-    u_int nScriptFlags;
 
     if (g_FieldMode == 1) {
         nActorCount = 1;
@@ -314,12 +306,11 @@ void FieldScriptRunActorRoutines(void) {
     g_FieldTextBoxOpenCount = 0;
 
     for (i = 0; i < nActorCount; i++) {
-        pFieldActor = (volatile FieldActor*)(i * sizeof(FieldActor) + (s32)g_FieldActors);
-        if (!(pFieldActor->status & 0xF00)) {
+        if (!(g_FieldActors[i].status & 0xF00)) {
             continue;
         }
 
-        if (pFieldActor->pActorData->flags & ACTOR_SCRIPT_FLAG_EXCLUDE_ROUTINE) {
+        if (g_FieldActors[i].pActorData->flags & ACTOR_SCRIPT_FLAG_EXCLUDE_ROUTINE) {
             continue;
         }
 
@@ -327,19 +318,15 @@ void FieldScriptRunActorRoutines(void) {
             return;
         }
 
-        pActor = pFieldActor->pActorData;
-        nScriptFlags = pActor->scriptFlags.flags;
-        nScriptFlags &= ~0x1000000;
-        pActor->scriptFlags.flags = nScriptFlags;
-        bSlotLocked = g_FieldPartyMoveInProgress[0];
-
-        g_FieldScriptVMCurFieldActor = pFieldActor;
+        g_FieldScriptVMCurFieldActor = &g_FieldActors[i];
         g_FieldCurActorIndex = i;
-        g_FieldScriptVMCurActor = pActor;
+        g_FieldScriptVMCurActor = g_FieldScriptVMCurFieldActor->pActorData;
+        g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x1000000;
+
 
         // Pick the script slot with the lowest priority
         nMinPriority = ACTOR_SCRIPT_PRIORITY_NONE;
-        if (bSlotLocked != 0) {
+        if (g_FieldPartyMoveInProgress != 0) {
             for (j = 0; j < MAX_PARTY_MEMBERS; j++) {
                 if (g_FieldPartyActorSlots[j] != ACTOR_ID_INVALID && g_FieldPartyActorSlots[j] == i) {
                     goto next_actor;
@@ -356,10 +343,10 @@ void FieldScriptRunActorRoutines(void) {
 
         if (nMinPriority == ACTOR_SCRIPT_PRIORITY_NONE) {
             nInstructionPointer = FieldScriptGetBytecodeOffset(i, 1);
-            pArmActor = g_FieldScriptVMCurActor;
-            pArmActor->scripts[0].currentIP = nInstructionPointer;
-            pArmActor->curScriptIndex = 0;
-            pArmActor->scripts[0].flags_0x12 = 7;
+            pActor = g_FieldScriptVMCurActor;
+            pActor->scripts[0].currentIP = nInstructionPointer;
+            pActor->curScriptIndex = 0;
+            pActor->scripts[0].flags_0x12 = 7;
         }
 
         nInstructionPointer = g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].currentIP;
@@ -374,9 +361,6 @@ void FieldScriptRunActorRoutines(void) {
         ;
     }
 }
-
-
-
 
 // Changes current actor to the top of the field actor array and runs a script routine on it
 extern FieldActor* g_FieldScriptVMCurFieldActor;
@@ -429,26 +413,9 @@ void FieldScriptRunFirstActorRoutine3(void) {
 }
 
 extern s32 g_GamePartySkinsInitialized;
-extern s32 g_PlayerActorIndex;
 extern s32 g_FieldActiveActorCount;
 extern void func_800AD898(void);
 extern void LibGearSetModelAnimation(u16 modelIndex, u16 bits, s32 arg2);
-
-// Each model slot's animation id, then the slot count
-typedef struct {
-    s16 animationIds[0x40]; // 0x0
-    s32 slotCount;          // 0x80
-} FieldModelSlots;
-
-// The screen shake's current offset and its mode
-typedef struct {
-    VECTOR offset; // 0x0
-    u8 pad10[6];   // 0x10
-    u8 mode;       // 0x16
-} FieldScreenShake;
-
-extern FieldModelSlots g_FieldModelSlots __asm__("g_FieldModelAnimationIds");
-extern FieldScreenShake g_FieldScreenShake __asm__("g_FieldScreenShakeOffsetX");
 
 #define FIELD_SCREEN_SHAKE_MODE_MASK 0x7F
 
@@ -466,8 +433,8 @@ void func_800A24C4(void) {
     FieldScriptRunFirstActorRoutine(2);
     func_800AD898();
 
-    for (i = 0; i < g_FieldModelSlots.slotCount; i++) {
-        LibGearSetModelAnimation(i, 0, g_FieldModelSlots.animationIds[i]);
+    for (i = 0; i < g_FieldActorModelSlotCount; i++) {
+        LibGearSetModelAnimation(i, 0, g_FieldModelAnimationIds[i]);
     }
 
     pActorData = g_FieldActors[g_PlayerActorIndex].pActorData;
@@ -481,33 +448,19 @@ void func_800A24C4(void) {
             if (g_FieldActors[i].pActorData->flags12C_0) {
                 continue;
             }
-        } else if ((g_FieldScreenShake.mode & FIELD_SCREEN_SHAKE_MODE_MASK) == 0) {
-            g_FieldActors[i].transformMatrix.t[0] += g_FieldScreenShake.offset.vx;
-            g_FieldActors[i].transformMatrix.t[1] += g_FieldScreenShake.offset.vy;
-            g_FieldActors[i].transformMatrix.t[2] += g_FieldScreenShake.offset.vz;
+        } else if ((g_FieldScreenShakeMode & FIELD_SCREEN_SHAKE_MODE_MASK) == 0) {
+            g_FieldActors[i].transformMatrix.t[0] += g_FieldState.screenShakeOffset.vx;
+            g_FieldActors[i].transformMatrix.t[1] += g_FieldState.screenShakeOffset.vy;
+            g_FieldActors[i].transformMatrix.t[2] += g_FieldState.screenShakeOffset.vz;
         }
 
-        if ((g_FieldScreenShake.mode & FIELD_SCREEN_SHAKE_MODE_MASK) == 1) {
-            g_FieldActors[i].transformMatrix.t[0] += g_FieldScreenShake.offset.vx;
-            g_FieldActors[i].transformMatrix.t[1] += g_FieldScreenShake.offset.vy;
-            g_FieldActors[i].transformMatrix.t[2] += g_FieldScreenShake.offset.vz;
+        if ((g_FieldScreenShakeMode & FIELD_SCREEN_SHAKE_MODE_MASK) == 1) {
+            g_FieldActors[i].transformMatrix.t[0] += g_FieldState.screenShakeOffset.vx;
+            g_FieldActors[i].transformMatrix.t[1] += g_FieldState.screenShakeOffset.vy;
+            g_FieldActors[i].transformMatrix.t[2] += g_FieldState.screenShakeOffset.vz;
         }
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 extern s32 g_GamePartySkinsInitialized;
 extern s32 g_FieldActiveActorCount;
@@ -562,31 +515,10 @@ extern void func_80076AC0(int actorIndex, int spriteId, void* pAnimFile, int mod
 extern void SpriteAllocClutRect(SpriteData* pSpriteData, s32 count, u_int allocFlags);
 extern void* g_PartyDataBuffers[];
 extern s32 g_GamePartySkinsInitialized;
-extern s32 g_FieldSceneReloadFlags;
 extern s32 g_FieldPartyActorIndices[MAX_PARTY_MEMBERS];
 extern s32 g_FieldPartyActorSlots[MAX_PARTY_MEMBERS];
 extern s32 g_FieldScriptSpritesBuilt;
 
-// The sprite blob g_FieldSpriteData points at: one s32 offset per sprite, measured from the
-// blob's own start, so the first sprite sits at offsets[0] (0x4).
-typedef struct {
-    /* 0x0 */ s32 unk0;
-    /* 0x4 */ s32 offsets[1];
-} FieldSpriteDataBlob;
-
-// ActorData's words at 0x130/0x134 as the bitfields the sprite setup reads
-typedef struct {
-    u8 unk0[0x130];
-    u32 clutSource0 : 9;
-    u32 clutRow1 : 10;
-    u32 clutSource1 : 9;
-    u32 modelKind : 2;
-    u32 unk130_30 : 2;
-    u32 clutIndex : 4;
-    u32 unk134_4 : 1;
-} ActorSpriteBitsView;
-
-#define ACTOR_BITS(p) ((ActorSpriteBitsView*)(p))
 #define SPRITE_CLUT(i) \
     ((u_short*)((SpriteDataI3*)((SpriteData*)g_FieldActors[i].pSpriteData)->field_0x7C)->field_0x18)
 
@@ -686,28 +618,13 @@ void func_800A28D4(void) {
 
             // The script chose no sprite of its own, so the actor takes the blob's first one.
             if (g_FieldScriptSpritesBuilt == 0) {
-                pSpriteDataBlob = g_FieldActorTable.pSpriteData;
+                pSpriteDataBlob = g_FieldSpriteData;
                 func_80076AC0(i, 0, (void*)(pSpriteDataBlob->offsets[0] + (s32)pSpriteDataBlob), 0, 0, 0x80, 0);
                 g_FieldScriptVMCurActor->flags |= 0x800;
             }
         }
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 void FieldScriptVMHandlerNop(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
@@ -721,9 +638,9 @@ int FieldScriptVMGetVariableSign(int index) {
 
 int FieldScriptVMGetVariableValue(int index) {
     if (!(g_FieldCurScriptFile->signBits[index >> 6] & (1 << ((index >> 1) & 0x1F)))) {
-        return ((short*)&g_FieldScriptMemory)[index >> 1];
+        return (s16)g_FieldScriptMemory[index >> 1];
     } else {
-        return ((u_short*)&g_FieldScriptMemory)[index >> 1];
+        return g_FieldScriptMemory[index >> 1];
     }
 }
 
@@ -738,13 +655,13 @@ void FieldScriptMemoryWriteU16(int index, int value) {
     uValue = value;
     nOffset = index >> 1;
     if (uValue) {
-        ((u_short*)&g_FieldScriptMemory)[index >> 1] = uValue;
+        g_FieldScriptMemory[index >> 1] = uValue;
     } else if (index || nStoreOffset) {
         nStoreOffset = nOffset;
-        ((u_short*)&g_FieldScriptMemory)[nStoreOffset] = uValue;
+        g_FieldScriptMemory[nStoreOffset] = uValue;
     } else {
         nStoreOffset = nOffset;
-        ((u_short*)&g_FieldScriptMemory)[nStoreOffset] = uValue;
+        g_FieldScriptMemory[nStoreOffset] = uValue;
     }
 }
 
@@ -754,7 +671,7 @@ u_short FieldScriptGetBytecodeOffset(int scriptIndex, int routineIndex) {
     u_short* pOffsets;
     int nOffset;
 
-    pOffsets = (u_short*)&g_FieldCurScriptFile->metadata;
+    pOffsets = g_FieldCurScriptFile->routines[0].offsets;
     nOffset = (scriptIndex * (SCRIPT_OFFSET_TABLE_SIZE / sizeof(u_short)) + routineIndex);
     return pOffsets[nOffset];
 }
@@ -787,7 +704,7 @@ void FieldScriptSyncMemoryWithGameState(void) {
     FieldScriptWritePartyMemberIDs();
 
     for (i = 0; i < 0x200; i++) {
-        g_pGameState->fieldScriptMemory[i] = ((u_short*)&g_FieldScriptMemory)[i];
+        g_pGameState->fieldScriptMemory[i] = g_FieldScriptMemory[i];
     }
 }
 
@@ -796,7 +713,6 @@ extern u16 g_FieldP1ButtonsPressed;
 extern char g_PlayTimeSeconds;
 extern char g_PlayTimeMinutes;
 extern char g_PlayTimeHours;
-extern s32 g_PlayerActorIndex;
 extern u8 g_FieldScriptMemoryUpdateLocked;
 extern s32 g_FieldScriptWalkFrameCounter;
 extern s32 g_FieldScriptWalkFlags;
@@ -873,9 +789,6 @@ extern u8 g_WorldMapSaveBlock[];
 extern u8* g_WorldMapSaveCursor;
 extern s32 g_FieldActiveActorCount;
 extern s32 g_SavedGearRide[3];
-extern u_int* g_FieldWalkmeshMaterialFlags;
-extern VECTOR g_CameraEye;
-extern u8 g_FieldScreenEffectData[];
 extern char D_8006FD9C[]; // "SAVESIZE=%d %x\n"
 extern void SpriteSaveAnimState(SpriteData* pSpriteData, void* pState);
 
@@ -885,14 +798,13 @@ void FieldRestoreStateFromSaveBlock(void) {
     int i;
     void* pScriptWorkWords;
     ActorData* pActorData;
-    void** pScriptMemory;
     FieldActor* pFieldActor;
     int nStatus;
 
     g_WorldMapSaveCursor = g_WorldMapSaveBlock;
     g_FieldNumActors = g_WorldMapSaveBlock[0];
     g_WorldMapSaveCursor += 4;
-    memcpy(g_FieldScreenEffectData, g_WorldMapSaveCursor, 0x38);
+    memcpy(&g_FieldScreenEffect, g_WorldMapSaveCursor, sizeof(FieldScreenEffect));
 
     g_WorldMapSaveCursor += 0x38;
     memcpy((u8*)&g_Scene + 0xC4, g_WorldMapSaveCursor, 0x74);
@@ -934,28 +846,21 @@ void FieldRestoreStateFromSaveBlock(void) {
         }
     }
 
-    pScriptMemory = &g_FieldScriptMemory;
-    memcpy(pScriptMemory, g_WorldMapSaveCursor, 0x800);
+    memcpy(g_FieldScriptMemory, g_WorldMapSaveCursor, sizeof(g_FieldScriptMemory));
     g_WorldMapSaveCursor += 0x800;
 }
-
-// g_FieldNumActors, declared as an array so that its address stays in a register
-extern s32 g_FieldNumActorsWords[] __asm__("g_FieldNumActors");
 
 // Pull back the field state func_800A3F4C pushed into the world map save block.
 void func_800A3C8C(void) {
     int i;
     int nDiff;
     u8* pData;
-    FieldActor* pFieldActor;
     ActorData* pActorData;
-    int* pNumActors;
 
-    pNumActors = g_FieldNumActorsWords;
     g_WorldMapSaveCursor = g_WorldMapSaveBlock;
-    *pNumActors = g_WorldMapSaveCursor[0];
+    g_FieldNumActors = g_WorldMapSaveCursor[0];
     g_WorldMapSaveCursor += 0x3C;
-    memcpy((u8*)pNumActors - 0xB8, g_WorldMapSaveCursor, 0x74);
+    memcpy((u8*)&g_Scene + 0xC4, g_WorldMapSaveCursor, 0x74);
     g_WorldMapSaveCursor += 0x920;
 
     nDiff = 0;
@@ -973,11 +878,13 @@ void func_800A3C8C(void) {
             *(u_short*)(pData + 0x20) = pActorData->animationOverride;
         }
 
-        pFieldActor = (FieldActor*)(i * sizeof(FieldActor) + (s32)g_FieldActors);
-        pData = (u8*)pFieldActor->pActorData;
-        if (!(((ActorData*)pData)->flags & 0x1000000) &&
-            (g_FieldSceneReloadFlags == 0 || !(((ActorData*)pData)->scriptFlags.flags & 0x600) || nDiff == 0)) {
-            SpriteRestoreAnimState(pFieldActor->pSpriteData, g_WorldMapSaveCursor);
+        if (!(g_FieldActors[i].pActorData->flags & 0x1000000)) {
+            if (g_FieldSceneReloadFlags == 0) {
+                SpriteRestoreAnimState(g_FieldActors[i].pSpriteData, g_WorldMapSaveCursor);
+            } else if (!(g_FieldActors[i].pActorData->scriptFlags.flags & 0x600) || nDiff == 0) {
+                // On a scene reload a party actor's sprite is only kept while nobody's ride changed
+                SpriteRestoreAnimState(g_FieldActors[i].pSpriteData, g_WorldMapSaveCursor);
+            }
         }
 
         g_WorldMapSaveCursor += 0x168;
@@ -993,8 +900,6 @@ void func_800A3C8C(void) {
 // Push the field state the world map overwrites into the save block, one memcpy per
 // block, then the actors' animation state and the script memory. func_800A3C8C
 // pulls it back.
-extern u8 g_FieldScriptMemoryBytes[0x800] __asm__("g_FieldScriptMemory");
-
 void func_800A3F4C(void) {
     ActorData* pActorData;
     u8* pDst;
@@ -1006,7 +911,7 @@ void func_800A3F4C(void) {
     g_WorldMapSaveCursor = g_WorldMapSaveBlock;
     g_WorldMapSaveBlock[0] = g_FieldNumActors;
     g_WorldMapSaveCursor += 4;
-    memcpy(g_WorldMapSaveCursor, g_FieldScreenEffectData, 0x38);
+    memcpy(g_WorldMapSaveCursor, &g_FieldScreenEffect, sizeof(FieldScreenEffect));
 
     g_WorldMapSaveCursor += 0x38;
     memcpy(g_WorldMapSaveCursor, (u8*)&g_Scene + 0xC4, 0x74);
@@ -1048,7 +953,7 @@ void func_800A3F4C(void) {
         }
     }
 
-    memcpy(g_WorldMapSaveCursor, g_FieldScriptMemoryBytes, 0x800);
+    memcpy(g_WorldMapSaveCursor, g_FieldScriptMemory, sizeof(g_FieldScriptMemory));
     g_WorldMapSaveCursor += 0x800;
 
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {

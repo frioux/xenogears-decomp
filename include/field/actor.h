@@ -572,37 +572,22 @@ typedef struct {
 #define SCRIPT_OFFSET_TABLE_SIZE 0x40
 
 typedef struct {
-    u_int signBits[0x20]; // Sign bits for variables
-    /* 0x80 */ u_int numScripts;
-    /* 0x84 */ void* metadata; // numScripts * 0x40 size of script metadata
-    // script instructions
-} ScriptsFile;
+    u_short offsets[SCRIPT_OFFSET_TABLE_SIZE / sizeof(u_short)]; // Bytecode offset of each routine
+} ScriptRoutineTable; // Size: 0x40
 
-extern int g_FieldNumActors;
-// The block of field state at g_FieldActors. The actor array pointer is a member of it, not a
-// volatile: retail reloads it after a store through an actor, which is what gcc does when the
-// store may alias a member, and caches it otherwise. func_800A28D4 reaches pSpriteData as 0xC
-// off the table's address, and several functions keep that address in a register, as gcc does
-// for a struct too big to be small data. cc1 also derives the address from g_Scene's
-// (FieldProjectActorOriginToScreen), so the original struct may have started earlier still.
 typedef struct {
-    /* 0x0 */ FieldActor* actors;
-    /* 0x4 */ void* pModelFile; // g_FieldModelFile
-    /* 0x8 */ void* pWalkmeshFile; // g_FieldWalkmesh.pFile
-    /* 0xC */ void* pSpriteData; // g_FieldSpriteData
-} FieldActorTable;
-
-extern FieldActorTable g_FieldActorTable __asm__("g_FieldActors");
-#define g_FieldActors (g_FieldActorTable.actors)
+    /* 0x00 */ u_int signBits[0x20]; // Sign bits for variables
+    /* 0x80 */ u_int numScripts;
+    /* 0x84 */ ScriptRoutineTable routines[0]; // numScripts entries, then the script instructions
+} ScriptsFile;
 
 extern ActorData* g_FieldScriptVMCurActor;
 extern void* g_FieldScriptVMCurScriptData;
 extern int g_FieldScriptMaxInstructionCount;
-extern void* g_FieldScriptMemory;
+extern u16 g_FieldScriptMemory[0x400]; // the script variables; the first 0x200 are saved
 extern ScriptsFile* g_FieldCurScriptFile;
 extern int g_FieldScriptVMStopFlag; // Stop script VM exection?
 
-extern void* g_FieldSpriteData;
 
 #define SCRIPT_READ_U8(idx) *(u8*)&g_FieldScriptVMCurScriptData[idx]
 #define SCRIPT_READ_U8_REL(idx) *(u8*)&g_FieldScriptVMCurScriptData[g_FieldScriptVMCurActor->scriptInstructionPointer + idx]

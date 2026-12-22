@@ -865,21 +865,12 @@ void FieldScriptVMHandlerPartyMemberInGear(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
 }
 
-// Sprite data blob (g_FieldSpriteData). This unit only uses the offset table at
-// +4; each entry is a sprite offset relative to the blob itself.
-typedef struct {
-    /* 0x0 */ s32 unk0;
-    /* 0x4 */ s32 offsets[1];
-} FieldSpriteDataBlob;
-
 extern s32 g_FieldPartyActorSlots[];
 
 // The non-void return type is required: declared void, cc1 (reorg) moves `sll
 // v0,v1,1` into the `beq nActorIndex,0xFF` delay slot instead of a `nop`.
 // position is 16.16 fixed point, so halves 1 and 5 are the integer vx and vz
 // that the script variables hold; no ActorData field names those halfwords.
-// The slot-table pointer local is load-bearing: reading g_FieldPartyActorSlots
-// inline instead is 95.63% at 620 bytes.
 int FieldScriptWritePartyMemberPosition(int partyMemberIndex) {
     s32* pActorSlots;
     s32 nActorIndex;
@@ -1021,8 +1012,6 @@ void func_800A0524(int dstActorIndex, int srcActorIndex) {
     ((SpriteData*)g_FieldActors[dstActorIndex].pSpriteData)->position.y = g_FieldActors[srcActorIndex].pActorData->position.vy;
     ((SpriteData*)g_FieldActors[dstActorIndex].pSpriteData)->position.z = g_FieldActors[srcActorIndex].pActorData->position.vz;
 }
-
-
 
 void FieldScriptVMHandlerSetActorModelFromPartyMember(void) {
     FieldActor* pFieldActor;
