@@ -504,22 +504,15 @@ void BattleRollPercentAndSwapActiveActor(void) {
     g_BattleCurWorkBlock->slotAmounts[g_BattleTargetSlotIndex] = 0;
     g_BattleCurWorkBlock->commandCode = 0x34;
 }
-/* The evade modifier's read must stay volatile: written plainly cc1 folds the sign extension into
-   the load instead of retail's lbu then sll 24/sra 24. The two threshold rolls each need their own
-   roll and limit locals, and the first one also stores its roll into `flags` (dead by then) - the
-   redefinition is what keeps cc1 from hoisting the limit's addiu into the divider's post-mult
-   slots, and a fifth local instead of the reuse costs the 1288-byte frame. */
 s32 BattleRollHitResult(void) {
-    s32 evade;
-    s32 hit;
-    s32 low;
-    s32 high;
+    s16 evade;
+    s16 hit;
+    s16 low;
+    s16 high;
     u16 flags;
-    s32 diff;
-    s32 roll;
-    s32 limit2;
-    s32 roll2;
-    s32 limit;
+    s16 diff;
+    s16 roll;
+    s16 limit;
 
     evade = g_BattleActingSlot->evade;
     hit = g_BattleTargetSlotEntry->hit;
@@ -583,9 +576,7 @@ s32 BattleRollHitResult(void) {
         high += 50;
     }
 
-    // A volatile read is what keeps cc1 from folding the sign extension into the load: the
-    // byte must come out lbu + sll 24 + sra 24, as retail has it.
-    diff = evade + (s8)(*(volatile u8 *)&g_BattleCurrentRow->evadeModifier) - hit;
+    diff = evade + (s8)g_BattleCurrentRow->evadeModifier - hit;
     if ((g_BattleCurWorkBlock->slots[g_BattleCurSlotIndex].state.flags & 1) != 0) {
         if (rand() % BATTLE_PERCENT_ROLL_RANGE < 95) {
             return 2;
@@ -604,14 +595,14 @@ s32 BattleRollHitResult(void) {
         }
         return 1;
     }
-    roll = (flags = rand() % BATTLE_PERCENT_ROLL_RANGE - diff);
+    roll = rand() % BATTLE_PERCENT_ROLL_RANGE - diff;
     limit = high - 90;
-    if ((s16)roll >= (s16)(low - limit)) {
+    if (roll >= (s16)(low - limit)) {
         return 3;
     }
-    roll2 = rand() % BATTLE_PERCENT_ROLL_RANGE - diff;
-    limit2 = high - 85;
-    if ((s16)roll2 >= (s16)(low - limit2)) {
+    roll = rand() % BATTLE_PERCENT_ROLL_RANGE - diff;
+    limit = high - 85;
+    if (roll >= (s16)(low - limit)) {
         return 2;
     }
     return 1;
