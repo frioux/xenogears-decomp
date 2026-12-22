@@ -5,63 +5,12 @@
 #include "system/controller.h"
 #include "battling/actor.h"
 #include "battling/option.h"
+#include "battling/text.h"
 
-/* The battle text-list record drawn by this unit. main/misc8.c carries the full
-   definition (BattleTextEntry/BattleTextFrame/BattleTextList); this is the view
-   of the fields the option screen touches, with the frame coordinates s16
-   because retail reads them with `lh`. Owed a shared header. */
-typedef struct {
-    /* 0x0 */ u8 flags;
-    /* 0x1 */ u8 unk1[0x13];
-} BattleTextEntry; // Size: 0x14
-
-typedef struct {
-    /* 0x0 */ u8 tagAddr[3];
-    /* 0x3 */ u8 len;
-    /* 0x4 */ u32 colorCode;
-    /* 0x8 */ s16 x;
-    /* 0xA */ s16 y;
-    /* 0xC */ s16 w;
-    /* 0xE */ u16 h;
-} BattleTextFrame; // Size: 0x10
-
-typedef struct {
-    /* 0x00 */ u8 extraWidth;
-    /* 0x01 */ u8 pad1[3];
-    /* 0x04 */ BattleTextEntry* pEntries;
-    /* 0x08 */ s16 count;
-    /* 0x0A */ s16 nextListIndex;
-    /* 0x0C */ void (*pCallback)(void* p);
-    /* 0x10 */ u8 pad10[2];
-    /* 0x12 */ s16 row;
-    /* 0x14 */ s16 y;
-    /* 0x16 */ u16 x;
-    /* 0x18 */ u8 pad18[4];
-    /* 0x1C */ BattleTextFrame frames[2]; /* current, saved */
-} BattleTextList; // Size: 0x3C
-
-/* One row of the option screen's text list: a text pointer and the handler
-   that reacts to the row, plus the text sprite id shown beside it. Two rows
-   per page; the pages themselves are data, at g_BattleOptionPages. */
-typedef struct {
-    /* 0x00 */ u8 flags;
-    /* 0x01 */ u8 messageId;
-    /* 0x02 */ s16 pad2;
-    /* 0x04 */ u8* pText;
-    /* 0x08 */ void (*pHandler)(void);
-    /* 0x0C */ u32 pCallbackArg;
-    /* 0x10 */ u8 pad10[2];
-    /* 0x12 */ s16 xOffset;
-} BattleOptionRow; // Size: 0x14
-
-typedef struct {
-    /* 0x00 */ BattleOptionRow rows[2];
-} BattleOptionPage; // Size: 0x28
-
-extern BattleOptionPage g_BattleOptionPages[];
+// The rows of the two option text lists.
+extern BattleTextEntry g_BattleOptionPages[][2];
 
 extern u32 g_BattleDifficultyNames[];
-extern s32* g_BattleCurrentTextList;
 extern u8 g_BattleRubberBandEnabled;
 extern s32 g_BattleScreenCopyRequest;
 
@@ -101,7 +50,6 @@ extern u8 g_StrVibrationOff[];
 extern u8 g_StrNumberPlaceholder[];
 extern u8 g_StrOn[];
 extern u8 g_StrOff[];
-extern BattleTextList g_BattleOptionTextList[];
 extern s32 g_BattleSlot0TextColor;
 extern s32 g_BattleSlot1TextColor;
 extern s32 g_BattleSlotConfirmLatched;
@@ -182,7 +130,7 @@ void BattleDrawOptionRows0To4(BattleTextList* pList) {
     u8* pText;
     s32 value;
 
-    BattleSetTextCursor(pList->frames[0].x + pList->frames[0].w - 0xA, pList->y);
+    BattleSetTextCursor(pList->frames[0].x0 + pList->frames[0].w - 0xA, pList->y);
     BattleSetTextColor(0);
     BattleSetRowTextColor(pList, 0);
     BattleDrawTextRight((u8*)BattleGetDifficultyText());
@@ -213,7 +161,7 @@ void BattleDrawOptionRows0To4(BattleTextList* pList) {
 void BattleDrawOptionRows0To2(BattleTextList* pList) {
     u8 buf[0x8];
 
-    BattleSetTextCursor(pList->frames[0].x + pList->frames[0].w - 0xA, pList->y);
+    BattleSetTextCursor(pList->frames[0].x0 + pList->frames[0].w - 0xA, pList->y);
     BattleSetTextColor(0);
     BattleDrawTextRight(g_StrEmpty);
     BattleSetRowTextColor(pList, 1);
@@ -244,9 +192,9 @@ void BattleDrawVibrationOptions(void) {
             BattleSetRowTextColor(pList, 1);
         }
         BattleDrawTextCentered((g_BattleOptionBytes.player1Vibration & 1) ? g_StrVibrationOn : g_StrVibrationOff);
-        g_BattleOptionTextList[0].pEntries[1].flags &= ~4;
+        g_BattleOptionTextList[0].pEntries[1].flags &= ~BATTLE_TEXT_ENTRY_DISABLED;
     } else {
-        g_BattleOptionTextList[0].pEntries[1].flags |= 4;
+        g_BattleOptionTextList[0].pEntries[1].flags |= BATTLE_TEXT_ENTRY_DISABLED;
     }
     BattleSetTextColor(0);
     isChoosing = !(g_BattleSlotConfirmFlags & 2);
@@ -265,9 +213,9 @@ void BattleDrawVibrationOptions(void) {
             BattleSetRowTextColor(pList, 1);
         }
         BattleDrawTextCentered((g_BattleOptionBytes.player2Vibration & 1) ? g_StrVibrationOn : g_StrVibrationOff);
-        g_BattleOptionTextList[1].pEntries[1].flags &= ~4;
+        g_BattleOptionTextList[1].pEntries[1].flags &= ~BATTLE_TEXT_ENTRY_DISABLED;
     } else {
-        g_BattleOptionTextList[1].pEntries[1].flags |= 4;
+        g_BattleOptionTextList[1].pEntries[1].flags |= BATTLE_TEXT_ENTRY_DISABLED;
     }
     BattleSetTextColor(0);
     BattleDrawFighterSelection(g_BattleRootOrderingTable, 1);
@@ -279,7 +227,7 @@ void BattleDrawOptionRows4To6(BattleTextList* pList) {
     u8 flag;
 
     BattleSetTextColor(0);
-    BattleSetTextCursor(pList->frames[0].x + pList->frames[0].w - 0xA, pList->y);
+    BattleSetTextCursor(pList->frames[0].x0 + pList->frames[0].w - 0xA, pList->y);
     BattleDrawTextRight(g_StrEmpty);
     BattleDrawTextRight(g_StrEmpty);
     BattleDrawTextRight(g_StrEmpty);
@@ -569,11 +517,11 @@ void BattleInitOptionsScreen(s32 mode) {
     }
     g_BattleOptionTextList[1].nextListIndex = 5;
     if (mode == 3) {
-        g_BattleOptionPages[0].rows[0].messageId = 0x27;
-        g_BattleOptionPages[1].rows[0].messageId = 0x28;
+        g_BattleOptionPages[0][0].messageId = 0x27;
+        g_BattleOptionPages[1][0].messageId = 0x28;
     } else {
-        g_BattleOptionPages[0].rows[0].messageId = 0x25;
-        g_BattleOptionPages[1].rows[0].messageId = 0x26;
+        g_BattleOptionPages[0][0].messageId = 0x25;
+        g_BattleOptionPages[1][0].messageId = 0x26;
     }
     BattleSetScreenMode(1);
     g_BattleSlotConfirmFlags = 0;

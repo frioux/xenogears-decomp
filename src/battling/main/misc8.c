@@ -3,15 +3,14 @@
 #include "psyq/libgpu.h"
 #include "system/controller.h"
 #include "battling/option.h"
+#include "battling/display.h"
+#include "battling/text.h"
 
 // the battle tile grid is 128 rows by 128 columns of 4-byte cells
 #define BATTLE_GRID_CELL_COUNT 16384
 
-extern u16 g_BattleTextList0Row;
-extern u16 g_BattleTextList2Row;
 extern u8 g_BattleScreenRestoreCount;
 extern u8 g_BattleScreenRestorePending;
-extern u16 g_BattleTextList7Row;
 extern u8 g_BattleTextWindowVisible;
 extern u_long *g_BattleScreenImageBuffer;
 extern u8 g_BattleDrawBufferIndex;
@@ -30,8 +29,6 @@ extern s32 g_BattleSpriteArchiveFreed;
 extern s32 g_BattleSlotConfirmFlags;
 extern s32 g_BattleEntryCount;
 extern s32 g_BattleSlotConfirmLatched;
-extern u16 g_BattleOptionTextList0NextListIndex;
-extern u16 g_BattleOptionTextList1NextListIndex;
 
 extern void BattleClearTextSpriteEntries(void);
 extern void BattleInitTutorialMessage(void);
@@ -46,47 +43,7 @@ extern void BattleSetRowTextColor(void *p, s32 arg);
 extern void BattleDrawTextLeft(u8 *p);
 extern void BattleDrawTextRightOffset(u8 *p, s32 dy);
 extern void ControllerMergeStates(void);
-typedef struct {
-    /* 0x0  */ u8 flags;
-    /* 0x1  */ u8 messageId;
-    /* 0x2  */ u8 pad2[2];
-    /* 0x4  */ u8 *pData;
-    /* 0x8  */ void (*pCallback)(void *p);
-    /* 0xC  */ void *pCallbackArg;
-    /* 0x10 */ u8 pad10[2];
-    /* 0x12 */ s16 xOffset;
-} BattleTextEntry; // Size: 0x14
 
-typedef struct {
-    /* 0x0 */ u8 tagAddr[3];
-    /* 0x3 */ u8 len;
-    /* 0x4 */ u32 colorCode;
-    /* 0x8 */ u16 x;
-    /* 0xA */ u16 y;
-    /* 0xC */ u16 w;
-    /* 0xE */ u16 h;
-} BattleTextFrame; // Size: 0x10
-
-typedef struct {
-    /* 0x00 */ u8 extraWidth;
-    /* 0x01 */ u8 pad1[3];
-    /* 0x04 */ BattleTextEntry *pEntries;
-    /* 0x08 */ s16 count;
-    /* 0x0A */ s16 nextListIndex;
-    /* 0x0C */ void (*pCallback)(void *p);
-    /* 0x10 */ u8 pad10[2];
-    /* 0x12 */ s16 row;
-    /* 0x14 */ u16 y;
-    /* 0x16 */ u16 x;
-    /* 0x18 */ u8 pad18[4];
-    /* 0x1C */ BattleTextFrame frames[2]; /* current, saved */
-} BattleTextList; // Size: 0x3C
-
-extern BattleTextList g_BattleTextLists[8];
-extern BattleTextList g_BattleDefaultTextList[];
-extern BattleTextList g_BattleOptionTextList[];
-extern BattleTextList *g_BattleCurrentTextList;
-extern BattleTextList *g_BattlePrevTextList;
 extern s32 g_BattleCurrentTextPadIndex;
 extern s32 g_BattleTextEntryCursor;
 extern s32 g_BattleButtonState;
@@ -95,16 +52,6 @@ extern s32 g_BattleButtonStateNewlyPressed;
 extern u8 g_BattleStickPushSoundPlayed;
 extern int ControllerGetType(int controllerIndex);
 
-// Per-draw-buffer slot record, 0xF8 bytes: the screen area the slot's text
-// window covers at +0, and the tile primitive BattleSetScreenTileGrey fills at
-// +0xE8.
-typedef struct {
-    /* 0x00 */ RECT rect;
-    /* 0x08 */ u8 unk8[0xE0];
-    /* 0xE8 */ TILE tile;
-} Misc8SlotEntry; // Size: 0xF8
-
-extern Misc8SlotEntry g_BattleDrawBuffers[];
 
 extern void BattleDrawTextSprites(u8 *p);
 extern void BattleLayoutTextWindowList(BattleTextList *pList);
@@ -205,7 +152,7 @@ void BattleSaveScreenImage(void) {
         HeapToggleErrorHandler(0);
     }
     DrawSync(0);
-    rect = g_BattleDrawBuffers[((g_BattleDrawBufferIndex + 1) & 1)].rect;
+    rect = g_BattleDrawBuffers[((g_BattleDrawBufferIndex + 1) & 1)].drawEnv.clip;
     MoveImage(&rect, 0x140, 0x100);
     if (g_BattleScreenImageBuffer != 0) {
         StoreImage(&rect, g_BattleScreenImageBuffer);
@@ -229,13 +176,13 @@ void BattleStartTextScreen(s32 screenKind) {
     if (screenKind == 1) {
         g_BattleCurrentTextList = 0;
         BattleSetCurrentTextList(0);
-        g_BattleTextList0Row = 0;
-        g_BattleTextList2Row = 1;
+        g_BattleTextLists[0].row = 0;
+        g_BattleTextLists[2].row = 1;
         OPEN_TEXT_WINDOW();
     } else if (screenKind == 2) {
         g_BattleCurrentTextList = 0;
         BattleSetCurrentTextList(7);
-        g_BattleTextList7Row = 1;
+        g_BattleTextLists[7].row = 1;
         OPEN_TEXT_WINDOW();
     }
     else {
@@ -275,8 +222,8 @@ void BattleDrawTextPrims(u8 *pOt) {
         rect.w = 0x140;
         rect.h = 0xDA;
         SetDrawMove(&g_BattleScreenMovePrims[g_BattleDrawBufferIndex], &rect,
-                    g_BattleDrawBuffers[g_BattleDrawBufferIndex].rect.x,
-                    g_BattleDrawBuffers[g_BattleDrawBufferIndex].rect.y);
+                    g_BattleDrawBuffers[g_BattleDrawBufferIndex].drawEnv.clip.x,
+                    g_BattleDrawBuffers[g_BattleDrawBufferIndex].drawEnv.clip.y);
         AddPrim(pOt, &g_BattleScreenMovePrims[g_BattleDrawBufferIndex]);
     }
     g_BattleScreenCopyRequest = 0;
@@ -382,7 +329,7 @@ void BattleLayoutTextWindowList(BattleTextList *pList) {
     s16 halfWidth;
     s32 maxHalfWidth;
     BattleTextEntry *pEntry;
-    BattleTextFrame *pFrame;
+    TILE *pFrame;
 
     maxHalfWidth = 0;
     for (i = 0; i < pList->count; i++) {
@@ -392,15 +339,15 @@ void BattleLayoutTextWindowList(BattleTextList *pList) {
         maxHalfWidth = maxHalfWidth < halfWidth ? halfWidth : maxHalfWidth;
     }
     i = 0;
-    pList->frames[0].len = 3;
+    setlen(&pList->frames[0], 3);
     pList->frames[0].w = maxHalfWidth * 2 + 0x14;
-    pList->frames[0].x = 0x96 - maxHalfWidth;
+    pList->frames[0].x0 = 0x96 - maxHalfWidth;
     pList->row = 0;
-    pList->frames[0].colorCode = 0x60102020;
+    *(u32 *)&pList->frames[0].r0 = 0x60102020;
     pList->y = 0x6D - pList->count * 10;
-    ((u8 *)&pList->frames[0].colorCode)[3] |= 2;
+    setSemiTrans(&pList->frames[0], 1);
     pList->frames[0].h = pList->count * 20 + 0x14;
-    pList->frames[0].y = pList->y - 0xA;
+    pList->frames[0].y0 = pList->y - 0xA;
     pFrame = &pList->frames[0];
     for (; i < pList->count; i++) {
         pEntry = &pList->pEntries[i];
@@ -410,7 +357,7 @@ void BattleLayoutTextWindowList(BattleTextList *pList) {
     }
     if (pList->extraWidth != 0) {
         pFrame->w += pList->extraWidth;
-        pFrame->x -= pList->extraWidth / 2;
+        pFrame->x0 -= pList->extraWidth / 2;
         pList->x = 0xA0 - pList->extraWidth / 2;
         pList->x -= maxHalfWidth;
     }
@@ -525,14 +472,14 @@ s32 BattleUpdateTextPadInput(BattleTextList *pList, s32 padIndex) {
             if (pList->row < 0) {
                 pList->row = pList->count - 1;
             }
-            if (pList->pEntries[pList->row].flags & 4) {
+            if (pList->pEntries[pList->row].flags & BATTLE_TEXT_ENTRY_DISABLED) {
                 pList->row--;
             }
         }
         if (g_BattleButtonStatePressRepeat & CTRL_BTN_DOWN) {
             BattlePlaySoundEffectById(0x1E);
             pList->row++;
-            if (pList->pEntries[pList->row].flags & 4) {
+            if (pList->pEntries[pList->row].flags & BATTLE_TEXT_ENTRY_DISABLED) {
                 pList->row++;
             }
         }
@@ -542,7 +489,7 @@ s32 BattleUpdateTextPadInput(BattleTextList *pList, s32 padIndex) {
         if (pList->row >= pList->count) {
             pList->row = 0;
         }
-        if (pList->pEntries[pList->row].flags & 4) {
+        if (pList->pEntries[pList->row].flags & BATTLE_TEXT_ENTRY_DISABLED) {
             pList->row--;
         }
     }
@@ -570,14 +517,14 @@ void BattleUpdateOptionTextInput(void) {
     case 2:
         g_BattleSlotConfirmLatched = 1;
         if (g_BattleSlotConfirmFlags & 1) {
-            g_BattleOptionTextList0NextListIndex = 5;
+            g_BattleOptionTextList[0].nextListIndex = 5;
         } else {
-            g_BattleOptionTextList0NextListIndex = 4;
+            g_BattleOptionTextList[0].nextListIndex = 4;
         }
         if (g_BattleSlotConfirmFlags & 2) {
-            g_BattleOptionTextList1NextListIndex = 5;
+            g_BattleOptionTextList[1].nextListIndex = 5;
         } else {
-            g_BattleOptionTextList1NextListIndex = 4;
+            g_BattleOptionTextList[1].nextListIndex = 4;
         }
         BattleUpdateTextPadInput(g_BattleOptionTextList, 0);
         BattleUpdateTextPadInput(g_BattleOptionTextList + 1, 1);
