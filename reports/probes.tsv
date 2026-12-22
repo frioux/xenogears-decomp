@@ -4,10 +4,8 @@ battle/main/misc11	BattleAllocDrawBuffer	volatile-cast	2
 battle/main/misc11_b	-	volatile-decl	1
 battle/main/misc11_b_r1	-	volatile-decl	1
 battle/main/misc11_b_r2	-	volatile-decl	1
-battle/main/misc13	BattleAdvanceCommandStep	double-negate,volatile-cast	5
-battle/main/misc13	BattleAllocCharSlot	empty-do-while	1
+battle/main/misc13	BattleAdvanceCommandStep	volatile-cast	2
 battle/main/misc13	BattleDrawCommandSlotRows	double-negate	5
-battle/main/misc13	BattleReleaseCharSlot	single-stmt-do-while	1
 battle/main/misc15	BattleQueueOneActorCommand	single-stmt-do-while,volatile-cast	2
 battle/main/misc16_r2	BattleDrawCommandCellFrames	double-negate	2
 battle/main/misc16_r2	BattleDrawCommandCellIcons	double-negate	2
