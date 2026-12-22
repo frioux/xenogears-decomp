@@ -69,8 +69,8 @@ segments:
       - [0x8E64, .rodata, system/temp1]
       - [0x8EE0, .rodata, system/temp2]
       - [0x90CC, rodata]
+      - [0x90EC, .rodata, system/libarchive]
       - [0x90F4, .rodata, system/archive]
-      - [0x9144, rodata]
       - [0x9180, .rodata, system/model]
       - [0x9198, rodata]
       - [0x9258, .rodata, system/memory]
@@ -112,11 +112,8 @@ segments:
       # The func_80026BA4 object reached g_GfxCurWorkBuffer absolutely while its
       # neighbours need the %gp_rel form (round 448 lever), so it gets its own TU.
       - [0x173A4, c, system/temp2_b]
-      # The original temp2 object ends at func_8002709C: that function and the
-      # three after it want the 2.6.0 compiler while the head needs 2.7.2-cdk.
-      - [0x1789C, c, system/temp2_r1]
-      - [0x18564, c, graphics/line_scroll]
-      - [0x18A30, c, system/libarchive]
+      - [0x1789C, c, graphics/line_scroll]
+      - [0x1884C, c, system/libarchive]
       - [0x19E90, c, system/archive]
       - [0x1CBE8, c, system/model]
       - [0x22094, c, system/memory]

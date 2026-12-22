@@ -56,8 +56,6 @@ build_variables = {
     gcc = "gcc-2.6.3-psx"
 }
 paths = [
-    "{binary}/system/libarchive.",
-    "{binary}/system/archive.",
     "{binary}/system/sound.",
     "shop_menu/main/misc.",
     "lib_gear/main/main.",
@@ -91,6 +89,19 @@ paths = [
     # eight slot-menu switches are jtbl-operand-only under both. config/battle.yaml
     # splits that one function out as main/misc11_b_r1.
     "battle/main/misc11_b_r1.",
+]
+
+# The CD library. -G0: archive's jump table sits ahead of its strings in .rodata (at -G8
+# gcc 2.6.3 writes every string first), and libarchive's 4-byte strings are in .rodata too.
+[[build_preset]]
+name = "XenoArchive"
+build_variables = {
+    gcc = "gcc-2.6.3-psx",
+    gp_flag = "-G0"
+}
+paths = [
+    "{binary}/system/libarchive.",
+    "{binary}/system/archive."
 ]
 
 # The one unit still on 2.6.0: MemberChangeMenuSwapCharacters matches there only with its
@@ -137,12 +148,6 @@ build_variables = {
 }
 paths = [
     "{binary}/graphics/line_scroll.",
-    # system/temp2 is mixed: screened with try_flags.sh --all, the tail from
-    # func_8002709C (file offset 0x1789C) keeps func_800273C4 and
-    # HeapFreeIfNotNull at 100.0 under 2.6.0 while the head collapses
-    # (GfxFlushImageList 77.38, GfxSetRenderContext 75.17, SpriteSetTaskHandler
-    # 59.54), so config/slus_006.64.yaml splits that run out as system/temp2_r1.
-    "{binary}/system/temp2_r1.",
 ]
 
 # lib_gear/main/main was built with div expansion (the original object is full of
