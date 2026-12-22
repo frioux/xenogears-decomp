@@ -12,7 +12,7 @@
 
 // Node of a singly linked list hung off a 0x98+ byte owner.
 typedef struct BattleListNode {
-    /* 0x00 */ u8 pad0[0x8C];
+    /* 0x00 */ u8 unk0[0x8C];
     /* 0x8C */ struct BattleListNode* pParent;
     /* 0x90 */ struct BattleListNode* pNextSibling;
     /* 0x94 */ struct BattleListNode* pFirstChild;
@@ -20,7 +20,7 @@ typedef struct BattleListNode {
 
 // Record pData in BattleMisc12Owner points at: the matrix BattleBuildScaledMatrixFromVectors fills.
 typedef struct {
-    /* 0x00 */ u8 pad0[0xC];
+    /* 0x00 */ u8 unk0[0xC];
     /* 0x0C */ MATRIX matrix;
 } BattleMisc12Data; // Size: 0x2C (only +0xC is reached)
 

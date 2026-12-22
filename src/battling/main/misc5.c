@@ -183,7 +183,7 @@ typedef struct {
     /* 0x3C */ u32 unk3C;
     /* 0x40 */ u32 action2Tim;
     /* 0x44 */ u32 lineTim;
-    /* 0x48 */ u32 pad48[8];
+    /* 0x48 */ u32 unk48[8];
     /* 0x68 */ u32 action4Tim;
 } BattleEffectTimArchive;
 

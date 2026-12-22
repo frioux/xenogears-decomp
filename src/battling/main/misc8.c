@@ -100,7 +100,7 @@ extern int ControllerGetType(int controllerIndex);
 // +0xE8.
 typedef struct {
     /* 0x00 */ RECT rect;
-    /* 0x08 */ u8 pad8[0xE0];
+    /* 0x08 */ u8 unk8[0xE0];
     /* 0xE8 */ TILE tile;
 } Misc8SlotEntry; // Size: 0xF8
 

@@ -115,7 +115,7 @@ typedef struct {
 // action's byte into a percentage of the scale).
 typedef struct {
     /* 0x00 */ s16 scale;
-    /* 0x02 */ u8 pad2[0x7];
+    /* 0x02 */ u8 unk2[0x7];
     /* 0x09 */ u8 points[0xF];
     // Stored verbatim into the slot gauge's percent byte (BattleActorProcessScriptAttack),
     // and message 3 only swaps in its model while this is non-zero.

@@ -96,7 +96,7 @@ typedef struct {
     /* 0x14 */ u16 count;
     /* 0x16 */ u8 flags;
     /* 0x17 */ u8 depthShift;
-    /* 0x18 */ u8 pad18[0x50];
+    /* 0x18 */ u8 unk18[0x50];
 } Misc13Buffer; // Size: 0x68
 
 // The 0x14-byte light payload allocated by BattleCreateLight: the direction
