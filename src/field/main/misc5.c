@@ -1688,7 +1688,7 @@ void FieldInitializeParticlePrimitive(ParticlePrimitive* pParticle, int nShape, 
 extern u_long* g_FieldStoredImageBuffer;
 
 typedef struct {
-    /* 0x0 */ u_long unk0[0x2000];
+    /* 0x0 */ u_long pixels[0x2000];
 } FieldStoredImage; // Size: 0x8000
 
 void FieldMoveStoredImageToHeap(int nHeapType) {

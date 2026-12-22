@@ -2142,7 +2142,7 @@ void FieldFreeSedsFile(void) {
 
 // WDS files are streamed in 0x800-byte blocks; the header occupies the first four.
 typedef struct {
-    /* 0x0 */ u_long unk0[0x200];
+    /* 0x0 */ u_long data[0x200];
 } FieldWdsBlock; // Size: 0x800
 
 extern FieldWdsBlock* g_FieldWdsBlocks;
