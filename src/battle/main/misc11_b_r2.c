@@ -51,7 +51,7 @@ extern void BattleAllocCharSlot(u8 arg0);
 extern void BattleResetSlotEffectWords(u8 arg0);
 extern void BattleFinishActorAnimationAndReleaseSlot(s32 index);
 extern void BattleReleaseCharSlot(u8 arg0);
-extern u8 g_BattleSlotConditions[];
+extern u8 g_BattleSlotConditions[][0x170];
 extern u8 g_BattleSlotReleasedFlags[][BATTLE_ACTOR_SLOT_STRIDE];
 extern u8 g_BattleActorCharIds[];
 extern u8 g_FieldPlayerWalkmeshMaterial;
@@ -347,30 +347,16 @@ void BattleAdvanceSlotMenuStateEventRandom(u8 arg0) {
     }
 }
 
-/* Three spellings in here are load-bearing (each was measured):
-   - the g_BattleSlotConditions read-modify-write must be two differently shaped
-     casts off a named index local, or cse materialises the base once and the
-     block comes out 8 bytes short; the natural `|=` is 332 bytes.
-   - the `if` is wrapped in do/while(0) because sched1 otherwise sinks
-     `g_BattleSlotFlags[arg0 * 8] = 2` below the condition's lbu (96.00 at the
-     same 340 bytes); a bare `do { } while (0);` barrier there fixes the position
-     but copies arg0 into $a0 early and costs 4 bytes (98.35).
-   - the graphics-work store goes through a pointer local for retail's
-     base-first `addu`.
-   Cleared this round: g_BattleSlotReleasedFlags now uses misc1.c's [][BATTLE_ACTOR_SLOT_STRIDE]
-   declaration and the queue flag its charRedrawFlags field; both stay 100.00. */
+/* The `if` is wrapped in do/while(0) because sched1 otherwise sinks `g_BattleSlotFlags[arg0 * 8] = 2`
+   below the condition's lbu (10 differing lines at the same 340 bytes). */
 void BattleMarkSlotReleased(u8 arg0) {
     s32 i;
-    s32 cond;
-    s32 off;
     u8 *pWork;
 
     BattleAllocCharSlot(arg0);
     BattleResetSlotEffectWords(arg0);
     BattleFinishActorAnimationAndReleaseSlot(arg0);
-    off = arg0 * 0x170;
-    cond = *(u8 *)(off + (u32)g_BattleSlotConditions);
-    *(u8 *)((u32)g_BattleSlotConditions + off) = cond | 0x80;
+    g_BattleSlotConditions[arg0][0] |= 0x80;
     BattleReleaseCharSlot(arg0);
     g_BattleSlotFlags[arg0 * 8] = 2;
     i = 0;
