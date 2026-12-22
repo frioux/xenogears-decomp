@@ -4,6 +4,7 @@
 #include "psyq/gtemac.h"
 #include "psyq/inline_c.h"
 #include "battling/actor.h"
+#include "battling/option.h"
 #include "battling/vblank.h"
 
 extern u8 g_BattleSlotBits[];
@@ -11,7 +12,6 @@ extern u8 *g_BattleSpanTableMax;
 extern u8 *g_BattleSpanTableMin;
 extern u8 g_BattleDrawBufferIndex;
 extern VECTOR g_BattleViewOrigin;
-extern VECTOR g_BattleViewOriginZ;
 extern s32 BattleGetFloorHeightAtPosition(VECTOR *pPos, s32 fixHeights);
 extern void BattleCopyPlaneNormal(SVECTOR *pNormal);
 extern void func_800316C0(void *pOt, void *pPrim);
@@ -34,16 +34,6 @@ typedef struct {
 } BattlingSlot; // Size: 0x34
 
 extern BattlingSlot g_BattleLineSlots[];
-
-// The count word of a line slot, addressed through its own symbol: splat puts
-// g_BattleLineSlot0Count 0x30 bytes past g_BattleLineSlots, i.e. at slot 0's count, and the
-// original object reaches it with that symbol rather than off the slot base.
-typedef struct {
-    /* 0x00 */ s16 count;
-    /* 0x02 */ u8 pad2[0x32];
-} BattlingLineSlotCount; // Size: 0x34
-
-extern BattlingLineSlotCount g_BattleLineSlot0Count[];
 
 extern void *BattleAllocLineSlot();
 extern void BattleInitGaugeEnv(void *);
@@ -69,7 +59,7 @@ extern u32 g_NearColor;
 extern u8 g_BattleSpanLowerBound[];
 extern u8 g_BattleSpanUpperBound[];
 /* The battle span render params block BattleRenderShadedSpans copies to
-   0x1F800120 (misc2_grid.c's BattleGridParams): four 8-byte shade entries, then
+   0x1F800120 (misc2.c's BattleGridParams): four 8-byte shade entries, then
    the tpage/clut pair of each of the four span textures. */
 typedef struct {
     /* 0x0 */ u16 tpage;
@@ -476,7 +466,7 @@ void BattleDrawActorShadow(BattlingPacketOwner *pOwner, u_long *pOt, MATRIX *pMa
     shadowMatrix.t[0] = center.vx - g_BattleViewOrigin.vx;
     pPacket = &pOwner->packet[g_BattleDrawBufferIndex];
     shadowMatrix.t[1] = BattleGetFloorHeightAtPosition(&center, 0);
-    shadowMatrix.t[2] = center.vz - g_BattleViewOriginZ.vx;
+    shadowMatrix.t[2] = center.vz - g_BattleViewOrigin.vz;
     BattleCopyPlaneNormal(&normal);
     shadowMatrix.m[0][0] = 0x1000;
     shadowMatrix.m[0][1] = 0;
@@ -650,11 +640,10 @@ void BattleCreateLineSlot(s32 pStart, s32 *pEnd, s32 colorMask, s16 lifetime) {
 }
 
 void BattleClearLineSlots(void) {
-    s32 offset;
+    s32 i;
 
-    // A byte-offset walk: the original tests the offset itself, not an index.
-    for (offset = 0x141C; offset >= 0; offset -= 0x34) {
-        *(s16 *)((u8 *)g_BattleLineSlot0Count + offset) = 0;
+    for (i = 0; i < 100; i++) {
+        g_BattleLineSlots[i].count = 0;
     }
 }
 
@@ -663,7 +652,7 @@ void BattleDrawLineSlots(void *pOt) {
     s32 i;
 
     for (i = 0; i < 0x64; i++) {
-        if (g_BattleLineSlot0Count[i].count != 0) {
+        if (g_BattleLineSlots[i].count != 0) {
             BattlingSlot *pSlot = &g_BattleLineSlots[i];
 
             pSlot->count--;
@@ -805,4 +794,124 @@ void BattleClearSlotBit(s32 slot) {
 
     mask <<= slot & 7;
     g_BattleSlotBits[slot >> 3] &= ~mask;
+}
+
+// The options that are saved with the game.
+
+// Slot bits g_BattleSlotBits holds: BattleEnableExtraEntryIfAllSlotBitsSet tests every one.
+#define BATTLE_SLOT_BIT_COUNT 49
+// Bit of g_BattleOptionFlags that enables the extra entry BattleAppendExtraQueueEntry queues.
+#define BATTLE_OPTION_EXTRA_ENTRY 0x10000
+
+// g_BattleOptionFlags split the way BattleApplyOptionWord decodes it: a 4-bit mode
+// word (which it compares against 1), the two vibration bits, the match count and
+// the difficulty level.
+typedef struct {
+    /* 0x0:0  */ u32 mode : 4;
+    /* 0x0:4  */ u32 player1Vibration : 1;
+    /* 0x0:5  */ u32 player2Vibration : 1;
+    /* 0x0:6  */ u32 matchCount : 7;
+    /* 0x0:13 */ u32 difficultyLevel : 3;
+    /* 0x0:16 */ u32 unk16 : 16;
+} BattleOptionBits; // Size: 0x4
+
+extern u32 g_BattleOptionFlags;
+extern u8 g_BattleTransitionFlag;
+extern u8 g_BattleExtraEntries[];
+extern u8 g_BattleExtraEntryQueued;
+extern s32 g_BattleEntryCount;
+extern u8** g_BattleEntries;
+
+void BattleEnableExtraEntry(void) {
+    u32 value;
+    u32* pFlags;
+
+    pFlags = &g_BattleOptionFlags;
+    value = *pFlags;
+    *pFlags = value | BATTLE_OPTION_EXTRA_ENTRY;
+}
+
+void BattleAppendExtraQueueEntry(void) {
+    if ((g_BattleOptionFlags & BATTLE_OPTION_EXTRA_ENTRY) == 0) {
+        return;
+    }
+    if (g_BattleExtraEntryQueued != 0) {
+        return;
+    }
+    g_BattleExtraEntryQueued = 1;
+    g_BattleEntries[g_BattleEntryCount++] = g_BattleExtraEntries;
+}
+
+s32 BattleEnableExtraEntryIfAllSlotBitsSet(void) {
+    s32 slot;
+    u32 value;
+    u32* pFlags;
+
+    for (slot = 0; slot < BATTLE_SLOT_BIT_COUNT; slot++) {
+        if (slot != 0x16) {
+            if (BattleTestSlotBit(slot) == 0) {
+                return 0;
+            }
+        }
+    }
+    pFlags = &g_BattleOptionFlags;
+    value = *pFlags;
+    *pFlags = value | BATTLE_OPTION_EXTRA_ENTRY;
+    BattleAppendExtraQueueEntry();
+    return 0;
+}
+
+// Packs the current settings back into g_BattleOptionFlags (the reverse of BattleApplyOptionWord).
+void BattlePackOptionWord(void) {
+    BattleOptionBits* pFlags;
+
+    if (g_BattleTransitionFlag == 0) {
+        return;
+    }
+    pFlags = (BattleOptionBits*)&g_BattleOptionFlags;
+    pFlags->mode = 1;
+    pFlags->player1Vibration = g_BattleOptionBytes.player1Vibration;
+    pFlags->player2Vibration = g_BattleOptionBytes.player2Vibration;
+    pFlags->matchCount = g_BattleOptionBytes.matchCount;
+    pFlags->difficultyLevel = g_BattleOptionBytes.difficultyLevel;
+}
+
+void BattleApplyOptionWord(void) {
+    u32 flags;
+    u32* pFlags;
+    s32 i;
+    u8* pSlotBits;
+
+    if (g_BattleTransitionFlag == 0) {
+        return;
+    }
+    pFlags = &g_BattleOptionFlags;
+    flags = *pFlags;
+    g_BattleExtraEntryQueued = 0;
+    if ((flags & 0xF) == 1) {
+        g_BattleOptionBytes.player1Vibration = (flags >> 4) & 1;
+        g_BattleOptionBytes.player2Vibration = (flags >> 5) & 1;
+        g_BattleOptionBytes.matchCount = (flags >> 6) & 0x7F;
+        g_BattleOptionBytes.difficultyLevel = (flags >> 13) & 7;
+        if (flags & BATTLE_OPTION_EXTRA_ENTRY) {
+            i = 7;
+            // g_BattleSlotBits is the eight-byte slot-bit array that starts just
+            // below the option word, so its last byte is pFlags - 1.
+            pSlotBits = (u8*)pFlags - 1;
+            for (; i >= 0; i--) {
+                *pSlotBits-- = 0;
+            }
+        }
+    } else {
+        g_BattleOptionBytes.player1Vibration = 0;
+        g_BattleOptionBytes.player2Vibration = 0;
+        g_BattleOptionBytes.matchCount = 2;
+        g_BattleOptionBytes.difficultyLevel = 0;
+        BattlePackOptionWord();
+    }
+}
+
+void BattleMarkSlotAndQueueIfAllMarked(s32 slot) {
+    BattleSetSlotBit(slot);
+    BattleEnableExtraEntryIfAllSlotBitsSet();
 }

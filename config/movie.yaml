@@ -53,16 +53,24 @@ segments:
     align: 4
     subalign: 4
     subsegments:
-      # The head is rodata. 0x204..0x814 is main/misc1's: its stubs' six jump
-      # tables (the first at 0x204) with the strings that sit between them. The
-      # strings before it are MovieRunDebugScreen's, those after it main/misc2's.
+      # Five original objects. gcc keeps one copy of a string per object, and "\n" is here
+      # three times: at 0x17C, 0x6D8 and 0x93C. Linker garbage follows the strings at 0x8A4 and
+      # 0x9E4, so an object ends after each. main/misc1's end is known from its last table,
+      # MovieStepDiscChange's (0x574), to MovieMain's first string; the four functions between
+      # them could belong to either side.
       - [0x0, rodata]
-      - [0x204, .rodata, main/misc1]
-      - [0x814, rodata]
-      # 34 functions, ~17 per unit. spimdisasm finds no code after 0x7358; the
-      # tail (0xFFFFFFFF sentinels, the 0x80076ED0/0x80076EE0 pointer table) is data.
+      - [0x4, .rodata, main/misc1]
+      - [0x594, .rodata, main/main]
+      - [0x814, .rodata, main/misc2]
+      - [0x8A4, rodata] # main/misc2's last string
+      - [0x8CC, .rodata, main/monitor]
+      - [0x9E4, rodata] # main/monitor's last string
+      - [0x9F0, .rodata, main/playback]
       - [0x9F8, c, main/misc1]
+      - [0x3CFC, c, main/main]
       - [0x5068, c, main/misc2]
+      - [0x5A44, c, main/monitor]
+      - [0x676C, c, main/playback]
       - [0x7358, data]
   - [0x7450, databin]
   - [0x7453]

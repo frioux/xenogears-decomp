@@ -53,36 +53,38 @@ segments:
     align: 4
     subalign: 4
     subsegments:
-      # The whole overlay is one `asm` segment for now: spimdisasm's full-disasm
-      # pass finds every function in it (glabel boundaries) and the bytes
-      # reassemble verbatim, so the overlay links byte-identically. Split ranges
-      # out into `c` units as they get worked (see AGENTS.md section 9 and
-      # reports/TRACKER.md session 4).
+      # Where the original objects met. The linker aligned an object's .rodata to 4, cc1 aligns
+      # each jump table to 8 within its object (with a zero pad word), and the bytes after an
+      # object's last string are linker garbage. So:
+      #   main/misc1: tables at 4 mod 8.
+      #   main/misc2: tables at 0 mod 8, garbage at 0x2F6. One file by its strings too: its first
+      #     and last functions, and an array in .data, use one copy of "".
+      #   main/misc5: tables at 0 mod 8, but no pad before main/misc6's at 0x32C.
+      #   main/misc6 .. main/misc8: tables at 4 mod 8.
+      #   main/misc9 .. : tables at 0 mod 8 (misc10's is the last), garbage at 0xB07.
+      #   .. main/misc12: ends with garbage at 0xBF6.
+      #   main/misc13 .. main/misc18: tables at 0 mod 8.
+      # The other file boundaries are ours: nothing in .rodata confirms or rules them out.
       - [0x0, rodata]
       - [0x4, .rodata, main/misc1]
-      - [0xD8, rodata]
       - [0x108, .rodata, main/misc2]
-      - [0x140, rodata]
-      - [0x230, .rodata, main/misc3]
-      - [0x25C, rodata]
+      - [0x2E8, rodata] # misc2's last string: linker garbage follows its terminator
       - [0x2F8, .rodata, main/misc5]
       - [0x32C, .rodata, main/misc6]
-      - [0x398, rodata]
+      - [0x39C, rodata]
       - [0x4BC, .rodata, main/misc7]
       - [0x59C, rodata]
       - [0x6AC, .rodata, main/misc8]
-      - [0x6C0, rodata]
+      - [0x6C0, .rodata, main/misc9]
       - [0x6D0, .rodata, main/misc10]
       - [0x794, rodata]
+      - [0xBBC, .rodata, main/misc12]
+      - [0xBE4, rodata] # misc12's last string: linker garbage follows its terminator
       - [0xBF8, .rodata, main/misc14]
       - [0xC28, .rodata, main/misc17]
       - [0xC90, .rodata, main/misc18]
       - [0xCB8, c, main/misc1]
-      - [0x3228, c, main/misc2_grid]
-      - [0x3570, asm] # func_80072D18's tail pad word: the linker kept a 16-byte alignment nop that no C emits
-      - [0x3574, c, main/misc2]
-      - [0x5C48, c, main/misc3]
-      - [0x8E30, c, main/misc4]
+      - [0x3228, c, main/misc2]
       - [0xB780, c, main/misc5]
       - [0xE530, c, main/misc6]
       - [0xFD64, c, main/misc7]
@@ -90,9 +92,9 @@ segments:
       - [0x12688, c, main/misc9]
       - [0x14F74, c, main/misc10]
       - [0x17578, c, main/misc11]
-      - [0x18E50, c, main/misc12]
-      - [0x19840, c, main/misc12_r1]
-      - [0x19A44, c, main/misc12_r2]
+      # One data word, &BattleMain, between two functions: gcc never puts data in .text.
+      - { start: 0x1910C, type: data, name: main/task_entries, linker_section_order: .text }
+      - [0x19110, c, main/misc12]
       - [0x1A26C, c, main/misc13]
       - [0x1AB28, c, main/misc14]
       - [0x1C114, c, main/misc15]
@@ -101,5 +103,7 @@ segments:
       - [0x1FA40, c, main/misc18]
       - [0x21448, asm]
       - [0x21654, data]
+      - [0x216A8, .data, main/misc2]
+      - [0x216E4, data]
   - [0x22E68, databin]
   - [0x22E69]

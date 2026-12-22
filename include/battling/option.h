@@ -3,7 +3,7 @@
 
 #include "common.h"
 
-// The battle option bytes as one block; most of them also have a symbol of their own.
+// The battle options, as the option pages set them and BattlePackOptionWord saves them.
 typedef struct {
     /* 0x0 */ u8 difficultyLevel;
     /* 0x1 */ u8 unk1;
@@ -20,6 +20,6 @@ typedef struct {
     /* 0xC */ u16 motionSpeedScale;
 } BattleOptionBytes; // Size: 0xE
 
-extern BattleOptionBytes g_BattleOptionBytes __asm__("g_BattleDifficultyLevel");
+extern BattleOptionBytes g_BattleOptionBytes;
 
 #endif

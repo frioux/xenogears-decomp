@@ -20,13 +20,12 @@ extern s32 g_MovieStreamCommandBefore;
 extern s32 g_MovieStreamCommandNow;
 extern s32 g_MoviePlayTimeSeconds;
 extern s32 g_MoviePlayTimeFrames;
-extern s32 g_MovieRandomSeedA;
-extern s32 g_MovieRandomSeedB;
 extern s32 g_MovieStreamReadCount[];
-// .bss
+
 extern u_char g_MovieCdControlResult[];
 extern s32 g_MovieDarkFadeSteps[];
 extern s32 g_MovieDarkFadeDurations[];
+
 typedef struct {
     /* 0x0 */ u_char r;
     /* 0x1 */ u_char g;
@@ -40,16 +39,6 @@ extern MovieColour g_MovieGlowColours[];
 extern MovieColour g_MovieGlowTargetColours[];
 extern s32 g_MovieGlowFadeSteps[];
 extern s32 g_MovieGlowFadeDurations[];
-
-// The debug screen's two double-buffered draw environments. Each one starts 0x18
-// bytes before the matching MovieSlot entry (g_MovieStreamSlots); the polygon
-// primitives are linked into the first words of the ordering table.
-typedef struct {
-    /* 0x0 */ DRAWENV drawEnv;
-    /* 0x5C */ DISPENV dispEnv;
-    /* 0x70 */ u_long ot[0x20];
-    /* 0xF0 */ POLY_G4 polyG4[2];
-} MovieDrawBuffer; // Size: 0x138
 
 typedef struct {
     /* 0x0 */ u16 archiveIndex;
@@ -80,7 +69,9 @@ typedef struct {
 extern MovieDrawBuffer g_MovieDebugDrawBuffers[];
 extern MovieDrawBuffer* g_MovieDebugDrawBuffer;
 extern s32 g_MovieDebugBufferParity;
-extern MovieDebugMode D_8006FAF4;
+
+static const MovieDebugMode debugMode = { 0, 2, 2 };
+
 extern s32 g_MovieStreamState;
 extern s32 g_MovieStreamErrorAddress;
 extern s32 g_MovieStreamErrorSize;
@@ -109,7 +100,6 @@ extern u32 g_ArchiveCdHaltErrorCount;
 extern u16 g_ArchiveStreamNextSectionId;
 extern u16 g_ArchiveStreamCurSectionId;
 extern void ArchiveChangeStreamingFile(void* pStreamFile);
-extern void ArchiveCdDataSync(s32 mode);
 extern s32 ArchiveSetIndex(s32 directoryIndex, s32 entryIndex);
 extern s32 ArchiveDataSync(void);
 extern s32 ArchiveGetCurFileSize(void);
@@ -119,28 +109,7 @@ extern void FontDrawLetters(void* pOt);
 extern void HeapDebugDump(u_int mode, u_int startBlockIdx, int endBlockIdx, u_int flags);
 extern void MovieClearFrameBuffer(void);
 
-// .rodata
-extern char g_StrMovieRandomMode[];
-extern char g_StrMovieStreamPause[];
-extern char g_StrMovieReadStatus[];
-extern char g_StrMovieWaiting[];
-extern char g_StrMovieReading[];
-extern char g_StrMovieVerifying[];
-extern char g_StrMovieCdReadCounters[];
-extern char g_StrMovieRestFileStatus[];
-extern char g_StrMovieErrorStatus[];
-extern char g_StrMovieStreamPointers[];
-extern char g_StrMovieStreamWriteStatus[];
-extern char g_StrMovieSectionPointers[];
-extern char g_StrMovieCommandCounter[];
-extern char g_StrMovieNow[];
-extern char g_StrMovieBefore[];
-extern char g_StrMoviePushStartToMenu[];
-
-// .bss
 extern s32 g_MovieStreamCommand;
-extern s32 g_MovieStreamCommandBefore;
-extern s32 g_MovieStreamCommandNow;
 extern MovieStreamEntry* g_MovieStreamSections;
 extern u32* g_MovieStreamWritePtr;
 extern s32 g_MovieStreamBytesLeft;
@@ -152,6 +121,46 @@ extern s32 g_MoviePadButtons;
 extern s32 g_MoviePrevPadButtons;
 extern s32 g_MovieCursorIndex;
 extern s32 g_MovieHeapDebugEnabled;
+extern s32 g_MovieStreamSectionIndex;
+extern u8 g_MovieStreamReleaseData[];
+extern s32 g_MovieStreamReleaseSection;
+extern u32* ArchiveReadStreamSector(void);
+extern s32 ArchiveGetStreamBlock(u8* pArg0, s32* pArg1);
+extern void ArchiveReleaseStreamBlock(u32* pStream);
+extern void ArchiveReleaseStreamSection(s32 arg0);
+extern s32 ArchiveDecodeAlignedSize(u32 entryIndex);
+extern int* ArchiveAllocStreamFile(int numEntries, int allocMode);
+extern void func_80029EB0(int, int*, int, int, short, short, short, short, short, short);
+extern s32 ArchiveGetDiscNumber(void);
+
+#define MOVIE_DISC_CHANGE_STEPS 9
+#define MOVIE_DISC_CHANGE_NOT_PLAYSTATION 1
+#define MOVIE_DISC_CHANGE_NOT_XENOGEARS 2
+#define MOVIE_DISC_CHANGE_SAME_DISC 3
+#define MOVIE_DISC_CHANGE_RETRY 4
+#define MOVIE_PAD_ACTION_LEAVE 2
+
+// The record at the head of a movie disc: the letters "DSn", the disc's number
+// as a digit, then "_XEN".
+typedef struct {
+    /* 0x0 */ char signature[3];
+    /* 0x3 */ u_char discDigit;
+    /* 0x4 */ u32 magic;
+    /* 0x8 */ u32 pad8[2];
+} MovieDiscHeader; // Size: 0x10
+
+#define MOVIE_DISC_MAGIC 0x4E45585F // "_XEN"
+#define MOVIE_DISC_HEADER_SECTOR 0x17
+#define MOVIE_DISC_TABLE_SECTOR 0x18
+#define MOVIE_DISC_TABLE_SIZE 0x8000
+#define MOVIE_DISC_FILE_ID_SECTOR 0x28
+#define MOVIE_DISC_FILE_ID_SIZE 0x7A
+#define MOVIE_DEBUG_TABLE_SIZE 0x40000
+#define MOVIE_DISC_CHANGE_DONE 9
+
+extern u32 g_ArchiveTable;
+extern u32 g_ArchiveHeader;
+extern u32 g_ArchiveDebugTable;
 
 // Matching this body leans on a handful of measured spellings:
 // - `SVECTOR sv` and `u32 spare2[6]` are dead locals: `sv` (declared first) moves
@@ -190,7 +199,7 @@ void MovieRunDebugScreen(void) {
     s32 cursor;
     s32 isbg;
 
-    mode = D_8006FAF4;
+    mode = debugMode;
     ArchiveChangeStreamingFile(0);
     MovieClearFrameBuffer();
     g_MovieReadBuffer = NULL;
@@ -224,73 +233,73 @@ void MovieRunDebugScreen(void) {
         MovieUpdateStream();
 
         if (g_MovieRandomMode != 0) {
-            FontPrintf(g_StrMovieRandomMode);
+            FontPrintf("Random Mode\n");
         }
         if (g_MovieStreamMode == 0) {
-            FontPrintf(g_StrMovieStreamPause);
+            FontPrintf("Stream Pause\n");
         }
-        FontPrintf(g_StrMovieReadStatus, g_MovieStreamCommand, g_MovieStreamReadErrors, g_MovieVsyncCount,
+        FontPrintf("Read %3d Error %3d VSync %8d EC %2d ST %2d ", g_MovieStreamCommand, g_MovieStreamReadErrors, g_MovieVsyncCount,
                    g_ArchiveReadRetryCount, g_ArchiveCdDriveState);
         switch (g_MovieStreamState) {
         case 0:
-            FontPrintf(g_StrMovieWaiting);
+            FontPrintf("Waiting\n");
             break;
         case 1:
-            FontPrintf(g_StrMovieReading);
+            FontPrintf("Reading\n");
             break;
         case 2:
-            FontPrintf(g_StrMovieVerifying);
+            FontPrintf("Verifing\n");
             break;
         }
-        FontPrintf(g_StrMovieCdReadCounters, g_ArchiveCdReadStartCount, g_ArchiveCdReadCompleteCount,
+        FontPrintf("C1 %3d C2 %3d C3 %3d C4 %3d C5 %3d C6 %3d C7 %3d C8 %3d C9 %3d\n", g_ArchiveCdReadStartCount, g_ArchiveCdReadCompleteCount,
                    g_ArchiveCdReadStatusErrorCount, g_ArchiveCdDataSectorCompleteCount,
                    g_ArchiveCdDataSectorErrorCount, D_8005A49C, g_ArchiveCdReadRetryExhaustedCount,
                    g_ArchiveCdHaltCompleteCount, g_ArchiveCdHaltErrorCount);
         fileSize = ArchiveDataSync();
-        FontPrintf(g_StrMovieRestFileStatus, fileSize, ArchiveGetCurFileSize(), g_ArchiveFilePositionErrorCount,
+        FontPrintf("RestFile %7d RestSize %7d N1 %4d N2 %4d N3 %4d R%3d D%3d\n", fileSize, ArchiveGetCurFileSize(), g_ArchiveFilePositionErrorCount,
                    g_ArchiveStreamPositionErrors, g_ArchiveStreamSectionPositionErrors, g_ArchiveStreamNextSectionId,
                    g_ArchiveStreamCurSectionId);
-        FontPrintf(g_StrMovieErrorStatus, g_MovieStreamErrorAddress, g_MovieStreamErrorSize, g_MovieStreamErrorFilePositionCount, g_MovieStreamErrorStreamPositionCount, g_MovieStreamErrorSectionPositionCount);
-        FontPrintf(g_StrMovieStreamPointers, g_MovieStreamSections, g_MovieStreamQueueData, g_MovieStreamReferenceBuffer, g_MovieStreamVerifyBuffer);
+        FontPrintf("ErrorAddress %8x ErrorSize %8x N%3d N%3d N%3d\n", g_MovieStreamErrorAddress, g_MovieStreamErrorSize, g_MovieStreamErrorFilePositionCount, g_MovieStreamErrorStreamPositionCount, g_MovieStreamErrorSectionPositionCount);
+        FontPrintf("FrdPtr1 %8x FrdPtr2 %8x Buf1 %8x Buf2 %8x\n", g_MovieStreamSections, g_MovieStreamQueueData, g_MovieStreamReferenceBuffer, g_MovieStreamVerifyBuffer);
 
         if (g_MovieStreamCommand >= 0xB || g_MovieStreamBytesLeft > 0) {
-            FontPrintf(g_StrMovieStreamWriteStatus, g_MovieDebugCounters, g_MovieStreamBlock, g_MovieStreamWritePtr,
+            FontPrintf("S %8x Adrs %8x Write %8x Rest %8x\n", g_MovieDebugCounters, g_MovieStreamBlock, g_MovieStreamWritePtr,
                        g_MovieStreamBytesLeft);
             i = 0;
             for (; i < 7; i++) {
-                FontPrintf(g_StrMovieCounterHex, g_MovieDebugCounters[i]);
+                FontPrintf("%08x ", g_MovieDebugCounters[i]);
             }
-            FontPrintf(g_StrMovieDebugNewline);
+            FontPrintf("\n");
             for (i = 0; i < 7; i++) {
-                FontPrintf(g_StrMovieCounterHex, g_MovieDebugCounters[i + 7]);
+                FontPrintf("%08x ", g_MovieDebugCounters[i + 7]);
             }
-            FontPrintf(g_StrMovieDebugNewline);
+            FontPrintf("\n");
             for (i = 0; i < 7; i++) {
-                FontPrintf(g_StrMovieCounterHex, g_MovieDebugCounters[i + 14]);
+                FontPrintf("%08x ", g_MovieDebugCounters[i + 14]);
             }
-            FontPrintf(g_StrMovieDebugNewline);
+            FontPrintf("\n");
             for (i = 0; i < 7; i++) {
-                FontPrintf(g_StrMovieCounterHex, g_MovieDebugCounters[i + 21]);
+                FontPrintf("%08x ", g_MovieDebugCounters[i + 21]);
             }
-            FontPrintf(g_StrMovieDebugNewline);
+            FontPrintf("\n");
             if (g_MovieStreamSections != NULL) {
-                FontPrintf(g_StrMovieSectionPointers, g_MovieStreamSections[0].pData, g_MovieStreamSections[1].pData,
+                FontPrintf("%08x %08x %08x %08x %08x\n", g_MovieStreamSections[0].pData, g_MovieStreamSections[1].pData,
                            g_MovieStreamSections[2].pData, g_MovieStreamSections[3].pData);
             }
         }
 
         g_MovieDebugCounterTotal = 0;
-        FontPrintf(g_StrMovieCancelCount, g_MovieStreamCancelCount);
+        FontPrintf("Cancel%8d\n", g_MovieStreamCancelCount);
         for (i = 0, pCounter = pCounters; i < 0xD; i++) {
-            FontPrintf(g_StrMovieCommandCounter, i, *pCounter);
+            FontPrintf("CT%1x   %8d", i, *pCounter);
             g_MovieDebugCounterTotal += *pCounter;
             if (g_MovieStreamCommandNow == i) {
-                FontPrintf(g_StrMovieNow);
+                FontPrintf(" NOW");
             }
             if (g_MovieStreamCommandBefore == i) {
-                FontPrintf(g_StrMovieBefore);
+                FontPrintf(" BEFORE");
             }
-            FontPrintf(g_StrMovieDebugNewline);
+            FontPrintf("\n");
             pCounter++;
         }
 
@@ -298,8 +307,8 @@ void MovieRunDebugScreen(void) {
         hours = playTime / 3600;
         minutes = playTime / 60 - hours * 60;
         seconds = playTime % 60;
-        FontPrintf(g_StrMovieTotalTime, g_MovieDebugCounterTotal, hours, minutes, seconds);
-        FontPrintf(g_StrMoviePushStartToMenu);
+        FontPrintf("\nTOTAL %8d : Time %3d:%02d:%02d\n", g_MovieDebugCounterTotal, hours, minutes, seconds);
+        FontPrintf("\nPUSH START BUTTON TO MENU.");
         if (g_MovieHeapDebugEnabled > 0) {
             HeapDebugDump(1, 0, 6, 0x808D);
         }
@@ -346,25 +355,6 @@ void MovieRunDebugScreen(void) {
         g_MovieCursorIndex = cursor;
     }
 }
-
-extern s32 g_MovieStreamCommand;
-extern MovieStreamEntry* g_MovieStreamSections;
-extern u32* g_MovieStreamWritePtr;
-extern s32 g_MovieStreamBytesLeft;
-extern u32* g_MovieStreamBlock;
-extern s32 g_MovieStreamCancelCount;
-extern s32 g_MovieStreamSectionIndex;
-extern s32 g_MovieStreamMode;
-extern s32 g_MovieRandomMode;
-extern s32 g_MoviePadButtons;
-extern s32 g_MoviePrevPadButtons;
-extern u8 g_MovieStreamReleaseData[];
-extern s32 g_MovieStreamReleaseSection;
-extern u32* ArchiveReadStreamSector(void);
-extern s32 ArchiveGetStreamBlock(u8* pArg0, s32* pArg1);
-extern void ArchiveReleaseStreamBlock(u32* pStream);
-extern void ArchiveReleaseStreamSection(s32 arg0);
-extern s32 ArchiveDecodeAlignedSize(u32 entryIndex);
 
 void MovieUpdateStream(void) {
     s32 size;
@@ -668,9 +658,6 @@ void MovieStartStreamRead(void) {
     }
 }
 
-extern int* ArchiveAllocStreamFile(int numEntries, int allocMode);
-extern void func_80029EB0(int, int*, int, int, short, short, short, short, short, short);
-
 // Runs the archive read behind one of the debug screen's stream commands,
 // provided no other command is in flight.
 void MovieStartStreamCommand(s32 command) {
@@ -844,15 +831,6 @@ void MovieUpdateFrameCounter(void) {
     }
 }
 
-extern s32 ArchiveGetDiscNumber(void);
-
-#define MOVIE_DISC_CHANGE_STEPS 9
-#define MOVIE_DISC_CHANGE_NOT_PLAYSTATION 1
-#define MOVIE_DISC_CHANGE_NOT_XENOGEARS 2
-#define MOVIE_DISC_CHANGE_SAME_DISC 3
-#define MOVIE_DISC_CHANGE_RETRY 4
-#define MOVIE_PAD_ACTION_LEAVE 2
-
 // The debug screen that walks the drive through a disc swap, one step at a time.
 void MovieDiscChangeTest(void) {
     MovieDrawBuffer* pNext;
@@ -889,7 +867,7 @@ void MovieDiscChangeTest(void) {
         } else {
             FontPrintf("[ NOP ]\n");
         }
-        FontPrintf(g_StrMovieDebugNewline);
+        FontPrintf("\n");
         for (i = 0; i < MOVIE_DISC_CHANGE_STEPS; i++) {
             if (i < step) {
                 switch (i) {
@@ -989,31 +967,6 @@ void MovieReadPcFile(char* pName, char* pBuffer, int len) {
     PCclose(fd);
 }
 
-// The record at the head of a movie disc: the letters "DSn", the disc's number
-// as a digit, then "_XEN".
-typedef struct {
-    /* 0x0 */ char signature[3];
-    /* 0x3 */ u_char discDigit;
-    /* 0x4 */ u32 magic;
-    /* 0x8 */ u32 pad8[2];
-} MovieDiscHeader; // Size: 0x10
-
-#define MOVIE_DISC_MAGIC 0x4E45585F // "_XEN"
-#define MOVIE_DISC_HEADER_SECTOR 0x17
-#define MOVIE_DISC_TABLE_SECTOR 0x18
-#define MOVIE_DISC_TABLE_SIZE 0x8000
-#define MOVIE_DISC_FILE_ID_SECTOR 0x28
-#define MOVIE_DISC_FILE_ID_SIZE 0x7A
-#define MOVIE_DEBUG_TABLE_SIZE 0x40000
-#define MOVIE_DISC_CHANGE_DONE 9
-#define MOVIE_CD_STATUS_SIZE 0x10
-
-extern u32 g_ArchiveTable;
-extern u32 g_ArchiveHeader;
-extern u32 g_ArchiveDebugTable;
-extern void MovieReadPcFile(char* pName, char* pBuffer, int len);
-
-// Exact under gcc 2.6.0 -G0: movie.bin checks OK with this body. Blocked only by the unit's -G8: cc1 then writes every string and constant ahead of all code (MIPS file switching), so they land before the stubs' asm rodata instead of between the jump tables. Needs movie/main/misc1 on the XenoMovie260G0 preset (branch round-s1-movie-g0).
 s32 MovieStepDiscChange(s32 discNumber, s32 step, s32* pResult, s32* pCdResult) {
     MovieDiscHeader header = { 0 };
     CdlLOC loc;
@@ -1186,16 +1139,6 @@ void MovieUpdateDarkPoly(POLY_G4* pPoly0, POLY_G4* pPoly1, s32 x, s32 y, s32 w, 
     addPrim(pPoly0, pPoly1);
 }
 
-
-
-
-
-
-
-
-
-
-
 void MovieInitGlowPoly(POLY_G4* pPoly0, POLY_G4* pPoly1, s32 x, s32 y, s32 w, s32 h) {
     s32 i;
     s32 j;
@@ -1222,7 +1165,6 @@ void MovieInitGlowPoly(POLY_G4* pPoly0, POLY_G4* pPoly1, s32 x, s32 y, s32 w, s3
     SetPolyG4(pPoly1);
     setXY4(pPoly1, x, y, x + w, y, x, y + h, x + w, y + h);
 }
-
 
 void MovieUpdateGlowPoly(POLY_G4* pPoly0, POLY_G4* pPoly1, s32 x, s32 y, s32 w, s32 h) {
     s32 i;
@@ -1264,489 +1206,4 @@ void MovieUpdateGlowPoly(POLY_G4* pPoly0, POLY_G4* pPoly1, s32 x, s32 y, s32 w, 
     }
 
     addPrim(pPoly0, pPoly1);
-}
-
-extern u_char g_MovieRequestSection[];
-extern u_char g_MovieRequestFile;
-extern u_char g_MovieReturnGameState;
-extern u_char g_MovieRequestStreamMode;
-extern s16 D_8005A4B8;
-extern u16 D_80062514;
-extern s32 D_801E89D4;
-extern s32 g_MovieStreamFileIndex;
-extern s32 g_MovieTotalFrames;
-extern s32 g_MovieLoopPlayback;
-extern s32 g_MovieStreamArchiveSection;
-extern s32 g_MovieStreamRgb24;
-extern s32 g_MoviePadToggleFlag;
-extern void ChangeGameState(s32 state);
-extern void MainLoop(s32 errorCode);
-extern void HeapChangeCurrentUser(u_int userTag, char** pContentTypes);
-extern void SoundSetCdVolumeWithFade(s32 targetVolume, s32 fadeFrames);
-extern void* FontLoadFont(s32, s32, s32, s32, s32, u32, s32, s32, s32, s32, void*);
-extern void SetDispMask(int mask);
-extern void GameCheckAndHandleSoftReset(void);
-extern void func_801D3538(int, int, int, int, int, int, int);
-extern void func_801D43B0(void);
-extern s32 MovieStartStreamWithMode(u8 mode);
-extern void MovieResetPlaybackAndClearScreen(void);
-extern void MovieDebugSectorViewer(void);
-extern s32 MovieCheckStreamFileHeader(void);
-extern s32 MovieUpdatePadCursor(s32 arg0, s32 arg1, s32* pOut);
-
-#define MOVIE_FRAME_MAX 0x1FFF
-#define MOVIE_FILE_COUNT 0x40
-#define MOVIE_CHANNEL_COUNT 8
-#define MOVIE_SECTION_COUNT 3
-#define MOVIE_PAD_ACTION_SELECT 2
-
-// The items of the movie player's debug menu, in the order they are listed.
-#define MOVIE_MENU_TYPE 0
-#define MOVIE_MENU_NUMBER 1
-#define MOVIE_MENU_START_FRAME 2
-#define MOVIE_MENU_END_FRAME 3
-#define MOVIE_MENU_CHANNEL 4
-#define MOVIE_MENU_SCREEN_MODE 5
-#define MOVIE_MENU_SCREEN_DRAW 6
-#define MOVIE_MENU_REWIND 7
-#define MOVIE_MENU_START 8
-#define MOVIE_MENU_MONITOR 9
-#define MOVIE_MENU_CD_CHECK 10
-#define MOVIE_MENU_FAT_CHECK 11
-#define MOVIE_MENU_DISC_CHANGE 12
-#define MOVIE_MENU_EXIT 13
-#define MOVIE_MENU_ITEM_COUNT 14
-
-// The movie overlay's entry point: plays the movie the main executable asked
-// for, or runs the movie debug menu.
-void MovieMain(void) {
-    char name[8] = "trouble";
-    MovieDrawBuffer* pNext;
-    void* pTop;
-    void* pReserved;
-    s32 action;
-    s32 direction;
-    s32 step;
-    s32 cursor;
-    s32 frame;
-    s32 i;
-
-    HeapChangeCurrentUser(4, 0);
-    ArchiveSetIndex(0x18, 0);
-    SoundSetCdVolumeWithFade(0, 0);
-    DrawSync(0);
-    Vsync(0);
-    SetDispMask(0);
-    pTop = HeapAlloc(4, 1);
-    pReserved = HeapAlloc(((u32)pTop & 0xFFFFFF) + 0xFFE2CFF8, 1);
-    HeapFree(pTop);
-    ArchiveReadFileToBuffer(1, pReserved, 0, 0);
-    ArchiveCdDataSync(0);
-    func_801D3538(0x140, 0x100, 0x80, 0x10, 0x20, 0x800, 3);
-    g_MovieArchiveDebugTable = ArchiveGetDebugTable();
-    g_MovieHeapDebugEnabled = 0;
-    g_MoviePadToggleFlag = 0;
-    g_MovieStreamRgb24 = 1;
-    g_MovieDrawHeight = -1;
-    g_MovieStreamArchiveSection = 1;
-    g_MovieStreamFileIndex = 0;
-    g_MovieStartFrame = 1;
-    g_MovieTotalFrames = 0xC80;
-    g_MovieStreamChannel = 1;
-    g_MovieStartFrameState = 2;
-    g_MovieEndFrameState = 0;
-    g_MovieStartSector = 0;
-    g_MovieLoopPlayback = 0;
-    SetDefDrawEnv(&g_MovieDebugDrawBuffers[0].drawEnv, 0, 0, 0x140, 0xF0);
-    SetDefDispEnv(&g_MovieDebugDrawBuffers[0].dispEnv, 0, 0xF0, 0x140, 0xF0);
-    SetDefDrawEnv(&g_MovieDebugDrawBuffers[1].drawEnv, 0, 0xF0, 0x140, 0xF0);
-    SetDefDispEnv(&g_MovieDebugDrawBuffers[1].dispEnv, 0, 0, 0x140, 0xF0);
-    g_MovieDebugDrawBuffers[0].drawEnv.dtd = 1;
-    g_MovieDebugDrawBuffers[0].drawEnv.isbg = 1;
-    g_MovieDebugDrawBuffers[1].drawEnv.dtd = 1;
-    g_MovieDebugDrawBuffers[1].drawEnv.isbg = 1;
-    setRGB0(&g_MovieDebugDrawBuffers[0].drawEnv, 0, 0, 0);
-    g_MovieDebugDrawBuffers[0].dispEnv.isinter = 0;
-    setRGB0(&g_MovieDebugDrawBuffers[1].drawEnv, 0, 0, 0);
-    g_MovieDebugDrawBuffers[1].dispEnv.isinter = 0;
-    g_MovieDebugDrawBuffers[0].dispEnv.screen.x = 0;
-    g_MovieDebugDrawBuffers[0].dispEnv.screen.y = 0xA;
-    g_MovieDebugDrawBuffers[0].dispEnv.screen.w = 0x100;
-    g_MovieDebugDrawBuffers[0].dispEnv.screen.h = 0xD8;
-    g_MovieDebugDrawBuffers[1].dispEnv.screen.x = 0;
-    g_MovieDebugDrawBuffers[1].dispEnv.screen.y = 0xA;
-    g_MovieDebugDrawBuffers[1].dispEnv.screen.w = 0x100;
-    g_MovieDebugDrawBuffers[1].dispEnv.screen.h = 0xD8;
-    g_MovieDebugDrawBuffer = &g_MovieDebugDrawBuffers[0];
-    g_MovieDebugBufferParity = 0;
-    PutDrawEnv(&g_MovieDebugDrawBuffer->drawEnv);
-    PutDispEnv(&g_MovieDebugDrawBuffer->dispEnv);
-    if (g_MovieArchiveDebugTable != 0) {
-        Vsync(2);
-        g_MoviePadButtons = ControllerGetButtonState(0);
-    } else {
-        g_MoviePadButtons = 0;
-    }
-
-    if (g_MovieRequestSection[0] != 0xFF && (g_MoviePadButtons & 0x100) == 0) {
-        g_MovieIsDebugMenu = 0;
-        g_MovieStreamChannel = 1;
-        g_MovieStartFrame = 1;
-        g_MovieStreamArchiveSection = g_MovieRequestSection[0] & 0x7F;
-        g_MovieStreamFileIndex = g_MovieRequestFile;
-        if (g_MovieRequestSection[0] & 0x80) {
-            g_MovieTotalFrames = D_80062514;
-        } else {
-            g_MovieTotalFrames = 0xE9;
-        }
-        MovieStartStreamWithMode(g_MovieRequestStreamMode);
-        func_801D43B0();
-        HeapFree(pReserved);
-        ChangeGameState(g_MovieReturnGameState);
-        MainLoop(0);
-    }
-
-    MovieInitDarkPoly(&g_MovieDebugDrawBuffers[0].polyG4[0], &g_MovieDebugDrawBuffers[1].polyG4[0], 0, 0, 0, 0);
-    MovieInitGlowPoly(&g_MovieDebugDrawBuffers[0].polyG4[1], &g_MovieDebugDrawBuffers[1].polyG4[1], 0, 0, 0, 0);
-    FontLoadFont(0x10, 0x10, 0x280, 0xF0, 0x400, 0, 0x280, 0, 0x280, 0x100, NULL);
-    g_MovieIsDebugMenu = 1;
-    SetDispMask(1);
-
-    while (1) {
-        pNext = &g_MovieDebugDrawBuffers[0];
-        if (g_MovieDebugDrawBuffer == pNext) {
-            pNext = &g_MovieDebugDrawBuffers[1];
-        }
-        g_MovieDebugDrawBuffer = pNext;
-        g_MovieDebugBufferParity = 1 - g_MovieDebugBufferParity;
-        ClearOTagR(pNext->ot, 0x20);
-        if (g_MovieArchiveDebugTable == 0) {
-            FontPrintf("  [ MOVIE CD-ROM MODE1 DISK %1d ]  \n\n", ArchiveGetDiscNumber());
-        } else if (g_MovieArchiveDebugTable == -1) {
-            FontPrintf("  [ MOVIE CD-ROM MODE2 DISK %1d ]  \n\n", ArchiveGetDiscNumber());
-        } else {
-            FontPrintf("  [ MOVIE PC HDD MODE  DISK %1d ]  \n\n", ArchiveGetDiscNumber());
-        }
-        FontPrintf("    ERROR %2d Sect %2d:%2d FM%3d\n", g_ArchiveReadRetryCount, g_ArchiveCdHaltCompleteCount,
-                   g_ArchiveCdHaltErrorCount, D_8005A4B8);
-        FontPrintf("    LesMem%2d NoMem%2d Skp%3d\n", D_8005A49C, g_ArchiveCdReadRetryExhaustedCount, D_801E89D4,
-                   D_80062514);
-        step = 1;
-        direction = MovieUpdatePadCursor(0, MOVIE_MENU_ITEM_COUNT - 1, &action);
-        if (g_MoviePadButtons & 0x10) {
-            step = 0x20;
-        }
-        if (g_MoviePadButtons & 0x80) {
-            step <<= 7;
-        }
-        if (g_MovieCursorIndex == MOVIE_MENU_TYPE && direction != 0) {
-            g_MovieStreamArchiveSection += direction;
-            if (g_MovieStreamArchiveSection < 0) {
-                g_MovieStreamArchiveSection = MOVIE_SECTION_COUNT - 1;
-            }
-            if (g_MovieStreamArchiveSection >= MOVIE_SECTION_COUNT) {
-                g_MovieStreamArchiveSection = 0;
-            }
-            g_MovieStartFrame = 1;
-            g_MovieStartSector = 0;
-            g_MovieEndFrameState = 0;
-            g_MovieStartFrameState = 2;
-        }
-        if (g_MovieCursorIndex == MOVIE_MENU_NUMBER && direction != 0) {
-            g_MovieStreamFileIndex += direction;
-            if (g_MovieStreamFileIndex < 0) {
-                g_MovieStreamFileIndex = MOVIE_FILE_COUNT - 1;
-            }
-            if (g_MovieStreamFileIndex >= MOVIE_FILE_COUNT) {
-                g_MovieStreamFileIndex = 0;
-            }
-            g_MovieStartFrame = 1;
-            g_MovieStartSector = 0;
-            g_MovieEndFrameState = 0;
-            g_MovieStartFrameState = 2;
-        }
-        if (g_MovieCursorIndex == MOVIE_MENU_START_FRAME && direction != 0) {
-            g_MovieStartFrame += direction * step;
-            if (g_MovieStartFrame <= 0) {
-                g_MovieStartFrame = 1;
-            }
-            if (g_MovieStartFrame > MOVIE_FRAME_MAX) {
-                g_MovieStartFrame = MOVIE_FRAME_MAX;
-            }
-            if (g_MovieStartFrame > g_MovieTotalFrames) {
-                g_MovieStartFrame = g_MovieTotalFrames;
-            }
-            g_MovieStartFrameState = 1;
-        }
-        if (g_MovieCursorIndex == MOVIE_MENU_START_FRAME && action == MOVIE_PAD_ACTION_SELECT && g_MovieStartFrameState == 1) {
-            g_MovieStartSector = MovieFindFrameSector(g_MovieStartFrame);
-            if (g_MovieStartFrame >= g_MovieTotalFrames) {
-                g_MovieTotalFrames = g_MovieStartFrame;
-                g_MovieEndFrameState = 0;
-            }
-            g_MovieStartFrameState = 2;
-        }
-        if (g_MovieCursorIndex == MOVIE_MENU_END_FRAME && direction != 0) {
-            g_MovieTotalFrames += direction * step;
-            if (g_MovieTotalFrames <= 0) {
-                g_MovieTotalFrames = 1;
-            }
-            if (g_MovieTotalFrames > MOVIE_FRAME_MAX) {
-                g_MovieTotalFrames = MOVIE_FRAME_MAX;
-            }
-            if (g_MovieTotalFrames < g_MovieStartFrame) {
-                g_MovieTotalFrames = g_MovieStartFrame;
-            }
-            g_MovieEndFrameState = 0;
-        }
-        if (g_MovieCursorIndex == MOVIE_MENU_END_FRAME && action == MOVIE_PAD_ACTION_SELECT && g_MovieEndFrameState == 0) {
-            frame = MovieCheckStreamFileHeader();
-            if (frame >= 0) {
-                g_MovieTotalFrames = frame;
-                g_MovieEndFrameState = 1;
-                if (g_MovieStartFrame >= frame) {
-                    g_MovieStartFrame = frame;
-                    g_MovieStartFrameState = 1;
-                }
-            } else {
-                g_MovieEndFrameState = 2;
-            }
-        }
-        if (g_MovieCursorIndex == MOVIE_MENU_CHANNEL && direction != 0) {
-            g_MovieStreamChannel += direction;
-            if (g_MovieStreamChannel < 0) {
-                g_MovieStreamChannel = MOVIE_CHANNEL_COUNT - 1;
-            }
-            if (g_MovieStreamChannel >= MOVIE_CHANNEL_COUNT) {
-                g_MovieStreamChannel = 0;
-            }
-        }
-        if (g_MovieCursorIndex == MOVIE_MENU_SCREEN_MODE && direction != 0) {
-            g_MovieStreamRgb24 = 1 - g_MovieStreamRgb24;
-        }
-        if (g_MovieCursorIndex == MOVIE_MENU_SCREEN_DRAW) {
-            if (direction != 0) {
-                g_MovieDrawHeight = (direction * step + g_MovieDrawHeight) & 0xFF;
-            }
-            if (action == MOVIE_PAD_ACTION_SELECT) {
-                g_MovieDrawHeight = -1;
-            }
-        }
-        if (g_MovieCursorIndex == MOVIE_MENU_REWIND && direction != 0) {
-            g_MovieLoopPlayback = 1 - g_MovieLoopPlayback;
-        }
-
-        for (i = 0; i < MOVIE_MENU_ITEM_COUNT; i++) {
-            if (g_MovieCursorIndex == i) {
-                FontPrintf("  >");
-            } else {
-                FontPrintf("   ");
-            }
-            switch (i) {
-            case MOVIE_MENU_TYPE:
-                FontPrintf(" MOVIE TYPE   ");
-                if (g_MovieStreamArchiveSection == 0) {
-                    FontPrintf("PICTURE ONLY\n");
-                } else if (g_MovieStreamArchiveSection == 1) {
-                    FontPrintf("PICTURE+ADPCM\n");
-                } else if (g_MovieStreamArchiveSection == 2) {
-                    FontPrintf("ADPCM ONLY\n");
-                }
-                break;
-            case MOVIE_MENU_NUMBER:
-                FontPrintf(" MOVIE NUMBER %4d\n\n", g_MovieStreamFileIndex);
-                break;
-            case MOVIE_MENU_START_FRAME:
-                FontPrintf(" START FRAME  %4d ", g_MovieStartFrame);
-                if (g_MovieStartFrameState == 1) {
-                    FontPrintf("SET");
-                }
-                if (g_MovieStartFrameState == 2) {
-                    if (g_MovieStartSector < 0) {
-                        FontPrintf("EOF");
-                    } else {
-                        FontPrintf("+%4dSECT", g_MovieStartSector);
-                    }
-                }
-                FontPrintf("\n");
-                break;
-            case MOVIE_MENU_END_FRAME:
-                FontPrintf(" END   FRAME  %4d ", g_MovieTotalFrames);
-                if (g_MovieEndFrameState == 0) {
-                    FontPrintf("SET");
-                }
-                if (g_MovieEndFrameState == 2) {
-                    FontPrintf("???");
-                }
-                FontPrintf("\n");
-                break;
-            case MOVIE_MENU_CHANNEL:
-                FontPrintf(" MOVIE CHANNEL %3d\n", g_MovieStreamChannel);
-                break;
-            case MOVIE_MENU_SCREEN_MODE:
-                FontPrintf(" SCREEN MODE  ");
-                FontPrintf(g_MovieStreamRgb24 ? "24 BIT COLOR" : "16 BIT COLOR");
-                FontPrintf("\n");
-                break;
-            case MOVIE_MENU_SCREEN_DRAW:
-                FontPrintf(" SCREEN DRAW  ");
-                if (g_MovieDrawHeight < 0) {
-                    FontPrintf("ALL");
-                } else {
-                    FontPrintf("%3d", g_MovieDrawHeight);
-                }
-                FontPrintf("\n");
-                break;
-            case MOVIE_MENU_REWIND:
-                FontPrintf(" REWIND       ");
-                FontPrintf(g_MovieLoopPlayback ? "ON" : "OFF");
-                FontPrintf("\n\n");
-                break;
-            case MOVIE_MENU_START:
-                FontPrintf(" MOVIE START.\n\n");
-                break;
-            case MOVIE_MENU_MONITOR:
-                FontPrintf(" CD-ROM MONITOR.\n\n");
-                break;
-            case MOVIE_MENU_CD_CHECK:
-                FontPrintf(" CD-ROM CHECK.\n");
-                break;
-            case MOVIE_MENU_FAT_CHECK:
-                FontPrintf(" FAT CHECK.\n\n");
-                break;
-            case MOVIE_MENU_DISC_CHANGE:
-                FontPrintf(" [DISC CHANGE.]\n");
-                break;
-            case MOVIE_MENU_EXIT:
-                FontPrintf(" [RETURN TO KERNEL.]\n");
-                break;
-            }
-        }
-        if (g_MovieHeapDebugEnabled > 0) {
-            HeapDebugDump(1, 0, 6, 0x808D);
-        }
-        FontDrawLetters(g_MovieDebugDrawBuffer->ot);
-        MovieUpdateDarkPoly((POLY_G4*)g_MovieDebugDrawBuffer->ot, &g_MovieDebugDrawBuffer->polyG4[0], 0x14, 0xC, 0x11C,
-                      0xC6);
-        MovieUpdateGlowPoly((POLY_G4*)g_MovieDebugDrawBuffer->ot, &g_MovieDebugDrawBuffer->polyG4[1], 0x13, 0xB, 0x11E,
-                            0xC8);
-        DrawSync(0);
-        Vsync(0);
-        PutDrawEnv(&g_MovieDebugDrawBuffer->drawEnv);
-        PutDispEnv(&g_MovieDebugDrawBuffer->dispEnv);
-        DrawOTag(&g_MovieDebugDrawBuffer->ot[0x1F]);
-        cursor = g_MovieCursorIndex;
-        if ((cursor == MOVIE_MENU_TYPE || cursor == MOVIE_MENU_NUMBER || cursor == MOVIE_MENU_CHANNEL ||
-             cursor == MOVIE_MENU_SCREEN_MODE || cursor == MOVIE_MENU_REWIND || cursor == MOVIE_MENU_START) &&
-            action == MOVIE_PAD_ACTION_SELECT) {
-            D_8005A49C = 0;
-            g_ArchiveCdReadRetryExhaustedCount = 0;
-            g_ArchiveCdHaltCompleteCount = 0;
-            g_ArchiveCdHaltErrorCount = 0;
-            MovieResetPlaybackAndClearScreen();
-            g_MoviePadButtons = -1;
-        }
-        if (g_MovieCursorIndex == MOVIE_MENU_MONITOR && action == MOVIE_PAD_ACTION_SELECT) {
-            MovieDebugSectorViewer();
-        }
-        if (g_MovieCursorIndex == MOVIE_MENU_CD_CHECK && action == MOVIE_PAD_ACTION_SELECT) {
-            MovieRunDebugScreen();
-        }
-        if (g_MovieCursorIndex == MOVIE_MENU_FAT_CHECK && action == MOVIE_PAD_ACTION_SELECT) {
-            MovieFatCheck();
-        }
-        if (g_MovieCursorIndex == MOVIE_MENU_DISC_CHANGE && action == MOVIE_PAD_ACTION_SELECT) {
-            MovieDiscChangeTest();
-        }
-        if (g_MovieCursorIndex == MOVIE_MENU_EXIT && action == MOVIE_PAD_ACTION_SELECT) {
-            HeapFree(pReserved);
-            MainLoop(0);
-        }
-        g_MovieCursorIndex = cursor;
-        GameCheckAndHandleSoftReset();
-    }
-}
-
-extern int ControllerGetButtonState(int controllerIndex);
-extern s32 g_MovieCursorIndex;
-extern s32 g_MovieHeapDebugEnabled;
-extern s32 g_MoviePadToggleFlag;
-extern s32 g_MoviePadRepeatCount;
-extern s32 g_MoviePadRepeatDelay;
-
-s32 MovieUpdatePadCursor(s32 minIndex, s32 maxIndex, s32* pAction) {
-    g_MoviePrevPadButtons = g_MoviePadButtons;
-    g_MoviePadButtons = ControllerGetButtonState(0);
-    if (g_MoviePrevPadButtons == g_MoviePadButtons) {
-        if (g_MoviePrevPadButtons != 0) {
-            g_MoviePadRepeatCount++;
-            if (g_MoviePadRepeatDelay < g_MoviePadRepeatCount) {
-                g_MoviePrevPadButtons = 0;
-                g_MoviePadRepeatDelay = 1;
-                g_MoviePadRepeatCount = 0;
-            }
-        } else {
-            g_MoviePadRepeatDelay = 0x10;
-            g_MoviePadRepeatCount = 0;
-        }
-    } else {
-        g_MoviePadRepeatDelay = 0x10;
-        g_MoviePadRepeatCount = 0;
-    }
-    if ((g_MoviePrevPadButtons & 0x1000) == 0 && (g_MoviePadButtons & 0x1000) != 0) {
-        if (--g_MovieCursorIndex < minIndex) {
-            g_MovieCursorIndex = maxIndex;
-        }
-    }
-    if ((g_MoviePrevPadButtons & 0x4000) == 0 && (g_MoviePadButtons & 0x4000) != 0) {
-        if (++g_MovieCursorIndex > maxIndex) {
-            g_MovieCursorIndex = minIndex;
-        }
-    }
-    *pAction = 0;
-    if ((g_MoviePrevPadButtons & 0x10) == 0 && (g_MoviePadButtons & 0x10) != 0) {
-        *pAction = 1;
-    }
-    if ((g_MoviePrevPadButtons & 0x20) == 0 && (g_MoviePadButtons & 0x20) != 0) {
-        *pAction = 2;
-    }
-    if ((g_MoviePrevPadButtons & 0x40) == 0 && (g_MoviePadButtons & 0x40) != 0) {
-        *pAction = 3;
-    }
-    if ((g_MoviePrevPadButtons & 0x80) == 0 && (g_MoviePadButtons & 0x80) != 0) {
-        *pAction = 4;
-    }
-    if ((g_MoviePrevPadButtons & 0x100) == 0 && (g_MoviePadButtons & 0x100) != 0) {
-        g_MoviePadToggleFlag = 1 - g_MoviePadToggleFlag;
-    }
-    if ((g_MoviePrevPadButtons & 0x800) == 0 && (g_MoviePadButtons & 0x800) != 0) {
-        g_MovieHeapDebugEnabled = 1 - g_MovieHeapDebugEnabled;
-    }
-    if ((g_MoviePrevPadButtons & 0x2000) == 0 && (g_MoviePadButtons & 0x2000) != 0) {
-        return 1;
-    }
-    if ((g_MoviePrevPadButtons & 0x8000) == 0 && (g_MoviePadButtons & 0x8000) != 0) {
-        return -1;
-    }
-    return 0;
-}
-
-s32 MovieGetRandomNumber(void) {
-    s32 a;
-    s32 b;
-    s32 dr;
-    s32 dg;
-    s32 db;
-    s32 r;
-
-    a = g_MovieRandomSeedA * 5 + 1;
-    b = g_MovieRandomSeedB * 7 + 3;
-    g_MovieRandomSeedA = a;
-    g_MovieRandomSeedB = b;
-    r = (a ^ b) + 1;
-    g_MovieRandomSeedA = r;
-    if (r < 0) {
-        g_MovieRandomSeedA = -r;
-    }
-    return g_MovieRandomSeedA;
 }

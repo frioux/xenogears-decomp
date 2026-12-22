@@ -3,6 +3,7 @@
 #include "system/controller.h"
 #include "psyq/inline_c.h"
 #include "battling/actor.h"
+#include "battling/option.h"
 
 // The tutorial message window: the SystemString the tutorial text is pushed into,
 // then the glyph delay BattleInitTutorialMessage sets at +0x68. 0x90 bytes; the
@@ -39,49 +40,36 @@ s32 BattleRoundDivAwayFromZero(s32 target, s32 current, s32 divisor) {
 // The position every effect vector is placed against: the three 16.16 words of
 // a long-word VECTOR.
 extern VECTOR g_BattleCameraTarget;
-extern s32 g_BattleCameraTargetY;
-extern s32 g_BattleCameraTargetZ;
 extern s32 g_BattleScriptCameraYOffset;
 extern s32 g_BattleScriptCursor;
 extern s32 g_BattleScriptWait;
 
-// Advances the camera anchor vx/vz/vy one step toward the vector's position. The two
-// pointer locals are load-bearing: retail keeps the anchor's vx address in $s0 across
-// the first call and reads the sources through a pointer, and the field spellings
-// instead make gcc hoist that source load above the vz store.
+// Advances the camera anchor vx/vz/vy one step toward the vector's position.
 void BattleStepCameraTargetTowardVector(VECTOR* pVec, s32 step) {
-    s32* pTargetX = &g_BattleCameraTarget.vx;
-    s32* pSourceY = &pVec->vy;
-
-    *pTargetX += BattleRoundDivAwayFromZero(pVec->vx, *pTargetX, step);
-    g_BattleCameraTargetZ += BattleRoundDivAwayFromZero(pVec->vz, g_BattleCameraTargetZ, step);
-    g_BattleCameraTargetY += BattleRoundDivAwayFromZero(*pSourceY, g_BattleCameraTargetY + g_BattleScriptCameraYOffset, step);
+    g_BattleCameraTarget.vx += BattleRoundDivAwayFromZero(pVec->vx, g_BattleCameraTarget.vx, step);
+    g_BattleCameraTarget.vz += BattleRoundDivAwayFromZero(pVec->vz, g_BattleCameraTarget.vz, step);
+    g_BattleCameraTarget.vy += BattleRoundDivAwayFromZero(pVec->vy, g_BattleCameraTarget.vy + g_BattleScriptCameraYOffset, step);
 }
 extern VECTOR g_BattleCameraPos;
-extern s32 g_BattleCameraPosY;
-extern s32 g_BattleCameraPosZ;
 extern void BattleMovePointInsideRadius(VECTOR* pPos, VECTOR* pDelta, s32 radius);
 
 // Moves the camera to within 0x3D00 of the vector: the three step deltas are clamped
-// as one offset before they are added back, so the anchor's vx is read and written
-// through the pointer while vy/vz stay named globals (retail addresses them that way).
+// as one offset before they are added back.
 void BattleMoveCameraPosTowardVector(VECTOR* pVec, s32 step) {
     VECTOR delta;
-    VECTOR* pPos;
 
-    pPos = &g_BattleCameraPos;
-    delta.vx = BattleRoundDivAwayFromZero(pVec->vx, pPos->vx, step);
-    delta.vy = BattleRoundDivAwayFromZero(pVec->vy, g_BattleCameraPosY, step);
-    delta.vz = BattleRoundDivAwayFromZero(pVec->vz, g_BattleCameraPosZ, step);
-    BattleMovePointInsideRadius(pPos, &delta, 0x3D00);
-    pPos->vx += delta.vx;
-    g_BattleCameraPosY += delta.vy;
-    g_BattleCameraPosZ += delta.vz;
+    delta.vx = BattleRoundDivAwayFromZero(pVec->vx, g_BattleCameraPos.vx, step);
+    delta.vy = BattleRoundDivAwayFromZero(pVec->vy, g_BattleCameraPos.vy, step);
+    delta.vz = BattleRoundDivAwayFromZero(pVec->vz, g_BattleCameraPos.vz, step);
+    BattleMovePointInsideRadius(&g_BattleCameraPos, &delta, 0x3D00);
+    g_BattleCameraPos.vx += delta.vx;
+    g_BattleCameraPos.vy += delta.vy;
+    g_BattleCameraPos.vz += delta.vz;
 }
 
 // The battling overlay's battle state (g_BattleActor0/g_BattleActor1): the anchor
 // position every effect vector is placed against, the model index and gauge words
-// at +0x4C..+0xB6 (the same record src/battling/main/misc3 and misc4 name), and
+// at +0x4C..+0xB6 (the same record src/battling/main/misc2 names), and
 // the frame flags the effect cells below are switched on through. Its position is
 // a VECTOR: three sites copy 16 bytes out of it, and the two actors are the
 // VECTORs the camera is aimed between.
@@ -107,7 +95,7 @@ typedef struct BattleStateTag {
     /* 0x0B4 */ s16 gaugeValue;
     /* 0x0B6 */ s16 gaugePoints;
     /* 0x0B8 */ u8 unkB8[0x4];
-    /* 0x0BC */ u16 gaugeMax;
+    /* 0x0BC */ s16 gaugeMax;
     /* 0x0BE */ u8 unkBE[0x10];
     // Offset added to every facing this actor computes; cleared when a script
     // turn opcode takes the facing over.
@@ -123,49 +111,20 @@ typedef struct BattleStateTag {
 extern BattleState g_BattleActor0;
 extern BattleState g_BattleActor1;
 extern VECTOR g_BattleScriptCameraFocus;
+// The actors' angle, +0x54: as a member of g_BattleActor0/1, BattleUpdateScriptCamera does not match.
 extern s32 g_BattleActor1Angle;
 extern s32 g_BattleActor0Angle;
-extern s32 g_BattleActor1PosY;
-extern s32 g_BattleActor1PosZ;
 
 extern void BattleStepCameraTargetTowardVector(VECTOR* pVec, s32 step);
 extern void BattleMoveCameraPosTowardVector(VECTOR* pVec, s32 step);
 extern void BattleAimCameraAtCombatants(VECTOR* pA, VECTOR* pB);
 extern s32 BattleGetFloorHeightAtPosition(VECTOR* pVec, s32 mode);
 
-/* 92.82%: same size as retail and every statement/call/constant is right; the
-   gaps are allocation and position. Remaining diffs, all in the case 3/4 tail:
-   (a) retail forms &vec (s0) after the g_BattleScriptCameraFocus copy, ours hoists the
-   addiu s0 above it; (b) the BattleGetFloorHeightAtPosition delta keeps retail's -0x40 in $v0
-   (the call result) while ours copies it to $a0 first; (c) case 5 keeps
-   &g_BattleCameraTarget in $s0 across the rcos call (sw v0,0(s0), then lw v0,0(s0)) where
-   ours rematerialises the symbol as a direct %lo store. A pointer local does
-   not stop that. Do not re-derive the shape: the do-while around the
-   g_BattleScriptCameraYOffset store is load-bearing (91.24 -> 92.82, and it restores retail's
-   byte count), and the baseY local is what stops gcc folding
-   (g_BattleActor1PosY - 0x20) - g_BattleScriptCameraYOffset into g_BattleActor1PosY - (g_BattleScriptCameraYOffset + 0x20).
-*/
-
 // Places the effect vector (a stack VECTOR) and the camera for the placement
 // mode g_BattleScriptCameraMode names: recentres the tutorial message, or snaps
-// the camera onto the front actor.  objdiff 99.29%: the only difference left is
-// the switch's table operand (jtbl_ vs .rodata), check_bin.sh battling is OK.
-// Three spellings are load-bearing and look gratuitous:
-//  - the do-while plus its identical if/else arms: the arms are the same store,
-//    and the join is what puts &vec's addiu after the g_BattleScriptCameraFocus copy;
-//  - the floorLimit/maxCameraY copy keeps the BattleGetFloorHeightAtPosition result in $v0 for the -0x40;
-//  - pTargetX is a pointer to the anchor's vx word: the plain field spelling
-//    folds the address into a %lo store, and retail keeps it in $s0 across the
-//    rcos call.
-// g_BattleActor1Angle/g_BattleActor0Angle are +0x54 of g_BattleActor1/g_BattleActor0 (the angle the
-// two placement orbits start from). Typing them as actor fields is measured worse:
-// cse then shares the base with the actor's position reads, holds it in $s0 across
-// the calls and the frame grows to 0x30 (744 bytes, 96.71), where the splat-named
-// words are re-formed per use; a volatile read of the field measures the same.
+// the camera onto the front actor.
 void BattleUpdateScriptCamera(s32 mode) {
     VECTOR vec;
-    VECTOR* pVec;
-    s32* pTargetX;
     s32 maxCameraY;
     s32 floorLimit;
     s32 baseY;
@@ -191,27 +150,23 @@ void BattleUpdateScriptCamera(s32 mode) {
         g_BattleScriptCameraYOffset = 0x80;
     place_follow:
         vec = g_BattleScriptCameraFocus;
-        pVec = &vec;
         vec.vy += g_BattleScriptCameraYOffset;
-        BattleStepCameraTargetTowardVector(pVec, 0x10);
+        BattleStepCameraTargetTowardVector(&vec, 0x10);
         vec.vx = g_BattleActor1.position.vx + ((rcos(g_BattleActor1Angle + 0xA80) * 0xD0) >> 12);
-        baseY = g_BattleActor1.position.vy - 0x20;
-        vec.vy = baseY - g_BattleScriptCameraYOffset;
+        vec.vy = g_BattleActor1.position.vy - (g_BattleScriptCameraYOffset + 0x20);
         vec.vz = g_BattleActor1.position.vz + ((rsin(g_BattleActor1Angle + 0xA80) * 0xD0) >> 12);
-        BattleMoveCameraPosTowardVector(pVec, 0x46);
+        BattleMoveCameraPosTowardVector(&vec, 0x46);
         floorLimit = BattleGetFloorHeightAtPosition(&g_BattleCameraPos, 0) - 0x40;
-        maxCameraY = floorLimit;
-        maxCameraY -= g_BattleScriptCameraYOffset;
+        maxCameraY = floorLimit - g_BattleScriptCameraYOffset;
         if (maxCameraY < g_BattleCameraPos.vy) {
             g_BattleCameraPos.vy = maxCameraY;
         }
         break;
     case 5:
-        pTargetX = &g_BattleCameraTarget.vx;
-        *pTargetX = g_BattleActor0.position.vx;
+        g_BattleCameraTarget.vx = g_BattleActor0.position.vx;
         g_BattleCameraTarget.vy = g_BattleActor0.position.vy - 0xC0;
         g_BattleCameraTarget.vz = g_BattleActor0.position.vz;
-        g_BattleCameraPos.vx = *pTargetX + ((rcos(g_BattleActor0Angle + 0x900) * 0xE0) >> 12);
+        g_BattleCameraPos.vx = g_BattleCameraTarget.vx + ((rcos(g_BattleActor0Angle + 0x900) * 0xE0) >> 12);
         g_BattleCameraPos.vy = g_BattleActor0.position.vy - 0xD0;
         g_BattleCameraPos.vz = g_BattleCameraTarget.vz + ((rsin(g_BattleActor0Angle + 0x900) * 0xE0) >> 12);
         break;
@@ -746,10 +701,6 @@ extern s32 g_BattleWindowPosX;
 extern s32 g_BattleWindowTargetY;
 extern s32 g_BattleWindowPosY;
 extern s16 g_BattleScriptGaugePoints;
-extern s16 g_BattleActor1GaugeValue;
-extern s16 g_BattleActor1GaugeMax;
-extern s16 g_BattleActor0GaugeValue;
-extern s16 g_BattleActor0GaugeMax;
 extern void BattlePlaySoundEffectById(s32 id);
 
 // Selects the tutorial page's text window: page 0 plays the page sound and uses
@@ -774,13 +725,11 @@ void BattleSelectTutorialPage(u32 page) {
     g_BattleWindowTargetY = 0x6D;
     g_BattleWindowPosY = 0x6D;
     g_BattleScriptGaugePoints = 0;
-    g_BattleActor1GaugeValue = g_BattleActor1GaugeMax;
-    g_BattleActor0GaugeValue = g_BattleActor0GaugeMax;
+    g_BattleActor1.gaugeValue = g_BattleActor1.gaugeMax;
+    g_BattleActor0.gaugeValue = g_BattleActor0.gaugeMax;
 }
 
 
-extern u8 g_BattlePlayer1ComControlled;
-extern u8 g_BattlePlayer2ComControlled;
 extern s32 g_BattleMode;
 extern u8 g_BattleRubberBandEnabled;
 extern u8* g_BattleMessageStringTable;
@@ -793,8 +742,8 @@ extern u8* GetStringEntry(u8* pData, s32 index);
 extern void SystemStringPushBuffer(void* pString, u8* pEntry);
 
 void BattleInitTutorialMessage(void) {
-    g_BattlePlayer1ComControlled = 0;
-    g_BattlePlayer2ComControlled = 0;
+    g_BattleOptionBytes.player1ComControlled = 0;
+    g_BattleOptionBytes.player2ComControlled = 0;
     BattleSetScreenMode(7);
     g_BattleMode = 5;
     g_BattleRubberBandEnabled = 0;
@@ -963,9 +912,7 @@ extern void BattleActorWalkDownGrid(BattleState* p);
 
 #define BATTLE_CAMERA_POS_Y_MIN (-1536)
 
-// The pointer to &g_BattleCameraPos.vy is load-bearing: it is what makes retail keep
-// the address in a register and store through it twice. The s32 return keeps reorg
-// from stealing the clamp's constant into the beqz delay slot (no value is returned).
+// Declared s32 but returns no value: with `void` the clamp's constant moves into a delay slot.
 s32 BattleRunScriptSubcommand(s32 mode) {
     switch (mode) {
     case 0:
@@ -974,7 +921,7 @@ s32 BattleRunScriptSubcommand(s32 mode) {
         break;
     case 1:
         BattleActorWalkDownGrid((u8*)&g_BattleActor1);
-        if (g_BattleActor1GaugeValue * 0x100 / g_BattleActor1GaugeMax > g_BattleActor0GaugeValue * 0x100 / g_BattleActor0GaugeMax) {
+        if (g_BattleActor1.gaugeValue * 0x100 / g_BattleActor1.gaugeMax > g_BattleActor0.gaugeValue * 0x100 / g_BattleActor0.gaugeMax) {
             g_BattleMessageIndex = 0x43;
         } else {
             g_BattleMessageIndex = 0x44;
@@ -983,16 +930,12 @@ s32 BattleRunScriptSubcommand(s32 mode) {
     case 2:
         BattleActorWalkDownGrid((u8*)&g_BattleActor0);
         break;
-    case 3: {
-        s32 cameraY = -g_BattleActorDistance2D;
-        s32* pCameraY = &g_BattleCameraPos.vy;
-
-        *pCameraY = cameraY;
-        if (cameraY < BATTLE_CAMERA_POS_Y_MIN) {
-            *pCameraY = BATTLE_CAMERA_POS_Y_MIN;
+    case 3:
+        g_BattleCameraPos.vy = -g_BattleActorDistance2D;
+        if (g_BattleCameraPos.vy < BATTLE_CAMERA_POS_Y_MIN) {
+            g_BattleCameraPos.vy = BATTLE_CAMERA_POS_Y_MIN;
         }
         break;
-    }
     }
 }
 
@@ -1018,8 +961,6 @@ void BattleResetEvent(void) {
 
 extern u8 g_BattleEventScript;
 extern u8 g_BattleInputEnabled;
-extern u8 g_BattlePlayer1ComControlled;
-extern u8 g_BattlePlayer2ComControlled;
 extern s32 g_BattleEventStep;
 
 void BattleStartEvent(void) {
@@ -1029,8 +970,8 @@ void BattleStartEvent(void) {
     BattleStartScript((s32)&g_BattleEventScript);
     g_BattleEventStarted = 1;
     g_BattleInputEnabled = 0;
-    g_BattlePlayer1ComControlled = 0;
-    g_BattlePlayer2ComControlled = 0;
+    g_BattleOptionBytes.player1ComControlled = 0;
+    g_BattleOptionBytes.player2ComControlled = 0;
     g_BattleEventStep = 0;
     g_BattleMessageIndex = 0;
     g_BattleMessageShownIndex = 0;
@@ -1082,37 +1023,14 @@ extern void BattleUpdateScriptCamera(s32 mode);
 
 /* Steps the battle display state machine for the current frame: plays the effect
    sound, places a burst from a random source actor on the effect cells, fades the
-   screen and keeps the tutorial message text in step.
-   Retail's exact 1080 bytes and instruction stream: every remaining difference
-   is an operand the linker resolves to the same address - the switch's table
-   (jtbl_ vs .rodata), the y/z stores naming g_BattleEffectCells+4/+8 where
-   retail's object names D_800929F8/D_800929FC, the anchor words reached as
-   g_BattleActor1+4/+8 where retail names them g_BattleActor1PosY/
-   g_BattleActor1PosZ, and the cell-walk bound reached as
-   g_BattleEffectCells+BATTLE_EFFECT_CELL_COUNT*0x10+0xC where retail names the
-   end symbol. The case-1 loop
-   needs the base as a mem_addr local (a pointer local lets gcc address the cells
-   through it and drops retail's repeated 'lui $at/%hi + addu $at,$at,offset'
-   stores) and a byte offset rather than an index (an indexed access gives loop.c
-   a second induction pointer, +2 insns: 1096 bytes, 97.53%). The three placement
-   stores keep their casts for the same reason: retail re-forms the address from
-   the symbol for each of them, and no typed spelling does - the pCell cursor
-   (94.63% at 1068) and a typed view of offset + base (95.66% at 1044) both let
-   gcc hoist the three source-actor loads above the store group instead of
-   interleaving them. Same family as the load-bearing cast store in battling/misc2.
-*/
+   screen and keeps the tutorial message text in step. */
 
 void BattleUpdateEvent(void) {
     BattleState* pActor;
     BattleMessageWindow* pMsg;
-    VECTOR* pActorPos;
-    BattleEffectEmitter* pCell;
     BattleEffectOrigin* pOrigin;
-    s32* pFrames;
-    mem_addr base;
     VECTOR vec;
-    s32 cellOffset;
-    s32 frames;
+    s32 i;
     s32 originCount;
 
     if (g_BattleEventStarted == 0) {
@@ -1127,28 +1045,18 @@ void BattleUpdateEvent(void) {
         BattlePlaySoundEffectById(0x2C);
         g_BattleEventStep = 1;
     case 1:
-        pActorPos = &g_BattleActor1.position;
-        base = (mem_addr)g_BattleEffectCells;
-        pFrames = &g_BattleEffectCells[0].frames;
-        cellOffset = 0;
-        pCell = g_BattleEffectCells;
-        do {
-            frames = *pFrames - 1;
-            pCell->frames = frames;
-            if (frames == -1) {
+        for (i = 0; i < BATTLE_EFFECT_CELL_COUNT; i++) {
+            if (--g_BattleEffectCells[i].frames == -1) {
                 pOrigin = g_BattleEffectPool->pPool->pOrigins[rand() % g_BattleEffectPool->pPool->count];
-                ((BattleEffectEmitter*)((u8*)g_BattleEffectCells + cellOffset))->x = pOrigin->x + pActorPos->vx;
-                ((BattleEffectEmitter*)((u8*)g_BattleEffectCells + cellOffset))->y = pOrigin->y + pActorPos->vy;
-                ((BattleEffectEmitter*)((u8*)g_BattleEffectCells + cellOffset))->z = pOrigin->z + pActorPos->vz;
-                *pFrames = rand() % 16 + 8;
+                g_BattleEffectCells[i].x = pOrigin->x + g_BattleActor1.position.vx;
+                g_BattleEffectCells[i].y = pOrigin->y + g_BattleActor1.position.vy;
+                g_BattleEffectCells[i].z = pOrigin->z + g_BattleActor1.position.vz;
+                g_BattleEffectCells[i].frames = rand() % 16 + 8;
             }
-            if (*pFrames & 1) {
-                BattleEffectAddSlotFromVector((VECTOR*)(cellOffset + base), 9);
+            if (g_BattleEffectCells[i].frames & 1) {
+                BattleEffectAddSlotFromVector((VECTOR*)&g_BattleEffectCells[i], 9);
             }
-            pFrames += sizeof(BattleEffectEmitter) / sizeof(*pFrames);
-            cellOffset += sizeof(BattleEffectEmitter);
-            pCell++;
-        } while ((s32)pFrames < (s32)&g_BattleEffectCells[BATTLE_EFFECT_CELL_COUNT].frames);
+        }
         break;
     case 2:
         pActor->gaugeValue = 1;
@@ -1306,12 +1214,6 @@ void BattleComposeCameraMatrix(BattleActorView* pNode, MATRIX* pCameraMatrix, MA
 }
 
 // The result screen's strings, in the overlay's shared rodata.
-extern char g_StrBattleWinner[]; // "WINNER"
-extern char g_StrBattleLevel[]; // "LEVEL"
-extern char g_StrBattleMatches[]; // "MATCHES"
-extern char g_StrBattleTime[]; // "TIME"
-extern char g_StrBattleDifficultyFormat[];
-extern char g_StrBattleMatchupFormat[];
 // The rotation RotMatrix is given for the character on the result screen; its vy
 // is g_BattleRenderAngleY.
 extern SVECTOR g_BattleResultModelRotation[];
@@ -1353,7 +1255,7 @@ typedef struct BattleRenderActor {
     /* 0x064 */ u8 unk64[0x74];
     /* 0x0D8 */ struct BattleRenderActor* pOpponent;
     /* 0x0DC */ u8 unkDC[0x16];
-    /* 0x0F2 */ s16 unkF2;
+    /* 0x0F2 */ s16 downCount;
     /* 0x0F4 */ u8 unkF4[0x815];
     /* 0x909 */ u8 typeId;
 } BattleRenderActor; // Size: unknown
@@ -1429,19 +1331,19 @@ void BattleUpdateWinnerStatsScreen(BattleRenderScene* pScene) {
         }
         BattleSetTextScale(0x1C0);
         BattleSetTextCursor(0x18, textY);
-        BattleDrawTextLeft(g_StrBattleWinner);
+        BattleDrawTextLeft("WINNER");
         if (g_BattleMode != 2 && g_BattleMode != 3) {
-            BattleDrawTextLeft(g_StrBattleLevel);
+            BattleDrawTextLeft("LEVEL");
         }
-        BattleDrawTextLeft(g_StrBattleMatches);
-        BattleDrawTextLeft(g_StrBattleTime);
+        BattleDrawTextLeft("MATCHES");
+        BattleDrawTextLeft("TIME");
         BattleSetTextCursor(0xA8, textY);
         BattleDrawTextLeft(g_BattleResultRecords[pActor->typeId].pName);
         if (g_BattleMode != 2 && g_BattleMode != 3) {
-            Sprintf(text, g_StrBattleDifficultyFormat, BattleGetDifficultyText());
+            Sprintf(text, "%s", BattleGetDifficultyText());
             BattleDrawTextLeft(text);
         }
-        Sprintf(text, g_StrBattleMatchupFormat, pActor->unkF2, g_BattleRoundNumber,
+        Sprintf(text, "%d/%d VS %s", pActor->downCount, g_BattleRoundNumber,
                 g_BattleResultRecords[pActor->pOpponent->typeId].pName);
         BattleDrawTextLeft(text);
         BattleDrawElapsedTime();

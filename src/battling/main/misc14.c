@@ -155,7 +155,6 @@ extern s32 g_BattleMultiplyNodeMatrices;
 // declares them the same way (one global per word, read through .vx).
 extern VECTOR g_BattleViewOrigin;
 extern VECTOR g_BattleViewOriginY;
-extern VECTOR g_BattleViewOriginZ;
 extern void func_80030B14(MATRIX* pMatrix);
 extern void func_800731F8(MATRIX* pMatrix, SVECTOR* pVector);
 extern void BattleProjectShadowVerts(void* pSource, u8* pVerts);
@@ -179,7 +178,7 @@ void BattleUpdateNodeTree(BattleModelNode* pNode) {
         pNode->rotMatrix.t[0] = 0;
         pNode->localMatrix.t[0] = pNode->position.vx - g_BattleViewOrigin.vx;
         pNode->localMatrix.t[1] = pNode->position.vy - g_BattleViewOriginY.vx;
-        pNode->localMatrix.t[2] = pNode->position.vz - g_BattleViewOriginZ.vx;
+        pNode->localMatrix.t[2] = pNode->position.vz - g_BattleViewOrigin.vz;
         CompMatrix(&pNode->pParent->localMatrix, &pNode->localMatrix, &pNode->localMatrix);
         break;
     case 0:
@@ -460,7 +459,7 @@ typedef struct {
 } BattlePartSet; // Size: 0x14
 
 // BattleModelBlockHeader::pPointerList: a count word and that many script pointers, each
-// of which func_8008B13C decodes into one animation entry of the list.
+// of which BattleDecodePartAnim decodes into one animation entry of the list.
 typedef struct {
     /* 0x0 */ u32 count;
     /* 0x4 */ void *pScripts[1];
@@ -493,11 +492,12 @@ typedef struct {
 // first. Ruled out: 1800 position/source mixes of base, all positions of the pCfg copy, loop notes
 // at every statement, a second config or cursor variable for loop 2, a void* or BattleAnimConfig*
 // parameter with its own cursor, chained assignments, and identical if/else arms around every run of
-// statements up to the first loop (5 differing lines at best).
+// statements up to the first loop (5 differing lines at best). The same three lines differ
+// under gcc 2.6.3 and at -G8, so the configuration is not the cause.
 #ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008B13C);
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", BattleDecodePartAnim);
 #else
-void func_8008B13C(BattleAnimSpec *pScript, Misc14Anim *pAnim, BattleModelNode *pNode) {
+void BattleDecodePartAnim(BattleAnimSpec *pScript, Misc14Anim *pAnim, BattleModelNode *pNode) {
     u32 base = (u32)pScript;
     BattleAnimConfig *pCfg = (BattleAnimConfig *)pScript;
     BattleModelNode **pNodes = ((Misc14EntryList *)pNode->pData)->pNodes;
@@ -582,16 +582,6 @@ void func_8008B13C(BattleAnimSpec *pScript, Misc14Anim *pAnim, BattleModelNode *
 }
 #endif
 
-
-
-
-
-
-
-
-
-
-
 extern u32 ModelResolvePointers(void *pModel);
 extern BattleModelNode *BattleCreateObject(void);
 extern void BattleAppendListEntry(BattleModelNode *pList, BattleModelNode *pNode);
@@ -600,7 +590,7 @@ extern void BattleSetNodeEntryList(BattleModelNode *pNode, Misc14EntryList *pDat
 extern Misc14EntryList *BattleCreateEntryList(void);
 extern Misc14ModelPart *BattleCreateModelPart(void);
 extern void BattleAttachModelPart(Misc14ModelPart *pPart, ModelPart *pModelPart);
-extern void func_8008B13C(BattleAnimSpec *pScript, Misc14Anim *pAnim, BattleModelNode *pNode);
+extern void BattleDecodePartAnim(BattleAnimSpec *pScript, Misc14Anim *pAnim, BattleModelNode *pNode);
 
 BattleModelNode *BattleCreateModelTree(BattleModelBlockHeader *pBlock) {
     BattleModelNode *pRoot;
@@ -654,7 +644,7 @@ BattleModelNode *BattleCreateModelTree(BattleModelBlockHeader *pBlock) {
         pList->animCount = ((BattleScriptTable *)pData)->count;
         for (i = 0; i < ((BattleScriptTable *)pData)->count; i++) {
             if (((BattleScriptTable *)pData)->pScripts[i] != NULL) {
-                func_8008B13C(((BattleScriptTable *)pData)->pScripts[i], &pAnim[i], pRoot);
+                BattleDecodePartAnim(((BattleScriptTable *)pData)->pScripts[i], &pAnim[i], pRoot);
             } else {
                 pAnim[i].pConfig = NULL;
             }
@@ -662,23 +652,6 @@ BattleModelNode *BattleCreateModelTree(BattleModelBlockHeader *pBlock) {
     }
     return pRoot;
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 extern s32 BattleStepPartAnim(Misc14Anim *pAnim, s32 arg1, s32 arg2);
 
@@ -742,12 +715,6 @@ s16 BattleStepAngleToward(s32 angle, s32 target, s32 step) {
     }
     return result;
 }
-
-
-
-
-
-
 
 s32 BattleStepPartAnim(Misc14Anim *pAnim, s32 frames, s32 blendFrames) {
     BattleAnimKey *pEntry;
@@ -839,8 +806,6 @@ s32 BattleStepPartAnim(Misc14Anim *pAnim, s32 frames, s32 blendFrames) {
         return 0;
     }
 }
-
-
 
 // A swapped-out execution context: the register file func_8008BB3C restores
 // (word 0x1C $gp, 0x1D $sp, 0x1E $fp, 0x1F $ra) and the stack it runs on.

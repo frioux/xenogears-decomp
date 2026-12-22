@@ -6,12 +6,6 @@
 #include "system/controller.h"
 #include "battling/vblank.h"
 
-// Bit of g_BattleOptionFlags that enables the extra entry BattleAppendExtraQueueEntry queues.
-// owned by include/battle/actor.h; this unit carries its own externs and cannot include it
-#define BATTLE_SLOT_BIT_COUNT 49
-
-#define BATTLE_OPTION_EXTRA_ENTRY 0x10000
-// Slot bits g_BattleSlotBits holds: BattleEnableExtraEntryIfAllSlotBitsSet tests every one.
 // The screen size BattleSetScaleMatrix scales a requested size from.
 #define BATTLE_SCREEN_BASE_WIDTH 320
 #define BATTLE_SCREEN_BASE_HEIGHT 240
@@ -115,59 +109,20 @@ typedef struct {
     /* 0x98 */ u32 unk98;
 } BattleModelNode; // Size: 0x9C
 
-// g_BattleOptionFlags split the way BattleApplyOptionWord decodes it: a 4-bit mode
-// word (which it compares against 1), the two vibration bits, the match count and
-// the difficulty level.
-typedef struct {
-    /* 0x0:0  */ u32 mode : 4;
-    /* 0x0:4  */ u32 player1Vibration : 1;
-    /* 0x0:5  */ u32 player2Vibration : 1;
-    /* 0x0:6  */ u32 matchCount : 7;
-    /* 0x0:13 */ u32 difficultyLevel : 3;
-    /* 0x0:16 */ u32 unk16 : 16;
-} BattleOptionBits; // Size: 0x4
-
 extern MATRIX g_BattleBaseMatrix;
 extern MATRIX g_BattleScaleMatrix;
 extern MATRIX g_BattleBaseMatrixCopy;
 
-extern u32 g_BattleOptionFlags;
 extern VECTOR g_BattleViewOrigin;
-extern u8 g_BattleTransitionFlag;
-extern u8 g_BattleDifficultyLevel[];
-extern u8 g_BattlePlayer1Vibration[];
-extern u8 g_BattlePlayer2Vibration[];
-extern u8 g_BattleMatchCount[];
 extern s16 g_BattleScreenWidth;
 extern s16 g_BattleScreenHeight;
-extern u8 g_BattleExtraEntries[];
-extern u8 g_BattleExtraEntryQueued;
-extern s32 g_BattleEntryCount;
 extern s32 g_BattleHeapDumpScroll;
 extern s32 g_BattleGpuTime;
-extern u8** g_BattleEntries;
+extern s32 Vsync(s32 mode);
 extern BattleEntry g_BattleDrawBuffers[];
 
 extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flags);
 
-extern u8 g_BattleDispEnv0[];
-extern u16 g_BattleDispEnv0ScreenX;
-extern s16 g_BattleDispEnv0ScreenY;
-extern u16 g_BattleDispEnv0ScreenW;
-extern s16 g_BattleDispEnv0ScreenH;
-extern u8 g_BattleDispEnv0Interlace;
-extern u16 g_BattleDispEnv1ScreenX;
-extern s16 g_BattleDispEnv1ScreenY;
-extern u16 g_BattleDispEnv1ScreenW;
-extern s16 g_BattleDispEnv1ScreenH;
-extern u8 g_BattleDispEnv1Interlace;
-extern BattleTilePacket g_BattleClearTile0;
-extern BattleTilePacket g_BattleClearTile1;
-
-extern void BattleSetSlotBit(void);
-extern s32 BattleTestSlotBit(s32 slot);
-extern void BattleAppendExtraQueueEntry(void);
-extern s32 BattleEnableExtraEntryIfAllSlotBitsSet(void);
 extern void BattleConfigureScreenDisplays(s32, s32);
 extern void BattleInitDrawEnvs(s32, s32);
 extern BattleModelNode* BattleResetObject(BattleModelNode* p);
@@ -183,123 +138,10 @@ extern VECTOR g_BattleMatrixAxisY;
 extern VECTOR g_BattleMatrixAxisZ;
 extern VECTOR g_BattleMatrixAxisX;
 
-void BattleEnableExtraEntry(void) {
-    u32 value;
-    u32* pFlags;
-
-    pFlags = &g_BattleOptionFlags;
-    value = *pFlags;
-    *pFlags = value | BATTLE_OPTION_EXTRA_ENTRY;
+// DrawSync callback: the time the GPU finished drawing, in horizontal blanks since the last vblank.
+void BattleRecordGpuTime(void) {
+    g_BattleGpuTime = Vsync(1);
 }
-
-void BattleAppendExtraQueueEntry(void) {
-    if ((g_BattleOptionFlags & BATTLE_OPTION_EXTRA_ENTRY) == 0) {
-        return;
-    }
-    if (g_BattleExtraEntryQueued != 0) {
-        return;
-    }
-    g_BattleExtraEntryQueued = 1;
-    g_BattleEntries[g_BattleEntryCount++] = g_BattleExtraEntries;
-}
-
-s32 BattleEnableExtraEntryIfAllSlotBitsSet(void) {
-    s32 slot;
-    u32 value;
-    u32* pFlags;
-
-    for (slot = 0; slot < BATTLE_SLOT_BIT_COUNT; slot++) {
-        if (slot != 0x16) {
-            if (BattleTestSlotBit(slot) == 0) {
-                return 0;
-            }
-        }
-    }
-    pFlags = &g_BattleOptionFlags;
-    value = *pFlags;
-    *pFlags = value | BATTLE_OPTION_EXTRA_ENTRY;
-    BattleAppendExtraQueueEntry();
-    return 0;
-}
-
-// Packs the current settings back into g_BattleOptionFlags (the reverse of BattleApplyOptionWord).
-void BattlePackOptionWord(void) {
-    BattleOptionBits* pFlags;
-
-    if (g_BattleTransitionFlag == 0) {
-        return;
-    }
-    pFlags = (BattleOptionBits*)&g_BattleOptionFlags;
-    pFlags->mode = 1;
-    pFlags->player1Vibration = g_BattlePlayer1Vibration[0];
-    pFlags->player2Vibration = g_BattlePlayer2Vibration[0];
-    pFlags->matchCount = g_BattleMatchCount[0];
-    pFlags->difficultyLevel = g_BattleDifficultyLevel[0];
-}
-
-
-
-
-
-
-
-
-
-
-
-void BattleApplyOptionWord(void) {
-    u32 flags;
-    u32* pFlags;
-    s32 i;
-    u8* pSlotBits;
-
-    if (g_BattleTransitionFlag == 0) {
-        return;
-    }
-    pFlags = &g_BattleOptionFlags;
-    flags = *pFlags;
-    g_BattleExtraEntryQueued = 0;
-    if ((flags & 0xF) == 1) {
-        g_BattlePlayer1Vibration[0] = (flags >> 4) & 1;
-        g_BattlePlayer2Vibration[0] = (flags >> 5) & 1;
-        g_BattleMatchCount[0] = (flags >> 6) & 0x7F;
-        g_BattleDifficultyLevel[0] = (flags >> 13) & 7;
-        if (flags & BATTLE_OPTION_EXTRA_ENTRY) {
-            i = 7;
-            // g_BattleSlotBits is the eight-byte slot-bit array that starts just
-            // below the option word, so its last byte is pFlags - 1.
-            pSlotBits = (u8*)pFlags - 1;
-            for (; i >= 0; i--) {
-                *pSlotBits-- = 0;
-            }
-        }
-    } else {
-        g_BattlePlayer1Vibration[0] = 0;
-        g_BattlePlayer2Vibration[0] = 0;
-        g_BattleMatchCount[0] = 2;
-        g_BattleDifficultyLevel[0] = 0;
-        BattlePackOptionWord();
-    }
-}
-
-void BattleMarkSlotAndQueueIfAllMarked(void) {
-    BattleSetSlotBit();
-    BattleEnableExtraEntryIfAllSlotBitsSet();
-}
-
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc12", func_80088BFC);
-
-/* DATUM: the label is an array of pointers, not a function, so this stub cannot
-   become C. Retail's first word is 0x800852C4 = &BattleMain (file 0x1910C);
-   the code starts at +4 and is `g_BattleGpuTime = Vsync(1)` (10 insns), the
-   DrawSyncCallback that BattleInitGraphics installs below. BattleRunMainLoop reads
-   the label as a pointer array (%lo(func_80088BFC)(%at) indexed by g_BattlingMainTaskIndex)
-   and BattleInitGraphics takes its address plus 4. No C statement emits that
-   word inside a code range, and splat will not split the span: a symbol at
-   0x80088C00 comes out as a nested glabel inside this stub's .s (measured round
-   649 with func_80088C00 in symbol_addrs; battling.bin stayed byte-identical),
-   so the +4 function cannot become its own unit without a config/battling.yaml
-   subsegment split. Leave it as an INCLUDE_ASM stub. */
 
 void BattleDebugScrollHeapDump(void) {
     u16 buttons;
@@ -330,7 +172,9 @@ void BattleInitSlotDrawEntry(s32 slot) {
     pEntry->clut = GetClut(0x3F0, 0xC0);
 }
 
-extern void* func_80088BFC[];
+// The entry points BattleRunMainLoop can start its task at, indexed by g_BattlingMainTaskIndex. The only one,
+// BattleMain, is a word in .text right before this file (config/battling.yaml).
+extern void* g_BattleTaskEntries[];
 extern u8 g_BattleHeapContentTypes[];
 extern s32 g_DebugTable;
 extern BattleEntry* g_BattleDrawSlot;
@@ -351,8 +195,7 @@ extern void BattleInitSoundSlots(void);
 void BattleInitGraphics(void) {
     RECT rect;
 
-
-    DrawSyncCallback((void (*)())((u8*)func_80088BFC + 4));
+    DrawSyncCallback(BattleRecordGpuTime);
     InitGeom();
     HeapChangeCurrentUser(HEAP_USER_SUGI, (char**)g_BattleHeapContentTypes);
     ArchiveSetIndex(ARCHIVE_DIR_BATTLE_ENTRIES, 0);
@@ -389,15 +232,12 @@ extern u_long* g_BattleRootOrderingTable;
 extern s32 g_BattlingMainTaskIndex;
 extern s32 g_BattleFramePolyCount;
 extern s32 g_BattleEmittedPacketCount;
-extern char g_BattlePolygonCountFormat[];
-extern char g_BattleCpuGpuTimeFormat[];
 extern char g_BattleFrameRateFormat[];
 extern void* BattleCreateTask(void* pEntry, u32 arg1, u32 stackTop, s32 size);
 extern void func_8008BB3C(void* pWork);
 extern void GameCheckAndHandleSoftReset(void);
 extern void FontDrawLetters(void* pOt);
 extern void FontSetColor(s32 red, s32 green, s32 blue);
-extern s32 Vsync(s32 mode);
 extern void BattleReleaseFinishedSoundSlots(void);
 extern void BattleCompactOrderingTable(s32 limit);
 extern void BattleCaptureTimerCount(void);
@@ -415,7 +255,7 @@ void BattleRunMainLoop(void) {
     u8 drawIndex;
 
     BattleInitGraphics();
-    pWork = BattleCreateTask(func_80088BFC[g_BattlingMainTaskIndex], 0, 0x801FE000, 0x400);
+    pWork = BattleCreateTask(g_BattleTaskEntries[g_BattlingMainTaskIndex], 0, 0x801FE000, 0x400);
     startTick = g_SpuChannelMask; // never used: prevTick is uninitialised on the first pass
 loop:
     frameNumber = g_BattleFrameCounter;
@@ -447,10 +287,10 @@ loop:
         BattleDebugScrollHeapDump();
     }
     if (g_BattleDebugFlags & 1) {
-        FontPrintf(g_BattlePolygonCountFormat, g_BattleEmittedPacketCount, g_BattleFramePolyCount);
+        FontPrintf("POLYGON:%4d/%4d\n", g_BattleEmittedPacketCount, g_BattleFramePolyCount);
     }
     if (g_BattleDebugFlags & 2) {
-        FontPrintf(g_BattleCpuGpuTimeFormat, cpuTime, g_BattleGpuTime);
+        FontPrintf("CPU/GPU:%4d/%3d\n", cpuTime, g_BattleGpuTime);
     }
     if (g_BattleDebugFlags & 4) {
         FontPrintf(g_BattleFrameRateFormat, frameRate);
@@ -485,56 +325,240 @@ void BattleSetScaleMatrix(s32 w, s32 h) {
     g_BattleScaleMatrix.m[1][1] = scaleH;
 }
 
+void BattleConfigureScreenDisplays(s32 w, s32 h) {
+    if (h > 256) {
+        SetDefDispEnv(&g_BattleDrawBuffers[0].dispEnv, 0, 0, w, h);
+        SetDefDispEnv(&g_BattleDrawBuffers[1].dispEnv, 0, 0, w, h);
+        g_BattleDrawBuffers[1].dispEnv.isinter = 1;
+        g_BattleDrawBuffers[0].dispEnv.isinter = 1;
+        g_BattleDrawBuffers[0].dispEnv.screen.x = 0;
+        g_BattleDrawBuffers[0].dispEnv.screen.y = 16;
+        g_BattleDrawBuffers[0].dispEnv.screen.w = 256;
+        g_BattleDrawBuffers[0].dispEnv.screen.h = 212;
+        g_BattleDrawBuffers[1].dispEnv.screen.x = 0;
+        g_BattleDrawBuffers[1].dispEnv.screen.y = 16;
+        g_BattleDrawBuffers[1].dispEnv.screen.w = 256;
+        g_BattleDrawBuffers[1].dispEnv.screen.h = 212;
+    } else {
+        SetDefDispEnv(&g_BattleDrawBuffers[0].dispEnv, 0, 256, w, h);
+        SetDefDispEnv(&g_BattleDrawBuffers[1].dispEnv, 0, 0, w, h);
+        g_BattleDrawBuffers[1].dispEnv.isinter = 0;
+        g_BattleDrawBuffers[0].dispEnv.isinter = 0;
+        g_BattleDrawBuffers[0].dispEnv.screen.x = 0;
+        g_BattleDrawBuffers[0].dispEnv.screen.y = 10;
+        g_BattleDrawBuffers[0].dispEnv.screen.w = 256;
+        g_BattleDrawBuffers[0].dispEnv.screen.h = h;
+        g_BattleDrawBuffers[1].dispEnv.screen.x = 0;
+        g_BattleDrawBuffers[1].dispEnv.screen.y = 10;
+        g_BattleDrawBuffers[1].dispEnv.screen.w = 256;
+        g_BattleDrawBuffers[1].dispEnv.screen.h = h;
+    }
+    g_BattleScreenWidth = w;
+    g_BattleScreenHeight = h;
+    BattleSetScaleMatrix(g_BattleScreenWidth, g_BattleScreenHeight);
+    g_BattleDrawBuffers[0].tile.len = 3;
+    g_BattleDrawBuffers[0].tile.code = 0x60000000;
+    g_BattleDrawBuffers[0].tile.x = 0;
+    g_BattleDrawBuffers[0].tile.y = 0;
+    g_BattleDrawBuffers[0].tile.w = w;
+    g_BattleDrawBuffers[0].tile.h = h;
+    g_BattleDrawBuffers[1].tile = g_BattleDrawBuffers[0].tile;
+}
 
-/* Best attempt: objdiff 97.91% at 508 bytes / 127 insns against retail's
-   516 / 129, so it cannot link (the note below used to say 512; re-measured round
-   420). The tile packet is a BattleTilePacket at g_BattleClearTile0 and the 16-byte copy is
-   g_BattleClearTile1 = g_BattleClearTile0; typing both under that ONE symbol is what makes the body
-   work at all - with the tile fields as separate D_8009A1C3/1C4/1C8/1CA/1CC/1CE
-   externs the copy's loads look independent of those stores, sched2 hoists the
-   copy above them and the body is 79.77%.
-   The whole residual is TWO copies: retail does "move v0,s2 / sh v0,0x1CC" and
-   "move v0,s1 / ... / sh v0,0x1CE" where ours stores sh s2 / sh s1 in place. A
-   sweep of rd/th truncation spellings with cc1_probe.sh on this unit's own flags
-   (a snippet carrying the two SetDefDispEnv calls, the g_BattleScreenWidth store,
-   the BattleSetScaleMatrix call and the whole tile tail) folds ALL of them to
-   sh $sN: plain, u16 locals assigned just before the stores, u16 locals assigned
-   at entry and live across the calls, u16 locals assigned at the store site, a
-   u16* field pointer, w & 0xFFFF, and u16 locals declared one per store. Earlier
-   rounds added a u16/s16 cast, a shared s32 temp, bitfields, a volatile field and
-   2.6.0 / 2.7.2-cdk to that list. The ONE construct that makes cse build a fresh
-   HImode pseudo is reading the value back out of an s16 global
-   (g_BattleClearTile0.w = g_BattleScreenWidth after g_BattleScreenWidth = w), and that is
-   not retail: it needs two more scratch registers and measures 94.77% at 524.
-   Conclusion unchanged: retail's copies came from a TU-level construct this unit
-   does not have, so 97.91% is the source ceiling and the stub stays. */
-// ROUND 434: THE TWO MISSING MOVES ARE A COMPILER VERSION, NOT A SOURCE CEILING - under
-// gcc 2.6.0 this body is instruction-for-instruction retail. Re-measured on the unit's
-// own flags: 97.91% at 508 bytes / 127 insns against retail's 516 / 129, residual still
-// retail's "move v0,s2" before "sh v0,0x1CC" and "move v0,s1" before "sh v0,0x1CE":
-// 2.6.0 materialises the truncated halfword in a fresh register where 2.7.2 coalesces
-// the subreg.
-// Round-434 measurement: try_flags.sh scores this body 99.53% under gcc-2.6.0-psx -O2
-// -G0, and an objdump diff of that object against expected/asm/battling/main/misc12.s.o
-// (hand-built: cpp, cc1 2.6.0, maspsx --run-assembler) shows the instruction stream,
-// registers, frame and branch targets IDENTICAL. The 0.47% is only that the tile stores
-// name g_BattleClearTile0 with addends 3/4/8/A/C/E where retail's object relocs the individual
-// field symbols D_8009A1C3/1C4/1C8/1CA/1CC/1CE; both resolve to the same addresses, so
-// the linked bytes are identical. 2.7.2-cdk does not compile this unit. 2.6.0 at -G4 or
-// -G8 scores the same 99.53 here but drops BattleEnableExtraEntry to 44.86, so -G0 stays.
-// The unit cannot switch wholesale: under 2.6.0 -G0 BattleSetCameraLookAt falls
-// 100.00 -> 91.63 (real: its loads come out lhu where retail has lw) and
-// BattleBuildScaledMatrixFromVectors 100.00 -> 94.71, so misc12 is a MIXED unit and this
-// function needs a preset split: range [0x19840, 0x19A44) as its own 2.6.0 file, with
-// the 0x18E50 head and the 0x19A44 tail left on XenoBattlingNoGp.
-// Also measured round 434: the untyped spelling (separate D_8009A1C3/1C4/1C8/1CA/1CC/1CE
-// externs instead of the BattleTilePacket) is 81.40% under 2.6.0 and fails to compile
-// under the unit flags, so the typed tile stores plus the g_BattleClearTile1 copy are the body.
-// ROUND 435 re-measure: unchanged 97.91% at 508 bytes / 127 insns against retail's 516 / 129;
-// the residual is retail's two `addu v0,sN,zero` before the sh stores of the tile's w and h,
-// and (u16) casts on those two stores measure byte-identically. Full-unit try_flags.sh screen
-// under gcc-2.6.0-psx -O2 -G0: this body 99.53 (instruction-identical, reloc naming only -
-// round 434), BattleEnableExtraEntry and eight other matched functions stay 100.00, but
-// BattleSetScaleMatrix 99.86 -> 97.85, BattleBuildScaledMatrixFromVectors 98.99 -> 94.71 and
-// BattleSetCameraLookAt 100.00 -> 91.63, so the unit still cannot switch wholesale and
-// the fix stays the split named above (this function's range as its own 2.6.0 file).
+void BattleInitDrawEnvs(s32 w, s32 h) {
+    u8* pDtd;
+    u16 tpage;
+
+    SetGeomOffset(w / 2, h / 2);
+    SetGeomScreen(0x180);
+    ModelSetScreenSize(w, h);
+    if (h >= 0x101) {
+        SetDefDrawEnv(&g_BattleDrawBuffers[0].drawEnv, 0, 0, w, h);
+        SetDefDrawEnv(&g_BattleDrawBuffers[1].drawEnv, 0, 0, w, h);
+        g_BattleDrawBuffers[1].drawEnv.dfe = 0;
+        g_BattleDrawBuffers[0].drawEnv.dfe = 0;
+    } else {
+        SetDefDrawEnv(&g_BattleDrawBuffers[0].drawEnv, 0, 0, w, h);
+        SetDefDrawEnv(&g_BattleDrawBuffers[1].drawEnv, 0, 0x100, w, h);
+    }
+    pDtd = &g_BattleDrawBuffers[0].drawEnv.dtd;
+    g_BattleDrawBuffers[1].drawEnv.dtd = 1;
+    *pDtd = 1;
+    g_BattleDrawBuffers[1].drawEnv.isbg = 0;
+    g_BattleDrawBuffers[0].drawEnv.isbg = 0;
+    tpage = GetTPage(0, 2, 0x280, 0);
+    g_BattleDrawBuffers[1].drawEnv.tpage = tpage;
+    g_BattleDrawBuffers[0].drawEnv.tpage = tpage;
+    SetDrawEnv(&g_BattleDrawBuffers[0].drawEnv.dr_env, &g_BattleDrawBuffers[0].drawEnv.clip);
+    SetDrawEnv(&g_BattleDrawBuffers[1].drawEnv.dr_env, &g_BattleDrawBuffers[1].drawEnv.clip);
+    SetDrawArea(&g_BattleDrawBuffers[0].drawArea, &g_BattleDrawBuffers[0].drawEnv.clip);
+    SetDrawArea(&g_BattleDrawBuffers[1].drawArea, &g_BattleDrawBuffers[1].drawEnv.clip);
+    SetDrawOffset(&g_BattleDrawBuffers[0].drawOffset, (u_short*)g_BattleDrawBuffers[0].drawEnv.ofs);
+    SetDrawOffset(&g_BattleDrawBuffers[1].drawOffset, (u_short*)g_BattleDrawBuffers[1].drawEnv.ofs);
+}
+
+void BattleSetViewport(s32 w, s32 h) {
+    SetGeomOffset(w / 2, h / 2);
+    SetGeomScreen((w << 8) / w);
+    ModelSetScreenSize(w, h);
+    BattleSetScaleMatrix(w, h);
+}
+
+void BattleRestoreDrawEnvs(void) {
+    BattleInitDrawEnvs(g_BattleScreenWidth, g_BattleScreenHeight);
+}
+
+void BattleSetScreenResolution(s32 w, s32 h) {
+    BattleConfigureScreenDisplays(w, h);
+    BattleInitDrawEnvs(w, h);
+}
+
+void BattleSetOrderingTableViewport(BattleOrderingTablePair* p, s32 x, s32 y, s32 w, s32 h, s32 bufferOffsetY) {
+    RECT rect;
+    u_short ofs[2];
+
+    rect.x = x;
+    rect.y = y;
+    rect.w = w;
+    rect.h = h;
+    SetDrawArea(&p->drawArea0, &rect);
+    rect.y = y + bufferOffsetY;
+    SetDrawArea(&p->drawArea1, &rect);
+    ofs[0] = x;
+    ofs[1] = y;
+    SetDrawOffset(&p->drawOffset0, ofs);
+    ofs[1] = y + bufferOffsetY;
+    SetDrawOffset(&p->drawOffset1, ofs);
+    p->tile0.len = 3;
+    p->tile0.code = 0x60000000;
+    p->tile0.x = 0;
+    p->tile0.y = 0;
+    p->tile0.w = w;
+    p->tile0.h = h;
+    p->tile1 = p->tile0;
+    p->flags |= 0xC;
+}
+
+void BattleBuildScaledMatrixFromVectors(MATRIX* pMat, SVECTOR* pEye, SVECTOR* pTarget, SVECTOR* pUp) {
+    g_BattleMatrixWorkVector.vx = pTarget->vx - pEye->vx;
+    g_BattleMatrixWorkVector.vy = pTarget->vy - pEye->vy;
+    g_BattleMatrixWorkVector.vz = pTarget->vz - pEye->vz;
+    g_BattleMatrixAxisY.vx = pUp->vx;
+    g_BattleMatrixAxisY.vy = pUp->vy;
+    g_BattleMatrixAxisY.vz = pUp->vz;
+    VectorNormal(&g_BattleMatrixWorkVector, &g_BattleMatrixAxisZ);
+    OuterProduct12(&g_BattleMatrixAxisY, &g_BattleMatrixAxisZ, &g_BattleMatrixWorkVector);
+    VectorNormal(&g_BattleMatrixWorkVector, &g_BattleMatrixAxisX);
+    OuterProduct12(&g_BattleMatrixAxisZ, &g_BattleMatrixAxisX, &g_BattleMatrixWorkVector);
+    VectorNormal(&g_BattleMatrixWorkVector, &g_BattleMatrixAxisY);
+    pMat->m[0][0] = g_BattleMatrixAxisX.vx;
+    pMat->m[0][1] = g_BattleMatrixAxisX.vy;
+    pMat->m[0][2] = g_BattleMatrixAxisX.vz;
+    pMat->m[1][0] = g_BattleMatrixAxisY.vx;
+    pMat->m[1][1] = g_BattleMatrixAxisY.vy;
+    pMat->m[1][2] = g_BattleMatrixAxisY.vz;
+    pMat->m[2][0] = g_BattleMatrixAxisZ.vx;
+    pMat->m[2][1] = g_BattleMatrixAxisZ.vy;
+    pMat->m[2][2] = g_BattleMatrixAxisZ.vz;
+    ApplyMatrix(pMat, pEye, &g_BattleMatrixWorkVector);
+    MulMatrix2(&g_BattleScaleMatrix, pMat);
+    pMat->t[0] = -g_BattleMatrixWorkVector.vx;
+    pMat->t[1] = -g_BattleMatrixWorkVector.vy;
+    pMat->t[2] = -g_BattleMatrixWorkVector.vz;
+}
+
+void BattleSetCameraLookAt(BattleMisc12Owner* pOwner, VECTOR* pEye, VECTOR* pTarget) {
+    SVECTOR up;
+    SVECTOR eye;
+    SVECTOR target;
+
+    up.vy = 0x1000;
+    up.vz = 0;
+    up.vx = 0;
+    g_BattleViewOrigin = *pTarget;
+    eye.vx = pEye->vx - pTarget->vx;
+    eye.vy = pEye->vy - pTarget->vy;
+    eye.vz = pEye->vz - pTarget->vz;
+    target.vz = 0;
+    target.vx = 0;
+    target.vy = 0;
+    BattleBuildScaledMatrixFromVectors(&pOwner->pCameraNode->matrix, &eye, &target, &up);
+}
+
+BattleModelNode* BattleResetObject(BattleModelNode* pObj) {
+    pObj->state = 0;
+    pObj->pParent = 0;
+    pObj->pFirstChild = 0;
+    pObj->pNextSibling = 0;
+    pObj->pUpdate = 0;
+    pObj->pData = 0;
+    pObj->position.vz = 0;
+    pObj->position.vy = 0;
+    pObj->position.vx = 0;
+    pObj->rotation.vz = 0;
+    pObj->rotation.vy = 0;
+    pObj->rotation.vx = 0;
+    pObj->sourcePos.vz = 0;
+    pObj->sourcePos.vy = 0;
+    pObj->sourcePos.vx = 0;
+    pObj->matrix = g_BattleBaseMatrix;
+    pObj->rotMatrix = pObj->matrix;
+    pObj->localMatrix = pObj->rotMatrix;
+    return pObj;
+}
+
+void BattleCreateObject(void) {
+    void* pObj;
+
+    HeapSetCurrentContentType(8);
+    pObj = HeapAlloc(sizeof(BattleModelNode), 0);
+    BattleResetObject(pObj);
+}
+
+void BattleAppendListEntry(BattleListNode* pList, BattleListNode* pNode) {
+    BattleListNode* pFirst;
+    BattleListNode* pCur;
+
+    pNode->pParent = pList;
+    pFirst = pList->pFirstChild;
+    if (pFirst == 0) {
+        pList->pFirstChild = pNode;
+        return;
+    }
+    pCur = pFirst;
+    while (pCur->pNextSibling != 0) {
+        pCur = pCur->pNextSibling;
+    }
+    pCur->pNextSibling = pNode;
+}
+
+void BattleRemoveListEntry(BattleListNode* pNode) {
+    BattleListNode* pList;
+    BattleListNode* pPrev;
+    BattleListNode* pCur;
+
+    if (pNode == 0) {
+        return;
+    }
+    pList = pNode->pParent;
+    if (pList == 0) {
+        return;
+    }
+    pNode->pParent = 0;
+    pPrev = pList->pFirstChild;
+    if (pPrev == 0) {
+        return;
+    }
+    if (pPrev == pNode) {
+        pList->pFirstChild = pNode->pNextSibling;
+    } else {
+        pCur = pPrev;
+        if (pCur->pNextSibling != pNode) {
+            do {
+                pCur = pCur->pNextSibling;
+            } while (pCur->pNextSibling != pNode);
+        }
+        pCur->pNextSibling = pNode->pNextSibling;
+    }
+    pNode->pNextSibling = 0;
+}

@@ -30,7 +30,7 @@
 // include/system/archive.h's ARCHIVE_DIR_* list stops at 0x2C.
 
 // Quarter and three-quarter turn of the 12-bit angle rcos/rsin work in, the space
-// src/battling/main/misc4.c and misc3.c name (BATTLE_ANGLE_QUARTER_TURN,
+// src/battling/main/misc2.c names (BATTLE_ANGLE_QUARTER_TURN,
 // BATTLE_ANGLE_HALF_TURN).
 #define BATTLE_ANGLE_QUARTER_TURN 0x400
 #define BATTLE_ANGLE_THREE_QUARTER_TURN 0xC00
@@ -66,8 +66,6 @@ extern u8 g_BattleSlot1EntryId;
 extern u8 g_BattleSlot0EntryId;
 extern u8 g_BattleRotatedPartModel[];
 extern u8 g_BattleControlFlags;
-extern u8 g_BattlePlayer1ComControlled;
-extern u8 g_BattlePlayer2ComControlled;
 extern s32 g_BattleMotionSpeedScale;
 extern u8* g_BattleRootOrderingTable;
 extern u8* g_BattleEffectImageActive;
@@ -104,7 +102,7 @@ void BattleAddSharedPrim(void);
 // The header at the start of the block pData->pHeader points at, once
 // BattleRelocateBlockPointers has fixed up its +0x30 offset. It is the block the
 // actor's script pointer (+0x8FC) addresses, so the fields the units that read
-// the script name carry their names: src/battling/main/misc4.c's ActorScript (the
+// the script name carry their names: src/battling/main/misc2.c's ActorScript (the
 // part indices, the two scales, the facing) and misc1.c's BattleScriptBlock (the
 // render pair).
 typedef struct {
@@ -118,7 +116,7 @@ typedef struct {
     /* 0x0A */ u8 pad0A[0x2];
     /* 0x0C */ u16 speedScale; // 8.8 speed, copied into the actor's moveSpeed/moveSpeedBase
     /* 0x0E */ u8 visiblePartCount;
-    /* 0x0F */ u8 stepScale; // copied into the actor's stepScale by misc4's BattleActorResetForRound
+    /* 0x0F */ u8 stepScale; // copied into the actor's stepScale by misc2's BattleActorResetForRound
     /* 0x10 */ u8 effectColorR;
     /* 0x11 */ u8 effectColorG;
     /* 0x12 */ u8 effectColorB;
@@ -131,7 +129,7 @@ typedef struct {
     /* 0x1E */ u16 angleY;
     /* 0x20 */ u16 facing;
     /* 0x22 */ u8 pad22[0x2];
-    // The actor's camera rig (misc4's BattleInitCameraAroundActor copies these into the
+    // The actor's camera rig (misc2's BattleInitCameraAroundActor copies these into the
     // g_BattleRender* globals BattleUpdateCameraPosition feeds to rcos/rsin).
     /* 0x24 */ s16 cameraAngleOffset;
     /* 0x26 */ s16 cameraYOffset;
@@ -153,15 +151,15 @@ typedef struct {
 // One 0x20-byte entry of the g_BattleFighterActionRows table (the same table src/battling/
 // main/misc6.c calls BattleFilterEntry); +0xA holds one flag byte per action
 // slot and this unit counts 14 of them. The actor's pActionRow (+0x1600) is
-// &g_BattleFighterActionRows[typeId] (retail asm, BattleInitActor), so the fields misc2/misc3/
+// &g_BattleFighterActionRows[typeId] (retail asm, BattleInitActor), so the fields misc2 and
 // misc18 read through their own pActionData at that same offset are this one.
 typedef struct {
-    /* 0x00 */ s16 scale; // the multiplier misc3's BattleActorBeginFrame applies to an action's points byte
+    /* 0x00 */ s16 scale; // the multiplier misc2's BattleActorBeginFrame applies to an action's points byte
     /* 0x02 */ u8 unk02[0x2];
     /* 0x04 */ s16 requiredProgress; // the word src/battling/main/misc6.c reads as the entry's progress gate
     /* 0x06 */ u8 actionChances[0x4]; // one probability byte per action, copied out by misc18's BattleLoadWorkActionChances
     /* 0x0A */ u8 slotFlags[0xE];
-    /* 0x18 */ u8 percent; // stored verbatim into the slot gauge's percent byte, and message 3 only swaps in its model while it is non-zero (misc3's BattleActionData)
+    /* 0x18 */ u8 percent; // stored verbatim into the slot gauge's percent byte, and message 3 only swaps in its model while it is non-zero (misc2's BattleActionData)
     /* 0x19 */ u8 unk19[0x7];
 } Misc10ActionRow; // Size: 0x20
 
@@ -239,9 +237,8 @@ typedef struct {
     /* 0x4 */ u_long* pOt[2];
 } Misc10DisplayWork; // Size: 0xC
 
-// A battle participant as this unit drives it. The offsets are the full actor
-// src/battling/main/misc4.c's Actor, misc2.c's Actor and misc3.c's BattleActor
-// declare, and the fields below carry their names.
+// A battle participant as this unit drives it. The offsets are those of
+// src/battling/main/misc2.c's Actor, and the fields below carry its names.
 typedef struct {
     /* 0x000 */ Vec4 position;
     /* 0x010 */ s32 vx;
@@ -266,7 +263,7 @@ typedef struct {
     /* 0x050 */ s16 lastFrame;
     /* 0x052 */ u8 animSpeedBonus;
     /* 0x053 */ u8 pad53;
-    /* 0x054 */ s32 angle; // the actor's facing, added to the script's camera angle before rcos/rsin (misc4)
+    /* 0x054 */ s32 angle; // the actor's facing, added to the script's camera angle before rcos/rsin (misc2)
     /* 0x058 */ u8* pTimData;
     /* 0x05C */ Misc10ModelNode* pModelLink;
     /* 0x060 */ u8* pObject;
@@ -274,8 +271,8 @@ typedef struct {
     /* 0x06C */ Vec4 prevPosition; // the position x,y,z,pad copied here before the frame's movement
     /* 0x07C */ u8* pPartTimings;
     /* 0x080 */ Misc10ActionSlot* pActions;
-    /* 0x084 */ u8* pActionEntry; // the entry the move in progress selected (src/battling/main/misc4.c)
-    // Ramped 0..0x100 deflection of one input direction each: misc3's BattleUpdateActorMoveInput
+    /* 0x084 */ u8* pActionEntry; // the entry the move in progress selected (src/battling/main/misc2.c)
+    // Ramped 0..0x100 deflection of one input direction each: misc2's BattleUpdateActorMoveInput
     // charges the direction the input selects and decays the other three.
     /* 0x088 */ s32 inputLeft;
     /* 0x08C */ s32 inputUp;
@@ -306,7 +303,7 @@ typedef struct {
     /* 0x0CC */ u16 sideBaseAngle;
     /* 0x0CE */ s16 facingOffset;
     /* 0x0D0 */ u32 flags;
-    /* 0x0D4 */ u32 stateFlags; // masked and tested by the movement code (src/battling/main/misc4.c)
+    /* 0x0D4 */ u32 stateFlags; // masked and tested by the movement code (src/battling/main/misc2.c)
     /* 0x0D8 */ u8* pTarget;
     /* 0x0DC */ u8 unk0DC[0x1A8];
     /* 0x284 */ Misc10DisplayWork* pDisplayWork;
@@ -321,15 +318,15 @@ typedef struct {
     /* 0x908 */ u8 visiblePartCount;
     /* 0x909 */ u8 typeId;
     /* 0x90A */ u8 typeFlags;
-    /* 0x90B */ u8 timer; // counted down by the ground-effect pass (src/battling/main/misc4.c)
-    /* 0x90C */ s16 actionAngle; // latched when actionPhase 2 starts, copied into `angle` each frame (misc3's BattleActorUpdateVelocity)
+    /* 0x90B */ u8 timer; // counted down by the ground-effect pass (src/battling/main/misc2.c)
+    /* 0x90C */ s16 actionAngle; // latched when actionPhase 2 starts, copied into `angle` each frame (misc2's BattleActorUpdateVelocity)
     /* 0x90E */ u8 savedModelIndex;
     /* 0x90F */ u8 unk90F;
-    /* 0x910 */ u8 soundTimer; // frames left before the gauge sound repeats (src/battling/main/misc3.c)
+    /* 0x910 */ u8 soundTimer; // frames left before the gauge sound repeats (src/battling/main/misc2.c)
     /* 0x911 */ u8 flaggedActionCount;
     /* 0x912 */ u8 unflaggedActionCount;
     // 0x914..0x15D0 hold the action timers, the four bound/mid points, the part
-    // animation state, the message queue and the 0xC00 state record misc3's
+    // animation state, the message queue and the 0xC00 state record misc2's
     // BattleActor names; this unit's own code stops at 0x912.
     /* 0x913 */ u8 unk913[0xCC1];
     /* 0x15D4 */ u8 effectColorR;
@@ -344,7 +341,7 @@ typedef struct {
     /* 0x15F0 */ s16 stepScale; // from the script header's stepScale; multiplies the distance into stepDistance
     /* 0x15F2 */ s16 moveSpeed;
     /* 0x15F4 */ s16 moveSpeedBase;
-    /* 0x15F6 */ s16 unk15F6; // the round reset sets 0x100 here and 0 at the next word (misc4)
+    /* 0x15F6 */ s16 unk15F6; // the round reset sets 0x100 here and 0 at the next word (misc2)
     /* 0x15F8 */ s16 unk15F8;
     /* 0x15FA */ u8 pad15FA[0x2];
     /* 0x15FC */ void* pWork; // the per-slot work record the state handlers run on (misc17/misc18's pWork)
@@ -421,11 +418,7 @@ extern u16 g_BattleFrameWaitCount;
 extern u8 g_BattleIsEventBattle;
 extern u8 g_BattleStageLightIndex;
 extern u8 g_BattleRubberBandEnabled;
-extern u8 g_BattleDifficultyLevel;
-extern u8 g_BattleMatchCount;
 
-extern u8 g_BattlePlayer1ComControlled;
-extern u8 g_BattlePlayer2ComControlled;
 extern s32 g_BattleStateAdvanceRequested;
 extern s32 g_BattleSavedScreenMode;
 extern s32 g_BattleFrameCounter;
@@ -700,16 +693,16 @@ void BattleSetBothSidesCom(void) {
     g_BattleControlFlags &= ~BATTLE_CONTROL_FLAG_USER;
     BattleClearScreen(0);
     BattleSetScreenMode(5);
-    g_BattlePlayer2ComControlled = 1;
-    g_BattlePlayer1ComControlled = 1;
+    g_BattleOptionBytes.player2ComControlled = 1;
+    g_BattleOptionBytes.player1ComControlled = 1;
     g_BattleMode = 6;
 }
 
 void BattleSetBothSidesUser(void) {
     u8 flags = g_BattleControlFlags;
 
-    g_BattlePlayer2ComControlled = 0;
-    g_BattlePlayer1ComControlled = 0;
+    g_BattleOptionBytes.player2ComControlled = 0;
+    g_BattleOptionBytes.player1ComControlled = 0;
     g_BattleControlFlags = flags | BATTLE_CONTROL_FLAG_USER;
 }
 
@@ -878,16 +871,16 @@ reinit:
         g_BattleIsEventBattle = 1;
         g_BattleRubberBandEnabled = 0;
     }
-    g_BattleDifficultyLevel = g_BattleRequestedDifficultyLevel;
-    g_BattleMatchCount = g_BattleRequestedMatchCount;
+    g_BattleOptionBytes.difficultyLevel = g_BattleRequestedDifficultyLevel;
+    g_BattleOptionBytes.matchCount = g_BattleRequestedMatchCount;
     g_BattleTransitionFlag = 0;
     BattleFreeSpriteArchive();
     g_BattleStartEntry0 = D_8005061E;
     g_BattleStartEntry1 = D_8005061F;
-    g_BattlePlayer1ComControlled = 0;
+    g_BattleOptionBytes.player1ComControlled = 0;
     switch (g_BattleRequestedMode) {
     case 0:
-        g_BattlePlayer2ComControlled = 1;
+        g_BattleOptionBytes.player2ComControlled = 1;
         BattleSetScreenMode(1);
         g_BattleMode = 1;
         BattleLoadSelectionTextures(g_BattleStartEntry0, g_BattleStartEntry1);
@@ -896,12 +889,12 @@ reinit:
         }
         break;
     case 1:
-        g_BattlePlayer2ComControlled = 1;
+        g_BattleOptionBytes.player2ComControlled = 1;
         BattleSetScreenMode(1);
         g_BattleMode = 4;
         break;
     case 2:
-        g_BattlePlayer2ComControlled = 0;
+        g_BattleOptionBytes.player2ComControlled = 0;
         BattleSetScreenMode(7);
         g_BattleMode = 5;
         BattleInitTutorialMessage();

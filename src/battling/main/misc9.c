@@ -47,7 +47,6 @@ typedef struct {
 
 extern SVECTOR g_BattlePlaneNormal;
 extern VECTOR g_BattleViewOrigin;
-extern VECTOR g_BattleViewOriginZ;
 extern POLY_FT4* g_BattleDrawPrimPools[2];
 extern VECTOR g_BattleCameraPos;
 extern VECTOR g_BattleCameraTarget;
@@ -69,7 +68,6 @@ extern s16 g_BattleCombatant1DownCount;
 extern int rand(void);
 
 extern s32 g_BattleElapsedFrames;
-extern char g_StrBattleElapsedTimeFormat[];
 extern void BattleDrawTextLeft(char* p);
 
 // The light payload func_80030A30 normalizes into the light vector table: a
@@ -272,10 +270,6 @@ typedef union {
 // that point, taking whichever of the cell's two triangles contains it. The
 // corners are the four grid vertices around pPos, each pulled in by its
 // corner-state field first.
-// diff_func.sh cannot print MATCH for this body: retail's object names
-// g_BattlePlaneNormal + 2 / + 4 as D_8009276A / D_8009276C, this spelling
-// relocates g_BattlePlaneNormal with addend 2 / 4. The linked bytes and the
-// 1016-byte size are identical, so judge it with tools/scripts/check_bin.sh.
 // The cast view of the dot-product terms at &v3 and the three unused SVECTOR
 // locals are load-bearing for the 0x70 frame: a VECTOR local there makes it
 // 0x80 and dropping the unused ones shrinks it to 0x58.
@@ -574,10 +568,6 @@ void BattleInitViewOriginRing(u8* pArg) {
    - every view-origin subtraction is an embedded assignment
      (`x -= (originX = g_BattleViewOrigin.vx - 0x3F80)`); the plain
      `X - (O - 0x3F80)` makes fold reassociate to `(X + 0x3F80) - O`.
-   - the X origin is g_BattleViewOrigin (whose address retail hoists into a
-     saved register) but the loop's Z origin is that same VECTOR's .vz, while
-     the first column's Z origin is the separate symbol g_BattleViewOriginZ,
-     which is at g_BattleViewOrigin + 8 (hence retail's `lw 8(s7)`).
    - `ang = ratan2(...) & 0xFFF0; ang -= 0x100;` as two statements: the
      one-expression form keeps the masked value alive and folds the later
      `ang += 0x10` into `addiu s3,s0,-240`.
@@ -619,7 +609,7 @@ void BattleDrawViewOriginRing(u_long* pOt, VECTOR* pCam) {
     // gcc 2.7.2 folds it to `x + 0x3F80` and emits the addiu on the wrong
     // operand; sharing originX/originZ with the loop hoists both loads.
     vec[0].vx = ((rcos(ang) * BATTLE_SPOKE_RADIUS) >> 12) - (preOriginX = g_BattleViewOrigin.vx - BATTLE_SPOKE_RADIUS);
-    vec[0].vz = ((rsin(ang) * BATTLE_SPOKE_RADIUS) >> 12) - (preOriginZ = g_BattleViewOriginZ.vx - BATTLE_SPOKE_RADIUS);
+    vec[0].vz = ((rsin(ang) * BATTLE_SPOKE_RADIUS) >> 12) - (preOriginZ = g_BattleViewOrigin.vz - BATTLE_SPOKE_RADIUS);
     ang += BATTLE_SPOKE_ANGLE_STEP;
     for (i = 0; i < BATTLE_SPOKE_COUNT; i++) {
         vec[2].vx = vec[0].vx;
@@ -689,7 +679,7 @@ void BattleRandomizeCameraPosition(void) {
     g_BattleCameraAngleStep = BATTLE_ANGLE_QUARTER_TURN;
 }
 
-// misc4 hands it g_C1ButtonState
+// misc2 hands it g_C1ButtonState
 void BattleRotateCamera(s32 buttons) {
     if (buttons & CTRL_BTN_LEFT) {
         g_BattleCameraAngle += BATTLE_CAMERA_ROTATE_STEP;
@@ -796,9 +786,6 @@ void BattleAimCameraAtCombatants(VECTOR* pA, VECTOR* pB) {
     VECTOR pos;
     VECTOR alt;
     VECTOR pad0[2]; // unused: the original's frame carries two more 0x10 slots
-    s32* pCamPos;
-    long* pBvz; // load-bearing: pB->vz read inline loses the original's load pairing
-    s32* pTargetX;
     s32 angle;
     s32 dist;
     s32 radius;
@@ -807,16 +794,14 @@ void BattleAimCameraAtCombatants(VECTOR* pA, VECTOR* pB) {
 
     angle = ratan2(pA->vx - pB->vx, pA->vz - pB->vz);
     dist = BattleVectorDistance(pA, pB);
-    pTargetX = &g_BattleCameraTarget.vx;
-    *pTargetX = (pA->vx + pB->vx) / 2;
+    g_BattleCameraTarget.vx = (pA->vx + pB->vx) / 2;
     radius = dist * 2 / 3 + 0xC0;
-    pBvz = &pB->vz;
     g_BattleCameraTarget.vy = (pA->vy + pB->vy) / 2 - 0xA0;
-    g_BattleCameraTarget.vz = (pA->vz + *pBvz) / 2;
+    g_BattleCameraTarget.vz = (pA->vz + pB->vz) / 2;
     g_BattleCameraOrbitRadius = radius;
-    pos.vx = *pTargetX + ((rcos(angle - BATTLE_ANGLE_QUARTER_TURN) * g_BattleCameraOrbitRadius) >> 12);
+    pos.vx = g_BattleCameraTarget.vx + ((rcos(angle - BATTLE_ANGLE_QUARTER_TURN) * g_BattleCameraOrbitRadius) >> 12);
     pos.vz = g_BattleCameraTarget.vz + ((rsin(angle - BATTLE_ANGLE_QUARTER_TURN) * g_BattleCameraOrbitRadius) >> 12);
-    alt.vx = *pTargetX + ((rcos(angle + BATTLE_ANGLE_QUARTER_TURN) * g_BattleCameraOrbitRadius) >> 12);
+    alt.vx = g_BattleCameraTarget.vx + ((rcos(angle + BATTLE_ANGLE_QUARTER_TURN) * g_BattleCameraOrbitRadius) >> 12);
     alt.vz = g_BattleCameraTarget.vz + ((rsin(angle + BATTLE_ANGLE_QUARTER_TURN) * g_BattleCameraOrbitRadius) >> 12);
     pos.vx -= g_BattleCameraPos.vx;
     pos.vy -= g_BattleCameraPos.vy;
@@ -846,14 +831,13 @@ void BattleAimCameraAtCombatants(VECTOR* pA, VECTOR* pB) {
     if (lenPos < pos.vy) {
         pos.vy = lenPos;
     }
-    pCamPos = &g_BattleCameraPos.vx;
-    pos.vx = (pos.vx - *pCamPos) / g_BattleCameraLerpFrames;
+    pos.vx = (pos.vx - g_BattleCameraPos.vx) / g_BattleCameraLerpFrames;
     pos.vy = (pos.vy - g_BattleCameraPos.vy) / g_BattleCameraLerpFrames;
     pos.vz = (pos.vz - g_BattleCameraPos.vz) / g_BattleCameraLerpFrames;
     g_BattleCameraOrbitAngle = angle;
-    BattleMovePointInsideRadius(pCamPos, &pos, 0x3D00);
+    BattleMovePointInsideRadius(&g_BattleCameraPos, &pos, 0x3D00);
     g_BattleCameraLerpFrames = BATTLE_CAMERA_LERP_FRAMES;
-    *pCamPos += pos.vx;
+    g_BattleCameraPos.vx += pos.vx;
     g_BattleCameraPos.vy += pos.vy;
     g_BattleCameraPos.vz += pos.vz;
 }
@@ -914,7 +898,7 @@ void BattleDrawElapsedTime(void) {
 
     frames = g_BattleElapsedFrames;
     minuteFrames = frames % BATTLE_TIMER_FRAMES_PER_MINUTE;
-    Sprintf(buf, g_StrBattleElapsedTimeFormat, frames / BATTLE_TIMER_FRAMES_PER_MINUTE,
+    Sprintf(buf, "%02d'%02d''%02d", frames / BATTLE_TIMER_FRAMES_PER_MINUTE,
             minuteFrames / BATTLE_TIMER_FRAMES_PER_SECOND,
             (frames % BATTLE_TIMER_FRAMES_PER_SECOND) * BATTLE_TIMER_HUNDREDTHS_MAX / BATTLE_TIMER_FRAMES_PER_SECOND);
     BattleDrawTextLeft(buf);

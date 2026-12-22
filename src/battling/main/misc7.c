@@ -5,6 +5,7 @@
 #include "system/controller.h"
 #include "battle/actor.h"
 #include "battling/actor.h"
+#include "battling/option.h"
 
 /* The battle text-list record drawn by this unit. main/misc8.c carries the full
    definition (BattleTextEntry/BattleTextFrame/BattleTextList); this is the view
@@ -55,19 +56,6 @@ typedef struct {
 
 extern BattleOptionPage g_BattleOptionPages[];
 
-/* The nine flag bytes below are declared as open arrays on purpose: -G8
-   classifies a 1-byte extern as small data, which makes its address one
-   gp-relative insn, so gcc rematerialises it at each use instead of holding
-   it in a saved register across the call the way the original does. */
-extern u8 g_BattleDifficultyLevel[];
-extern u8 g_BattleFrameRateLevel[];
-extern u8 g_BattleMotionSpeedLevel[];
-extern u8 g_BattlePlayer1Vibration[];
-extern u8 g_BattlePlayer2Vibration[];
-extern u8 g_BattlePlayer1ComControlled[];
-extern u8 g_BattlePlayer2ComControlled[];
-extern u8 g_BattleMatchCount[];
-extern u8 g_BattleAiBehaviorLevel[];
 extern u32 g_BattleDifficultyNames[];
 extern s32* g_BattleCurrentTextList;
 extern u8 g_BattleRubberBandEnabled;
@@ -83,8 +71,6 @@ extern Misc7Actor g_BattleActor1;
 extern s32 g_BattleRoundNumber;
 extern u8* g_BattleAiBehaviorNames[];
 extern u8 g_BattleFrameRateTable[];
-extern u8 g_StrEmpty[];
-extern char g_StrFpsFormat[];
 extern s32 g_BattleButtonStatePressedOnce;
 extern s32 g_BattleButtonStateReleased;
 extern u8* g_BattleSpriteRects;
@@ -98,38 +84,31 @@ extern s32 g_BattleEntryCount;
 extern s32 g_BattleMode;
 extern s32 g_BattleButtonState;
 extern s32** g_BattleEntries;
-extern u8 g_StrIntFormat[];
-extern u8 g_StrNumberPlaceholder[];
-extern u8 g_StrOn[];
-extern u8 g_StrOff[];
-extern u8 g_StrCom[];
-extern u8 g_StrUser1[];
-extern u8 g_StrUser2[];
 extern s32 g_BattleMotionSpeedTable[];
 extern s32 g_BattleMotionSpeedScale;
-extern u16 g_BattleMotionSpeedScaleOption[];
 extern u8* g_BattleSpriteArchiveBuffer;
 extern s32 g_BattleSpriteArchiveFreed;
 extern s32 g_BattleCursor0Step;
 extern s32 g_BattleCursor0Offset;
 extern s32 g_BattleCursor1Step;
 extern s32 g_BattleCursor1Offset;
+// Not literals: the option text table in .data shares g_StrEmpty with this unit.
+extern u8 g_StrIntFormat[];
+extern char g_StrFpsFormat[];
+extern u8 g_StrCom[];
+extern u8 g_StrUser1[];
+extern u8 g_StrUser2[];
+extern u8 g_StrEmpty[];
+extern u8 g_StrVibrationOn[];
+extern u8 g_StrVibrationOff[];
+extern u8 g_StrNumberPlaceholder[];
+extern u8 g_StrOn[];
+extern u8 g_StrOff[];
 extern BattleTextList g_BattleOptionTextList[];
-/* Three fields of the option pages keep their own symbol because retail forms
-   each address with a fresh lui/%lo: naming them off the pList base makes gcc
-   use the base register instead and BattleDrawVibrationOptions comes out 16
-   bytes short (588 against retail's 604). g_BattleOptionTextList0Entries/g_BattleOptionTextList1Entries are
-   g_BattleOptionTextList[0]/[1].pEntries, g_BattleOptionTextList0NextListIndex is page 0's
-   nextListIndex (its `[0]` spelling emits an extra `la`). */
-extern s16 g_BattleOptionTextList0NextListIndex;
-extern BattleTextEntry* g_BattleOptionTextList0Entries;
-extern BattleTextEntry* g_BattleOptionTextList1Entries;
 extern s32 g_BattleSlot0TextColor;
 extern s32 g_BattleSlot1TextColor;
 extern s32 g_BattleSlotConfirmLatched;
 extern s32 g_BattleRootOrderingTable;
-extern u8 g_StrVibrationOn[];
-extern u8 g_StrVibrationOff[];
 
 void BattleSetTextColor(s32 arg);
 void BattleClearTextSpriteEntries(void);
@@ -175,7 +154,7 @@ void BattleExitOptionsScreen(void) {
     s32 current;
 
     BattleStartTextScreen(0);
-    if (g_BattleMatchCount[0] != 0) {
+    if (g_BattleOptionBytes.matchCount != 0) {
         mode = 3;
     } else {
         current = g_BattleRoundNumber;
@@ -198,7 +177,7 @@ void BattleSetRowTextColor(BattleTextList* pList, s32 row) {
 }
 
 u32 BattleGetDifficultyText(void) {
-    return g_BattleDifficultyNames[g_BattleDifficultyLevel[0]];
+    return g_BattleDifficultyNames[g_BattleOptionBytes.difficultyLevel];
 }
 
 void BattleDrawOptionRows0To4(BattleTextList* pList) {
@@ -211,23 +190,23 @@ void BattleDrawOptionRows0To4(BattleTextList* pList) {
     BattleSetRowTextColor(pList, 0);
     BattleDrawTextRight((u8*)BattleGetDifficultyText());
     BattleSetRowTextColor(pList, 1);
-    Sprintf(buf, g_StrIntFormat, g_BattleMotionSpeedLevel[0] + 1);
-    value = g_BattleMotionSpeedTable[g_BattleMotionSpeedLevel[0]];
+    Sprintf(buf, g_StrIntFormat, g_BattleOptionBytes.motionSpeedLevel + 1);
+    value = g_BattleMotionSpeedTable[g_BattleOptionBytes.motionSpeedLevel];
     g_BattleMotionSpeedScale = value;
-    g_BattleMotionSpeedScaleOption[0] = value;
+    g_BattleOptionBytes.motionSpeedScale = value;
     BattleDrawTextRight(buf);
     BattleSetRowTextColor(pList, 2);
-    Sprintf(buf, g_StrFpsFormat, g_BattleFrameRateTable[g_BattleFrameRateLevel[0]]);
+    Sprintf(buf, g_StrFpsFormat, g_BattleFrameRateTable[g_BattleOptionBytes.frameRateLevel]);
     BattleDrawTextRight(buf);
     BattleSetRowTextColor(pList, 3);
     pText = g_StrUser1;
-    if (g_BattlePlayer1ComControlled[0] != 0) {
+    if (g_BattleOptionBytes.player1ComControlled != 0) {
         pText = g_StrCom;
     }
     BattleDrawTextRight(pText);
     BattleSetRowTextColor(pList, 4);
     pText = g_StrUser2;
-    if (g_BattlePlayer2ComControlled[0] != 0) {
+    if (g_BattleOptionBytes.player2ComControlled != 0) {
         pText = g_StrCom;
     }
     BattleDrawTextRight(pText);
@@ -241,10 +220,10 @@ void BattleDrawOptionRows0To2(BattleTextList* pList) {
     BattleSetTextColor(0);
     BattleDrawTextRight(g_StrEmpty);
     BattleSetRowTextColor(pList, 1);
-    BattleDrawTextRight(g_BattleAiBehaviorNames[g_BattleAiBehaviorLevel[0]]);
-    BattleSetTextSpriteEntry(g_BattleAiBehaviorLevel[0] + 0x15, 1);
+    BattleDrawTextRight(g_BattleAiBehaviorNames[g_BattleOptionBytes.aiBehaviorLevel]);
+    BattleSetTextSpriteEntry(g_BattleOptionBytes.aiBehaviorLevel + 0x15, 1);
     BattleSetRowTextColor(pList, 2);
-    Sprintf(buf, g_StrFpsFormat, g_BattleFrameRateTable[g_BattleFrameRateLevel[0]]);
+    Sprintf(buf, g_StrFpsFormat, g_BattleFrameRateTable[g_BattleOptionBytes.frameRateLevel]);
     BattleDrawTextRight(buf);
     BattleSetTextColor(0);
 }
@@ -263,14 +242,14 @@ void BattleDrawVibrationOptions(void) {
         g_BattleSlot0TextColor = 0;
     }
     BattleSetTextCursor(0x50, 0x8C);
-    if (ControllerGetType(0) == 4 && g_BattlePlayer1ComControlled[0] == 0) {
+    if (ControllerGetType(0) == 4 && g_BattleOptionBytes.player1ComControlled == 0) {
         if (isChoosing) {
             BattleSetRowTextColor(pList, 1);
         }
-        BattleDrawTextCentered((g_BattlePlayer1Vibration[0] & 1) ? g_StrVibrationOn : g_StrVibrationOff);
-        g_BattleOptionTextList0Entries[1].flags &= ~4;
+        BattleDrawTextCentered((g_BattleOptionBytes.player1Vibration & 1) ? g_StrVibrationOn : g_StrVibrationOff);
+        g_BattleOptionTextList[0].pEntries[1].flags &= ~4;
     } else {
-        g_BattleOptionTextList0Entries[1].flags |= 4;
+        g_BattleOptionTextList[0].pEntries[1].flags |= 4;
     }
     BattleSetTextColor(0);
     isChoosing = !(g_BattleSlotConfirmFlags & 2);
@@ -284,14 +263,14 @@ void BattleDrawVibrationOptions(void) {
         g_BattleSlot1TextColor = 0;
     }
     BattleSetTextCursor(0xF0, 0x8C);
-    if (ControllerGetType(1) == 4 && g_BattlePlayer2ComControlled[0] == 0) {
+    if (ControllerGetType(1) == 4 && g_BattleOptionBytes.player2ComControlled == 0) {
         if (isChoosing) {
             BattleSetRowTextColor(pList, 1);
         }
-        BattleDrawTextCentered((g_BattlePlayer2Vibration[0] & 1) ? g_StrVibrationOn : g_StrVibrationOff);
-        g_BattleOptionTextList1Entries[1].flags &= ~4;
+        BattleDrawTextCentered((g_BattleOptionBytes.player2Vibration & 1) ? g_StrVibrationOn : g_StrVibrationOff);
+        g_BattleOptionTextList[1].pEntries[1].flags &= ~4;
     } else {
-        g_BattleOptionTextList1Entries[1].flags |= 4;
+        g_BattleOptionTextList[1].pEntries[1].flags |= 4;
     }
     BattleSetTextColor(0);
     BattleDrawFighterSelection(g_BattleRootOrderingTable, 1);
@@ -309,7 +288,7 @@ void BattleDrawOptionRows4To6(BattleTextList* pList) {
     BattleDrawTextRight(g_StrEmpty);
     BattleDrawTextRight(g_StrEmpty);
     BattleSetRowTextColor(pList, 4);
-    flag = g_BattleMatchCount[0];
+    flag = g_BattleOptionBytes.matchCount;
     if (flag != 0) {
         Sprintf(buf, g_StrIntFormat, flag);
         pText = buf;
@@ -318,7 +297,7 @@ void BattleDrawOptionRows4To6(BattleTextList* pList) {
     }
     BattleDrawTextRight(pText);
     BattleSetRowTextColor(pList, 5);
-    BattleDrawTextRight((u8*)g_BattleDifficultyNames[g_BattleDifficultyLevel[0]]);
+    BattleDrawTextRight((u8*)g_BattleDifficultyNames[g_BattleOptionBytes.difficultyLevel]);
     BattleSetRowTextColor(pList, 6);
     pText = g_StrOff;
     if (g_BattleRubberBandEnabled != 0) {
@@ -375,35 +354,35 @@ s32 BattleStepOptionValue(s32 value, s32 max, s32 flags) {
 }
 
 void BattleMoveDifficultyCursor(void) {
-    g_BattleDifficultyLevel[0] = BattleStepOptionValue(g_BattleDifficultyLevel[0], 2, 0);
+    g_BattleOptionBytes.difficultyLevel = BattleStepOptionValue(g_BattleOptionBytes.difficultyLevel, 2, 0);
 }
 
 void BattleMoveSpeedCursor(void) {
-    g_BattleMotionSpeedLevel[0] = BattleStepOptionValue(g_BattleMotionSpeedLevel[0], 7, 2);
+    g_BattleOptionBytes.motionSpeedLevel = BattleStepOptionValue(g_BattleOptionBytes.motionSpeedLevel, 7, 2);
 }
 
 void BattleMoveFrameRateCursor(void) {
-    g_BattleFrameRateLevel[0] = BattleStepOptionValue(g_BattleFrameRateLevel[0], 4, 2);
+    g_BattleOptionBytes.frameRateLevel = BattleStepOptionValue(g_BattleOptionBytes.frameRateLevel, 4, 2);
 }
 
 void BattleMoveVibrationCursorPad0(void) {
-    g_BattlePlayer1Vibration[0] = BattleStepOptionValue(g_BattlePlayer1Vibration[0], 1, 1);
+    g_BattleOptionBytes.player1Vibration = BattleStepOptionValue(g_BattleOptionBytes.player1Vibration, 1, 1);
 }
 
 void BattleMoveVibrationCursorPad1(void) {
-    g_BattlePlayer2Vibration[0] = BattleStepOptionValue(g_BattlePlayer2Vibration[0], 1, 1);
+    g_BattleOptionBytes.player2Vibration = BattleStepOptionValue(g_BattleOptionBytes.player2Vibration, 1, 1);
 }
 
 void BattleMoveComCursorPad0(void) {
-    g_BattlePlayer1ComControlled[0] = BattleStepOptionValue(g_BattlePlayer1ComControlled[0], 1, 1);
+    g_BattleOptionBytes.player1ComControlled = BattleStepOptionValue(g_BattleOptionBytes.player1ComControlled, 1, 1);
 }
 
 void BattleMoveComCursorPad1(void) {
-    g_BattlePlayer2ComControlled[0] = BattleStepOptionValue(g_BattlePlayer2ComControlled[0], 1, 1);
+    g_BattleOptionBytes.player2ComControlled = BattleStepOptionValue(g_BattleOptionBytes.player2ComControlled, 1, 1);
 }
 
 void BattleMoveMatchCountCursor(void) {
-    g_BattleMatchCount[0] = BattleStepOptionValue(g_BattleMatchCount[0], 3, 2);
+    g_BattleOptionBytes.matchCount = BattleStepOptionValue(g_BattleOptionBytes.matchCount, 3, 2);
 }
 
 s32 BattleMoveOnOffCursor(void) {
@@ -414,7 +393,7 @@ s32 BattleMoveOnOffCursor(void) {
 }
 
 void BattleMoveComBehaviorCursor(void) {
-    g_BattleAiBehaviorLevel[0] = BattleStepOptionValue(g_BattleAiBehaviorLevel[0], 0xD, 3);
+    g_BattleOptionBytes.aiBehaviorLevel = BattleStepOptionValue(g_BattleOptionBytes.aiBehaviorLevel, 0xD, 3);
 }
 
 void BattleHandleSelectionInputPad0(void) {
@@ -586,7 +565,11 @@ void BattleInitOptionsScreen(s32 mode) {
         g_BattleSpriteArchiveFreed = 1;
     }
     g_BattleMode = mode;
-    g_BattleOptionTextList0NextListIndex = (mode == 4) ? 3 : 4;
+    if (mode == 4) {
+        g_BattleOptionTextList[0].nextListIndex = 3;
+    } else {
+        g_BattleOptionTextList[0].nextListIndex = 4;
+    }
     g_BattleOptionTextList[1].nextListIndex = 5;
     if (mode == 3) {
         g_BattleOptionPages[0].rows[0].messageId = 0x27;
