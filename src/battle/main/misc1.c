@@ -1151,162 +1151,14 @@ void BattleRenderActorValueDigits(s32 slot) {
     g_BattleDisplayState->valueSpritePrimStart[slot] = g_BattlePrimStartIndex;
 }
 
-/* PARKED 96.74% under 2.6.0, 1316 bytes against retail's 1312 - ONE instruction
-   long, so it can never link. Re-measured this round on the parked body (the
-   older 97.12% note came from an equivalent loop shape; both are 96.74 now).
-   1. THE SIZE GAP: the 9th argument (0xC00) of both func_80025FA8 calls. Retail
-      emits `li s0,0xc00` ONCE inside case 1 (after the argument loads) and stores
-      that same register for both calls; this cc1 rematerialises `li t1,0xc00` per
-      call, which is exactly the extra instruction. cc1's .greg dump shows loop.c
-      hoisting the 3072 pseudo to the function preheader, so its allocno conflicts
-      with every other one and reload rematerialises it. Measured dead this round:
-      a function-scope `s16 angle` with `angle = 0xC00;` as case 1's FIRST
-      STATEMENT (identical - the assignment is still hoisted), the block-scope
-      initialiser (identical), case 0/case 1 loops written both as
-      `for (j = first; ...)` and as retail's `for (; first < count * 2; first += 2)`
-      (identical, the parked body uses the latter), and the case-3 arm written as
-      `*pSlotFlags != 0 && charIds != 7` with the pending store first (95.73%,
-      1332 bytes - worse). Earlier rounds measured dead: the literal in both calls,
-      per-case counter locals (92.24), a `do { } while (0)` around case 1 (93.95).
-   2. the prologue's save order: retail emits `sw s7,68 / li s7,0x1000` and
-      `sw s6,64 / move s6,zero` in a different position among the s5/s3/s4 IV
-      initialisations than this compile.
-   3. case 1's 0x10/0x98 stack immediates: retail emits them BEFORE the
-      `lui a3,g_BattlePrimStartIndex` load, ours after.
-   4. case 3's two stores sit in the opposite arms' order (ours bne, retail beq).
-   Preset is right: 2.6.0 (2.7.2 is worse across this unit).
-   The parked body casts g_BattlePrimStartIndex to s32 on purpose: retail reads it
-   with `lbu` in this function (0x3D24) and with `lw` at every other site.
-   Load-bearing shapes found in earlier rounds (each measured): `first` must be
-   `<count> * 2` ASSIGNED BEFORE the following package call; the loop-invariant
-   bases must be source locals assigned before the loop in the order `i = 0;`,
-   `pOrigins = g_BattleSlotScreenOrigins;`, `scale = 0x1000;`, then the for-init;
-   case 1 needs `off`/`off2` locals holding `product + 0x3768` so the
-   g_BattleGraphicsWork base is added last; the flags need the walking pointer
-   (`pSlotFlags += 8`) and g_BattleSlotActorIds needs its own for-clause IV
-   (`actorOff += 0x1C`), else gcc derives 28i as 4*(8i-i) and shifts the frame.
-*/
-// ROUND 442: re-measured 96.74% / 1316 bytes (retail 1312) - still one instruction
-//    long, so it can never link. Measured this round and dead: the 9th argument
-//    declared `s32 angle` instead of `s16` (identical). The other residuals the note
-//    lists (prologue save order, case 1's argument-load order, case 3's arm layout)
-//    are orderings, not size. This is the same wall as lever
-//    j-a-constant-assigned-inside-the: the constant is inside the guard block and
-//    still rematerialises, because both uses are separated by the first call.
-// ROUND 455: this body was NOT COMPILING - the declaration said "u16 *pPoolFlags"
-//    while the body walked pSlotFlags, so the 96.74% in the notes came from a stale
-//    object. With the name fixed the pointer is also a "u8 *", not "u16 *" (retail
-//    reads it with lbu and walks it 8 bytes per iteration): that alone fixed 10 of
-//    the 85 differing lines. Re-measured, still 96.74% at 1316 bytes / 329 insns
-//    against retail's 1312 / 328, i.e. ONE instruction long, so it can never link.
-//    THE SIZE RESIDUAL, and it is the only one: retail emits "li s0,0xc00" ONCE
-//    inside case 1 and stores that same callee-saved register to both calls' 9th
-//    argument slot (sw s0,32(sp) twice); this cc1 rematerialises "li t1,0xc00" per
-//    call. NEW THIS ROUND: putting angle = 0xC00 among the source's pre-loop
-//    invariants (next to scale = 0x1000) is BYTE-IDENTICAL to the block-scope
-//    "s16 angle = 0xC00;" - the direct proof that loop.c has already hoisted the
-//    constant into the loop preheader (as the -dg note below says) and that reload
-//    rematerialises it from there; "u32 angle" is identical too. So this is lever
-//    a-shared-const-argument-outranks-a-three-ref-byte-flag seen from the wanted
-//    side (retail keeps the CONST_INT in s0), and a-li-constant-is-a-reload-scratch
-//    says that class is BLOCKED: s0-s8 are all held by the seven loop invariants
-//    plus the two case-local cursors in BOTH builds, and no spelling moves the
-//    constant's allocno.
-//    The other 3 residuals are orderings, not size, each measured: (a) the prologue
-//    emits the sw s6 / move s6,zero pair before the sw s7 / li s7,0x1000 pair where
-//    retail has the reverse; (b) case 1 pushes the 5th/6th argument stores before
-//    the three base-register loads where retail interleaves them; (c) case 3's
-//    first if emits the TRUE arm first (bne to the else store) where retail emits
-//    the else arm first (beq to the shared TRUE store) - same instruction count,
-//    opposite arm layout.
-// ROUND 567 re-measure: un-parked and scored: 96.74% / 1316 bytes / 329 insns
-//    against retail's 1312 / 328 - one instruction long, unchanged, park current.
-//    The size residual is still only case 1's 9th argument: retail forms `0xC00`
-//    once (`ori s0,zero,0xC00` after the two base loads) and stores that
-//    callee-saved register into both calls' 0x20(sp) slots, while this cc1 emits
-//    `li t1,0xC00 / sw t1,32(sp)` per call; every other row is one of the three
-//    orderings above. Not retried this round: the round-455 note already measured
-//    the block-scope, pre-loop-invariant, s32 and u32 spellings byte-identical,
-//    so the constant's allocno is the wall (lever a-li-constant-is-a-reload-scratch).
-// ROUND 610 re-measure: un-parked and scored: 96.74% / 1316 bytes / 329 insns
-//    against retail's 1312 / 328 - one instruction long, unchanged, so the park is
-//    current and the size residual is still ONLY case 1's 9th argument. PRESET
-//    SCREEN (first time for this stub): 2.6.0 -O2 is the best of gcc 2.7.2 and
-//    2.7.2-cdk, which confirms the note's claim that the preset is right. No new
-//    spelling tried: levers a-block-scope-constant-is-already-in-the-preheader and
-//    a-li-constant-is-a-reload-scratch already prove by compile that every placing
-//    of 0xC00 (block scope, pre-loop invariant, literal, s16/s32/u32) is identical,
-//    and loop.c hoists the constant's pseudo to the preheader, where it loses the
-//    callee-saved register to the seven loop invariants and is rematerialised per
-//    call. The other three residuals stay orderings (prologue save pair order,
-//    case 1's argument-load order, case 3's two stores in the opposite arms -
-//    re-read this round as retail's `beq`/`j` with `sb 204` in the jump slot
-//    against this body's `bne`/`j` with `sb 116` there), so none pays the 4 bytes.
-// ROUND 643 re-measure: 96.74% / 1316 bytes / 329 insns against retail's 1312 / 328 (measured this round
-//    from the diff header, not from the note) - one instruction LONG, so it can never link; park current.
-//    NEW THIS ROUND, and it closes the mechanism question the earlier notes left as 'the allocno is the
-//    wall': OUR 0xC00 HAS NO ALLOCNO AT ALL. The diff shows our compile emitting 'li t1,0xc00 / sw t1,32(sp)'
-//    per call, i.e. cc1 hands reload a 'store const_int' and reload invents a caller-saved scratch every
-//    time; retail's 'ori s0,zero,0xC00' + two 'sw s0,32(sp)' is a real GLOBAL ALLOCNO in a callee-saved
-//    register held across the first jal (s0 is free in case 1 in BOTH builds - retail reuses it for
-//    'sll s0,v0,1' after the second call, ours holds 'first' there only later). So no placement or type of
-//    the constant can help: gcc folds a constant through any local, the store operand stays const_int and
-//    reload owns the register. That is lever a-li-constant-is-a-reload-scratch's -dg signature, reached
-//    here from the store-operand side; the earlier rounds' block-scope / pre-loop / s16 / s32 / u32
-//    identicals are all the same fold.
-//    MEASURED DEAD THIS ROUND: case 3's arm order, rewritten as the negated 'if (*pSlotFlags != 0 &&
-//    g_BattleActorCharIds[i] != 7) { panelPending = 0; } else { panelPackageCounts = 0; }' to make both
-//    tests branch to the shared packageCounts store as retail's beq/beq pair does: 95.73% / 1332 bytes /
-//    333 insns - five instructions worse, so the current '||' form is right and residual (c) stays an
-//    ordering. Preset screen (round 610) and the three orderings (prologue save pair, case 1's arg-load
-//    order, case 3's arms) are unchanged and carry no bytes.
-// ROUND 663 re-measure: 96.74% / 1316 bytes / 329 insns against retail's 1312 / 328 - unchanged, park
-//    current; the only size residual is still case 1's 9th argument (retail 'ori s0,zero,0xC00' once
-//    then two 'sw s0,32(sp)', ours 'li t1,0xc00 / sw t1,32(sp)' per call).
-//    ONE NEW SPELLING, measured byte-identical: `angle` hoisted to function scope (declared beside
-//    `s16 scale;`, assigned `angle = 0xC00;` next to `scale = 0x1000;`, case 1's block-scope
-//    declaration removed) scores 96.74 / 1316 / 329 with the same per-call 'li t1,0xc00'. That also
-//    gives the mechanism: `scale` DOES own a callee-saved register in this function in BOTH builds
-//    ('li s7,0x1000' in the prologue, 'sw s7,24(sp)' / 'sw s7,28(sp)' at each call), so a
-//    constant-valued local keeping a global allocno is not impossible here - but scale has FOUR
-//    store uses and angle only TWO, so the use count is the remaining difference between the two
-//    locals (a rematerialisation-cost guess, not measured). That count is fixed by retail's code
-//    shape - one 9th argument per call - so the register cannot be reached from source. PARK.
-// ROUND 689 re-measure: 96.74% / 1316 bytes / 329 insns against retail's 1312 / 328 (diff header) - one instruction LONG, unchanged; park current. All five residual rows accounted for, none of them new: (a) case 1's 9th argument 'li t1,0xc00 / sw t1,32(sp)' per call against retail's one 'ori s0,zero,0xC00' + two 'sw s0,32(sp)', i.e. the +1 instruction - closed by a-stack-argument-constant-is-a-store-operand-not-an-allocno (constant store operands have no allocno; the scale/angle use-count difference 4 vs 2 is fixed by retail's shape); (b) the prologue save pair reads 'sw s6,64(sp) / move s6,zero' before 'sw s7,68(sp) / li s7,0x1000' where retail has them the other way round - free, no byte, a local-alloc pair order; (c) case 3's two stores land in the opposite layout from retail's shared-target beq/beq + j-with-sb, 2 rows, no byte; (d) the branch targets, all downstream of (a). Nothing here is measurable against the +4 bytes, so no spelling was tried; do not re-brief.
-// ROUND 727 (redo lane, re-measured live from the round-689 body): 96.74% / 1316 B / 329 insns
-// against retail's 1312 / 328 - unchanged; the notes above are not stale, and the whole 4-byte gap
-// is still case 1's 9th stack argument (`li t1,0xc00 / sw t1,32(sp)` per call where retail has one
-// `li s0,0xc00` reused by both `sw s0,32(sp)`). MEASURED THIS ROUND, and it closes the last open
-// theory: it is NOT cc1's constant-propagation ref-count rule. A cc1_probe.sh snippet with this
-// exact shape (a `short angle = 0xC00;` used as the 9th argument of two calls, same ref counts)
-// emits `li $17,0xc00` once and reuses it across both calls - i.e. the 2-use constant KEEPS its own
-// register when nothing else competes for one. So the body's rematerialisation is global-alloc's
-// spill cost at THIS function's pressure (2 uses = 2 `li`s is cheaper than `li` + the save/restore
-// pair of a tenth callee-saved register), and retail's `$s0` holding angle then `first` is a dying
-// -register reuse local-alloc made for free. That is not reachable from source: raising angle's ref
-// count would need a third `sw` of it, which retail does not have. Both other readings measured dead
-// (block-scope declaration, assignment next to `scale = 0x1000`, and the scale/angle use-count
-// trade) are in the notes above. PARK.
-// ROUND 750 re-measure (lane redo): un-parked and scored live on the real unit:
-//    96.74% / 1316 bytes / 329 insns against retail's 1312 / 328 (read off the diff header this
-//    round) - the round-689/727 note is CURRENT, not stale, and the whole size gap is still the one
-//    instruction: retail materialises 0xC00 ONCE (`ori s0,zero,0xC00` at 0x3D70, stored into the 9th
-//    argument slot of both func_80025FA8 calls) while this body emits `li t1,0xc00 / sw t1,32(sp)`
-//    per call, i.e. reload scratches. `grep 0xC00` in the stub .s = 1 site, in the body = 2.
-//    Lever a-stack-argument-constant-is-a-store-operand-not-an-allocno was recorded ON THIS STUB
-//    (round 643) and closes it: the store operand is a const_int with no pseudo, so no placement,
-//    type or use count can move it into a callee-saved register, and the round-660 do-while-barrier
-//    lever cannot re-rank it because there is no allocno to rank. No new spelling tried this round:
-//    rounds 442-730 already measured block scope, function scope beside `scale = 0x1000`, s16/s32/
-//    u32, volatile store, while / do-while / pre-increment, gcc 2.7.2 (89.26), cdk (88.04), -O1
-//    (80.93), -O3 (95.62) and a 3-min permuter whose only win was wrong code. STOP RULE: parked,
-//    do not re-brief this stub - the remaining 4 bytes and the three ordering rows (prologue save
-//    pair order, case 1 arg-load order, case 3 arm layout) are all no-byte residuals.
+// 96.52% / 1316 bytes vs retail 1312 (329 vs 328 insns). Residual: (1) retail loads 0xC00 once into s0 for both func_80025FA8 calls in case 1; ours rebuilds li t1,0xc00 per call, because loop.c hoists the constant out of the loop and it then gets no register (cc1 -dg: insn in the preheader, 'Spilling'). Wanted: natural source that keeps the set inside case 1 (e.g. the variable also being set elsewhere in the loop). (2) the prologue saves s5 before s7. Everything else is retail's.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80073538);
 #else
+// g_BattleSlotActorIds viewed as its 0x1C-byte rows.
+extern u8 g_BattleSlotActorIdRows[][0x1C] __asm__("g_BattleSlotActorIds");
+
 void func_80073538(void) {
-    s32 actorOff;
     s32 first;
     s32 i;
     s32 off;
@@ -1319,8 +1171,8 @@ void func_80073538(void) {
     pOrigins = g_BattleSlotScreenOrigins;
     scale = 0x1000;
     g_BattleDisplayState->scaledPanelPackageCount = 0;
-    for (actorOff = 0, pSlotFlags = g_BattleSlotFlags; i < 3; i++, actorOff += 0x1C) {
-        if (g_BattleSlotActorIds[actorOff] != 0x7F) {
+    for (pSlotFlags = g_BattleSlotFlags; i < 3; i++) {
+        if (g_BattleSlotActorIdRows[i][0] != 0x7F) {
             switch (g_BattleDisplayState->panelMode[i]) {
             case 0:
                 g_BattleDisplayState->panelPackageCounts[i] = 0;
@@ -1337,32 +1189,36 @@ void func_80073538(void) {
                 // Every package of the panel that is not a digit is blended grey.
                 for (; first < g_BattleDisplayState->panelPackageCounts[i] * 2; first += 2) {
                     BattleSetPrimGrey40BlendSub((POLY_FT4 *)((s32)(g_BattleGraphicsWork + (i * 0x320 + 0x2E08)) +
-                                                             (*(s32 *)&g_BattlePrimStartIndex + first) * 40));
+                                                             (g_BattlePrimStartIndex_words[0] + first) * 40));
                 }
-                g_BattleDisplayState->panelPrimStart[i] = g_BattlePrimStartIndex;
+                g_BattleDisplayState->panelPrimStart[i] = g_BattlePrimStartIndex_words[0];
                 g_BattleDisplayState->panelPending[i] = 1;
                 break;
             case 1: {
-                s16 angle = 0xC00;
+                s32 angle = 0xC00;
                 g_BattleDisplayState->scaledPanelPackageCount = func_80025FA8(g_BattleSpriteArchive, 0x52,
-                    g_BattleGraphicsWork + 0x3768, *(s32 *)&g_BattlePrimStartIndex, 0x10, 0x98, scale, scale, angle);
+                    g_BattleGraphicsWork + 0x3768, g_BattlePrimStartIndex_words[0], 0x10, 0x98, scale, scale, angle);
                 first = g_BattleDisplayState->scaledPanelPackageCount * 2;
                 off = g_BattleDisplayState->scaledPanelPackageCount * 80 + 0x3768;
                 g_BattleDisplayState->scaledPanelPackageCount += func_80025FA8(g_BattleSpriteArchive, 0x53,
                     (u8 *)(off + (s32)g_BattleGraphicsWork),
-                    *(s32 *)&g_BattlePrimStartIndex, 0x10, 0x98, scale, scale, angle);
+                    g_BattlePrimStartIndex_words[0], 0x10, 0x98, scale, scale, angle);
                 for (; first < g_BattleDisplayState->scaledPanelPackageCount * 2; first += 2) {
-                    off2 = (first + *(s32 *)&g_BattlePrimStartIndex) * 40 + 0x3768;
+                    off2 = (first + g_BattlePrimStartIndex_words[0]) * 40 + 0x3768;
                     BattleSetPrimGrey40BlendSub((POLY_FT4 *)(off2 + (s32)g_BattleGraphicsWork));
                 }
-                g_BattleDisplayState->scaledPanelPrimStart = g_BattlePrimStartIndex;
+                g_BattleDisplayState->scaledPanelPrimStart = g_BattlePrimStartIndex_words[0];
                 break;
             }
             case 3:
-                if (*pSlotFlags == 0 || g_BattleActorCharIds[i] == 7) {
-                    g_BattleDisplayState->panelPackageCounts[i] = 0;
+                if (*pSlotFlags != 0) {
+                    if (g_BattleActorCharIds[i] != 7) {
+                        g_BattleDisplayState->panelPending[i] = 0;
+                    } else {
+                        g_BattleDisplayState->panelPackageCounts[i] = 0;
+                    }
                 } else {
-                    g_BattleDisplayState->panelPending[i] = 0;
+                    g_BattleDisplayState->panelPackageCounts[i] = 0;
                 }
                 BattleInitPanelMove(i);
                 // fall through
