@@ -790,15 +790,10 @@ void BattleResetActorCommandSlots(void) {
     }
 }
 
-// 93.07% / 320 bytes vs retail 332. Residual: cc1 merges the entry read of g_BattleActorCountdownState with the identical read at the loop foot (3 insns: lui/addu/lbu). Lead (a probe, not source): an empty do-while(0) right after 'count = 0xB;' keeps the constant behind the load, the merge stops and the function matches byte for byte. Wanted: natural source that leaves an insn or a loop note between that read and the goto. Do-while(0) around the whole entry group or around the two-statement read does not do it.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_800723E0);
-#else
 void func_800723E0(void) {
     u8 *pCurrent;
     s32 targetSlot;
     s32 i;
-    u8 state;
     s32 count;
     s32 ready;
 
@@ -810,37 +805,31 @@ void func_800723E0(void) {
             g_BattlePendingCharIndex = 0;
         } else {
             g_BattleCommandQueue->actorIndex = 0;
+            // the first ready slot from where the last scan stopped, going round once
             i = g_BattleTargetScan[0];
             pCurrent = g_BattleTargetScan;
             ready = 1;
-            state = g_BattleActorCountdownState[targetSlot = D_800D2DD8[i]];
             count = 0xB;
-            goto test;
-            for (;;) {
-                i++;
-                if (i == count) {
-                    i = 0;
-                }
-                if (i == *pCurrent) {
-                    break;
-                }
-                state = g_BattleActorCountdownState[targetSlot = D_800D2DD8[i]];
-            test:
-                if (state == ready) {
+            do {
+                targetSlot = D_800D2DD8[i];
+                if (g_BattleActorCountdownState[targetSlot] == ready) {
                     g_BattleCommandQueue->actorIndex = targetSlot + 1;
                     if ((*pCurrent = i + 1) == count) {
                         *pCurrent = 0;
                         break;
                     }
                 }
-            }
+                i++;
+                if (i == count) {
+                    i = 0;
+                }
+            } while (i != *pCurrent);
         }
         func_80071B94(0);
     } else {
         BattleResetActorCommandSlots();
     }
 }
-#endif
 
 // Rebuilds g_BattleStateFlags, the mask of slots still waiting to act, ends the
 // battle when a side has none left and clears one slot's 0x1000 bit otherwise.
