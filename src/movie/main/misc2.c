@@ -37,7 +37,7 @@ extern s32 g_MovieStreamFileIndex;
 
 typedef struct {
     /* 0x0 */ u16 magic;
-    /* 0x2 */ u16 pad2;
+    /* 0x2 */ u16 unk2;
     /* 0x4 */ u16 chunkIndex;
     /* 0x6 */ u16 chunkCount;
     /* 0x8 */ u32 frameIndex;
