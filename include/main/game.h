@@ -173,6 +173,10 @@ typedef struct {
     /* 0x06 */ u16 unk6;
 } GearWeaponData;
 
+#define GEAR_ACCESSORY_BONUS_ATTACK 1 // effectType 9 and 10 accessories: added to attackPower
+#define GEAR_ACCESSORY_BONUS_CHARGE 2 // effectType 11: the fuel a charge restores, in units of the first action row's cost
+#define GEAR_ACCESSORY_BONUS_COUNT 3
+
 typedef struct {
     /* 0x00 */ u8 unk0;
     /* 0x01 */ u8 unk1;
@@ -210,10 +214,9 @@ typedef struct {
     /* 0x4F */ u8 accessoryHealTenths; // summed effectFlags of the type-5 accessories: tenths of maxHp the repair row restores; nonzero sets the pilot\'s statusFlags bit 0x8000
     /* 0x50 */ u8 agilityPenaltyOffsets[4];
     /* 0x54 */ u8 etherAmplificationFromEquipment; // added to etherAmplification for the total shown
-    // [1] sums the effectFlags of the effectType-9 and 10 accessories and is added
-    // to attackPower; [2] sums those of the type-11 ones. MenuApplyGearAccessories
-    // zeroes all three in one loop, so they stay a single array.
-    /* 0x55 */ u8 unk55[3];
+    // Sums of the accessories' effectFlags by GEAR_ACCESSORY_BONUS_*; [0] is only cleared. The battle
+    // copy of this record (BattleSlotState.statBonuses, include/battle/actor.h) uses [1] and [2] alike.
+    /* 0x55 */ u8 accessoryBonuses[GEAR_ACCESSORY_BONUS_COUNT];
     /* 0x58 */ u16 unk58;
     /* 0x5A */ u16 unk5A;
     /* 0x5C */ u8 unk5C[4];

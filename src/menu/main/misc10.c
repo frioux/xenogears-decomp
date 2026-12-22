@@ -1043,7 +1043,7 @@ void MenuFillDressingRoomGearStats(MenuDressingRoom* pDressingRoom, u8 gearIndex
     pDressingRoom->unkAA = pGear->unk6A;
     pDressingRoom->fuel = pGear->fuel;
     pDressingRoom->maxFuel = pGear->maxFuel;
-    value = pGear->engineOutput * (pGear->attackPower + pGear->unk55[1]);
+    value = pGear->engineOutput * (pGear->attackPower + pGear->accessoryBonuses[GEAR_ACCESSORY_BONUS_ATTACK]);
     if (gearIndex == 5 || gearIndex == 13) {
         pDressingRoom->totalAttack = (pGear->weaponData[0].attack + pGear->weaponData[2].attack) * 6 / 10 + value;
     } else {

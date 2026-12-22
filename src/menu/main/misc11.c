@@ -41,8 +41,8 @@ void MenuApplyGearAccessories(MenuDressingRoom* pDressingRoom, u8 gearId) {
         pGear->agilityPenaltyOffsets[i] = 0;
     }
 
-    for (i = 0; i < 3; i++) {
-        pGear->unk55[i] = 0;
+    for (i = 0; i < GEAR_ACCESSORY_BONUS_COUNT; i++) {
+        pGear->accessoryBonuses[i] = 0;
     }
 
     pGear->accessoryEffectFlags1 = 0;
@@ -104,10 +104,10 @@ void MenuApplyGearAccessories(MenuDressingRoom* pDressingRoom, u8 gearId) {
             case 9:
                 pGear->accessoryEffectFlags9 |= pAccessory->effectFlags;
             case 10:
-                pGear->unk55[1] += (u8)pAccessory->effectFlags;
+                pGear->accessoryBonuses[GEAR_ACCESSORY_BONUS_ATTACK] += (u8)pAccessory->effectFlags;
                 break;
             case 11:
-                pGear->unk55[2] += (u8)pAccessory->effectFlags;
+                pGear->accessoryBonuses[GEAR_ACCESSORY_BONUS_CHARGE] += (u8)pAccessory->effectFlags;
                 break;
         }
     }
