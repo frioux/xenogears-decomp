@@ -195,25 +195,16 @@ typedef struct {
 
 #define WORLD_MAP_CLIP_POINT(n) ((WorldMapMisc16Point*)&pScratch->point[n])
 
-// PARKED at 92.73% (objdiff), 1056 bytes / 264 insns vs retail 1036 / 259, XenoWorldMap. New shape:
-// a typed scratchpad (VECTOR origin, SVECTOR point[9], chained vy = 0) gives retail's address
-// derivations and store order, replacing the raw-offset body (89.71%, 1040). Residual: retail keeps
-// pClip in s5 and spills the addresses of points 4 and 5 (0x38/0x40 sp); here the point 5 address
-// takes a saved register and pClip is spilled, which costs the 5 extra instructions, and the saved
-// registers rotate. Tried: pClip++ at end/after the store, index k, row * 5 + col, s32 nClip, pTex
-// set later.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_800983A0);
-#else
 void func_800983A0(WorldMapMisc16Struct* p) {
     WorldMapClipScratch* pScratch;
     WorldMapMisc16Tex* pTex;
-    WorldMapMisc16Tex* pMaskEntry;
-    s16* pClip;
+    s16* pCell;
     s16 nClip;
     s32 nPack;
     s32 row;
     s32 col;
+    s32 x;
+    s32 z;
 
     pScratch = (WorldMapClipScratch*)0x1F800000;
     pScratch->grid = g_WorldMapGridMatrix;
@@ -221,7 +212,7 @@ void func_800983A0(WorldMapMisc16Struct* p) {
     SetRotMatrix(&pScratch->composed);
     SetTransMatrix(&pScratch->composed);
 
-    pClip = g_WorldMapGridCellClipResult;
+    pCell = g_WorldMapGridCellClipResult;
     pTex = (WorldMapMisc16Tex*)D_8009D650;
 
     pScratch->origin.vx = -((p->x >> 12) & 0x7FF) - 0x1000;
@@ -241,7 +232,7 @@ void func_800983A0(WorldMapMisc16Struct* p) {
             pScratch->point[3].vx = pScratch->point[0].vx + 0x800;
             pScratch->point[3].vz = pScratch->point[0].vz - 0x800;
             nClip = func_800987AC(WORLD_MAP_CLIP_POINT(0), WORLD_MAP_CLIP_POINT(1), WORLD_MAP_CLIP_POINT(2), WORLD_MAP_CLIP_POINT(3));
-            *pClip++ = nClip;
+            *pCell = nClip;
             if (nClip == 0) {
                 pScratch->point[4].vx = pScratch->point[0].vx + 0x400;
                 pScratch->point[4].vz = pScratch->point[0].vz;
@@ -270,39 +261,27 @@ void func_800983A0(WorldMapMisc16Struct* p) {
             pTex->unk4 = nPack;
             pTex++;
             pScratch->point[0].vx += 0x800;
+            pCell++;
         }
         pScratch->point[0].vz -= 0x800;
     }
 
-    col = (((p->x >> 12) & 0x7FF) < 0x400) ^ 1;
-    if (((p->z >> 12) & 0x7FF) >= 0x400) {
+    x = (p->x >> 12) & 0x7FF;
+    z = (p->z >> 12) & 0x7FF;
+    col = x >= 0x400;
+    if (z >= 0x400) {
         col |= 2;
     }
-    pMaskEntry = D_8009B7A8[col].entry;
+    // the cells hidden by the quarter of the tile the viewer stands in
+    pCell = (s16*)D_8009B7A8[col].entry;
     pTex = D_8009D650;
     for (row = 0; row < 25; row++) {
-        pTex->unk0 |= pMaskEntry->unk0;
-        pTex->unk4 |= pMaskEntry->unk4;
-        pMaskEntry++;
+        pTex->unk0 |= ((WorldMapMisc16Tex*)pCell)->unk0;
+        pTex->unk4 |= ((WorldMapMisc16Tex*)pCell)->unk4;
+        pCell += 4;
         pTex++;
     }
 }
-#endif
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 // Frustum test of the quad p0..p3 against the four side planes of the view: -1 when
 // one plane has all four edges outside, 1 when no edge is outside any plane, else 0.
@@ -368,31 +347,17 @@ extern s32 WorldMapSubmitCdRequests(void);
 extern s32 WorldMapSubmitFileLoads(void);
 
 // Frees the tile images that left the grid, then queues loads for the cells that entered it,
-// from the CD or from files.
-// PARKED at 97.75% (objdiff), 1644 bytes / 411 insns = retail's size, XenoWorldMap, 130 differing
-// rows in three groups: (1) the load nests' walk index sits in v0 where retail has s0; (2) the
-// CD-path corner loop (goto + index here) is a pointer walk of cornerIndices in retail, with the
-// tileIds base still re-formed through at; (3) the file-path corner loop (for) is strength-reduced
-// here but indexed in retail. Ruled out: for/goto/while/pointer mixes of the two corner loops,
-// split idx locals, unsigned/short idx, idx set in the for-init, up-counting loops, a do-while
-// barrier, other presets.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_80098CC0);
-#else
+// from the CD or from files: the two edge rows, the two edge columns, then the corners.
 void func_80098CC0(void) {
-    s32 cell;
     u8* pSector;
     u8* pPath;
     s32 i;
     s32 j;
-    s32 k;
     s32 idx;
     s32 id;
     s32 loaded;
-    s32 hasImage;
-    s32 hasSector;
-    u32 first;
-    u32 second;
+    u32 debugTable;
+    u32 debugTable2;
 
     for (i = 0; i < WORLD_MAP_GRID_CELL_COUNT; i++) {
         id = g_WorldMapPrevGridTileIds.grid[i];
@@ -409,14 +374,19 @@ void func_80098CC0(void) {
         }
     }
 
-    first = ArchiveGetDebugTable();
-    second = ArchiveGetDebugTable();
+    debugTable = ArchiveGetDebugTable();
+    debugTable2 = ArchiveGetDebugTable();
     loaded = 0;
-    if ((first == 0) | (second == 0xFFFFFFFF)) {
+    idx = debugTable == 0;
+    idx |= debugTable2 == -1;
+    if (idx) {
+        s32 hasImage;
+        s32 hasColumn;
+
         pSector = (u8*)ArchiveDecodeSector(g_WorldMapGridImageFileIndex);
         idx = 1;
         for (j = 1; j != -1; j--) {
-            for (cell = 6; cell != -1; cell--) {
+            for (i = 6; i != -1; i--) {
                 id = g_WorldMapGridTileIds.grid[idx];
                 if (g_WorldMapTileCellPointers[id] == NULL) {
                     g_WorldMapTileCellPointers[id] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
@@ -430,7 +400,7 @@ void func_80098CC0(void) {
         pSector = (u8*)ArchiveDecodeSector(g_WorldMapGridColumnImageFileIndex);
         idx = 9;
         for (j = 1; j != -1; j--) {
-            for (cell = 6; cell != -1; cell--) {
+            for (i = 6; i != -1; i--) {
                 id = g_WorldMapGridTileIds.grid[idx];
                 if (g_WorldMapTileCellPointers[id] == NULL) {
                     g_WorldMapTileCellPointers[id] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
@@ -441,34 +411,30 @@ void func_80098CC0(void) {
             }
             idx = 0x11;
         }
-        hasImage = loaded & 2;
-        hasSector = loaded & 1;
-        k = 0;
-        if (k < 4) {
-        cdCorner:
-            id = g_WorldMapGridTileIds.grid[g_WorldMapGridCornerTileIndices[k]];
-            if (g_WorldMapTileCellPointers[id] == NULL) {
-                g_WorldMapTileCellPointers[id] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
+        for (i = 0, hasImage = loaded & 2; i < 4; i++) {
+            hasColumn = loaded & 1;
+            j = g_WorldMapGridTileIds.grid[g_WorldMapGridCornerTileIndices[i]];
+            if (g_WorldMapTileCellPointers[j] == NULL) {
+                g_WorldMapTileCellPointers[j] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
                 if (hasImage) {
                     pSector = (u8*)ArchiveDecodeSector(g_WorldMapGridImageFileIndex);
-                    WorldMapAddCdRequest((s32)(pSector + id), WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[id]);
-                } else if (hasSector) {
+                    WorldMapAddCdRequest((s32)(pSector + j), WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[j]);
+                } else if (hasColumn) {
                     pSector = (u8*)ArchiveDecodeSector(g_WorldMapGridColumnImageFileIndex);
-                    WorldMapAddCdRequest((s32)(pSector + ((id % g_WorldMapTileColumns) * g_WorldMapTileRows + id / g_WorldMapTileColumns)), WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[id]);
+                    WorldMapAddCdRequest((s32)(pSector + ((j % g_WorldMapTileColumns) * g_WorldMapTileRows + j / g_WorldMapTileColumns)), WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[j]);
                 }
-            }
-            k++;
-            if (k < 4) {
-                goto cdCorner;
             }
         }
         WorldMapAddCdRequest(0, 0, 0);
         WorldMapSubmitCdRequests();
     } else {
+        s32 hasImage;
+        s32 hasColumn;
+
         pPath = ArchiveGetFilePath(g_WorldMapGridImageFileIndex);
         idx = 1;
         for (j = 1; j != -1; j--) {
-            for (cell = 6; cell != -1; cell--) {
+            for (i = 6; i != -1; i--) {
                 id = g_WorldMapGridTileIds.grid[idx];
                 if (g_WorldMapTileCellPointers[id] == NULL) {
                     g_WorldMapTileCellPointers[id] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
@@ -482,7 +448,7 @@ void func_80098CC0(void) {
         pPath = ArchiveGetFilePath(g_WorldMapGridColumnImageFileIndex);
         idx = 9;
         for (j = 1; j != -1; j--) {
-            for (cell = 6; cell != -1; cell--) {
+            for (i = 6; i != -1; i--) {
                 id = g_WorldMapGridTileIds.grid[idx];
                 if (g_WorldMapTileCellPointers[id] == NULL) {
                     g_WorldMapTileCellPointers[id] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
@@ -493,18 +459,17 @@ void func_80098CC0(void) {
             }
             idx = 0x11;
         }
-        hasImage = loaded & 2;
-        hasSector = loaded & 1;
-        for (k = 0; k < 4; k++) {
-            id = g_WorldMapGridTileIds.grid[g_WorldMapGridCornerTileIndices[k]];
-            if (g_WorldMapTileCellPointers[id] == NULL) {
-                g_WorldMapTileCellPointers[id] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
+        for (i = 0, hasImage = loaded & 2; i < 4; i++) {
+            hasColumn = loaded & 1;
+            j = g_WorldMapGridTileIds.grid[g_WorldMapGridCornerTileIndices[i]];
+            if (g_WorldMapTileCellPointers[j] == NULL) {
+                g_WorldMapTileCellPointers[j] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
                 if (hasImage) {
                     pPath = ArchiveGetFilePath(g_WorldMapGridImageFileIndex);
-                    WorldMapAddFileLoadRequest((s32)pPath, id << 11, WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[id]);
-                } else if (hasSector) {
+                    WorldMapAddFileLoadRequest((s32)pPath, j << 11, WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[j]);
+                } else if (hasColumn) {
                     pPath = ArchiveGetFilePath(g_WorldMapGridColumnImageFileIndex);
-                    WorldMapAddFileLoadRequest((s32)pPath, ((id % g_WorldMapTileColumns) << 11) * g_WorldMapTileRows + ((id / g_WorldMapTileColumns) << 11), WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[id]);
+                    WorldMapAddFileLoadRequest((s32)pPath, ((j % g_WorldMapTileColumns) << 11) * g_WorldMapTileRows + ((j / g_WorldMapTileColumns) << 11), WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[j]);
                 }
             }
         }
@@ -512,18 +477,6 @@ void func_80098CC0(void) {
         WorldMapSubmitFileLoads();
     }
 }
-#endif
-
-
-
-
-
-
-
-
-
-
-
 
 extern u16 g_WorldMapTileClutIds[];
 extern u16 g_WorldMapTpageIds[];
@@ -605,31 +558,23 @@ void func_8009932C(u8* p0, u8* p1, WorldMapMisc16Struct* p) {
     }
 }
 
+// Writes one grid vertex, the height packed over the masked x.
+#define WORLD_MAP_SET_VERTEX(pVertex, x, high, z, tmp) \
+    do {                                               \
+        tmp = (x) & 0xFFFF;                            \
+        (pVertex)->vxy = (high) | tmp;                 \
+        (pVertex)->vz = (z);                           \
+    } while (0)
 
+#define WORLD_MAP_NEXT_VERTEX() \
+    do {                        \
+        xCur += 0x80;           \
+        pPkt++;                 \
+        p++;                    \
+    } while (0)
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// PARKED at 99.60% (objdiff), 260 bytes = retail's size, XenoWorldMap. Residual, 3 lines: retail
-// increments xCur, pPkt, p in that order ('addiu a3 / addiu t0 / addiu t3'), this body pPkt, xCur,
-// p (plus the reloc-only 'addiu t0,t0,%lo(D_1F800008)' = 'addiu t0,t0,8'). Writing 'xCur += 0x80'
-// first in the source rotates the loop's four temps instead. The do-while is one macro-like block
-// around the vertex write and advances; reusing v for the masked x is what puts it in v1 and the
-// shade in v0. 5-minute permuter: only the same three lines.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_80099708);
-#else
+// Lays out the 9x9 vertices of a tile in the scratchpad (a swell is added to the ones marked
+// 0x1000) and draws it.
 void func_80099708(u32* pSrc, u8* p1, u8* p2, WorldMapMisc16Rect* pRect) {
     WorldMapMisc16Pkt* pPkt;
     WorldMapMisc16TblEntry* pTbl;
@@ -642,12 +587,10 @@ void func_80099708(u32* pSrc, u8* p1, u8* p2, WorldMapMisc16Rect* pRect) {
     s32 idx;
     s32 oi;
     s32 ii;
-    s32 sinVal;
     s32 prod;
     u32 v;
     s32 c;
     s32 sc;
-    s32 sum;
 
     pPkt = (WorldMapMisc16Pkt*)0x1F800000;
     p = pSrc;
@@ -663,22 +606,14 @@ void func_80099708(u32* pSrc, u8* p1, u8* p2, WorldMapMisc16Rect* pRect) {
         for (ii = 8; ii != -1; ii--) {
             v = *p;
             if (v & 0x1000) {
-                sinVal = pTbl[idx & 0xFFF].sin;
-                prod = sinVal * iCol;
+                prod = pTbl[idx & 0xFFF].sin * iCol;
                 sc = (s8)v << 3;
-                sum = (prod >> 20) + sc;
-                c = sum << 16;
+                c = ((prod >> 20) + sc) << 16;
             } else {
                 c = (s8)v << 19;
             }
-            do {
-                v = xCur & 0xFFFF;
-                pPkt->vxy = c | v;
-                pPkt->vz = y;
-                pPkt++;
-                xCur += 0x80;
-                p++;
-            } while (0);
+            WORLD_MAP_SET_VERTEX(pPkt, xCur, c, y, v);
+            WORLD_MAP_NEXT_VERTEX();
             idx += 0x200;
         }
         y -= 0x80;
@@ -686,17 +621,6 @@ void func_80099708(u32* pSrc, u8* p1, u8* p2, WorldMapMisc16Rect* pRect) {
     }
     func_8009980C(pSrc, p1, p2);
 }
-#endif
-
-
-
-
-
-
-
-
-
-
 
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_8009980C);
 // Hand-written assembly, not C: it saves $s0/$s1 at 4($sp)/8($sp) of an 8-byte frame,

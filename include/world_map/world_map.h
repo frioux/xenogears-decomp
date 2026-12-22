@@ -27,4 +27,8 @@ extern VECTOR g_WorldMapPlayerPosition;
 extern SVECTOR g_WorldMapGridOrigin;
 extern VECTOR g_WorldMapScrollTarget;
 
+// The next chunk of the CD request being read. WorldMapStartCdRead sets it and
+// WorldMapCdReadyCallback, which runs in the CD interrupt, advances it.
+extern u8* volatile g_WorldMapCdRequestCursor;
+
 #endif

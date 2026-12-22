@@ -1465,10 +1465,10 @@ int WorldMapUpdateSlotActor(int index) {
     }
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
-// PARKED at 98.90%, 164 bytes = retail. Retail loads the return value (li v0,3) before the stores,
-// so x/y/84/88 go through v1 and z through a0; ours loads 0x80 into v0 first and 3 last. All 5040
-// store orders, x/z in locals, a return variable and one do-while block give nothing closer than 11
-// lines. Permuter 4 min: none.
+// PARKED at 98.90% (objdiff), 164 bytes = retail. Scheduling only: retail loads the return value
+// (li v0,3) before the stores, so x/y/0x54/0x58 go through v1; this body loads 3 last and uses v0.
+// Ruled out: all 5040 store orders with return 3, x/z in locals, a return variable set at every
+// position among the stores (1680 orders) or before the calls (840). Permuter 4 min: none.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc6", func_8007FC8C);
 #else

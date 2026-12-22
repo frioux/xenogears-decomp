@@ -547,311 +547,14 @@ extern s32 WorldMapFindSpriteSet(void* pPos, s16* pSet);
 extern s32 WorldMapGetTriangleClipCode(SVec* pPos, SVec* pRef, s32 setIndex, s32 triIndex);
 extern s32 WorldMapCheckTriangleEdgeSide(SVec* pPos, s32 yOffset, u16 setIndex, u16 triIndex);
 
-
-// best: 64.84% (mine 2132 bytes / 533 insns against retail's 2240 / 576; 34 of the
-// 43 missing instructions are inside the walk).
-// PROGRESS (round 433): 60.05 -> 64.84 from two things.
-//   (a) The scratchpad base is now a live local (WorldMapStepScratch* pStep,
-//       assigned first) so the search and walk cases reach 0x30/0x40/0x50/0x60/
-//       0x70/0x80 as base+offset exactly as retail's $fp does; the early probe and
-//       pOut stores stay literal 0x1F800060/0x64/0x68 casts, which is also what
-//       retail does (lui at,0x1F80 plus a bare store). This also bought retail's
-//       spill set: pBase at 32(sp) and scale at 40(sp), both reloaded per use.
-//   (b) TWO SEMANTIC BUGS in the old body, found by reading the .s: the
-//       kindMask == 3 arm of EDGE01 and of EDGE02 must adopt next[0], not next[1].
-//       Retail sends BOTH mask == 3 trees to .L80095A30, whose kindMask 1 and 3
-//       arm is "lhu s0,0x6" (next[0]); only EDGE12's own tree
-//       (.L80095C14/.L80095C6C) is next[1], because there a1 IS next[1].
-// RESIDUAL 1, MEASURED AND NOT SOURCE-REACHABLE: this function cannot read
-// objdiff 100.00 even with a perfect instruction stream. Retail's expected .s
-// forms the probe address as "addiu a0,fp,%lo(g_WorldMapStepProbePos)" in five
-// places (0x8009561C, 0x8009568C, 0x80095790, 0x80095C98, and the dir/normal
-// pair at 0x80095690/0x80095694): spimdisasm named a base+0x60 immediate because
-// $fp holds the matching %hi. Assembling that .s puts an R_MIPS_LO16
-// g_WorldMapStepProbePos relocation on the instruction, and no C spelling gives
-// base+offset AND a symbol relocation - "&g_WorldMapStepProbePos" gives the
-// two-instruction lui+addiu la (one instruction longer, no base register) while
-// "pStep->probe" gives addiu a0,s8,0x60 with no relocation. The linked bytes are
-// identical either way, so this is the func_80095CD4 note's residual seen from the
-// other side: the cap is about 99.9% and only with every instruction right.
-// RESIDUAL 2, the largest: cc1 re-loads a triangle neighbour it already holds
-// sign extended, once per arm, when it is stored into the u16 triIndex. Retail
-// has "lh v1,0x6(v0)" and then "addu s0,a0,zero" (a copy of the same register);
-// this body has "lh $3,0x6($2)" AND "lhu $8,0x6($2)", the same pair for next2 at
-// each mask == 3 site, about nine extra instructions - while retail's walk is 34
-// instructions longer overall because it shares one kindMask/next[0] tail between
-// the EDGE01 and EDGE02 trees, which this body also does (0x1260) but with more
-// per-arm dispatch.
-// FRAME: 0xB0 against retail's 0xB8. The slots agree (0x10 outgoing arg, 0x18
-// setIndex, 0x20 pBase, 0x28 scale) so retail has one more 8-byte phantom slot
-// than this body reaches; the saved-register set is retail's.
-// Facts carried over, still true:
-//   - g_WorldMapStepSpriteSet is the sprite set the step is resolved in (-1 = none) and
-//     g_WorldMapStepTriangleIndex its current triangle; both are s32 globals (lw/sw) holding
-//     16-bit values, read lhu for the triangle index and sign extended by the
-//     stores. WORLD_MAP_STEP_NONE names the -1 of both.
-//   - ONE s16 local is both the address-taken output of WorldMapFindSpriteSet and
-//     the spilled set index (slot 0x18): lh where it is used plainly and lhu where
-//     cast to u16, which is how a single variable explains both loads.
-//   - mesh triangle stride 0xE: vert[3] at 0x0, the three edge neighbours at
-//     0x6/0x8/0xA (-1 = none), a u16 at 0xC compared against 0 and 1.
-//     Neighbour[0] pairs with 0x1F800030, [1] with 0x40, [2] with 0x50.
-//   - WorldMapGetTriangleClipCode's clip code: 0 inside, 1/2/4 past an edge, 3/5/6 past a
-//     corner, 7 or more out of range. mask = which of the two neighbours exist,
-//     kindMask = which of them have the 0xC word == 0. The outer switch's table
-//     is EIGHT words wide (retail "sltiu state,8"), so state 7 is a real case
-//     label that falls straight through to the loop end; "case 7: break;" in the
-//     body reproduces the table width.
-//   - the walk is "do { ... } while (again)" with again = 1 before it, and the
-//     "give up and resolve against the terrain" block (ret =
-//     WorldMapResolveStepAgainstTerrain(...); g_WorldMapStepTriangleIndex = -1; g_WorldMapStepSpriteSet = -1;
-//     again = 0;) is reached from the -1 arms of cases 1/2/4 and the mask == 0
-//     arms of 3/5/6 and is ONE shared block in retail, which a goto behind a
-//     continue reproduces.
-//   - outer case body source order is 0, 1, 2, 4, 3, 5, 6 (retail's body address
-//     order: .L800958C4, the state-4 arm, sits below .L80095908, the state-3
-//     arm). Cases 2 and 3 of the outer switch share the walk.
-// best: 71.12% (2152 bytes / 538 lines vs retail's 2240 / 576).
-// Round 446: 64.84 -> 71.12 from ONE semantic fix plus the structure it implies.
-//   The SEARCH case's two "give up and go to the terrain" exits are ONE block in
-//   retail (.L8009570C, reached from both 'beqz s4' at 0x25B14 and 'beq s2,s4' at
-//   0x25B60) and that block does more than call: it also stores -1 into BOTH
-//   g_WorldMapStepTriangleIndex and g_WorldMapStepSpriteSet before returning. The old body wrote 'return
-//   WorldMapResolveStepAgainstTerrain(...)' at each of the two exits, i.e. it was
-//   missing those two stores. Spelling the case as 'found=0; if (count != 0) {check
-//   loop} if (count != found) { walk loop; returns } then ret = Resolve(...);
-//   g_WorldMapStepTriangleIndex = -1; g_WorldMapStepSpriteSet = -1; return ret;' gives gcc ONE shared fallback
-//   block, retail's shape, and the search half of the function then matches
-//   instruction for instruction.
-// WHAT IS LEFT (measured by aligning both instruction streams on the call sites):
-//   1. THE ONE BIG RESIDUAL IS A REGISTER MIRROR: retail keeps the walk's -1 in $s7
-//      and pDelta in $s6, this body keeps -1 in $s6 and pDelta in $s7; downstream
-//      that turns retail's '$s3 = pOut, $s4 = again' into '$s4 = pOut'. The prologue,
-//      the whole search case and the walk's per-arm shapes are otherwise identical
-//      instruction for instruction (the first 37 insns differ only in that swap), so
-//      -dg/-da on this body is the next step, not more spellings. The search case's
-//      own allocation (s4=count, s2=found, s1=i, s5=-1, s0=&D_8009D718) is retail's
-//      EXACTLY, so the mirror starts in the walk.
-//   2. FRAME: retail 0xB8, this body 0xB0. All four slots agree (0x10 outgoing arg,
-//      0x18 setIndex, 0x20 pBase, 0x28 scale) and the saved set is retail's 10, so
-//      retail really does have one more 8-byte anonymous slot; nothing in the body
-//      reaches 0x30..0x8C.
-//   3. The three WorldMapResolveStepAgainstTerrain call sites narrow the 5th argument
-//      (sll/sra on kind, from the visible 's16 kind' prototype in this TU) where
-//      retail copies the raw word ('lw t1,0xC8(sp); sw t1,0x10(sp)'). The
-//      func_80095CD4 K&R trick cannot be applied here: the callee is DEFINED earlier
-//      in this file, so its prototype is in scope.
-//   4. Retail's walk shares one AlignDirectionToReference CALL per scratch vector
-//      (fp+0x30/0x40/0x50) and this body does the same, but retail's EDGE01/02
-//      kindMask==1|3 arms end in 'lhu s0,0x6(...)' - a RELOAD of next[0] as u16, not
-//      a copy of the s16 register - so the 'triIndex = pTri[(s16)triIndex].next[0]'
-//      spelling in the body is right and must not be replaced by 'triIndex = next'.
-// CARRIED OVER, still true: retail's expected .s forms the probe address as
-// 'addiu a0,fp,%lo(g_WorldMapStepProbePos)' (base+offset plus a symbol reloc) in five
-// places, which no C spelling reproduces ('&g_WorldMapStepProbePos' gives the
-// two-instruction la, 'pStep->probe' gives addiu a0,s8,0x60 with no reloc); the linked
-// bytes are identical, so a perfect body caps at about 99.9% in objdiff and is proven
-// with check_bin.sh instead. See func_80095CD4's note for the same residual.
-// ROUND 457: 71.12 -> 71.73% (2156 bytes / 539 insns vs retail 2240 / 576) from ONE source find.
-//   THE pDelta REGISTER MIRROR IS FIXED IN THE SOURCE, not the allocator: the
-//   search case's acceptance store must RELOAD the array -
-//   g_WorldMapStepTriangleIndex = D_8009D718[i]; - and not reuse the 'next' local.
-//   Retail reloads it after the WorldMapProjectTriangleNormal call ('lh v1,0x0(s0)'
-//   at 0x25AE0) rather than trusting the value it passed; keeping 'next' live across
-//   the call put it in a callee-saved register and that is what pushed pDelta down
-//   to $s7 (retail keeps pDelta in $s6 and the walk's -1 in $s7). With the reload
-//   the prologue is retail's exactly ('sw s6,0xA8(sp)' then 'addu s6,a1,zero').
-//   See the ROUND 446 block above for how the search case's two give-up exits were
-//   already unified.
-// WHAT IS LEFT, all four measured as allocator TIES this round (no source response):
-//   a. 0x1F800000 scratch base and the walk's -1 swap $s7/$s8 (retail base=$s8/fp,
-//      -1=$s7; this body base=$s7, -1=$s8). Both are rematerialisable constants,
-//      i.e. the two lowest-priority callee-saved slots, decided by allocno number.
-//   b. pOut and {count,again} swap $s3/$s4 (retail pOut=$s3, count/again=$s4;
-//      this body pOut=$s4, count/again=$s3).
-//   c. 'state' (WorldMapGetTriangleClipCode's return) sits in $v1 here, retail keeps it in $s1
-//      ('addu s1,v0,zero') and this body's $s1 holds pTri; retail's pTri is $s2.
-//   d. FRAME 176 vs retail's 184: the four named slots agree and the saved set is
-//      retail's ten, so retail reaches one more 8-byte anonymous slot than this body.
-//   e. BLOCK ORDER, the biggest visible residual: retail emits the walk's shared
-//      resolve block (.L80095B2C) BETWEEN the dir[0] tail (.L80095A14, shared by
-//      state 1 and state 3 kindMask 1) and the dir[1] tail (.L80095B84); this body
-//      emits all three AlignDirection calls first and the resolve block last, which
-//      is why the mid-arm region reads 7 instructions MORE than retail while the
-//      function totals 37 short. That order comes out of gcc's switch expansion plus
-//      jump optimisation and cannot be steered from the source.
-//   f. This body hoists the constant 1 into $s3 ('bne v0,s3' per arm) where retail
-//      re-materialises 'li t1,1' in each arm; it is the register 'again' holds.
-// MEASURED AND REJECTED this round: `again = 1;` moved to the top of the walk case
-// (retail sets it in the 'j .L80095748' delay slot at 0x25590) - identical 71.73%,
-// reverted. gcc-2.7.2-cdk 69.74% (try_flags), so the preset is right.
-// ROUND 472: re-measured from this exact park, still 71.73% (2156 bytes / 539 insns
-// against retail's 2240 / 576). Four measurements added, none moved the source:
-//   i.  'resolve:' moved INSIDE the switch, after 'case 7:' (the cross-jump lever's
-//       block-placement rule, levers.md i-a-cross-jumped-block-keeps): identical
-//       71.73% / 2156 bytes, so the shared resolve block is not placed by the label's
-//       source position here. Reverted.
-//  ii.  The state 1/2/4 arms written as 'triIndex = pTri[(s16)triIndex].next[k]'
-//       instead of 'triIndex = next': identical stream, because gcc already
-//       re-materialises that load (one 'lhu t0' beside retail's single 'lh' + 'move'
-//       per arm). The rematerialisation is not source-steerable; reverted.
-// iii.  Both bodies carry TWO copies of the kindMask block (retail 0x25F40 shared by
-//       states 3 and 5, and 0x260F0 for state 6; this body's two sit elsewhere), so
-//       the 37-instruction deficit is NOT a missing copy there - hypothesis measured
-//       and discarded.
-//  iv.  PRESET re-screened: gcc-2.6.0-psx 70.24%, gcc-2.7.2-cdk-psx 69.74%, unit flags
-//       71.73. The preset is right.
-// Residual (f) restated with the cause: cse gives the walk's constant 1 a com register
-// ($s3 here, serving both 'bne v0,s3' per arm and 'again'), and that is the slot retail
-// gives pOut ($s3 pOut / $s4 again there). Every spelling of the arms' 'kind != 1' and
-// of 'again = 1' feeds the same const_int, so the merge cannot be broken from source;
-// retail's own 'li s4,1' shows again's register there does not serve the comparisons.
-// The probe-address reloc cap from the CARRIED OVER block above still applies: a
-// perfect instruction stream would read about 99.9% in objdiff and needs check_bin.
 // The callee was defined in a TU that took its kind as a raw word: an unprototyped
 // declaration makes each call copy the s32 rather than narrow it to the s16.
 extern s32 WorldMapResolveStepAgainstTerrain();
 
-// best: 72.47% (2124 bytes / 531 insns against retail's 2240 / 560 text insns).
-// The same body WITHOUT the K&R declaration below measures 72.73% (2148 bytes) - see
-// ROUND 513 (b); the K&R version is the one parked because it matches retail's three
-// call sites instruction for instruction and has 16 fewer differing lines (577
-// against 593). Retail is 116 bytes (29 insns) bigger, all of it block duplication
-// and the shared tails, see WHAT IS LEFT.
-// ROUND 513, two source finds (71.73 -> 72.73 -> 72.47):
-//   (a) SEMANTIC, worth the +1.0: every walk arm that adopts a neighbour assigns it
-//       BEFORE the kind test. Retail's copy is in the delay slot of the kind test
-//       (`beq v1,s7` + `addu a0,v1,zero` at .L80095844, `bne v0,t1` + `addu s0,a0` at
-//       .L80095868, the same pair at .L800958B4, .L8009597C, .L800959B4, .L800959DC,
-//       .L80095B7C), and reorg only fills a delay slot from the branch's FALL-THROUGH
-//       block, so the source read `triIndex = next; if (kind != 1) break;` - the
-//       neighbour IS adopted when the kind test fails. The old body tested kind first
-//       and assigned after, which also made gcc rematerialise the u16 load (`lhu
-//       $8,6($2)` beside retail's single `lh` + copy). Fixed in all five arms; the
-//       two `lhu` copies and 2 instructions went away and the score rose 1.0.
-//   (b) THE 5th ARGUMENT IS A RAW WORD, and an unprototyped declaration after the
-//       definition gets it: `extern s32 WorldMapResolveStepAgainstTerrain();` above
-//       this body makes each of the three calls `lw t1,<kind>(sp)` + `sw
-//       t1,0x10(sp)` exactly as retail (.L800955A0, .L80095718, .L80095B34), removing
-//       the sll/sra pair the visible `s16 kind` prototype forced (6 instructions).
-//       The func_80095CD4 note's K&R trick, applied from the other side. Cost 0.26
-//       of objdiff fuzzy (72.73 -> 72.47) and kept anyway: 6 fewer instructions and
-//       retail's own argument shape at all three sites is the truer stream; objdiff's
-//       fuzzy number is not monotone (see the levers).
-// WHAT IS LEFT (all measured, no source response found in rounds 457/472/513):
-//   1. BLOCK ORDER, the largest residual: retail emits the walk's shared resolve
-//      block (.L80095B2C) BETWEEN the dir[0] tail (.L80095A14, shared by state 1 and
-//      the mask==1 arms) and the dir[1] tail (.L80095B84); this body emits the three
-//      AlignDirection tails first and the resolve block last. Retail's tail order in
-//      memory: mask==1 body .L800959F0, dir[0] .L80095A14, kindMask tree .L80095A30,
-//      kindMask dispatch .L80095A64, kindMask 1|3 .L80095A8C, mask==0 .L80095AFC,
-//      resolve .L80095B2C, EDGE12 mask==1 .L80095B60, dir[1] .L80095B84, mask==2
-//      .L80095BA0, dir[2] .L80095BB8. Comes out of gcc's switch expansion plus jump
-//      optimisation; the `resolve:` label position was measured inert twice.
-//   2. THE CONSTANT 1 GETS A CALLEE-SAVED REGISTER here ($s3, serving the per-arm
-//      `bne kind,1` and `again`) where retail re-materialises `li t1,1` per arm and
-//      keeps pOut in $s3. That single difference is also residual (c) below - one
-//      register short, which is what pushes pOut to $s4 and again to $s2 (retail:
-//      pOut $s3, again $s4, pTri $s2, scratch base $fp, walk -1 $s7). Every spelling
-//      of the arms' `kind != 1` and of `again = 1` feeds the same const_int, so the
-//      merge cannot be broken from source.
-//   3. FRAME 176 against retail's 184: the four named slots agree (0x10 outgoing arg,
-//      0x18 setIndex, 0x20 pBase, 0x28 scale) and the saved set is retail's ten, so
-//      retail reaches one more 8-byte anonymous slot than this body.
-//   4. FIVE `addiu a0,fp,%lo(g_WorldMapStepProbePos)` sites (.L8009561C, .L8009568C,
-//      .L80095790, .L80095C98 and the dir/normal pair .L80095690/.L80095694) form a
-//      base+offset WITH a symbol relocation, which no C spelling gives ("&global" is
-//      the two-instruction la, "pStep->probe" is addiu with no reloc). Linked bytes
-//      are identical, so a perfect body caps near 99.9% in objdiff and is proven with
-//      check_bin.sh instead (func_80095CD4's note is the same residual).
-// MEASURED AND REJECTED this round: `triIndex` declared s16 instead of u16 (67.74,
-// the u16 narrowing load at the walk preheader becomes lh); the inner mask switch's
-// case labels reordered to 1,2,3 (identical 72.73, gcc's dispatch tree is not
-// source-ordered); gcc-2.7.2-cdk 69.74 and gcc-2.6.0 70.24 (rounds 472), so the
-// preset is right.
-// CARRIED OVER, still true: mesh triangle stride 0xE (vert[3] 0x0, the three edge
-// neighbours 0x6/0x8/0xA with -1 = none, a u16 kind at 0xC compared against 0 and 1);
-// neighbour[0] pairs with 0x1F800030, [1] with 0x40, [2] with 0x50; the walk's outer
-// switch table is EIGHT words wide so state 7 is a real case that falls through to
-// the loop end; g_WorldMapStepSpriteSet is the sprite set the step is resolved in
-// (-1 = none) and g_WorldMapStepTriangleIndex its current triangle, both s32 globals
-// holding 16-bit values; the outer case body source order is 0, 1, 2, 4, 3, 5, 6.
-// best: 73.93% (2120 bytes, 512 differing lines) - re-measured round 755 from the
-// parked 72.47% body (2124 bytes, 577 differing lines). Frame is retail's 0xB8.
-// THE FIND: `s32 ret;` and `s32 state;` must NOT be initialised at the top of the
-// function. The park carried `ret = 0;` before the mode select and `s32 state = 0;`,
-// and retail has neither: its s5 (ret) is only ever WRITTEN inside the switch
-// ('li s5,1' at .L80095580, 'addu s5,zero,zero' at .L8009565C/.L80095744, 'move
-// s5,v0' after each Resolve) and its s1 (state) starts at WorldMapGetTriangleClipCode's return
-// ('addu s1,v0,zero', .L800957A8). Dropping both initialisers moved 72.47 -> 73.93,
-// took the frame from 0xB0 to retail's 0xB8 (the extra 8-byte anonymous slot the
-// older notes could not reach) and cut 65 differing lines. The 'ret' path that would
-// read it uninitialised is the outer switch's unreachable mode==2 arm, and retail has
-// exactly that shape ('addu v0,s5,zero' at .L80095580/.L80095584), so this is the
-// original body's own UB, not a new one.
-// MEASURED UNCHANGED from the older park (all re-checked by alignment on the 16
-// call sites this round): the instruction count per region now matches retail's
-// instruction for instruction - the entry probe/pOut block (37/26/4/28/19/13/30/23/9/
-// 32/19), the walk (141/71/21/16) and the tail are identical counts left and right,
-// so what is left is REGISTER NAMES and BLOCK ORDER, not missing code.
-// WHAT IS LEFT (in priority order, all measured):
-//  1. THE THREE CALLEE-SAVED CONSTANTS ROTATE. Retail: base 0x1F800000 in $s8/fp,
-//     -1 in $s7, const 1 rematerialised per arm in $t1, pOut in $s3. This body: base
-//     $s7, -1 in $s8, and const 1 held in $s3 (serving both 'bne kind,1' per arm and
-//     nothing else), which pushes pOut to $s4 and again to $s2. See levers.md
-//     a-block-local-constant-that-crosses-a-call-is-the-s0-occupant: a block-local
-//     constant that crosses calls is handed the lowest free callee-saved slot by
-//     local_alloc before global_alloc runs. Every spelling of 'kind != 1' feeds the
-//     same const_int, so it cannot be broken from source (measured rounds 472/513).
-//  2. BLOCK ORDER: retail emits the walk's shared resolve block (.L80095B2C) between
-//     the dir[0] tail (.L80095A14) and the dir[1] tail (.L80095B84); this body emits
-//     all three align tails first. The 'resolve:' label position is inert (round 472).
-//  3. The mask dispatch tree: retail tests 'li t1,1 / beq / slti 2 / li t1,2 / beq /
-//     li v0,3', this body tests 'li t1,2 / beq / slti 3 / li v0,3'. Reordering the
-//     inner switch's labels to 1,2,3 measured identical (round 472).
-//  4. The 5 addiu a0,fp,%lo(g_WorldMapStepProbePos) sites (base+offset WITH a symbol
-//     reloc) that no C spelling gives; linked bytes identical, see func_80095CD4.
-// MEASURED AND REJECTED this round: gcc-2.7.2-cdk and gcc-2.6.0 (rounds 472/513);
-// triIndex as s16 (67.74); 'again = 1' moved inside the walk case (identical).
-// ROUND 762 - THE FIVE EXTRA WALK LOADS ARE A TYPE, AND CLOSING THEM COSTS THE
-// FRAME: `s32 next, next2;` with `u32 triIndex;` (and the entry read spelled
-// `triIndex = (u16)g_WorldMapStepTriangleIndex;` so it stays retail's `lhu`) deletes
-// the five rematerialised `lhu t,0x6/0x8/0xA(v0)` that sit beside retail's single
-// `lh` + register copy, so every walk arm becomes instruction-exact (state 1 arm
-// 14/14) - and it also flips retail's $s3/$s4 map into place (pOut $s3, count/again
-// $s4, from the old $s4 pOut / $s3 count). cse still folds the arm's `kind != 1`
-// constant into `again`'s register ($s4) instead of retail's per-arm `addiu t1,zero,1`,
-// so it is not that constant holding $s3. The variant is NOT parked: its frame
-// collapses 184 -> 104 (this park holds retail's 184) and it reads 72.79% / 2100
-// bytes / 555 differing lines against this body's 73.93 / 2120 / 512. RETAIL'S EXTRA
-// 80 BYTES OF FRAME HOLD NOTHING: its only slots are 0x10 (5th outgoing arg), 0x18
-// setIndex, 0x20 pBase, 0x28 scale, and 0x30..0x8C is never addressed - the 184 is
-// the size of the locals region gcc laid out, not of any instruction.
-// RE-MEASURED from this park (round 762, 530 insns against retail's 560): the three
-// callee-saved constants are base 0x1F800000 in $s7 and the walk's -1 in $fp here,
-// exactly reversed from retail's $fp/$s7; `again = 1;` written as the walk case's
-// first statement (retail's preheader order, reorg moved it into the j delay slot) is
-// byte-identical to this body.
-// best: 74.59% (2108 bytes / 527 insns against retail's 2240 / 560).
-// ROUND 772: 73.93 -> 74.59 from ONE type change, the same family as round 762's
-// but WITHOUT its frame collapse: 's32 next, next2;' (keeping 'u16 triIndex' and
-// its '(s16)triIndex' casts) deletes the five rematerialised 'lhu t,0x6/0x8/0xA(v0)'
-// that sat beside retail's single 'lh' + register copy - the state 1 arm is now
-// 14/14 instructions, retail's - and puts pOut in $s3, retail's slot. Round 762's
-// variant widened triIndex to u32 as well and THAT is what collapsed the frame to
-// 104; u16 triIndex keeps retail's 0xB8 frame. What is left is unchanged: the walk's
-// const 1 takes $s4 where retail rematerialises 'addiu t1,zero,1' per arm, which
-// pushes 'again' to $s2 and pTri to $s1 (retail: again $s4, pTri $s2, state $s1),
-// plus the scratch-base/-1 mirror ($s7/$fp here, $fp/$s7 there) and retail's block
-// order (its shared resolve block sits between the dir[0] and dir[1] tails).
-// The walk's instruction COUNT from the preheader to the dir[0] tail is now 141
-// against retail's 141 (was 159); everything after it is still 60 short because
-// retail emits two copies of the kindMask tree and its own block order.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc14", func_80095414);
-#else
+// Moves pBase along pDelta by scale and settles pOut on the walkable triangle mesh under it, or
+// on the terrain where there is none. Returns 0 when the step is blocked; pOut is then the
+// direction to slide along.
 s32 func_80095414(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 kind) {
-    WorldMapStepMesh* pMesh;
     WorldMapStepTriangle* pTri;
     WorldMapStepScratch* pStep;
     s32 mode;
@@ -862,28 +565,22 @@ s32 func_80095414(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 kind) {
     s32 i;
     s32 mask;
     s32 kindMask;
-    s32 state;
-    s32 heightDelta;
-    s32 next;
-    s32 next2;
     s16 setIndex;
     u16 triIndex;
 
     pStep = WORLD_MAP_STEP_SCRATCH;
-    WORLD_MAP_STEP_SCRATCH->probe.x = pBase->x + ((pDelta->x * scale) >> 12);
-    WORLD_MAP_STEP_SCRATCH->probe.z = pBase->z + ((pDelta->z * scale) >> 12);
-    WorldMapWrapPosition(&WORLD_MAP_STEP_SCRATCH->probe);
-    WORLD_MAP_STEP_SCRATCH->probe.y =
-        WorldMapGetTilePlaneHeight(WORLD_MAP_STEP_SCRATCH->probe.x, WORLD_MAP_STEP_SCRATCH->probe.z) - 0x4000;
+    pStep->probe.x = pBase->x + ((pDelta->x * scale) >> 12);
+    pStep->probe.z = pBase->z + ((pDelta->z * scale) >> 12);
+    WorldMapWrapPosition(&pStep->probe);
+    pStep->probe.y = WorldMapGetTilePlaneHeight(pStep->probe.x, pStep->probe.z) - 0x4000;
 
     pOut->x = pBase->x + ((pDelta->x * scale) >> 12);
     pOut->z = pBase->z + ((pDelta->z * scale) >> 12);
     WorldMapWrapPosition(pOut);
     pOut->y = WorldMapGetTilePlaneHeight(pOut->x, pOut->z) - 0x4000;
 
-    if (g_WorldMapStepSpriteSet == WORLD_MAP_STEP_NONE) {
-        mode = WORLD_MAP_STEP_SEARCH;
-    } else {
+    mode = WORLD_MAP_STEP_SEARCH;
+    if (g_WorldMapStepSpriteSet != WORLD_MAP_STEP_NONE) {
         mode = WORLD_MAP_STEP_WALK;
     }
     switch (mode) {
@@ -891,134 +588,140 @@ s32 func_80095414(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 kind) {
         ret = WorldMapResolveStepAgainstTerrain(pBase, pDelta, pOut, scale, kind);
         g_WorldMapStepTriangleIndex = WORLD_MAP_STEP_NONE;
         g_WorldMapStepSpriteSet = WORLD_MAP_STEP_NONE;
-        return ret;
+        break;
     case WORLD_MAP_STEP_SEARCH:
-        count = WorldMapFindSpriteSet((void*)0x1F800060, &setIndex);
+        count = WorldMapFindSpriteSet(&pStep->probe, &setIndex);
         found = 0;
         if (count != 0) {
             for (i = 0; i < count; i += 2) {
-                if (WorldMapCheckTriangleEdgeSide(&pStep->probe, 0x70, (u16)setIndex,
-                                                 (u16)D_8009D718[i]) == 0) {
+                if (WorldMapCheckTriangleEdgeSide(&pStep->probe, 0x70, (u16)setIndex, (u16)D_8009D718[i]) == 0) {
                     D_8009D718[i] = WORLD_MAP_STEP_NONE;
                     found += 2;
                 }
             }
-        }
-        if (count != found) {
-            ret = 0;
-            for (i = 0; i < count; i += 2) {
-                next = D_8009D718[i];
-                if (next == WORLD_MAP_STEP_NONE) {
-                    continue;
+            if (found != count) {
+                ret = 0;
+                for (i = 0; i < count; i += 2) {
+                    if ((D_8009D718[i] != WORLD_MAP_STEP_NONE) && (D_8009D718[i + 1] != 1)) {
+                        WorldMapProjectTriangleNormal(&pStep->probe, &pStep->normalA, &pStep->normalB, (u16)setIndex, (u16)D_8009D718[i]);
+                        if (__builtin_abs(pStep->normalA.y - (pBase->y >> 12)) < WORLD_MAP_STEP_HEIGHT_TOLERANCE) {
+                            pOut->y = pStep->normalA.y << 12;
+                            g_WorldMapStepSpriteSet = setIndex;
+                            g_WorldMapStepTriangleIndex = D_8009D718[i];
+                            ret = 1;
+                            break;
+                        }
+                    }
                 }
-                if (D_8009D718[i + 1] == 1) {
-                    continue;
+                if (ret == 0) {
+                    WorldMapAlignPerpendicularToReference(&pStep->normalB, pDelta, pOut);
                 }
-                WorldMapProjectTriangleNormal(&pStep->probe, &pStep->normalA, &pStep->normalB, (u16)setIndex,
-                                              (u16)next);
-                heightDelta = pStep->normalA.y - (pBase->y >> 12);
-                if (heightDelta < 0) {
-                    heightDelta = -heightDelta;
-                }
-                if (heightDelta < WORLD_MAP_STEP_HEIGHT_TOLERANCE) {
-                    pOut->y = pStep->normalA.y << 12;
-                    g_WorldMapStepSpriteSet = setIndex;
-                    g_WorldMapStepTriangleIndex = D_8009D718[i];
-                    ret = 1;
-                    break;
-                }
+                break;
             }
-            if (ret != 0) {
-                return ret;
-            }
-            WorldMapAlignPerpendicularToReference(&pStep->normalB, pDelta, pOut);
-            return ret;
         }
         ret = WorldMapResolveStepAgainstTerrain(pBase, pDelta, pOut, scale, kind);
         g_WorldMapStepTriangleIndex = WORLD_MAP_STEP_NONE;
         g_WorldMapStepSpriteSet = WORLD_MAP_STEP_NONE;
-        return ret;
+        break;
     case WORLD_MAP_STEP_WALK_EDGE:
     case WORLD_MAP_STEP_WALK:
         setIndex = g_WorldMapStepSpriteSet;
         triIndex = g_WorldMapStepTriangleIndex;
-        pMesh = g_WorldMapGroups[setIndex].pMesh;
-        pTri = pMesh->tris;
+        pTri = g_WorldMapGroups[setIndex].pMesh->tris;
         again = 1;
         do {
-            state = WorldMapGetTriangleClipCode(pBase, &pStep->probe, setIndex, (s16)triIndex);
-            switch (state) {
+            i = WorldMapGetTriangleClipCode(pBase, &pStep->probe, setIndex, (s16)triIndex);
+            switch (i) {
             case WORLD_MAP_CLIP_INSIDE:
-                ret = 1;
-                again = 0;
-                WorldMapProjectTriangleNormal(&pStep->probe, &pStep->normalA, &pStep->normalB, (u16)setIndex,
-                                              triIndex);
+                WorldMapProjectTriangleNormal(&pStep->probe, &pStep->normalA, &pStep->normalB, (u16)setIndex, triIndex);
                 g_WorldMapStepTriangleIndex = (s16)triIndex;
                 pOut->y = pStep->normalA.y << 12;
                 g_WorldMapStepSpriteSet = setIndex;
+                ret = 1;
+                again = 0;
                 break;
             case 1:
-                next = pTri[(s16)triIndex].next[0];
-                if (next == WORLD_MAP_STEP_NONE) goto resolve;
-                triIndex = next;
-                if (pTri[next].kind != 1) {
-                    break;
+                if (pTri[(s16)triIndex].next[0] == WORLD_MAP_STEP_NONE) {
+                    ret = WorldMapResolveStepAgainstTerrain(pBase, pDelta, pOut, scale, kind);
+                    g_WorldMapStepTriangleIndex = WORLD_MAP_STEP_NONE;
+                    g_WorldMapStepSpriteSet = WORLD_MAP_STEP_NONE;
+                    again = 0;
+                } else {
+                    triIndex = pTri[(s16)triIndex].next[0];
+                    if (pTri[(s16)triIndex].kind == 1) {
+                        ret = 0;
+                        again = 0;
+                        WorldMapAlignDirectionToReference(pDelta, pOut, &pStep->dir[0]);
+                    }
                 }
-                ret = 0;
-                again = 0;
-                WorldMapAlignDirectionToReference(pDelta, pOut, &pStep->dir[0]);
                 break;
             case 2:
-                next = pTri[(s16)triIndex].next[1];
-                if (next == WORLD_MAP_STEP_NONE) goto resolve;
-                triIndex = next;
-                if (pTri[next].kind != 1) {
-                    break;
+                if (pTri[(s16)triIndex].next[1] == WORLD_MAP_STEP_NONE) {
+                    ret = WorldMapResolveStepAgainstTerrain(pBase, pDelta, pOut, scale, kind);
+                    g_WorldMapStepTriangleIndex = WORLD_MAP_STEP_NONE;
+                    g_WorldMapStepSpriteSet = WORLD_MAP_STEP_NONE;
+                    again = 0;
+                } else {
+                    triIndex = pTri[(s16)triIndex].next[1];
+                    if (pTri[(s16)triIndex].kind == 1) {
+                        ret = 0;
+                        again = 0;
+                        WorldMapAlignDirectionToReference(pDelta, pOut, &pStep->dir[1]);
+                    }
                 }
-                ret = 0;
-                again = 0;
-                WorldMapAlignDirectionToReference(pDelta, pOut, &pStep->dir[1]);
                 break;
             case 4:
-                next = pTri[(s16)triIndex].next[2];
-                if (next == WORLD_MAP_STEP_NONE) goto resolve;
-                triIndex = next;
-                if (pTri[next].kind != 1) {
-                    break;
+                if (pTri[(s16)triIndex].next[2] == WORLD_MAP_STEP_NONE) {
+                    ret = WorldMapResolveStepAgainstTerrain(pBase, pDelta, pOut, scale, kind);
+                    g_WorldMapStepTriangleIndex = WORLD_MAP_STEP_NONE;
+                    g_WorldMapStepSpriteSet = WORLD_MAP_STEP_NONE;
+                    again = 0;
+                } else {
+                    triIndex = pTri[(s16)triIndex].next[2];
+                    if (pTri[(s16)triIndex].kind == 1) {
+                        ret = 0;
+                        again = 0;
+                        WorldMapAlignDirectionToReference(pDelta, pOut, &pStep->dir[2]);
+                    }
                 }
-                ret = 0;
-                again = 0;
-                WorldMapAlignDirectionToReference(pDelta, pOut, &pStep->dir[2]);
                 break;
             case WORLD_MAP_CLIP_EDGE01:
-                next = pTri[(s16)triIndex].next[0];
-                next2 = pTri[(s16)triIndex].next[1];
-                mask = (next != WORLD_MAP_STEP_NONE);
-                if (next2 != WORLD_MAP_STEP_NONE) {
+                mask = 0;
+                if (pTri[(s16)triIndex].next[0] != WORLD_MAP_STEP_NONE) {
+                    mask |= 1;
+                }
+                if (pTri[(s16)triIndex].next[1] != WORLD_MAP_STEP_NONE) {
                     mask |= 2;
                 }
                 switch (mask) {
-                case 2:
-                    triIndex = next2;
-                    if (pTri[next2].kind != 1) {
-                        break;
-                    }
-                    ret = 0;
+                case 0:
+                    ret = WorldMapResolveStepAgainstTerrain(pBase, pDelta, pOut, scale, kind);
+                    g_WorldMapStepTriangleIndex = WORLD_MAP_STEP_NONE;
+                    g_WorldMapStepSpriteSet = WORLD_MAP_STEP_NONE;
                     again = 0;
-                    WorldMapAlignDirectionToReference(pDelta, pOut, &pStep->dir[1]);
                     break;
                 case 1:
-                    triIndex = next;
-                    if (pTri[next].kind != 1) {
-                        break;
+                    triIndex = pTri[(s16)triIndex].next[0];
+                    if (pTri[(s16)triIndex].kind == 1) {
+                        ret = 0;
+                        again = 0;
+                        WorldMapAlignDirectionToReference(pDelta, pOut, &pStep->dir[0]);
                     }
-                    ret = 0;
-                    again = 0;
-                    WorldMapAlignDirectionToReference(pDelta, pOut, &pStep->dir[0]);
+                    break;
+                case 2:
+                    triIndex = pTri[(s16)triIndex].next[1];
+                    if (pTri[(s16)triIndex].kind == 1) {
+                        ret = 0;
+                        again = 0;
+                        WorldMapAlignDirectionToReference(pDelta, pOut, &pStep->dir[1]);
+                    }
                     break;
                 case 3:
-                    kindMask = (pTri[next].kind == 0);
-                    if (pTri[next2].kind == 0) {
+                    kindMask = 0;
+                    if (pTri[pTri[(s16)triIndex].next[0]].kind == 0) {
+                        kindMask |= 1;
+                    }
+                    if (pTri[pTri[(s16)triIndex].next[1]].kind == 0) {
                         kindMask |= 2;
                     }
                     switch (kindMask) {
@@ -1030,49 +733,53 @@ s32 func_80095414(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 kind) {
                         again = 0;
                         break;
                     case 1:
-                        triIndex = pTri[(s16)triIndex].next[0];
-                        break;
-                    case 2:
-                        triIndex = next2;
-                        break;
                     case 3:
                         triIndex = pTri[(s16)triIndex].next[0];
                         break;
+                    case 2:
+                        triIndex = pTri[(s16)triIndex].next[1];
+                        break;
                     }
                     break;
-                default:
-                    goto resolve;
                 }
                 break;
             case WORLD_MAP_CLIP_EDGE02:
-                next = pTri[(s16)triIndex].next[0];
-                next2 = pTri[(s16)triIndex].next[2];
-                mask = (next != WORLD_MAP_STEP_NONE);
-                if (next2 != WORLD_MAP_STEP_NONE) {
+                mask = 0;
+                if (pTri[(s16)triIndex].next[0] != WORLD_MAP_STEP_NONE) {
+                    mask |= 1;
+                }
+                if (pTri[(s16)triIndex].next[2] != WORLD_MAP_STEP_NONE) {
                     mask |= 2;
                 }
                 switch (mask) {
-                case 2:
-                    triIndex = next2;
-                    if (pTri[next2].kind != 1) {
-                        break;
-                    }
-                    ret = 0;
+                case 0:
+                    ret = WorldMapResolveStepAgainstTerrain(pBase, pDelta, pOut, scale, kind);
+                    g_WorldMapStepTriangleIndex = WORLD_MAP_STEP_NONE;
+                    g_WorldMapStepSpriteSet = WORLD_MAP_STEP_NONE;
                     again = 0;
-                    WorldMapAlignDirectionToReference(pDelta, pOut, &pStep->dir[2]);
                     break;
                 case 1:
-                    triIndex = next;
-                    if (pTri[next].kind != 1) {
-                        break;
+                    triIndex = pTri[(s16)triIndex].next[0];
+                    if (pTri[(s16)triIndex].kind == 1) {
+                        ret = 0;
+                        again = 0;
+                        WorldMapAlignDirectionToReference(pDelta, pOut, &pStep->dir[0]);
                     }
-                    ret = 0;
-                    again = 0;
-                    WorldMapAlignDirectionToReference(pDelta, pOut, &pStep->dir[0]);
+                    break;
+                case 2:
+                    triIndex = pTri[(s16)triIndex].next[2];
+                    if (pTri[(s16)triIndex].kind == 1) {
+                        ret = 0;
+                        again = 0;
+                        WorldMapAlignDirectionToReference(pDelta, pOut, &pStep->dir[2]);
+                    }
                     break;
                 case 3:
-                    kindMask = (pTri[next].kind == 0);
-                    if (pTri[next2].kind == 0) {
+                    kindMask = 0;
+                    if (pTri[pTri[(s16)triIndex].next[0]].kind == 0) {
+                        kindMask |= 1;
+                    }
+                    if (pTri[pTri[(s16)triIndex].next[2]].kind == 0) {
                         kindMask |= 2;
                     }
                     switch (kindMask) {
@@ -1084,49 +791,53 @@ s32 func_80095414(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 kind) {
                         again = 0;
                         break;
                     case 1:
-                        triIndex = pTri[(s16)triIndex].next[0];
-                        break;
-                    case 2:
-                        triIndex = next2;
-                        break;
                     case 3:
                         triIndex = pTri[(s16)triIndex].next[0];
                         break;
+                    case 2:
+                        triIndex = pTri[(s16)triIndex].next[2];
+                        break;
                     }
                     break;
-                default:
-                    goto resolve;
                 }
                 break;
             case WORLD_MAP_CLIP_EDGE12:
-                next = pTri[(s16)triIndex].next[1];
-                next2 = pTri[(s16)triIndex].next[2];
-                mask = (next != WORLD_MAP_STEP_NONE);
-                if (next2 != WORLD_MAP_STEP_NONE) {
+                mask = 0;
+                if (pTri[(s16)triIndex].next[1] != WORLD_MAP_STEP_NONE) {
+                    mask |= 1;
+                }
+                if (pTri[(s16)triIndex].next[2] != WORLD_MAP_STEP_NONE) {
                     mask |= 2;
                 }
                 switch (mask) {
-                case 2:
-                    triIndex = next2;
-                    if (pTri[next2].kind != 1) {
-                        break;
-                    }
-                    ret = 0;
+                case 0:
+                    ret = WorldMapResolveStepAgainstTerrain(pBase, pDelta, pOut, scale, kind);
+                    g_WorldMapStepTriangleIndex = WORLD_MAP_STEP_NONE;
+                    g_WorldMapStepSpriteSet = WORLD_MAP_STEP_NONE;
                     again = 0;
-                    WorldMapAlignDirectionToReference(pDelta, pOut, &pStep->dir[2]);
                     break;
                 case 1:
-                    triIndex = next;
-                    if (pTri[next].kind != 1) {
-                        break;
+                    triIndex = pTri[(s16)triIndex].next[1];
+                    if (pTri[(s16)triIndex].kind == 1) {
+                        ret = 0;
+                        again = 0;
+                        WorldMapAlignDirectionToReference(pDelta, pOut, &pStep->dir[1]);
                     }
-                    ret = 0;
-                    again = 0;
-                    WorldMapAlignDirectionToReference(pDelta, pOut, &pStep->dir[1]);
+                    break;
+                case 2:
+                    triIndex = pTri[(s16)triIndex].next[2];
+                    if (pTri[(s16)triIndex].kind == 1) {
+                        ret = 0;
+                        again = 0;
+                        WorldMapAlignDirectionToReference(pDelta, pOut, &pStep->dir[2]);
+                    }
                     break;
                 case 3:
-                    kindMask = (pTri[next].kind == 0);
-                    if (pTri[next2].kind == 0) {
+                    kindMask = 0;
+                    if (pTri[pTri[(s16)triIndex].next[1]].kind == 0) {
+                        kindMask |= 1;
+                    }
+                    if (pTri[pTri[(s16)triIndex].next[2]].kind == 0) {
                         kindMask |= 2;
                     }
                     switch (kindMask) {
@@ -1138,35 +849,24 @@ s32 func_80095414(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 kind) {
                         again = 0;
                         break;
                     case 1:
-                        triIndex = pTri[(s16)triIndex].next[1];
-                        break;
-                    case 2:
-                        triIndex = next2;
-                        break;
                     case 3:
                         triIndex = pTri[(s16)triIndex].next[1];
                         break;
+                    case 2:
+                        triIndex = pTri[(s16)triIndex].next[2];
+                        break;
                     }
                     break;
-                default:
-                    goto resolve;
                 }
                 break;
             case 7:
                 break;
             }
-            continue;
-        resolve:
-            ret = WorldMapResolveStepAgainstTerrain(pBase, pDelta, pOut, scale, kind);
-            g_WorldMapStepTriangleIndex = WORLD_MAP_STEP_NONE;
-            g_WorldMapStepSpriteSet = WORLD_MAP_STEP_NONE;
-            again = 0;
         } while (again);
         break;
     }
     return ret;
 }
-#endif
 
 
 

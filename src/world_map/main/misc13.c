@@ -61,13 +61,21 @@ typedef struct {
 
 // The scratchpad block the tile geometry is built in: the three VECTOR slots at the
 // base (the edge vectors and their normal) and, at 0xA0, the corner heights the quad
-// phase stores. volatile because the block is shared memory: the tail read has to
-// happen where it is written.
+// phase stores.
+typedef struct {
+    /* 0x0 */ u16 vx;
+    /* 0x2 */ u16 vy;
+    /* 0x4 */ u16 vz;
+    /* 0x6 */ u16 pad;
+} WorldMapTileCorner; // Size: 0x8
+
 typedef struct {
     /* 0x000 */ VECTOR edges[3];
     /* 0x030 */ u8 unk30[0x70];
-    /* 0x0A0 */ volatile u16 cornerHeight[4 * 2];
-} WorldMapTileGridScratch; // Size: 0xB0
+    /* 0x0A0 */ WorldMapTileCorner cornerHeight[4];
+} WorldMapTileGridScratch; // Size: 0xC0
+
+#define WORLD_MAP_TILE_EDGES ((VECTOR*)0x1F800000)
 
 // World map tile cell: the zone grids (0x510 bytes, where WorldMapGetTileValue
 // reads its values at) followed by the sub-cell values.
@@ -329,97 +337,47 @@ void WorldMapFreeMode4AreaNameString(void) {
    loop 65.81, products into a u32 accumulator 65.59, t*fr order 65.59, s32 fr/fg/fb
    locals 61.69, u8 factor locals 60.22, volatile destination 65.59 with the hoist still
    present, gcc-2.6.0 58.52, gcc-2.7.2-cdk did not compile them. */
-// best 92.23% (380 bytes = retail's 380, 92 insns = retail's 92, frame 40, saved set s0-s4 identical); residual is a whole-function allocator mirror, see the long note above.
-// best 92.71% (380 bytes = retail 380, 92 insns both, frame 40, saved set s0-s4). New this round: wrapping the pixel else-arm in `do { ... } while (0);` (a block boundary that emits nothing) beats the 92.23 body by 0.48 at the same size, 90 -> 76 differing lines: the mult results then land in t6/t5/t4/t2/t0 where the plain body had t8/t7/t6/t4/t1, i.e. it is the right AXIS (block structure, not declaration order) but the mapping is still one register short of retail. NB the barrier is not shippable-looking C, only a probe.
-// Measured this round, all 380 bytes / 92 insns unless said: the destination as the incrementing PARAMETER (`pDst += 2;` with `*(u16*)pDst`, no pOut local) 92.23, byte-identical to the pOut-local body - so the `move t5,a1` is not a lost parm copy, the allocator keeps the pointer in a1 either way; named r/g/b sums (`r = (rgb[0]*s+fr*t)>>15;` etc, store `| r | g | b`) 84.47 / 364 bytes / 88 insns (it hoists the whole chain and loses a mult); the barrier around only the three rgb lines 71.28 / 404 / 96 - BUT it is the one edit seen to move the pointer OUT of a1 (`sh a1,0(t7)`, pOut in t7, a1 free for the R sum, retail pattern) at the cost of 4 insns, because the split block re-loads *pIn; a barrier that keeps 92 insns and still frees a1 has not been found.
-// Residual (unchanged in kind): a1/pOut vs t5/pOut. Retail has pOut in t5 (a parm copy at entry), i in t7, j in t4 and a1 free for the fr*t mflo and the R sum; this body has pOut in a1, i in t8, j in t7 and the four mflo results one t-register up (t5/t4/t2/t0 against a1/t2/t0/v1), plus the unfilled `lhu v1,0(a3)` slot that retail fills with `srl a1,a1,0xf`. A global_alloc hand-out of the pointer, then local_alloc inside the pixel block; below 99 so no permuter run under the lane rule, and the earlier permuter runs on the 92.23 body found nothing usable.
-// Round 657 (redo lane): the 92.71 body re-measured unchanged (380 bytes / 92 insns) and the residual is
-// now ARITHMETICALLY pinned, not just "an allocator tie". `cc1 -O2 -G8 -da -dl -dg` on the unit .i (the
-// only .greg block with 20 allocnos is this function; 72 in s1 = pSrc) reads the six mult-result pseudos as
-// GLOBAL allocnos 118/119/127/128/138/139, each 6 refs with live 18/17/15/14/13/12 insns, i.e. quotient
-// floor_log2(refs)*refs/live*size = 2.67 / 2.82 / 3.20 / 3.43 / 3.69 / 4.00, against pOut (84) 3*10/57*4 =
-// 2.1, j (77) 3*8/42*4 = 2.28 and i (76) 3*10/56*4 = 2.14. global_alloc processes in descending quotient,
-// so all six land before pOut and take t6/t5/t4/t2/t0 (and s4 after the spill) - retail's map needs pOut in
-// t5 and j in t4, i.e. ABOVE five of the six, which at 10 refs means a live range under 30 insns against the
-// 57 retail's own stream pins (entry copy to the last store). So no body emitting retail's 92 instructions
-// ranks those three the other way; retail's map came from an RTL whose mult results were not global
-// allocnos. Read this before spending another body on the pointer.
-// Measured this round and dead: the INVERTED test form (`if (*pIn != 0) { blend } else { copy }`, the
-// lib_gear lever) 7.55% / 380 bytes / 92 insns - it flips every branch and re-splits the pixel body (two
-// `sh a1,...` tail stores) and i then takes t5, so it does move the hand-out, just not toward retail.
-// Dropping the do-while barrier leaves the global allocno SET identical (same 20) and only permutes the
-// order (84 moves up two places); the barrier scores better, so it stays. Earlier rounds' measurements of
-// statement order, constant locals, aliases, presets and the permuter all stand.
-// best 92.71% (380 bytes = retail's 380, 92 insns = retail's 92); residual is the allocator hand-out, see the notes above.
-// ROUND 670 (redo lane) re-measured this body LIVE: 92.71 / 380 bytes / 92 insns, 76 differing rows, and
-// confirmed the residual is one allocator rotation, not a spelling: retail homes fr,fg,fb in s0,t9,t8,
-// i in t7, j in t4, pOut in t5 (its 'move t5,a1' survives) and the OR accumulator in a0, so its a1 is free
-// for one mflo result (mflo a1) and v1 for another; this body puts fg in a0 (lbu a0,1(a3)), i in t8, j in
-// t7, keeps pOut threaded into a1 (no parm copy) and the accumulator in v1, and the six mult results then
-// run one t-register up (t6,t5,t4,t2,t0,s4 against retail's t6,a1,t2,t0,v1,s4). Retail also saves s3 and
-// never uses it, so its stream lost one callee-saved value in a late pass - not reachable from source.
-// Measured this round, all rejected: u8 fr/fg/fb locals BYTE-IDENTICAL to the s32 ones (92.71 / 380 / 92);
-// factors read straight from pFactors[0..2] (loop.c hoists them) 68.07 / 376 bytes / 92 insns - it drops
-// the frame to 0x20, moves pSrc to t9 and puts the three factor lbu's INSIDE the pixel loop; a top-scope
-// 'u16 out' accumulator with the mask term LAST and the store separate 85.71 / 368 bytes / 89 insns (the
-// same 89-insn family the round-616 'R term first' body fell into - the mask-first single expression is
-// load-bearing for retail's 92 insns); the do-while barrier moved to wrap only the store line (the rgb
-// bytes outside it) 70.71 / 404 bytes / 96 insns. The round-657 qty argument and every earlier measurement
-// stand, so this is parked at 92.71 with the body below.
-// Round 721 re-measured live: 92.71% / 380 bytes / 92 insns, 76 differing rows (retail's size and
-// insn count both). One new spelling measured and dead: `pOut = (u16*)pDst;` placed ABOVE the three
-// `fr/fg/fb = pFactors[n];` loads is BYTE-IDENTICAL to the body below, so the entry block's statement
-// order is not what creates retail's entry `addu t5,a1,zero` - the copy is the allocator's, as the
-// round-657 quotient table says. Park stays.
-// Round 700 re-measured live: 92.71% / 380 bytes / 92 insns, 76 differing rows. The whole residual is the a1 hand-out: retail copies pDst into t5 at entry (move t5,a1) leaving a1 for the fr*t mflo result and a0 for the OR accumulator, while this body keeps pOut in a1 and puts the same products in t5/t4/t2/t0/v1 with the accumulator in v1. The round-657 -da quotient table says no body emitting retail's 92 insns ranks pOut above five of the six mult results, so the difference is which RTL retail's products came from, not a spelling; every statement order, local type, alias, preset and two permuter runs measured above stand.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_800931D8);
-#else
+
+// Writes count shades of the 256-colour palette pSrc to pDst, each one a step nearer the tint
+// in pFactors. Colour 0 is the transparent one and is copied as it is.
 void func_800931D8(u8* pSrc, u8* pDst, s32 count, u8* pFactors) {
     s32 i;
     s32 j;
     u32 t;
-    u32 s;
-    s32 fr;
-    s32 fg;
-    s32 fb;
-    u8 rgb[3];
+    CVECTOR rgb;
     u16* pIn;
     u16* pOut;
-    u32 full;
+    s32 tintR;
+    s32 tintG;
+    s32 tintB;
+    u32 r;
+    u32 g;
+    u32 b;
+    u32 stp;
 
-    full = 0x1000;
-    fr = pFactors[0];
-    fg = pFactors[1];
-    fb = pFactors[2];
+    tintR = pFactors[0];
+    tintG = pFactors[1];
+    tintB = pFactors[2];
     pOut = (u16*)pDst;
     for (i = 0; i < count; i++) {
         t = (i << 12) / count;
-        s = full - t;
         pIn = (u16*)pSrc;
-        j = 0;
-        if (j < 0x100) {
-        scan:
+        for (j = 0; j < 0x100; j++, pIn++, pOut++) {
             if (*pIn == 0) {
                 *pOut = *pIn;
             } else {
-                do {
-                    rgb[0] = (*pIn & 0x1F) << 3;
-                    rgb[1] = (*pIn >> 2) & 0xF8;
-                    rgb[2] = (*pIn >> 7) & 0xF8;
-                    *pOut = (*pIn & 0x8000) | ((rgb[0] * s + fr * t) >> 15) |
-                            (((rgb[1] * s + fg * t) >> 15) << 5) |
-                            (((rgb[2] * s + fb * t) >> 15) << 10);
-                } while (0);
+                rgb.r = (*pIn & 0x1F) << 3;
+                rgb.g = (*pIn >> 2) & 0xF8;
+                rgb.b = (*pIn >> 7) & 0xF8;
+                stp = *pIn & 0x8000;
+                r = (rgb.r * (0x1000 - t) + tintR * t) >> 15;
+                g = (rgb.g * (0x1000 - t) + tintG * t) >> 15;
+                b = (rgb.b * (0x1000 - t) + tintB * t) >> 15;
+                *pOut = stp | r | (g << 5) | (b << 10);
             }
-            j++;
-            pIn++;
-            pOut++;
-            if (j < 0x100) goto scan;
         }
     }
 }
-#endif
 
 
 
@@ -598,25 +556,16 @@ s32 WorldMapGetTilePlaneHeight(s32 x, s32 z) {
     WorldMapInterpolatePlaneHeight(&a, &b, &c);
     return a.y << 3;
 }
-// PARKED at 98.15%, 1072 bytes and 268 insns = retail. Residual (relocation names aside): retail
-// stores edges[2].z = 0 before the sll/sra that sign-extends the corner height, this body after it
-// (two words, plus the call setup's order around them). Ruled out: statement orders, an s16/u16/s32
-// height, x in a variable, setVector, the stores in both arms. A single do-while(0) block does not
-// move it; two of them do (probe, not used).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_80093A5C);
-#else
+
 s32 func_80093A5C(s32 x, s32 z) {
     WorldMapTileZoneCell* pCell;
     WorldMapTileGridScratch* pScratch;
     s32 xa;
     s32 za;
     s32 x0;
-    s32 new_var;
     s32 z0;
     s32 angle;
     s32 phase;
-    s32 height;
     s32 sum;
     s32 subX;
     s32 subZ;
@@ -653,56 +602,50 @@ s32 func_80093A5C(s32 x, s32 z) {
     if (pCell->flags & WORLD_MAP_ZONE_CELL_UP_CORNER) {
         sum = subX * g_WorldMapTileDiagonalAxes[1].x + (-subZ) * g_WorldMapTileDiagonalAxes[1].z;
         if (sum < 0) {
-            *(s32*)0x1F800000 = 0x80;
-            *(s32*)0x1F800008 = -0x80;
-            *(s32*)0x1F800010 = 0;
-            *(s32*)0x1F800018 = -0x80;
-            *(s32*)0x1F800004 = WORLD_MAP_TILE_POS[3].vy - WORLD_MAP_TILE_POS[0].vy;
-            *(s32*)0x1F800014 = WORLD_MAP_TILE_POS[2].vy - WORLD_MAP_TILE_POS[0].vy;
+            WORLD_MAP_TILE_EDGES[0].vx = 0x80;
+            WORLD_MAP_TILE_EDGES[0].vz = -0x80;
+            WORLD_MAP_TILE_EDGES[1].vx = 0;
+            WORLD_MAP_TILE_EDGES[1].vz = -0x80;
+            WORLD_MAP_TILE_EDGES[0].vy = WORLD_MAP_TILE_POS[3].vy - WORLD_MAP_TILE_POS[0].vy;
+            WORLD_MAP_TILE_EDGES[1].vy = WORLD_MAP_TILE_POS[2].vy - WORLD_MAP_TILE_POS[0].vy;
         } else {
-            *(s32*)0x1F800000 = 0x80;
-            *(s32*)0x1F800010 = 0x80;
-            *(s32*)0x1F800008 = 0;
-            *(s32*)0x1F800018 = -0x80;
-            *(s32*)0x1F800004 = WORLD_MAP_TILE_POS[1].vy - WORLD_MAP_TILE_POS[0].vy;
-            *(s32*)0x1F800014 = WORLD_MAP_TILE_POS[3].vy - WORLD_MAP_TILE_POS[0].vy;
+            WORLD_MAP_TILE_EDGES[0].vx = 0x80;
+            WORLD_MAP_TILE_EDGES[1].vx = 0x80;
+            WORLD_MAP_TILE_EDGES[0].vz = 0;
+            WORLD_MAP_TILE_EDGES[1].vz = -0x80;
+            WORLD_MAP_TILE_EDGES[0].vy = WORLD_MAP_TILE_POS[1].vy - WORLD_MAP_TILE_POS[0].vy;
+            WORLD_MAP_TILE_EDGES[1].vy = WORLD_MAP_TILE_POS[3].vy - WORLD_MAP_TILE_POS[0].vy;
         }
     } else {
         sum = (subX - 0x10000) * g_WorldMapTileDiagonalAxes[0].x + (-subZ) * g_WorldMapTileDiagonalAxes[0].z;
         if (sum < 0) {
-            *(s32*)0x1F800000 = -0x80;
-            *(s32*)0x1F800008 = -0x80;
-            *(s32*)0x1F800010 = -0x80;
-            *(s32*)0x1F800018 = 0;
-            *(s32*)0x1F800004 = WORLD_MAP_TILE_POS[2].vy - WORLD_MAP_TILE_POS[1].vy;
-            *(s32*)0x1F800014 = WORLD_MAP_TILE_POS[0].vy - WORLD_MAP_TILE_POS[1].vy;
+            WORLD_MAP_TILE_EDGES[0].vx = -0x80;
+            WORLD_MAP_TILE_EDGES[0].vz = -0x80;
+            WORLD_MAP_TILE_EDGES[1].vx = -0x80;
+            WORLD_MAP_TILE_EDGES[1].vz = 0;
+            WORLD_MAP_TILE_EDGES[0].vy = WORLD_MAP_TILE_POS[2].vy - WORLD_MAP_TILE_POS[1].vy;
+            WORLD_MAP_TILE_EDGES[1].vy = WORLD_MAP_TILE_POS[0].vy - WORLD_MAP_TILE_POS[1].vy;
         } else {
-            *(s32*)0x1F800000 = 0;
-            *(s32*)0x1F800008 = -0x80;
-            *(s32*)0x1F800010 = -0x80;
-            *(s32*)0x1F800018 = -0x80;
-            *(s32*)0x1F800004 = WORLD_MAP_TILE_POS[3].vy - WORLD_MAP_TILE_POS[1].vy;
-            *(s32*)0x1F800014 = WORLD_MAP_TILE_POS[2].vy - WORLD_MAP_TILE_POS[1].vy;
+            WORLD_MAP_TILE_EDGES[0].vx = 0;
+            WORLD_MAP_TILE_EDGES[0].vz = -0x80;
+            WORLD_MAP_TILE_EDGES[1].vx = -0x80;
+            WORLD_MAP_TILE_EDGES[1].vz = -0x80;
+            WORLD_MAP_TILE_EDGES[0].vy = WORLD_MAP_TILE_POS[3].vy - WORLD_MAP_TILE_POS[1].vy;
+            WORLD_MAP_TILE_EDGES[1].vy = WORLD_MAP_TILE_POS[2].vy - WORLD_MAP_TILE_POS[1].vy;
         }
     }
     OuterProduct0(pScratch->edges + 1, pScratch->edges, pScratch->edges + 2);
     VectorNormal(pScratch->edges + 2, pScratch->edges);
-    ((WorldMapPos*)&pScratch->edges[1])->x = (x >> 12) & 0x7F;
-    ((WorldMapPos*)&pScratch->edges[1])->z = -((z >> 12) & 0x7F);
-    new_var = 0x80;
-    if (pCell->flags & new_var) {
-        height = (s16)pScratch->cornerHeight[1];
-        ((WorldMapPos*)&pScratch->edges[2])->x = 0;
+    pScratch->edges[1].vx = (x >> 12) & 0x7F;
+    pScratch->edges[1].vz = -((z >> 12) & 0x7F);
+    if (pCell->flags & 0x80) {
+        setVector(&pScratch->edges[2], 0, (s16)pScratch->cornerHeight[0].vy, 0);
     } else {
-        height = (s16)pScratch->cornerHeight[5];
-        ((WorldMapPos*)&pScratch->edges[2])->x = new_var;
+        setVector(&pScratch->edges[2], 0x80, (s16)pScratch->cornerHeight[1].vy, 0);
     }
-    ((WorldMapPos*)&pScratch->edges[2])->z = 0;
-    ((WorldMapPos*)&pScratch->edges[2])->y = height;
     WorldMapInterpolatePlaneHeight((WorldMapPos*)&pScratch->edges[1], (WorldMapPos*)&pScratch->edges[2], (WorldMapPos*)pScratch->edges);
-    return ((WorldMapPos*)&pScratch->edges[1])->y << 12;
+    return pScratch->edges[1].vy << 12;
 }
-#endif
 
 
 
