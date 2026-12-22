@@ -3,6 +3,8 @@
 #include "battle/actor.h"
 #include "psyq/libgte.h"
 #include "psyq/libgpu.h"
+#include "battle/sprite.h"
+#include "battle/state.h"
 
 extern void TimerWorkListSetTaskCallback();
 extern void WorkListSetTaskCallback();
@@ -83,19 +85,7 @@ typedef struct {
 extern BattleDirectionTask* WorkListsAddTasks(s32 allocSize, void* pData, void* pTimerCallback,
                                               void* pWorkCallback, void* pOnFreeCallback);
 
-// One 0x1C-byte slot of the battle actor table at g_BattleStateWork, and the
-// animation frame the battle anim script keeps.
-typedef struct {
-    /* 0x00 */ u8 unk0[0x6];
-    /* 0x06 */ u8 unk6;
-    /* 0x07 */ u8 flags;
-    /* 0x08 */ u8 inUse;
-    /* 0x09 */ u8 unk9[0x5];
-    /* 0x0E */ u16 x;
-    /* 0x10 */ u16 z;
-    /* 0x12 */ u8 unk12[0xA];
-} BattleScriptActorSlot; // Size: 0x1C
-
+// The animation frame the battle anim script keeps.
 typedef struct {
     /* 0x00 */ u8 unk0[0x4];
     /* 0x04 */ s16 x;
@@ -114,23 +104,6 @@ typedef struct {
     /* 0x00 */ u8 unk0[0x14];
     /* 0x14 */ u16 bankId;
 } BattleSoundBank;
-
-// The actor slot of a battle sprite is one 4-bit field that straddles the flag words at 0xA8 and
-// 0xAC. gcc reads it as `(0xA8 >> 30) | ((0xAC & 3) << 2)`, low half first with the high half on
-// the left of the `or`, which no expression over the two words gives.
-typedef struct {
-    /* 0x00 */ u32 unk0[0x2A];
-    /* 0xA8 */ u32 unkA8_0 : 30;
-    /* 0xAB */ u32 slot : 4 __attribute__((packed));
-    /* 0xAC */ u32 unkAC_2 : 30;
-} SpriteSlotView; // Size: 0xB0
-
-#define BATTLE_SCRIPT_SLOT_INDEX(pSpriteData) (((SpriteSlotView*)(pSpriteData))->slot)
-
-// g_DebugTable, the first word of the main executable, is -1 when the game runs without its debug
-// table. The original reads it through the literal address: a symbol gets its address and its value
-// in two registers here, where retail has both in $v1.
-#define BATTLE_DEBUG_TABLE (*(s32*)0x80010000)
 
 // One SVECTOR per trail corner: the direction-transform table, the corner array and the
 // segment count BattleEmitTrailSegments draws are all this long.
@@ -171,7 +144,6 @@ extern u8 g_BattleSlotDrawSuppressed;
 extern u8 g_BattleActorArchiveLoadPending;
 extern u8 g_BattleActorArchiveReady;
 extern s32* g_BattleAudioManager;
-extern u8 g_BattleStateWork[];
 extern BattleSoundBank* g_BattleSoundBankMain;
 extern SVECTOR g_BattleSlotVectors;
 extern SVECTOR g_BattleSlotVectorsB;
@@ -292,10 +264,10 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         }
         break;
     case 98:
-        BattleAttachCommandRowEffect(BATTLE_SCRIPT_SLOT_INDEX(pSpriteData));
+        BattleAttachCommandRowEffect(SPRITE_SLOT(pSpriteData));
         break;
     case 97: {
-        BattleScriptActorSlot* pSlotBase;
+        BattleStateWork* pWork;
         SpriteData* pAnimSprite;
         s32 posX;
         s32 gravityStep;
@@ -304,8 +276,8 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         pSpriteData->position.y = (pSpriteData->groundY - 1) << 16;
         value = (s8)pArgs[0] * pSpriteData->scale / 0x1000;
         posX = ((BattleSpriteState*)pAnimSprite)->position.xWhole;
-        pSlotBase = (BattleScriptActorSlot*)g_BattleStateWork;
-        gravityStep = pSlotBase[BATTLE_SCRIPT_SLOT_INDEX(pAnimSprite)].x;
+        pWork = &g_BattleStateWork;
+        gravityStep = pWork->slots[SPRITE_SLOT(pAnimSprite)].x;
         if (posX == gravityStep) {
             if (!(((u32)pSpriteData->flags_0xAC.flags >> 2) & 1)) {
                 value = -value;
@@ -325,7 +297,7 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         D_800C3564 = 1;
         break;
     case 96:
-        D_800C3564 = BATTLE_SCRIPT_SLOT_INDEX(pSpriteData) + 2;
+        D_800C3564 = SPRITE_SLOT(pSpriteData) + 2;
         break;
     case 89:
         g_BattleScreenFadeBlocked = 0;
@@ -340,13 +312,13 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         BattleSetBattleStateBit(0);
         break;
     case 86: {
-        BattleScriptActorSlot* pSlotBase;
+        BattleStateWork* pWork;
         s32 slotIndex;
 
         if (g_BattleActorArchiveReady != 0) {
-            slotIndex = BATTLE_SCRIPT_SLOT_INDEX(pSpriteData);
-            pSlotBase = (BattleScriptActorSlot*)g_BattleStateWork;
-            value = pSlotBase[slotIndex].unk6;
+            slotIndex = SPRITE_SLOT(pSpriteData);
+            pWork = &g_BattleStateWork;
+            value = pWork->slots[slotIndex].actorId;
             if (value == 9) {
                 value = 2;
             }
@@ -356,8 +328,8 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
             if (value == 8) {
                 value = 0xF;
             }
-            if (((D_800C3626 >> BATTLE_SCRIPT_SLOT_INDEX(pSpriteData)) & 1) == 0) {
-                D_800C3626 |= 1 << BATTLE_SCRIPT_SLOT_INDEX(pSpriteData);
+            if (((D_800C3626 >> SPRITE_SLOT(pSpriteData)) & 1) == 0) {
+                D_800C3626 |= 1 << SPRITE_SLOT(pSpriteData);
                 SoundPlaySoundEffectOnFreePair((value + 0x52) | (g_BattleSoundBankMain->bankId << 16));
             }
         }
@@ -606,32 +578,32 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         break;
     case 18:
         g_BattleSlotDrawSuppressed = 1;
-        D_800C3CAC = g_BattleStateWork[0xB88];
-        D_800C3CB0[0] = g_BattleStateWork[0xB89];
-        D_800C3CB0[1] = g_BattleStateWork[0xB8A];
-        D_800C3CB0[2] = g_BattleStateWork[0xB8B];
-        g_BattleStateWork[0x4BF8] = 1;
-        g_BattleStateWork[0xB88] = 1;
-        g_BattleStateWork[0xB89] = 0;
-        g_BattleStateWork[0x4BF9] = 0;
-        g_BattleStateWork[0xB8A] = 0;
-        g_BattleStateWork[0x4BFA] = 0;
-        g_BattleStateWork[0xB8B] = 0;
-        g_BattleStateWork[0x4BFB] = 0;
+        D_800C3CAC = g_BattleStateWork.buffers[0].drawEnv.isbg;
+        D_800C3CB0[0] = g_BattleStateWork.buffers[0].drawEnv.r0;
+        D_800C3CB0[1] = g_BattleStateWork.buffers[0].drawEnv.g0;
+        D_800C3CB0[2] = g_BattleStateWork.buffers[0].drawEnv.b0;
+        g_BattleStateWork.buffers[1].drawEnv.isbg = 1;
+        g_BattleStateWork.buffers[0].drawEnv.isbg = 1;
+        g_BattleStateWork.buffers[0].drawEnv.r0 = 0;
+        g_BattleStateWork.buffers[1].drawEnv.r0 = 0;
+        g_BattleStateWork.buffers[0].drawEnv.g0 = 0;
+        g_BattleStateWork.buffers[1].drawEnv.g0 = 0;
+        g_BattleStateWork.buffers[0].drawEnv.b0 = 0;
+        g_BattleStateWork.buffers[1].drawEnv.b0 = 0;
         break;
     case 19:
         D_800C3664 = 0;
         break;
     case 20:
         g_BattleSlotDrawSuppressed = 0;
-        g_BattleStateWork[0x4BF8] = D_800C3CAC;
-        g_BattleStateWork[0xB88] = D_800C3CAC;
-        g_BattleStateWork[0xB89] = D_800C3CB0[0];
-        g_BattleStateWork[0x4BF9] = D_800C3CB0[0];
-        g_BattleStateWork[0xB8A] = D_800C3CB0[1];
-        g_BattleStateWork[0x4BFA] = D_800C3CB0[1];
-        g_BattleStateWork[0xB8B] = D_800C3CB0[2];
-        g_BattleStateWork[0x4BFB] = D_800C3CB0[2];
+        g_BattleStateWork.buffers[1].drawEnv.isbg = D_800C3CAC;
+        g_BattleStateWork.buffers[0].drawEnv.isbg = D_800C3CAC;
+        g_BattleStateWork.buffers[0].drawEnv.r0 = D_800C3CB0[0];
+        g_BattleStateWork.buffers[1].drawEnv.r0 = D_800C3CB0[0];
+        g_BattleStateWork.buffers[0].drawEnv.g0 = D_800C3CB0[1];
+        g_BattleStateWork.buffers[1].drawEnv.g0 = D_800C3CB0[1];
+        g_BattleStateWork.buffers[0].drawEnv.b0 = D_800C3CB0[2];
+        g_BattleStateWork.buffers[1].drawEnv.b0 = D_800C3CB0[2];
         break;
     case 16:
         pSpriteData->position.x = g_BattleSlotVectorsB.vx << 16;
@@ -727,21 +699,21 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         BattleSetSpriteDrawWorkCallback(pSpriteData, pArgs);
         break;
     case 6:
-        BattleBeginAnimTask(1 << BATTLE_SCRIPT_SLOT_INDEX(D_800C3E1C));
+        BattleBeginAnimTask(1 << SPRITE_SLOT(D_800C3E1C));
         break;
     case 85:
-        BattleBeginAnimTask((1 << BATTLE_SCRIPT_SLOT_INDEX(D_800C3E1C)) | g_BattleActorSlotMask);
+        BattleBeginAnimTask((1 << SPRITE_SLOT(D_800C3E1C)) | g_BattleActorSlotMask);
         break;
     case 7:
-        BattleBeginAnimTask(1 << BATTLE_SCRIPT_SLOT_INDEX(pSpriteData->pTargetEntitySprite));
+        BattleBeginAnimTask(1 << SPRITE_SLOT(pSpriteData->pTargetEntitySprite));
         break;
     case 101:
         BattleBeginAnimTask(g_BattleActorSlotMask);
         break;
     case 65:
         pAnimSprite = D_800C3E1C;
-        BattleBeginAnimTask((1 << BATTLE_SCRIPT_SLOT_INDEX(pSpriteData->pTargetEntitySprite)) |
-                            (1 << BATTLE_SCRIPT_SLOT_INDEX(pAnimSprite)));
+        BattleBeginAnimTask((1 << SPRITE_SLOT(pSpriteData->pTargetEntitySprite)) |
+                            (1 << SPRITE_SLOT(pAnimSprite)));
         break;
     case 8:
         pSpriteData->field_0x40 |= 0x80000;
