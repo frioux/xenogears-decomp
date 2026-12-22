@@ -193,7 +193,7 @@ slus_006.64/system/model	ModelDrawLitPolyFT4	handwritten	negative-sp
 slus_006.64/system/model	ModelDrawDepthCuedPolyFT4AverageZ	handwritten	at-operand,negative-sp
 slus_006.64/system/model	ModelDrawDepthCuedPolyFT4FarZ	handwritten	addi,at-operand,negative-sp
 slus_006.64/system/model	ModelDrawEnvMapPolyFT3	handwritten	add,at-operand,negative-sp,sub
-slus_006.64/system/model	func_80030988	handwritten	register-order,t0-scratch
+slus_006.64/system/model	ModelSetEnvMapUvTransform	handwritten	register-order,t0-scratch
 slus_006.64/system/temp2_b	GfxBlendPalette	handwritten	add,addi
 slus_006.64/system/temp2_b	GfxFadePalette	handwritten	addi
 slus_006.64/util/lzss	LZSSDecompress	handwritten	hasm-segment,register-order

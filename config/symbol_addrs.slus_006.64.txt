@@ -1968,7 +1968,7 @@ g_DmaMadrFormat = 0x8001945C;
 g_IntrInHandler = 0x800578A6;
 g_IntrEnabledMask = 0x800578D4;
 g_pDmaChannelRegisters = 0x8005898C;
-D_8005A49C = 0x8005A49C;
+g_ArchiveCdLessMemoryCount = 0x8005A49C;
 SoundStepElementScripts = 0x8003C6E8;
 PadEnqueueIntrHandler = 0x8004092C;
 PadDequeueIntrHandler = 0x800409AC;
@@ -1992,7 +1992,7 @@ ModelDrawLitPolyFT4 = 0x8002FAE8;
 ModelDrawDepthCuedPolyFT4AverageZ = 0x8002FCFC;
 ModelDrawDepthCuedPolyFT4FarZ = 0x8002FF0C;
 ModelDrawEnvMapPolyFT3 = 0x80030750;
-func_80030988 = 0x80030988;
+ModelSetEnvMapUvTransform = 0x80030988;
 _patch_gte_handler = 0x8004B514;
 _patch_gte = 0x8004B4AC;
 

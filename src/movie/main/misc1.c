@@ -83,7 +83,7 @@ extern u32* g_MovieStreamReferenceBuffer;
 extern u32* g_MovieStreamVerifyBuffer;
 extern u32* g_MovieDebugCounters;
 extern s32 g_MovieDebugCounterTotal;
-extern s32 D_8005A49C;
+extern s32 g_ArchiveCdLessMemoryCount;
 extern s32 g_ArchiveStreamSectionPositionErrors;
 extern u_int g_ArchiveReadRetryCount;
 extern u_int g_ArchiveCdDriveState;
@@ -253,7 +253,7 @@ void MovieRunDebugScreen(void) {
         }
         FontPrintf("C1 %3d C2 %3d C3 %3d C4 %3d C5 %3d C6 %3d C7 %3d C8 %3d C9 %3d\n", g_ArchiveCdReadStartCount, g_ArchiveCdReadCompleteCount,
                    g_ArchiveCdReadStatusErrorCount, g_ArchiveCdDataSectorCompleteCount,
-                   g_ArchiveCdDataSectorErrorCount, D_8005A49C, g_ArchiveCdReadRetryExhaustedCount,
+                   g_ArchiveCdDataSectorErrorCount, g_ArchiveCdLessMemoryCount, g_ArchiveCdReadRetryExhaustedCount,
                    g_ArchiveCdHaltCompleteCount, g_ArchiveCdHaltErrorCount);
         fileSize = ArchiveDataSync();
         FontPrintf("RestFile %7d RestSize %7d N1 %4d N2 %4d N3 %4d R%3d D%3d\n", fileSize, ArchiveGetCurFileSize(), g_ArchiveFilePositionErrorCount,

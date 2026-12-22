@@ -1249,7 +1249,7 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelDrawEnvMapPolyFT3)
 // C under gcc 2.7.2-cdk gives the same 42-instruction shape with the block address in $v1
 // and the scratch word in $v0, loaded with `lhu`. Retail has $t0 and $t1 with $v0 and $v1
 // free, which no local cc1 (gcc 2.6.0 to 2.8.0, -O0 to -O3) does in a leaf.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_80030988);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelSetEnvMapUvTransform);
 
 void ModelSetDirectionalLight(u16 index, ModelLight* pLight) {
     VECTOR direction;

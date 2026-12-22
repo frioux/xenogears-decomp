@@ -123,7 +123,7 @@ void ArchiveInit(u32 pArchiveTable, u32 pHeaderTable, u32 pDebugTable) {
     g_ArchiveCdReadStatusErrorCount = 0;
     g_ArchiveCdDataSectorCompleteCount = 0;
     g_ArchiveCdDataSectorErrorCount = 0;
-    D_8005A49C = 0;
+    g_ArchiveCdLessMemoryCount = 0;
     g_ArchiveCdReadRetryExhaustedCount = 0;
     g_ArchiveCdHaltCompleteCount = 0;
     g_ArchiveCdHaltErrorCount = 0;

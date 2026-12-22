@@ -1149,7 +1149,7 @@ void BattleInitRenderScene(BattleActorView* pActor) {
     void* pLightGroup;
     s32 modelLink;
 
-    func_80030988(5, 4, 0x40, 0x40);
+    ModelSetEnvMapUvTransform(5, 4, 0x40, 0x40);
     pLightGroup = BattleCreateLightGroup(BattleCreateOrderingTablePair(0x10));
     modelLink = pActor->pModelLink;
     g_BattleLightGroup = pLightGroup;
@@ -1174,7 +1174,7 @@ void BattleInitRenderScene(BattleActorView* pActor) {
 
 extern void BattleYieldTask(void);
 extern void BattleClearTextSpriteEntries(void);
-extern void func_80030988(s32 a0, s32 a1, s32 a2, s32 a3);
+extern void ModelSetEnvMapUvTransform(s32 a0, s32 a1, s32 a2, s32 a3);
 extern void BattleFreeLightGroup(void* p);
 extern void BattleFreeNodeTree(void* p);
 extern void BattleSetScreenResolution(s32 a0, s32 a1);
@@ -1187,7 +1187,7 @@ extern void* g_BattleNodeTree;
 void BattleFreeRenderScene(void) {
     BattleYieldTask();
     BattleClearTextSpriteEntries();
-    func_80030988(1, 1, 0x40, 0x40);
+    ModelSetEnvMapUvTransform(1, 1, 0x40, 0x40);
     BattleFreeLightGroup(g_BattleLightGroup);
     BattleFreeNodeTree(g_BattleNodeTree);
     BattleSetScreenResolution(0x140, 0xDA);

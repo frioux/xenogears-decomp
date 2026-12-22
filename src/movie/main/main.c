@@ -15,7 +15,7 @@ extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flag
 extern MovieDrawBuffer g_MovieDebugDrawBuffers[];
 extern MovieDrawBuffer* g_MovieDebugDrawBuffer;
 extern s32 g_MovieDebugBufferParity;
-extern s32 D_8005A49C;
+extern s32 g_ArchiveCdLessMemoryCount;
 extern u_int g_ArchiveReadRetryCount;
 extern s32 g_ArchiveCdReadRetryExhaustedCount;
 extern u32 g_ArchiveCdHaltCompleteCount;
@@ -196,7 +196,7 @@ void MovieMain(void) {
         }
         FontPrintf("    ERROR %2d Sect %2d:%2d FM%3d\n", g_ArchiveReadRetryCount, g_ArchiveCdHaltCompleteCount,
                    g_ArchiveCdHaltErrorCount, g_ArchiveDebugStreamFrameNumber);
-        FontPrintf("    LesMem%2d NoMem%2d Skp%3d\n", D_8005A49C, g_ArchiveCdReadRetryExhaustedCount, D_801E89D4,
+        FontPrintf("    LesMem%2d NoMem%2d Skp%3d\n", g_ArchiveCdLessMemoryCount, g_ArchiveCdReadRetryExhaustedCount, D_801E89D4,
                    g_MovieRequestTotalFrames);
         step = 1;
         direction = MovieUpdatePadCursor(0, MOVIE_MENU_ITEM_COUNT - 1, &action);
@@ -406,7 +406,7 @@ void MovieMain(void) {
         if ((cursor == MOVIE_MENU_TYPE || cursor == MOVIE_MENU_NUMBER || cursor == MOVIE_MENU_CHANNEL ||
              cursor == MOVIE_MENU_SCREEN_MODE || cursor == MOVIE_MENU_REWIND || cursor == MOVIE_MENU_START) &&
             action == MOVIE_PAD_ACTION_SELECT) {
-            D_8005A49C = 0;
+            g_ArchiveCdLessMemoryCount = 0;
             g_ArchiveCdReadRetryExhaustedCount = 0;
             g_ArchiveCdHaltCompleteCount = 0;
             g_ArchiveCdHaltErrorCount = 0;
