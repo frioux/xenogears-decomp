@@ -136,7 +136,7 @@ typedef struct {
 
 extern ZoomFadeEffect g_FieldZoomFadeEffect;
 
-extern int g_AnimScriptExtraTicks; // Has initialized render contexts?
+extern int g_AnimScriptExtraTicks; // Animation scripts run this many ticks more than one
 
 #define SYSTEM_MODE_PC_HDD 0x0
 #define SYSTEM_MODE_CD_ROM 0x1

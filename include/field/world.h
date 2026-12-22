@@ -117,7 +117,6 @@ extern FieldWorld g_FieldWorld;
 #define g_CamEyeMovementTo (g_FieldWorld.eyeMovementTo)
 #define g_FieldScriptedCamera (g_FieldWorld.scriptedCamera)
 #define g_FieldCameraMode (g_FieldWorld.scriptedCamera.mode)
-#define g_CamInterpolationRate (g_FieldWorld.scriptedCamera.circleScale)
 #define g_CamMovementFlags (g_FieldWorld.camMovementFlags)
 #define g_CamAtMovementDuration (g_FieldWorld.atMovementDuration)
 #define g_CamAtMovementCurrent (g_FieldWorld.atMovementCurrent)

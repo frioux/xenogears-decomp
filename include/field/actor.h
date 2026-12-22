@@ -375,7 +375,7 @@ typedef struct {
     /* 0x76  */ u_short moveSpeed;
     /* 0x78  */ short scriptPointersStack[SCRIPT_MAX_STACK_SIZE];
     /* 0x80  */ u_char faceId;
-    /* 0x81  */ u_char dialogCursorPosition; // Column chosen in the text box, 0xFF = none
+    /* 0x81  */ u_char dialogCursorPosition; // Line chosen in the text box, 0xFF = none
     /* 0x82  */ u_char dialogWidth;
     /* 0x83  */ u_char dialogHeight;
     /* 0x84  */ u_int dialogFlags;

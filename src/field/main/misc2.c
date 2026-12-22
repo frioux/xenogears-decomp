@@ -190,9 +190,9 @@ void FieldResetCamera(void) {
 }
 
 
-// The masks test the dolly byte as the LEFT operand and the two button blocks live
-// inside the dolly if: that is what puts the shared `frames == 0` tail last and
-// fills the `lh sceneAngle.vy` load delay with the dolly load (99.93 -> 100.00).
+// The masks test the autoRotateDirections byte as the LEFT operand and the two button blocks live
+// inside that if: that is what puts the shared `frames == 0` tail last and
+// fills the `lh sceneAngle.vy` load delay with that load (99.93 -> 100.00).
 void FieldUpdateSceneAngle(void) {
     int offset;
 

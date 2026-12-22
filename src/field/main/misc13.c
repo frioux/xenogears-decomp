@@ -141,7 +141,7 @@ void FieldPartyRestoreGearFlags(void) {
     }
 }
 
-void FieldPartyUpdateGearRides(s32 boardUnriddenMembers) {
+void FieldPartyUpdateGearRides(s32 toggleRide) {
     s32 i;
 
     if (g_FieldSceneReloadFlags != 0) {
@@ -149,13 +149,13 @@ void FieldPartyUpdateGearRides(s32 boardUnriddenMembers) {
             if (g_FieldPartyActorSlots[i] != ACTOR_ID_INVALID && g_FieldPartyGearRideSnapshot[i] == 1) {
                 g_FieldCurActorIndex = g_FieldPartyActorIndices[i];
                 if (g_pGameState->gearRide[i] == 0) {
-                    if (boardUnriddenMembers != 0) {
+                    if (toggleRide != 0) {
                         FieldPartyMemberBoardGear(i);
                     } else {
                         FieldPartyMemberLeaveGear(i);
                     }
                 } else {
-                    if (boardUnriddenMembers == 0) {
+                    if (toggleRide == 0) {
                         FieldPartyMemberBoardGear(i);
                     } else {
                         FieldPartyMemberLeaveGear(i);

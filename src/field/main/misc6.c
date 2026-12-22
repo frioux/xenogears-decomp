@@ -46,7 +46,7 @@ extern s32 g_FieldPartyTrailIndices[];
 extern int FieldActorTestMaterialScriptMask(ActorData* pActor);
 extern void FieldUpdateRandomEncounter(void);
 
-#define FIELD_JUMP_STAND_STILL_FRAMES_MAX 0x20 // Frames a held confirm repeats as a press
+#define FIELD_JUMP_STAND_STILL_FRAMES_MAX 0x20 // Frames standing still on a no-jump material before a held jump button counts
 // Script variables holding a party member's stored map id and position: three per
 // member (map, x, z), six apart, the first member's map at 0x2A.
 #define FIELD_SCRIPT_VAR_PARTY_MAP(member) (0x2A + (member) * 6)
@@ -633,7 +633,7 @@ void FieldScriptVMHandlerPlayerControlLoop(void) {
 
 
 // Per-frame player control: while a textbox is free and control is not locked,
-// steps the random encounter counters, handles the confirm button and turns
+// steps the random encounter counters, handles the jump button and turns
 // the actor to the d-pad direction (relative to the camera). Called by
 // FieldScriptVMHandlerPlayerControlLoop, which undoes the trailer's IP advance.
 void FieldScriptVMHandlerUpdatePlayerControl(void) {
@@ -671,11 +671,11 @@ void FieldScriptVMHandlerUpdatePlayerControl(void) {
                 if ((g_FieldP1ButtonsPressed & 0x80)
                     && !(g_FieldScriptVMCurActor->scriptFlags.flags & 0x1800)
                     && g_FieldRequestCode == FIELD_REQUEST_CODE_NONE) {
-                    goto confirm;
+                    goto jump;
                 }
             }
             if (g_FieldJumpButtonActionMode != 0) {
-                goto talk;
+                goto action;
             }
             if (!(g_FieldP1ButtonsReleased & 0x80)
                 || (g_FieldScriptVMCurActor->scriptFlags.flags & 0x1800)
@@ -683,13 +683,13 @@ void FieldScriptVMHandlerUpdatePlayerControl(void) {
                 || g_FieldRequestCode != FIELD_REQUEST_CODE_NONE) {
                 goto buttons;
             }
-        confirm:
+        jump:
             if (!FieldActorTestMaterialScriptMask(g_FieldScriptVMCurActor)) {
                 g_FieldScriptVMCurActor->scriptFlags.flags |= 0x800;
                 D_800ADB28 = g_FieldPartyTrailIndices[0];
             }
             goto buttons;
-        talk:
+        action:
             if ((g_FieldP1ButtonsReleased & 0x80) && g_FieldState.jumpButtonCooldownTimer == 0
                 && g_FieldRequestCode == FIELD_REQUEST_CODE_NONE
                 && !FieldActorTestMaterialScriptMask(g_FieldScriptVMCurActor)) {

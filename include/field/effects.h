@@ -5,7 +5,7 @@
 
 typedef struct {
     short isActive;
-    short isFinished;
+    short isStopping;    // Set when a script starts the ramp to zero
     short duration;
     char _pad[2];
     // The wave, in 16.16; each value steps towards its target by the matching delta.
@@ -15,18 +15,18 @@ typedef struct {
     int rowPhaseStep;
     int columnPhaseSpeed;
     int rowPhaseSpeed;
-    int delta1;
-    int delta2;
-    int delta3;
-    int delta4;
-    int delta5;
-    int delta6;
+    int amplitudeXDelta;
+    int amplitudeYDelta;
+    int columnPhaseStepDelta;
+    int rowPhaseStepDelta;
+    int columnPhaseSpeedDelta;
+    int rowPhaseSpeedDelta;
     short columnPhase;
     short rowPhase;
-    DR_MOVE* buffer0;
-    DR_MOVE* buffer1;
-    POLY_FT4* buffer2;
-    POLY_FT4* buffer3;
+    DR_MOVE* moveBuffer0;
+    DR_MOVE* moveBuffer1;
+    POLY_FT4* primBuffer0;
+    POLY_FT4* primBuffer1;
 } FieldDistortion;
 
 typedef struct {

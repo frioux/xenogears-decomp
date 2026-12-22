@@ -440,7 +440,7 @@ void FieldResetState(void) {
         g_FieldDistanceLightActorIds[i] = -1;
     }
 
-    g_CamInterpolationRate = 0x1000;
+    g_FieldScriptedCamera.circleScale = 0x1000;
     g_FieldFadedOut = 1;
     g_FieldScriptOtIndex = 0x720;
 

@@ -85,7 +85,7 @@ typedef struct {
     /* 0x1CA */ u16 playerActorIndex16;
     /* 0x1CC */ s16 jumpButtonCooldownFrames; // What jumpButtonCooldownTimer restarts from
     /* 0x1CE */ s16 jumpButtonCooldownTimer;
-    /* 0x1D0 */ s16 jumpButtonActionMode;
+    /* 0x1D0 */ s16 jumpButtonActionMode; // Non-zero: the jump button plays jumpButtonAnimationId instead
     /* 0x1D2 */ s16 jumpButtonAnimationId;
     /* 0x1D4 */ s16 walkAbortCount;
     /* 0x1D6 */ s16 gearObjectCapacity;

@@ -11,7 +11,7 @@
 #define FIELD_FACE_ID_NONE 0xFF
 // g_FieldRequestCode while no field request is pending.
 #define FIELD_REQUEST_CODE_NONE 0xFF
-// ActorData::dialogCursorPosition while the box uses the script's column range.
+// ActorData::dialogCursorPosition while the box uses the script's choice lines.
 #define FIELD_DIALOG_CURSOR_NONE 0xFF
 
 extern s32 g_FieldPartyActorSlots[MAX_PARTY_MEMBERS];
@@ -54,10 +54,10 @@ extern void SystemStringSetColor(FieldTextBoxString* pString, u8 red, u8 green, 
 
 #define TEXT_BOX_STRING(index) (&g_FieldTextBoxes[index].string)
 
-// Script command: lay out the cursor columns of the text box from the script byte.
+// Script command: set the first and number of selectable lines from the script byte.
 void FieldScriptVMHandlerSetTextBoxChoiceLines(void) {
     int index;
-    u8 columns;
+    u8 choiceLines;
 
     if (FieldTextBoxFindCurrentActorTextBox(&index) == 0) {
         g_FieldScriptMaxInstructionCount += 8;
@@ -66,9 +66,9 @@ void FieldScriptVMHandlerSetTextBoxChoiceLines(void) {
             (TEXT_BOX_STRING(index)->unk84 != 0 && TEXT_BOX_STRING(index)->unk6C != 0)) {
             g_FieldTextBoxes[index].cursor.visibility = 0;
             g_FieldScriptVMCurActor->dialogCursorPosition = FIELD_DIALOG_CURSOR_NONE;
-            columns = SCRIPT_READ_U8_REL(1);
-            g_FieldTextBoxes[index].cursor.startPosition = columns >> 4;
-            g_FieldTextBoxes[index].cursor.maxPosition = (SCRIPT_READ_U8_REL(1) & 0xF) - (columns >> 4) + 1;
+            choiceLines = SCRIPT_READ_U8_REL(1);
+            g_FieldTextBoxes[index].cursor.startPosition = choiceLines >> 4;
+            g_FieldTextBoxes[index].cursor.maxPosition = (SCRIPT_READ_U8_REL(1) & 0xF) - (choiceLines >> 4) + 1;
             g_FieldTextBoxes[index].cursor.curPosition = 0;
 
             SystemStringSetColor(TEXT_BOX_STRING(index), 0xEF, 0x1E, 0xF0);

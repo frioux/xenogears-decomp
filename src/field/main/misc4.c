@@ -580,7 +580,7 @@ void FieldRenderSyncAndFlush(void) {
 }
 
 // A request code of 0x80 opens the main menu; the low seven bits of the code
-// name the field state the map is being loaded for
+// are the menu overlay index
 #define FIELD_REQUEST_MAIN_MENU 0x80
 #define FIELD_REQUEST_CODE_MASK 0x7F
 
@@ -1290,7 +1290,7 @@ int FieldWalkmeshFindTriangle(int x, int z, int nWalkmesh, SVECTOR* pOut, VECTOR
     return 0;
 }
 
-// 1 when the triangle pA/pB/pC winds consistently seen from pRef, -1 when it folds back
+// 0 when pRef is inside all three edges of the triangle pA/pB/pC, -1 otherwise
 int FieldTestPointInTriangle(SVECTOR* pA, SVECTOR* pB, SVECTOR* pC, SVECTOR* pRef) {
     VECTOR v;
     VECTOR edge;

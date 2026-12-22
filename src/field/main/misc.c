@@ -477,7 +477,7 @@ extern void LibGearGetJointMatrix(MATRIX*, MATRIX*, int, int);
 extern void SetRotMatrix(MATRIX*);
 extern void SetTransMatrix(MATRIX*);
 
-// Rotates the actor's model by the script angles and writes the position back.
+// Transforms a script point by a gear model's joint matrix and writes it to script variables.
 void FieldScriptTransformPointByGearModelMatrix(void) {
     MATRIX matrix;
     MATRIX transformMatrix;
@@ -1415,7 +1415,7 @@ void FieldScriptHandleDistortion(void) {
     switch (SCRIPT_READ_U8_REL(1)) {
         case 0:
             FieldDistortionSetTarget(0, 0, 0, 0, 0, 0, FieldScriptVMGetArgument(2));
-            g_FieldEffects.distortion.isFinished = 1;
+            g_FieldEffects.distortion.isStopping = 1;
             g_FieldScriptVMCurActor->scriptInstructionPointer += 4;
             break;
         case 1:
