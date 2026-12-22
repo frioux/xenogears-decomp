@@ -227,7 +227,7 @@ typedef struct {
 } Misc10ModelRecord; // Size: 0x8
 
 typedef struct {
-    /* 0x0 */ u32 state; // which payload the node carries: 1 a model part, 2 an entry list, 5 a work block (misc13's Misc13Node, whose BattleSetNode* helpers set it)
+    /* 0x0 */ u32 state; // which payload the node carries: 1 a model part, 2 an entry list, 5 a work block (misc13's BattleModelNode, whose BattleSetNode* helpers set it)
     /* 0x4 */ Misc10ModelRecord* pModel;
 } Misc10ModelNode; // Size: 0x8
 
@@ -301,8 +301,8 @@ typedef struct {
     /* 0x0C5 */ u8 actionPhase;
     /* 0x0C6 */ u8 prevState;
     /* 0x0C7 */ u8 padC7;
-    /* 0x0C8 */ s16 moveEndTimer;
-    /* 0x0CA */ s16 moveTimer;
+    /* 0x0C8 */ s16 hitReactionTimer;
+    /* 0x0CA */ s16 knockbackTimer;
     /* 0x0CC */ u16 sideBaseAngle;
     /* 0x0CE */ s16 facingOffset;
     /* 0x0D0 */ u32 flags;
@@ -404,7 +404,7 @@ typedef struct {
 typedef struct {
     /* 0x00 */ s32 pointerCount;
     /* 0x04 */ u_long* unk04[0x15];
-    /* 0x58 */ u_long* unk58[6];
+    /* 0x58 */ u_long* pHudTim[6];
 } Misc10TextureArchive; // Size: 0x70, the head of misc11's 0x94-byte archive
 
 extern Misc10ActionRow* g_BattleFighterActionRows;
@@ -1424,7 +1424,7 @@ void BattleInitHudQuads(Misc10TextureArchive* pArchive) {
     s16* pClut;
     POLY_FT4* pPoly;
 
-    OpenTIM(pArchive->unk58[0]);
+    OpenTIM(pArchive->pHudTim[0]);
     ReadTIM(&tim);
     pClut = (s16*)tim.caddr;
     pClut[0] = 0;
@@ -1454,7 +1454,7 @@ void BattleInitHudQuads(Misc10TextureArchive* pArchive) {
     pPoly->clut = GetClut(0, 0x1F7);
     g_BattleHudQuads[7] = *pPoly;
 
-    OpenTIM(pArchive->unk58[1]);
+    OpenTIM(pArchive->pHudTim[1]);
     ReadTIM(&tim);
     LoadImage(tim.prect, tim.paddr);
     BattleBuildTexturedQuad((Misc10TimRects*)&tim, 6, 0x20, &g_BattleHudQuads[12], 0);

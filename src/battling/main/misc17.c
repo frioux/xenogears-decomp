@@ -100,16 +100,16 @@ typedef union {
     /* 0x0 */ struct {
         /* 0x0 */ u32 random : 8;
         /* 0x0 */ u32 unk2C_8 : 1;
-        /* 0x0 */ u32 unk2C_9 : 1;
-        /* 0x0 */ u32 unk2C_10 : 1;
-        /* 0x0 */ u32 unk2C_11 : 1;
-        /* 0x0 */ u32 unk2C_12 : 1;
-        /* 0x0 */ u32 unk2C_13 : 1;
+        /* 0x0 */ u32 actionChance0Roll : 1;
+        /* 0x0 */ u32 actionChance1Roll : 1;
+        /* 0x0 */ u32 actionChance2Roll : 1;
+        /* 0x0 */ u32 attackRoll : 1;
+        /* 0x0 */ u32 setFlag2 : 1;
         /* 0x0 */ u32 pad2C : 18;
     } bits;
     /* 0x0 */ struct {
         /* 0x0 */ u16 pad2C;
-        /* 0x2 */ u8 unk2E;
+        /* 0x2 */ u8 effectReactCount;
         /* 0x3 */ u8 pad2F;
     } bytes;
 } BattleWorkFlags; // Size: 0x4
@@ -136,7 +136,7 @@ typedef struct {
     /* 0x24 */ s32 breakThreshold;
     /* 0x28 */ s32 actionDistance;
     /* 0x2C */ BattleWorkFlags flags;
-    /* 0x30 */ u16 savedMoveCount;
+    /* 0x30 */ u16 savedHitsTaken;
     /* 0x32 */ u16 pad32;
 } BattleWork; // Size: 0x34
 
@@ -156,7 +156,7 @@ typedef struct BattleActor {
     /* 0x0B6 */ s16 gaugePoints;
     /* 0x0B8 */ u8 unkB8[0x4];
     /* 0x0BC */ s16 gaugeMax;
-    /* 0x0BE */ s16 unkBE;
+    /* 0x0BE */ s16 breakThresholdOffset;
     /* 0x0C0 */ u8 unkC0[0xC];
     /* 0x0CC */ u16 sideBaseAngle;
     /* 0x0CE */ s16 facingOffset;
@@ -167,7 +167,7 @@ typedef struct BattleActor {
     /* 0x15FC */ BattleWork* pWork;
     /* 0x1600 */ u8 unk1600[0x64];
     /* 0x1664 */ u8* pSoundTable;
-    /* 0x1668 */ u16 moveCount;
+    /* 0x1668 */ u16 hitsTaken;
 } BattleActor; // Size: 0x166A
 
 extern BattleSoundSlot g_BattleSoundSlots[];

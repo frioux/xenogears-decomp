@@ -83,7 +83,7 @@ typedef struct {
     /* 0x10 */ s16 b;
 } Misc9Light; // Size: unknown
 
-// A model node of a light group (src/battling/main/misc13.c's Misc13Node): the
+// A model node of a light group (src/battling/main/misc13.c's BattleModelNode): the
 // state tag, the light payload BattleSetNodeLight gives the lit nodes and the
 // local matrix the group copies into the renderer.
 typedef struct Misc9Node {
@@ -127,7 +127,7 @@ typedef struct {
 // ordering-table pair it was created for.
 typedef struct {
     /* 0x000 */ s32 unk000;
-    /* 0x004 */ Misc9Node* pNode0;
+    /* 0x004 */ Misc9Node* pCameraNode;
     /* 0x008 */ Misc9Node* pNodes[3];
     /* 0x014 */ u8 pad014[0x270];
     /* 0x284 */ Misc9DisplayWork* pWork;
@@ -1010,7 +1010,7 @@ drawHud:
 done:
     BattleDrawTimedSpritePrims(g_BattleRootOrderingTable);
     BattleDrawTextPrims(g_BattleRootOrderingTable);
-    viewMtx = pGroup->pNode0->localMatrix;
+    viewMtx = pGroup->pCameraNode->localMatrix;
     pNodeA = g_BattleActor0Node;
     pNodeB = g_BattleActor1Node;
     pNodeA->localMatrix = viewMtx;
@@ -1029,7 +1029,7 @@ done:
     BattleUpdateSoundSlotPositions();
     BattleEffectQueueMatrixPrims(&viewMtx, pWork->pOt[g_BattleDrawBufferIndex]);
     gte_SetRotTransMatrix_gpr(&viewMtx);
-    BattleEffectSetMatrix(pWork->pOt[g_BattleDrawBufferIndex], &pGroup->pNode0->localMatrix);
+    BattleEffectSetMatrix(pWork->pOt[g_BattleDrawBufferIndex], &pGroup->pCameraNode->localMatrix);
     floorMtx = g_BattleBaseMatrix;
     floorMtx.t[1] = -g_BattleViewOriginY;
     CompMatrix(&viewMtx, &floorMtx, &floorMtx);
@@ -1068,7 +1068,7 @@ s32 BattleRenderLightGroupFrame(Misc9LightGroup* pGroup) {
     BattleClearOrderingTable(pWork);
     BattleSetCameraLookAt(pGroup, &g_BattleCameraPos, &g_BattleCameraTarget);
     BattleResetTextPrimQueue();
-    viewMtx = pGroup->pNode0->localMatrix;
+    viewMtx = pGroup->pCameraNode->localMatrix;
     pNodeA = g_BattleActor0Node;
     pNodeB = g_BattleActor1Node;
     pNodeA->localMatrix = viewMtx;
@@ -1086,7 +1086,7 @@ s32 BattleRenderLightGroupFrame(Misc9LightGroup* pGroup) {
     BattleUpdateNodeTree(g_BattleEffectNode);
     gte_SetRotMatrixRows_gpr(&viewMtx);
     gte_SetTransMatrix_gpr(&viewMtx);
-    BattleEffectSetMatrix(pWork->pOt[g_BattleDrawBufferIndex], &pGroup->pNode0->localMatrix);
+    BattleEffectSetMatrix(pWork->pOt[g_BattleDrawBufferIndex], &pGroup->pCameraNode->localMatrix);
     BattleEffectQueuePrims(pWork->pOt[g_BattleDrawBufferIndex]);
     BattleAttachActorPrims(pWork);
     BattleAddSharedPrim();

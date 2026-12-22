@@ -19,9 +19,9 @@
 // Node of a singly linked list hung off a 0x98+ byte owner.
 typedef struct BattleListNode {
     /* 0x00 */ u8 unk0[0x8C];
-    /* 0x8C */ struct BattleListNode* pList;
-    /* 0x90 */ struct BattleListNode* pNext;
-    /* 0x94 */ struct BattleListNode* pHead;
+    /* 0x8C */ struct BattleListNode* pParent;
+    /* 0x90 */ struct BattleListNode* pNextSibling;
+    /* 0x94 */ struct BattleListNode* pFirstChild;
 } BattleListNode;
 
 // Record pData in BattleMisc12Owner points at: the matrix BattleBuildScaledMatrixFromVectors fills.
@@ -33,7 +33,7 @@ typedef struct {
 // Owner struct whose field 4 holds the pointer to that record.
 typedef struct {
     /* 0x0 */ u32 unk0;
-    /* 0x4 */ BattleMisc12Data* pData;
+    /* 0x4 */ BattleMisc12Data* pCameraNode;
 } BattleMisc12Owner; // Size: 0x8
 
 // 0x10-byte GPU tile packet: tag word (with its length byte), the primitive
@@ -84,7 +84,7 @@ typedef struct {
 typedef struct {
     /* 0x00 */ s32 unk0;
     /* 0x04 */ u_long* pOt[2];     // ordering table, one per draw buffer
-    /* 0x0C */ u_long* pPrim[2];   // prim area, one per draw buffer
+    /* 0x0C */ u_long* pOtLast[2];   // prim area, one per draw buffer
     /* 0x14 */ s16 count;          // ordering table length in words
     /* 0x16 */ u8 flags;
     /* 0x17 */ u8 depthShift;
@@ -97,7 +97,7 @@ typedef struct {
 } BattleSprite; // Size: 0x68
 
 // The 0x9C-byte object BattleCreateObject allocates and BattleResetObject clears;
-// src/battling/main/misc14.c declares the same record as Misc14ModelNode, and the
+// src/battling/main/misc14.c declares the same record, and the
 // links at 0x8C are the ones BattleAppendListEntry walks.
 typedef struct {
     /* 0x00 */ u32 state;
@@ -109,11 +109,11 @@ typedef struct {
     /* 0x44 */ SVECTOR rotation;
     /* 0x4C */ MATRIX rotMatrix;
     /* 0x6C */ MATRIX matrix;
-    /* 0x8C */ BattleListNode* pList;
-    /* 0x90 */ BattleListNode* pNext;
-    /* 0x94 */ BattleListNode* pHead;
+    /* 0x8C */ BattleListNode* pParent;
+    /* 0x90 */ BattleListNode* pNextSibling;
+    /* 0x94 */ BattleListNode* pFirstChild;
     /* 0x98 */ u32 unk98;
-} BattleMisc12Obj; // Size: 0x9C
+} BattleModelNode; // Size: 0x9C
 
 // g_BattleOptionFlags split the way BattleApplyOptionWord decodes it: a 4-bit mode
 // word (which it compares against 1), the two vibration bits, the match count and
@@ -170,7 +170,7 @@ extern void BattleAppendExtraQueueEntry(void);
 extern s32 BattleEnableExtraEntryIfAllSlotBitsSet(void);
 extern void BattleConfigureScreenDisplays(s32, s32);
 extern void BattleInitDrawEnvs(s32, s32);
-extern BattleMisc12Obj* BattleResetObject(BattleMisc12Obj* p);
+extern BattleModelNode* BattleResetObject(BattleModelNode* p);
 extern void ModelSetScreenSize(s32, s32);
 extern void BattleSetScaleMatrix(s32, s32);
 extern void BattleBuildScaledMatrixFromVectors(MATRIX*, SVECTOR*, SVECTOR*, SVECTOR*);

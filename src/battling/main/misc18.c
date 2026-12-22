@@ -57,7 +57,7 @@ typedef union {
     } bits;
     /* 0x0 */ struct {
         /* 0x0 */ u16 pad2C;
-        /* 0x2 */ u8 unk2E;
+        /* 0x2 */ u8 effectReactCount;
         /* 0x3 */ u8 pad2F;
     } bytes;
 } BattleWorkFlags; // Size: 0x4
@@ -85,9 +85,9 @@ typedef struct {
     // (rand() % 1536 + 0x100 at state entry, compared with g_BattleActorDistance2D).
     /* 0x28 */ s32 actionDistance;
     /* 0x2C */ BattleWorkFlags flags;
-    // The owner's moveCount as of the last BattleRollWorkActionFlags, which the state-0
+    // The owner's hitsTaken as of the last BattleRollWorkActionFlags, which the state-0
     // handler compares with the live one.
-    /* 0x30 */ s16 savedMoveCount;
+    /* 0x30 */ s16 savedHitsTaken;
     /* 0x32 */ u16 pad32;
 } BattleWork; // Size: 0x34
 
@@ -151,12 +151,11 @@ typedef struct BattleActor {
     /* 0x0C4 */ u8 state;
     /* 0x0C5 */ u8 actionPhase;
     // The state byte as the previous frame left it (misc4 copies it here), then the
-    // frames left in the current step and in the move as a whole (misc4's reset
-    // clears both).
+    // frames of hit reaction and of knockback left (misc4's reset clears both).
     /* 0x0C6 */ u8 prevState;
     /* 0x0C7 */ u8 padC7;
-    /* 0x0C8 */ s16 moveEndTimer;
-    /* 0x0CA */ s16 moveTimer;
+    /* 0x0C8 */ s16 hitReactionTimer;
+    /* 0x0CA */ s16 knockbackTimer;
     // The 12-bit facing this actor's side starts from (the round reset stores 0x400
     // for one side and -0x400 for the other) and the offset every facing it computes
     // takes from it: BattleUpdateActorMoveInput reads one and writes the other.
@@ -192,9 +191,9 @@ typedef struct BattleActor {
     // The actor type's sound table, installed by BattleSetActorSoundTable and indexed
     // by sound id (misc17).
     /* 0x1664 */ u8* pSoundTable;
-    // Bumped by BattleActorResolveHits each time it starts a move for the actor; the round
+    // Bumped by BattleActorResolveHits each time a hit lands on the actor; the round
     // reset clears it.
-    /* 0x1668 */ s16 moveCount;
+    /* 0x1668 */ s16 hitsTaken;
 } BattleActor; // Size: 0x166A
 
 extern s32 BattleActorCanAddGaugePoints(BattleActor* p, s32 arg1);
@@ -306,7 +305,7 @@ void BattleRollWorkActionFlags(BattleWork* pWork) {
     pWork->flags.bits.actionChance2Roll = (rand() & 0xFF) < pWork->actionChance2;
     pWork->flags.bits.unk2C_8 = ((rand() & 0xFF) < pWork->actionChance0) && ((rand() % 10) < 3);
     pWork->flags.bits.random = rand();
-    pWork->savedMoveCount = pWork->pOwner->moveCount;
+    pWork->savedHitsTaken = pWork->pOwner->hitsTaken;
 }
 void BattleQueueMessages4Then3(BattleActor* pActor) {
     if ((pActor->pTarget->flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) == 0x20000000) {
@@ -439,7 +438,7 @@ void BattleUpdateWorkState0(BattleActor* pActor, BattleWork* pWork) {
         if (pActor->pTarget->actionPhase == 2) {
             BattleSetActorFlag2AndClearQueue(pActor, pWork);
         }
-        if (pActor->moveCount + 2 < pWork->savedMoveCount) {
+        if (pActor->hitsTaken + 2 < pWork->savedHitsTaken) {
             BattleEnterWorkState1(pActor);
         }
     }
@@ -648,7 +647,7 @@ void BattleEnterWorkState3(BattleActor* pActor, s32 unused) {
     pWork->delay = 0;
     BattleRollWorkActionFlags(pWork);
     pWork->setFlag8000 = BattleRollActorFlag8000(pActor, 1);
-    pWork->flags.bytes.unk2E = 0;
+    pWork->flags.bytes.effectReactCount = 0;
 }
 void BattleUpdateWorkState3(BattleActor* pActor, BattleWork* pWork) {
     s16 angle;
@@ -677,9 +676,9 @@ void BattleUpdateWorkState3(BattleActor* pActor, BattleWork* pWork) {
                     BattleQueueMessage(pActor, 4);
                 }
                 BattleQueueMessages4Then3(pActor);
-                pWork->flags.bytes.unk2E = 0;
+                pWork->flags.bytes.effectReactCount = 0;
             }
-            pWork->flags.bytes.unk2E++;
+            pWork->flags.bytes.effectReactCount++;
         }
     }
     if (g_BattleActorDistance2D < 0x180) {
@@ -729,7 +728,7 @@ void BattleEnterWorkState2(BattleActor* pActor, s32 unused) {
     pWork->ticks = rand() % 5 + 3;
     BattleRollWorkActionFlags(pWork);
     pWork->setFlag8000 = BattleRollActorFlag8000(pActor, 0);
-    pWork->flags.bytes.unk2E = 0;
+    pWork->flags.bytes.effectReactCount = 0;
 }
 void BattleUpdateWorkState2(BattleActor* pActor, BattleWork* pWork) {
     s16 angle;
@@ -756,9 +755,9 @@ void BattleUpdateWorkState2(BattleActor* pActor, BattleWork* pWork) {
                     BattleQueueMessage(pActor, 4);
                 }
                 BattleQueueMessages4Then3(pActor);
-                pWork->flags.bytes.unk2E = 0;
+                pWork->flags.bytes.effectReactCount = 0;
             }
-            pWork->flags.bytes.unk2E++;
+            pWork->flags.bytes.effectReactCount++;
         }
     }
     if (BattleGetActorBreakProximity(pActor) == 0) {

@@ -200,8 +200,8 @@ typedef struct {
     /* 0x0 */ u8 pad00[0x6];
     /* 0x6 */ u16 flags;
     /* 0x8 */ u8 pad08[0x1];
-    /* 0x9 */ u8 unk9;
-    /* 0xA */ u8 unkA;
+    /* 0x9 */ u8 frameDelta;
+    /* 0xA */ u8 frameLimit;
     /* 0xB */ u8 unkB;
 } ActorStateSlot; // Size: 0xC
 
@@ -231,7 +231,7 @@ struct ActorPart {
 // at the end of every one of them.
 typedef struct {
     /* 0x00 */ u8 pad00[0x51];
-    /* 0x51 */ u8 unk51;
+    /* 0x51 */ u8 state;
     /* 0x52 */ u8 pad52[0x2];
 } ActorModelRecord; // Size: 0x54
 
@@ -338,9 +338,9 @@ struct Actor {
     /* 0x0C5 */ u8 actionPhase;
     /* 0x0C6 */ u8 prevState;
     /* 0x0C7 */ u8 padC7;
-    // Frames left in the current step; the same field misc3 counts down per frame.
-    /* 0x0C8 */ s16 moveEndTimer;
-    /* 0x0CA */ s16 moveTimer;
+    // Frames of hit reaction left (misc3 counts it down per frame).
+    /* 0x0C8 */ s16 hitReactionTimer;
+    /* 0x0CA */ s16 knockbackTimer;
     // The actor's 12-bit base facing for its side: the round reset sets 0x400 for
     // one combatant and -0x400 for the other (misc3's sideBaseAngle).
     /* 0x0CC */ s16 sideBaseAngle;
@@ -353,18 +353,18 @@ struct Actor {
     /* 0x0E8 */ s32 stateTimer;
     /* 0x0EC */ u8 padEC[0x8];
     /* 0x0F4 */ s32 unkF4;
-    /* 0x0F8 */ ActorModelRecord unkF8[16];
+    /* 0x0F8 */ ActorModelRecord slots[16];
     /* 0x638 */ u8 pad638[0x14];
     /* 0x64C */ ActorSlotRecord effectSlots[8];
     /* 0x86C */ u8 pad86C[0x90];
     /* 0x8FC */ ActorScript* pScript;
     /* 0x900 */ u8 pad900[0x9];
     // Selects the record g_BattleResultRecords holds that the result screen prints.
-    /* 0x909 */ u8 unk909;
+    /* 0x909 */ u8 typeId;
     // Bits set per actor type (BattleInitActor stores one per typeId); BattleActorUpdatePointsAndEffects
     // tests bit 0 before spawning the ground effect, misc3 bits 1 and 2.
     /* 0x90A */ u8 typeFlags;
-    /* 0x90B */ u8 timer;
+    /* 0x90B */ u8 dustStepTimer;
     /* 0x90C */ u8 pad90C[0x4];
     // Frames left before the gauge sound repeats (misc3 BattleActorBeginFrame).
     /* 0x910 */ u8 soundTimer;
@@ -372,9 +372,9 @@ struct Actor {
     // Counts down after an action entry was rejected; while it runs no action is
     // entered (src/battling/main/misc3).
     /* 0x914 */ s16 actionWaitTimer;
-    // Frames the current move keeps being re-entered; the round reset clears it
-    // (misc3 sets 0x28 when a move begins and decrements it per frame).
-    /* 0x916 */ s16 moveReentryTimer;
+    // Frames a knockback can be restarted by another hit; the round reset clears it
+    // (misc3 sets 0x28 when a knockback begins and decrements it per frame).
+    /* 0x916 */ s16 knockbackReentryTimer;
     /* 0x918 */ u8 pad918[0x14];
     // Two world points whose y words bound the actor vertically; BattlePushActorsApart
     // compares them with the other actor's before pushing the two apart.
@@ -391,7 +391,7 @@ struct Actor {
     /* 0x96C */ s16 prevVertex1Y;
     /* 0x96E */ s16 prevVertex0Y;
     // Gauge damage applied by this frame's update, then cleared (misc3 BattleUpdateActorStatus).
-    /* 0x970 */ s32 gaugeDamage;
+    /* 0x970 */ s32 damage;
     /* 0x974 */ u8 pad974[0x24];
     /* 0x998 */ s16 animFrame;
     /* 0x99A */ s16 animFrameStep;
@@ -429,9 +429,8 @@ struct Actor {
     /* 0x165C */ s32 message3Count;
     /* 0x1660 */ s32 message12Count;
     /* 0x1664 */ u8 pad1664[0x4];
-    // Moves committed for this actor; the round reset below clears it (misc18
-    // reads it as its moveCount).
-    /* 0x1668 */ s16 moveCount;
+    // Hits taken (misc3 BattleActorResolveHits); the round reset below clears it.
+    /* 0x1668 */ s16 hitsTaken;
 }; // Size: unknown
 
 extern Actor g_BattleActor1;
@@ -528,7 +527,7 @@ void BattleActorUpdateGroundMovement(Actor* p) {
     p->flags = (p->flags & ~BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) |
                (((BattleGetGridCellAtPosition(p) >> 24) & 3) << 29);
     if ((p->flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) == BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) {
-        p->timer = 15;
+        p->dustStepTimer = 15;
     }
     BattleMovePointInsideRadius(p, &p->vx, 0x3E80);
     p->flags &= ~BATTLE_ACTOR_FLAG_GROUNDED;
@@ -622,31 +621,31 @@ void BattleActorResetForRound(Actor* p) {
     p->soundTimer = 0;
     p->gaugeWidth = 0x7F;
     p->prevGaugeWidth = 0x7F;
-    p->gaugeDamage = 0;
+    p->damage = 0;
     p->actionIndex = 0;
     p->stateTimer = 0;
-    p->moveReentryTimer = 0;
-    p->moveEndTimer = 0;
-    p->moveTimer = 0;
+    p->knockbackReentryTimer = 0;
+    p->hitReactionTimer = 0;
+    p->knockbackTimer = 0;
     for (i = 0; i < 8; i++) {
         p->effectSlots[i].inUse = 0;
         p->effectSlots[i].life = 0;
     }
     for (i = 0xF; i >= 0; i--) {
-        p->unkF8[i].unk51 = 0;
+        p->slots[i].state = 0;
     }
     p->unkF4 = 1;
     BattleResetMessageQueue(p);
     p->prevPartIndex = 0xFF;
     ((ActorFlagBits*)&p->flags)->modelChange = 0;
-    ((ActorFlagBits*)&p->flags)->unk25 = 1;
+    ((ActorFlagBits*)&p->flags)->snapNextAnim = 1;
     ((ActorFlagBits*)&p->flags)->spinDir = 1;
     p->modelIndex = 0;
     p->actionPhaseTimer = 0;
     p->facingOffset = p->sideBaseAngle + 0x800;
     ((ActorStateBits*)&p->stateFlags)->prevMode = 0;
     ((ActorStateBits*)&p->stateFlags)->mode = 0;
-    ((ActorFlagBits*)&p->flags)->unk23 = 0;
+    ((ActorFlagBits*)&p->flags)->knockedOut = 0;
     p->stepScale = pScript->stepScale;
     speedScale = pScript->speedScale;
     p->unk15F6 = 0x100;
@@ -655,13 +654,13 @@ void BattleActorResetForRound(Actor* p) {
     p->gaugeLevelsMode2 = 0;
     p->message3Count = 0;
     p->message12Count = 0;
-    p->timer = 0;
-    ((ActorFlagBits*)&p->flags)->unk2 = 0;
-    ((ActorFlagBits*)&p->flags)->unk1 = 0;
-    ((ActorFlagBits*)&p->flags)->unk3 = 0;
+    p->dustStepTimer = 0;
+    ((ActorFlagBits*)&p->flags)->guarding = 0;
+    ((ActorFlagBits*)&p->flags)->guardInput = 0;
+    ((ActorFlagBits*)&p->flags)->guardFrames = 0;
     p->baseSpeedScale = speedScale;
     p->speedScale = speedScale;
-    ((ActorStateBits*)&p->stateFlags)->unk4 = 0;
+    ((ActorStateBits*)&p->stateFlags)->knockbackLanded = 0;
     p->pActionEntry = g_BattleDefaultActionEntry;
     D_8009264E = 1;
     RESET_SLOT_GAUGE(BATTLE_ACTOR_SIDE(p));
@@ -669,8 +668,8 @@ void BattleActorResetForRound(Actor* p) {
     BattleActorResetUnk15D8(&p->unk15D8);
     BattleInitSemiTransQuadPacket(p);
     p->actionWaitTimer = 0;
-    p->moveCount = 0;
-    ((ActorStateBits*)&p->stateFlags)->unk6 = 0;
+    p->hitsTaken = 0;
+    ((ActorStateBits*)&p->stateFlags)->dashExhausted = 0;
 }
 
 
@@ -698,7 +697,7 @@ void BattleActorUpdatePointsAndEffects(Actor* p) {
         BattleEffectAddSlotFromVector(points[1], 9);
     }
 
-    if (p->timer != 0) {
+    if (p->dustStepTimer != 0) {
         if (points[0][1] + 0x40 > p->floorY - 0x20) {
             if (p->prevVertex0Y + 6 < points[0][1]) {
                 BattleSpawnSpriteEntries(points[0], 0x20);
@@ -709,7 +708,7 @@ void BattleActorUpdatePointsAndEffects(Actor* p) {
                 BattleSpawnSpriteEntries(points[1], 0x20);
             }
         }
-        p->timer--;
+        p->dustStepTimer--;
     }
 
     if ((p->flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) == 0x20000000) {
@@ -772,7 +771,7 @@ void BattleActorUpdatePointsAndEffects(Actor* p) {
         }
     }
 
-    ((ActorFlagBits*)&p->flags)->prevUnk15 = ((ActorFlagBits*)&p->flags)->unk15;
+    ((ActorFlagBits*)&p->flags)->prevDashing = ((ActorFlagBits*)&p->flags)->dashing;
     p->prevState = p->state;
     ((ActorStateBits*)&p->stateFlags)->prevMode = ((ActorStateBits*)&p->stateFlags)->mode;
 }
@@ -954,7 +953,7 @@ char BattleResetForNextRound(void) {    g_BattleActor1.sideBaseAngle = BATTLE_AN
 }
 
 void BattleActorRecordReplayFlags(Actor* p) {
-    *(u16*)&p->pState->unkA = (*(u16*)&p->pState->unkA & 0xFEFF) | ((p->flags << 6) & 0x100);
+    *(u16*)&p->pState->frameLimit = (*(u16*)&p->pState->frameLimit & 0xFEFF) | ((p->flags << 6) & 0x100);
     p->pState->flags = (p->pState->flags & 0xDFFF) | ((p->flags >> 2) & 0x2000);
     p->pState->flags = (p->pState->flags & 0xBFFF) | ((p->flags >> 5) & 0x4000);
 }
@@ -964,7 +963,7 @@ void BattleActorLoadReplayFlags(Actor* p) {
     u32 signBit = 0x80000000; // a literal here gives `sll 17; srl 31`, retail has `sll 17; slti 0`
     u32 masked;
 
-    p->flags = (p->flags & ~4) | ((*(u16*)&p->pState->unkA >> 6) & 4);
+    p->flags = (p->flags & ~4) | ((*(u16*)&p->pState->frameLimit >> 6) & 4);
     p->flags = (p->flags & 0xFFFF7FFF) | ((p->pState->flags << 2) & 0x8000);
     masked = p->flags & 0xFFF7FFFF;
     dustBit = ((p->pState->flags << 17) & signBit) != 0;
@@ -1161,10 +1160,10 @@ void BattleUpdateReplay(Actor* p1, Actor* p2) {
     if (g_BattleTransitionCountdown == BATTLE_TRANSITION_COUNTDOWN_MAX) {
         p1->pNextState->flags |= 0x1000;
         p2->pNextState->flags |= 0x1000;
-        p1->pNextState->unkA = 1;
-        p2->pNextState->unkA = 1;
-        p1->pNextState->unk9 = 1;
-        p2->pNextState->unk9 = 1;
+        p1->pNextState->frameLimit = 1;
+        p2->pNextState->frameLimit = 1;
+        p1->pNextState->frameDelta = 1;
+        p2->pNextState->frameDelta = 1;
     }
 
     if (g_BattleFrameCounter & 8) {
@@ -1491,7 +1490,7 @@ extern void BattleDrawTextCentered(char*);
 // A 0xC-byte record of the table the result screen's value comes from, one per
 // actor type; only the first word is read here.
 typedef struct {
-    /* 0x0 */ s32 value;
+    /* 0x0 */ s32 pName;
     /* 0x4 */ s32 unk4;
     /* 0x8 */ s32 unk8;
 } BattleResultRecord; // Size: 0xC
@@ -1558,7 +1557,7 @@ void BattleUpdateResultScreen(Actor* p1, Actor* p2) {
         switch (g_BattleMode) {
         case 1:
             BattleDrawTextCentered(g_StrBattleResultDefeated);
-            Sprintf(buf, g_StrBattleResultByFormat, g_BattleResultRecords[p2->unk909].value);
+            Sprintf(buf, g_StrBattleResultByFormat, g_BattleResultRecords[p2->typeId].pName);
             BattleDrawTextCentered(buf);
             break;
         case 2:

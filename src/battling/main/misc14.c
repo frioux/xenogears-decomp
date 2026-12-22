@@ -49,7 +49,7 @@ typedef struct {
     /* 0x00 */ u32 flags;
     /* 0x04 */ s32 renderMode;
     /* 0x08 */ u8* pPacket[2]; // packet area, one per draw buffer
-    /* 0x10 */ s32 unk10;
+    /* 0x10 */ s32 pPoseState;
     /* 0x14 */ ModelPart* pModelPart;
     /* 0x18 */ u8 r;
     /* 0x19 */ u8 g;
@@ -99,10 +99,10 @@ typedef struct {
     /* 0x6C */ MATRIX worldMatrix;
 } Misc14ModelMatrices; // Size: 0x8C
 
-// A model node (the record src/battling/main/misc13.c declares as Misc13Node):
+// A model node (also declared by src/battling/main/misc13.c):
 // a state tag, a payload whose type depends on the state, the matrices this
 // unit composes every frame, the block they are composed into and two children.
-typedef struct Misc14ModelNode {
+typedef struct BattleModelNode {
     /* 0x00 */ s32 state;
     /* 0x04 */ void* pData;
     /* 0x08 */ void (*pUpdate)(void);
@@ -112,36 +112,36 @@ typedef struct Misc14ModelNode {
     /* 0x44 */ SVECTOR rotation;
     /* 0x4C */ MATRIX rotMatrix;
     /* 0x6C */ MATRIX worldMatrix;
-    /* 0x8C */ Misc14ModelMatrices* pMatrices;
-    /* 0x90 */ struct Misc14ModelNode* pChildA;
-    /* 0x94 */ struct Misc14ModelNode* pChildB;
-} Misc14ModelNode; // Size: 0x9C
+    /* 0x8C */ Misc14ModelMatrices* pParent;
+    /* 0x90 */ struct BattleModelNode* pNextSibling;
+    /* 0x94 */ struct BattleModelNode* pFirstChild;
+} BattleModelNode; // Size: 0x9C
 
 // The render record a state-5 payload points at (the record
-// src/battling/main/misc15.c declares as RenderRecord): the vertex area and
+// src/battling/main/misc15.c declares as BattleShadowBuffers): the vertex area and
 // source data the shadow pass runs from, then one buffer of 0x14-byte entries
 // per draw buffer, whose word at +0x4 carries the colour they are drawn with.
 typedef struct {
     /* 0x00 */ undefined16 unk0;
-    /* 0x02 */ s16 entryCount; // entries in each of the buffers at 0x10
+    /* 0x02 */ s16 polyCount; // entries in each of the buffers at 0x10
     /* 0x04 */ u8 pad04[0x4];
-    /* 0x08 */ u8* pVerts;
+    /* 0x08 */ u8* pShadowVerts;
     /* 0x0C */ void* pData;
-    /* 0x10 */ Misc14Entry* pEntries[2]; // one entry buffer per draw buffer
-} Misc14RenderRecord; // Size: 0x18
+    /* 0x10 */ Misc14Entry* pPackets[2]; // one entry buffer per draw buffer
+} BattleShadowBuffers; // Size: 0x18
 
 typedef struct {
-    /* 0x00 */ s32 type;
-    /* 0x04 */ Misc14ModelMatrices* pMatrices;
+    /* 0x00 */ s32 sourceType;
+    /* 0x04 */ Misc14ModelMatrices* pSourceNode;
     /* 0x08 */ u32 pad08;
-    /* 0x0C */ Misc14RenderRecord* pRender;
-} Misc14State5Data; // Size: 0x10
+    /* 0x0C */ BattleShadowBuffers* pBuffers;
+} BattleShadowData; // Size: 0x10
 
-void BattleSetShadowPacketColor(Misc14ModelNode *pNode) {
+void BattleSetShadowPacketColor(BattleModelNode *pNode) {
     s32 bufferIndex = g_BattleDrawBufferIndex;
-    Misc14RenderRecord *pRender = ((Misc14State5Data *)pNode->pData)->pRender;
-    s32 count = pRender->entryCount;
-    Misc14Entry *pPacket = pRender->pEntries[bufferIndex];
+    BattleShadowBuffers *pRender = ((BattleShadowData *)pNode->pData)->pBuffers;
+    s32 count = pRender->polyCount;
+    Misc14Entry *pPacket = pRender->pPackets[bufferIndex];
     u32 color = g_BattleShadowColor[bufferIndex];
 
     while (--count != -1) {
@@ -160,7 +160,7 @@ extern void func_80030B14(MATRIX* pMatrix);
 extern void func_800731F8(MATRIX* pMatrix, SVECTOR* pVector);
 extern void BattleProjectShadowVerts(void* pSource, u8* pVerts);
 
-void BattleUpdateNodeTree(Misc14ModelNode* pNode) {
+void BattleUpdateNodeTree(BattleModelNode* pNode) {
     if (pNode->pUpdate != NULL) {
         pNode->pUpdate();
     }
@@ -168,7 +168,7 @@ void BattleUpdateNodeTree(Misc14ModelNode* pNode) {
     case 2:
         RotMatrix(&pNode->rotation, &pNode->localMatrix);
         if (g_BattleMultiplyNodeMatrices != 0) {
-            MulMatrix0(&pNode->pMatrices->localMatrix, &pNode->localMatrix, &pNode->worldMatrix);
+            MulMatrix0(&pNode->pParent->localMatrix, &pNode->localMatrix, &pNode->worldMatrix);
         } else {
             pNode->worldMatrix = pNode->localMatrix;
         }
@@ -180,19 +180,19 @@ void BattleUpdateNodeTree(Misc14ModelNode* pNode) {
         pNode->localMatrix.t[0] = pNode->position.vx - g_BattleViewOrigin.vx;
         pNode->localMatrix.t[1] = pNode->position.vy - g_BattleViewOriginY.vx;
         pNode->localMatrix.t[2] = pNode->position.vz - g_BattleViewOriginZ.vx;
-        CompMatrix(&pNode->pMatrices->localMatrix, &pNode->localMatrix, &pNode->localMatrix);
+        CompMatrix(&pNode->pParent->localMatrix, &pNode->localMatrix, &pNode->localMatrix);
         break;
     case 0:
     case 1:
-        if (pNode->pMatrices != NULL) {
+        if (pNode->pParent != NULL) {
             pNode->position.vx = pNode->sourcePos.vx;
             pNode->position.vy = pNode->sourcePos.vy;
             pNode->position.vz = pNode->sourcePos.vz;
             RotMatrix(&pNode->rotation, &pNode->localMatrix);
             TransMatrix(&pNode->localMatrix, &pNode->position);
-            MulMatrix0(&pNode->pMatrices->worldMatrix, &pNode->localMatrix, &pNode->worldMatrix);
-            CompMatrix(&pNode->pMatrices->rotMatrix, &pNode->localMatrix, &pNode->rotMatrix);
-            CompMatrix(&pNode->pMatrices->localMatrix, &pNode->localMatrix, &pNode->localMatrix);
+            MulMatrix0(&pNode->pParent->worldMatrix, &pNode->localMatrix, &pNode->worldMatrix);
+            CompMatrix(&pNode->pParent->rotMatrix, &pNode->localMatrix, &pNode->rotMatrix);
+            CompMatrix(&pNode->pParent->localMatrix, &pNode->localMatrix, &pNode->localMatrix);
         }
         if (pNode->state == 1 && (*(u32*)pNode->pData & 1) == 0) {
             func_80030B14(&pNode->worldMatrix);
@@ -201,26 +201,26 @@ void BattleUpdateNodeTree(Misc14ModelNode* pNode) {
         }
         break;
     case 5:
-        if (((Misc14State5Data*)pNode->pData)->type == 1) {
-            pNode->localMatrix = ((Misc14State5Data*)pNode->pData)->pMatrices->rotMatrix;
+        if (((BattleShadowData*)pNode->pData)->sourceType == 1) {
+            pNode->localMatrix = ((BattleShadowData*)pNode->pData)->pSourceNode->rotMatrix;
             gte_SetRotMatrix_gpr(&pNode->localMatrix);
             if (g_BattleShadowColorChanged != 0) {
                 BattleSetShadowPacketColor(pNode);
             }
-            BattleProjectShadowVerts(((Misc14State5Data*)pNode->pData)->pRender->pData,
-                                     ((Misc14State5Data*)pNode->pData)->pRender->pVerts);
+            BattleProjectShadowVerts(((BattleShadowData*)pNode->pData)->pBuffers->pData,
+                                     ((BattleShadowData*)pNode->pData)->pBuffers->pShadowVerts);
         }
         break;
     }
-    if (pNode->pChildB != NULL) {
-        BattleUpdateNodeTree(pNode->pChildB);
+    if (pNode->pFirstChild != NULL) {
+        BattleUpdateNodeTree(pNode->pFirstChild);
     }
-    if (pNode->pChildA != NULL) {
-        BattleUpdateNodeTree(pNode->pChildA);
+    if (pNode->pNextSibling != NULL) {
+        BattleUpdateNodeTree(pNode->pNextSibling);
     }
 }
 
-void BattleSetModelLights(Misc14ModelNode **pNodes) {
+void BattleSetModelLights(BattleModelNode **pNodes) {
     func_80030A30(0, pNodes[0]->pData);
     func_80030A30(1, pNodes[1]->pData);
     func_80030A30(2, pNodes[2]->pData);
@@ -232,7 +232,7 @@ void BattleSetModelLights(Misc14ModelNode **pNodes) {
 typedef struct {
     /* 0x00 */ s32 unk0;
     /* 0x04 */ u_long* pOt[2];     // ordering table, one per draw buffer
-    /* 0x0C */ u_long* pPrim[2];   // prim area, one per draw buffer
+    /* 0x0C */ u_long* pOtLast[2];   // prim area, one per draw buffer
     /* 0x14 */ s16 count;          // ordering table length in words
     /* 0x16 */ u8 flags;
     /* 0x17 */ u8 depthShift;
@@ -316,7 +316,7 @@ void BattleCompactOrderingTable(s32 frameWait) {
 
 void BattleAttachActorPrims(Misc14DisplayWork *pWork) {
     BattleSetOrderingTableTarget((s32)pWork);
-    AddPrims(g_BattleRootOrderingTable, pWork->pPrim[g_BattleDrawBufferIndex], pWork->pOt[g_BattleDrawBufferIndex]);
+    AddPrims(g_BattleRootOrderingTable, pWork->pOtLast[g_BattleDrawBufferIndex], pWork->pOt[g_BattleDrawBufferIndex]);
     if ((pWork->flags & 4) == 0) {
         SetDrawArea(&pWork->drawAreas[g_BattleDrawBufferIndex], &g_BattleDrawSlot->clip);
     }
@@ -341,11 +341,11 @@ typedef struct {
     /* 0x1C */ u32 pSelf;
     /* 0x20 */ u32 unk20;
     /* 0x24 */ u32 unk24;
-} Misc14Reloc; // Size: 0x28
+} BattleModelBlockHeader; // Size: 0x28
 
 extern void BattleLoadImageWithTpageClut(void *pImg);
 
-Misc14Reloc *BattleRelocateBlockPointers(Misc14Reloc *pData) {
+BattleModelBlockHeader *BattleRelocateBlockPointers(BattleModelBlockHeader *pData) {
     s32 delta = (s32)pData - (s32)pData->pSelf;
     u32 *pSlot;
     u32 i;
@@ -442,7 +442,7 @@ void BattleResetPartAnim(Misc14Anim *pAnim) {
         pTrack++;
     }
 }
-// The 0x10-byte part descriptor table Misc14Reloc::pPartList points at: which
+// The 0x10-byte part descriptor table BattleModelBlockHeader::pPartList points at: which
 // node the part is appended to, which model part record it uses, and the angles
 // it is placed with. -1 in either index means "the root node" and "no model
 // part".
@@ -453,13 +453,13 @@ typedef struct {
     /* 0xA */ u16 position[3];
 } BattlePartDesc; // Size: 0x10
 
-// Misc14Reloc::pPartList: a count word and that many part descriptors.
+// BattleModelBlockHeader::pPartList: a count word and that many part descriptors.
 typedef struct {
     /* 0x0 */ u32 count;
     /* 0x4 */ BattlePartDesc descs[1];
 } BattlePartSet; // Size: 0x14
 
-// Misc14Reloc::pPointerList: a count word and that many script pointers, each
+// BattleModelBlockHeader::pPointerList: a count word and that many script pointers, each
 // of which func_8008B13C decodes into one animation entry of the list.
 typedef struct {
     /* 0x0 */ u32 count;
@@ -472,7 +472,7 @@ typedef struct {
 typedef struct {
     /* 0x00 */ u16 nodeCount;
     /* 0x02 */ s16 animCount;
-    /* 0x04 */ Misc14ModelNode **pNodes;
+    /* 0x04 */ BattleModelNode **pNodes;
     /* 0x08 */ Misc14Anim *pEntries;
     /* 0x0C */ s32 unk0C;
     /* 0x10 */ s16 scaleX;
@@ -497,13 +497,13 @@ typedef struct {
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008B13C);
 #else
-void func_8008B13C(BattleAnimSpec *pScript, Misc14Anim *pAnim, Misc14ModelNode *pNode) {
+void func_8008B13C(BattleAnimSpec *pScript, Misc14Anim *pAnim, BattleModelNode *pNode) {
     u32 base = (u32)pScript;
     BattleAnimConfig *pCfg = (BattleAnimConfig *)pScript;
-    Misc14ModelNode **pNodes = ((Misc14EntryList *)pNode->pData)->pNodes;
+    BattleModelNode **pNodes = ((Misc14EntryList *)pNode->pData)->pNodes;
     BattleAnimKey *pEntry;
     BattleAnimTrack *pTrack;
-    Misc14ModelNode *pPart;
+    BattleModelNode *pPart;
     u32 i;
 
     pAnim->pConfig = pCfg;
@@ -593,25 +593,25 @@ void func_8008B13C(BattleAnimSpec *pScript, Misc14Anim *pAnim, Misc14ModelNode *
 
 
 extern u32 ModelResolvePointers(void *pModel);
-extern Misc14ModelNode *BattleCreateObject(void);
-extern void BattleAppendListEntry(Misc14ModelNode *pList, Misc14ModelNode *pNode);
-extern void BattleSetNodeModelPart(Misc14ModelNode *pNode, Misc14ModelPart *pData);
-extern void BattleSetNodeEntryList(Misc14ModelNode *pNode, Misc14EntryList *pData);
+extern BattleModelNode *BattleCreateObject(void);
+extern void BattleAppendListEntry(BattleModelNode *pList, BattleModelNode *pNode);
+extern void BattleSetNodeModelPart(BattleModelNode *pNode, Misc14ModelPart *pData);
+extern void BattleSetNodeEntryList(BattleModelNode *pNode, Misc14EntryList *pData);
 extern Misc14EntryList *BattleCreateEntryList(void);
 extern Misc14ModelPart *BattleCreateModelPart(void);
 extern void BattleAttachModelPart(Misc14ModelPart *pPart, ModelPart *pModelPart);
-extern void func_8008B13C(BattleAnimSpec *pScript, Misc14Anim *pAnim, Misc14ModelNode *pNode);
+extern void func_8008B13C(BattleAnimSpec *pScript, Misc14Anim *pAnim, BattleModelNode *pNode);
 
-Misc14ModelNode *BattleCreateModelTree(Misc14Reloc *pBlock) {
-    Misc14ModelNode *pRoot;
+BattleModelNode *BattleCreateModelTree(BattleModelBlockHeader *pBlock) {
+    BattleModelNode *pRoot;
     void *pData = pBlock->pModelData;
     BattlePartSet *pParts = (BattlePartSet *)pBlock->pPartList;
     BattleScriptTable *pScripts = (BattleScriptTable *)pBlock->pPointerList;
     u32 count = pParts->count;
     BattlePartDesc *pDesc = pParts->descs;
     Misc14EntryList *pList;
-    Misc14ModelNode **pNodes;
-    Misc14ModelNode *pPart;
+    BattleModelNode **pNodes;
+    BattleModelNode *pPart;
     Misc14ModelPart *pModelPart;
     Misc14Anim *pAnim;
     u32 i;

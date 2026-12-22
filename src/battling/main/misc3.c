@@ -104,11 +104,11 @@ typedef struct {
     /* 0x10 */ Vec4 prevPos;
     /* 0x20 */ Vec4 endPos;
     /* 0x30 */ Vec4 prevEndPos;
-    /* 0x40 */ u8 unk40[0x3];
+    /* 0x40 */ u8 soundId[0x3];
     /* 0x43 */ u8 partIndex;
     /* 0x44 */ BattleSlotFlags slotFlags;
-    /* 0x48 */ u8 unk48;
-    /* 0x4C */ s32 unk4C;
+    /* 0x48 */ u8 updatedFrame;
+    /* 0x4C */ s32 key;
     /* 0x50 */ s32 pActionEntry;
 } BattleActorSlot; // Size: 0x54
 
@@ -189,11 +189,11 @@ typedef struct BattleActor {
     /* 0x00C5 */ u8 actionPhase;
     /* 0x00C6 */ u8 prevState;
     /* 0x00C7 */ u8 padC7;
-    // Frames left in the current step: BattleActorResolveHits sets it from the move
-    // record when the step is taken, BattleUpdateActorStatus counts it down, and at zero
-    // the move's frame count is cleared for the stop animation (0x300000).
-    /* 0x00C8 */ s16 moveEndTimer;
-    /* 0x00CA */ s16 moveTimer;
+    // Frames of hit reaction left: BattleActorResolveHits sets it from the hit's amount,
+    // BattleUpdateActorStatus counts it down, and at zero hitReactionFrames is cleared and
+    // hitDir set to BATTLE_ACTOR_HIT_DIR_STOP.
+    /* 0x00C8 */ s16 hitReactionTimer;
+    /* 0x00CA */ s16 knockbackTimer;
     // A 12-bit angle pair: facingOffset is always derived from sideBaseAngle (its
     // negated value when the camera spin direction flips, itself otherwise, or
     // sideBaseAngle + 0x800 in misc4's round reset, which sets sideBaseAngle to
@@ -207,7 +207,7 @@ typedef struct BattleActor {
     /* 0x00DC */ u8 unkDC[0xC];
     /* 0x00E8 */ s32 stateTimer;
     /* 0x00EC */ u8 unkEC[0x4];
-    /* 0x00F0 */ s16 moveFrameCount;
+    /* 0x00F0 */ s16 hitReactionFrames;
     // BattleUpdateWinnerStatsScreen reads it as a signed halfword and prints it in the battle
     // information screen; nothing writes it, so what it counts is unknown.
     /* 0x00F2 */ s16 unkF2;
@@ -215,7 +215,7 @@ typedef struct BattleActor {
     /* 0x00F4 */ s32 unkF4;
     /* 0x00F8 */ u8 padF8[0x4];
     /* 0x00FC */ s32 angleOffset;
-    /* 0x0100 */ s32 movePhase;
+    /* 0x0100 */ s32 hitType;
     /* 0x0104 */ BattleActorSlot slots[16];
     /* 0x0644 */ s32 gaugePercent;
     /* 0x0648 */ s32 facingAngle;
@@ -258,12 +258,12 @@ typedef struct BattleActor {
     // Counts down after an action entry was rejected; while it runs the queue is
     // flushed each frame and no action is entered.
     /* 0x0914 */ s16 actionWaitTimer;
-    // Set to 0x28 with stateTimer when a move begins (BattleActorBeginKnockback) and
+    // Set to 0x28 with stateTimer when a knockback begins (BattleActorBeginKnockback) and
     // advanced by the same step as stateTimer in BattleActorResolveHits, but decremented
-    // per frame instead: whenever it still reads >= 0x26 (the first frames after
-    // a move began) BattleActorUpdateHitReaction re-enters the move.
-    /* 0x0916 */ s16 moveReentryTimer;
-    // The actor's stage-light intensity, set when a step starts here and drained
+    // per frame instead: while it reads >= 0x26 another hit knocks the actor back again
+    // (BattleActorUpdateHitReaction).
+    /* 0x0916 */ s16 knockbackReentryTimer;
+    // The actor's stage-light intensity, set when a hit lands on the actor and drained
     // 0x18 a frame by misc9's light pass (BattleFadeActorLights).
     /* 0x0918 */ u8 lightAlpha;
     /* 0x0919 */ u8 pad919[0x3];
@@ -282,10 +282,10 @@ typedef struct BattleActor {
     // BattleActorUpdatePointsAndEffects compares them with a 6-unit tolerance).
     /* 0x096C */ s16 prevVertex1Y;
     /* 0x096E */ s16 prevVertex0Y;
-    /* 0x0970 */ s32 gaugeDrain;
-    // Position of the target slot the current step walks to, copied from the
-    // selected record by BattleActorResolveHits.
-    /* 0x0974 */ Vec4 moveGoalPosition;
+    /* 0x0970 */ s32 damage;
+    // Where the current hit landed, copied from the hit point or slot by
+    // BattleActorResolveHits; the actor is pushed away from it.
+    /* 0x0974 */ Vec4 hitPosition;
     /* 0x0984 */ u8 unk984[0x14];
     // The part animation's current frame and its per-call step, handed to
     // BattleActorRunModelScript (misc4 BattleActorInitModelState).
@@ -343,9 +343,9 @@ typedef struct BattleActor {
     // The sound table BattleSetActorSoundTable picks by typeId; misc17 indexes it
     // with a byte index.
     /* 0x1664 */ u8* pSoundTable;
-    // Bumped by BattleActorResolveHits every time it commits a move for the actor; the
-    // round reset clears it (misc18 reads it as its moveCount).
-    /* 0x1668 */ u16 moveCount;
+    // Bumped by BattleActorResolveHits for every frame in which a hit lands on the actor;
+    // the round reset clears it (misc18 compares it with savedHitsTaken).
+    /* 0x1668 */ u16 hitsTaken;
 } BattleActor; // Size: 0x166A
 
 s32 BattleActorDeltaUnk15E8(BattleActor* pActor, BattleActor* pOther) {
@@ -557,16 +557,16 @@ s32 BattleActorResolveHits(BattleActor* pActor) {
             BattlePlayActorSoundPair((u8*)pActor, 0xC, &hitPos, 1);
         }
         stateTimer = pActor->stateTimer;
-        reentryTimer = pActor->moveReentryTimer;
+        reentryTimer = pActor->knockbackReentryTimer;
         pActor->stateTimer = (stateTimer += amount * 2 / 3);
-        pActor->moveReentryTimer = (reentryTimer += amount * 2 / 3);
+        pActor->knockbackReentryTimer = (reentryTimer += amount * 2 / 3);
         pActor->effectPosition = hitPos;
         if (amount) {
             hitCount++;
         }
         g_BattleEffectPos = hitPos;
         g_BattleEffectEntryCount = 0x10;
-        pActor->moveEndTimer = amount / 3 + 12;
+        pActor->hitReactionTimer = amount / 3 + 12;
         damage = amount;
         bestHitPos = hitPos;
         pShot->active = 0;
@@ -613,7 +613,7 @@ s32 BattleActorResolveHits(BattleActor* pActor) {
             pActor->lightAlpha = 0xC0;
             pActor->stateFlags |= 0x20;
         } else {
-            BattlePlayActorSoundPair((u8*)pActor, *(s16*)pHitSlot->unk40, &hitPos, 1);
+            BattlePlayActorSoundPair((u8*)pActor, *(s16*)pHitSlot->soundId, &hitPos, 1);
             BattleEffectAddSlotFromVector(&hitPos, 0);
             g_BattleEffectPos = hitPos;
             g_BattleEffectEntryCount = 0x10;
@@ -621,9 +621,9 @@ s32 BattleActorResolveHits(BattleActor* pActor) {
             pActor->stateFlags &= ~0x20;
             amount = pHitSlot->slotFlags.byte.gaugePercent;
         }
-        pActor->moveEndTimer = amount;
+        pActor->hitReactionTimer = amount;
         pActor->stateTimer += amount * 6 / 5;
-        pActor->moveReentryTimer += amount * 6 / 5;
+        pActor->knockbackReentryTimer += amount * 6 / 5;
         pActor->effectPosition = hitPos;
         if (amount) {
             hitCount++;
@@ -637,12 +637,12 @@ s32 BattleActorResolveHits(BattleActor* pActor) {
         break;
     }
     if (hitCount) {
-        pActor->movePhase = hitType + 1;
-        pActor->gaugeDrain = damage;
-        pActor->moveGoalPosition = bestHitPos;
-        pActor->moveCount++;
+        pActor->hitType = hitType + 1;
+        pActor->damage = damage;
+        pActor->hitPosition = bestHitPos;
+        pActor->hitsTaken++;
     } else {
-        pActor->movePhase = 0;
+        pActor->hitType = 0;
     }
     return 0;
 }
@@ -720,13 +720,13 @@ void BattleActorBeginFrame(BattleActor* p) {
     BattleActionData* pActionData;
 
     p->stepDistance = 0;
-    p->movePhase = 0;
+    p->hitType = 0;
     if (BattleGetScreenMode() != 7) {
-        ((ActorFlagBits*)&p->flags)->unk15 = 0;
-        ((ActorFlagBits*)&p->flags)->unk1 = 0;
+        ((ActorFlagBits*)&p->flags)->dashing = 0;
+        ((ActorFlagBits*)&p->flags)->guardInput = 0;
     }
     p->moveSpeed = p->moveSpeedBase * g_BattleMotionSpeedScale >> 8;
-    ((ActorFlagBits*)&p->flags)->unk19 = 0;
+    ((ActorFlagBits*)&p->flags)->raisingDust = 0;
     if (!(p->flags & BATTLE_ACTOR_FLAG_PLAYER2)) {
         BattleSetTextCursor(0x28, 0x28);
     } else {
@@ -1084,17 +1084,17 @@ s32 BattleUpdateActorStatus(BattleActor* p) {
     } else {
         ((ActorFlagBits*)&p->flags)->modelChange = 0;
     }
-    if (p->moveReentryTimer != 0) {
-        p->moveReentryTimer--;
+    if (p->knockbackReentryTimer != 0) {
+        p->knockbackReentryTimer--;
     }
     if (p->actionWaitTimer != 0) {
         p->actionWaitTimer--;
     }
-    if (p->moveEndTimer != 0) {
-        p->moveEndTimer--;
+    if (p->hitReactionTimer != 0) {
+        p->hitReactionTimer--;
     } else {
-        p->moveFrameCount = 0;
-        ((ActorFlagBits*)&p->flags)->moveDir = BATTLE_ACTOR_MOVE_DIR_STOP >> 20;
+        p->hitReactionFrames = 0;
+        ((ActorFlagBits*)&p->flags)->hitDir = BATTLE_ACTOR_HIT_DIR_STOP >> 20;
     }
     if (p->actionPhaseTimer != 0) {
         p->actionPhase = 4;
@@ -1102,8 +1102,8 @@ s32 BattleUpdateActorStatus(BattleActor* p) {
     } else if (p->actionPhase == 4) {
         p->actionPhase = 0;
     }
-    if (p->moveTimer != 0) {
-        p->moveTimer--;
+    if (p->knockbackTimer != 0) {
+        p->knockbackTimer--;
     }
     if (p->gaugePoints != 0) {
         if (p->state & 1) {
@@ -1126,7 +1126,7 @@ s32 BattleUpdateActorStatus(BattleActor* p) {
         }
     }
     if (p->state == 4) {
-        if (p->moveTimer == 0) {
+        if (p->knockbackTimer == 0) {
             p->state = 0;
             p->actionPhase = 0;
         }
@@ -1140,27 +1140,27 @@ s32 BattleUpdateActorStatus(BattleActor* p) {
             p->state &= ~1;
         }
     }
-    if (((ActorFlagBits*)&p->flags)->unk11) {
+    if (((ActorFlagBits*)&p->flags)->animFinished) {
         switch (p->savedModelIndex) {
         case 9:
-            if (p->moveTimer == 0) {
-                ((ActorFlagBits*)&p->flags)->unk10 = 1;
+            if (p->knockbackTimer == 0) {
+                ((ActorFlagBits*)&p->flags)->releaseAnim = 1;
             }
             break;
         case 0xF:
             if (p->actionPhase != 4) {
-                ((ActorFlagBits*)&p->flags)->unk10 = 1;
+                ((ActorFlagBits*)&p->flags)->releaseAnim = 1;
             }
             break;
         case 2:
             if (p->state & 2) {
-                ((ActorFlagBits*)&p->flags)->unk10 = 1;
+                ((ActorFlagBits*)&p->flags)->releaseAnim = 1;
             }
             break;
         }
     }
     p->gaugeValue -= p->gaugeLevel;
-    p->gaugeValue -= p->gaugeDrain;
+    p->gaugeValue -= p->damage;
     if (p->gaugeLevel != 0) {
         if (p->soundTimer == 0) {
             if (BattleGetScreenMode() != 4) {
@@ -1188,14 +1188,14 @@ s32 BattleUpdateActorStatus(BattleActor* p) {
         p->flashTimer = 0xF0;
     }
     p->gaugeLevel = 0;
-    p->gaugeDrain = 0;
-    if (g_BattleMode != 4 && p->gaugeValue == 0 && g_BattleMode != 6 && !((ActorFlagBits*)&p->flags)->unk23) {
+    p->damage = 0;
+    if (g_BattleMode != 4 && p->gaugeValue == 0 && g_BattleMode != 6 && !((ActorFlagBits*)&p->flags)->knockedOut) {
         p->modelIndex = 0xD;
         p->prevPartIndex = BATTLE_PART_INDEX_NONE;
         ((ActorFlagBits*)&p->flags)->modelChange = 1;
         p->state = 5;
         p->actionPhase = 0;
-        ((ActorFlagBits*)&p->flags)->unk10 = 1;
+        ((ActorFlagBits*)&p->flags)->releaseAnim = 1;
         p->vy -= 0x50;
         if (p->flags & 0x8000000) {
             p->pushVx -= rcos(g_BattleFacingAngle) >> 9;
@@ -1204,9 +1204,9 @@ s32 BattleUpdateActorStatus(BattleActor* p) {
             p->pushVx += rcos(g_BattleFacingAngle) >> 9;
             p->pushVz += rsin(g_BattleFacingAngle) >> 9;
         }
-        ((ActorFlagBits*)&p->flags)->unk23 = 1;
+        ((ActorFlagBits*)&p->flags)->knockedOut = 1;
         BattleUpdateControllerActuator(p, 0x14);
-        p->movePhase = 0;
+        p->hitType = 0;
     }
     return;
 }
@@ -1234,8 +1234,8 @@ void BattleActorBeginKnockback(BattleActor* p, s32 angle, s32 shift, s32 lift) {
     p->flags |= BATTLE_ACTOR_FLAG_MODEL_CHANGE;
     p->modelIndex = 8;
     p->prevPartIndex = BATTLE_PART_INDEX_NONE;
-    p->moveTimer = 0x3C;
-    p->moveReentryTimer = 0x28;
+    p->knockbackTimer = 0x3C;
+    p->knockbackReentryTimer = 0x28;
     p->stateTimer = 0x28;
     p->state = 4;
     p->actionPhase = 0;
@@ -1287,8 +1287,8 @@ short BattleActorUpdateHitReaction(BattleActor* p) {
     u32 flags;
 
     rumbleDuration = 4;
-    p->moveFrameCount++;
-    if (p->moveTimer != 0) {
+    p->hitReactionFrames++;
+    if (p->knockbackTimer != 0) {
         if (p->modelIndex == 9) {
             p->modelIndex = 0xC;
             p->prevPartIndex = BATTLE_PART_INDEX_NONE;
@@ -1302,35 +1302,35 @@ short BattleActorUpdateHitReaction(BattleActor* p) {
             goto done;
         }
         midHeight = (p->baseVertexPos.y - p->centerPosition.y) * 2 / 3 + p->centerPosition.y;
-        if (p->moveGoalPosition.y < midHeight) {
-            if ((flags & BATTLE_ACTOR_MOVE_DIR_MASK) == BATTLE_ACTOR_MOVE_DIR_DOWN) {
+        if (p->hitPosition.y < midHeight) {
+            if ((flags & BATTLE_ACTOR_HIT_DIR_MASK) == BATTLE_ACTOR_HIT_DIR_DOWN) {
                 p->modelIndex = 7;
                 p->prevPartIndex = BATTLE_PART_INDEX_NONE;
-                p->flags = (p->flags | BATTLE_ACTOR_FLAG_MODEL_CHANGE) & ~BATTLE_ACTOR_MOVE_DIR_MASK;
+                p->flags = (p->flags | BATTLE_ACTOR_FLAG_MODEL_CHANGE) & ~BATTLE_ACTOR_HIT_DIR_MASK;
             } else {
                 p->modelIndex = 6;
                 p->prevPartIndex = BATTLE_PART_INDEX_NONE;
-                p->flags = ((p->flags | BATTLE_ACTOR_FLAG_MODEL_CHANGE) & ~BATTLE_ACTOR_MOVE_DIR_MASK) | BATTLE_ACTOR_MOVE_DIR_DOWN;
+                p->flags = ((p->flags | BATTLE_ACTOR_FLAG_MODEL_CHANGE) & ~BATTLE_ACTOR_HIT_DIR_MASK) | BATTLE_ACTOR_HIT_DIR_DOWN;
             }
         } else {
-            if ((flags & BATTLE_ACTOR_MOVE_DIR_MASK) == BATTLE_ACTOR_MOVE_DIR_UP) {
+            if ((flags & BATTLE_ACTOR_HIT_DIR_MASK) == BATTLE_ACTOR_HIT_DIR_UP) {
                 p->modelIndex = 7;
                 p->prevPartIndex = BATTLE_PART_INDEX_NONE;
-                p->flags = (p->flags | BATTLE_ACTOR_FLAG_MODEL_CHANGE) & ~BATTLE_ACTOR_MOVE_DIR_MASK;
+                p->flags = (p->flags | BATTLE_ACTOR_FLAG_MODEL_CHANGE) & ~BATTLE_ACTOR_HIT_DIR_MASK;
             } else {
                 p->modelIndex = 5;
                 p->prevPartIndex = BATTLE_PART_INDEX_NONE;
-                p->flags = ((p->flags | BATTLE_ACTOR_FLAG_MODEL_CHANGE) & ~BATTLE_ACTOR_MOVE_DIR_MASK) | BATTLE_ACTOR_MOVE_DIR_UP;
+                p->flags = ((p->flags | BATTLE_ACTOR_FLAG_MODEL_CHANGE) & ~BATTLE_ACTOR_HIT_DIR_MASK) | BATTLE_ACTOR_HIT_DIR_UP;
             }
         }
     }
-    pushAngle = ratan2(p->position.x - p->moveGoalPosition.x, p->position.z - p->moveGoalPosition.z);
+    pushAngle = ratan2(p->position.x - p->hitPosition.x, p->position.z - p->hitPosition.z);
     targetDistance = BattleVectorDistance2D(&p->position, p->pTarget);
-    if (targetDistance < BattleVectorDistance2D(&p->moveGoalPosition, p->pTarget)) {
+    if (targetDistance < BattleVectorDistance2D(&p->hitPosition, p->pTarget)) {
         pushAngle += BATTLE_ANGLE_HALF_TURN;
     }
     hasLift = 1;
-    switch ((p->movePhase - 1) & 7) {
+    switch ((p->hitType - 1) & 7) {
     case 2:
         p->modelIndex = 6;
         p->prevPartIndex = BATTLE_PART_INDEX_NONE;
@@ -1344,11 +1344,11 @@ short BattleActorUpdateHitReaction(BattleActor* p) {
         hasLift = 0;
         /* fallthrough */
     default:
-        if (p->moveReentryTimer >= 0x26 || p->moveFrameCount >= 4) {
+        if (p->knockbackReentryTimer >= 0x26 || p->hitReactionFrames >= 4) {
             BattleActorBeginKnockback(p, pushAngle, 0xA, 0xA0);
             rumbleDuration = 0xF;
             p->stateTimer = 0;
-            p->moveReentryTimer = 0;
+            p->knockbackReentryTimer = 0;
         } else {
             BattleActorApplyImpulse(p, pushAngle, 0xA, -hasLift & 0x1E);
         }
@@ -1370,7 +1370,7 @@ u8* BattleActorSelectActionEntry(BattleActor* p, s32 isTriangle) {
     return p->pActionEntries + p->actionIndex * 4;
 }
 
-void BattleActorStartGroundTrail(BattleActor* p) {
+void BattleActorStartRaisingDust(BattleActor* p) {
     p->flags |= 0x80000;
 }
 
@@ -1388,7 +1388,7 @@ void BattleUpdateActorState(BattleActor* p) {
     if (p->state == 5) {
         return;
     }
-    if (p->movePhase != 0) {
+    if (p->hitType != 0) {
         BattleActorUpdateHitReaction(p);
         return;
     }
@@ -1397,11 +1397,11 @@ void BattleUpdateActorState(BattleActor* p) {
         BattleResetMessageQueue(p);
         return;
     }
-    ((ActorFlagBits*)&p->flags)->unk0 = 0;
+    ((ActorFlagBits*)&p->flags)->actionStarted = 0;
     if (p->actionWaitTimer != 0) {
         BattleResetMessageQueue(p);
     }
-    if (((ActorFlagBits*)&p->flags)->unk11) {
+    if (((ActorFlagBits*)&p->flags)->animFinished) {
         if (p->actionPhase != 4) {
             p->actionPhase = 0;
         }
@@ -1429,7 +1429,7 @@ void BattleUpdateActorState(BattleActor* p) {
                     if (pAction[1] != 0) {
                         lunge = 1;
                     }
-                    ((ActorFlagBits*)&p->flags)->unk0 = 1;
+                    ((ActorFlagBits*)&p->flags)->actionStarted = 1;
                     p->actionPhase = 2;
                     p->pActionEntry = pAction;
                     p->gaugePercent = p->pActionData->points[p->actionIndex] * p->pActionData->scale / BATTLE_PERCENT_SCALE;
@@ -1455,11 +1455,11 @@ void BattleUpdateActorState(BattleActor* p) {
                 }
                 lunge = 1;
                 p->actionPhase = 2;
-                ((ActorFlagBits*)&p->flags)->unk0 = 1;
+                ((ActorFlagBits*)&p->flags)->actionStarted = 1;
             }
             break;
         case 4:
-            if (p->moveTimer != 0) {
+            if (p->knockbackTimer != 0) {
                 return;
             }
             if (!(p->state & 2)) {
@@ -1481,18 +1481,18 @@ void BattleUpdateActorState(BattleActor* p) {
         }
     }
     p->animSpeedBonus = 0;
-    ((ActorFlagBits*)&p->flags)->unk2 = 0;
+    ((ActorFlagBits*)&p->flags)->guarding = 0;
     switch (p->state) {
     case 0:
         p->targetAngle = 0;
         switch (p->actionPhase) {
         case 0:
-            if (((ActorFlagBits*)&p->flags)->unk1) {
+            if (((ActorFlagBits*)&p->flags)->guardInput) {
                 p->modelIndex = 0x11;
-                if (((ActorFlagBits*)&p->flags)->unk3 == 2) {
-                    ((ActorFlagBits*)&p->flags)->unk2 = 1;
+                if (((ActorFlagBits*)&p->flags)->guardFrames == 2) {
+                    ((ActorFlagBits*)&p->flags)->guarding = 1;
                 } else {
-                    ((ActorFlagBits*)&p->flags)->unk3++;
+                    ((ActorFlagBits*)&p->flags)->guardFrames++;
                 }
             } else {
                 p->modelIndex = 0;
@@ -1504,7 +1504,7 @@ void BattleUpdateActorState(BattleActor* p) {
             }
             break;
         case 4:
-            BattleActorStartGroundTrail(p);
+            BattleActorStartRaisingDust(p);
             break;
         }
         p->angleOffset = BattleStepAngleToward(p->angleOffset, p->targetAngle, BATTLE_ANGLE_STEP_PER_FRAME);
@@ -1521,12 +1521,12 @@ void BattleUpdateActorState(BattleActor* p) {
             }
             break;
         case 4:
-            BattleActorStartGroundTrail(p);
+            BattleActorStartRaisingDust(p);
             break;
         }
         p->angleOffset = BattleStepAngleToward(p->angleOffset, p->targetAngle, BATTLE_ANGLE_STEP_PER_FRAME);
         if ((p->flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) == 0x20000000 && !(p->typeFlags & 2)) {
-            ((ActorFlagBits*)&p->flags)->unk15 = 0;
+            ((ActorFlagBits*)&p->flags)->dashing = 0;
         }
         break;
     case 2:
@@ -1556,7 +1556,7 @@ void BattleUpdateActorState(BattleActor* p) {
                 p->stepDistance *= 2;
                 p->animSpeedBonus *= 2;
             } else {
-                ((ActorFlagBits*)&p->flags)->unk15 = 0;
+                ((ActorFlagBits*)&p->flags)->dashing = 0;
                 p->stateFlags |= 0x40;
             }
             if (g_BattleCameraLerpFrames >= 2) {
@@ -1565,7 +1565,7 @@ void BattleUpdateActorState(BattleActor* p) {
         }
     }
     if (p->state == 0 || (p->stateFlags & 0x40)) {
-        ((ActorFlagBits*)&p->flags)->unk15 = 0;
+        ((ActorFlagBits*)&p->flags)->dashing = 0;
     }
 }
 

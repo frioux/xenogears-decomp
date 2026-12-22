@@ -107,7 +107,7 @@ typedef struct BattleStateTag {
     /* 0x0B4 */ s16 gaugeValue;
     /* 0x0B6 */ s16 gaugePoints;
     /* 0x0B8 */ u8 unkB8[0x4];
-    /* 0x0BC */ u16 unkBC;
+    /* 0x0BC */ u16 gaugeMax;
     /* 0x0BE */ u8 unkBE[0x10];
     // Offset added to every facing this actor computes; cleared when a script
     // turn opcode takes the facing over.
@@ -115,9 +115,9 @@ typedef struct BattleStateTag {
     /* 0x0D0 */ u32 flags;
     /* 0x0D4 */ u8 unkD4[0x4];
     // The record the script's two gauge opcodes mirror into.
-    /* 0x0D8 */ struct BattleStateTag* unkD8;
+    /* 0x0D8 */ struct BattleStateTag* pTarget;
     /* 0x0DC */ u8 unkDC[0xC];
-    /* 0x0E8 */ s32 unkE8;
+    /* 0x0E8 */ s32 stateTimer;
 } BattleState; // Size: 0xEC
 
 extern BattleState g_BattleActor0;
@@ -594,15 +594,15 @@ int BattleRunScript(void) {
             return;
         case 28:
             if (((u8*)g_BattleScriptCursor)[BATTLE_SCRIPT_OPERAND0] != 0) {
-                pActor->unkD8->gaugeValue = pActor->unkD8->unkBC;
+                pActor->pTarget->gaugeValue = pActor->pTarget->gaugeMax;
             } else {
-                pActor->gaugeValue = pActor->unkBC;
+                pActor->gaugeValue = pActor->gaugeMax;
             }
             g_BattleScriptCursor += 2;
             break;
         case 29:
             if (((u8*)g_BattleScriptCursor)[BATTLE_SCRIPT_OPERAND0] != 0) {
-                pActor->unkD8->gaugeValue = 1;
+                pActor->pTarget->gaugeValue = 1;
             } else {
                 pActor->gaugeValue = 1;
             }
@@ -1037,8 +1037,8 @@ void BattleStartEvent(void) {
     g_BattleEffectCells[0].frames = 1;
     g_BattleEffectCells[1].frames = 1;
     g_BattleEffectCells[2].frames = 1;
-    g_BattleActor0.unkE8 = 0;
-    g_BattleActor1.unkE8 = 0;
+    g_BattleActor0.stateTimer = 0;
+    g_BattleActor1.stateTimer = 0;
 }
 
 typedef struct {

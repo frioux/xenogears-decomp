@@ -18,9 +18,9 @@
 // Node of a singly linked list hung off a 0x98+ byte owner.
 typedef struct BattleListNode {
     /* 0x00 */ u8 unk0[0x8C];
-    /* 0x8C */ struct BattleListNode* pList;
-    /* 0x90 */ struct BattleListNode* pNext;
-    /* 0x94 */ struct BattleListNode* pHead;
+    /* 0x8C */ struct BattleListNode* pParent;
+    /* 0x90 */ struct BattleListNode* pNextSibling;
+    /* 0x94 */ struct BattleListNode* pFirstChild;
 } BattleListNode;
 
 // Record pData in BattleMisc12Owner points at: the matrix BattleBuildScaledMatrixFromVectors fills.
@@ -32,7 +32,7 @@ typedef struct {
 // Owner struct whose field 4 holds the pointer to that record.
 typedef struct {
     /* 0x0 */ u32 unk0;
-    /* 0x4 */ BattleMisc12Data* pData;
+    /* 0x4 */ BattleMisc12Data* pCameraNode;
 } BattleMisc12Owner; // Size: 0x8
 
 // 0x10-byte GPU tile packet: tag word (with its length byte), the primitive
@@ -83,7 +83,7 @@ typedef struct {
 typedef struct {
     /* 0x00 */ s32 unk0;
     /* 0x04 */ u_long* pOt[2];     // ordering table, one per draw buffer
-    /* 0x0C */ u_long* pPrim[2];   // prim area, one per draw buffer
+    /* 0x0C */ u_long* pOtLast[2];   // prim area, one per draw buffer
     /* 0x14 */ s16 count;          // ordering table length in words
     /* 0x16 */ u8 flags;
     /* 0x17 */ u8 depthShift;
@@ -96,7 +96,7 @@ typedef struct {
 } BattleSprite; // Size: 0x68
 
 // The 0x9C-byte object BattleCreateObject allocates and BattleResetObject clears;
-// src/battling/main/misc14.c declares the same record as Misc14ModelNode, and the
+// src/battling/main/misc14.c declares the same record, and the
 // links at 0x8C are the ones BattleAppendListEntry walks.
 typedef struct {
     /* 0x00 */ u32 state;
@@ -108,11 +108,11 @@ typedef struct {
     /* 0x44 */ SVECTOR rotation;
     /* 0x4C */ MATRIX rotMatrix;
     /* 0x6C */ MATRIX matrix;
-    /* 0x8C */ BattleListNode* pList;
-    /* 0x90 */ BattleListNode* pNext;
-    /* 0x94 */ BattleListNode* pHead;
+    /* 0x8C */ BattleListNode* pParent;
+    /* 0x90 */ BattleListNode* pNextSibling;
+    /* 0x94 */ BattleListNode* pFirstChild;
     /* 0x98 */ u32 unk98;
-} BattleMisc12Obj; // Size: 0x9C
+} BattleModelNode; // Size: 0x9C
 
 // g_BattleOptionFlags split the way BattleApplyOptionWord decodes it: a 4-bit mode
 // word (which it compares against 1), the two vibration bits, the match count and
@@ -169,7 +169,7 @@ extern void BattleAppendExtraQueueEntry(void);
 extern s32 BattleEnableExtraEntryIfAllSlotBitsSet(void);
 extern void BattleConfigureScreenDisplays(s32, s32);
 extern void BattleInitDrawEnvs(s32, s32);
-extern BattleMisc12Obj* BattleResetObject(BattleMisc12Obj* p);
+extern BattleModelNode* BattleResetObject(BattleModelNode* p);
 extern void ModelSetScreenSize(s32, s32);
 extern void BattleSetScaleMatrix(s32, s32);
 extern void BattleBuildScaledMatrixFromVectors(MATRIX*, SVECTOR*, SVECTOR*, SVECTOR*);
@@ -300,15 +300,15 @@ void BattleSetCameraLookAt(BattleMisc12Owner* pOwner, VECTOR* pEye, VECTOR* pTar
     target.vz = 0;
     target.vx = 0;
     target.vy = 0;
-    BattleBuildScaledMatrixFromVectors(&pOwner->pData->matrix, &eye, &target, &up);
+    BattleBuildScaledMatrixFromVectors(&pOwner->pCameraNode->matrix, &eye, &target, &up);
 }
 /*@@*/
 
-BattleMisc12Obj* BattleResetObject(BattleMisc12Obj* pObj) {
+BattleModelNode* BattleResetObject(BattleModelNode* pObj) {
     pObj->state = 0;
-    pObj->pList = 0;
-    pObj->pHead = 0;
-    pObj->pNext = 0;
+    pObj->pParent = 0;
+    pObj->pFirstChild = 0;
+    pObj->pNextSibling = 0;
     pObj->pUpdate = 0;
     pObj->pData = 0;
     pObj->position.vz = 0;
@@ -330,7 +330,7 @@ void BattleCreateObject(void) {
     void* pObj;
 
     HeapSetCurrentContentType(8);
-    pObj = HeapAlloc(sizeof(BattleMisc12Obj), 0);
+    pObj = HeapAlloc(sizeof(BattleModelNode), 0);
     BattleResetObject(pObj);
 }
 
@@ -338,17 +338,17 @@ void BattleAppendListEntry(BattleListNode* pList, BattleListNode* pNode) {
     BattleListNode* pFirst;
     BattleListNode* pCur;
 
-    pNode->pList = pList;
-    pFirst = pList->pHead;
+    pNode->pParent = pList;
+    pFirst = pList->pFirstChild;
     if (pFirst == 0) {
-        pList->pHead = pNode;
+        pList->pFirstChild = pNode;
         return;
     }
     pCur = pFirst;
-    while (pCur->pNext != 0) {
-        pCur = pCur->pNext;
+    while (pCur->pNextSibling != 0) {
+        pCur = pCur->pNextSibling;
     }
-    pCur->pNext = pNode;
+    pCur->pNextSibling = pNode;
 }
 
 void BattleRemoveListEntry(BattleListNode* pNode) {
@@ -359,25 +359,25 @@ void BattleRemoveListEntry(BattleListNode* pNode) {
     if (pNode == 0) {
         return;
     }
-    pList = pNode->pList;
+    pList = pNode->pParent;
     if (pList == 0) {
         return;
     }
-    pNode->pList = 0;
-    pPrev = pList->pHead;
+    pNode->pParent = 0;
+    pPrev = pList->pFirstChild;
     if (pPrev == 0) {
         return;
     }
     if (pPrev == pNode) {
-        pList->pHead = pNode->pNext;
+        pList->pFirstChild = pNode->pNextSibling;
     } else {
         pCur = pPrev;
-        if (pCur->pNext != pNode) {
+        if (pCur->pNextSibling != pNode) {
             do {
-                pCur = pCur->pNext;
-            } while (pCur->pNext != pNode);
+                pCur = pCur->pNextSibling;
+            } while (pCur->pNextSibling != pNode);
         }
-        pCur->pNext = pNode->pNext;
+        pCur->pNextSibling = pNode->pNextSibling;
     }
-    pNode->pNext = 0;
+    pNode->pNextSibling = 0;
 }

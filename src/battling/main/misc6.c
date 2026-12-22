@@ -93,13 +93,13 @@ typedef struct {
     /* 0x06 */ u8 unk6[0x1A];
 } BattleFilterEntry; // Size: 0x20
 
-// 0xC-byte record whose address BattleBuildEntryList queues into g_BattleEntries.
+// 0xC-byte record of one fighter; BattleBuildEntryList queues their addresses into g_BattleEntries.
 typedef struct {
     /* 0x00 */ u8 unk0[0xC];
-} BattleQueueRecord; // Size: 0xC
+} BattleFighterRecord; // Size: 0xC
 
 extern BattleFilterEntry* g_BattleFighterActionRows;
-extern BattleQueueRecord g_BattleQueueRecords[];
+extern BattleFighterRecord g_BattleFighterRecords[];
 extern s32** g_BattleEntries;
 extern s32 g_BattleEntryCount;
 
@@ -747,13 +747,13 @@ void BattleSetMarkedTextColor(s32 highlighted) {
 void BattleBuildEntryList(s32 filterByProgress) {
     s32 i;
     s32 progress;
-    BattleQueueRecord* pRecord;
+    BattleFighterRecord* pRecord;
 
     progress = g_GameState.fieldScriptMemory[0];
     g_BattleEntries = HeapAlloc(0xC4, 1);
     g_BattleEntryCount = 0;
     for (i = 0; i < 0x31; i++) {
-        pRecord = &g_BattleQueueRecords[i];
+        pRecord = &g_BattleFighterRecords[i];
         if (filterByProgress == 0 || g_BattleFighterActionRows[i].requiredProgress <= progress) {
             g_BattleEntries[g_BattleEntryCount++] = (s32*)pRecord;
         }

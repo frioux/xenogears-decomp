@@ -161,12 +161,12 @@ extern u8 g_BattleGaugeFill1;
 // far it is filled and how faded it is.
 typedef struct {
     /* 0x000 */ u8 unk000[0xB6];
-    /* 0x0B6 */ u16 position;
+    /* 0x0B6 */ u16 gaugePoints;
     /* 0x0B8 */ u8 unk0B8[0x9];
-    /* 0x0C1 */ u8 barLength;
-    /* 0x0C2 */ u8 fade;
+    /* 0x0C1 */ u8 prevGaugeWidth;
+    /* 0x0C2 */ u8 flashTimer;
     /* 0x0C3 */ u8 unk0C3[0x2F];
-    /* 0x0F2 */ s16 segments;
+    /* 0x0F2 */ s16 downCount;
 } BattlingGaugeState; // Size: 0xF4
 
 extern s32 BattleSetGaugeBarPrimColor(BattlingGaugeState *pState, POLY_F4 *pPrim);
@@ -183,7 +183,7 @@ void BattleQueueGaugePrims(BattlingGaugeState *pState0, BattlingGaugeState *pSta
 
     pEnv = &g_BattleDrawEnvPair[g_BattleDrawBufferIndex];
 
-    i = pState0->segments;
+    i = pState0->downCount;
     if (i > 0) {
         AddPrim(g_BattleRootOrderingTable, &pEnv->gauge[0]);
     }
@@ -194,7 +194,7 @@ void BattleQueueGaugePrims(BattlingGaugeState *pState0, BattlingGaugeState *pSta
         AddPrim(g_BattleRootOrderingTable, &pEnv->gauge[2]);
     }
 
-    i = pState1->segments;
+    i = pState1->downCount;
     if (i > 0) {
         AddPrim(g_BattleRootOrderingTable, &pEnv->gauge[3]);
     }
@@ -230,22 +230,22 @@ void BattleQueueGaugePrims(BattlingGaugeState *pState0, BattlingGaugeState *pSta
     BattleQueueGaugeBarPrims(g_BattleRootOrderingTable, &pEnv->barPrim[0], g_BattleGaugeFill0, 0);
     BattleQueueGaugeBarPrims(g_BattleRootOrderingTable, &pEnv->barPrim[3], g_BattleGaugeFill1, 1);
 
-    i = ((s16)pState0->position) >> 6;
+    i = ((s16)pState0->gaugePoints) >> 6;
     pBarQuad = &g_BattleHudQuads[g_BattleDrawBufferIndex + 12];
     pBarQuad->r0 = (i >= 0x39) ? (g_SpuChannelMask << 3) : 0xFF;
     pBarQuad->y0 = pBarQuad->y1 = 0x60 - i;
     pBarQuad->v0 = pBarQuad->v1 = g_BattleBarTexV - (i - 0x40);
 
-    i = ((s16)pState1->position) >> 6;
+    i = ((s16)pState1->gaugePoints) >> 6;
     pBarQuad = g_BattleGaugeBarPacket1 + g_BattleDrawBufferIndex;
     pBarQuad->r0 = (i >= 0x39) ? (g_SpuChannelMask << 3) : 0xFF;
     pBarQuad->y0 = pBarQuad->y1 = 0x60 - i;
     pBarQuad->v0 = pBarQuad->v1 = g_BattleBarTexV - (i - 0x40);
 
-    if (pState0->fade != 0) {
-        fade = 0x100 - pState0->fade;
+    if (pState0->flashTimer != 0) {
+        fade = 0x100 - pState0->flashTimer;
         for (i = 0; i < 3; i++) {
-            u8 fadeByte = pState0->fade;
+            u8 fadeByte = pState0->flashTimer;
             bright = (fade * 3) >> 3;
             barBright = bright;
             half = fade >> 1;
@@ -253,13 +253,13 @@ void BattleQueueGaugePrims(BattlingGaugeState *pState0, BattlingGaugeState *pSta
             pEnv->barBack[i].b0 = half;
             pEnv->barBack[i].r0 = bright + ((fadeByte * 0xFF) >> 8);
         }
-        BattleQueueGaugeBarPrims(g_BattleRootOrderingTable, &pEnv->barBack[0], pState0->barLength, 0);
+        BattleQueueGaugeBarPrims(g_BattleRootOrderingTable, &pEnv->barBack[0], pState0->prevGaugeWidth, 0);
     }
 
-    if (pState1->fade != 0) {
-        fade = 0x100 - pState1->fade;
+    if (pState1->flashTimer != 0) {
+        fade = 0x100 - pState1->flashTimer;
         for (i = 3; i < 6; i++) {
-            u8 fadeByte = pState1->fade;
+            u8 fadeByte = pState1->flashTimer;
             bright = (fade * 3) >> 3;
             barBright = bright;
             half = fade >> 1;
@@ -267,7 +267,7 @@ void BattleQueueGaugePrims(BattlingGaugeState *pState0, BattlingGaugeState *pSta
             pEnv->barBack[i].b0 = half;
             pEnv->barBack[i].r0 = bright + ((fadeByte * 0xFF) >> 8);
         }
-        BattleQueueGaugeBarPrims(g_BattleRootOrderingTable, &pEnv->barBack[3], pState1->barLength, 1);
+        BattleQueueGaugeBarPrims(g_BattleRootOrderingTable, &pEnv->barBack[3], pState1->prevGaugeWidth, 1);
     }
 
     for (i = 0; i < 6; i++) {
@@ -376,7 +376,7 @@ typedef struct {
     /* 0x38 */ u_long *pQuadTim;
     /* 0x3C */ u_long *unk3C[3];
     /* 0x48 */ u_long *pSpanTim[4];
-    /* 0x58 */ u_long *unk58[6];
+    /* 0x58 */ u_long *pHudTim[6];
     /* 0x70 */ u_long *pTim[9];
 } BattlingTextureArchive; // Size: 0x94
 

@@ -40,11 +40,11 @@ typedef struct {
     /* 0x10 */ BattleQuad prevPos;
     /* 0x20 */ BattleQuad endPos;
     /* 0x30 */ BattleQuad prevEndPos;
-    /* 0x40 */ u8 unk40[0x3];
+    /* 0x40 */ u8 soundId[0x3];
     /* 0x43 */ u8 partIndex;
     /* 0x44 */ BattleSlotFlags slotFlags;
-    /* 0x48 */ u8 unk48;
-    /* 0x4C */ s32 unk4C;
+    /* 0x48 */ u8 updatedFrame;
+    /* 0x4C */ s32 key;
     /* 0x50 */ s32 pActionEntry;
 } BattleActorSlot; // Size: 0x54
 
@@ -146,7 +146,7 @@ struct Actor {
     /* 0x008 */ s32 z;
     /* 0x00C */ u8 pad0C[0x40];
     /* 0x04C */ u8 partIndex;
-    /* 0x04D */ u8 unk4D;
+    /* 0x04D */ u8 pad4D;
     /* 0x04E */ u8 prevPartIndex;
     /* 0x04F */ u8 animSpeed;
     /* 0x050 */ s16 lastFrame;
@@ -165,7 +165,7 @@ struct Actor {
     /* 0x0B8 */ u8 padB8[0x2];
     /* 0x0BA */ s16 gaugeLevel;
     /* 0x0BC */ s16 gaugeMax;
-    /* 0x0BE */ s16 unkBE;
+    /* 0x0BE */ s16 breakThresholdOffset;
     /* 0x0C0 */ u8 padC0[0x10];
     /* 0x0D0 */ u32 flags;
     /* 0x0D4 */ u8 padD4[0x4];
@@ -202,14 +202,14 @@ struct Actor {
     /* 0x15F0 */ u8 pad15F0[0x2];
     /* 0x15F2 */ s16 speedScale;
     /* 0x15F4 */ u8 pad15F4[0xC];
-    /* 0x1600 */ u8 *unk1600;
+    /* 0x1600 */ u8 *pActionData;
     /* 0x1604 */ u8 pad1604[0x50];
     /* 0x1654 */ s32 gaugeLevelsMode1;
     /* 0x1658 */ s32 gaugeLevelsMode2;
 }; // Size: unknown
 
 /* The 0x60-entry effect context allocated by BattleEffectInitContext. The
-   same record src/battling/main/misc16.c declares as Misc16Work. */
+   same record src/battling/main/misc16.c declares in full. */
 typedef struct {
     /* 0x00 */ s16 gravity;
     /* 0x02 */ u8 pad02[0x12];
@@ -725,14 +725,14 @@ void BattleActorProcessScriptAttack(Actor *pActor, u8 *pEntry, s32 active) {
         return;
     }
     if (pEntry[1] == 0x20) {
-        if ((BattleAccumulateGaugePoints(pActor, pActor->unkBE, 1) != 0 && BattleGetScreenMode() != 4) ||
+        if ((BattleAccumulateGaugePoints(pActor, pActor->breakThresholdOffset, 1) != 0 && BattleGetScreenMode() != 4) ||
             (BattleGetScreenMode() == 4 && (pActor->pAnimData->flags & 0x8000) != 0)) {
             if (single == 0) {
                 posA.vx = (posA.vx + posB.vx) / 2;
                 posA.vy = (posA.vy + posB.vy) / 2;
                 posA.vz = (posA.vz + posB.vz) / 2;
             }
-            BattleSpawnEffectSlot(&posA, 0, pActor, 0, pActor->unk1600[0x18], key);
+            BattleSpawnEffectSlot(&posA, 0, pActor, 0, pActor->pActionData[0x18], key);
             BattleResetMessageQueue(pActor);
             pActor->pState->flags |= 0x8000;
         } else {
@@ -742,7 +742,7 @@ void BattleActorProcessScriptAttack(Actor *pActor, u8 *pEntry, s32 active) {
         }
         g_BattleSlotGauges[BATTLE_ACTOR_SIDE(pActor)].frameStart = g_BattleSlotGauges[BATTLE_ACTOR_SIDE(pActor)].frameCurrent = pActor->frameAccum;
         g_BattleSlotGauges[BATTLE_ACTOR_SIDE(pActor)].value = g_BattleSlotGauges[BATTLE_ACTOR_SIDE(pActor)].prevValue = g_BattleGaugeHighlightValue;
-        g_BattleSlotGauges[BATTLE_ACTOR_SIDE(pActor)].percent = pActor->unk1600[0x18];
+        g_BattleSlotGauges[BATTLE_ACTOR_SIDE(pActor)].percent = pActor->pActionData[0x18];
         return;
     }
     if (g_BattleSlotGauges[BATTLE_ACTOR_SIDE(pActor)].prevValue != g_BattleSlotGauges[BATTLE_ACTOR_SIDE(pActor)].value) {
@@ -771,10 +771,10 @@ void BattleActorProcessScriptAttack(Actor *pActor, u8 *pEntry, s32 active) {
         found = 0;
         for (i = 0; i < 16; i++) {
             pSlot = &pActor->slots[i];
-            if (pSlot->slotFlags.byte.state == 1 && pSlot->unk4C == key && pSlot->unk48 != g_BattleFrameCounter) {
+            if (pSlot->slotFlags.byte.state == 1 && pSlot->key == key && pSlot->updatedFrame != g_BattleFrameCounter) {
                 BattleStoreSlotPositions(&posA, &posB, single, pEntry, pSlot, pEntry[2], pActor);
                 pSlot->slotFlags.flags &= ~1;
-                pSlot->unk48 = g_BattleFrameCounter;
+                pSlot->updatedFrame = g_BattleFrameCounter;
                 return;
             }
         }
@@ -783,9 +783,9 @@ void BattleActorProcessScriptAttack(Actor *pActor, u8 *pEntry, s32 active) {
                 pSlot = &pActor->slots[i];
                 if (pSlot->slotFlags.byte.state == 0) {
                     BattleStoreSlotPositions(&posA, &posB, single, pEntry, pSlot, pEntry[2], pActor);
-                    pSlot->unk4C = key;
+                    pSlot->key = key;
                     pSlot->slotFlags.flags |= 1;
-                    pSlot->unk48 = g_BattleFrameCounter;
+                    pSlot->updatedFrame = g_BattleFrameCounter;
                     return;
                 }
             }
