@@ -1151,7 +1151,11 @@ void BattleRenderActorValueDigits(s32 slot) {
     g_BattleDisplayState->valueSpritePrimStart[slot] = g_BattlePrimStartIndex;
 }
 
-// 96.52% / 1316 bytes vs retail 1312 (329 vs 328 insns). Residual: (1) retail loads 0xC00 once into s0 for both func_80025FA8 calls in case 1; ours rebuilds li t1,0xc00 per call, because loop.c hoists the constant out of the loop and it then gets no register (cc1 -dg: insn in the preheader, 'Spilling'). Wanted: natural source that keeps the set inside case 1 (e.g. the variable also being set elsewhere in the loop). (2) the prologue saves s5 before s7. Everything else is retail's.
+// PARKED 96.52% (1316 bytes / 329 insns, retail 1312 / 328), gcc 2.6.3. Retail loads 0xC00 once into
+// s0 inside case 1 for both func_80025FA8 calls; ours hoists the constant out of the loop and
+// rebuilds it per call. Lead: with the angle held in 'first' (set again in the same case) the size
+// and s0 become retail's, but the second call then gets count*2, so the real source keeps a variable
+// that is set twice in the loop yet still 0xC00 at both calls. Also the prologue saves s5 before s7.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80073538);
 #else
