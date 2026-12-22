@@ -49,10 +49,8 @@ extern MenuCardPrefix g_MenuCardPathPrefix1;
 /* Enumerate one memory card's save directory into records[]: the per-card index
    range is cleared to MENU_SLOT_NONE, the card's "buXX:" prefix is listed with
    firstfile/nextfile, and the record names are copied in.
-   The one-iteration do/while around the scan is load-bearing: without a label
-   between the scan and the cardSlotCounts store gcc gives the u_char parameter
-   $s1 and a0 * MENU_CARD_RECORD_COUNT $s2, and retail has that pair the other
-   way round (99.27% against 99.78%, retail's 368 bytes / 92 insns either way).
+   The retry loop always leaves on its first pass, but it has to be a loop: with a plain
+   `if` gcc swaps $s1 and $s2.
    The only remaining diff is a relocation: retail names D_801C50AC for prefix's
    s16, this reaches g_MenuCardPathPrefix0 + 4, the same address. */
 int MenuEnumerateCardSaveFiles(u_char a0) {
@@ -73,17 +71,16 @@ int MenuEnumerateCardSaveFiles(u_char a0) {
     } else {
         memcpy(&prefix, &g_MenuCardPathPrefix1, 6);
     }
-    if (--retry != 0) {
+    while (--retry != 0) {
         count = 0;
-        do {
-            if (firstfile((char*)&prefix, &dir) == &dir) {
-                do {
-                    strcpy(g_Menu->menuUnk2->records[a0 * MENU_CARD_RECORD_COUNT + count].ids, dir.name);
-                    count++;
-                } while (nextfile(&dir) == &dir);
-            }
-        } while (0);
+        if (firstfile((char*)&prefix, &dir) == &dir) {
+            do {
+                strcpy(g_Menu->menuUnk2->records[a0 * MENU_CARD_RECORD_COUNT + count].ids, dir.name);
+                count++;
+            } while (nextfile(&dir) == &dir);
+        }
         g_Menu->menuUnk2->cardSlotCounts[a0] = count;
+        break;
     }
     return count;
 }
