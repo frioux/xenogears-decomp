@@ -1406,25 +1406,25 @@ void FieldSetSpriteColorRGB(SpriteData* pSpriteData, u_char* pColor) {
 // The gear model record g_LibGearModels holds and the placement record
 // at +0x4, as far as FieldRenderActorSprites writes them.
 typedef struct {
-    /* 0x00 */ u8 unk0[0x56];
+    /* 0x00 */ u8 pad0[0x56];
     /* 0x56 */ u16 rotationY;
-    /* 0x58 */ u8 unk58[4];
+    /* 0x58 */ u8 pad58[4];
     /* 0x5C */ s32 x;
-    /* 0x60 */ u8 unk60[4];
+    /* 0x60 */ u8 pad60[4];
     /* 0x64 */ s32 z;
 } FieldGearPlacement;
 
 typedef struct {
-    /* 0x00 */ u32 unk0;
+    /* 0x00 */ u32 pMesh;
     /* 0x04 */ FieldGearPlacement* pPlacement;
-    /* 0x08 */ u8 unk8[0x14];
+    /* 0x08 */ u8 pad8[0x14];
     /* 0x1C */ s16 scale;
-    /* 0x1E */ u8 unk1E[0x16];
-    /* 0x34 */ u8 visible;
-    /* 0x35 */ u8 unk35[0x15];
+    /* 0x1E */ u8 pad1E[0x16];
+    /* 0x34 */ u8 doUpdate;
+    /* 0x35 */ u8 pad35[0x15];
     /* 0x4A */ u16 flags;
-    /* 0x4C */ u8 unk4C[0x14];
-    /* 0x60 */ s16 y;
+    /* 0x4C */ u8 pad4C[0x14];
+    /* 0x60 */ s16 groundY;
 } FieldGearModel;
 
 extern FieldGearModel* g_LibGearModels[];
@@ -1616,9 +1616,9 @@ void FieldRenderActorSprites(u_long* pOt, s32 renderContextIndex) {
                 g_LibGearModels[gearIndex]->flags |= 1;
             }
             if (!(status & 0x20)) {
-                g_LibGearModels[gearIndex]->visible = 1;
+                g_LibGearModels[gearIndex]->doUpdate = 1;
             } else {
-                g_LibGearModels[gearIndex]->visible = 0;
+                g_LibGearModels[gearIndex]->doUpdate = 0;
             }
             if (!(pData->flags & 0x20000)) {
                 g_LibGearModels[gearIndex]->pPlacement->rotationY = pData->rotation.vz + 0xC00;
@@ -1626,7 +1626,7 @@ void FieldRenderActorSprites(u_long* pOt, s32 renderContextIndex) {
                 pData->rotation.vy = pData->rotation.vz = g_LibGearModels[gearIndex]->pPlacement->rotationY - 0xC00;
             }
             g_LibGearModels[gearIndex]->scale = ((s16)pData->scaleX * g_FieldState.modelSlotScales[gearIndex]) >> 12;
-            g_LibGearModels[gearIndex]->y = pData->position.vy >> 16;
+            g_LibGearModels[gearIndex]->groundY = pData->position.vy >> 16;
             g_LibGearModels[gearIndex]->pPlacement->x = pData->position.vx >> 16;
             g_LibGearModels[gearIndex]->pPlacement->z = pData->position.vz >> 16;
             pData->flags &= ~0x200;
