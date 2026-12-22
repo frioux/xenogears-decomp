@@ -510,11 +510,11 @@ int WorldMapModeInitNop(void) {
 extern s32 g_WorldMapRotationMatrixValid;
 extern s16 g_WorldMapGridWrapFlags;
 
-extern void WorldMapBuildRotationMatrix(s32* p);
+extern void WorldMapBuildViewMatrixFromRotation(s32* p);
 extern void WorldMapBuildViewMatrix(s32* p);
 extern void WorldMapEmitSpriteTrailEntries(void);
 extern void WorldMapDrawSlotSprites(void);
-extern void WorldMapDrawGridTiles(void);
+extern void WorldMapDrawGridSprites(void);
 extern void WorldMapDrawShadows(void);
 extern void WorldMapDrawSpriteSets(void);
 extern void WorldMapUpdateGridOrigin(s32* p);
@@ -522,22 +522,22 @@ extern void WorldMapBuildTileIdGrid(s32* p);
 extern void WorldMapWaitForLoadSlotFree(void);
 extern void WorldMapClipGridCells(s32* p);
 extern void WorldMapDrawTerrain(u_long* pOt0, u_long* pOt1, s32* pState);
-extern void func_80086798(void);
+extern void WorldMapDrawClouds(void);
 extern void WorldMapDrawMinimap(void);
 
-s32 WorldMapUpdateFrameWithSlotProjection(void) {
+s32 WorldMapUpdateRoamingFrame(void) {
     s32* pState;
     s32 pad[2];
 
     if (g_WorldMapRotationMatrixValid == 0) {
-        WorldMapBuildRotationMatrix(&g_WorldMapPathFrame);
+        WorldMapBuildViewMatrixFromRotation(&g_WorldMapPathFrame);
     } else {
         WorldMapBuildViewMatrix(&g_WorldMapPathFrame);
     }
     WorldMapEmitSpriteTrailEntries();
     WorldMapDrawTrailEntries();
     WorldMapDrawSlotSprites();
-    WorldMapDrawGridTiles();
+    WorldMapDrawGridSprites();
     WorldMapDrawShadows();
     WorldMapDrawSpriteSets();
     WorldMapUpdateGridOrigin(&g_WorldMapScroll);
@@ -552,7 +552,7 @@ s32 WorldMapUpdateFrameWithSlotProjection(void) {
     g_WorldMapWaveAngle = g_WorldMapWaveAngle + WORLD_MAP_GRID_ANGLE_STEP;
     WorldMapDrawSky();
     WorldMapDrawBackdrop();
-    func_80086798();
+    WorldMapDrawClouds();
     if (g_GameState.hideTileLayer == 0) {
         WorldMapDrawMinimap();
     }
@@ -573,11 +573,11 @@ extern s32 g_WorldMapLevelIndex;
 extern s32 g_WorldMapWdsFileIndex;
 extern s32 g_WorldMapSoundBankFileIndex;
 extern s32 g_WorldMapMode7SoundBankFileIndex;
-extern s32 g_WorldMapGridImageFileIndex;
+extern s32 g_WorldMapTileCellFileIndex;
 extern s32 g_WorldMapBattleMusicFileIndex;
 extern s32 g_WorldMapTileRows;
 extern s32 g_WorldMapTileColumns;
-extern s32 g_WorldMapGridColumnImageFileIndex;
+extern s32 g_WorldMapTileCellColumnFileIndex;
 extern s32 g_WorldMapAreaMode;
 
 void WorldMapSetLevelFileIndices(s32 entryIndex, s32 scriptValue) {
@@ -608,8 +608,8 @@ void WorldMapSetLevelFileIndices(s32 entryIndex, s32 scriptValue) {
     g_WorldMapSedsBankFileIndex = pEntry->fileIndex + 6;
     g_WorldMapMode7SoundBankFileIndex = pEntry->fileIndex + 7;
     g_WorldMapBattleMusicFileIndex = pEntry->fileIndex + 8;
-    g_WorldMapGridImageFileIndex = pEntry->fileIndex + 9;
-    g_WorldMapGridColumnImageFileIndex = pEntry->fileIndex + 0xA;
+    g_WorldMapTileCellFileIndex = pEntry->fileIndex + 9;
+    g_WorldMapTileCellColumnFileIndex = pEntry->fileIndex + 0xA;
     g_WorldMapTileColumns = pEntry->tileColumns;
     g_WorldMapTileRows = pEntry->tileRows;
     g_WorldMapAreaMode = pEntry->areaMode;
@@ -755,7 +755,7 @@ extern s32 g_WorldMapMode4EntryTriggered;
 extern s32 g_WorldMapL2R2Pressed;
 extern s32 g_WorldMapL2R2PressedLast;
 extern s32 g_WorldMapL2R2PressEdge;
-extern s32 g_WorldMapWrapPositionsCallback;
+extern s32 g_WorldMapMoveCloudsCallback;
 extern s32 g_WorldMapFadeActive;
 extern s32 g_WorldMapInitModeIndex;
 extern s32 g_WorldMapAreaIndex;
@@ -825,12 +825,12 @@ extern s32 WorldMapModeInitCharacterSprite2();
 extern s32 WorldMapModeInitPartyActor0();
 extern s32 WorldMapModeInitPartyActor1();
 extern s32 WorldMapModeInitPartyActor2();
-extern s32 WorldMapModeInitGroupRotations();
+extern s32 WorldMapModeInitVehicle();
 extern s32 WorldMapModeInitSpriteSets2And3();
 extern s32 WorldMapInitAreaNameString();
 extern s32 WorldMapInitMode4AreaNameString();
-extern s32 WorldMapSetSceneSpriteSetParents();
-extern s32 WorldMapSetLevelSpriteSetParents();
+extern s32 WorldMapSetWaypointModelParents();
+extern s32 WorldMapSetDriftModelParents();
 extern s32 WorldMapSetSceneLayerTPages();
 extern s32 WorldMapHideSpriteSetGroups();
 
@@ -870,7 +870,7 @@ void WorldMapInitializeRoamingMode(void) {
     g_WorldMapTpageAbr = 2;
     g_WorldMapFadeStep = 4;
     g_WorldMapFadeActive = 1;
-    g_WorldMapWrapPositionsCallback = (s32)WorldMapMoveClouds;
+    g_WorldMapMoveCloudsCallback = (s32)WorldMapMoveClouds;
     WorldMapComputeClipPlaneVectors();
     if (g_WorldMapInitModeIndex == 0) {
         SoundFreeLoadedWdsAndAudioManager();
@@ -969,27 +969,27 @@ void WorldMapInitializeRoamingMode(void) {
         WorldMapSetSlotEnterHandler(WorldMapModeInitPartyActor0, 4);
         WorldMapSetSlotEnterHandler(WorldMapModeInitPartyActor1, 5);
         WorldMapSetSlotEnterHandler(WorldMapModeInitPartyActor2, 6);
-        WorldMapSetSlotEnterHandler(WorldMapModeInitGroupRotations, 7);
+        WorldMapSetSlotEnterHandler(WorldMapModeInitVehicle, 7);
         WorldMapSetSlotEnterHandler(WorldMapModeInitSpriteSets2And3, 8);
         WorldMapSetSlotEnterHandler(WorldMapInitAreaNameString, 0xC);
         WorldMapSetSlotEnterHandler(WorldMapInitMode4AreaNameString, 0xD);
         WorldMapSetSlotEnterHandler(WorldMapModeInitNop, 0xE);
         switch (g_WorldMapLevelIndex - 3) {
         case 0:
-            WorldMapSetSlotEnterHandler(WorldMapSetSceneSpriteSetParents, 0xF);
-            WorldMapSetSlotEnterHandler(WorldMapSetLevelSpriteSetParents, 0x10);
+            WorldMapSetSlotEnterHandler(WorldMapSetWaypointModelParents, 0xF);
+            WorldMapSetSlotEnterHandler(WorldMapSetDriftModelParents, 0x10);
             break;
         case 1:
-            WorldMapSetSlotEnterHandler(WorldMapSetSceneSpriteSetParents, 0xF);
-            WorldMapSetSlotEnterHandler(WorldMapSetLevelSpriteSetParents, 0x10);
+            WorldMapSetSlotEnterHandler(WorldMapSetWaypointModelParents, 0xF);
+            WorldMapSetSlotEnterHandler(WorldMapSetDriftModelParents, 0x10);
             WorldMapSetSlotEnterHandler(WorldMapSetSceneLayerTPages, 0x11);
             WorldMapSetSlotEnterHandler(WorldMapHideSpriteSetGroups, 0x13);
             break;
         case 2:
         case 3:
         case 4:
-            WorldMapSetSlotEnterHandler(WorldMapSetSceneSpriteSetParents, 0xF);
-            WorldMapSetSlotEnterHandler(WorldMapSetLevelSpriteSetParents, 0x10);
+            WorldMapSetSlotEnterHandler(WorldMapSetWaypointModelParents, 0xF);
+            WorldMapSetSlotEnterHandler(WorldMapSetDriftModelParents, 0x10);
             // fallthrough
         case 5:
             WorldMapSetSlotEnterHandler(WorldMapSetSceneLayerTPages, 0x11);
@@ -1034,7 +1034,7 @@ extern void WorldMapFreeTileAnimEntries(void);
 extern void WorldMapFreeFrameAnimEntries(void);
 extern void WorldMapFreeSpriteGroupTable(void);
 extern void WorldMapFreePrimTemplateBuffers(void);
-extern void WorldMapFreeGridImages(void);
+extern void WorldMapFreeTileCells(void);
 extern void WorldMapFreeSlotPool(void);
 extern void WorldMapFreeLoadQueues(void);
 
@@ -1078,7 +1078,7 @@ void WorldMapFreeAreaResources(void) {
     WorldMapFreeFrameAnimEntries();
     WorldMapFreeSpriteGroupTable();
     WorldMapFreePrimTemplateBuffers();
-    WorldMapFreeGridImages();
+    WorldMapFreeTileCells();
     HeapFree(g_WorldMapWorkBuffer1);
     HeapFree(g_WorldMapWorkBuffer2);
     HeapFree(g_WorldMapTilePrimBuffer);

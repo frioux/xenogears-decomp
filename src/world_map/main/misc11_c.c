@@ -193,7 +193,7 @@ s32 WorldMapInitPartyActorSlot(WorldMapActor *pActor, s32 index) {
 // than written as an else-if chain, which cc1 lays out arm-first (89.86%, 436 bytes).
 // The party angles are read through WorldMapPartyAngles: as a member access the load stays
 // after the three direction clears, as retail has it.
-s32 WorldMapInitPartyActorTrail(int index) {
+s32 WorldMapInitPartyActor0(int index) {
     WorldMapActor *pActor = &g_WorldMapSlots[index];
     s32 result = WorldMapInitPartyActorSlot(pActor, 0);
     WorldMapTrail *pTrail;
@@ -273,7 +273,7 @@ int WorldMapInitPartyActorSprite0(int index) {
     pActor->angle = *(u16 *)&g_GameState.partyActorAngles[0];
     return 1;
 }
-int WorldMapUpdatePartyActorTrail(int index) {
+int WorldMapUpdateLeaderGearActorSlot(int index) {
     s32 result = 1;
     s32 *pScratch = (s32 *)0x1F800000;
     WorldMapActor *pActor = &g_WorldMapSlots[index];

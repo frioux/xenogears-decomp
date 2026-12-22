@@ -28,7 +28,7 @@
 #define WORLD_MAP_SCREEN_CENTER_Y 0x78
 
 // the camera height the two slot handlers that bring the camera back start it at,
-// WorldMapResetActorSlotWithSound and WorldMapInitActorSlotTimer40 (0x200 in the map's 12.4
+// WorldMapInitCameraPathFlight and WorldMapInitCutsceneTimeline (0x200 in the map's 12.4
 // position form).
 #define WORLD_MAP_CAMERA_HEIGHT_BASE 0x200000
 
@@ -68,7 +68,7 @@
 
 // the sprite groups this unit's slot handlers draw and deactivate:
 // WorldMapUpdateSpriteGroup9Position drives group 9 and resets its state timer to
-// WORLD_MAP_ACTOR_TIMER_FRAMES (the same 96 frames WorldMapSetActorTimer60 hands the
+// WORLD_MAP_ACTOR_TIMER_FRAMES (the same 96 frames WorldMapInitSpriteGroup9Position hands the
 // slot), WorldMapUpdateSpriteGroup10Position draws group 10, WorldMapUpdateFallingModel drives 11 and 12
 #define WORLD_MAP_SPRITE_GROUP9 9
 #define WORLD_MAP_SPRITE_GROUP10 10
@@ -223,7 +223,7 @@ extern void WorldMapFreeTileAnimEntries(void);
 extern void WorldMapFreeFrameAnimEntries(void);
 extern void WorldMapFreeSpriteGroupTable(void);
 extern void WorldMapFreePrimTemplateBuffers(void);
-extern void WorldMapFreeGridImages(void);
+extern void WorldMapFreeTileCells(void);
 extern void WorldMapFreeSlotPool(void);
 extern s32 g_WorldMapWorkBuffer1;
 extern s32 g_WorldMapWorkBuffer2;
@@ -238,7 +238,7 @@ extern s32 g_WorldMapExitFlag;
 // into a bare memory operand, while the array's decay stays in a register
 extern s16 g_WorldMapGridWrapFlags;
 extern WorldMapRenderContext *g_WorldMapRenderContext;
-extern void WorldMapBuildRotationMatrix(void *p);
+extern void WorldMapBuildViewMatrixFromRotation(void *p);
 extern void WorldMapBuildViewMatrix(void *p);
 extern void WorldMapEmitSpriteTrailEntries(void);
 extern void WorldMapDrawSpriteSets(void);
@@ -247,14 +247,14 @@ extern void WorldMapBuildTileIdGrid(s32 *p);
 extern void WorldMapWaitForLoadSlotFree(void);
 extern void WorldMapClipGridCells(s32 *p);
 extern void WorldMapDrawTerrain(u_long *pOt0, u_long *pOt1, s32 *pState);
-extern void func_80086798(void);
+extern void WorldMapDrawClouds(void);
 extern void WorldMapDeactivateSpriteGroup(s32 arg0);
 extern void WorldMapSetSpriteSetParent(s32 arg0, s32 arg1);
 extern MATRIX g_WorldMapIdentityMatrix;
 extern MATRIX g_WorldMapModeMatrix;
 extern s32 g_WorldMapTpageAbr;
 extern s32 g_WorldMapMode4EntryTriggered;
-extern s32 g_WorldMapWrapPositionsCallback;
+extern s32 g_WorldMapMoveCloudsCallback;
 extern void WorldMapInitGfxEnv(void);
 extern void WorldMapDrawFadeFrames(s32, s32, s32, s32);
 extern s32 ArchiveDataSync(void);
@@ -285,10 +285,10 @@ extern void WorldMapUpdateGroup0Actor(void);
 extern s32 WorldMapInitShakingCamera(s32);
 extern s32 WorldMapSetupGroup4And5ScaledPrims(s32);
 extern s32 WorldMapSetupGroup6And7ScaledPrims(s32);
-extern s32 WorldMapInitReturnThree(s32);
+extern s32 WorldMapInitSpriteGroup9Timed(s32);
 extern s32 WorldMapInitGroup0Actor(s32);
 extern s32 WorldMapActivateSpriteGroup9Timed(s32);
-extern s32 WorldMapInitActorSlotTimer40(s32 index);
+extern s32 WorldMapInitCutsceneTimeline(s32 index);
 extern s32 WorldMapUpdateCutsceneTimeline(s32 index);
 extern void WorldMapBuildPathFrame(s16 *pOut, s32 *pSrc, s32 nHeight, u16 *pAngles);
 extern int rand(void);
@@ -308,10 +308,10 @@ extern s32 g_WorldMapLoopActive;
 extern s32 g_WorldMapAreaMode;
 extern s32 WorldMapUpdateGroup14And15Scale(s32);
 extern s32 WorldMapUpdateSpriteGroup9Position(s32);
-extern s32 WorldMapInitActorAtScrollPositionWithSound(s32);
+extern s32 WorldMapInitFallingModel(s32);
 extern s32 WorldMapSetupGroup14And15Prims(s32);
-extern s32 WorldMapSetActorTimer60(s32);
-extern s32 WorldMapReturnThree(void);
+extern s32 WorldMapInitSpriteGroup9Position(s32);
+extern s32 WorldMapInitSpriteGroup10Position(void);
 extern s32 WorldMapUpdateSpriteGroup10Position(s32);
 extern s32 WorldMapInitActorRotationMatrix(s32);
 extern s32 WorldMapUpdateActorTerrainHeight(s32);
@@ -333,7 +333,7 @@ void WorldMapExitToMap10E(void) {
     WorldMapFreeFrameAnimEntries();
     WorldMapFreeSpriteGroupTable();
     WorldMapFreePrimTemplateBuffers();
-    WorldMapFreeGridImages();
+    WorldMapFreeTileCells();
     HeapFree(g_WorldMapWorkBuffer1);
     HeapFree(g_WorldMapWorkBuffer2);
     HeapFree(g_WorldMapTilePrimBuffer);
@@ -346,7 +346,7 @@ void WorldMapExitToMap10E(void) {
     g_WorldMapExitFlag = 1;
     g_NextMapRotationY = v;
 }
-s32 WorldMapResetActorSlotWithSound(s32 index) {
+s32 WorldMapInitCameraPathFlight(s32 index) {
     WorldMapActor *p;
 
     p = g_WorldMapSlots + index;
@@ -559,7 +559,7 @@ s32 WorldMapUpdateCameraPathFlight(s32 index) {
 //   - PRESET is settled, do not re-screen: try_flags --sweep over gcc {2.6.0, 2.7.2-cdk,
 //     2.7.2} x -O{1,2,3} x -G{4,8} x -mcpu{3000,r8000} gives 2.7.2 -O2/-O3 = 95.49 (every
 //     G and cpu), 2.6.0 = 89.83, cdk = 84.30, -O1 = 59-61. cdk -G0 (the '$at' lead) destroys
-//     the unit: WorldMapStartActorScript 40.59, WorldMapInitActorSlotTimer40 41.07,
+//     the unit: WorldMapStartActorScript 40.59, WorldMapInitCutsceneTimeline 41.07,
 //     WorldMapUpdateSpriteGroup10Position 64.70 against 100.00 each under the unit flags.
 //   - -fschedule-insns (the hypothesis that sched1, not sched2, is what hoists retail's
 //     argument copies to the block head in case 0 and in the tail): compiled with the flag
@@ -731,11 +731,11 @@ s32 WorldMapEnterNop(void) {
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
-s32 WorldMapUpdateFrameWithParticles(void) {
+s32 WorldMapUpdateFrameWithoutGridSprites(void) {
     s32 *pState;
 
     if (g_WorldMapRotationMatrixValid == 0) {
-        WorldMapBuildRotationMatrix(&g_WorldMapPathFrame);
+        WorldMapBuildViewMatrixFromRotation(&g_WorldMapPathFrame);
     } else {
         WorldMapBuildViewMatrix(&g_WorldMapPathFrame);
     }
@@ -754,7 +754,7 @@ s32 WorldMapUpdateFrameWithParticles(void) {
     g_WorldMapWaveAngle = g_WorldMapWaveAngle + WORLD_MAP_GRID_ANGLE_STEP;
     WorldMapDrawSky();
     WorldMapDrawBackdrop();
-    func_80086798();
+    WorldMapDrawClouds();
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 void WorldMapInitializeModeWithTerrainActors(void) {
@@ -778,7 +778,7 @@ void WorldMapInitializeModeWithTerrainActors(void) {
     g_WorldMapFadeStep = 0x10;
     g_WorldMapMode4EntryTriggered = 0;
     g_WorldMapRotationMatrixValid = 0;
-    g_WorldMapWrapPositionsCallback = (s32)WorldMapMoveClouds;
+    g_WorldMapMoveCloudsCallback = (s32)WorldMapMoveClouds;
     WorldMapComputeClipPlaneVectors();
     ArchiveCdDataSync(0);
     WorldMapLoadSedsBank();
@@ -803,13 +803,13 @@ void WorldMapInitializeModeWithTerrainActors(void) {
         Vsync(0);
     } while (WorldMapGetQueuedLoadCount() > 0);
     WorldMapAddSlot(WorldMapModeInitFadeRect, WorldMapUpdateScreenFade);
-    WorldMapAddSlot(WorldMapInitActorSlotTimer40, WorldMapUpdateCutsceneTimeline);
-    WorldMapAddSlot(WorldMapInitActorAtScrollPositionWithSound, WorldMapUpdateFallingModel);
+    WorldMapAddSlot(WorldMapInitCutsceneTimeline, WorldMapUpdateCutsceneTimeline);
+    WorldMapAddSlot(WorldMapInitFallingModel, WorldMapUpdateFallingModel);
     WorldMapAddSlot(WorldMapSetupGroup14And15Prims, WorldMapUpdateGroup14And15Scale);
-    WorldMapAddSlot(WorldMapSetActorTimer60, WorldMapUpdateSpriteGroup9Position);
-    WorldMapAddSlot(WorldMapReturnThree, WorldMapUpdateSpriteGroup10Position);
+    WorldMapAddSlot(WorldMapInitSpriteGroup9Position, WorldMapUpdateSpriteGroup9Position);
+    WorldMapAddSlot(WorldMapInitSpriteGroup10Position, WorldMapUpdateSpriteGroup10Position);
     WorldMapAddSlot(WorldMapInitActorRotationMatrix, WorldMapUpdateActorTerrainHeight);
-    WorldMapAddSlot(WorldMapEnterNop, WorldMapUpdateFrameWithParticles);
+    WorldMapAddSlot(WorldMapEnterNop, WorldMapUpdateFrameWithoutGridSprites);
     WorldMapInitTilePrimBuffers();
     WorldMapInitPrimTemplateBuffers();
     WorldMapAllocCloudPrimBuffers();
@@ -828,7 +828,7 @@ void WorldMapExitToMap110(void) {
     WorldMapFreeFrameAnimEntries();
     WorldMapFreeSpriteGroupTable();
     WorldMapFreePrimTemplateBuffers();
-    WorldMapFreeGridImages();
+    WorldMapFreeTileCells();
     HeapFree(g_WorldMapWorkBuffer1);
     HeapFree(g_WorldMapWorkBuffer2);
     HeapFree(g_WorldMapTilePrimBuffer);
@@ -842,7 +842,7 @@ void WorldMapExitToMap110(void) {
     g_NextMapRotationY = v;
 }
 
-s32 WorldMapInitActorSlotTimer40(s32 index) {
+s32 WorldMapInitCutsceneTimeline(s32 index) {
     WorldMapActor *p;
 
     p = g_WorldMapSlots;
@@ -1104,7 +1104,7 @@ s32 WorldMapUpdateActorTerrainHeight(s32 index) {
     g_WorldMapGroups->entry16.pos.z = p->z >> 12;
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
-s32 WorldMapInitActorAtScrollPositionWithSound(s32 index) {
+s32 WorldMapInitFallingModel(s32 index) {
     WorldMapActor *p;
     WorldMapState *s;
     u16 *q;
@@ -1389,7 +1389,7 @@ s32 WorldMapUpdateGroup14And15Scale(s32 index) {
     return result;
 }
 
-s32 WorldMapSetActorTimer60(s32 index) {
+s32 WorldMapInitSpriteGroup9Position(s32 index) {
     WorldMapActor *p;
 
     p = g_WorldMapSlots + index;
@@ -1434,7 +1434,7 @@ s32 WorldMapUpdateSpriteGroup9Position(s32 index) {
 
 
 
-s32 WorldMapReturnThree(void) {
+s32 WorldMapInitSpriteGroup10Position(void) {
     return WORLD_MAP_SLOT_STATE_IDLE;
 }
 
@@ -1497,7 +1497,7 @@ void WorldMapInitializeModeWithScaledGroups(void) {
     g_WorldMapFadeStep = 0x10;
     g_WorldMapMode4EntryTriggered = 0;
     g_WorldMapRotationMatrixValid = 0;
-    g_WorldMapWrapPositionsCallback = (s32)WorldMapMoveClouds;
+    g_WorldMapMoveCloudsCallback = (s32)WorldMapMoveClouds;
     WorldMapComputeClipPlaneVectors();
     ArchiveCdDataSync(0);
     WorldMapLoadSedsBank();
@@ -1526,9 +1526,9 @@ void WorldMapInitializeModeWithScaledGroups(void) {
     WorldMapAddSlot(WorldMapInitShakingCamera, WorldMapUpdateShakingCamera);
     WorldMapAddSlot(WorldMapSetupGroup4And5ScaledPrims, WorldMapUpdateGroup4And5Scale);
     WorldMapAddSlot(WorldMapSetupGroup6And7ScaledPrims, WorldMapUpdateGroup6And7Scale);
-    WorldMapAddSlot(WorldMapInitReturnThree, WorldMapActivateSpriteGroup9Timed);
+    WorldMapAddSlot(WorldMapInitSpriteGroup9Timed, WorldMapActivateSpriteGroup9Timed);
     WorldMapAddSlot(WorldMapInitGroup0Actor, WorldMapUpdateGroup0Actor);
-    WorldMapAddSlot(WorldMapEnterNop, WorldMapUpdateFrameWithParticles);
+    WorldMapAddSlot(WorldMapEnterNop, WorldMapUpdateFrameWithoutGridSprites);
     WorldMapInitTilePrimBuffers();
     WorldMapInitPrimTemplateBuffers();
     WorldMapAllocCloudPrimBuffers();
@@ -1547,7 +1547,7 @@ void WorldMapExitToMap11A(void) {
     WorldMapFreeFrameAnimEntries();
     WorldMapFreeSpriteGroupTable();
     WorldMapFreePrimTemplateBuffers();
-    WorldMapFreeGridImages();
+    WorldMapFreeTileCells();
     HeapFree(g_WorldMapWorkBuffer1);
     HeapFree(g_WorldMapWorkBuffer2);
     HeapFree(g_WorldMapTilePrimBuffer);

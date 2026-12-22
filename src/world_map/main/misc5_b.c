@@ -102,8 +102,8 @@ extern WorldMapSceneLayer *g_WorldMapGroups;
 extern u16 g_WorldMapSlotStateIds[];
 extern u16 g_WorldMapSlotStateFrames[];
 extern WorldMapTrackPoint g_WorldMapGroup0PathPoints[];
-extern u16 g_WorldMapActorParamStateIds[];
-extern u16 g_WorldMapActorParamStateFrames[];
+extern u16 g_WorldMapGroupModeStateIds[];
+extern u16 g_WorldMapGroupModeStateFrames[];
 // The three g_WorldMapCameraTarget words at 0x8009BE28 are one x/y/z triple. A field
 // address of a struct-typed symbol survives gcc's `*&x` fold where the address of the
 // plain global does not, and case 4 of WorldMapUpdateShakingCamera keeps that address in a register.
@@ -135,7 +135,7 @@ extern void WorldMapFreeTileAnimEntries(void);
 extern void WorldMapFreeFrameAnimEntries(void);
 extern void WorldMapFreeSpriteGroupTable(void);
 extern void WorldMapFreePrimTemplateBuffers(void);
-extern void WorldMapFreeGridImages(void);
+extern void WorldMapFreeTileCells(void);
 extern void WorldMapFreeSlotPool(void);
 extern void WorldMapWrapPosition(void *p);
 extern s32 WorldMapGetWaveHeight(s32, s32);
@@ -153,7 +153,7 @@ extern s32 g_WorldMapTpageAbr;
 extern s32 g_WorldMapLoopActive;
 extern s32 g_WorldMapAreaMode;
 extern s32 g_WorldMapMode4EntryTriggered;
-extern void (*g_WorldMapWrapPositionsCallback)(void);
+extern void (*g_WorldMapMoveCloudsCallback)(void);
 extern void WorldMapInitGfxEnv(void);
 extern void WorldMapDrawFadeFrames(s32 arg0, s32 arg1, s32 arg2, s32 arg3);
 extern s32 ArchiveDataSync(void);
@@ -179,7 +179,7 @@ extern void WorldMapInitTilePrimBuffers(void);
 extern void WorldMapInitPrimTemplateBuffers(void);
 extern void WorldMapModeInitFadeRect(void);
 extern void WorldMapUpdateScreenFade(void);
-extern int WorldMapInitActorParamsFromTable(int idx);
+extern int WorldMapStartGroupModeSequence(int idx);
 extern int WorldMapSnapCameraToPlayer(int idx);
 extern int WorldMapInitGroup4Actor(int idx);
 extern int WorldMapUpdateGroup4Actor(int idx);
@@ -196,7 +196,7 @@ extern void WorldMapUpdateGroup13Actor(void);
 extern void WorldMapInitGroup16Actor(void);
 extern void WorldMapUpdateGroup16Actor(void);
 extern void WorldMapEnterNop(void);
-extern void WorldMapUpdateFrameWithParticles(void);
+extern void WorldMapUpdateFrameWithoutGridSprites(void);
 extern int WorldMapSetupPrimTemplates(void *pBlock, s32 arg, s32 arg2);
 
 // partial view of the scratchpad: the position handed to the sprite-group calls
@@ -205,10 +205,10 @@ typedef struct {
     /* 0xA0 */ SVECTOR pos;
 } WorldMapScratch;
 
-// The slot handler WorldMapAddSlot(WorldMapInitActorParamsFromTable, WorldMapUpdateActorParamState)
+// The slot handler WorldMapAddSlot(WorldMapStartGroupModeSequence, WorldMapUpdateGroupModeSequence)
 // registers: switches on pPlayer->state (65 cases). Its table has to sit at an 8-aligned
 // rodata offset, which is the only reason this unit is split out of main/misc5.
-s32 WorldMapUpdateActorParamState(s32 idx) {
+s32 WorldMapUpdateGroupModeSequence(s32 idx) {
     WorldMapPlayer *pPlayer = g_WorldMapSlots + idx;
     WorldMapScratch *pScratch = (WorldMapScratch *)0x1F800000;
 
@@ -217,8 +217,8 @@ s32 WorldMapUpdateActorParamState(s32 idx) {
         break;
     case 1:
         if ((s16)--pPlayer->stateTimer < 0) {
-            pPlayer->state = g_WorldMapActorParamStateIds[pPlayer->unk50];
-            pPlayer->stateTimer = g_WorldMapActorParamStateFrames[pPlayer->unk50];
+            pPlayer->state = g_WorldMapGroupModeStateIds[pPlayer->unk50];
+            pPlayer->stateTimer = g_WorldMapGroupModeStateFrames[pPlayer->unk50];
             pPlayer->unk50++;
         }
         break;

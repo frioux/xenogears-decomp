@@ -24,7 +24,7 @@
 #define WORLD_MAP_ANGLE_MASK 0xFFF
 
 extern s32 g_WorldMapLevelIndex;
-extern u16 g_WorldMapLevelGroupIds[];
+extern u16 g_WorldMapWaypointModelIds[];
 extern u_char* g_WorldMapPrimBlocks;
 extern u_char* g_WorldMapCloudPositions;
 extern u16 g_WorldMapClutIds[];
@@ -35,11 +35,11 @@ extern u_char* g_WorldMapCloudPrimCopy;
 // Interleaved {parent id, child id} pairs of the sprite-set parent table; the
 // pairs are offsets from the level's group base and a parent of -1 ends the list
 extern s16 g_WorldMapSpriteSetParentPairs[];
-extern u16 g_WorldMapLevelSpriteSetBase[];
-extern u16 g_WorldMapTileGroupIds[];
-extern u16 g_WorldMapTileSecondGroupIds[];
-extern u16 g_WorldMapSlotRotationGroupIds[];
-extern u16 g_WorldMapSlotRotationSecondGroupIds[];
+extern u16 g_WorldMapDriftModelIds[];
+extern u16 g_WorldMapYawLayerIds[];
+extern u16 g_WorldMapYawSecondLayerIds[];
+extern u16 g_WorldMapRollLayerIds[];
+extern u16 g_WorldMapRollSecondLayerIds[];
 
 extern MATRIX g_WorldMapViewMatrix;
 extern MATRIX g_WorldMapIdentityMatrix;
@@ -53,7 +53,7 @@ extern s32 g_WorldMapPrimPacketIndex;
 
 void WorldMapSetSpriteSetParent(s32 arg0, s32 arg1);
 s32 WorldMapSetSceneLayerTPages(s32 arg0);
-void func_80099BFC(u8* pSrc, s32 count, u32 arg2, u8* pPrim);
+void WorldMapEmitGridSprites(u8* pSrc, s32 count, u32 arg2, u8* pPrim);
 
 // 0x80-byte slot in the g_WorldMapSlots table
 typedef struct {
@@ -125,7 +125,7 @@ typedef struct {
     /* 0xC */ s32 padC;
 } WorldMapCloudPosition; // Size: 0x10
 
-// 0x8-byte entry of g_WorldMapCloudSteps and g_WorldMapPlayerTrail
+// 0x8-byte entry of g_WorldMapCloudSteps and g_WorldMapWaypointHeadings
 typedef struct {
     /* 0x0 */ s16 x;
     /* 0x2 */ s16 uvSet;
@@ -142,7 +142,7 @@ extern u16 g_WorldMapWaypointTileX[8];
 extern u16 g_WorldMapWaypointTileZ[8];
 
 // 0x20 entries of the path direction the actor walks along, ring-indexed by unk54
-extern WorldMapPathEntry g_WorldMapPlayerTrail[];
+extern WorldMapPathEntry g_WorldMapWaypointHeadings[];
 
 // 12.4 fixed point world map position
 typedef struct {
@@ -153,10 +153,10 @@ typedef struct {
 
 extern s32 WorldMapGetTilePlaneHeight(s32 x, s32 z);
 extern void WorldMapWrapDeltaScaled(WorldMapPos* p);
-s32 WorldMapSetSceneSpriteSetParents(s32 index);
+s32 WorldMapSetWaypointModelParents(s32 index);
 extern s32 WorldMapGetTileDistance(WorldMapPos* p0, WorldMapPos* p1);
 
-void WorldMapSetSlotTPages(WorldMapSceneLayer* pLayer, u8* pSrc, s32 count, s32 abr);
+void WorldMapSetLayerTPages(WorldMapSceneLayer* pLayer, u8* pSrc, s32 count, s32 abr);
 
 void WorldMapRelocateMapEntryOffsets(void) {
     WorldMapTableEntry* pEntry;
@@ -232,7 +232,7 @@ void WorldMapFreeSpritePrimBuffers(void) {
 // g_WorldMapGridTileRowOrigin (displacements 0 and -4, i.e. the column is the s16 below the
 // row), `pEntry = pTable - (-id)` for retail's in-place `addu v0,v0,s3`, and `row = 0;` before
 // the two pointer statements so the preheader emits `move s1,zero` first.
-void WorldMapDrawGridTiles(void) {
+void WorldMapDrawGridSprites(void) {
     WorldMapTableEntry* pEntry;
     WorldMapTableEntry* pTable;
     s16* pRowOrigin;
@@ -277,7 +277,7 @@ void WorldMapDrawGridTiles(void) {
             pEntry = (WorldMapTableEntry*)(id * sizeof(WorldMapTableEntry) + (s32)pTable);
             if (pEntry->count != 0) {
                 otHead = g_WorldMapRenderContext[0x1C];
-                func_80099BFC((u8*)pEntry->offset, pEntry->count, otHead,
+                WorldMapEmitGridSprites((u8*)pEntry->offset, pEntry->count, otHead,
                               g_WorldMapSpritePrims[g_WorldMapPrimPacketIndex] + g_WorldMapSpritePrimWriteIndex * 0x28);
             }
         }
@@ -399,7 +399,7 @@ void WorldMapMoveClouds(void) {
 }
 // Scratchpad work area of the ground renderer
 typedef struct {
-    /* 0x000 */ SVECTOR nearTris[12];  // three quads drawn near the camera
+    /* 0x000 */ SVECTOR coarseQuads[12];  // three quads drawn near the camera
     /* 0x060 */ SVECTOR midQuads[48];  // twelve quads drawn at middle distance
     /* 0x1E0 */ u16 uv[8];
     /* 0x1F0 */ SVECTOR quad[4];
@@ -422,9 +422,9 @@ typedef struct {
     /* 0x2F4 */ s32 quadCount;
 } WorldMapGroundScratch;
 
-extern void (*g_WorldMapWrapPositionsCallback)(void);
+extern void (*g_WorldMapMoveCloudsCallback)(void);
 extern SVECTOR g_WorldMapCloudMidVertices[];
-extern SVECTOR g_WorldMapCloudNearVertices[];
+extern SVECTOR g_WorldMapCloudCoarseVertices[];
 extern u16 g_WorldMapCloudUvs[];
 
 // Any corner inside the screen rectangle
@@ -458,9 +458,9 @@ extern u16 g_WorldMapCloudUvs[];
 // Ruled out: xy locals scoped to the block, nine spellings of the near block, cx/cz updated in
 // place, xy as two 8-byte pairs or an array of four (they go to the stack), as unions or as long.
 #ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc9", func_80086798);
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc9", WorldMapDrawClouds);
 #else
-void func_80086798(void) {
+void WorldMapDrawClouds(void) {
     WorldMapGroundScratch* s;
     WorldMapCloudPosition* pTile;
     POLY_FT4* pPrim;
@@ -476,13 +476,13 @@ void func_80086798(void) {
     s32 z1;
     u16 uv;
 
-    g_WorldMapWrapPositionsCallback();
+    g_WorldMapMoveCloudsCallback();
     s = (WorldMapGroundScratch*)0x1F800000;
     for (i = 0; i < 48; i++) {
         s->midQuads[i] = g_WorldMapCloudMidVertices[i];
     }
     for (i = 0; i < 12; i++) {
-        s->nearTris[i] = g_WorldMapCloudNearVertices[i];
+        s->coarseQuads[i] = g_WorldMapCloudCoarseVertices[i];
     }
     for (i = 0; i < 8; i++) {
         s->uv[i] = g_WorldMapCloudUvs[i];
@@ -574,7 +574,7 @@ void func_80086798(void) {
         gte_stsz(&s->sz[0]);
 
         if (s->sz[0] >= 0x581) {
-            s->pVert = s->nearTris;
+            s->pVert = s->coarseQuads;
             for (j = 0; j < 3; j++) {
                 gte_ldv3c(s->pVert);
                 gte_rtpt();
@@ -651,9 +651,9 @@ void func_80086798(void) {
             }
         } else {
             for (j = 0; j < 3; j++) {
-                s16 x0 = s->nearTris[0].vx;
-                s16 z0 = s->nearTris[0].vz;
-                s16 y0 = s->nearTris[0].vy;
+                s16 x0 = s->coarseQuads[0].vx;
+                s16 z0 = s->coarseQuads[0].vz;
+                s16 y0 = s->coarseQuads[0].vy;
 
                 s->quad[0].vx = s->quad[2].vx = x0;
                 s->quad[0].vz = s->quad[1].vz = z0;
@@ -676,8 +676,8 @@ void func_80086798(void) {
                 }
                 for (k = 0; k < 4; k++) {
                     for (l = 0; l < 4; l++) {
-                        s16 cx = s->nearTris[0].vx + l * 0x60;
-                        s16 cz = s->nearTris[0].vz - k * 0x60;
+                        s16 cx = s->coarseQuads[0].vx + l * 0x60;
+                        s16 cz = s->coarseQuads[0].vz - k * 0x60;
 
                         x1 = cx + 0x60;
                         z1 = cz - 0x60;
@@ -755,12 +755,12 @@ s32 WorldMapInitSceneLayerRollStep(s32 index) {
     pSlot->unk54 = 8;
     return 1;
 }
-s32 WorldMapUpdateSceneLayerRotationMatrices(s32 index) {
+s32 WorldMapUpdateSceneLayerRollMatrices(s32 index) {
     WorldMapPlayer* pSlot = &g_WorldMapSlots[index];
     WorldMapSceneLayer* pLayers = g_WorldMapGroups;
     s32 entryIndex = g_WorldMapLevelIndex * 2;
-    s32 index1 = g_WorldMapSlotRotationGroupIds[entryIndex];
-    s32 index2 = g_WorldMapSlotRotationSecondGroupIds[entryIndex];
+    s32 index1 = g_WorldMapRollLayerIds[entryIndex];
+    s32 index2 = g_WorldMapRollSecondLayerIds[entryIndex];
     SVECTOR* pVec0 = (SVECTOR*)0x1F8000A0;
     SVECTOR* pVec1 = (SVECTOR*)0x1F8000A8;
     WorldMapSceneLayer* pLayer1;
@@ -782,7 +782,7 @@ s32 WorldMapUpdateSceneLayerRotationMatrices(s32 index) {
     RotMatrix(pVec1, &pLayer2->mat);
     return 1;
 }
-void WorldMapSetSlotTPages(WorldMapSceneLayer* pLayer, u8* pSrc, s32 count, s32 abr) {
+void WorldMapSetLayerTPages(WorldMapSceneLayer* pLayer, u8* pSrc, s32 count, s32 abr) {
     long tmp[2]; // unused: reproduces retail's 0x30-byte stack frame
     POLY_FT4* pPrim;
     s32 rows = count;
@@ -815,18 +815,18 @@ s32 WorldMapSetSceneLayerTPages(s32 index) {
     long tmp[2]; // unused: reproduces retail's 0x10-byte stack slot
 
     entryIndex = g_WorldMapLevelIndex * 2;
-    pLayer1 = &pLayers[g_WorldMapTileGroupIds[entryIndex]];
-    pLayer2 = &pLayers[g_WorldMapTileSecondGroupIds[entryIndex]];
-    WorldMapSetSlotTPages(pLayer1, pLayer1->pPrims, ((u16*)pLayer1->pPrimHeader)[2], 3);
-    WorldMapSetSlotTPages(pLayer2, pLayer2->pPrims, ((u16*)pLayer2->pPrimHeader)[2], 3);
+    pLayer1 = &pLayers[g_WorldMapYawLayerIds[entryIndex]];
+    pLayer2 = &pLayers[g_WorldMapYawSecondLayerIds[entryIndex]];
+    WorldMapSetLayerTPages(pLayer1, pLayer1->pPrims, ((u16*)pLayer1->pPrimHeader)[2], 3);
+    WorldMapSetLayerTPages(pLayer2, pLayer2->pPrims, ((u16*)pLayer2->pPrimHeader)[2], 3);
     return 1;
 }
-s32 WorldMapSetSceneLayerRotMatrices(s32 index) {
+s32 WorldMapUpdateSceneLayerYawMatrices(s32 index) {
     WorldMapPlayer* pSlot = &g_WorldMapSlots[index];
     WorldMapSceneLayer* pLayers = g_WorldMapGroups;
     s32 entryIndex = g_WorldMapLevelIndex * 2;
-    s32 index1 = g_WorldMapTileGroupIds[entryIndex];
-    s32 index2 = g_WorldMapTileSecondGroupIds[entryIndex];
+    s32 index1 = g_WorldMapYawLayerIds[entryIndex];
+    s32 index2 = g_WorldMapYawSecondLayerIds[entryIndex];
     SVECTOR* pVec0 = (SVECTOR*)0x1F8000A0;
     SVECTOR* pVec1 = (SVECTOR*)0x1F8000A8;
     WorldMapSceneLayer* pLayer1 = &pLayers[index1];
@@ -876,8 +876,8 @@ s32 WorldMapInitWaypointSlot(s32 index) {
     s32 dist;
     s32 i;
 
-    tileIndex = g_WorldMapLevelGroupIds[g_WorldMapLevelIndex];
-    WorldMapSetSceneSpriteSetParents(index);
+    tileIndex = g_WorldMapWaypointModelIds[g_WorldMapLevelIndex];
+    WorldMapSetWaypointModelParents(index);
     pSlot = &g_WorldMapSlots[index];
     pPos = (WorldMapPos*)0x1F800000;
     pSlot->moveSpeed = 0x4000;
@@ -913,20 +913,20 @@ s32 WorldMapInitWaypointSlot(s32 index) {
         WorldMapWrapDeltaScaled(pPos);
         VectorNormal((VECTOR*)pPos, (VECTOR*)pPos);
         for (i = 0; i < 32; i++) {
-            g_WorldMapPlayerTrail[i].x = pPos->x;
-            g_WorldMapPlayerTrail[i].z = pPos->z;
+            g_WorldMapWaypointHeadings[i].x = pPos->x;
+            g_WorldMapWaypointHeadings[i].z = pPos->z;
         }
         pSlot->unk58 = 1;
         pSlot->unk54 = 0;
-        pSlot->dirX = g_WorldMapPlayerTrail[1].x;
-        pSlot->dirZ = g_WorldMapPlayerTrail[pSlot->unk58].z;
+        pSlot->dirX = g_WorldMapWaypointHeadings[1].x;
+        pSlot->dirZ = g_WorldMapWaypointHeadings[pSlot->unk58].z;
         pSlot->dirY = 0;
     }
     return 1;
 }
 
-s32 WorldMapSetSceneSpriteSetParents(s32 index) {
-    s32 value = g_WorldMapLevelGroupIds[g_WorldMapLevelIndex];
+s32 WorldMapSetWaypointModelParents(s32 index) {
+    s32 value = g_WorldMapWaypointModelIds[g_WorldMapLevelIndex];
 
     WorldMapSetSpriteSetParent(value, value - 4);
     WorldMapSetSpriteSetParent(value, value - 3);
@@ -948,7 +948,7 @@ void WorldMapQueueZoneEntry(s32 arg0, s32* pVec, s32 arg2, s32 arg3);
 // and the g_WorldMapSlots load sit in the prologue, and it is what leaves v0 live for the
 // branch-delay `addu s2`), and the sprite-group call passes its scratchpad address as
 // `(u32)pPos | 0xA0` because retail encodes `ori a1,s4,0xA0` there.
-s32 WorldMapUpdatePlayerSlot(s32 index) {
+s32 WorldMapUpdateWaypointSlot(s32 index) {
     WorldMapPlayer* pSlot;
     WorldMapSceneLayer* pLayer;
     WorldMapPos* pPos;
@@ -959,7 +959,7 @@ s32 WorldMapUpdatePlayerSlot(s32 index) {
     s32 dist;
 
     pPos = (WorldMapPos*)0x1F800000;
-    tileIndex = g_WorldMapLevelGroupIds[g_WorldMapLevelIndex];
+    tileIndex = g_WorldMapWaypointModelIds[g_WorldMapLevelIndex];
     pSlot = &g_WorldMapSlots[index];
     pLayer = &g_WorldMapGroups[tileIndex];
     if (g_GameState.fieldScriptMemory[0] < 0xCD) {
@@ -986,16 +986,16 @@ s32 WorldMapUpdatePlayerSlot(s32 index) {
         pSlot->dirX = ((pPos->x + pSlot->dirX * 63) << 6) >> 12;
         pSlot->dirZ = ((pPos->z + pSlot->dirZ * 63) << 6) >> 12;
         VectorNormal((VECTOR*)&pSlot->dirX, (VECTOR*)&pSlot->dirX);
-        g_WorldMapPlayerTrail[pSlot->unk54].x = pSlot->dirX;
-        g_WorldMapPlayerTrail[pSlot->unk54].z = pSlot->dirZ;
+        g_WorldMapWaypointHeadings[pSlot->unk54].x = pSlot->dirX;
+        g_WorldMapWaypointHeadings[pSlot->unk54].z = pSlot->dirZ;
         pSlot->unk54 = (pSlot->unk54 + 1) & 0x1F;
         pPos->x = pSlot->dirX;
         pPos->y = pSlot->dirY;
         pPos->z = -pSlot->dirZ;
         WorldMapBuildBasisMatrix((VECTOR*)pPos, (VECTOR*)0x1F800010, (MATRIX*)0x1F8000F0);
         pLayer->mat = *(MATRIX*)0x1F8000F0;
-        pSlot->x += g_WorldMapPlayerTrail[pSlot->unk58].x * ((s16)pSlot->moveSpeed >> 12);
-        pSlot->z += g_WorldMapPlayerTrail[pSlot->unk58].z * ((s16)pSlot->moveSpeed >> 12);
+        pSlot->x += g_WorldMapWaypointHeadings[pSlot->unk58].x * ((s16)pSlot->moveSpeed >> 12);
+        pSlot->z += g_WorldMapWaypointHeadings[pSlot->unk58].z * ((s16)pSlot->moveSpeed >> 12);
         pSlot->unk58 = (pSlot->unk58 + 1) & 0x1F;
         WorldMapWrapPosition(pSlotPos);
         pSlot->y = WorldMapGetTilePlaneHeight(pSlot->x, pSlot->z);
@@ -1042,10 +1042,10 @@ s32 WorldMapUpdatePlayerSlot(s32 index) {
     WorldMapQueueZoneEntry(index, (s32*)pPos, 0x80, 0xB0);
     return 1;
 }
-s32 WorldMapInitializePlayerSlot(s32 index) {
+s32 WorldMapInitDriftModelSlot(s32 index) {
     WorldMapPlayer* pSlot;
 
-    WorldMapSetLevelSpriteSetParents();
+    WorldMapSetDriftModelParents();
     pSlot = &g_WorldMapSlots[index];
     pSlot->unk54 = 4;
     pSlot->state = 0;
@@ -1076,8 +1076,8 @@ s32 WorldMapInitializePlayerSlot(s32 index) {
     return 1;
 }
 
-s32 WorldMapSetLevelSpriteSetParents(void) {
-    s32 base = g_WorldMapLevelSpriteSetBase[g_WorldMapLevelIndex];
+s32 WorldMapSetDriftModelParents(void) {
+    s32 base = g_WorldMapDriftModelIds[g_WorldMapLevelIndex];
     s32 i = 0;
 
     while (g_WorldMapSpriteSetParentPairs[i * 2] != -1) {
@@ -1104,7 +1104,7 @@ typedef struct {
     /* 0x40 */ u8 pad40[0x14];
 } WorldMapEntry; // Size: 0x54
 
-s32 WorldMapUpdateSlotRotation(s32 index) {
+s32 WorldMapUpdateDriftModelSlot(s32 index) {
     WorldMapPlayer* pSlot;
     WorldMapEntry* pEntries;
     WorldMapEntry* pParent;
@@ -1116,7 +1116,7 @@ s32 WorldMapUpdateSlotRotation(s32 index) {
     s32 dist;
 
     pSlot = &g_WorldMapSlots[index];
-    tileIndex = g_WorldMapLevelSpriteSetBase[g_WorldMapLevelIndex];
+    tileIndex = g_WorldMapDriftModelIds[g_WorldMapLevelIndex];
     pSlot->unk50 = (pSlot->unk50 + pSlot->unk54) & WORLD_MAP_ANGLE_MASK;
     pSlot->unk58 = (pSlot->unk58 + pSlot->unk5C) & WORLD_MAP_ANGLE_MASK;
     // the two Y-rotation source vectors, in scratchpad

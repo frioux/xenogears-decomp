@@ -7,7 +7,7 @@
 #include "system/sound.h"
 #include "world_map/world_map.h"
 
-// The fade table is 0xC0 halfword entries, filled by WorldMapUpdateScanlineAmplitudes; the slot's
+// The scanline amplitude table is 0xC0 halfword entries, filled by WorldMapUpdateScanlineAmplitudes; the slot's
 // fade level walks between these two bounds.
 #define WORLD_MAP_SCANLINE_COUNT 0xC0
 #define WORLD_MAP_SCANLINE_AMPLITUDE_MAX 0x40
@@ -192,7 +192,7 @@ extern void WorldMapFreeSpriteSets(void);
 extern void WorldMapFreeSpriteGroupTable(void);
 extern void WorldMapFreePrimTemplateBuffers(void);
 extern void WorldMapFreeSlotPool(void);
-extern void WorldMapFreeGridImages(void);
+extern void WorldMapFreeTileCells(void);
 // mode initialisation
 typedef s32 (*WorldMapSlotFunc)(s32 index);
 
@@ -203,7 +203,7 @@ extern void WorldMapDecompressMapData(void);
 extern void WorldMapAllocSlotPool(void);
 extern MATRIX g_WorldMapModeMatrix;
 extern s32 g_WorldMapMode4EntryTriggered;
-extern s32 g_WorldMapWrapPositionsCallback;
+extern s32 g_WorldMapMoveCloudsCallback;
 extern void WorldMapComputeClipPlaneVectors(void);
 extern void ArchiveCdDataSync(s32 arg0);
 extern void SoundFreeLoadedWdsAndAudioManager(void);
@@ -248,7 +248,7 @@ extern s32 WorldMapDrawScanlineNoise(s32 index);
 extern s32 WorldMapInitScanlineAmplitude(s32 index);
 extern s32 WorldMapUpdateScanlineAmplitudes(s32 index);
 extern s32 WorldMapEnterNop(s32 index);
-extern s32 WorldMapUpdateFrameWithParticles(s32 index);
+extern s32 WorldMapUpdateFrameWithoutGridSprites(s32 index);
 extern s32 WorldMapSetSlotScriptTable(s32 index);
 extern s32 WorldMapRunSlotScript(s32 index);
 extern s32 WorldMapInitScriptCamera(s32 index);
@@ -261,7 +261,7 @@ extern void WorldMapApproachScrollTarget(WorldMapSlot *pSlot, s32 *pScratch);
 extern void WorldMapWrapPosition(s32 *pPos);
 extern s32 WorldMapSetupSpriteSetPrims(s32 index);
 extern s32 WorldMapUpdateSpriteSetPrims(s32 index);
-extern s32 WorldMapReturnSuccess(s32 index);
+extern s32 WorldMapInitGridReload(s32 index);
 extern s32 WorldMapUpdateGridReload(s32 index);
 extern s32 WorldMapInitNop(s32 index);
 extern s32 WorldMapUpdateFrame(s32 index);
@@ -274,7 +274,7 @@ s32 WorldMapInitSlotAtScrollPosition(s32 index) {
     pSlot->pos.z = g_WorldMapPlayerPosition.vz;
     return 1;
 }
-s32 WorldMapInitSpriteGroupsAtSlotPosition(s32 index) {
+s32 WorldMapStartSpriteGroupsAtSlotPosition(s32 index) {
     WorldMapSlot *pSlot = &g_WorldMapSlots[index];
 
     if (pSlot->command != 1) {
@@ -408,7 +408,7 @@ void WorldMapInitializeFadeMode(void) {
     g_WorldMapFadeStep = 0x10;
     g_WorldMapMode4EntryTriggered = 0;
     g_WorldMapRotationMatrixValid = 0;
-    g_WorldMapWrapPositionsCallback = (s32)WorldMapMoveClouds;
+    g_WorldMapMoveCloudsCallback = (s32)WorldMapMoveClouds;
     WorldMapComputeClipPlaneVectors();
     ArchiveCdDataSync(0);
     SoundFreeLoadedWdsAndAudioManager();
@@ -449,7 +449,7 @@ void WorldMapInitializeFadeMode(void) {
     WorldMapAddSlot(WorldMapInitScaledGroupSlot, WorldMapUpdateSlotColorFadeFast);
     WorldMapAddSlot(WorldMapInitScanlineNoise, WorldMapDrawScanlineNoise);
     WorldMapAddSlot(WorldMapInitScanlineAmplitude, WorldMapUpdateScanlineAmplitudes);
-    WorldMapAddSlot(WorldMapEnterNop, WorldMapUpdateFrameWithParticles);
+    WorldMapAddSlot(WorldMapEnterNop, WorldMapUpdateFrameWithoutGridSprites);
     WorldMapInitTilePrimBuffers();
     WorldMapInitPrimTemplateBuffers();
     WorldMapAllocCloudPrimBuffers();
@@ -469,7 +469,7 @@ void WorldMapExitToMap1FA(void) {
     WorldMapFreeFrameAnimEntries();
     WorldMapFreeSpriteGroupTable();
     WorldMapFreePrimTemplateBuffers();
-    WorldMapFreeGridImages();
+    WorldMapFreeTileCells();
     HeapFree(g_WorldMapWorkBuffer1);
     HeapFree(g_WorldMapWorkBuffer2);
     HeapFree(g_WorldMapTilePrimBuffer);
@@ -986,7 +986,7 @@ void WorldMapInitializeScriptMode(void) {
     g_WorldMapFadeStep = 0x10;
     g_WorldMapMode4EntryTriggered = 0;
     g_WorldMapRotationMatrixValid = 0;
-    g_WorldMapWrapPositionsCallback = (s32)WorldMapMoveClouds;
+    g_WorldMapMoveCloudsCallback = (s32)WorldMapMoveClouds;
     WorldMapComputeClipPlaneVectors();
     ArchiveCdDataSync(0);
     SoundFreeLoadedWdsAndAudioManager();
@@ -1031,7 +1031,7 @@ void WorldMapInitializeScriptMode(void) {
     WorldMapAddSlot(pSpriteSetInit, pSpriteSetUpdate);
     WorldMapAddSlot(pSpriteSetInit, pSpriteSetUpdate);
     WorldMapAddSlot(pSpriteSetInit, pSpriteSetUpdate);
-    WorldMapAddSlot(WorldMapReturnSuccess, WorldMapUpdateGridReload);
+    WorldMapAddSlot(WorldMapInitGridReload, WorldMapUpdateGridReload);
     WorldMapAddSlot(WorldMapInitNop, WorldMapUpdateFrame);
     WorldMapInitTilePrimBuffers();
     WorldMapInitPrimTemplateBuffers();
@@ -1054,7 +1054,7 @@ s32 WorldMapExitToMap269(void) {
     WorldMapFreeFrameAnimEntries();
     WorldMapFreeSpriteGroupTable();
     WorldMapFreePrimTemplateBuffers();
-    WorldMapFreeGridImages();
+    WorldMapFreeTileCells();
     HeapFree(g_WorldMapWorkBuffer1);
     HeapFree(g_WorldMapWorkBuffer2);
     HeapFree(g_WorldMapTilePrimBuffer);

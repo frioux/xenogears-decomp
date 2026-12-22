@@ -305,7 +305,7 @@ extern s32 g_WorldMapStepSpriteSet;
 
 extern void ModelPartFreeLightData(void *pModelPart);
 extern int Vsync(int mode);
-extern void WorldMapFreeGridImages(void);
+extern void WorldMapFreeTileCells(void);
 extern void WorldMapUpdateLoadQueue(void);
 extern void WorldMapSetGridPosition(void *p);
 extern s32 WorldMapGetQueuedLoadCount(void);
@@ -343,7 +343,7 @@ extern MATRIX g_WorldMapIdentityMatrix;
 extern MATRIX g_WorldMapModeMatrix;
 extern s32 g_WorldMapTpageAbr;
 extern s32 g_WorldMapMode4EntryTriggered;
-extern void (*g_WorldMapWrapPositionsCallback)(void);
+extern void (*g_WorldMapMoveCloudsCallback)(void);
 extern void WorldMapInitGfxEnv(void);
 extern void WorldMapDrawFadeFrames(int, int, int, int);
 extern int ArchiveDataSync(void);
@@ -367,12 +367,12 @@ extern void WorldMapModeInitFadeRect(void);
 extern void WorldMapUpdateScreenFade(void);
 extern void WorldMapRunSlotScript(void);
 extern void WorldMapEnterNop(void);
-extern void WorldMapUpdateFrameWithParticles(void);
+extern void WorldMapUpdateFrameWithoutGridSprites(void);
 extern s32 WorldMapInterpolatePlaneHeight(WorldMapPos *p0, WorldMapPos *p1, WorldMapPos *p2);
 extern void WorldMapDeactivateSpriteGroup(s32 arg0);
 extern s32 WorldMapApproachValue(s32 arg0, s32 arg1, s32 arg2);
 extern void WorldMapInitSpriteGroupSprites(s32 arg0, SVECTOR *pPos, s16 *pRot);
-extern s32 WorldMapSetActorPosition(s32);
+extern s32 WorldMapInitSlotSpriteGroups(s32);
 extern s32 WorldMapUpdateSlotSpriteGroups(s32);
 // Partial view of the render environment g_WorldMapRenderContext points at: the
 // sprite pass only reaches the first ordering table.

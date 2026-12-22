@@ -113,7 +113,7 @@ extern s32 g_WorldMapCdReadState;
 extern Misc15CdRequest *g_WorldMapCdRequestQueue[16];
 extern void *g_WorldMapFileLoadRequestQueue[16];
 extern void WorldMapBuildTileIdGrid(s32);
-extern void WorldMapSubmitGridImageLoads(void);
+extern void WorldMapSubmitTileCellLoads(void);
 
 extern void WorldMapClearSlotPool(void);
 extern CdlLOC g_WorldMapCdReadLocation;
@@ -447,7 +447,7 @@ void WorldMapBuildViewMatrix(WorldMapPathFrame *p) {
 
 
 
-void WorldMapBuildRotationMatrix(Misc15Rot *p) {
+void WorldMapBuildViewMatrixFromRotation(Misc15Rot *p) {
     MATRIX *pMtx = (MATRIX *)0x1F8000F0;
 
     *pMtx = g_WorldMapIdentityMatrix;
@@ -518,13 +518,13 @@ s32 WorldMapStartSlot(s32 index, s16 value) {
     return 1;
 }
 
-void WorldMapSetSlotState3(s32 index) {
+void WorldMapSetSlotIdle(s32 index) {
     Misc15Slot *pSlot = &g_WorldMapSlots[index];
 
     pSlot->state = WORLD_MAP_SLOT_STATE_IDLE;
 }
 
-void WorldMapSetSlotState4(s32 index) {
+void WorldMapSetSlotDestroySprite(s32 index) {
     Misc15Slot *pSlot = &g_WorldMapSlots[index];
 
     pSlot->state = 4;
@@ -696,7 +696,7 @@ void WorldMapSetGridPosition(VECTOR *p) {
     g_WorldMapGridOrigin.vy = 0;
     g_WorldMapGridOrigin.vz = 2;
     WorldMapBuildTileIdGrid((s32)p);
-    WorldMapSubmitGridImageLoads();
+    WorldMapSubmitTileCellLoads();
 }
 
 void WorldMapRefreshGrid(s32 pPosition) {
@@ -712,10 +712,10 @@ void WorldMapRefreshGrid(s32 pPosition) {
     g_WorldMapWaveAngle = 0;
     g_WorldMapWavePhase = 0x400;
     WorldMapBuildTileIdGrid(pPosition);
-    WorldMapSubmitGridImageLoads();
+    WorldMapSubmitTileCellLoads();
 }
 
-void WorldMapFreeGridImages(void) {
+void WorldMapFreeTileCells(void) {
     s32 i;
 
     for (i = 0; i < WORLD_MAP_TILE_CELL_COUNT; i++) {
@@ -725,7 +725,7 @@ void WorldMapFreeGridImages(void) {
     }
 }
 
-extern s32 g_WorldMapGridImageFileIndex;
+extern s32 g_WorldMapTileCellFileIndex;
 extern s16 g_WorldMapGridTileIds[];
 extern s32 ArchiveDecodeSector(s32 entryIndex);
 extern u8 *ArchiveGetFilePath(s32 entryIndex);
@@ -734,7 +734,7 @@ extern s32 WorldMapAddFileLoadRequest(s32 x, s32 y, s32 z, s32 w);
 extern s32 WorldMapSubmitCdRequests(void);
 extern s32 WorldMapSubmitFileLoads(void);
 
-void WorldMapSubmitGridImageLoads(void) {
+void WorldMapSubmitTileCellLoads(void) {
     u32 first;
     u32 second;
     s32 i;
@@ -746,7 +746,7 @@ void WorldMapSubmitGridImageLoads(void) {
     first = ArchiveGetDebugTable();
     second = ArchiveGetDebugTable();
     if ((first == 0) | (second == 0xFFFFFFFF)) {
-        pSector = (u8 *)ArchiveDecodeSector(g_WorldMapGridImageFileIndex);
+        pSector = (u8 *)ArchiveDecodeSector(g_WorldMapTileCellFileIndex);
         for (i = 3; i < 6; i++) {
             for (j = 3; j < 6; j++) {
                 id = g_WorldMapGridTileIds[i * WORLD_MAP_GRID_WIDTH + j];
@@ -770,7 +770,7 @@ void WorldMapSubmitGridImageLoads(void) {
         WorldMapAddCdRequest(0, 0, 0);
         WorldMapSubmitCdRequests();
     } else {
-        pPath = ArchiveGetFilePath(g_WorldMapGridImageFileIndex);
+        pPath = ArchiveGetFilePath(g_WorldMapTileCellFileIndex);
         for (i = 0; i < WORLD_MAP_GRID_WIDTH; i++) {
             for (j = 0; j < WORLD_MAP_GRID_WIDTH; j++) {
                 id = g_WorldMapGridTileIds[i * WORLD_MAP_GRID_WIDTH + j];

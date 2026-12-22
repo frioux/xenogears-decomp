@@ -332,8 +332,8 @@ s32 WorldMapClipQuad(WorldMapMisc16Point* p0, WorldMapMisc16Point* p1, WorldMapM
     }
     return (s16)(nXZ1 | nXZ0 | nYZ0 | nYZ1) == 0;
 }
-extern s32 g_WorldMapGridImageFileIndex;
-extern s32 g_WorldMapGridColumnImageFileIndex;
+extern s32 g_WorldMapTileCellFileIndex;
+extern s32 g_WorldMapTileCellColumnFileIndex;
 extern s16 g_WorldMapGridCornerTileIndices[];
 extern u8* g_WorldMapTileCellPointers[];
 extern u32 ArchiveGetDebugTable(void);
@@ -381,7 +381,7 @@ void WorldMapUpdateGridCells(void) {
         s32 hasImage;
         s32 hasColumn;
 
-        pSector = (u8*)ArchiveDecodeSector(g_WorldMapGridImageFileIndex);
+        pSector = (u8*)ArchiveDecodeSector(g_WorldMapTileCellFileIndex);
         idx = 1;
         for (j = 1; j != -1; j--) {
             for (i = 6; i != -1; i--) {
@@ -395,7 +395,7 @@ void WorldMapUpdateGridCells(void) {
             }
             idx = 0x49;
         }
-        pSector = (u8*)ArchiveDecodeSector(g_WorldMapGridColumnImageFileIndex);
+        pSector = (u8*)ArchiveDecodeSector(g_WorldMapTileCellColumnFileIndex);
         idx = 9;
         for (j = 1; j != -1; j--) {
             for (i = 6; i != -1; i--) {
@@ -415,10 +415,10 @@ void WorldMapUpdateGridCells(void) {
             if (g_WorldMapTileCellPointers[j] == NULL) {
                 g_WorldMapTileCellPointers[j] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
                 if (hasImage) {
-                    pSector = (u8*)ArchiveDecodeSector(g_WorldMapGridImageFileIndex);
+                    pSector = (u8*)ArchiveDecodeSector(g_WorldMapTileCellFileIndex);
                     WorldMapAddCdRequest((s32)(pSector + j), WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[j]);
                 } else if (hasColumn) {
-                    pSector = (u8*)ArchiveDecodeSector(g_WorldMapGridColumnImageFileIndex);
+                    pSector = (u8*)ArchiveDecodeSector(g_WorldMapTileCellColumnFileIndex);
                     WorldMapAddCdRequest((s32)(pSector + ((j % g_WorldMapTileColumns) * g_WorldMapTileRows + j / g_WorldMapTileColumns)), WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[j]);
                 }
             }
@@ -429,7 +429,7 @@ void WorldMapUpdateGridCells(void) {
         s32 hasImage;
         s32 hasColumn;
 
-        pPath = ArchiveGetFilePath(g_WorldMapGridImageFileIndex);
+        pPath = ArchiveGetFilePath(g_WorldMapTileCellFileIndex);
         idx = 1;
         for (j = 1; j != -1; j--) {
             for (i = 6; i != -1; i--) {
@@ -443,7 +443,7 @@ void WorldMapUpdateGridCells(void) {
             }
             idx = 0x49;
         }
-        pPath = ArchiveGetFilePath(g_WorldMapGridColumnImageFileIndex);
+        pPath = ArchiveGetFilePath(g_WorldMapTileCellColumnFileIndex);
         idx = 9;
         for (j = 1; j != -1; j--) {
             for (i = 6; i != -1; i--) {
@@ -463,10 +463,10 @@ void WorldMapUpdateGridCells(void) {
             if (g_WorldMapTileCellPointers[j] == NULL) {
                 g_WorldMapTileCellPointers[j] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
                 if (hasImage) {
-                    pPath = ArchiveGetFilePath(g_WorldMapGridImageFileIndex);
+                    pPath = ArchiveGetFilePath(g_WorldMapTileCellFileIndex);
                     WorldMapAddFileLoadRequest((s32)pPath, j << 11, WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[j]);
                 } else if (hasColumn) {
-                    pPath = ArchiveGetFilePath(g_WorldMapGridColumnImageFileIndex);
+                    pPath = ArchiveGetFilePath(g_WorldMapTileCellColumnFileIndex);
                     WorldMapAddFileLoadRequest((s32)pPath, ((j % g_WorldMapTileColumns) << 11) * g_WorldMapTileRows + ((j / g_WorldMapTileColumns) << 11), WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[j]);
                 }
             }
@@ -480,7 +480,7 @@ extern u16 g_WorldMapTileClutIds[];
 extern u16 g_WorldMapTpageIds[];
 extern s32 g_WorldMapTerrainPrimCount;
 extern void WorldMapDrawTerrainBlock(u32* pSrc, u8* p1, u8* p2, WorldMapMisc16Rect* pRect);
-extern void func_8009980C(u32* pSrc, u8* p1, u8* p2);
+extern void WorldMapEmitTerrainBlockPrims(u32* pSrc, u8* p1, u8* p2);
 
 // the scratchpad while the ground grid is drawn
 typedef struct {
@@ -603,10 +603,10 @@ void WorldMapDrawTerrainBlock(u32* pSrc, u8* p1, u8* p2, WorldMapMisc16Rect* pRe
         y -= 0x80;
         col += 0x200;
     }
-    func_8009980C(pSrc, p1, p2);
+    WorldMapEmitTerrainBlockPrims(pSrc, p1, p2);
 }
 
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_8009980C);
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", WorldMapEmitTerrainBlockPrims);
 // Hand-written assembly, not C: it saves $s0/$s1 at 4($sp)/8($sp) of an 8-byte frame,
 // the second of which is in the caller's frame.
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_80099BFC);
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", WorldMapEmitGridSprites);

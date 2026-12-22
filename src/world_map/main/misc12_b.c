@@ -439,10 +439,10 @@ s32 WorldMapUpdateFlightControls(WorldMapPlayer *pPlayer) {
 
 
 
-// vy of g_WorldMapCameraRot seen as its own array: WorldMapModeInitSlotPositionAngle needs
+// vy of g_WorldMapCameraRot seen as its own array: WorldMapModeInitFollowCamera needs
 // retail's la of this address, which the member access does not give.
 extern s16 g_WorldMapViewRotationY[];
-s32 WorldMapModeInitSlotPositionAngle(s32 idx) {
+s32 WorldMapModeInitFollowCamera(s32 idx) {
     WorldMapPlayer *pPlayer;
     s32 nMode;
 
@@ -683,7 +683,7 @@ s32 WorldMapUpdateFollowCamera(s32 idx) {
     return 1;
 }
 
-s32 WorldMapModeInitActorAngleSets(s32 idx) {
+s32 WorldMapModeInitCameraPath(s32 idx) {
     WorldMapPlayer *pPlayer;
     s32 nMode;
 

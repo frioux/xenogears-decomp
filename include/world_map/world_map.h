@@ -49,7 +49,7 @@ extern void WorldMapMoveClouds(void);
 extern s32 WorldMapSelectCameraHeightLevel(s32 nLimit, u16 *pIn, s16 *pOfs);
 extern s32 WorldMapSetSlotSceneScript(s32);
 extern void WorldMapSetupSkyPrims(void);
-extern int WorldMapUpdateActorParamState(int idx);
+extern int WorldMapUpdateGroupModeSequence(int idx);
 extern void WorldMapUpdateEncounterTimers(void);
 extern void WorldMapUpdateGridCells(void);
 extern int WorldMapUpdatePathCamera(int idx);

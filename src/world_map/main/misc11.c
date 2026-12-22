@@ -178,7 +178,7 @@ extern void WorldMapFindZoneAtPosition(WorldMapPos *, s32, s32, u8 *, u8 *);
 extern void WorldMapUpdateSpriteGroupFromActor(s32, WorldMapActor *, WorldMapScreenPos *);
 extern int WorldMapMoveActorTowardTarget(WorldMapActor *);
 
-/* WorldMapModeUpdateActorSlot, WorldMapModeInitActorSlot, WorldMapModeInitActorSlot2, WorldMapInitPartyActorSlot and WorldMapUpdatePartyActorTrail
+/* WorldMapUpdateLeaderActorSlot, WorldMapModeInitActorSlot, WorldMapModeInitActorSlot2, WorldMapInitPartyActorSlot and WorldMapUpdateLeaderGearActorSlot
    each jr through a jtbl_ table of this unit; WorldMapUpdateActorSlot did too
    and is now C. The unit owns its .rodata (config/world_map.yaml), and cc1 emits a
    function's table where the function is in the file, so converting a stub keeps
@@ -207,7 +207,7 @@ extern int WorldMapMoveActorTowardTarget(WorldMapActor *);
 // the chained angle = drawAngle assignment in case 40; pActor[1].targetSlot / pActor[2].targetSlot in cases 8/9/16/17; the
 // trailing "case 0x40: break;" that gives the state table retail's 65 entries; the
 // WorldMapVec write-back for WorldMapResolveStep's output.
-int WorldMapModeUpdateActorSlot(int index) {
+int WorldMapUpdateLeaderActorSlot(int index) {
     s32 result = WORLD_MAP_SLOT_STATE_UPDATE;
     s32 *pScratch = (s32 *)WORLD_MAP_SCRATCH_ADDRESS;
     WorldMapActor *pActor = &g_WorldMapSlots[index];

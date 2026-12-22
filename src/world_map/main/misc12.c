@@ -132,7 +132,7 @@ void WorldMapSetGameStatePosition(s32 *pIn) {
     g_GameState.scriptPosZ = pIn[2] >> 12;
 }
 
-void WorldMapSelectAreaRectByState(void) {
+void WorldMapSelectAreaRectByZone(void) {
     u16 nEntry;
     void *pRect;
 
@@ -280,7 +280,7 @@ s32 WorldMapInitVehicle(s32 idx) {
 // (`jtbl_80070A30` against `.rodata`), the other is `addiu $s0,$s2,%lo(D_1F8000A0)`, which
 // this body writes as the folded literal 0xA0 off the same base register. Reaching the
 // reloc by naming the symbol costs the shared base (388 bytes, 93.12).
-s32 WorldMapModeInitGroupRotations(s32 idx) {
+s32 WorldMapModeInitVehicle(s32 idx) {
     WorldMapPlayer *pPlayer;
     u16 *pScratchPos;
     s32 nRet;
@@ -528,7 +528,7 @@ s32 WorldMapUpdateVehicle(s32 idx) {
             g_WorldMapScrollTarget = *(VECTOR *)&pPlayer->x;
             g_WorldMapPlayerAngle = pPlayer->angle;
             WorldMapSelectAreaAtPosition(&pPlayer->x, 2);
-            WorldMapSelectAreaRectByState();
+            WorldMapSelectAreaRectByZone();
             pScratch->rot.vx = -(pPlayer->unk70 >> 12);
             pScratch->rot.vy = pPlayer->angle;
             pScratch->rot.vz = WORLD_MAP_CAMERA_ROLL;
@@ -719,7 +719,7 @@ s32 WorldMapUpdateVehicle(s32 idx) {
         g_WorldMapScrollTarget = *(VECTOR *)&pPlayer->x;
         g_WorldMapPlayerAngle = pPlayer->angle;
         WorldMapSelectAreaAtPosition(&pPlayer->x, 2);
-        WorldMapSelectAreaRectByState();
+        WorldMapSelectAreaRectByZone();
         pScratch->rot.vx = -(pPlayer->unk70 >> 12);
         pScratch->rot.vy = pPlayer->angle;
         pScratch->rot.vz = WORLD_MAP_CAMERA_ROLL;
