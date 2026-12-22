@@ -15,7 +15,7 @@
 // corner of the quad, each drawn with its own code.
 #define BATTLE_SPRITE_PACKAGE_COUNT 4
 
-// The POLY_FT4 prims one sprite package holds (BattleSpritePackage.prims): a package's
+// The POLY_FT4 prims one sprite package holds: a package's
 // index times this is its first prim in the draw block, a package count times this the
 // prims those packages filled.
 #define BATTLE_SPRITE_PACKAGE_PRIM_COUNT 2
@@ -27,13 +27,6 @@
 // The two tile-prim lists (g_BattleGraphicsWork->tilePrimLists): packageCounts[j] packages of two
 // POLY_FT4 prims each, built from primStart.
 #define BATTLE_TILE_PRIM_LIST_COUNT 2
-
-// One sprite package of the per-slot draw block: the two POLY_FT4
-// BattleDrawSpritePackage writes, i.e. the 0x50-byte stride the block's package
-// counter advances by.
-typedef struct {
-    /* 0x00 */ POLY_FT4 prims[BATTLE_SPRITE_PACKAGE_PRIM_COUNT];
-} BattleSpritePackage; // Size: 0x50
 
 // One slot's rect record (g_BattleSlotRects[slot]): the coordinates the draw block
 // expands from and the size the expand animation grows to.
@@ -49,7 +42,6 @@ typedef struct {
 } BattleSlotRect; // Size: 0xE
 
 extern u8 *g_BattleItemDescStringTable;
-#define BATTLE_GRAPHICS_BYTES ((u8 *)g_BattleGraphicsWork)
 extern s32 g_BattlePrimStartIndex[];
 
 extern BattleSlotGraphics *g_BattleSlotGraphics[];
@@ -361,7 +353,7 @@ s32 BattleBuildMenuPagePrims(u8 slot, u8 page, u8 colorShift) {
 void BattleDrawSpriteQuad(u8 slot, s32 x, s32 y, s32 width, u16 height) {
     u8 spriteIds[BATTLE_SPRITE_PACKAGE_COUNT];
     BattleSlotGraphics *pGraphics;
-    BattleSpritePackage *pPackage;
+    POLY_FT4 (*pPackage)[2];
     POLY_FT4 *pPrims;
     s16 dx;
     s16 dy;
@@ -380,16 +372,16 @@ void BattleDrawSpriteQuad(u8 slot, s32 x, s32 y, s32 width, u16 height) {
         spriteIds[3] = 0xF7;
     }
     pGraphics->packageCount = 0;
-    pPackage = (BattleSpritePackage *)pGraphics->primBuffer;
-    pGraphics->packageCount = BattleDrawSpritePackage(spriteIds[0], (u8 *)&pPackage[pGraphics->packageCount], (s16)x, (s16)y) + pGraphics->packageCount;
+    pPackage = pGraphics->packagePrims;
+    pGraphics->packageCount = BattleDrawSpritePackage(spriteIds[0], (u8 *)pPackage[pGraphics->packageCount], (s16)x, (s16)y) + pGraphics->packageCount;
     dy = y; // the sum must go through dy: dy + height keeps retail's addu operand order
     dx = x + width - 8;
-    pGraphics->packageCount = BattleDrawSpritePackage(spriteIds[1], (u8 *)&pPackage[pGraphics->packageCount], dx, (s16)dy) + pGraphics->packageCount;
+    pGraphics->packageCount = BattleDrawSpritePackage(spriteIds[1], (u8 *)pPackage[pGraphics->packageCount], dx, (s16)dy) + pGraphics->packageCount;
     dy = (s16)(dy + height - 8);
-    pGraphics->packageCount = BattleDrawSpritePackage(spriteIds[2], (u8 *)&pPackage[pGraphics->packageCount], (s16)x, dy) + pGraphics->packageCount;
-    pGraphics->packageCount = BattleDrawSpritePackage(spriteIds[3], (u8 *)&pPackage[pGraphics->packageCount], dx, dy) + pGraphics->packageCount;
+    pGraphics->packageCount = BattleDrawSpritePackage(spriteIds[2], (u8 *)pPackage[pGraphics->packageCount], (s16)x, dy) + pGraphics->packageCount;
+    pGraphics->packageCount = BattleDrawSpritePackage(spriteIds[3], (u8 *)pPackage[pGraphics->packageCount], dx, dy) + pGraphics->packageCount;
     for (i = 0; i < BATTLE_SPRITE_PACKAGE_COUNT; i++) {
-        pPrims = (POLY_FT4 *)pGraphics->primBuffer;
+        pPrims = pGraphics->packagePrims[0];
         BattleSetPrimGrey80BlendModeFromGlobal(&pPrims[i * BATTLE_SPRITE_PACKAGE_PRIM_COUNT + g_BattlePrimStartIndex[0]]);
     }
 }

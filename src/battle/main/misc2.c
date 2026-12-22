@@ -13,53 +13,11 @@
 // xStep / yStep to the sprite's offsets.
 #define BATTLE_MOVE_STEPS_PER_FRAME 6
 
-// Partial view of the sprite column draw buffer g_BattleSpriteColumnWork points at
-// (0x5DA4 bytes, allocated by BattleAllocDrawBuffer). 0x0000-0x5D70 is prim data:
-// one area per prim list, 0x50 bytes per package of that list, in the order the
-// lists were laid out. Each list's package count and prim start are then read from
-// a pair at 0x5D70 (statusIconPrims and randomGlyphPrims have their own),
-// plus the counter that gates statusIconPrims. A list's count and start are indexed
-// independently: the lists are appended in a different order than declared here.
-typedef struct {
-    /* 0x0000 */ u8 spriteA8Prims[0x3C0]; // sprite 0xA8
-    /* 0x03C0 */ u8 cursorColumnPrims[0x960]; // the frame the wandering cursor's x picks
-    /* 0x0D20 */ u8 cursorSpriteB9Prims[0x280]; // sprite 0xB9 at the cursor
-    /* 0x0FA0 */ u8 cursorSprite82Prims[0x780]; // sprite 0x82 at the cursor
-    /* 0x1720 */ u8 columnAddPrims[0xE10];
-    /* 0x2530 */ u8 columnSubPrims[0xD70];
-    /* 0x32A0 */ u8 cursorRowPrims[0x820]; // the frame the cursor's y picks
-    /* 0x3AC0 */ u8 boosterPrims[0x370]; // the booster on or off sprite
-    /* 0x3E30 */ u8 unk3E30[0x50];
-    /* 0x3E80 */ u8 attackLevelAddPrims[0x550];
-    /* 0x43D0 */ u8 attackLevelSubPrims[0x2D0];
-    /* 0x46A0 */ u8 randomGlyphPrims[0x640]; // two rows of ten random glyphs, redrawn while the cursor moves
-    /* 0x4CE0 */ u8 statusIconPrims[0x190];
-    /* 0x4E70 */ u8 attackDigitPrims[0x140];
-    /* 0x4FB0 */ u8 hyperChanceDigitPrims[0xF0];
-    /* 0x50A0 */ u8 penaltyDigitPrims[0x140];
-    /* 0x51E0 */ u8 agilityDigitPrims[0xA0];
-    /* 0x5280 */ u8 fuelDigitPrims[0x140];
-    /* 0x53C0 */ u8 maxFuelDigitPrims[0x190];
-    /* 0x5550 */ u8 textRowPrims[0xF0];
-    /* 0x5640 */ u8 commandRowPrims[0x640];
-    /* 0x5C80 */ u8 statusPrims[0xF0];
-    /* 0x5D70 */ u8 packageCount[0x13]; // packages each list holds
-    /* 0x5D83 */ u8 primStart[0x13];    // prim index each list was built at
-    /* 0x5D96 */ u8 animPackageCount;   // package count of cursorRowPrims
-    /* 0x5D97 */ u8 animPrimStart;      // prim index of cursorRowPrims
-    /* 0x5D98 */ u8 panelPrimStart;     // prim index of randomGlyphPrims
-    /* 0x5D99 */ u8 unk5D99[0x7];
-    /* 0x5DA0 */ u8 listPrimStart;      // prim index statusIconPrims was built at
-    /* 0x5DA1 */ u8 listPackageCount;   // packages that list holds
-    /* 0x5DA2 */ u16 columnCounter;     // blink counter: statusIconPrims are drawn for 14 of every 21 frames
-} BattleSpriteColumnWork; // Size: 0x5DA4
-
 extern u8 g_DebugPageIndex;
 extern s32 g_BattleRenderString;
 extern BattlePrimPool *g_BattlePrimPool;
 extern s32 g_BattlePrimStartIndex[];
 extern void *g_BattleSpriteArchive;
-extern BattleSpriteColumnWork *g_BattleSpriteColumnWork;
 // the per-slot table family (stride 0x170) seen from the slot's value pair:
 // state.fuel is the slot's current value, state.maxFuel the value it is filled to
 // the same table family seen from its other fields: the entry's +0x50 word and the
@@ -307,13 +265,13 @@ void BattleAddSpriteColumnPrimLists(void) {
     u16 counter;
 
     if (g_BattleDisplayState->actorPrimListsPending != 0) {
-        BattleAddPrimListToOT(g_BattleSpriteColumnWork->attackLevelAddPrims, g_BattleSpriteColumnWork->packageCount[7],
+        BattleAddPrimListToOT((u8 *)g_BattleSpriteColumnWork->attackLevelAddPrims, g_BattleSpriteColumnWork->packageCount[7],
                       g_BattleSpriteColumnWork->primStart[3]);
-        BattleAddPrimListToOT(g_BattleSpriteColumnWork->fuelDigitPrims, g_BattleSpriteColumnWork->packageCount[12],
+        BattleAddPrimListToOT((u8 *)g_BattleSpriteColumnWork->fuelDigitPrims, g_BattleSpriteColumnWork->packageCount[12],
                       g_BattleSpriteColumnWork->primStart[8]);
-        BattleAddPrimListToOT(g_BattleSpriteColumnWork->maxFuelDigitPrims, g_BattleSpriteColumnWork->packageCount[13],
+        BattleAddPrimListToOT((u8 *)g_BattleSpriteColumnWork->maxFuelDigitPrims, g_BattleSpriteColumnWork->packageCount[13],
                       g_BattleSpriteColumnWork->primStart[9]);
-        BattleAddPrimListToOT(g_BattleSpriteColumnWork->attackLevelSubPrims, g_BattleSpriteColumnWork->packageCount[15],
+        BattleAddPrimListToOT((u8 *)g_BattleSpriteColumnWork->attackLevelSubPrims, g_BattleSpriteColumnWork->packageCount[15],
                       g_BattleSpriteColumnWork->primStart[11]);
     }
 
@@ -321,43 +279,43 @@ void BattleAddSpriteColumnPrimLists(void) {
         return;
     }
 
-    BattleAddPrimListToOT(g_BattleSpriteColumnWork->randomGlyphPrims, BATTLE_PANEL_LIST_PACKAGE_COUNT,
+    BattleAddPrimListToOT((u8 *)g_BattleSpriteColumnWork->randomGlyphPrims, BATTLE_PANEL_LIST_PACKAGE_COUNT,
                   g_BattleSpriteColumnWork->panelPrimStart);
-    BattleAddPrimListToOT(g_BattleSpriteColumnWork->spriteA8Prims, g_BattleSpriteColumnWork->packageCount[0],
+    BattleAddPrimListToOT((u8 *)g_BattleSpriteColumnWork->spriteA8Prims, g_BattleSpriteColumnWork->packageCount[0],
                   g_BattleSpriteColumnWork->primStart[15]);
-    BattleAddPrimListToOT(g_BattleSpriteColumnWork->columnAddPrims, g_BattleSpriteColumnWork->packageCount[4],
+    BattleAddPrimListToOT((u8 *)g_BattleSpriteColumnWork->columnAddPrims, g_BattleSpriteColumnWork->packageCount[4],
                   g_BattleSpriteColumnWork->primStart[0]);
 
     counter = g_BattleSpriteColumnWork->columnCounter + 1;
     g_BattleSpriteColumnWork->columnCounter = counter;
     if ((s16)counter < 15) {
-        BattleAddPrimListToOT(g_BattleSpriteColumnWork->statusIconPrims, g_BattleSpriteColumnWork->listPackageCount,
+        BattleAddPrimListToOT((u8 *)g_BattleSpriteColumnWork->statusIconPrims, g_BattleSpriteColumnWork->listPackageCount,
                       g_BattleSpriteColumnWork->listPrimStart);
     } else if ((s16)counter >= 21) {
         g_BattleSpriteColumnWork->columnCounter = 0;
     }
 
-    BattleAddPrimListToOT(g_BattleSpriteColumnWork->boosterPrims, g_BattleSpriteColumnWork->packageCount[5],
+    BattleAddPrimListToOT((u8 *)g_BattleSpriteColumnWork->boosterPrims, g_BattleSpriteColumnWork->packageCount[5],
                   g_BattleSpriteColumnWork->primStart[1]);
-    BattleAddPrimListToOT(g_BattleSpriteColumnWork->unk3E30, g_BattleSpriteColumnWork->packageCount[6],
+    BattleAddPrimListToOT((u8 *)g_BattleSpriteColumnWork->unk3E30, g_BattleSpriteColumnWork->packageCount[6],
                   g_BattleSpriteColumnWork->primStart[2]);
-    BattleAddPrimListToOT(g_BattleSpriteColumnWork->attackDigitPrims, g_BattleSpriteColumnWork->packageCount[8],
+    BattleAddPrimListToOT((u8 *)g_BattleSpriteColumnWork->attackDigitPrims, g_BattleSpriteColumnWork->packageCount[8],
                   g_BattleSpriteColumnWork->primStart[4]);
-    BattleAddPrimListToOT(g_BattleSpriteColumnWork->hyperChanceDigitPrims, g_BattleSpriteColumnWork->packageCount[9],
+    BattleAddPrimListToOT((u8 *)g_BattleSpriteColumnWork->hyperChanceDigitPrims, g_BattleSpriteColumnWork->packageCount[9],
                   g_BattleSpriteColumnWork->primStart[5]);
-    BattleAddPrimListToOT(g_BattleSpriteColumnWork->penaltyDigitPrims, g_BattleSpriteColumnWork->packageCount[10],
+    BattleAddPrimListToOT((u8 *)g_BattleSpriteColumnWork->penaltyDigitPrims, g_BattleSpriteColumnWork->packageCount[10],
                   g_BattleSpriteColumnWork->primStart[6]);
-    BattleAddPrimListToOT(g_BattleSpriteColumnWork->agilityDigitPrims, g_BattleSpriteColumnWork->packageCount[11],
+    BattleAddPrimListToOT((u8 *)g_BattleSpriteColumnWork->agilityDigitPrims, g_BattleSpriteColumnWork->packageCount[11],
                   g_BattleSpriteColumnWork->primStart[7]);
-    BattleAddPrimListToOT(g_BattleSpriteColumnWork->columnSubPrims, g_BattleSpriteColumnWork->packageCount[14],
+    BattleAddPrimListToOT((u8 *)g_BattleSpriteColumnWork->columnSubPrims, g_BattleSpriteColumnWork->packageCount[14],
                   g_BattleSpriteColumnWork->primStart[10]);
-    BattleAddPrimListToOT(g_BattleSpriteColumnWork->cursorRowPrims, g_BattleSpriteColumnWork->animPackageCount,
+    BattleAddPrimListToOT((u8 *)g_BattleSpriteColumnWork->cursorRowPrims, g_BattleSpriteColumnWork->animPackageCount,
                   g_BattleSpriteColumnWork->animPrimStart);
-    BattleAddPrimListToOT(g_BattleSpriteColumnWork->cursorColumnPrims, g_BattleSpriteColumnWork->packageCount[1],
+    BattleAddPrimListToOT((u8 *)g_BattleSpriteColumnWork->cursorColumnPrims, g_BattleSpriteColumnWork->packageCount[1],
                   g_BattleSpriteColumnWork->primStart[16]);
-    BattleAddPrimListToOT(g_BattleSpriteColumnWork->cursorSpriteB9Prims, g_BattleSpriteColumnWork->packageCount[2],
+    BattleAddPrimListToOT((u8 *)g_BattleSpriteColumnWork->cursorSpriteB9Prims, g_BattleSpriteColumnWork->packageCount[2],
                   g_BattleSpriteColumnWork->primStart[17]);
-    BattleAddPrimListToOT(g_BattleSpriteColumnWork->cursorSprite82Prims, g_BattleSpriteColumnWork->packageCount[3],
+    BattleAddPrimListToOT((u8 *)g_BattleSpriteColumnWork->cursorSprite82Prims, g_BattleSpriteColumnWork->packageCount[3],
                   g_BattleSpriteColumnWork->primStart[18]);
 }
 void BattleUpdatePulseTriangles(void) {
@@ -408,11 +366,11 @@ void BattleAddThreePrimLists(void) {
         return;
     }
 
-    BattleAddPrimListToOT(g_BattleSpriteColumnWork->textRowPrims, g_BattleSpriteColumnWork->packageCount[16],
+    BattleAddPrimListToOT((u8 *)g_BattleSpriteColumnWork->textRowPrims, g_BattleSpriteColumnWork->packageCount[16],
                   g_BattleSpriteColumnWork->primStart[12]);
-    BattleAddPrimListToOT(g_BattleSpriteColumnWork->commandRowPrims, g_BattleSpriteColumnWork->packageCount[17],
+    BattleAddPrimListToOT((u8 *)g_BattleSpriteColumnWork->commandRowPrims, g_BattleSpriteColumnWork->packageCount[17],
                   g_BattleSpriteColumnWork->primStart[13]);
-    BattleAddPrimListToOT(g_BattleSpriteColumnWork->statusPrims, g_BattleSpriteColumnWork->packageCount[18],
+    BattleAddPrimListToOT((u8 *)g_BattleSpriteColumnWork->statusPrims, g_BattleSpriteColumnWork->packageCount[18],
                   g_BattleSpriteColumnWork->primStart[14]);
 }
 

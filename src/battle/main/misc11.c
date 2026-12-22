@@ -15,7 +15,6 @@ typedef struct {
 } BattleTargetOrder; // Size: 0xC
 
 
-extern u8 *g_BattleSpriteColumnWork;
 extern u8 *g_BattlePrimPool;
 extern BattleTargetOrder g_BattleTurnScan;
 extern u8 g_BattleAutoCommandRunning;
@@ -110,10 +109,10 @@ void BattleAllocDrawBuffer(void) {
     u8 *pBuffer;
 
     pBuffer = (u8 *)BattleAllocHeapBlock(0x5DA4, 0);
-    g_BattleSpriteColumnWork = pBuffer;
+    g_BattleSpriteColumnWork = (BattleSpriteColumnWork *)pBuffer;
     bzero(pBuffer, 0x5DA4);
-    *(u16 *)(g_BattleSpriteColumnWork + 0x5D9C) = 0xA0;
-    *(u16 *)(g_BattleSpriteColumnWork + 0x5D9E) = 0x64;
+    g_BattleSpriteColumnWork->x = 0xA0;
+    g_BattleSpriteColumnWork->y = 0x64;
 }
 
 void BattleSetupGearCommandPanel(u8 slot) {
