@@ -14,17 +14,6 @@
 
 // A slot's targetSlot when the command being built has no target yet.
 #define BATTLE_SLOT_NONE 0xFF
-// The per-slot digit panels in the graphics work block (BattleDigitPanel in misc2.c).
-typedef struct {
-    /* 0x000 */ u8 unk0[0x1E1];
-    /* 0x1E1 */ u8 status;
-    /* 0x1E2 */ u8 unk1E2[2];
-} BattleSlotPanel; // Size: 0x1E4
-typedef struct {
-    /* 0x0000 */ u8 unk0[0x835C];
-    /* 0x835C */ BattleSlotPanel digitPanels[MAX_PARTY_MEMBERS];
-} BattleSlotPanelWork;
-extern BattleSlotPanelWork *g_BattleGraphicsWork;
 extern u8 g_FieldGearToggleBlocked;
 extern u16 g_BattleSlotCountdownTimers[];
 extern u8 g_BattleExitState;

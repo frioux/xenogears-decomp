@@ -59,7 +59,6 @@ extern void BattleRunItemAction(); // called without a prototype
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern s32 BattleComputePeriodicLosses(u8, s32 *);
 extern s32 BattleDrawAttackNameRow(u8, s32, s32, u8, u32 **, u8);
-extern u8 *g_BattleGraphicsWork;
 extern s32 g_BattlePrimStartIndex[];
 extern u8 *g_BattleSpriteColumnWork;
 // Partial view of the sprite column draw buffer g_BattleSpriteColumnWork points at:
@@ -292,21 +291,15 @@ void BattleBeginActorAction(u8 actorSlot, u16 slotMask, u16 param) {
     g_BattleWorkBlock.rowIndex = step + 0xFF;
     BattleRunCurrentActionRow();
 }
-// The base's assignment has to sit inside the `0x9C8 +` sum: as a separate local
-// gcc reassociates the constant onto the base register and the delay-slot addu
-// comes out base-first (70.44%).
 void BattleDrawGaugeCount(void) {
     s32 count;
-    u8 *pWork;
-    u8 *pWork2;
-    u8 *pWork3;
 
     g_BattleDisplayState->actorSpritePackageCount = 0;
-    count = BattleDrawSpritePackage(g_BattleCommandQueue->gaugeValue + 0xF, (s32)((g_BattleDisplayState->actorSpritePackageCount * 0x50) + (0x9C8 + (s32)(pWork = g_BattleGraphicsWork))), 0x2A, 0xD0);
+    count = BattleDrawSpritePackage(g_BattleCommandQueue->gaugeValue + 0xF, (s32)&g_BattleGraphicsWork->actorSpritePrims[g_BattleDisplayState->actorSpritePackageCount * 2], 0x2A, 0xD0);
     g_BattleDisplayState->actorSpritePackageCount += count;
-    count = BattleDrawSpritePackage(0x19, (s32)((g_BattleDisplayState->actorSpritePackageCount * 0x50) + (0x9C8 + (s32)(pWork2 = g_BattleGraphicsWork))), 0x32, 0xD0);
+    count = BattleDrawSpritePackage(0x19, (s32)&g_BattleGraphicsWork->actorSpritePrims[g_BattleDisplayState->actorSpritePackageCount * 2], 0x32, 0xD0);
     g_BattleDisplayState->actorSpritePackageCount += count;
-    count = BattleDrawSpritePackage(g_BattleCommandQueue->gaugeMax + 0xF, (s32)((g_BattleDisplayState->actorSpritePackageCount * 0x50) + (0x9C8 + (s32)(pWork3 = g_BattleGraphicsWork))), 0x3A, 0xD0);
+    count = BattleDrawSpritePackage(g_BattleCommandQueue->gaugeMax + 0xF, (s32)&g_BattleGraphicsWork->actorSpritePrims[g_BattleDisplayState->actorSpritePackageCount * 2], 0x3A, 0xD0);
     g_BattleDisplayState->actorSpritePackageCount += count;
     g_BattleDisplayState->actorSpritePrimStart = g_BattlePrimStartIndex[0];
 }

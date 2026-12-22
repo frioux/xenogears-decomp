@@ -91,7 +91,6 @@
 #define BATTLE_QUEUED_ACTION_COUNT 7
 #define BATTLE_QUEUED_ACTION_NONE 0xFF
 
-extern BattleGraphicsWork *g_BattleGraphicsWork;
 extern s32 g_BattlePrimStartIndex[];
 extern BattleDrawState g_BattleDrawState __asm__("g_BattleCurOT");
 
@@ -304,7 +303,7 @@ void BattleBuildSpriteColumn8(s32 scrollY) {
     for (i = 0; i < BATTLE_SPRITE_COLUMN_PACKAGE_COUNT; i++) {
         offset = i * BATTLE_SPRITE_COLUMN_ROW_STEP + 0x38;
         g_BattleDisplayState->spriteColumnPackageCount += BattleDrawSpritePackage(0x66,
-            (u8 *)g_BattleGraphicsWork + 0xBA8 + g_BattleDisplayState->spriteColumnPackageCount * BATTLE_SPRITE_PACKAGE_SIZE, 0x20,
+            (u8 *)&g_BattleGraphicsWork->spriteColumnPrims[g_BattleDisplayState->spriteColumnPackageCount * 2], 0x20,
             (s16)(offset + scrollY));
     }
     g_BattleDisplayState->spriteColumnPrimStart = g_BattlePrimStartIndex[0];
@@ -509,7 +508,7 @@ void BattleBuildMenuColumnPackages(u8 slot, u8 *pIds) {
 scanColumn:
     if (*pId++ != BATTLE_SPRITE_COLUMN_NONE) {
         g_BattleDisplayState->menuColumnPackageCount += BattleDrawSpritePackage(g_BattleComboMenuSpriteIds[column],
-            (u8 *)g_BattleGraphicsWork + (g_BattleDisplayState->menuColumnPackageCount * BATTLE_SPRITE_PACKAGE_SIZE + 0x1E68),
+            (u8 *)&g_BattleGraphicsWork->menuColumnPrims[g_BattleDisplayState->menuColumnPackageCount * 2],
             (*pXs)[0], g_BattleComboSpriteYs[column][0]);
     }
     column++;
@@ -610,10 +609,10 @@ void BattleDrawComboGauge(u8 slot, u8 remaining) {
     g_BattleDisplayState->spriteColumnPackageCount = 0;
     if (digits[0] != 0) {
         g_BattleDisplayState->spriteColumnPackageCount += BattleDrawSpritePackage(digits[0] + BATTLE_STATUS_DIGIT_SPRITE_BASE,
-            (u8 *)g_BattleGraphicsWork + 0xBA8, 0x56, 0x38);
+            (u8 *)g_BattleGraphicsWork->spriteColumnPrims, 0x56, 0x38);
     }
     g_BattleDisplayState->spriteColumnPackageCount += BattleDrawSpritePackage(digits[1] + BATTLE_STATUS_DIGIT_SPRITE_BASE,
-        (u8 *)g_BattleGraphicsWork + 0xBA8 + g_BattleDisplayState->spriteColumnPackageCount * BATTLE_SPRITE_PACKAGE_SIZE, 0x5E, 0x38);
+        (u8 *)&g_BattleGraphicsWork->spriteColumnPrims[g_BattleDisplayState->spriteColumnPackageCount * 2], 0x5E, 0x38);
     // x1/x2 are pixel positions kept left-justified by 16, the shape BattleDrawSpritePackage's
     // rows use in this overlay (battle/main/misc14 keeps its pitch the same way).
     i = 0;
@@ -625,11 +624,11 @@ drawSlotCell:
         goto cellsDone;
     }
     g_BattleDisplayState->spriteColumnPackageCount += BattleDrawSpritePackage(g_BattleComboPickedCells[keyIndex + 1] + 0x39,
-        (u8 *)g_BattleGraphicsWork + 0xBA8 + g_BattleDisplayState->spriteColumnPackageCount * BATTLE_SPRITE_PACKAGE_SIZE, iconX >> 16,
+        (u8 *)&g_BattleGraphicsWork->spriteColumnPrims[g_BattleDisplayState->spriteColumnPackageCount * 2], iconX >> 16,
         0x4A);
     if (i != 0) {
         g_BattleDisplayState->spriteColumnPackageCount += BattleDrawSpritePackage(0xA,
-            (u8 *)g_BattleGraphicsWork + 0xBA8 + g_BattleDisplayState->spriteColumnPackageCount * BATTLE_SPRITE_PACKAGE_SIZE,
+            (u8 *)&g_BattleGraphicsWork->spriteColumnPrims[g_BattleDisplayState->spriteColumnPackageCount * 2],
             linkX >> 16, 0x4A);
     }
     linkX += 0x20 << 16;

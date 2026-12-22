@@ -126,19 +126,40 @@ typedef struct {
     /* 0x66F */ u8 numberPending;
 } BattlePacketPool; // Size: 0x670
 
-// The battle draw work block (g_BattleGraphicsWork), which misc1 allocates at exactly this size.
-// misc2's BattleHudPrims names the lists inside unk0.
+// One party slot's gauge digits: a list per gauge they can show, storedGauge then fuel.
 typedef struct {
-    /* 0x0000 */ u8 unk0[0x63C8];
+    /* 0x000 */ POLY_FT4 lists[2][4];
+    /* 0x140 */ u8 unk140[0xA0];
+    /* 0x1E0 */ u8 primStart;
+    /* 0x1E1 */ u8 status; // which of the two lists is drawn: 1 the first, 2 the second
+    /* 0x1E2 */ u8 packageCount[2];
+} BattleDigitPanel; // Size: 0x1E4
+
+// The battle draw work block (g_BattleGraphicsWork), which misc1 allocates at exactly this size.
+// A POLY_FT4 list holds sprite packages: two prims each, one per render context.
+typedef struct {
+    /* 0x0000 */ POLY_FT4 slotPanelPrims[3][12];
+    /* 0x05A0 */ POLY_GT4 gaugeBars[8]; // a pair per render context: the three slots' bars, then the vertical one
+    /* 0x0740 */ POLY_G4 gauges[6];
+    /* 0x0818 */ POLY_FT4 slotListPrims[3][2];
+    /* 0x0908 */ LINE_F2 gaugeMarks[12];
+    /* 0x09C8 */ POLY_FT4 actorSpritePrims[12];
+    /* 0x0BA8 */ POLY_FT4 spriteColumnPrims[120];
+    /* 0x1E68 */ POLY_FT4 menuColumnPrims[60];
+    /* 0x27C8 */ POLY_FT4 cursorPrims[40];
+    /* 0x2E08 */ POLY_FT4 panelPrims[3][20]; // each slot's stat panel
+    /* 0x3768 */ POLY_FT4 scaledPanelPrims[20]; // and the one panel that is moving
+    /* 0x3A88 */ POLY_FT4 statPrims[3][80];
+    /* 0x6008 */ POLY_FT4 valuePrims[3][8];
     /* 0x63C8 */ POLY_F4 turnMarkerPolys[2]; // the quad that pulses at the acting slot, one per render context
     /* 0x63F8 */ DR_MODE turnMarkerModes[2]; // and its draw modes
     /* 0x6410 */ s32 turnMarkerShade; // its grey level, stepped by 4 up to 0x81 and back down to 0
     /* 0x6414 */ u8 turnMarkerPrimStart; // render context the marker was built for
     /* 0x6415 */ u8 turnMarkerVisible;
     /* 0x6416 */ u8 turnMarkerDir; // 0 while the shade counts up, 1 while it counts down
-    /* 0x6417 */ u8 pad6417[0x5];
-    /* 0x641C */ u8 tilePrimLists[2][0xFA0]; // BattleTilePrimList in misc16
-    /* 0x835C */ u8 digitPanels[3][0x1E4]; // BattleDigitPanel in misc2
+    /* 0x6417 */ u8 unk6417[0x5];
+    /* 0x641C */ POLY_FT4 tilePrimLists[2][100];
+    /* 0x835C */ BattleDigitPanel digitPanels[3];
     /* 0x8908 */ DR_MODE drawModes[4]; // a pair with the tile atlas as texture window, then a pair with the whole page
     /* 0x8938 */ u8 unk8938[0x18];
     /* 0x8950 */ RECT uploadRect[4]; // VRAM destinations of the four sub-image uploads
@@ -147,6 +168,8 @@ typedef struct {
     /* 0xA234 */ BattleTileTexture tiles[5];
     /* 0xA2AC */ u16 gaugeCluts[4]; // cluts of the slot gauge bars
 } BattleGraphicsWork; // Size: 0xA2B4
+
+extern BattleGraphicsWork *g_BattleGraphicsWork;
 
 // The bytes one drawn package occupies in the display state's package block: the block's
 // package counter times this is where the next package is drawn (misc14.c, misc17.c).

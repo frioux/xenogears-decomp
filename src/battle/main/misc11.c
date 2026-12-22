@@ -20,7 +20,6 @@ extern u8 *g_BattlePrimPool;
 extern BattleTargetOrder g_BattleTurnScan;
 extern u8 g_BattleAutoCommandRunning;
 extern u8 g_BattleGaugeMarkYOffsets[][6];
-extern u8 *g_BattleGraphicsWork;
 extern s32 g_BattlePrimStartIndex[];
 
 extern void BattleReleaseEffectSlotIfChar4(u8);
@@ -52,7 +51,7 @@ void BattleUpdateGaugeMarks(u8 gaugeMax, u8 gaugeValue) {
         gaugeValue--;
     }
     for (i = 0; i < gaugeMax - 1; i++) {
-        setXY2(&((LINE_F2 *)(g_BattleGraphicsWork + 0x908))[i * 2 + g_BattlePrimStartIndex[0]],
+        setXY2(&g_BattleGraphicsWork->gaugeMarks[i * 2 + g_BattlePrimStartIndex[0]],
                0xC, g_BattleGaugeMarkYOffsets[gaugeMax][i] + 0x5E,
                0x12, g_BattleGaugeMarkYOffsets[gaugeMax][i] + 0x5E);
     }

@@ -47,18 +47,6 @@
 // The source word offset BattleUploadImageFrame wraps at: the end of the sub-image source.
 #define BATTLE_UPLOAD_SOURCE_WORD_LIMIT 199
 
-// Partial view of the battle work block (g_BattleGraphicsWork): the sub-image descriptors
-// LoadImage uploads and the scroll BattleUpdateFrameScreenMode1 animates.
-typedef struct {
-    /* 0x0000 */ u8 unk0[0x6410];
-    /* 0x6410 */ s32 turnMarkerShade; // the turn marker's grey level, as in BattleGraphicsWork
-    /* 0x6414 */ u8 turnMarkerPrimStart;
-    /* 0x6415 */ u8 turnMarkerVisible;
-    /* 0x6416 */ u8 turnMarkerDir; // 0 while the shade counts up, 1 while it counts down
-    /* 0x6417 */ u8 unk6417[0x2539];
-    /* 0x8950 */ RECT uploadRect[4];
-} BattleUploadWork; // Size: 0x8970 (lower bound: battle_work.h's view is 0xA2B4)
-
 // Partial view of one effect slot's block, reached through g_BattleEffectTimerSlots: only the
 // four timer flags at 0x15F8 are named here.
 typedef struct {
@@ -97,7 +85,6 @@ extern void BattleUpdateFrameScreenMode2(u8 unused);
 extern void BattleUpdateFrameScreenMode1(u8 skipMenuPoll);
 extern void BattleUpdateFrameScreenMode0(u8 unused);
 extern int rand(void);
-extern BattleUploadWork *g_BattleGraphicsWork;
 extern u8 g_BattlePauseActive;
 extern BattlePrimPoolSlot *g_BattlePrimPool;
 extern u8 g_BattleExitState;

@@ -55,25 +55,9 @@
 // texel rects take its low six bits, doubled to a halfword offset.
 #define BATTLE_TEX_PAGE_COORD_MASK 0x3F
 
-// The tile records (BattleTileTexture) as the display state's rect table takes
-// them: the page coordinates it copies out are 16-bit values, the low halfword
-// of the record's s32 coordinate fields.
-typedef struct {
-    /* 0x00 */ s32 direntCount;
-    /* 0x04 */ s32 tp;
-    /* 0x08 */ s32 clutX;
-    /* 0x0C */ u16 clutY;
-    /* 0x0E */ u16 padE;
-    /* 0x10 */ u16 texPageX;
-    /* 0x12 */ u16 pad12;
-    /* 0x14 */ u16 texPageY;
-    /* 0x16 */ u16 pad16;
-} BattleTilePageCoords; // Size: 0x18
-
 extern s32 g_BattlePrimStartIndex[];
 extern u8 g_BattleAllySpriteOverride;
 extern u8 *g_BattleSpriteArchive;
-extern BattleGraphicsWork *g_BattleGraphicsWork;
 extern s32 g_SystemSemiTransMode;
 extern u16 g_BattleSlotCountdownStarts[];
 extern u16 g_SystemPalette1;
@@ -408,7 +392,7 @@ void BattleHidePulseTriangles(void) {
 void BattleInitTileTextures(void) {
     BattleGraphicsWork *pGfx;
     RECT *pRects;
-    BattleTilePageCoords *pPageCoords;
+    BattleTileTexture *pPageCoords;
     u8 *pImage0;
     u8 *pImage1;
     u8 *pImage2;
@@ -434,7 +418,7 @@ void BattleInitTileTextures(void) {
     pGfx->uploadRect[3].x = 1;
     pGfx->uploadRect[3].h = 1;
     pGfx->uploadRect[3].w = BATTLE_SUB_IMAGE_ROW_HALFWORDS;
-    pPageCoords = (BattleTilePageCoords *)pGfx->tiles;
+    pPageCoords = pGfx->tiles;
     pGfx->uploadRect[0].y = pPageCoords[0].clutY - 1;
     pGfx->uploadRect[1].y = pPageCoords[0].clutY;
     pGfx->uploadRect[2].y = pPageCoords[0].clutY - 2;
@@ -477,7 +461,7 @@ void BattleInitTileTextures(void) {
 
     // the rect table the draw modes below take their texture window from: the
     // whole page, then the five texel rects
-    pPageCoords = (BattleTilePageCoords *)g_BattleGraphicsWork->tiles;
+    pPageCoords = g_BattleGraphicsWork->tiles;
     pRects = g_BattleDisplayState->texWindowRects;
     pRects[0].x = pRects[0].y = 0;
     pRects[0].h = BATTLE_TEX_PAGE_SIZE;
@@ -486,25 +470,25 @@ void BattleInitTileTextures(void) {
     g_BattleGraphicsWork->tiles[2].texPageX = 0x3C8;
     g_BattleGraphicsWork->tiles[1].texPageY = 0x34;
     g_BattleGraphicsWork->tiles[2].texPageY = 0x34;
-    pRects[1].x = (pPageCoords[0].texPageX & BATTLE_TEX_PAGE_COORD_MASK) * 2;
+    pRects[1].x = ((u16)pPageCoords[0].texPageX & BATTLE_TEX_PAGE_COORD_MASK) * 2;
     pRects[1].y = pPageCoords[0].texPageY;
     pRects[1].w = BATTLE_TEX_PAGE_SIZE;
     pRects[1].h = BATTLE_TEX_PAGE_SIZE;
     // written in the RECT's field order, not in retail's emitted order: sched2 moves
     // each y store behind the two constant stores itself
-    pRects[2].x = (pPageCoords[1].texPageX & BATTLE_TEX_PAGE_COORD_MASK) * 2;
+    pRects[2].x = ((u16)pPageCoords[1].texPageX & BATTLE_TEX_PAGE_COORD_MASK) * 2;
     pRects[2].y = pPageCoords[1].texPageY;
     pRects[2].w = 8;
     pRects[2].h = 0x10;
-    pRects[3].x = (pPageCoords[2].texPageX & BATTLE_TEX_PAGE_COORD_MASK) * 2;
+    pRects[3].x = ((u16)pPageCoords[2].texPageX & BATTLE_TEX_PAGE_COORD_MASK) * 2;
     pRects[3].y = pPageCoords[2].texPageY;
     pRects[3].w = 8;
     pRects[3].h = 0x10;
-    pRects[4].x = (pPageCoords[3].texPageX & BATTLE_TEX_PAGE_COORD_MASK) * 2 + 0xE;
+    pRects[4].x = ((u16)pPageCoords[3].texPageX & BATTLE_TEX_PAGE_COORD_MASK) * 2 + 0xE;
     pRects[4].y = pPageCoords[3].texPageY;
     pRects[4].w = 0x10;
     pRects[4].h = 8;
-    pRects[5].x = (pPageCoords[4].texPageX & BATTLE_TEX_PAGE_COORD_MASK) * 2 + 0xE;
+    pRects[5].x = ((u16)pPageCoords[4].texPageX & BATTLE_TEX_PAGE_COORD_MASK) * 2 + 0xE;
     pRects[5].y = pPageCoords[4].texPageY;
     pRects[5].w = 0x10;
     pRects[5].h = 8;
