@@ -3326,7 +3326,7 @@ void SoundTickTempoAndElementRamps(AudioManager* pManager, AudioElement* pElemen
 // Per-element note step, run from the timer interrupt: reads the script of each element whose note
 // has ended, then sets up the next note's length, gate, slide and envelopes. Its call in
 // SoundTimerInterruptHandler is unprototyped: a prototype with s16 count adds an andi there.
-void func_8003C6E8(AudioManager* pManager, AudioElement* pElements, s16 count) {
+void func_8003C6E8(AudioManager* pManager, void* pElements, s16 count) {
     AudioElement* pElement;
     u8* pScript;
     AudioLoop* pLoop;
