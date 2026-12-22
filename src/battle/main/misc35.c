@@ -385,13 +385,16 @@ typedef struct {
 #define SPRITE_BITS(pSprite) ((SpriteBitsView *)(pSprite))
 #define SCRIPT_BITS(pSprite) ((AnimScriptBits *)(pSprite))
 
-// The battle slot a sprite belongs to (src/battle/main/misc34.c has the same helper).
-static inline s32 BattleSpriteGetSlot(SpriteData *pSprite) {
-    s32 high = SPRITE_BITS(pSprite)->unkA8_30;
-    s32 low = SPRITE_BITS(pSprite)->unkAC_0 << 2;
+// The actor slot of a battle sprite is one 4-bit field that straddles the flag words at
+// 0xA8 and 0xAC.
+typedef struct {
+    /* 0x00 */ u32 unk0[0x2A];
+    /* 0xA8 */ u32 unkA8_0 : 30;
+    /* 0xAB */ u32 slot : 4 __attribute__((packed));
+    /* 0xAC */ u32 unkAC_2 : 30;
+} SpriteSlotView; // Size: 0xB0
 
-    return low | high;
-}
+#define SPRITE_SLOT(pSprite) (((SpriteSlotView *)(pSprite))->slot)
 
 // A 0x48-byte command row addressed from g_BattleStateWork's base: the byte each battle
 // slot has in the row, which opcode 0xF8 branches on.
@@ -588,8 +591,8 @@ dispatch:
             animId = (s8)pArgs[0];
             if (pTarget->pDefaultAnimFile == NULL) {
                 BattleQueueActorCommandPreservingSelection(
-                    BattleSpriteGetSlot(pTarget),
-                    1 << BattleSpriteGetSlot(pSpriteData),
+                    SPRITE_SLOT(pTarget),
+                    1 << SPRITE_SLOT(pSpriteData),
                     animId);
             } else {
                 SpritePlayAnimation(pTarget, animId);
@@ -627,7 +630,7 @@ dispatch:
 
             pWork = g_BattleStateWork;
             pRow = (BattleCommandRowCodes *)(pWork + (g_BattleCommandRowIndex - 1) * 0x48);
-            slotCode = pRow->slotCodes[BattleSpriteGetSlot(pSpriteData->pTargetEntitySprite)];
+            slotCode = pRow->slotCodes[SPRITE_SLOT(pSpriteData->pTargetEntitySprite)];
             switch (pArgs[2] & 0x7F) {
             case 8:
                 result = D_800C4928 != 0;

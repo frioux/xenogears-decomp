@@ -797,15 +797,24 @@ s16 BattleAngleToTarget(BattleActorSprite *p) {
     vec1.vy = c3;
     return SpriteComputeAngleFromPoints(vec1, vec0);
 }
+// The actor slot of a battle sprite is one 4-bit field that straddles the flag words at
+// 0xA8 and 0xAC.
+typedef struct {
+    /* 0x00 */ u32 unk0[0x2A];
+    /* 0xA8 */ u32 unkA8_0 : 30;
+    /* 0xAB */ u32 slot : 4 __attribute__((packed));
+    /* 0xAC */ u32 unkAC_2 : 30;
+} SpriteSlotView; // Size: 0xB0
+
+#define SPRITE_SLOT(pSprite) (((SpriteSlotView *)(pSprite))->slot)
+
 void BattleSetCurrentActorSprite(s32 actorIndex) {
     BattleActorSprite *pSprite;
     u8 *pBase;
-    u32 part;
 
     pSprite = g_BattleState->pCurSprite;
     if (pSprite != NULL && g_BattleState->actorIndex != actorIndex) {
-        part = pSprite->flags_0xA8 >> 30;
-        if (((BattleSpriteSensorRow *)g_BattleStateWork)[((g_BattleState->pCurSprite->flags.word & 3) << 2) | part].flags == 0) {
+        if (((BattleSpriteSensorRow *)g_BattleStateWork)[SPRITE_SLOT(pSprite)].flags == 0) {
             SpritePlayAnimation(g_BattleState->pCurSprite, g_BattleState->pCurSprite->animId);
         }
     }
@@ -892,7 +901,6 @@ void BattleFaceTargetAndMeasureDistance(BattleActorSprite *p, s32 arg1) {
 void BattleLoadActorArchiveFile(BattleActorSprite *pSprite) {
     s32 entry;
     void *pBuffer;
-    u32 part;
 
     BattleUnloadActorArchive();
     ArchiveSetIndex(0x2C, 1);
@@ -900,8 +908,7 @@ void BattleLoadActorArchiveFile(BattleActorSprite *pSprite) {
     pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(entry), 1);
     ArchiveReadFileToBuffer(entry, pBuffer, 0, 0x80);
     g_BattleActorArchiveBuffer = pBuffer;
-    part = pSprite->flags_0xA8 >> 30;
-    g_BattleActorArchivePartKey = ((pSprite->flags.word & 3) << 2) | part;
+    g_BattleActorArchivePartKey = SPRITE_SLOT(pSprite);
 }
 s32 BattleLoadSoundSeds(void) {
     s32 ret;
@@ -919,13 +926,6 @@ void BattleFreeSoundSeds(void) {
     }
 }
 
-static inline s32 BattleSpriteGetSlot(BattleActorSprite *pSprite) {
-    s32 high = ((SpriteBitsView *)pSprite)->unkA8_30;
-    s32 low = ((SpriteBitsView *)pSprite)->unkAC_0 << 2;
-
-    return low | high;
-}
-
 void BattleCollectRowActorsAndLinkTarget(BattleActorSprite *p) {
     BattleActorSprite *pTarget;
     u8 *pBase;
@@ -940,7 +940,7 @@ void BattleCollectRowActorsAndLinkTarget(BattleActorSprite *p) {
     pTarget = g_BattleActorList[0];
     p->pTargetSprite = pTarget;
     pTarget->pTargetSprite = p;
-    slot = BattleSpriteGetSlot(pTarget);
+    slot = SPRITE_SLOT(pTarget);
     g_BattleState->pTargetSprite = g_BattleActorList[0];
     g_BattleState->partKey = slot;
     func_800223B0(p, BattleAngleToPoint(p, p->pTargetSprite));

@@ -164,6 +164,17 @@ typedef struct {
     /* 0x12 */ u8 unk12[0xA];
 } BattleSlotWorkRow; // Size: 0x1C
 
+// The actor slot of a battle sprite is one 4-bit field that straddles the flag words at
+// 0xA8 and 0xAC.
+typedef struct {
+    /* 0x00 */ u32 unk0[0x2A];
+    /* 0xA8 */ u32 unkA8_0 : 30;
+    /* 0xAB */ u32 slot : 4 __attribute__((packed));
+    /* 0xAC */ u32 unkAC_2 : 30;
+} SpriteSlotView; // Size: 0xB0
+
+#define SPRITE_SLOT(pSprite) (((SpriteSlotView *)(pSprite))->slot)
+
 // The three position halves go through TWO temporaries: the first load lands in $v1
 // because $v0 still holds the height, and a single temp shared by all three costs the
 // register split (99.61%).
@@ -173,13 +184,11 @@ void BattleUpdateActorSpriteDepth(u8 *pTask) {
     long sxy;
     long flag;
     s32 nOTOffset;
-    s32 mode;
     s32 whole;
     s32 whole2;
 
     pSprite = *(BattleActorSprite **)(pTask + 4);
-    mode = pSprite->flags_0xA8 >> 30;
-    pSprite->height = BattleGetActorHeight(((pSprite->flags_0xAC & 3) << 2) | mode);
+    pSprite->height = BattleGetActorHeight(SPRITE_SLOT(pSprite));
     pSprite->halfHeight = pSprite->height / 2;
     whole = pSprite->position.xWhole;
     vec.vx = whole;
@@ -250,10 +259,7 @@ void func_800BB350(u32 slot) {
     pSprite->pSpecialAnimFile = NULL;
     pSprite->pDefaultAnimFile = NULL;
     g_FlagTimerWorkListAdds = saved;
-    // the slot index is carried across both flag words: its low two bits in the top
-    // of flags_0xA8, its high two in the low bits of flags_0xAC
-    ((SpriteBitsView *)pSprite)->unkA8_30 = slot;
-    ((SpriteBitsView *)pSprite)->unkAC_0 = slot >> 2;
+    SPRITE_SLOT(pSprite) = slot;
 }
 
 void BattleSpawnActorSlot(BattleAnimWorkTask *pTask) {

@@ -48,21 +48,19 @@ extern u16 FieldScriptClearAnimationOverrideIfFlag16(s32 slot);
 // negate into a reversed subu rather than emitting negu on a named difference.
 #define BATTLE_ABS_DIFF(x) ((x) < 0 ? -(x) : (x))
 
-// A sprite's battle slot number: the top two bits of flags_0xA8 are its low bits and
-// the two low bits of flags_0xAC.flags its high bits. Written as two halves because
-// retail loads the 0xA8 half first yet gives the `or` the 0xAC half's register as its
-// destination, and only a statement of its own for the 0xA8 half reproduces both.
 // A sprite further than this from its slot's spawn point, on either axis, walks back to it.
 #define BATTLE_SLOT_SNAP_RANGE 9
 
-// The battle slot a sprite belongs to: its low two bits are kept at the top of the 0xA8
-// flag word and its high two at the bottom of the 0xAC one.
-static inline s32 BattleSpriteGetSlot(SpriteData *pSprite) {
-    s32 high = ((SpriteBitsView *)pSprite)->unkA8_30;
-    s32 low = ((SpriteBitsView *)pSprite)->unkAC_0 << 2;
+// The actor slot of a battle sprite is one 4-bit field that straddles the flag words at
+// 0xA8 and 0xAC.
+typedef struct {
+    /* 0x00 */ u32 unk0[0x2A];
+    /* 0xA8 */ u32 unkA8_0 : 30;
+    /* 0xAB */ u32 slot : 4 __attribute__((packed));
+    /* 0xAC */ u32 unkAC_2 : 30;
+} SpriteSlotView; // Size: 0xB0
 
-    return low | high;
-}
+#define SPRITE_SLOT(pSprite) (((SpriteSlotView *)(pSprite))->slot)
 
 static inline s32 BattleAbsDiff(s32 a, s32 b) {
     return BATTLE_ABS_DIFF(a - b);
@@ -373,7 +371,7 @@ void BattleReleaseAllActorSlots(void) {
     func_800BE790();
     func_800BE790();
     pSprite = D_800C3E1C;
-    slot = BattleSpriteGetSlot(pSprite);
+    slot = SPRITE_SLOT(pSprite);
     for (i = 0; i != MAX_PARTY_MEMBERS; i++) {
         if (g_BattleStateWork[i].inUse != 0) {
             if (g_BattleActorSlotMode != 2 || i != slot) {
@@ -509,7 +507,7 @@ void func_800BFE48(void) {
                 case 21:
                     if ((s8)pSprite->flags_0xAC.bytes[3] != g_BattleConditionAnimIds[BattleGetActorConditionCode(i)]) {
                         SpritePlayAnimation(pSprite, 0x10);
-                        g_BattleSlotBitMask &= ~(1 << BattleSpriteGetSlot(pSprite));
+                        g_BattleSlotBitMask &= ~(1 << SPRITE_SLOT(pSprite));
                     }
                     break;
                 }
@@ -550,7 +548,7 @@ void func_800BFE48(void) {
                 if (BattleGetActorConditionCode(i) != 8) {
                     anim = g_BattleConditionAnimIds[BattleGetActorConditionCode(i)];
                     if (g_BattleStateWork[i].inUse == 0 &&
-                        (anim != 0x15 || ((g_BattleActorSlotDoneMask >> BattleSpriteGetSlot(pSprite)) & 1) != 0)) {
+                        (anim != 0x15 || ((g_BattleActorSlotDoneMask >> SPRITE_SLOT(pSprite)) & 1) != 0)) {
                         if (anim == 1) {
                             anim = (s8)pSprite->flags_0xB0.bytes[0];
                         }
@@ -648,20 +646,20 @@ s32 func_800C0314(void) {
     if (i != 0) {
         for (i--; i >= 0; i--) {
             pSprite = slots[i];
-            if ((g_BattleActorSlotDoneMask >> BattleSpriteGetSlot(pSprite)) & 1) {
+            if ((g_BattleActorSlotDoneMask >> SPRITE_SLOT(pSprite)) & 1) {
                 slots[i] = NULL;
                 continue;
             }
             pSprite->animScriptWaitTimer = 0;
-            if (g_BattleStateWork[BattleSpriteGetSlot(pSprite)].inUse != 0) {
+            if (g_BattleStateWork[SPRITE_SLOT(pSprite)].inUse != 0) {
                 flag = 1;
-                g_BattleActors[BattleSpriteGetSlot(pSprite)]->isBusy = 1;
-                func_800BEE2C(BattleSpriteGetSlot(pSprite), BattleSpriteGetSlot(pSprite), 0x15);
+                g_BattleActors[SPRITE_SLOT(pSprite)]->isBusy = 1;
+                func_800BEE2C(SPRITE_SLOT(pSprite), SPRITE_SLOT(pSprite), 0x15);
             } else if ((s8)pSprite->flags_0xAC.bytes[3] != 0x15) {
                 SpritePlayAnimation(pSprite, 0x15);
             }
             count++;
-            g_BattleSlotBitMask |= 1 << BattleSpriteGetSlot(pSprite);
+            g_BattleSlotBitMask |= 1 << SPRITE_SLOT(pSprite);
         }
     }
     do {
