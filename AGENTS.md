@@ -425,11 +425,11 @@ gate after un-parking is `make check`.
 |---|---|---|---|
 | Default | 2.7.2-psx | `-O2 -G8`, maspsx `--use-comm-section` | everything not listed below |
 | PSY-Q | 2.7.2-psx | `-O3 -G0`, maspsx `--aspsx-version=2.56 --expand-div` | `slus_006.64/psyq/` |
-| XenoLibrary | 2.6.3-psx | Default flags | `system/sound`, `shop_menu/main/misc`, `member_change_menu/main/misc`, `gear_shop_menu/main/{main,render}` |
-| XenoArchive | 2.6.3-psx | `-G0` | `system/libarchive`, `system/archive` |
+| XenoLibrary | 2.6.3-psx | Default flags | `system/sound`, `system/temp3_b`, `system/battle_scene`, `shop_menu/main/misc`, `member_change_menu/main/misc`, `gear_shop_menu/main/{main,render}` |
+| XenoArchive | 2.6.3-psx | `-G0`, maspsx `--expand-div` | `graphics/line_scroll`, `system/libarchive`, `system/archive` |
 | XenoGraphics | 2.7.2-cdk-psx | maspsx `--aspsx-version=2.67` | `system/{work_list,rendering,animation_scripts,graphics,temp1,temp2,temp2_b}` |
-| XenoMain | 2.7.2-psx | `-G0` | `main/main_loop`, `system/controller` |
-| XenoLibraryDiv | 2.6.3-psx | maspsx `--expand-div` | `graphics/line_scroll`, `lib_gear/main/main` |
+| XenoMain | 2.7.2-psx | `-G0` | `main/`, `system/{kernel_menu,temp3,menu,model,system,controller,font,archive_b}` |
+| XenoLibraryDiv | 2.6.3-psx | maspsx `--expand-div` | `lib_gear/main/main` |
 | XenoWorldMap | 2.7.2-psx | `-G0`, maspsx `--dont-expand-li --expand-div` | `world_map/` |
 | XenoBattling | 2.7.2-psx | `-G0` | `battling/` |
 | XenoBattle | 2.6.3-psx | `-G0` | `battle/main/misc1` .. `misc20` |
