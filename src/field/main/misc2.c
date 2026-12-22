@@ -175,23 +175,11 @@ void FieldMathIntersectLines(SVec4* pA, SVec4* pB, SVec4* pOut) {
 }
 
 
-// 91.81% with the launder below (408 bytes, retail 412): retail keeps &g_CamInterpolation in $s0
-// across FieldMatrixSetIdentity (the argument is $s0+0x2C = g_Scene.camRotationMatrix) and reaches
-// the camera globals before and after it at -0x104..+0x98. The `(void)&pCam` launder is not
-// plausible source and is kept only as the closest body. Plain forms fold every address to %lo
-// (59.6-62%): a u_char* local, and one struct over g_CameraEye..g_Scene (the view that matched
-// func_800739C0, where two address arguments keep the base alive). A static inline reset
-// helper taking the pointer folds too (62.01). Lead: something must use the base as a value again.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_8007254C);
-#else
+// Resets the camera and the scene's angle, shake and interpolation state for a new map.
+// The vectors are cleared with the SDK's setVector: written out as three statements each,
+// the addresses lose retail's shared base register.
 void func_8007254C(void) {
-    u_char* pCam = (u_char*)&g_CamInterpolation;
-    u_char** pCamRef = &pCam;
-
-    (void)pCamRef;
-
-    *(s32*)(pCam + 0x0) = 8;
+    g_CamInterpolation.atStepDistance = 8;
     g_CamInterpolation.eyeStepDistance = 8;
     g_Scene.sceneAngleStep = 0x400000;
     g_Scene.sceneAngleCurrent = 0x8000000;
@@ -216,41 +204,30 @@ void func_8007254C(void) {
     g_Scene.camRotation.vx = 0;
     g_Scene.camRotation.vy = 0;
     g_Scene.camRotation.vz = 0;
-    FieldMatrixSetIdentity((MATRIX*)(pCam + 0x2C));
+    FieldMatrixSetIdentity(&g_Scene.camRotationMatrix);
 
-    *(s32*)(pCam - 0x104) = 0;
-    g_CameraEye.vy = 0;
-    g_CameraEye.vz = 0;
-    *(s32*)(pCam - 0xE0) = 0x10000000;
-    *(s32*)(pCam - 0xB0) = 0x10000000;
-    *(s16*)(pCam + 0x78) = 0x1E;
-    *(s32*)(pCam + 0x74) = 0x200;
-    *(s32*)(pCam - 0xF4) = 0;
-    *(s32*)(pCam - 0xF0) = 0;
-    *(s32*)(pCam - 0xEC) = 0;
-    *(s32*)(pCam - 0xE4) = 0;
-    *(s32*)(pCam - 0xDC) = 0;
-    *(s32*)(pCam - 0xA4) = 0;
-    *(s32*)(pCam - 0xA0) = 0;
-    *(s32*)(pCam - 0x9C) = 0;
-    *(s32*)(pCam - 0xD4) = 0;
-    *(s32*)(pCam - 0xD0) = 0;
-    *(s32*)(pCam - 0xCC) = 0;
-    *(s32*)(pCam - 0xC4) = 0;
-    *(s32*)(pCam - 0xC0) = 0;
-    *(s32*)(pCam - 0xBC) = 0;
-    *(s32*)(pCam - 0xB4) = 0;
-    *(s32*)(pCam - 0xAC) = 0;
-    *(s16*)(pCam + 0x7C) = 0;
-    *(s16*)(pCam + 0x8C) = 0;
-    *(s16*)(pCam + 0x98) = 0;
-    *(s16*)(pCam + 0x7A) = 0x1000;
-    *(s16*)(pCam - 0x50) = 0;
-    *(s16*)(pCam - 0x48) = 0;
-    *(s16*)(pCam - 0x46) = 0;
-    *(s16*)(pCam - 0x24) = 0;
+    setVector(&g_CameraEye, 0, 0, 0);
+    g_CameraUp.vy = 0x10000000;
+    g_FieldWorld.up2.vy = 0x10000000;
+    g_Scene.sceneDIP = 0x1E;
+    g_Scene.sceneScrZ = 0x200;
+    setVector(&g_CameraAt, 0, 0, 0);
+    g_CameraUp.vx = 0;
+    g_CameraUp.vz = 0;
+    setVector(&g_FieldWorld.shakeOffset, 0, 0, 0);
+    setVector(&g_CameraEye2, 0, 0, 0);
+    setVector(&g_CameraAt2, 0, 0, 0);
+    g_FieldWorld.up2.vx = 0;
+    g_FieldWorld.up2.vz = 0;
+    g_Scene.sceneDIPFrames = 0;
+    g_Scene.sceneScrZFrames = 0;
+    g_Scene.sceneScaleFrames = 0;
+    g_Scene.sceneScale = 0x1000;
+    g_FieldCameraMode = 0;
+    g_CamMovementFlags = 0;
+    g_CamAtMovementDuration = 0;
+    g_CamEyeMovementDuration = 0;
 }
-#endif
 
 
 
