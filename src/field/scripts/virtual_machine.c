@@ -993,16 +993,6 @@ void func_800A3C8C(void) {
 // Push the field state the world map overwrites into the save block, one memcpy per
 // block, then the actors' animation state and the script memory. func_800A3C8C
 // pulls it back.
-// Parked at 99.65% (2048 bytes, retail 2044): retail keeps &g_WorldMapSaveBlock in
-// s1 for the size subtraction and passes one result to both printf arguments; cc1
-// puts the address in a temporary and uses one more instruction.
-// Lead: computing nSaveSize and then writing the expression out again in both
-// arguments (nSaveSize unread) gives 99.96% at 2044 bytes, leaving only s1; a dead
-// store, so something else must read the size. Permuter's only gain is a probe
-// (identical if/else around the call).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", func_800A3F4C);
-#else
 extern u8 g_FieldScriptMemoryBytes[0x800] __asm__("g_FieldScriptMemory");
 
 void func_800A3F4C(void) {
@@ -1065,12 +1055,13 @@ void func_800A3F4C(void) {
         g_SavedGearRide[i] = g_pGameState->gearRide[i];
     }
 
-    nSaveSize = g_WorldMapSaveCursor - g_WorldMapSaveBlock;
+    nSaveSize = (s32)g_WorldMapSaveCursor;
+    i = (s32)g_WorldMapSaveBlock;
     if (g_FieldSystemMode == 0) {
+        nSaveSize -= i;
         func_800379C8(D_8006FD9C, nSaveSize, nSaveSize);
     }
 }
-#endif
 
 void FieldCopyScreenToFadeTexture(void) {
     FieldCopyScreenToVram(0x2c0,0x100);
