@@ -170,8 +170,6 @@ s32 MenuUpdateSubMenuChoice(u_char saveOnce) {
 void MenuParseNumberToDigits(u32 number);
 s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
 extern s32 g_MenuCharacterLabelGlyphIds[];
-extern s32 g_MenuNameTextureX[];
-extern u8 g_MenuNameTextureY[];
 extern u16 g_SystemPalette1;
 extern u16 g_SystemPalette2;
 void MenuInitializePolyFt4(POLY_FT4* pPoly);
@@ -215,7 +213,7 @@ void MenuBuildCharacterLabelsAndPortrait(MenuCharacter* pCharacter, u_char chara
     MenuSetPolyFT4Rect(pPoly,
                            pPositionsX[16], ((s32*)positionsY)[16] + localIndex * 0x38,
                            (textureX << 2) & 0xFC,
-                           g_MenuNameTextureY[(isGear * 3 + localIndex) * 4],
+                           g_MenuNameTextureY[isGear * 3 + localIndex],
                            width, FONT_LETTER_HEIGHT);
 }
 void MenuBuildCharacterLevelDigits(MenuCharacter* pCharacter, u_char characterIndex, u_char localIndex, s32 positionsX, s32 positionsY) {

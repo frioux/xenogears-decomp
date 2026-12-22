@@ -30,13 +30,6 @@ typedef struct {
 #define MENU_SELECTED_RESOURCE_OFFSET 0xD
 // Scratch buffer one rendered character name image is built in before LoadImage
 
-// Destination coordinate of one name/slot texture upload, one 4-byte entry per
-// menu row; only the low half is read, see MenuLoadSlotCharacterNameTexture.
-typedef struct {
-    /* 0x0 */ u16 pos;
-    /* 0x2 */ u16 pad2;
-} MenuTexturePos; // Size: 0x4
-
 // Digits MenuBuildSlotHpDigits draws of each of the two slot stats it formats:
 // MenuParseNumberToDigits leaves the value in the tail of g_Menu->digits, any
 // leading digit marked MENU_DIGIT_NONE.
@@ -72,11 +65,7 @@ void MenuLoadSlotCharacterNameTexture(s32 index, MenuSaveSlot* pSave, s32 chunkI
 void MenuInitializeIconQuads(void);
 
 extern s32 g_MenuSubMenuChoiceIds[];
-extern MenuTexturePos g_MenuNameTextureX[];
-extern MenuTexturePos g_MenuNameTextureY[];
 extern s32 SystemRenderStringEntry(u8* pSrc, void* pDst, s32 len, s32 mode);
-extern MenuTexturePos g_MenuSlotNameTextureX[];
-extern MenuTexturePos g_MenuSlotNameTextureY[];
 extern void SystemDecodeGlyphCodesN(u16* pInput, u8* pOutput, int count);
 extern s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
 extern void MenuMovePointerCursor(s32 slot, s32 doInit);
@@ -181,8 +170,8 @@ void MenuLoadSlotCharacterNameTexture(s32 index, MenuSaveSlot* pSave, s32 chunkI
     pBuf = HeapAlloc(MENU_STRING_IMAGE_BUFFER_SIZE, 0);
     bzero(pBuf, MENU_STRING_IMAGE_BUFFER_SIZE);
     SystemRenderStringEntry(text, pBuf, 0x24, 0);
-    rect.x = g_MenuSlotNameTextureX[(u_char)index].pos + 0x180;
-    rect.y = g_MenuSlotNameTextureY[(u_char)index].pos;
+    rect.x = g_MenuSlotNameTextureX[(u_char)index] + 0x180;
+    rect.y = g_MenuSlotNameTextureY[(u_char)index];
     rect.w = 0x28;
     rect.h = FONT_LETTER_HEIGHT;
     LoadImage(&rect, (u_long*)pBuf);
@@ -622,8 +611,8 @@ void MenuLoadCharacterNameTexture(s32 nameId, s32 textureSlot) {
         SystemRenderStringEntry((u8*)&g_GameState.strings[nameIndex * 2], pBuf, 0x24, 0);
         SystemRenderStringEntry((u8*)&g_GameState.strings[nameIndex * 2 + 1], pBuf, 0x24, 1);
     }
-    rect.x = g_MenuNameTextureX[((textureSlot * 2) & 0x1FC) / sizeof(MenuTexturePos)].pos + 0x180;
-    rect.y = g_MenuNameTextureY[((textureSlot * 2) & 0x1FC) / sizeof(MenuTexturePos)].pos;
+    rect.x = g_MenuNameTextureX[(u_char)textureSlot >> 1] + 0x180;
+    rect.y = g_MenuNameTextureY[(u_char)textureSlot >> 1];
     rect.w = 0x28;
     rect.h = FONT_LETTER_HEIGHT;
     LoadImage(&rect, (u_long*)pBuf);

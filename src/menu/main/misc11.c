@@ -624,8 +624,6 @@ void MenuInitializeSlotHighlightPrims(void) {
 extern s32 g_MenuSlotResourceXs[];
 extern s32 g_MenuSlotResourceYs[];
 extern s32 g_MenuSlotResourceIds[];
-extern u32 g_MenuSlotNameTextureX[];
-extern u8 g_MenuSlotNameTextureY[];
 extern u16 g_SystemPalette1;
 void MenuSetPolyFT4Rect(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
 
@@ -658,7 +656,7 @@ void MenuBuildSlotLabelPrims(void) {
         MenuSetPolyFT4Rect(&SLOT.highlight[g_Menu->renderContext],
                                (u16)g_MenuSlotResourceXs[0] + j * 0x50,
                                (u16)g_MenuSlotResourceYs[0] + 7, (textureX << 2) & 0xFC,
-                               g_MenuSlotNameTextureY[j * 4], 0x48, 0xD);
+                               g_MenuSlotNameTextureY[j], 0x48, 0xD);
         SLOT.highlightRenderContext = (u_char)g_Menu->renderContext;
     }
 }

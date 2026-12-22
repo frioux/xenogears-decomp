@@ -46,8 +46,6 @@ extern s32 g_MenuCharacterUnk63DigitsX;
 extern s32 g_MenuCharacterUnk63DigitsY;
 extern u16 g_MenuCharacterPortraitX;
 extern u16 g_MenuCharacterPortraitY;
-extern s32 g_MenuNameTextureX[];
-extern u8 g_MenuNameTextureY[];
 extern u16 g_SystemPalette1;
 extern u16 g_SystemPalette2;
 void MenuSetPolyFT4Rect(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
@@ -248,7 +246,7 @@ void MenuSetCharacterPortraitPrims(u_char index, u_char characterId, s32 x, s32 
     }
     texX = g_MenuNameTextureX[index];
     MenuSetPolyFT4Rect(&pWindow->polysName[g_Menu->renderContext], g_MenuCharacterPortraitX + x,
-                           g_MenuCharacterPortraitY + y, ((texX << 1) << 1) & 0xFC, g_MenuNameTextureY[index * 4],
+                           g_MenuCharacterPortraitY + y, ((texX << 1) << 1) & 0xFC, g_MenuNameTextureY[index],
                            0x48, 0xD);
 }
 void MenuSetCharacterWindowIcons(u_char index, s32 x, s32 y) {
@@ -501,7 +499,7 @@ void MenuSetGearWindowNamePrims(u_char index, u_char isGear) {
     width = MENU_GEAR_ROW_WIDTH * isGear + 0x48;
     texX = g_MenuNameTextureX[3 * isGear + index];
     MenuSetPolyFT4Rect(&GEAR_PRIMS->namePrims[g_Menu->renderContext], 0, 0, (texX << 2) & 0xFC,
-                           g_MenuNameTextureY[(3 * isGear + index) * 4], width, FONT_LETTER_HEIGHT);
+                           g_MenuNameTextureY[3 * isGear + index], width, FONT_LETTER_HEIGHT);
     MenuSetQuadVertices(GEAR_PRIMS->nameVerts, g_MenuGearWindowNameX - rowOffset, g_MenuGearWindowNameY, width, FONT_LETTER_HEIGHT);
 }
 void MenuSetCharacterIconPrims(u_char isGear) {
