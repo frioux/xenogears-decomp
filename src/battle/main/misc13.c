@@ -118,7 +118,7 @@ extern u8 g_BattleSlotTextIndex[];
 extern u8 g_BattleValueDigitSpriteIds[];
 extern u_long *g_BattleDigitImageBuffers[];
 extern void *GetStringEntryFromBank1C(s32, s32);
-extern void BattleParseNumberToDigits(s32);
+extern void BattleParseNumberToDigits(u32);
 extern void BattleLoadImageAndSync(RECT *, u_long *);
 extern u8 g_BattleCommandCharIndex[];
 extern u8 g_BattleActorCharIds[];
@@ -137,7 +137,7 @@ extern s32 g_BattleLerpFracX;
 extern s32 g_BattleLerpFracY;
 extern u8 g_BattleLerpDone;
 extern u8 GameRandomByteRange(s32, u8);
-extern s32 BattleMaskHasSlotBit(s32, u8);
+extern u16 BattleMaskHasSlotBit(u16, u8);
 extern u8 g_BattleCommandCodes[];
 extern u8 g_BattleCommandSlotIds[];
 extern u8 g_BattleCommandStepTable[][3];
@@ -317,7 +317,7 @@ void func_80085618(u8 row) {
     }
 }
 
-void BattleResetActorStatDisplay(s32 arg0) {
+void BattleResetActorStatDisplay(u8 arg0) {
     s32 i = 2;
     BattleSlotEffectFlags *pFlags;
 

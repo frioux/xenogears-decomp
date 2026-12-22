@@ -51,12 +51,12 @@ extern BattleSlotFlag g_BattleSlotFlags[];
 extern u8 g_BattleSlotByteRegs[][BATTLE_SLOT_REG_ROW_BYTES];
 extern BattleTableEntry g_BattleSlotStatusRows[];
 extern u8 D_800CD1B2[];
-extern u32 BattleSlotFlagsC000Clear(u8 arg0);
+extern u8 BattleSlotFlagsC000Clear(u8 arg0);
 extern u16 BattleStatusBitMask(u8 arg0);
 extern u8 BattleFindFirstFlagTableMatch(u16 arg0);
 extern void BattleResetSlotDisplayValues(u8 *arg0);
-extern u32 BattleSlotFlagsC002ClearRecordIdle(u8 arg0, u8 arg1);
-extern u16 BattleSlotWordVarGetSet(u8 slot, u8 reg, u16 value, u8 get);
+extern u8 BattleSlotFlagsC002ClearRecordIdle(u8 arg0, u8 arg1);
+extern s32 BattleSlotWordVarGetSet(u8 slot, u8 reg, u16 value, u8 get);
 extern s32 GameRandomByteRange(u32 arg0, u32 arg1);
 extern u16 BattleSlotBitMask(u8 arg0);
 

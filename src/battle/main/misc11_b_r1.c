@@ -96,7 +96,7 @@ extern void BattleEnsureTargetSlotInCandidateList(u8 arg0);
 extern void BattleInitPulseTrianglePrims(void);
 extern void BattleMarkSlotReleased(u8 arg0); 
 extern u8 BattleRunTwoSlotCommandMenu(u8 arg0);
-extern s32 BattleRunQueuedSlotCommands(u8 arg0);
+extern u8 BattleRunQueuedSlotCommands(u8 arg0);
 extern void BattleActivateSelectedCommand(u8 arg0);
 
 // 0x2F8-byte block of actor slots plus the slot menu state that follows them.

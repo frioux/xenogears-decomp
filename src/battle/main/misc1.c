@@ -139,7 +139,7 @@ extern void func_80080160(u8);
 extern void func_80080C94(u8);
 extern void func_800BFE48(void);
 extern u8 BattleBuildTargetCandidateListByRow(u8);
-extern s32 BattleActorPosXGreaterThan(u8, u8);
+extern u32 BattleActorPosXGreaterThan(u8, u8);
 extern s32 BattleFindMinValueOtherSlot(u8);
 extern void BattleLoadActorSlotAnimation(s32);
 extern void BattleBeginActorStatAnimation(u8);
@@ -198,7 +198,7 @@ extern u16 g_BattleSlotCountdownToggles[];
 extern u8 g_BattleValueDigitSpriteIds[];
 extern u8 g_BattleSlotDisplayValue[];
 extern BattleTableEntry D_800CCDC4[]; // per-slot table family, stride 0x170
-extern void BattleParseNumberToDigits(s32);
+extern void BattleParseNumberToDigits(u32);
 
 // The battle teardown reads the sub-system globals below; none of them has a
 // header of its own.

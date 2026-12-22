@@ -103,7 +103,7 @@ extern s32 BattleUpdateFrame(void);
 extern u_int HeapFree(void* pMem);
 extern void func_8008FC1C(s32, s32, s32, s32, u8);
 extern s32 BattleDrawSpritePackage(s32, u8 *, s16, s16);
-extern void BattleSetPolyFT4RectH13(POLY_FT4 *p, s16 x, s16 y, u8 u, u8 v, u8 dx);
+extern void BattleSetPolyFT4RectH13(POLY_FT4 *p, u16 x, u16 y, u8 u, u8 v, u8 dx);
 extern void BattleLoadImageAndSync(RECT *pRect, u_long *pData);
 extern void *BattleAllocTextBuffer(s32);
 extern void* bzero(u_char* pDst, int size);

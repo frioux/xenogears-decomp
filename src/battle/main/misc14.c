@@ -194,7 +194,7 @@ extern s32 g_BattleCursorScrollY;
 extern u16 D_800D2C2A;
 extern void BattleTickSlotCountdowns(void);
 extern void BattlePollMenuEvent(s32 arg0);
-extern void BattleParseNumberToDigits(s32 arg0);
+extern void BattleParseNumberToDigits(u32 arg0);
 extern void BattleSetPrimGrey80BlendSub(u8 *p);
 
 void BattleStepTwoAxisInterpolation(void) {
@@ -544,7 +544,7 @@ s32 BattleMaskHasStatusBit(s32 mask, u8 idx) {
     }
     return flags;
 }
-s32 BattleMaskHasSlotBit(s32 mask, u8 idx) {
+u16 BattleMaskHasSlotBit(u16 mask, u8 idx) {
     s32 flags;
 
     if (idx < BATTLE_MASK_BIT_COUNT) {

@@ -153,14 +153,14 @@ void BattleReleaseEffectSlotIfChar4(void);
 void BattleSetSlotEntryFieldsTo2000(u8, u8);
 void BattleDrawSlotStatusDigits(u8, u8, s32);
 void BattleParseNumberToDigits(u32);
-void BattleSetPolyFT4RectH13(POLY_FT4 *, u16, s16, u8, u8, s16);
+void BattleSetPolyFT4RectH13(POLY_FT4 *, u16, u16, u8, u8, u8);
 void BattleSetPolyFT4Rect(POLY_FT4 *, s16, s16, u8, u8, s16, s16);
 s32 func_8009A258(u8, s32);
 void BattleDrawSlotStatusCellIcons(u8, u8, u8);
 void BattleDrawSlotStatusText(u8, u8, u8);
 void BattleDrawActionRowIcons(u8, u8);
 void BattleDrawSlotStatusTextEntry3(u8, u8);
-s32 BattleDrawSpritePackage(s32, u8 *, s32, s16);
+s32 BattleDrawSpritePackage(s32, u8 *, s16, s16);
 s32 BattleMaskHasStatusBit(s32, u8);
 extern void *BattleAllocTextBuffer(s32);
 extern u8 *GetStringEntry(u8 *, s32);
@@ -514,7 +514,7 @@ void BattleDrawCharStatusIfFlagged(u8 arg0, u8 arg1, u8 arg2) {
         g_BattleGraphicsWork->pPacketPrims->cellPending = 0;
     }
 }
-void BattleDrawSlotSpriteQuads(u8 arg0) {
+void BattleDrawSlotSpriteQuads(s32 arg0) {
     g_BattleGraphicsWork->pPacketPrims->textQuads[0][g_BattlePrimStartIndex[0]].clut = g_SystemPalette1;
     g_BattleGraphicsWork->pPacketPrims->textQuads[1][g_BattlePrimStartIndex[0]].clut = g_SystemPalette1;
     BattleSetPolyFT4Rect(&g_BattleGraphicsWork->pPacketPrims->textQuads[0][g_BattlePrimStartIndex[0]], 0x34, 0x34, 0, arg0, 0x60, 0x60);

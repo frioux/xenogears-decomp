@@ -166,9 +166,9 @@ extern void ModelAllocatePackets(ModelPart* pPart, void** ppPacket, void** ppPac
 extern void ModelInitializePacket(ModelPart* pPart, void* pPacket, s32 packetIndex);
 extern void ModelPacketSetBaseTexPage(s16 x, s16 y);
 extern void ModelPacketSetBaseClut(s16 x, s16 y);
-extern void func_800A3E98(void* pRecord, s32 arg1);
+extern s32 func_800A3E98(void* pRecord, s32 arg1);
 extern void func_800A7948(void* pEntry, SVECTOR* pVec, MATRIX* pMatrix, u_long* pOt, s32 arg4, s32 arg5,
-                          s32 arg6);
+                          s16 arg6);
 extern s32 BattleAllocSpriteSlot(void* pPool, s16 arg1);
 extern BattlePartSlot g_BattlePartSlots[];
 extern u8 g_BattleExtraMatrixFlag;

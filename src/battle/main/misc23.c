@@ -28,7 +28,7 @@ extern s32 BattleFindFirstActorInMask(void);
 extern void BattleFreeImageEntry(void *);
 extern void BattleCopyColorTintToRenderData(void);
 extern void BattleSetCurrentSpriteAndTarget(s32, s32);
-extern void func_800A3640(void *, s32, s32, s16, s32, s16, s16, s32, s32, s32, s32, s16, s16, s16, s16, s32, s32, s32, s32);
+extern void func_800A3640(void *, s32, u16, u32, s32, s16, s16, s16, s16, s16, s16, s16, s16, u32, u32, s16, s16, s16, s32);
 
 extern u8 *g_BattleImageList;
 // The stage image the tint is applied to. Its unused byte at +0x11 is the "tint changed" flag.
@@ -206,7 +206,7 @@ extern void BattleClearBlockSlots(void);
 extern void BattleFreeModelMesh(void *, s32);
 extern void SoundRemoveSedsEntry(void *);
 extern void BattleFreeAllSpriteBlocks(u8 *, void *);
-extern void BattleFreeSpriteBlocksByTag(u8 *, void *, s32);
+extern void BattleFreeSpriteBlocksByTag(u8 *, void *, u8);
 extern void BattleFreeModelSkeleton(void *);
 extern void BattleFreeActorBuffer(void *);
 

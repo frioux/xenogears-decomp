@@ -381,7 +381,7 @@ extern u8 BattleTrySpendSlotActionBudget(u8 arg0, u8 arg1, u8 arg2);
 extern void BattleInitSlotGraphics(s32 arg0, s32 arg1, s32 arg2, s32 arg3, u16 arg4, u8 arg5, u8 arg6);
 extern void func_80091064(u8 arg0);
 extern void BattleInitPulseTrianglePrims(void);
-extern void BattleDrawCharStatusIfFlagged(u8 arg0, char arg1, u8 arg2);
+extern void BattleDrawCharStatusIfFlagged(u8 arg0, u8 arg1, u8 arg2);
 extern void BattleBuildSpriteColumn8(s32 arg0);
 extern void BattleDrawSlotSpriteQuads(s32 arg0);
 extern void BattleStepAnimatedCursorPrim(s32 arg0, s32 arg1, s32 *pIndex, u8 *pCount);
@@ -804,7 +804,7 @@ void BattleSetPrimFlagsTwoSlotsMode3(u8 arg0) {
 // player queued (g_BattleCommandQueue->unk2C4) and queues each one as a battle command, then
 // waits for the queue to run dry. Returns 1 while the queued commands are being run, 0 when
 // the menu ended without any.
-s32 BattleRunQueuedSlotCommands(u8 arg0) {
+u8 BattleRunQueuedSlotCommands(u8 arg0) {
     s32 result;
     s32 i;
     s32 off;

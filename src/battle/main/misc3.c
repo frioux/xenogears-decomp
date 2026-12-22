@@ -195,7 +195,7 @@ void BattleSetPrimGrey40BlendSub(POLY_FT4 *p) {
     p->tpage |= BATTLE_PRIM_TPAGE_BLEND_SUB;
 }
 
-void BattleSetPolyFT4RectH13(POLY_FT4 *p, s16 x, s16 y, u8 u, u8 v, u8 dx) {
+void BattleSetPolyFT4RectH13(POLY_FT4 *p, u16 x, u16 y, u8 u, u8 v, u8 dx) {
     p->x0 = x;
     p->y0 = y;
     p->y1 = y;

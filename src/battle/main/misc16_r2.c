@@ -65,7 +65,7 @@ extern s32 BattleUpdateFrame(void);
 extern u_int HeapFree(void* pMem);
 extern void func_8008FC1C(s32, s32, s32, s32, u8);
 extern s32 BattleDrawSpritePackage(s32, s32, s16, s16);
-extern void BattleSetPolyFT4RectH13(POLY_FT4 *p, s16 x, s16 y, u8 u, u8 v, u8 dx);
+extern void BattleSetPolyFT4RectH13(POLY_FT4 *p, u16 x, u16 y, u8 u, u8 v, u8 dx);
 extern void BattleLoadImageAndSync(RECT *pRect, u_long *pData);
 extern void *BattleAllocTextBuffer(s32);
 extern void* bzero(u_char* pDst, int size);
@@ -207,7 +207,7 @@ void BattleInitMenuColumnPrims(void) {
 // gcc objects (an `__asm__`-labelled alias) so loop.c has no loop-invariant table base to
 // hoist, and the row store uses an embedded assignment so `bufs + i` forms base-first.
 // unusedFrame[8] is the 8 bytes of local retail's frame has at 0xC8 (never read or written).
-void BattleBuildCommandGridText(s32 arg0, s32 arg1, u8 arg2) {
+void BattleBuildCommandGridText(u8 arg0, u8 arg1, u8 arg2) {
     void *bufs[BATTLE_COMMAND_ROW_COUNT];
     RECT nameRect;
     RECT tensRect;

@@ -225,7 +225,7 @@ extern void BattlePickSlotByActorTag(u8 **ppCommand, u8 slot);
 extern void BattlePickSlotByFlagTable(u8 **ppCommand, u8 slot);
 extern void BattleResetDisplayValues();
 extern void BattleSetPendingCharIndex(u8 **ppCommand, u8 slot);
-extern void BattleSetSlotRecordByteAndRelease(u8 **ppCommand, u8 slot);
+extern void BattleSetSlotRecordByteAndRelease(u8 **ppCommand, s32 slot);
 extern void BattleSlotSetByteField(u8 **ppCommand, u8 slot);
 extern void BattleSlotSetWordField(u8 **ppCommand, u8 slot);
 extern void BattleSlotStoreDwordFromWordReg(u8 **ppCommand, u8 slot);
@@ -258,7 +258,7 @@ extern void BattleWordRegOrImm(u8 **ppCommand, u8 slot);
 extern void BattleWordRegSetImm(u8 **ppCommand, u8 slot);
 extern void BattleWordRegSetRandomRange(u8 **ppCommand, u8 slot);
 extern void BattleWordRegSetReg(u8 **ppCommand, u8 slot);
-extern void BattleWordRegSetSlotBitMask(u8 **ppCommand, u8 slot);
+extern void BattleWordRegSetSlotBitMask(u8 **ppCommand, s32 slot);
 extern void BattleWordRegSubClamp(u8 **ppCommand, u8 slot);
 extern void BattleWordRegXor(u8 **ppCommand, u8 slot);
 extern void BattleWordRegXorImm(u8 **ppCommand, u8 slot);
@@ -299,10 +299,10 @@ extern void BattleSetStatusBitAllSlots(u8 **ppCommand, u8 slot);
 extern void BattleScriptCursorSkipWord(u8 **ppCommand);
 // Comparison opcodes whose definitions live in misc9_260.c.
 extern s32 BattleSetTextScale(u8 **ppCommand, u8 slot);
-extern s32 BattleWordRegEqImm(u8 **ppCommand, u8 slot);
+extern s32 BattleWordRegEqImm(u8 **ppCommand, s32 slot);
 extern s32 BattleByteRegLeImm(u8 **ppCommand, u8 slot);
 
-s32 BattleExecScriptOpcode(u8 **ppCommand, u8 slot, s32 row) {
+s32 BattleExecScriptOpcode(u8 **ppCommand, u8 slot, u8 row) {
     u8 *pCommand = *ppCommand;
     u8 *pArgs = g_BattleCommandArgs;
 

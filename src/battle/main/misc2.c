@@ -162,7 +162,7 @@ typedef struct {
 extern u8 g_BattleSlotActorIdRows[][0x1C] __asm__("g_BattleSlotActorIds");
 
 extern s32 func_8002675C(void *pDir, s32 index, void *pPrims, s32 context, s16 x, s16 y, s16 scale);
-extern void BattleSetPolyFT4RectH13(POLY_FT4 *p, u16 x, s16 y, u8 u, u8 v, u8 dx);
+extern void BattleSetPolyFT4RectH13(POLY_FT4 *p, u16 x, u16 y, u8 u, u8 v, u8 dx);
 extern void BattleAddPrimListToOT(u8 *pDest, s32 packageCount, s32 primStart);
 extern void BattleRenderActorSplitDigitPanel(s32 index, u8 arg1);
 extern void BattleRenderActorStatDigits(s32 index, u8 arg1);

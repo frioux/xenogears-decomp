@@ -40,7 +40,7 @@ extern void *g_BattleStageData;
 
 extern u_int HeapFree(void* pMem);
 extern BattleBlock *BattleAllocBlock(u8 *pPool);
-extern void BattleFreeBlock(s32, u8 *);
+extern s32 BattleFreeBlock(s32, u8 *);
 extern s32 BattleFindTriangleContainingPoint(s32 arg0);
 extern s32 BattleProjectPointOntoIndexedTriangle(s32 arg0, s32 index, s32 arg2);
 extern s32 BattleFindGroundTriangle(s32 arg0, s32 arg1, s32 arg2);
@@ -532,7 +532,7 @@ void BattleReleaseBlockSlots(s32 arg0) {
     BattleClearBlockSlots();
 }
 
-void BattleSetBlockSlotCommand(u8 *pPool, s32 index, u8 unk2, u8 unk3, s16 x, s16 y, s16 z, s16 dx,
+void BattleSetBlockSlotCommand(u8 *pPool, s32 index, s32 unk2, s32 unk3, s16 x, s16 y, s16 z, s16 dx,
                    s16 dy, s16 dz, s16 duration) {
     BattleBlock *pBlock;
 

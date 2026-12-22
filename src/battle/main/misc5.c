@@ -166,7 +166,7 @@ u8 BattleFindFirstFlagTableMatch(u16 arg0) {
 }
 // Reads or writes byte variable `reg` of slot `slot`: a zero `pRead` stores
 // `value` into it, a non-zero one returns its current value.
-u8 BattleSlotByteVarGetSet(u8 slot, u8 reg, u8 value, u8 get) {
+s32 BattleSlotByteVarGetSet(u8 slot, u8 reg, u8 value, u8 get) {
     u8 *p;
     u8 result;
 
@@ -254,7 +254,7 @@ u8 BattleSlotByteVarGetSet(u8 slot, u8 reg, u8 value, u8 get) {
 // The 16-bit half of the variable-register file read/written by BattleSlotByteVarGetSet:
 // word variable `reg` of slot `slot`, stored when `get` is zero and returned
 // otherwise.
-u16 BattleSlotWordVarGetSet(u8 slot, u8 reg, u16 value, u8 get) {
+s32 BattleSlotWordVarGetSet(u8 slot, u8 reg, u16 value, u8 get) {
     u16 *p;
     u16 result;
 
@@ -339,7 +339,7 @@ u16 BattleSlotWordVarGetSet(u8 slot, u8 reg, u16 value, u8 get) {
     }
     return result;
 }
-u32 BattleSlotFlagsC002ClearRecordIdle(u8 arg0, u8 arg1) {
+u8 BattleSlotFlagsC002ClearRecordIdle(u8 arg0, u8 arg1) {
     u8 res = 0;
 
     if (g_BattleSlotEnabledFlags[arg0] != 0 && D_800C3E9C[arg0].flags == 0 &&
@@ -359,7 +359,7 @@ u32 BattleSlotFlagsC002ClearRecordIdle(u8 arg0, u8 arg1) {
    v1, reused for both flag words). activeEffectFlags3 is the original's
    D_800CCD6C (the entry at 0x84), spelled through the entry struct, so objdiff
    sees an addend difference only. */
-u32 BattleSlotFlagsC002Clear(u8 arg0, u8 arg1) {
+u8 BattleSlotFlagsC002Clear(u8 arg0, u8 arg1) {
     u8 res = 0;
 
     if (g_BattleSlotEnabledFlags[arg0] != 0) {
@@ -374,7 +374,7 @@ u32 BattleSlotFlagsC002Clear(u8 arg0, u8 arg1) {
     }
     return res;
 }
-u32 BattleSlotFlagsC000Clear(u8 arg0) {
+u8 BattleSlotFlagsC000Clear(u8 arg0) {
     u8 res = 0;
 
     if (g_BattleSlotEnabledFlags[arg0] != 0 && D_800C3E9C[arg0].flags == 0) {
@@ -382,7 +382,7 @@ u32 BattleSlotFlagsC000Clear(u8 arg0) {
     }
     return res;
 }
-u8 BattleGridWriteOpcodeRow(BattleCommand **pCommand, u8 *arg1, u8 arg2, u8 arg3) {
+s32 BattleGridWriteOpcodeRow(BattleCommand **pCommand, u8 *arg1, u8 arg2, u8 arg3) {
     u8 *pRow = (u8 *)(arg3 * 8 + (mem_addr)arg1);
 
     pRow[0] = 0x80;
@@ -393,7 +393,7 @@ u8 BattleGridWriteOpcodeRow(BattleCommand **pCommand, u8 *arg1, u8 arg2, u8 arg3
     arg3++;
     return arg3;
 }
-u8 BattleGridWriteByteAdvanceRow(BattleCommand **pCommand, u8 *arg1, u8 arg2) {
+s32 BattleGridWriteByteAdvanceRow(BattleCommand **pCommand, u8 *arg1, u8 arg2) {
     BattleCommand *p = *pCommand;
 
     arg1[arg2 * 8 + p->operand1] = p->operand2;
