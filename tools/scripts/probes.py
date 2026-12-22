@@ -1,0 +1,292 @@
+#!/usr/bin/env python3
+"""List the live functions that hold a compiler-steering probe, in reports/probes.tsv.
+
+    tools/scripts/probes.py            # rewrite reports/probes.tsv from src/
+    tools/scripts/probes.py --check    # fail if it is not current
+
+Only live code counts: comments and parked bodies (`#ifndef NON_MATCHING` ...
+`#else`) are skipped. Macros defined in a .c file are expanded where they are
+used; macros from include/ are not looked at. The planner
+(tools/rounds/next_round.py) offers the listed functions as its `probe` class.
+
+Kinds (AGENTS.md section 6); only what can be told mechanically, so a dead store
+or a dead conditional assignment is not found:
+  empty-do-while        do { } while (0);
+  nested-do-while       a do-while(0) whose whole body is another one (one per chain)
+  single-stmt-do-while  do { one assignment; } while (0), written outside a macro
+  identical-arms        if (c) S; else S;
+  volatile-cast         *(volatile T*)x, except a hardware register address
+  double-negate         -(-x)
+"""
+import collections
+import glob
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(ROOT, "tools", "scripts"))
+import park  # noqa: E402
+
+OUT = os.path.join(ROOT, "reports", "probes.tsv")
+
+LEXEME = re.compile(r"/\*.*?\*/|//[^\n]*|\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'", re.S)
+DEFINE = re.compile(r"^[ \t]*#[ \t]*define[ \t]+(\w+)(\([^)]*\))?(.*)$", re.M)
+DIRECTIVE = re.compile(r"^[ \t]*#.*$", re.M)
+TOKEN = re.compile(r"[A-Za-z_]\w*|0[xX][0-9A-Fa-f]+\w*|\d[\w.]*|\"\"|''|<<=|>>=|->|\+\+|--|<<|>>|<=|>=|==|!=|&&|\|\|"
+                   r"|[-+*/%&|^]=|\S")
+ASSIGN = {"=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>=", "++", "--"}
+OPEN, CLOSE = {"(", "[", "{"}, {")", "]", "}"}
+# inside a do-while body these mean it is more than one simple assignment
+KEYWORDS = {"if", "for", "while", "do", "switch", "return", "goto", "break", "continue"}
+FROM_MACRO = "\x01"  # suffixed to the `do` of an expanded macro
+
+
+def clean(text):
+    """The default build's code with comments, strings and backslash-newlines gone."""
+    text = park.strip_parks(text).replace("\\\n", " ")
+    return LEXEME.sub(lambda m: '""' if m.group(0)[0] == '"' else "''" if m.group(0)[0] == "'" else " ", text)
+
+
+def match(toks, i):
+    """Index of the bracket that closes toks[i]."""
+    depth = 0
+    for j in range(i, len(toks)):
+        depth += (toks[j] in OPEN) - (toks[j] in CLOSE)
+        if depth == 0:
+            return j
+    return len(toks) - 1
+
+
+def end_of_statement(toks, i):
+    """Index just past the statement that starts at toks[i]."""
+    if i >= len(toks):
+        return i
+    head = toks[i].rstrip(FROM_MACRO)
+    if head == "{":
+        return match(toks, i) + 1
+    if head in ("if", "for", "while", "switch"):
+        j = end_of_statement(toks, match(toks, i + 1) + 1)
+        if head == "if" and toks[j:j + 1] == ["else"]:
+            return end_of_statement(toks, j + 1)
+        return j
+    if head == "do":
+        j = end_of_statement(toks, i + 1)  # at `while`
+        return match(toks, j + 1) + 2
+    depth = 0
+    while i < len(toks):
+        depth += (toks[i] in OPEN) - (toks[i] in CLOSE)
+        if depth <= 0 and toks[i] == ";":
+            break
+        i += 1
+    return i + 1
+
+
+def unbraced(toks):
+    while toks[:1] == ["{"] and match(toks, 0) == len(toks) - 1:
+        toks = toks[1:-1]
+    return toks
+
+
+def do_while_zero(toks, i):
+    """(body tokens, index past `while (0)`) if a do-while(0) block starts at toks[i]."""
+    if toks[i].rstrip(FROM_MACRO) != "do" or toks[i + 1:i + 2] != ["{"]:
+        return None
+    j = match(toks, i + 1)
+    if toks[j + 1:j + 5] != ["while", "(", "0", ")"]:
+        return None
+    return toks[i + 2:j], j + 5
+
+
+def only_do_while(body):
+    """The inner body if `body` is nothing but one do-while(0), else None."""
+    while body and body[0] == "{" and match(body, 0) == len(body) - 1:
+        body = body[1:-1]
+    if not body:
+        return None
+    inner = do_while_zero(body, 0)
+    if inner and all(t == ";" for t in body[inner[1]:]):
+        return inner[0]
+    return None
+
+
+def is_assignment(body):
+    if body.count(";") != 1 or body[-1] != ";" or "{" in body or KEYWORDS & {t.rstrip(FROM_MACRO) for t in body}:
+        return False
+    depth = 0
+    for t in body:
+        depth += (t in OPEN) - (t in CLOSE)
+        if depth == 0 and t in ASSIGN:
+            return True
+    return False
+
+
+def double_negation(toks, i):
+    """toks[i:] is `-(-x)` with x one operand: a name with members and subscripts."""
+    if toks[i:i + 3] != ["-", "(", "-"] or (i and (toks[i - 1] in (")", "]") or re.match(r"\w", toks[i - 1]))):
+        return False
+    end = match(toks, i + 1)
+    j = i + 3
+    if j < end and toks[j] == "(":
+        return match(toks, j) == end - 1
+    j += 1
+    while j < end:
+        if toks[j] in (".", "->"):
+            j += 2
+        elif toks[j] == "[":
+            j = match(toks, j) + 1
+        else:
+            return False
+    return True
+
+
+def volatile_cast(toks, i):
+    """toks[i:] is `(volatile T*)operand` and the operand is not a hardware register."""
+    if toks[i:i + 2] != ["(", "volatile"]:
+        return False
+    j = match(toks, i)
+    if toks[j - 1] != "*" or j + 1 >= len(toks) or not re.match(r"[\w(&*]", toks[j + 1]):
+        return False
+    operand = toks[j + 1:j + 3]
+    return not any(re.match(r"0[xX][1Bb][Ff]80[1-9A-Fa-f][0-9A-Fa-f]{3}$", t) for t in operand)
+
+
+def probes(toks):
+    """[kind] for every probe site in one function body."""
+    found, inner_of_chain = [], set()
+    for i, t in enumerate(toks):
+        if t.rstrip(FROM_MACRO) == "do":
+            loop = do_while_zero(toks, i)
+            if not loop or i in inner_of_chain:
+                continue
+            body = loop[0]
+            if only_do_while(body) is not None:
+                found.append("nested-do-while")
+                j = i + 2
+                while j < loop[1]:  # the rest of the chain is this one site
+                    if toks[j].rstrip(FROM_MACRO) == "do":
+                        inner_of_chain.add(j)
+                    j += 1
+            elif all(x in (";", "{", "}") for x in body):
+                found.append("empty-do-while")
+            elif not t.endswith(FROM_MACRO) and is_assignment(body):
+                found.append("single-stmt-do-while")
+        elif t == "if" and toks[i + 1:i + 2] == ["("]:
+            a = match(toks, i + 1) + 1
+            b = end_of_statement(toks, a)
+            if toks[b:b + 1] == ["else"]:
+                arm = unbraced(toks[a:b])
+                if arm not in ([], [";"]) and arm == unbraced(toks[b + 1:end_of_statement(toks, b + 1)]):
+                    found.append("identical-arms")
+        elif t == "(" and volatile_cast(toks, i):
+            found.append("volatile-cast")
+        elif t == "-" and double_negation(toks, i):
+            found.append("double-negate")
+    return found
+
+
+def expand(toks, macros, active=()):
+    """`toks` with the file's own macros replaced by their bodies."""
+    out, i = [], 0
+    while i < len(toks):
+        name = toks[i]
+        macro = macros.get(name)
+        if not macro or name in active:
+            out.append(name)
+            i += 1
+            continue
+        params, body = macro
+        end, args = i + 1, []
+        if params is not None:
+            if toks[end:end + 1] != ["("]:
+                out.append(name)
+                i += 1
+                continue
+            end = match(toks, i + 1) + 1
+            arg, depth = [], 0
+            for t in toks[i + 2:end - 1]:
+                depth += (t in OPEN) - (t in CLOSE)
+                if t == "," and depth == 0:
+                    args.append(arg)
+                    arg = []
+                else:
+                    arg.append(t)
+            args.append(arg)
+        sub = dict(zip(params or [], args))
+        replaced = []
+        for t in body:
+            replaced += sub.get(t, [t + FROM_MACRO if t == "do" else t])
+        out += expand(replaced, macros, active + (name,))
+        i = end
+    return out
+
+
+def functions(text):
+    """[(name, body tokens)] of the live function definitions in one file's text."""
+    text = clean(text)
+    macros = {}
+    for name, params, body in DEFINE.findall(text):
+        if params:
+            params = re.findall(r"\w+", params)
+        macros[name] = (params or None, TOKEN.findall(body))
+    toks = TOKEN.findall(DIRECTIVE.sub("", text))
+    out, i = [], 0
+    while i < len(toks):
+        if toks[i] != "{":
+            i += 1
+            continue
+        end = match(toks, i)
+        if i and toks[i - 1] == ")":
+            depth, j = 0, i - 1
+            while j > 0:
+                depth += (toks[j] == ")") - (toks[j] == "(")
+                if depth == 0:
+                    break
+                j -= 1
+            out.append((toks[j - 1], expand(toks[i + 1:end], macros)))
+        i = end + 1
+    return out
+
+
+def scan():
+    """[(unit, function, {kind: count})], sorted."""
+    rows = []
+    base = os.path.join(ROOT, "src")
+    for path in glob.glob(os.path.join(base, "**", "*.c"), recursive=True):
+        unit = os.path.relpath(path, base)[:-2]
+        for name, body in functions(open(path, errors="replace").read()):
+            found = probes(body)
+            if found:
+                rows.append((unit, name, collections.Counter(found)))
+    return sorted(rows, key=lambda r: r[:2])
+
+
+def load(path=OUT):
+    """{(unit, func): kinds} from the committed list."""
+    if not os.path.isfile(path):
+        return {}
+    with open(path) as fh:
+        rows = [line.rstrip("\n").split("\t") for line in fh if not line.startswith("#")]
+    return {(r[0], r[1]): r[2] for r in rows}
+
+
+def main():
+    rows = scan()
+    text = "# unit\tfunction\tkinds\tcount  (generated by tools/scripts/probes.py; do not edit)\n"
+    text += "".join("%s\t%s\t%s\t%d\n" % (unit, name, ",".join(sorted(kinds)), sum(kinds.values()))
+                    for unit, name, kinds in rows)
+    total = sum((kinds for _, _, kinds in rows), collections.Counter())
+    summary = "probes: %d functions, %d sites (%s)" % (
+        len(rows), sum(total.values()), ", ".join("%s %d" % kv for kv in sorted(total.items())) or "none")
+    if "--check" in sys.argv[1:]:
+        if not os.path.exists(OUT) or open(OUT).read() != text:
+            sys.exit("probes: reports/probes.tsv is stale; run tools/scripts/probes.py")
+    else:
+        os.makedirs(os.path.dirname(OUT), exist_ok=True)
+        with open(OUT, "w") as fh:
+            fh.write(text)
+    print(summary)
+
+
+if __name__ == "__main__":
+    main()
