@@ -438,224 +438,43 @@ void FieldScriptRunFirstActorRoutine3(void) {
     g_FieldScriptRoutineRunning = 0;
 }
 
-// Best attempt: 74.92% (572 bytes vs 592; frame 0x30 vs 0x40, both with s0-s2+ra).
-// Structural match: the count-guarded table loop, the player position.vy -= 8, the
-// "if (i < g_FieldActiveActorCount) { if (flags12C_0) continue; } else if (mode == 0) deltas" /
-// "if (mode == 1) deltas" pair, and the delta reads through one hoisted pointer to
-// g_FieldScreenShakeMode with -0x16/-0x12/-0xE offsets (volatile, so gcc does not hoist them out of
-// the loop - that alone was worth 7 points).  What is left:
-//  1. the original materialises &g_FieldActorModelSlotCount ONCE ('lui v1,%hi; addiu v1,v1,%lo'), loads
-//     the loop count through it ('lw v0,0(v1)') and derives the anim table from the same
-//     register ('addiu s2,v1,-128') in the loop preheader, reloading the count as
-//     'lw v0,0x80(s2)'.  This C gets three separate address materialisations because
-//     gcc 2.7.2 folds '(u8*)&g_FieldActorModelSlotCount - 0x80' into 'la g_FieldActorModelSlotCount-128' and folds the
-//     count load to %lo.  Tried: pCount/pAnimTable pointer locals, the inline form,
-//     gcc-2.7.2-cdk (74.89%), -G0, -O3 - same shape every time.
-//  2. per delta the original loads the delta value BETWEEN the g_FieldActors pointer load
-//     and the 'addu' that finishes the actor address, which costs it a load-delay nop
-//     (8 insns per field vs 7 here).  Loading the delta into a temp first, or storing
-//     through a pointer local, does not move it.
-//  3. the 0x10-byte-larger frame means the original had 0x30 bytes of locals this body
-//     does not need; cosmetic next to (1) and (2).
-// Round 41: (1) is the same fold_rtx wall as field/main/main.c func_80077884 - gcc folds
-// the count load back to %lo and re-forms a separate lui/%lo for the table, so the two
-// accesses are never expressed off one register.  Also tried the base-relative form
-// 'for (i = 0; i < g_FieldActorModelSlotCount; i++) LibGearSetModelAnimation(i, 0, ((s16*)&g_FieldActorModelSlotCount)[i - 0x40);'
-// - same result, and it drops the +0x80 reload shape.  (3) is 0x30 bytes of UNUSED locals in
-// retail (its saved regs sit at 0x30-0x3C), so a dummy 0x30-byte local would fix the frame
-// if the rest ever closes.
-// Round 306: the model-animation loop can be made instruction-identical except its preheader.
-// Best now 75.68% (568 bytes vs 592):
-//     pAnimTable = (s16*)((u8*)&g_FieldActorModelSlotCount - 0x80);
-//     for (i = 0; i < ((s32*)((u8*)pAnimTable + 0x80))[0]; i++)
-//         LibGearSetModelAnimation(i, 0, pAnimTable[i]);
-// reproduces the loop body exactly (lh 0(s0) walk, 'lw v0,0x80(s2)' count reload, the andi 0xFFFF
-// in both branch delay slots). Retail's preheader materialises &g_FieldActorModelSlotCount into a
-// call-clobbered register ('lui v1,%hi / addiu v1,v1,%lo / lw v0,0(v1)') and then derives the table
-// base from it ('addiu s2,v1,-0x80'); the nearest spelling above emits 'lw %lo' + its own
-// 'la count-0x80'. 'extern s32 g_FieldActorModelSlotCount[]' + pCount = <array> produces retail's
-// la/lw preheader but hands the callee-saved register to &count instead of the table base.
 extern s32 g_GamePartySkinsInitialized;
-extern s32 g_FieldActorModelSlotCount[]; // animation id table ends 0x80 below the count word
 extern s32 g_PlayerActorIndex;
 extern s32 g_FieldActiveActorCount;
-extern u_char g_FieldScreenShakeMode;
 extern void func_800AD898(void);
 extern void LibGearSetModelAnimation(u16 modelIndex, u16 bits, s32 arg2);
 
-// PARKED 90.44% (604 bytes against retail's 592, 151 vs 148 insns). Was 85.58 / 592 / size-exact.
-// THE LEVER WAS THE EMPTY do/while BARRIER: every one of the six shake updates must be its own
-// statement boundary, `do { <update> } while (0);`. Without barriers gcc CSEs the element
-// pointer across the three updates and the group shrinks from retail's 3x8=24 insns to 18
-// (76.59%, 143 insns); with one barrier per update 5 of the 6 blocks come out VERBATIM as
-// retail's 8-insn block
-//     lui a0,%hi(g_FieldActors) / lw a0 / lw v1,DELTA(a2) / addu a0,a1,a0 /
-//     lw v0,FIELD(a0) / nop / addu v0,v0,v1 / sw v0,FIELD(a0)
-// (all three delta reads are then plain `*(volatile s32*)(pShake - 0x16/-0x12/-0xE)`: routing
-// t[1] through a static-inline helper, which the old 85.58 body needed, is now WORSE - 88.06).
-// What is left:
-//  1. the t[1] and t[2] blocks (in BOTH groups) sink the delta load one instruction late:
-//     `lw a0,g_FieldActors / nop / addu / lw v0,36(a0) / lw v1,-18(a2) / nop / addu / sw`
-//     = 9 insns, retail 8. The addu is scheduled above the delta load in ours and below it in
-//     retail; that is the whole 604 vs 592. Tried: the helper on t[1] only (88.06), the
-//     barrier written after each update instead of around it (identical code), plain reads
-//     with no barriers (76.59).
-//  2. frame 0x30 vs retail's 0x40: retail carries vars=32 with NO sp reference anywhere, ours
-//     16 - an unreachable 16-byte local in the original, not a spelling we can force.
-//  3. anim loop preheader matches except the blez delay slot: ours takes `addiu s2,v0,-128`,
-//     retail `andi a0,s1,0xFFFF`. Player block: retail keeps canInteract in $s1 and pActorData
-//     in $v1, ours $v1/$a0 (allocator ties, same instruction count).
-// Presets on this body: gcc-2.6.0 76.86, gcc-2.7.2-cdk compile-fails. Earlier rounds: permuter
-// 3 runs on the 85.58 body, PERMUTER_BETTER each (3056->1867, 2606->2054, 2054->1926).
-// ROUND 505: re-measured 90.44% / 604 bytes / 151 insns (retail 148 / 592), unchanged. New measurement: loading each shake delta into a shared `s32 nDelta` local one statement before its update is WORSE - 82.98% / 612 bytes / 153 insns - because the delta load then lands at the top of the block and the `lw g_FieldActors` delay slot gets a plain nop. The 4 bad blocks (t[1] and t[2] in BOTH groups; t[0] is verbatim in both) need the delta load in the `lw $a0,g_FieldActors` load-delay slot, i.e. RTL order lw a0 / lw v1,DELTA(a2) / addu / lw v0,FIELD(a0), which no statement order in C reaches: the `+=` expands the lvalue address first, so the delta load always comes after the element addu.
-// ROUND 519: re-unparked and re-measured 90.44% / 604 bytes / 151 insns (retail 592 / 148), unchanged,
-// so this note is live. Re-read of the diff this round: the anim-loop PREHEADER is now retail-shaped
-// (the file declares `extern s32 g_FieldActorModelSlotCount[];`, so cc1 materialises the address and
-// derives the table with addiu s2,v0,-128); what still differs there is only the blez delay slot
-// (retail andi a0,s1,0xFFFF, ours addiu s2,v0,-128) and the address register name (v1/v0).
-// Do not spend more rounds on item 1 of this note - it is closed. The 3-insn / 12-byte deficit is
-// exactly the four t[1]/t[2] delta blocks (item 1 below), i.e. the delta load not reaching the
-// lw $a0,g_FieldActors load-delay slot; the 0x30-vs-0x40 frame is retail having 0x30 bytes of
-// locals this body does not need. Permuter: 3 runs on the 85.58 body (all PERMUTER_BETTER).
-// Round 558 screen (90.44 body): cdk 90.50 (best), gcc-2.6.0 76.86, cdk -G0 75.60 - the 3-instruction / 12-byte deficit above is preset-independent.
-// ROUND 5xx: re-measured the live body at 90.44% / 604 bytes / 151 insns (retail 592 / 148) - unchanged,
-// so this park is still the best. Two more spellings measured dead on it, byte-identical:
-// an empty do { } while (0); BETWEEN the three updates (loop-optimised away before the
-// scheduler ever sees it) and the delta read with the volatile cast dropped
-// (*(s32*)(pShake - 0x12) instead of *(volatile s32*)), so volatility is not the tie.
-// The four t[1]/t[2] blocks are now READ OFF cc1's own .s instead of guessed: the two t[0]
-// blocks match because the preceding branch starts a new EBB there, so sched2 slots the
-// delta load straight into the lw $4,%lo(g_FieldActors) load delay
-// (lw $4,g_FieldActors / lw $3,-22($6) / addu / lw $2,32($4) / #nop / addu / sw = retail).
-// In t[1]/t[2] the same update is a continuation of the block that ends with the previous
-// sw, and 2.7.2's scheduler compares memory refs with no alias information
-// (true_dependence takes no alias set), so the delta load cannot be scheduled above that
-// store and stays after the field load, one slot too late:
-// lw $4,g_FieldActors / #nop / addu / lw $2,36($4) / lw $3,-18($6) / #nop / addu / sw
-// = 9 insns against retail's 8, i.e. exactly the 4 instructions / 12 bytes that separate
-// 604 from 592. It is a scheduler tie, not a spelling: a separate delta local in RTL
-// position (after the store, before the t[1] lui) measured 612/153 in ROUND 505 above,
-// because sched2 keeps it there instead of sinking the two slots retail has it in.
-// ROUND 632: item 2 (the frame) is CLOSED, and it was the dead-array lever. An unreferenced
-// `u_long unusedFrame[4];` declared FIRST gets a stack slot at expand time and nothing else,
-// so the frame goes 0x30 -> retail's 0x40 with all four saves on retail's offsets
-// (0x30/0x34/0x38/0x3C): 73 -> 53 differing lines and 90.44 -> 90.51% at the same 604 bytes /
-// 151 insns. Every epilogue line now matches. That lever also explains the old 'retail has 16
-// bytes of locals this body does not need' reading: the original had a 16-byte addressable
-// local (an array or aggregate) whose uses the optimiser deleted, not a different live set.
-// What is left is unchanged and is NOT the frame: the four t[1]/t[2] delta blocks (+4 insns),
-// the pShake materialisation sitting above the loop-entry branch instead of below it (moving
-// `pShake = &g_FieldScreenShakeMode;` inside the loop body measured 616 bytes / 154 insns /
-// 90.26 - loop.c does not hoist it back to retail's slot), and two register/delay-slot ties in
-// the anim loop and the player block.
-// PARKED 90.51% (604 bytes against retail's 592, 151 vs 148 insns).
-// ROUND 660: re-unparked and re-measured 90.51% / 604 bytes / 151 insns, unchanged, so this
-// park is still the best. Three more delta-block spellings measured dead on it, all of them
-// trying to get the t[1]/t[2] delta load ABOVE the previous update's `sw` in RTL order (retail's
-// pre-sched2 order must have it there, because sched2 will not cross the store): the three deltas
-// loaded into three separate locals BEFORE the group (82.74% / 612 bytes / 153 insns), three
-// separate locals interleaved one-per-update (83.05% / 612 / 153), and the update written
-// `t[n] = *(volatile s32*)(pShake - K) + t[n]` so expand emits the delta load first (77.82% /
-// 652 / 163 - gcc then also re-forms the actor pointer per block). All three float the loads to
-// the top of the group and buy nothing, so the tie is real: with the delta load in source order
-// after the field load, retail's exact 8-insn block is out of reach.
-// ROUND 666: dropped the pointer local and wrote the deltas as `*(volatile s32*)((u8*)&g_FieldScreenShakeMode - K)`
-// with `(g_FieldScreenShakeMode & 0x7F)` for the tests: 88.00% / 600 bytes / 150 insns. It proves the
-// shape is forced: (a) gcc never CSEs `&sym - K` into one base, so each of the six delta loads carries
-// its own lui/addiu (retail's shared `-0x16(a2)` needs the pointer local); (b) a NON-volatile mode read is
-// hoisted out of the loop as `lbu`+`andi` into a callee-saved register, so the volatile anchor is
-// mandatory too; (c) with the full two-insn address the volatile delta load DOES land in the
-// `lw a0,%lo(g_FieldActors)` delay slot in all six blocks - reorg cannot move a volatile load into a
-// slot, so retail's placement came from sched2 and the remaining tie is sched2's, not the spelling's.
-// ROUND 674 (re-measured, unchanged): 90.51% / 604 bytes / 151 insns against retail 592 / 148; the whole deficit is four hazard nops.
-// ROUND 674 NEW MEASUREMENT, closing the 'delta load first' family for good: the delta read hoisted into a
-// shared s32 nDelta one statement before each update (both groups) measures 83.05 / 612 / 153 - the SAME
-// number the note above records, and it shows WHY: the load lands early (retail's slot) but the allocator
-// then hands the delta $a0 and the element $v1, so the block reads 'addu v1,a1,v1 / lw v0,F(a1+v1) /
-// addu v0,v0,a0' against retail's element-in-$a0. So the two families are exclusive: retail's REGISTER
-// assignment comes from the delta load being emitted AFTER the field load (this body), and retail's
-// POSITION comes from it being emitted BEFORE the addu. Nothing in the source has both.
-// The four bad blocks are all mid-block, and retail's six blocks are UNIFORM ([lw a0,%lo(g_FieldActors)]
-// [lw v1,-K(a2)][addu a0,a1,a0][lw v0,F(a0)][nop][addu][sw]), i.e. in retail that order is EXPAND order,
-// not sched2's: this body's t[0] blocks (which start a new EBB after beqz/bnez) come out in exactly that
-// shape, so sched2 reproduces retail whenever the load is hoistable, and the four mid-block ones cannot be
-// because the previous update's 'sw' pins them. reorg cannot fill a load delay slot with a volatile load,
-// and a 2-insn address is required for it to be hoistable at all (round 666, 88.00 / 600 / 150).
-// NOT RUN: the permuter. This unit still cannot be permuted (the file-scope
-// 'extern s32 g_FieldNumActorsWords[] __asm__("g_FieldNumActors");' that func_800A3C8C needs makes the
-// permuter's parser fail with 'conversion to non-scalar type requested' - permute.sh --minutes 0 reproduces
-// it), so the 99%-and-better permuter rule cannot be exercised here at all. Presets: cdk 90.50 (best),
-// 2.6.0 76.86, cdk -G0 75.60 - all below this body, so not a preset question either.
-// ROUND 694 (re-measured after re-unparking, unchanged): 90.51% / 604 bytes / 151 insns, retail 592 / 148.
-// The whole deficit is the four t[1]/t[2] delta blocks: one hazard nop each, the delta load landing three slots
-// after the lw $a0,g_FieldActors it should fill the delay slot of. 2.7.2 sched2 will not hoist it above the
-// previous block's sw (true_dependence takes no alias set), and expand emits the lhs address before an
-// rhs operand, so the earlier-load family always also flips the element register out of $a0 (measured 82.74 /
-// 83.05 / 612-616 bytes above). Tie is closed; do not re-open without a new idea about expand order.
-// NEW FACT this round, names only (neither spelling can match, both were measured or are forced):
-// - the s16 table retail derives as (g_FieldActorModelSlotCount - 0x80) IS the named global
-//   g_FieldModelAnimationIds (0x800B21E4), and the shake deltas ARE g_FieldScreenShakeOffsetX/Y/Z
-//   (0x800B21BC/C0/C4) = exactly -0x16/-0x12/-0xE from %lo(g_FieldScreenShakeMode). Retail materialises ONE
-//   symbol address per pair and reaches count and table (or mode and deltas) through it, so writing the two
-//   named globals separately emits a second lui/addiu and cannot match: the pointer-arithmetic forms in this
-//   body are forced, not lazy, and are what the original compiled.
-// - the anim preheader's remaining tie is only the blez delay slot (retail andi a0,s1,0xFFFF, ours
-//   addiu s2,v0,-128) plus the player-block register names; both are reorg/allocator ties at equal insn count.
-// ROUND 716 (re-measured after unparking): 90.51% / 604 bytes / 151 insns against retail 592 / 148,
-// 53 differing lines - exactly the body the round-694 note left, so the tie below still stands.
-// NEW MEASUREMENT - the load-bearing part of the parked body is the STATEMENT BOUNDARY, not the
-// `do { X; } while (0)` wrapper: the same six updates written as plain statements with nothing between
-// them measure 76.66% / 572 bytes / 143 insns, because gcc then CSEs the per-statement reload of
-// g_FieldActors and retail's six `lw a0,0(a0)` disappear (retail reloads the base once per update: the
-// store through the pointer may alias the pointer global itself). One empty `do { } while (0);` between
-// every pair of updates restores 90.51 / 604 / 151 BYTE-IDENTICALLY, and a wrapper plus an empty barrier
-// together are identical again, so one barrier per boundary is all the work and this body keeps the plain
-// statements instead of the six wrappers (`[do X while 0]` is worth 0.00% here, the barrier is everything).
-// The empty-barrier spelling was tried on purpose to let sched2 hoist the mid-block delta load into the
-// `lw a0,0(a0)` delay slot (levers round 647 pinned this file's CLUT arms with exactly this idiom): it does
-// not - the barrier restores only the reload/CSE boundary, and within the resulting region the delta load is
-// still emitted after the field load, so the four t[1]/t[2] blocks keep their extra hazard nop (+4 insns,
-// -1 for the preheader nop = the +3 deficit). Levers consulted: round 647/604 barrier idiom, round 677
-// allocno live-length enumeration (two values only, not applicable), round 692 barrier-breaks-hoist (the
-// opposite direction, not applicable). Presets unchanged from round 694 (cdk 90.50, 2.6.0 76.86, cdk -G0
-// 75.60) and the permuter still cannot read this file (file-scope `__asm__` label alias in func_800A3C8C).
-// ROUND 736: re-unparked and re-measured 90.51% / 604 bytes / 151 insns (retail 592 / 148), unchanged.
-// ONE NEW measurement, the last shape rounds 505/660/716 had not covered: the round-665 volatile-load lever
-// (read the delta as the LAST statement of the previous region, arithmetic inside the following barrier:
-// `t[n] += *(volatile s32*)(pShake - K); nDelta = *(volatile s32*)(pShake - K2); do { } while (0);
-//  t[n+1] += nDelta; ...`) is WORSE - 85.75% / 604 bytes / 151 insns, 101 differing lines. With the read
-// in the earlier region sched2 keeps it there (it cannot be pulled back across the region edge), so the four
-// mid-block blocks put the delta load one slot EARLY instead of one late, and the two t[0] blocks lose their
-// verbatim shape. So the barrier does not make t[1]/t[2] a new scheduling region (round 716's finding) and
-// moving the read does not either: the residual needs the delta load BETWEEN `lw a0,%lo(g_FieldActors)` and
-// the `addu`, which is expand order, not scheduling. Tie stays closed.
-// ROUND 774 (re-park, re-measured): 90.51% / 604 bytes / 151 insns, retail 592 / 148 - unchanged from 716.
-// TWO NEW MEASUREMENTS, both on the barrier body, both recorded so the next lane does not repeat them:
-// (1) the six delta loads are NOT pinned by their volatile qualifier: rewriting them as plain
-//     '*(s32*)(pShake - K)' through the volatile u_char* pointer compiles BYTE-IDENTICALLY (90.51 / 604 / 151),
-//     so 'reorg will not fill a load-delay slot with a volatile load' is not the cause.
-// (2) the empty 'do { } while (0)' barrier is load-bearing for INSTRUCTION COUNT, not just for CSE: all six
-//     barriers removed is 83.30% / 588 bytes / 147 insns, and removing only the two after t[1] is
-//     85.77% / 580 / 145 - i.e. the barriers are worth six instructions of redundant volatile-global reloads.
-//     Moving each barrier from after its statement to before it measures 90.51 / 604 / 151 again, so only the
-//     NUMBER of boundaries matters, not their side. (The round-716 note's 'plain statements 76.66 / 572 / 143'
-//     reading is stale: g_FieldActors is 'FieldActor* volatile' in include/field/actor.h, so the per-statement
-//     reload is the volatile qualifier's, and the barriers' job is a different one.)
-// New raw-asm fact: cc1's own .s marks the 'lw $4,g_FieldActors' with '#.set volatile', and every one of the
-// six retail blocks puts the delta load in the load-delay placeholder directly after that volatile load, while
-// our cc1 emits the delta load after the field load in the four mid-block cases only (block 1 of each body is
-// already right) - so it is cc1's order in those four, not gas reorg, that has to change, and no spelling or
-// barrier placement measured here does. Cause stands as expand/scheduling region order. Tie stays closed.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", func_800A24C4);
-#else
+// Each model slot's animation id, then the slot count
+typedef struct {
+    s16 animationIds[0x40]; // 0x0
+    s32 slotCount;          // 0x80
+} FieldModelSlots;
+
+// The screen shake's current offset and its mode
+typedef struct {
+    VECTOR offset; // 0x0
+    u8 pad10[6];   // 0x10
+    u8 mode;       // 0x16
+} FieldScreenShake;
+
+// The actor array pointer as a struct member: a store through an actor may then
+// change it, so it is reloaded for every statement
+typedef struct {
+    FieldActor* actors;
+} FieldActorList;
+
+extern FieldModelSlots g_FieldModelSlots __asm__("g_FieldModelAnimationIds");
+extern FieldScreenShake g_FieldScreenShake __asm__("g_FieldScreenShakeOffsetX");
+
+#define FIELD_ACTORS (((FieldActorList*)&g_FieldActors)->actors)
+#define FIELD_SCREEN_SHAKE_MODE_MASK 0x7F
+
+// Restore the models' animations on return to the field, then apply the screen
+// shake to the actors the scripts are not moving
 void func_800A24C4(void) {
-    u_long unusedFrame[4];
     int i;
     ActorData* pActorData;
-    s32* pCount;
-    s16* pAnimTable;
-    volatile u_char* pShake;
+    VECTOR unused; // the original frame has 16 bytes nothing touches
 
     if (!g_GamePartySkinsInitialized) {
         return;
@@ -664,44 +483,34 @@ void func_800A24C4(void) {
     FieldScriptRunFirstActorRoutine(2);
     func_800AD898();
 
-    pCount = g_FieldActorModelSlotCount;
-    pAnimTable = (s16*)pCount - 0x40;
-    for (i = 0; i < ((s32*)((u8*)pAnimTable + 0x80))[0]; i++) {
-        LibGearSetModelAnimation(i, 0, pAnimTable[i]);
+    for (i = 0; i < g_FieldModelSlots.slotCount; i++) {
+        LibGearSetModelAnimation(i, 0, g_FieldModelSlots.animationIds[i]);
     }
 
-    pActorData = g_FieldActors[g_PlayerActorIndex].pActorData;
-    if (pActorData->canInteract != 0xFF) {
+    pActorData = FIELD_ACTORS[g_PlayerActorIndex].pActorData;
+    i = pActorData->canInteract;
+    if (i != 0xFF) {
         pActorData->position.vy -= 8;
     }
 
-    // The shake deltas sit at -0x16..-0xE from the mode byte
-    pShake = &g_FieldScreenShakeMode;
     for (i = 0; i < g_FieldNumActors; i++) {
         if (i < g_FieldActiveActorCount) {
-            if (g_FieldActors[i].pActorData->flags12C_0) {
+            if (FIELD_ACTORS[i].pActorData->flags12C_0) {
                 continue;
             }
-        } else {
-            if ((pShake[0] & 0x7F) == 0) {
-                g_FieldActors[i].transformMatrix.t[0] += *(s32*)(pShake - 0x16);
-                do { } while (0);
-                g_FieldActors[i].transformMatrix.t[1] += *(s32*)(pShake - 0x12);
-                do { } while (0);
-                g_FieldActors[i].transformMatrix.t[2] += *(s32*)(pShake - 0xE);
-            }
+        } else if ((g_FieldScreenShake.mode & FIELD_SCREEN_SHAKE_MODE_MASK) == 0) {
+            FIELD_ACTORS[i].transformMatrix.t[0] += g_FieldScreenShake.offset.vx;
+            FIELD_ACTORS[i].transformMatrix.t[1] += g_FieldScreenShake.offset.vy;
+            FIELD_ACTORS[i].transformMatrix.t[2] += g_FieldScreenShake.offset.vz;
         }
 
-        if ((pShake[0] & 0x7F) == 1) {
-            g_FieldActors[i].transformMatrix.t[0] += *(s32*)(pShake - 0x16);
-            do { } while (0);
-            g_FieldActors[i].transformMatrix.t[1] += *(s32*)(pShake - 0x12);
-            do { } while (0);
-            g_FieldActors[i].transformMatrix.t[2] += *(s32*)(pShake - 0xE);
+        if ((g_FieldScreenShake.mode & FIELD_SCREEN_SHAKE_MODE_MASK) == 1) {
+            FIELD_ACTORS[i].transformMatrix.t[0] += g_FieldScreenShake.offset.vx;
+            FIELD_ACTORS[i].transformMatrix.t[1] += g_FieldScreenShake.offset.vy;
+            FIELD_ACTORS[i].transformMatrix.t[2] += g_FieldScreenShake.offset.vz;
         }
     }
 }
-#endif
 
 
 
