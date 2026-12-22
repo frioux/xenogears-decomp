@@ -58,8 +58,8 @@ put the stub mid-line).
   99.5%+; nearly every one of those names a register-allocation residual.
 - **250 were never written** (299 KB): 71 tiny SDK/handwritten ones, 98 of 350+
   instructions (11 above 1,000).
-- **About 150 can never be C** (handwritten marker, the finished psyq dirs and
-  `system/model`, stack switches). The realistic ceiling is ~607 more matches.
+- **`config/not_c.tsv` lists what can never be C.** splat's `Handwritten function`
+  marker is not on that list: it only means the function uses the GTE.
 - The rate fell from 3.5 matches/hour (rounds 200-250) to 2.0 (350-387). Three measured
   causes, and this file is organised around removing them:
   1. **Lanes sat idle ~40% of every round** and target picking cost a median 4.4 minutes
@@ -120,7 +120,7 @@ One worker = one clone = **one `.c` file**. A round is one long rolling launch.
   350+, one function, 60 minutes, phased) and `redo` (parks under 80 and stubs with only
   a note: re-measured, then rewritten from an m2c draft with the old body as a
   reference). It
-  applies the exclusions (handwritten, finished dirs, stack switch, BLOCKED padding,
+  applies the exclusions (`config/not_c.tsv`, finished dirs, stack switch, BLOCKED padding,
   jump tables in units that do not own them, 12-round cooldown, three strikes per class).
   If you believe it picked wrongly, fix `next_round.py` and say so in the tracker row;
   do not hand-edit one round's list.

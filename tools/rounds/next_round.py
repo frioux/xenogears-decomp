@@ -19,7 +19,7 @@ subagent({workflow: "tools/rounds/brief.js", async: true, args: ...}). One lane 
   7 redo      parks under 80% (or with no percentage) and noted stubs: re-measure, then rewrite
               from m2c_draft.sh; 2-4 per 30-minute lane under 350 instructions, else one per 60
 
-Never emitted: handwritten, finished units (slus_006.64/system/model, psyq libgte*/libapi*/libcard*),
+Never emitted: config/not_c.tsv (handwritten, sdk, padding), finished units (slus_006.64/system/model, psyq libgte*/libapi*/libcard*),
 slus_006.64/system/menu func_8001C76C, stack-switch stubs, convertible.py `insn after .size`
 walls, jump tables in units that do not own them, <15-insn literal-address data words, and
 atfree stubs of non-cdk-G0 units (except park100 and twin lanes).
@@ -40,6 +40,7 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "tools", "scripts"))
+import not_c  # noqa: E402
 import twin_for  # noqa: E402
 
 # Round 535: the park class fell to 23 eligible entries of 281 while rounds 530-534
@@ -187,18 +188,21 @@ def closed_set():
 
 
 CLOSED = None
+NOT_C = None
 
 
 def stub_reason(path, binary, unit):
     """Why a stub .s must never be briefed, or None."""
-    global CLOSED
+    global CLOSED, NOT_C
     if CLOSED is None:
         CLOSED = closed_set()
+        NOT_C = not_c.load()
     if (unit, os.path.basename(path)[:-2]) in CLOSED:
         return "family-closed"
     text = open(path, errors="replace").read()
-    if "Handwritten function" in text:
-        return "handwritten"
+    reason = NOT_C.get((unit, os.path.basename(path)[:-2]))
+    if reason:
+        return reason
     if re.search(r"\b(sw|sd)\s+\$sp\b", text):
         return "stack-switch"
     body = text.splitlines()

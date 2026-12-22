@@ -49,6 +49,9 @@ make progress          # render build/progress-site/index.html locally
 make progress-publish  # render with history and push to the gh-pages branch
 ```
 
+The site gives two figures: matched over all code, and matched over decompilable
+code, which leaves out the functions listed in `config/not_c.tsv`.
+
 The report comes from `objdiff`; the page shows overall, per-binary, per-unit and
 per-function match state plus a history chart.
 
