@@ -34,7 +34,9 @@ void SystemSelectionSort(u8* pData, s32 nCount, s32 nSize, ArchiveCompareFn pCom
 }
 #endif
 
-// Hand-written assembly: the address of the stored word is built in $t0.
+// Hand-written assembly: the address of the stored word is built in $t0. A plain store
+// folds the address into `sw`; a store through a volatile pointer gives retail's five
+// instructions, but with the address in $v0 under every local cc1 and -O level.
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive_b", BattlingSetMainTaskIndex);
 
 // Hand-written: `j FontPrintf` / `nop`, a tail call that no gcc 2.x MIPS port emits.

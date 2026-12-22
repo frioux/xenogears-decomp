@@ -776,7 +776,9 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", BattleBlurImage);
 /* Hand-written assembly: hand-scheduled GTE loads and MVMVAs, temps $t1-$t6 with $v0/$v1 free. */
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", BattleScaleMatrixColumns);
 
-/* Hand-written assembly: a leaf whose word-copy loop runs through $t0 with $v0 free. */
+/* Hand-written assembly: plain C (`do { w = *pSrc++; *pDst++ = w; } while (pSrc != pEnd);`)
+   gives the same eight instructions with the word in $v0. Retail has it in $t0, which no
+   local cc1 (gcc 2.6.0 to 2.8.0, -O0 to -O3) takes in a leaf while $v0 is free. */
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", BattleCopyWords);
 
 void BattleEffectInitContext(void) {
