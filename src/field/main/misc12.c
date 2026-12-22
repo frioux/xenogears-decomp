@@ -306,12 +306,12 @@ void FieldScriptVMWaitWhileSceneFlagSet2(void) {
 }
 
 void FieldScriptSetAutoRotateDirections(void) {
-    g_Scene.dollySet = FieldScriptVMGetArgument(1);
+    g_Scene.autoRotateDirections = FieldScriptVMGetArgument(1);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
 void FieldScriptSetBlockedDirections(void) {
-    g_Scene.dollyStop = FieldScriptVMGetArgument(1);
+    g_Scene.blockedDirections = FieldScriptVMGetArgument(1);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 

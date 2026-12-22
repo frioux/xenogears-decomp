@@ -1070,21 +1070,21 @@ void FieldScriptVMHandlerStopTimer(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
-void FieldScriptVMHandlerSetActorHideMode1(void) {
-    g_FieldScriptVMCurActor->flags12C_0 = 0x1;
-    g_FieldScriptVMCurActor->hideModeParam = FieldScriptVMGetArgument(1);
+void FieldScriptVMHandlerSetActorModelRotationX(void) {
+    g_FieldScriptVMCurActor->extraRotationAxis = 0x1;
+    g_FieldScriptVMCurActor->extraRotationAngle = FieldScriptVMGetArgument(1);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
-void FieldScriptVMHandlerSetActorHideMode2(void) {
-    g_FieldScriptVMCurActor->flags12C_0 = 0x2;
-    g_FieldScriptVMCurActor->hideModeParam = FieldScriptVMGetArgument(1);
+void FieldScriptVMHandlerSetActorModelRotationY(void) {
+    g_FieldScriptVMCurActor->extraRotationAxis = 0x2;
+    g_FieldScriptVMCurActor->extraRotationAngle = FieldScriptVMGetArgument(1);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
-void FieldScriptVMHandlerSetActorHideMode3(void) {
-    g_FieldScriptVMCurActor->flags12C_0 = 0x3;
-    g_FieldScriptVMCurActor->hideModeParam = FieldScriptVMGetArgument(1);
+void FieldScriptVMHandlerSetActorModelRotationZ(void) {
+    g_FieldScriptVMCurActor->extraRotationAxis = 0x3;
+    g_FieldScriptVMCurActor->extraRotationAngle = FieldScriptVMGetArgument(1);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 

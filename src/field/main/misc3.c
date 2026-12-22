@@ -346,9 +346,9 @@ void FieldResetState(void) {
     g_FieldButtonsPressedOnce = 0;
     g_FieldP2ButtonsPressedOnce = 0;
     g_FieldScriptSoundEffectBank = 5;
-    g_FieldCurrentModelAnimationId = 3;
+    g_FieldJumpButtonAnimationId = 3;
     g_FieldGearObjectCapacity = 0x40;
-    g_FieldPlayerWalkmeshMaterialOverride = 0xFF;
+    g_FieldGearToggleBlockedOverride = 0xFF;
     g_FieldStream.id = 0xFF;
     g_FieldScreenScrollY = 0;
     g_FieldScreenScrollX = 0;
@@ -413,8 +413,8 @@ void FieldResetState(void) {
     g_FieldParticleCurActor = 0;
     g_FieldJumpStandStillFrames = 0;
     g_FieldPlayerActorIndex16 = 0;
-    g_Unknown_800B2344 = 0;
-    g_FieldState.talkRepeatTimer = 0;
+    g_FieldJumpButtonActionMode = 0;
+    g_FieldState.jumpButtonCooldownTimer = 0;
     g_FieldWalkAbortCount = 0;
     g_FieldPlayerActorPartySlot = 0;
     g_FieldWdsSoundEffectBankIndex = 0;
@@ -436,13 +436,13 @@ void FieldResetState(void) {
     rotation.vz = 0;
     RotMatrix(&rotation, &g_FieldModelScreenMatrix);
 
-    for (i = 0; i < FIELD_MOTION_SLOT_COUNT; i++) {
-        g_FieldMotionSlotActorIds[i] = -1;
+    for (i = 0; i < FIELD_DISTANCE_LIGHT_COUNT; i++) {
+        g_FieldDistanceLightActorIds[i] = -1;
     }
 
     g_CamInterpolationRate = 0x1000;
     g_FieldFadedOut = 1;
-    g_FieldScriptRenderContextIndex = 0x720;
+    g_FieldScriptOtIndex = 0x720;
 
     g_FieldRotationVectorPair[0].z = 0x100;
     g_FieldRotationVectorPair[0].y = 0x100;
@@ -450,7 +450,7 @@ void FieldResetState(void) {
     g_FieldRotationVectorPair[1].z = 0x200;
     g_FieldRotationVectorPair[1].y = 0x200;
     g_FieldRotationVectorPair[1].x = 0x200;
-    g_FieldActorUpdateAngle = 0x80;
+    g_FieldGearUpdateAngle = 0x80;
     g_FieldPartyModelLoadState = 0xFF;
     g_FieldPolarVectorScale = 0x1000;
     g_FieldRotationVector.vx = 0;

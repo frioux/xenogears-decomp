@@ -54,15 +54,15 @@
 // The scratchpad is 1 KB at the top of RAM. FieldAllocScratchpad addresses it in words
 #define FIELD_SCRATCHPAD_BASE 0x1F800000
 
-// g_FieldPlayerWalkmeshMaterialOverride value that leaves the computed material alone
-#define FIELD_WALKMESH_MATERIAL_OVERRIDE_NONE 0xFF
+// g_FieldGearToggleBlockedOverride value that leaves the computed material alone
+#define FIELD_GEAR_TOGGLE_OVERRIDE_NONE 0xFF
 
 // FieldInitShadowQuad spreads its four vertices this far from the actor's origin
 #define FIELD_SHADOW_QUAD_HALF_SIZE 24
 
 // FieldInitCompassQuad reads textures from six parallel short tables: the four
 // GetTPage parameters then the two GetClut ones
-#define FIELD_TABLE_QUAD_TEX_PARAM_COUNT 6
+#define FIELD_COMPASS_QUAD_TEX_PARAM_COUNT 6
 
 extern int FieldUpdateWdsAndAudioLoad(s32 arg0);
 extern s32 g_GameWdsBankLoadState;
@@ -111,7 +111,7 @@ void FieldBrightenVramCluts(void) {
     int i;
     u_int* pImage;
 
-    if (g_Unknown_800B2344 != 0) {
+    if (g_FieldJumpButtonActionMode != 0) {
         g_FieldRenderContexts[0].drawEnvs[0].dtd = 0;
         g_FieldRenderContexts[1].drawEnvs[0].dtd = 0;
         pImage = HeapAlloc(FIELD_SCREEN_STRIP_SIZE, 0x0);
@@ -556,8 +556,8 @@ void FieldUpdateGearToggleBlocked(void) {
     } else {
         g_FieldPlayerWalkmeshMaterial = 1;
     }
-    if (g_FieldPlayerWalkmeshMaterialOverride != FIELD_WALKMESH_MATERIAL_OVERRIDE_NONE) {
-        g_FieldPlayerWalkmeshMaterial = g_FieldPlayerWalkmeshMaterialOverride;
+    if (g_FieldGearToggleBlockedOverride != FIELD_GEAR_TOGGLE_OVERRIDE_NONE) {
+        g_FieldPlayerWalkmeshMaterial = g_FieldGearToggleBlockedOverride;
     }
 }
 
@@ -949,13 +949,13 @@ void FieldInitCompassShadowQuads(void) {
     }
 }
 
-extern SVec4 g_FieldTableQuadVertexXs[]; // X0 -> X3 positions
-extern SVec4 g_FieldTableQuadVertexZs[]; // Y0 -> Y3 positions
-extern SVec4 g_FieldTableQuadTextureUs[]; // U0 -> U3s
-extern SVec4 g_FieldTableQuadTextureVs[]; // V0 -> V3s
+extern SVec4 g_FieldCompassQuadVertexXs[]; // X0 -> X3 positions
+extern SVec4 g_FieldCompassQuadVertexZs[]; // Y0 -> Y3 positions
+extern SVec4 g_FieldCompassQuadTextureUs[]; // U0 -> U3s
+extern SVec4 g_FieldCompassQuadTextureVs[]; // V0 -> V3s
 
 // Texture / Clut stuff
-extern short g_FieldTableQuadTexParams[];
+extern short g_FieldCompassQuadTexParams[];
 extern short D_800ADE02[];
 extern short D_800ADE04[];
 extern short D_800ADE06[];
@@ -971,29 +971,29 @@ void FieldInitCompassQuad(Quad* pPart, int x, int y, int tex) {
     pNextPoly = &pPart->polys[1]; 
     SetPolyFT4(&pPart->polys[0]);
     
-    nIndexTex = tex * FIELD_TABLE_QUAD_TEX_PARAM_COUNT,
+    nIndexTex = tex * FIELD_COMPASS_QUAD_TEX_PARAM_COUNT,
 
     // Set Position 0, 1, 2, and 3
-    pPart->vertices[0].vx = g_FieldTableQuadVertexXs[x].x;
+    pPart->vertices[0].vx = g_FieldCompassQuadVertexXs[x].x;
     pPart->vertices[0].vy = 0x0;
-    pPart->vertices[0].vz = g_FieldTableQuadVertexZs[y].x;
+    pPart->vertices[0].vz = g_FieldCompassQuadVertexZs[y].x;
 
-    pPart->vertices[1].vx = g_FieldTableQuadVertexXs[x].y;
+    pPart->vertices[1].vx = g_FieldCompassQuadVertexXs[x].y;
     pPart->vertices[1].vy = 0;
-    pPart->vertices[1].vz = g_FieldTableQuadVertexZs[y].y;
+    pPart->vertices[1].vz = g_FieldCompassQuadVertexZs[y].y;
 
-    pPart->vertices[2].vx = g_FieldTableQuadVertexXs[x].z;
+    pPart->vertices[2].vx = g_FieldCompassQuadVertexXs[x].z;
     pPart->vertices[2].vy = 0;
-    pPart->vertices[2].vz = g_FieldTableQuadVertexZs[y].z;
+    pPart->vertices[2].vz = g_FieldCompassQuadVertexZs[y].z;
 
-    pPart->vertices[3].vx = g_FieldTableQuadVertexXs[x].w;
+    pPart->vertices[3].vx = g_FieldCompassQuadVertexXs[x].w;
     pPart->vertices[3].vy = 0;
-    pPart->vertices[3].vz = g_FieldTableQuadVertexZs[y].w;
+    pPart->vertices[3].vz = g_FieldCompassQuadVertexZs[y].w;
     
     setRGB0(&pPart->polys[0], 0x80, 0x80, 0x80);
     
     pPart->polys[0].tpage = GetTPage(
-        g_FieldTableQuadTexParams[nIndexTex], 
+        g_FieldCompassQuadTexParams[nIndexTex], 
         D_800ADE02[nIndexTex], 
         D_800ADE04[nIndexTex], 
         D_800ADE06[nIndexTex]
@@ -1002,10 +1002,10 @@ void FieldInitCompassQuad(Quad* pPart, int x, int y, int tex) {
     pPart->polys[0].clut = GetClut(D_800ADE08[nIndexTex], D_800ADE0A[nIndexTex]);
     
     FieldClampPolyFT4UVs(&pPart->polys[0], 
-        g_FieldTableQuadTextureUs[x].x, g_FieldTableQuadTextureVs[y].x, 
-        g_FieldTableQuadTextureUs[x].y, g_FieldTableQuadTextureVs[y].y, 
-        g_FieldTableQuadTextureUs[x].z, g_FieldTableQuadTextureVs[y].z, 
-        g_FieldTableQuadTextureUs[x].w, g_FieldTableQuadTextureVs[y].w
+        g_FieldCompassQuadTextureUs[x].x, g_FieldCompassQuadTextureVs[y].x, 
+        g_FieldCompassQuadTextureUs[x].y, g_FieldCompassQuadTextureVs[y].y, 
+        g_FieldCompassQuadTextureUs[x].z, g_FieldCompassQuadTextureVs[y].z, 
+        g_FieldCompassQuadTextureUs[x].w, g_FieldCompassQuadTextureVs[y].w
     );
 
     *pNextPoly = pPart->polys[0];

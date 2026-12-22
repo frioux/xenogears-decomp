@@ -30,8 +30,8 @@ typedef struct {
     /* 0x54  */ SVECTOR sceneAngle;
     /* 0x5C  */ s32 sceneAngleStep; // 16.16 step added to sceneAngleCurrent per frame
     /* 0x60  */ s32 sceneAngleCurrent; // 16.16 sceneAngle.vy; sceneAngleYTarget is reached when it ends
-    /* 0x64  */ u_char dollySet;
-    /* 0x65  */ u_char dollyStop;
+    /* 0x64  */ u_char autoRotateDirections;
+    /* 0x65  */ u_char blockedDirections;
     /* 0x66  */ s16 sceneAngleFrames; // Scene angle interpolation frames left
     /* 0x68  */ u_int sceneScrZ;
     /* 0x6C  */ s16 sceneDIP;

@@ -48,23 +48,23 @@
 // Angles are a 4096-step turn counter; every sum of angles is wrapped back
 // into it
 
-// Particle primitive grid, one FIELD_PARTICLE_TILE_SIZE square tile per entry,
-// indexed i * FIELD_PARTICLE_GRID_COLUMNS + j
-#define FIELD_PARTICLE_GRID_ROWS 14
-#define FIELD_PARTICLE_GRID_COLUMNS 20
-#define FIELD_PARTICLE_TILE_SIZE 16
+// Particle primitive grid, one FIELD_SCREEN_TILE_SIZE square tile per entry,
+// indexed i * FIELD_SCREEN_TILE_COLUMNS + j
+#define FIELD_SCREEN_TILE_ROWS 14
+#define FIELD_SCREEN_TILE_COLUMNS 20
+#define FIELD_SCREEN_TILE_SIZE 16
 
 // Bytes from the first primitive of one render context's copy of the grid to
 // the first primitive of the next copy
-#define FIELD_PARTICLE_POLY_COPY_SIZE (FIELD_PARTICLE_GRID_ROWS * FIELD_PARTICLE_GRID_COLUMNS * sizeof(POLY_GT4))
+#define FIELD_SCREEN_TILE_POLY_COPY_SIZE (FIELD_SCREEN_TILE_ROWS * FIELD_SCREEN_TILE_COLUMNS * sizeof(POLY_GT4))
 
 // How much a particle corner's fade timer drops each frame it stays inside
 // g_FieldScreenTileFadeRadius of the screen centre
-#define FIELD_PARTICLE_CORNER_FADE_STEP 6
+#define FIELD_SCREEN_TILE_CORNER_FADE_STEP 6
 
 // How much g_FieldScreenTileFadeRadius grows per frame of the particle-fade
 // phase of the zoom fade effect
-#define FIELD_PARTICLE_FADE_DISTANCE_STEP 6
+#define FIELD_SCREEN_TILE_FADE_RADIUS_STEP 6
 
 // STP, the semi-transparency bit of two packed 16-bit texels
 #define FIELD_TEXEL_SEMITRANS_MASK 0x80008000
@@ -92,16 +92,16 @@
 
 // Archive entry holding the field's screen TIM, loaded into VRAM when the
 // streamed sequence starts
-#define FIELD_SCREEN_TIM_ARCHIVE_INDEX 0xA9
+#define FIELD_MOVIE_OVERLAY_ARCHIVE_INDEX 0xA9
 
 // Archive entry a party member's stream data sits at, above its skin id
 #define FIELD_PARTY_STREAM_ARCHIVE_OFFSET 5
 
 // Buffer StoreImage fills with the screen the streamed sequence is drawn over,
-// FIELD_SCREEN_IMAGE_WIDTH x FIELD_SCREEN_IMAGE_HEIGHT 16-bit texels
-#define FIELD_SCREEN_IMAGE_BUFFER_SIZE 0x18000
-#define FIELD_SCREEN_IMAGE_WIDTH 0xC0
-#define FIELD_SCREEN_IMAGE_HEIGHT 0x100
+// FIELD_MOVIE_OVERLAY_VRAM_WIDTH x FIELD_MOVIE_OVERLAY_VRAM_HEIGHT 16-bit texels
+#define FIELD_MOVIE_OVERLAY_BUFFER_SIZE 0x18000
+#define FIELD_MOVIE_OVERLAY_VRAM_WIDTH 0xC0
+#define FIELD_MOVIE_OVERLAY_VRAM_HEIGHT 0x100
 
 // Field modes the streamed sequence runs in: FIELD_MODE_PLAYBACK keeps the
 // stream frames coming, FIELD_MODE_STEP is the one that is stepped by hand
@@ -292,7 +292,7 @@ dispatch:
             FieldAddScreenTilePrims();
             FieldRenderWorldFrame();
             FieldTickSkipCounter();
-            g_FieldScreenTileFadeRadius += FIELD_PARTICLE_FADE_DISTANCE_STEP;
+            g_FieldScreenTileFadeRadius += FIELD_SCREEN_TILE_FADE_RADIUS_STEP;
         }
         DrawSync(0);
         FieldFreeScreenTiles();
@@ -743,7 +743,7 @@ void FieldFadeScreenTileCorner(POLY_GT4* pPoly, int nCorner, int nDistance, u_sh
         vecA.vy = nCenterY - pPoly->y0;
         Square0(&vecA, &vecB);
         if ((SquareRoot0(vecB.vx + vecB.vy) >> 1) < nDistance) {
-            *pTimer -= FIELD_PARTICLE_CORNER_FADE_STEP;
+            *pTimer -= FIELD_SCREEN_TILE_CORNER_FADE_STEP;
             if ((s_short)*pTimer < 0) {
                 *pTimer = 0;
             }
@@ -757,7 +757,7 @@ void FieldFadeScreenTileCorner(POLY_GT4* pPoly, int nCorner, int nDistance, u_sh
         vecA.vy = nCenterY - pPoly->y1;
         Square0(&vecA, &vecB);
         if ((SquareRoot0(vecB.vx + vecB.vy) >> 1) < nDistance) {
-            *pTimer -= FIELD_PARTICLE_CORNER_FADE_STEP;
+            *pTimer -= FIELD_SCREEN_TILE_CORNER_FADE_STEP;
             if ((s_short)*pTimer < 0) {
                 *pTimer = 0;
             }
@@ -771,7 +771,7 @@ void FieldFadeScreenTileCorner(POLY_GT4* pPoly, int nCorner, int nDistance, u_sh
         vecA.vy = nCenterY - pPoly->y2;
         Square0(&vecA, &vecB);
         if ((SquareRoot0(vecB.vx + vecB.vy) >> 1) < nDistance) {
-            *pTimer -= FIELD_PARTICLE_CORNER_FADE_STEP;
+            *pTimer -= FIELD_SCREEN_TILE_CORNER_FADE_STEP;
             if ((s_short)*pTimer < 0) {
                 *pTimer = 0;
             }
@@ -785,7 +785,7 @@ void FieldFadeScreenTileCorner(POLY_GT4* pPoly, int nCorner, int nDistance, u_sh
         vecA.vy = nCenterY - pPoly->y3;
         Square0(&vecA, &vecB);
         if ((SquareRoot0(vecB.vx + vecB.vy) >> 1) < nDistance) {
-            *pTimer -= FIELD_PARTICLE_CORNER_FADE_STEP;
+            *pTimer -= FIELD_SCREEN_TILE_CORNER_FADE_STEP;
             if ((s_short)*pTimer < 0) {
                 *pTimer = 0;
             }
@@ -807,7 +807,7 @@ typedef struct {
     /* 0x73F0 */ u_short cornerColor1[280];
     /* 0x7620 */ u_short cornerColor2[280];
     /* 0x7850 */ u_short cornerColor3[280];
-} FieldParticlePrimitiveSet; // Size: 0x7A80
+} FieldScreenTileSet; // Size: 0x7A80
 
 extern u_char D_800B1E24[];
 
@@ -816,15 +816,15 @@ void FieldAddScreenTilePrims(void) {
     int i;
     int j;
 
-    for (i = 0; i < FIELD_PARTICLE_GRID_ROWS; i++) {
-        for (j = 0; j < FIELD_PARTICLE_GRID_COLUMNS; j++) {
-            pPoly = (POLY_GT4*)((u_char*)g_FieldScreenTiles + g_FieldCurRenderContextIndex * FIELD_PARTICLE_POLY_COPY_SIZE) + (i * FIELD_PARTICLE_GRID_COLUMNS + j);
-            FieldFadeScreenTileCorner(pPoly, 0, g_FieldScreenTileFadeRadius, ((FieldParticlePrimitiveSet*)g_FieldScreenTiles)->cornerColor0 + (i * FIELD_PARTICLE_GRID_COLUMNS + j));
-            FieldFadeScreenTileCorner(pPoly, 1, g_FieldScreenTileFadeRadius, ((FieldParticlePrimitiveSet*)g_FieldScreenTiles)->cornerColor1 + (i * FIELD_PARTICLE_GRID_COLUMNS + j));
-            FieldFadeScreenTileCorner(pPoly, 2, g_FieldScreenTileFadeRadius, ((FieldParticlePrimitiveSet*)g_FieldScreenTiles)->cornerColor2 + (i * FIELD_PARTICLE_GRID_COLUMNS + j));
-            FieldFadeScreenTileCorner(pPoly, 3, g_FieldScreenTileFadeRadius, ((FieldParticlePrimitiveSet*)g_FieldScreenTiles)->cornerColor3 + (i * FIELD_PARTICLE_GRID_COLUMNS + j));
+    for (i = 0; i < FIELD_SCREEN_TILE_ROWS; i++) {
+        for (j = 0; j < FIELD_SCREEN_TILE_COLUMNS; j++) {
+            pPoly = (POLY_GT4*)((u_char*)g_FieldScreenTiles + g_FieldCurRenderContextIndex * FIELD_SCREEN_TILE_POLY_COPY_SIZE) + (i * FIELD_SCREEN_TILE_COLUMNS + j);
+            FieldFadeScreenTileCorner(pPoly, 0, g_FieldScreenTileFadeRadius, ((FieldScreenTileSet*)g_FieldScreenTiles)->cornerColor0 + (i * FIELD_SCREEN_TILE_COLUMNS + j));
+            FieldFadeScreenTileCorner(pPoly, 1, g_FieldScreenTileFadeRadius, ((FieldScreenTileSet*)g_FieldScreenTiles)->cornerColor1 + (i * FIELD_SCREEN_TILE_COLUMNS + j));
+            FieldFadeScreenTileCorner(pPoly, 2, g_FieldScreenTileFadeRadius, ((FieldScreenTileSet*)g_FieldScreenTiles)->cornerColor2 + (i * FIELD_SCREEN_TILE_COLUMNS + j));
+            FieldFadeScreenTileCorner(pPoly, 3, g_FieldScreenTileFadeRadius, ((FieldScreenTileSet*)g_FieldScreenTiles)->cornerColor3 + (i * FIELD_SCREEN_TILE_COLUMNS + j));
             addPrim(&g_FieldCurRenderContext->ot3[0],
-                (POLY_GT4*)((u_char*)g_FieldScreenTiles + g_FieldCurRenderContextIndex * FIELD_PARTICLE_POLY_COPY_SIZE) + (i * FIELD_PARTICLE_GRID_COLUMNS + j));
+                (POLY_GT4*)((u_char*)g_FieldScreenTiles + g_FieldCurRenderContextIndex * FIELD_SCREEN_TILE_POLY_COPY_SIZE) + (i * FIELD_SCREEN_TILE_COLUMNS + j));
         }
     }
     addPrim(&g_FieldCurRenderContext->ot3[0],
@@ -835,7 +835,7 @@ void FieldAddScreenTilePrims(void) {
 // Fills the 14 x 20 particle grid with 16x16 POLY_GT4 tiles in two copies (the
 // second at +0x38E0, the next frame's) and sets the four u_short attribute arrays.
 void FieldInitScreenTiles(void) {
-    FieldParticlePrimitiveSet* pPrims;
+    FieldScreenTileSet* pPrims;
     POLY_GT4* pPoly;
     POLY_GT4* pPolyNext;
     int i;
@@ -845,24 +845,24 @@ void FieldInitScreenTiles(void) {
     int nU1;
     int nX;
 
-    g_FieldScreenTiles = HeapAlloc(sizeof(FieldParticlePrimitiveSet), 0x1);
-    for (i = 0; i < FIELD_PARTICLE_GRID_ROWS; i++) {
-        for (j = 0; j < FIELD_PARTICLE_GRID_COLUMNS; j++) {
+    g_FieldScreenTiles = HeapAlloc(sizeof(FieldScreenTileSet), 0x1);
+    for (i = 0; i < FIELD_SCREEN_TILE_ROWS; i++) {
+        for (j = 0; j < FIELD_SCREEN_TILE_COLUMNS; j++) {
             pPrims = g_FieldScreenTiles;
-            nIndex = i * FIELD_PARTICLE_GRID_COLUMNS + j;
+            nIndex = i * FIELD_SCREEN_TILE_COLUMNS + j;
             pPoly = pPrims->polygons + nIndex;
-            pPolyNext = pPrims->polygons + FIELD_PARTICLE_GRID_ROWS * FIELD_PARTICLE_GRID_COLUMNS + nIndex;
+            pPolyNext = pPrims->polygons + FIELD_SCREEN_TILE_ROWS * FIELD_SCREEN_TILE_COLUMNS + nIndex;
             pPrims->cornerColor0[nIndex] = 0x80;
             pPrims->cornerColor1[nIndex] = 0x80;
             pPrims->cornerColor2[nIndex] = 0x80;
             pPrims->cornerColor3[nIndex] = 0x80;
             SetPolyGT4(pPoly);
 
-            nX = j * FIELD_PARTICLE_TILE_SIZE;
+            nX = j * FIELD_SCREEN_TILE_SIZE;
             pPoly->x0 = nX;
             pPoly->x2 = nX;
             nU = nX & 0x3F;
-            nU1 = nU + FIELD_PARTICLE_TILE_SIZE;
+            nU1 = nU + FIELD_SCREEN_TILE_SIZE;
             pPoly->r0 = 0x80;
             pPoly->g0 = 0x80;
             pPoly->b0 = 0x80;
@@ -875,20 +875,20 @@ void FieldInitScreenTiles(void) {
             pPoly->r3 = 0x80;
             pPoly->g3 = 0x80;
             pPoly->b3 = 0x80;
-            pPoly->y0 = i * FIELD_PARTICLE_TILE_SIZE;
-            pPoly->x1 = nX + FIELD_PARTICLE_TILE_SIZE;
-            pPoly->y1 = i * FIELD_PARTICLE_TILE_SIZE;
-            pPoly->y2 = i * FIELD_PARTICLE_TILE_SIZE + FIELD_PARTICLE_TILE_SIZE;
-            pPoly->x3 = nX + FIELD_PARTICLE_TILE_SIZE;
-            pPoly->y3 = i * FIELD_PARTICLE_TILE_SIZE + FIELD_PARTICLE_TILE_SIZE;
+            pPoly->y0 = i * FIELD_SCREEN_TILE_SIZE;
+            pPoly->x1 = nX + FIELD_SCREEN_TILE_SIZE;
+            pPoly->y1 = i * FIELD_SCREEN_TILE_SIZE;
+            pPoly->y2 = i * FIELD_SCREEN_TILE_SIZE + FIELD_SCREEN_TILE_SIZE;
+            pPoly->x3 = nX + FIELD_SCREEN_TILE_SIZE;
+            pPoly->y3 = i * FIELD_SCREEN_TILE_SIZE + FIELD_SCREEN_TILE_SIZE;
             pPoly->u0 = nU;
-            pPoly->v0 = i * FIELD_PARTICLE_TILE_SIZE;
+            pPoly->v0 = i * FIELD_SCREEN_TILE_SIZE;
             pPoly->u1 = nU1;
-            pPoly->v1 = i * FIELD_PARTICLE_TILE_SIZE;
+            pPoly->v1 = i * FIELD_SCREEN_TILE_SIZE;
             pPoly->u2 = nU;
-            pPoly->v2 = i * FIELD_PARTICLE_TILE_SIZE + FIELD_PARTICLE_TILE_SIZE;
+            pPoly->v2 = i * FIELD_SCREEN_TILE_SIZE + FIELD_SCREEN_TILE_SIZE;
             pPoly->u3 = nU1;
-            pPoly->v3 = i * FIELD_PARTICLE_TILE_SIZE + FIELD_PARTICLE_TILE_SIZE;
+            pPoly->v3 = i * FIELD_SCREEN_TILE_SIZE + FIELD_SCREEN_TILE_SIZE;
             nU1 = GetTPage(0x2, 0x1, j / 4 * 0x40 + 0x2C0, 0x100);
             pPoly->tpage = nU1;
             SetSemiTrans(pPoly, 0x1);
@@ -1290,8 +1290,8 @@ void FieldRunStreamedSequence(void) {
     g_FieldStreamStepRequests = 0;
     g_FieldStreamFramePending = 0;
     g_FieldFrameBufferIndex = 0;
-    pImage = HeapAlloc(ArchiveDecodeAlignedSize(FIELD_SCREEN_TIM_ARCHIVE_INDEX), 0);
-    ArchiveReadFileToBuffer(FIELD_SCREEN_TIM_ARCHIVE_INDEX, pImage, 0, 0x80);
+    pImage = HeapAlloc(ArchiveDecodeAlignedSize(FIELD_MOVIE_OVERLAY_ARCHIVE_INDEX), 0);
+    ArchiveReadFileToBuffer(FIELD_MOVIE_OVERLAY_ARCHIVE_INDEX, pImage, 0, 0x80);
     g_FieldStreamFramePosition = 0;
     g_FieldStreamTextSegmentActive = 0;
     FieldWaitForArchiveAndFrameSync();
@@ -1311,12 +1311,12 @@ void FieldRunStreamedSequence(void) {
     if (g_FieldMode != FIELD_MODE_STEP) {
         rect.x = SCREEN_WIDTH;
         rect.y = 0;
-        rect.w = FIELD_SCREEN_IMAGE_WIDTH;
-        rect.h = FIELD_SCREEN_IMAGE_HEIGHT;
+        rect.w = FIELD_MOVIE_OVERLAY_VRAM_WIDTH;
+        rect.h = FIELD_MOVIE_OVERLAY_VRAM_HEIGHT;
         LoadImage(&rect, pImage);
         DrawSync(0);
         HeapFree(pImage);
-        pImage = HeapAlloc(FIELD_SCREEN_IMAGE_BUFFER_SIZE, 0);
+        pImage = HeapAlloc(FIELD_MOVIE_OVERLAY_BUFFER_SIZE, 0);
         StoreImage(&rect, pImage);
     }
 
@@ -1325,7 +1325,7 @@ void FieldRunStreamedSequence(void) {
     if (nSuppressStateChange == 0) {
         nSize = (nStreamSize & 0xFFFFFF) + 0xFFE2CFF8;
         pStreamData = HeapAlloc(nSize, 1);
-        memcpy(pStreamData, pImage, ArchiveDecodeAlignedSize(FIELD_SCREEN_TIM_ARCHIVE_INDEX));
+        memcpy(pStreamData, pImage, ArchiveDecodeAlignedSize(FIELD_MOVIE_OVERLAY_ARCHIVE_INDEX));
     } else {
         pStreamData = HeapAlloc(8, 1);
     }

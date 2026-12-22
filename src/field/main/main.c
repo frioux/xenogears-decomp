@@ -244,7 +244,7 @@ void FieldUpdateFrame(void) {
 // Returns -1 while a WDS bank reload is pending with no screen strip conversion requested and the
 // player actor's script flags have 0x800 set.
 s32 FieldIsWdsReloadBlocked(void) {
-    if (g_FieldWdsBankReloadPending == 1 && g_Unknown_800B2344 == 0) {
+    if (g_FieldWdsBankReloadPending == 1 && g_FieldJumpButtonActionMode == 0) {
         if (g_FieldActors[g_PlayerActorIndex].pActorData->scriptFlags.flags & 0x800) {
             return -1;
         }

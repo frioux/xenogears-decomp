@@ -54,7 +54,7 @@ void FieldFreeActorData(int actorIndex) {
         if (pActor->flags134 & FIELD_ACTOR_HAS_TARGET_TRACK) {
             HeapFree(pActor->pTargetTrack);
         }
-        if (pActor->flags12C_0xD) {
+        if (pActor->hasScriptArgs) {
             HeapFree(pActor->pScriptArgs);
         }
         if (g_FieldActors[actorIndex].status & 0x2000) {
@@ -146,7 +146,7 @@ void FieldResetActor(int actorIndex) {
     pActor->flags12C_0x5 = 0;
     pActor->updateAngle = 0x200;
     pActor->solidRange = pActor->width;
-    pActor->flags12C_0 = 0;
+    pActor->extraRotationAxis = 0;
 
     pActor->blue2 = 0x80;
     pActor->green2 = 0x80;
@@ -154,7 +154,7 @@ void FieldResetActor(int actorIndex) {
     pActor->blue = 0x80;
     pActor->green = 0x80;
     pActor->red = 0x80;
-    pActor->modelAnimation = 0xFFFF;
+    pActor->attachedGearJoint = 0xFFFF;
 
     pActor->flags12C_0x10 = 0;
     ((ActorFlags130*)&pActor->flags130)->unk13 = 0;
@@ -179,8 +179,8 @@ void FieldResetActor(int actorIndex) {
     ((ActorFlags134*)&pActor->flags134)->hasTargetTrack = 0;
     pActor->dialogHeight = 0;
     pActor->dialogWidth = 0;
-    pActor->dialogPixelHeight = 0;
-    pActor->dialogPixelWidth = 0;
+    pActor->dialogY = 0;
+    pActor->dialogX = 0;
     pActor->dialogFlags = 0;
     pActor->waitScriptIndex = 0;
     pActor->curScriptIndex = 0;
@@ -189,7 +189,7 @@ void FieldResetActor(int actorIndex) {
     pActor->scriptYPos = 0;
     pActor->flags12C_0x6 = 0;
     pActor->direction = 0;
-    pActor->flags12C_0xD = 0;
+    pActor->hasScriptArgs = 0;
     ((ActorFlags134*)&pActor->flags134)->unk5 = 0;
 
     pActor->frameCounter = rand();
@@ -202,7 +202,7 @@ void FieldResetActor(int actorIndex) {
     pActor->rotation.vx = -0x8000;
     pActor->rotation.vz = -0x8000;
     pActor->specialAnimArchiveIndex = -1;
-    pActor->flags12C_0x2 = 0;
+    pActor->portraitSlot = 0;
     pActor->hitTimer = 0;
     pActor->walkmeshTriIds[3] = 0;
     pActor->walkmeshTriIds[2] = 0;
@@ -652,13 +652,13 @@ void FieldSetActorAnimation(int pSprite, int animationId, FieldActor* pFieldActo
     if (!(pFieldActor->status & 0x40)) {
         return;
     }
-    if (animationId != 3 && g_Unknown_800B2344 == 0) {
+    if (animationId != 3 && g_FieldJumpButtonActionMode == 0) {
         pFieldActor->pActorData->scriptFlags.flags &= ~0x800;
     }
     if (animationId == ACTOR_ID_INVALID) {
         animationId = 0;
     }
-    if (animationId != g_FieldCurrentModelAnimationId) {
+    if (animationId != g_FieldJumpButtonAnimationId) {
         pFieldActor->pActorData->scriptFlags.flags &= ~0x800;
     }
     if (!(pFieldActor->pActorData->flags & 0x2000)) {
@@ -682,29 +682,29 @@ void FieldSetActorAnimation(int pSprite, int animationId, FieldActor* pFieldActo
 // the quad-corner FieldTriggerZone.
 typedef struct {
     /* 0x0  */ u8 unk0[0x18];
-    /* 0x18 */ u_short halfExtentZ;
+    /* 0x18 */ u_short halfExtentX;
     /* 0x1A */ u16 unk1A;
-    /* 0x1C */ u_short halfExtentX;
+    /* 0x1C */ u_short halfExtentZ;
     /* 0x1E */ u8 unk1E[0x4];
-    /* 0x22 */ s16 centerZ;
+    /* 0x22 */ s16 centerX;
     /* 0x24 */ u8 unk24[0x6];
-    /* 0x2A */ s16 centerX;
+    /* 0x2A */ s16 centerZ;
 } FieldExtentZone; // Size: 0x2C
 
 void func_80281678(FieldExtentZone* pZone);
 
-int FieldCheckPointInExtentZone(int z, int x, FieldExtentZone* pZone, int radius) {
+int FieldCheckPointInExtentZone(int x, int z, FieldExtentZone* pZone, int radius) {
     long actorPosition2D;
     long triggerPos1;
     long triggerPos2;
     long triggerPos3;
     long triggerPos4;
 
-    actorPosition2D = (z << 0x10) + x;
-    triggerPos1 = ((pZone->centerZ - pZone->halfExtentZ - radius) << 0x10) + (pZone->centerX + pZone->halfExtentX + radius);
-    triggerPos2 = ((pZone->centerZ + pZone->halfExtentZ + radius) << 0x10) + (pZone->centerX + pZone->halfExtentX + radius);
-    triggerPos3 = ((pZone->centerZ + pZone->halfExtentZ + radius) << 0x10) + (pZone->centerX - pZone->halfExtentX - radius);
-    triggerPos4 = ((pZone->centerZ - pZone->halfExtentZ - radius) << 0x10) + (pZone->centerX - pZone->halfExtentX - radius);
+    actorPosition2D = (x << 0x10) + z;
+    triggerPos1 = ((pZone->centerX - pZone->halfExtentX - radius) << 0x10) + (pZone->centerZ + pZone->halfExtentZ + radius);
+    triggerPos2 = ((pZone->centerX + pZone->halfExtentX + radius) << 0x10) + (pZone->centerZ + pZone->halfExtentZ + radius);
+    triggerPos3 = ((pZone->centerX + pZone->halfExtentX + radius) << 0x10) + (pZone->centerZ - pZone->halfExtentZ - radius);
+    triggerPos4 = ((pZone->centerX - pZone->halfExtentX - radius) << 0x10) + (pZone->centerZ - pZone->halfExtentZ - radius);
     if (NormalClip(triggerPos1, triggerPos2, actorPosition2D) < 0) {
         return -1;
     }
@@ -723,16 +723,16 @@ int FieldCheckPointInExtentZone(int z, int x, FieldExtentZone* pZone, int radius
     return 0;
 }
 
-// Four 2D trigger-zone corners packed one per short pair as (z << 16) + x.
+// Four 2D trigger-zone corners packed one per short pair as (x << 16) + z.
 typedef struct {
-    /* 0x0 */ s16 z0;
-    /* 0x2 */ s16 x0;
-    /* 0x4 */ s16 z1;
-    /* 0x6 */ s16 x1;
-    /* 0x8 */ s16 z2;
-    /* 0xA */ s16 x2;
-    /* 0xC */ s16 z3;
-    /* 0xE */ s16 x3;
+    /* 0x0 */ s16 x0;
+    /* 0x2 */ s16 z0;
+    /* 0x4 */ s16 x1;
+    /* 0x6 */ s16 z1;
+    /* 0x8 */ s16 x2;
+    /* 0xA */ s16 z2;
+    /* 0xC */ s16 x3;
+    /* 0xE */ s16 z3;
 } FieldZone2D; // Size: 0x10
 
 int FieldCheckActorInZone2D(IVEC3* pOffset, ActorData* pActor) {
@@ -743,15 +743,15 @@ int FieldCheckActorInZone2D(IVEC3* pOffset, ActorData* pActor) {
     long triggerPos4;
     FieldZone2D* pZone;
 
-    if (!pActor->flags12C_0xD) {
+    if (!pActor->hasScriptArgs) {
         return 0;
     }
     actorPosition2D = (CONV_TO_GTE(pActor->position.vx + pOffset->x) << 0x10) + CONV_TO_GTE(pActor->position.vz + pOffset->z);
     pZone = pActor->pScriptArgs;
-    triggerPos1 = (pZone->z0 << 0x10) + pZone->x0;
-    triggerPos2 = (pZone->z1 << 0x10) + pZone->x1;
-    triggerPos3 = (pZone->z2 << 0x10) + pZone->x2;
-    triggerPos4 = (pZone->z3 << 0x10) + pZone->x3;
+    triggerPos1 = (pZone->x0 << 0x10) + pZone->z0;
+    triggerPos2 = (pZone->x1 << 0x10) + pZone->z1;
+    triggerPos3 = (pZone->x2 << 0x10) + pZone->z2;
+    triggerPos4 = (pZone->x3 << 0x10) + pZone->z3;
     if (NormalClip(triggerPos1, triggerPos2, actorPosition2D) < 0 ||
         NormalClip(triggerPos2, triggerPos3, actorPosition2D) < 0) {
         return -1;
@@ -1065,7 +1065,7 @@ stopped:
 tail:
     pActor->flags &= ~0x1000;
     if (pActor->scriptFlags.flags & 0x800) {
-        if (g_Unknown_800B2344 == 0) {
+        if (g_FieldJumpButtonActionMode == 0) {
             if (((s16*)&pSprite->position)[3] != pSprite->groundY) {
                 if (animationId == 2) {
                     pSprite->moveSpeed = pSprite->field_0x82 * 0x60;
@@ -1076,7 +1076,7 @@ tail:
                 pSprite->moveSpeed = 0;
             }
         }
-        animationId = g_FieldCurrentModelAnimationId;
+        animationId = g_FieldJumpButtonAnimationId;
     } else {
         if (pActor->rotation.vx & 0x8000) {
             animationId = pActor->defaultAnimationId;
@@ -1206,21 +1206,21 @@ s32 FieldGetModelFloorHeight(int actorIndex, FieldActorModelBounds* pBounds, int
     pScratch->sxyRef = (refX << 16) + refZ;
     pScratch->minHeight = FIELD_POLY_HEIGHT_NONE;
     pActorData = g_FieldActors[actorIndex].pActorData;
-    switch (pActorData->flags12C_0) {
+    switch (pActorData->extraRotationAxis) {
     case 1:
-        pScratch->rotation.vx = pActorData->hideModeParam;
+        pScratch->rotation.vx = pActorData->extraRotationAngle;
         pScratch->rotation.vy = 0;
         pScratch->rotation.vz = 0;
         goto rotate;
     case 2:
         pScratch->rotation.vx = 0;
-        pScratch->rotation.vy = g_FieldActors[actorIndex].pActorData->hideModeParam;
+        pScratch->rotation.vy = g_FieldActors[actorIndex].pActorData->extraRotationAngle;
         pScratch->rotation.vz = 0;
         goto rotate;
     case 3:
         pScratch->rotation.vx = 0;
         pScratch->rotation.vy = 0;
-        pScratch->rotation.vz = g_FieldActors[actorIndex].pActorData->hideModeParam;
+        pScratch->rotation.vz = g_FieldActors[actorIndex].pActorData->extraRotationAngle;
     rotate:
         RotMatrix(&pScratch->rotation, &pScratch->workMatrix);
         MulMatrix2(&g_FieldActors[actorIndex].transformMatrix, &pScratch->workMatrix);
@@ -2692,27 +2692,27 @@ long FieldGetVec3Magnitude(long x, long y, long z);
 
 void FieldUpdateDistanceLightColor(int index, VECTOR* pPosition) {
     s16* pPos = (s16*)pPosition;
-    s32 stepX = ((g_FieldMotionSlotPathStart[index].vx - g_FieldMotionSlotPathEnd[index].vx) << 16) / g_FieldMotionSlotFrameCount[index];
-    s32 stepY = ((g_FieldMotionSlotPathStart[index].vy - g_FieldMotionSlotPathEnd[index].vy) << 16) / g_FieldMotionSlotFrameCount[index];
-    s32 stepZ = ((g_FieldMotionSlotPathStart[index].vz - g_FieldMotionSlotPathEnd[index].vz) << 16) / g_FieldMotionSlotFrameCount[index];
+    s32 stepX = ((g_FieldDistanceLightColorFrom[index].vx - g_FieldDistanceLightColorTo[index].vx) << 16) / g_FieldDistanceLightRadius[index];
+    s32 stepY = ((g_FieldDistanceLightColorFrom[index].vy - g_FieldDistanceLightColorTo[index].vy) << 16) / g_FieldDistanceLightRadius[index];
+    s32 stepZ = ((g_FieldDistanceLightColorFrom[index].vz - g_FieldDistanceLightColorTo[index].vz) << 16) / g_FieldDistanceLightRadius[index];
     s32 remaining;
 
-    remaining = g_FieldMotionSlotFrameCount[index] - FieldGetVec3Magnitude(
-        g_FieldMotionSlotTargetPositions[index].vx - pPos[1],
-        g_FieldMotionSlotTargetPositions[index].vy - pPos[3],
-        g_FieldMotionSlotTargetPositions[index].vz - pPos[5]);
+    remaining = g_FieldDistanceLightRadius[index] - FieldGetVec3Magnitude(
+        g_FieldDistanceLightPositions[index].vx - pPos[1],
+        g_FieldDistanceLightPositions[index].vy - pPos[3],
+        g_FieldDistanceLightPositions[index].vz - pPos[5]);
 
-    ((s16*)g_FieldMotionSlotFrameCount)[index - 0x6E] = (stepX * remaining) >> 16;
-    ((s16*)g_FieldMotionSlotFrameCount)[index - 0x6B] = (stepY * remaining) >> 16;
-    ((s16*)g_FieldMotionSlotFrameCount)[index - 0x68] = (stepZ * remaining) >> 16;
+    ((s16*)g_FieldDistanceLightRadius)[index - 0x6E] = (stepX * remaining) >> 16;
+    ((s16*)g_FieldDistanceLightRadius)[index - 0x6B] = (stepY * remaining) >> 16;
+    ((s16*)g_FieldDistanceLightRadius)[index - 0x68] = (stepZ * remaining) >> 16;
 }
 
 void FieldUpdateDistanceLights(void) {
     int i;
 
     for (i = 0; i < 3; i++) {
-        if (g_FieldMotionSlotActorIds[i] != -1) {
-            FieldUpdateDistanceLightColor(i, &g_FieldActors[g_FieldMotionSlotActorIds[i]].pActorData->position);
+        if (g_FieldDistanceLightActorIds[i] != -1) {
+            FieldUpdateDistanceLightColor(i, &g_FieldActors[g_FieldDistanceLightActorIds[i]].pActorData->position);
         }
     }
 }

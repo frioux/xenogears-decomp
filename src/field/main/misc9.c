@@ -311,15 +311,15 @@ s32 FieldCheckAreaMapPieceFlag(s32 index) {
 
 // Texture page rectangle of each sprite slot, one flat table of x, y, w, h (x and w in 8-bit texels)
 extern s16 g_FieldAreaMapPieceRects[];
-#define SPRITE_SLOT_COUNT 5
-#define SPRITE_SLOT_X(slot) (g_FieldAreaMapPieceRects[(slot) * 4])
-#define SPRITE_SLOT_Y(slot) (g_FieldAreaMapPieceRects[(slot) * 4 + 1])
-#define SPRITE_SLOT_W(slot) (g_FieldAreaMapPieceRects[(slot) * 4 + 2])
-#define SPRITE_SLOT_H(slot) (g_FieldAreaMapPieceRects[(slot) * 4 + 3])
+#define AREA_MAP_PIECE_COUNT 5
+#define AREA_MAP_PIECE_X(slot) (g_FieldAreaMapPieceRects[(slot) * 4])
+#define AREA_MAP_PIECE_Y(slot) (g_FieldAreaMapPieceRects[(slot) * 4 + 1])
+#define AREA_MAP_PIECE_W(slot) (g_FieldAreaMapPieceRects[(slot) * 4 + 2])
+#define AREA_MAP_PIECE_H(slot) (g_FieldAreaMapPieceRects[(slot) * 4 + 3])
 
 // The sprite slot sheet, and the 32-bit words in one of its rows
-#define SPRITE_SLOT_SHEET_FILE 0x802
-#define SPRITE_SLOT_SHEET_PITCH 80
+#define AREA_MAP_PIECE_SHEET_FILE 0x802
+#define AREA_MAP_PIECE_SHEET_PITCH 80
 
 // Load the sprite slot sheet and copy each slot without its flag set into VRAM.
 void FieldLoadAreaMapPieces(void) {
@@ -330,24 +330,24 @@ void FieldLoadAreaMapPieces(void) {
     s32 slot;
     s32 j;
 
-    pFile = HeapAlloc(ArchiveDecodeAlignedSize(SPRITE_SLOT_SHEET_FILE), 0);
-    ArchiveReadFileToBuffer(SPRITE_SLOT_SHEET_FILE, pFile, 0, 0x80);
+    pFile = HeapAlloc(ArchiveDecodeAlignedSize(AREA_MAP_PIECE_SHEET_FILE), 0);
+    ArchiveReadFileToBuffer(AREA_MAP_PIECE_SHEET_FILE, pFile, 0, 0x80);
     ArchiveCdDataSync(0);
     pImage = HeapAlloc(0xF20, 0);
     OpenTIM(pFile);
     if (ReadTIM(&tim) != 0) {
-        for (slot = 0; slot < SPRITE_SLOT_COUNT; slot++) {
+        for (slot = 0; slot < AREA_MAP_PIECE_COUNT; slot++) {
             if (FieldCheckAreaMapPieceFlag(slot) == -1 && tim.paddr != NULL) {
                 pDst = pImage;
-                for (j = 0; j < SPRITE_SLOT_H(slot); j++) {
-                    memcpy(pDst, &tim.paddr[SPRITE_SLOT_X(slot) / 4 + (SPRITE_SLOT_Y(slot) + j) * SPRITE_SLOT_SHEET_PITCH],
-                           SPRITE_SLOT_W(slot));
-                    pDst += SPRITE_SLOT_W(slot) / 4;
+                for (j = 0; j < AREA_MAP_PIECE_H(slot); j++) {
+                    memcpy(pDst, &tim.paddr[AREA_MAP_PIECE_X(slot) / 4 + (AREA_MAP_PIECE_Y(slot) + j) * AREA_MAP_PIECE_SHEET_PITCH],
+                           AREA_MAP_PIECE_W(slot));
+                    pDst += AREA_MAP_PIECE_W(slot) / 4;
                 }
-                tim.prect->x = SPRITE_SLOT_X(slot) / 2 + 0x300;
-                tim.prect->y = SPRITE_SLOT_Y(slot) + 0x100;
-                tim.prect->w = SPRITE_SLOT_W(slot) / 2;
-                tim.prect->h = SPRITE_SLOT_H(slot);
+                tim.prect->x = AREA_MAP_PIECE_X(slot) / 2 + 0x300;
+                tim.prect->y = AREA_MAP_PIECE_Y(slot) + 0x100;
+                tim.prect->w = AREA_MAP_PIECE_W(slot) / 2;
+                tim.prect->h = AREA_MAP_PIECE_H(slot);
                 LoadImage(tim.prect, pImage);
                 DrawSync(0);
             }

@@ -59,10 +59,10 @@ void FieldScriptVMHandlerDecreasePartyHp(void) {
 }
 
 void FieldScriptSetJumpButtonAction(void) {
-    g_FieldState.unk1D0 = FieldScriptVMGetArgument(1);
-    g_FieldState.currentModelAnimationId = FieldScriptVMGetArgument(3);
-    g_FieldState.talkRepeatFrames = FieldScriptVMGetArgument(5);
-    g_FieldState.talkRepeatTimer = 0;
+    g_FieldState.jumpButtonActionMode = FieldScriptVMGetArgument(1);
+    g_FieldState.jumpButtonAnimationId = FieldScriptVMGetArgument(3);
+    g_FieldState.jumpButtonCooldownFrames = FieldScriptVMGetArgument(5);
+    g_FieldState.jumpButtonCooldownTimer = 0;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 7;
 }
 

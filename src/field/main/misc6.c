@@ -46,7 +46,7 @@ extern s32 g_FieldPartyTrailIndices[];
 extern int FieldActorTestMaterialScriptMask(ActorData* pActor);
 extern void FieldUpdateRandomEncounter(void);
 
-#define FIELD_TALK_IDLE_FRAMES_MAX 0x20 // Frames a held confirm repeats as a press
+#define FIELD_JUMP_STAND_STILL_FRAMES_MAX 0x20 // Frames a held confirm repeats as a press
 // Script variables holding a party member's stored map id and position: three per
 // member (map, x, z), six apart, the first member's map at 0x2A.
 #define FIELD_SCRIPT_VAR_PARTY_MAP(member) (0x2A + (member) * 6)
@@ -406,10 +406,10 @@ void FieldScriptVMHandlerSetActorCollisionSize(void) {
 }
 
 void FieldScriptVMHandlerSetActorZone2D(void) {
-    if (!g_FieldScriptVMCurActor->flags12C_0xD) {
+    if (!g_FieldScriptVMCurActor->hasScriptArgs) {
         g_FieldScriptVMCurActor->pScriptArgs = HeapAlloc(sizeof(FieldScriptArgs), 0x0);
     }
-    g_FieldScriptVMCurActor->flags12C_0xD = 1;
+    g_FieldScriptVMCurActor->hasScriptArgs = 1;
     g_FieldScriptVMCurActor->pScriptArgs->arg1 = FieldScriptArgument1(1, SCRIPT_READ_U8_REL(0x11));
     g_FieldScriptVMCurActor->pScriptArgs->arg2 = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(0x11));
     g_FieldScriptVMCurActor->pScriptArgs->arg3 = FieldScriptArgument3(5, SCRIPT_READ_U8_REL(0x11));
@@ -666,15 +666,15 @@ void FieldScriptVMHandlerUpdatePlayerControl(void) {
             } else {
                 g_FieldJumpStandStillFrames = 0;
             }
-            if (g_FieldJumpStandStillFrames > FIELD_TALK_IDLE_FRAMES_MAX) {
-                g_FieldJumpStandStillFrames = FIELD_TALK_IDLE_FRAMES_MAX;
+            if (g_FieldJumpStandStillFrames > FIELD_JUMP_STAND_STILL_FRAMES_MAX) {
+                g_FieldJumpStandStillFrames = FIELD_JUMP_STAND_STILL_FRAMES_MAX;
                 if ((g_FieldP1ButtonsPressed & 0x80)
                     && !(g_FieldScriptVMCurActor->scriptFlags.flags & 0x1800)
                     && g_FieldRequestCode == FIELD_REQUEST_CODE_NONE) {
                     goto confirm;
                 }
             }
-            if (g_Unknown_800B2344 != 0) {
+            if (g_FieldJumpButtonActionMode != 0) {
                 goto talk;
             }
             if (!(g_FieldP1ButtonsReleased & 0x80)
@@ -690,17 +690,17 @@ void FieldScriptVMHandlerUpdatePlayerControl(void) {
             }
             goto buttons;
         talk:
-            if ((g_FieldP1ButtonsReleased & 0x80) && g_FieldState.talkRepeatTimer == 0
+            if ((g_FieldP1ButtonsReleased & 0x80) && g_FieldState.jumpButtonCooldownTimer == 0
                 && g_FieldRequestCode == FIELD_REQUEST_CODE_NONE
                 && !FieldActorTestMaterialScriptMask(g_FieldScriptVMCurActor)) {
                 pActor = g_FieldScriptVMCurActor;
                 pActor->scriptFlags.flags |= 0x800;
                 D_800ADB28 = g_FieldPartyTrailIndices[0];
                 pActor->curAnimationId = 0xFF;
-                g_FieldState.talkRepeatTimer = g_FieldState.talkRepeatFrames;
+                g_FieldState.jumpButtonCooldownTimer = g_FieldState.jumpButtonCooldownFrames;
             }
-            if (g_FieldState.talkRepeatTimer != 0) {
-                g_FieldState.talkRepeatTimer--;
+            if (g_FieldState.jumpButtonCooldownTimer != 0) {
+                g_FieldState.jumpButtonCooldownTimer--;
             }
         buttons:
             if (g_FieldAlternatePadAngles == 0) {

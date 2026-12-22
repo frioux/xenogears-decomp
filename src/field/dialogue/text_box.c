@@ -98,8 +98,8 @@ void FieldScriptVMHandlerCloseTextBoxOrClearDialogParams(void) {
             g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
         }
     } else {
-        g_FieldScriptVMCurActor->dialogPixelWidth = 0;
-        g_FieldScriptVMCurActor->dialogPixelHeight = 0;
+        g_FieldScriptVMCurActor->dialogX = 0;
+        g_FieldScriptVMCurActor->dialogY = 0;
         g_FieldScriptVMCurActor->dialogWidth = 0;
         g_FieldScriptVMCurActor->dialogHeight = 0;
         g_FieldScriptVMCurActor->dialogFlags = 0;
@@ -213,7 +213,7 @@ s32 FieldTextBoxLoadPortrait(s32 faceId) {
 
     for (i = 0; i < 3; i++) {
         if (g_FieldPortraitSlots[i].portraitId == faceId) {
-            g_FieldScriptVMCurActor->flags12C_0x2 = i;
+            g_FieldScriptVMCurActor->portraitSlot = i;
             return 0;
         }
     }
@@ -234,7 +234,7 @@ s32 FieldTextBoxLoadPortrait(s32 faceId) {
         return -1;
     }
 
-    g_FieldScriptVMCurActor->flags12C_0x2 = g_FieldPortraitSlotCursor;
+    g_FieldScriptVMCurActor->portraitSlot = g_FieldPortraitSlotCursor;
     ArchiveSetIndex(4, 0);
     g_FieldPortraitSlots[g_FieldPortraitSlotCursor].portraitId = faceId;
     g_FieldPortraitSlots[g_FieldPortraitSlotCursor].state = 1;
@@ -497,11 +497,11 @@ s32 FieldTextBoxOpen(s32 actorIndex, s32 mode) {
     }
 
     if (mode == 0 || mode == 3) {
-        if (g_FieldScriptVMCurActor->dialogPixelWidth != 0) {
-            left = g_FieldScriptVMCurActor->dialogPixelWidth;
+        if (g_FieldScriptVMCurActor->dialogX != 0) {
+            left = g_FieldScriptVMCurActor->dialogX;
         }
-        if (g_FieldScriptVMCurActor->dialogPixelHeight != 0) {
-            y = g_FieldScriptVMCurActor->dialogPixelHeight;
+        if (g_FieldScriptVMCurActor->dialogY != 0) {
+            y = g_FieldScriptVMCurActor->dialogY;
         }
         if (g_FieldScriptVMCurActor->dialogWidth != 0) {
             width = g_FieldScriptVMCurActor->dialogWidth;
@@ -583,8 +583,8 @@ u32 FieldScriptVMGetActorIndex(int bytecodeOffset) {
 
 // Set up dialog window / text box
 void FieldScriptVMHandlerSetTextBoxLayoutFromBytes(void) {
-    g_FieldScriptVMCurActor->dialogPixelWidth = SCRIPT_READ_U8_REL(1) * 2;
-    g_FieldScriptVMCurActor->dialogPixelHeight = SCRIPT_READ_U8_REL(2);
+    g_FieldScriptVMCurActor->dialogX = SCRIPT_READ_U8_REL(1) * 2;
+    g_FieldScriptVMCurActor->dialogY = SCRIPT_READ_U8_REL(2);
     g_FieldScriptVMCurActor->dialogWidth = SCRIPT_READ_U8_REL(3) * 3;
     g_FieldScriptVMCurActor->dialogHeight = SCRIPT_READ_U8_REL(4);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
@@ -593,8 +593,8 @@ void FieldScriptVMHandlerSetTextBoxLayoutFromBytes(void) {
 
 // Set up dialog window / text box
 void FieldScriptVMHandlerSetTextBoxLayoutFromArguments(void) {
-    g_FieldScriptVMCurActor->dialogPixelWidth = FieldScriptVMGetArgument(1);
-    g_FieldScriptVMCurActor->dialogPixelHeight = FieldScriptVMGetArgument(3);
+    g_FieldScriptVMCurActor->dialogX = FieldScriptVMGetArgument(1);
+    g_FieldScriptVMCurActor->dialogY = FieldScriptVMGetArgument(3);
     g_FieldScriptVMCurActor->dialogWidth = FieldScriptVMGetArgument(5) * 3;
     g_FieldScriptVMCurActor->dialogHeight = FieldScriptVMGetArgument(7);
     g_FieldScriptVMCurActor->dialogFlags = FieldScriptVMGetArgument(9);

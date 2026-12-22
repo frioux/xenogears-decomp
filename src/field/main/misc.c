@@ -130,7 +130,7 @@ void FieldScriptSetScreenMode(void) {
 
 // Set model animation for actor
 void FieldScriptAttachActorToGearJoint(void) {
-    g_FieldScriptVMCurActor->modelAnimation = (FieldScriptVMGetArgument(1) << 0xC) | FieldScriptVMGetArgument(3);
+    g_FieldScriptVMCurActor->attachedGearJoint = (FieldScriptVMGetArgument(1) << 0xC) | FieldScriptVMGetArgument(3);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }
 
@@ -434,7 +434,7 @@ void FieldScriptSetSoundEffectBank(void) {
 
 
 void FieldScriptSetGearToggleBlockedOverride(void) {
-    g_FieldPlayerWalkmeshMaterialOverride = FieldScriptVMGetArgument(1);
+    g_FieldGearToggleBlockedOverride = FieldScriptVMGetArgument(1);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
@@ -894,13 +894,13 @@ void FieldScriptWritePartySlotOfActor(void) {
 void FieldScriptSetDistanceLightColor(void) {
     int index = FieldScriptArgument1(1, SCRIPT_READ_U8_REL(0x11));
 
-    g_FieldMotionSlotPathStart[index].vx = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(0x11));
-    g_FieldMotionSlotPathStart[index].vy = FieldScriptArgument3(5, SCRIPT_READ_U8_REL(0x11));
-    g_FieldMotionSlotPathStart[index].vz = FieldScriptArgument4(7, SCRIPT_READ_U8_REL(0x11));
-    g_FieldMotionSlotPathEnd[index].vx = FieldScriptArgument5(9, SCRIPT_READ_U8_REL(0x11));
-    g_FieldMotionSlotPathEnd[index].vy = FieldScriptArgument6(0xB, SCRIPT_READ_U8_REL(0x11));
-    g_FieldMotionSlotPathEnd[index].vz = FieldScriptArgument7(0xD, SCRIPT_READ_U8_REL(0x11));
-    g_FieldMotionSlotFrameCount[index] = FieldScriptArgument8(0xF, SCRIPT_READ_U8_REL(0x11));
+    g_FieldDistanceLightColorFrom[index].vx = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(0x11));
+    g_FieldDistanceLightColorFrom[index].vy = FieldScriptArgument3(5, SCRIPT_READ_U8_REL(0x11));
+    g_FieldDistanceLightColorFrom[index].vz = FieldScriptArgument4(7, SCRIPT_READ_U8_REL(0x11));
+    g_FieldDistanceLightColorTo[index].vx = FieldScriptArgument5(9, SCRIPT_READ_U8_REL(0x11));
+    g_FieldDistanceLightColorTo[index].vy = FieldScriptArgument6(0xB, SCRIPT_READ_U8_REL(0x11));
+    g_FieldDistanceLightColorTo[index].vz = FieldScriptArgument7(0xD, SCRIPT_READ_U8_REL(0x11));
+    g_FieldDistanceLightRadius[index] = FieldScriptArgument8(0xF, SCRIPT_READ_U8_REL(0x11));
     g_FieldScriptVMCurActor->scriptInstructionPointer += 0x12;
 }
 
@@ -909,14 +909,14 @@ void FieldScriptSetDistanceLightPosition(void) {
     int index = FieldScriptArgument1(1, SCRIPT_READ_U8_REL(9));
     int actorIndex;
 
-    g_FieldMotionSlotTargetPositions[index].vx = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(9));
-    g_FieldMotionSlotTargetPositions[index].vz = FieldScriptArgument3(5, SCRIPT_READ_U8_REL(9));
-    g_FieldMotionSlotTargetPositions[index].vy = FieldScriptArgument4(7, SCRIPT_READ_U8_REL(9));
+    g_FieldDistanceLightPositions[index].vx = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(9));
+    g_FieldDistanceLightPositions[index].vz = FieldScriptArgument3(5, SCRIPT_READ_U8_REL(9));
+    g_FieldDistanceLightPositions[index].vy = FieldScriptArgument4(7, SCRIPT_READ_U8_REL(9));
     actorIndex = FieldScriptVMGetActorIndex(0xA);
     if (actorIndex != ACTOR_ID_INVALID) {
-        g_FieldMotionSlotActorIds[index] = actorIndex;
+        g_FieldDistanceLightActorIds[index] = actorIndex;
     } else {
-        g_FieldMotionSlotActorIds[index] = -1;
+        g_FieldDistanceLightActorIds[index] = -1;
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 0xB;
 }
@@ -1092,7 +1092,7 @@ void FieldScriptClearControllerFlag(void) {
 
 
 void FieldScriptSetOtIndex(void) {
-    g_FieldScriptRenderContextIndex = FieldScriptVMGetArgument(1);
+    g_FieldScriptOtIndex = FieldScriptVMGetArgument(1);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
@@ -1370,7 +1370,7 @@ void FieldScriptSetBackgroundColor(void) {
 
 
 void FieldScriptSetGearUpdateAngle(void) {
-    g_FieldActorUpdateAngle = FieldScriptVMGetArgument(1);
+    g_FieldGearUpdateAngle = FieldScriptVMGetArgument(1);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
@@ -1961,9 +1961,9 @@ void FieldScriptRemovePartyMemberSlot(void) {
 }
 
 void FieldScriptFreeScriptArgs(void) {
-    if (g_FieldScriptVMCurActor->flags12C_0xD) {
+    if (g_FieldScriptVMCurActor->hasScriptArgs) {
         HeapFree(g_FieldScriptVMCurActor->pScriptArgs);
-        g_FieldScriptVMCurActor->flags12C_0xD = 0;
+        g_FieldScriptVMCurActor->hasScriptArgs = 0;
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 1;
 }

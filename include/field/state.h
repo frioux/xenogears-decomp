@@ -6,7 +6,7 @@
 #include "psyq/libgte.h"
 
 #define FIELD_MODEL_SLOT_COUNT 4
-#define FIELD_MOTION_SLOT_COUNT 3
+#define FIELD_DISTANCE_LIGHT_COUNT 3
 #define FIELD_ENCOUNTER_SLOT_COUNT 32
 
 // Field state the script handlers set and the update and render code reads. Like FieldWorld it
@@ -39,7 +39,7 @@ typedef struct {
     /* 0x03A */ s16 screenShakeStepX; // Added to screenShakeOffset, and to a shaken model's position
     /* 0x03C */ s16 screenShakeStepZ;
     /* 0x03E */ s16 screenShakeStepY;
-    /* 0x040 */ s16 actorUpdateAngle;
+    /* 0x040 */ s16 gearUpdateAngle;
     /* 0x042 */ undefined16 pad42;
     /* 0x044 */ s32 soundSlotId;
     /* 0x048 */ VECTOR screenShakeOffset;
@@ -51,8 +51,8 @@ typedef struct {
     /* 0x05D */ u8 compassDisabled;
     /* 0x05E */ u8 screenShakeMode; // Low seven bits: which models shake; 0x80: draw them even off screen
     /* 0x05F */ u8 pad5F;
-    /* 0x060 */ s16 scriptRenderContextIndex;
-    /* 0x062 */ s16 textScaleDivisor;
+    /* 0x060 */ s16 scriptOtIndex;
+    /* 0x062 */ s16 textBoxOpenFrames;
     /* 0x064 */ s32 cameraSnapFrames;
     /* 0x068 */ s16 modelSlotArchiveBase[FIELD_MODEL_SLOT_COUNT]; // Each model slot's archive entry
     /* 0x070 */ s16 modelAnimationIds[FIELD_MODEL_SLOT_COUNT];
@@ -76,20 +76,20 @@ typedef struct {
     /* 0x128 */ s32 encounterSlotCount;
     /* 0x12C */ u16 encounterSlots[FIELD_ENCOUNTER_SLOT_COUNT];
     /* 0x16C */ s16 soundProximitySource;
-    /* 0x16E */ s16 motionSlotActorIds[FIELD_MOTION_SLOT_COUNT]; // -1 when the slot is free
-    /* 0x174 */ SVECTOR motionSlotPathStart[FIELD_MOTION_SLOT_COUNT];
-    /* 0x18C */ SVECTOR motionSlotPathEnd[FIELD_MOTION_SLOT_COUNT];
-    /* 0x1A4 */ s32 motionSlotFrameCount[FIELD_MOTION_SLOT_COUNT];
-    /* 0x1B0 */ SVECTOR motionSlotTargetPositions[FIELD_MOTION_SLOT_COUNT];
+    /* 0x16E */ s16 distanceLightActorIds[FIELD_DISTANCE_LIGHT_COUNT]; // -1 when the slot is free
+    /* 0x174 */ SVECTOR distanceLightColorFrom[FIELD_DISTANCE_LIGHT_COUNT];
+    /* 0x18C */ SVECTOR distanceLightColorTo[FIELD_DISTANCE_LIGHT_COUNT];
+    /* 0x1A4 */ s32 distanceLightRadius[FIELD_DISTANCE_LIGHT_COUNT];
+    /* 0x1B0 */ SVECTOR distanceLightPositions[FIELD_DISTANCE_LIGHT_COUNT];
     /* 0x1C8 */ u16 soundElementMask;
     /* 0x1CA */ u16 playerActorIndex16;
-    /* 0x1CC */ s16 talkRepeatFrames; // What talkRepeatTimer restarts from
-    /* 0x1CE */ s16 talkRepeatTimer;
-    /* 0x1D0 */ s16 unk1D0;
-    /* 0x1D2 */ s16 currentModelAnimationId;
+    /* 0x1CC */ s16 jumpButtonCooldownFrames; // What jumpButtonCooldownTimer restarts from
+    /* 0x1CE */ s16 jumpButtonCooldownTimer;
+    /* 0x1D0 */ s16 jumpButtonActionMode;
+    /* 0x1D2 */ s16 jumpButtonAnimationId;
     /* 0x1D4 */ s16 walkAbortCount;
     /* 0x1D6 */ s16 gearObjectCapacity;
-    /* 0x1D8 */ s16 playerWalkmeshMaterialOverride;
+    /* 0x1D8 */ s16 gearToggleBlockedOverride;
     /* 0x1DA */ s16 playerActorPartySlot;
     /* 0x1DC */ s32 savedPlayerScriptFlags;
     /* 0x1E0 */ u8 alternatePadAngles;
@@ -123,7 +123,7 @@ extern FieldState g_FieldState;
 #define g_FieldPartySlotMask (g_FieldState.partySlotMask)
 #define g_FieldRotationVectorPair (g_FieldState.rotationVectorPair)
 #define g_FieldSoundMaxDistance (g_FieldState.soundMaxDistance)
-#define g_FieldActorUpdateAngle (g_FieldState.actorUpdateAngle)
+#define g_FieldGearUpdateAngle (g_FieldState.gearUpdateAngle)
 #define g_FieldSoundSlotId (g_FieldState.soundSlotId)
 #define g_FieldScreenShakeOffsetX (g_FieldState.screenShakeOffset.vx)
 #define g_FieldScreenShakeOffsetY (g_FieldState.screenShakeOffset.vy)
@@ -135,8 +135,8 @@ extern FieldState g_FieldState;
 #define g_FieldMenuDisabled (g_FieldState.menuDisabled)
 #define g_FieldCompassDisabled (g_FieldState.compassDisabled)
 #define g_FieldScreenShakeMode (g_FieldState.screenShakeMode)
-#define g_FieldScriptRenderContextIndex (g_FieldState.scriptRenderContextIndex)
-#define g_FieldTextBoxOpenFrames (g_FieldState.textScaleDivisor)
+#define g_FieldScriptOtIndex (g_FieldState.scriptOtIndex)
+#define g_FieldTextBoxOpenFrames (g_FieldState.textBoxOpenFrames)
 #define g_FieldCameraSnapFrames (g_FieldState.cameraSnapFrames)
 #define g_FieldActorModelSlotArchiveBase (g_FieldState.modelSlotArchiveBase)
 #define g_FieldModelAnimationIds (g_FieldState.modelAnimationIds)
@@ -152,18 +152,18 @@ extern FieldState g_FieldState;
 #define g_FieldPendingWdsBankIndex (g_FieldState.pendingWdsBankIndex)
 #define g_FieldEncounterSlotPeriod (g_FieldState.encounterSlotPeriod)
 #define g_FieldSoundProximitySource (g_FieldState.soundProximitySource)
-#define g_FieldMotionSlotActorIds (g_FieldState.motionSlotActorIds)
-#define g_FieldMotionSlotPathStart (g_FieldState.motionSlotPathStart)
-#define g_FieldMotionSlotPathEnd (g_FieldState.motionSlotPathEnd)
-#define g_FieldMotionSlotFrameCount (g_FieldState.motionSlotFrameCount)
-#define g_FieldMotionSlotTargetPositions (g_FieldState.motionSlotTargetPositions)
+#define g_FieldDistanceLightActorIds (g_FieldState.distanceLightActorIds)
+#define g_FieldDistanceLightColorFrom (g_FieldState.distanceLightColorFrom)
+#define g_FieldDistanceLightColorTo (g_FieldState.distanceLightColorTo)
+#define g_FieldDistanceLightRadius (g_FieldState.distanceLightRadius)
+#define g_FieldDistanceLightPositions (g_FieldState.distanceLightPositions)
 #define g_FieldSoundElementMask (g_FieldState.soundElementMask)
 #define g_FieldPlayerActorIndex16 (g_FieldState.playerActorIndex16)
-#define g_Unknown_800B2344 (g_FieldState.unk1D0)
-#define g_FieldCurrentModelAnimationId (g_FieldState.currentModelAnimationId)
+#define g_FieldJumpButtonActionMode (g_FieldState.jumpButtonActionMode)
+#define g_FieldJumpButtonAnimationId (g_FieldState.jumpButtonAnimationId)
 #define g_FieldWalkAbortCount (g_FieldState.walkAbortCount)
 #define g_FieldGearObjectCapacity (g_FieldState.gearObjectCapacity)
-#define g_FieldPlayerWalkmeshMaterialOverride (g_FieldState.playerWalkmeshMaterialOverride)
+#define g_FieldGearToggleBlockedOverride (g_FieldState.gearToggleBlockedOverride)
 #define g_FieldPlayerActorPartySlot (g_FieldState.playerActorPartySlot)
 #define g_FieldSavedPlayerScriptFlags (g_FieldState.savedPlayerScriptFlags)
 #define g_FieldAlternatePadAngles (g_FieldState.alternatePadAngles)

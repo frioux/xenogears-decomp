@@ -48,7 +48,7 @@ extern char g_FieldScriptVMStackErrorFormat[]; // "STACKERR ACT=%d\n"
 #define FIELD_SCRIPT_VM_INSTRUCTION_LIMIT_NONE 0xFFFF
 #define FIELD_SCRIPT_VM_INSTRUCTION_LIMIT_EXTEND 32
 // Frames the script's map position pair waits before it steps once.
-#define FIELD_SCRIPT_WALK_FRAME_COUNTER_MAX 31
+#define FIELD_SCRIPT_TIMER_FRAMES_PER_STEP 31
 
 // Store instruction pointer + 5 on stack
 void FieldScriptVMHandlerCallScript(void) {
@@ -194,18 +194,18 @@ void FieldScriptVMHandlerConditionalJmp(void) {
         case FIELD_SCRIPT_VM_COND_NOT_EQUAL2:
             if (nValue1 != nValue2) nCondResult++;
             break;
-        case FIELD_SCRIPT_VM_COND_LT:
+        case FIELD_SCRIPT_VM_COND_GT:
             nCondCheck = nValue2 < nValue1;
             if (nCondCheck) nCondResult++;
             break;
-        case FIELD_SCRIPT_VM_COND_LT2:
+        case FIELD_SCRIPT_VM_COND_LT:
             nCondCheck = nValue1 < nValue2;
             if (nCondCheck) nCondResult++;
             break;
         case FIELD_SCRIPT_VM_COND_GTE:
             if (nValue1 >= nValue2) nCondResult++;
             break;
-        case FIELD_SCRIPT_VM_COND_GTE2:
+        case FIELD_SCRIPT_VM_COND_LTE:
             if (nValue2 >= nValue1) nCondResult++;
             break;
         case FIELD_SCRIPT_VM_COND_AND:
@@ -223,7 +223,7 @@ void FieldScriptVMHandlerConditionalJmp(void) {
             nCondCheck = nValue1 & nValue2;
             if (nCondCheck) nCondResult++;
             break;
-        case FIELD_SCRIPT_VM_COND_NAND:
+        case FIELD_SCRIPT_VM_COND_AND_NOT:
             nCondCheck = ~nValue1 & nValue2;
             if (nCondCheck) nCondResult++;
             break;
@@ -445,7 +445,7 @@ void FieldRestoreActorsOnReturn(void) {
 
     for (i = 0; i < g_FieldNumActors; i++) {
         if (i < g_FieldActiveActorCount) {
-            if (g_FieldActors[i].pActorData->flags12C_0) {
+            if (g_FieldActors[i].pActorData->extraRotationAxis) {
                 continue;
             }
         } else if ((g_FieldScreenShakeMode & FIELD_SCREEN_SHAKE_MODE_MASK) == 0) {
@@ -734,7 +734,7 @@ void FieldScriptUpdateMemoryEachFrame(void) {
         }
     }
 
-    if (g_FieldScriptWalkFrameCounter >= FIELD_SCRIPT_WALK_FRAME_COUNTER_MAX) {
+    if (g_FieldScriptWalkFrameCounter >= FIELD_SCRIPT_TIMER_FRAMES_PER_STEP) {
         g_FieldScriptWalkFrameCounter = 0;
 
         // Step the map position pair in the direction the script asked for
@@ -827,7 +827,7 @@ void FieldRestoreStateFromSaveBlock(void) {
             memcpy(g_FieldActors[i].pActorData->pTargetTrack, g_WorldMapSaveCursor, 0xC);
             g_WorldMapSaveCursor += 0xC;
         }
-        if (g_FieldActors[i].pActorData->flags12C_0xD) {
+        if (g_FieldActors[i].pActorData->hasScriptArgs) {
             g_FieldActors[i].pActorData->pScriptArgs = HeapAlloc(0x10, 0);
             memcpy(g_FieldActors[i].pActorData->pScriptArgs, g_WorldMapSaveCursor, 0x10);
             g_WorldMapSaveCursor += 0x10;
@@ -879,7 +879,7 @@ void FieldRestoreActorAnimStates(void) {
         if (g_FieldActors[i].pActorData->flags134 & 0x80) {
             g_WorldMapSaveCursor += 0xC;
         }
-        if (g_FieldActors[i].pActorData->flags12C_0xD) {
+        if (g_FieldActors[i].pActorData->hasScriptArgs) {
             g_WorldMapSaveCursor += 0x10;
         }
     }
@@ -935,7 +935,7 @@ void FieldSaveStateToSaveBlock(void) {
             g_WorldMapSaveCursor += 0xC;
         }
         pActorData = g_FieldActors[i].pActorData;
-        if (pActorData->flags12C_0xD) {
+        if (pActorData->hasScriptArgs) {
             memcpy(g_WorldMapSaveCursor, pActorData->pScriptArgs, 0x10);
             g_WorldMapSaveCursor += 0x10;
         }
