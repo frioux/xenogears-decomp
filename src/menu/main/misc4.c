@@ -4,6 +4,7 @@
 #include "menu/gear_window.h"
 #include "menu/prim_buffer.h"
 #include "menu/stat_prims.h"
+
 extern u8 g_MenuOverlayIndex;
 extern u_char func_801CB304(void);
 extern u_char func_801CBD90(u_char arg0);
@@ -11,6 +12,7 @@ extern u_char func_801CC6D8(void);
 extern u_char MenuEraseCardSaveFile(void);
 extern void MenuSetupPointerCursors(s32 arg0);
 extern void MenuHidePointerCursors(void);
+
 extern void MenuResetSlotSelection(void);
 extern u_char func_801C93A8(void);
 extern s32 MenuIsSlotUsable(s32 arg0);
@@ -30,6 +32,7 @@ typedef struct {
     /* 0x0 */ u32 unk0;
     /* 0x4 */ s16 unk4;
 } MenuCardPrefix; // Size: 0x6
+
 extern MenuCardPrefix g_MenuCardPathPrefix0;
 extern MenuCardPrefix g_MenuCardPathPrefix1;
 
@@ -157,6 +160,7 @@ s32 MenuUpdateSubMenuChoice(u_char arg0) {
     MenuHidePointerCursors();
     return result;
 }
+
 #define MENU_LABEL_GLYPH_COUNT 9 // glyph ids per character label row (arg5 picks the row)
 #define MENU_LABEL_GLYPH_NONE 0xFFFF // g_MenuCharacterLabelGlyphIds entry with no glyph
 #define MENU_EQUIPMENT_PANEL_ROW_COUNT 5 // rows of the equipment panel (g_Menu->pEquipmentPanel)
@@ -165,6 +169,7 @@ s32 MenuUpdateSubMenuChoice(u_char arg0) {
 #define MENU_SELECTION_TINT_DISABLED 0x20 // r0/g0/b0 of a disabled selection menu prim
 #define MENU_SELECTION_TINT_NORMAL 0x80 // r0/g0/b0 of an enabled one
 #define MENU_TEX_BALL_CURSOR_13_ACTIVE 0x122 // MENU_TEX_BALL_CURSOR_13 in its active form, drawn beside the selected memory card
+
 void MenuParseNumberToDigits(u32 number);
 s32 func_8002675C(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
 extern s32 g_MenuCharacterLabelGlyphIds[];
@@ -240,6 +245,7 @@ void MenuBuildCharacterLevelDigits(MenuCharacter* pCharacter, u_char characterIn
     MenuParseNumberToDigits(g_GameState.characters[characterIndex].unk63);
     pCharacter->polys5F0PrimCount = 0;
 }
+
 void func_801CDC6C(MenuCharacter* pCharacter, u_char characterIndex, u_char localIndex, s32 arg3, s32 arg4, u_char arg5) {
     s32* pY = (s32*)arg4;
     s32 glyphCount;
@@ -305,6 +311,7 @@ void func_801CDC6C(MenuCharacter* pCharacter, u_char characterIndex, u_char loca
         }
     }
 }
+
 void MenuBuildCharacterPrims(MenuCharacter* pCharacter, u_char arg1, u_char arg2, s32 arg3, s32 arg4, u_char arg5) {
     MenuBuildCharacterLabelsAndPortrait(pCharacter, arg1, arg2, arg3, arg4, arg5);
     MenuBuildCharacterLevelDigits(pCharacter, arg1, arg2, arg3, arg4);
@@ -442,6 +449,7 @@ void MenuAddUnk35CTransformedPrims(void) {
         }
     }
 }
+
 void MenuAddUnk35CPrims(void) {
     if (g_Menu->pManager->shouldRenderUnk35C) {
         MenuRenderTransformedQuads(STAT_PRIMS->labelPrimCount, STAT_PRIMS->labelVerts[0], STAT_PRIMS->labelPrims, STAT_PRIMS->labelContext);
@@ -463,7 +471,9 @@ typedef struct {
     /* 0x299 */ u_char renderContext;
     /* 0x29A */ u8 unk29A[0x12];
 } MenuEquipmentPanel; // Size: 0x2AC
+
 #define EQUIPMENT_PANEL ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)
+
 void MenuAddUnk360Prims(void) {
     s32 i;
 
@@ -603,6 +613,7 @@ typedef struct {
     /* 0x00 */ POLY_FT4 cursors[2]; // Cursor prim, one per render context
     /* 0x50 */ POLY_FT4 glyphs[4]; // Glyph j's prim for context c at 2 * j + c
 } MenuCardPrimBlock; // Size: 0xF0
+
 void MenuRenderCardSlotPrims(void) {
     MenuUnk2* pData;
     u_char useAlt;
@@ -667,6 +678,7 @@ void MenuRenderCardSlotPrims(void) {
         }
     }
 }
+
 void MenuDrawCardSlotCellLines(void) {
     MenuCellPrimBlock* pBlock;
     long interpolated;

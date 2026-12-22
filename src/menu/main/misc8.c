@@ -6,6 +6,7 @@
 #include "system/graphics.h"
 #include "psyq/libcd.h"
 #include "main/game.h"
+
 #define MENU_STAT_BAR_WIDTH_MAX 6400 // width a stat value is scaled into, see the stat bar quads
 #define MENU_STAT_LABEL_SHADE 0x40 // grey the labels of every other stat row are shaded with
 #define MENU_STAT_BAR_QUAD_HEIGHT 6 // height of one stat bar quad
@@ -15,6 +16,7 @@
 #define MENU_STAT_DELTA_DIGIT_COUNT 3
 #define MENU_STAT_VALUE_DIGIT_START (MENU_MAX_DIGITS - MENU_STAT_VALUE_DIGIT_COUNT)
 #define MENU_STAT_DELTA_DIGIT_START (MENU_MAX_DIGITS - MENU_STAT_DELTA_DIGIT_COUNT)
+
 extern u8 g_MenuOverlayIndex; // Index of the menu overlay the menu was entered with
 extern u16 D_801EA53C[]; // String IDs of the menu strings
 extern u16 D_801EA542[]; // String IDs of the menu strings
@@ -50,6 +52,7 @@ extern u8* GetGearWeaponName(s32 itemId);
 extern u8* GetAccessoryName(s32 itemId);
 extern u8* GetGearAccessoryName(s32 itemId);
 extern s32 SystemRenderStringEntry(u8* pSrc, void* pDst, s32 length, s32 mode);
+
 #define MENU_CHARACTER_SLOT_COUNT 3 // party slots the character cursor wraps over
 #define MENU_STAT_VALUE_COUNT 9 // stat values MenuCopyEquipmentToPanel copies out of the dressing room
 #define MENU_EQUIPMENT_ROW_COUNT 5 // rows of the character panel; the two gear panels draw 4
@@ -68,6 +71,7 @@ typedef struct {
     /* 0x2A6 */ u8 accessoryIds[MENU_EQUIPMENT_ROW_COUNT];
     /* 0x2AB */ u8 unk2AB;
 } MenuEquipmentPanel; // Size: 0x2AC
+
 void MenuSetupPointerCursors(s32 arg0);
 void MenuFreeScrollHandle(void);
 void MenuFreeWindow(s32 arg0);
@@ -96,6 +100,7 @@ s32 func_8002675C(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 
 void MenuSetQuadVertices(SVECTOR* pVertices, u16 x, u16 y, u16 width, u16 height);
 void MenuSetPolySemiTransGrey(P_TAG* pTag);
 void ResourceHelperGetTexCoords(MenuResourceDirectory* pDir, u32 index, s32* pDirentCount, s32* pTexPageId, s32* pClutX, s32* pClutY, s32* pTexPageX, s32* pTexPageY);
+
 void MenuSetGearWindowQuads(s32 arg0, u_char arg1, u_char arg2) {
     u_char selected = (arg2 == 0);
     s32 i;
@@ -121,6 +126,7 @@ void MenuSetGearWindowQuads(s32 arg0, u_char arg1, u_char arg2) {
         GEAR_PRIMS->shoulderButtonPrimCount = 2;
     }
 }
+
 void MenuSetStatRowLabelQuads(s32 x, s32 y, u_char statGroup) {
     s32 texCoords[6]; // Filled and ignored
     s32 start;
@@ -244,6 +250,7 @@ void MenuSetStatBarValues(u_short arg0, u_short arg1, s32 arg2) {
     }
     g_MenuStatBarDeltaWidth = MENU_STAT_BAR_WIDTH_MAX * (100 * g_MenuStatBarDelta / arg2) / 10000;
 }
+
 s32 MenuMaxStatValue(s32 unusedArg, u16* p0, u16* p1) {
     SVECTOR unusedFrame[3]; // original allocates a 0x18 frame it never writes
     u16 max = 0;
@@ -382,6 +389,7 @@ void MenuDrawStatTable(s32 arg0, u_char arg1, s32 arg2, s32 arg3) {
     g_Menu->pManager->shouldRenderUnk35C = 1;
     STAT_PRIMS->labelContext = g_Menu->renderContext;
 }
+
 void func_801D8EA4(u_char arg0, u_char arg1, u_char arg2, u_char arg3) {
     s32 rowCount;
     s32 rowX;
@@ -604,6 +612,7 @@ s32 MenuRunSoundModeMenu(void) {
     g_Menu->pManager->unk3 = 0;
     return 1;
 }
+
 void MenuOpenCardEvents(void) {
     MenuCloseCardEvents();
     Vsync(0);
@@ -623,6 +632,7 @@ void MenuOpenCardEvents(void) {
     EnableEvent(g_Menu->menuUnk2->cardEvents[3]);
     ExitCriticalSection();
 }
+
 s32 MenuBeginCardOperation(void) {
     MenuUnk2* pMenu;
     u_char result = 1;
@@ -668,6 +678,7 @@ extern s32 g_MenuCharacterLabelXPositions[]; // X positions of the character pan
 extern s32 g_MenuGearCharacterLabelXPositions[]; // The same X positions, second row of the layout
 extern s32 g_MenuCharacterLabelYPositions[]; // Y positions of the label glyphs of the first row
 extern s32 g_MenuGearCharacterLabelYPositions[]; // Y positions of the label glyphs of the second row
+
 void MenuBuildCharacterPrims(MenuCharacter* pCharacter, u_char characterId, u_char localIndex, s32 arg3, s32 arg4, u_char arg5);
 void MenuSetFt4QuadVertices(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
 void MenuSetRowQuadVertices(s32 count, void* pStrings, void* pStringIds, void* pXOffsets, void* pShouldRender,
@@ -686,6 +697,7 @@ void MenuSetStringPrimitives(MenuString* pStringList, s32 index, s32 yOffset, s3
 void* GetItemName(int entryId);
 s32 SystemRenderStringEntry(u8* pSrc, void* pDst, s32 len, s32 mode);
 void SystemDecodeGlyphCodesN(u16* pInput, u8* pOutput, int count);
+
 void MenuShutdown(void) {
     s32 i;
 
@@ -708,6 +720,7 @@ void MenuShutdown(void) {
     CdReadCallback(g_MenuSavedCdReadCallback);
     ExitCriticalSection();
 }
+
 void MenuLoadUnkDE0Strings(void) {
     if (g_MenuOverlayIndex != 2) {
         MenuLoadStringsFromIds(sizeof(g_Menu->unkDE0) / sizeof(g_Menu->unkDE0[0]), g_Menu->unkDE0, D_801EA53C,
@@ -717,6 +730,7 @@ void MenuLoadUnkDE0Strings(void) {
                                g_Menu->pManager->shouldRenderStringsDE0);
     }
 }
+
 s32 MenuRunSubMenuChoiceLoop(u8 arg0, u8 arg1) {
     u8 active;
     u8 firstRun;
@@ -846,6 +860,7 @@ void MenuInitializeUnk42CPanel(void) {
     bzero(pMenu, sizeof(MenuUnk9));
     MenuLoadResourceSet(0);
 }
+
 void MenuFreeUnk42CPanel(void) {
     MenuFreeScrollHandle();
     MenuFreeWindow(3);
@@ -926,6 +941,7 @@ void func_801DA5BC(s32 arg0) {
     HeapFree(pWorkspace);
     g_Menu->pManager->shouldRenderUnk42C = 1;
 }
+
 void MenuBuildItemPrims(s32 arg0, s32 arg1) {
     MenuShopItem* pItem;
     RECT rect;
@@ -1006,12 +1022,14 @@ void MenuBuildItemPrims(s32 arg0, s32 arg1) {
         g_Menu->pItemRows->shouldRenderPrimGroup = 0;
     }
 }
+
 void MenuInitializeArrowCursor(u_char index) {
     g_Menu->arrowCursors[index] = HeapAlloc(sizeof(MenuArrowCursor), 0);
     bzero(g_Menu->arrowCursors[index], sizeof(MenuArrowCursor));
     g_Menu->arrowCursors[index]->curAnimFrame = MENU_ARROW_CURSOR_LAST_ANIM_FRAME;
     g_Menu->arrowCursors[index]->animFrameDuration = 0;
 }
+
 void MenuBuildArrowCursorPrim(s32 arg0, s32 arg1, u_char arg2, u_char arg3) {
     MenuArrowCursor* pCursor;
     u8* pPoly;
@@ -1079,6 +1097,7 @@ void MenuFreeArrowCursor(u_char index) {
     HeapFree(g_Menu->arrowCursors[index]);
     g_Menu->pManager->shouldRenderArrowCursor[index] = 0;
 }
+
 void MenuSetAllPrimsShadingMode(u_char arg0) {
     POLY_FT4* pPoly;
     MenuString* pRow;
@@ -1117,6 +1136,7 @@ void MenuSetAllPrimsShadingMode(u_char arg0) {
         MenuSetPrimShadingMode(pPoly, arg0);
     }
 }
+
 void MenuBuildPartyCharacterPrims(s32 arg0) {
     MenuCharacter* pCharacter;
     s32* pPositionsX;

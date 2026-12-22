@@ -2,8 +2,10 @@
 #include "system/menu.h"
 #include "menu/save_slot.h"
 #include "menu/prim_buffer.h"
+
 extern u8 g_GearPilotIds[];
 extern u8 MenuGetGearWeightClassExcess(u8 gearId);
+
 void MenuApplyGearAccessories(MenuDressingRoom* pDressingRoom, u8 gearId) {
     GameGear* pGear;
     GearAccessory* pAccessory;
@@ -202,6 +204,7 @@ void MenuSetGearHpScaled(MenuDressingRoom* pDressingRoom, u8 gearId) {
 // Extent of the texture window MenuInitializeWindowGraphics gives the window's
 // draw modes: one whole 256x256 VRAM page, in VRAM words.
 #define MENU_TEXTURE_WINDOW_SIZE 256
+
 void MenuSaveSlotWriteGameState(MenuSaveSlot* pSlot) {
     MenuSaveCharacter* pSaveCharacter;
     GameGear* pGear;
@@ -234,10 +237,12 @@ void MenuSaveSlotWriteGameState(MenuSaveSlot* pSlot) {
     size = sizeof(pSlot->unk1920);
     memcpy(&pSlot->unk1920, (u8*)&g_GameState + 0x1920, size);
 }
+
 void MenuApplyGearFrame(MenuDressingRoom*, u8);
 void MenuApplyGearArmor(MenuDressingRoom*, u8);
 void MenuApplyGearEngine(MenuDressingRoom*, u8);
 void MenuApplyGearAccessories(MenuDressingRoom*, u8);
+
 void MenuSaveSlotReadGameState(MenuSaveSlot* pSlot, MenuDressingRoom* pDressingRoom) {
     MenuSaveCharacter* pSaveCharacter;
     GameGear* pGear;
@@ -274,6 +279,7 @@ void MenuSaveSlotReadGameState(MenuSaveSlot* pSlot, MenuDressingRoom* pDressingR
     size = sizeof(pSlot->unk1920);
     memcpy((u8*)&g_GameState + 0x1920, &pSlot->unk1920, size);
 }
+
 void MenuFillInventoryTables(void) {
     u8 i;
 
@@ -481,10 +487,13 @@ typedef struct {
     /* 0x0 */ u16 coord;
     /* 0x2 */ u16 pad2;
 } MenuGlyphCellPos; // Size: 0x4
+
 void MenuInitializePolyFt4(POLY_FT4* pPoly);
 void MenuSetQuadVertices(SVECTOR* pVertices, u16 x, u16 y, u16 width, u16 height);
+
 extern u16 g_MenuCellPrimXs[];
 extern u16 g_MenuCellPrimYs[];
+
 void MenuInitializeCellQuadPrims(s32 index) {
     MenuCellPrimBlock* pBlock;
     u16* pX;
@@ -514,6 +523,7 @@ void MenuInitializeCellQuadPrims(s32 index) {
     SetDrawMode(&pBlock->drawModes[0], 0, 0, GetTPage(0, 2, 0x140, 0x80), &rect);
     SetDrawMode(&pBlock->drawModes[1], 0, 0, GetTPage(0, 2, 0x140, 0x80), &rect);
 }
+
 void MenuInitializeCellLinePrims(s32 index) {
     MenuCellPrimBlock* pBlock;
     u16* pX;
@@ -548,6 +558,7 @@ void MenuCreateCellPrimBlocks(void) {
 }
 extern u16 g_MenuGlyphSjisTable[];
 extern u8 g_MenuGlyphIsDoubleByte;
+
 void MenuFreeCellPrimBlocks(void) {
     int i;
 
@@ -557,6 +568,7 @@ void MenuFreeCellPrimBlocks(void) {
 }
 extern MenuGlyphCellPos D_801E9994[0x15];
 extern MenuGlyphCellPos D_801E99E8[2];
+
 void MenuInitializeGlyphQuadPrims(void) {
     MenuGlyphCellPos* pCellX;
     MenuGlyphCellPos* pCellY;
@@ -585,8 +597,10 @@ void MenuInitializeGlyphQuadPrims(void) {
         }
     }
 }
+
 extern u16 D_801E99F0[];
 extern u16 D_801E99F8[];
+
 void MenuInitializeSlotHighlightPrims(void) {
     u16* pX;
     s32 i;
@@ -607,6 +621,7 @@ void MenuInitializeSlotHighlightPrims(void) {
                0, 0x8A, 0x140, 0x8A);
     }
 }
+
 extern s32 g_MenuSlotResourceXs[];
 extern s32 g_MenuSlotResourceYs[];
 extern s32 g_MenuSlotResourceIds[];
@@ -649,6 +664,7 @@ void func_801E61B0(void) {
     }
 }
 #undef SLOT
+
 void MenuAllocatePrimBuffer(void) {
     void* pMem;
     u32 unk[2]; // unused: the original frame has 8 bytes of locals we cannot express
@@ -659,6 +675,7 @@ void MenuAllocatePrimBuffer(void) {
     MenuInitializeGlyphQuadPrims();
     MenuInitializeSlotHighlightPrims();
 }
+
 void MenuFreePrimBuffer(void) {
     HeapFree(g_Menu->pPrimBuffer);
     g_Menu->pManager->characterWindowBuilt = FALSE;
@@ -776,8 +793,10 @@ void MenuBuildGlyphTexture(s32 index) {
 }
 s32 func_8002675C(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
 void MenuSetPlayTimeDigits(u32 value);
+
 extern s32 g_MenuPlayTimeQuadXs[];
 extern s32 D_801E9FE4[];
+
 void MenuBuildPlayTimePrims(MenuSaveSlot* pSave) {
     s32 i;
 
@@ -799,8 +818,10 @@ void MenuBuildPlayTimePrims(MenuSaveSlot* pSave) {
     func_8002675C(g_Menu->resources, (pSave->index + 1) % 10, ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->unk2C7C[3],
                   g_Menu->renderContext, 0x18, 0x6E, 0x1000);
 }
+
 extern u32 g_MenuSlotSpriteX[];
 extern u32 g_MenuSlotSpriteY[];
+
 void MenuDrawSlotSprite(u8 slot, MenuSaveSlot* pSave) {
     func_8002675C(g_Menu->resources, pSave->characterIds[slot] + MENU_TEX_CHARACTER_PORTRAITS_SMALL,
                   ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[slot].portrait, g_Menu->renderContext,
@@ -814,8 +835,10 @@ void MenuDrawSlotSprite(u8 slot, MenuSaveSlot* pSave) {
 // Where those digits start in g_Menu->digits.
 #define MENU_SLOT_STAT_DIGIT_START (MENU_MAX_DIGITS - MENU_SLOT_STAT_DIGIT_COUNT)
 void MenuParseNumberToDigits(u32 number);
+
 extern u32 g_MenuSlotDigitX;
 extern u32 g_MenuSlotDigitY;
+
 #define SLOT_PRIMS (((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[slot])
 
 // Draws a party slot's level; the second stat (unk19) is parsed but none of its digits are drawn.

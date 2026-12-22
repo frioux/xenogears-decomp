@@ -69,6 +69,7 @@ extern u16 g_SystemPalette1;
 extern u16 g_SystemPalette2;
 void MenuSetFt4QuadVertices(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
 void MenuInitializePolyFt4(POLY_FT4* pPoly);
+
 void MenuSetQuadVertices(SVECTOR* pVertices, u16 x, u16 y, u16 width, u16 height);
 s32 func_800263E4(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale, s32 mirrorX, s32 mirrorY);
 s32 func_8002675C(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
@@ -80,6 +81,7 @@ void MenuSetGearWindowLevelDigits(u_char index, u_char characterId);
 void MenuSetGearWindowWideNumberPrims(u_char index, u_char characterId);
 void MenuSetGearWindowWideNumber2Prims(u_char index, u_char characterId);
 void func_801D7884(u_char index, u_char characterId);
+
 void MenuSetWindowScrollBar(u_char index, u_short x, u_short y, u_short width, u_short height) {
     MenuWindow* pWindow = g_Menu->windows[index];
 
@@ -94,6 +96,7 @@ void MenuSetWindowScrollBar(u_char index, u_short x, u_short y, u_short width, u
     MenuSetQuadVertices(&pWindow->vertsScrollBarEnds[4], x, y + height, 8, -8);
     MenuSetQuadVertices(pWindow->vertsScrollBarEmpty, x, y + 8, 8, height - 8);
 }
+
 void MenuSetPolySemiTransGrey(P_TAG* pTag);
 void MenuInitializeWindowBorderCorners(u_char index, u_short x, u_short y, u_short width, u_short height) {
     MenuWindow* pWindow = g_Menu->windows[index];
@@ -152,6 +155,7 @@ void MenuSetWindowBorderTop(u_char index, u_short x, u_short y, u_short width) {
         MenuSetPolySemiTransGrey((P_TAG*)&pWindow->polysWindowBorderTop[i * 2 + g_Menu->renderContext]);
     }
 }
+
 void MenuSetWindowBorderBottom(u_char index, u_short x, u_short y, u_short width, u_short height) {
     MenuWindow* pWindow = g_Menu->windows[index];
     u16 bottom;
@@ -194,6 +198,7 @@ void MenuSetWindowBorderLeft(u_char index, u_short x, u_short y, u_short height)
            MenuSetPolySemiTransGrey((P_TAG*)&pWindow->polysWindowBorderLeft[i * 2 + g_Menu->renderContext]);
        }
    }
+
 void MenuSetWindowBorderRight(u_char index, u_short x, u_short y, u_short width, u_short height) {
     MenuWindow* pWindow = g_Menu->windows[index];
     u16 right;
@@ -215,6 +220,7 @@ void MenuSetWindowBorderRight(u_char index, u_short x, u_short y, u_short width,
         MenuSetPolySemiTransGrey((P_TAG*)&pWindow->polysWindowBorderRight[i * 2 + g_Menu->renderContext]);
     }
 }
+
 void MenuSetWindow(u_char index, u_short x, u_short y, u_short width, u_short height,
                    u_char useDefaultMatrix, s32 zIndex, u_char hasScrollBar) {
     MenuWindow* pWindow = g_Menu->windows[index];
@@ -410,6 +416,7 @@ void MenuSetCharacterLevelDigits(u_char index, u_char characterId, s32 x, s32 y)
 typedef struct {
     /* 0x00 */ MenuWindowTween tweens[3];
 } MenuWindowTweens; // Size: 0x6C
+
 void MenuSetCharacterWindowContents(u_char index, u_char characterId) {
     MenuCharacterWindow* pWindow;
     s32 x;
@@ -455,7 +462,9 @@ typedef struct {
 // g_Menu->playTimeDigitIds and the seconds at slot 5
 #define MENU_PLAY_TIME_MINUTES_INDEX 3
 #define MENU_PLAY_TIME_SECONDS_INDEX 5
+
 #define GOLD_WINDOW ((MenuGoldWindow*)g_Menu->pGoldWindow)
+
 void MenuSetGoldDigits(s32 x, s32 y) {
     s32 i;
 
@@ -898,6 +907,7 @@ void func_801D7884(u_char index, u_char row) {
                                 GEAR_PRIMS->digitPrims[i * 2 + g_Menu->renderContext].y0);
     }
 }
+
 void MenuSetGearWindowContents(u_char index, u_char characterId) {
     MenuSetGearWindowNamePrims(index, characterId);
     MenuSetCharacterIconPrims(characterId);
