@@ -390,39 +390,32 @@ void func_800AB808(void) {
 
 
 
-typedef struct {
-    s32 mapNum;
-    s32 unk4;
-    s32 unk8;
-    s32 archiveIndex;
-    s32 itemId;
-    s32 unk14;
-    s32 unk18;
-    s32 unk1C;
-} FieldMapSpriteEntry; // Size: 0x20
+// One flat word table, eight words per map; map number 0xFFFF ends it
+enum {
+    MAP_NUM,
+    SCALE_X,
+    SCALE_Y,
+    ARCHIVE_INDEX,
+    ITEM_ID,
+    OFFSET_X,
+    OFFSET_Y,
+    HAS_EXTRA_STEP,
+    MAP_SPRITE_WORDS
+};
+#define MAP_SPRITE(index, word) (g_FieldMapSpriteTable[(index) * MAP_SPRITE_WORDS + (word)])
 
-extern FieldMapSpriteEntry g_FieldMapSpriteTable[];
+// Archive index of the first map sprite in directory 4
+#define MAP_SPRITE_FIRST_FILE 0x7FB
+
+extern s32 g_FieldMapSpriteTable[];
 
 extern s32 g_GameSceneMapNum;
 extern u16 g_FieldButtonsPressedOnce;
 extern void func_800AB808();
 
 // Show the current map's full-screen picture until the button is pressed.
-// Parked at 93.34% (608 bytes, retail 668). Residual: retail keeps the table base (s2)
-// and index * 0x20 (s1) apart and re-adds them before each of seven field reads; cc1
-// merges the sum into one register (8 insns and one saved register short).
-// Ruled out: the search and body inside the loop, for(;;) with break, an inline
-// element getter, the bare global, a volatile element pointer, every compiler in
-// tools/ and ~/xw/gcc-extra.
-// Lead: passing the five entry fields as arguments to an inline "show the picture" helper gives
-// retail's shape of loading all of them before the first store (-1 instruction with a while search),
-// but cc1 still folds base + index * 0x20 into one register.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800ABA98);
-#else
 void func_800ABA98(void) {
     RECT rect;
-    FieldMapSpriteEntry* pTable;
     void* pImage;
     void* pFile;
     s32 mapNum;
@@ -430,22 +423,21 @@ void func_800ABA98(void) {
     s32 index;
 
     mapNum = g_GameSceneMapNum & 0x3FFF;
-    pTable = g_FieldMapSpriteTable;
     for (index = 0;; index++) {
-        if (pTable[index].mapNum == 0xFFFF) {
+        if (MAP_SPRITE(index, MAP_NUM) == 0xFFFF) {
             return;
         }
-        if (pTable[index].mapNum == mapNum) {
+        if (mapNum == MAP_SPRITE(index, MAP_NUM)) {
             break;
         }
     }
 
-    if (FieldInventoryHasItem(pTable[index].itemId) != -1) {
-        g_FieldScreenOverlayScaleX = pTable[index].unk4;
-        g_FieldScreenOverlayScaleY = pTable[index].unk8;
-        archiveIndex = pTable[index].archiveIndex;
-        g_FieldScreenOverlayOffsetX = pTable[index].unk14;
-        g_FieldScreenOverlayOffsetY = pTable[index].unk18;
+    if (FieldInventoryHasItem(MAP_SPRITE(index, ITEM_ID)) != -1) {
+        g_FieldScreenOverlayScaleX = MAP_SPRITE(index, SCALE_X);
+        g_FieldScreenOverlayScaleY = MAP_SPRITE(index, SCALE_Y);
+        archiveIndex = MAP_SPRITE(index, ARCHIVE_INDEX);
+        g_FieldScreenOverlayOffsetX = MAP_SPRITE(index, OFFSET_X);
+        g_FieldScreenOverlayOffsetY = MAP_SPRITE(index, OFFSET_Y);
         rect.x = 0x300;
         rect.y = 0x100;
         rect.w = 0xA0;
@@ -457,14 +449,13 @@ void func_800ABA98(void) {
 
         ArchiveCdDataSync(0);
         ArchiveSetIndex(4, 0);
-        archiveIndex += 0x7FB;
-        pFile = HeapAlloc(ArchiveDecodeAlignedSize(archiveIndex), 0);
-        ArchiveReadFileToBuffer(archiveIndex, pFile, 0, 0x80);
+        pFile = HeapAlloc(ArchiveDecodeAlignedSize(archiveIndex + MAP_SPRITE_FIRST_FILE), 0);
+        ArchiveReadFileToBuffer(archiveIndex + MAP_SPRITE_FIRST_FILE, pFile, 0, 0x80);
         ArchiveCdDataSync(0);
         FieldLoadTIMWithClut((u_long*)pFile, 0x300, 0x100, 0, 0xF6, 0, 0);
         HeapFree(pFile);
 
-        if (pTable[index].unk1C == 1) {
+        if (MAP_SPRITE(index, HAS_EXTRA_STEP) == 1) {
             func_800AB808();
         }
         FieldInitScreenOverlayPrims();
@@ -496,7 +487,6 @@ void func_800ABA98(void) {
         HeapFree(pImage);
     }
 }
-#endif
 
 
 

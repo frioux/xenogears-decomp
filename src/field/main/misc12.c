@@ -43,62 +43,14 @@ extern s32 g_FieldPartyActorSlots[];
 #define FIELD_WALK_DIRECTION_NONE 0xFF
 
 
-/* 98.11% / 1080 bytes (retail 1080 EXACT) / 270 insns. Parked attempt.
-   FIELD ROUND 601 - the 97.96% / 1076-byte wall of rounds 408-552 was ONE missing
-   instruction, and the round-408 "scheduling, not source order" conclusion was
-   right only about the *residual*: an empty `do { } while (0);` BETWEEN the
-   `pTargetActor = ...` statement and the radius call (a block boundary, the
-   h-empty-do-while lever) buys that instruction and lands retail's exact 1080
-   bytes. Without it cc1 schedules the cur-actor pointer load into the load-delay
-   slot of `lw s0,0x4C(v1)` and the arm is 4 bytes short (unlinkable, 97.96).
-   WHAT IS LEFT is 6 rows inside the case-2 arm's single basic block, all one
-   permutation: retail loads BOTH addresses before the `addu v1,v1,a0` and keeps
-   the last index `sll v1,v1,0x2` first of the group, so its slot filler is a nop
-   after `lw s0` and its lhu pair reads target-then-cur (`lhu v0,30(s0)`,
-   `lhu a0,30(a1)`, `addu a0,v0,a0`); this body loads g_FieldActors one slot
-   EARLY (above that sll), sinks the cur load below `lw s0` (so the nop lands
-   after the CUR load) and reads the lhu pair cur-then-target. Same instruction
-   multiset, same 1080 bytes, same callee-saved map.
-   MEASURED THIS ROUND, none better: target-first operand order + barrier
-   97.20% / 1084 (adds a second nop); g_FieldActors() lvalue instead of the plain
-   volatile global - byte-identical 98.11; `s16 targetRange = pTargetActor->solidRange;`
-   before the barrier with the sum over the local 97.37% / 1080; decomp-permuter
-   4 min / -j2 PERMUTER_BETTER base=505 best=407 whose only change is DELETING the
-   barrier (i.e. the 1076-byte unlinkable body) - rejected, the barrier is the
-   instruction. Earlier rounds (re-read, not repeated): pointer locals for
-   cur/element, a sum temp, x/z assigned first, a barrier AROUND the arm,
-   volatile casts, -fno-schedule-insns both ways, 2.6.0-psx 95.27,
-   2.7.2-cdk 96.74/96.50, three permuter runs on the 1076-byte body.
-   tools/rounds/levers.md carries this wall as
-   c-a-second-operands-address-load-hoisted-above-the-first-operands-addu-is-not-source-reachable;
-   the residual is sched2's within-block placement of two independent address
-   loads, and both operand orders give it mirrored.
-   What got it this far: a local pointer for the shared tail (the original keeps
-   it in call-clobbered a2 and re-reads the global after FieldGetVec2Angle and in
-   the arrival arm, so those statements name g_FieldScriptVMCurActor directly) and
-   separate block-scoped rotation variables per arm.
-   FIELD ROUND 610 re-measured the barrier body live: still 98.11 / 1080 / 270 with
-   the same 6-row residual, and four more spellings are dead - a `pCurActor =
-   g_FieldScriptVMCurActor;` line BEFORE the pTargetActor statement is 97.74 / 1076
-   (the pointer then lives across the second FieldScriptVMGetActorIndex call and
-   takes s1, and the cur load lands above the jal), the same line AFTER it is 97.72 /
-   1076 (gcc coalesces the single use away), splitting the index into a `slot` local
-   so the cur read can sit between the call and the table access is 97.72 / 1076
-   (chain unchanged, cur load still below `lw s0`), and presets on the barrier body
-   are unchanged: 2.6.0 95.27, cdk 96.89, -O3 98.11, -G0 98.11.
-   FIELD ROUND 611 (redo lane) re-measured the barrier body LIVE: still 98.11 /
-   1080 bytes / 270 insns with the same six-row case-2 residual (the two symbol
-   loads and the `sll v1,v1,0x2` order, and the lhu pair). Three more spellings
-   measured dead: a `s16 curRange = g_FieldScriptVMCurActor->solidRange;`
-   statement before the call with the sum target-first over the local is 98.07 /
-   1080 (58 rows), the same without the barrier is 97.93 / 1076 (unlinkable), and
-   a SECOND barrier between the radius call and the `x = CONV_TO_GTE(...)` line is
-   97.00 / 1084. */
-// 99.39%, 1076 bytes vs 1080. Case 2 only: retail has 'lw s0,0x4C(v1); nop; lhu v0,0x1E(s0); lhu
-// a0,0x1E(a1)', we fill the load delay slot with the current actor's lhu. Reading the current actor
-// into pTailActor first gives retail's two symbol loads ahead of that lw. Tried: either operand
-// order, inline range helpers, the index in a local; a 5-minute permuter run (12261 iterations)
-// only swapped the operands (99.43%, then v0/a0 are exchanged).
+// 99.39%, 1076 bytes, retail 1080. One instruction short, in case 2 only: retail has
+// 'lw s0,0x4C(v1); nop; lhu v0,0x1E(s0); lhu a0,0x1E(a1)', and we fill the load delay slot with the
+// current actor's lhu. Reading the current actor into pTailActor first gives retail's two symbol
+// loads ahead of that lw.
+// Ruled out: either operand order; the ranges, their sum, the actor index or the element pointer in
+// locals of any width; reusing x, radius, pActorData or pFieldActor; inline range helpers; the
+// other compilers; the permuter (it only swaps the operands). An empty do-while between the two
+// statements gives the missing instruction, but not the order (98.11%), and is a probe.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc12", func_80099AC0);
 #else

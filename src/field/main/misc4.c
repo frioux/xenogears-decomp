@@ -1684,12 +1684,19 @@ storeback:
 extern u_int* g_FieldWalkmeshMaterialFlags;
 extern u_char g_FieldPartyMoveInProgress;
 
-// 99.92%, 1916 bytes = retail. Only the frame differs: retail 0x90, ours 0x88, the same unused
-// 8-byte
-// reload slot as func_8007C694 (see its note).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007BEF4);
-#else
+// The loaded walkmesh file and the tables found in it, one per walkmesh layer
+typedef struct {
+    /* 0x00 */ void* pFile;
+    /* 0x04 */ void* pSpriteData;
+    /* 0x08 */ u_int* pMaterialFlags;
+    /* 0x0C */ FieldWalkmeshTriangleRecord* pTriangles[4];
+    /* 0x1C */ FieldWalkmeshVertexRecord* pVertices[4];
+    /* 0x2C */ s32 numTriangles[4];
+    /* 0x3C */ s16 triCount;
+} FieldWalkmesh; // Size: 0x40
+
+extern FieldWalkmesh g_FieldWalkmesh;
+
 typedef union {
     struct {
         u_int : 8;
@@ -1712,33 +1719,27 @@ int func_8007BEF4(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
     s32 vA;
     s32 vB;
     s32 vC;
-    s32 posX;
-    s32 movX;
-    s32 posZ;
-    s32 movZ;
 
     nTri = pActor->walkmeshTriIds[pActor->walkmeshId];
-    pTri = g_FieldWalkmeshTriangles[pActor->walkmeshId];
-    pVerts = g_FieldWalkmeshVertices[pActor->walkmeshId];
+    pTri = g_FieldWalkmesh.pTriangles[pActor->walkmeshId];
+    pVerts = g_FieldWalkmesh.pVertices[pActor->walkmeshId];
     if (nTri == -1) {
         return -1;
     }
 
-    posX = pPos->vx;
-    movX = pVec->vx;
-    posZ = pPos->vz;
-    movZ = pVec->vz;
-    pOut->vx = (posX + movX) >> 16;
-    nRef = (pOut->vx << 16) + ((posZ + movZ) >> 16);
+    nRef = (((pPos->vx + pVec->vx) >> 16) << 16) + ((pPos->vz + pVec->vz) >> 16);
+    nPos = ((pPos->vx >> 16) << 16) + (pPos->vz >> 16);
+    pOut->vx = (pPos->vx + pVec->vx) >> 16;
     pOut->vz = (pPos->vz + pVec->vz) >> 16;
     pOut->vy = 0;
-    nPos = ((posX >> 16) << 16) + (posZ >> 16);
     nFlagMask = 0;
     if (!((pActor->flags >> (pActor->walkmeshId + 3)) & 1)) {
-        nFlagMask = -(g_FieldPartyMoveInProgress < 1);
+        if (!g_FieldPartyMoveInProgress) {
+            nFlagMask = -1;
+        }
     }
 
-    nFlags = g_FieldWalkmeshMaterialFlags[pTri[nTri].material] & nFlagMask;
+    nFlags = g_FieldWalkmesh.pMaterialFlags[pTri[nTri].material] & nFlagMask;
     if ((nFlags & 0x400000) || nMode == 0x80) {
         nStop = 1;
     } else {
@@ -1804,7 +1805,7 @@ int func_8007BEF4(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
             break;
         }
 
-        nFlags = g_FieldWalkmeshMaterialFlags[pTri[nTri].material] & nFlagMask;
+        nFlags = g_FieldWalkmesh.pMaterialFlags[pTri[nTri].material] & nFlagMask;
         *pFlags = nFlags;
         if ((((FieldMoveFlagsView*)&pActor->scriptFlags)->b.move & (nFlags >> 5)) != 0) {
             nTri = -1;
@@ -1864,7 +1865,6 @@ int func_8007BEF4(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
     }
     return -1;
 }
-#endif
 
 
 
@@ -1892,20 +1892,6 @@ int FieldSetRangeByDelta(int* pCur, int* pNext, int n) {
     return value;
 }
 
-// 99.92%, 1704 bytes = retail. Only the frame differs: retail 0x80, ours 0x78, one unused 8-byte
-// slot above
-// the reload spills (shared with func_8007BEF4 and func_8007D3D4). Declared locals land below the
-// spills,
-// so it is a pseudo given a slot by reload with no insn left. Tried ~700 variants (narrow/wide
-// local types,
-// temporaries and casts on every assignment, pointer and inline spellings of the vertex packing)
-// with
-// tools/scripts/variants.py: none makes the slot. Lead: a permuter run on func_8007D3D4 gets frame
-// 0x80
-// only by reading a never-assigned local (a probe, and it loads from the new slot).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007C694);
-#else
 typedef union {
     struct {
         u_int : 9;
@@ -1920,10 +1906,6 @@ int func_8007C694(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
     FieldWalkmeshTriangleRecord* pTri;
     FieldWalkmeshVertexRecord* pVerts;
     VECTOR normal;
-    s32 posX;
-    s32 movX;
-    s32 posZ;
-    s32 movZ;
     s32 nSavedTri;
     s32 nFlagMask;
     s32 nPos;
@@ -1937,24 +1919,22 @@ int func_8007C694(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
     u_int nFlags;
 
     nTri = pActor->walkmeshTriIds[pActor->walkmeshId];
-    pTri = g_FieldWalkmeshTriangles[pActor->walkmeshId];
-    pVerts = g_FieldWalkmeshVertices[pActor->walkmeshId];
+    pTri = g_FieldWalkmesh.pTriangles[pActor->walkmeshId];
+    pVerts = g_FieldWalkmesh.pVertices[pActor->walkmeshId];
     if (nTri == -1) {
         return -1;
     }
 
-    posX = pPos->vx;
-    movX = pVec->vx;
-    posZ = pPos->vz;
-    movZ = pVec->vz;
-    pRef->vx = (posX + movX) >> 16;
-    nRef = (pRef->vx << 16) + ((posZ + movZ) >> 16);
+    nRef = (((pPos->vx + pVec->vx) >> 16) << 16) + ((pPos->vz + pVec->vz) >> 16);
+    nPos = ((pPos->vx >> 16) << 16) + (pPos->vz >> 16);
+    pRef->vx = (pPos->vx + pVec->vx) >> 16;
     pRef->vz = (pPos->vz + pVec->vz) >> 16;
     pRef->vy = 0;
-    nPos = ((posX >> 16) << 16) + (posZ >> 16);
     nFlagMask = 0;
     if (!((pActor->flags >> (pActor->walkmeshId + 3)) & 1)) {
-        nFlagMask = -(g_FieldPartyMoveInProgress < 1);
+        if (!g_FieldPartyMoveInProgress) {
+            nFlagMask = -1;
+        }
     }
 
     for (i = 0; i < 0x20; i++) {
@@ -2016,7 +1996,7 @@ int func_8007C694(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
             break;
         }
 
-        nFlags = g_FieldWalkmeshMaterialFlags[pTri[nTri].material] & nFlagMask;
+        nFlags = g_FieldWalkmesh.pMaterialFlags[pTri[nTri].material] & nFlagMask;
         if (((FieldWalkFlagsView*)&pActor->scriptFlags)->a.layer & (nFlags >> 3)) {
             nTri = -1;
             break;
@@ -2070,7 +2050,6 @@ int func_8007C694(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
     }
     return -1;
 }
-#endif
 
 
 
@@ -2284,13 +2263,6 @@ int func_8007CD80(VECTOR* pPos, SVECTOR* pPoints, SVec4* pOut) {
     return 0;
 }
 
-// 97.92%, 1092 bytes = retail. Frame 0x80 vs our 0x78 (the unused reload slot of func_8007C694, see
-// its note); beyond that retail stores 0x7FFFFFFF through v0 where we use v1, and two delay slots
-// differ.
-// Tried for the store: chained assignment, reusing a local for the constant, no early returns.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007D3D4);
-#else
 s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s16* pTriIndex, s32* pYMax) {
     FieldWalkmeshTriangleRecord* pTri;
     FieldWalkmeshVertexRecord* pVerts;
@@ -2305,31 +2277,25 @@ s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s1
     s32 vC;
     s32 nSavedTri;
     s32 nStep;
-    s32 posX;
-    s32 movX;
-    s32 posZ;
-    s32 movZ;
     s32 i;
 
+    pTri = g_FieldWalkmesh.pTriangles[nSetIndex];
+    pVerts = g_FieldWalkmesh.pVertices[nSetIndex];
     nTri = pActor->walkmeshTriIds[nSetIndex];
-    pTri = g_FieldWalkmeshTriangles[nSetIndex];
-    pVerts = g_FieldWalkmeshVertices[nSetIndex];
     if (nTri == -1) {
-        goto returnMinusOne;
+        return -1;
     }
 
-    posX = pActor->position.vx;
-    movX = pActor->moveModified.vx;
-    posZ = pActor->position.vz;
-    movZ = pActor->moveModified.vz;
-    out.vx = (posX + movX) >> 16;
-    nRef = (out.vx << 16) + ((posZ + movZ) >> 16);
-    nPos = ((posX >> 16) << 16) + (posZ >> 16);
-    nFlagMask = 0;
+    nRef = (((pActor->position.vx + pActor->moveModified.vx) >> 16) << 16) + ((pActor->position.vz + pActor->moveModified.vz) >> 16);
+    nPos = ((pActor->position.vx >> 16) << 16) + (pActor->position.vz >> 16);
+    out.vx = (pActor->position.vx + pActor->moveModified.vx) >> 16;
     out.vz = (pActor->position.vz + pActor->moveModified.vz) >> 16;
     out.vy = 0;
+    nFlagMask = 0;
     if (!((pActor->flags >> (nSetIndex + 3)) & 1)) {
-        nFlagMask = -(g_FieldPartyMoveInProgress < 1);
+        if (!g_FieldPartyMoveInProgress) {
+            nFlagMask = -1;
+        }
     }
 
     for (i = 0; i < 0x20; i++) {
@@ -2388,40 +2354,35 @@ s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s1
             return -1;
         }
     }
-    if (i == 0x20) {
-        return -1;
-    }
-
-    FieldGetTrianglePlaneHeight(&pVerts[pTri[nTri].v0], &pVerts[pTri[nTri].v1], &pVerts[pTri[nTri].v2], &out, pNormal);
-    *pTriIndex = nTri;
-    nStep = pTri[nTri].stepHeight * 4;
-    if (nStep < 0) {
-        nStep = 0;
-    }
-    if (pActor->walkmeshId != nSetIndex) {
-        if ((g_FieldWalkmeshMaterialFlags[pTri[nTri].material] & 0x800000 & nFlagMask) != 0) {
+    if (i != 0x20) {
+        FieldGetTrianglePlaneHeight(&pVerts[pTri[nTri].v0], &pVerts[pTri[nTri].v1], &pVerts[pTri[nTri].v2], &out, pNormal);
+        *pTriIndex = nTri;
+        nStep = pTri[nTri].stepHeight * 4;
+        if (nStep < 0) {
+            nStep = 0;
+        }
+        if (pActor->walkmeshId != nSetIndex) {
+            if (g_FieldWalkmesh.pMaterialFlags[pTri[nTri].material] & 0x800000 & nFlagMask) {
+                *pY = 0x7FFFFFFF;
+                *pYMax = 0x7FFFFFFF;
+            } else {
+                *pY = out.vy;
+                FieldSetRangeByDelta(pY, pYMax, nStep);
+            }
+        } else if (g_FieldWalkmesh.pMaterialFlags[pTri[nTri].material] & 0x800000 & nFlagMask) {
             *pY = 0x7FFFFFFF;
             *pYMax = 0x7FFFFFFF;
-            return 0;
+        } else if (pActor->moveModified.vx == 0 && pActor->moveModified.vy == 0 && pActor->moveModified.vz == 0) {
+            *pY = out.vy;
+            FieldSetRangeByDelta(pY, pYMax, nStep);
+        } else {
+            *pY = (s16)pActor->curYPos;
+            FieldSetRangeByDelta(pY, pYMax, nStep);
         }
-        *pY = out.vy;
-        FieldSetRangeByDelta(pY, pYMax, nStep);
-    } else if ((g_FieldWalkmeshMaterialFlags[pTri[nTri].material] & 0x800000 & nFlagMask) != 0) {
-        *pY = 0x7FFFFFFF;
-        *pYMax = 0x7FFFFFFF;
         return 0;
-    } else if (pActor->moveModified.vx == 0 && pActor->moveModified.vy == 0 && pActor->moveModified.vz == 0) {
-        *pY = out.vy;
-        FieldSetRangeByDelta(pY, pYMax, nStep);
-    } else {
-        *pY = (s16)pActor->curYPos;
-        FieldSetRangeByDelta(pY, pYMax, nStep);
     }
-    return 0;
-returnMinusOne:
     return -1;
 }
-#endif
 
 
 
