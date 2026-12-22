@@ -62,7 +62,7 @@ extern u8 g_BattleCommandSlotMasks[];
 extern u8 g_BattleCommandRecords[];
 extern void BattleClearFlagC6(void);
 extern void BattleClearSlotFlagsIfChar4(u8 arg0, u8 arg1);
-extern u8 D_800D2C0C[];
+extern u16 D_800D2C0C[];
 extern void func_8009A2D4(u8 arg0);
 extern void BattleBuildSpritePrimLists(u8 arg0);
 extern void BattleDrawSlotValueDigitColumns(u8 arg0);
@@ -256,52 +256,10 @@ void BattleAllocDrawBuffer(void) {
 }
 
 
-/* 91.24% (468 bytes / 117 insns - retail's own instruction count, and every
-   loop register retail's): the quotient is a u8, which is what the "andi
-   v1,a3,0xff before the branch but the raw quotient in the addiu" pair was
-   saying. With `s32 n` the body is 118 insns / 472 bytes and rotates the whole
-   caller-saved set by one (v=a2, offset=a3, n=v0, digits=a1, mfhi=t3); with
-   `u8 n` v=a1, offset=a2, digits=a0, n=a3, both masked copies in v1, the 0xFF in
-   t2, i in t1, D_800D2C0C in t0 - retail exactly - because a QI pseudo may keep
-   the unmasked srl result in its register (the store's addiu reuses it) and is
-   masked at each SI use, which gcc cse's into retail's single andi.
-   SOURCE ORDER IS IRRELEVANT HERE: writing `n = v / 100; digits = 0;` before the
-   three 0xFF stores instead of after them measures the identical 91.24 / 468 /
-   117 (sched1 puts the division back where retail has it either way).
-   What is LEFT is one allocator artifact, the mfhi scratch: retail
-   `mfhi v0 / srl a3,v0,5` at both divisions, ours `mfhi t3 / srl a3,t3,5`, so
-   the third 0xFF store's address stays live across it in v0 (retail has
-   `sb t2,10(v0)` BEFORE the mfhi and `move a0,zero` in the beqz delay slot, ours
-   has them the other way round). Everything still differing downstream is the
-   consequence: retail's three tail address temps take v1 and the
-   g_BattleCommandQueue base loads v0, ours mirror those two.
-   cc1 -da/-dl on this body: the 15 global allocnos are processed
-   115 138 136 77 75 179 166 84 134 86 89 180 74 96 72 and land 115/138 in v1,
-   77 in a0, 75 in a1, 179 in a2, 84/134 in a3, 166 in s0, 72 in s1, 74 in t1,
-   96 in t2 - retail's hand-out - while NO allocno holds t3: the mfhi
-   destination is not in the disposition list and global_alloc prints
-   "Spilling reg 11" twice, i.e. t3 is a spill slot for the mfhi qty, not a
-   priority contest a spelling can re-rank. Treat the residual as parked.
-   Measured dead on this body or the s32-n one: an explicit running byte offset
-   (`offset = 8; offset += 4; pSrc += 2`) 85.22, `s32 v` 89.62 at 476 bytes,
-   declaration order, and two 4-minute permuter runs (base 245 -> 50 -> 40). cdk
-   gives 93.74, so it is not a preset question. Round 306's address-spike note
-   still holds: the per-store address is base-first `(queue + arg0*0x40) + off`,
-   and `(g_BattleCommandQueue + arg0 * 0x40)[off + 8]` commutes the addu (87.12).
-   objdiff's percentage is not monotone for this pair - the 118-insn body scores
-   91.69, the 117-insn one 91.24 - judge by the instruction count. */
+// The stat digit sprites of one slot: rows 2..4 of 4 bytes each from 0x08 of
+// its command row, 0xFF blank, 0x83 the digit zero.
+#define STAT_DIGITS(slot) (g_BattleCommandQueue + ((slot) << 6))
 
-// Round 490: re-measured 91.24% / 468 bytes / 117 insns (unchanged). One new datum: `u8 digits` measures 90.09% / 476 / 119, so the digits counter stays s32. The named blocker is unchanged: the mfhi result is spilled to t3 (global_alloc "Spilling reg 11") where retail has v0, because retail completes the third 0xFF store before the mfhi.
-// Round 505: re-measured 91.24% / 468 bytes / 117 insns == retail's count. New datum: moving 'n = v / 100' ABOVE the three 0xFF stores gives byte-identical output (cc1 normalises the order), so the split 'retail sb t2,10(v0) before mfhi' cannot be bought with source order - it is sched2/reorg choosing ours: fill the lw delay slot with 'move a0,zero' and put the sb in the beqz slot. Parked.
-// Round 629: re-measured 91.24% / 468 bytes / 117 insns (== retail's count). Two new datum, both no help: the source byte written as 'D_800D2C0C[i*2-4]' is byte-identical to '[(i-2)*2]' (91.24), and the three 0xFF stores as a chained 'p[8]=p[9]=p[10]=0xFF' through a pEntry local drops to 79.96% / 432 bytes / 108 insns (it merges/reshapes the stores), so the three separate statements are load-bearing. Named residual unchanged: mfhi lands in t3 (spill slot, global_alloc 'Spilling reg 11') where retail has v0, so ours puts the third sb in the beqz delay slot and retail puts 'move a0,zero' there; every downstream register mirror follows. Not a source-order question (cc1 normalises it, round 505) and not a preset (cdk 93.74).
-// Round 647: re-measured 91.24% / 468 bytes / 117 insns (retail's 117), base body unchanged. NEW: a do{}/while(0) barrier between the third 0xFF store and 'n = v / 100' DOES buy retail's block-1 order (sb t2,10(v0) before mfhi v0, and move a0,zero in the beqz delay slot) but costs the multu hoist - the magic constant and multu move into the block, 118 insns / 88.15%. Putting 'n = v / 100' above the stores as well restores 117/91.24 with the barrier having no effect. The second division ('n = v / 10' inside the L17 block) keeps mfhi t3 in every shape tried. Root cause unchanged: 11 live call-clobbered quantities at mfhi (v0,v1,a0-a3,t0-t2 + mfhi), so the allocator spills to t3; retail frees v0 by completing the store first.
-// Round 657: re-measured 91.24% / 468 bytes / 117 insns (retail's exact count), base body unchanged - the note above is still exact. ONE NEW DATUM, and it is decisive for the mechanism: the SAME body under gcc-2.6.0 (tools/scripts/try_flags.sh battle/main/misc11 func_8007FF14 --gcc gcc-2.6.0-psx) is 99.49% at retail's size with BOTH mfhi/mfhi-shift sites in retail's v0 - so the whole mfhi t3 residual is gcc 2.7.2's div expansion, not the C, and the only lines 2.6.0 still differs on are the two tail stores of the /10 block and the final store (retail sums addu v1,a2,a0 first and adds the base into it; 2.6.0 sums into v0 and adds into the base register) - a 2-register caller-saved swap. Measured dead on the 2.6.0 body, do not repeat: a do{}/while(0) barrier after 'v -= n * 10' (99.49), one before the final store (99.49). Measured dead on the 2.7.2 body this round: 'digits + i * 4' instead of 'i * 4 + digits' (identical, 91.24) and the two tail stores in array-index form 'g_BattleCommandQueue[(arg0 << 6) + i * 4 + digits + 8]' (88.41). The unit cannot switch to 2.6.0 anyway: BattleSetActorFlag34 drops to 97.00 and BattleFindMinValueOtherSlot to 99.69 under it, so a carve would have to be the single 0x8007FF14..0x800800E8 range (both neighbours are 100.00 under either compiler) AND would still sit at 99.49. Park on the div-expansion wall.
-// Round 677: re-measured 91.24% / 468 bytes / 117 insns (retail's count) under the unit's Default preset; body unchanged and the round-657 note still exact. Fresh 2.6.0 unit screen (try_flags --all --gcc gcc-2.6.0-psx): func_8007FF14 99.49, BattleFindMinValueOtherSlot 99.69, BattleSetActorFlag34 97.00, all seven other C functions 100.00 - so the unit cannot switch, and a carve of 0x8007FF14..0x800800E8 would still need this body at 100.00. NEW: the 2.6.0 residual is exactly EIGHT lines, both tail address computations - retail 'addu v1,a2,a0 / lui v0 / lw v0 / addu v0,v0,s0' with ours mirrored into v0 (sum) and v1 (base); the closing 'addu v1,v1,v0' is identical, so it is one caller-saved local-alloc tie repeated in the two blocks. Measured dead on the 2.6.0 body this round: one named sum local feeding BOTH tail stores, 92.33 (its live range spans digits++, which rotates the whole caller-saved map), separate one-use sumA/sumB locals, byte-identical 99.49 (copy-propagated away), and the operand order digits + i * 4, byte-identical 99.49. lever.py lookups (mfhi mult div expansion spill regalloc; regalloc swapped v0 v1 tie mirror) name nothing new: the a-short-temp-merged and a-u8-local-staging entries only restate this park. Parks on the div-expansion wall under 2.7.2 and on a 2-register local-alloc tie under 2.6.0.
-// Round 700: re-measured 91.24% / 468 bytes / 117 insns (retail's count) under the unit's Default preset; body unchanged, the round 647/657/677 notes are still exact. Fresh datum this round: gcc-2.6.0 is still 99.49 (try_flags), so the whole mfhi residual is 2.7.2's div expansion - 2.6.0 keeps multu/mfhi far enough apart that sb t2,10(v0) is scheduled BEFORE the mfhi, which frees v0; a carve would not match either, because 2.6.0's own residual is the two tail addu mirrors. NEW spelling measured dead this round: the hundreds-digit branch with BOTH arms assigning digits (if (n != 0) { ...; digits = 1; } else { digits = 0; }) is 90.21% / 476 bytes / 119 insns - two extra instructions, do not retry. Mechanism now on one axis: global_alloc runs before sched2, and at alloc time the third 0xFF store still sits after the mfhi, so its address pseudo holds v0 across the divide and the mfhi qty spills to t3 (global_alloc 'Spilling reg 11'); sched2 then sinks that sb into the beqz delay slot, giving 'beqz / sb' where retail has 'sb / mfhi / beqz / move a0,zero', and the sum->v0 / base->v1 mirror in both tail blocks follows from it. Only sched1 placing an independent store across the divide fixes it and source order cannot reach it (rounds 505/647). 91.24 is below 99, so per the lane rules no permuter run.
-// Round 717: re-measured 91.24% / 468 bytes / 117 insns (retail's count) under the unit's Default preset; body unchanged, rounds 647/657/677/700 still exact. Residual is one axis only: mfhi lands in the t3 spill slot, so ours sinks the third 0xFF store into the beqz delay slot where retail has 'sb / mfhi v0 / beqz / move a0,zero' and every later register mirrors (sum<->base in both tail blocks). Still below 99, so no permuter run.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc11", func_8007FF14);
-#else
 void func_8007FF14(u8 arg0) {
     s32 i;
     u8 v;
@@ -310,24 +268,23 @@ void func_8007FF14(u8 arg0) {
 
     func_8009A2D4(arg0);
     for (i = 2; i < 5; i++) {
-        v = D_800D2C0C[(i - 2) * 2];
-        *(u8 *)(g_BattleCommandQueue + (arg0 << 6) + i * 4 + 8) = 0xFF;
-        *(u8 *)(g_BattleCommandQueue + (arg0 << 6) + i * 4 + 9) = 0xFF;
-        *(u8 *)(g_BattleCommandQueue + (arg0 << 6) + i * 4 + 0xA) = 0xFF;
+        v = D_800D2C0C[i - 2];
+        STAT_DIGITS(arg0)[i * 4 + 8] = 0xFF;
+        STAT_DIGITS(arg0)[i * 4 + 9] = 0xFF;
+        STAT_DIGITS(arg0)[i * 4 + 10] = 0xFF;
         n = v / 100;
         digits = 0;
         if (n != 0) {
             v -= n * 100;
-            *(u8 *)(g_BattleCommandQueue + (arg0 << 6) + i * 4 + 8) = n + 0x83;
+            STAT_DIGITS(arg0)[i * 4 + 8] = n + 0x83;
             digits = 1;
         }
         n = v / 10;
         if (n != 0 || digits != 0) {
             v -= n * 10;
-            *(u8 *)(g_BattleCommandQueue + (arg0 << 6) + (i * 4 + digits) + 8) = n + 0x83;
-            digits++;
+            STAT_DIGITS(arg0)[i * 4 + digits++ + 8] = n + 0x83;
         }
-        *(u8 *)(g_BattleCommandQueue + (arg0 << 6) + (i * 4 + digits) + 8) = v + 0x83;
+        STAT_DIGITS(arg0)[i * 4 + digits + 8] = v + 0x83;
     }
     BattleAllocDrawBuffer();
     if (g_BattleActorCharIds[arg0] != 7) {
@@ -339,9 +296,6 @@ void func_8007FF14(u8 arg0) {
         g_BattleDisplayState[0xC7] = 1;
     }
 }
-#endif
-
-
 
 
 
@@ -918,8 +872,9 @@ void BattleSetFlag2DBAndReleaseAssets(void) {
 }
 
 void BattleSetActorFlag34(u8 index) {
-    u8 *pEntry = g_BattlePrimPool + index * 0x38;
+    u8 *pEntry = g_BattlePrimPool;
 
+    pEntry += index * 0x38;
     pEntry[0x34] = 1;
 }
 /* 88.70% (1220 bytes - retail's EXACT size - 305 insns against the 306 the
