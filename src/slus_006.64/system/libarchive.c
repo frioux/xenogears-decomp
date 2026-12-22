@@ -6,7 +6,6 @@
 #include "psyq/libgte.h"
 
 // Temp
-extern int func_800286CC(void);
 
 #define ARCHIVE_DEBUG_BLOCK_HEADER_SIZE 0x20
 

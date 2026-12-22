@@ -58,7 +58,7 @@ int PCwrite(int fd, char *buff, int len) {
         if ((u_int)len > 0x8000) {
             nChunk = 0x8000;
         }
-        n = func_8004C530(0, fd, nChunk, buff);
+        n = _SN_write(0, fd, nChunk, buff);
         if (n == -1) {
             return -1;
         }

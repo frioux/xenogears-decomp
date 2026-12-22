@@ -2002,3 +2002,5 @@ g_BattleActingSprite = 0x800C3E1C;
 g_BattleExitPlaysMovie = 0x800D3338;
 g_BattleDispEnv = 0x800C4A7C;
 g_HeapStart = 0x8006FAF0;
+ResetStackPointer = 0x80019548;
+_SN_write = 0x8004C530;
