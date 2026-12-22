@@ -1004,7 +1004,7 @@ void BattleInitPartyStats(void) {
         g_BattleActingSlotState->baseDefense += g_BattleActingSlotState->defenseFromEquipment;
         g_BattleActingSlotState->baseEtherDefense += g_BattleActingSlotState->etherDefenseFromEquipment;
         g_BattleActingSlotState->weight += g_BattleActingSlotState->weightFromEquipment
-                                          + g_BattleActingSlotState->unk46;
+                                          + g_BattleActingSlotState->additionalWeight;
         g_BattleActingSlotState->guardReduction += g_BattleActingSlotState->guardReductionFromEquipment;
         g_BattleActingSlotState->responsiveness += g_BattleActingSlotState->responsivenessFromEquipment;
         g_BattleActingSlotState->agility += g_BattleActingSlotState->agilityFromEquipment - g_BattleActingSlotState->weightPenalty;

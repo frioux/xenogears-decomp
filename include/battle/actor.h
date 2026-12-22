@@ -346,7 +346,7 @@ typedef struct {
     /* 0x40 */ u16 defenseFromEquipment;
     /* 0x42 */ u16 etherDefenseFromEquipment;
     /* 0x44 */ u16 weightFromEquipment;
-    /* 0x46 */ u16 unk46;
+    /* 0x46 */ u16 additionalWeight; // added into weight with weightFromEquipment (BattleInitPartyStats)
     /* 0x48 */ u8 unk48;
     /* 0x49 */ u8 pad49;
     /* 0x4A */ u8 weightPenalty; // subtracted from agility when the slot's stats are built (BattleInitPartyStats), as in GameGear
@@ -358,7 +358,7 @@ typedef struct {
     /* 0x50 */ u8 statBonuses[0x10]; // [0..3] each offset the g_BattleAgilityPenalties entry of the same index, [4] is added to etherAmplification, [6] to attack, [7] is the fuel charge in units of the first row's cost
     /* 0x60 */ u32 hp; // scaled current hp
     /* 0x64 */ u32 maxHp; // scaled max hp
-    /* 0x68 */ u16 weight; // weightFromEquipment and unk46 are added to it
+    /* 0x68 */ u16 weight; // weightFromEquipment and additionalWeight are added to it
     /* 0x6A */ u8 pad6A[0x6];
     /* 0x70 */ u16 baseDefense; // defenseFromEquipment is added to it
     /* 0x72 */ u16 baseEtherDefense; // etherDefenseFromEquipment is added to it; added to the pilot's own against ether
