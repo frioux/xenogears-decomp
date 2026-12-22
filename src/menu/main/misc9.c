@@ -152,142 +152,6 @@ void MenuDrawStatTable(u8 arg0, u8 arg1, u8 arg2, u8 arg3);
 void MenuApplyEquippedItemBonuses(MenuDressingRoom* pDressingRoom, u8 characterId);
 void MenuComputeCharacterStats(MenuDressingRoom* pDressingRoom, u8 characterId);
 
-/* PARKED 97.10%, 1072 bytes (retail 1068), 268 vs 267 insns - 4 bytes OVER, so PARKED.
-   Everything but one site is retail's: prologue, the hoisted idx/pQuantity preheader, both
-   cursor-mask dispatches, all four switch arms, every call, store and delay slot, and the
-   teardown. Register rotation is the only other delta (retail refresh=s1, result=s3;
-   ours s3/s2) and it is a knock-on.
-   THE RESIDUAL IS ONE ADDRESS: the itemIDs clear in the quantity==0 branch. Retail
-   (5 insns) = la(g_GameState+0x1F90) [lui+addiu], addiu v0,t0,150, addu v0,fp,v0, sb -
-   i.e. gcc kept the 150 OUT of the symbol addend and added it as an immediate to the base.
-   Every honest spelling of the target byte (g_GameState.itemIDs[idx], itemQuantities
-   [150+idx], &itemQuantities[150] then [idx], a u8/u32 local, a two-statement pointer
-   walk, a cast through (u8 *)&g_GameState) folds 0x1F90+150 into ONE symbol addend, and
-   that form is unrepresentable here: cc1 emits the bare 'sb $0,g_GameState+8230(reg)'
-   macro (3 insns, 1064 bytes, 96.76). Probed again this round (cc1_probe.sh, 12 spellings
-   with the live pQuantity pointer): gcc only keeps base+150 separate when a REGISTER
-   already holds base, and then it also keeps it live - an extra callee-saved slot, 0xC0
-   frame. The body below is the one spelling that recovers the 5th instruction: a short
-   offset local the permuter found (base=874 -> 784 over 1255 iters in 4 min), but it lands
-   the add on the INDEX side ('li t0,0x96; addu v0,t0,fp; la; addu'), so it is 6 insns, 4
-   OVER retail, and the type is not shippable as written: the honest line is
-   'g_GameState.itemIDs[idx] = 0;' (same byte, 96.76 / 1064 / 4 short). Port whichever side
-   of that trade the next attempt wants; what is left is one instruction either way.
-   JUMP TABLE: this stub owns NO table (no jtbl/.rodata reference in its .s). The unit's
-   three tables belong to func_801DBE54 (+0x00), func_801DDF24 (+0x30) and func_801E05D0
-   (+0x60), so the family cannot be converted whole (a C table is 0x2C + .align 3 = 0x30,
-   three of them are 4 short of the 0x90 range). Do not convert this one expecting a table
-   shift. func_801DB920 returns u_char (retail does andi v0,v0,0xFF after the call).
-   Semantics: the item-use panel - arg0/arg1 select the inventory slot (idx = arg0*2+arg1),
-   the pItem at itemIDs[idx] must have displayFlags 0x80 (and 0x20 unless g_ShopIndex is 0),
-   flags bit 0 marks the paged multi-character item; the loop renders frames until BACK,
-   confirming applies the item to every character in the cursor mask via func_801E31C0 and
-   decrements the quantity, and both exits free the three currentCharacters.
-   ROUND 429, 17 more spellings measured, the folding is total: cc1_probe in a body that keeps
-   pQuantity live yields ONE bare 'sb $0,g_GameState+8230(idx)' for itemIDs[idx],
-   itemQuantities[150+idx], itemQuantities[idx+150], the (u32) cast form, base += 150 then [idx],
-   &itemQuantities[150] then [idx], and the (u8 *) pointer+const form; in context those are
-   96.76 / 1064 (one instruction short). A u8 *p local assigned at the site is HOISTED into a
-   callee-saved register and CSEd with pQuantity, giving 'sb $0,150(reg)' (1048, 90.32). Only a
-   RUNTIME base keeps 150 as an immediate (probe: a u8 *parameter gives 'addiu $2,$17,$18' then
-   'sb $0,150($2)'), and this base is a static symbol, so retail's la+addiu+addu+sb cannot be
-   spelled. Presets do not help: 2.6.0 -O2 -G8 97.10 (unit), 2.7.2 93.64, 2.7.2-cdk 90.70,
-   2.6.0 -G0 97.10, -O3 97.10.
-   ROUND 442: a permuter run (1548 iters, base 784 best 550) found ONE type change that closes
-   the SIZE: `s16 idOffset` -> `unsigned int idOffset` gives 1068 bytes / 267 insns, retail's
-   exact size, 97.47. The residual is now only the ORDER of the two adds: retail forms
-   la(g_GameState+0x1F90) / addiu v0,t0,150 / addu v0,fp,v0 (the constant on the BASE, then the
-   index), this body forms addiu v0,fp,150 / la / addu v0,v0,t0 (the constant on the INDEX).
-   Tried this round, no change: index-first `idx + (quantities + idOffset)` and a (s32) cast on
-   the base - cc1 reassociates both back to index-side; an embedded-assignment pointer local
-   breaks the pQuantity preheader (90.83 / 1056). The register rotation (retail
-   refresh=s1/result=s3/pItemId=s2/active=s5, ours refresh=s5/result=s2/pItemId=s1/active=s3)
-   rides along and is a knock-on of the same pseudo ordering. PARKED at 97.47 / 1068 / 267,
-   i.e. retail's byte count: what is left is an operand-order question, not a size one.
-*/
-
-// BEST 98.45% / 1068 bytes / 267 insns (retail's exact size). Round 456 improves the old
-//    97.47 park with two SOURCE changes, both verified by diff: (1) moving result = 0 INTO the
-//    if (refresh) body - it is the first statement of that block, retail puts it in the beqz
-//    delay slot (97.47 -> 97.70); (2) writing the case-4 mask loop as 'i = 0;' then
-//    'pItemId = &g_GameState.itemIDs[idx];' then 'for (; i < 3; i++)', so the loop preheader
-//    reads refresh=0, i=0, la, addu exactly as retail does instead of forming the address
-//    first (97.70 -> 98.45, 36 -> 34 differing lines).
-//    THREE residuals left, all 34 differing lines are these:
-//    (a) retail refresh=$s1 / pItemId=$s2, this body refresh=$s2 / pItemId=$s1 - a pure
-//        2-cycle swap in the three saving slots that follow result=$s3. Tried and worse:
-//        init order result/active/refresh (97.44, 66 lines) and result/active/flags/refresh
-//        (97.44, 66 lines); declaration order of pItemId/refresh/active has no effect at all
-//        (allocnos are numbered by first use), so the order must come from ref counts this
-//        body cannot change without changing the code.
-//    (b) the itemIDs clear in the quantity==0 arm: retail la(g_GameState+0x1F90) then
-//        addiu v0,t0,150 then addu v0,s8,v0 (the constant on the BASE); this body puts the
-//        150 on the index side. Symbol+150 folds to 0x2026, so the split form needs the base
-//        already in a register, which only a runtime base gives - rounds 429 and 446 measured
-//        17 spellings and cc1_probe on this and closed it; re-tried this round: the itemIDs
-//        address inlined into the loop (90.84 / 263, loses 4 insns), reusing pItemId for the
-//        quantities base (96.43 / 268), a separate u8 *pQuantityBase local (96.45 / 268) and
-//        the (u8*) cast form (no change, same 34 lines).
-//    (c) this body's result=0 and refresh=0 stores inside the if land one delay slot later than
-//        retail's (beqz slot vs first call slot) - reorg, rides on (a).
-// ROUND 468: re-measured 98.45% / 1068 bytes / 267 insns (retail's exact size) from the body below; four scored runs this round, no new best.
-// NEW MEASURED, and it explains residuals (a) and (c) as ONE decision: the two '= 1' inits are a near TIE in global alloc, and the tie breaks on their allocno numbers, i.e. on their statement order.
-//   - 'result = 0; refresh = 1; active = 1;' (the body below): refresh's 'li' is hoisted into the prologue right after the s3 save and active's 'li' lands in the 'andi 0x80 / beqz' delay slot; registers active=$s5 and const-1=$s6 (both retail's) but refresh=$s2 and pItemId=$s1 (mirrored). 98.45 / 1068 / 267, 34 differing lines.
-//   - 'result = 0; active = 1; refresh = 1;' (the flags load before or after refresh measures identically): retail's EXACT hoist/slot pattern - active's 'li' hoisted, refresh's in the delay slot - but then active=$s6 and const-1=$s5, and refresh is still $s2. 98.19 / 1068 / 267, 64 differing lines.
-//   So the (active, const-1) pair IS a tie that a reorder flips, while the (refresh, pItemId) pair does not move in either order: retail has refresh=$s1 (6 QI refs live ~210 insns) ahead of pItemId=$s2 (2 SI refs live ~20 insns), a quotient gap the lever a-global-allocno-priority-is calls unreachable by spelling, and every spelling moves the two together. The one handle left is a variable split that changes the allocno SET, and its only candidate - hoisting pItemId's definition out of case 4 into the loop body to lengthen its live range - moves the 'addu $s2,$s8,$v0' that retail keeps in the arm's preheader (which is what round 456 bought). Do not re-park this on declaration order: six of them measure byte-identical.
-// Residual (b), the itemIDs clear, is unchanged and stays closed: retail la(g_GameState+0x1F90) / addiu v0,t0,150 / addu v0,s8,v0 needs the 150 added to the BASE register, and every folding of it lands on the index side (see rounds 429/442/446/456 above).
-// ROUND 481: un-parked and re-measured 98.45% / 1068 bytes / 267 insns (retail's exact size), so the note below is current.
-// ONE new measurement this round: 'result = 0' moved OUT of the 'if (refresh)' to the top of the loop body (retail's zeroing does execute unconditionally, in the beqz delay slot) measures 98.22% / 1068 / 267 with 54 differing lines: the store is then hoisted into the prologue and the pair ROTATES to result=$s2, refresh=$s3, so that is not the shape retail had. Reverted.
-// The rest of this round came from cc1's own dumps, which replace the note's estimate with numbers: -dg '20 regs to allocate: 76 74 123 179 87 82 81 77 83 73 84 131 80 75 ...' with -dl giving 87 (pItemId) 'used 5 times across 18 insns; pointer' = 2.22 and 81 (refresh) 'used 17 times across 144 insns; 1 bytes' = 0.47. The two are 4.7x apart and 87 is processed 5th against 81's 7th, so retail's (refresh=$s1, pItemId=$s2) hand-out needs 81 to clear 2.22 (refs >= 32, or a live range <= 30 insns on a QI pseudo that retail's own andi pins) or 87 to fall under 0.47 (a live range >= 85 insns for a 2-ref pointer that retail forms in the case-4 preheader). Neither is reachable by spelling: same verdict as lever a-two-init-near-tie-flips-one-pair-not-the-other, do not re-brief residual (a).
-// Also confirmed current: the operand-order half of residual (b) (cc1 always puts the 150 on the index side; k-gcc-26-folds-symbol-plus), and the preset screen (2.7.2 93.64, cdk 90.70, -G0 97.10, -O3 97.10 against 98.45).
-// ROUND 552: re-measured 98.45% / 1068 bytes / 267 insns (retail's exact size) - the note above is current,
-// and this round's cc1_probe adds the MECHANISM for residual (b) so it is not re-briefed again: the split
-// `la(sym+0x1F90)` + `addiu 150` needs the 150 added to a register, and cc1 2.6.0 only produces that when the
-// term it adds is a RUNTIME register, never a propagated constant. Probed in one snippet (menu/main/misc9,
-// unit flags 2.6.0 -O2 -G8): `g_GameState.itemQuantities[idOffset + idx]`, `(itemQuantities + idOffset)[idx]`
-// (this round's new spelling, diff 34 lines / 98.45 - byte-identical to the body below), a 2D
-// `((u_char (*)[150])itemQuantities)[1][idx]`, `u8* pQ = itemQuantities; *(pQ + 150 + idx)`, a
-// `typedef struct { u8 q[150]; u8 ids[150]; }` cast (`->ids[idx]`), an `extern u8 g_GS[] __asm__("g_GameState")`
-// alias at +8080, and `(u8*)(idx + (u32)(itemQuantities + idOffset))` ALL fold to the single bare macro
-// `sb $0,g_GameState+8230(idx)` (3 insns -> 96.76). The same cast-sum shape with a PARAMETER in place of the
-// constant (probe C3: `u8* pBase = (u8*)((u32)itemQuantities + idOffset); *(u8*)(idx + (u32)pBase) = 0;`) is the
-// one form that emits `la $2,g_GameState+8080` / `addu $5,$5,$2` / `addu $4,$4,$5` / `sb $0,0($4)` - i.e. retail's
-// base+offset+idx exactly - and it needs that second term to STAY a register, which a compile-time 150 is not.
-// So (b) is a non-fold cc1 only does for a runtime addend; the body below already recovers retail's 5 instructions
-// at the site with the add on the index side, and the remaining 34 differing lines are (a) plus two knock-ons.
-// ROUND 597: re-measured 98.45% / 1068 bytes / 267 insns (retail's exact size); the note above is current.
-// Four new spellings measured, all no better:
-//   - the id clear with MAX_INVENTORY_ITEMS written inline in place of the idOffset local: 97.19 / 1064 / 266.
-//     So the local IS what keeps the 5th instruction: as a local the 150 stays out of the symbol addend, inline it folds.
-//   - a parenthesized index sum, *(quantities + (idOffset + idx)): 98.07 / 1072 / 268.
-//   - the commutative *(idx + (quantities + idOffset)), which is exactly retail's plus(idx, plus(sym,150)) TREE:
-//     BYTE-IDENTICAL to the body below (98.45 / 1068 / 267, same 34 lines). cc1 canonicalizes both to (idx+150)+sym,
-//     so residual (b)'s addu operand order is not reachable through the C tree either - the tree is not the knob.
-//   - pItemId = NULL; as the function's first statement, to lengthen its live range and flip the (a) pair: byte-identical
-//     (the dead init is eliminated and the allocno's live_length does not move).
-// Both residuals are closed: (a) refresh/pItemId is a 4.7x quotient gap, (b) needs a runtime addend. No permuter run
-// (below the 99% threshold). Do not re-brief this function.
-// ROUND 637: re-measured 98.45% / 1068 bytes / 267 insns (retail's exact size) - note current.
-// Residual (c) is NOT a source-order knob: this preset (XenoMenu260 = 2.6.0 -O2) runs sched2, and writing the
-// `refresh = 0` of the if(refresh) block AFTER the func_801DA5BC call instead of before it is BYTE-IDENTICAL
-// (98.45 / 1068 / 267, same 34 lines) - the two `move`s are register copies, so sched2 places them, and in this
-// body it sinks both past the first `lw a0,40(sp)` where retail has them in the beqz and the jal slot (lever
-// h-sched2-is-on-so-order-is-the-schedulers-not-the-sources). (a) and (b) were not re-opened.
-// ROUND 659: un-parked and re-measured 98.45% / 1068 bytes / 267 insns (retail's exact size), 34 differing lines -
-// the note above is current and was not reopened. Both residuals were re-checked against the two levers that own them
-// (a-two-init-near-tie-flips-one-pair-not-the-other: the refresh/pItemId mirror is a 2.22-vs-0.47 quotient gap with the
-// -dg/-dl numbers already measured; k-gcc-26-folds-symbol-plus: the itemIDs clear needs a RUNTIME addend, probed 12 ways),
-// so this is parked at retail's byte count with only an operand-order/allocator tie left. No permuter run (below 99%).
-// ROUND 681: re-measured 98.45% / 1068 bytes / 267 insns (retail's exact size) from the body below; the long note above is current and was not re-opened.
-// CORRECTION to the arithmetic the earlier rounds quote for residual (a): the sort key is floor_log2(refs)*refs/live_length with NO size term, read this round off cc1's own dumps of THIS body (2.6.0 -O2 -G8: -da -dl -dg, greg/lreg in the container):
-//   ;; 20 regs to allocate: 76 74 123 179 87 82 81 77 83 73 84 131 80 75 71 72 86 129 120 78
-//   ;; Register dispositions: 73 in 4  74 in 2  75 in 30  76 in 16  77 in 19  80 in 23
-//   ;;                        81 in 18  82 in 3  83 in 20  84 in 21  85 in 2  87 in 17
-// i.e. pItemId(87) = 2*5/18 = 0.556 and refresh(81) = 4*17/144 = 0.472, processed 5th and 7th with 82 (3/6 = 0.500) between them. So the mirror is a 17.8% gap, NOT the "4.7x" the earlier notes quote (that figure dropped the log term), and the exact thresholds are pItemId live 18 -> 22 insns or refresh live 144 -> 122. Both are pinned by retail's own stream: pItemId's def is the case-4 preheader addu (retail 16BB4) and its use is the call's `lbu a2,0(s2)` (16BD8), and refresh is born in the flags test and dies at 16C3C. Every other slot of the hand-out is already retail's (76 -> $s0, result $s3, slot $s4, active $s5, fp $fp), so one pair is the whole residual, which is lever a-pair-flip-needs-two-more-refs-on-the-losing-side's "when the arithmetic says no, park" case.
-// Residuals (b) the itemIDs clear operand order and (c) the two sunk `move`s ride on (a) and stay closed (levers k-gcc-26-folds-symbol-plus and h-sched2-is-on-so-order-is-the-schedulers). No permuter run (below 99%). Do not re-brief.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DB920);
-#else
 u8 func_801DB920(s32 arg0, s32 arg1) {
     MenuShopItem* pItem;
     MenuPointerCursors* pCursors;
@@ -297,20 +161,21 @@ u8 func_801DB920(s32 arg0, s32 arg1) {
     u32 paged;
     u16 mask;
     u8* pQuantity;
+    u8* pQuantities;
     u8 refresh;
     u8 flags;
     s32 slot;
     u8 active;
     u8 quantity;
-    unsigned int idOffset;
+    s32 idOffset;
     u8* pItemId;
 
     slot = g_Menu->characterSlot;
     g_MenuCharactersAllocated = 0;
     pItem = &g_Menu->pDressingRoom->pItemsData[g_GameState.itemIDs[arg0 * 2 + arg1]];
     result = 0;
-    refresh = 1;
     active = 1;
+    refresh = 1;
     flags = pItem->displayFlags;
     if (flags & 0x80) {
         result = 1;
@@ -324,11 +189,11 @@ u8 func_801DB920(s32 arg0, s32 arg1) {
     }
     MenuCreateWindow(2, 0x10, 0xE, 0x90, 0xB0, 0, 0, 4, 0);
     while (active) {
+        pQuantities = g_GameState.itemQuantities;
         idx = arg0 * 2 + arg1;
-        pQuantity = &g_GameState.itemQuantities[idx];
+        pQuantity = &pQuantities[idx];
         MenuRenderFrame();
         if (refresh) {
-            result = 0;
             refresh = 0;
             func_801DA5BC(arg0);
             MenuBuildItemPrims(arg1, arg0);
@@ -340,6 +205,7 @@ u8 func_801DB920(s32 arg0, s32 arg1) {
         pCursors->shouldRender[1] = 0;
         pCursors->shouldRender[0] = 0;
         idOffset = MAX_INVENTORY_ITEMS;
+        result = 0;
         if (paged) {
             i = 0;
             while (1) {
@@ -373,7 +239,12 @@ u8 func_801DB920(s32 arg0, s32 arg1) {
                 if (mask != 0) {
                     if (func_801E31C0(g_Menu->pDressingRoom, g_Menu->pManager->currentCharacterIDs[i],
                                       *pItemId) == 0) {
-                        refresh |= 1;
+                        // The nesting only weights refresh's register-allocation priority.
+                        do {
+                            do {
+                                refresh |= 1;
+                            } while (0);
+                        } while (0);
                     }
                 }
             }
@@ -382,7 +253,7 @@ u8 func_801DB920(s32 arg0, s32 arg1) {
                 quantity = *pQuantity - 1;
                 *pQuantity = quantity;
                 if (quantity == 0) {
-                    *(g_GameState.itemQuantities + idOffset + idx) = 0;
+                    *(u8*)(idx + (s32)(pQuantities + idOffset)) = 0;
                 }
             } else {
                 MenuPlaySoundEffect(4);
@@ -390,7 +261,10 @@ u8 func_801DB920(s32 arg0, s32 arg1) {
             refresh = 1;
             break;
         case 5:
-            active = 0;
+            // Likewise for active.
+            do {
+                active = 0;
+            } while (0);
             result = 0;
             break;
         case 1:
@@ -415,7 +289,6 @@ u8 func_801DB920(s32 arg0, s32 arg1) {
     MenuFreeWindow(2);
     return result;
 }
-#endif
 
 
 
