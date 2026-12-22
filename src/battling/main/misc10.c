@@ -2,6 +2,8 @@
 #include "psyq/libgpu.h"
 #include "system/memory.h"
 #include "system/archive.h"
+#include "battling/actor.h"
+#include "battling/option.h"
 
 // The pixel depth of the TIM a battle quad samples: GetTPage's tp argument, which
 // also says how many texels one halfword of the image holds.
@@ -421,6 +423,7 @@ extern u8 g_BattleStageLightIndex;
 extern u8 g_BattleOptionOn;
 extern u8 g_BattleDifficultyLevel;
 extern u8 g_BattleMatchCount;
+
 extern u8 g_BattlePlayer1ComControlled;
 extern u8 g_BattlePlayer2ComControlled;
 extern s32 g_BattleStateAdvanceRequested;
@@ -578,36 +581,19 @@ void BattleActorCreateRotatedPart(Misc10Actor* pActor) {
     pDraw->rotZ = BATTLE_ANGLE_QUARTER_TURN;
 }
 
-// Parked: 99.55%, 840 / 840 bytes. Residual is one hand-out: the action loop and the flip loop have
-// retail's counter in $a1 with the pointer in $a0 / $a2, ours swaps them (retail pRow $a0, i $a1,
-// pDst $a2), plus the operand order of the pVisiblePartIndices addu.
-// Lead: byte-exact (99.95, only jump-table label names differ) with ONE do { } while (0) around
-// "pHeader = pData->pHeader; ... action count loop" and the sum spelled
-// (u8*)(pHeader->visiblePartIndicesOffset + (s32)pHeader). The wrapper only adds loop depth to pRow/i,
-// so it is not accepted as source; look for the macro or real loop that was there.
-// Also tried: the block as a static inline (99.52), 24 spellings of the flip loop, declaration order.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_80084C88);
-#else
-typedef struct {
-    u32 : 27;
-    u32 side : 1;
-} Misc10ActorFlagBits;
-
 void func_80084C88(Misc10Actor* pActor, Misc10Block* pData, s32 arg2) {
     RECT rect;
     Misc10SpriteHeader* pHeader;
-    Misc10ActionRow* pRow;
     Misc10ActionSlot* pActions;
     u8* pObj;
     u8* pBuf;
     u8* pSrc;
-    u8* pDst;
     u8* pRead;
     s32 col;
     s32 i;
+    u8* pDst;
 
-    ((Misc10ActorFlagBits*)&pActor->flags)->side = arg2;
+    ((ActorFlagBits*)&pActor->flags)->side = arg2;
     if (arg2 != 0) {
         BattleSetTpageAndClut(0x380, 0, 0, 0x1FE);
         pActor->pTarget = (u8*)&g_BattleActor1;
@@ -659,9 +645,8 @@ void func_80084C88(Misc10Actor* pActor, Misc10Block* pData, s32 arg2) {
     pActor->effectColorB = pHeader->effectColorB;
     pActor->flaggedActionCount = 0;
     pActor->unflaggedActionCount = 0;
-    pRow = pActor->pActionRow;
     for (i = 0; i < 0xE; i++) {
-        if (pRow->slotFlags[i] != 0) {
+        if (pActor->pActionRow->slotFlags[i] != 0) {
             if (pActor->pActions[i].flags != 0) {
                 pActor->flaggedActionCount++;
             } else {
@@ -699,7 +684,6 @@ void func_80084C88(Misc10Actor* pActor, Misc10Block* pData, s32 arg2) {
     rect.h = 8;
     LoadImage(&rect, (u_long*)(pData->pImage + 0x3E4));
 }
-#endif
 
 
 
@@ -783,20 +767,10 @@ s32 BattleCheckModeOver(void) {
 
 
 
-// Parked: 99.41%, 2928 / 2928 bytes, without probes. Residual is one swap: retail keeps pScene in $s2
-// and the -1 / -2 mask / &g_BattleMatchCount values in $s3, ours the reverse.
-// Lead: 99.54 with "case 7:" wrapped in do { } while (0) (an empty one after BattleResetForNextRound()
-// added 0.01), leaving only the preheader position of pMatchCount's lui; both removed as probes. pScene
-// needs more references or a deeper loop: perhaps case 7 was a macro or a real loop.
-// Tried: pMatchCount's position, no pointer (globals direct, 99.08), declaration order.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_800852C4);
-#else
 s32 func_800852C4(void) {
     void* pScene;
     Misc10ArchiveHeader* pArchive;
     Misc10Resource* pRes;
-    u8* pMatchCount;
     u8* pBuf;
     u8* pAudioBlock;
     s32 state;
@@ -1029,7 +1003,6 @@ newRound:
     g_BattleActor0.position.x = 0x4080;
     g_BattleSceneOriginY = 0;
     D_80097018 = 0x3F80;
-    pMatchCount = &g_BattleMatchCount;
     for (;;) {
         FontSetColor(0, 0xFF, 0);
         g_BattleFrameWaitCount = 2;
@@ -1044,7 +1017,8 @@ newRound:
             if (g_BattleScreenMode == 1) {
                 BattleOrbitCameraAroundCombatants(&g_BattleActor1, &g_BattleActor0);
             }
-            goto commonDraw;
+            BattleRenderCameraFrame(pScene);
+            break;
         case 6:
             func_80072858(pScene);
             break;
@@ -1065,11 +1039,11 @@ newRound:
                 func_80083310(1);
                 g_BattleFloorOutlineArc = 1;
             }
-            goto commonDraw;
+            BattleRenderCameraFrame(pScene);
+            break;
         case 8:
             SetGeomScreen(0x200);
             BattleUpdateCombatantPairTransition(&g_BattleActor1, &g_BattleActor0);
-        commonDraw:
             BattleRenderCameraFrame(pScene);
             break;
         case 0:
@@ -1095,14 +1069,14 @@ newRound:
             BattleSetScreenTileBlack();
             goto reinit;
         case 2:
-            count = *pMatchCount;
+            count = g_BattleOptionBytes.matchCount;
             if (count == 0) {
                 goto romMatchOver;
             }
             if (g_BattleCombatant1DownCount == count) {
-                count = pMatchCount[-2];
+                count = g_BattleOptionBytes.player1ComControlled;
             } else if (g_BattleCombatant0DownCount == count) {
-                count = pMatchCount[-1];
+                count = g_BattleOptionBytes.player2ComControlled;
             } else {
                 goto romMatchOver;
             }
@@ -1121,7 +1095,6 @@ newRound:
     }
 
 }
-#endif
 
 
 

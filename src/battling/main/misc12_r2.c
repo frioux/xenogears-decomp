@@ -71,8 +71,8 @@ typedef struct {
     /* 0x80 */ u16 uv;
     /* 0x82 */ u16 clut;
     /* 0x84 */ u8 unk84[0x4C];
-    /* 0xD0 */ DR_AREA drawAreaMode;   // draw area, from drawEnv.clip
-    /* 0xDC */ DR_MODE drawOffsetMode; // draw offset, from drawEnv.ofs
+    /* 0xD0 */ DR_AREA drawArea;         // draw area, from drawEnv.clip
+    /* 0xDC */ DR_OFFSET drawOffset;     // draw offset, from drawEnv.ofs
     /* 0xE8 */ BattleTilePacket tile;  // the tile BattleConfigureScreenDisplays sets to the screen size
 } BattleEntry; // Size: 0xF8
 
@@ -87,10 +87,10 @@ typedef struct {
     /* 0x14 */ s16 count;          // ordering table length in words
     /* 0x16 */ u8 flags;
     /* 0x17 */ u8 depthShift;
-    /* 0x18 */ DR_MODE drawAreaMode0;
-    /* 0x24 */ DR_MODE drawAreaMode1;
-    /* 0x30 */ DR_MODE drawOffsetMode0;
-    /* 0x3C */ DR_MODE drawOffsetMode1;
+    /* 0x18 */ DR_AREA drawArea0;
+    /* 0x24 */ DR_AREA drawArea1;
+    /* 0x30 */ DR_OFFSET drawOffset0;
+    /* 0x3C */ DR_OFFSET drawOffset1;
     /* 0x48 */ BattleTilePacket tile0;
     /* 0x58 */ BattleTilePacket tile1;
 } BattleSprite; // Size: 0x68
@@ -148,7 +148,6 @@ extern u8** g_BattleEntries;
 extern BattleEntry g_BattleDrawBuffers[];
 
 extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flags);
-extern void func_8004546C(void* pDrmode, void* pRect);
 
 extern u8 D_8009A134[];
 extern u16 D_8009A13C;
@@ -210,10 +209,10 @@ void BattleInitDrawEnvs(s32 w, s32 h) {
     g_BattleDrawBuffers[0].drawEnv.tpage = tpage;
     SetDrawEnv(&g_BattleDrawBuffers[0].drawEnv.dr_env, &g_BattleDrawBuffers[0].drawEnv.clip);
     SetDrawEnv(&g_BattleDrawBuffers[1].drawEnv.dr_env, &g_BattleDrawBuffers[1].drawEnv.clip);
-    SetDrawArea(&g_BattleDrawBuffers[0].drawAreaMode, &g_BattleDrawBuffers[0].drawEnv.clip);
-    SetDrawArea(&g_BattleDrawBuffers[1].drawAreaMode, &g_BattleDrawBuffers[1].drawEnv.clip);
-    func_8004546C(&g_BattleDrawBuffers[0].drawOffsetMode, (RECT*)&g_BattleDrawBuffers[0].drawEnv.ofs);
-    func_8004546C(&g_BattleDrawBuffers[1].drawOffsetMode, (RECT*)&g_BattleDrawBuffers[1].drawEnv.ofs);
+    SetDrawArea(&g_BattleDrawBuffers[0].drawArea, &g_BattleDrawBuffers[0].drawEnv.clip);
+    SetDrawArea(&g_BattleDrawBuffers[1].drawArea, &g_BattleDrawBuffers[1].drawEnv.clip);
+    SetDrawOffset(&g_BattleDrawBuffers[0].drawOffset, (u_short*)g_BattleDrawBuffers[0].drawEnv.ofs);
+    SetDrawOffset(&g_BattleDrawBuffers[1].drawOffset, (u_short*)g_BattleDrawBuffers[1].drawEnv.ofs);
 }
 
 void BattleSetViewport(s32 a0, s32 a1) {
@@ -234,20 +233,20 @@ void BattleSetScreenResolution(s32 a0, s32 a1) {
 
 void BattleInitSpritePrims(BattleSprite* p, s32 x, s32 y, s32 w, s32 h, s32 v) {
     RECT rect;
-    RECT rect2;
+    u_short ofs[2];
 
     rect.x = x;
     rect.y = y;
     rect.w = w;
     rect.h = h;
-    SetDrawArea(&p->drawAreaMode0, &rect);
+    SetDrawArea(&p->drawArea0, &rect);
     rect.y = y + v;
-    SetDrawArea(&p->drawAreaMode1, &rect);
-    rect2.x = x;
-    rect2.y = y;
-    func_8004546C(&p->drawOffsetMode0, &rect2);
-    rect2.y = y + v;
-    func_8004546C(&p->drawOffsetMode1, &rect2);
+    SetDrawArea(&p->drawArea1, &rect);
+    ofs[0] = x;
+    ofs[1] = y;
+    SetDrawOffset(&p->drawOffset0, ofs);
+    ofs[1] = y + v;
+    SetDrawOffset(&p->drawOffset1, ofs);
     p->tile0.len = 3;
     p->tile0.code = 0x60000000;
     p->tile0.x = 0;

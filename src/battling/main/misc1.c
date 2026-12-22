@@ -2,6 +2,7 @@
 #include "psyq/libgpu.h"
 #include "system/controller.h"
 #include "psyq/inline_c.h"
+#include "battling/actor.h"
 
 // The tutorial message window: the SystemString the tutorial text is pushed into,
 // then the byte BattleInitTutorialMessage seeds at +0x68. 0x90 bytes; the
@@ -167,7 +168,6 @@ void BattlePlaceEffectByMode(s32 mode) {
     s32* pTargetX;
     s32 offset;
     s32 delta;
-    s32 scale;
     s32 y;
 
     switch (mode) {
@@ -185,19 +185,11 @@ void BattlePlaceEffectByMode(s32 mode) {
         BattleStepCameraTargetTowardVector(&vec, 4);
         break;
     case 3:
-        scale = 0xA0;
+        g_BattleEffectPlaceYOffset = 0xA0;
         goto place_follow;
     case 4:
-        scale = 0x80;
+        g_BattleEffectPlaceYOffset = 0x80;
     place_follow:
-        // the block keeps the scale store in front of the vector copy
-        do {
-            if (mode) {
-                g_BattleEffectPlaceYOffset = scale;
-            } else {
-                g_BattleEffectPlaceYOffset = scale;
-            }
-        } while (0);
         vec = g_BattleEffectPlaceOrigin;
         pVec = &vec;
         vec.vy += g_BattleEffectPlaceYOffset;
@@ -397,21 +389,10 @@ extern s32 BattleRunBattleEndCommand(s32 mode);
 #define BATTLE_TURN_FAR_DISTANCE 0x800
 #define BATTLE_TURN_RADIUS 0x400
 
-// The battle script interpreter. 99.92%, 1704 bytes = retail's size; check_bin differs
-// in 4 words (0x800715F0-0x80071604, case 29): retail has the constant 1 in v0 and the
-// pActor->unkD8 load in v1, this body the reverse (local-alloc gives the block-local load
-// v0 before global-alloc places `value`). A literal 1 in both arms (also through inline
-// helpers or per-arm locals) is hoisted out of the loop into s3: 98.35%, 1708 bytes.
-// Load-bearing: the int return type; `pActor = D_80092894 = &g_BattleActorN` in cases
-// 2/3; the casts and store order of case 21; the pScript local in case 18; the arms in
-// retail's physical order.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc1", func_8007107C);
-#else
+// The battle script interpreter: runs commands until one has to wait for a later frame.
+// No value is returned, but the return type has to be int.
 int func_8007107C(void) {
     BattleState* pActor;
-    u8* pScript;
-    s32 angle;
     s32 value;
 
     pActor = D_80092894;
@@ -427,13 +408,15 @@ int func_8007107C(void) {
         case 0:
             return;
         case 1:
-            if (g_BattleScriptWait == 0) {
-                goto armWait;
-            }
-            if (--g_BattleScriptWait != 0) {
+            if (g_BattleScriptWait != 0) {
+                if (--g_BattleScriptWait != 0) {
+                    return;
+                }
+                g_BattleScriptCursor += 2;
+            } else {
+                g_BattleScriptWait = ((u8*)g_BattleScriptCursor)[BATTLE_SCRIPT_OPERAND0];
                 return;
             }
-            g_BattleScriptCursor += 2;
             break;
         case 2:
             pActor = D_80092894 = &g_BattleActor1;
@@ -482,9 +465,8 @@ int func_8007107C(void) {
             break;
         case 12:
             if (g_BattleActorDistance2D < BATTLE_TURN_MID_DISTANCE + 1) {
-                angle = BATTLE_TURN_FAR_DISTANCE;
                 pActor->distance = BATTLE_TURN_DISTANCE;
-                pActor->targetAngle = angle;
+                pActor->targetAngle = BATTLE_TURN_FAR_DISTANCE;
                 pActor->facingOffset = 0;
                 return;
             }
@@ -496,61 +478,60 @@ int func_8007107C(void) {
                 return;
             }
             if (g_BattleActorDistance2D < BATTLE_TURN_FAR_DISTANCE + 1) {
-                angle = BATTLE_TURN_FAR_DISTANCE;
                 pActor->distance = BATTLE_TURN_DISTANCE;
-                pActor->targetAngle = angle;
+                pActor->targetAngle = BATTLE_TURN_FAR_DISTANCE;
                 pActor->facingOffset = 0;
                 return;
             }
             g_BattleScriptCursor++;
             break;
         case 15:
-            if (g_BattleScriptWait == 0) {
-                goto armWait;
-            }
-            if (--g_BattleScriptWait != 0) {
-                angle = BATTLE_TURN_RADIUS;
-                pActor->distance = BATTLE_TURN_DISTANCE;
-                pActor->targetAngle = angle;
-                pActor->facingOffset = 0;
+            if (g_BattleScriptWait != 0) {
+                if (--g_BattleScriptWait != 0) {
+                    pActor->distance = BATTLE_TURN_DISTANCE;
+                    pActor->targetAngle = BATTLE_TURN_RADIUS;
+                    pActor->facingOffset = 0;
+                    return;
+                }
+                g_BattleScriptCursor += 2;
+            } else {
+                g_BattleScriptWait = ((u8*)g_BattleScriptCursor)[BATTLE_SCRIPT_OPERAND0];
                 return;
             }
-            g_BattleScriptCursor += 2;
             break;
         case 14:
-            if (g_BattleScriptWait == 0) {
-                goto armWait;
-            }
-            if (--g_BattleScriptWait != 0) {
-                angle = -BATTLE_TURN_RADIUS;
-                pActor->distance = BATTLE_TURN_DISTANCE;
-                pActor->targetAngle = angle;
-                pActor->facingOffset = 0;
+            if (g_BattleScriptWait != 0) {
+                if (--g_BattleScriptWait != 0) {
+                    pActor->distance = BATTLE_TURN_DISTANCE;
+                    pActor->targetAngle = -BATTLE_TURN_RADIUS;
+                    pActor->facingOffset = 0;
+                    return;
+                }
+                g_BattleScriptCursor += 2;
+            } else {
+                g_BattleScriptWait = ((u8*)g_BattleScriptCursor)[BATTLE_SCRIPT_OPERAND0];
                 return;
             }
-            g_BattleScriptCursor += 2;
             break;
         case 20:
-            if (g_BattleScriptWait == 0) {
-                goto armWait;
-            }
-            if (--g_BattleScriptWait != 0) {
-                pActor->distance = BATTLE_TURN_DISTANCE;
-                pActor->targetAngle = -BATTLE_TURN_RADIUS;
-                pActor->facingOffset = 0;
-                pActor->flags |= 0x8000;
+            if (g_BattleScriptWait != 0) {
+                if (--g_BattleScriptWait != 0) {
+                    pActor->distance = BATTLE_TURN_DISTANCE;
+                    pActor->targetAngle = -BATTLE_TURN_RADIUS;
+                    pActor->facingOffset = 0;
+                    pActor->flags |= 0x8000;
+                    return;
+                }
+                g_BattleScriptCursor += 2;
+            } else {
+                g_BattleScriptWait = ((u8*)g_BattleScriptCursor)[BATTLE_SCRIPT_OPERAND0];
                 return;
             }
-            g_BattleScriptCursor += 2;
             break;
-        armWait:
-            g_BattleScriptWait = ((u8*)g_BattleScriptCursor)[BATTLE_SCRIPT_OPERAND0];
-            return;
         case 18:
-            pScript = g_BattleScriptCursor;
-            g_BattleScriptCursor = pScript + 1;
-            g_BattleMessageIndex = pScript[BATTLE_SCRIPT_OPERAND0];
-            g_BattleScriptCursor = pScript + 2;
+            g_BattleScriptCursor++;
+            g_BattleMessageIndex = *(u8*)g_BattleScriptCursor;
+            g_BattleScriptCursor++;
             break;
         case 19:
             SystemStringClearStateFlags(&g_BattleMessageWindow);
@@ -620,11 +601,10 @@ int func_8007107C(void) {
             g_BattleScriptCursor += 2;
             break;
         case 29:
-            value = 1;
             if (((u8*)g_BattleScriptCursor)[BATTLE_SCRIPT_OPERAND0] != 0) {
-                pActor->unkD8->gaugeValue = value;
+                pActor->unkD8->gaugeValue = 1;
             } else {
-                pActor->gaugeValue = value;
+                pActor->gaugeValue = 1;
             }
             g_BattleScriptCursor += 2;
             break;
@@ -662,7 +642,6 @@ int func_8007107C(void) {
         continue;
     }
 }
-#endif
 
 
 
@@ -684,11 +663,10 @@ extern DR_TPAGE g_BattleTpagePrims[];
 // The packet BattleQueueSpriteAndTpagePrims fills and queues: its primitive tag
 // sits at +0x74, the word the battle stores alongside it at +0x7C.
 typedef struct {
-    // The two RECTs src/battling/main/misc14.c hands to SetDrawArea and func_8004546C
-    // as &g_BattleDrawSlot[0] and [1].
-    /* 0x00 */ RECT drawArea;
-    /* 0x08 */ RECT drawOffset;
-    /* 0x10 */ u8 unk10[0x64];
+    // Its clip and ofs are what src/battling/main/misc14.c hands to SetDrawArea and SetDrawOffset.
+    /* 0x00 */ DRAWENV drawEnv;
+    /* 0x5C */ DISPENV dispEnv;
+    /* 0x70 */ u_long ot;
     /* 0x74 */ u_long tag;
     /* 0x78 */ u8 unk78[0x4];
     /* 0x7C */ s32 xy;
@@ -915,8 +893,6 @@ void BattleUpdateTutorialScreen(void) {
 // walk gives up after this many steps.
 #define BATTLE_GRID_WALK_TOLERANCE 0x40
 #define BATTLE_GRID_WALK_MAX_STEPS 20
-// flags bits 29-30: the grid cell type BattleGetGridCellAtPosition reports.
-#define BATTLE_ACTOR_FLAGS_GRID_CELL_MASK 0x60000000
 
 // The eight cells around a battle grid cell, as the (x, z) step from the cell to
 // each neighbour in BATTLE_GRID_CELL_STEP units: the x column is g_BattleGridNeighbourSteps and

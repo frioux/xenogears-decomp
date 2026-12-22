@@ -5,6 +5,29 @@
 #include "psyq/inline_c.h"
 #include "system/memory.h"
 
+// The SDK's gte_ldsv and gte_stsv: a short vector into and out of IR1-IR3 through $12-$14.
+// inline_c.h has no gte_ldsv, and its gte_stsv is a different sequence.
+#define gte_ldsv_t4( r0 ) __asm__ volatile (			\
+	"lhu	$12, 0( %0 );"					\
+	"lhu	$13, 2( %0 );"					\
+	"lhu	$14, 4( %0 );"					\
+	"mtc2	$12, $9;"					\
+	"mtc2	$13, $10;"					\
+	"mtc2	$14, $11"					\
+	:							\
+	: "r"( r0 )						\
+	: "$12", "$13", "$14" )
+#define gte_stsv_t4( r0 ) __asm__ volatile (			\
+	"mfc2	$12, $9;"					\
+	"mfc2	$13, $10;"					\
+	"mfc2	$14, $11;"					\
+	"sh	$12, 0( %0 );"					\
+	"sh	$13, 2( %0 );"					\
+	"sh	$14, 4( %0 )"					\
+	:							\
+	: "r"( r0 )						\
+	: "$12", "$13", "$14", "memory" )
+
 // Half of the 4096-step angle space; the effect work's view rotation is flipped with it.
 #define BATTLE_ANGLE_HALF_TURN 0x800 // same define as battle/misc3.c and battle/misc17.c; battle actor.h is not includable here
 // Palette entries g_BattleEffectClut holds.
@@ -103,7 +126,7 @@ typedef struct {
 
 extern Misc16Kind g_BattleEffectKindTable[];
 extern s32 g_BattleEffectUpdateTable[];
-extern s32 g_BattleEffectHalveEntryCountFn;
+extern s32 g_BattleEffectHalveEntryCountFn[];
 
 typedef struct {
     /* 0x0 */ s32 x;
@@ -222,11 +245,10 @@ Misc16Work* BattleEffectCreateWorkKind(s32 arg0, s32 arg1) {
     pWork->halfRangeX = (s16)pWork->rangeX / 2;
     pWork->halfRangeY = (s16)pWork->rangeY / 2;
     pWork->halfRangeZ = (s16)pWork->rangeZ / 2;
-    /* volatile: a plain store lets gcc hoist the HalveEntryCountFn load above it */
-    *(volatile s32*)&pWork->pUpdate = g_BattleEffectUpdateTable[(s16)arg1];
+    pWork->pUpdate = g_BattleEffectUpdateTable[(s16)arg1];
+    pWork->pHalveEntryCountIfBelow = g_BattleEffectHalveEntryCountFn[0];
     pWork->pEntries = NULL;
     pWork->kindIndex = arg0;
-    pWork->pHalveEntryCountIfBelow = g_BattleEffectHalveEntryCountFn;
     pWork->unk64 = 0;
     pWork->entryLife = 100;
     pWork->r = 0xFF;
@@ -283,48 +305,11 @@ void BattleEffectAllocEntries(Misc16Work* pWork, s32 count) {
         pEntry += pWork->entrySize;
     }
 }
-/* func_8008D680(pWork, pMat, count): mat = *pMat; pWork->centerX/centerY/centerZ +=
-   pMat->t[0..2]; RotMatrix(&pWork->rotX, &rotBase); MulMatrix(&mat,
-   &rotBase); RotMatrix(&pWork->extraRotX, &rotExtra); MulMatrix(&rotExtra,
-   &mat); SetRotMatrix(&rotExtra); then two passes over pWork->pEntries (stride
-   entrySize, count entries) that both skip entries whose unk6 timer is non-zero and
-   bail when --count hits -1.  Pass 1 builds a random direction
-   (rsin/rcos(rand()%angleRange) scaled by >>12, interpolation factor
-   depthBase + rand()%depthRange) through gte_ldv0 / gte_mvmva(1,0,0,3,0) /
-   gte_lddp / GPF into entry+8; pass 2 calls pWork->pUpdate(pWork, entry), sets
-   entry->unk6 = pWork->entryLife and calls pWork->pUpdateEntry(entry). */
-/* 98.67% (764 bytes, retail 768).  Frame, save set, spills, the *pMat copy, the
-   centerX/Y/Z adds, the RotMatrix/MulMatrix chain, both loops, the call order and
-   every GTE command match.  Two residues, both a base register retail materialises
-   that we fold into a displacement:
-   (1) retail stores the IR1-IR3 round trip through $s6 - the &dir address hoisted
-       to the loop preheader (addiu s6,sp,24) and used for both the three sh and the
-       three lhu.  That register exists because gte_ldir123 takes its operands as
-       'r', so the loads force the address into a register; the plain stores that
-       precede them fold to sh v0,24(sp) instead.  Assigning pDir above the loop
-       does give the stores a register but re-prioritises the loop allocnos (dir
-       takes $s4, i $s5, n $s6 where retail has i $s4, n $s5, dir $s6) and measures
-       97.64%.  Dead: a non-volatile dir[], stores via (volatile u16 *) casts, a
-       second store-pointer local, a do/while block round the store group, and inline
-       dir[] for the loads (that one loses the register entirely, 744 bytes).
-   (2) retail materialises pEntry+8 in $v0 (addiu v0,s3,8) and stores at 0/2/4($v0);
-       ours folds the +8 into sh 8(s3).  Dead: the pointer local assigned before and
-       after the GTE read macro, (s16 *)((u32)pEntry + 8), three explicit casts.
-       That addiu is the missing 4 bytes, so this body cannot link yet.
-   Also cosmetic: the two * scale >> 12 mflo results land in $t1/$t2 where retail
-   reuses $t0 (sharing one temp measures 98.46).  A 4-minute permuter run from this
-   body found nothing (base 287, best 287).
-   The one change that took this from 97.73% is the depth: it must reuse the rnd
-   local - a separate depth variable goes to caller-saved $a0, while rnd's live
-   range spans the rsin/rcos/rand calls, so the reuse puts it in retail's $s1 and
-   the load-delay nop after lh v0,72(s2) comes back with it. */
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc16", func_8008D680);
-#else
+// Spawns up to count effect entries in the free slots: each gets a random direction inside
+// the work's angle and depth ranges, turned into the effect's frame, then the two callbacks.
 void func_8008D680(Misc16Work* pWork, MATRIX* pMat, s32 count) {
     SVECTOR vec;
-    volatile u16 dir[3];
-    volatile u16* pDir;
+    SVECTOR dir;
     MATRIX rotBase;
     MATRIX mat;
     MATRIX rotExtra;
@@ -335,12 +320,7 @@ void func_8008D680(Misc16Work* pWork, MATRIX* pMat, s32 count) {
     s32 angle;
     s32 rnd;
     s32 scale;
-    s32 depth;
-    s16 vx;
-    s16 vy;
-    s16 vz;
     u8* pEntry;
-    s16* pOut;
 
     pUpdateEntry = (void (*)(u8*))pWork->pUpdateEntry;
     pUpdate = (void (*)(Misc16Work*, u8*))pWork->pUpdate;
@@ -370,21 +350,13 @@ void func_8008D680(Misc16Work* pWork, MATRIX* pMat, s32 count) {
             rnd = pWork->depthBase + rand() % pWork->depthRange;
             gte_ldv0(&vec);
             gte_mvmva(1, 0, 0, 3, 0);
-            gte_stir123_gpr(vx, vy, vz);
-            pDir = dir;
-            pDir[0] = vx;
-            pDir[1] = vy;
-            pDir[2] = vz;
+            gte_stsv_t4(&dir);
             gte_lddp(rnd);
-            gte_ldir123(pDir[0], pDir[1], pDir[2]);
+            gte_ldsv_t4(&dir);
             gte_nop();
             gte_nop();
             gte_gpf12_b();
-            gte_stir123_gpr(vx, vy, vz);
-            pOut = (s16*)(pEntry + 8);
-            pOut[0] = vx;
-            pOut[1] = vy;
-            pOut[2] = vz;
+            gte_stsv_t4((SVECTOR*)(pEntry + 8));
         }
         pEntry += pWork->entrySize;
     }
@@ -404,7 +376,6 @@ void func_8008D680(Misc16Work* pWork, MATRIX* pMat, s32 count) {
         pEntry += pWork->entrySize;
     }
 }
-#endif
 void BattleEffectHalveEntryCountIfBelow(Misc16Work* pWork) {
     s32 count;
 
@@ -430,27 +401,6 @@ void BattleEffectHalveEntryCount(Misc16Work* pWork) {
         }
     }
 }
-/* 91.14% - the sign-extend of the stored unkA is emitted before the store
-   instead of after it.  Three shapes (s16/int temporary, ternary, direct
-   field re-read) all give the same v0/v1 split.
-void BattleEffectHalveEntryCount(Misc16Work* pWork) {
-    s32 value;
-
-    if (pWork->unk2 > 0) {
-        s16 halved;
-
-        halved = -pWork->count / 2;
-        pWork->count = halved;
-        value = halved;
-        if (value < 0) {
-            value = -value;
-        }
-        if (value < 8) {
-            pWork->unk6 = 0;
-        }
-    }
-}
-*/
 void BattleEffectUpdateEntries(Misc16Work* pWork, u8* pArg1, MATRIX* pMat) {
     u8 pad[0x28]; // unused; reproduces the original's 0x28 bytes behind the frame
     s32 i;
@@ -563,9 +513,9 @@ void BattleEffectUpdate(u8* pArg0, u8* pArg1, MATRIX* pMat, Misc16Vec* pVec) {
     BattleEffectUpdateEntries(pWork, pArg0, pMat);
 }
 // Parked: 98.64%, 88 / 88 bytes. Retail reads IR1-IR3 back into $t0-$t2, this body into
-// $a3/$v0/$v1. gte_stir123_lh(pOut) has retail's registers but keeps the last sh inside the asm
-// block, so 'jr ra' gets a nop (92 bytes). Lead: a macro or spelling that leaves the three stores
-// to cc1 while the values sit in $t0-$t2.
+// $a3/$v0/$v1. Probably assembly, like func_8008DE54 right after it: cc1 can only fill the jr
+// delay slot with a store of its own, and its value would be in $v0/$v1/$a2/$a3, all free here.
+// gte_stir123_lh(pOut) has retail's registers but then jr gets a nop (92 bytes).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc16", BattleEffectRotateVectorByDepth);
 #else

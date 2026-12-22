@@ -214,6 +214,16 @@ void BattleSaveScreenImage(void) {
     DrawSync(0);
 }
 
+// Clears the screen mode, shows the text window and keeps the screen image to restore.
+#define OPEN_TEXT_WINDOW() \
+    do { \
+        BattleSetScreenMode(0); \
+        g_BattleTextWindowVisible = 1; \
+        g_BattleScreenRestoreCount = 0; \
+        g_BattleScreenRestorePending = 1; \
+        BattleSaveScreenImage(); \
+    } while (0)
+
 void BattleStartTextScreen(s32 a0) {
     SoundStopAllElements();
     BattlePlaySoundEffectById(0x1F);
@@ -222,22 +232,12 @@ void BattleStartTextScreen(s32 a0) {
         BattleSetCurrentTextList(0);
         D_800915BE = 0;
         D_80091636 = 1;
-        do { } while (0); // the barrier keeps the two shared tails merging at the call
-        BattleSetScreenMode(0);
-        g_BattleTextWindowVisible = 1;
-        g_BattleScreenRestoreCount = 0;
-        g_BattleScreenRestorePending = 1;
-        BattleSaveScreenImage();
+        OPEN_TEXT_WINDOW();
     } else if (a0 == 2) {
         g_BattleCurrentTextList = 0;
         BattleSetCurrentTextList(7);
         D_80091762 = 1;
-        do { } while (0);
-        BattleSetScreenMode(0);
-        g_BattleTextWindowVisible = 1;
-        g_BattleScreenRestoreCount = 0;
-        g_BattleScreenRestorePending = 1;
-        BattleSaveScreenImage();
+        OPEN_TEXT_WINDOW();
     }
     else {
         BattleResetTextListState();
@@ -611,15 +611,18 @@ void BattleUpdateOptionTextInput(void) {
         g_BattlePlayer1ComControlled = 0;
         g_BattlePlayer2ComControlled = 1;
         break;
-    case 2: {
-        s32 flags;
-        s32 flags2;
-
+    case 2:
         g_BattleSlotConfirmLatched = 1;
-        flags = *(volatile s32 *)&g_BattleSlotConfirmFlags;
-        D_800916E2 = (flags & 1) == 0 ? 4 : 5;
-        flags2 = *(volatile s32 *)&g_BattleSlotConfirmFlags;
-        D_8009171E = (flags2 & 2) == 0 ? 4 : 5;
+        if (g_BattleSlotConfirmFlags & 1) {
+            D_800916E2 = 5;
+        } else {
+            D_800916E2 = 4;
+        }
+        if (g_BattleSlotConfirmFlags & 2) {
+            D_8009171E = 5;
+        } else {
+            D_8009171E = 4;
+        }
         BattleUpdateTextPadInput(g_BattleOptionTextList, 0);
         BattleUpdateTextPadInput(g_BattleOptionTextList + 1, 1);
         if (g_BattleSlotConfirmFlags == 3) {
@@ -628,7 +631,6 @@ void BattleUpdateOptionTextInput(void) {
         g_BattlePlayer1ComControlled = 0;
         g_BattlePlayer2ComControlled = 0;
         break;
-    }
     case 3:
         switch (g_BattleSlotConfirmFlags) {
         case 0:

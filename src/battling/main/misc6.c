@@ -50,7 +50,7 @@ extern u8 g_BattleTextSpriteEntry0;
 extern u8 g_BattleTextSpriteEntry1;
 extern s32 g_BattleTextEntryCursor;
 extern s32 g_BattleTextScale;
-extern s32 g_SpuChannelMask;
+extern volatile s32 g_SpuChannelMask; // counted up by the vblank callback
 extern s16 g_BattleTextCursorX;
 extern s16 g_BattleTextCursorY;
 extern u8 D_8009791B;
@@ -211,22 +211,14 @@ extern BattleParticleQuad* g_BattleSpritePrimBuffers[];
 
 // Projects the live particles three at a time with RTPT and links one screen
 // prim per particle into the OT by its projected Z.
-// Parked: 99.78%, 556 / 556 bytes. Residual: in all three OT links the OR result goes to $v0 where
-// retail updates the loaded link in place ('or a0,a0,t7; sw a0,0(v1)'). A static inline link helper
-// (ot, otz, prim; 'link |= 0x03000000' inside) gets the in-place OR and group 2 exact, but swaps
-// link/address ($v1/$a0) in groups 1 and 3; 300+ helper spellings, none exact.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007E020);
-#else
 void func_8007E020(u32* pOt) {
     BattleGteScratch* pScratch;
     BattleParticleQuad* pQuad;
     s32* pOtz;
     BattleSpriteSlot* pParticle;
     u32* pLink;
-    u32* pTag;
     u32 link;
-    u32 masked;
+    u32 value;
     s32 dx;
     s32 dy;
     s32 dz;
@@ -264,32 +256,38 @@ void func_8007E020(u32* pOt) {
             gte_stsz1(pOtz);
             pLink = (u32*)(((pScratch->otz >> 4) << 2) + (u32)pOt);
             link = *pLink;
-            pTag = (u32*)((u32)&pQuad[0] & 0xFFFFFF);
-            *pLink = (u32)pTag;
-            *pTag = link | 0x03000000;
+            value = (u32)&pQuad[0];
+            value &= 0xFFFFFF;
+            *pLink = value;
+            link |= 0x03000000;
+            *(u32*)value = link;
             gte_stsz2(pOtz);
             pLink = (u32*)(((pScratch->otz >> 4) << 2) + (u32)pOt);
             link = *pLink;
-            pTag = (u32*)(masked = (u32)&pQuad[1] & 0xFFFFFF);
-            *pLink = (u32)pTag;
-            *pTag = link | 0x03000000;
+            value = (u32)&pQuad[1];
+            value &= 0xFFFFFF;
+            *pLink = value;
+            link |= 0x03000000;
+            *(u32*)value = link;
             gte_stsz(pOtz);
             pLink = (u32*)(((pScratch->otz >> 4) << 2) + (u32)pOt);
             link = *pLink;
-            pTag = (u32*)((u32)&pQuad[2] & 0xFFFFFF);
-            *pLink = (u32)pTag;
-            *pTag = link | 0x03000000;
+            value = (u32)&pQuad[2];
+            value &= 0xFFFFFF;
+            *pLink = value;
+            link |= 0x03000000;
+            *(u32*)value = link;
             pQuad += 3;
         }
         pParticle->y += pParticle->vy;
         pParticle->vy += 2;
-        if (pParticle->y > 0x10) {
+        value = pParticle->y;
+        if ((s16)value > 0x10) {
             pParticle->y = 0x10;
         }
         pParticle->life--;
     }
 }
-#endif
 
 void BattleClearSpriteTables(void) {
     s32 i;
@@ -732,14 +730,12 @@ void func_8007EE68(s32 arg) {
     s32 white = BATTLE_TEXT_COLOR_MAX;
 
     if (arg != 0) {
-        s32 channelMask;
         u_short blue;
 
-        channelMask = *(volatile s32*)&g_SpuChannelMask;
         blue = BATTLE_TEXT_COLOR_MAX;
         g_BattleTextBlue = blue;
-        g_BattleTextRed = white - channelMask * 20;
-        g_BattleTextGreen = white - *(volatile s32*)&g_SpuChannelMask * 20;
+        g_BattleTextRed = white - g_SpuChannelMask * 20;
+        g_BattleTextGreen = white - g_SpuChannelMask * 20;
     } else {
         g_BattleTextRed = white;
         g_BattleTextGreen = white;
@@ -887,325 +883,96 @@ extern s32 g_BattleCursor1Step;
 extern s32 g_BattleCursor1Offset;
 extern s32 g_BattleSlot0TextColor;
 extern s32 g_BattleSlot1TextColor;
-// Second declaration of the two step globals so that the read-back of the value
-// a cursor block just stored is not forwarded away. Same symbol, so the reloc
-// and the link are unchanged.
-extern s32 g_BattleCursor0StepReadback[] __asm__("g_BattleCursor0Step");
-extern s32 g_BattleCursor1StepReadback[] __asm__("g_BattleCursor1Step");
 
 void BattleDrawEntrySpriteQuad(s32 idx, POLY_FT4* pPkt, s32 flag, s32 x, s32 shade);
 s32 BattleTestSlotBit(s32 slot);
 
-/*
-ROUND 682 PARK 87.52% / 1496 bytes / 374 insns (retail 1500 / 375) - ONE INSTRUCTION SHORT, so this is a
-   starting point, not a candidate. It replaces round 545's 86.78% / 1500 / 375 body (still described in the
-   note below) because it fixes the first divergence in the stream.
-   WHAT CHANGED: the magnitude of the cursor index delta gets its OWN local (`mag`), separate from the `step`
-   that takes the -0x24/0x24. With one local for both, cc1 merged them, negated in place and duplicated the
-   `slti` into the `bgez` delay slot; with two locals the abs block is retail's exactly (bgez / move v0 delay /
-   negu / slti / bnez) and the stream stops differing at 0x68. It also loses the instruction the old body spent
-   on that duplicate, hence 374.
-   THE READ-BACK IS NOW ANSWERED, and it is not the whole story: retail's `sw Step / lw Step / sw Step /
-   sw Offset` is a genuine read-back that cse forwards in plain C. Marking the four step/offset externs
-   `volatile` reproduces the `lw` (88.60% / 1512 / 378); making the source read the global back into `step` and
-   store it again reproduces all four instructions (89.17% / 1528 / 382). Both overshoot by 3 and 7, and a
-   whole-declaration volatile is not shippable here (main/misc7.c declares the same symbols plain), so neither
-   is parked. Read them as the probe that the residual is a read-back plus an allocator cascade.
-   So "our 374 + 4 = retail" is wrong: retail spends its 375 differently. Whatever spelling closes the pair
-   must give back the duplicate s2 magic (0x38E38E39 materialised twice, retail once, -2) and the two
-   `sra v1,v1,0x1f` displacements in the shade region at the same time.
-   ALSO MEASURED, do not re-run: the decay blocks' delta-in-$a1 against retail's $v1 is a global_alloc choice
-   (statement order, `step = delta; if (step < 0) step = -step;` and the ternary all measure identical);
-   dividing the shade expressions by the `range` local instead of the literal 0x24 is 82.30 / 1428 / 357,
-   because cc1 stops folding the magic.
-   FACTS: the offset table is indexed at the use, g_BattleCursorArrowOffsets[sign].indexDeltaN; the second call of each cursor
-   block passes (abs(step) << 6) / 0x24, NOT the 0x24 - abs form of the first; g_BattleCursorArrowOffsets is two 8-byte s16
-   quads {1,-1,2,36} / {-1,-2,1,-36} indexed by `g_BattleCursorNStep >= 0`; the function takes no parameters.
-*/
-// ROUND 691 PARK 88.98% / 1512 bytes / 378 insns (retail 1500 / 375) - the read-back is FOUND, the body is 3 over.
-//    WHAT CHANGED: the two-cursor decay blocks' `sw Step / lw Step / sw Offset` read-back (round 536/633/682 called
-//    it unreachable) IS reachable, with the repo's own round-444/519/640 lever: a second declaration of the SAME
-//    symbol as an ARRAY with an `__asm__` label, so the load is a `(mem (symbol_ref))` cse cannot forward and the
-//    reloc still names g_BattleCursor0Step (the link is unchanged). `extern s32 g_BattleCursor0StepReadback[]
-//    __asm__("g_BattleCursor0Step");` + `g_BattleCursor0Offset = g_BattleCursor0StepReadback[0];` gives retail's
-//    `lui v0,%hi / lw v0,%lo(v0)` after the `$at`-expanded store: 87.49/1496/374 -> 88.98/1512/378, and the stream
-//    now contains BOTH of retail's missing loads. A cc1 probe confirms why a plain spelling cannot: at -O2 cc1
-//    forwards a load of a just-stored symbol (it is the DECL that differs, not the address), so only a second
-//    declaration produces the load.
-//    THE BARRIER ALSO GIVES RETAIL'S ORDER (measured, 88.15/1520/380): `g_BattleCursor0Step = step;
-//    do { } while (0); step = g_BattleCursor0StepReadback[0]; g_BattleCursor0Step = step;
-//    g_BattleCursor0Offset = step;` emits retail's EXACT `sw Step / lw Step / sw Step / sw Offset` in that order -
-//    without the barrier the load is hoisted above the first store. That body is instruction-complete against
-//    retail's decay blocks and is +5 instructions, so the next round should start from IT and hunt the +5, not from
-//    this one. Case order and the four globals are exact there; only registers differ (see RESIDUAL).
-//    RESIDUAL on this 378 body, accounted exactly (+3): (1) +4 - each cursor's offset global is still read TWICE
-//    (once for the abs, once as arg3). Retail loads it ONCE and passes that register to the call. Measured: giving
-//    it a source local (`offset = g_BattleCursor0Offset; step = offset; if (step < 0) step = -step;` ... arg3 =
-//    `offset`) drops the second load and reproduces retail's `bgez a3 / addu v1,a3,zero / negu v1,v1` shape, and
-//    lands 1508/377 at 85.78 with the read-back in place - a LOWER fuzzy despite one less instruction (the usual
-//    non-monotone), so it was not parked. (2) +2 - the 0x38E38E39 magic is materialised once per cursor block
-//    (`li s2,%hi` + `ori s2` twice) where retail materialises it once and keeps it in s2 across all the calls.
-//    (3) +1 - `range` (0x24) likewise: retail's single `ori s3,zero,0x24`, ours `li s3,0x24` per block. Both
-//    constants are rematerialised rather than kept live between blocks even though s2 and s3 are saved, and
-//    dividing by the `range` local instead of the literal is 82.30 (measured, round 633) - the pair is the wall.
-//    ALSO MEASURED THIS ROUND, do not re-run: presets are settled (try_flags.sh: Default 87.49, gcc-2.6.0 85.57,
-//    gcc-2.7.2-cdk 80.41 on the pre-alias body, so Default is right); the decay block's delta-in-$a1 vs retail's
-//    $v1 and the `blez`-vs-`bgtz` polarity survive every spelling (round 633 again); a pointer local for the step
-//    global was not tried and is not needed now that the alias works.
-//    FACTS (still true): the offset table is indexed at the use, g_BattleCursorArrowOffsets[sign].indexDeltaN; the second call of
-//    each cursor block passes (abs(step) << 6) / 0x24, NOT the 0x24 - abs form of the first; g_BattleCursorArrowOffsets is two
-//    8-byte s16 quads {1,-1,2,36} / {-1,-2,1,-36} indexed by `g_BattleCursorNStep >= 0`; the function takes no
-//    parameters; the six decay blocks, the 3rd/4th calls and the HUD tail are exact.
-// ROUND 700 PARK 88.18% / 1520 bytes / 380 insns (retail 1500 / 375). Supersedes the round-691 note below:
-//    that 88.98/1512/378 body had the read-back load HOISTED above the first store, i.e. it was missing the
-//    two instructions retail has there. This body is the instruction-complete one.
-//    FRAME SOLVED (+1 instruction, the whole prologue/epilogue): retail's 0x50 frame carries 0x20 of stack
-//    locals that nothing reads. `s32 tmp[8];` on its own reproduces it (measured 89.01% / 1512 / 378 with the
-//    hoisted read-back, 243 differing rows against 267 without it). It is in the park body; someone should
-//    still look for the real 0x20-byte local, it is not in the disassembly's stack accesses.
-//    READ-BACK: the round-691 `do { } while (0);` barrier DOES give retail's exact `sw Step / lw Step /
-//    sw Step / sw Offset` order once the loaded value is stored to Step again before Offset.
-//    OFFSET IS LOADED ONCE: `offset = g_BattleCursor0Offset; step = offset; if (step < 0) step = -step;
-//    shade = ((range - step) << 6) / 0x24;` with arg4 = `offset` gives retail's single `lw a3` plus
-//    `addu v1,a3,zero`, and the shade's `subu v1,s3,v1` count is right.
-//    RESIDUAL (+5, unlocated): aligning both 526-row streams by opcode shows every remaining differing row is
-//    a 1-for-1 replace - register hand-out or a reorg position - except ONE: retail keeps 0x38E38E39 in s2
-//    for the whole function (3 insns: a `lui` duplicated into the beqz delay slot, a `lui` after the store,
-//    then `ori`) where this body materialises it twice (4 insns). Everything else is (a) `delta` in $a1 where
-//    retail has $v1, which is also what flips the polarity `blez a1` vs retail's `bgtz v1` (same instruction
-//    count; round 633 measured three statement shapes identical), and (b) retail's `srl s0,s0,0x1f` (the
-//    `sign = step >= 0` of the shade block) and `addiu s1,s1,40` (pPkt++) sitting in the confirm-flag `bnez`
-//    delay slot where this body places them earlier - also same count. Next attempt should go at the s2 magic
-//    and the delta register, not the statement order.
-// ROUND 720 REDO (un-parked, 4 scored runs, live): the round-710 body measures 89.04% / 1508 bytes /
-//    377 insns against retail 1500 / 375, and the whole residual is +2 INSTRUCTIONS, now accounted:
-//    retail materialises the 0x38E38E39 division magic ONCE for the entire function (a `lui s2` in the
-//    `beqz g_BattleCursor1Offset` delay slot + `lui s2` + `ori s2` = 3 insns, and all four `mult v1,s2`
-//    reuse s2 across the calls) and `range` once (`ori s3,zero,0x24`); this body materialises each once
-//    PER CURSOR BLOCK (`li s2,%hi`+`ori` twice = 4, `li s3,0x24` twice = 2, one of each pair being the
-//    reorg delay-slot duplicate). 6 against 4 = exactly +2, so no other part of the stream is over
-//    count: the decay read-backs, the eight calls and the HUD tail are instruction-exact.
-//    Sharing the magic between the two blocks is closed on the source side: the second cursor block
-//    begins a new cse extended basic block (.L8007F588 has two predecessors, the fall-through and the
-//    `bnez flags&2`), so the four divisions can never come out as one pseudo. Measured this round and
-//    reverted: `range = 0x24;` moved from the head of the shade region to retail's site (after the
-//    offset load) is byte-identical - sched1 hoists it back into the same delay slot - 88.48% fuzzy on
-//    the same 377 insns; gcc-2.6.0 screens at 87.92. Do not re-brief this function without a new idea
-//    for sharing a constant across extended basic blocks.
-// ROUND 710 PARK 89.04% / 1508 bytes / 377 insns (retail 1500 / 375) - the best; supersedes the
-//    round-700 88.18/1520/380 body, which had the same structure plus two found instructions.
-//    WHAT CHANGED (+1.9): each INNER shade block re-read its own step global for arg4
-//    (`g_BattleCursor0Step + g_BattleCursorArrowOffsets[sign].xOffset`) while the abs above it negated the loaded
-//    value in place, so cc1 emitted a SECOND `lui`/`lw g_BattleCursorNStep` there.  Retail loads it
-//    once and reuses that register in `addu a3,a3,t0`.  Mirroring the offset pattern that already
-//    worked (`step = g_BattleCursor0Step; mag = step; if (mag < 0) mag = -mag; shade = (mag << 6) /
-//    0x24;` and pass `step` as part of arg4) gives retail's `bgez t0 / move a3,t0 / negu t0,t0` and
-//    removes both re-loads: 88.18/1520/380 -> 88.98/1508/377.
-//    ALSO MEASURED THIS ROUND: writing arg4 as `g_BattleCursorArrowOffsets[sign].xOffset + step` (table operand
-//    first) instead of `step + ...` gives retail's `addu a3,a3,t0` order - 89.04 and four fewer
-//    differing rows.  Moving `range = 0x24;` to between the offset load and the abs (retail's order)
-//    is a tie at 89.04, so it stays at the head of the shade region.
-//    RESIDUAL, exactly +2, both constant rematerialisation; every other row is a 1-for-1 replace:
-//    1. +1 the 0x38E38E39 magic.  Ours materialises it once per cursor block (`lui`+`ori` twice = 4
-//       insns); retail once, with reorg duplicating the `lui` into the confirm-flag `beqz` delay slot
-//       (3 insns).  So in retail ONE const pseudo fed all four divisions; ours does not merge across
-//       the boundary between the two cursor blocks even though s2 stays free and both bodies save
-//       exactly s0-s3.
-//    2. +1 `range`.  Ours has `li s3,0x24` TWICE inside the FIRST shade block (one of them in the
-//       last decay block's `beqz` delay slot) where retail has a single `ori s3,zero,0x24`; our
-//       second block reuses s3 correctly, so this is a reorg duplicate, not a live-range failure.
-//    Remaining rows, all same-count: the decay blocks' delta sits in $a1/$t0 where retail has $v1
-//    (the `blez` against retail's `bgtz` polarity follows from that register; round 633 measured
-//    three statement shapes identical) and one `sra v1,v1,0x1f` displaced by a row.
-//    FACTS (unchanged, do not re-derive): the offset table is indexed at the use; the first call of a
-//    cursor block passes ((range - abs(offset)) << 6) / 0x24 and the inner call (abs(step) << 6) /
-//    0x24; g_BattleCursorArrowOffsets is two 8-byte s16 quads {1,-1,2,36} / {-1,-2,1,-36} indexed by
-//    `g_BattleCursorNStep >= 0`; the function takes no parameters; the six decay blocks, the 3rd/4th
-//    calls and the HUD tail are exact; the unused `s32 tmp[8]` is what reproduces retail's 0x20 of
-//    stack locals and the 0x50 frame; dividing by the `range` local instead of the literal is 82.30
-//    (round 633); presets are settled on Default (round 691).
-// ROUND 729 REDO (un-parked, 5 scored runs): re-measured 89.04% / 1508 bytes / 377 insns (retail
-//    1500 / 375) - the round-710 body is still the best, and its account of the +2 is now confirmed at
-//    cc1 level (build/src/battling/main/misc6.c.s): the two extra insns are exactly (a) the 0x38E30000 /
-//    0x8E39 pair emitted TWICE, once per cursor block, and (b) `li $19,0x24` emitted twice - the real
-//    range load at the decay join plus a reorg delay-slot copy of it into the 4th decay block's `beq`.
-//    Retail's join block begins with `lui s2`, so reorg copied the MAGIC into that delay slot and its
-//    `ori s3,$0,0x24` sits after the offset load; ours begins with the range load.  A fix has to make
-//    the range load follow the magic's expansion (or stop reorg copying it); no statement shape does.
-//    Measured and reverted this round (all against the 89.04 baseline): decay abs as if/else and as
-//    `mag = delta; if (delta < 0) mag = -delta;` -> byte-identical stream (the fold does not make ABS_EXPR
-//    in 2.7.2, so the branch keeps testing the copy); `shade = (range - step) << 6; shade /= 0x24;`
-//    -> 87.05 / 1508 / 377, 280 differing rows (worse); a `do { } while (0);` barrier between the 4th
-//    decay block and `range = 0x24;` -> byte-identical object.  Presets re-screened: gcc-2.6.0 87.92,
-//    gcc-2.7.2-cdk 80.99, -G0 89.04 (tie with Default) - Default stands.
-// ROUND 729 PARK 89.81% / 1504 bytes / 376 insns (retail 1500 / 375) - best; supersedes 89.04.
-//    WHAT CHANGED (-1 insn, 266 -> 239 differing rows): `mag = __builtin_abs(delta);` instead of
-//    `mag = delta; if (mag < 0) mag = -mag;` in BOTH decay blocks.  The if-form leaves the abs a
-//    two-def pseudo, so gcc branches on the COPY (`move v0,v1 / bgez v0, nop / negu v0,v0`, 4 insns);
-//    the builtin defines it once and mips.md's abssi2 pattern gives retail's in-place-on-first-operand
-//    `bgez v1 / move v0,v1 / negu v0,v0` (3 insns).  See levers.md, an-if-shape-abs-... .
-//    RESIDUAL NOW EXACTLY +1: the 0x38E30000/0x8E39 magic is still materialised twice (once per cursor
-//    block) where retail materialises it once for all four divisions.  Everything else is a 1-for-1
-//    replace: the decay block's step constant is in t0 and gcc inverts the test (`blez v1 / li t0,0x24`
-//    then `li t0,-36`) where retail has `bgtz v1 / li v0,-36` then `li v0,0x24`, plus reorg placements
-//    of `srl s0,s0,0x1f` / `addiu s1,s1,40` / `sra v1` in the confirm-flag delay slots.
-//    NEXT: try the step assignment as a conditional expression (`step = delta > 0 ? -0x24 : 0x24;`) for
-//    retail's branch polarity and the v0 hand-out; then the per-EBB magic, which no statement shape or
-//    block barrier has moved (see the round-720 note below).
-// ROUND 730 PARK 95.20% / 1508 bytes / 377 insns (retail 1500 / 375), 196 differing rows - BEST
-//    PERCENTAGE; supersedes the round-729 89.81 / 1504 / 376 body (whose only advantage is being one
-//    instruction shorter, and which is not a match either).
-//    TWO MOVES, both measured against the 89.81 body:
-//    1. `sign = g_BattleCursorNStep >= 0;` MOVED AFTER the shade division in BOTH shade blocks (it is
-//       not used until the arrow block's `g_BattleCursorArrowOffsets[sign]`).  The join block then loads
-//       the OFFSET global before the STEP global - retail's order (`lui a3,%hi(Offset)` first, `lui
-//       v0,%hi(Step)` after the mult, then `nor s0,zero,v0`), where the 89.81 body had sched1 hoist the
-//       Step load to the top of the block: 89.81 -> 93.84%, 239 -> 200 rows, but +1 insn (1504 ->
-//       1508), because with the Step load no longer first nothing is left for reorg to steal into the
-//       last decay block's `beqz` delay slot (that slot is a `nop`; retail fills it with `lui s2`).
-//    2. the decay arms written as `if (delta <= 0) { step = 0x24; } else { step = -0x24; }` (identical
-//       semantics, and `delta` there is the already-negated value).  This is what gives retail's
-//       `bgtz v1,<+0x84>` with fall-through `li v0,-36` and taken `li v0,0x24`; the `if (delta > 0)`
-//       form emits `blez` with the arms the other way round: 93.84 -> 95.20%, 200 -> 196 rows.
-//    RESIDUAL: (a) in all six decay blocks the `step` pseudo is `$t0` where retail has `$v0`; this is
-//    the whole of the +1 above, since retail's `lui %hi(0x38E38E39)` then fills the delay slot;
-//    (b) the magic is still materialised once per cursor block where retail materialises it once for
-//    all four `mult`s (round 720: .L8007F588 starts an ebb, so the sharing is unreachable from source).
-//    MEASURED DEAD THIS ROUND (against the body above): `step = delta > 0 ? -0x24 : 0x24;`
-//    byte-identical to the if/else; `range = 0x24;` hoisted to the top of the function 89.78 / 263
-//    rows, and moved to retail's site after the offset load 94.30 / 1512 / 378; `s32 step` declared
-//    first among the locals byte-identical; the decay written as `g = step > 0 ? step - 2 : step + 2;`
-//    92.80 / 1476 / 369 (two instructions SHORT - the ternary folds the two `addiu`s into one arm).
-//    NEXT: the `$t0`/`$v0` hand-out is the remaining gap, and it is a local-alloc choice made
-//    separately in each of the six decay blocks (declaration order and the arm swap both leave it).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007F258);
-#else
+// Slides the two cursors (36 pixels, decaying to 0) after an index change, then draws each
+// cursor's entry sprite, its arrow parts and the two entries' names.
 void func_8007F258(void) {
     POLY_FT4* pPkt;
     s32 tmp[8]; // unused: reproduces the original's 0x20 of stack locals
     s32 delta;
-    s32 mag;
-    s32 step;
-    s32 range;
-    s32 shade;
     s32 sign;
-    s32 offset;
 
     pPkt = &D_80099DA8[g_BattleDrawBufferIndex * 10];
 
     delta = g_BattlePrevCursorIndex0 - g_BattleCursorIndex0;
     if (delta != 0) {
-        mag = __builtin_abs(delta);
-        if (mag >= 4) {
+        if (__builtin_abs(delta) >= 4) {
             delta = -delta;
         }
         if (delta <= 0) {
-            step = 0x24;
+            g_BattleCursor0Step = 0x24;
         } else {
-            step = -0x24;
+            g_BattleCursor0Step = -0x24;
         }
-        g_BattleCursor0Step = step;
-        do { } while (0);
-        step = g_BattleCursor0StepReadback[0];
-        g_BattleCursor0Step = step;
-        g_BattleCursor0Offset = step;
+        g_BattleCursor0Offset = g_BattleCursor0Step = g_BattleCursor0Step;
     }
     delta = g_BattlePrevCursorIndex1 - g_BattleCursorIndex1;
     if (delta != 0) {
-        mag = __builtin_abs(delta);
-        if (mag >= 4) {
+        if (__builtin_abs(delta) >= 4) {
             delta = -delta;
         }
         if (delta <= 0) {
-            step = 0x24;
+            g_BattleCursor1Step = 0x24;
         } else {
-            step = -0x24;
+            g_BattleCursor1Step = -0x24;
         }
-        g_BattleCursor1Step = step;
-        do { } while (0);
-        step = g_BattleCursor1StepReadback[0];
-        g_BattleCursor1Step = step;
-        g_BattleCursor1Offset = step;
+        g_BattleCursor1Offset = g_BattleCursor1Step = g_BattleCursor1Step;
     }
 
-    step = g_BattleCursor0Step;
-    if (step != 0) {
-        if (step > 0) {
-            step -= 2;
+    if (g_BattleCursor0Step != 0) {
+        if (g_BattleCursor0Step > 0) {
+            g_BattleCursor0Step -= 2;
         } else {
-            step += 2;
+            g_BattleCursor0Step += 2;
         }
-        g_BattleCursor0Step = step;
     }
-    step = g_BattleCursor0Offset;
-    if (step != 0) {
-        if (step > 0) {
-            step -= 4;
+    if (g_BattleCursor0Offset != 0) {
+        if (g_BattleCursor0Offset > 0) {
+            g_BattleCursor0Offset -= 4;
         } else {
-            step += 4;
+            g_BattleCursor0Offset += 4;
         }
-        g_BattleCursor0Offset = step;
     }
-    step = g_BattleCursor1Step;
-    if (step != 0) {
-        if (step > 0) {
-            step -= 2;
+    if (g_BattleCursor1Step != 0) {
+        if (g_BattleCursor1Step > 0) {
+            g_BattleCursor1Step -= 2;
         } else {
-            step += 2;
+            g_BattleCursor1Step += 2;
         }
-        g_BattleCursor1Step = step;
     }
-    step = g_BattleCursor1Offset;
-    if (step != 0) {
-        if (step > 0) {
-            step -= 4;
+    if (g_BattleCursor1Offset != 0) {
+        if (g_BattleCursor1Offset > 0) {
+            g_BattleCursor1Offset -= 4;
         } else {
-            step += 4;
+            g_BattleCursor1Offset += 4;
         }
-        g_BattleCursor1Offset = step;
     }
 
-    range = 0x24;
-    offset = g_BattleCursor0Offset;
-    step = offset;
-    if (step < 0) {
-        step = -step;
-    }
-    shade = ((range - step) << 6) / 0x24;
     sign = g_BattleCursor0Step >= 0;
     g_BattlePrevCursorIndex0 = g_BattleCursorIndex0;
     g_BattlePrevCursorIndex1 = g_BattleCursorIndex1;
-    BattleDrawEntrySpriteQuad(g_BattleCursorIndex0, pPkt++, 0, offset, shade);
+    BattleDrawEntrySpriteQuad(g_BattleCursorIndex0, pPkt++, 0,
+                              g_BattleCursor0Offset, (0x24 - __builtin_abs(g_BattleCursor0Offset)) * 64 / 0x24);
     if ((g_BattleSlotConfirmFlags & 1) == 0) {
-        step = g_BattleCursor0Step;
-        mag = step;
-        if (mag < 0) {
-            mag = -mag;
-        }
-        shade = (mag << 6) / 0x24;
-        BattleDrawEntrySpriteQuad(g_BattleCursorIndex0 + g_BattleCursorArrowOffsets[sign].indexDelta0, pPkt++, 0, g_BattleCursorArrowOffsets[sign].xOffset + step, shade);
-        BattleDrawEntrySpriteQuad(g_BattleCursorIndex0 + g_BattleCursorArrowOffsets[sign].indexDelta1, pPkt++, 0, -0x24, 0);
-        BattleDrawEntrySpriteQuad(g_BattleCursorIndex0 + g_BattleCursorArrowOffsets[sign].indexDelta2, pPkt++, 0, 0x24, 0);
+        BattleDrawEntrySpriteQuad(g_BattleCursorIndex0 + g_BattleCursorArrowOffsets[sign].indexDelta0, pPkt++, 0,
+                                  g_BattleCursorArrowOffsets[sign].xOffset + g_BattleCursor0Step, __builtin_abs(g_BattleCursor0Step) * 64 / 0x24);
+        BattleDrawEntrySpriteQuad(g_BattleCursorIndex0 + g_BattleCursorArrowOffsets[sign].indexDelta1, pPkt++, 0,
+                                  -0x24, 0);
+        BattleDrawEntrySpriteQuad(g_BattleCursorIndex0 + g_BattleCursorArrowOffsets[sign].indexDelta2, pPkt++, 0,
+                                  0x24, 0);
     }
 
-    offset = g_BattleCursor1Offset;
-    step = offset;
-    if (step < 0) {
-        step = -step;
-    }
-    shade = ((range - step) << 6) / 0x24;
     sign = g_BattleCursor1Step >= 0;
-    BattleDrawEntrySpriteQuad(g_BattleCursorIndex1, pPkt++, 1, offset, shade);
+    BattleDrawEntrySpriteQuad(g_BattleCursorIndex1, pPkt++, 1,
+                              g_BattleCursor1Offset, (0x24 - __builtin_abs(g_BattleCursor1Offset)) * 64 / 0x24);
     if ((g_BattleSlotConfirmFlags & 2) == 0) {
-        step = g_BattleCursor1Step;
-        mag = step;
-        if (mag < 0) {
-            mag = -mag;
-        }
-        shade = (mag << 6) / 0x24;
-        BattleDrawEntrySpriteQuad(g_BattleCursorIndex1 + g_BattleCursorArrowOffsets[sign].indexDelta0, pPkt++, 1, g_BattleCursorArrowOffsets[sign].xOffset + step, shade);
-        BattleDrawEntrySpriteQuad(g_BattleCursorIndex1 + g_BattleCursorArrowOffsets[sign].indexDelta1, pPkt++, 1, -0x24, 0);
+        BattleDrawEntrySpriteQuad(g_BattleCursorIndex1 + g_BattleCursorArrowOffsets[sign].indexDelta0, pPkt++, 1,
+                                  g_BattleCursorArrowOffsets[sign].xOffset + g_BattleCursor1Step, __builtin_abs(g_BattleCursor1Step) * 64 / 0x24);
+        BattleDrawEntrySpriteQuad(g_BattleCursorIndex1 + g_BattleCursorArrowOffsets[sign].indexDelta1, pPkt++, 1,
+                                  -0x24, 0);
         BattleDrawEntrySpriteQuad(g_BattleCursorIndex1 + g_BattleCursorArrowOffsets[sign].indexDelta2, pPkt, 1, 0x24, 0);
     }
 
@@ -1227,7 +994,6 @@ void func_8007F258(void) {
     BattleByteRegTestReg((u8*)g_BattleEntries[g_BattleCursorIndex1][2]);
     BattleSetTextColor(0);
 }
-#endif
 
 
 

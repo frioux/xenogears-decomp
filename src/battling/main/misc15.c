@@ -394,55 +394,12 @@ void BattleQueueNodePrims(ObjectNode* pNode) {
     if (pNode->pChild90 != NULL)
         BattleQueueNodePrims(pNode->pChild90);
 }
-// Best C match, 82.47% (our 268 bytes against retail 264 = 0x108, 65 vs 66 insns, frame 0 both).
-// Settled in this body, each measured, keep them:
-//   - the if body is spelled vx FIRST and the MAC3 read AFTER it. With gte_stmac3_val(z) as the first
-//     statement the volatile-asm read sits in the beqz delay slot as a nop and the whole loop is 76.55;
-//     vx first pulls mult x,ty into that slot exactly as retail has it: 80.03.
-//   - the shared tail order is n--; pSrc++; pDst++;  that reproduces retail zero-exit arm byte for byte
-//     (addiu a2,-1 / addiu a0,8 / bnez / slot addiu a1,8): 80.52 (pDst++,pSrc++,n-- was 80.03).
-//   - the second numerator MUST be the double negation -(-z * ty + tz * y): retail is negu t7,t3 /
-//     mult t7,t5 / addu / negu, and the plain (z * ty - tz * y) gives a single subu: 80.52 -> 82.47.
-// Measured dead, do not redo: -O3 (puts the MAC3 read after the vx store, same as ours), -fschedule-insns
-// and -fschedule-insns2 (byte-identical: the gte asm blocks pin every block), and
-// --aspsx-version=2.40, which is byte-identical too, so the extra nops are NOT maspsx nop_mflo_mfhi.
-// A body that splits the first numerator (num = x * ty; gte_stmac3_val(z); pDst->vx = (num - tx*y)/den;)
-// puts the MAC3 read at retail position and measures 82.18% at retail exact 264 bytes - the closest byte
-// match, one nop short of it. Keep either; they differ by 0.29 points.
-// Residual, all of it one mechanism: retail DUPLICATED this loop latch into the nonzero arm and reorg
-// then filled the arm delay slots with the loop updates (addiu a1,8 after the MAC3 read, addiu a2,-1 and
-// addiu a0,8 between the second numerator mults and the div), which is why retail has 66 insns and we
-// have 65 and why our nops sit exactly where retail has those increments. No source shape measured here
-// splits a join block, so this is the same ROTATED_ENTRY / latch-copy class the neighbour park recorded
-// (round 398). Second-order: retail stores at -8/-4(a1) on a pre-incremented pointer, we store at 0/4.
-// Round 761 (this lane) attacked the duplicated latch directly; both shapes are worse, so the latch copy
-// really is out of C's reach and this park is the ceiling:
-//  - per-arm tail with DIFFERENT increment orders (replace the shared tail with pDst++; n--; pSrc++; in
-//    the nonzero arm and n--; pSrc++; pDst++; in the zero arm): the incs are independent, so gcc
-//    reorders them identically and threads the nonzero arm's tail into the zero arm's loop test
-//    (j into that test, one shared exit): 79.44% / 276 bytes / 67 insns.
-//  - retail's PRE-INCREMENTED STORE is reachable: `pDst++; pDst[-1].vx = ...; pDst[-1].vz = ...;` gives
-//    exactly retail's sh -8(a1) / sh -4(a1) (reorg then leaves the addiu a1,8 after the mflo instead of
-//    before the store), but the arm still threads into the zero arm's test: 77.05% / 280 / 68 insns.
-//    So the -8/-4 offsets and the latch copy are one mechanism, not two: they both need the nonzero arm
-//    to keep its own copy of `n--; pSrc++; pDst++; if (n) goto top;`, which gcc only emits when the two
-//    copies cannot be cross-jumped - and any spelling that differs enough to block the merge also differs
-//    in instruction count the other way.
-// Round 768 attacked the latch copy with the round-570 cross-jump breaker and found the exact half that is
-// reachable and the half that is not. Giving the nonzero arm its OWN destination pointer
-// (`SVECTOR* pOut = pDst; pOut->vx = ...; gte_stmac3_val(z); pOut->vz = ...; pOut++; n--; pSrc++; pDst = pOut;`)
-// or a redundant `continue` after the arm's own `n--; pSrc++; pDst++;` DOES stop find_cross_jump from merging
-// the increments - the then arm keeps its own `addiu a2,-1 / addiu a0,8` - but gcc then THREADS the arm's
-// test into the surviving copy, so its block ends `j <zero-arm test>` instead of retail's `bnez a2,top` +
-// `jr ra`: 68 insns / 276 bytes at 79.44% (pOut form, then-arm `addiu a1,a1,8` last) and 77.64% (pOut form
-// with `pOut++` first, and the redundant-continue form). So the missing piece is a distinguishable rtx in the
-// TEST+EXIT pair, and both arms test the same `n`, so no source spelling produces one; the increments alone
-// are breakable and the test is not. Also measured this round: a `do { } while (0);` barrier before the
-// per-arm tail (79.36 / 276 / 67, still one shared test; the barrier's presence also hoists a dead
-// `addiu a2,-1 / addiu a2,1` pair into the first beqz slot), and the split-numerator body re-confirmed at
-// 82.18% / 264 bytes = retail's exact size / 65 insns (one retail instruction is a nop in it, so it links
-// short too - keep it as the byte-exact alternative if a later round wants to build on retail's size).
-// Proposed name: BattleProjectVertsToShadowPlane.
+// Projects n vertices along the shadow normal onto the ground plane.
+// Parked: 82.47%, 268 / 264 bytes. Probably assembly, like func_8008C4B0 and func_8008C620 right
+// after it: it works in $t0-$t9 with $v0, $v1 and $a3 never touched, puts the first arm's stores
+// at -8/-4 off a pointer it has already advanced, fits the counter and pointer steps between the
+// multiplies and the divide, and keeps a second copy of the loop end for the zero case. cc1 hands
+// out $v0/$v1/$a3 first and cross-jumps two equal loop ends.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", func_8008C3A8);
 #else

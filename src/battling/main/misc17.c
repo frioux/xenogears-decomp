@@ -59,7 +59,7 @@
 #define BattleSetRGBCFast(p, _r0, _g0, _b0, _code) \
     *(s32*)&(p)->r0 = (_r0) | ((_g0) << 0x8) | ((_b0) << 0x10) | ((_code) << 0x18)
 
-// volatile: retail schedules this load after the argument setup, not before it.
+// Counted up by the vblank callback.
 extern volatile s32 g_SpuChannelMask;
 extern s32 g_BattleEffectGrid;
 extern s32 g_BattleEffectGridNext;
@@ -199,42 +199,29 @@ extern void SoundSetElementPanByIndex(s32, s32);
 extern void SoundSetElementVolumeByIndex(s32, s32);
 extern VECTOR g_BattleViewOrigin;
 
-// best: 89.31% / 392 bytes / 98 insns against retail's 408 / 102 (a 91.16% / 400 / 100 variant is described below but this body is the structurally closer one: all 40 insns of loop 1 are now identical to retail including the move v0,s2 copy and the s2/s1/s0 roles). Two permuter finds this round got loop 1 there: (a) the double store must be the embedded assignment pRow[0] = (pRow[0x70] = value); and (b) loop 2's quotient needs its OWN local (avg) - sharing one value between the two loops gives it a callee-saved register and rotates loop 1 (that body measures 91.16% / 400 / 100). REMAINING RESIDUAL, loop-2 outer offset: retail keeps y*0x70 in ELEMENT units (li t4,0x1490, addiu t4,t4,-0x70 per iteration) and then addiu s1,t4,1 + sll v0,s1,1 shared by the five tap adds; gcc 2.7.2 folds 2*(y*0x70+1) into one BYTE giv here (li t3,0x2922, addiu t3,t3,-0xE0), which is 2 insns short of retail. Tried and measured on this body, all still 98 insns: off = y*0x70 + 1 (fold, current), off = y*0x70 with a separate s32 row = y*0x70 and off = row + 1 (fold), a hand-maintained s32 row decremented by 0x70 at the loop tail (gcc eliminates it back into the y giv); off = y*0x70 with the +1 per tap (5 separate givs, retail's 102 insns but 79.52%). Second residual: mult's mfhi lands in t9 where retail has s5 (retail's pressure spills the high word to a callee-saved register); the tap-base registers follow from the giv (retail pMidL=s4, pDnR=s2). Preset screens on this body: 2.6.0 85.29, 2.7.2-cdk 88.90, -O3 88.95, so Default is right. A 4-minute permuter run (base 1459 -> best 953) produced both loop-1 finds above; a second run from this body is the next thing to try. ROUND 492: the whole 4-instruction gap is now accounted for exactly, and it is ONE residual, not two. Marginal sums: (a) retail's 2 extra insns in the loop-2 preheader are its ELEMENT-unit giv (li t4,0x1490 / addiu t4,t4,-0x70 at the tail / addiu s1,t4,1 / sll v0,s1,1) where this body folds to the byte giv (li t3,0x2922 / addiu t3,t3,-0xE0); (b) the other 2 are retail's sw s5,0x24(sp) + lw s5,0x24(sp), i.e. frame 0x30 against this body's 0x28 - so the mfhi-into-s5 ('second residual') is NOT independent, it is what retail spends that fourth callee-saved slot on once the element giv holds one more value. Measured this round, both reverted: pOut spelled &pGridB[off - 0x70] off the shared element offset is 90.28% / 388 bytes / 97 insns (it keeps t5 as li 0x2842 and drops the addu v0,s3,t5 + addiu a2,v0,2 pair to one addu), and a cc1 diagnostic run with -fno-strength-reduce (not shippable) wrecks the whole function's shape (li 0x1490 becomes sll,sll), so the folded byte offset IS the gcc 2.7.2 giv pass and no source shape reachable from this unit's preset produces retail's addiu+sll pair. Every register map and instruction count in loop 1 matches retail; park here.
-// ROUND 506: re-measured 89.31% / 392 bytes / 98 insns. `try_flags.sh --gp -G0` is also 89.31 (the unit's already-matched functions reach g_BattleEffectImage and g_BattleEffectGrid with lui/lw too, so the G setting is not the question and Default stays right). The fold is now lever `giv-a-pointer-add-scaled-offset-folds-to-a-byte-giv`, which records it as a loop.c decision no source shape reaches. Parked on this 98-insn body because the 90.28% variant is 97 insns and cannot link.
-// ROUND 632: re-measured 91.07% / 392 bytes / 98 insns against retail's 408 / 102 (this is the round-587 body: pOut built BEFORE the five tap pointers). lever.py on the loop-2 element-giv residual returns the recorded giv lever plus k-a-constant-grouped-with-the-scaled-index-is-not-hoisted, and that lever's spelling was measured on this body: drop the five pre-offset base pointer locals and write pGridA + off - 0x70, pGridA + off + 1, pGridA + off - 1, pGridA + off + 0x71, pGridA + off + 0x6F - 82.09% / 376 bytes / 94 insns, because cc1 merges the five bases into one addu v0,grid,off and derives the rest with addiu, four instructions worse than the park. So the pre-offset local bases are load-bearing and the element-unit versus byte-unit giv is the only residual left.
-// ROUND 587: statement order inside the loop-2 preheader IS a knob after all - computing `pOut` BEFORE the five tap pointers (the order retail's `addu v0,s3,t5 / addiu t2,v0,2` then the 5 addu's has) takes this body from 89.31 to 91.07% at the same 392 bytes / 98 insns, and it is the best score measured on the function. The 4-insn gap and the 0x30 frame are unchanged, so the element-giv residual above still parks it.
-// ROUND 647 (redo lane, re-measured 91.07% / 392 bytes / 98 insns): three more spellings measured on this body, all reverted. (a) off = y*0x70 with the +1 per tap pointer (pUpBase + off + 1 x5, not the +1 folded into off) = 85.05% / 404 bytes / 101 insns: gcc turns each tap into its own giv (s0,t7,t6,t4,s1 all decremented by 0xE0) instead of one shared scaled value, i.e. five extra callee-saved-candidate registers and no sll. (b) the pOut-to-taps scheduling barrier (do { } while (0) between them, with the loop-block declarations hoisted so the barrier is a statement) is byte-identical to the park: 91.07% / 392 / 98, 90 differing lines, so statement order there is exhausted (round 587 already took the free part of it). (c) the loop-2 offset written as an element-unit subscript is the same tree as (a). So the element-unit giv plus per-iteration sll (retail li t4,0x1490 / addiu t4,t4,-0x70 / addiu s1,t4,1 / sll v0,s1,1) is not reachable from a s16* pointer-arithmetic spelling in this unit's preset, which is what lever giv-a-pointer-add-scaled-offset-folds-to-a-byte-giv records; the folded byte giv (li t4,0x2922 / addiu t4,t4,-0xE0) is the same value gcc prefers here.
-// ROUND 667 (redo lane, re-measured 91.07% / 392 bytes / 98 insns for the park below): the element-giv question was attacked twice more from the address TREE rather than the pointer spelling, both reverted. (a) taps written as (s16*)((u8*)pUpBase + (off << 1)) with the five base locals kept: BYTE-IDENTICAL to the park (91.07 / 392 / 98), so the explicit shift is folded by fold_rtx before loop.c sees it. (b) the retail-shaped TWO-ACCUMULATOR loop - y used only in the loop test, `off = 0x1490` and `pOutRow = pGridB + 0x1420` both decremented at the tail by 0x70, taps from `idx = off + 1` - measures 87.98% / 388 bytes / 97 insns: gcc still reduces 2*idx to a byte giv (li t3,0x2922 / addiu t3,t3,-0xE0) and BOTH accumulators become byte givs (t3 -0xE0, t6 -0xE0), so loop.c's strength_reduce removes the element-unit register retail keeps whether the offset is derived from y or is an independent source biv. That closes the accumulator route as well as the pointer route; the only remaining path to retail's addiu t4,t4,-112 + sll pair is a gcc pass decision outside source control (-fno-strength-reduce wrecks the function, measured round 492).
-// ROUND 676: NEW BEST 91.38% / 400 bytes / 100 insns against retail's 408 / 102 (was 91.07 / 392 / 98). The u16 truncation of the shared loop-2 offset is the first thing to keep retail's ELEMENT-unit giv: 's32 rowOff = y * 0x70; u16 off = rowOff + 1;' makes the multiply operand a HImode subreg, so target general_induction_var REFUSES the 2*idx giv - the latch now emits retail's 'li t4,0x1490..0x1491 / addiu t4,t4,-112' accumulator and the scaled value is recomputed per row instead of being folded to the byte giv (li t3,0x2922 / addiu t3,t3,-0xE0). Cost of the subreg: the extension is emitted as 'andi v0,t4,0xffff' where retail has 'addiu s1,t4,1', i.e. the same instruction count and a permanent 1-insn miss. Everything else in loop 2 is retail's now (5 pre-offset tap bases, 5 shared-scaled addus, all 40 insns of loop 1, latch, mfhi/mfhi-sra/subu chain). Remaining residue is exactly the frame: this body is 0x28 with mfhi in t9 against retail's 0x30 with mfhi in s5, i.e. retail's pressure needs one more callee-saved value and this body's does not (retail's base hand-out is up=t9 midR=t8 midL=s4 dnR=s2 dnL=s0 while this body's spills the 5th base into s1). Also measured this round: writing the five taps as 'off + pUpBase' (index-first, to try retail's 'addu t1,v0,s0' operand order) is byte-identical to this body at 91.38 / 400 / 100, so the operand side is not a source knob. The u16 index is a probe, not shippable C; below 99% no permuter run (STOP RULE).
-// ROUND 685 (redo lane): re-measured 91.38% / 400 bytes / 100 insns against retail's 408 / 102, note below confirmed. The gap is now accounted for EXACTLY and it is ONE residual, the register hand-out, not two: every instruction of both loops matches retail in count and role. Loop 2 now reads li t4,0x1491 / andi v0,t4,0xffff / sll v0,v0,0x1 where retail reads li t4,0x1490 / addiu s1,t4,1 / sll v0,s1,0x1 - same THREE instructions, same latch (addiu t4,t4,-112), so the element-unit giv the u16 subreg buys costs nothing in count; the only difference is that retail's (off+1) intermediate gets an ALLOCNO in s1 while ours is consumed in place in v0. That single extra loop-2 allocno is what makes retail run out of call-clobbered registers at the mult, so its mfhi lands in s5 and the frame is 0x30 (sw/lw s5 = the 2 missing instructions) while ours lands in t9 and the frame is 0x28. Equivalently: retail's five tap bases are t9,t8,s4,s2,s0 and ours are t8,s4,s2,s1,s0, i.e. the same five values handed out one slot later, leaving t9 free for the mfhi. NEW MEASUREMENT this round, and the parked body below now uses it: the offset as ONE pseudo, 'u16 off = y * 0x70 + 1;' instead of round 676's two ('s32 rowOff = y * 0x70; u16 off = rowOff + 1;') - 91.38% / 400 / 100, byte-identical diff, so the extra rowOff allocno is not what rotates the hand-out and the HImode subreg alone is doing the work; kept because it is the simpler source. With the count already equal, the only remaining prize is moving mfhi from t9 to a callee-saved register, which no cost-free source change reaches (the 5 bases' hand-out is the allocator's priority sort, lever a-lreg-dump-gives-the: quote priorities before spending a lane). Below 99% no permuter run (STOP RULE).
-// ROUND 709 (redo lane): re-measured 91.38% / 400 bytes / 100 insns against retail's 408 / 102, unchanged. The whole gap is the round-685 residual: every instruction of both loops matches retail in count and role, and the only difference is that retail's loop-2 (off+1) intermediate gets its own allocno in s1 (addiu s1,t4,1) while ours is consumed in place (andi v0,t4,0xffff from the u16 subreg), so retail runs out of caller-saved registers at the mult and its mfhi lands in s5 with a 0x30 frame while ours lands in t9 with 0x28. The u16 off below is the only spelling that keeps retail's ELEMENT-unit giv (li t4,0x1490 + addiu t4,t4,-112); a full s32 off lets loop.c fold it to the byte giv (li 0x2922 / addiu -0xE0) at 91.07 / 392 / 98, and every accumulator or pointer respelling of that giv is measured dead in the notes above (85.05, 87.98, 90.28, 82.09). Below 99%, so no permuter run.
-// ROUND 730 (park lane): re-measured 91.38% / 400 bytes / 100 insns against retail's 408 / 102; the round-685/709 accounting is confirmed and is ONE residual, the missing SImode `off` allocno. Retail's loop-2 preheader hand-out runs s0, s1(off), s2, s4, t8, t9 while this body's runs s0, s1, s2, s4, t8, so retail carries one more caller-saved value through the inner loop, runs out at the mult and its mfhi lands in s5 with a 0x30 frame, where ours lands in t9 and the frame is 0x28 - exactly the 2 missing sw/lw s5. The u16 subreg below is the only spelling measured that keeps retail's ELEMENT-unit giv (a full s32 off lets loop.c fold the x2 into a byte giv, 91.07 / 392 / 98). No new axis measured this round: accumulator and pointer respellings of that giv are dead in the notes above (85.05, 87.98, 90.28, 82.09), the explicit byte-offset form is byte-identical (round 667a), and -fno-strength-reduce wrecks the function (round 492). Below 99%, so no permuter run.
-// ROUND 749 (park lane): re-measured 91.38% / 400 bytes / 100 insns against retail's 408 / 102, unchanged; the round-685/709/730 accounting is confirmed. ONE new axis measured and dead: the truncation made SIGNED (s16 off = y * 0x70 + 1 instead of u16) - a signed HImode subreg has to sign-extend, so the free andi v0,t4,0xffff becomes a real extension and the body drops to 86.37% / 404 bytes / 101 insns. The unsigned HImode subreg is therefore the only free way to make general_induction_var refuse the 2*idx giv, and the u16 off below stands as the only spelling that keeps retail's ELEMENT-unit giv. Residual unchanged: the missing SImode (off+1) allocno that would rotate the five tap bases one slot (t9,t8,s4,s2,s0) and push mfhi into s5 with retail's 0x30 frame. Below 99%, so no permuter run.
-// ROUND 772 NEW BEST 91.62% / 404 bytes / 101 insns against retail's 408 / 102 (was 91.38 / 400 / 100, round 676-749). The find is the u16 split: 'u16 rowIdx = y * 0x70; s32 off = rowIdx + 1;' instead of the single 'u16 off = y * 0x70 + 1;'. Both spellings keep retail's ELEMENT-unit giv (li t4,0x1490 + the latch's addiu t4,t4,-112, never the folded byte giv li 0x2922 / addiu -0xE0), because a HImode subreg makes loop.c's general_induction_var refuse the 2*idx derivative; the split form additionally reproduces retail's own preheader SEQUENCE: li t4,0x1490 / (extension) / addiu off,idx,1 / sll v0,off,0x1, where round 676's folding of the +1 into the constant gave li t4,0x1491 / andi / sll. The extension of the HImode subreg is emitted as 'andi v0,t4,0xffff' where retail has nothing (retail's off+1 is SImode and needs no extension), so the body is now ONE instruction over retail's at the preheader and TWO under at the frame: retail's 'off+1' gets its own callee-saved register (s1) and pushes the five tap bases one slot (t9,t8,s4,s2,s0), leaving t9 free so its mfhi lands in s5 with a 0x30 frame, while our off+1 is consumed in place in v0, our bases are t8,s4,s2,s1,s0 and our mfhi lands in t9 with a 0x28 frame. Measured this round and reverted: 'u32 off' is BYTE-IDENTICAL at 91.62/404/101 (signedness of off is not a knob), and 's16* pOut = pGridB + off - 0x70;' (round 632's spelling, giving off a second reference in the same block to try to make it a global allocno) is 87.71% / 396 bytes / 99 insns - it deletes the sll and merges pOut's own giv into off, so off stays block-local in v0. Below 99%, so no permuter run (STOP RULE). Parked on the split-body as the new best.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc17", func_8008E120);
-#else
+// One step of the fire effect: seed the next grid's bottom two rows at random, then set every
+// cell above to the average of itself and the four diagonal cells one and two rows down, less 3.
 void func_8008E120(void) {
-    s16* pGridA;
-    s16* pGridB;
-    s16* pUpBase;
-    s16* pMidRBase;
-    s16* pMidLBase;
-    s16* pDnRBase;
-    s16* pDnLBase;
+    s16* pSrc;
+    s16* pDst;
+    s16* pUp;
+    s16* pMidR;
+    s16* pMidL;
+    s16* pDownR;
+    s16* pDownL;
+    s16* pOut;
+    s16* pRow;
     s32 value;
-    s32 sum;
     s32 avg;
     s32 i;
-    s16* pRow;
     s32 x;
     s32 y;
 
     if (g_BattleEffectImage == 0) {
         return;
     }
-    pGridB = (s16*)g_BattleEffectGridNext;
-    pRow = pGridB + 0x1490;
+    pDst = (s16*)g_BattleEffectGridNext;
+    pRow = pDst + 0x2F * 0x70;
     value = 0;
     for (i = 0; i < 0x70; i++) {
         switch (rand() & 3) {
@@ -248,34 +235,26 @@ void func_8008E120(void) {
         pRow[0] = (pRow[0x70] = value);
         pRow++;
     }
-    pGridA = (s16*)g_BattleEffectGrid;
-    pUpBase = pGridA - 0x70;
-    pMidRBase = pGridA + 1;
-    pMidLBase = pGridA - 1;
-    pDnRBase = pGridA + 0x71;
-    pDnLBase = pGridA + 0x6F;
+    pSrc = (s16*)g_BattleEffectGrid;
+    pUp = pSrc - 0x70;
+    pMidR = pSrc + 1;
+    pMidL = pSrc - 1;
+    pDownR = pSrc + 0x71;
+    pDownL = pSrc + 0x6F;
     for (y = 0x2F; y >= 2; y--) {
-        u16 rowIdx = y * 0x70;
-        s32 off = rowIdx + 1;
-        s16* pOut = &pGridB[(y - 1) * 0x70] + 1;
-        s16* pUp = pUpBase + off;
-        s16* pMidR = pMidRBase + off;
-        s16* pMidL = pMidLBase + off;
-        s16* pDnR = pDnRBase + off;
-        s16* pDnL = pDnLBase + off;
-
+        i = y * 0x70 + 1;
+        pOut = &pDst[(y - 1) * 0x70];
         for (x = 1; x < 0x70; x++) {
-            sum = *pUp++ + *pMidR++ + *pMidL++ + *pDnR++ + *pDnL++;
-            avg = sum / 5;
+            avg = (pUp[i] + pMidR[i] + pMidL[i] + pDownR[i] + pDownL[i]) / 5;
+            i++;
             if (avg >= 4) {
                 avg -= 3;
             }
-            *pOut++ = avg;
+            pOut[x] = avg;
         }
     }
     BattleEffectCopyBuffers();
 }
-#endif
 
 
 
@@ -409,8 +388,12 @@ void BattleAcquireSoundSlot(u8* p0, u32 idx, u8* pData, u32 flags) {
     pSlot = &g_BattleSoundSlots[0];
     for (i = 0; i < BATTLE_SOUND_SLOT_COUNT; i++) {
         pSlot = &g_BattleSoundSlots[i];
-        if (pSlot->active == 0 || (idx == 0 && pSlot->soundId == 0)) {
-            do { pSel = pSlot; } while (0); // the block keeps the copy out of the beq delay slot
+        if (pSlot->active == 0) {
+            pSel = pSlot;
+            break;
+        }
+        if (idx == 0 && pSlot->soundId == 0) {
+            pSel = pSlot;
             break;
         }
         if (best < pSlot->timer) {
@@ -516,39 +499,25 @@ void BattlePlaySoundEffectByIdx(BattleActor* pActor, s32 idx, u8* pData, s32 fla
     }
 }
 void BattlePlayActorSoundPair(BattleActor* pActor, s32 idx, u8* pData, s32 flags) {
-    s32 i;
-    s32 pad[2]; // unused: retail's frame is 0x30
-    u8* pTable;
+    s32 soundId;
 
     if (idx == 0) {
         idx = rand() % 6 + 1;
     }
-    idx = pActor->pSoundTable[idx];
-    i = idx << 1;
-    if (idx == BATTLE_SOUND_ID_NONE) {
+    soundId = pActor->pSoundTable[idx];
+    if (soundId == BATTLE_SOUND_ID_NONE) {
         return;
     }
-    // Load-bearing shapes: the duplicated read keeps the base in $s0 with the table
-    // index in $s1, `*(pTable + i + 1)` gives retail's base-first `addu`, and the
-    // do/while block schedules the tail as one unit. All three are worth 0.1-0.4%.
-    do {
-        if (idx) {
-            idx = g_BattleSoundElementIndexTable[i];
-            pTable = g_BattleSoundElementIndexTable;
-        } else {
-            idx = g_BattleSoundElementIndexTable[i];
-            pTable = g_BattleSoundElementIndexTable;
-        }
-        if (idx != 0) {
-            BattleAcquireSoundSlot((u8*)(idx | BATTLE_SPU_ADDR_BASE), flags, pData,
-                          (idx & 0x7F) | ((pActor->flags >> 20) & 0x80));
-        }
-        idx = *(pTable + i + 1);
-        if (idx != 0) {
-            BattleAcquireSoundSlot((u8*)(idx | BATTLE_SPU_ADDR_BASE), flags, pData,
-                          (idx & 0x7F) | ((pActor->flags >> 20) & 0x80));
-        }
-    } while (0);
+    idx = g_BattleSoundElementIndexTable[soundId * 2];
+    if (idx != 0) {
+        BattleAcquireSoundSlot((u8*)(idx | BATTLE_SPU_ADDR_BASE), flags, pData,
+                               (idx & 0x7F) | ((pActor->flags >> 20) & 0x80));
+    }
+    idx = g_BattleSoundElementIndexTable[soundId * 2 + 1];
+    if (idx != 0) {
+        BattleAcquireSoundSlot((u8*)(idx | BATTLE_SPU_ADDR_BASE), flags, pData,
+                               (idx & 0x7F) | ((pActor->flags >> 20) & 0x80));
+    }
 }
 void BattleStopSoundSlotsByFlags(u8 kind) {
     BattleSlot* pSlot;

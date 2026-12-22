@@ -3,6 +3,7 @@
 #include "psyq/gtemac.h"
 #include "psyq/inline_c.h"
 #include "psyq/rand.h"
+#include "battling/actor.h"
 
 /* Entries of the effect context BattleEffectInitContext allocates. */
 #define BATTLE_EFFECT_ENTRY_COUNT 96
@@ -476,7 +477,7 @@ s32 func_80073644(Actor *pActor) {
                     pSlot->pos.vx += pSlot->velocity.vx;
                     pSlot->pos.vy += pSlot->velocity.vy;
                     pSlot->pos.vz += pSlot->velocity.vz;
-                    BattleEffectAddLineSlot((pActor->flags >> 27) & 1, &pSlot->pos, pSlot->key, 2);
+                    BattleEffectAddLineSlot(BATTLE_ACTOR_SIDE(pActor), &pSlot->pos, pSlot->key, 2);
                     break;
                 case BATTLE_EFFECT_DRAW_FLICKER_TRAIL:
                     color.r = color.g = rand() % 191 + 0x40;
@@ -493,7 +494,7 @@ s32 func_80073644(Actor *pActor) {
                     pSlot->pos.vy += pSlot->velocity.vy;
                     pSlot->pos.vz += pSlot->velocity.vz;
                     BattleQueueLineQuad(&pSlot->prevPos, &pSlot->pos, &color);
-                    BattleEffectAddLineSlot((pActor->flags >> 27) & 1, &pSlot->pos, pSlot->key, 2);
+                    BattleEffectAddLineSlot(BATTLE_ACTOR_SIDE(pActor), &pSlot->pos, pSlot->key, 2);
                     break;
                 }
                 switch (pSlot->mode) {
@@ -571,25 +572,17 @@ void BattleStoreSlotPositions(BattleQuad *p0, BattleQuad *p1, s32 arg2, u8 *p3, 
     g_BattleSlotStoreCount++;
 }
 
-/* Parked at 98.61% (72 bytes, retail's size). Retail keeps the sum in the
-   parameter's $a1 (addu a1,v1,a1 / slti v1,a1,4097); ours puts it in the load's
-   $v1 (addu v1,v1,a1 / slti v0,v1,4097). No better: arg1 += points, a single
-   result variable, inverted test, an s16 sum, a quotient local; gcc 2.6.3 is
-   98.06 on the same body. */
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_80073DE4);
-#else
 s32 func_80073DE4(Actor *p0, s32 arg1) {
-    s32 t;
+    s32 points;
 
-    t = (s16)p0->gaugePoints;
-    t = t + arg1;
-    if (t >= 0x1001) {
-        return ((t - 0xFF1) / BATTLE_GAUGE_POINTS_PER_LEVEL) < p0->gaugeValue;
+    points = (s16)p0->gaugePoints + arg1;
+    if (points > 0x1000) {
+        if ((points - 0xFF1) / BATTLE_GAUGE_POINTS_PER_LEVEL >= p0->gaugeValue) {
+            return 0;
+        }
     }
     return 1;
 }
-#endif
 
 
 
@@ -649,12 +642,12 @@ void func_80073F34(Actor *p0, u8 *p1) {
     VECTOR vecB;
     s32 r;
 
-    r = BattleEffectPackKey((p0->flags >> 27) & 1, p1[2], *(s16 *)(p1 + 4), 1);
+    r = BattleEffectPackKey(BATTLE_ACTOR_SIDE(p0), p1[2], *(s16 *)(p1 + 4), 1);
     BattleTransformEntryVertex(p0, p1[2], *(s16 *)(p1 + 4), &vecA);
     if (BattleEffectIsTwoVertexType(p1[1]) != 0) {
         BattleTransformEntryVertex(p0, p1[3], *(s16 *)(p1 + 6), &vecB);
         if (p1[1] == 0x10) {
-            func_8007CD44((p0->flags >> 27) & 1, &vecA, &vecB, r);
+            func_8007CD44(BATTLE_ACTOR_SIDE(p0), &vecA, &vecB, r);
         } else {
             BattleEffectQueueLineByType(&vecA, &vecB, p1[1]);
         }
@@ -668,7 +661,7 @@ void func_80073F34(Actor *p0, u8 *p1) {
     }
     BattleEffectSetColor(&p0->effectColor);
     if (p1[1] >= 0x20) {
-        BattleEffectAddLineSlot((p0->flags >> 27) & 1, &vecA, r, p1[1] - 0x20);
+        BattleEffectAddLineSlot(BATTLE_ACTOR_SIDE(p0), &vecA, r, p1[1] - 0x20);
     } else {
         BattleEffectAddSlotFromVector(&vecA, p1[1]);
     }
@@ -698,10 +691,6 @@ extern void BattleEffectQueueLineByType(VECTOR *, VECTOR *, s32);
 extern void BattleEffectAddLineSlot(s32, void *, s32, s32);
 extern void BattleEffectAddSlotFromVector(void *, s32);
 extern void BattleResetMessageQueue(Actor *);
-
-/* Side of the battle the actor fights on: bit 27 of its flags. Retail re-reads
-   the flags at every site, so the expression stays inline. */
-#define BATTLE_ACTOR_SIDE(p) ((((p)->flags) >> 27) & 1)
 
 /* found is tested but never set: both search loops return on success, and
    retail keeps the two tests in $a2. */

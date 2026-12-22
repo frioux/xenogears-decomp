@@ -64,10 +64,10 @@ void SetDrawArea(DR_AREA *p, RECT *pt) {
     *(u_long*)&p->code[1] = get_ce((s16)(pt->x + pt->w - 1), (s16)(pt->y + pt->h - 1));
 }
 
-void func_8004546C(DR_MODE *p, RECT *pt) {
+void SetDrawOffset(DR_OFFSET *p, u_short *ofs) {
     setlen(p, 2);
-    *(u_long*)&p->code[0] = get_ofs(pt->x, pt->y);
-    *(u_long*)&p->code[1] = 0;
+    p->code[0] = get_ofs(ofs[0], ofs[1]);
+    p->code[1] = 0;
 }
 
 void SetPriority(DR_MODE *p, int dfe, int dtd) {

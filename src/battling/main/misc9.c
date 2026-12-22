@@ -533,70 +533,10 @@ extern u16 D_800927A8;
 extern POLY_FT4* D_8009278C;
 extern void func_800732AC(void* pDst, void* pSrc, s32 n);
 
-// best 94.35% (0x218 bytes against the original 0x214; 134 insns vs 133); re-measured this round after an unpark, unchanged.
-//    The body is instruction-identical to retail in every other respect - same frame,
-//    same four setPolyFT4 tag bytes, same store order in both quads, same CLUT loop,
-//    same two HeapAlloc calls with g_BattleDrawPrimPools[0] stored in the second
-//    jal slot. The ONE difference is the register that holds the biased quad pointer
-//    p+0x25: retail keeps it in $a1 (its preheader is addiu a1,v1,0x25, i.e. a FRESH
-//    pseudo, so the just-freed $v1 then takes the first clut lhu), while this body
-//    gets the in-place addiu v1,v1,37 because gcc folded p (dead at that instruction)
-//    into the biased iv, and then the clut lhu takes $a1. That single flip is all 63
-//    differing lines, and it also costs the 4 excess bytes: retail fills the
-//    lbu D_800927A8 delay slot with the u3 store, this body hoisted u3 one slot
-//    earlier and left a nop. objdiff exact alignment is not monotone here: the
-//    p[0]/p[1] form is 93.62% at retail exact 0x214/133 while this one is 94.35% at
-//    0x218/134.
-//    Measured this round, no new best (4 scored runs, stop rule):
-//    clut/tpage loads moved above the two setPolyFT4 calls (so the loads precede the
-//    tag stores) - 87.92%, 75 lines, same 0x218/134, so the tag stores must stay
-//    first; clut/tpage declared before POLY_FT4* p - byte-identical 94.35%, 63 lines,
-//    so this hand-out is not declaration-order sensitive; quad 2 written in quad 1
-//    store order (tpage postponed to the clut position) - 94.10%, 71 lines.
-//    Older rounds, all at the same 94.35 unless noted: both quads in one shared
-//    statement order, the pointer assigned in the for-init comma expression, the
-//    pointer declared last among the locals, p[0]/p[1] with p += 2 (93.62%, exact
-//    0x214/133 but the base bias moves to p+0x4D, so the p/p++ form is the right
-//    source), 2.7.2 -O3 (94.35). Preset screen: cdk 71.26, 2.6.0 85.30 - the unit
-//    2.7.2 -O2 -G0 is right. A 3-minute permuter run on this body did nothing
-//    (base=935 best=905); it is below the 99 percent permuter bar now anyway.
-//    Load-bearing finds (older rounds): D_800927A8 must stay a plain u16; a union or
-//    a cast pointer makes gcc hoist its address into a callee-saved register and the
-//    frame grows to 0x38. clut/tpage need locals re-read at the top of each quad or
-//    the two lhu come out next to their stores. 68.73 -> 94.35 over five hand shapes.
-//    D_800927A0, D_800927A4, D_800927A8 and D_8009278C need NO symbol_addrs entry:
-//    splat already emits them as dlabels in asm/battling/data/21654.data.s, so the C
-//    externs resolve to those and adding entries would be duplicate symbols.
-// re-measured round 495 (unparked and live): 94.35% at 0x218 bytes / 134 insns against retail's 0x214 / 133. The body below is instruction-identical to retail in every other respect; the whole residual is ONE register. Retail's preheader builds the biased loop pointer p + 0x25 into a FRESH $a1 (addiu a1,v1,0x25) and then reuses the loaded g_BattleDrawPrimPools[0] pseudo $v1 for the in-loop clut address (lui v1 / lhu v1, D_800927A0), while this body's gcc ties the loaded pseudo to the loop IV in place (addiu v1,v1,37), so every a1 in the loop is v1 here, the clut scratch becomes $a1, and the lbu D_800927A8 slot that retail fills with the u3 store is a nop (the 4 excess bytes). Round 495 measurements, all at 0x218 / 134 and no new best: the pointer initialised in the for-clause comma expression - byte-identical 94.35; quad 2 written as (p + 1)->field with the same two p++ - 94.26; POLY_FT4* p declared first among the locals - byte-identical 94.35. Lever lookup on that residual: a-second-live-pointer-variable-forces-retail-copy needs the second pointer to cross a CALL in its live range (there is no call in this loop) and e-a-derived-base-beats-a-copy-of-the-parameter says gcc prefers the coalesced form, i.e. the copy is not reachable from source. No permuter run: the function is below the 99 percent bar, and an earlier 3-minute run on this body did nothing.
-// round 662: re-measured live, 94.35% / 0x218 / 134 (retail 0x214 / 133), then four new shapes.
-//    A `do { ... } while (0);` round each quad's store group inside the loop (the block-boundary
-//    lever) SPLITS the block and costs a third extra instruction: 91.40% / 0x21C / 135, 64 lines -
-//    revert it, the barrier cannot re-rank a loop this small.
-//    Quad 2 written in RETAIL'S OWN field order (u0,u1,v0,u2,v1,CLUT,TPAGE,v2,u3,v3 - clut/tpage
-//    in the MIDDLE, which is neither quad 1's postponed pair below nor the early tpage this body
-//    uses) is the best FUZZY score measured on this function: 95.88% / 0x21C / 135, 72 lines, and
-//    it moves the hand-out one position (clut takes $a0 and tpage $a1 instead of clut $a1). It
-//    costs two instructions, so the 536-byte / 63-line body below stays parked; a later lane
-//    hunting the two load-delay nops it leaves (after quad 1's lbu and quad 2's lhu) should start
-//    from that order, not from this one.
-//    The pointer is still the whole residual: EVERY shape keeps the IV in $v1 with the in-place
-//    `addiu v1,v1,37`, so retail's fresh `$a1` pseudo for p+0x25 stays unreachable - closing it
-//    needs `p` live across the giv's creation in the RTL, and this loop has no use of `p` that a
-//    displacement cannot absorb.
-// round 632 re-measured live: still 94.35% (0x218 bytes / 134 insns vs retail 0x214 / 133); no new shape tried, the note above is the whole history.
-// round 686: unparked and re-measured before any edit - 94.35% / 0x218 bytes / 134 insns (536 bytes against retail's 532), so the note above is still exact. One new preset screen: gcc-2.7.2-cdk -G0 scores 71.26 on this body, so the residual is not a compiler/preset question either.
-//    MECHANISM (new this round; read before a fifth lane): the whole residual is ONE copy in the preheader. Retail ends it 'lw v1,0(s0)' then 'addiu a1,v1,0x25' - two pseudos, so the loop giv's home is picked independently of the loaded pool pointer. Here gcc ties them ('addiu v1,v1,0x25') because the load dies AT the giv init, which is exactly the case where local-alloc hands a new qty the dying operand's register. So no spelling of the LOOP body can move it: the load pseudo needs a second reference that survives past the giv init, and retail has none - its tail calls func_800732AC with a RELOAD of g_BattleDrawPrimPools[0] ('lui a1,%hi; lw a1,%lo'), not with p - so the source that produced retail's stream leaves p dead after the preheader. Spelling the tail with p instead DOES keep it live, but then it needs a callee-saved register across the loop, which retail's prologue does not save (only ra and s0).
-// round 725 re-measured live: 94.35% / 536 bytes / 134 insns (retail 532 / 133) - the note above is still exact, no new shape; lever lookup on the preheader tie returns only the 'load dest coalesces onto the dying base' family, which is what the mechanism paragraph already describes as unreachable. Below the 99 percent bar, so no permuter run.
-// re-measured live before this re-park: 94.35% / 0x218 bytes / 134 insns (retail 0x214 / 133) - every note above is still exact. Two further checks this lane: the lever index entry a-masked-address-temp-breaks-a-giv-tie is a BLOCK-LOCAL hard-register hand-out (its proof is a -dl line reading 'in block N') and not a cross-loop giv init, so it does not reach this residual; and the do-while barrier lever already carries a ROUND 662 LIMIT entry for this very function. Kept the +1-instruction body over the +2 field-order variant - neither can link, and this is the smaller park. Do not brief this function again without an allocno-priority argument.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc9", func_80082C4C);
-#else
 void func_80082C4C(u8* pArg) {
     TIM_IMAGE tim;
     POLY_FT4* p;
     u_short* pClut;
-    u16 clut;
-    u16 tpage;
     s32 mask;
     s32 i;
 
@@ -617,36 +557,17 @@ void func_80082C4C(u8* pArg) {
     for (i = 0; i < BATTLE_SPRITE_PAIR_COUNT; i += 2) {
         setPolyFT4(p);
         setPolyFT4(p + 1);
-        clut = D_800927A0;
-        tpage = D_800927A4;
-        p->u0 = 0x7F;
-        p->u1 = 0x7F;
-        p->v0 = D_800927A8 + 0x3F;
-        p->u2 = 0x3F;
-        p->v1 = D_800927A8;
-        p->u3 = 0x3F;
-        p->v2 = D_800927A8 + 0x3F;
-        p->clut = clut;
-        p->tpage = tpage;
-        p->v3 = D_800927A8;
+        p->clut = D_800927A0;
+        p->tpage = D_800927A4;
+        setUV4(p, 0x7F, D_800927A8 + 0x3F, 0x7F, D_800927A8, 0x3F, D_800927A8 + 0x3F, 0x3F, D_800927A8);
         p++;
-        clut = D_800927A0;
-        tpage = D_800927A4;
-        p->u0 = 0x3F;
-        p->u1 = 0x3F;
-        p->v0 = D_800927A8 + 0x3F;
-        p->tpage = tpage;
-        p->u2 = 0;
-        p->v1 = D_800927A8;
-        p->u3 = 0;
-        p->v2 = D_800927A8 + 0x3F;
-        p->clut = clut;
-        p->v3 = D_800927A8;
+        p->clut = D_800927A0;
+        p->tpage = D_800927A4;
+        setUV4(p, 0x3F, D_800927A8 + 0x3F, 0x3F, D_800927A8, 0, D_800927A8 + 0x3F, 0, D_800927A8);
         p++;
     }
     func_800732AC(D_8009278C, g_BattleDrawPrimPools[0], 0xA00);
 }
-#endif
 
 /* What this body cost to recover, all load-bearing:
    - `cam.vx -= 0x3F80; cam.vz -= 0x3F80;` are separate statements: retail
@@ -785,23 +706,13 @@ extern s32 g_BattleTransitionCountdown;
 extern Battler9 g_BattleActor0;
 extern Battler9 g_BattleActor1;
 extern s32 BattleGetFloorHeightAtPosition(VECTOR* pPos, s32 fixHeights);
-// round 632 re-measured live: 84.34% (912 bytes / 228 insns vs retail 908 / 227), unchanged, and the PRESET AXIS IS NOW CLOSED: try_flags gcc-2.6.0-psx 78.07, gcc-2.7.2-cdk-psx 75.45 against the unit's 2.7.2 -O2 -G0 84.34, so this is not a compiler question. The residual is the saved-register hand-out: retail is s2=pA, s1=pB (which s1 pTarget then reuses), s0=scale, s3=arg0; this body gets target=s2, pA=s1, pB=s0, i.e. an adjacent mirrored pair. Read that as an allocno-quotient pair before another spelling (round 393 lever) - pA has 8 refs, pB 5, scale 3 with a short live range, target 9 across the whole body.
-// best 97.38% (908 bytes / 225 insns = retail's exact size). ROUND 657 re-measured the old 97.07 body live, then found the one thing that moves it: SCALE AND THE FLOOR HEIGHT ARE ONE SOURCE VARIABLE. Retail hands `s0` to scale (li s0,0x100 / mult v1,s0 / sll s0,v0,4) and to the floor height (`move s0,v0` before the slt at 0x3658), i.e. two defs of one C variable, not two variables. Written as separate `scale`/`floorY` locals the body is 97.07% / 908 / 225 with floorY in v0 and no move; as one reused variable it is 97.38% / 908 / 225 with both defs in a3 and retail's `move a3,v0`. Declaration order alone (floorY declared before scale, still two variables) is 97.07 again, so it is the shared variable, not decl order. RESIDUAL, now fully enumerated: register-normalised, the 223-insn streams differ ONLY by the position of the target-address `la` - ours emits lui/addiu at the def site (after ratan2) filling retail's nop after `lw v1,%lo(g_BattleTransitionCountdown)`, retail emits it 6 insns later in the load-delay slot of `lw v0,4(s2)` and is one nop shorter there. Everything else is a pure register renaming (retail s2=pA, s1=pB reused as pTarget, s0=scale; ours s1=pA, s0=pB, s2=pTarget, scale=a3). MEASURED DEAD this round, do not redo: pTarget's def at the oldX block, with the merged variable — 84.85% / 920 / 228, cse folds the base into bare MEM operands per use exactly as it did in round 647; the array alias (extern VECTOR g_BattleCameraTargetVec[] __asm__(...)) with the def at the head — byte-identical 97.38%, so the alias buys nothing. Round 647's four def-position spellings and the round 632 preset axis (2.6.0 78.07, cdk 75.45) stay closed. Load-bearing shapes: each interpolated component is FOUR statements (copy, subtract, multiply, divide) - 2.7.2 has no dead-store pass; pos.vy's statement must follow pos.vz; delta.vz reads the g_BattleCameraPosZ symbol; the `if (arg0)` divides use /= 3 (the 0x55555556 magic). Report ROUGH if this is ever finished: pTarget/pCamPos are VECTOR* casts over scalar camera symbols.
-// ROUND 675 measured the one VARIABLE-COUNT change the earlier rounds never tried: fold the spin ANGLE into the
-// same s32 as scale/floorY (`scale = g_BattleCameraAngle + g_BattleTransitionCountdown * g_BattleCameraSpinStep;`
-// feeding rcos/rsin). That one pseudo then spans the later calls and is handed $s0 exactly as retail's is, and the
-// rest of the hand-out becomes retail's too - pA=$s2, pB=$s1, arg0=$s3 - but pTarget still keeps its own $s3
-// because its def is early, so arg0 moves up to $s4 (2 extra save/restore): 97.17% / 916 / 227. On that body a
-// late pTarget def (just before the oldX reads) still lets cse fold the address: 86.88 / 928 / 230. So the whole
-// residual is now ONE fact - retail's pTarget def sits after pB's last use and reuses $s1 - and that def site
-// cannot be spelled under this preset; the 97.38 body below (retail's exact byte count) stays the best.
-// ROUND 666 re-measured live (97.38% / 908 / 225, unchanged) and closed the one recipe left open: round 634's
-// array-alias trick does NOT carry a LATE def here - `extern VECTOR g_BattleCameraTargetVec[]
-// __asm__("g_BattleCameraTarget");` with `pTarget = g_BattleCameraTargetVec;` moved to the oldX read measures the
-// same 84.85% / 920 bytes / 228 insns as the plain late def, i.e. cc1 drops the pseudo entirely (no $s3 save, 0x68
-// frame), so retail's `la` 6 insns later and its s1 reuse stay unreachable from source under this preset.
-// ROUND 700 re-measured live (97.38% / 908 bytes / 225 insns, unchanged) and SPENT THE PERMUTER ROUND the earlier lanes never did: one 3-minute run, 1260 iterations, PERMUTER_BETTER base=745 best=690 - and its only find is NOT SHIPPABLE. The candidate wraps the middle scale statement in an if/else on pA->y with the two arms IDENTICAL, which is semantically neutral C that no programmer writes; it measures 97.63% / 908 / 225 with 102 differing lines (vs this body's 120), i.e. the whole 0.25 is an extra BASIC BLOCK inside that arm shifting the allocno order, not a real edit. Also measured this round and worse: the same else-if nested one level deeper (plausible source, byte-identical 97.38 / 908 / 120 - nesting alone buys nothing, only the extra block does) and the round-662 two-statement in-place split of the same arm (scale = c - 0xA0; scale *= 16;) at 96.04% / 912 / 226 / 128 lines, which makes the addiu write the variable's own register where retail writes scratch v0. So the arm must stay ONE statement, and the residual stays retail's saved-register hand-out (retail s2=pA, s1=pB reused as pTarget, s0=scale/floorY; ours s1=pA, s0=pB, s2=pTarget, a3=scale) at retail's exact byte count.
-// round 725 re-measured live before any edit: 97.38% (908 bytes / 225 insns) - NOT the 97.07 the note above claims, so that number is stale (same body, no edit made); the residual is unchanged and is the one the note describes: the target base sits in $s2 (retail $s1) and its `la` is emitted at the def site instead of six instructions later in the `lw v0,4(s2)` delay slot, which rotates 120 lines with the byte count and instruction count retail's. Both cheap axes are already measured dead above; below the 99 percent bar, so no permuter run.
+// Parked: 97.38%, 908 / 908 bytes. Retail loads &g_BattleCameraTarget into $s1 (pB's register, dead
+// by then) in the block of 'target.vy -= 0xA0', and gives $s0 to scale, angle and the floor height;
+// here the pointer is set before the scale if/else and holds a register of its own. Set where
+// retail sets it, cse folds the +4 and +8 accesses to direct symbol loads (+5 instructions).
+// Folding was not stopped by pB reused as the pointer, VECTOR / array / s32 declarations of the
+// symbol, or a do-while block around any run of statements near it. scale reused for the angle
+// gives retail's $s0/$s1/$s2 but costs a save (97.17%).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc9", func_80083310);
 #else
@@ -888,53 +799,6 @@ void func_80083310(s32 arg0) {
 }
 #endif
 
-// best 97.07% (908 bytes / 225 insns = retail's exact size; the instruction
-// stream below is identical to retail's except where the target-address `la` sits).
-// WHAT BOUGHT 84.34 -> 97.07, one edit: pos.vy's STATEMENT MUST FOLLOW pos.vz.
-// Written between the rcos and rsin statements its countdown reload plus the
-// sll/addu/sll/addiu/negu chain land between rcos's `mult` and the `jal rsin` and
-// push the whole delta block around (+3 instructions, 920 bytes); moved after
-// pos.vz it fills retail's own slots. Second edit, small but honest: `delta.vz`
-// reads the g_BattleCameraPosZ SYMBOL - retail's relocs at 0x3604 and 0x3630 both
-// name g_BattleCameraPosZ, so the old note's "folded g_BattleCameraPos+8 reloc"
-// was simply wrong (0.04, and it is the retail spelling).
-// RESIDUAL, pure register hand-out at retail's byte count: (a) retail hands out
-// s2=pA, s1=pB, s0=scale, s3=arg0 and reuses s1 for the target address, s0 for
-// floorY; this body gives target=s2, pA=s1, pB=s0, scale=a3, floorY=v0. (b) The
-// target pseudo wins s2, so its `la` is emitted at the def site (the block before
-// the scale if/else) where retail emits it 6 instructions later, in the load-delay
-// slot of `lw v0,4(s2)`: retail is one `nop` shorter there and one `la` longer
-// here, a straight slot swap.
-// ROUND 647, four spellings measured on this body, all worse, so the def stays at the
-// head of the body as written: (1) def moved to the oldX read WITH an array alias
-// (`extern VECTOR g_BattleCameraTargetVec[] __asm__("g_BattleCameraTarget");`) to stop
-// the address folding - 84.63% / 920 / 228, cc1 still cse's the pointer away and
-// rematerialises `lui t0; lw t0,4(t0)` per use, so a late def cannot carry a register
-// under this -G0 preset; (2) the six accesses as inline `((VECTOR*)&g_BattleCameraTarget)->vx`
-// with no pointer local - 81.30% / 924 / 229, same fold plus one more instruction;
-// (3) def moved to after the scale if/else (before `target.vx = pB->x;`) - 85.63% /
-// 928 / 230; (4) pTarget's declaration moved above pA/pB - byte-identical 97.07%, so
-// this hand-out is not declaration-order sensitive. With the def early the pseudo IS
-// kept (lui/addiu at the def site) and it takes $s2, i.e. it outranks pA (retail's $s2)
-// - the residual is the allocno ranking, and the def position is the only lever that
-// changes it, in the wrong direction.
-// MEASURED DEAD, do not redo: pTarget's def moved to just before `oldX = ...` (the
-// uses' block) - 84.63% / 920 / 228, cse then folds the symbolic base into bare MEM
-// operands (`lui t0; lw t0,4(t0)`) instead of keeping the register; def in the
-// entry block before the g_BattleResultSide diamond - 96.85% / 912 / 226, target
-// still takes s2 ahead of pA/pB and the `la` moves into the prologue. Preset axis
-// closed in round 632 (2.6.0-psx 78.07, cdk 75.45 against 2.7.2 -O2 -G0).
-// Load-bearing shapes: each interpolated component is FOUR statements (copy,
-// subtract, multiply, divide) - 2.7.2 has no dead-store pass and merging the
-// multiply into the divide reorders the three divides; x advances through the pos
-// pointer while z reads the g_BattleCameraPosZ symbol; the `if (arg0)` divides use
-// `/= 3` (the 0x55555556 magic).
-// Report ROUGH if this is ever finished: `pTarget`/`pCamPos` are VECTOR* casts over
-// scalar camera symbols; matched neighbours read the components as
-// g_BattleCameraTarget / ...TargetY / ...TargetZ scalars.
-
-
-
 void BattleRandomizeCameraSpin(void) {
     g_BattleCameraAngle = rand();
     g_BattleCameraSpinStep = rand() % 12 + 4;
@@ -959,7 +823,7 @@ void BattleAimCameraAtCombatants(VECTOR* pA, VECTOR* pB) {
     VECTOR pos;
     VECTOR alt;
     VECTOR pad0[2]; // unused: the original's frame carries two more 0x10 slots
-    VECTOR* pCamPos;
+    s32* pCamPos;
     long* pBvz; // load-bearing: pB->vz read inline loses the original's load pairing
     s32* pTargetX;
     s32 angle;
@@ -1009,15 +873,14 @@ void BattleAimCameraAtCombatants(VECTOR* pA, VECTOR* pB) {
     if (lenPos < pos.vy) {
         pos.vy = lenPos;
     }
-    pCamPos = (VECTOR*)&g_BattleCameraPos;
-    pos.vx = (pos.vx - pCamPos->vx) / g_BattleCameraLerpFrames;
+    pCamPos = &g_BattleCameraPos;
+    pos.vx = (pos.vx - *pCamPos) / g_BattleCameraLerpFrames;
     pos.vy = (pos.vy - g_BattleCameraPosY) / g_BattleCameraLerpFrames;
     pos.vz = (pos.vz - g_BattleCameraPosZ) / g_BattleCameraLerpFrames;
     g_BattleCameraOrbitAngle = angle;
     BattleMovePointInsideRadius(pCamPos, &pos, 0x3D00);
     g_BattleCameraLerpFrames = BATTLE_CAMERA_LERP_FRAMES;
-    // volatile: without it sched2 raises the g_BattleCameraPosY load above this store
-    *(volatile s32*)&pCamPos->vx += pos.vx;
+    *pCamPos += pos.vx;
     g_BattleCameraPosY += pos.vy;
     g_BattleCameraPosZ += pos.vz;
 }

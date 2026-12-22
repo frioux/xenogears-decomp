@@ -3,6 +3,7 @@
 #include "psyq/libgpu.h"
 #include "psyq/gtemac.h"
 #include "psyq/inline_c.h"
+#include "battling/actor.h"
 
 extern u8 g_BattleSlotBits[];
 extern u8 *g_BattleSpanTableMax;
@@ -17,10 +18,6 @@ extern void func_800316C0(void *pOt, void *pPrim);
 // Entries in the per-scanline span tables: BattleClearSpanTables clears this many
 // and BattleAccumulateSpanColumns stops at this column.
 #define BATTLE_SPAN_TABLE_COUNT 128
-
-// The flags word's grid-cell bits: an actor whose value here is 2 gets no
-// ground shadow (misc4 tests the same field the same way).
-#define BATTLE_ACTOR_FLAGS_GRID_CELL_MASK 0x60000000
 
 // The cross's three axes as the packed colour word of a LINE_F2: code 0x40 in
 // the top byte, then the pure red, green and blue components.
@@ -606,15 +603,11 @@ void BattleDrawTargetCrosses(u8 *pOt) {
                    &(g_BattleDrawBufferIndex + pEntry->prims)->line[2].x1);
 
         (g_BattleDrawBufferIndex + pEntry->prims)->line[0].tagLength = 3;
-        // The first two colour words have to be stored where they are written:
-        // their volatile lvalue is what keeps the following tag-length store
-        // from being scheduled ahead of them (the third store fills the call's
-        // delay slot, so it stays plain).
-        *(volatile u32 *)&(g_BattleDrawBufferIndex + pEntry->prims)->line[0].color.word = BATTLE_CROSS_LINE_RED;
+        *(u32 *)&(g_BattleDrawBufferIndex + pEntry->prims)->line[0].color.word = BATTLE_CROSS_LINE_RED;
         (g_BattleDrawBufferIndex + pEntry->prims)->line[1].tagLength = 3;
-        *(volatile u32 *)&(g_BattleDrawBufferIndex + pEntry->prims)->line[1].color.word = BATTLE_CROSS_LINE_GREEN;
+        *(u32 *)&(g_BattleDrawBufferIndex + pEntry->prims)->line[1].color.word = BATTLE_CROSS_LINE_GREEN;
         (g_BattleDrawBufferIndex + pEntry->prims)->line[2].tagLength = 3;
-        (g_BattleDrawBufferIndex + pEntry->prims)->line[2].color.word = BATTLE_CROSS_LINE_BLUE;
+        *(u32 *)&(g_BattleDrawBufferIndex + pEntry->prims)->line[2].color.word = BATTLE_CROSS_LINE_BLUE;
 
         func_800316C0(pOt, &(g_BattleDrawBufferIndex + pEntry->prims)->line[0]);
         func_800316C0(pOt, &(g_BattleDrawBufferIndex + pEntry->prims)->line[1]);

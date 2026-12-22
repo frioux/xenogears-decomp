@@ -1,10 +1,9 @@
 #include "common.h"
+#include "battling/actor.h"
+#include "battling/option.h"
 
 // battle actor.h is not includable in this overlay, so the constants these
 // bodies share with the other battle units are spelled here again.
-// flags bit 27, the second player's side (battle/misc3.c): the work block picks
-// the alternate slot for such an actor.
-#define BATTLE_ACTOR_FLAG_PLAYER2 0x8000000
 // Half and three-quarter turn of the 12-bit angle space; BATTLE_ANGLE_HALF_TURN is
 // spelled the same in battling/misc17.c, battle/misc3.c and battle/misc4.c.
 #define BATTLE_ANGLE_HALF_TURN 0x800
@@ -308,7 +307,7 @@ s32 BattleRollActorFlag8000(BattleActor* pActor, s32 arg1) {
     pWork->savedMoveCount = pWork->pOwner->moveCount;
 }
 void BattleQueueMessages4Then3(BattleActor* pActor) {
-    if ((pActor->pTarget->flags & 0x60000000) == 0x20000000) {
+    if ((pActor->pTarget->flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) == 0x20000000) {
         if ((rand() & 3) != 0) {
             return;
         }
@@ -319,7 +318,7 @@ void BattleQueueMessages4Then3(BattleActor* pActor) {
         BattleQueueMessage(pActor, 3);
         return;
     }
-    if ((pActor->flags & 0x60000000) != 0x20000000) {
+    if ((pActor->flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) != 0x20000000) {
         BattleQueueMessage(pActor, 3);
         return;
     }
@@ -810,7 +809,6 @@ void BattleLoadWorkActionChances(BattleActor* pActor) {
 
 void BattleInitActorWork(BattleActor* pActor) {
     BattleWork* pWork;
-    s32 thr;
 
     pWork = &g_BattleWorkSlots;
     if ((pActor->flags & BATTLE_ACTOR_FLAG_PLAYER2) != 0) {
@@ -826,10 +824,8 @@ void BattleInitActorWork(BattleActor* pActor) {
     pWork->state = 0;
     pWork->ticks = 0;
     pActor->distance = 0;
-    thr = BattleGetActorBreakThreshold(pActor, pWork);
-    /* without the block cc1 sinks this store below the difficulty load */
-    do { pWork->breakThreshold = thr; } while (0);
-    pWork->difficulty = g_BattleDifficultyLevel;
+    pWork->breakThreshold = BattleGetActorBreakThreshold(pActor, pWork);
+    pWork->difficulty = g_BattleOptionBytes.difficultyLevel;
     BattleLoadWorkActionChances(pActor);
     switch (rand() % 3) {
     case 0:

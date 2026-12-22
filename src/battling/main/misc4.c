@@ -1,14 +1,8 @@
 #include "common.h"
 #include "psyq/libgte.h"
 #include "system/controller.h"
+#include "battling/actor.h"
 
-// flags bit 18: cleared at the top of every movement update and set when the floor
-// stops the actor's fall, i.e. the actor stands on the ground this frame (misc3
-// gates its walking velocity on it).
-#define BATTLE_ACTOR_FLAG_GROUNDED 0x40000
-// flags bits 29-30: the grid cell type BattleGetGridCellAtPosition reports for the
-// actor's position, shifted in every frame by BattleActorUpdateGroundMovement.
-#define BATTLE_ACTOR_FLAGS_GRID_CELL_MASK 0x60000000
 // g_BattleElapsedFrames stops counting here.
 #define BATTLE_ELAPSED_FRAMES_MAX 179999
 // The fall speed at which a landing in state 4 bounces back instead of stopping.
@@ -157,7 +151,7 @@ extern void BattleApplyOptionWord(void);
 extern void BattleEffectCreateWork(void);
 extern void BattlePlayActorSoundPair();
 extern void BattlePlaySoundEffectByIdx();
-extern void func_8008ED6C();
+extern s32 func_8008ED6C();
 
 // A 32-bit component vector; the actor's motion and edge fields are this wide.
 typedef struct {
@@ -578,36 +572,6 @@ void BattleActorResetUnk15D8(UnkStruct1* p) {
     p->unkC = 0x30;
 }
 
-// Bitfield views of Actor's flags and stateFlags words. The copies and single-field updates
-// below only compile to retail's code when written as bitfield assignments.
-typedef struct {
-    u32 : 1;
-    u32 unk1 : 1;
-    u32 unk2 : 1;
-    u32 unk3 : 3;
-    u32 comControlled : 1;
-    u32 : 5;
-    u32 unk12 : 1;
-    u32 : 2;
-    u32 bit15 : 1;
-    // bit15 as of the previous frame.
-    u32 prevBit15 : 1;
-    u32 unk17 : 1;
-    u32 : 5;
-    u32 unk23 : 1;
-    u32 : 1;
-    u32 unk25 : 1;
-} ActorFlagBits;
-
-typedef struct {
-    u32 mode : 2;
-    // mode as of the previous frame; a change restarts the mode's effects and sound.
-    u32 prevMode : 2;
-    u32 unk4 : 1;
-    u32 : 1;
-    u32 unk6 : 1;
-} ActorStateBits;
-
 // Empties one side's gauge display.
 #define RESET_SLOT_GAUGE(side)                                \
     do {                                                      \
@@ -674,9 +638,9 @@ void func_80078F00(Actor* p) {
     p->unkF4 = 1;
     BattleResetMessageQueue(p);
     p->prevPartIndex = 0xFF;
-    ((ActorFlagBits*)&p->flags)->unk12 = 0;
+    ((ActorFlagBits*)&p->flags)->modelChange = 0;
     ((ActorFlagBits*)&p->flags)->unk25 = 1;
-    ((ActorFlagBits*)&p->flags)->unk17 = 1;
+    ((ActorFlagBits*)&p->flags)->spinDir = 1;
     p->modelIndex = 0;
     p->actionPhaseTimer = 0;
     p->facingOffset = p->sideBaseAngle + 0x800;
@@ -700,7 +664,7 @@ void func_80078F00(Actor* p) {
     ((ActorStateBits*)&p->stateFlags)->unk4 = 0;
     p->pActionEntry = D_8009264C;
     D_8009264E = 1;
-    RESET_SLOT_GAUGE((p->flags >> 27) & 1);
+    RESET_SLOT_GAUGE(BATTLE_ACTOR_SIDE(p));
     BattleInitActorWork(p);
     BattleActorResetUnk15D8(&p->unk15D8);
     BattleInitSemiTransQuadPacket(p);
@@ -729,7 +693,7 @@ void func_8007920C(Actor* p) {
     p->edgeMidPos.y = (pos[0][1] + pos[1][1]) / 2;
     p->edgeMidPos.z = (pos[0][2] + pos[1][2]) / 2;
 
-    if ((p->flags & 0x80000) && (p->flags & 0x60000000) != 0x20000000 && !(p->typeFlags & 1)) {
+    if ((p->flags & 0x80000) && (p->flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) != 0x20000000 && !(p->typeFlags & 1)) {
         BattleEffectAddSlotFromVector(pos[0], 9);
         BattleEffectAddSlotFromVector(pos[1], 9);
     }
@@ -748,11 +712,11 @@ void func_8007920C(Actor* p) {
         p->timer--;
     }
 
-    if ((p->flags & 0x60000000) == 0x20000000) {
+    if ((p->flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) == 0x20000000) {
         func_8007DC74(&p->edgeMidPos, &p->prevEdgeMidPos);
     }
 
-    if (BattleGetScreenMode() != 7 && (p->flags & 0x60000000) == 0x20000000 && p->edgeMidPos.y >= 0x81 &&
+    if (BattleGetScreenMode() != 7 && (p->flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) == 0x20000000 && p->edgeMidPos.y >= 0x81 &&
         p->prevEdgeMidPos.y < 0x80) {
         BattlePlaySoundEffectByIdx(p, 0x3A, &p->edgeMidPos, 2);
     }
@@ -768,7 +732,7 @@ void func_8007920C(Actor* p) {
 
     if ((p->flags & 0x8000) && p->actionPhase == 0 && (p->state & 1)) {
         BattleEffectSetColor(&p->effectColor);
-        flag = (p->flags >> 27) & 1;
+        flag = BATTLE_ACTOR_SIDE(p);
         func_8007CD44(flag, &p->baseVertexPos, &p->edgeMidPos, flag);
         if (!(p->flags & 0x10000)) {
             func_8008ED6C(p, 8);
@@ -808,7 +772,7 @@ void func_8007920C(Actor* p) {
         }
     }
 
-    ((ActorFlagBits*)&p->flags)->prevBit15 = ((ActorFlagBits*)&p->flags)->bit15;
+    ((ActorFlagBits*)&p->flags)->prevUnk15 = ((ActorFlagBits*)&p->flags)->unk15;
     p->prevState = p->state;
     ((ActorStateBits*)&p->stateFlags)->prevMode = ((ActorStateBits*)&p->stateFlags)->mode;
 }
@@ -1290,17 +1254,13 @@ void BattleActorSetModelIndex9(Actor* p) {
     p->flags |= 0x2000400;
 }
 
-// Retail's size. Only residual: in the camera target block p->z loads into $a0 where retail uses $a1.
-// Probe that matches: `do { y = p->y; ...; g_BattleCameraTarget = *pX; } while (0);` around the five
-// statements up to the x store (it is not a macro body: it splits the target's x/y/z). Lead: the
-// original copies p's x/y/z to the camera target through one macro or inline, or a block ends after
-// the x store. Ruled out: no pX/y locals, reading g_BattleCameraTargetY back, Vec4 and s32[] views.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc4", func_8007A768);
-#else
+// The camera target and position as whole vectors.
+extern Vec4 g_BattleCameraTargetVec __asm__("g_BattleCameraTarget");
+extern Vec4 g_BattleCameraPosVec __asm__("g_BattleCameraPos");
+
+// Loads the script's camera offsets and puts the camera at a random angle round the actor.
 void func_8007A768(Actor* p) {
     ActorScript* pScript = p->pScript;
-    s32* pX;
     s32 r;
     s32 y;
 
@@ -1311,16 +1271,14 @@ void func_8007A768(Actor* p) {
     SetGeomScreen(0x200);
     r = rand();
     y = p->y;
-    g_BattleCameraTargetY = y;
-    pX = &p->x;
+    g_BattleCameraTargetVec.y = y;
+    g_BattleCameraTargetVec.x = p->x;
+    g_BattleCameraTargetVec.z = p->z;
     y -= 0x400;
-    g_BattleCameraTarget = *pX;
-    g_BattleCameraPosY = y - g_BattleCameraRigYOffset;
-    g_BattleCameraTargetZ = p->z;
-    g_BattleCameraPos = g_BattleCameraTarget + (((rcos(r) << 2) * g_BattleCameraRigRadius) >> 12);
-    g_BattleCameraPosZ = g_BattleCameraTargetZ + (((rsin(r) << 2) * g_BattleCameraRigRadius) >> 12);
+    g_BattleCameraPosVec.y = y - g_BattleCameraRigYOffset;
+    g_BattleCameraPosVec.x = g_BattleCameraTargetVec.x + (((rcos(r) << 2) * g_BattleCameraRigRadius) >> 12);
+    g_BattleCameraPosVec.z = g_BattleCameraTargetVec.z + (((rsin(r) << 2) * g_BattleCameraRigRadius) >> 12);
 }
-#endif
 
 
 
