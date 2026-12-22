@@ -6,7 +6,6 @@
 s32 SoundCalculateEnvelopeDelta(s32 value, s16 divisor, s16 mode);
 s32 SoundEnvelopeStepTriangle(AudioEnvelope* pEnvelope);
 s32 SoundEnvelopeStepTriangleHalfRate(AudioEnvelope* pEnvelope);
-void SoundResetEnvelope(AudioEnvelope* pEnvelope);
 //----------------------------------------------------------------------------------------------------------------------
 // SOUND SYSTEM LIMITS, IDS AND FLAGS
 //----------------------------------------------------------------------------------------------------------------------
@@ -2632,7 +2631,7 @@ void SoundInitializeAudioManager(AudioManager* manager) {
 
 // PARKED: same size, one store out of place: retail keeps sh zero (rampFlags) up at the head of the
 // init block, here sched1 sinks it to the next zero stores. Ruled out: all 720 orders of the first
-// six statements, header fields through a struct or plain pointer, u8 i, loop forms, chained IP
+// six statements, any one statement of the block moved anywhere in it, header fields through a struct or plain pointer, u8 i, loop forms, chained IP
 // stores. A do { } while (0) around the flag stores moves the difference to the li of 0x10 and is a
 // probe.
 #ifndef NON_MATCHING

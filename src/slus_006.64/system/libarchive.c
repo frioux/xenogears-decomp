@@ -9,7 +9,6 @@
 extern int func_800286CC(void);
 
 #define ARCHIVE_DEBUG_BLOCK_HEADER_SIZE 0x20
-#define ARCHIVE_STREAM_FILE_READY 3
 
 // Sectors of the archive that hold the directory table and the file offset table.
 #define ARCHIVE_TABLE_SECTOR 0x18
@@ -38,14 +37,6 @@ typedef struct {
     /* 0x6 */ u16 blockCount;
     /* 0x8 */ u16 unk8;
 } ArchiveDebugSectorHeader;
-
-// Stream file: the section count, then a section table of `sectionCount` entries.
-// The payload starts STREAM_FILE_HEADER_SIZE past the count, so the table has room
-// for its first entries inside the header.
-typedef struct {
-    /* 0x0 */ s32 sectionCount;
-    /* 0x4 */ ArchiveStreamFileSectionHeader sections[1];
-} ArchiveStreamFileHeader;
 
 // Archive header table, read from sector ARCHIVE_HEADER_SECTOR in ArchiveInit: one
 // sector offset per directory entry, then the disc number.

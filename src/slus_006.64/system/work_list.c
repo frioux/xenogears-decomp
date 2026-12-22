@@ -2,8 +2,6 @@
 #include "system/memory.h"
 #include "system/animation.h"
 
-// TU is compiled on GCC 2.7.2 or 2.6.0
-
 // .sdata
 s32 g_WorkListNextTaskId; // Counter the entries' task IDs (unk10) are taken from
 int g_NumTimerWorkListEntries;
@@ -25,7 +23,7 @@ extern short g_BattleWaitFrameCountdown; // Set to 0 when g_WorkListCurTimer abo
 void WorkListAddTask(WorkListEntry* pData, WorkListEntry* pEntry);
 void WorkListRemoveTask(WorkListEntry* pTask);
 void WorkListDeleteTask(WorkListEntry* pTask);
-void TimerWorkListAddTask(WorkListEntry* pData, WorkListEntry* pEntry);
+void TimerWorkListAddTask(WorkListEntry* pData, void* pEntry);
 void TimerWorkListRemoveTask(WorkListEntry* pTask);
 void TimerWorkListDeleteTask(WorkListEntry* pTask);
 
@@ -163,7 +161,7 @@ void WorkListDeleteTask(WorkListEntry* pTask) {
     HeapFree(pTask);
 }
 
-void TimerWorkListAddTask(WorkListEntry* pData, WorkListEntry* pEntry) {
+void TimerWorkListAddTask(WorkListEntry* pData, void* pEntry) {
     WorkListEntry* pTask = pEntry;
 
     pTask->unk0 = pData;

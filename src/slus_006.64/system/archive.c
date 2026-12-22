@@ -4,9 +4,6 @@
 #include "psyq/libcd.h"
 #include "psyq/libgpu.h"
 
-// shortcut: libarchive.c carries its own copy of this section state; move both to archive.h
-// when the header is next touched (it already owns ARCHIVE_STREAM_FILE_NOT_LOADED).
-#define ARCHIVE_STREAM_FILE_READY 3
 // sector read errors tolerated before the drive is halted
 #define ARCHIVE_READ_RETRY_MAX 3
 
@@ -14,12 +11,6 @@ extern s8* g_ArchiveStreamWritePointer;
 extern StreamDataQueueEntry* g_ArchiveStreamQueue;
 extern s32 g_ArchiveStreamQueueCount;
 extern s32 g_ArchiveStreamQueueIndex;
-// Stream file: the section count, then a section table of `sectionCount` entries (libarchive.c has
-// its own copy of this type).
-typedef struct {
-    /* 0x0 */ s32 sectionCount;
-    /* 0x4 */ ArchiveStreamFileSectionHeader sections[1];
-} ArchiveStreamFileHeader;
 
 extern s16 g_ArchiveStreamReadSectionId;
 extern u16 g_ArchiveStreamNextSectionId;
