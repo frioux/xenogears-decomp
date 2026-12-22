@@ -856,43 +856,9 @@ extern s32 WorldMapSetLevelSpriteSetParents();
 extern s32 WorldMapSetSceneLayerTPages();
 extern s32 WorldMapHideSpriteSetGroups();
 
-/* best: 99.81% (1892 bytes = retail exact size), 42 differing lines. Retail's store group is
-   li v1,1 / li v0,2 / sw g_WorldMapTpageAbr / li v0,4 / sw g_WorldMapDrawMode / lui+addiu the
-   callback address / five zero stores / sw v1 g_AnimScriptExtraTicks / sw v1
-   g_WorldMapFadeActive / sw v0 callback. This body emits the AnimScriptExtraTicks store right
-   after the callback address, before the zeros. Measured (every body below is 1892 bytes, so
-   this is an ordering tie in one 3-instruction cluster, not a size problem):
-   - parked body, re-measured: 99.81.
-   - both `= 1` stores cast to `*(volatile s32 *)&`: NO effect, byte-identical output - gcc
-     2.7.2's pre-reload scheduler does not treat a volatile store as a barrier against plain
-     stores, so volatile is not the escape here.
-   - callback assignment moved before the zeros: 99.32 - the callback store then follows its la.
-   - the two `= 1` stores wrapped in `do { } while (0)`: THE DO-WHILE IS THE BARRIER, the pair
-     stays after the five zero stores exactly as retail has them (99.46). What is then left is
-     the `li`, which lands after the DrawMode store in v0 where retail has it at the head in v1,
-     and the callback address takes v1 instead of retail's v0.
-   - that body plus `void* pCallback` (assigned before the zeros, stored last): the lui/addiu is
-     then early like retail's, still 99.46 with the same li/register residual.
-   - an `s32 nActive = 1` local used by both stores: 99.46, identical body; where it is
-     established (before or after the matrix copy) changes nothing, sched places the li.
-   - permute.sh 3 min, 1242 iterations, from the do-while body: PERMUTER_NONE base=250.
-   So every instruction but that cluster is identical here, and the cluster is one sched1
-   decision: which of the constant `li` and the address `la` it hoists first, and therefore
-   which of them gets v0.
-   Earlier rounds: retail's own source order (zeros, then both `= 1`, then the callback) 98.88 -
-   cc1 hoists both `= 1` stores above the zeros; do-while 0 with the two `= 1` last: check_bin
-   MISMATCH. Two permuter runs (8 min 2989 iters, 3 min 1116 iters) stop at 80 and 70 by
-   chaining two zero stores into one assignment, which reverses them - rejected as wrong code.
-   Kept from an earlier permuter run: `pLoadBuffer = g_SoundBankLoadBuffer;` at the head of the
-   0-branch, used as memcpy dst (memcpy otherwise keeps &g_SoundBankLoadBuffer in a saved
-   register where retail rematerialises the address into a0).
-   Reloc-only differences on the same diff: g_WorldMapSlotInitEntries[nSlot].pUpdateHandler
-   prints as an addend-4 access on the table base where retail names D_80099E90 (identical
-   linked bytes), and the switch table operand prints .rodata where retail names jtbl_8006FAF4.
-   This function owns jtbl_8006FAF4 (6 words), so an un-park must land check_bin.sh world_map. */
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_80072238);
-#else
+// Sets the area up (textures, map data, sprites, sound) and adds its slot handlers: the
+// area's own set on entering, or new enter handlers when coming back from another mode.
+// Owns jtbl_8006FAF4.
 void func_80072238(void) {
     RECT rect;
     void* pBankBuffer;
@@ -917,14 +883,14 @@ void func_80072238(void) {
     WorldMapDecompressMapTables();
     WorldMapAllocSlotPool();
     g_WorldMapModeMatrix = g_WorldMapIdentityMatrix;
-    g_AnimScriptExtraTicks = 1;
-    g_WorldMapTpageAbr = 2;
-    g_WorldMapDrawMode = 4;
     g_WorldMapMode4EntryTriggered = 0;
     g_WorldMapL2R2Pressed = 0;
     g_WorldMapL2R2PressedLast = 0;
     g_WorldMapL2R2PressEdge = 0;
     g_WorldMapRotationMatrixValid = 0;
+    g_AnimScriptExtraTicks = 1;
+    g_WorldMapTpageAbr = 2;
+    g_WorldMapDrawMode = 4;
     g_WorldMapFadeActive = 1;
     g_WorldMapWrapPositionsCallback = (s32)WorldMapWrapTileVertexPositions;
     WorldMapComputeClipPlaneVectors();
@@ -1067,7 +1033,6 @@ void func_80072238(void) {
     }
     SystemTransferPaletteToVRAM(0x130, 0x1E0);
 }
-#endif
 
 extern u16 g_NextMapFlags[];
 extern void* g_WorldMapTilePrimBuffer;
