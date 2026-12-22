@@ -56,7 +56,7 @@ extern void SystemStringSetColor(FieldTextBoxString* pString, u8 red, u8 green, 
 #define TEXT_BOX_STRING(index) (&g_FieldTextBoxes[index].string)
 
 // Script command: lay out the cursor columns of the text box from the script byte.
-void FieldScriptVMHandlerSetTextBoxCursorColumns(void) {
+void FieldScriptVMHandlerSetTextBoxChoiceLines(void) {
     int index;
     u8 columns;
 
@@ -109,7 +109,7 @@ void FieldScriptVMHandlerCloseTextBoxOrClearDialogParams(void) {
 }
 
 // modifies the face id.. is this changing out the portrait?
-void FieldScriptVMHandlerSetFaceIdFromActor(void) {
+void FieldScriptVMHandlerOpenTextBoxWithActorFace(void) {
     if (FieldScriptVMGetActorIndex(1) != ACTOR_ID_INVALID) {
         g_FieldScriptVMCurActor->faceId = g_FieldActors[FieldScriptVMGetActorIndex(1)].pActorData->faceId;
         FieldScriptVMHandlerOpenTextBoxForActor();
@@ -288,7 +288,7 @@ int FieldTextBoxCheckPortraitIdAvailable(int targetId) {
 extern s32 g_FieldArchiveStreamActive;
 extern s32 g_FieldRequestCode;
 extern s32 g_FieldStreamSceneActive;
-extern s32 g_FieldActive;
+extern s32 g_FieldTransitionActive;
 extern s32 g_FieldTextBoxOpenCount;
 
 // The dialog data the two text size lookups read; system.c owns its layout.
@@ -345,7 +345,7 @@ s32 FieldTextBoxOpen(s32 actorIndex, s32 mode) {
 
     g_FieldScriptMaxInstructionCount += 0x20;
 
-    if (g_FieldArchiveStreamActive != 0 || g_FieldActive != 0 || g_FieldTextBoxOpenCount != 0 ||
+    if (g_FieldArchiveStreamActive != 0 || g_FieldTransitionActive != 0 || g_FieldTextBoxOpenCount != 0 ||
         g_FieldRequestCode != FIELD_REQUEST_CODE_NONE ||
         (g_FieldStreamSceneActive == 0 && FieldArchiveTryDataSync() != 0)) {
         g_FieldScriptVMStopFlag = 1;

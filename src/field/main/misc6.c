@@ -34,7 +34,7 @@ extern s16 D_800AFD20;
 extern u16 g_FieldP1ButtonsPressed;
 extern u16 g_FieldP1ButtonsReleased;
 extern s32 g_FieldRequestCode;
-extern s16 g_FieldTalkIdleFrames; // Frames the player has gone without moving while interacting
+extern s16 g_FieldJumpStandStillFrames; // Frames the player has gone without moving while interacting
 extern s32 D_800ADB28;
 extern s32 g_FieldPlayerInputEnabled;
 extern u16 g_FieldPadFacingAngles[]; // Camera-relative facing angle per d-pad direction
@@ -180,7 +180,7 @@ void FieldScriptVMHandlerShowActor(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
-void FieldScriptVMHandlerSetActorFlags2000800ById(void) {
+void FieldScriptVMHandlerHideActorSpriteAndShadowById(void) {
     FieldActor* pFieldActor;
 
     if (FieldScriptVMGetActorIndex(1) != ACTOR_ID_INVALID) {
@@ -191,7 +191,7 @@ void FieldScriptVMHandlerSetActorFlags2000800ById(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
 }
 
-void FieldScriptVMHandlerSetActorFlags2000800(void) {
+void FieldScriptVMHandlerHideActorSpriteAndShadow(void) {
     g_FieldScriptVMCurActor->flags |= 0x02000800;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
@@ -252,7 +252,7 @@ void FieldScriptVMHandlerSetActorFlagsFromArgument(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
 }
 
-void FieldScriptVMHandlerCommitActorYPosition(void) {
+void FieldScriptVMHandlerClearActorYOverride(void) {
     g_FieldScriptVMCurActor->scriptYPos = 0;
     g_FieldScriptVMCurActor->scriptFlags.fields.scriptFlags_0x10 = 0x0;
     g_FieldScriptVMCurActor->scriptFlags.fields.scriptFlags_0x15 = 0x1;
@@ -405,7 +405,7 @@ void FieldScriptVMHandlerSetActorCollisionSize(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }
 
-void FieldScriptVMHandlerSnapshotIndirectArguments(void) {
+void FieldScriptVMHandlerSetActorZone2D(void) {
     if (!g_FieldScriptVMCurActor->flags12C_0xD) {
         g_FieldScriptVMCurActor->pScriptArgs = HeapAlloc(sizeof(FieldScriptArgs), 0x0);
     }
@@ -465,7 +465,7 @@ void FieldScriptVMHandlerStartActorScript(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
-void FieldScriptVMHandlerStartActorScriptAndWait(void) {
+void FieldScriptVMHandlerStartActorScriptAndWaitForStart(void) {
     ActorData* pActor;
     int actorIndex;
     int i;
@@ -517,7 +517,7 @@ void FieldScriptVMHandlerStartActorScriptAndWait(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
-void FieldScriptVMHandlerStartActorScriptAndWait2(void) {
+void FieldScriptVMHandlerStartActorScriptAndWaitForEnd(void) {
     ActorData* pActor;
     s32 actorIndex;
     int i;
@@ -577,7 +577,7 @@ void FieldScriptVMHandlerStartActorScriptAndWait2(void) {
 }
 
 // Randomize X rotation
-void FieldScriptVMHandlerRandomizeActorXRotation(void) {
+void FieldScriptVMHandlerWander(void) {
     int nRotation;
     
     nRotation = g_FieldScriptVMCurActor->rotation.vy;
@@ -594,7 +594,7 @@ void FieldScriptVMHandlerRandomizeActorXRotation(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
-void FieldScriptVMHandlerRandomizeActorXRotation2(void) {
+void FieldScriptVMHandlerWanderWithStops(void) {
     short nSpecialRotation;
     int nRotation;
     int nRand;
@@ -661,13 +661,13 @@ void FieldScriptVMHandlerUpdatePlayerControl(void) {
                 if (g_FieldScriptVMCurActor->prevPosition.x == ((s16*)&g_FieldScriptVMCurActor->position.vx)[1]
                     && g_FieldScriptVMCurActor->prevPosition.y == ((s16*)&g_FieldScriptVMCurActor->position.vy)[1]
                     && g_FieldScriptVMCurActor->prevPosition.z == ((s16*)&g_FieldScriptVMCurActor->position.vz)[1]) {
-                    g_FieldTalkIdleFrames++;
+                    g_FieldJumpStandStillFrames++;
                 }
             } else {
-                g_FieldTalkIdleFrames = 0;
+                g_FieldJumpStandStillFrames = 0;
             }
-            if (g_FieldTalkIdleFrames > FIELD_TALK_IDLE_FRAMES_MAX) {
-                g_FieldTalkIdleFrames = FIELD_TALK_IDLE_FRAMES_MAX;
+            if (g_FieldJumpStandStillFrames > FIELD_TALK_IDLE_FRAMES_MAX) {
+                g_FieldJumpStandStillFrames = FIELD_TALK_IDLE_FRAMES_MAX;
                 if ((g_FieldP1ButtonsPressed & 0x80)
                     && !(g_FieldScriptVMCurActor->scriptFlags.flags & 0x1800)
                     && g_FieldRequestCode == FIELD_REQUEST_CODE_NONE) {
@@ -723,7 +723,7 @@ void FieldScriptVMHandlerUpdatePlayerControl(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
-int FieldCharacterIdToPartyId(int characterId) {
+int FieldCharacterIdToPartySlot(int characterId) {
     int i;
 
     if (characterId == CHARACTER_ID_NONE) {
@@ -843,7 +843,7 @@ void FieldScriptResetPartyMemberPosition(int partyMemberIndex) {
 
 extern void FieldPartyMemberBoardGear(int partyMemberIndex);
 
-void FieldScriptVMHandlerPartyMemberOnFoot(void) {
+void FieldScriptVMHandlerPartyMemberBoardGear(void) {
     int partyMemberIndex;
 
     partyMemberIndex = FieldGetPartySlotByActorIndex(g_FieldCurActorIndex);
@@ -855,7 +855,7 @@ void FieldScriptVMHandlerPartyMemberOnFoot(void) {
 
 extern void FieldPartyMemberLeaveGear(void);
 
-void FieldScriptVMHandlerPartyMemberInGear(void) {
+void FieldScriptVMHandlerPartyMemberLeaveGear(void) {
     u8 index;
 
     index = SCRIPT_READ_U8_REL(1);
@@ -927,7 +927,7 @@ extern int GameCharacterGetGearID(int characterId);
 extern void FieldScriptVMHandlerSetActorModelFromSpriteIndex0(void);
 extern s32 g_FieldPartyActorIndices[3];
 
-void FieldScriptVMHandlerSwitchPartyLeader(void) {
+void FieldScriptVMHandlerSetUpPartyGearActor(void) {
     int partyIndex;
     int nFlag;
     s32 nMapData;
@@ -985,7 +985,7 @@ void FieldScriptVMHandlerSwitchPartyLeader(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
-extern void FieldMatrixCopyTransform(MATRIX* pDest, MATRIX* pSrc);
+extern void FieldMatrixCopyRotation(MATRIX* pDest, MATRIX* pSrc);
 extern void FieldMatrixCopyTranslation(MATRIX* pDest, MATRIX* pSrc);
 void FieldActorCopyTransform(int dstActorIndex, int srcActorIndex) {
     ActorData* pDst;
@@ -1006,7 +1006,7 @@ void FieldActorCopyTransform(int dstActorIndex, int srcActorIndex) {
     pDst->position.vx = pSrc->position.vx;
     pDst->position.vy = pSrc->position.vy;
     pDst->position.vz = pSrc->position.vz;
-    FieldMatrixCopyTransform(&g_FieldActors[dstActorIndex].transformMatrix, &g_FieldActors[srcActorIndex].transformMatrix);
+    FieldMatrixCopyRotation(&g_FieldActors[dstActorIndex].transformMatrix, &g_FieldActors[srcActorIndex].transformMatrix);
     FieldMatrixCopyTranslation(&g_FieldActors[dstActorIndex].transformMatrix, &g_FieldActors[srcActorIndex].transformMatrix);
     ((SpriteData*)g_FieldActors[dstActorIndex].pSpriteData)->position.x = g_FieldActors[srcActorIndex].pActorData->position.vx;
     ((SpriteData*)g_FieldActors[dstActorIndex].pSpriteData)->position.y = g_FieldActors[srcActorIndex].pActorData->position.vy;
@@ -1019,7 +1019,7 @@ void FieldScriptVMHandlerSetActorModelFromPartyMember(void) {
     int partyId;
 
     pFieldActor = &g_FieldActors[g_FieldCurActorIndex];
-    partyId = FieldCharacterIdToPartyId(FieldPartySlotToCharacter(FieldScriptVMGetArgument(1)));
+    partyId = FieldCharacterIdToPartySlot(FieldPartySlotToCharacter(FieldScriptVMGetArgument(1)));
     pFieldActor->status = (pFieldActor->status & 0xF07F) | 0x200;
     if (partyId != -1) {
         FieldCreateActorSprite(g_FieldCurActorIndex, partyId, g_PartyDataBuffers[partyId], 2, 0, partyId, 1);
@@ -1055,7 +1055,7 @@ void FieldScriptVMHandlerSetActorModelFromPartySlot(void) {
 
     pFieldActor = &g_FieldActors[g_FieldCurActorIndex];
     characterId = FieldPartySlotToCharacter(FieldScriptVMGetArgument(1));
-    partyId = FieldCharacterIdToPartyId(characterId);
+    partyId = FieldCharacterIdToPartySlot(characterId);
     g_FieldScriptVMCurActor->characterId = characterId;
     pFieldActor->status = (pFieldActor->status & 0xF07F) | 0x200;
     if (partyId != -1) {
@@ -1151,7 +1151,7 @@ void FieldScriptVMHandlerSetActorModelFromSpriteIndex0(void) {
 }
 
 
-void FieldScriptVMHandlerSetGlobalS16(void) {
+void FieldScriptVMHandlerSetGearObjectCapacity(void) {
     g_FieldGearObjectCapacity = FieldScriptVMGetArgument(1);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
@@ -1175,11 +1175,11 @@ void FieldScriptVMHandlerWaitWhileFieldModeSet(void) {
     g_FieldScriptVMStopFlag = 1;
 }
 
-extern int g_FieldScriptCounter;
+extern int g_FieldStreamStepRequests;
 
-void FieldScriptVMHandlerIncrementCounter(void) {
+void FieldScriptVMHandlerStepStream(void) {
     g_FieldScriptVMStopFlag = 1;
-    g_FieldScriptCounter++;
+    g_FieldStreamStepRequests++;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
@@ -1340,7 +1340,7 @@ void FieldScriptVMHandlerAllocateActorModelSlot(void) {
     g_FieldActorModelSlotCount++;
 }
 
-void FieldScriptVMHandlerSetActorModelFromSpriteIndexWithFlags(void) {
+void FieldScriptVMHandlerSetActorModelFromSpriteIndexWithClut(void) {
     int spriteIndex;
     int clutIndex;
     FieldActor* pFieldActor;

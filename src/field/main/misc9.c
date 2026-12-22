@@ -166,10 +166,10 @@ void FieldDrawSprite(int index, int x, int y, int type) {
     addPrim(g_FieldCurRenderContext->ot3, &g_FieldSpriteSlots->drModes[index][g_FieldCurRenderContextIndex]);
 }
 
-extern SpriteList2* g_FieldScreenOverlaySprites;
-extern PolyList2* g_FieldScreenOverlayPolys;
+extern SpriteList2* g_FieldAreaMapSprites;
+extern PolyList2* g_FieldAreaMapPolys;
 
-void FieldInitScreenOverlayPrims(void) {
+void FieldInitAreaMapPrims(void) {
     RECT rect;
     POLY_FT4* pPoly;
     POLY_FT4* pPoly2;
@@ -177,8 +177,8 @@ void FieldInitScreenOverlayPrims(void) {
     SPRT* pSprite2;
     int i;
 
-    g_FieldScreenOverlayPolys = HeapAlloc(0x2F8, 0x0);
-    g_FieldScreenOverlaySprites = HeapAlloc(0x400, 0x0);
+    g_FieldAreaMapPolys = HeapAlloc(0x2F8, 0x0);
+    g_FieldAreaMapSprites = HeapAlloc(0x400, 0x0);
     
     rect.x = 0;
     rect.y = 0;
@@ -186,9 +186,9 @@ void FieldInitScreenOverlayPrims(void) {
     rect.h = 0xFF;
     
     for (i = 0; i < 4; i++) {
-        SetDrawMode(&g_FieldScreenOverlaySprites->drModes[i][0], 0, 0, GetTPage(0, 0, 0x3C0, 0x140), &rect);
-        SetDrawMode(&g_FieldScreenOverlaySprites->drModes[i][1], 0, 0, GetTPage(0, 0, 0x3C0, 0x140), &rect);
-        pSprite = &g_FieldScreenOverlaySprites->sprites[i][0];
+        SetDrawMode(&g_FieldAreaMapSprites->drModes[i][0], 0, 0, GetTPage(0, 0, 0x3C0, 0x140), &rect);
+        SetDrawMode(&g_FieldAreaMapSprites->drModes[i][1], 0, 0, GetTPage(0, 0, 0x3C0, 0x140), &rect);
+        pSprite = &g_FieldAreaMapSprites->sprites[i][0];
         pSprite2 = pSprite + 1;
         SetSprt(pSprite);
         setRGB0(pSprite, 0x80, 0x80, 0x80);
@@ -205,7 +205,7 @@ void FieldInitScreenOverlayPrims(void) {
     }
 
     for (i = 0; i < FIELD_OVERLAY_POLY_COUNT; i++) {
-        pPoly = &g_FieldScreenOverlayPolys->polys[i][0];
+        pPoly = &g_FieldAreaMapPolys->polys[i][0];
         pPoly2 = pPoly + 1;
         SetPolyFT4(pPoly);
         setXY4(pPoly, 
@@ -214,10 +214,10 @@ void FieldInitScreenOverlayPrims(void) {
            i * 0x80, 0xDF, 
            i * 0x80 + 0x80, 0xDF
         );
-        setRECT(&g_FieldScreenOverlayPolys->rects[i][0], 0x0, 0x0, 0xFF, 0xFF);
-        setRECT(&g_FieldScreenOverlayPolys->rects[i][1], 0x0, 0x0, 0xFF, 0xFF);
-        SetDrawMode(&g_FieldScreenOverlayPolys->drModes[i][0], 0, 0, GetTPage(1, 0, 0x300 + (i * 0x40), 0x100), &g_FieldScreenOverlayPolys->rects[i][0]);
-        SetDrawMode(&g_FieldScreenOverlayPolys->drModes[i][1], 0, 0, GetTPage(1, 0, 0x300 + (i * 0x40), 0x100), &g_FieldScreenOverlayPolys->rects[i][1]);
+        setRECT(&g_FieldAreaMapPolys->rects[i][0], 0x0, 0x0, 0xFF, 0xFF);
+        setRECT(&g_FieldAreaMapPolys->rects[i][1], 0x0, 0x0, 0xFF, 0xFF);
+        SetDrawMode(&g_FieldAreaMapPolys->drModes[i][0], 0, 0, GetTPage(1, 0, 0x300 + (i * 0x40), 0x100), &g_FieldAreaMapPolys->rects[i][0]);
+        SetDrawMode(&g_FieldAreaMapPolys->drModes[i][1], 0, 0, GetTPage(1, 0, 0x300 + (i * 0x40), 0x100), &g_FieldAreaMapPolys->rects[i][1]);
         setRGB0(pPoly, 0x80, 0x80, 0x80);
         SetSemiTrans(pPoly, 0x1);
         setUV4(pPoly, 0x0, 0x0, 0x80, 0x0, 0x0, 0xDF, 0x80, 0xDF);
@@ -239,23 +239,23 @@ s32 FieldInventoryHasItem(int itemId) {
     return -1;
 }
 
-extern SpriteList2* g_FieldScreenOverlaySprites;
-extern PolyList2* g_FieldScreenOverlayPolys;
+extern SpriteList2* g_FieldAreaMapSprites;
+extern PolyList2* g_FieldAreaMapPolys;
 
-extern s32 g_FieldScreenOverlayOffsetX;
-extern s32 g_FieldScreenOverlayOffsetY;
-extern s32 g_FieldScreenOverlayScaleX;
-extern s32 g_FieldScreenOverlayScaleY;
+extern s32 g_FieldAreaMapOffsetX;
+extern s32 g_FieldAreaMapOffsetY;
+extern s32 g_FieldAreaMapScaleX;
+extern s32 g_FieldAreaMapScaleY;
 
-void FieldDrawScreenOverlayPrims(int color) {
+void FieldDrawAreaMapPrims(int color) {
     ActorData* pActor;
     int i;
     int y;
     int x;
     
     pActor = g_FieldActors[g_PlayerActorIndex].pActorData;
-    x = (CONV_TO_GTE(pActor->position.vx) * g_FieldScreenOverlayScaleX) >> 0x10;
-    y = -(CONV_TO_GTE(pActor->position.vz) * g_FieldScreenOverlayScaleY) >> 0x10;
+    x = (CONV_TO_GTE(pActor->position.vx) * g_FieldAreaMapScaleX) >> 0x10;
+    y = -(CONV_TO_GTE(pActor->position.vz) * g_FieldAreaMapScaleY) >> 0x10;
     
     for (i = 0; i < 1; i++) {
         if (i == 0) {
@@ -263,22 +263,22 @@ void FieldDrawScreenOverlayPrims(int color) {
             x -= 4;
         }
         
-        g_FieldScreenOverlaySprites->sprites[i][g_FieldCurRenderContextIndex].x0 = x + g_FieldScreenOverlayOffsetX;
-        g_FieldScreenOverlaySprites->sprites[i][g_FieldCurRenderContextIndex].y0 = y + g_FieldScreenOverlayOffsetY;
+        g_FieldAreaMapSprites->sprites[i][g_FieldCurRenderContextIndex].x0 = x + g_FieldAreaMapOffsetX;
+        g_FieldAreaMapSprites->sprites[i][g_FieldCurRenderContextIndex].y0 = y + g_FieldAreaMapOffsetY;
         
-        setRGB0(&g_FieldScreenOverlaySprites->sprites[i][g_FieldCurRenderContextIndex & 1], color, color, color);
-        addPrim(g_FieldCurRenderContext->ot3, &g_FieldScreenOverlaySprites->sprites[i][g_FieldCurRenderContextIndex]);
-        addPrim(g_FieldCurRenderContext->ot3, &g_FieldScreenOverlaySprites->drModes[i][g_FieldCurRenderContextIndex]);
+        setRGB0(&g_FieldAreaMapSprites->sprites[i][g_FieldCurRenderContextIndex & 1], color, color, color);
+        addPrim(g_FieldCurRenderContext->ot3, &g_FieldAreaMapSprites->sprites[i][g_FieldCurRenderContextIndex]);
+        addPrim(g_FieldCurRenderContext->ot3, &g_FieldAreaMapSprites->drModes[i][g_FieldCurRenderContextIndex]);
     }
 
     for (i = 0; i < FIELD_OVERLAY_POLY_COUNT; i++) {
-        setRGB0(&g_FieldScreenOverlayPolys->polys[i][g_FieldCurRenderContextIndex & 1], color, color, color);
-        addPrim(g_FieldCurRenderContext->ot3, &g_FieldScreenOverlayPolys->polys[i][g_FieldCurRenderContextIndex]);
-        addPrim(g_FieldCurRenderContext->ot3, &g_FieldScreenOverlayPolys->drModes[i][g_FieldCurRenderContextIndex]);
+        setRGB0(&g_FieldAreaMapPolys->polys[i][g_FieldCurRenderContextIndex & 1], color, color, color);
+        addPrim(g_FieldCurRenderContext->ot3, &g_FieldAreaMapPolys->polys[i][g_FieldCurRenderContextIndex]);
+        addPrim(g_FieldCurRenderContext->ot3, &g_FieldAreaMapPolys->drModes[i][g_FieldCurRenderContextIndex]);
     }
 }
 
-s32 FieldCheckSpriteSlotFlag(s32 index) {
+s32 FieldCheckAreaMapPieceFlag(s32 index) {
     switch (index) {
         case 0:
             if (g_pGameState->fieldScriptMemory[0x73] & 0x8) {
@@ -310,12 +310,12 @@ s32 FieldCheckSpriteSlotFlag(s32 index) {
 }
 
 // Texture page rectangle of each sprite slot, one flat table of x, y, w, h (x and w in 8-bit texels)
-extern s16 g_FieldSpriteSlotRects[];
+extern s16 g_FieldAreaMapPieceRects[];
 #define SPRITE_SLOT_COUNT 5
-#define SPRITE_SLOT_X(slot) (g_FieldSpriteSlotRects[(slot) * 4])
-#define SPRITE_SLOT_Y(slot) (g_FieldSpriteSlotRects[(slot) * 4 + 1])
-#define SPRITE_SLOT_W(slot) (g_FieldSpriteSlotRects[(slot) * 4 + 2])
-#define SPRITE_SLOT_H(slot) (g_FieldSpriteSlotRects[(slot) * 4 + 3])
+#define SPRITE_SLOT_X(slot) (g_FieldAreaMapPieceRects[(slot) * 4])
+#define SPRITE_SLOT_Y(slot) (g_FieldAreaMapPieceRects[(slot) * 4 + 1])
+#define SPRITE_SLOT_W(slot) (g_FieldAreaMapPieceRects[(slot) * 4 + 2])
+#define SPRITE_SLOT_H(slot) (g_FieldAreaMapPieceRects[(slot) * 4 + 3])
 
 // The sprite slot sheet, and the 32-bit words in one of its rows
 #define SPRITE_SLOT_SHEET_FILE 0x802
@@ -337,7 +337,7 @@ void FieldLoadAreaMapPieces(void) {
     OpenTIM(pFile);
     if (ReadTIM(&tim) != 0) {
         for (slot = 0; slot < SPRITE_SLOT_COUNT; slot++) {
-            if (FieldCheckSpriteSlotFlag(slot) == -1 && tim.paddr != NULL) {
+            if (FieldCheckAreaMapPieceFlag(slot) == -1 && tim.paddr != NULL) {
                 pDst = pImage;
                 for (j = 0; j < SPRITE_SLOT_H(slot); j++) {
                     memcpy(pDst, &tim.paddr[SPRITE_SLOT_X(slot) / 4 + (SPRITE_SLOT_Y(slot) + j) * SPRITE_SLOT_SHEET_PITCH],
@@ -401,11 +401,11 @@ void FieldShowAreaMap(void) {
     }
 
     if (FieldInventoryHasItem(MAP_SPRITE(index, ITEM_ID)) != -1) {
-        g_FieldScreenOverlayScaleX = MAP_SPRITE(index, SCALE_X);
-        g_FieldScreenOverlayScaleY = MAP_SPRITE(index, SCALE_Y);
+        g_FieldAreaMapScaleX = MAP_SPRITE(index, SCALE_X);
+        g_FieldAreaMapScaleY = MAP_SPRITE(index, SCALE_Y);
         archiveIndex = MAP_SPRITE(index, ARCHIVE_INDEX);
-        g_FieldScreenOverlayOffsetX = MAP_SPRITE(index, OFFSET_X);
-        g_FieldScreenOverlayOffsetY = MAP_SPRITE(index, OFFSET_Y);
+        g_FieldAreaMapOffsetX = MAP_SPRITE(index, OFFSET_X);
+        g_FieldAreaMapOffsetY = MAP_SPRITE(index, OFFSET_Y);
         rect.x = 0x300;
         rect.y = 0x100;
         rect.w = 0xA0;
@@ -426,30 +426,30 @@ void FieldShowAreaMap(void) {
         if (MAP_SPRITE(index, HAS_EXTRA_STEP) == 1) {
             FieldLoadAreaMapPieces();
         }
-        FieldInitScreenOverlayPrims();
+        FieldInitAreaMapPrims();
 
         for (index = 0; index < 0x10; index++) {
             FieldClearAndSwapOTag();
-            FieldDrawScreenOverlayPrims(index << 3);
+            FieldDrawAreaMapPrims(index << 3);
             FieldDisplay();
         }
 
         do {
             FieldClearAndSwapOTag();
-            FieldDrawScreenOverlayPrims(0x80);
+            FieldDrawAreaMapPrims(0x80);
             FieldDisplay();
             FieldPollControllers();
         } while (!(g_FieldButtonsPressedOnce & 0x100));
 
         for (index = 0x10; index > 0; index--) {
             FieldClearAndSwapOTag();
-            FieldDrawScreenOverlayPrims(index << 3);
+            FieldDrawAreaMapPrims(index << 3);
             FieldDisplay();
         }
 
         DrawSync(0);
-        HeapFree(g_FieldScreenOverlayPolys);
-        HeapFree(g_FieldScreenOverlaySprites);
+        HeapFree(g_FieldAreaMapPolys);
+        HeapFree(g_FieldAreaMapSprites);
         LoadImage(&rect, pImage);
         DrawSync(0);
         HeapFree(pImage);
@@ -740,7 +740,7 @@ void FieldDrawTextCrawl(void) {
     }
 }
 
-void FieldLoadFontTIMAndClearRect(void) {
+void FieldUploadTextCrawlTextures(void) {
     RECT rect;
     s32* pBuffer;
     s32 empty;

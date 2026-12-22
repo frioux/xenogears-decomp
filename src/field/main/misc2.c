@@ -193,7 +193,7 @@ void FieldResetCamera(void) {
 // The masks test the dolly byte as the LEFT operand and the two button blocks live
 // inside the dolly if: that is what puts the shared `frames == 0` tail last and
 // fills the `lh sceneAngle.vy` load delay with the dolly load (99.93 -> 100.00).
-void FieldUpdateSceneDollyAngle(void) {
+void FieldUpdateSceneAngle(void) {
     int offset;
 
     if (g_Scene.dollySet != 0xFF && g_Scene.dollyStop != 0xFF) {
@@ -463,7 +463,7 @@ void FieldCameraUpdate(void) {
         }
         g_FieldCameraStepDecayCounter++;
     updateCamera:
-        FieldUpdateSceneDollyAngle();
+        FieldUpdateSceneAngle();
         pos.vx = g_FieldActors[g_FieldPlayerActorIndex16].pActorData->position.vx;
         pos.vy = g_FieldActors[g_FieldPlayerActorIndex16].pActorData->position.vy;
         pos.vz = g_FieldActors[g_FieldPlayerActorIndex16].pActorData->position.vz;
@@ -805,7 +805,7 @@ void FieldClearAndSwapOTag(void) {
 }
 
 void FieldMatrixCopy(MATRIX* dest, MATRIX* source) {
-    FieldMatrixCopyTransform(dest, source);
+    FieldMatrixCopyRotation(dest, source);
     FieldMatrixCopyTranslation(dest, source);
 }
 
@@ -815,7 +815,7 @@ void FieldMatrixCopyTranslation(MATRIX* dest, MATRIX* source) {
     dest->t[2] = source->t[2];
 }
 
-void FieldMatrixCopyTransform(MATRIX* dest, MATRIX* source) {
+void FieldMatrixCopyRotation(MATRIX* dest, MATRIX* source) {
     dest->m[0][0] = source->m[0][0];
     dest->m[0][1] = source->m[0][1];
     dest->m[0][2] = source->m[0][2];
@@ -943,7 +943,7 @@ void FieldRenderCompass(void) {
             matWork.t[0] = ((s16 *)((u8 *)&g_pFieldTriggerZones + 0x40))[(i - 0x10) * 2];
             matWork.t[2] = ((s16 *)((u8 *)&g_pFieldTriggerZones + 0x40))[(i - 0x10) * 2 + 1];
             CompMatrix(&matProj, &matWork, &matCoord);
-            FieldMatrixCopyTransform(&matCoord, &matRot);
+            FieldMatrixCopyRotation(&matCoord, &matRot);
             FieldRenderQuadScreenRect(g_FieldCurRenderContext->ot3, &g_FieldCompassQuads[i], &matCoord,
                 g_FieldCurRenderContextIndex);
         }
@@ -967,7 +967,7 @@ void FieldRenderCompass(void) {
 
 
 // Returns 1 if an actor wants its position reported to the script VM
-int FieldAnyActorHasFlag8000(void) {
+int FieldAnyActorUsesOT2(void) {
     int i;
 
     for (i = 0; i < g_FieldNumActors; i++) {
@@ -1164,7 +1164,7 @@ void FieldRenderModels(void) {
                 if ((g_FieldActors[i].status & 3) == 1) {
                     MulMatrix0(&g_Scene.worldScaleMatrix, &g_FieldActors[i].transformMatrix, &modelMatrix);
                 } else {
-                    FieldMatrixCopyTransform(&modelMatrix, &g_FieldActors[i].transformMatrix);
+                    FieldMatrixCopyRotation(&modelMatrix, &g_FieldActors[i].transformMatrix);
                     ScaleMatrix(&modelMatrix, &scale);
                 }
                 MulMatrix2(&g_Scene.camRotationMatrix, &modelMatrix);
@@ -1207,7 +1207,7 @@ extern s32 g_FieldDisableGearRender;
 void FieldRenderGearFrame(void) {
     if (g_FieldDisableGearRender == 0) {
         if (g_FieldActorModelSlotCount != 0) {
-            FieldUpdateMotionSlots();
+            FieldUpdateDistanceLights();
             SetBackColor(g_FieldBackgroundR, g_FieldBackgroundG, g_FieldBackgroundB);
             LibGearRenderFrame(&g_Scene.worldToScreenMatrix, (u8*)&g_FieldState.lightMatrix,
                 &g_FieldCurRenderContext->ot1, g_FieldCurRenderContextIndex, 1);
@@ -1254,7 +1254,7 @@ void FieldRenderActors(void) {
 }
 
 
-void FieldAddPrimitives(u_long* ot, u_long* pPrimList, int size) {
+void FieldSpliceOTag(u_long* ot, u_long* pPrimList, int size) {
     AddPrims(ot, pPrimList + size, pPrimList);
 }
 
@@ -1288,8 +1288,8 @@ extern s32 D_800ADB9C;
 extern s32 D_800ADBA0;
 extern s32 g_FieldScreenRestorePending;
 extern s32 g_FieldFadeMode;
-extern RECT g_FieldFadedImageRect;
-extern u_long* g_FieldFadedImageBuffer;
+extern RECT g_FieldFadedPaletteRect;
+extern u_long* g_FieldFadedPaletteBuffer;
 extern void FieldUpdateProximitySoundSlots(void);
 extern void FieldFadeUpdateAndDraw(u_long* ot, s32 contextIndex);
 extern void FieldRenderCompass(void);
@@ -1369,7 +1369,7 @@ void FieldRenderWorldFrame(void) {
     }
     FieldUpdateLineScrolls();
     if (g_FieldScreenRestorePending != 0) {
-        LoadImage(&g_FieldFadedImageRect, g_FieldFadedImageBuffer);
+        LoadImage(&g_FieldFadedPaletteRect, g_FieldFadedPaletteBuffer);
         g_FieldScreenRestorePending = 0;
     }
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
@@ -1377,10 +1377,10 @@ void FieldRenderWorldFrame(void) {
     }
     if (g_FieldSkipCounter == 0) {
         if (g_FieldRenderContextUseOT2 != 0) {
-            FieldAddPrimitives(&g_FieldCurRenderContext->ot1[g_FieldScriptRenderContextIndex],
+            FieldSpliceOTag(&g_FieldCurRenderContext->ot1[g_FieldScriptRenderContextIndex],
                                g_FieldCurRenderContext->ot2, g_FieldScriptRenderContextIndex);
         }
-        FieldAddPrimitives(&g_FieldCurRenderContext->ot3[7], g_FieldCurRenderContext->ot1,
+        FieldSpliceOTag(&g_FieldCurRenderContext->ot3[7], g_FieldCurRenderContext->ot1,
                            g_FieldScriptRenderContextIndex);
     }
     DrawOTag(&g_FieldCurRenderContext->ot3[7]);
@@ -1514,7 +1514,7 @@ void FieldRenderActorSprites(u_long* pOt, s32 renderContextIndex) {
 
     dip = (s16)g_Scene.sceneDIP;
     cameraDirection = (u16)FieldGetCameraDirection();
-    FieldMatrixCopyTransform(&cameraMatrix, &g_Scene.camRotationMatrix);
+    FieldMatrixCopyRotation(&cameraMatrix, &g_Scene.camRotationMatrix);
     origin.vx = 0;
     origin.vz = 0;
     origin.vy = -((dip / 3) * 2);
@@ -1805,7 +1805,7 @@ void FieldRenderActorShadows(u_long* pOtBase, s32 renderContextIndex) {
     }
 }
 
-u_int FieldSetActorFlag10000(SpriteData* pSpriteData) {
+u_int FieldOnActorSpriteAnimationEnd(SpriteData* pSpriteData) {
     ActorData* pActorData;
 
     pActorData = g_FieldActors[((SpriteDataI3*)pSpriteData->field_0x7C)->entityId].pActorData;
@@ -1925,7 +1925,7 @@ void FieldCreateActorSprite(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 m
     HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
 
     ((SpriteDataI3*)pSpriteData->field_0x7C)->entityId = actorIndex;
-    SpriteSetCallback(pSpriteData, FieldSetActorFlag10000);
+    SpriteSetCallback(pSpriteData, FieldOnActorSpriteAnimationEnd);
 
     if (skipAnimTick == 0) {
         AnimScriptTick(pSpriteData);
@@ -1978,7 +1978,7 @@ void FieldLoadTIM(u_long* pTimData) {
 
 extern s32 g_FieldPartyTrailIndices[3];
 extern void FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pActor, ActorData* pData);
-extern int FieldCharacterIdToPartyId(int characterId);
+extern int FieldCharacterIdToPartySlot(int characterId);
 extern void FieldRecordLeaderTrail(int actorIndex);
 
 void FieldSnapPartyToPlayer(void) {
@@ -1999,7 +1999,7 @@ void FieldSnapPartyToPlayer(void) {
         if ((pActor->status & 0xF80) != 0x200) {
             continue;
         }
-        partyId = FieldCharacterIdToPartyId(pData->characterId);
+        partyId = FieldCharacterIdToPartySlot(pData->characterId);
         if (partyId == -1) {
             continue;
         }

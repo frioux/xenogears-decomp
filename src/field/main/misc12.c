@@ -305,12 +305,12 @@ void FieldScriptVMWaitWhileSceneFlagSet2(void) {
     }
 }
 
-void FieldScriptSetDollySet(void) {
+void FieldScriptSetAutoRotateDirections(void) {
     g_Scene.dollySet = FieldScriptVMGetArgument(1);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
-void FieldScriptSetDollyStop(void) {
+void FieldScriptSetBlockedDirections(void) {
     g_Scene.dollyStop = FieldScriptVMGetArgument(1);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
@@ -523,12 +523,12 @@ void FieldScriptSetCurActorRotationFromTable(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
 }
 
-void FieldScriptVMSetSceneFlag4000(void) {
+void FieldScriptVMDisableCameraFloorClamp(void) {
     g_Scene.flags |= 0x4000;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
-void FieldScriptVMClearSceneFlag4000(void) {
+void FieldScriptVMEnableCameraFloorClamp(void) {
     g_Scene.flags &= 0xBFFF;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }

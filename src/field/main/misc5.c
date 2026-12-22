@@ -59,10 +59,10 @@
 #define FIELD_PARTICLE_POLY_COPY_SIZE (FIELD_PARTICLE_GRID_ROWS * FIELD_PARTICLE_GRID_COLUMNS * sizeof(POLY_GT4))
 
 // How much a particle corner's fade timer drops each frame it stays inside
-// g_FieldParticleFadeDistance of the screen centre
+// g_FieldScreenTileFadeRadius of the screen centre
 #define FIELD_PARTICLE_CORNER_FADE_STEP 6
 
-// How much g_FieldParticleFadeDistance grows per frame of the particle-fade
+// How much g_FieldScreenTileFadeRadius grows per frame of the particle-fade
 // phase of the zoom fade effect
 #define FIELD_PARTICLE_FADE_DISTANCE_STEP 6
 
@@ -239,26 +239,26 @@ void FieldZoomFadeEffectLoadTextures(void) {
 
 extern s32 g_FieldScriptFadeMode;
 extern s32 g_FieldScriptFadeDuration;
-extern s16 g_FieldFadeIsWhite;
-extern int g_FieldParticleFadeDistance;
+extern s16 g_FieldFadedOut;
+extern int g_FieldScreenTileFadeRadius;
 extern void FontFree(void);
 extern void FieldResetPortraitSlots(void);
 extern void FieldCopyScreenToFadeTexture(void);
 extern void FieldClearAndSwapOTag(void);
 extern void FieldRenderSync(void);
-extern void FieldFadeToBlack(int duration);
-extern void FieldFadeToWhite(int duration);
+extern void FieldFadeIn(int duration);
+extern void FieldFadeOut(int duration);
 extern void FieldUpdateFrame(void);
 extern void FieldRenderWorldFrame(void);
 extern void FieldTickSkipCounter(void);
 extern void FieldLoadFont(void);
-extern void FieldInitializeParticlePrimitives(void);
-extern void FieldFreeParticlePrimitives(void);
+extern void FieldInitScreenTiles(void);
+extern void FieldFreeScreenTiles(void);
 extern void FieldStoreScreenImage(void);
 extern void FieldRestoreScreenImage(void);
 extern void FieldZoomFadeEffectInitialize(int nSemiTrans, int nABR);
 
-extern void FieldAddParticlePrims(void);
+extern void FieldAddScreenTilePrims(void);
 extern void FieldZoomFadeEffectUpdate(void);
 
 void FieldRunScriptFadeEffect(void) {
@@ -283,25 +283,25 @@ dispatch:
     switch (g_FieldScriptFadeMode) {
     case 4:
         ((void (*)(int, int))FieldZoomFadeEffectLoadTextures)(1, 1);
-        FieldInitializeParticlePrimitives();
-        g_FieldFadeIsWhite = 1;
-        FieldFadeToBlack(g_FieldScriptFadeDuration);
-        g_FieldParticleFadeDistance = 0;
+        FieldInitScreenTiles();
+        g_FieldFadedOut = 1;
+        FieldFadeIn(g_FieldScriptFadeDuration);
+        g_FieldScreenTileFadeRadius = 0;
         for (i = 0; i < g_FieldScriptFadeDuration; i++) {
             FieldUpdateFrame();
-            FieldAddParticlePrims();
+            FieldAddScreenTilePrims();
             FieldRenderWorldFrame();
             FieldTickSkipCounter();
-            g_FieldParticleFadeDistance += FIELD_PARTICLE_FADE_DISTANCE_STEP;
+            g_FieldScreenTileFadeRadius += FIELD_PARTICLE_FADE_DISTANCE_STEP;
         }
         DrawSync(0);
-        FieldFreeParticlePrimitives();
+        FieldFreeScreenTiles();
         goto end;
     case 1:
     case 2:
         ((void (*)(int, int))FieldZoomFadeEffectLoadTextures)(1, 1);
-        g_FieldFadeIsWhite = 1;
-        FieldFadeToBlack(g_FieldScriptFadeDuration);
+        g_FieldFadedOut = 1;
+        FieldFadeIn(g_FieldScriptFadeDuration);
         nColor = FIELD_FADE_COLOR_MAX;
         for (i = 0; i < g_FieldScriptFadeDuration; i++) {
             FieldUpdateFrame();
@@ -321,7 +321,7 @@ dispatch:
             FieldSetVRAMTextureSemiTrans(nColor, FIELD_SCREEN_VRAM_Y, SCREEN_HEIGHT);
             nColor += FIELD_ZOOM_FADE_TILE_WIDTH;
         }
-        FieldFadeToWhite(g_FieldScriptFadeDuration);
+        FieldFadeOut(g_FieldScriptFadeDuration);
         FieldZoomFadeEffectSetPolygonColor(0);
         nColor = 0;
         for (i = 0; i < g_FieldScriptFadeDuration; i++) {
@@ -356,9 +356,9 @@ end:
 
 extern s32 g_FieldFadeMode;
 extern s32 g_FieldFadeDuration;
-extern s32 g_FieldActive;
-extern s32 g_FieldScriptDataStreamActive;
-extern int* g_FieldScriptDataStream;
+extern s32 g_FieldTransitionActive;
+extern s32 g_FieldMapImageStreamActive;
+extern int* g_FieldMapImageStream;
 extern int g_GameStagedFileSize;
 extern void* g_GameStagedFileBuffer;
 extern s32 g_GameWdsBankLoadState;
@@ -369,7 +369,7 @@ extern void FieldParticlesFreeAll(void);
 extern void FieldResetActorSoundSlots(void);
 extern void FieldTextBoxFreeAll(void);
 extern void FieldMoveStoredImageToHeap(int arg0);
-extern void FieldOrVramStripPixels(void);
+extern void FieldBrightenVramCluts(void);
 extern void FieldStartWdsBankLoad(int arg0, int arg1);
 extern void FieldFadeUpdateAndDraw(u_long* pOt, int index);
 extern void FieldDisplay(void);
@@ -377,13 +377,13 @@ extern int ArchiveDataSync(void);
 extern void GamePartySyncSkinData(void);
 extern void GamePartySyncStreamedData(void);
 extern void FieldLoad(void);
-extern void FieldStartScriptDataStream(void);
-extern void FieldFreeScriptDataStream(void);
+extern void FieldStartMapImageStream(void);
+extern void FieldFinishMapImageStream(void);
 
 // Tears the field down, runs the exit fade the pending g_FieldFadeMode selects
 // and restores the screen. FieldLoad and the stream calls reset the fade state,
 // so the mode and duration are saved around them and written back afterwards.
-void FieldUnloadSceneAndFade(void) {
+void FieldRunMapTransition(void) {
     RECT rect;
     u_long* pStagedBuffer;
     s32 nFadeMode;
@@ -422,7 +422,7 @@ void FieldUnloadSceneAndFade(void) {
 
     switch (g_FieldFadeMode) {
     case 6:
-        FieldFadeToWhite(g_FieldFadeDuration);
+        FieldFadeOut(g_FieldFadeDuration);
         for (i = 0; i < g_FieldFadeDuration; i++) {
             FieldClearAndSwapOTag();
             FieldFadeUpdateAndDraw(g_FieldCurRenderContext->ot3, g_FieldCurRenderContextIndex);
@@ -435,18 +435,18 @@ void FieldUnloadSceneAndFade(void) {
         nFadeMode = g_FieldFadeMode;
         nFadeDuration = g_FieldFadeDuration;
         FieldLoad();
-        FieldStartScriptDataStream();
-        FieldFreeScriptDataStream();
+        FieldStartMapImageStream();
+        FieldFinishMapImageStream();
         g_FieldFadeMode = nFadeMode;
         g_FieldFadeDuration = nFadeDuration;
         if (g_GameWdsBankLoadState == -1) {
             FieldStartWdsBankLoad(g_GameRequestedWdsBankIndex, 0);
         }
-        FieldFadeToBlack(g_FieldFadeDuration);
+        FieldFadeIn(g_FieldFadeDuration);
         break;
     case 0:
         FieldZoomFadeEffectInitialize(0, 0);
-        FieldFadeToWhite(g_FieldFadeDuration);
+        FieldFadeOut(g_FieldFadeDuration);
         for (i = 0; i < g_FieldFadeDuration; i++) {
             FieldClearAndSwapOTag();
             FieldFadeUpdateAndDraw(g_FieldCurRenderContext->ot3, g_FieldCurRenderContextIndex);
@@ -461,14 +461,14 @@ void FieldUnloadSceneAndFade(void) {
         nFadeMode = g_FieldFadeMode;
         nFadeDuration = g_FieldFadeDuration;
         FieldLoad();
-        FieldStartScriptDataStream();
-        FieldFreeScriptDataStream();
+        FieldStartMapImageStream();
+        FieldFinishMapImageStream();
         g_FieldFadeMode = nFadeMode;
         g_FieldFadeDuration = nFadeDuration;
         if (g_GameWdsBankLoadState == -1) {
             FieldStartWdsBankLoad(g_GameRequestedWdsBankIndex, 0);
         }
-        FieldFadeToBlack(g_FieldFadeDuration);
+        FieldFadeIn(g_FieldFadeDuration);
         break;
     case 1:
         FieldZoomFadeEffectInitialize(0, 0);
@@ -485,8 +485,8 @@ void FieldUnloadSceneAndFade(void) {
         nFadeMode = g_FieldFadeMode;
         nFadeDuration = g_FieldFadeDuration;
         FieldLoad();
-        FieldStartScriptDataStream();
-        FieldFreeScriptDataStream();
+        FieldStartMapImageStream();
+        FieldFinishMapImageStream();
         g_FieldFadeMode = nFadeMode;
         g_FieldFadeDuration = nFadeDuration;
         if (g_GameWdsBankLoadState == -1) {
@@ -502,8 +502,8 @@ void FieldUnloadSceneAndFade(void) {
         nFadeMode = g_FieldFadeMode;
         nFadeDuration = g_FieldFadeDuration;
         FieldLoad();
-        FieldStartScriptDataStream();
-        if (g_FieldScriptDataStreamActive == 1) {
+        FieldStartMapImageStream();
+        if (g_FieldMapImageStreamActive == 1) {
             while (ArchiveDataSync() != 0) {
                 FieldClearAndSwapOTag();
                 FieldZoomFadeEffectUpdate();
@@ -512,17 +512,17 @@ void FieldUnloadSceneAndFade(void) {
                     g_FieldZoomFadeScale += FIELD_ZOOM_FADE_SCALE_STEP;
                 }
             }
-            HeapFree(g_FieldScriptDataStream);
-            g_FieldScriptDataStreamActive = 0;
-            FieldOrVramStripPixels();
+            HeapFree(g_FieldMapImageStream);
+            g_FieldMapImageStreamActive = 0;
+            FieldBrightenVramCluts();
         }
-        g_FieldActive = 1;
+        g_FieldTransitionActive = 1;
         g_FieldFadeMode = nFadeMode;
         g_FieldFadeDuration = nFadeDuration;
         if (g_GameWdsBankLoadState == -1) {
             FieldStartWdsBankLoad(g_GameRequestedWdsBankIndex, 0);
         }
-        FieldFadeToBlack(g_FieldFadeDuration);
+        FieldFadeIn(g_FieldFadeDuration);
         nColor = FIELD_FADE_COLOR_MAX;
         for (i = 0; i < g_FieldFadeDuration; i++) {
             FieldUpdateFrame();
@@ -541,7 +541,7 @@ void FieldUnloadSceneAndFade(void) {
         break;
     case 3:
         FieldZoomFadeEffectInitialize(0, 0);
-        FieldStartScriptDataStream();
+        FieldStartMapImageStream();
         FieldClearAndSwapOTag();
         FieldZoomFadeEffectUpdate();
         FieldDisplay();
@@ -549,9 +549,9 @@ void FieldUnloadSceneAndFade(void) {
         GamePartySyncStreamedData();
         nFadeMode = g_FieldFadeMode;
         nFadeDuration = g_FieldFadeDuration;
-        g_FieldActive = 1;
+        g_FieldTransitionActive = 1;
         FieldLoad();
-        FieldFreeScriptDataStream();
+        FieldFinishMapImageStream();
         g_FieldFadeMode = nFadeMode;
         g_FieldFadeDuration = nFadeDuration;
         if (g_GameWdsBankLoadState == -1) {
@@ -566,7 +566,7 @@ void FieldUnloadSceneAndFade(void) {
         break;
     case 5:
         FieldZoomFadeEffectInitialize(0, 0);
-        FieldStartScriptDataStream();
+        FieldStartMapImageStream();
         FieldClearAndSwapOTag();
         FieldZoomFadeEffectUpdate();
         FieldDisplay();
@@ -574,9 +574,9 @@ void FieldUnloadSceneAndFade(void) {
         GamePartySyncStreamedData();
         nFadeMode = g_FieldFadeMode;
         nFadeDuration = g_FieldFadeDuration;
-        g_FieldActive = 1;
+        g_FieldTransitionActive = 1;
         FieldLoad();
-        FieldFreeScriptDataStream();
+        FieldFinishMapImageStream();
         rect.x = FIELD_SCREEN_VRAM_X;
         rect.y = FIELD_SCREEN_VRAM_Y;
         rect.w = 0x140;
@@ -603,7 +603,7 @@ void FieldUnloadSceneAndFade(void) {
     }
     g_FieldFadeMode = 2;
     g_FieldFadeDuration = FIELD_FADE_DURATION_DEFAULT;
-    g_FieldActive = 0;
+    g_FieldTransitionActive = 0;
     FieldLoadFont();
     HeapConsolidate();
 }
@@ -727,7 +727,7 @@ void FieldDisplay(void) {
 
 // Fades out the vertex colors of one corner of a particle primitive while the
 // corner's projected position stays near the screen centre.
-void FieldFadeParticleCornerColor(POLY_GT4* pPoly, int nCorner, int nDistance, u_short* pTimer) {
+void FieldFadeScreenTileCorner(POLY_GT4* pPoly, int nCorner, int nDistance, u_short* pTimer) {
     VECTOR vecA;
     VECTOR vecB;
     int nCenterX;
@@ -797,7 +797,7 @@ void FieldFadeParticleCornerColor(POLY_GT4* pPoly, int nCorner, int nDistance, u
     }
 }
 
-extern void* g_FieldParticlePrimitives;
+extern void* g_FieldScreenTiles;
 
 // 280 particle primitives in two copies (current/next) plus four u_short
 // attribute arrays indexed in parallel.
@@ -811,20 +811,20 @@ typedef struct {
 
 extern u_char D_800B1E24[];
 
-void FieldAddParticlePrims(void) {
+void FieldAddScreenTilePrims(void) {
     POLY_GT4* pPoly;
     int i;
     int j;
 
     for (i = 0; i < FIELD_PARTICLE_GRID_ROWS; i++) {
         for (j = 0; j < FIELD_PARTICLE_GRID_COLUMNS; j++) {
-            pPoly = (POLY_GT4*)((u_char*)g_FieldParticlePrimitives + g_FieldCurRenderContextIndex * FIELD_PARTICLE_POLY_COPY_SIZE) + (i * FIELD_PARTICLE_GRID_COLUMNS + j);
-            FieldFadeParticleCornerColor(pPoly, 0, g_FieldParticleFadeDistance, ((FieldParticlePrimitiveSet*)g_FieldParticlePrimitives)->cornerColor0 + (i * FIELD_PARTICLE_GRID_COLUMNS + j));
-            FieldFadeParticleCornerColor(pPoly, 1, g_FieldParticleFadeDistance, ((FieldParticlePrimitiveSet*)g_FieldParticlePrimitives)->cornerColor1 + (i * FIELD_PARTICLE_GRID_COLUMNS + j));
-            FieldFadeParticleCornerColor(pPoly, 2, g_FieldParticleFadeDistance, ((FieldParticlePrimitiveSet*)g_FieldParticlePrimitives)->cornerColor2 + (i * FIELD_PARTICLE_GRID_COLUMNS + j));
-            FieldFadeParticleCornerColor(pPoly, 3, g_FieldParticleFadeDistance, ((FieldParticlePrimitiveSet*)g_FieldParticlePrimitives)->cornerColor3 + (i * FIELD_PARTICLE_GRID_COLUMNS + j));
+            pPoly = (POLY_GT4*)((u_char*)g_FieldScreenTiles + g_FieldCurRenderContextIndex * FIELD_PARTICLE_POLY_COPY_SIZE) + (i * FIELD_PARTICLE_GRID_COLUMNS + j);
+            FieldFadeScreenTileCorner(pPoly, 0, g_FieldScreenTileFadeRadius, ((FieldParticlePrimitiveSet*)g_FieldScreenTiles)->cornerColor0 + (i * FIELD_PARTICLE_GRID_COLUMNS + j));
+            FieldFadeScreenTileCorner(pPoly, 1, g_FieldScreenTileFadeRadius, ((FieldParticlePrimitiveSet*)g_FieldScreenTiles)->cornerColor1 + (i * FIELD_PARTICLE_GRID_COLUMNS + j));
+            FieldFadeScreenTileCorner(pPoly, 2, g_FieldScreenTileFadeRadius, ((FieldParticlePrimitiveSet*)g_FieldScreenTiles)->cornerColor2 + (i * FIELD_PARTICLE_GRID_COLUMNS + j));
+            FieldFadeScreenTileCorner(pPoly, 3, g_FieldScreenTileFadeRadius, ((FieldParticlePrimitiveSet*)g_FieldScreenTiles)->cornerColor3 + (i * FIELD_PARTICLE_GRID_COLUMNS + j));
             addPrim(&g_FieldCurRenderContext->ot3[0],
-                (POLY_GT4*)((u_char*)g_FieldParticlePrimitives + g_FieldCurRenderContextIndex * FIELD_PARTICLE_POLY_COPY_SIZE) + (i * FIELD_PARTICLE_GRID_COLUMNS + j));
+                (POLY_GT4*)((u_char*)g_FieldScreenTiles + g_FieldCurRenderContextIndex * FIELD_PARTICLE_POLY_COPY_SIZE) + (i * FIELD_PARTICLE_GRID_COLUMNS + j));
         }
     }
     addPrim(&g_FieldCurRenderContext->ot3[0],
@@ -834,7 +834,7 @@ void FieldAddParticlePrims(void) {
 
 // Fills the 14 x 20 particle grid with 16x16 POLY_GT4 tiles in two copies (the
 // second at +0x38E0, the next frame's) and sets the four u_short attribute arrays.
-void FieldInitializeParticlePrimitives(void) {
+void FieldInitScreenTiles(void) {
     FieldParticlePrimitiveSet* pPrims;
     POLY_GT4* pPoly;
     POLY_GT4* pPolyNext;
@@ -845,10 +845,10 @@ void FieldInitializeParticlePrimitives(void) {
     int nU1;
     int nX;
 
-    g_FieldParticlePrimitives = HeapAlloc(sizeof(FieldParticlePrimitiveSet), 0x1);
+    g_FieldScreenTiles = HeapAlloc(sizeof(FieldParticlePrimitiveSet), 0x1);
     for (i = 0; i < FIELD_PARTICLE_GRID_ROWS; i++) {
         for (j = 0; j < FIELD_PARTICLE_GRID_COLUMNS; j++) {
-            pPrims = g_FieldParticlePrimitives;
+            pPrims = g_FieldScreenTiles;
             nIndex = i * FIELD_PARTICLE_GRID_COLUMNS + j;
             pPoly = pPrims->polygons + nIndex;
             pPolyNext = pPrims->polygons + FIELD_PARTICLE_GRID_ROWS * FIELD_PARTICLE_GRID_COLUMNS + nIndex;
@@ -897,8 +897,8 @@ void FieldInitializeParticlePrimitives(void) {
     }
 }
 
-void FieldFreeParticlePrimitives(void) {
-    HeapFree(g_FieldParticlePrimitives);
+void FieldFreeScreenTiles(void) {
+    HeapFree(g_FieldScreenTiles);
 }
 
 extern int g_FieldStreamPlayerInitialized;
@@ -1171,7 +1171,7 @@ extern s32 D_801E89E0;
 extern void GameCheckAndHandleSoftReset(void);
 extern void FieldClearAndSwapOTagInternal(void);
 extern void FieldDrawTextCrawl(void);
-extern void FieldLoadFontTIMAndClearRect(void);
+extern void FieldUploadTextCrawlTextures(void);
 extern void FieldFreeTextRender(void);
 extern void FieldUpdateTextRender(void);
 
@@ -1210,7 +1210,7 @@ s32 FieldRunStreamTextSegment(void) {
     rect.w = 0x200;
     rect.h = 0x100;
     ClearImage(&rect, 0, 0, 0);
-    FieldLoadFontTIMAndClearRect();
+    FieldUploadTextCrawlTextures();
     Vsync(0);
     DrawSync(0);
 
@@ -1251,16 +1251,16 @@ extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flag
 extern void ArchiveCdSeekOrPause(s32 sector);
 extern void FieldLoadTIMWithClut(u_long* pTimData, short x, short y, short clutX, short clutY, short clutWidth, short clutHeight);
 
-extern s32 g_FieldScriptCounter;
+extern s32 g_FieldStreamStepRequests;
 extern s32 g_FieldStreamReadyFlag;
 extern s32 g_FieldSuppressStateChange;
 extern s32 g_FieldPanoramaSuppressed;
 extern s32 g_FieldScriptFadeDuration;
 extern s32 g_FieldScriptFadeMode;
 extern u_short g_FieldButtonsPressedOnce;
-extern void* g_FieldArchiveQueueBuffer;
-extern s32 g_FieldStreamDataSize;
-extern s32 g_FieldScriptDataStreamActive;
+extern void* g_FieldGearOverlayBuffer;
+extern s32 g_pFieldHeapTopMarker;
+extern s32 g_FieldMapImageStreamActive;
 extern s32 g_FieldScriptSuppressPanorama;
 extern void LibGearShutdown(void);
 extern void FieldRenderSyncAndFlush(void);
@@ -1268,8 +1268,8 @@ extern void FieldParticlesFreeAll(void);
 extern void FieldInitTextRender(void);
 extern void FieldRenderFrame(void);
 extern void FieldPollControllers(void);
-extern void FieldStartScriptDataStream(void);
-extern void FieldFreeScriptDataStream(void);
+extern void FieldStartMapImageStream(void);
+extern void FieldFinishMapImageStream(void);
 extern void FieldStopSedsPlayback(void);
 extern void SoundSetCdVolumeWithFade(s32 targetVolume, s32 fadeFrames);
 extern void func_801D43B0(void);
@@ -1287,7 +1287,7 @@ void FieldRunStreamedSequence(void) {
     s32 nSuppressStateChange;
     int i;
 
-    g_FieldScriptCounter = 0;
+    g_FieldStreamStepRequests = 0;
     g_FieldStreamFramePending = 0;
     g_FieldFrameBufferIndex = 0;
     pImage = HeapAlloc(ArchiveDecodeAlignedSize(FIELD_SCREEN_TIM_ARCHIVE_INDEX), 0);
@@ -1304,7 +1304,7 @@ void FieldRunStreamedSequence(void) {
         LibGearShutdown();
         FieldRenderSyncAndFlush();
         FieldRenderSync();
-        HeapFree(g_FieldArchiveQueueBuffer);
+        HeapFree(g_FieldGearOverlayBuffer);
     }
     FieldParticlesFreeAll();
 
@@ -1321,7 +1321,7 @@ void FieldRunStreamedSequence(void) {
     }
 
     nSuppressStateChange = g_FieldSuppressStateChange;
-    nStreamSize = g_FieldStreamDataSize;
+    nStreamSize = g_pFieldHeapTopMarker;
     if (nSuppressStateChange == 0) {
         nSize = (nStreamSize & 0xFFFFFF) + 0xFFE2CFF8;
         pStreamData = HeapAlloc(nSize, 1);
@@ -1378,7 +1378,7 @@ void FieldRunStreamedSequence(void) {
                 if (g_FieldButtonsPressedOnce & CTRL_BTN_SQUARE) {
                     break;
                 }
-                if (g_FieldScriptCounter != 0) {
+                if (g_FieldStreamStepRequests != 0) {
                     break;
                 }
             } else {
@@ -1400,7 +1400,7 @@ void FieldRunStreamedSequence(void) {
             }
         }
 
-        if (g_FieldMode == FIELD_MODE_STEP && g_FieldScriptCounter != 0) {
+        if (g_FieldMode == FIELD_MODE_STEP && g_FieldStreamStepRequests != 0) {
             break;
         }
         if (g_FieldStream.loopPlayback == 0 && g_FieldStreamFramePosition >= g_FieldStream.totalFrames) {
@@ -1463,9 +1463,9 @@ void FieldRunStreamedSequence(void) {
     if (g_FieldMode != FIELD_MODE_STEP) {
         ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
         HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
-        g_FieldScriptDataStreamActive = 0;
-        FieldStartScriptDataStream();
-        FieldFreeScriptDataStream();
+        g_FieldMapImageStreamActive = 0;
+        FieldStartMapImageStream();
+        FieldFinishMapImageStream();
         g_FieldScriptFadeDuration = FIELD_FADE_DURATION_DEFAULT;
         g_FieldScriptFadeMode = 1;
     }
@@ -1630,7 +1630,7 @@ void FieldUpdateSpriteSheetPrims(void) {
 // flip (bits 0-3).
 extern u16 g_FieldSpriteCells[];
 
-void func_800A8BA4(void) {
+void FieldInitSpriteSheetPrims(void) {
     POLY_FT4* pPoly;
     POLY_FT4* pPolyNext;
     int i;

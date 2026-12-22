@@ -326,7 +326,7 @@ typedef struct {
 typedef struct {
     u_int clutIndex: 4;
     u_int skipAnimTick: 1;
-    u_int unk5: 2; // Set by FieldScriptVMHandlerSetActorFlags134
+    u_int unk5: 2; // Set by FieldScriptVMHandlerSetActorSpriteClip
     u_int hasTargetTrack: 1; // pTargetTrack is allocated
     u_int unk8: 24;
 } ActorFlags134;

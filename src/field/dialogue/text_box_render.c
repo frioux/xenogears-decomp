@@ -159,7 +159,7 @@ void FieldTextBoxDrawWindow(u_long* pOt, int ctx, int index) {
     // While the window opens it grows out of the middle of its rect and the two
     // position offsets slide it the rest of the way.
     if (g_FieldTextBoxes[index].windowOpenTimer != 0) {
-        scale = g_FieldTextScaleDivisor;
+        scale = g_FieldTextBoxOpenFrames;
         shrink = (((s16)w << 16) / (scale * 2)) * (scale - g_FieldTextBoxes[index].windowOpenTimer);
         shrinkH = (((s16)h << 16) / (scale * 2)) * (scale - g_FieldTextBoxes[index].windowOpenTimer);
         x = x + w / 2 - (shrink >> 16);
@@ -579,7 +579,7 @@ s32 FieldTextBoxSetUp(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width
     if (boxFlags & 0x400) {
         g_FieldTextBoxes[textBoxIndex].flags |= 0x20;
     }
-    if (g_FieldTextScaleDivisor == 8) {
+    if (g_FieldTextBoxOpenFrames == 8) {
         g_FieldTextBoxes[textBoxIndex].string.unk68 = 1;
     } else {
         g_FieldTextBoxes[textBoxIndex].string.unk68 = 2;
@@ -587,7 +587,7 @@ s32 FieldTextBoxSetUp(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width
     g_FieldTextBoxes[textBoxIndex].string.pBuffer = GetStringEntry(g_FieldDialogs, dialogIndex);
     g_FieldTextBoxes[textBoxIndex].visibility = 0;
     g_FieldTextBoxes[textBoxIndex].string.flags |= 0x2;
-    g_FieldTextBoxes[textBoxIndex].windowOpenTimer = g_FieldTextScaleDivisor;
+    g_FieldTextBoxes[textBoxIndex].windowOpenTimer = g_FieldTextBoxOpenFrames;
     g_FieldTextBoxes[textBoxIndex].ownerActorID = curActorIndex;
     g_FieldTextBoxes[textBoxIndex].talkingActorID = actorIndex;
     if (!(faceFlags & 0x800)) {
@@ -603,9 +603,9 @@ s32 FieldTextBoxSetUp(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width
 
     if (!(boxFlags & 0x100)) {
         g_FieldTextBoxes[textBoxIndex].positionOffsetDeltaX =
-            -(g_FieldTextBoxes[textBoxIndex].positionOffsetX / g_FieldTextScaleDivisor);
+            -(g_FieldTextBoxes[textBoxIndex].positionOffsetX / g_FieldTextBoxOpenFrames);
         g_FieldTextBoxes[textBoxIndex].positionOffsetDeltaY =
-            -(g_FieldTextBoxes[textBoxIndex].positionOffsetY / g_FieldTextScaleDivisor);
+            -(g_FieldTextBoxes[textBoxIndex].positionOffsetY / g_FieldTextBoxOpenFrames);
     } else {
         g_FieldTextBoxes[textBoxIndex].windowOpenTimer = 1;
         g_FieldTextBoxes[textBoxIndex].positionOffsetDeltaX =

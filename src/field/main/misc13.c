@@ -8,7 +8,7 @@ extern s16 g_FieldPartyGearRideSnapshot[MAX_PARTY_MEMBERS];
 extern s32 g_FieldPartyActorIndices[MAX_PARTY_MEMBERS];
 extern s32 g_FieldCurActorIndex;
 extern int GameCharacterGetGearID(int characterId);
-extern void FieldSetGearModelAnimationForActor(int pSpriteData, int animationId, FieldActor* pActor);
+extern void FieldSetActorAnimation(int pSpriteData, int animationId, FieldActor* pActor);
 extern void FieldParticleActorStop(int actorIndex, int mode);
 extern void FieldScriptWritePartyMemberPosition(int partyIndex);
 extern void FieldActorCopyTransform(int dstActorIndex, int srcActorIndex);
@@ -83,9 +83,9 @@ void FieldPartyMemberLeaveGear(s32 partyIndex) {
         g_FieldActors[g_FieldPartyActorIndices[partyIndex]].pActorData->defaultAnimationId;
     g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->curAnimationId =
         g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->defaultAnimationId;
-    FieldSetGearModelAnimationForActor((int)g_FieldActors[g_FieldPartyActorIndices[partyIndex]].pSpriteData, 6,
+    FieldSetActorAnimation((int)g_FieldActors[g_FieldPartyActorIndices[partyIndex]].pSpriteData, 6,
                                        &g_FieldActors[g_FieldPartyActorIndices[partyIndex]]);
-    FieldSetGearModelAnimationForActor(
+    FieldSetActorAnimation(
         (int)g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pSpriteData,
         g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->defaultAnimationId,
         &g_FieldActors[g_FieldPartyActorSlots[partyIndex]]);
@@ -116,11 +116,11 @@ void FieldPartyMemberBoardGear(s32 partyIndex) {
         g_FieldActors[g_FieldPartyActorIndices[partyIndex]].pActorData->defaultAnimationId;
     g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->curAnimationId =
         g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->defaultAnimationId;
-    FieldSetGearModelAnimationForActor(
+    FieldSetActorAnimation(
         (int)g_FieldActors[g_FieldPartyActorIndices[partyIndex]].pSpriteData,
         g_FieldActors[g_FieldPartyActorIndices[partyIndex]].pActorData->defaultAnimationId,
         &g_FieldActors[g_FieldPartyActorIndices[partyIndex]]);
-    FieldSetGearModelAnimationForActor(
+    FieldSetActorAnimation(
         (int)g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pSpriteData,
         g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->defaultAnimationId,
         &g_FieldActors[g_FieldPartyActorSlots[partyIndex]]);

@@ -269,7 +269,7 @@ int FieldScriptVMRun(int maxInstructionCount) {
         }
 
         // Various exit checks
-        if ((g_FieldEntryRoutineFinished != 0 && (g_FieldScriptBattleGate == 0 ||  g_FieldEntryStateGate == 0 ||  g_FieldMapTransitionGate == 0))) {
+        if ((g_FieldEntryRoutineFinished != 0 && (g_FieldScriptBattleGate == 0 ||  g_FieldWorldMapGate == 0 ||  g_FieldMapTransitionGate == 0))) {
             return;
         }
 
@@ -314,7 +314,7 @@ void FieldScriptRunActorRoutines(void) {
             continue;
         }
 
-        if (g_FieldEntryRoutineFinished != 0 && (g_FieldScriptBattleGate == 0 || g_FieldEntryStateGate == 0 || g_FieldMapTransitionGate == 0)) {
+        if (g_FieldEntryRoutineFinished != 0 && (g_FieldScriptBattleGate == 0 || g_FieldWorldMapGate == 0 || g_FieldMapTransitionGate == 0)) {
             return;
         }
 
@@ -697,7 +697,7 @@ void FieldScriptSyncMemoryWithGameState(void) {
     }
 }
 
-extern u16 g_FieldScriptButtonsHeld;
+extern u16 g_FieldScriptButtonsLatched;
 extern u16 g_FieldP1ButtonsPressed;
 extern char g_PlayTimeSeconds;
 extern char g_PlayTimeMinutes;
@@ -719,7 +719,7 @@ void FieldScriptUpdateMemoryEachFrame(void) {
         return;
     }
 
-    g_FieldScriptButtonsHeld |= g_FieldP1ButtonsPressed;
+    g_FieldScriptButtonsLatched |= g_FieldP1ButtonsPressed;
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         g_pGameState->partyMembers[i] = g_GamePartyMembers[i];
     }

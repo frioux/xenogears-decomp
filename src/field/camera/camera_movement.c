@@ -75,7 +75,7 @@ void FieldScriptInitializeCameraFromScene(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 1;
 }
 
-void FieldScriptSetCameraInterpolationMode(void) {
+void FieldScriptEnterScriptedCamera(void) {
     g_FieldCameraMode = 1;
     g_FieldScriptMaxInstructionCount += 4;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 1;
@@ -88,7 +88,7 @@ void FieldScriptSetCameraInterpolationMode(void) {
     g_FieldScriptedCamera.dip = g_Scene.sceneDIP;
 }
 
-void FieldScriptUpdateCameraMode(void) {
+void FieldScriptExitScriptedCamera(void) {
     s32 value;
     s16* pMode;
 
@@ -623,7 +623,7 @@ void FieldScriptWriteCameraMovementParameter(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 8;
 }
 
-void FieldScriptSetCameraMovementParameter(void) {
+void FieldScriptCopyCameraMovementParameter(void) {
     VECTOR parameter;
     u8 srcParameter;
     u8 destParameter;

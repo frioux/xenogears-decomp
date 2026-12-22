@@ -58,7 +58,7 @@ void FieldScriptVMHandlerDecreasePartyHp(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 4;
 }
 
-void FieldScriptSetShorts2340To2346(void) {
+void FieldScriptSetJumpButtonAction(void) {
     g_FieldState.unk1D0 = FieldScriptVMGetArgument(1);
     g_FieldState.currentModelAnimationId = FieldScriptVMGetArgument(3);
     g_FieldState.talkRepeatFrames = FieldScriptVMGetArgument(5);

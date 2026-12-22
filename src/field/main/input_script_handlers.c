@@ -2,7 +2,7 @@
 #include "field/actor.h"
 #include "field/script_vm.h"
 
-extern u16 g_FieldScriptButtonsHeld; // Held buttons state?
+extern u16 g_FieldScriptButtonsLatched; // Held buttons state?
 extern u16 g_FieldP1ButtonsPressed; // Buttons pressed this frame
 
 void FieldScriptVMCheckControllerInput(u_short buttonState) {
@@ -31,8 +31,8 @@ void FieldScriptCheckControllerInputExactPressed(void) {
     FieldScriptCheckControllerInputExact(g_FieldP1ButtonsPressed);
 }
 
-void FieldScriptCheckControllerInputExactHeld(void) {
-    FieldScriptCheckControllerInputExact(g_FieldScriptButtonsHeld);
+void FieldScriptCheckControllerInputExactLatched(void) {
+    FieldScriptCheckControllerInputExact(g_FieldScriptButtonsLatched);
 }
 
 // Is button pressed handler
@@ -40,13 +40,13 @@ void FieldScriptCheckControllerInputMaskPressed(void) {
     FieldScriptVMCheckControllerInput(g_FieldP1ButtonsPressed);
 }
 
-void FieldScriptCheckControllerInputMaskHeld(void) {
-    FieldScriptVMCheckControllerInput(g_FieldScriptButtonsHeld);
+void FieldScriptCheckControllerInputMaskLatched(void) {
+    FieldScriptVMCheckControllerInput(g_FieldScriptButtonsLatched);
 }
 
-void FieldScriptClearHeldButtons(void) {
+void FieldScriptClearLatchedButtons(void) {
     u_short scriptInstructionPointer = g_FieldScriptVMCurActor->scriptInstructionPointer;
 
-    g_FieldScriptButtonsHeld = 0;
+    g_FieldScriptButtonsLatched = 0;
     g_FieldScriptVMCurActor->scriptInstructionPointer = scriptInstructionPointer + 1;
 }

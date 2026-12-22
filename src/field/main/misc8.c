@@ -280,7 +280,7 @@ void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, Acto
 s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pActor, int hitCount);
 void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, ActorData* pActor);
 void FieldUpdatePartyFollowers(void);
-void FieldSetGearModelAnimationForActor(int pSprite, int animationId, FieldActor* pFieldActor);
+void FieldSetActorAnimation(int pSprite, int animationId, FieldActor* pFieldActor);
 void SpritePlayAnimation(int, int);
 
 void FieldUpdateActors(void) {
@@ -331,7 +331,7 @@ void FieldUpdateActors(void) {
             pGearData = g_FieldActors[i].pActorData;
             if (pGearData->curAnimationId != pGearData->animationOverride) {
                 pGearData->curAnimationId = pGearData->animationOverride;
-                FieldSetGearModelAnimationForActor(g_FieldActors[i].pSpriteData,
+                FieldSetActorAnimation(g_FieldActors[i].pSpriteData,
                     g_FieldActors[i].pActorData->animationOverride, &g_FieldActors[i]);
             }
         }
@@ -407,7 +407,7 @@ typedef struct {
 extern FieldPartyTrailEntry g_FieldPartyTrail[];
 extern s32 g_FieldPartyTrailIndices[];
 extern s32 g_FieldLeaderTrailStalled;
-int FieldCharacterIdToPartyId(int characterId);
+int FieldCharacterIdToPartySlot(int characterId);
 void FieldSetSpriteStepFromAngle(SpriteData*, s16, FieldActor*);
 
 // This unit only tests the party slot against zero, and the original loads it signed.
@@ -441,7 +441,7 @@ void FieldUpdatePartyFollowers(void) {
                 if (pActorData->curAnimationId < 0) {
                     pActorData->curAnimationId = 0;
                 }
-                FieldSetGearModelAnimationForActor(pSpriteData, pActorData->curAnimationId, pFieldActor);
+                FieldSetActorAnimation(pSpriteData, pActorData->curAnimationId, pFieldActor);
             }
         }
     } else {
@@ -458,7 +458,7 @@ void FieldUpdatePartyFollowers(void) {
             pFieldActor = &g_FieldActors[i];
             pActorData = pFieldActor->pActorData;
             pSpriteData = pFieldActor->pSpriteData;
-            partyId = FieldCharacterIdToPartyId(pActorData->characterId);
+            partyId = FieldCharacterIdToPartySlot(pActorData->characterId);
             if (partyId == -1) {
                 continue;
             }
@@ -479,7 +479,7 @@ void FieldUpdatePartyFollowers(void) {
                                         if (pActorData->curAnimationId < 0) {
                                             pActorData->curAnimationId = 0;
                                         }
-                                        FieldSetGearModelAnimationForActor(pSpriteData, pActorData->curAnimationId,
+                                        FieldSetActorAnimation(pSpriteData, pActorData->curAnimationId,
                                             pFieldActor);
                                     }
                                     continue;
@@ -508,7 +508,7 @@ void FieldUpdatePartyFollowers(void) {
                     if (pActorData->curAnimationId < 0) {
                         pActorData->curAnimationId = 0;
                     }
-                    FieldSetGearModelAnimationForActor(pSpriteData, pActorData->curAnimationId, pFieldActor);
+                    FieldSetActorAnimation(pSpriteData, pActorData->curAnimationId, pFieldActor);
                     continue;
                 }
             }
@@ -522,7 +522,7 @@ void FieldUpdatePartyFollowers(void) {
                 if (pActorData->curAnimationId < 0) {
                     pActorData->curAnimationId = 0;
                 }
-                FieldSetGearModelAnimationForActor(pSpriteData, pActorData->curAnimationId, pFieldActor);
+                FieldSetActorAnimation(pSpriteData, pActorData->curAnimationId, pFieldActor);
             }
             for (j = 0; j < 4; j++) {
                 pActorData->walkmeshTriIds[j] = g_FieldPartyTrail[g_FieldPartyTrailIndices[partyId]].walkmeshTriIds[j];
@@ -648,7 +648,7 @@ typedef struct {
     /* 0x12C */ u_int flags12C;
 } ActorFlags12CView; // Size: 0x130
 
-void FieldSetGearModelAnimationForActor(int pSprite, int animationId, FieldActor* pFieldActor) {
+void FieldSetActorAnimation(int pSprite, int animationId, FieldActor* pFieldActor) {
     if (!(pFieldActor->status & 0x40)) {
         return;
     }
@@ -1093,7 +1093,7 @@ tail:
     }
     if ((pActor->curAnimationId != animationId) && !(pActor->scriptFlags.flags & 0x2000000)) {
         pActor->curAnimationId = animationId;
-        FieldSetGearModelAnimationForActor(pSprite, animationId, pFieldActor);
+        FieldSetActorAnimation(pSprite, animationId, pFieldActor);
     }
     if (pActor->curWalkmeshTriMaterial & 0x100) {
         pos.vx >>= 1;
@@ -2043,7 +2043,7 @@ void FieldPlaySoundElementPair(int soundId, int volume, int pan, int pairIndex) 
 }
 
 
-void FieldSetSoundSlotElement(int soundId, int pairIndex) {
+void FieldPlaySoundOnPair(int soundId, int pairIndex) {
     int offset = pairIndex & 7;
 
     if (soundId == 0) {
@@ -2690,7 +2690,7 @@ void FieldScriptVM2Run(void) {
 
 long FieldGetVec3Magnitude(long x, long y, long z);
 
-void FieldUpdateMotionSlotSteps(int index, VECTOR* pPosition) {
+void FieldUpdateDistanceLightColor(int index, VECTOR* pPosition) {
     s16* pPos = (s16*)pPosition;
     s32 stepX = ((g_FieldMotionSlotPathStart[index].vx - g_FieldMotionSlotPathEnd[index].vx) << 16) / g_FieldMotionSlotFrameCount[index];
     s32 stepY = ((g_FieldMotionSlotPathStart[index].vy - g_FieldMotionSlotPathEnd[index].vy) << 16) / g_FieldMotionSlotFrameCount[index];
@@ -2707,12 +2707,12 @@ void FieldUpdateMotionSlotSteps(int index, VECTOR* pPosition) {
     ((s16*)g_FieldMotionSlotFrameCount)[index - 0x68] = (stepZ * remaining) >> 16;
 }
 
-void FieldUpdateMotionSlots(void) {
+void FieldUpdateDistanceLights(void) {
     int i;
 
     for (i = 0; i < 3; i++) {
         if (g_FieldMotionSlotActorIds[i] != -1) {
-            FieldUpdateMotionSlotSteps(i, &g_FieldActors[g_FieldMotionSlotActorIds[i]].pActorData->position);
+            FieldUpdateDistanceLightColor(i, &g_FieldActors[g_FieldMotionSlotActorIds[i]].pActorData->position);
         }
     }
 }

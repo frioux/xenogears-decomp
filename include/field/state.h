@@ -136,7 +136,7 @@ extern FieldState g_FieldState;
 #define g_FieldCompassDisabled (g_FieldState.compassDisabled)
 #define g_FieldScreenShakeMode (g_FieldState.screenShakeMode)
 #define g_FieldScriptRenderContextIndex (g_FieldState.scriptRenderContextIndex)
-#define g_FieldTextScaleDivisor (g_FieldState.textScaleDivisor)
+#define g_FieldTextBoxOpenFrames (g_FieldState.textScaleDivisor)
 #define g_FieldCameraSnapFrames (g_FieldState.cameraSnapFrames)
 #define g_FieldActorModelSlotArchiveBase (g_FieldState.modelSlotArchiveBase)
 #define g_FieldModelAnimationIds (g_FieldState.modelAnimationIds)

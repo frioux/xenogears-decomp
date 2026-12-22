@@ -17,18 +17,18 @@ void FieldScriptVMHandlerStopVM(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
-void FieldScriptFadeOut(void) {
+void FieldScriptFadeIn(void) {
     int duration;
     
     FieldFadeInitializePrimitives(0);
     duration = FieldScriptVMGetArgument(1);
-    FieldFadeToBlack(duration);
+    FieldFadeIn(duration);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
-void FieldScriptFadeIn(void) {
+void FieldScriptFadeOut(void) {
     int duration = FieldScriptVMGetArgument(1);
-    FieldFadeToWhite(duration);
+    FieldFadeOut(duration);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
@@ -553,7 +553,7 @@ void FieldScriptVMHandlerMoveActorAtSpeed(s32 hasFrameCount) {
         !g_FieldScriptVMCurActor->scriptFlags.fields.scriptFlags_0x18
     ) {
         g_FieldScriptVMCurActor->curAnimationId = animationId;
-        FieldSetGearModelAnimationForActor(pSprite, animationId, g_FieldScriptVMCurFieldActor, g_FieldScriptVMCurActor);
+        FieldSetActorAnimation(pSprite, animationId, g_FieldScriptVMCurFieldActor, g_FieldScriptVMCurActor);
     }
     FieldSetSpriteStepFromAngle(pSprite, g_FieldScriptVMCurActor->rotation.vx, g_FieldScriptVMCurFieldActor);
 }

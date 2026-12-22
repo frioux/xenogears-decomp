@@ -27,7 +27,7 @@ typedef void (*ScriptVMHandler)(void);
 // Is Yielding maybe?
 extern int g_FieldScriptVMStopFlag;
 extern int g_FieldScriptBattleGate;
-extern int g_FieldEntryStateGate;
+extern int g_FieldWorldMapGate;
 extern int g_FieldMapTransitionGate;
 extern int g_FieldEntryRoutineFinished;
 

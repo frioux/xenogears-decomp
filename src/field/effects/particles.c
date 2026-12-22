@@ -308,7 +308,7 @@ void FieldParticleRender(ParticlePrimitive* pParticle, MATRIX* pMatWorldToScreen
         matWorldToScreen = *pMatWorldToScreen;
         ScaleMatrix(&matWorldToScreen, pScale);
         CompMatrix(&matWorldToScreen, &matLocalToWorld, &transformMatrix);
-        FieldMatrixCopyTransform(&transformMatrix, &matLocalToWorld);
+        FieldMatrixCopyRotation(&transformMatrix, &matLocalToWorld);
         scale.vx = pParticle->scale.vx;
         scale.vy = pParticle->scale.vy;
         scale.vz = pParticle->scale.vz;
@@ -318,7 +318,7 @@ void FieldParticleRender(ParticlePrimitive* pParticle, MATRIX* pMatWorldToScreen
         ScaleMatrix(&transformMatrix, pScale);
     } else {
         CompMatrix(pMatWorldToScreen, &matLocalToWorld, &transformMatrix);
-        FieldMatrixCopyTransform(&transformMatrix, &matLocalToWorld);
+        FieldMatrixCopyRotation(&transformMatrix, &matLocalToWorld);
         scale.vx = pParticle->scale.vx;
         scale.vy = pParticle->scale.vy;
         scale.vz = pParticle->scale.vz;
