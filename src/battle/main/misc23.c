@@ -855,7 +855,7 @@ void BattleInitializeCloth(BattleCloth *pEntry, u16 *pCur, s32 rowBase, s32 scal
 
 
 
-// Swings the trail points of one model list entry, keeps them out of its spheres,
+// Swings the points of one cloth, keeps them out of its spheres,
 // then lights and draws the triangles between them.
 void BattleUpdateAndDrawCloth(BattleCloth *pEntry, SVECTOR *pVec, MATRIX *pMatrix, u_long *pOt, s32 bufferIndex, s32 scale,
                    s16 groundY) {

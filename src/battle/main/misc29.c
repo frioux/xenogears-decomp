@@ -45,7 +45,7 @@ typedef struct {
 } BattleTimerEntry; // Size: 0x1C
 
 // One spawned effect sprite of the block BattleInitScreenShatter fills, the layout of misc28's
-// BattleEffect: its rotation and spin, the 16.16 position the matrix pass measures, the
+// BattleShatterPiece: its rotation and spin, the 16.16 position the matrix pass measures, the
 // two textures it draws (POLY_FT3s of the same tile), and the matrix-transformed
 // velocity ApplyMatrixLV leaves at 0x68.
 typedef struct {
@@ -60,32 +60,32 @@ typedef struct {
     /* 0x10 */ s32 posX; // 16.16 position Square0 measures and ratan2 aims from
     /* 0x14 */ s32 posY;
     /* 0x18 */ s32 posZ;
-    /* 0x1C */ s32 unk1C;
-    /* 0x20 */ s32 unk20;
+    /* 0x1C */ s32 pad1C; // the 4th word of the VECTOR at posX
+    /* 0x20 */ s32 pad20;
     /* 0x24 */ POLY_FT3 polys[2];
     /* 0x64 */ s32 timer; // frames before the record starts to move
     /* 0x68 */ s32 velocity[4];
     /* 0x78 */ s32 gravity;
-} BattleEffectSprite; // Size: 0x7C
+} BattleShatterPiece; // Size: 0x7C
 
 // The effect sprites tile a 320x224 picture with 16x16 squares, two triangles each.
-#define BATTLE_EFFECT_TILE_SIZE 16
-#define BATTLE_EFFECT_ROWS 14
-#define BATTLE_EFFECT_COLS 20
+#define BATTLE_SHATTER_TILE_SIZE 16
+#define BATTLE_SHATTER_ROWS 14
+#define BATTLE_SHATTER_COLS 20
 
 /* The work buffer carved out at battle init: the timer and work list entries the
    task lists hang the block on (misc28's BattleCreateShatterTask removes both again),
-   then the frame counter and effect records of misc28's BattleEffectTable. */
+   then the frame counter and pieces of misc28's BattleScreenShatter. */
 typedef struct {
     /* 0x00000 */ BattleTimerEntry timerEntry; // the entry TimerWorkListRemoveTask takes
     /* 0x0001C */ BattleTimerEntry workEntry;  // the entry WorkListRemoveTask takes
     /* 0x00038 */ s32 frameCount;              // zeroed by BattleInitScreenShatter, raised once per update pass
-    // misc28's BattleEffect records: one per triangle, [upper left or lower right][row][column]
-    /* 0x0003C */ BattleEffectSprite effects[2][BATTLE_EFFECT_ROWS][BATTLE_EFFECT_COLS];
-} BattleWorkBuffer; // Size: 0x10F7C
+    // misc28's BattleShatterPiece records: one per triangle, [upper left or lower right][row][column]
+    /* 0x0003C */ BattleShatterPiece pieces[2][BATTLE_SHATTER_ROWS][BATTLE_SHATTER_COLS];
+} BattleScreenShatter; // Size: 0x10F7C
 
 void BattleAllocScreenShatter(void) {
-    BattleWorkBuffer *pWork = HeapAlloc(sizeof(BattleWorkBuffer), 1);
+    BattleScreenShatter *pWork = HeapAlloc(sizeof(BattleScreenShatter), 1);
 
     pWork->timerEntry.unk4 = pWork;
     pWork->workEntry.unk4 = pWork;
@@ -93,11 +93,11 @@ void BattleAllocScreenShatter(void) {
 }
 extern s32 g_BattleShatterLaunchVelocity[3]; // the offset ApplyMatrixLV rotates, its z jittered per sprite
 
-BattleWorkBuffer *BattleInitScreenShatter(BattleWorkBuffer *pWork) {
+BattleScreenShatter *BattleInitScreenShatter(BattleScreenShatter *pWork) {
     VECTOR squared;
     SVECTOR angles;
     MATRIX matrix;
-    BattleEffectSprite *pSprite;
+    BattleShatterPiece *pSprite;
     POLY_FT3 *pPoly;
     s32 radius;
     s32 row;
@@ -114,19 +114,19 @@ BattleWorkBuffer *BattleInitScreenShatter(BattleWorkBuffer *pWork) {
     pWork->frameCount = 0;
     radius = SquareRoot0(0x9500) << 10;
     for (half = 0; half != 2; half++) {
-        for (row = 0; row != BATTLE_EFFECT_ROWS; row++) {
-            v = row * BATTLE_EFFECT_TILE_SIZE;
-            for (col = 0; col != BATTLE_EFFECT_COLS; col++) {
-                pSprite = &pWork->effects[half][row][col];
+        for (row = 0; row != BATTLE_SHATTER_ROWS; row++) {
+            v = row * BATTLE_SHATTER_TILE_SIZE;
+            for (col = 0; col != BATTLE_SHATTER_COLS; col++) {
+                pSprite = &pWork->pieces[half][row][col];
                 pSprite->rotX = 0;
                 pSprite->rotY = 0;
                 pSprite->rotZ = 0;
                 if (half == 0) {
-                    pSprite->posX = (col * BATTLE_EFFECT_TILE_SIZE - 0x9B) << 5;
+                    pSprite->posX = (col * BATTLE_SHATTER_TILE_SIZE - 0x9B) << 5;
                     pSprite->posY = row * 0x200 - 0xD60;
                     pSprite->posZ = 0x4000;
                 } else {
-                    pSprite->posX = (col * BATTLE_EFFECT_TILE_SIZE - 0x95) << 5;
+                    pSprite->posX = (col * BATTLE_SHATTER_TILE_SIZE - 0x95) << 5;
                     pSprite->posY = row * 0x200 - 0xCA0;
                     pSprite->posZ = 0x4000;
                 }
@@ -148,11 +148,11 @@ BattleWorkBuffer *BattleInitScreenShatter(BattleWorkBuffer *pWork) {
                 pSprite->rotStepY = (rand() & 0xFF) - 0x7F;
                 pSprite->rotStepZ = (rand() & 0x1FF) - 0xFF;
                 for (i = 0; i != 2; i++) {
-                    s32 texX = col * BATTLE_EFFECT_TILE_SIZE;
+                    s32 texX = col * BATTLE_SHATTER_TILE_SIZE;
 
                     u = texX & 0x3F;
-                    uNext = u + BATTLE_EFFECT_TILE_SIZE;
-                    vNext = v + BATTLE_EFFECT_TILE_SIZE;
+                    uNext = u + BATTLE_SHATTER_TILE_SIZE;
+                    vNext = v + BATTLE_SHATTER_TILE_SIZE;
                     pPoly = &pSprite->polys[i];
                     SetPolyFT3(pPoly);
                     SetShadeTex(pPoly, 0);
@@ -183,7 +183,7 @@ extern void func_801E5840(u8 fileIndex);
 
 void BattleRunScreenShatterTransition(void) {
     RECT rect;
-    BattleWorkBuffer *pWork;
+    BattleScreenShatter *pWork;
     u16 *pImage;
     u16 *pPixel;
     s32 minFrames;
@@ -225,7 +225,7 @@ void BattleRunScreenShatterTransition(void) {
     g_BattleStateWork.buffers[1].drawEnv.g0 = 0xFF;
     g_BattleStateWork.buffers[0].drawEnv.b0 = 0xFF;
     g_BattleStateWork.buffers[1].drawEnv.b0 = 0xFF;
-    pWork = ((BattleWorkBuffer *(*)(void))BattleAllocScreenShatter)();
+    pWork = ((BattleScreenShatter *(*)(void))BattleAllocScreenShatter)();
 
     while (minFrames != 0 || loadStep != 5) {
         if (minFrames > 0) {

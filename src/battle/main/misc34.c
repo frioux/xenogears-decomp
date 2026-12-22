@@ -98,7 +98,7 @@ typedef struct {
     /* 0x20 */ s32 animId;
     /* 0x24 */ s32 distance;
     /* 0x28 */ s32 minDistance;
-    /* 0x2C */ void (*pOnDistanceOutOfRange)(SpriteData *);
+    /* 0x2C */ void (*pOnArrive)(SpriteData *);
 } BattleDistanceTask; // Size: 0x30
 STATIC_ASSERT_SIZEOF(BattleDistanceTask, 0x30);
 
@@ -202,19 +202,19 @@ void BattleUpdateDistanceTask(BattleDistanceTask *pTask) {
     dist = BattleSpriteDistanceToTarget(pTask->pSpriteData);
     pTask->distance = dist;
     if (prev < dist || dist < pTask->minDistance) {
-        pSelf->pOnDistanceOutOfRange(pSelf->pSpriteData);
+        pSelf->pOnArrive(pSelf->pSpriteData);
         pSelf->entry.onFreeCallback(pSelf);
     }
 }
 
 void BattleCreateActorDistanceTask(SpriteData *pSpriteData, s32 minDistance,
-                                  void (*pOnDistanceOutOfRange)(SpriteData *)) {
+                                  void (*pOnArrive)(SpriteData *)) {
     BattleDistanceTask *pTask;
 
     pTask = (BattleDistanceTask *)TimerWorkListAllocateTask(
         pSpriteData->field_0x6C, sizeof(BattleDistanceTask) - sizeof(WorkListEntry));
     TimerWorkListSetTaskCallback(pTask, BattleUpdateDistanceTask);
-    pTask->pOnDistanceOutOfRange = pOnDistanceOutOfRange;
+    pTask->pOnArrive = pOnArrive;
     pTask->pSpriteData = pSpriteData;
     pTask->animId = (s8)pSpriteData->flags_0xAC.bytes[3];
     pTask->distance = BattleSpriteDistanceToTarget(pSpriteData);

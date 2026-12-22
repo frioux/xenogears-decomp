@@ -138,7 +138,7 @@ typedef struct {
     /* 0x8C84 */ s32 bufferIndex;            // which buffer: also g_BattlePrimStartIndex
     /* 0x8C88 */ u8 unk8C88[4];
     /* 0x8C8C */ SpriteData *slotSprites[BATTLE_ACTOR_SLOT_COUNT];
-    /* 0x8CB8 */ void *slotEffects[BATTLE_ACTOR_SLOT_COUNT]; // per-slot effect records, each with an on-free callback
+    /* 0x8CB8 */ void *slotTasks[BATTLE_ACTOR_SLOT_COUNT]; // the work-list entry of each slot's sprite task
     /* 0x8CE4 */ u8 unk8CE4[0x40];
     /* 0x8D24 */ BattlePartyBuffer partyBuffers[3]; // one per party slot
     /* 0x8D48 */ u8 unk8D48[0x60];

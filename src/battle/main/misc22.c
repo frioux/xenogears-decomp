@@ -245,15 +245,15 @@ void BattleRenderTrailQuads(BattleTrailQuadPool *pBuffer, MATRIX *pMatrix, s32 s
         pSpr->blue -= pSpr->blueDelta * step;
     }
 }
-s32 BattleSetupSpriteTrail(BattleTrail *pTrail, void *pData, s16 spriteIndex, s32 project3D, s16 count,
-                  u16 divisor, u8 startRed, u8 startGreen, u8 startBlue, u8 endRed, u8 endGreen, u8 endBlue,
+s32 BattleSetupSpriteTrail(BattleTrail *pTrail, void *pPool, s16 spriteIndex, s32 project3D, s16 numFrames,
+                  u16 lifetime, u8 startRed, u8 startGreen, u8 startBlue, u8 endRed, u8 endGreen, u8 endBlue,
                   s16 startVx, s16 startVy, s16 startVz, s16 endVx, s16 endVy, s16 endVz, u16 semiTrans) {
     if (pTrail != 0) {
         pTrail->semiTrans = semiTrans;
         pTrail->age = -1;
         pTrail->spriteIndex = spriteIndex;
         pTrail->project3D = project3D;
-        pTrail->pPool = pData;
+        pTrail->pPool = pPool;
         pTrail->startVx = startVx;
         pTrail->startVy = startVy;
         pTrail->startVz = startVz;
@@ -261,18 +261,18 @@ s32 BattleSetupSpriteTrail(BattleTrail *pTrail, void *pData, s16 spriteIndex, s3
         pTrail->endVy = endVy;
         pTrail->endVz = endVz;
         pTrail->slot = 0;
-        if (count < BATTLE_TWEEN_STEP_MAX) {
-            pTrail->numFrames = count;
+        if (numFrames < BATTLE_TWEEN_STEP_MAX) {
+            pTrail->numFrames = numFrames;
         } else {
             pTrail->numFrames = BATTLE_TWEEN_STEP_MAX;
         }
         pTrail->red = startRed * 64;
         pTrail->green = startGreen * 64;
         pTrail->blue = startBlue * 64;
-        pTrail->redDelta = (pTrail->red - endRed * 64) / (s16)divisor;
-        pTrail->greenDelta = (pTrail->green - endGreen * 64) / (s16)divisor;
-        pTrail->blueDelta = (pTrail->blue - endBlue * 64) / (s16)divisor;
-        pTrail->lifetime = divisor;
+        pTrail->redDelta = (pTrail->red - endRed * 64) / (s16)lifetime;
+        pTrail->greenDelta = (pTrail->green - endGreen * 64) / (s16)lifetime;
+        pTrail->blueDelta = (pTrail->blue - endBlue * 64) / (s16)lifetime;
+        pTrail->lifetime = lifetime;
         pTrail->pQuad = 0;
         return 0;
     }

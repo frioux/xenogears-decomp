@@ -46,13 +46,13 @@ typedef struct {
 
 /* The work buffer carved out at battle init: the timer and work list entries the
    task lists hang the block on (misc28's BattleCreateShatterTask removes both again),
-   then the frame counter and effect records of misc28's BattleEffectTable. */
+   then the frame counter and pieces of misc28's BattleScreenShatter. */
 typedef struct {
     /* 0x00000 */ BattleTimerEntry timerEntry; // the entry TimerWorkListRemoveTask takes
     /* 0x0001C */ BattleTimerEntry workEntry;  // the entry WorkListRemoveTask takes
     /* 0x00038 */ s32 frameCount;              // zeroed by BattleInitScreenShatter, raised once per update pass
-    /* 0x0003C */ u8 effectRecords[0x10F40];   // misc28's BattleEffect records, 0x7C bytes each
-} BattleWorkBuffer; // Size: 0x10F7C
+    /* 0x0003C */ u8 pieces[0x10F40];   // misc28's BattleShatterPiece records, 0x7C bytes each
+} BattleScreenShatter; // Size: 0x10F7C
 
 void BattleClearFlagD2FDC(void) {
     D_800D2FDC = 0;

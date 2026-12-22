@@ -15,7 +15,7 @@
 // more than the two packets take.
 #define BATTLE_FADE_QUAD_WORK_SIZE 80
 // BattleModelFrame.flags: the part scales of this frame are already applied.
-#define BATTLE_MODEL_FLAG_PARTS_SCALED 0x8000
+#define BATTLE_MODEL_FLAG_VERTICES_SCALED 0x8000
 
 // WorkListEntry of include/system/animation.h; an overlay unit cannot include
 // that header (it holds tentative definitions of main-exe globals), so the
@@ -34,13 +34,13 @@ typedef struct WorkListEntry {
 // self-relative (offset, count) pairs into the same allocation, then the flags
 // word that records whether the part scales are already applied.
 typedef struct {
-    /* 0x00 */ s32 partsOffset; // byte offset of the part array, from here
+    /* 0x00 */ s32 vertexOffset; // byte offset of the vertex array, from here
     /* 0x04 */ s32 partCount;
     /* 0x08 */ s32 normalsOffset; // byte offset of the part normal table, from here
     /* 0x0C */ u32 unkC;
     /* 0x10 */ s32 primsOffset; // byte offset of the primitive packet array
     /* 0x14 */ s32 primCount;
-    /* 0x18 */ u32 flags; // BATTLE_MODEL_FLAG_PARTS_SCALED once the scales are applied
+    /* 0x18 */ u32 flags; // BATTLE_MODEL_FLAG_VERTICES_SCALED once the scales are applied
 } BattleModelFrame; // Size: 0x1C
 
 // A three-component offset as the timed shake task keeps it: signed, because the
@@ -87,7 +87,7 @@ typedef struct {
     /* 0x4B */ u8 pad4B[0x5];
 } BattleScreenFadeTask; // Size: 0x50
 
-// The battle image task: a timer entry (0x00) that eases a value and a draw
+// The colour tint fade: a timer entry (0x00) that eases a value and a draw
 // entry (0x1C) that re-applies the resulting colour tint when it moves.
 typedef struct {
     /* 0x00 */ WorkListEntry timerEntry;
@@ -102,12 +102,12 @@ typedef struct {
     /* 0x4A */ s16 r;
     /* 0x4C */ s16 g;
     /* 0x4E */ s16 b;
-} BattleImageTask; // Size: 0x50
+} BattleColorTintFadeTask; // Size: 0x50
 
 extern BattleScreenFadeTask *g_BattleScreenFadeTask;
 extern BattleShakeTask *g_BattleShakeTask;
 extern u8 g_BattleUseOwnedScreenFade;
-extern BattleImageTask *g_BattleImageTask; // the image task, while one is running
+extern BattleColorTintFadeTask *g_BattleColorTintFadeTask; // the fade, while one is running
 // the two statically allocated fades: one the overlay owns, one shared
 extern BattleScreenFadeTask g_BattleOwnedScreenFadeTask;
 extern BattleScreenFadeTask g_BattleStaticScreenFadeTask;
@@ -129,10 +129,10 @@ extern void BattleStepShakeTask(BattleShakeTask *pTask);
 extern void BattleStartScreenFade(s32 frames, s32 abr, u8 r, u8 g, u8 b);
 extern void BattleSetColorTint(s32, s32, s32, s32, s32, s32);
 extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
-extern BattleImageTask *WorkListsAddTasks(s32 allocSize, void *pData, void *pTimerCallback,
+extern BattleColorTintFadeTask *WorkListsAddTasks(s32 allocSize, void *pData, void *pTimerCallback,
                                           void *pDrawCallback, void *pFreeCallback);
 extern void BattleStepColorTintFade(void *pArg);
-extern void BattleFreeColorTintFade(BattleImageTask *pTask);
+extern void BattleFreeColorTintFade(BattleColorTintFadeTask *pTask);
 extern void BattleApplyColorTintFade(WorkListEntry *pEntry);
 extern void BattleInitColorTintTable(void);
 // VRAM positions of the three actor-slot spawn areas.
@@ -266,8 +266,8 @@ void BattleAdvancePrimitiveCursor(void) {
 #define BATTLE_PRIM_TEXTURED 0x004
 #define BATTLE_PRIM_QUAD 0x008
 #define BATTLE_PRIM_GOURAUD 0x010
-#define BATTLE_PRIM_UNLIT 0x100
-#define BATTLE_PRIM_UNLIT_RGB 0x80 // the colour an unlit record's vertices take
+#define BATTLE_PRIM_NO_COLORS 0x100
+#define BATTLE_PRIM_NO_COLORS_RGB 0x80 // the colour the vertices of a record without colours take
 #define BATTLE_TPAGE_ABR_MASK 0xFF9F // clears the semi-transparency bits of a tpage
 
 // Expands a model frame's saved primitives into the GPU packets the frame is
@@ -300,7 +300,7 @@ void BattleExpandModelPrims(BattleModelFrame *pFrame, u8 *pDst, s32 mode, u8 sha
         kind |= ((pSrc->flags ^ 1) & 1) << 8; // no colours: the unlit kind
         switch (kind) {
         case BATTLE_PRIM_GOURAUD:
-        case BATTLE_PRIM_GOURAUD | BATTLE_PRIM_UNLIT: {
+        case BATTLE_PRIM_GOURAUD | BATTLE_PRIM_NO_COLORS: {
             POLY_G3 *pPoly = (POLY_G3 *)pDst;
 
             pPoly->r0 = pSrc->entries[0].color.r;
@@ -315,7 +315,7 @@ void BattleExpandModelPrims(BattleModelFrame *pFrame, u8 *pDst, s32 mode, u8 sha
             break;
         }
         case BATTLE_PRIM_GOURAUD | BATTLE_PRIM_QUAD:
-        case BATTLE_PRIM_GOURAUD | BATTLE_PRIM_QUAD | BATTLE_PRIM_UNLIT: {
+        case BATTLE_PRIM_GOURAUD | BATTLE_PRIM_QUAD | BATTLE_PRIM_NO_COLORS: {
             POLY_G4 *pPoly = (POLY_G4 *)pDst;
 
             pPoly->r0 = pSrc->entries[0].color.r;
@@ -334,8 +334,8 @@ void BattleExpandModelPrims(BattleModelFrame *pFrame, u8 *pDst, s32 mode, u8 sha
         }
         case 0:
         case BATTLE_PRIM_QUAD:
-        case BATTLE_PRIM_UNLIT:
-        case BATTLE_PRIM_QUAD | BATTLE_PRIM_UNLIT: {
+        case BATTLE_PRIM_NO_COLORS:
+        case BATTLE_PRIM_QUAD | BATTLE_PRIM_NO_COLORS: {
             POLY_F3 *pPoly = (POLY_F3 *)pDst;
 
             pPoly->r0 = pSrc->entries[0].color.r;
@@ -343,15 +343,15 @@ void BattleExpandModelPrims(BattleModelFrame *pFrame, u8 *pDst, s32 mode, u8 sha
             pPoly->b0 = pSrc->entries[0].color.b;
             break;
         }
-        case BATTLE_PRIM_TEXTURED | BATTLE_PRIM_UNLIT: {
+        case BATTLE_PRIM_TEXTURED | BATTLE_PRIM_NO_COLORS: {
             POLY_FT3 *pPoly = (POLY_FT3 *)pDst;
 
             if (mode != 0) {
                 pSrc->entries[1].tex.clut = (pSrc->entries[1].tex.clut & BATTLE_TPAGE_ABR_MASK) | abr;
             }
-            pPoly->r0 = BATTLE_PRIM_UNLIT_RGB;
-            pPoly->g0 = BATTLE_PRIM_UNLIT_RGB;
-            pPoly->b0 = BATTLE_PRIM_UNLIT_RGB;
+            pPoly->r0 = BATTLE_PRIM_NO_COLORS_RGB;
+            pPoly->g0 = BATTLE_PRIM_NO_COLORS_RGB;
+            pPoly->b0 = BATTLE_PRIM_NO_COLORS_RGB;
             pPoly->tpage = pSrc->entries[1].tex.clut;
             pPoly->clut = pSrc->entries[0].tex.clut;
             pPoly->u0 = pSrc->entries[0].tex.u;
@@ -381,21 +381,21 @@ void BattleExpandModelPrims(BattleModelFrame *pFrame, u8 *pDst, s32 mode, u8 sha
             pPoly->v2 = pSrc->entries[2].tex.v;
             break;
         }
-        case BATTLE_PRIM_TEXTURED | BATTLE_PRIM_GOURAUD | BATTLE_PRIM_UNLIT: {
+        case BATTLE_PRIM_TEXTURED | BATTLE_PRIM_GOURAUD | BATTLE_PRIM_NO_COLORS: {
             POLY_GT3 *pPoly = (POLY_GT3 *)pDst;
 
             if (mode != 0) {
                 pSrc->entries[1].tex.clut = (pSrc->entries[1].tex.clut & BATTLE_TPAGE_ABR_MASK) | abr;
             }
-            pPoly->r0 = BATTLE_PRIM_UNLIT_RGB;
-            pPoly->g0 = BATTLE_PRIM_UNLIT_RGB;
-            pPoly->b0 = BATTLE_PRIM_UNLIT_RGB;
-            pPoly->r1 = BATTLE_PRIM_UNLIT_RGB;
-            pPoly->g1 = BATTLE_PRIM_UNLIT_RGB;
-            pPoly->b1 = BATTLE_PRIM_UNLIT_RGB;
-            pPoly->r2 = BATTLE_PRIM_UNLIT_RGB;
-            pPoly->g2 = BATTLE_PRIM_UNLIT_RGB;
-            pPoly->b2 = BATTLE_PRIM_UNLIT_RGB;
+            pPoly->r0 = BATTLE_PRIM_NO_COLORS_RGB;
+            pPoly->g0 = BATTLE_PRIM_NO_COLORS_RGB;
+            pPoly->b0 = BATTLE_PRIM_NO_COLORS_RGB;
+            pPoly->r1 = BATTLE_PRIM_NO_COLORS_RGB;
+            pPoly->g1 = BATTLE_PRIM_NO_COLORS_RGB;
+            pPoly->b1 = BATTLE_PRIM_NO_COLORS_RGB;
+            pPoly->r2 = BATTLE_PRIM_NO_COLORS_RGB;
+            pPoly->g2 = BATTLE_PRIM_NO_COLORS_RGB;
+            pPoly->b2 = BATTLE_PRIM_NO_COLORS_RGB;
             pPoly->tpage = pSrc->entries[1].tex.clut;
             pPoly->clut = pSrc->entries[0].tex.clut;
             pPoly->u0 = pSrc->entries[0].tex.u;
@@ -431,15 +431,15 @@ void BattleExpandModelPrims(BattleModelFrame *pFrame, u8 *pDst, s32 mode, u8 sha
             pPoly->v2 = pSrc->entries[2].tex.v;
             break;
         }
-        case BATTLE_PRIM_TEXTURED | BATTLE_PRIM_QUAD | BATTLE_PRIM_UNLIT: {
+        case BATTLE_PRIM_TEXTURED | BATTLE_PRIM_QUAD | BATTLE_PRIM_NO_COLORS: {
             POLY_FT4 *pPoly = (POLY_FT4 *)pDst;
 
             if (mode != 0) {
                 pSrc->entries[1].tex.clut = (pSrc->entries[1].tex.clut & BATTLE_TPAGE_ABR_MASK) | abr;
             }
-            pPoly->r0 = BATTLE_PRIM_UNLIT_RGB;
-            pPoly->g0 = BATTLE_PRIM_UNLIT_RGB;
-            pPoly->b0 = BATTLE_PRIM_UNLIT_RGB;
+            pPoly->r0 = BATTLE_PRIM_NO_COLORS_RGB;
+            pPoly->g0 = BATTLE_PRIM_NO_COLORS_RGB;
+            pPoly->b0 = BATTLE_PRIM_NO_COLORS_RGB;
             pPoly->tpage = pSrc->entries[1].tex.clut;
             pPoly->clut = pSrc->entries[0].tex.clut;
             pPoly->u0 = pSrc->entries[0].tex.u;
@@ -473,24 +473,24 @@ void BattleExpandModelPrims(BattleModelFrame *pFrame, u8 *pDst, s32 mode, u8 sha
             pPoly->v3 = pSrc->entries[3].tex.v;
             break;
         }
-        case BATTLE_PRIM_TEXTURED | BATTLE_PRIM_QUAD | BATTLE_PRIM_GOURAUD | BATTLE_PRIM_UNLIT: {
+        case BATTLE_PRIM_TEXTURED | BATTLE_PRIM_QUAD | BATTLE_PRIM_GOURAUD | BATTLE_PRIM_NO_COLORS: {
             POLY_GT4 *pPoly = (POLY_GT4 *)pDst;
 
             if (mode != 0) {
                 pSrc->entries[1].tex.clut = (pSrc->entries[1].tex.clut & BATTLE_TPAGE_ABR_MASK) | abr;
             }
-            pPoly->r0 = BATTLE_PRIM_UNLIT_RGB;
-            pPoly->g0 = BATTLE_PRIM_UNLIT_RGB;
-            pPoly->b0 = BATTLE_PRIM_UNLIT_RGB;
-            pPoly->r1 = BATTLE_PRIM_UNLIT_RGB;
-            pPoly->g1 = BATTLE_PRIM_UNLIT_RGB;
-            pPoly->b1 = BATTLE_PRIM_UNLIT_RGB;
-            pPoly->r2 = BATTLE_PRIM_UNLIT_RGB;
-            pPoly->g2 = BATTLE_PRIM_UNLIT_RGB;
-            pPoly->b2 = BATTLE_PRIM_UNLIT_RGB;
-            pPoly->r3 = BATTLE_PRIM_UNLIT_RGB;
-            pPoly->g3 = BATTLE_PRIM_UNLIT_RGB;
-            pPoly->b3 = BATTLE_PRIM_UNLIT_RGB;
+            pPoly->r0 = BATTLE_PRIM_NO_COLORS_RGB;
+            pPoly->g0 = BATTLE_PRIM_NO_COLORS_RGB;
+            pPoly->b0 = BATTLE_PRIM_NO_COLORS_RGB;
+            pPoly->r1 = BATTLE_PRIM_NO_COLORS_RGB;
+            pPoly->g1 = BATTLE_PRIM_NO_COLORS_RGB;
+            pPoly->b1 = BATTLE_PRIM_NO_COLORS_RGB;
+            pPoly->r2 = BATTLE_PRIM_NO_COLORS_RGB;
+            pPoly->g2 = BATTLE_PRIM_NO_COLORS_RGB;
+            pPoly->b2 = BATTLE_PRIM_NO_COLORS_RGB;
+            pPoly->r3 = BATTLE_PRIM_NO_COLORS_RGB;
+            pPoly->g3 = BATTLE_PRIM_NO_COLORS_RGB;
+            pPoly->b3 = BATTLE_PRIM_NO_COLORS_RGB;
             pPoly->tpage = pSrc->entries[1].tex.clut;
             pPoly->clut = pSrc->entries[0].tex.clut;
             pPoly->u0 = pSrc->entries[0].tex.u;
@@ -544,11 +544,11 @@ void BattleModelScaleVertices(BattleModelFrame *pFrame, s32 shift) {
     s32 n;
     s32 i;
 
-    if (pFrame->flags & BATTLE_MODEL_FLAG_PARTS_SCALED) {
+    if (pFrame->flags & BATTLE_MODEL_FLAG_VERTICES_SCALED) {
         return;
     }
-    pFrame->flags |= BATTLE_MODEL_FLAG_PARTS_SCALED;
-    pPart = (SVECTOR *)(pFrame->partsOffset + (u32)pFrame);
+    pFrame->flags |= BATTLE_MODEL_FLAG_VERTICES_SCALED;
+    pPart = (SVECTOR *)(pFrame->vertexOffset + (u32)pFrame);
     n = pFrame->partCount;
     for (i = 0; i != n; i++) {
         pPart[i].vx <<= shift;
@@ -621,7 +621,7 @@ void BattleDrawModelPrims(BattleModelFrame *pFrame, u8 *pDst, u_long *pOT, s32 f
     }
     pPacket = pDst;
     pRec = (BattleModelMeshPrim *)((u32)pFrame->primsOffset + (u32)pFrame);
-    pPart = (SVECTOR *)((u32)pFrame->partsOffset + (u32)pFrame);
+    pPart = (SVECTOR *)((u32)pFrame->vertexOffset + (u32)pFrame);
     count = pFrame->primCount;
     pNormals = (SVECTOR *)((u32)pFrame->normalsOffset + (u32)pFrame);
     for (i = 0; i != count; i++) {
@@ -672,7 +672,7 @@ void BattleDrawModelPrims(BattleModelFrame *pFrame, u8 *pDst, u_long *pOT, s32 f
             pV2 = BATTLE_MESH_VERTEX(pPart, 16);
             pV3 = BATTLE_MESH_VERTEX(pPart, 17);
             break;
-        case BATTLE_PRIM_UNLIT: {
+        case BATTLE_PRIM_NO_COLORS: {
             u8 code;
 
             pV0 = BATTLE_MESH_VERTEX(pNormals, 0);
@@ -684,12 +684,12 @@ void BattleDrawModelPrims(BattleModelFrame *pFrame, u8 *pDst, u_long *pOT, s32 f
             pV2 = BATTLE_MESH_VERTEX(pPart, 3);
             break;
         }
-        case BATTLE_PRIM_UNLIT | BATTLE_PRIM_GOURAUD:
+        case BATTLE_PRIM_NO_COLORS | BATTLE_PRIM_GOURAUD:
             pV0 = BATTLE_MESH_VERTEX(pPart, 4);
             pV1 = BATTLE_MESH_VERTEX(pPart, 7);
             pV2 = BATTLE_MESH_VERTEX(pPart, 9);
             break;
-        case BATTLE_PRIM_UNLIT | BATTLE_PRIM_QUAD: {
+        case BATTLE_PRIM_NO_COLORS | BATTLE_PRIM_QUAD: {
             u8 code;
 
             pV0 = BATTLE_MESH_VERTEX(pNormals, 0);
@@ -702,7 +702,7 @@ void BattleDrawModelPrims(BattleModelFrame *pFrame, u8 *pDst, u_long *pOT, s32 f
             pV3 = BATTLE_MESH_VERTEX(pPart, 4);
             break;
         }
-        case BATTLE_PRIM_UNLIT | BATTLE_PRIM_TEXTURED: {
+        case BATTLE_PRIM_NO_COLORS | BATTLE_PRIM_TEXTURED: {
             u8 code;
 
             pV0 = BATTLE_MESH_VERTEX(pNormals, 4);
@@ -714,7 +714,7 @@ void BattleDrawModelPrims(BattleModelFrame *pFrame, u8 *pDst, u_long *pOT, s32 f
             pV2 = BATTLE_MESH_VERTEX(pPart, 7);
             break;
         }
-        case BATTLE_PRIM_UNLIT | BATTLE_PRIM_TEXTURED | BATTLE_PRIM_GOURAUD: {
+        case BATTLE_PRIM_NO_COLORS | BATTLE_PRIM_TEXTURED | BATTLE_PRIM_GOURAUD: {
             u8 code;
 
             pV0 = BATTLE_MESH_VERTEX(pNormals, 4);
@@ -729,19 +729,19 @@ void BattleDrawModelPrims(BattleModelFrame *pFrame, u8 *pDst, u_long *pOT, s32 f
             pV2 = BATTLE_MESH_VERTEX(pPart, 9);
             break;
         }
-        case BATTLE_PRIM_UNLIT | BATTLE_PRIM_TEXTURED | BATTLE_PRIM_QUAD:
+        case BATTLE_PRIM_NO_COLORS | BATTLE_PRIM_TEXTURED | BATTLE_PRIM_QUAD:
             pV0 = BATTLE_MESH_VERTEX(pPart, 7);
             pV1 = BATTLE_MESH_VERTEX(pPart, 8);
             pV2 = BATTLE_MESH_VERTEX(pPart, 9);
             pV3 = BATTLE_MESH_VERTEX(pPart, 10);
             break;
-        case BATTLE_PRIM_UNLIT | BATTLE_PRIM_GOURAUD | BATTLE_PRIM_QUAD:
+        case BATTLE_PRIM_NO_COLORS | BATTLE_PRIM_GOURAUD | BATTLE_PRIM_QUAD:
             pV0 = BATTLE_MESH_VERTEX(pPart, 7);
             pV1 = BATTLE_MESH_VERTEX(pPart, 9);
             pV2 = BATTLE_MESH_VERTEX(pPart, 11);
             pV3 = BATTLE_MESH_VERTEX(pPart, 13);
             break;
-        case BATTLE_PRIM_UNLIT | BATTLE_PRIM_GOURAUD | BATTLE_PRIM_QUAD | BATTLE_PRIM_TEXTURED:
+        case BATTLE_PRIM_NO_COLORS | BATTLE_PRIM_GOURAUD | BATTLE_PRIM_QUAD | BATTLE_PRIM_TEXTURED:
             pV0 = BATTLE_MESH_VERTEX(pPart, 7);
             pV1 = BATTLE_MESH_VERTEX(pPart, 9);
             pV2 = BATTLE_MESH_VERTEX(pPart, 11);
@@ -1058,13 +1058,13 @@ void BattleShadeModelPrims(BattleModelFrame *pFrame, u8 *pDst, u8 *pDstCopy, s32
             pCopy->b0 = pPoly->b0;
             break;
         }
-        case BATTLE_PRIM_TEXTURED | BATTLE_PRIM_UNLIT: {
+        case BATTLE_PRIM_TEXTURED | BATTLE_PRIM_NO_COLORS: {
             POLY_FT3 *pPoly = (POLY_FT3 *)pDst;
             POLY_FT3 *pCopy = (POLY_FT3 *)pDstCopy;
 
-            pPoly->r0 = SpriteColorAddClamp(BATTLE_PRIM_UNLIT_RGB, addR);
-            pPoly->g0 = SpriteColorAddClamp(BATTLE_PRIM_UNLIT_RGB, addG);
-            pPoly->b0 = SpriteColorAddClamp(BATTLE_PRIM_UNLIT_RGB, addB);
+            pPoly->r0 = SpriteColorAddClamp(BATTLE_PRIM_NO_COLORS_RGB, addR);
+            pPoly->g0 = SpriteColorAddClamp(BATTLE_PRIM_NO_COLORS_RGB, addG);
+            pPoly->b0 = SpriteColorAddClamp(BATTLE_PRIM_NO_COLORS_RGB, addB);
             pCopy->r0 = pPoly->r0;
             pCopy->g0 = pPoly->g0;
             pCopy->b0 = pPoly->b0;
@@ -1082,19 +1082,19 @@ void BattleShadeModelPrims(BattleModelFrame *pFrame, u8 *pDst, u8 *pDstCopy, s32
             pCopy->b0 = pPoly->b0;
             break;
         }
-        case BATTLE_PRIM_TEXTURED | BATTLE_PRIM_GOURAUD | BATTLE_PRIM_UNLIT: {
+        case BATTLE_PRIM_TEXTURED | BATTLE_PRIM_GOURAUD | BATTLE_PRIM_NO_COLORS: {
             POLY_GT3 *pPoly = (POLY_GT3 *)pDst;
             POLY_GT3 *pCopy = (POLY_GT3 *)pDstCopy;
 
-            pPoly->r0 = SpriteColorAddClamp(BATTLE_PRIM_UNLIT_RGB, addR);
-            pPoly->g0 = SpriteColorAddClamp(BATTLE_PRIM_UNLIT_RGB, addG);
-            pPoly->b0 = SpriteColorAddClamp(BATTLE_PRIM_UNLIT_RGB, addB);
-            pPoly->r1 = SpriteColorAddClamp(BATTLE_PRIM_UNLIT_RGB, addR);
-            pPoly->g1 = SpriteColorAddClamp(BATTLE_PRIM_UNLIT_RGB, addG);
-            pPoly->b1 = SpriteColorAddClamp(BATTLE_PRIM_UNLIT_RGB, addB);
-            pPoly->r2 = SpriteColorAddClamp(BATTLE_PRIM_UNLIT_RGB, addR);
-            pPoly->g2 = SpriteColorAddClamp(BATTLE_PRIM_UNLIT_RGB, addG);
-            pPoly->b2 = SpriteColorAddClamp(BATTLE_PRIM_UNLIT_RGB, addB);
+            pPoly->r0 = SpriteColorAddClamp(BATTLE_PRIM_NO_COLORS_RGB, addR);
+            pPoly->g0 = SpriteColorAddClamp(BATTLE_PRIM_NO_COLORS_RGB, addG);
+            pPoly->b0 = SpriteColorAddClamp(BATTLE_PRIM_NO_COLORS_RGB, addB);
+            pPoly->r1 = SpriteColorAddClamp(BATTLE_PRIM_NO_COLORS_RGB, addR);
+            pPoly->g1 = SpriteColorAddClamp(BATTLE_PRIM_NO_COLORS_RGB, addG);
+            pPoly->b1 = SpriteColorAddClamp(BATTLE_PRIM_NO_COLORS_RGB, addB);
+            pPoly->r2 = SpriteColorAddClamp(BATTLE_PRIM_NO_COLORS_RGB, addR);
+            pPoly->g2 = SpriteColorAddClamp(BATTLE_PRIM_NO_COLORS_RGB, addG);
+            pPoly->b2 = SpriteColorAddClamp(BATTLE_PRIM_NO_COLORS_RGB, addB);
             pCopy->r0 = pPoly->r0;
             pCopy->g0 = pPoly->g0;
             pCopy->b0 = pPoly->b0;
@@ -1130,13 +1130,13 @@ void BattleShadeModelPrims(BattleModelFrame *pFrame, u8 *pDst, u8 *pDstCopy, s32
             pCopy->b2 = pPoly->b2;
             break;
         }
-        case BATTLE_PRIM_TEXTURED | BATTLE_PRIM_QUAD | BATTLE_PRIM_UNLIT: {
+        case BATTLE_PRIM_TEXTURED | BATTLE_PRIM_QUAD | BATTLE_PRIM_NO_COLORS: {
             POLY_FT4 *pPoly = (POLY_FT4 *)pDst;
             POLY_FT4 *pCopy = (POLY_FT4 *)pDstCopy;
 
-            pPoly->r0 = SpriteColorAddClamp(BATTLE_PRIM_UNLIT_RGB, addR);
-            pPoly->g0 = SpriteColorAddClamp(BATTLE_PRIM_UNLIT_RGB, addG);
-            pPoly->b0 = SpriteColorAddClamp(BATTLE_PRIM_UNLIT_RGB, addB);
+            pPoly->r0 = SpriteColorAddClamp(BATTLE_PRIM_NO_COLORS_RGB, addR);
+            pPoly->g0 = SpriteColorAddClamp(BATTLE_PRIM_NO_COLORS_RGB, addG);
+            pPoly->b0 = SpriteColorAddClamp(BATTLE_PRIM_NO_COLORS_RGB, addB);
             pCopy->r0 = pPoly->r0;
             pCopy->g0 = pPoly->g0;
             pCopy->b0 = pPoly->b0;
@@ -1154,22 +1154,22 @@ void BattleShadeModelPrims(BattleModelFrame *pFrame, u8 *pDst, u8 *pDstCopy, s32
             pCopy->b0 = pPoly->b0;
             break;
         }
-        case BATTLE_PRIM_TEXTURED | BATTLE_PRIM_QUAD | BATTLE_PRIM_GOURAUD | BATTLE_PRIM_UNLIT: {
+        case BATTLE_PRIM_TEXTURED | BATTLE_PRIM_QUAD | BATTLE_PRIM_GOURAUD | BATTLE_PRIM_NO_COLORS: {
             POLY_GT4 *pPoly = (POLY_GT4 *)pDst;
             POLY_GT4 *pCopy = (POLY_GT4 *)pDstCopy;
 
-            pPoly->r0 = SpriteColorAddClamp(BATTLE_PRIM_UNLIT_RGB, addR);
-            pPoly->g0 = SpriteColorAddClamp(BATTLE_PRIM_UNLIT_RGB, addG);
-            pPoly->b0 = SpriteColorAddClamp(BATTLE_PRIM_UNLIT_RGB, addB);
-            pPoly->r1 = SpriteColorAddClamp(BATTLE_PRIM_UNLIT_RGB, addR);
-            pPoly->g1 = SpriteColorAddClamp(BATTLE_PRIM_UNLIT_RGB, addG);
-            pPoly->b1 = SpriteColorAddClamp(BATTLE_PRIM_UNLIT_RGB, addB);
-            pPoly->r2 = SpriteColorAddClamp(BATTLE_PRIM_UNLIT_RGB, addR);
-            pPoly->g2 = SpriteColorAddClamp(BATTLE_PRIM_UNLIT_RGB, addG);
-            pPoly->b2 = SpriteColorAddClamp(BATTLE_PRIM_UNLIT_RGB, addB);
-            pPoly->r3 = SpriteColorAddClamp(BATTLE_PRIM_UNLIT_RGB, addR);
-            pPoly->g3 = SpriteColorAddClamp(BATTLE_PRIM_UNLIT_RGB, addG);
-            pPoly->b3 = SpriteColorAddClamp(BATTLE_PRIM_UNLIT_RGB, addB);
+            pPoly->r0 = SpriteColorAddClamp(BATTLE_PRIM_NO_COLORS_RGB, addR);
+            pPoly->g0 = SpriteColorAddClamp(BATTLE_PRIM_NO_COLORS_RGB, addG);
+            pPoly->b0 = SpriteColorAddClamp(BATTLE_PRIM_NO_COLORS_RGB, addB);
+            pPoly->r1 = SpriteColorAddClamp(BATTLE_PRIM_NO_COLORS_RGB, addR);
+            pPoly->g1 = SpriteColorAddClamp(BATTLE_PRIM_NO_COLORS_RGB, addG);
+            pPoly->b1 = SpriteColorAddClamp(BATTLE_PRIM_NO_COLORS_RGB, addB);
+            pPoly->r2 = SpriteColorAddClamp(BATTLE_PRIM_NO_COLORS_RGB, addR);
+            pPoly->g2 = SpriteColorAddClamp(BATTLE_PRIM_NO_COLORS_RGB, addG);
+            pPoly->b2 = SpriteColorAddClamp(BATTLE_PRIM_NO_COLORS_RGB, addB);
+            pPoly->r3 = SpriteColorAddClamp(BATTLE_PRIM_NO_COLORS_RGB, addR);
+            pPoly->g3 = SpriteColorAddClamp(BATTLE_PRIM_NO_COLORS_RGB, addG);
+            pPoly->b3 = SpriteColorAddClamp(BATTLE_PRIM_NO_COLORS_RGB, addB);
             pCopy->r0 = pPoly->r0;
             pCopy->g0 = pPoly->g0;
             pCopy->b0 = pPoly->b0;
@@ -1460,7 +1460,7 @@ s32 BattleGetScreenFadeAbr(void) {
 }
 
 void BattleStepColorTintFade(void *pArg) {
-    BattleImageTask *pTask = pArg;
+    BattleColorTintFadeTask *pTask = pArg;
     void (*pOnFree)(void *);
     s32 timer;
     s32 remaining;
@@ -1486,18 +1486,18 @@ void BattleStepColorTintFade(void *pArg) {
         pOnFree(pTask);
     }
 }
-void BattleFreeColorTintFade(BattleImageTask *pTask) {
+void BattleFreeColorTintFade(BattleColorTintFadeTask *pTask) {
     WorkListRemoveTask(&pTask->drawEntry);
     TimerWorkListRemoveTask(&pTask->timerEntry);
     HeapFree(pTask);
-    g_BattleImageTask = 0;
+    g_BattleColorTintFadeTask = 0;
     BattleFreeColorTint();
 }
 
 // Re-applies the colour tint the image task eases whenever its value has moved
 // since the last application.
 void BattleApplyColorTintFade(WorkListEntry *pEntry) {
-    BattleImageTask *pTask = pEntry->unk4;
+    BattleColorTintFadeTask *pTask = pEntry->unk4;
 
     if (pTask->applied != pTask->current) {
         pTask->applied = pTask->current;
@@ -1510,13 +1510,13 @@ void BattleApplyColorTintFade(WorkListEntry *pEntry) {
 // Starts the image task's ease toward `end` over length frames, creating the task
 // (and the colour tint table it applies) if none is running.
 void BattleStartColorTintFade(s32 end, s32 length, s32 blendMode, s16 r, s16 g, s16 b) {
-    BattleImageTask *pTask;
+    BattleColorTintFadeTask *pTask;
     u8 *pBlock;
 
-    if (g_BattleImageTask == NULL) {
-        pTask = WorkListsAddTasks(sizeof(BattleImageTask), NULL, BattleStepColorTintFade,
+    if (g_BattleColorTintFadeTask == NULL) {
+        pTask = WorkListsAddTasks(sizeof(BattleColorTintFadeTask), NULL, BattleStepColorTintFade,
                                   BattleApplyColorTintFade, BattleFreeColorTintFade);
-        g_BattleImageTask = pTask;
+        g_BattleColorTintFadeTask = pTask;
         pBlock = HeapAlloc(0x1000, 1);
         SetTempStack(pBlock + 0xC00);
         BattleInitColorTintTable();
@@ -1526,7 +1526,7 @@ void BattleStartColorTintFade(s32 end, s32 length, s32 blendMode, s16 r, s16 g, 
         pTask->applied = 0;
         pTask->current = 0;
     } else {
-        pTask = g_BattleImageTask;
+        pTask = g_BattleColorTintFadeTask;
         pTask->start = pTask->current;
     }
     pTask->end = end;

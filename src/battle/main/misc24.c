@@ -178,7 +178,7 @@ u8 BattleGetQueuedCommandCode(s32 row) {
     }
     return code;
 }
-s16 (*BattleGetAngleOffsetFunction(s32 interpolation))(s16 angle, s16 divisor, s16 base) {
+s16 (*BattleGetInterpolationFunc(s32 interpolation))(s16 angle, s16 divisor, s16 base) {
     switch (interpolation) {
     case 1:
         return BattleInterpolateRise;
@@ -905,7 +905,7 @@ resume:
                 param = *pScript++;
                 low2 = (u8)param;
                 high2 = param >> 8;
-                pInterpolate = BattleGetAngleOffsetFunction(high2);
+                pInterpolate = BattleGetInterpolationFunc(high2);
                 x0 = *pScript++;
                 y0 = *pScript++;
                 color0 = *pScript++;
@@ -2344,7 +2344,7 @@ void BattleRunActorStepScript(BattleActor *pActor, u8 *pPool, u8 *quadIndex) {
                     if ((pCommand->texture.mode & 0x7F) >= 4) {
                         pRows = g_BattleColorMatrix;
                     }
-                    pInterpolate = BattleGetAngleOffsetFunction(pCommand->texture.interpolation);
+                    pInterpolate = BattleGetInterpolationFunc(pCommand->texture.interpolation);
                     x0 = pCommand->texture.x0;
                     y0 = pCommand->texture.y0;
                     x1 = pCommand->texture.x1;

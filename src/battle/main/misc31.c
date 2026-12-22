@@ -11,16 +11,16 @@
 
 // The screen radius the slot projection keeps the group inside: under it the frame uses
 // the projection's own distance, over it the distance is scaled by radius / this.
-#define BATTLE_ANIM_RADIUS_MAX 120
+#define BATTLE_CAMERA_FIT_RADIUS 120
 
 
 // The 0x20-byte timer work-list task BattleQueueActorSlotLoad and BattleStartActorSlotLoad
-// queue (TimerWorkListAllocateTask payload 4): a work-list entry followed by the
-// 4-byte payload they carry - a pointer for one, an archive index for the other.
+// queue (TimerWorkListAllocateTask slot 4): a work-list entry followed by the
+// 4-byte slot they carry - a pointer for one, an archive index for the other.
 typedef struct {
     /* 0x00 */ WorkListEntry entry;
-    /* 0x1C */ u32 payload;
-} BattleAnimWorkTask; // Size: 0x20
+    /* 0x1C */ u32 slot;
+} BattleSlotLoadTask; // Size: 0x20
 
 // The sprite colour pulse task (g_BattleSpriteColorTask): the work-list entry, the
 // sprite it tints, and the angle it steps each frame.
@@ -28,7 +28,7 @@ typedef struct {
     /* 0x00 */ WorkListEntry entry;
     /* 0x1C */ SpriteData *pSpriteData;
     /* 0x20 */ s32 angle;
-    /* 0x24 */ u8 unk24[0x4];
+    /* 0x24 */ s32 slot;
 } BattleSpriteColorTask; // Size: 0x28
 
 extern s32 g_BattlePendingCameraMode;
@@ -49,8 +49,8 @@ extern s32 g_GfxOTDepthShift;
 extern MATRIX g_BattleViewMatrix;
 extern void TimerWorkListSetTaskCallback(WorkListEntry* pTask, WorkListCallback_t callback);
 extern void BattleLoadActorFiles(s32 arg0);
-extern void BattleSpawnActorSlotWhenLoaded(BattleAnimWorkTask *pTask);
-extern void BattleLoadActorSlotWhenIdle(BattleAnimWorkTask *pTask);
+extern void BattleSpawnActorSlotWhenLoaded(BattleSlotLoadTask *pTask);
+extern void BattleLoadActorSlotWhenIdle(BattleSlotLoadTask *pTask);
 extern s32 ArchiveDataSync(void);
 extern u8 *TimerWorkListAllocateTask(void *pData, s32 dataSize);
 extern u8 g_FlagTimerWorkListAdds;
@@ -133,8 +133,8 @@ extern u8 g_BattleAllActorTasksDone;
 typedef struct {
     /* 0x00 */ BattleFixed16Vector position;
     /* 0x0C */ u8 unkC[0x22];
-    /* 0x2E */ s16 otDepth; // projected depth + field_0x30, 0 when the projection clips
-    /* 0x30 */ s16 field_0x30;
+    /* 0x2E */ s16 otDepth; // projected depth + otDepthBias, 0 when the projection clips
+    /* 0x30 */ s16 otDepthBias;
     /* 0x32 */ u8 unk32[0x4];
     /* 0x36 */ u16 height;
     /* 0x38 */ u16 halfHeight;
@@ -167,7 +167,7 @@ void BattleUpdateActorSpriteDepth(u8 *pTask) {
     SetRotMatrix(&g_BattleViewMatrix);
     SetTransMatrix(&g_BattleViewMatrix);
     nOTOffset = (RotTransPers(&vec, &sxy, &sxy, &flag) >> g_GfxOTDepthShift) +
-                pSprite->field_0x30;
+                pSprite->otDepthBias;
     if (flag & 0x8000) {
         nOTOffset = 0;
     }
@@ -223,17 +223,17 @@ void BattleCreateModelActorSprite(u32 slot) {
     SpriteSetScale(pSprite, scale);
     pSprite->pVramData = &g_SpriteAnimPackageDirs5;
     pWork->slotSprites[slot] = pSprite;
-    pWork->slotEffects[slot] = pTask;
+    pWork->slotTasks[slot] = pTask;
     pSprite->pSpecialAnimFile = NULL;
     pSprite->pDefaultAnimFile = NULL;
     g_FlagTimerWorkListAdds = savedFlagAdds;
     SPRITE_SLOT(pSprite) = slot;
 }
 
-void BattleSpawnActorSlot(BattleAnimWorkTask *pTask) {
+void BattleSpawnActorSlot(BattleSlotLoadTask *pTask) {
     s32 i;
     u16 slotBit;
-    u32 payload;
+    u32 slot;
     BattleActorSlotPos *pSlotPosTable;
     BattleActorSlotPos *pSlotPos;
 
@@ -247,20 +247,20 @@ void BattleSpawnActorSlot(BattleAnimWorkTask *pTask) {
     // before it scales the index
     pSlotPosTable = g_BattleActorSlotTexturePos;
     pSlotPos = pSlotPosTable + i;
-    // the payload is a word for the slot's owner and a halfword for its target angle
-    BattleCreateActorFromArchive(pTask->payload, pSlotPos->x, pSlotPos->y, 0,
-                  (s16)(*(u16 *)&pTask->payload + 0x1C0));
+    // the slot is a word for the slot's owner and a halfword for its target angle
+    BattleCreateActorFromArchive(pTask->slot, pSlotPos->x, pSlotPos->y, 0,
+                  (s16)(*(u16 *)&pTask->slot + 0x1C0));
     // read before the decrement so the count store fills the call's delay slot
-    payload = pTask->payload;
+    slot = pTask->slot;
     g_BattleSlotLoadsInFlight--;
-    BattleCreateModelActorSprite(payload);
+    BattleCreateModelActorSprite(slot);
     pTask->entry.onFreeCallback(pTask);
     g_BattlePendingActorTaskCount--;
     if (g_BattlePendingActorTaskCount == 0) {
         g_BattleAllActorTasksDone = 1;
     }
 }
-void BattleSpawnActorSlotWhenLoaded(BattleAnimWorkTask *pTask) {
+void BattleSpawnActorSlotWhenLoaded(BattleSlotLoadTask *pTask) {
     u8 *pBlock;
 
     if (ArchiveDataSync() == 0) {
@@ -272,12 +272,12 @@ void BattleSpawnActorSlotWhenLoaded(BattleAnimWorkTask *pTask) {
     }
 }
 
-void BattleStartActorSlotLoad(BattleAnimWorkTask *pTask) {
-    BattleLoadActorFiles(pTask->payload);
+void BattleStartActorSlotLoad(BattleSlotLoadTask *pTask) {
+    BattleLoadActorFiles(pTask->slot);
     g_BattleSlotLoadsInFlight++;
     TimerWorkListSetTaskCallback(pTask, BattleSpawnActorSlotWhenLoaded);
 }
-void BattleLoadActorSlotWhenIdle(BattleAnimWorkTask *pTask) {
+void BattleLoadActorSlotWhenIdle(BattleSlotLoadTask *pTask) {
     u8 *pBlock;
 
     if (ArchiveDataSync() == 0 && g_BattleSlotLoadsInFlight == 0) {
@@ -291,18 +291,18 @@ void BattleLoadActorSlotWhenIdle(BattleAnimWorkTask *pTask) {
 
 void BattleQueueActorSlotLoad(s32 index) {
     u8 savedFlagAdds;
-    BattleAnimWorkTask *pTask;
+    BattleSlotLoadTask *pTask;
     s32 pendingCount;
 
     savedFlagAdds = g_FlagTimerWorkListAdds;
     g_FlagTimerWorkListAdds = 0;
     g_TaskHeapAllocFlags = 1;
-    pTask = (BattleAnimWorkTask *)TimerWorkListAllocateTask(NULL, 4);
+    pTask = (BattleSlotLoadTask *)TimerWorkListAllocateTask(NULL, 4);
     TimerWorkListSetTaskCallback(pTask, BattleLoadActorSlotWhenIdle);
-    // the counter is read into a local first: retail puts the payload store in the
+    // the counter is read into a local first: retail puts the slot store in the
     // load-delay slot of that read, which a plain ++ cannot
     pendingCount = g_BattlePendingActorTaskCount;
-    pTask->payload = index;
+    pTask->slot = index;
     g_TaskHeapAllocFlags = 0;
     g_BattlePendingActorTaskCount = pendingCount + 1;
     g_FlagTimerWorkListAdds = savedFlagAdds;
@@ -796,7 +796,7 @@ void BattleFrameCameraOnSlots(u32 actorMask) {
         }
     }
     distance = SquareRoot0(distance);
-    if (distance < BATTLE_ANIM_RADIUS_MAX) {
+    if (distance < BATTLE_CAMERA_FIT_RADIUS) {
         RotMatrixZYX((SVECTOR *)&g_BattleCameraAngles, &nearMatrix);
         nearVec.vx = 0;
         nearVec.vy = 0;
@@ -816,7 +816,7 @@ void BattleFrameCameraOnSlots(u32 actorMask) {
         BattleCopyVector(&g_BattleCamera.wantedEye, &eye);
         BattleCopyVector(&g_BattleCamera.wantedLookAt, &target);
     } else {
-        scale = distance * 0x4000 / BATTLE_ANIM_RADIUS_MAX;
+        scale = distance * 0x4000 / BATTLE_CAMERA_FIT_RADIUS;
         scale *= 2;
         scale *= ReadGeomScreen();
         scale >>= 14;

@@ -17,7 +17,7 @@
 #define BATTLE_COMMAND_NONE 0xFF
 // Command id that goes with a slot's action: BattleAdvanceCommandStep writes it into
 // g_BattleCommandSlotIds beside the slot mask (battle/main/misc15.c names the same byte).
-#define BATTLE_COMMAND_ID_SLOT 0xF3
+#define BATTLE_COMMAND_ID_MARK_SLOTS_DONE 0xF3
 // Bit of a command row's flags word (g_BattleSlotBlockFlags, read as BattleCommandRow below) that marks
 // the row as already queued; BattleAdvanceCommandStep only records its command when set.
 #define BATTLE_COMMAND_ROW_FLAG_QUEUED 0x800
@@ -1037,7 +1037,7 @@ s32 BattleAdvanceCommandStep(u8 actorSlot, u8 buttonIndex) {
     slot = actorSlot;
     if (g_BattleSlotBlockFlags[((BattleQueueView *)g_BattleCommandQueue)->rows[slot].targetSlot].flags & BATTLE_COMMAND_ROW_FLAG_QUEUED) {
         g_BattleCommandCodes[((BattleQueueView *)g_BattleCommandQueue)->numRecords * sizeof(BattleCommandRecord)] = actorSlot;
-        g_BattleCommandSlotIds[((BattleQueueView *)g_BattleCommandQueue)->numRecords * sizeof(BattleCommandRecord)] = BATTLE_COMMAND_ID_SLOT;
+        g_BattleCommandSlotIds[((BattleQueueView *)g_BattleCommandQueue)->numRecords * sizeof(BattleCommandRecord)] = BATTLE_COMMAND_ID_MARK_SLOTS_DONE;
         g_BattleCommandRecords[((BattleQueueView *)g_BattleCommandQueue)->numRecords].param =
             BattleSlotBitMask(((BattleQueueView *)g_BattleCommandQueue)->rows[slot].targetSlot);
         ((BattleQueueView *)g_BattleCommandQueue)->numRecords = ((BattleQueueView *)g_BattleCommandQueue)->numRecords + 1;

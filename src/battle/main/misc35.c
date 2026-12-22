@@ -180,9 +180,9 @@ typedef struct {
     /* 0x4 */ s32 weight1;
     /* 0x8 */ s32 weight2;
     /* 0xC */ s32 weight3;
-} BattleDirectionMatrixRow; // Size: 0x10
+} BattleSplineWeightRow; // Size: 0x10
 
-extern BattleDirectionMatrixRow *g_BattleSplineWeights;
+extern BattleSplineWeightRow *g_BattleSplineWeights;
 
 // Rotates one direction group's four source vectors, sums them into pOut and
 // quarters the sum - the average a trail segment is built from. Group numbers

@@ -73,18 +73,18 @@ typedef struct {
     /* 0x28 */ u32 partKey;
     /* 0x2C */ s32 pathIndex; // cursor into the target-position list at g_BattleStateWork + 0xA3C
     /* 0x30 */ s32 unk30;
-    /* 0x34 */ s32 timer; // BattleRequestGearCommandRow raises it, BattleUpdateStateStep counts it down once a frame
+    /* 0x34 */ s32 pendingRowRuns; // gear command rows requested and not run yet
     /* 0x38 */ u8 unk38[0x8];
     /* 0x40 */ s32 savedActorSlot; // the slot BattleLoadActorSlotAnimation reloads when the battle ends
     /* 0x44 */ s32 targetDistance; // measured by BattleStartMoveToTargetPosition
     /* 0x48 */ u8 actionDone; // set when the current step's action has finished; state 4 waits on it
     /* 0x49 */ u8 pendingStep; // stateStep copied by BattlePostStateStep, run once and cleared
-    /* 0x4A */ u8 commandUnhandled; // set by BattleRunGearCommandRow's unknown-command arm, read and cleared by its next dispatch; the init clears it
+    /* 0x4A */ u8 actorActionQueued; // set when the row's command started an actor action, cleared by the next dispatch
     /* 0x4B */ u8 pad4B;
     /* 0x4C */ BattleActorSprite *pTargetSprite; // the actor BattleActorSnapToTargetAndFace is aimed at
-} BattleMisc33State; // Size: 0x50
+} BattleState; // Size: 0x50
 
-extern BattleMisc33State *g_BattleState;
+extern BattleState *g_BattleState;
 extern s32 g_BattleCommandRowIndex;
 
 // A 0x48-byte row of the per-battle actor table that g_BattleStateWork + 0x108 starts;
@@ -159,16 +159,16 @@ typedef struct {
     } color;
     /* 0x6C */ s32 partCount;
     /* 0x70 */ BattleSpritePart parts[8];
-} BattleSpriteBody; // Size: 0x130
+} BattleNumberEcho; // Size: 0x130
 
 // The work-list entry the frame loop passes to each callback: +4 is the data block
 // WorkListsAddTasks allocated for the task.
 typedef struct {
     /* 0x00 */ u8 unk0[0x4];
-    /* 0x04 */ BattleSpriteBody *pBody;
-} BattleSpriteBodyTask; // Size: 0x8
+    /* 0x04 */ BattleNumberEcho *pBody;
+} BattleNumberEchoTask; // Size: 0x8
 
-extern BattleSpriteBody *WorkListsAddTasks(s32 allocSize, void *pData, void *pTimerCallback,
+extern BattleNumberEcho *WorkListsAddTasks(s32 allocSize, void *pData, void *pTimerCallback,
                                           void *pWorkCallback, void *pOnFreeCallback);
 extern s32 BattleWriteDecimalDigits(s32 value, u8 *pBuf, s32 n, u8 started, s32 base);
 extern s32 ResourceHelperGetSpriteList(u8 *pDir, u32 index, BattleSpritePart *pOut, s16 x, s16 y);
@@ -207,8 +207,8 @@ typedef struct {
 extern BattleGeomMatrix g_BattleGeomMatrix;
 extern void BattleDrawSpritePartQuad(BattleSpritePart *pPart, u32 color);
 
-void BattleDrawNumberEcho(BattleSpriteBodyTask *pTask) {
-    BattleSpriteBody *pBody;
+void BattleDrawNumberEcho(BattleNumberEchoTask *pTask) {
+    BattleNumberEcho *pBody;
     BattleSpritePart *pPart;
     MATRIX mtx;
     SVECTOR padVec; // unused: reproduces retail's 0x80 frame
@@ -251,14 +251,14 @@ void BattleDrawNumberEcho(BattleSpriteBodyTask *pTask) {
     }
 }
 void BattleSpawnNumberEcho(s32 value) {
-    BattleSpriteBody *pBody;
+    BattleNumberEcho *pBody;
     u8 digits[6];
     s32 i;
     s32 mode;
     s32 step;
     s32 tex;
 
-    pBody = WorkListsAddTasks(sizeof(BattleSpriteBody), NULL, BattleStepNumberEcho, BattleDrawNumberEcho, NULL);
+    pBody = WorkListsAddTasks(sizeof(BattleNumberEcho), NULL, BattleStepNumberEcho, BattleDrawNumberEcho, NULL);
     step = ((rand() & 3) - 2) * 8;
     pBody->rotZStep = -step;
     if (pBody->rotZStep == 0) {
@@ -315,7 +315,7 @@ void BattleSpawnNumberEcho(s32 value) {
 }
 void BattleShowActorAmounts(s32 index, s32 amount0, s32 amount1, s32 amount2) {
     BattleActorSprite *pSprite;
-    BattleMisc33State *pState;
+    BattleState *pState;
     BattleStateWork *pWork;
     s32 savedAnimId;
 
@@ -328,7 +328,7 @@ void BattleShowActorAmounts(s32 index, s32 amount0, s32 amount1, s32 amount2) {
         savedAnimId = pSprite->flags.sbytes[3];
         SpritePlayAnimation(pSprite, 0xA);
         pState = g_BattleState;
-        g_BattleState = (BattleMisc33State *)1;
+        g_BattleState = (BattleState *)1;
         if (amount0 != 0) {
             BattleSpawnNumberPopup(pSprite, amount0, 0);
         }
@@ -619,17 +619,17 @@ void BattleResetStateGlobals(void) {
     g_BattleState = NULL;
     g_BattleDeathPlayedSlotMask = 0;
 }
-BattleMisc33State *BattleCreateState(void) {
+BattleState *BattleCreateState(void) {
     // retail re-reads g_BattleState once per group of stores; one local for the
     // whole body makes the reloads land in other registers (78.15%).
-    BattleMisc33State *pState;
-    BattleMisc33State *pPending;
-    BattleMisc33State *pTimer;
+    BattleState *pState;
+    BattleState *pPending;
+    BattleState *pTimer;
 
-    g_BattleState = HeapAlloc(sizeof(BattleMisc33State), 0);
+    g_BattleState = HeapAlloc(sizeof(BattleState), 0);
     g_BattleState->pUpdate = BattleUpdateStateStep;
     g_BattleCommandRowIndex = 0;
-    g_BattleState->commandUnhandled = 0;
+    g_BattleState->actorActionQueued = 0;
     pState = g_BattleState;
     pState->actionDone = 1;
     pState->unk30 = 0;
@@ -638,7 +638,7 @@ BattleMisc33State *BattleCreateState(void) {
     pPending->pathIndex = 1;
     pPending->pCurSprite = NULL;
     pTimer = g_BattleState;
-    pTimer->timer = 0;
+    pTimer->pendingRowRuns = 0;
     BattleSetStateStep(0);
     g_NumFlaggedTimerWorkListEntries = 0;
     g_FlagTimerWorkListAdds = 1;

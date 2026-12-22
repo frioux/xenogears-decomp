@@ -12,7 +12,7 @@
 #define BATTLE_COMMAND_TARGET_MODE_MASK 0x7
 // The command id the four-slot menu and the two-slot one queue with a slot's action
 // (BattleQueueCommandF3WithSlotMask and BattleActivateSelectedCommand write the same byte).
-#define BATTLE_COMMAND_ID_SLOT 0xF3
+#define BATTLE_COMMAND_ID_MARK_SLOTS_DONE 0xF3
 // The bit of a 0x170-byte slot row's flags word that marks the slot as carrying a queued command.
 #define BATTLE_COMMAND_ROW_FLAG_QUEUED 0x800
 // The actor slots the u16 slot mask walks, party slots included: BATTLE_ACTOR_SLOT_COUNT and
@@ -826,7 +826,7 @@ u8 BattleRunQueuedSlotCommands(u8 actorSlot) {
         BattleBeginSlotApproach(actorSlot);
         if ((((BattleCommandRow *)(g_BattleSlotBlockFlags + g_BattleCommandQueue->slots[actorSlot].targetSlot * sizeof(BattleCommandRow)))->flags & BATTLE_COMMAND_ROW_FLAG_QUEUED) != 0) {
             g_BattleCommandCodes[g_BattleCommandQueue->count * sizeof(BattleCommandRecord)] = actorSlot;
-            g_BattleCommandSlotIds[g_BattleCommandQueue->count * sizeof(BattleCommandRecord)] = BATTLE_COMMAND_ID_SLOT;
+            g_BattleCommandSlotIds[g_BattleCommandQueue->count * sizeof(BattleCommandRecord)] = BATTLE_COMMAND_ID_MARK_SLOTS_DONE;
             g_BattleCommandSlotMasks[g_BattleCommandQueue->count * 36] = BattleSlotBitMask(g_BattleCommandQueue->slots[actorSlot].targetSlot);
             g_BattleCommandQueue->count = g_BattleCommandQueue->count + 1;
         }
