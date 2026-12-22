@@ -130,7 +130,7 @@ extern u8 BattleRunTargetSlotSelection(u16 arg0, u8 arg1, u8 arg2);
 extern s32 BattleIsCharacterInParty(s32 arg0);
 extern s32 BattleMaskHasStatusBit(s32 mask, u8 idx);
 extern void BattleFillPartySlotWeaponRecord(u8 arg0);
-extern u16 g_BattleActionSlotMask;
+extern u16 g_BattleActionSlotMask[]; // the array view keeps its address in a register, as retail does
 extern u16 g_BattleActionParam;
 extern u8 g_BattleSlotFlags[];
 extern u16 g_BattleTargetSlotMask;
@@ -251,18 +251,14 @@ void BattleQueueCommandF3WithSlotMask(u16 slotMask, u8 actorSlot) {
 // Fills the four command-record pages with BATTLE_COMMAND_NONE, then queues the
 // command the cursor picked (commandId picks the row, actorSlot the acting actor slot) and
 // spins until the queued command has finished.
-// `fillOff` and `entryOff` are separate from `off` on purpose: one local shared by
-// the fill loop and the two arms couples the arm sums' `addu` destination with the
-// fill loop's constant register pair, and no spelling of the shared form gets both
-// (99.83%); with the three locals split it is 100.00 at retail's 824 bytes.
+// `fillOff` is separate from `off` on purpose: one local shared by the fill loop and the arms
+// swaps the fill loop's constant registers.
 void BattleQueueOneActorCommand(u8 actorSlot) {
     s32 off;
     s32 i;
     u16 mask;
     u16 sel;
     u8 value;
-    u16 *pActionMask;
-    u16 *pMask;
     BattleActionRow *pRow;
     s32 fillOff;
 
@@ -280,35 +276,28 @@ void BattleQueueOneActorCommand(u8 actorSlot) {
         sel = pRow->flags & BATTLE_COMMAND_TARGET_MODE_MASK;
     } else {
         g_BattleCommandQueue->unk2DC = g_BattleCommandQueue->commandId + 0x16;
-        {
-            s32 entryOff;
-
-            entryOff = (g_BattleCommandQueue->commandId + 0x15) * sizeof(BattleActionRow) +
-                       actorSlot * BATTLE_ACTION_BLOCK_SIZE;
-            pRow = (BattleActionRow *)(g_BattleActionRows + entryOff);
-            sel = pRow->flags & BATTLE_COMMAND_TARGET_MODE_MASK;
-        }
+        off = (g_BattleCommandQueue->commandId + 0x15) * sizeof(BattleActionRow) +
+              actorSlot * BATTLE_ACTION_BLOCK_SIZE;
+        pRow = (BattleActionRow *)(g_BattleActionRows + off);
+        sel = pRow->flags & BATTLE_COMMAND_TARGET_MODE_MASK;
     }
-    pActionMask = &g_BattleActionSlotMask;
     if (sel != 0) {
-        pMask = pActionMask;
         mask = g_BattleTargetSlotMask;
     } else {
         mask = BattleSlotBitMask(g_BattleTargetSlot);
     }
-    pMask = pActionMask;
     BattleQueueCommandF3WithSlotMask(mask, actorSlot);
     BattleClearSlotCurveEntry();
     BattleBeginActorAction(actorSlot, mask, g_BattleCommandQueue->unk2DC - 1);
     BattleApplySlotCurveAndStep(g_BattleCommandQueue->count);
     mask = BattleSlotBitMask(actorSlot);
-    BattleBeginAnimTask(*pMask | mask);
+    BattleBeginAnimTask(g_BattleActionSlotMask[0] | mask);
     BattleInitActorSlotAnimation(1, actorSlot, g_BattleCommandQueue->slots[actorSlot].targetSlot, BattleFindMinValueOtherSlot(actorSlot));
     g_BattleCommandSlotIds[g_BattleCommandQueue->count * sizeof(BattleCommandRecord)] = g_BattleActionParam;
     g_BattleCommandCodes[g_BattleCommandQueue->count * sizeof(BattleCommandRecord)] = actorSlot;
-    g_BattleCommandRecords[g_BattleCommandQueue->count].slotMask = *pMask;
+    g_BattleCommandRecords[g_BattleCommandQueue->count].slotMask = g_BattleActionSlotMask[0];
     for (i = MAX_PARTY_MEMBERS; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
-        if (BattleMaskHasSlotBit(g_BattleActionSlotMask, i) != 0) {
+        if (BattleMaskHasSlotBit(g_BattleActionSlotMask[0], i) != 0) {
             BattleSetSlotRegistersFromActor(actorSlot, i);
         }
     }
@@ -575,9 +564,9 @@ void BattleActivateSelectedCommand(u8 actorSlot) {
     g_BattleCommandSlotIds[g_BattleCommandQueue->count * sizeof(BattleCommandRecord)] = 0xF5;
     g_BattleCommandSlotMasks[g_BattleCommandQueue->count * 36] = g_BattleActionParam;
     g_BattleCommandCodes[g_BattleCommandQueue->count * sizeof(BattleCommandRecord)] = actorSlot;
-    g_BattleCommandRecords[g_BattleCommandQueue->count].slotMask = g_BattleActionSlotMask;
+    g_BattleCommandRecords[g_BattleCommandQueue->count].slotMask = g_BattleActionSlotMask[0];
     for (i = MAX_PARTY_MEMBERS; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
-        if (BattleMaskHasSlotBit(g_BattleActionSlotMask, i) != 0) {
+        if (BattleMaskHasSlotBit(g_BattleActionSlotMask[0], i) != 0) {
             BattleSetSlotRegistersFromActor(actorSlot, i);
         }
     }
@@ -861,7 +850,7 @@ s32 BattleRunQueuedSlotCommands(u8 arg0) {
                 g_BattleCommandSlotIds[off] = g_BattleCommandQueue->unk2DC - 1;
                 off = g_BattleCommandQueue->count * sizeof(BattleCommandRecord);
                 g_BattleCommandCodes[off] = arg0;
-                g_BattleCommandRecords[g_BattleCommandQueue->count].slotMask = g_BattleActionSlotMask;
+                g_BattleCommandRecords[g_BattleCommandQueue->count].slotMask = g_BattleActionSlotMask[0];
                 g_BattleCommandQueue->count = g_BattleCommandQueue->count + 1;
             }
         }
