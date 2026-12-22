@@ -18,7 +18,7 @@ extern u16 g_BattleCommandActorMask;
 extern u8 g_BattleBlockPool[];
 extern s32 BattleFindFirstActorInMask(void);
 extern void BattleAppendActorCommandBytes(BattleActor *pActor, BattleActor *pSource, void *arg2, s32 arg3);
-extern void func_800AAD54(void *arg0, void *arg1, s32 arg2, s32 arg3, s32 arg4);
+extern void func_800AAD54(BattleActor *pActor, void *pPool, s32 result, s32 frames, s32 steps);
 extern void BattleSnapActorToGround(BattleActor *pActor);
 extern s32 BattleUpdateScaledSpriteTransforms(BattleSprite *pSprites, s16 unk1C);
 extern s32 BattleUpdateSpriteTransforms(BattleSprite *pSprites, s16 unk1C);
@@ -46,7 +46,8 @@ extern BattleCommandRow g_BattleActorCommandIds[];
 typedef struct {
     /* 0x00 */ u16 unk0;
     /* 0x02 */ u16 stepCount;
-    /* 0x04 */ u8 unk4[0xE];
+    /* 0x04 */ u8 unk4[0xC];
+    /* 0x10 */ s16 distance; // the distance the move covers, before the actor's scale
     /* 0x12 */ u16 pointCount;
     /* 0x14 */ u32 pointListOffset; // byte offset of the point list from the record start
 } BattleMoveCommand; // Size: 0x18
@@ -447,7 +448,1500 @@ void BattleSpriteUpdateWorldPosition(BattleActor *pActor) {
         pActor->parentActorSlot = 0xFF;
     }
 }
+// A point of the stage: two of them make one entry of BattleStageData.points.
+typedef struct {
+    /* 0x0 */ u16 x;
+    /* 0x2 */ u16 y;
+    /* 0x4 */ u16 z;
+} BattleStagePoint; // Size: 0x6
+
+typedef struct {
+    /* 0x0 */ BattleStagePoint first;
+    /* 0x6 */ BattleStagePoint second;
+} BattleStagePointPair; // Size: 0xC
+
+typedef struct {
+    /* 0x0 */ u16 x0;
+    /* 0x2 */ u16 z0;
+    /* 0x4 */ u16 x1;
+    /* 0x6 */ u16 z1;
+} BattleStageArea; // Size: 0x8
+
+// The streamed stage data behind g_BattleStageData; only the fields read here are typed.
+typedef struct {
+    /* 0x000 */ u8 unk0[0x100];
+    /* 0x100 */ BattleStageArea areas[1]; // indexed with a slot's g_BattleSlotRecords byte
+    /* 0x108 */ u8 unk108[0x23C];
+    /* 0x344 */ s16 distanceScale;
+    /* 0x346 */ u8 unk346[0x19];
+    /* 0x35F */ u8 soundMode;
+    /* 0x360 */ u8 unk360[0x11C];
+    /* 0x47C */ BattleStagePointPair points[9];
+} BattleStageData; // Size: 0x4E8
+
+// An archive ResolveArchiveEntryPointers has turned into pointers: a count, then the entries.
+typedef struct {
+    /* 0x0 */ u32 count;
+    /* 0x4 */ void *entries[6];
+} BattleActorFile; // Size: 0x1C
+
+extern BattleStageData *g_BattleStageData;
+extern MATRIX *g_BattleColorMatrix;
+extern s32 g_BattleCommandRowIndex;
+extern SpriteAnimPackage g_SpriteAnimPackageDirs6;
+extern u8 D_800C3530[];
+extern u8 D_800C3B84;
+extern u8 D_800C3B88;
+extern u8 D_800C3B8C;
+extern u16 D_800C3B90;
+extern u16 D_800C3B94;
+extern u16 D_800C3B98;
+extern u16 D_800C3B9C;
+extern u16 D_800C3BA0;
+extern u16 D_800C3BA4;
+extern u16 D_800C3BA8;
+extern u16 D_800D39E4;
+extern u8 g_BattleBlockPoolStepPending;
+extern u16 g_BattleSlotFlag8000Mask;
+extern u8 g_BattleSlotRecords[][BATTLE_ACTOR_SLOT_STRIDE];
+extern SVECTOR g_BattleSlotVectors;
+extern SVECTOR g_BattleSlotVectorsB;
+extern u8 g_BattleStageIndex;
+extern u8 g_BattleStageLoadQueued;
+extern u8 g_FlagTimerWorkListAdds;
+extern s32 g_NumFlaggedTimerWorkListEntries;
+extern void BattleApplyNodeOffset(BattleActor *pActor, BattleSprite *pSprite, u8 flags, s16 x, s16 y, s16 z);
+extern s32 BattleApplySpriteAnimFrame(BattleSprite *pSprites, BattleMoveCommand *pFrame);
+extern s16 BattleComputeScaledSine(s32 *pAxis, VECTOR *pV0, VECTOR *pV1, s32 divisor);
+extern s32 BattleFindGroundTriangle(SVECTOR *pPoint, s32 hint, s32 arg2);
+extern void BattleFreeActorBuffer(BattleActor *pActor);
+extern void BattleFreeAllSpriteBlocks(void *pPool, BattleSprite *pSprites);
+extern void BattleFreeSpriteBlocksByFlags(void *pPool, BattleSprite *pSprites, s32 index, u32 flags);
+extern void BattleFreeSpriteBlocksByTag(void *pPool, BattleSprite *pSprites, u8 tag);
+extern BattleMoveCommand *BattleGetActorActionEntry(BattleActor *pActor, u32 id, s32 *pOut);
+extern s32 BattleGetAdjustedWaitCountdown(void);
+extern void BattleIncrementStateTimer(void);
+extern u8 BattleIsCharSlot18InUse(u8 slot);
+extern void BattleModelQueueTransformCommand(BattleActor *pActor, void *pPool, BattleSprite *pSprite, u8 flags,
+                                             u8 command, u8 unk3, u8 unk1, s16 x, s16 y, s16 z, s16 dx, s16 dy, s16 dz,
+                                             s16 duration);
+extern void BattleReleaseBlockSlots(void *pPool);
+extern void BattleRequestStageLoad(s16 stage);
+extern s32 BattleResolveTargetSlot(BattleActor *pActor, u32 id, s16 *pMask);
+extern void BattleSetActorFlag34(u8 slot);
+extern void BattleSetAnimState1(void);
+extern void BattleSetAnimState4(void);
+extern void BattleSetBlockSlotCommand(void *pPool, s32 index, s32 unk2, s32 unk3, s16 x, s16 y, s16 z, s16 dx, s16 dy,
+                                      s16 dz, s16 duration);
+extern void BattleSetModelNodeFlagRecursive(BattleActor *pActor, BattleSprite *pSprite, s32 flags);
+extern s32 BattleSetupSpriteKeyframeObjects(void *pPool, BattleSprite *pSprites, BattleMoveCommand *pFrame, u32 flags,
+                                            s32 tag);
+extern void BattleTickCountersAndFreeUnitSlot(void);
+extern s32 func_800A1CF4(void *pPool, BattleSprite *pSprites, BattleMoveCommand *pFrame, u32 frames, s32 arg4,
+                         s32 arg5, s32 arg6);
+extern s32 func_800A2434(void *pPool, BattleSprite *pSprites, BattleMoveCommand *pFrame, u32 flags, s32 tag);
+extern void func_800A9FF0(s32 slot);
+extern int abs(int value);
+extern int rand(void);
+extern s32 BattleFindTriangleContainingPoint(SVECTOR *pPoint);
+extern void BattleProjectPointOntoIndexedTriangle(SVECTOR *pPoint, s32 index, void *pOut);
+extern void BattleUpdateActorSlotsIfStateExists(void);
+extern void BattleFreeImageEntry(Temp8 *pTexture);
+extern void func_800A3640(Temp8 *pTexture, Temp8 *pSource, s32 mode, s32 effects, MATRIX *pRows, s16 x0, s16 y0,
+                          s16 color0, s16 x1, s16 y1, s16 color1, s16 x, s16 y, s32 width, s32 height,
+                          s16 angleStep, s16 divisor, s16 offset, s16 (*pInterpolate)(s16, s16, s16));
+void func_800AEF68(BattleActor *pActor);
+void BattleQueueSpriteRotationTween(u8 *pPool, BattleSprite *pSprite, s32 arg2, s32 arg3, s32 arg4, s32 arg5);
+void BattleQueueSpriteCommandToPoint(u8 *pPool, BattleSprite *pSprite, s32 arg2, s32 arg3, s32 arg4, s32 arg5,
+                                     s32 arg6, s32 arg7, s32 arg8);
+void BattleSetupActorMoveCommand(BattleActor *pActor, BattleMoveCommand *pCommand, s32 arg2);
+s32 BattleGetSoundBankId(BattleActor *pActor, s32 arg1);
+void BattleClearActorCommand(BattleActor *pActor);
+s32 BattleGetActorSpriteDistance(BattleActor *pActor);
+void BattleFreeActorEntryAndChildren(void *pPool, s32 index, BattleSprite *pSprites, BattleSprite *pOther);
+void BattleSpriteUpdatePartVisibility(BattleSprite *pParts, BattleSprite *pOther);
+
+// 98.24%, 12700 bytes against retail's 12744 (gcc-2.6.0). The script interpreter: all
+// 0x76 opcodes are here, the frame (504) and every stack slot below the callee saves agree.
+// Ignoring register names, 66 lines differ, and nearly all of them follow from one global-alloc
+// ordering. Retail has low=s1 high=s2 pStart=s5 arg=s6 low2=s7 opcode=s8, and high2 in a3 with
+// a caller save at 456(sp); this body gets pStart=s1 arg=s2 high=s5 low=s6 high2=s7. arg and
+// pStart win on priority (9350 and 9215, against high 7789 and low 3468), so in retail they
+// rank lower, or low/high higher. That also moves the spill reload registers by one, which is
+// why the loop-entry test and the tail of case 0x58 cross-jump here and do not in retail.
+// Not register order: case 0x15 loads the -1 for stepIndex and textureOffsetX before the
+// 0xFFFF, and case 0x65 re-extends opcode (andi a1,s8,0xff) before subtracting 0x5E.
+// Ruled out: a shared goto for 'pScript = pStart; isRunning = FALSE' (176 lines), and
+// if + do-while for the main loop (74).
+#ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc24", func_800AAD54);
+#else
+void func_800AAD54(BattleActor *pActor, void *pPool, s32 result, s32 frames, s32 steps) {
+    VECTOR moved;
+    SVECTOR offset;
+    VECTOR groundHit;
+    SVECTOR ground;
+    s32 i;
+    s16 param;
+    BattleActor *pSelf;
+    s32 isRunning;
+    s32 tickState;
+    s16 *pScript;
+    s16 *pStart;
+    BattleMoveCommand *pEntry;
+    u8 opcode;
+    u8 arg;
+    u8 low;
+    u8 high;
+    u8 low2;
+    u8 high2;
+
+    if (frames == 0 || pActor->actionValue == 0) {
+        return;
+    }
+    HeapChangeCurrentUser(4, NULL);
+    tickState = 0;
+    pSelf = pActor;
+    for (i = 0; i < steps + 1; i++) {
+        pActor->rotOffset[0] += pActor->rotStep[0];
+        pActor->rotOffset[1] += pActor->rotStep[1];
+        pActor->rotOffset[2] += pActor->rotStep[2];
+        pActor->posOffset[0] += pActor->posStep[0];
+        pActor->posOffset[1] += pActor->posStep[1];
+        pActor->posOffset[2] += pActor->posStep[2];
+        pActor->pSprites->rot[0] += (s16)pActor->rotOffset[0] >> 3;
+        pActor->pSprites->rot[1] += (s16)pActor->rotOffset[1] >> 3;
+        pActor->pSprites->rot[2] += (s16)pActor->rotOffset[2] >> 3;
+        offset.vx = (s16)pActor->posOffset[0] * pActor->pSprites->scale.vx >> 12;
+        offset.vy = (s16)pActor->posOffset[1] * pActor->pSprites->scale.vy >> 12;
+        offset.vz = (s16)pActor->posOffset[2] * pActor->pSprites->scale.vz >> 12;
+        ApplyMatrix(&pActor->pSprites->globalTransform, &offset, &moved);
+        pActor->pSprites->pos[0] += pActor->scale * moved.vx >> 12;
+        pActor->pSprites->pos[1] += pActor->scale * moved.vy >> 12;
+        pActor->pSprites->pos[2] += pActor->scale * moved.vz >> 12;
+    }
+    isRunning = TRUE;
+    pScript = (s16 *)pActor->actionValue;
+    if (pActor->pArrivalScript != 0 && BattleGetActorSpriteDistance(pActor) <= pActor->arrivalDistance) {
+        pScript = (s16 *)pActor->pArrivalScript;
+        pActor->pArrivalScript = 0;
+        goto resume;
+    }
+    if (pActor->pGroundScript != 0) {
+        ground.vx = pActor->pSprites->pos[0];
+        ground.vy = 0;
+        ground.vz = pActor->pSprites->pos[2];
+        pActor->groundTriangleIndex = BattleFindGroundTriangle(&ground, pActor->groundTriangleIndex, 4);
+        if (pActor->groundTriangleIndex < 0) {
+            pActor->groundTriangleIndex = BattleFindTriangleContainingPoint(&ground);
+        }
+        BattleProjectPointOntoIndexedTriangle(&ground, pActor->groundTriangleIndex, &groundHit);
+        if (ground.vy < pActor->pSprites->pos[1]) {
+            pActor->pSprites->pos[1] = ground.vy;
+            pScript = (s16 *)pActor->pGroundScript;
+            pActor->pGroundScript = 0;
+            goto resume;
+        }
+    }
+    if (pActor->pWaitScript != 0) {
+        pActor->waitTimer += frames;
+        if (pActor->waitTimer >= pActor->waitFrames) {
+            pScript = (s16 *)pActor->pWaitScript;
+            pActor->pWaitScript = 0;
+        }
+    }
+resume:
+    if (pActor->followTargetId != 0) {
+        func_800AEF68(pActor);
+    }
+    while (isRunning) {
+        pStart = pScript;
+        param = *pScript++;
+        opcode = param;
+        arg = param >> 8;
+        switch (opcode) {
+        case 0x00:
+            pScript = pStart;
+            isRunning = FALSE;
+            break;
+        case 0x01:
+            if (result != -1) {
+                param = *pScript++;
+                pActor->frameTimer += frames;
+                if ((s16)pActor->frameTimer < param) {
+                    pScript = pStart;
+                    isRunning = FALSE;
+                } else {
+                    pActor->frameTimer = 0;
+                    frames = 0;
+                }
+            } else {
+                pScript = pStart;
+                isRunning = FALSE;
+            }
+            break;
+        case 0x02:
+            if (pActor->unk35 != 0) {
+                if (BattleGetAdjustedWaitCountdown() != 0) {
+                    pScript = pStart;
+                    isRunning = FALSE;
+                } else {
+                    g_NumFlaggedTimerWorkListEntries = 0;
+                    g_FlagTimerWorkListAdds = 0;
+                    pActor->unk35 = 0;
+                    BattleSetActorFlag34(pActor->actorSlot);
+                }
+            } else {
+                tickState = 1;
+            }
+            break;
+        case 0x03:
+            if (pActor->unk35 != 0) {
+                if (BattleGetAdjustedWaitCountdown() != 0) {
+                    pScript = pStart;
+                    isRunning = FALSE;
+                } else {
+                    g_NumFlaggedTimerWorkListEntries = 0;
+                    g_FlagTimerWorkListAdds = 0;
+                    pActor->unk35 = 0;
+                    BattleSetActorFlag34(pActor->actorSlot);
+                }
+            }
+            break;
+        case 0x04:
+            param = *pScript++;
+            if (pActor->pBuffer == 0) {
+                s32 archiveIndex;
+                s32 archiveRemainder;
+                s32 entryIndex;
+
+                ArchiveGetArchiveOffsetIndices(&archiveIndex, &archiveRemainder);
+                ArchiveSetIndex(0x28, 2);
+                entryIndex = arg + D_800C3530[param];
+                pActor->pBuffer = (s32)HeapAlloc(ArchiveDecodeAlignedSize(entryIndex), 0);
+                ArchiveReadFileToBuffer(entryIndex, (u8 *)pActor->pBuffer, 0, 0);
+                ArchiveSetIndex(archiveIndex, archiveRemainder);
+            }
+            break;
+        case 0x05:
+            if (pActor->isModelLoading == 0) {
+                if (pActor->pBuffer != 0 && pActor->pActionTableHigh == 0) {
+                    if (ArchiveDataSync() == 0) {
+                        BattleActorFile *pFile;
+                        SVEC2 tex;
+                        SVEC2 clut;
+
+                        ResolveArchiveEntryPointers((void *)pActor->pBuffer);
+                        pFile = ((BattleActorFile *)pActor->pBuffer)->entries[1];
+                        ResolveArchiveEntryPointers(pFile);
+                        pActor->pSoundBank2 = (u8 *)pFile;
+                        if (pFile->entries[5] != pFile->entries[4]) {
+                            func_8002DDE4(pFile->entries[4], 1, 0x380, 0x100, 1, 0, 0x1D0);
+                        }
+                        if (((BattleActorFile *)pActor->pSoundBank2)->entries[2] !=
+                                ((BattleActorFile *)pActor->pSoundBank2)->entries[1] &&
+                            SoundFindSedsEntry(((BattleActorFile *)pActor->pSoundBank2)->entries[1], 0) == NULL) {
+                            SoundAddSedsEntry(((BattleActorFile *)pActor->pSoundBank2)->entries[1]);
+                            pActor->hasSedsEntry2 = 1;
+                        } else {
+                            pActor->hasSedsEntry2 = 0;
+                        }
+                        pFile = ((BattleActorFile *)pActor->pBuffer)->entries[0];
+                        ResolveArchiveEntryPointers(pFile);
+                        pFile = pFile->entries[0];
+                        ResolveArchiveEntryPointers(pFile);
+                        pActor->pActionTableHigh = (s32)pFile;
+                        DrawSync(0);
+                        HeapInsertAlloc((void *)pActor->pBuffer,
+                                        (s32)((BattleActorFile *)pActor->pSoundBank2)->entries[2] - pActor->pBuffer);
+                        if (((BattleActorFile *)pActor->pSoundBank2)->entries[1] !=
+                            ((BattleActorFile *)pActor->pSoundBank2)->entries[0]) {
+                            tex.x = 0x380;
+                            tex.y = 0x100;
+                            clut.x = 0;
+                            clut.y = 0x1D0;
+                            SpriteSetupAnimPackage(&g_SpriteAnimPackageDirs6,
+                                                   ((BattleActorFile *)pActor->pSoundBank2)->entries[0], tex, clut, 0);
+                        }
+                        pActor->isModelLoading = 1;
+                    }
+                    pScript = pStart;
+                    isRunning = FALSE;
+                }
+            } else {
+                if (ArchiveDataSync() != 0) {
+                    pScript = pStart;
+                    isRunning = FALSE;
+                } else {
+                    pActor->isModelLoading = 0;
+                }
+            }
+            break;
+        case 0x06:
+            BattleFreeActorBuffer(pActor);
+            break;
+        case 0x07:
+            ArchiveStopTransfer(0);
+            break;
+        case 0x08:
+            BattleFreeAllSpriteBlocks(pPool, pActor->pSprites);
+            BattleClearActorCommand(pActor);
+            break;
+        case 0x09:
+            BattleFreeSpriteBlocksByTag(pPool, pActor->pSprites, arg);
+            break;
+        case 0x0A:
+            BattleFreeSpriteBlocksByFlags(pPool, pActor->pSprites, arg, 7);
+            break;
+        case 0x0B: {
+            BattleSprite *pSprite = pActor->pSprites;
+            s32 count;
+            s32 n;
+
+            BattleFreeAllSpriteBlocks(pPool, pSprite);
+            count = pSprite->count - 1;
+            for (n = 0; n < count; n++) {
+                pSprite++;
+                pSprite->rot[0] = 0;
+                pSprite->rot[1] = 0;
+                pSprite->rot[2] = 0;
+                pSprite->pos[0] = 0;
+                pSprite->pos[1] = 0;
+                pSprite->pos[2] = 0;
+                pSprite->doTransform = 1;
+                pSprite->doRotate = 1;
+            }
+            break;
+        }
+        case 0x0C:
+            pActor->rotOffset[0] = 0;
+            pActor->rotOffset[1] = 0;
+            pActor->rotOffset[2] = 0;
+            pActor->rotStep[0] = 0;
+            pActor->rotStep[1] = 0;
+            pActor->rotStep[2] = 0;
+            pActor->posOffset[0] = 0;
+            pActor->posOffset[1] = 0;
+            pActor->posOffset[2] = 0;
+            pActor->posStep[0] = 0;
+            pActor->posStep[1] = 0;
+            pActor->posStep[2] = 0;
+            break;
+        case 0x0D:
+            BattleFreeSpriteBlocksByFlags(pPool, pActor->pSprites, arg, 1);
+            break;
+        case 0x0E:
+            BattleFreeSpriteBlocksByFlags(pPool, pActor->pSprites, arg, 2);
+            break;
+        case 0x0F:
+            BattleSetAnimState1();
+            BattleReleaseBlockSlots(pPool);
+            g_BattleBlockPoolStepPending = 0;
+            break;
+        case 0x10: {
+            BattleMoveCommand *pEntry = BattleGetActorActionEntry(pActor, arg, &i);
+
+            BattleApplySpriteAnimFrame(pActor->pSprites, pEntry);
+            break;
+        }
+        case 0x11:
+            pEntry = BattleGetActorActionEntry(pActor, arg, &i);
+            param = *pScript++;
+            if (i == 0) {
+                u8 flags = param >> 8;
+
+                func_800A2434(pPool, pActor->pSprites, pEntry, flags, (u8)param);
+                result = -1;
+                pActor->moveDistance = abs(pEntry->distance * (pActor->scale * pActor->pSprites->scale.vz >> 12) >> 12);
+                BattleSetupActorMoveCommand(pActor, pEntry, flags);
+            }
+            break;
+        case 0x12:
+            pEntry = BattleGetActorActionEntry(pActor, arg, &i);
+            param = *pScript++;
+            if (i == 0) {
+                BattleSetupSpriteKeyframeObjects(pPool, pActor->pSprites, pEntry, (u8)(param >> 8), (u8)param);
+                result = -1;
+                pActor->moveDistance = abs(pEntry->distance * (pActor->scale * pActor->pSprites->scale.vz >> 12) >> 12);
+            }
+            break;
+        case 0x13:
+            param = *pScript++;
+            low = (u8)param;
+            high = param >> 8;
+            param = *pScript++;
+            low2 = (u8)param;
+            high2 = param >> 8;
+            func_800A1CF4(pPool, pActor->pSprites, BattleGetActorActionEntry(pActor, low, &i), high2, arg, low2, high);
+            result = -1;
+            BattleClearActorCommand(pActor);
+            break;
+        case 0x14: {
+            u8 sourceId;
+
+            param = *pScript++;
+            sourceId = param;
+            high = param >> 8;
+            high2 = BattleResolveTargetSlot(pActor, sourceId, &param);
+            BattleResolveTargetSlot(pActor, arg, &param);
+            low2 = pActor->commandCount;
+            if (arg == 0xFD) {
+                pActor->commandCount = 0;
+            }
+            for (i = 0; i < 13; i++) {
+                if ((param >> i) & 1) {
+                    if (sourceId == 0xFF) {
+                        BattleAppendActorCommandBytes(g_BattleActors[i], g_BattleActors[i], pPool, high);
+                    } else {
+                        BattleAppendActorCommandBytes(g_BattleActors[i], g_BattleActors[high2], pPool, high);
+                    }
+                }
+            }
+            pActor->commandCount = low2;
+            if (arg == 0xFD) {
+                return;
+            }
+            break;
+        }
+        case 0x15: {
+            BattleActor *pNew;
+            BattleSprite *pNewSprites;
+
+            param = *pScript++;
+            for (i = 0x13; i < 0x1F; i++) {
+                if (g_BattleActors[i] == NULL) {
+                    pNew = HeapAlloc(sizeof(BattleActor), 1);
+                    break;
+                }
+            }
+            *pNew = *pActor;
+            g_BattleActors[i] = pNew;
+            pNew->blockTag = 0xFFFF;
+            pNew->textureOffsetX = pNew->stepIndex = -1;
+            pNew->frameTimer = 0;
+            pNew->followTargetId = 0;
+            pNew->parentActorSlot = 0xFF;
+            pNew->hasSedsEntry1 = 0;
+            pNew->pModelFile = 0;
+            pNew->pModelSource = 0;
+            pNew->depthShade = 0x6B;
+            pNew->actionValue = 0;
+            pNew->linkedActorSlot = pActor->actorSlot;
+            pNew->actorSlot = i;
+            pNew->numModelListEntries = 0;
+            pNew->numTextures = 0;
+            BattleAllocActorEntryArray(pNew);
+            pNewSprites = HeapAlloc(pActor->pSprites->count * sizeof(BattleSprite), 1);
+            pNew->pSprites = pNewSprites;
+            for (i = 0; i < pActor->pSprites->count; i++) {
+                pNewSprites[i] = pActor->pSprites[i];
+                if (pActor->pSprites[i].pParent != NULL) {
+                    pNewSprites[i].pParent =
+                        &pNewSprites[((u32)pActor->pSprites[i].pParent - (u32)pActor->pSprites) / sizeof(BattleSprite)];
+                }
+                pNewSprites[i].isVisible = 0;
+                pNewSprites[i].p70 = NULL;
+                pNewSprites[i].p74 = NULL;
+            }
+            BattleFreeActorEntryAndChildren(pPool, param, pActor->pSprites, pNewSprites);
+            if (arg != 0xFF) {
+                BattleAppendActorCommandBytes(pNew, pNew, pPool, arg);
+            }
+            break;
+        }
+        case 0x16:
+            BattleSpriteUpdatePartVisibility(pActor->pSprites, g_BattleActors[pActor->linkedActorSlot]->pSprites);
+            func_800A9FF0(pActor->actorSlot);
+            if (arg != 0xFF) {
+                BattleAppendActorCommandBytes(g_BattleActors[pActor->linkedActorSlot],
+                                              g_BattleActors[pActor->linkedActorSlot], pPool, arg);
+            }
+            return;
+        case 0x17:
+            func_800A9FF0(pActor->actorSlot);
+            return;
+        case 0x18: {
+            BattleMoveCommand *pEntry = BattleGetActorActionEntry(pActor, arg, &i);
+
+            BattleSetupActorMoveCommand(pActor, pEntry, *pScript++);
+            break;
+        }
+        case 0x19:
+            BattleClearActorCommand(pActor);
+            break;
+        case 0x1A: {
+            RECT rect;
+            s16 x;
+            s16 y;
+            s16 width;
+
+            rect.x = *pScript++;
+            rect.y = *pScript++;
+            x = *pScript++;
+            y = *pScript++;
+            width = *pScript++;
+            rect.w = (width + 1) / 2 * 2;
+            rect.h = *pScript++;
+            if (arg & 1) {
+                if (pActor->textureOffsetX < 0) {
+                    break;
+                }
+                rect.x += pActor->textureOffsetX;
+                rect.y += pActor->textureOffsetY;
+                x += pActor->textureOffsetX;
+                y += pActor->textureOffsetY;
+            }
+            MoveImage(&rect, x, y);
+            break;
+        }
+        case 0x1B:
+            if (arg < pActor->numTextures) {
+                Temp8 *pSource;
+                MATRIX *pRows;
+                s16 (*pInterpolate)(s16, s16, s16);
+                s16 x0;
+                s16 y0;
+                s16 color0;
+                s16 x1;
+                s16 y1;
+                s16 color1;
+                s16 x;
+                s16 y;
+
+                param = *pScript++;
+                if ((u8)param != 0xFF && (u8)param < pActor->numTextures) {
+                    pSource = &pActor->pTextures[(u8)param];
+                } else {
+                    pSource = NULL;
+                }
+                high = param >> 8;
+                pRows = NULL;
+                if ((high & 0x7F) >= 4) {
+                    pRows = g_BattleColorMatrix;
+                }
+                param = *pScript++;
+                low2 = (u8)param;
+                pInterpolate = BattleGetAngleOffsetFunction((u8)(param >> 8));
+                x0 = *pScript++;
+                y0 = *pScript++;
+                color0 = *pScript++;
+                x1 = *pScript++;
+                y1 = *pScript++;
+                color1 = *pScript++;
+                x = *pScript++;
+                y = *pScript++;
+                if (high & 0x80) {
+                    if (pActor->textureOffsetX < 0) {
+                        pScript += 5;
+                        break;
+                    }
+                    x += pActor->blendOffsetX;
+                    y += pActor->blendOffsetY;
+                    if ((low2 & 0xF) == 1) {
+                        x0 += pActor->blendOffsetX;
+                        y0 += pActor->blendOffsetY;
+                    }
+                    if ((low2 >> 4) == 1) {
+                        x1 += pActor->blendOffsetX;
+                        y1 += pActor->blendOffsetY;
+                    }
+                }
+                func_800A3640(&pActor->pTextures[arg], pSource, high & 0x7F, low2 | 0x700, pRows, x0, y0, color0, x1,
+                              y1, color1, x, y, *pScript++, *pScript++, *pScript++, *pScript++, *pScript++,
+                              pInterpolate);
+            } else {
+                pScript += 15;
+            }
+            break;
+        case 0x1C:
+            if (arg < pActor->numTextures) {
+                BattleFreeImageEntry(&pActor->pTextures[arg]);
+            }
+            break;
+        case 0x1D: {
+            u8 command;
+
+            param = *pScript++;
+            low = (u8)param;
+            command = param >> 8;
+            param = *pScript++;
+            BattleModelQueueTransformCommand(pActor, pPool, &pActor->pSprites[arg], low, command, (u8)param, param >> 8,
+                                             *pScript++, *pScript++, *pScript++, *pScript++, *pScript++, *pScript++,
+                                             *pScript++);
+            result = -1;
+            break;
+        }
+        case 0x1E:
+            pActor->useScaledMatrices = arg;
+            break;
+        case 0x1F: {
+            BattleActor *pOther = g_BattleActors[(u8)BattleResolveTargetSlot(pSelf, arg, &param)];
+
+            if (pOther != NULL) {
+                pActor = pOther;
+            }
+            break;
+        }
+        case 0x20:
+            if (result != -1) {
+                if (result & 0x100) {
+                    pScript = pStart;
+                    isRunning = FALSE;
+                }
+            } else {
+                pScript = pStart;
+                isRunning = FALSE;
+            }
+            break;
+        case 0x21:
+            pActor->blockTag = arg;
+            if (result != -1) {
+                if (result & 1) {
+                    pScript = pStart;
+                    isRunning = FALSE;
+                }
+            } else {
+                pScript = pStart;
+                isRunning = FALSE;
+            }
+            break;
+        case 0x22:
+            if (result != -1) {
+                param = *pScript++;
+                if (arg == 0xFF) {
+                    if (!(result & 0x400)) {
+                        pScript = pStart;
+                        isRunning = FALSE;
+                    } else {
+                        pActor->repeatCount++;
+                        if (pActor->repeatCount < param) {
+                            pScript = pStart;
+                            isRunning = FALSE;
+                        } else {
+                            pActor->repeatCount = 0;
+                        }
+                    }
+                } else {
+                    pActor->blockTag = arg;
+                    if (!(result & 4)) {
+                        pScript = pStart;
+                        isRunning = FALSE;
+                    } else {
+                        pActor->repeatCount++;
+                        if (pActor->repeatCount < param) {
+                            pScript = pStart;
+                            isRunning = FALSE;
+                        } else {
+                            pActor->repeatCount = 0;
+                        }
+                    }
+                }
+            } else {
+                pScript = pStart;
+                isRunning = FALSE;
+            }
+            break;
+        case 0x23:
+            BattleSetModelNodeFlagRecursive(pActor, &pActor->pSprites[*pScript++], arg);
+            break;
+        case 0x24:
+            if (pActor != NULL) {
+                pActor->doUpdate = arg & 1;
+            }
+            break;
+        case 0x25: {
+            MATRIX identity;
+            VECTOR delta;
+            VECTOR axisX;
+            VECTOR axisY;
+            VECTOR axisZ;
+            s16 axis[3];
+            u16 x;
+            u16 y;
+            u16 z;
+
+            param = *pScript++;
+            high = param >> 8;
+            BattleResolveTargetSlot(pActor, (u8)param, &param);
+            x = *pScript++;
+            y = *pScript++;
+            z = *pScript++;
+            for (i = 0; i < 13; i++) {
+                if (((param >> i) & 1) && g_BattleActors[i] != NULL) {
+                    g_BattleActors[i]->parentJointIndex = high;
+                    g_BattleActors[i]->parentActorSlot = pActor->actorSlot;
+                    g_BattleActors[i]->isAttached = arg & 2;
+                    g_BattleActors[i]->skipGroundSnap = 1;
+                    if (arg & 1) {
+                        BattleSprite *pJoint = &pActor->pSprites[high];
+
+                        SetRotMatrix(&pJoint->globalTransform);
+                        identity.t[0] = 0;
+                        identity.t[1] = 0;
+                        identity.t[2] = 0;
+                        SetTransMatrix(&identity);
+                        axis[0] = 0x1000;
+                        axis[1] = 0;
+                        axis[2] = 0;
+                        gte_ldv0(axis);
+                        gte_mvmva(1, 0, 0, 0, 0);
+                        gte_stlvnl(&axisX);
+                        axis[0] = 0;
+                        axis[1] = 0x1000;
+                        gte_ldv0(axis);
+                        gte_mvmva(1, 0, 0, 0, 0);
+                        gte_stlvnl(&axisY);
+                        axis[1] = 0;
+                        axis[2] = 0x1000;
+                        gte_ldv0(axis);
+                        gte_mvmva(1, 0, 0, 0, 0);
+                        gte_stlvnl(&axisZ);
+                        delta.vx = g_BattleActors[i]->pSprites->pos[0] - pJoint->globalTransform.t[0];
+                        delta.vy = g_BattleActors[i]->pSprites->pos[1] - pJoint->globalTransform.t[1];
+                        delta.vz = g_BattleActors[i]->pSprites->pos[2] - pJoint->globalTransform.t[2];
+                        g_BattleActors[i]->attachOffsetX =
+                            BattleComputeScaledSine((s32 *)&delta, &axisY, &axisZ, pActor->scale);
+                        g_BattleActors[i]->attachOffsetY =
+                            BattleComputeScaledSine((s32 *)&delta, &axisZ, &axisX, pActor->scale);
+                        g_BattleActors[i]->attachOffsetZ =
+                            BattleComputeScaledSine((s32 *)&delta, &axisX, &axisY, pActor->scale);
+                    } else {
+                        g_BattleActors[i]->attachOffsetX = x;
+                        g_BattleActors[i]->attachOffsetY = y;
+                        g_BattleActors[i]->attachOffsetZ = z;
+                    }
+                }
+            }
+            break;
+        }
+        case 0x26:
+            BattleResolveTargetSlot(pActor, arg, &param);
+            for (i = 0; i < 13; i++) {
+                if (((param >> i) & 1) && g_BattleActors[i] != NULL) {
+                    g_BattleActors[i]->parentActorSlot = 0xFF;
+                }
+            }
+            break;
+        case 0x27:
+            if (pActor->useScaledMatrices != 0) {
+                BattleUpdateScaledSpriteTransforms(pActor->pSprites, pActor->scale);
+            } else {
+                BattleUpdateSpriteTransforms(pActor->pSprites, pActor->scale);
+            }
+            break;
+        case 0x28:
+        case 0x29: {
+            s32 distance = BattleGetActorSpriteDistance(pActor);
+            s32 hasReached;
+            BattleSprite *pSprite;
+
+            if (pActor->moveDistance == 0) {
+                pActor->moveDistance = 1;
+            }
+            distance /= pActor->moveDistance;
+            param = *pScript++;
+            high = param >> 8;
+            hasReached = FALSE;
+            pSprite = &pActor->pSprites[(u8)param];
+            if (pSprite->p70 != NULL) {
+                hasReached = pSprite->p70->curFrame == high;
+            } else if (pSprite->p74 != NULL && pSprite->p74->curFrame == high) {
+                hasReached = TRUE;
+            }
+            if (hasReached) {
+                if (opcode == 0x28) {
+                    if (distance >= arg) {
+                        pScript = pStart;
+                        isRunning = FALSE;
+                    }
+                } else if (distance < arg) {
+                    pScript = pStart;
+                    isRunning = FALSE;
+                }
+            } else {
+                pScript = pStart;
+                isRunning = FALSE;
+            }
+            break;
+        }
+        case 0x2A:
+            if (BattleGetActorSpriteDistance(pActor) >= pActor->moveDistance) {
+                pScript = pStart;
+                isRunning = FALSE;
+            }
+            break;
+        case 0x2B:
+            if (BattleGetActorSpriteDistance(pActor) <= pActor->moveDistance) {
+                pScript = pStart;
+                isRunning = FALSE;
+            }
+            break;
+        case 0x2C:
+        case 0x2D: {
+            s32 dx = *pScript++ - pActor->pSprites->pos[0];
+            s32 dy = *pScript++ - pActor->pSprites->pos[1];
+            s32 dz = *pScript++ - pActor->pSprites->pos[2];
+            s32 distance = SquareRoot0(dx * dx + dy * dy + dz * dz);
+
+            if (opcode == 0x2C) {
+                if (distance >= pActor->moveDistance) {
+                    pScript = pStart;
+                    isRunning = FALSE;
+                }
+            } else if (pActor->moveDistance >= distance) {
+                pScript = pStart;
+                isRunning = FALSE;
+            }
+            break;
+        }
+        case 0x2E:
+            pActor->arrivalDistance = pActor->moveDistance;
+            param = *pScript++;
+            if (arg != 0) {
+                pActor->pArrivalScript = (s32)pStart + param;
+            } else {
+                pActor->pArrivalScript = 0;
+            }
+            break;
+        case 0x2F:
+            if (BattleGetAdjustedWaitCountdown() != 0) {
+                pScript = pStart;
+                isRunning = FALSE;
+            }
+            break;
+        case 0x30:
+            *pScript++ = 0;
+            break;
+        case 0x31: {
+            s16 *pLoop;
+
+            param = *pScript++;
+            pLoop = (s16 *)((s32)pStart + param);
+            param = *pLoop++;
+            high = param >> 8;
+            param = *pLoop + 1;
+            *pLoop++ = param;
+            if (param < high) {
+                pScript = pLoop;
+            }
+            break;
+        }
+        case 0x32:
+            param = *pScript;
+            pScript = (s16 *)((s32)pStart + param);
+            break;
+        case 0x33:
+            param = *pScript++;
+            if (g_BattleStageIndex != 0) {
+                pScript = (s16 *)((s32)pStart + param);
+            }
+            break;
+        case 0x34:
+            param = *pScript++;
+            if (pActor->unk22 == 0) {
+                pScript = (s16 *)((s32)pStart + param);
+            }
+            break;
+        case 0x35:
+            param = *pScript++;
+            if (rand() >= 0x4000) {
+                pScript = (s16 *)((s32)pStart + param);
+            }
+            break;
+        case 0x36:
+            pActor->waitTimer = 0;
+            pActor->waitFrames = *pScript++;
+            param = *pScript++;
+            if (arg != 0) {
+                pActor->pWaitScript = (s32)pStart + param;
+            } else {
+                pActor->pWaitScript = 0;
+            }
+            break;
+        case 0x37:
+            param = *pScript++;
+            if (arg != 0) {
+                pActor->pGroundScript = (s32)pStart + param;
+            } else {
+                pActor->pGroundScript = 0;
+            }
+            break;
+        case 0x38:
+            param = *pScript++;
+            BattleQueueSpriteCommandToPoint(pPool, pActor->pSprites, 0, arg, (u8)param, (u8)(param >> 8), pActor->posX,
+                                            pActor->posY, pActor->posZ);
+            break;
+        case 0x39:
+            param = *pScript++;
+            BattleQueueSpriteCommandToPoint(pPool, pActor->pSprites, 1, arg, (u8)param, (u8)(param >> 8), pActor->posX,
+                                            pActor->posY, pActor->posZ);
+            break;
+        case 0x3A:
+            if (BattleGetQueuedCommandCode(2) == 0xFE || pActor->unk22 == 0 || pActor->unk35 != 0) {
+                if (BattleGetAdjustedWaitCountdown() != 0) {
+                    pScript = pStart;
+                    isRunning = FALSE;
+                }
+            }
+            break;
+        case 0x3B:
+            param = *pScript++;
+            if ((g_BattleSlotFlag8000Mask >> pActor->actorSlot) & 1) {
+                pScript = (s16 *)((s32)pStart + param);
+            }
+            break;
+        case 0x3C:
+            param = *pScript++;
+            low = (u8)param;
+            high = param >> 8;
+            SoundFadeElementVolumeById(low + BattleGetSoundBankId(pActor, arg), 0, high);
+            break;
+        case 0x3D:
+            param = pActor->commandCount;
+            if (param >= 2) {
+                for (i = 1; i < param; i++) {
+                    if (pActor->commandArgs[i + 1] == arg) {
+                        goto runQueuedCommands;
+                    }
+                }
+            }
+            break;
+        case 0x3E:
+            low = TRUE;
+            for (i = 0; i < 13; i++) {
+                if ((g_BattleCommandActorMask >> i) & 1) {
+                    switch (g_BattleActorCommandIds[g_BattleCommandRowIndex - 1].unk00[i]) {
+                    case 0:
+                    case 1:
+                        high = 0;
+                        break;
+                    case 2:
+                    case 3:
+                    case 5:
+                        high = 5;
+                        break;
+                    default:
+                        high = 4;
+                        break;
+                    }
+                    if (high != arg && arg < 8) {
+                        low = FALSE;
+                    }
+                    if (arg == 8 && (g_BattleActors[i] == NULL || !(g_BattleActors[i]->flags4A & 2))) {
+                        low = FALSE;
+                    }
+                }
+            }
+            param = *pScript++;
+            if (low) {
+                pScript = (s16 *)((s32)pStart + param);
+            }
+            break;
+        case 0x3F:
+            BattleUpdateActorSlotsIfStateExists();
+            break;
+        case 0x40: {
+            s16 x = *pScript++;
+            s16 y = *pScript++;
+            s16 z = *pScript++;
+
+            BattleQueueSpriteRotationTween(pPool, pActor->pSprites, arg, x, y, z);
+            result = -1;
+            break;
+        }
+        case 0x41: {
+            s16 x = pActor->pSprites->rot[0] + *pScript++;
+            s16 y = pActor->pSprites->rot[1] + *pScript++;
+            s16 z = pActor->pSprites->rot[2] + *pScript++;
+
+            BattleQueueSpriteRotationTween(pPool, pActor->pSprites, arg, x, y, z);
+            result = -1;
+            break;
+        }
+        case 0x42:
+        case 0x43: {
+            s32 dx = pActor->posX - pActor->pSprites->pos[0];
+            s32 dy = pActor->posY - pActor->pSprites->pos[1];
+            s32 dz = pActor->posZ - pActor->pSprites->pos[2];
+            s16 pitch;
+            s16 yaw;
+            s16 roll;
+
+            if (opcode == 0x43) {
+                pitch = 0;
+                dy = 0;
+            } else {
+                pitch = ratan2(dy, SquareRoot0(dx * dx + dz * dz));
+            }
+            yaw = ratan2(-dx, -dz);
+            roll = 0;
+            if (dx != 0 || dy != 0 || dz != 0) {
+                BattleQueueSpriteRotationTween(pPool, pActor->pSprites, arg, pitch, yaw, roll);
+                result = -1;
+            }
+            break;
+        }
+        case 0x44:
+            pActor->rotOffset[0] = *pScript++;
+            pActor->rotOffset[1] = *pScript++;
+            pActor->rotOffset[2] = *pScript++;
+            break;
+        case 0x45:
+            pActor->rotOffset[0] += *pScript++;
+            pActor->rotOffset[1] += *pScript++;
+            pActor->rotOffset[2] += *pScript++;
+            break;
+        case 0x46:
+            pActor->rotStep[0] = *pScript++;
+            pActor->rotStep[1] = *pScript++;
+            pActor->rotStep[2] = *pScript++;
+            break;
+        case 0x47:
+            pActor->rotStep[0] += *pScript++;
+            pActor->rotStep[1] += *pScript++;
+            pActor->rotStep[2] += *pScript++;
+            break;
+        case 0x48:
+            pActor->skipGroundSnap = arg;
+            break;
+        case 0x49:
+            pActor->pSprites->pos[0] = *pScript++;
+            pActor->pSprites->pos[1] = *pScript++;
+            pActor->pSprites->pos[2] = *pScript++;
+            break;
+        case 0x4A:
+            if (arg == 0xFB) {
+                s32 dx = pActor->pSprites->pos[0] - pActor->posX;
+                s32 dy = pActor->pSprites->pos[1] - pActor->posY;
+                s32 dz = pActor->pSprites->pos[2] - pActor->posZ;
+                s32 distance = SquareRoot0(dx * dx + dy * dy + dz * dz) + 1;
+
+                pActor->pSprites->pos[0] = pActor->posX + dx * pActor->moveDistance / distance;
+                pActor->pSprites->pos[1] = pActor->posY + dy * pActor->moveDistance / distance;
+                pActor->pSprites->pos[2] = pActor->posZ + dz * pActor->moveDistance / distance;
+            } else {
+                u8 slot = BattleResolveTargetSlot(pActor, arg, &param);
+
+                pActor->pSprites->pos[0] = g_BattleSlotPositions[slot].x;
+                pActor->pSprites->pos[2] = g_BattleSlotPositions[slot].z;
+            }
+            break;
+        case 0x4B:
+            pActor->posOffset[0] = *pScript++;
+            pActor->posOffset[1] = *pScript++;
+            pActor->posOffset[2] = *pScript++;
+            break;
+        case 0x4C:
+            pActor->posOffset[0] += *pScript++;
+            pActor->posOffset[1] += *pScript++;
+            pActor->posOffset[2] += *pScript++;
+            break;
+        case 0x4D:
+            pActor->posStep[0] = *pScript++;
+            pActor->posStep[1] = *pScript++;
+            pActor->posStep[2] = *pScript++;
+            break;
+        case 0x4E:
+            pActor->posStep[0] += *pScript++;
+            pActor->posStep[1] += *pScript++;
+            pActor->posStep[2] += *pScript++;
+            break;
+        case 0x4F: {
+            s32 dx = pActor->posX - pActor->pSprites->pos[0];
+            s32 dy = pActor->posY - pActor->pSprites->pos[1];
+            s32 dz = pActor->posZ - pActor->pSprites->pos[2];
+
+            if (arg == 0) {
+                arg = 1;
+            }
+            pActor->posOffset[2] = (SquareRoot0(dx * dx + dy * dy + dz * dz) / arg << 12) /
+                                   (pActor->scale * pActor->pSprites->scale.vz >> 12) / 2;
+            if (((ratan2(-dx, -dz) - (u16)pActor->pSprites->rot[1] + 0x400) & 0xFFF) < 0x800) {
+                pActor->posOffset[2] = -pActor->posOffset[2];
+            }
+            break;
+        }
+        case 0x50:
+            pActor->followTargetId = 0;
+            pActor->posX = *pScript++;
+            pActor->posY = *pScript++;
+            pActor->posZ = *pScript++;
+            break;
+        case 0x51: {
+            u8 slot;
+
+            pActor->followTargetId = 0;
+            slot = BattleResolveTargetSlot(pActor, arg, &param);
+            pActor->posX = g_BattleSlotPositions[slot].x;
+            pActor->posY = g_BattleSlotPositions[slot].y;
+            pActor->posZ = g_BattleSlotPositions[slot].z;
+            break;
+        }
+        case 0x52:
+            pActor->followTargetId = arg;
+            pActor->followJointIndex = *pScript++;
+            pActor->localX = *pScript++;
+            pActor->localY = *pScript++;
+            pActor->localZ = *pScript++;
+            if (arg != 0) {
+                func_800AEF68(pActor);
+            }
+            break;
+        case 0x53: {
+            VECTOR pointHit;
+            SVECTOR point;
+
+            point.vx = pActor->posX;
+            point.vy = 0;
+            point.vz = pActor->posZ;
+            BattleProjectPointOntoIndexedTriangle(&point, BattleFindTriangleContainingPoint(&point), &pointHit);
+            pActor->posY = point.vy;
+            break;
+        }
+        case 0x54:
+            pActor->moveDistance = *pScript++ * (pActor->scale * pActor->pSprites->scale.vz >> 12) >> 12;
+            break;
+        case 0x55:
+            pActor->moveDistance += *pScript++ * (pActor->scale * pActor->pSprites->scale.vz >> 12) >> 12;
+            break;
+        case 0x56:
+            pActor->moveDistance += *pScript++;
+            break;
+        case 0x57:
+            i = (u8)BattleResolveTargetSlot(pActor, arg, &param);
+            pActor->moveDistance += BattleGetActorRadius(i);
+            break;
+        case 0x58:
+            pActor->followTargetId = arg;
+            pActor->followJointIndex = 0;
+            pActor->localX = 0;
+            pActor->localY = 0;
+            pActor->localZ = 0;
+            if (arg != 0) {
+                func_800AEF68(pActor);
+            }
+            break;
+        case 0x59:
+            pActor->followTargetId = 0;
+            pActor->posX = g_BattleStageData->points[arg].second.x;
+            pActor->posY = g_BattleStageData->points[arg].second.y;
+            pActor->posZ = g_BattleStageData->points[arg].second.z;
+            break;
+        case 0x5A:
+            pActor->followTargetId = 0;
+            pActor->posX = g_BattleStageData->points[arg].first.x;
+            pActor->posY = g_BattleStageData->points[arg].first.y;
+            pActor->posZ = g_BattleStageData->points[arg].first.z;
+            break;
+        case 0x5B:
+            param = pActor->commandCount;
+            if (arg != 1 || param < 2) {
+                pActor->commandCount = arg;
+                if (arg == 2) {
+                runQueuedCommands:
+                    pActor->commandCount = 0;
+                    if (param >= 2) {
+                        for (i = 1; i < param; i++) {
+                            BattleAppendActorCommandBytes(pActor, g_BattleActors[pActor->commands[i + 1]], pPool,
+                                                          pActor->commandArgs[i + 1]);
+                        }
+                        return;
+                    }
+                }
+            }
+            break;
+        case 0x5C:
+            param = *pScript++;
+            if (pActor->posX == pActor->pSprites->pos[0] && pActor->posY == pActor->pSprites->pos[1] &&
+                pActor->posZ == pActor->pSprites->pos[2]) {
+                pScript = (s16 *)((s32)pStart + param);
+            }
+            break;
+        case 0x5D:
+            param = *pScript++;
+            pActor->pSprites[param].scale.pad = arg;
+            break;
+        case 0x5E:
+            param = *pScript++;
+            pActor->scale = param;
+            break;
+        case 0x5F:
+            param = *pScript++;
+            pActor->flags4A = param;
+            break;
+        case 0x60: {
+            u8 area = g_BattleSlotRecords[pActor->actorSlot][0];
+
+            pActor->posX = (g_BattleStageData->areas[area].x0 + g_BattleStageData->areas[area].x1) >> 1;
+            pActor->posY = 0;
+            pActor->posZ = (g_BattleStageData->areas[area].z0 + g_BattleStageData->areas[area].z1) >> 1;
+            break;
+        }
+        case 0x61:
+            param = *pScript++;
+            if (BattleIsCharSlot18InUse(pActor->actorSlot) != 0) {
+                pScript = (s16 *)((s32)pStart + param);
+            }
+            break;
+        case 0x62:
+            BattleApplyNodeOffset(pActor, &pActor->pSprites[*pScript++], arg, *pScript++, *pScript++, *pScript++);
+            break;
+        case 0x63:
+            param = *pScript++;
+            pActor->stepIndex = 0;
+            pActor->stepCount = -1;
+            pActor->pointIndex = 0;
+            pActor->pointCount = arg;
+            pActor->pPointCursor = (mem_addr)pScript;
+            pScript = (s16 *)((s32)pStart + param);
+            break;
+        case 0x64:
+            pActor->swingOffsetY = *pScript++;
+            break;
+        case 0x65:
+        case 0x66: {
+            s16 x;
+            s16 y;
+            s16 z;
+            s16 dx;
+            s16 dz;
+            s16 kind;
+            s16 pointY;
+
+            param = *pScript++;
+            low = (u8)param;
+            high = param >> 8;
+            param = *pScript++;
+            low2 = (u8)param;
+            high2 = param >> 8;
+            if (opcode == 0x65) {
+                x = g_BattleSlotVectorsB.vx;
+                y = g_BattleSlotVectorsB.vy;
+                z = g_BattleSlotVectorsB.vz;
+            } else {
+                x = g_BattleSlotVectors.vx;
+                y = g_BattleSlotVectors.vy;
+                z = g_BattleSlotVectors.vz;
+            }
+            dx = (u8)BattleResolveTargetSlot(pActor, high, &pointY);
+            kind = 2;
+            pointY = *pScript++;
+            if (high == 0xF6) {
+                dx = pActor->posX;
+                pointY += pActor->posY;
+                dz = pActor->posZ;
+            } else if (high == 0xF5) {
+                dx = g_BattleStageData->points[low2].first.x;
+                pointY += g_BattleStageData->points[low2].first.y;
+                dz = g_BattleStageData->points[low2].first.z;
+            } else if (high == 0xF4) {
+                dx = g_BattleStageData->points[low2].second.x;
+                pointY += g_BattleStageData->points[low2].second.y;
+                dz = g_BattleStageData->points[low2].second.z;
+            } else if (g_BattleActors[dx] != NULL) {
+                pointY = BattleGetActorHeight(dx) * pointY / 4096;
+                kind = 0;
+                dz = -1;
+                if (high == 0xF9) {
+                    for (dz = 0; dz < 13; dz++) {
+                        if ((g_BattleCommandActorMask >> dz) & 1) {
+                            break;
+                        }
+                    }
+                }
+            } else {
+                pointY = pointY / 64;
+                kind = 0;
+                dz = -1;
+            }
+            BattleSetBlockSlotCommand(pPool, opcode - 0x5E, arg + kind, low, x, y, z, dx, pointY, dz, high2);
+            break;
+        }
+        case 0x67: {
+            s16 delta;
+            s16 base;
+            s16 start;
+            s16 end;
+
+            param = *pScript++;
+            low = (u8)param;
+            high = param >> 8;
+            param = *pScript++;
+            low2 = (u8)param;
+            high2 = param >> 8;
+            delta = *pScript++;
+            param = *pScript++;
+            if (arg & 0x20) {
+                base = 0;
+            } else {
+                base = pActor->pSprites->rot[1];
+            }
+            arg &= 0x1F;
+            if (high == 0) {
+                start = D_800C3B90 & 0xFFF;
+            } else if (high == 1) {
+                start = D_800C3BA0 & 0xFFF;
+            } else if (high == 2) {
+                start = D_800C3B94 & 0xFFF;
+            } else {
+                if (high == 3) {
+                    start = D_800C3B98;
+                } else if (high == 4) {
+                    start = D_800C3BA4;
+                } else if (high == 5) {
+                    start = D_800C3BA8;
+                } else if (high == 6) {
+                    start = D_800C3B9C;
+                }
+                delta = delta * g_BattleStageData->distanceScale >> 12;
+                param = param * g_BattleStageData->distanceScale >> 12;
+            }
+            if (low2 & 0x20) {
+                end = start;
+                start = end + delta;
+            } else {
+                if (high < 2) {
+                    start = (delta + base) & 0xFFF;
+                } else if (high < 3) {
+                    start = delta & 0xFFF;
+                } else {
+                    start = delta;
+                }
+                end = start;
+            }
+            if (low2 & 0x40) {
+                end += param;
+            } else if (high < 3) {
+                s16 origin;
+                s16 turn;
+
+                if (high < 2) {
+                    origin = (delta + base) & 0xFFF;
+                } else {
+                    origin = delta & 0xFFF;
+                }
+                turn = (param - delta) & 0xFFF;
+                end = turn;
+                if (turn >= 0x800) {
+                    end = turn | 0xF000;
+                }
+                end += origin;
+            } else {
+                end = param;
+            }
+            BattleSetBlockSlotCommand(pPool, high, arg + 2, low, start, 0, 0, end, 0, 0, high2);
+            break;
+        }
+        case 0x68: {
+            s32 dx = g_BattleSlotVectorsB.vx - g_BattleSlotVectors.vx;
+            s32 dz = g_BattleSlotVectorsB.vz - g_BattleSlotVectors.vz;
+
+            BattleReleaseBlockSlots(pPool);
+            BattleSetAnimState4();
+            g_BattleBlockPoolStepPending = 1;
+            D_800C3B84 = 0xFF;
+            D_800C3BA0 = D_800C3B90 = ratan2(dx, dz) & 0xFFF;
+            D_800C3B94 = 0;
+            D_800C3B98 = 0;
+            D_800C3B9C = 0;
+            D_800C3B8C = 0;
+            D_800C3BA8 = 0;
+            D_800C3BA4 = 0;
+            break;
+        }
+        case 0x69:
+            if (D_800C3B84 != 0xFF) {
+                if (D_800C3B88 & 1) {
+                    pScript = pStart;
+                    isRunning = FALSE;
+                } else {
+                    D_800C3B84 = 0xFF;
+                }
+            } else {
+                D_800C3B84 = arg;
+                pScript = pStart;
+                isRunning = FALSE;
+            }
+            break;
+        case 0x6A:
+            D_800C3B8C = 1;
+            break;
+        case 0x6B:
+            param = *pScript++;
+            pActor->pSprites[param].rotDirection = arg;
+            break;
+        case 0x6C:
+            if (ArchiveDataSync() != 0) {
+                pScript = pStart;
+                isRunning = FALSE;
+            }
+            break;
+        case 0x6D:
+            pActor->isBusy = arg & 1;
+            break;
+        case 0x6E: {
+            u8 slot;
+
+            slot = BattleResolveTargetSlot(pActor, arg, &param);
+            param = *pScript++;
+            if (g_BattleActors[slot] != NULL && g_BattleActors[slot]->isBusy == (param & 1)) {
+                pScript = pStart;
+                isRunning = FALSE;
+            }
+            break;
+        }
+        case 0x6F:
+            if (arg != 0) {
+                pActor->savedActorMask = g_BattleCommandActorMask;
+            } else {
+                pActor->savedActorMask = -1;
+            }
+            break;
+        case 0x70:
+            param = *pScript++;
+            if (pActor->savedActorMask == g_BattleCommandActorMask) {
+                pScript = (s16 *)((s32)pStart + param);
+                isRunning = FALSE;
+            }
+            break;
+        case 0x71:
+            param = *pScript++;
+            if (arg == 0) {
+                D_800D39E4 = param;
+            }
+            break;
+        case 0x72:
+            if (g_BattleStageLoadQueued == 0) {
+                pScript = pStart;
+            }
+            isRunning = FALSE;
+            break;
+        case 0x73:
+            isRunning = FALSE;
+            BattleRequestStageLoad(D_800D39E4);
+            break;
+        case 0x74:
+            BattleTickCountersAndFreeUnitSlot();
+            return;
+        case 0x75:
+            param = *pScript++;
+            if ((ratan2(pActor->pSprites->pos[0] - pActor->posX, pActor->pSprites->pos[2] - pActor->posZ) & 0xFFF) ==
+                (pActor->pSprites->rot[1] & 0xFFF)) {
+                pScript = (s16 *)((s32)pStart + param);
+            }
+            break;
+        default:
+            pScript--;
+            isRunning = FALSE;
+            break;
+        }
+    }
+    pActor->actionValue = (s32)pScript;
+    if (tickState != 0) {
+        BattleIncrementStateTimer();
+    }
+}
+#endif
 void BattleQueueSpriteRotationTween(u8 *pPool, BattleSprite *pSprite, s32 arg2, s32 arg3, s32 arg4, s32 arg5) {
     BattleBlock *pNode;
 
@@ -682,15 +2176,6 @@ typedef struct {
     /* 0x001 */ u8 animIndexBase[0x16F]; // 1-based animation index of each of the slot's files
 } BattleSlotFiles; // Size: 0x170
 
-typedef struct {
-    /* 0x000 */ u8 unk0[0x35F];
-    /* 0x35F */ u8 soundMode;
-    /* 0x360 */ u8 unk360[0x17C];
-    /* 0x4DC */ u16 pointX;
-    /* 0x4DE */ u16 pointY;
-    /* 0x4E0 */ u16 pointZ;
-} BattleStageData; // Size: 0x4E2
-
 // One entry of the battle part-slot table: misc21's BattlePartSlot with the part it hangs off.
 typedef struct {
     /* 0x00 */ u16 x;
@@ -707,29 +2192,18 @@ typedef struct {
 
 extern BattleSlotFiles g_BattleSlotFileCount[];
 extern BattlePartSlot g_BattlePartSlots[];
-extern BattleStageData *g_BattleStageData;
-extern MATRIX *g_BattleColorMatrix;
-extern s32 g_BattleCommandRowIndex;
 extern u8 g_BattleSpritePool[];
 extern SpriteAnimPackage g_SpriteAnimPackageDirs5;
-extern SpriteAnimPackage g_SpriteAnimPackageDirs6;
 extern s32 BattleTestActorCommandMask(s32 arg0, s32 arg1);
 extern void BattleCreateModelPartTask(void *pAnimFile, s32 animIndex, void *pOffset, s16 direction, s16 scale,
                                       BattleStepAnimCommand *pInfo, BattleActor *pModel);
-extern s32 BattleFindTriangleContainingPoint(SVECTOR *pPoint);
-extern void BattleProjectPointOntoIndexedTriangle(SVECTOR *pPoint, s32 index, void *pOut);
 extern void BattleStoreMinusOneS16(BattleActorEntry *pEntry, void *arg1);
 extern s32 BattleSetupPositionTween(BattleActorEntry *pEntry, void *pPool, s16 spriteIndex, s32 project3D, s16 count,
                                     u16 divisor, u8 a, u8 b, u8 c, u8 d, u8 e, u8 f, s16 x0, s16 y0, s16 z0,
                                     s16 x1, s16 y1, s16 z1, u16 semiTrans);
 extern void SoundPlaySoundEffectOnFreePair(s32 sound);
 extern void SoundSetElementVolumeById(s32 sound, s32 volume);
-extern void BattleUpdateActorSlotsIfStateExists(void);
 extern void BattleQueueActorCommandPreservingSelection(u16 slot, u16 mask, s32 action);
-extern void BattleFreeImageEntry(Temp8 *pTexture);
-extern void func_800A3640(Temp8 *pTexture, Temp8 *pSource, s32 mode, s32 effects, MATRIX *pRows, s16 x0, s16 y0,
-                          s16 color0, s16 x1, s16 y1, s16 color1, s16 x, s16 y, s32 width, s32 height,
-                          s16 angleStep, s16 divisor, s16 offset, s16 (*pInterpolate)(s16, s16, s16));
 
 void func_800AE2A4(BattleActor *pActor, u8 *arg1, u8 *arg2) {
     BattleStepCommand *pCommand;
@@ -801,9 +2275,9 @@ void func_800AE2A4(BattleActor *pActor, u8 *arg1, u8 *arg2) {
                 if ((pAnim->groundMode & 0x7F) == 1) {
                     vec.vy = pActor->groundY;
                 } else if ((pAnim->groundMode & 0x7F) == 2) {
-                    vec.vx = g_BattleStageData->pointX;
-                    vec.vy = g_BattleStageData->pointY;
-                    vec.vz = g_BattleStageData->pointZ;
+                    vec.vx = g_BattleStageData->points[8].first.x;
+                    vec.vy = g_BattleStageData->points[8].first.y;
+                    vec.vz = g_BattleStageData->points[8].first.z;
                     BattleProjectPointOntoIndexedTriangle(&vec, BattleFindTriangleContainingPoint(&vec), projected);
                 } else {
                     vec.vy = mac[1];

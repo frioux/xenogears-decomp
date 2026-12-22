@@ -212,8 +212,8 @@ typedef struct {
 } BattleSpriteState; // Size: 0xA8
 
 // A battle participant. g_BattleActors[] holds one pointer per slot. Only the
-// fields read by src/battle/main/misc24 and misc25 are named; other battle
-// units reach past 0x186, so 0x1A0 is a lower bound on the real size. The gear
+// fields read by src/battle/main/misc24 and misc25 are named. The size is the one
+// func_800AAD54 allocates and copies when it clones an actor. The gear
 // side's Model (include/libgear/main.h) is the same layout and names the
 // height/attach/position fields below the same way.
 typedef struct {
@@ -276,7 +276,7 @@ typedef struct {
     /* 0x088 */ s16 posX;
     /* 0x08A */ s16 posY;
     /* 0x08C */ s16 posZ;
-    /* 0x08E */ u16 moveDistance; // the distance a move command stops at: the distance commands scale its operand by the actor's size, and command 0x2E copies it into arrivalDistance
+    /* 0x08E */ s16 moveDistance; // the distance a move command stops at: the distance commands scale its operand by the actor's size, and command 0x2E copies it into arrivalDistance
     /* 0x090 */ s16 textureOffsetX; // added to the material records' texture x, as in libgear's Model; negative = no offset
     /* 0x092 */ u16 textureOffsetY;
     /* 0x094 */ u16 blendOffsetX; // added to the command's x, as in libgear's Model (func_800AE2A4)
@@ -301,8 +301,7 @@ typedef struct {
     /* 0x110 */ mem_addr pEntries; // numEntries BattleActorEntry records
     /* 0x114 */ mem_addr pModelListEntries; // freed one by one with BattleFreeModelListEntryBuffers
     /* 0x118 */ Temp8* pTextures; // the libgear texture-upload records of the model: freed one by one with BattleFreeImageEntry
-    /* 0x11C */ u8 unk11C[0x84];
-} BattleActor; // Size: 0x1A0
+} BattleActor; // Size: 0x11C
 
 // The per-slot action state a slot entry carries at +0xA4 (0xCC bytes): the
 // status words, the scaled stats and the slot's copy of the equipped weapon
