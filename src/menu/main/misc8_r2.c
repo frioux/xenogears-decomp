@@ -576,17 +576,9 @@ void MenuBuildPartyCharacterPrims(s32 arg0) {
         }
     }
     g_Menu->pManager->shouldRenderCharacters = 1;
-    // The three prims are reached index-first: the `polysCursor[...]` subscript
-    // re-bases the address sum onto the block pointer, which is the commuted addu
-    // retail does not have.
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
-        (i * 2 + g_Menu->pCursors->renderContexts[i])[g_Menu->pCursors->polysCursor].x0 = 0x90;
-        (i * 2 + g_Menu->pCursors->renderContexts[i])[g_Menu->pCursors->polysCursor].y0 = i * 0x38 + 0x30;
-        (i * 2 + g_Menu->pCursors->renderContexts[i])[g_Menu->pCursors->polysCursor].x1 = 0xA0;
-        (i * 2 + g_Menu->pCursors->renderContexts[i])[g_Menu->pCursors->polysCursor].y1 = i * 0x38 + 0x30;
-        (i * 2 + g_Menu->pCursors->renderContexts[i])[g_Menu->pCursors->polysCursor].x2 = 0x90;
-        (i * 2 + g_Menu->pCursors->renderContexts[i])[g_Menu->pCursors->polysCursor].y2 = i * 0x38 + 0x40;
-        (i * 2 + g_Menu->pCursors->renderContexts[i])[g_Menu->pCursors->polysCursor].x3 = 0xA0;
-        (i * 2 + g_Menu->pCursors->renderContexts[i])[g_Menu->pCursors->polysCursor].y3 = i * 0x38 + 0x40;
+        setXY4(&g_Menu->pCursors->polysCursor[i * 2 + g_Menu->pCursors->renderContexts[i]],
+               0x90, i * 0x38 + 0x30, 0xA0, i * 0x38 + 0x30,
+               0x90, i * 0x38 + 0x40, 0xA0, i * 0x38 + 0x40);
     }
 }

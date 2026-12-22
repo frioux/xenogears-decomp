@@ -159,22 +159,12 @@ void MenuSetWindowBorderTop(u_char index, u_short x, u_short y, u_short width) {
     s32 halfWidth;
     s32 i;
 
-    (pWindow->polysWindowBorderTop + g_Menu->renderContext)->u0 = 0;
-    (pWindow->polysWindowBorderTop + g_Menu->renderContext)->v0 = 0x84;
-    (pWindow->polysWindowBorderTop + g_Menu->renderContext)->u1 = 7;
-    (pWindow->polysWindowBorderTop + g_Menu->renderContext)->v1 = 0x84;
-    (pWindow->polysWindowBorderTop + g_Menu->renderContext)->u2 = 0;
-    (pWindow->polysWindowBorderTop + g_Menu->renderContext)->v2 = 0x94;
-    (pWindow->polysWindowBorderTop + g_Menu->renderContext)->u3 = 7;
-    (pWindow->polysWindowBorderTop + g_Menu->renderContext)->v3 = 0x94;
-    (pWindow->polysWindowBorderTop + 2 + g_Menu->renderContext)->u0 = 0;
-    (pWindow->polysWindowBorderTop + 2 + g_Menu->renderContext)->v0 = 0x84;
-    (pWindow->polysWindowBorderTop + 2 + g_Menu->renderContext)->u1 = 7;
-    (pWindow->polysWindowBorderTop + 2 + g_Menu->renderContext)->v1 = 0x84;
-    (pWindow->polysWindowBorderTop + 2 + g_Menu->renderContext)->u2 = 0;
-    (pWindow->polysWindowBorderTop + 2 + g_Menu->renderContext)->v2 = 0x94;
-    (pWindow->polysWindowBorderTop + 2 + g_Menu->renderContext)->u3 = 7;
-    (pWindow->polysWindowBorderTop + 2 + g_Menu->renderContext)->v3 = 0x94;
+    setUV4(&pWindow->polysWindowBorderTop[g_Menu->renderContext],
+           0, 0x84, 7, 0x84,
+           0, 0x94, 7, 0x94);
+    setUV4(&pWindow->polysWindowBorderTop[g_Menu->renderContext + 2],
+           0, 0x84, 7, 0x84,
+           0, 0x94, 7, 0x94);
     halfWidth = (width - MENU_WINDOW_BORDER_SIZE * 2) / 2;
     MenuSetQuadVertices(pWindow->vertsWindowBorderTop1, x + MENU_WINDOW_BORDER_SIZE,
                         y - MENU_WINDOW_BORDER_SIZE, halfWidth, 0x10);
@@ -191,24 +181,12 @@ void MenuSetWindowBorderBottom(u_char index, u_short x, u_short y, u_short width
     s32 halfWidth;
     s32 i;
 
-    // Prim addresses are formed on the prim pointer, not with [index + 2]: the
-    // index form makes gcc commute retail's `addu v0,v0,s6`.
-    (pWindow->polysWindowBorderBottom + g_Menu->renderContext)->u0 = 8;
-    (pWindow->polysWindowBorderBottom + g_Menu->renderContext)->v0 = 0x84;
-    (pWindow->polysWindowBorderBottom + g_Menu->renderContext)->u1 = 0xF;
-    (pWindow->polysWindowBorderBottom + g_Menu->renderContext)->v1 = 0x84;
-    (pWindow->polysWindowBorderBottom + g_Menu->renderContext)->u2 = 8;
-    (pWindow->polysWindowBorderBottom + g_Menu->renderContext)->v2 = 0x94;
-    (pWindow->polysWindowBorderBottom + g_Menu->renderContext)->u3 = 0xF;
-    (pWindow->polysWindowBorderBottom + g_Menu->renderContext)->v3 = 0x94;
-    (pWindow->polysWindowBorderBottom + 2 + g_Menu->renderContext)->u0 = 8;
-    (pWindow->polysWindowBorderBottom + 2 + g_Menu->renderContext)->v0 = 0x84;
-    (pWindow->polysWindowBorderBottom + 2 + g_Menu->renderContext)->u1 = 0xF;
-    (pWindow->polysWindowBorderBottom + 2 + g_Menu->renderContext)->v1 = 0x84;
-    (pWindow->polysWindowBorderBottom + 2 + g_Menu->renderContext)->u2 = 8;
-    (pWindow->polysWindowBorderBottom + 2 + g_Menu->renderContext)->v2 = 0x94;
-    (pWindow->polysWindowBorderBottom + 2 + g_Menu->renderContext)->u3 = 0xF;
-    (pWindow->polysWindowBorderBottom + 2 + g_Menu->renderContext)->v3 = 0x94;
+    setUV4(&pWindow->polysWindowBorderBottom[g_Menu->renderContext],
+           8, 0x84, 0xF, 0x84,
+           8, 0x94, 0xF, 0x94);
+    setUV4(&pWindow->polysWindowBorderBottom[g_Menu->renderContext + 2],
+           8, 0x84, 0xF, 0x84,
+           8, 0x94, 0xF, 0x94);
     bottom = y + height - MENU_WINDOW_BORDER_SIZE;
     halfWidth = (width - MENU_WINDOW_BORDER_SIZE * 2) / 2;
     MenuSetQuadVertices(pWindow->vertsWindowBorderBottom1, x + MENU_WINDOW_BORDER_SIZE, bottom, halfWidth, 0x10);
@@ -224,22 +202,12 @@ void MenuSetWindowBorderLeft(u_char index, u_short x, u_short y, u_short height)
        s32 halfHeight;
        s32 i;
    
-       (pWindow->polysWindowBorderLeft + g_Menu->renderContext)->u0 = 0x10;
-       (pWindow->polysWindowBorderLeft + g_Menu->renderContext)->v0 = 0x84;
-       (pWindow->polysWindowBorderLeft + g_Menu->renderContext)->u1 = 0x20;
-       (pWindow->polysWindowBorderLeft + g_Menu->renderContext)->v1 = 0x84;
-       (pWindow->polysWindowBorderLeft + g_Menu->renderContext)->u2 = 0x10;
-       (pWindow->polysWindowBorderLeft + g_Menu->renderContext)->v2 = 0x8B;
-       (pWindow->polysWindowBorderLeft + g_Menu->renderContext)->u3 = 0x20;
-       (pWindow->polysWindowBorderLeft + g_Menu->renderContext)->v3 = 0x8B;
-       (pWindow->polysWindowBorderLeft + 2 + g_Menu->renderContext)->u0 = 0x10;
-       (pWindow->polysWindowBorderLeft + 2 + g_Menu->renderContext)->v0 = 0x84;
-       (pWindow->polysWindowBorderLeft + 2 + g_Menu->renderContext)->u1 = 0x20;
-       (pWindow->polysWindowBorderLeft + 2 + g_Menu->renderContext)->v1 = 0x84;
-       (pWindow->polysWindowBorderLeft + 2 + g_Menu->renderContext)->u2 = 0x10;
-       (pWindow->polysWindowBorderLeft + 2 + g_Menu->renderContext)->v2 = 0x8B;
-       (pWindow->polysWindowBorderLeft + 2 + g_Menu->renderContext)->u3 = 0x20;
-       (pWindow->polysWindowBorderLeft + 2 + g_Menu->renderContext)->v3 = 0x8B;
+       setUV4(&pWindow->polysWindowBorderLeft[g_Menu->renderContext],
+              0x10, 0x84, 0x20, 0x84,
+              0x10, 0x8B, 0x20, 0x8B);
+       setUV4(&pWindow->polysWindowBorderLeft[g_Menu->renderContext + 2],
+              0x10, 0x84, 0x20, 0x84,
+              0x10, 0x8B, 0x20, 0x8B);
        left = x - 8;
        halfHeight = (height - 0x10) / 2;
        MenuSetQuadVertices(pWindow->vertsWindowBorderLeft1, left, y + 8, 0x10, halfHeight);
@@ -256,22 +224,12 @@ void MenuSetWindowBorderRight(u_char index, u_short x, u_short y, u_short width,
     s32 halfHeight;
     s32 i;
 
-    (pWindow->polysWindowBorderRight + g_Menu->renderContext)->u0 = 0x10;
-    (pWindow->polysWindowBorderRight + g_Menu->renderContext)->v0 = 0x8C;
-    (pWindow->polysWindowBorderRight + g_Menu->renderContext)->u1 = 0x20;
-    (pWindow->polysWindowBorderRight + g_Menu->renderContext)->v1 = 0x8C;
-    (pWindow->polysWindowBorderRight + g_Menu->renderContext)->u2 = 0x10;
-    (pWindow->polysWindowBorderRight + g_Menu->renderContext)->v2 = 0x93;
-    (pWindow->polysWindowBorderRight + g_Menu->renderContext)->u3 = 0x20;
-    (pWindow->polysWindowBorderRight + g_Menu->renderContext)->v3 = 0x93;
-    (pWindow->polysWindowBorderRight + 2 + g_Menu->renderContext)->u0 = 0x10;
-    (pWindow->polysWindowBorderRight + 2 + g_Menu->renderContext)->v0 = 0x8C;
-    (pWindow->polysWindowBorderRight + 2 + g_Menu->renderContext)->u1 = 0x20;
-    (pWindow->polysWindowBorderRight + 2 + g_Menu->renderContext)->v1 = 0x8C;
-    (pWindow->polysWindowBorderRight + 2 + g_Menu->renderContext)->u2 = 0x10;
-    (pWindow->polysWindowBorderRight + 2 + g_Menu->renderContext)->v2 = 0x93;
-    (pWindow->polysWindowBorderRight + 2 + g_Menu->renderContext)->u3 = 0x20;
-    (pWindow->polysWindowBorderRight + 2 + g_Menu->renderContext)->v3 = 0x93;
+    setUV4(&pWindow->polysWindowBorderRight[g_Menu->renderContext],
+           0x10, 0x8C, 0x20, 0x8C,
+           0x10, 0x93, 0x20, 0x93);
+    setUV4(&pWindow->polysWindowBorderRight[g_Menu->renderContext + 2],
+           0x10, 0x8C, 0x20, 0x8C,
+           0x10, 0x93, 0x20, 0x93);
     right = x + width - 8;
     halfHeight = (height - 0x10) / 2;
     MenuSetQuadVertices(pWindow->vertsWindowBorderRight1, right, y + 8, 0x10, halfHeight);
@@ -469,10 +427,6 @@ void MenuSetCharacterLevelDigits(u_char index, u_char characterId, s32 x, s32 y)
     }
     for (i = 0; i < pWindow->unk63DigitsPrimCount; i++) {
         SetShadeTex(&pWindow->polysUnk63Digits[i * 2 + g_Menu->renderContext], 0);
-        // The element pointer must be formed before the base is added here; the
-        // indexed spelling (.polysUnk63Digits[i * 2 + ctx].r0) commutes retail's addu.
-        (pWindow->polysUnk63Digits + (i * 2 + g_Menu->renderContext))->r0 = 0;
-        (pWindow->polysUnk63Digits + (i * 2 + g_Menu->renderContext))->g0 = 0x80;
-        (pWindow->polysUnk63Digits + (i * 2 + g_Menu->renderContext))->b0 = 0;
+        setRGB0(&pWindow->polysUnk63Digits[i * 2 + g_Menu->renderContext], 0, 0x80, 0);
     }
 }

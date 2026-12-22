@@ -159,7 +159,6 @@ void func_801CDC6C(MenuCharacter* pCharacter, u_char characterIndex, u_char loca
     }
 }
 
-
 void MenuBuildCharacterPrims(MenuCharacter* pCharacter, u_char arg1, u_char arg2, s32 arg3, s32 arg4, u_char arg5) {
     MenuBuildCharacterLabelsAndPortrait(pCharacter, arg1, arg2, arg3, arg4, arg5);
     MenuBuildCharacterLevelDigits(pCharacter, arg1, arg2, arg3, arg4);
@@ -187,14 +186,12 @@ void MenuRenderString(int length, POLY_FT4* pPolys, int renderContext) {
         AddPrim(&g_Menu->pGfxEnv->ot[4], &pPolys[2 * i + renderContext]);
     }
 }
-// The prim is reached index-first (`ctx + array`): the `array[ctx]` spelling gives
-// gcc the commuted addu retail does not have.
 void MenuRenderSelectionCursor(void) {
     AddPrim(&g_Menu->pGfxEnv->ot[4],
-            g_Menu->pCursorPrims->drawModeRenderContext + g_Menu->pCursorPrims->drModes1);
+            &g_Menu->pCursorPrims->drModes1[g_Menu->pCursorPrims->drawModeRenderContext]);
     if (g_Menu->pManager->shouldRenderPointerCursor) {
         AddPrim(&g_Menu->pGfxEnv->ot[4],
-                g_Menu->pCursorPrims->cursorRenderContext + g_Menu->pCursorPrims->polysPointerCursor);
+                &g_Menu->pCursorPrims->polysPointerCursor[g_Menu->pCursorPrims->cursorRenderContext]);
     }
 }
 void MenuRenderPointerCursors(void) {
@@ -237,11 +234,6 @@ void MenuAddGoldAndPlayTimePrims(void) {
         MenuRenderString(4, g_Menu->pPlayTimeDigits->polys[7], g_Menu->pPlayTimeDigits->renderContext);
     }
 }
-// 2.6.0 is what puts the loop increment in retail's `beqz` delay slot, so this
-// function only matches on this preset (97.78 under Default).  The two AddPrim
-// addresses reach the still opaque four prim table at offset 0 (`unk0` in the
-// header) through a byte pointer, and must keep the `&pData[ctx * size + K]`
-// subscript spelling: the pointer-sum form loses retail's addiu 0x50 order.
 void MenuAddCharacterWindowPrims(void) {
     s32 i;
     MenuCharacterWindow* pWindow;
@@ -249,9 +241,9 @@ void MenuAddCharacterWindowPrims(void) {
     for (i = 0; i < MENU_CHARACTER_WINDOW_COUNT; i++) {
         pWindow = g_Menu->characterWindows[i];
         if (g_Menu->pManager->shouldRenderCharacterWindows[i]) {
-            AddPrim(&g_Menu->pGfxEnv->ot[4], (void*)&((u8*)pWindow)[pWindow->renderContext * sizeof(POLY_FT4)]);
+            AddPrim(&g_Menu->pGfxEnv->ot[4], &pWindow->polysPortrait[pWindow->renderContext]);
             AddPrim(&g_Menu->pGfxEnv->ot[4],
-                    (void*)&((u8*)pWindow)[pWindow->renderContext * sizeof(POLY_FT4) + 0x50]);
+                    &pWindow->polysName[pWindow->renderContext]);
             MenuRenderString(pWindow->iconsPrimCount, pWindow->polysIcons, pWindow->renderContext);
             MenuRenderString(pWindow->hpPrimCount, pWindow->polysHp, pWindow->renderContext);
             MenuRenderString(pWindow->maxHpPrimCount, pWindow->polysMaxHp, pWindow->renderContext);
@@ -286,13 +278,13 @@ void MenuAddUnk35CTransformedPrims(void) {
     for (i = 0; i < MENU_STAT_LABEL_ROW_COUNT; i++) {
         if (STAT_PRIMS->built[i]) {
             if (STAT_PRIMS->deltaDrawn) {
-            RotTransPers4(&STAT_PRIMS->deltaBar[i][0], &STAT_PRIMS->deltaBar[i][1], &STAT_PRIMS->deltaBar[i][2], &STAT_PRIMS->deltaBar[i][3],
-                          (long*)&STAT_PRIMS->deltaColors[i][STAT_PRIMS->deltaBarContext[i]].x0, (long*)&STAT_PRIMS->deltaColors[i][STAT_PRIMS->deltaBarContext[i]].x1,
-                          (long*)&STAT_PRIMS->deltaColors[i][STAT_PRIMS->deltaBarContext[i]].x2, (long*)&STAT_PRIMS->deltaColors[i][STAT_PRIMS->deltaBarContext[i]].x3,
-                          &interpolated, &flag);
-            AddPrim(&g_Menu->pGfxEnv->ot[4], &STAT_PRIMS->deltaColors[i][STAT_PRIMS->deltaBarContext[i]]);
-            MenuRenderTransformedQuads(STAT_PRIMS->deltaCount[i], STAT_PRIMS->deltaVerts[i][0], STAT_PRIMS->deltaPrims[i],
-                                       STAT_PRIMS->deltaContext[i]);
+                RotTransPers4(&STAT_PRIMS->deltaBar[i][0], &STAT_PRIMS->deltaBar[i][1], &STAT_PRIMS->deltaBar[i][2], &STAT_PRIMS->deltaBar[i][3],
+                              (long*)&STAT_PRIMS->deltaColors[i][STAT_PRIMS->deltaBarContext[i]].x0, (long*)&STAT_PRIMS->deltaColors[i][STAT_PRIMS->deltaBarContext[i]].x1,
+                              (long*)&STAT_PRIMS->deltaColors[i][STAT_PRIMS->deltaBarContext[i]].x2, (long*)&STAT_PRIMS->deltaColors[i][STAT_PRIMS->deltaBarContext[i]].x3,
+                              &interpolated, &flag);
+                AddPrim(&g_Menu->pGfxEnv->ot[4], &STAT_PRIMS->deltaColors[i][STAT_PRIMS->deltaBarContext[i]]);
+                MenuRenderTransformedQuads(STAT_PRIMS->deltaCount[i], STAT_PRIMS->deltaVerts[i][0], STAT_PRIMS->deltaPrims[i],
+                                           STAT_PRIMS->deltaContext[i]);
             }
             RotTransPers4(&STAT_PRIMS->valueBar[i][0], &STAT_PRIMS->valueBar[i][1], &STAT_PRIMS->valueBar[i][2], &STAT_PRIMS->valueBar[i][3],
                           (long*)&STAT_PRIMS->valueColors[i][STAT_PRIMS->valueBarContext[i]].x0, (long*)&STAT_PRIMS->valueColors[i][STAT_PRIMS->valueBarContext[i]].x1,
@@ -326,19 +318,17 @@ typedef struct {
     /* 0x299 */ u_char renderContext;
     /* 0x29A */ u8 unk29A[0x12];
 } MenuEquipmentPanel; // Size: 0x2AC
+
+#define EQUIPMENT_PANEL ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)
+
 void MenuAddUnk360Prims(void) {
     s32 i;
-    MenuEquipmentPanel* pPanel;
-    MenuEquipmentPanelRow* pRow;
 
     if (g_Menu->pManager->shouldRenderPanel[1]) {
         for (i = 0; i < MENU_EQUIPMENT_PANEL_ROW_COUNT; i++) {
-            pPanel = (MenuEquipmentPanel*)g_Menu->pEquipmentPanel;
-            if (pPanel->shouldRenderRows[i]) {
-                // The row address has to be summed in integer space: a pointer sum gives
-                // gcc the commuted `addu a2,v1,a2` retail does not have (99.71).
-                pRow = (MenuEquipmentPanelRow*)(i * sizeof(MenuEquipmentPanelRow) + (u32)pPanel);
-                MenuRenderTransformedQuads(1, pRow->verts, pRow->prims, pPanel->renderContext);
+            if (EQUIPMENT_PANEL->shouldRenderRows[i]) {
+                MenuRenderTransformedQuads(1, EQUIPMENT_PANEL->rows[i].verts, EQUIPMENT_PANEL->rows[i].prims,
+                                           EQUIPMENT_PANEL->renderContext);
             }
         }
     }
@@ -360,34 +350,26 @@ void MenuAddSelectionMenuPrims(void) {
                 SetSemiTrans(&g_Menu->pSelectionMenu->polysTexts[i * 2 + g_Menu->pSelectionMenu->textsRenderCtx], 1);
                 SetShadeTex(&g_Menu->pSelectionMenu->polysTexts[i * 2 + g_Menu->pSelectionMenu->textsRenderCtx], 0);
                 g_Menu->pSelectionMenu->polysTexts[i * 2 + g_Menu->pSelectionMenu->textsRenderCtx].tpage |= 0x20;
-                (&g_Menu->pSelectionMenu->polysTexts[i * 2 + g_Menu->pSelectionMenu->textsRenderCtx])->r0 = MENU_SELECTION_TINT_DISABLED;
-                (&g_Menu->pSelectionMenu->polysTexts[i * 2 + g_Menu->pSelectionMenu->textsRenderCtx])->g0 = MENU_SELECTION_TINT_DISABLED;
-                (&g_Menu->pSelectionMenu->polysTexts[i * 2 + g_Menu->pSelectionMenu->textsRenderCtx])->b0 = MENU_SELECTION_TINT_DISABLED;
+                setRGB0(&g_Menu->pSelectionMenu->polysTexts[i * 2 + g_Menu->pSelectionMenu->textsRenderCtx], MENU_SELECTION_TINT_DISABLED, MENU_SELECTION_TINT_DISABLED, MENU_SELECTION_TINT_DISABLED);
             }
             for (i = 0; i < g_Menu->pSelectionMenu->numCursors; i++) {
                 SetSemiTrans(&g_Menu->pSelectionMenu->polysCursors[i * 2 + g_Menu->pSelectionMenu->cursorsRenderCtx], 1);
                 SetShadeTex(&g_Menu->pSelectionMenu->polysCursors[i * 2 + g_Menu->pSelectionMenu->cursorsRenderCtx], 0);
                 g_Menu->pSelectionMenu->polysCursors[i * 2 + g_Menu->pSelectionMenu->cursorsRenderCtx].tpage |= 0x20;
-                (&g_Menu->pSelectionMenu->polysCursors[i * 2 + g_Menu->pSelectionMenu->cursorsRenderCtx])->r0 = MENU_SELECTION_TINT_DISABLED;
-                (&g_Menu->pSelectionMenu->polysCursors[i * 2 + g_Menu->pSelectionMenu->cursorsRenderCtx])->g0 = MENU_SELECTION_TINT_DISABLED;
-                (&g_Menu->pSelectionMenu->polysCursors[i * 2 + g_Menu->pSelectionMenu->cursorsRenderCtx])->b0 = MENU_SELECTION_TINT_DISABLED;
+                setRGB0(&g_Menu->pSelectionMenu->polysCursors[i * 2 + g_Menu->pSelectionMenu->cursorsRenderCtx], MENU_SELECTION_TINT_DISABLED, MENU_SELECTION_TINT_DISABLED, MENU_SELECTION_TINT_DISABLED);
             }
         } else {
             for (i = 0; i < g_Menu->pSelectionMenu->numTexts; i++) {
                 SetSemiTrans(&g_Menu->pSelectionMenu->polysTexts[i * 2 + g_Menu->pSelectionMenu->textsRenderCtx], 0);
                 SetShadeTex(&g_Menu->pSelectionMenu->polysTexts[i * 2 + g_Menu->pSelectionMenu->textsRenderCtx], 0);
                 g_Menu->pSelectionMenu->polysTexts[i * 2 + g_Menu->pSelectionMenu->textsRenderCtx].tpage |= 0x20;
-                (&g_Menu->pSelectionMenu->polysTexts[i * 2 + g_Menu->pSelectionMenu->textsRenderCtx])->r0 = MENU_SELECTION_TINT_NORMAL;
-                (&g_Menu->pSelectionMenu->polysTexts[i * 2 + g_Menu->pSelectionMenu->textsRenderCtx])->g0 = MENU_SELECTION_TINT_NORMAL;
-                (&g_Menu->pSelectionMenu->polysTexts[i * 2 + g_Menu->pSelectionMenu->textsRenderCtx])->b0 = MENU_SELECTION_TINT_NORMAL;
+                setRGB0(&g_Menu->pSelectionMenu->polysTexts[i * 2 + g_Menu->pSelectionMenu->textsRenderCtx], MENU_SELECTION_TINT_NORMAL, MENU_SELECTION_TINT_NORMAL, MENU_SELECTION_TINT_NORMAL);
             }
             for (i = 0; i < g_Menu->pSelectionMenu->numCursors; i++) {
                 SetSemiTrans(&g_Menu->pSelectionMenu->polysCursors[i * 2 + g_Menu->pSelectionMenu->cursorsRenderCtx], 0);
                 SetShadeTex(&g_Menu->pSelectionMenu->polysCursors[i * 2 + g_Menu->pSelectionMenu->cursorsRenderCtx], 0);
                 g_Menu->pSelectionMenu->polysCursors[i * 2 + g_Menu->pSelectionMenu->cursorsRenderCtx].tpage |= 0x20;
-                (&g_Menu->pSelectionMenu->polysCursors[i * 2 + g_Menu->pSelectionMenu->cursorsRenderCtx])->r0 = MENU_SELECTION_TINT_NORMAL;
-                (&g_Menu->pSelectionMenu->polysCursors[i * 2 + g_Menu->pSelectionMenu->cursorsRenderCtx])->g0 = MENU_SELECTION_TINT_NORMAL;
-                (&g_Menu->pSelectionMenu->polysCursors[i * 2 + g_Menu->pSelectionMenu->cursorsRenderCtx])->b0 = MENU_SELECTION_TINT_NORMAL;
+                setRGB0(&g_Menu->pSelectionMenu->polysCursors[i * 2 + g_Menu->pSelectionMenu->cursorsRenderCtx], MENU_SELECTION_TINT_NORMAL, MENU_SELECTION_TINT_NORMAL, MENU_SELECTION_TINT_NORMAL);
             }
         }
         g_Menu->pSelectionMenu->isDisabledRendered = g_Menu->pSelectionMenu->isDisabled;
@@ -403,81 +385,6 @@ void MenuAddUnk5StringPrims(void) {
         MenuRenderString(g_Menu->pSubmenuPrims->polys0PrimCount, g_Menu->pSubmenuPrims->polys0, g_Menu->pSubmenuPrims->polys0RenderCtx);
     }
 }
-/* 98.89% (608 vs 612 bytes, 153 vs 154 insns) under 2.6.0 at -O2 and -O3 and under 2.7.2 alike.
-//    Everything matches except one instruction: retail converts the u8 flag in BOTH
-//    predecessors (andi v0,v1,0xff in the second bne delay slot for the constant-1
-//    edge, and again after move v1,v0 at the end of the 0xFF arm) and the merge label
-//    holds only beqz v0; this build emits ONE andi AT the merge.  Round 550 probed
-//    that directly with cc1_probe.sh on this unit: the real body, a simplified copy of
-//    it, and variants with valid initialised to 0/1, with s32 valid, with the per-edge
-//    if/else, all put a single andi at the join - gcc cse hoists the two identical QI
-//    conversions to the merge, so no spelling of the flag adds the instruction back.
-//    A s32 valid drops the mask entirely instead (the constant path arrives with v0
-//    still holding 0xff, the known-nonzero reuse).  Also tried in earlier rounds, all
-//    short: (u8) casts at the assignment and at the test 98.89 (identical), the ||
-//    form 95.51, the ternary 95.64, else-branch assignment 96.03, if/else with both
-//    arms assigning 95.64 (adds a j and reloads g_Menu), u32 offset local above each
-//    AddPrim 95.10, offset+pData operand order 96.78, an arm carrying its own
-//    if (!valid) continue 96.94, -O1 75.79, 2.7.2-cdk compile-fails, permute.sh 3 min
-//    base=314 best=314.  Never linkable at 153 insns, so it stays parked.
-//    Notes for whoever retries: g_MenuCardSlotOrder is the overlay dlabel table in
-//    asm/menu/data/246A4.data.s so it only needs an extern; the three colour bytes read
-//    g_Menu+0x4D4 through a u8* cast (retail lbu); the AddPrim offsets must be written
-//    as &pData[ctx * N + K] so the addiu lands before the addu.
-// ROUND 592 re-measured 98.89% / 608 bytes against retail's 612 / 153 insns against 154,
-//    unchanged from the note above. Ten cc1_probe.sh variants on this unit's own flags,
-//    each aimed at the duplicated conversion, all measured DEAD - do not re-run them:
-//    the park shape (1 andi at the join), the test as `valid == 0`, explicit (u8) casts at
-//    BOTH the assignment and the test, an s32 hit temp assigned in the arm, if/else with
-//    both arms assigning, an s32 copy of the flag made after the join, `valid & 0xFF` at
-//    the test (all 1 andi at the join), a test inside the arm PLUS the join test (two
-//    beqz, the round-550 96.94 shape), and an s32 flag with (u8) casts on both
-//    assignments (no mask at all, as recorded above). So on this cc1 the per-predecessor
-//    extension is not reachable from any C spelling of one flag with one test, which is
-//    why this park stands rather than another permuter run.
-// */
-// 98.89% (608 vs retail 612 bytes, 153 vs 154 insns), same under -O2/-O3 and 2.7.2.
-//    ROUND 593 names the mechanism, which is upstream of scheduling: our cc1 THREADS the
-//    else path test away.  Its CFG is [0xFF arm: ... andi v0,v1,0xff] falling into a
-//    SHARED [beqz v0], and the second bne jumps straight to that beqz because on the
-//    else edge the branch operand v0 still holds the ori v0,zero,0xff compare constant,
-//    which constant propagation knows is nonzero - so the else edge needs no extension
-//    and the merge block holds only the branch.  Retail merge block was
-//    [andi v0,v1,0xff; beqz v0] and reorg split it: the andi went into the second bne
-//    delay slot and a COPY was placed at the end of the fall-through predecessor (the
-//    0xFF arm, after move v1,v0) - which is exactly retail duplicate.  The missing
-//    instruction therefore needs the extension to be un-movable from the merge block,
-//    i.e. the else path flag value must not be the constant 1; retail own
-//    ori v1,zero,1 says it was, so the two compilers differ in the known-nonzero
-//    threading, not in the source.  One probe left, NOT yet measured: keep the 0xFF
-//    from being known nonzero with a local (u8 none = 0xFF; test character == none) -
-//    it costs an lbu/li where retail has li v0,0xff, so it can only help if the
-//    duplicated andi arrives with it.
-//    Ten cc1_probe.sh spellings aimed at the duplicate already measured DEAD (round
-//    550/592, do not re-run): park shape, valid == 0 test, (u8) casts at assignment
-//    and test, s32 hit temp in the arm, if/else with both arms assigning, s32 copy
-//    after the join, valid & 0xFF at the test, arm test plus join test (96.94), s32
-//    flag.  Also dead: || form 95.51, ternary 95.64, else-branch assignment 96.03,
-//    u32 offset local per AddPrim 95.10, offset+pData order 96.78, -O1 75.79,
-//    2.7.2-cdk compile-fails, permute.sh 3 min base=314 best=314.  The "tail inside
-//    every arm" lever (battle/misc20) cannot apply: both arms would then end in their
-//    own beqz (the 96.94 shape) because the arm test is a branch, not a fallthrough.
-//    612 bytes needed, so the body can never link at 608 and it stays parked.
-//    Facts that still hold: g_MenuCardSlotOrder is the overlay dlabel table in
-//    asm/menu/data/246A4.data.s so it needs only an extern; the three colour bytes
-//    read g_Menu+0x4D4 through a u8* cast (retail lbu); the AddPrim offsets must be
-//    written &pData[ctx * N + K] so the addiu lands before the addu.
-// ROUND 594 measured the round-593 untried lead and it is DEAD, and it corrects the mechanism:
-//    `u8 none; none = 0xFF; ... character == none` is 94.38% / 616 bytes / 154 insns (frame
-//    0x48: 0xFF lands in $s3 with its own save, so +4 bytes over retail's 612 and the body
-//    cannot link either).  Worse, the else edge STILL materialises `li v0,0x1` into the second
-//    bne delay slot and jumps straight to the shared `beqz`, with no `andi` on that edge, and
-//    the arm loses its own `move v1,v0; andi` (its andi works on v0 in place).  So the
-//    known-nonzero value that suppresses the merge-block QI extension is `valid`'s ELSE
-//    value (the constant 1), not the 0xFF compare operand the round-593 note blamed; making
-//    the operand unfoldable only costs the register.  With the else value a constant, no
-//    spelling of the flag/test can reach retail's two-predecessor extension (ten probes,
-//    round 550/592), so this park stands at 98.89% / 608 vs retail 612.
 void MenuAddCardSlotCellPrims(void) {
     s32 i;
     u8 character;
@@ -515,16 +422,6 @@ void MenuAddCardSlotCellPrims(void) {
     }
 }
 
-// Partial view of the per-character-cell prim block g_Menu->pCellPrimBlocks points at
-// (allocated in misc11's MenuCreateCellPrimBlocks): the glyph quad every render context
-// gets, the two line prims, and the source vertices the quad is rendered from.
-typedef struct {
-    /* 0x000 */ POLY_FT4 quads[2]; // Glyph quad, one per render context
-    /* 0x050 */ LINE_F3 lines[2][2]; // [line][render context]
-    /* 0x0B0 */ u8 unkB0[0x30];
-    /* 0x0E0 */ SVECTOR quadVerts[4]; // Source vertices of quads
-    /* 0x100 */ SVECTOR lineVerts[2][4]; // Source vertices of lines[line]
-} MenuCellPrimBlock; // Size: 0x140
 // Fills the cell glyph quads of the cells [start, end): one prim per chunk of the
 // record, reduced against the chunk's own vertex ring.  Retail re-reads the chunk
 // count and the colour table per iteration and emits `j++` ahead of the count load,
@@ -543,21 +440,10 @@ void MenuBuildCellGlyphQuads(s32 start, s32 primIndex, s32 end) {
         if (g_Menu->menuUnk2->records[i].unk58) {
             for (j = 0; j < g_Menu->menuUnk2->chunks[i].pad0[3]; ) {
                 pBlock = (MenuCellPrimBlock*)g_Menu->pCellPrimBlocks[prim];
-                // The render context is summed in first (`ctx + pBlock->quads`): the struct
-                // subscript is the same address but emits the commuted `addu v0,s0,v0`
-                // where retail has `addu v0,v0,s0` (99.58).
-                (g_Menu->renderContext + pBlock->quads)->u0 = i * 16;
-                (g_Menu->renderContext + pBlock->quads)->v0 = g_Menu->menuUnk2->records[i].unk0[g_Menu->characterCellFrame * 4];
-                (g_Menu->renderContext + pBlock->quads)->u1 = i * 16 + 16;
-                (g_Menu->renderContext + pBlock->quads)->v1 = g_Menu->menuUnk2->records[i].unk0[g_Menu->characterCellFrame * 4];
-                (g_Menu->renderContext + pBlock->quads)->u2 = i * 16;
-                (g_Menu->renderContext + pBlock->quads)->v2 = g_Menu->menuUnk2->records[i].unk0[g_Menu->characterCellFrame * 4] + 16;
-                (g_Menu->renderContext + pBlock->quads)->u3 = i * 16 + 16;
-                (g_Menu->renderContext + pBlock->quads)->v3 =
-                    g_Menu->menuUnk2->records[i].unk0[g_Menu->characterCellFrame * 4] + 16;
+                setUV4(&pBlock->quads[g_Menu->renderContext],
+                       i * 16, g_Menu->menuUnk2->records[i].unk0[g_Menu->characterCellFrame * 4], i * 16 + 16, g_Menu->menuUnk2->records[i].unk0[g_Menu->characterCellFrame * 4],
+                       i * 16, g_Menu->menuUnk2->records[i].unk0[g_Menu->characterCellFrame * 4] + 16, i * 16 + 16, g_Menu->menuUnk2->records[i].unk0[g_Menu->characterCellFrame * 4] + 16);
                 clut = GetClut(i * 16, i / 16 + 0x1C1);
-                // Base-first sum: retail's clut store is `addu v1,s0,v1`, the reverse
-                // of the eight vertex stores above (99.95 with the index-first form here).
                 pBlock->quads[g_Menu->renderContext].clut = clut;
                 MenuRenderTransformedQuads(1, pBlock->quadVerts, pBlock->quads, g_Menu->renderContext);
                 j++;
@@ -640,10 +526,6 @@ void MenuRenderCardSlotPrims(void) {
     }
 }
 
-
-// Partial view of the per-character-cell prim block g_Menu->pCellPrimBlocks points at
-// (allocated in misc11's MenuCreateCellPrimBlocks): the two line prims, one per render
-// context each, and the source vertices the lines are built from.
 void MenuDrawCardSlotCellLines(void) {
     MenuCellPrimBlock* pBlock;
     long interpolated;
@@ -671,24 +553,12 @@ void MenuDrawCardSlotCellLines(void) {
                 valid = i == g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot];
             }
         }
-        // The colour stores reach the line prims by summing the render context first:
-        // `pBlock->lines[0][renderContext].r0` is the same address but gcc then emits
-        // the commuted `addu v0,s0,v0` where retail has `addu v0,v0,s0` (all twelve
-        // stores, 99.58 with the struct spelling).
         if (valid) {
-            ((LINE_F3*)(g_Menu->renderContext * sizeof(LINE_F3) + (u32)pBlock + 0x50))->r0 = 0xFF;
-            ((LINE_F3*)(g_Menu->renderContext * sizeof(LINE_F3) + (u32)pBlock + 0x50))->g0 = 0;
-            ((LINE_F3*)(g_Menu->renderContext * sizeof(LINE_F3) + (u32)pBlock + 0x50))->b0 = 0;
-            ((LINE_F3*)(g_Menu->renderContext * sizeof(LINE_F3) + (u32)pBlock + 0x80))->r0 = 0xFF;
-            ((LINE_F3*)(g_Menu->renderContext * sizeof(LINE_F3) + (u32)pBlock + 0x80))->g0 = 0;
-            ((LINE_F3*)(g_Menu->renderContext * sizeof(LINE_F3) + (u32)pBlock + 0x80))->b0 = 0;
+            setRGB0(&pBlock->lines[0][g_Menu->renderContext], 0xFF, 0, 0);
+            setRGB0(&pBlock->lines[1][g_Menu->renderContext], 0xFF, 0, 0);
         } else {
-            ((LINE_F3*)(g_Menu->renderContext * sizeof(LINE_F3) + (u32)pBlock + 0x50))->r0 = 0;
-            ((LINE_F3*)(g_Menu->renderContext * sizeof(LINE_F3) + (u32)pBlock + 0x50))->g0 = 0xFF;
-            ((LINE_F3*)(g_Menu->renderContext * sizeof(LINE_F3) + (u32)pBlock + 0x50))->b0 = 0;
-            ((LINE_F3*)(g_Menu->renderContext * sizeof(LINE_F3) + (u32)pBlock + 0x80))->r0 = 0;
-            ((LINE_F3*)(g_Menu->renderContext * sizeof(LINE_F3) + (u32)pBlock + 0x80))->g0 = 0xFF;
-            ((LINE_F3*)(g_Menu->renderContext * sizeof(LINE_F3) + (u32)pBlock + 0x80))->b0 = 0;
+            setRGB0(&pBlock->lines[0][g_Menu->renderContext], 0, 0xFF, 0);
+            setRGB0(&pBlock->lines[1][g_Menu->renderContext], 0, 0xFF, 0);
         }
         RotTransPers3(&pBlock->lineVerts[0][0], &pBlock->lineVerts[0][1], &pBlock->lineVerts[0][3],
                       (long*)&pBlock->lines[0][g_Menu->renderContext].x0,
@@ -715,27 +585,15 @@ typedef struct {
     /* 0x7B8 */ u_char renderContext;       // Picks this frame's prim out of every pair above
     /* 0x7B9 */ u8 unk7B9[7];
 } MenuCellGridPanel; // Size: 0x7C0
-// pCellGrid is a void*, so every access reloads and re-casts it: a pointer local
-// lets gcc hoist the load out of the eight quad stores below.  The quad has to be
-// reached index-first (`ctx + pGrid->quads`): `pGrid->quads[ctx]` gives gcc the
-// commuted `addu a0,a0,v0` retail does not have (98.48).
-// The `rem >= 4` form is required (sltiu+beqz), not `rem < 4`.
 void MenuScrollCellGridRow(void) {
     s32 value;
 
     if (g_Menu->pManager->cellGridScrollState == 0) {
         return;
     }
-    (((MenuCellGridPanel*)g_Menu->pCellGrid)->renderContext + ((MenuCellGridPanel*)g_Menu->pCellGrid)->quads)->x0 = 0x20;
-    (((MenuCellGridPanel*)g_Menu->pCellGrid)->renderContext + ((MenuCellGridPanel*)g_Menu->pCellGrid)->quads)->y0 = 0x61;
-    (((MenuCellGridPanel*)g_Menu->pCellGrid)->renderContext + ((MenuCellGridPanel*)g_Menu->pCellGrid)->quads)->x1 =
-        ((MenuCellGridPanel*)g_Menu->pCellGrid)->scrollX + 0x20;
-    (((MenuCellGridPanel*)g_Menu->pCellGrid)->renderContext + ((MenuCellGridPanel*)g_Menu->pCellGrid)->quads)->y1 = 0x61;
-    (((MenuCellGridPanel*)g_Menu->pCellGrid)->renderContext + ((MenuCellGridPanel*)g_Menu->pCellGrid)->quads)->x2 = 0x20;
-    (((MenuCellGridPanel*)g_Menu->pCellGrid)->renderContext + ((MenuCellGridPanel*)g_Menu->pCellGrid)->quads)->y2 = 0x68;
-    (((MenuCellGridPanel*)g_Menu->pCellGrid)->renderContext + ((MenuCellGridPanel*)g_Menu->pCellGrid)->quads)->x3 =
-        ((MenuCellGridPanel*)g_Menu->pCellGrid)->scrollX + 0x20;
-    (((MenuCellGridPanel*)g_Menu->pCellGrid)->renderContext + ((MenuCellGridPanel*)g_Menu->pCellGrid)->quads)->y3 = 0x68;
+    setXY4(&((MenuCellGridPanel*)g_Menu->pCellGrid)->quads[((MenuCellGridPanel*)g_Menu->pCellGrid)->renderContext],
+           0x20, 0x61, ((MenuCellGridPanel*)g_Menu->pCellGrid)->scrollX + 0x20, 0x61,
+           0x20, 0x68, ((MenuCellGridPanel*)g_Menu->pCellGrid)->scrollX + 0x20, 0x68);
     if (g_Menu->idleFrameCount % 6 >= 4 || g_Menu->pManager->cellGridScrollState == 2) {
         MenuRenderString(2, ((MenuCellGridPanel*)g_Menu->pCellGrid)->glyphs2[0],
                          ((MenuCellGridPanel*)g_Menu->pCellGrid)->renderContext);
@@ -743,7 +601,7 @@ void MenuScrollCellGridRow(void) {
     MenuRenderString(12, ((MenuCellGridPanel*)g_Menu->pCellGrid)->glyphs12[0],
                      ((MenuCellGridPanel*)g_Menu->pCellGrid)->renderContext);
     AddPrim(&g_Menu->pGfxEnv->ot[4],
-            (((MenuCellGridPanel*)g_Menu->pCellGrid)->renderContext + ((MenuCellGridPanel*)g_Menu->pCellGrid)->quads));
+            &((MenuCellGridPanel*)g_Menu->pCellGrid)->quads[((MenuCellGridPanel*)g_Menu->pCellGrid)->renderContext]);
     if (g_Menu->pManager->cellGridScrollState == 1) {
         value = ((MenuCellGridPanel*)g_Menu->pCellGrid)->scrollX + ((MenuCellGridPanel*)g_Menu->pCellGrid)->scrollStep;
         ((MenuCellGridPanel*)g_Menu->pCellGrid)->scrollX = value;
@@ -783,10 +641,6 @@ void MenuAddCellGridPrims(void) {
 // and the selected character's portrait quad, with one the per-slot portrait, label and
 // stat strings plus the slot highlight, then the dim quad behind them.  Kicked off by
 // the character window's own prim add (misc5), so it only runs while that window is up.
-// Every use re-reads g_Menu->pPrimBuffer: the calls above can change it, so a pointer
-// kept in a local would emit retail's registers differently.  The portrait quad is
-// reached index-first (`renderContext + quads`): the `quads[renderContext]` spelling
-// gives gcc the commuted `addu` retail does not have (98.48 with the subscript form).
 void MenuAddCharacterSlotPrims(void) {
     s32 i;
 
@@ -794,28 +648,11 @@ void MenuAddCharacterSlotPrims(void) {
         return;
     }
     if (((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slotPrimsBuilt == 0) {
-        MenuRenderString(MENU_GLYPH_CELL_COUNT, ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->glyphQuads[0],
+        MenuRenderString(MENU_GLYPH_CELL_COUNT, ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->glyphQuads,
                          g_Menu->renderContext);
-        (g_Menu->renderContext + ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slotHighlightQuads)->u0 =
-            g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]] * 16;
-        (g_Menu->renderContext + ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slotHighlightQuads)->v0 =
-            g_Menu->menuUnk2->records[g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]]]
-                .unk0[g_Menu->characterCellFrame * 4];
-        (g_Menu->renderContext + ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slotHighlightQuads)->u1 =
-            g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]] * 16 + 0xF;
-        (g_Menu->renderContext + ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slotHighlightQuads)->v1 =
-            g_Menu->menuUnk2->records[g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]]]
-                .unk0[g_Menu->characterCellFrame * 4];
-        (g_Menu->renderContext + ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slotHighlightQuads)->u2 =
-            g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]] * 16;
-        (g_Menu->renderContext + ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slotHighlightQuads)->v2 =
-            g_Menu->menuUnk2->records[g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]]]
-                .unk0[g_Menu->characterCellFrame * 4] + 0xF;
-        (g_Menu->renderContext + ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slotHighlightQuads)->u3 =
-            g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]] * 16 + 0xF;
-        (g_Menu->renderContext + ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slotHighlightQuads)->v3 =
-            g_Menu->menuUnk2->records[g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]]]
-                .unk0[g_Menu->characterCellFrame * 4] + 0xF;
+        setUV4(&((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slotHighlightQuads[g_Menu->renderContext],
+               g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]] * 16, g_Menu->menuUnk2->records[g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]]] .unk0[g_Menu->characterCellFrame * 4], g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]] * 16 + 0xF, g_Menu->menuUnk2->records[g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]]] .unk0[g_Menu->characterCellFrame * 4],
+               g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]] * 16, g_Menu->menuUnk2->records[g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]]] .unk0[g_Menu->characterCellFrame * 4] + 0xF, g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]] * 16 + 0xF, g_Menu->menuUnk2->records[g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]]] .unk0[g_Menu->characterCellFrame * 4] + 0xF);
         ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slotHighlightQuads[g_Menu->renderContext].clut =
             GetClut(g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]] * 16,
                     g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]] / 16 + 0x1C1);

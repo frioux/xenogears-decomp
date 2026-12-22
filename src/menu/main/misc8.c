@@ -498,14 +498,9 @@ void func_801D8EA4(u_char arg0, u_char arg1, u_char arg2, u_char arg3) {
             ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].polys[g_Menu->renderContext].tpage = GetTPage(0, 0, 0x180, 0);
             ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].polys[g_Menu->renderContext].clut =
                 ((g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].gearId + 0xB) & 1) ? g_SystemPalette2 : g_SystemPalette1;
-            ((POLY_FT4*)(g_Menu->renderContext * sizeof(POLY_FT4) + (u32)(((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings + i)))->u0 = D_801EA584[arg0] * 4;
-            ((POLY_FT4*)(g_Menu->renderContext * sizeof(POLY_FT4) + (u32)(((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings + i)))->v0 = g_MenuGlyphSjisTable[arg0 * 4];
-            ((POLY_FT4*)(g_Menu->renderContext * sizeof(POLY_FT4) + (u32)(((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings + i)))->u1 = D_801EA584[arg0] * 4 + 0x60;
-            ((POLY_FT4*)(g_Menu->renderContext * sizeof(POLY_FT4) + (u32)(((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings + i)))->v1 = g_MenuGlyphSjisTable[arg0 * 4];
-            ((POLY_FT4*)(g_Menu->renderContext * sizeof(POLY_FT4) + (u32)(((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings + i)))->u2 = D_801EA584[arg0] * 4;
-            ((POLY_FT4*)(g_Menu->renderContext * sizeof(POLY_FT4) + (u32)(((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings + i)))->v2 = g_MenuGlyphSjisTable[arg0 * 4] + FONT_LETTER_HEIGHT;
-            ((POLY_FT4*)(g_Menu->renderContext * sizeof(POLY_FT4) + (u32)(((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings + i)))->u3 = D_801EA584[arg0] * 4 + 0x60;
-            ((POLY_FT4*)(g_Menu->renderContext * sizeof(POLY_FT4) + (u32)(((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings + i)))->v3 = g_MenuGlyphSjisTable[arg0 * 4] + FONT_LETTER_HEIGHT;
+            setUV4(&((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].polys[g_Menu->renderContext],
+                   D_801EA584[arg0] * 4, g_MenuGlyphSjisTable[arg0 * 4], D_801EA584[arg0] * 4 + 0x60, g_MenuGlyphSjisTable[arg0 * 4],
+                   D_801EA584[arg0] * 4, g_MenuGlyphSjisTable[arg0 * 4] + FONT_LETTER_HEIGHT, D_801EA584[arg0] * 4 + 0x60, g_MenuGlyphSjisTable[arg0 * 4] + FONT_LETTER_HEIGHT);
             ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].width = 0x60;
         }
         MenuSetQuadVertices(((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].vertices, rowX,

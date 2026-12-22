@@ -25,9 +25,6 @@
 #define MENU_PLAY_TIME_MINUTES_INDEX 3
 #define MENU_PLAY_TIME_SECONDS_INDEX 5
 
-
-
-
 void MenuParseNumberToDigits(u32 number);
 
 // A window's tween state, one per window: &((MenuWindowTween*)g_Menu->windowTweens)[index].
@@ -556,10 +553,6 @@ void func_801D7884(u_char index, u_char row) {
                                 GEAR_PRIMS->digitPrims[i * 2 + g_Menu->renderContext].y0);
     }
 }
-
-
-
-
 
 void MenuSetGearWindowContents(u_char index, u_char characterId) {
     MenuSetGearWindowNamePrims(index, characterId);

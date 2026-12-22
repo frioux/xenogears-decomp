@@ -40,7 +40,7 @@ typedef struct {
 
 // The scratch prim buffer g_Menu->pPrimBuffer.
 typedef struct {
-    /* 0x0000 */ POLY_FT4 glyphQuads[MENU_GLYPH_CELL_COUNT][2]; // Menu glyph cells, one prim per render context
+    /* 0x0000 */ POLY_FT4 glyphQuads[MENU_GLYPH_CELL_COUNT * 2]; // Menu glyph cells, indexed [cell * 2 + renderContext]
     /* 0x0A00 */ POLY_FT4 slotHighlightQuads[2]; // Quad behind a party slot, one per render context
     /* 0x0A50 */ POLY_G4 slotHighlightShades[2]; // Dim quad drawn behind the highlight
     /* 0x0A98 */ MenuSlotPrimBlock slots[MAX_PARTY_MEMBERS];
@@ -49,5 +49,17 @@ typedef struct {
     /* 0x2C7C */ POLY_FT4 unk2C7C[4][2];
     /* 0x2DBC */ u8 slotPrimsBuilt; // Set by misc12's MenuUpdateCharacterWindow once the slots were packed
 } MenuPrimBuffer; // Size: 0x2DC0
+
+// One character cell's prims, g_Menu->pCellPrimBlocks[] (allocated in misc11's
+// MenuCreateCellPrimBlocks): the glyph quad, the two border lines and the shade behind
+// it, one of each per render context, then the vertices they are transformed from.
+typedef struct {
+    /* 0x000 */ POLY_FT4 quads[2];
+    /* 0x050 */ LINE_F3 lines[2][2]; // [line][render context]
+    /* 0x0B0 */ POLY_F4 shades[2];
+    /* 0x0E0 */ SVECTOR quadVerts[4]; // Source vertices of quads and shades
+    /* 0x100 */ SVECTOR lineVerts[2][4]; // Source vertices of lines[line]
+    /* 0x140 */ DR_MODE drawModes[2];
+} MenuCellPrimBlock; // Size: 0x158
 
 #endif
