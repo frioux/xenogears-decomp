@@ -273,7 +273,7 @@ void FieldTextBoxSetPortraitQuad(POLY_FT4* pPoly, int x, int y, int width, int h
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", func_8007E1C0);
 #else
-void func_8007E1C0(u_long* pOt, int ctx, int index, u_long primAddr) {
+void func_8007E1C0(u_long* pOt, int ctx, int index) {
     s32 x;
     s32 y;
     s32 w;
@@ -912,7 +912,7 @@ void FieldTextBoxFreeAll(void) {
 extern int SystemStringGetUnk6B(FieldTextBoxString* pString);
 extern void SystemStringPushBuffer(FieldTextBoxString* pString, void* pBuffer);
 extern void func_80034888(FieldTextBoxString* pString, u_long* pOt, int ctx);
-extern void func_8007E1C0(u_long* pOt, int ctx, int index, u_long primAddr);
+extern void func_8007E1C0(u_long* pOt, int ctx, int index);
 
 // Text animation frame, advanced every fourth frame and wraps after five.
 extern s32 g_FieldTextBoxFrameIndex;
@@ -920,131 +920,7 @@ extern s32 g_FieldTextBoxFrameIndex;
 extern s32 D_800ADE98;
 // Field's own pad button state, filled by FieldPollControllers.
 extern u_short g_FieldP1ButtonsReleased;
-// 91.62%, 1420 bytes against retail's 1448, 355 insns against 362, frame 0x58 (matches).
-// Round 505: the control flow was the find. The `order == TEXT_BOX_UNINITIALIZED`
-// test is NOT an `else if` of `order == n` in retail: its block sits at .L800804FC,
-// reached BOTH in fallthrough from the draws and by the two early jumps out of the
-// `order == n` body (visibility != 0, i == activeIndex), and the `order != n` guard
-// branches straight to the loop latch. Moving that test inside the `order == n` body
-// (after the draws, re-reading order because the calls may store it) is what makes
-// gcc reduce the order address the way retail does: retail's $s3 =
-// &g_FieldTextBoxes[0].order, formed with lui+addiu in the OUTER loop preheader and
-// stepped 0x498 in the latch, read as `lhu 0($s3)` three times. The old else-if body
-// scored 91.11 / 1428 bytes / 357 insns; this shape scored 90.40 / 1440 / 360 with a
-// 0x60 frame, and spelling the string base out at each use in the order loop (no
-// pString local there, drop the `_pad` casts) bought the frame back to 0x58 and
-// reached the measured 91.62 / 1420 / 355. With pString kept in the order loop the
-// frame stays 0x60, so the two changes belong together.
-// Residual (all one cause, retail has less register pressure): retail re-forms
-// base+const per iteration in the order loop instead of keeping a register -- the
-// string base goes back to lui+addiu g_FieldTextBoxes+0x18 plus `addu s1,s0,v0` in
-// the body (2 insns, this body keeps it as a third 1176-byte biv in $s1, +1 in the
-// latch), the pBuffer argument of SystemStringPushBuffer is read flat off the box
-// (`lw a1,168(at)`, this body does `lw a1,144(s1)`), and the addPrim chain re-forms
-// the base twice. Retail also re-materialises `li v0,-1` at both visibility stores
-// where this body hoists -1 into $s8. Measured this round: pBuffer flat through the
-// box in both loops, `*(void**)&g_FieldTextBoxes[i]._pad[0x48]` (0xA8 - 0x18 = 0x90
-// bytes = _pad[0x48] of `short _pad[]`) 89.45 / 1452 bytes / 363 insns -- 4 bytes
-// LONG, so that spelling over-shoots and is not the answer either.
-// Older rounds, still true: the second argument is the render context (drawModes[ctx],
-// ctx*0xC); the string helpers take the box's _pad[0] (box+0xA8 is its pBuffer);
-// FieldTextBoxUpdateCursorInput takes three arguments (retail sets a0=i, a1=pOt, a2=ctx) though its
-// body reads only the first. gcc 2.7.2-cdk scores 69.63 and -O3 is unchanged, so the
-// preset is right. Round 478/491 (order address as the biv, pString variants, alias
-// decls for the order reads) are summarised in the round-491 note this replaces.
-// Measured dead (do not retry): pString at all five order-loop sites with the old
-// else-if body 89.42 / 1432 / 358; dropping pString there 88.93 / 1436 / 359;
-// spelling the pBuffer argument through the box in the first loop only 89.74 / 1432;
-// an element-pointer local for addPrim 91.16 / 1420; a second extern of
-// g_FieldTextBoxes for the order reads is byte-identical to the plain decl (the decls
-// unify, so no alias lever); pBuffer flat through the box in both loops on the old
-// body 89.09 / 1480 / 370.
-// 95.91%, 1452 bytes against retail's 1448, 363 insns against 362, frame 0x58 (matches).
-// Round 506. Two finds, both measured.
-// 1. pBuffer IS read through the box, in BOTH loops: retail emits
-//    lui at,%hi(g_FieldTextBoxes+0xA8); addu at,at,s0; lw a1,%lo(...)(at) at each
-//    use. The spelling that makes gcc produce that is a fresh address-of-slot local
-//    right before the deref (permuter find): pBufferSlot = &box._pad[0x48] (0xA8 -
-//    0x18 = 0x90 bytes = _pad[0x48] of `short _pad[0x56]`), then *(void**)pBufferSlot.
-//    The direct `*(void**)&g_FieldTextBoxes[i]._pad[0x48]` spelling instead makes gcc
-//    hoist base+0xA8 into a loop biv (lui+addiu in the preheader, +1 in the latch)
-//    and the 0xFF000000 mask then spills to 48(sp): 367 insns / 1468 bytes.
-// 2. Keep the pString local in the ORDER loop. With the cast spelled out at each use
-//    gcc keeps a third 1176-byte biv in $s2 (addiu in the latch); with pString gcc
-//    forms retail's per-iteration lui v0,%hi(base+0x18); addiu v0,v0,24;
-//    addu s1,s0,v0 and the frame returns to 0x58 once find 1 lands. pString alone
-//    (pBuffer through pString) is 89.45% with a 0x60 frame; the two finds belong
-//    together: 91.62 -> 92.06 -> 93.73 -> 95.91% as they went in.
-// Residual, one instruction: in the order loop's addPrim, retail loads the
-// 0xFF000000 mask once with lui t0,0xff00, uses it for both ands, and re-forms the
-// g_FieldTextBoxes base into that same t0 afterwards; this body keeps the prim
-// address in t0 across the second base form, so the mask is re-materialised
-// (lui t1,0xff00, +4 bytes), and `sw v0,0(a2)` lands after the second base form
-// instead of before it. Everything else in both loops is instruction-identical up to
-// register choice (a2 vs t0 for the prim address, t0/t1 for -1 and count) and the
-// position of `move a2,s2` in the draw block. Permuter found nothing from this body
-// (3 min, 1267 iters) or from the 92.06 body (4 min, 1557 iters).
-// Round 531 re-measured this body (95.91 / 1452 / 363, unchanged) and tried two more
-// spellings of the prim address in both draw blocks, both worse but both informative:
-//  (a) a `u_long* pDrawMode` local used for the addPrim argument AND for
-//      `(u_long)pDrawMode & 0xFFFFFF`: 92.55 / 1424 / 356. One register then serves the
-//      address and the masked value, so six instructions vanish and every register in
-//      the draw block renames -- the two forms are separate pseudos in retail.
-//  (b) `primAddr = (u_long)&g_FieldTextBoxes[i].drawModes[ctx] & 0xFFFFFF;` on the line
-//      before addPrim, the call passing primAddr: 92.72 / 1448 / 362, i.e. RETAIL'S
-//      EXACT BYTE COUNT. The residual below disappears there (the 0xFF000000 mask is
-//      materialised once and the base re-form reuses its register), so the whole
-//      remaining gap is one hoist: the invariant half of the address, ctx*12, moves out
-//      of the draw block to the top of the loop body (sll a3,s6,1 in the bnez delay slot
-//      at .L800801E0), where retail recomputes it inside each draw block. Next idea for
-//      a round with budget: get the masked value computed before the p store WITHOUT
-//      letting gcc hoist ctx*12 out of the draw block.
-// Dead ends measured this round, do not retry: pBuffer through the box with the
-// direct cast in both loops 89.45 / 1452 / 363; that plus pString in the order loop
-// 92.06 / 1468 / 367; pString in the order loop with pBuffer through pString
-// 90.40 / 1440 / 360 (0x60 frame); the round-505 baseline 91.62 / 1420 / 355.
-// PARKED 95.91% (round 587 re-measured, unchanged from round 531): 1452 bytes against retail's 1448, 363 instructions against 362, frame 0x58 (matches). The one surplus instruction is in the ORDER loop's draw block: retail keeps the prim address in $a2 (addu a2,s0,a3 / addu a2,a2,s7, the pOt store in the jal delay slot, then move a2,s2 at the END), so its $t0 is free to hold the 0xff000000 mask across both ands and is reused for the base re-form; this body puts the prim address in $t0 and copies i into $a2 at the top of the block, so $t1 has to carry the mask AND the re-formed base and the mask is re-materialised (lui t1,0xff00, +4 bytes). The nine other diff rows are the t0/t1 numbering that follows. Everything else - both GetTPage/SetDrawMode pairs, the latches, the 4-box loops, the eight stores and their order - is instruction-identical.
-// Round 587 measured, both new: naming the addPrim argument alone (u_long* pDrawMode used by addPrim, the masked value still written as its own full address expression) is 92.55 / 1424 / 356 - the named local makes gcc coalesce the address pseudo with the masked value, so six instructions vanish (same failure as the round-531 (a) variant which also reused it for the mask); and hoisting the masked value into a u_long primAddr local assigned AFTER the addPrim line is BYTE-IDENTICAL to this body (95.91 / 1452 / 363), so the store order does not decide the register.
-// Diagnosis unchanged: this is the local allocator handing $a2 to the i copy instead of to the prim address. Giving the prim address a2 would free $t0 for the mask and close the whole function; the round-531 (b) variant (primAddr local assigned BEFORE addPrim) does reach retail's exact 1448 / 362 but hoists ctx*12 into the bnez delay slot (92.72).
-// PARKED 95.91% (round 661 re-measured; unchanged from 531/587): 1452 bytes against retail's 1448, 363 insns against 362, frame 0x58. Residual is ONE allocator decision in the ORDER loop's draw block, both halves measured apart this round: THIS body keeps the prim address in $t0 and the i copy in $a2, so $t1 carries the 0xff000000 mask AND the base re-form and the mask is re-materialised (lui t1,0xff00 twice, +1 insn / +4 bytes). NEW measurement: putting 'primAddr = (u_long)&g_FieldTextBoxes[i].drawModes[ctx] & 0xFFFFFF;' before addPrim in the ORDER LOOP ONLY (first loop left inline) is 96.14 / 1440 bytes / 360 insns - it buys the single mask load retail has, but cse then keeps the fresh 'lui/addiu g_FieldTextBoxes' in one register across both chains where retail re-forms it twice, so it is 8 bytes SHORT and cannot link. Retail needs BOTH: one mask materialisation (variant (b), order loop only) and TWO base re-forms (this body), i.e. exactly one free caller-saved register more than either spelling gives. Variant (b) in both loops is 92.72 / 1448 / 362 (exact size, but ctx*12 hoists into the bnez slot at .L800801E0). Permuter: two runs from this body (3 min 1267 iters, 4 min 1557 iters) both PERMUTER_NONE, so do not re-run below 99%.
-// PARKED 95.91% (round 689 re-measured LIVE, unchanged from 531/587/661): 1452 bytes
-// against retail 1448, 363 insns against 362, frame 0x58. Round 689 read the two
-// draw blocks against retail instruction by instruction and pinned what is left,
-// which is not a missing value: the ADDRESS TREE IS ALREADY RETAIL-S - the p chain
-// is index-first then base (addu p,s0,ctx12 / addu p,p,base) and the masked chain
-// is base-first then index in both compiles, and ctx*12 is computed once per block
-// in both. What differs is exactly (1) one allocator hand-out: retail keeps the p
-// pointer in a2 (the register the late move a2,s2 for func_8007E1C0 arg 3 takes)
-// and the 0xff000000 mask in t0, ours keeps p in t0 and the i copy in a2 from the
-// top of the block, so the mask is materialised twice (lui t1,0xff00 x2, the one
-// surplus instruction); (2) three schedule moves inside the same block: retail
-// masks the address before the tag load and stores before the second lw ot, ours
-// sinks the store below the masked chain and hoists the arg copies. Both blocks
-// carry the identical residual, so one source spelling would close both.
-// Round 689 preset screens (new): this unit does not compile under
-// gcc-2.7.2-cdk-psx or gcc-2.6.0-psx at all (try_flags.sh prints compile-failed for
-// func_8008004C under both), so the hand-out is not a preset question here.
-// Do not re-spend on these, all measured (531/587/661/689): pDrawMode for the
-// addPrim argument 92.55 (locally coalesces with the masked value, 6 insns lost);
-// primAddr local before addPrim 92.72 / 1448 / 362 - RETAIL-S EXACT SIZE, fails only
-// because loop.c then hoists ctx*12 out of the draw block into the bnez delay slot
-// at the loop head; primAddr assigned after the addPrim line BYTE-IDENTICAL to this
-// body; primAddr in the ORDER loop only 96.14 / 1440 / 360 (8 bytes short); pBuffer
-// and pString variants 89-92; permuter twice (1267 and 1557 iters) PERMUTER_NONE.
-// PARKED 95.91% (round 732 re-measured LIVE, unchanged from 531/587/661/689): 1452 bytes / 363 insns against retail's 1448 / 362.
-// Round 732 measured the masked value as a STATEMENT (that is what the older (b) variant really changed): assigning
-// 'primAddr = (u_long)&g_FieldTextBoxes[i].drawModes[ctx] & 0xFFFFFF;' on the line before addPrim, with addPrim keeping
-// its own full-address argument and only the call taking primAddr, is 92.72 / 1448 / 362 - BYTE-IDENTICAL to (b), so
-// the 8 bytes (b) loses come from the statement, not from the call passing a local. The reason is visible in the diff:
-// as a statement it costs loop 1 its HOISTED 0xFF000000 constant (s5 in retail and in this body) and the mask becomes
-// 'lui t1,0xff00' inside the block. The same statement in the FIRST loop only is 95.27 / 1452 / 363 / 97 differing
-// lines, worse than this body, so retail's loop-1 shape (the mask AND emitted early, before the prim's lw) is the
-// post-reload scheduler's doing and cannot be bought with a source statement. Residual unchanged and unmoved: one
-// $a2/$t0 hand-out per draw block (retail's address in $a2 so the i copy lands late, ours the i copy in $a2 so the
-// mask register is re-materialised once in the order loop) plus two schedule rows. Permuter twice, PERMUTER_NONE.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", func_8008004C);
-#else
+
 void func_8008004C(u_long* pOt, int ctx) {
     s32 order[4];
     s32 count;
@@ -1070,7 +946,7 @@ void func_8008004C(u_long* pOt, int ctx) {
     }
 
     count = 0;
-    for (i = 3; i >= 0; i--) {
+    for (i = 0; i < 4; i++) {
         order[i] = TEXT_BOX_UNINITIALIZED;
     }
 
@@ -1098,7 +974,7 @@ void func_8008004C(u_long* pOt, int ctx) {
                 func_80034888(pString, pOt, ctx);
             }
             addPrim(pOt, (u_long*)&g_FieldTextBoxes[i].drawModes[ctx]);
-            func_8007E1C0(pOt, ctx, i, (u_long)&g_FieldTextBoxes[i].drawModes[ctx] & 0xFFFFFF);
+            func_8007E1C0(pOt, ctx, i);
             FieldTextBoxUpdateCursorInput(i, pOt, ctx);
         }
     }
@@ -1130,7 +1006,7 @@ void func_8008004C(u_long* pOt, int ctx) {
                         }
                     }
                     addPrim(pOt, (u_long*)&g_FieldTextBoxes[i].drawModes[ctx]);
-                    func_8007E1C0(pOt, ctx, i, (u_long)&g_FieldTextBoxes[i].drawModes[ctx] & 0xFFFFFF);
+                    func_8007E1C0(pOt, ctx, i);
                     FieldTextBoxUpdateCursorInput(i, pOt, ctx);
                 }
                 if (g_FieldTextBoxes[i].order == TEXT_BOX_UNINITIALIZED) {
@@ -1146,7 +1022,6 @@ void func_8008004C(u_long* pOt, int ctx) {
 
     addPrim(pOt, (u_long*)&D_800B1DF4[g_FieldCurRenderContextIndex][0]);
 }
-#endif
 
 
 
