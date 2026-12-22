@@ -3351,9 +3351,11 @@ void SoundTickTempoAndElementRamps(AudioManager* pManager, AudioElement* pElemen
 // the same block). Tried without effect: do-while(0) around the block, switch, plain else, field
 // and local type changes. Unprototyped call from SoundTimerInterruptHandler: keep it that way, a
 // prototype with s16 count adds an andi there.
-// PARKED. Residual: saved-register choice and frame (retail 72 bytes of frame vs ours 80 unless a
-// noteStarted flag is forced, a probe). Declaring s16 length after the next local halved the diff.
-// Ruled out: single-statement moves, a bias variable reuse, do-while ranges.
+// PARKED 98.60 (1440 bytes, retail 1436). Per-element note step, run from the timer interrupt.
+// Residual: callee-saved register rotation. A probe body matched (dead noteStarted = 0 before the
+// stopped-element continue; bias and duration read identically in both arms of the cmd < 0x80
+// if/else), so look for what those stand in for. Unprototyped call from SoundTimerInterruptHandler:
+// keep it so.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003C6E8);
 #else
