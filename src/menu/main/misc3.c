@@ -894,7 +894,7 @@ void MenuResetSlotSelection(void) {
 
 // The cell grid panel block g_Menu->pCellGrid points at: the row quad and the two
 // strings MenuScrollCellGridRow draws, then the scroll that drives the quad's width.
-// (misc4_260.c declares the same block locally; it is the same allocation.)
+// (misc4.c declares the same block locally; it is the same allocation.)
 typedef struct {
     /* 0x000 */ POLY_F4 quads[2];          // The row quad, one per render context
     /* 0x030 */ POLY_FT4 glyphs12[12][2];  // A twelve glyph string, one prim per render context
