@@ -30,8 +30,8 @@ typedef struct {
     /* 0x54  */ SVECTOR sceneAngle;
     /* 0x5C  */ s32 sceneAngleStep; // 16.16 step added to sceneAngleCurrent per frame
     /* 0x60  */ s32 sceneAngleCurrent; // 16.16 sceneAngle.vy; sceneAngleYTarget is reached when it ends
-    /* 0x64  */ u_char dollySet;
-    /* 0x65  */ u_char dollyStop;
+    /* 0x64  */ u_char autoRotateDirections;
+    /* 0x65  */ u_char blockedDirections;
     /* 0x66  */ s16 sceneAngleFrames; // Scene angle interpolation frames left
     /* 0x68  */ u_int sceneScrZ;
     /* 0x6C  */ s16 sceneDIP;
@@ -136,7 +136,7 @@ typedef struct {
 
 extern ZoomFadeEffect g_FieldZoomFadeEffect;
 
-extern int g_AnimScriptExtraTicks; // Has initialized render contexts?
+extern int g_AnimScriptExtraTicks; // Animation scripts run this many ticks more than one
 
 #define SYSTEM_MODE_PC_HDD 0x0
 #define SYSTEM_MODE_CD_ROM 0x1
@@ -149,5 +149,106 @@ extern RenderContext* g_FieldCurRenderContext;
 #define FIELD_RENDER_CONTEXT_COUNT 2
 
 extern RenderContext g_FieldRenderContexts[FIELD_RENDER_CONTEXT_COUNT];
+
+// Shared by several field units
+extern void FieldActorApplyRotationAndScale(int);
+extern s32 FieldArchiveTryDataSync(void);
+extern void FieldBeginWdsFileLoad(void);
+extern void FieldBrightenVramCluts(void);
+extern int FieldCharacterIdToPartySlot(int characterId);
+extern void FieldClearAndSwapOTag(void);
+extern void FieldCopyScreenToFadeTexture(void);
+extern void FieldCreateActorSprite(s32, s32, void*, s32, s32, s32, s32);
+extern void FieldDisplay(void);
+extern void FieldDistortionFree(void);
+extern void FieldDistortionSetTarget(int t1, int t2, int t3, int t4, int t5, int t6, int duration);
+extern void FieldFadeIn(int duration);
+extern void FieldFree(void);
+extern void FieldFreePendingAudioManager(void);
+extern int FieldGetPlayerActorDirection(void);
+extern long FieldGetVec1Magnitude(long);
+extern long FieldGetVec2Magnitude(long, long);
+extern void FieldLoad(void);
+extern void FieldLoadFont(void);
+extern void FieldMoveStoredImageToHeap(int nHeapType);
+extern void FieldPartyMemberBoardGear(s32);
+extern int FieldPartySlotToCharacter(int);
+extern void FieldPlaySoundOnPair(int, int);
+extern void FieldPollControllers(void);
+extern void FieldRecordLeaderTrail(int actorIndex);
+extern void FieldRenderSync(void);
+extern void FieldRenderSyncAndFlush(void);
+extern void FieldRenderWorldFrame(void);
+extern void FieldResetActorSoundSlots(void);
+extern void FieldResetPortraitSlots(void);
+extern void FieldRestoreScreenImage(void);
+extern void FieldSnapPartyToPlayer(void);
+extern void FieldStoreScreenImage(void);
+extern void FieldUpdateActorRenderModes(void);
+extern void FieldUpdateFrame(void);
+extern int FieldWalkmeshFindTriangle(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pNormal);
+extern void FieldZoomFadeEffectUpdate(void);
+extern s32 g_FieldActiveActorCount;
+extern s32 g_FieldActorModelSlotDataBuffers[];
+extern s32 g_FieldActorModelSlotSpriteBuffers[];
+extern s32 g_FieldActorUpdateComplete;
+extern s32 g_FieldBattleGate;
+extern s32 g_FieldBattlingGate;
+extern u16 g_FieldButtonPollMask; // Mask of buttons polled by the field
+extern RECT g_FieldCompassClutRect[]; // LoadImage rect of those CLUTs
+extern s32 g_FieldCurActorIndex; // Current actor index
+extern u_char g_FieldDisableActorRender;
+extern s32 g_FieldDisableCompassRender;
+extern s32 g_FieldDisableGearRender;
+extern int g_FieldDistortionBuffersAllocated;
+extern DR_MODE g_FieldDrawModes[2][0x10];
+extern s32 g_FieldFadeDuration;
+extern s32 g_FieldFadeMode;
+extern short g_FieldFadedOut;
+extern RECT g_FieldFadedPaletteRect;
+extern s32 g_FieldFrameBufferIndex;
+extern s32 g_FieldGameStateChangeRequest;
+extern void* g_FieldGearOverlayBuffer;
+extern s32 g_FieldInitialWdsBankIndex;
+extern s16 g_FieldJumpStandStillFrames; // Frames the player has gone without moving while interacting
+extern s32 g_FieldMapNumChanged;
+extern s32 g_FieldMapTransitionGate;
+extern s32 g_FieldMode;
+extern MATRIX g_FieldModelRotationMatrix;
+extern MATRIX g_FieldModelScreenMatrix;
+extern s32 g_FieldModelScriptActorIndex;
+extern s32 g_FieldModelScriptWordIndex;
+extern s32 g_FieldNextGameState;
+extern s16 g_FieldNumPartyMembersMasks[4];
+extern s32 g_FieldP2RenderToggle;
+extern s32 g_FieldPartyModelLoadState;
+extern s32 g_FieldPendingRequestCount;
+extern s32 g_FieldPlayerInputEnabled;
+extern u8 g_FieldPlayerWalkmeshMaterial;
+extern s32 g_FieldPortraitSlotCursor; // which portrait slot the next allocation starts from
+extern MATRIX g_FieldPreviousViewMatrix;
+extern s32 g_FieldRequestCode;
+extern void* g_FieldSavedFramebuffer1;
+extern void* g_FieldSavedFramebuffers[];
+extern s32 g_FieldSavedWdsEntrySlot3;
+extern u8 g_FieldSceneLoaded;
+extern s32 g_FieldScratchpadOffset;
+extern s32 g_FieldScreenImageStored;
+extern s32 g_FieldScreenRestorePending;
+extern s32 g_FieldScreenScrollX;
+extern s32 g_FieldScreenScrollY;
+extern s32 g_FieldScreenSetupDone;
+extern s16 g_FieldScreenStripSpritesEnabled;
+extern s32 g_FieldSkipCounter;
+extern s32 g_FieldSpecialAnimLoadPending;
+extern s32 g_FieldSuppressStateChange;
+extern s32 g_FieldTextRenderEnabled;
+extern s32 g_FieldTransitionActive;
+extern s32 g_FieldTransitionBusyFlag;
+extern s32 g_FieldWalkOverrideActive;
+extern s32 g_FieldWalkOverrideY;
+extern s32 g_FieldWdsBankReloadPending;
+extern s32 g_FieldZoomFadeScale;
+extern s32 g_pFieldHeapTopMarker;
 
 #endif

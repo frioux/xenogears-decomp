@@ -39,8 +39,6 @@ void FieldPartyMemberDecreaseMp(int partyMemberIndex, int amount) {
     g_pGameState->characters[characterId].mp = newMp;
 }
 
-extern s16 g_FieldNumPartyMembersMasks[4];
-
 void FieldScriptVMHandlerDecreasePartyHp(void) {
     int mask;
     int amount;
@@ -58,11 +56,11 @@ void FieldScriptVMHandlerDecreasePartyHp(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 4;
 }
 
-void FieldScriptSetShorts2340To2346(void) {
-    g_FieldState.unk1D0 = FieldScriptVMGetArgument(1);
-    g_FieldState.currentModelAnimationId = FieldScriptVMGetArgument(3);
-    g_FieldState.talkRepeatFrames = FieldScriptVMGetArgument(5);
-    g_FieldState.talkRepeatTimer = 0;
+void FieldScriptSetJumpButtonAction(void) {
+    g_FieldState.jumpButtonActionMode = FieldScriptVMGetArgument(1);
+    g_FieldState.jumpButtonAnimationId = FieldScriptVMGetArgument(3);
+    g_FieldState.jumpButtonCooldownFrames = FieldScriptVMGetArgument(5);
+    g_FieldState.jumpButtonCooldownTimer = 0;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 7;
 }
 

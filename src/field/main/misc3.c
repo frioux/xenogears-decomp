@@ -12,12 +12,16 @@
 #include "psyq/libgpu.h"
 #include "psyq/libgte.h"
 #include "system/model.h"
+#include "field/script_vm.h"
+#include "field/script_vm.h"
+#include "field/script_vm.h"
+#include "field/script_vm.h"
+#include "field/script_vm.h"
 
 extern void ArchiveCdDataSync(int mode);
 
 extern void func_80030A30(int index, FieldLight* pLight);
 extern void func_80030B14(MATRIX* pMatrix);
-
 
 // Aims the camera and loads the map's three lights and ambient colour from pData.
 // The camera vectors g_CameraEye, g_CameraAt and g_CameraUp sit just below the scene.
@@ -81,8 +85,6 @@ void FieldLZSSDecompress(void* _unused, void* pCompressed, void* pDecompressed) 
     LZSSDecompress(pCompressed, pDecompressed);
 }
 
-
-extern void* g_FieldArchiveQueueBuffer;
 extern void* g_FieldDialogs;
 
 extern void WorkListsFreeAllEntries(void);
@@ -92,11 +94,9 @@ extern void GfxFreeWorkBuffers(void);
 extern void FieldFreeActorData(int actorIndex);
 extern void ModelRestorePartVertices(void* pBackup);
 extern void ModelPartFreeLightData(void* pModelPart);
-extern void FieldDistortionFree(void);
 extern void GfxLineScrollFree(void* pLineScroll);
 extern void FontFree(void);
 extern void LibGearShutdown(void);
-extern void FieldRenderSyncAndFlush(void);
 extern void FieldFreeSpritePrimitives(void);
 extern void HeapFreeIfNotNull(void* pData);
 
@@ -166,7 +166,7 @@ void FieldFree(void) {
     g_FieldLineScrolls.numLineScrolls = 0;
     if (g_FieldActorModelSlotCount != 0) {
         LibGearShutdown();
-        HeapFree(g_FieldArchiveQueueBuffer);
+        HeapFree(g_FieldGearOverlayBuffer);
         FieldRenderSyncAndFlush();
     }
     g_FieldActorModelSlotCount = 0;
@@ -205,35 +205,31 @@ void FieldLoadTIMWithClut(u_long *pTimData, short x, short y, short clutX, short
     }
 }
 
-extern s32 g_FieldScriptDataStreamActive; // Field script data stream allocated?
-extern int* g_FieldScriptDataStream; // Field script data stream
 extern s32 g_GameSceneMapNum;
 
 extern int* ArchiveAllocStreamFile(int numEntries, int allocMode);
 extern void func_80029EB0(int, int*, int, int, short, short, short, short, short, short);
 
-extern void FieldOrVramStripPixels(void);
-
-void FieldStartScriptDataStream(void) {
+void FieldStartMapImageStream(void) {
     int* pStreamFile;
 
-    if (!g_FieldScriptDataStreamActive) {
-        g_FieldScriptDataStreamActive = 1;
+    if (!g_FieldMapImageStreamActive) {
+        g_FieldMapImageStreamActive = 1;
         pStreamFile = ArchiveAllocStreamFile(4, 1);
-        g_FieldScriptDataStream = pStreamFile;
+        g_FieldMapImageStream = pStreamFile;
         func_80029EB0(((g_GameSceneMapNum & 0xFFF) * 2) + 0xB9, pStreamFile, 0, 0, 0, 0, 0, 0, 0, 0);
     }
 }
 
-void FieldFreeScriptDataStream(void) {
-    if (g_FieldScriptDataStreamActive == 1) {
+void FieldFinishMapImageStream(void) {
+    if (g_FieldMapImageStreamActive == 1) {
         ArchiveCdDataSync(0);
         DrawSync(0);
-        HeapFree(g_FieldScriptDataStream);
-        g_FieldScriptDataStreamActive = 0;
+        HeapFree(g_FieldMapImageStream);
+        g_FieldMapImageStreamActive = 0;
     }
 
-    FieldOrVramStripPixels();
+    FieldBrightenVramCluts();
 }
 
 void FieldConvertSVectorToVector(VECTOR* pDest, SVECTOR* pSrc) {
@@ -257,71 +253,30 @@ void FieldMatrixSetIdentity(MATRIX* dest) {
 // Puts the whole field system back into its power-on state: every field global
 // gets its default, the clip rectangle and the pad are reset, and the camera
 // matrices are rebuilt. FieldLoad calls it once while it builds a scene.
-extern u_short g_FieldButtonPollMask;
 extern s16 g_FieldP1ButtonsPressed;
 extern s16 g_FieldP2ButtonsPressed;
 extern s16 g_FieldP1ButtonsReleased;
 extern s16 g_FieldP2ButtonsReleased;
 extern s16 g_FieldButtonsPressedOnce;
 extern s16 g_FieldP2ButtonsPressedOnce;
-extern s32 g_FieldScreenScrollY;
-extern s32 g_FieldScreenScrollX;
-extern s32 g_FieldMode;
-extern s32 g_FieldSpecialAnimLoadPending;
-extern s32 g_FieldDistortionBuffersAllocated;
-extern s32 g_FieldWalkOverrideActive;
-extern s32 g_FieldWalkOverrideY;
-extern s32 g_FieldStreamSceneActive;
-extern s32 g_FieldArchiveStreamActive;
-extern s32 g_FieldPlayerInputEnabled;
-extern s32 g_FieldTransitionBusyFlag;
-extern s32 g_FieldCameraAtYLatched;
-extern s32 g_FieldNextGameState;
-extern s32 g_FieldMapNumChanged;
-extern s32 g_FieldPanoramaSuppressed;
-extern s32 g_FieldScriptSuppressPanorama;
-extern s32 g_FieldActive;
-extern u8 g_FieldScriptMemoryUpdateLocked;
 extern s32 g_GameAudioManagerVolumeRestorePending;
-extern s32 g_FieldWdsBankReloadPending;
+// Only ever zeroed
 extern s32 D_800B14A4;
-extern s16 g_FieldScriptShopIndex;
-extern s32 g_FieldScriptFadeMode;
-extern s32 g_FieldScriptFadeDuration;
-extern s32 g_FieldFadeDuration;
-extern s32 g_FieldFadeMode;
-extern s32 g_FieldSkipCounter;
+extern s16 g_FieldScriptMainMenuMode;
 extern s32 g_FieldParticleCurActor;
-extern s16 g_FieldTalkIdleFrames;
-extern u8 g_FieldSceneLoaded;
-extern u8 g_FieldDisableActorRender;
-extern s32 g_FieldScreenRestorePending;
-extern s16 g_FieldScreenStripSpritesEnabled;
-extern s32 g_FieldScriptCounter;
-extern s32 g_FieldStreamReadyFlag;
-extern s32 g_FieldScriptRoutineRunning;
-extern s32 g_FieldRequestCode;
-extern s32 g_FieldPartyModelLoadState;
-extern s32 g_FieldStreamPlayerInitialized;
-extern s32 g_FieldMapTransitionGate;
-extern s32 g_FieldActorUpdateComplete;
 extern s32 g_GamePartySkinsInitialized;
 extern s32 g_FieldPartyActorSlots[];
 extern s32 g_FieldPartyActorIndices[];
 extern s32 g_GfxOTDepthShift;
-extern MATRIX g_FieldPreviousViewMatrix;
-extern MATRIX g_FieldModelScreenMatrix;
 extern void func_8028125C(void);
 extern void FieldResetCamera(void);
 extern void FieldClearActorSoundSlots(void);
 extern void FieldInitializeParticles(void);
 extern void FieldSetClipDimensions(short x, short y, short w, short h);
 extern void ControllerResetState(void);
-extern s16 g_FieldFadeIsWhite;
 
 // The paired rotation op writes two 0x6-byte vectors, vx/vz/vy order (see
 // FieldScriptSetRotationVectorPair in misc.c).
-extern void FieldResetPortraitSlots(void);
 extern void FieldInitScreenStripSprites(void);
 // Order-sensitive: cc1 emits a constant's `li` where the assignment that produces it sits, so
 // each fill value below is named in a local before its loop and `i` is counted outside the
@@ -346,9 +301,9 @@ void FieldResetState(void) {
     g_FieldButtonsPressedOnce = 0;
     g_FieldP2ButtonsPressedOnce = 0;
     g_FieldScriptSoundEffectBank = 5;
-    g_FieldCurrentModelAnimationId = 3;
+    g_FieldJumpButtonAnimationId = 3;
     g_FieldGearObjectCapacity = 0x40;
-    g_FieldPlayerWalkmeshMaterialOverride = 0xFF;
+    g_FieldGearToggleBlockedOverride = 0xFF;
     g_FieldStream.id = 0xFF;
     g_FieldScreenScrollY = 0;
     g_FieldScreenScrollX = 0;
@@ -396,14 +351,14 @@ void FieldResetState(void) {
     g_FieldMapNumChanged = 0;
     g_FieldPanoramaSuppressed = 0;
     g_FieldScriptSuppressPanorama = 0;
-    g_FieldActive = 0;
+    g_FieldTransitionActive = 0;
     g_FieldScriptMemoryUpdateLocked = 0;
     g_GameAudioManagerVolumeRestorePending = 0;
     g_FieldWdsBankReloadPending = 0;
     g_FieldSoundProximitySource = 0;
     g_FieldSoundElementMask = 0;
     D_800B14A4 = 0;
-    g_FieldScriptShopIndex = 0;
+    g_FieldScriptMainMenuMode = 0;
     g_FieldScriptFadeMode = 0;
     g_FieldScriptFadeDuration = 0;
     g_FieldFadeDuration = 0x20;
@@ -411,10 +366,10 @@ void FieldResetState(void) {
     g_FieldSoundMaxDistance = 0x3FF;
     g_FieldSkipCounter = 4;
     g_FieldParticleCurActor = 0;
-    g_FieldTalkIdleFrames = 0;
+    g_FieldJumpStandStillFrames = 0;
     g_FieldPlayerActorIndex16 = 0;
-    g_Unknown_800B2344 = 0;
-    g_FieldState.talkRepeatTimer = 0;
+    g_FieldJumpButtonActionMode = 0;
+    g_FieldState.jumpButtonCooldownTimer = 0;
     g_FieldWalkAbortCount = 0;
     g_FieldPlayerActorPartySlot = 0;
     g_FieldWdsSoundEffectBankIndex = 0;
@@ -426,7 +381,7 @@ void FieldResetState(void) {
     g_FieldSavedPlayerScriptFlags = 0;
     g_FieldScreenStripSpritesEnabled = 0;
     g_FieldPauseDisabled = 0;
-    g_FieldScriptCounter = 0;
+    g_FieldStreamStepRequests = 0;
     g_FieldStreamReadyFlag = 0;
     g_FieldScriptRoutineRunning = 0;
     g_FieldRequestCode = 0xFF;
@@ -436,13 +391,13 @@ void FieldResetState(void) {
     rotation.vz = 0;
     RotMatrix(&rotation, &g_FieldModelScreenMatrix);
 
-    for (i = 0; i < FIELD_MOTION_SLOT_COUNT; i++) {
-        g_FieldMotionSlotActorIds[i] = -1;
+    for (i = 0; i < FIELD_DISTANCE_LIGHT_COUNT; i++) {
+        g_FieldDistanceLightActorIds[i] = -1;
     }
 
-    g_CamInterpolationRate = 0x1000;
-    g_FieldFadeIsWhite = 1;
-    g_FieldScriptRenderContextIndex = 0x720;
+    g_FieldScriptedCamera.circleScale = 0x1000;
+    g_FieldFadedOut = 1;
+    g_FieldScriptOtIndex = 0x720;
 
     g_FieldRotationVectorPair[0].z = 0x100;
     g_FieldRotationVectorPair[0].y = 0x100;
@@ -450,7 +405,7 @@ void FieldResetState(void) {
     g_FieldRotationVectorPair[1].z = 0x200;
     g_FieldRotationVectorPair[1].y = 0x200;
     g_FieldRotationVectorPair[1].x = 0x200;
-    g_FieldActorUpdateAngle = 0x80;
+    g_FieldGearUpdateAngle = 0x80;
     g_FieldPartyModelLoadState = 0xFF;
     g_FieldPolarVectorScale = 0x1000;
     g_FieldRotationVector.vx = 0;
@@ -484,7 +439,7 @@ void FieldResetState(void) {
     g_FieldActorAllocCount = 0;
     g_FieldFrameDelay = 0;
     g_FieldFogEnabled = 0;
-    g_FieldTextScaleDivisor = 8;
+    g_FieldTextBoxOpenFrames = 8;
 
     if (g_GamePartySkinsInitialized == 0) {
         for (i = 0; i < 3; i++) {
@@ -531,8 +486,8 @@ void FieldResetState(void) {
 }
 
 extern s16 g_FieldPortraitSlots[3][3];
+// g_FieldPortraitSlots[i].state (0x800B06A4 + 2)
 extern s16 D_800B06A6[3][3];
-extern s32 g_FieldPortraitSlotCursor;
 
 void FieldResetPortraitSlots(void) {
     int i;
@@ -550,23 +505,18 @@ void FieldResetPortraitSlots(void) {
 extern void* g_GameStagedFileBuffer;
 extern s32 g_GameStagedFileTag;
 extern s32 g_GameStagedFileIndex;
-extern s32 g_FieldSystemMode;
 extern s32 g_FieldEntryRoutineFinished;
-extern s32 g_FieldRenderContextUseOT2;
-extern s32 g_FieldActiveActorCount;
-extern void* g_FieldDialogs;
 extern u8 g_GameSkinRecords[];
 
 extern void FieldResetState(void);
 extern void FieldInitCompassShadowQuads(void);
 extern void FieldInitCameraAndLights(s16* pData);
 extern void FieldAllocActorData(int actorIndex);
-extern void FieldSnapPartyToPlayer(void);
 extern void FieldCreateActorSprites(void);
 extern void func_802812A4(void);
 extern void FieldLoadTIM(u_long* pTimData);
-extern void FieldInitTableQuad(Quad* pPart, int x, int y, int tex);
-extern void FieldSetMatrix(s16* pOut, int x0, int x1, int x2, int x3, int x4, int x5, int x6, int x7, int x8);
+extern void FieldInitCompassQuad(Quad* pPart, int x, int y, int tex);
+extern void FieldSetMatrix(MATRIX* pOut, int x0, int x1, int x2, int x3, int x4, int x5, int x6, int x7, int x8);
 extern void GfxLoadClutsAccelerated(u8* pData, int x, u16 y);
 extern void GfxAllocateWorkBuffers(int workBufferSize, unsigned int allocFlag);
 extern void WorkListsReset(void);
@@ -574,8 +524,7 @@ extern void FieldTextBoxInitialize(void);
 extern void FieldFadeInitialize(void);
 extern void FieldLoadAndCreateObjectModels(void);
 extern void FieldLoadActorAnimationFiles(void);
-extern void FieldUpdateActorRenderModes(void);
-extern int FieldAnyActorHasFlag8000(void);
+extern int FieldAnyActorUsesOT2(void);
 extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
 extern void func_800223B0(SpriteData* pSpriteData, s32 animId);
 extern void ModelResolvePointers(ModelFileHeader* pModelFile);
@@ -621,9 +570,6 @@ extern FieldTableQuad g_FieldCompassMarkerQuads[];
 // The header pointers the renderer reads (field/main/misc4.c uses the same names)
 extern s32 g_FieldWalkmeshMaterialCount;
 
-extern MATRIX g_FieldModelRotationMatrix;
-
-
 #define STAGED_FILE ((ActorFile*)((u8*)g_GameStagedFileBuffer + 0x10C))
 // The file's compressed sections, in the order of the two word tables that describe them:
 // each section's decompressed size (from 0x10C), then each section's file offset (from 0x130).
@@ -668,14 +614,14 @@ void FieldLoad(void) {
 
     for (i = 0; i < 4; i++) {
         for (j = 0; j < 4; j++) {
-            FieldInitTableQuad((Quad*)&g_FieldCompassQuads[i * 4 + j], j, i, 0);
+            FieldInitCompassQuad((Quad*)&g_FieldCompassQuads[i * 4 + j], j, i, 0);
         }
     }
-    FieldInitTableQuad((Quad*)&g_FieldCompassMarkerQuads[0], 4, 4, 1);
-    FieldInitTableQuad((Quad*)&g_FieldCompassMarkerQuads[1], 5, 5, 1);
-    FieldInitTableQuad((Quad*)&g_FieldCompassMarkerQuads[2], 6, 6, 1);
-    FieldInitTableQuad((Quad*)&g_FieldCompassMarkerQuads[3], 7, 7, 1);
-    FieldInitTableQuad((Quad*)&g_FieldCompassMarkerQuads[4], 8, 8, 1);
+    FieldInitCompassQuad((Quad*)&g_FieldCompassMarkerQuads[0], 4, 4, 1);
+    FieldInitCompassQuad((Quad*)&g_FieldCompassMarkerQuads[1], 5, 5, 1);
+    FieldInitCompassQuad((Quad*)&g_FieldCompassMarkerQuads[2], 6, 6, 1);
+    FieldInitCompassQuad((Quad*)&g_FieldCompassMarkerQuads[3], 7, 7, 1);
+    FieldInitCompassQuad((Quad*)&g_FieldCompassMarkerQuads[4], 8, 8, 1);
     FieldInitCompassShadowQuads();
 
     size = STAGED_SIZE(SCENE_SECTION_TIM_PACKAGE) + 0x10;
@@ -825,8 +771,8 @@ void FieldLoad(void) {
     GfxAllocateWorkBuffers(0x3C00, 0);
     WorkListsReset();
     HeapChangeCurrentUser(8, 0);
-    FieldSetMatrix(g_FieldLightColorMatrix, 0x800, 0, 0, 0x800, 0, 0, 0x800, 0, 0);
-    FieldSetMatrix((s16*)g_FieldState.lightMatrix, 0x1F8, -0xFC1, -0x1F8, 0, 0, 0, 0, 0, 0);
+    FieldSetMatrix(&g_FieldLightColorMatrix, 0x800, 0, 0, 0x800, 0, 0, 0x800, 0, 0);
+    FieldSetMatrix(&g_FieldState.lightMatrix, 0x1F8, -0xFC1, -0x1F8, 0, 0, 0, 0, 0, 0);
 
     g_FieldBackgroundR = g_FieldBackgroundG = g_FieldBackgroundB = 0x1E;
     g_FieldPanorama.config.panoramaWidth = 0x140;
@@ -879,7 +825,7 @@ void FieldLoad(void) {
     if (g_FieldPanorama.isEnabled != 0) {
         g_FieldRenderContextUseOT2 = 1;
     } else {
-        g_FieldRenderContextUseOT2 = FieldAnyActorHasFlag8000();
+        g_FieldRenderContextUseOT2 = FieldAnyActorUsesOT2();
     }
 
     for (i = 0; i < g_FieldActiveActorCount; i++) {

@@ -23,4 +23,19 @@ typedef struct {
 
 extern FieldStream g_FieldStream;
 
+// Shared by several field units
+extern void FieldCreateStreamedObjectModels(void);
+extern void FieldFinishMapImageStream(void);
+extern void FieldStartMapImageStream(void);
+extern void FieldStartObjectModelStream(void);
+extern s32 g_FieldArchiveStreamActive;
+extern int* g_FieldMapImageStream; // Field script data stream
+extern s32 g_FieldMapImageStreamActive; // Field script data stream allocated?
+extern s32 g_FieldStreamFlags;
+extern s32 g_FieldStreamFramePosition;
+extern s32 g_FieldStreamPlayerInitialized;
+extern s32 g_FieldStreamReadyFlag;
+extern s32 g_FieldStreamSceneActive;
+extern s32 g_FieldStreamStepRequests;
+
 #endif

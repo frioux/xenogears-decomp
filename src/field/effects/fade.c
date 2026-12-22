@@ -2,8 +2,8 @@
 #include "field/main.h"
 #include "field/effects.h"
 
-extern int D_800ADC04; // Fade Status?
-extern short g_FieldFadeIsWhite;
+// Fades advance only while this is 2, the one value main.c stores
+extern int D_800ADC04;
 
 void FieldFadeInitialize(void) {
     FieldFadeInitializePrimitives(0);
@@ -16,7 +16,7 @@ void FieldFadeUpdate(int index) {
         if (g_FieldEffects.fades[index].duration <= 0) {
             g_FieldEffects.fades[index].duration = 0;
             if (
-                g_FieldFadeIsWhite != 1 &&
+                g_FieldFadedOut != 1 &&
                 g_FieldEffects.fades[index].r0 == 0 &&
                 g_FieldEffects.fades[index].g0 == 0 &&
                 g_FieldEffects.fades[index].b0 == 0
@@ -70,9 +70,9 @@ void FieldFadeSetParameters(int index, int duration, int red, int green, int blu
     g_FieldEffects.fades[index].blueDelta = (blue * 0x100 - g_FieldEffects.fades[index].b0) / duration;
 }
 
-void FieldFadeToWhite(int duration) {
-    if (g_FieldFadeIsWhite != 1) {
-        g_FieldFadeIsWhite = 1;
+void FieldFadeOut(int duration) {
+    if (g_FieldFadedOut != 1) {
+        g_FieldFadedOut = 1;
         if (D_800ADC04 == 2) {
             g_FieldEffects.fades[0].b0 = 0;
             g_FieldEffects.fades[0].g0 = 0;
@@ -87,9 +87,9 @@ void FieldFadeToWhite(int duration) {
     }
 }
 
-void FieldFadeToBlack(int duration) {
-    if (g_FieldFadeIsWhite) {
-        g_FieldFadeIsWhite = 0;
+void FieldFadeIn(int duration) {
+    if (g_FieldFadedOut) {
+        g_FieldFadedOut = 0;
         if (D_800ADC04 == 2) {
             g_FieldEffects.fades[0].b0 = 0xFF00;
             g_FieldEffects.fades[0].g0 = 0xFF00;

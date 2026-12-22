@@ -12,6 +12,16 @@
 #include "psyq/inline_c.h"
 #include "field/world.h"
 #include "field/state.h"
+#include "field/stream.h"
+#include "field/script_vm.h"
+#include "field/script_vm.h"
+#include "field/stream.h"
+#include "field/stream.h"
+#include "field/stream.h"
+#include "field/stream.h"
+#include "field/panorama.h"
+#include "field/script_vm.h"
+#include "field/script_vm.h"
 
 // The field fades between black and FIELD_FADE_COLOR_MAX, a 16.16 fixed point
 // polygon colour (so >> 16 is the 0..0xFF channel value), FIELD_FADE_COLOR_STEP
@@ -32,7 +42,7 @@
 // WDS bank the field asks for when the game is changing discs
 #define FIELD_DISC_CHANGE_WDS_BANK 0xE
 
-// FieldOrVramStripPixels converts one strip of 16-bit VRAM pixels, read two at a
+// FieldBrightenVramCluts converts one strip of 16-bit VRAM pixels, read two at a
 // time through a u_int word
 #define FIELD_SCREEN_STRIP_WIDTH 0x100
 #define FIELD_SCREEN_STRIP_HEIGHT 0x20
@@ -54,20 +64,19 @@
 // The scratchpad is 1 KB at the top of RAM. FieldAllocScratchpad addresses it in words
 #define FIELD_SCRATCHPAD_BASE 0x1F800000
 
-// g_FieldPlayerWalkmeshMaterialOverride value that leaves the computed material alone
-#define FIELD_WALKMESH_MATERIAL_OVERRIDE_NONE 0xFF
+// g_FieldGearToggleBlockedOverride value that leaves the computed material alone
+#define FIELD_GEAR_TOGGLE_OVERRIDE_NONE 0xFF
 
 // FieldInitShadowQuad spreads its four vertices this far from the actor's origin
 #define FIELD_SHADOW_QUAD_HALF_SIZE 24
 
-// FieldInitTableQuad reads textures from six parallel short tables: the four
+// FieldInitCompassQuad reads textures from six parallel short tables: the four
 // GetTPage parameters then the two GetClut ones
-#define FIELD_TABLE_QUAD_TEX_PARAM_COUNT 6
+#define FIELD_COMPASS_QUAD_TEX_PARAM_COUNT 6
 
 extern int FieldUpdateWdsAndAudioLoad(s32 arg0);
 extern s32 g_GameWdsBankLoadState;
 extern s32 g_GameRequestedWdsBankIndex;
-extern s32 g_FieldSkipCounter;
 
 // Ticks down the countdown timer, returning the value it held after the tick
 int FieldTickSkipCounter(void) {
@@ -86,11 +95,6 @@ int FieldTickSkipCounter(void) {
 }
 
 extern int ArchiveDataSync(void);
-extern s32 g_FieldArchiveStreamActive;
-extern s32 g_FieldScreenImageStored;
-extern s32 g_FieldSpecialAnimLoadPending;
-extern s32 g_FieldPartyModelLoadState;
-
 
 // Returns 0 once every field load has finished, -1 while one is still running
 s32 FieldCheckLoadsPending(void) {
@@ -106,12 +110,12 @@ s32 FieldCheckLoadsPending(void) {
     return -1;
 }
 
-void FieldOrVramStripPixels(void) {
+void FieldBrightenVramCluts(void) {
     RECT rect;
     int i;
     u_int* pImage;
 
-    if (g_Unknown_800B2344 != 0) {
+    if (g_FieldJumpButtonActionMode != 0) {
         g_FieldRenderContexts[0].drawEnvs[0].dtd = 0;
         g_FieldRenderContexts[1].drawEnvs[0].dtd = 0;
         pImage = HeapAlloc(FIELD_SCREEN_STRIP_SIZE, 0x0);
@@ -144,40 +148,20 @@ extern s32 g_GameStagedFileSyncCount;
 extern s32 g_GamePartySkinsInitialized;
 extern SoundWDSEntry* g_GameCurLoadedWDS;
 
-extern s32 g_FieldScreenSetupDone;
 extern s32 g_WorldMapAudioManagerLoaded;
 extern s32 g_GameLoadedWdsBankIndex;
 extern s32 g_GameReusePendingAudioManager;
 extern s32 g_SoundPendingAudioManager;
-extern s32 g_FieldActive;
-extern s32 g_FieldScriptDataStreamActive;
-extern int* g_FieldScriptDataStream; // buffer the field script data stream is read into
-extern s32 g_FieldZoomFadeScale;
 extern AudioManager* g_SoundAudioManager;
 
-extern void FieldLoadFont(void);
-extern void FieldStoreScreenImage(void);
 extern void FieldWaitForSceneMapFileLoad(void);
-extern void FieldRenderSync(void);
 extern void FieldImageConvert24BitTo15Bit(int nIndex);
 extern void FieldInitializeRenderContexts(void);
-extern void FieldCopyScreenToFadeTexture(void);
 extern void FieldCopyScreenToVram(int x, int y);
-extern void FieldClearAndSwapOTag(void);
 extern void FieldZoomFadeEffectLoadTextures(int nSemiTrans, int nABR);
-extern void FieldLoad(void);
-extern void FieldStartScriptDataStream(void);
 extern void LibGearSetDirectKeyframes(u32 shouldRender);
 extern void FieldZoomFadeEffectSetPolygonColor(int color);
-extern void FieldZoomFadeEffectUpdate(void);
-extern void FieldDisplay(void);
-extern void FieldFadeToBlack(int duration);
-extern void FieldUpdateFrame(void);
-extern void FieldRenderWorldFrame(void);
-extern void FieldFreePendingAudioManager(void);
 extern void FieldStartWdsBankLoad(int arg0, int arg1);
-extern void FieldScriptUpdateMemoryEachFrame(void);
-extern void FieldRestoreScreenImage(void);
 extern void ControllerResetState(void);
 extern void SoundStopAudioManager(AudioManager* manager);
 extern void SoundDestroyAudioManager(AudioManager* pManager);
@@ -188,7 +172,7 @@ extern void FontFree(void);
 
 // Loads the scene map, fades the field in, runs it until the state machine
 // leaves state 1 and then tears the field down
-void FieldLoadSceneAndRun(void) {
+void FieldEnterScene(void) {
     RECT rect;
     int i;
     int nZoomScaleStep;
@@ -225,8 +209,8 @@ void FieldLoadSceneAndRun(void) {
     ArchiveCdDataSync(0);
     ArchiveSetIndex(4, 0);
     FieldLoad();
-    FieldStartScriptDataStream();
-    g_FieldActive = 1;
+    FieldStartMapImageStream();
+    g_FieldTransitionActive = 1;
     if (g_FieldActorModelSlotCount != 0) {
         LibGearSetDirectKeyframes(1);
     }
@@ -236,7 +220,7 @@ void FieldLoadSceneAndRun(void) {
         nZoomScaleStep = FIELD_ZOOM_FADE_SCALE_STEP;
     }
     nFadeColor = FIELD_FADE_COLOR_MAX;
-    if (g_FieldScriptDataStreamActive == 1) {
+    if (g_FieldMapImageStreamActive == 1) {
         // A goto loop, not do-while: the do-while form makes cc1 hoist the fade
         // step and the state comparison out of the loop's preheader
     fieldLoop:
@@ -258,9 +242,9 @@ void FieldLoadSceneAndRun(void) {
             goto fieldLoop;
         }
         DrawSync(0);
-        HeapFree(g_FieldScriptDataStream);
-        g_FieldScriptDataStreamActive = 0;
-        FieldOrVramStripPixels();
+        HeapFree(g_FieldMapImageStream);
+        g_FieldMapImageStreamActive = 0;
+        FieldBrightenVramCluts();
     }
     if (g_FieldDiscChangeFade == 1) {
         do {
@@ -307,7 +291,7 @@ void FieldLoadSceneAndRun(void) {
     FieldScriptUpdateMemoryEachFrame();
     if (g_GameDiscChangeRequest != 1) {
         if (g_FieldDiscChangeFade != 1) {
-            FieldFadeToBlack(0x20);
+            FieldFadeIn(0x20);
             nFadeColor = FIELD_FADE_COLOR_MAX;
             for (i = 0; i < FIELD_FADE_FRAME_COUNT; i++) {
                 FieldUpdateFrame();
@@ -326,7 +310,7 @@ void FieldLoadSceneAndRun(void) {
                 }
             }
         } else {
-            FieldFadeToBlack(0x20);
+            FieldFadeIn(0x20);
         }
     } else {
         for (i = 0; i < FIELD_DISC_CHANGE_FRAME_COUNT; i++) {
@@ -343,29 +327,22 @@ void FieldLoadSceneAndRun(void) {
     HeapConsolidate();
     FontFree();
     FieldLoadFont();
-    g_FieldActive = 0;
+    g_FieldTransitionActive = 0;
 }
 
 #define FIELD_ENCOUNTER_SLOT_EMPTY 0xFFFF
 
-// Number of skins the selection table covers, i.e. one weight and one value per
-// skin
+// Number of formations the encounter table covers: one weight per formation
 #define FIELD_ENCOUNTER_COUNT 16
 
 extern u_char g_FieldEncounterWeights[]; // per-formation selection weight
-extern u_char g_FieldSceneLoaded;
-extern s32 g_FieldWdsBankReloadPending;
 extern u_char g_GameSelectedSkinIndex;
 extern u_char g_GameSelectedSkinLoadPending;
 extern void FieldScheduleRandomEncounters(void);
 extern void LoadGameStateOverlay(int);
 extern void func_80281204(int);
 extern int rand(void);
-extern s32 g_FieldBattleGate;
-extern s32 g_FieldEntryStateGate;
-extern s32 g_FieldMapTransitionGate;
-extern s32 g_FieldArchiveStreamActive;
-extern s32 g_FieldSuppressStateChange;
+extern s32 g_FieldWorldMapGate;
 
 // Counts the encounter slots down and, when one expires, picks a battle formation
 // by g_FieldEncounterWeights and starts the battle.
@@ -379,7 +356,7 @@ int FieldUpdateRandomEncounter(void) {
     if (g_FieldBattleGate == 0) {
         return;
     }
-    if (g_FieldEntryStateGate == 0) {
+    if (g_FieldWorldMapGate == 0) {
         return;
     }
     if (g_FieldMapTransitionGate == 0) {
@@ -450,13 +427,7 @@ foundSlot:
     }
 }
 
-extern s32 g_FieldInitialWdsBankIndex;
-extern s32 g_FieldSuppressStateChange;
 extern s16 g_GameWdsEntryReleased;
-extern s32 g_FieldNextGameState;
-extern void FieldScriptSyncMemoryWithGameState(void);
-extern void SoundFreeLoadedWdsAndAudioManager(void);
-extern void FieldBeginWdsFileLoad(void);
 extern void FieldFinishWdsFileLoad(void);
 extern void GameStartSelectedSkinLoad(void);
 extern void ArchiveCdDataSync(int);
@@ -467,13 +438,13 @@ void FieldAdvanceGameState(int state) {
     g_FieldDiscChangeFade = 0;
     switch (state) {
     case 0: {
-        u16 nSaved;
+        u16 nNextMapFlags;
 
         FieldScriptSyncMemoryWithGameState();
-        nSaved = g_pGameState->fieldScriptMemory[1];
+        nNextMapFlags = g_pGameState->fieldScriptMemory[1];
         g_GameRequestedWdsBankIndex = g_FieldInitialWdsBankIndex;
         g_pGameState->wdsBankIndex = g_FieldInitialWdsBankIndex;
-        g_pGameState->nextMapFlags = nSaved;
+        g_pGameState->nextMapFlags = nNextMapFlags;
         if (g_FieldSuppressStateChange != 0) {
             return;
         }
@@ -494,11 +465,11 @@ void FieldAdvanceGameState(int state) {
         ChangeGameState(3);
         break;
     case 2: {
-        u16 nSaved;
+        u16 nNextMapFlags;
 
-        nSaved = g_pGameState->fieldScriptMemory[1];
+        nNextMapFlags = g_pGameState->fieldScriptMemory[1];
         g_pGameState->wdsBankIndex = g_GameRequestedWdsBankIndex;
-        g_pGameState->nextMapFlags = nSaved;
+        g_pGameState->nextMapFlags = nNextMapFlags;
         if (g_FieldSuppressStateChange != 0) {
             return;
         }
@@ -531,33 +502,30 @@ void FieldSwapRenderContext(void) {
     PutDrawEnv(&g_FieldCurRenderContext->drawEnvs[0]);
 }
 
-extern RECT g_FieldColorFillRect[];
-extern TILE g_FieldColorFillTiles[];
-extern DR_MODE g_FieldColorFillDrawModes[];
+extern RECT g_FieldScreenFadeRect[];
+extern TILE g_FieldScreenFadeTiles[];
+extern DR_MODE g_FieldScreenFadeDrawModes[];
 	
-void FieldRenderColorFill(int color) {
+void FieldRenderScreenFadeFrame(int color) {
     FieldClearAndSwapOTag();
-    setRGB(g_FieldColorFillTiles[g_FieldCurRenderContextIndex], color * 4);
-    addPrim(g_FieldCurRenderContext->ot1, &g_FieldColorFillTiles[g_FieldCurRenderContextIndex]);
-    addPrim(g_FieldCurRenderContext->ot1, &g_FieldColorFillDrawModes[g_FieldCurRenderContextIndex]);
+    setRGB(g_FieldScreenFadeTiles[g_FieldCurRenderContextIndex], color * 4);
+    addPrim(g_FieldCurRenderContext->ot1, &g_FieldScreenFadeTiles[g_FieldCurRenderContextIndex]);
+    addPrim(g_FieldCurRenderContext->ot1, &g_FieldScreenFadeDrawModes[g_FieldCurRenderContextIndex]);
     FieldRenderSync();
-    MoveImage(g_FieldColorFillRect, 0, g_FieldCurRenderContextIndex * 0x100);
+    MoveImage(g_FieldScreenFadeRect, 0, g_FieldCurRenderContextIndex * 0x100);
     PutDispEnv(&g_FieldCurRenderContext->dispEnv);
     PutDrawEnv(&g_FieldCurRenderContext->drawEnvs[0]);
     DrawOTag(g_FieldCurRenderContext->ot1 + 1);
 }
 
-
-extern u_char g_FieldPlayerWalkmeshMaterial;
-
-void FieldUpdatePlayerWalkmeshMaterial(void) {
+void FieldUpdateGearToggleBlocked(void) {
     if (g_FieldSceneReloadFlags != 0 && (g_FieldActors[g_PlayerActorIndex].pActorData->curWalkmeshTriMaterial & 0xC0) == 0) {
         g_FieldPlayerWalkmeshMaterial = 0;
     } else {
         g_FieldPlayerWalkmeshMaterial = 1;
     }
-    if (g_FieldPlayerWalkmeshMaterialOverride != FIELD_WALKMESH_MATERIAL_OVERRIDE_NONE) {
-        g_FieldPlayerWalkmeshMaterial = g_FieldPlayerWalkmeshMaterialOverride;
+    if (g_FieldGearToggleBlockedOverride != FIELD_GEAR_TOGGLE_OVERRIDE_NONE) {
+        g_FieldPlayerWalkmeshMaterial = g_FieldGearToggleBlockedOverride;
     }
 }
 
@@ -580,7 +548,7 @@ void FieldRenderSyncAndFlush(void) {
 }
 
 // A request code of 0x80 opens the main menu; the low seven bits of the code
-// name the field state the map is being loaded for
+// are the menu overlay index
 #define FIELD_REQUEST_MAIN_MENU 0x80
 #define FIELD_REQUEST_CODE_MASK 0x7F
 
@@ -591,23 +559,15 @@ void FieldRenderSyncAndFlush(void) {
 // The strip tables below cover the frame buffer in six 0x40 x 0x20 blocks
 #define FIELD_FRAMEBUFFER_STRIP_COUNT 6
 
-extern s32 g_FieldRequestCode;
-extern void* g_FieldArchiveQueueBuffer;
-extern s32 g_FieldStreamDataSize;
 extern void* g_MenuResourcesFile;
 extern u_char g_MenuDebugEnabled;
 extern u_char g_MenuOverlayIndex;
 extern s32 g_GfxOTDepthShift;
 extern s32 g_GameSceneMapNum;
-extern u_char g_FieldScriptMemoryUpdateLocked;
-extern s32 g_FieldScriptSuppressPanorama;
-extern s32 g_FieldPanoramaSuppressed;
-extern s32 g_FieldPendingRequestCount;
 extern s32 g_GamePartyMemberSkins[MAX_PARTY_MEMBERS];
 extern s32 g_GamePartyUsesGearSkins;
 extern s32 g_GamePartyQueuedSkinKind;
 extern void* g_PartyDataBuffers[MAX_PARTY_MEMBERS];
-extern u_char g_FieldDisableActorRender;
 extern u_long* g_MenuGfxEnvOtBuffer0[2];
 extern u16 g_FieldPartyGearRideSnapshot[MAX_PARTY_MEMBERS];
 // x,y pairs: the source and VRAM corner of each strip
@@ -619,7 +579,6 @@ extern void ArchiveReadFileToBuffer(s32 fileIndex, void* pBuffer, u32 arg2, u32 
 extern void LZSSDecompress(void* pSrc, void* pDst);
 extern void MenuMain(void);
 extern void FieldScriptMemoryWriteU16(int index, int value);
-extern void FieldFreeScriptDataStream(void);
 extern void FieldPartyFreeSkinDataBuffers(void);
 extern void FieldPartyAllocateSkinDataBuffers(void);
 extern void FieldScriptRunFirstActorRoutine3(void);
@@ -632,10 +591,10 @@ void FieldRunMenu(void) {
     RECT rect;
     StreamDataQueueEntry queue[5];
     s32 nRequestCode;
-    s32 nStreamSize;
-    void* pStreamBuffer;
-    void* pQueueBackup = NULL;
-    void* pPalette;
+    s32 nHeapTopMarker;
+    void* pMenuOverlay;
+    void* pGearOverlayBackup = NULL;
+    void* pMenuResources;
     void* pImageA;
     void* pImageB;
     void* pSkinData;
@@ -645,31 +604,31 @@ void FieldRunMenu(void) {
         return;
     }
 
-    setTile(&g_FieldColorFillTiles[0]);
-    SetSemiTrans(&g_FieldColorFillTiles[0], 1);
-    setRGB(g_FieldColorFillTiles[0], 0);
-    g_FieldColorFillTiles[0].y0 = 0;
-    g_FieldColorFillTiles[0].x0 = 0;
-    g_FieldColorFillTiles[0].w = SCREEN_WIDTH;
-    g_FieldColorFillTiles[0].h = SCREEN_HEIGHT;
-    g_FieldColorFillTiles[1] = g_FieldColorFillTiles[0];
-    SetDrawMode(&g_FieldColorFillDrawModes[0], 0, 0, GetTPage(0, 2, 0, 0), NULL);
-    SetDrawMode(&g_FieldColorFillDrawModes[1], 0, 0, GetTPage(0, 2, 0, 0), NULL);
+    setTile(&g_FieldScreenFadeTiles[0]);
+    SetSemiTrans(&g_FieldScreenFadeTiles[0], 1);
+    setRGB(g_FieldScreenFadeTiles[0], 0);
+    g_FieldScreenFadeTiles[0].y0 = 0;
+    g_FieldScreenFadeTiles[0].x0 = 0;
+    g_FieldScreenFadeTiles[0].w = SCREEN_WIDTH;
+    g_FieldScreenFadeTiles[0].h = SCREEN_HEIGHT;
+    g_FieldScreenFadeTiles[1] = g_FieldScreenFadeTiles[0];
+    SetDrawMode(&g_FieldScreenFadeDrawModes[0], 0, 0, GetTPage(0, 2, 0, 0), NULL);
+    SetDrawMode(&g_FieldScreenFadeDrawModes[1], 0, 0, GetTPage(0, 2, 0, 0), NULL);
 
     FieldPartyFreeSkinDataBuffers();
     if (g_FieldActorModelSlotCount != 0) {
         ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
-        pQueueBackup = HeapAlloc(ArchiveDecodeAlignedSize(FIELD_GEAR_OVERLAY_ARCHIVE_INDEX), 0);
-        memcpy(pQueueBackup, g_FieldArchiveQueueBuffer, ArchiveDecodeAlignedSize(FIELD_GEAR_OVERLAY_ARCHIVE_INDEX));
-        HeapFree(g_FieldArchiveQueueBuffer);
+        pGearOverlayBackup = HeapAlloc(ArchiveDecodeAlignedSize(FIELD_GEAR_OVERLAY_ARCHIVE_INDEX), 0);
+        memcpy(pGearOverlayBackup, g_FieldGearOverlayBuffer, ArchiveDecodeAlignedSize(FIELD_GEAR_OVERLAY_ARCHIVE_INDEX));
+        HeapFree(g_FieldGearOverlayBuffer);
     }
 
-    nStreamSize = g_FieldStreamDataSize;
+    nHeapTopMarker = g_pFieldHeapTopMarker;
     ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
     if (g_FieldSuppressStateChange == 1) {
-        pStreamBuffer = HeapAlloc(ArchiveDecodeAlignedSize((g_FieldRequestCode + 5) & FIELD_REQUEST_CODE_MASK), 1);
+        pMenuOverlay = HeapAlloc(ArchiveDecodeAlignedSize((g_FieldRequestCode + 5) & FIELD_REQUEST_CODE_MASK), 1);
     } else {
-        pStreamBuffer = HeapAlloc((nStreamSize & 0xFFFFFF) + 0xFFE3AFF8, 1);
+        pMenuOverlay = HeapAlloc((nHeapTopMarker & 0xFFFFFF) + 0xFFE3AFF8, 1);
     }
 
     queue[2].archiveIndex = 0;
@@ -677,11 +636,11 @@ void FieldRunMenu(void) {
     queue[3].archiveIndex = 0;
     queue[3].pData = NULL;
     queue[0].archiveIndex = 1;
-    pPalette = HeapAlloc(ArchiveDecodeAlignedSize(1), 1);
-    g_MenuResourcesFile = pPalette;
-    queue[0].pData = pPalette;
+    pMenuResources = HeapAlloc(ArchiveDecodeAlignedSize(1), 1);
+    g_MenuResourcesFile = pMenuResources;
+    queue[0].pData = pMenuResources;
     queue[1].archiveIndex = (g_FieldRequestCode & FIELD_REQUEST_CODE_MASK) + 5;
-    queue[1].pData = pStreamBuffer;
+    queue[1].pData = pMenuOverlay;
     if ((g_FieldRequestCode & FIELD_REQUEST_CODE_MASK) == 5 && g_FieldSuppressStateChange == 0) {
         queue[2].archiveIndex = 0xC;
         queue[2].pData = (void*)0x1DC000;
@@ -701,22 +660,22 @@ void FieldRunMenu(void) {
     FieldMoveImageAndSync(0x40, 0x100, 0x3C0, 0x100, 0x300, 0);
     FieldMoveImageAndSync(0x40, 0x100, 0x2C0, 0x100, 0x280, 0);
 
-    g_FieldColorFillRect[0].x = 0x2C0;
-    g_FieldColorFillRect[0].y = 0x100;
-    g_FieldColorFillRect[0].w = SCREEN_WIDTH;
-    g_FieldColorFillRect[0].h = SCREEN_HEIGHT;
+    g_FieldScreenFadeRect[0].x = 0x2C0;
+    g_FieldScreenFadeRect[0].y = 0x100;
+    g_FieldScreenFadeRect[0].w = SCREEN_WIDTH;
+    g_FieldScreenFadeRect[0].h = SCREEN_HEIGHT;
     FieldCopyScreenToFadeTexture();
-    MoveImage(g_FieldColorFillRect, 0, 0x100);
+    MoveImage(g_FieldScreenFadeRect, 0, 0x100);
     DrawSync(0);
     for (i = 0; i < 0x20; i++) {
-        FieldRenderColorFill(i);
+        FieldRenderScreenFadeFrame(i);
     }
     FieldRenderSync();
-    g_FieldColorFillRect[0].x = 0;
-    g_FieldColorFillRect[0].y = 0;
+    g_FieldScreenFadeRect[0].x = 0;
+    g_FieldScreenFadeRect[0].y = 0;
     FieldSwapRenderContext();
     FontFree();
-    MoveImage(g_FieldColorFillRect, 0, 0xE0);
+    MoveImage(g_FieldScreenFadeRect, 0, 0xE0);
     FieldRenderSync();
 
     ArchiveCdDataSync(0);
@@ -726,7 +685,7 @@ void FieldRunMenu(void) {
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         g_FieldPartyGearRideSnapshot[i] = g_pGameState->gearRide[i];
     }
-    FieldUpdatePlayerWalkmeshMaterial();
+    FieldUpdateGearToggleBlocked();
     g_MenuGfxEnvOtBuffer0[0] = g_FieldRenderContexts[0].ot1;
     g_MenuGfxEnvOtBuffer0[1] = g_FieldRenderContexts[1].ot1;
     FieldRenderSyncAndFlush();
@@ -755,23 +714,23 @@ void FieldRunMenu(void) {
     }
 
     FieldRenderSync();
-    g_FieldColorFillRect[0].x = 0;
-    g_FieldColorFillRect[0].y = 0xE0;
-    g_FieldColorFillRect[0].w = SCREEN_WIDTH;
-    g_FieldColorFillRect[0].h = SCREEN_HEIGHT;
-    MoveImage(g_FieldColorFillRect, 0x140, 0);
+    g_FieldScreenFadeRect[0].x = 0;
+    g_FieldScreenFadeRect[0].y = 0xE0;
+    g_FieldScreenFadeRect[0].w = SCREEN_WIDTH;
+    g_FieldScreenFadeRect[0].h = SCREEN_HEIGHT;
+    MoveImage(g_FieldScreenFadeRect, 0x140, 0);
     FieldRenderSync();
-    g_FieldColorFillRect[0].x = 0x140;
-    g_FieldColorFillRect[0].y = 0;
-    MoveImage(g_FieldColorFillRect, 0, 0);
-    MoveImage(g_FieldColorFillRect, 0, 0x100);
+    g_FieldScreenFadeRect[0].x = 0x140;
+    g_FieldScreenFadeRect[0].y = 0;
+    MoveImage(g_FieldScreenFadeRect, 0, 0);
+    MoveImage(g_FieldScreenFadeRect, 0, 0x100);
     FieldRenderSync();
     PutDispEnv(&g_FieldCurRenderContext->dispEnv);
     PutDrawEnv(g_FieldCurRenderContext);
-    g_FieldColorFillRect[0].x = 0x2C0;
-    g_FieldColorFillRect[0].y = 0x100;
-    FieldRenderColorFill(0x1F);
-    FieldRenderColorFill(0x1F);
+    g_FieldScreenFadeRect[0].x = 0x2C0;
+    g_FieldScreenFadeRect[0].y = 0x100;
+    FieldRenderScreenFadeFrame(0x1F);
+    FieldRenderScreenFadeFrame(0x1F);
 
     rect.w = 0x40;
     rect.h = 0x100;
@@ -799,21 +758,21 @@ void FieldRunMenu(void) {
 
     ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
     HeapChangeCurrentUser(8, NULL);
-    g_FieldScriptDataStreamActive = 0;
-    FieldStartScriptDataStream();
+    g_FieldMapImageStreamActive = 0;
+    FieldStartMapImageStream();
     if (g_FieldScriptSuppressPanorama != 0) {
         for (i = 0x20; i < 0x3F; i++) {
-            FieldRenderColorFill(i);
+            FieldRenderScreenFadeFrame(i);
         }
         g_FieldPanoramaSuppressed = 1;
     } else {
         for (i = 0x1F; i >= 0; i--) {
-            FieldRenderColorFill(i);
+            FieldRenderScreenFadeFrame(i);
         }
-        FieldRenderColorFill(0);
+        FieldRenderScreenFadeFrame(0);
         g_FieldPanoramaSuppressed = 0;
     }
-    FieldFreeScriptDataStream();
+    FieldFinishMapImageStream();
     FieldRenderSync();
 
     rect.w = 0x40;
@@ -827,17 +786,17 @@ void FieldRunMenu(void) {
     DrawSync(0);
     HeapFree(pImageB);
     HeapFree(pImageA);
-    HeapFree(pStreamBuffer);
+    HeapFree(pMenuOverlay);
 
     ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
     if (g_FieldActorModelSlotCount != 0) {
         if (g_FieldSuppressStateChange == 0) {
-            g_FieldArchiveQueueBuffer = HeapAlloc((nStreamSize & 0xFFFFFF) + 0xFFE23FF8, 1);
+            g_FieldGearOverlayBuffer = HeapAlloc((nHeapTopMarker & 0xFFFFFF) + 0xFFE23FF8, 1);
         } else {
-            g_FieldArchiveQueueBuffer = HeapAlloc(ArchiveDecodeAlignedSize(FIELD_GEAR_OVERLAY_ARCHIVE_INDEX), 1);
+            g_FieldGearOverlayBuffer = HeapAlloc(ArchiveDecodeAlignedSize(FIELD_GEAR_OVERLAY_ARCHIVE_INDEX), 1);
         }
-        memcpy(g_FieldArchiveQueueBuffer, pQueueBackup, ArchiveDecodeAlignedSize(FIELD_GEAR_OVERLAY_ARCHIVE_INDEX));
-        HeapFree(pQueueBackup);
+        memcpy(g_FieldGearOverlayBuffer, pGearOverlayBackup, ArchiveDecodeAlignedSize(FIELD_GEAR_OVERLAY_ARCHIVE_INDEX));
+        HeapFree(pGearOverlayBackup);
     }
 
     SetGeomOffset(0xA0, 0x70);
@@ -949,13 +908,15 @@ void FieldInitCompassShadowQuads(void) {
     }
 }
 
-extern SVec4 g_FieldTableQuadVertexXs[]; // X0 -> X3 positions
-extern SVec4 g_FieldTableQuadVertexZs[]; // Y0 -> Y3 positions
-extern SVec4 g_FieldTableQuadTextureUs[]; // U0 -> U3s
-extern SVec4 g_FieldTableQuadTextureVs[]; // V0 -> V3s
+extern SVec4 g_FieldCompassQuadVertexXs[]; // X0 -> X3 positions
+extern SVec4 g_FieldCompassQuadVertexZs[]; // Y0 -> Y3 positions
+extern SVec4 g_FieldCompassQuadTextureUs[]; // U0 -> U3s
+extern SVec4 g_FieldCompassQuadTextureVs[]; // V0 -> V3s
 
 // Texture / Clut stuff
-extern short g_FieldTableQuadTexParams[];
+extern short g_FieldCompassQuadTexParams[];
+// Columns 1-5 of the six-short g_FieldCompassQuadTexParams rows {tp, abr, x, y, clutX, clutY};
+// retail addresses each column on its own.
 extern short D_800ADE02[];
 extern short D_800ADE04[];
 extern short D_800ADE06[];
@@ -963,7 +924,7 @@ extern short D_800ADE08[];
 extern short D_800ADE0A[];
 
 // Compass primitive initialization?
-void FieldInitTableQuad(Quad* pPart, int x, int y, int tex) {
+void FieldInitCompassQuad(Quad* pPart, int x, int y, int tex) {
     int nIndexTex;
     POLY_FT4* pNextPoly;
     char _pad[0x88];
@@ -971,29 +932,29 @@ void FieldInitTableQuad(Quad* pPart, int x, int y, int tex) {
     pNextPoly = &pPart->polys[1]; 
     SetPolyFT4(&pPart->polys[0]);
     
-    nIndexTex = tex * FIELD_TABLE_QUAD_TEX_PARAM_COUNT,
+    nIndexTex = tex * FIELD_COMPASS_QUAD_TEX_PARAM_COUNT,
 
     // Set Position 0, 1, 2, and 3
-    pPart->vertices[0].vx = g_FieldTableQuadVertexXs[x].x;
+    pPart->vertices[0].vx = g_FieldCompassQuadVertexXs[x].x;
     pPart->vertices[0].vy = 0x0;
-    pPart->vertices[0].vz = g_FieldTableQuadVertexZs[y].x;
+    pPart->vertices[0].vz = g_FieldCompassQuadVertexZs[y].x;
 
-    pPart->vertices[1].vx = g_FieldTableQuadVertexXs[x].y;
+    pPart->vertices[1].vx = g_FieldCompassQuadVertexXs[x].y;
     pPart->vertices[1].vy = 0;
-    pPart->vertices[1].vz = g_FieldTableQuadVertexZs[y].y;
+    pPart->vertices[1].vz = g_FieldCompassQuadVertexZs[y].y;
 
-    pPart->vertices[2].vx = g_FieldTableQuadVertexXs[x].z;
+    pPart->vertices[2].vx = g_FieldCompassQuadVertexXs[x].z;
     pPart->vertices[2].vy = 0;
-    pPart->vertices[2].vz = g_FieldTableQuadVertexZs[y].z;
+    pPart->vertices[2].vz = g_FieldCompassQuadVertexZs[y].z;
 
-    pPart->vertices[3].vx = g_FieldTableQuadVertexXs[x].w;
+    pPart->vertices[3].vx = g_FieldCompassQuadVertexXs[x].w;
     pPart->vertices[3].vy = 0;
-    pPart->vertices[3].vz = g_FieldTableQuadVertexZs[y].w;
+    pPart->vertices[3].vz = g_FieldCompassQuadVertexZs[y].w;
     
     setRGB0(&pPart->polys[0], 0x80, 0x80, 0x80);
     
     pPart->polys[0].tpage = GetTPage(
-        g_FieldTableQuadTexParams[nIndexTex], 
+        g_FieldCompassQuadTexParams[nIndexTex], 
         D_800ADE02[nIndexTex], 
         D_800ADE04[nIndexTex], 
         D_800ADE06[nIndexTex]
@@ -1002,10 +963,10 @@ void FieldInitTableQuad(Quad* pPart, int x, int y, int tex) {
     pPart->polys[0].clut = GetClut(D_800ADE08[nIndexTex], D_800ADE0A[nIndexTex]);
     
     FieldClampPolyFT4UVs(&pPart->polys[0], 
-        g_FieldTableQuadTextureUs[x].x, g_FieldTableQuadTextureVs[y].x, 
-        g_FieldTableQuadTextureUs[x].y, g_FieldTableQuadTextureVs[y].y, 
-        g_FieldTableQuadTextureUs[x].z, g_FieldTableQuadTextureVs[y].z, 
-        g_FieldTableQuadTextureUs[x].w, g_FieldTableQuadTextureVs[y].w
+        g_FieldCompassQuadTextureUs[x].x, g_FieldCompassQuadTextureVs[y].x, 
+        g_FieldCompassQuadTextureUs[x].y, g_FieldCompassQuadTextureVs[y].y, 
+        g_FieldCompassQuadTextureUs[x].z, g_FieldCompassQuadTextureVs[y].z, 
+        g_FieldCompassQuadTextureUs[x].w, g_FieldCompassQuadTextureVs[y].w
     );
 
     *pNextPoly = pPart->polys[0];
@@ -1117,7 +1078,6 @@ void FieldRenderQuadScreenRect(u_long* ot, Quad* pQuad, MATRIX* pMatTransform, i
 
     PopMatrix();
 }
-
 
 // Controller stuff
 // --------------------
@@ -1288,8 +1248,8 @@ int FieldWalkmeshFindTriangle(int x, int z, int nWalkmesh, SVECTOR* pOut, VECTOR
     return 0;
 }
 
-// 1 when the triangle pA/pB/pC winds consistently seen from pRef, -1 when it folds back
-int FieldGetTriangleWindingSign(SVECTOR* pA, SVECTOR* pB, SVECTOR* pC, SVECTOR* pRef) {
+// 0 when pRef is inside all three edges of the triangle pA/pB/pC, -1 otherwise
+int FieldTestPointInTriangle(SVECTOR* pA, SVECTOR* pB, SVECTOR* pC, SVECTOR* pRef) {
     VECTOR v;
     VECTOR edge;
     VECTOR cross;
@@ -1325,7 +1285,6 @@ int FieldGetTriangleWindingSign(SVECTOR* pA, SVECTOR* pB, SVECTOR* pC, SVECTOR* 
     return -1;
 }
 
-
 void FieldGetVec2FromPolar(IVEC3* pVec, int scale, int angle) {
     int nAngle = angle & FIELD_ANGLE_MASK;
     int nScale = (scale << 4) * g_FieldPolarVectorScale >> 12;
@@ -1343,9 +1302,7 @@ int FieldGetVec2Angle(IVEC3* pVec) {
     return -ratan2(pVec->z, pVec->x) & FIELD_ANGLE_MASK;
 }
 
-long FieldGetVec2Magnitude(long, long);
-
-int FieldGetWallEdgeDirection(s16 angle, SVECTOR* pPoints, VECTOR* pOut, s32 nFlags) {
+int FieldSlideAlongWallEdge(s16 angle, SVECTOR* pPoints, VECTOR* pOut, s32 nFlags) {
     VECTOR v;
     VECTOR normal;
     int nAngle;
@@ -1384,8 +1341,7 @@ int FieldGetWallEdgeDirection(s16 angle, SVECTOR* pPoints, VECTOR* pOut, s32 nFl
     return nResult;
 }
 int FieldWalkmeshTraceMove(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoints, SVECTOR* pOut, int nMode);
-int FieldGetWallEdgeDirection(s16 angle, SVECTOR* pPoints, VECTOR* pOut, s32 nFlags);
-extern s32 g_FieldWalkOverrideActive;
+int FieldSlideAlongWallEdge(s16 angle, SVECTOR* pPoints, VECTOR* pOut, s32 nFlags);
 
 int FieldProbeWalkmeshAtAngle(VECTOR* pVec, ActorData* pActor, SVECTOR* pPoints, s16 angle) {
     VECTOR v;
@@ -1400,7 +1356,7 @@ int FieldProbeWalkmeshAtAngle(VECTOR* pVec, ActorData* pActor, SVECTOR* pPoints,
         v.vx = pVec->vx;
         v.vy = pVec->vy;
         v.vz = pVec->vz;
-        FieldGetWallEdgeDirection(angle, pPoints, &v, 0);
+        FieldSlideAlongWallEdge(angle, pPoints, &v, 0);
     } else {
         nAngle = angle - 0x100;
         nAngle &= FIELD_ANGLE_MASK;
@@ -1410,7 +1366,7 @@ int FieldProbeWalkmeshAtAngle(VECTOR* pVec, ActorData* pActor, SVECTOR* pPoints,
             v.vx = pVec->vx;
             v.vy = pVec->vy;
             v.vz = pVec->vz;
-            FieldGetWallEdgeDirection(angle, pPoints, &v, 0);
+            FieldSlideAlongWallEdge(angle, pPoints, &v, 0);
         } else {
             nAngle = angle + 0x100;
             nAngle &= FIELD_ANGLE_MASK;
@@ -1420,7 +1376,7 @@ int FieldProbeWalkmeshAtAngle(VECTOR* pVec, ActorData* pActor, SVECTOR* pPoints,
                 v.vx = pVec->vx;
                 v.vy = pVec->vy;
                 v.vz = pVec->vz;
-                FieldGetWallEdgeDirection(angle, pPoints, &v, 0);
+                FieldSlideAlongWallEdge(angle, pPoints, &v, 0);
             } else {
                 v.vx = pVec->vx;
                 v.vy = pVec->vy;
@@ -1466,7 +1422,7 @@ int FieldProbeWalkmeshSlideAlongWall(VECTOR* pVec, ActorData* pActor, SVECTOR* p
         v.vx = pVec->vx;
         v.vy = pVec->vy;
         v.vz = pVec->vz;
-        FieldGetWallEdgeDirection(nDirection, pPoints, &v, nFlags);
+        FieldSlideAlongWallEdge(nDirection, pPoints, &v, nFlags);
     } else {
         nAngle = nDirection + 0x100;
         nAngle &= 0xFFF;
@@ -1476,7 +1432,7 @@ int FieldProbeWalkmeshSlideAlongWall(VECTOR* pVec, ActorData* pActor, SVECTOR* p
             v.vx = pVec->vx;
             v.vy = pVec->vy;
             v.vz = pVec->vz;
-            FieldGetWallEdgeDirection(nDirection, pPoints, &v, nFlags);
+            FieldSlideAlongWallEdge(nDirection, pPoints, &v, nFlags);
         } else {
             nAngle = angle & 0xFFF;
             v.vx = pVec->vx + rsin(nAngle) * 64;
@@ -1485,7 +1441,7 @@ int FieldProbeWalkmeshSlideAlongWall(VECTOR* pVec, ActorData* pActor, SVECTOR* p
                 v.vx = pVec->vx;
                 v.vy = pVec->vy;
                 v.vz = pVec->vz;
-                FieldGetWallEdgeDirection(nDirection, pPoints, &v, nFlags);
+                FieldSlideAlongWallEdge(nDirection, pPoints, &v, nFlags);
             } else {
                 v.vx = pVec->vx;
                 v.vy = pVec->vy;
@@ -1547,7 +1503,6 @@ storeback:
     pActor->curYPos = (pActor->position.vy + pVec->vy) >> 16;
     return 0;
 }
-
 
 int FieldWalkmeshTraceMoveWithFlags(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoints, SVECTOR* pOut, int nMode, s32* pFlags) {
     FieldWalkmeshTriangle* pTri;
@@ -1874,8 +1829,6 @@ int FieldWalkmeshTraceMove(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTO
     }
     return -1;
 }
-
-extern int g_FieldScratchpadOffset;
 
 // Pointer into the scratchpad area for the script VM
 int FieldAllocScratchpad(int size) {
@@ -2249,7 +2202,6 @@ s32 FieldWalkmeshTraceHeight(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* 
    a reload-era slot above the six spills on both positions, as the two levers
    above say. Not re-run: the still-undiagnosed bulk of the 160 lines (items 2 and
    3: the narrow `lh 0x22(fp)` x half and the prologue load/store interleave). */
-
 
 int FieldGetDominantComponent(int x, int y, int z);
 

@@ -6,18 +6,19 @@
 #include "field/text_box.h"
 #include "field/world.h"
 #include "field/state.h"
+#include "field/camera.h"
+#include "field/stream.h"
+#include "field/stream.h"
 
 // ActorData::faceId while the actor has no portrait face.
 #define FIELD_FACE_ID_NONE 0xFF
 // g_FieldRequestCode while no field request is pending.
 #define FIELD_REQUEST_CODE_NONE 0xFF
-// ActorData::dialogCursorPosition while the box uses the script's column range.
+// ActorData::dialogCursorPosition while the box uses the script's choice lines.
 #define FIELD_DIALOG_CURSOR_NONE 0xFF
 
 extern s32 g_FieldPartyActorSlots[MAX_PARTY_MEMBERS];
-extern s32 D_8005A448[];
-extern s32 D_8005A44C;
-extern s32 g_FieldCurActorIndex;
+extern s32 g_FieldPartyActorSlots[];
 
 void FieldScriptVMHandlerWaitForTextBoxClose(void) {
     int nTextBoxIndex;
@@ -55,10 +56,10 @@ extern void SystemStringSetColor(FieldTextBoxString* pString, u8 red, u8 green, 
 
 #define TEXT_BOX_STRING(index) (&g_FieldTextBoxes[index].string)
 
-// Script command: lay out the cursor columns of the text box from the script byte.
-void FieldScriptVMHandlerSetTextBoxCursorColumns(void) {
+// Script command: set the first and number of selectable lines from the script byte.
+void FieldScriptVMHandlerSetTextBoxChoiceLines(void) {
     int index;
-    u8 columns;
+    u8 choiceLines;
 
     if (FieldTextBoxFindCurrentActorTextBox(&index) == 0) {
         g_FieldScriptMaxInstructionCount += 8;
@@ -67,9 +68,9 @@ void FieldScriptVMHandlerSetTextBoxCursorColumns(void) {
             (TEXT_BOX_STRING(index)->unk84 != 0 && TEXT_BOX_STRING(index)->unk6C != 0)) {
             g_FieldTextBoxes[index].cursor.visibility = 0;
             g_FieldScriptVMCurActor->dialogCursorPosition = FIELD_DIALOG_CURSOR_NONE;
-            columns = SCRIPT_READ_U8_REL(1);
-            g_FieldTextBoxes[index].cursor.startPosition = columns >> 4;
-            g_FieldTextBoxes[index].cursor.maxPosition = (SCRIPT_READ_U8_REL(1) & 0xF) - (columns >> 4) + 1;
+            choiceLines = SCRIPT_READ_U8_REL(1);
+            g_FieldTextBoxes[index].cursor.startPosition = choiceLines >> 4;
+            g_FieldTextBoxes[index].cursor.maxPosition = (SCRIPT_READ_U8_REL(1) & 0xF) - (choiceLines >> 4) + 1;
             g_FieldTextBoxes[index].cursor.curPosition = 0;
 
             SystemStringSetColor(TEXT_BOX_STRING(index), 0xEF, 0x1E, 0xF0);
@@ -98,8 +99,8 @@ void FieldScriptVMHandlerCloseTextBoxOrClearDialogParams(void) {
             g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
         }
     } else {
-        g_FieldScriptVMCurActor->dialogPixelWidth = 0;
-        g_FieldScriptVMCurActor->dialogPixelHeight = 0;
+        g_FieldScriptVMCurActor->dialogX = 0;
+        g_FieldScriptVMCurActor->dialogY = 0;
         g_FieldScriptVMCurActor->dialogWidth = 0;
         g_FieldScriptVMCurActor->dialogHeight = 0;
         g_FieldScriptVMCurActor->dialogFlags = 0;
@@ -109,7 +110,7 @@ void FieldScriptVMHandlerCloseTextBoxOrClearDialogParams(void) {
 }
 
 // modifies the face id.. is this changing out the portrait?
-void FieldScriptVMHandlerSetFaceIdFromActor(void) {
+void FieldScriptVMHandlerOpenTextBoxWithActorFace(void) {
     if (FieldScriptVMGetActorIndex(1) != ACTOR_ID_INVALID) {
         g_FieldScriptVMCurActor->faceId = g_FieldActors[FieldScriptVMGetActorIndex(1)].pActorData->faceId;
         FieldScriptVMHandlerOpenTextBoxForActor();
@@ -177,7 +178,6 @@ extern FieldArchiveRequest g_FieldPortraitArchiveRequests[];
 extern u8 g_FieldPortraitArchiveEntries[]; // the two archive entry indices of each portrait face
 extern u_long* g_FieldPortraitTimData;
 extern u_long* g_FieldPortraitSecondTimData;
-extern s32 g_FieldPortraitSlotCursor; // which portrait slot the next allocation starts from
 
 // https://decomp.me/scratch/tL6mE
 s32 FieldTextBoxLoadPortrait(s32 faceId) {
@@ -213,7 +213,7 @@ s32 FieldTextBoxLoadPortrait(s32 faceId) {
 
     for (i = 0; i < 3; i++) {
         if (g_FieldPortraitSlots[i].portraitId == faceId) {
-            g_FieldScriptVMCurActor->flags12C_0x2 = i;
+            g_FieldScriptVMCurActor->portraitSlot = i;
             return 0;
         }
     }
@@ -234,7 +234,7 @@ s32 FieldTextBoxLoadPortrait(s32 faceId) {
         return -1;
     }
 
-    g_FieldScriptVMCurActor->flags12C_0x2 = g_FieldPortraitSlotCursor;
+    g_FieldScriptVMCurActor->portraitSlot = g_FieldPortraitSlotCursor;
     ArchiveSetIndex(4, 0);
     g_FieldPortraitSlots[g_FieldPortraitSlotCursor].portraitId = faceId;
     g_FieldPortraitSlots[g_FieldPortraitSlotCursor].state = 1;
@@ -284,20 +284,12 @@ int FieldTextBoxCheckPortraitIdAvailable(int targetId) {
     return 0;
 }
 
-
-extern s32 g_FieldArchiveStreamActive;
-extern s32 g_FieldRequestCode;
-extern s32 g_FieldStreamSceneActive;
-extern s32 g_FieldActive;
-extern s32 g_FieldTextBoxOpenCount;
-
 // The dialog data the two text size lookups read; system.c owns its layout.
 typedef struct FieldDialogData FieldDialogData;
 
 extern FieldDialogData* g_FieldDialogs;
 extern int DialogGetWidth(FieldDialogData* pDialogData, int dialogIndex);
 extern int DialogGetHeight(FieldDialogData* pDialogData, int dialogIndex);
-extern s32 FieldArchiveTryDataSync(void);
 extern s32 FieldTextBoxLoadPortrait(s32 faceId);
 extern int FieldTextBoxHasFreeSlot(void);
 extern int FieldTextBoxGetBottomIndex(void);
@@ -345,7 +337,7 @@ s32 FieldTextBoxOpen(s32 actorIndex, s32 mode) {
 
     g_FieldScriptMaxInstructionCount += 0x20;
 
-    if (g_FieldArchiveStreamActive != 0 || g_FieldActive != 0 || g_FieldTextBoxOpenCount != 0 ||
+    if (g_FieldArchiveStreamActive != 0 || g_FieldTransitionActive != 0 || g_FieldTextBoxOpenCount != 0 ||
         g_FieldRequestCode != FIELD_REQUEST_CODE_NONE ||
         (g_FieldStreamSceneActive == 0 && FieldArchiveTryDataSync() != 0)) {
         g_FieldScriptVMStopFlag = 1;
@@ -497,11 +489,11 @@ s32 FieldTextBoxOpen(s32 actorIndex, s32 mode) {
     }
 
     if (mode == 0 || mode == 3) {
-        if (g_FieldScriptVMCurActor->dialogPixelWidth != 0) {
-            left = g_FieldScriptVMCurActor->dialogPixelWidth;
+        if (g_FieldScriptVMCurActor->dialogX != 0) {
+            left = g_FieldScriptVMCurActor->dialogX;
         }
-        if (g_FieldScriptVMCurActor->dialogPixelHeight != 0) {
-            y = g_FieldScriptVMCurActor->dialogPixelHeight;
+        if (g_FieldScriptVMCurActor->dialogY != 0) {
+            y = g_FieldScriptVMCurActor->dialogY;
         }
         if (g_FieldScriptVMCurActor->dialogWidth != 0) {
             width = g_FieldScriptVMCurActor->dialogWidth;
@@ -571,30 +563,28 @@ u32 FieldScriptVMGetActorIndex(int bytecodeOffset) {
     if (actorID == ACTOR_ID_INVALID) {
         actorID = g_FieldPartyActorSlots[0];  
     } else if (actorID == 0xFE) {
-        actorID = D_8005A448[0];
+        actorID = g_FieldPartyActorSlots[1];
     } else if (actorID == 0xFD) {
-        actorID = D_8005A44C;
+        actorID = g_FieldPartyActorSlots[2];
     } else if (actorID == 0xFB) {
         actorID = g_FieldCurActorIndex;
     }
     return actorID;
 }
 
-
 // Set up dialog window / text box
 void FieldScriptVMHandlerSetTextBoxLayoutFromBytes(void) {
-    g_FieldScriptVMCurActor->dialogPixelWidth = SCRIPT_READ_U8_REL(1) * 2;
-    g_FieldScriptVMCurActor->dialogPixelHeight = SCRIPT_READ_U8_REL(2);
+    g_FieldScriptVMCurActor->dialogX = SCRIPT_READ_U8_REL(1) * 2;
+    g_FieldScriptVMCurActor->dialogY = SCRIPT_READ_U8_REL(2);
     g_FieldScriptVMCurActor->dialogWidth = SCRIPT_READ_U8_REL(3) * 3;
     g_FieldScriptVMCurActor->dialogHeight = SCRIPT_READ_U8_REL(4);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }
 
-
 // Set up dialog window / text box
 void FieldScriptVMHandlerSetTextBoxLayoutFromArguments(void) {
-    g_FieldScriptVMCurActor->dialogPixelWidth = FieldScriptVMGetArgument(1);
-    g_FieldScriptVMCurActor->dialogPixelHeight = FieldScriptVMGetArgument(3);
+    g_FieldScriptVMCurActor->dialogX = FieldScriptVMGetArgument(1);
+    g_FieldScriptVMCurActor->dialogY = FieldScriptVMGetArgument(3);
     g_FieldScriptVMCurActor->dialogWidth = FieldScriptVMGetArgument(5) * 3;
     g_FieldScriptVMCurActor->dialogHeight = FieldScriptVMGetArgument(7);
     g_FieldScriptVMCurActor->dialogFlags = FieldScriptVMGetArgument(9);

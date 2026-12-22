@@ -57,7 +57,6 @@ void FieldScriptWaitForCameraMovement(void) {
     }
 }
 
-
 void FieldScriptSetSceneAngleY(void) {
     s16 angleY;
 
@@ -75,7 +74,7 @@ void FieldScriptInitializeCameraFromScene(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 1;
 }
 
-void FieldScriptSetCameraInterpolationMode(void) {
+void FieldScriptEnterScriptedCamera(void) {
     g_FieldCameraMode = 1;
     g_FieldScriptMaxInstructionCount += 4;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 1;
@@ -88,7 +87,7 @@ void FieldScriptSetCameraInterpolationMode(void) {
     g_FieldScriptedCamera.dip = g_Scene.sceneDIP;
 }
 
-void FieldScriptUpdateCameraMode(void) {
+void FieldScriptExitScriptedCamera(void) {
     s32 value;
     s16* pMode;
 
@@ -588,11 +587,11 @@ void FieldScriptWriteRotatedCirclePointFromMovement(void) {
 }
 
 void FieldScriptWriteCameraMovementParameter(void) {
-    int mode;
+    int srcParameter;
     VECTOR movementParam;
 
-    mode = SCRIPT_READ_U8_REL(1);
-    switch (mode) { 
+    srcParameter = SCRIPT_READ_U8_REL(1);
+    switch (srcParameter) { 
         case FIELD_CAMERA_PARAM_AT_FROM:
             movementParam.vx  = g_CamAtMovementFrom.vx;
             movementParam.vy = g_CamAtMovementFrom.vy;
@@ -623,7 +622,7 @@ void FieldScriptWriteCameraMovementParameter(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 8;
 }
 
-void FieldScriptSetCameraMovementParameter(void) {
+void FieldScriptCopyCameraMovementParameter(void) {
     VECTOR parameter;
     u8 srcParameter;
     u8 destParameter;

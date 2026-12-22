@@ -326,7 +326,7 @@ typedef struct {
 typedef struct {
     u_int clutIndex: 4;
     u_int skipAnimTick: 1;
-    u_int unk5: 2; // Set by FieldScriptVMHandlerSetActorFlags134
+    u_int unk5: 2; // Set by FieldScriptVMHandlerSetActorSpriteClip
     u_int hasTargetTrack: 1; // pTargetTrack is allocated
     u_int unk8: 24;
 } ActorFlags134;
@@ -368,19 +368,19 @@ typedef struct {
     /* 0x60 */ SVECTOR positionOffset; // Added to position to build a target point
     /* 0x68 */ SVEC prevPosition;
     /* 0x6E  */ u_short stuckFrameCount; // Frames run without moving; gives up at 0x41
-    /* 0x70  */ u_short hideModeParam; // Argument of the set-hide-mode script instruction
+    /* 0x70  */ u_short extraRotationAngle; // Argument of the set-hide-mode script instruction
     /* 0x72  */ s_short curYPos; // retail reads it with lh (signed) in field/main/misc6 FieldScriptPlaceActorOnWalkmesh's tail
     /* 0x74  */ u_char canInteract;
     /* 0x75  */ u_char parentActorId;
     /* 0x76  */ u_short moveSpeed;
     /* 0x78  */ short scriptPointersStack[SCRIPT_MAX_STACK_SIZE];
     /* 0x80  */ u_char faceId;
-    /* 0x81  */ u_char dialogCursorPosition; // Column chosen in the text box, 0xFF = none
+    /* 0x81  */ u_char dialogCursorPosition; // Line chosen in the text box, 0xFF = none
     /* 0x82  */ u_char dialogWidth;
     /* 0x83  */ u_char dialogHeight;
     /* 0x84  */ u_int dialogFlags;
-    /* 0x88  */ short dialogPixelWidth;
-    /* 0x8A  */ short dialogPixelHeight;
+    /* 0x88  */ short dialogX;
+    /* 0x8A  */ short dialogY;
     /* 0x8C  */ ActorScriptSlot scripts[ACTOR_MAX_NUM_SCRIPTS];
     /* 0xCC  */ u_short scriptInstructionPointer;
     /* 0xCE  */ u_char curScriptIndex;
@@ -420,17 +420,17 @@ typedef struct {
     /* 0x124 */ short specialAnimArchiveIndex; // -1 when no special anim file is loaded
     /* 0x126 */ u_char spriteSource; // Bit 0x80: index into g_FieldSpriteData, else a party index into g_PartyDataBuffers
     /* 0x127 */ u_char spriteId;
-    /* 0x128 */ u_short modelAnimation; // Model slot << 12 | animation id, 0xFFFF = none
+    /* 0x128 */ u_short attachedGearJoint; // Model slot << 12 | animation id, 0xFFFF = none
     /* 0x12A */ u_short unk12A;
 
 
     // 0x1C0 => Stack index, bit 0x100 is not used since there's only four elements in the stack
-    u_int flags12C_0: 2;
-    u_int flags12C_0x2: 3; // Tentative
+    u_int extraRotationAxis: 2;
+    u_int portraitSlot: 3; // Tentative
     u_int flags12C_0x5: 1;
     u_int flags12C_0x6: 3; // Keeps track of recursion level in scripts - inc on call, dec on ret
     /* flags12C_0x9 */ u_int direction: 3;
-    u_int flags12C_0xD: 1;
+    u_int hasScriptArgs: 1;
     u_int flags12C_0xE: 3;
     u_int flags12C_0x10: 2;
     u_int flags12C_0x12: 10; // Model type << 6

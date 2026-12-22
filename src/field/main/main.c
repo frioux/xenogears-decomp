@@ -13,18 +13,20 @@
 #include "psyq/libsn.h"
 #include "field/world.h"
 #include "field/state.h"
+#include "field/stream.h"
+#include "field/stream.h"
+#include "field/text_box.h"
+#include "field/stream.h"
+#include "field/stream.h"
+#include "field/stream.h"
 
 extern int g_FrameDeltaTime;
 
 extern void ArchiveCdDataSync(int mode);
-extern s32 g_FieldWdsBankReloadPending;
-
 
 extern s32 g_GameSceneMapNum;
 extern int ArchiveLoadStagedFileIfChanged(int fileIndex, s32 arg1);
 void FieldInitializeControllersAndMouse(void);
-void FieldStartObjectModelStream(void);
-void FieldCreateStreamedObjectModels(void);
 
 void FieldInitializeControllers(void) {
     HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
@@ -39,11 +41,11 @@ void FieldRenderSync(void) {
 
 extern s32 g_GameUITextureFileStaged;
 extern void* g_GameUITextureFileBuffer;
+// Only ever zeroed (with the three below)
 extern s16 D_800C2690;
 extern s16 D_800C2692;
 extern s16 D_800C38FC;
 extern s16 D_800C38FE;
-extern RECT g_FieldCompassClutRect[];
 extern u_long g_FieldCompassClut[];
 
 extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
@@ -98,26 +100,20 @@ void FieldUpdateDeltaTime(void) {
     g_FrameDeltaTime = Vsync(1);
 }
 
-void FieldSetMatrix(s16* pOut, int x0, int x1, int x2, int x3, int x4, int x5, int x6, int x7, int x8) {
-    pOut[0] = x0;
-    pOut[1] = x1;
-    pOut[2] = x2;
-    pOut[3] = x3;
-    pOut[4] = x4;
-    pOut[5] = x5;
-    pOut[6] = x6;
-    pOut[7] = x7;
-    pOut[8] = x8;
+void FieldSetMatrix(MATRIX* pOut, int x0, int x1, int x2, int x3, int x4, int x5, int x6, int x7, int x8) {
+    pOut->m[0][0] = x0;
+    pOut->m[0][1] = x1;
+    pOut->m[0][2] = x2;
+    pOut->m[1][0] = x3;
+    pOut->m[1][1] = x4;
+    pOut->m[1][2] = x5;
+    pOut->m[2][0] = x6;
+    pOut->m[2][1] = x7;
+    pOut->m[2][2] = x8;
 }
 
-extern s32 g_FieldActorModelSlotDataBuffers[];
-extern s32 g_FieldActorModelSlotSpriteBuffers[];
 extern StreamDataQueueEntry g_FieldModelStreamQueue[];
-extern void* g_FieldArchiveQueueBuffer;
-extern s32 g_FieldStreamDataSize;
-extern s32 g_FieldSuppressStateChange;
 extern void FieldWaitForArchiveSync(void);
-extern void FieldMoveStoredImageToHeap(int nHeapType);
 extern void ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, int arg1, int arg2);
 
 // Starts the stream that reloads every model slot and the gear overlay
@@ -134,11 +130,11 @@ void FieldStartObjectModelStream(void) {
     ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
     FieldMoveStoredImageToHeap(0);
 
-    nStreamSize = g_FieldStreamDataSize;
+    nStreamSize = g_pFieldHeapTopMarker;
     if (g_FieldSuppressStateChange == 0) {
-        g_FieldArchiveQueueBuffer = HeapAlloc((nStreamSize & 0xFFFFFF) + 0xFFE23FF8, 1);
+        g_FieldGearOverlayBuffer = HeapAlloc((nStreamSize & 0xFFFFFF) + 0xFFE23FF8, 1);
     } else {
-        g_FieldArchiveQueueBuffer = HeapAlloc(ArchiveDecodeAlignedSize(0x6B9), 1);
+        g_FieldGearOverlayBuffer = HeapAlloc(ArchiveDecodeAlignedSize(0x6B9), 1);
     }
     FieldMoveStoredImageToHeap(1);
 
@@ -157,7 +153,7 @@ void FieldStartObjectModelStream(void) {
     }
 
     g_FieldModelStreamQueue[i * 2].archiveIndex = 0x6B9;
-    g_FieldModelStreamQueue[i * 2].pData = g_FieldArchiveQueueBuffer;
+    g_FieldModelStreamQueue[i * 2].pData = g_FieldGearOverlayBuffer;
     g_FieldModelStreamQueue[i * 2 + 1].archiveIndex = 0;
     g_FieldModelStreamQueue[i * 2 + 1].pData = NULL;
 
@@ -166,11 +162,10 @@ void FieldStartObjectModelStream(void) {
 }
 
 extern s32* D_801E8644;
-extern void* g_FieldActorModelPointers[];
+extern void* g_LibGearModels[];
 
-extern void FieldRenderSyncAndFlush(void);
-extern void func_801E738C(s16 arg0);
-extern void func_801E742C(s32 arg0, s32 arg1, s32 arg2, s32 arg3, s16 arg4, s32 arg5, s32 arg6,
+extern void LibGearInitialize(s16 arg0);
+extern void LibGearCreateModel(s32 arg0, s32 arg1, s32 arg2, s32 arg3, s16 arg4, s32 arg5, s32 arg6,
                           s32 arg7, SVECTOR* pVector);
 
 // Loads each model slot's gear model from the buffers the stream filled
@@ -181,19 +176,19 @@ void FieldCreateStreamedObjectModels(void) {
     if (g_FieldActorModelSlotCount != 0) {
         FieldWaitForArchiveSync();
         FieldRenderSyncAndFlush();
-        func_801E738C(g_FieldGearObjectCapacity);
-        D_801E8644 = (s32*)g_FieldLightColorMatrix;
+        LibGearInitialize(g_FieldGearObjectCapacity);
+        D_801E8644 = (s32*)&g_FieldLightColorMatrix;
         SetBackColor(g_FieldBackgroundR, g_FieldBackgroundG, g_FieldBackgroundB);
         for (i = 0; i < g_FieldActorModelSlotCount; i++) {
             pVector = &g_FieldState.modelSlotVectors[i];
             pVector->vx = 0;
             pVector->vy = 0;
             pVector->vz = 0;
-            func_801E742C(i, 0, g_FieldActorModelSlotDataBuffers[i], g_FieldActorModelSlotSpriteBuffers[i],
+            LibGearCreateModel(i, 0, g_FieldActorModelSlotDataBuffers[i], g_FieldActorModelSlotSpriteBuffers[i],
                           (s16)(0x240 - (i + g_FieldActorModelSpriteRow[i]) * 0x40), 0x100, 0,
                           (s16)(i + 0xFC), pVector);
             HeapFree((void*)g_FieldActorModelSlotSpriteBuffers[i]);
-            g_FieldState.modelSlotScales[i] = *(s16*)((u8*)g_FieldActorModelPointers[i] + 0x1C);
+            g_FieldState.modelSlotScales[i] = *(s16*)((u8*)g_LibGearModels[i] + 0x1C);
         }
         HeapChangeCurrentUser(8, NULL);
     }
@@ -244,7 +239,7 @@ void FieldUpdateFrame(void) {
 // Returns -1 while a WDS bank reload is pending with no screen strip conversion requested and the
 // player actor's script flags have 0x800 set.
 s32 FieldIsWdsReloadBlocked(void) {
-    if (g_FieldWdsBankReloadPending == 1 && g_Unknown_800B2344 == 0) {
+    if (g_FieldWdsBankReloadPending == 1 && g_FieldJumpButtonActionMode == 0) {
         if (g_FieldActors[g_PlayerActorIndex].pActorData->scriptFlags.flags & 0x800) {
             return -1;
         }
@@ -257,81 +252,49 @@ extern s32 g_DebugTable;
 extern s32 g_FieldWdsFileEntry;
 extern s32 g_SoundWdsEntryFile3;
 extern s32 g_GameWdsEntrySlot3;
-extern s32 g_FieldSavedWdsEntrySlot3;
 extern s32 g_GamePartySkinsInitialized;
 extern s32 g_GamePartyMemberSkins[3];
-extern s32 g_FieldStagedFileSyncHold;
-extern s32 g_FieldScriptBattleGate;
-extern s32 g_FieldBattleGate;
-extern s32 g_FieldGameStateChangeRequest;
 extern s32 g_GameWdsBankHeaderReadPending;
 extern s32 g_GameWdsStreamInProgress;
-extern s32 g_FieldScratchpadOffset;
-extern s32 g_FieldScriptDataStreamActive;
-extern s32 g_FieldScreenImageStored;
-extern s32 g_FieldStreamReadyFlag;
 extern s32 D_800ADC04;
 extern u16 g_NextMapId;
 extern u16 g_NextMapFlags;
 extern u16 g_NextMapRotationY;
 extern u16 g_GamePendingWdsBankIndex;
-extern s32 g_GameSceneMapNum;
 extern s8 g_GameDiscChangeRequest;
 extern s32 g_GameRequestedWdsBankIndex;
 extern s32 g_GamePartyUsesGearSkins;
-extern s32 g_FieldInitialWdsBankIndex;
 extern u8 g_SoundEffectBankIndex;
 extern s32 g_GameLoadedWdsBankIndex;
 extern s32 g_GameReusePendingAudioManager;
 extern s32 g_GameWdsBankLoadState;
-extern s32 g_FieldMapNumChanged;
-extern s32 g_FieldPartyModelLoadState;
-extern s32 g_FieldSpecialAnimLoadPending;
-extern s32 g_FieldDisableCompassRender;
-extern s32 g_FieldP2RenderToggle;
-extern s32 g_FieldDisableGearRender;
 extern u16 g_FieldButtonsPressedOnce;
 extern u16 g_FieldP1ButtonsPressed;
 extern u16 g_FieldP2ButtonsPressedOnce;
-extern s32 g_FieldRequestCode;
-extern u16 g_FieldScriptShopIndex;
+extern u16 g_FieldScriptMainMenuMode;
 extern s8 g_ShopIndex;
 extern s32 g_GameStagedFileTag;
 extern HeapBlock* g_GameStagedFileBuffer;
 extern s32 g_GameStagedFileSyncCount;
-extern s32 g_FieldStreamSceneActive;
-extern s32 g_FieldScreenSetupDone;
 extern s32 g_SoundAudioManager;
 extern s32 g_GamePartyQueuedSkinKind;
-extern u8 g_FieldPlayerWalkmeshMaterial;
-extern u8 g_FieldSceneLoaded;
-extern s32 g_FieldPlayerInputEnabled;
 extern s32 g_GameAudioManagerVolumeRestorePending;
 
 extern void FieldUpdateDeltaTime(void);
-extern void FieldRenderSyncAndFlush(void);
 extern void FieldLoadSedsFile(s32 flags);
 extern void FieldInitializeDefaultParticleBanks(s32 actorIndex);
-extern void FieldLoadSceneAndRun(void);
+extern void FieldEnterScene(void);
 extern void FieldRunScriptFadeEffect(void);
-extern void FieldUnloadSceneAndFade(void);
+extern void FieldRunMapTransition(void);
 extern void FieldFreeSedsFile(void);
-extern void FieldScriptSyncMemoryWithGameState(void);
-extern void FieldTextBoxFreeAll(void);
-extern void FieldParticlesFreeAll(void);
-extern void FieldResetActorSoundSlots(void);
-extern void FieldUpdatePlayerWalkmeshMaterial(void);
-extern void FieldRestoreScreenImage(void);
-extern void FieldScriptUpdateMemoryEachFrame(void);
+extern void FieldUpdateGearToggleBlocked(void);
 extern void FieldTickSkipCounter(void);
 extern void FieldRunStreamedSequence(void);
 extern void FieldAdvanceGameState(s32 state);
-extern void FieldFree(void);
 extern s32 FieldScriptMemoryWriteU16(s32 index, u16 value);
 extern void FieldStartWdsBankLoad(s16 bankIndex, s32 arg1);
 extern s32 FieldCheckLoadsPending(void);
 extern void func_802811EC(void);
-extern void FieldRenderWorldFrame(void);
 extern void FieldSaveStateToSaveBlock(void);
 extern void FieldRunMenu(void);
 extern void FieldShowAreaMap(void);
@@ -345,15 +308,14 @@ extern void SoundSetAudioManagerVolumeWithFade(s32 audioManager, s32 volume, s32
 extern void SoundFreeLoadedWdsAndAudioManager(void);
 extern s32 ArchiveDataSync(void);
 extern s32 ControllerGetType(s32 port);
-extern void FieldPollControllers(void);
 
 void FieldMain(void) {
     // Never touched: retail's frame spends 8 bytes below the saves (0x10-0x17) on
     // a local that the optimiser emptied out, and only an addressable local buys them.
     u_long scratch[2];
-    s32 voiceBankLoaded;
-    s32 walkmeshUpdateStarted;
-    s32 advanceState;
+    s32 initialWdsBankSaved;
+    s32 gearToggleHandled;
+    s32 exitState;
 
     if (g_DebugTable != -1) {
         g_FieldSystemMode = SYSTEM_MODE_PC_HDD;
@@ -379,17 +341,17 @@ void FieldMain(void) {
         g_GamePartyMemberSkins[0] = CHARACTER_ID_NONE;
     }
     FieldLoadSedsFile(0);
-    walkmeshUpdateStarted = 0;
+    gearToggleHandled = 0;
     FieldPartyAllocateSkinDataBuffers();
-    g_FieldStagedFileSyncHold = -1;
-    g_FieldEntryStateGate = -1;
+    g_FieldBattlingGate = -1;
+    g_FieldWorldMapGate = -1;
     g_FieldScriptBattleGate = -1;
     g_FieldBattleGate = -1;
     g_FieldGameStateChangeRequest = -1;
     g_GameWdsBankHeaderReadPending = 0;
     g_GameWdsStreamInProgress = 0;
     g_FieldScratchpadOffset = 0;
-    g_FieldScriptDataStreamActive = 0;
+    g_FieldMapImageStreamActive = 0;
     g_FieldScreenImageStored = 0;
     g_FieldStreamReadyFlag = 0;
     D_800ADC04 = 2;
@@ -415,19 +377,19 @@ void FieldMain(void) {
     g_GamePartyUsesGearSkins = 0;
     GamePartySyncSkinData();
     GamePartySyncStreamedData();
-    g_FieldStreamDataSize = HeapAlloc(4, 1);
+    g_pFieldHeapTopMarker = HeapAlloc(4, 1);
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
         pollhost();
         FieldInitializeDefaultParticleBanks(g_PlayerActorIndex);
         g_FieldDefaultParticleBanks[0].unk0 = 1;
         g_FieldDefaultParticleBanks[0].max = 0x10;
     }
-    voiceBankLoaded = 0;
-    FieldLoadSceneAndRun();
+    initialWdsBankSaved = 0;
+    FieldEnterScene();
     g_FieldSceneLoaded = 1;
     for (;;) {
         if (ControllerGetType(0) == 0) {
-            advanceState = g_SpuChannelMask;
+            exitState = g_SpuChannelMask;
             SoundMuteAllSpuChannels();
             GraphicsDrawPauseLetters(0x88, (((g_FieldCurRenderContextIndex + 1) & 1) << 8) | 0x64);
             do {
@@ -437,11 +399,11 @@ void FieldMain(void) {
                 GameCheckAndHandleSoftReset();
             } while (ControllerGetType(0) == 0);
             SoundEnableAllSpuChannels();
-            g_SpuChannelMask = advanceState;
+            g_SpuChannelMask = exitState;
         }
         if ((g_FieldButtonsPressedOnce & 0x800) && !(g_FieldP1ButtonsPressed & 0x40) &&
             g_FieldPauseDisabled == 0) {
-            advanceState = g_SpuChannelMask;
+            exitState = g_SpuChannelMask;
             SoundMuteAllSpuChannels();
             GraphicsDrawPauseLetters(0x88, (((g_FieldCurRenderContextIndex + 1) & 1) << 8) | 0x64);
             do {
@@ -451,7 +413,7 @@ void FieldMain(void) {
                 GameCheckAndHandleSoftReset();
             } while (!(g_FieldButtonsPressedOnce & 0x800));
             SoundEnableAllSpuChannels();
-            g_SpuChannelMask = advanceState;
+            g_SpuChannelMask = exitState;
         }
         if (g_FieldSystemMode == SYSTEM_MODE_CD_ROM) {
             FieldScriptMemoryWriteU16(0x50, 1);
@@ -466,8 +428,8 @@ void FieldMain(void) {
                 HeapUnpinBlock(g_GameStagedFileBuffer);
                 HeapFree(g_GameStagedFileBuffer);
             }
-            if (!voiceBankLoaded) {
-                voiceBankLoaded = 1;
+            if (!initialWdsBankSaved) {
+                initialWdsBankSaved = 1;
                 g_FieldInitialWdsBankIndex = g_GameRequestedWdsBankIndex;
             }
             FieldTextBoxFreeAll();
@@ -490,7 +452,7 @@ void FieldMain(void) {
                     g_GamePartySkinsInitialized += 1;
                     FieldSaveStateToSaveBlock();
                 }
-                advanceState = 0;
+                exitState = 0;
                 if (g_GameAudioManagerVolumeRestorePending == 1) {
                     SoundSetAudioManagerVolumeWithFade(g_SoundAudioManager, 0x7F, 0);
                 }
@@ -505,27 +467,27 @@ void FieldMain(void) {
             g_FieldSceneLoaded = 0;
             FieldScriptSyncMemoryWithGameState();
             ArchiveCdDataSync(0);
-            FieldUnloadSceneAndFade();
+            FieldRunMapTransition();
             ControllerResetState();
             g_FieldSceneLoaded = 1;
         }
-        if (g_FieldCurRenderContextIndex == 1 && g_FieldEntryStateGate == 0 && FieldCheckLoadsPending() == 0) {
+        if (g_FieldCurRenderContextIndex == 1 && g_FieldWorldMapGate == 0 && FieldCheckLoadsPending() == 0) {
             ArchiveCdDataSync(0);
-            advanceState = 1;
+            exitState = 1;
             if (g_GameStagedFileTag != -1) {
                 HeapUnpinBlock(g_GameStagedFileBuffer);
                 HeapFree(g_GameStagedFileBuffer);
             }
             break;
         }
-        if (g_FieldCurRenderContextIndex == 1 && g_FieldStagedFileSyncHold == 0 && FieldCheckLoadsPending() == 0) {
+        if (g_FieldCurRenderContextIndex == 1 && g_FieldBattlingGate == 0 && FieldCheckLoadsPending() == 0) {
             ArchiveCdDataSync(0);
             if (g_GameStagedFileTag != -1) {
                 HeapUnpinBlock(g_GameStagedFileBuffer);
                 HeapFree(g_GameStagedFileBuffer);
             }
             g_GameStagedFileSyncCount += 1;
-            advanceState = 2;
+            exitState = 2;
             FieldSaveStateToSaveBlock();
             break;
         }
@@ -536,7 +498,7 @@ void FieldMain(void) {
                 HeapUnpinBlock(g_GameStagedFileBuffer);
                 HeapFree(g_GameStagedFileBuffer);
             }
-            advanceState = 3;
+            exitState = 3;
             SoundFreeLoadedWdsAndAudioManager();
             break;
         }
@@ -559,14 +521,14 @@ void FieldMain(void) {
             }
         }
         if (g_FieldGameStateChangeRequest == -1 && g_FieldBattleGate == -1 &&
-            g_FieldEntryStateGate == -1 && FieldCheckLoadsPending() == 0 && g_FieldMapTransitionGate == -1) {
+            g_FieldWorldMapGate == -1 && FieldCheckLoadsPending() == 0 && g_FieldMapTransitionGate == -1) {
             if (!(g_FieldP1ButtonsPressed & 3)) {
-                walkmeshUpdateStarted = 0;
+                gearToggleHandled = 0;
             }
             if ((g_FieldP1ButtonsPressed & 1) && g_FieldPlayerInputEnabled == 1 && (g_FieldP1ButtonsPressed & 2) &&
-                walkmeshUpdateStarted == 0) {
-                walkmeshUpdateStarted = 1;
-                FieldUpdatePlayerWalkmeshMaterial();
+                gearToggleHandled == 0) {
+                gearToggleHandled = 1;
+                FieldUpdateGearToggleBlocked();
                 if (g_FieldRequestCode == 0xFF &&
                     !(g_FieldActors[g_PlayerActorIndex].pActorData->scriptFlags.flags & 0x1800) &&
                     g_FieldPlayerWalkmeshMaterial == 0) {
@@ -589,12 +551,12 @@ void FieldMain(void) {
             if ((g_FieldButtonsPressedOnce & 0x10) && g_FieldMenuDisabled == 0 &&
                 g_FieldRequestCode == 0xFF && g_FieldPlayerInputEnabled == 1) {
                 g_FieldRequestCode = 0x80;
-                g_ShopIndex = g_FieldScriptShopIndex;
+                g_ShopIndex = g_FieldScriptMainMenuMode;
             }
         }
         FieldTickSkipCounter();
     }
-    FieldUpdatePlayerWalkmeshMaterial();
+    FieldUpdateGearToggleBlocked();
     FieldRestoreScreenImage();
     FieldScriptUpdateMemoryEachFrame();
     FieldParticlesFreeAll();
@@ -606,6 +568,6 @@ void FieldMain(void) {
     FieldPartyFreeSkinDataBuffers();
     FieldFreeSedsFile();
     g_GamePartyQueuedSkinKind = 0;
-    HeapFree((void*)g_FieldStreamDataSize);
-    FieldAdvanceGameState(advanceState);
+    HeapFree((void*)g_pFieldHeapTopMarker);
+    FieldAdvanceGameState(exitState);
 }

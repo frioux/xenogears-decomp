@@ -21,10 +21,11 @@
 #define PARTICLE_FLAG_TYPE(flags) (flags >> 4) & 3
 #define PARTICLE_FLAG_RANGE_MODE(flags) (flags >> 6) & 3
 
-// 0: 1.0*Bk + 1.0*Fw
-// 1: 1.0*Bk - 1.0*Fw
-// 2: 1.0*Bk + 0.25*Fw
-// 3: 0.5*Bk + 0.5*Fw
+// The PSX semi-transparency rate (ABR):
+// 0: 0.5*Bk + 0.5*Fw
+// 1: 1.0*Bk + 1.0*Fw
+// 2: 1.0*Bk - 1.0*Fw
+// 3: 1.0*Bk + 0.25*Fw
 #define PARTICLE_FLAG_COLOR_MODE(flags) (flags >> 8) & 3
 
 // Shape of a particle quad: its half extents and centre, and its texture rectangle per corner
@@ -125,5 +126,8 @@ typedef struct {
 } FieldParticleScript; // Size: 0x20
 
 extern FieldParticleScript g_FieldParticleScript;
+
+// Shared by several field units
+extern void FieldParticlesFreeAll(void);
 
 #endif

@@ -92,4 +92,8 @@ extern FieldTextBox g_FieldTextBoxes[4];
 // Entries of g_FieldTextBoxes: the boxes the dialogue code walks each frame.
 #define FIELD_TEXTBOX_COUNT 4
 
+// Shared by several field units
+extern void FieldTextBoxFreeAll(void);
+extern s32 g_FieldTextBoxOpenCount;
+
 #endif

@@ -3,17 +3,17 @@
 #include "field/world.h"
 #include "field/state.h"
 #include "main/game.h"
+#include "field/main.h"
+#include "field/main.h"
 
 extern s16 g_FieldPartyGearRideSnapshot[MAX_PARTY_MEMBERS];
 extern s32 g_FieldPartyActorIndices[MAX_PARTY_MEMBERS];
-extern s32 g_FieldCurActorIndex;
 extern int GameCharacterGetGearID(int characterId);
-extern void FieldSetGearModelAnimationForActor(int pSpriteData, int animationId, FieldActor* pActor);
+extern void FieldSetActorAnimation(int pSpriteData, int animationId, FieldActor* pActor);
 extern void FieldParticleActorStop(int actorIndex, int mode);
 extern void FieldScriptWritePartyMemberPosition(int partyIndex);
 extern void FieldActorCopyTransform(int dstActorIndex, int srcActorIndex);
 extern void FieldPartyMemberLeaveGear(s32);
-extern void FieldPartyMemberBoardGear(s32);
 extern void FieldPartyUpdateGearRides(s32);
 extern s32 g_FieldPartyActorSlots[MAX_PARTY_MEMBERS];
 
@@ -50,7 +50,6 @@ void FieldPartyToggleGears(void) {
     FieldPartyUpdateGearRides(1);
 }
 
-
 void FieldPartyMemberLeaveGear(s32 partyIndex) {
     void* pPartySpriteData;
     void* pSlotSpriteData;
@@ -83,9 +82,9 @@ void FieldPartyMemberLeaveGear(s32 partyIndex) {
         g_FieldActors[g_FieldPartyActorIndices[partyIndex]].pActorData->defaultAnimationId;
     g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->curAnimationId =
         g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->defaultAnimationId;
-    FieldSetGearModelAnimationForActor((int)g_FieldActors[g_FieldPartyActorIndices[partyIndex]].pSpriteData, 6,
+    FieldSetActorAnimation((int)g_FieldActors[g_FieldPartyActorIndices[partyIndex]].pSpriteData, 6,
                                        &g_FieldActors[g_FieldPartyActorIndices[partyIndex]]);
-    FieldSetGearModelAnimationForActor(
+    FieldSetActorAnimation(
         (int)g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pSpriteData,
         g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->defaultAnimationId,
         &g_FieldActors[g_FieldPartyActorSlots[partyIndex]]);
@@ -116,11 +115,11 @@ void FieldPartyMemberBoardGear(s32 partyIndex) {
         g_FieldActors[g_FieldPartyActorIndices[partyIndex]].pActorData->defaultAnimationId;
     g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->curAnimationId =
         g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->defaultAnimationId;
-    FieldSetGearModelAnimationForActor(
+    FieldSetActorAnimation(
         (int)g_FieldActors[g_FieldPartyActorIndices[partyIndex]].pSpriteData,
         g_FieldActors[g_FieldPartyActorIndices[partyIndex]].pActorData->defaultAnimationId,
         &g_FieldActors[g_FieldPartyActorIndices[partyIndex]]);
-    FieldSetGearModelAnimationForActor(
+    FieldSetActorAnimation(
         (int)g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pSpriteData,
         g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->defaultAnimationId,
         &g_FieldActors[g_FieldPartyActorSlots[partyIndex]]);
@@ -141,7 +140,7 @@ void FieldPartyRestoreGearFlags(void) {
     }
 }
 
-void FieldPartyUpdateGearRides(s32 boardUnriddenMembers) {
+void FieldPartyUpdateGearRides(s32 toggleRide) {
     s32 i;
 
     if (g_FieldSceneReloadFlags != 0) {
@@ -149,13 +148,13 @@ void FieldPartyUpdateGearRides(s32 boardUnriddenMembers) {
             if (g_FieldPartyActorSlots[i] != ACTOR_ID_INVALID && g_FieldPartyGearRideSnapshot[i] == 1) {
                 g_FieldCurActorIndex = g_FieldPartyActorIndices[i];
                 if (g_pGameState->gearRide[i] == 0) {
-                    if (boardUnriddenMembers != 0) {
+                    if (toggleRide != 0) {
                         FieldPartyMemberBoardGear(i);
                     } else {
                         FieldPartyMemberLeaveGear(i);
                     }
                 } else {
-                    if (boardUnriddenMembers == 0) {
+                    if (toggleRide == 0) {
                         FieldPartyMemberBoardGear(i);
                     } else {
                         FieldPartyMemberLeaveGear(i);

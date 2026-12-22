@@ -13,6 +13,7 @@
 #include "psyq/libgte.h"
 #include "psyq/inline_c.h"
 #include "system/temp_stack.h"
+#include "field/script_vm.h"
 
 // FieldScene.flags: the two interpolations FieldCameraUpdateFromTarget steps, beside
 // FIELD_SCENE_INTERPOLATING_SCREEN_Z in include/field/main.h
@@ -134,7 +135,6 @@ void FieldMathIntersectLines(SVec4* pA, SVec4* pB, SVec4* pOut) {
     pOut->y = pB->y + ((t * nB.vz) >> 12);
 }
 
-
 // Resets the camera and the scene's angle, shake and interpolation state for a new map.
 // The vectors are cleared with the SDK's setVector: written out as three statements each,
 // the addresses lose retail's shared base register.
@@ -155,8 +155,8 @@ void FieldResetCamera(void) {
     g_Scene.flags = 0;
     g_CamInterpolation.curAngleY = 0;
     g_CamInterpolation.targetAngleY = 0;
-    g_Scene.dollySet = 0;
-    g_Scene.dollyStop = 0;
+    g_Scene.autoRotateDirections = 0;
+    g_Scene.blockedDirections = 0;
     g_Scene.sceneAngleFrames = 0;
     g_Scene.sceneAngle.vx = 0;
     g_Scene.sceneAngle.vz = 0;
@@ -189,26 +189,25 @@ void FieldResetCamera(void) {
     g_CamEyeMovementDuration = 0;
 }
 
-
-// The masks test the dolly byte as the LEFT operand and the two button blocks live
-// inside the dolly if: that is what puts the shared `frames == 0` tail last and
-// fills the `lh sceneAngle.vy` load delay with the dolly load (99.93 -> 100.00).
-void FieldUpdateSceneDollyAngle(void) {
+// The masks test the autoRotateDirections byte as the LEFT operand and the two button blocks live
+// inside that if: that is what puts the shared `frames == 0` tail last and
+// fills the `lh sceneAngle.vy` load delay with that load (99.93 -> 100.00).
+void FieldUpdateSceneAngle(void) {
     int offset;
 
-    if (g_Scene.dollySet != 0xFF && g_Scene.dollyStop != 0xFF) {
+    if (g_Scene.autoRotateDirections != 0xFF && g_Scene.blockedDirections != 0xFF) {
         if (g_Scene.sceneAngleFrames == 0) {
-            if (g_Scene.dollySet & g_FieldDirectionMasks[((u_int)g_Scene.sceneAngle.vy & FIELD_ANGLE_MASK) >> 9]) {
+            if (g_Scene.autoRotateDirections & g_FieldDirectionMasks[((u_int)g_Scene.sceneAngle.vy & FIELD_ANGLE_MASK) >> 9]) {
                 if (g_Scene.sceneAngleStep != -0x400000 && g_Scene.sceneAngleStep != 0x400000) {
                     g_Scene.sceneAngleStep = 0x400000;
                     g_Scene.sceneAngleYTarget += FIELD_ANGLE_DIRECTION_STEP;
                 }
                 g_Scene.sceneAngleFrames = FIELD_SCENE_ANGLE_FRAME_COUNT;
             }
-            if (g_Scene.dollyStop & g_FieldDirectionMasks[((u_int)g_Scene.sceneAngle.vy & FIELD_ANGLE_MASK) >> 9]) {
-                offset = FieldFindClearDirectionForward(g_Scene.dollyStop,
+            if (g_Scene.blockedDirections & g_FieldDirectionMasks[((u_int)g_Scene.sceneAngle.vy & FIELD_ANGLE_MASK) >> 9]) {
+                offset = FieldFindClearDirectionForward(g_Scene.blockedDirections,
                     ((u_int)g_Scene.sceneAngle.vy & FIELD_ANGLE_MASK) >> 9);
-                if (FieldFindClearDirectionBackward(g_Scene.dollyStop,
+                if (FieldFindClearDirectionBackward(g_Scene.blockedDirections,
                         ((u_int)g_Scene.sceneAngle.vy & FIELD_ANGLE_MASK) >> 9) < offset) {
                     g_Scene.sceneAngleStep = -0x400000;
                     g_Scene.sceneAngleYTarget -= FIELD_ANGLE_DIRECTION_STEP;
@@ -222,7 +221,7 @@ void FieldUpdateSceneDollyAngle(void) {
 
         if (g_FieldP1ButtonsPressed & CTRL_BTN_L1) {
             if (!(g_Scene.flags & FIELD_SCENE_ROTATION_LOCKED_FLAG) && g_Scene.sceneAngleFrames == 0) {
-                if (!(g_Scene.dollyStop & g_FieldDirectionMasks[((g_Scene.sceneAngle.vy - FIELD_ANGLE_DIRECTION_STEP) & FIELD_ANGLE_MASK) >> 9])) {
+                if (!(g_Scene.blockedDirections & g_FieldDirectionMasks[((g_Scene.sceneAngle.vy - FIELD_ANGLE_DIRECTION_STEP) & FIELD_ANGLE_MASK) >> 9])) {
                     g_Scene.sceneAngleStep = -0x400000;
                     g_Scene.sceneAngleFrames = FIELD_SCENE_ANGLE_FRAME_COUNT;
                     g_Scene.sceneAngleYTarget -= FIELD_ANGLE_DIRECTION_STEP;
@@ -232,7 +231,7 @@ void FieldUpdateSceneDollyAngle(void) {
 
         if (g_FieldP1ButtonsPressed & CTRL_BTN_R1) {
             if (!(g_Scene.flags & FIELD_SCENE_ROTATION_LOCKED_FLAG) && g_Scene.sceneAngleFrames == 0) {
-                if (!(g_Scene.dollyStop & g_FieldDirectionMasks[((g_Scene.sceneAngle.vy + FIELD_ANGLE_DIRECTION_STEP) & FIELD_ANGLE_MASK) >> 9])) {
+                if (!(g_Scene.blockedDirections & g_FieldDirectionMasks[((g_Scene.sceneAngle.vy + FIELD_ANGLE_DIRECTION_STEP) & FIELD_ANGLE_MASK) >> 9])) {
                     g_Scene.sceneAngleStep = 0x400000;
                     g_Scene.sceneAngleFrames = FIELD_SCENE_ANGLE_FRAME_COUNT;
                     g_Scene.sceneAngleYTarget += FIELD_ANGLE_DIRECTION_STEP;
@@ -256,13 +255,12 @@ void FieldUpdateSceneDollyAngle(void) {
 }
 extern int FieldCameraFindBoundaryEdge(VECTOR* pPos, SVECTOR* pPoints, SVec4* pOut);
 extern void FieldRotateEyeAboutAt(VECTOR* pEye, VECTOR* pAt);
-extern int g_FieldCameraAtYLatched;
 
 // The non-void return type is retail's: declared void, reorg fills the final `bnez` delay slot.
-int FieldCameraUpdateFromTarget(VECTOR* pPos, int param) {
+int FieldCameraUpdateFromTarget(VECTOR* pPos, int floorY) {
     SVECTOR points[2];
     SVec4 line;
-    SVec4 cross;
+    SVec4 boundaryLine;
     SVec4 result;
     VECTOR pos;
     // The original allocates 0x20 of stack the code never references (frame 0x80).
@@ -272,18 +270,18 @@ int FieldCameraUpdateFromTarget(VECTOR* pPos, int param) {
     pos.vy = 0;
     pos.vz = pPos->vz;
 
-    if (FieldCameraFindBoundaryEdge(&pos, points, &cross) == -1) {
+    if (FieldCameraFindBoundaryEdge(&pos, points, &boundaryLine) == -1) {
         line.x = points[0].vx;
         line.y = points[0].vz;
         line.z = points[1].vx;
         line.w = points[1].vz;
-        FieldMathIntersectLines(&line, &cross, &result);
+        FieldMathIntersectLines(&line, &boundaryLine, &result);
 
         g_CameraAt2.vx = result.x << 16;
         g_CameraAt2.vz = result.y << 16;
         if (g_FieldCameraAtFollowTargetY == 0) {
             if (g_FieldCameraAtYLatched == 0) {
-                g_CameraAt2.vy = param << 16;
+                g_CameraAt2.vy = floorY << 16;
                 g_FieldCameraAtYLatched = 1;
             }
         } else {
@@ -321,7 +319,6 @@ int FieldCameraUpdateFromTarget(VECTOR* pPos, int param) {
         }
     }
 }
-
 
 extern int rand(void);
 // A camera coordinate only takes a step when the step cannot overshoot it.
@@ -415,11 +412,8 @@ void FieldCameraInterpolateAndShake(void) {
     }
 }
 
-
 extern s32 g_FieldCameraStepDecayCounter;
 extern s32 g_FieldCameraDollyFrameCounter;
-extern int FieldWalkmeshFindTriangle(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pNormal);
-extern long FieldGetVec2Magnitude(long x, long z);
 
 // Frames the dolly camera (mode 2) runs for, and the at/eye distance under which it settles.
 #define FIELD_CAMERA_DOLLY_FRAME_COUNT 65
@@ -463,7 +457,7 @@ void FieldCameraUpdate(void) {
         }
         g_FieldCameraStepDecayCounter++;
     updateCamera:
-        FieldUpdateSceneDollyAngle();
+        FieldUpdateSceneAngle();
         pos.vx = g_FieldActors[g_FieldPlayerActorIndex16].pActorData->position.vx;
         pos.vy = g_FieldActors[g_FieldPlayerActorIndex16].pActorData->position.vy;
         pos.vz = g_FieldActors[g_FieldPlayerActorIndex16].pActorData->position.vz;
@@ -641,9 +635,8 @@ int FieldMathInterpolateAngle(int from, int to, int delta) {
     return PSX_ANGLE(nextAngle);
 }
 
-// If 0, the angle will be updated in steps rather than directly set to the target
-extern s32 g_FieldSkipCounter;
-
+// Steps curAngle towards targetAngle by delta, or returns the target directly while
+// g_FieldSkipCounter is running
 int FieldMathUpdateAngle(int curAngle, int targetAngle, int delta) {
     int result;
     if (g_FieldSkipCounter == 0) {
@@ -654,19 +647,11 @@ int FieldMathUpdateAngle(int curAngle, int targetAngle, int delta) {
     return result;
 }
 
-
-extern MATRIX g_FieldModelRotationMatrix;
-extern MATRIX g_FieldPreviousViewMatrix;
-extern s32 g_FieldCameraPitch;
-extern u_char g_FieldDisableActorRender;
-extern s32 g_FieldActiveActorCount;
-
 extern void FieldUpdateActors(void);
 extern void FieldCameraUpdate(void);
 extern void func_80281B00(const char* pName);
 extern void func_800223B0(SpriteData* pSpriteData, s16 direction);
 extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
-extern long FieldGetVec2Magnitude(long x, long z);
 
 void FieldUpdateCameraAndActorFacing(void) {
     VECTOR eye;
@@ -730,7 +715,7 @@ void FieldUpdateCameraAndActorFacing(void) {
 
         if (!(pActorData->scriptFlags.flags & 0x8000)) {
             if (!(pActorData->curWalkmeshTriMaterial & 0x200000) || (pActorData->scriptFlags.flags & 0x1800)) {
-                updateAngle = !(pActorData->flags & 0x2000) ? pActorData->updateAngle : g_FieldActorUpdateAngle;
+                updateAngle = !(pActorData->flags & 0x2000) ? pActorData->updateAngle : g_FieldGearUpdateAngle;
                 targetAngle = pActorData->rotation.vy;
                 pActorData->rotation.vz = FieldMathUpdateAngle(pActorData->rotation.vz, targetAngle, updateAngle);
             } else {
@@ -805,7 +790,7 @@ void FieldClearAndSwapOTag(void) {
 }
 
 void FieldMatrixCopy(MATRIX* dest, MATRIX* source) {
-    FieldMatrixCopyTransform(dest, source);
+    FieldMatrixCopyRotation(dest, source);
     FieldMatrixCopyTranslation(dest, source);
 }
 
@@ -815,7 +800,7 @@ void FieldMatrixCopyTranslation(MATRIX* dest, MATRIX* source) {
     dest->t[2] = source->t[2];
 }
 
-void FieldMatrixCopyTransform(MATRIX* dest, MATRIX* source) {
+void FieldMatrixCopyRotation(MATRIX* dest, MATRIX* source) {
     dest->m[0][0] = source->m[0][0];
     dest->m[0][1] = source->m[0][1];
     dest->m[0][2] = source->m[0][2];
@@ -827,28 +812,22 @@ void FieldMatrixCopyTransform(MATRIX* dest, MATRIX* source) {
     dest->m[2][2] = source->m[2][2];
 }
 
-extern long FieldGetVec2Magnitude(long x, long z);
 extern void FieldRenderQuad(u_long* ot, Quad* pQuad, MATRIX* pMatTransform, int renderContext);
 extern void FieldRenderQuadScreenRect(u_long* ot, Quad* pQuad, MATRIX* pMatTransform, int renderContext);
-extern int g_FieldCurRenderContextIndex;
-extern RenderContext* g_FieldCurRenderContext;
-extern s32 g_FieldDisableCompassRender;
 extern s16 g_FieldCompassAngle; // Compass angle, interpolated towards g_FieldCompassTargetAngle every frame
 extern s16 g_FieldCompassTargetAngle; // Compass angle the player actor's facing asks for
-extern u16 g_FieldCompassDirectionMasks[]; // Eight dollyStop masks, then four x/y screen offsets for the compass
-extern u16 g_FieldCompassClut[]; // Sprite sheet whose rows are copied into g_FieldCompassDirectionCluts
-extern u16 g_FieldCompassDirectionCluts[]; // Sprite sheet uploaded to VRAM once every direction mask is resolved
-extern RECT g_FieldCompassClutRect[]; // LoadImage rect of the sprite sheet
-extern Quad g_FieldCompassQuads[]; // Trigger zone quads, then the compass and screen overlay quads
-extern u8 D_800B1E00[];
+extern u16 g_FieldCompassDirectionMasks[]; // Eight blockedDirections masks, then four x/y screen offsets for the compass
+extern u16 g_FieldCompassClut[]; // CLUT copied once per direction into g_FieldCompassDirectionCluts
+extern u16 g_FieldCompassDirectionCluts[]; // One CLUT per direction, black for a blocked one
+extern Quad g_FieldCompassQuads[]; // The compass plate (0x0-0xF), its four markers, the needle (0x14), then the shadows
 
-#define FIELD_SPRITE_SHEET_ROW_COUNT 8
-#define FIELD_SPRITE_SHEET_ROW_WIDTH 16
-#define FIELD_SPRITE_SHEET_WIDTH 0x80
-#define FIELD_OVERLAY_PRIM_SIZE 0xC0
+#define FIELD_COMPASS_CLUT_COUNT 8
+#define FIELD_COMPASS_CLUT_SIZE 16
+#define FIELD_COMPASS_CLUT_ENTRIES 0x80
+#define FIELD_COMPASS_PROJECTION_DISTANCE 0x80
 
-// Fills the direction sprite sheet, then draws the compass, the trigger zone arrows and the
-// screen overlay quads.
+// Builds the direction CLUTs, then draws the compass plate, its markers and needle and the
+// shadows under them.
 void FieldRenderCompass(void) {
     MATRIX matProj; // 0x10: projection matrix, t[2] holds the screen distance
     MATRIX matView; // 0x30
@@ -859,28 +838,28 @@ void FieldRenderCompass(void) {
     VECTOR vecEye; // 0xB8
     VECTOR vecAt; // 0xC8
     s16 nTargetAngle;
-    u8 nDollyStop;
+    u8 nBlockedDirections;
     int nMagnitude;
     int nAngle;
     int i;
     int k;
 
-    nDollyStop = g_Scene.dollyStop;
-    for (i = 0; i < FIELD_SPRITE_SHEET_ROW_COUNT; i++) {
-        if (nDollyStop & g_FieldCompassDirectionMasks[i]) {
-            for (k = 0; k < FIELD_SPRITE_SHEET_ROW_WIDTH; k++) {
-                g_FieldCompassDirectionCluts[i * FIELD_SPRITE_SHEET_ROW_WIDTH + k] = 0;
+    nBlockedDirections = g_Scene.blockedDirections;
+    for (i = 0; i < FIELD_COMPASS_CLUT_COUNT; i++) {
+        if (nBlockedDirections & g_FieldCompassDirectionMasks[i]) {
+            for (k = 0; k < FIELD_COMPASS_CLUT_SIZE; k++) {
+                g_FieldCompassDirectionCluts[i * FIELD_COMPASS_CLUT_SIZE + k] = 0;
             }
         } else {
-            for (k = 0; k < FIELD_SPRITE_SHEET_ROW_WIDTH; k++) {
-                g_FieldCompassDirectionCluts[i * FIELD_SPRITE_SHEET_ROW_WIDTH + k] = g_FieldCompassClut[k];
+            for (k = 0; k < FIELD_COMPASS_CLUT_SIZE; k++) {
+                g_FieldCompassDirectionCluts[i * FIELD_COMPASS_CLUT_SIZE + k] = g_FieldCompassClut[k];
             }
         }
     }
 
-    g_FieldCompassClutRect[0].w = FIELD_SPRITE_SHEET_WIDTH;
+    g_FieldCompassClutRect[0].w = FIELD_COMPASS_CLUT_ENTRIES;
     LoadImage(g_FieldCompassClutRect, g_FieldCompassDirectionCluts);
-    SetGeomScreen(FIELD_SPRITE_SHEET_WIDTH);
+    SetGeomScreen(FIELD_COMPASS_PROJECTION_DISTANCE);
     SetGeomOffset(0x10A, 0xA6);
 
     vecAt.vx = 0;
@@ -894,7 +873,7 @@ void FieldRenderCompass(void) {
     FieldMatrixLookAt(&matView, &vecEye, &vecAt, &g_CameraUp);
 
     FieldMatrixSetIdentity(&matProj);
-    matProj.t[2] = FIELD_SPRITE_SHEET_WIDTH;
+    matProj.t[2] = FIELD_COMPASS_PROJECTION_DISTANCE;
     SetRotMatrix(&matProj);
     SetTransMatrix(&matProj);
 
@@ -943,7 +922,7 @@ void FieldRenderCompass(void) {
             matWork.t[0] = ((s16 *)((u8 *)&g_pFieldTriggerZones + 0x40))[(i - 0x10) * 2];
             matWork.t[2] = ((s16 *)((u8 *)&g_pFieldTriggerZones + 0x40))[(i - 0x10) * 2 + 1];
             CompMatrix(&matProj, &matWork, &matCoord);
-            FieldMatrixCopyTransform(&matCoord, &matRot);
+            FieldMatrixCopyRotation(&matCoord, &matRot);
             FieldRenderQuadScreenRect(g_FieldCurRenderContext->ot3, &g_FieldCompassQuads[i], &matCoord,
                 g_FieldCurRenderContextIndex);
         }
@@ -959,15 +938,14 @@ void FieldRenderCompass(void) {
         }
     }
 
-    addPrim(g_FieldCurRenderContext->ot3, D_800B1E00 + g_FieldCurRenderContextIndex * FIELD_OVERLAY_PRIM_SIZE);
+    addPrim(g_FieldCurRenderContext->ot3, &g_FieldDrawModes[g_FieldCurRenderContextIndex][1]);
 
     SetGeomOffset(0xA0, 0x70);
     SetGeomScreen(g_Scene.sceneScrZ);
 }
 
-
 // Returns 1 if an actor wants its position reported to the script VM
-int FieldAnyActorHasFlag8000(void) {
+int FieldAnyActorUsesOT2(void) {
     int i;
 
     for (i = 0; i < g_FieldNumActors; i++) {
@@ -983,8 +961,6 @@ extern u16 g_FieldP1ButtonsReleased; // Buttons released this frame (player 1)
 extern u16 g_FieldP2ButtonsReleased; // Buttons released this frame (player 2)
 extern u16 g_FieldButtonsPressedOnce; // Buttons pressed this frame, first press only (player 1)
 extern u16 g_FieldP2ButtonsPressedOnce; // Buttons pressed this frame, first press only (player 2)
-extern u16 g_FieldButtonPollMask; // Mask of buttons polled by the field
-extern s32 g_FieldBattleGate;
 extern int g_FieldMouseState[];
 extern int ControllerPopState(void);
 extern void ControllerResetState(void);
@@ -1033,18 +1009,12 @@ void FieldPollControllers(void) {
 extern s32 g_BattleEmittedPacketCount;
 extern s32 g_BattleFramePolyCount;
 extern s32 g_ModelRenderTestFlags;
-extern s32 g_FieldActiveActorCount;
-extern MATRIX g_FieldModelRotationMatrix;
-extern s32 g_FieldModelScriptActorIndex;
-extern s32 g_FieldModelScriptWordIndex;
 extern void LibGearGetJointMatrix(MATRIX* pMatrix, MATRIX* pOut, int index, int jointIndex);
 extern void ModelUpdatePartPose(void* pPose);
 extern s32 FieldActorModelIsOnScreen(FieldActorModelData* pModel);
 extern void ModelRenderPacket(void* pPart, void* pPacket, u_long* pOT, int flags);
 extern void func_80030B14(MATRIX* pMatrix);
 extern void func_80030C40(s32 x, s32 y, s32 z);
-extern void func_80281B00(const char* pName);
-
 
 void FieldRenderModels(void) {
     SVECTOR rotation;
@@ -1089,21 +1059,21 @@ void FieldRenderModels(void) {
         pActor = &g_FieldActors[i];
 
         if (i < g_FieldActiveActorCount) {
-            switch (pActor->pActorData->flags12C_0) {
+            switch (pActor->pActorData->extraRotationAxis) {
             case 1:
-                rotation.vx = pActor->pActorData->hideModeParam;
+                rotation.vx = pActor->pActorData->extraRotationAngle;
                 rotation.vy = 0;
                 rotation.vz = 0;
                 goto rotate;
             case 2:
                 rotation.vx = 0;
-                rotation.vy = pActor->pActorData->hideModeParam;
+                rotation.vy = pActor->pActorData->extraRotationAngle;
                 rotation.vz = 0;
                 goto rotate;
             case 3:
                 rotation.vx = 0;
                 rotation.vy = 0;
-                rotation.vz = pActor->pActorData->hideModeParam;
+                rotation.vz = pActor->pActorData->extraRotationAngle;
             rotate:
                 RotMatrix(&rotation, &localMatrix);
                 MulMatrix2(&g_FieldActors[i].transformMatrix, &localMatrix);
@@ -1113,9 +1083,9 @@ void FieldRenderModels(void) {
                 CompMatrix(&g_Scene.worldToScreenMatrix, &localMatrix, &modelMatrix);
                 break;
             default:
-                if (pActor->pActorData->modelAnimation != 0xFFFF) {
+                if (pActor->pActorData->attachedGearJoint != 0xFFFF) {
                     LibGearGetJointMatrix(&g_FieldActors[i].childMatrix, &g_FieldActors[i].childMatrix,
-                        pActor->pActorData->modelAnimation >> 12, pActor->pActorData->modelAnimation & 0xFFF);
+                        pActor->pActorData->attachedGearJoint >> 12, pActor->pActorData->attachedGearJoint & 0xFFF);
                     CompMatrix(&g_Scene.worldToScreenMatrix, &g_FieldActors[i].childMatrix, &localMatrix);
                     CompMatrix(&localMatrix, &g_FieldActors[i].transformMatrix, &modelMatrix);
                     CompMatrix(&g_FieldActors[i].childMatrix, &g_FieldActors[i].transformMatrix, &g_FieldActors[i].childMatrix);
@@ -1164,7 +1134,7 @@ void FieldRenderModels(void) {
                 if ((g_FieldActors[i].status & 3) == 1) {
                     MulMatrix0(&g_Scene.worldScaleMatrix, &g_FieldActors[i].transformMatrix, &modelMatrix);
                 } else {
-                    FieldMatrixCopyTransform(&modelMatrix, &g_FieldActors[i].transformMatrix);
+                    FieldMatrixCopyRotation(&modelMatrix, &g_FieldActors[i].transformMatrix);
                     ScaleMatrix(&modelMatrix, &scale);
                 }
                 MulMatrix2(&g_Scene.camRotationMatrix, &modelMatrix);
@@ -1202,14 +1172,12 @@ void FieldRenderModels(void) {
     }
 }
 
-extern s32 g_FieldDisableGearRender;
-
 void FieldRenderGearFrame(void) {
     if (g_FieldDisableGearRender == 0) {
         if (g_FieldActorModelSlotCount != 0) {
-            FieldUpdateMotionSlots();
+            FieldUpdateDistanceLights();
             SetBackColor(g_FieldBackgroundR, g_FieldBackgroundG, g_FieldBackgroundB);
-            LibGearRenderFrame(&g_Scene.worldToScreenMatrix, (u8*)g_FieldState.lightMatrix,
+            LibGearRenderFrame(&g_Scene.worldToScreenMatrix, (u8*)&g_FieldState.lightMatrix,
                 &g_FieldCurRenderContext->ot1, g_FieldCurRenderContextIndex, 1);
         }
         if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
@@ -1217,9 +1185,6 @@ void FieldRenderGearFrame(void) {
         }
     }
 }
-
-extern u_char g_FieldDisableActorRender;
-extern s32 g_FieldActiveActorCount;
 
 void FieldRenderActors(void) {
     int i;
@@ -1253,12 +1218,9 @@ void FieldRenderActors(void) {
     }
 }
 
-
-void FieldAddPrimitives(u_long* ot, u_long* pPrimList, int size) {
+void FieldSpliceOTag(u_long* ot, u_long* pPrimList, int size) {
     AddPrims(ot, pPrimList + size, pPrimList);
 }
-
-extern s32 g_FieldPanoramaSuppressed;
 
 void FieldRenderPanorama(void) {
     SVec4 eye;
@@ -1279,17 +1241,14 @@ void FieldRenderPanorama(void) {
     at.z = CONV_TO_GTE(g_CameraAt.vz);
 
     GfxProjectQuadBanks(g_FieldPanorama.pQuadBanks, &eye, &at, &g_Scene.worldToScreenMatrix,
-        (int*)(g_FieldScriptRenderContextIndex * 4 + (int)g_FieldCurRenderContext + 0x40CC),
+        (int*)(g_FieldScriptOtIndex * 4 + (int)g_FieldCurRenderContext + 0x40CC),
         g_FieldCurRenderContextIndex);
 }
 
-
+// Write-only Vsync(1) samples
 extern s32 D_800ADB9C;
 extern s32 D_800ADBA0;
-extern s32 g_FieldScreenRestorePending;
-extern s32 g_FieldFadeMode;
-extern RECT g_FieldFadedImageRect;
-extern u_long* g_FieldFadedImageBuffer;
+extern u_long* g_FieldFadedPaletteBuffer;
 extern void FieldUpdateProximitySoundSlots(void);
 extern void FieldFadeUpdateAndDraw(u_long* ot, s32 contextIndex);
 extern void FieldRenderCompass(void);
@@ -1369,7 +1328,7 @@ void FieldRenderWorldFrame(void) {
     }
     FieldUpdateLineScrolls();
     if (g_FieldScreenRestorePending != 0) {
-        LoadImage(&g_FieldFadedImageRect, g_FieldFadedImageBuffer);
+        LoadImage(&g_FieldFadedPaletteRect, g_FieldFadedPaletteBuffer);
         g_FieldScreenRestorePending = 0;
     }
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
@@ -1377,11 +1336,11 @@ void FieldRenderWorldFrame(void) {
     }
     if (g_FieldSkipCounter == 0) {
         if (g_FieldRenderContextUseOT2 != 0) {
-            FieldAddPrimitives(&g_FieldCurRenderContext->ot1[g_FieldScriptRenderContextIndex],
-                               g_FieldCurRenderContext->ot2, g_FieldScriptRenderContextIndex);
+            FieldSpliceOTag(&g_FieldCurRenderContext->ot1[g_FieldScriptOtIndex],
+                               g_FieldCurRenderContext->ot2, g_FieldScriptOtIndex);
         }
-        FieldAddPrimitives(&g_FieldCurRenderContext->ot3[7], g_FieldCurRenderContext->ot1,
-                           g_FieldScriptRenderContextIndex);
+        FieldSpliceOTag(&g_FieldCurRenderContext->ot3[7], g_FieldCurRenderContext->ot1,
+                           g_FieldScriptOtIndex);
     }
     DrawOTag(&g_FieldCurRenderContext->ot3[7]);
     do {
@@ -1389,8 +1348,6 @@ void FieldRenderWorldFrame(void) {
         wait = g_FieldFrameDelay + 2;
     } while (now < vsync + wait);
 }
-
-extern s32 g_FieldFrameBufferIndex;
 
 void FieldRenderFrame(void) {
     RECT rect;
@@ -1412,7 +1369,6 @@ void FieldRenderFrame(void) {
     PutDrawEnv(g_FieldCurRenderContext);
     DrawOTag(&g_FieldCurRenderContext->ot3[7]);
 }
-
 
 const VECTOR g_FieldFrameReferenceAxis = { 0, 0, 0x1000, 0 };
 
@@ -1447,7 +1403,7 @@ void FieldSetSpriteColorRGB(SpriteData* pSpriteData, u_char* pColor) {
     }
 }
 
-// The gear model record g_FieldActorModelPointers holds and the placement record
+// The gear model record g_LibGearModels holds and the placement record
 // at +0x4, as far as FieldRenderActorSprites writes them.
 typedef struct {
     /* 0x00 */ u8 unk0[0x56];
@@ -1471,14 +1427,12 @@ typedef struct {
     /* 0x60 */ s16 y;
 } FieldGearModel;
 
-extern FieldGearModel* g_FieldActorModelPointers[];
-extern int FieldGetCameraDirection(void);
+extern FieldGearModel* g_LibGearModels[];
 extern void SpriteSetColor(SpriteData* pSpriteData, u8 red, u8 green, u8 blue);
 extern void SpriteDrawFrame(SpriteData* pSpriteData, void* pOt);
 extern void SpriteDrawFrameKeepTop(SpriteData* pSpriteData, void* pOt, s32 top);
 extern void SpriteDrawFrameKeepBottom(SpriteData* pSpriteData, void* pOt, s32 bottom);
 extern CVECTOR g_NearColor;
-extern s32 g_FieldP2RenderToggle;
 extern s32 g_GfxOTDepthShift;
 
 // Draws every field actor's sprite, or places its gear model.
@@ -1514,7 +1468,7 @@ void FieldRenderActorSprites(u_long* pOt, s32 renderContextIndex) {
 
     dip = (s16)g_Scene.sceneDIP;
     cameraDirection = (u16)FieldGetCameraDirection();
-    FieldMatrixCopyTransform(&cameraMatrix, &g_Scene.camRotationMatrix);
+    FieldMatrixCopyRotation(&cameraMatrix, &g_Scene.camRotationMatrix);
     origin.vx = 0;
     origin.vz = 0;
     origin.vy = -((dip / 3) * 2);
@@ -1657,24 +1611,24 @@ void FieldRenderActorSprites(u_long* pOt, s32 renderContextIndex) {
             }
             if (!(pData->scriptFlags.flags & 0x10000) && !(pData->curWalkmeshTriMaterial & 0x200002) &&
                 !(pData->flags & 0x800)) {
-                g_FieldActorModelPointers[gearIndex]->flags &= ~1;
+                g_LibGearModels[gearIndex]->flags &= ~1;
             } else {
-                g_FieldActorModelPointers[gearIndex]->flags |= 1;
+                g_LibGearModels[gearIndex]->flags |= 1;
             }
             if (!(status & 0x20)) {
-                g_FieldActorModelPointers[gearIndex]->visible = 1;
+                g_LibGearModels[gearIndex]->visible = 1;
             } else {
-                g_FieldActorModelPointers[gearIndex]->visible = 0;
+                g_LibGearModels[gearIndex]->visible = 0;
             }
             if (!(pData->flags & 0x20000)) {
-                g_FieldActorModelPointers[gearIndex]->pPlacement->rotationY = pData->rotation.vz + 0xC00;
+                g_LibGearModels[gearIndex]->pPlacement->rotationY = pData->rotation.vz + 0xC00;
             } else {
-                pData->rotation.vy = pData->rotation.vz = g_FieldActorModelPointers[gearIndex]->pPlacement->rotationY - 0xC00;
+                pData->rotation.vy = pData->rotation.vz = g_LibGearModels[gearIndex]->pPlacement->rotationY - 0xC00;
             }
-            g_FieldActorModelPointers[gearIndex]->scale = ((s16)pData->scaleX * g_FieldState.modelSlotScales[gearIndex]) >> 12;
-            g_FieldActorModelPointers[gearIndex]->y = pData->position.vy >> 16;
-            g_FieldActorModelPointers[gearIndex]->pPlacement->x = pData->position.vx >> 16;
-            g_FieldActorModelPointers[gearIndex]->pPlacement->z = pData->position.vz >> 16;
+            g_LibGearModels[gearIndex]->scale = ((s16)pData->scaleX * g_FieldState.modelSlotScales[gearIndex]) >> 12;
+            g_LibGearModels[gearIndex]->y = pData->position.vy >> 16;
+            g_LibGearModels[gearIndex]->pPlacement->x = pData->position.vx >> 16;
+            g_LibGearModels[gearIndex]->pPlacement->z = pData->position.vz >> 16;
             pData->flags &= ~0x200;
             gearIndex++;
         }
@@ -1805,7 +1759,7 @@ void FieldRenderActorShadows(u_long* pOtBase, s32 renderContextIndex) {
     }
 }
 
-u_int FieldSetActorFlag10000(SpriteData* pSpriteData) {
+u_int FieldOnActorSpriteAnimationEnd(SpriteData* pSpriteData) {
     ActorData* pActorData;
 
     pActorData = g_FieldActors[((SpriteDataI3*)pSpriteData->field_0x7C)->entityId].pActorData;
@@ -1824,7 +1778,6 @@ typedef struct {
 
 extern FieldSpritePlacement g_FieldSpritePlacements[];
 extern s32 g_GamePartySkinsInitialized;
-extern s32 g_FieldScriptSpritesBuilt;
 extern SpriteData* SpriteAllocFromAnimFile(void* pAnimFile, s16 arg1, s16 arg2, s16 arg3, s16 arg4, s16 arg5);
 extern SpriteData* SpriteAllocFromAnimFileWithClut(void* pAnimFile, s16 arg1, s16 arg2, s16 arg3, s16 arg4, s16 arg5,
                                                    s32 arg6);
@@ -1925,7 +1878,7 @@ void FieldCreateActorSprite(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 m
     HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
 
     ((SpriteDataI3*)pSpriteData->field_0x7C)->entityId = actorIndex;
-    SpriteSetCallback(pSpriteData, FieldSetActorFlag10000);
+    SpriteSetCallback(pSpriteData, FieldOnActorSpriteAnimationEnd);
 
     if (skipAnimTick == 0) {
         AnimScriptTick(pSpriteData);
@@ -1975,11 +1928,8 @@ void FieldLoadTIM(u_long* pTimData) {
     }
 }
 
-
 extern s32 g_FieldPartyTrailIndices[3];
 extern void FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pActor, ActorData* pData);
-extern int FieldCharacterIdToPartyId(int characterId);
-extern void FieldRecordLeaderTrail(int actorIndex);
 
 void FieldSnapPartyToPlayer(void) {
     ActorData* pData;
@@ -1999,7 +1949,7 @@ void FieldSnapPartyToPlayer(void) {
         if ((pActor->status & 0xF80) != 0x200) {
             continue;
         }
-        partyId = FieldCharacterIdToPartyId(pData->characterId);
+        partyId = FieldCharacterIdToPartySlot(pData->characterId);
         if (partyId == -1) {
             continue;
         }

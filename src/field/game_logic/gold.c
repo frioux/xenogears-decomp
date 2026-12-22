@@ -4,7 +4,6 @@
 #include "field/actor.h"
 #include "field/script_vm.h"
 
-
 void FieldScriptCheckGoldAmount(void) {
     if (g_pGameState->gold >= (
         SCRIPT_READ_U8_REL(1) + 

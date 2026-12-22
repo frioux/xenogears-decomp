@@ -3,15 +3,14 @@
 #include "field/effects.h"
 #include "field/main.h"
 
-extern int g_FieldDistortionBuffersAllocated;
 extern u_short g_FieldDistortionStripPositions[30];
 
 /* buffer0/buffer1 and buffer2/buffer3 are the two render-context pages of the
    same pair of buffers, selected with the current context index. */
 #define DISTORTION_MOVE_BUFFER() \
-    (((DR_MOVE**)&g_FieldEffects.distortion.buffer0)[g_FieldCurRenderContextIndex])
+    (((DR_MOVE**)&g_FieldEffects.distortion.moveBuffer0)[g_FieldCurRenderContextIndex])
 #define DISTORTION_PRIM_BUFFER() \
-    (((POLY_FT4**)&g_FieldEffects.distortion.buffer2)[g_FieldCurRenderContextIndex])
+    (((POLY_FT4**)&g_FieldEffects.distortion.primBuffer0)[g_FieldCurRenderContextIndex])
 
 #define DISTORTION_GRID_ROWS 20 /* prims per grid row */
 #define DISTORTION_PRIM(row, col) DISTORTION_PRIM_BUFFER()[(row) * DISTORTION_GRID_ROWS + (col)]
@@ -24,15 +23,13 @@ typedef struct {
 // Each context's element is g_FieldDrawModes[context][3], declared with the array's stride.
 extern DistortionDrawMode g_FieldDistortionDrawMode[2];
 
-void FieldDistortionSetTarget(int t1, int t2, int t3, int t4, int t5, int t6, int duration);
-
 void FieldDistortionFree(void) {
     g_FieldEffects.distortion.isActive = 0;
     if (g_FieldDistortionBuffersAllocated) {
-        HeapFree(g_FieldEffects.distortion.buffer0);
-        HeapFree(g_FieldEffects.distortion.buffer1);
-        HeapFree(g_FieldEffects.distortion.buffer2);
-        HeapFree(g_FieldEffects.distortion.buffer3);
+        HeapFree(g_FieldEffects.distortion.moveBuffer0);
+        HeapFree(g_FieldEffects.distortion.moveBuffer1);
+        HeapFree(g_FieldEffects.distortion.primBuffer0);
+        HeapFree(g_FieldEffects.distortion.primBuffer1);
         g_FieldDistortionBuffersAllocated = 0;
     }
 }
@@ -46,17 +43,17 @@ void FieldDistortionInitialize(int isResume) {
     g_FieldEffects.distortion.isActive = 1;
 
     if (g_FieldDistortionBuffersAllocated == 0) {
-        g_FieldEffects.distortion.buffer0 = HeapAlloc(0x180, 0);
-        g_FieldEffects.distortion.buffer1 = HeapAlloc(0x180, 0);
-        g_FieldEffects.distortion.buffer2 = HeapAlloc(0x3840, 0);
-        g_FieldEffects.distortion.buffer3 = HeapAlloc(0x3840, 0);
+        g_FieldEffects.distortion.moveBuffer0 = HeapAlloc(0x180, 0);
+        g_FieldEffects.distortion.moveBuffer1 = HeapAlloc(0x180, 0);
+        g_FieldEffects.distortion.primBuffer0 = HeapAlloc(0x3840, 0);
+        g_FieldEffects.distortion.primBuffer1 = HeapAlloc(0x3840, 0);
         g_FieldDistortionBuffersAllocated = 1;
 
         offset = 0;
         for (i = 0; i < 17; i++) {
             for (j = 0; j < 20; j++) {
-                POLY_FT4* pPoly = &g_FieldEffects.distortion.buffer2[j + offset];
-                POLY_FT4* pPoly2 = &g_FieldEffects.distortion.buffer3[j + offset];
+                POLY_FT4* pPoly = &g_FieldEffects.distortion.primBuffer0[j + offset];
+                POLY_FT4* pPoly2 = &g_FieldEffects.distortion.primBuffer1[j + offset];
 
                 SetPolyFT4(pPoly);
                 SetSemiTrans(pPoly, 0);
@@ -104,17 +101,17 @@ void FieldDistortionInitialize(int isResume) {
         rect.y = 0x20;
         rect.w = 0x140;
         rect.h = 0xC0;
-        SetDrawMove(g_FieldEffects.distortion.buffer0, &rect, 0, 0);
+        SetDrawMove(g_FieldEffects.distortion.moveBuffer0, &rect, 0, 0);
         rect.y = 0x120;
-        SetDrawMove(g_FieldEffects.distortion.buffer1, &rect, 0, 0x100);
+        SetDrawMove(g_FieldEffects.distortion.moveBuffer1, &rect, 0, 0x100);
         rect.w = 0x40;
         rect.h = 0x10;
         for (i = 0; i < 15; i++) {
             rect.x = g_FieldDistortionStripPositions[i * 2];
             rect.y = g_FieldDistortionStripPositions[i * 2 + 1];
-            SetDrawMove(&g_FieldEffects.distortion.buffer0[i + 1], &rect, 0x3C0, i * 16);
+            SetDrawMove(&g_FieldEffects.distortion.moveBuffer0[i + 1], &rect, 0x3C0, i * 16);
             rect.y = g_FieldDistortionStripPositions[i * 2 + 1] + 0x100;
-            SetDrawMove(&g_FieldEffects.distortion.buffer1[i + 1], &rect, 0x3C0, i * 16);
+            SetDrawMove(&g_FieldEffects.distortion.moveBuffer1[i + 1], &rect, 0x3C0, i * 16);
         }
     }
 
@@ -125,7 +122,7 @@ void FieldDistortionInitialize(int isResume) {
                                  FieldScriptVMGetArgument(13));
     }
 
-    g_FieldEffects.distortion.isFinished = 0;
+    g_FieldEffects.distortion.isStopping = 0;
 }
 
 void FieldDistortionSetTarget(int t1, int t2, int t3, int t4, int t5, int t6, int duration) {
@@ -133,12 +130,12 @@ void FieldDistortionSetTarget(int t1, int t2, int t3, int t4, int t5, int t6, in
         duration = 1;
     
     g_FieldEffects.distortion.duration = duration;
-    g_FieldEffects.distortion.delta1 = (t1 * 0x10000 - g_FieldEffects.distortion.amplitudeX) / duration;
-    g_FieldEffects.distortion.delta2 = (t2 * 0x10000 - g_FieldEffects.distortion.amplitudeY) / duration;
-    g_FieldEffects.distortion.delta3 = (t3 * 0x10000 - g_FieldEffects.distortion.columnPhaseStep) / duration;
-    g_FieldEffects.distortion.delta4 = (t4 * 0x10000 - g_FieldEffects.distortion.rowPhaseStep) / duration;
-    g_FieldEffects.distortion.delta5 = (t5 * 0x10000 - g_FieldEffects.distortion.columnPhaseSpeed) / duration;
-    g_FieldEffects.distortion.delta6 = (t6 * 0x10000 - g_FieldEffects.distortion.rowPhaseSpeed) / duration;
+    g_FieldEffects.distortion.amplitudeXDelta = (t1 * 0x10000 - g_FieldEffects.distortion.amplitudeX) / duration;
+    g_FieldEffects.distortion.amplitudeYDelta = (t2 * 0x10000 - g_FieldEffects.distortion.amplitudeY) / duration;
+    g_FieldEffects.distortion.columnPhaseStepDelta = (t3 * 0x10000 - g_FieldEffects.distortion.columnPhaseStep) / duration;
+    g_FieldEffects.distortion.rowPhaseStepDelta = (t4 * 0x10000 - g_FieldEffects.distortion.rowPhaseStep) / duration;
+    g_FieldEffects.distortion.columnPhaseSpeedDelta = (t5 * 0x10000 - g_FieldEffects.distortion.columnPhaseSpeed) / duration;
+    g_FieldEffects.distortion.rowPhaseSpeedDelta = (t6 * 0x10000 - g_FieldEffects.distortion.rowPhaseSpeed) / duration;
 }
 
 void FieldDistortionDraw(void) {
@@ -158,15 +155,15 @@ void FieldDistortionDraw(void) {
         return;
     }
 
-    if (g_FieldEffects.distortion.isFinished == 0) {
+    if (g_FieldEffects.distortion.isStopping == 0) {
         if (g_FieldEffects.distortion.duration > 0) {
 advance:
-            g_FieldEffects.distortion.amplitudeX += g_FieldEffects.distortion.delta1;
-            g_FieldEffects.distortion.amplitudeY += g_FieldEffects.distortion.delta2;
-            g_FieldEffects.distortion.columnPhaseStep += g_FieldEffects.distortion.delta3;
-            g_FieldEffects.distortion.rowPhaseStep += g_FieldEffects.distortion.delta4;
-            g_FieldEffects.distortion.columnPhaseSpeed += g_FieldEffects.distortion.delta5;
-            g_FieldEffects.distortion.rowPhaseSpeed += g_FieldEffects.distortion.delta6;
+            g_FieldEffects.distortion.amplitudeX += g_FieldEffects.distortion.amplitudeXDelta;
+            g_FieldEffects.distortion.amplitudeY += g_FieldEffects.distortion.amplitudeYDelta;
+            g_FieldEffects.distortion.columnPhaseStep += g_FieldEffects.distortion.columnPhaseStepDelta;
+            g_FieldEffects.distortion.rowPhaseStep += g_FieldEffects.distortion.rowPhaseStepDelta;
+            g_FieldEffects.distortion.columnPhaseSpeed += g_FieldEffects.distortion.columnPhaseSpeedDelta;
+            g_FieldEffects.distortion.rowPhaseSpeed += g_FieldEffects.distortion.rowPhaseSpeedDelta;
             g_FieldEffects.distortion.duration--;
         }
     } else if (g_FieldEffects.distortion.duration > 0) {

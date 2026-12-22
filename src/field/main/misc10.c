@@ -24,7 +24,7 @@ void FieldScriptWriteInventoryItemQuantity(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }
 
-void FieldScriptJumpIfInventoryHasItem(void) {
+void FieldScriptJumpUnlessInventoryHasItem(void) {
     if (FieldInventoryFindSlotById(FieldScriptVMGetArgument(1)) != -1) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
     } else {
@@ -36,7 +36,6 @@ void FieldScriptAddInventoryItem(void) {
     FieldInventoryAddItem(FieldScriptVMGetArgument(1));
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
-
 
 // Add one of an item to the inventory: bump its stack, or take a new slot
 // holding a single one.
@@ -70,7 +69,6 @@ done:
     ;
 }
 
-
 void FieldScriptRemoveInventoryItem(void) {
     int nItemId;
     int nIndex;
@@ -102,7 +100,7 @@ void FieldScriptCheckPartyMember(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer = FieldScriptVMGetInstructionArgument(2);
 }
 
-void FieldScriptJumpIfCharacterBit1D30(void) {
+void FieldScriptJumpUnlessCharacterFlag(void) {
     if ((g_pGameState->characterFlags >> SCRIPT_READ_U8_REL(1)) & 1) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 4;
     } else {
@@ -110,12 +108,12 @@ void FieldScriptJumpIfCharacterBit1D30(void) {
     }
 }
 
-void FieldScriptSetCharacterBit1D30(void) {
+void FieldScriptSetCharacterFlag(void) {
     g_pGameState->characterFlags |= 1 << SCRIPT_READ_U8_REL(1);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
 }
 
-void FieldScriptClearCharacterBit1D30(void) {
+void FieldScriptClearCharacterFlag(void) {
     g_pGameState->characterFlags &= ~(1 << SCRIPT_READ_U8_REL(1));
     g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
 }

@@ -7,11 +7,8 @@
 #include "field/particles.h"
 #include "field/world.h"
 
-extern s32 g_FieldScreenImageStored;
-extern s32 g_FieldSystemMode;
 extern s32 g_GfxOTDepthShift;
 extern u8 g_FieldParticleDirectionByOctant[8];
-extern s32 g_FieldCameraPitch;
 
 static inline SetVector(SVECTOR* pVec, short value) {
     pVec->vx = value;
@@ -308,7 +305,7 @@ void FieldParticleRender(ParticlePrimitive* pParticle, MATRIX* pMatWorldToScreen
         matWorldToScreen = *pMatWorldToScreen;
         ScaleMatrix(&matWorldToScreen, pScale);
         CompMatrix(&matWorldToScreen, &matLocalToWorld, &transformMatrix);
-        FieldMatrixCopyTransform(&transformMatrix, &matLocalToWorld);
+        FieldMatrixCopyRotation(&transformMatrix, &matLocalToWorld);
         scale.vx = pParticle->scale.vx;
         scale.vy = pParticle->scale.vy;
         scale.vz = pParticle->scale.vz;
@@ -318,7 +315,7 @@ void FieldParticleRender(ParticlePrimitive* pParticle, MATRIX* pMatWorldToScreen
         ScaleMatrix(&transformMatrix, pScale);
     } else {
         CompMatrix(pMatWorldToScreen, &matLocalToWorld, &transformMatrix);
-        FieldMatrixCopyTransform(&transformMatrix, &matLocalToWorld);
+        FieldMatrixCopyRotation(&transformMatrix, &matLocalToWorld);
         scale.vx = pParticle->scale.vx;
         scale.vy = pParticle->scale.vy;
         scale.vz = pParticle->scale.vz;

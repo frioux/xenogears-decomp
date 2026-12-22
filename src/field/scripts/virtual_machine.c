@@ -12,10 +12,8 @@
 #include "field/world.h"
 #include "field/state.h"
 #include "field/panorama.h"
-
-extern s32 g_FieldScriptVMScriptEndFlag;
-extern s32 g_FieldCurActorIndex; // Current actor index
-extern s32 g_FieldScriptVMStopFlag;
+#include "field/camera.h"
+#include "field/text_box.h"
 
 extern void func_800379C8(char*, ...);
 extern char g_FieldScriptVMStackErrorFormat[]; // "STACKERR ACT=%d\n"
@@ -47,8 +45,8 @@ extern char g_FieldScriptVMStackErrorFormat[]; // "STACKERR ACT=%d\n"
 #define FIELD_SCRIPT_VM_INSTRUCTION_LIMIT 1024
 #define FIELD_SCRIPT_VM_INSTRUCTION_LIMIT_NONE 0xFFFF
 #define FIELD_SCRIPT_VM_INSTRUCTION_LIMIT_EXTEND 32
-// Frames the script's map position pair waits before it steps once.
-#define FIELD_SCRIPT_WALK_FRAME_COUNTER_MAX 31
+// Frames per step of the script timer (variable 0xA: minutes in the high byte, seconds low).
+#define FIELD_SCRIPT_TIMER_FRAMES_PER_STEP 31
 
 // Store instruction pointer + 5 on stack
 void FieldScriptVMHandlerCallScript(void) {
@@ -194,18 +192,18 @@ void FieldScriptVMHandlerConditionalJmp(void) {
         case FIELD_SCRIPT_VM_COND_NOT_EQUAL2:
             if (nValue1 != nValue2) nCondResult++;
             break;
-        case FIELD_SCRIPT_VM_COND_LT:
+        case FIELD_SCRIPT_VM_COND_GT:
             nCondCheck = nValue2 < nValue1;
             if (nCondCheck) nCondResult++;
             break;
-        case FIELD_SCRIPT_VM_COND_LT2:
+        case FIELD_SCRIPT_VM_COND_LT:
             nCondCheck = nValue1 < nValue2;
             if (nCondCheck) nCondResult++;
             break;
         case FIELD_SCRIPT_VM_COND_GTE:
             if (nValue1 >= nValue2) nCondResult++;
             break;
-        case FIELD_SCRIPT_VM_COND_GTE2:
+        case FIELD_SCRIPT_VM_COND_LTE:
             if (nValue2 >= nValue1) nCondResult++;
             break;
         case FIELD_SCRIPT_VM_COND_AND:
@@ -223,7 +221,7 @@ void FieldScriptVMHandlerConditionalJmp(void) {
             nCondCheck = nValue1 & nValue2;
             if (nCondCheck) nCondResult++;
             break;
-        case FIELD_SCRIPT_VM_COND_NAND:
+        case FIELD_SCRIPT_VM_COND_AND_NOT:
             nCondCheck = ~nValue1 & nValue2;
             if (nCondCheck) nCondResult++;
             break;
@@ -269,7 +267,7 @@ int FieldScriptVMRun(int maxInstructionCount) {
         }
 
         // Various exit checks
-        if ((g_FieldEntryRoutineFinished != 0 && (g_FieldScriptBattleGate == 0 ||  g_FieldEntryStateGate == 0 ||  g_FieldMapTransitionGate == 0))) {
+        if ((g_FieldEntryRoutineFinished != 0 && (g_FieldScriptBattleGate == 0 ||  g_FieldWorldMapGate == 0 ||  g_FieldMapTransitionGate == 0))) {
             return;
         }
 
@@ -281,14 +279,10 @@ int FieldScriptVMRun(int maxInstructionCount) {
 
 }
 
-// Gives every actor a turn: its lowest-priority-number script slot runs until it yields.
-extern s32 g_FieldMode;
-extern s32 g_FieldActiveActorCount;
-extern s32 g_FieldPlayerInputEnabled;
-extern s32 g_FieldTextBoxOpenCount;
 extern s32 g_FieldPartyActorSlots[MAX_PARTY_MEMBERS];
 extern FieldActor* g_FieldScriptVMCurFieldActor;
 
+// Gives every actor a turn: its lowest-priority-number script slot runs until it yields.
 void FieldScriptRunActorRoutines(void) {
     int i;
     int j;
@@ -314,7 +308,7 @@ void FieldScriptRunActorRoutines(void) {
             continue;
         }
 
-        if (g_FieldEntryRoutineFinished != 0 && (g_FieldScriptBattleGate == 0 || g_FieldEntryStateGate == 0 || g_FieldMapTransitionGate == 0)) {
+        if (g_FieldEntryRoutineFinished != 0 && (g_FieldScriptBattleGate == 0 || g_FieldWorldMapGate == 0 || g_FieldMapTransitionGate == 0)) {
             return;
         }
 
@@ -322,7 +316,6 @@ void FieldScriptRunActorRoutines(void) {
         g_FieldCurActorIndex = i;
         g_FieldScriptVMCurActor = g_FieldScriptVMCurFieldActor->pActorData;
         g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x1000000;
-
 
         // Pick the script slot with the lowest priority
         nMinPriority = ACTOR_SCRIPT_PRIORITY_NONE;
@@ -363,8 +356,6 @@ void FieldScriptRunActorRoutines(void) {
 }
 
 // Changes current actor to the top of the field actor array and runs a script routine on it
-extern FieldActor* g_FieldScriptVMCurFieldActor;
-extern s32 g_FieldEntryRoutineFinished;
 void FieldScriptRunFirstActorRoutine(int scriptRoutineIndex) {
     int i;
     ActorData* pNewActor;
@@ -402,8 +393,6 @@ void FieldScriptRunFirstActorRoutine(int scriptRoutineIndex) {
     HeapFree(pNewActor);
 }
 
-
-extern s32 g_FieldScriptRoutineRunning;
 extern void FieldPartyApplyGearRideChanges();
 void FieldScriptRunFirstActorRoutine3(void) {
     g_FieldScriptRoutineRunning = 1;
@@ -413,7 +402,6 @@ void FieldScriptRunFirstActorRoutine3(void) {
 }
 
 extern s32 g_GamePartySkinsInitialized;
-extern s32 g_FieldActiveActorCount;
 extern void FieldPartyRestoreGearFlags(void);
 extern void LibGearSetModelAnimation(u16 modelIndex, u16 bits, s32 arg2);
 
@@ -445,7 +433,7 @@ void FieldRestoreActorsOnReturn(void) {
 
     for (i = 0; i < g_FieldNumActors; i++) {
         if (i < g_FieldActiveActorCount) {
-            if (g_FieldActors[i].pActorData->flags12C_0) {
+            if (g_FieldActors[i].pActorData->extraRotationAxis) {
                 continue;
             }
         } else if ((g_FieldScreenShakeMode & FIELD_SCREEN_SHAKE_MODE_MASK) == 0) {
@@ -462,8 +450,6 @@ void FieldRestoreActorsOnReturn(void) {
     }
 }
 
-extern s32 g_GamePartySkinsInitialized;
-extern s32 g_FieldActiveActorCount;
 void FieldLoadActorAnimationFiles(void) {
     ActorData* pActor;
     FieldActor* pFieldActors;
@@ -514,10 +500,7 @@ extern void FieldCreateActorSprite(int actorIndex, int spriteId, void* pAnimFile
                           int skipAnimTick);
 extern void SpriteAllocClutRect(SpriteData* pSpriteData, s32 count, u_int allocFlags);
 extern void* g_PartyDataBuffers[];
-extern s32 g_GamePartySkinsInitialized;
 extern s32 g_FieldPartyActorIndices[MAX_PARTY_MEMBERS];
-extern s32 g_FieldPartyActorSlots[MAX_PARTY_MEMBERS];
-extern s32 g_FieldScriptSpritesBuilt;
 
 #define SPRITE_CLUT(i) \
     ((u_short*)((SpriteDataI3*)((SpriteData*)g_FieldActors[i].pSpriteData)->field_0x7C)->field_0x18)
@@ -675,8 +658,6 @@ extern u16 g_BattleClock;
 extern u_char g_GameDiscChangeRequest;
 extern s32 g_GameRequestedWdsBankIndex;
 extern s32 g_GameSceneMapNum;
-extern int FieldGetPlayerActorDirection(void);
-extern int FieldGetCameraDirection(void);
 void FieldScriptSyncMemoryWithGameState(void) {
     int i;
 
@@ -697,18 +678,15 @@ void FieldScriptSyncMemoryWithGameState(void) {
     }
 }
 
-extern u16 g_FieldScriptButtonsHeld;
 extern u16 g_FieldP1ButtonsPressed;
 extern char g_PlayTimeSeconds;
 extern char g_PlayTimeMinutes;
 extern char g_PlayTimeHours;
-extern u8 g_FieldScriptMemoryUpdateLocked;
-extern s32 g_FieldScriptWalkFrameCounter;
-extern s32 g_FieldScriptWalkFlags;
+// Only ever zeroed
 extern s32 D_8004F2F4;
 extern void FieldScriptWritePartyMemberPosition(int actorIndex);
 
-// Refreshes the script memory from the field state, and every 0x1F calls walks the map position pair
+// Refreshes the script memory from the field state, and steps the script timer every 31 frames
 void FieldScriptUpdateMemoryEachFrame(void) {
     int i;
     int nValue;
@@ -719,7 +697,7 @@ void FieldScriptUpdateMemoryEachFrame(void) {
         return;
     }
 
-    g_FieldScriptButtonsHeld |= g_FieldP1ButtonsPressed;
+    g_FieldScriptButtonsLatched |= g_FieldP1ButtonsPressed;
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         g_pGameState->partyMembers[i] = g_GamePartyMembers[i];
     }
@@ -734,10 +712,10 @@ void FieldScriptUpdateMemoryEachFrame(void) {
         }
     }
 
-    if (g_FieldScriptWalkFrameCounter >= FIELD_SCRIPT_WALK_FRAME_COUNTER_MAX) {
+    if (g_FieldScriptWalkFrameCounter >= FIELD_SCRIPT_TIMER_FRAMES_PER_STEP) {
         g_FieldScriptWalkFrameCounter = 0;
 
-        // Step the map position pair in the direction the script asked for
+        // Count the script timer up, or down when flag 4 is set; flag 0x80 stops it
         if (!(g_FieldScriptWalkFlags & 0x80)) {
             nValue = FieldScriptVMGetVariableValue(0xA);
             nLow = nValue & 0xFF;
@@ -776,7 +754,6 @@ void FieldScriptUpdateMemoryEachFrame(void) {
 
 extern u8 g_WorldMapSaveBlock[];
 extern u8* g_WorldMapSaveCursor;
-extern s32 g_FieldActiveActorCount;
 extern s32 g_SavedGearRide[3];
 extern void SpriteSaveAnimState(SpriteData* pSpriteData, void* pState);
 
@@ -827,7 +804,7 @@ void FieldRestoreStateFromSaveBlock(void) {
             memcpy(g_FieldActors[i].pActorData->pTargetTrack, g_WorldMapSaveCursor, 0xC);
             g_WorldMapSaveCursor += 0xC;
         }
-        if (g_FieldActors[i].pActorData->flags12C_0xD) {
+        if (g_FieldActors[i].pActorData->hasScriptArgs) {
             g_FieldActors[i].pActorData->pScriptArgs = HeapAlloc(0x10, 0);
             memcpy(g_FieldActors[i].pActorData->pScriptArgs, g_WorldMapSaveCursor, 0x10);
             g_WorldMapSaveCursor += 0x10;
@@ -879,7 +856,7 @@ void FieldRestoreActorAnimStates(void) {
         if (g_FieldActors[i].pActorData->flags134 & 0x80) {
             g_WorldMapSaveCursor += 0xC;
         }
-        if (g_FieldActors[i].pActorData->flags12C_0xD) {
+        if (g_FieldActors[i].pActorData->hasScriptArgs) {
             g_WorldMapSaveCursor += 0x10;
         }
     }
@@ -935,7 +912,7 @@ void FieldSaveStateToSaveBlock(void) {
             g_WorldMapSaveCursor += 0xC;
         }
         pActorData = g_FieldActors[i].pActorData;
-        if (pActorData->flags12C_0xD) {
+        if (pActorData->hasScriptArgs) {
             memcpy(g_WorldMapSaveCursor, pActorData->pScriptArgs, 0x10);
             g_WorldMapSaveCursor += 0x10;
         }

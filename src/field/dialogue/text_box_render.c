@@ -35,8 +35,6 @@ extern u_short g_FieldButtonsPressedOnce;
 
 // The clip rects of the sixteen draw modes below.
 extern RECT g_FieldDrawModeRects[];
-// Two render contexts of sixteen draw modes each.
-extern DR_MODE g_FieldDrawModes[2][0x10];
 extern int g_FieldTextBoxAllocationStates[4];
 
 // Cursor up/down input for the text box holding the top message; moves the
@@ -159,7 +157,7 @@ void FieldTextBoxDrawWindow(u_long* pOt, int ctx, int index) {
     // While the window opens it grows out of the middle of its rect and the two
     // position offsets slide it the rest of the way.
     if (g_FieldTextBoxes[index].windowOpenTimer != 0) {
-        scale = g_FieldTextScaleDivisor;
+        scale = g_FieldTextBoxOpenFrames;
         shrink = (((s16)w << 16) / (scale * 2)) * (scale - g_FieldTextBoxes[index].windowOpenTimer);
         shrinkH = (((s16)h << 16) / (scale * 2)) * (scale - g_FieldTextBoxes[index].windowOpenTimer);
         x = x + w / 2 - (shrink >> 16);
@@ -297,6 +295,7 @@ void FieldTextBoxDrawWindow(u_long* pOt, int ctx, int index) {
 }
 
 extern u8 g_SystemBackdropColor;
+// The G and B bytes after g_SystemBackdropColor
 extern u8 D_800594D5;
 extern u8 D_800594D6;
 void FieldTextBoxInitializePrimitives(int index) {
@@ -390,12 +389,12 @@ extern u_char g_FieldTextBoxPortraitUVs[];
 // The V half of the table needs its own base local: with a single base gcc
 // attaches the +2 to the scaled index instead of the base and the addiu lands on
 // the wrong register.
-void FieldTextBoxSetPortraitUV(int index, int portraitID) {
+void FieldTextBoxSetPortraitUV(int index, int portraitImage) {
     FieldTextBox* pBox = &g_FieldTextBoxes[index];
     u_char* pUVTable = g_FieldTextBoxPortraitUVs;
-    u_char* pU = &pUVTable[portraitID * 4];
+    u_char* pU = &pUVTable[portraitImage * 4];
     u_char* pVTable = pUVTable + 2;
-    u_char* pV = &pVTable[portraitID * 4];
+    u_char* pV = &pVTable[portraitImage * 4];
     u_short clut;
 
     g_FieldTextBoxes[index].portraitPolys[1].u0 = pBox->portraitPolys[0].u0 = *pU;
@@ -407,11 +406,10 @@ void FieldTextBoxSetPortraitUV(int index, int portraitID) {
     g_FieldTextBoxes[index].portraitPolys[1].u3 = pBox->portraitPolys[0].u3 = *pU + 0x40;
     g_FieldTextBoxes[index].portraitPolys[1].v3 = pBox->portraitPolys[0].v3 = *pV + 0x40;
 
-    clut = GetClut(0, portraitID + 0xE0);
+    clut = GetClut(0, portraitImage + 0xE0);
     pBox->portraitPolys[0].clut = clut;
     g_FieldTextBoxes[index].portraitPolys[1].clut = clut;
 }
-
 
 // The string state helpers take a SystemString, which only system.c names.
 extern void SystemStringClearStateFlags(void* pString);
@@ -460,7 +458,6 @@ void FieldProjectActorPointToScreen(int actorIndex, int* pScreenX, int* pScreenY
 }
 
 #define TEXT_BOX_STRING(index) (&g_FieldTextBoxes[index].string)
-
 
 // The portrait index sits in bits 1-3 of ActorData's script flag word at 0x12C,
 // which the header declares only as bitfields (a bitfield read narrows the load).
@@ -579,7 +576,7 @@ s32 FieldTextBoxSetUp(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width
     if (boxFlags & 0x400) {
         g_FieldTextBoxes[textBoxIndex].flags |= 0x20;
     }
-    if (g_FieldTextScaleDivisor == 8) {
+    if (g_FieldTextBoxOpenFrames == 8) {
         g_FieldTextBoxes[textBoxIndex].string.unk68 = 1;
     } else {
         g_FieldTextBoxes[textBoxIndex].string.unk68 = 2;
@@ -587,7 +584,7 @@ s32 FieldTextBoxSetUp(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width
     g_FieldTextBoxes[textBoxIndex].string.pBuffer = GetStringEntry(g_FieldDialogs, dialogIndex);
     g_FieldTextBoxes[textBoxIndex].visibility = 0;
     g_FieldTextBoxes[textBoxIndex].string.flags |= 0x2;
-    g_FieldTextBoxes[textBoxIndex].windowOpenTimer = g_FieldTextScaleDivisor;
+    g_FieldTextBoxes[textBoxIndex].windowOpenTimer = g_FieldTextBoxOpenFrames;
     g_FieldTextBoxes[textBoxIndex].ownerActorID = curActorIndex;
     g_FieldTextBoxes[textBoxIndex].talkingActorID = actorIndex;
     if (!(faceFlags & 0x800)) {
@@ -603,9 +600,9 @@ s32 FieldTextBoxSetUp(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width
 
     if (!(boxFlags & 0x100)) {
         g_FieldTextBoxes[textBoxIndex].positionOffsetDeltaX =
-            -(g_FieldTextBoxes[textBoxIndex].positionOffsetX / g_FieldTextScaleDivisor);
+            -(g_FieldTextBoxes[textBoxIndex].positionOffsetX / g_FieldTextBoxOpenFrames);
         g_FieldTextBoxes[textBoxIndex].positionOffsetDeltaY =
-            -(g_FieldTextBoxes[textBoxIndex].positionOffsetY / g_FieldTextScaleDivisor);
+            -(g_FieldTextBoxes[textBoxIndex].positionOffsetY / g_FieldTextBoxOpenFrames);
     } else {
         g_FieldTextBoxes[textBoxIndex].windowOpenTimer = 1;
         g_FieldTextBoxes[textBoxIndex].positionOffsetDeltaX =
@@ -636,8 +633,6 @@ extern void SystemStringPushBuffer(FieldTextBoxString* pString, void* pBuffer);
 extern void func_80034888(FieldTextBoxString* pString, u_long* pOt, int ctx);
 extern void FieldTextBoxDrawWindow(u_long* pOt, int ctx, int index);
 
-// Text animation frame, advanced every fourth frame and wraps after five.
-extern s32 g_FieldTextBoxFrameIndex;
 // Frames counted by this function; the low two bits clock g_FieldTextBoxFrameIndex.
 extern s32 g_FieldTextBoxAnimationTicks;
 // Field's own pad button state, filled by FieldPollControllers.
@@ -646,7 +641,7 @@ extern u_short g_FieldP1ButtonsReleased;
 void FieldTextBoxRender(u_long* pOt, int ctx) {
     s32 order[4];
     s32 count;
-    s32 activeIndex;
+    s32 onTopIndex;
     int i;
     int n;
     FieldTextBoxString* pString;
@@ -659,10 +654,10 @@ void FieldTextBoxRender(u_long* pOt, int ctx) {
         g_FieldTextBoxFrameIndex = 0;
     }
 
-    activeIndex = 0xFF;
+    onTopIndex = 0xFF;
     for (i = 0; i < 4; i++) {
         if (g_FieldTextBoxes[i].drawOnTop != 0) {
-            activeIndex = i;
+            onTopIndex = i;
         }
     }
 
@@ -703,7 +698,7 @@ void FieldTextBoxRender(u_long* pOt, int ctx) {
         for (i = 0; i < 4; i++) {
             if (g_FieldTextBoxes[i].order == n) {
                 order[i] = count++;
-                if (g_FieldTextBoxes[i].visibility == 0 && i != activeIndex) {
+                if (g_FieldTextBoxes[i].visibility == 0 && i != onTopIndex) {
                     pString = &g_FieldTextBoxes[i].string;
                     g_FieldTextBoxes[i].continueArrow.visibility = -1;
                     if (g_FieldTextBoxes[i].windowOpenTimer == 0) {
@@ -771,7 +766,6 @@ int FieldTextBoxGetTopIndex(void) {
     }
     return TEXT_BOX_UNINITIALIZED;
 }
-
 
 // Is textbox free to use?
 int FieldTextBoxHasFreeSlot(void) {
