@@ -236,16 +236,16 @@ typedef struct {
 typedef struct {
     /* 0x000 */ void* pMesh; // the actor's mesh; BattleFreeModelMesh frees it
     /* 0x004 */ BattleSprite* pSprites;
-    /* 0x008 */ s32 pActionTable; // address of the s32 action-value table a queued command id indexes
+    /* 0x008 */ s32 pScriptTable; // address of the s32 table of scripts a queued command id indexes
     /* 0x00C */ s32 pBuffer; // the block BattleFreeActorBuffer HeapFree()s; its +4 holds a pointer into the action-value table
-    /* 0x010 */ s32 actionValue; // the entry the queued command selects from that table
+    /* 0x010 */ s32 pScript; // the action script the queued command id selects; BattleRunActorScript resumes here
     /* 0x014 */ s32 pActionTableLow; // the s32 table BattleGetActorActionEntry reads for action codes below 0x40 (indexed code + 1)
     /* 0x018 */ s32 pActionTableHigh; // and from 0x40 up (indexed code - 0x3F)
     /* 0x01C */ s16 scale;
     /* 0x01E */ s16 groundTriangleIndex; // the ground search's last hit, handed back to it as the next hint
     /* 0x020 */ u8 actorSlot; // this actor's own g_BattleActors slot: target ids 0xFD/0xF9 resolve to it and the slot tables are indexed with it
     /* 0x021 */ u8 linkedActorSlot; // the g_BattleActors slot whose sprites this actor shares: command 0x16 hides the shared parts and forwards its command there
-    /* 0x022 */ u8 unk22;
+    /* 0x022 */ u8 isFromArchive; // the actor was built by BattleCreateActorFromArchive
     /* 0x023 */ u8 isModelLoading; // set once the model file command has read the archive, cleared when ArchiveDataSync reports the load finished
     /* 0x024 */ s16 height;
     /* 0x026 */ s16 width;
@@ -272,7 +272,7 @@ typedef struct {
     /* 0x04C */ s32 pArrivalScript; // script offset resumed when the actor is within arrivalDistance
     /* 0x050 */ s32 pWaitScript; // script offset resumed when waitTimer reaches waitFrames
     /* 0x054 */ s32 pGroundScript; // script offset resumed when the ground projection puts the sprite lower than its gravity
-    /* 0x058 */ s16 followTargetId; // target id BattleUpdateActorFollowTarget resolves every frame to write posX/posY/posZ from that actor's position; 0 = none
+    /* 0x058 */ s16 followTargetId; // target id BattleUpdateActorFollowTarget resolves every frame to write targetX/Y/Z from that actor's position; 0 = none
     /* 0x05A */ s16 followJointIndex; // which of that actor's sprites the composed matrix comes from
     /* 0x05C */ u8 parentActorSlot; // g_BattleActors slot of the actor whose transform this one inherits; 0xFF = none
     /* 0x05D */ u8 isAttached;
@@ -280,9 +280,9 @@ typedef struct {
     /* 0x060 */ s16 groundY; // height of the ground point BattleSnapActorToGround projected onto
     /* 0x062 */ u8 hasSedsEntry1; // a SEDS entry is open for pSoundBank1; BattleFreeActor removes it
     /* 0x063 */ u8 hasSedsEntry2; // and one for pSoundBank2; BattleRunActorScript opens it and BattleFreeActorBuffer removes it
-    /* 0x064 */ u16 localX; // the parent-relative position the parent matrix rotates into posX/posY/posZ, as in libgear's Model
-    /* 0x066 */ u16 localY;
-    /* 0x068 */ u16 localZ;
+    /* 0x064 */ u16 targetOffsetX; // the parent-relative position the parent matrix rotates into targetX/Y/Z, as in libgear's Model
+    /* 0x066 */ u16 targetOffsetY;
+    /* 0x068 */ u16 targetOffsetZ;
     /* 0x06A */ u16 attachOffsetX;
     /* 0x06C */ u16 attachOffsetY;
     /* 0x06E */ u16 attachOffsetZ;
@@ -290,20 +290,20 @@ typedef struct {
     /* 0x076 */ u16 rotStep[3]; // added to rotOffset every frame
     /* 0x07C */ u16 posOffset[3]; // scaled by the sprite's scale and rotated into its position every frame
     /* 0x082 */ u16 posStep[3]; // added to posOffset every frame
-    /* 0x088 */ s16 posX;
-    /* 0x08A */ s16 posY;
-    /* 0x08C */ s16 posZ;
+    /* 0x088 */ s16 targetX;
+    /* 0x08A */ s16 targetY;
+    /* 0x08C */ s16 targetZ;
     /* 0x08E */ s16 moveDistance; // the distance a move command stops at: the distance commands scale its operand by the actor's size, and command 0x2E copies it into arrivalDistance
     /* 0x090 */ s16 textureOffsetX; // added to the material records' texture x, as in libgear's Model; negative = no offset
     /* 0x092 */ u16 textureOffsetY;
     /* 0x094 */ u16 blendOffsetX; // added to the command's x, as in libgear's Model (BattleRunActorStepScript)
     /* 0x096 */ u16 blendOffsetY; // and to its y
-    /* 0x098 */ s16 stepIndex; // the move command's current step; -1 = none installed
-    /* 0x09A */ s16 stepCount; // steps the move command runs; -1 = repeat forever
-    /* 0x09C */ s16 pointIndex; // points of the current step already run
-    /* 0x09E */ s16 pointCount; // points in the current step
-    /* 0x0A0 */ mem_addr pPointCursor; // the point being run; BattleRunActorStepScript advances it
-    /* 0x0A4 */ mem_addr pPointList; // where pPointCursor restarts after the last step
+    /* 0x098 */ s16 frame; // frame of the animation script; -1 = stopped
+    /* 0x09A */ s16 frameCount; // frame the script restarts at; -1 = never
+    /* 0x09C */ s16 commandIndex; // commands of the current frame already run
+    /* 0x09E */ s16 numCommands; // commands the script holds
+    /* 0x0A0 */ mem_addr pScriptCursor; // the command being run; BattleRunActorStepScript advances it
+    /* 0x0A4 */ mem_addr pScriptStart; // where pScriptCursor restarts each loop
     /* 0x0A8 */ mem_addr pModelFile; // the loaded model file; freed just before BattleFreeModelMesh(pMesh)
     /* 0x0AC */ mem_addr pModelSource; // the model's source record; BattleFreeActor releases it, as LibGearFreeModel does
     /* 0x0B0 */ u8* pSoundBank1; // the libgear texture-upload record whose +8 SEDS entry feeds battle sound bank 1
@@ -311,12 +311,12 @@ typedef struct {
     /* 0x0B8 */ POLY_FT4 polys[2]; // the screen quads BattleDrawActor fills, one per double-buffered frame: quadIndex picks one
     /* 0x108 */ u8 unk108[0x2];
     /* 0x10A */ u16 modelBitMask;
-    /* 0x10C */ u8 numEntries;
-    /* 0x10D */ u8 numModelListEntries; // 0x24-byte records at pModelListEntries
+    /* 0x10C */ u8 numTrails;
+    /* 0x10D */ u8 numCloths; // 0x24-byte records at pCloths
     /* 0x10E */ u8 numTextures; // 0x30-byte upload records at pTextures
     /* 0x10F */ u8 unk10F;
-    /* 0x110 */ mem_addr pEntries; // numEntries BattleActorEntry records
-    /* 0x114 */ mem_addr pModelListEntries; // freed one by one with BattleFreeCloth
+    /* 0x110 */ mem_addr pTrails; // numTrails BattleTrail records
+    /* 0x114 */ mem_addr pCloths; // numCloths entries, freed one by one with BattleFreeCloth
     /* 0x118 */ Temp8* pTextures; // the libgear texture-upload records of the model: freed one by one with BattleFreeTextureAnimation
 } BattleActor; // Size: 0x11C
 

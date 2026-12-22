@@ -90,8 +90,8 @@ typedef struct {
     /* 0x2E4 */ BattleColorBlock gradColors[2];
 } BattlePartColorView; // Size: 0x32C
 
-// One 0x10-byte record of Misc23Block::pSections: a sphere the trail points are
-// pushed out of.
+// One 0x10-byte record of BattleCloth::pSpheres: a sphere the cloth is kept
+// out of.
 typedef struct {
     /* 0x0 */ u16 sourceX; // the sphere centre in its joint's space; x/y/z below are it transformed
     /* 0x2 */ u16 sourceY;
@@ -101,14 +101,12 @@ typedef struct {
     /* 0xA */ s16 y;
     /* 0xC */ s16 z;
     /* 0xE */ s16 radius; // 4096 = its own size
-} Misc23PartEntry; // Size: 0x10
+} BattleClothSphere; // Size: 0x10
 
-// One 0x18-byte point of a model-list entry's trail (stride 0x18): the scaled
-// part-stream value, the row it sits on, then the position the vertex takes and
-// the sum of the face normals around it.
+// One point of a cloth (stride 0x18), hanging from the one before it in its column.
 typedef struct {
-    /* 0x0  */ s16 segmentLength; // distance to the next point of the run; 0 ends the run
-    /* 0x2  */ s16 yPull; // added to the segment's y before it is normalised
+    /* 0x0  */ s16 linkLength; // distance to the next point of the column; 0 ends the column
+    /* 0x2  */ s16 gravity; // added to the direction's y before it is normalised
     /* 0x4  */ s16 x;
     /* 0x6  */ s16 y;
     /* 0x8  */ s16 z;
@@ -116,29 +114,26 @@ typedef struct {
     /* 0xC  */ s32 nx;
     /* 0x10 */ s32 ny;
     /* 0x14 */ s32 nz;
-} Misc23TrailPoint; // Size: 0x18
+} BattleClothPoint; // Size: 0x18
 
-// One 0x58-byte textured trail segment BattleInitializeCloth builds: the point indices
-// the segment spans, then the two Gouraud triangles that cover them.
+// One textured triangle of a cloth: its three points, then one Gouraud triangle per display buffer.
 typedef struct {
     /* 0x0 */ s16 pointIndex0;
     /* 0x2 */ s16 pointIndex1;
     /* 0x4 */ s16 pointIndex2;
     /* 0x6 */ s16 pad6;
     /* 0x8 */ POLY_GT3 polys[2];
-} Misc23TrailSegment; // Size: 0x58
+} BattleClothTriangle; // Size: 0x58
 
-// Allocation block owned by the structure passed to BattleFreeCloth:
-// one 0x24-byte record of BattleActor.pModelListEntries, the same record misc21.c
-// declares as BattleModelListEntry.
+// Hanging cloth: one record of BattleActor.pCloths.
 typedef struct {
-    /* 0x0  */ u16 spriteIndex; // the first halfword of the record's part stream
+    /* 0x0  */ u16 spriteIndex; // the joint it hangs from; negative: the entry is free
     /* 0x2  */ u16 pad2;
     /* 0x4  */ s16 numVectors; // SVECTOR count for pVectors
-    /* 0x6  */ s16 numSegments; // trail segment count for pSegments
+    /* 0x6  */ s16 numTriangles; // count of pTriangles
     /* 0x8  */ s16 numPoints; // point count of the block pPoints[0] starts
-    /* 0xA  */ s16 numSections; // section count for pSections
-    /* 0xC  */ u8 red0; // the two colours of the trail's top and bottom row
+    /* 0xA  */ s16 numSpheres; // count of pSpheres
+    /* 0xC  */ u8 red0; // the colours of its front and back
     /* 0xD  */ u8 green0;
     /* 0xE  */ u8 blue0;
     /* 0xF  */ u8 red1;
@@ -146,22 +141,22 @@ typedef struct {
     /* 0x11 */ u8 blue1;
     /* 0x12 */ u16 pad12;
     /* 0x14 */ SVECTOR *pVectors;
-    /* 0x18 */ Misc23PartEntry *pSections;
-    /* 0x1C */ Misc23TrailPoint **pPoints; // one run of points per vector
-    /* 0x20 */ Misc23TrailSegment *pSegments;
-} Misc23Block; // Size: 0x24
+    /* 0x18 */ BattleClothSphere *pSpheres;
+    /* 0x1C */ BattleClothPoint **pPoints; // one run of points per vector
+    /* 0x20 */ BattleClothTriangle *pTriangles;
+} BattleCloth; // Size: 0x24
 
 // 0xE-byte node of the tree rooted at g_BattleTriangles, indexed by g_BattleTriangleCount.
 typedef struct {
     /* 0x0 */ s16 vertexIndex0; // the triangle's three vertices, indexes into g_BattleTriangleVertices
     /* 0x2 */ s16 vertexIndex1;
     /* 0x4 */ s16 vertexIndex2;
-    /* 0x6 */ s16 childIndex0; // the three child nodes, searched in this order
-    /* 0x8 */ s16 childIndex1;
-    /* 0xA */ s16 childIndex2;
+    /* 0x6 */ s16 neighborIndex0; // the triangles across its three edges, searched in this order; negative = none
+    /* 0x8 */ s16 neighborIndex1;
+    /* 0xA */ s16 neighborIndex2;
     /* 0xC */ u8 unkC;
-    /* 0xD */ u8 visitStamp; // set to g_BattleTriangleVisitStamp once the node was tested
-} Misc23TreeEntry; // Size: 0xE
+    /* 0xD */ u8 visitStamp; // set to g_BattleTriangleVisitStamp once the triangle was tested
+} BattleTriangle; // Size: 0xE
 
 // The streamed stage record g_BattleStageData points at. misc29.c declares the
 // same record as BattleStageData and owns the two SVEC origins at 0x47C/0x482.
@@ -241,7 +236,7 @@ s32 BattleFindGroundTriangle(s32 pPoint, s32 startIndex, s32 depth) {
     }
     g_BattleTriangleVisitStamp = 1;
     for (i = 0; i < g_BattleTriangleCount; i++) {
-        ((Misc23TreeEntry *)(i * 14 + g_BattleTriangles))->visitStamp = 0;
+        ((BattleTriangle *)(i * 14 + g_BattleTriangles))->visitStamp = 0;
     }
     return result;
 }
@@ -307,11 +302,11 @@ s32 BattleSearchTriangleNeighbors(s32 pPoint, s32 index, s32 depth) {
     if (index < 0) {
         return -1;
     }
-    if (((Misc23TreeEntry *)(index * 14 + g_BattleTriangles))->visitStamp != g_BattleTriangleVisitStamp) {
-        ((Misc23TreeEntry *)(index * 14 + g_BattleTriangles))->visitStamp = g_BattleTriangleVisitStamp;
-        result = BattleTestPointInTriangle((void *)(((Misc23TreeEntry *)(index * 14 + g_BattleTriangles))->vertexIndex0 * 8 + g_BattleTriangleVertices),
-                               (void *)(((Misc23TreeEntry *)(index * 14 + g_BattleTriangles))->vertexIndex1 * 8 + g_BattleTriangleVertices),
-                               (void *)(((Misc23TreeEntry *)(index * 14 + g_BattleTriangles))->vertexIndex2 * 8 + g_BattleTriangleVertices), pPoint);
+    if (((BattleTriangle *)(index * 14 + g_BattleTriangles))->visitStamp != g_BattleTriangleVisitStamp) {
+        ((BattleTriangle *)(index * 14 + g_BattleTriangles))->visitStamp = g_BattleTriangleVisitStamp;
+        result = BattleTestPointInTriangle((void *)(((BattleTriangle *)(index * 14 + g_BattleTriangles))->vertexIndex0 * 8 + g_BattleTriangleVertices),
+                               (void *)(((BattleTriangle *)(index * 14 + g_BattleTriangles))->vertexIndex1 * 8 + g_BattleTriangleVertices),
+                               (void *)(((BattleTriangle *)(index * 14 + g_BattleTriangles))->vertexIndex2 * 8 + g_BattleTriangleVertices), pPoint);
         if (result == -1) {
             return index;
         }
@@ -319,15 +314,15 @@ s32 BattleSearchTriangleNeighbors(s32 pPoint, s32 index, s32 depth) {
     if (depth <= 0) {
         return -1;
     }
-    result = BattleSearchTriangleNeighbors(pPoint, ((Misc23TreeEntry *)(index * 14 + g_BattleTriangles))->childIndex0, depth - 1);
+    result = BattleSearchTriangleNeighbors(pPoint, ((BattleTriangle *)(index * 14 + g_BattleTriangles))->neighborIndex0, depth - 1);
     if (result >= 0) {
         return result;
     }
-    secondResult = BattleSearchTriangleNeighbors(pPoint, ((Misc23TreeEntry *)(index * 14 + g_BattleTriangles))->childIndex1, depth - 1);
+    secondResult = BattleSearchTriangleNeighbors(pPoint, ((BattleTriangle *)(index * 14 + g_BattleTriangles))->neighborIndex1, depth - 1);
     if (secondResult >= 0) {
         return secondResult;
     }
-    thirdResult = BattleSearchTriangleNeighbors(pPoint, ((Misc23TreeEntry *)(index * 14 + g_BattleTriangles))->childIndex2, depth - 1);
+    thirdResult = BattleSearchTriangleNeighbors(pPoint, ((BattleTriangle *)(index * 14 + g_BattleTriangles))->neighborIndex2, depth - 1);
     if (thirdResult < 0) {
         thirdResult = -1;
     }
@@ -684,15 +679,15 @@ void BattleFreeColorTint(void) {
 }
 // Builds one hanging strip: its points from the resource, two textured triangles per cell between
 // neighbouring point columns, and the spheres it is kept out of. Twin of lib_gear func_801E1A14.
-void BattleInitializeCloth(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s16 texX, s16 texY, s16 texZ,
-                   s32 numSections, s16 tileX, s16 tileY, s16 uSpan, s16 vSpan, s16 clutX, s16 clutY, u8 red0,
+void BattleInitializeCloth(BattleCloth *pEntry, u16 *pCur, s32 rowBase, s32 scale, s16 texX, s16 texY, s16 texZ,
+                   s32 numSpheres, s16 tileX, s16 tileY, s16 uSpan, s16 vSpan, s16 clutX, s16 clutY, u8 red0,
                    u8 green0, u8 blue0, u8 red1, u8 green1, u8 blue1) {
     SVECTOR *pVector;
-    Misc23TrailPoint** pPoints;
-    Misc23TrailPoint *pPointData;
-    Misc23TrailPoint *pPoint;
-    Misc23TrailSegment *pSeg;
-    Misc23PartEntry *pSection;
+    BattleClothPoint** pPoints;
+    BattleClothPoint *pPointData;
+    BattleClothPoint *pPoint;
+    BattleClothTriangle *pTriangle;
+    BattleClothSphere *pSphere;
     u16 *pCount;
     u16 *pData;
     u8 *pIndex;
@@ -712,7 +707,7 @@ void BattleInitializeCloth(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scal
     s32 k;
 
     pEntry->numVectors = *pCur++;
-    pEntry->numSegments = *pCur++ << 1;
+    pEntry->numTriangles = *pCur++ << 1;
     HeapChangeCurrentUser(HEAP_USER_MASA, NULL);
 
     pVector = HeapAlloc(pEntry->numVectors * sizeof(SVECTOR), 0);
@@ -730,7 +725,7 @@ void BattleInitializeCloth(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scal
 
     numExtra = pCur[pEntry->numVectors];
     pEntry->numPoints = numExtra + pEntry->numVectors;
-    pPoints = HeapAlloc(pEntry->numVectors * sizeof(Misc23TrailPoint *), 0);
+    pPoints = HeapAlloc(pEntry->numVectors * sizeof(BattleClothPoint *), 0);
     if (pPoints == NULL) {
         pEntry->pVectors = NULL;
         HeapFree(NULL);
@@ -741,7 +736,7 @@ void BattleInitializeCloth(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scal
     pCount = pCur;
     pData = pCount + pEntry->numVectors + 1;
     pIndex = (u8 *)(pData + numExtra);
-    pPoint = HeapAlloc((numExtra + pEntry->numVectors) * sizeof(Misc23TrailPoint), 0);
+    pPoint = HeapAlloc((numExtra + pEntry->numVectors) * sizeof(BattleClothPoint), 0);
     if (pPoint == NULL) {
         pEntry->pVectors = NULL;
         HeapFree(NULL);
@@ -754,15 +749,15 @@ void BattleInitializeCloth(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scal
     for (i = 0; i < pEntry->numVectors; i++) {
         *pPoints = pPoint;
         for (j = 0; j < *pCount; j++) {
-            pPoint->segmentLength = *pData++ * scale / 4096;
-            pPoint->yPull = *pIndex++ + rowBase;
+            pPoint->linkLength = *pData++ * scale / 4096;
+            pPoint->gravity = *pIndex++ + rowBase;
             pPoint->x = pVector->vx;
             pPoint->y = pVector->vy;
             pPoint->z = pVector->vz;
             pPoint++;
         }
-        pPoint->segmentLength = 0;
-        pPoint->yPull = 0;
+        pPoint->linkLength = 0;
+        pPoint->gravity = 0;
         pPoint->x = pVector->vx;
         pPoint->y = pVector->vy;
         pPoint->z = pVector->vz;
@@ -773,15 +768,15 @@ void BattleInitializeCloth(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scal
     }
 
     pCount = pCur;
-    pSeg = HeapAlloc(pEntry->numSegments * sizeof(Misc23TrailSegment), 0);
-    if (pSeg == NULL) {
+    pTriangle = HeapAlloc(pEntry->numTriangles * sizeof(BattleClothTriangle), 0);
+    if (pTriangle == NULL) {
         pEntry->pVectors = NULL;
         HeapFree(NULL);
         HeapFree(pEntry->pPoints);
         HeapFree(pPointData);
         return;
     }
-    pEntry->pSegments = pSeg;
+    pEntry->pTriangles = pTriangle;
 
     pageX = tileX / 64 * 64;
     pageY = tileY / 256 * 256;
@@ -795,28 +790,28 @@ void BattleInitializeCloth(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scal
         numRows = pCount[0] < pCount[1] ? pCount[0] : pCount[1];
         rowStep = vSpan / numRows;
         for (j = 0; j < numRows; j++) {
-            pSeg->pointIndex0 = row + j;
-            pSeg->pointIndex1 = row + j + *pCount + 1;
-            pSeg->pointIndex2 = row + j + 1;
+            pTriangle->pointIndex0 = row + j;
+            pTriangle->pointIndex1 = row + j + *pCount + 1;
+            pTriangle->pointIndex2 = row + j + 1;
             for (k = 0; k < 2; k++) {
-                SetPolyGT3(&pSeg->polys[k]);
-                pSeg->polys[k].tpage = tpage;
-                pSeg->polys[k].clut = clut;
-                setUV3(&pSeg->polys[k], texU + uStep * i, texV + rowStep * j, texU + uStep * (i + 1), texV + rowStep * j, texU + uStep * i,
+                SetPolyGT3(&pTriangle->polys[k]);
+                pTriangle->polys[k].tpage = tpage;
+                pTriangle->polys[k].clut = clut;
+                setUV3(&pTriangle->polys[k], texU + uStep * i, texV + rowStep * j, texU + uStep * (i + 1), texV + rowStep * j, texU + uStep * i,
                        texV + rowStep * (j + 1));
             }
-            pSeg++;
-            pSeg->pointIndex0 = row + j + *pCount + 1;
-            pSeg->pointIndex1 = row + j + *pCount + 2;
-            pSeg->pointIndex2 = row + j + 1;
+            pTriangle++;
+            pTriangle->pointIndex0 = row + j + *pCount + 1;
+            pTriangle->pointIndex1 = row + j + *pCount + 2;
+            pTriangle->pointIndex2 = row + j + 1;
             for (k = 0; k < 2; k++) {
-                SetPolyGT3(&pSeg->polys[k]);
-                pSeg->polys[k].tpage = tpage;
-                pSeg->polys[k].clut = clut;
-                setUV3(&pSeg->polys[k], texU + uStep * (i + 1), texV + rowStep * j, texU + uStep * (i + 1), texV + rowStep * (j + 1), texU + uStep * i,
+                SetPolyGT3(&pTriangle->polys[k]);
+                pTriangle->polys[k].tpage = tpage;
+                pTriangle->polys[k].clut = clut;
+                setUV3(&pTriangle->polys[k], texU + uStep * (i + 1), texV + rowStep * j, texU + uStep * (i + 1), texV + rowStep * (j + 1), texU + uStep * i,
                        texV + rowStep * (j + 1));
             }
-            pSeg++;
+            pTriangle++;
         }
         row += *pCount + 1;
         pCount++;
@@ -828,26 +823,26 @@ void BattleInitializeCloth(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scal
     pEntry->red1 = red1;
     pEntry->green1 = green1;
     pEntry->blue1 = blue1;
-    pEntry->numSections = numSections;
-    if ((s16)numSections > 0) {
-        pSection = HeapAlloc((s16)numSections * sizeof(Misc23PartEntry), 0);
-        if (pSection == NULL) {
-            pEntry->numSections = 0;
+    pEntry->numSpheres = numSpheres;
+    if ((s16)numSpheres > 0) {
+        pSphere = HeapAlloc((s16)numSpheres * sizeof(BattleClothSphere), 0);
+        if (pSphere == NULL) {
+            pEntry->numSpheres = 0;
         }
-        pEntry->pSections = pSection;
-        for (i = 0; i < pEntry->numSections; i++) {
-            pSection->sourceX = 0;
-            pSection->sourceY = 0;
-            pSection->sourceZ = 0;
-            pSection->jointIndex = 0;
-            pSection->x = 0;
-            pSection->y = 0;
-            pSection->z = 0;
-            pSection->radius = 0;
-            pSection++;
+        pEntry->pSpheres = pSphere;
+        for (i = 0; i < pEntry->numSpheres; i++) {
+            pSphere->sourceX = 0;
+            pSphere->sourceY = 0;
+            pSphere->sourceZ = 0;
+            pSphere->jointIndex = 0;
+            pSphere->x = 0;
+            pSphere->y = 0;
+            pSphere->z = 0;
+            pSphere->radius = 0;
+            pSphere++;
         }
     } else {
-        pEntry->pSections = NULL;
+        pEntry->pSpheres = NULL;
     }
 }
 
@@ -862,7 +857,7 @@ void BattleInitializeCloth(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scal
 
 // Swings the trail points of one model list entry, keeps them out of its spheres,
 // then lights and draws the triangles between them.
-void BattleUpdateAndDrawCloth(Misc23Block *pEntry, SVECTOR *pVec, MATRIX *pMatrix, u_long *pOt, s32 bufferIndex, s32 scale,
+void BattleUpdateAndDrawCloth(BattleCloth *pEntry, SVECTOR *pVec, MATRIX *pMatrix, u_long *pOt, s32 bufferIndex, s32 scale,
                    s16 groundY) {
     VECTOR delta;
     SVECTOR normal;
@@ -874,9 +869,9 @@ void BattleUpdateAndDrawCloth(Misc23Block *pEntry, SVECTOR *pVec, MATRIX *pMatri
     s32 flag;
     s32 opz;
     s32 otz;
-    Misc23TrailPoint *pPoint;
-    Misc23TrailSegment *pSeg;
-    Misc23PartEntry *pSection;
+    BattleClothPoint *pPoint;
+    BattleClothTriangle *pTriangle;
+    BattleClothSphere *pSphere;
     s32 i;
     s32 len;
     s16 radius;
@@ -884,11 +879,11 @@ void BattleUpdateAndDrawCloth(Misc23Block *pEntry, SVECTOR *pVec, MATRIX *pMatri
     if (pEntry->pVectors == NULL) {
         return;
     }
-    color.cd = pEntry->pSegments->polys[0].code;
+    color.cd = pEntry->pTriangles->polys[0].code;
     for (i = 0; i < pEntry->numVectors; i++) {
-        for (pPoint = pEntry->pPoints[i]; pPoint->segmentLength != 0; pPoint++) {
+        for (pPoint = pEntry->pPoints[i]; pPoint->linkLength != 0; pPoint++) {
             delta.vx = pPoint[1].x - pPoint->x + pVec->vx;
-            delta.vy = pPoint[1].y - pPoint->y + pVec->vy + pPoint->yPull;
+            delta.vy = pPoint[1].y - pPoint->y + pVec->vy + pPoint->gravity;
             delta.vz = pPoint[1].z - pPoint->z + pVec->vz;
             len = SquareRoot0(delta.vx * delta.vx + delta.vy * delta.vy + delta.vz * delta.vz);
             if (len != 0) {
@@ -900,27 +895,27 @@ void BattleUpdateAndDrawCloth(Misc23Block *pEntry, SVECTOR *pVec, MATRIX *pMatri
                 delta.vy = 0;
                 delta.vz = 0;
             }
-            pPoint[1].x = pPoint->x + pPoint->segmentLength * delta.vx * scale / 0x100000;
-            pPoint[1].y = pPoint->y + pPoint->segmentLength * delta.vy * scale / 0x100000;
-            pPoint[1].z = pPoint->z + pPoint->segmentLength * delta.vz * scale / 0x100000;
+            pPoint[1].x = pPoint->x + pPoint->linkLength * delta.vx * scale / 0x100000;
+            pPoint[1].y = pPoint->y + pPoint->linkLength * delta.vy * scale / 0x100000;
+            pPoint[1].z = pPoint->z + pPoint->linkLength * delta.vz * scale / 0x100000;
             if (groundY < pPoint[1].y) {
                 pPoint[1].y = groundY;
             }
-            for (flag = 0, pSection = pEntry->pSections; flag < pEntry->numSections; flag++, pSection++) {
-                delta.vx = pPoint[1].x - pSection->x;
-                delta.vy = pPoint[1].y - pSection->y;
-                delta.vz = pPoint[1].z - pSection->z;
+            for (flag = 0, pSphere = pEntry->pSpheres; flag < pEntry->numSpheres; flag++, pSphere++) {
+                delta.vx = pPoint[1].x - pSphere->x;
+                delta.vy = pPoint[1].y - pSphere->y;
+                delta.vz = pPoint[1].z - pSphere->z;
                 len = SquareRoot0(delta.vx * delta.vx + delta.vy * delta.vy + delta.vz * delta.vz);
-                radius = pSection->radius * scale / 4096;
+                radius = pSphere->radius * scale / 4096;
                 if (len < radius) {
                     if (len != 0) {
-                        delta.vx = pSection->x + radius * delta.vx / len;
-                        delta.vy = pSection->y + radius * delta.vy / len;
-                        delta.vz = pSection->z + radius * delta.vz / len;
+                        delta.vx = pSphere->x + radius * delta.vx / len;
+                        delta.vy = pSphere->y + radius * delta.vy / len;
+                        delta.vz = pSphere->z + radius * delta.vz / len;
                     } else {
-                        delta.vx = pSection->x;
-                        delta.vy = pSection->y;
-                        delta.vz = pSection->z;
+                        delta.vx = pSphere->x;
+                        delta.vy = pSphere->y;
+                        delta.vz = pSphere->z;
                     }
                     delta.vx -= pPoint->x;
                     delta.vy -= pPoint->y;
@@ -935,9 +930,9 @@ void BattleUpdateAndDrawCloth(Misc23Block *pEntry, SVECTOR *pVec, MATRIX *pMatri
                         delta.vy = 0;
                         delta.vz = 0;
                     }
-                    pPoint[1].x = pPoint->x + pPoint->segmentLength * delta.vx * scale / 0x100000;
-                    pPoint[1].y = pPoint->y + pPoint->segmentLength * delta.vy * scale / 0x100000;
-                    pPoint[1].z = pPoint->z + pPoint->segmentLength * delta.vz * scale / 0x100000;
+                    pPoint[1].x = pPoint->x + pPoint->linkLength * delta.vx * scale / 0x100000;
+                    pPoint[1].y = pPoint->y + pPoint->linkLength * delta.vy * scale / 0x100000;
+                    pPoint[1].z = pPoint->z + pPoint->linkLength * delta.vz * scale / 0x100000;
                 }
             }
         }
@@ -951,15 +946,15 @@ void BattleUpdateAndDrawCloth(Misc23Block *pEntry, SVECTOR *pVec, MATRIX *pMatri
         pPoint->nz = 0;
     }
 
-    pSeg = pEntry->pSegments;
+    pTriangle = pEntry->pTriangles;
     pPoint = pEntry->pPoints[0];
-    for (i = 0; i < pEntry->numSegments; i++, pSeg++) {
-        edgeOrNormal.vx = pPoint[pSeg->pointIndex0].x - pPoint[pSeg->pointIndex1].x;
-        edgeOrNormal.vy = pPoint[pSeg->pointIndex0].y - pPoint[pSeg->pointIndex1].y;
-        edgeOrNormal.vz = pPoint[pSeg->pointIndex0].z - pPoint[pSeg->pointIndex1].z;
-        edge.vx = pPoint[pSeg->pointIndex0].x - pPoint[pSeg->pointIndex2].x;
-        edge.vy = pPoint[pSeg->pointIndex0].y - pPoint[pSeg->pointIndex2].y;
-        edge.vz = pPoint[pSeg->pointIndex0].z - pPoint[pSeg->pointIndex2].z;
+    for (i = 0; i < pEntry->numTriangles; i++, pTriangle++) {
+        edgeOrNormal.vx = pPoint[pTriangle->pointIndex0].x - pPoint[pTriangle->pointIndex1].x;
+        edgeOrNormal.vy = pPoint[pTriangle->pointIndex0].y - pPoint[pTriangle->pointIndex1].y;
+        edgeOrNormal.vz = pPoint[pTriangle->pointIndex0].z - pPoint[pTriangle->pointIndex1].z;
+        edge.vx = pPoint[pTriangle->pointIndex0].x - pPoint[pTriangle->pointIndex2].x;
+        edge.vy = pPoint[pTriangle->pointIndex0].y - pPoint[pTriangle->pointIndex2].y;
+        edge.vz = pPoint[pTriangle->pointIndex0].z - pPoint[pTriangle->pointIndex2].z;
         gte_ldopv1_gpr(&edgeOrNormal);
         gte_ldopv2(&edge);
         gte_nop();
@@ -970,18 +965,18 @@ void BattleUpdateAndDrawCloth(Misc23Block *pEntry, SVECTOR *pVec, MATRIX *pMatri
         cross.vy /= 8;
         cross.vz /= 8;
         VectorNormal(&cross, &edgeOrNormal);
-        pPoint[pSeg->pointIndex0].nx += edgeOrNormal.vx;
-        pPoint[pSeg->pointIndex0].ny += edgeOrNormal.vy;
-        pPoint[pSeg->pointIndex0].nz += edgeOrNormal.vz;
-        pPoint[pSeg->pointIndex0].numNormals++;
-        pPoint[pSeg->pointIndex1].nx += edgeOrNormal.vx;
-        pPoint[pSeg->pointIndex1].ny += edgeOrNormal.vy;
-        pPoint[pSeg->pointIndex1].nz += edgeOrNormal.vz;
-        pPoint[pSeg->pointIndex1].numNormals++;
-        pPoint[pSeg->pointIndex2].nx += edgeOrNormal.vx;
-        pPoint[pSeg->pointIndex2].ny += edgeOrNormal.vy;
-        pPoint[pSeg->pointIndex2].nz += edgeOrNormal.vz;
-        pPoint[pSeg->pointIndex2].numNormals++;
+        pPoint[pTriangle->pointIndex0].nx += edgeOrNormal.vx;
+        pPoint[pTriangle->pointIndex0].ny += edgeOrNormal.vy;
+        pPoint[pTriangle->pointIndex0].nz += edgeOrNormal.vz;
+        pPoint[pTriangle->pointIndex0].numNormals++;
+        pPoint[pTriangle->pointIndex1].nx += edgeOrNormal.vx;
+        pPoint[pTriangle->pointIndex1].ny += edgeOrNormal.vy;
+        pPoint[pTriangle->pointIndex1].nz += edgeOrNormal.vz;
+        pPoint[pTriangle->pointIndex1].numNormals++;
+        pPoint[pTriangle->pointIndex2].nx += edgeOrNormal.vx;
+        pPoint[pTriangle->pointIndex2].ny += edgeOrNormal.vy;
+        pPoint[pTriangle->pointIndex2].nz += edgeOrNormal.vz;
+        pPoint[pTriangle->pointIndex2].numNormals++;
     }
 
     pPoint = pEntry->pPoints[0];
@@ -993,18 +988,18 @@ void BattleUpdateAndDrawCloth(Misc23Block *pEntry, SVECTOR *pVec, MATRIX *pMatri
 
     SetRotMatrix(pMatrix);
     SetTransMatrix(pMatrix);
-    pSeg = pEntry->pSegments;
+    pTriangle = pEntry->pTriangles;
     pPoint = pEntry->pPoints[0];
-    for (i = 0; i < pEntry->numSegments; i++) {
-        gte_ldv3((SVECTOR *)&pPoint[pSeg->pointIndex0].x, (SVECTOR *)&pPoint[pSeg->pointIndex1].x,
-                 (SVECTOR *)&pPoint[pSeg->pointIndex2].x);
+    for (i = 0; i < pEntry->numTriangles; i++) {
+        gte_ldv3((SVECTOR *)&pPoint[pTriangle->pointIndex0].x, (SVECTOR *)&pPoint[pTriangle->pointIndex1].x,
+                 (SVECTOR *)&pPoint[pTriangle->pointIndex2].x);
         gte_rtpt();
         flag = 0;
         gte_stflg(&flag);
         if (!(flag & 0x40000)) {
             gte_nclip();
             gte_stopz(&opz);
-            gte_stsxy3(&pSeg->polys[bufferIndex].x0, &pSeg->polys[bufferIndex].x1, &pSeg->polys[bufferIndex].x2);
+            gte_stsxy3(&pTriangle->polys[bufferIndex].x0, &pTriangle->polys[bufferIndex].x1, &pTriangle->polys[bufferIndex].x2);
             gte_nop();
             gte_nop();
             gte_avsz3_b();
@@ -1014,66 +1009,66 @@ void BattleUpdateAndDrawCloth(Misc23Block *pEntry, SVECTOR *pVec, MATRIX *pMatri
                 color.r = pEntry->red0;
                 color.g = pEntry->green0;
                 color.b = pEntry->blue0;
-                normal.vx = pPoint[pSeg->pointIndex0].nx;
-                normal.vy = pPoint[pSeg->pointIndex0].ny;
-                normal.vz = pPoint[pSeg->pointIndex0].nz;
+                normal.vx = pPoint[pTriangle->pointIndex0].nx;
+                normal.vy = pPoint[pTriangle->pointIndex0].ny;
+                normal.vz = pPoint[pTriangle->pointIndex0].nz;
             } else {
                 color.r = pEntry->red1;
                 color.g = pEntry->green1;
                 color.b = pEntry->blue1;
-                normal.vx = -pPoint[pSeg->pointIndex0].nx;
-                normal.vy = -pPoint[pSeg->pointIndex0].ny;
-                normal.vz = -pPoint[pSeg->pointIndex0].nz;
+                normal.vx = -pPoint[pTriangle->pointIndex0].nx;
+                normal.vy = -pPoint[pTriangle->pointIndex0].ny;
+                normal.vz = -pPoint[pTriangle->pointIndex0].nz;
             }
             gte_ldv0(&normal);
             gte_ldrgb(&color);
             gte_nop();
             gte_nop();
             gte_nccs_b();
-            gte_strgb(&pSeg->polys[bufferIndex].r0);
+            gte_strgb(&pTriangle->polys[bufferIndex].r0);
             if (opz < 0) {
-                normal.vx = pPoint[pSeg->pointIndex1].nx;
-                normal.vy = pPoint[pSeg->pointIndex1].ny;
-                normal.vz = pPoint[pSeg->pointIndex1].nz;
+                normal.vx = pPoint[pTriangle->pointIndex1].nx;
+                normal.vy = pPoint[pTriangle->pointIndex1].ny;
+                normal.vz = pPoint[pTriangle->pointIndex1].nz;
             } else {
-                normal.vx = -pPoint[pSeg->pointIndex1].nx;
-                normal.vy = -pPoint[pSeg->pointIndex1].ny;
-                normal.vz = -pPoint[pSeg->pointIndex1].nz;
+                normal.vx = -pPoint[pTriangle->pointIndex1].nx;
+                normal.vy = -pPoint[pTriangle->pointIndex1].ny;
+                normal.vz = -pPoint[pTriangle->pointIndex1].nz;
             }
             gte_ldv0(&normal);
             gte_nop();
             gte_nop();
             gte_nccs_b();
-            gte_strgb(&pSeg->polys[bufferIndex].r1);
+            gte_strgb(&pTriangle->polys[bufferIndex].r1);
             if (opz < 0) {
-                normal.vx = pPoint[pSeg->pointIndex2].nx;
-                normal.vy = pPoint[pSeg->pointIndex2].ny;
-                normal.vz = pPoint[pSeg->pointIndex2].nz;
+                normal.vx = pPoint[pTriangle->pointIndex2].nx;
+                normal.vy = pPoint[pTriangle->pointIndex2].ny;
+                normal.vz = pPoint[pTriangle->pointIndex2].nz;
             } else {
-                normal.vx = -pPoint[pSeg->pointIndex2].nx;
-                normal.vy = -pPoint[pSeg->pointIndex2].ny;
-                normal.vz = -pPoint[pSeg->pointIndex2].nz;
+                normal.vx = -pPoint[pTriangle->pointIndex2].nx;
+                normal.vy = -pPoint[pTriangle->pointIndex2].ny;
+                normal.vz = -pPoint[pTriangle->pointIndex2].nz;
             }
             gte_ldv0(&normal);
             gte_nop();
             gte_nop();
             gte_nccs_b();
-            gte_strgb(&pSeg->polys[bufferIndex].r2);
-            addPrim(&pOt[otz], &pSeg->polys[bufferIndex]);
-            pSeg++;
+            gte_strgb(&pTriangle->polys[bufferIndex].r2);
+            addPrim(&pOt[otz], &pTriangle->polys[bufferIndex]);
+            pTriangle++;
         }
     }
 }
 
-void BattleFreeCloth(Misc23Block *pBlock) {
+void BattleFreeCloth(BattleCloth *pBlock) {
     if (pBlock->pVectors != NULL) {
         HeapFree(pBlock->pVectors);
         // the point block is reached through the first run pointer into it
         HeapFree(pBlock->pPoints[0]);
         HeapFree(pBlock->pPoints);
-        HeapFree(pBlock->pSegments);
-        if (pBlock->pSections != NULL) {
-            HeapFree(pBlock->pSections);
+        HeapFree(pBlock->pTriangles);
+        if (pBlock->pSpheres != NULL) {
+            HeapFree(pBlock->pSpheres);
         }
         pBlock->pVectors = NULL;
     }
@@ -1119,19 +1114,19 @@ typedef struct {
     /* 0x0 */ u32 pointerCount;
     /* 0x4 */ void **ppParts; // [1] is the part block BattleInitActorScript takes, [2] its address
     /* 0x8 */ Temp8 *pSoundBank; // whose +8 SEDS entry becomes the actor's sound bank 1
-} Misc23PartBuffer;
+} BattleActorScriptFile;
 
 typedef struct {
     /* 0x0  */ u32 pointerCount;
     /* 0x4  */ u8 *pImage; // the model image func_8002DDE4 is given
     /* 0x8  */ u8 *pFile; // the model file the actor keeps its own copy of
     /* 0xC  */ u8 *pFileEnd; // its end, and the entries BattleCreateModelSkeleton walks
-    /* 0x10 */ void **ppBlocks; // [1] the model header, [2...] one block per model list entry
-} Misc23ModelBuffer;
+    /* 0x10 */ void **ppBlocks; // [1] the model header, [2...] one block per cloth
+} BattleModelFiles;
 
 // The model record a model buffer's ppBlocks[1] points at: the actor's size, the
 // command it starts with, how many of each sub-record it carries, and then the
-// variable-length part stream the model list entries are unpacked from.
+// variable-length stream the cloths are unpacked from.
 typedef struct {
     /* 0x00 */ u16 unk0;
     /* 0x02 */ u16 height;
@@ -1140,14 +1135,14 @@ typedef struct {
     /* 0x08 */ s16 scale; // scaled by the stage's modelScale to give the actor's scale
     /* 0x0A */ u8 command;
     /* 0x0C */ u16 flags; // copied into the actor's flags4A
-    /* 0x0E */ u8 numEntries;
+    /* 0x0E */ u8 numTrails;
     /* 0x0F */ u8 padF;
     /* 0x10 */ u8 numTextures;
     /* 0x11 */ u8 pad11;
-    /* 0x12 */ u8 numModelListEntries;
+    /* 0x12 */ u8 numCloths;
     /* 0x13 */ u8 pad13;
-    /* 0x14 */ u16 data[1]; // the part stream: one variable-length record per model list entry
-} Misc23ModelHeader;
+    /* 0x14 */ u16 data[1]; // the part stream: one variable-length record per cloth
+} BattleModelHeader;
 
 #define BATTLE_ACTOR_ARRAY_COUNT 32
 #define BATTLE_MODEL_SLOT_COUNT 20
@@ -1157,7 +1152,7 @@ extern u8 g_BattleSlotRecordFlags[];
 extern void ResolveArchiveEntryPointers(u32 *);
 extern void func_80030988(s16, s16, s32, s32);
 extern int func_8002DDE4(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
-extern void BattleInitializeCloth(Misc23Block *, u16 *, s32, s32, s16, s16, s16, s32, s16, s16, s16, s16, s16, s16, u8,
+extern void BattleInitializeCloth(BattleCloth *, u16 *, s32, s32, s16, s16, s16, s32, s16, s16, s16, s16, s16, s16, u8,
                           u8, u8, u8, u8, u8);
 extern void BattleInitActorScript(BattleActor *, u8 *, void *, void *);
 extern BattleModelPartList *BattleInitializeMesh(u8 *, BattleModelPartList *);
@@ -1169,7 +1164,7 @@ extern void SoundAddSedsEntry(void *);
 extern void BattleAllocActorTrails(BattleActor *);
 extern void BattleSnapActorToGround(BattleActor *);
 
-void BattleCreateActor(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23ModelBuffer *pModelBuffer, s16 textureX,
+void BattleCreateActor(s32 slot, u16 flags, BattleActorScriptFile *pPartBuffer, BattleModelFiles *pModelBuffer, s16 textureX,
                    s16 textureY, s16 clutX, s16 clutY, s16 *pSpawnPos) {
     BattleModelPartList *pPartList;
     BattleActor *pActor;
@@ -1179,7 +1174,7 @@ void BattleCreateActor(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc2
     void **ppBlocks;
     void **ppParts;
     Temp8 *pSoundBank;
-    Misc23Block *pBlocks;
+    BattleCloth *pBlocks;
     u16 *pData;
     u8 *pModelFile;
     s32 blockSize;
@@ -1222,11 +1217,11 @@ void BattleCreateActor(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc2
     pFileEnd = pModelBuffer->pFileEnd;
     g_BattleActors[slot] = pActor;
     blockSize = pFileEnd - pFile;
-    pActor->height = ((Misc23ModelHeader *)pData)->height;
-    pActor->width = ((Misc23ModelHeader *)pData)->width;
-    pActor->depth = ((Misc23ModelHeader *)pData)->depth;
-    pActor->commands[0] = ((Misc23ModelHeader *)pData)->command;
-    pActor->flags4A = ((Misc23ModelHeader *)pData)->flags;
+    pActor->height = ((BattleModelHeader *)pData)->height;
+    pActor->width = ((BattleModelHeader *)pData)->width;
+    pActor->depth = ((BattleModelHeader *)pData)->depth;
+    pActor->commands[0] = ((BattleModelHeader *)pData)->command;
+    pActor->flags4A = ((BattleModelHeader *)pData)->flags;
     if (pActor->flags4A & 0x200) {
         func_80030988(2, 2, 0x40, 0x40);
     }
@@ -1294,13 +1289,13 @@ void BattleCreateActor(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc2
         pActor->polys[i].v3 = 0xFE;
     }
     if ((flags & 0x40) == 0) {
-        pActor->scale = (((Misc23ModelHeader *)pData)->scale * g_BattleStageData->modelScale) >> 12;
+        pActor->scale = (((BattleModelHeader *)pData)->scale * g_BattleStageData->modelScale) >> 12;
     } else {
-        pActor->scale = ((Misc23ModelHeader *)pData)->scale;
+        pActor->scale = ((BattleModelHeader *)pData)->scale;
     }
-    pActor->numEntries = ((Misc23ModelHeader *)pData)->numEntries;
+    pActor->numTrails = ((BattleModelHeader *)pData)->numTrails;
     BattleAllocActorTrails(pActor);
-    pActor->numTextures = ((Misc23ModelHeader *)pData)->numTextures;
+    pActor->numTextures = ((BattleModelHeader *)pData)->numTextures;
     if (pActor->numTextures != 0) {
         pActor->pTextures = HeapAlloc(pActor->numTextures * sizeof(Temp8), 0);
         for (i = 0; i < pActor->numTextures; i++) {
@@ -1310,12 +1305,12 @@ void BattleCreateActor(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc2
             pActor->pTextures[i].pResultPixels = NULL;
         }
     }
-    pActor->numModelListEntries = ((Misc23ModelHeader *)pData)->numModelListEntries;
-    if (pActor->numModelListEntries != 0) {
-        pData = ((Misc23ModelHeader *)pData)->data;
-        pBlocks = HeapAlloc(pActor->numModelListEntries * sizeof(Misc23Block), 0);
-        pActor->pModelListEntries = (void *)pBlocks;
-        for (i = 0; i < pActor->numModelListEntries; i++, pBlocks++) {
+    pActor->numCloths = ((BattleModelHeader *)pData)->numCloths;
+    if (pActor->numCloths != 0) {
+        pData = ((BattleModelHeader *)pData)->data;
+        pBlocks = HeapAlloc(pActor->numCloths * sizeof(BattleCloth), 0);
+        pActor->pCloths = (void *)pBlocks;
+        for (i = 0; i < pActor->numCloths; i++, pBlocks++) {
             count = (s16)pData[0x11];
             pBlocks->spriteIndex = pData[0];
             pData++;
@@ -1326,16 +1321,16 @@ void BattleCreateActor(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc2
                           *(u8 *)pData);
             pData += 2;
             for (k = 0; k < count; k++) {
-                pBlocks->pSections[k].jointIndex = *pData++;
-                pBlocks->pSections[k].radius = *pData++;
-                pBlocks->pSections[k].sourceX = *pData++;
-                pBlocks->pSections[k].sourceY = *pData++;
-                pBlocks->pSections[k].sourceZ = *pData++;
+                pBlocks->pSpheres[k].jointIndex = *pData++;
+                pBlocks->pSpheres[k].radius = *pData++;
+                pBlocks->pSpheres[k].sourceX = *pData++;
+                pBlocks->pSpheres[k].sourceY = *pData++;
+                pBlocks->pSpheres[k].sourceZ = *pData++;
             }
         }
     }
     pActor->actorSlot = slot;
-    pActor->unk22 = 0;
+    pActor->isFromArchive = 0;
     if (g_BattleSlotRecordFlags[slot * BATTLE_ACTOR_SLOT_STRIDE] != 0) {
         if (slot < BATTLE_ACTOR_SLOT_COUNT) {
             pActor->doUpdate = 0;
@@ -1395,7 +1390,7 @@ typedef struct {
     /* 0x18 */ u16 fileIndex4;
     /* 0x1A */ u16 pad1A;
     /* 0x1C */ s32 pBuffer4;
-} Misc23ArchiveEntry; // Size: 0x20
+} BattleArchiveFileQueue; // Size: 0x20
 
 // The current archive position, saved around the index switch in
 // BattleLoadActorFiles. Retail's frame reserves 0x10 bytes for it; only the first two
@@ -1405,25 +1400,25 @@ typedef struct {
     /* 0x4 */ s32 remainder;
     /* 0x8 */ s32 unk8;
     /* 0xC */ s32 unkC;
-} Misc23ArchivePos; // Size: 0x10
+} BattleArchivePos; // Size: 0x10
 
-extern Misc23ArchiveEntry *g_BattleArchiveEntry;
+extern BattleArchiveFileQueue *g_BattleArchiveEntry;
 extern int ArchiveDecodeAlignedSize(unsigned int);
-extern void ArchiveStartStreamQueue(Misc23ArchiveEntry *, s32, s32);
+extern void ArchiveStartStreamQueue(BattleArchiveFileQueue *, s32, s32);
 extern u8 g_BattleSlotGearIds[];
 extern u8 g_BattleSlotFileCount[];
 extern u8 g_BattleGearFileCounts[];
 
-// Misc23ArchiveEntry seen as the zero-terminated file list it is filled as.
+// BattleArchiveFileQueue seen as the zero-terminated file list it is filled as.
 typedef struct {
     /* 0x0 */ u16 fileIndex;
     /* 0x2 */ u16 pad2;
     /* 0x4 */ void *pBuffer;
-} Misc23ArchiveFile; // Size: 0x8
+} BattleArchiveFile; // Size: 0x8
 
 void BattleLoadActorFiles(s32 slot) {
-    Misc23ArchiveFile *pFile;
-    Misc23ArchivePos pos;
+    BattleArchiveFile *pFile;
+    BattleArchivePos pos;
     s32 count;
     s32 textIndex;
     s32 fileIndex;
@@ -1440,7 +1435,7 @@ void BattleLoadActorFiles(s32 slot) {
         count = 0;
     }
     g_BattleArchiveEntry = HeapAlloc(0x20, 1);
-    pFile = (Misc23ArchiveFile *)g_BattleArchiveEntry;
+    pFile = (BattleArchiveFile *)g_BattleArchiveEntry;
     pTable--; // from the count byte of a two-byte row back to its first file index
     fileIndex = pTable[fileIndex] + 1;
     pFile->fileIndex = fileIndex;
@@ -1465,7 +1460,7 @@ void BattleLoadActorFiles(s32 slot) {
 
 
 void BattleLoadArchiveFilePair(s32 pairIndex) {
-    Misc23ArchiveEntry *pEntry;
+    BattleArchiveFileQueue *pEntry;
     s32 alignedIndex;
     s32 remainder;
     s32 entryIndex;
@@ -1489,23 +1484,23 @@ void BattleLoadArchiveFilePair(s32 pairIndex) {
     ArchiveSetIndex(alignedIndex, remainder);
 }
 
-// Payload reached through Misc23ArchiveEntry::pBuffer3: a count-prefixed list of
+// Payload reached through BattleArchiveFileQueue::pBuffer3: a count-prefixed list of
 // 16-bit entries plus the block bounded by pBlockStart..pBlockEnd.
 typedef struct {
     /* 0x0 */ s32 pointerCount; // relative pointers ResolveArchiveEntryPointers fixes up
     /* 0x4 */ u8 *pEntries; // s16 count, two unused bytes, then count 8-byte entries
     /* 0x8 */ u8 *pBlockStart;
     /* 0xC */ u8 *pBlockEnd; // pBlockEnd - pBlockStart is the block's size
-} Misc23ArchiveData;
+} BattleActorImageFile;
 
 extern void ResolveArchiveEntryPointers(u32 *);
 extern int func_8002DDE4(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
-extern void BattleCreateActor(s32, u16, Misc23PartBuffer *, Misc23ModelBuffer *, s16, s16, s16, s16, s16 *);
+extern void BattleCreateActor(s32, u16, BattleActorScriptFile *, BattleModelFiles *, s16, s16, s16, s16, s16 *);
 
 void BattleCreateActorFromArchive(s32 actorSlot, s16 textureX, s16 textureY, s16 clutX, s16 clutY) {
     s16 *pSrc;
     s32 i;
-    Misc23ArchiveData *pData;
+    BattleActorImageFile *pData;
     s16 count;
     u8 *pBuf;
     s32 size;
@@ -1515,8 +1510,8 @@ void BattleCreateActorFromArchive(s32 actorSlot, s16 textureX, s16 textureY, s16
 
     BattleCreateActor(actorSlot, 0, g_BattleArchiveEntry->pBuffer2, g_BattleArchiveEntry->pBuffer1, textureX, textureY, clutX, clutY, 0);
     g_BattleActors[actorSlot]->isBusy = 1;
-    g_BattleActors[actorSlot]->unk22 = 1;
-    pData = (Misc23ArchiveData *)g_BattleArchiveEntry->pBuffer3;
+    g_BattleActors[actorSlot]->isFromArchive = 1;
+    pData = (BattleActorImageFile *)g_BattleArchiveEntry->pBuffer3;
     if (pData != NULL) {
         ResolveArchiveEntryPointers((u32 *)pData);
         pSrc = (s16 *)pData->pEntries;
@@ -1741,8 +1736,8 @@ void BattleFreeActor(s32 actorSlot) {
             BattleFreeSpriteBlocksByTag(g_BattleBlockPool, (*ppSlot)->pSprites, 0xFF);
             HeapFree((*ppSlot)->pSprites);
         }
-        if (g_BattleActors[actorSlot]->numEntries != 0) {
-            HeapFree((void *)g_BattleActors[actorSlot]->pEntries);
+        if (g_BattleActors[actorSlot]->numTrails != 0) {
+            HeapFree((void *)g_BattleActors[actorSlot]->pTrails);
         }
         if (g_BattleActors[actorSlot]->numTextures != 0) {
             for (i = 0; i < g_BattleActors[actorSlot]->numTextures; i++) {
@@ -1750,11 +1745,11 @@ void BattleFreeActor(s32 actorSlot) {
             }
             HeapFree(g_BattleActors[actorSlot]->pTextures);
         }
-        if (g_BattleActors[actorSlot]->numModelListEntries != 0) {
-            for (i = 0; i < g_BattleActors[actorSlot]->numModelListEntries; i++) {
-                BattleFreeCloth((Misc23Block *)g_BattleActors[actorSlot]->pModelListEntries + i);
+        if (g_BattleActors[actorSlot]->numCloths != 0) {
+            for (i = 0; i < g_BattleActors[actorSlot]->numCloths; i++) {
+                BattleFreeCloth((BattleCloth *)g_BattleActors[actorSlot]->pCloths + i);
             }
-            HeapFree((void *)g_BattleActors[actorSlot]->pModelListEntries);
+            HeapFree((void *)g_BattleActors[actorSlot]->pCloths);
         }
         HeapFree(g_BattleActors[actorSlot]);
         g_BattleActors[actorSlot] = NULL;
