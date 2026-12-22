@@ -179,83 +179,12 @@ void MovieClearFrameBuffer(void) {
     DrawSync(0);
 }
 
-// func_80074BA4: parked at 96.91%, 1532 bytes, 383 insns against retail's 1528 / 382.
-// Retail instruction-for-instruction except for the items below; each was measured.
-//  1. The magic compare. Retail materialises 0x160 INSIDE each scan loop ('lhu
-//     v1,0(s1); ori v0,zero,0x160; bne v1,v0', the ori filling the load-delay slot);
-//     this body has one 'li' hoisted into a callee-saved register per loop preheader
-//     ('li s5,0x160', 'li s6,0x160') = +2 insns and a nop where retail's ori sits.
-//     MEASURED, and this is why the function cannot be spelled into a match: a 12-line
-//     probe (one loop, two calls, 'if (pHeader->magic == 0x160)') hoists the constant
-//     into a call-saved register under gcc 2.6.0, 2.7.2 AND 2.7.2-cdk
-//     (tools/scripts/cc1_probe.sh), as do the local-first, inverted if/else and
-//     inline-cast spellings. Retail's in-loop 'li' is a local-alloc/reload artifact:
-//     under its pressure the constant was rematerialised after each call instead of
-//     living in a saved register, so no source shape reaches it.
-//  2. The CD path's second found-check is missing retail's duplicated 'sltu' in the
-//     bne delay slot (retail's bne targets the fallback's 'beqz' with the compare
-//     computed in the slot; this body targets the reload block). That -1 insn and
-//     item 1's +2 are the whole +1 over retail: fixing 2 alone makes it +2.
-//  3. s6/s7 are swapped: retail has nBest in s6 and nSectorSize in s7, this build the
-//     other way round (declaration order does not move it).
-//  4. Retail's scan preheader loads nHeaderSkip before forming the buffer address, so
-//     reorg cannot fill the blez delay slot; this body forms the address first and it
-//     gets stolen (same size).
-// Also measured on this body, all worse or equal: the CD path reading the header
-// through inline casts of buffer, the way retail's sp-relative 'lhu v1,0x18(sp)' reads
-// do (92.68%, 377 insns - the casts drop five materialisations but rotate the whole
-// allocation); -O3 (96.91, identical); gcc 2.7.2 (94.65); gcc 2.7.2-cdk -G0 (90.57).
-// The preset is right.
-// The two MovieFileHeader edits this body needs are kept: unk4 split into u16
-// unk4/unk6 (retail reads 0x4 and 0x6 as lhu) and unk8 renamed frameIndex (compared
-// against the frame being sought); frameIndex is volatile because retail re-loads it
-// at every two-predecessor join (0x4D64, 0x4E30, 0x4FDC, 0x50A4) and a plain field
-// is CSE'd.
-// Re-verified by un-parking and re-measuring: still 96.91% / 1532 bytes / 383 insns
-// with the same 121 differing lines, and nBest/nSectorSize declared in either order
-// gives the same body. Item 1's mechanism is rematerialisation: retail keeps 0x160 in
-// a caller-saved register inside both loops, so its constant pseudo was spilled and
-// reload recomputed it per use; only register pressure reaches that, and this body's
-// saved set (s0-s7, fp) and its two spilled locals (nHeaderSize 0x1018, nHeaderSkip
-// 0x1020) are already identical to retail's. Item 3's extra 'addiu v0,sp,24' is the
-// same reorg artifact. Next lever: the permuter from this exact body, only if the lane
-// is reopened for that.
-// ALSO MEASURED (round 650): the goto spelling of both scan loops, i.e. no
-// NOTE_INSN_LOOP_BEG so loop.c hoists nothing - the one lever that targets item 1's
-// mechanism directly. 95.97% / 1512 bytes / 378 insns / 334 differing lines: it does
-// not rematerialise 0x160 in the loop, it drops the biv strength reduction in both
-// loops and rotates the whole allocation (the-goto-loop-that-kills-loopc-also-kills-
-// the-rotation in levers.md), so it is strictly worse and this body stays.
-// RE-MEASURED this round (lane 671): 96.91% / 1532 bytes / 383 insns, unchanged on the best body above; the switch spelling of the HDD magic test ('switch (pHeader->magic) { case 0x160: ... }') is BYTE-IDENTICAL to the 'if' (121 differing lines either way), so the hoist does not come from a one-case switch's block split.
-// ROUND 690 (park lane): un-parked this body and re-measured it: 96.91% / 1532 bytes /
-// 383 insns against retail's 1528 / 382, the same 121 differing lines - the note holds, and
-// lever.py on the residual returns a-loop-invariant-compare-constant-that-retail-materialises-
-// inside-the-loop-is-a-pressure-artifact, i.e. park, not a permuter job (four permuter runs on
-// this exact body are already recorded: NONE, base=40 best=40). One fact this lane adds, for
-// whoever reopens it: retail's CD path is NOT uniformly one spelling. It reads the header
-// sp-relatively wherever the address folded (lhu fp,0x1E(sp) for the frame size, lw v0,0x20(sp)
-// and lhu v0,0x1C(sp) in the FIRST found-check) and through s1 wherever a register already held
-// buffer (lw v0,0x8(s1) and lhu v0,0x4(s1) in the SECOND found-check and in the scan-loop guard;
-// s1 is set at 0x4F80 only to pass buffer as the call's a1). So the round-561 all-casts variant
-// (92.68) is not over-applying a source style - the sp-vs-s1 split inside one function is
-// CSE/allocation luck and cannot be spelled. Items 1 and 2 must close together: item 2 alone
-// (the duplicated sltu in the second found-check's delay slot) leaves the body +2 insns, since
-// it pays back exactly the one insn item 1's two hoisted li's add.
-// ROUND 734 (park lane, fifth redo): un-parked, re-measured live at 96.91% / 1532 bytes /
-// 383 insns against retail's 1528 / 382, same 121 differing lines. Two facts this lane adds.
-// (a) The steal is per-loop and lands in DIFFERENT registers: the HDD scan loop hoists
-// 'li $21,0x160' (s5) and the CD scan loop 'li $22,0x160' (s6) - both dead ranges of
-// nFileIndex / nSectorSize, so the constant costs no extra save. That means item 3's s6/s7
-// swap is DOWNSTREAM of item 1: the CD loop's constant allocno takes s6 and pushes nBest to
-// s7, so item 3 closes only together with item 1 and is not a separate axis to work.
-// (b) Item 1 is specific to the two scan loops: the CD path's two found-checks materialise
-// the same 0x160 in $2 ('li $2,0x160' immediately before the 'bne'), exactly as retail's
-// 'ori v0,zero,0x160' does, so the source spelling of the compare is NOT what differs - only
-// loop.c's decision to make the constant a movable differs. Together with round 650's goto
-// spelling (kills loop.c, 95.97% / 1512 / 378) that closes the loop.c axis from both sides.
-// A 'volatile u16 magic = 0x160' local does not help either: cse's qty_const substitutes a
-// known constant into every use (levers.md, round 681), and a volatile one becomes a real
-// 'lhu' where retail has 'ori'. PARKED.
+/* Parked at 96.91% (1532 bytes against retail's 1528). Retail loads 0x160 inside
+   both scan loops (lhu v1,0(s1); ori v0,0x160; bne); ours hoists it into a saved
+   register per loop (li s5 / li s6), which also swaps nBest and nSectorSize
+   (s6/s7). The CD path's second found-check also lacks retail's duplicated sltu in
+   the bne delay slot. No better: inline next-sector or magic-test helpers, an
+   else arm, a one-case switch, goto loops (95.97). gcc 2.7.2 is 94.65. */
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/movie/nonmatchings/main/misc2", func_80074BA4);
 #else
