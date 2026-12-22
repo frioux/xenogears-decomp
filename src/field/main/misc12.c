@@ -552,7 +552,6 @@ void func_8009E574(int, int);
 extern s32 g_FieldCurActorIndex;
 
 int FieldWalkPartyActorToPoint(int actorSlotId, int x, int z, int direction) {
-    FieldActor* pFieldActor;
     ActorData* pActor;
     SpriteData* pSpriteData;
     ActorData* pCurActor;
@@ -571,12 +570,11 @@ int FieldWalkPartyActorToPoint(int actorSlotId, int x, int z, int direction) {
     if (actorIndex == ACTOR_ID_INVALID) {
         return 0;
     }
-    pFieldActor = (FieldActor*)(actorIndex * sizeof(FieldActor) + (u32)g_FieldActors);
-    if (pFieldActor->status & ACTOR_STATUS_INVISIBLE) {
+    if (g_FieldActors[actorIndex].status & ACTOR_STATUS_INVISIBLE) {
         return 0;
     }
-    pSpriteData = pFieldActor->pSpriteData;
-    pActor = pFieldActor->pActorData;
+    pSpriteData = g_FieldActors[actorIndex].pSpriteData;
+    pActor = g_FieldActors[actorIndex].pActorData;
     if (pSpriteData->moveSpeed == 0) {
         pSpriteData->moveSpeed = 0x4000000 / pActor->moveSpeed;
     }

@@ -82,14 +82,6 @@ void FieldLZSSDecompress(void* _unused, void* pCompressed, void* pDecompressed) 
 }
 
 
-// FieldFree's render-context loop computes `i + 1` before the flush pair and
-// copies it into `i` after it: written as `i++` gcc coalesces the increment into
-// one `addiu` and reorg steals it into GfxFlushImageList's jal delay slot, where
-// the original has a `nop`.
-// g_FieldActorModelSlotCount is an unbounded-array extern on purpose (the address
-// is materialised once for the read and the store), and the actor loop indexes as
-// `i * sizeof(FieldActor) + base` because that is the spelling whose addu is
-// index-first, as the original's is.
 extern void* g_FieldArchiveQueueBuffer;
 extern void* g_FieldDialogs;
 
@@ -119,9 +111,7 @@ typedef struct {
 extern LineScrollTable g_FieldLineScrolls;
 
 void FieldFree(void) {
-    FieldActor* pActor;
     FieldActorModelData* pModelData;
-    u_short status;
     int i;
     int next;
 
@@ -142,11 +132,9 @@ void FieldFree(void) {
 
     for (i = 0; i < g_FieldNumActors; i++) {
         FieldFreeActorData(i);
-        pActor = (FieldActor*)(i * sizeof(FieldActor) + (int)g_FieldActors);
-        status = pActor->status;
-        if (!(status & 0x40)) {
-            pModelData = pActor->pModelData;
-            if (status & 0x2000) {
+        if (!(g_FieldActors[i].status & 0x40)) {
+            pModelData = g_FieldActors[i].pModelData;
+            if (g_FieldActors[i].status & 0x2000) {
                 ModelRestorePartVertices(pModelData->pScripts);
             }
             ModelPartFreeLightData(pModelData->pBounds);

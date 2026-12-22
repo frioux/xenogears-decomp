@@ -282,8 +282,6 @@ int FieldScriptVMRun(int maxInstructionCount) {
 }
 
 // Gives every actor a turn: its lowest-priority-number script slot runs until it yields.
-// volatile: retail loads pActorData again after the exit check, and gcc merges the two loads of a
-// plain pointer.
 extern s32 g_FieldMode;
 extern s32 g_FieldActiveActorCount;
 extern s32 g_FieldPlayerInputEnabled;
@@ -298,10 +296,6 @@ void FieldScriptRunActorRoutines(void) {
     int nMinPriority;
     u_short nInstructionPointer;
     ActorData* pActor;
-    ActorData* pArmActor;
-    volatile FieldActor* pFieldActor;
-    u_char bSlotLocked;
-    u_int nScriptFlags;
 
     if (g_FieldMode == 1) {
         nActorCount = 1;
@@ -312,12 +306,11 @@ void FieldScriptRunActorRoutines(void) {
     g_FieldTextBoxOpenCount = 0;
 
     for (i = 0; i < nActorCount; i++) {
-        pFieldActor = (volatile FieldActor*)(i * sizeof(FieldActor) + (s32)g_FieldActors);
-        if (!(pFieldActor->status & 0xF00)) {
+        if (!(g_FieldActors[i].status & 0xF00)) {
             continue;
         }
 
-        if (pFieldActor->pActorData->flags & ACTOR_SCRIPT_FLAG_EXCLUDE_ROUTINE) {
+        if (g_FieldActors[i].pActorData->flags & ACTOR_SCRIPT_FLAG_EXCLUDE_ROUTINE) {
             continue;
         }
 
@@ -325,19 +318,15 @@ void FieldScriptRunActorRoutines(void) {
             return;
         }
 
-        pActor = pFieldActor->pActorData;
-        nScriptFlags = pActor->scriptFlags.flags;
-        nScriptFlags &= ~0x1000000;
-        pActor->scriptFlags.flags = nScriptFlags;
-        bSlotLocked = g_FieldPartyMoveInProgress;
-
-        g_FieldScriptVMCurFieldActor = pFieldActor;
+        g_FieldScriptVMCurFieldActor = &g_FieldActors[i];
         g_FieldCurActorIndex = i;
-        g_FieldScriptVMCurActor = pActor;
+        g_FieldScriptVMCurActor = g_FieldScriptVMCurFieldActor->pActorData;
+        g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x1000000;
+
 
         // Pick the script slot with the lowest priority
         nMinPriority = ACTOR_SCRIPT_PRIORITY_NONE;
-        if (bSlotLocked != 0) {
+        if (g_FieldPartyMoveInProgress != 0) {
             for (j = 0; j < MAX_PARTY_MEMBERS; j++) {
                 if (g_FieldPartyActorSlots[j] != ACTOR_ID_INVALID && g_FieldPartyActorSlots[j] == i) {
                     goto next_actor;
@@ -354,10 +343,10 @@ void FieldScriptRunActorRoutines(void) {
 
         if (nMinPriority == ACTOR_SCRIPT_PRIORITY_NONE) {
             nInstructionPointer = FieldScriptGetBytecodeOffset(i, 1);
-            pArmActor = g_FieldScriptVMCurActor;
-            pArmActor->scripts[0].currentIP = nInstructionPointer;
-            pArmActor->curScriptIndex = 0;
-            pArmActor->scripts[0].flags_0x12 = 7;
+            pActor = g_FieldScriptVMCurActor;
+            pActor->scripts[0].currentIP = nInstructionPointer;
+            pActor->curScriptIndex = 0;
+            pActor->scripts[0].flags_0x12 = 7;
         }
 
         nInstructionPointer = g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].currentIP;
@@ -863,23 +852,17 @@ void FieldRestoreStateFromSaveBlock(void) {
     g_WorldMapSaveCursor += 0x800;
 }
 
-// g_FieldNumActors, declared as an array so that its address stays in a register
-extern s32 g_FieldNumActorsWords[] __asm__("g_FieldNumActors");
-
 // Pull back the field state func_800A3F4C pushed into the world map save block.
 void func_800A3C8C(void) {
     int i;
     int nDiff;
     u8* pData;
-    FieldActor* pFieldActor;
     ActorData* pActorData;
-    int* pNumActors;
 
-    pNumActors = g_FieldNumActorsWords;
     g_WorldMapSaveCursor = g_WorldMapSaveBlock;
-    *pNumActors = g_WorldMapSaveCursor[0];
+    g_FieldNumActors = g_WorldMapSaveCursor[0];
     g_WorldMapSaveCursor += 0x3C;
-    memcpy((u8*)pNumActors - 0xB8, g_WorldMapSaveCursor, 0x74);
+    memcpy((u8*)&g_Scene + 0xC4, g_WorldMapSaveCursor, 0x74);
     g_WorldMapSaveCursor += 0x920;
 
     nDiff = 0;
@@ -897,11 +880,13 @@ void func_800A3C8C(void) {
             *(u_short*)(pData + 0x20) = pActorData->animationOverride;
         }
 
-        pFieldActor = (FieldActor*)(i * sizeof(FieldActor) + (s32)g_FieldActors);
-        pData = (u8*)pFieldActor->pActorData;
-        if (!(((ActorData*)pData)->flags & 0x1000000) &&
-            (g_FieldSceneReloadFlags == 0 || !(((ActorData*)pData)->scriptFlags.flags & 0x600) || nDiff == 0)) {
-            SpriteRestoreAnimState(pFieldActor->pSpriteData, g_WorldMapSaveCursor);
+        if (!(g_FieldActors[i].pActorData->flags & 0x1000000)) {
+            if (g_FieldSceneReloadFlags == 0) {
+                SpriteRestoreAnimState(g_FieldActors[i].pSpriteData, g_WorldMapSaveCursor);
+            } else if (!(g_FieldActors[i].pActorData->scriptFlags.flags & 0x600) || nDiff == 0) {
+                // On a scene reload a party actor's sprite is only kept while nobody's ride changed
+                SpriteRestoreAnimState(g_FieldActors[i].pSpriteData, g_WorldMapSaveCursor);
+            }
         }
 
         g_WorldMapSaveCursor += 0x168;
