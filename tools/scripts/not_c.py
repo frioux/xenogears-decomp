@@ -10,7 +10,8 @@ what has been decompiled, so matching a function cannot change it. The planner
 both read it. Needs splat output in asm/, i.e. any build.
 
 Reasons:
-  handwritten  an instruction no compiler here emits, or a `hasm` splat segment
+  handwritten  an instruction, register choice or stack use no compiler here emits,
+               or a `hasm` splat segment
   sdk          the same, in a Psy-Q library unit (slus_006.64/psyq/)
   padding      nothing but nops
   data         a data table that splat disassembled as a function
@@ -64,7 +65,39 @@ def signals(name, ops):
             self_address = True
         elif self_address and op == "jalr":
             out.add("self-call")
+    if saves_outside_frame(ops):
+        out.add("save-outside-frame")
+    if t0_scratch(ops):
+        out.add("t0-scratch")
     return out
+
+
+def saves_outside_frame(ops):
+    """A callee-saved register saved at or above the frame size, i.e. in the caller's frame."""
+    frame, written = None, set()
+    for op, args in ops:
+        regs = re.findall(r"\$(\w+)", args)
+        m = re.match(r"\$sp, \$sp, -(0x[0-9A-Fa-f]+|\d+)", args)
+        if op == "addiu" and m and frame is None:
+            frame = int(m.group(1), 0)
+        elif op == "sw":
+            m = re.match(r"\$(s[0-7]|fp|ra), (0x[0-9A-Fa-f]+|\d+)\(\$sp\)", args)
+            if m and frame is not None and m.group(1) not in written and int(m.group(2), 0) >= frame:
+                return True
+        elif regs:  # everywhere else the first register operand is the destination
+            written.add(regs[0])
+    return False
+
+
+def t0_scratch(ops):
+    """A leaf that uses $t0/$t1 but never $v0/$v1, which cc1 allocates first. GTE functions are
+    left out: an inline asm macro may name any register."""
+    regs = set()
+    for op, args in ops:
+        if op in ("jal", "jalr") or op.endswith("c2"):
+            return False
+        regs.update(re.findall(r"\$(\w+)", re.sub(r"/\*.*?\*/", "", args)))
+    return bool(regs & {"t0", "t1"}) and not regs & {"v0", "v1"}
 
 
 def hasm_units():
