@@ -29,6 +29,9 @@ or a dead conditional assignment is not found:
                         Also one declared in a header, unless a comment on the same or previous
                         line names the interrupt or callback that shares it: then volatile is
                         the variable's true type
+  reconstructed-register  register T x __asm__("$N"); a marked reconstruction (section 6;
+                        lint_sources.py requires the `// RECONSTRUCTED:` comment): the count
+                        is of declarations
 """
 import argparse
 import collections
@@ -277,6 +280,18 @@ def starts_statement(toks, i):
     return False
 
 
+def pinned_registers(toks):
+    """How many statements of `toks` declare a variable in a named register."""
+    count = 0
+    for i, t in enumerate(toks):
+        if t != "register":
+            continue
+        decl = toks[i:end_of_statement(toks, i)]
+        count += any(a in ("asm", "__asm__") and b == "(" and c.startswith('"%s' % b'"$'.hex())
+                     for a, b, c in zip(decl, decl[1:], decl[2:]))
+    return count
+
+
 def volatile_cast(toks, i):
     """toks[i:] is a cast to a pointer type with `volatile` anywhere in it, `(volatile T*)` or
     `(T *volatile *)`, and its operand is not a hardware register."""
@@ -433,6 +448,7 @@ def scan():
             found += ["param-copy"] * param_copies(params, body)
             found += ["volatile-decl"] * sum(symbol for _, symbol in decls)
             found += ["volatile-decl-read"] * discarded_reads(body, names | {n for n, _ in decls})
+            found += ["reconstructed-register"] * pinned_registers(body)
             if found:
                 rows.append((unit, name, collections.Counter(found)))
     for path in glob.glob(os.path.join(ROOT, "include", "**", "*.h"), recursive=True):

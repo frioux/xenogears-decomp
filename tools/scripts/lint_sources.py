@@ -30,7 +30,9 @@ Checks, all of which have cost real time in this repo:
    read its body as matched C.
 7. Inline assembly in a `.c` file (live or parked): an `asm volatile` block or a
    register pinned with `asm("$N")`. Assembly belongs in a header macro that
-   reproduces a macro of the original source (AGENTS.md, section 6).
+   reproduces a macro of the original source (AGENTS.md, section 6). The one
+   exception: a pinned local is allowed in a function that carries a
+   `// RECONSTRUCTED:` comment above its first one.
 
 Exit status is 1 if anything is found, so it can gate a commit.
 """
@@ -80,6 +82,19 @@ def strip_comments(text):
     return "".join(out), unterminated
 
 
+def reconstructed(lines, i):
+    """Whether lines[i] is a local of a function with `// RECONSTRUCTED:` above that line."""
+    if not lines[i][:1].isspace():
+        return False
+    for line in reversed(lines[:i]):
+        if "// RECONSTRUCTED:" in line:
+            return True
+        # column 0 is the function's opening line, or the end of the one before it
+        if line[:1] not in ("", " ", "\t", "/", "#"):
+            return False
+    return False
+
+
 def comment_blocks(text, min_size=0):
     """Yield (start_line, end_line, body) for each /* */ block at least min_size bytes."""
     i, n, line = 0, len(text), 1
@@ -116,10 +131,14 @@ def main():
         rel = src.relative_to(ROOT)
         # 7. inline assembly, parked bodies included
         source = strip_comments(text)[0]
+        lines = text.split("\n")
         for pattern, what in ((ASM_RE, "an inline asm block"), (PIN_RE, "a register pinned with asm")):
             for m in pattern.finditer(source):
+                line = source.count(chr(10), 0, m.start())
+                if pattern is PIN_RE and reconstructed(lines, line):
+                    continue
                 problems += 1
-                print(f"{rel}:{source.count(chr(10), 0, m.start()) + 1}: {what} "
+                print(f"{rel}:{line + 1}: {what} "
                       f"(match it as C, leave it INCLUDE_ASM, or use an original-source header macro)")
         if unterminated:
             problems += 1

@@ -1428,22 +1428,6 @@ extern u16 g_WorldMapCloudUvs[];
         s->otz = s->sz[3];                                                                     \
     }
 
-// PARKED 99.36%, 3960 bytes = retail. The only residual is which registers hold xy0-xy3: with those four
-// pinned to t6-t9 (diagnostic; pins are not allowed) this body matches every instruction.
-// Retail keeps them in t6-t9 in all three draw loops; here each loop's set takes the lowest free
-// temporaries, which pushes j, pPrim and &s->flag up.
-// Ordinary variables cannot get retail's assignment: gcc would have to allocate them after j, pPrim and
-// the reduced pointers, and in the order xy0, xy1, xy2, xy3. xy3 is set last and stored with the others,
-// so its shorter life ranks it first at equal reference counts (it takes the lowest register here).
-// Best lead: the original declared them as fixed registers, as its asm macros name t4-t6.
-// Ruled out: the configuration (-G0/-G8, 2.6.3), the scope of xy, pairs, arrays and unions for xy, a
-// single do-while(0) macro around any statement group, and separate variables for the tile offset or
-// the packed edge corner (both also break the pinned match).
-// Clobber lists cannot do it either: j (t1) and pPrim (t3) are live wherever xy0-xy3 are, so a macro that
-// kept xy out of t0-t3 would evict them too, and retail's macros there write only t4 and t5.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc9", WorldMapDrawClouds);
-#else
 void WorldMapDrawClouds(void) {
     WorldMapGroundScratch* s;
     WorldMapCloudPosition* pTile;
@@ -1556,10 +1540,13 @@ void WorldMapDrawClouds(void) {
         if (s->sz[0] >= 0x581) {
             s->pVert = s->coarseQuads;
             for (j = 0; j < 3; j++) {
-                u32 xy0;
-                u32 xy1;
-                u32 xy2;
-                u32 xy3;
+                // RECONSTRUCTED: the register declarations are inferred, not recovered: retail holds the
+                // four corner words in $t6-$t9 in declaration order in all three loops, which gcc's
+                // allocator does not choose.
+                register u32 xy0 __asm__("$14");
+                register u32 xy1 __asm__("$15");
+                register u32 xy2 __asm__("$24");
+                register u32 xy3 __asm__("$25");
 
                 gte_ldv3c(s->pVert);
                 gte_rtpt();
@@ -1602,10 +1589,10 @@ void WorldMapDrawClouds(void) {
             s->pVert = s->midQuads;
             for (j = 0; j < 3; j++) {
                 for (k = 0; k < 4; k++) {
-                    u32 xy0;
-                    u32 xy1;
-                    u32 xy2;
-                    u32 xy3;
+                    register u32 xy0 __asm__("$14");
+                    register u32 xy1 __asm__("$15");
+                    register u32 xy2 __asm__("$24");
+                    register u32 xy3 __asm__("$25");
 
                     gte_ldv3c(s->pVert);
                     gte_rtpt();
@@ -1664,10 +1651,10 @@ void WorldMapDrawClouds(void) {
                     for (l = 0; l < 4; l++) {
                         s16 cx = s->coarseQuads[0].vx + l * 0x60;
                         s16 cz = s->coarseQuads[0].vz - k * 0x60;
-                        u32 xy0;
-                        u32 xy1;
-                        u32 xy2;
-                        u32 xy3;
+                        register u32 xy0 __asm__("$14");
+                        register u32 xy1 __asm__("$15");
+                        register u32 xy2 __asm__("$24");
+                        register u32 xy3 __asm__("$25");
 
                         x1 = cx + 0x60;
                         z1 = cz - 0x60;
@@ -1710,7 +1697,6 @@ void WorldMapDrawClouds(void) {
         }
     }
 }
-#endif
 
 s32 WorldMapInitSlotAngleStep8(s32 index) {
     WorldMapSlot* pSlot = &g_WorldMapSlots[index];

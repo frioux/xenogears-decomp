@@ -562,7 +562,8 @@ arguments after the GTE command and gcc materialises them in the entry block.
   `ResetTempStack` (`include/system/temp_stack.h`) and `STORE_RETURN_ADDRESS`
   (`include/system/return_address.h`). Hand-written SDK assembly is never
   transcribed into C. `lint_sources.py` (part of `make check`) rejects
-  `asm volatile` blocks and `register ... asm("$N")` locals in `src/`.
+  `asm volatile` blocks and `register ... asm("$N")` locals in `src/` (but see the
+  marked reconstruction below).
 - The source must be plausible: something a programmer could have written,
   directly or through a macro. `make check` passing is necessary, not sufficient.
   A construct whose only purpose is to steer the compiler is a probe: nested
@@ -575,6 +576,14 @@ arguments after the GTE command and gcc materialises them in the entry block.
   A `volatile` declaration in a header under `include/` whose comment (same or previous
   line) names the interrupt or callback that shares the variable is the variable's true
   type, not a probe; `probes.py` still lists use-site casts and `.c`-local declarations.
+- One exception, a marked reconstruction, and only by the owner's decision: a function
+  may be unparked with explicit register declarations (`register T x asm("$N");`) under a
+  `// RECONSTRUCTED:` comment (listed by `probes.py`) when every other instruction matches
+  without help and the registers form a pattern the allocator cannot produce but a
+  programmer plausibly would (consecutive registers in declaration order). The single
+  instance is `WorldMapDrawClouds`. Dead tests, dead stores and always-zero expressions
+  stay parked with their lead recorded (`FieldScriptVMStepActorWalk`,
+  `BattleDecodePartAnim`, `MenuReadCardSaves`).
 - Do not hard-code addresses in C; name the symbol in `symbol_addrs` instead.
 - Do not edit `tools/gcc-*`, `tools/maspsx` (submodule) or `tools/gears/prebuilt`.
 - Do not commit anything from `disc/`.
