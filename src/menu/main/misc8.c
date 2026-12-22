@@ -79,7 +79,7 @@ void MenuSetStatRowLabelQuads(s32 x, s32 y, u_char statGroup);
 void MenuDrawStatBars(u_char partySlot, s32 x, s32 y, u_char showDelta, u_char statGroup);
 void MenuLoadStringsFromIds(s32 count, void* pStrings, void* pStringIds, void* pFlags);
 void MenuSetRowQuadVertices(s32 count, void* pRows, void* pStringIds, void* pXOffsets, void* pFlags, u8 row, u8 col, u8 mode);
-void func_801E86C8(s32 arg0);
+void MenuRevealSubMenuChoicePrims(s32 arg0);
 void MenuSetSubMenuChoicePrims(s32 selected);
 void MenuClearBytes(s32 count, void* pBuffer);
 s32 SoundGetVolumeMode(void);
@@ -90,7 +90,7 @@ void MenuFreePrimBuffer(void);
 void Vsync(s32 mode);
 void MenuCloseCardEvents(void);
 void MenuRenderFrame(void);
-u_char func_801C93A8(void);
+u_char MenuReadCardSaves(void);
 void MenuCreateWindow2Strings(s32 stringIndex);
 void MenuFreeWindow2Strings(void);
 void MenuSetPrimShadingMode(POLY_FT4* pPoly, u_char mode);
@@ -550,7 +550,7 @@ s32 MenuRunSoundModeMenu(void) {
         MenuRenderFrame();
         if (firstPass != 0) {
             MenuLoadStringsFromIds(sizeof(g_Menu->pManager->shouldRenderSoundModeStrings), g_Menu->soundModeStrings, g_MenuSoundModeStringIds, g_Menu->pManager->shouldRenderSoundModeStrings);
-            func_801E86C8(0);
+            MenuRevealSubMenuChoicePrims(0);
             g_Menu->subMenuPrevChoice = MENU_CHOICE_NONE;
             switch (SoundGetVolumeMode()) {
             case 0:
@@ -660,7 +660,7 @@ s32 MenuBeginCardOperation(void) {
     g_Menu->cardCheckTimer = MENU_CARD_CHECK_INTERVAL_FRAMES;
     MenuRenderFrame();
     MenuRenderFrame();
-    if (func_801C93A8() == 0) {
+    if (MenuReadCardSaves() == 0) {
         result = 0;
         if (g_Menu->pManager->window2StringsActive != 0) {
             MenuFreeWindow2Strings();
@@ -770,7 +770,7 @@ s32 MenuRunSubMenuChoiceLoop(u8 cancelFails, u8 saveOnce) {
             case 3:
                 break;
             }
-            func_801E86C8(stringSet);
+            MenuRevealSubMenuChoicePrims(stringSet);
             g_Menu->pManager->playTimeDigitsActive = 0;
             firstRun = 0;
             g_Menu->pManager->shouldRenderWindow[1] = 0;
@@ -785,7 +785,7 @@ s32 MenuRunSubMenuChoiceLoop(u8 cancelFails, u8 saveOnce) {
         if (g_MenuCardSaveListStale != 0) {
             MenuCreateWindow2Strings(0x20);
         }
-        if (func_801C93A8() != 0) {
+        if (MenuReadCardSaves() != 0) {
             active = 0;
         }
         if (g_MenuCardSaveListStale != 0) {

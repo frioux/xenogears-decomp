@@ -84,7 +84,7 @@ void MenuSetSubMenuChoiceStringVertices(void);
 void MenuTweenCharacterWindows(s32, s32);
 void MenuBuildEquipmentRows(u8, u8, u8, u8);
 void MenuRunAbilityScreen(u8, u8, u_short);
-void func_801E86C8(u8);
+void MenuRevealSubMenuChoicePrims(u8);
 void MenuStartOpenAnimation(void);
 void MenuResetSelectionCursorFlags(void);
 void MenuMovePointerCursor(s32, u8);
@@ -477,7 +477,7 @@ u8 MenuRunGearScreen(void) {
                 MenuStartOpenAnimation();
                 firstDraw = 0;
                 MenuTweenCharacterWindows(0, 0);
-                func_801E86C8(0);
+                MenuRevealSubMenuChoicePrims(0);
             }
         }
         if (g_Menu->subMenuChoice != g_Menu->subMenuPrevChoice) {
@@ -644,7 +644,7 @@ u8 MenuRunCharacterDressingRoomLoop(void) {
                 MenuStartOpenAnimation();
                 firstDraw = 0;
                 MenuTweenCharacterWindows(0, 0);
-                func_801E86C8(0);
+                MenuRevealSubMenuChoicePrims(0);
             }
         }
         if (g_Menu->subMenuChoice != g_Menu->subMenuPrevChoice) {

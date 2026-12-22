@@ -14,7 +14,7 @@ extern void MenuSetupPointerCursors(s32 mode);
 extern void MenuHidePointerCursors(void);
 
 extern void MenuResetSlotSelection(void);
-extern u_char func_801C93A8(void);
+extern u_char MenuReadCardSaves(void);
 extern s32 MenuIsSlotUsable(s32 filter);
 extern s32 MenuFindFirstValidSlot(s32 filter);
 extern u_char MenuLoadWindow2Text(u_char textId, u_char secondTextId, u_char waitForChoice);
@@ -51,7 +51,7 @@ u_char MenuEraseCardSaveFile(void) {
 
     MenuResetSlotSelection();
     do {
-        if (func_801C93A8() & 0xFF) {
+        if (MenuReadCardSaves() & 0xFF) {
             result = 1;
             break;
         }

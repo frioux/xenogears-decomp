@@ -217,9 +217,9 @@ extern u16 g_MenuCellPrimYs[];
 // !=, &&, ||, nested ifs, switch or goto (all fold, or load the two status bytes separately), an
 // enclosing while (1) with break or return, a one-pass for, a do-while on the flag.
 #ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801C93A8);
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", MenuReadCardSaves);
 #else
-u_char func_801C93A8(void) {
+u_char MenuReadCardSaves(void) {
     char path[0x40];
     u8 savedCardStatus[MENU_CARD_COUNT];
     u_char waited = 0;
@@ -1006,7 +1006,7 @@ u_char MenuLoadGameFromCard(void) {
     repeat = 1;
     MenuResetSlotSelection();
     while (repeat) {
-        if (func_801C93A8() & 0xFF) {
+        if (MenuReadCardSaves() & 0xFF) {
             break;
         }
         if (ready) {
@@ -1358,7 +1358,7 @@ u_char MenuSaveGameToCard(u_char saveOnceArg) {
     result = 0;
     MenuResetSlotSelection();
     while (repeat) {
-        if (func_801C93A8() & 0xFF) {
+        if (MenuReadCardSaves() & 0xFF) {
             result = 1;
             break;
         }
@@ -1646,7 +1646,7 @@ u_char MenuCopyCardSaveFile(void) {
     MenuResetSlotSelection();
     pTempName = tempPath;
     while (repeat) {
-        if (func_801C93A8() & 0xFF) {
+        if (MenuReadCardSaves() & 0xFF) {
             result = 1;
             break;
         }

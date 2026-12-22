@@ -537,9 +537,9 @@ void MenuRevealSelectionMenu(s32 count, s32* pEntries) {
 
 // Parked: 99.79%, 688 bytes = retail's size. Only the address anchor pair: retail loads &g_MenuSubMenuChoiceIds into s4 and derives s5 = s4 + 4; this body loads sym+4 into s5 and derives s4 = s5 - 4. No match: two dependent pointer locals (88%, moves the pair into the prologue), a separate symbol at sym+4 or inline '+ 1' in loop 2 (91-92%, no shared base), [][8] / [][4][2] array types (85-91%).
 #ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E86C8);
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", MenuRevealSubMenuChoicePrims);
 #else
-void func_801E86C8(u_char selected) {
+void MenuRevealSubMenuChoicePrims(u_char selected) {
     s32 i;
     s32 n;
     s32 allValid;
