@@ -6,7 +6,7 @@ instead of tools/gcc-*, whose x86 binaries cost ~0.2 s a candidate under Rosetta
 the same assembly (tools/scripts/cc1_equiv.sh); diff_func.sh and make check, on the x86
 compilers, remain the judge of a match.
 
-    tools/scripts/permute.sh <unit> <Func> [--minutes N] [-j N] [--keep N]
+    tools/scripts/permute.sh <unit> <Func> [--minutes N] [-j N] [--keep N] [permuter args...]
     tools/scripts/permute.sh battle/main/misc8 func_8007CDD0 --minutes 10
 
 The permuter makes thousands of small random edits to a function's C (new temporaries,
@@ -14,6 +14,8 @@ reordered declarations and statements, swapped operands, changed integer types) 
 compiles each with the unit's real compiler, keeping whatever scores closer to the
 original assembly. It is the tool for a body that is structurally right and a register
 or a delay slot off, which is what most parks at 90%+ are.
+
+Any other argument goes to the permuter as it is (e.g. --stack-diffs).
 
 What this does:
   1. Takes the function's C from src/<unit>.c: the live definition if there is one,
@@ -285,7 +287,7 @@ def main():
     ap.add_argument("--minutes", type=float, default=5, help="search time; 0 = only score the body as written")
     ap.add_argument("-j", type=int, default=os.cpu_count(), help="parallel compiles (default: every core of the build VM)")
     ap.add_argument("--keep", type=int, default=3, help="how many of the best output dirs to keep")
-    a = ap.parse_args()
+    a, extra = ap.parse_known_args()
 
     if not os.path.isdir(os.path.join(TOOL, "src")):
         die("tools/decomp-permuter is missing: call tools/scripts/permute.sh, which fetches it")
@@ -297,7 +299,7 @@ def main():
            "--stop-on-zero", "--best-only", "--algorithm", "difflib",
            # Branch targets count: a back edge that lands one nop off is a real mismatch
            # (archive_b func_80037878), and the permuter ignores targets by default.
-           "--no-ignore-branch-targets"]
+           "--no-ignore-branch-targets"] + extra
     start = time.time()
     with open(log, "w") as out:
         p = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)

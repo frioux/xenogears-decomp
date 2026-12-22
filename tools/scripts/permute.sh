@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run decomp-permuter on one function (a parked body or a live near-miss).
 #
-#   tools/scripts/permute.sh <unit> <Func> [--minutes N] [-j N] [--keep N]
+#   tools/scripts/permute.sh <unit> <Func> [--minutes N] [-j N] [--keep N] [permuter args...]
 #   tools/scripts/permute.sh battle/main/misc8 func_8007CDD0 --minutes 10
 #
 # Prints `RESULT PERMUTER_ZERO|PERMUTER_BETTER|PERMUTER_NONE ... base=<score> best=<score>`
