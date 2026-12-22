@@ -474,7 +474,7 @@ typedef struct {
     /* 0x4  */ s32 target;
     /* 0x8  */ s32 value;
     /* 0xC  */ s32 step;
-    /* 0x10 */ undefined8 unk10[0x10];
+    /* 0x10 */ undefined8 pad10[0x10];
 } FieldActorModelScript; // Size: 0x20
 
 // Built by ModelPartCreatePose, which saves the part's arrays before repacking its
@@ -490,10 +490,10 @@ typedef struct {
 
 // FieldActor::pModelData
 typedef struct {
-    /* 0x00 */ undefined8 unk0[0x4];
+    /* 0x00 */ undefined8 pad0[0x4];
     /* 0x04 */ FieldActorModelBounds* pBounds;
     /* 0x08 */ u8* pPrimitiveBuffers[2]; // one built-primitive buffer per g_FieldCurRenderContextIndex
-    /* 0x10 */ undefined8 unk10[2];
+    /* 0x10 */ undefined8 pad10[2];
     /* 0x12 */ s16 renderMode; // Passed to ModelRenderPacket as its 4th argument
     /* 0x14 */ FieldActorModelScriptTable* pScripts;
     /* 0x18 */ s16 centerX;
@@ -501,7 +501,7 @@ typedef struct {
     /* 0x1C */ s16 centerZ;
     /* 0x1E */ s16 pad1E; // centerX is read as one SVECTOR, so this is its pad
     /* 0x20 */ s16 size;
-    /* 0x22 */ undefined16 unk22;
+    /* 0x22 */ undefined16 pad22;
 } FieldActorModelData; // Size: 0x24
 
 typedef struct {
