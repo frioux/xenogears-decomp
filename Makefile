@@ -119,11 +119,11 @@ report: check objdiff-config
 # Compile every parked body (NON_MATCHING) and score it: reports/parks.tsv.
 parks: objdiff-config
 	$(PYTHON) tools/scripts/parks_report.py
+endif
 
 # Matched functions that hold a compiler-steering probe: reports/probes.tsv.
 probes:
 	$(PYTHON) tools/scripts/probes.py
-endif
 
 check: clean build
 	@$(SHA256SUM) --check $(CONFIG_DIR)/checksum.sha
