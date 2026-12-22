@@ -3,6 +3,7 @@
 #include "system/memory.h"
 #include "psyq/libgpu.h"
 #include "system/archive.h"
+#include "system/temp_stack.h"
 
 /*
  * This unit's retail object materialises absolute symbol addresses into allocated
@@ -341,36 +342,11 @@ BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
 }
 #endif
 
-
-
-
-
-
-
-
-
-
-
-
-
-// The double-buffered frame block: the two buffers at g_BattleStateWork + 0xB70 and the
-// state at + 0x8000 that flips between them.
 typedef struct {
     /* 0x00 */ DRAWENV drawEnv;
     /* 0x5C */ DISPENV dispEnv;
     /* 0x70 */ u_long ot[BATTLE_OT_TAG_COUNT];
 } BattleFrameBuffer; // Size: 0x4070
-typedef struct {
-    /* 0x000 */ u8 unk0[0xB70];
-    /* 0xB70 */ BattleFrameBuffer buffers[2];
-} BattleFrameBuffers;
-typedef struct {
-    /* 0x000 */ u8 unk0[0xC50];
-    /* 0xC50 */ BattleFrameBuffer *pBuffer;
-    /* 0xC54 */ u_long *pOt;
-    /* 0xC58 */ u8 unkC58[0x2C];
-    /* 0xC84 */ s32 bufferIndex;
-} BattleFrameState;
 
 /* One 0x1C-byte slot of the battle actor table at g_BattleStateWork. */
 typedef struct {
@@ -384,27 +360,32 @@ typedef struct {
     /* 0x12 */ u8 unk12[0xA];
 } BattleActorSlot; // Size: 0x1C
 
-extern BattleActorSlot g_BattleStateWork[];
+// The battle state block that starts at g_BattleStateWork: the two frame buffers and the state
+// that flips between them (battle/main/misc13 and misc30 have views of its other members).
+typedef struct {
+    /* 0x0000 */ BattleActorSlot slots[BATTLE_ACTOR_SLOT_COUNT];
+    /* 0x0134 */ u8 unk134[0xA3C];
+    /* 0x0B70 */ BattleFrameBuffer buffers[2];
+    /* 0x8C50 */ BattleFrameBuffer *pBuffer; // the buffer being built
+    /* 0x8C54 */ u_long *pOt;                // its ordering table
+    /* 0x8C58 */ u8 unk8C58[0x2C];
+    /* 0x8C84 */ s32 bufferIndex;
+} BattleStateBlock;
 
-// best 99.45%, 952 bytes, same size as retail. The scratchpad stack switch comes out as
-// retail's words through SetTempStack. Open: in the first buffer flip retail keeps
-// g_BattleStateWork in s0 and the +0x8000 state in s1 (this body swaps them) and copies
-// &buffers[0] into s4 before the compare.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc29", func_800B7870);
-#else
-#include "system/temp_stack.h"
+extern BattleStateBlock g_BattleStateBlock __asm__("g_BattleStateWork");
+
+#define BATTLE_FLIP_FRAME_BUFFER()                                                            \
+    g_BattleStateBlock.pBuffer = g_BattleStateBlock.pBuffer == &g_BattleStateBlock.buffers[0] \
+                                     ? &g_BattleStateBlock.buffers[1]                         \
+                                     : &g_BattleStateBlock.buffers[0];                        \
+    g_BattleStateBlock.pOt = g_BattleStateBlock.pBuffer->ot;                                  \
+    ClearOTagR(g_BattleStateBlock.pBuffer->ot, BATTLE_OT_TAG_COUNT)
+
 extern u_long *g_BattleSavedGfxOT;
+extern void func_801E5840(u8 fileIndex);
+
 void func_800B7870(void) {
     RECT rect;
-    u8 *pStateBase;
-    BattleFrameState *pState;
-    BattleFrameState *pFrame;
-    BattleFrameState *pFade;
-    u8 *pFrameBase;
-    BattleFrameBuffer *pBuffer;
-    BattleFrameBuffer *pFirst;
-    BattleFrameBuffers *pBuffers;
     BattleWorkBuffer *pWork;
     u16 *pImage;
     u16 *pPixel;
@@ -436,44 +417,26 @@ void func_800B7870(void) {
     DrawSync(0);
     HeapFree(pImage);
 
-    pStateBase = (u8 *)g_BattleStateWork;
-    pFirst = (BattleFrameBuffer *)(pStateBase + 0xB70);
-    pState = (BattleFrameState *)(pStateBase + 0x8000);
-    pBuffer = pFirst;
-    if (pState->pBuffer == pFirst) {
-        pBuffer = (BattleFrameBuffer *)(pStateBase + 0x4BE0);
-    }
-    pState->pBuffer = pBuffer;
-    pState->pOt = pBuffer->ot;
-    ClearOTagR(pBuffer->ot, BATTLE_OT_TAG_COUNT);
-    pState->bufferIndex = 0;
-    pState->pBuffer = pFirst;
-    pBuffers = (BattleFrameBuffers *)pStateBase;
-    pBuffers->buffers[0].drawEnv.isbg = 1;
-    pBuffers->buffers[1].drawEnv.isbg = 1;
-    pBuffers->buffers[0].drawEnv.r0 = 0xFF;
-    pBuffers->buffers[1].drawEnv.r0 = 0xFF;
-    pBuffers->buffers[0].drawEnv.g0 = 0xFF;
-    pBuffers->buffers[1].drawEnv.g0 = 0xFF;
-    pBuffers->buffers[0].drawEnv.b0 = 0xFF;
-    pBuffers->buffers[1].drawEnv.b0 = 0xFF;
+    BATTLE_FLIP_FRAME_BUFFER();
+    g_BattleStateBlock.bufferIndex = 0;
+    g_BattleStateBlock.pBuffer = &g_BattleStateBlock.buffers[0];
+    g_BattleStateBlock.buffers[0].drawEnv.isbg = 1;
+    g_BattleStateBlock.buffers[1].drawEnv.isbg = 1;
+    g_BattleStateBlock.buffers[0].drawEnv.r0 = 0xFF;
+    g_BattleStateBlock.buffers[1].drawEnv.r0 = 0xFF;
+    g_BattleStateBlock.buffers[0].drawEnv.g0 = 0xFF;
+    g_BattleStateBlock.buffers[1].drawEnv.g0 = 0xFF;
+    g_BattleStateBlock.buffers[0].drawEnv.b0 = 0xFF;
+    g_BattleStateBlock.buffers[1].drawEnv.b0 = 0xFF;
     pWork = ((BattleWorkBuffer *(*)(void))BattleAllocWorkBuffer)();
 
     while (frames != 0 || step != 5) {
         if (frames > 0) {
             frames--;
         }
-        pFrameBase = (u8 *)g_BattleStateWork;
-        pFrame = (BattleFrameState *)(pFrameBase + 0x8000);
-        pBuffer = (BattleFrameBuffer *)(pFrameBase + 0xB70);
-        if (pFrame->pBuffer == pBuffer) {
-            pBuffer = (BattleFrameBuffer *)(pFrameBase + 0x4BE0);
-        }
-        pFrame->pBuffer = pBuffer;
-        pFrame->pOt = pBuffer->ot;
-        ClearOTagR(pBuffer->ot, BATTLE_OT_TAG_COUNT);
-        pFrame->bufferIndex = 1 - pFrame->bufferIndex;
-        g_BattleSavedGfxOT = pFrame->pOt;
+        BATTLE_FLIP_FRAME_BUFFER();
+        g_BattleStateBlock.bufferIndex = 1 - g_BattleStateBlock.bufferIndex;
+        g_BattleSavedGfxOT = g_BattleStateBlock.pOt;
         if (ArchiveDataSync() == 0) {
             switch (step) {
             case 2:
@@ -498,21 +461,18 @@ void func_800B7870(void) {
         ResetTempStack();
         DrawSync(0);
         Vsync(2);
-        pBuffers = (BattleFrameBuffers *)g_BattleStateWork;
-        pFade = (BattleFrameState *)((u8 *)pBuffers + 0x8000);
-        pBuffers->buffers[pFade->bufferIndex].drawEnv.r0 =
-            SpriteColorAddClamp(pBuffers->buffers[pFade->bufferIndex].drawEnv.r0, -0xC);
-        pBuffers->buffers[pFade->bufferIndex].drawEnv.g0 =
-            SpriteColorAddClamp(pBuffers->buffers[pFade->bufferIndex].drawEnv.g0, -0xC);
-        pBuffers->buffers[pFade->bufferIndex].drawEnv.b0 =
-            SpriteColorAddClamp(pBuffers->buffers[pFade->bufferIndex].drawEnv.b0, -0xC);
-        PutDispEnv(&pFade->pBuffer->dispEnv);
-        PutDrawEnv(&pFade->pBuffer->drawEnv);
-        DrawOTag(&pFade->pBuffer->ot[BATTLE_OT_TAG_COUNT - 1]);
+        g_BattleStateBlock.buffers[g_BattleStateBlock.bufferIndex].drawEnv.r0 = SpriteColorAddClamp(
+            g_BattleStateBlock.buffers[g_BattleStateBlock.bufferIndex].drawEnv.r0, -0xC);
+        g_BattleStateBlock.buffers[g_BattleStateBlock.bufferIndex].drawEnv.g0 = SpriteColorAddClamp(
+            g_BattleStateBlock.buffers[g_BattleStateBlock.bufferIndex].drawEnv.g0, -0xC);
+        g_BattleStateBlock.buffers[g_BattleStateBlock.bufferIndex].drawEnv.b0 = SpriteColorAddClamp(
+            g_BattleStateBlock.buffers[g_BattleStateBlock.bufferIndex].drawEnv.b0, -0xC);
+        PutDispEnv(&g_BattleStateBlock.pBuffer->dispEnv);
+        PutDrawEnv(&g_BattleStateBlock.pBuffer->drawEnv);
+        DrawOTag(&g_BattleStateBlock.pBuffer->ot[BATTLE_OT_TAG_COUNT - 1]);
     }
     BattleDrawSyncAndFree(pWork);
     SetDispMask(0);
     ArchiveCdDataSync(0);
     func_801E5840(3);
 }
-#endif
