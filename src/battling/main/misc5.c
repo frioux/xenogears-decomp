@@ -457,20 +457,7 @@ void BattleEffectClearSlots(void) {
     } while (i >= 0);
 }
 
-
-// Best 99.04% (objdiff against the stubbed object), 1376 bytes = retail's size, 331 = 331 instructions. Apart from
-// relocation names on scratch addresses, two residuals:
-// (a) the first block's x store: retail 'lui at,0x1f80 / sh v0,0x10(at)', ours 'sh v0,0(v1)'
-// (v1 = 0x1F800010 either way; no literal spelling of the store kept it literal beside pVec).
-// (b) the u1 write: retail loads uSize after 'sb v1,21(a2)' into v1 (with a nop), ours loads it
-// into a0 before 'lbu v1,13(a2)'. Operand order and statement order did not move it.
-// Load-bearing: y halves written as ((SVECTOR *)0x1F800010)->vy and x as pVec->vx after
-// block 1; scratch vertex halves in the loop as SVECTOR members; 'value' for the masked address.
-// BattleAction: 0x0/0x4 per-frame u/v offset tables, 0x8/0x9 quad texel size, 0xB size select,
-// clut at 0xC is tested with lh (s16).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc5", func_8007BBA0);
-#else
+// Draws every type 0 effect slot as a screen-aligned textured quad of one of three sizes.
 void func_8007BBA0(MATRIX *pMatrix, MATRIX *pRotMatrix, u32 *pOt) {
     u8 *pScratch = (u8 *)0x1F800000;
     SVECTOR *pVec;
@@ -486,7 +473,7 @@ void func_8007BBA0(MATRIX *pMatrix, MATRIX *pRotMatrix, u32 *pOt) {
     *(s16 *)0x1F800014 = 0;
     gte_SetRotMatrixRows_gpr(pRotMatrix);
 
-    pVec = (SVECTOR *)0x1F800010; ((SVECTOR *)0x1F800010)->vy = -0x60; *(s16 *)0x1F800010 = -0x60; gte_ldv0(pVec);
+    ((SVECTOR *)(pScratch + 0x10))->vy = -0x60; ((SVECTOR *)(pScratch + 0x10))->vx = -0x60; pVec = (SVECTOR *)0x1F800010; gte_ldv0(pVec);
     gte_mvmva(1, 0, 0, 3, 0);
     gte_stlvnl((void *)0x1F800030);
 
@@ -579,13 +566,12 @@ void func_8007BBA0(MATRIX *pMatrix, MATRIX *pRotMatrix, u32 *pOt) {
 
         pPacket->u0 = pAction->pFrameU[pSlot->frame - 1];
         pPacket->v0 = pAction->pFrameV[pSlot->frame - 1];
-        pPacket->u2 = pPacket->u0;
-        pPacket->v1 = pPacket->v0;
         pPacket->u1 = pPacket->u0 + pAction->uSize;
+        pPacket->v1 = pPacket->v0;
+        pPacket->u2 = pPacket->u0;
         pPacket->v2 = pPacket->v0 + pAction->vSize;
         pPacket->u3 = pPacket->u0 + pAction->uSize;
         pPacket->v3 = pPacket->v0 + pAction->vSize;
-
         if (pAction->clut == 0) {
             pPacket->clut = g_BattleEffectFrameCluts[pSlot->frame];
         }
@@ -600,7 +586,6 @@ void func_8007BBA0(MATRIX *pMatrix, MATRIX *pRotMatrix, u32 *pOt) {
         *(u32 *)value = link | 0x09000000;
     }
 }
-#endif
 
 void BattleEffectSetColor(Color4 *pColor) {
     g_BattleEffectColor = *pColor;
