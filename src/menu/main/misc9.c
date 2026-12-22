@@ -886,124 +886,7 @@ void MenuSetUnk430PanelShading(u_char arg0) {
     }
 }
 
-/* PARKED 95.96% (round 385 re-measure; the old 95.71 note is superseded). Retail
-   EXACT 1940 bytes and a byte-for-byte identical instruction MULTISET; the only
-   residual is which callee-saved register each long-lived value gets. Both compiles
-   save the same set (ra + s0-s8), so this is NOT over-allocation and freeing a
-   register cannot help:
-     retail  s0=arg0/i  s1=refresh  s2=arg2(raw, then 'found')  s3=group
-             s4=mask  s5=slot  s6=arg1  s7=charSlot  s8=pRecord
-     ours    s0=arg0/i  s1=group(and raw arg2, same reg)  s2=mask
-             s3=refresh  s4=slot  s5=found  s6=arg1  s7=charSlot  s8=pRecord
-   i.e. retail masks arg2 into a FRESH register (s3) and later lets 'found' reuse
-   the dead raw arg2 (s2); ours masks arg2 IN PLACE (s1) so group occupies arg2's
-   register for the whole loop and 'found' has to take a new one, rotating
-   refresh/mask/slot up by one. cc1 2.6.0 -dl/-dg (build/src/menu/main/misc9.c.i.lreg)
-   shows the loop-live u8 quantities as 182/80/79/181/83 with the note's
-   priority->_first_free_register map, so the ordering, not the shape, is the delta.
-   Measured this round, all at 1940 bytes / retail's size: 'mask = 0;' moved from
-   just after MenuRenderFrame to after the 'if (refresh)' block 95.71 -> 95.96
-   (kept - it is also the more natural source), the hp-gate/arms comparing the
-   local 'group' instead of 'arg2' (kept, retail compares s3), 'for (i = 0,
-   refresh = 0; ...)' so the found/i/refresh init order is retail's (kept), a live
-   copy of charSlot used by the else arm (no change, dropped). permute.sh
-   --minutes 6 -j 2 (2082 iters) 2580 -> 2209 but only via 'volatile u32
-   maxValue', which is 1952 bytes (12 over retail) and cannot link - same find as
-   the previous round, not portable.
-   Facts for the next agent: pManager (0x33C) keeps the party slots' ids at +0x30
-   (3 bytes, 0xFF = empty); pDressingRoom (0x330) has pCharacterSlots[11] at +0x20 and
-   pGearBlocks[20] at +0x4C. The three case arms build pRecord as
-   '&pSlots[arg1] + 22/21/37' (0x370/0x348/0x5C8 bytes), i.e. 22/21/37 0x28-byte
-   records precede the walked array. The hp/mp gate reads characters[id].mp
-   (g_GameState+0x2BC, the record's 0x13 byte is an mp cost) for group != 2 and
-   gears[gearId].fuel (+0x9B0, the record's 0x24 u16 a fuel cost) for group == 2;
-   case 4 compares characters[].hp/.maxHp (+0x2B8/+0x2BA) or gears[].hp (+0x9D8)
-   against gears[characters[currentCharacterIDs[arg1]].gearId].maxHp (+0x9DC) and the
-   second index really is arg1 (the equipment column). The declaration
-   'void MenuBuildEquipmentColumn(u_char, u_char, u_char)' must stay: retail masks the second
-   argument at this call site. Switch case order is 5, 4, 1, 3 (retail's body order).
-*/
-// ROUND 451: re-unparked and re-measured 95.96 / 1940 bytes / 485 insns vs retail 485 - the
-// multiset equality in the note below still holds. Preset screen (try_flags --sweep) says the
-// preset is right: 2.6.0 -O2/-O3 x -G4/-G8 x 3000/r8000 all 95.96, gcc-2.7.2 95.33, 2.7.2-cdk 84.55,
-// -O1 71-81. So the residual is the allocator, not the compiler.
-// WHY THE ROTATION IS NOT REACHABLE BY SPELLING (new evidence, -da/-dl/-dg on this body, cc1
-// 2.6.0 -O2 -G8): the five loop-live quantities carry these priority terms
-// (floor_log2(refs)*refs*10000/(live_insns*size)):
-//   group   21 refs / 231 insns / 1 byte   = 3636
-//   mask    23 refs / 296 insns / 1 byte   = 3108
-//   refresh 18 refs / 250 insns / 1 byte   = 2880
-//   slot    16 refs / 232 insns / 1 byte   = 2758
-//   found    7 refs /  74 insns / 1 byte   = 1891
-//   arg2     3 refs /  84 insns / 1 byte   =  357   (-dl prints the literal "1 bytes")
-// which is exactly our hand-out (group s1, mask s2, refresh s3, slot s4, found s5). Retail
-// hands out refresh s1, arg2 s2, group s3, mask s4, slot s5, i.e. it needs arg2 (357) to
-// outrank refresh (2880) - an 8x gap on a QI parameter, the case lever
-// a-qiparam-size-one-pins-the-saved-pair calls terminal - and it needs refresh to outrank
-// both group and mask, which no body that emits these same 485 instructions can do. Retail
-// also lets the dead arg2 register be reused by found; ours cannot, since group IS arg2s
-// allocno (182 and 74 both land in s1 non-conflictingly), which is the whole cascade.
-// MEASURED THIS ROUND, the only shape that moved anything: s8 group (signed) 94.41 / 1956
-// bytes / 489 insns - the sign bit costs an andi at each u_char call site, so group is QI and
-// must stay u8. No permuter run: the park lane reserves that for >=99%.
-// ROUND 465: re-measured the body below at 95.96 / 1940 bytes / 485 insns against retail's
-// 485 - the instruction multiset is still identical, only the callee-saved hand-out differs
-// (retail refresh s1 / arg2+found s2 / group s3 / mask s4 / slot s5; ours group+arg2 s1 /
-// mask s2 / refresh s3 / slot s4 / found s5). One new axis CLOSED by measurement: `s32
-// refresh` (SI, 4x allocno size) gives 482 insns / 1928 bytes / 95.63, because retail's
-// refresh truth test is `andi v0,s1,0xff` - refresh is QI-pinned, and so are mask (`andi
-// v0,s4,0xff` before each of its tests) and group (its `== 2` / `== 0` tests reuse the
-// preheader's `andi s3,s2,0xff`). allocno_size is therefore fixed at 1 for all five
-// loop-live quantities and the only lever that could lift refresh's 2880 over group's 3636
-// is gone: group needs <= 16 refs (it has 21, all of them pinned by retail's own call and
-// test sites) or a 292-insn live range (it spans the loop), and refresh needs 24 refs on
-// the same instructions. Same verdict as rounds 385/451 by arithmetic, not by taste.
-//
-// ROUND 478: re-measured the body below at 95.96% / 1940 bytes / 485 insns (retail's exact size) - UNCHANGED, and the instruction multiset is still identical, so every one of the 188 differing lines is a callee-saved register name. CLOSED THIS ROUND, with numbers: (1) -da/-dl/-dg dump on this body: 23 allocnos, processed 89 189 76 452 88 84 166 77 90 195 80 79 182 181 83 73 85 78 71 197 74 87 86; the five loop-live values are 80 'used 23 times across 298 insns; 1 bytes' -> $s1, 79 '18 / 251' -> $s2, 182 '16 / 233' -> $s3, 181 '16 / 234' -> $s4, 83 '7 / 75' -> $s5, i.e. 3087 / 2868 / 2746 / 2735 / 1866 by the priority quotient - exactly the hand-out, and refresh ($s1 under retail) is 4th. THE REAL SEAM IS NOT THE PRIORITY, IT IS THE TIE: pseudo 80 is arg2 AND group coalesced into one allocno (retail emits 'andi s3,s2,0xff', a real copy into a second register), so retail's own map needs a SIXTH cross-call value that our RTL does not have. (2) MEASURED the way to break that tie: '$s32 group' (SI vs QI, combine_regs refuses a cross-mode tie) does separate arg2 and group - but it costs ONE instruction (486 / 1944 bytes, 95.70%) because the SImode qty needs a truncating 'andi $16,$17,0xff' before the MenuBuildUnk430PanelColumns u_char argument, and gcc does not carry nonzero_bits for it across the block (same 486 with 'group = arg2 & 0xFF'), and the resulting map is a DIFFERENT permutation (arg0 lands in $s4, retail has it in $s0), 251 differing lines. (3) PRESET AXES CLOSED: -O3 95.96 / -G0 95.96 / gcc-2.7.2-cdk 84.55 (try_flags.sh), so the unit's 2.6.0 -O2 -G8 is right. (4) PROBE: spelling two of the three 'group != 2' tests as 'arg2 != 2' (same value, arg2 is u_char) makes arg2 loop-live and costs 4 instructions (489 / 1956 / 92.68%), which proves retail's three group tests really do read group. Next lane should attack the arg2/group coalescing itself (a source shape where the copy is not tied) rather than the ref/live arithmetic.
-// ROUND 581: re-un-parked and re-measured from the round-478 body: it had DECAYED to 95.84% /
-// 190 differing lines, because a later round retyped the file-scope MenuBuildEquipmentColumn
-// prototype to (u_char, s32, u_char) (that shape matches its own definition, 483 vs 482) and the
-// park was still calling it with the raw s32 arg1, so retail's 'andi a1,s6,0xff' at 0x18984 was
-// ours 'move a1,s6'. A block-scope u_char prototype is a conflicting-types ERROR here (cc1 exit
-// 33), so the mask is spelled through a local: 'column = arg1; MenuBuildEquipmentColumn(slot,
-// column, group);'. That restores 95.96% / 1940 bytes / 485 insns / 188 differing lines, i.e. the
-// historical best, with every remaining line a callee-saved register NAME (retail s1=refresh
-// s2=arg2->found s3=group s4=mask s5=slot; ours s1=group+arg2 s2=mask s3=refresh s4=slot
-// s5=found). New measurements this round, both at retail's exact 485 / 1940: a one-iteration
-// 'do { } while (0);' CODE_LABEL between 'group = arg2;' and MenuRenderFrame() changes nothing
-// (the a-one-iteration-do-while-splits-the-block lever does not reach this five-value rotation),
-// and the arg2/group tie stays unreachable, as rounds 385/451/465/478 established.
-// ROUND 652 (redo lane): un-parked and re-measured 95.96% / 1940 bytes / 485 insns vs retail's 485 / 1940, 188 differing lines - the body in the file IS the historical best, so round 581's 95.84 reading came from a stale measurement, not from a different body. Every residual line is still a callee-saved register NAME (retail refresh s1 / arg2->found s2 / group s3 / mask s4 / slot s5; ours arg2+group s1 / mask s2 / refresh s3 / slot s4 / found s5), and the temp rotation inside the arms is a knock-on.
-// Two spellings measured this round, both no-ops: (1) 's32 arg2' in the definition and the file-scope prototype (484 insns / 1936 bytes / 95.01) - the switch's mask 'andi v1,s2,0xff' disappears, so retail's arg2 really is the u_char the prototype says; (2) swapping the two inits to 'refresh = 1; mask = 1;' is score-identical (95.96 / 1940 / 188 lines) and only moves which 'li' comes first in the prologue. Neither moves the (refresh, group) pair, which is the round-478/481 quotient gap (refresh 2880 against group 3636, mask 3108 - retail hands out refresh first and mask fourth, so its REF SETS differ from any body that emits these 485 instructions). No permuter run: below the 99% threshold. Do not re-brief.
-// ROUND 672 (redo lane): un-parked and re-measured 95.96% / 1940 bytes / 485 insns vs retail's
-// 485 / 1940 with 188 differing lines, every one a callee-saved register NAME - the round-478
-// body is still the historical best and nothing here is stale. ONE new spelling measured:
-// 'group = arg2 & 0xFF;' (the explicit mask, which is what retail's 'andi s3,s2,0xff' looks like)
-// folds to the plain copy and is BYTE-IDENTICAL at 95.96 / 1940 / 188, so the arg2/group
-// coalescing is not breakable from the mask. Preset already closed by round 451's sweep.
-// ROUND 692 (redo lane): un-parked and re-measured the round-478 body: 95.96% / 1940 bytes / 485
-// insns = retail's exact size and count, 188 differing lines, every one a callee-saved register
-// NAME (retail s1=refresh s2=arg2->found s3=group s4=mask s5=slot; ours s1=arg2+group s2=mask
-// s3=refresh s4=slot s5=found). THREE new spellings measured, none move it:
-// (1) s32 arg2 in the file-scope prototype AND the definition, with "switch ((u_char)arg2)" to
-// keep retail's switch andi: 485 / 1940 / 188 lines but 95.28 - the instruction count survives and
-// the arg2->group truncation STILL coalesces ("andi s1,s1,0xff", one allocno), so a cross-mode
-// argument does not break the tie (gcc 2.6 ties a QI subreg of an SI pseudo); the prologue
-// move/li delay-slot rotation also changed.
-// (2) hoisting "slot = arg0; group = arg2;" OUT of the loop, to just above "while (mask)" -
-// retail's own preheader placement (andi s5,s0,0xff / andi s3,s2,0xff at 0x18958/0x1895C):
-// 484 / 1936 / 308 lines, 94.83. One instruction SHORT because the hoisted copy CSEs with the
-// switch's own "arg2 & 0xff" (retail has the two in different blocks, so two andis), which also
-// settles that the copies belong INSIDE the loop, as the park has them.
-// (3) "u16 group" (cross-mode, so combine_regs must refuse the tie): 488 / 1952 / 94.45 - the tie
-// breaks but it costs three "andi 0xff" at the u_char call sites, because gcc 2.6 does not carry
-// the narrow nonzero_bits across the block.
-// So the residual stays round 478's finding: retail has SIX cross-call values here and our RTL
-// has five, because arg2 dies at the copy. Making arg2 live past it costs an instruction in every
-// spelling measured (round 478's two-arg2-test probe 489 / 92.68, (2) 484, (3) 488). No lever.py
-// entry names this shape beyond the generic tie knobs rounds 478/581/652/672 already measured. No
-// permuter run (below the 99% threshold). Not worth another lane.
-// ROUND 727 (redo lane): un-parked and re-measured 95.96% / 1940 bytes / 485 insns = retail's EXACT size and insn count, 188 differing lines, every one a callee-saved register NAME (retail s1=refresh s2=found s3=group s4=mask s5=slot; ours s1=arg2+group s2=mask s3=refresh s4=slot s5=found). ONE new spelling measured: hoisting only 'group = arg2;' to just above 'while (mask)' (round 692 measured both slot and group) is a NO-OP - 95.96 / 1940 / 485 / the same 188 lines, so loop.c already places that copy where retail's 'andi s3,s2,0xff' sits and the residual is not its placement. The wall is round 478's coalescing tie: pseudo arg2 and group are one allocno in our RTL and two registers in retail's, so retail needs a SIXTH cross-call value; every spelling that makes arg2 live past the copy costs an instruction (s32 arg2 486/1956, u16 group 488/1952, arg2 in two 'group != 2' tests 489/1956, cross-mode subreg s32+switch cast 485 but 95.28), and all of them break the tie into a different permutation. Presets closed (round 451: -O3 95.96, -G0 95.96, cdk 84.55). Do not re-brief without a new idea for a reference to arg2 that emits no instruction.
+// 95.96%, 1940 bytes (retail's size); differences are saved-register names. Retail keeps arg2 (s2) apart from its loop copy 'group' (s3); ours coalesces them, so refresh/slot/mask rotate. 'do { found = 1; } while (0)' gives 96.07%. Tried: nesting on other flags, wider slot/group/parameter types, a short permuter run.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DD790);
 #else
@@ -1345,153 +1228,7 @@ void MenuCreateListWindow(u_char arg0, u_char arg1) {
     MenuCreateWindow(4, 0x10, 0xC, 0x80, label, 0, 1, 4, 0);
 }
 
-// Best: 92.30%, 2768 bytes (retail 2824), 692 vs 706 insns. Written from scratch last round
-// (79.90); this round four measured steps, each kept:
-//   1. 79.90 -> 86.81: the eight-name render loop writes g_Menu->pCharacterSpriteRecords
-//      inline at every use instead of into a local. Retail reloads g_Menu + 0x434 after
-//      every call (lui/lw/nop/lw, 7 sites); a local made gcc keep the address in a
-//      callee-saved reg and cost ~30 insns.
-//   2. 86.81 -> 89.49: the page select writes ((u8*)g_Menu->pEquipmentPanel)[...] inline
-//      instead of into pPanel: retail reloads g_Menu in each of the four arms.
-//   3. 89.49 -> 91.64: page and limit are assigned inside EACH of the two arg3 != 0 arms
-//      (retail: sb t0,0x50 / li 0x64 / sw t0,0x58 twice, and it tests arg4 first).
-//   4. 91.64 -> 92.30: the page-5 equipGroup test is one OR chain
-//      (eq == 0 || (slotGroup & eq) != 0 || (groupMask & eq) == 0) -> flag = 1;
-//      the if/else-if form made gcc emit sltiu/move.
-// REMAINING, 14 insns:
-//   a. The frame is 0xC0 where retail is 0xD0 and retail saves fp. Retail spills
-//      groupMask at 0x90, slotGroup 0x88, the five pointers 0x60-0x80, page 0x50,
-//      limit 0x58, count 0x48, and a 32-BIT copy of arg4 at 0x98 (sw t0,0x98(sp) once,
-//      lw/bnez per use) which is where the extra 16 bytes come from; ours tests the
-//      u_char at 0x40 directly and spills page/limit/count at 0x70/0x90/0x88.
-//      Declaration order was not solved.
-//   b. The inventory scan loop keeps its entry test (slt/beqz, +3) where retail is a
-//      do-while under the `if (limit != 0)` guard. Not found: what makes gcc invert
-//      retail and not ours.
-//   c. Cases 0 and 1..4 of BOTH page switches: retail duplicates the id check
-//      (lbu / nop / sltiu / beqz / andi / j / li s0,1 = 7 insns per case, ~12 total);
-//      ours cross-jumps the shared sltiu+beqz (-2 per case).
-//   d. fp: retail keeps &pGearAccessories[gearPartsIds[i]] in fp across the loop body
-//      (page-5 gear arm); ours allocates it to s8.
-// Nothing was permuted: the residuals are structure (spill set, cross-jump), not
-// registers. The unit keeps its tables/JTBL shape: this stub owns no jtbl.
-// g_DressingRoomItemQuantities is the quantity array beside g_DressingRoomItemIds (one u8 per id,
-// MAX_INVENTORY_ACCESSORIES of each, cleared together at the top); it is splat data
-// (asm/menu/data/246A4.data.s), declared extern in the .c, never defined here.
-// Best: 93.22%, 2736 bytes (retail 2824), 684 vs 706 insns. This round took the parked body 92.30 -> 93.22 in five measured steps, each kept (a step that measured worse was reverted):
-//   1. 92.30 -> 92.39: declaration order rect, digitCodes, text, count, page, limit, then the five pointers, slotGroup, groupMask. Retail's slots are 0x18/0x20/0x28/0x48/0x50/0x58/0x60-0x80/0x88/0x90 and this reproduces all of them; every remaining sp offset differs only by the frame size below.
-//   2. 92.39 -> 92.45: the four panel-id reads spelled ((u8*)g_Menu->pEquipmentPanel + arg2)[MENU_PANEL_WEAPON_ID], base first in the sum, which is the one spelling giving retail's 'addu v0,v0,a2' (lever c-pointer-from-memory-paren-sum-is-base-first; the same file's func_801DE7xx neighbour uses it).
-//   3. 92.45 -> 92.77: the inventory scan written as i = 0; do { ... } while (i < limit); under the 'if (limit != 0)' guard, which is retail's bottom-tested loop and removes 4 insns.
-//   4. 92.77 -> 92.78: pQuantities assigned before pIds; retail creates the quantity pointer first (s5) and the id pointer second (s4).
-//   5. 92.78 -> 93.22: the render loop's second index made a biv, for (i = 0, j = arg1; i < 8; i++, j++), so arg1 is loaded once before the loop and the increment rides in the latch, exactly retail's 'lw s4,0x38(sp)' plus 'addiu s4,s4,1'.
-// REMAINING, in order of size:
-//   A. THE FRAME, and it is why 100% is not reachable from this body: ours is 0xC8 / vars 136 / args 24 where retail is 0xD0 / vars 144 / args 24. Retail's highest REFERENCED slot is 0x9C and its saves start at 0xA8, so retail's source declares one 8-byte object that no instruction touches (not rect, digitCodes or text: those are 0x18/0x20/0x28 on both sides). Until that local is found, all 22 save/lw sp offsets stay 8 low. Do not reorder declarations looking for it - the order above is already retail's.
-//   B. 15 insns of cross-jumped id check: retail duplicates 'lbu / nop / sltiu 0x32 / beqz or bnez / andi / j / li s0,1' in each of the four page-switch arms and ours shares one copy (jump.c merge). Retail's case-0 copy branches 'beqz' to the fail label while its case-1..4 copy branches 'bnez' to the flag test, so the two blocks are not identical in retail; our compile makes them identical. No spelling tried: the arms' C is the same three-term AND chain in both.
-//   C. page is hoisted into s7 for the render loop, where retail reloads it twice ('lbu v1,0x50(sp); nop'), and that one register rotates the whole loop's s4-s8 allocation by one: ours s8=0xD s6=0x12 s4=0x400 s3=0 s2=arg1, retail s7=0xD s6=0x12 s5=0x400 s2=0 s4=arg1. Retail keeps pGearAccessory in s8/fp across the loop; ours gives s8 to 0xD.
-//   D. The two g_Menu reloads in the arg3==0 arms are emitted 2 insns later than retail's (the load is scheduled after the page/limit stores instead of before).
-//   E. Insns are 22 short overall (684 vs 706): B is 15, C/D account for the rest.
-// Not tried: the permuter - 93.22 is below the 99% bar and the residuals are structure, not register ties. Also not tried: a probe for the do-while in the OTHER loop shape (this one is closed), and gcc 2.7.2-cdk / 2.6.0-O3 on the whole unit (preset is XenoMenu260 as expected).
-// Best: 95.01%, 2768 bytes (retail 2824), 692 vs 706 insns. This round 93.22 -> 95.01 in four
-// measured steps, each kept (a step that measured worse was reverted):
-//   1. 93.22 -> 94.02 (689 insns): the id test in the page 1-4 arms of BOTH switches is
-//      `>= 0x32`, not `< 0x32`. Retail's chain there ends `sltiu v0,v0,0x32 / bnez v0,.L801DEC60`
-//      (skip when id < 0x32) where page 0's chain ends `beqz`; with the term spelled `>= 0x32`
-//      the two chains are no longer identical, jump.c stops cross-jumping case 0 into case 1-4,
-//      and retail's duplicated id check (+5 insns) comes back.
-//   2. 94.02 -> 94.18: `u8 tens` and not `u32`; retail has `srl v1,v0,0x3 / andi v0,v1,0xff /
-//      bnez v0 / addiu v0,v1,0x10` - it tests the truncated byte but adds to the raw quotient.
-//   3. 94.18 -> 94.64: the `% 10` term reads g_DressingRoomItemQuantities[j] a SECOND time. Retail reloads
-//      `lbu a3,0(at)` after the digitCodes[0] store (the store blocks cse of the load); a
-//      `quantity` local keeps the byte in a register and hides that reload entirely.
-//   4. 94.64 -> 94.93 -> 95.01: `pPanelIds = (u8*)g_Menu->pEquipmentPanel;` cached once per
-//      arm (a permuter find, checked against the asm first: retail keeps pEquipmentPanel in
-//      a0 in the arg4==0 arm and in a2 in the arg4!=0 arm across the slot scan - `addu v0,a0,s1`
-//      and `addu v0,a2,s1` - and reads g_Menu itself only once per arm).
-// REMAINING, 14 insns plus the frame, all of them allocator or scheduler:
-//   A. THE FRAME, still not reachable: ours is 0xC8 / vars 160 where retail is 0xD0 / vars 168.
-//      Retail's spill slots run 0x30..0x98 (14) plus a 15th 8-byte slot at 0xA0 that NO
-//      instruction touches, so retail has one more value that failed to be promoted, and all
-//      22 save/lw offsets sit 8 low. A dead `u_long pad[2]` DOES take a slot and does raise the
-//      frame to 0xD0 with every save at retail's offset, but gcc hands the fresh slot the lowest
-//      free one (0x30) and pushes arg0..groupMask up by 8 instead - 93.17, reverted.
-//   B. page: ours promotes the loop-invariant `lbu page,0x50(sp)` into a register before the
-//      render loop (one insn retail does not have, `lbu s7,0x50(sp)`), retail reloads it twice
-//      (`lbu v1,0x50(sp)` before each of its two equips). Not expressible from source.
-//   C. register rotation from that: retail s7=FONT_LETTER_HEIGHT, s8/fp=pAccessory/gearAccessory,
-//      s2=record offset, s4=j, s5=0x400 block; ours s8=FONT_LETTER_HEIGHT, s7=page, s3=record
-//      offset. Every remaining diff line is one of these renames.
-//   D. the two arg3==0 arms: retail loads g_Menu before the page/limit stores and uses v1 twice
-//      (`lw v0,0x360(v1)` / `lw v1,0x330(v1)`); ours loads it after them. Scheduling.
-// Permuter: two runs (4 and 3 min) on this body. The pPanelIds step above is its only find; its
-// other candidate wrapped a case body in `do { } while (0)` and scored IDENTICAL, so it was
-// rejected as unrealistic C. Preset is XenoMenu260 (gcc 2.6.0) and is right.
-// REDO ROUND 513: the parked body re-measured unchanged at 95.01% / 2768 bytes / 692 vs 706 insns.
-// Two new measurements, both closing a question this note left open:
-//   P1. PRESET, settled for good: try_flags --sweep gives 2.6.0 -O2 and -O3 95.01 (both -mcpu),
-//       2.7.2 -O2/-O3 90.50, 2.7.2-cdk -O2/-O3 84.57. XenoMenu260 is right; no preset lead here.
-//   P2. THE FRAME IS NOT A DECLARATION. A dead `u_long pad[2]` as the LAST local does reach retail's
-//       frame - `.frame $sp,208 # vars=144`, all 22 save/arg offsets at retail's, stack arg at
-//       0xE0 - but gcc 2.6 puts a dead aggregate's slot at the first free offset at expand time, so
-//       it takes 0x30 and pushes arg0..the arg4 copy up by 8: 450 differing lines, 94.95%, worse
-//       than 95.01. That proves retail's unused 0xA0 slot is not a declared local either: an
-//       aggregate decl gets a LOW slot and a dead scalar gets none, so an 8-byte object above the
-//       0x98 arg4-copy spill can only be a late RTL temp (-fpcc-struct-return buffer for a
-//       discarded call, or an inlined aggregate temp), and nothing in this body's call set returns
-//       a struct. Do not spend another round on declaration order or on a pad local.
-// Residual is the same as below: the frame (ours 0xC8/160, retail 0xD0/168, every save and the
-// stack argument 8 low) plus the two id-check blocks retail keeps duplicated (14 of the 706 insns);
-// everything else in the diff is register naming. The body must stay parked - it is 14 insns and
-// 56 bytes SHORT of retail, so converting it would move the overlay.
-// ROUND 583 re-measured 95.01% / 2768 bytes / 692 insns and LOCALISED the 14 missing instructions,
-// which the note above had only counted. jal-delimited segments, retail - ours: 261-2 (pre-first-jal),
-// 36-4 and 38-4 (the two MenuAndBitMaskLsbFirst32 arms), 23-1 (to HeapAlloc), 6-2 (page reload before
-// GetAccessoryName, residual B below), 43-1 (to SystemRenderStringEntry). The 8 in the 32-bit arms are
-// ONE cause: jump.c CROSS-JUMPS the 4-instruction `flag = 1` tail in our object and retail keeps the
-// copies. Ours: `lbu v0,0(s3) / j 0x1dcc / sltiu v0,v0,50` in both page-0 arms, landing on the char
-// arm's `beqz v0,<DEC60> / andi v0,s0,0xff / j <DEC5C> / li s0,1`, and the same merge on the 1-4 pair
-// (`j 0x1e3c`); retail duplicates all four tails instead (its only sharing is the `ori s0,zero,1` at
-// .L801DEC58, reached by branch). Both objects emit the same four `sltiu ...,0x32`, so this is not a
-// missing or extra test - the arms are the same code and cc1 merged a tail retail left alone. To
-// recover them the tails would have to differ in a register or an instruction, which retail does not
-// have, so this stays a jump.c extent residual and NOT a spelling: do not re-brief it. Residual (B) is
-// downstream of it - retail reloads `page` twice in the render loop and keeps it in $s2 across the
-// filter loop (a memory-allocated pseudo with loop.c hoisting its reload), ours has a register free
-// for it ($s7) precisely because our body is 14 instructions smaller.
-// ROUND 627 re-measured 95.01% / 2768 bytes / 692 vs 706 insns (unchanged) and closed residual A
-// with a slot-by-slot comparison rather than a guess. The two objects' sp-offset histograms are
-// IDENTICAL over the whole function: rect/digitCodes/text at 0x18/0x20/0x28 (both sides' only
-// address-ofs are addiu $r,$sp,24/32/40), the same 14 spill slots 0x30..0x98 with the same access
-// count per slot, and the same 6 stores to page at 0x50. The ONE difference is page's reads: retail
-// has 3 (one before the scan loop, then one INSIDE each render-loop arm at .L801DED94/.L801DEDC4),
-// ours has 2 (the same pre-scan read plus one load hoisted into $s7 for the whole render loop).
-// Retail's frame is therefore exactly ours plus 8 bytes between its last spill slot and its save
-// area (ours saves 0xA0..0xC4, retail 0xA8..0xCC, incoming arg4 at 0xD8 vs 0xE0) with NOTHING at
-// 0xA0 - and P2 showed a named local gets the lowest free offset at expand time (its dead pad took
-// 0x30), so an object ABOVE the 14 spills can only be a 15th spill that reload allocated and then
-// deleted: a pressure artifact of the 6 render-loop instructions and 8 cross-jumped id-check
-// instructions we are short, i.e. residual A is downstream of B/C and no declaration can reach it.
-// Retail's ori $v0,0x5 in the bnez delay slot of the arg4 test (one 5 shared by both arms) is what
-// our single page != 5 already produces. Body stays parked.
-// ROUND 690: un-parked and re-measured 95.01% / 2768 bytes / 692 vs 706 insns - unchanged; three facts
-// added, no residual reopened, re-parked at the same body.
-//   (i) Residual D is sched2, measured not assumed: hoisting 'pDressingRoom = g_Menu->pDressingRoom;
-//       pPanelIds = (u8*)g_Menu->pEquipmentPanel;' ABOVE 'page = 5; limit = ...;' in BOTH arg3==0 arms is
-//       BYTE-IDENTICAL to the body below (95.01 / 2768 / 692, same 376 differing lines), so retail's earlier
-//       lui/lw g_Menu there is not a statement order - same verdict as round 637's move of 'refresh = 0'.
-//   (ii) The 8-insn cross-jump residual is LOCALISED to a BACKWARD thread between the two 'pages 1..4' arms:
-//       the GEAR arm ends 'lbu $2,0($19) / j $L260 / sltu $2,$2,50' and jumps back into the WEAPON 1..4
-//       arm's '$L260: bne $2,$0,$L258 / andi $2,$16,0xff' pair (build/src/menu/main/misc9.c.s lines 2991
-//       and 2845). The piece actually shared is the trailing 'sltu' + branch-to-\$L258 pair; the other 3 of the
-//       round-583 count of 8 are the arm's own 'nop'/'andi'/'j'/'li' copy, sighted the same way at the second
-//       site. Both arms' source is the same three-term AND chain, so this is jump.c extent, not a spelling
-//       (and the entry needs a runtime value, which is why the symbol+constant fold probes could not reach it).
-//   (iii) The frame's missing 8 bytes are DImode-shaped: both objects' spill sets are the same 14 slots
-//       0x30..0x9C with the same access counts (plus the arg4 word copy at 0x98), so retail's 0xA8 of locals
-//       against our 0xA0 is an 8-byte 8-ALIGNED object at 0xA0 that no instruction touches - nothing this
-//       source declares is 8 bytes and 8-aligned except a DImode temp. Unchanged from round 627.
-// Everything else in the note above stands; do not re-brief residuals (a)/(b)/(c).
-// ROUND 727: un-parked and re-measured 95.01% / 2768 bytes / 692 vs retail 2824 / 706 insns - note below current. ONE new measurement this round, the loop.c-hoisting lever (a-...-no-loop-note) applied to the RENDER loop only (spelled i = 0; j = arg1; render: { ...; i++; j++; } if (i < 8) goto render;): it DOES close residual B - with no NOTE_INSN_LOOP_BEG gcc stops hoisting the loop-invariant 'page' load and emits retail's two 'lbu ...,0x50(sp)' reloads inside the arms, the shared 'li v0,5' lands in the arg4-test delay slot, and the object gains 5 of the 14 missing instructions (697 insns / 2788 bytes) - but it also demotes the loop's second index from retail's biv in $s4 to a MEMORY counter ('lw 8,72(sp) / addu / sw 8,72(sp)' every iteration, j), so the net is 92.04% over 455 differing lines and it was reverted. Whoever reopens residual B must keep j a biv while removing the loop note - that is the one shape not yet found. Residuals A/C/D and the 8-insn cross-jump extent are unchanged and stay closed (rounds 627/690).
-// ROUND 748: un-parked and re-measured unchanged at 95.01% / 2768 bytes / 692 vs retail 706 insns. One new measurement, a NEGATIVE result: 'volatile u8 page' - the direct attack on residual B (retail reloads page from 0x50(sp) twice inside the render loop where ours hoists it to s7) - is 89.62% / 2812 bytes / 703 insns, because retail keeps page in a REGISTER ($s2) across the whole inventory scan loop ('addu s2,v1,zero' at 0x19838, 'slti v0,s2,5' in the arms), so volatility reloads it at 6 sites retail reads once. That closes volatile as an explanation of residual B: retail's in-loop reload is pressure (a 15th spill), not a volatile object. Also re-read: the 8-insn cross-jump of the id-check tail in rounds 583/727 is 'lbu v0,0(s6) / nop / sltiu v0,v0,0x32' followed by 'beqz' in the page-0 arm and 'bnez' in the 1-4 arm, BOTH branching to .L801DEC60 - same three insns, same target, so jump.c merges them in every spelling; retail's non-merge is a pass extent, not source. Residuals A (frame +8, an untouched 8-byte slot above 0x98), B (page hoisted), the 8-insn cross-jump and D (sched2) all stay closed. Do not re-brief. Body stays parked.
+// 95.01%, 2768 bytes vs retail 2824 (692 vs 706 insns), frame 8 bytes short. Ours hoists 'page' into a saved register in the render loop where retail reloads it from the stack, and cross-jumps an id-check tail retail keeps twice. Tried: for-loop scan, wider groupMask, quantity local, do-while(0) barriers and nesting; none reduce the size gap usefully.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DE5CC);
 #else
@@ -2133,9 +1870,8 @@ void MenuReturnWeaponToInventory(u_char arg0, u_char arg1) {
         }
     }
 }
-// ROUND 678: un-parked and re-measured 98.88% / 2468 bytes / 617 insns against retail's 2472 / 618, i.e. the note above is current and nothing new was found.
-// The single missing instruction, read off the diff this round: retail keeps 'li s0,1' (closeList) right after the MenuCopyEquipmentToPanel delay slot and THEN the 'lui/lw g_Menu / nop / lw 0x33C' pair, while this compile puts the same 'li s0,1' INTO that load hole (verified in cc1's own output, pre-maspsx), so gas emits no nop and the body is 4 bytes short. Same residual as rounds 594/634, and the dead-spelling list above (both statement orders, cse-killed pairs, u32/volatile modes, four barrier placements, three orders in the arm) is complete: this is the sched2 rank tie on a constant whose only use is the loop test, not a source shape.
-// SHIP CONDITION, both halves still open and neither is a C question: the 2472-byte body above, AND a 4-byte anonymous rodata carve '[0x188, rodata]' before main/misc10's range, because this stub's C jump table is 0x2C with no trailing zero word and the unit's [0xFC,0x18C) range comes out 0x8C (precedent: main/misc10's [0x248, rodata]). Worth nothing alone even at 100.00 - do not re-brief without that carve. No permuter run (below the 99% threshold).
+
+// 99.08%, 2468 bytes vs retail 2472. Two residuals: in the two list-closing arms retail loads 'closeList = 1' before the lui/lw of g_Menu and leaves a nop in the load hole, ours puts the li in the hole; and two prologue 'sb' spills of the 1-initialised flags are ordered differently. Tried: do-while(0) barriers and nesting on closeList, six statement orders in each arm, s32 closeList. Also: a C jump table here would leave main/misc9's rodata range 4 bytes short, so a match needs a rodata carve in the yaml.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801E05D0);
 #else
@@ -2269,8 +2005,8 @@ void func_801E05D0(u_char arg0, u_char arg1, u_char arg2) {
                 break;
             case MENU_INPUT_CONFIRM:
                 MenuCopyEquipmentToPanel(arg0, arg2);
-                row = 0;
                 listOpen = 1;
+                row = 0;
                 prevRow = 0xFF;
                 prevCol = 0xFF;
                 g_Menu->pCursors->shouldRender[0] = 0;
